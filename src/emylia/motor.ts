@@ -1406,17 +1406,24 @@ export function desbloquearBuraco(S: Pick<Estado, "deals">, d: Negocio, ini: num
  *  começar, o membro da equipa que a faz. Primeiro quem tem o ofício (o menos carregado); sem ninguém do ofício, o membro menos carregado
  *  (marcado «sem o ofício», para o gestor ver). A carga conta as horas que a proposta já deu a cada um. Não muda nada. */
 export interface LinhaDistribuicao { ti: number; nome: string; de: string | null; para: string; doOficio: boolean; h: number }
+/** 28/11: um membro sem ofício nenhum (um generalista: as equipas da casa, «sem ofício»). */
+const semOficio = (id: string) => { const x = TECS.find((y) => y.id === id) as (Tecnico & { perfilId?: string; perfis?: string[] }) | undefined; return !x || (!x.perfilId && !x.perfis?.length && !x.sk); };
 export function propostaDeEquipa(p: Plano, membros: string[]): LinhaDistribuicao[] {
   if (!membros.length) return [];
   const hoje = p.estado === "em curso" ? p.dia : 0;
   const carga = new Map<string, number>(membros.map((m) => [m, 0]));
   const menos = (L: string[]) => [...L].sort((a, b) => carga.get(a)! - carga.get(b)!)[0];
+  // 28/11 (Rúben: «ao trazer a equipa para a obra, os técnicos que têm os perfis, por exemplo técnico de gás, estão mal associados aos
+  // serviços»: o técnico de gás de um subempreiteiro ficava com as 56 tarefas). Cada um só recebe as tarefas do seu ofício; a tarefa sem
+  // ninguém do ofício na equipa vai para um membro sem ofício (o generalista), e sem nenhum fica com quem tinha (não entra na proposta).
+  const generalistas = membros.filter(semOficio);
   const out: LinhaDistribuicao[] = [];
   p.tasks.map((t, ti) => ({ t, ti })).sort((a, b) => a.t.dia - b.t.dia).forEach(({ t, ti }) => {
     const v = estadoVivoTarefa(t, p);
     if (t.exec || v === "feita" || v === "validada" || t.dia < hoje) return;
     const doOficio = tecnicosDoOficio(t).map((x) => x.id).filter((x) => carga.has(x));
-    const para = doOficio.length ? (doOficio.includes(t.tec ?? "") ? t.tec! : menos(doOficio)) : menos(membros);
+    if (!doOficio.length && !generalistas.length) return;
+    const para = doOficio.length ? (doOficio.includes(t.tec ?? "") ? t.tec! : menos(doOficio)) : menos(generalistas);
     const h = t.h || t.dur * 8;
     carga.set(para, carga.get(para)! + h);
     out.push({ ti, nome: t.nome, de: t.tec ?? null, para, doOficio: doOficio.length > 0, h });

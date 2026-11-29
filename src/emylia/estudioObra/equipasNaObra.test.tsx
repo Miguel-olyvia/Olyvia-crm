@@ -38,7 +38,7 @@ describe("associar uma equipa à obra", () => {
 });
 
 describe("a proposta de distribuição da equipa", () => {
-  it("dá todas as tarefas por começar aos membros: o ofício primeiro, as outras a quem tem menos horas (marcadas)", async () => {
+  it("cada membro só recebe as tarefas do seu ofício; as outras ficam com quem as tinha (sem generalista na equipa)", async () => {
     const { propostaDeEquipa } = await import("../motor");
     const { S, d } = obraDeExemplo();
     void S;
@@ -47,10 +47,30 @@ describe("a proposta de distribuição da equipa", () => {
     const porComecar = p.tasks.filter((t) => !t.exec && t.dia >= hoje && estadoVivo(t, p) !== "validada" && estadoVivo(t, p) !== "feita").length;
     const membros = [...new Set(p.tasks.map((t) => t.tec).filter((x): x is string => !!x))].slice(0, 2);
     const L = propostaDeEquipa(p, membros);
-    expect(L.length).toBe(porComecar);
+    expect(L.length).toBeLessThanOrEqual(porComecar);
     expect(L.every((x) => membros.includes(x.para))).toBe(true);
-    for (const x of L) if (x.doOficio) expect(tecnicosDoOficio(p.tasks[x.ti]).some((y) => y.id === x.para)).toBe(true);
+    // os membros têm ofício: nenhuma tarefa fora do ofício deles
+    expect(L.every((x) => x.doOficio && tecnicosDoOficio(p.tasks[x.ti]).some((y) => y.id === x.para))).toBe(true);
     // não muda o plano
     expect(p.tasks.map((t) => t.tec)).toEqual(obraDeExemplo().d.obra.plano!.tasks.map((t) => t.tec));
+  });
+});
+
+describe("28/11: o técnico de um ofício (ex.: gás) não fica com o trabalho dos outros", () => {
+  it("com um generalista na equipa, as tarefas sem ofício vão para ele; o especialista só recebe as do seu", async () => {
+    const { propostaDeEquipa } = await import("../motor");
+    const { d } = obraDeExemplo();
+    const p = d.obra.plano!;
+    TECS.push({ id: "t-geral", n: "Geral Teste", sk: "", ferias: [] } as never);
+    try {
+      const especialista = [...new Set(p.tasks.map((t) => t.tec).filter((x): x is string => !!x))][0];
+      const L = propostaDeEquipa(p, [especialista, "t-geral"]);
+      for (const x of L) {
+        if (x.para === especialista) expect(tecnicosDoOficio(p.tasks[x.ti]).some((y) => y.id === especialista)).toBe(true);
+        if (!x.doOficio) expect(x.para).toBe("t-geral");
+      }
+      // só o especialista: nada fora do ofício dele
+      expect(propostaDeEquipa(p, [especialista]).every((x) => x.doOficio)).toBe(true);
+    } finally { TECS.splice(TECS.findIndex((x) => x.id === "t-geral"), 1); }
   });
 });

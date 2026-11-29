@@ -133,8 +133,8 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
   );
 }
 
-/** A proposta de distribuição: cada tarefa por começar com o membro que a faz (pelo ofício; sem ninguém do ofício, o menos carregado,
- *  marcado). O gestor troca o que quiser e aplica tudo de uma vez (um só «anular»). */
+/** A proposta de distribuição: cada tarefa por começar com o membro que a faz (pelo ofício; sem ninguém do ofício, um membro sem ofício,
+ *  marcado; sem nenhum, a tarefa fica com quem tinha). O gestor troca o que quiser e aplica tudo de uma vez (um só «anular»). */
 function DistribuirEquipa({ ctx, d, equipa, fechar }: { ctx: Ctx; d: Negocio; equipa: EquipaObra; fechar: () => void }) {
   const { A, run } = ctx;
   const p = d.obra.plano!;
@@ -148,14 +148,14 @@ function DistribuirEquipa({ ctx, d, equipa, fechar }: { ctx: Ctx; d: Negocio; eq
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[15px] font-semibold">A {equipa.nome} nesta obra: a distribuição proposta</p>
-          <p className="text-sm text-muted-foreground">{proposta.length} {proposta.length === 1 ? "tarefa por começar" : "tarefas por começar"} · {muda} {muda === 1 ? "muda" : "mudam"} de pessoa{fora ? ` · ${fora} sem ninguém do ofício na equipa (vão para quem tem menos trabalho)` : ""}. Troque o que quiser antes de aplicar.</p>
+          <p className="text-sm text-muted-foreground">{proposta.length} {proposta.length === 1 ? "tarefa por começar" : "tarefas por começar"} · {muda} {muda === 1 ? "muda" : "mudam"} de pessoa{fora ? ` · ${fora} sem ninguém do ofício na equipa (vão para quem não tem ofício)` : ""}. Só as tarefas que a equipa faz; as outras ficam com quem as tinha. Troque o que quiser antes de aplicar.</p>
         </div>
         <button type="button" aria-label="Fechar" onClick={fechar} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg hover:bg-muted"><X className="h-4 w-4" /></button>
       </div>
       <ul className="flex flex-wrap gap-1.5" aria-label="Horas de cada um">
         {horas.map(({ m, h }) => <li key={m} className="rounded-full bg-card px-2.5 py-1 text-xs ring-1 ring-border">{nomeDe(m).split(" ")[0]} · {oficioDe(m) || "sem ofício"} · <span className="font-semibold tabular-nums">{Math.round(h * 10) / 10} h</span></li>)}
       </ul>
-      {!proposta.length ? <p className="text-sm text-muted-foreground">Não há tarefas por começar nesta obra.</p> : (
+      {!proposta.length ? <p className="text-sm text-muted-foreground">Nesta obra não há tarefas por começar do que esta equipa faz ({[...new Set(equipa.membros.map(oficioDe).filter(Boolean))].join(", ") || "sem ofícios"}).</p> : (
         <ul className="max-h-[50vh] divide-y divide-border overflow-y-auto rounded-xl border border-border bg-card">
           {proposta.map((x) => (
             <li key={x.ti} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
