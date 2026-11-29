@@ -1214,7 +1214,9 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
           </>
         : <NegociosSimples {...ctx} />}
       {/* 26/11: os avisos iam dentro da página e ficavam por baixo do Estúdio da obra («Antecipar o resto» parecia não fazer nada) */}
-      <NaFrente z={700}><div className="toasts" aria-live="polite">
+      {/* 29/11 (Rúben: «notificações devem aparecer no canto inferior esquerdo na obra»): no Estúdio da obra o painel da tarefa está à
+          direita, por isso os avisos vão para a esquerda */}
+      <NaFrente z={700}><div className={params.get("obra") ? "toasts esquerda" : "toasts"} aria-live="polite">
         {toasts.slice(-2).map((t) => (
           <div key={t.id} className={"toast " + (t.kind || "")} role="status">
             <i>{t.kind === "ok" ? "✓" : t.kind === "auto" ? "⚡" : t.kind === "bad" ? "!" : "i"}</i>

@@ -9,7 +9,7 @@
 //  · os alertas, cada um com o próximo passo; os imprevistos (com fotografias, custo e dias, e o impacto no prazo e no orçamento antes de
 //    registar; com custo, a adenda vai logo ao cliente); a atividade (os ajustes ao plano).
 // A lógica está em planoVivo.ts e alertasObra.ts; as mudanças vão pelas ações do motor (A.replanearObra, A.registarImprevisto…).
-import { Fragment, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { preCarregarVisualizador3D } from "@/emylia/planta3d/carregarVisualizador3D";
 import { EnderecoAtivo, escreverParamUrl, usePainelUrl, useParamUrl } from "../usarParamUrl";
 import { COLUNA_MAX, COLUNA_MIN, useLarguraColuna } from "./larguraColuna";
@@ -253,6 +253,10 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
   const mexeu = useRef(false), entrouPainel = useRef(false);
   const [painelUrl, setPainelUrl] = useParamUrl<string>("painel", "", undefined, noEndereco ? undefined : false);
   const [painel, setPainelM] = useState<Painel>(() => descodificarPainel(painelUrl, d.obra.plano));
+  // 29/11 (Rúben: «memorizar o scroll para quando abrir outra tarefa aparecer na mesma posição»): o painel da tarefa é o mesmo para
+  // todas as tarefas (não se refaz ao trocar), e fechado e aberto outra vez volta à posição onde estava
+  const scrollDaTarefa = useRef(0);
+  const lembrarScroll = useCallback((el: HTMLElement | null) => { if (el) el.scrollTop = scrollDaTarefa.current; }, []);
   const painelRef = useRef(painel);
   painelRef.current = painel;
   // as setas do browser mudaram o painel no endereço: segue-o
@@ -696,7 +700,8 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
           <AnimatePresence>
             {/* 23/11 (permissões): sem negocios.obra.planear só abre a tarefa (para ler); o imprevisto, a tarefa nova e o «Porquê?» não */}
             {painel && (painel.k === "tarefa" ? !!p.tasks[painel.ti] : planeia) && (
-              <motion.aside key={painel.k + (painel.k === "tarefa" ? painel.ti : "")} aria-label={painel.k === "tarefa" ? "A tarefa" : painel.k === "imprevisto" ? "Registar imprevisto" : painel.k === "porque" ? "Quem paga a mudança" : "Nova tarefa"}
+              <motion.aside key={painel.k} ref={painel.k === "tarefa" ? lembrarScroll : undefined} onScroll={painel.k === "tarefa" ? (e) => { scrollDaTarefa.current = e.currentTarget.scrollTop; } : undefined}
+                aria-label={painel.k === "tarefa" ? "A tarefa" : painel.k === "imprevisto" ? "Registar imprevisto" : painel.k === "porque" ? "Quem paga a mudança" : "Nova tarefa"}
                 className="absolute inset-0 z-30 w-full overflow-y-auto border-l border-border bg-card shadow-2xl sm:inset-y-0 sm:left-auto sm:right-0 sm:max-w-lg lg:relative lg:z-auto lg:shadow-none"
                 initial={reduzir ? false : { x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 40, opacity: 0 }} transition={{ duration: 0.2 }}>
                 {painel.k === "tarefa" && (() => {
@@ -872,7 +877,7 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
     return { k, feriado: feriados.length > 0, texto: feriados.length ? `Feriado: ${feriados.map((y) => `${y.getDate()} ${MES[y.getMonth()]}`).join(", ")}` : "Fim de semana" };
   });
   const [arrasto, setArrasto] = useState<Arrasto | null>(null);
-  const toque = useRef<{ x: number; y: number; ti: number; tipo: "mover" | "durar" } | null>(null);
+  const toque = useRef<{ x: number; y: number; ti: number; tipo: "mover" | "durar"; el?: HTMLElement } | null>(null);
   const [sob, setSob] = useState<{ k: number; tec: string | null } | null>(null);
   const largouEm = useRef(0); // o clique logo a seguir a um arrasto não abre a tarefa
   // 23/11: as ligações (setas) e ligar arrastando. As setas saem das posições das linhas (data-linha) e das datas das barras.
@@ -973,7 +978,7 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
     if (R || !podeMexer(ti)) return;
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-    toque.current = { x: e.clientX, y: e.clientY, ti, tipo };
+    toque.current = { x: e.clientX, y: e.clientY, ti, tipo, el: e.currentTarget as HTMLElement };
     setArrasto({ ti, tipo, dx: 0, dy: 0 });
   };
   const arrastar = (e: React.PointerEvent) => { if (toque.current) setArrasto({ ti: toque.current.ti, tipo: toque.current.tipo, dx: e.clientX - toque.current.x, dy: vista === "tecnicos" ? e.clientY - toque.current.y : 0 }); };
@@ -985,7 +990,19 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
     const passos = Math.round((e.clientX - t.x) / COL);
     setArrasto(null);
     // 12/11: na vista por técnico, largar noutra linha passa a tarefa a essa pessoa
-    const linha = vista === "tecnicos" && passar && Math.abs(e.clientY - t.y) > 18 ? (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest?.("[data-tec]")?.getAttribute("data-tec") : null;
+    // 29/11 (Rúben: «permite fazer drag and drop para outras pessoas»): debaixo do rato está a própria barra arrastada (ainda dentro da
+    // linha de quem a tinha); a linha de destino é a primeira por baixo que não é essa barra
+    const linhaDebaixo = () => {
+      const els = typeof document.elementsFromPoint === "function" ? document.elementsFromPoint(e.clientX, e.clientY) : [document.elementFromPoint(e.clientX, e.clientY)].filter((x): x is Element => !!x);
+      const barra = t.el?.closest?.("button") ?? t.el;
+      for (const el of els) {
+        if (barra && (barra === el || barra.contains(el))) continue;
+        const row = (el as HTMLElement).closest?.("[data-tec]");
+        if (row) return row.getAttribute("data-tec");
+      }
+      return null;
+    };
+    const linha = vista === "tecnicos" && passar && Math.abs(e.clientY - t.y) > 18 ? linhaDebaixo() : null;
     const x = p.tasks[t.ti];
     if (linha && linha !== x.tec) { largouEm.current = Date.now(); passar!(t.ti, linha); if (passos && t.tipo === "mover") moverTarefa(t.ti, { dia: Math.max(vivo ? p.dia : 0, x.dia + passos) }); return; }
     if (!passos) return; // sem andar, é um clique: abre a tarefa (onClick)

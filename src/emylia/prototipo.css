@@ -225,6 +225,8 @@ html:has(.calma), html:has(.pn){scroll-behavior:auto!important}
 @media (max-width:640px){.pg.estreito .withside > .card .kv{grid-template-columns:minmax(0,1fr) auto}}
 .pn .toast{background:hsl(var(--sidebar-background))}
 .pn .toasts{z-index:650}
+/* 29/11: no Estúdio da obra, à esquerda (o painel da tarefa abre à direita) */
+.pn .toasts.esquerda{right:auto;left:16px}
 /* cantos e sombras como os cartões da Olyvia */
 .pg .card,.pg .kpi,.pg .dhead,.pg .sec{border-radius:16px;box-shadow:var(--shadow-sm)}
 .pg .col{border-radius:16px;background:hsl(var(--muted) / .7)}
