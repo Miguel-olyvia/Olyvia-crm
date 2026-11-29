@@ -23,7 +23,7 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 export interface Previsao {
   /** o fim do plano e o provável (índices de dia, exclusivos), e o intervalo do provável */
   fimPlano: number; fimProvavel: number; de: number; ate: number;
-  /** a velocidade: o trabalho feito a dividir pelo que o plano previa até hoje (1 = no ritmo) */
+  /** a velocidade: o trabalho feito a dividir pelo que o plano previa até hoje (1 = no ritmo, também durante o dia de hoje) */
   ritmo: number;
   confianca: "baixa" | "média" | "alta";
   /** as horas acumuladas, dia a dia: as do plano (todos os dias) e as reais (até hoje) */
@@ -32,22 +32,38 @@ export interface Previsao {
 }
 /** As horas que o plano previa até ao fim do dia k (cada tarefa reparte as horas pelos dias dela). */
 const planeadoAte = (p: Plano, k: number) => p.tasks.reduce((a, t) => a + t.h * Math.max(0, Math.min(1, (k + 1 - t.dia) / Math.max(1, t.dur))), 0);
+/** 29/11: os dias que o feito está atrás do plano: o plano tinha este trabalho feito no início do dia k (o último k até hoje em que o
+ *  previsto até ontem cabe no feito); o atraso é hoje − k. Adiantado não conta (0). */
+export function diasDeAtraso(p: Plano, hoje: number, feitoH: number): number {
+  let k = 0;
+  while (k < hoje && planeadoAte(p, k) <= feitoH + 0.01) k++;
+  return Math.max(0, hoje - k);
+}
 
 export function previsao(p: Plano): Previsao {
   const fimPlano = Math.max(1, fimDe(p.tasks));
   const hoje = p.estado === "em curso" ? p.dia : p.estado === "concluída" ? fimPlano - 1 : -1;
   const totalH = p.tasks.reduce((a, t) => a + t.h, 0) || 1;
   const feitoH = p.tasks.reduce((a, t) => a + t.h * feitoDe(t, p), 0);
-  const plan = hoje >= 0 ? planeadoAte(p, hoje) : 0;
-  const ritmo = hoje < 0 || plan < 0.5 ? 1 : Math.max(0.35, Math.min(1.8, feitoH / plan));
+  // 29/11 (1050 no dia 1, nada feito: «fim provável a 10 dez, 178 dias úteis depois do contrato»): o dia de hoje ainda não acabou, por
+  // isso o feito está no ritmo entre o que o plano pedia até ontem e o que pede até ao fim de hoje; atrás do de ontem, mais devagar; à
+  // frente do de hoje, adiantado (antes, as 7,8 h do dia 1 já contavam como devidas e o ritmo dava 0, cortado a 35%)
+  const planOntem = hoje >= 0 ? planeadoAte(p, hoje - 1) : 0, planHoje = hoje >= 0 ? planeadoAte(p, hoje) : 0;
+  const ritmo = hoje < 0 ? 1
+    : planHoje >= 0.5 && feitoH > planHoje + 0.01 ? Math.min(1.8, feitoH / planHoje)
+    : planOntem >= 0.5 && feitoH < planOntem - 0.01 ? Math.max(0.35, feitoH / planOntem)
+    : 1;
   const resto = Math.max(0, fimPlano - (hoje + 1));
   const f = feitoH / totalH;
   const confianca: Previsao["confianca"] = f >= 0.6 ? "alta" : f >= 0.25 ? "média" : "baixa";
   // 25/11 (revisão do Estúdio da obra, 1048 no dia 1: duas tarefas feitas davam «ritmo 180%» e o fim a 10 fev, com o plano a 8 abr):
   // ir adiantado no início não encurta a obra (as tarefas seguintes estão presas às agendas e às datas); só com um quarto do trabalho
   // feito o ritmo adiantado puxa o fim. Atrasado conta sempre: é o risco que o gestor tem de ver.
-  const ritmoFim = ritmo > 1 && confianca === "baixa" ? 1 : ritmo;
-  const fimProvavel = p.estado === "concluída" ? fimPlano : hoje < 0 ? fimPlano : hoje + 1 + Math.ceil(resto / ritmoFim - 1e-9);
+  // 29/11: com pouco feito (confiança baixa) não se extrapola um ritmo (dividir o resto da obra por um ritmo de poucos dias esticava 90
+  // dias para 258); o fim segue o plano, mais os dias de atraso reais: quantos dias o feito está atrás do que o plano previa
+  const fimProvavel = p.estado === "concluída" || hoje < 0 ? fimPlano
+    : confianca === "baixa" ? Math.max(hoje + 1, fimPlano + diasDeAtraso(p, hoje, feitoH))
+    : hoje + 1 + Math.ceil(resto / ritmo - 1e-9);
   const folga = Math.ceil(Math.max(0, fimProvavel - (hoje + 1)) * (1 - f) * (confianca === "baixa" ? 0.35 : confianca === "média" ? 0.2 : 0.1));
   // as horas reais acumuladas: os registos de cada dia; o que não tem registo conta no último dia com trabalho (ou hoje)
   const porDia = new Array(Math.max(fimPlano, fimProvavel)).fill(0);
