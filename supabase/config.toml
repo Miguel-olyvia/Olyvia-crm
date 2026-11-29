@@ -3,6 +3,9 @@ project_id = "tzbfgwpckrfbqcolqxtm"
 [functions.insert-lead]
 verify_jwt = false
 
+[functions.contactos-campanha]
+verify_jwt = false
+
 [functions.api-proxy]
 verify_jwt = false
 
