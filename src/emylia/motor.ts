@@ -487,6 +487,9 @@ export interface Negocio {
     /** 27/11 (Rúben: «permitir ajustar à mão os materiais (gerir) no plano da obra, tab materiais»): por material (o nome), a data prevista
      *  de chegada escrita à mão (ISO; ex.: o prazo que o fornecedor deu à Susana) e quando foi dado como recebido. Por cima do Inventário. */
     matManual?: Record<string, { chega?: string; recebido?: string; nota?: string }>;
+    /** 29/11 (Rúben: «uma equipa multifacetada não deve estar a substituir as funções de outra equipa; pode entrar sem tarefas, entra
+     *  na obra como backup»): as equipas (ids) que estão na obra como reserva, sem tarefas. */
+    equipasReserva?: string[];
     /** 21/10: os imprevistos a meio da obra (imprevistos.ts): o que se encontrou, a gravidade, as tarefas afetadas e a proposta ao cliente */
     imprevistos?: Imprevisto[];
     /** 25/11: o antes e depois de cada validação do plano (o gerado pelo motor e o aprovado pelo gestor de obra), para aprender (planoAntesDepois.ts) */
@@ -1408,7 +1411,7 @@ export function desbloquearBuraco(S: Pick<Estado, "deals">, d: Negocio, ini: num
 export interface LinhaDistribuicao { ti: number; nome: string; de: string | null; para: string; doOficio: boolean; h: number }
 /** 28/11: um membro sem ofício nenhum (um generalista: as equipas da casa, «sem ofício»). */
 const semOficio = (id: string) => { const x = TECS.find((y) => y.id === id) as (Tecnico & { perfilId?: string; perfis?: string[] }) | undefined; return !x || (!x.perfilId && !x.perfis?.length && !x.sk); };
-export function propostaDeEquipa(p: Plano, membros: string[]): LinhaDistribuicao[] {
+export function propostaDeEquipa(p: Plano, membros: string[], opcoes: { tirarDeOutras?: boolean } = {}): LinhaDistribuicao[] {
   if (!membros.length) return [];
   const hoje = p.estado === "em curso" ? p.dia : 0;
   const carga = new Map<string, number>(membros.map((m) => [m, 0]));
@@ -1421,6 +1424,8 @@ export function propostaDeEquipa(p: Plano, membros: string[]): LinhaDistribuicao
   p.tasks.map((t, ti) => ({ t, ti })).sort((a, b) => a.t.dia - b.t.dia).forEach(({ t, ti }) => {
     const v = estadoVivoTarefa(t, p);
     if (t.exec || v === "feita" || v === "validada" || t.dia < hoje) return;
+    // 29/11: a tarefa que já está com alguém de outra equipa fica com ela (a equipa que entra não a substitui), a não ser que se peça
+    if (!opcoes.tirarDeOutras && t.tec && !carga.has(t.tec) && equipaDeObra(t.tec)) return;
     const doOficio = tecnicosDoOficio(t).map((x) => x.id).filter((x) => carga.has(x));
     if (!doOficio.length && !generalistas.length) return;
     const para = doOficio.length ? (doOficio.includes(t.tec ?? "") ? t.tec! : menos(doOficio)) : menos(generalistas);
@@ -3986,6 +3991,13 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
     /** 27/11 (Rúben: «equipas já pré-customizadas, e não técnicos isolados; associar à obra»): a equipa vem para esta obra. Cada tarefa
      *  por começar passa para o membro do ofício dela (o menos carregado nesta obra); as do ofício que a equipa não tem ficam como estão.
      *  Devolve quantas mudaram. Um só «anular». */
+    /** 29/11 (Rúben: «pode entrar sem tarefas, entra na obra como backup»): a equipa na obra como reserva (on) ou fora dela (off). */
+    equipaReserva(id: number, equipa: { id: string; nome: string }, on: boolean) {
+      if (!exigePerm("obra.planear")) return;
+      const d = deal(id), L = (d.obra.equipasReserva ??= []);
+      if (on && !L.includes(equipa.id)) { L.push(equipa.id); log(d, `Plano: a ${equipa.nome} entra na obra como reserva (sem tarefas)`); }
+      if (!on && L.includes(equipa.id)) { L.splice(L.indexOf(equipa.id), 1); log(d, `Plano: a ${equipa.nome} sai da reserva desta obra`); }
+    },
     associarEquipa(id: number, equipa: { nome: string; membros: string[] }, distribuicao?: { ti: number; para: string }[]): number {
       if (!exigePerm("obra.planear")) return 0;
       const d = deal(id), p = d.obra.plano;

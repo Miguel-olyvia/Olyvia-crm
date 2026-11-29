@@ -13,7 +13,7 @@ import { TECS, propostaDeEquipa, type Negocio } from "../motor";
 import { podeNeg } from "../permissoes";
 import { orgDoModoReal } from "../acessosPortal";
 import { ocupacaoDosTecnicos } from "../preparacaoObra";
-import { guardarEquipasObra, lerEquipasObra, useEquipasObra, type EquipaObra } from "../equipa/equipasObra";
+import { equipaDe, guardarEquipasObra, lerEquipasObra, useEquipasObra, type EquipaObra } from "../equipa/equipasObra";
 import { usarTecnicos, type FichaTecnico } from "../equipa/tecnicos";
 import { dataDoDia, estadoVivo, nomeNoPlano } from "./planoVivo";
 import { isoDia } from "../planoObra";
@@ -109,11 +109,12 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
         <ul className="grid gap-2 lg:grid-cols-2">
           {ativas.map((e) => {
             const n = tarefasDe(e), oc = e.membros.map((m) => ({ m, dias: ocupados(m) })), presos = oc.filter((x) => x.dias > 0);
+            const reserva = !n && (d.obra.equipasReserva ?? []).includes(e.id);
             return (
-              <li key={e.id} className={cn("rounded-xl border p-3", n ? "border-primary/40 bg-primary/[0.04]" : "border-border")}>
+              <li key={e.id} className={cn("rounded-xl border p-3", n || reserva ? "border-primary/40 bg-primary/[0.04]" : "border-border")}>
                 <div className="flex flex-wrap items-start gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="text-[15px] font-semibold">{e.nome}{n > 0 && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">nesta obra · {n} {n === 1 ? "tarefa" : "tarefas"}</span>}</p>
+                    <p className="text-[15px] font-semibold">{e.nome}{n > 0 && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">nesta obra · {n} {n === 1 ? "tarefa" : "tarefas"}</span>}{reserva && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">nesta obra · reserva</span>}</p>
                     <p className={cn("text-xs", presos.length ? "text-amber-800 dark:text-amber-300" : "text-success")}>
                       {presos.length ? presos.map((x) => `${nomeDe(x.m).split(" ")[0]} ocupado ${x.dias} ${x.dias === 1 ? "dia" : "dias"}`).join(", ") + " nos dias desta obra" : "Livres nos dias desta obra"}
                     </p>
@@ -134,7 +135,10 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
                   ))}
                 </ul>
                 {planeia && p.estado !== "concluída" && (
-                  <Button type="button" size="sm" className="mt-2 min-h-9 rounded-full" onClick={() => setDistribuir(e)}>Trazer para esta obra</Button>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <Button type="button" size="sm" className="min-h-9 rounded-full" onClick={() => setDistribuir(e)}>{reserva ? "Dar-lhe tarefas" : "Trazer para esta obra"}</Button>
+                    {reserva && <Button type="button" size="sm" variant="ghost" className="min-h-9 rounded-full" onClick={() => run(() => { A.equipaReserva(d.id, e, false); })}>Tirar da reserva</Button>}
+                  </div>
                 )}
               </li>
             );
@@ -162,11 +166,21 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
 function DistribuirEquipa({ ctx, d, equipa, fechar }: { ctx: Ctx; d: Negocio; equipa: EquipaObra; fechar: () => void }) {
   const { A, run } = ctx;
   const p = d.obra.plano!;
-  const proposta = useMemo(() => propostaDeEquipa(p, equipa.membros), [p, equipa.membros]);
-  const [escolha, setEscolha] = useState<Record<number, string>>(() => Object.fromEntries(proposta.map((x) => [x.ti, x.para])));
+  // 29/11 (Rúben): as tarefas que estão com outra equipa ficam com ela; só com a caixa marcada é que passam para esta
+  const [tirarDeOutras, setTirarDeOutras] = useState(false);
+  const proposta = useMemo(() => propostaDeEquipa(p, equipa.membros, { tirarDeOutras }), [p, equipa.membros, tirarDeOutras]);
+  const deOutras = useMemo(() => {
+    const ja = new Set(propostaDeEquipa(p, equipa.membros).map((x) => x.ti));
+    const L = propostaDeEquipa(p, equipa.membros, { tirarDeOutras: true }).filter((x) => !ja.has(x.ti));
+    return { n: L.length, equipas: [...new Set(L.map((x) => (x.de ? equipaDe(x.de)?.nome : null)).filter((x): x is string => !!x))] };
+  }, [p, equipa.membros]);
+  const [trocas, setEscolha] = useState<Record<number, string>>({});
+  const escolha: Record<number, string> = Object.fromEntries(proposta.map((x) => [x.ti, trocas[x.ti] ?? x.para]));
+  const reserva = (d.obra.equipasReserva ?? []).includes(equipa.id);
   const horas = equipa.membros.map((m) => ({ m, h: proposta.filter((x) => escolha[x.ti] === m).reduce((a, x) => a + x.h, 0) }));
   const muda = proposta.filter((x) => escolha[x.ti] !== x.de).length, fora = proposta.filter((x) => !x.doOficio).length;
-  const aplicar = () => { run(() => { A.associarEquipa(d.id, equipa, proposta.map((x) => ({ ti: x.ti, para: escolha[x.ti] }))); }); fechar(); };
+  const aplicar = () => { run(() => { A.associarEquipa(d.id, equipa, proposta.map((x) => ({ ti: x.ti, para: escolha[x.ti] }))); if (reserva) A.equipaReserva(d.id, equipa, false); }); fechar(); };
+  const entrarReserva = () => { run(() => { A.equipaReserva(d.id, equipa, true); }); fechar(); };
   return (
     <div aria-label={`Distribuir as tarefas pela ${equipa.nome}`} className="space-y-3 rounded-xl border border-primary/30 bg-primary/[0.03] p-3">
       <div className="flex items-start justify-between gap-2">
@@ -179,7 +193,15 @@ function DistribuirEquipa({ ctx, d, equipa, fechar }: { ctx: Ctx; d: Negocio; eq
       <ul className="flex flex-wrap gap-1.5" aria-label="Horas de cada um">
         {horas.map(({ m, h }) => <li key={m} className="rounded-full bg-card px-2.5 py-1 text-xs ring-1 ring-border">{nomeDe(m).split(" ")[0]} · {oficioDe(m) || "sem ofício"} · <span className="font-semibold tabular-nums">{Math.round(h * 10) / 10} h</span></li>)}
       </ul>
-      {!proposta.length ? <p className="text-sm text-muted-foreground">Nesta obra não há tarefas por começar do que esta equipa faz ({[...new Set(equipa.membros.map(oficioDe).filter(Boolean))].join(", ") || "sem ofícios"}).</p> : (
+      {deOutras.n > 0 && (
+        <label className="flex min-h-10 cursor-pointer items-center gap-2 rounded-lg px-1 text-sm">
+          <input type="checkbox" checked={tirarDeOutras} onChange={(ev) => { setTirarDeOutras(ev.target.checked); setEscolha({}); }} className="h-4 w-4 accent-[hsl(var(--primary))]" />
+          Passar também {deOutras.n === 1 ? "a tarefa que está" : `as ${deOutras.n} tarefas que estão`} com {deOutras.equipas.length ? deOutras.equipas.map((x) => `a ${x}`).join(", ") : "outras equipas"}
+        </label>
+      )}
+      {!proposta.length ? <p className="text-sm text-muted-foreground">{deOutras.n && !tirarDeOutras
+        ? `O que esta equipa faz já está com ${deOutras.equipas.length ? deOutras.equipas.map((x) => `a ${x}`).join(", ") : "outras equipas"}. Pode entrar na obra como reserva, sem tarefas.`
+        : `Nesta obra não há tarefas por começar do que esta equipa faz (${[...new Set(equipa.membros.map(oficioDe).filter(Boolean))].join(", ") || "sem ofícios"}). Pode entrar como reserva.`}</p> : (
         <ul className="max-h-[50vh] divide-y divide-border overflow-y-auto rounded-xl border border-border bg-card">
           {proposta.map((x) => (
             <li key={x.ti} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
@@ -195,6 +217,7 @@ function DistribuirEquipa({ ctx, d, equipa, fechar }: { ctx: Ctx; d: Negocio; eq
       )}
       <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" className="min-h-10" onClick={fechar}>Cancelar</Button>
+        {!reserva && <Button type="button" variant="outline" className="min-h-10" onClick={entrarReserva}>Entrar como reserva (sem tarefas)</Button>}
         <Button type="button" className="min-h-10" disabled={!muda} onClick={aplicar}>Aplicar a distribuição{muda ? ` (${muda})` : ""}</Button>
       </div>
     </div>

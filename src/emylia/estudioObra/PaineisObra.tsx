@@ -32,6 +32,7 @@ import { AvatarTec, Miniaturas, nomeTec } from "../AcompanhamentoObra";
 import { ConversaDoClienteNaObra } from "../ObraOperacoes";
 import { EstadoFotos, useFotosAJuntar } from "../fotosDaObra";
 import { ausenteNoRh } from "../equipa/tecnicos";
+import { useEquipasObra } from "../equipa/equipasObra";
 import { useInventario } from "../inventario/loja";
 import { EscolherTarefa, ICONE_DA_FASE, iconeDaTarefa } from "./CaminhoCritico";
 import { dispersaoDaEquipa } from "./dispersaoEquipa";
@@ -688,7 +689,10 @@ export function EquipaDaObra({ ctx, d, dias, abrirOutra, novaPara, abrir }: {
   const obras = useMemo(() => obrasDosTecnicos(S, d.id), [S, d.id, S.deals]); // eslint-disable-line react-hooks/exhaustive-deps
   const ocup = ocupacaoDosTecnicos(S, d.id);
   const deFerias = (tec: string, iso: string) => ausenteNoRh(tec, iso) || !!TECS.find((y) => y.id === tec)?.feriasDatas?.includes(iso);
-  const pessoas = [...new Set(p.tasks.map((t) => t.tec).filter((x): x is string => !!x))];
+  // 29/11: também quem está na obra como reserva (a equipa entrou sem tarefas)
+  const equipasObra = useEquipasObra();
+  const reservas = new Set(equipasObra.filter((e) => e.ativa && (d.obra.equipasReserva ?? []).includes(e.id)).flatMap((e) => e.membros));
+  const pessoas = [...new Set([...p.tasks.map((t) => t.tec).filter((x): x is string => !!x), ...reservas])];
   const hoje = p.estado === "em curso" ? p.dia : 0;
   const janela = dias.slice(hoje, hoje + 10);
   const [passar, setPassar] = useState<string | null>(null);
@@ -719,7 +723,7 @@ export function EquipaDaObra({ ctx, d, dias, abrirOutra, novaPara, abrir }: {
               <AvatarTec id={tec} tam="h-10 w-10" />
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-semibold">{nomeTec(tec)}</p>
-                <p className="text-sm text-muted-foreground">{tx?.sk ?? ""} · {ts.length} {ts.length === 1 ? "tarefa" : "tarefas"} nesta obra · {porFazer.length} por fazer</p>
+                <p className="text-sm text-muted-foreground">{tx?.sk ?? ""} · {ts.length ? <>{ts.length} {ts.length === 1 ? "tarefa" : "tarefas"} nesta obra · {porFazer.length} por fazer</> : reservas.has(tec) ? "reserva nesta obra (sem tarefas)" : "sem tarefas nesta obra"}</p>
               </div>
               {planeia && porFazer.length > 0 && <Button type="button" size="sm" variant="ghost" className="min-h-9 rounded-full" onClick={() => setPassar(passar === tec ? null : tec)}><Users className="mr-1 h-4 w-4" aria-hidden="true" />Passar as tarefas</Button>}
             </div>

@@ -74,3 +74,40 @@ describe("28/11: o técnico de um ofício (ex.: gás) não fica com o trabalho d
     } finally { TECS.splice(TECS.findIndex((x) => x.id === "t-geral"), 1); }
   });
 });
+
+describe("29/11: uma equipa não substitui outra; pode entrar como reserva", () => {
+  it("as tarefas que estão com alguém de outra equipa ficam com ela, a não ser que se peça", async () => {
+    const { propostaDeEquipa } = await import("../motor");
+    const { definirEquipasObra } = await import("../equipa/equipasObra");
+    const { d } = obraDeExemplo();
+    const p = d.obra.plano!;
+    const hoje = p.estado === "em curso" ? p.dia : 0;
+    const porComecar = (t: (typeof p.tasks)[number]) => !t.exec && t.dia >= hoje && estadoVivo(t, p) === "por começar";
+    const dono = p.tasks.find((t) => t.tec && porComecar(t) && tecnicosDoOficio(t).some((x) => x.id === t.tec))!.tec!;
+    const doDono = p.tasks.filter((t) => t.tec === dono && porComecar(t)).map((t) => p.tasks.indexOf(t));
+    // outro técnico do mesmo ofício, numa equipa à parte
+    TECS.push({ ...(TECS.find((x) => x.id === dono) as object), id: "t-outro", n: "Outro Teste" } as never);
+    definirEquipasObra([{ id: "eq-dona", nome: "Dona", membros: [dono], ativa: true }, { id: "eq-nova", nome: "Nova", membros: ["t-outro"], ativa: true }], "local");
+    try {
+      const sem = propostaDeEquipa(p, ["t-outro"]);
+      expect(sem.some((x) => doDono.includes(x.ti))).toBe(false);
+      const com = propostaDeEquipa(p, ["t-outro"], { tirarDeOutras: true });
+      expect(com.some((x) => doDono.includes(x.ti))).toBe(true);
+    } finally {
+      definirEquipasObra([], "local");
+      TECS.splice(TECS.findIndex((x) => x.id === "t-outro"), 1);
+    }
+  });
+
+  it("a equipa entra e sai da reserva sem mexer nas tarefas", () => {
+    const { S, d } = obraDeExemplo();
+    const A = acoes(S, () => {}, (fn) => fn());
+    A.role("operacoes");
+    const antes = d.obra.plano!.tasks.map((t) => t.tec);
+    A.equipaReserva(d.id, { id: "eq-x", nome: "Equipa X" }, true);
+    expect(d.obra.equipasReserva).toEqual(["eq-x"]);
+    A.equipaReserva(d.id, { id: "eq-x", nome: "Equipa X" }, false);
+    expect(d.obra.equipasReserva).toEqual([]);
+    expect(d.obra.plano!.tasks.map((t) => t.tec)).toEqual(antes);
+  });
+});
