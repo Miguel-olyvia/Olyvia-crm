@@ -21,9 +21,12 @@ import type { Ctx } from "../pecas";
 
 // a ficha do RH só carrega quando se abre (é grande)
 const NovaPessoaRh = lazy(() => import("./NovaPessoaNaObra"));
+const EditarFuncoes = lazy(() => import("./NovaPessoaNaObra").then((m) => ({ default: m.EditarFuncoesTecnico })));
 
 const nomeDe = (id: string) => TECS.find((x) => x.id === id)?.n ?? id;
 const oficioDe = (id: string) => TECS.find((x) => x.id === id)?.sk ?? "";
+/** Todas as funções do técnico (as várias), para mostrar. */
+const rotuloDe = (id: string) => { const x = TECS.find((y) => y.id === id); return x?.oficiosRotulo ?? x?.sk ?? ""; };
 
 export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { ctx: Ctx; d: Negocio; pedirEquipa?: boolean; fecharPedido?: () => void }) {
   const { S, A, run } = ctx;
@@ -33,6 +36,8 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
   const ativas = equipas.filter((e) => e.ativa && e.membros.length);
   const [editar, setEditar] = useState<EquipaObra | "nova" | null>(null);
   const [novaPessoa, setNovaPessoa] = useState(false);
+  // 29/11 (Rúben: «poder editar novamente os técnicos (a ficha de skills)»): o técnico tocado numa equipa
+  const [editarTec, setEditarTec] = useState<string | null>(null);
   // 28/11: a pessoa da criação rápida entra logo na lista dos técnicos (sem recarregar); a próxima leitura do Catálogo já a traz do RH
   const [, setNovos] = useState(0);
   const oficiosDoCatalogo = useMemo(() => (S.custos?.perfis ?? []).map((x) => ({ id: x.id, n: x.n })), [S.custos?.perfis]);
@@ -113,7 +118,17 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
                   {planeia && <Button type="button" size="sm" variant="ghost" className="min-h-9 rounded-full" aria-label={`Editar a ${e.nome}`} onClick={() => setEditar(e)}><Pencil className="h-4 w-4" aria-hidden="true" /></Button>}
                 </div>
                 <ul className="mt-2 flex flex-wrap gap-1.5">
-                  {e.membros.map((m) => <li key={m} className="rounded-full border border-border px-2.5 py-1 text-xs">{nomeDe(m)} <span className="text-muted-foreground">· {oficioDe(m) || "sem ofício"}</span></li>)}
+                  {e.membros.map((m) => (
+                    <li key={m}>
+                      {planeia ? (
+                        <button type="button" onClick={() => setEditarTec(m)} aria-label={`Editar as funções de ${nomeDe(m)}`}
+                          className="group inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs hover:border-primary/50 hover:bg-primary/[0.04]">
+                          {nomeDe(m)} <span className="text-muted-foreground">· {rotuloDe(m) || "sem ofício"}</span>
+                          <Pencil className="h-3 w-3 text-muted-foreground opacity-60 group-hover:opacity-100" aria-hidden="true" />
+                        </button>
+                      ) : <span className="inline-flex rounded-full border border-border px-2.5 py-1 text-xs">{nomeDe(m)} <span className="text-muted-foreground">· {rotuloDe(m) || "sem ofício"}</span></span>}
+                    </li>
+                  ))}
                 </ul>
                 {planeia && p.estado !== "concluída" && (
                   <Button type="button" size="sm" className="mt-2 min-h-9 rounded-full" onClick={() => setDistribuir(e)}>Trazer para esta obra</Button>
@@ -122,6 +137,12 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
             );
           })}
         </ul>
+      )}
+      {editarTec && TECS.some((x) => x.id === editarTec) && (
+        <Suspense fallback={null}>
+          <EditarFuncoes tecnico={TECS.find((x) => x.id === editarTec) as FichaTecnico} oficios={oficiosDoCatalogo} fechar={() => setEditarTec(null)} aoGravar={juntarTecnico}
+            aoCriarOficio={(o) => { if (S.custos && !S.custos.perfis.some((x) => x.id === o.id)) S.custos.perfis.push({ id: o.id, n: o.n, salario: null }); }} />
+        </Suspense>
       )}
       {novaPessoa && (
         <Suspense fallback={null}>

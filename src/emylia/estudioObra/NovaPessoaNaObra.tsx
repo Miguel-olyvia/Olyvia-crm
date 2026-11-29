@@ -7,8 +7,8 @@
 //    faz (os ofícios do Catálogo, por toque). Ficam no RH com um cargo de técnico de obra (o de subempreiteiro, se existir) e os ofícios
 //    escolhidos; o resto da ficha completa-se depois no RH. Sem convite (sem conta). Entram logo nas equipas desta página, sem recarregar.
 //  · Completa: a ficha toda do RH, como antes.
-import { useMemo, useState } from "react";
-import { ArrowLeft, Building2, Check, ChevronDown, ClipboardList, Loader2, Phone, Plus, Search, Sparkles, Trash2, UserPlus, X, Zap } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Building2, Check, ChevronDown, ClipboardList, Loader2, Lock, Phone, Plus, Search, Sparkles, Trash2, UserPlus, X, Zap } from "lucide-react";
 import { NovaPessoaDialogo } from "@/components/hr/NovaPessoaDialogo";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -305,8 +305,10 @@ const Passo = ({ n }: { n: number }) => (
 );
 
 /** As funções de um técnico: as escolhidas à vista (um toque tira), a pesquisa e as sugestões; sem resultado, criar a função. */
-function FuncoesDoTecnico({ n, lista, escolhidas, mudar, criarFuncao }: {
+function FuncoesDoTecnico({ n, lista, escolhidas, mudar, criarFuncao, fixas = [] }: {
   n: number; lista: readonly OficioEscolha[]; escolhidas: string[]; mudar: (faz: string[]) => void;
+  /** As que não se tiram (vêm do cargo no RH). */
+  fixas?: readonly string[];
   criarFuncao: (nome: string) => Promise<OficioEscolha | null>;
 }) {
   const [q, setQ] = useState("");
@@ -326,7 +328,11 @@ function FuncoesDoTecnico({ n, lista, escolhidas, mudar, criarFuncao }: {
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center gap-1.5" aria-live="polite">
         <span className="text-xs font-medium text-muted-foreground">Funções:</span>
-        {escolhidasO.length ? escolhidasO.map((o) => (
+        {escolhidasO.length ? escolhidasO.map((o) => fixas.includes(o.id) ? (
+          <span key={o.id} title="Vem do cargo no RH" className="inline-flex min-h-8 items-center gap-1 rounded-full bg-primary/80 px-3 text-sm font-medium text-primary-foreground">
+            <Lock className="h-3.5 w-3.5 opacity-80" aria-label="do cargo" />{nomeDaFuncao(o.n)}
+          </span>
+        ) : (
           <button key={o.id} type="button" onClick={() => mudar(escolhidas.filter((x) => x !== o.id))} aria-label={`Tirar a função ${o.n}`}
             className="inline-flex min-h-8 items-center gap-1 rounded-full bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90">
             {nomeDaFuncao(o.n)}<X className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
@@ -360,5 +366,118 @@ function FuncoesDoTecnico({ n, lista, escolhidas, mudar, criarFuncao }: {
         )}
       </div>
     </div>
+  );
+}
+
+// 29/11 (Rúben: «precisamos também de poder editar novamente os técnicos (a tal ficha de skills)»). Toca-se no técnico numa equipa do
+// Estúdio da obra e abrem-se as funções dele: as que vêm do cargo no RH ficam fixas; as outras escolhem-se como na criação rápida
+// (pesquisa, várias, «Criar função»). Grava na ficha do RH (rh_guardar_oficios_pessoa, só as que não vêm do cargo) e muda já o técnico
+// nesta página. «Abrir a ficha no RH» para o resto.
+interface OficioDaPessoa { id: string; nome: string; herdado?: boolean; extra?: boolean; ligado?: boolean }
+
+export function EditarFuncoesTecnico({ tecnico, oficios = [], fechar, aoGravar, aoCriarOficio }: {
+  tecnico: FichaTecnico; oficios?: readonly OficioEscolha[]; fechar: () => void;
+  aoGravar?: (t: FichaTecnico) => void; aoCriarOficio?: (o: OficioEscolha) => void;
+}) {
+  const { activeCompany } = useCompany();
+  const pessoa = tecnico.pessoaRhId ?? tecnico.id;
+  const [lidos, setLidos] = useState<OficioDaPessoa[] | null>(null);
+  const [cargo, setCargo] = useState("");
+  const [erro, setErro] = useState("");
+  const [escolhidas, setEscolhidas] = useState<string[]>([]);
+  const [novas, setNovas] = useState<OficioEscolha[]>([]);
+  const [aGravar, setAGravar] = useState(false);
+  // a lista das funções: as do Catálogo, as da ficha que não estão nele e as criadas aqui
+  const lista = useMemo(() => {
+    const L = [...oficios];
+    for (const o of lidos ?? []) if (!L.some((x) => semAcento(x.n) === semAcento(o.nome))) L.push({ id: o.id, n: o.nome });
+    for (const o of novas) if (!L.some((x) => x.id === o.id)) L.push(o);
+    return L.filter((o) => o.n).sort((a, b) => a.n.localeCompare(b.n, "pt", { sensitivity: "base" }));
+  }, [oficios, lidos, novas]);
+  const chaveDe = (nome: string) => lista.find((x) => semAcento(x.n) === semAcento(nome))?.id;
+  const fixas = useMemo(() => (lidos ?? []).filter((o) => o.herdado).map((o) => chaveDe(o.nome)).filter((x): x is string => !!x), [lidos, lista]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    let vivo = true;
+    if (!activeCompany?.id) return;
+    void hrRpc("rh_ler_oficios_pessoa", { p_org: activeCompany.id, p_pessoa: pessoa }).then(({ data, error }) => {
+      if (!vivo) return;
+      if (error) { setErro(error.message ?? "Não foi possível ler as funções."); setLidos([]); return; }
+      const d = (data ?? {}) as { oficios?: OficioDaPessoa[]; cargo?: { nome: string } | null };
+      const L = d.oficios ?? [];
+      setLidos(L);
+      setCargo(d.cargo?.nome ?? "");
+      // as ligadas, pela chave do Catálogo (o nome); as que o Catálogo não tem ficam com o id da ficha
+      setEscolhidas(L.filter((o) => o.ligado).map((o) => oficios.find((x) => semAcento(x.n) === semAcento(o.nome))?.id ?? o.id));
+    });
+    return () => { vivo = false; };
+  }, [activeCompany?.id, pessoa]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const criarFuncao = async (nome: string): Promise<OficioEscolha | null> => {
+    const n = nome.replace(/\s+/g, " ").trim();
+    if (!n || !activeCompany?.id) return null;
+    const { data, error } = await supabase.rpc("cat_guardar_perfil" as never, { p_org: activeCompany.id, p_id: null, p_nome: n, p_salario_referencia: null } as never);
+    if (error || !data) { toast.error("Não foi possível criar a função", { description: error?.message ?? "Tente outra vez, ou crie-a no Catálogo." }); return null; }
+    const o = { id: String(data), n };
+    setNovas((L) => [...L, o]);
+    aoCriarOficio?.(o);
+    return o;
+  };
+
+  const gravar = async () => {
+    if (!activeCompany?.id || !lidos) return;
+    setAGravar(true); setErro("");
+    // o id na ficha de cada função escolhida: pelo nome (as da ficha) ou o próprio (as criadas aqui, que já são da ficha)
+    const idDaFicha = (k: string) => {
+      const n = lista.find((x) => x.id === k)?.n ?? "";
+      return lidos.find((o) => semAcento(o.nome) === semAcento(n))?.id ?? novas.find((x) => x.id === k)?.id ?? (lidos.some((o) => o.id === k) ? k : null);
+    };
+    const extras = escolhidas.filter((k) => !fixas.includes(k)).map(idDaFicha).filter((x): x is string => !!x);
+    const { error } = await hrRpc("rh_guardar_oficios_pessoa", { p_org: activeCompany.id, p_pessoa: pessoa, p_skills: [...new Set(extras)] });
+    setAGravar(false);
+    if (error) { setErro(error.message ?? "Não foi possível gravar."); return; }
+    const nomes = escolhidas.map((k) => lista.find((x) => x.id === k)?.n ?? "").filter(Boolean);
+    const { oficiosRotulo: _r, ...base } = tecnico;
+    aoGravar?.({
+      ...base, sk: nomes[0] ?? "", perfilId: escolhidas[0], perfis: [...escolhidas],
+      ...(nomes.length > 1 ? { oficiosRotulo: [...nomes].sort((a, b) => a.localeCompare(b, "pt")).join(" · ") } : {}),
+    });
+    toast.success(`Funções de ${tecnico.n.split(" ")[0]} gravadas`);
+    fechar();
+  };
+
+  return (
+    <Dialog open onOpenChange={(v) => { if (!v) fechar(); }}>
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader className="space-y-1">
+          <div className="flex items-center gap-3">
+            <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{iniciais(tecnico.n)}</span>
+            <div className="min-w-0 text-left">
+              <DialogTitle className="truncate">{tecnico.n}</DialogTitle>
+              <DialogDescription>{cargo ? `Cargo no RH: ${cargo}` : "As funções deste técnico"}</DialogDescription>
+            </div>
+          </div>
+        </DialogHeader>
+        {lidos === null ? (
+          <p role="status" className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />A ler as funções…</p>
+        ) : (
+          <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); void gravar(); }}>
+            <div className="rounded-2xl border border-border bg-muted/30 p-3 sm:p-4">
+              <FuncoesDoTecnico n={1} lista={lista} escolhidas={escolhidas} fixas={fixas} mudar={setEscolhidas} criarFuncao={criarFuncao} />
+            </div>
+            {fixas.length > 0 && <p className="text-xs text-muted-foreground">As funções com cadeado vêm do cargo no RH: mudam-se no cargo.</p>}
+            {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
+            <div className="sticky bottom-0 -mx-6 -mb-6 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background/95 px-6 py-3 backdrop-blur">
+              <a href={`/rh-exemplo/pessoas/${pessoa}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-primary hover:underline">
+                <ClipboardList className="h-4 w-4" aria-hidden="true" />Abrir a ficha no RH
+              </a>
+              <Button type="submit" className="min-h-11 px-5" disabled={aGravar}>
+                {aGravar ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />}Gravar
+              </Button>
+            </div>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
