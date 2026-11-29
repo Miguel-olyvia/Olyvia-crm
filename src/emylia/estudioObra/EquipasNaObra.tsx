@@ -26,7 +26,10 @@ const EditarFuncoes = lazy(() => import("./NovaPessoaNaObra").then((m) => ({ def
 const nomeDe = (id: string) => TECS.find((x) => x.id === id)?.n ?? id;
 const oficioDe = (id: string) => TECS.find((x) => x.id === id)?.sk ?? "";
 /** Todas as funções do técnico (as várias), para mostrar. */
-const rotuloDe = (id: string) => { const x = TECS.find((y) => y.id === id); return x?.oficiosRotulo ?? x?.sk ?? ""; };
+const rotuloDe = (id: string) => {
+  const x = TECS.find((y) => y.id === id), L = (x?.oficiosRotulo ?? x?.sk ?? "").split(" · ").filter(Boolean);
+  return L.length > 2 ? `${L.slice(0, 2).join(" · ")} +${L.length - 2}` : L.join(" · ");
+};
 
 export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { ctx: Ctx; d: Negocio; pedirEquipa?: boolean; fecharPedido?: () => void }) {
   const { S, A, run } = ctx;
