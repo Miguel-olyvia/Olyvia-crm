@@ -17,6 +17,7 @@
 //     ou perdido nessa fase ou depois do orçamento. Negócios anulados não contam.
 //   - Devolve só nome, email, telefone, empresa, obra e mês (do negócio mais recente) e o
 //     consentimento. Páginas de até 500, por ordem do id; next_cursor = null na última.
+//   - A resposta leva a organização da chave ({ id, name }), para a plataforma saber a marca.
 //   - Limite: 60 pedidos por minuto por IP e por chave. Cada pedido conta em usage_count.
 //
 // Os campos têm os nomes que a plataforma aceita em POST /api/v1/contacts (external_id, name,
@@ -106,6 +107,9 @@ Deno.serve(async (req) => {
       .update({ last_used_at: new Date().toISOString(), usage_count: (chave.usage_count || 0) + 1 })
       .eq('id', chave.id);
 
+    const { data: orgLida } = await sb.from('anew_organizations').select('id, name').eq('id', org).maybeSingle();
+    const organization = { id: org, name: (orgLida?.name as string | undefined) ?? null };
+
     const contacts: ContactoCampanha[] = [];
     let cursor = p.after;
     let fim = false;
@@ -154,7 +158,7 @@ Deno.serve(async (req) => {
       if (pessoas.length < LOTE && cursor === pessoas[pessoas.length - 1].id) { fim = true; break; }
     }
 
-    return json({ ok: true, contacts, next_cursor: fim ? null : cursor });
+    return json({ ok: true, organization, contacts, next_cursor: fim ? null : cursor });
   } catch (e) {
     await captureError(e, { function: 'contactos-campanha' });
     console.error('[contactos-campanha]', e instanceof Error ? e.message : e);

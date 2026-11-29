@@ -82,6 +82,7 @@ beforeEach(async () => {
       pessoa(6),
       pessoa(7),
     ],
+    anew_organizations: [{ id: ORG, name: 'Mudelar' }, { id: OUTRA, name: 'Outra' }],
     anew_entity_emails: [{ entity_id: id(5), email: 'reserva@exemplo.pt', is_primary: true }],
     anew_entity_phones: [{ entity_id: id(1), phone_number: '912345678', country_code: '+351', is_primary: true }],
     data_erasure_requests: [{ entity_id: id(6), status: 'pending' }, { entity_id: id(7), status: 'rejected' }],
@@ -127,6 +128,7 @@ describe('contactos-campanha: a lista', () => {
     const b = await r.json();
     expect(b.contacts.map((c: Linha) => c.external_id)).toEqual([id(1), id(5), id(7)]);
     expect(b.next_cursor).toBeNull();
+    expect(b.organization).toEqual({ id: ORG, name: 'Mudelar' });
     expect(b.contacts[0]).toEqual({
       external_id: id(1), name: 'Pessoa 1', email: 'p1@exemplo.pt', phone: '+351 912345678', company: null,
       project: 'cozinha', month: 'setembro', consent: true, consent_at: '2026-11-01T00:00:00Z',
