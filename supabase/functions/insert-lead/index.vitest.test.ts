@@ -21,6 +21,7 @@ const estado = vi.hoisted(() => ({
   captarEnvio: vi.fn(),
   client: null as unknown,
   captureError: vi.fn(async () => undefined),
+  scopes: ['leads.write'] as string[] | null,
 }));
 
 const ORG = 'aaaaaaaa-0000-4000-8000-000000000001';
@@ -28,7 +29,7 @@ const ORG = 'aaaaaaaa-0000-4000-8000-000000000001';
 function clienteSimulado() {
   const builder: Record<string, unknown> = {};
   for (const m of ['select', 'eq', 'update', 'is', 'in', 'maybeSingle', 'order']) builder[m] = () => builder;
-  builder.single = () => Promise.resolve({ data: { id: 'tok', organization_id: ORG, is_active: true, usage_count: 0 }, error: null });
+  builder.single = () => Promise.resolve({ data: { id: 'tok', organization_id: ORG, is_active: true, usage_count: 0, scopes: estado.scopes }, error: null });
   builder.then = (r: (v: unknown) => unknown) => Promise.resolve({ data: null, error: null }).then(r);
   return {
     from: () => builder,
@@ -45,6 +46,7 @@ let handler: (req: Request) => Promise<Response>;
 beforeEach(async () => {
   estado.client = clienteSimulado();
   estado.captureError.mockClear();
+  estado.scopes = ['leads.write'];
   estado.captarEnvio.mockReset().mockResolvedValue({ ok: true, submissionId: 'sub-1', entityId: 'ent-1', created: false });
   vi.stubEnv('NIF_HMAC_KEY', 'A'.repeat(43) + '=');
   (globalThis as Record<string, unknown>).Deno = {
@@ -109,5 +111,19 @@ describe('insert-lead: resposta igual para pessoa nova e conhecida', () => {
     const r = await handler(pedido(JSON.stringify({ first_name: 'Bot', website: 'http://spam' })));
     const corpo = await r.json();
     expect(corpo).not.toHaveProperty('entity_id');
+  });
+});
+
+describe('insert-lead: ambito da chave', () => {
+  it('uma chave so de leitura (contacts.read) nao cria leads: 403 sem escrever', async () => {
+    estado.scopes = ['contacts.read'];
+    const r = await handler(pedido(JSON.stringify({ first_name: 'Ana', last_name: 'Silva', email: 'ana@exemplo.pt' })));
+    expect(r.status).toBe(403);
+    expect(estado.captarEnvio).not.toHaveBeenCalled();
+  });
+  it('uma chave sem ambitos tambem nao: 403', async () => {
+    estado.scopes = null;
+    const r = await handler(pedido(JSON.stringify({ first_name: 'Ana', last_name: 'Silva', email: 'ana@exemplo.pt' })));
+    expect(r.status).toBe(403);
   });
 });

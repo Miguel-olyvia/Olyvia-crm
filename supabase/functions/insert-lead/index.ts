@@ -110,11 +110,14 @@ Deno.serve(async (req) => {
 
     const { data: scopedToken, error: scopedError } = await supabase
       .from('scoped_api_tokens')
-      .select('id, organization_id, is_active, usage_count')
+      .select('id, organization_id, is_active, usage_count, scopes')
       .eq('token_key', apiKey)
       .eq('is_active', true)
       .single();
     if (scopedError || !scopedToken) return json({ error: 'Invalid or inactive API key' }, 401);
+    // 29/11: so cria leads uma chave com o ambito leads.write (o que as chaves nascem a ter). Uma chave
+    // so de leitura (contacts.read, a da plataforma de emails) nao escreve aqui.
+    if (!(scopedToken.scopes ?? []).includes('leads.write')) return json({ error: 'API key lacks the leads.write scope' }, 403);
 
     const organizationId = scopedToken.organization_id;
     if (!organizationId) return json({ error: 'API token has no organization_id configured' }, 400);
