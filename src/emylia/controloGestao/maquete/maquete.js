@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template c24a15e577b9 — não editar à mão.
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 5e890aecc561 — não editar à mão.
  * O código abaixo é o da maquete aprovada do Controlo de Gestão, sem alterações de lógica (ver TROCAS no script).
  * O Analista usa opts.claude (analista/motorApp.ts: Gemini pela Edge Function controlo-gestao-ai); sem ele fica escondido. */
 /* eslint-disable */
@@ -3735,10 +3735,214 @@ function ligRedeHtml() {
       <div class="rd-bot rd-ui">${rdZm().replace('<div class="rd-zm rd-ui">', '<div class="rd-zm">')}<span id="lgZc"${LS.sel ? "" : " hidden"}><button type="button" class="rd-b" data-lg="limpar">Limpar</button></span><div class="rd-leg" aria-hidden="true">${leg}</div></div>
     </div><aside class="lg-pn" id="lgPn" aria-label="Detalhe do ponto escolhido">${LS.sel ? ligPainel(LS.sel) : LS.modo === "saude" ? ligSaudePainel() : ""}</aside></div>`;
 }
+/* ================================================================ v2k · Ligações · Análise de gestão
+   A empresa vista como uma cadeia: do pedido ao dinheiro recebido. Os números são os do resto do painel (NEG_OK, CART, M, contratado,
+   como()); só se juntam datas que já vêm nas leituras (criado, proposta enviada/aceite, contrato, EC, faturas, pagamentos, obra).
+   Sem histórico de fases na leitura: nas fases 0-2 o tempo conta desde que o pedido entrou. */
+const LGG = { f: "", sel: null, exc: false };
+const LGG_ET = [
+  { k: "contactar", t: "Por contactar", d: "Pedido entrou, ainda ninguém ligou" },
+  { k: "contacto", t: "Contacto", d: "Já houve contacto, falta marcar a visita" },
+  { k: "visita", t: "Visita", d: "Visita marcada ou feita" },
+  { k: "negocio", t: "Negócio", d: "Orçamento e proposta" },
+  { k: "financeiro", t: "Financeiro", d: "Aceite: contrato e pagamento" },
+  { k: "arranque", t: "Obra por arrancar", d: "EC emitida, plano à espera do arranque" },
+  { k: "obra", t: "Obra em curso", d: "Equipas no terreno" },
+  { k: "receber", t: "Por receber", d: "Obra concluída com dinheiro por receber" },
+  { k: "fechado", t: "Fechado", d: "Obra concluída e tudo recebido" }
+];
+const LGG_IX = Object.fromEntries(LGG_ET.map((e, i) => [e.k, i]));
+const lggT = s => (s ? new Date(String(s).length <= 10 ? s + "T12:00:00" : s).getTime() : null);
+const lggDias = (a, b) => { const x = lggT(a), y = b == null ? HOJE.getTime() : lggT(b); return x == null || y == null ? null : Math.max(0, (y - x) / 864e5); };
+const lggMed = xs => { const v = xs.filter(x => x != null && !isNaN(x)).sort((a, b) => a - b); if (!v.length) return null; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+const lggEntre = (a, b) => (a && b ? lggDias(a, b) : null);
+const lggDiasTx = d => d == null ? "—" : d < 1 ? "menos de 1 dia" : pl(Math.round(d), "dia", "dias");
+
+/* as datas do percurso de um negócio (só as que existem) */
+function lggMarcos(n) {
+  const q = n.q, ct = n.ctP, o = n.obras[0] || null, fats = n.fatOk.filter(f => !f.adenda);
+  const fatEm = fats.map(f => f.emitida).filter(Boolean).sort();
+  const pags = fats.flatMap(f => f.pag.filter(p => p.validado && !p.recusado).map(p => p.validado)).filter(Boolean).sort();
+  const ctt = contratado(n), tudo = ctt > 0 && n.recebido >= ctt - 0.5;
+  return {
+    pedido: n.criado, proposta: q && q.enviado, aceite: q && q.aceite, contrato: ct && ctAss(ct) ? ct.assinado : null,
+    fatura: fatEm[0] || null, pago: pags[0] || null, ec: ct && ct.ec && ct.ec_em ? ct.ec_em : null,
+    obraIni: o && o.iniciada, obraFim: o && o.concluida, recebido: tudo ? pags[pags.length - 1] || null : null,
+    perdido: negFora(n) ? n.perdido_em || n.anulado_em || null : null
+  };
+}
+const LGG_MARCOS = [["pedido", "Pedido entrou"], ["proposta", "Proposta enviada"], ["aceite", "Proposta aceite"], ["contrato", "Contrato assinado"], ["fatura", "1.ª fatura emitida"],
+  ["pago", "1.º pagamento validado"], ["ec", "EC emitida"], ["obraIni", "Obra arrancou"], ["obraFim", "Obra concluída"], ["recebido", "Tudo recebido"], ["perdido", "Perdido ou anulado"]];
+
+/* onde está o negócio agora, desde quando, e o ponto mais longe a que chegou */
+function lggOnde(n) {
+  const m = lggMarcos(n), o = n.obras[0] || null;
+  if (negFora(n)) return { k: "perdido", ent: m.perdido, m, alc: Math.min(n.fase || 0, 4) };
+  let k, ent;
+  if ((n.fase || 0) < 5 && !(m.ec)) {
+    k = ["contactar", "contacto", "visita", "negocio", "financeiro"][Math.min(n.fase || 0, 4)];
+    ent = k === "financeiro" ? m.aceite || m.contrato || n.criado : k === "negocio" ? n.criado : n.criado;
+  } else if (!o || (o.estado !== "em_curso" && o.estado !== "concluida")) { k = "arranque"; ent = m.ec || m.contrato || m.aceite || n.criado; }
+  else if (o.estado === "em_curso") { k = "obra"; ent = o.iniciada || m.ec || n.criado; }
+  else if (m.recebido) { k = "fechado"; ent = m.recebido; }
+  else { k = "receber"; ent = o.concluida || m.ec || n.criado; }
+  return { k, ent, m, alc: LGG_IX[k] };
+}
+
+/* o tempo normal de cada passo: a mediana dos negócios que já o passaram (mínimo 3); senão 14 dias */
+function lggNormal(xs) {
+  const saida = {
+    negocio: x => lggEntre(x.m.pedido, x.m.proposta), financeiro: x => lggEntre(x.m.aceite, x.m.ec || x.m.contrato),
+    arranque: x => lggEntre(x.m.ec, x.m.obraIni), obra: x => lggEntre(x.m.obraIni, x.m.obraFim), receber: x => lggEntre(x.m.obraFim, x.m.recebido)
+  };
+  const R = {};
+  LGG_ET.forEach(e => {
+    const f = saida[e.k], amostra = f ? xs.map(f).filter(v => v != null) : [];
+    const med = amostra.length >= 3 ? lggMed(amostra) : null;
+    R[e.k] = { med, n: amostra.length, lim: med != null ? Math.max(7, 2 * med) : 14 };
+  });
+  return R;
+}
+
+function lggDados() {
+  const base = LGG.exc ? D.negocios : NEG_OK;
+  const xs = base.map(n => { const o = lggOnde(n), x = M.byId.get(n.id); return { n, x, ...o, dias: o.ent ? lggDias(o.ent) : null, pf: n.q ? n.q.pf : null }; });
+  const N = lggNormal(xs);
+  xs.forEach(r => {
+    const o = r.n.obras[0] || null;
+    if (r.k === "obra") { r.parado = !!(o && o.atrasadas); r.porque = r.parado ? pl(o.atrasadas, "tarefa atrasada", "tarefas atrasadas") : ""; }
+    else if (r.k === "arranque" && o && o.inicio_prev) { r.parado = lggT(o.inicio_prev) < HOJE.getTime() - 864e5; r.porque = r.parado ? "o início previsto (" + dt(o.inicio_prev) + ") já passou" : ""; }
+    else { r.parado = r.k !== "perdido" && r.k !== "fechado" && r.dias != null && r.dias > N[r.k].lim; r.porque = r.parado ? "há mais de " + lggDiasTx(N[r.k].lim) + " neste passo" : ""; }
+  });
+  const vivos = xs.filter(r => r.k !== "perdido");
+  const et = LGG_ET.map((e, i) => {
+    const aqui = vivos.filter(r => r.k === e.k);
+    return { ...e, i, xs: aqui, n: aqui.length, eur: sum(aqui.map(r => r.pf)), parados: aqui.filter(r => r.parado), normal: N[e.k],
+      alc: xs.filter(r => r.alc >= i).length };
+  });
+  et.forEach((e, i) => { const nx = et[i + 1]; e.passa = nx && e.alc && nx.alc ? nx.alc / e.alc : null; }); // ninguém chegou ao passo seguinte: sem %
+  return { xs, vivos, et, N, perd: xs.filter(r => r.k === "perdido") };
+}
+
+/* os resultados que o gestor tira da cadeia */
+function lggResumo(G) {
+  const comEc = G.xs.filter(r => r.m.ec), comPago = G.xs.filter(r => r.m.pago);
+  const ciclo = lggMed(comEc.map(r => lggDias(r.m.pedido, r.m.ec))), aoDinheiro = lggMed(comPago.map(r => lggDias(r.m.pedido, r.m.pago)));
+  const decididos = G.xs.filter(r => r.k === "perdido" || r.alc >= LGG_IX.arranque), ganhos = decididos.filter(r => r.k !== "perdido");
+  const gar = G.et.filter(e => e.parados.length).sort((a, b) => sum(b.parados.map(r => r.pf)) - sum(a.parados.map(r => r.pf)) || b.parados.length - a.parados.length)[0] || null;
+  const assin = sum(CART.map(contratado)), fat = sum(CART.map(n => n.faturado)), rec = sum(CART.map(n => n.recebido));
+  const cap = como().find(c => c.k === "cap");
+  return { ciclo, nCiclo: comEc.length, aoDinheiro, nDinheiro: comPago.length, decididos: decididos.length, ganhos: ganhos.length, gar, assin, fat, rec, cap };
+}
+
+function lggKpi(l, v, s, cls = "") { return `<div class="lgg-k ${cls}"><div class="l">${l}</div><div class="v">${v}</div>${s ? `<div class="ts">${s}</div>` : ""}</div>`; }
+
+function lggCadeiaHtml(G) {
+  return `<ol class="lgg-ch" aria-label="A cadeia da empresa, do pedido ao dinheiro">${G.et.map((e, i) => {
+    const on = LGG.f === e.k, pr = e.parados.length;
+    const seta = i < G.et.length - 1 ? `<li class="lgg-ar" aria-hidden="true"><span class="p">${e.passa == null ? "" : pct(e.passa, 0)}</span><span class="t">${e.normal.med != null ? "~" + lggDiasTx(e.normal.med) : ""}</span></li>` : "";
+    return `<li class="lgg-et"><button type="button" data-lggf="${e.k}" aria-pressed="${on}" class="${pr ? "pr" : ""}${e.n ? "" : " vz"}" aria-label="${esc(`${e.t}: ${e.n} negócios, ${eur(e.eur)} sem IVA${pr ? `, ${pr} parados` : ""}. Carrega para ver a lista.`)}">
+      <span class="t">${e.t}</span><span class="n">${num(e.n)}</span><span class="e">${e.n ? eur(e.eur) : "—"}</span>
+      <span class="s">${pr ? `<span class="b bad">${pl(pr, "parado", "parados")}</span>` : e.n ? '<span class="b ok">a andar</span>' : '<span class="ts">vazio</span>'}</span></button></li>${seta}`;
+  }).join("")}</ol>
+  <p class="ts lgg-leg">Por cima das setas: a % que passa ao passo seguinte (de todos os negócios que chegaram a este passo) e o tempo normal do passo. «Parado»: na obra em curso, com tarefas atrasadas em relação ao plano; por arrancar, com o início previsto já passado; nos outros passos, mais do dobro do tempo normal (mínimo 7 dias; sem 3 negócios de histórico, 14 dias). Nas fases Por contactar, Contacto e Visita conta desde que o pedido entrou.</p>`;
+}
+
+function lggFaixasHtml(R) {
+  const barra = (v, t) => `<div class="lgg-bar"><i style="width:${t ? Math.min(100, (v / t) * 100) : 0}%"></i></div>`;
+  const pos = NEG_OK.filter(n => !negFora(n)).flatMap(n => n.pos), posT = sum(pos.map(p => p.total)), posR = sum(pos.map(p => p.receb)), posAb = pos.filter(p => p.receb < p.total - 0.5);
+  const obras = D.obras.filter(o => o.ok && o.estado !== "concluida"), hP = sum(obras.map(o => o.hPrev)), hR = sum(obras.map(o => o.hReal || 0));
+  return `<div class="lgg-fx">
+    <section class="lgg-f"><h3>${ico("euro", "sm")}Dinheiro <span class="ts">com IVA · carteira aceite</span></h3>
+      <div class="row"><span>Contratado</span><b class="n">${eur(R.assin)}</b></div>${barra(R.assin, R.assin)}
+      <div class="row"><span>Faturado</span><b class="n">${eur(R.fat)} <span class="ts">${R.assin ? pct(R.fat / R.assin, 0) : ""}</span></b></div>${barra(R.fat, R.assin)}
+      <div class="row"><span>Recebido</span><b class="n">${eur(R.rec)} <span class="ts">${R.assin ? pct(R.rec / R.assin, 0) : ""}</span></b></div>${barra(R.rec, R.assin)}
+      <p class="ts">Por faturar ${eur(Math.max(0, R.assin - R.fat))} · por receber ${eur(Math.max(0, R.assin - R.rec))}</p></section>
+    <section class="lgg-f"><h3>${ico("users", "sm")}Equipas <span class="ts">obras por acabar</span></h3>
+      <div class="row"><span>Horas vendidas</span><b class="n">${num(hP)} h</b></div>${barra(hP, hP)}
+      <div class="row"><span>Horas já registadas</span><b class="n">${num(hR)} h</b></div>${barra(hR, hP)}
+      <p class="ts">${R.cap ? `Trabalho em carteira: <b>${txt(R.cap.v)}</b>${R.cap.vs ? " · " + txt(R.cap.vs) : ""}` : ""}</p></section>
+    <section class="lgg-f"><h3>${ico("box", "sm")}Compras <span class="ts">encomendas a fornecedor</span></h3>
+      <div class="row"><span>Encomendado</span><b class="n">${eur(posT)}</b></div>${barra(posT, posT)}
+      <div class="row"><span>Recebido</span><b class="n">${eur(posR)} <span class="ts">${posT ? pct(posR / posT, 0) : ""}</span></b></div>${barra(posR, posT)}
+      <p class="ts">${pl(posAb.length, "encomenda por receber", "encomendas por receber")}</p></section></div>`;
+}
+
+function lggTabelaHtml(G) {
+  const xs = (LGG.f ? (LGG.f === "perdido" ? G.perd : G.vivos.filter(r => r.k === LGG.f)) : G.vivos).slice()
+    .sort((a, b) => (b.parado - a.parado) || ((b.dias || 0) - (a.dias || 0)));
+  const et = k => k === "perdido" ? "Perdido ou anulado" : LGG_ET[LGG_IX[k]].t;
+  const obra = r => { const o = r.n.obras[0]; return o ? `${esc(o.codigo)} · ${esc(o.estado.replace("_", " "))}${o.hPrev ? `<div class="ts">${num(o.hReal || 0)} de ${num(o.hPrev)} h</div>` : ""}` : '<span class="ts">—</span>'; };
+  const tit = LGG.f ? `${et(LGG.f)} · ${pl(xs.length, "negócio", "negócios")}` : `Todos os negócios em curso · ${xs.length}`;
+  return `<section class="lgg-tb"><div class="lgg-tbh"><h3>${tit}</h3>
+      <div class="lgg-tbo">${LGG.f ? `<button type="button" class="btn sm" data-lggf="">Ver todos</button>` : ""}<button type="button" class="btn sm" data-lggf="perdido" aria-pressed="${LGG.f === "perdido"}">Perdidos · ${G.perd.length}</button>
+      <label class="ts"><input type="checkbox" id="lggExc"${LGG.exc ? " checked" : ""}> incluir os de teste</label></div></div>
+    ${xs.length ? `<div class="tw"><table><thead><tr><th>Negócio</th><th>Onde está</th><th class="r">Há</th><th class="r">Valor s/IVA</th><th class="r">Margem</th><th class="r">Faturado · recebido</th><th>Obra</th></tr></thead><tbody>
+    ${xs.map(r => { const n = r.n, x = r.x; return `<tr class="go${LGG.sel === String(n.numero) ? " on" : ""}${n.ok ? "" : " xcl"}" data-lggn="${n.numero}" tabindex="0">
+      <td><b>Nº ${n.numero}</b> · ${nm(n.cliente)}<div class="ts">${esc(n.comercial || "—")}${n.ok ? "" : ` · <span class="b neu">teste: ${esc(n.motivo)}</span>`}</div></td>
+      <td>${et(r.k)}${r.parado ? ` <span class="b bad" title="${esc(r.porque)}">parado</span><div class="ts">${esc(r.porque)}</div>` : ""}</td><td class="r">${lggDiasTx(r.dias)}</td><td class="r">${eur(r.pf)}</td>
+      <td class="r">${x ? `${pct(x.mOrc)} → ${mg(x.mEac, x.min)}` : "—"}</td>
+      <td class="r">${eur(n.faturado)}<div class="ts">${eur(n.recebido)} recebido</div></td><td>${obra(r)}</td></tr>`; }).join("")}</tbody></table></div>` : none("Nenhum negócio neste passo")}</section>`;
+}
+
+/* o percurso completo de um negócio */
+function lggNegocioHtml(G) {
+  const r = G.xs.find(r => String(r.n.numero) === LGG.sel); if (!r) return "";
+  const n = r.n, x = r.x, q = n.q, o = n.obras[0] || null, ctt = contratado(n);
+  const ms = LGG_MARCOS.map(([k, t]) => [k, t, r.m[k]]).filter(([, , d]) => d);
+  const linha = ms.map(([k, t, d], i) => `<li class="${k === "perdido" ? "bad" : ""}"><span class="d">${dt(d, 1)}</span><b>${t}</b>${i ? `<span class="ts">+${lggDiasTx(lggDias(ms[i - 1][2], d))}</span>` : ""}</li>`).join("")
+    + (r.k !== "fechado" && r.k !== "perdido" ? `<li class="ag"><span class="d">hoje</span><b>${LGG_ET[LGG_IX[r.k]].t}</b><span class="ts">há ${lggDiasTx(r.dias)}${r.parado ? " · parado: " + esc(r.porque) : ""}</span></li>` : "");
+  const pessoas = o ? [...new Set(o.fases.flatMap(f => f.tarefas.flatMap(t => (t.pessoas || []).map(p => p.nome))).concat((o.tar || []).map(t => t.quem)).filter(Boolean))] : [];
+  const tar = o ? o.fases.flatMap(f => f.tarefas) : [], feitas = tar.filter(t => /feita|validada|conclu/.test(t.estado || "")).length;
+  const custos = x ? CATS.map(k => `<tr><td><i class="${k.c}" style="display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px"></i>${k.n}</td><td class="r">${eur(x.orc[k.k])}</td><td class="r">${eur(x.eac[k.k])}</td></tr>`).join("") : "";
+  return `<div class="lgg-ng"><div class="lgg-ngh"><div><div class="ts">Negócio · ${esc(n.estado)}${n.vd ? " · venda direta" : ""}</div><h3>Nº ${n.numero} · ${nm(n.cliente)}</h3>
+      <div class="ts">${esc(n.servico || n.linha || "")} · comercial ${esc(n.comercial || "—")}</div></div><button type="button" class="lg-x" data-lggx aria-label="Fechar o negócio">${ico("x", "sm")}</button></div>
+    <div class="mini"><div><div class="l">Valor s/IVA</div><div class="v">${eur(r.pf)}</div></div><div><div class="l">Lucro esperado</div><div class="v">${x ? eur(x.pf - x.custoEac) : "—"}</div></div><div><div class="l">Margem no fim</div><div class="v">${x ? mg(x.mEac, x.min) : "—"}</div></div></div>
+    <div class="sec">Percurso</div><ol class="lgg-tl">${linha}</ol>
+    <div class="sec">Dinheiro (com IVA)</div><dl class="kv"><dt>Proposta aceite</dt><dd>${q && q.estado === "aceite" ? eur(q.tciva) : "—"}</dd><dt>Contratado</dt><dd>${ctt ? eur(ctt) : "sem contrato assinado"}</dd>
+      <dt>Faturado</dt><dd>${eur(n.faturado)}</dd><dt>Recebido</dt><dd>${eur(n.recebido)}</dd><dt>Por receber</dt><dd>${ctt ? eur(Math.max(0, ctt - n.recebido)) : "—"}</dd>
+      ${q && q.parcelas.length ? `<dt>Parcelas</dt><dd>${q.parcelas.map(p => `${esc(p.rotulo)} ${pct(p.pct, 0)}`).join(" · ")}</dd>` : ""}</dl>
+    ${x ? `<div class="sec">Custos e lucro (sem IVA)</div><div class="tw"><table><thead><tr><th>Parte</th><th class="r">Na proposta</th><th class="r">Esperado no fim</th></tr></thead><tbody>${custos}</tbody>
+      <tfoot><tr><td>Custo</td><td class="r">${eur(x.custoOrc)}</td><td class="r">${eur(x.custoEac)}</td></tr><tr><td>Lucro</td><td class="r">${eur(x.pf - x.custoOrc)} · ${pct(x.mOrc)}</td><td class="r">${eur(x.pf - x.custoEac)} · ${mg(x.mEac, x.min)}</td></tr></tfoot></table></div>` : ""}
+    <div class="sec">Obra e equipa</div>${o ? `<dl class="kv"><dt>Obra</dt><dd>${esc(o.codigo)} · ${esc(o.estado.replace("_", " "))}</dd><dt>Horas</dt><dd>${num(o.hReal || 0, 1)} registadas de ${num(o.hPrev, 1)} previstas</dd>
+      <dt>Tarefas</dt><dd>${feitas} feitas de ${tar.length}</dd><dt>Equipa</dt><dd>${pessoas.length ? pessoas.map(p => nm(p)).join(", ") : "ninguém atribuído"}</dd></dl>` : none("Sem obra")}
+    <div class="sec">Compras</div>${n.pos.length ? `<dl class="kv"><dt>Encomendas a fornecedor</dt><dd>${n.pos.length} · ${eur(n.posTot)}</dd><dt>Já recebido</dt><dd>${eur(n.posReceb)}</dd>
+      <dt>Fornecedores</dt><dd>${[...new Set(n.pos.map(p => p.fornecedor))].map(esc).join(", ")}</dd></dl>` : none("Sem encomendas a fornecedor")}
+    <div class="lgg-ac"><a class="btn sm" href="#/negocios/neg/${n.numero}">Ficha completa do negócio</a>${o ? `<a class="btn sm" href="#/obras/obra/${esc(o.codigo)}">Ver a obra</a>` : ""}</div></div>`;
+}
+
+function lggHtml() {
+  const G = lggDados(), R = lggResumo(G);
+  const garTx = R.gar ? `${R.gar.t}: ${pl(R.gar.parados.length, "parado", "parados")}${sum(R.gar.parados.map(r => r.pf)) ? " · " + eur(sum(R.gar.parados.map(r => r.pf))) : ""}` : "nenhum passo com negócios parados";
+  const corpo = `${lggTabelaHtml(G)}`;
+  return `<section class="card lgg" aria-labelledby="lggT"><div class="ch"><div><h2 id="lggT">Como a empresa está a funcionar</h2>${subt("Do pedido ao dinheiro recebido, com os números de hoje. Carrega num passo para ver os negócios e num negócio para ver o percurso todo.", "Os valores são os mesmos do resto do painel (negócios válidos, carteira aceite, margem esperada). Os tempos saem das datas registadas: pedido, proposta, contrato, EC, faturas, pagamentos e obra.")}</div></div>
+    <div class="lgg-ks">
+      ${lggKpi("Do pedido à EC", R.ciclo == null ? "—" : lggDiasTx(R.ciclo), `mediana de ${pl(R.nCiclo, "negócio", "negócios")}`)}
+      ${lggKpi("Do pedido ao 1.º pagamento", R.aoDinheiro == null ? "—" : lggDiasTx(R.aoDinheiro), `mediana de ${pl(R.nDinheiro, "negócio", "negócios")}`)}
+      ${lggKpi("Negócios ganhos", R.decididos ? `${R.ganhos} em ${R.decididos}` : "—", R.decididos ? `${pct(R.ganhos / R.decididos, 0)} dos já decididos` : "")}
+      ${lggKpi("Margem da carteira", `${pct(M.T.mOrc)} → ${pct(M.T.mEac)}`, "na proposta → esperada no fim")}
+      ${lggKpi("Onde está parado", R.gar ? esc(R.gar.t) : "nada parado", R.gar ? garTx : "", R.gar ? "bad" : "ok")}
+    </div>
+    ${lggCadeiaHtml(G)}
+    ${lggFaixasHtml(R)}
+    <div class="lgg-lw${LGG.sel ? " has-ng" : ""}">${corpo}${LGG.sel ? `<aside class="lgg-pn" aria-label="Percurso do negócio">${lggNegocioHtml(G)}</aside>` : ""}</div></section>`;
+}
+
+function lggMontar(main) {
+  main.querySelectorAll("[data-lggf]").forEach(b => b.addEventListener("click", () => { const k = b.dataset.lggf; LGG.f = LGG.f === k ? "" : k; renderView(); const nb = $(`[data-lggf="${k}"]`); if (nb) nb.focus(); }));
+  const abrir = tr => { LGG.sel = LGG.sel === tr.dataset.lggn ? null : tr.dataset.lggn; renderView(); const p = $(".lgg-pn"); if (p) p.scrollIntoView({ behavior: REDUZ() ? "auto" : "smooth", block: "nearest" }); };
+  main.querySelectorAll("[data-lggn]").forEach(tr => { tr.addEventListener("click", () => abrir(tr)); tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(tr); } }); });
+  const x = main.querySelector("[data-lggx]"); if (x) x.addEventListener("click", () => { const k = LGG.sel; LGG.sel = null; renderView(); const tr = $(`[data-lggn="${k}"]`); if (tr) tr.focus(); });
+  const c = $("#lggExc"); if (c) c.addEventListener("change", () => { LGG.exc = c.checked; renderView(); });
+}
+
 function vLigacoes() {
   if (LIG) LIG.vc = new Map(); // os valores de hoje recalculam-se a cada desenho (simulador, releitura)
   if (!LIG) return `<div class="none">${ico("info", "sm")}<div><b>Sem linhagem</b> — falta linhagem/linhagem.json no build.</div></div>`;
-  if (!LS.vista) LS.vista = matchMedia("(max-width:760px)").matches ? "lista" : "rede";
+  if (!LS.vista) LS.vista = "gestao";
+  { const r = parseHash(); if (r.type === "no" && LS.vista === "gestao") LS.vista = matchMedia("(max-width:760px)").matches ? "lista" : "rede"; }
+  const VISTAS = [["gestao", "Análise de gestão"], ["rede", "Rede"], ["lista", "Lista"], ["mapa", "Mapa por módulo"]];
+  if (LS.vista === "gestao") return `<div class="anim lg"><section class="card lg-main" id="lgMain" aria-label="Ligações"><div class="lg-bar"><div class="seg" role="group" aria-label="Vista">${VISTAS.map(([k, t]) => `<button type="button" data-lgv="${k}" aria-pressed="${LS.vista === k}">${t}</button>`).join("")}</div><span class="ts">A empresa do pedido ao dinheiro. O mapa técnico de onde vem cada valor está em Rede, Lista e Mapa por módulo.</span></div></section>${lggHtml()}</div>`;
   const ct = LIG_EST_ORD.slice().reverse().map(e => [e, LIG.nos.filter(n => n.estado === e).length]);
   const MO = ligModOpcoes(), opt = (v, t, cur) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(t)}</option>`;
   const corpo = LS.vista === "rede" ? ligRedeHtml() : `<div class="lg-lw${LS.sel ? " has-pn" : ""}">${LS.vista === "lista" ? ligListaHtml() : ligMapaHtml()}<aside class="lg-pn" id="lgPn" aria-label="Detalhe do ponto escolhido">${LS.sel ? ligPainel(LS.sel) : ""}</aside></div>`;
@@ -3748,7 +3952,7 @@ function vLigacoes() {
     <p class="lg-rt">${ico("hist", "sm")}<span>${LIG_RT}.</span></p></section>
   <section class="card lg-main" id="lgMain" aria-labelledby="lgM"><h2 id="lgM" class="sr">Mapa das ligações</h2>
     <div class="lg-bar">
-      <div class="seg" role="group" aria-label="Vista">${[["rede", "Rede"], ["lista", "Lista"], ["mapa", "Mapa por módulo"]].map(([k, t]) => `<button type="button" data-lgv="${k}" aria-pressed="${LS.vista === k}">${t}</button>`).join("")}</div>
+      <div class="seg" role="group" aria-label="Vista">${VISTAS.map(([k, t]) => `<button type="button" data-lgv="${k}" aria-pressed="${LS.vista === k}">${t}</button>`).join("")}</div>
       ${LS.vista === "rede" ? `<div class="seg" role="group" aria-label="Modo">${[["fluxo", "Fluxo"], ["saude", "Saúde"]].map(([k, t]) => `<button type="button" data-lgm="${k}" aria-pressed="${LS.modo === k}">${t}</button>`).join("")}</div>` : ""}
       <div class="lg-q">${ico("spark", "sm")}<label class="sr" for="lgQ">Procurar por nome</label><input id="lgQ" type="search" placeholder="Procurar um valor, tabela ou cálculo…" autocomplete="off" value="${esc(LS.q)}" aria-describedby="lgN" aria-controls="lgQr"><div class="lg-qr" id="lgQr" hidden aria-label="Resultados da procura"></div></div>
       <select id="lgFe" aria-label="Filtrar por estado">${opt("", "Todos os estados", LS.est)}${LIG_EST_ORD.map(e => opt(e, LIG_EST[e].n, LS.est)).join("")}</select>
@@ -3785,7 +3989,8 @@ function ligMontar() {
   const r = parseHash(); const id = r.type === "no" && LIG.by.has(r.id) ? r.id : null; if (id !== LS.sel) LS.passo = null; LS.sel = id;
   const main = $("#lgMain"); if (!main) return;
   ligFiltra();
-  main.querySelectorAll("[data-lgv]").forEach(b => b.addEventListener("click", () => { if (LS.vista === b.dataset.lgv) return; LS.vista = b.dataset.lgv; renderView(); const nb = $(`[data-lgv="${LS.vista}"]`); if (nb) nb.focus(); }));
+  main.querySelectorAll("[data-lgv]").forEach(b => b.addEventListener("click", () => { if (LS.vista === b.dataset.lgv) return; LS.vista = b.dataset.lgv; if (LS.vista === "gestao" && parseHash().type === "no") { location.hash = "#/ligacoes"; return; } renderView(); const nb = $(`[data-lgv="${LS.vista}"]`); if (nb) nb.focus(); }));
+  if (LS.vista === "gestao") { const pg = main.closest(".lg") || main.parentElement; lggMontar(pg); return; }
   main.querySelectorAll("[data-lgm]").forEach(b => b.addEventListener("click", () => { if (LS.modo === b.dataset.lgm) return; LS.modo = b.dataset.lgm;
     main.querySelectorAll("[data-lgm]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.lgm === LS.modo)));
     const vp = $("#lgVp"); if (vp) { vp.classList.toggle("mode-saude", LS.modo === "saude"); vp.classList.toggle("mode-fluxo", LS.modo === "fluxo"); const lg = vp.querySelector(".rd-leg"); if (lg) lg.outerHTML = ligRedeHtml().match(/<div class="rd-leg"[\s\S]*?<\/div>/)[0]; }
