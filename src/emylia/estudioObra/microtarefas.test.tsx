@@ -431,7 +431,7 @@ describe("o painel das microtarefas", () => {
     expect(screen.getByText(`1 de ${L.length} feitas`)).toBeTruthy();
     expect(screen.getByText(/Vêm da ficha do serviço no Catálogo/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Nova microtarefa"), { target: { value: "Tirar fotografia do fim" } });
-    fireEvent.click(screen.getByRole("button", { name: /Juntar/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Juntar$/ }));
     expect(screen.getByText(`1 de ${L.length + 1} feitas`)).toBeTruthy();
     expect(screen.getByText(/Lista desta obra/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Tirar «Tirar fotografia do fim»" }));

@@ -1,13 +1,13 @@
 // 24/11 (Rúben: «cada tarefa do plano pode e deve ter microtarefas»). As microtarefas no painel da tarefa (Estúdio do plano e Estúdio da
 // obra): a lista que o técnico marca no Hoje dele, com o que já marcou. O gestor junta, muda o texto, muda a ordem e tira, só nesta obra
 // (a ficha do serviço no Catálogo não muda). As contas e as mudanças estão em microtarefas.ts; gravam pelo motor (A.microtarefas).
-import { useState, type KeyboardEvent } from "react";
-import { ArrowDown, ArrowUp, Check, ListChecks, Plus, X } from "lucide-react";
+import { useMemo, useState, type KeyboardEvent } from "react";
+import { ArrowDown, ArrowUp, Check, Library, ListChecks, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { nfmt, type Negocio } from "../motor";
 import type { Ctx } from "../pecas";
-import { detalheMicro, diasDasMicro, microFeitas, microPorDia, microtarefasDe, ritmoMicro, type MudancaMicro } from "../microtarefas";
+import { bibliotecaMicro, detalheMicro, diasDasMicro, microFeitas, microPorDia, microtarefasDe, procurarNaLista, ritmoMicro, type MicroDaLista, type MudancaMicro } from "../microtarefas";
 import { dataCurta } from "../planoObra";
 
 const ORIGEM = {
@@ -26,6 +26,17 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
   const feitas = t.exec?.estado === "validada" ? new Set(L.map((m) => m.id)) : microFeitas(t, L);
   const [nova, setNova] = useState("");
   const [aEditar, setAEditar] = useState<{ id: number; n: string } | null>(null);
+  // 30/11 (Rúben: «alterar apenas nessa obra o valor base da duração dessa microtask»): as horas de uma microtarefa, só nesta obra
+  const [aHoras, setAHoras] = useState<{ id: number; v: string } | null>(null);
+  const gravarHoras = () => {
+    if (aHoras) { const h = Number(aHoras.v.replace(",", ".")); if (Number.isFinite(h) && h >= 0) mudar({ k: "horas", id: aHoras.id, h }); }
+    setAHoras(null);
+  };
+  const teclaHoras = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") { e.preventDefault(); gravarHoras(); }
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setAHoras(null); }
+  };
+  const somaH = L.reduce((a, m) => a + (m.h ?? 0), 0);
   const mudar = (m: MudancaMicro) => run(() => { A.microtarefas(d.id, ti, m); });
   const juntar = () => { if (!nova.trim()) return; mudar({ k: "juntar", n: nova }); setNova(""); };
   const gravarTexto = () => { if (aEditar) mudar({ k: "mudar", id: aEditar.id, n: aEditar.n }); setAEditar(null); };
@@ -98,7 +109,18 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
                   ) : (
                     <span className={cn("min-w-0 flex-1 text-sm", on && "text-muted-foreground")}>{k + 1}. {m.n}</span>
                   )}
-                  {m.h != null && !editar && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{nfmt(m.h)} h</span>}
+                  {aHoras?.id === m.id ? (
+                    <span className="flex shrink-0 items-center gap-1 text-xs">
+                      <input autoFocus inputMode="decimal" value={aHoras.v} aria-label={`Horas de «${m.n}» nesta obra`} onChange={(e) => setAHoras({ id: m.id, v: e.target.value })}
+                        onBlur={gravarHoras} onKeyDown={teclaHoras} className="h-9 w-16 rounded-lg border border-primary/50 bg-background px-2 text-right text-sm tabular-nums" />h
+                    </span>
+                  ) : mexe && !editar && !on && m.dias == null ? (
+                    <button type="button" onClick={() => setAHoras({ id: m.id, v: m.h != null ? String(m.h).replace(".", ",") : "" })} title="Mudar as horas só nesta obra"
+                      aria-label={`Horas de «${m.n}»: ${m.h != null ? nfmt(m.h) : "sem"} h. Mudar só nesta obra`}
+                      className={cn("min-h-9 shrink-0 rounded-lg px-1.5 text-xs tabular-nums underline-offset-2 hover:bg-muted hover:underline", m.hBase != null ? "font-medium text-primary" : "text-muted-foreground")}>
+                      {m.h != null ? `${nfmt(m.h)} h` : "+ h"}{m.hBase != null && <span className="ml-1 font-normal text-muted-foreground line-through">{nfmt(m.hBase)}</span>}
+                    </button>
+                  ) : m.h != null && !editar && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{nfmt(m.h)} h</span>}
                   {m.dias != null && !editar && <span className="shrink-0 text-xs tabular-nums text-muted-foreground" title="Espera (secagem): conta nos dias, não nas horas">{m.dias} {m.dias === 1 ? "dia" : "dias"} de espera</span>}
                   {mexe && !editar && nDias > 1 && ajustar && (
                     <select value={diaDe.get(m.id) ?? 0} aria-label={`Dia de «${m.n}»`} title={m.dia != null ? "Dia escolhido à mão" : "Dia pelas horas"}
@@ -138,8 +160,63 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
           <Button type="submit" variant="outline" className="min-h-10" disabled={!nova.trim()}><Plus className="mr-1 h-4 w-4" aria-hidden="true" />Juntar</Button>
         </form>
       )}
+      {mexe && <DaLista ctx={ctx} ja={L} juntar={(x) => mudar({ k: "juntar", n: x.n, ...(x.h != null ? { h: x.h } : {}), ...(x.ref ? { ref: x.ref } : {}), ...(x.det.length ? { det: x.det } : {}), ...(x.dias ? { dias: x.dias } : {}), ...(x.quem ? { quem: x.quem } : {}) })} />}
+      {somaH > 0 && (
+        <p className="text-xs text-muted-foreground">
+          Somam <b className="font-medium tabular-nums text-foreground">{nfmt(Math.round(somaH * 100) / 100)} h</b>; a tarefa tem <span className="tabular-nums">{nfmt(t.h)} h em {t.dur} {t.dur === 1 ? "dia" : "dias"}</span>.
+          {mexe && " Mudar as horas, juntar ou tirar uma microtarefa acerta as horas e os dias da tarefa (só nesta obra); as seguintes andam com ela."}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">{ORIGEM[origem]} O técnico marca-as no Hoje dele.</p>
     </section>
+  );
+}
+
+/** 30/11 (Rúben: «ter na base de dados uma lista de microtarefas que nós podemos ou não adicionar e remover, mas também alocar aos nossos
+ *  serviços dessa obra»): a lista de todas as microtarefas (as das fichas dos serviços, na base, e as da Mudelar no Infraspeak), com
+ *  pesquisa; tocar numa junta-a a esta tarefa, com as horas de base. Só nesta obra: a ficha do serviço não muda. */
+function DaLista({ ctx, ja, juntar }: { ctx: Ctx; ja: readonly { id: number; n: string; ref?: string }[]; juntar: (x: MicroDaLista) => void }) {
+  const [aberta, setAberta] = useState(false);
+  const [q, setQ] = useState("");
+  const B = useMemo(() => (aberta ? bibliotecaMicro(ctx.S) : []), [aberta, ctx.S]);
+  const R = aberta ? procurarNaLista(B, q, ja) : [];
+  const grupos = new Map<string, MicroDaLista[]>();
+  for (const x of R.slice(0, 60)) { const g = grupos.get(x.de) ?? []; g.push(x); grupos.set(x.de, g); }
+  if (!aberta) return (
+    <Button type="button" variant="ghost" className="min-h-10 px-2 text-primary" onClick={() => setAberta(true)}><Library className="mr-1.5 h-4 w-4" aria-hidden="true" />Juntar da lista de microtarefas</Button>
+  );
+  return (
+    <div className="space-y-2 rounded-xl border border-border p-2.5" role="group" aria-label="Lista de microtarefas">
+      <div className="flex items-center gap-2">
+        <span className="relative min-w-0 flex-1">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar: demolição, roço, betonilha…" aria-label="Procurar na lista de microtarefas"
+            className="h-10 w-full rounded-lg border border-input bg-background pl-8 pr-2 text-sm" />
+        </span>
+        <button type="button" aria-label="Fechar a lista" onClick={() => { setAberta(false); setQ(""); }} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg hover:bg-muted"><X className="h-4 w-4" /></button>
+      </div>
+      <div className="max-h-72 space-y-2 overflow-y-auto">
+        {[...grupos].map(([g, xs]) => (
+          <div key={g}>
+            <p className="px-1 pb-0.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{g}</p>
+            <ul>
+              {xs.map((x) => (
+                <li key={x.chave}>
+                  <button type="button" onClick={() => juntar(x)} className="flex min-h-10 w-full items-center gap-2 rounded-lg px-1.5 text-left text-sm hover:bg-muted">
+                    <Plus className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                    <span className="min-w-0 flex-1">{x.n}</span>
+                    <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{x.dias ? `${x.dias} ${x.dias === 1 ? "dia" : "dias"} de espera` : x.h != null ? `${nfmt(x.h)} h` : ""}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+        {!R.length && <p className="px-1 py-2 text-sm text-muted-foreground">{q ? "Nada com essas palavras." : "Já tem todas."}</p>}
+        {R.length > 60 && <p className="px-1 text-xs text-muted-foreground">Mais {R.length - 60}: escreva para filtrar.</p>}
+      </div>
+      <p className="px-1 text-xs text-muted-foreground">Junta-se só a esta tarefa, nesta obra, com as horas de base. Pode mudá-las a seguir.</p>
+    </div>
   );
 }
 

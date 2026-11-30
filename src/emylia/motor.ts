@@ -40,7 +40,7 @@ import { pedirPainelObra } from "./estudioObra/painelPedido";
 import { avisarTecnico, criarTarefa, criarTarefaInterna, juntarTarefa, materiaisDaTarefa, materiaisDoServico, moverTarefa, tirarTarefa, type NovaTarefa, type NovaTarefaInterna } from "./tarefasValidador";
 import { moverNaOrdem } from "./ordemPlano";
 import { registoDoPlano, resumoDiferencas, retratoTarefas, type RegistoPlano, type TarefaRetrato } from "./planoAntesDepois";
-import { ajustePorFazer, horasDaEmpresa, horasDasMicro, listaMicro, microtarefasDe, mudarMicro, nomesFeitos, porFixar, type Micro, type MudancaMicro } from "./microtarefas";
+import { ajustePorFazer, horasDaEmpresa, horasDasMicro, listaMicro, mexeNasHoras, microtarefasDe, mudarMicro, nomesFeitos, porFixar, ritmoDaTarefa, tarefaPelasMicro, type Micro, type MudancaMicro } from "./microtarefas";
 import { ajusteReal, anularAjustesDaTarefa, ecDaAdenda, encomendarAjustes, porEncomendarDe, receberDeTeste } from "./encomendasAjuste";
 import { anularEcNoInventario, emitirNoInventario, idEcNegocio, pedidoDoNegocio, refNegocio, resumoEcNegocio, textoResumoEc } from "./inventario/ponteNegocios";
 import { CHAVE_CONTACTO_CONCLUIDO, CODIGO_GRAVAR_NEGOCIO, SEM_PERM, comPermissoesReais, contactoConcluido, passoDe, pelaPermissao, podeNeg, soAteAoContacto, temCodigoReal, type PermNeg } from "./permissoes";
@@ -4736,10 +4736,34 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (!exigePerm("obra.planear")) return false;
       const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
       if (!p || !t || p.estado === "concluída" || t.exec?.estado === "validada") return false;
+      const L0 = listaMicro(t, S, p), ritmo = ritmoDaTarefa(t, L0);
+      const pesoDe = (L: readonly Micro[]) => `${r2(L.reduce((x, y) => x + (y.h ?? 0), 0))}|${L.reduce((x, y) => Math.max(x, y.dias ?? 0), 0)}`;
+      const peso0 = pesoDe(L0);
       const texto = mudarMicro(t, m, S, p);
       if (!texto) return false;
       t.microMao = true;
       log(d, `Plano: microtarefas de ${t.nome} · ${texto}`);
+      // 30/11 (Rúben: «esta obra vai ser menor do que o total das microtarefas»): juntar, tirar ou mudar as horas de uma microtarefa
+      // acerta as horas e os dias desta tarefa (só nesta obra); as seguintes andam com ela. Numa tarefa começada, não acaba antes de hoje.
+      if (mexeNasHoras(m) && t.micro && pesoDe(t.micro) !== peso0 && t.exec?.estado !== "feita") {
+        const ti = p.tasks.indexOf(t);
+        const min = p.estado === "em curso" && t.exec ? duracaoMinima(p, ti) : 1;
+        const a = tarefaPelasMicro(t, t.micro, ritmo, min);
+        if (a && (Math.abs(a.h - t.h) > 0.001 || a.dur !== t.dur)) {
+          const antes = { h: t.h, dur: t.dur }, sitio = p.tasks.map((x) => ({ dia: x.dia, dur: x.dur }));
+          guardarBase(p);
+          if (a.dur !== t.dur) mudarDuracao(p, ti, a.dur);
+          t.h = a.h;
+          protegerComecadas(p, sitio, ti);
+          const hn = horasDaEmpresa(t, S, p);
+          if (hn != null) { if (hn > 0) t.hNossa = hn; else delete t.hNossa; }
+          const fim = Math.max(...p.tasks.map((x) => x.dia + x.dur)) - 1;
+          const quanto = `${nfmt(antes.h)} → ${nfmt(t.h)} h${antes.dur !== t.dur ? `, ${antes.dur} → ${t.dur} ${t.dur === 1 ? "dia" : "dias"}` : ""}`;
+          log(d, `Plano: ${t.nome} · ${quanto} pelas microtarefas desta obra · a obra acaba a ${rotuloDia(p, fim)}`);
+          if (antes.dur !== t.dur) avisarTecnico(p, ti, `${t.nome} mudou: ${t.dur} ${t.dur === 1 ? "dia" : "dias"} a partir de ${rotuloDia(p, t.dia)}`, agora());
+          if (!A.planoMudou(d)) avisar({ msg: "A tarefa seguiu as microtarefas", sub: `${quanto} · a obra acaba a ${rotuloDia(p, fim)}`, kind: "ok" });
+        }
+      }
       return true;
     },
     /** 24/11: ao abrir o Estúdio da obra, as tarefas sem lista própria ficam com a do Catálogo (a mesma que se mostra): assim o técnico,

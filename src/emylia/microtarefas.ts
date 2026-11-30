@@ -14,7 +14,8 @@ import { r2, type Estado, type Plano, type Tarefa } from "./motor";
 import { custosDe, receitaDe } from "./v2/custosModelo";
 import { instrucoesDe } from "./trabalhoObra";
 import { tarefaMudelar, tarefasMudelarDe } from "./microtarefasMudelar";
-import { microtarefasDoServico } from "./real/microtarefasServico";
+import { microtarefasDoServico, servicosComMicrotarefas } from "./real/microtarefasServico";
+import { FASES_MUDELAR } from "./dados/infraspeakMudelar";
 
 /** Uma microtarefa: o id (estável), o texto e as horas previstas (as do Catálogo; as juntadas à mão não têm). 25/11: `ref`, a tarefa da
  *  Mudelar no Infraspeak de onde veio (a checklist e quem faz lêem-se dela: dados/infraspeakMudelar.ts; não se gravam com o plano). */
@@ -22,7 +23,9 @@ export interface Micro { id: number; n: string; h?: number; ref?: string;
   /** 25/11 (Rúben: os «1 dia» do Infraspeak «são espera»): dias de espera (secagem, cura): contam nos dias da tarefa, não nas horas */ dias?: number;
   /** 25/11: a checklist e quem faz, quando vêm da ficha do serviço e não são as da tarefa do Infraspeak (`ref`) */ det?: string[]; quem?: string;
   /** 30/11 (Rúben: «as microtarefas divididas por dias»): o dia escolhido à mão, dentro da tarefa (0 = o primeiro dia da tarefa). Sem ele,
-   *  o dia sai das horas (diasDasMicro). */ dia?: number }
+   *  o dia sai das horas (diasDasMicro). */ dia?: number;
+  /** 30/11 (Rúben: «alterar apenas nessa obra o valor base da duração dessa microtask»): as horas de base (da lista de onde veio), quando
+   *  o gestor mudou as horas só nesta obra */ hBase?: number }
 /** De onde vem a lista que se mostra. */
 export type OrigemMicro = "obra" | "servico" | "infraspeak" | "catalogo" | "instrucoes";
 
@@ -281,7 +284,10 @@ export const nomesFeitos = (t: Tarefa, L: Micro[]): string[] => { const f = micr
 
 /* ------------------------------------------------------------------ o gestor muda a lista desta obra */
 export type MudancaMicro =
-  | { k: "juntar"; n: string }
+  // 30/11: juntar da lista (a biblioteca): com as horas de base, a referência, os pontos e a espera
+  | { k: "juntar"; n: string; h?: number; ref?: string; det?: string[]; dias?: number; quem?: string }
+  // 30/11 (Rúben: «alterar apenas nessa obra o valor base da duração dessa microtask»)
+  | { k: "horas"; id: number; h: number }
   | { k: "mudar"; id: number; n: string }
   | { k: "mover"; id: number; para: number }
   | { k: "tirar"; id: number }
@@ -309,8 +315,10 @@ export function mudarMicro(t: Tarefa, m: MudancaMicro, S?: Estado | null, p?: Pl
     if (n) {
       // um id que nunca foi usado (nem na lista, nem nas marcas antigas do técnico)
       const id = Math.max(-1, ...L.map((x) => x.id), ...(t.exec?.passos ?? [])) + 1;
-      L.push({ id, n });
-      texto = `juntou «${n}»`;
+      const h = m.h != null && Number.isFinite(m.h) && m.h > 0 ? r2(m.h) : undefined;
+      L.push({ id, n, ...(h != null ? { h } : {}), ...(m.ref ? { ref: m.ref } : {}), ...(m.det?.length ? { det: m.det.map(limpo).filter(Boolean) } : {}),
+        ...(m.dias ? { dias: m.dias } : {}), ...(m.quem ? { quem: m.quem } : {}) });
+      texto = `juntou «${n}»${h != null ? ` (${String(h).replace(".", ",")} h)` : ""}`;
     }
   } else if (i >= 0 && m.k === "mudar") {
     const n = limpo(m.n);
@@ -329,6 +337,15 @@ export function mudarMicro(t: Tarefa, m: MudancaMicro, S?: Estado | null, p?: Pl
       L[i] = dia == null ? resto : { ...resto, dia };
       texto = dia == null ? `«${L[i].n}» volta ao dia pelas horas` : `«${L[i].n}» passou para o dia ${dia + 1} da tarefa`;
     }
+  } else if (i >= 0 && m.k === "horas") {
+    const h = Math.max(0, Math.round((Number.isFinite(m.h) ? m.h : 0) * 4) / 4);
+    if (h !== (L[i].h ?? 0)) {
+      const base = L[i].hBase ?? L[i].h;
+      const { hBase: _b, ...resto } = L[i];
+      L[i] = { ...resto, h, ...(base != null && base !== h ? { hBase: base } : {}) };
+      const f = (x: number) => String(x).replace(".", ",");
+      texto = `«${L[i].n}»: ${f(base ?? 0)} → ${f(h)} h (só nesta obra)`;
+    }
   } else if (i >= 0 && m.k === "tirar") {
     texto = `tirou «${L[i].n}»`;
     L.splice(i, 1);
@@ -336,6 +353,50 @@ export function mudarMicro(t: Tarefa, m: MudancaMicro, S?: Estado | null, p?: Pl
   if (!texto) { if (antes === undefined) delete t.micro; return null; }
   t.micro = L;
   return texto;
+}
+
+/* ------------------------------------------------------------------ 30/11: a tarefa segue as microtarefas desta obra */
+/** As mudanças que mexem nas horas da lista (e, por isso, nas horas e nos dias da tarefa). */
+export const mexeNasHoras = (m: MudancaMicro): boolean => m.k === "horas" || m.k === "tirar" || (m.k === "juntar" && ((m.h ?? 0) > 0 || (m.dias ?? 0) > 0));
+/** O ritmo da tarefa (horas por dia de trabalho), para os dias acompanharem as horas: nunca menos de 8 h (um técnico); uma tarefa com
+ *  mais gente (menos dias do que horas ÷ 8) guarda esse ritmo. */
+export const ritmoDaTarefa = (t: Pick<Tarefa, "h" | "dur">, L: readonly Micro[]): number => {
+  const espera = L.reduce((a, m) => Math.max(a, m.dias ?? 0), 0);
+  return Math.max(8, t.h / Math.max(1, t.dur - espera));
+};
+/**
+ * 30/11 (Rúben: «a duração está a ser calculada a partir das microtarefas […] esta obra vai ser menor do que o total das microtarefas»).
+ * As horas e os dias da tarefa pela lista desta obra: as horas são a soma das microtarefas; os dias, essas horas ao ritmo da tarefa mais a
+ * maior espera (nunca menos de `min`). null: a lista não tem horas.
+ */
+export function tarefaPelasMicro(t: Pick<Tarefa, "h" | "dur">, L: readonly Micro[], ritmo: number, min = 1): { h: number; dur: number } | null {
+  const soma = r2(L.reduce((a, m) => a + (m.h ?? 0), 0));
+  if (!(soma > 0)) return null;
+  const espera = L.reduce((a, m) => Math.max(a, m.dias ?? 0), 0);
+  return { h: soma, dur: Math.max(min, Math.max(1, Math.ceil(soma / Math.max(8, ritmo) - 1e-9)) + espera) };
+}
+
+/** Uma microtarefa da lista (a biblioteca): as das fichas dos serviços (na base) e as da Mudelar no Infraspeak, sem repetidas. */
+export interface MicroDaLista { chave: string; n: string; h?: number; dias?: number; ref?: string; det: string[]; quem?: string; de: string }
+const semAc = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+export const chaveMicro = (m: { ref?: string; n: string }): string => m.ref ?? "n:" + semAc(m.n);
+export function bibliotecaMicro(S?: Estado | null): MicroDaLista[] {
+  const out: MicroDaLista[] = [], vistas = new Set<string>();
+  const por = (x: MicroDaLista) => { if (vistas.has(x.chave)) return; vistas.add(x.chave); out.push(x); };
+  for (const sid of servicosComMicrotarefas()) {
+    const de = S?.svc[sid]?.n ?? "Serviço do Catálogo";
+    for (const x of microtarefasDoServico(sid) ?? []) por({ chave: chaveMicro({ ref: x.ref, n: x.nome }), n: x.nome, ...(x.horas != null ? { h: x.horas } : {}), ...(x.ref ? { ref: x.ref } : {}), det: x.checklist, ...(x.quem ? { quem: x.quem } : {}), de });
+  }
+  for (const f of FASES_MUDELAR) {
+    const de = `${f.obra === "wc" ? "Casa de banho" : "Cozinha"} · ${f.nome}`;
+    f.tarefas.forEach((x, k) => { const ref = `${f.obra}.${f.fase}.${k}`; por({ chave: ref, n: x.n, ...(x.h ? { h: x.h } : {}), ...(x.dias ? { dias: x.dias } : {}), ref, det: x.det, quem: x.quem, de }); });
+  }
+  return out;
+}
+/** Procura na lista (as palavras todas, sem acentos), sem as que a tarefa já tem. */
+export function procurarNaLista(B: readonly MicroDaLista[], q: string, ja: readonly Micro[]): MicroDaLista[] {
+  const tem = new Set(ja.map(chaveMicro)), pal = semAc(q).split(" ").filter(Boolean);
+  return B.filter((x) => !tem.has(x.chave) && pal.every((w) => semAc(`${x.n} ${x.de}`).includes(w)));
 }
 
 /* ------------------------------------------------------------------ 30/11: as microtarefas pelos dias da tarefa */
