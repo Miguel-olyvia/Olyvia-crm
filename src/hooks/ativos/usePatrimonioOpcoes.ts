@@ -19,6 +19,8 @@ export interface PatrimonioOpcoesHook {
   aCarregar: boolean;
   /** A leitura terminou sem opções (defeito, recusa ou RPC por aplicar): o seletor de fornecedor di-lo em vez de ficar vazio sem explicação. */
   falhou: boolean;
+  /** A leitura foi recusada por permissão (falta `ativos.view`): a razão é essa, não um defeito (`falhou` fica verdadeiro também). */
+  recusado: boolean;
 }
 
 export function usePatrimonioOpcoes(ligado: boolean): PatrimonioOpcoesHook {
@@ -28,14 +30,18 @@ export function usePatrimonioOpcoes(ligado: boolean): PatrimonioOpcoesHook {
     queryKey: [CHAVE_PATRIMONIO_OPCOES, organizationId],
     enabled: ligado && organizationId !== null,
     retry: false,
-    queryFn: async (): Promise<OpcoesPatrimonio | null> => {
+    queryFn: async (): Promise<OpcoesPatrimonio | "recusado" | null> => {
       const { data, error } = await hrRpc("rpc_patrimonio_opcoes", { p_organization_id: organizationId });
       if (error) {
-        if (!ativosIndisponivel(error) && !ativosRecusado(error)) captureFlowError(error, "ativos-listar");
+        if (ativosRecusado(error)) return "recusado";
+        if (!ativosIndisponivel(error)) captureFlowError(error, "ativos-listar");
         return null;
       }
       return opcoesPatrimonioDaResposta(data);
     },
   });
-  return { opcoes: consulta.data ?? null, aCarregar: consulta.isLoading, falhou: consulta.isSuccess && consulta.data === null };
+  const lida = consulta.data ?? null;
+  const opcoes = lida === "recusado" ? null : lida;
+  const recusado = lida === "recusado";
+  return { opcoes, aCarregar: consulta.isLoading, falhou: consulta.isSuccess && opcoes === null, recusado };
 }

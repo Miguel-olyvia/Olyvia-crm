@@ -9,12 +9,12 @@ const erro = (message: string, details: string | null = null) => ({ code: "P0001
 const textos = { pt: { ...ativosTranslations.pt, ...ativosPatrimonioTranslations.pt }, en: { ...ativosTranslations.en, ...ativosPatrimonioTranslations.en } };
 
 describe("ATV60 a ATV65", () => {
-  it("são códigos conhecidos; ATV66 não", () => {
+  it("são códigos conhecidos; ATV74 não", () => {
     for (let n = 60; n <= 65; n += 1) {
       expect(CODIGOS_ATV as readonly string[]).toContain(`ATV${n}`);
       expect(codigoAtv(erro(`ATV${n}`))).toBe(`ATV${n}`);
     }
-    expect(codigoAtv(erro("ATV66"))).toBeNull();
+    expect(codigoAtv(erro("ATV74"))).toBeNull();
   });
 
   it("cada um tem texto próprio em pt e en", () => {

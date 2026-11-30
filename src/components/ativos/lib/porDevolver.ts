@@ -3,17 +3,22 @@
  * (equipamento do RH atribuído e viaturas da Frota). Sem o acesso completo, a base responde `detalhe = false`: só as contagens
  * (`total_pessoas`, `total_itens`), com `pessoas` vazio. Aqui isso fica garantido: com `detalhe = false` as pessoas nunca passam,
  * mesmo que a resposta as trouxesse. Quem decide o que cada pessoa vê é a base; o ecrã só apresenta.
+ *
+ * Três origens de item (P4): o equipamento do RH («ativo»), a viatura da Frota («frota») e o lugar de licença aberto («licenca»). Uma origem que o ecrã não
+ * conhece é IGNORADA, nunca tratada como «ativo» (ficaria com uma ligação para um ativo que não existe). Os itens que o utilizador não pode ver não vêm
+ * na lista, mas a base di-los contados por origem em `ocultos`, para quem faz a saída saber que há algo por resolver e a quem pedir.
  */
 
 export type OrigemDaSaida = "data_saida" | "fim_contrato" | "fim_decidido";
-export type OrigemDoItem = "ativo" | "frota";
+export type OrigemDoItem = "ativo" | "frota" | "licenca";
+const ORIGENS_ITEM: readonly OrigemDoItem[] = ["ativo", "frota", "licenca"];
 
 export interface ItemPorDevolver {
   origem: OrigemDoItem;
   itemId: string;
-  /** O ativo (origem «ativo») ou a viatura (origem «frota»). */
+  /** O ativo (origem «ativo»), a viatura (origem «frota») ou a licença (origem «licenca»; o `itemId` é o lugar). */
   refId: string | null;
-  /** O código do ativo, ou a matrícula da viatura. */
+  /** O código do ativo, ou a matrícula da viatura; nulo numa licença (o nome é o produto). */
   codigo: string | null;
   nome: string | null;
   /** Desde quando está na posse da pessoa (AAAA-MM-DD). */
@@ -32,6 +37,13 @@ export interface PessoaPorDevolver {
   vinculoId: string | null;
   nItens: number;
   itens: ItemPorDevolver[];
+  /** Os itens que o utilizador não pode ver (contados, sem dados): as licenças sem `ativos.licencas.view` e as viaturas sem `fleet.view`. */
+  ocultos?: ItensOcultos;
+}
+
+export interface ItensOcultos {
+  licenca: number;
+  frota: number;
 }
 
 export interface PorDevolver {
@@ -58,9 +70,10 @@ const numero = (v: unknown): number => numeroOuNull(v) ?? 0;
 function itemDaResposta(bruto: unknown): ItemPorDevolver | null {
   const r = registo(bruto);
   const itemId = texto(r?.item_id);
-  if (!r || !itemId) return null;
+  const origem = ORIGENS_ITEM.find((o) => o === r?.origem);
+  if (!r || !itemId || !origem) return null;
   return {
-    origem: r.origem === "frota" ? "frota" : "ativo",
+    origem,
     itemId,
     refId: texto(r.ref_id),
     codigo: texto(r.codigo),
@@ -83,6 +96,7 @@ function pessoaDaResposta(bruto: unknown): PessoaPorDevolver | null {
     vinculoId: texto(r.vinculo_id),
     nItens: numeroOuNull(r.n_itens) ?? itens.length,
     itens,
+    ocultos: { licenca: numero(registo(r.ocultos)?.licenca), frota: numero(registo(r.ocultos)?.frota) },
   };
 }
 

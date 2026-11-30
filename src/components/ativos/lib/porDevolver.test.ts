@@ -49,14 +49,36 @@ describe("porDevolverDaResposta", () => {
     }
   });
 
-  it("descarta pessoas sem identificador e itens sem identificador; uma origem desconhecida passa a «ativo»", () => {
+  it("descarta pessoas sem identificador e itens sem identificador; uma origem desconhecida NUNCA passa a «ativo» (ficaria com uma ligação para um ativo que não existe)", () => {
     const r = porDevolverDaResposta({
       detalhe: true, total_pessoas: 2, total_itens: 1,
       pessoas: [{ nome: "Sem id" }, { ...PESSOA, origem: "estranha", itens: [{ item_id: "i1", codigo: "X", origem: "outra" }, { codigo: "sem id" }] }],
     });
     expect(r.pessoas).toHaveLength(1);
     expect(r.pessoas[0].origem).toBe("fim_contrato");
-    expect(r.pessoas[0].itens.map((i) => [i.itemId, i.origem])).toEqual([["i1", "ativo"]]);
+    expect(r.pessoas[0].itens).toEqual([]);
+  });
+
+  it("lê a origem «licenca»: o lugar de licença aberto (código nulo, nome = produto, ref = a licença), à parte do ativo e da frota", () => {
+    const r = porDevolverDaResposta({
+      detalhe: true, total_pessoas: 1, total_itens: 2,
+      pessoas: [{ ...PESSOA, itens: [{ origem: "licenca", item_id: "g1", ref_id: "l1", codigo: null, nome: "Microsoft 365", desde: "2026-01-02" }, PESSOA.itens[0]] }],
+    });
+    expect(r.pessoas[0].itens.map((i) => [i.origem, i.itemId, i.refId, i.codigo, i.nome])).toEqual([
+      ["licenca", "g1", "l1", null, "Microsoft 365"],
+      ["ativo", "i1", "a1", "NIKE-IT-LAP-26-0001", "Portátil"],
+    ]);
+  });
+
+  it("lê os itens ocultos (que a base conta sem dar os dados): licenças e frota por pessoa; sem a chave, zero", () => {
+    const r = porDevolverDaResposta({
+      detalhe: true, total_pessoas: 2, total_itens: 3,
+      pessoas: [{ ...PESSOA, itens: [], n_itens: 2, ocultos: { licenca: 1, frota: "1" } }, { ...PESSOA, pessoa_id: "p2", itens: PESSOA.itens.slice(0, 1), n_itens: 1 }],
+    });
+    expect(r.pessoas[0].ocultos).toEqual({ licenca: 1, frota: 1 });
+    expect(r.pessoas[0].itens).toEqual([]);
+    expect(r.pessoas[0].nItens).toBe(2);
+    expect(r.pessoas[1].ocultos).toEqual({ licenca: 0, frota: 0 });
   });
 
   it("os números que chegam como texto (numeric do Postgres) são lidos", () => {

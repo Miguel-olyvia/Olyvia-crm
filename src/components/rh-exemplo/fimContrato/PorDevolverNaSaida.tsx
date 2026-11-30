@@ -22,7 +22,7 @@ interface Props {
 
 export function PorDevolverNaSaida({ organizationId, pessoaId = null, dias, enabled = true }: Props) {
   const { t } = useTranslation();
-  const { acessoCompleto, ligacaoFrota } = usePermissoesPorDevolver();
+  const { acessoCompleto, ligacaoFrota, podeGerirLicencas } = usePermissoesPorDevolver();
   // Uma pessoa sem o acesso completo é 42501: nem se pede (a base recusa o «Terminar» à mesma).
   const pedir = enabled && (pessoaId === null || acessoCompleto);
   const { estado, dados } = useAtivosPorDevolver({ organizationId, pessoaId, dias, enabled: pedir });
@@ -46,12 +46,18 @@ export function PorDevolverNaSaida({ organizationId, pessoaId = null, dias, enab
         </p>
       );
     }
-    if (!pessoa || pessoa.itens.length === 0) return nada;
+    // Itens que o utilizador não pode ver (licenças sem `ativos.licencas.view`, viaturas sem `fleet.view`) não são «nada»: o Terminar conta-os, por isso diz-se
+    // quantos são e a quem pedir, em vez de «nada por devolver».
+    const escondidos = (pessoa?.ocultos?.licenca ?? 0) + (pessoa?.ocultos?.frota ?? 0);
+    if (!pessoa || (pessoa.itens.length === 0 && escondidos === 0)) return nada;
     return (
       <div className="space-y-2">
         <p className="text-sm font-semibold">{t("ativos.porDevolver.titulo")}</p>
         <p className="text-sm text-muted-foreground">{t("ativos.porDevolver.aviso")}</p>
-        <ItensPorDevolver itens={pessoa.itens} ligacaoFrota={ligacaoFrota} nome={pessoa.nome ?? t("ativos.saidas.semNome")} />
+        <ItensPorDevolver
+          itens={pessoa.itens} ligacaoFrota={ligacaoFrota} nome={pessoa.nome ?? t("ativos.saidas.semNome")} podeGerirLicencas={podeGerirLicencas}
+          pessoaId={pessoa.pessoaId} ocultos={pessoa.ocultos}
+        />
       </div>
     );
   }
@@ -59,7 +65,7 @@ export function PorDevolverNaSaida({ organizationId, pessoaId = null, dias, enab
   return (
     <section aria-label={t("ativos.porDevolver.titulo")} className="overflow-hidden rounded-xl border">
       <h3 className="border-b bg-muted/30 px-4 py-3 text-sm font-semibold">{t("ativos.porDevolver.titulo")}</h3>
-      <ListaPorDevolver dados={dados} ligacaoFrota={ligacaoFrota} />
+      <ListaPorDevolver dados={dados} ligacaoFrota={ligacaoFrota} podeGerirLicencas={podeGerirLicencas} />
     </section>
   );
 }

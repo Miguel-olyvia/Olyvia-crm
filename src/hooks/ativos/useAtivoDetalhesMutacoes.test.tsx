@@ -100,6 +100,20 @@ describe("usePatrimonioOpcoes", () => {
     expect(boa.current.falhou).toBe(false);
   });
 
+  it("uma recusa por permissão (42501: falta ativos.view) fica marcada como recusada e não vai para o registo de erros; um defeito não é recusa", async () => {
+    m.rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "insufficient_privilege" } });
+    const { result } = renderHook(() => usePatrimonioOpcoes(true), { wrapper: envolver });
+    await waitFor(() => expect(result.current.falhou).toBe(true));
+    expect(result.current.recusado).toBe(true);
+    expect(result.current.opcoes).toBeNull();
+    expect(m.captura).not.toHaveBeenCalled();
+    cliente.clear();
+    m.rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "boom" } });
+    const { result: defeito } = renderHook(() => usePatrimonioOpcoes(true), { wrapper: envolver });
+    await waitFor(() => expect(defeito.current.falhou).toBe(true));
+    expect(defeito.current.recusado).toBe(false);
+  });
+
   it("sem suppliers.view nem ativos.edit a base devolve a lista vazia e pode_ver_fornecedores falso, e as opções dizem-no", async () => {
     m.rpc.mockResolvedValue({ data: { fornecedores: [], marcas: ["Dell"], modelos: [], valor_corte_kit: 100, pode_ver_fornecedores: false }, error: null });
     const { result } = renderHook(() => usePatrimonioOpcoes(true), { wrapper: envolver });

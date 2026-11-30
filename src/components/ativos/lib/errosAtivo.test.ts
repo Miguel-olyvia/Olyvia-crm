@@ -3,10 +3,14 @@
 import { describe, expect, it } from "vitest";
 import { CAMPO_DA_REQUISICAO, campoDaRequisicao, chaveDoErro, codigoAtv, CODIGOS_ATV, detalheDaBase, refazListaAposErro, subcodigoAtv } from "./errosAtivo";
 import { ativosTranslations } from "@/translations/ativos";
+import { ativosLicencasTranslations } from "@/translations/ativosLicencas";
 import { ativosPatrimonioTranslations } from "@/translations/ativosPatrimonio";
 
-// Os textos de Ativos vivem em dois módulos juntados em `tabelaFundida.ts`: os de sempre e os do património.
-const textos = { pt: { ...ativosTranslations.pt, ...ativosPatrimonioTranslations.pt }, en: { ...ativosTranslations.en, ...ativosPatrimonioTranslations.en } };
+// Os textos de Ativos vivem em três módulos juntados em `tabelaFundida.ts`: os de sempre, os do património e os das licenças.
+const textos = {
+  pt: { ...ativosTranslations.pt, ...ativosPatrimonioTranslations.pt, ...ativosLicencasTranslations.pt },
+  en: { ...ativosTranslations.en, ...ativosPatrimonioTranslations.en, ...ativosLicencasTranslations.en },
+};
 
 const erro = (message: string, details: string | null = null) => ({ code: "P0001", message, details, hint: null });
 
@@ -82,8 +86,8 @@ describe("requisições do armazém (ATV38 a ATV54)", () => {
       expect(codigoAtv({ code: "P0001", message: "outra coisa", details: `${codigo}: motivo` })).toBe(codigo);
       expect(chaveDoErro(erro(codigo))).toBe(`ativos.erro.${codigo}`);
     }
-    // O primeiro código que o desenho ainda não define (ATV55 a ATV59 são do estado de uso e da modalidade, P2; ATV60 a ATV65 dos campos da ficha, P3).
-    expect(codigoAtv(erro("ATV66"))).toBeNull();
+    // O primeiro código que o desenho ainda não define (ATV55 a ATV59: estado de uso e modalidade, P2; ATV60 a ATV65: campos da ficha, P3; ATV66 a ATV73: licenças, P4).
+    expect(codigoAtv(erro("ATV74"))).toBeNull();
   });
 
   it("o campo do formulário de cada erro", () => {

@@ -1,5 +1,6 @@
-// O ecrã «Ativos» (fase 1): a rota /ativos e a entrada do menu pedem ativos.view (permissão própria, só dos super admins), a mesma
-// na rota e no menu; as permissões novas estão na lista «em uso» do editor de papéis e as antigas assets.* continuam escondidas.
+// O ecrã «Ativos» (fase 1): a rota /ativos e a entrada do menu abrem com ativos.view OU ativos.licencas.view (P4: quem só gere licenças também entra;
+// cada separador só aparece a quem o pode ver), as mesmas na rota e no menu; as permissões novas estão na lista «em uso» do editor de papéis e as antigas
+// assets.* continuam escondidas.
 import { describe, expect, it } from "vitest";
 import appSource from "@/App.tsx?raw";
 import { tabelaFundida } from "@/translations/tabelaFundida";
@@ -11,28 +12,30 @@ import { menuSections } from "./menuConfig";
 
 const linhaDe = (p: string) => appSource.split(/\r?\n/).find((l) => l.includes(`path="${p}"`)) ?? "";
 const secao = menuSections.find((s) => s.id === "ativos")!;
+const PERMISSOES_DO_ECRA = ["ativos.view", "ativos.licencas.view"];
 
 describe("rota /ativos", () => {
-  it("pede ativos.view, e a página é carregada à preguiçosa", () => {
-    expect(linhaDe("/ativos")).toContain('<ProtectedRoute permission="ativos.view"><Ativos />');
+  it("pede ativos.view ou ativos.licencas.view (qualquer uma), e a página é carregada à preguiçosa", () => {
+    expect(linhaDe("/ativos")).toContain('<ProtectedRoute permissions={["ativos.view", "ativos.licencas.view"]}><Ativos />');
     expect(appSource).toMatch(/const Ativos = lazy\(\(\) => import\("\.\/pages\/ativos\/Ativos"\)\)/);
   });
 });
 
 describe("menu: a secção Ativos", () => {
-  it("existe logo a seguir ao Catálogo e custos, abre /ativos direto e só pede ativos.view", () => {
+  it("existe logo a seguir ao Catálogo e custos, abre /ativos direto e pede ativos.view ou ativos.licencas.view", () => {
     expect(secao).toBeDefined();
     const ids = menuSections.map((s) => s.id);
     expect(ids.indexOf("ativos")).toBe(ids.indexOf("catalogo") + 1);
     expect(secao.paths).toEqual(["/ativos"]);
-    expect(secao.permissions).toEqual(["ativos.view"]);
+    expect(secao.permissions).toEqual(PERMISSOES_DO_ECRA);
     expect(secao.abreDireto).toBe("/ativos");
     expect(secao.items).toHaveLength(1);
-    expect(secao.items[0]).toMatchObject({ to: "/ativos", permission: "ativos.view", labelKey: "sidebar.ativos" });
+    expect(secao.items[0]).toMatchObject({ to: "/ativos", permissions: PERMISSOES_DO_ECRA, labelKey: "sidebar.ativos" });
+    expect(secao.items[0].permission).toBeUndefined();
   });
 
   it("o item do menu tem a mesma permissão da rota", () => {
-    expect(linhaDe(secao.items[0].to)).toContain(`<ProtectedRoute permission="${secao.items[0].permission}">`);
+    expect(linhaDe(secao.items[0].to)).toContain(`<ProtectedRoute permissions={[${secao.items[0].permissions!.map((p) => `"${p}"`).join(", ")}]}>`);
   });
 
   it("o item fica ativo em /ativos e nos endereços por baixo", () => {

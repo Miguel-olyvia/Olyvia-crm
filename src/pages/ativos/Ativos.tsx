@@ -21,12 +21,14 @@ import { DesativarAtivoDialog } from "@/components/ativos/DesativarAtivoDialog";
 import { FaixaMaquinasAtrasadas } from "@/components/ativos/FaixaMaquinasAtrasadas";
 import { FaixaPorDevolver } from "@/components/ativos/FaixaPorDevolver";
 import { GrupoPessoas } from "@/components/ativos/GrupoPessoas";
+import { LicencasPainel } from "@/components/ativos/LicencasPainel";
 import { ListaAtivos } from "@/components/ativos/ListaAtivos";
 import { ReativarAtivoDialog } from "@/components/ativos/ReativarAtivoDialog";
 import { RegressoMaquinaDialogo } from "@/components/ativos/RegressoMaquinaDialogo";
 import { RequisitarMaquinaDialogo } from "@/components/ativos/RequisitarMaquinaDialogo";
 import { SituacaoAtivoDialogo } from "@/components/ativos/SituacaoAtivoDialogo";
 import { SaidasPorDevolver } from "@/components/ativos/SaidasPorDevolver";
+import { SeparadorLicencas, VALOR_SEPARADOR_LICENCAS } from "@/components/ativos/SeparadorLicencas";
 import { SeparadorSaidas, VALOR_SEPARADOR_SAIDAS } from "@/components/ativos/SeparadorSaidas";
 import { TotaisGrupo } from "@/components/ativos/TotaisGrupo";
 import { custoParadoDosAtivos } from "@/components/ativos/lib/amortizacaoAtivo";
@@ -56,6 +58,10 @@ import { cn } from "@/lib/utils";
 
 export const PERMISSAO_VER_ATIVOS = "ativos.view";
 export const PERMISSAO_EDITAR_ATIVOS = "ativos.edit";
+// P4: quem só gere licenças também abre o ecrã (só vê o separador «Licenças»); cada separador só aparece a quem o pode ver.
+export const PERMISSAO_VER_LICENCAS = "ativos.licencas.view";
+// Libertar e reatribuir lugares de quem sai: a base exige `ativos.licencas.edit`.
+const PERMISSAO_EDITAR_LICENCAS = "ativos.licencas.edit";
 // Ver os valores (compra, residual, manutenção, rendas) é ativos.custos.view, mas quem decide é a base: a lista traz `pode_ver_custos`
 // (`dados.podeVerCustos`) e a página não lê a permissão no cliente.
 // O valor em produtos de um armazém ligado: a base exige as duas (inventory.view e products.view_cost).
@@ -134,6 +140,7 @@ export default function Ativos() {
   const { activeCompany, isLoading } = useCompany();
   const { hasPermission, loading: permissoesACarregar } = usePermissions();
   const podeVer = hasPermission(PERMISSAO_VER_ATIVOS);
+  const podeVerLicencas = hasPermission(PERMISSAO_VER_LICENCAS);
   const podeEditar = hasPermission(PERMISSAO_EDITAR_ATIVOS);
   const podeVerValorStock = hasPermission(PERMISSAO_VER_STOCK) && hasPermission(PERMISSAO_VER_CUSTO_STOCK);
 
@@ -141,6 +148,8 @@ export default function Ativos() {
   // «Saídas» não é um grupo de ativos: abre-se à parte (também por `?aba=saidas`, a ligação que vem do RH).
   const [params] = useSearchParams();
   const [emSaidas, setEmSaidas] = useState(() => params.get("aba") === VALOR_SEPARADOR_SAIDAS);
+  // «Licenças» também não é um grupo de ativos (`?aba=licencas`). Quem só tem `ativos.licencas.view` vê só este painel, sem separadores.
+  const [emLicencas, setEmLicencas] = useState(() => params.get("aba") === VALOR_SEPARADOR_LICENCAS);
   const [texto, setTexto] = useState("");
   const [estado, setEstado] = useState<FiltroEstado>("ativos");
   const [uso, setUso] = useState<FiltroUso>("todos");
@@ -192,10 +201,16 @@ export default function Ativos() {
   if (!activeCompany) return <NoOrganizationState />;
 
   const naoPodeVer = !podeVer || leitura.estado === "recusado";
+  const soLicencas = !podeVer && podeVerLicencas;
+  // O «Sem acesso» é de quem não pode ver nada: quem só tem licenças tem o painel delas, e o ecrã não lhe diz que falta acesso.
+  const semAcesso = naoPodeVer && !soLicencas;
+  // Com as duas permissões o painel das licenças é um separador; só com a de licenças é o ecrã inteiro.
+  const painelLicencas = podeVerLicencas && (soLicencas || emLicencas);
   const detalhe = detalheId && dados ? procurarEm(dados, detalheId) : null;
   const mudarGrupo = (g: string) => {
     setEmSaidas(g === VALOR_SEPARADOR_SAIDAS);
-    if (g !== VALOR_SEPARADOR_SAIDAS) setGrupo(g as GrupoAtivo);
+    setEmLicencas(g === VALOR_SEPARADOR_LICENCAS);
+    if (g !== VALOR_SEPARADOR_SAIDAS && g !== VALOR_SEPARADOR_LICENCAS) setGrupo(g as GrupoAtivo);
     setAviso(null);
     setErroAcao(null);
   };
@@ -403,7 +418,7 @@ export default function Ativos() {
           <p className="text-sm text-muted-foreground">{t("ativos.indisponivelAjuda")}</p>
         </div>
       )}
-      {naoPodeVer && (
+      {semAcesso && (
         <div role="status" className={cn(CARTAO, "space-y-1 border-dashed p-6 shadow-none")}>
           <p className="font-semibold">{t("ativos.semAcesso")}</p>
           <p className="text-sm text-muted-foreground">{t("ativos.semAcessoAjuda")}</p>
@@ -426,17 +441,19 @@ export default function Ativos() {
         </div>
       )}
 
+      {soLicencas && <LicencasPainel organizationId={activeCompany.id} hoje={hoje} />}
+
       {leitura.estado === "ok" && dados && !naoPodeVer && (
         <>
-          {!emSaidas && (
+          {!emSaidas && !painelLicencas && (
             <TotaisGrupo
               grupo={grupo} totais={totaisAtivos(dados[grupo], mes)} parcial={dados.truncado} soEmUso={estado !== "ativos"} podeVerCustos={podeVerCustos}
               parado={grupo === "estrutura" ? custoParadoDosAtivos(dados.pessoa, mes, hoje) : null}
               livres={grupo === "pessoa" ? livres : null}
             />
           )}
-          <Tabs value={emSaidas ? VALOR_SEPARADOR_SAIDAS : grupo} onValueChange={mudarGrupo} className="space-y-4" aria-busy={leitura.aAtualizar}>
-            <TabsList aria-label={t("ativos.separadores")} className="grid h-auto w-full grid-cols-2 gap-1.5 rounded-2xl border bg-muted/50 p-1.5 sm:grid-cols-4">
+          <Tabs value={painelLicencas ? VALOR_SEPARADOR_LICENCAS : emSaidas ? VALOR_SEPARADOR_SAIDAS : grupo} onValueChange={mudarGrupo} className="space-y-4" aria-busy={leitura.aAtualizar}>
+            <TabsList aria-label={t("ativos.separadores")} className={cn("grid h-auto w-full grid-cols-2 gap-1.5 rounded-2xl border bg-muted/50 p-1.5", podeVerLicencas ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
               {GRUPOS_ATIVO.map((g) => {
                 const Icone = ICONE_GRUPO[g];
                 return (
@@ -470,6 +487,7 @@ export default function Ativos() {
                 );
               })}
               <SeparadorSaidas />
+              {podeVerLicencas && <SeparadorLicencas />}
             </TabsList>
             {GRUPOS_ATIVO.map((g) => (
               <TabsContent key={g} value={g} className="mt-0 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
@@ -477,8 +495,15 @@ export default function Ativos() {
               </TabsContent>
             ))}
             <TabsContent value={VALOR_SEPARADOR_SAIDAS} className="mt-0 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
-              <SaidasPorDevolver organizationId={activeCompany.id} ligacaoFrota={hasPermission(PERMISSAO_VER_FROTA)} />
+              <SaidasPorDevolver
+                organizationId={activeCompany.id} ligacaoFrota={hasPermission(PERMISSAO_VER_FROTA)} podeGerirLicencas={hasPermission(PERMISSAO_EDITAR_LICENCAS)}
+              />
             </TabsContent>
+            {podeVerLicencas && (
+              <TabsContent value={VALOR_SEPARADOR_LICENCAS} className="mt-0 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
+                <LicencasPainel organizationId={activeCompany.id} hoje={hoje} />
+              </TabsContent>
+            )}
           </Tabs>
         </>
       )}

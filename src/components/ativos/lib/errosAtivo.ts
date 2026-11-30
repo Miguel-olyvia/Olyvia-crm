@@ -21,6 +21,9 @@ export const CODIGOS_ATV = [
   // Campos da ficha, kit e prazos (P3): ATV60 texto, número ou data inválidos, ATV61 fornecedor, ATV62 campo que não serve ao tipo, ATV63 garantia
   // antes da compra, ATV64 peça do kit que tem de ser um ativo, ATV65 prazo inválido.
   "ATV60", "ATV61", "ATV62", "ATV63", "ATV64", "ATV65",
+  // Licenças (P4): ATV66 licença não encontrada, ATV67 dados inválidos (o DETAIL diz a chave), ATV68 sem lugares livres, ATV69 o lugar não serve ao modelo,
+  // ATV70 pessoa ou dispositivo inválido ou já com lugar, ATV71 fecho inválido, ATV72 empresa a refaturar fora do grupo, ATV73 cancelar com lugares abertos.
+  "ATV66", "ATV67", "ATV68", "ATV69", "ATV70", "ATV71", "ATV72", "ATV73",
 ] as const;
 export type CodigoAtv = (typeof CODIGOS_ATV)[number];
 

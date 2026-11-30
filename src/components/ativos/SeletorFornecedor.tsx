@@ -11,7 +11,7 @@ import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
 
 /** O estado da lista de fornecedores: lida, a carregar, falhada, ou vazia por falta de permissão. */
-export type EstadoFornecedores = "ok" | "carregar" | "falhou" | "semPermissao";
+export type EstadoFornecedores = "ok" | "carregar" | "falhou" | "semPermissao" | "semLista";
 
 interface Props {
   id: string;
@@ -24,15 +24,19 @@ interface Props {
   erro: string | null;
   /** O estado da leitura da lista (lida por omissão). */
   estado?: EstadoFornecedores;
+  /** O texto da etiqueta, se não for «Fornecedor» (o revendedor de uma licença usa o mesmo seletor). */
+  rotulo?: string;
 }
 
 const CHAVE_ESTADO: Record<Exclude<EstadoFornecedores, "ok">, string> = {
   carregar: "ativos.ficha.fornecedoresACarregar",
   falhou: "ativos.ficha.fornecedoresErro",
   semPermissao: "ativos.ficha.fornecedoresSemPermissao",
+  /** Pode ver fornecedores, mas a lista vem do património e pede `ativos.view`: o fornecedor que a licença já tem fica como está. */
+  semLista: "ativos.lic.fornecedoresSemLista",
 };
 
-export function SeletorFornecedor({ id, valor, aoMudar, fornecedores, atual, erro, estado = "ok" }: Props) {
+export function SeletorFornecedor({ id, valor, aoMudar, fornecedores, atual, erro, estado = "ok", rotulo }: Props) {
   const { t } = useTranslation();
   const opcoes = [{ value: "", label: t("ativos.ficha.fornecedorNenhum") }, ...fornecedores.map((f) => ({ value: f.id, label: f.nome }))];
   if (atual && !fornecedores.some((f) => f.id === atual.id)) {
@@ -41,7 +45,7 @@ export function SeletorFornecedor({ id, valor, aoMudar, fornecedores, atual, err
   }
   const idEstado = `${id}-estado`;
   return (
-    <Envolvente id={id} label={t("ativos.ficha.fornecedor")} erro={erro}>
+    <Envolvente id={id} label={rotulo ?? t("ativos.ficha.fornecedor")} erro={erro}>
       <NativeSelect
         id={id} value={valor} options={opcoes} onValueChange={aoMudar} aria-invalid={erro ? true : undefined} aria-busy={estado === "carregar" ? true : undefined}
         aria-describedby={descricaoDoCampo(id, { erro, descritoPor: estado === "ok" ? undefined : idEstado })} className={cn("min-h-11", erro && "border-destructive", FOCO)}
