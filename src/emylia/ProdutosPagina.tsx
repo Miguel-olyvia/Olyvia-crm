@@ -7,12 +7,15 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { eur } from "./motor";
 import type { SvcId } from "./motor";
-import type { Catalogo, Produto } from "./v2/catalogoModelo";
+import type { AtributoDef, Catalogo, Produto } from "./v2/catalogoModelo";
+import type { NoCat } from "./planta3d/catalogo3d";
 import { ENTRADA, NavCategorias, ResumoProdutosFaixa } from "./PainelCatalogo";
 import { LISTA, NOTA, VALORES, REALCE, Novo, Procurar, Vazio } from "./pecasListaCatalogo";
 import { ComboPesquisa, type ItemCombo } from "./ComboPesquisa";
 import { Campo } from "./pecasForm";
-import { FotoOuIlustracao } from "./ilustracoes";
+import { lerGlbsDoCatalogo, type LeituraGlbs } from "./glbCatalogoCache";
+import { Miniatura3DOuIlustracao } from "./miniatura3d/Miniatura3DOuIlustracao";
+import { pedidoDaLinha } from "./miniatura3d/pedidoMiniatura";
 import { BarraSelecao, CaixaLinha, useSelecao } from "./MarcarArmazens";
 import { precoProduto } from "./fichaServico";
 import { rotuloModelo } from "./modelosDados";
@@ -24,6 +27,7 @@ import {
   type FiltroProdutos,
 } from "./filtroProdutosCatalogo";
 import { CachePaginas } from "./real/cachePaginasProdutos";
+import { noDoProdutoLido } from "./real/catalogoLeve";
 import {
   lerMarcasDoFiltro, lerProdutosContagens, lerProdutosPagina, textoEstadoPagina, type ContagensProdutos, type FiltroServidor, type LinhaPaginaProduto, type MarcasDoFiltro, type PaginaProdutos,
 } from "./real/produtosPaginados";
@@ -54,6 +58,20 @@ function useLeitura<T>(ler: () => Promise<Res<T>>, deps: readonly unknown[], ati
   }, [...deps, n, ativa]); // eslint-disable-line react-hooks/exhaustive-deps
   const tentar = useCallback(() => setN((x) => x + 1), []);
   return { ...e, tentar };
+}
+
+/**
+ * 30/11: os GLB próprios do Catálogo (as categorias e os Modelos com o GLB de cada um), lidos UMA vez por organização (glbCatalogoCache: em memória 5 min) para as miniaturas 3D da lista.
+ * null enquanto lê ou se a leitura falhar: as linhas ficam com o ícone da caixa, como sempre.
+ */
+function useLeituraGlbs(org: string): LeituraGlbs | null {
+  const [lida, setLida] = useState<{ org: string; l: LeituraGlbs | null } | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    void lerGlbsDoCatalogo(org).then((l) => { if (vivo) setLida({ org, l }); });
+    return () => { vivo = false; };
+  }, [org]);
+  return lida?.org === org ? lida.l : null;
 }
 
 /** Uma linha de erro curta, com «Tentar de novo». */
@@ -166,6 +184,7 @@ export function ProdutosPagina({ K, real, nomeServico, onAbrir, onAbrirProduto, 
   const irPara = (p: number) => { focarAoChegar.current = true; setPagina(p); };
 
   const porId = useMemo(() => new Map(K.produtos.map((p) => [p.id, p])), [K.produtos]);
+  const glbs = useLeituraGlbs(real.org);
   const nav = useMemo(() => {
     const grupo = (id: string) => (ctg ? ctg.porCategoria[baseDe(id)] ?? 0 : filtrarProdutosCatalogo(K, K.produtos, { cat: id, sub: "", marca: "" }).length);
     return { total: ctg ? ctg.total : K.produtos.length, grupos: cats.map((c) => ({ id: c.id, nome: c.nome, n: c.id === SEM_CATEGORIA_PRODUTO ? (ctg?.semCategoria ?? grupo(c.id)) : grupo(c.id) })) };
@@ -227,7 +246,7 @@ export function ProdutosPagina({ K, real, nomeServico, onAbrir, onAbrirProduto, 
         {pag.erro && <ErroLeitura texto="Não foi possível ler os produtos" erro={pag.erro} tentar={pag.tentar} />}
         {erroContagens.erro && <ErroLeitura texto="Não foi possível ler as contagens" erro={erroContagens.erro} tentar={erroContagens.tentar} />}
         <ul className={cn(LISTA, "mt-1", (pag.aLer || aEsperarMarcas) && dados && "opacity-60")} aria-busy={pag.aLer || aEsperarMarcas}>
-          {linhas.map((l) => <LinhaProduto key={l.id} l={l} verCusto={real.podeVerCusto !== false} K={porId.get(l.id)} margem={margem} novo={novo} tocar={tocar} sl={sl} onAbrir={onAbrir} nomeServico={nomeServico} />)}
+          {linhas.map((l) => <LinhaProduto key={l.id} l={l} verCusto={real.podeVerCusto !== false} K={porId.get(l.id)} margem={margem} novo={novo} tocar={tocar} sl={sl} onAbrir={onAbrir} nomeServico={nomeServico} glbs={glbs} defs={K.atributos} arvore={K.arvore} />)}
           {dados && !linhas.length && <Vazio>Nenhum produto com esse nome ou filtro.</Vazio>}
         </ul>
         {dados && dados.paginas > 1 && <NavegacaoPaginas pagina={dados.pagina} paginas={dados.paginas} irPara={irPara} />}
@@ -246,11 +265,16 @@ function useContagens(org: string, q: string, marca: string, K: Catalogo, ativa:
 }
 
 /* ------------------------------------------------------------------ a linha e a navegação */
-function LinhaProduto({ l, K, margem, novo, tocar, sl, onAbrir, nomeServico, verCusto }: {
+function LinhaProduto({ l, K, margem, novo, tocar, sl, onAbrir, nomeServico, verCusto, glbs, defs, arvore }: {
   l: LinhaPaginaProduto; verCusto: boolean; K: Produto | undefined; margem: number; novo?: string; tocar: (id: string) => void; sl: ReturnType<typeof useSelecao>;
   onAbrir: (sid: SvcId) => void; nomeServico: (sid: SvcId) => string;
+  /** 30/11: os GLB próprios do Catálogo (null: a ler ou sem eles) e as definições de atributos, para a miniatura 3D */
+  glbs: LeituraGlbs | null; defs: readonly AtributoDef[] | undefined;
+  /** a árvore do Catálogo: com o nó do produto classifica-o como a ficha (o tipo decide como a medida se reparte por largura, profundidade e altura) */
+  arvore: readonly NoCat[];
 }) {
   const p = produtoDaLinha(l);
+  const pedido = useMemo(() => pedidoDaLinha(l, glbs, defs, { arvore, no: noDoProdutoLido(l.subcategoria_id || l.categoria_id) }), [l, glbs, defs, arvore]);
   // 18/11: como a base conta «sem preço de venda» (PVP inexistente, nulo ou ≤ 0): sem PVP mas com custo o preço mostrado é o sugerido (custo e margem alvo)
   const temPvp = l.pvp != null && l.pvp > 0;
   const semPreco = !temPvp && l.custo == null;
@@ -259,7 +283,7 @@ function LinhaProduto({ l, K, margem, novo, tocar, sl, onAbrir, nomeServico, ver
   return (
     <li onClick={() => tocar(l.id)} className={cn("group flex min-h-[4.5rem] cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 py-3 sm:gap-4", l.id === novo && REALCE)}>
       <CaixaLinha id={l.id} nome={l.nome} s={sl} />
-      <FotoOuIlustracao fotos={p.fotos} nome={l.nome} k={K?.img ?? "generico"} />
+      <Miniatura3DOuIlustracao fotos={p.fotos} nome={l.nome} k={K?.img ?? "generico"} pedido={pedido} />
       {/* 18/11: o nome tem pelo menos 16rem (a partir de sm); se a linha não chega para isso e os preços, são os preços que passam para baixo, não o nome que se espreme */}
       <span className="min-w-0 flex-1 sm:flex-[1_1_16rem]">
         <button id={`prod-${l.id}`} type="button" onClick={(e) => { e.stopPropagation(); tocar(l.id); }} className="flex min-h-11 items-center text-left text-[15px] font-medium group-hover:underline">{l.nome}{l.id === novo && <Novo />}</button>

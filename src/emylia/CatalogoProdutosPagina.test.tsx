@@ -7,9 +7,15 @@ import { readFileSync } from "node:fs";
 const base = vi.hoisted(() => ({
   chamadas: [] as { f: string; a: Record<string, unknown> }[],
   responder: (() => ({ data: null, error: null })) as (f: string, a: Record<string, unknown>) => unknown,
+  // 30/11: a miniatura 3D lê os GLB próprios por outra via (glbCatalogoCache); aqui simula-se para as chamadas RPC contadas abaixo continuarem só as da lista
+  glbs: vi.fn(),
+  renderizar: vi.fn(),
 }));
+vi.mock("./glbCatalogoCache", async (importOriginal) => ({ ...(await importOriginal<typeof import("./glbCatalogoCache")>()), lerGlbsDoCatalogo: base.glbs }));
+vi.mock("./miniatura3d/renderizadorMiniaturas", () => ({ renderizarMiniatura: base.renderizar }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    storage: { from: (b: string) => ({ getPublicUrl: (c: string) => ({ data: { publicUrl: `https://cdn.teste/${b}/${c}` } }) }) },
     rpc: vi.fn(async (f: string, a: Record<string, unknown>) => { base.chamadas.push({ f, a }); return base.responder(f, a); }),
     from: vi.fn(() => { const c: Record<string, unknown> = {}; for (const k of ["select", "eq", "is", "order", "limit"]) c[k] = () => c; c.then = (ok: (r: unknown) => unknown) => Promise.resolve({ data: [], error: null }).then(ok); return c; }),
   },
@@ -91,7 +97,11 @@ const ultima = () => {
 };
 const pedidas = (extra: Record<string, unknown> = {}) => paginas().filter((c) => mesmoFiltro(c.a, { ...paginas()[0].a, ...extra })).map((c) => c.a.p_pagina as number);
 
-beforeEach(() => { base.chamadas = []; base.responder = padrao; });
+beforeEach(() => {
+  base.chamadas = []; base.responder = padrao;
+  base.glbs.mockReset(); base.glbs.mockResolvedValue(null);
+  base.renderizar.mockReset(); base.renderizar.mockResolvedValue("data:image/webp;base64,AAAA");
+});
 afterEach(() => { cleanup(); reporCustos(); reporCatalogo(); });
 
 describe("Produtos por páginas · a leitura", () => {
@@ -952,6 +962,41 @@ describe("Produtos por páginas · a linha da lista dá largura ao nome e não c
     expect(grupo.className).toContain("sm:ml-auto");
     expect(grupo.className).not.toMatch(/truncate|overflow-hidden|text-ellipsis/);
     for (const t of ["Grossista", "Distribuidor"]) expect(within(l).getByText(t).parentElement!.className).toContain("xl:w-24"); // largura fixa, alinhada à direita
+  });
+});
+
+describe("Produtos · a miniatura 3D no lugar da caixa", () => {
+  const GLB = `${ORG}/aaaaaaaa-bbbb-4ccc-8ddd-000000000001.glb`;
+  const modeloComGlb = { id: ID.m1, nome: "SORTY", numero: 1, ativo: true, usados: 1, subcategoria: { id: ID.pcSub, nome: "Louças e torneiras", ativo: true }, categoria: null, modelo3d: null, glbCaminho: GLB };
+  const observadores: { aoMudar: (e: { isIntersecting: boolean }[]) => void }[] = [];
+  class ObservadorFalso {
+    constructor(public aoMudar: (e: { isIntersecting: boolean }[]) => void) { observadores.push(this); }
+    observe() { /* o teste dispara a entrada */ }
+    disconnect() { /* nada */ }
+    unobserve() { /* nada */ }
+  }
+  beforeEach(() => { observadores.length = 0; vi.stubGlobal("IntersectionObserver", ObservadorFalso); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const doNome = (nome: string) => painel().getByRole("button", { name: nome }).closest("li")!;
+
+  it("uma linha cujo Modelo tem GLB mostra a imagem 3D (alt = nome) ao entrar no ecrã; uma linha sem GLB fica com o ícone", async () => {
+    base.glbs.mockResolvedValue({ categorias: [], modelos: [modeloComGlb] });
+    await pagina();
+    await waitFor(() => expect(observadores.length).toBe(1)); // só a torneira (com Modelo e GLB) observa; o lavatório não tem pedido
+    expect(doNome("Torneira cozinha").querySelector("svg[data-ilustracao]")).not.toBeNull(); // o ícone enquanto não entra no ecrã
+    act(() => { observadores[0]!.aoMudar([{ isIntersecting: true }]); });
+    const img = await within(doNome("Torneira cozinha")).findByRole("img", { name: "Torneira cozinha" });
+    expect(img.getAttribute("src")).toBe("data:image/webp;base64,AAAA");
+    expect(base.renderizar).toHaveBeenCalledTimes(1);
+    expect(doNome("Lavatório suspenso").querySelector("svg[data-ilustracao='generico']")).not.toBeNull();
+  });
+
+  it("com 2 linhas, os GLB lêem-se uma só vez (nenhum pedido por linha)", async () => {
+    base.glbs.mockResolvedValue({ categorias: [], modelos: [modeloComGlb] });
+    await pagina();
+    await waitFor(() => expect(base.glbs).toHaveBeenCalled());
+    expect(base.glbs).toHaveBeenCalledTimes(1);
+    expect(base.glbs).toHaveBeenCalledWith(ORG);
   });
 });
 

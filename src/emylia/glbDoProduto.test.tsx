@@ -20,7 +20,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import { invalidarGlbsDoCatalogo, lerGlbsDoCatalogo } from "./glbCatalogoCache";
-import { resolverGlbDaLeitura, useGlbDoProduto } from "./glbDoProduto";
+import { resolverGlbDaLeitura, resolverGlbDaLinha, useGlbDoProduto } from "./glbDoProduto";
 import type { NoCat } from "./planta3d/catalogo3d";
 
 const ORG = "b6ffce4f-f630-4933-833a-008649757a33";
@@ -79,6 +79,34 @@ describe("resolverGlbDaLeitura: a prioridade com os dados de gestão", () => {
   });
   it("sem leitura (a base não respondeu) não há GLB", () => {
     expect(resolverGlbDaLeitura(null, entrada)).toBeNull();
+  });
+});
+
+describe("resolverGlbDaLinha: o GLB de uma linha da lista, só por ids (sem árvore nem nomes)", () => {
+  const ler = async () => (await lerGlbsDoCatalogo(ORG))!;
+  const linha = { modeloId: null as string | null, categoriaId: "c1" as string | null, subcategoriaId: "s1" as string | null, modelo3d: null as string | null };
+
+  it("o GLB do Modelo vence o da subcategoria", async () => {
+    base.categorias = [categoria({ glb_caminho: G("3"), glb_bytes: 100 }, { glb_caminho: G("2"), glb_bytes: 100 })];
+    base.modelos = [modelo({ glb_caminho: G("1"), glb_bytes: 100 })];
+    expect(resolverGlbDaLinha(await ler(), { ...linha, modeloId: "m1" })).toEqual({ glb: G("1"), origem: "modelo", de: "SMOOTH" });
+  });
+  it("sem Modelo, encontra a subcategoria e a categoria por id; a subcategoria com GLB vence a categoria", async () => {
+    base.categorias = [categoria({ glb_caminho: G("3"), glb_bytes: 100 }, { glb_caminho: G("2"), glb_bytes: 100 })];
+    expect(resolverGlbDaLinha(await ler(), linha)).toEqual({ glb: G("2"), origem: "subcategoria", de: "Bidés" });
+    base.categorias = [categoria({ glb_caminho: G("3"), glb_bytes: 100 })];
+    invalidarGlbsDoCatalogo(ORG);
+    expect(resolverGlbDaLinha(await ler(), linha)).toEqual({ glb: G("3"), origem: "categoria", de: "Casa de banho" });
+    // só o id da categoria (o produto sem subcategoria) também chega
+    expect(resolverGlbDaLinha(await ler(), { ...linha, subcategoriaId: null })?.origem).toBe("categoria");
+  });
+  it("um id escolhido num nível de cima vence o GLB de baixo (null); o modelo3d manual do produto e a leitura null dão null", async () => {
+    base.categorias = [categoria({ glb_caminho: G("3"), glb_bytes: 100 }, { modelo3d: "bide" })];
+    expect(resolverGlbDaLinha(await ler(), linha)).toBeNull();
+    base.categorias = [categoria({ glb_caminho: G("3"), glb_bytes: 100 })];
+    invalidarGlbsDoCatalogo(ORG);
+    expect(resolverGlbDaLinha(await ler(), { ...linha, modelo3d: "bide" })).toBeNull();
+    expect(resolverGlbDaLinha(null, linha)).toBeNull();
   });
 });
 

@@ -15,6 +15,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import type { CategoriaGlb, FormaGlb, MaterialGlb, ParamsGenerico } from "../categoriasGlb";
 import { noDaParte } from "../noDaParte";
 import { validarGlb } from "../glbValidar";
+import { BUCKET_MODELOS_3D } from "../../glbProprioFormato";
 
 /** O interruptor único: `false` volta aos construtores procedurais em todo o lado (peças soltas e bancada). */
 export const USAR_GLB = true;
@@ -32,6 +33,8 @@ export const TENTAR_GLB_APOS_MS = 5_000;
 const cache = new Map<string, Entrada>();
 /** Os URL dos GLB PRÓPRIOS (os que a empresa carrega): validam-se (validarGlb) antes de o carregador os ler. Os do próprio sítio (genéricos, modelos do HTML) não. */
 const validados = new Set<string>();
+/** O URL (público) de um ficheiro do bucket dos GLB próprios: vem do armazém, onde quem tem `products.edit` pode pôr bytes quaisquer. */
+const ehGlbProprio = (url: string): boolean => url.includes(`/${BUCKET_MODELOS_3D}/`);
 let carregador: GLTFLoader | null = null;
 const obterCarregador = (): GLTFLoader => {
   if (!carregador) { carregador = new GLTFLoader(); carregador.setMeshoptDecoder(MeshoptDecoder); }
@@ -56,7 +59,8 @@ function entradaDe(url: string): Entrada {
   // falhou uma vez antes de pôr a reserva, e um pedido novo a cada desenho seria um ciclo)
   if (tida && !(tida.erro !== undefined && Date.now() - (tida.falhouEm ?? 0) >= TENTAR_GLB_APOS_MS)) return tida;
   const nova: Entrada = { pecas: 0, promessa: Promise.resolve() };
-  const abrir = validados.has(url) ? carregarValidado(url) : obterCarregador().loadAsync(url);
+  // 30/11: um URL do bucket dos GLB próprios valida-se SEMPRE, mesmo que ninguém o tenha marcado antes (quem abre a entrada primeiro, `reterGlb` por exemplo, não decide a validação)
+  const abrir = validados.has(url) || ehGlbProprio(url) ? carregarValidado(url) : obterCarregador().loadAsync(url);
   nova.promessa = abrir.then((g) => { nova.cena = g.scene; }, (e: unknown) => { nova.erro = e ?? new Error(`GLB ${url}`); nova.falhouEm = Date.now(); });
   cache.set(url, nova);
   return nova;
@@ -71,6 +75,18 @@ export function lerGlb(url: string, opcoes: { validar?: boolean } = {}): THREE.G
   const e = entradaDe(url);
   if (e.erro) throw e.erro instanceof Error ? e.erro : new Error(`GLB ${url}: ${String(e.erro)}`);
   if (!e.cena) throw e.promessa;
+  return e.cena;
+}
+/**
+ * 30/11: o mesmo que `lerGlb` (mesma cache, mesma validação dos GLB próprios), mas em promessa em vez de suspender: para quem não é um componente React (o renderizador das
+ * miniaturas 3D). Resolve com a cena partilhada (montar com um clone) e rejeita se o GLB falhar. Quem a usa retém e solta o GLB (`reterGlb`, `soltarGlb`).
+ */
+export async function carregarGlb(url: string, opcoes: { validar?: boolean } = {}): Promise<THREE.Group> {
+  if (opcoes.validar) validados.add(url);
+  const e = entradaDe(url);
+  await e.promessa;
+  if (e.erro) throw e.erro instanceof Error ? e.erro : new Error(`GLB ${url}: ${String(e.erro)}`);
+  if (!e.cena) throw new Error(`GLB ${url}: sem cena`);
   return e.cena;
 }
 /**
@@ -97,8 +113,12 @@ function libertarCena(cena: THREE.Object3D): void {
     for (const mat of mats) { texturasDe(mat).forEach((t) => t.dispose()); mat.dispose(); }
   });
 }
-/** Uma peça passou a usar o GLB (não o liberta enquanto houver peças). */
-export function reterGlb(url: string): void {
+/**
+ * Uma peça passou a usar o GLB (não o liberta enquanto houver peças). `validar`: é um GLB próprio: marca-se ANTES de a entrada se abrir (reter pode ser a primeira chamada; sem a marca a
+ * entrada abria-se sem validação e `carregarGlb`/`lerGlb` recebiam-na assim). Os URL do bucket dos GLB próprios validam-se sempre (entradaDe).
+ */
+export function reterGlb(url: string, opcoes: { validar?: boolean } = {}): void {
+  if (opcoes.validar) validados.add(url);
   const e = entradaDe(url);
   e.pecas++;
   if (e.temporizador) { clearTimeout(e.temporizador); e.temporizador = undefined; }
