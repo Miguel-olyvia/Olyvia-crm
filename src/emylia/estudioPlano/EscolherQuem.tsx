@@ -3,6 +3,7 @@
 // ofício e livres nesses dias), as equipas (vai a equipa toda) e os outros técnicos; quem está ocupado diz quando fica livre. Em baixo,
 // criar uma equipa nova (grava como a área das Equipas de obra). Teclado: setas, Enter, Esc.
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { funcaoNaObra } from "../equipa/tecnicos";
 import { Check, ChevronDown, Plus, Search, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -40,7 +41,7 @@ export function EscolherQuem({ t, p, ocup, outras, dias, desligado, escolher }: 
     const doOficio = new Set(tecnicosDoOficio(t).map((x) => x.id));
     const tecs = TECS.map((x) => {
       const m = motivoOcupado(x.id, t, p, ocup, outras);
-      return { id: x.id, tipo: "tec" as const, nome: x.n, sub: `${x.sk}${doOficio.has(x.id) ? "" : " · outro ofício"}`, livre: m == null, quando: m ? `${m}${livreA(x.id) ? ` · livre a ${livreA(x.id)}` : ""}` : undefined, tec: x.id,
+      return { id: x.id, tipo: "tec" as const, nome: x.n, sub: `${funcaoNaObra(x)}${doOficio.has(x.id) ? "" : " · outro ofício"}`, livre: m == null, quando: m ? `${m}${livreA(x.id) ? ` · livre a ${livreA(x.id)}` : ""}` : undefined, tec: x.id,
         grupo: (doOficio.has(x.id) && m == null ? "Sugeridos" : "Outros técnicos") as Opcao["grupo"] };
     }).sort((a, b) => Number(b.livre) - Number(a.livre) || a.nome.localeCompare(b.nome));
     const eqs = equipas.map((e) => {
@@ -81,7 +82,7 @@ export function EscolherQuem({ t, p, ocup, outras, dias, desligado, escolher }: 
         <span aria-hidden="true" className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-semibold", atual ? "bg-primary/10 text-primary" : "bg-destructive/10 text-destructive")}>{atual ? iniciais(atual.n) : "?"}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-medium">{atual?.n ?? "Escolher quem faz"}</span>
-          <span className={cn("block truncate text-sm", mAtual ? "text-amber-800 dark:text-amber-300" : "text-success")}>{atual ? `${atual.sk} · ${mAtual ?? "livre nestes dias"}` : "ninguém escolhido"}</span>
+          <span className={cn("block truncate text-sm", mAtual ? "text-amber-800 dark:text-amber-300" : "text-success")}>{atual ? `${funcaoNaObra(atual)} · ${mAtual ?? "livre nestes dias"}` : "ninguém escolhido"}</span>
         </span>
         {!desligado && <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform", aberto && "rotate-180")} aria-hidden="true" />}
       </button>

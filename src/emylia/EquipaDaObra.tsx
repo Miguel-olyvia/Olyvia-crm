@@ -10,7 +10,7 @@ import { AlertTriangle, CalendarDays, Check, Lightbulb, Plus, Users, X } from "l
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { TECS, type Estado } from "./motor";
-import { ausenteNoRh } from "./equipa/tecnicos";
+import { ausenteNoRh, funcaoNaObra } from "./equipa/tecnicos";
 import { dataCurta, deIso, diasDaObra, isoDia } from "./planoObra";
 import { cargaDosTecnicos, motivoOcupado, ocupacaoDosTecnicos, type EscolhasEquipa } from "./preparacaoObra";
 import { equipaDe, useEquipasObra, type EquipaObra } from "./equipa/equipasObra";
@@ -51,7 +51,7 @@ export function TrocarTecnico({ t, P, S, negocio, escolhas, mudar }: { t: Tarefa
     <label className="grid max-w-md gap-1 text-sm font-medium">Quem faz
       <select value={t.aMao ? t.tec ?? "" : ""} onChange={(e) => escolher(e.target.value)} className="h-11 rounded-lg border border-input bg-background px-3 text-[15px]">
         <option value="">Automático: {t.tecNome}{t.ocupado ? ` (${t.ocupado})` : ""}</option>
-        {L.map((x) => <option key={x.id} value={x.id}>{x.n} · {x.sk}{equipaDe(x.id) ? ` · ${equipaDe(x.id)!.nome} (vem a equipa)` : ""}{x.motivo ? ` · ${x.motivo}` : " · livre"}</option>)}
+        {L.map((x) => <option key={x.id} value={x.id}>{x.n} · {funcaoNaObra(x)}{equipaDe(x.id) ? ` · ${equipaDe(x.id)!.nome} (vem a equipa)` : ""}{x.motivo ? ` · ${x.motivo}` : " · livre"}</option>)}
       </select>
     </label>
   );

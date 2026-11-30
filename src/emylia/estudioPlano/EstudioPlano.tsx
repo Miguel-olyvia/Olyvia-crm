@@ -41,7 +41,7 @@ import { MicrotarefasTarefa } from "../estudioObra/MicrotarefasTarefa";
 import { useMicrotarefasAutomaticas } from "../estudioObra/AtualizarMicrotarefas";
 import { AntesDepoisPlano } from "../estudioObra/AntesDepoisPlano";
 import { AprendizagemOlyvia } from "../estudioObra/AprendizagemOlyvia";
-import { ausenteNoRh } from "../equipa/tecnicos";
+import { ausenteNoRh, funcaoNaObra } from "../equipa/tecnicos";
 import { Brilho, Contagem, MOLA, VistoDesenho, useReduzir } from "../movimento";
 
 const SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
@@ -827,7 +827,7 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
   const livres = quem.filter((y) => y.doOficio && !y.m && y.x.id !== t.tec).slice(0, 3);
   const acoes: { k: string; t: string; sub?: string; icone: ReactNode; fn: () => void; perigo?: boolean }[] = [
     ...(onde ? [{ k: "outra", t: `Abrir a obra ${onde.nome}`, sub: `Onde ${primeiro(nomeTec(t.tec))} está nestes dias`, icone: <ArrowUpRight className="h-4 w-4" />, fn: () => abrirOutra(onde) }] : []),
-    ...(podeAgir && !acabada ? livres.map((y) => ({ k: "p" + y.x.id, t: `Passar para ${y.x.n}`, sub: `${y.x.sk} · livre nestes dias`, icone: <Lightbulb className="h-4 w-4" />, fn: () => mudar(ti, () => A.trocarTec(d.id, ti, y.x.id)) })) : []),
+    ...(podeAgir && !acabada ? livres.map((y) => ({ k: "p" + y.x.id, t: `Passar para ${y.x.n}`, sub: `${funcaoNaObra(y.x)} · livre nestes dias`, icone: <Lightbulb className="h-4 w-4" />, fn: () => mudar(ti, () => A.trocarTec(d.id, ti, y.x.id)) })) : []),
     ...(podeAgir && !acabada && t.tec && motivo && motivo !== "noutra tarefa desta obra" ? [{ k: "adiar", t: "Adiar até estar livre", sub: "Esta tarefa e as seguintes andam os dias que for preciso", icone: <CalendarDays className="h-4 w-4" />, fn: () => mudar(ti, () => A.adiar(d.id, ti)) }] : []),
     ...(podeAgir && editavel && !acabada && podeTirar(p, ti) ? [{ k: "tirar", t: "Tirar do plano", sub: "O técnico é avisado", icone: <Trash2 className="h-4 w-4" />, fn: () => setTirar(true), perigo: true }] : []),
   ];
