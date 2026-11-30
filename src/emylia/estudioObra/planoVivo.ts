@@ -347,7 +347,17 @@ export function comLigacao(p: Plano, para: number, de: number, ligar: boolean): 
   const c = copia(p), t = c.tasks[para];
   const deps = new Set(t.deps ?? []), sem = new Set(t.semDeps ?? []);
   if (ligar) { deps.add(de); sem.delete(de); }
-  else { deps.delete(de); if (implicitas(c.tasks, para).includes(de)) sem.add(de); }
+  else {
+    deps.delete(de);
+    // 30/11 (Rúben: «dizemos que já não tem dependências, mas visualmente no Gantt fica na mesma ligado»): das ligações pelas datas só se
+    // desenha a direta (a que acaba mais tarde); ao tirá-la, a anterior passava a ser a direta e aparecia outra seta no lugar dela. Tirar
+    // uma ligação pelas datas tira também as que ficavam por trás dela (as que acabam até ao fim dessa), a não ser as postas à mão.
+    const imp = implicitas(c.tasks, para);
+    if (imp.includes(de)) {
+      const fim = c.tasks[de].dia + c.tasks[de].dur;
+      for (const j of imp) if (j === de || (c.tasks[j].dia + c.tasks[j].dur <= fim && !deps.has(j))) sem.add(j);
+    }
+  }
   t.deps = [...deps].sort((a, b) => a - b); t.semDeps = [...sem].sort((a, b) => a - b);
   if (!t.deps.length) delete t.deps;
   if (!t.semDeps.length) delete t.semDeps;

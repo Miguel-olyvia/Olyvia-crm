@@ -406,6 +406,28 @@ export function mudarMicro(t: Tarefa, m: MudancaMicro, S?: Estado | null, p?: Pl
   return texto;
 }
 
+/* ------------------------------------------------------------------ 30/11: os dias de espera de uma tarefa (secagens, curas) */
+// Rúben: «há tarefas que estão a gerar dias de espera […] quando há dias de espera, identificar no Gantt e permitir clicar para retirar ou
+// aumentar, e isso muda dinamicamente todo o plano». A espera de uma tarefa é a maior das microtarefas (`dias`).
+/** A espera da tarefa na barra do plano: quantos dias são e onde ficam dentro da tarefa (`ini`: 0 = o primeiro dia; `len` dias). A lista
+ *  é a desta obra (t.micro, que o Estúdio fixa ao abrir). null: sem espera. */
+export function esperaNaTarefa(t: Pick<Tarefa, "dur" | "micro">): { dias: number; ini: number; len: number } | null {
+  const L = (t.micro ?? []).map(comEspera);
+  const dias = L.reduce((a, m) => Math.max(a, m.dias ?? 0), 0);
+  if (!dias) return null;
+  const D = Math.max(1, Math.round(t.dur || 1)), len = Math.min(dias, D);
+  // a espera são os dias antes da microtarefa de trabalho que vem a seguir a ela (a espera empurra-a); sem nenhuma, os últimos dias
+  const k = L.findIndex((x) => x.dias === dias), seguinte = L.slice(k + 1).find((x) => !x.dias);
+  const fim = seguinte ? diasDasMicro(t, L).get(seguinte.id) ?? D : D;
+  return { dias, ini: Math.max(0, Math.min(D - len, fim - len)), len };
+}
+/** A lista com a espera da tarefa em `n` dias: as microtarefas com a maior espera ficam com `n`; as outras nunca acima. Tirar (0) deixa
+ *  `dias: 0` na microtarefa, para a espera da lista de onde veio (o Infraspeak) não voltar (comEspera). */
+export function listaComEspera(L: readonly Micro[], n: number): Micro[] {
+  const N = Math.max(0, Math.round(Number.isFinite(n) ? n : 0)), max = L.reduce((a, m) => Math.max(a, m.dias ?? 0), 0);
+  return L.map((m) => (m.dias ? { ...m, dias: m.dias === max ? N : Math.min(m.dias, N) } : m));
+}
+
 /* ------------------------------------------------------------------ 30/11: a tarefa segue as microtarefas desta obra */
 /** As mudanças que mexem nas horas da lista (e, por isso, nas horas e nos dias da tarefa). */
 export const mexeNasHoras = (m: MudancaMicro): boolean => m.k === "horas" || m.k === "tirar" || m.k === "tecs" || (m.k === "juntar" && ((m.h ?? 0) > 0 || (m.dias ?? 0) > 0));

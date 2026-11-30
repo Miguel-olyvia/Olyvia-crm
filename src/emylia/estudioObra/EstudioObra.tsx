@@ -18,7 +18,7 @@ import { exportarExcelPlano, exportarPdfPlano } from "./exportarPlano";
 import { FitaAgentes, useRastoAgente } from "./FitaAgentes";
 import { degrauDe, modoDa, propostasDosAgentes, type Proposta } from "./agentes";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, ArrowLeft, Box, FileDown, FileText, ArrowUpRight, CalendarCheck, CalendarRange, Camera, Check, CheckCircle2, ChevronDown, CornerDownRight, CircleHelp, ChevronLeft, ChevronRight, Clock, Euro, FastForward, Flag, Gauge, GripVertical, HardHat, Lightbulb, Link2, ListChecks, Lock, MessageSquare, Minus, Package, Pause, Plus, Redo2, ReceiptText, Rocket, Smartphone, RotateCcw, Route, Shuffle, Sparkles, TrendingUp, Users, X, Zap } from "lucide-react";
+import { AlertTriangle, Hourglass, ArrowLeft, Box, FileDown, FileText, ArrowUpRight, CalendarCheck, CalendarRange, Camera, Check, CheckCircle2, ChevronDown, CornerDownRight, CircleHelp, ChevronLeft, ChevronRight, Clock, Euro, FastForward, Flag, Gauge, GripVertical, HardHat, Lightbulb, Link2, ListChecks, Lock, MessageSquare, Minus, Package, Pause, Plus, Redo2, ReceiptText, Rocket, Smartphone, RotateCcw, Route, Shuffle, Sparkles, TrendingUp, Users, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { comRelogioReal, eur, nfmt, type AvisoTec, type Negocio, type Plano, type Tarefa } from "../motor";
@@ -51,7 +51,8 @@ import { nomeLinha, porqueNaoMexe, TECS } from "../motor";
 import { servicoDaObra } from "../divisoesNegocio";
 import { ausenteNoRh, funcaoNaObra } from "../equipa/tecnicos";
 import { chefeDe, tecnicosDe, useEquipasObra } from "../equipa/equipasObra";
-import { diasDasMicro } from "../microtarefas";
+import { diasDasMicro, esperaNaTarefa } from "../microtarefas";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { definirIrMateriais, materiaisDasTarefasNovas } from "./materiaisTarefasNovas";
 import { DispersaoDaEquipa, Aba, ClienteDaObra, EquipaDaObra, Execucao, ExecucaoTarefa, FechoDaObra, MateriaisDaObra } from "./PaineisObra";
 import { AgendaEquipa, ComandoHoje, DiarioObra, FechoVivo, PontoDaSemana, PrevisaoViva, Pulso, precisaDeTi, obraViva, type Ir } from "./ComandoObra";
@@ -607,6 +608,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
               <GanttVivo extraBarra={<DiasDeTrabalho ctx={ctx} d={d} mexe={planeia && !acabou} />} titulo={previa ? "O plano, se aplicar" : R ? "O plano, com o imprevisto" : "O plano vivo"} p={p} R={R} dias={dias} sel={painel?.k === "tarefa" ? painel.ti : null} abrir={(ti) => setPainel({ k: "tarefa", ti })} imprevistos={ims.map((i) => ({ id: i.id, dia: i.dia, texto: i.texto }))} reduzir={reduzir}
                 vista={vista} setVista={setVista} podeMexer={podeMexer} mover={(ti, m) => mudar(ti, () => ctxObra.A.ajustarTarefa(d.id, ti, m))}
                 nova={podeCriar ? (dia, tec) => setPainel({ k: "nova", inicial: { dia, tec } }) : undefined} obras={obras} deFerias={deFerias} abrirOutra={setOutra}
+                espera={planeia && !acabou ? (ti, n) => mudar(ti, () => ctxObra.A.esperaDaTarefa(d.id, ti, n)) : undefined}
                 critico={viva.critico} passar={planeia && !acabou ? (ti, tec) => mudar(ti, () => A.trocarTec(d.id, ti, tec)) : undefined}
                 ligar={planeia && !acabou ? (para, de) => pedirLigacao(para, de, true) : undefined}
                 novaTarefa={podeCriar ? (fase) => setPainel({ k: "nova", ...(fase ? { inicial: { fase } } : {}) }) : undefined}
@@ -843,7 +845,7 @@ function Exportar({ exportar }: { exportar: { pdf: () => Promise<unknown>; excel
 }
 
 type Arrasto = { ti: number; tipo: "mover" | "durar"; dx: number; dy: number };
-function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista, setVista, podeMexer, mover: moverTarefa, nova, obras, deFerias, abrirOutra, critico, passar, ligar, novaTarefa, ordenar, exportar, extraBarra }: {
+function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista, setVista, podeMexer, mover: moverTarefa, nova, obras, deFerias, abrirOutra, critico, passar, ligar, novaTarefa, ordenar, exportar, extraBarra, espera }: {
   /** 30/11: um controlo a mais na barra (os dias de trabalho da obra) */ extraBarra?: ReactNode;
   titulo: string; p: Plano; R: Replano | null; dias: Date[]; sel: number | null; abrir: (ti: number) => void; imprevistos: { id: string; dia: number; texto: string }[]; reduzir: boolean;
   vista: "gantt" | "tecnicos"; setVista: (v: "gantt" | "tecnicos") => void; podeMexer: (ti: number) => boolean;
@@ -851,6 +853,8 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
   obras: Map<string, Map<string, Negocio>>; deFerias: (tec: string, iso: string) => boolean; abrirOutra: (o: Negocio) => void;
   /** 12/11: as tarefas sem folga (realçadas) e passar uma tarefa a outra pessoa (arrastar para a linha dela, na vista por técnico) */
   critico: Set<number>; passar?: (ti: number, tec: string) => void;
+  /** 30/11 (Rúben: «quando há dias de espera, identificar no Gantt e permitir clicar para retirar ou aumentar»): muda a espera da tarefa */
+  espera?: (ti: number, dias: number) => void;
   /** 23/11 (Rúben: «criar dependências com click and drag»): ligar arrastando da ponta de uma barra para outra («para» só começa quando «de» acaba) */
   ligar?: (para: number, de: number) => void;
   /** 25/11 (Rúben: «permitas criar novas tasks»; «falta o "+" nas tasks primeira coluna»): abre a «Nova tarefa» (serviço do Catálogo ou
@@ -1036,6 +1040,8 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
       {vivo && <div aria-hidden="true" className={cn("absolute inset-y-0 w-0.5 -translate-x-1/2 bg-primary/70", !finas && "z-[1]")} style={{ left: p.dia * COL + COL / 2 }} />}
     </>
   );
+  // a espera muda-se nas tarefas por acabar (numa começada, a tarefa não acaba antes de hoje)
+  const podeMexerEspera = (ti: number) => { const v = estadoVivo(p.tasks[ti], p); return v !== "validada" && v !== "feita" && p.estado !== "concluída"; };
   const barra = (ti: number, top: number) => {
     const t = p.tasks[ti], v = estadoVivo(t, p);
     // 25/11 (revisão, 1048: a demolição validada no dia 1 ainda ocupava até 30 nov): a acabada fica até ao dia em que acabou de facto
@@ -1061,6 +1067,37 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
         {!cabe && <span aria-hidden="true" className="pointer-events-none absolute z-[2] whitespace-nowrap text-xs font-medium text-foreground/80" style={{ left: fimVisto * COL + (ligar && !R ? 22 : 6), top: top + ALTO / 2 - 8 }}>{nomeNoPlano(p, t)}</span>}
         <Barra semTexto={!cabe} t={t} n={n} v={v} p={p} sel={sel === ti || aLigar?.alvo === ti} mudou={mudou(ti)} abrir={() => { if (Date.now() - largouEm.current > 350) abrir(ti); }} reduzir={reduzir} top={top} critica={critico.has(ti)} col={COL} alto={ALTO} largo={vista === "tecnicos"}
           arrasto={a} mexe={!R && podeMexer(ti)} pegar={(e, tipo) => pegar(e, ti, tipo)} premir={ligar && !R && vista === "gantt" ? (e) => premir(e, ti) : undefined} />
+        {/* 30/11: os dias de espera (secagem, cura) marcados na barra; quem planeia toca para os tirar ou mudar e o plano anda todo */}
+        {!R && !a && !acabou && (() => {
+          const e = esperaNaTarefa(t);
+          if (!e) return null;
+          const st = { left: (n.dia + e.ini) * COL + 1, width: Math.max(14, e.len * COL - 4), top: top + 2, height: ALTO - 4 };
+          const cls = "absolute z-[3] grid place-items-center rounded-md border border-white/70 bg-[repeating-linear-gradient(135deg,rgb(255_255_255/0.55)_0_4px,rgb(255_255_255/0.2)_4px_8px)] text-white";
+          const txt = `${e.dias} ${e.dias === 1 ? "dia" : "dias"} de espera (secagem)`;
+          if (!espera || !podeMexerEspera(ti)) return <span role="img" aria-label={`${nomeNoPlano(p, t)}: ${txt}`} title={txt} className={cn(cls, "pointer-events-none")} style={st}><Hourglass className="h-3.5 w-3.5 drop-shadow" aria-hidden="true" /></span>;
+          return (
+            <Popover>
+              <PopoverTrigger asChild>
+                <button type="button" aria-label={`${nomeNoPlano(p, t)}: ${txt}. Tirar ou mudar`} title={`${txt}. Toque para tirar ou mudar`} onPointerDown={(ev) => ev.stopPropagation()}
+                  className={cn(cls, "cursor-pointer hover:bg-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1")} style={st}>
+                  <Hourglass className="h-3.5 w-3.5 drop-shadow" aria-hidden="true" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="center" className="w-64 space-y-3 p-3" onPointerDown={(ev) => ev.stopPropagation()}>
+                <div>
+                  <p className="flex items-center gap-1.5 text-sm font-semibold"><Hourglass className="h-4 w-4 text-primary" aria-hidden="true" />Dias de espera</p>
+                  <p className="text-xs text-muted-foreground">{nomeCurtoTarefa(t.nome)}: secagem ou cura. Não são horas de trabalho. As tarefas seguintes andam com a mudança.</p>
+                </div>
+                <div className="flex items-center justify-center gap-3" role="group" aria-label="Dias de espera">
+                  <Button type="button" variant="outline" className="h-10 w-10 rounded-full p-0" aria-label="Menos um dia de espera" onClick={() => espera(ti, e.dias - 1)}><Minus className="h-4 w-4" aria-hidden="true" /></Button>
+                  <span className="min-w-16 text-center text-lg font-semibold tabular-nums" aria-live="polite">{e.dias} <span className="text-sm font-normal text-muted-foreground">{e.dias === 1 ? "dia" : "dias"}</span></span>
+                  <Button type="button" variant="outline" className="h-10 w-10 rounded-full p-0" aria-label="Mais um dia de espera" onClick={() => espera(ti, e.dias + 1)}><Plus className="h-4 w-4" aria-hidden="true" /></Button>
+                </div>
+                <Button type="button" variant="ghost" className="min-h-10 w-full text-destructive" onClick={() => espera(ti, 0)}>Tirar a espera</Button>
+              </PopoverContent>
+            </Popover>
+          );
+        })()}
         {/* 23/11: o pegador para ligar (aparece ao passar o rato na linha, ou com a tarefa escolhida) */}
         {ligar && !R && vista === "gantt" && (
           <span role="button" tabIndex={-1} aria-label={`Ligar ${nomeNoPlano(p, t)} a outra tarefa (arraste até à tarefa que só começa depois)`} title="Arraste até à tarefa que só começa quando esta acabar"
@@ -1225,6 +1262,7 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
           {legenda.map(([t, c]) => <li key={t} className="flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-4 rounded-sm" style={{ background: c }} />{t}</li>)}
           <li className="flex items-center gap-1.5"><Route className="h-3.5 w-3.5 text-primary" aria-hidden="true" />Caminho crítico (sem folga)</li>
           <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-0.5 rounded-full bg-primary/70" />Hoje</li>
+          {p.tasks.some((t) => esperaNaTarefa(t)) && <li className="flex items-center gap-1.5"><Hourglass className="h-3.5 w-3.5" aria-hidden="true" />Espera (secagem){espera ? ": toque para mudar" : ""}</li>}
           <li className="flex items-center gap-1.5"><span aria-hidden="true" className={cn("h-3", finas ? "w-0.5 bg-amber-500/60" : "w-1.5 bg-[repeating-linear-gradient(135deg,rgb(245_158_11/0.6)_0_2px,transparent_2px_4px)]")} />Feriado</li>
           {vista === "gantt" && <li className="flex items-center gap-1.5"><svg aria-hidden="true" width="18" height="8"><path d="M0,4 H14" stroke="currentColor" strokeWidth="1.5" /><path d="M12,1 L17,4 L12,7 z" fill="currentColor" /></svg>Ligação (tracejada: pelas datas)</li>}
         </ul>
