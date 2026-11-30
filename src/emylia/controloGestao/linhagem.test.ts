@@ -3,7 +3,7 @@ import linhagem from "./linhagem.app.json";
 import processo from "./processo.json";
 
 /* Garantias do mapa de linhagem da app (gerado por scripts/controlo-gestao/preparar-linhagem.cjs). */
-type No = { id: string; camada: string; nome: string | null; tipo?: string | null };
+type No = { id: string; camada: string; nome: string | null; tipo?: string | null; tecnico?: string | null };
 type Aresta = [string, string, string | null, string?];
 const nos = linhagem.nos as No[];
 const arestas = linhagem.arestas as Aresta[];
@@ -38,8 +38,13 @@ describe("linhagem da app", () => {
     expect(arestas.filter(([, , como]) => /\.sql\b|build\.py|build planoDe|dados\/extra/.test(como || ""))).toEqual([]);
   });
 
-  it("todos os nós de extração citam a RPC cg_ler_*", () => {
-    expect(nos.filter((n) => n.camada === "extracao" && !/cg_ler_/.test(String(n.nome))).map((n) => n.id)).toEqual([]);
+  it("todos os nós de extração citam a RPC cg_ler_* (no nome técnico)", () => {
+    expect(nos.filter((n) => n.camada === "extracao" && !/cg_ler_/.test(String(n.tecnico))).map((n) => n.id)).toEqual([]);
+  });
+
+  it("o CEO lê nomes claros: nenhum nome tem tabelas, funções ou campos técnicos", () => {
+    const tecnico = /cg_ler_|→|\w_\w|\(\)|\[\]|\bsB\b|\bfn_/;
+    expect(nos.filter((n) => tecnico.test(String(n.nome))).map((n) => `${n.id}: ${n.nome}`)).toEqual([]);
   });
 
   it("não há arestas repetidas", () => {

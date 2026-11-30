@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 05dcd9702b90 — não editar à mão. */
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 5e890aecc561 — não editar à mão. */
 
 /* Olyvia · Controlo de Gestão — pele igual à app (src/index.css + inventario.css do ramo feature/rh-pessoas).
    Todas as cores são tokens; o modo escuro redefine os mesmos tokens. */
@@ -1477,6 +1477,41 @@
 .cg-root .lg-pc.au{border-style:dashed}
 
 .cg-root .cb-g1{grid-template-columns:minmax(0,1fr)}
+
+/* v2k · Ligações · Análise de gestão */
+.cg-root .lgg{margin-top:16px}
+.cg-root .lgg-ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:4px 0 16px}
+.cg-root .lgg-k{border:1px solid hsl(var(--border));border-radius:12px;padding:10px 12px;background:hsl(var(--card))}
+.cg-root .lgg-k .l{font-size:12px;color:hsl(var(--muted-foreground))}.cg-root .lgg-k .v{font-size:20px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
+.cg-root .lgg-k.bad{border-color:hsl(var(--destructive)/.45);background:hsl(var(--destructive)/.06)}.cg-root .lgg-k.ok{border-color:hsl(var(--success)/.4)}
+.cg-root .lgg-ch{list-style:none;margin:0;padding:4px 0 8px;display:flex;align-items:stretch;gap:0;overflow-x:auto}
+.cg-root .lgg-et{flex:1 0 84px;min-width:84px}
+.cg-root .lgg-et button{width:100%;height:100%;display:flex;flex-direction:column;gap:2px;align-items:flex-start;text-align:left;border:1px solid hsl(var(--border));border-radius:12px;padding:10px;background:hsl(var(--card));cursor:pointer;color:inherit;font:inherit}
+.cg-root .lgg-et button:hover{border-color:hsl(var(--primary)/.6)}.cg-root .lgg-et button[aria-pressed=true]{border-color:hsl(var(--primary));box-shadow:0 0 0 2px hsl(var(--primary)/.25)}
+.cg-root .lgg-et button.pr{border-color:hsl(var(--destructive)/.5)}.cg-root .lgg-et button.vz{opacity:.6}
+.cg-root .lgg-et .t{font-size:12px;font-weight:600;color:hsl(var(--muted-foreground))}.cg-root .lgg-et .n{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.cg-root .lgg-et .e{font-size:12px;font-variant-numeric:tabular-nums}.cg-root .lgg-et .s{margin-top:4px}
+.cg-root .lgg-ar{flex:0 0 34px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;color:hsl(var(--muted-foreground));position:relative}
+.cg-root .lgg-ar::before{content:"";position:absolute;top:50%;left:6px;right:6px;border-top:2px solid hsl(var(--border))}
+.cg-root .lgg-ar .p,.cg-root .lgg-ar .t{position:relative;background:hsl(var(--card));padding:0 2px;line-height:1.3}.cg-root .lgg-ar .p{font-weight:700;color:hsl(var(--foreground))}
+.cg-root .lgg-leg{margin:4px 0 14px}
+.cg-root .lgg-fx{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:16px}
+.cg-root .lgg-f{border:1px solid hsl(var(--border));border-radius:12px;padding:12px}.cg-root .lgg-f h3{font-size:14px;margin:0 0 8px;display:flex;gap:6px;align-items:center}
+.cg-root .lgg-f .row{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-top:6px}
+.cg-root .lgg-bar{height:6px;border-radius:4px;background:hsl(var(--muted));margin-top:3px;overflow:hidden}.cg-root .lgg-bar i{display:block;height:100%;background:hsl(var(--primary))}
+.cg-root .lgg-lw{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+@media (min-width:1180px){.cg-root .lgg-lw.has-ng{grid-template-columns:minmax(0,1fr) 380px}.cg-root .lgg-pn{position:sticky;top:72px;max-height:calc(100vh - 96px);overflow:auto}}
+.cg-root .lgg-tbh{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:8px}.cg-root .lgg-tbh h3{font-size:15px;margin:0}
+.cg-root .lgg-tbo{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cg-root .lgg-tb tr.go{cursor:pointer}.cg-root .lgg-tb tr.on td{background:hsl(var(--primary)/.08)}
+.cg-root .lgg-pn{border:1px solid hsl(var(--border));border-radius:14px;padding:14px;background:hsl(var(--card));box-shadow:var(--shadow-kpi);min-width:0}
+.cg-root .lgg-ngh{display:flex;gap:8px;justify-content:space-between;align-items:flex-start}.cg-root .lgg-ngh h3{margin:2px 0;font-size:17px}
+.cg-root .lgg-tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid hsl(var(--border))}
+.cg-root .lgg-tl li{position:relative;padding:4px 0 8px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:13px}
+.cg-root .lgg-tl li::before{content:"";position:absolute;left:-20px;top:9px;width:10px;height:10px;border-radius:50%;background:hsl(var(--primary))}
+.cg-root .lgg-tl li.ag::before{background:hsl(var(--warning))}.cg-root .lgg-tl li.bad::before{background:hsl(var(--destructive))}
+.cg-root .lgg-tl .d{min-width:78px;color:hsl(var(--muted-foreground));font-variant-numeric:tabular-nums}
+.cg-root .lgg-ac{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 
 
 /* ---- encaixe na app (gerado por preparar-maquete.cjs) ---- */

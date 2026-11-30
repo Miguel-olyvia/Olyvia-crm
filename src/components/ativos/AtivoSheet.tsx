@@ -27,7 +27,7 @@ import { SeletorEquipamento } from "./SeletorEquipamento";
 import { ICONE_GRUPO, TOM_GRUPO, iconeDoAtivo } from "./lib/ativosUi";
 import { campoDoCodigo } from "./lib/errosAtivo";
 import { previaDaConta, vidaDoCatalogoEmMeses } from "./lib/previaAtivo";
-import { GRUPOS_ATIVO, type Ativo, type GrupoAtivo, type OpcaoArmazem, type OpcoesAtivo, type OrigemVida } from "./lib/tipos";
+import { GRUPOS_ATIVO, type Ativo, type FormaAquisicao, type GrupoAtivo, type OpcaoArmazem, type OpcoesAtivo, type OrigemVida } from "./lib/tipos";
 import { argumentosDoAtivo, eAlugado, numeroDoCampo, numeroTexto, tiposDoGrupo, validarAtivo, type CamposAtivo, type ErrosAtivo } from "./lib/validarAtivo";
 
 export interface AvisoGuardado {
@@ -66,8 +66,11 @@ function camposIniciais(grupo: GrupoAtivo, a: Ativo | null): CamposAtivo {
       grupo, nome: "", tipo: "", catEquipamentoId: "", codigo: "", numSerie: "", dataCompra: hojeLocal(), valorCompra: "", valorResidual: "",
       vidaMeses: VIDA_POR_OMISSAO[grupo], manutencaoAno: "", centroCustoId: "", localizacao: "", notas: "",
       forma: "comprado", vidaOrigem: "manual", vidaCatalogoMeses: null, rendaMensal: "", inicioAluguer: hojeLocal(), fimAluguer: "", armazemId: "",
+      modalidade: "", modalidadeInicial: "",
     };
   }
+  // A modalidade efetiva que a base devolve; a omissão da forma (compra, renting) fica vazia, que é o que não vai à base.
+  const modalidade = a.modalidade && a.modalidade !== (a.forma === "alugado" ? "renting" : "compra") ? a.modalidade : "";
   return {
     grupo: a.grupo, nome: a.nome, tipo: a.tipo ?? "", catEquipamentoId: a.catEquipamentoId ?? "", codigo: a.codigo ?? "", numSerie: a.numSerie ?? "",
     dataCompra: a.dataCompra ?? "", valorCompra: a.valorCompra === null ? "" : numeroTexto(a.valorCompra), valorResidual: euroTexto(a.valorResidual),
@@ -75,6 +78,7 @@ function camposIniciais(grupo: GrupoAtivo, a: Ativo | null): CamposAtivo {
     manutencaoAno: euroTexto(a.manutencaoAno), centroCustoId: a.centroCustoId ?? "", localizacao: a.localizacao ?? "", notas: a.notas ?? "",
     forma: a.forma, vidaOrigem: origemDaVida(a), vidaCatalogoMeses: null, rendaMensal: a.rendaMensal === null ? "" : numeroTexto(a.rendaMensal),
     inicioAluguer: a.inicioAluguer ?? "", fimAluguer: a.fimAluguer ?? "", armazemId: a.armazem?.id ?? "",
+    modalidade, modalidadeInicial: modalidade,
   };
 }
 
@@ -195,12 +199,20 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, aoFechar, aoGuardar }: F
       ...c, grupo: novo, tipo: "", catEquipamentoId: "", armazemId: "", vidaOrigem: "manual", vidaCatalogoMeses: null,
       // O serviço nunca se aluga: volta a comprado.
       forma: novo === "servico" ? "comprado" : c.forma,
+      // E a modalidade de aluguer que sobrava (comodato, leasing) vai com ela.
+      modalidade: novo === "servico" ? "" : c.modalidade,
       vidaMeses: vidaTocada ? c.vidaMeses : VIDA_POR_OMISSAO[novo],
       // Um valor que só veio do catálogo não segue para outro grupo (o equipamento escolhido também se perde).
       valorCompra: valorTocado ? c.valorCompra : "",
     }));
     setErros({});
   };
+  // Mudar a forma volta a modalidade à omissão e tira o zero que a oferta ou o comodato pôs (senão ficava escondido no campo que não se vê).
+  const mudarForma = (forma: FormaAquisicao) => setCampos((c) => ({
+    ...c, forma, modalidade: "",
+    ...(numeroDoCampo(c.valorCompra) === 0 ? { valorCompra: "" } : {}),
+    ...(numeroDoCampo(c.rendaMensal) === 0 ? { rendaMensal: "" } : {}),
+  }));
   const mudarTipo = (tipo: string) => mudar({ tipo, ...(tipo === "instalacoes" ? {} : { armazemId: "" }) });
   const escolherModelo = (id: string) => {
     const e = equipamentos.find((x) => x.id === id);
@@ -355,7 +367,7 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, aoFechar, aoGuardar }: F
 
               <section data-passo="3" className={SECCAO} aria-labelledby="ativo-passo-3">
                 <h3 id="ativo-passo-3" className={TITULO}><span aria-hidden="true" className={NUMERO}>3</span>{PASSOS[2]}</h3>
-                {g !== "servico" && (edicao ? <FormaFixa forma={campos.forma} /> : <SeletorForma valor={campos.forma} aoMudar={(forma) => mudar({ forma })} />)}
+                {g !== "servico" && (edicao ? <FormaFixa forma={campos.forma} /> : <SeletorForma valor={campos.forma} aoMudar={mudarForma} />)}
                 {alugado
                   ? <CamposAluguer campos={camposFinais} mudar={mudar} erro={erro} />
                   : <CamposComprado campos={camposFinais} mudar={mudar} erro={erro} equipamentos={listaEquipamentos} ajudaVidaServico={ajudaDaVidaDoModelo} aoTocarVida={() => setVidaTocada(true)} aoTocarValor={() => setValorTocado(true)} ajudaValor={valorVeioDoCatalogo ? t("ativos.campo.valorAjudaDoCatalogo") : undefined} />}

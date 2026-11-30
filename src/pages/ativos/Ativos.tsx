@@ -25,6 +25,7 @@ import { ListaAtivos } from "@/components/ativos/ListaAtivos";
 import { ReativarAtivoDialog } from "@/components/ativos/ReativarAtivoDialog";
 import { RegressoMaquinaDialogo } from "@/components/ativos/RegressoMaquinaDialogo";
 import { RequisitarMaquinaDialogo } from "@/components/ativos/RequisitarMaquinaDialogo";
+import { SituacaoAtivoDialogo } from "@/components/ativos/SituacaoAtivoDialogo";
 import { SaidasPorDevolver } from "@/components/ativos/SaidasPorDevolver";
 import { SeparadorSaidas, VALOR_SEPARADOR_SAIDAS } from "@/components/ativos/SeparadorSaidas";
 import { TotaisGrupo } from "@/components/ativos/TotaisGrupo";
@@ -32,7 +33,7 @@ import { custoParadoDosAtivos } from "@/components/ativos/lib/amortizacaoAtivo";
 import { ICONE_GRUPO, TOM_GRUPO } from "@/components/ativos/lib/ativosUi";
 import { useAgora } from "@/components/ativos/lib/useAgora";
 import type { Requisicao } from "@/components/ativos/lib/requisicao";
-import { doEstado, filtrarAtivos, FILTROS_ESTADO, type FiltroEstado } from "@/components/ativos/lib/filtrarAtivos";
+import { doEstado, filtrarAtivos, FILTROS_ESTADO, FILTROS_USO, type FiltroEstado, type FiltroUso } from "@/components/ativos/lib/filtrarAtivos";
 import { estadoDoAtivo, totaisAtivos } from "@/components/ativos/lib/resumoAtivo";
 import { GRUPOS_ATIVO, type Ativo, type AtivosLidos, type GrupoAtivo } from "@/components/ativos/lib/tipos";
 import { FOCO } from "@/components/ficha-comum/estilosAbas";
@@ -124,12 +125,14 @@ export default function Ativos() {
   const [emSaidas, setEmSaidas] = useState(() => params.get("aba") === VALOR_SEPARADOR_SAIDAS);
   const [texto, setTexto] = useState("");
   const [estado, setEstado] = useState<FiltroEstado>("ativos");
+  const [uso, setUso] = useState<FiltroUso>("todos");
   const [aviso, setAviso] = useState<string | null>(null);
   const [erroAcao, setErroAcao] = useState<string | null>(null);
   const [painel, setPainel] = useState<PainelSheet | null>(null);
   const [detalheId, setDetalheId] = useState<string | null>(null);
   const [aDesativar, setADesativar] = useState<Ativo | null>(null);
   const [aReativar, setAReativar] = useState<Ativo | null>(null);
+  const [aMudarSituacao, setAMudarSituacao] = useState<Ativo | null>(null);
   // Máquinas de serviço: a que se vai requisitar (com o último horímetro conhecido) e a requisição a que se vai registar o regresso.
   const [aRequisitar, setARequisitar] = useState<{ id: string; ultimoHorimetro: number | null } | null>(null);
   const [aDevolver, setADevolver] = useState<Requisicao | null>(null);
@@ -146,6 +149,11 @@ export default function Ativos() {
   const rhOculto = dados?.rhOculto ?? true;
   // Sem `ativos.custos.view` a base não devolve os valores: nada de totais nem de valores, e registar e editar (que os escrevem) ficam desligados.
   const podeVerCustos = dados?.podeVerCustos ?? true;
+  // O filtro por estado de uso só aparece quando a base devolve a situação (P2): na base antiga não há nada a filtrar.
+  const temEstadoDeUso = dados ? GRUPOS_ATIVO.some((g) => dados[g].some((a) => a.situacao)) : false;
+  // Sem o filtro (a base deixou de devolver a situação) o estado de uso aplicado é «todos»: a lista nunca fica vazia por um filtro que já não se vê.
+  const usoAplicado: FiltroUso = temEstadoDeUso ? uso : "todos";
+  useEffect(() => { if (!temEstadoDeUso && uso !== "todos") setUso("todos"); }, [temEstadoDeUso, uso]);
 
   const contagens = useMemo(
     () => Object.fromEntries(GRUPOS_ATIVO.map((g) => [g, dados ? doEstado(dados[g], estado).length : 0])) as Record<GrupoAtivo, number>,
@@ -182,6 +190,7 @@ export default function Ativos() {
   const desativar = (a: Ativo) => { setDetalheId(null); setADesativar(a); };
   // Reativar apaga a data de desativação e muda o passado: pede confirmação, com o aviso, antes de chamar a base.
   const reativar = (a: Ativo) => { setDetalheId(null); setAReativar(a); };
+  const mudarSituacao = (a: Ativo) => { setDetalheId(null); setAMudarSituacao(a); };
   const requisitar = (a: Ativo, ultimoHorimetro: number | null) => { setDetalheId(null); setARequisitar({ id: a.id, ultimoHorimetro }); };
   const registarRegresso = (r: Requisicao) => { setDetalheId(null); setADevolver(r); };
 
@@ -211,19 +220,26 @@ export default function Ativos() {
 
   const lista = (g: GrupoAtivo, dadosDoGrupo: readonly Ativo[]): JSX.Element => {
     if (doEstado(dadosDoGrupo, estado).length === 0) return estadoVazio(g);
-    const filtrado = filtrarAtivos(dadosDoGrupo, estado, texto, rhOculto);
+    const filtrado = filtrarAtivos(dadosDoGrupo, estado, texto, rhOculto, usoAplicado);
+    // Só o filtro por estado de uso (sem pesquisa) tirou tudo: diz-o e dá um botão para o limpar.
+    const soOFiltroDeUso = usoAplicado !== "todos" && texto.trim() === "";
     return filtrado.length === 0
       ? (
-        <div className="flex flex-col items-center gap-2 px-5 py-12 text-center">
+        <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
           <Search aria-hidden="true" className="h-6 w-6 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">{t("ativos.vazio.pesquisa")}</p>
+          <p className="text-sm text-muted-foreground">{t(soOFiltroDeUso ? "ativos.vazio.uso" : "ativos.vazio.pesquisa")}</p>
+          {usoAplicado !== "todos" && (
+            <Button type="button" variant="outline" onClick={() => { setUso("todos"); setAviso(null); }} className={cn("min-h-11 rounded-xl", FOCO)}>
+              {t("ativos.filtro.uso.limpar")}
+            </Button>
+          )}
         </div>
       )
       : <ListaAtivos grupo={g} ativos={filtrado} mes={mes} rhOculto={rhOculto} aoAbrir={(a, el) => { lembrar(el); setDetalheId(a.id); }} agoraMs={agoraMs} podeVerCustos={podeVerCustos} />;
   };
 
   const resumo = (dadosDoGrupo: readonly Ativo[]): string =>
-    t("ativos.resumo", { n: filtrarAtivos(dadosDoGrupo, estado, texto, rhOculto).length, total: doEstado(dadosDoGrupo, estado).length });
+    t("ativos.resumo", { n: filtrarAtivos(dadosDoGrupo, estado, texto, rhOculto, usoAplicado).length, total: doEstado(dadosDoGrupo, estado).length });
   const pesquisaAtiva = texto.trim() !== "";
 
   const painelDoGrupo = (g: GrupoAtivo, d: AtivosLidos): JSX.Element => (
@@ -257,6 +273,17 @@ export default function Ativos() {
             />
           </div>
         </div>
+        {temEstadoDeUso && (
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <Label htmlFor="ativos-uso" className="shrink-0 text-sm font-normal text-muted-foreground">{t("ativos.filtro.uso.pergunta")}</Label>
+            <div className="min-w-0 flex-1 sm:w-48 sm:flex-none">
+              <NativeSelect
+                id="ativos-uso" className={cn("h-11 rounded-xl", FOCO)} value={usoAplicado} onValueChange={(v) => { setUso(v as FiltroUso); setAviso(null); }}
+                options={FILTROS_USO.map((f) => ({ value: f, label: f === "todos" ? t("ativos.filtro.uso.todos") : t(`ativos.uso.${f}`) }))}
+              />
+            </div>
+          </div>
+        )}
         <p
           role="status" aria-live="polite" data-testid="ativos-resumo"
           className={cn(
@@ -407,13 +434,17 @@ export default function Ativos() {
 
       <AtivoDetalhe
         ativo={detalhe} mes={mes} hoje={hoje} centrosCusto={dados?.centrosCusto ?? []} rhOculto={rhOculto} podeEditar={podeEditar} podeVerValorStock={podeVerValorStock} podeVerCustos={podeVerCustos}
-        aoFechar={() => setDetalheId(null)} aoFecharFoco={devolverFoco} aoEditar={editar} aoDesativar={desativar} aoReativar={reativar}
+        aoFechar={() => setDetalheId(null)} aoFecharFoco={devolverFoco} aoEditar={editar} aoDesativar={desativar} aoReativar={reativar} aoMudarSituacao={mudarSituacao}
         agoraMs={agoraMs} aoRequisitar={requisitar} aoRegistarRegresso={registarRegresso}
       />
       <AtivoSheet aberto={painel !== null} grupo={painel?.grupo ?? grupo} ativo={painel?.ativo ?? null} aoFechar={() => setPainel(null)} aoFecharFoco={devolverFoco} aoGuardar={aoGuardar} />
       <DesativarAtivoDialog
         ativo={aDesativar} aoFechar={() => setADesativar(null)} aoFecharFoco={devolverFoco}
         aoDesativar={({ nome }) => registar(t("ativos.aviso.desativado", { nome }))}
+      />
+      <SituacaoAtivoDialogo
+        ativo={aMudarSituacao} aoFechar={() => setAMudarSituacao(null)} aoFecharFoco={devolverFoco}
+        aoMudada={({ nome, situacao }) => registar(t("ativos.situacao.aviso", { nome, situacao: t(`ativos.situacao.${situacao}`).toLowerCase() }))}
       />
       <RequisitarMaquinaDialogo
         ativo={aRequisitar && dados ? procurarEm(dados, aRequisitar.id) : null} ultimoHorimetro={aRequisitar?.ultimoHorimetro ?? null}

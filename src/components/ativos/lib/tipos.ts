@@ -19,6 +19,13 @@ export type MotivoDesativacao = (typeof MOTIVOS_DESATIVACAO)[number];
 export type EstadoAtivo = "ativo" | "desativado";
 
 /**
+ * A situação de uso que a base guarda (P2), ao lado do estado ativo/desativado (que continua a decidir contagens e custos). «Emprestado» não
+ * se guarda: deriva-se da requisição aberta da máquina (`estadoUso.ts`).
+ */
+export const SITUACOES_ATIVO = ["em_uso", "em_armazem", "em_reparacao", "a_devolver"] as const;
+export type SituacaoAtivo = (typeof SITUACOES_ATIVO)[number];
+
+/**
  * Limites da base. A data (de compra e de desativação) vai de 2000-01-01 a hoje + 7 dias (ATV07 e ATV16; ver `dataMaximaAtivo()` em
  * `validarAtivo.ts`), e os euros chegam a 9 999 999 999,99.
  */
@@ -30,6 +37,7 @@ export const LIMITES_ATIVO = {
   localizacao: 120,
   notas: 1000,
   notaDesativacao: 500,
+  notaSituacao: 500,
   vidaMinima: 1,
   vidaMaxima: 600,
   dataMinima: "2000-01-01",
@@ -52,6 +60,16 @@ export interface AtribuicaoDoAtivo {
 /** Comprado (valor de compra, amortiza-se) ou alugado (renda mensal e datas do contrato, não se amortiza). */
 export const FORMAS_AQUISICAO = ["comprado", "alugado"] as const;
 export type FormaAquisicao = (typeof FORMAS_AQUISICAO)[number];
+
+/**
+ * A modalidade da forma de aquisição. Comprado: compra, permuta ou oferta. Alugado: renting, leasing ou comodato. Zero só numa oferta (valor de
+ * compra) e num comodato (renda), que tem sempre renda zero. A base devolve a EFETIVA (sem modalidade guardada, compra ou renting).
+ */
+export const MODALIDADES_COMPRADO = ["compra", "permuta", "oferta"] as const;
+export const MODALIDADES_ALUGADO = ["renting", "leasing", "comodato"] as const;
+export type ModalidadeAtivo = (typeof MODALIDADES_COMPRADO)[number] | (typeof MODALIDADES_ALUGADO)[number];
+/** As modalidades que a forma oferece. */
+export const modalidadesDaForma = (forma: FormaAquisicao): readonly ModalidadeAtivo[] => (forma === "alugado" ? MODALIDADES_ALUGADO : MODALIDADES_COMPRADO);
 
 /** Como se definiu a vida útil de um comprado: meses de pagamento, a do equipamento do catálogo, ou escrita à mão. */
 export const ORIGENS_VIDA = ["pagamento", "catalogo", "manual"] as const;
@@ -147,6 +165,12 @@ export interface Ativo {
   ultimoRegressoEstado?: EstadoRegresso | null;
   /** Quando foi o último regresso desta máquina (ISO); a saída por omissão nunca é antes. */
   ultimoRegressoEm?: string | null;
+  /**
+   * A situação de uso e a modalidade que a base devolve desde a P2. `null` (ou ausente) na base antiga, e quando a chave traz um valor que este
+   * ecrã não conhece: nunca se força um valor por omissão (em uso, compra).
+   */
+  situacao?: SituacaoAtivo | null;
+  modalidade?: ModalidadeAtivo | null;
 }
 
 export interface OpcaoCentroCusto {
@@ -253,6 +277,10 @@ function armazemCasaDaLinha(l: Linha): ArmazemCasaDoAtivo | null {
   return id ? { id, nome: texto(l.armazem_casa_nome), apagado: l.armazem_casa_apagado === true } : null;
 }
 
+const situacaoDaLinha = (v: unknown): SituacaoAtivo | null => ((SITUACOES_ATIVO as readonly unknown[]).includes(v) ? (v as SituacaoAtivo) : null);
+const modalidadeDaLinha = (v: unknown): ModalidadeAtivo | null =>
+  (MODALIDADES_COMPRADO as readonly unknown[]).includes(v) || (MODALIDADES_ALUGADO as readonly unknown[]).includes(v) ? (v as ModalidadeAtivo) : null;
+
 /** Uma linha de `rpc_ativos_listar` como `Ativo`; `null` se não tiver id, grupo ou os dados da conta (compra ou renda) legíveis. */
 export function ativoDaLinha(l: Linha): Ativo | null {
   const id = texto(l.id);
@@ -300,6 +328,8 @@ export function ativoDaLinha(l: Linha): Ativo | null {
     requisicaoAberta: requisicaoAbertaDaLinha(l.requisicao_aberta),
     ultimoRegressoEstado: (ESTADOS_REGRESSO as readonly unknown[]).includes(l.ultimo_regresso_estado) ? (l.ultimo_regresso_estado as EstadoRegresso) : null,
     ultimoRegressoEm: texto(l.ultimo_regresso_em),
+    situacao: situacaoDaLinha(l.situacao),
+    modalidade: modalidadeDaLinha(l.modalidade),
   };
 }
 

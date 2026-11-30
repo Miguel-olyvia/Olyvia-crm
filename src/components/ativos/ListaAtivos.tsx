@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { EtiquetaEstado } from "./EtiquetaEstado";
 import { EtiquetaRequisicao } from "./EtiquetaRequisicao";
 import { MARCA_VALOR, TOM_GRUPO, iconeDoAtivo, partirTexto, vidaATerminar, vidaDaLinha, type VidaDaLinha } from "./lib/ativosUi";
+import { estadoDeUso } from "./lib/estadoUso";
 import { estadoDoAtivo, motivoSemValor } from "./lib/resumoAtivo";
 import type { Ativo, GrupoAtivo } from "./lib/tipos";
 import { valorAtual } from "./lib/valorAtivo";
@@ -207,7 +208,7 @@ export function ListaAtivos({ grupo, ativos, mes, rhOculto, aoAbrir, agoraMs, po
               <div className="order-3 min-w-0 md:order-none"><Ligacao a={a} rhOculto={rhOculto} agoraMs={agora} /></div>
               <div className="order-4 min-w-0 md:order-none"><Vida a={a} mes={mes} podeVerCustos={podeVerCustos} /></div>
               <div className="order-5 min-w-0 md:order-none"><Valor a={a} mes={mes} podeVerCustos={podeVerCustos} /></div>
-              <div className="order-2 justify-self-start md:order-none"><EtiquetaEstado estado={estadoDoAtivo(a)} /></div>
+              <div className="order-2 justify-self-start md:order-none"><EtiquetaEstado estado={estadoDoAtivo(a)} uso={estadoDeUso(a)} /></div>
               <ChevronRight
                 aria-hidden="true"
                 className="hidden h-5 w-5 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none md:block"

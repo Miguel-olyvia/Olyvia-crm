@@ -558,6 +558,28 @@ for (const id of NOTAS_DO_RETRATO) {
 }
 for (const n of nos) n.sql_verificacao = null;
 
+// 30/11 (nomes para o CEO): registos, leituras, cálculos e automações passam a ter nome e explicação em português de gestão
+// (nomes-ceo.json). O nome e a descrição técnicos ficam em «tecnico» / «tecnico_desc», na parte «Para técnicos» da ficha.
+{
+  const NOMES = JSON.parse(fs.readFileSync(path.join(__dirname, "nomes-ceo.json"), "utf8"));
+  const precisa = (n) => ["fonte", "extracao", "derivado"].includes(n.camada) || n.tipo === "automacao";
+  const falta = nos.filter((n) => precisa(n) && !NOMES[n.id]).map((n) => n.id);
+  if (falta.length) throw new Error("linhagem: pontos sem nome para o CEO em nomes-ceo.json: " + falta.join(", "));
+  const sobra = Object.keys(NOMES).filter((id) => !nos.some((n) => n.id === id));
+  if (sobra.length) throw new Error("linhagem: nomes-ceo.json tem pontos que já não existem: " + sobra.join(", "));
+  for (const n of nos) {
+    const c = NOMES[n.id]; if (!c) continue;
+    if (!c.nome || !c.oque) throw new Error("linhagem: nome ou explicação vazios em " + n.id);
+    n.tecnico = n.nome; n.tecnico_desc = n.descricao;
+    n.nome = semCli(c.nome, n.id + ".nome"); n.descricao = semCli(c.oque, n.id + ".descricao");
+  }
+  for (const n of nos.filter((x) => NOMES[x.id])) {
+    const k = n.nome.toLowerCase();
+    const outro = nos.find((x) => x !== n && String(x.nome).toLowerCase() === k);
+    if (outro) throw new Error(`linhagem: nome repetido «${n.nome}» em ${n.id} e ${outro.id}`);
+  }
+}
+
 const gerado_de = `Gerado a ${DATA_CORRECOES} por scripts/controlo-gestao/preparar-linhagem.cjs a partir do mapa auditado da maquete (vault/gestao-geral/v2/linhagem/linhagem.json, auditoria de 27/11), com as correções de ${DATA_CORRECOES} conferidas com as RPCs cg_ler_* (migrações 20270131100000, 20270131200000 e 20270131600000), montarDados.ts e maquete.js.`;
 const txt = JSON.stringify({ gerado_de, nos, arestas });
 // «montarSnapshot» é a função de montarDados.ts (não o retrato): é a única forma permitida

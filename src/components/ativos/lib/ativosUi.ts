@@ -5,6 +5,7 @@
  * para os dois modos seguirem a app, e o texto fica com contraste AA nos dois.
  */
 import {
+  ArrowRightLeft,
   Armchair,
   Ban,
   Car,
@@ -16,6 +17,7 @@ import {
   Shirt,
   Smartphone,
   TriangleAlert,
+  Undo2,
   Users,
   Warehouse,
   Wrench,
@@ -26,6 +28,7 @@ import { somarMesesAoMes } from "@/components/rh-exemplo/lib/comoConta";
 import { indiceDoMes, mesDaData, type MesIso } from "@/components/rh-exemplo/lib/custo";
 import { contaDoAtivo, resumoAmortizacao } from "./amortizacaoAtivo";
 import { donoDoMes, valorDoAtivoNoMes, type AtivoParaConta, type OcupacaoParaConta } from "./contaAtivo";
+import type { EstadoUso } from "./estadoUso";
 import { mesPt, type ChaveEstado } from "./resumoAtivo";
 import type { Ativo, GrupoAtivo } from "./tipos";
 
@@ -63,6 +66,17 @@ export const TOM_ESTADO: Record<ChaveEstado, { classes: string; Icone: LucideIco
   semEquipamento: { classes: toneBadge.warn, Icone: TriangleAlert },
   semPessoa: { classes: toneBadge.neutral, Icone: CircleMinus },
   desativado: { classes: toneBadge.neutral, Icone: Ban },
+};
+
+/** A etiqueta de cada estado de uso (P2): cor, ícone e texto (nunca só cor). Perdido e abatido são os dois «fim de vida»; a devolver e em reparação pedem atenção. */
+export const TOM_USO: Record<EstadoUso, { classes: string; Icone: LucideIcon }> = {
+  emUso: { classes: toneBadge.ok, Icone: CircleCheck },
+  emArmazem: { classes: toneBadge.info, Icone: Warehouse },
+  emReparacao: { classes: toneBadge.warn, Icone: Wrench },
+  aDevolver: { classes: toneBadge.warn, Icone: Undo2 },
+  emprestado: { classes: toneBadge.violet, Icone: ArrowRightLeft },
+  perdido: { classes: toneBadge.bad, Icone: TriangleAlert },
+  abatido: { classes: toneBadge.neutral, Icone: Ban },
 };
 
 /** O aviso âmbar (com «amber» no nome da classe: o teste do aviso confere-o) e o erro. */

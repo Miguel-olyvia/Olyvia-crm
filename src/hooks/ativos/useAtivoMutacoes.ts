@@ -11,7 +11,7 @@ import { useCompany } from "@/contexts/CompanyContext";
 import {
   ativosIndisponivel, ativosRecusado, campoDoErro, chaveDoErro, codigoAtv, detalheDaBase, refazListaAposErro, type CampoAtivo,
 } from "@/components/ativos/lib/errosAtivo";
-import type { GrupoAtivo, MotivoDesativacao } from "@/components/ativos/lib/tipos";
+import type { GrupoAtivo, MotivoDesativacao, SituacaoAtivo } from "@/components/ativos/lib/tipos";
 import { CHAVE_CUSTO_EQUIPAMENTOS, CHAVE_EQUIPAMENTOS_LIVRES, CHAVE_OCUPACOES_ATIVO, CHAVE_POR_DEVOLVER } from "@/hooks/hr/chavesEquipamentos";
 import { hrRpc } from "@/lib/hr/hrDb";
 import { captureFlowError } from "@/lib/observability/captureFlowError";
@@ -43,6 +43,8 @@ export interface AtivoMutacoes {
   alterar: (id: string, campos: Record<string, unknown>) => Promise<ResultadoAtivo>;
   desativar: (id: string, d: DesativacaoAtivo) => Promise<ResultadoAtivo>;
   reativar: (id: string) => Promise<ResultadoAtivo>;
+  /** Muda a situação de uso (em uso, em armazém, em reparação, a devolver), com uma nota opcional de 500 caracteres (P2). */
+  definirSituacao: (id: string, situacao: SituacaoAtivo, nota: string | null) => Promise<ResultadoAtivo>;
 }
 
 export function useAtivoMutacoes(): AtivoMutacoes {
@@ -85,6 +87,7 @@ export function useAtivoMutacoes(): AtivoMutacoes {
       alterar: (id, campos) => chamar("rpc_ativo_alterar", { p_id: id, p_campos_novos: true, ...campos }),
       desativar: (id, d) => chamar("rpc_ativo_desativar", { p_id: id, p_data: d.data, p_motivo: d.motivo, p_nota: d.nota }),
       reativar: (id) => chamar("rpc_ativo_reativar", { p_id: id }),
+      definirSituacao: (id, situacao, nota) => chamar("rpc_ativo_situacao_definir", { p_id: id, p_situacao: situacao, p_nota: nota }),
     }),
     [chamar],
   );

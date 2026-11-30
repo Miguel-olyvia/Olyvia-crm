@@ -29,6 +29,7 @@ import { RequisicaoMaquinaSecao } from "./RequisicaoMaquinaSecao";
 import { avisosDoAtivo, contaDoAtivo, ocupacaoParaConta, repartoDoAtivo, resumoAmortizacao } from "./lib/amortizacaoAtivo";
 import { MARCA_VALOR, TOM_GRUPO, iconeDoAtivo, partirTexto } from "./lib/ativosUi";
 import { requisicaoDaAberta, ultimoHorimetroDe, type Requisicao } from "./lib/requisicao";
+import { estadoDeUso } from "./lib/estadoUso";
 import { estadoDoAtivo, fraseDepreciacao, motivoSemValor, vidaRestante, type FraseDepreciacao } from "./lib/resumoAtivo";
 import type { Ativo, OpcaoCentroCusto } from "./lib/tipos";
 import { valorAtual, vidaEfetivaMeses } from "./lib/valorAtivo";
@@ -55,6 +56,8 @@ interface Props {
   aoEditar: (a: Ativo) => void;
   aoDesativar: (a: Ativo) => void;
   aoReativar: (a: Ativo) => void;
+  /** Abre «Mudar situação» (P2); o botão só aparece com a situação lida da base (sem ela, a migration ainda não está). */
+  aoMudarSituacao?: (a: Ativo) => void;
   /** «Agora» em milissegundos (a página atualiza-o a cada minuto): o «atrasada» das máquinas requisitadas. */
   agoraMs?: number;
   /** Abre o diálogo de requisitar (máquinas de serviço); com o último horímetro conhecido, para o validar antes de enviar. */
@@ -173,7 +176,7 @@ function SeccaoAluguer({ a, pago, custos }: { a: Ativo; pago: { valor: number; m
   );
 }
 
-function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, podeVerValorStock, podeVerCustos = true, aoEditar, aoDesativar, aoReativar, agoraMs, aoRequisitar, aoRegistarRegresso }: PropsDoAtivo) {
+function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, podeVerValorStock, podeVerCustos = true, aoEditar, aoDesativar, aoReativar, aoMudarSituacao, agoraMs, aoRequisitar, aoRegistarRegresso }: PropsDoAtivo) {
   const { t } = useTranslation();
   const servico = a.grupo === "servico";
   // As requisições só se pedem para uma máquina de serviço (`ativos.view`); a leitura é tolerante e nunca rebenta o detalhe.
@@ -215,7 +218,7 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                   <SheetTitle className="break-words text-2xl font-bold tracking-tight">{a.nome}</SheetTitle>
-                  <EtiquetaEstado estado={estadoDoAtivo(a)} />
+                  <EtiquetaEstado estado={estadoDoAtivo(a)} uso={estadoDeUso(a)} />
                 </div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <SheetDescription>{[t(`ativos.grupo.${a.grupo}`), tipo, alugado ? t("ativos.forma.etiqueta.alugado") : null].filter(Boolean).join(" · ")}</SheetDescription>
@@ -312,6 +315,9 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
                 >
                   {t("ativos.regresso.botao")}
                 </Button>
+              )}
+              {a.situacao && aoMudarSituacao && (
+                <Button type="button" variant="outline" onClick={() => aoMudarSituacao(a)} className={BOTAO}>{t("ativos.situacao.acao")}</Button>
               )}
               {a.ligado
                 ? <p data-testid="detalhe-desativar-bloqueado" className="min-w-0 basis-full text-xs text-muted-foreground sm:flex-1 sm:basis-auto">{t("ativos.detalhe.desativarBloqueado")}</p>

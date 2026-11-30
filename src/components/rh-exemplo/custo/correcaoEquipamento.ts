@@ -42,7 +42,9 @@ function corrigirComprado(a: Extract<AtivoDoEquipamento, { forma: "comprado" }>,
   const residual = numero(f.valorResidual === "" ? "0" : f.valorResidual);
   const vida = numero(f.vidaMeses);
   if (nome === "" || nome.length > 120) return { correcao: null, erro: "nome" };
-  if (!Number.isFinite(compra) || compra <= 0) return { correcao: null, erro: "valorCompra" };
+  // Zero só se o ativo já o tem (oferta): o RH corrige o resto sem mexer no valor; um zero novo decide-se nos Ativos.
+  const zeroQueJaTinha = compra === 0 && a.valorCompra === 0;
+  if (!Number.isFinite(compra) || (compra <= 0 && !zeroQueJaTinha)) return { correcao: null, erro: "valorCompra" };
   if (!Number.isFinite(residual) || residual < 0 || residual > compra) return { correcao: null, erro: "residual" };
   if (!DATA.test(f.dataCompra)) return { correcao: null, erro: "dataCompra" };
   if (!Number.isInteger(vida) || vida < 1 || vida > 600) return { correcao: null, erro: "vida" };
@@ -61,7 +63,9 @@ function corrigirAlugado(a: Extract<AtivoDoEquipamento, { forma: "alugado" }>, f
   const renda = numero(f.rendaMensal);
   const fim = f.fimAluguer.trim() === "" ? null : f.fimAluguer;
   if (nome === "" || nome.length > 120) return { correcao: null, erro: "nome" };
-  if (!Number.isFinite(renda) || renda <= 0) return { correcao: null, erro: "renda" };
+  // Zero só se o ativo já o tem (comodato): o RH corrige o resto sem mexer na renda; um zero novo decide-se nos Ativos.
+  const zeroQueJaTinha = renda === 0 && a.rendaMensal === 0;
+  if (!Number.isFinite(renda) || (renda <= 0 && !zeroQueJaTinha)) return { correcao: null, erro: "renda" };
   if (!DATA.test(f.inicioAluguer)) return { correcao: null, erro: "inicio" };
   if (fim !== null && (!DATA.test(fim) || fim < f.inicioAluguer)) return { correcao: null, erro: "fimAntesInicio" };
   const c: CorrecaoEquipamento = { campos: [] };

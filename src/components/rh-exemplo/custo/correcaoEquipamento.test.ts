@@ -57,6 +57,23 @@ describe("correcaoDoFormulario: alugado", () => {
   });
 });
 
+describe("correcaoDoFormulario: oferta e comodato (custo zero que o ativo já tem)", () => {
+  it("um equipamento oferecido (valor 0) corrige-se só no nome, sem erro no valor", () => {
+    const oferta = { ...comprado, valorCompra: 0, valorResidual: 0 };
+    const f = { ...formularioDaCorrecao(oferta), nome: "Portátil novo nome" };
+    expect(correcaoDoFormulario(oferta, f)).toEqual({ correcao: { campos: ["nome"], nome: "Portátil novo nome" }, erro: null });
+  });
+  it("um equipamento em comodato (renda 0) corrige-se só no nome, sem erro na renda", () => {
+    const comodato = { ...alugado, rendaMensal: 0 };
+    const f = { ...formularioDaCorrecao(comodato), nome: "Viatura cedida" };
+    expect(correcaoDoFormulario(comodato, f)).toEqual({ correcao: { campos: ["nome"], nome: "Viatura cedida" }, erro: null });
+  });
+  it("pôr a zero um valor que não era zero continua recusado no RH", () => {
+    expect(correcaoDoFormulario(comprado, { ...formularioDaCorrecao(comprado), valorCompra: "0" }).erro).toBe("valorCompra");
+    expect(correcaoDoFormulario(alugado, { ...formularioDaCorrecao(alugado), rendaMensal: "0" }).erro).toBe("renda");
+  });
+});
+
 describe("correcaoDeDatas: a entrega e a devolução desta linha", () => {
   const linha = (p: Partial<EquipamentoPessoa> = {}): EquipamentoPessoa => ({
     id: "pe-1", pessoaId: "p1", tipo: "portatil", descricao: "Portátil", valor: 1200, entrega: "2027-01-10", conta: contaUmaVez(), estado: "devolvido",
