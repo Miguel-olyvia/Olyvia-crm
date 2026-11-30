@@ -6,6 +6,7 @@ import { Minus, Plus, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ComandosVista, RevestimentoVisual } from "./planta3d/Visualizador3D";
 import { cenaDoProduto, estadoDoModelo, modeloParaPrevia, tipoDaPrevia, type EstadoPrevia, type MedidaCm } from "./planta3d/previaProduto3d";
+import { perfilDaPrevia, textosDoProduto } from "./planta3d/vistaPrevia";
 import { eixosPorOmissao, notaDaTroca, temCamposParaEixos, textoDasMedidas, trocarEixo, type Eixos } from "./planta3d/eixosMedida";
 import { zonasDoModelo, rotuloDaZona, ZONAS, type ZonaGlb, type ZonasDoProduto } from "./planta3d/zonasGlb";
 import { classeDoNomeDe, type LeituraDoProduto } from "./planta3d/acabamentoCor3d";
@@ -174,7 +175,9 @@ function Corpo({ nome, sub, no, arvore, medida, cor, textura, modelo3d, medidaRe
     [superficie, ladosChave, espessuraCm]);
   const cenaRev = useMemo(() => (plano ? cenaDoRevestimento(plano, modelo.nome) : null), [plano, modelo.nome]);
   const revestimento = useMemo<RevestimentoVisual | null>(() => (cenaRev ? { amostra: cenaRev.amostra, cor: modelo.mockup3d.cor, ...(textura ? { textura } : {}) } : null), [cenaRev, modelo.mockup3d.cor, textura]);
-  const cena = useMemo(() => (cenaRev ? { espaco: cenaRev.espaco, modelos: {}, camara: cenaRev.camara } : cenaDoProduto(modelo)), [cenaRev, modelo]);
+  // 30/11: a vista do tipo (uma torneira de lavatório numa bancada, a de duche na parede, a base de duche de cima…), lida dos mesmos textos que a miniatura da lista (textosDoProduto)
+  const perfil = useMemo(() => perfilDaPrevia(modelo.tipo, textosDoProduto({ sub, nome, arvore, no })), [modelo.tipo, sub, nome, arvore, no]);
+  const cena = useMemo(() => (cenaRev ? { espaco: cenaRev.espaco, modelos: {}, camara: cenaRev.camara, contexto: undefined } : cenaDoProduto(modelo, perfil)), [cenaRev, modelo, perfil]);
   // a caixa escolhida à mão não leva o aviso de «sem modelo parecido»; um revestimento só avisa quando a medida falta ou a amostra teve de mudar
   const escolhido = modelo.escolha?.modelo;
   const aviso = plano ? [plano.medidaEmFalta ? "Sem medida: aparecem peças de 60 × 60 cm." : null, plano.aviso].filter(Boolean).join(" ") || undefined
@@ -198,7 +201,7 @@ function Corpo({ nome, sub, no, arvore, medida, cor, textura, modelo3d, medidaRe
           className="h-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40">
           <Suspense fallback={<div className="grid h-full place-items-center"><Estado texto="A carregar o 3D…" /></div>}>
             <Visualizador3D espaco={cena.espaco} modelos={cena.modelos} vista="3d" teto={false} etiquetas={false} descricao={descricao}
-              selecionada={null} onSelecionar={SEM_ESCOLHA} camara={cena.camara} rolarPagina zoomRoda={foco && dentro} comandos={comandos} revestimento={revestimento} iluminacao="fiel"
+              selecionada={null} onSelecionar={SEM_ESCOLHA} camara={cena.camara} contexto={cena.contexto} rolarPagina zoomRoda={foco && dentro} comandos={comandos} revestimento={revestimento} iluminacao="fiel"
               cotas={cotas && !superficie} zonaRealcada={zonasDaRegra ?? zonaApontada ?? zonaSobRato ?? zonaFixa}
               aoClicarZona={escolherNo3d && !superficie ? escolherZona3d : undefined} aoPassarZona={escolherNo3d && !superficie ? setZonaSobRato : undefined} zonasEscolheveis={zonasEscolheveis} />
           </Suspense>

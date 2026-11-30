@@ -26,9 +26,11 @@ interface Props {
   organizationId: string;
   /** `fleet.view`: só então a viatura leva a ligação à Frota. */
   ligacaoFrota: boolean;
+  /** `ativos.licencas.edit`: oferece «Libertar lugar» e «Reatribuir» nos lugares de licença de quem sai. */
+  podeGerirLicencas?: boolean;
 }
 
-export function SaidasPorDevolver({ organizationId, ligacaoFrota }: Props) {
+export function SaidasPorDevolver({ organizationId, ligacaoFrota, podeGerirLicencas = false }: Props) {
   const { t } = useTranslation();
   const [dias, setDias] = useState<number>(HORIZONTE_OMISSAO);
   const leitura = useAtivosPorDevolver({ organizationId, dias });
@@ -74,7 +76,7 @@ export function SaidasPorDevolver({ organizationId, ligacaoFrota }: Props) {
       )}
       {leitura.estado === "ok" && leitura.dados && (
         <div aria-busy={leitura.aAtualizar}>
-          <ListaPorDevolver dados={leitura.dados} ligacaoFrota={ligacaoFrota} />
+          <ListaPorDevolver dados={leitura.dados} ligacaoFrota={ligacaoFrota} podeGerirLicencas={podeGerirLicencas} />
         </div>
       )}
     </section>

@@ -16,6 +16,7 @@ const OPCOES: OpcoesAtivo = {
   podeVerArmazens: false,
 };
 vi.mock("@/hooks/ativos/useAtivosOpcoes", () => ({ useAtivosOpcoes: () => ({ opcoes: OPCOES, erro: null, aCarregar: false }) }));
+vi.mock("@/hooks/ativos/usePatrimonioOpcoes", () => ({ usePatrimonioOpcoes: () => ({ opcoes: null, aCarregar: false }) }));
 
 import { AtivoSheet } from "./AtivoSheet";
 

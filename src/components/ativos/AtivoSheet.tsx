@@ -17,17 +17,20 @@ import { euros } from "@/components/rh-exemplo/custo/formato";
 import { CamposTocadosProvider, CampoSelect, CampoTexto, type OpcaoSelect } from "@/components/rh-exemplo/form/Campos";
 import { useAtivoMutacoes } from "@/hooks/ativos/useAtivoMutacoes";
 import { useAtivosOpcoes } from "@/hooks/ativos/useAtivosOpcoes";
+import { usePatrimonioOpcoes } from "@/hooks/ativos/usePatrimonioOpcoes";
 import { useTranslation } from "@/hooks/useTranslation";
 import { hojeLocal } from "@/lib/hr/custoBase";
 import { cn } from "@/lib/utils";
 import { AvisoAtivo } from "./AvisoAtivo";
 import { CampoNumero } from "./CampoNumero";
 import { CamposAluguer, CamposComprado, FormaFixa, Previa, SeletorForma } from "./CamposFormaAtivo";
+import { DetalhesAtivoPasso } from "./DetalhesAtivoPasso";
 import { SeletorEquipamento } from "./SeletorEquipamento";
 import { ICONE_GRUPO, TOM_GRUPO, iconeDoAtivo } from "./lib/ativosUi";
+import { DETALHES_VAZIOS, detalhesDoAtivo, eTelemovel, type DetalhesFicha } from "./lib/detalhesAtivo";
 import { campoDoCodigo } from "./lib/errosAtivo";
 import { previaDaConta, vidaDoCatalogoEmMeses } from "./lib/previaAtivo";
-import { GRUPOS_ATIVO, type Ativo, type FormaAquisicao, type GrupoAtivo, type OpcaoArmazem, type OpcoesAtivo, type OrigemVida } from "./lib/tipos";
+import { GRUPOS_ATIVO, type Ativo, type FormaAquisicao, type GrupoAtivo, type OpcaoArmazem, type OpcoesAtivo, type OpcoesPatrimonio, type OrigemVida } from "./lib/tipos";
 import { argumentosDoAtivo, eAlugado, numeroDoCampo, numeroTexto, tiposDoGrupo, validarAtivo, type CamposAtivo, type ErrosAtivo } from "./lib/validarAtivo";
 
 export interface AvisoGuardado {
@@ -52,7 +55,11 @@ interface Props {
 const VIDA_POR_OMISSAO: Record<GrupoAtivo, string> = { servico: "", estrutura: "60", pessoa: "36" };
 
 /** Os campos que vivem na secção recolhida. */
-const AVANCADOS: ReadonlyArray<keyof ErrosAtivo> = ["codigo", "numSerie", "residual", "manutencao", "centroCusto", "localizacao", "notas"];
+const AVANCADOS: ReadonlyArray<keyof ErrosAtivo> = [
+  "codigo", "numSerie", "residual", "manutencao", "centroCusto", "localizacao", "notas",
+  // A ficha (P3) vive na mesma secção recolhida.
+  "marcaFicha", "modeloFicha", "fornecedor", "garantia", "codigoAntigo", "itNomePc", "itSistema", "itRam", "itDisco", "horimetro", "horimetroEm",
+];
 
 /** Um valor em euros como se escreve no campo: «1234,50» (com vírgula e dois decimais), «1200» se for inteiro, vazio se for 0. */
 const euroTexto = (n: number | null): string => (n === null || n === 0 ? "" : numeroTexto(n));
@@ -66,9 +73,10 @@ function camposIniciais(grupo: GrupoAtivo, a: Ativo | null): CamposAtivo {
       grupo, nome: "", tipo: "", catEquipamentoId: "", codigo: "", numSerie: "", dataCompra: hojeLocal(), valorCompra: "", valorResidual: "",
       vidaMeses: VIDA_POR_OMISSAO[grupo], manutencaoAno: "", centroCustoId: "", localizacao: "", notas: "",
       forma: "comprado", vidaOrigem: "manual", vidaCatalogoMeses: null, rendaMensal: "", inicioAluguer: hojeLocal(), fimAluguer: "", armazemId: "",
-      modalidade: "", modalidadeInicial: "",
+      modalidade: "", modalidadeInicial: "", detalhes: { ...DETALHES_VAZIOS }, detalhesIniciais: { ...DETALHES_VAZIOS },
     };
   }
+  const ficha = detalhesDoAtivo(a);
   // A modalidade efetiva que a base devolve; a omissão da forma (compra, renting) fica vazia, que é o que não vai à base.
   const modalidade = a.modalidade && a.modalidade !== (a.forma === "alugado" ? "renting" : "compra") ? a.modalidade : "";
   return {
@@ -78,17 +86,23 @@ function camposIniciais(grupo: GrupoAtivo, a: Ativo | null): CamposAtivo {
     manutencaoAno: euroTexto(a.manutencaoAno), centroCustoId: a.centroCustoId ?? "", localizacao: a.localizacao ?? "", notas: a.notas ?? "",
     forma: a.forma, vidaOrigem: origemDaVida(a), vidaCatalogoMeses: null, rendaMensal: a.rendaMensal === null ? "" : numeroTexto(a.rendaMensal),
     inicioAluguer: a.inicioAluguer ?? "", fimAluguer: a.fimAluguer ?? "", armazemId: a.armazem?.id ?? "",
-    modalidade, modalidadeInicial: modalidade,
+    modalidade, modalidadeInicial: modalidade, detalhes: ficha, detalhesIniciais: ficha,
   };
 }
 
-const temAvancados = (c: CamposAtivo): boolean => [c.codigo, c.numSerie, c.valorResidual, c.manutencaoAno, c.centroCustoId, c.localizacao, c.notas].some((v) => v !== "");
+const temAvancados = (c: CamposAtivo): boolean =>
+  [c.codigo, c.numSerie, c.valorResidual, c.manutencaoAno, c.centroCustoId, c.localizacao, c.notas, ...Object.values(c.detalhes ?? DETALHES_VAZIOS)].some((v) => v !== "");
 
 interface FormularioProps {
   grupo: GrupoAtivo;
   ativo: Ativo | null;
   opcoes: OpcoesAtivo | null;
   erroOpcoes: string | null;
+  /** Os fornecedores, as marcas e os modelos para a ficha (P3); `null` enquanto carregam ou se não puderam ser lidos. */
+  opcoesPatrimonio: OpcoesPatrimonio | null;
+  /** A leitura das opções da ficha ainda corre, ou terminou sem as obter (o seletor de fornecedor di-lo). */
+  aCarregarOpcoesPatrimonio?: boolean;
+  falhouOpcoesPatrimonio?: boolean;
   aoFechar: () => void;
   aoGuardar?: (aviso: AvisoGuardado) => void;
 }
@@ -133,7 +147,7 @@ function armazensEscolhiveis(opcoes: OpcoesAtivo | null, ativo: Ativo | null): O
   return lista;
 }
 
-function Formulario({ grupo, ativo, opcoes, erroOpcoes, aoFechar, aoGuardar }: FormularioProps) {
+function Formulario({ grupo, ativo, opcoes, erroOpcoes, opcoesPatrimonio, aCarregarOpcoesPatrimonio, falhouOpcoesPatrimonio, aoFechar, aoGuardar }: FormularioProps) {
   const { t } = useTranslation();
   const { criar, alterar } = useAtivoMutacoes();
   const edicao = ativo !== null;
@@ -158,6 +172,7 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, aoFechar, aoGuardar }: F
   }, [tentativa]);
 
   const mudar = (parcial: Partial<CamposAtivo>) => setCampos((c) => ({ ...c, ...parcial }));
+  const mudarDetalhes = (parcial: Partial<DetalhesFicha>) => setCampos((c) => ({ ...c, detalhes: { ...(c.detalhes ?? DETALHES_VAZIOS), ...parcial } }));
   const g = campos.grupo;
   const alugado = eAlugado(campos);
   const equipamentos = opcoes?.equipamentos ?? [];
@@ -382,7 +397,7 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, aoFechar, aoGuardar }: F
                   </CollapsibleTrigger>
                   <CollapsibleContent className="space-y-4 border-t p-3.5">
                     <CampoTexto id="ativo-codigo" label={t("ativos.campo.codigo")} valor={campos.codigo} onChange={(v) => mudar({ codigo: v })} ajuda={t("ativos.ajuda.codigo")} erro={erro("codigo")} />
-                    <CampoTexto id="ativo-serie" label={t("ativos.campo.numSerie")} valor={campos.numSerie} onChange={(v) => mudar({ numSerie: v })} ajuda={t("ativos.ajuda.numSerie")} erro={erro("numSerie")} />
+                    <CampoTexto id="ativo-serie" label={t("ativos.campo.numSerie")} valor={campos.numSerie} onChange={(v) => mudar({ numSerie: v })} ajuda={t(eTelemovel(g, campos.tipo) ? "ativos.ficha.imeiAjuda" : "ativos.ajuda.numSerie")} erro={erro("numSerie")} />
                     {!alugado && <CampoNumero id="ativo-residual" label={t("ativos.campo.valorResidual")} valor={campos.valorResidual} onChange={(v) => mudar({ valorResidual: v })} ajuda={t("ativos.campo.valorResidualAjuda")} erro={erro("residual")} />}
                     <CampoNumero id="ativo-manutencao" label={t("ativos.campo.manutencao")} valor={campos.manutencaoAno} onChange={(v) => mudar({ manutencaoAno: v })} ajuda={t("ativos.ajuda.manutencao")} erro={erro("manutencao")} />
                     <CampoSelect
@@ -391,6 +406,11 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, aoFechar, aoGuardar }: F
                     />
                     <CampoTexto id="ativo-localizacao" label={t("ativos.campo.localizacao")} valor={campos.localizacao} onChange={(v) => mudar({ localizacao: v })} ajuda={t("ativos.ajuda.localizacao")} erro={erro("localizacao")} />
                     <CampoTexto id="ativo-notas" label={t("ativos.campo.notas")} valor={campos.notas} onChange={(v) => mudar({ notas: v })} ajuda={t("ativos.ajuda.notas")} erro={erro("notas")} />
+                    <DetalhesAtivoPasso
+                      grupo={g} tipo={campos.tipo} detalhes={campos.detalhes ?? DETALHES_VAZIOS} mudar={mudarDetalhes} erro={erro} opcoes={opcoesPatrimonio}
+                      ativoId={ativo?.id ?? null} aCarregarOpcoes={aCarregarOpcoesPatrimonio} falhouOpcoes={falhouOpcoesPatrimonio}
+                      fornecedorAtual={ativo?.fornecedorId ? { id: ativo.fornecedorId, nome: ativo.fornecedorNome ?? null, apagado: ativo.fornecedorApagado === true } : null}
+                    />
                   </CollapsibleContent>
                 </Collapsible>
               </section>
@@ -437,6 +457,7 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, aoFechar, aoGuardar }: F
 export function AtivoSheet({ aberto, grupo, ativo, aoFechar, aoFecharFoco, aoGuardar }: Props) {
   const { t } = useTranslation();
   const { opcoes, erro } = useAtivosOpcoes(aberto);
+  const { opcoes: opcoesPatrimonio, aCarregar: aCarregarPatrimonio, falhou: falhouPatrimonio } = usePatrimonioOpcoes(aberto);
   const grupoReal = ativo?.grupo ?? grupo;
   const Icone = ICONE_GRUPO[grupoReal];
   return (
@@ -454,7 +475,8 @@ export function AtivoSheet({ aberto, grupo, ativo, aoFechar, aoFecharFoco, aoGua
           </div>
         </SheetHeader>
         {/* Um formulário por ativo (ou por grupo de partida): os campos recomeçam sempre limpos. */}
-        <Formulario key={ativo?.id ?? `novo-${grupoReal}`} grupo={grupoReal} ativo={ativo} opcoes={opcoes} erroOpcoes={erro} aoFechar={aoFechar} aoGuardar={aoGuardar} />
+        <Formulario key={ativo?.id ?? `novo-${grupoReal}`} grupo={grupoReal} ativo={ativo} opcoes={opcoes} erroOpcoes={erro} opcoesPatrimonio={opcoesPatrimonio}
+          aCarregarOpcoesPatrimonio={aCarregarPatrimonio} falhouOpcoesPatrimonio={falhouPatrimonio} aoFechar={aoFechar} aoGuardar={aoGuardar} />
       </SheetContent>
     </Sheet>
   );

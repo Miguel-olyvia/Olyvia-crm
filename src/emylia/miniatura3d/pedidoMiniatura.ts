@@ -12,6 +12,7 @@ import type { NoCat } from "../planta3d/catalogo3d";
 import type { Eixos } from "../planta3d/eixosMedida";
 import type { MedidasProduto } from "../planta3d/modelo3dProprio";
 import { corDosAtributos, fotoDosAtributos, medidaDosAtributos, modeloParaPrevia, texturaDosAtributos } from "../planta3d/previaProduto3d";
+import { perfilDaPrevia, textosDoProduto, type IdPerfil } from "../planta3d/vistaPrevia";
 import type { LinhaPaginaProduto } from "../real/produtosPaginados";
 import type { AtributoDef, AtributoProduto } from "../v2/catalogoModelo";
 
@@ -26,6 +27,8 @@ export interface PedidoMiniatura {
   tingir?: boolean;
   /** As dimensões que a ficha pediria ao GLB (em metros); ausente: o tamanho do ficheiro. */
   medidas?: MedidasProduto;
+  /** 30/11: de onde se vê a peça (o perfil do tipo, vistaPrevia.ts): uma torneira de lavatório não se vê como uma base de duche. Ausente: a vista genérica. */
+  vista?: IdPerfil;
 }
 /** O que a linha não traz e a ficha usa para classificar o produto (a árvore do Catálogo e o nó do produto) e, se se souber, os eixos da configuração 3D dele. */
 export interface ContextoMiniatura { arvore?: readonly NoCat[]; no?: string | null; eixos?: Eixos | null }
@@ -92,10 +95,12 @@ export function pedidoDaLinha(l: LinhaPaginaProduto, leitura: LeituraGlbs | null
   });
   const medidas: MedidasProduto | null = modelo.dimensoes.deNome
     ? { larguraM: modelo.mockup3d.largura, profundidadeM: modelo.mockup3d.profundidade, alturaM: modelo.mockup3d.altura } : null;
+  // a vista lê-se dos mesmos textos que a ficha (textosDoProduto), sem a `sub` como o tipo acima; a mesma peça vista de outro lado é outra imagem, por isso entra na chave
+  const vista = perfilDaPrevia(modelo.tipo, textosDoProduto({ nome: l.nome, arvore: contexto.arvore ?? SEM_ARVORE, no: contexto.no ?? null })).id;
   const mm = (v: number) => Math.round(v * 1000);
-  const chave = [glbUrl, cor ?? "", texturaUrl ?? "", tingir ? "1" : "0", medidas ? `${mm(medidas.larguraM)}x${mm(medidas.profundidadeM)}x${mm(medidas.alturaM)}` : ""].join("|");
+  const chave = [glbUrl, cor ?? "", texturaUrl ?? "", tingir ? "1" : "0", medidas ? `${mm(medidas.larguraM)}x${mm(medidas.profundidadeM)}x${mm(medidas.alturaM)}` : "", `v:${vista}`].join("|");
   return {
-    chave, glbUrl,
+    chave, glbUrl, vista,
     ...(cor ? { cor } : {}), ...(texturaUrl ? { texturaUrl } : {}), ...(tingir ? { tingir } : {}), ...(medidas ? { medidas } : {}),
   };
 }

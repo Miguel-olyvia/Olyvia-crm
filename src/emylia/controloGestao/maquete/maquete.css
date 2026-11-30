@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 5e890aecc561 — não editar à mão. */
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template bff1b90ce365 — não editar à mão. */
 
 /* Olyvia · Controlo de Gestão — pele igual à app (src/index.css + inventario.css do ramo feature/rh-pessoas).
    Todas as cores são tokens; o modo escuro redefine os mesmos tokens. */
@@ -1478,6 +1478,45 @@
 
 .cg-root .cb-g1{grid-template-columns:minmax(0,1fr)}
 
+
+
+/* v2p · a conta dos custos fixos já vendidos */
+.cg-root .cfx{padding:10px 12px;border-radius:12px;background:hsl(var(--primary)/.06);border:1px solid hsl(var(--primary)/.2);font-size:13.5px}
+.cg-root .cfx p{margin:0 0 6px}.cg-root .cfx ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+/* v2m · etapas finas na Análise de gestão e confiança por separador */
+.cg-root .lgg-ep{margin:0 0 12px;padding:10px 12px;border:1px dashed hsl(var(--border));border-radius:12px}
+.cg-root .lgg-eps{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;margin-top:8px}
+.cg-root .lgg-e1{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:7px 10px;border-radius:10px;background:hsl(var(--muted)/.5);font-size:13px;color:inherit;text-decoration:none}
+.cg-root .lgg-e1:hover,.cg-root .lgg-e1:focus-visible{background:hsl(var(--primary)/.1)}.cg-root .lgg-e1 b{white-space:nowrap;color:hsl(var(--primary))}
+.cg-root .lg-cf{display:flex;flex-direction:column;gap:6px}.cg-root .lg-cf1{padding:6px 8px;border-radius:10px;background:hsl(var(--muted)/.4)}.cg-root .lg-cf1.mal{background:hsl(var(--warning)/.1)}
+.cg-root .lg-cf1 .h{display:flex;justify-content:space-between;gap:8px;font-size:13px}.cg-root .lg-cfx{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.cg-root .lg-cfx a{display:flex;gap:6px;align-items:center;font-size:12.5px;color:inherit;text-decoration:none}.cg-root .lg-cfx a:hover{text-decoration:underline}
+/* v2l · Análise de gestão em rede */
+.cg-root .lgg .ch{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.cg-root .lgg-rw{border:1px solid hsl(var(--border));border-radius:14px;background:radial-gradient(ellipse at 50% 45%,hsl(var(--primary)/.06),transparent 70%),hsl(var(--card));overflow:hidden}
+.cg-root .lgg-rd{display:block;width:100%;height:auto}
+.cg-root .lgg-rd text{font-family:inherit;text-anchor:middle;fill:hsl(var(--foreground))}
+.cg-root .lgg-ed{stroke:hsl(var(--primary)/.35);stroke-linecap:round;transition:opacity .2s}.cg-root .lgg-el{font-size:12px;font-weight:700;fill:hsl(var(--muted-foreground))!important;paint-order:stroke;stroke:hsl(var(--card));stroke-width:4px}
+.cg-root .lgg-ea{stroke:hsl(var(--muted-foreground)/.35);stroke-width:1.2;stroke-dasharray:4 5}
+.cg-root .lgg-pt{fill:hsl(var(--primary));pointer-events:none}
+.cg-root .lgg-nd{cursor:pointer;outline:none}.cg-root .lgg-nd .c{fill:hsl(var(--primary)/.14);stroke:hsl(var(--primary));stroke-width:2;transition:stroke-width .15s}
+.cg-root .lgg-nd.pr .c{fill:hsl(var(--destructive)/.12);stroke:hsl(var(--destructive))}.cg-root .lgg-nd.vz .c{fill:hsl(var(--muted)/.6);stroke:hsl(var(--border))}
+.cg-root .lgg-nd:hover .c,.cg-root .lgg-nd:focus-visible .c,.cg-root .lgg-nd.sel .c{stroke-width:4}.cg-root .lgg-nd.sel .c{filter:drop-shadow(0 0 6px hsl(var(--primary)/.5))}
+.cg-root .lgg-nd .n{font-size:17px;font-weight:700}.cg-root .lgg-nd .t{font-size:13px;font-weight:600}.cg-root .lgg-nd .e{font-size:11.5px;fill:hsl(var(--muted-foreground))!important}
+.cg-root .lgg-nd.vz .n,.cg-root .lgg-nd.vz .t{fill:hsl(var(--muted-foreground))!important}
+.cg-root .lgg-dn{fill:hsl(var(--primary)/.75);stroke:hsl(var(--card));stroke-width:1.2;cursor:pointer;outline:none}.cg-root .lgg-dn.xt{fill:hsl(var(--muted-foreground)/.6)}
+.cg-root .lgg-dn.pr{fill:hsl(var(--destructive));animation:lggPisca 1.6s ease-in-out infinite}.cg-root .lgg-dn:hover,.cg-root .lgg-dn:focus-visible{stroke:hsl(var(--foreground));stroke-width:2}
+.cg-root .lgg-dn.eu{fill:hsl(var(--warning));stroke:hsl(var(--foreground));stroke-width:2}
+@keyframes lggPisca{50%{opacity:.35}}@media (prefers-reduced-motion:reduce){.cg-root .lgg-dn.pr{animation:none}}
+.cg-root .lgg-ap{cursor:pointer;outline:none}.cg-root .lgg-ap rect:first-child{fill:hsl(var(--card));stroke:hsl(var(--border));stroke-width:1.5}
+.cg-root .lgg-ap:hover rect:first-child,.cg-root .lgg-ap:focus-visible rect:first-child,.cg-root .lgg-ap.sel rect:first-child{stroke:hsl(var(--primary));stroke-width:2.5}
+.cg-root .lgg-ap .t{font-size:13px;font-weight:700}.cg-root .lgg-ap .v{font-size:12px}.cg-root .lgg-ap .s{font-size:11px;fill:hsl(var(--muted-foreground))!important}
+.cg-root .lgg-ap .bb{fill:hsl(var(--muted))}.cg-root .lgg-ap .bf{fill:hsl(var(--primary))}
+.cg-root .lgg-rd .fx{opacity:.18}.cg-root .lgg-rd.seg .lgg-dn:not(.eu){opacity:.25}
+.cg-root .lgg-sg{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:0 0 10px;padding:8px 12px;border-radius:12px;background:hsl(var(--warning)/.1);border:1px solid hsl(var(--warning)/.4);font-size:13px}
+.cg-root .lgg-sg span{flex:1;min-width:200px}
+.cg-root .lgg-lw1 .lgg-pn{position:static;max-height:none}.cg-root .lgg-tb td:last-child{white-space:nowrap}
+.cg-root .lgg-fx[class*=ap-] .lgg-f{opacity:.55}.cg-root .lgg-fx.ap-dinheiro .f-dinheiro,.cg-root .lgg-fx.ap-compras .f-compras,.cg-root .lgg-fx.ap-equipas .f-equipas{opacity:1;border-color:hsl(var(--primary));box-shadow:0 0 0 2px hsl(var(--primary)/.2)}
 /* v2k · Ligações · Análise de gestão */
 .cg-root .lgg{margin-top:16px}
 .cg-root .lgg-ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:4px 0 16px}

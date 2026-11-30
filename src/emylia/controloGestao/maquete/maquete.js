@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 5e890aecc561 — não editar à mão.
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template bff1b90ce365 — não editar à mão.
  * O código abaixo é o da maquete aprovada do Controlo de Gestão, sem alterações de lógica (ver TROCAS no script).
  * O Analista usa opts.claude (analista/motorApp.ts: Gemini pela Edge Function controlo-gestao-ai); sem ele fica escondido. */
 /* eslint-disable */
@@ -308,6 +308,19 @@ const FATS_X = FATS.filter(f => f.motivo);
 const TODAS_POS = D.negocios.flatMap(n => n.pos.map(p => ({ ...p, neg: n }))); // sem as canceladas (n.pos)
 // horas do plano ao lado do previsto da proposta (só quando a obra tem a proposta no plano)
 const hPlanoTxt = o => o.prevProp ? ` · plano: ${num(o.hPlano, 1)} h` : "";
+/* 30/11 · as horas de uma obra com três nomes em todo o painel:
+   Vendidas  = horas das linhas de serviço da proposta aceite (n.q.c.horas, fixadas no envio)
+   No plano  = horas do plano da obra (o mesmo do Estúdio); a diferença compara só o trabalho da proposta (sem as tarefas de adenda,
+               que são vendidas à parte); as tarefas novas/correções contam, porque são trabalho a mais sobre o vendido
+   Registadas = horas registadas pelos técnicos. O «previsto da proposta» (hPrev) continua por dentro, no desvio de mão de obra. */
+const hVend = o => (o.neg && o.neg.q && o.neg.q.c ? o.neg.q.c.horas : null);
+const hAdenda = o => sum(o.tar.filter(t => t.origem === "adenda").map(t => t.hPlano || 0));
+const hPlanoProp = o => o.hPlano - hAdenda(o);
+const hDifN = o => { const v = hVend(o); return v == null ? null : hPlanoProp(o) - v; };
+const hDif = o => { const d = hDifN(o); return d == null || Math.abs(d) < 0.05 ? "" : ` <span class="mg ${d > 0 ? "bad" : "ok"}">(${d > 0 ? "+" : "−"}${num(Math.abs(d), 1)} h)</span>`; };
+const hAdTxt = o => { const a = hAdenda(o); return a > 0.05 ? ` · ${num(a, 1)} h de adendas` : ""; };
+const hForaPlano = o => { const v = hVend(o); return v != null && o.prevProp && v - o.hPrev > 0.5 ? v - o.hPrev : 0; };
+const hTresTxt = o => { const v = hVend(o); return `${v != null ? `Vendidas ${num(v, 1)} h · ` : ""}No plano ${num(o.hPlano, 1)} h${hDif(o)}${hAdTxt(o)} · Registadas ${num(o.hReal || 0, 1)} h`; };
 
 /* ---- comerciais: lista de comerciais.json (sem salários); negócios ligados pelo nome do comercial do negócio (negocios.assigned_to) */
 const COMS = (D.comerciais || []).map(c => ({ ...c }));
@@ -641,8 +654,8 @@ const SUBS = {
   comerciais: "Carteira, margem e etapa por comercial. O custo do comercial (ordenado e comissões) ainda não está ligado.",
   obras: "Plano das obras (fases e tarefas), horas previstas contra registadas e quem está atribuído.",
   pessoas: "€/h por pessoa e por ofício, como no Catálogo. Os salários não aparecem aqui.",
-  equipamentos: "€/h de cada equipamento do Catálogo e onde está guardado.",
-  estrutura: "Custos fixos mensais e a taxa por hora que entra em cada linha de serviço.",
+  equipamentos: "Quanto custa cada máquina por hora de uso, quanto disso já foi vendido e onde está guardada.",
+  estrutura: "Os custos fixos mensais e quanto deles entra em cada hora de serviço vendida.",
   faturacao: "Do contratado ao recebido: faturas emitidas e pagamentos validados pelo Financeiro."
 };
 
@@ -785,14 +798,14 @@ function vObras() {
   const EST = { planeada: ["Planeada", "info"], em_curso: ["Em curso", "vio"], concluida: ["Concluída", "ok"] };
   const row = o => `<tr class="go ${o.ok ? "" : "xcl"}" data-go="obra:${o.codigo}" tabindex="0"><td class="tn">${o.codigo}</td><td><div class="ell">${o.neg ? `Nº ${o.neg.numero} · ${nm(o.neg.cliente)}` : "—"}</div><div class="ts">${o.fases.length} fases · ${o.tar.length} tarefas</div></td>
     <td><span class="b ${(EST[o.estado] || ["", "neu"])[1]}">${(EST[o.estado] || [o.estado])[0]}</span>${o.ok ? "" : ` <span class="b neu">excluído</span>`}</td><td>${dt(o.ini)} → ${dt(o.fim)}</td>
-    <td class="r">${num(o.hPrev, 1)} h${o.prevProp ? `<div class="ts">plano: ${num(o.hPlano, 1)} h</div>` : ""}</td><td class="r">${o.nReal ? `${num(o.hReal, 1)} h <div class="ts">em ${o.nReal} tarefas (prev. ${num(o.hPrevComReal, 1)} h)</div>` : '<span class="b neu">sem registo</span>'}</td>
+    <td class="r">${hVend(o) == null ? "—" : num(hVend(o), 1) + " h"}<div class="ts">no plano ${num(o.hPlano, 1)} h${hDif(o)}</div></td><td class="r">${o.nReal ? `${num(o.hReal, 1)} h <div class="ts">em ${o.nReal} tarefas (prev. ${num(o.hPrevComReal, 1)} h)</div>` : '<span class="b neu">sem registo</span>'}</td>
     <td style="min-width:120px"><div class="trk thin"><span class="c-mo" style="width:${(o.nVal / Math.max(1, o.tar.length) * 100).toFixed(1)}%"></span></div><div class="ts">${o.nVal}/${o.tar.length} validadas</div></td>
     <td class="r">${o.nAcab ? `<span class="mg ${o.desvio <= 0 ? "ok" : "bad"}">${sgn(o.desvio, v => eur(v))}</span>${o.nMeio ? `<div class="ts">${o.nMeio} a meio fora</div>` : ""}` : o.nReal ? '<span class="ts">só a meio</span>' : "—"}</td></tr>`;
-  const head = `<thead><tr><th>Obra</th><th>Negócio</th><th>Estado</th><th>Plano</th><th class="r">Horas previstas</th><th class="r">Horas registadas</th><th>Progresso</th><th class="r">Desvio MO</th></tr></thead>`;
+  const head = `<thead><tr><th>Obra</th><th>Negócio</th><th>Estado</th><th>Plano</th><th class="r">Horas vendidas</th><th class="r">Horas registadas</th><th>Progresso</th><th class="r">Desvio MO</th></tr></thead>`;
   return `<div class="anim">
   <div class="kpis">
     <div class="kpi"><div class="l">Obras válidas</div><div class="v">${ok.length}</div><div class="h">${ok.filter(o => o.estado === "em_curso").length} em curso · ${ok.filter(o => o.estado === "planeada").length} planeadas · ${xo.length} de teste fora</div></div>
-    <div class="kpi"><div class="l">Horas previstas (proposta)</div><div class="v">${num(sum(ok.map(o => o.hPrev)))} h</div><div class="h">plano: ${num(sum(ok.map(o => o.hPlano)))} h · ${all.length} tarefas · ${new Set(all.flatMap(t => t.pessoas.map(p => p.nome))).size} pessoas atribuídas</div></div>
+    <div class="kpi"><div class="l">Horas vendidas</div><div class="v">${num(sum(ok.map(o => hVend(o) || 0)))} h</div><div class="h">no plano: ${num(sum(ok.map(o => o.hPlano)))} h · ${all.length} tarefas · ${new Set(all.flatMap(t => t.pessoas.map(p => p.nome))).size} pessoas atribuídas</div></div>
     <div class="kpi"><div class="l">Horas registadas</div><div class="v">${num(sum(ok.map(o => o.hReal)), 1)} h</div><div class="h">em ${sum(ok.map(o => o.nReal))} tarefas · prev. ${num(sum(ok.map(o => o.hPrevComReal)), 1)} h</div></div>
     <div class="kpi"><div class="l">Desvio de mão de obra</div><div class="v">${sgn(sum(ok.map(o => o.desvio)), eur)}</div><div class="h">só tarefas acabadas (feitas ou validadas): custo real (h reais × €/h de quem registou) − mão de obra da proposta${sum(ok.map(o => o.nMeio)) ? ` · ${sum(ok.map(o => o.nMeio))} a meio não contam` : ""}</div></div>
   </div>
@@ -1227,22 +1240,22 @@ function vEquip() {
   <div class="kpis">
     <div class="kpi"><div class="l">Equipamentos</div><div class="v">${E.length}</div><div class="h">${E.filter(e => e.ativo).length} ativos · usados em ${D.servicos.com_equip} de ${D.servicos.total} serviços</div></div>
     <div class="kpi"><div class="l">Valor de compra</div><div class="v">${eur(sum(E.map(e => e.compra)))}</div><div class="h">residual ${eur(sum(E.map(e => e.residual)))}</div></div>
-    <div class="kpi" data-go="set:cat-eq" role="button" tabindex="0"><div class="l">Na carteira (fixado na proposta)</div><div class="v">${eur(M.T.orc_eq)}</div><div class="h">${pct(M.T.orc_eq / M.T.pf, 2)} do preço · real: sem registo</div></div>
+    <div class="kpi" data-go="set:cat-eq" role="button" tabindex="0"><div class="l">Desgaste das máquinas já vendido</div><div class="v">${eur(M.T.orc_eq)}</div><div class="h">incluído no preço das propostas aceites (${pct(M.T.orc_eq / M.T.pf, 2)} do preço) · carrega para ver a conta</div></div>
     <div class="kpi" style="border-color:hsl(var(--destructive)/.4)"><div class="l">${ico("pin", "sm")}Com armazém</div><div class="v">${E.length - semArm} / ${E.length}</div><div class="h">${D.armazens.map(a => esc(a.nome)).join(" · ")} disponíveis</div></div>
   </div>
-  ${semArm ? `<div class="al bad" style="margin-bottom:16px">${ico("warn")}<div><b>Nenhum equipamento tem armazém atribuído</b><span>A coluna cat_equipamentos.warehouse_id é nova; atribuir em Catálogo → Equipamentos. Armazéns: ${D.armazens.map(a => `${esc(a.nome)} (${esc(a.code)}, ${esc(a.cidade)})`).join(", ")}.</span></div></div>` : ""}
+  ${semArm ? `<div class="al bad" style="margin-bottom:16px">${ico("warn")}<div><b>Nenhum equipamento tem armazém atribuído</b><span>Sem armazém não se sabe onde está cada máquina. Atribui-se em Catálogo → Equipamentos. Armazéns: ${D.armazens.map(a => `${esc(a.nome)} (${esc(a.code)}, ${esc(a.cidade)})`).join(", ")}.</span></div></div>` : ""}
   <div class="grid g2">
     <section class="card"><div class="ch"><div><h2>Equipamentos mais caros por hora</h2><p class="d">Os 12 com maior €/h</p></div></div>
       <div class="stack16">${top.map(e => `<div data-go="equip:${e.id}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;gap:10px;font-size:13px"><span class="tn ell">${esc(e.nome)}</span><b class="n">${eh(e.eh)}</b></div><div class="trk" style="margin-top:5px"><span class="c-eq" style="width:${(e.eh / mx * 100).toFixed(1)}%"></span></div></div>`).join("")}</div></section>
-    <section class="card"><div class="ch"><div><h2>Fórmula</h2><p class="d">equipHora · igual ao Catálogo</p></div></div>
-      <div class="fx"><span class="t">(compra − residual) ÷ vida<small>amortização por hora</small></span><span class="o">+</span><span class="t">manutenção/ano ÷ uso/ano<small>manutenção por hora</small></span></div>
-      <p class="ts" style="margin-top:10px">vida = vida_horas, ou vida_anos × uso_ano_horas quando não há vida em horas.</p>
-      <div class="sec">Uso real por obra</div>${none("Sem registo real", "não há horas de equipamento por obra; o custo entra pelo fixado de cada linha de serviço")}
+    <section class="card"><div class="ch"><div><h2>Quanto custa cada máquina por hora</h2><p class="d">O mesmo cálculo do Catálogo</p></div></div>
+      <div class="fx"><span class="t">(compra − valor residual) ÷ horas de vida<small>o que a máquina perde de valor por hora</small></span><span class="o">+</span><span class="t">manutenção por ano ÷ horas de uso por ano<small>a manutenção por hora</small></span></div>
+      <p class="ts" style="margin-top:10px">As horas de vida são as do Catálogo; quando não estão preenchidas, contam-se os anos de vida × as horas de uso por ano.</p>
+      <div class="sec">Uso real das máquinas</div>${none("Sem registo real", "a app ainda não regista as horas de cada máquina em cada obra; conta o valor fixado na proposta")}
     </section>
   </div>
-  <div class="tw" style="margin-top:16px"><table><thead><tr><th>Equipamento</th><th class="r">Compra</th><th class="r">Residual</th><th class="r">Vida (h)</th><th class="r">Manut./ano</th><th class="r">Uso/ano</th><th class="r">€/h</th><th class="r">Serviços</th><th>Armazém</th></tr></thead><tbody>
+  <div class="tw" style="margin-top:16px"><table><thead><tr><th>Equipamento</th><th class="r">Compra</th><th class="r">Residual</th><th class="r">Vida (h)</th><th class="r">Manutenção/ano</th><th class="r">Uso/ano</th><th class="r">Custo por hora</th><th class="r">Serviços</th><th>Armazém</th></tr></thead><tbody>
   ${E.map(e => `<tr class="go" data-go="equip:${e.id}" tabindex="0"><td class="tn">${esc(e.nome)}</td><td class="r">${eur(e.compra)}</td><td class="r">${eur(e.residual)}</td><td class="r">${num(e.vida_h)}</td><td class="r">${eur(e.manut)}</td><td class="r">${num(e.uso)} h</td><td class="r tn">${eh(e.eh)}</td><td class="r">${e.servicos}</td><td>${e.armazem ? `<span class="b ok">${esc(e.armazem)}</span>` : '<span class="b bad">Sem armazém</span>'}</td></tr>`).join("")}
-  </tbody></table></div><p class="src">cat_equipamentos · cat_servico_equipamentos (serviços que usam)</p></div>`;
+  </tbody></table></div><p class="src">Catálogo: equipamentos e os serviços que os usam</p></div>`;
 }
 
 function vEstrut() {
@@ -1250,23 +1263,23 @@ function vEstrut() {
   const T = M.T, cobre = T.horas * M.taxa, tc = trabCart();
   return `<div class="anim">
   <div class="kpis">
-    <a class="kpi hero" href="#/estrutura" style="text-decoration:none"><div class="l">Taxa de estrutura</div><div class="v">${eh(M.taxa)}${!isBase() ? `<span class="delta">hoje ${eh(M.taxa0)}</span>` : ""}</div><div class="h">${eur(tot)} por mês ÷ ${num(M.horasMes)} h produtivas/mês</div></a>
-    <div class="kpi"><div class="l">Custo mensal</div><div class="v">${eur(tot)}</div><div class="h">${L.length} linhas ativas · ${eur(tot * 12)}/ano</div></div>
-    <div class="kpi" data-go="set:cat-est" role="button" tabindex="0"><div class="l">Na carteira (fixado na proposta)</div><div class="v">${eur(T.orc_est)}</div><div class="h">${num(T.horas)} h × taxa fixada</div></div>
-    <div class="kpi"><div class="l">Meses de estrutura cobertos</div><div class="v">${num(T.orc_est / D.est.total, 1)}</div><div class="h">estrutura da carteira ÷ custo mensal</div></div>
+    <a class="kpi hero" href="#/estrutura" style="text-decoration:none"><div class="l">Custo fixo por hora</div><div class="v">${eh(M.taxa)}${!isBase() ? `<span class="delta">hoje ${eh(M.taxa0)}</span>` : ""}</div><div class="h">${eur(tot)} de custos fixos por mês ÷ ${num(M.horasMes)} horas produtivas</div></a>
+    <div class="kpi"><div class="l">Custo mensal</div><div class="v">${eur(tot)}</div><div class="h">${pl(L.length, "custo fixo", "custos fixos")} · ${eur(tot * 12)} por ano</div></div>
+    <div class="kpi" data-go="set:cat-est" role="button" tabindex="0"><div class="l">Custos fixos já vendidos</div><div class="v">${eur(T.orc_est)}</div>${(() => { const pl = sum(M.negs.map(x => { const h = x.n.obras.length ? sum(x.n.obras.map(hPlanoProp)) : null, t = x.c.horas ? x.orc.est / x.c.horas : null; return h == null || t == null ? x.orc.est : h * t; })), d = T.orc_est - pl; return Math.abs(d) < 0.5 ? "" : `<div class="h">no plano das obras: ${eur(pl)} · <span class="mg ${d < 0 ? "bad" : "ok"}">${eur(Math.abs(d))} ${d < 0 ? "a mais" : "a menos"}</span> do que o vendido</div>`; })()}<div class="h">incluídos no preço das propostas aceites (${num(T.horas)} h × ${eh(T.horas ? T.orc_est / T.horas : null)}) · carrega para ver a conta</div></div>
+    <div class="kpi" data-go="set:cat-est" role="button" tabindex="0"><div class="l">Meses de custos fixos garantidos</div><div class="v">${num(T.orc_est / D.est.total, 1)}</div><div class="h">o que já foi vendido paga ${num(T.orc_est / D.est.total, 1)} meses de renda, viaturas, seguros…</div></div>
   </div>
   <div class="grid g2">
-    <section class="card"><div class="ch"><div><h2>Custos fixos</h2><p class="d">cat_estrutura · ${S.est ? `simulado ${sgn(S.est, v => v + " %")}` : "valores da BD"}</p></div></div>
+    <section class="card"><div class="ch"><div><h2>Custos fixos</h2><p class="d">Os custos fixos mensais da empresa (Catálogo)${S.est ? ` · simulado ${sgn(S.est, v => v + " %")}` : ""}</p></div></div>
       <div class="tw"><table><thead><tr><th>Linha</th><th>Categoria</th><th style="min-width:120px"></th><th class="r">Mensal</th><th class="r">Por hora</th></tr></thead><tbody>
       ${L.map(l => { const v = l.mensal * (1 + S.est / 100); return `<tr><td class="tn">${esc(l.nome)}</td><td><span class="b neu">${esc(l.categoria)}</span></td><td><div class="trk thin"><span class="c-est" style="width:${(l.mensal / mx * 100).toFixed(1)}%"></span></div></td><td class="r">${eur(v)}</td><td class="r">${eh(v / M.horasMes)}</td></tr>`; }).join("")}
       </tbody><tfoot><tr><td>Total</td><td></td><td></td><td class="r">${eur(tot)}</td><td class="r">${eh(M.taxa)}</td></tr></tfoot></table></div></section>
-    <section class="card"><div class="ch"><div><h2>Como se faz a taxa</h2><p class="d">taxaEstrutura · igual a quote_line_custos.estrutura_hora</p></div></div>
-      <div class="fx"><span class="t">${eur(tot)}<small>Σ mensal ativo</small></span><span class="o">÷</span><span class="t">${num(M.horasMes)} h<small>horas produtivas / mês</small></span><span class="o">=</span><span class="t res">${eh(M.taxa)}<small>por hora de obra</small></span></div>
-      <p class="ts" style="margin-top:10px">Cada hora vendida num serviço leva ${eh(M.taxa0)} de estrutura (horas × taxa, fixado no envio da proposta).</p>
-      <div class="sec">Custo real da estrutura</div>${none("Sem registo real", "não há imputação de custos fixos reais; usa-se a taxa")}
+    <section class="card"><div class="ch"><div><h2>Como se faz a taxa</h2><p class="d">É o mesmo valor que entra em cada proposta</p></div></div>
+      <div class="fx"><span class="t">${eur(tot)}<small>custos fixos por mês</small></span><span class="o">÷</span><span class="t">${num(M.horasMes)} h<small>horas produtivas / mês</small></span><span class="o">=</span><span class="t res">${eh(M.taxa)}<small>por hora de obra</small></span></div>
+      <p class="ts" style="margin-top:10px">Cada hora vendida num serviço leva ${eh(M.taxa0)} de custos fixos; o valor fica fixado quando a proposta é enviada.</p>
+      <div class="sec">Custos fixos reais</div>${none("Sem registo real", "a app ainda não regista os custos fixos reais; usa-se o custo fixo por hora")}
       <div class="sec">Cobertura</div>
-      <dl class="kv"><dt>Horas vendidas na carteira</dt><dd>${num(T.horas)} h</dd><dt>Horas produtivas / mês (só para a taxa de estrutura)</dt><dd>${num(M.horasMes)} h</dd><dt>Capacidade dos técnicos / mês</dt><dd>${num(tc.cm)} h · ${TEC.length} × ${num(S.horas)} h ÷ 12</dd><dt>Trabalho em carteira</dt><dd>${num(tc.mC, 1)} meses contratados por fazer · + ${num(tc.mA, 1)} meses aceites por assinar</dd><dt>Estrutura recuperada (à taxa ${!isBase() ? "simulada" : "atual"})</dt><dd>${eur(cobre)}</dd></dl>
-      <p class="ts" style="margin-top:8px">As ${num(M.horasMes)} h/mês de cat_parametros.horas_mes servem só para repartir o custo fixo pela taxa de estrutura. O trabalho em carteira usa a capacidade dos técnicos, como no Pulso: horas que faltam fazer ÷ (técnicos × horas produtivas/ano ÷ 12).</p>
+      <dl class="kv"><dt>Horas vendidas na carteira</dt><dd>${num(T.horas)} h</dd><dt>Horas produtivas por mês (só para repartir os custos fixos)</dt><dd>${num(M.horasMes)} h</dd><dt>Capacidade dos técnicos / mês</dt><dd>${num(tc.cm)} h · ${TEC.length} × ${num(S.horas)} h ÷ 12</dd><dt>Trabalho em carteira</dt><dd>${num(tc.mC, 1)} meses contratados por fazer · + ${num(tc.mA, 1)} meses aceites por assinar</dd><dt>Custos fixos já vendidos, ${!isBase() ? "à taxa simulada" : "à taxa de hoje"}</dt><dd>${eur(cobre)}</dd></dl>
+      <p class="ts" style="margin-top:8px">As ${num(M.horasMes)} horas por mês servem só para repartir os custos fixos por hora. O trabalho em carteira usa a capacidade dos técnicos, como no Pulso: horas que faltam fazer ÷ (técnicos × horas produtivas por ano ÷ 12).</p>
     </section>
   </div></div>`;
 }
@@ -1355,14 +1368,14 @@ function drNeg(id) {
   if (n.adendas.length) h += `<div class="sec">Adendas</div><div class="pill-row">${n.adendas.map(a => `<span class="b ${a.estado === "assinada" ? "ok" : "neu"}">A${a.numero} · ${esc(a.estado)} · ${eur(a.total)}</span>`).join("")}</div>`;
   h += `<div class="sec">Encomendas a fornecedor</div>` + (n.pos.length ? `<div class="tw"><table><tbody>${n.pos.map(p => `<tr><td class="tn">${esc(p.numero)}</td><td><div class="ell" style="max-width:180px">${esc(p.fornecedor)}</div></td><td>${poBadge(p)}</td><td class="r">${eur(p.total, 1)}</td></tr>`).join("")}</tbody><tfoot><tr><td>Total</td><td></td><td></td><td class="r">${eur(n.posTot, 1)}</td></tr></tfoot></table></div>${c ? `<p class="src">Previsto em materiais ${eur(c.custo_materiais, 1)} · comprado ${eur(n.posTot, 1)} · recebido ${eur(n.posReceb, 1)}</p>` : ""}` : none("Sem POs"));
   h += `<div class="sec">Faturas</div>` + (n.fat.length ? `<div class="tw"><table><tbody>${n.fat.map(f => `<tr class="${f.motivo ? "xcl" : ""}"><td class="tn">${esc(f.numero)}</td><td>${dt(f.emitida)}</td><td class="r">${eur(f.total, 1)}</td><td>${f.motivo ? `<span class="b neu">${esc(f.motivo)}</span>` : `<span class="b ok">${esc(f.estado)}</span>`}</td></tr>`).join("")}</tbody></table></div>` : none("Sem faturas"));
-  h += `<div class="sec">Obra</div>` + (n.obras.length ? n.obras.map(o => `<button class="al info" type="button" data-go="obra:${o.codigo}">${ico("hammer")}<div><b>${o.codigo} · ${esc(o.estado)}</b><span>${o.tar.length} tarefas · ${num(o.hPrev, 1)} h previstas${hPlanoTxt(o)}${o.nReal ? ` · ${num(o.hReal, 1)} h registadas` : ""}</span></div><span class="go">Abrir</span></button>`).join("") : none("Sem obra"));
+  h += `<div class="sec">Obra</div>` + (n.obras.length ? n.obras.map(o => `<button class="al info" type="button" data-go="obra:${o.codigo}">${ico("hammer")}<div><b>${o.codigo} · ${esc(o.estado)}</b><span>${o.tar.length} tarefas · ${hTresTxt(o)}</span></div><span class="go">Abrir</span></button>`).join("") : none("Sem obra"));
   return { ...head, h };
 }
 
 function drObra(id) {
   const o = D.obras.find(x => x.codigo === id || x.id === id); if (!o) return null;
   const n = o.neg, x = n && M.byId.get(n.id);
-  let h = `<div class="mini"><div><div class="l">Horas previstas</div><div class="v">${num(o.hPrev, 1)} h</div>${o.prevProp ? `<div class="ts">da proposta · plano: ${num(o.hPlano, 1)} h</div>` : ""}</div><div><div class="l">Horas registadas</div><div class="v">${o.nReal ? num(o.hReal, 1) + " h" : "—"}</div></div><div><div class="l">Desvio MO (tarefas acabadas)</div><div class="v">${o.nAcab ? sgn(o.desvio, v => eur(v)) : "—"}</div></div><div><div class="l">Validadas</div><div class="v">${o.nVal}/${o.tar.length}</div></div></div>`;
+  let h = `<div class="mini"><div><div class="l">Vendidas</div><div class="v">${hVend(o) == null ? "—" : num(hVend(o), 1) + " h"}</div>${hForaPlano(o) ? `<div class="ts">${num(hForaPlano(o), 1)} h vendidas não estão em nenhuma tarefa do plano</div>` : ""}</div><div><div class="l">No plano</div><div class="v">${num(o.hPlano, 1)} h${hDif(o)}</div>${hAdenda(o) > 0.05 ? `<div class="ts">inclui ${num(hAdenda(o), 1)} h de adendas (vendidas à parte)</div>` : ""}</div><div><div class="l">Registadas</div><div class="v">${num(o.hReal || 0, 1)} h</div></div><div><div class="l">Desvio MO (tarefas acabadas)</div><div class="v">${o.nAcab ? sgn(o.desvio, v => eur(v)) : "—"}</div></div><div><div class="l">Validadas</div><div class="v">${o.nVal}/${o.tar.length}</div></div></div>`;
   if (n) h += `<p class="ts" style="margin-top:8px">Negócio <a class="lnk" href="#/negocios/neg/${n.numero}">Nº ${n.numero} · ${nm(n.cliente)}</a>${n.q ? ` · mão de obra fixada ${eur(n.q.c.mao_obra)} para ${num(n.q.c.horas, 1)} h` : ""} · EC ${esc((o.em && o.em.ec && o.em.ec.n) || "—")} · plano ${esc((o.em && o.em.plano_estado) || "—")}${o.em && o.em.alteracoes ? ` · ${o.em.alteracoes} alterações ao plano` : ""}</p>`;
   if (n && o.pl) h += `<p class="ts" style="margin-top:8px">Abrir na app: <code class="app">/negocios?vista=operacoes&amp;obra=${n.numero}</code> <span class="mut">— ${o.pl.estado === "por aprovar" ? "com o plano por aprovar abre o Estúdio do plano" : "abre o Estúdio da obra no separador Plano"} (o número é o do negócio)</span></p>`;
   if (pv(o)) {
@@ -1434,7 +1447,7 @@ function drSet(key) {
   else if (key === "margem") { t = "Margem por negócio"; d = "Da margem esperada no fim das obras mais baixa para a mais alta, contra o mínimo da linha"; xs = [...all].sort((a, b) => a.mEac - b.mEac); cols = [C_PF, C_ME, C_MP, C_MIN]; }
   else if (key === "obra") { t = "Em obra · EC emitida"; xs = by(x => x.n.etapa === "obra"); const vi = sum(xs.map(x => ecComIva(x.n)));
     d = `${eur(sum(xs.map(x => x.pf)))} sem IVA · ${eur(vi)} com IVA (contratos com EC emitida)`;
-    pre = `<div class="sec">Obras</div>${OBRAS_OK.map(o => `<button class="al info" type="button" data-go="obra:${o.codigo}">${ico("hammer")}<div><b>${o.codigo} · ${esc(o.estado)}</b><span>Nº ${o.neg.numero} · ${num(o.hPrev, 1)} h previstas${hPlanoTxt(o)}${o.nReal ? ` · ${num(o.hReal, 1)} h registadas · desvio ${o.nAcab ? sgn(o.desvio, eur) + ` (${pl(o.nAcab, "tarefa acabada", "tarefas acabadas")})` : "— (nenhuma tarefa acabada)"}` : " · sem horas registadas"}${o.atrasadas ? ` · ${o.atrasadas} tarefa(s) atrasada(s)` : ""}</span></div><span class="go">Abrir</span></button>`).join("")}<div class="sec">Negócios</div>`; }
+    pre = `<div class="sec">Obras</div>${OBRAS_OK.map(o => `<button class="al info" type="button" data-go="obra:${o.codigo}">${ico("hammer")}<div><b>${o.codigo} · ${esc(o.estado)}</b><span>Nº ${o.neg.numero} · ${hTresTxt(o)}${o.nReal ? ` · desvio ${o.nAcab ? sgn(o.desvio, eur) + ` (${pl(o.nAcab, "tarefa acabada", "tarefas acabadas")})` : "— (nenhuma tarefa acabada)"}` : ""}${o.atrasadas ? ` · ${o.atrasadas} tarefa(s) atrasada(s)` : ""}</span></div><span class="go">Abrir</span></button>`).join("")}<div class="sec">Negócios</div>`; }
   else if (key === "assinar") { t = "Aceite sem EC"; d = "Orçamento aceite sem contrato assinado nem EC · valores sem IVA"; xs = by(x => x.n.etapa === "assinar"); }
   else if (key === "abaixo" || key === "alvo") {
     xs = key === "abaixo" ? by(x => x.mEac < x.min) : by(x => x.mEac >= x.min && x.mEac < alvo); xs.sort((a, b) => a.mEac - b.mEac);
@@ -1444,6 +1457,61 @@ function drSet(key) {
     cols = [C_PF, C_ME, C_MP, { h: "Falta de margem", f: x => eur(ref(x) * x.pf - (x.pf - x.custoEac)), t: ys => eur(sum(ys.map(x => ref(x) * x.pf - (x.pf - x.custoEac)))) }];
   }
   else if (key.startsWith("linha-")) { const k = key.slice(6); t = `Linha · ${LINHAS[k] || k}`; d = `Mínimo da linha ${pct(minLinha(k), 0)}`; xs = by(x => x.n.linha === k); cols = [C_PF, C_ME, C_MP, C_MIN]; }
+  else if (key === "cat-eq") {
+    // o desgaste das máquinas que vai no preço de cada proposta aceite (horas de máquina dos serviços × custo por hora da máquina)
+    const E = D.equip.filter(e => e.ativo && e.eh > 0), em = [...E].sort((a, b) => b.eh - a.eh)[0] || null;
+    const ano = sum(E.map(e => e.eh * (e.uso || 0))), compra = sum(D.equip.map(e => e.compra || 0));
+    const cm = trabCart().cm, mCart = cm ? T.horas / cm : null, noPer = mCart != null ? ano / 12 * mCart : null; // o mesmo período: os meses de trabalho da carteira
+    xs = [...all].filter(x => x.orc.eq > 0).sort((a, b) => b.orc.eq - a.orc.eq);
+    const ex = xs[0] || null, semEq = all.length - xs.length;
+    t = "Desgaste das máquinas já vendido"; d = "A parte do preço das propostas aceites que paga o uso dos equipamentos da empresa";
+    cols = [C_PF, { h: "Desgaste das máquinas", f: x => `<b>${eur(x.orc.eq, 2)}</b>`, t: ys => eur(sum(ys.map(x => x.orc.eq))) },
+      { h: "% do preço", f: x => pct(x.pf ? x.orc.eq / x.pf : null, 2), t: ys => pct(sum(ys.map(x => x.orc.eq)) / sum(ys.map(x => x.pf)), 2) }];
+    pre = `<div class="sec">1 · Quanto custa cada máquina por hora de uso</div>
+      ${em ? `<p class="ts">Exemplo: <a class="lnk" href="#/equipamentos/equip/${em.id}">${esc(em.nome)}</a>, a mais cara por hora.</p>
+      <div class="fx"><span class="t">(${eur(em.compra)} − ${eur(em.residual)}) ÷ ${num(em.vida_h)} h<small>o que perde de valor por hora de uso</small></span><span class="o">+</span><span class="t">${eur(em.manut)} ÷ ${num(em.uso)} h<small>manutenção por ano ÷ horas de uso por ano</small></span><span class="o">=</span><span class="t res">${eh(em.eh)}<small>por hora de uso</small></span></div>` : ""}
+      <p class="ts" style="margin-top:6px">Cada máquina perde valor com o uso e precisa de manutenção. Repartido pelas horas em que é usada, dá um custo por hora. Os valores (compra, valor residual, vida, manutenção e uso) estão no Catálogo → Equipamentos.</p>
+      <div class="sec">2 · Como entra numa proposta</div>
+      <p class="ts">No Catálogo, cada serviço diz que máquinas usa e durante quantas horas (por exemplo, uma demolição usa o martelo e a carrinha). Quando a proposta é enviada, o sistema multiplica essas horas pela quantidade e pelo custo por hora de cada máquina, e o valor fica fixado no preço.</p>
+      ${ex ? `<div class="cfx"><p><a class="lnk" href="#/negocios/neg/${ex.n.numero}">Nº ${ex.n.numero}</a> · ${esc(ex.n.servico || LINHAS[ex.n.linha] || "")} · ${eur(ex.pf)} sem IVA.</p>
+        <ul><li>Os serviços desta proposta usam máquinas do Catálogo.</li>
+        <li>Horas de máquina × custo por hora de cada máquina = <b>${eur(ex.orc.eq, 2)}</b>.</li>
+        <li>Destes ${eur(ex.pf)}, ${eur(ex.orc.eq, 2)} pagam o desgaste das máquinas (${pct(ex.orc.eq / ex.pf, 2)} do preço).</li></ul></div>` : ""}
+      <div class="sec">3 · Somado em todas as propostas aceites</div>
+      <div class="fx"><span class="t">${pl(xs.length, "proposta", "propostas")}<small>com máquinas${semEq ? ` (${semEq} sem nenhuma)` : ""}</small></span><span class="o">=</span><span class="t res">${eur(T.orc_eq)}<small>desgaste das máquinas já vendido</small></span></div>
+      <p class="ts" style="margin-top:6px">É ${pct(T.orc_eq / T.pf, 2)} do preço da carteira. Não é dinheiro em caixa: entra à medida que as obras são faturadas e pagas.</p>
+      <div class="sec">4 · Comparado com o que as máquinas custam</div>
+      <p class="ts">As máquinas custaram ${eur(compra)}. Com as horas de uso por ano do Catálogo, custam cerca de ${eur(ano)} por ano em desgaste e manutenção.${noPer != null ? ` A carteira tem trabalho para cerca de ${num(mCart, 1)} meses (${num(T.horas)} h ÷ ${num(cm)} h por mês da equipa); nesse tempo, as máquinas custam cerca de <b>${eur(noPer)}</b>. O que foi vendido paga <b>${pct(T.orc_eq / noPer, 0)}</b> disso.${T.orc_eq / noPer < 0.5 ? " É pouco: ou os serviços do Catálogo têm poucas horas de máquina, ou as máquinas são usadas sem entrar nos orçamentos, ou as horas de uso por ano do Catálogo estão altas." : ""}` : ""}</p>
+      <p class="ts">A app ainda não regista as horas reais de cada máquina em cada obra; por isso não dá para comparar o vendido com o gasto.</p>
+      <div class="sec">5 · Negócio a negócio</div>`; }
+  else if (key === "cat-est") {
+    // os custos fixos que vão no preço de cada proposta aceite: horas da proposta × custo fixo por hora fixado no envio
+    const tx = x => (x.c.horas ? x.orc.est / x.c.horas : null), tot = D.est.total, meses = tot ? T.orc_est / tot : null;
+    xs = [...all].filter(x => x.c.horas > 0 || x.orc.est).sort((a, b) => b.orc.est - a.orc.est);
+    const ex = xs.find(x => x.c.horas > 0 && x.orc.est > 0) || null, txs = [...new Set(xs.map(x => tx(x)).filter(v => v != null).map(v => v.toFixed(2)))];
+    t = "Custos fixos já vendidos"; d = "A parte do preço das propostas aceites que serve para pagar os custos fixos da empresa";
+    const hpl = x => (x.n.obras.length ? sum(x.n.obras.map(hPlanoProp)) : null), cfPl = x => (hpl(x) == null || tx(x) == null ? null : hpl(x) * tx(x));
+    const dif = x => (cfPl(x) == null ? null : x.orc.est - cfPl(x)), difTx = v => (v == null || Math.abs(v) < 0.5 ? "—" : `<span class="mg ${v < 0 ? "bad" : "ok"}">${v < 0 ? "−" : "+"}${eur(Math.abs(v))}</span>`);
+    // 4 colunas (cabe na gaveta): o preço e a % ficam no passo 2 e no total
+    cols = [{ h: "Vendido", f: x => `<b>${eur(x.orc.est)}</b><div class="ts">${num(x.c.horas, 1)} h · ${pct(x.pf ? x.orc.est / x.pf : null)} do preço</div>`, t: ys => `${eur(sum(ys.map(x => x.orc.est)))}<div class="ts">${num(sum(ys.map(x => x.c.horas)), 1)} h</div>` },
+      ...(txs.length > 1 ? [{ h: "Por hora", f: x => eh(tx(x)), t: () => "" }] : []),
+      { h: "No plano", f: x => (hpl(x) == null ? '<span class="ts">sem plano</span>' : `${eur(cfPl(x))}<div class="ts">${num(hpl(x), 1)} h</div>`), t: ys => `${eur(sum(ys.map(x => cfPl(x) ?? x.orc.est)))}<div class="ts">${num(sum(ys.map(x => hpl(x) ?? x.c.horas)), 1)} h</div>` },
+      { h: "Diferença", f: x => difTx(dif(x)), t: ys => difTx(sum(ys.map(x => dif(x) || 0))) }];
+    const totPl = sum(xs.map(x => cfPl(x) ?? x.orc.est)), totDif = T.orc_est - totPl;
+    pre = `<div class="sec">1 · Quanto custa cada hora em custos fixos</div>
+      <div class="fx"><span class="t">${eur(tot)}<small>custos fixos por mês</small></span><span class="o">÷</span><span class="t">${num(M.horasMes)} h<small>horas produtivas por mês</small></span><span class="o">=</span><span class="t res">${eh(M.taxa0)}<small>por hora de trabalho</small></span></div>
+      <p class="ts" style="margin-top:6px">Renda, viaturas, seguros, gestão e software custam ${eur(tot)} por mês, trabalhe-se ou não. Repartidos pelas ${num(M.horasMes)} horas de trabalho que a empresa conta fazer num mês, dão ${eur(M.taxa0, 2)} por hora. Cada hora vendida a um cliente leva este valor no preço, para ajudar a pagar esses custos.</p>
+      ${ex ? `<div class="sec">2 · Um exemplo real: o negócio Nº ${ex.n.numero}</div>
+      <div class="cfx"><p><a class="lnk" href="#/negocios/neg/${ex.n.numero}">Nº ${ex.n.numero}</a> · ${esc(ex.n.servico || LINHAS[ex.n.linha] || "")} · ${eur(ex.pf)} sem IVA.</p>
+        <ul><li>A proposta tem <b>${num(ex.c.horas, 1)} horas</b> de trabalho.</li>
+        <li>Ao preço de cada hora, o sistema soma <b>${eur(tx(ex), 2)}</b> para os custos fixos (renda, viaturas, seguros, gestão, software).</li>
+        <li>${num(ex.c.horas, 1)} h × ${eur(tx(ex), 2)} = <b>${eur(ex.orc.est)}</b>. Destes ${eur(ex.pf)}, ${eur(ex.orc.est)} servem para pagar os custos fixos; o resto é material, mão de obra, consumíveis e lucro.</li></ul></div>` : ""}
+      <div class="sec">3 · Somado em todas as propostas aceites</div>
+      <div class="fx"><span class="t">${num(T.horas)} h<small>horas vendidas em ${pl(xs.length, "proposta", "propostas")}</small></span><span class="o">×</span><span class="t">${txs.length === 1 ? eh(+txs[0]) : "≈ " + eh(T.horas ? T.orc_est / T.horas : null)}<small>custo fixo por hora${txs.length === 1 ? "" : " (média)"}</small></span><span class="o">=</span><span class="t res">${eur(T.orc_est)}<small>custos fixos já vendidos</small></span></div>
+      <p class="ts" style="margin-top:6px">${eur(T.orc_est)} ÷ ${eur(tot)} por mês = <b>${num(meses, 1)} meses</b> de custos fixos garantidos pelo que já foi vendido. Não é dinheiro em caixa: entra à medida que as obras são faturadas e pagas.${txs.length > 1 ? " O custo fixo por hora fica fixado quando cada proposta é enviada; por isso pode variar entre propostas." : ""}</p>
+      <div class="sec">4 · O que o plano das obras diz</div>
+      <p class="ts">As obras já planeadas levam ${num(sum(xs.map(x => hpl(x) ?? x.c.horas)), 1)} h de trabalho da proposta (sem adendas, que são vendidas à parte): ${eur(totPl)} de custos fixos. ${Math.abs(totDif) < 0.5 ? "É o mesmo que foi vendido." : totDif < 0 ? `São <b class="mg bad">${eur(-totDif)} a mais</b> do que os custos fixos vendidos: horas a mais no plano que o preço não cobre.` : `São <b class="mg ok">${eur(totDif)} a menos</b> do que os custos fixos vendidos.`} Os negócios ainda sem plano contam com as horas vendidas.</p>
+      <div class="sec">5 · Negócio a negócio</div>`; }
   else if (key.startsWith("cat-")) { const k = key.slice(4), c = CATS.find(z => z.k === k); if (!c) return null;
     t = `${c.n} na carteira`; d = "Custo fixado na proposta na proposta e estimado no fim, por negócio"; xs = [...all].sort((a, b) => b.eac[k] - a.eac[k]);
     cols = [C_PF, { h: "Fixado na proposta", f: x => eur(x.orc[k], 1), t: ys => eur(sum(ys.map(x => x.orc[k])), 1) }, { h: "Estimado", f: x => eur(x.eac[k], 1), t: ys => eur(sum(ys.map(x => x.eac[k])), 1) }, { h: "% do preço", f: x => pct(x.eac[k] / x.pf), t: ys => pct(sum(ys.map(x => x.eac[k])) / sum(ys.map(x => x.pf))) }];
@@ -1518,7 +1586,7 @@ function simUI() {
   const tecH = sum(TEC.map(p => p.ch)) / TEC.length, tecS = sum(TEC.map(p => M.pCh.get(p.id))) / TEC.length;
   $("#simOut").innerHTML = `<div class="ts">Margem esperada no fim das obras da carteira</div><div class="big">${pct(T.mEac)}</div><div class="ts" style="margin-bottom:6px">${sgn((T.mEac - T.mOrc) * 100, v => num(v, 1) + " pontos percentuais")} vs proposta · ${sgn(-T.dSim, eur)} no trabalho por fazer</div>
     <div class="row"><span>€/h médio dos técnicos</span><b class="n">${eh(tecH)} → ${eh(tecS)}</b></div>
-    <div class="row"><span>Taxa de estrutura</span><b class="n">${eh(M.taxa0)} → ${eh(M.taxa)}</b></div>
+    <div class="row"><span>Custo fixo por hora</span><b class="n">${eh(M.taxa0)} → ${eh(M.taxa)}</b></div>
     <div class="row"><span>Horas por fazer</span><b class="n">${num(T.hRem)} h de ${num(T.horas)} h</b></div>
     <div class="row"><span>Abaixo do mínimo</span><b class="n">${abaixo} negócio${abaixo === 1 ? "" : "s"}</b></div>`;
   const sb = $("#simbar"); sb.classList.toggle("on", !isBase());
@@ -2205,7 +2273,7 @@ function meetSlides() {
   S.push({ t: "Linhas de negócio", h: `${head("Contra o mínimo de cada linha", "Linhas de negócio")}<div class="sl-c"><div class="sl-bars">${L.map((l, i) => `<div class="sl-br sx" style="--si:${i}"><span class="nm">${esc(l.nome)} <small class="mut">· ${l.n} neg.</small></span><span class="tr"><span style="width:${(Math.max(0, l.mEac) / mxL * 100).toFixed(1)}%"></span><i style="left:${(l.min / mxL * 100).toFixed(1)}%" title="mínimo"></i></span><span class="vv"><span class="mg ${mgCls(l.mEac, l.min)}">${pct(l.mEac)}</span> <small>· mín. ${pct(l.min, 0)} · ${eur(l.pf)}</small></span></div>`).join("")}</div>
     <div class="sl-kv sx" style="--si:6"><div><div class="l">Carteira aceite</div><div class="v">${eur(M.T.pf)}</div></div><div><div class="l">Margem esperada no fim das obras</div><div class="v">${pct(M.T.mEac)}</div></div><div><div class="l">Abaixo do mínimo da linha</div><div class="v">${pl(M.negs.filter(x => x.mEac < x.min).length, "negócio", "negócios")}</div></div></div>${M.negs.filter(x => x.mEac < x.min).length ? `<div class="sl-rows" style="margin-top:1em">${M.negs.filter(x => x.mEac < x.min).sort((a, b) => a.mEac - b.mEac).slice(0, 4).map((x, i) => `<div class="sl-row bad sx" style="--si:${7 + i}"><div class="tx"><b>Nº ${x.n.numero} · ${nm(x.n.cliente)}</b><span>${LINHAS[x.n.linha] || esc(x.n.linha)} · comercial ${esc(x.n.comercial || "—")} · ${ETAPA[x.n.etapa][0]}</span></div><div class="vv">${pct(x.mEac)}<small>mín. ${pct(x.min, 0)} · ${eur(x.pf)}</small></div></div>`).join("")}</div>` : ""}</div>` });
   const EST = { planeada: "Planeada", em_curso: "Em curso", concluida: "Concluída" };
-  S.push({ t: "Obras", h: `${head(`${OBRAS_OK.length} obras válidas`, "Obras: estado e desvios")}<div class="sl-c"><div class="sl-rows">${OBRAS_OK.slice(0, 7).map((o, i) => `<div class="sl-row ${o.atrasadas || (o.nReal && o.desvio > 0.5) ? "warn" : o.estado === "concluida" ? "ok" : "info"} sx" style="--si:${i}"><div class="tx"><b>${esc(o.codigo)} · ${nm(o.neg && o.neg.cliente)}</b><span>${EST[o.estado] || esc(o.estado)} · ${o.nVal}/${o.tar.length} tarefas validadas · ${num(o.hPrev, 1)} h previstas${o.nReal ? ` · ${num(o.hReal, 1)} h registadas` : " · sem horas registadas"}${o.atrasadas ? ` · ${o.atrasadas} tarefa(s) atrasada(s)` : ""}</span></div><div class="vv">${o.nReal ? sgn(o.desvio, eur) : "—"}<small>desvio na mão de obra</small></div></div>`).join("") || none("Sem obras")}</div></div>` });
+  S.push({ t: "Obras", h: `${head(`${OBRAS_OK.length} obras válidas`, "Obras: estado e desvios")}<div class="sl-c"><div class="sl-rows">${OBRAS_OK.slice(0, 7).map((o, i) => `<div class="sl-row ${o.atrasadas || (o.nReal && o.desvio > 0.5) ? "warn" : o.estado === "concluida" ? "ok" : "info"} sx" style="--si:${i}"><div class="tx"><b>${esc(o.codigo)} · ${nm(o.neg && o.neg.cliente)}</b><span>${EST[o.estado] || esc(o.estado)} · ${o.nVal}/${o.tar.length} tarefas validadas · ${hVend(o) == null ? "" : `vendidas ${num(hVend(o), 1)} h · `}no plano ${num(o.hPlano, 1)} h${o.nReal ? ` · ${num(o.hReal, 1)} h registadas` : " · sem horas registadas"}${o.atrasadas ? ` · ${o.atrasadas} tarefa(s) atrasada(s)` : ""}</span></div><div class="vv">${o.nReal ? sgn(o.desvio, eur) : "—"}<small>desvio na mão de obra</small></div></div>`).join("") || none("Sem obras")}</div></div>` });
   S.push({ t: "Da proposta ao banco", h: `${head(`Dinheiro a receber ${IVA}`, "Da proposta ao banco")}<div class="sl-c">${bancoHtml()}</div>` });
   EXT.slides.forEach(f => S.push(...f()));
   const AA = [...A.filter(a => a.s !== "info"), ...A.filter(a => a.s === "info")].slice(0, 7);
@@ -2628,17 +2696,6 @@ function notifHtml() {
   return `<div class="xrs">${xs.map(t => { const p = PRI[t.prioridade] || ["", "neu"];
     return `<div class="xr ${p[1] === "bad" ? "urg" : ""}"><div class="tx"><b>${esc(NTN[t.tipo] || t.tipo)}</b><span><span class="b ${p[1]}">${p[0]}</span> ${num(t.n)} no total</span></div><div class="vv">${num(t.por_ler)}<small>por ler</small></div></div>`; }).join("")}</div>`;
 }
-function comFalhHtml() {
-  const x = xc(), PT = XD.portal, av = PT.avisos_ao_cliente, tipos = [...new Set(av.map(a => a.tipo))];
-  const pm = x.mailT ? x.mailF / x.mailT : 0, R = 38, L = 2 * Math.PI * R, ag = sum(XD.notif.correio_agendado.map(c => c.n)), cr = XD.notif.correio;
-  const ST_AV = { enviado: "--success", falhado: "--destructive", pendente: "--warning", base: "--cat-aj" };
-  return `<div class="cf"><div class="ring-w"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="Emails falhados ${pct(pm, 0)}"><circle cx="50" cy="50" r="${R}" fill="none" style="stroke:hsl(var(--success)/.35)" stroke-width="10"/><circle class="ring-a" cx="50" cy="50" r="${R}" fill="none" style="stroke:hsl(var(--destructive))" stroke-width="10" stroke-dasharray="${(L * pm).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 50 50)"/><text x="50" y="55" text-anchor="middle" font-size="17" font-weight="780" style="fill:hsl(var(--destructive))">${pct(pm, 0)}</text></svg>
-      <div><div class="tn">${num(x.mailF)} de ${num(x.mailT)} emails falharam</div><div class="ts">Enviados com sucesso: ${num(x.mailT - x.mailF)} · entre ${dt((cr[0] || {}).de)} e ${dt((cr[0] || {}).ate)} · ${num(ag)} agendados por enviar. Correio falhado = email_logs.status «failed» ÷ total.</div></div></div>
-    <div class="sec">Avisos automáticos ao cliente · ${num(x.avF)} de ${num(x.avT)} falharam</div>
-    <div class="avs">${tipos.map(t => { const rs = av.filter(a => a.tipo === t), tot = sum(rs.map(r => r.n)), f = sum(rs.filter(r => r.estado === "falhado").map(r => r.n));
-      return `<div class="avr"><span class="nm">${esc(AVN[t] || t)}</span>${xbar(rs.map(r => [r.n, ST_AV[r.estado] || "--cat-aj", `${AVN[t] || t} · ${r.estado}: ${r.n}`]), tot, `${AVN[t] || t}: ${rs.map(r => `${r.estado} ${r.n}`).join(", ")}`)}<span class="vv">${f ? `<b class="mg bad">${f}</b> / ` : ""}${tot}</span></div>`; }).join("")}</div>
-    <div class="lg" style="margin-top:8px">${Object.entries(ST_AV).map(([k, c]) => `<span><i style="background:hsl(var(${c}))"></i>${k}</span>`).join("")}</div>`;
-}
 function portalHtml() {
   const PT = XD.portal, cs = PT.contas_portal, docs = PT.documentos_publicados, O = PT.aceitacao_otp, msg = PT.mensagens.find(m => m.autor_tipo === "cliente") || { n: 0, lidas: 0 };
   const DN = { proposal: "Propostas", contract: "Contratos", quote: "Orçamentos" }, CN = { signed: "Assinaram", sent: "Convite enviado", viewed: "Viram" };
@@ -2714,10 +2771,9 @@ function vOperacao() {
   const x = xc(), N9 = XD.notif.notificacoes, CP = XD.compras;
   return `<div class="anim">
   <section class="op-hero" aria-labelledby="opT"><div class="op-a"><div class="op-n">${num(x.ctLer)}</div><div><h2 id="opT">Contratos assinados pelo cliente, por ler</h2><p>O cliente já assinou e ninguém abriu o aviso. Com mais ${num(x.prLer)} propostas aceites por ler: <b>${num(x.urgN)}</b> urgentes.</p><p class="op-rt">${rtXt("09")}</p></div></div>
-    <div class="op-s"><div><span>Por tratar</span><b>${num(N9.por_tratar)}</b><small>de ${num(N9.total)} notificações</small></div><div><span>Emails falhados</span><b>${pct(x.mailT ? x.mailF / x.mailT : null, 0)}</b><small>${num(x.mailF)} de ${num(x.mailT)}</small></div><div><span>Avisos ao cliente falhados</span><b>${num(x.avF)}</b><small>de ${num(x.avT)}</small></div></div></section>
-  <div class="grid g2e" style="margin-bottom:16px">
+    <div class="op-s"><div><span>Por tratar</span><b>${num(N9.por_tratar)}</b><small>de ${num(N9.total)} notificações</small></div></div></section>
+  <div style="margin-bottom:16px">
     <section class="card" aria-labelledby="ntT"><div class="ch"><div><h2 id="ntT">Notificações por tratar</h2>${subt("Por tipo, as urgentes primeiro.", `${num(N9.por_tratar)} por tratar (não lidas, não dispensadas e não resolvidas) e ${num(N9.por_ler)} por ler.`)}</div><div class="r">${rtX("09")}</div></div>${notifHtml()}${fontes(`notifications · ${dt(N9.de)}–${dt(N9.ate)}`)}</section>
-    <section class="card" aria-labelledby="cfT"><div class="ch"><div><h2 id="cfT">Comunicações falhadas</h2><p class="d">Emails da app e avisos ao cliente que não chegaram.</p></div><div class="r">${rtX("09")}</div></div>${comFalhHtml()}${fontes("email_logs · scheduled_emails · negocio_avisos_cliente")}</section>
   </div>
   <div class="grid g2e" style="margin-bottom:16px">
     <section class="card" aria-labelledby="cpT"><div class="ch"><div><h2 id="cpT">Compras e fornecedores</h2>${subt(`${num(sum(CP.pos_por_estado.map(p => p.n)))} encomendas a fornecedor.`, CP.pos_por_estado.map(p => `${num(p.n)} ${({ received: "recebidas", pending: "pendentes", ordered: "encomendadas" })[p.status] || p.status}`).join(", ") + ".")}</div><div class="r">${rtX("06")}</div></div>${comprasHtml()}${fontes("purchase_orders · fn_supplier_contract_sla_days · supplier_po_publications · supplier_contracts · item_supplier_price_history")}</section>
@@ -2767,7 +2823,6 @@ renderView = function () { const ent = ENTRAR; _renderView0(); if ($("#cgS")) cg
 function extBrief() {
   if (!XD) return []; const x = xc(), pm = x.mailT ? x.mailF / x.mailT : 0, F = [];
   if (x.ctLer) F.push({ k: "ctLer", x: "09", s: "bad", go: "#/operacao", p: sx`${x.ctLer} contratos assinados pelo cliente ainda estão por ler, entre ${x.urgN} notificações urgentes.` });
-  if (x.mailF) F.push({ k: "mail", x: "09", s: pm > 0.25 ? "bad" : "warn", go: "#/operacao", p: sx`Falharam ${pct(pm, 0)} dos emails (${x.mailF} de ${x.mailT}) e ${x.avF} de ${x.avT} avisos ao cliente.` });
   return F;
 }
 function extCEO() {
@@ -2779,8 +2834,6 @@ function riscosOpHtml(skip = []) {
   const R = [
     x.ctLer && { k: "ctLer", s: "bad", t: `${x.ctLer} contratos assinados pelo cliente por ler`, d: "O cliente assinou e o aviso continua por abrir: confirmar quem dá seguimento (pagamento, medidas, plano).", go: "#/operacao" },
     x.prLer && { s: "bad", t: `${x.prLer} propostas aceites pelo cliente por ler`, d: "Avisos urgentes no sino que ninguém abriu.", go: "#/operacao" },
-    x.mailF && { k: "mail", s: pm > 0.25 ? "bad" : "warn", t: `${pct(pm, 0)} dos emails falharam`, d: `${x.mailF} de ${x.mailT} emails da app não saíram. Verificar a configuração do envio.`, go: "#/operacao" },
-    x.avF && { s: "warn", t: `${x.avF} de ${x.avT} avisos ao cliente falharam`, d: "Avisos de fase, fatura, pagamento e plano que não chegaram ao cliente.", go: "#/operacao" },
     H.contratos_a_terminar.termo_certo_sem_data_fim && { s: "warn", t: `${H.contratos_a_terminar.termo_certo_sem_data_fim} contratos a termo sem data de fim`, d: `E ${H.sem_data_admissao} pessoas sem data de admissão: sem isto, o RH não avisa contratos a terminar.`, go: "#/operacao" }
   ].filter(a => a && !skip.includes(a.k));
   return `<section class="card" aria-labelledby="roT"><div class="ch"><div><h2 id="roT">Riscos operacionais</h2>${subt("Sem valor em € direto, mas pedem dono.", `Pontos das fontes novas que não entram nas «3 decisões de hoje».${skip.length ? " Os que já estão nos 3 pontos do dia, no topo, não se repetem aqui." : ""}`)}</div><div class="r">${rtX("09")}<a class="btn sm" href="#/operacao">Abrir Operação</a></div></div>
@@ -2790,7 +2843,7 @@ if (XD) {
   EXT.tabs.push(
     { k: "comercial", n: "Comercial", rail: "target", sub: "O funil dos negócios reais, as propostas e a agenda de visitas. Fontes novas extraídas a " + dt(XD.gerado_em["01"], 1) + "; negócios de teste e internos ficam fora.", view: vComercial },
     /* separador Cérebro: no módulo /cerebro */
-    { k: "operacao", n: "Operação", rail: "warn", c: () => XD.notif.notificacoes.por_tratar, sub: "A saúde do dia a dia: notificações por tratar, comunicações falhadas, portal, compras, RH e o que ainda não tem registo.", view: vOperacao }
+    { k: "operacao", n: "Operação", rail: "warn", c: () => XD.notif.notificacoes.por_tratar, sub: "A saúde do dia a dia: notificações por tratar, portal, compras, RH e o que ainda não tem registo.", view: vOperacao }
   );
   EXT.atalhos.push(() => { const x = xc(); return [
     { k: "comercial", ic: "target", n: "Comercial", v: pct(x.tx.rE ? x.tx.rA / x.tx.rE : null, 0), h: `aceitação das propostas (negócios reais) · ${rtXt("03")}` },
@@ -2815,19 +2868,14 @@ if (XD) {
           <div class="sl-row info sx" style="--si:4"><div class="tx"><b>Notas no Cérebro</b><span>${XD.grafo.resumo.nos} pontos · ${XD.grafo.resumo.arestas} ligações · atualiza de 15 em 15 min</span></div><div class="vv">${num(x.notas)}</div></div></div></div></div>` },
       { t: "Operação", x: "09", h: `${sHead(`${num(XD.notif.notificacoes.por_tratar)} notificações por tratar`, "Saúde operacional")}<div class="sl-c"><div class="sl-rows">
           <div class="sl-row bad sx" style="--si:0"><div class="tx"><b>Contratos assinados pelo cliente por ler</b><span>Mais ${num(x.prLer)} propostas aceites pelo cliente por ler · ${num(x.urgN)} urgentes</span></div><div class="vv">${num(x.ctLer)}</div></div>
-          <div class="sl-row ${pm > 0.25 ? "bad" : "warn"} sx" style="--si:1"><div class="tx"><b>Emails falhados</b><span>${num(x.mailF)} de ${num(x.mailT)} emails da app</span></div><div class="vv">${pct(pm, 0)}</div></div>
-          <div class="sl-row warn sx" style="--si:2"><div class="tx"><b>Avisos ao cliente falhados</b><span>fase, fatura, pagamento e plano</span></div><div class="vv">${num(x.avF)}<small>de ${num(x.avT)}</small></div></div>
-          <div class="sl-row info sx" style="--si:3"><div class="tx"><b>Compras por receber</b><span>${pl(XD.compras.por_receber.pos, "PO", "POs")} · o Fornecedor Demo fica à parte</span></div><div class="vv">${eur(XD.compras.por_receber.valor)}</div></div>
-          <div class="sl-row info sx" style="--si:4"><div class="tx"><b>Módulos sem registo</b><span>${VAZIOS.slice(0, 5).map(v => v.n).join(" · ")}…</span></div><div class="vv">${VAZIOS.length}</div></div></div></div>` }
+          <div class="sl-row info sx" style="--si:1"><div class="tx"><b>Compras por receber</b><span>${pl(XD.compras.por_receber.pos, "PO", "POs")} · o Fornecedor Demo fica à parte</span></div><div class="vv">${eur(XD.compras.por_receber.valor)}</div></div>
+          <div class="sl-row info sx" style="--si:2"><div class="tx"><b>Módulos sem registo</b><span>${VAZIOS.slice(0, 5).map(v => v.n).join(" · ")}…</span></div><div class="vv">${VAZIOS.length}</div></div></div></div>` }
     ]; });
   const itNeg = (nr, r) => ({ go: `neg:${nr}`, l: `Nº ${nr} · ${negCli(nr)}`, r });
   EXT.intents.push(
     { re: /funil|conversa|pipeline|etapas? (comercia|de venda)/, ex: "Funil comercial", f: () => { const x = xc(), S = funilEtapas();
       return { ic: "target", k: "Funil comercial · reais", v: `${num(x.C.com_ec_emitida)} de ${num(x.C.negocios)}`, t: `Dos <b>${num(x.C.negocios)}</b> negócios reais, ${S.map(s => `${s.l.toLowerCase().replace("(ec)", "(EC)")} <b>${num(s.n)}</b>`).join(", ")}. A queda está na assinatura: <b>${eur(x.porAss.v)}</b> em ${num(x.porAss.n)} contratos em rascunho ou à espera do cliente (sem IVA, ${rtXt("03")}). Aceite sem EC no modelo principal: ${eur(porAss0())} sem IVA. ${foraTxt()}`,
         items: S.map(s => ({ href: "#/comercial", l: s.l, r: num(s.n) })), all: { href: "#/comercial", l: "Abrir o separador Comercial" } }; } },
-    { re: /e-?mails?|correio|falhad|comunica/, ex: "Emails falhados", f: () => { const x = xc();
-      return { ic: "warn", k: "Comunicações falhadas", v: pct(x.mailT ? x.mailF / x.mailT : null, 0), t: `<b>${num(x.mailF)}</b> de <b>${num(x.mailT)}</b> emails falharam; dos avisos automáticos ao cliente falharam <b>${num(x.avF)}</b> de ${num(x.avT)}.`,
-        items: XD.notif.correio.map(c => ({ href: "#/operacao", l: c.status === "failed" ? "Falhados" : "Enviados", r: num(c.n) })), all: { href: "#/operacao", l: "Abrir o separador Operação" } }; } },
     { re: /agente|cerebro/, ex: "Decisões dos agentes", f: () => { const B = XD.cerebro;
       return { ic: "spark", k: "Decisões dos agentes", v: num(B.decisoes_a_espera_total), t: `<b>${num(B.decisoes_a_espera_total)}</b> decisões à espera, <b>${num(B.decisoes_a_espera_obras_reais)}</b> em obras reais. Os agentes fizeram <b>${num(B.feitos_historico.total)}</b> coisas (${num(B.feitos_historico.sozinhos)} sozinhos) e recusaram-se ${num(B.recusadas)} de ${num(B.propostas_vistas)} propostas. Última escrita no Cérebro às ${hhmm(B.ultima_escrita)}.`,
         items: B.obras.filter(o => o.pedem_decisao).map(o => ({ ...itNeg(o.numero, `${o.pedem_decisao} à espera`), k: o.qual })), all: { href: "/cerebro", l: "Abrir o Cérebro" } }; } },
@@ -3346,6 +3394,7 @@ function ligRoute(r) {
   const doProb = document.activeElement && document.activeElement.closest && document.activeElement.closest(".lg-pb");
   const mudou = id !== LS.sel; if (mudou) LS.passo = null; LS.sel = id;
   if (!$("#lgMain")) return;
+  if (id && LS.vista === "gestao") { LS.vista = matchMedia("(max-width:760px)").matches ? "lista" : "rede"; renderView(); return; }
   if (mudou || !id) ligAplica(true);
   if (id && doProb) $("#lgMain").scrollIntoView({ behavior: REDUZ() ? "auto" : "smooth", block: "start" });
   else if (id && !ligLado()) { const pn = $("#lgPn"); if (pn && LS.vista !== "rede") pn.scrollIntoView({ behavior: REDUZ() ? "auto" : "smooth", block: "nearest" }); }
@@ -3445,8 +3494,8 @@ const LIG_VAL = (() => {
     // Cérebro e Operação (fontes novas)
     "i.cb.notas": X(x => num(x.notas)), "i.cb.decisoes": X((x, Z) => num(Z.cerebro.decisoes_a_espera_total)), "i.cb.feitos": X((x, Z) => num(Z.cerebro.feitos_historico.total)),
     "i.cb.constelacao": X((x, Z) => `${num(Z.grafo.nos.length)} nós · ${num(Z.grafo.arestas.length)} ligações`),
-    "i.op.ct_por_ler": X(x => num(x.ctLer)), "i.op.por_tratar": X((x, Z) => num(Z.notif.notificacoes.por_tratar)), "i.op.emails": X(x => pct(x.mailT ? x.mailF / x.mailT : null, 0)),
-    "i.op.avisos": X(x => num(x.avF)), "i.op.compras": X(x => eur(x.fornV)), "i.op.reservas": X(x => pct(x.cob, 0)),
+    "i.op.ct_por_ler": X(x => num(x.ctLer)), "i.op.por_tratar": X((x, Z) => num(Z.notif.notificacoes.por_tratar)),
+    "i.op.compras": X(x => eur(x.fornV)), "i.op.reservas": X(x => pct(x.cob, 0)),
     "i.op.portal": X((x, Z) => num(sum(Z.portal.contas_portal.map(c => c.n)))), "i.op.rh": X((x, Z) => num(Z.rh.ativas)), "i.op.vazios": () => (XD ? pl(VAZIOS.length, "módulo", "módulos") : null),
     "i.rodape.retratos": () => RETRATO_TXT()
   };
@@ -3487,7 +3536,7 @@ const LIG_DER = (() => {
     "d.XQ": () => (XD ? pl(Object.keys(XD.qual).length, "negócio classificado", "negócios classificados") : null),
     "d.xc.C": () => (XD ? pl(xc().C.negocios, "negócio real", "negócios reais") : null), "d.xc.porAss": () => (XD ? `${eur(xc().porAss.v)} sem IVA` : null),
     "d.xc.tx": () => (XD ? pct(xc().tx.rE ? xc().tx.rA / xc().tx.rE : null, 0) : null), "d.xc.desc": () => (XD ? `${xc().desc.length} com desconto · ${xc().aprR.length} aprovados abaixo da margem` : null),
-    "d.xc.notif": () => (XD ? `${num(xc().urgN)} urgentes por ler` : null), "d.xc.mail": () => (XD ? `${num(xc().mailF)} de ${num(xc().mailT)} emails falhados` : null),
+    "d.xc.notif": () => (XD ? `${num(xc().urgN)} urgentes por ler` : null),
     "d.xc.forn": () => (XD ? eur(xc().fornV) : null), "d.xc.cob": () => (XD ? pct(xc().cob, 0) : null), "d.xc.notas": () => (XD ? num(xc().notas) : null)
   };
 })();
@@ -3640,9 +3689,18 @@ function ligPainel(id) {
     ${ligSec(`Todas as fontes · ${F.length}`, F.length ? `<div class="lg-fo">${F.slice(0, 30).map(f => `<a class="lg-ch ls-${esc(f.estado)}" href="${ligH(f.id)}" data-tip="${ligTx(f.nome)}"><i class="lg-dt" aria-hidden="true"></i><span>${ligTx(f.nome)}</span></a>`).join("")}${F.length > 30 ? `<span class="ts">e mais ${F.length - 30}</span>` : ""}</div>` : "")}
     ${ligDiretas(id)}`;
 }
+/* v2m · confiança por separador: dos números de cada separador, quantos estão OK e quais pedem atenção */
+function ligConfiancaHtml() {
+  const G = new Map();
+  LIG.nos.filter(n => n.camada === "indicador").forEach(n => { const m = ligModsProprios(n)[0] || "Outros"; if (!G.has(m)) G.set(m, []); G.get(m).push(n); });
+  const rows = [...G.entries()].map(([m, xs]) => ({ m: m === "Todas" ? "Rodapé (em todos os separadores)" : m.replace(/\s*\([^)]*\)\s*$/, ""), xs, mal: xs.filter(n => n.estado !== "ok") })).sort((a, b) => b.mal.length - a.mal.length || a.m.localeCompare(b.m));
+  return ligSec("Confiança por separador", `<div class="lg-cf">${rows.map(r => `<div class="lg-cf1${r.mal.length ? " mal" : ""}"><div class="h"><b>${esc(r.m)}</b><span class="ts">${r.xs.length - r.mal.length} de ${r.xs.length} OK</span></div>
+    ${r.mal.length ? `<div class="lg-cfx">${r.mal.map(n => `<a class="ls-${esc(n.estado)}" href="${ligH(n.id)}"><i class="lg-dt" aria-hidden="true"></i>${ligTx(String(n.nome).replace(/^\d+ · /, ""))}</a>`).join("")}</div>` : ""}</div>`).join("")}</div>`);
+}
 function ligSaudePainel() {
   const xs = LIG.nos.filter(n => ["incoerencia_bd", "suspeito", "sem_dados"].includes(n.estado)).sort((a, b) => LIG_EST_ORD.indexOf(a.estado) - LIG_EST_ORD.indexOf(b.estado) || LIG_COL[a.camada] - LIG_COL[b.camada]);
   return `<div class="lg-pn-h"><div style="flex:1"><div class="lg-tags"><span class="b vio">Modo Saúde</span></div><h3 tabindex="-1">Problemas encontrados</h3><div class="ts">${xs.length} pontos pedem atenção. Clica para rastrear.</div></div></div>
+    ${ligConfiancaHtml()}
     ${["incoerencia_bd", "suspeito", "sem_dados"].map(e => { const g = xs.filter(n => n.estado === e); return g.length ? ligSec(`${LIG_EST[e].n} · ${g.length}`, g.map(n => ligItem(n, null, LIG_EST[e].n)).join("")) : ""; }).join("")}
     <div class="lg-sec"><a class="lnk" href="#lgPT" data-lg="prob">Ver os problemas descritos, com os números</a></div>`;
 }
@@ -3671,7 +3729,7 @@ const LIG_PROB = [
       `É a etapa comercial (EC emitida), não o estado da obra: hoje ${OBRAS_OK.filter(o => o.estado === "planeada").length} das ${OBRAS_OK.length} obras estão «planeada».`,
       "As «As 3 decisões de hoje» continuam a ordenar por valor números com e sem IVA; cada um leva o seu selo."] }] },
   { g: "Dados de teste", s: "warn", p: [
-    { t: "Faturas de teste e avisos ao cliente pendentes", nos: ["t.faturas.numero", "i.al.faturas_teste", "i.fat.excluidas", "i.fat.faturado", "t.negocio_avisos_cliente", "i.op.avisos"], l: [
+    { t: "Faturas de teste e avisos ao cliente pendentes", nos: ["t.faturas.numero", "i.al.faturas_teste", "i.fat.excluidas", "i.fat.faturado", "t.negocio_avisos_cliente"], l: [
       `As faturas fora da série FT|FR|FS|NC aaaa/ (ou anuladas) ficam fora do faturado e do recebido: hoje ${FATS_X.length} faturas (${eur(sum(FATS_X.map(f => f.total)))}).`,
       "A ferramenta «Levar até ao arranque» mexeu em 29 negócios reais (Nº 1017 a 1047): faturas FT 2026/TESTE-10xx pagas e validadas e avisos ao cliente.",
       "Há avisos ao cliente pendentes (fatura, pagamento, plano, início de serviço, fase) e falhados. Se o envio estiver ligado, clientes reais recebem avisos sobre faturas e pagamentos de teste."] }] },
@@ -3693,7 +3751,7 @@ function ligProbHtml() {
         <div class="ft">${ns.map(x => `<a class="lg-ch ls-${esc(x.estado)}" href="${ligH(x.id)}" aria-label="${ligTx(`Acender ${x.nome} no mapa`)}"><i class="lg-dt" aria-hidden="true"></i><span>${ligTx(x.nome)}</span></a>`).join("")}${sq ? `<span class="sql">linhagem/sql/${esc(sq)}</span>` : ""}</div></article>`; }).join("")}</div></div>`).join("")}</div></section>`;
 }
 
-/* ---- vistas: Rede, Lista e Mapa por módulo */
+/* ---- vistas: Rede e Lista (o Mapa por módulo saiu a 30/11: etapas na Análise de gestão, confiança na Saúde) */
 const LIG_SORT = {
   nome: n => norm(n.nome || ""), camada: n => LIG_COL[n.camada], modulo: n => norm(n.modulo || "~"), estado: n => LIG_EST_ORD.indexOf(n.estado),
   fontes: n => ligFontes(n.id).length, hoje: n => { const v = ligValor(n.id); return v === "—" ? "~" : norm(v); }
@@ -3712,19 +3770,6 @@ function ligListaHtml() {
     <thead><tr>${C.map(([k, t]) => `<th scope="col"${LS.sort.k === k ? ` aria-sort="${LS.sort.d > 0 ? "ascending" : "descending"}"` : ""}><button type="button" data-lgs="${k}">${t}<span aria-hidden="true">${LS.sort.k === k ? (LS.sort.d > 0 ? "↑" : "↓") : "↕"}</span></button></th>`).join("")}</tr></thead>
     <tbody id="lgTb">${ligLinhas()}</tbody></table></div>`;
 }
-function ligMapaHtml() {
-  const G = new Map();
-  LIG.nos.filter(n => n.camada === "indicador").forEach(n => { const m = ligModsProprios(n)[0] || "Outros"; if (!G.has(m)) G.set(m, []); G.get(m).push(n); });
-  const GP = new Map(); LIG.nos.filter(n => n.camada === "processo").forEach(n => { const m = n.modulo || "Outros"; if (!GP.has(m)) GP.set(m, []); GP.get(m).push(n); });
-  const proc = GP.size ? `<h3 class="lg-mh pr">Processo · quem escreve onde e quantos estão hoje em cada etapa</h3><div class="lg-map">${[...GP.entries()].map(([m, xs]) => `<section class="lg-mc pr" aria-label="${esc("Processo · " + m)}"><h3>${esc(m)}</h3><div class="ts">${xs.length} ${xs[0].tipo === "automacao" ? "automações" : "etapas"}</div>
-      <div class="lg-pcs">${xs.map(n => { const vv = ligValor(n.id); return `<a class="lg-pc${n.tipo === "automacao" ? " au" : ""}${ligPassa(n) ? "" : " fx"}${n.id === LS.sel ? " cur" : ""}" data-id="${esc(n.id)}" href="${ligH(n.id)}" aria-label="${ligTx(`${n.nome}: hoje ${vv}`)}"><span class="t">${ligTx(n.nome)}</span><b>${ligTx(vv)}</b></a>`; }).join("")}</div></section>`).join("")}</div><h3 class="lg-mh">Indicadores</h3>` : "";
-  return `${proc}<div class="lg-map">${[...G.entries()].sort((a, b) => b[1].length - a[1].length).map(([m, xs]) => { xs.sort((a, b) => LIG_EST_ORD.indexOf(a.estado) - LIG_EST_ORD.indexOf(b.estado) || a.id.localeCompare(b.id));
-    const ct = LIG_EST_ORD.map(e => [e, xs.filter(x => x.estado === e).length]).filter(([, c]) => c);
-    return `<section class="lg-mc" aria-label="${esc(m)}"><h3>${esc(m)}</h3><div class="ts">${xs.length} indicadores · ${ct.map(([e, c]) => `${c} ${LIG_EST[e].n.toLowerCase()}`).join(" · ")}</div>
-      <div class="lg-cells">${xs.map(n => `<a class="lg-cell ls-${esc(n.estado)}${ligPassa(n) ? "" : " fx"}${n.id === LS.sel ? " cur" : ""}" data-id="${esc(n.id)}" href="${ligH(n.id)}" aria-label="${ligTx(`${n.nome}: ${ligE(n).n}`)}" data-tip="${ligTx(`${n.nome} · ${ligE(n).n}`)}"></a>`).join("")}</div></section>`; }).join("")}</div>`;
-}
-
-
 function ligRedeHtml() {
   const E = ligMotor(), ct = LIG_EST_ORD.slice().reverse().map(e => [e, LIG.nos.filter(n => n.estado === e).length]);
   const leg = LS.modo === "saude"
@@ -3739,7 +3784,7 @@ function ligRedeHtml() {
    A empresa vista como uma cadeia: do pedido ao dinheiro recebido. Os números são os do resto do painel (NEG_OK, CART, M, contratado,
    como()); só se juntam datas que já vêm nas leituras (criado, proposta enviada/aceite, contrato, EC, faturas, pagamentos, obra).
    Sem histórico de fases na leitura: nas fases 0-2 o tempo conta desde que o pedido entrou. */
-const LGG = { f: "", sel: null, exc: false };
+const LGG = { f: "", sel: null, exc: false, v: null, ap: null };
 const LGG_ET = [
   { k: "contactar", t: "Por contactar", d: "Pedido entrou, ainda ninguém ligou" },
   { k: "contacto", t: "Contacto", d: "Já houve contacto, falta marcar a visita" },
@@ -3851,32 +3896,52 @@ function lggCadeiaHtml(G) {
 function lggFaixasHtml(R) {
   const barra = (v, t) => `<div class="lgg-bar"><i style="width:${t ? Math.min(100, (v / t) * 100) : 0}%"></i></div>`;
   const pos = NEG_OK.filter(n => !negFora(n)).flatMap(n => n.pos), posT = sum(pos.map(p => p.total)), posR = sum(pos.map(p => p.receb)), posAb = pos.filter(p => p.receb < p.total - 0.5);
-  const obras = D.obras.filter(o => o.ok && o.estado !== "concluida"), hP = sum(obras.map(o => o.hPrev)), hR = sum(obras.map(o => o.hReal || 0));
+  const obras = D.obras.filter(o => o.ok && o.estado !== "concluida"), hP = sum(obras.map(o => hVend(o) || 0)), hR = sum(obras.map(o => o.hReal || 0));
   return `<div class="lgg-fx">
-    <section class="lgg-f"><h3>${ico("euro", "sm")}Dinheiro <span class="ts">com IVA · carteira aceite</span></h3>
+    <section class="lgg-f f-dinheiro"><h3>${ico("euro", "sm")}Dinheiro <span class="ts">com IVA · carteira aceite</span></h3>
       <div class="row"><span>Contratado</span><b class="n">${eur(R.assin)}</b></div>${barra(R.assin, R.assin)}
       <div class="row"><span>Faturado</span><b class="n">${eur(R.fat)} <span class="ts">${R.assin ? pct(R.fat / R.assin, 0) : ""}</span></b></div>${barra(R.fat, R.assin)}
       <div class="row"><span>Recebido</span><b class="n">${eur(R.rec)} <span class="ts">${R.assin ? pct(R.rec / R.assin, 0) : ""}</span></b></div>${barra(R.rec, R.assin)}
       <p class="ts">Por faturar ${eur(Math.max(0, R.assin - R.fat))} · por receber ${eur(Math.max(0, R.assin - R.rec))}</p></section>
-    <section class="lgg-f"><h3>${ico("users", "sm")}Equipas <span class="ts">obras por acabar</span></h3>
+    <section class="lgg-f f-equipas"><h3>${ico("users", "sm")}Equipas <span class="ts">obras por acabar</span></h3>
       <div class="row"><span>Horas vendidas</span><b class="n">${num(hP)} h</b></div>${barra(hP, hP)}
       <div class="row"><span>Horas já registadas</span><b class="n">${num(hR)} h</b></div>${barra(hR, hP)}
       <p class="ts">${R.cap ? `Trabalho em carteira: <b>${txt(R.cap.v)}</b>${R.cap.vs ? " · " + txt(R.cap.vs) : ""}` : ""}</p></section>
-    <section class="lgg-f"><h3>${ico("box", "sm")}Compras <span class="ts">encomendas a fornecedor</span></h3>
+    <section class="lgg-f f-compras"><h3>${ico("box", "sm")}Compras <span class="ts">encomendas a fornecedor</span></h3>
       <div class="row"><span>Encomendado</span><b class="n">${eur(posT)}</b></div>${barra(posT, posT)}
       <div class="row"><span>Recebido</span><b class="n">${eur(posR)} <span class="ts">${posT ? pct(posR / posT, 0) : ""}</span></b></div>${barra(posR, posT)}
       <p class="ts">${pl(posAb.length, "encomenda por receber", "encomendas por receber")}</p></section></div>`;
 }
 
+/* v2m · as etapas finas de cada passo da cadeia (as do processo levantado do código), com quantos estão hoje em cada uma */
+const LGG_ETAPAS = {
+  contactar: ["p.neg.fase0.criar", "p.neg.fase0.contactar"],
+  contacto: ["p.neg.fase1.passar_comercial", "p.neg.fase1.marcar_visita"],
+  visita: ["p.neg.fase2.visita", "p.neg.fase2.fechar"],
+  negocio: ["p.neg.fase3.orcamento", "p.neg.fase3.proposta", "p.neg.fase3.decisao", "p.neg.var.contrato_substituido"],
+  financeiro: ["p.neg.fase4.contrato", "p.neg.fase4.assinatura", "p.neg.fase4.fatura1", "p.neg.fase4.pagamento", "p.neg.var.venda_direta", "p.neg.var.anular_contrato"],
+  arranque: ["p.obra.supervisor_medidas", "p.obra.medidas", "p.obra.acerto_valor", "p.obra.plano_gerar", "p.obra.plano_aprovar", "p.neg.fase5.ec", "p.comp.ec_reserva", "p.comp.po_pedido", "p.comp.po_aprovar_enviar", "p.comp.portal_fornecedor", "p.comp.rececao", "p.obra.supervisor_obra", "p.obra.arrancar"],
+  obra: ["p.obra.tarefas", "p.obra.horas", "p.obra.validar", "p.obra.imprevistos", "p.obra.alteracoes", "p.comp.materiais_obra", "p.neg.var.adenda", "p.fat.parcelas", "p.obra.encerrar"],
+  receber: ["p.obra.auto_enviar", "p.obra.auto_assinar"],
+  fechado: ["p.obra.assistencia"],
+  perdido: ["p.neg.var.perder"]
+};
+function lggEtapasHtml(k) {
+  if (!LIG || !LGG_ETAPAS[k]) return "";
+  const xs = LGG_ETAPAS[k].map(id => LIG.by.get(id)).filter(Boolean); if (!xs.length) return "";
+  return `<div class="lgg-ep"><div class="ts">Etapas deste passo e quantos estão hoje em cada uma · carrega para ver de onde vem e o que mexe</div>
+    <div class="lgg-eps">${xs.map(n => { const v = ligValor(n.id); return `<a class="lgg-e1" href="${ligH(n.id)}"><span>${ligTx(n.nome)}</span><b>${ligTx(v)}</b></a>`; }).join("")}</div></div>`;
+}
 function lggTabelaHtml(G) {
   const xs = (LGG.f ? (LGG.f === "perdido" ? G.perd : G.vivos.filter(r => r.k === LGG.f)) : G.vivos).slice()
     .sort((a, b) => (b.parado - a.parado) || ((b.dias || 0) - (a.dias || 0)));
   const et = k => k === "perdido" ? "Perdido ou anulado" : LGG_ET[LGG_IX[k]].t;
-  const obra = r => { const o = r.n.obras[0]; return o ? `${esc(o.codigo)} · ${esc(o.estado.replace("_", " "))}${o.hPrev ? `<div class="ts">${num(o.hReal || 0)} de ${num(o.hPrev)} h</div>` : ""}` : '<span class="ts">—</span>'; };
+  const obra = r => { const o = r.n.obras[0]; return o ? `${esc(o.codigo)} · ${esc(o.estado.replace("_", " "))}${o.hPlano ? `<div class="ts">${num(o.hReal || 0)} de ${num(o.hPlano)} h no plano</div>` : ""}` : '<span class="ts">—</span>'; };
   const tit = LGG.f ? `${et(LGG.f)} · ${pl(xs.length, "negócio", "negócios")}` : `Todos os negócios em curso · ${xs.length}`;
   return `<section class="lgg-tb"><div class="lgg-tbh"><h3>${tit}</h3>
       <div class="lgg-tbo">${LGG.f ? `<button type="button" class="btn sm" data-lggf="">Ver todos</button>` : ""}<button type="button" class="btn sm" data-lggf="perdido" aria-pressed="${LGG.f === "perdido"}">Perdidos · ${G.perd.length}</button>
       <label class="ts"><input type="checkbox" id="lggExc"${LGG.exc ? " checked" : ""}> incluir os de teste</label></div></div>
+    ${LGG.f ? lggEtapasHtml(LGG.f) : ""}
     ${xs.length ? `<div class="tw"><table><thead><tr><th>Negócio</th><th>Onde está</th><th class="r">Há</th><th class="r">Valor s/IVA</th><th class="r">Margem</th><th class="r">Faturado · recebido</th><th>Obra</th></tr></thead><tbody>
     ${xs.map(r => { const n = r.n, x = r.x; return `<tr class="go${LGG.sel === String(n.numero) ? " on" : ""}${n.ok ? "" : " xcl"}" data-lggn="${n.numero}" tabindex="0">
       <td><b>Nº ${n.numero}</b> · ${nm(n.cliente)}<div class="ts">${esc(n.comercial || "—")}${n.ok ? "" : ` · <span class="b neu">teste: ${esc(n.motivo)}</span>`}</div></td>
@@ -3904,18 +3969,89 @@ function lggNegocioHtml(G) {
       ${q && q.parcelas.length ? `<dt>Parcelas</dt><dd>${q.parcelas.map(p => `${esc(p.rotulo)} ${pct(p.pct, 0)}`).join(" · ")}</dd>` : ""}</dl>
     ${x ? `<div class="sec">Custos e lucro (sem IVA)</div><div class="tw"><table><thead><tr><th>Parte</th><th class="r">Na proposta</th><th class="r">Esperado no fim</th></tr></thead><tbody>${custos}</tbody>
       <tfoot><tr><td>Custo</td><td class="r">${eur(x.custoOrc)}</td><td class="r">${eur(x.custoEac)}</td></tr><tr><td>Lucro</td><td class="r">${eur(x.pf - x.custoOrc)} · ${pct(x.mOrc)}</td><td class="r">${eur(x.pf - x.custoEac)} · ${mg(x.mEac, x.min)}</td></tr></tfoot></table></div>` : ""}
-    <div class="sec">Obra e equipa</div>${o ? `<dl class="kv"><dt>Obra</dt><dd>${esc(o.codigo)} · ${esc(o.estado.replace("_", " "))}</dd><dt>Horas</dt><dd>${num(o.hReal || 0, 1)} registadas de ${num(o.hPrev, 1)} previstas</dd>
+    <div class="sec">Obra e equipa</div>${o ? `<dl class="kv"><dt>Obra</dt><dd>${esc(o.codigo)} · ${esc(o.estado.replace("_", " "))}</dd><dt>Horas</dt><dd>${hTresTxt(o)}</dd>
       <dt>Tarefas</dt><dd>${feitas} feitas de ${tar.length}</dd><dt>Equipa</dt><dd>${pessoas.length ? pessoas.map(p => nm(p)).join(", ") : "ninguém atribuído"}</dd></dl>` : none("Sem obra")}
     <div class="sec">Compras</div>${n.pos.length ? `<dl class="kv"><dt>Encomendas a fornecedor</dt><dd>${n.pos.length} · ${eur(n.posTot)}</dd><dt>Já recebido</dt><dd>${eur(n.posReceb)}</dd>
       <dt>Fornecedores</dt><dd>${[...new Set(n.pos.map(p => p.fornecedor))].map(esc).join(", ")}</dd></dl>` : none("Sem encomendas a fornecedor")}
     <div class="lgg-ac"><a class="btn sm" href="#/negocios/neg/${n.numero}">Ficha completa do negócio</a>${o ? `<a class="btn sm" href="#/obras/obra/${esc(o.codigo)}">Ver a obra</a>` : ""}</div></div>`;
 }
 
+/* ---- v2l · a Análise de gestão em rede: os passos da cadeia como nós, os negócios à volta de cada passo, as partículas a correr
+   no sentido do processo (mais depressa onde o passo é rápido), e Dinheiro, Compras e Equipas como nós de apoio. */
+const LGG_W = 1200, LGG_H = 560;
+const LGG_AP = [
+  { k: "dinheiro", t: "Dinheiro", ic: "euro", x: 905, y: 70, liga: ["financeiro", "obra", "receber", "fechado"] },
+  { k: "compras", t: "Compras", ic: "box", x: 600, y: 505, liga: ["arranque", "obra"] },
+  { k: "equipas", t: "Equipas", ic: "users", x: 930, y: 505, liga: ["arranque", "obra"] }
+];
+const lggPos = i => ({ x: 70 + i * ((LGG_W - 140) / (LGG_ET.length - 1)), y: i % 2 ? 320 : 240 });
+function lggApoio(R) {
+  const pos = NEG_OK.filter(n => !negFora(n)).flatMap(n => n.pos), posT = sum(pos.map(p => p.total)), posR = sum(pos.map(p => p.receb));
+  const obras = D.obras.filter(o => o.ok && o.estado !== "concluida"), hP = sum(obras.map(o => hVend(o) || 0)), hR = sum(obras.map(o => o.hReal || 0));
+  return {
+    dinheiro: { v: `${eur(R.rec)} recebido`, s: `de ${eur(R.assin)} contratado`, f: R.assin ? R.rec / R.assin : 0 },
+    compras: { v: `${eur(posR)} recebido`, s: `de ${eur(posT)} encomendado`, f: posT ? posR / posT : 0 },
+    equipas: { v: `${num(hR)} h registadas`, s: `de ${num(hP)} h vendidas`, f: hP ? hR / hP : 0 }
+  };
+}
+
+function lggRedeHtml(G, R) {
+  const maxE = Math.max(1, ...G.et.map(e => e.eur)), AP = lggApoio(R);
+  const segue = LGG.sel ? G.xs.find(r => String(r.n.numero) === LGG.sel) : null;
+  const visto = i => !segue || (segue.k === "perdido" ? i <= segue.alc : i <= segue.alc);
+  const P = G.et.map((e, i) => ({ ...lggPos(i), r: 16 + 26 * Math.sqrt(e.eur / maxE) + (e.n ? 4 : 0) }));
+  const ar = G.et.slice(0, -1).map((e, i) => {
+    const a = P[i], b = P[i + 1], w = e.passa == null ? 1.5 : 2 + 8 * e.passa, n = e.passa == null ? 0 : Math.max(1, Math.round(e.passa * 5));
+    const s = Math.min(12, Math.max(2.5, 2.5 + (e.normal.med || 3) * 0.4)), on = visto(i + 1);
+    return `<line class="lgg-ed${on ? "" : " fx"}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-width="${w.toFixed(1)}" data-pn="${n}" data-ps="${s.toFixed(1)}"></line>
+      ${e.passa != null ? `<text class="lgg-el" x="${(a.x + b.x) / 2}" y="${(a.y + b.y) / 2 - 10}">${pct(e.passa, 0)}</text>` : ""}`;
+  }).join("");
+  const apL = LGG_AP.flatMap(a => a.liga.map(k => { const p = P[LGG_IX[k]]; return `<line class="lgg-ea${segue ? " fx" : ""}" x1="${p.x}" y1="${p.y}" x2="${a.x}" y2="${a.y}"></line>`; })).join("");
+  const nos = G.et.map((e, i) => {
+    const p = P[i], pr = e.parados.length, cls = pr ? "pr" : e.n ? "ok" : "vz", sel = LGG.f === e.k;
+    const dots = e.xs.map((r, j) => {
+      const anel = Math.floor(j / 24), cap = Math.min(24, e.xs.length - anel * 24), ang = -Math.PI / 2 + (2 * Math.PI * (j % 24)) / cap, rr = p.r + 11 + anel * 11;
+      const eu = segue && segue === r;
+      return `<circle class="lgg-dn${r.parado ? " pr" : ""}${eu ? " eu" : ""}${r.n.ok ? "" : " xt"}" cx="${(p.x + rr * Math.cos(ang)).toFixed(1)}" cy="${(p.y + rr * Math.sin(ang)).toFixed(1)}" r="${eu ? 7 : r.parado ? 5.5 : 4.5}" data-lggn="${r.n.numero}" tabindex="0" role="button" aria-label="${esc(`Nº ${r.n.numero}, ${txt(nm(r.n.cliente))}, ${eur(r.pf)}${r.parado ? ", parado: " + r.porque : ""}. Abrir o percurso.`)}"><title>${esc(`Nº ${r.n.numero} · ${txt(nm(r.n.cliente))} · ${eur(r.pf)}${r.parado ? " · parado: " + r.porque : ""}`)}</title></circle>`;
+    }).join("");
+    const lab = i % 2 ? p.y + p.r + 30 + (e.xs.length > 24 ? 11 : 0) : p.y - p.r - 34 - (e.xs.length > 24 ? 11 : 0);
+    return `<g class="lgg-nd ${cls}${sel ? " sel" : ""}${visto(i) ? "" : " fx"}" data-lggf="${e.k}" tabindex="0" role="button" aria-pressed="${sel}" aria-label="${esc(`${e.t}: ${e.n} negócios, ${eur(e.eur)} sem IVA${pr ? `, ${pr} parados` : ""}. Ver a lista.`)}">
+      <circle class="c" cx="${p.x}" cy="${p.y}" r="${p.r.toFixed(1)}"></circle><text class="n" x="${p.x}" y="${p.y + 6}">${num(e.n)}</text>
+      <text class="t" x="${p.x}" y="${lab}">${esc(e.t)}</text><text class="e" x="${p.x}" y="${lab + 15}">${e.n ? eur(e.eur) : "vazio"}${pr ? ` · ${pr} parado${pr > 1 ? "s" : ""}` : ""}</text></g>${dots}`;
+  }).join("");
+  const ap = LGG_AP.map(a => { const v = AP[a.k], sel = LGG.ap === a.k;
+    return `<g class="lgg-ap${sel ? " sel" : ""}${segue ? " fx" : ""}" data-lgga="${a.k}" tabindex="0" role="button" aria-pressed="${sel}" aria-label="${esc(`${a.t}: ${v.v} ${v.s}. Ver os números.`)}">
+      <rect x="${a.x - 92}" y="${a.y - 30}" width="184" height="60" rx="14"></rect><text class="t" x="${a.x}" y="${a.y - 10}">${a.t}</text>
+      <text class="v" x="${a.x}" y="${a.y + 7}">${esc(v.v)}</text><text class="s" x="${a.x}" y="${a.y + 21}">${esc(v.s)}</text>
+      <rect class="bb" x="${a.x - 70}" y="${a.y + 25}" width="140" height="3" rx="1.5"></rect><rect class="bf" x="${a.x - 70}" y="${a.y + 25}" width="${(140 * Math.min(1, v.f)).toFixed(1)}" height="3" rx="1.5"></rect></g>`; }).join("");
+  const svg = `<svg class="lgg-rd${segue ? " seg" : ""}" id="lggRd" viewBox="0 0 ${LGG_W} ${LGG_H}" role="group" aria-label="Rede da empresa: os passos do pedido ao dinheiro, os negócios em cada passo e os apoios">
+    <g>${apL}</g><g>${ar}</g><g id="lggPt" aria-hidden="true"></g><g>${ap}</g><g>${nos}</g></svg>`;
+  const segTx = segue ? `<div class="lgg-sg">${ico("radar", "sm")}<span>A seguir o <b>Nº ${segue.n.numero}</b>: acesos os passos por onde já passou; agora em <b>${segue.k === "perdido" ? "Perdido ou anulado" : LGG_ET[LGG_IX[segue.k]].t}</b>${segue.parado ? ` · parado: ${esc(segue.porque)}` : ""}.</span><button type="button" class="btn sm" data-lggx>Deixar de seguir</button></div>` : "";
+  const leg = `<p class="ts lgg-leg">O tamanho de cada passo é o valor que lá está; os pontos à volta são os negócios (a vermelho, parados); a grossura das ligações é a % que passa ao passo seguinte e as partículas andam mais devagar onde o passo demora mais. Carrega num passo para ver os negócios, num ponto para seguir um negócio, e em Dinheiro, Compras ou Equipas para ver os números.</p>`;
+  const tab = LGG.f ? lggTabelaHtml(G) : "", pn = LGG.sel ? `<aside class="lgg-pn" aria-label="Percurso do negócio">${lggNegocioHtml(G)}</aside>` : "";
+  const fx = LGG.ap ? lggFaixasHtml(R).replace('<div class="lgg-fx">', `<div class="lgg-fx ap-${LGG.ap}">`) : "";
+  return `${segTx}<div class="lgg-rw">${svg}</div>${leg}${fx}${tab || pn ? `<div class="lgg-lw lgg-lw1">${pn}${tab}</div>` : ""}`;
+}
+
+/* partículas: só enquanto a rede está no ecrã e sem «reduzir movimento» */
+function lggAnimar() {
+  const svg = $("#lggRd"), g = $("#lggPt"); if (!svg || !g) return;
+  const ls = [...svg.querySelectorAll("line.lgg-ed")].filter(l => +l.dataset.pn > 0 && !l.classList.contains("fx"));
+  const ps = ls.flatMap(l => { const x1 = +l.getAttribute("x1"), y1 = +l.getAttribute("y1"), x2 = +l.getAttribute("x2"), y2 = +l.getAttribute("y2"), n = +l.dataset.pn, s = +l.dataset.ps;
+    return Array.from({ length: n }, (_, j) => { const c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); c.setAttribute("r", "3"); c.setAttribute("class", "lgg-pt"); g.appendChild(c); return { c, x1, y1, x2, y2, s, o: j / n }; }); });
+  const pinta = t => ps.forEach(p => { const f = REDUZ() ? (p.o + 0.5 / ps.length) % 1 : (t / 1000 / p.s + p.o) % 1; p.c.setAttribute("cx", (p.x1 + (p.x2 - p.x1) * f).toFixed(1)); p.c.setAttribute("cy", (p.y1 + (p.y2 - p.y1) * f).toFixed(1)); });
+  if (REDUZ()) { pinta(0); return; }
+  const passo = t => { if (!svg.isConnected) return; pinta(t); requestAnimationFrame(passo); };
+  requestAnimationFrame(passo);
+}
+
 function lggHtml() {
   const G = lggDados(), R = lggResumo(G);
+  if (!LGG.v) LGG.v = matchMedia("(max-width:760px)").matches ? "quadro" : "rede";
   const garTx = R.gar ? `${R.gar.t}: ${pl(R.gar.parados.length, "parado", "parados")}${sum(R.gar.parados.map(r => r.pf)) ? " · " + eur(sum(R.gar.parados.map(r => r.pf))) : ""}` : "nenhum passo com negócios parados";
-  const corpo = `${lggTabelaHtml(G)}`;
-  return `<section class="card lgg" aria-labelledby="lggT"><div class="ch"><div><h2 id="lggT">Como a empresa está a funcionar</h2>${subt("Do pedido ao dinheiro recebido, com os números de hoje. Carrega num passo para ver os negócios e num negócio para ver o percurso todo.", "Os valores são os mesmos do resto do painel (negócios válidos, carteira aceite, margem esperada). Os tempos saem das datas registadas: pedido, proposta, contrato, EC, faturas, pagamentos e obra.")}</div></div>
+  const seg = `<div class="seg" role="group" aria-label="Forma de ver">${[["rede", "Rede"], ["quadro", "Quadro"]].map(([k, t]) => `<button type="button" data-lggv="${k}" aria-pressed="${LGG.v === k}">${t}</button>`).join("")}</div>`;
+  const quadro = `${lggCadeiaHtml(G)}${lggFaixasHtml(R)}<div class="lgg-lw${LGG.sel ? " has-ng" : ""}">${lggTabelaHtml(G)}${LGG.sel ? `<aside class="lgg-pn" aria-label="Percurso do negócio">${lggNegocioHtml(G)}</aside>` : ""}</div>`;
+  return `<section class="card lgg" aria-labelledby="lggT"><div class="ch"><div><h2 id="lggT">Como a empresa está a funcionar</h2>${subt("Do pedido ao dinheiro recebido, com os números de hoje. Carrega num passo para ver os negócios e num negócio para ver o percurso todo.", "Os valores são os mesmos do resto do painel (negócios válidos, carteira aceite, margem esperada). Os tempos saem das datas registadas: pedido, proposta, contrato, EC, faturas, pagamentos e obra.")}</div>${seg}</div>
     <div class="lgg-ks">
       ${lggKpi("Do pedido à EC", R.ciclo == null ? "—" : lggDiasTx(R.ciclo), `mediana de ${pl(R.nCiclo, "negócio", "negócios")}`)}
       ${lggKpi("Do pedido ao 1.º pagamento", R.aoDinheiro == null ? "—" : lggDiasTx(R.aoDinheiro), `mediana de ${pl(R.nDinheiro, "negócio", "negócios")}`)}
@@ -3923,17 +4059,19 @@ function lggHtml() {
       ${lggKpi("Margem da carteira", `${pct(M.T.mOrc)} → ${pct(M.T.mEac)}`, "na proposta → esperada no fim")}
       ${lggKpi("Onde está parado", R.gar ? esc(R.gar.t) : "nada parado", R.gar ? garTx : "", R.gar ? "bad" : "ok")}
     </div>
-    ${lggCadeiaHtml(G)}
-    ${lggFaixasHtml(R)}
-    <div class="lgg-lw${LGG.sel ? " has-ng" : ""}">${corpo}${LGG.sel ? `<aside class="lgg-pn" aria-label="Percurso do negócio">${lggNegocioHtml(G)}</aside>` : ""}</div></section>`;
+    ${LGG.v === "rede" ? lggRedeHtml(G, R) : quadro}</section>`;
 }
 
 function lggMontar(main) {
-  main.querySelectorAll("[data-lggf]").forEach(b => b.addEventListener("click", () => { const k = b.dataset.lggf; LGG.f = LGG.f === k ? "" : k; renderView(); const nb = $(`[data-lggf="${k}"]`); if (nb) nb.focus(); }));
-  const abrir = tr => { LGG.sel = LGG.sel === tr.dataset.lggn ? null : tr.dataset.lggn; renderView(); const p = $(".lgg-pn"); if (p) p.scrollIntoView({ behavior: REDUZ() ? "auto" : "smooth", block: "nearest" }); };
-  main.querySelectorAll("[data-lggn]").forEach(tr => { tr.addEventListener("click", () => abrir(tr)); tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(tr); } }); });
-  const x = main.querySelector("[data-lggx]"); if (x) x.addEventListener("click", () => { const k = LGG.sel; LGG.sel = null; renderView(); const tr = $(`[data-lggn="${k}"]`); if (tr) tr.focus(); });
+  const foca = sel => { const nb = $(sel); if (nb) nb.focus(); };
+  const ativa = (el, f) => { el.addEventListener("click", f); if (el.tagName !== "BUTTON") el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); f(); } }); };
+  main.querySelectorAll("[data-lggv]").forEach(b => ativa(b, () => { if (LGG.v === b.dataset.lggv) return; LGG.v = b.dataset.lggv; renderView(); foca(`[data-lggv="${LGG.v}"]`); }));
+  main.querySelectorAll("[data-lggf]").forEach(b => ativa(b, () => { const k = b.dataset.lggf; LGG.f = LGG.f === k ? "" : k; LGG.ap = null; renderView(); foca(`[data-lggf="${k}"]`); }));
+  main.querySelectorAll("[data-lgga]").forEach(b => ativa(b, () => { const k = b.dataset.lgga; LGG.ap = LGG.ap === k ? null : k; renderView(); foca(`[data-lgga="${k}"]`); const f = $(".lgg-fx"); if (f) f.scrollIntoView({ behavior: REDUZ() ? "auto" : "smooth", block: "nearest" }); }));
+  main.querySelectorAll("[data-lggn]").forEach(tr => ativa(tr, () => { const k = tr.dataset.lggn; LGG.sel = LGG.sel === k ? null : k; renderView(); const p = $(".lgg-pn"); if (p) p.scrollIntoView({ behavior: REDUZ() ? "auto" : "smooth", block: "nearest" }); }));
+  main.querySelectorAll("[data-lggx]").forEach(x => x.addEventListener("click", () => { const k = LGG.sel; LGG.sel = null; renderView(); foca(`[data-lggn="${k}"]`); }));
   const c = $("#lggExc"); if (c) c.addEventListener("change", () => { LGG.exc = c.checked; renderView(); });
+  lggAnimar();
 }
 
 function vLigacoes() {
@@ -3941,11 +4079,12 @@ function vLigacoes() {
   if (!LIG) return `<div class="none">${ico("info", "sm")}<div><b>Sem linhagem</b> — falta linhagem/linhagem.json no build.</div></div>`;
   if (!LS.vista) LS.vista = "gestao";
   { const r = parseHash(); if (r.type === "no" && LS.vista === "gestao") LS.vista = matchMedia("(max-width:760px)").matches ? "lista" : "rede"; }
-  const VISTAS = [["gestao", "Análise de gestão"], ["rede", "Rede"], ["lista", "Lista"], ["mapa", "Mapa por módulo"]];
-  if (LS.vista === "gestao") return `<div class="anim lg"><section class="card lg-main" id="lgMain" aria-label="Ligações"><div class="lg-bar"><div class="seg" role="group" aria-label="Vista">${VISTAS.map(([k, t]) => `<button type="button" data-lgv="${k}" aria-pressed="${LS.vista === k}">${t}</button>`).join("")}</div><span class="ts">A empresa do pedido ao dinheiro. O mapa técnico de onde vem cada valor está em Rede, Lista e Mapa por módulo.</span></div></section>${lggHtml()}</div>`;
-  const ct = LIG_EST_ORD.slice().reverse().map(e => [e, LIG.nos.filter(n => n.estado === e).length]);
+  const VISTAS = [["gestao", "Análise de gestão"], ["rede", "Rede"], ["lista", "Lista"]];
+  if (LS.vista === "mapa") LS.vista = "lista";
+  if (LS.vista === "gestao") return `<div class="anim lg"><section class="card lg-main" id="lgMain" aria-label="Ligações"><div class="lg-bar"><div class="seg" role="group" aria-label="Vista">${VISTAS.map(([k, t]) => `<button type="button" data-lgv="${k}" aria-pressed="${LS.vista === k}">${t}</button>`).join("")}</div><span class="ts">A empresa do pedido ao dinheiro. O mapa técnico de onde vem cada valor está em Rede e Lista.</span></div></section>${lggHtml()}</div>`;
+  const ct = LIG_EST_ORD.slice().reverse().map(e => [e, LIG.nos.filter(n => n.estado === e).length]).filter(([e, c]) => c || e !== "diferente_retrato");
   const MO = ligModOpcoes(), opt = (v, t, cur) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(t)}</option>`;
-  const corpo = LS.vista === "rede" ? ligRedeHtml() : `<div class="lg-lw${LS.sel ? " has-pn" : ""}">${LS.vista === "lista" ? ligListaHtml() : ligMapaHtml()}<aside class="lg-pn" id="lgPn" aria-label="Detalhe do ponto escolhido">${LS.sel ? ligPainel(LS.sel) : ""}</aside></div>`;
+  const corpo = LS.vista === "rede" ? ligRedeHtml() : `<div class="lg-lw${LS.sel ? " has-pn" : ""}">${ligListaHtml()}<aside class="lg-pn" id="lgPn" aria-label="Detalhe do ponto escolhido">${LS.sel ? ligPainel(LS.sel) : ""}</aside></div>`;
   return `<div class="anim lg">
   <section class="card lg-top" aria-labelledby="lgT"><div class="ch"><div><h2 id="lgT">De onde vem cada valor</h2>${subt(`${LIG.nos.length} pontos e ${LIG.ar.length} ligações, do processo da empresa e da base de dados ao ecrã. Clica num valor para o rastrear até às fontes e às etapas que as escrevem.`, "No anel de fora, as etapas e automações do processo (quem escreve onde); a seguir, as fontes da base, em setores por módulo; para dentro vêm as extrações, os cálculos, os indicadores e o ecrã; no centro, os 5 números. Cada ponto mostra o valor de hoje, calculado agora.")}</div></div>
     <div class="lg-cnt" role="group" aria-label="Contagem por estado (carrega para filtrar)">${ct.map(([e, c]) => `<button type="button" class="ls-${e}" data-lge="${e}" aria-pressed="${LS.est === e}"><i aria-hidden="true"></i><b>${num(c)}</b>${LIG_EST[e].n}</button>`).join("")}</div>
@@ -3955,7 +4094,7 @@ function vLigacoes() {
       <div class="seg" role="group" aria-label="Vista">${VISTAS.map(([k, t]) => `<button type="button" data-lgv="${k}" aria-pressed="${LS.vista === k}">${t}</button>`).join("")}</div>
       ${LS.vista === "rede" ? `<div class="seg" role="group" aria-label="Modo">${[["fluxo", "Fluxo"], ["saude", "Saúde"]].map(([k, t]) => `<button type="button" data-lgm="${k}" aria-pressed="${LS.modo === k}">${t}</button>`).join("")}</div>` : ""}
       <div class="lg-q">${ico("spark", "sm")}<label class="sr" for="lgQ">Procurar por nome</label><input id="lgQ" type="search" placeholder="Procurar um valor, tabela ou cálculo…" autocomplete="off" value="${esc(LS.q)}" aria-describedby="lgN" aria-controls="lgQr"><div class="lg-qr" id="lgQr" hidden aria-label="Resultados da procura"></div></div>
-      <select id="lgFe" aria-label="Filtrar por estado">${opt("", "Todos os estados", LS.est)}${LIG_EST_ORD.map(e => opt(e, LIG_EST[e].n, LS.est)).join("")}</select>
+      <select id="lgFe" aria-label="Filtrar por estado">${opt("", "Todos os estados", LS.est)}${LIG_EST_ORD.filter(e => e !== "diferente_retrato").map(e => opt(e, LIG_EST[e].n, LS.est)).join("")}</select>
       <select id="lgFm" aria-label="Filtrar por módulo">${opt("", "Todos os módulos", LS.mod)}<optgroup label="Módulos da base">${MO.base.map(m => opt(m, m, LS.mod)).join("")}</optgroup>${MO.proc.length ? `<optgroup label="Processo">${MO.proc.map(m => opt(m, m, LS.mod)).join("")}</optgroup>` : ""}<optgroup label="Zonas do painel">${MO.ecra.map(m => opt(m, m, LS.mod)).join("")}</optgroup></select>
       <select id="lgFc" aria-label="Filtrar por camada">${opt("", "Todas as camadas", LS.cam)}${LIG_CAM.map(([k, n]) => opt(k, n, LS.cam)).join("")}</select>
       <button type="button" class="btn sm" id="lgLimpa"${ligFiltrado() ? "" : " hidden"}>Limpar filtros</button>
@@ -4218,12 +4357,11 @@ const AN_TOOLS = [
           agentes: AGS.map(([k, n]) => { const pr = B.propostas_por_agente.find(a => a.agente === k) || {}; return { agente: n, degrau_de_origem: DEGR[B.degraus_de_origem[k] || 0], propostas_agora: pr.total || 0, pedem_decisao: pr.pedem || 0, feito_sozinho: FH.por_agente[k] || 0 }; }),
           obras: B.obras.map(o => ({ negocio: o.numero, qualidade: o.qual, estado: o.estado, pedem_decisao: o.pedem_decisao, so_observam: o.so_observam, feitos_hoje: o.feitos_hoje })), notas_por_tipo: B.notas_por_tipo.map(t => ({ tipo: CG_PL[t.tipo] || t.tipo, n: t.n })) } }); } },
   { name: "operacao", passo: i => `A ler a operação${i.area && i.area !== "tudo" ? " (" + i.area.replace("_", " ") + ")" : ""}…`, feito: () => "Operação lida",
-    description: "Fontes novas, só contagens: notificações por tratar e por ler, emails e avisos ao cliente falhados, portal do cliente, compras e fornecedores, reservas das EC e stock, RH em totais, pós-obra, módulos sem registo.",
-    inputSchema: { type: "object", properties: { area: { type: "string", enum: ["notificacoes", "comunicacoes", "portal", "compras", "inventario", "rh", "pos_obra", "vazios", "tudo"] } } },
+    description: "Fontes novas, só contagens: notificações por tratar e por ler, portal do cliente, compras e fornecedores, reservas das EC e stock, RH em totais, pós-obra, módulos sem registo.",
+    inputSchema: { type: "object", properties: { area: { type: "string", enum: ["notificacoes", "portal", "compras", "inventario", "rh", "pos_obra", "vazios", "tudo"] } } },
     run(i) { if (!XD) return anRes({ fonte: ["Operação"], sem_registo: ["Fontes novas não carregadas"], dados: null });
-      const x = xc(), a = i.area || "tudo", tem = k => a === "tudo" || a === k, d = {}, SR = [], K = { notificacoes: "09", comunicacoes: "09", portal: "04", compras: "06", inventario: "05", rh: "07", pos_obra: "08", vazios: "12" };
+      const x = xc(), a = i.area || "tudo", tem = k => a === "tudo" || a === k, d = {}, SR = [], K = { notificacoes: "09", portal: "04", compras: "06", inventario: "05", rh: "07", pos_obra: "08", vazios: "12" };
       if (tem("notificacoes")) { const N9 = XD.notif.notificacoes; d.notificacoes = { por_tratar: N9.por_tratar, total: N9.total, por_ler: N9.por_ler, urgentes_por_ler: x.urgN, contratos_assinados_pelo_cliente_por_ler: x.ctLer, propostas_aceites_por_ler: x.prLer, por_tipo: x.nt.map(t => ({ tipo: NTN[t.tipo] || t.tipo, prioridade: (PRI[t.prioridade] || [t.prioridade])[0], total: t.n, por_ler: t.por_ler })) }; }
-      if (tem("comunicacoes")) d.comunicacoes = { emails: x.mailT, emails_falhados: x.mailF, percentagem_falhados: pct(x.mailT ? x.mailF / x.mailT : null, 0), avisos_ao_cliente: x.avT, avisos_falhados: x.avF, agendados_por_enviar: sum(XD.notif.correio_agendado.map(c => c.n)) };
       if (tem("portal")) { const PT = XD.portal, O = PT.aceitacao_otp; d.portal = { contas: sum(PT.contas_portal.map(c => c.n)), com_login: sum(PT.contas_portal.map(c => c.com_login)), documentos_publicados: sum(PT.documentos_publicados.map(c => c.n)), propostas_aceites_por_otp: `${O.propostas_otp} de ${O.propostas_aceites}`, contratos_assinados_por_otp: `${O.contratos_otp} de ${O.contratos_assinados}`, nota: "Ainda não serve como indicador." }; }
       if (tem("compras")) { const CP = XD.compras; d.compras = { comprado_sem_demo: eur(x.fornV), pos_sem_demo: x.fornPos, por_receber: { pos: CP.por_receber.pos, valor: eur(CP.por_receber.valor), sem_data_prevista: CP.por_receber.sem_data_prevista }, sla_contrato: CP.sla_contrato, fornecedores: x.forn.map(f => ({ fornecedor: anCli(f.fornecedor), pos: f.pos, valor: eur(f.valor) })), fornecedor_demo_a_parte: { pos: x.demoPos, valor: eur(x.demoV) } }; SR.push("Atrasos de entrega: as POs por receber não têm data prevista"); }
       if (tem("inventario")) { const R = XD.inv.reservas_ec; d.inventario = { cobertura_das_ec: pct(x.cob, 0), ec_com_reservas: R.contratos, ec_com_falta: R.contratos_com_falta, armazens: XD.inv.armazens.map(w => ({ armazem: w.name, linhas: w.linhas_stock, unidades: w.unidades })), transferencias: XD.inv.transferencias }; SR.push("Valor do stock: as linhas não têm custo médio", "Ruturas: nenhum produto tem stock mínimo"); }

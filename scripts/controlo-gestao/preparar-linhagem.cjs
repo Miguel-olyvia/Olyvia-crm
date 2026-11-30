@@ -558,6 +558,21 @@ for (const id of NOTAS_DO_RETRATO) {
 }
 for (const n of nos) n.sql_verificacao = null;
 
+// 30/11 (o Rafael): as comunicações falhadas saem do painel — o CEO não controla isso e já existe Definições › Falhas de envio.
+// Saem os dois indicadores da Operação e o cálculo deles, com as suas ligações; as fontes (email_logs, avisos ao cliente) ficam.
+{
+  const FORA = ["i.op.emails", "i.op.avisos", "d.xc.mail"];
+  for (const id of FORA) if (!nos.some((n) => n.id === id)) throw new Error("linhagem: nó a retirar não existe: " + id);
+  for (let i = arestas.length - 1; i >= 0; i--) if (FORA.includes(arestas[i][0]) || FORA.includes(arestas[i][1])) arestas.splice(i, 1);
+  for (const id of FORA) nos.splice(nos.findIndex((n) => n.id === id), 1);
+  const ent = new Map(nos.map((n) => [n.id, []]));
+  arestas.forEach((a) => ent.get(a[1]).push(a[0]));
+  const cam = new Map(nos.map((n) => [n.id, n.camada]));
+  const chega = (id) => { const vis = new Set([id]), p = [id]; while (p.length) { const x = p.pop(); if (cam.get(x) === "fonte") return true; for (const y of ent.get(x)) if (!vis.has(y)) { vis.add(y); p.push(y); } } return false; };
+  const orf = nos.filter((n) => n.camada === "indicador" && !chega(n.id));
+  if (orf.length) throw new Error("linhagem: indicadores sem fonte depois de retirar as comunicações: " + orf.map((n) => n.id).join(", "));
+}
+
 // 30/11 (nomes para o CEO): registos, leituras, cálculos e automações passam a ter nome e explicação em português de gestão
 // (nomes-ceo.json). O nome e a descrição técnicos ficam em «tecnico» / «tecnico_desc», na parte «Para técnicos» da ficha.
 {

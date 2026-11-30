@@ -5,10 +5,10 @@ import type { AtributoDef, AtributoProduto, DimensaoMedida } from "../v2/catalog
 import { classesDosAtributos, daAspeto, ehAcabamento, ehAtributoDeTextura, hexDoAcabamentoGeral, opcaoEscolhida, ordemUnica } from "./acabamentoCor3d";
 import { alturaDeSanitaDeChao, modeloDoProduto, temModeloGenerico, temModeloHtml, type NoCat, type ProdutoModelo3D, type TipoMockup } from "./catalogo3d";
 import { eixosPorOmissao, validarEixos, type Eixos } from "./eixosMedida";
-import { DIRECAO_VISTA } from "./cotasPeca";
 import type { ZonasDoProduto } from "./zonasGlb";
 import type { TexturaModelo } from "./texturaProduto";
 import { espacoVazio, paredesDoContorno, PE_DIREITO_OMISSAO, type Espaco, type PecaProduto } from "./modelo";
+import { enquadrarCaixa, FOV_PREVIA_GRAUS, perfilDaPrevia, type CaixaContexto, type CaixaM, type PerfilVista, type V3, type VistaDaCaixa } from "./vistaPrevia";
 
 /** As dimensões do modelo que a medida diz, em cm; o que não diz fica de fora (vem do nome ou das omissões do tipo). */
 export interface MedidasParciais { larguraCm?: number; profundidadeCm?: number; alturaCm?: number }
@@ -16,7 +16,7 @@ export interface MedidasParciais { larguraCm?: number; profundidadeCm?: number; 
 export interface MedidaCm { largura?: number; comprimento?: number; espessura?: number; altura?: number }
 
 /** De 5 a 400 cm, os mesmos limites das medidas lidas do nome (dimensoesDoNome): fora disto não é a medida de um produto de catálogo (é um engano de unidade), não se desenha,
- *  e a câmara (que se afasta até 12 m) enquadra sempre a peça. */
+ *  e a câmara (enquadrada pela caixa real e pelo aspeto do ecrã, vistaPrevia.ts) enquadra sempre a peça. */
 const MIN_CM = 5, MAX_CM = 400;
 const ARREDONDAR = (cm: number) => Math.round(cm * 10) / 10;
 
@@ -173,36 +173,49 @@ export function estadoDoModelo(m: ProdutoModelo3D): EstadoPrevia {
   return m.tipo === "caixa" ? "caixa" : "aproximado";
 }
 
-type V3 = [number, number, number];
-/** `distMin` e `distMax`: até onde o zoom aproxima e afasta a câmara do alvo (m), à medida da peça. */
-export interface CenaProduto { espaco: Espaco; modelos: Record<string, ProdutoModelo3D>; camara: { chave: string; pos: V3; alvo: V3; distMin: number; distMax: number } }
+/** `distMin` e `distMax`: até onde o zoom aproxima e afasta a câmara do alvo (m), à medida da peça; `fov`: o da ficha (vistaPrevia.ts); `vista`: a caixa e os ângulos com que o Visualizador3D refaz a câmara
+ *  para o aspeto real do canvas (aqui o enquadramento assume o aspeto 1). `contexto`: o cenário em volta (a bancada), vazio se o perfil não tem apoio. */
+export interface CenaProduto { espaco: Espaco; modelos: Record<string, ProdutoModelo3D>; camara: { chave: string; pos: V3; alvo: V3; distMin: number; distMax: number; fov: number; vista: VistaDaCaixa }; contexto: CaixaContexto[] }
 
-const FOLGA_M = 1, LADO_MIN_M = 1.5, FOLGA_PE_DIREITO_M = 0.3, DIST_MIN_M = 1, DIST_MAX_M = 12;
-/** O zoom: não entra no objecto (um pouco mais do que o raio da caixa da peça, e nunca a menos de 25 cm) e afasta-se, no máximo, 3 vezes a distância de partida. */
-const FOLGA_RAIO = 1.1, ZOOM_MIN_M = 0.25, ZOOM_AFASTAR = 3;
-/** A direcção de onde a câmara olha (a mesma diagonal da vista 3D do visualizador: de frente e de lado, um pouco por cima). */
-const DIRECAO: V3 = DIRECAO_VISTA;
+const FOLGA_M = 1, LADO_MIN_M = 1.5, FOLGA_PE_DIREITO_M = 0.3;
+/** A bancada (ou o bloco de louça) é sempre mais larga do que a peça (ao menos 80 cm e a largura da peça mais 70 cm) e mais funda (a do perfil, ou a folga da parede mais a peça mais 5 cm à frente). */
+const LARGURA_APOIO_MIN_M = 0.8, MARGEM_APOIO_M = 0.7, FRENTE_APOIO_M = 0.05;
 
 /**
- * A cena mínima de um produto: uma divisão quadrada (o visualizador precisa de quatro paredes, e as que ficam entre a câmara e a peça escondem-se
- * sozinhas) com a peça ao centro, e uma câmara explícita que enquadra o tamanho dela (uma torneira e um roupeiro ficam do mesmo tamanho no ecrã).
- * A chave da câmara depende só das medidas: escrever o nome não a refaz, mudar as medidas sim.
+ * A cena de um produto: uma divisão com a peça e uma câmara explícita que a enquadra pela vista do perfil do tipo (vistaPrevia.ts): uma torneira de lavatório pousa numa bancada de
+ * 85 cm, encostada à parede de azulejo; a de duche fica na parede, de frente; uma coluna de duche vê-se inteira com o chão. Todas as peças, menos as do perfil genérico, ficam encostadas
+ * à parede do fundo (`folgaParedeM` do perfil): a banheira, a base de duche, a louça, o móvel e as peças de parede não flutuam no meio da divisão. O visualizador precisa de quatro paredes
+ * (as que ficam entre a câmara e a peça escondem-se sozinhas). Sem encosto (o perfil genérico) a divisão é quadrada com a peça ao centro, como sempre. A chave da câmara depende do perfil e das
+ * medidas: escrever o nome não a refaz, mudar o perfil ou as medidas sim.
  */
-export function cenaDoProduto(m: ProdutoModelo3D): CenaProduto {
+export function cenaDoProduto(m: ProdutoModelo3D, perfil: PerfilVista = perfilDaPrevia(m.tipo, [m.nome])): CenaProduto {
   const w = m.dimensoes.larguraCm / 100, p = m.dimensoes.profundidadeCm / 100, a = m.dimensoes.alturaCm / 100;
-  const base = m.montagem === "parede" ? m.alturaOmissao : 0;
-  const lado = Math.max(LADO_MIN_M, Math.max(w, p) + FOLGA_M), centro = lado / 2;
-  const peca: PecaProduto = { id: ID_PREVIA, produtoId: m.produtoId, x: centro, y: centro, rotacao: 0, paredeEncosto: null, largura: w, profundidade: p, montagem: m.montagem, altura: base, espelhada: false, nome: m.nome };
+  const apoio = perfil.apoio;
+  const base = perfil.base === "apoio" && apoio ? apoio.alturaM : m.montagem === "parede" ? m.alturaOmissao : 0;
+  const larguraApoio = apoio ? Math.max(LARGURA_APOIO_MIN_M, w + MARGEM_APOIO_M) : 0;
+  const profundidadeApoio = apoio ? Math.max(apoio.profundidadeM, perfil.folgaParedeM + p + FRENTE_APOIO_M) : 0; // como a largura: nunca mais curta do que a peça
+  // a divisão e o sítio da peça (x, y do plano = x, z do mundo): com encosto, a parede do fundo é y = 0 e a peça fica a `folgaParedeM` dela
+  let largura: number, fundo: number, x: number, y: number;
+  if (perfil.encosto) {
+    largura = Math.max(LADO_MIN_M, Math.max(w, larguraApoio) + FOLGA_M);
+    fundo = Math.max(LADO_MIN_M, perfil.folgaParedeM + Math.max(p, profundidadeApoio) + FOLGA_M);
+    x = largura / 2; y = perfil.folgaParedeM + p / 2;
+  } else {
+    largura = fundo = Math.max(LADO_MIN_M, Math.max(w, p) + FOLGA_M);
+    x = y = largura / 2;
+  }
+  const peca: PecaProduto = { id: ID_PREVIA, produtoId: m.produtoId, x, y, rotacao: 0, paredeEncosto: null, largura: w, profundidade: p, montagem: m.montagem, altura: base, espelhada: false, nome: m.nome };
   const vazio = espacoVazio("outro", m.nome || "Produto");
   const espaco: Espaco = {
     ...vazio, peDireito: Math.max(PE_DIREITO_OMISSAO, base + a + FOLGA_PE_DIREITO_M),
-    paredes: paredesDoContorno([{ x: 0, y: 0 }, { x: lado, y: 0 }, { x: lado, y: lado }, { x: 0, y: lado }]), pecas: [peca],
+    paredes: paredesDoContorno([{ x: 0, y: 0 }, { x: largura, y: 0 }, { x: largura, y: fundo }, { x: 0, y: fundo }]), pecas: [peca],
+    revestimentos: { ...vazio.revestimentos, parede: perfil.parede },
   };
-  const alvo: V3 = [centro, base + a / 2, centro];
-  const dist = Math.min(DIST_MAX_M, Math.max(DIST_MIN_M, Math.max(w, p, a) * 2.4 + 0.5));
-  const norma = Math.hypot(...DIRECAO), k = dist / norma;
-  const pos: V3 = [alvo[0] + DIRECAO[0] * k, alvo[1] + DIRECAO[1] * k, alvo[2] + DIRECAO[2] * k];
-  const chave = [w, p, a, base].map((v) => Math.round(v * 100)).join("x");
-  const distMin = Math.min(dist, Math.max(ZOOM_MIN_M, (Math.hypot(w, p, a) / 2) * FOLGA_RAIO));
-  return { espaco, modelos: { [m.produtoId]: m }, camara: { chave, pos, alvo, distMin, distMax: dist * ZOOM_AFASTAR } };
+  const contexto: CaixaContexto[] = apoio ? [{ centro: [x, apoio.alturaM / 2, profundidadeApoio / 2], tamanho: [larguraApoio, apoio.alturaM, profundidadeApoio], cor: apoio.cor }] : [];
+  // a caixa que a câmara enquadra: a da peça, ou (coluna de duche, resguardo) a da peça até ao chão
+  const topo = base + a;
+  const caixa: CaixaM = perfil.caixa === "peca_e_chao" ? { centro: [x, topo / 2, y], meia: [w / 2, topo / 2, p / 2] } : { centro: [x, base + a / 2, y], meia: [w / 2, a / 2, p / 2] };
+  const e = enquadrarCaixa(caixa, perfil, { fovGraus: FOV_PREVIA_GRAUS });
+  const chave = `${perfil.id}|${[w, p, a, base].map((v) => Math.round(v * 100)).join("x")}`;
+  return { espaco, modelos: { [m.produtoId]: m }, camara: { chave, pos: e.pos, alvo: e.alvo, distMin: e.distMin, distMax: e.distMax, fov: FOV_PREVIA_GRAUS, vista: { caixa, azimuteGraus: perfil.azimuteGraus, elevacaoGraus: perfil.elevacaoGraus } }, contexto };
 }

@@ -404,7 +404,7 @@ function NovoAtributo({ aGravar, erro, aspetoDisponivel, onCriar, onCancelar }: 
             <input type="checkbox" checked={temAspeto} onChange={(e) => setTemAspeto(e.target.checked)} className="h-5 w-5 accent-primary" />
             Tem aspeto (metal e superfície)
           </label>
-          <span className="pl-7 text-sm text-muted-foreground">Cada opção diz se é de metal e a superfície por omissão (polida, acetinada, mate). Pode ligar e desligar depois, no próprio atributo.</span>
+          <span className="pl-7 text-sm text-muted-foreground">Cada opção diz se é de metal e a superfície por omissão (polida, acetinada, escovada, mate). Pode ligar e desligar depois, no próprio atributo.</span>
         </div>
       )}
       {erro && <p className="text-[15px] text-red-700 dark:text-red-400" role="alert">{erro}</p>}
@@ -509,7 +509,7 @@ function Atributo({ a, podeEditar, aberta, onAlternar, aGravar, aberto, msg, pen
                   <input type="checkbox" checked={a.temAspeto} aria-disabled={aGravar} onChange={(e) => { if (!aGravar) onAspeto(a, e.target.checked); }} className="h-5 w-5 accent-primary" />
                   Tem aspeto (metal e superfície)
                 </label>
-                <span className="pl-7 text-sm text-muted-foreground">Cada opção diz se é de metal e a superfície por omissão (polida, acetinada, mate). Desligar não apaga o que já está escrito.</span>
+                <span className="pl-7 text-sm text-muted-foreground">Cada opção diz se é de metal e a superfície por omissão (polida, acetinada, escovada, mate). Desligar não apaga o que já está escrito.</span>
               </div>
             )}
             {a.opcoes.length > 0 ? (

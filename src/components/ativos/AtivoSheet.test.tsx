@@ -19,6 +19,10 @@ vi.mock("@/hooks/ativos/useAtivosOpcoes", () => ({
   useAtivosOpcoes: (ligado: boolean) => { m.opcoesLigadas(ligado); return { opcoes: m.opcoes, erro: m.erroOpcoes, aCarregar: false }; },
 }));
 
+vi.mock("@/hooks/ativos/usePatrimonioOpcoes", () => ({ usePatrimonioOpcoes: () => ({ opcoes: null, aCarregar: false, falhou: false }) }));
+// Ao editar uma máquina de serviço o horímetro mostra a última leitura das requisições (só leitura): aqui não há nenhuma.
+vi.mock("@/hooks/ativos/useRequisicoesMaquina", () => ({ useRequisicoesMaquina: () => ({ requisicoes: [], aCarregar: false, indisponivel: false, truncado: false }) }));
+
 import { AtivoSheet } from "./AtivoSheet";
 
 const OPCOES: OpcoesAtivo = {
@@ -93,13 +97,13 @@ describe("AtivoSheet: poucos passos, o essencial primeiro", () => {
 
   it("os campos avançados ficam recolhidos até se pedir (e cada campo essencial tem uma ajuda curta)", () => {
     abrir("estrutura");
-    for (const avancado of [/Código/, /Número de série/, /Valor residual/, /Manutenção por ano/, /Localização/, /Notas/]) expect(screen.queryByLabelText(avancado)).not.toBeInTheDocument();
+    for (const avancado of [/^Código$/, /Número de série/, /Valor residual/, /Manutenção por ano/, /Localização/, /Notas/]) expect(screen.queryByLabelText(avancado)).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: /Centro de custo/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Mais detalhes/ })).toHaveAttribute("aria-expanded", "false");
     expect(screen.getByText("Quanto custou.")).toBeInTheDocument();
     maisDetalhes();
     expect(screen.getByRole("button", { name: /Mais detalhes/ })).toHaveAttribute("aria-expanded", "true");
-    for (const avancado of [/Código/, /Número de série/, /Valor residual/, /Manutenção por ano/, /Localização/, /Notas/]) expect(screen.getByLabelText(avancado)).toBeInTheDocument();
+    for (const avancado of [/^Código$/, /Número de série/, /Valor residual/, /Manutenção por ano/, /Localização/, /Notas/]) expect(screen.getByLabelText(avancado)).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: /Centro de custo/ })).toBeInTheDocument();
   });
 
@@ -388,7 +392,7 @@ describe("AtivoSheet: o que se envia à base", () => {
     maisDetalhes();
     escrever(/Valor residual/, "100");
     escrever(/Manutenção por ano/, "50");
-    escrever(/Código/, " B-02 ");
+    escrever(/^Código$/, " B-02 ");
     escolher(/Centro de custo/, "Obras");
     guardar();
     await waitFor(() => expect(m.criar).toHaveBeenCalledTimes(1));
@@ -478,7 +482,7 @@ describe("AtivoSheet: os erros da base, traduzidos", () => {
   }
 
   it.each([
-    ["ATV12", "Já existe um ativo com este código.", /Código/],
+    ["ATV12", "Já existe um ativo com este código.", /^Código$/],
     ["ATV09", "O valor residual não pode ser maior do que o valor de compra.", /Valor residual/],
   ])("%s aparece junto do campo (a secção avançada abre-se), em português", async (codigo, texto, rotulo) => {
     m.criar.mockResolvedValue({ ok: false, codigo, mensagem: texto });

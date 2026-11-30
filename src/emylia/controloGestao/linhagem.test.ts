@@ -43,7 +43,7 @@ describe("linhagem da app", () => {
   });
 
   it("o CEO lê nomes claros: nenhum nome tem tabelas, funções ou campos técnicos", () => {
-    const tecnico = /cg_ler_|→|\w_\w|\(\)|\[\]|\bsB\b|\bfn_/;
+    const tecnico = /cg_ler_|→|\w_\w|\(\)|\[\]|\bsB\b|\bfn_|^Ferramenta /;
     expect(nos.filter((n) => tecnico.test(String(n.nome))).map((n) => `${n.id}: ${n.nome}`)).toEqual([]);
   });
 

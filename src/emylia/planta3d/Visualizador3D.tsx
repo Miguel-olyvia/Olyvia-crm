@@ -31,6 +31,7 @@ import { aplicarAparenciaDasZonas, aplicarRealceDasZonas, criarMateriaisDeZona, 
 import { useTexturasPorUrl } from "./useTexturasPorUrl";
 import { criarAmbienteMetal, type AmbienteMetal } from "./ambienteMetal";
 import { precisaAmbienteDeMetal, resolverIluminacao, type Iluminacao } from "./iluminacaoFiel";
+import { aspetoDoCanvas, camaraParaAspeto, type CaixaContexto, type VistaDaCaixa } from "./vistaPrevia";
 
 export type Vista3D = "cima" | "3d" | "pessoa";
 export interface Visualizador3DProps {
@@ -45,7 +46,9 @@ export interface Visualizador3DProps {
   selecionada: string | null;
   onSelecionar: (id: string | null) => void;
   /** Uma câmara pedida (metros, no mundo): as vistas da bancada (perspetiva ¾, perfil, frente, traseira, de cima, detalhe da bica). Muda ao mudar a chave. */
-  camara?: { chave: string; pos: V3; alvo: V3; /** até onde o zoom aproxima e afasta a câmara do alvo (m); sem eles, 0,2 m e o tamanho da divisão */ distMin?: number; distMax?: number } | null;
+  camara?: { chave: string; pos: V3; alvo: V3; /** até onde o zoom aproxima e afasta a câmara do alvo (m); sem eles, 0,2 m e o tamanho da divisão */ distMin?: number; distMax?: number; /** o campo de visão vertical (graus); sem ele, 35 */ fov?: number; /** 30/11: a caixa e os ângulos da vista (vistaPrevia.ts): com eles a câmara refaz-se para o aspeto REAL do canvas; sem eles fica como vem */ vista?: VistaDaCaixa } | null;
+  /** 30/11 (a pré-visualização de um produto): o cenário em volta da peça (a bancada, o bloco de louça), caixas mates que recebem a sombra da peça, não fazem sombra e não respondem a cliques. Sem isto, nada muda. */
+  contexto?: readonly CaixaContexto[] | null;
   /** Mover a peça escolhida arrastando-a no 3D (as regras e a gravação vêm da planta). Sem isto, só se escolhe. */
   mover?: Mover3D;
   /** 23/11 (o Estúdio da obra): as peças ainda por fazer, desenhadas transparentes. */
@@ -1159,7 +1162,7 @@ function AmostraRevestimento({ r }: { r: RevestimentoVisual }) {
 }
 
 /* ------------------------------------------------------------------ câmaras */
-function Camaras({ vista, espaco, camara, contido = false }: { vista: Vista3D; espaco: Espaco; camara?: Visualizador3DProps["camara"]; contido?: boolean }) {
+export function Camaras({ vista, espaco, camara, contido = false }: { vista: Vista3D; espaco: Espaco; camara?: Visualizador3DProps["camara"]; contido?: boolean }) {
   const { size } = useThree();
   const caixa = useMemo(() => {
     const xs = espaco.paredes.map((p) => p.a.x), ys = espaco.paredes.map((p) => p.a.y);
@@ -1167,6 +1170,9 @@ function Camaras({ vista, espaco, camara, contido = false }: { vista: Vista3D; e
     return { cx: (x0 + x1) / 2, cz: (y0 + y1) / 2, maior: Math.max(x1 - x0, y1 - y0, 1) };
   }, [espaco.paredes]);
   const { cx, cz, maior } = caixa, pe = espaco.peDireito;
+  // 30/11: a câmara pedida com vista refaz-se para o aspeto do canvas (a ficha é larga: peças largas ficavam pequenas com o aspeto 1); em passos de 0,05, para o redimensionar não a refazer a cada pixel
+  const aspeto = aspetoDoCanvas(size.width, size.height);
+  const pedida = useMemo(() => (camara ? camaraParaAspeto(camara, aspeto) : null), [camara, aspeto]);
   if (vista === "cima") {
     const zoom = Math.min(size.width, size.height) / (maior * 1.3);
     return (
@@ -1184,12 +1190,13 @@ function Camaras({ vista, espaco, camara, contido = false }: { vista: Vista3D; e
       </>
     );
   }
-  if (camara) {
-    // uma vista pedida (as da bancada, como no catálogo 3D): a câmara e o alvo exactos, e roda-se à volta do alvo
+  if (pedida) {
+    // uma vista pedida (as da bancada, como no catálogo 3D): a câmara e o alvo exactos, e roda-se à volta do alvo; com `vista`, a chave leva o aspeto (outro aspeto, outra câmara)
+    const chave = pedida.vista ? `${pedida.chave}@${aspeto}` : pedida.chave;
     return (
       <>
-        <PerspectiveCamera key={`cam-${camara.chave}`} makeDefault position={camara.pos} fov={35} near={0.02} far={200} />
-        <OrbitControls key={`oc-${camara.chave}`} makeDefault target={camara.alvo} maxPolarAngle={Math.PI / 2.02} minDistance={camara.distMin ?? 0.2} maxDistance={Math.min(camara.distMax ?? Infinity, maior * 4 + 6)} enablePan={!contido} />
+        <PerspectiveCamera key={`cam-${chave}`} makeDefault position={pedida.pos} fov={pedida.fov ?? 35} near={0.02} far={200} />
+        <OrbitControls key={`oc-${chave}`} makeDefault target={pedida.alvo} maxPolarAngle={Math.PI / 2.02} minDistance={pedida.distMin ?? 0.2} maxDistance={Math.min(pedida.distMax ?? Infinity, maior * 4 + 6)} enablePan={!contido} />
       </>
     );
   }
@@ -1210,6 +1217,19 @@ function SombraDeContacto({ espaco }: { espaco: Espaco }) {
     return { cx: (x0 + x1) / 2, cz: (y0 + y1) / 2, w: x1 - x0, d: y1 - y0 };
   }, [espaco.paredes]);
   return <ContactShadows position={[cx, 0.002, cz]} scale={[w, d]} resolution={512} opacity={0.7} blur={2} far={1} color="#2a2c2b" />;
+}
+
+/** O cenário em volta da peça (a bancada, o bloco de louça): uma caixa mate por item, que só recebe sombra e não responde a cliques nem às zonas. */
+export function CaixasDeContexto({ caixas }: { caixas: readonly CaixaContexto[] }) {
+  const materiais = useMemo(() => caixas.map((c) => new THREE.MeshLambertMaterial({ color: c.cor })), [caixas]);
+  useEffect(() => () => { for (const m of materiais) m.dispose(); }, [materiais]);
+  return (
+    <>
+      {caixas.map((c, i) => (
+        <mesh key={i} position={c.centro} material={materiais[i]} receiveShadow castShadow={false} raycast={SEM_RAIO} userData={AUXILIAR}><boxGeometry args={c.tamanho} /></mesh>
+      ))}
+    </>
+  );
 }
 
 /** A luz de estúdio do HTML: céu quente e chão esverdeado, luz principal com sombras suaves e uma de enchimento fria, apontadas ao centro do espaço. */
@@ -1285,7 +1305,7 @@ const PASSO_ZOOM = 0.8;
 const TONE_MAPPING = { aces: THREE.ACESFilmicToneMapping, nenhum: THREE.NoToneMapping } as const;
 
 /** Os comandos do zoom, fora do canvas: aproximar e afastar mexem na distância ao alvo (dentro dos limites do OrbitControls), repor volta à vista de partida. */
-function ComandosDaVista({ comandos }: { comandos: MutableRefObject<ComandosVista | null> }) {
+export function ComandosDaVista({ comandos }: { comandos: MutableRefObject<ComandosVista | null> }) {
   const controls = useThree((s) => s.controls) as unknown as ControlosOrbita | null, invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
     if (!controls) return;
@@ -1304,7 +1324,7 @@ function ComandosDaVista({ comandos }: { comandos: MutableRefObject<ComandosVist
   return null;
 }
 
-export default function Visualizador3D({ espaco, modelos, vista, teto, etiquetas, descricao, selecionada, onSelecionar, camara, mover, porFazer, rolarPagina = false, zoomRoda = false, comandos, revestimento, cotas = false, zonaRealcada = null, aoClicarZona, aoPassarZona, zonasEscolheveis, iluminacao }: Visualizador3DProps) {
+export default function Visualizador3D({ espaco, modelos, vista, teto, etiquetas, descricao, selecionada, onSelecionar, camara, contexto, mover, porFazer, rolarPagina = false, zoomRoda = false, comandos, revestimento, cotas = false, zonaRealcada = null, aoClicarZona, aoPassarZona, zonasEscolheveis, iluminacao }: Visualizador3DProps) {
   const luz = resolverIluminacao(iluminacao);
   const [arrasto, setArrasto] = useState<Arrasto | null>(null);
   const alvo = useRef<AlvoArrasto>({ grupo: null, camera: null, controls: null });
@@ -1334,6 +1354,7 @@ export default function Visualizador3D({ espaco, modelos, vista, teto, etiquetas
         <Superficies espaco={espaco} teto={teto && vista !== "cima"} />
         {espaco.paredes.map((p, i) => <ParedeCena key={p.id} parede={p} indice={i} espaco={espaco} />)}
         <SombraDeContacto espaco={espaco} />
+        {contexto && contexto.length > 0 && <CaixasDeContexto caixas={contexto} />}
         {revestimento && <AmostraRevestimento r={revestimento} />}
         <AmbienteMetalDosMetais>
           {espaco.pecas.map((p) => { const m = modelos[p.produtoId]; return m ? <Peca key={porFazer?.has(p.id) ? `${p.id}:por-fazer` : p.id} p={p} m={m} etiquetas={etiquetas} selecionada={selecionada === p.id} fantasma={!!porFazer?.has(p.id)} onSel={onSelecionar} mover={mover} arrasto={arrasto} setArrasto={setArrasto} alvo={alvo} cotas={cotas} realce={zonaRealcada} escolha={escolhaDeZona} /> : null; })}

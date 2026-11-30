@@ -10,3 +10,11 @@ export function numeroDoCampo(texto: string): number | null {
   const limpo = comMilhares ? semEspacos.replace(/\./g, "").replace(",", ".") : semEspacos.replace(",", ".");
   return /^-?\d+(\.\d+)?$/.test(limpo) ? Number(limpo) : Number.NaN;
 }
+
+/** Uma data que existe no calendário (AAAA-MM-DD). Vive aqui pelo mesmo motivo de `numeroDoCampo`: `detalhesAtivo.ts` e `prazos.ts` também a usam. */
+export function dataReal(d: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return false;
+  const [a, m, dia] = d.split("-").map(Number);
+  const data = new Date(Date.UTC(a, m - 1, dia));
+  return data.getUTCFullYear() === a && data.getUTCMonth() === m - 1 && data.getUTCDate() === dia;
+}

@@ -18,6 +18,12 @@ export const CODIGOS_ATV = [
   "ATV38", "ATV39", "ATV40", "ATV41", "ATV42", "ATV43", "ATV44", "ATV45", "ATV46", "ATV47", "ATV48", "ATV49", "ATV50", "ATV51", "ATV52", "ATV53", "ATV54",
   // Estado de uso e modalidade (P2): ATV55 modalidade, ATV56 custo zero, ATV57 detalhe desconhecido, ATV58 situação inválida, ATV59 em armazém com atribuição.
   "ATV55", "ATV56", "ATV57", "ATV58", "ATV59",
+  // Campos da ficha, kit e prazos (P3): ATV60 texto, número ou data inválidos, ATV61 fornecedor, ATV62 campo que não serve ao tipo, ATV63 garantia
+  // antes da compra, ATV64 peça do kit que tem de ser um ativo, ATV65 prazo inválido.
+  "ATV60", "ATV61", "ATV62", "ATV63", "ATV64", "ATV65",
+  // Licenças (P4): ATV66 licença não encontrada, ATV67 dados inválidos (o DETAIL diz a chave), ATV68 sem lugares livres, ATV69 o lugar não serve ao modelo,
+  // ATV70 pessoa ou dispositivo inválido ou já com lugar, ATV71 fecho inválido, ATV72 empresa a refaturar fora do grupo, ATV73 cancelar com lugares abertos.
+  "ATV66", "ATV67", "ATV68", "ATV69", "ATV70", "ATV71", "ATV72", "ATV73",
 ] as const;
 export type CodigoAtv = (typeof CODIGOS_ATV)[number];
 
@@ -55,7 +61,9 @@ export function codigoAtv(erro: unknown): CodigoAtv | null {
 /** O campo do formulário a que cada erro se refere (os outros mostram-se no resumo). */
 export type CampoAtivo =
   | "nome" | "tipo" | "modelo" | "data" | "valorCompra" | "residual" | "vida" | "manutencao" | "codigo" | "centroCusto"
-  | "numSerie" | "localizacao" | "notas" | "renda" | "inicioAluguer" | "fimAluguer" | "armazem" | "modalidade";
+  | "numSerie" | "localizacao" | "notas" | "renda" | "inicioAluguer" | "fimAluguer" | "armazem" | "modalidade"
+  // P3: os campos da ficha («modeloFicha» é o modelo comercial; «modelo» é o equipamento do catálogo das máquinas de serviço).
+  | "marcaFicha" | "modeloFicha" | "fornecedor" | "garantia" | "codigoAntigo" | "itNomePc" | "itSistema" | "itRam" | "itDisco" | "horimetro" | "horimetroEm";
 
 const CAMPO_DO_CODIGO: Partial<Record<CodigoAtv, CampoAtivo>> = {
   ATV03: "nome", ATV04: "tipo", ATV05: "modelo", ATV06: "modelo", ATV07: "data", ATV08: "valorCompra",
@@ -64,7 +72,25 @@ const CAMPO_DO_CODIGO: Partial<Record<CodigoAtv, CampoAtivo>> = {
   ATV20: "renda", ATV21: "inicioAluguer", ATV22: "armazem", ATV24: "vida", ATV28: "data",
   // P2: a modalidade; o ATV56 (custo zero) é da renda ou do valor, e o DETAIL da base diz qual (ver `campoDoErro`).
   ATV55: "modalidade",
+  // P3: o fornecedor e a garantia; o ATV60 diz o campo pelo nome da chave no DETAIL (ver `campoDoErro`).
+  ATV61: "fornecedor", ATV63: "garantia",
 };
+
+/** O campo a que um ATV60 se refere, pelo nome da chave (ou pelo IMEI) que a base põe no DETAIL; `null` se não reconhece nenhum. */
+const CAMPO_DO_ATV60: readonly { detalhe: RegExp; campo: CampoAtivo }[] = [
+  { detalhe: /^marca\b/, campo: "marcaFicha" },
+  { detalhe: /^modelo\b/, campo: "modeloFicha" },
+  { detalhe: /^codigo_antigo\b/, campo: "codigoAntigo" },
+  { detalhe: /^it_nome_pc\b/, campo: "itNomePc" },
+  { detalhe: /^it_sistema\b/, campo: "itSistema" },
+  { detalhe: /^it_ram_gb\b/, campo: "itRam" },
+  { detalhe: /^it_disco_gb\b/, campo: "itDisco" },
+  { detalhe: /^horimetro_horas\b/, campo: "horimetro" },
+  { detalhe: /^horimetro_em\b/, campo: "horimetroEm" },
+  { detalhe: /^garantia_ate\b/, campo: "garantia" },
+  { detalhe: /^fornecedor_id\b/, campo: "fornecedor" },
+  { detalhe: /\bIMEI\b/, campo: "numSerie" },
+];
 
 export const campoDoCodigo = (codigo: string | null): CampoAtivo | null => (codigo ? CAMPO_DO_CODIGO[codigo as CodigoAtv] ?? null : null);
 
@@ -94,6 +120,10 @@ function detalheDoErro(erro: unknown): string | null {
 export function campoDoErro(erro: unknown): CampoAtivo | null {
   const codigo = codigoAtv(erro);
   if (codigo === "ATV56") return /renda|comodato/i.test(detalheDoErro(erro) ?? "") ? "renda" : "valorCompra";
+  if (codigo === "ATV60") {
+    const d = detalheDoErro(erro) ?? "";
+    return CAMPO_DO_ATV60.find((c) => c.detalhe.test(d))?.campo ?? null;
+  }
   if (codigo !== "ATV03") return campoDoCodigo(codigo);
   const d = detalheDoErro(erro) ?? "";
   if (/código/i.test(d)) return "codigo";

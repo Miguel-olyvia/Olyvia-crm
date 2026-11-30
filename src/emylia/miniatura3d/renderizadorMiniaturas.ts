@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { ILUMINACOES } from "../planta3d/iluminacaoFiel";
 import { carregarGlb, reterGlb, soltarGlb } from "../planta3d/modelosHtml/glb";
 import { montarModeloProprio, type TexturaCarregada } from "../planta3d/montarModeloProprio";
+import { enquadrarCaixa, FOV_PREVIA_GRAUS, PERFIS, type IdPerfil } from "../planta3d/vistaPrevia";
 import { LADO_TEXTURA_CM, pedirTextura } from "../planta3d/texturaProduto";
 import type { PedidoMiniatura } from "./pedidoMiniatura";
 
@@ -19,7 +20,6 @@ export const INATIVIDADE_MS = 60_000;
 export const TEMPO_PEDIDO_MS = 15_000;
 /** Quanto tempo a foto de uma textura fica retida depois de a última miniatura a usar (ms): linhas seguidas com a mesma foto não a recarregam, como o GLB (LIBERTAR_APOS_MS). */
 export const RETER_TEXTURA_MS = 10_000;
-const FOV = 30, AZIMUTE = (35 * Math.PI) / 180, ELEVACAO = (30 * Math.PI) / 180, MARGEM = 1.15;
 
 /** Porque é que uma miniatura não se desenhou. */
 type Motivo = "glb" | "textura" | "montagem" | "contexto_perdido" | "tempo_limite" | "imagem_vazia" | "outro";
@@ -76,19 +76,18 @@ function criarEstado(): Estado {
   key.position.set(2, 4, 3);
   cena.add(key);
   contagem.contextos += 1;
-  return { renderer, cena, camera: new THREE.PerspectiveCamera(FOV, 1, 0.01, 100) };
+  return { renderer, cena, camera: new THREE.PerspectiveCamera(FOV_PREVIA_GRAUS, 1, 0.01, 100) };
 }
 
-/** Enquadra a caixa na esfera que a envolve, vista a 35° de azimute e 30° de elevação. */
-function enquadrar(camera: THREE.PerspectiveCamera, caixa: THREE.Box3): void {
-  const esfera = caixa.getBoundingSphere(new THREE.Sphere());
-  const raio = Math.max(esfera.radius, 1e-3), distancia = (raio * MARGEM) / Math.sin((FOV * Math.PI) / 360);
-  const dir = new THREE.Vector3(Math.cos(ELEVACAO) * Math.sin(AZIMUTE), Math.sin(ELEVACAO), Math.cos(ELEVACAO) * Math.cos(AZIMUTE));
-  camera.position.copy(esfera.center).addScaledVector(dir, distancia);
-  camera.near = Math.max(distancia - raio * 2, distancia / 100);
-  camera.far = distancia + raio * 2;
+/** Enquadra a caixa da peça pela vista do perfil do pedido (a genérica sem ele), com a mesma conta, o mesmo fov e a mesma margem da ficha (enquadrarCaixa); a imagem é quadrada (aspeto 1). */
+function enquadrar(camera: THREE.PerspectiveCamera, caixa: THREE.Box3, vista: IdPerfil | undefined): void {
+  const centro = caixa.getCenter(new THREE.Vector3()), tamanho = caixa.getSize(new THREE.Vector3());
+  const e = enquadrarCaixa({ centro: [centro.x, centro.y, centro.z], meia: [tamanho.x / 2, tamanho.y / 2, tamanho.z / 2] }, PERFIS[vista ?? "generico"], { fovGraus: FOV_PREVIA_GRAUS, aspeto: 1 });
+  camera.position.set(e.pos[0], e.pos[1], e.pos[2]);
+  camera.near = e.near;
+  camera.far = e.far;
   camera.updateProjectionMatrix();
-  camera.lookAt(esfera.center);
+  camera.lookAt(e.alvo[0], e.alvo[1], e.alvo[2]);
 }
 
 function medir(inicio: number, fim: number): void {
@@ -176,7 +175,7 @@ async function desenhar(p: PedidoMiniatura, v: Passagem): Promise<string | null>
     const e = estado;
     e.cena.add(m.grupo);
     m.grupo.updateMatrixWorld(true);
-    enquadrar(e.camera, new THREE.Box3().setFromObject(m.grupo));
+    enquadrar(e.camera, new THREE.Box3().setFromObject(m.grupo), p.vista);
     const inicio = performance.now();
     e.renderer.render(e.cena, e.camera);
     if (contextoPerdido(e.renderer)) { libertarRenderer(); throw new FalhaMiniatura("contexto_perdido"); } // perdeu-se a meio: o que saiu é vazio

@@ -179,7 +179,7 @@ export type SaudeCG = Record<string, { n: number; total?: number | null; exemplo
 
 /** O que cada verificação mede (o texto que acompanha os números). */
 const SAUDE_TXT: Record<string, string> = {
-  "t.client_contracts.signature_method": "contratos assinados sem método de assinatura",
+  "t.client_contracts.signature_method": "contratos assinados sem forma de assinatura nem prova da assinatura",
   "t.faturas.numero": "faturas fora da série real (FT/FR/FS/NC aaaa/…)",
   "t.faturas.base_mao_obra": "faturas com base de mão de obra a 0",
   "t.ops_obra.iniciada_em": "obras «planeada» já com data de início",
@@ -191,6 +191,11 @@ const SAUDE_TXT: Record<string, string> = {
   "i.com.custo": "comerciais sem retribuição em vigor",
   "i.cm.taxa_aceitacao": "orçamentos aceites no mesmo dia em que foram enviados (importados já aceites)",
   "i.op.vazios": "módulos da app sem registos nesta organização",
+};
+/** Avisos (estado «suspeito», não incoerência): o registo existe mas um campo não foi gravado pelo módulo. */
+const SAUDE_AVISO: Record<string, string> = {
+  "t.client_contracts.signature_method":
+    "contratos assinados sem a forma de assinatura gravada. A assinatura existe (o portal guarda a prova do código por SMS), mas não preenche este campo; o ecrã do negócio pode não mostrar quem assinou e como",
 };
 /** Nós da linhagem que dependem da mesma verificação. */
 const SAUDE_ALIAS: Record<string, string> = { "i.dec.custo_comerciais": "i.com.custo", "i.obr.horas_reg": "t.ops_obra.plano.exec" };
@@ -205,8 +210,13 @@ export function aplicarSaude(lig: LinhagemCG, saude: SaudeCG | null | undefined)
     const problema = no.estado && no.estado !== "ok" ? no.estado : k.startsWith("i.") ? "suspeito" : "incoerencia_bd";
     const ex = (v.exemplos || []).slice(0, 5).join(", ");
     const de = v.total != null ? ` de ${v.total}` : "";
+    const aviso = typeof v.aviso === "number" && SAUDE_AVISO[k] ? v.aviso : 0;
+    if (v.n === 0 && aviso > 0) {
+      const exA = (Array.isArray(v.exemplos_aviso) ? v.exemplos_aviso : []).slice(0, 5).join(", ");
+      return { ...no, estado: "suspeito", nota: `Em direto: ${aviso}${de} ${SAUDE_AVISO[k]}${exA ? ` (ex.: ${exA})` : ""}. Reportado ao módulo; o painel não corrige.` };
+    }
     const nota = v.n > 0
-      ? `Em direto: ${v.n}${de} ${SAUDE_TXT[k] || ""}${ex ? ` (ex.: ${ex})` : ""}. Reportado ao módulo; o painel não corrige.`
+      ? `Em direto: ${v.n}${de} ${SAUDE_TXT[k] || ""}${ex ? ` (ex.: ${ex})` : ""}${aviso ? `; e mais ${aviso} sem a forma gravada mas com a prova da assinatura` : ""}. Reportado ao módulo; o painel não corrige.`
       : `Em direto: nenhum caso${de ? ` (${v.total} verificados)` : ""} — ${SAUDE_TXT[k] || "verificação"}.`;
     return { ...no, estado: v.n > 0 ? problema : "ok", nota };
   });

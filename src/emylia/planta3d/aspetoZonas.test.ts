@@ -32,7 +32,7 @@ describe("materialDaSuperficie: o que a superfície faz ao material (constantes 
     expect(r.mate).toBeGreaterThanOrEqual(0.5); expect(r.mate).toBeLessThanOrEqual(0.6);
   });
   it("REGRESSÃO: a rugosidade dos não metais não mudou (0,15, 0,4 e 0,8)", () => {
-    expect(ROUGHNESS).toEqual({ polida: 0.15, acetinada: 0.4, mate: 0.8 });
+    expect(ROUGHNESS).toMatchObject({ polida: 0.15, acetinada: 0.4, mate: 0.8 }); // 30/11: a «escovada» acrescentou-se sem mexer nestas três (superficieEscovada.test.ts)
     expect(materialDaSuperficie("polida", false)).toEqual({ roughness: 0.15 });
     expect(materialDaSuperficie("mate", false)).toEqual({ roughness: 0.8 });
   });

@@ -67,6 +67,14 @@ describe("menu lateral: Ativos", { timeout: 30_000 }, () => {
     expect(screen.getByTestId("endereco").textContent).toBe("/ativos");
   });
 
+  it("só com ativos.licencas.view (quem gere licenças e não vê os ativos) o ícone também aparece e abre /ativos", async () => {
+    await montar(["ativos.licencas.view"]);
+    const b = iconeAtivos();
+    expect(b).toBeInTheDocument();
+    act(() => { fireEvent.click(b!); });
+    expect(screen.getByTestId("endereco").textContent).toBe("/ativos");
+  });
+
   it("estando em /ativos o ícone fica aceso", async () => {
     await montar(["ativos.view"], "/ativos");
     expect(iconeAtivos()!.className).toContain("bg-primary");
