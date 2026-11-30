@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template f8798a29aada — não editar à mão.
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 08c8246b9ea8 — não editar à mão.
  * O código abaixo é o da maquete aprovada do Controlo de Gestão, sem alterações de lógica (ver TROCAS no script).
  * O Analista usa opts.claude (analista/motorApp.ts: Gemini pela Edge Function controlo-gestao-ai); sem ele fica escondido. */
 /* eslint-disable */
@@ -642,7 +642,7 @@ const SUBS = {
   obras: "Plano das obras (fases e tarefas), horas previstas contra registadas e quem está atribuído.",
   pessoas: "€/h por pessoa e por ofício, como no Catálogo. Os salários não aparecem aqui.",
   equipamentos: "€/h de cada equipamento do Catálogo e onde está guardado.",
-  estrutura: "Custos fixos mensais e a taxa por hora que entra em cada linha de serviço.",
+  estrutura: "Os custos fixos mensais e quanto deles entra em cada hora de serviço vendida.",
   faturacao: "Do contratado ao recebido: faturas emitidas e pagamentos validados pelo Financeiro."
 };
 
@@ -1250,23 +1250,23 @@ function vEstrut() {
   const T = M.T, cobre = T.horas * M.taxa, tc = trabCart();
   return `<div class="anim">
   <div class="kpis">
-    <a class="kpi hero" href="#/estrutura" style="text-decoration:none"><div class="l">Taxa de estrutura</div><div class="v">${eh(M.taxa)}${!isBase() ? `<span class="delta">hoje ${eh(M.taxa0)}</span>` : ""}</div><div class="h">${eur(tot)} por mês ÷ ${num(M.horasMes)} h produtivas/mês</div></a>
-    <div class="kpi"><div class="l">Custo mensal</div><div class="v">${eur(tot)}</div><div class="h">${L.length} linhas ativas · ${eur(tot * 12)}/ano</div></div>
-    <div class="kpi" data-go="set:cat-est" role="button" tabindex="0"><div class="l">Na carteira (fixado na proposta)</div><div class="v">${eur(T.orc_est)}</div><div class="h">${num(T.horas)} h × taxa fixada</div></div>
-    <div class="kpi"><div class="l">Meses de estrutura cobertos</div><div class="v">${num(T.orc_est / D.est.total, 1)}</div><div class="h">estrutura da carteira ÷ custo mensal</div></div>
+    <a class="kpi hero" href="#/estrutura" style="text-decoration:none"><div class="l">Custo fixo por hora</div><div class="v">${eh(M.taxa)}${!isBase() ? `<span class="delta">hoje ${eh(M.taxa0)}</span>` : ""}</div><div class="h">${eur(tot)} de custos fixos por mês ÷ ${num(M.horasMes)} horas produtivas</div></a>
+    <div class="kpi"><div class="l">Custo mensal</div><div class="v">${eur(tot)}</div><div class="h">${pl(L.length, "custo fixo", "custos fixos")} · ${eur(tot * 12)} por ano</div></div>
+    <div class="kpi" data-go="set:cat-est" role="button" tabindex="0"><div class="l">Custos fixos já vendidos</div><div class="v">${eur(T.orc_est)}</div><div class="h">incluídos no preço das propostas aceites (${num(T.horas)} h × ${eh(T.horas ? T.orc_est / T.horas : null)})</div></div>
+    <div class="kpi"><div class="l">Meses de custos fixos garantidos</div><div class="v">${num(T.orc_est / D.est.total, 1)}</div><div class="h">o que já foi vendido paga ${num(T.orc_est / D.est.total, 1)} meses de renda, viaturas, seguros…</div></div>
   </div>
   <div class="grid g2">
-    <section class="card"><div class="ch"><div><h2>Custos fixos</h2><p class="d">cat_estrutura · ${S.est ? `simulado ${sgn(S.est, v => v + " %")}` : "valores da BD"}</p></div></div>
+    <section class="card"><div class="ch"><div><h2>Custos fixos</h2><p class="d">Os custos fixos mensais da empresa (Catálogo)${S.est ? ` · simulado ${sgn(S.est, v => v + " %")}` : ""}</p></div></div>
       <div class="tw"><table><thead><tr><th>Linha</th><th>Categoria</th><th style="min-width:120px"></th><th class="r">Mensal</th><th class="r">Por hora</th></tr></thead><tbody>
       ${L.map(l => { const v = l.mensal * (1 + S.est / 100); return `<tr><td class="tn">${esc(l.nome)}</td><td><span class="b neu">${esc(l.categoria)}</span></td><td><div class="trk thin"><span class="c-est" style="width:${(l.mensal / mx * 100).toFixed(1)}%"></span></div></td><td class="r">${eur(v)}</td><td class="r">${eh(v / M.horasMes)}</td></tr>`; }).join("")}
       </tbody><tfoot><tr><td>Total</td><td></td><td></td><td class="r">${eur(tot)}</td><td class="r">${eh(M.taxa)}</td></tr></tfoot></table></div></section>
-    <section class="card"><div class="ch"><div><h2>Como se faz a taxa</h2><p class="d">taxaEstrutura · igual a quote_line_custos.estrutura_hora</p></div></div>
-      <div class="fx"><span class="t">${eur(tot)}<small>Σ mensal ativo</small></span><span class="o">÷</span><span class="t">${num(M.horasMes)} h<small>horas produtivas / mês</small></span><span class="o">=</span><span class="t res">${eh(M.taxa)}<small>por hora de obra</small></span></div>
-      <p class="ts" style="margin-top:10px">Cada hora vendida num serviço leva ${eh(M.taxa0)} de estrutura (horas × taxa, fixado no envio da proposta).</p>
-      <div class="sec">Custo real da estrutura</div>${none("Sem registo real", "não há imputação de custos fixos reais; usa-se a taxa")}
+    <section class="card"><div class="ch"><div><h2>Como se faz a taxa</h2><p class="d">É o mesmo valor que entra em cada proposta</p></div></div>
+      <div class="fx"><span class="t">${eur(tot)}<small>custos fixos por mês</small></span><span class="o">÷</span><span class="t">${num(M.horasMes)} h<small>horas produtivas / mês</small></span><span class="o">=</span><span class="t res">${eh(M.taxa)}<small>por hora de obra</small></span></div>
+      <p class="ts" style="margin-top:10px">Cada hora vendida num serviço leva ${eh(M.taxa0)} de custos fixos; o valor fica fixado quando a proposta é enviada.</p>
+      <div class="sec">Custos fixos reais</div>${none("Sem registo real", "a app ainda não regista os custos fixos reais; usa-se o custo fixo por hora")}
       <div class="sec">Cobertura</div>
-      <dl class="kv"><dt>Horas vendidas na carteira</dt><dd>${num(T.horas)} h</dd><dt>Horas produtivas / mês (só para a taxa de estrutura)</dt><dd>${num(M.horasMes)} h</dd><dt>Capacidade dos técnicos / mês</dt><dd>${num(tc.cm)} h · ${TEC.length} × ${num(S.horas)} h ÷ 12</dd><dt>Trabalho em carteira</dt><dd>${num(tc.mC, 1)} meses contratados por fazer · + ${num(tc.mA, 1)} meses aceites por assinar</dd><dt>Estrutura recuperada (à taxa ${!isBase() ? "simulada" : "atual"})</dt><dd>${eur(cobre)}</dd></dl>
-      <p class="ts" style="margin-top:8px">As ${num(M.horasMes)} h/mês de cat_parametros.horas_mes servem só para repartir o custo fixo pela taxa de estrutura. O trabalho em carteira usa a capacidade dos técnicos, como no Pulso: horas que faltam fazer ÷ (técnicos × horas produtivas/ano ÷ 12).</p>
+      <dl class="kv"><dt>Horas vendidas na carteira</dt><dd>${num(T.horas)} h</dd><dt>Horas produtivas por mês (só para repartir os custos fixos)</dt><dd>${num(M.horasMes)} h</dd><dt>Capacidade dos técnicos / mês</dt><dd>${num(tc.cm)} h · ${TEC.length} × ${num(S.horas)} h ÷ 12</dd><dt>Trabalho em carteira</dt><dd>${num(tc.mC, 1)} meses contratados por fazer · + ${num(tc.mA, 1)} meses aceites por assinar</dd><dt>Custos fixos já vendidos, ${!isBase() ? "à taxa simulada" : "à taxa de hoje"}</dt><dd>${eur(cobre)}</dd></dl>
+      <p class="ts" style="margin-top:8px">As ${num(M.horasMes)} horas por mês servem só para repartir os custos fixos por hora. O trabalho em carteira usa a capacidade dos técnicos, como no Pulso: horas que faltam fazer ÷ (técnicos × horas produtivas por ano ÷ 12).</p>
     </section>
   </div></div>`;
 }
@@ -1518,7 +1518,7 @@ function simUI() {
   const tecH = sum(TEC.map(p => p.ch)) / TEC.length, tecS = sum(TEC.map(p => M.pCh.get(p.id))) / TEC.length;
   $("#simOut").innerHTML = `<div class="ts">Margem esperada no fim das obras da carteira</div><div class="big">${pct(T.mEac)}</div><div class="ts" style="margin-bottom:6px">${sgn((T.mEac - T.mOrc) * 100, v => num(v, 1) + " pontos percentuais")} vs proposta · ${sgn(-T.dSim, eur)} no trabalho por fazer</div>
     <div class="row"><span>€/h médio dos técnicos</span><b class="n">${eh(tecH)} → ${eh(tecS)}</b></div>
-    <div class="row"><span>Taxa de estrutura</span><b class="n">${eh(M.taxa0)} → ${eh(M.taxa)}</b></div>
+    <div class="row"><span>Custo fixo por hora</span><b class="n">${eh(M.taxa0)} → ${eh(M.taxa)}</b></div>
     <div class="row"><span>Horas por fazer</span><b class="n">${num(T.hRem)} h de ${num(T.horas)} h</b></div>
     <div class="row"><span>Abaixo do mínimo</span><b class="n">${abaixo} negócio${abaixo === 1 ? "" : "s"}</b></div>`;
   const sb = $("#simbar"); sb.classList.toggle("on", !isBase());
