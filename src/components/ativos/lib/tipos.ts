@@ -135,6 +135,10 @@ export interface OpcaoEquipamento {
   nome: string;
   vidaAnos: number | null;
   vidaHoras: number | null;
+  /** O valor de compra do catálogo (`cat_equipamentos.compra`); ao escolher o equipamento, o formulário preenche o valor com ele. */
+  compra?: number | null;
+  /** O valor residual do catálogo; só se lê, o formulário não o preenche. */
+  residual?: number | null;
 }
 
 export interface AtivosLidos {
@@ -288,7 +292,9 @@ export function opcoesDaResposta(dados: unknown): OpcoesAtivo {
   return {
     equipamentos: lista(raiz.equipamentos).flatMap((e) => {
       const id = texto(e.id);
-      return id ? [{ id, nome: texto(e.nome) ?? id, vidaAnos: numeroOuNull(e.vida_anos), vidaHoras: numeroOuNull(e.vida_horas) }] : [];
+      return id
+        ? [{ id, nome: texto(e.nome) ?? id, vidaAnos: numeroOuNull(e.vida_anos), vidaHoras: numeroOuNull(e.vida_horas), compra: numeroOuNull(e.compra), residual: numeroOuNull(e.residual) }]
+        : [];
     }),
     centrosCusto: centrosDe(raiz.centros_custo),
     armazens: lista(raiz.armazens).flatMap((w) => {

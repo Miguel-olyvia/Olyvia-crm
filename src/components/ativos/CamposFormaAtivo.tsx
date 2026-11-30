@@ -79,9 +79,13 @@ interface CompradoProps {
   /** A ajuda da vida de um serviço (diz o que acontece se ficar vazia, conforme o modelo). */
   ajudaVidaServico: string;
   aoTocarVida: () => void;
+  /** O utilizador escreveu no valor (o do catálogo deixa de entrar sozinho). */
+  aoTocarValor?: () => void;
+  /** A ajuda do valor quando veio do catálogo; sem ela, a de sempre. */
+  ajudaValor?: string;
 }
 
-export function CamposComprado({ campos, mudar, erro, equipamentos, ajudaVidaServico, aoTocarVida }: CompradoProps) {
+export function CamposComprado({ campos, mudar, erro, equipamentos, ajudaVidaServico, aoTocarVida, aoTocarValor, ajudaValor }: CompradoProps) {
   const { t } = useTranslation();
   const g = campos.grupo;
   const origens = origensDeVidaDoGrupo(g);
@@ -90,7 +94,7 @@ export function CamposComprado({ campos, mudar, erro, equipamentos, ajudaVidaSer
   const opcoesCatalogo: OpcaoSelect[] = comVida.map((e) => ({ value: e.id, label: `${e.nome} (${t("ativos.campo.modeloAnos", { n: e.vidaAnos ?? 0 })})` }));
   return (
     <div className="space-y-5">
-      <CampoNumero id="ativo-valor" label={t("ativos.campo.valorCompra")} valor={campos.valorCompra} onChange={(v) => mudar({ valorCompra: v })} obrigatorio ajuda={t("ativos.ajuda.valorCompra")} erro={erro("valorCompra")} />
+      <CampoNumero id="ativo-valor" label={t("ativos.campo.valorCompra")} valor={campos.valorCompra} onChange={(v) => { aoTocarValor?.(); mudar({ valorCompra: v }); }} obrigatorio ajuda={ajudaValor ?? t("ativos.ajuda.valorCompra")} erro={erro("valorCompra")} />
       <CampoTexto
         id="ativo-data" label={t("ativos.campo.dataCompra")} tipo="date" valor={campos.dataCompra} onChange={(v) => mudar({ dataCompra: v })} obrigatorio
         min={LIMITES_ATIVO.dataMinima} max={dataMaximaAtivo()} ajuda={t("ativos.ajuda.data")} erro={erro("data")}

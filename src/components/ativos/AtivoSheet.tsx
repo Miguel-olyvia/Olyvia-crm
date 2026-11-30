@@ -140,6 +140,8 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, aoFechar, aoGuardar }: F
   const [avancadoAberto, setAvancadoAberto] = useState(() => edicao && temAvancados(camposIniciais(grupo, ativo)));
   // Só se troca a vida por omissão ao mudar de grupo enquanto ninguém lhe mexeu.
   const [vidaTocada, setVidaTocada] = useState(edicao);
+  // O mesmo para o valor: o do catálogo só entra enquanto ninguém escreveu nele (em edição o ativo já tem o seu).
+  const [valorTocado, setValorTocado] = useState(edicao);
   // Um clique a seguir a outro, antes de a base responder, não envia duas vezes (o estado só muda no render seguinte).
   const ocupado = useRef(false);
   const formulario = useRef<HTMLFormElement>(null);
@@ -159,7 +161,7 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, aoFechar, aoGuardar }: F
   // Em edição o modelo já ligado tem de aparecer na lista mesmo que ela ainda não tenha chegado.
   const listaEquipamentos = [...equipamentos];
   if (ativo?.catEquipamento && !listaEquipamentos.some((o) => o.id === ativo.catEquipamento!.id)) {
-    listaEquipamentos.unshift({ id: ativo.catEquipamento.id, nome: ativo.catEquipamento.nome, vidaAnos: ativo.catEquipamento.vidaAnos, vidaHoras: ativo.catEquipamento.vidaHoras });
+    listaEquipamentos.unshift({ id: ativo.catEquipamento.id, nome: ativo.catEquipamento.nome, vidaAnos: ativo.catEquipamento.vidaAnos, vidaHoras: ativo.catEquipamento.vidaHoras, compra: null, residual: null });
   }
   const opcoesCentro: OpcaoSelect[] = (opcoes?.centrosCusto ?? []).map((c) => ({ value: c.id, label: c.nome }));
   const armazens = armazensEscolhiveis(opcoes, ativo);
@@ -169,8 +171,13 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, aoFechar, aoGuardar }: F
   const semAcessoAoStock = eInstalacoes && opcoes != null && opcoes.podeVerArmazens === false;
   // A ajuda da vida de um serviço diz o que acontece se ficar vazia, conforme o que o modelo escolhido tem (anos, só horas, nada).
   const modelo = escolhido ?? (ativo?.catEquipamento ? { vidaAnos: ativo.catEquipamento.vidaAnos, vidaHoras: ativo.catEquipamento.vidaHoras } : null);
+  // Preenchidos com os do catálogo e ainda por tocar: a ajuda diz de onde vieram (e que se podem mudar).
+  const vidaVeioDoCatalogo = !edicao && !vidaTocada && g === "servico" && escolhido !== null && escolhido.vidaAnos != null && campos.vidaMeses !== "";
+  const valorVeioDoCatalogo = !edicao && !valorTocado && g === "servico" && escolhido !== null && campos.valorCompra !== "";
   const ajudaDaVidaDoModelo = !modelo
     ? t("ativos.campo.vidaAjudaSemModelo")
+    : vidaVeioDoCatalogo
+      ? t("ativos.campo.vidaAjudaDoCatalogo", { n: modelo.vidaAnos ?? 0 })
     : modelo.vidaAnos
       ? t("ativos.campo.vidaAjudaModelo", { n: modelo.vidaAnos })
       : modelo.vidaHoras ? t("ativos.campo.vidaAjudaSoHoras") : t("ativos.campo.vidaAjudaModeloSemVida");
@@ -189,13 +196,21 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, aoFechar, aoGuardar }: F
       // O serviço nunca se aluga: volta a comprado.
       forma: novo === "servico" ? "comprado" : c.forma,
       vidaMeses: vidaTocada ? c.vidaMeses : VIDA_POR_OMISSAO[novo],
+      // Um valor que só veio do catálogo não segue para outro grupo (o equipamento escolhido também se perde).
+      valorCompra: valorTocado ? c.valorCompra : "",
     }));
     setErros({});
   };
   const mudarTipo = (tipo: string) => mudar({ tipo, ...(tipo === "instalacoes" ? {} : { armazemId: "" }) });
   const escolherModelo = (id: string) => {
     const e = equipamentos.find((x) => x.id === id);
-    mudar({ catEquipamentoId: id, ...(e && campos.nome.trim() === "" ? { nome: e.nome } : {}) });
+    // Só no registo de um serviço: o valor e a vida do catálogo preenchem os campos que ninguém tocou (e seguem o modelo se se trocar).
+    const doCatalogo: Partial<CamposAtivo> = {};
+    if (e && g === "servico" && !edicao) {
+      if (!valorTocado) doCatalogo.valorCompra = e.compra && e.compra >= 0.01 ? numeroTexto(e.compra) : "";
+      if (!vidaTocada) doCatalogo.vidaMeses = String(vidaDoCatalogoEmMeses(e.vidaAnos ?? null) ?? "");
+    }
+    mudar({ catEquipamentoId: id, ...(e && campos.nome.trim() === "" ? { nome: e.nome } : {}), ...doCatalogo });
   };
 
   const guardar = async () => {
@@ -343,7 +358,7 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, aoFechar, aoGuardar }: F
                 {g !== "servico" && (edicao ? <FormaFixa forma={campos.forma} /> : <SeletorForma valor={campos.forma} aoMudar={(forma) => mudar({ forma })} />)}
                 {alugado
                   ? <CamposAluguer campos={camposFinais} mudar={mudar} erro={erro} />
-                  : <CamposComprado campos={camposFinais} mudar={mudar} erro={erro} equipamentos={listaEquipamentos} ajudaVidaServico={ajudaDaVidaDoModelo} aoTocarVida={() => setVidaTocada(true)} />}
+                  : <CamposComprado campos={camposFinais} mudar={mudar} erro={erro} equipamentos={listaEquipamentos} ajudaVidaServico={ajudaDaVidaDoModelo} aoTocarVida={() => setVidaTocada(true)} aoTocarValor={() => setValorTocado(true)} ajudaValor={valorVeioDoCatalogo ? t("ativos.campo.valorAjudaDoCatalogo") : undefined} />}
               </section>
 
               <section data-passo="4" className={SECCAO} aria-labelledby="ativo-passo-4">

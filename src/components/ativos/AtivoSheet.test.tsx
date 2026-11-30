@@ -23,9 +23,9 @@ import { AtivoSheet } from "./AtivoSheet";
 
 const OPCOES: OpcoesAtivo = {
   equipamentos: [
-    { id: "c1", nome: "Berbequim", vidaAnos: 5, vidaHoras: null },
-    { id: "c2", nome: "Compressor", vidaAnos: null, vidaHoras: 3000 },
-    { id: "c3", nome: "Andaime", vidaAnos: 10, vidaHoras: null },
+    { id: "c1", nome: "Berbequim", vidaAnos: 5, vidaHoras: null, compra: 300, residual: 30 },
+    { id: "c2", nome: "Compressor", vidaAnos: null, vidaHoras: 3000, compra: 1200.5, residual: null },
+    { id: "c3", nome: "Andaime", vidaAnos: 10, vidaHoras: null, compra: null, residual: null },
   ],
   centrosCusto: [{ id: "cc1", nome: "Obras" }],
   armazens: [{ id: "w1", nome: "Armazém Porto", codigo: "ARM1" }, { id: "w2", nome: "Armazém Faro", codigo: null }],
@@ -154,8 +154,98 @@ describe("AtivoSheet: o passo guiado do equipamento do catálogo (Serviço)", ()
     abrir("servico");
     fireEvent.click(screen.getByRole("radio", { name: /Berbequim/ }));
     expect(screen.getByRole("radio", { name: /Berbequim/ })).toBeChecked();
-    expect(screen.getByText("Vazio: usa a vida do modelo (5 anos).")).toBeInTheDocument();
+    expect(screen.getByText("Veio do catálogo (5 anos). Pode mudar.")).toBeInTheDocument();
     expect(campo(/^Nome/).value).toBe("Berbequim");
+  });
+
+  it("escolher o equipamento preenche o valor de compra e a vida útil (anos x 12) do catálogo", () => {
+    abrir("servico");
+    expect(campo(/Valor de compra/).value).toBe("");
+    expect(campo(/Vida útil/).value).toBe("");
+    fireEvent.click(screen.getByRole("radio", { name: /Berbequim/ }));
+    expect(campo(/Valor de compra/).value).toBe("300");
+    expect(campo(/Vida útil/).value).toBe("60");
+    expect(screen.getByText("Veio do catálogo. Pode mudar.")).toBeInTheDocument();
+  });
+
+  it("o valor do catálogo usa a vírgula e dois decimais, e um modelo só com vida em horas deixa a vida vazia", () => {
+    abrir("servico");
+    fireEvent.click(screen.getByRole("radio", { name: /Compressor/ }));
+    expect(campo(/Valor de compra/).value).toBe("1200,50");
+    expect(campo(/Vida útil/).value).toBe("");
+  });
+
+  it("trocar de equipamento antes de mexer nos campos volta a preencher; um modelo sem valor deixa o valor vazio", async () => {
+    abrir("servico");
+    fireEvent.click(screen.getByRole("radio", { name: /Berbequim/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Andaime/ }));
+    expect(campo(/Valor de compra/).value).toBe("");
+    expect(campo(/Vida útil/).value).toBe("120");
+    fireEvent.click(screen.getByRole("radio", { name: /Compressor/ }));
+    expect(campo(/Valor de compra/).value).toBe("1200,50");
+    expect(campo(/Vida útil/).value).toBe("");
+  });
+
+  it("depois de escrever no valor ou na vida, trocar de equipamento não os sobrescreve", () => {
+    abrir("servico");
+    fireEvent.click(screen.getByRole("radio", { name: /Berbequim/ }));
+    escrever(/Valor de compra/, "250");
+    fireEvent.click(screen.getByRole("radio", { name: /Andaime/ }));
+    expect(campo(/Valor de compra/).value).toBe("250");
+    expect(campo(/Vida útil/).value).toBe("120");
+    escrever(/Vida útil/, "48");
+    fireEvent.click(screen.getByRole("radio", { name: /Berbequim/ }));
+    expect(campo(/Valor de compra/).value).toBe("250");
+    expect(campo(/Vida útil/).value).toBe("48");
+    expect(screen.queryByText(/Veio do catálogo/)).not.toBeInTheDocument();
+  });
+
+  it("o que veio do catálogo segue na gravação: valor e vida do modelo", async () => {
+    abrir("servico");
+    fireEvent.click(screen.getByRole("radio", { name: /Berbequim/ }));
+    guardar();
+    await waitFor(() => expect(m.criar).toHaveBeenCalledTimes(1));
+    expect(m.criar).toHaveBeenCalledWith("servico", expect.objectContaining({ p_cat_equipamento_id: "c1", p_valor_compra: 300, p_vida_meses: 60, p_vida_origem: "manual" }));
+  });
+
+  it("apagar o valor à mão e voltar a escolher o equipamento não o volta a preencher (já foi tocado)", () => {
+    abrir("servico");
+    fireEvent.click(screen.getByRole("radio", { name: /Berbequim/ }));
+    escrever(/Valor de compra/, "");
+    fireEvent.click(screen.getByRole("radio", { name: /Andaime/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Berbequim/ }));
+    expect(campo(/Valor de compra/).value).toBe("");
+  });
+
+  it("um valor escrito à mão sobrevive a mudar de grupo, e a vida volta à habitual do novo grupo se ninguém lhe mexeu", () => {
+    abrir("servico");
+    fireEvent.click(screen.getByRole("radio", { name: /Berbequim/ }));
+    escrever(/Valor de compra/, "250");
+    fireEvent.click(screen.getByRole("radio", { name: /Estrutura/ }));
+    expect(campo(/Valor de compra/).value).toBe("250");
+    expect(campo(/Vida útil/).value).toBe("60");
+  });
+
+  it("um valor de catálogo abaixo de um cêntimo não se preenche (deixaria «0,00» a falhar a validação)", () => {
+    m.opcoes = { ...OPCOES, equipamentos: [{ id: "c9", nome: "Chave", vidaAnos: 2, vidaHoras: null, compra: 0.001, residual: null }] };
+    abrir("servico");
+    fireEvent.click(screen.getByRole("radio", { name: /Chave/ }));
+    expect(campo(/Valor de compra/).value).toBe("");
+    expect(campo(/Vida útil/).value).toBe("24");
+  });
+
+  it("em edição, trocar o equipamento não mexe no valor nem na vida que o ativo já tem", () => {
+    abrir("servico", { ...EXISTENTE, grupo: "servico", tipo: null, catEquipamentoId: "c3", valorCompra: 999, vidaMeses: 24 });
+    fireEvent.click(screen.getByRole("radio", { name: /Berbequim/ }));
+    expect(campo(/Valor de compra/).value).toBe("999");
+    expect(campo(/Vida útil/).value).toBe("24");
+  });
+
+  it("mudar para outro grupo limpa o valor que só veio do catálogo", () => {
+    abrir("servico");
+    fireEvent.click(screen.getByRole("radio", { name: /Berbequim/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Estrutura/ }));
+    expect(campo(/Valor de compra/).value).toBe("");
   });
 
   it("a ajuda da vida diz a verdade quando o modelo só tem vida em horas ou não tem vida nenhuma", () => {
@@ -304,9 +394,9 @@ describe("AtivoSheet: o que se envia à base", () => {
     await waitFor(() => expect(m.criar).toHaveBeenCalledTimes(1));
     expect(m.criar).toHaveBeenCalledWith("servico", {
       p_nome: "Berbequim nº 2", p_tipo: null, p_cat_equipamento_id: "c1", p_data_compra: "2026-03-01", p_valor_compra: 1234.5,
-      p_valor_residual: 100, p_vida_meses: null, p_manutencao_ano: 50, p_codigo: "B-02", p_num_serie: null, p_centro_custo_id: "cc1",
+      p_valor_residual: 100, p_vida_meses: 60, p_manutencao_ano: 50, p_codigo: "B-02", p_num_serie: null, p_centro_custo_id: "cc1",
       p_localizacao: null, p_notas: null,
-      p_vida_origem: null, p_warehouse_id: null, p_forma_aquisicao: "comprado", p_renda_mensal: null, p_inicio_aluguer: null, p_fim_aluguer: null,
+      p_vida_origem: "manual", p_warehouse_id: null, p_forma_aquisicao: "comprado", p_renda_mensal: null, p_inicio_aluguer: null, p_fim_aluguer: null,
     });
     await waitFor(() => expect(aoFechar).toHaveBeenCalled());
     expect(aoGuardar).toHaveBeenCalledWith({ nome: "Berbequim nº 2", edicao: false });
