@@ -319,13 +319,17 @@ describe("cenaDoProduto: um espaço mínimo com a peça ao centro", () => {
     expect(Object.keys(modelos)).toEqual([espaco.pecas[0].produtoId]);
     for (const [i, p] of espaco.paredes.entries()) expect(p.b).toEqual(espaco.paredes[(i + 1) % 4].a);
   });
-  it("a peça fica no centro da divisão, com as dimensões do modelo em metros", () => {
+  it("a peça fica no centro da divisão (lado a lado), com as dimensões do modelo em metros; as de parede, encostadas ao fundo (30/11)", () => {
     const { espaco } = cena("Espelho LED 80x70");
     const xs = espaco.paredes.map((p) => p.a.x), ys = espaco.paredes.map((p) => p.a.y);
     const peca = espaco.pecas[0];
     expect(peca.x).toBeCloseTo((Math.min(...xs) + Math.max(...xs)) / 2);
-    expect(peca.y).toBeCloseTo((Math.min(...ys) + Math.max(...ys)) / 2);
+    expect(peca.y - peca.profundidade / 2).toBeCloseTo(0.01); // o espelho é uma peça de parede: encosta ao fundo (perfil «parede»), não flutua no meio
     expect(peca.largura).toBeCloseTo(0.8);
+    const generica = cena("Parafuso").espaco, gx = generica.paredes.map((p) => p.a.x), gy = generica.paredes.map((p) => p.a.y), gp = generica.pecas[0];
+    expect(gp.x).toBeCloseTo((Math.min(...gx) + Math.max(...gx)) / 2); // o genérico (sem encosto) continua ao centro
+    expect(gp.y).toBeCloseTo((Math.min(...gy) + Math.max(...gy)) / 2);
+    expect(Math.min(...ys)).toBe(0);
   });
   it("a divisão cresce com o produto e o pé-direito passa sempre o topo da peça", () => {
     const pequena = cena("Torneira Teste"), grande = cena("Roupeiro", { largura: 300, comprimento: 260 });
@@ -378,7 +382,9 @@ describe("cenaDoProduto cumpre as pré-condições do visualizador, sem mocks", 
     const maior = Math.max(x1 - x0, y1 - y0, 1);
     for (const v of [x0, x1, y0, y1, maior, espaco.peDireito, ...camara.pos, ...camara.alvo]) expect(Number.isFinite(v)).toBe(true);
     const dist = Math.hypot(camara.pos[0] - camara.alvo[0], camara.pos[1] - camara.alvo[1], camara.pos[2] - camara.alvo[2]);
-    expect(dist).toBeGreaterThanOrEqual(0.2);
+    // 30/11: sem o piso de 1 m do enquadramento antigo, uma torneira de 5 cm enquadra-se a ~16 cm (a conta exacta); o que os controlos exigem é `distMin` (a câmara é explícita e passa-o)
+    expect(dist).toBeGreaterThanOrEqual(camara.distMin);
+    expect(dist).toBeGreaterThanOrEqual(0.15);
     expect(dist).toBeLessThanOrEqual(maior * 4 + 6);
     const peca = espaco.pecas[0], m = modelos[peca.produtoId];
     expect(m).toBeDefined();
