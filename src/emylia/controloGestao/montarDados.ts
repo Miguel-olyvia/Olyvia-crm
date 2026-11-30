@@ -1,0 +1,241 @@
+/**
+ * Controlo de Gestão · monta o objeto de dados da maquete (o `D`) a partir das respostas das RPCs `cg_*`.
+ *
+ * É o porte direto de três scripts da maquete aprovada (vault/gestao-geral/v2):
+ *   - dados-27/_montar.cjs        → `montarSnapshot` (orçamento principal, estrutura, totais)
+ *   - dados-27/comerciais/build.py → `montarComerciais` (comerciais e negócios válidos, sem salários)
+ *   - build.cjs                    → `montarD` (o objeto que o template lê)
+ * Os nomes das chaves, os arredondamentos e as regras ficam iguais: a paridade com a maquete depende disso.
+ * Diferenças intencionais (decisões de 27/11):
+ *   - «cliente da equipa interna» deixa de ser uma lista de nomes e passa a ser `cliente_colaborador` (vem do SQL);
+ *   - o €/h por pessoa só vem preenchido para quem já o pode ver no RH (o servidor decide; aqui só passa).
+ */
+
+type J = any;
+
+export interface BaseCG {
+  versao: number;
+  gerado_em: string;
+  org: string;
+  sA: J;
+  sB: J[] | null;
+  sC: J[] | null;
+  gantt: J[] | null;
+  q3: J;
+}
+
+export type ExtraCG = Partial<Record<"01" | "02" | "03" | "04" | "05" | "06" | "07" | "08" | "09" | "10" | "11" | "12", J>>;
+
+export interface LinhagemCG {
+  nos: J[];
+  arestas: J[];
+}
+
+const A = <T,>(x: T[] | null | undefined): T[] => x || [];
+const r2 = (v: number | null | undefined) => (v == null ? null : Math.round(v * 100) / 100);
+
+/* ------------------------------------------------------------------ _montar.cjs */
+// orçamento principal: o aceite sem adenda; senão a versão mais alta sem adenda não substituída/anulada
+const principal = (n: J) => {
+  const o = A<J>(n.orcamentos).filter((x) => !x.adenda);
+  const ac = o.find((x) => x.estado == "aceite");
+  if (ac) return ac.id;
+  const v = o.filter((x) => !["substituido", "anulado"].includes(x.estado)).sort((x, y) => y.versao - x.versao)[0];
+  return v ? v.id : null;
+};
+
+export function montarSnapshot(base: BaseCG) {
+  const sA = base.sA;
+  const neg = A<J>(base.sB);
+  const obras = A<J>(base.sC);
+  for (const n of neg) n.orcamento_principal_id = principal(n);
+  const est = A<J>(sA.estrutura);
+  const tot = est.filter((e) => e.ativo).reduce((a, e) => a + (+e.mensal || 0), 0);
+  const hm = sA.parametros.horas_mes;
+  return {
+    org: sA.org,
+    parametros: sA.parametros,
+    margem_linha: sA.margem_linha,
+    estrutura: { linhas: est, total_mensal_ativo: tot, horas_mes: hm, taxa_estrutura_eur_h: Math.round((tot / hm) * 1e4) / 1e4 },
+    oficios: A<J>(sA.oficios),
+    cargos: A<J>(sA.cargos),
+    pessoas: A<J>(sA.pessoas),
+    equipamentos: A<J>(sA.equipamentos),
+    warehouses: A<J>(sA.warehouses),
+    servicos_catalogo: sA.servicos_catalogo,
+    ativos_count: sA.ativos,
+    frota_count: sA.frota,
+    negocios: neg,
+    obras,
+  };
+}
+
+/* ------------------------------------------------------------------ comerciais/build.py (sem salários) */
+function motivoComercial(n: J, q: J): string | null {
+  const t = `${n.titulo || ""} ${n.cliente || ""}`;
+  if (/teste/i.test(t)) return "TESTE";
+  if (/\bdemo\b/i.test(t)) return "demo";
+  if (/^[a-z]{4,8}$/.test((n.titulo || "").trim())) return "sem significado";
+  if (n.cliente_colaborador) return "equipa interna";
+  if (q && q.calc && (q.preco_final || q.calc.preco_linhas || 0) > 0 && q.calc.custo_linhas <= 0) return "custo 0";
+  return null;
+}
+
+export function montarComerciais(snap: ReturnType<typeof montarSnapshot>, q3: J) {
+  const comOrg = A<J>(q3?.comerciais_org);
+  const pessByUser = new Map(comOrg.map((c) => [c.anew_user, c]));
+  const users = new Map(A<J>(q3?.users).map((u) => [u.anew_user, u]));
+  const nomeUser = (u: string | null) => {
+    if (u == null) return null;
+    if (pessByUser.has(u)) return pessByUser.get(u).nome;
+    return (users.get(u)?.nome || u) + " (conta sem ficha RH)";
+  };
+  const asg = new Map(A<J>(q3?.neg).map((n) => [n.numero, n.assigned_to]));
+  const deals: J[] = [];
+  for (const n of snap.negocios) {
+    const q = A<J>(n.orcamentos).find((o) => o.estado == "aceite" && !o.adenda);
+    if (!q || !q.calc) continue;
+    const m = motivoComercial(n, q);
+    const pf = q.preco_final || q.calc.preco_linhas;
+    const c = q.calc.custo_linhas;
+    const u = asg.get(n.numero) ?? null;
+    deals.push({ numero: n.numero, valido: m == null, comercial: nomeUser(u), comercial_user_id: u, preco_sem_iva: r2(pf), custo: r2(c) });
+  }
+  const val = deals.filter((x) => x.valido);
+  const agg = new Map<string, { n: number; valor: number; custo: number; numeros: number[] }>();
+  for (const x of val) {
+    const k = x.comercial;
+    if (!agg.has(k)) agg.set(k, { n: 0, valor: 0, custo: 0, numeros: [] });
+    const a = agg.get(k)!;
+    a.n++;
+    a.valor += x.preco_sem_iva;
+    a.custo += x.custo;
+    a.numeros.push(x.numero);
+  }
+  const asgVals = new Set(asg.values());
+  return comOrg.map((c) => {
+    const a = agg.get(c.nome) || { n: 0, valor: 0, custo: 0, numeros: [] };
+    const dono = deals.some((x) => x.comercial_user_id === c.anew_user) || asgVals.has(c.anew_user);
+    return {
+      nome: c.nome, pessoa_id: c.pessoa, anew_user_id: c.anew_user, cargo: c.cargo, tem_negocios_atribuidos: dono,
+      negocios_validos: a.n, numeros: a.numeros, carteira_sem_iva: r2(a.valor), custo_previsto: r2(a.custo),
+    };
+  });
+}
+
+/* ------------------------------------------------------------------ build.cjs */
+function planoDe(GP: Map<string, J>, id: string) {
+  const g = GP.get(id);
+  if (!g || !g.plano) return null;
+  const p = g.plano;
+  return {
+    inicio: p.inicio, estado: p.estado, dia: p.dia, origem: p.origem, fimAceite: p.fimAceite, base: p.base || null,
+    tasks: A<J>(p.tasks).map((t) => ({
+      nome: t.nome, fase: t.fase, dia: t.dia, dur: t.dur, h: t.h, hN: t.hNossa, ordem: t.ordem, sk: t.sk, tec: t.tec || null, tecN: t.tecNome || null,
+      svcs: A(t.svcs), deps: t.deps, semDeps: t.semDeps, corrige: t.corrige, adenda: t.adenda, nova: t.nova, interna: t.interna, problema: t.problema, bloqueio: t.bloqueio, antecipada: t.antecipada,
+      ex: t.ex ? { e: t.ex.e || null, h: t.ex.h || 0, ch: t.ex.ch == null ? null : t.ex.ch, pausa: !!t.ex.pausa, env: A<J>(t.ex.env).map((v) => ({ k: v.k, dia: v.dia, h: v.h, ch: v.ch, quem: v.quem })) } : null,
+    })),
+    imp: A<J>(g.imprevistos).map((i) => ({ id: i.id, dia: i.dia, texto: i.texto, estado: i.estado })),
+    orc: g.orc && { numero: g.orc.numero, desc: g.orc.desc || 0, pf: g.orc.pf, linhas: A<J>(g.orc.linhas).map((l) => ({ t: l.t, k: l.chave, d: l.d, q: l.q, pu: l.pu, cu: l.cu, mo: l.mo, h: l.h })) },
+  };
+}
+
+const pk = (o: J, ks: string[]) => (o ? Object.fromEntries(ks.filter((k) => k in o).map((k) => [k, o[k]])) : null);
+
+function montarExtra(X: ExtraCG) {
+  const ks = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"] as const;
+  if (!ks.every((k) => X[k])) return undefined;
+  const x = X as Required<ExtraCG>;
+  return {
+    gerado_em: Object.fromEntries(ks.map((k) => [k, x[k].gerado_em])),
+    qual: Object.fromEntries(A<J>(x["11"].nos).filter((n) => n.tipo === "negocio" && n.numero != null).map((n) => [n.numero, n.qualidade])),
+    funil: { ...pk(x["01"], ["total", "por_qualidade", "por_fase", "conversao_reais", "motivos_perda", "datas"]), por_origem: A<J>(x["01"].por_origem).map((o) => pk(o, ["origem", "total", "reais", "aceites"])) },
+    visitas: { ...pk(x["02"], ["agenda_total", "agenda_por_semana", "agenda_confirmadas", "agenda_ligada_a_negocio", "recursos_agenda"]), v: pk(x["02"].visita_no_negocio, ["estado", "por_dia", "fotos_visita", "negocios_com_medidas", "medidas_fechadas"]) },
+    propostas: pk(x["03"], ["por_estado", "em_aberto_enviadas_nao_aceites", "taxa_aceitacao", "desconto", "aprovacao_margem", "adendas", "envios_proposta", "envios_contrato", "contratos", "motivos_recusa"]),
+    portal: pk(x["04"], ["contas_portal", "documentos_publicados", "aceitacao_otp", "avisos_ao_cliente", "avisos_falhados", "mensagens"]),
+    inv: pk(x["05"], ["armazens", "ruturas", "movimentos", "transferencias", "reservas_ec"]),
+    compras: pk(x["06"], ["pos_por_estado", "por_receber", "sla_contrato", "portal_fornecedor", "fornecedores", "top_fornecedores_valor", "guias_fornecedor", "rececoes", "alteracoes_preco"]),
+    rh: pk(x["07"], ["pessoas_registo", "ativas", "com_vinculo_em_vigor", "por_tipo_contrato", "tecnicos_obra", "sem_data_admissao", "saidas_por_mes", "contratos_a_terminar", "acessos_dados_sensiveis", "ausencias_pedidos_mudelar", "ausencias_tipos_configurados", "por_cargo"]),
+    pos: pk(x["08"], ["obras_por_estado", "autos_rececao", "garantia_contratada", "satisfacao", "imprevistos", "problemas_cliente_assistencia", "alteracoes_plano_em_curso", "mudancas_plano"]),
+    notif: { ...pk(x["09"], ["notificacoes", "notificacoes_por_tipo", "correio_agendado", "historico_negocio_por_dia"]), correio: x["09"].correio_enviado },
+    cerebro: pk(x["10"], ["notas_por_tipo", "ultima_escrita", "resumo_do_dia", "obras", "propostas_por_agente", "decisoes_a_espera_total", "decisoes_a_espera_obras_reais", "feitos_historico", "recusadas", "propostas_vistas", "degraus_mudados_a_mao", "degraus_de_origem", "avisos_sino_agentes"]),
+    grafo: { resumo: x["11"].resumo, nos: A<J>(x["11"].nos).map((n) => ({ id: n.id, t: n.tipo, nr: n.numero, r: n.rotulo, g: n.grau, q: n.qualidade, p: n.agentes_a_pedir })), arestas: A<J>(x["11"].arestas).map((a) => [a.de, a.para, a.tipo, a.ativa ? 1 : 0]) },
+    modulos: A<J>(x["12"].modulos).map((m) => ({ tabela: m.tabela, area: m.area, mudelar: m.mudelar, outras: m.outras_orgs_ref })),
+    clientes: pk(x["12"].clientes, ["entidades", "com_negocio", "com_portal"]),
+  };
+}
+
+const horaLisboa = (iso: string) =>
+  new Intl.DateTimeFormat("pt-PT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Lisbon" }).format(new Date(iso)).replace(":", "h");
+const diaLisboa = (iso: string) =>
+  new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Europe/Lisbon" }).format(new Date(iso));
+
+export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null) {
+  const s = montarSnapshot(base);
+  const comerciais = montarComerciais(s, base.q3);
+  const GP = new Map(A<J>(base.gantt).map((g) => [g.id, g]));
+  const D: J = {
+    meta: { gerado_em: diaLisboa(base.gerado_em), hora: horaLisboa(base.gerado_em), org: s.org?.nome ?? "", fonte: "Olyvia · leitura em direto (cg_ler_base)" },
+    par: (({ tsu, meses, horas_ano, horas_mes, margem_alvo, seguros_ano, margem_minima, atualizado_em }: J) => ({ tsu, meses, horas_ano, horas_mes, margem_alvo, seguros_ano, margem_minima, atualizado_em }))(s.parametros),
+    margem_linha: s.margem_linha,
+    est: { linhas: s.estrutura.linhas.map((l: J) => ({ nome: l.nome, categoria: l.categoria, mensal: l.mensal, ativo: l.ativo })), total: s.estrutura.total_mensal_ativo, taxa: s.estrutura.taxa_estrutura_eur_h },
+    oficios: s.oficios.map((o: J) => ({ id: o.id, nome: o.nome, fonte: o.fonte, n: o.n, nomes: o.nomes, ch: o.custo_hora, ativo: o.ativo })),
+    cargos: s.cargos.map((c: J) => ({ nome: c.nome, ch: c.custo_hora, tecnico: c.tecnico_obra })),
+    pessoas: s.pessoas.map((p: J) => ({ id: p.id, nome: p.nome, cargo: p.cargo, oficios: A(p.oficios), tecnica: p.tecnica, ch: p.custo_hora, origem: p.custo_hora_origem, estado: p.estado })),
+    equip: s.equipamentos.map((e: J) => ({ id: e.id, nome: e.nome, ativo: e.ativo, compra: e.compra, residual: e.residual, vida_anos: e.vida_anos, vida_horas: e.vida_horas, uso: e.uso_ano_horas, manut: e.manutencao_ano, eh: e.eur_hora, vida_h: e.vida_efetiva_h, armazem: e.armazem, warehouse_id: e.warehouse_id, servicos: e.servicos_que_usam })),
+    armazens: s.warehouses.map((w: J) => ({ id: w.id, code: w.code, nome: w.nome, cidade: (w.cidade || "").trim(), stock_linhas: w.stock_linhas })),
+    servicos: s.servicos_catalogo, ativos: s.ativos_count, frota: s.frota_count,
+    comerciais: comerciais.map((c) => ({ id: c.pessoa_id, nome: c.nome, cargo: c.cargo, tem: !!c.tem_negocios_atribuidos, n: c.negocios_validos, numeros: A(c.numeros), carteira: c.carteira_sem_iva, custo_prev: c.custo_previsto })),
+    negocios: s.negocios.map((n: J) => ({
+      id: n.id, numero: n.numero, estado: n.estado, fase: n.fase, linha: n.linha, vd: n.venda_direta, titulo: n.titulo, cliente: n.cliente, cliente_colaborador: !!n.cliente_colaborador,
+      comercial: n.comercial, criado: n.criado, ganho_em: n.ganho_em, servico: n.servico_pedido, obra_ids: A(n.obra_ids), principal: n.orcamento_principal_id,
+      adendas: A<J>(n.adendas).map((a) => ({ numero: a.numero, estado: a.estado, total: a.total, tciva: a.total_com_iva, assinada: a.assinada })),
+      orc: A<J>(n.orcamentos).map((o) => ({
+        id: o.id, numero: o.numero, versao: o.versao, estado: o.estado, adenda: o.adenda, enviado: o.enviado, aceite: o.aceite,
+        pf: o.preco_final, tciva: o.total_com_iva, desc: o.desconto_fracao, aprovacao: o.aprovacao, inicio: o.inicio_obra,
+        parcelas: A<J>(o.parcelas).map((p) => ({ pct: p.pct, rotulo: p.rotulo })),
+        c: o.calc && (({ horas, ajuste, mao_obra, n_linhas, estrutura, consumiveis, custo_linhas, equipamentos, n_congeladas, preco_linhas, custo_servicos, preco_servicos, custo_materiais, preco_materiais }: J) =>
+          ({ horas, ajuste, mao_obra, n_linhas, estrutura, consumiveis, custo_linhas, equipamentos, n_congeladas, preco_linhas, custo_servicos, preco_servicos, custo_materiais, preco_materiais }))(o.calc),
+      })),
+      ct: A<J>(n.contratos).map((c) => ({
+        id: c.id, numero: c.numero, ec: c.ec, estado: c.estado, assinado: c.assinado, ec_em: c.ec_emitida_em, total: c.total, tsiva: c.total_sem_iva, adenda: c.adenda,
+        pos: A<J>(c.pos).map((p) => ({ numero: p.numero, data: p.data, estado: p.estado, fornecedor: p.fornecedor, total: p.total, receb: p.recebido_valor, itens: p.itens, entrega: p.entrega })),
+        saidas: c.stock_saidas,
+      })),
+      prop: A<J>(n.propostas).map((p) => ({ numero: p.numero, estado: p.estado, enviada: p.enviada, aceite: p.aceite, valor: p.valor, vsiva: p.valor_sem_iva })),
+      fat: A<J>(n.faturas).map((f) => ({
+        numero: f.numero, estado: f.estado, emitida: f.emitida, venc: f.vencimento, total: f.total, iva: f.iva, base_mat: f.base_materiais, base_mo: f.base_mao_obra, adenda: f.adenda,
+        pag: A<J>(f.pagamentos).map((p) => ({ valor: p.valor, metodo: p.metodo, recibo: p.recibo, validado: p.validado, recusado: p.recusado })),
+      })),
+    })),
+    obras: s.obras.map((o: J) => ({
+      id: o.id, codigo: o.codigo, estado: o.estado, titulo: o.titulo, negocio_id: o.negocio_id, numero: o.negocio_numero, criada: o.criada_em,
+      iniciada: o.iniciada_em, concluida: o.concluida_em, inicio_prev: o.data_inicio_prevista, mpd: o.minutos_por_dia, pl: planoDe(GP, o.id),
+      fases: A<J>(o.fases).map((f) => ({
+        nome: f.nome, ordem: f.ordem,
+        tarefas: A<J>(f.tarefas).map((t) => ({
+          nome: t.nome, ordem: t.ordem, estado: t.estado, oficio: t.oficio,
+          pessoas: A<J>(t.pessoas).map((p) => ({ nome: p.nome, ch: p.custo_hora })), ini: t.inicio_planeado, fim: t.fim_planeado, ini0: t.inicio_original, fim0: t.fim_original,
+          min: t.minutos_previstos, np: t.pessoas_previstas, atrasos: A(t.atrasos).length,
+        })),
+      })),
+      em: o.emylia && {
+        ec: o.emylia.ec, plano_estado: o.emylia.plano_estado, plano_inicio: o.emylia.plano_inicio, plano_origem: o.emylia.plano_origem,
+        alteracoes: A(o.emylia.alteracoes).length, imprevistos: A(o.emylia.imprevistos).length,
+        real: o.emylia.real && { custoReal: o.emylia.real.custoReal, tasks: o.emylia.real.tasks },
+        realFases: o.emylia.realFases && {
+          preco: o.emylia.realFases.preco, custoPrev: o.emylia.realFases.custoPrev, custoReal: o.emylia.realFases.custoReal, diasPrev: o.emylia.realFases.diasPrev, diasReal: o.emylia.realFases.diasReal,
+          fases: A<J>(o.emylia.realFases.fases).map((f) => ({ n: f.n, nome: f.curto || f.nome, preco: f.preco, prev: f.prev, real: f.real, margemPrev: f.margemPrev, margemReal: f.margemReal })),
+        },
+        tarefas: A<J>(o.emylia.tarefas).map((t) => ({
+          nome: t.nome, fase: t.fase, dia: t.dia, dur: t.dur, h_prev: t.h_prev, h_real: t.h_real, ch: t.ch, oficio: t.oficio, tecnico: t.tecnico, exec: t.exec_estado,
+          envios: A<J>(t.envios).map((e) => ({ k: e.k, ch: e.ch, quem: e.quem, horas: e.horas })),
+        })),
+      },
+    })),
+  };
+  const ex = montarExtra(extra);
+  if (ex) D.extra = ex;
+  if (lig) D.lig = lig;
+  return D;
+}

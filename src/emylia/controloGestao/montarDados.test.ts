@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { montarD, montarSnapshot, type BaseCG } from "./montarDados";
+import { MARKUP } from "./maquete/maquete.js";
+import fonteMaquete from "./maquete/maquete.js?raw";
+import linhagem from "./linhagem.app.json";
+
+const base = (): BaseCG => ({
+  versao: 1,
+  gerado_em: "2026-11-30T15:05:00Z",
+  org: "o1",
+  sA: {
+    org: { id: "o1", nome: "Empresa X" },
+    parametros: { tsu: 23.75, meses: 14, horas_ano: 1600, horas_mes: 133.33, margem_alvo: 35, seguros_ano: 300, margem_minima: 25, atualizado_em: null },
+    margem_linha: [], estrutura: [{ nome: "Renda", categoria: "x", mensal: 1000, ativo: true }, { nome: "Velha", categoria: "x", mensal: 500, ativo: false }],
+    oficios: [], cargos: [], pessoas: [], equipamentos: [], warehouses: [], servicos_catalogo: { total: 0 }, ativos: 0, frota: 0,
+  },
+  sB: [
+    { id: "n1", numero: 1, titulo: "Cozinha", cliente: "Ana", cliente_colaborador: false, orcamentos: [
+      { id: "q1", versao: 1, estado: "substituido", adenda: false, calc: null },
+      { id: "q2", versao: 2, estado: "enviado", adenda: false, calc: null },
+    ] },
+    { id: "n2", numero: 2, titulo: "WC", cliente: "Bruno", cliente_colaborador: true, orcamentos: [
+      { id: "q3", versao: 1, estado: "aceite", adenda: false, preco_final: 1000, calc: { preco_linhas: 1000, custo_linhas: 600 } },
+    ] },
+  ],
+  sC: [], gantt: [],
+  q3: { neg: [{ numero: 2, assigned_to: "u1" }], users: [], comerciais_org: [{ pessoa: "p1", nome: "Carla", cargo: "Comercial", anew_user: "u1" }] },
+});
+
+describe("montarDados (porte de _montar.cjs, comerciais/build.py e build.cjs)", () => {
+  it("orçamento principal: o aceite; senão a versão mais alta não substituída", () => {
+    const s = montarSnapshot(base());
+    expect(s.negocios.map((n: { orcamento_principal_id: string }) => n.orcamento_principal_id)).toEqual(["q2", "q3"]);
+  });
+
+  it("estrutura: só as linhas ativas; taxa = total ÷ horas/mês com 4 casas", () => {
+    const s = montarSnapshot(base());
+    expect(s.estrutura.total_mensal_ativo).toBe(1000);
+    expect(s.estrutura.taxa_estrutura_eur_h).toBe(Math.round((1000 / 133.33) * 1e4) / 1e4);
+  });
+
+  it("cliente da equipa interna vem de cliente_colaborador (sem lista de nomes) e fica fora da carteira do comercial", () => {
+    const D = montarD(base(), {}, null);
+    expect(D.negocios.find((n: { numero: number }) => n.numero === 2).cliente_colaborador).toBe(true);
+    expect(D.comerciais[0]).toMatchObject({ nome: "Carla", tem: true, n: 0, carteira: 0 });
+  });
+
+  it("meta: organização aberta e hora de Lisboa da leitura", () => {
+    const D = montarD(base(), {}, null);
+    expect(D.meta).toMatchObject({ gerado_em: "2026-11-30", hora: "15h05", org: "Empresa X" });
+    expect(D.extra).toBeUndefined();
+  });
+});
+
+describe("maquete gerada para a app", () => {
+  it("não traz nomes de pessoas fixos nem o nome de uma organização", () => {
+    expect(fonteMaquete).not.toMatch(/Rafael Gromicho|Rúben Macho|da Mudelar/);
+    expect(MARKUP).toContain('id="drawer"');
+  });
+
+  it("a linhagem da app aponta para as RPCs, não para o retrato de 27/11", () => {
+    const txt = JSON.stringify(linhagem);
+    expect(txt).not.toMatch(/snapshot|Mudelar/);
+    expect(linhagem.nos.filter((n) => n.camada === "extracao").every((n) => /cg_ler_/.test(String(n.nome)))).toBe(true);
+    expect(linhagem.nos.every((n) => n.valor_painel === null && n.valor_hoje === null)).toBe(true);
+  });
+});

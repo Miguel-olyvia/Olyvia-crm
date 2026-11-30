@@ -74,6 +74,10 @@ export const PERMISSOES_EM_USO: Readonly<Record<string, readonly string[]>> = {
   assets: [
     "ativos.edit", "ativos.view",
   ],
+  // Controlo de Gestão (/controlo-gestao): painel do CEO, só leitura. A migration só a dá a super_admin e system_admin.
+  management_control: [
+    "controlo_gestao.view",
+  ],
   // 06/11: client_contracts.export volta (o botão Exportar de /client-contracts, que a ficha do /pessoas abre).
   client_contracts: [
     "client_contracts.cancel", "client_contracts.create", "client_contracts.delete", "client_contracts.edit", "client_contracts.export",

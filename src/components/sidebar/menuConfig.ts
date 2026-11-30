@@ -1,6 +1,7 @@
 import { LucideIcon } from "lucide-react";
 import {
   Brain,
+  Gauge,
   Building,
   Zap,
   LayoutDashboard,
@@ -200,6 +201,14 @@ export const topLevelItems: TopLevelItem[] = [
     icon: Brain,
     labelKey: "sidebar.cerebro",
     permissions: ["negocios.obra.planear", "negocios.obra.executar", "pessoas.view"],
+  },
+  {
+    // Controlo de Gestão (painel do CEO): só para administradores; a mesma permissão da rota.
+    id: "controlo-gestao",
+    to: "/controlo-gestao",
+    icon: Gauge,
+    labelKey: "sidebar.controloGestao",
+    permissions: ["controlo_gestao.view"],
   },
   {
     // 12/11 (Rúben: «o super admin precisa de, no menu inicial, conseguir ver a screen de todos os técnicos sem fazer login na conta
