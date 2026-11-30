@@ -44,6 +44,32 @@ export function resolverGlbDaLeitura(l: LeituraGlbs | null, e: Pick<EntradaGlbPr
   });
 }
 
+/** O que uma linha da lista de produtos diz (os ids de product_categories e do Modelo; nunca a árvore nem nomes). */
+export interface EntradaGlbLinha { modeloId: string | null | undefined; categoriaId: string | null | undefined; subcategoriaId: string | null | undefined; modelo3d: string | null | undefined }
+
+/**
+ * 30/11: o GLB próprio de uma LINHA da lista (miniatura 3D), só pelos ids que a linha já traz, com a mesma ordem da ficha (produto > Modelo > subcategoria > categoria). Pura: sem a árvore
+ * do Catálogo e sem nomes. O Modelo, se o há, diz a categoria e a subcategoria; senão procuram-se por id (a subcategoria vive dentro da categoria).
+ */
+export function resolverGlbDaLinha(l: LeituraGlbs | null, e: EntradaGlbLinha): ResolvidoGlb | null {
+  if (!l) return null;
+  const m = e.modeloId ? l.modelos.find((x) => x.id === e.modeloId) : undefined;
+  let cat: CategoriaGestao | undefined, sub: SubcategoriaGestao | undefined;
+  if (m?.categoria) { cat = l.categorias.find((c) => c.id === m.categoria?.id); sub = cat?.subcategorias.find((s) => s.id === m.subcategoria.id); }
+  if (!cat) {
+    const dentro = (id: string | null | undefined) => (id ? l.categorias.find((c) => c.subcategorias.some((s) => s.id === id)) : undefined);
+    const doSub = dentro(e.subcategoriaId);
+    if (doSub) { cat = doSub; sub = doSub.subcategorias.find((s) => s.id === e.subcategoriaId); }
+    else if (e.categoriaId) {
+      cat = l.categorias.find((c) => c.id === e.categoriaId);
+      if (!cat) { cat = dentro(e.categoriaId); sub = cat?.subcategorias.find((s) => s.id === e.categoriaId); }
+    }
+  }
+  return resolverGlbProprio({
+    produto: e.modelo3d, modelo: m ? { nome: m.nome, modelo: m.modelo3d, glb: m.glbCaminho ?? null } : null, subcategoria: nivel(sub), categoria: nivel(cat),
+  });
+}
+
 /**
  * O GLB próprio do produto (null enquanto lê, se não há, ou se a leitura falhar: vale o 3D de sempre). Só vai à base se há organização e o produto não tem escolha manual
  * (que vence qualquer GLB); a leitura é uma por organização e fica em memória (glbCatalogoCache.ts).

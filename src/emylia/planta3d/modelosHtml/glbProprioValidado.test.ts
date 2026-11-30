@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { glbDeTeste } from "../__fixtures__/glbDeTeste";
-import { glbEmCache, lerGlb, reterGlb, soltarGlb } from "./glb";
+import { carregarGlb, glbEmCache, lerGlb, reterGlb, soltarGlb } from "./glb";
 
 /** `lerGlb` suspende (lança a promessa) enquanto carrega: espera-se e lê-se outra vez. */
 async function ler(url: string, validar = true): Promise<THREE.Group | Error> {
@@ -57,6 +57,54 @@ describe("lerGlb com validar: só abre o que passou em validarGlb", () => {
     await ler("/modelos3d/genericos/nao-validado.glb", false);
     // o carregador usa o seu próprio pedido (que aqui falha, jsdom): o que interessa é que não passou pela validação nem por ela foi recusado
     expect(rede.mock.calls.every(([u]) => String(u).includes("nao-validado"))).toBe(true);
+  });
+});
+
+describe("carregarGlb: a mesma cache e a mesma validação, mas em promessa (sem Suspense)", () => {
+  it("um GLB bom resolve com a cena, pede-se uma só vez e a cache fica partilhada com lerGlb", async () => {
+    const rede = vi.spyOn(globalThis, "fetch").mockResolvedValue(resposta(glbDeTeste()));
+    const url = "https://armazem.exemplo/catalogo-modelos3d/a/promessa.glb";
+    const a = await carregarGlb(url, { validar: true });
+    expect(a).toBeInstanceOf(THREE.Group);
+    expect(await carregarGlb(url, { validar: true })).toBe(a);
+    expect(lerGlb(url, { validar: true })).toBe(a);
+    expect(rede).toHaveBeenCalledTimes(1);
+  });
+
+  it("um GLB com URI externo rejeita com o erro da validação (e uma resposta 404 rejeita)", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(resposta(glbDeTeste({ uriExterno: true })));
+    await expect(carregarGlb("https://armazem.exemplo/catalogo-modelos3d/a/externo2.glb", { validar: true })).rejects.toThrow(/externo/);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(resposta(new ArrayBuffer(0), false, 404));
+    await expect(carregarGlb("https://armazem.exemplo/catalogo-modelos3d/a/falta2.glb", { validar: true })).rejects.toThrow(/404/);
+  });
+});
+
+describe("reterGlb antes de carregarGlb nunca deixa uma entrada por validar (a miniatura retinha o GLB antes de o carregar)", () => {
+  const externo = () => vi.spyOn(globalThis, "fetch").mockResolvedValue(resposta(glbDeTeste({ uriExterno: true })));
+
+  it("reterGlb(url) seguido de carregarGlb(url, { validar: true }) sobre um GLB com URI externo rejeita pela validação", async () => {
+    const rede = externo();
+    const url = "https://armazem.exemplo/catalogo-modelos3d/a/retido-primeiro.glb";
+    reterGlb(url);
+    await expect(carregarGlb(url, { validar: true })).rejects.toThrow(/externo/);
+    expect(rede).toHaveBeenCalledTimes(1); // o pedido é o da validação (o carregador não fez o seu)
+    soltarGlb(url, 0);
+  });
+
+  it("um URL do bucket dos GLB próprios valida-se sempre: mesmo sem `validar`, reterGlb não abre uma entrada para o carregador", async () => {
+    externo();
+    const url = "https://armazem.exemplo/catalogo-modelos3d/a/so-retido.glb";
+    reterGlb(url);
+    await expect(carregarGlb(url)).rejects.toThrow(/externo/);
+    soltarGlb(url, 0);
+  });
+
+  it("reterGlb(url, { validar: true }) marca o URL antes de abrir a entrada (também fora do bucket)", async () => {
+    externo();
+    const url = "https://outro.exemplo/modelos/marcado.glb";
+    reterGlb(url, { validar: true });
+    await expect(carregarGlb(url)).rejects.toThrow(/externo/);
+    soltarGlb(url, 0);
   });
 });
 
