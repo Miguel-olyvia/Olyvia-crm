@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { nfmt, type Negocio } from "../motor";
 import type { Ctx } from "../pecas";
-import { detalheMicro, diasDasMicro, microFeitas, microPorDia, microtarefasDe, type MudancaMicro } from "../microtarefas";
+import { detalheMicro, diasDasMicro, microFeitas, microPorDia, microtarefasDe, ritmoMicro, type MudancaMicro } from "../microtarefas";
 import { dataCurta } from "../planoObra";
 
 const ORIGEM = {
@@ -39,6 +39,10 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
   const porDia = nDias > 1 ? microPorDia(t, L) : [{ dia: 0, L: L.map((m, k) => ({ m, k })) }];
   const diaDe = diasDasMicro(t, L);
   const hoje = p.estado === "em curso" ? p.dia - t.dia : -1;
+  // os seletores do dia só no modo «Ajustar dias» (sem ele, 20 seletores à vista são ruído)
+  const [ajustar, setAjustar] = useState(false);
+  // o ritmo: com a tarefa a decorrer, as que deviam estar feitas até ontem contra as feitas
+  const R = hoje > 0 && hoje < nDias && t.exec?.estado !== "validada" ? ritmoMicro(t, L, feitas, hoje) : null;
   const rotuloDia = (j: number) => { const x = dias?.[t.dia + j]; return `Dia ${j + 1}${x ? ` · ${dataCurta(x)}` : ""}`; };
   const iconeBtn = "grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent";
 
@@ -46,8 +50,24 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
     <section aria-labelledby={`micro-${ti}`} className="space-y-2">
       <div className="flex items-baseline justify-between gap-3">
         <h3 id={`micro-${ti}`} className="flex items-center gap-1.5 text-sm font-medium"><ListChecks className="h-4 w-4 text-primary" aria-hidden="true" />Microtarefas</h3>
-        {L.length > 0 && <span className="text-sm tabular-nums text-muted-foreground">{feitas.size} de {L.length} feitas</span>}
+        <span className="flex items-center gap-2">
+          {mexe && nDias > 1 && L.length > 0 && (
+            <button type="button" aria-pressed={ajustar} onClick={() => setAjustar((x) => !x)}
+              className={cn("min-h-9 rounded-full px-2.5 text-xs font-medium transition-colors", ajustar ? "bg-primary text-primary-foreground" : "text-primary hover:bg-primary/10")}>
+              {ajustar ? "Feito" : "Ajustar dias"}
+            </button>
+          )}
+          {L.length > 0 && <span className="text-sm tabular-nums text-muted-foreground">{feitas.size} de {L.length} feitas</span>}
+        </span>
       </div>
+      {R && R.deviam > 0 && (
+        <p className={cn("rounded-lg px-2.5 py-1.5 text-xs", R.atrasadas.length ? "bg-amber-50 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200" : "bg-success/10 text-success")}>
+          {R.atrasadas.length
+            ? `${R.atrasadas.length} ${R.atrasadas.length === 1 ? "microtarefa ficou" : "microtarefas ficaram"} por fazer de dias anteriores (até ontem eram ${R.deviam}). O técnico vê-as em cima no Hoje.`
+            : `Em dia: as ${R.deviam} microtarefas até ontem estão feitas.`}
+        </p>
+      )}
+      {ajustar && <p className="text-xs text-muted-foreground">Escolha o dia de cada microtarefa. As que não mudar seguem as horas.</p>}
       {L.length > 0 && (
         <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Microtarefas feitas" aria-valuemin={0} aria-valuemax={L.length} aria-valuenow={feitas.size}>
           <div className="h-full rounded-full motion-safe:transition-[width] duration-500" style={{ width: `${pct}%`, background: cor }} />
@@ -80,7 +100,7 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
                   )}
                   {m.h != null && !editar && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{nfmt(m.h)} h</span>}
                   {m.dias != null && !editar && <span className="shrink-0 text-xs tabular-nums text-muted-foreground" title="Espera (secagem): conta nos dias, não nas horas">{m.dias} {m.dias === 1 ? "dia" : "dias"} de espera</span>}
-                  {mexe && !editar && nDias > 1 && (
+                  {mexe && !editar && nDias > 1 && ajustar && (
                     <select value={diaDe.get(m.id) ?? 0} aria-label={`Dia de «${m.n}»`} title={m.dia != null ? "Dia escolhido à mão" : "Dia pelas horas"}
                       onChange={(e) => mudar({ k: "dia", id: m.id, dia: +e.target.value })}
                       className={cn("h-9 shrink-0 rounded-lg border bg-background px-1.5 text-xs tabular-nums", m.dia != null ? "border-primary/50 text-primary" : "border-input text-muted-foreground")}>

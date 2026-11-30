@@ -379,3 +379,18 @@ export function microPorDia(t: Pick<Tarefa, "dur">, L: readonly Micro[]): { dia:
   L.forEach((m, k) => { const x = dias.get(m.id) ?? 0; grupos.set(x, [...(grupos.get(x) ?? []), { m, k }]); });
   return [...grupos.entries()].sort((a, b) => a[0] - b[0]).map(([dia, G]) => ({ dia, L: G }));
 }
+
+/** 30/11: o ritmo da tarefa pelos dias das microtarefas, no dia `hoje` da tarefa (0 = o primeiro): as que ficaram por fazer de dias
+ *  anteriores (passam para o Hoje do técnico, em cima), quantas deviam estar feitas até ontem e quantas estão, as de hoje e as dos
+ *  dias que faltam. */
+export function ritmoMicro(t: Pick<Tarefa, "dur">, L: readonly Micro[], feitas: ReadonlySet<number>, hoje: number) {
+  const dias = diasDasMicro(t, L), dia = (m: Micro) => dias.get(m.id) ?? 0;
+  const atrasadas = L.filter((m) => dia(m) < hoje && !feitas.has(m.id));
+  return {
+    atrasadas,
+    deHoje: L.filter((m) => dia(m) === hoje),
+    proximas: L.filter((m) => dia(m) > hoje),
+    deviam: L.filter((m) => dia(m) < hoje).length,
+    feitas: L.filter((m) => feitas.has(m.id)).length,
+  };
+}

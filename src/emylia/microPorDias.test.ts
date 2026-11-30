@@ -1,6 +1,6 @@
 // 30/11 (Rúben: «preciso que as microtarefas estejam divididas por dias»): o dia de cada microtarefa dentro da tarefa.
 import { describe, expect, it } from "vitest";
-import { diasDasMicro, microPorDia, mudarMicro, type Micro } from "./microtarefas";
+import { diasDasMicro, microPorDia, mudarMicro, ritmoMicro, type Micro } from "./microtarefas";
 import type { Tarefa } from "./motor";
 
 const L = (hs: (number | undefined)[]): Micro[] => hs.map((h, id) => ({ id, n: `m${id}`, ...(h != null ? { h } : {}) }));
@@ -31,5 +31,14 @@ describe("as microtarefas pelos dias da tarefa", () => {
     expect(mudarMicro(t, { k: "dia", id: 0, dia: 2 })).toBeNull();
     expect(mudarMicro(t, { k: "dia", id: 0, dia: null })).toMatch(/pelas horas/);
     expect(t.micro![0].dia).toBeUndefined();
+  });
+  it("o ritmo: as que ficaram por fazer de dias anteriores, as de hoje e as próximas", () => {
+    const M = L([4, 4, 4, 4, 4, 4]); // 3 dias, 2 por dia
+    const R = ritmoMicro({ dur: 3 }, M, new Set([0]), 1);
+    expect(R.atrasadas.map((m) => m.id)).toEqual([1]);
+    expect(R.deHoje.map((m) => m.id)).toEqual([2, 3]);
+    expect(R.proximas.map((m) => m.id)).toEqual([4, 5]);
+    expect([R.deviam, R.feitas]).toEqual([2, 1]);
+    expect(ritmoMicro({ dur: 3 }, M, new Set([0, 1]), 1).atrasadas).toEqual([]);
   });
 });
