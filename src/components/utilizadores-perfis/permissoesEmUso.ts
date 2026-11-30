@@ -307,6 +307,8 @@ export const PERMISSOES_ESCONDIDAS: Readonly<Record<string, readonly string[]>> 
   assets: [
     "assets.create", "assets.delete", "assets.edit", "assets.export", "assets.import", "assets.view",
     "ativos.licencas.edit", "ativos.licencas.view", "ativos.linhas.edit", "ativos.linhas.view",
+    // 30/11 (P3b): só o Super Admin a tem (migration 20270132650000); o ecrã «Campos» já a verifica, mas não é uma permissão de papéis de organização.
+    "ativos.campos.config",
   ],
   business_units: [
     "business_units.create", "business_units.delete", "business_units.edit", "business_units.export", "business_units.import",

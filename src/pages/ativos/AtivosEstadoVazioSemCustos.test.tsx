@@ -2,6 +2,11 @@
 // primeiro); sem custos (a base não devolve podeVerCustos), o botão não aparece e o motivo explica porquê, porque registar mexe nos valores.
 // Ficheiro à parte: Ativos.test.tsx já passa das 800 linhas.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// P3b: os campos por tipo (definições lidas na base) não fazem parte deste teste: a leitura vem «ainda não disponível» e o painel e o detalhe ficam como antes.
+vi.mock("@/hooks/ativos/useCamposTipo", () => ({
+  CHAVE_CAMPOS: "ativos-campos",
+  useCamposTipo: () => ({ estado: "indisponivel", dados: null, mensagem: null, refazer: () => {} }),
+}));
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { LanguageProvider } from "@/contexts/LanguageContext";

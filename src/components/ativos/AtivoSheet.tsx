@@ -24,8 +24,10 @@ import { cn } from "@/lib/utils";
 import { AvisoAtivo } from "./AvisoAtivo";
 import { CampoNumero } from "./CampoNumero";
 import { CamposAluguer, CamposComprado, FormaFixa, Previa, SeletorForma } from "./CamposFormaAtivo";
+import { AvisoCamposPerdem, CamposTipoNoPainel, EstadoLeituraCampos } from "./CamposTipoNoPainel";
 import { DetalhesAtivoPasso } from "./DetalhesAtivoPasso";
 import { SeletorEquipamento } from "./SeletorEquipamento";
+import { useCamposTipoFormulario } from "./useCamposTipoFormulario";
 import { ICONE_GRUPO, TOM_GRUPO, iconeDoAtivo } from "./lib/ativosUi";
 import { DETALHES_VAZIOS, detalhesDoAtivo, eTelemovel, type DetalhesFicha } from "./lib/detalhesAtivo";
 import { campoDoCodigo } from "./lib/errosAtivo";
@@ -148,14 +150,17 @@ function armazensEscolhiveis(opcoes: OpcoesAtivo | null, ativo: Ativo | null): O
 }
 
 function Formulario({ grupo, ativo, opcoes, erroOpcoes, opcoesPatrimonio, aCarregarOpcoesPatrimonio, falhouOpcoesPatrimonio, aoFechar, aoGuardar }: FormularioProps) {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
   const { criar, alterar } = useAtivoMutacoes();
   const edicao = ativo !== null;
   const [campos, setCampos] = useState<CamposAtivo>(() => camposIniciais(grupo, ativo));
   const [erros, setErros] = useState<ErrosAtivo>({});
   const [aviso, setAviso] = useState<string | null>(null);
   const [aGuardar, setAGuardar] = useState(false);
-  const [avancadoAberto, setAvancadoAberto] = useState(() => edicao && temAvancados(camposIniciais(grupo, ativo)));
+  // Em edição a secção abre sozinha se o ativo já tem algo nela: os campos da ficha, ou um subtipo e valores dos campos por tipo.
+  const [avancadoAberto, setAvancadoAberto] = useState(
+    () => edicao && (temAvancados(camposIniciais(grupo, ativo)) || ativo?.subtipoId != null || Object.keys(ativo?.camposTipo ?? {}).length > 0),
+  );
   // Só se troca a vida por omissão ao mudar de grupo enquanto ninguém lhe mexeu.
   const [vidaTocada, setVidaTocada] = useState(edicao);
   // O mesmo para o valor: o do catálogo só entra enquanto ninguém escreveu nele (em edição o ativo já tem o seu).
@@ -174,6 +179,8 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, opcoesPatrimonio, aCarre
   const mudar = (parcial: Partial<CamposAtivo>) => setCampos((c) => ({ ...c, ...parcial }));
   const mudarDetalhes = (parcial: Partial<DetalhesFicha>) => setCampos((c) => ({ ...c, detalhes: { ...(c.detalhes ?? DETALHES_VAZIOS), ...parcial } }));
   const g = campos.grupo;
+  // Os campos por tipo (P3b): o subtipo e os valores que a empresa definiu para o tipo; só mudam o que vai em `p_detalhes` (`camposTipoEnvio`).
+  const ct = useCamposTipoFormulario({ ativo, grupo: g, tipo: campos.tipo, ligado: true, lingua: language === "en" ? "en" : "pt" });
   const alugado = eAlugado(campos);
   const equipamentos = opcoes?.equipamentos ?? [];
   const escolhido = equipamentos.find((e) => e.id === campos.catEquipamentoId) ?? null;
@@ -206,7 +213,7 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, opcoesPatrimonio, aCarre
   const vidaDoModelo = vidaDoCatalogoEmMeses(escolhido?.vidaAnos ?? null);
   const mantemVida = ativo !== null && ativo.vidaOrigem === "catalogo" && ativo.vidaMeses !== null && ativo.catEquipamentoId === campos.catEquipamentoId;
   const vidaCatalogoMeses = mantemVida ? ativo.vidaMeses : vidaDoModelo;
-  const camposFinais: CamposAtivo = { ...campos, vidaCatalogoMeses };
+  const camposFinais: CamposAtivo = { ...campos, vidaCatalogoMeses, camposTipoEnvio: ct.envio };
 
   const mudarGrupo = (novo: GrupoAtivo) => {
     if (novo === g) return;
@@ -241,12 +248,14 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, opcoesPatrimonio, aCarre
   };
 
   const guardar = async () => {
-    if (ocupado.current) return;
+    // Sem as definições dos campos por tipo lidas não se grava: um obrigatório ficaria por preencher e um valor guardado às cegas.
+    if (ocupado.current || ct.bloqueado) return;
     const invalidos = validarAtivo(camposFinais);
     setErros(invalidos);
     setAviso(null);
-    if (Object.keys(invalidos).length > 0) {
-      if (AVANCADOS.some((k) => invalidos[k])) setAvancadoAberto(true);
+    const camposTipoOk = ct.validar();
+    if (Object.keys(invalidos).length > 0 || !camposTipoOk) {
+      if (AVANCADOS.some((k) => invalidos[k]) || !camposTipoOk) setAvancadoAberto(true);
       setTentativa((n) => n + 1);
       return;
     }
@@ -258,6 +267,11 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, opcoesPatrimonio, aCarre
       if (resultado.ok) {
         aoGuardar?.({ nome: campos.nome.trim(), edicao });
         aoFechar();
+        return;
+      }
+      if (resultado.chaveCampoTipo && ct.erroDaBase(resultado.chaveCampoTipo, resultado.mensagem ?? "")) {
+        setAvancadoAberto(true);
+        setTentativa((n) => n + 1);
         return;
       }
       const campo = resultado.campo ?? campoDoCodigo(resultado.codigo);
@@ -378,6 +392,9 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, opcoesPatrimonio, aCarre
                 {semAcessoAoStock && (
                   <p data-testid="armazem-sem-acesso" className="text-xs leading-5 text-muted-foreground">{t("ativos.ajuda.armazemSemAcesso")}</p>
                 )}
+                {/* Junto do tipo (e não na secção recolhida): quem muda o tipo vê o que perde e o estado da leitura dos campos sem abrir «Mais detalhes». */}
+                <AvisoCamposPerdem estado={ct} />
+                <EstadoLeituraCampos estado={ct} />
               </section>
 
               <section data-passo="3" className={SECCAO} aria-labelledby="ativo-passo-3">
@@ -411,6 +428,7 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, opcoesPatrimonio, aCarre
                       ativoId={ativo?.id ?? null} aCarregarOpcoes={aCarregarOpcoesPatrimonio} falhouOpcoes={falhouOpcoesPatrimonio}
                       fornecedorAtual={ativo?.fornecedorId ? { id: ativo.fornecedorId, nome: ativo.fornecedorNome ?? null, apagado: ativo.fornecedorApagado === true } : null}
                     />
+                    <CamposTipoNoPainel estado={ct} />
                   </CollapsibleContent>
                 </Collapsible>
               </section>
@@ -447,7 +465,7 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, opcoesPatrimonio, aCarre
 
         <SheetFooter className="gap-2 border-t bg-background px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:gap-3 sm:space-x-0 sm:px-8">
           <Button type="button" variant="outline" onClick={aoFechar} className={cn("min-h-11 rounded-xl px-5", FOCO)}>{t("ativos.sheet.cancelar")}</Button>
-          <Button type="submit" disabled={aGuardar} className={cn("min-h-11 rounded-xl px-6 font-semibold", FOCO)}>{t(edicao ? "ativos.sheet.guardarEditar" : "ativos.sheet.guardar")}</Button>
+          <Button type="submit" disabled={aGuardar || ct.bloqueado} className={cn("min-h-11 rounded-xl px-6 font-semibold", FOCO)}>{t(edicao ? "ativos.sheet.guardarEditar" : "ativos.sheet.guardar")}</Button>
         </SheetFooter>
       </form>
     </CamposTocadosProvider>

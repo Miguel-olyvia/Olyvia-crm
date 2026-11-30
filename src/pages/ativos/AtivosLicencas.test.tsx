@@ -1,6 +1,11 @@
 // P4: o separador «Licenças» do ecrã de Ativos (?aba=licencas, fora dos três grupos). O ecrã abre com ativos.view OU ativos.licencas.view e cada separador só
 // aparece a quem o pode ver: quem só tem licenças não vê os ativos (nem a lista, nem os totais, nem «Registar ativo»); quem só tem ativos não vê as licenças.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// P3b: os campos por tipo (definições lidas na base) não fazem parte deste teste: a leitura vem «ainda não disponível» e o painel e o detalhe ficam como antes.
+vi.mock("@/hooks/ativos/useCamposTipo", () => ({
+  CHAVE_CAMPOS: "ativos-campos",
+  useCamposTipo: () => ({ estado: "indisponivel", dados: null, mensagem: null, refazer: () => {} }),
+}));
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { LanguageProvider } from "@/contexts/LanguageContext";

@@ -2,6 +2,11 @@
 // vida), com valores por omissão, e os avançados numa secção recolhida; a regra «serviço precisa de equipamento do catálogo» é um passo
 // guiado com pesquisa; os erros da base (ATV02 a ATV18) saem traduzidos junto do campo. As escritas e as opções são simuladas.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// P3b: os campos por tipo (definições lidas na base) não fazem parte deste teste: a leitura vem «ainda não disponível» e o painel e o detalhe ficam como antes.
+vi.mock("@/hooks/ativos/useCamposTipo", () => ({
+  CHAVE_CAMPOS: "ativos-campos",
+  useCamposTipo: () => ({ estado: "indisponivel", dados: null, mensagem: null, refazer: () => {} }),
+}));
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import type { Ativo, OpcoesAtivo } from "./lib/tipos";

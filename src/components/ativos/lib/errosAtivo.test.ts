@@ -3,13 +3,14 @@
 import { describe, expect, it } from "vitest";
 import { CAMPO_DA_REQUISICAO, campoDaRequisicao, chaveDoErro, codigoAtv, CODIGOS_ATV, detalheDaBase, refazListaAposErro, subcodigoAtv } from "./errosAtivo";
 import { ativosTranslations } from "@/translations/ativos";
+import { ativosCamposTranslations } from "@/translations/ativosCampos";
 import { ativosLicencasTranslations } from "@/translations/ativosLicencas";
 import { ativosPatrimonioTranslations } from "@/translations/ativosPatrimonio";
 
-// Os textos de Ativos vivem em três módulos juntados em `tabelaFundida.ts`: os de sempre, os do património e os das licenças.
+// Os textos de Ativos vivem em quatro módulos juntados em `tabelaFundida.ts`: os de sempre, os do património, os das licenças e os dos campos por tipo.
 const textos = {
-  pt: { ...ativosTranslations.pt, ...ativosPatrimonioTranslations.pt, ...ativosLicencasTranslations.pt },
-  en: { ...ativosTranslations.en, ...ativosPatrimonioTranslations.en, ...ativosLicencasTranslations.en },
+  pt: { ...ativosTranslations.pt, ...ativosPatrimonioTranslations.pt, ...ativosLicencasTranslations.pt, ...ativosCamposTranslations.pt },
+  en: { ...ativosTranslations.en, ...ativosPatrimonioTranslations.en, ...ativosLicencasTranslations.en, ...ativosCamposTranslations.en },
 };
 
 const erro = (message: string, details: string | null = null) => ({ code: "P0001", message, details, hint: null });

@@ -9,7 +9,7 @@ import { useCallback, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCompany } from "@/contexts/CompanyContext";
 import {
-  ativosIndisponivel, ativosRecusado, campoDoErro, chaveDoErro, codigoAtv, detalheDaBase, refazListaAposErro, type CampoAtivo,
+  ativosIndisponivel, ativosRecusado, campoDoErro, chaveDoCampoTipo, chaveDoErro, codigoAtv, detalheDaBase, refazListaAposErro, type CampoAtivo,
 } from "@/components/ativos/lib/errosAtivo";
 import type { GrupoAtivo, MotivoDesativacao, SituacaoAtivo } from "@/components/ativos/lib/tipos";
 import { CHAVE_CUSTO_EQUIPAMENTOS, CHAVE_EQUIPAMENTOS_LIVRES, CHAVE_OCUPACOES_ATIVO, CHAVE_POR_DEVOLVER } from "@/hooks/hr/chavesEquipamentos";
@@ -25,6 +25,8 @@ export interface ResultadoAtivo {
   codigo?: string | null;
   /** O campo do formulário a que o erro se refere (o ATV03 diz qual pelo DETAIL da base); `null` se não é de um campo. */
   campo?: CampoAtivo | null;
+  /** A chave da definição de um campo por tipo a que o erro se refere (ATV86 a ATV89, pelo DETAIL da base); `null` nos outros erros. */
+  chaveCampoTipo?: string | null;
   mensagem?: string;
   /** A base avisou de algo (só ao reativar: a renda ou a quota voltam a contar nos meses passados). O texto traduz-se no ecrã. */
   aviso?: boolean;
@@ -62,7 +64,7 @@ export function useAtivoMutacoes(): AtivoMutacoes {
           if (!codigoAtv(error) && !ativosRecusado(error) && !ativosIndisponivel(error)) captureFlowError(error, "ativos-escrever");
           // O ativo mudou entretanto (ATV14, ATV15, ATV17, ATV18): a lista refaz-se sozinha, e a mensagem pode dizê-lo.
           if (refazListaAposErro(error)) await queryClient.invalidateQueries({ queryKey: [CHAVE_ATIVOS] });
-          return { ok: false, codigo: codigoAtv(error), campo: campoDoErro(error), mensagem: detalheDaBase(error) ?? getLocalizedFallback(chaveDoErro(error)) };
+          return { ok: false, codigo: codigoAtv(error), campo: campoDoErro(error), chaveCampoTipo: chaveDoCampoTipo(error), mensagem: detalheDaBase(error) ?? getLocalizedFallback(chaveDoErro(error)) };
         }
         await queryClient.invalidateQueries({ queryKey: [CHAVE_ATIVOS] });
         // Valor, vida, renda, desativar e reativar mudam a quota dos meses passados (o custo da pessoa no RH), e um ativo novo, ou um que

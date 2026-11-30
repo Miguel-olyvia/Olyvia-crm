@@ -2,6 +2,11 @@
 // campo está vazio e tiram-no ao sair; o zero que a modalidade pôs não é substituído pelo valor do catálogo nem fica escondido quando a forma muda;
 // ao mudar a forma a modalidade volta à omissão; e os erros ATV55 e ATV56 da base aparecem junto do campo. As escritas e as opções são simuladas.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// P3b: os campos por tipo (definições lidas na base) não fazem parte deste teste: a leitura vem «ainda não disponível» e o painel e o detalhe ficam como antes.
+vi.mock("@/hooks/ativos/useCamposTipo", () => ({
+  CHAVE_CAMPOS: "ativos-campos",
+  useCamposTipo: () => ({ estado: "indisponivel", dados: null, mensagem: null, refazer: () => {} }),
+}));
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import type { OpcoesAtivo } from "./lib/tipos";

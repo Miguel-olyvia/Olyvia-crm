@@ -4,6 +4,7 @@
  * catálogo) e estrutura (armazéns, mesas, cadeiras...). Só se regista: nada daqui entra em preços, custos ou orçamentos.
  */
 
+import { camposTipoDaResposta, type CamposTipo } from "./camposTipo";
 import { requisicaoAbertaDaLinha, ESTADOS_REGRESSO, type EstadoRegresso, type RequisicaoAberta } from "./requisicao";
 
 export const GRUPOS_ATIVO = ["servico", "estrutura", "pessoa"] as const;
@@ -186,6 +187,9 @@ export interface Ativo {
   itDiscoGb?: number | null;
   horimetroHoras?: number | null;
   horimetroEm?: string | null;
+  /** O subtipo e os valores dos campos por tipo (P3b, `patrimonio_json`): ausentes na base antiga; `camposTipo` nunca guarda segredos nem custos. */
+  subtipoId?: string | null;
+  camposTipo?: CamposTipo;
   /** O que só `rpc_ativo_ler` junta (`patrimonio_ler_extra`): o nome do fornecedor, o kit de peças e os prazos. Ausentes na lista. */
   fornecedorNome?: string | null;
   fornecedorApagado?: boolean;
@@ -404,6 +408,8 @@ export function ativoDaLinha(l: Linha): Ativo | null {
     itDiscoGb: numeroOuNull(l.it_disco_gb),
     horimetroHoras: numeroOuNull(l.horimetro_horas),
     horimetroEm: data(l.horimetro_em),
+    subtipoId: texto(l.subtipo_id),
+    camposTipo: camposTipoDaResposta(l.campos_tipo),
   };
 }
 

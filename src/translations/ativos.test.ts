@@ -3,11 +3,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { ativosTranslations } from "./ativos";
+import { ativosCamposTranslations } from "./ativosCampos";
 import { ativosLicencasTranslations } from "./ativosLicencas";
 import { ativosPatrimonioTranslations } from "./ativosPatrimonio";
 
 const SRC = join(__dirname, "..");
-const PERMISSOES_DO_PATRIMONIO = new Set(["ativos.custos.view", "ativos.licencas.view", "ativos.licencas.edit", "ativos.linhas.view", "ativos.linhas.edit"]);
+const PERMISSOES_DO_PATRIMONIO = new Set(["ativos.custos.view", "ativos.licencas.view", "ativos.licencas.edit", "ativos.linhas.view", "ativos.linhas.edit", "ativos.campos.config"]);
 const PASTAS = ["components/ativos", "pages/ativos", "hooks/ativos", "components/sidebar"];
 
 function ficheiros(dir: string): string[] {
@@ -44,6 +45,18 @@ describe("traduções de ativos", () => {
     }
   });
 
+  it("os textos dos campos por tipo (P3b) têm pt e en com as mesmas chaves, nenhum vazio, e não repetem as dos outros módulos", () => {
+    expect(Object.keys(ativosCamposTranslations.en).sort()).toEqual(Object.keys(ativosCamposTranslations.pt).sort());
+    for (const lingua of ["pt", "en"] as const) {
+      for (const [k, v] of Object.entries(ativosCamposTranslations[lingua])) {
+        expect(v.trim(), `${lingua} ${k}`).not.toBe("");
+        expect(k in ativosTranslations[lingua], `${lingua} ${k} repetida em ativos`).toBe(false);
+        expect(k in ativosPatrimonioTranslations[lingua], `${lingua} ${k} repetida no património`).toBe(false);
+        expect(k in ativosLicencasTranslations[lingua], `${lingua} ${k} repetida nas licenças`).toBe(false);
+      }
+    }
+  });
+
   it("nenhum texto está vazio", () => {
     for (const lingua of ["pt", "en"] as const) for (const [k, v] of Object.entries(ativosTranslations[lingua])) expect(v.trim(), `${lingua} ${k}`).not.toBe("");
   });
@@ -55,7 +68,7 @@ describe("traduções de ativos", () => {
         for (const m of readFileSync(f, "utf8").matchAll(/["'`](ativos\.[A-Za-z0-9_.]+|sidebar\.ativos)["'`]/g)) usadas.add(m[1]);
       }
     }
-    const chaves = new Set([...Object.keys(ativosTranslations.pt), ...Object.keys(ativosPatrimonioTranslations.pt), ...Object.keys(ativosLicencasTranslations.pt)]);
+    const chaves = new Set([...Object.keys(ativosTranslations.pt), ...Object.keys(ativosPatrimonioTranslations.pt), ...Object.keys(ativosLicencasTranslations.pt), ...Object.keys(ativosCamposTranslations.pt)]);
     // Prefixos com ${...} (tipos, estados, motivos, erros ATVnn) não se resolvem aqui: só as chaves completas.
     // `ativos.view` e `ativos.edit` são os códigos das permissões, não textos.
     const emFalta = [...usadas].filter((k) => !chaves.has(k) && !k.endsWith(".") && k !== "ativos.view" && k !== "ativos.edit" && !PERMISSOES_DO_PATRIMONIO.has(k));

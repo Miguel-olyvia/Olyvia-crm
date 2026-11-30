@@ -3,6 +3,11 @@
 // ações. Pesquisa e filtro por estado sempre à vista, estados vazios com «Registar ativo», e o cliente tolerante (indisponível, sem acesso,
 // erro). A leitura e as escritas são simuladas. Data fixa (15/06/2026): uma mesa de 1200 € a 12 meses, comprada em janeiro, vale 600 €.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// P3b: os campos por tipo (definições lidas na base) não fazem parte deste teste: a leitura vem «ainda não disponível» e o painel e o detalhe ficam como antes.
+vi.mock("@/hooks/ativos/useCamposTipo", () => ({
+  CHAVE_CAMPOS: "ativos-campos",
+  useCamposTipo: () => ({ estado: "indisponivel", dados: null, mensagem: null, refazer: () => {} }),
+}));
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { LanguageProvider } from "@/contexts/LanguageContext";

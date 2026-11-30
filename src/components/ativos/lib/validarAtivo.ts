@@ -46,6 +46,8 @@ export interface CamposAtivo {
   /** Os campos da ficha (P3: marca, modelo, fornecedor, garantia, código antigo, IT, horímetro) e os com que o formulário abriu: só o que mudou vai à base. */
   detalhes?: DetalhesFicha;
   detalhesIniciais?: DetalhesFicha;
+  /** O subtipo e os campos por tipo (P3b) que mudaram, já no formato de `p_detalhes` (`subtipo_id`, `campos_tipo`); vazio se nada mudou. Calculado por `useCamposTipoFormulario`. */
+  camposTipoEnvio?: Record<string, unknown>;
 }
 
 export type ErrosAtivo = Partial<Record<CampoAtivo, string>>;
@@ -236,7 +238,7 @@ function detalhesDoAtivo(c: CamposAtivo): Record<string, unknown> | null {
   const atual = validas.includes(escolhida) ? escolhida : "";
   const modalidade: Record<string, unknown> = atual === (c.modalidadeInicial ?? "") ? {} : { modalidade: atual === "" ? null : atual };
   const ficha = detalhesParaEnviar(c.detalhes ?? DETALHES_VAZIOS, c.detalhesIniciais ?? DETALHES_VAZIOS, contextoDosDetalhes(c));
-  const todos = { ...modalidade, ...ficha };
+  const todos = { ...modalidade, ...ficha, ...(c.camposTipoEnvio ?? {}) };
   return Object.keys(todos).length === 0 ? null : todos;
 }
 

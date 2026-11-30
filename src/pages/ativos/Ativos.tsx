@@ -17,9 +17,11 @@ import { NoOrganizationState } from "@/components/NoOrganizationState";
 import { AtivoDetalhe } from "@/components/ativos/AtivoDetalhe";
 import { AtivoSheet, type AvisoGuardado } from "@/components/ativos/AtivoSheet";
 import { AvisoAtivo } from "@/components/ativos/AvisoAtivo";
+import { CamposConfigPainel } from "@/components/ativos/CamposConfigPainel";
 import { DesativarAtivoDialog } from "@/components/ativos/DesativarAtivoDialog";
 import { FaixaMaquinasAtrasadas } from "@/components/ativos/FaixaMaquinasAtrasadas";
 import { FaixaPorDevolver } from "@/components/ativos/FaixaPorDevolver";
+import { FiltrosCampos, defsFiltraveis } from "@/components/ativos/FiltrosCampos";
 import { GrupoPessoas } from "@/components/ativos/GrupoPessoas";
 import { LicencasPainel } from "@/components/ativos/LicencasPainel";
 import { ListaAtivos } from "@/components/ativos/ListaAtivos";
@@ -28,6 +30,7 @@ import { RegressoMaquinaDialogo } from "@/components/ativos/RegressoMaquinaDialo
 import { RequisitarMaquinaDialogo } from "@/components/ativos/RequisitarMaquinaDialogo";
 import { SituacaoAtivoDialogo } from "@/components/ativos/SituacaoAtivoDialogo";
 import { SaidasPorDevolver } from "@/components/ativos/SaidasPorDevolver";
+import { PERMISSAO_CONFIGURAR_CAMPOS, SeparadorCampos, VALOR_SEPARADOR_CAMPOS } from "@/components/ativos/SeparadorCampos";
 import { SeparadorLicencas, VALOR_SEPARADOR_LICENCAS } from "@/components/ativos/SeparadorLicencas";
 import { SeparadorSaidas, VALOR_SEPARADOR_SAIDAS } from "@/components/ativos/SeparadorSaidas";
 import { TotaisGrupo } from "@/components/ativos/TotaisGrupo";
@@ -36,7 +39,7 @@ import { ICONE_GRUPO, TOM_GRUPO } from "@/components/ativos/lib/ativosUi";
 import { useAgora } from "@/components/ativos/lib/useAgora";
 import type { Requisicao } from "@/components/ativos/lib/requisicao";
 import {
-  doEstado, filtrarAtivos, FILTRO_FICHA_VAZIO, FILTROS_ESTADO, FILTROS_USO, marcasDaLista, modelosDaLista, type FiltroEstado, type FiltroFicha, type FiltroUso,
+  camposDoGrupo, contarFiltrosCampos, doEstado, filtrarAtivos, FILTRO_CAMPOS_VAZIO, FILTRO_FICHA_VAZIO, FILTROS_ESTADO, FILTROS_USO, marcasDaLista, modelosDaLista, semCamposDoGrupo, type FiltroCampos, type FiltroEstado, type FiltroFicha, type FiltroUso,
 } from "@/components/ativos/lib/filtrarAtivos";
 import { estadoDoAtivo, totaisAtivos } from "@/components/ativos/lib/resumoAtivo";
 import { GRUPOS_ATIVO, type Ativo, type AtivosLidos, type GrupoAtivo } from "@/components/ativos/lib/tipos";
@@ -50,6 +53,7 @@ import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCompany } from "@/contexts/CompanyContext";
 import { useAtivos } from "@/hooks/ativos/useAtivos";
+import { useCamposTipo } from "@/hooks/ativos/useCamposTipo";
 import { usePatrimonioOpcoes } from "@/hooks/ativos/usePatrimonioOpcoes";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -142,6 +146,8 @@ export default function Ativos() {
   const podeVer = hasPermission(PERMISSAO_VER_ATIVOS);
   const podeVerLicencas = hasPermission(PERMISSAO_VER_LICENCAS);
   const podeEditar = hasPermission(PERMISSAO_EDITAR_ATIVOS);
+  // P3b: o separador «Campos» (configurar os campos por tipo) só aparece a quem tem `ativos.campos.config`; a base recusa a quem não a tem.
+  const podeConfigurarCampos = hasPermission(PERMISSAO_CONFIGURAR_CAMPOS);
   const podeVerValorStock = hasPermission(PERMISSAO_VER_STOCK) && hasPermission(PERMISSAO_VER_CUSTO_STOCK);
 
   const [grupo, setGrupo] = useState<GrupoAtivo>("servico");
@@ -150,11 +156,15 @@ export default function Ativos() {
   const [emSaidas, setEmSaidas] = useState(() => params.get("aba") === VALOR_SEPARADOR_SAIDAS);
   // «Licenças» também não é um grupo de ativos (`?aba=licencas`). Quem só tem `ativos.licencas.view` vê só este painel, sem separadores.
   const [emLicencas, setEmLicencas] = useState(() => params.get("aba") === VALOR_SEPARADOR_LICENCAS);
+  // «Campos» também não é um grupo de ativos (`?aba=campos`).
+  const [emCampos, setEmCampos] = useState(() => params.get("aba") === VALOR_SEPARADOR_CAMPOS);
   const [texto, setTexto] = useState("");
   const [estado, setEstado] = useState<FiltroEstado>("ativos");
   const [uso, setUso] = useState<FiltroUso>("todos");
   // Os filtros da ficha (P3): marca, modelo, fornecedor e garantia a terminar. `hoje` junta-se ao aplicar.
   const [ficha, setFicha] = useState<FiltroFicha>(FILTRO_FICHA_VAZIO);
+  // Os filtros por característica (P3b): um por definição de lista ou sim/não; as definições vêm da leitura dos campos (tolerante: sem elas não há filtros).
+  const [filtroCampos, setFiltroCampos] = useState<FiltroCampos>(FILTRO_CAMPOS_VAZIO);
   const [aviso, setAviso] = useState<string | null>(null);
   const [erroAcao, setErroAcao] = useState<string | null>(null);
   const [painel, setPainel] = useState<PainelSheet | null>(null);
@@ -173,6 +183,7 @@ export default function Ativos() {
   // «Todos» e «Desativados» pedem também os desativados à base; «Desativados» filtra-se depois no ecrã.
   const leitura = useAtivos({ incluirDesativados: estado !== "ativos", enabled: podeVer && !permissoesACarregar });
   const dados = leitura.dados;
+  const defsCampos = useCamposTipo(podeVer && !permissoesACarregar).dados?.defs;
   const hoje = hojeLocal();
   // Os fornecedores (só o nome, para o filtro): se não puderam ser lidos, o filtro por fornecedor não aparece.
   const { opcoes: opcoesPatrimonio } = usePatrimonioOpcoes(podeVer && !permissoesACarregar);
@@ -206,11 +217,13 @@ export default function Ativos() {
   const semAcesso = naoPodeVer && !soLicencas;
   // Com as duas permissões o painel das licenças é um separador; só com a de licenças é o ecrã inteiro.
   const painelLicencas = podeVerLicencas && (soLicencas || emLicencas);
+  const painelCampos = podeConfigurarCampos && emCampos && !painelLicencas;
   const detalhe = detalheId && dados ? procurarEm(dados, detalheId) : null;
   const mudarGrupo = (g: string) => {
     setEmSaidas(g === VALOR_SEPARADOR_SAIDAS);
     setEmLicencas(g === VALOR_SEPARADOR_LICENCAS);
-    if (g !== VALOR_SEPARADOR_SAIDAS && g !== VALOR_SEPARADOR_LICENCAS) setGrupo(g as GrupoAtivo);
+    setEmCampos(g === VALOR_SEPARADOR_CAMPOS);
+    if (g !== VALOR_SEPARADOR_SAIDAS && g !== VALOR_SEPARADOR_LICENCAS && g !== VALOR_SEPARADOR_CAMPOS) setGrupo(g as GrupoAtivo);
     setAviso(null);
     setErroAcao(null);
   };
@@ -263,10 +276,15 @@ export default function Ativos() {
 
   const lista = (g: GrupoAtivo, dadosDoGrupo: readonly Ativo[]): JSX.Element => {
     if (doEstado(dadosDoGrupo, estado).length === 0) return estadoVazio(g);
-    const filtrado = filtrarAtivos(dadosDoGrupo, estado, texto, rhOculto, usoAplicado, fichaAplicada);
+    // Os filtros por característica valem só no separador onde foram escolhidos: os dos outros separadores nunca esvaziam esta lista.
+    const camposDoSeparador = camposDoGrupo(filtroCampos, defsCampos ?? [], g);
+    const camposAtivos = contarFiltrosCampos(camposDoSeparador) > 0;
+    const filtrado = filtrarAtivos(dadosDoGrupo, estado, texto, rhOculto, usoAplicado, fichaAplicada, camposDoSeparador, defsCampos ?? []);
     // Só os filtros (sem pesquisa) tiraram tudo: diz-o e dá um botão para os limpar.
-    const soOsFiltros = (usoAplicado !== "todos" || fichaAtiva) && texto.trim() === "";
-    const mensagemVazia = !soOsFiltros ? "ativos.vazio.pesquisa" : usoAplicado !== "todos" ? "ativos.vazio.uso" : "ativos.vazio.ficha";
+    const soOsFiltros = (usoAplicado !== "todos" || fichaAtiva || camposAtivos) && texto.trim() === "";
+    const mensagemVazia = !soOsFiltros
+      ? "ativos.vazio.pesquisa"
+      : usoAplicado !== "todos" ? "ativos.vazio.uso" : fichaAtiva ? "ativos.vazio.ficha" : "ativos.vazio.campos";
     return filtrado.length === 0
       ? (
         <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
@@ -282,13 +300,24 @@ export default function Ativos() {
               {t("ativos.filtro.fichaLimpar")}
             </Button>
           )}
+          {camposAtivos && (
+            <Button
+              type="button" variant="outline" onClick={() => { setFiltroCampos((f) => semCamposDoGrupo(f, defsCampos ?? [], g)); setAviso(null); }}
+              className={cn("min-h-11 rounded-xl", FOCO)}
+            >
+              {t("ativos.campos.filtro.limpar")}
+            </Button>
+          )}
         </div>
       )
       : <ListaAtivos grupo={g} ativos={filtrado} mes={mes} rhOculto={rhOculto} aoAbrir={(a, el) => { lembrar(el); setDetalheId(a.id); }} agoraMs={agoraMs} podeVerCustos={podeVerCustos} />;
   };
 
-  const resumo = (dadosDoGrupo: readonly Ativo[]): string =>
-    t("ativos.resumo", { n: filtrarAtivos(dadosDoGrupo, estado, texto, rhOculto, usoAplicado, fichaAplicada).length, total: doEstado(dadosDoGrupo, estado).length });
+  const resumo = (g: GrupoAtivo, dadosDoGrupo: readonly Ativo[]): string =>
+    t("ativos.resumo", {
+      n: filtrarAtivos(dadosDoGrupo, estado, texto, rhOculto, usoAplicado, fichaAplicada, camposDoGrupo(filtroCampos, defsCampos ?? [], g), defsCampos ?? []).length,
+      total: doEstado(dadosDoGrupo, estado).length,
+    });
   const pesquisaAtiva = texto.trim() !== "";
 
   const painelDoGrupo = (g: GrupoAtivo, d: AtivosLidos): JSX.Element => (
@@ -358,9 +387,18 @@ export default function Ativos() {
           )}
         >
           {aviso && <CircleCheck aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />}
-          {aviso ?? resumo(d[g])}
+          {aviso ?? resumo(g, d[g])}
         </p>
       </div>
+      {defsFiltraveis(defsCampos ?? [], d[g]).length > 0 && (
+        <div className="border-b px-4 py-1 sm:px-5">
+          <FiltrosCampos
+            defs={defsFiltraveis(defsCampos ?? [], d[g])} valor={camposDoGrupo(filtroCampos, defsCampos ?? [], g)}
+            aoLimpar={() => setFiltroCampos((f) => semCamposDoGrupo(f, defsCampos ?? [], g))}
+            aoMudar={(id, pedido) => { setFiltroCampos((f) => ({ ...f, [id]: pedido })); setAviso(null); }}
+          />
+        </div>
+      )}
       {(erroAcao || d.truncado) && (
         <div className="space-y-2 border-b p-4 sm:px-5">
           {erroAcao && <AvisoAtivo tom="erro" role="alert">{erroAcao}</AvisoAtivo>}
@@ -445,15 +483,15 @@ export default function Ativos() {
 
       {leitura.estado === "ok" && dados && !naoPodeVer && (
         <>
-          {!emSaidas && !painelLicencas && (
+          {!emSaidas && !painelLicencas && !painelCampos && (
             <TotaisGrupo
               grupo={grupo} totais={totaisAtivos(dados[grupo], mes)} parcial={dados.truncado} soEmUso={estado !== "ativos"} podeVerCustos={podeVerCustos}
               parado={grupo === "estrutura" ? custoParadoDosAtivos(dados.pessoa, mes, hoje) : null}
               livres={grupo === "pessoa" ? livres : null}
             />
           )}
-          <Tabs value={painelLicencas ? VALOR_SEPARADOR_LICENCAS : emSaidas ? VALOR_SEPARADOR_SAIDAS : grupo} onValueChange={mudarGrupo} className="space-y-4" aria-busy={leitura.aAtualizar}>
-            <TabsList aria-label={t("ativos.separadores")} className={cn("grid h-auto w-full grid-cols-2 gap-1.5 rounded-2xl border bg-muted/50 p-1.5", podeVerLicencas ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
+          <Tabs value={painelLicencas ? VALOR_SEPARADOR_LICENCAS : painelCampos ? VALOR_SEPARADOR_CAMPOS : emSaidas ? VALOR_SEPARADOR_SAIDAS : grupo} onValueChange={mudarGrupo} className="space-y-4" aria-busy={leitura.aAtualizar}>
+            <TabsList aria-label={t("ativos.separadores")} className={cn("grid h-auto w-full grid-cols-2 gap-1.5 rounded-2xl border bg-muted/50 p-1.5", podeVerLicencas === podeConfigurarCampos ? (podeVerLicencas ? "sm:grid-cols-6" : "sm:grid-cols-4") : "sm:grid-cols-5")}>
               {GRUPOS_ATIVO.map((g) => {
                 const Icone = ICONE_GRUPO[g];
                 return (
@@ -488,6 +526,7 @@ export default function Ativos() {
               })}
               <SeparadorSaidas />
               {podeVerLicencas && <SeparadorLicencas />}
+              {podeConfigurarCampos && <SeparadorCampos />}
             </TabsList>
             {GRUPOS_ATIVO.map((g) => (
               <TabsContent key={g} value={g} className="mt-0 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
@@ -499,6 +538,11 @@ export default function Ativos() {
                 organizationId={activeCompany.id} ligacaoFrota={hasPermission(PERMISSAO_VER_FROTA)} podeGerirLicencas={hasPermission(PERMISSAO_EDITAR_LICENCAS)}
               />
             </TabsContent>
+            {podeConfigurarCampos && (
+              <TabsContent value={VALOR_SEPARADOR_CAMPOS} className="mt-0 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
+                <CamposConfigPainel />
+              </TabsContent>
+            )}
             {podeVerLicencas && (
               <TabsContent value={VALOR_SEPARADOR_LICENCAS} className="mt-0 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
                 <LicencasPainel organizationId={activeCompany.id} hoje={hoje} />

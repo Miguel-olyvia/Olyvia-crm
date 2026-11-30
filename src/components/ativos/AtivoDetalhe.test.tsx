@@ -3,6 +3,11 @@
 // enquanto carrega. As regras: o kit só existe em Pessoas > ferramentas; os prazos em qualquer grupo, mas só depois de a leitura estar feita.
 // As leituras e as escritas são simuladas.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// P3b: os campos por tipo (definições lidas na base) não fazem parte deste teste: a leitura vem «ainda não disponível» e o painel e o detalhe ficam como antes.
+vi.mock("@/hooks/ativos/useCamposTipo", () => ({
+  CHAVE_CAMPOS: "ativos-campos",
+  useCamposTipo: () => ({ estado: "indisponivel", dados: null, mensagem: null, refazer: () => {} }),
+}));
 import { cleanup, render, screen } from "@testing-library/react";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { ativoDaLinha, ativoLidoDaResposta, type Ativo } from "./lib/tipos";

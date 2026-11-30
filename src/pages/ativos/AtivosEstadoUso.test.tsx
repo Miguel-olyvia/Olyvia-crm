@@ -2,6 +2,11 @@
 // «Mudar situação» do detalhe só aparece a quem pode editar e com a situação lida da base, e o filtro por estado de uso: filtra, diz quando não
 // há nenhum e limpa-se com um botão, e desaparece (limpando-se) se a base deixar de devolver a situação. A leitura e as escritas são simuladas.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// P3b: os campos por tipo (definições lidas na base) não fazem parte deste teste: a leitura vem «ainda não disponível» e o painel e o detalhe ficam como antes.
+vi.mock("@/hooks/ativos/useCamposTipo", () => ({
+  CHAVE_CAMPOS: "ativos-campos",
+  useCamposTipo: () => ({ estado: "indisponivel", dados: null, mensagem: null, refazer: () => {} }),
+}));
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { LanguageProvider } from "@/contexts/LanguageContext";

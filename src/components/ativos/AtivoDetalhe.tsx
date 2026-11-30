@@ -24,6 +24,7 @@ import { ArmazemDoAtivoSecao } from "./ArmazemDoAtivoSecao";
 import { AvisoAtivo } from "./AvisoAtivo";
 import { Linha, Seccao, TITULO_SECCAO } from "./DetalheBlocos";
 import { EtiquetaEstado } from "./EtiquetaEstado";
+import { CaracteristicasDoAtivo } from "./CaracteristicasDoAtivo";
 import { FichaDoAtivo, type EstadoLeitura } from "./FichaDoAtivo";
 import { KitPecasSecao } from "./KitPecasSecao";
 import { LinhaDeVida } from "./LinhaDeVida";
@@ -287,6 +288,7 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
           </div>
 
           <FichaDoAtivo a={comExtras} leitura={leitura} />
+          <CaracteristicasDoAtivo ativo={a} podeEditar={podeEditar && !desativado} />
 
           {/* O kit e os prazos vêm de `rpc_ativo_ler`: enquanto carrega reserva-se o espaço (sem saltos), se falhou diz-se, e só depois de lida
               aparecem as secções (nunca vazias a prometer o que não existe). */}
