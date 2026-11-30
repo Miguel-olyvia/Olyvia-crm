@@ -172,7 +172,46 @@ const horaLisboa = (iso: string) =>
 const diaLisboa = (iso: string) =>
   new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", day: "2-digit", timeZone: "Europe/Lisbon" }).format(new Date(iso));
 
-export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null) {
+/* ------------------------------------------------------------------ Saúde das Ligações (cg_ler_saude, em direto) */
+export type SaudeCG = Record<string, { n: number; total?: number | null; exemplos?: (string | number)[] | null; [k: string]: unknown }>;
+
+/** O que cada verificação mede (o texto que acompanha os números). */
+const SAUDE_TXT: Record<string, string> = {
+  "t.client_contracts.signature_method": "contratos assinados sem método de assinatura",
+  "t.faturas.numero": "faturas fora da série real (FT/FR/FS/NC aaaa/…)",
+  "t.faturas.base_mao_obra": "faturas com base de mão de obra a 0",
+  "t.ops_obra.iniciada_em": "obras «planeada» já com data de início",
+  "t.ops_obra.real": "obras com dois custos reais diferentes (real e por fases)",
+  "t.pessoas_vinculos": "vínculos a termo certo em vigor sem data de fim",
+  "t.stocks": "linhas de stock com quantidade e sem custo médio",
+  "t.ops_obra.plano.exec": "tarefas feitas ou validadas sem horas registadas no plano",
+  "i.al.sem_custo_real": "obras em curso sem nenhum custo real registado",
+  "i.com.custo": "comerciais sem retribuição em vigor",
+  "i.cm.taxa_aceitacao": "orçamentos aceites no mesmo dia em que foram enviados (importados já aceites)",
+  "i.op.vazios": "módulos da app sem registos nesta organização",
+};
+/** Nós da linhagem que dependem da mesma verificação. */
+const SAUDE_ALIAS: Record<string, string> = { "i.dec.custo_comerciais": "i.com.custo", "i.obr.horas_reg": "t.ops_obra.plano.exec" };
+
+/** Põe o estado e a nota de cada nó verificado em direto; os outros ficam como estão. */
+export function aplicarSaude(lig: LinhagemCG, saude: SaudeCG | null | undefined): LinhagemCG {
+  if (!saude) return lig;
+  const nos = lig.nos.map((no) => {
+    const k = SAUDE_ALIAS[no.id] || no.id;
+    const v = saude[k];
+    if (!v || typeof v.n !== "number") return no;
+    const problema = no.estado && no.estado !== "ok" ? no.estado : k.startsWith("i.") ? "suspeito" : "incoerencia_bd";
+    const ex = (v.exemplos || []).slice(0, 5).join(", ");
+    const de = v.total != null ? ` de ${v.total}` : "";
+    const nota = v.n > 0
+      ? `Em direto: ${v.n}${de} ${SAUDE_TXT[k] || ""}${ex ? ` (ex.: ${ex})` : ""}. Reportado ao módulo; o painel não corrige.`
+      : `Em direto: nenhum caso${de ? ` (${v.total} verificados)` : ""} — ${SAUDE_TXT[k] || "verificação"}.`;
+    return { ...no, estado: v.n > 0 ? problema : "ok", nota };
+  });
+  return { ...lig, nos };
+}
+
+export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, saude?: SaudeCG | null) {
   const s = montarSnapshot(base);
   const comerciais = montarComerciais(s, base.q3);
   const GP = new Map(A<J>(base.gantt).map((g) => [g.id, g]));
@@ -238,6 +277,6 @@ export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null) {
   };
   const ex = montarExtra(extra);
   if (ex) D.extra = ex;
-  if (lig) D.lig = lig;
+  if (lig) D.lig = aplicarSaude(lig, saude);
   return D;
 }
