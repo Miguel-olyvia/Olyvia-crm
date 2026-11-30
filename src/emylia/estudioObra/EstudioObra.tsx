@@ -29,7 +29,7 @@ import type { Ctx } from "../pecas";
 import { NaFrente } from "../NaFrente";
 import { COR_FASE, FASES_OBRA } from "../fasesObra";
 import { dataCurta, diasDaObra, isoDia } from "../planoObra";
-import { diasQuePode, blocosForaDaObra, faltaParaArrancar, inicioDoPlano, motivoOcupado, obraQueOcupa, obrasDosTecnicos, ocupacaoDosTecnicos, tecnicosDoOficio } from "../preparacaoObra";
+import { oficioDaTarefa, diasQuePode, blocosForaDaObra, faltaParaArrancar, inicioDoPlano, motivoOcupado, obraQueOcupa, obrasDosTecnicos, ocupacaoDosTecnicos, tecnicosDoOficio } from "../preparacaoObra";
 import { materiaisPorFase, porValidar, progresso } from "../obraOps";
 import { duracaoMinima, enviosDe, MOTIVOS_AJUSTE, podeAjustar } from "../trabalhoObra";
 import { fimDe } from "../ajustesPlano";
@@ -1335,10 +1335,15 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
               {f.tis.map((ti, k) => {
                 const t = p.tasks[ti], v = estadoVivo(t, p), atraso = diasDeAtraso(t, p);
                 const dy = desvioLinha(f.n, k, ti), aqui = ord?.ti === ti;
+                // 30/11 (Ricardo: «agrupar: canalização é igual seja para casa de banho ou cozinha»): as tarefas seguidas do mesmo ofício
+                // levam uma risca à esquerda, a marcar o grupo
+                const of = oficioDaTarefa(t), igual = (j: number) => j >= 0 && j < f.tis.length && !!of && oficioDaTarefa(p.tasks[f.tis[j]]) === of;
+                const noGrupo = igual(k - 1) || igual(k + 1);
                 return (
                   <div key={ti} className={cn("group flex border-b border-border bg-card last:border-b-0", sel === ti && "bg-primary/[0.04]", aLigar?.alvo === ti && "bg-primary/[0.08]", aqui && "relative z-30 shadow-lg ring-2 ring-primary/40", ord && !aqui && "transition-transform duration-150")}
                     style={dy ? { transform: `translateY(${dy}px)` } : undefined} onPointerEnter={() => setHov(ti)} onPointerLeave={() => setHov((h) => (h === ti ? null : h))}>
-                    <div className={cn("sticky left-0 z-10 flex shrink-0 items-stretch bg-card", rotulo)} style={largura}>
+                    <div className={cn("sticky left-0 z-10 flex shrink-0 items-stretch bg-card", rotulo)} style={largura} title={noGrupo ? `Grupo: ${t.sk}` : undefined}>
+                      {noGrupo && <span aria-hidden="true" data-grupo={of} className={cn("absolute left-0 w-1 bg-primary/45", igual(k - 1) ? "top-0" : "top-1.5 rounded-t-full", igual(k + 1) ? "-bottom-px" : "bottom-1.5 rounded-b-full")} />}
                       {podeOrdenar && (
                         <button type="button" data-pegador={ti} aria-label={`Mudar a ordem de ${nomeNoPlano(p, t)}: lugar ${k + 1} de ${f.tis.length} na fase ${f.n}. Setas para cima e para baixo para mudar.`}
                           title="Arraste para mudar a ordem (ou use as setas do teclado)"

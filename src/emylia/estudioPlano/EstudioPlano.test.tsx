@@ -122,3 +122,22 @@ describe("Estúdio do plano: quando os técnicos estão ocupados (11/11)", () =>
     expect(screen.getByRole("img", { name: new RegExp(`${nome} de férias`) })).toBeTruthy();
   });
 });
+
+// 30/11 (Ricardo: «não consigo mudar o nome das tarefas»)
+describe("o nome da tarefa só nesta obra, no painel", () => {
+  it("o lápis muda o nome; o do serviço fica por baixo e repõe-se", () => {
+    montar();
+    fireEvent.click(within(screen.getByRole("region", { name: "Alertas e sugestões" })).getByRole("button", { name: "Abrir" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mudar o nome da tarefa nesta obra" }));
+    const campo = screen.getByRole("textbox", { name: "Nome da tarefa nesta obra" });
+    const servico = (campo as HTMLInputElement).value;
+    fireEvent.change(campo, { target: { value: "Canalização (wc e cozinha)" } });
+    fireEvent.blur(campo);
+    expect(screen.getByRole("heading", { name: /Canalização \(wc e cozinha\)/ })).toBeTruthy();
+    expect(screen.getByText(new RegExp(`Serviço do Catálogo: ${servico.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`))).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Repor o nome" }));
+    // (este arnês não redesenha sozinho: abrir o campo outra vez mostra o nome reposto)
+    fireEvent.click(screen.getByRole("button", { name: "Mudar o nome da tarefa nesta obra" }));
+    expect((screen.getByRole("textbox", { name: "Nome da tarefa nesta obra" }) as HTMLInputElement).value).toBe(servico);
+  });
+});

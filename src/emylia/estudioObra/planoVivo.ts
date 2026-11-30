@@ -245,6 +245,9 @@ export function nomeCurtoTarefa(nome: string): string {
   return n.charAt(0).toLocaleUpperCase("pt-PT") + n.slice(1);
 }
 
+/** 30/11: o nome de uma tarefa para o técnico e as listas: o que o gestor lhe deu nesta obra; sem ele, o nome curto do serviço. */
+export const nomeDaTarefa = (t: Pick<Tarefa, "nome" | "nomeObra">): string => t.nomeObra || nomeCurtoTarefa(t.nome);
+
 /** 25/11 (revisão do Estúdio da obra, 1048: casa de banho e cozinha): a divisão de uma tarefa dos modelos de obra («MO Modelo Remodelação
  *  Completa - Cozinha · eletricidade» → «Cozinha»); null nas outras. */
 export function divisaoDaTarefa(nome: string): string | null {
@@ -253,7 +256,9 @@ export function divisaoDaTarefa(nome: string): string | null {
 }
 /** O nome curto com a divisão quando o plano tem mais do que uma (as duas «Demolição e remoção» da 1048 eram iguais no ecrã):
  *  «Demolição e remoção · cozinha». Com uma divisão só, fica o nome curto. */
-export function nomeNoPlano(p: Pick<Plano, "tasks">, t: Pick<Tarefa, "nome">): string {
+export function nomeNoPlano(p: Pick<Plano, "tasks">, t: Pick<Tarefa, "nome" | "nomeObra">): string {
+  // 30/11: o nome que o gestor deu à tarefa nesta obra vale como está
+  if (t.nomeObra) return t.nomeObra;
   const c = nomeCurtoTarefa(t.nome), d = divisaoDaTarefa(t.nome);
   if (!d) return c;
   const divs = new Set<string>();

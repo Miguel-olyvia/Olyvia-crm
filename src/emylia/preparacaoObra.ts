@@ -221,6 +221,24 @@ export const tecnicosDepois = (d: Pick<Negocio, "f">): boolean => d.f?.tecnicos_
  *  (f.arrancar_sem_materiais = "Sim"); os que faltam ficam no plano como «por receber», nas tarefas que os usam. */
 export const arrancarSemMateriais = (d: Pick<Negocio, "f">): boolean => d.f?.arrancar_sem_materiais === "Sim";
 
+/** 30/11 (Ricardo: «vamos ter sempre de agrupar: se no mesmo sítio fazemos canalização, é igual seja para casa de banho ou cozinha;
+ *  eletricidade igual»): num plano novo, dentro de cada fase, as tarefas do mesmo ofício ficam seguidas na lista (a eletricidade da casa
+ *  de banho, a da cozinha e o quadro elétrico juntos; depois a canalização), pela ordem em que cada ofício começa. As datas não mudam
+ *  (cada ofício já faz as suas tarefas umas a seguir às outras); só a ordem da lista (Tarefa.ordem), que o gestor pode mudar a arrastar.
+ *  Uma fase em que nada muda de lugar fica sem ordem marcada. */
+export const oficioDaTarefa = (t: Pick<Tarefa, "sk"> & { perfilId?: string }): string => t.perfilId || t.sk.trim().toLowerCase();
+export function agruparPorOficio(p: Pick<Plano, "tasks">): void {
+  const fases = [...new Set(p.tasks.map((t) => t.fase ?? 1))];
+  for (const f of fases) {
+    const L = p.tasks.map((t, i) => ({ t, i })).filter((x) => (x.t.fase ?? 1) === f && x.t.corrige == null).sort((a, b) => a.t.dia - b.t.dia || a.i - b.i);
+    const primeiro = new Map<string, number>();
+    L.forEach((x, k) => { const o = oficioDaTarefa(x.t); if (o && !primeiro.has(o)) primeiro.set(o, k); });
+    const lugar = (x: (typeof L)[number], k: number) => { const o = oficioDaTarefa(x.t); return o ? primeiro.get(o)! : k; };
+    const G = L.map((x, k) => ({ x, k })).sort((a, b) => lugar(a.x, a.k) - lugar(b.x, b.k) || a.k - b.k);
+    if (G.every((g, k) => g.k === k)) continue;
+    G.forEach((g, k) => { g.x.t.ordem = k; });
+  }
+}
 export function planoDoOrcamento(d: Negocio, S: Estado): Plano {
   const C = custosDe(S);
   // 26/11 (etapa 5): o ofício de cada tarefa, igual para a lição e para a tarefa (a chave da lição tem de ser a mesma nos dois lados)
@@ -247,6 +265,7 @@ export function planoDoOrcamento(d: Negocio, S: Estado): Plano {
   }
   // 9/11: com o dia de início, os técnicos livres (sem outra obra nesses dias, nem outra tarefa desta)
   if (plano.inicio && !tecnicosDepois(d)) escolherTecnicos(plano, ocupacaoDosTecnicos(S, d.id), escolhasDoNegocio(d.f ?? {}));
+  agruparPorOficio(plano);
   return plano;
 }
 

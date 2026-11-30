@@ -360,6 +360,8 @@ export const MOTIVOS_DA_VISITA: readonly string[] = ["Outros materiais", "Juntar
 /** O número da proposta que está em cima da mesa (1 se nunca se refez). */
 export const versaoAtual = (o: Orcamento) => (o.versoes?.length ?? 0) + 1;
 export interface Tarefa { nome: string; svcs: SvcId[]; dia: number; dur: number; sk: string; h: number; tec: string | null; /** a fase da obra (planos do orçamento) */ fase?: number;
+  /** 30/11 (Ricardo: «não consigo mudar o nome das tarefas»; Rúben: «ter o serviço base e depois mudar o nome por obra»): o nome desta
+   *  tarefa só nesta obra. `nome` continua o do serviço do Catálogo (as contas, as microtarefas e os materiais lêem-se por ele). */ nomeObra?: string;
   /** 22/10: o ofício pelo id do perfil do Catálogo (o técnico escolhe-se pelo perfil; sem técnicos do perfil, tec fica null: por atribuir) */ perfilId?: string;
   /** 15/10: uma nota das Operações para a equipa (ex.: "levar o andaime") */ nota?: string;
   /** 15/10: o que o técnico registou (horas, fotografias) e a validação do supervisor (obraOps.ts) */ exec?: ExecTarefa;
@@ -4729,6 +4731,19 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       guardarBase(p); // 25/11: o retrato do plano gerado, antes da primeira mudança (o antes e depois)
       if (!moverNaOrdem(p, ti, para)) return false;
       log(d, `Plano: ${t.nome} passou para o ${(t.ordem ?? 0) + 1}.º lugar da fase ${t.fase ?? 1}`);
+      return true;
+    },
+    /** 30/11 (Ricardo: «não consigo mudar o nome das tarefas»): o nome da tarefa só nesta obra; vazio (ou igual ao do serviço) volta ao
+     *  nome do serviço do Catálogo. O serviço e o orçamento não mudam. */
+    renomearTarefa(id: number, ti: number, nome: string): boolean {
+      if (!exigePerm("obra.planear")) return false;
+      const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
+      if (!p || !t || p.estado === "concluída") return false;
+      const n = nome.replace(/\s+/g, " ").trim().slice(0, 120), novo = n && n !== t.nome ? n : undefined;
+      if (novo === t.nomeObra) return false;
+      const antes = t.nomeObra ?? t.nome;
+      if (novo) t.nomeObra = novo; else delete t.nomeObra;
+      log(d, novo ? `Plano: «${antes}» passa a chamar-se «${novo}» nesta obra` : `Plano: «${antes}» volta ao nome do serviço, «${t.nome}»`);
       return true;
     },
     /** 24/11: o gestor muda as microtarefas de uma tarefa só nesta obra (microtarefas.ts); a ficha do Catálogo não muda. */

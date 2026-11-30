@@ -23,6 +23,7 @@ import { medicoesDe, rotuloDia } from "./preparacaoObra";
 import { podeNeg } from "./permissoes";
 import { AbrirEstudioMedidas } from "./estudioPlano/EstudioMedidas";
 import { RESPONSAVEL_OBRA, equipamentosDaObra, estadoDe, fotoExemplo, materiaisPorFase, nomeCurtoTarefa } from "./obraOps";
+import { nomeDaTarefa } from "./estudioObra/planoVivo";
 import { useInventario } from "./inventario/loja";
 import { detalheMicro, listaMicro, microFeitas, microPorDia, ritmoMicro } from "./microtarefas";
 import { resumoEcNegocio } from "./inventario/ponteNegocios";
@@ -205,7 +206,7 @@ export function HojeTecnico(ctx: Ctx) {
               <li key={x.d.id + ":" + x.ti} className="flex items-start gap-3 px-4 py-3">
                 <Check className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden="true" />
                 <span className="min-w-0">
-                  <span className="block text-[15px] font-medium" title={x.t.nome}>{nomeCurtoTarefa(x.t.nome)}</span>
+                  <span className="block text-[15px] font-medium" title={x.t.nome}>{nomeDaTarefa(x.t)}</span>
                   <span className="block text-sm text-muted-foreground">{x.d.nome} · {x.porOutro ? `dada por feita por ${x.quem}` : `validada por ${x.quem}`}</span>
                 </span>
               </li>
@@ -268,7 +269,7 @@ function TarefaDeHoje({ ctx, d, ti }: { ctx: Ctx; d: Negocio; ti: number }) {
           <p className="text-sm text-white/80">{fase ? `Fase ${t.fase} · ${fase.curto}` : t.sk} · {rotuloDiaTarefa(t, p.dia)}</p>
           <span className="rounded-full bg-white shadow-sm"><ChipEstado e={ex} /></span>
         </div>
-        <h2 className="mt-0.5 text-2xl font-semibold tracking-tight" title={t.nome}>{nomeCurtoTarefa(t.nome)}</h2>
+        <h2 className="mt-0.5 text-2xl font-semibold tracking-tight" title={t.nome}>{nomeDaTarefa(t)}</h2>
         <Mudou p={p} ti={ti} tec={t.tec} claro />
         <p className="mt-1 text-[15px] text-white/90">{d.nome} · {d.servico}</p>
         <div className="mt-3 flex flex-wrap gap-2">
@@ -561,7 +562,7 @@ function TarefaASeguir({ ctx, x, eu }: { ctx: Ctx; x: ASeguir; eu: string }) {
         <div className="min-w-0 flex-1 p-4">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-base font-semibold" title={t.nome}>{nomeCurtoTarefa(t.nome)}</p>
+              <p className="text-base font-semibold" title={t.nome}>{nomeDaTarefa(t)}</p>
               <p className="text-sm text-muted-foreground">{d.nome} · {d.f.localidade || d.local.split(",").pop()?.trim()}</p>
               <Mudou p={p} ti={ti} tec={eu} />
             </div>
