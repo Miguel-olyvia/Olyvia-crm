@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 8389ec2af0c4 — não editar à mão.
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 0b6b79c7b4e4 — não editar à mão.
  * O código abaixo é o da maquete aprovada do Controlo de Gestão, sem alterações de lógica (ver TROCAS no script).
  * O Analista usa opts.claude (analista/motorApp.ts: Gemini pela Edge Function controlo-gestao-ai); sem ele fica escondido. */
 /* eslint-disable */
@@ -3346,6 +3346,7 @@ function ligRoute(r) {
   const doProb = document.activeElement && document.activeElement.closest && document.activeElement.closest(".lg-pb");
   const mudou = id !== LS.sel; if (mudou) LS.passo = null; LS.sel = id;
   if (!$("#lgMain")) return;
+  if (id && LS.vista === "gestao") { LS.vista = matchMedia("(max-width:760px)").matches ? "lista" : "rede"; renderView(); return; }
   if (mudou || !id) ligAplica(true);
   if (id && doProb) $("#lgMain").scrollIntoView({ behavior: REDUZ() ? "auto" : "smooth", block: "start" });
   else if (id && !ligLado()) { const pn = $("#lgPn"); if (pn && LS.vista !== "rede") pn.scrollIntoView({ behavior: REDUZ() ? "auto" : "smooth", block: "nearest" }); }
@@ -3640,9 +3641,18 @@ function ligPainel(id) {
     ${ligSec(`Todas as fontes · ${F.length}`, F.length ? `<div class="lg-fo">${F.slice(0, 30).map(f => `<a class="lg-ch ls-${esc(f.estado)}" href="${ligH(f.id)}" data-tip="${ligTx(f.nome)}"><i class="lg-dt" aria-hidden="true"></i><span>${ligTx(f.nome)}</span></a>`).join("")}${F.length > 30 ? `<span class="ts">e mais ${F.length - 30}</span>` : ""}</div>` : "")}
     ${ligDiretas(id)}`;
 }
+/* v2m · confiança por separador: dos números de cada separador, quantos estão OK e quais pedem atenção */
+function ligConfiancaHtml() {
+  const G = new Map();
+  LIG.nos.filter(n => n.camada === "indicador").forEach(n => { const m = ligModsProprios(n)[0] || "Outros"; if (!G.has(m)) G.set(m, []); G.get(m).push(n); });
+  const rows = [...G.entries()].map(([m, xs]) => ({ m: m === "Todas" ? "Rodapé (em todos os separadores)" : m.replace(/\s*\([^)]*\)\s*$/, ""), xs, mal: xs.filter(n => n.estado !== "ok") })).sort((a, b) => b.mal.length - a.mal.length || a.m.localeCompare(b.m));
+  return ligSec("Confiança por separador", `<div class="lg-cf">${rows.map(r => `<div class="lg-cf1${r.mal.length ? " mal" : ""}"><div class="h"><b>${esc(r.m)}</b><span class="ts">${r.xs.length - r.mal.length} de ${r.xs.length} OK</span></div>
+    ${r.mal.length ? `<div class="lg-cfx">${r.mal.map(n => `<a class="ls-${esc(n.estado)}" href="${ligH(n.id)}"><i class="lg-dt" aria-hidden="true"></i>${ligTx(String(n.nome).replace(/^\d+ · /, ""))}</a>`).join("")}</div>` : ""}</div>`).join("")}</div>`);
+}
 function ligSaudePainel() {
   const xs = LIG.nos.filter(n => ["incoerencia_bd", "suspeito", "sem_dados"].includes(n.estado)).sort((a, b) => LIG_EST_ORD.indexOf(a.estado) - LIG_EST_ORD.indexOf(b.estado) || LIG_COL[a.camada] - LIG_COL[b.camada]);
   return `<div class="lg-pn-h"><div style="flex:1"><div class="lg-tags"><span class="b vio">Modo Saúde</span></div><h3 tabindex="-1">Problemas encontrados</h3><div class="ts">${xs.length} pontos pedem atenção. Clica para rastrear.</div></div></div>
+    ${ligConfiancaHtml()}
     ${["incoerencia_bd", "suspeito", "sem_dados"].map(e => { const g = xs.filter(n => n.estado === e); return g.length ? ligSec(`${LIG_EST[e].n} · ${g.length}`, g.map(n => ligItem(n, null, LIG_EST[e].n)).join("")) : ""; }).join("")}
     <div class="lg-sec"><a class="lnk" href="#lgPT" data-lg="prob">Ver os problemas descritos, com os números</a></div>`;
 }
@@ -3693,7 +3703,7 @@ function ligProbHtml() {
         <div class="ft">${ns.map(x => `<a class="lg-ch ls-${esc(x.estado)}" href="${ligH(x.id)}" aria-label="${ligTx(`Acender ${x.nome} no mapa`)}"><i class="lg-dt" aria-hidden="true"></i><span>${ligTx(x.nome)}</span></a>`).join("")}${sq ? `<span class="sql">linhagem/sql/${esc(sq)}</span>` : ""}</div></article>`; }).join("")}</div></div>`).join("")}</div></section>`;
 }
 
-/* ---- vistas: Rede, Lista e Mapa por módulo */
+/* ---- vistas: Rede e Lista (o Mapa por módulo saiu a 30/11: etapas na Análise de gestão, confiança na Saúde) */
 const LIG_SORT = {
   nome: n => norm(n.nome || ""), camada: n => LIG_COL[n.camada], modulo: n => norm(n.modulo || "~"), estado: n => LIG_EST_ORD.indexOf(n.estado),
   fontes: n => ligFontes(n.id).length, hoje: n => { const v = ligValor(n.id); return v === "—" ? "~" : norm(v); }
@@ -3712,19 +3722,6 @@ function ligListaHtml() {
     <thead><tr>${C.map(([k, t]) => `<th scope="col"${LS.sort.k === k ? ` aria-sort="${LS.sort.d > 0 ? "ascending" : "descending"}"` : ""}><button type="button" data-lgs="${k}">${t}<span aria-hidden="true">${LS.sort.k === k ? (LS.sort.d > 0 ? "↑" : "↓") : "↕"}</span></button></th>`).join("")}</tr></thead>
     <tbody id="lgTb">${ligLinhas()}</tbody></table></div>`;
 }
-function ligMapaHtml() {
-  const G = new Map();
-  LIG.nos.filter(n => n.camada === "indicador").forEach(n => { const m = ligModsProprios(n)[0] || "Outros"; if (!G.has(m)) G.set(m, []); G.get(m).push(n); });
-  const GP = new Map(); LIG.nos.filter(n => n.camada === "processo").forEach(n => { const m = n.modulo || "Outros"; if (!GP.has(m)) GP.set(m, []); GP.get(m).push(n); });
-  const proc = GP.size ? `<h3 class="lg-mh pr">Processo · quem escreve onde e quantos estão hoje em cada etapa</h3><div class="lg-map">${[...GP.entries()].map(([m, xs]) => `<section class="lg-mc pr" aria-label="${esc("Processo · " + m)}"><h3>${esc(m)}</h3><div class="ts">${xs.length} ${xs[0].tipo === "automacao" ? "automações" : "etapas"}</div>
-      <div class="lg-pcs">${xs.map(n => { const vv = ligValor(n.id); return `<a class="lg-pc${n.tipo === "automacao" ? " au" : ""}${ligPassa(n) ? "" : " fx"}${n.id === LS.sel ? " cur" : ""}" data-id="${esc(n.id)}" href="${ligH(n.id)}" aria-label="${ligTx(`${n.nome}: hoje ${vv}`)}"><span class="t">${ligTx(n.nome)}</span><b>${ligTx(vv)}</b></a>`; }).join("")}</div></section>`).join("")}</div><h3 class="lg-mh">Indicadores</h3>` : "";
-  return `${proc}<div class="lg-map">${[...G.entries()].sort((a, b) => b[1].length - a[1].length).map(([m, xs]) => { xs.sort((a, b) => LIG_EST_ORD.indexOf(a.estado) - LIG_EST_ORD.indexOf(b.estado) || a.id.localeCompare(b.id));
-    const ct = LIG_EST_ORD.map(e => [e, xs.filter(x => x.estado === e).length]).filter(([, c]) => c);
-    return `<section class="lg-mc" aria-label="${esc(m)}"><h3>${esc(m)}</h3><div class="ts">${xs.length} indicadores · ${ct.map(([e, c]) => `${c} ${LIG_EST[e].n.toLowerCase()}`).join(" · ")}</div>
-      <div class="lg-cells">${xs.map(n => `<a class="lg-cell ls-${esc(n.estado)}${ligPassa(n) ? "" : " fx"}${n.id === LS.sel ? " cur" : ""}" data-id="${esc(n.id)}" href="${ligH(n.id)}" aria-label="${ligTx(`${n.nome}: ${ligE(n).n}`)}" data-tip="${ligTx(`${n.nome} · ${ligE(n).n}`)}"></a>`).join("")}</div></section>`; }).join("")}</div>`;
-}
-
-
 function ligRedeHtml() {
   const E = ligMotor(), ct = LIG_EST_ORD.slice().reverse().map(e => [e, LIG.nos.filter(n => n.estado === e).length]);
   const leg = LS.modo === "saude"
@@ -3868,6 +3865,25 @@ function lggFaixasHtml(R) {
       <p class="ts">${pl(posAb.length, "encomenda por receber", "encomendas por receber")}</p></section></div>`;
 }
 
+/* v2m · as etapas finas de cada passo da cadeia (as do processo levantado do código), com quantos estão hoje em cada uma */
+const LGG_ETAPAS = {
+  contactar: ["p.neg.fase0.criar", "p.neg.fase0.contactar"],
+  contacto: ["p.neg.fase1.passar_comercial", "p.neg.fase1.marcar_visita"],
+  visita: ["p.neg.fase2.visita", "p.neg.fase2.fechar"],
+  negocio: ["p.neg.fase3.orcamento", "p.neg.fase3.proposta", "p.neg.fase3.decisao", "p.neg.var.contrato_substituido"],
+  financeiro: ["p.neg.fase4.contrato", "p.neg.fase4.assinatura", "p.neg.fase4.fatura1", "p.neg.fase4.pagamento", "p.neg.var.venda_direta", "p.neg.var.anular_contrato"],
+  arranque: ["p.obra.supervisor_medidas", "p.obra.medidas", "p.obra.acerto_valor", "p.obra.plano_gerar", "p.obra.plano_aprovar", "p.neg.fase5.ec", "p.comp.ec_reserva", "p.comp.po_pedido", "p.comp.po_aprovar_enviar", "p.comp.portal_fornecedor", "p.comp.rececao", "p.obra.supervisor_obra", "p.obra.arrancar"],
+  obra: ["p.obra.tarefas", "p.obra.horas", "p.obra.validar", "p.obra.imprevistos", "p.obra.alteracoes", "p.comp.materiais_obra", "p.neg.var.adenda", "p.fat.parcelas", "p.obra.encerrar"],
+  receber: ["p.obra.auto_enviar", "p.obra.auto_assinar"],
+  fechado: ["p.obra.assistencia"],
+  perdido: ["p.neg.var.perder"]
+};
+function lggEtapasHtml(k) {
+  if (!LIG || !LGG_ETAPAS[k]) return "";
+  const xs = LGG_ETAPAS[k].map(id => LIG.by.get(id)).filter(Boolean); if (!xs.length) return "";
+  return `<div class="lgg-ep"><div class="ts">Etapas deste passo e quantos estão hoje em cada uma · carrega para ver de onde vem e o que mexe</div>
+    <div class="lgg-eps">${xs.map(n => { const v = ligValor(n.id); return `<a class="lgg-e1" href="${ligH(n.id)}"><span>${ligTx(n.nome)}</span><b>${ligTx(v)}</b></a>`; }).join("")}</div></div>`;
+}
 function lggTabelaHtml(G) {
   const xs = (LGG.f ? (LGG.f === "perdido" ? G.perd : G.vivos.filter(r => r.k === LGG.f)) : G.vivos).slice()
     .sort((a, b) => (b.parado - a.parado) || ((b.dias || 0) - (a.dias || 0)));
@@ -3877,6 +3893,7 @@ function lggTabelaHtml(G) {
   return `<section class="lgg-tb"><div class="lgg-tbh"><h3>${tit}</h3>
       <div class="lgg-tbo">${LGG.f ? `<button type="button" class="btn sm" data-lggf="">Ver todos</button>` : ""}<button type="button" class="btn sm" data-lggf="perdido" aria-pressed="${LGG.f === "perdido"}">Perdidos · ${G.perd.length}</button>
       <label class="ts"><input type="checkbox" id="lggExc"${LGG.exc ? " checked" : ""}> incluir os de teste</label></div></div>
+    ${LGG.f ? lggEtapasHtml(LGG.f) : ""}
     ${xs.length ? `<div class="tw"><table><thead><tr><th>Negócio</th><th>Onde está</th><th class="r">Há</th><th class="r">Valor s/IVA</th><th class="r">Margem</th><th class="r">Faturado · recebido</th><th>Obra</th></tr></thead><tbody>
     ${xs.map(r => { const n = r.n, x = r.x; return `<tr class="go${LGG.sel === String(n.numero) ? " on" : ""}${n.ok ? "" : " xcl"}" data-lggn="${n.numero}" tabindex="0">
       <td><b>Nº ${n.numero}</b> · ${nm(n.cliente)}<div class="ts">${esc(n.comercial || "—")}${n.ok ? "" : ` · <span class="b neu">teste: ${esc(n.motivo)}</span>`}</div></td>
@@ -4014,11 +4031,12 @@ function vLigacoes() {
   if (!LIG) return `<div class="none">${ico("info", "sm")}<div><b>Sem linhagem</b> — falta linhagem/linhagem.json no build.</div></div>`;
   if (!LS.vista) LS.vista = "gestao";
   { const r = parseHash(); if (r.type === "no" && LS.vista === "gestao") LS.vista = matchMedia("(max-width:760px)").matches ? "lista" : "rede"; }
-  const VISTAS = [["gestao", "Análise de gestão"], ["rede", "Rede"], ["lista", "Lista"], ["mapa", "Mapa por módulo"]];
-  if (LS.vista === "gestao") return `<div class="anim lg"><section class="card lg-main" id="lgMain" aria-label="Ligações"><div class="lg-bar"><div class="seg" role="group" aria-label="Vista">${VISTAS.map(([k, t]) => `<button type="button" data-lgv="${k}" aria-pressed="${LS.vista === k}">${t}</button>`).join("")}</div><span class="ts">A empresa do pedido ao dinheiro. O mapa técnico de onde vem cada valor está em Rede, Lista e Mapa por módulo.</span></div></section>${lggHtml()}</div>`;
-  const ct = LIG_EST_ORD.slice().reverse().map(e => [e, LIG.nos.filter(n => n.estado === e).length]);
+  const VISTAS = [["gestao", "Análise de gestão"], ["rede", "Rede"], ["lista", "Lista"]];
+  if (LS.vista === "mapa") LS.vista = "lista";
+  if (LS.vista === "gestao") return `<div class="anim lg"><section class="card lg-main" id="lgMain" aria-label="Ligações"><div class="lg-bar"><div class="seg" role="group" aria-label="Vista">${VISTAS.map(([k, t]) => `<button type="button" data-lgv="${k}" aria-pressed="${LS.vista === k}">${t}</button>`).join("")}</div><span class="ts">A empresa do pedido ao dinheiro. O mapa técnico de onde vem cada valor está em Rede e Lista.</span></div></section>${lggHtml()}</div>`;
+  const ct = LIG_EST_ORD.slice().reverse().map(e => [e, LIG.nos.filter(n => n.estado === e).length]).filter(([e, c]) => c || e !== "diferente_retrato");
   const MO = ligModOpcoes(), opt = (v, t, cur) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(t)}</option>`;
-  const corpo = LS.vista === "rede" ? ligRedeHtml() : `<div class="lg-lw${LS.sel ? " has-pn" : ""}">${LS.vista === "lista" ? ligListaHtml() : ligMapaHtml()}<aside class="lg-pn" id="lgPn" aria-label="Detalhe do ponto escolhido">${LS.sel ? ligPainel(LS.sel) : ""}</aside></div>`;
+  const corpo = LS.vista === "rede" ? ligRedeHtml() : `<div class="lg-lw${LS.sel ? " has-pn" : ""}">${ligListaHtml()}<aside class="lg-pn" id="lgPn" aria-label="Detalhe do ponto escolhido">${LS.sel ? ligPainel(LS.sel) : ""}</aside></div>`;
   return `<div class="anim lg">
   <section class="card lg-top" aria-labelledby="lgT"><div class="ch"><div><h2 id="lgT">De onde vem cada valor</h2>${subt(`${LIG.nos.length} pontos e ${LIG.ar.length} ligações, do processo da empresa e da base de dados ao ecrã. Clica num valor para o rastrear até às fontes e às etapas que as escrevem.`, "No anel de fora, as etapas e automações do processo (quem escreve onde); a seguir, as fontes da base, em setores por módulo; para dentro vêm as extrações, os cálculos, os indicadores e o ecrã; no centro, os 5 números. Cada ponto mostra o valor de hoje, calculado agora.")}</div></div>
     <div class="lg-cnt" role="group" aria-label="Contagem por estado (carrega para filtrar)">${ct.map(([e, c]) => `<button type="button" class="ls-${e}" data-lge="${e}" aria-pressed="${LS.est === e}"><i aria-hidden="true"></i><b>${num(c)}</b>${LIG_EST[e].n}</button>`).join("")}</div>
@@ -4028,7 +4046,7 @@ function vLigacoes() {
       <div class="seg" role="group" aria-label="Vista">${VISTAS.map(([k, t]) => `<button type="button" data-lgv="${k}" aria-pressed="${LS.vista === k}">${t}</button>`).join("")}</div>
       ${LS.vista === "rede" ? `<div class="seg" role="group" aria-label="Modo">${[["fluxo", "Fluxo"], ["saude", "Saúde"]].map(([k, t]) => `<button type="button" data-lgm="${k}" aria-pressed="${LS.modo === k}">${t}</button>`).join("")}</div>` : ""}
       <div class="lg-q">${ico("spark", "sm")}<label class="sr" for="lgQ">Procurar por nome</label><input id="lgQ" type="search" placeholder="Procurar um valor, tabela ou cálculo…" autocomplete="off" value="${esc(LS.q)}" aria-describedby="lgN" aria-controls="lgQr"><div class="lg-qr" id="lgQr" hidden aria-label="Resultados da procura"></div></div>
-      <select id="lgFe" aria-label="Filtrar por estado">${opt("", "Todos os estados", LS.est)}${LIG_EST_ORD.map(e => opt(e, LIG_EST[e].n, LS.est)).join("")}</select>
+      <select id="lgFe" aria-label="Filtrar por estado">${opt("", "Todos os estados", LS.est)}${LIG_EST_ORD.filter(e => e !== "diferente_retrato").map(e => opt(e, LIG_EST[e].n, LS.est)).join("")}</select>
       <select id="lgFm" aria-label="Filtrar por módulo">${opt("", "Todos os módulos", LS.mod)}<optgroup label="Módulos da base">${MO.base.map(m => opt(m, m, LS.mod)).join("")}</optgroup>${MO.proc.length ? `<optgroup label="Processo">${MO.proc.map(m => opt(m, m, LS.mod)).join("")}</optgroup>` : ""}<optgroup label="Zonas do painel">${MO.ecra.map(m => opt(m, m, LS.mod)).join("")}</optgroup></select>
       <select id="lgFc" aria-label="Filtrar por camada">${opt("", "Todas as camadas", LS.cam)}${LIG_CAM.map(([k, n]) => opt(k, n, LS.cam)).join("")}</select>
       <button type="button" class="btn sm" id="lgLimpa"${ligFiltrado() ? "" : " hidden"}>Limpar filtros</button>
