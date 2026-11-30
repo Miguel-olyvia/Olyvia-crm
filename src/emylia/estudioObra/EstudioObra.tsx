@@ -31,7 +31,7 @@ import { COR_FASE, FASES_OBRA } from "../fasesObra";
 import { dataCurta, diasDaObra, isoDia } from "../planoObra";
 import { diasQuePode, blocosForaDaObra, faltaParaArrancar, inicioDoPlano, motivoOcupado, obraQueOcupa, obrasDosTecnicos, ocupacaoDosTecnicos, tecnicosDoOficio } from "../preparacaoObra";
 import { materiaisPorFase, porValidar, progresso } from "../obraOps";
-import { enviosDe, MOTIVOS_AJUSTE } from "../trabalhoObra";
+import { duracaoMinima, enviosDe, MOTIVOS_AJUSTE, podeAjustar } from "../trabalhoObra";
 import { fimDe } from "../ajustesPlano";
 import { faltaParaEncerrar } from "../encerrarObra";
 import { atrasar, imprevistosDe, tarefasAfetaveis, GRAVIDADES, type Gravidade } from "../imprevistos";
@@ -718,6 +718,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
                   const onde = m === "noutra obra" && t.tec ? obraQueOcupa(S, t.tec, t, p, d.id) : null;
                   return (
                     <PainelTarefa key={`${painel.ti}:${reposicoes.current}`} ctx={ctxObra} d={d} ti={painel.ti} editavel={podeMexer(painel.ti)} podeAgir={planeia && !acabou} dias={dias} motivo={m} onde={onde}
+                      durViva={vivo && planeia && !podeMexer(painel.ti) && podeAjustar(p, painel.ti).dur ? { min: duracaoMinima(p, painel.ti) } : undefined}
                       abrirOutra={setOutra} fechar={() => setPainel(null)} ocup={ocup} mudar={mudar} foraDaObra={foraDaObra} minDia={vivo ? p.dia : 0} notaLivre={planeia && !acabou}
                       extra={<ExecucaoTarefa ctx={ctx} d={d} ti={painel.ti} imprevisto={() => setPainel({ k: "imprevisto", ti: painel.ti })}
                         simular={(n) => setPrevia(n ? { titulo: `${t.nome}: mais ${n} ${n === 1 ? "dia" : "dias"}`, k: "atraso", ti: painel.ti, dias: n } : null)}

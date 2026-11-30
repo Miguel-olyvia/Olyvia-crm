@@ -14,7 +14,7 @@ import { fotoPlano, guardarAlteracao, mudancasEntre, type Alteracao as Alteracao
 import type { AcaoAuto, AgenteId, Degrau, EstadoAgentes } from "./estudioObra/agentes";
 import { fraseDaTarefaNova, irParaMateriais } from "./estudioObra/materiaisTarefasNovas";
 import { MOTIVO_QUEM_PAGA, aplicarNoPlano, custoDaHora, guardarAjuste, impactoAjuste, type AjusteAdenda, type AjusteObra, type ImpactoAjuste } from "./estudioObra/quemPaga";
-import { aplicarAjuste, aplicarCorrecao, instrucoesDe, preverAjuste, textoAvisoCliente, type Alteracao, type AjusteVivo, type Envio } from "./trabalhoObra";
+import { aplicarAjuste, aplicarCorrecao, duracaoMinima, podeAjustar, instrucoesDe, preverAjuste, textoAvisoCliente, type Alteracao, type AjusteVivo, type Envio } from "./trabalhoObra";
 import { itemCatalogo, normal as normalUn } from "./catalogo";
 import {
   ativosDoPacote, catalogoLigado, emFaltaProdutos, fotografia, juntarProduto, linhasClienteCompra, linhasDosProdutos, marcarCliente, marcarSemServico, materiaisDoModelo,
@@ -2256,11 +2256,11 @@ export function reporArredondamentos(d: Negocio, p: Plano, simular = false): num
   }
   return n;
 }
-function protegerComecadas(p: Plano, antes: { dia: number; dur: number }[]): void {
+function protegerComecadas(p: Plano, antes: { dia: number; dur: number }[], exceto = -1): void {
   if (p.estado !== "em curso") return;
   p.tasks.forEach((t, i) => {
     const a = antes[i];
-    if (a && porqueNaoMexe(p, i)) { t.dia = a.dia; t.dur = a.dur; }
+    if (a && i !== exceto && porqueNaoMexe(p, i)) { t.dia = a.dia; t.dur = a.dur; }
   });
 }
 
@@ -4056,10 +4056,21 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (!p || !t || p.estado === "concluída") return;
       // 11/11 (Rúben: «gerir tudo por completo»): com a obra em curso, as tarefas que ainda não começaram mexem-se como antes de arrancar
       // (não para antes de hoje; as que já começaram não andam); a nota muda-se sempre
-      const travada = p.estado === "em curso" ? porqueNaoMexe(p, ti) : null;
+      const travada0 = p.estado === "em curso" ? porqueNaoMexe(p, ti) : null;
+      // 30/11 (Rúben: «uma tarefa que já iniciou […] devemos ter a capacidade de alterar a duração, mesmo que a tarefa esteja ongoing, depois
+      // […] aquilo ajusta-se tudo automaticamente»): numa tarefa começada (e por validar) muda-se a duração (nunca o início), não acaba antes
+      // de hoje e as tarefas seguintes andam com ela. Encurtar não tira horas: o trabalho é o mesmo, em menos dias.
+      const viva = !!travada0 && m.dia == null && (m.dur != null || m.h != null) && podeAjustar(p, ti).dur;
+      const travada = viva ? null : travada0;
       if (travada && (m.dur != null || m.h != null || m.dia != null)) { avisar({ msg: "Esta tarefa já começou", sub: travada, kind: "bad" }); if (m.nota == null) return; }
       const antes = JSON.stringify(p.tasks.map((x) => [x.dia, x.dur, x.h])), sitio = p.tasks.map((x) => ({ dia: x.dia, dur: x.dur }));
-      if (!travada) {
+      if (viva) {
+        const h0 = t.h, dur0 = t.dur, min = duracaoMinima(p, ti);
+        if (m.dur != null && m.dur < min) avisar({ msg: `Já leva ${min} ${min === 1 ? "dia" : "dias"}`, sub: "Não pode acabar antes de hoje", kind: "" });
+        aplicarAjuste(p, ti, { ...(m.dur != null ? { dur: m.dur } : {}), ...(m.h != null ? { h: m.h } : {}) });
+        if (m.h == null && t.dur < dur0) t.h = h0;
+        protegerComecadas(p, sitio, ti);
+      } else if (!travada) {
         if (m.dur != null) mudarDuracao(p, ti, m.dur);
         if (m.h != null) mudarHoras(p, ti, m.h);
         // 25/11 (Rúben: «permitir antecipar»): o dia que o gestor escolhe vale, mesmo antes do fim da fase anterior (não antes de hoje)

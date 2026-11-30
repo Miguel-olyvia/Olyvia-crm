@@ -804,12 +804,13 @@ function Passador({ rotulo, valor, menos, mais, chave, setas }: { rotulo: string
 /** A tarefa aberta: quando (o início, os dias e a semana), o que se pode fazer, quem a faz, a fase, o que se faz, os materiais e a nota.
  *  11/11: partilhado com o Estúdio da obra (obra em curso): `minDia` (não começa antes de hoje), `notaLivre` (a nota muda-se mesmo numa tarefa
  *  já começada) e `extra` (a execução da tarefa, logo a seguir ao cabeçalho). */
-export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, onde, abrirOutra, fechar, ocup, mudar, foraDaObra, minDia = 0, notaLivre, extra, ligacoes }: {
+export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, onde, abrirOutra, fechar, ocup, mudar, foraDaObra, minDia = 0, notaLivre, extra, ligacoes, durViva }: {
   ctx: Ctx; d: Negocio; ti: number; editavel: boolean; podeAgir: boolean; dias: Date[]; motivo: string | null; onde: Negocio | null;
   abrirOutra: (o: Negocio) => void; fechar: () => void; ocup: Map<string, Set<string>>;
   mudar: (ti: number, fn: () => void) => void; foraDaObra: (tec: string, k: number) => boolean;
   minDia?: number; notaLivre?: boolean; extra?: ReactNode;
   /** 23/11: as ligações da tarefa (estudioObra/LigacoesTarefa.tsx); 27/11: depois de «Quem faz» */ ligacoes?: ReactNode;
+  /** 30/11: a tarefa já começou (obra em curso): só a duração muda, com o mínimo de dias (não acaba antes de hoje) */ durViva?: { min: number };
 }) {
   const { S, A, run } = ctx;
   const reduzir = useReduzir();
@@ -856,9 +857,10 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
               menos={editavel && t.dia > minDia ? () => mudar(ti, () => A.ajustarTarefa(d.id, ti, { dia: t.dia - 1 })) : undefined}
               mais={editavel ? () => mudar(ti, () => A.ajustarTarefa(d.id, ti, { dia: t.dia + 1 })) : undefined} />
             <Passador rotulo="Dura" chave={String(t.dur)} valor={diasTxt(t.dur)}
-              menos={editavel && t.dur > 1 ? () => mudar(ti, () => A.ajustarTarefa(d.id, ti, { dur: t.dur - 1 })) : undefined}
-              mais={editavel ? () => mudar(ti, () => A.ajustarTarefa(d.id, ti, { dur: t.dur + 1 })) : undefined} />
+              menos={(editavel && t.dur > 1) || (durViva && t.dur > durViva.min) ? () => mudar(ti, () => A.ajustarTarefa(d.id, ti, { dur: t.dur - 1 })) : undefined}
+              mais={editavel || durViva ? () => mudar(ti, () => A.ajustarTarefa(d.id, ti, { dur: t.dur + 1 })) : undefined} />
           </div>
+          {durViva && !editavel && <p className="text-xs text-muted-foreground">Já começou: o início fica, a duração muda. {durViva.min > 1 ? `Já leva ${diasTxt(durViva.min)}, não acaba antes de hoje. ` : ""}As tarefas seguintes e o fim da obra acertam-se sozinhos.</p>}
           <div className="flex gap-1" role="group" aria-label="Os dias à volta">
             {Array.from({ length: ate - de }, (_, j) => {
               const k = de + j, dentro = k >= t.dia && k < t.dia + t.dur, fora = !!t.tec && foraDaObra(t.tec, k);
