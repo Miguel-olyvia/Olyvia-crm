@@ -20,10 +20,10 @@ export function arrancarMaquete(D, raiz, opts = {}) {
   if (__semContagem) window.setTimeout(() => { __semContagem = false; }, 1500);
   // ligações para os módulos da app: qualquer [data-app] dentro da maquete navega na app
   __on(document, "click", (e) => {
-    const a = e.target && e.target.closest ? e.target.closest("[data-app]") : null;
-    if (!a || !raiz.contains(a)) return;
+    const a = e.target && e.target.closest ? (e.target.closest("[data-app]") || e.target.closest('a[href^="/"]')) : null;
+    if (!a || !raiz.contains(a) || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
-    if (opts.ir) opts.ir(a.dataset.app);
+    if (opts.ir) opts.ir(a.dataset.app || a.getAttribute("href"));
   }, true);
   // rotas reais da app (ver ligacoesApp.ts): o negócio e a obra abrem pelo número do negócio; a pessoa pela ficha do RH
   const __linkApp = (type, id) => {
@@ -2699,7 +2699,7 @@ openDrawer = function (type, id) {
   const x = xc(), R = {
     margem: () => ({ e: "Comercial", t: "Aprovados abaixo da margem", s: `<a class="lnk" href="#/comercial">Abrir o separador Comercial</a>`, h: aprHtml() }),
     visitas: () => ({ e: "Comercial", t: "Agenda de visitas", s: `<a class="lnk" href="#/comercial">Abrir o separador Comercial</a>`, h: agendaHtml() }),
-    agentes: () => ({ e: "Cérebro", t: "O que os agentes fizeram", s: `<a class="lnk" href="#/cerebro">Abrir o separador Cérebro</a>`, h: agentesHtml() + `<div class="sec">Obras</div>` + obrasAgHtml() }),
+    agentes: () => ({ e: "Cérebro", t: "O que os agentes fizeram", s: `<a class="lnk" href="/cerebro" data-app="/cerebro">Abrir o Cérebro ↗</a>`, h: agentesHtml() + `<div class="sec">Obras</div>` + obrasAgHtml() }),
     notif: () => ({ e: "Operação", t: "Notificações por tratar", s: `<a class="lnk" href="#/operacao">Abrir o separador Operação</a>`, h: notifHtml() })
   }[id];
   if (!R) return; const r = R();
@@ -2738,7 +2738,7 @@ function riscosOpHtml(skip = []) {
 if (XD) {
   EXT.tabs.push(
     { k: "comercial", n: "Comercial", rail: "target", sub: "O funil dos negócios reais, as propostas e a agenda de visitas. Fontes novas extraídas a " + dt(XD.gerado_em["01"], 1) + "; negócios de teste e internos ficam fora.", view: vComercial },
-    { k: "cerebro", n: "Cérebro", rail: "spark", c: () => XD.cerebro.decisoes_a_espera_total, sub: "A memória da Olyvia: a constelação das notas, os 6 agentes e o que decidiram. Última escrita às " + hhmm(XD.cerebro.ultima_escrita) + " (os agentes reescrevem-no de 15 em 15 minutos; o painel lê em direto).", view: vCerebro },
+    /* separador Cérebro: no módulo /cerebro */
     { k: "operacao", n: "Operação", rail: "warn", c: () => XD.notif.notificacoes.por_tratar, sub: "A saúde do dia a dia: notificações por tratar, comunicações falhadas, portal, compras, RH e o que ainda não tem registo.", view: vOperacao }
   );
   EXT.atalhos.push(() => { const x = xc(); return [
@@ -2779,7 +2779,7 @@ if (XD) {
         items: XD.notif.correio.map(c => ({ href: "#/operacao", l: c.status === "failed" ? "Falhados" : "Enviados", r: num(c.n) })), all: { href: "#/operacao", l: "Abrir o separador Operação" } }; } },
     { re: /agente|cerebro/, ex: "Decisões dos agentes", f: () => { const B = XD.cerebro;
       return { ic: "spark", k: "Decisões dos agentes", v: num(B.decisoes_a_espera_total), t: `<b>${num(B.decisoes_a_espera_total)}</b> decisões à espera, <b>${num(B.decisoes_a_espera_obras_reais)}</b> em obras reais. Os agentes fizeram <b>${num(B.feitos_historico.total)}</b> coisas (${num(B.feitos_historico.sozinhos)} sozinhos) e recusaram-se ${num(B.recusadas)} de ${num(B.propostas_vistas)} propostas. Última escrita no Cérebro às ${hhmm(B.ultima_escrita)}.`,
-        items: B.obras.filter(o => o.pedem_decisao).map(o => ({ ...itNeg(o.numero, `${o.pedem_decisao} à espera`), k: o.qual })), all: { href: "#/cerebro", l: "Abrir o separador Cérebro" } }; } },
+        items: B.obras.filter(o => o.pedem_decisao).map(o => ({ ...itNeg(o.numero, `${o.pedem_decisao} à espera`), k: o.qual })), all: { href: "/cerebro", l: "Abrir o Cérebro" } }; } },
     { re: /por ler|nao lid|assinados? pelo cliente|notifica|sino|urgente/, ex: "Contratos por ler", f: () => { const x = xc();
       return { ic: "warn", k: "Contratos assinados pelo cliente por ler", v: num(x.ctLer), t: `<b>${num(x.ctLer)}</b> contratos assinados e <b>${num(x.prLer)}</b> propostas aceites pelo cliente estão por ler: <b>${num(x.urgN)}</b> notificações urgentes. Por tratar no total: ${num(XD.notif.notificacoes.por_tratar)}.`,
         items: [...x.nt].sort((a, b) => b.por_ler - a.por_ler).map(t => ({ go: "ext:notif", l: esc(NTN[t.tipo] || t.tipo), k: (PRI[t.prioridade] || [""])[0], r: `${num(t.por_ler)} por ler` })), all: { href: "#/operacao", l: "Abrir o separador Operação" } }; } },
@@ -3707,7 +3707,7 @@ const AN_TOOLS = [
     description: "Fontes novas: decisões dos 6 agentes à espera (total e em obras reais), o que fizeram (sozinhos, aprovados, desfeitos), recusas, avisos aos gestores, degraus de autonomia, obras com agentes, notas do Cérebro e a hora da última atualização (muda de 15 em 15 minutos).",
     run() { if (!XD) return anRes({ fonte: ["Cérebro"], sem_registo: ["Fontes novas não carregadas"], dados: null });
       const B = XD.cerebro, FH = B.feitos_historico;
-      return anRes({ fonte: ["Cérebro · olyvia_conhecimento e estado_emylia.agentes (10_cerebro_agentes)"], dados_de: anDX("10"), links: [anLk("Cérebro", "#/cerebro"), anLk("O que os agentes fizeram", "#/pulso/ext/agentes")],
+      return anRes({ fonte: ["Cérebro · olyvia_conhecimento e estado_emylia.agentes (10_cerebro_agentes)"], dados_de: anDX("10"), links: [anLk("Cérebro", "/cerebro"), anLk("O que os agentes fizeram", "#/pulso/ext/agentes")],
         dados: { ultima_atualizacao_do_cerebro: anDH(B.ultima_escrita), nota: "Os agentes reescrevem o Cérebro de 15 em 15 minutos; o painel lê-o em direto.", decisoes_a_espera: B.decisoes_a_espera_total, decisoes_a_espera_obras_reais: B.decisoes_a_espera_obras_reais,
           feitos: { total: FH.total, sozinhos: FH.sozinhos, aprovados_por_pessoa: FH.aprovados_por_pessoa, desfeitos: FH.desfeitos, por_dia: FH.por_dia }, recusas: B.recusadas, propostas_vistas: B.propostas_vistas, avisos_aos_gestores: B.avisos_sino_agentes,
           agentes: AGS.map(([k, n]) => { const pr = B.propostas_por_agente.find(a => a.agente === k) || {}; return { agente: n, degrau_de_origem: DEGR[B.degraus_de_origem[k] || 0], propostas_agora: pr.total || 0, pedem_decisao: pr.pedem || 0, feito_sozinho: FH.por_agente[k] || 0 }; }),

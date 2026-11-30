@@ -161,7 +161,9 @@ function montarExtra(X: ExtraCG) {
     pos: pk(x["08"], ["obras_por_estado", "autos_rececao", "garantia_contratada", "satisfacao", "imprevistos", "problemas_cliente_assistencia", "alteracoes_plano_em_curso", "mudancas_plano"]),
     notif: { ...pk(x["09"], ["notificacoes", "notificacoes_por_tipo", "correio_agendado", "historico_negocio_por_dia"]), correio: x["09"].correio_enviado },
     cerebro: pk(x["10"], ["notas_por_tipo", "ultima_escrita", "resumo_do_dia", "obras", "propostas_por_agente", "decisoes_a_espera_total", "decisoes_a_espera_obras_reais", "feitos_historico", "recusadas", "propostas_vistas", "degraus_mudados_a_mao", "degraus_de_origem", "avisos_sino_agentes"]),
-    grafo: { resumo: x["11"].resumo, nos: A<J>(x["11"].nos).map((n) => ({ id: n.id, t: n.tipo, nr: n.numero, r: n.rotulo, g: n.grau, q: n.qualidade, p: n.agentes_a_pedir })), arestas: A<J>(x["11"].arestas).map((a) => [a.de, a.para, a.tipo, a.ativa ? 1 : 0]) },
+    grafo: { resumo: x["11"].resumo, nos: A<J>(x["11"].nos).map((n) => ({ id: n.id, t: n.tipo, nr: n.numero, r: n.rotulo, g: n.grau, q: n.qualidade, p: n.agentes_a_pedir,
+      // 30/11: os valores da nota do Cérebro (olyvia_conhecimento.dados/título/texto), com a RLS do /cerebro; kc = ?no= do /cerebro (não «ch»: a maquete usa n.ch na física do grafo)
+      kc: n.chave ?? null, at: n.atualizado_em ?? null, ti: n.titulo ?? null, tx: n.texto ?? null, v: n.v ?? null })), arestas: A<J>(x["11"].arestas).map((a) => [a.de, a.para, a.tipo, a.ativa ? 1 : 0]) },
     modulos: A<J>(x["12"].modulos).map((m) => ({ tabela: m.tabela, area: m.area, mudelar: m.mudelar, outras: m.outras_orgs_ref })),
     clientes: pk(x["12"].clientes, ["entidades", "com_negocio", "com_portal"]),
   };

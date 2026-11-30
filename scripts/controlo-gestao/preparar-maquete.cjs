@@ -106,6 +106,11 @@ const TROCAS = [
   // atualização ao vivo (de 20 em 20 s, como as Operações): ao redesenhar, os números não voltam a contar desde 0
   // (só a contagem; as partículas e o resto do movimento continuam — 30/11: o REDUZ geral parava as Ligações)
   ['if (REDUZ() || a === b', 'if (REDUZ() || __semContagem || a === b', 1],
+  // 30/11 (Rafael): o separador Cérebro sai do Controlo de Gestão — já existe o módulo Cérebro (/cerebro); as ligações vão para lá
+  ['{ k: "cerebro", n: "Cérebro", rail: "spark", c: () => XD.cerebro.decisoes_a_espera_total, sub: "A memória da Olyvia: a constelação das notas, os 6 agentes e o que decidiram. Última escrita às " + hhmm(XD.cerebro.ultima_escrita) + " (os agentes reescrevem-no de 15 em 15 minutos; o painel lê em direto).", view: vCerebro },', "/* separador Cérebro: no módulo /cerebro */", 1],
+  ['<a class="lnk" href="#/cerebro">Abrir o separador Cérebro</a>', '<a class="lnk" href="/cerebro" data-app="/cerebro">Abrir o Cérebro ↗</a>', 1],
+  ['all: { href: "#/cerebro", l: "Abrir o separador Cérebro" }', 'all: { href: "/cerebro", l: "Abrir o Cérebro" }', 1],
+  ['anLk("Cérebro", "#/cerebro")', 'anLk("Cérebro", "/cerebro")', 1],
   // ouvintes globais registados para se removerem ao sair da página
   [/document\.addEventListener\(/g, "__on(document, ", null],
   [/window\.addEventListener\(/g, "__on(window, ", null],
@@ -153,10 +158,10 @@ export function arrancarMaquete(D, raiz, opts = {}) {
   if (__semContagem) window.setTimeout(() => { __semContagem = false; }, 1500);
   // ligações para os módulos da app: qualquer [data-app] dentro da maquete navega na app
   __on(document, "click", (e) => {
-    const a = e.target && e.target.closest ? e.target.closest("[data-app]") : null;
-    if (!a || !raiz.contains(a)) return;
+    const a = e.target && e.target.closest ? (e.target.closest("[data-app]") || e.target.closest('a[href^="/"]')) : null;
+    if (!a || !raiz.contains(a) || e.ctrlKey || e.metaKey || e.shiftKey) return;
     e.preventDefault();
-    if (opts.ir) opts.ir(a.dataset.app);
+    if (opts.ir) opts.ir(a.dataset.app || a.getAttribute("href"));
   }, true);
   // rotas reais da app (ver ligacoesApp.ts): o negócio e a obra abrem pelo número do negócio; a pessoa pela ficha do RH
   const __linkApp = (type, id) => {
