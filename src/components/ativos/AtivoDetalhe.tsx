@@ -19,6 +19,7 @@ import { useRequisicoesMaquina } from "@/hooks/ativos/useRequisicoesMaquina";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
 import { AmortizacaoAtivo } from "./AmortizacaoAtivo";
+import { AnexosPatrimonioSecao } from "./AnexosPatrimonioSecao";
 import { ArmazemCasaSecao } from "./ArmazemCasaSecao";
 import { ArmazemDoAtivoSecao } from "./ArmazemDoAtivoSecao";
 import { AvisoAtivo } from "./AvisoAtivo";
@@ -202,7 +203,7 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
   const extras = lido.ativo;
   const comExtras: Ativo = {
     ...a, fornecedorNome: extras?.fornecedorNome ?? null, fornecedorApagado: extras?.fornecedorApagado, podeVerFornecedores: extras?.podeVerFornecedores,
-    kitPecas: extras?.kitPecas, linhas: extras?.linhas, prazos: extras?.prazos, ultimosPrazos: extras?.ultimosPrazos,
+    kitPecas: extras?.kitPecas, linhas: extras?.linhas, prazos: extras?.prazos, ultimosPrazos: extras?.ultimosPrazos, anexos: extras?.anexos,
   };
   // O estado da leitura completa, para todos os grupos: o fornecedor, o kit e os prazos só vêm dela, e não se escondem sem aviso. Sem ativo e sem
   // carregar (defeito, recusa ou RPC por aplicar) conta como falhada: a ficha fica como a lista, e diz-se.
@@ -309,6 +310,10 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
           )}
           {leitura === "ok" && a.grupo === "pessoa" && a.tipo === "telemovel" && comExtras.linhas && <LinhasDoAparelhoSecao linhas={comExtras.linhas} />}
           {leitura === "ok" && <PrazosSecao ativo={comExtras} podeEditar={podeEditar && !desativado} hoje={hoje} fornecedores={opcoesPatrimonio?.fornecedores ?? []} />}
+          {/* Os documentos e as fotos (P6): a lista vem de `rpc_ativo_ler` e só aparece se a base a mandou; a fatura e o contrato só a quem vê custos. */}
+          {leitura === "ok" && comExtras.anexos && (
+            <AnexosPatrimonioSecao alvo="ativo" alvoId={a.id} anexos={comExtras.anexos} podeEditar={podeEditar && !desativado} podeVerCustos={podeVerCustos} />
+          )}
 
           {servico && (
             <div className="grid items-start gap-4 md:grid-cols-2">

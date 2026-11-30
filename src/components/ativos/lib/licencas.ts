@@ -7,6 +7,7 @@
  * Os lugares só existem nos modelos «por utilizador» e «por dispositivo»; numa conta da empresa e a pagar por uso o custo é o total. Uma licença anual divide-se por
  * 12 para o custo mensal equivalente; pagar por uso não tem custo mensal (nulo, nunca zero).
  */
+import { anexosDaResposta, type AnexoPatrimonio } from "./anexos";
 import { codigoAtv } from "./errosAtivo";
 import { dataReal, numeroDoCampo } from "./numeroCampo";
 import { estadoDoPrazo, type EstadoDoPrazo } from "./prazos";
@@ -99,6 +100,8 @@ export interface LicencaLida extends LicencaLista {
   lugares: LugarLicenca[];
   refaturacao: RefaturacaoLicenca[];
   eventos: EventoLicenca[];
+  /** Os documentos e as fotos (P6): `null` = a base não mandou a lista (base antiga); sem a fatura nem o contrato a quem não vê custos. */
+  anexos?: AnexoPatrimonio[] | null;
   podeVerCustos: boolean;
   podeEditar: boolean;
   podeVerNomes: boolean;
@@ -210,6 +213,7 @@ export function licencaLidaDaResposta(bruto: unknown): LicencaLida | null {
       if (!o || id === null || !tipo) return [];
       return [{ id, tipo, campos: lista(o.campos).filter((c): c is string => typeof c === "string"), em: texto(o.em) ?? "", actorNome: texto(o.actor_nome) }];
     }),
+    anexos: anexosDaResposta(r),
     podeVerCustos: r.pode_ver_custos === true,
     podeEditar: r.pode_editar === true,
     podeVerNomes: r.pode_ver_nomes === true,

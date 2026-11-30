@@ -3,15 +3,16 @@
 import { describe, expect, it } from "vitest";
 import { CAMPO_DA_REQUISICAO, campoDaRequisicao, chaveDoErro, codigoAtv, CODIGOS_ATV, detalheDaBase, refazListaAposErro, subcodigoAtv } from "./errosAtivo";
 import { ativosTranslations } from "@/translations/ativos";
+import { ativosAnexosTranslations } from "@/translations/ativosAnexos";
 import { ativosCamposTranslations } from "@/translations/ativosCampos";
 import { ativosLicencasTranslations } from "@/translations/ativosLicencas";
 import { ativosLinhasTranslations } from "@/translations/ativosLinhas";
 import { ativosPatrimonioTranslations } from "@/translations/ativosPatrimonio";
 
-// Os textos de Ativos vivem em cinco módulos juntados em `tabelaFundida.ts`: os de sempre, os do património, os das licenças, os das linhas e os dos campos por tipo.
+// Os textos de Ativos vivem em seis módulos juntados em `tabelaFundida.ts`: os de sempre, os do património, os das licenças, os das linhas, os dos documentos e os dos campos por tipo.
 const textos = {
-  pt: { ...ativosTranslations.pt, ...ativosPatrimonioTranslations.pt, ...ativosLicencasTranslations.pt, ...ativosLinhasTranslations.pt, ...ativosCamposTranslations.pt },
-  en: { ...ativosTranslations.en, ...ativosPatrimonioTranslations.en, ...ativosLicencasTranslations.en, ...ativosLinhasTranslations.en, ...ativosCamposTranslations.en },
+  pt: { ...ativosTranslations.pt, ...ativosPatrimonioTranslations.pt, ...ativosLicencasTranslations.pt, ...ativosLinhasTranslations.pt, ...ativosAnexosTranslations.pt, ...ativosCamposTranslations.pt },
+  en: { ...ativosTranslations.en, ...ativosPatrimonioTranslations.en, ...ativosLicencasTranslations.en, ...ativosLinhasTranslations.en, ...ativosAnexosTranslations.en, ...ativosCamposTranslations.en },
 };
 
 const erro = (message: string, details: string | null = null) => ({ code: "P0001", message, details, hint: null });

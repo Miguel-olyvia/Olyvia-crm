@@ -27,6 +27,8 @@ export const CODIGOS_ATV = [
   // Linhas de comunicações (P5): ATV74 linha não encontrada, ATV75 dados inválidos (o DETAIL diz a chave), ATV76 número repetido, ATV77 o aparelho não serve (tem de ser um
   // telemóvel ativo), ATV78 atribuição inválida (linha cancelada ou já com utilizador, pessoa que já saiu, data futura, devolução inválida).
   "ATV74", "ATV75", "ATV76", "ATV77", "ATV78",
+  // Documentos e fotos (P6): ATV79 anexo inválido (tipo, formato, tamanho, nome ou caminho), ATV80 a perda ou o roubo pedem a participação anexada.
+  "ATV79", "ATV80",
   // Campos por tipo (P3b): ATV85 definição ou subtipo inválido, ATV86 parece um segredo ou um custo, ATV87 valor inválido (o DETAIL diz a chave), ATV88 campo ou
   // subtipo que não serve a este tipo (ou desativado), ATV89 campo obrigatório em falta, ATV90 definição, opção ou subtipo em uso.
   "ATV85", "ATV86", "ATV87", "ATV88", "ATV89", "ATV90",

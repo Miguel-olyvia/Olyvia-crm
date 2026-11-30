@@ -6,6 +6,7 @@
  * sem `hr.pessoas.view` nem `ativos.linhas.edit` não vêm os nomes de quem usa a linha, sem `ativos.view` não vem o aparelho. Aqui só se apresenta. Nenhuma coluna
  * guarda PIN, PUK nem código, e este ficheiro também não os conhece.
  */
+import { anexosDaResposta, type AnexoPatrimonio } from "./anexos";
 import { codigoAtv } from "./errosAtivo";
 import { dataReal, numeroDoCampo } from "./numeroCampo";
 
@@ -110,6 +111,8 @@ export interface EventoLinha {
 export interface LinhaLida extends LinhaLista {
   atribuicoes: AtribuicaoLinha[];
   eventos: EventoLinha[];
+  /** Os documentos e as fotos (P6): `null` = a base não mandou a lista (base antiga); sem a fatura nem o contrato a quem não vê custos. */
+  anexos?: AnexoPatrimonio[] | null;
   podeVerCustos: boolean;
   podeEditar: boolean;
   podeVerFornecedores: boolean;
@@ -227,6 +230,7 @@ export function linhaLidaDaResposta(bruto: unknown): LinhaLida | null {
       if (!o || id === null || !tipo) return [];
       return [{ id, tipo, campos: lista(o.campos).filter((c): c is string => typeof c === "string"), em: texto(o.em) ?? "", actorNome: texto(o.actor_nome) }];
     }),
+    anexos: anexosDaResposta(r),
     ...permissoesDa(r),
   };
 }

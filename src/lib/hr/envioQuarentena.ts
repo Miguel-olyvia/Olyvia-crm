@@ -25,6 +25,8 @@ export function enviarParaQuarentenaComMotivo(
   uploadToken: string,
   file: File,
   aoProgredir: (percentagem: number) => void,
+  /** O bucket da quarentena: o de `hr-documentos` por omissao; o do património passa o seu (P6). */
+  bucket: string = BUCKET_QUARENTENA,
 ): Promise<ResultadoEnvioQuarentena> {
   return new Promise((resolve) => {
     const falha: ResultadoEnvioQuarentena = { ok: false, motivo: "falha" };
@@ -36,7 +38,7 @@ export function enviarParaQuarentenaComMotivo(
     }
     try {
       const segmentos = caminho.split("/").map(encodeURIComponent).join("/");
-      const url = `${base}/storage/v1/object/upload/sign/${BUCKET_QUARENTENA}/${segmentos}?token=${encodeURIComponent(uploadToken)}`;
+      const url = `${base}/storage/v1/object/upload/sign/${bucket}/${segmentos}?token=${encodeURIComponent(uploadToken)}`;
       const xhr = new XMLHttpRequest();
       xhr.open("PUT", url);
       xhr.timeout = TEMPO_MAXIMO_ENVIO_MS;

@@ -17,6 +17,7 @@ import { useLicencaMutacoes } from "@/hooks/ativos/useLicencaMutacoes";
 import { useLicencaLida } from "@/hooks/ativos/useLicencas";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
+import { AnexosPatrimonioSecao } from "./AnexosPatrimonioSecao";
 import { AtribuirLugarDialogo, type LicencaAAtribuir } from "./AtribuirLugarDialogo";
 import { AvisoAtivo } from "./AvisoAtivo";
 import { Linha, Seccao, TITULO_SECCAO } from "./DetalheBlocos";
@@ -319,6 +320,8 @@ function DetalheDaLicenca({ l, hoje, aoEditar }: DetalheProps) {
               ? <EditorRefaturacao licenca={l} aoFechar={fecharRefaturacao} aoGuardada={() => { fecharRefaturacao(); setAviso(t("ativos.lic.aviso.refaturacao")); }} />
               : <ListaRefaturacao itens={l.refaturacao} podeVerCustos={l.podeVerCustos} />}
           </section>
+
+          {l.anexos && <AnexosPatrimonioSecao alvo="licenca" alvoId={l.id} anexos={l.anexos} podeEditar={podeAgir} podeVerCustos={l.podeVerCustos} />}
 
           {l.eventos.length > 0 && (
             <section aria-labelledby="lic-det-eventos-titulo" className="rounded-2xl border bg-card p-4 sm:p-5">

@@ -18,6 +18,7 @@ import { useLinhaLida, useLinhasOpcoes } from "@/hooks/ativos/useLinhas";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
 import { AtribuirLinhaDialogo, type LinhaAAtribuir } from "./AtribuirLinhaDialogo";
+import { AnexosPatrimonioSecao } from "./AnexosPatrimonioSecao";
 import { AvisoAtivo } from "./AvisoAtivo";
 import { Linha, Seccao, TITULO_SECCAO } from "./DetalheBlocos";
 import { FecharLinhaDialogo, type LinhaAFechar, type ModoDoFechoDeLinha } from "./FecharLinhaDialogo";
@@ -247,6 +248,8 @@ function DetalheDaLinha({ l, hoje, aoEditar }: DetalheProps) {
                 </p>
               )}
           </section>
+
+          {l.anexos && <AnexosPatrimonioSecao alvo="linha" alvoId={l.id} anexos={l.anexos} podeEditar={podeAgir} podeVerCustos={l.podeVerCustos} />}
 
           {l.eventos.length > 0 && (
             <section aria-labelledby="lin-det-eventos-titulo" className="rounded-2xl border bg-card p-4 sm:p-5">

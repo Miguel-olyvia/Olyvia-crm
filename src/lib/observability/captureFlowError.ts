@@ -258,7 +258,9 @@ export type BusinessFlow =
   | "pessoas-neg"
   // O registo de ativos (/ativos): ler a lista e as opções, e escrever (criar, alterar, desativar, ligar a uma pessoa).
   | "ativos-listar"
-  | "ativos-escrever";
+  | "ativos-escrever"
+  // Documentos e fotos do património (patrimonio-anexo): só os erros inesperados (as recusas de negócio não são defeito).
+  | "patrimonio-anexo";
 
 /**
  * A Supabase/PostgREST error: a plain object carrying a `message` (and usually
