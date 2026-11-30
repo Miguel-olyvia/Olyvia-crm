@@ -571,14 +571,14 @@ export function AgendaEquipa({ ctx, d, dias, ir }: { ctx: Ctx; d: Negocio; dias:
       </div>
       <div className="overflow-x-auto rounded-2xl border border-border bg-card">
         <div className="min-w-[640px]">
-          <div className="grid grid-cols-[150px_repeat(5,1fr)] border-b border-border text-xs text-muted-foreground">
+          <div className="grid grid-cols-[172px_repeat(5,1fr)] border-b border-border text-xs text-muted-foreground">
             <div className="px-3 py-2">Pessoa</div>
             {semana.map((k) => <div key={k} className={cn("px-2 py-2 text-center", k === hoje && p.estado === "em curso" && "font-semibold text-primary")}>{SEMANA[(dias[k].getDay() + 6) % 7] ?? ""} {dias[k].getDate()}{k === hoje && p.estado === "em curso" ? " · hoje" : ""}</div>)}
           </div>
           {pessoas.map((tec) => {
             const fora = blocosForaDaObra(tec, semana.map((k) => dias[k]), obras, deFerias);
             return (
-              <div key={tec} className="grid grid-cols-[150px_repeat(5,1fr)] border-b border-border last:border-b-0">
+              <div key={tec} className="grid grid-cols-[172px_repeat(5,1fr)] border-b border-border last:border-b-0">
                 <div className="flex items-center gap-2 px-3 py-2"><AvatarTec id={tec} tam="h-8 w-8" /><span className="min-w-0"><span className="block truncate text-sm font-medium">{primeiro(nomeTec(tec))}</span><span className="block truncate text-xs text-muted-foreground" title={rotuloOficios(TECS.find((x) => x.id === tec) ?? { sk: "" })}>{funcaoNaObra(TECS.find((x) => x.id === tec))}</span></span></div>
                 {semana.map((k, j) => {
                   // 25/11 (revisão, 1048): a acabada só ocupa até ao dia em que acabou (os dias que sobraram ficam livres)
