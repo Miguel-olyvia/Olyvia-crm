@@ -11,7 +11,7 @@ import type { Plano } from "./motor";
 export function rotuloDiaEm(p: Plano, k: number, idioma: PortalIdioma, hoje = new Date()): string {
   if (idioma !== "en") return rotuloDia(p, k, hoje);
   const inicio = inicioDoPlano(p, hoje);
-  const dia = inicio ? diasDaObra(inicio, k + 1)[k] : undefined;
+  const dia = inicio ? diasDaObra(inicio, k + 1, p.trabalho)[k] : undefined;
   return dia ? format(dia, "EEE, d MMM", { locale: localeDateFns(idioma) }) : rotuloDia(p, k, hoje);
 }
 

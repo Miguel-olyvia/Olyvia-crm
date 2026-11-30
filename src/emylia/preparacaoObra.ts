@@ -304,7 +304,7 @@ export function cargaDosTecnicos(S: Pick<Estado, "deals">, exceto?: number): Car
     if (d.id === exceto || d.perdido || !p || !planoOcupa(p, d) || !ini) continue;
     const fim = p.tasks.reduce((a, t) => Math.max(a, t.dia + t.dur), 0);
     if (!fim) continue;
-    const ds = diasDaObra(deIso(ini), fim);
+    const ds = diasDaObra(deIso(ini), fim, p.trabalho);
     for (const t of p.tasks) {
       if (!t.tec || !tarefaOcupa(t)) continue;
       const h = horasPorDia(t);
@@ -379,7 +379,7 @@ export function blocosForaDaObra(tec: string, dias: readonly Date[], obras: Map<
 export function obraQueOcupa(S: Pick<Estado, "deals">, tec: string, t: Pick<Tarefa, "dia" | "dur">, p: Plano, exceto: number): Negocio | null {
   const i0 = inicioDoPlano(p);
   if (!i0) return null;
-  const meus = new Set(diasDaObra(i0, t.dia + t.dur).slice(t.dia).map(isoDia));
+  const meus = new Set(diasDaObra(i0, t.dia + t.dur, p.trabalho).slice(t.dia).map(isoDia));
   const alvo = new Set(equipaDe(tec)?.membros ?? [tec]);
   for (const d of S.deals ?? []) {
     const q = d.obra?.plano;
@@ -387,7 +387,7 @@ export function obraQueOcupa(S: Pick<Estado, "deals">, tec: string, t: Pick<Tare
     if (d.id === exceto || d.perdido || !q || !planoOcupa(q, d) || !qi) continue;
     const fim = q.tasks.reduce((a, x) => Math.max(a, x.dia + x.dur), 0);
     if (!fim) continue;
-    const ds = diasDaObra(deIso(qi), fim);
+    const ds = diasDaObra(deIso(qi), fim, q.trabalho);
     for (const x of q.tasks) {
       if (!x.tec || !tarefaOcupa(x)) continue;
       if (!(equipaDe(x.tec)?.membros ?? [x.tec]).some((m) => alvo.has(m))) continue;
@@ -446,7 +446,7 @@ export function motivoOcupado(tecId: string, t: Extensao, plano: Plano, ocupados
   // 11/11: o plano sem data mexida à mão começa no primeiro início possível (como o Estúdio o mostra)
   const i0 = inicioDoPlano(plano);
   if (i0) {
-    const ds = diasDaObra(i0, t.dia + t.dur);
+    const ds = diasDaObra(i0, t.dia + t.dur, plano.trabalho);
     // 23/11 (revisão: «o Elvis só pode na quinta»): os dias da semana em que o técnico pode vir a esta obra
     const rs = plano.restricoes?.find((r) => r.tec === tecId);
     if (rs) for (let k = t.dia; k < t.dia + t.dur; k++) if (ds[k] && !rs.dias.includes(ds[k].getDay())) return `só pode ${diasQuePode(rs.dias)}`;
@@ -563,7 +563,7 @@ export function agendaNoInicio(d: Negocio, S: Estado, iso: string, ocup = ocupac
   plano.inicio = iso;
   const avisos = escolherTecnicos(plano, ocup, escolhasDoNegocio(d.f ?? {}));
   const fim = plano.tasks.reduce((a, t) => Math.max(a, t.dia + t.dur), 0);
-  const ds = diasDaObra(deIso(iso), Math.max(1, fim));
+  const ds = diasDaObra(deIso(iso), Math.max(1, fim), plano.trabalho);
   return {
     inicio: iso, escolhido: true,
     ocupadas: plano.tasks.filter((t) => t.tec && avisos.has(t)).map((t) => ({ nome: t.nome, tec: t.tec!, motivo: avisos.get(t)! })),
@@ -939,7 +939,7 @@ export function inicioDoPlano(p: Plano, hoje = new Date()): Date | null {
 /** O rótulo do dia `k` do plano: "seg, 19 out" (planos do orçamento) ou o dia de exemplo (DIAS). */
 export function rotuloDia(p: Plano, k: number, hoje = new Date()): string {
   const i = inicioDoPlano(p, hoje);
-  return i ? dataCurta(diasDaObra(i, k + 1)[k]) : DIAS[k] ?? `dia ${k + 1}`;
+  return i ? dataCurta(diasDaObra(i, k + 1, p.trabalho)[k]) : DIAS[k] ?? `dia ${k + 1}`;
 }
 /** Os técnicos que podem fazer a tarefa (do mesmo ofício), com se estão livres nesses dias. */
 export function tecnicosPara(t: Tarefa, p: Plano): { id: string; n: string; livre: boolean; ferias: string | null }[] {

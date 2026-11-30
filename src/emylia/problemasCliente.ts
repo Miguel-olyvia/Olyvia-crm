@@ -106,7 +106,7 @@ export function erroTarefas(T: readonly TarefaProblema[], cobrar: boolean): stri
 export function diaDeHoje(p: Plano, hoje = new Date()): number {
   const fim = fimDe(p.tasks);
   if (p.origem !== "orcamento" || !p.inicio) return fim;
-  const hj = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()), dias = diasDaObra(deIso(p.inicio), fim + 400);
+  const hj = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()), dias = diasDaObra(deIso(p.inicio), fim + 400, p.trabalho);
   let k = -1;
   for (let i = 0; i < dias.length && dias[i] <= hj; i++) k = i;
   return Math.max(fim, k);

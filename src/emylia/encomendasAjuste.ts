@@ -175,7 +175,7 @@ export function diaDaChegada(p: Plano, iso: string): number | null {
   if (!i) return null;
   const alvo = deIso(iso);
   alvo.setDate(alvo.getDate() + 1);
-  const a = isoDia(alvo), N = 500, ds = diasDaObra(i, N);
+  const a = isoDia(alvo), N = 500, ds = diasDaObra(i, N, p.trabalho);
   const k = ds.findIndex((x) => isoDia(x) >= a);
   return k < 0 ? N : k;
 }

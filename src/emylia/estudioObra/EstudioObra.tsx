@@ -9,7 +9,7 @@
 //  · os alertas, cada um com o próximo passo; os imprevistos (com fotografias, custo e dias, e o impacto no prazo e no orçamento antes de
 //    registar; com custo, a adenda vai logo ao cliente); a atividade (os ajustes ao plano).
 // A lógica está em planoVivo.ts e alertasObra.ts; as mudanças vão pelas ações do motor (A.replanearObra, A.registarImprevisto…).
-import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { preCarregarVisualizador3D } from "@/emylia/planta3d/carregarVisualizador3D";
 import { EnderecoAtivo, escreverParamUrl, usePainelUrl, useParamUrl } from "../usarParamUrl";
 import { COLUNA_MAX, COLUNA_MIN, useLarguraColuna } from "./larguraColuna";
@@ -24,6 +24,7 @@ import { cn } from "@/lib/utils";
 import { comRelogioReal, eur, nfmt, type AvisoTec, type Negocio, type Plano, type Tarefa } from "../motor";
 import { souSupervisorDe } from "../supervisorObra";
 import { SupervisorDaObra } from "./SupervisorDaObra";
+import { DiasDeTrabalho } from "./DiasDeTrabalho";
 import type { Ctx } from "../pecas";
 import { NaFrente } from "../NaFrente";
 import { COR_FASE, FASES_OBRA } from "../fasesObra";
@@ -383,7 +384,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
   // 12/11: os números vivos (a previsão vai além do fim do plano: as datas têm de chegar lá)
   const viva = obraViva(d, S);
   const nDias = Math.max(fim, fimR, viva.prev ? viva.prev.ate : 0) + 3;
-  const dias = diasDaObra(inicio, nDias);
+  const dias = diasDaObra(inicio, nDias, p.trabalho);
   const PV = porValidar(p);
   const falta = vivo ? faltaParaEncerrar(d, S, db) : [];
   const faltaArrancar = p.estado === "aprovado" ? faltaParaArrancar(d, db, S) : [];
@@ -601,7 +602,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
               {/* ------------------------------------------------------------ o plano vivo
                   27/11 (Rúben: «melhora a UX de gestão da obra»): o Gantt vem primeiro no Plano (é onde se gere); a previsão (horas, custo por
                   fase, caminho crítico) passou para baixo dos imprevistos: é o detalhe do «Fim provável» e da «Margem», que levam lá */}
-              <GanttVivo titulo={previa ? "O plano, se aplicar" : R ? "O plano, com o imprevisto" : "O plano vivo"} p={p} R={R} dias={dias} sel={painel?.k === "tarefa" ? painel.ti : null} abrir={(ti) => setPainel({ k: "tarefa", ti })} imprevistos={ims.map((i) => ({ id: i.id, dia: i.dia, texto: i.texto }))} reduzir={reduzir}
+              <GanttVivo extraBarra={<DiasDeTrabalho ctx={ctx} d={d} mexe={planeia && !acabou} />} titulo={previa ? "O plano, se aplicar" : R ? "O plano, com o imprevisto" : "O plano vivo"} p={p} R={R} dias={dias} sel={painel?.k === "tarefa" ? painel.ti : null} abrir={(ti) => setPainel({ k: "tarefa", ti })} imprevistos={ims.map((i) => ({ id: i.id, dia: i.dia, texto: i.texto }))} reduzir={reduzir}
                 vista={vista} setVista={setVista} podeMexer={podeMexer} mover={(ti, m) => mudar(ti, () => ctxObra.A.ajustarTarefa(d.id, ti, m))}
                 nova={podeCriar ? (dia, tec) => setPainel({ k: "nova", inicial: { dia, tec } }) : undefined} obras={obras} deFerias={deFerias} abrirOutra={setOutra}
                 critico={viva.critico} passar={planeia && !acabou ? (ti, tec) => mudar(ti, () => A.trocarTec(d.id, ti, tec)) : undefined}
@@ -839,7 +840,8 @@ function Exportar({ exportar }: { exportar: { pdf: () => Promise<unknown>; excel
 }
 
 type Arrasto = { ti: number; tipo: "mover" | "durar"; dx: number; dy: number };
-function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista, setVista, podeMexer, mover: moverTarefa, nova, obras, deFerias, abrirOutra, critico, passar, ligar, novaTarefa, ordenar, exportar }: {
+function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista, setVista, podeMexer, mover: moverTarefa, nova, obras, deFerias, abrirOutra, critico, passar, ligar, novaTarefa, ordenar, exportar, extraBarra }: {
+  /** 30/11: um controlo a mais na barra (os dias de trabalho da obra) */ extraBarra?: ReactNode;
   titulo: string; p: Plano; R: Replano | null; dias: Date[]; sel: number | null; abrir: (ti: number) => void; imprevistos: { id: string; dia: number; texto: string }[]; reduzir: boolean;
   vista: "gantt" | "tecnicos"; setVista: (v: "gantt" | "tecnicos") => void; podeMexer: (ti: number) => boolean;
   mover: (ti: number, m: { dia?: number; dur?: number }) => void; nova?: (dia: number, tec: string | null) => void;
@@ -1180,6 +1182,7 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
               ))}
             </div>
           )}
+          {extraBarra && !R && extraBarra}
           {exportar && !R && <Exportar exportar={exportar} />}
           <button type="button" aria-expanded={ajuda} onClick={() => setAjuda((x) => !x)}
             className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors", ajuda ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground")}>
@@ -1415,7 +1418,7 @@ function PreviaPlano({ ctx, d, previa, setPrevia, R, fora, dias, abrirOutra, ocu
   const [cliente, setCliente] = useState(true);
   const df = R.fimDepois - R.fimAntes;
   // 23/11: as tarefas do técnico com dias marcados que, mesmo replaneadas, caem num dia em que ele não pode
-  const i0 = inicioDoPlano(p0), datasR = i0 ? diasDaObra(i0, R.fimDepois + 5) : [];
+  const i0 = inicioDoPlano(p0), datasR = i0 ? diasDaObra(i0, R.fimDepois + 5, p0.trabalho) : [];
   const nc = previa.k === "restricao" && previa.dias ? naoCabem(R.plano, previa.tec, previa.dias, (k) => datasR[k] ?? null) : [];
   // a obra onde está o técnico por quem a tarefa espera (nos dias em que ela começaria pela ordem do plano)
   const esperaObra = (m: Replano["mudancas"][number]) => (m.espera ? obraQueOcupa(ctx.S, m.espera.tec, { dia: Math.min(m.de.dia, m.para.dia), dur: Math.abs(m.para.dia - m.de.dia) + m.para.dur }, R.plano, d.id) : null);

@@ -52,7 +52,7 @@ export function linhasDoPlano(d: Negocio, S?: Estado | null, ec?: ResumoEcNeg | 
   const p = d.obra.plano;
   if (!p) return null;
   const nDias = Math.max(1, fimDe(p.tasks));
-  const dias = diasDaObra(inicioDoPlano(p) ?? new Date(), nDias + 1);
+  const dias = diasDaObra(inicioDoPlano(p) ?? new Date(), nDias + 1, p.trabalho);
   const fases = FASES_OBRA.map((f) => ({
     n: f.n, nome: f.curto,
     tarefas: tarefasDaFase(p, f.n).map((ti): TarefaLinha => {

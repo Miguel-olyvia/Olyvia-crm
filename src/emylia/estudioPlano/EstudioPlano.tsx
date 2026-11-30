@@ -12,6 +12,7 @@
 //    cria a tarefa nesse dia e com essa pessoa;
 //  · cada mudança pode desfazer-se («Desfazer», em baixo); aprovar o plano tem festa;
 //  · a tarefa aberta: «Quando» com o início e os dias à mão, e a semana em quadrados (tocar num dia muda o início).
+import { DiasDeTrabalho } from "../estudioObra/DiasDeTrabalho";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { usePainelUrl } from "../usarParamUrl";
 import { AnimatePresence, motion } from "framer-motion";
@@ -84,7 +85,7 @@ export function EstudioPlano({ ctx, d, fechar, voltar = "Voltar ao negócio" }: 
 
   const inicio = p ? inicioDoPlano(p) ?? new Date() : new Date();
   const fim = p ? Math.max(1, ...p.tasks.map((t) => t.dia + t.dur)) : 1;
-  const dias = useMemo(() => diasDaObra(inicio, fim + 5), [isoDia(inicio), fim]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dias = useMemo(() => diasDaObra(inicio, fim + 5, p?.trabalho), [isoDia(inicio), fim, JSON.stringify(p?.trabalho ?? null)]); // eslint-disable-line react-hooks/exhaustive-deps
   const ocup = useMemo(() => ocupacaoDosTecnicos(S, d.id), [S, d.id, S.deals]); // eslint-disable-line react-hooks/exhaustive-deps
   const obrasOcup = useMemo(() => obrasDosTecnicos(S, d.id), [S, d.id, S.deals]); // eslint-disable-line react-hooks/exhaustive-deps
   // 12/11: o plano por aprovar que nasceu com a agenda antiga (empurrado semanas): o refeito com a agenda de hoje, se ficar mais curto
@@ -321,6 +322,8 @@ export function EstudioPlano({ ctx, d, fechar, voltar = "Voltar ao negócio" }: 
                 onClick={() => mudar(-1, () => A.arrancarSemMateriais(d.id, !arrancarSemMateriais(d)))}>
                 {arrancarSemMateriais(d) ? <Check className="mr-1.5 h-4 w-4" aria-hidden="true" /> : null}Arrancar com materiais por receber
               </Button>
+              {/* 30/11 (Rúben): obras que trabalham ao fim de semana ou nos feriados */}
+              <DiasDeTrabalho ctx={ctx} d={d} mexe fazer={(fn) => mudar(-1, fn)} />
             </div>
           )}
           {comAgenda && !dif.mexidas.length && planeia && (
@@ -956,7 +959,7 @@ export function AbrirEstudioPlano({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   if (!p) return null;
   const fim = Math.max(1, ...p.tasks.map((t) => t.dia + t.dur));
   const inicio = inicioDoPlano(p) ?? new Date();
-  const dias = diasDaObra(inicio, fim);
+  const dias = diasDaObra(inicio, fim, p.trabalho);
   const ocup = ocupacaoDosTecnicos(ctx.S, d.id);
   const nc = p.tasks.filter((t, i) => !t.tec || motivoOcupado(t.tec, t, p, ocup, p.tasks.filter((_, j) => j !== i)) != null).length;
   const pessoas = [...new Set(p.tasks.map((t) => t.tec).filter((x): x is string => !!x))];

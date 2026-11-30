@@ -46,7 +46,7 @@ export function dataDoTexto(q: string | null | undefined, hoje = new Date()): Da
 export function dataDoDia(p: Plano, k: number, hoje = new Date()): Date | null {
   if (p.origem !== "orcamento" || k < 0) return null;
   const i = inicioDoPlano(p, hoje);
-  return i ? diasDaObra(i, k + 1)[k] ?? null : null;
+  return i ? diasDaObra(i, k + 1, p.trabalho)[k] ?? null : null;
 }
 
 /** O dia do plano em que estamos hoje, pelo calendário (o p.dia da vista pode estar parado desde a última gravação no CRM).
@@ -55,7 +55,7 @@ export function diaDeHoje(p: Plano, hoje = new Date()): number {
   const i = p.origem === "orcamento" ? inicioDoPlano(p, hoje) : null;
   if (!i) return p.dia;
   const hj = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
-  const dias = diasDaObra(i, Math.max(1, fimDe(p.tasks)) + 400);
+  const dias = diasDaObra(i, Math.max(1, fimDe(p.tasks)) + 400, p.trabalho);
   let k = -1;
   for (let x = 0; x < dias.length && dias[x] <= hj; x++) k = x;
   return k;

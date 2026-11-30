@@ -99,7 +99,7 @@ export function planoNaAgenda(d: Negocio): boolean {
 export function datasDoPlano(p: Plano, hoje = new Date()): string[] {
   const n = Math.max(0, ...p.tasks.map((t) => t.dia + t.dur));
   const i = inicioDoPlano(p, hoje);
-  return i ? diasDaObra(i, n).map(isoDia) : Array.from({ length: n }, (_, k) => dataDeDia(k));
+  return i ? diasDaObra(i, n, p.trabalho).map(isoDia) : Array.from({ length: n }, (_, k) => dataDeDia(k));
 }
 interface TarefaDia { tec: string; data: string; item: ItemAgenda }
 export function tarefasDaAgenda(deals: readonly Negocio[], hoje = new Date()): TarefaDia[] {

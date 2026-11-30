@@ -50,30 +50,57 @@ export function feriadosPT(ano: number): Map<string, string> {
 export const feriado = (d: Date) => feriadosPT(d.getFullYear()).get(isoDia(d)) ?? null;
 export const diaUtil = (d: Date) => d.getDay() !== 0 && d.getDay() !== 6 && !feriado(d);
 
-/** O primeiro dia útil a partir de `d` (o próprio, se for útil). */
-export function proximoUtil(d: Date): Date {
+/** 30/11 (Rúben: «obras que possamos trabalhar no feriado ou no fim de semana: mete no plano de obra»): os dias em que esta obra também
+ *  trabalha, além dos úteis. Fica no plano (Plano.trabalho) e entra em todas as contas de dias da obra (Gantt, Hoje, agendas, portal). */
+export interface RegraDias {
+  sabados?: boolean; domingos?: boolean; feriados?: boolean;
+  /** dias soltos em que se trabalha ("aaaa-mm-dd"), mesmo sendo fim de semana ou feriado */ extra?: string[];
+  /** dias soltos em que NÃO se trabalha ("aaaa-mm-dd"), mesmo sendo úteis (ponte, paragem da obra) */ fora?: string[];
+  /** desde quando valem os sábados, domingos e feriados ("aaaa-mm-dd"): ligados com a obra em curso, os dias que já passaram não mudam
+   *  (senão as tarefas feitas mudavam de data) */ desde?: string;
+}
+/** Se a obra trabalha neste dia, pela regra (sem regra: só os dias úteis). */
+export function diaDeTrabalho(d: Date, r?: RegraDias | null): boolean {
+  if (!r) return diaUtil(d);
+  const iso = isoDia(d);
+  if (r.fora?.includes(iso)) return false;
+  if (r.extra?.includes(iso)) return true;
+  if (r.desde && iso < r.desde) return diaUtil(d);
+  const w = d.getDay();
+  if (w === 6 && !r.sabados) return false;
+  if (w === 0 && !r.domingos) return false;
+  if (feriado(d) && !r.feriados) return false;
+  return true;
+}
+/** Há alguma coisa na regra (senão, é a de sempre). */
+export const temRegraDias = (r?: RegraDias | null): boolean => !!r && (!!r.sabados || !!r.domingos || !!r.feriados || !!r.extra?.length || !!r.fora?.length);
+
+/** O primeiro dia útil a partir de `d` (o próprio, se for útil). 30/11: com a regra da obra, o primeiro dia de trabalho. */
+export function proximoUtil(d: Date, r?: RegraDias | null): Date {
   // 19/11: uma data inválida (NaN) nunca chega a um dia útil (os «feriados» de NaN também são NaN): o browser congelava
   if (Number.isNaN(d.getTime())) return d;
   let x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  for (let k = 0; k < 400 && !diaUtil(x); k++) x = maisDias(x, 1);
+  for (let k = 0; k < 400 && !diaDeTrabalho(x, r); k++) x = maisDias(x, 1);
   return x;
 }
 
-/** Os `n` dias úteis da obra a partir do início (o dia 0 é o início, já ajustado a dia útil). */
-export function diasDaObra(inicio: Date, n: number): Date[] {
+/** Os `n` dias úteis da obra a partir do início (o dia 0 é o início, já ajustado a dia útil). 30/11: com a regra da obra (Plano.trabalho),
+ *  os dias em que ela trabalha (sábados, domingos, feriados, dias soltos). */
+export function diasDaObra(inicio: Date, n: number, r?: RegraDias | null): Date[] {
   const out: Date[] = [];
   if (Number.isNaN(inicio.getTime()) || !Number.isFinite(n)) return out;
-  let x = proximoUtil(inicio);
-  for (let k = 0; k < n; k++) { out.push(x); x = proximoUtil(maisDias(x, 1)); }
+  let x = proximoUtil(inicio, r);
+  for (let k = 0; k < n; k++) { out.push(x); x = proximoUtil(maisDias(x, 1), r); }
   return out;
 }
 
 /** Os feriados que caem entre o primeiro e o último dia da obra (a obra salta-os). */
-export function feriadosSaltados(dias: Date[]): { data: Date; nome: string }[] {
+export function feriadosSaltados(dias: Date[]): { data: Date; nome: string }[] { // 30/11: com feriados a trabalhar, nenhum é saltado (os dias já os têm)
   if (dias.length < 2) return [];
   const out: { data: Date; nome: string }[] = [];
+  const dentro = new Set(dias.map(isoDia));
   for (let x = maisDias(dias[0], 1); x < dias[dias.length - 1]; x = maisDias(x, 1)) {
-    const n = x.getDay() !== 0 && x.getDay() !== 6 ? feriado(x) : null;
+    const n = x.getDay() !== 0 && x.getDay() !== 6 && !dentro.has(isoDia(x)) ? feriado(x) : null;
     if (n) out.push({ data: x, nome: n });
   }
   return out;

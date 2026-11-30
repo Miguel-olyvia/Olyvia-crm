@@ -135,7 +135,7 @@ function blocosSemDocs(ctx: Ctx, d: Negocio, n: number): Bloco[] {
     case 5: {
       const itens: Item[] = [];
       if (p) {
-        const fim = Math.max(1, ...p.tasks.map((x) => x.dia + x.dur)), ini = inicioDoPlano(p), dias = ini ? diasDaObra(ini, fim) : [];
+        const fim = Math.max(1, ...p.tasks.map((x) => x.dia + x.dur)), ini = inicioDoPlano(p), dias = ini ? diasDaObra(ini, fim, p.trabalho) : [];
         const pessoas = new Set(p.tasks.map((x) => x.tec).filter(Boolean));
         itens.push({ l: "O plano", v: p.estado === "por aprovar" ? "por aprovar" : p.estado });
         if (ini) itens.push({ l: "Começa", v: dataCurta(ini) }, { l: "Fica pronta", v: dias[fim - 1] ? dataCurta(dias[fim - 1]) : "—" });

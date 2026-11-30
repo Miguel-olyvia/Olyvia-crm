@@ -26,7 +26,7 @@ import { faltaParaEncerrar } from "./encerrarObra";
 import { podeVerCustos } from "./permissoes";
 import { ARTIGOS_DEM0, LINHA_DEMOLICAO, PAR_DEM0, calcularDemolicao, fatorAcesso, itensDasLinhas, type AjustesDem, type ChaveAjuste, type ItemDem, type ParDem, type ResultadoDem } from "./entulho";
 import { ajustePrazo, prazoProposta, tarefasPrevistas } from "./ganttOrcamento";
-import { PAGAMENTO_FASES, PAGAMENTO_MEDIDA, deIso, erroPrestacoes, diasDaObra, iniciosRapidos, isoDia, planoObra, prestacoes, realPorFase, sugerirPorFases, valoresPrestacoes, type ObraReal } from "./planoObra";
+import { type RegraDias, temRegraDias, PAGAMENTO_FASES, PAGAMENTO_MEDIDA, deIso, erroPrestacoes, diasDaObra, iniciosRapidos, isoDia, planoObra, prestacoes, realPorFase, sugerirPorFases, valoresPrestacoes, type ObraReal } from "./planoObra";
 import {
   MOTIVO_IMPREVISTO, adendaBloqueada, congelarAdenda, alertasAdenda, assinadas, diasAdenda, faturaAValidar, faturasAdenda, margemAdenda, nomeParcela, parcelaFaturavel, primeiraPaga, proximaParcela, alvoFaturaAdenda,
   LINHA_ACERTO_PLANO, LINHA_ACERTO_PRODUTOS, MOTIVO_ACERTO, MOTIVOS_ADENDA, juntarAoPlano, linhaAdenda, linhasComTarefa, precoSugeridoLivre, totaisAdenda, totalAdenda, versaoAdenda, type Adenda, type FaturaAdenda, type LinhaAdenda,
@@ -394,6 +394,9 @@ export interface Plano {
   tasks: Tarefa[]; estado: "por aprovar" | "aprovado" | "em curso" | "concluída"; dia: number;
   /** Gerado do plano do orçamento (preparacaoObra.ts), com o início previsto ("aaaa-mm-dd"). */
   origem?: "orcamento"; inicio?: string;
+  /** 30/11 (Rúben): os dias em que esta obra também trabalha (sábados, domingos, feriados, dias soltos) e os que não (planoObra.ts:
+   *  RegraDias). Sem ela, só os dias úteis. */
+  trabalho?: RegraDias;
   /** 15/10: o plano como veio do orçamento, guardado antes do primeiro ajuste das Operações (ajustesPlano.ts) */
   base?: BaseTarefa[];
   /** 12/11 (Rúben: «deve ser só um "está certo?"»): o gestor confirmou que a obra acaba `dias` úteis depois do orçamento (quem e quando).
@@ -1329,7 +1332,7 @@ export function diaDeFerias(tec: Tecnico, p: Plano, dia: number, dur: number): n
   if (p.origem === "orcamento") {
     const i = inicioDoPlano(p);
     if (!i || (!tec.feriasDatas?.length && !rh)) return null;
-    const ds = diasDaObra(i, dia + dur);
+    const ds = diasDaObra(i, dia + dur, p.trabalho);
     for (let k = dia; k < dia + dur; k++) {
       const iso = isoDia(ds[k]);
       if (tec.feriasDatas?.includes(iso) || (rh && ausenteNoRh(tec.id, iso))) return k;
@@ -1355,7 +1358,7 @@ export function simularBuraco(S: Pick<Estado, "deals">, d: Negocio, ini: number,
   // ocupação guardada das outras obras (o que esta obra já ocupava não conta, como em conflitosNovos) e contra as férias dela.
   const tecDe = (ti: number) => (troca && troca.ti === ti ? troca.tec : p.tasks[ti].tec);
   const fim0 = fimDe(p.tasks);
-  const iso: string[] = p.inicio ? diasDaObra(deIso(p.inicio), Math.max(1, fim0) + 1).map(isoDia) : [];
+  const iso: string[] = p.inicio ? diasDaObra(deIso(p.inicio), Math.max(1, fim0) + 1, p.trabalho).map(isoDia) : [];
   const agora = ocupacaoDaObra(p);
   const outras = p.inicio ? (S.deals ?? []).filter((o) => o.id !== d.id && !o.perdido && o.obra?.plano && o.obra.plano.estado !== "concluída" && o.obra.plano.inicio)
     .map((o) => ({ o, occ: ocupacaoDaObra(o.obra!.plano!) })) : [];
@@ -2267,7 +2270,7 @@ function protegerComecadas(p: Plano, antes: { dia: number; dur: number }[]): voi
 export function arrancarHoje(p: Plano, hoje = new Date()): void {
   const antes = p.inicio ? deIso(p.inicio) : null, h = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
   let k = 0;
-  if (antes && antes > h) { const ds = diasDaObra(h, 400), alvo = isoDia(antes); k = Math.max(0, ds.findIndex((x) => isoDia(x) >= alvo)); }
+  if (antes && antes > h) { const ds = diasDaObra(h, 400, p.trabalho), alvo = isoDia(antes); k = Math.max(0, ds.findIndex((x) => isoDia(x) >= alvo)); }
   p.inicio = isoDia(h); p.dia = 0;
   if (k > 0) { for (const t of p.tasks) t.dia += k; for (const b of p.base ?? []) b.dia += k; }
 }
@@ -2282,7 +2285,7 @@ export function diaReal(p: Plano, hoje = new Date()): { dia: number; atraso: num
   if (p.estado !== "em curso" || p.origem !== "orcamento" || !p.inicio) return null;
   const fim = Math.max(1, ...p.tasks.map((t) => t.dia + t.dur));
   const hj = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
-  const dias = diasDaObra(deIso(p.inicio), fim + 250);
+  const dias = diasDaObra(deIso(p.inicio), fim + 250, p.trabalho);
   let k = -1;
   for (let i = 0; i < dias.length && dias[i] <= hj; i++) k = i;
   if (k < 0) return { dia: 0, atraso: 0 };
@@ -4868,6 +4871,32 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
     },
     /** 27/11 (Rúben: «a obra sem técnicos, determinam isso depois»): o gestor escolhe os técnicos depois. Ligado, as tarefas do plano por
      *  aprovar ficam sem técnico e não voltam a ser escolhidas sozinhas; desligado, o plano volta a propor os técnicos livres. */
+    /** 30/11 (Rúben: «obras que possamos trabalhar no feriado ou no fim de semana: mete no plano de obra»): os dias em que esta obra
+     *  trabalha (sábados, domingos, feriados, dias soltos a mais ou a menos). Com a obra em curso, os sábados, domingos e feriados valem
+     *  de hoje em diante (os dias que passaram não mudam). As datas das tarefas, o fim, as agendas e o Hoje seguem a regra. */
+    diasDeTrabalho(id: number, regra: RegraDias) {
+      if (!exigePerm("obra.planear")) return;
+      const d = deal(id), p = d.obra.plano;
+      if (!p) return;
+      const iso = (L?: string[]) => [...new Set((L ?? []).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x)))].sort();
+      const novo: RegraDias = {
+        ...(regra.sabados ? { sabados: true } : {}), ...(regra.domingos ? { domingos: true } : {}), ...(regra.feriados ? { feriados: true } : {}),
+        ...(iso(regra.extra).length ? { extra: iso(regra.extra) } : {}), ...(iso(regra.fora).length ? { fora: iso(regra.fora) } : {}),
+      };
+      const fds = novo.sabados || novo.domingos || novo.feriados;
+      // a obra em curso: de hoje em diante (fica o «desde» que já havia, se a regra já estava ligada)
+      if (fds && p.estado === "em curso") novo.desde = p.trabalho?.desde ?? isoDia(new Date());
+      const antes = JSON.stringify(p.trabalho ?? {});
+      if (JSON.stringify(temRegraDias(novo) ? novo : {}) === antes) return;
+      const fimAntes = rotuloDia(p, fimDe(p.tasks) - 1);
+      if (temRegraDias(novo)) p.trabalho = novo; else delete p.trabalho;
+      if (relogioReal) { const r = diaReal(p); if (r) p.dia = r.dia; }
+      const fimDepois = rotuloDia(p, fimDe(p.tasks) - 1);
+      const quais = [novo.sabados && "sábados", novo.domingos && "domingos", novo.feriados && "feriados"].filter(Boolean).join(", ");
+      const txt = `${quais ? `trabalha aos ${quais}` : "só dias úteis"}${novo.extra?.length ? ` · mais ${novo.extra.length} ${novo.extra.length === 1 ? "dia" : "dias"}` : ""}${novo.fora?.length ? ` · sem ${novo.fora.length} ${novo.fora.length === 1 ? "dia" : "dias"}` : ""}`;
+      log(d, `Plano: dias de trabalho · ${txt}${fimAntes !== fimDepois ? ` · fim ${fimAntes} → ${fimDepois}` : ""}`);
+      avisar({ msg: "Dias de trabalho da obra", sub: `${txt[0].toUpperCase()}${txt.slice(1)}${fimAntes !== fimDepois ? ` · a obra passa a acabar a ${fimDepois}` : ""}`, kind: "ok" });
+    },
     tecnicosDepois(id: number, on: boolean) {
       if (!exigePerm("obra.planear")) return;
       const d = deal(id), p = d.obra.plano;

@@ -161,7 +161,7 @@ function ocupacaoDe(p: Plano): Map<string, Set<string>> {
 function ocupacaoDeCalc(p: Plano): Map<string, Set<string>> {
   const out = new Map<string, Set<string>>();
   if (!p.inicio) return out;
-  const ds = diasDaObra(deIso(p.inicio), Math.max(1, fimDe(p.tasks)));
+  const ds = diasDaObra(deIso(p.inicio), Math.max(1, fimDe(p.tasks)), p.trabalho);
   for (const t of p.tasks) {
     if (!t.tec || estadoDe(t) === "validada") continue;
     for (const id of equipaDe(t.tec)?.membros ?? [t.tec]) {
@@ -205,7 +205,7 @@ export function derrapagem(p: Plano): number {
 /** A data (Date) de um índice de dia do plano; sem início, null. */
 export function dataDoDia(p: Plano, k: number): Date | null {
   if (!p.inicio) return null;
-  return diasDaObra(deIso(p.inicio), Math.max(1, k + 1))[k] ?? null;
+  return diasDaObra(deIso(p.inicio), Math.max(1, k + 1), p.trabalho)[k] ?? null;
 }
 
 /** Um atraso simulado numa tarefa (numa cópia): a que já começou fica mais longa, a que não começou começa mais tarde; o que vem depois

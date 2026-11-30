@@ -80,7 +80,7 @@ export function fimDaFase(d: Negocio, fase: number): string | null {
   const iso = ini && /^\d{4}-\d{2}-\d{2}/.test(ini) ? ini.slice(0, 10) : null;
   if (!p || !T.length || !iso || Number.isNaN(deIso(iso).getTime()) || p.origem !== "orcamento") return null;
   const fim = T.reduce((a, t) => Math.max(a, t.dia + t.dur), 0);
-  const ds = diasDaObra(deIso(iso), fim);
+  const ds = diasDaObra(deIso(iso), fim, p.trabalho);
   return ds[fim - 1] ? isoDia(ds[fim - 1]) : null;
 }
 
