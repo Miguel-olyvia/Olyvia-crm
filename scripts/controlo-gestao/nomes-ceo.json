@@ -1,0 +1,986 @@
+{
+ "a.cron.agentes": {
+  "nome": "Agentes da obra (automático)",
+  "oque": "Corre sozinha por empresa, em 8 obras aprovadas ou em curso de cada vez: os agentes reveem o plano, gravam só as obras que mudaram e adiam se alguém lhes estiver a mexer. Atualiza o portal, guarda o conhecimento e, entre as 8h e as 20h, avisa o gestor das decisões à espera há mais de meio dia."
+ },
+ "a.cron.edge_antigos": {
+  "nome": "Emails, agenda e notificações automáticas",
+  "oque": "Rotinas agendadas que enviam os emails programados, marcam a agenda automática, geram notificações e correm o fluxo automático dos contactos comerciais."
+ },
+ "a.cron.erp": {
+  "nome": "Verificação automática de pagamentos",
+  "oque": "Quando há faturas por verificar, consulta o programa de contabilidade e, se a fatura estiver paga com NIF e valor certos, valida o pagamento, o que pode emitir a EC e passar à obra. Sem NIF ou com outro valor, assinala o problema."
+ },
+ "a.cron.leads": {
+  "nome": "Acerto automático da etapa dos contactos",
+  "oque": "Corre sozinha e recalcula a etapa dos contactos comerciais marcados para recalcular, até 2000 de cada vez."
+ },
+ "a.cron.limpezas": {
+  "nome": "Limpezas e rotinas do RH",
+  "oque": "Apaga dados antigos conforme as regras de retenção e corre rotinas do RH. Não toca no fluxo do negócio."
+ },
+ "a.cron.sms": {
+  "nome": "Lembrete de visita por SMS",
+  "oque": "Rotina agendada que devia enviar um SMS a lembrar a visita, mas chama uma função que não existe."
+ },
+ "a.pagina.agentes": {
+  "nome": "Agentes da obra (com a página aberta)",
+  "oque": "A mesma revisão dos agentes, em 4 obras de cada vez, quando alguém com permissão para planear obras tem a página aberta. Os 6 agentes (Plano, Equipa, Materiais, Cliente, Margem, Aprendizagem) observam, sugerem, aplicam às 18h do dia útil ou aplicam logo, conforme o nível de cada um."
+ },
+ "a.pagina.erp": {
+  "nome": "Verificar pagamento no ecrã de Pagamentos",
+  "oque": "Ao pedido de um utilizador, consulta a fatura no programa de contabilidade e, se estiver paga com o mesmo NIF, valida o pagamento, se a pessoa tiver permissão."
+ },
+ "a.trg.contrato_cliente": {
+  "nome": "Contrato assinado converte em cliente",
+  "oque": "Quando o contrato é assinado, passa o contacto a cliente e fecha-o no funil comercial."
+ },
+ "a.trg.contrato_emite_ec": {
+  "nome": "Emissão automática da EC",
+  "oque": "Quando o negócio muda, emite a EC se estiver pronta: dá baixa de stock, cria as PO e avança a fase do negócio. Os erros ficam registados."
+ },
+ "a.trg.fecho": {
+  "nome": "Fecho do negócio como ganho ou perdido",
+  "oque": "Quando o contrato, a proposta ou o orçamento mudam, decide se o negócio passa a ganho ou perdido e regista a data em que foi ganho."
+ },
+ "a.trg.historico": {
+  "nome": "Autor no histórico do negócio",
+  "oque": "Grava quem fez cada entrada no histórico do negócio."
+ },
+ "a.trg.leads_dirty": {
+  "nome": "Contacto marcado para recalcular etapa",
+  "oque": "Quando um contacto comercial muda, avança logo a etapa se o avanço automático estiver ligado, ou marca-o para recalcular. Faz o mesmo a todos quando muda a configuração do funil."
+ },
+ "a.trg.numero_ec": {
+  "nome": "Numeração da EC",
+  "oque": "Dá automaticamente o número a cada encomenda de cliente."
+ },
+ "a.trg.po_prazo": {
+  "nome": "Prazo de pagamento das PO",
+  "oque": "Define o prazo de pagamento de cada PO pelo contrato em vigor com o fornecedor."
+ },
+ "a.trg.so_portal": {
+  "nome": "Aceitação e assinatura só pelo portal",
+  "oque": "Impede que a proposta seja aceite ou o contrato assinado fora do portal do cliente."
+ },
+ "a.trg.stock_contrato": {
+  "nome": "Stock e pedidos ao fornecedor do contrato",
+  "oque": "Quando o contrato avança, dá baixa do stock e faz o pedido ao fornecedor; se for cancelado, faz os estornos."
+ },
+ "a.trg.stock_ledger": {
+  "nome": "Atualização do stock a cada movimento",
+  "oque": "A cada movimento de stock atualiza a quantidade e o custo médio no armazém e protege os estornos."
+ },
+ "d.CART": {
+  "nome": "Carteira aceite",
+  "oque": "Negócios válidos, não perdidos nem anulados, com orçamento aceite e custos calculados."
+ },
+ "d.COMS": {
+  "nome": "Lista de comerciais com negócios",
+  "oque": "Lista de comerciais mais os nomes de comercial da carteira que faltem. Cada negócio liga-se ao comercial pela conta; só sem conta se liga pelo nome."
+ },
+ "d.FATS_X": {
+  "nome": "Todas as faturas e as de teste",
+  "oque": "Junta todas as faturas dos negócios e separa as que ficam de fora por serem de teste."
+ },
+ "d.M.T": {
+  "nome": "Totais da carteira",
+  "oque": "Soma da carteira: preço, custo na proposta e esperado no fim, horas, horas em falta, desvio e margens, também por tipo de custo."
+ },
+ "d.M.negs.custoEac": {
+  "nome": "Custo e margem esperados no fim",
+  "oque": "Custo previsto no fim da obra: o custo fixado na proposta corrigido pelas horas reais, pelas compras acima do previsto e pelo simulador. Dá a margem esperada no fim."
+ },
+ "d.M.negs.custoOrc": {
+  "nome": "Custo e margem na proposta",
+  "oque": "Custo fixado na proposta (soma do custo das linhas) e margem que dá sobre o preço."
+ },
+ "d.M.negs.dSim": {
+  "nome": "Efeito do simulador no custo",
+  "oque": "Quanto o simulador muda o custo de cada negócio na mão de obra em falta, na estrutura e nos materiais por comprar. Zero sem simulação."
+ },
+ "d.M.negs.desvioMO": {
+  "nome": "Desvio de mão de obra do negócio",
+  "oque": "O desvio de mão de obra da primeira obra do negócio."
+ },
+ "d.M.negs.desvioMat": {
+  "nome": "Compras acima do orçado",
+  "oque": "Materiais encomendados a fornecedores acima do custo de materiais do orçamento, e o que ainda falta comprar. Conta todas as compras da EC, incluindo o fornecedor de demonstração."
+ },
+ "d.M.negs.frac": {
+  "nome": "Parte da obra por fazer",
+  "oque": "Fração da obra que falta: horas em falta a dividir pelas horas previstas (tudo por fazer se ainda não há obra). Dá as horas e a mão de obra que faltam em cada negócio."
+ },
+ "d.M.rMO": {
+  "nome": "Efeito do simulador na mão de obra",
+  "oque": "Quanto a mão de obra das obras válidas muda com o €/h simulado face ao atual. Sem simulador fica igual."
+ },
+ "d.M.taxa": {
+  "nome": "Custo de estrutura por hora",
+  "oque": "Custos fixos mensais a dividir pelas horas de trabalho do mês, atual e simulado."
+ },
+ "d.NEG_OK": {
+  "nome": "Negócios válidos e excluídos",
+  "oque": "Separa os negócios que entram nas contas dos que ficam de fora por serem de teste ou inválidos."
+ },
+ "d.TEC": {
+  "nome": "Técnicos de obra",
+  "oque": "Pessoas da equipa marcadas como técnicas de obra."
+ },
+ "d.TODAS_POS": {
+  "nome": "Todas as encomendas a fornecedor",
+  "oque": "Junta as PO de todos os negócios, só as feitas a partir de contratos e sem as canceladas."
+ },
+ "d.XQ": {
+  "nome": "Qualidade de cada negócio pelo número",
+  "oque": "Diz se cada negócio é de teste, interno ou real, para as leituras novas. Interno é quando o cliente é um colaborador da casa."
+ },
+ "d.aggNegs": {
+  "nome": "Totais por etapa, comercial e linha",
+  "oque": "Preço, custos, margens e horas somados por etapa do negócio, por comercial e por linha de negócio."
+ },
+ "d.capMes": {
+  "nome": "Capacidade mensal da equipa",
+  "oque": "Horas de trabalho por mês: número de técnicos vezes as horas por ano a dividir por 12. É a mesma capacidade em todo o painel e no Analista."
+ },
+ "d.chSim": {
+  "nome": "€/h simulado",
+  "oque": "Sem simulação usa o €/h atual. Com simulação recalcula o €/h com a TSU, seguros e horas por ano escolhidos, sem guardar salários."
+ },
+ "d.contratado": {
+  "nome": "Valor contratado do negócio",
+  "oque": "Soma, com IVA, dos contratos assinados sem adenda e não substituídos. As adendas têm as suas faturas à parte."
+ },
+ "d.dinheiro": {
+  "nome": "Contas do dinheiro",
+  "oque": "Com IVA: contratado da carteira, faturado, recebido, o que falta receber do contratado e o que falta receber do aceite."
+ },
+ "d.f.pagoVal": {
+  "nome": "Valor pago e validado de cada fatura",
+  "oque": "Soma dos pagamentos da fatura que foram validados e não recusados."
+ },
+ "d.minLinha": {
+  "nome": "Margem mínima de cada linha",
+  "oque": "Margem mínima da linha de negócio; se a linha não tiver, usa a margem mínima geral da empresa."
+ },
+ "d.motivoFat": {
+  "nome": "Faturas de teste (ficam de fora)",
+  "oque": "Uma fatura fica fora se estiver anulada, se o número indicar teste ou se o número não tiver o formato de fatura, fatura-recibo, fatura simplificada ou nota de crédito com o ano."
+ },
+ "d.motivoNeg": {
+  "nome": "Negócios de teste ou inválidos (ficam de fora)",
+  "oque": "Um negócio fica fora das contas se o título ou o cliente indicar teste ou demonstração, se o título for uma palavra solta sem sentido, se o cliente for um colaborador da casa, ou se tiver preço mas custo zero."
+ },
+ "d.n.etapa": {
+  "nome": "Etapa do negócio no painel",
+  "oque": "Perdido se perdido ou anulado; em obra se tem contrato em vigor com EC emitida; a assinar se o orçamento foi aceite; proposta se foi enviado; senão rascunho ou sem orçamento."
+ },
+ "d.n.faturado": {
+  "nome": "Faturado e recebido de cada negócio",
+  "oque": "Faturado é a soma das faturas válidas; recebido é o pago validado das faturas válidas sem adenda. O recebido das adendas conta à parte."
+ },
+ "d.n.pos": {
+  "nome": "Encomendas a fornecedor do negócio",
+  "oque": "Junta as PO de todos os contratos do negócio, incluindo os substituídos e sem as canceladas, com o total encomendado e o total já recebido."
+ },
+ "d.n.q": {
+  "nome": "Orçamento que conta em cada negócio",
+  "oque": "Escolhe o orçamento usado no negócio: o aceite sem adenda de versão mais alta; senão a versão de reserva; senão o primeiro sem adenda."
+ },
+ "d.n.q.c": {
+  "nome": "Custos do orçamento que conta",
+  "oque": "Custos desse orçamento: custo das linhas, horas, mão de obra, materiais, consumíveis, equipamentos, estrutura e ajuste."
+ },
+ "d.n.q.pf": {
+  "nome": "Preço, total e desconto do orçamento",
+  "oque": "Preço sem IVA, total com IVA e desconto do orçamento que conta no negócio."
+ },
+ "d.o.atrasadas": {
+  "nome": "Tarefas atrasadas",
+  "oque": "Tarefas com fim planeado antes de hoje que ainda não estão feitas nem validadas. Hoje é o dia em que os dados foram lidos, em Lisboa."
+ },
+ "d.o.chReal": {
+  "nome": "€/h de quem fez a tarefa",
+  "oque": "€/h usado no desvio: média ponderada do €/h dos registos de horas; na falta, o da execução, o atual do técnico ou o do ofício."
+ },
+ "d.o.desvio": {
+  "nome": "Desvio de mão de obra da obra",
+  "oque": "Só nas tarefas acabadas com horas: custo real das horas menos a mão de obra da proposta; sem proposta, horas a mais ou a menos vezes o €/h. As tarefas a meio não contam como poupança nem derrapagem."
+ },
+ "d.o.hPrev": {
+  "nome": "Horas previstas da obra",
+  "oque": "Soma das horas previstas por tarefa: as da proposta quando o plano as tem; senão as do plano ou os minutos previstos. As horas do plano ficam à parte."
+ },
+ "d.o.hReal": {
+  "nome": "Horas registadas e horas em falta",
+  "oque": "Horas reais registadas na obra e horas que faltam: zero nas tarefas acabadas, senão o previsto menos o registado, nunca abaixo de zero."
+ },
+ "d.o.ini": {
+  "nome": "Início e fim planeados da obra",
+  "oque": "Início mais cedo e fim mais tarde das tarefas do plano da obra."
+ },
+ "d.o.ok": {
+  "nome": "Obras que contam (sem testes)",
+  "oque": "Uma obra é válida quando o seu negócio é válido."
+ },
+ "d.o.semCh": {
+  "nome": "Tarefas com pessoas sem €/h",
+  "oque": "Conta as tarefas onde alguma pessoa atribuída não tem €/h."
+ },
+ "d.o.tar": {
+  "nome": "Tarefas da obra ligadas ao plano",
+  "oque": "Junta cada tarefa da obra com a tarefa do plano pela fase e pelo nome, ou só pelo nome. Tarefas com nomes repetidos podem trocar horas entre si."
+ },
+ "d.p.tar": {
+  "nome": "Horas atribuídas e registadas por pessoa",
+  "oque": "Horas atribuídas a cada pessoa (as previstas da tarefa divididas pelas pessoas da tarefa) e horas que registou."
+ },
+ "d.planoDe": {
+  "nome": "Plano de cada obra",
+  "oque": "Vai buscar o plano de cada obra para o calendário e para o previsto da proposta."
+ },
+ "d.porAss0": {
+  "nome": "Aceite sem EC (sem IVA)",
+  "oque": "Soma do preço sem IVA dos negócios com orçamento aceite que ainda estão à espera de assinatura."
+ },
+ "d.prevDaProposta": {
+  "nome": "Previsto da obra pela proposta",
+  "oque": "Horas e mão de obra dos serviços da proposta repartidas pelas tarefas do plano que os fazem, como no Estúdio da obra. Correções e tarefas novas ou de adenda contam zero; sem proposta no plano fica o plano."
+ },
+ "d.tmDados": {
+  "nome": "Factos com data (máquina do tempo)",
+  "oque": "Lista de acontecimentos com data para ver o painel num dia passado: aceites, contratos assinados, EC emitidas, faturas e pagamentos válidos, obras iniciadas e negócios ganhos. As obras em curso contam pelo estado."
+ },
+ "d.xc.C": {
+  "nome": "Contagens do funil",
+  "oque": "Contagens do funil comercial dos negócios reais: contacto, visita feita, proposta enviada, aceite e contrato assinado."
+ },
+ "d.xc.cob": {
+  "nome": "Cobertura de material das EC",
+  "oque": "Material já servido, reservado ou recebido a dividir pelo que as EC precisam."
+ },
+ "d.xc.desc": {
+  "nome": "Descontos e aprovações abaixo da margem",
+  "oque": "Valor dado em desconto nos orçamentos sem adenda e propostas aprovadas abaixo da margem, para todos e só para os reais."
+ },
+ "d.xc.forn": {
+  "nome": "Compras com e sem fornecedor de demonstração",
+  "oque": "Compras a fornecedores a partir de contratos, separando as do fornecedor de demonstração. Se não baterem com o total das compras, usa só os 10 maiores fornecedores e avisa."
+ },
+ "d.xc.mail": {
+  "nome": "Emails e avisos ao cliente falhados",
+  "oque": "Emails por estado de envio e avisos ao cliente por estado, para mostrar os que falharam."
+ },
+ "d.xc.notas": {
+  "nome": "Contagem das notas do Cérebro",
+  "oque": "Total de notas guardadas no Cérebro, somando todos os tipos."
+ },
+ "d.xc.notif": {
+  "nome": "Notificações por tipo e por ler",
+  "oque": "Notificações por tipo e as que estão por ler, incluindo as urgentes, contratos assinados e propostas por ler e mensagens."
+ },
+ "d.xc.porAss": {
+  "nome": "Contratos por assinar e assinados",
+  "oque": "Número e valor sem IVA dos contratos sem adenda em rascunho ou à espera do cliente, e dos assinados, de todas as qualidades."
+ },
+ "d.xc.tx": {
+  "nome": "Taxa de aceitação das propostas",
+  "oque": "Propostas aceites a dividir pelas enviadas, contando as versões principais sem adenda aceites, enviadas ou recusadas; para os reais e para todas."
+ },
+ "f.fn_cat_custo_hora_oficio_det": {
+  "nome": "Custo por hora de cada ofício",
+  "oque": "Cálculo da app que dá o €/h de um ofício: usa a média do RH, depois os cargos, depois um valor de referência, ou fica sem valor."
+ },
+ "f.fn_client_order_line_reservations": {
+  "nome": "Reservas e faltas de material por EC",
+  "oque": "Cálculo da app que mostra, em cada linha da encomenda de cliente, o material já reservado em stock e o que falta."
+ },
+ "f.fn_neg_e_comercial": {
+  "nome": "Quem é comercial",
+  "oque": "Cálculo da app que considera comercial quem tem conta ativa e permissão para preencher visitas."
+ },
+ "f.fn_rh_custo_hora_cargo_em": {
+  "nome": "Custo por hora de cada cargo numa data",
+  "oque": "Cálculo da app que dá o €/h de um cargo num dia, a partir do RH."
+ },
+ "f.fn_rh_custo_hora_pessoa": {
+  "nome": "Custo por hora atual de cada pessoa",
+  "oque": "Cálculo da app que dá o €/h atual das pessoas atribuídas às tarefas da obra."
+ },
+ "f.fn_rh_custo_hora_pessoa_em_det": {
+  "nome": "Custo por hora de cada pessoa numa data",
+  "oque": "Cálculo da app que dá o €/h de uma pessoa num dia e de onde veio: da retribuição em vigor, do salário do cargo técnico, ou nenhum."
+ },
+ "f.fn_rh_oficios_efetivos": {
+  "nome": "Ofícios de cada pessoa",
+  "oque": "Cálculo da app que dá os ofícios que cada pessoa exerce de facto."
+ },
+ "f.fn_rh_pessoa_cargo_vigente": {
+  "nome": "Cargo de cada pessoa numa data",
+  "oque": "Cálculo da app que dá o cargo que uma pessoa ocupava num determinado dia, segundo as datas registadas no RH."
+ },
+ "f.fn_rh_pessoa_tecnica": {
+  "nome": "Quem é técnico de obra",
+  "oque": "Cálculo da app que diz se uma pessoa tem em vigor o cargo de técnico de obra."
+ },
+ "f.fn_supplier_contract_sla_days": {
+  "nome": "Prazo de entrega do fornecedor",
+  "oque": "Cálculo da app que dá o prazo de entrega acordado no contrato com o fornecedor."
+ },
+ "f.montarGrafo": {
+  "nome": "Mapa de ligações do Cérebro",
+  "oque": "Regra da app que monta o mapa de ligações a partir das notas do Cérebro. O painel usa uma cópia desta regra."
+ },
+ "i.an.cerebro_agentes": {
+  "nome": "Analista · Cérebro e agentes",
+  "oque": "O que o Analista de Gestão consulta para responder sobre Cérebro e agentes."
+ },
+ "i.an.detalhe_negocio": {
+  "nome": "Analista · detalhe de um negócio",
+  "oque": "O que o Analista de Gestão consulta para responder sobre detalhe de um negócio."
+ },
+ "i.an.funil_comercial": {
+  "nome": "Analista · funil comercial",
+  "oque": "O que o Analista de Gestão consulta para responder sobre funil comercial."
+ },
+ "i.an.linhas_negocio": {
+  "nome": "Analista · linhas de um negócio",
+  "oque": "O que o Analista de Gestão consulta para responder sobre linhas de um negócio."
+ },
+ "i.an.listar_negocios": {
+  "nome": "Analista · lista de negócios",
+  "oque": "O que o Analista de Gestão consulta para responder sobre lista de negócios."
+ },
+ "i.an.o_que_aconteceu": {
+  "nome": "Analista · o que aconteceu",
+  "oque": "O que o Analista de Gestão consulta para responder sobre o que aconteceu."
+ },
+ "i.an.resumo_empresa": {
+  "nome": "Analista · resumo da empresa",
+  "oque": "O que o Analista de Gestão consulta para responder sobre resumo da empresa."
+ },
+ "i.an.simular_custos": {
+  "nome": "Analista · simular custos",
+  "oque": "O que o Analista de Gestão consulta para responder sobre simular custos."
+ },
+ "p.obra.tarefas": {
+  "nome": "Executar as tarefas (por fazer, em curso, feita)",
+  "oque": "O técnico só mexe nas tarefas que lhe estão atribuídas: põe em curso, marca como feita e regista horas e fotografias."
+ },
+ "t.adendas": {
+  "nome": "Adendas (trabalhos a mais)",
+  "oque": "Trabalhos a mais pedidos depois do contrato, com o seu estado e valor com e sem IVA."
+ },
+ "t.anew_entities": {
+  "nome": "Clientes",
+  "oque": "Clientes e outras entidades da empresa, com tipo, estado e data de criação. Conta só os da empresa aberta e não apagados."
+ },
+ "t.anew_entities.display_name": {
+  "nome": "Nome do cliente",
+  "oque": "Nome do cliente ligado ao negócio. O painel usa-o para identificar clientes de teste ou de demonstração; os clientes que são colaboradores da equipa são reconhecidos pelo email."
+ },
+ "t.anew_entities.email": {
+  "nome": "Email principal do cliente",
+  "oque": "Email principal do cliente ligado ao negócio."
+ },
+ "t.anew_entity_emails": {
+  "nome": "Outros emails do cliente",
+  "oque": "Emails adicionais registados na ficha do cliente."
+ },
+ "t.anew_leads": {
+  "nome": "Pedidos de contacto de potenciais clientes",
+  "oque": "Pedidos de contacto de potenciais clientes, antes de se tornarem negócio. O painel ainda não lê este registo."
+ },
+ "t.anew_memberships": {
+  "nome": "Contas da equipa na empresa",
+  "oque": "Contas com acesso à empresa. Conta como equipa quem está ativo e não é cliente."
+ },
+ "t.anew_users": {
+  "nome": "Nome do comercial",
+  "oque": "Nome da pessoa da equipa responsável pelo negócio, tal como aparece na sua conta da app."
+ },
+ "t.anew_users.email": {
+  "nome": "Email da conta do utilizador",
+  "oque": "Email com que cada utilizador entra na app, de contas não apagadas."
+ },
+ "t.cat_equipamentos": {
+  "nome": "Equipamentos e o seu custo por hora",
+  "oque": "Equipamentos da empresa com preço de compra, valor residual, vida útil, manutenção, horas de uso e armazém. Daqui sai o €/h de cada equipamento."
+ },
+ "t.cat_estrutura": {
+  "nome": "Custos fixos mensais",
+  "oque": "Custos fixos da empresa por mês, com nome e categoria, e se estão ativos. São definidos no Catálogo."
+ },
+ "t.cat_margem_linha": {
+  "nome": "Margem mínima por linha de negócio",
+  "oque": "Margem mínima exigida para uma linha de negócio específica. Hoje só a cozinha tem um mínimo próprio."
+ },
+ "t.cat_parametros": {
+  "nome": "Parâmetros de custo da empresa",
+  "oque": "Valores de base para calcular custos: Segurança Social, meses pagos, seguros, horas por ano e por mês, margem mínima e margem alvo. São definidos no Catálogo."
+ },
+ "t.cat_servico_equipamentos": {
+  "nome": "Equipamentos usados em cada serviço",
+  "oque": "Indica que equipamentos cada serviço do catálogo utiliza."
+ },
+ "t.client_contract_clausulas": {
+  "nome": "Cláusulas do contrato",
+  "oque": "Cláusulas incluídas em cada contrato com o cliente. O painel ainda não lê este registo."
+ },
+ "t.client_contract_pedidos": {
+  "nome": "Pedidos ligados ao contrato",
+  "oque": "Pedidos registados no contrato com o cliente durante o processo. O painel ainda não lê este registo."
+ },
+ "t.client_contracts": {
+  "nome": "Contratos com clientes",
+  "oque": "Contrato de cada negócio, que dá origem à EC. Na venda direta liga-se ao orçamento; quando um contrato é substituído, fica a indicação de qual o substituiu."
+ },
+ "t.client_contracts.adenda_id": {
+  "nome": "Contrato de adenda",
+  "oque": "Marca os contratos feitos para uma adenda (trabalhos a mais), separando-os do contrato principal."
+ },
+ "t.client_contracts.ec_emitida_em": {
+  "nome": "Data de emissão da EC",
+  "oque": "Dia em que a encomenda de cliente foi emitida."
+ },
+ "t.client_contracts.order_number": {
+  "nome": "Número da EC",
+  "oque": "Número da encomenda de cliente associada ao contrato. A app atribui-o quando a EC é emitida."
+ },
+ "t.client_contracts.signature_date": {
+  "nome": "Data de assinatura do contrato",
+  "oque": "Dia em que o cliente assinou o contrato."
+ },
+ "t.client_contracts.signature_method": {
+  "nome": "Forma de assinatura do contrato",
+  "oque": "Indica como o cliente assinou o contrato. A aceitação por código recebido em SMS fica registada como tal."
+ },
+ "t.client_contracts.status": {
+  "nome": "Estado do contrato",
+  "oque": "Diz se o contrato está em rascunho, enviado para assinatura ou assinado."
+ },
+ "t.client_contracts.total_value": {
+  "nome": "Valor do contrato com IVA",
+  "oque": "Valor total do contrato com o cliente, com IVA incluído."
+ },
+ "t.client_contracts.total_value_sem_iva": {
+  "nome": "Valor do contrato sem IVA",
+  "oque": "Valor do contrato sem IVA. Só existe nos contratos mais recentes."
+ },
+ "t.client_portal": {
+  "nome": "Portal do cliente — contas e documentos",
+  "oque": "Contas dos clientes no portal e os documentos que lá ficam disponíveis."
+ },
+ "t.contract_sends": {
+  "nome": "Envios de contratos (registo à parte)",
+  "oque": "Registo de cada envio de contrato ao cliente. O painel ainda não lê este registo diretamente."
+ },
+ "t.email_logs": {
+  "nome": "Emails enviados e agendados",
+  "oque": "Emails que a app enviou ou tem agendados, com o estado de cada envio."
+ },
+ "t.entity_audit_log": {
+  "nome": "Histórico de alterações às fichas",
+  "oque": "Registo das alterações feitas às fichas de clientes e entidades. O painel ainda não lê este registo."
+ },
+ "t.entity_interactions": {
+  "nome": "Interações com clientes",
+  "oque": "Contactos com clientes registados pela equipa ao longo do processo. O painel ainda não lê este registo."
+ },
+ "t.faturas": {
+  "nome": "Faturas",
+  "oque": "Faturas emitidas em cada negócio."
+ },
+ "t.faturas.base_mao_obra": {
+  "nome": "Fatura: mão de obra, materiais e IVA",
+  "oque": "Valor da fatura dividido em mão de obra, materiais e IVA. Hoje a parte de mão de obra está a zero em todas as faturas."
+ },
+ "t.faturas.emitida_em": {
+  "nome": "Datas de emissão e vencimento da fatura",
+  "oque": "Dia em que a fatura foi emitida e dia até ao qual deve ser paga."
+ },
+ "t.faturas.numero": {
+  "nome": "Número da fatura",
+  "oque": "Número da fatura com a sua série. O painel só considera válidas as faturas das séries oficiais e sem a palavra «teste»."
+ },
+ "t.faturas.total": {
+  "nome": "Total da fatura com IVA",
+  "oque": "Valor total da fatura com IVA incluído."
+ },
+ "t.hr_cargos": {
+  "nome": "Cargo em vigor de cada pessoa",
+  "oque": "Cargo que cada pessoa ocupa, incluindo se é técnico de obra. É definido no RH."
+ },
+ "t.item_supplier_price_history": {
+  "nome": "Histórico de preços de compra",
+  "oque": "Registo das mudanças de preço de cada artigo junto de cada fornecedor."
+ },
+ "t.levantamento_linhas": {
+  "nome": "Levantamentos — linhas",
+  "oque": "Cada item registado no levantamento da visita. O painel ainda não lê este registo."
+ },
+ "t.levantamentos": {
+  "nome": "Levantamentos da visita",
+  "oque": "Levantamento feito na visita ao cliente, base para o orçamento. O painel ainda não lê este registo."
+ },
+ "t.modulos_vazios": {
+  "nome": "Módulos ainda sem registos",
+  "oque": "Áreas da app sem nenhum registo nesta empresa (por exemplo frota, ausências, contagens de inventário ou venda direta). O painel só as conta."
+ },
+ "t.negocio_avisos_cliente": {
+  "nome": "Avisos automáticos ao cliente",
+  "oque": "Avisos que a app envia sozinha ao cliente, com o tipo e o estado de cada um."
+ },
+ "t.negocio_historico": {
+  "nome": "Atividade nos negócios",
+  "oque": "Histórico do que a equipa e a app fizeram em cada negócio."
+ },
+ "t.negocio_medidas": {
+  "nome": "Medidas e fotos da visita",
+  "oque": "Medidas e fotografias recolhidas pelo comercial na visita ao cliente."
+ },
+ "t.negocio_mensagens": {
+  "nome": "Mensagens dos clientes",
+  "oque": "Mensagens enviadas pelos clientes através do portal, e se já foram lidas pela equipa."
+ },
+ "t.negocio_rececao_cliente": {
+  "nome": "Receção da obra pelo cliente",
+  "oque": "Registo da receção da obra feita pelo cliente no fim dos trabalhos. O painel ainda não lê este registo."
+ },
+ "t.negocio_respostas": {
+  "nome": "Respostas do percurso do negócio",
+  "oque": "Respostas registadas em cada passo do negócio, como a origem do cliente, o resultado, a garantia e a satisfação. São preenchidas pela equipa ao longo do processo."
+ },
+ "t.negocio_respostas_cliente": {
+  "nome": "Respostas do cliente no portal",
+  "oque": "Respostas que o cliente dá no portal ao longo do negócio. O painel ainda não lê este registo."
+ },
+ "t.negocio_vista_cliente": {
+  "nome": "O que o cliente vê no portal",
+  "oque": "Informação do negócio preparada para o cliente ver no portal. O painel ainda não lê este registo."
+ },
+ "t.negocios": {
+  "nome": "Negócios",
+  "oque": "Cada negócio é a ficha de uma oportunidade com um cliente, do primeiro contacto até à obra. É criado pelo comercial e conta só os negócios da empresa aberta que não foram apagados."
+ },
+ "t.negocios.assigned_to": {
+  "nome": "Comercial responsável pelo negócio",
+  "oque": "Indica qual o comercial dono de cada negócio. Permite ver vendas e resultados por comercial."
+ },
+ "t.negocios.estado": {
+  "nome": "Estado do negócio (aberto, ganho, perdido)",
+  "oque": "Diz se o negócio ainda está em curso, se foi ganho ou se foi perdido. É atualizado à medida que o comercial avança o negócio."
+ },
+ "t.negocios.fase": {
+  "nome": "Fase do negócio (de contactar a obra)",
+  "oque": "Etapa em que o negócio está, desde «Por contactar» até «Obra». Avança à medida que o comercial e a equipa fazem cada passo."
+ },
+ "t.negocios.ganho_em": {
+  "nome": "Data em que o negócio foi ganho",
+  "oque": "Dia em que o negócio passou a ganho. A app regista-a quando o negócio é fechado."
+ },
+ "t.negocios.linha": {
+  "nome": "Linha de negócio (WC, cozinha, geral)",
+  "oque": "Tipo de trabalho do negócio: casa de banho, cozinha ou geral. É escolhido no negócio e serve para comparar resultados por linha."
+ },
+ "t.negocios.motivo_perda": {
+  "nome": "Motivo de perda do negócio",
+  "oque": "Razão indicada pelo comercial quando um negócio é perdido. Hoje está vazio em todos os negócios da empresa."
+ },
+ "t.negocios.numero": {
+  "nome": "Número do negócio",
+  "oque": "Número único que identifica cada negócio. A app atribui-o sozinha quando o negócio é criado."
+ },
+ "t.negocios.titulo": {
+  "nome": "Título do negócio",
+  "oque": "Nome curto que o comercial dá ao negócio. Serve também para o painel separar negócios de teste ou de demonstração dos reais."
+ },
+ "t.notifications": {
+  "nome": "Notificações da equipa",
+  "oque": "Avisos que aparecem no sino da app, com tipo, prioridade e se foram lidos, dispensados ou resolvidos."
+ },
+ "t.olyvia_conhecimento": {
+  "nome": "Notas do Cérebro",
+  "oque": "Notas que o Cérebro da app reescreve sozinho de 15 em 15 minutos sobre o estado da empresa."
+ },
+ "t.ops_obra": {
+  "nome": "Obras",
+  "oque": "Cada obra que nasce de um negócio ganho, onde se planeia e acompanha o trabalho no terreno."
+ },
+ "t.ops_obra.agentes": {
+  "nome": "Histórico dos assistentes automáticos",
+  "oque": "O que os assistentes automáticos fizeram em cada obra: ações feitas, vistas, recusadas e níveis de autonomia."
+ },
+ "t.ops_obra.estado": {
+  "nome": "Estado da obra",
+  "oque": "Diz se a obra está planeada, em curso ou concluída."
+ },
+ "t.ops_obra.iniciada_em": {
+  "nome": "Datas de início e fim da obra",
+  "oque": "Dia em que a obra começou e dia em que foi concluída."
+ },
+ "t.ops_obra.negocio_id": {
+  "nome": "Negócio de origem da obra",
+  "oque": "Liga cada obra ao negócio de onde veio."
+ },
+ "t.ops_obra.plano.estado": {
+  "nome": "Estado do plano da obra",
+  "oque": "Diz se o plano está por aprovar, aprovado, em curso ou concluído, e quando começou."
+ },
+ "t.ops_obra.plano.exec": {
+  "nome": "Horas reais registadas na obra",
+  "oque": "Horas que os técnicos registam em cada tarefa, com o estado da tarefa e o €/h no momento do registo."
+ },
+ "t.ops_obra.plano.tasks": {
+  "nome": "Plano da obra — tarefas",
+  "oque": "Tarefas planeadas da obra, com horas, dia, duração, técnico, fase e ofício. A app grava o plano quando é feito."
+ },
+ "t.ops_obra.posobra": {
+  "nome": "Pós-obra, imprevistos e alterações",
+  "oque": "Auto de receção, imprevistos, alterações, mudanças ao plano e problemas registados durante e depois da obra."
+ },
+ "t.ops_obra.real": {
+  "nome": "Custo real da obra no fecho",
+  "oque": "Custo real da obra, total e por fase, que a app fixa quando a obra é concluída."
+ },
+ "t.ops_obra_fase": {
+  "nome": "Fases da obra",
+  "oque": "Fases em que cada obra está dividida, pela sua ordem."
+ },
+ "t.ops_obra_tarefa": {
+  "nome": "Tarefas da obra (para o RH)",
+  "oque": "Tarefas da obra com minutos previstos, datas planeadas, estado e ofício. A app grava esta cópia para o RH."
+ },
+ "t.ops_obra_tarefa_rh": {
+  "nome": "Pessoas atribuídas a cada tarefa",
+  "oque": "Quem da equipa está atribuído a cada tarefa da obra."
+ },
+ "t.ops_skill": {
+  "nome": "Ofícios",
+  "oque": "Ofícios da equipa técnica, definidos no Catálogo."
+ },
+ "t.pagamentos": {
+  "nome": "Pagamentos recebidos",
+  "oque": "Pagamentos feitos pelos clientes. Só contam os que o Financeiro validou e não recusou."
+ },
+ "t.pessoas": {
+  "nome": "Fichas de pessoas",
+  "oque": "Ficha de cada pessoa da empresa no RH."
+ },
+ "t.pessoas_acessos_sensiveis": {
+  "nome": "Registo de acessos a dados sensíveis",
+  "oque": "Registo de quem consultou informação sensível das pessoas no RH."
+ },
+ "t.pessoas_contas": {
+  "nome": "Conta de cada pessoa na app",
+  "oque": "Liga a ficha de RH à conta com que a pessoa entra na app, e se está ativa."
+ },
+ "t.pessoas_retribuicoes": {
+  "nome": "Retribuição das pessoas (protegida)",
+  "oque": "Ordenado base de cada pessoa, registado no RH. O painel nunca o mostra: só usa o €/h calculado pelo RH."
+ },
+ "t.pessoas_vinculos": {
+  "nome": "Vínculos de trabalho",
+  "oque": "Tipo de contrato, regime, horas semanais e data de fim de cada pessoa. É registado no RH."
+ },
+ "t.proposal_sends": {
+  "nome": "Envios de propostas e contratos",
+  "oque": "Registo de cada proposta e contrato enviados ao cliente pelo portal. Não fica registado quando o cliente os abre."
+ },
+ "t.proposals": {
+  "nome": "Propostas no portal",
+  "oque": "Propostas enviadas ao cliente pelo portal, ligadas ao negócio, com número, estado, valor com e sem IVA, datas de envio e aceitação e a prova de aceitação."
+ },
+ "t.purchase_order_items": {
+  "nome": "Encomendas a fornecedores — artigos",
+  "oque": "Artigos de cada PO, com quantidade encomendada, quantidade recebida e preço. O valor recebido é a quantidade recebida vezes o preço."
+ },
+ "t.purchase_order_receipts": {
+  "nome": "Receções de material e guias",
+  "oque": "Entradas de material encomendado no armazém, leituras na receção e guias entregues pelos fornecedores."
+ },
+ "t.purchase_orders": {
+  "nome": "Encomendas a fornecedores (PO)",
+  "oque": "Encomendas feitas aos fornecedores, com o seu estado e valor. Algumas leituras contam só as POs geradas pelas EC; a página de compras conta todas."
+ },
+ "t.quote_line_custos": {
+  "nome": "Orçamentos — custos fixados no envio",
+  "oque": "Custo de cada linha repartido em horas, mão de obra, equipamentos, consumíveis, estrutura e ajuste. A app fixa estes valores quando a proposta é enviada."
+ },
+ "t.quote_lines": {
+  "nome": "Orçamentos — linhas",
+  "oque": "Cada linha do orçamento, com quantidade, preço e custo por unidade. O custo do orçamento é a soma do custo de cada linha vezes a quantidade."
+ },
+ "t.quote_prestacoes": {
+  "nome": "Parcelas de pagamento previstas",
+  "oque": "Percentagens e nomes das parcelas em que o cliente vai pagar, definidas no orçamento."
+ },
+ "t.quote_sends": {
+  "nome": "Envios de orçamentos",
+  "oque": "Registo de cada envio de orçamento ao cliente. O painel ainda não lê este registo."
+ },
+ "t.quotes": {
+  "nome": "Orçamentos",
+  "oque": "Cada versão de orçamento feita pelo comercial para um negócio. O painel conta só os orçamentos do fluxo atual de negócios, da empresa aberta e não apagados."
+ },
+ "t.quotes.accepted_at": {
+  "nome": "Data de aceitação do orçamento",
+  "oque": "Dia em que o cliente aceitou o orçamento."
+ },
+ "t.quotes.adenda_id": {
+  "nome": "Orçamento de adenda",
+  "oque": "Marca os orçamentos feitos para uma adenda (trabalhos a mais). Estes ficam fora da carteira principal."
+ },
+ "t.quotes.aprovacao": {
+  "nome": "Aprovação de margem abaixo do mínimo",
+  "oque": "Quando um orçamento fica abaixo da margem mínima, regista a aprovação dada e a justificação apresentada."
+ },
+ "t.quotes.desconto_fracao": {
+  "nome": "Desconto do orçamento",
+  "oque": "Desconto aplicado pelo comercial ao orçamento."
+ },
+ "t.quotes.enviado_em": {
+  "nome": "Data de envio do orçamento",
+  "oque": "Dia em que o comercial enviou o orçamento ao cliente."
+ },
+ "t.quotes.estado": {
+  "nome": "Estado do orçamento",
+  "oque": "Diz se o orçamento está em rascunho, enviado, aceite, substituído por outra versão ou anulado. Muda à medida que o comercial o trabalha e o cliente responde."
+ },
+ "t.quotes.preco_final": {
+  "nome": "Preço final do orçamento sem IVA",
+  "oque": "Valor que o cliente paga, sem IVA e já com o desconto aplicado. É calculado no orçamento feito pelo comercial."
+ },
+ "t.quotes.total_com_iva": {
+  "nome": "Total do orçamento com IVA",
+  "oque": "Valor total do orçamento com IVA incluído, calculado pela app a partir das linhas do orçamento."
+ },
+ "t.quotes.versao": {
+  "nome": "Versão do orçamento",
+  "oque": "Número da versão do orçamento dentro do mesmo negócio. Cada nova versão feita pelo comercial aumenta este número."
+ },
+ "t.receiving_scans": {
+  "nome": "Leituras na receção de material",
+  "oque": "Leituras feitas no armazém ao receber material dos fornecedores. O painel ainda não lê este registo diretamente."
+ },
+ "t.recibos": {
+  "nome": "Recibos",
+  "oque": "Número do recibo emitido para cada pagamento. Serve só como informação."
+ },
+ "t.schedule_item_assignees": {
+  "nome": "Pessoas atribuídas a cada visita",
+  "oque": "Quem da equipa vai a cada visita marcada na agenda. O painel ainda não lê este registo."
+ },
+ "t.schedule_items": {
+  "nome": "Agenda de visitas",
+  "oque": "Visitas marcadas na agenda e os recursos atribuídos a cada uma."
+ },
+ "t.scheduled_emails": {
+  "nome": "Emails agendados (registo à parte)",
+  "oque": "Emails que a app tem programados para enviar mais tarde. O painel ainda não lê este registo diretamente."
+ },
+ "t.services": {
+  "nome": "Serviços do catálogo",
+  "oque": "Serviços que a empresa vende e que entram nos orçamentos."
+ },
+ "t.sms_otp_codes": {
+  "nome": "Códigos de aceitação por SMS",
+  "oque": "Códigos enviados por SMS ao cliente para confirmar a aceitação no portal. O painel ainda não lê este registo."
+ },
+ "t.stock_movements": {
+  "nome": "Saídas de stock para as EC",
+  "oque": "Material que sai do armazém para cumprir uma encomenda de cliente."
+ },
+ "t.stocks": {
+  "nome": "Stock por armazém",
+  "oque": "Quantidade de cada produto em cada armazém, com o custo médio e a quantidade mínima."
+ },
+ "t.stocks.average_cost": {
+  "nome": "Custo médio do produto no armazém",
+  "oque": "Custo médio de cada produto em cada armazém. É usado quando o movimento de stock não traz o custo do momento."
+ },
+ "t.supplier_delivery_notes": {
+  "nome": "Guias dos fornecedores",
+  "oque": "Guias de entrega que acompanham o material dos fornecedores. O painel ainda não lê este registo diretamente."
+ },
+ "t.supplier_portal": {
+  "nome": "Portal do fornecedor",
+  "oque": "POs publicadas aos fornecedores, contas dos fornecedores no portal e contratos com fornecedores."
+ },
+ "t.suppliers": {
+  "nome": "Nome do fornecedor",
+  "oque": "Nome de cada fornecedor. O painel usa-o para separar fornecedores de demonstração."
+ },
+ "t.warehouses": {
+  "nome": "Armazéns",
+  "oque": "Armazéns da empresa, com nome, código e cidade."
+ },
+ "t.workflow_execution_log": {
+  "nome": "Registo das automações",
+  "oque": "Histórico das automações que a app corre sozinha. O painel ainda não lê este registo."
+ },
+ "x.com": {
+  "nome": "Comerciais e a sua carteira",
+  "oque": "O painel lê os comerciais com conta ativa e calcula a carteira de cada um: orçamento aceite sem adenda de versão mais alta, sem perdidos nem anulados, com a mesma regra de teste do ecrã. Sem salários."
+ },
+ "x.extra.01": {
+  "nome": "Funil comercial",
+  "oque": "O painel lê o funil dos negócios: conversão dos reais, por fase, por origem, por qualidade (teste, interno, real), motivos de perda e datas."
+ },
+ "x.extra.02": {
+  "nome": "Visitas agendadas e medidas",
+  "oque": "O painel lê a agenda: total, por semana, marcações confirmadas, recursos agendados e se a visita ficou registada no negócio."
+ },
+ "x.extra.03": {
+  "nome": "Propostas, descontos e contratos",
+  "oque": "O painel lê as propostas por estado, as em aberto, descontos, aprovações abaixo da margem, adendas, envios e contratos, de todas as qualidades."
+ },
+ "x.extra.04": {
+  "nome": "Portal do cliente",
+  "oque": "O painel lê a atividade do portal do cliente: contas, documentos publicados, aceitações por código SMS, avisos ao cliente, avisos falhados e mensagens."
+ },
+ "x.extra.05": {
+  "nome": "Stock e reservas das EC",
+  "oque": "O painel lê os armazéns, movimentos de stock, transferências e reservas feitas para as EC."
+ },
+ "x.extra.06": {
+  "nome": "Compras e fornecedores",
+  "oque": "O painel lê as PO por estado, o que está por receber, prazos do contrato do fornecedor, portal do fornecedor, fornecedores, os maiores por valor, guias, receções e alterações de preço."
+ },
+ "x.extra.07": {
+  "nome": "Recursos humanos em totais",
+  "oque": "O painel lê totais de RH, sem salários: pessoas ativas, com vínculo em vigor, por tipo de contrato, técnicos de obra, sem data de admissão, saídas por mês, contratos a terminar, acessos a dados sensíveis e por cargo."
+ },
+ "x.extra.08": {
+  "nome": "Pós-obra e mudanças ao plano",
+  "oque": "O painel lê as obras por estado, autos de receção, garantias contratadas, satisfação, imprevistos e alterações ao plano em curso."
+ },
+ "x.extra.09": {
+  "nome": "Notificações e emails",
+  "oque": "O painel lê as notificações (total e por tipo) e os emails enviados e agendados."
+ },
+ "x.extra.10": {
+  "nome": "Cérebro e agentes da obra",
+  "oque": "O painel lê a atividade do Cérebro e dos agentes: notas por tipo, última escrita, resumo do dia, obras, propostas por agente, decisões à espera, feitos, recusas, níveis de autonomia e avisos. Muda de 15 em 15 minutos."
+ },
+ "x.extra.11": {
+  "nome": "Ligações entre notas do Cérebro",
+  "oque": "O painel lê o mapa do Cérebro, sem nomes, com os seus pontos e ligações. Daqui tira a qualidade de cada negócio pelo número (teste, interno ou real)."
+ },
+ "x.extra.12": {
+  "nome": "Módulos sem registos e clientes",
+  "oque": "O painel lê que módulos ainda não têm registos e a base de clientes."
+ },
+ "x.gantt": {
+  "nome": "Plano da obra e linhas da proposta",
+  "oque": "O painel lê o plano tal como a app o guarda (início, estado, tarefas, imprevistos) e as linhas da proposta da obra, para o calendário, o dinheiro por fase e o previsto. O €/h só aparece a quem tem permissão para ver retribuições."
+ },
+ "x.snap.adendas": {
+  "nome": "Adendas de cada negócio",
+  "oque": "O painel lê as adendas do negócio: número, estado, total sem e com IVA, data de assinatura, custo das linhas e horas."
+ },
+ "x.snap.cargos": {
+  "nome": "€/h de cada cargo",
+  "oque": "O painel lê o €/h de cada cargo e se é técnico de obra, sem salários. O €/h só aparece a quem tem permissão para ver retribuições."
+ },
+ "x.snap.ct": {
+  "nome": "Contratos de cada negócio",
+  "oque": "O painel lê os contratos do negócio, incluindo o da venda direta: estado, EC e data de emissão, total com e sem IVA, data de assinatura, adenda e se foi substituído."
+ },
+ "x.snap.ct.pos": {
+  "nome": "Encomendas a fornecedor de cada contrato",
+  "oque": "O painel lê as PO feitas a partir de cada contrato: número, estado, fornecedor, total, valor já recebido e artigos."
+ },
+ "x.snap.ct.saidas": {
+  "nome": "Saídas de stock de cada EC",
+  "oque": "O painel lê o material que saiu do armazém para cada EC, já descontados os estornos: movimentos, quantidade e valor ao custo médio."
+ },
+ "x.snap.equipamentos": {
+  "nome": "Equipamentos da empresa",
+  "oque": "O painel lê os equipamentos: valor de compra, valor residual, custo por hora, armazém e serviços que os usam. O custo por hora é a compra menos o residual a dividir pela vida útil, mais a manutenção por uso."
+ },
+ "x.snap.estrutura": {
+  "nome": "Custos fixos da empresa",
+  "oque": "O painel lê os custos fixos e calcula o total mensal ativo e o custo de estrutura por hora (total mensal a dividir pelas horas do mês)."
+ },
+ "x.snap.fat": {
+  "nome": "Faturas de cada negócio",
+  "oque": "O painel lê as faturas do negócio: número, estado, data de emissão e de vencimento, total, IVA, bases e se são de uma adenda."
+ },
+ "x.snap.fat.pag": {
+  "nome": "Pagamentos de cada fatura",
+  "oque": "O painel lê os pagamentos de cada fatura: valor, método, se foi validado ou recusado e o recibo."
+ },
+ "x.snap.margem_linha": {
+  "nome": "Margens mínimas (lidas pelo painel)",
+  "oque": "O painel lê a margem mínima definida para cada linha de negócio."
+ },
+ "x.snap.negocios": {
+  "nome": "Lista de negócios",
+  "oque": "O painel lê uma linha por negócio da empresa: número, título, estado, fase, linha, datas de criação, ganho, perda e anulação, comercial e se o cliente é um colaborador da casa."
+ },
+ "x.snap.negocios.cliente": {
+  "nome": "Nome do cliente de cada negócio",
+  "oque": "O painel lê o nome do cliente de cada negócio. É um dado pessoal: só serve para as regras de qualidade e aparece com os nomes ocultos."
+ },
+ "x.snap.negocios.comercial": {
+  "nome": "Comercial de cada negócio",
+  "oque": "O painel lê o comercial a quem o negócio está atribuído: o nome e a conta."
+ },
+ "x.snap.obra_ids": {
+  "nome": "Obras ligadas a cada negócio",
+  "oque": "O painel lê que obras pertencem a cada negócio. A primeira é a usada para calcular o que falta fazer e o desvio."
+ },
+ "x.snap.obras": {
+  "nome": "Lista de obras",
+  "oque": "O painel lê uma linha por obra de negócio não apagado: código, estado, negócio, data de início real, de conclusão e de início prevista."
+ },
+ "x.snap.obras.emylia": {
+  "nome": "Horas previstas e reais das tarefas",
+  "oque": "O painel lê o plano e as horas reais de cada tarefa: horas previstas e registadas, €/h, técnico, estado de execução e cada registo de horas com quem o fez. O €/h só aparece a quem tem permissão para ver retribuições."
+ },
+ "x.snap.obras.fases": {
+  "nome": "Fases e tarefas de cada obra",
+  "oque": "O painel lê as fases e tarefas da obra: minutos previstos, início e fim planeados, estado, ofício e pessoas com o seu €/h. O €/h só aparece a quem tem permissão para ver retribuições."
+ },
+ "x.snap.obras.real": {
+  "nome": "Custo real fechado da obra",
+  "oque": "O painel lê o custo real congelado da obra e das suas fases. Hoje só existe numa obra."
+ },
+ "x.snap.oficios": {
+  "nome": "€/h de cada ofício",
+  "oque": "O painel lê o €/h de cada ofício, de onde vem, quantas pessoas tem e quem são. O €/h só aparece com permissão para ver o Catálogo e, sem permissão de retribuições, só em ofícios com 3 ou mais pessoas."
+ },
+ "x.snap.orc": {
+  "nome": "Orçamentos de cada negócio",
+  "oque": "O painel lê as versões de orçamento do negócio feitas no fluxo atual: estado, adenda, versão, preço final, total com IVA, desconto, aprovação, data de envio e de aceitação."
+ },
+ "x.snap.orc.calc": {
+  "nome": "Custos e horas de cada orçamento",
+  "oque": "O painel lê as somas de cada orçamento: preço e custo das linhas, horas, mão de obra, materiais, consumíveis, equipamentos, estrutura e ajuste."
+ },
+ "x.snap.orc.parcelas": {
+  "nome": "Parcelas de pagamento do orçamento",
+  "oque": "O painel lê as parcelas de pagamento previstas em cada orçamento, em percentagem."
+ },
+ "x.snap.orc.principal": {
+  "nome": "Orçamento de reserva (sem aceite)",
+  "oque": "Quando o negócio não tem orçamento aceite, o painel escolhe a versão mais alta sem adenda que não foi substituída nem anulada. Não afeta a carteira."
+ },
+ "x.snap.parametros": {
+  "nome": "Parâmetros de custo (lidos pelo painel)",
+  "oque": "O painel lê os parâmetros de custo da empresa: TSU, meses e horas por ano e por mês, margem mínima, margem alvo e seguros por ano."
+ },
+ "x.snap.pessoas": {
+  "nome": "Pessoas da equipa e o seu €/h",
+  "oque": "O painel lê as pessoas: €/h e de onde vem, se são técnicas, ofícios, cargo, horas por semana e estado. A retribuição não sai; o €/h só aparece a quem tem permissão para a ver."
+ },
+ "x.snap.servicos": {
+  "nome": "Serviços (lidos pelo painel)",
+  "oque": "O painel lê quantos serviços há no Catálogo e quantos usam equipamento."
+ },
+ "x.snap.warehouses": {
+  "nome": "Lista de armazéns",
+  "oque": "O painel lê os armazéns: nome, código, cidade e número de artigos em stock."
+ }
+}

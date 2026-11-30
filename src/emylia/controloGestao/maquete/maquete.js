@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 05dcd9702b90 — não editar à mão.
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template c24a15e577b9 — não editar à mão.
  * O código abaixo é o da maquete aprovada do Controlo de Gestão, sem alterações de lógica (ver TROCAS no script).
  * O Analista usa opts.claude (analista/motorApp.ts: Gemini pela Edge Function controlo-gestao-ai); sem ele fica escondido. */
 /* eslint-disable */
@@ -3172,11 +3172,11 @@ const LIG = D.lig && Array.isArray(D.lig.nos) ? (() => {
   ar.forEach(a => { if (by.has(a.de) && by.has(a.para)) { sai.get(a.de).push(a); ent.get(a.para).push(a); } });
   return { nos, by, ar, ent, sai, L: null, cam: new Map(), fo: new Map(), mods: null };
 })() : null;
-const LIG_CAM = [["processo", "Processo", "quem escreve onde"], ["fonte", "Fonte", "base de dados"], ["extracao", "Extração", "consultas e JSON"], ["derivado", "Derivado", "cálculos do painel"], ["indicador", "Indicador", "números"], ["ecra", "Ecrã", "onde aparece"]];
+const LIG_CAM = [["processo", "Processo", "o trabalho da empresa"], ["fonte", "Registo", "onde fica guardado"], ["extracao", "Leitura", "o que o painel lê"], ["derivado", "Cálculo", "contas do painel"], ["indicador", "Indicador", "números"], ["ecra", "Ecrã", "onde aparece"]];
 const LIG_CN = Object.fromEntries(LIG_CAM.map(([k, n]) => [k, n]));
 const LIG_COL = Object.fromEntries(LIG_CAM.map(([k], i) => [k, i]));
 const LIG_EST = {
-  ok: { n: "OK", b: "ok", d: "O valor do painel bate com o recálculo em SQL sobre a base." },
+  ok: { n: "OK", b: "ok", d: "O valor do painel bate certo com o que está na base de dados." },
   diferente_retrato: { n: "Difere do retrato", b: "info", d: "Muda só porque a base mudou entre o retrato do painel e o recálculo na base." },
   suspeito: { n: "Suspeito", b: "warn", d: "Há um problema de lógica ou uma ambiguidade." },
   incoerencia_bd: { n: "Incoerência na base", b: "bad", d: "A própria base não bate certo." },
@@ -3184,7 +3184,7 @@ const LIG_EST = {
 };
 const LIG_EST_ORD = ["incoerencia_bd", "suspeito", "sem_dados", "diferente_retrato", "ok"];
 const LIG_MOD_ORD = ["Negócios", "Orçamentos", "Contratos/EC", "Faturação", "Inventário/Compras", "Obras", "RH", "Catálogo", "Agenda", "Portal", "Cérebro", "Operação", "Vários"];
-const LIG_RT = "Os valores de «Hoje» são calculados agora, com as mesmas contas do ecrã, sobre as leituras em direto cg_ler_* (as fontes por cg_ler_fontes: registos e última alteração de cada tabela); o processo diz quantos negócios ou obras estão em cada etapa. Os estados que não são OK vêm da Saúde em direto ou da auditoria de 27/11";
+const LIG_RT = "Os valores de «Hoje» são lidos agora da base de dados, com as mesmas contas do ecrã. Nos registos vê-se quantos há e a última alteração; no processo, quantos negócios ou obras estão em cada etapa. Os avisos vêm da verificação em direto ou da revisão de 27/11";
 const LS = { modo: "fluxo", passo: null, sel: null, q: "", est: "", mod: "", cam: "", vista: null, sort: { k: "estado", d: 1 }, k: null, tx: 0, ty: 0, raf: 0, pd: null, foco: null };
 const ligH = id => "#/ligacoes/no/" + encodeURIComponent(id);
 const ligE = n => LIG_EST[n && n.estado] || LIG_EST.ok;
@@ -3224,7 +3224,7 @@ function ligModOpcoes() {
   const ecra = [...new Set(LIG.nos.filter(n => n.camada !== "fonte" && n.camada !== "processo").flatMap(ligModsProprios))].filter(m => !base.includes(m)).sort((a, b) => a.localeCompare(b, "pt"));
   return { base, proc, ecra };
 }
-const ligTemQ = (n, q) => { const s = norm(`${n.nome || ""} ${n.id} ${n.modulo || ""} ${n.descricao || ""}`); return norm(q).split(/\s+/).filter(Boolean).every(w => s.includes(w)); };
+const ligTemQ = (n, q) => { const s = norm(`${n.nome || ""} ${n.id} ${n.modulo || ""} ${n.descricao || ""} ${n.tecnico || ""}`); return norm(q).split(/\s+/).filter(Boolean).every(w => s.includes(w)); };
 const ligPassa = n => (!LS.est || n.estado === LS.est) && (!LS.cam || n.camada === LS.cam) && (!LS.mod || ligMods(n).includes(LS.mod)) && (!LS.q || ligTemQ(n, LS.q));
 const ligFiltrado = () => !!(LS.est || LS.cam || LS.mod || LS.q);
 
@@ -3529,15 +3529,15 @@ function ligValorCalc(n) {
     const k = (id.match(/^x\.extra\.(\d\d)$/) || [])[1];
     if (k) { const h = XD && XD.gerado_em && XD.gerado_em[k]; return { v: h ? `bloco ${k} lido às ${hhmm(h)}` : null, d: XD ? "Hora da leitura deste bloco." : "Leitura das fontes novas em falta." }; }
     const q = LIG_EXT[id]; if (!q) return { v: null, d: "" };
-    const c = q[0](); return { v: c == null ? null : `${num(c)} ${c === 1 ? q[1] : q[2]}`, d: `Registos que o campo trouxe na leitura das ${D.meta.hora || "—"} de ${dt(D.meta.gerado_em, 1)}.` };
+    const c = q[0](); return { v: c == null ? null : `${num(c)} ${c === 1 ? q[1] : q[2]}`, d: `Quantos registos o painel leu às ${D.meta.hora || "—"} de ${dt(D.meta.gerado_em, 1)}.` };
   }
   if (n.camada === "fonte") {
-    if (!D.fontes) return { v: null, d: "Registos por tabela indisponíveis (cg_ler_fontes por instalar)." };
+    if (!D.fontes) return { v: null, d: "A contagem de registos ainda não está disponível nesta base de dados." };
     const ts = ligFonteTabs(n); if (!ts.length) return { v: null, d: /^t\./.test(id) ? "A leitura cg_ler_fontes não traz esta tabela." : "Função ou regra: não tem registos próprios." };
-    return { v: ts.map(t => `${ts.length > 1 ? t + ": " : ""}${pl(D.fontes[t].n, "registo", "registos")} · última ${ligQuando(D.fontes[t].ultima)}`).join(" · "), d: `Registos desta organização e a última alteração (${ts.map(t => D.fontes[t].col_data || "").filter(Boolean).join("; ") || "cg_ler_fontes"}).` };
+    return { v: ts.map(t => `${ts.length > 1 ? t + ": " : ""}${pl(D.fontes[t].n, "registo", "registos")} · última ${ligQuando(D.fontes[t].ultima)}`).join(" · "), d: "Quantos registos há nesta empresa e quando foi a última alteração." };
   }
   if (n.camada === "processo") {
-    const r = PROC_CONTA[id]; if (!r) return { v: null, d: "Sem regra segura: o estado desta etapa não vem nas leituras do painel." };
+    const r = PROC_CONTA[id]; if (!r) return { v: null, d: "O painel ainda não lê o estado desta etapa, por isso não mostra um número (melhor do que mostrar um errado)." };
     const out = r.f(D); if (out == null) return { v: null, d: `Regra: ${r.regra}. Dados em falta.` };
     const c = Array.isArray(out) ? out.length : +out || 0, okN = Array.isArray(out) && out.length && out.every(x => x && typeof x.ok === "boolean") ? out.filter(x => x.ok).length : null;
     return { v: `${num(c)} ${c === 1 ? r.un[0] : r.un[1]}${okN != null && okN !== c ? ` (${num(okN)} ${okN === 1 ? "válido" : "válidos"})` : ""}`, d: `Regra: ${r.regra}.` };
@@ -3564,31 +3564,47 @@ function ligDetalheProc(x) {
   const au = x.tipo === "automacao";
   return `${ligSec(au ? "Hoje · em direto" : "Hoje nesta etapa · em direto", ligHojeHtml(ligValorDet(x.id)))}
     ${ligSec(au ? "O que faz" : "O que é", x.descricao ? `<p>${ligTx(x.descricao)}</p>` : "")}
-    ${au ? ligSec("Quando corre", `${x.quando ? `<p>${ligTx(x.quando)}</p>` : ""}${x.onde ? `<div class="lg-onde">${ligTx(x.onde)}</div>` : ""}`) : ligSec(`O que a dispara · ${(x.dispara || []).length}`, disp ? `<ul class="lg-dsp">${disp}</ul>` : "")}
-    ${ligSec(`O que escreve · ${esc_.length}`, esc_.length ? esc_.map(a => ligItem(LIG.by.get(a.para), a, a.tipo === "guarda" ? "Guarda" : "Escreve")).join("") : '<p class="ts">Não escreve na base.</p>')}
-    ${ligSec("Estado resultante", x.resultado ? `<div class="lg-code">${ligTx(x.resultado)}</div>` : "")}
-    ${ligSec("Permissão", x.permissao ? `<p>${ligTx(x.permissao)}</p>` : "")}
+    ${ligSec("Fica no estado", x.resultado ? `<p>${ligTx(x.resultado)}</p>` : "")}
+    ${ligSec(`O que regista · ${esc_.length}`, esc_.length ? esc_.map(a => ligItem(LIG.by.get(a.para), a, a.tipo === "guarda" ? "Guarda" : "Regista")).join("") : '<p class="ts">Não regista nada.</p>')}
     ${ligSec(`Seguinte · ${seg.length}`, seg.map(a => ligItem(LIG.by.get(a.para), null, "Seguinte")).join(""))}
     ${ligSec(`Vem de · ${vem.length}`, vem.map(a => ligItem(LIG.by.get(a.de), null, "Vem de")).join(""))}
     ${ligSec(`Automações · ${aut.length}`, aut.join(""))}
-    ${ligSec("Variantes", x.variantes ? `<p>${ligTx(x.variantes)}</p>` : "")}`;
+    ${ligSec("Variantes", x.variantes ? `<p>${ligTx(x.variantes)}</p>` : "")}
+    ${ligTecnico(x, `${au ? (x.quando || x.onde ? `<div class="lg-sec"><h4>Quando corre</h4>${x.quando ? `<div class="lg-code">${ligTx(x.quando)}</div>` : ""}${x.onde ? `<div class="lg-onde">${ligTx(x.onde)}</div>` : ""}</div>` : "") : ligSec(`O que a dispara · ${(x.dispara || []).length}`, disp ? `<ul class="lg-dsp">${disp}</ul>` : "")}
+      ${ligSec("Permissão", x.permissao ? `<div class="lg-code">${ligTx(x.permissao)}</div>` : "")}`)}`;
+}
+/* ---- o detalhe técnico (nomes da base, fórmulas, código) fica fechado no fim da ficha: o CEO lê os nomes claros */
+function ligTecnico(x, extra = "") {
+  const h = `${x.tecnico ? ligSec("Nome técnico", `<div class="lg-code">${ligTx(x.tecnico)}</div>`) : ""}
+    ${x.tecnico_desc ? ligSec("Descrição técnica", `<p>${ligTx(x.tecnico_desc)}</p>`) : ""}
+    ${ligSec("Fórmula", x.formula ? `<div class="lg-code">${ligTx(x.formula)}</div>` : "")}
+    ${ligSec("Filtros", x.filtros ? `<div class="lg-code">${ligTx(x.filtros)}</div>` : "")}
+    ${ligSec("SQL de verificação", x.sql_verificacao ? `<div class="lg-code">linhagem/sql/${esc(x.sql_verificacao)}</div>` : "")}${extra}`;
+  return `<details class="lg-dd"><summary>Para técnicos</summary>${ligSec("Identificador", `<div class="lg-code">${esc(x.id)}</div>`)}${h}</details>`;
+}
+/* ---- para que serve: os indicadores que este ponto alimenta, em palavras */
+function ligServe(x) {
+  if (["indicador", "ecra"].includes(x.camada)) return "";
+  const ind = [...ligCaminho(x.id).des].map(i => LIG.by.get(i)).filter(n => n && n.camada === "indicador");
+  if (!ind.length) return "";
+  const nm = n => String(n.nome).replace(/^\d+ · /, "");
+  return ligSec("Para que serve", `<p>Entra em ${ind.length === 1 ? "1 número do painel" : `${ind.length} números do painel`}: ${ind.slice(0, 4).map(n => `<b>${ligTx(nm(n))}</b>`).join(", ")}${ind.length > 4 ? ` e mais ${ind.length - 4}` : ""}.</p>`);
 }
 
 /* ---- painel lateral: história passo a passo, impacto, saúde */
 function ligItem(n, a, dir) {
   const E = ligE(n), vv = ["indicador", "fonte", "processo"].includes(n.camada) ? ligValor(n.id) : "—";
-  return `<a class="lg-li ls-${esc(n.estado)} lc-${esc(n.camada)}" href="${ligH(n.id)}" aria-label="${ligTx(`${dir}: ${n.nome}, ${LIG_CN[n.camada]}, ${E.n}${vv !== "—" ? ", hoje " + vv : ""}`)}"><i class="lg-dt" aria-hidden="true"></i><span class="t">${ligTx(n.nome)}</span><span class="k">${LIG_CN[n.camada]}</span>${vv !== "—" ? `<span class="v">${ligTx(vv)}</span>` : ""}${a && a.como ? `<span class="c">${ligTx(a.como)}</span>` : ""}</a>`;
+  return `<a class="lg-li ls-${esc(n.estado)} lc-${esc(n.camada)}" href="${ligH(n.id)}" aria-label="${ligTx(`${dir}: ${n.nome}, ${LIG_CN[n.camada]}, ${E.n}${vv !== "—" ? ", hoje " + vv : ""}`)}"><i class="lg-dt" aria-hidden="true"></i><span class="t">${ligTx(n.nome)}</span><span class="k">${LIG_CN[n.camada]}</span>${vv !== "—" ? `<span class="v">${ligTx(vv)}</span>` : ""}</a>`;
 }
 const ligSec = (t, h) => h ? `<div class="lg-sec"><h4>${t}</h4>${h}</div>` : "";
 function ligDetalhe(x) {
   if (x.camada === "processo") return ligDetalheProc(x);
   const E = ligE(x), V = x.camada === "ecra" ? null : ligValorDet(x.id);
-  return `${ligSec("O que mede", x.descricao ? `<p>${ligTx(x.descricao)}</p>` : "")}
+  return `${ligSec(x.camada === "indicador" ? "O que mede" : "O que é", x.descricao ? `<p>${ligTx(x.descricao)}</p>` : "")}
+    ${ligServe(x)}
     ${V ? ligSec("Hoje · em direto", ligHojeHtml(V)) : ""}
-    ${ligSec("Fórmula", x.formula ? `<div class="lg-code">${ligTx(x.formula)}</div>` : "")}
-    ${ligSec("Filtros", x.filtros ? `<div class="lg-code">${ligTx(x.filtros)}</div>` : "")}
     ${ligSec("Estado", `<div class="lg-nota ls-${esc(x.estado)}"><b>${E.n}.</b> ${E.d}${x.nota ? `<br>${ligTx(x.nota)}` : ""}</div>`)}
-    ${ligSec("SQL de verificação", x.sql_verificacao ? `<div class="lg-code">linhagem/sql/${esc(x.sql_verificacao)}</div>` : "")}`;
+    ${ligTecnico(x)}`;
 }
 function ligDiretas(id) {
   const ent = LIG.ent.get(id) || [], sai = LIG.sai.get(id) || [];
@@ -3600,7 +3616,7 @@ function ligPainel(id) {
   const x = LIG.by.get(id); if (!x) return "";
   const E = ligE(x), C = ligCaminho(id), F = ligFontes(id);
   const head = `<div class="lg-pn-h"><div style="flex:1;min-width:0"><div class="lg-tags"><span class="b ${E.b}">${E.n}</span><span class="b neu">${LIG_CN[x.camada]}</span>${x.modulo ? `<span class="b vio">${ligTx(x.modulo)}</span>` : ""}</div>
-      <h3 id="lgPnT" tabindex="-1">${ligTx(x.nome || x.id)}</h3><div class="ts lg-id">${esc(x.id)}</div></div>
+      <h3 id="lgPnT" tabindex="-1">${ligTx(x.nome || x.id)}</h3></div>
       <button type="button" class="lg-x" data-lg="limpar" aria-label="Fechar o painel e limpar a seleção">${ico("x", "sm")}</button></div>`;
   if (ligImpacto(id)) {
     const ind = [...C.des].map(i => LIG.by.get(i)).filter(n => n.camada === "indicador"), ecr = [...C.des].map(i => LIG.by.get(i)).filter(n => n.camada === "ecra");
@@ -3671,7 +3687,7 @@ const LIG_PROB = [
 ];
 function ligProbHtml() {
   const n = sum(LIG_PROB.map(g => g.p.length));
-  return `<section class="card" style="margin-top:16px" aria-labelledby="lgPT"><div class="ch"><div><h2 id="lgPT">Problemas encontrados na auditoria de 27/11</h2>${subt(`${n} pontos: primeiro o que ficou corrigido, depois o que está por decidir, os dados de teste e as incoerências da base. Clica num ponto para o acender no mapa.`, "Tirados do LINHAGEM.md (secção «Problemas encontrados»). Os 5 erros de lógica do painel ficaram corrigidos a 27/11; as incoerências da base ficam reportadas ao módulo e o painel não as corrige. Cada número foi recalculado em SQL só de leitura (linhagem/sql).")}</div></div>
+  return `<section class="card" style="margin-top:16px" aria-labelledby="lgPT"><div class="ch"><div><h2 id="lgPT">Problemas encontrados</h2>${subt(`${n} pontos: primeiro o que ficou corrigido, depois o que está por decidir, os dados de teste e as incoerências da base. Clica num ponto para o acender no mapa.`, "Tirados do LINHAGEM.md (secção «Problemas encontrados»). Os 5 erros de lógica do painel ficaram corrigidos a 27/11; as incoerências da base ficam reportadas ao módulo e o painel não as corrige. Cada número foi recalculado em SQL só de leitura (linhagem/sql).")}</div></div>
     <div class="lg-pb">${LIG_PROB.map((g, gi) => `<div class="lg-pg"><h3><span class="b ${g.s}">${gi + 1}</span>${g.g}<span class="ts">· ${g.p.length}</span></h3><div class="lg-pl">${g.p.map(p => { const ns = p.nos.map(i => LIG.by.get(i)).filter(Boolean), sq = (ns.find(x => x.sql_verificacao) || {}).sql_verificacao;
       return `<article class="lg-p ls-${g.s === "bad" ? "incoerencia_bd" : g.s === "ok" ? "ok" : "suspeito"}"><h4>${p.t}</h4><ul>${p.l.map(t => `<li>${ligTx(t)}</li>`).join("")}</ul>
         <div class="ft">${ns.map(x => `<a class="lg-ch ls-${esc(x.estado)}" href="${ligH(x.id)}" aria-label="${ligTx(`Acender ${x.nome} no mapa`)}"><i class="lg-dt" aria-hidden="true"></i><span>${ligTx(x.nome)}</span></a>`).join("")}${sq ? `<span class="sql">linhagem/sql/${esc(sq)}</span>` : ""}</div></article>`; }).join("")}</div></div>`).join("")}</div></section>`;
@@ -3687,7 +3703,7 @@ function ligLinhas() {
   const xs = [...LIG.nos].sort((a, b) => { const va = f(a), vb = f(b); const c = typeof va === "number" ? va - vb : String(va).localeCompare(String(vb), "pt", { numeric: true }); return c * d || LIG_COL[a.camada] - LIG_COL[b.camada] || a.id.localeCompare(b.id); });
   return xs.map(n => { const E = ligE(n), F = ligFontes(n.id), vv = n.camada === "ecra" ? "—" : ligValor(n.id);
     return `<tr data-id="${esc(n.id)}" class="${ligPassa(n) ? "" : "fx"}${n.id === LS.sel ? " on" : ""}"><td><a class="lnk" href="${ligH(n.id)}">${ligTx(n.nome || n.id)}</a></td><td>${LIG_CN[n.camada]}</td><td>${ligTx(n.modulo || "—")}</td>
-      <td class="lg-v">${F.length ? F.slice(0, 2).map(f => `<span style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px">${ligTx(f.nome)}</span>`).join("<br>") + (F.length > 2 ? `<div class="ts">e mais ${F.length - 2}</div>` : "") : "—"}</td>
+      <td class="lg-v">${F.length ? F.slice(0, 2).map(f => `<span>${ligTx(f.nome)}</span>`).join("<br>") + (F.length > 2 ? `<div class="ts">e mais ${F.length - 2}</div>` : "") : "—"}</td>
       <td><span class="b ${E.b}">${E.n}</span></td><td class="lg-v">${ligTx(vv)}</td></tr>`; }).join("");
 }
 function ligListaHtml() {
@@ -3712,8 +3728,8 @@ function ligMapaHtml() {
 function ligRedeHtml() {
   const E = ligMotor(), ct = LIG_EST_ORD.slice().reverse().map(e => [e, LIG.nos.filter(n => n.estado === e).length]);
   const leg = LS.modo === "saude"
-    ? ct.map(([e, c]) => `<span class="ls-${e}"><i class="lg-dt"></i>${LIG_EST[e].n} · ${c}</span>`).join("")
-    : `<span><i class="lg-dt" style="background:hsl(var(--lg-proc))"></i>Processo · quem escreve</span><span class="ls-ok"><i class="lg-dt" style="background:hsl(var(--rd-pt))"></i>Dados a correr</span><span class="ls-diferente_retrato"><i class="lg-dt"></i>Difere do retrato</span><span class="ls-suspeito"><i class="lg-dt"></i>Suspeito</span><span class="ls-incoerencia_bd"><i class="lg-dt"></i>Incoerência · coágulo</span>`;
+    ? ct.filter(([e, c]) => c || e !== "diferente_retrato").map(([e, c]) => `<span class="ls-${e}"><i class="lg-dt"></i>${LIG_EST[e].n} · ${c}</span>`).join("")
+    : `<span><i class="lg-dt" style="background:hsl(var(--lg-proc))"></i>Processo · quem escreve</span><span class="ls-ok"><i class="lg-dt" style="background:hsl(var(--rd-pt))"></i>Dados a correr</span><span class="ls-suspeito"><i class="lg-dt"></i>Suspeito</span><span class="ls-incoerencia_bd"><i class="lg-dt"></i>Incoerência · coágulo</span>`;
   return `<div class="lg-net"><div class="rvp mode-${LS.modo}" id="lgVp">${rdHtml(E)}
       <div class="rd-top rd-ui"><div id="lgMd">${ligModoChip()}</div></div>
       <div class="rd-bot rd-ui">${rdZm().replace('<div class="rd-zm rd-ui">', '<div class="rd-zm">')}<span id="lgZc"${LS.sel ? "" : " hidden"}><button type="button" class="rd-b" data-lg="limpar">Limpar</button></span><div class="rd-leg" aria-hidden="true">${leg}</div></div>

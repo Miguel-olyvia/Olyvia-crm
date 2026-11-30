@@ -108,12 +108,9 @@ const TROCAS = [
     'if (anPptxP) return anPptxP; if (opts.pptx) return (anPptxP = Promise.resolve().then(() => opts.pptx()).then(PG => { if (typeof PG !== "function") throw new Error("biblioteca vazia"); return PG; }).catch(e => { anPptxP = null; throw e; })); if (window.PptxGenJS) return Promise.resolve(window.PptxGenJS);', 1],
   // ligação de cada gaveta ao ecrã do módulo na app (negócio, obra, pessoa do RH)
   ['+ r.s; $("#dB").innerHTML = r.h; $("#dB").scrollTop = 0; gxCentrar($("#dB"));', '+ r.s + __linkApp(type, id); $("#dB").innerHTML = r.h; $("#dB").scrollTop = 0; gxCentrar($("#dB"));', 1],
-  // os problemas descritos nas Ligações são os da auditoria de 27/11 (a linhagem da app não traz números desse dia)
-  ['<h2 id="lgPT">Problemas encontrados</h2>', '<h2 id="lgPT">Problemas encontrados na auditoria de 27/11</h2>', 1],
-  // na app os números são lidos em direto; a linhagem só guarda o caminho (os valores de 27/11 não vêm)
-  // (v2i: o «Hoje» de cada ponto já é calculado em direto no template; na app diz-se de onde vêm as leituras e os estados)
+  // na app os números são lidos em direto (v2j: texto para o CEO, sem nomes técnicos; o título «Problemas encontrados» fica como no template)
   ['LIG_RT = "Os valores de «Hoje» são calculados agora, com as mesmas contas do ecrã; as fontes mostram os registos e a última alteração de cada tabela, e o processo quantos negócios ou obras estão em cada etapa"',
-    'LIG_RT = "Os valores de «Hoje» são calculados agora, com as mesmas contas do ecrã, sobre as leituras em direto cg_ler_* (as fontes por cg_ler_fontes: registos e última alteração de cada tabela); o processo diz quantos negócios ou obras estão em cada etapa. Os estados que não são OK vêm da Saúde em direto ou da auditoria de 27/11"', 1],
+    'LIG_RT = "Os valores de «Hoje» são lidos agora da base de dados, com as mesmas contas do ecrã. Nos registos vê-se quantos há e a última alteração; no processo, quantos negócios ou obras estão em cada etapa. Os avisos vêm da verificação em direto ou da revisão de 27/11"', 1],
   // atualização ao vivo (de 20 em 20 s, como as Operações): ao redesenhar, os números não voltam a contar desde 0
   // (só a contagem; as partículas e o resto do movimento continuam — 30/11: o REDUZ geral parava as Ligações)
   ['if (REDUZ() || a === b', 'if (REDUZ() || __semContagem || a === b', 1],

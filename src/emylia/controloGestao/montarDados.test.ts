@@ -61,7 +61,7 @@ describe("maquete gerada para a app", () => {
   it("a linhagem da app aponta para as RPCs, não para o retrato de 27/11", () => {
     const txt = JSON.stringify(linhagem);
     expect(txt).not.toMatch(/snapshot|Mudelar/);
-    expect(linhagem.nos.filter((n) => n.camada === "extracao").every((n) => /cg_ler_/.test(String(n.nome)))).toBe(true);
+    expect(linhagem.nos.filter((n) => n.camada === "extracao").every((n) => /cg_ler_/.test(String((n as { tecnico?: string }).tecnico)))).toBe(true);
     expect(linhagem.nos.every((n) => n.valor_painel === null && n.valor_hoje === null)).toBe(true);
   });
 });
