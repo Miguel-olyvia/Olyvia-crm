@@ -32,7 +32,7 @@ import { AvatarTec, Miniaturas, nomeTec } from "../AcompanhamentoObra";
 import { ConversaDoClienteNaObra } from "../ObraOperacoes";
 import { souSupervisorDe } from "../supervisorObra";
 import { EstadoFotos, useFotosAJuntar } from "../fotosDaObra";
-import { ausenteNoRh } from "../equipa/tecnicos";
+import { ausenteNoRh, funcaoNaObra } from "../equipa/tecnicos";
 import { useEquipasObra } from "../equipa/equipasObra";
 import { useInventario } from "../inventario/loja";
 import { EscolherTarefa, ICONE_DA_FASE, iconeDaTarefa } from "./CaminhoCritico";
@@ -733,7 +733,7 @@ export function EquipaDaObra({ ctx, d, dias, abrirOutra, novaPara, abrir }: {
               <AvatarTec id={tec} tam="h-10 w-10" />
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-semibold">{nomeTec(tec)}</p>
-                <p className="text-sm text-muted-foreground">{tx?.sk ?? ""} · {ts.length ? <>{ts.length} {ts.length === 1 ? "tarefa" : "tarefas"} nesta obra · {porFazer.length} por fazer</> : reservas.has(tec) ? "reserva nesta obra (sem tarefas)" : "sem tarefas nesta obra"}</p>
+                <p className="text-sm text-muted-foreground">{funcaoNaObra(tx)} · {ts.length ? <>{ts.length} {ts.length === 1 ? "tarefa" : "tarefas"} nesta obra · {porFazer.length} por fazer</> : reservas.has(tec) ? "reserva nesta obra (sem tarefas)" : "sem tarefas nesta obra"}</p>
               </div>
               {planeia && porFazer.length > 0 && <Button type="button" size="sm" variant="ghost" className="min-h-9 rounded-full" onClick={() => setPassar(passar === tec ? null : tec)}><Users className="mr-1 h-4 w-4" aria-hidden="true" />Passar as tarefas</Button>}
             </div>

@@ -48,7 +48,7 @@ import { EstudioPlano, PainelTarefa } from "../estudioPlano/EstudioPlano";
 import { NovaTarefa } from "../PlanoInterativo";
 import { nomeLinha, porqueNaoMexe, TECS } from "../motor";
 import { servicoDaObra } from "../divisoesNegocio";
-import { ausenteNoRh } from "../equipa/tecnicos";
+import { ausenteNoRh, funcaoNaObra } from "../equipa/tecnicos";
 import { definirIrMateriais, materiaisDasTarefasNovas } from "./materiaisTarefasNovas";
 import { DispersaoDaEquipa, Aba, ClienteDaObra, EquipaDaObra, Execucao, ExecucaoTarefa, FechoDaObra, MateriaisDaObra } from "./PaineisObra";
 import { AgendaEquipa, ComandoHoje, DiarioObra, FechoVivo, PontoDaSemana, PrevisaoViva, Pulso, precisaDeTi, obraViva, type Ir } from "./ComandoObra";
@@ -1315,7 +1315,7 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
                 <div className={cn("sticky left-0 z-10 flex shrink-0 flex-col border-r border-border", rotulo)} style={{ background: bg, ...largura }}>
                   <div className="flex items-center gap-2 px-3 sm:px-4" style={{ height: altObra }}>
                     <span className="hidden sm:block"><AvatarTec id={tec} tam="h-8 w-8" /></span>
-                    <span className="min-w-0"><span className="block truncate text-sm font-semibold">{nomeTec(tec)}</span><span className="block truncate text-xs text-muted-foreground">{tec ? [TECS.find((x) => x.id === tec)?.sk, `${ts.length} ${ts.length === 1 ? "tarefa" : "tarefas"} nesta obra`].filter(Boolean).join(" · ") : "falta escolher"}</span></span>
+                    <span className="min-w-0"><span className="block truncate text-sm font-semibold">{nomeTec(tec)}</span><span className="block truncate text-xs text-muted-foreground">{tec ? [funcaoNaObra(TECS.find((x) => x.id === tec)), `${ts.length} ${ts.length === 1 ? "tarefa" : "tarefas"} nesta obra`].filter(Boolean).join(" · ") : "falta escolher"}</span></span>
                   </div>
                   {altFora > 0 && <div className="flex items-center border-t border-dashed border-border px-3 text-xs text-muted-foreground sm:px-4" style={{ height: altFora }}>{rotFora}</div>}
                 </div>

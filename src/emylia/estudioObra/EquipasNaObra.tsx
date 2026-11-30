@@ -14,7 +14,7 @@ import { podeNeg } from "../permissoes";
 import { orgDoModoReal } from "../acessosPortal";
 import { ocupacaoDosTecnicos } from "../preparacaoObra";
 import { equipaDe, guardarEquipasObra, lerEquipasObra, useEquipasObra, type EquipaObra } from "../equipa/equipasObra";
-import { usarTecnicos, type FichaTecnico } from "../equipa/tecnicos";
+import { usarTecnicos, type FichaTecnico, funcaoNaObra } from "../equipa/tecnicos";
 import { dataDoDia, estadoVivo, nomeNoPlano } from "./planoVivo";
 import { isoDia } from "../planoObra";
 import type { Ctx } from "../pecas";
@@ -26,10 +26,7 @@ const EditarFuncoes = lazy(() => import("./NovaPessoaNaObra").then((m) => ({ def
 const nomeDe = (id: string) => TECS.find((x) => x.id === id)?.n ?? id;
 const oficioDe = (id: string) => TECS.find((x) => x.id === id)?.sk ?? "";
 /** Todas as funções do técnico (as várias), para mostrar. */
-const rotuloDe = (id: string) => {
-  const x = TECS.find((y) => y.id === id), L = (x?.oficiosRotulo ?? x?.sk ?? "").split(" · ").filter(Boolean);
-  return L.length > 2 ? `${L.slice(0, 2).join(" · ")} +${L.length - 2}` : L.join(" · ");
-};
+const rotuloDe = (id: string) => funcaoNaObra(TECS.find((y) => y.id === id)); // 30/11: 3 ou mais ofícios = «Oficial de obra»
 
 export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { ctx: Ctx; d: Negocio; pedirEquipa?: boolean; fecharPedido?: () => void }) {
   const { S, A, run } = ctx;
@@ -258,7 +255,7 @@ function EditarEquipa({ equipa, fechar }: { equipa: EquipaObra | null; fechar: (
               <button type="button" aria-pressed={on} onClick={() => setMembros((m) => (on ? m.filter((y) => y !== x.id) : [...m, x.id]))}
                 className={cn("flex min-h-11 w-full items-center gap-3 rounded-xl border px-3 text-left text-sm", on ? "border-primary bg-primary/[0.06]" : "border-transparent hover:bg-muted")}>
                 <span aria-hidden="true" className={cn("grid h-5 w-5 shrink-0 place-items-center rounded border", on ? "border-primary bg-primary text-primary-foreground" : "border-input")}>{on && <Check className="h-3.5 w-3.5" />}</span>
-                <span className="min-w-0 flex-1 truncate">{x.n} <span className="text-muted-foreground">· {x.sk || "sem ofício"}</span></span>
+                <span className="min-w-0 flex-1 truncate">{x.n} <span className="text-muted-foreground">· {funcaoNaObra(x) || "sem ofício"}</span></span>
               </button>
             </li>
           );

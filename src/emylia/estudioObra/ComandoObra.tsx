@@ -26,7 +26,7 @@ import { materiaisPorFase, progresso } from "../obraOps";
 import { porEncomendarDe } from "../encomendasAjuste";
 import { imprevistosDe, pedidoDeAtraso, textoPedidoAtraso } from "../imprevistos";
 import { emCurso, valorContrato } from "../adendas";
-import { ausenteNoRh } from "../equipa/tecnicos";
+import { ausenteNoRh, funcaoNaObra, rotuloOficios } from "../equipa/tecnicos";
 import { AvatarTec, Miniaturas, nomeTec } from "../AcompanhamentoObra";
 import { FotoObra } from "../fotosDaObra";
 import { Contagem, MOLA, useReduzir } from "../movimento";
@@ -579,7 +579,7 @@ export function AgendaEquipa({ ctx, d, dias, ir }: { ctx: Ctx; d: Negocio; dias:
             const fora = blocosForaDaObra(tec, semana.map((k) => dias[k]), obras, deFerias);
             return (
               <div key={tec} className="grid grid-cols-[150px_repeat(5,1fr)] border-b border-border last:border-b-0">
-                <div className="flex items-center gap-2 px-3 py-2"><AvatarTec id={tec} tam="h-8 w-8" /><span className="min-w-0"><span className="block truncate text-sm font-medium">{primeiro(nomeTec(tec))}</span><span className="block truncate text-xs text-muted-foreground">{TECS.find((x) => x.id === tec)?.sk}</span></span></div>
+                <div className="flex items-center gap-2 px-3 py-2"><AvatarTec id={tec} tam="h-8 w-8" /><span className="min-w-0"><span className="block truncate text-sm font-medium">{primeiro(nomeTec(tec))}</span><span className="block truncate text-xs text-muted-foreground" title={rotuloOficios(TECS.find((x) => x.id === tec) ?? { sk: "" })}>{funcaoNaObra(TECS.find((x) => x.id === tec))}</span></span></div>
                 {semana.map((k, j) => {
                   // 25/11 (revisão, 1048): a acabada só ocupa até ao dia em que acabou (os dias que sobraram ficam livres)
                   const aqui = p.tasks.map((t, ti) => ({ t, ti })).filter(({ t }) => { const v = estadoVivo(t, p), fim = v === "validada" || v === "feita" ? Math.min(t.dia + t.dur, Math.max(t.dia + 1, fimFeito(t))) : t.dia + t.dur; return t.tec === tec && k >= t.dia && k < fim; });

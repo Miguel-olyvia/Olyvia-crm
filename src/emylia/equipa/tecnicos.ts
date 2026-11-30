@@ -96,6 +96,15 @@ function completar(t: FichaTecnico): boolean {
 /** O id do perfil do Catálogo de um técnico (o da ficha; nas de antes, pelo ofício); "" sem perfil. */
 /** 09/11: os ofícios do técnico para mostrar (todos, ou o `sk` sem a lista); "" sem nenhum. */
 export const rotuloOficios = (t: Pick<Tecnico, "sk" | "oficiosRotulo">): string => t.oficiosRotulo || t.sk;
+/** 30/11 (Ricardo: «o Rafael como tem várias tarefas e é oficial de obra deveria aparecer como oficial, não como eletricista ou pintor»):
+ *  a função que se mostra por baixo do nome. Com 3 ou mais ofícios é «Oficial de obra» (os ofícios ficam em rotuloOficios, no title);
+ *  com 1 ou 2, os ofícios. */
+export const OFICIAL_DE_OBRA = "Oficial de obra";
+export const funcaoNaObra = (t: Pick<Tecnico, "sk" | "oficiosRotulo"> | null | undefined): string => {
+  if (!t) return "";
+  const L = (t.oficiosRotulo || t.sk || "").split(" · ").map((x) => x.trim()).filter(Boolean);
+  return L.length >= 3 ? OFICIAL_DE_OBRA : L.join(" · ");
+};
 /** 27/11 (teste do 1029: «Otaniel Semedo ·» na lista de quem vai medir): o nome com os ofícios, sem o « ·» quando não há ofícios. */
 export const nomeComOficios = (t: Pick<Tecnico, "n" | "sk" | "oficiosRotulo">): string => {
   const o = rotuloOficios(t)?.trim();
