@@ -918,7 +918,7 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
         )}
 
         {/* 24/11: «O que se faz» passou a microtarefas (os passos do Catálogo), que o gestor muda só nesta obra e o técnico marca */}
-        <MicrotarefasTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && !acabada} cor={cor} />
+        <MicrotarefasTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && !acabada} cor={cor} dias={dias} />
         {mats.length > 0 && (
           <div className="space-y-1.5">
             <p className="flex items-center gap-1.5 text-sm font-medium"><Package className="h-4 w-4 text-primary" aria-hidden="true" />Materiais</p>

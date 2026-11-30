@@ -24,7 +24,7 @@ import { podeNeg } from "./permissoes";
 import { AbrirEstudioMedidas } from "./estudioPlano/EstudioMedidas";
 import { RESPONSAVEL_OBRA, equipamentosDaObra, estadoDe, fotoExemplo, materiaisPorFase, nomeCurtoTarefa } from "./obraOps";
 import { useInventario } from "./inventario/loja";
-import { detalheMicro, listaMicro, microFeitas } from "./microtarefas";
+import { detalheMicro, listaMicro, microFeitas, microPorDia } from "./microtarefas";
 import { resumoEcNegocio } from "./inventario/ponteNegocios";
 import { useMateriaisDaObra } from "./real/materiaisObraReal";
 import {
@@ -320,8 +320,9 @@ function TarefaDeHoje({ ctx, d, ti }: { ctx: Ctx; d: Negocio; ti: number }) {
                 <span className="text-sm tabular-nums text-muted-foreground">{feitos.size} de {M.length}</span>
               </div>
               <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true"><div className="h-full rounded-full bg-primary motion-safe:transition-[width] duration-500" style={{ width: `${M.length ? (feitos.size / M.length) * 100 : 0}%` }} /></div>
-              <ul className="mt-3 space-y-2">
-                {M.map((m) => {
+              {/* 30/11 (Rúben: «as microtarefas divididas por dias»): as de hoje primeiro; as dos outros dias da tarefa abrem-se em baixo */}
+              {(() => {
+                const item = (m: (typeof M)[number]) => {
                   const on = feitos.has(m.id), x = m.n, D = detalheMicro(m);
                   return (
                     <li key={m.id}>
@@ -339,8 +340,28 @@ function TarefaDeHoje({ ctx, d, ti }: { ctx: Ctx; d: Negocio; ti: number }) {
                       )}
                     </li>
                   );
-                })}
-              </ul>
+                };
+                if (t.dur <= 1) return <ul className="mt-3 space-y-2">{M.map(item)}</ul>;
+                const G = microPorDia(t, M), deHoje = G.find((g) => g.dia === k - 1)?.L ?? [], outros = G.filter((g) => g.dia !== k - 1);
+                return (
+                  <>
+                    <p className="mt-3 text-xs font-semibold uppercase tracking-[0.1em] text-primary">Hoje · dia {k} de {t.dur}</p>
+                    {deHoje.length ? <ul className="mt-1.5 space-y-2">{deHoje.map((x) => item(x.m))}</ul>
+                      : <p className="mt-1 text-sm text-muted-foreground">Nenhuma microtarefa para hoje.</p>}
+                    {outros.length > 0 && (
+                      <details className="mt-3 rounded-xl bg-muted/40 px-3 py-1">
+                        <summary className="min-h-10 cursor-pointer select-none py-2 text-sm font-medium">Os outros dias da tarefa · {outros.reduce((a, g) => a + g.L.length, 0)}</summary>
+                        {outros.map((g) => (
+                          <div key={g.dia} className="pb-2">
+                            <p className="py-1 text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">Dia {g.dia + 1}{g.dia < k - 1 ? " · já passou" : ""}</p>
+                            <ul className="space-y-2">{g.L.map((x) => item(x.m))}</ul>
+                          </div>
+                        ))}
+                      </details>
+                    )}
+                  </>
+                );
+              })()}
               {(todos || ultimoDia) && (
                 <div className="mt-4 rounded-xl bg-muted/60 p-3">
                   <p className="text-sm font-medium">Antes de dar por feita, verifique</p>

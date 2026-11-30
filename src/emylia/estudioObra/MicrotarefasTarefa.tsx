@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { nfmt, type Negocio } from "../motor";
 import type { Ctx } from "../pecas";
-import { detalheMicro, microFeitas, microtarefasDe, type MudancaMicro } from "../microtarefas";
+import { detalheMicro, diasDasMicro, microFeitas, microPorDia, microtarefasDe, type MudancaMicro } from "../microtarefas";
+import { dataCurta } from "../planoObra";
 
 const ORIGEM = {
   obra: "Lista desta obra. A ficha do serviço no Catálogo não muda.",
@@ -17,7 +18,8 @@ const ORIGEM = {
   instrucoes: "Vêm das instruções do trabalho. Mudar aqui só muda esta obra.",
 } as const;
 
-export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor }: { ctx: Ctx; d: Negocio; ti: number; /** o gestor pode mudar a lista */ mexe: boolean; cor: string }) {
+export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Negocio; ti: number; /** o gestor pode mudar a lista */ mexe: boolean; cor: string;
+  /** 30/11: os dias da obra (as datas de cada dia da tarefa) */ dias?: Date[] }) {
   const { S, A, run } = ctx;
   const p = d.obra.plano!, t = p.tasks[ti];
   const { L, origem } = microtarefasDe(t, S, p);
@@ -32,6 +34,12 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor }: { ctx: Ctx; d: Neg
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setAEditar(null); }
   };
   const pct = L.length ? (feitas.size / L.length) * 100 : 0;
+  // 30/11 (Rúben: «as microtarefas divididas por dias»): com mais de um dia, a lista vai por dias da tarefa
+  const nDias = Math.max(1, Math.round(t.dur || 1));
+  const porDia = nDias > 1 ? microPorDia(t, L) : [{ dia: 0, L: L.map((m, k) => ({ m, k })) }];
+  const diaDe = diasDasMicro(t, L);
+  const hoje = p.estado === "em curso" ? p.dia - t.dia : -1;
+  const rotuloDia = (j: number) => { const x = dias?.[t.dia + j]; return `Dia ${j + 1}${x ? ` · ${dataCurta(x)}` : ""}`; };
   const iconeBtn = "grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent";
 
   return (
@@ -45,46 +53,63 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor }: { ctx: Ctx; d: Neg
           <div className="h-full rounded-full motion-safe:transition-[width] duration-500" style={{ width: `${pct}%`, background: cor }} />
         </div>
       )}
-      <ol className="space-y-1">
-        {L.map((m, k) => {
-          const on = feitas.has(m.id), editar = aEditar?.id === m.id, D = detalheMicro(m);
-          return (
-            <li key={m.id} className={cn("rounded-lg px-2 py-1", on ? "bg-success/[0.07]" : "bg-muted/50")}>
-            <div className="flex min-h-11 items-center gap-2">
-              <span aria-hidden="true" className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-md border-2", on ? "border-success bg-success text-white" : "border-input bg-card")}>{on && <Check className="h-3.5 w-3.5" />}</span>
-              <span className="sr-only">{on ? "Feita pelo técnico:" : "Por fazer:"}</span>
-              {editar ? (
-                <input autoFocus value={aEditar.n} aria-label="Texto da microtarefa" onChange={(e) => setAEditar({ id: m.id, n: e.target.value })} onBlur={gravarTexto} onKeyDown={teclaTexto}
-                  className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-sm" />
-              ) : mexe ? (
-                <button type="button" onClick={() => setAEditar({ id: m.id, n: m.n })} title="Mudar o texto"
-                  className={cn("min-w-0 flex-1 rounded-md py-1 text-left text-sm hover:underline", on && "text-muted-foreground")}>{k + 1}. {m.n}</button>
-              ) : (
-                <span className={cn("min-w-0 flex-1 text-sm", on && "text-muted-foreground")}>{k + 1}. {m.n}</span>
-              )}
-              {m.h != null && !editar && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{nfmt(m.h)} h</span>}
-              {m.dias != null && !editar && <span className="shrink-0 text-xs tabular-nums text-muted-foreground" title="Espera (secagem): conta nos dias, não nas horas">{m.dias} {m.dias === 1 ? "dia" : "dias"} de espera</span>}
-              {mexe && !editar && (
-                <span className="flex shrink-0 items-center">
-                  <button type="button" className={iconeBtn} disabled={k === 0} aria-label={`Subir «${m.n}»`} onClick={() => mudar({ k: "mover", id: m.id, para: k - 1 })}><ArrowUp className="h-4 w-4" /></button>
-                  <button type="button" className={iconeBtn} disabled={k === L.length - 1} aria-label={`Descer «${m.n}»`} onClick={() => mudar({ k: "mover", id: m.id, para: k + 1 })}><ArrowDown className="h-4 w-4" /></button>
-                  <button type="button" className={cn(iconeBtn, "hover:text-destructive")} aria-label={`Tirar «${m.n}»`} onClick={() => mudar({ k: "tirar", id: m.id })}><X className="h-4 w-4" /></button>
-                </span>
-              )}
-            </div>
-            {/* 27/11 (Rúben: «ao editar as tasks também devemos poder editar os pontos»): quem planeia muda, tira e junta pontos */}
-            {mexe && !editar && <PontosEditaveis key={`${m.id}-${D.det.join("|")}`} nome={m.n} det={D.det} gravar={(det) => mudar({ k: "pontos", id: m.id, det })} />}
-            {/* 25/11: a checklist da tarefa no Infraspeak e quem a faz */}
-            {!mexe && D.det.length > 0 && !editar && (
-              <details className="pb-1 pl-7 text-xs text-muted-foreground">
-                <summary className="cursor-pointer select-none py-0.5">{D.det.length} {D.det.length === 1 ? "ponto" : "pontos"}</summary>{/* 30/11 (Ricardo): sem a função (Empreiteiro Geral…): já está separado por funções */}
-                <ul className="mt-1 list-disc space-y-0.5 pl-4">{D.det.map((x, j) => <li key={j}>{x}</li>)}</ul>
-              </details>
-            )}
-            </li>
-          );
-        })}
-      </ol>
+      {porDia.map((g) => (
+        <div key={g.dia} className="space-y-1">
+          {nDias > 1 && (
+            <p className={cn("flex items-center gap-2 pt-1 text-xs font-semibold uppercase tracking-[0.1em]", g.dia === hoje ? "text-primary" : "text-muted-foreground")}>
+              {rotuloDia(g.dia)}{g.dia === hoje && <span className="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] normal-case tracking-normal">hoje</span>}
+              <span className="font-normal normal-case tracking-normal">· {g.L.filter((x) => feitas.has(x.m.id)).length} de {g.L.length}</span>
+            </p>
+          )}
+          <ol className="space-y-1">
+            {g.L.map(({ m, k }) => {
+              const on = feitas.has(m.id), editar = aEditar?.id === m.id, D = detalheMicro(m);
+              return (
+                <li key={m.id} className={cn("rounded-lg px-2 py-1", on ? "bg-success/[0.07]" : "bg-muted/50")}>
+                <div className="flex min-h-11 items-center gap-2">
+                  <span aria-hidden="true" className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-md border-2", on ? "border-success bg-success text-white" : "border-input bg-card")}>{on && <Check className="h-3.5 w-3.5" />}</span>
+                  <span className="sr-only">{on ? "Feita pelo técnico:" : "Por fazer:"}</span>
+                  {editar ? (
+                    <input autoFocus value={aEditar.n} aria-label="Texto da microtarefa" onChange={(e) => setAEditar({ id: m.id, n: e.target.value })} onBlur={gravarTexto} onKeyDown={teclaTexto}
+                      className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-sm" />
+                  ) : mexe ? (
+                    <button type="button" onClick={() => setAEditar({ id: m.id, n: m.n })} title="Mudar o texto"
+                      className={cn("min-w-0 flex-1 rounded-md py-1 text-left text-sm hover:underline", on && "text-muted-foreground")}>{k + 1}. {m.n}</button>
+                  ) : (
+                    <span className={cn("min-w-0 flex-1 text-sm", on && "text-muted-foreground")}>{k + 1}. {m.n}</span>
+                  )}
+                  {m.h != null && !editar && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{nfmt(m.h)} h</span>}
+                  {m.dias != null && !editar && <span className="shrink-0 text-xs tabular-nums text-muted-foreground" title="Espera (secagem): conta nos dias, não nas horas">{m.dias} {m.dias === 1 ? "dia" : "dias"} de espera</span>}
+                  {mexe && !editar && nDias > 1 && (
+                    <select value={diaDe.get(m.id) ?? 0} aria-label={`Dia de «${m.n}»`} title={m.dia != null ? "Dia escolhido à mão" : "Dia pelas horas"}
+                      onChange={(e) => mudar({ k: "dia", id: m.id, dia: +e.target.value })}
+                      className={cn("h-9 shrink-0 rounded-lg border bg-background px-1.5 text-xs tabular-nums", m.dia != null ? "border-primary/50 text-primary" : "border-input text-muted-foreground")}>
+                      {Array.from({ length: nDias }, (_, j) => <option key={j} value={j}>Dia {j + 1}</option>)}
+                    </select>
+                  )}
+                  {mexe && !editar && (
+                    <span className="flex shrink-0 items-center">
+                      <button type="button" className={iconeBtn} disabled={k === 0} aria-label={`Subir «${m.n}»`} onClick={() => mudar({ k: "mover", id: m.id, para: k - 1 })}><ArrowUp className="h-4 w-4" /></button>
+                      <button type="button" className={iconeBtn} disabled={k === L.length - 1} aria-label={`Descer «${m.n}»`} onClick={() => mudar({ k: "mover", id: m.id, para: k + 1 })}><ArrowDown className="h-4 w-4" /></button>
+                      <button type="button" className={cn(iconeBtn, "hover:text-destructive")} aria-label={`Tirar «${m.n}»`} onClick={() => mudar({ k: "tirar", id: m.id })}><X className="h-4 w-4" /></button>
+                    </span>
+                  )}
+                </div>
+                {/* 27/11 (Rúben: «ao editar as tasks também devemos poder editar os pontos»): quem planeia muda, tira e junta pontos */}
+                {mexe && !editar && <PontosEditaveis key={`${m.id}-${D.det.join("|")}`} nome={m.n} det={D.det} gravar={(det) => mudar({ k: "pontos", id: m.id, det })} />}
+                {/* 25/11: a checklist da tarefa no Infraspeak e quem a faz */}
+                {!mexe && D.det.length > 0 && !editar && (
+                  <details className="pb-1 pl-7 text-xs text-muted-foreground">
+                    <summary className="cursor-pointer select-none py-0.5">{D.det.length} {D.det.length === 1 ? "ponto" : "pontos"}</summary>{/* 30/11 (Ricardo): sem a função (Empreiteiro Geral…): já está separado por funções */}
+                    <ul className="mt-1 list-disc space-y-0.5 pl-4">{D.det.map((x, j) => <li key={j}>{x}</li>)}</ul>
+                  </details>
+                )}
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      ))}
       {!L.length && <p className="text-sm text-muted-foreground">Sem microtarefas.{mexe ? " Junte a primeira em baixo." : ""}</p>}
       {mexe && (
         <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); juntar(); }}>

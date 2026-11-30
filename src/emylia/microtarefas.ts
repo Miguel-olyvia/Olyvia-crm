@@ -20,7 +20,9 @@ import { microtarefasDoServico } from "./real/microtarefasServico";
  *  Mudelar no Infraspeak de onde veio (a checklist e quem faz lêem-se dela: dados/infraspeakMudelar.ts; não se gravam com o plano). */
 export interface Micro { id: number; n: string; h?: number; ref?: string;
   /** 25/11 (Rúben: os «1 dia» do Infraspeak «são espera»): dias de espera (secagem, cura): contam nos dias da tarefa, não nas horas */ dias?: number;
-  /** 25/11: a checklist e quem faz, quando vêm da ficha do serviço e não são as da tarefa do Infraspeak (`ref`) */ det?: string[]; quem?: string }
+  /** 25/11: a checklist e quem faz, quando vêm da ficha do serviço e não são as da tarefa do Infraspeak (`ref`) */ det?: string[]; quem?: string;
+  /** 30/11 (Rúben: «as microtarefas divididas por dias»): o dia escolhido à mão, dentro da tarefa (0 = o primeiro dia da tarefa). Sem ele,
+   *  o dia sai das horas (diasDasMicro). */ dia?: number }
 /** De onde vem a lista que se mostra. */
 export type OrigemMicro = "obra" | "servico" | "infraspeak" | "catalogo" | "instrucoes";
 
@@ -284,7 +286,9 @@ export type MudancaMicro =
   | { k: "mover"; id: number; para: number }
   | { k: "tirar"; id: number }
   // 27/11 (Rúben: «ao editar as tasks também devemos poder editar os pontos, o tal detalhe por bullets»)
-  | { k: "pontos"; id: number; det: string[] };
+  | { k: "pontos"; id: number; det: string[] }
+  // 30/11 (Rúben: «as microtarefas divididas por dias»): o dia dentro da tarefa (0 = o primeiro); null volta ao dia pelas horas
+  | { k: "dia"; id: number; dia: number | null };
 
 const limpo = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 200);
 
@@ -318,6 +322,13 @@ export function mudarMicro(t: Tarefa, m: MudancaMicro, S?: Estado | null, p?: Pl
     const det = m.det.map((x) => limpo(x)).filter(Boolean).slice(0, 30);
     const agora = detalheMicro(L[i]).det;
     if (JSON.stringify(det) !== JSON.stringify(agora)) { L[i] = { ...L[i], det }; texto = `os pontos de «${L[i].n}» mudaram (${det.length})`; }
+  } else if (i >= 0 && m.k === "dia") {
+    const dia = m.dia == null ? undefined : Math.max(0, Math.min(Math.max(1, t.dur) - 1, Math.round(m.dia)));
+    if (dia !== L[i].dia) {
+      const { dia: _d, ...resto } = L[i];
+      L[i] = dia == null ? resto : { ...resto, dia };
+      texto = dia == null ? `«${L[i].n}» volta ao dia pelas horas` : `«${L[i].n}» passou para o dia ${dia + 1} da tarefa`;
+    }
   } else if (i >= 0 && m.k === "tirar") {
     texto = `tirou «${L[i].n}»`;
     L.splice(i, 1);
@@ -325,4 +336,46 @@ export function mudarMicro(t: Tarefa, m: MudancaMicro, S?: Estado | null, p?: Pl
   if (!texto) { if (antes === undefined) delete t.micro; return null; }
   t.micro = L;
   return texto;
+}
+
+/* ------------------------------------------------------------------ 30/11: as microtarefas pelos dias da tarefa */
+/**
+ * 30/11 (Rúben: «preciso que as microtarefas estejam divididas por dias»). O dia de cada microtarefa dentro da tarefa (0 = o primeiro
+ * dia da tarefa, até t.dur − 1), pela ordem da lista:
+ *  · com horas: as horas de trabalho enchem os dias de trabalho por igual (dias da tarefa menos os de espera); a microtarefa fica no dia
+ *    em que começa;
+ *  · uma espera (secagem, cura: `dias`) fica no dia em que começa e empurra as seguintes esses dias (as esperas correm juntas: a maior);
+ *  · sem horas (as instruções), repartem-se pelo número;
+ *  · o dia escolhido à mão (`dia`) manda nessa microtarefa e não mexe nas outras.
+ * Tudo limitado ao último dia da tarefa.
+ */
+export function diasDasMicro(t: Pick<Tarefa, "dur">, L: readonly Micro[]): Map<number, number> {
+  const D = Math.max(1, Math.round(t.dur || 1));
+  const ultimo = D - 1, res = new Map<number, number>();
+  if (!L.length) return res;
+  // as esperas correm ao mesmo tempo (esperaDasMicro: conta a maior)
+  const espera = L.reduce((a, m) => Math.max(a, m.dias ?? 0), 0);
+  const trabalho = Math.max(1, D - Math.min(espera, D - 1));
+  const comH = L.filter((m) => (m.h ?? 0) > 0 && !m.dias);
+  const media = comH.length ? comH.reduce((a, m) => a + (m.h ?? 0), 0) / comH.length : 0;
+  const hDe = (m: Micro) => (m.dias ? 0 : (m.h ?? 0) > 0 ? m.h! : media);
+  const total = L.reduce((a, m) => a + hDe(m), 0);
+  const nTrab = L.filter((m) => !m.dias).length;
+  let cursor = 0, k = 0, empurra = 0;
+  for (const m of L) {
+    const base = total > 0 ? Math.floor((cursor / total) * trabalho + 1e-9) : Math.floor((k * trabalho) / Math.max(1, nTrab));
+    const auto = Math.min(ultimo, base + empurra);
+    res.set(m.id, m.dia != null ? Math.max(0, Math.min(ultimo, m.dia)) : auto);
+    if (m.dias) empurra = Math.max(empurra, m.dias);
+    else { cursor += hDe(m); k++; }
+  }
+  return res;
+}
+
+/** As microtarefas agrupadas pelo dia da tarefa (só os dias que têm alguma), pela ordem dos dias; cada uma com o número na lista. */
+export function microPorDia(t: Pick<Tarefa, "dur">, L: readonly Micro[]): { dia: number; L: { m: Micro; k: number }[] }[] {
+  const dias = diasDasMicro(t, L);
+  const grupos = new Map<number, { m: Micro; k: number }[]>();
+  L.forEach((m, k) => { const x = dias.get(m.id) ?? 0; grupos.set(x, [...(grupos.get(x) ?? []), { m, k }]); });
+  return [...grupos.entries()].sort((a, b) => a[0] - b[0]).map(([dia, G]) => ({ dia, L: G }));
 }
