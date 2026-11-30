@@ -1,0 +1,201 @@
+// controlo-gestao-ai — o «motor» do Analista de Gestão (painel do CEO).
+//
+// Stateless: o browser manda a conversa e as declarações das ferramentas; aqui chama-se o Gemini com function calling e
+// devolve-se texto ou pedidos de ferramentas. As ferramentas correm no browser, sobre os números já lidos do painel.
+// Este ficheiro não lê nem grava dados de negócio: só confirma o acesso (cg_versao, com o JWT do utilizador), limita
+// pedidos e cobra créditos (helpers partilhados, service_role).
+//
+// Sem logs de conteúdo: só métricas (utilizador, org, nº de mensagens, tokens, duração).
+import { AuthError, resolveCallerIdentity } from "../_shared/auth.ts";
+import { corpoGemini, limparTexto, type RespostaAnalista, respostaDoGemini, type Uso, validarPedido, LIMITES } from "./conversao.ts";
+import { instrucaoSistema } from "./prompt.ts";
+
+export const CUSTO_CREDITOS = 2;
+export const LIMITE_MINUTO = { bucket: "controlo-gestao-ai", maxAttempts: 20, windowMinutes: 1 };
+export const LIMITE_DIA = { bucket: "controlo-gestao-ai-dia", maxAttempts: 300, windowMinutes: 1440 };
+const TEMPO_MAXIMO_MS = 60_000;
+
+export type CodigoErro = "sem_sessao" | "sem_permissao" | "sem_creditos" | "limite" | "modelo_indisponivel" | "pedido_invalido";
+
+export interface Modelos {
+  principal: string;
+  reserva: string;
+  rapido: string;
+}
+
+export interface RespostaModelo {
+  status: number;
+  // deno-lint-ignore no-explicit-any
+  json?: any;
+}
+
+// deno-lint-ignore no-explicit-any
+type Cliente = any;
+
+export interface Dependencias {
+  /** Cliente service_role: identidade (auth.getUser + anew_users). */
+  admin: Cliente;
+  /** Cliente com o JWT do utilizador (nunca service_role) — para a cg_versao. */
+  clienteUtilizador: (authHeader: string) => Cliente;
+  /** Limites por utilizador (true = pode avançar; regista a tentativa). */
+  limitar: (utilizador: string) => Promise<{ allowed: boolean; retryAfterSeconds: number }>;
+  /** Cobra créditos à organização; `blocked` = sem saldo. */
+  cobrar: (org: string, quantidade: number) => Promise<{ blocked: boolean }>;
+  reembolsar: (org: string, quantidade: number) => Promise<void>;
+  /** generateContent nativo. Lança em erro de rede / tempo esgotado. */
+  chamarModelo: (modelo: string, corpo: Record<string, unknown>, sinal: AbortSignal) => Promise<RespostaModelo>;
+  modelos: Modelos;
+  cors: Record<string, string>;
+  registar?: (metricas: Record<string, unknown>) => void;
+}
+
+const ESTADO: Record<CodigoErro, number> = {
+  sem_sessao: 401,
+  sem_permissao: 403,
+  sem_creditos: 402,
+  limite: 429,
+  modelo_indisponivel: 503,
+  pedido_invalido: 400,
+};
+
+function json(corpo: unknown, status: number, cors: Record<string, string>, extra: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(corpo), { status, headers: { ...cors, "Content-Type": "application/json", ...extra } });
+}
+
+function erro(codigo: CodigoErro, mensagem: string, cors: Record<string, string>, extra: Record<string, string> = {}) {
+  return json({ erro: mensagem, codigo }, ESTADO[codigo], cors, extra);
+}
+
+/** Uma chamada ao modelo com reserva: erro 4xx (que não 429) no principal → tenta o de reserva, sem assinaturas reais. */
+async function gerar(
+  deps: Dependencias,
+  modelo: string,
+  pedidoCorpo: (assinaturasReais: boolean) => Record<string, unknown>,
+): Promise<{ ok: true; resposta: RespostaAnalista; uso: Uso; modelo: string } | { ok: false; status?: number }> {
+  const tentar = async (m: string, assinaturasReais: boolean) => {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), TEMPO_MAXIMO_MS);
+    try {
+      return await deps.chamarModelo(m, pedidoCorpo(assinaturasReais), ctl.signal);
+    } finally {
+      clearTimeout(t);
+    }
+  };
+  let usado = modelo;
+  let r: RespostaModelo;
+  try {
+    r = await tentar(modelo, true);
+    if (r.status >= 400 && r.status < 500 && r.status !== 429 && deps.modelos.reserva && deps.modelos.reserva !== modelo) {
+      usado = deps.modelos.reserva;
+      // a assinatura é do modelo que a deu: no de reserva vai a assinatura de reserva
+      r = await tentar(usado, false);
+    }
+  } catch {
+    return { ok: false };
+  }
+  if (r.status < 200 || r.status >= 300) return { ok: false, status: r.status };
+  const lida = respostaDoGemini(r.json);
+  if (!lida) return { ok: false, status: r.status };
+  return { ok: true, resposta: lida.resposta, uso: lida.uso, modelo: usado };
+}
+
+export async function tratarPedido(req: Request, deps: Dependencias): Promise<Response> {
+  const cors = deps.cors;
+  const inicio = Date.now();
+  if (req.method === "OPTIONS") return new Response(null, { headers: cors });
+  if (req.method !== "POST") return erro("pedido_invalido", "Método não suportado.", cors);
+
+  // 1) sessão
+  const authHeader = req.headers.get("Authorization") ?? "";
+  if (!authHeader.startsWith("Bearer ") || authHeader.length <= 7) {
+    return erro("sem_sessao", "Sessão em falta. Volte a entrar.", cors);
+  }
+  let utilizador: string;
+  try {
+    const caller = await resolveCallerIdentity(req, deps.admin);
+    if (caller.isServiceRole) return erro("sem_permissao", "Só para utilizadores com sessão.", cors);
+    utilizador = caller.anewUserId;
+  } catch (e) {
+    if (e instanceof AuthError) {
+      return e.status === 401
+        ? erro("sem_sessao", "Sessão inválida ou expirada. Volte a entrar.", cors)
+        : erro("sem_permissao", "Sem perfil de utilizador.", cors);
+    }
+    throw e;
+  }
+
+  // 2) pedido
+  const tamanho = Number(req.headers.get("content-length") ?? "0");
+  if (tamanho > LIMITES.corpoBytes) return erro("pedido_invalido", "Pedido grande demais.", cors);
+  let corpo: unknown;
+  try {
+    const texto = await req.text();
+    if (texto.length > LIMITES.corpoBytes) return erro("pedido_invalido", "Pedido grande demais.", cors);
+    corpo = JSON.parse(texto);
+  } catch {
+    return erro("pedido_invalido", "Corpo JSON inválido.", cors);
+  }
+  const v = validarPedido(corpo);
+  if (!v.ok) return erro("pedido_invalido", v.erro, cors);
+  const pedido = v.pedido;
+
+  // 3) permissão: cg_versao com o cliente do UTILIZADOR (exige controlo_gestao.view + pessoas.view + âmbito total + custos)
+  try {
+    const { error } = await deps.clienteUtilizador(authHeader).rpc("cg_versao", { p_org: pedido.org });
+    if (error) {
+      const semAcesso = error.code === "42501";
+      return erro("sem_permissao", semAcesso ? "Sem acesso ao Controlo de Gestão nesta empresa." : "Não foi possível confirmar o acesso.", cors);
+    }
+  } catch {
+    return erro("sem_permissao", "Não foi possível confirmar o acesso.", cors);
+  }
+
+  // 4) limites por utilizador (todos os pedidos contam: cada um é uma chamada ao modelo)
+  const limite = await deps.limitar(utilizador);
+  if (!limite.allowed) {
+    return erro("limite", "Demasiados pedidos. Tente novamente daqui a pouco.", cors, { "Retry-After": String(limite.retryAfterSeconds) });
+  }
+
+  // 5) créditos: só no primeiro pedido de cada pergunta (última mensagem do utilizador); continuações com resultados não cobram
+  const ultima = pedido.messages[pedido.messages.length - 1];
+  const cobra = ultima.role === "user";
+  if (cobra) {
+    const c = await deps.cobrar(pedido.org, CUSTO_CREDITOS);
+    if (c.blocked) return erro("sem_creditos", "A empresa não tem créditos de IA disponíveis.", cors);
+  }
+
+  // 6) modelo
+  const modelo = pedido.tier === "quick" ? deps.modelos.rapido : deps.modelos.principal;
+  const sistema = instrucaoSistema(pedido.sistema ? limparTexto(pedido.sistema) : undefined);
+  let resultado: Awaited<ReturnType<typeof gerar>>;
+  try {
+    resultado = await gerar(deps, modelo, (reais) => corpoGemini(pedido, sistema, { assinaturasReais: reais }));
+  } catch {
+    resultado = { ok: false };
+  }
+
+  const metricas = {
+    fn: "controlo-gestao-ai",
+    utilizador,
+    org: pedido.org,
+    n_mensagens: pedido.messages.length,
+    n_ferramentas: pedido.tools.length,
+    cobrou: cobra,
+    ms: Date.now() - inicio,
+  };
+
+  if (!resultado.ok) {
+    if (cobra) await deps.reembolsar(pedido.org, CUSTO_CREDITOS);
+    deps.registar?.({ ...metricas, modelo, estado_modelo: resultado.status ?? "falha", resultado: "erro" });
+    return erro("modelo_indisponivel", "O analista está indisponível neste momento. Tente novamente.", cors);
+  }
+
+  deps.registar?.({
+    ...metricas,
+    modelo: resultado.modelo,
+    tokens_entrada: resultado.uso.entrada ?? null,
+    tokens_saida: resultado.uso.saida ?? null,
+    resultado: resultado.resposta.tipo,
+  });
+  return json(resultado.resposta, 200, cors);
+}

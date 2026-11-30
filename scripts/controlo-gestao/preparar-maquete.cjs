@@ -31,7 +31,7 @@ const i1 = tpl.indexOf("<style>"), i2 = tpl.indexOf("</style>");
 const j1 = tpl.indexOf("<script>"), j2 = tpl.lastIndexOf("</script>");
 if (i1 < 0 || i2 < 0 || j1 < 0 || j2 < 0 || !(i2 < j1)) throw new Error("estrutura do template inesperada");
 const css = tpl.slice(i1 + 7, i2);
-const markup = tpl.slice(i2 + 8, j1).trim();
+let markup = tpl.slice(i2 + 8, j1).trim();
 let js = tpl.slice(j1 + 8, j2);
 
 /* ------------------------------------------------------------- CSS dentro de .cg-root */
@@ -80,8 +80,23 @@ const TROCAS = [
   // nome da organização: o da empresa aberta
   [/faturas da Mudelar com/g, "faturas da ${esc(D.meta.org)} com", 2],
   ["o processamento salarial da Mudelar está vazio", "o processamento salarial da ${esc(D.meta.org)} está vazio", 1],
-  // o Analista (IA) chega na fase 2, com o Gemini
-  ["Analista de Gestão (IA): só com a maquete aberta no claude.ai. O ⌘K continua a responder.", "Analista de Gestão (IA): chega na fase 2. O ⌘K continua a responder.", 1],
+  // o Analista (IA) na app: Gemini, pela Edge Function controlo-gestao-ai (analista/motorApp.ts passa-o em opts.claude)
+  ["Analista de Gestão (IA): só com a maquete aberta no claude.ai. O ⌘K continua a responder.", "Analista de Gestão (IA, Gemini): indisponível neste momento. O ⌘K continua a responder.", 1],
+  ["const C = window.claude;", "const C = opts.claude || window.claude;", 1],
+  // os erros do motor da app já vêm com a mensagem em pt-PT (as da maquete falam do Claude); o detalhe técnico é o do servidor
+  ['const msg = { cancelled: "Parado.",', 'const msg = (e && e.analistaApp && e.message) || { cancelled: "Parado.",', 1],
+  ['String(code) + ": " + String(e.message).slice(0, 600)', 'String(code) + ": " + String(e.detalhe || e.message).slice(0, 600)', 1],
+  // o registo do motor da app só dura a sessão (nada no servidor): o «Aprendeu» di-lo
+  ['AN.dbOk = true; AN.dbNota = "";', 'AN.dbOk = true; AN.dbNota = (opts.claude && opts.claude.notaRegisto) || "";', 1],
+  // as ações continuam simuladas nesta fase (as reais vêm no lote seguinte)
+  ["simulada na maquete. Na app, ${naApp}, através da Olyvia.`", "simulada: ainda não muda nada na app (na versão real, ${naApp}).`", 1],
+  ["Nada foi feito. Confirma para registar.", "Nada foi feito. Confirma para registar (simulada: ainda não muda nada na app).", 1],
+  ["Ações feitas (simuladas na maquete)", "Ações feitas (simuladas: ainda não mudam nada na app)", 1],
+  ["Na app, cada ação confirmada seria feita através da Olyvia (tarefa, aviso, lembrete, revisão de margem ou reunião). Aqui só fica registada, na tua área privada.",
+    "Nesta fase as ações são simuladas: ainda não mudam nada na app. Quando forem reais, cada ação confirmada será feita através da Olyvia (tarefa, aviso, lembrete, revisão de margem ou reunião). Por agora só fica registada, nesta sessão.", 1],
+  // PPTX: a CSP da app não deixa carregar o pptxgenjs do jsDelivr; a página passa opts.pptx() (import dinâmico do pacote)
+  ["if (window.PptxGenJS) return Promise.resolve(window.PptxGenJS); if (anPptxP) return anPptxP;",
+    'if (anPptxP) return anPptxP; if (opts.pptx) return (anPptxP = Promise.resolve().then(() => opts.pptx()).then(PG => { if (typeof PG !== "function") throw new Error("biblioteca vazia"); return PG; }).catch(e => { anPptxP = null; throw e; })); if (window.PptxGenJS) return Promise.resolve(window.PptxGenJS);', 1],
   // ligação de cada gaveta ao ecrã do módulo na app (negócio, obra, pessoa do RH)
   ['+ r.s; $("#dB").innerHTML = r.h; $("#dB").scrollTop = 0; gxCentrar($("#dB"));', '+ r.s + __linkApp(type, id); $("#dB").innerHTML = r.h; $("#dB").scrollTop = 0; gxCentrar($("#dB"));', 1],
   // os problemas descritos nas Ligações são os da auditoria de 27/11 (a linhagem da app não traz números desse dia)
@@ -105,16 +120,27 @@ for (const [de, para, n] of TROCAS) {
 }
 if (/window\.claude/.test(js) === false) throw new Error("esperava o arranque do Analista (window.claude)");
 
+/* ------------------------------------------------------------- markup: trocas exatas (mesmas regras) */
+const TROCAS_MARKUP = [
+  // nota do painel do Analista: na app responde o Gemini; as ações ainda são simuladas
+  ["<span>Na app, este agente usa o Gemini. Aqui, na maquete, responde o Claude.</span>", "<span>Analista de Gestão (IA, Gemini). As ações propostas são simuladas: ainda não mudam nada na app.</span>", 1],
+];
+for (const [de, para, n] of TROCAS_MARKUP) {
+  const k = markup.split(de).length - 1;
+  if (k !== n) throw new Error(`troca no markup «${de}» encontrada ${k} vezes (esperado ${n})`);
+  markup = markup.split(de).join(para);
+}
+
 const out = `/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template ${sha.slice(0, 12)} — não editar à mão.
  * O código abaixo é o da maquete aprovada do Controlo de Gestão, sem alterações de lógica (ver TROCAS no script).
- * O Analista (window.claude) não existe na app: fica escondido até à fase 2. */
+ * O Analista usa opts.claude (analista/motorApp.ts: Gemini pela Edge Function controlo-gestao-ai); sem ele fica escondido. */
 /* eslint-disable */
 export const MARKUP = ${JSON.stringify(markup)};
 
 /**
  * @param {any} D dados montados por montarDados.ts
  * @param {HTMLElement} raiz elemento .cg-root já com MARKUP
- * @param {{ ir?: (rota: string) => void, semAnimacao?: boolean }} [opts]
+ * @param {{ ir?: (rota: string) => void, semAnimacao?: boolean, claude?: any, pptx?: () => Promise<any> }} [opts]
  * @returns {() => void} desliga a maquete (ouvintes, ciclos de animação)
  */
 export function arrancarMaquete(D, raiz, opts = {}) {
