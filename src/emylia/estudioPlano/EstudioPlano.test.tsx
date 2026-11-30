@@ -39,6 +39,22 @@ describe("Estúdio do plano (10/11)", () => {
     expect(within(acoes).getByRole("button", { name: /Adiar até estar livre/ })).toBeTruthy();
     expect(within(acoes).getByRole("button", { name: /Tirar do plano/ })).toBeTruthy();
   });
+  // 30/11 (Rúben: «a confirmação está lá em baixo de tudo; o scroll devia ser automático»)
+  it("«Tirar do plano» rola o painel até à confirmação e põe o foco nela", () => {
+    montar();
+    fireEvent.click(within(screen.getByRole("region", { name: "Alertas e sugestões" })).getByRole("button", { name: "Abrir" }));
+    const rolou: unknown[] = [];
+    const antes = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (o?: unknown) { rolou.push([this, o]); };
+    try {
+      fireEvent.click(within(screen.getByRole("region", { name: "O que pode fazer" })).getByRole("button", { name: /Tirar do plano/ }));
+      const conf = screen.getByRole("alertdialog", { name: /^Tirar .* do plano\?$/ });
+      expect(rolou).toHaveLength(1);
+      expect((rolou[0] as [Element])[0]).toBe(conf);
+      expect(document.activeElement).toBe(within(conf).getByRole("button", { name: "Cancelar" }));
+      expect(within(conf).getByRole("button", { name: "Tirar" })).toBeTruthy();
+    } finally { Element.prototype.scrollIntoView = antes; }
+  });
   it("Gantt: uma linha por tarefa, pelas fases; «A obra» abre os blocos da visita", () => {
     montar();
     fireEvent.click(screen.getByRole("button", { name: "Gantt" }));
@@ -104,5 +120,24 @@ describe("Estúdio do plano: quando os técnicos estão ocupados (11/11)", () =>
     let nome = "";
     montar(() => { const T = TECS[0]; nome = T.n; T.feriasDatas = ["2027-03-08", "2027-03-09"]; });
     expect(screen.getByRole("img", { name: new RegExp(`${nome} de férias`) })).toBeTruthy();
+  });
+});
+
+// 30/11 (Ricardo: «não consigo mudar o nome das tarefas»)
+describe("o nome da tarefa só nesta obra, no painel", () => {
+  it("o lápis muda o nome; o do serviço fica por baixo e repõe-se", () => {
+    montar();
+    fireEvent.click(within(screen.getByRole("region", { name: "Alertas e sugestões" })).getByRole("button", { name: "Abrir" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mudar o nome da tarefa nesta obra" }));
+    const campo = screen.getByRole("textbox", { name: "Nome da tarefa nesta obra" });
+    const servico = (campo as HTMLInputElement).value;
+    fireEvent.change(campo, { target: { value: "Canalização (wc e cozinha)" } });
+    fireEvent.blur(campo);
+    expect(screen.getByRole("heading", { name: /Canalização \(wc e cozinha\)/ })).toBeTruthy();
+    expect(screen.getByText(new RegExp(`Serviço do Catálogo: ${servico.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`))).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Repor o nome" }));
+    // (este arnês não redesenha sozinho: abrir o campo outra vez mostra o nome reposto)
+    fireEvent.click(screen.getByRole("button", { name: "Mudar o nome da tarefa nesta obra" }));
+    expect((screen.getByRole("textbox", { name: "Nome da tarefa nesta obra" }) as HTMLInputElement).value).toBe(servico);
   });
 });

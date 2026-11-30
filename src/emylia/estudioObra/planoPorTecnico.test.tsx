@@ -44,3 +44,37 @@ describe("a vista «Por técnico» do plano vivo", () => {
     expect(top + 24).toBeLessThan(parseFloat(area.style.height));
   });
 });
+
+// 30/11 (Rúben: «no Gantt termos o Rafa e depois dentro dele outros técnicos que estão alocados a ele»)
+describe("os técnicos de um responsável, por baixo dele", () => {
+  it("aparecem por baixo do responsável, com as microtarefas em que estão, e fecham-se", async () => {
+    const { TECS } = await import("../motor");
+    const { definirEquipasObra } = await import("../equipa/equipasObra");
+    const x = obraDeExemplo();
+    const p = x.d.obra.plano!, ti = p.tasks.findIndex((t) => !t.exec && t.tec), t = p.tasks[ti], rafa = t.tec!;
+    // na ficha dos técnicos do Estado (o Estúdio liga o registo vivo a ela)
+    (x.S.tecnicos ??= []).push({ ...(TECS.find((y) => y.id === rafa) as object), id: "t-aj1", n: "Ana Ajudante" } as never);
+    definirEquipasObra([{ id: "eq", nome: "Empresa", membros: [rafa, "t-aj1"], ativa: true, chefias: { [rafa]: ["t-aj1"] } }], "local");
+    try {
+      const A = acoes(x.S, () => {}, (fn) => fn());
+      const ctx = { S: x.S, A, run: (fn: () => void) => fn(), go: (fn: () => void) => () => fn(), q: "" } as unknown as Ctx;
+      render(<EstudioObra ctx={ctx} d={x.d} fechar={() => {}} />);
+      // depois de o Estúdio fixar as listas: a ajudante numa microtarefa da tarefa do responsável
+      const L = (p.tasks[ti].micro ??= [{ id: 0, n: "Partir", h: 2 }]);
+      L[0] = { ...L[0], h: L[0].h ?? 2, tecs: [rafa, "t-aj1"] };
+      fireEvent.click(screen.getByRole("button", { name: /Por técnico/ }));
+      const plano = screen.getByRole("region", { name: "O plano vivo" });
+      const blocos = within(plano).getAllByRole("group").filter((g) => g.hasAttribute("data-tec")).map((g) => g.getAttribute("data-tec"));
+      expect(blocos[blocos.indexOf(rafa) + 1]).toBe("t-aj1");
+      const dela = plano.querySelector('[data-tec="t-aj1"]') as HTMLElement;
+      expect(within(dela).getByText(/técnico de /)).toBeTruthy();
+      expect(within(dela).getByRole("button", { name: /Ana Ajudante em .*1 microtarefa/ })).toBeTruthy();
+      fireEvent.click(within(plano).getByRole("button", { name: /Esconder os 1 técnicos de/ }));
+      expect(plano.querySelector('[data-tec="t-aj1"]')).toBeNull();
+    } finally {
+      definirEquipasObra([], "local");
+      const k = TECS.findIndex((y) => y.id === "t-aj1");
+      if (k >= 0) TECS.splice(k, 1);
+    }
+  });
+});

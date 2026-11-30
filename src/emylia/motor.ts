@@ -40,7 +40,7 @@ import { pedirPainelObra } from "./estudioObra/painelPedido";
 import { avisarTecnico, criarTarefa, criarTarefaInterna, juntarTarefa, materiaisDaTarefa, materiaisDoServico, moverTarefa, tirarTarefa, type NovaTarefa, type NovaTarefaInterna } from "./tarefasValidador";
 import { moverNaOrdem } from "./ordemPlano";
 import { registoDoPlano, resumoDiferencas, retratoTarefas, type RegistoPlano, type TarefaRetrato } from "./planoAntesDepois";
-import { ajustePorFazer, horasDaEmpresa, horasDasMicro, listaMicro, mexeNasHoras, microtarefasDe, mudarMicro, nomesFeitos, porFixar, ritmoDaTarefa, tarefaPelasMicro, type Micro, type MudancaMicro } from "./microtarefas";
+import { ajustePorFazer, horasDaEmpresa, horasDasMicro, listaComEspera, listaMicro, mexeNasHoras, pesoDaLista, microtarefasDe, mudarMicro, nomesFeitos, porFixar, ritmoDaTarefa, tarefaPelasMicro, type Micro, type MudancaMicro } from "./microtarefas";
 import { ajusteReal, anularAjustesDaTarefa, ecDaAdenda, encomendarAjustes, porEncomendarDe, receberDeTeste } from "./encomendasAjuste";
 import { anularEcNoInventario, emitirNoInventario, idEcNegocio, pedidoDoNegocio, refNegocio, resumoEcNegocio, textoResumoEc } from "./inventario/ponteNegocios";
 import { CHAVE_CONTACTO_CONCLUIDO, CODIGO_GRAVAR_NEGOCIO, SEM_PERM, comPermissoesReais, contactoConcluido, passoDe, pelaPermissao, podeNeg, soAteAoContacto, temCodigoReal, type PermNeg } from "./permissoes";
@@ -360,6 +360,8 @@ export const MOTIVOS_DA_VISITA: readonly string[] = ["Outros materiais", "Juntar
 /** O número da proposta que está em cima da mesa (1 se nunca se refez). */
 export const versaoAtual = (o: Orcamento) => (o.versoes?.length ?? 0) + 1;
 export interface Tarefa { nome: string; svcs: SvcId[]; dia: number; dur: number; sk: string; h: number; tec: string | null; /** a fase da obra (planos do orçamento) */ fase?: number;
+  /** 30/11 (Ricardo: «não consigo mudar o nome das tarefas»; Rúben: «ter o serviço base e depois mudar o nome por obra»): o nome desta
+   *  tarefa só nesta obra. `nome` continua o do serviço do Catálogo (as contas, as microtarefas e os materiais lêem-se por ele). */ nomeObra?: string;
   /** 22/10: o ofício pelo id do perfil do Catálogo (o técnico escolhe-se pelo perfil; sem técnicos do perfil, tec fica null: por atribuir) */ perfilId?: string;
   /** 15/10: uma nota das Operações para a equipa (ex.: "levar o andaime") */ nota?: string;
   /** 15/10: o que o técnico registou (horas, fotografias) e a validação do supervisor (obraOps.ts) */ exec?: ExecTarefa;
@@ -4733,13 +4735,26 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       log(d, `Plano: ${t.nome} passou para o ${(t.ordem ?? 0) + 1}.º lugar da fase ${t.fase ?? 1}`);
       return true;
     },
+    /** 30/11 (Ricardo: «não consigo mudar o nome das tarefas»): o nome da tarefa só nesta obra; vazio (ou igual ao do serviço) volta ao
+     *  nome do serviço do Catálogo. O serviço e o orçamento não mudam. */
+    renomearTarefa(id: number, ti: number, nome: string): boolean {
+      if (!exigePerm("obra.planear")) return false;
+      const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
+      if (!p || !t || p.estado === "concluída") return false;
+      const n = nome.replace(/\s+/g, " ").trim().slice(0, 120), novo = n && n !== t.nome ? n : undefined;
+      if (novo === t.nomeObra) return false;
+      const antes = t.nomeObra ?? t.nome;
+      if (novo) t.nomeObra = novo; else delete t.nomeObra;
+      log(d, novo ? `Plano: «${antes}» passa a chamar-se «${novo}» nesta obra` : `Plano: «${antes}» volta ao nome do serviço, «${t.nome}»`);
+      return true;
+    },
     /** 24/11: o gestor muda as microtarefas de uma tarefa só nesta obra (microtarefas.ts); a ficha do Catálogo não muda. */
     microtarefas(id: number, ti: number, m: MudancaMicro): boolean {
       if (!exigePerm("obra.planear")) return false;
       const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
       if (!p || !t || p.estado === "concluída" || t.exec?.estado === "validada") return false;
       const L0 = listaMicro(t, S, p), ritmo = ritmoDaTarefa(t, L0);
-      const pesoDe = (L: readonly Micro[]) => `${r2(L.reduce((x, y) => x + (y.h ?? 0), 0))}|${L.reduce((x, y) => Math.max(x, y.dias ?? 0), 0)}`;
+      const pesoDe = pesoDaLista; // 30/11: conta também quem faz cada microtarefa (o tempo que demora)
       const peso0 = pesoDe(L0);
       const texto = mudarMicro(t, m, S, p);
       if (!texto) return false;
@@ -4766,6 +4781,33 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
           if (!A.planoMudou(d)) avisar({ msg: "A tarefa seguiu as microtarefas", sub: `${quanto} · a obra acaba a ${rotuloDia(p, fim)}`, kind: "ok" });
         }
       }
+      return true;
+    },
+    /** 30/11 (Rúben: «quando há dias de espera, identificar no Gantt e permitir clicar para retirar ou aumentar, e isso muda dinamicamente
+     *  todo o plano»): a espera (secagem, cura) de uma tarefa passa a `dias` (0 tira-a), só nesta obra. A tarefa fica com os dias de
+     *  trabalho que tinha mais a espera nova; as tarefas seguintes andam o mesmo (para trás ou para a frente). As horas não mudam. */
+    esperaDaTarefa(id: number, ti: number, dias: number): boolean {
+      if (!exigePerm("obra.planear")) return false;
+      const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
+      if (!p || !t || p.estado === "concluída" || t.exec?.estado === "validada" || t.exec?.estado === "feita") return false;
+      const L0 = listaMicro(t, S, p), e0 = L0.reduce((a, m) => Math.max(a, m.dias ?? 0), 0);
+      const N = Math.max(0, Math.min(30, Math.round(Number.isFinite(dias) ? dias : 0)));
+      if (!e0 || N === e0) return false;
+      const min = p.estado === "em curso" && t.exec ? duracaoMinima(p, ti) : 1;
+      const dur = Math.max(min, Math.max(1, t.dur - e0) + N);
+      const antes = { dur: t.dur }, h0 = t.h, sitio = p.tasks.map((x) => ({ dia: x.dia, dur: x.dur }));
+      guardarBase(p);
+      t.micro = listaComEspera(L0, N);
+      t.microMao = true;
+      if (dur !== t.dur) mudarDuracao(p, ti, dur);
+      t.h = h0; // a espera não é trabalho
+      protegerComecadas(p, sitio, ti);
+      const fim = Math.max(...p.tasks.map((x) => x.dia + x.dur)) - 1;
+      const f = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
+      const quanto = N ? `espera de ${f(e0)} para ${f(N)}` : `espera de ${f(e0)} tirada`;
+      log(d, `Plano: ${t.nome} · ${quanto}${antes.dur !== t.dur ? ` (${f(antes.dur)} → ${f(t.dur)})` : ""} · a obra acaba a ${rotuloDia(p, fim)}`);
+      if (antes.dur !== t.dur) avisarTecnico(p, ti, `${t.nome} mudou: ${f(t.dur)} a partir de ${rotuloDia(p, t.dia)}`, agora());
+      if (!A.planoMudou(d)) avisar({ msg: N ? "Espera mudada" : "Espera tirada", sub: `${t.nome} · ${f(t.dur)} · a obra acaba a ${rotuloDia(p, fim)}`, kind: "ok" });
       return true;
     },
     /** 24/11: ao abrir o Estúdio da obra, as tarefas sem lista própria ficam com a do Catálogo (a mesma que se mostra): assim o técnico,

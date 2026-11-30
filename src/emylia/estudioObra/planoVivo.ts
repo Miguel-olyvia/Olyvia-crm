@@ -245,6 +245,9 @@ export function nomeCurtoTarefa(nome: string): string {
   return n.charAt(0).toLocaleUpperCase("pt-PT") + n.slice(1);
 }
 
+/** 30/11: o nome de uma tarefa para o técnico e as listas: o que o gestor lhe deu nesta obra; sem ele, o nome curto do serviço. */
+export const nomeDaTarefa = (t: Pick<Tarefa, "nome" | "nomeObra">): string => t.nomeObra || nomeCurtoTarefa(t.nome);
+
 /** 25/11 (revisão do Estúdio da obra, 1048: casa de banho e cozinha): a divisão de uma tarefa dos modelos de obra («MO Modelo Remodelação
  *  Completa - Cozinha · eletricidade» → «Cozinha»); null nas outras. */
 export function divisaoDaTarefa(nome: string): string | null {
@@ -253,7 +256,9 @@ export function divisaoDaTarefa(nome: string): string | null {
 }
 /** O nome curto com a divisão quando o plano tem mais do que uma (as duas «Demolição e remoção» da 1048 eram iguais no ecrã):
  *  «Demolição e remoção · cozinha». Com uma divisão só, fica o nome curto. */
-export function nomeNoPlano(p: Pick<Plano, "tasks">, t: Pick<Tarefa, "nome">): string {
+export function nomeNoPlano(p: Pick<Plano, "tasks">, t: Pick<Tarefa, "nome" | "nomeObra">): string {
+  // 30/11: o nome que o gestor deu à tarefa nesta obra vale como está
+  if (t.nomeObra) return t.nomeObra;
   const c = nomeCurtoTarefa(t.nome), d = divisaoDaTarefa(t.nome);
   if (!d) return c;
   const divs = new Set<string>();
@@ -347,7 +352,17 @@ export function comLigacao(p: Plano, para: number, de: number, ligar: boolean): 
   const c = copia(p), t = c.tasks[para];
   const deps = new Set(t.deps ?? []), sem = new Set(t.semDeps ?? []);
   if (ligar) { deps.add(de); sem.delete(de); }
-  else { deps.delete(de); if (implicitas(c.tasks, para).includes(de)) sem.add(de); }
+  else {
+    deps.delete(de);
+    // 30/11 (Rúben: «dizemos que já não tem dependências, mas visualmente no Gantt fica na mesma ligado»): das ligações pelas datas só se
+    // desenha a direta (a que acaba mais tarde); ao tirá-la, a anterior passava a ser a direta e aparecia outra seta no lugar dela. Tirar
+    // uma ligação pelas datas tira também as que ficavam por trás dela (as que acabam até ao fim dessa), a não ser as postas à mão.
+    const imp = implicitas(c.tasks, para);
+    if (imp.includes(de)) {
+      const fim = c.tasks[de].dia + c.tasks[de].dur;
+      for (const j of imp) if (j === de || (c.tasks[j].dia + c.tasks[j].dur <= fim && !deps.has(j))) sem.add(j);
+    }
+  }
   t.deps = [...deps].sort((a, b) => a - b); t.semDeps = [...sem].sort((a, b) => a - b);
   if (!t.deps.length) delete t.deps;
   if (!t.semDeps.length) delete t.semDeps;

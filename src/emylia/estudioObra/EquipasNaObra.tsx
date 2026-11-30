@@ -5,7 +5,7 @@
 // (A.associarEquipa, um só «anular»); criar e editar equipas aqui mesmo; e «Nova pessoa (subcontratado)» abre a ficha do RH, que cria a
 // pessoa e, com «Criar e enviar convite», a conta dela.
 import { lazy, Suspense, useMemo, useState } from "react";
-import { Check, Pencil, Plus, UserPlus, Users, X } from "lucide-react";
+import { Check, CornerDownRight, Pencil, Plus, UserPlus, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
@@ -13,7 +13,7 @@ import { TECS, propostaDeEquipa, type Negocio } from "../motor";
 import { podeNeg } from "../permissoes";
 import { orgDoModoReal } from "../acessosPortal";
 import { ocupacaoDosTecnicos } from "../preparacaoObra";
-import { equipaDe, guardarEquipasObra, lerEquipasObra, useEquipasObra, type EquipaObra } from "../equipa/equipasObra";
+import { arvoreDaEquipa, equipaDe, guardarEquipasObra, lerEquipasObra, porNaChefia, useEquipasObra, type EquipaObra } from "../equipa/equipasObra";
 import { usarTecnicos, type FichaTecnico, funcaoNaObra } from "../equipa/tecnicos";
 import { dataDoDia, estadoVivo, nomeNoPlano } from "./planoVivo";
 import { isoDia } from "../planoObra";
@@ -35,7 +35,17 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
   const equipas = useEquipasObra();
   const ativas = equipas.filter((e) => e.ativa && e.membros.length);
   const [editar, setEditar] = useState<EquipaObra | "nova" | null>(null);
-  const [novaPessoa, setNovaPessoa] = useState(false);
+  // 30/11: a criação rápida também se abre de dentro de um responsável («técnico do Rafael»): a empresa e o responsável já vêm postos
+  const [novaPessoa, setNovaPessoa] = useState<boolean | { empresa: string; chefe: string }>(false);
+  // 30/11 (Rúben: «criar dentro do Rafael outros membros da sua equipa»): o responsável cujos técnicos se estão a escolher
+  const [aChefia, setAChefia] = useState<{ equipa: string; chefe: string } | null>(null);
+  const [erroChefia, setErroChefia] = useState<string | null>(null);
+  const gravarChefia = async (e: EquipaObra, tec: string, chefe: string | null) => {
+    setErroChefia(null);
+    const org = orgDoModoReal();
+    const erro = await guardarEquipasObra(org ? supabase : null, org, lerEquipasObra().map((x) => (x.id === e.id ? porNaChefia(x, tec, chefe) : x)));
+    if (erro) setErroChefia(erro);
+  };
   // 29/11 (Rúben: «poder editar novamente os técnicos (a ficha de skills)»): o técnico tocado numa equipa
   const [editarTec, setEditarTec] = useState<string | null>(null);
   // 28/11: a pessoa da criação rápida entra logo na lista dos técnicos (sem recarregar); a próxima leitura do Catálogo já a traz do RH
@@ -59,6 +69,14 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
   const ocup = useMemo(() => ocupacaoDosTecnicos(S, d.id), [S, d.id, S.deals]); // eslint-disable-line react-hooks/exhaustive-deps
   const ocupados = (id: string) => diasObra.filter((iso) => ocup.get(id)?.has(iso) || TECS.find((x) => x.id === id)?.feriasDatas?.includes(iso)).length;
   const tarefasDe = (e: EquipaObra) => p.tasks.filter((t) => t.tec && e.membros.includes(t.tec) && estadoVivo(t, p) !== "validada").length;
+  /** Um membro: o nome e a função; quem planeia toca para editar as funções. */
+  const chipMembro = (m: string) => planeia ? (
+    <button type="button" onClick={() => setEditarTec(m)} aria-label={`Editar as funções de ${nomeDe(m)}`}
+      className="group inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs hover:border-primary/50 hover:bg-primary/[0.04]">
+      {nomeDe(m)} <span className="text-muted-foreground">· {rotuloDe(m) || "sem ofício"}</span>
+      <Pencil className="h-3 w-3 text-muted-foreground opacity-60 group-hover:opacity-100" aria-hidden="true" />
+    </button>
+  ) : <span className="inline-flex rounded-full border border-border px-2.5 py-1 text-xs">{nomeDe(m)} <span className="text-muted-foreground">· {rotuloDe(m) || "sem ofício"}</span></span>;
 
   return (
     <section aria-label="As equipas" className="space-y-3 rounded-2xl border border-border bg-card p-4">
@@ -118,18 +136,61 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
                   </div>
                   {planeia && <Button type="button" size="sm" variant="ghost" className="min-h-9 rounded-full" aria-label={`Editar a ${e.nome}`} onClick={() => setEditar(e)}><Pencil className="h-4 w-4" aria-hidden="true" /></Button>}
                 </div>
-                <ul className="mt-2 flex flex-wrap gap-1.5">
-                  {e.membros.map((m) => (
-                    <li key={m}>
-                      {planeia ? (
-                        <button type="button" onClick={() => setEditarTec(m)} aria-label={`Editar as funções de ${nomeDe(m)}`}
-                          className="group inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs hover:border-primary/50 hover:bg-primary/[0.04]">
-                          {nomeDe(m)} <span className="text-muted-foreground">· {rotuloDe(m) || "sem ofício"}</span>
-                          <Pencil className="h-3 w-3 text-muted-foreground opacity-60 group-hover:opacity-100" aria-hidden="true" />
-                        </button>
-                      ) : <span className="inline-flex rounded-full border border-border px-2.5 py-1 text-xs">{nomeDe(m)} <span className="text-muted-foreground">· {rotuloDe(m) || "sem ofício"}</span></span>}
-                    </li>
-                  ))}
+                {/* 30/11 (Rúben: «a empresa, lá dentro a equipa, lá dentro o Rafael, e dentro do Rafael os técnicos dele»): os membros pela
+                    hierarquia: cada responsável com os técnicos que lhe estão alocados por baixo */}
+                <ul className="mt-2 space-y-1.5" aria-label={`Quem está na ${e.nome}`}>
+                  {arvoreDaEquipa(e).map(({ id: m, tecnicos }) => {
+                    const aberto = aChefia?.equipa === e.id && aChefia.chefe === m;
+                    // quem pode passar para baixo deste: os outros de cima que não têm técnicos deles
+                    const livres = arvoreDaEquipa(e).filter((x) => x.id !== m && !x.tecnicos.length).map((x) => x.id);
+                    return (
+                      <li key={m}>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {chipMembro(m)}
+                          {planeia && (
+                            <button type="button" aria-expanded={aberto} onClick={() => { setErroChefia(null); setAChefia(aberto ? null : { equipa: e.id, chefe: m }); }}
+                              aria-label={`Técnicos de ${nomeDe(m)}${tecnicos.length ? ` (${tecnicos.length})` : ""}: juntar ou tirar`} title={`Os técnicos de ${nomeDe(m).split(" ")[0]}`}
+                              className={cn("inline-flex min-h-8 items-center gap-1 rounded-full px-2 text-xs font-medium text-primary hover:bg-primary/10", aberto && "bg-primary/10")}>
+                              <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />{tecnicos.length ? "Técnicos" : "Técnicos dele"}
+                            </button>
+                          )}
+                        </div>
+                        {tecnicos.length > 0 && (
+                          <ul className="ml-3 mt-1 flex flex-wrap items-center gap-1.5 border-l-2 border-primary/20 pl-2.5" aria-label={`Técnicos de ${nomeDe(m)}`}>
+                            <li aria-hidden="true" className="text-muted-foreground"><CornerDownRight className="h-3.5 w-3.5" /></li>
+                            {tecnicos.map((x) => (
+                              <li key={x} className="inline-flex items-center">
+                                {chipMembro(x)}
+                                {planeia && aberto && (
+                                  <button type="button" aria-label={`Tirar ${nomeDe(x)} dos técnicos de ${nomeDe(m)}`} onClick={() => void gravarChefia(e, x, null)}
+                                    className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-destructive"><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        {planeia && aberto && (
+                          <div className="ml-3 mt-1.5 space-y-2 rounded-xl border border-primary/30 bg-primary/[0.03] p-2.5">
+                            <p className="text-xs text-muted-foreground">Os técnicos de {nomeDe(m).split(" ")[0]} aparecem por baixo dele no plano «Por técnico» e podem ficar com as microtarefas das tarefas dele.</p>
+                            {livres.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-xs font-medium">Da equipa:</span>
+                                {livres.map((x) => (
+                                  <button key={x} type="button" onClick={() => void gravarChefia(e, x, m)} aria-label={`Pôr ${nomeDe(x)} nos técnicos de ${nomeDe(m)}`}
+                                    className="inline-flex min-h-8 items-center gap-1 rounded-full border border-dashed border-border px-2.5 text-xs hover:border-primary hover:text-primary"><Plus className="h-3 w-3" aria-hidden="true" />{nomeDe(x)}</button>
+                                ))}
+                              </div>
+                            )}
+                            <div className="flex flex-wrap gap-2">
+                              <Button type="button" size="sm" variant="outline" className="min-h-9 rounded-full" onClick={() => setNovaPessoa({ empresa: e.id, chefe: m })}><UserPlus className="mr-1.5 h-4 w-4" aria-hidden="true" />Criar técnico de {nomeDe(m).split(" ")[0]}</Button>
+                              <Button type="button" size="sm" variant="ghost" className="min-h-9 rounded-full" onClick={() => setAChefia(null)}>Feito</Button>
+                            </div>
+                            {erroChefia && <p role="alert" className="text-xs font-medium text-destructive">{erroChefia}</p>}
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
                 {planeia && p.estado !== "concluída" && (
                   <div className="mt-2 flex flex-wrap gap-2">
@@ -150,7 +211,8 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
       )}
       {novaPessoa && (
         <Suspense fallback={null}>
-          <NovaPessoaRh aberto={novaPessoa} fechar={() => setNovaPessoa(false)} oficios={oficiosDoCatalogo} aoCriarTecnico={juntarTecnico}
+          <NovaPessoaRh aberto fechar={() => setNovaPessoa(false)} oficios={oficiosDoCatalogo} aoCriarTecnico={juntarTecnico}
+            dentroDe={typeof novaPessoa === "object" ? { ...novaPessoa, nome: nomeDe(novaPessoa.chefe) } : undefined}
             aoCriarOficio={(o) => { if (S.custos && !S.custos.perfis.some((x) => x.id === o.id)) S.custos.perfis.push({ id: o.id, n: o.n, salario: null }); }} />
         </Suspense>
       )}
@@ -232,7 +294,7 @@ function EditarEquipa({ equipa, fechar }: { equipa: EquipaObra | null; fechar: (
   const gravar = async (desativar = false) => {
     setAGravar(true); setErro(null);
     const org = orgDoModoReal();
-    const esta: EquipaObra = { id: equipa?.id ?? `eq-${Date.now().toString(36)}`, nome: nome.trim(), membros, ativa: !desativar };
+    const esta: EquipaObra = { id: equipa?.id ?? `eq-${Date.now().toString(36)}`, nome: nome.trim(), membros, ativa: !desativar, ...(equipa?.chefias ? { chefias: equipa.chefias } : {}) };
     const L = equipa ? lerEquipasObra().map((e) => (e.id === equipa.id ? esta : e)) : [...lerEquipasObra(), esta];
     const e = await guardarEquipasObra(org ? supabase : null, org, L);
     setAGravar(false);

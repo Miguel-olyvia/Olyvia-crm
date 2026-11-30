@@ -18,7 +18,7 @@ import { usePainelUrl } from "../usarParamUrl";
 import { AnimatePresence, motion } from "framer-motion";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import {
+import { Pencil,
   AlertTriangle, ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, CalendarRange, Check, ChevronLeft, ChevronRight, Equal, FolderOpen,
   Lightbulb, Minus, Package, Plus, RotateCcw, Ruler, Sparkles, Trash2, TrendingDown, TrendingUp, Users, X, ZoomIn, ZoomOut,
 } from "lucide-react";
@@ -817,6 +817,18 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
   const p = d.obra.plano!, t = p.tasks[ti];
   const [nota, setNota] = useState(t.nota ?? "");
   const [tirar, setTirar] = useState(false);
+  const [aNome, setANome] = useState<string | null>(null);
+  const gravarNome = () => { if (aNome != null) { const n = aNome; setANome(null); fazer(() => { A.renomearTarefa(d.id, ti, n); }); } };
+  // 30/11 (Rúben: «a confirmação está lá em baixo de tudo; o scroll devia ser automático»): ao pedir para tirar, o painel rola até à
+  // confirmação (no fim do painel) e o foco vai para ela
+  const confirmarTirar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!tirar) return;
+    const el = confirmarTirar.current;
+    el?.scrollIntoView?.({ block: "center", behavior: reduzir ? "auto" : "smooth" });
+    // o foco fica no «Cancelar» (um Enter a mais não tira a tarefa)
+    [...(el?.querySelectorAll<HTMLElement>("button") ?? [])].pop()?.focus({ preventScroll: true });
+  }, [tirar]); // eslint-disable-line react-hooks/exhaustive-deps
   const mats = materiaisDaTarefa(t, S.svc);
   const outras = p.tasks.filter((_, i) => i !== ti);
   const quem = TECS.map((x) => ({ x, doOficio: tecnicosDoOficio(t).some((y) => y.id === x.id), m: motivoOcupado(x.id, t, p, ocup, outras) }))
@@ -841,7 +853,27 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: cor }} />Fase {t.fase ?? 1} · {FASES_OBRA[(t.fase ?? 1) - 1]?.curto}</p>
-            <h2 className="text-lg font-semibold leading-snug">{t.nome}</h2>
+            {/* 30/11 (Ricardo: «não consigo mudar o nome das tarefas»): o nome muda-se só nesta obra; o serviço do Catálogo fica */}
+            {aNome != null ? (
+              <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); gravarNome(); }}>
+                <input autoFocus value={aNome} maxLength={120} aria-label="Nome da tarefa nesta obra" onChange={(e) => setANome(e.target.value)} onBlur={gravarNome}
+                  onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setANome(null); } }}
+                  className="h-10 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-base font-semibold" />
+              </form>
+            ) : (
+              <h2 className="flex items-start gap-1 text-lg font-semibold leading-snug">
+                <span className="min-w-0">{t.nomeObra ?? t.nome}</span>
+                {podeAgir && p.estado !== "concluída" && (
+                  <button type="button" aria-label="Mudar o nome da tarefa nesta obra" title="Mudar o nome só nesta obra" onClick={() => setANome(t.nomeObra ?? t.nome)}
+                    className="-mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"><Pencil className="h-3.5 w-3.5" aria-hidden="true" /></button>
+                )}
+              </h2>
+            )}
+            {t.nomeObra && aNome == null && (
+              <p className="text-xs text-muted-foreground">Serviço do Catálogo: {t.nome}
+                {podeAgir && p.estado !== "concluída" && <> · <button type="button" className="font-medium text-primary underline-offset-2 hover:underline" onClick={() => fazer(() => { A.renomearTarefa(d.id, ti, ""); })}>Repor o nome</button></>}
+              </p>
+            )}
             <p className="text-sm tabular-nums text-muted-foreground">{dataCurta(dias[t.dia])}{t.dur > 1 ? ` a ${dataCurta(dias[t.dia + t.dur - 1])}` : ""} · {nfmt(t.h)} h</p>
           </div>
           <Button type="button" variant="ghost" className="min-h-10" aria-label="Fechar a tarefa" onClick={fechar}><X className="h-4 w-4" /></Button>
@@ -938,7 +970,7 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
 
         <AnimatePresence>
           {tirar && (
-            <motion.div initial={reduzir ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+            <motion.div ref={confirmarTirar} role="alertdialog" aria-label={`Tirar ${t.nome} do plano?`} initial={reduzir ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
               className="flex flex-wrap items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm">
               <span className="min-w-0 flex-1">Tirar «{t.nome}» do plano? O técnico é avisado e fica no histórico.{!t.nova && " É do contrato: o valor do contrato não muda."}</span>
               <Button type="button" variant="destructive" className="min-h-10" onClick={() => { fazer(() => A.tirarTarefaPlano(d.id, ti)); fechar(); }}>Tirar</Button>

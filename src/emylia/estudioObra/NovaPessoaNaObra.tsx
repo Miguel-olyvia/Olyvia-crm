@@ -45,8 +45,11 @@ export function cargoParaRapida(cargos: readonly { id: string; nome: string; act
   return [...tecnicos].sort((a, b) => n(a.id) - n(b.id) || a.nome.localeCompare(b.nome, "pt"))[0];
 }
 
-export default function NovaPessoaNaObra({ aberto, fechar, oficios = [], aoCriarTecnico, aoCriarOficio }: {
+export default function NovaPessoaNaObra({ aberto, fechar, oficios = [], aoCriarTecnico, aoCriarOficio, dentroDe }: {
   aberto: boolean; fechar: () => void;
+  /** 30/11 (Rúben: «criar dentro do Rafael outros membros da sua equipa»): os técnicos criados entram na empresa (a equipa) e ficam por
+   *  baixo deste responsável; abre logo na criação rápida. */
+  dentroDe?: { empresa: string; chefe: string; nome: string };
   /** Os ofícios do Catálogo (S.custos.perfis), para a criação rápida. */
   oficios?: readonly OficioEscolha[];
   /** O técnico novo, para entrar logo nas equipas desta página. */
@@ -54,7 +57,7 @@ export default function NovaPessoaNaObra({ aberto, fechar, oficios = [], aoCriar
   /** A função nova (criada no Catálogo), para entrar logo na lista dos ofícios desta página. */
   aoCriarOficio?: (o: OficioEscolha) => void;
 }) {
-  const [modo, setModo] = useState<"escolher" | "rapida" | "completa">("escolher");
+  const [modo, setModo] = useState<"escolher" | "rapida" | "completa">(dentroDe ? "rapida" : "escolher");
   const { pessoas, criarPessoa } = usePessoas();
   const colegas = useMemo(() => pessoas.map((p) => ({ id: p.id, nome_completo: p.nome_completo })), [pessoas]);
   if (modo === "completa") {
@@ -91,7 +94,7 @@ export default function NovaPessoaNaObra({ aberto, fechar, oficios = [], aoCriar
             </div>
           </>
         ) : (
-          <CriacaoRapida oficios={oficios} voltar={(feito) => (feito ? fechar() : setModo("escolher"))} criarPessoa={criarPessoa}
+          <CriacaoRapida oficios={oficios} voltar={(feito) => (feito || dentroDe ? fechar() : setModo("escolher"))} criarPessoa={criarPessoa} dentroDe={dentroDe}
             criado={(t) => aoCriarTecnico?.(t)} aoCriarOficio={aoCriarOficio} />
         )}
       </DialogContent>
@@ -131,8 +134,9 @@ const iniciais = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((p) => p.c
 // uma das que já existem ou «Criar empresa…»; os técnicos dela, cada um com o nome e o que faz, entram no RH e na equipa da empresa.
 // 28/11 (Rúben: «permitir pesquisar funções, selecionar várias e criar mais funções, e mete mais bonito»): as funções de cada técnico com
 // pesquisa, as escolhidas à vista (tiram-se com um toque) e «Criar função "…"» quando a pesquisa não acha nenhuma (fica no Catálogo).
-function CriacaoRapida({ oficios, voltar, criarPessoa, criado, aoCriarOficio }: {
+function CriacaoRapida({ oficios, voltar, criarPessoa, criado, aoCriarOficio, dentroDe }: {
   oficios: readonly OficioEscolha[]; voltar: (feito: boolean) => void;
+  dentroDe?: { empresa: string; chefe: string; nome: string };
   criarPessoa: ReturnType<typeof usePessoas>["criarPessoa"];
   criado: (t: FichaTecnico) => void;
   aoCriarOficio?: (o: OficioEscolha) => void;
@@ -141,7 +145,7 @@ function CriacaoRapida({ oficios, voltar, criarPessoa, criado, aoCriarOficio }: 
   const { cargos, oficios: oficiosDosCargos, isLoading } = useCargos();
   const cargo = useMemo(() => cargoParaRapida(cargos, oficiosDosCargos), [cargos, oficiosDosCargos]);
   const equipas = useEquipasObra();
-  const [empresaId, setEmpresaId] = useState(() => (lerEquipasObra().some((e) => e.ativa) ? "" : NOVA));
+  const [empresaId, setEmpresaId] = useState(() => (dentroDe ? dentroDe.empresa : lerEquipasObra().some((e) => e.ativa) ? "" : NOVA));
   const [empresaNova, setEmpresaNova] = useState("");
   const [tecnicos, setTecnicos] = useState<TecnicoRascunho[]>([{ chave: 1, nome: "", faz: [] }]);
   const [tel, setTel] = useState("");
@@ -211,7 +215,9 @@ function CriacaoRapida({ oficios, voltar, criarPessoa, criado, aoCriarOficio }: 
     if (criados.length) {
       const org = orgDoModoReal();
       const L = existente
-        ? lerEquipasObra().map((e) => (e.id === existente.id ? { ...e, membros: [...e.membros, ...criados] } : e))
+        ? lerEquipasObra().map((e) => (e.id === existente.id ? { ...e, membros: [...e.membros, ...criados],
+            // 30/11: criados de dentro de um responsável, ficam por baixo dele
+            ...(dentroDe ? { chefias: { ...e.chefias, [dentroDe.chefe]: [...(e.chefias?.[dentroDe.chefe] ?? []), ...criados] } } : {}) } : e))
         : [...lerEquipasObra(), { id: `eq-${Date.now().toString(36)}`, nome: empresa, membros: criados, ativa: true }];
       const e = await guardarEquipasObra(org ? supabase : null, org, L);
       if (e) falhas.push(`a empresa: ${e}`);
@@ -229,7 +235,7 @@ function CriacaoRapida({ oficios, voltar, criarPessoa, criado, aoCriarOficio }: 
           <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Zap className="h-5 w-5" /></span>
           <div className="min-w-0 text-left">
             <DialogTitle>Criação rápida</DialogTitle>
-            <DialogDescription>A empresa subcontratada e os técnicos dela.</DialogDescription>
+            <DialogDescription>{dentroDe ? `Os técnicos de ${dentroDe.nome}${existente ? `, na ${existente.nome}` : ""}.` : "A empresa subcontratada e os técnicos dela."}</DialogDescription>
           </div>
         </div>
       </DialogHeader>
@@ -239,7 +245,7 @@ function CriacaoRapida({ oficios, voltar, criarPessoa, criado, aoCriarOficio }: 
           <h3 id="rapida-t-empresa" className="flex items-center gap-2 text-sm font-semibold"><Passo n={1} />Empresa</h3>
           <div className="relative">
             <Building2 className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-            <select aria-label="Empresa" value={empresaId} onChange={(e) => setEmpresaId(e.target.value)} className={cn(CAMPO, "appearance-none pl-9 pr-9")}>
+            <select aria-label="Empresa" value={empresaId} disabled={!!dentroDe} onChange={(e) => setEmpresaId(e.target.value)} className={cn(CAMPO, "appearance-none pl-9 pr-9 disabled:opacity-70")}>
               <option value="" disabled>Escolha a empresa</option>
               {equipas.filter((e) => e.ativa).map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
               <option value={NOVA}>+ Criar empresa…</option>
@@ -253,7 +259,7 @@ function CriacaoRapida({ oficios, voltar, criarPessoa, criado, aoCriarOficio }: 
 
         {/* 2. os técnicos */}
         <section aria-labelledby="rapida-t-tecnicos" className="space-y-3">
-          <h3 id="rapida-t-tecnicos" className="flex items-center gap-2 text-sm font-semibold"><Passo n={2} />Técnicos da empresa</h3>
+          <h3 id="rapida-t-tecnicos" className="flex items-center gap-2 text-sm font-semibold"><Passo n={2} />{dentroDe ? `Técnicos de ${dentroDe.nome}` : "Técnicos da empresa"}</h3>
           {tecnicos.map((t, i) => (
             <div key={t.chave} className="space-y-3 rounded-2xl border border-border bg-muted/30 p-3 sm:p-4">
               <div className="flex items-center gap-2">

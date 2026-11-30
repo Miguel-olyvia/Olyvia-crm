@@ -18,7 +18,7 @@ import { exportarExcelPlano, exportarPdfPlano } from "./exportarPlano";
 import { FitaAgentes, useRastoAgente } from "./FitaAgentes";
 import { degrauDe, modoDa, propostasDosAgentes, type Proposta } from "./agentes";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, ArrowLeft, Box, FileDown, FileText, ArrowUpRight, CalendarCheck, CalendarRange, Camera, Check, CheckCircle2, ChevronDown, CircleHelp, ChevronLeft, ChevronRight, Clock, Euro, FastForward, Flag, Gauge, GripVertical, HardHat, Lightbulb, Link2, ListChecks, Lock, MessageSquare, Minus, Package, Pause, Plus, Redo2, ReceiptText, Rocket, Smartphone, RotateCcw, Route, Shuffle, Sparkles, TrendingUp, Users, X, Zap } from "lucide-react";
+import { AlertTriangle, Hourglass, ArrowLeft, Box, FileDown, FileText, ArrowUpRight, CalendarCheck, CalendarRange, Camera, Check, CheckCircle2, ChevronDown, CornerDownRight, CircleHelp, ChevronLeft, ChevronRight, Clock, Euro, FastForward, Flag, Gauge, GripVertical, HardHat, Lightbulb, Link2, ListChecks, Lock, MessageSquare, Minus, Package, Pause, Plus, Redo2, ReceiptText, Rocket, Smartphone, RotateCcw, Route, Shuffle, Sparkles, TrendingUp, Users, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { comRelogioReal, eur, nfmt, type AvisoTec, type Negocio, type Plano, type Tarefa } from "../motor";
@@ -29,7 +29,7 @@ import type { Ctx } from "../pecas";
 import { NaFrente } from "../NaFrente";
 import { COR_FASE, FASES_OBRA } from "../fasesObra";
 import { dataCurta, diasDaObra, isoDia } from "../planoObra";
-import { diasQuePode, blocosForaDaObra, faltaParaArrancar, inicioDoPlano, motivoOcupado, obraQueOcupa, obrasDosTecnicos, ocupacaoDosTecnicos, tecnicosDoOficio } from "../preparacaoObra";
+import { oficioDaTarefa, diasQuePode, blocosForaDaObra, faltaParaArrancar, inicioDoPlano, motivoOcupado, obraQueOcupa, obrasDosTecnicos, ocupacaoDosTecnicos, tecnicosDoOficio } from "../preparacaoObra";
 import { materiaisPorFase, porValidar, progresso } from "../obraOps";
 import { duracaoMinima, enviosDe, MOTIVOS_AJUSTE, podeAjustar } from "../trabalhoObra";
 import { fimDe } from "../ajustesPlano";
@@ -50,6 +50,9 @@ import { NovaTarefa } from "../PlanoInterativo";
 import { nomeLinha, porqueNaoMexe, TECS } from "../motor";
 import { servicoDaObra } from "../divisoesNegocio";
 import { ausenteNoRh, funcaoNaObra } from "../equipa/tecnicos";
+import { chefeDe, tecnicosDe, useEquipasObra } from "../equipa/equipasObra";
+import { diasDasMicro, esperaNaTarefa } from "../microtarefas";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { definirIrMateriais, materiaisDasTarefasNovas } from "./materiaisTarefasNovas";
 import { DispersaoDaEquipa, Aba, ClienteDaObra, EquipaDaObra, Execucao, ExecucaoTarefa, FechoDaObra, MateriaisDaObra } from "./PaineisObra";
 import { AgendaEquipa, ComandoHoje, DiarioObra, FechoVivo, PontoDaSemana, PrevisaoViva, Pulso, precisaDeTi, obraViva, type Ir } from "./ComandoObra";
@@ -605,6 +608,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
               <GanttVivo extraBarra={<DiasDeTrabalho ctx={ctx} d={d} mexe={planeia && !acabou} />} titulo={previa ? "O plano, se aplicar" : R ? "O plano, com o imprevisto" : "O plano vivo"} p={p} R={R} dias={dias} sel={painel?.k === "tarefa" ? painel.ti : null} abrir={(ti) => setPainel({ k: "tarefa", ti })} imprevistos={ims.map((i) => ({ id: i.id, dia: i.dia, texto: i.texto }))} reduzir={reduzir}
                 vista={vista} setVista={setVista} podeMexer={podeMexer} mover={(ti, m) => mudar(ti, () => ctxObra.A.ajustarTarefa(d.id, ti, m))}
                 nova={podeCriar ? (dia, tec) => setPainel({ k: "nova", inicial: { dia, tec } }) : undefined} obras={obras} deFerias={deFerias} abrirOutra={setOutra}
+                espera={planeia && !acabou ? (ti, n) => mudar(ti, () => ctxObra.A.esperaDaTarefa(d.id, ti, n)) : undefined}
                 critico={viva.critico} passar={planeia && !acabou ? (ti, tec) => mudar(ti, () => A.trocarTec(d.id, ti, tec)) : undefined}
                 ligar={planeia && !acabou ? (para, de) => pedirLigacao(para, de, true) : undefined}
                 novaTarefa={podeCriar ? (fase) => setPainel({ k: "nova", ...(fase ? { inicial: { fase } } : {}) }) : undefined}
@@ -841,7 +845,7 @@ function Exportar({ exportar }: { exportar: { pdf: () => Promise<unknown>; excel
 }
 
 type Arrasto = { ti: number; tipo: "mover" | "durar"; dx: number; dy: number };
-function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista, setVista, podeMexer, mover: moverTarefa, nova, obras, deFerias, abrirOutra, critico, passar, ligar, novaTarefa, ordenar, exportar, extraBarra }: {
+function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista, setVista, podeMexer, mover: moverTarefa, nova, obras, deFerias, abrirOutra, critico, passar, ligar, novaTarefa, ordenar, exportar, extraBarra, espera }: {
   /** 30/11: um controlo a mais na barra (os dias de trabalho da obra) */ extraBarra?: ReactNode;
   titulo: string; p: Plano; R: Replano | null; dias: Date[]; sel: number | null; abrir: (ti: number) => void; imprevistos: { id: string; dia: number; texto: string }[]; reduzir: boolean;
   vista: "gantt" | "tecnicos"; setVista: (v: "gantt" | "tecnicos") => void; podeMexer: (ti: number) => boolean;
@@ -849,6 +853,8 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
   obras: Map<string, Map<string, Negocio>>; deFerias: (tec: string, iso: string) => boolean; abrirOutra: (o: Negocio) => void;
   /** 12/11: as tarefas sem folga (realçadas) e passar uma tarefa a outra pessoa (arrastar para a linha dela, na vista por técnico) */
   critico: Set<number>; passar?: (ti: number, tec: string) => void;
+  /** 30/11 (Rúben: «quando há dias de espera, identificar no Gantt e permitir clicar para retirar ou aumentar»): muda a espera da tarefa */
+  espera?: (ti: number, dias: number) => void;
   /** 23/11 (Rúben: «criar dependências com click and drag»): ligar arrastando da ponta de uma barra para outra («para» só começa quando «de» acaba) */
   ligar?: (para: number, de: number) => void;
   /** 25/11 (Rúben: «permitas criar novas tasks»; «falta o "+" nas tasks primeira coluna»): abre a «Nova tarefa» (serviço do Catálogo ou
@@ -1034,6 +1040,8 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
       {vivo && <div aria-hidden="true" className={cn("absolute inset-y-0 w-0.5 -translate-x-1/2 bg-primary/70", !finas && "z-[1]")} style={{ left: p.dia * COL + COL / 2 }} />}
     </>
   );
+  // a espera muda-se nas tarefas por acabar (numa começada, a tarefa não acaba antes de hoje)
+  const podeMexerEspera = (ti: number) => { const v = estadoVivo(p.tasks[ti], p); return v !== "validada" && v !== "feita" && p.estado !== "concluída"; };
   const barra = (ti: number, top: number) => {
     const t = p.tasks[ti], v = estadoVivo(t, p);
     // 25/11 (revisão, 1048: a demolição validada no dia 1 ainda ocupava até 30 nov): a acabada fica até ao dia em que acabou de facto
@@ -1059,6 +1067,37 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
         {!cabe && <span aria-hidden="true" className="pointer-events-none absolute z-[2] whitespace-nowrap text-xs font-medium text-foreground/80" style={{ left: fimVisto * COL + (ligar && !R ? 22 : 6), top: top + ALTO / 2 - 8 }}>{nomeNoPlano(p, t)}</span>}
         <Barra semTexto={!cabe} t={t} n={n} v={v} p={p} sel={sel === ti || aLigar?.alvo === ti} mudou={mudou(ti)} abrir={() => { if (Date.now() - largouEm.current > 350) abrir(ti); }} reduzir={reduzir} top={top} critica={critico.has(ti)} col={COL} alto={ALTO} largo={vista === "tecnicos"}
           arrasto={a} mexe={!R && podeMexer(ti)} pegar={(e, tipo) => pegar(e, ti, tipo)} premir={ligar && !R && vista === "gantt" ? (e) => premir(e, ti) : undefined} />
+        {/* 30/11: os dias de espera (secagem, cura) marcados na barra; quem planeia toca para os tirar ou mudar e o plano anda todo */}
+        {!R && !a && !acabou && (() => {
+          const e = esperaNaTarefa(t);
+          if (!e) return null;
+          const st = { left: (n.dia + e.ini) * COL + 1, width: Math.max(14, e.len * COL - 4), top: top + 2, height: ALTO - 4 };
+          const cls = "absolute z-[3] grid place-items-center rounded-md border border-white/70 bg-[repeating-linear-gradient(135deg,rgb(255_255_255/0.55)_0_4px,rgb(255_255_255/0.2)_4px_8px)] text-white";
+          const txt = `${e.dias} ${e.dias === 1 ? "dia" : "dias"} de espera (secagem)`;
+          if (!espera || !podeMexerEspera(ti)) return <span role="img" aria-label={`${nomeNoPlano(p, t)}: ${txt}`} title={txt} className={cn(cls, "pointer-events-none")} style={st}><Hourglass className="h-3.5 w-3.5 drop-shadow" aria-hidden="true" /></span>;
+          return (
+            <Popover>
+              <PopoverTrigger asChild>
+                <button type="button" aria-label={`${nomeNoPlano(p, t)}: ${txt}. Tirar ou mudar`} title={`${txt}. Toque para tirar ou mudar`} onPointerDown={(ev) => ev.stopPropagation()}
+                  className={cn(cls, "cursor-pointer hover:bg-white/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1")} style={st}>
+                  <Hourglass className="h-3.5 w-3.5 drop-shadow" aria-hidden="true" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent align="center" className="w-64 space-y-3 p-3" onPointerDown={(ev) => ev.stopPropagation()}>
+                <div>
+                  <p className="flex items-center gap-1.5 text-sm font-semibold"><Hourglass className="h-4 w-4 text-primary" aria-hidden="true" />Dias de espera</p>
+                  <p className="text-xs text-muted-foreground">{nomeCurtoTarefa(t.nome)}: secagem ou cura. Não são horas de trabalho. As tarefas seguintes andam com a mudança.</p>
+                </div>
+                <div className="flex items-center justify-center gap-3" role="group" aria-label="Dias de espera">
+                  <Button type="button" variant="outline" className="h-10 w-10 rounded-full p-0" aria-label="Menos um dia de espera" onClick={() => espera(ti, e.dias - 1)}><Minus className="h-4 w-4" aria-hidden="true" /></Button>
+                  <span className="min-w-16 text-center text-lg font-semibold tabular-nums" aria-live="polite">{e.dias} <span className="text-sm font-normal text-muted-foreground">{e.dias === 1 ? "dia" : "dias"}</span></span>
+                  <Button type="button" variant="outline" className="h-10 w-10 rounded-full p-0" aria-label="Mais um dia de espera" onClick={() => espera(ti, e.dias + 1)}><Plus className="h-4 w-4" aria-hidden="true" /></Button>
+                </div>
+                <Button type="button" variant="ghost" className="min-h-10 w-full text-destructive" onClick={() => espera(ti, 0)}>Tirar a espera</Button>
+              </PopoverContent>
+            </Popover>
+          );
+        })()}
         {/* 23/11: o pegador para ligar (aparece ao passar o rato na linha, ou com a tarefa escolhida) */}
         {ligar && !R && vista === "gantt" && (
           <span role="button" tabIndex={-1} aria-label={`Ligar ${nomeNoPlano(p, t)} a outra tarefa (arraste até à tarefa que só começa depois)`} title="Arraste até à tarefa que só começa quando esta acabar"
@@ -1146,6 +1185,35 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
   };
   const pessoas = [...new Set(p.tasks.map((t) => t.tec).filter((x): x is string => !!x))];
   const linhas: (string | null)[] = [...pessoas, ...(p.tasks.some((t) => !t.tec) ? [null] : [])];
+  // 30/11 (Rúben: «no Gantt termos o Rafa e depois dentro dele outros técnicos que estão alocados a ele»): por baixo de cada responsável
+  // que está na obra, os técnicos dele (a hierarquia da equipa), com as microtarefas em que estão; fecham-se com a seta do responsável
+  useEquipasObra();
+  const [fechados, setFechados] = useState<ReadonlySet<string>>(new Set());
+  const linhasTec: { tec: string | null; chefe: string | null; meus: number }[] = [];
+  for (const tec of linhas) {
+    const c = tec ? chefeDe(tec) : null;
+    if (c && pessoas.includes(c)) continue; // vai por baixo do responsável
+    const meus = tec ? tecnicosDe(tec) : [];
+    linhasTec.push({ tec, chefe: null, meus: meus.length });
+    if (tec && !fechados.has(tec)) for (const x of meus) linhasTec.push({ tec: x, chefe: tec, meus: 0 });
+  }
+  /** As microtarefas em que `tec` está (nas tarefas de outra pessoa): um bloco por tarefa e por dias seguidos, com as horas dele. */
+  const alocadoEm = (tec: string) => {
+    const out: { ti: number; ini: number; fim: number; h: number; n: number }[] = [];
+    p.tasks.forEach((t, ti) => {
+      const L = t.micro;
+      if (t.tec === tec || !L?.some((m) => m.tecs?.includes(tec))) return;
+      const D = diasDasMicro(t, L), porDia = new Map<number, { h: number; n: number }>();
+      for (const m of L) if (m.tecs?.includes(tec)) { const k = D.get(m.id) ?? 0, x = porDia.get(k) ?? { h: 0, n: 0 }; porDia.set(k, { h: x.h + (m.h ?? 0) / m.tecs.length, n: x.n + 1 }); }
+      let cur: (typeof out)[number] | null = null;
+      for (const k of [...porDia.keys()].sort((a, b) => a - b)) {
+        const x = porDia.get(k)!;
+        if (cur && t.dia + k === cur.fim) { cur.fim++; cur.h += x.h; cur.n += x.n; }
+        else { cur = { ti, ini: t.dia + k, fim: t.dia + k + 1, h: x.h, n: x.n }; out.push(cur); }
+      }
+    });
+    return out.sort((a, b) => a.ini - b.ini);
+  };
   // 25/11: a 1.ª coluna alarga-se com o pegador do cabeçalho (fica guardada neste browser, por vista); duplo clique repõe
   const [largCol, setLargCol] = useLarguraColuna(vista);
   const rotulo = largCol == null ? "w-32 sm:w-56" : "";
@@ -1194,6 +1262,7 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
           {legenda.map(([t, c]) => <li key={t} className="flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-4 rounded-sm" style={{ background: c }} />{t}</li>)}
           <li className="flex items-center gap-1.5"><Route className="h-3.5 w-3.5 text-primary" aria-hidden="true" />Caminho crítico (sem folga)</li>
           <li className="flex items-center gap-1.5"><span aria-hidden="true" className="h-3 w-0.5 rounded-full bg-primary/70" />Hoje</li>
+          {p.tasks.some((t) => esperaNaTarefa(t)) && <li className="flex items-center gap-1.5"><Hourglass className="h-3.5 w-3.5" aria-hidden="true" />Espera (secagem){espera ? ": toque para mudar" : ""}</li>}
           <li className="flex items-center gap-1.5"><span aria-hidden="true" className={cn("h-3", finas ? "w-0.5 bg-amber-500/60" : "w-1.5 bg-[repeating-linear-gradient(135deg,rgb(245_158_11/0.6)_0_2px,transparent_2px_4px)]")} />Feriado</li>
           {vista === "gantt" && <li className="flex items-center gap-1.5"><svg aria-hidden="true" width="18" height="8"><path d="M0,4 H14" stroke="currentColor" strokeWidth="1.5" /><path d="M12,1 L17,4 L12,7 z" fill="currentColor" /></svg>Ligação (tracejada: pelas datas)</li>}
         </ul>
@@ -1266,10 +1335,15 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
               {f.tis.map((ti, k) => {
                 const t = p.tasks[ti], v = estadoVivo(t, p), atraso = diasDeAtraso(t, p);
                 const dy = desvioLinha(f.n, k, ti), aqui = ord?.ti === ti;
+                // 30/11 (Ricardo: «agrupar: canalização é igual seja para casa de banho ou cozinha»): as tarefas seguidas do mesmo ofício
+                // levam uma risca à esquerda, a marcar o grupo
+                const of = oficioDaTarefa(t), igual = (j: number) => j >= 0 && j < f.tis.length && !!of && oficioDaTarefa(p.tasks[f.tis[j]]) === of;
+                const noGrupo = igual(k - 1) || igual(k + 1);
                 return (
                   <div key={ti} className={cn("group flex border-b border-border bg-card last:border-b-0", sel === ti && "bg-primary/[0.04]", aLigar?.alvo === ti && "bg-primary/[0.08]", aqui && "relative z-30 shadow-lg ring-2 ring-primary/40", ord && !aqui && "transition-transform duration-150")}
                     style={dy ? { transform: `translateY(${dy}px)` } : undefined} onPointerEnter={() => setHov(ti)} onPointerLeave={() => setHov((h) => (h === ti ? null : h))}>
-                    <div className={cn("sticky left-0 z-10 flex shrink-0 items-stretch bg-card", rotulo)} style={largura}>
+                    <div className={cn("sticky left-0 z-10 flex shrink-0 items-stretch bg-card", rotulo)} style={largura} title={noGrupo ? `Grupo: ${t.sk}` : undefined}>
+                      {noGrupo && <span aria-hidden="true" data-grupo={of} className={cn("absolute left-0 w-1 bg-primary/45", igual(k - 1) ? "top-0" : "top-1.5 rounded-t-full", igual(k + 1) ? "-bottom-px" : "bottom-1.5 rounded-b-full")} />}
                       {podeOrdenar && (
                         <button type="button" data-pegador={ti} aria-label={`Mudar a ordem de ${nomeNoPlano(p, t)}: lugar ${k + 1} de ${f.tis.length} na fase ${f.n}. Setas para cima e para baixo para mudar.`}
                           title="Arraste para mudar a ordem (ou use as setas do teclado)"
@@ -1301,10 +1375,14 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
           )}
           {/* 25/11 (Rúben: «é difícil de perceber onde corta para o técnico de baixo»): cada técnico é um bloco com fundo alternado;
               em cima as tarefas desta obra, em baixo, numa sub-faixa com rótulo, as outras obras e as férias dele */}
-          {vista === "tecnicos" && linhas.map((tec, i) => {
+          {vista === "tecnicos" && linhasTec.map(({ tec, chefe, meus }, i) => {
             const ts = p.tasks.map((t, ti) => ({ t, ti })).filter(({ t }) => t.tec === tec).sort((a, b) => a.t.dia - b.t.dia);
             const faixas: number[] = [];
             const faixa = ts.map(({ t }) => { let f = 0; while (faixas[f] !== undefined && faixas[f] > t.dia) f++; faixas[f] = t.dia + t.dur; return f; });
+            // 30/11: as microtarefas dele nas tarefas de outra pessoa (do responsável), nas faixas a seguir
+            const aloc = tec ? alocadoEm(tec) : [];
+            const faixaAloc = aloc.map((b) => { let f = 0; while (faixas[f] !== undefined && faixas[f] > b.ini) f++; faixas[f] = b.fim; return f; });
+            const hAloc = Math.round(aloc.reduce((a, b) => a + b.h, 0) * 10) / 10, nAloc = aloc.reduce((a, b) => a + b.n, 0);
             const fora = tec ? blocosForaDaObra(tec, dias, obras, deFerias) : [];
             const altObra = Math.max(1, faixas.length) * FAIXA + 10, altFora = fora.length ? ALT_FORA : 0;
             const temObra = fora.some((b) => b.tipo === "obra"), temFerias = fora.some((b) => b.tipo !== "obra");
@@ -1312,14 +1390,26 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
             // opaco, para a coluna dos nomes (fixa) tapar o que passa por baixo ao rolar
             const bg = i % 2 ? "color-mix(in srgb, hsl(var(--muted)) 60%, hsl(var(--card)))" : "hsl(var(--card))";
             const k = sob && sob.tec === tec ? sob.k : null;
-            const ocupado = (kk: number) => ts.some(({ t }) => kk >= t.dia && kk < t.dia + t.dur) || fora.some((b) => kk >= b.ini && kk < b.fim);
+            const ocupado = (kk: number) => ts.some(({ t }) => kk >= t.dia && kk < t.dia + t.dur) || fora.some((b) => kk >= b.ini && kk < b.fim) || aloc.some((b) => kk >= b.ini && kk < b.fim);
             const livre = k != null && !ocupado(k) && (!vivo || k >= p.dia);
             return (
               <div key={tec ?? "sem"} role="group" aria-label={nomeTec(tec)} data-tec={tec ?? undefined} className="flex border-b border-border last:border-b-0" style={{ background: bg }}>
                 <div className={cn("sticky left-0 z-10 flex shrink-0 flex-col border-r border-border", rotulo)} style={{ background: bg, ...largura }}>
-                  <div className="flex items-center gap-2 px-3 sm:px-4" style={{ height: altObra }}>
-                    <span className="hidden sm:block"><AvatarTec id={tec} tam="h-8 w-8" /></span>
-                    <span className="min-w-0"><span className="block truncate text-sm font-semibold">{nomeTec(tec)}</span><span className="block truncate text-xs text-muted-foreground">{tec ? [funcaoNaObra(TECS.find((x) => x.id === tec)), `${ts.length} ${ts.length === 1 ? "tarefa" : "tarefas"} nesta obra`].filter(Boolean).join(" · ") : "falta escolher"}</span></span>
+                  <div className={cn("flex items-center gap-2 pr-3 sm:pr-4", chefe ? "pl-5 sm:pl-8" : "pl-3 sm:pl-4")} style={{ height: altObra }}>
+                    {chefe && <CornerDownRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
+                    <span className="hidden sm:block"><AvatarTec id={tec} tam={chefe ? "h-7 w-7" : "h-8 w-8"} /></span>
+                    <span className="min-w-0 flex-1"><span className={cn("block truncate text-sm", chefe ? "font-medium" : "font-semibold")}>{nomeTec(tec)}</span><span className="block truncate text-xs text-muted-foreground">{tec ? [
+                      chefe ? `técnico de ${nomeTec(chefe).split(" ")[0]}` : funcaoNaObra(TECS.find((x) => x.id === tec)),
+                      chefe ? (ts.length ? `${ts.length} ${ts.length === 1 ? "tarefa" : "tarefas"}` : nAloc ? "" : "sem microtarefas") : `${ts.length} ${ts.length === 1 ? "tarefa" : "tarefas"} nesta obra`,
+                      nAloc ? `${nAloc} ${nAloc === 1 ? "microtarefa" : "microtarefas"}${hAloc > 0 ? ` · ${String(hAloc).replace(".", ",")} h` : ""}` : "",
+                    ].filter(Boolean).join(" · ") : "falta escolher"}</span></span>
+                    {tec && meus > 0 && (
+                      <button type="button" aria-expanded={!fechados.has(tec)} aria-label={`${fechados.has(tec) ? "Mostrar" : "Esconder"} os ${meus} técnicos de ${nomeTec(tec)}`} title={`Os técnicos de ${nomeTec(tec).split(" ")[0]} (${meus})`}
+                        onClick={() => setFechados((F) => { const n = new Set(F); if (n.has(tec)) n.delete(tec); else n.add(tec); return n; })}
+                        className="flex h-8 shrink-0 items-center gap-0.5 rounded-full px-1.5 text-xs font-medium tabular-nums text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                        {meus}<ChevronDown className={cn("h-4 w-4 transition-transform", fechados.has(tec) && "-rotate-90")} aria-hidden="true" />
+                      </button>
+                    )}
                   </div>
                   {altFora > 0 && <div className="flex items-center border-t border-dashed border-border px-3 text-xs text-muted-foreground sm:px-4" style={{ height: altFora }}>{rotFora}</div>}
                 </div>
@@ -1334,6 +1424,21 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
                     </button>
                   )}
                   {ts.map(({ ti }, j) => barra(ti, 6 + faixa[j] * FAIXA))}
+                  {/* 30/11: as microtarefas dele numa tarefa do responsável (abre a tarefa); as horas são a parte dele */}
+                  {aloc.map((b, j) => {
+                    const t = p.tasks[b.ti], larg = (b.fim - b.ini) * COL - 4, hh = String(Math.round(b.h * 10) / 10).replace(".", ",");
+                    const quando = `${dataCurta(dias[b.ini])}${b.fim - b.ini > 1 ? ` a ${dataCurta(dias[b.fim - 1])}` : ""}`;
+                    return (
+                      <button key={`a${b.ti}-${b.ini}`} type="button" onClick={() => abrir(b.ti)}
+                        title={`${nomeNoPlano(p, t)}: ${b.n} ${b.n === 1 ? "microtarefa" : "microtarefas"}${b.h > 0 ? `, ${hh} h` : ""} (${quando})`}
+                        aria-label={`${nomeTec(tec)} em ${nomeNoPlano(p, t)}${t.tec ? `, de ${nomeTec(t.tec)}` : ""}: ${b.n} ${b.n === 1 ? "microtarefa" : "microtarefas"}, ${hh} h, ${quando}. Abrir a tarefa`}
+                        className={cn("absolute flex items-center gap-1 overflow-hidden whitespace-nowrap rounded-lg border border-dashed px-2 text-left text-xs font-medium text-foreground/85 hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", sel === b.ti && "ring-2 ring-primary")}
+                        style={{ left: b.ini * COL + 2, width: larg, top: 6 + faixaAloc[j] * FAIXA, height: ALTO, borderColor: COR_FASE[t.fase ?? 1], background: `color-mix(in srgb, ${COR_FASE[t.fase ?? 1]} 16%, hsl(var(--card)))` }}>
+                        <ListChecks className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{b.h > 0 ? `${hh} h` : `${b.n} micro`}{larg > 70 ? ` · ${nomeCurtoTarefa(t.nome)}` : ""}</span>
+                      </button>
+                    );
+                  })}
                   {fora.map((b) => {
                     const largura = (b.fim - b.ini) * COL - 4, txt = b.tipo === "ferias" ? "Férias" : `${b.obra!.nome}${b.obra!.servico ? ` · ${b.obra!.servico}` : ""}`;
                     const quando = `${dataCurta(dias[b.ini])}${b.fim - b.ini > 1 ? ` a ${dataCurta(dias[b.fim - 1])}` : ""}`;
