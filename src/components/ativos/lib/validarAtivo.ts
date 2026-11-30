@@ -5,7 +5,7 @@
  * Serviço nunca se aluga: o formulário trata-o sempre como comprado.
  */
 import { hojeLocal } from "@/lib/hr/custoBase";
-import { LIMITES_ATIVO, TIPOS_ATIVO_ESTRUTURA, TIPOS_ATIVO_PESSOA, type FormaAquisicao, type GrupoAtivo, type OrigemVida } from "./tipos";
+import { LIMITES_ATIVO, TIPOS_ATIVO_ESTRUTURA, TIPOS_ATIVO_PESSOA, modalidadesDaForma, type FormaAquisicao, type GrupoAtivo, type OrigemVida } from "./tipos";
 import type { CampoAtivo } from "./errosAtivo";
 import { numeroDoCampo } from "./numeroCampo";
 
@@ -35,6 +35,13 @@ export interface CamposAtivo {
   fimAluguer: string;
   /** O armazém do Stock (só instalações de estrutura). Vazio = nenhum. */
   armazemId: string;
+  /**
+   * A modalidade escolhida (P2): compra, permuta ou oferta no comprado; renting, leasing ou comodato no alugado. Vazio ou ausente = a omissão da
+   * forma (compra, renting). Zero só numa oferta (valor de compra) e num comodato (renda, que é sempre zero).
+   */
+  modalidade?: string;
+  /** A modalidade com que o formulário abriu (vazia ao criar): `p_detalhes` só leva a modalidade se mudou. */
+  modalidadeInicial?: string;
 }
 
 export type ErrosAtivo = Partial<Record<CampoAtivo, string>>;
@@ -96,7 +103,9 @@ function origemEfetiva(c: Pick<CamposAtivo, "grupo" | "vidaOrigem">): OrigemVida
 function validarCompra(c: CamposAtivo, erros: ErrosAtivo): void {
   if (!dataValida(c.dataCompra)) erros.data = "ativos.val.data";
   const compra = numeroDoCampo(c.valorCompra);
-  if (compra === null || Number.isNaN(compra) || aoCentimo(compra) <= 0 || compra > LIMITES_ATIVO.valorMaximo) erros.valorCompra = "ativos.val.valorCompra";
+  // Zero só numa oferta (a base recusa o resto com ATV08 e ATV56).
+  const zeroServe = c.modalidade === "oferta";
+  if (compra === null || Number.isNaN(compra) || aoCentimo(compra) < 0 || (aoCentimo(compra) === 0 && !zeroServe) || compra > LIMITES_ATIVO.valorMaximo) erros.valorCompra = "ativos.val.valorCompra";
   const residual = numeroDoCampo(c.valorResidual);
   if (residual !== null && (Number.isNaN(residual) || residual < 0 || (compra !== null && !Number.isNaN(compra) && aoCentimo(residual) > aoCentimo(compra)))) {
     erros.residual = "ativos.val.residual";
@@ -120,7 +129,11 @@ function validarCompra(c: CamposAtivo, erros: ErrosAtivo): void {
 
 function validarAluguer(c: CamposAtivo, erros: ErrosAtivo): void {
   const renda = numeroDoCampo(c.rendaMensal);
-  if (renda === null || Number.isNaN(renda) || aoCentimo(renda) <= 0 || renda > LIMITES_ATIVO.valorMaximo) erros.renda = "ativos.val.renda";
+  const comodato = c.modalidade === "comodato";
+  if (renda === null || Number.isNaN(renda) || aoCentimo(renda) < 0 || renda > LIMITES_ATIVO.valorMaximo) erros.renda = "ativos.val.renda";
+  // Um comodato tem sempre renda zero; zero em qualquer outra modalidade não serve (ATV20 e ATV56).
+  else if (comodato && aoCentimo(renda) !== 0) erros.renda = "ativos.val.rendaComodato";
+  else if (!comodato && aoCentimo(renda) === 0) erros.renda = "ativos.val.renda";
   const inicioOk = dataReal(c.inicioAluguer) && c.inicioAluguer >= LIMITES_ATIVO.dataMinima && c.inicioAluguer <= inicioMaximoAluguer();
   if (!inicioOk) erros.inicioAluguer = "ativos.val.inicioAluguer";
   if (c.fimAluguer.trim() !== "") {
@@ -139,6 +152,10 @@ export function validarAtivo(c: CamposAtivo): ErrosAtivo {
 
   if (eAlugado(c)) validarAluguer(c, erros);
   else validarCompra(c, erros);
+
+  // A modalidade tem de ser da forma escolhida (compra, permuta, oferta / renting, leasing, comodato).
+  const modalidade = c.modalidade ?? "";
+  if (modalidade !== "" && !(modalidadesDaForma(eAlugado(c) ? "alugado" : "comprado") as readonly string[]).includes(modalidade)) erros.modalidade = "ativos.val.modalidade";
 
   const manutencao = numeroDoCampo(c.manutencaoAno);
   if (manutencao !== null && (Number.isNaN(manutencao) || manutencao < 0 || manutencao > LIMITES_ATIVO.valorMaximo)) erros.manutencao = "ativos.val.manutencao";
@@ -199,6 +216,18 @@ function camposDoAlugado(c: CamposAtivo): Record<string, unknown> {
 }
 
 /**
+ * `p_detalhes` (lista fechada de chaves, nesta parte só a modalidade): só vai se a modalidade mudou em relação à de abertura, para não gravar nem
+ * registar um evento sem mudança. Voltar à omissão (compra, renting) limpa-a com `null`. Uma modalidade que não é da forma efetiva não segue.
+ */
+function detalhesDoAtivo(c: CamposAtivo): { modalidade: string | null } | null {
+  const validas = modalidadesDaForma(eAlugado(c) ? "alugado" : "comprado") as readonly string[];
+  const escolhida = c.modalidade ?? "";
+  const atual = validas.includes(escolhida) ? escolhida : "";
+  if (atual === (c.modalidadeInicial ?? "")) return null;
+  return { modalidade: atual === "" ? null : atual };
+}
+
+/**
  * Os argumentos das RPCs de criar e alterar (sem `p_organization_id`, `p_grupo` nem `p_id`). Só depois de `validarAtivo` vazio.
  * Mandam sempre a forma, e os campos da outra forma vão a `null` explícito.
  */
@@ -207,6 +236,7 @@ export function argumentosDoAtivo(c: CamposAtivo): Record<string, unknown> {
   const alugado = eAlugado(c);
   // O equipamento do catálogo: obrigatório no serviço; na pessoa só quando a vida vem dele.
   const usaCatalogo = c.grupo === "servico" || (c.grupo === "pessoa" && !alugado && origemEfetiva(c) === "catalogo");
+  const detalhes = detalhesDoAtivo(c);
   return {
     p_nome: c.nome.trim(),
     p_tipo: c.grupo === "servico" ? null : c.tipo,
@@ -219,5 +249,6 @@ export function argumentosDoAtivo(c: CamposAtivo): Record<string, unknown> {
     p_localizacao: textoOuNull(c.localizacao),
     p_notas: textoOuNull(c.notas),
     p_warehouse_id: c.grupo === "estrutura" && c.tipo === "instalacoes" && c.armazemId !== "" ? c.armazemId : null,
+    ...(detalhes ? { p_detalhes: detalhes } : {}),
   };
 }

@@ -15,8 +15,8 @@ import { AvisoAtivo } from "./AvisoAtivo";
 import { CampoNumero } from "./CampoNumero";
 import { vidaDoCatalogoEmMeses, type PreviaConta } from "./lib/previaAtivo";
 import { mesPt } from "./lib/resumoAtivo";
-import { FORMAS_AQUISICAO, LIMITES_ATIVO, type FormaAquisicao, type OpcaoEquipamento, type OrigemVida } from "./lib/tipos";
-import { dataMaximaAtivo, fimMaximoAluguer, inicioMaximoAluguer, origensDeVidaDoGrupo, type CamposAtivo, type ErrosAtivo } from "./lib/validarAtivo";
+import { FORMAS_AQUISICAO, LIMITES_ATIVO, modalidadesDaForma, type FormaAquisicao, type OpcaoEquipamento, type OrigemVida } from "./lib/tipos";
+import { dataMaximaAtivo, eAlugado, fimMaximoAluguer, inicioMaximoAluguer, numeroDoCampo, origensDeVidaDoGrupo, type CamposAtivo, type ErrosAtivo } from "./lib/validarAtivo";
 
 type Erro = (campo: keyof ErrosAtivo) => string | null;
 
@@ -67,7 +67,37 @@ export function Previa({ previa, className }: { previa: PreviaConta | null; clas
   if (previa?.tipo === "comprado") texto = t("ativos.preview.comprado", { quota: euros(previa.quota, "—"), n: previa.meses, fim: mesPt(previa.fim) });
   else if (previa?.tipo === "alugadoFim") texto = t("ativos.preview.alugadoFim", { renda: euros(previa.renda, "—"), inicio: dataPt(previa.inicio), fim: dataPt(previa.fim) });
   else if (previa?.tipo === "alugadoSemFim") texto = t("ativos.preview.alugadoSemFim", { renda: euros(previa.renda, "—"), inicio: dataPt(previa.inicio) });
+  else if (previa?.tipo === "semCusto") texto = t(`ativos.preview.semCusto.${previa.motivo}`);
   return <p data-testid="previa-conta" className={cn("text-sm tabular-nums", className)}>{texto}</p>;
+}
+
+/**
+ * A modalidade da forma (P2): compra, permuta ou oferta no comprado; renting, leasing ou comodato no alugado. A primeira de cada lista é a omissão
+ * (campo vazio, não vai à base). Escolher oferta (ou comodato) põe o valor (ou a renda) a zero quando ainda está vazio, e sair dela tira o zero que
+ * ela pôs: o zero só serve nessas duas modalidades.
+ */
+export function CampoModalidade({ campos, mudar, erro, aoTocarValor }: { campos: CamposAtivo; mudar: (parcial: Partial<CamposAtivo>) => void; erro: Erro; aoTocarValor?: () => void }) {
+  const { t } = useTranslation();
+  const lista = modalidadesDaForma(eAlugado(campos) ? "alugado" : "comprado");
+  const omissao = lista[0];
+  const atual = campos.modalidade ?? "";
+  const valor = (lista as readonly string[]).includes(atual) && atual !== "" ? atual : omissao;
+  const aoMudar = (v: string) => {
+    const parcial: Partial<CamposAtivo> = { modalidade: v === omissao ? "" : v };
+    // O zero da oferta é uma escolha: conta como valor tocado, para o valor do catálogo não o substituir a seguir.
+    if (v === "oferta" && campos.valorCompra.trim() === "") { parcial.valorCompra = "0"; aoTocarValor?.(); }
+    if (v === "comodato") parcial.rendaMensal = "0";
+    if (valor === "oferta" && v !== "oferta" && numeroDoCampo(campos.valorCompra) === 0) parcial.valorCompra = "";
+    if (valor === "comodato" && v !== "comodato" && numeroDoCampo(campos.rendaMensal) === 0) parcial.rendaMensal = "";
+    mudar(parcial);
+  };
+  return (
+    <CampoSelect
+      id="ativo-modalidade" label={t("ativos.modalidade.pergunta")} valor={valor} onChange={aoMudar}
+      opcoes={lista.map((m) => ({ value: m, label: t(`ativos.modalidade.${m}`) }))}
+      ajuda={t(`ativos.modalidade.${valor}.desc`)} erro={erro("modalidade")}
+    />
+  );
 }
 
 interface CompradoProps {
@@ -94,6 +124,7 @@ export function CamposComprado({ campos, mudar, erro, equipamentos, ajudaVidaSer
   const opcoesCatalogo: OpcaoSelect[] = comVida.map((e) => ({ value: e.id, label: `${e.nome} (${t("ativos.campo.modeloAnos", { n: e.vidaAnos ?? 0 })})` }));
   return (
     <div className="space-y-5">
+      <CampoModalidade campos={campos} mudar={mudar} erro={erro} aoTocarValor={aoTocarValor} />
       <CampoNumero id="ativo-valor" label={t("ativos.campo.valorCompra")} valor={campos.valorCompra} onChange={(v) => { aoTocarValor?.(); mudar({ valorCompra: v }); }} obrigatorio ajuda={ajudaValor ?? t("ativos.ajuda.valorCompra")} erro={erro("valorCompra")} />
       <CampoTexto
         id="ativo-data" label={t("ativos.campo.dataCompra")} tipo="date" valor={campos.dataCompra} onChange={(v) => mudar({ dataCompra: v })} obrigatorio
@@ -138,6 +169,7 @@ export function CamposAluguer({ campos, mudar, erro }: AluguerProps) {
   const { t } = useTranslation();
   return (
     <div className="space-y-5">
+      <CampoModalidade campos={campos} mudar={mudar} erro={erro} />
       <CampoNumero id="ativo-renda" label={t("ativos.campo.renda")} valor={campos.rendaMensal} onChange={(v) => mudar({ rendaMensal: v })} obrigatorio ajuda={t("ativos.ajuda.renda")} erro={erro("renda")} />
       <div className="grid gap-4 sm:grid-cols-2">
         <CampoTexto

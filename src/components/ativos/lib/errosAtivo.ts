@@ -16,6 +16,8 @@ export const CODIGOS_ATV = [
   "ATV34", "ATV35", "ATV36", "ATV37",
   // Requisições de máquinas (armazém de casa, saída, regresso e checklist).
   "ATV38", "ATV39", "ATV40", "ATV41", "ATV42", "ATV43", "ATV44", "ATV45", "ATV46", "ATV47", "ATV48", "ATV49", "ATV50", "ATV51", "ATV52", "ATV53", "ATV54",
+  // Estado de uso e modalidade (P2): ATV55 modalidade, ATV56 custo zero, ATV57 detalhe desconhecido, ATV58 situação inválida, ATV59 em armazém com atribuição.
+  "ATV55", "ATV56", "ATV57", "ATV58", "ATV59",
 ] as const;
 export type CodigoAtv = (typeof CODIGOS_ATV)[number];
 
@@ -53,13 +55,15 @@ export function codigoAtv(erro: unknown): CodigoAtv | null {
 /** O campo do formulário a que cada erro se refere (os outros mostram-se no resumo). */
 export type CampoAtivo =
   | "nome" | "tipo" | "modelo" | "data" | "valorCompra" | "residual" | "vida" | "manutencao" | "codigo" | "centroCusto"
-  | "numSerie" | "localizacao" | "notas" | "renda" | "inicioAluguer" | "fimAluguer" | "armazem";
+  | "numSerie" | "localizacao" | "notas" | "renda" | "inicioAluguer" | "fimAluguer" | "armazem" | "modalidade";
 
 const CAMPO_DO_CODIGO: Partial<Record<CodigoAtv, CampoAtivo>> = {
   ATV03: "nome", ATV04: "tipo", ATV05: "modelo", ATV06: "modelo", ATV07: "data", ATV08: "valorCompra",
   ATV09: "residual", ATV10: "vida", ATV11: "manutencao", ATV12: "codigo", ATV13: "centroCusto",
   // A1: ATV21 (datas do aluguer) mostra-se junto do início; ATV28 (compra ou início depois da primeira entrega) junto da data.
   ATV20: "renda", ATV21: "inicioAluguer", ATV22: "armazem", ATV24: "vida", ATV28: "data",
+  // P2: a modalidade; o ATV56 (custo zero) é da renda ou do valor, e o DETAIL da base diz qual (ver `campoDoErro`).
+  ATV55: "modalidade",
 };
 
 export const campoDoCodigo = (codigo: string | null): CampoAtivo | null => (codigo ? CAMPO_DO_CODIGO[codigo as CodigoAtv] ?? null : null);
@@ -89,6 +93,7 @@ function detalheDoErro(erro: unknown): string | null {
  */
 export function campoDoErro(erro: unknown): CampoAtivo | null {
   const codigo = codigoAtv(erro);
+  if (codigo === "ATV56") return /renda|comodato/i.test(detalheDoErro(erro) ?? "") ? "renda" : "valorCompra";
   if (codigo !== "ATV03") return campoDoCodigo(codigo);
   const d = detalheDoErro(erro) ?? "";
   if (/código/i.test(d)) return "codigo";
@@ -98,7 +103,7 @@ export function campoDoErro(erro: unknown): CampoAtivo | null {
   return "nome";
 }
 
-/** Os códigos cujo texto próprio é genérico: a base diz porquê no DETAIL (pt-PT) e é esse que se mostra. */
+/** Os códigos cujo texto próprio é genérico: a base diz porquê no DETAIL (pt-PT) e é esse que se mostra. O ATV56 tem texto próprio (pt e en). */
 const COM_DETALHE_DA_BASE: readonly CodigoAtv[] = ["ATV03", "ATV16", "ATV18", "ATV45", "ATV46", "ATV47", "ATV51", "ATV54"];
 
 export function detalheDaBase(erro: unknown): string | null {
@@ -133,7 +138,7 @@ export function subcodigoAtv(erro: unknown): string | null {
 export const refazListaAposErro = (erro: unknown): boolean => {
   const codigo = codigoAtv(erro);
   return (
-    codigo === "ATV14" || codigo === "ATV15" || codigo === "ATV17" || codigo === "ATV18" || codigo === "ATV42" || codigo === "ATV50"
+    codigo === "ATV14" || codigo === "ATV15" || codigo === "ATV17" || codigo === "ATV18" || codigo === "ATV42" || codigo === "ATV50" || codigo === "ATV59"
     || subcodigoAtv(erro) === "ATV26.mudou"
   );
 };
