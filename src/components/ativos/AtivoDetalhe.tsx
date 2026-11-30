@@ -14,6 +14,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { FOCO } from "@/components/ficha-comum/estilosAbas";
 import { dataPt, euros } from "@/components/rh-exemplo/custo/formato";
 import { useAtivoLido } from "@/hooks/ativos/useAtivoLido";
+import { usePatrimonioOpcoes } from "@/hooks/ativos/usePatrimonioOpcoes";
 import { useRequisicoesMaquina } from "@/hooks/ativos/useRequisicoesMaquina";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
@@ -23,7 +24,10 @@ import { ArmazemDoAtivoSecao } from "./ArmazemDoAtivoSecao";
 import { AvisoAtivo } from "./AvisoAtivo";
 import { Linha, Seccao, TITULO_SECCAO } from "./DetalheBlocos";
 import { EtiquetaEstado } from "./EtiquetaEstado";
+import { FichaDoAtivo, type EstadoLeitura } from "./FichaDoAtivo";
+import { KitPecasSecao } from "./KitPecasSecao";
 import { LinhaDeVida } from "./LinhaDeVida";
+import { PrazosSecao } from "./PrazosSecao";
 import { QuemPagaAtivo } from "./QuemPagaAtivo";
 import { RequisicaoMaquinaSecao } from "./RequisicaoMaquinaSecao";
 import { avisosDoAtivo, contaDoAtivo, ocupacaoParaConta, repartoDoAtivo, resumoAmortizacao } from "./lib/amortizacaoAtivo";
@@ -50,6 +54,8 @@ interface Props {
    * amortização, do valor de compra, do residual, da manutenção e das rendas, e «Editar» fica desligado (editar mexe nesses valores).
    */
   podeVerCustos?: boolean;
+  /** Os ativos a que uma peça do kit se pode ligar (os da organização): a página passa a lista que já leu. */
+  candidatosKit?: readonly Ativo[];
   aoFechar: () => void;
   /** Ao fechar a folha, devolve o foco a quem a abriu (a página guarda a origem). */
   aoFecharFoco?: (e: Event) => void;
@@ -176,7 +182,7 @@ function SeccaoAluguer({ a, pago, custos }: { a: Ativo; pago: { valor: number; m
   );
 }
 
-function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, podeVerValorStock, podeVerCustos = true, aoEditar, aoDesativar, aoReativar, aoMudarSituacao, agoraMs, aoRequisitar, aoRegistarRegresso }: PropsDoAtivo) {
+function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, podeVerValorStock, podeVerCustos = true, candidatosKit = [], aoEditar, aoDesativar, aoReativar, aoMudarSituacao, agoraMs, aoRequisitar, aoRegistarRegresso }: PropsDoAtivo) {
   const { t } = useTranslation();
   const servico = a.grupo === "servico";
   // As requisições só se pedem para uma máquina de serviço (`ativos.view`); a leitura é tolerante e nunca rebenta o detalhe.
@@ -184,9 +190,21 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
   const aberta = a.requisicaoAberta ?? null;
   const agora = agoraMs ?? Date.now();
   const semArmazemCasa = !a.armazemCasa || a.armazemCasa.apagado;
-  // A lista só traz o id da pessoa; o nome vem de `rpc_ativo_ler`, que só se pede quando a ficha é de Pessoas e o RH deixa ver nomes.
-  const lido = useAtivoLido(a.id, a.grupo === "pessoa" && !rhOculto);
+  // A lista só traz o id da pessoa; o nome vem de `rpc_ativo_ler`. Pede-se sempre (o nome do fornecedor, o kit e os prazos também só vêm dela);
+  // quem espera nomes de pessoas (ficha de Pessoas com o RH a mostrar nomes) continua a ver o estado da leitura, os outros não.
+  const quereNomes = a.grupo === "pessoa" && !rhOculto;
+  const lido = useAtivoLido(a.id, true);
   const ocupacoes = lido.ativo?.ocupacoes ?? a.ocupacoes;
+  // Os fornecedores e o valor de corte só se pedem a quem edita (é para escolher fornecedor e ligar peças).
+  const { opcoes: opcoesPatrimonio } = usePatrimonioOpcoes(podeEditar);
+  const extras = lido.ativo;
+  const comExtras: Ativo = {
+    ...a, fornecedorNome: extras?.fornecedorNome ?? null, fornecedorApagado: extras?.fornecedorApagado, podeVerFornecedores: extras?.podeVerFornecedores,
+    kitPecas: extras?.kitPecas, prazos: extras?.prazos, ultimosPrazos: extras?.ultimosPrazos,
+  };
+  // O estado da leitura completa, para todos os grupos: o fornecedor, o kit e os prazos só vêm dela, e não se escondem sem aviso. Sem ativo e sem
+  // carregar (defeito, recusa ou RPC por aplicar) conta como falhada: a ficha fica como a lista, e diz-se.
+  const leitura: EstadoLeitura = lido.aCarregar ? "carregar" : extras ? "ok" : "falhou";
   const conta = contaDoAtivo(a);
   const alugado = a.forma === "alugado";
   const resumo = conta?.forma === "comprado" ? resumoAmortizacao(conta, mes) : null;
@@ -248,7 +266,7 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
           {mostraQuemPaga && conta && (
             <QuemPagaAtivo
               conta={conta} grupo={a.grupo} ocupacoes={ocupacoes} mes={mes} hoje={hoje} rhOculto={rhOculto}
-              nomes={lido.aCarregar ? "aCarregar" : lido.falhou ? "falhou" : "ok"}
+              nomes={quereNomes ? (lido.aCarregar ? "aCarregar" : lido.falhou ? "falhou" : "ok") : "ok"}
               podeEntregar={a.grupo === "pessoa" && !rhOculto && !desativado && !a.ligado && !a.atribuicao}
             />
           )}
@@ -267,6 +285,26 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
               <ArmazemDoAtivoSecao ativo={a} podeVerValor={podeVerValorStock} />
             </div>
           </div>
+
+          <FichaDoAtivo a={comExtras} leitura={leitura} />
+
+          {/* O kit e os prazos vêm de `rpc_ativo_ler`: enquanto carrega reserva-se o espaço (sem saltos), se falhou diz-se, e só depois de lida
+              aparecem as secções (nunca vazias a prometer o que não existe). */}
+          {leitura === "carregar" && (
+            <div
+              role="status" aria-busy="true" data-testid="detalhe-leitura-carregar"
+              className="flex min-h-40 items-center justify-center rounded-2xl border border-dashed bg-muted/20 p-4 text-sm text-muted-foreground"
+            >
+              {t("ativos.detalhe.leituraACarregar")}
+            </div>
+          )}
+          {leitura === "falhou" && (
+            <AvisoAtivo tom="aviso" role="note" data-testid="detalhe-leitura-falhou">{t("ativos.detalhe.leituraFalhou")}</AvisoAtivo>
+          )}
+          {leitura === "ok" && a.grupo === "pessoa" && a.tipo === "ferramentas" && (
+            <KitPecasSecao ativo={comExtras} podeEditar={podeEditar && !desativado} podeVerCustos={podeVerCustos} valorCorte={opcoesPatrimonio?.valorCorteKit ?? 100} candidatos={candidatosKit} />
+          )}
+          {leitura === "ok" && <PrazosSecao ativo={comExtras} podeEditar={podeEditar && !desativado} hoje={hoje} fornecedores={opcoesPatrimonio?.fornecedores ?? []} />}
 
           {servico && (
             <div className="grid items-start gap-4 md:grid-cols-2">

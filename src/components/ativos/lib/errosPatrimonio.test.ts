@@ -13,7 +13,7 @@ describe("ATV55 a ATV59", () => {
       expect(CODIGOS_ATV as readonly string[]).toContain(`ATV${n}`);
       expect(codigoAtv(erro(`ATV${n}`))).toBe(`ATV${n}`);
     }
-    expect(codigoAtv(erro("ATV60"))).toBeNull();
+    expect(codigoAtv(erro("ATV66"))).toBeNull();
   });
 
   it("cada um tem texto próprio em pt e en", () => {

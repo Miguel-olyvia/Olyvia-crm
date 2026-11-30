@@ -29,6 +29,7 @@ vi.mock("@/hooks/ativos/useAtivos", () => ({
 }));
 vi.mock("@/hooks/ativos/useAtivoMutacoes", () => ({ useAtivoMutacoes: () => m.mut }));
 vi.mock("@/hooks/ativos/useAtivoLido", () => ({ useAtivoLido: () => ({ ativo: m.lido, ...m.lidoEstado }) }));
+vi.mock("@/hooks/ativos/usePatrimonioOpcoes", () => ({ usePatrimonioOpcoes: () => ({ opcoes: null, aCarregar: false }) }));
 vi.mock("@/hooks/ativos/useValorStockArmazem", () => ({ useValorStockArmazem: () => m.valorStock }));
 // As máquinas de serviço (armazém de casa e requisições): as leituras e as escritas são simuladas.
 const mq = vi.hoisted(() => ({ requisicoes: [] as unknown[] }));

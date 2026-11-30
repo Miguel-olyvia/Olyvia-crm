@@ -44,6 +44,18 @@ describe("useAtivoLido", () => {
     expect(result.current.ativo!.ligado).toBe(true);
   });
 
+  it("enquanto lê, aCarregar é verdadeiro, sem ativo e sem falha (o detalhe reserva o espaço e diz que está a carregar); depois deixa de ser", async () => {
+    let resolver: (v: unknown) => void = () => {};
+    m.rpc.mockReturnValue(new Promise((r) => { resolver = r; }));
+    const { result } = renderHook(() => useAtivoLido("a1", true), { wrapper: envolver });
+    await waitFor(() => expect(result.current.aCarregar).toBe(true));
+    expect(result.current.ativo).toBeNull();
+    expect(result.current.falhou).toBe(false);
+    resolver({ data: LIDO, error: null });
+    await waitFor(() => expect(result.current.aCarregar).toBe(false));
+    expect(result.current.ativo).not.toBeNull();
+  });
+
   it("desligado (sem ficha aberta) não chama a base", () => {
     renderHook(() => useAtivoLido("a1", false), { wrapper: envolver });
     renderHook(() => useAtivoLido(null, true), { wrapper: envolver });

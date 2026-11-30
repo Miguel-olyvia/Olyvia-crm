@@ -1,8 +1,10 @@
 /**
- * Um ativo lido por `rpc_ativo_ler(p_id, p_organization_id)` (`ativos.view`): o mesmo ativo da lista, mas com as ocupações já com o
- * nome da pessoa (só com `hr.pessoas.retribuicao.view`; a lista só traz o id) e o armazém ligado (só com `inventory.view`). É o que a
- * ficha de um ativo do grupo Pessoas precisa para dizer QUEM pagou cada período. Cliente tolerante: qualquer recusa ou RPC por aplicar
- * devolve `null` e a ficha fica com os dados da lista (sem nomes). Só um defeito vai para o registo de erros.
+ * Um ativo lido por `rpc_ativo_ler(p_id, p_organization_id)` (`ativos.view`): o mesmo ativo da lista, mas com a leitura completa. O detalhe pede-o
+ * SEMPRE, em todos os grupos, porque é só por aqui que vêm o nome do fornecedor (só com `suppliers.view` ou `ativos.edit`), o kit de peças e os
+ * prazos; e, no grupo Pessoas, as ocupações com o nome da pessoa (só com `hr.pessoas.retribuicao.view`; a lista só traz o id, e é o que diz QUEM
+ * pagou cada período) e o armazém ligado (só com `inventory.view`). Cliente tolerante: qualquer recusa ou RPC por aplicar devolve `null`, sem
+ * rebentar; só um defeito vai para o registo de erros e marca `falhou`. O detalhe mostra o estado em todos os grupos (a carregar, falhada ou sem
+ * resposta): nunca esconde o fornecedor, o kit e os prazos sem aviso, e a ficha fica com os dados da lista (sem nomes).
  */
 import { useQuery } from "@tanstack/react-query";
 import { useCompany } from "@/contexts/CompanyContext";

@@ -8,6 +8,7 @@ import { hojeLocal } from "@/lib/hr/custoBase";
 import { LIMITES_ATIVO, TIPOS_ATIVO_ESTRUTURA, TIPOS_ATIVO_PESSOA, modalidadesDaForma, type FormaAquisicao, type GrupoAtivo, type OrigemVida } from "./tipos";
 import type { CampoAtivo } from "./errosAtivo";
 import { numeroDoCampo } from "./numeroCampo";
+import { DETALHES_VAZIOS, detalhesParaEnviar, validarDetalhes, type ContextoDetalhes, type DetalhesFicha } from "./detalhesAtivo";
 
 export interface CamposAtivo {
   grupo: GrupoAtivo;
@@ -42,6 +43,9 @@ export interface CamposAtivo {
   modalidade?: string;
   /** A modalidade com que o formulário abriu (vazia ao criar): `p_detalhes` só leva a modalidade se mudou. */
   modalidadeInicial?: string;
+  /** Os campos da ficha (P3: marca, modelo, fornecedor, garantia, código antigo, IT, horímetro) e os com que o formulário abriu: só o que mudou vai à base. */
+  detalhes?: DetalhesFicha;
+  detalhesIniciais?: DetalhesFicha;
 }
 
 export type ErrosAtivo = Partial<Record<CampoAtivo, string>>;
@@ -164,7 +168,13 @@ export function validarAtivo(c: CamposAtivo): ErrosAtivo {
   if (c.numSerie.trim().length > LIMITES_ATIVO.numSerie) erros.numSerie = "ativos.val.numSerie";
   if (c.localizacao.trim().length > LIMITES_ATIVO.localizacao) erros.localizacao = "ativos.val.localizacao";
   if (c.notas.trim().length > LIMITES_ATIVO.notas) erros.notas = "ativos.val.notas";
-  return erros;
+  // Os campos da ficha e o IMEI do telemóvel; os erros acima ganham (o do número de série por comprimento é mais geral do que o do IMEI).
+  return { ...validarDetalhes(c.detalhes ?? DETALHES_VAZIOS, contextoDosDetalhes(c), undefined, c.detalhesIniciais ?? DETALHES_VAZIOS), ...erros };
+}
+
+/** Onde o ativo está, para os campos da ficha (o que o formulário tem escrito agora). */
+function contextoDosDetalhes(c: CamposAtivo): ContextoDetalhes {
+  return { grupo: c.grupo, tipo: c.tipo, forma: eAlugado(c) ? "alugado" : "comprado", dataCompra: c.dataCompra, inicioAluguer: c.inicioAluguer, numSerie: c.numSerie };
 }
 
 /** Texto vazio vira `null`, como a base normaliza. */
@@ -216,15 +226,18 @@ function camposDoAlugado(c: CamposAtivo): Record<string, unknown> {
 }
 
 /**
- * `p_detalhes` (lista fechada de chaves, nesta parte só a modalidade): só vai se a modalidade mudou em relação à de abertura, para não gravar nem
- * registar um evento sem mudança. Voltar à omissão (compra, renting) limpa-a com `null`. Uma modalidade que não é da forma efetiva não segue.
+ * `p_detalhes` (lista fechada de chaves: a modalidade e os campos da ficha): só vai o que mudou em relação ao que o formulário abriu, para não gravar
+ * nem registar um evento sem mudança. Voltar à omissão da modalidade (compra, renting) limpa-a com `null`, e apagar um campo da ficha também. Uma
+ * modalidade que não é da forma efetiva não segue. Sem nada a mudar, `null` (a chave nem vai).
  */
-function detalhesDoAtivo(c: CamposAtivo): { modalidade: string | null } | null {
+function detalhesDoAtivo(c: CamposAtivo): Record<string, unknown> | null {
   const validas = modalidadesDaForma(eAlugado(c) ? "alugado" : "comprado") as readonly string[];
   const escolhida = c.modalidade ?? "";
   const atual = validas.includes(escolhida) ? escolhida : "";
-  if (atual === (c.modalidadeInicial ?? "")) return null;
-  return { modalidade: atual === "" ? null : atual };
+  const modalidade: Record<string, unknown> = atual === (c.modalidadeInicial ?? "") ? {} : { modalidade: atual === "" ? null : atual };
+  const ficha = detalhesParaEnviar(c.detalhes ?? DETALHES_VAZIOS, c.detalhesIniciais ?? DETALHES_VAZIOS, contextoDosDetalhes(c));
+  const todos = { ...modalidade, ...ficha };
+  return Object.keys(todos).length === 0 ? null : todos;
 }
 
 /**

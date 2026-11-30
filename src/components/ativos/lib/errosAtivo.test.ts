@@ -82,8 +82,8 @@ describe("requisições do armazém (ATV38 a ATV54)", () => {
       expect(codigoAtv({ code: "P0001", message: "outra coisa", details: `${codigo}: motivo` })).toBe(codigo);
       expect(chaveDoErro(erro(codigo))).toBe(`ativos.erro.${codigo}`);
     }
-    // O primeiro código que o desenho ainda não define (ATV55 a ATV59 são do estado de uso e da modalidade, P2).
-    expect(codigoAtv(erro("ATV60"))).toBeNull();
+    // O primeiro código que o desenho ainda não define (ATV55 a ATV59 são do estado de uso e da modalidade, P2; ATV60 a ATV65 dos campos da ficha, P3).
+    expect(codigoAtv(erro("ATV66"))).toBeNull();
   });
 
   it("o campo do formulário de cada erro", () => {

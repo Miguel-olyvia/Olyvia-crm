@@ -33,7 +33,9 @@ import { custoParadoDosAtivos } from "@/components/ativos/lib/amortizacaoAtivo";
 import { ICONE_GRUPO, TOM_GRUPO } from "@/components/ativos/lib/ativosUi";
 import { useAgora } from "@/components/ativos/lib/useAgora";
 import type { Requisicao } from "@/components/ativos/lib/requisicao";
-import { doEstado, filtrarAtivos, FILTROS_ESTADO, FILTROS_USO, type FiltroEstado, type FiltroUso } from "@/components/ativos/lib/filtrarAtivos";
+import {
+  doEstado, filtrarAtivos, FILTRO_FICHA_VAZIO, FILTROS_ESTADO, FILTROS_USO, marcasDaLista, modelosDaLista, type FiltroEstado, type FiltroFicha, type FiltroUso,
+} from "@/components/ativos/lib/filtrarAtivos";
 import { estadoDoAtivo, totaisAtivos } from "@/components/ativos/lib/resumoAtivo";
 import { GRUPOS_ATIVO, type Ativo, type AtivosLidos, type GrupoAtivo } from "@/components/ativos/lib/tipos";
 import { FOCO } from "@/components/ficha-comum/estilosAbas";
@@ -46,6 +48,7 @@ import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCompany } from "@/contexts/CompanyContext";
 import { useAtivos } from "@/hooks/ativos/useAtivos";
+import { usePatrimonioOpcoes } from "@/hooks/ativos/usePatrimonioOpcoes";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useTranslation } from "@/hooks/useTranslation";
 import { hojeLocal } from "@/lib/hr/custoBase";
@@ -72,6 +75,21 @@ interface PainelSheet {
 
 const procurarEm = (dados: AtivosLidos, id: string): Ativo | null =>
   [...dados.servico, ...dados.estrutura, ...dados.pessoa].find((a) => a.id === id) ?? null;
+
+/** Um filtro da ficha (marca, modelo, fornecedor, garantia): uma lista com «todos» no início. `opcoes` são textos (a marca e o modelo valem o que dizem) ou pares valor e texto. */
+function FiltroDaFicha({
+  id, rotulo, todas, valor, opcoes, aoMudar,
+}: { id: string; rotulo: string; todas: string; valor: string; opcoes: readonly (string | { value: string; label: string })[]; aoMudar: (v: string) => void }) {
+  const lista = opcoes.map((o) => (typeof o === "string" ? { value: o, label: o } : o));
+  return (
+    <div className="flex w-full items-center gap-2 sm:w-auto">
+      <Label htmlFor={id} className="shrink-0 text-sm font-normal text-muted-foreground">{rotulo}</Label>
+      <div className="min-w-0 flex-1 sm:w-44 sm:flex-none">
+        <NativeSelect id={id} className={cn("h-11 rounded-xl", FOCO)} value={valor} onValueChange={aoMudar} options={[{ value: "", label: todas }, ...lista]} />
+      </div>
+    </div>
+  );
+}
 
 /** O atalho «/» leva à pesquisa, desde que não se esteja a escrever noutro campo nem haja uma folha ou um diálogo aberto. */
 function useAtalhoPesquisa() {
@@ -126,6 +144,8 @@ export default function Ativos() {
   const [texto, setTexto] = useState("");
   const [estado, setEstado] = useState<FiltroEstado>("ativos");
   const [uso, setUso] = useState<FiltroUso>("todos");
+  // Os filtros da ficha (P3): marca, modelo, fornecedor e garantia a terminar. `hoje` junta-se ao aplicar.
+  const [ficha, setFicha] = useState<FiltroFicha>(FILTRO_FICHA_VAZIO);
   const [aviso, setAviso] = useState<string | null>(null);
   const [erroAcao, setErroAcao] = useState<string | null>(null);
   const [painel, setPainel] = useState<PainelSheet | null>(null);
@@ -145,6 +165,8 @@ export default function Ativos() {
   const leitura = useAtivos({ incluirDesativados: estado !== "ativos", enabled: podeVer && !permissoesACarregar });
   const dados = leitura.dados;
   const hoje = hojeLocal();
+  // Os fornecedores (só o nome, para o filtro): se não puderam ser lidos, o filtro por fornecedor não aparece.
+  const { opcoes: opcoesPatrimonio } = usePatrimonioOpcoes(podeVer && !permissoesACarregar);
   const mes = hoje.slice(0, 7);
   const rhOculto = dados?.rhOculto ?? true;
   // Sem `ativos.custos.view` a base não devolve os valores: nada de totais nem de valores, e registar e editar (que os escrevem) ficam desligados.
@@ -154,6 +176,12 @@ export default function Ativos() {
   // Sem o filtro (a base deixou de devolver a situação) o estado de uso aplicado é «todos»: a lista nunca fica vazia por um filtro que já não se vê.
   const usoAplicado: FiltroUso = temEstadoDeUso ? uso : "todos";
   useEffect(() => { if (!temEstadoDeUso && uso !== "todos") setUso("todos"); }, [temEstadoDeUso, uso]);
+
+  // Os filtros da ficha só aparecem quando há o que filtrar (a base antiga, ou uma organização sem nada preenchido, não os mostra).
+  const todosOsAtivos = useMemo(() => (dados ? [...dados.servico, ...dados.estrutura, ...dados.pessoa] : []), [dados]);
+  const temFicha = todosOsAtivos.some((a) => a.marca || a.modelo || a.fornecedorId || a.garantiaAte);
+  const fichaAplicada: FiltroFicha = temFicha ? { ...ficha, hoje } : FILTRO_FICHA_VAZIO;
+  const fichaAtiva = fichaAplicada.marca !== "" || fichaAplicada.modelo !== "" || fichaAplicada.fornecedorId !== "" || fichaAplicada.garantiaDias !== null;
 
   const contagens = useMemo(
     () => Object.fromEntries(GRUPOS_ATIVO.map((g) => [g, dados ? doEstado(dados[g], estado).length : 0])) as Record<GrupoAtivo, number>,
@@ -220,17 +248,23 @@ export default function Ativos() {
 
   const lista = (g: GrupoAtivo, dadosDoGrupo: readonly Ativo[]): JSX.Element => {
     if (doEstado(dadosDoGrupo, estado).length === 0) return estadoVazio(g);
-    const filtrado = filtrarAtivos(dadosDoGrupo, estado, texto, rhOculto, usoAplicado);
-    // Só o filtro por estado de uso (sem pesquisa) tirou tudo: diz-o e dá um botão para o limpar.
-    const soOFiltroDeUso = usoAplicado !== "todos" && texto.trim() === "";
+    const filtrado = filtrarAtivos(dadosDoGrupo, estado, texto, rhOculto, usoAplicado, fichaAplicada);
+    // Só os filtros (sem pesquisa) tiraram tudo: diz-o e dá um botão para os limpar.
+    const soOsFiltros = (usoAplicado !== "todos" || fichaAtiva) && texto.trim() === "";
+    const mensagemVazia = !soOsFiltros ? "ativos.vazio.pesquisa" : usoAplicado !== "todos" ? "ativos.vazio.uso" : "ativos.vazio.ficha";
     return filtrado.length === 0
       ? (
         <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
           <Search aria-hidden="true" className="h-6 w-6 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground">{t(soOFiltroDeUso ? "ativos.vazio.uso" : "ativos.vazio.pesquisa")}</p>
+          <p className="text-sm text-muted-foreground">{t(mensagemVazia)}</p>
           {usoAplicado !== "todos" && (
             <Button type="button" variant="outline" onClick={() => { setUso("todos"); setAviso(null); }} className={cn("min-h-11 rounded-xl", FOCO)}>
               {t("ativos.filtro.uso.limpar")}
+            </Button>
+          )}
+          {fichaAtiva && (
+            <Button type="button" variant="outline" onClick={() => { setFicha(FILTRO_FICHA_VAZIO); setAviso(null); }} className={cn("min-h-11 rounded-xl", FOCO)}>
+              {t("ativos.filtro.fichaLimpar")}
             </Button>
           )}
         </div>
@@ -239,7 +273,7 @@ export default function Ativos() {
   };
 
   const resumo = (dadosDoGrupo: readonly Ativo[]): string =>
-    t("ativos.resumo", { n: filtrarAtivos(dadosDoGrupo, estado, texto, rhOculto, usoAplicado).length, total: doEstado(dadosDoGrupo, estado).length });
+    t("ativos.resumo", { n: filtrarAtivos(dadosDoGrupo, estado, texto, rhOculto, usoAplicado, fichaAplicada).length, total: doEstado(dadosDoGrupo, estado).length });
   const pesquisaAtiva = texto.trim() !== "";
 
   const painelDoGrupo = (g: GrupoAtivo, d: AtivosLidos): JSX.Element => (
@@ -283,6 +317,23 @@ export default function Ativos() {
               />
             </div>
           </div>
+        )}
+        {temFicha && (
+          <>
+            <FiltroDaFicha id="ativos-marca" rotulo={t("ativos.filtro.marca")} todas={t("ativos.filtro.marcaTodas")} valor={ficha.marca} opcoes={marcasDaLista(todosOsAtivos)} aoMudar={(v) => { setFicha((f) => ({ ...f, marca: v })); setAviso(null); }} />
+            <FiltroDaFicha id="ativos-modelo" rotulo={t("ativos.filtro.modelo")} todas={t("ativos.filtro.modeloTodos")} valor={ficha.modelo} opcoes={modelosDaLista(todosOsAtivos)} aoMudar={(v) => { setFicha((f) => ({ ...f, modelo: v })); setAviso(null); }} />
+            {opcoesPatrimonio && opcoesPatrimonio.fornecedores.length > 0 && (
+              <FiltroDaFicha
+                id="ativos-fornecedor" rotulo={t("ativos.filtro.fornecedor")} todas={t("ativos.filtro.fornecedorTodos")} valor={ficha.fornecedorId}
+                opcoes={opcoesPatrimonio.fornecedores.map((f) => ({ value: f.id, label: f.nome }))} aoMudar={(v) => { setFicha((f) => ({ ...f, fornecedorId: v })); setAviso(null); }}
+              />
+            )}
+            <FiltroDaFicha
+              id="ativos-garantia" rotulo={t("ativos.filtro.garantia")} todas={t("ativos.filtro.garantiaTodas")} valor={ficha.garantiaDias === null ? "" : String(ficha.garantiaDias)}
+              opcoes={[30, 60, 90].map((d) => ({ value: String(d), label: t(`ativos.filtro.garantia${d}`) }))}
+              aoMudar={(v) => { setFicha((f) => ({ ...f, garantiaDias: v === "" ? null : Number(v) })); setAviso(null); }}
+            />
+          </>
         )}
         <p
           role="status" aria-live="polite" data-testid="ativos-resumo"
@@ -433,7 +484,7 @@ export default function Ativos() {
       )}
 
       <AtivoDetalhe
-        ativo={detalhe} mes={mes} hoje={hoje} centrosCusto={dados?.centrosCusto ?? []} rhOculto={rhOculto} podeEditar={podeEditar} podeVerValorStock={podeVerValorStock} podeVerCustos={podeVerCustos}
+        ativo={detalhe} candidatosKit={todosOsAtivos} mes={mes} hoje={hoje} centrosCusto={dados?.centrosCusto ?? []} rhOculto={rhOculto} podeEditar={podeEditar} podeVerValorStock={podeVerValorStock} podeVerCustos={podeVerCustos}
         aoFechar={() => setDetalheId(null)} aoFecharFoco={devolverFoco} aoEditar={editar} aoDesativar={desativar} aoReativar={reativar} aoMudarSituacao={mudarSituacao}
         agoraMs={agoraMs} aoRequisitar={requisitar} aoRegistarRegresso={registarRegresso}
       />
