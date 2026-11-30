@@ -267,10 +267,6 @@
   "nome": "Compras com e sem fornecedor de demonstração",
   "oque": "Compras a fornecedores a partir de contratos, separando as do fornecedor de demonstração. Se não baterem com o total das compras, usa só os 10 maiores fornecedores e avisa."
  },
- "d.xc.mail": {
-  "nome": "Emails e avisos ao cliente falhados",
-  "oque": "Emails por estado de envio e avisos ao cliente por estado, para mostrar os que falharam."
- },
  "d.xc.notas": {
   "nome": "Contagem das notas do Cérebro",
   "oque": "Total de notas guardadas no Cérebro, somando todos os tipos."

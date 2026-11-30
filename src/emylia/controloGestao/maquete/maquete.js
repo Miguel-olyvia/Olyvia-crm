@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 0b6b79c7b4e4 — não editar à mão.
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template f8798a29aada — não editar à mão.
  * O código abaixo é o da maquete aprovada do Controlo de Gestão, sem alterações de lógica (ver TROCAS no script).
  * O Analista usa opts.claude (analista/motorApp.ts: Gemini pela Edge Function controlo-gestao-ai); sem ele fica escondido. */
 /* eslint-disable */
@@ -2628,17 +2628,6 @@ function notifHtml() {
   return `<div class="xrs">${xs.map(t => { const p = PRI[t.prioridade] || ["", "neu"];
     return `<div class="xr ${p[1] === "bad" ? "urg" : ""}"><div class="tx"><b>${esc(NTN[t.tipo] || t.tipo)}</b><span><span class="b ${p[1]}">${p[0]}</span> ${num(t.n)} no total</span></div><div class="vv">${num(t.por_ler)}<small>por ler</small></div></div>`; }).join("")}</div>`;
 }
-function comFalhHtml() {
-  const x = xc(), PT = XD.portal, av = PT.avisos_ao_cliente, tipos = [...new Set(av.map(a => a.tipo))];
-  const pm = x.mailT ? x.mailF / x.mailT : 0, R = 38, L = 2 * Math.PI * R, ag = sum(XD.notif.correio_agendado.map(c => c.n)), cr = XD.notif.correio;
-  const ST_AV = { enviado: "--success", falhado: "--destructive", pendente: "--warning", base: "--cat-aj" };
-  return `<div class="cf"><div class="ring-w"><svg class="ring" viewBox="0 0 100 100" role="img" aria-label="Emails falhados ${pct(pm, 0)}"><circle cx="50" cy="50" r="${R}" fill="none" style="stroke:hsl(var(--success)/.35)" stroke-width="10"/><circle class="ring-a" cx="50" cy="50" r="${R}" fill="none" style="stroke:hsl(var(--destructive))" stroke-width="10" stroke-dasharray="${(L * pm).toFixed(1)} ${L.toFixed(1)}" transform="rotate(-90 50 50)"/><text x="50" y="55" text-anchor="middle" font-size="17" font-weight="780" style="fill:hsl(var(--destructive))">${pct(pm, 0)}</text></svg>
-      <div><div class="tn">${num(x.mailF)} de ${num(x.mailT)} emails falharam</div><div class="ts">Enviados com sucesso: ${num(x.mailT - x.mailF)} · entre ${dt((cr[0] || {}).de)} e ${dt((cr[0] || {}).ate)} · ${num(ag)} agendados por enviar. Correio falhado = email_logs.status «failed» ÷ total.</div></div></div>
-    <div class="sec">Avisos automáticos ao cliente · ${num(x.avF)} de ${num(x.avT)} falharam</div>
-    <div class="avs">${tipos.map(t => { const rs = av.filter(a => a.tipo === t), tot = sum(rs.map(r => r.n)), f = sum(rs.filter(r => r.estado === "falhado").map(r => r.n));
-      return `<div class="avr"><span class="nm">${esc(AVN[t] || t)}</span>${xbar(rs.map(r => [r.n, ST_AV[r.estado] || "--cat-aj", `${AVN[t] || t} · ${r.estado}: ${r.n}`]), tot, `${AVN[t] || t}: ${rs.map(r => `${r.estado} ${r.n}`).join(", ")}`)}<span class="vv">${f ? `<b class="mg bad">${f}</b> / ` : ""}${tot}</span></div>`; }).join("")}</div>
-    <div class="lg" style="margin-top:8px">${Object.entries(ST_AV).map(([k, c]) => `<span><i style="background:hsl(var(${c}))"></i>${k}</span>`).join("")}</div>`;
-}
 function portalHtml() {
   const PT = XD.portal, cs = PT.contas_portal, docs = PT.documentos_publicados, O = PT.aceitacao_otp, msg = PT.mensagens.find(m => m.autor_tipo === "cliente") || { n: 0, lidas: 0 };
   const DN = { proposal: "Propostas", contract: "Contratos", quote: "Orçamentos" }, CN = { signed: "Assinaram", sent: "Convite enviado", viewed: "Viram" };
@@ -2714,10 +2703,9 @@ function vOperacao() {
   const x = xc(), N9 = XD.notif.notificacoes, CP = XD.compras;
   return `<div class="anim">
   <section class="op-hero" aria-labelledby="opT"><div class="op-a"><div class="op-n">${num(x.ctLer)}</div><div><h2 id="opT">Contratos assinados pelo cliente, por ler</h2><p>O cliente já assinou e ninguém abriu o aviso. Com mais ${num(x.prLer)} propostas aceites por ler: <b>${num(x.urgN)}</b> urgentes.</p><p class="op-rt">${rtXt("09")}</p></div></div>
-    <div class="op-s"><div><span>Por tratar</span><b>${num(N9.por_tratar)}</b><small>de ${num(N9.total)} notificações</small></div><div><span>Emails falhados</span><b>${pct(x.mailT ? x.mailF / x.mailT : null, 0)}</b><small>${num(x.mailF)} de ${num(x.mailT)}</small></div><div><span>Avisos ao cliente falhados</span><b>${num(x.avF)}</b><small>de ${num(x.avT)}</small></div></div></section>
-  <div class="grid g2e" style="margin-bottom:16px">
+    <div class="op-s"><div><span>Por tratar</span><b>${num(N9.por_tratar)}</b><small>de ${num(N9.total)} notificações</small></div></div></section>
+  <div style="margin-bottom:16px">
     <section class="card" aria-labelledby="ntT"><div class="ch"><div><h2 id="ntT">Notificações por tratar</h2>${subt("Por tipo, as urgentes primeiro.", `${num(N9.por_tratar)} por tratar (não lidas, não dispensadas e não resolvidas) e ${num(N9.por_ler)} por ler.`)}</div><div class="r">${rtX("09")}</div></div>${notifHtml()}${fontes(`notifications · ${dt(N9.de)}–${dt(N9.ate)}`)}</section>
-    <section class="card" aria-labelledby="cfT"><div class="ch"><div><h2 id="cfT">Comunicações falhadas</h2><p class="d">Emails da app e avisos ao cliente que não chegaram.</p></div><div class="r">${rtX("09")}</div></div>${comFalhHtml()}${fontes("email_logs · scheduled_emails · negocio_avisos_cliente")}</section>
   </div>
   <div class="grid g2e" style="margin-bottom:16px">
     <section class="card" aria-labelledby="cpT"><div class="ch"><div><h2 id="cpT">Compras e fornecedores</h2>${subt(`${num(sum(CP.pos_por_estado.map(p => p.n)))} encomendas a fornecedor.`, CP.pos_por_estado.map(p => `${num(p.n)} ${({ received: "recebidas", pending: "pendentes", ordered: "encomendadas" })[p.status] || p.status}`).join(", ") + ".")}</div><div class="r">${rtX("06")}</div></div>${comprasHtml()}${fontes("purchase_orders · fn_supplier_contract_sla_days · supplier_po_publications · supplier_contracts · item_supplier_price_history")}</section>
@@ -2767,7 +2755,6 @@ renderView = function () { const ent = ENTRAR; _renderView0(); if ($("#cgS")) cg
 function extBrief() {
   if (!XD) return []; const x = xc(), pm = x.mailT ? x.mailF / x.mailT : 0, F = [];
   if (x.ctLer) F.push({ k: "ctLer", x: "09", s: "bad", go: "#/operacao", p: sx`${x.ctLer} contratos assinados pelo cliente ainda estão por ler, entre ${x.urgN} notificações urgentes.` });
-  if (x.mailF) F.push({ k: "mail", x: "09", s: pm > 0.25 ? "bad" : "warn", go: "#/operacao", p: sx`Falharam ${pct(pm, 0)} dos emails (${x.mailF} de ${x.mailT}) e ${x.avF} de ${x.avT} avisos ao cliente.` });
   return F;
 }
 function extCEO() {
@@ -2779,8 +2766,6 @@ function riscosOpHtml(skip = []) {
   const R = [
     x.ctLer && { k: "ctLer", s: "bad", t: `${x.ctLer} contratos assinados pelo cliente por ler`, d: "O cliente assinou e o aviso continua por abrir: confirmar quem dá seguimento (pagamento, medidas, plano).", go: "#/operacao" },
     x.prLer && { s: "bad", t: `${x.prLer} propostas aceites pelo cliente por ler`, d: "Avisos urgentes no sino que ninguém abriu.", go: "#/operacao" },
-    x.mailF && { k: "mail", s: pm > 0.25 ? "bad" : "warn", t: `${pct(pm, 0)} dos emails falharam`, d: `${x.mailF} de ${x.mailT} emails da app não saíram. Verificar a configuração do envio.`, go: "#/operacao" },
-    x.avF && { s: "warn", t: `${x.avF} de ${x.avT} avisos ao cliente falharam`, d: "Avisos de fase, fatura, pagamento e plano que não chegaram ao cliente.", go: "#/operacao" },
     H.contratos_a_terminar.termo_certo_sem_data_fim && { s: "warn", t: `${H.contratos_a_terminar.termo_certo_sem_data_fim} contratos a termo sem data de fim`, d: `E ${H.sem_data_admissao} pessoas sem data de admissão: sem isto, o RH não avisa contratos a terminar.`, go: "#/operacao" }
   ].filter(a => a && !skip.includes(a.k));
   return `<section class="card" aria-labelledby="roT"><div class="ch"><div><h2 id="roT">Riscos operacionais</h2>${subt("Sem valor em € direto, mas pedem dono.", `Pontos das fontes novas que não entram nas «3 decisões de hoje».${skip.length ? " Os que já estão nos 3 pontos do dia, no topo, não se repetem aqui." : ""}`)}</div><div class="r">${rtX("09")}<a class="btn sm" href="#/operacao">Abrir Operação</a></div></div>
@@ -2790,7 +2775,7 @@ if (XD) {
   EXT.tabs.push(
     { k: "comercial", n: "Comercial", rail: "target", sub: "O funil dos negócios reais, as propostas e a agenda de visitas. Fontes novas extraídas a " + dt(XD.gerado_em["01"], 1) + "; negócios de teste e internos ficam fora.", view: vComercial },
     /* separador Cérebro: no módulo /cerebro */
-    { k: "operacao", n: "Operação", rail: "warn", c: () => XD.notif.notificacoes.por_tratar, sub: "A saúde do dia a dia: notificações por tratar, comunicações falhadas, portal, compras, RH e o que ainda não tem registo.", view: vOperacao }
+    { k: "operacao", n: "Operação", rail: "warn", c: () => XD.notif.notificacoes.por_tratar, sub: "A saúde do dia a dia: notificações por tratar, portal, compras, RH e o que ainda não tem registo.", view: vOperacao }
   );
   EXT.atalhos.push(() => { const x = xc(); return [
     { k: "comercial", ic: "target", n: "Comercial", v: pct(x.tx.rE ? x.tx.rA / x.tx.rE : null, 0), h: `aceitação das propostas (negócios reais) · ${rtXt("03")}` },
@@ -2815,19 +2800,14 @@ if (XD) {
           <div class="sl-row info sx" style="--si:4"><div class="tx"><b>Notas no Cérebro</b><span>${XD.grafo.resumo.nos} pontos · ${XD.grafo.resumo.arestas} ligações · atualiza de 15 em 15 min</span></div><div class="vv">${num(x.notas)}</div></div></div></div></div>` },
       { t: "Operação", x: "09", h: `${sHead(`${num(XD.notif.notificacoes.por_tratar)} notificações por tratar`, "Saúde operacional")}<div class="sl-c"><div class="sl-rows">
           <div class="sl-row bad sx" style="--si:0"><div class="tx"><b>Contratos assinados pelo cliente por ler</b><span>Mais ${num(x.prLer)} propostas aceites pelo cliente por ler · ${num(x.urgN)} urgentes</span></div><div class="vv">${num(x.ctLer)}</div></div>
-          <div class="sl-row ${pm > 0.25 ? "bad" : "warn"} sx" style="--si:1"><div class="tx"><b>Emails falhados</b><span>${num(x.mailF)} de ${num(x.mailT)} emails da app</span></div><div class="vv">${pct(pm, 0)}</div></div>
-          <div class="sl-row warn sx" style="--si:2"><div class="tx"><b>Avisos ao cliente falhados</b><span>fase, fatura, pagamento e plano</span></div><div class="vv">${num(x.avF)}<small>de ${num(x.avT)}</small></div></div>
-          <div class="sl-row info sx" style="--si:3"><div class="tx"><b>Compras por receber</b><span>${pl(XD.compras.por_receber.pos, "PO", "POs")} · o Fornecedor Demo fica à parte</span></div><div class="vv">${eur(XD.compras.por_receber.valor)}</div></div>
-          <div class="sl-row info sx" style="--si:4"><div class="tx"><b>Módulos sem registo</b><span>${VAZIOS.slice(0, 5).map(v => v.n).join(" · ")}…</span></div><div class="vv">${VAZIOS.length}</div></div></div></div>` }
+          <div class="sl-row info sx" style="--si:1"><div class="tx"><b>Compras por receber</b><span>${pl(XD.compras.por_receber.pos, "PO", "POs")} · o Fornecedor Demo fica à parte</span></div><div class="vv">${eur(XD.compras.por_receber.valor)}</div></div>
+          <div class="sl-row info sx" style="--si:2"><div class="tx"><b>Módulos sem registo</b><span>${VAZIOS.slice(0, 5).map(v => v.n).join(" · ")}…</span></div><div class="vv">${VAZIOS.length}</div></div></div></div>` }
     ]; });
   const itNeg = (nr, r) => ({ go: `neg:${nr}`, l: `Nº ${nr} · ${negCli(nr)}`, r });
   EXT.intents.push(
     { re: /funil|conversa|pipeline|etapas? (comercia|de venda)/, ex: "Funil comercial", f: () => { const x = xc(), S = funilEtapas();
       return { ic: "target", k: "Funil comercial · reais", v: `${num(x.C.com_ec_emitida)} de ${num(x.C.negocios)}`, t: `Dos <b>${num(x.C.negocios)}</b> negócios reais, ${S.map(s => `${s.l.toLowerCase().replace("(ec)", "(EC)")} <b>${num(s.n)}</b>`).join(", ")}. A queda está na assinatura: <b>${eur(x.porAss.v)}</b> em ${num(x.porAss.n)} contratos em rascunho ou à espera do cliente (sem IVA, ${rtXt("03")}). Aceite sem EC no modelo principal: ${eur(porAss0())} sem IVA. ${foraTxt()}`,
         items: S.map(s => ({ href: "#/comercial", l: s.l, r: num(s.n) })), all: { href: "#/comercial", l: "Abrir o separador Comercial" } }; } },
-    { re: /e-?mails?|correio|falhad|comunica/, ex: "Emails falhados", f: () => { const x = xc();
-      return { ic: "warn", k: "Comunicações falhadas", v: pct(x.mailT ? x.mailF / x.mailT : null, 0), t: `<b>${num(x.mailF)}</b> de <b>${num(x.mailT)}</b> emails falharam; dos avisos automáticos ao cliente falharam <b>${num(x.avF)}</b> de ${num(x.avT)}.`,
-        items: XD.notif.correio.map(c => ({ href: "#/operacao", l: c.status === "failed" ? "Falhados" : "Enviados", r: num(c.n) })), all: { href: "#/operacao", l: "Abrir o separador Operação" } }; } },
     { re: /agente|cerebro/, ex: "Decisões dos agentes", f: () => { const B = XD.cerebro;
       return { ic: "spark", k: "Decisões dos agentes", v: num(B.decisoes_a_espera_total), t: `<b>${num(B.decisoes_a_espera_total)}</b> decisões à espera, <b>${num(B.decisoes_a_espera_obras_reais)}</b> em obras reais. Os agentes fizeram <b>${num(B.feitos_historico.total)}</b> coisas (${num(B.feitos_historico.sozinhos)} sozinhos) e recusaram-se ${num(B.recusadas)} de ${num(B.propostas_vistas)} propostas. Última escrita no Cérebro às ${hhmm(B.ultima_escrita)}.`,
         items: B.obras.filter(o => o.pedem_decisao).map(o => ({ ...itNeg(o.numero, `${o.pedem_decisao} à espera`), k: o.qual })), all: { href: "/cerebro", l: "Abrir o Cérebro" } }; } },
@@ -3446,8 +3426,8 @@ const LIG_VAL = (() => {
     // Cérebro e Operação (fontes novas)
     "i.cb.notas": X(x => num(x.notas)), "i.cb.decisoes": X((x, Z) => num(Z.cerebro.decisoes_a_espera_total)), "i.cb.feitos": X((x, Z) => num(Z.cerebro.feitos_historico.total)),
     "i.cb.constelacao": X((x, Z) => `${num(Z.grafo.nos.length)} nós · ${num(Z.grafo.arestas.length)} ligações`),
-    "i.op.ct_por_ler": X(x => num(x.ctLer)), "i.op.por_tratar": X((x, Z) => num(Z.notif.notificacoes.por_tratar)), "i.op.emails": X(x => pct(x.mailT ? x.mailF / x.mailT : null, 0)),
-    "i.op.avisos": X(x => num(x.avF)), "i.op.compras": X(x => eur(x.fornV)), "i.op.reservas": X(x => pct(x.cob, 0)),
+    "i.op.ct_por_ler": X(x => num(x.ctLer)), "i.op.por_tratar": X((x, Z) => num(Z.notif.notificacoes.por_tratar)),
+    "i.op.compras": X(x => eur(x.fornV)), "i.op.reservas": X(x => pct(x.cob, 0)),
     "i.op.portal": X((x, Z) => num(sum(Z.portal.contas_portal.map(c => c.n)))), "i.op.rh": X((x, Z) => num(Z.rh.ativas)), "i.op.vazios": () => (XD ? pl(VAZIOS.length, "módulo", "módulos") : null),
     "i.rodape.retratos": () => RETRATO_TXT()
   };
@@ -3488,7 +3468,7 @@ const LIG_DER = (() => {
     "d.XQ": () => (XD ? pl(Object.keys(XD.qual).length, "negócio classificado", "negócios classificados") : null),
     "d.xc.C": () => (XD ? pl(xc().C.negocios, "negócio real", "negócios reais") : null), "d.xc.porAss": () => (XD ? `${eur(xc().porAss.v)} sem IVA` : null),
     "d.xc.tx": () => (XD ? pct(xc().tx.rE ? xc().tx.rA / xc().tx.rE : null, 0) : null), "d.xc.desc": () => (XD ? `${xc().desc.length} com desconto · ${xc().aprR.length} aprovados abaixo da margem` : null),
-    "d.xc.notif": () => (XD ? `${num(xc().urgN)} urgentes por ler` : null), "d.xc.mail": () => (XD ? `${num(xc().mailF)} de ${num(xc().mailT)} emails falhados` : null),
+    "d.xc.notif": () => (XD ? `${num(xc().urgN)} urgentes por ler` : null),
     "d.xc.forn": () => (XD ? eur(xc().fornV) : null), "d.xc.cob": () => (XD ? pct(xc().cob, 0) : null), "d.xc.notas": () => (XD ? num(xc().notas) : null)
   };
 })();
@@ -3681,7 +3661,7 @@ const LIG_PROB = [
       `É a etapa comercial (EC emitida), não o estado da obra: hoje ${OBRAS_OK.filter(o => o.estado === "planeada").length} das ${OBRAS_OK.length} obras estão «planeada».`,
       "As «As 3 decisões de hoje» continuam a ordenar por valor números com e sem IVA; cada um leva o seu selo."] }] },
   { g: "Dados de teste", s: "warn", p: [
-    { t: "Faturas de teste e avisos ao cliente pendentes", nos: ["t.faturas.numero", "i.al.faturas_teste", "i.fat.excluidas", "i.fat.faturado", "t.negocio_avisos_cliente", "i.op.avisos"], l: [
+    { t: "Faturas de teste e avisos ao cliente pendentes", nos: ["t.faturas.numero", "i.al.faturas_teste", "i.fat.excluidas", "i.fat.faturado", "t.negocio_avisos_cliente"], l: [
       `As faturas fora da série FT|FR|FS|NC aaaa/ (ou anuladas) ficam fora do faturado e do recebido: hoje ${FATS_X.length} faturas (${eur(sum(FATS_X.map(f => f.total)))}).`,
       "A ferramenta «Levar até ao arranque» mexeu em 29 negócios reais (Nº 1017 a 1047): faturas FT 2026/TESTE-10xx pagas e validadas e avisos ao cliente.",
       "Há avisos ao cliente pendentes (fatura, pagamento, plano, início de serviço, fase) e falhados. Se o envio estiver ligado, clientes reais recebem avisos sobre faturas e pagamentos de teste."] }] },
@@ -4309,12 +4289,11 @@ const AN_TOOLS = [
           agentes: AGS.map(([k, n]) => { const pr = B.propostas_por_agente.find(a => a.agente === k) || {}; return { agente: n, degrau_de_origem: DEGR[B.degraus_de_origem[k] || 0], propostas_agora: pr.total || 0, pedem_decisao: pr.pedem || 0, feito_sozinho: FH.por_agente[k] || 0 }; }),
           obras: B.obras.map(o => ({ negocio: o.numero, qualidade: o.qual, estado: o.estado, pedem_decisao: o.pedem_decisao, so_observam: o.so_observam, feitos_hoje: o.feitos_hoje })), notas_por_tipo: B.notas_por_tipo.map(t => ({ tipo: CG_PL[t.tipo] || t.tipo, n: t.n })) } }); } },
   { name: "operacao", passo: i => `A ler a operação${i.area && i.area !== "tudo" ? " (" + i.area.replace("_", " ") + ")" : ""}…`, feito: () => "Operação lida",
-    description: "Fontes novas, só contagens: notificações por tratar e por ler, emails e avisos ao cliente falhados, portal do cliente, compras e fornecedores, reservas das EC e stock, RH em totais, pós-obra, módulos sem registo.",
-    inputSchema: { type: "object", properties: { area: { type: "string", enum: ["notificacoes", "comunicacoes", "portal", "compras", "inventario", "rh", "pos_obra", "vazios", "tudo"] } } },
+    description: "Fontes novas, só contagens: notificações por tratar e por ler, portal do cliente, compras e fornecedores, reservas das EC e stock, RH em totais, pós-obra, módulos sem registo.",
+    inputSchema: { type: "object", properties: { area: { type: "string", enum: ["notificacoes", "portal", "compras", "inventario", "rh", "pos_obra", "vazios", "tudo"] } } },
     run(i) { if (!XD) return anRes({ fonte: ["Operação"], sem_registo: ["Fontes novas não carregadas"], dados: null });
-      const x = xc(), a = i.area || "tudo", tem = k => a === "tudo" || a === k, d = {}, SR = [], K = { notificacoes: "09", comunicacoes: "09", portal: "04", compras: "06", inventario: "05", rh: "07", pos_obra: "08", vazios: "12" };
+      const x = xc(), a = i.area || "tudo", tem = k => a === "tudo" || a === k, d = {}, SR = [], K = { notificacoes: "09", portal: "04", compras: "06", inventario: "05", rh: "07", pos_obra: "08", vazios: "12" };
       if (tem("notificacoes")) { const N9 = XD.notif.notificacoes; d.notificacoes = { por_tratar: N9.por_tratar, total: N9.total, por_ler: N9.por_ler, urgentes_por_ler: x.urgN, contratos_assinados_pelo_cliente_por_ler: x.ctLer, propostas_aceites_por_ler: x.prLer, por_tipo: x.nt.map(t => ({ tipo: NTN[t.tipo] || t.tipo, prioridade: (PRI[t.prioridade] || [t.prioridade])[0], total: t.n, por_ler: t.por_ler })) }; }
-      if (tem("comunicacoes")) d.comunicacoes = { emails: x.mailT, emails_falhados: x.mailF, percentagem_falhados: pct(x.mailT ? x.mailF / x.mailT : null, 0), avisos_ao_cliente: x.avT, avisos_falhados: x.avF, agendados_por_enviar: sum(XD.notif.correio_agendado.map(c => c.n)) };
       if (tem("portal")) { const PT = XD.portal, O = PT.aceitacao_otp; d.portal = { contas: sum(PT.contas_portal.map(c => c.n)), com_login: sum(PT.contas_portal.map(c => c.com_login)), documentos_publicados: sum(PT.documentos_publicados.map(c => c.n)), propostas_aceites_por_otp: `${O.propostas_otp} de ${O.propostas_aceites}`, contratos_assinados_por_otp: `${O.contratos_otp} de ${O.contratos_assinados}`, nota: "Ainda não serve como indicador." }; }
       if (tem("compras")) { const CP = XD.compras; d.compras = { comprado_sem_demo: eur(x.fornV), pos_sem_demo: x.fornPos, por_receber: { pos: CP.por_receber.pos, valor: eur(CP.por_receber.valor), sem_data_prevista: CP.por_receber.sem_data_prevista }, sla_contrato: CP.sla_contrato, fornecedores: x.forn.map(f => ({ fornecedor: anCli(f.fornecedor), pos: f.pos, valor: eur(f.valor) })), fornecedor_demo_a_parte: { pos: x.demoPos, valor: eur(x.demoV) } }; SR.push("Atrasos de entrega: as POs por receber não têm data prevista"); }
       if (tem("inventario")) { const R = XD.inv.reservas_ec; d.inventario = { cobertura_das_ec: pct(x.cob, 0), ec_com_reservas: R.contratos, ec_com_falta: R.contratos_com_falta, armazens: XD.inv.armazens.map(w => ({ armazem: w.name, linhas: w.linhas_stock, unidades: w.unidades })), transferencias: XD.inv.transferencias }; SR.push("Valor do stock: as linhas não têm custo médio", "Ruturas: nenhum produto tem stock mínimo"); }
