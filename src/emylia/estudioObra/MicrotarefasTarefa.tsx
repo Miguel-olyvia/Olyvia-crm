@@ -73,11 +73,11 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor }: { ctx: Ctx; d: Neg
               )}
             </div>
             {/* 27/11 (Rúben: «ao editar as tasks também devemos poder editar os pontos»): quem planeia muda, tira e junta pontos */}
-            {mexe && !editar && <PontosEditaveis key={`${m.id}-${D.det.join("|")}`} nome={m.n} det={D.det} quem={D.quem} gravar={(det) => mudar({ k: "pontos", id: m.id, det })} />}
+            {mexe && !editar && <PontosEditaveis key={`${m.id}-${D.det.join("|")}`} nome={m.n} det={D.det} gravar={(det) => mudar({ k: "pontos", id: m.id, det })} />}
             {/* 25/11: a checklist da tarefa no Infraspeak e quem a faz */}
             {!mexe && D.det.length > 0 && !editar && (
               <details className="pb-1 pl-7 text-xs text-muted-foreground">
-                <summary className="cursor-pointer select-none py-0.5">{D.det.length} {D.det.length === 1 ? "ponto" : "pontos"}{D.quem ? ` · ${D.quem}` : ""}</summary>
+                <summary className="cursor-pointer select-none py-0.5">{D.det.length} {D.det.length === 1 ? "ponto" : "pontos"}</summary>{/* 30/11 (Ricardo): sem a função (Empreiteiro Geral…): já está separado por funções */}
                 <ul className="mt-1 list-disc space-y-0.5 pl-4">{D.det.map((x, j) => <li key={j}>{x}</li>)}</ul>
               </details>
             )}
@@ -100,13 +100,13 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor }: { ctx: Ctx; d: Neg
 
 /** 27/11: os pontos (o detalhe por bullets) de uma microtarefa, editáveis: o texto de cada um (grava ao sair do campo ou com Enter),
  *  tirar um, juntar outro. Fechados por omissão, como antes. */
-function PontosEditaveis({ nome, det, quem, gravar }: { nome: string; det: string[]; quem?: string; gravar: (det: string[]) => void }) {
+function PontosEditaveis({ nome, det, gravar }: { nome: string; det: string[]; gravar: (det: string[]) => void }) {
   const [L, setL] = useState<string[]>(det);
   const [novo, setNovo] = useState("");
   const guardar = (x: string[]) => { setL(x); gravar(x); };
   return (
     <details className="pb-1 pl-7 text-xs text-muted-foreground">
-      <summary className="cursor-pointer select-none py-0.5">{L.length ? `${L.length} ${L.length === 1 ? "ponto" : "pontos"}` : "Juntar pontos"}{quem ? ` · ${quem}` : ""}</summary>
+      <summary className="cursor-pointer select-none py-0.5">{L.length ? `${L.length} ${L.length === 1 ? "ponto" : "pontos"}` : "Juntar pontos"}</summary>
       <ul className="mt-1 space-y-1">
         {L.map((x, j) => (
           <li key={j} className="flex items-start gap-1.5">

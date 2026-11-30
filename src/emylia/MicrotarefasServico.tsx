@@ -76,7 +76,7 @@ export function MicrotarefasServico({ sid, nome, oficio, fase, pode }: { sid: st
             </div>
             {m.checklist.length > 0 && (
               <details className="pl-8 text-sm text-muted-foreground">
-                <summary className="min-h-8 cursor-pointer select-none py-1">{m.checklist.length} {m.checklist.length === 1 ? "ponto" : "pontos"}{m.quem ? ` · ${m.quem}` : ""}</summary>
+                <summary className="min-h-8 cursor-pointer select-none py-1">{m.checklist.length} {m.checklist.length === 1 ? "ponto" : "pontos"}</summary>
                 <ul className="list-disc space-y-0.5 pb-1 pl-4">{m.checklist.map((c, j) => <li key={j}>{c}</li>)}</ul>
               </details>
             )}
