@@ -4,6 +4,7 @@
 // A rota exige services.view como a lista (App.tsx); não há permissões nem perfis novos. O conteúdo tem `key`: mudar de organização ou de família recomeça tudo, MENOS a
 // árvore de categorias, que se lê uma vez por organização (mudar de medida não a volta a ler). Foco: depois de mudar de medida ou de «Tentar de novo» o botão ou a ligação
 // desapareceram com a página, por isso o foco vai para o título da família (ou para o aviso de erro).
+// 30/11: a organização segue para o 3D (VerFamilia3D org=): sem ela não se procura o GLB próprio do Modelo e o 3D caía no automático (topo branco, só a borda com a cor).
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -83,7 +84,7 @@ function PaginaVer({ org, id, K, focarAoAbrir }: PaginaVerProps) {
           </div>
         )}
         {estado.k === "ok" && (
-          <VerFamilia3D familia={estado.familia} focarTitulo={focar} arvore={K === null ? null : K === "falhou" ? [] : K.arvore} categoriasProduto={K === null || K === "falhou" ? [] : K.categoriasProduto ?? []} />
+          <VerFamilia3D familia={estado.familia} org={org} focarTitulo={focar} arvore={K === null ? null : K === "falhou" ? [] : K.arvore} categoriasProduto={K === null || K === "falhou" ? [] : K.categoriasProduto ?? []} />
         )}
       </div>
     </div>

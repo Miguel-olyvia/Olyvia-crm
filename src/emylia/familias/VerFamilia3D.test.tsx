@@ -1,13 +1,15 @@
 // A vista da família com 3D (ecrã): o 3D grande (Previa3DProduto, simulado aqui), as escolhas só com valores que existem, o produto real, as outras medidas e a escolha no
 // endereço. Caso real: «Sanita GLAMIC BTW» (Cor Branco/Cinza × Tonalidade Brilho/Mate; existem 3 produtos e NÃO existe Cinza Brilho).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 
 const previa = vi.hoisted(() => ({ props: [] as Record<string, unknown>[] }));
 vi.mock("@/contexts/LanguageContext", () => ({ useLanguage: () => ({ language: "pt", setLanguage: () => undefined }) }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { storage: { from: () => ({ getPublicUrl: (c: string) => ({ data: { publicUrl: `https://cdn.teste/${c}` } }) }) } } }));
 vi.mock("@/emylia/Previa3DProduto", () => ({ Previa3DProduto: (p: Record<string, unknown>) => { previa.props.push(p); return <div data-testid="previa3d" />; } }));
+const glbs = vi.hoisted(() => ({ ler: vi.fn() }));
+vi.mock("@/emylia/glbCatalogoCache", () => ({ lerGlbsDoCatalogo: glbs.ler }));
 
 import type { FamiliaVista } from "./escolhaVariacao";
 import { A_COR, A_MED, A_TEX, A_TON, EIXO_COR, EIXO_MED, EIXO_TEX, SANITA, produto, valor } from "./fixturesFamiliaVista";
@@ -15,16 +17,16 @@ import { VerFamilia3D } from "./VerFamilia3D";
 
 const ARVORE = [{ id: "n-s1", n: "Sanitas", pai: null }];
 const Local = () => <p data-testid="local">{useLocation().pathname + useLocation().search}</p>;
-const montar = (familia: FamiliaVista, url = "/catalogo/produtos/familias/f-sanita", focarTitulo = false) => render(
+const montar = (familia: FamiliaVista, url = "/catalogo/produtos/familias/f-sanita", focarTitulo = false, org?: string) => render(
   <MemoryRouter initialEntries={[url]}>
-    <Routes><Route path="/catalogo/produtos/familias/:id" element={<><VerFamilia3D familia={familia} arvore={ARVORE} categoriasProduto={[{ id: "n-s1", origem: "s1" }]} focarTitulo={focarTitulo} /><Local /></>} /></Routes>
+    <Routes><Route path="/catalogo/produtos/familias/:id" element={<><VerFamilia3D familia={familia} arvore={ARVORE} categoriasProduto={[{ id: "n-s1", origem: "s1" }]} focarTitulo={focarTitulo} org={org} /><Local /></>} /></Routes>
   </MemoryRouter>,
 );
 const ultima = () => previa.props[previa.props.length - 1]!;
 const radios = (grupo: string) => within(screen.getByRole("radiogroup", { name: grupo })).getAllByRole("radio");
 const marcado = (grupo: string) => { const r = radios(grupo).find((x) => x.getAttribute("aria-checked") === "true"); return r?.getAttribute("aria-label") ?? r?.textContent; };
 
-beforeEach(() => { previa.props.length = 0; });
+beforeEach(() => { previa.props.length = 0; glbs.ler.mockReset(); glbs.ler.mockResolvedValue(null); });
 afterEach(cleanup);
 
 describe("VerFamilia3D: o que se mostra", () => {
@@ -214,6 +216,27 @@ describe("VerFamilia3D: o 3D", () => {
     const ps = [produto("1", { [A_COR]: valor("Cinza", { hex: "#A3A3A3" }) }, { medida: med, aplicacao: { valor: "PAVIMENTO", nome: "Pavimento" } })];
     montar({ ...SANITA, eixos: [EIXO_COR, EIXO_MED], produtos: ps });
     expect(ultima()).toMatchObject({ medida: { largura: 60, comprimento: 120 }, medidaRevestimento: { ladoCm: [60, 120] }, aplicacao: "Pavimento" });
+  });
+});
+
+describe("VerFamilia3D: o GLB próprio do Modelo", () => {
+  const MODELO = "11111111-1111-4111-8111-111111111111", ORG = "22222222-2222-4222-8222-222222222222";
+  const CAMINHO = `${ORG}/33333333-3333-4333-8333-333333333333.glb`;
+  const comModelo = { ...SANITA, produtos: SANITA.produtos.map((p) => ({ ...p, modeloId: MODELO })) };
+  const leitura = { categorias: [], modelos: [{ id: MODELO, nome: "STONE PLUS", numero: 2, ativo: true, usados: 1, subcategoria: { id: "s", nome: "Bases", ativo: true }, categoria: null, modelo3d: null, glbCaminho: CAMINHO }] };
+
+  it("com a organização, o 3D recebe o GLB do Modelo do produto (glbProprio = URL público)", async () => {
+    glbs.ler.mockResolvedValue(leitura);
+    montar(comModelo, undefined, false, ORG);
+    await waitFor(() => expect(ultima().glbProprio).toBe(`https://cdn.teste/${CAMINHO}`));
+  });
+
+  it("sem a organização, o glbProprio fica null (o 3D automático): a falha está na página que não a passa, não no componente", async () => {
+    glbs.ler.mockResolvedValue(leitura);
+    montar(comModelo);
+    await Promise.resolve();
+    expect(ultima().glbProprio).toBeNull();
+    expect(glbs.ler).not.toHaveBeenCalled();
   });
 });
 
