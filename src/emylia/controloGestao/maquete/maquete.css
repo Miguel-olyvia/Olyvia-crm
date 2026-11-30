@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 3bfbe52a0284 — não editar à mão. */
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 05dcd9702b90 — não editar à mão. */
 
 /* Olyvia · Controlo de Gestão — pele igual à app (src/index.css + inventario.css do ramo feature/rh-pessoas).
    Todas as cores são tokens; o modo escuro redefine os mesmos tokens. */
@@ -10,7 +10,7 @@
   --success:142 76% 45%; --success-text:142 72% 29%; --warning:38 92% 55%; --warning-text:32 95% 30%; --info:199 89% 52%; --info-badge:214 85% 50%;
   --sidebar-background:262 70% 15%; --sidebar-foreground:280 40% 98%; --sidebar-primary:340 82% 52%;
   --sidebar-accent:262 50% 22%; --sidebar-border:262 50% 20%;
-  --cat-mo:262 83% 58%; --cat-mat:340 82% 52%; --cat-cons:330 80% 74%; --cat-eq:199 89% 48%; --cat-est:38 92% 52%; --cat-aj:240 5% 62%; --cat-mar:142 70% 42%;
+  --cat-mo:262 83% 58%; --cat-mat:340 82% 52%; --cat-cons:330 80% 74%; --cat-eq:199 89% 48%; --cat-est:38 92% 52%; --cat-aj:240 5% 62%; --cat-mar:142 70% 42%; --lg-proc:174 72% 33%;
   --grad:linear-gradient(135deg,hsl(262 83% 58%),hsl(340 82% 52%));
   --on-grad:0 0% 100%;
   --shadow-sm:0 1px 2px rgb(0 0 0/.06);
@@ -24,7 +24,7 @@
   --background:240 10% 8%; --foreground:280 40% 98%; --card:240 10% 10%; --card-foreground:280 40% 98%;
   --secondary:262 50% 18%; --muted:262 40% 15%; --muted-foreground:240 5% 64.9%;
   --destructive:0 62.8% 50%; --border:262 30% 20%; --input:262 30% 18%; --warning-text:38 92% 55%; --success-text:142 70% 55%; --info-badge:214 85% 62%;
-  --cat-mo:262 83% 66%; --cat-mat:340 82% 60%; --cat-cons:330 75% 76%; --cat-eq:199 89% 56%; --cat-est:38 92% 58%; --cat-aj:240 5% 50%; --cat-mar:142 65% 48%;
+  --cat-mo:262 83% 66%; --cat-mat:340 82% 60%; --cat-cons:330 75% 76%; --cat-eq:199 89% 56%; --cat-est:38 92% 58%; --cat-aj:240 5% 50%; --cat-mar:142 65% 48%; --lg-proc:174 62% 48%;
   --shadow-sm:0 1px 2px rgb(0 0 0/.4); --shadow-kpi:0 1px 2px rgb(0 0 0/.4),0 6px 20px rgb(0 0 0/.35); --shadow-lg:0 10px 40px rgb(0 0 0/.6);
   --scrim:240 10% 3%; --scrim-a:.6; --hatch:240 5% 64.9%;
   color-scheme:dark}}
@@ -32,7 +32,7 @@
   --background:240 10% 8%; --foreground:280 40% 98%; --card:240 10% 10%; --card-foreground:280 40% 98%;
   --secondary:262 50% 18%; --muted:262 40% 15%; --muted-foreground:240 5% 64.9%;
   --destructive:0 62.8% 50%; --border:262 30% 20%; --input:262 30% 18%; --warning-text:38 92% 55%; --success-text:142 70% 55%; --info-badge:214 85% 62%;
-  --cat-mo:262 83% 66%; --cat-mat:340 82% 60%; --cat-cons:330 75% 76%; --cat-eq:199 89% 56%; --cat-est:38 92% 58%; --cat-aj:240 5% 50%; --cat-mar:142 65% 48%;
+  --cat-mo:262 83% 66%; --cat-mat:340 82% 60%; --cat-cons:330 75% 76%; --cat-eq:199 89% 56%; --cat-est:38 92% 58%; --cat-aj:240 5% 50%; --cat-mar:142 65% 48%; --lg-proc:174 62% 48%;
   --shadow-sm:0 1px 2px rgb(0 0 0/.4); --shadow-kpi:0 1px 2px rgb(0 0 0/.4),0 6px 20px rgb(0 0 0/.35); --shadow-lg:0 10px 40px rgb(0 0 0/.6);
   --scrim:240 10% 3%; --scrim-a:.6; --hatch:240 5% 64.9%;
   color-scheme:dark}
@@ -1452,6 +1452,29 @@
 .cg-root .lg-path{margin-top:10px}
 .cg-root button.lg-li{width:100%;text-align:left;border:0;background:none;font:inherit;cursor:pointer}
 .cg-root .rvp.mode-saude{--rd-pt:var(--success)}
+/* v2i · camada Processo (quem escreve onde) e valores de hoje */
+.cg-root .rs .rn.lc-processo .lb{font-size:10.5px;fill:hsl(var(--lg-proc));font-weight:650}
+.cg-root .rs .rn.lc-processo.pt-automacao .dot{fill:hsl(var(--rd-bg));stroke:hsl(var(--lg-proc));stroke-width:2.2}
+.cg-root .rs .re.lk-seguinte,.cg-root .rs .re.lk-dispara,.cg-root .rs .re.lk-lembra{stroke-dasharray:3 4}
+.cg-root .lg-hoje{border:1px solid hsl(var(--lg-proc)/.45);border-left:3px solid hsl(var(--lg-proc));border-radius:0 10px 10px 0;padding:8px 10px;background:hsl(var(--lg-proc)/.06)}
+.cg-root .lg-hoje .v{font-size:15px;font-weight:760;line-height:1.3;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.cg-root .lg-hoje .ts{margin-top:2px}
+.cg-root .lg-onde{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10.5px;color:hsl(var(--muted-foreground));overflow-wrap:anywhere;margin-top:2px}
+.cg-root .lg-dsp{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:12.5px}
+.cg-root .lg-li .v{grid-column:2/-1;font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums;color:hsl(var(--foreground))}
+.cg-root .lg-li.lc-processo .k{color:hsl(var(--lg-proc))}
+.cg-root .lg-mh{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:hsl(var(--muted-foreground));margin:4px 0 8px}
+.cg-root .lg-mh.pr{color:hsl(var(--lg-proc))}
+.cg-root .lg-map+.lg-mh{margin-top:18px}
+.cg-root .lg-mc.pr{background:linear-gradient(180deg,hsl(var(--lg-proc)/.07),transparent 70%),hsl(var(--card))}
+.cg-root .lg-pcs{display:grid;gap:4px}
+.cg-root .lg-pc{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:5px 8px;border-radius:8px;border:1px solid hsl(var(--border));color:inherit;text-decoration:none;font-size:12px;min-height:28px}
+.cg-root .lg-pc .t{min-width:0;overflow-wrap:anywhere}
+.cg-root .lg-pc b{white-space:nowrap;font-variant-numeric:tabular-nums;color:hsl(var(--lg-proc))}
+.cg-root .lg-pc:hover,.cg-root .lg-pc:focus-visible{background:hsl(var(--muted))}
+.cg-root .lg-pc.cur{outline:2px solid hsl(var(--primary));outline-offset:1px}
+.cg-root .lg-pc.fx{opacity:.18}
+.cg-root .lg-pc.au{border-style:dashed}
 
 .cg-root .cb-g1{grid-template-columns:minmax(0,1fr)}
 

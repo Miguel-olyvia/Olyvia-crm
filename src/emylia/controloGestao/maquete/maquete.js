@@ -1,8 +1,59 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 3bfbe52a0284 — não editar à mão.
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 05dcd9702b90 — não editar à mão.
  * O código abaixo é o da maquete aprovada do Controlo de Gestão, sem alterações de lógica (ver TROCAS no script).
  * O Analista usa opts.claude (analista/motorApp.ts: Gemini pela Edge Function controlo-gestao-ai); sem ele fica escondido. */
 /* eslint-disable */
-export const MARKUP = "<svg width=\"0\" height=\"0\" style=\"position:absolute\" aria-hidden=\"true\">\r\n  <defs>\r\n    <linearGradient id=\"lg-o\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"hsl(262 83% 58%)\"/><stop offset=\"1\" stop-color=\"hsl(340 82% 52%)\"/></linearGradient>\r\n    <pattern id=\"hatch\" width=\"6\" height=\"6\" patternUnits=\"userSpaceOnUse\" patternTransform=\"rotate(45)\"><rect width=\"6\" height=\"6\" fill=\"transparent\"/><line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"6\" stroke=\"hsl(var(--hatch))\" stroke-width=\"2\" stroke-opacity=\".45\"/></pattern>\r\n  </defs>\r\n</svg>\r\n\r\n<aside class=\"rail\" aria-label=\"Módulos da app\">\r\n  <div class=\"logo\"><svg width=\"36\" height=\"36\" viewBox=\"0 0 36 36\" aria-label=\"Olyvia\"><rect width=\"36\" height=\"36\" rx=\"10\" fill=\"url(#lg-o)\"/><circle cx=\"18\" cy=\"18\" r=\"8.5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.2\"/><circle cx=\"25.5\" cy=\"10.5\" r=\"2.6\" fill=\"#fff\"/></svg></div>\r\n  <nav id=\"rail\"></nav>\r\n</aside>\r\n\r\n<header class=\"top\">\r\n  <span class=\"mlogo\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 36 36\" aria-hidden=\"true\"><rect width=\"36\" height=\"36\" rx=\"10\" fill=\"url(#lg-o)\"/><circle cx=\"18\" cy=\"18\" r=\"8.5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.2\"/><circle cx=\"25.5\" cy=\"10.5\" r=\"2.6\" fill=\"#fff\"/></svg></span>\r\n  <button class=\"org\" type=\"button\" data-tip=\"Empresa ativa (dados só desta organização)\"><span class=\"oi\" id=\"orgI\"></span><span class=\"t\" id=\"orgN\"></span><svg class=\"ico sm\" viewBox=\"0 0 24 24\"><path d=\"m6 9 6 6 6-6\"/></svg></button>\r\n  <div class=\"search\" role=\"search\">\r\n    <svg class=\"ico\" viewBox=\"0 0 24 24\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg>\r\n    <input id=\"q\" type=\"search\" placeholder=\"Procurar negócio, comercial, obra, pessoa, equipamento…\" autocomplete=\"off\" aria-label=\"Procurar\" aria-controls=\"sres\">\r\n    <div class=\"sres\" id=\"sres\" role=\"listbox\"></div>\r\n  </div>\r\n  <span class=\"tsp\"></span>\r\n  <button class=\"tb\" type=\"button\" id=\"privBtn\" aria-pressed=\"false\" data-tip=\"Ocultar nomes de clientes (para partilhar o ecrã)\"><svg class=\"ico\" viewBox=\"0 0 24 24\"><path d=\"M9.88 9.88a3 3 0 1 0 4.24 4.24\"/><path d=\"M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68\"/><path d=\"M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61\"/><line x1=\"2\" x2=\"22\" y1=\"2\" y2=\"22\"/></svg></button>\r\n  <button class=\"tb\" type=\"button\" id=\"themeBtn\" data-tip=\"Alternar tema claro/escuro\"><svg class=\"ico\" viewBox=\"0 0 24 24\"><path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/></svg></button>\r\n  <button class=\"tb\" type=\"button\" id=\"bellBtn\" data-tip=\"Avisos de gestão\"><svg class=\"ico\" viewBox=\"0 0 24 24\"><path d=\"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9\"/><path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\"/></svg><span class=\"dot\" id=\"bellN\"></span></button>\r\n  <span class=\"av\" data-tip=\"Direção\">DG</span>\r\n</header>\r\n\r\n<main class=\"main\">\r\n  <div class=\"wrap\">\r\n    <div class=\"ph\">\r\n      <div>\r\n        <div class=\"crumbs\"><span>Gestão</span><span aria-hidden=\"true\">›</span><span>Controlo de Gestão</span></div>\r\n        <h1>Controlo de Gestão</h1>\r\n        <p class=\"sub\" id=\"phSub\"></p>\r\n        <p class=\"ivar\"><span class=\"b neu\" data-tip=\"Todos os valores em € são sem IVA, exceto o dinheiro a receber do cliente (contratado, faturado, recebido e por receber), que leva sempre o selo «com IVA». Nos números de topo, os valores sem IVA levam o selo tracejado «sem IVA»; quando o mesmo conjunto de negócios aparece nas duas formas, mostram-se os dois valores.\">Valores sem IVA, exceto dinheiro a receber <span class=\"iva\">com IVA</span></span></p>\r\n      </div>\r\n      <div class=\"acts\">\r\n        <span class=\"an-off\" id=\"anOff\" hidden></span>\r\n        <button class=\"btn ic an-btn\" type=\"button\" id=\"anBtn\" hidden aria-controls=\"an\" aria-expanded=\"false\" aria-label=\"Analista de Gestão (atalho A)\" data-tip=\"Analista de Gestão: perguntas, ações com confirmação e apresentações (atalho A)\">\r\n          <svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 8V4H8\"/><rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\"/><path d=\"M2 14h2M20 14h2M15 13v2M9 13v2\"/></svg>\r\n          <span class=\"bl\">Analista</span><kbd class=\"kbd\">A</kbd></button>\r\n        <button class=\"btn ic\" type=\"button\" id=\"askBtn\" aria-haspopup=\"dialog\" aria-label=\"Pergunta à Olyvia\" data-tip=\"Pergunta à Olyvia (atalho Ctrl+K)\">\r\n          <svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9.94 14.06 4 20\"/><path d=\"m14.5 4.5 1 3 3 1-3 1-1 3-1-3-3-1 3-1z\"/><path d=\"M19 13.5v3M17.5 15h3\"/><path d=\"M6.5 3.5v3M5 5h3\"/></svg>\r\n          <span class=\"bl\">Perguntar</span><kbd class=\"kbd\" id=\"askKbd\">Ctrl K</kbd></button>\r\n        <button class=\"btn ic\" type=\"button\" id=\"tmBtn\" aria-label=\"Máquina do tempo\" data-tip=\"Ver a empresa numa data passada\">\r\n          <svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/></svg>\r\n          <span class=\"bl\">Máquina do tempo</span></button>\r\n        <button class=\"btn ic\" type=\"button\" id=\"meetBtn\" aria-haspopup=\"dialog\" aria-label=\"Modo reunião\" data-tip=\"Apresentar em ecrã inteiro (diapositivos)\">\r\n          <svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2 3h20\"/><path d=\"M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3\"/><path d=\"m7 21 5-5 5 5\"/></svg>\r\n          <span class=\"bl\">Modo reunião</span></button>\r\n        <button class=\"btn pri ic\" type=\"button\" id=\"simBtn\" aria-expanded=\"false\" aria-controls=\"sim\" aria-label=\"Simular custos\" data-tip=\"Simular custos (nada é gravado)\">\r\n          <svg class=\"ico sm\" viewBox=\"0 0 24 24\"><line x1=\"4\" x2=\"4\" y1=\"21\" y2=\"14\"/><line x1=\"4\" x2=\"4\" y1=\"10\" y2=\"3\"/><line x1=\"12\" x2=\"12\" y1=\"21\" y2=\"12\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"3\"/><line x1=\"20\" x2=\"20\" y1=\"21\" y2=\"16\"/><line x1=\"20\" x2=\"20\" y1=\"12\" y2=\"3\"/><line x1=\"2\" x2=\"6\" y1=\"14\" y2=\"14\"/><line x1=\"10\" x2=\"14\" y1=\"8\" y2=\"8\"/><line x1=\"18\" x2=\"22\" y1=\"16\" y2=\"16\"/></svg>\r\n          <span class=\"bl\">Simular custos</span></button>\r\n      </div>\r\n    </div>\r\n\r\n    <section class=\"sim\" id=\"sim\" aria-label=\"Simulador de custos\">\r\n      <div class=\"in\">\r\n        <div class=\"ch\"><div><h2>E se os custos mudarem?</h2><p class=\"d\">O preço dos negócios aceites está fechado. Mexe nos parâmetros e vê a margem do trabalho que falta fazer a mudar em todos os separadores. Nada é gravado.</p></div>\r\n          <div class=\"r\"><button class=\"btn sm\" type=\"button\" id=\"simReset\">Repor valores da BD</button></div></div>\r\n        <div class=\"sgrid\">\r\n          <div class=\"sl\"><label for=\"s-tsu\">TSU da empresa <b id=\"v-tsu\"></b></label><input id=\"s-tsu\" type=\"range\" min=\"15\" max=\"35\" step=\"0.25\"><small id=\"h-tsu\"></small></div>\r\n          <div class=\"sl\"><label for=\"s-h\">Horas produtivas / ano <b id=\"v-h\"></b></label><input id=\"s-h\" type=\"range\" min=\"1000\" max=\"1800\" step=\"5\"><small id=\"h-h\"></small></div>\r\n          <div class=\"sl\"><label for=\"s-est\">Custos de estrutura <b id=\"v-est\"></b></label><input id=\"s-est\" type=\"range\" min=\"-40\" max=\"60\" step=\"1\"><small id=\"h-est\"></small></div>\r\n          <div class=\"sl\"><label for=\"s-mat\">Preço dos materiais <b id=\"v-mat\"></b></label><input id=\"s-mat\" type=\"range\" min=\"-15\" max=\"30\" step=\"1\"><small>Só no material ainda por comprar (orçado − POs)</small></div>\r\n          <div class=\"out\" id=\"simOut\" aria-live=\"polite\"></div>\r\n        </div>\r\n      </div>\r\n    </section>\r\n\r\n    <div class=\"simbar\" id=\"simbar\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\"><line x1=\"4\" x2=\"4\" y1=\"21\" y2=\"14\"/><line x1=\"4\" x2=\"4\" y1=\"10\" y2=\"3\"/><line x1=\"12\" x2=\"12\" y1=\"21\" y2=\"12\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"3\"/><line x1=\"20\" x2=\"20\" y1=\"21\" y2=\"16\"/><line x1=\"20\" x2=\"20\" y1=\"12\" y2=\"3\"/></svg><span id=\"simbarT\"></span><button class=\"btn sm\" type=\"button\" id=\"simbarR\" style=\"margin-left:auto\">Repor</button></div>\r\n\r\n    <nav class=\"tabs\" id=\"tabs\" aria-label=\"Separadores do Controlo de Gestão\"></nav>\r\n    <div id=\"view\"></div>\r\n    <footer class=\"pfoot\" id=\"pfoot\"></footer>\r\n  </div>\r\n</main>\r\n\r\n<div class=\"scrim\" id=\"scrim\"></div>\r\n<aside class=\"drawer\" id=\"drawer\" aria-hidden=\"true\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"dT\">\r\n  <div class=\"dh\"><div style=\"min-width:0\"><div class=\"ey\" id=\"dE\"></div><h2 id=\"dT\"></h2><div class=\"crumbtrail\" id=\"dS\"></div></div>\r\n    <button class=\"x\" id=\"dX\" type=\"button\" aria-label=\"Fechar detalhe\"><svg class=\"ico\" viewBox=\"0 0 24 24\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button></div>\r\n  <div class=\"db\" id=\"dB\"></div>\r\n</aside>\r\n<div class=\"tip\" id=\"tip\" role=\"tooltip\"></div>\r\n\r\n<!-- Pergunta à Olyvia (⌘K / Ctrl+K) -->\r\n<div class=\"ask-scrim\" id=\"askScrim\" hidden></div>\r\n<div class=\"ask\" id=\"ask\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"askT\" hidden>\r\n  <div class=\"ask-h\">\r\n    <span class=\"sp\" aria-hidden=\"true\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\"><path d=\"M9.94 14.06 4 20\"/><path d=\"m14.5 4.5 1 3 3 1-3 1-1 3-1-3-3-1 3-1z\"/><path d=\"M19 13.5v3M17.5 15h3\"/><path d=\"M6.5 3.5v3M5 5h3\"/></svg></span>\r\n    <label id=\"askT\" for=\"askQ\" class=\"sr\">Pergunta à Olyvia</label>\r\n    <input id=\"askQ\" type=\"text\" role=\"combobox\" aria-expanded=\"true\" aria-controls=\"askL\" aria-autocomplete=\"list\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"Pergunta à Olyvia… por exemplo: quanto falta receber?\">\r\n    <button class=\"ask-x\" type=\"button\" id=\"askX\" aria-label=\"Fechar\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button>\r\n  </div>\r\n  <div class=\"ask-b\" id=\"askB\"></div>\r\n  <div class=\"sr\" id=\"askLive\" aria-live=\"polite\"></div>\r\n  <div class=\"ask-f\"><span id=\"askNota\"></span><span class=\"hk\"><span class=\"kbd\">↑</span> <span class=\"kbd\">↓</span> escolher · <span class=\"kbd\">Enter</span> abrir · <span class=\"kbd\">Esc</span> fechar</span></div>\r\n</div>\r\n\r\n<!-- Modo reunião -->\r\n<div class=\"meet\" id=\"meet\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Modo reunião\" hidden>\r\n  <div class=\"pz-mesh\" aria-hidden=\"true\"></div>\r\n  <div class=\"meet-top\">\r\n    <svg width=\"26\" height=\"26\" viewBox=\"0 0 36 36\" aria-hidden=\"true\"><rect width=\"36\" height=\"36\" rx=\"10\" fill=\"url(#lg-o)\"/><circle cx=\"18\" cy=\"18\" r=\"8.5\" fill=\"none\" stroke=\"hsl(var(--on-grad))\" stroke-width=\"3.2\"/><circle cx=\"25.5\" cy=\"10.5\" r=\"2.6\" fill=\"hsl(var(--on-grad))\"/></svg>\r\n    <span id=\"meetOrg\">Controlo de Gestão</span>\r\n    <span class=\"meet-tags\" id=\"meetTags\"></span>\r\n    <span class=\"tsp\"></span>\r\n    <button class=\"meet-nb\" type=\"button\" id=\"meetX\" aria-label=\"Sair do modo reunião (Esc)\"><svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button>\r\n  </div>\r\n  <div class=\"meet-stage\" id=\"meetStage\"></div>\r\n  <div class=\"meet-bot\">\r\n    <button class=\"meet-nb\" type=\"button\" id=\"meetP\" aria-label=\"Diapositivo anterior\"><svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m15 18-6-6 6-6\"/></svg></button>\r\n    <div class=\"meet-prog\" aria-hidden=\"true\"><span id=\"meetBar\"></span></div>\r\n    <span class=\"meet-n\" id=\"meetN\" aria-live=\"polite\"></span>\r\n    <button class=\"meet-nb\" type=\"button\" id=\"meetNx\" aria-label=\"Diapositivo seguinte\"><svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m9 18 6-6-6-6\"/></svg></button>\r\n  </div>\r\n</div>\r\n\r\n\r\n<!-- Analista de Gestão (agente de IA da maquete; na app: Gemini) -->\r\n<aside class=\"an\" id=\"an\" aria-labelledby=\"anT\" hidden>\r\n  <div class=\"an-h\">\r\n    <span class=\"sp\" aria-hidden=\"true\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\"><path d=\"M9.94 14.06 4 20\"/><path d=\"m14.5 4.5 1 3 3 1-3 1-1 3-1-3-3-1 3-1z\"/><path d=\"M19 13.5v3M17.5 15h3\"/><path d=\"M6.5 3.5v3M5 5h3\"/></svg></span>\r\n    <div class=\"tt\"><h2 id=\"anT\">Analista de Gestão</h2><div class=\"an-tags\" id=\"anTags\"></div></div>\r\n    <button class=\"an-ib\" type=\"button\" id=\"anPriv\" aria-pressed=\"false\" aria-label=\"Ocultar nomes de clientes\" data-tip=\"Ocultar nomes de clientes (também no que é enviado ao modelo)\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9.88 9.88a3 3 0 1 0 4.24 4.24\"/><path d=\"M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68\"/><path d=\"M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61\"/><line x1=\"2\" x2=\"22\" y1=\"2\" y2=\"22\"/></svg></button>\r\n    <button class=\"an-ib\" type=\"button\" id=\"anNew\" aria-label=\"Nova conversa\" data-tip=\"Nova conversa (o que disseste nesta conversa deixa de valer)\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg></button>\r\n    <button class=\"an-ib\" type=\"button\" id=\"anX\" aria-label=\"Fechar o Analista (Esc)\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button>\r\n  </div>\r\n  <div class=\"an-seg\" role=\"tablist\" aria-label=\"Vistas do Analista\">\r\n    <button type=\"button\" role=\"tab\" id=\"anTabC\" aria-selected=\"true\" aria-controls=\"anChat\" data-anv=\"chat\">Conversa</button>\r\n    <button type=\"button\" role=\"tab\" id=\"anTabL\" aria-selected=\"false\" aria-controls=\"anLic\" data-anv=\"lic\" tabindex=\"-1\">Aprendeu <span class=\"c\" id=\"anNL\">0</span></button>\r\n    <button type=\"button\" role=\"tab\" id=\"anTabA\" aria-selected=\"false\" aria-controls=\"anAc\" data-anv=\"ac\" tabindex=\"-1\">Ações <span class=\"c\" id=\"anNA\">0</span></button>\r\n  </div>\r\n  <p class=\"an-nota\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/></svg><span>Analista de Gestão (IA, Gemini). As ações propostas são simuladas: ainda não mudam nada na app.</span></p>\r\n  <div class=\"an-b\" id=\"anChat\" role=\"tabpanel\" aria-labelledby=\"anTabC\" tabindex=\"-1\"></div>\r\n  <div class=\"an-b\" id=\"anLic\" role=\"tabpanel\" aria-labelledby=\"anTabL\" tabindex=\"-1\" hidden></div>\r\n  <div class=\"an-b\" id=\"anAc\" role=\"tabpanel\" aria-labelledby=\"anTabA\" tabindex=\"-1\" hidden></div>\r\n  <div class=\"sr\" id=\"anLive\" aria-live=\"polite\"></div>\r\n  <form class=\"an-f\" id=\"anF\" autocomplete=\"off\">\r\n    <label class=\"sr\" for=\"anQ\">Pergunta ao Analista</label>\r\n    <textarea id=\"anQ\" rows=\"1\" maxlength=\"2000\" placeholder=\"Pergunta ao Analista…\"></textarea>\r\n    <button class=\"btn\" type=\"button\" id=\"anMic\" aria-pressed=\"false\" aria-label=\"Ditar a pergunta\" hidden><svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"9\" y=\"2\" width=\"6\" height=\"12\" rx=\"3\"/><path d=\"M19 10v1a7 7 0 0 1-14 0v-1\"/><path d=\"M12 18v4\"/></svg></button>\r\n    <button class=\"btn pri\" type=\"submit\" id=\"anGo\" aria-label=\"Enviar pergunta\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>\r\n    <button class=\"btn\" type=\"button\" id=\"anStop\" aria-label=\"Parar a resposta\" hidden><svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"2\"/></svg><span>Parar</span></button>\r\n  </form>\r\n  <p class=\"an-foot\" id=\"anFoot\"></p>\r\n</aside>\r\n<div id=\"anPrint\" aria-hidden=\"true\"></div>";
+export const MARKUP = "<svg width=\"0\" height=\"0\" style=\"position:absolute\" aria-hidden=\"true\">\n  <defs>\n    <linearGradient id=\"lg-o\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"hsl(262 83% 58%)\"/><stop offset=\"1\" stop-color=\"hsl(340 82% 52%)\"/></linearGradient>\n    <pattern id=\"hatch\" width=\"6\" height=\"6\" patternUnits=\"userSpaceOnUse\" patternTransform=\"rotate(45)\"><rect width=\"6\" height=\"6\" fill=\"transparent\"/><line x1=\"0\" y1=\"0\" x2=\"0\" y2=\"6\" stroke=\"hsl(var(--hatch))\" stroke-width=\"2\" stroke-opacity=\".45\"/></pattern>\n  </defs>\n</svg>\n\n<aside class=\"rail\" aria-label=\"Módulos da app\">\n  <div class=\"logo\"><svg width=\"36\" height=\"36\" viewBox=\"0 0 36 36\" aria-label=\"Olyvia\"><rect width=\"36\" height=\"36\" rx=\"10\" fill=\"url(#lg-o)\"/><circle cx=\"18\" cy=\"18\" r=\"8.5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.2\"/><circle cx=\"25.5\" cy=\"10.5\" r=\"2.6\" fill=\"#fff\"/></svg></div>\n  <nav id=\"rail\"></nav>\n</aside>\n\n<header class=\"top\">\n  <span class=\"mlogo\"><svg width=\"30\" height=\"30\" viewBox=\"0 0 36 36\" aria-hidden=\"true\"><rect width=\"36\" height=\"36\" rx=\"10\" fill=\"url(#lg-o)\"/><circle cx=\"18\" cy=\"18\" r=\"8.5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.2\"/><circle cx=\"25.5\" cy=\"10.5\" r=\"2.6\" fill=\"#fff\"/></svg></span>\n  <button class=\"org\" type=\"button\" data-tip=\"Empresa ativa (dados só desta organização)\"><span class=\"oi\" id=\"orgI\"></span><span class=\"t\" id=\"orgN\"></span><svg class=\"ico sm\" viewBox=\"0 0 24 24\"><path d=\"m6 9 6 6 6-6\"/></svg></button>\n  <div class=\"search\" role=\"search\">\n    <svg class=\"ico\" viewBox=\"0 0 24 24\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg>\n    <input id=\"q\" type=\"search\" placeholder=\"Procurar negócio, comercial, obra, pessoa, equipamento…\" autocomplete=\"off\" aria-label=\"Procurar\" aria-controls=\"sres\">\n    <div class=\"sres\" id=\"sres\" role=\"listbox\"></div>\n  </div>\n  <span class=\"tsp\"></span>\n  <button class=\"tb\" type=\"button\" id=\"privBtn\" aria-pressed=\"false\" data-tip=\"Ocultar nomes de clientes (para partilhar o ecrã)\"><svg class=\"ico\" viewBox=\"0 0 24 24\"><path d=\"M9.88 9.88a3 3 0 1 0 4.24 4.24\"/><path d=\"M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68\"/><path d=\"M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61\"/><line x1=\"2\" x2=\"22\" y1=\"2\" y2=\"22\"/></svg></button>\n  <button class=\"tb\" type=\"button\" id=\"themeBtn\" data-tip=\"Alternar tema claro/escuro\"><svg class=\"ico\" viewBox=\"0 0 24 24\"><path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/></svg></button>\n  <button class=\"tb\" type=\"button\" id=\"bellBtn\" data-tip=\"Avisos de gestão\"><svg class=\"ico\" viewBox=\"0 0 24 24\"><path d=\"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9\"/><path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\"/></svg><span class=\"dot\" id=\"bellN\"></span></button>\n  <span class=\"av\" data-tip=\"Direção\">DG</span>\n</header>\n\n<main class=\"main\">\n  <div class=\"wrap\">\n    <div class=\"ph\">\n      <div>\n        <div class=\"crumbs\"><span>Gestão</span><span aria-hidden=\"true\">›</span><span>Controlo de Gestão</span></div>\n        <h1>Controlo de Gestão</h1>\n        <p class=\"sub\" id=\"phSub\"></p>\n        <p class=\"ivar\"><span class=\"b neu\" data-tip=\"Todos os valores em € são sem IVA, exceto o dinheiro a receber do cliente (contratado, faturado, recebido e por receber), que leva sempre o selo «com IVA». Nos números de topo, os valores sem IVA levam o selo tracejado «sem IVA»; quando o mesmo conjunto de negócios aparece nas duas formas, mostram-se os dois valores.\">Valores sem IVA, exceto dinheiro a receber <span class=\"iva\">com IVA</span></span></p>\n      </div>\n      <div class=\"acts\">\n        <span class=\"an-off\" id=\"anOff\" hidden></span>\n        <button class=\"btn ic an-btn\" type=\"button\" id=\"anBtn\" hidden aria-controls=\"an\" aria-expanded=\"false\" aria-label=\"Analista de Gestão (atalho A)\" data-tip=\"Analista de Gestão: perguntas, ações com confirmação e apresentações (atalho A)\">\n          <svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 8V4H8\"/><rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\"/><path d=\"M2 14h2M20 14h2M15 13v2M9 13v2\"/></svg>\n          <span class=\"bl\">Analista</span><kbd class=\"kbd\">A</kbd></button>\n        <button class=\"btn ic\" type=\"button\" id=\"askBtn\" aria-haspopup=\"dialog\" aria-label=\"Pergunta à Olyvia\" data-tip=\"Pergunta à Olyvia (atalho Ctrl+K)\">\n          <svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9.94 14.06 4 20\"/><path d=\"m14.5 4.5 1 3 3 1-3 1-1 3-1-3-3-1 3-1z\"/><path d=\"M19 13.5v3M17.5 15h3\"/><path d=\"M6.5 3.5v3M5 5h3\"/></svg>\n          <span class=\"bl\">Perguntar</span><kbd class=\"kbd\" id=\"askKbd\">Ctrl K</kbd></button>\n        <button class=\"btn ic\" type=\"button\" id=\"tmBtn\" aria-label=\"Máquina do tempo\" data-tip=\"Ver a empresa numa data passada\">\n          <svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/></svg>\n          <span class=\"bl\">Máquina do tempo</span></button>\n        <button class=\"btn ic\" type=\"button\" id=\"meetBtn\" aria-haspopup=\"dialog\" aria-label=\"Modo reunião\" data-tip=\"Apresentar em ecrã inteiro (diapositivos)\">\n          <svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M2 3h20\"/><path d=\"M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3\"/><path d=\"m7 21 5-5 5 5\"/></svg>\n          <span class=\"bl\">Modo reunião</span></button>\n        <button class=\"btn pri ic\" type=\"button\" id=\"simBtn\" aria-expanded=\"false\" aria-controls=\"sim\" aria-label=\"Simular custos\" data-tip=\"Simular custos (nada é gravado)\">\n          <svg class=\"ico sm\" viewBox=\"0 0 24 24\"><line x1=\"4\" x2=\"4\" y1=\"21\" y2=\"14\"/><line x1=\"4\" x2=\"4\" y1=\"10\" y2=\"3\"/><line x1=\"12\" x2=\"12\" y1=\"21\" y2=\"12\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"3\"/><line x1=\"20\" x2=\"20\" y1=\"21\" y2=\"16\"/><line x1=\"20\" x2=\"20\" y1=\"12\" y2=\"3\"/><line x1=\"2\" x2=\"6\" y1=\"14\" y2=\"14\"/><line x1=\"10\" x2=\"14\" y1=\"8\" y2=\"8\"/><line x1=\"18\" x2=\"22\" y1=\"16\" y2=\"16\"/></svg>\n          <span class=\"bl\">Simular custos</span></button>\n      </div>\n    </div>\n\n    <section class=\"sim\" id=\"sim\" aria-label=\"Simulador de custos\">\n      <div class=\"in\">\n        <div class=\"ch\"><div><h2>E se os custos mudarem?</h2><p class=\"d\">O preço dos negócios aceites está fechado. Mexe nos parâmetros e vê a margem do trabalho que falta fazer a mudar em todos os separadores. Nada é gravado.</p></div>\n          <div class=\"r\"><button class=\"btn sm\" type=\"button\" id=\"simReset\">Repor valores da BD</button></div></div>\n        <div class=\"sgrid\">\n          <div class=\"sl\"><label for=\"s-tsu\">TSU da empresa <b id=\"v-tsu\"></b></label><input id=\"s-tsu\" type=\"range\" min=\"15\" max=\"35\" step=\"0.25\"><small id=\"h-tsu\"></small></div>\n          <div class=\"sl\"><label for=\"s-h\">Horas produtivas / ano <b id=\"v-h\"></b></label><input id=\"s-h\" type=\"range\" min=\"1000\" max=\"1800\" step=\"5\"><small id=\"h-h\"></small></div>\n          <div class=\"sl\"><label for=\"s-est\">Custos de estrutura <b id=\"v-est\"></b></label><input id=\"s-est\" type=\"range\" min=\"-40\" max=\"60\" step=\"1\"><small id=\"h-est\"></small></div>\n          <div class=\"sl\"><label for=\"s-mat\">Preço dos materiais <b id=\"v-mat\"></b></label><input id=\"s-mat\" type=\"range\" min=\"-15\" max=\"30\" step=\"1\"><small>Só no material ainda por comprar (orçado − POs)</small></div>\n          <div class=\"out\" id=\"simOut\" aria-live=\"polite\"></div>\n        </div>\n      </div>\n    </section>\n\n    <div class=\"simbar\" id=\"simbar\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\"><line x1=\"4\" x2=\"4\" y1=\"21\" y2=\"14\"/><line x1=\"4\" x2=\"4\" y1=\"10\" y2=\"3\"/><line x1=\"12\" x2=\"12\" y1=\"21\" y2=\"12\"/><line x1=\"12\" x2=\"12\" y1=\"8\" y2=\"3\"/><line x1=\"20\" x2=\"20\" y1=\"21\" y2=\"16\"/><line x1=\"20\" x2=\"20\" y1=\"12\" y2=\"3\"/></svg><span id=\"simbarT\"></span><button class=\"btn sm\" type=\"button\" id=\"simbarR\" style=\"margin-left:auto\">Repor</button></div>\n\n    <nav class=\"tabs\" id=\"tabs\" aria-label=\"Separadores do Controlo de Gestão\"></nav>\n    <div id=\"view\"></div>\n    <footer class=\"pfoot\" id=\"pfoot\"></footer>\n  </div>\n</main>\n\n<div class=\"scrim\" id=\"scrim\"></div>\n<aside class=\"drawer\" id=\"drawer\" aria-hidden=\"true\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"dT\">\n  <div class=\"dh\"><div style=\"min-width:0\"><div class=\"ey\" id=\"dE\"></div><h2 id=\"dT\"></h2><div class=\"crumbtrail\" id=\"dS\"></div></div>\n    <button class=\"x\" id=\"dX\" type=\"button\" aria-label=\"Fechar detalhe\"><svg class=\"ico\" viewBox=\"0 0 24 24\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button></div>\n  <div class=\"db\" id=\"dB\"></div>\n</aside>\n<div class=\"tip\" id=\"tip\" role=\"tooltip\"></div>\n\n<!-- Pergunta à Olyvia (⌘K / Ctrl+K) -->\n<div class=\"ask-scrim\" id=\"askScrim\" hidden></div>\n<div class=\"ask\" id=\"ask\" role=\"dialog\" aria-modal=\"true\" aria-labelledby=\"askT\" hidden>\n  <div class=\"ask-h\">\n    <span class=\"sp\" aria-hidden=\"true\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\"><path d=\"M9.94 14.06 4 20\"/><path d=\"m14.5 4.5 1 3 3 1-3 1-1 3-1-3-3-1 3-1z\"/><path d=\"M19 13.5v3M17.5 15h3\"/><path d=\"M6.5 3.5v3M5 5h3\"/></svg></span>\n    <label id=\"askT\" for=\"askQ\" class=\"sr\">Pergunta à Olyvia</label>\n    <input id=\"askQ\" type=\"text\" role=\"combobox\" aria-expanded=\"true\" aria-controls=\"askL\" aria-autocomplete=\"list\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"Pergunta à Olyvia… por exemplo: quanto falta receber?\">\n    <button class=\"ask-x\" type=\"button\" id=\"askX\" aria-label=\"Fechar\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button>\n  </div>\n  <div class=\"ask-b\" id=\"askB\"></div>\n  <div class=\"sr\" id=\"askLive\" aria-live=\"polite\"></div>\n  <div class=\"ask-f\"><span id=\"askNota\"></span><span class=\"hk\"><span class=\"kbd\">↑</span> <span class=\"kbd\">↓</span> escolher · <span class=\"kbd\">Enter</span> abrir · <span class=\"kbd\">Esc</span> fechar</span></div>\n</div>\n\n<!-- Modo reunião -->\n<div class=\"meet\" id=\"meet\" role=\"dialog\" aria-modal=\"true\" aria-label=\"Modo reunião\" hidden>\n  <div class=\"pz-mesh\" aria-hidden=\"true\"></div>\n  <div class=\"meet-top\">\n    <svg width=\"26\" height=\"26\" viewBox=\"0 0 36 36\" aria-hidden=\"true\"><rect width=\"36\" height=\"36\" rx=\"10\" fill=\"url(#lg-o)\"/><circle cx=\"18\" cy=\"18\" r=\"8.5\" fill=\"none\" stroke=\"hsl(var(--on-grad))\" stroke-width=\"3.2\"/><circle cx=\"25.5\" cy=\"10.5\" r=\"2.6\" fill=\"hsl(var(--on-grad))\"/></svg>\n    <span id=\"meetOrg\">Controlo de Gestão</span>\n    <span class=\"meet-tags\" id=\"meetTags\"></span>\n    <span class=\"tsp\"></span>\n    <button class=\"meet-nb\" type=\"button\" id=\"meetX\" aria-label=\"Sair do modo reunião (Esc)\"><svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button>\n  </div>\n  <div class=\"meet-stage\" id=\"meetStage\"></div>\n  <div class=\"meet-bot\">\n    <button class=\"meet-nb\" type=\"button\" id=\"meetP\" aria-label=\"Diapositivo anterior\"><svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m15 18-6-6 6-6\"/></svg></button>\n    <div class=\"meet-prog\" aria-hidden=\"true\"><span id=\"meetBar\"></span></div>\n    <span class=\"meet-n\" id=\"meetN\" aria-live=\"polite\"></span>\n    <button class=\"meet-nb\" type=\"button\" id=\"meetNx\" aria-label=\"Diapositivo seguinte\"><svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m9 18 6-6-6-6\"/></svg></button>\n  </div>\n</div>\n\n\n<!-- Analista de Gestão (agente de IA da maquete; na app: Gemini) -->\n<aside class=\"an\" id=\"an\" aria-labelledby=\"anT\" hidden>\n  <div class=\"an-h\">\n    <span class=\"sp\" aria-hidden=\"true\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\"><path d=\"M9.94 14.06 4 20\"/><path d=\"m14.5 4.5 1 3 3 1-3 1-1 3-1-3-3-1 3-1z\"/><path d=\"M19 13.5v3M17.5 15h3\"/><path d=\"M6.5 3.5v3M5 5h3\"/></svg></span>\n    <div class=\"tt\"><h2 id=\"anT\">Analista de Gestão</h2><div class=\"an-tags\" id=\"anTags\"></div></div>\n    <button class=\"an-ib\" type=\"button\" id=\"anPriv\" aria-pressed=\"false\" aria-label=\"Ocultar nomes de clientes\" data-tip=\"Ocultar nomes de clientes (também no que é enviado ao modelo)\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M9.88 9.88a3 3 0 1 0 4.24 4.24\"/><path d=\"M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68\"/><path d=\"M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61\"/><line x1=\"2\" x2=\"22\" y1=\"2\" y2=\"22\"/></svg></button>\n    <button class=\"an-ib\" type=\"button\" id=\"anNew\" aria-label=\"Nova conversa\" data-tip=\"Nova conversa (o que disseste nesta conversa deixa de valer)\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 5v14M5 12h14\"/></svg></button>\n    <button class=\"an-ib\" type=\"button\" id=\"anX\" aria-label=\"Fechar o Analista (Esc)\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button>\n  </div>\n  <div class=\"an-seg\" role=\"tablist\" aria-label=\"Vistas do Analista\">\n    <button type=\"button\" role=\"tab\" id=\"anTabC\" aria-selected=\"true\" aria-controls=\"anChat\" data-anv=\"chat\">Conversa</button>\n    <button type=\"button\" role=\"tab\" id=\"anTabL\" aria-selected=\"false\" aria-controls=\"anLic\" data-anv=\"lic\" tabindex=\"-1\">Aprendeu <span class=\"c\" id=\"anNL\">0</span></button>\n    <button type=\"button\" role=\"tab\" id=\"anTabA\" aria-selected=\"false\" aria-controls=\"anAc\" data-anv=\"ac\" tabindex=\"-1\">Ações <span class=\"c\" id=\"anNA\">0</span></button>\n  </div>\n  <p class=\"an-nota\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 16v-4\"/><path d=\"M12 8h.01\"/></svg><span>Analista de Gestão (IA, Gemini). As ações propostas são simuladas: ainda não mudam nada na app.</span></p>\n  <div class=\"an-b\" id=\"anChat\" role=\"tabpanel\" aria-labelledby=\"anTabC\" tabindex=\"-1\"></div>\n  <div class=\"an-b\" id=\"anLic\" role=\"tabpanel\" aria-labelledby=\"anTabL\" tabindex=\"-1\" hidden></div>\n  <div class=\"an-b\" id=\"anAc\" role=\"tabpanel\" aria-labelledby=\"anTabA\" tabindex=\"-1\" hidden></div>\n  <div class=\"sr\" id=\"anLive\" aria-live=\"polite\"></div>\n  <form class=\"an-f\" id=\"anF\" autocomplete=\"off\">\n    <label class=\"sr\" for=\"anQ\">Pergunta ao Analista</label>\n    <textarea id=\"anQ\" rows=\"1\" maxlength=\"2000\" placeholder=\"Pergunta ao Analista…\"></textarea>\n    <button class=\"btn\" type=\"button\" id=\"anMic\" aria-pressed=\"false\" aria-label=\"Ditar a pergunta\" hidden><svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"9\" y=\"2\" width=\"6\" height=\"12\" rx=\"3\"/><path d=\"M19 10v1a7 7 0 0 1-14 0v-1\"/><path d=\"M12 18v4\"/></svg></button>\n    <button class=\"btn pri\" type=\"submit\" id=\"anGo\" aria-label=\"Enviar pergunta\"><svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>\n    <button class=\"btn\" type=\"button\" id=\"anStop\" aria-label=\"Parar a resposta\" hidden><svg class=\"ico sm\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"2\"/></svg><span>Parar</span></button>\n  </form>\n  <p class=\"an-foot\" id=\"anFoot\"></p>\n</aside>\n<div id=\"anPrint\" aria-hidden=\"true\"></div>";
+
+/** Quantos negócios/obras estão hoje em cada etapa do processo (separador Ligações): regras puras sobre D. */
+export const PROC_CONTA = (() => {
+  const A = x => (Array.isArray(x) ? x : []);
+  const NEG = ["negócio", "negócios"], OBR = ["obra", "obras"], TAR = ["tarefa", "tarefas"], POS = ["PO", "POs"];
+  const ativo = n => n.estado !== "perdido" && !n.anulado;
+  const cts = n => A(n.ctTodos || n.ct);
+  const ctsP = n => cts(n).filter(c => !c.subst && !c.adenda);
+  const assin = c => ["signed", "assinado", "active"].includes(c.estado);
+  const orcP = n => { const o = A(n.orc).filter(q => !q.adenda && !["substituido", "anulado"].includes(q.estado));
+    return o.find(q => q.estado === "aceite") || [...o].sort((a, b) => (b.versao || 0) - (a.versao || 0))[0] || null; };
+  const fatsP = n => A(n.fat).filter(f => !f.adenda);
+  const pagVal = f => A(f.pag).some(p => p.validado && !p.recusado);
+  const N = D => A(D.negocios).filter(ativo);
+  const fase = k => D => N(D).filter(n => n.fase === k);
+  const obras = D => A(D.obras);
+  const planoEst = o => String((o.pl && o.pl.estado) || (o.em && o.em.plano_estado) || "").toLowerCase();
+  const tarefas = D => obras(D).flatMap(o => A(o.fases).flatMap(f => A(f.tarefas)));
+  const pos = D => A(D.negocios).flatMap(n => cts(n).flatMap(c => A(c.pos)));
+  return {
+    "p.neg.fase0.criar": { un: NEG, regra: "negócios abertos (não perdidos nem anulados) na fase 0 · Por contactar", f: fase(0) },
+    "p.neg.fase0.contactar": { un: NEG, regra: "negócios abertos na fase 1 · Contacto (chamada registada, visita por marcar)", f: fase(1) },
+    "p.neg.fase1.marcar_visita": { un: NEG, regra: "negócios abertos na fase 2 · Visita (visita marcada ou feita, levantamento por fechar)", f: fase(2) },
+    "p.neg.fase2.fechar": { un: NEG, regra: "negócios abertos na fase 3 com o orçamento principal em rascunho, sem aprovação de margem pedida", f: D => fase(3)(D).filter(n => { const q = orcP(n); return !!q && q.estado === "rascunho" && !q.aprovacao; }) },
+    "p.neg.fase3.orcamento": { un: NEG, regra: "negócios abertos na fase 3 com o orçamento principal em rascunho e a aprovação de margem pedida ou dada", f: D => fase(3)(D).filter(n => { const q = orcP(n); return !!q && q.estado === "rascunho" && !!q.aprovacao; }) },
+    "p.neg.fase3.proposta": { un: NEG, regra: "negócios abertos com o orçamento principal «enviado» (proposta à espera do cliente)", f: D => N(D).filter(n => { const q = orcP(n); return !!q && q.estado === "enviado"; }) },
+    "p.neg.fase3.decisao": { un: NEG, regra: "negócios abertos com o orçamento principal aceite e ainda sem contrato principal", f: D => N(D).filter(n => { const q = orcP(n); return !!q && q.estado === "aceite" && !ctsP(n).length; }) },
+    "p.neg.fase4.contrato": { un: NEG, regra: "negócios abertos com o contrato principal em rascunho ou à espera da assinatura (draft, pending_signature)", f: D => N(D).filter(n => { const c = ctsP(n); return !c.some(assin) && c.some(x => x.estado === "draft" || x.estado === "pending_signature"); }) },
+    "p.neg.fase4.assinatura": { un: NEG, regra: "negócios abertos com o contrato principal assinado e ainda sem fatura (sem contar as de adenda)", f: D => N(D).filter(n => ctsP(n).some(assin) && !fatsP(n).length) },
+    "p.neg.fase4.fatura1": { un: NEG, regra: "negócios abertos antes da fase 5 com fatura registada e nenhum pagamento validado (sem as de adenda)", f: D => N(D).filter(n => n.fase < 5 && fatsP(n).length && !fatsP(n).some(pagVal)) },
+    "p.neg.fase5.ec": { un: NEG, regra: "negócios abertos com EC emitida (contrato não substituído com ec_emitida_em) e sem nenhuma obra em curso ou concluída", f: D => { const OB = new Map(obras(D).map(o => [o.id, o]));
+      return N(D).filter(n => cts(n).some(c => !c.subst && c.ec && c.ec_em) && !A(n.obra_ids).some(id => { const o = OB.get(id); return !!o && (o.estado === "em_curso" || o.estado === "concluida"); })); } },
+    "p.obra.plano_gerar": { un: OBR, regra: "obras «planeada» com o plano «por aprovar»", f: D => obras(D).filter(o => o.estado === "planeada" && planoEst(o) === "por aprovar") },
+    "p.obra.plano_aprovar": { un: OBR, regra: "obras «planeada» com o plano «aprovado» (à espera do arranque)", f: D => obras(D).filter(o => o.estado === "planeada" && planoEst(o) === "aprovado") },
+    "p.obra.arrancar": { un: OBR, regra: "obras «em_curso» com todas as tarefas ainda por fazer", f: D => obras(D).filter(o => o.estado === "em_curso" && A(o.fases).flatMap(f => A(f.tarefas)).every(t => t.estado === "por_fazer")) },
+    "p.obra.tarefas": { un: TAR, regra: "tarefas «em_curso» (ops_obra_tarefa.estado)", f: D => tarefas(D).filter(t => t.estado === "em_curso") },
+    "p.obra.validar": { un: TAR, regra: "tarefas «feita» ainda por validar (ops_obra_tarefa.estado)", f: D => tarefas(D).filter(t => t.estado === "feita") },
+    "p.obra.imprevistos": { un: ["imprevisto", "imprevistos"], regra: "imprevistos «aberto» no plano das obras", f: D => obras(D).flatMap(o => A(o.pl && o.pl.imp)).filter(i => i.estado === "aberto") },
+    "p.obra.encerrar": { un: OBR, regra: "obras «concluida»", f: D => obras(D).filter(o => o.estado === "concluida") },
+    "p.fat.parcelas": { un: ["fatura", "faturas"], regra: "faturas sem pagamento validado em negócios abertos já na fase 5 · Obra", f: D => fase(5)(D).flatMap(n => A(n.fat).filter(f => !pagVal(f))) },
+    "p.neg.var.venda_direta": { un: NEG, regra: "negócios abertos de venda direta", f: D => N(D).filter(n => !!n.vd) },
+    "p.neg.var.perder": { un: NEG, regra: "negócios perdidos (estado «perdido», não anulados)", f: D => A(D.negocios).filter(n => n.estado === "perdido" && !n.anulado) },
+    "p.neg.var.anular_contrato": { un: NEG, regra: "negócios anulados (anulado_em preenchido)", f: D => A(D.negocios).filter(n => !!n.anulado) },
+    "p.neg.var.contrato_substituido": { un: ["contrato", "contratos"], regra: "contratos substituídos (replaced_by_contract_id preenchido)", f: D => A(D.negocios).flatMap(n => cts(n).filter(c => !!c.subst)) },
+    "p.comp.ec_reserva": { un: ["EC", "EC"], regra: "EC com reservas de stock (bloco 05, fn_client_order_line_reservations)", f: D => { const r = D.extra && D.extra.inv && D.extra.inv.reservas_ec; return r && typeof r.contratos === "number" ? r.contratos : null; } },
+    "p.comp.po_pedido": { un: POS, regra: "POs de EC «pending» ou «por_aprovar» (pedidas, por aprovar)", f: D => pos(D).filter(p => p.estado === "pending" || p.estado === "por_aprovar") },
+    "p.comp.po_aprovar_enviar": { un: POS, regra: "POs de EC «ordered» (enviadas ao fornecedor, por receber)", f: D => pos(D).filter(p => p.estado === "ordered") },
+    "p.comp.rececao": { un: POS, regra: "POs de EC «partially_received» (receção a meio)", f: D => pos(D).filter(p => p.estado === "partially_received") },
+    "p.fat.avisos": { un: ["aviso", "avisos"], regra: "avisos automáticos ao cliente «pendente» (bloco 04)", f: D => { const a = D.extra && D.extra.portal && D.extra.portal.avisos_ao_cliente; return Array.isArray(a) ? a.filter(x => x.estado === "pendente").reduce((s, x) => s + (+x.n || 0), 0) : null; } }
+  };
+})();
 
 /**
  * @param {any} D dados montados por montarDados.ts
@@ -3116,12 +3167,12 @@ __on(document, "click", e => {
 IC.net = '<circle cx="5" cy="6" r="2.2"/><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="12" r="2.2"/><path d="M7.1 6.9 16.9 11.1M7.1 17.1l9.8-4.2"/>';
 const LIG = D.lig && Array.isArray(D.lig.nos) ? (() => {
   const nos = D.lig.nos, by = new Map(nos.map(n => [n.id, n]));
-  const ar = D.lig.arestas.map(([de, para, como], i) => ({ i, de, para, como }));
+  const ar = D.lig.arestas.map(([de, para, como, tipo], i) => ({ i, de, para, como, tipo: tipo || null }));
   const ent = new Map(nos.map(n => [n.id, []])), sai = new Map(nos.map(n => [n.id, []]));
   ar.forEach(a => { if (by.has(a.de) && by.has(a.para)) { sai.get(a.de).push(a); ent.get(a.para).push(a); } });
   return { nos, by, ar, ent, sai, L: null, cam: new Map(), fo: new Map(), mods: null };
 })() : null;
-const LIG_CAM = [["fonte", "Fonte", "base de dados"], ["extracao", "Extração", "consultas e JSON"], ["derivado", "Derivado", "cálculos do painel"], ["indicador", "Indicador", "números"], ["ecra", "Ecrã", "onde aparece"]];
+const LIG_CAM = [["processo", "Processo", "quem escreve onde"], ["fonte", "Fonte", "base de dados"], ["extracao", "Extração", "consultas e JSON"], ["derivado", "Derivado", "cálculos do painel"], ["indicador", "Indicador", "números"], ["ecra", "Ecrã", "onde aparece"]];
 const LIG_CN = Object.fromEntries(LIG_CAM.map(([k, n]) => [k, n]));
 const LIG_COL = Object.fromEntries(LIG_CAM.map(([k], i) => [k, i]));
 const LIG_EST = {
@@ -3133,7 +3184,7 @@ const LIG_EST = {
 };
 const LIG_EST_ORD = ["incoerencia_bd", "suspeito", "sem_dados", "diferente_retrato", "ok"];
 const LIG_MOD_ORD = ["Negócios", "Orçamentos", "Contratos/EC", "Faturação", "Inventário/Compras", "Obras", "RH", "Catálogo", "Agenda", "Portal", "Cérebro", "Operação", "Vários"];
-const LIG_RT = "Os valores são os do ecrã, lidos em direto pelas RPCs cg_*; aqui fica o caminho de cada um, da tabela ao ecrã. Os estados que não são OK vêm da auditoria de 27/11";
+const LIG_RT = "Os valores de «Hoje» são calculados agora, com as mesmas contas do ecrã, sobre as leituras em direto cg_ler_* (as fontes por cg_ler_fontes: registos e última alteração de cada tabela); o processo diz quantos negócios ou obras estão em cada etapa. Os estados que não são OK vêm da Saúde em direto ou da auditoria de 27/11";
 const LS = { modo: "fluxo", passo: null, sel: null, q: "", est: "", mod: "", cam: "", vista: null, sort: { k: "estado", d: 1 }, k: null, tx: 0, ty: 0, raf: 0, pd: null, foco: null };
 const ligH = id => "#/ligacoes/no/" + encodeURIComponent(id);
 const ligE = n => LIG_EST[n && n.estado] || LIG_EST.ok;
@@ -3143,12 +3194,15 @@ const ligTx = s => { if (s == null) return ""; let h = esc(s); if (PRIV) for (co
 const ligTxt = s => ligTx(s).replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'");
 
 /* ---- caminho: para trás até às fontes, para a frente até ao ecrã */
+const ligFlui = a => !a.tipo || a.tipo === "escreve" || a.tipo === "guarda";
 function ligCaminho(id) {
   if (LIG.cam.has(id)) return LIG.cam.get(id);
-  const anc = new Set(), des = new Set(), E = new Set();
-  const up = [id]; while (up.length) { const x = up.pop(); for (const a of LIG.ent.get(x) || []) { E.add(a.i); if (a.de !== id && !anc.has(a.de)) { anc.add(a.de); up.push(a.de); } } }
-  const dn = [id]; while (dn.length) { const x = dn.pop(); for (const a of LIG.sai.get(x) || []) { E.add(a.i); if (a.para !== id && !des.has(a.para)) { des.add(a.para); dn.push(a.para); } } }
-  const r = { anc, des, E }; LIG.cam.set(id, r); return r;
+  const anc = new Set(), des = new Set(), E = new Set(), viz = new Set();
+  const up = [id]; while (up.length) { const x = up.pop(); for (const a of LIG.ent.get(x) || []) { if (!ligFlui(a)) continue; E.add(a.i); if (a.de !== id && !anc.has(a.de)) { anc.add(a.de); up.push(a.de); } } }
+  const dn = [id]; while (dn.length) { const x = dn.pop(); for (const a of LIG.sai.get(x) || []) { if (!ligFlui(a)) continue; E.add(a.i); if (a.para !== id && !des.has(a.para)) { des.add(a.para); dn.push(a.para); } } }
+  // passos do processo ligados diretamente (seguinte, dispara): acendem-se, mas não entram no caminho dos dados
+  [...(LIG.ent.get(id) || []), ...(LIG.sai.get(id) || [])].filter(a => !ligFlui(a)).forEach(a => { E.add(a.i); viz.add(a.de === id ? a.para : a.de); });
+  const r = { anc, des, E, viz }; LIG.cam.set(id, r); return r;
 }
 function ligFontes(id) {
   if (LIG.fo.has(id)) return LIG.fo.get(id);
@@ -3166,8 +3220,9 @@ function ligMods(n) {
 }
 function ligModOpcoes() {
   const base = LIG_MOD_ORD.filter(m => LIG.nos.some(n => n.camada === "fonte" && n.modulo === m));
-  const ecra = [...new Set(LIG.nos.filter(n => n.camada !== "fonte").flatMap(ligModsProprios))].filter(m => !base.includes(m)).sort((a, b) => a.localeCompare(b, "pt"));
-  return { base, ecra };
+  const proc = [...new Set(LIG.nos.filter(n => n.camada === "processo").map(n => n.modulo).filter(Boolean))];
+  const ecra = [...new Set(LIG.nos.filter(n => n.camada !== "fonte" && n.camada !== "processo").flatMap(ligModsProprios))].filter(m => !base.includes(m)).sort((a, b) => a.localeCompare(b, "pt"));
+  return { base, proc, ecra };
 }
 const ligTemQ = (n, q) => { const s = norm(`${n.nome || ""} ${n.id} ${n.modulo || ""} ${n.descricao || ""}`); return norm(q).split(/\s+/).filter(Boolean).every(w => s.includes(w)); };
 const ligPassa = n => (!LS.est || n.estado === LS.est) && (!LS.cam || n.camada === LS.cam) && (!LS.mod || ligMods(n).includes(LS.mod)) && (!LS.q || ligTemQ(n, LS.q));
@@ -3180,7 +3235,7 @@ function ligProcura(q, max = 8) {
   if (LIG.by.has(s0)) return [LIG.by.get(s0)];
   const raw = norm(s0).replace(/[?!.,;:«»"]/g, " ").replace(/^\s*(de onde (vem|veem|vêm)|ligac(ao|oes)( de| do| da| dos| das)?|origem( de| do| da)?|linhagem( de| do| da)?)\s+/, "").replace(/^(o|a|os|as)\s+/, "").trim();
   const tk = raw.split(/[^a-z0-9_]+/).filter(w => w.length >= 3 && !LIG_STOP.has(w)); if (!tk.length) return [];
-  const pt = { indicador: 3, fonte: 1.2, derivado: 1, ecra: 0.8, extracao: 0.5 };
+  const pt = { indicador: 3, fonte: 1.2, processo: 1.1, derivado: 1, ecra: 0.8, extracao: 0.5 };
   return LIG.nos.map(x => { const nn = norm(x.nome || ""), dd = norm(`${x.descricao || ""} ${x.modulo || ""} ${x.id}`); let s = 0;
     for (const w of tk) s += nn.includes(w) ? 4 : dd.includes(w) ? 1 : 0;
     if (s && raw.length > 4 && nn.includes(raw)) s += 8;
@@ -3191,7 +3246,7 @@ function ligProcura(q, max = 8) {
 
 
 /* ---- sistema circulatório: fontes por fora, em setores por módulo; os 5 números no centro */
-const LR = { ecra: 92, indicador: 172, derivado: 244, extracao: 306, arco: 368, arcoT: 346, fonte: 382, max: 556 };
+const LR = { ecra: 92, indicador: 172, derivado: 244, extracao: 306, arco: 368, arcoT: 346, fonte: 382, processo: 548, max: 690 };
 const LIG_ANEL_ORD = ["Negócios", "Agenda", "Orçamentos", "Portal", "Contratos/EC", "Cérebro", "Faturação", "Operação", "Inventário/Compras", "Vários", "Obras", "RH", "Catálogo"];
 const LIG_MCOR = { "Negócios": "--cat-mo", "Agenda": "--cat-cons", "Orçamentos": "--accent", "Portal": "--info", "Contratos/EC": "--cat-est", "Cérebro": "--cat-cons", "Faturação": "--cat-mar", "Operação": "--warning", "Inventário/Compras": "--cat-eq", "Vários": "--cat-aj", "Obras": "--success", "RH": "--info-badge", "Catálogo": "--cat-mat" };
 const ligMc = m => LIG_MCOR[m] || "--cat-aj";
@@ -3209,7 +3264,13 @@ function ligLayout() {
   let a = -90 - (F.filter(n => n.modulo === mods[0]).length * st) / 2;
   mods.forEach(m => { const a0 = a; F.filter(n => n.modulo === m).forEach(n => { ang.set(n.id, a + st / 2); a += st; }); sect.push({ nome: m, a0, a1: a, c: (a0 + a) / 2, cor: ligMc(m), r: LR.arco, rt: LR.arcoT }); a += gap; });
   const sc = new Map(sect.map(s => [s.nome, s.c]));
-  const R = { fonte: LR.fonte, extracao: LR.extracao, derivado: LR.derivado, indicador: LR.indicador, ecra: LR.ecra };
+  const R = { processo: LR.processo, fonte: LR.fonte, extracao: LR.extracao, derivado: LR.derivado, indicador: LR.indicador, ecra: LR.ecra };
+  // processo: ao pé das fontes onde escreve (mediana dos ângulos); sem escrita, ao pé dos passos a que liga
+  { const xs = LIG.nos.filter(n => n.camada === "processo").map(n => n.id), d = new Map();
+    for (let it = 0; it < 3; it++) xs.forEach(id => { const sa = LIG.sai.get(id) || [], en = LIG.ent.get(id) || [], fl = sa.filter(ligFlui);
+      const v = (fl.length ? fl.map(e => ang.get(e.para)) : [...sa.map(e => ang.has(e.para) ? ang.get(e.para) : d.get(e.para)), ...en.map(e => d.get(e.de))]).filter(v => v != null); if (v.length) d.set(id, rdMed(v)); });
+    xs.forEach(id => { if (!d.has(id)) d.set(id, -90); });
+    rdEspalha(xs, d, 3.4).forEach((v, k) => ang.set(k, v)); }
   const MIN = { extracao: 2.7, derivado: 2.4, indicador: 2.2, ecra: 10 };
   for (const c of ["extracao", "derivado", "indicador", "ecra"]) {
     const xs = LIG.nos.filter(n => n.camada === c).map(n => n.id), d = new Map();
@@ -3217,15 +3278,16 @@ function ligLayout() {
     xs.forEach(id => { if (!d.has(id)) { const t = ligTronco(id); d.set(id, t ? sc.get(t) : -90); } });
     rdEspalha(xs, d, MIN[c]).forEach((v, k) => ang.set(k, v));
   }
-  const nos = LIG.nos.map(n => { const E = ligE(n), fo = n.camada === "fonte", tr = fo ? n.modulo : ligTronco(n.id), topo = /^i\.topo\./.test(n.id);
-    return { id: n.id, r: R[n.camada], ang: ang.get(n.id), tr: tr ? sc.get(tr) : ang.get(n.id), mc: fo ? ligMc(n.modulo) : LIG_SCOR[n.estado] || "--rd-ok",
-      cls: `ls-${n.estado} lc-${n.camada}${topo ? " topo" : ""}`, rd: fo ? 3.4 : n.camada === "indicador" ? (topo ? 5.6 : 3.6) : n.camada === "ecra" ? 4.6 : 3.2,
+  const nos = LIG.nos.map(n => { const E = ligE(n), fo = n.camada === "fonte", pr = n.camada === "processo", tr = fo ? n.modulo : ligTronco(n.id), topo = /^i\.topo\./.test(n.id);
+    return { id: n.id, r: R[n.camada], ang: ang.get(n.id), tr: tr ? sc.get(tr) : ang.get(n.id), mc: pr ? "--lg-proc" : fo ? ligMc(n.modulo) : LIG_SCOR[n.estado] || "--rd-ok",
+      cls: `ls-${n.estado} lc-${n.camada}${pr ? " pt-" + n.tipo : ""}${topo ? " topo" : ""}`, rd: fo ? 3.4 : pr ? 3.8 : n.camada === "indicador" ? (topo ? 5.6 : 3.6) : n.camada === "ecra" ? 4.6 : 3.2,
       halo: ["suspeito", "incoerencia_bd"].includes(n.estado),
-      lab: fo ? ligTx(LIG.L0lab(n)) : "", labM: "rad",
+      lab: fo || pr ? ligTx(LIG.L0lab(n)) : "", labM: "rad",
       tip: ligTx(`${n.nome} · ${LIG_CN[n.camada]} · ${E.n}`), aria: ligTx(ligAria(n)) }; });
-  const ar = LIG.ar.map(a => { const u = LIG.by.get(a.de), v = LIG.by.get(a.para), w0 = ligEur(v.valor_painel) ?? ligEur(u.valor_painel), pi = ligPior(u, v);
-    const tu = u.camada === "fonte" ? u.modulo : ligTronco(u.id);
-    return { de: a.de, para: a.para, c1: tu ? ligMc(tu) : "--rd-ok", c2: v.camada === "fonte" ? ligMc(v.modulo) : LIG_SCOR[v.estado] || "--rd-ok", cls: `ls-${pi}`, pc: LIG_PCOR[pi], w: w0 ? Math.min(1, Math.log10(w0) / 6) : 0.35, coag: pi === "incoerencia_bd" }; });
+  const ar = LIG.ar.map(a => { const u = LIG.by.get(a.de), v = LIG.by.get(a.para), w0 = ligEur(ligValor(v.id)) ?? ligEur(ligValor(u.id)), pi = ligPior(u, v);
+    const tu = u.camada === "fonte" ? u.modulo : u.camada === "processo" ? null : ligTronco(u.id), pu = u.camada === "processo";
+    return { de: a.de, para: a.para, c1: pu ? "--lg-proc" : tu ? ligMc(tu) : "--rd-ok", c2: v.camada === "processo" ? "--lg-proc" : v.camada === "fonte" ? ligMc(v.modulo) : LIG_SCOR[v.estado] || "--rd-ok",
+      cls: `ls-${pi}${a.tipo ? " lk-" + a.tipo : ""}`, pc: pu ? "--lg-proc" : LIG_PCOR[pi], w: w0 ? Math.min(1, Math.log10(w0) / 6) : 0.35, coag: pi === "incoerencia_bd", part: ligFlui(a) }; });
   LIG.L = { nos, ar, sect }; return LIG.L;
 }
 const ligAria = n => `${n.nome}. ${LIG_CN[n.camada]}${n.modulo ? ", " + n.modulo : ""}. Estado: ${ligE(n).n}.`;
@@ -3239,21 +3301,21 @@ function ligNucleo() {
 }
 function ligMotor() {
   if (LIG.E) return LIG.E; const L = ligLayout();
-  LIG.E = rdNovo({ key: "lg", svgId: "lgS", svgCls: "lg-s", aria: `Sistema circulatório dos dados: ${LIG.nos.length} pontos e ${LIG.ar.length} ligações. As fontes da base estão no anel de fora, os 5 números no centro.`,
-    nos: L.nos, ar: L.ar, sect: L.sect, nucCor: ST_COR[estadoGeral(como())], aneis: [LR.ecra, LR.indicador, LR.derivado, LR.extracao, LR.fonte], max: LR.max, nucleo: ligNucleo,
-    kb: "Clica num ponto ou usa as setas: esquerda e direita mudam de ponto no mesmo anel; cima vai para fora (fontes), baixo para o centro. Enter rastreia; Esc limpa; mais e menos fazem zoom; zero repõe. A vista Lista tem a mesma informação em tabela.",
+  LIG.E = rdNovo({ key: "lg", svgId: "lgS", svgCls: "lg-s", aria: `Sistema circulatório dos dados: ${LIG.nos.length} pontos e ${LIG.ar.length} ligações. As etapas do processo estão no anel de fora e escrevem nas fontes da base; os 5 números no centro.`,
+    nos: L.nos, ar: L.ar, sect: L.sect, nucCor: ST_COR[estadoGeral(como())], aneis: [LR.ecra, LR.indicador, LR.derivado, LR.extracao, LR.fonte, LR.processo], max: LR.max, nucleo: ligNucleo,
+    kb: "Clica num ponto ou usa as setas: esquerda e direita mudam de ponto no mesmo anel; cima vai para fora (fontes, depois o processo), baixo para o centro. Enter rastreia; Esc limpa; mais e menos fazem zoom; zero repõe. A vista Lista tem a mesma informação em tabela.",
     onClick: id => ligIr(id && id === LS.sel ? null : id), labOf: id => ligTx(LIG.L0lab(LIG.by.get(id))) });
   return LIG.E;
 }
 
 /* ---- seleção: Rastrear (indicadores, cálculos, ecrã) ou Impacto (fontes e extrações) */
-const ligImpacto = id => { const c = LIG.by.get(id).camada; return c === "fonte" || c === "extracao"; };
+const ligImpacto = id => { const c = LIG.by.get(id).camada; return c === "processo" || c === "fonte" || c === "extracao"; };
 function ligCadeia(id) {
   const sev = x => -LIG_EST_ORD.indexOf(LIG.by.get(x).estado), mu = new Map();
-  const up = (x, seen = new Set()) => { if (mu.has(x)) return mu.get(x); if (seen.has(x)) return 0; seen.add(x); const ps = LIG.ent.get(x) || []; const v = ps.length ? 1 + Math.max(...ps.map(a => up(a.de, seen))) : 0; mu.set(x, v); return v; };
+  const up = (x, seen = new Set()) => { if (mu.has(x)) return mu.get(x); if (seen.has(x)) return 0; seen.add(x); const ps = (LIG.ent.get(x) || []).filter(ligFlui); const v = ps.length ? 1 + Math.max(...ps.map(a => up(a.de, seen))) : 0; mu.set(x, v); return v; };
   const seen = new Set([id]), cad = [id]; let x = id;
-  while (cad.length < 9) { const ps = (LIG.ent.get(x) || []).map(a => a.de).filter(p => !seen.has(p)); if (!ps.length) break; ps.sort((a, b) => up(b) - up(a) || sev(b) - sev(a)); x = ps[0]; seen.add(x); cad.unshift(x); }
-  x = id; while (LIG.by.get(x).camada !== "ecra" && cad.length < 12) { const cs = (LIG.sai.get(x) || []).map(a => a.para).filter(c => !seen.has(c)); if (!cs.length) break; cs.sort((a, b) => LIG_COL[LIG.by.get(b).camada] - LIG_COL[LIG.by.get(a).camada] || sev(b) - sev(a)); x = cs[0]; seen.add(x); cad.push(x); }
+  while (cad.length < 9) { const ps = (LIG.ent.get(x) || []).filter(ligFlui).map(a => a.de).filter(p => !seen.has(p)); if (!ps.length) break; ps.sort((a, b) => up(b) - up(a) || sev(b) - sev(a)); x = ps[0]; seen.add(x); cad.unshift(x); }
+  x = id; while (LIG.by.get(x).camada !== "ecra" && cad.length < 12) { const cs = (LIG.sai.get(x) || []).filter(ligFlui).map(a => a.para).filter(c => !seen.has(c)); if (!cs.length) break; cs.sort((a, b) => LIG_COL[LIG.by.get(b).camada] - LIG_COL[LIG.by.get(a).camada] || sev(b) - sev(a)); x = cs[0]; seen.add(x); cad.push(x); }
   return cad;
 }
 const ligLado = () => (!!LS.sel || LS.modo === "saude") && LS.vista === "rede" && matchMedia("(min-width:1180px)").matches;
@@ -3261,7 +3323,7 @@ function ligIr(id) { const h = id ? ligH(id) : "#/ligacoes"; if (location.hash !
 function ligAplica(anim) {
   const id = LS.sel, E = LIG.E, s = $("#lgS");
   if (E && s) { E.lado = ligLado() ? 372 : 0;
-    if (id) { const C = ligCaminho(id); rdAcende(E, new Set([id, ...C.anc, ...C.des]), id, C.E);
+    if (id) { const C = ligCaminho(id); rdAcende(E, new Set([id, ...C.anc, ...C.des, ...C.viz]), id, C.E);
       const cad = ligImpacto(id) ? [] : ligCadeia(id); if (LS.passo == null || LS.passo >= cad.length) LS.passo = Math.max(0, cad.indexOf(id));
       rdCadeia(E, cad, cad.length ? LS.passo : -1); rdTopo(E, id, anim ? 900 : 0); }
     else { rdAcende(E, null); rdCadeia(E, [], -1); rdTudo(E, anim ? 700 : 0); }
@@ -3271,11 +3333,11 @@ function ligAplica(anim) {
   const pn = $("#lgPn");
   if (pn) { const tinha = pn.contains(document.activeElement); pn.innerHTML = id ? ligPainel(id) : (LS.modo === "saude" && LS.vista === "rede" ? ligSaudePainel() : ""); const w = pn.closest(".lg-lw"); if (w) w.classList.toggle("has-pn", !!id);
     if (tinha && id) { const h = pn.querySelector("h3"); if (h) h.focus({ preventScroll: true }); } }
-  document.querySelectorAll(".lg-tw tr.on,.lg-cell.cur").forEach(e => e.classList.remove("on", "cur"));
-  if (id) document.querySelectorAll(`.lg-tw tr[data-id="${CSS.escape(id)}"],.lg-cell[data-id="${CSS.escape(id)}"]`).forEach(e => e.classList.add(e.tagName === "TR" ? "on" : "cur"));
+  document.querySelectorAll(".lg-tw tr.on,.lg-cell.cur,.lg-pc.cur").forEach(e => e.classList.remove("on", "cur"));
+  if (id) document.querySelectorAll(`.lg-tw tr[data-id="${CSS.escape(id)}"],.lg-cell[data-id="${CSS.escape(id)}"],.lg-pc[data-id="${CSS.escape(id)}"]`).forEach(e => e.classList.add(e.tagName === "TR" ? "on" : "cur"));
 }
 function ligModoChip() {
-  if (!LS.sel) return LS.modo === "saude" ? `<span class="rd-chip">${ico("pulse", "sm")}Modo Saúde · o feixe pintado pelo estado</span>` : `<span class="rd-chip">${ico("net", "sm")}Os dados correm das fontes para o centro · clica num ponto para rastrear</span>`;
+  if (!LS.sel) return LS.modo === "saude" ? `<span class="rd-chip">${ico("pulse", "sm")}Modo Saúde · o feixe pintado pelo estado</span>` : `<span class="rd-chip">${ico("net", "sm")}O processo escreve nas fontes; os dados correm para o centro · clica num ponto para rastrear</span>`;
   const x = LIG.by.get(LS.sel); return `<span class="rd-chip on">${ico(ligImpacto(LS.sel) ? "radar" : "hist", "sm")}${ligImpacto(LS.sel) ? "Impacto" : "Rastrear"} · ${ligTx(LIG.L0lab(x))}</span>`;
 }
 function ligRoute(r) {
@@ -3295,19 +3357,236 @@ function ligPasso(i) {
   pn.innerHTML = ligPainel(LS.sel); const b = f && pn.querySelector(`[data-lgp="${f === "prev" || f === "next" ? f : LS.passo}"]`); if (b && !b.disabled) b.focus({ preventScroll: true }); else { const h = pn.querySelector("h3"); if (h) h.focus({ preventScroll: true }); }
 }
 
+/* ---- v2i · quantos negócios/obras estão HOJE em cada etapa do processo (só regras simples e explícitas sobre D).
+   «Nesta etapa» = o último passo feito foi este e ainda não passaram ao seguinte. Cada regra diz o que conta; etapas sem regra segura
+   (o dado não vem nas leituras cg_*) não aparecem aqui e mostram «—». Contam todos os registos da organização, como os módulos os veem
+   (os de teste incluídos); o ecrã diz à parte quantos são válidos. f(D) devolve uma lista (conta-se o comprimento), um número, ou null
+   (sem dados). Puro: só lê D; a app exporta-o (maquete.js) para os testes. */
+/* PROC_CONTA: no topo do módulo (exportado) */
+
+/* ---- v2i · o valor de HOJE de cada ponto, calculado agora a partir de D e do modelo do ecrã (nunca números fixos).
+   indicador: as MESMAS funções que desenham o ecrã (como, decisoes, alertas, M.T, aggNegs, comList, linhasNeg, trabCart, dinheiro, tmDados, xc…);
+   derivado: o resultado do cálculo; extração: quantos registos o campo trouxe e a hora da leitura; fonte: n e última alteração (D.fontes,
+   cg_ler_fontes); processo: PROC_CONTA. Sem regra segura: «—» (melhor «—» do que um valor errado). */
+const LIG_SEM = "—";
+const ligDecV = re => { const a = decisoes().find(d => re.test(`${d.go} ${d.t}`)); return a ? `${txt(a.v)}${a.u ? " " + a.u : ""}` : "nenhum hoje (não aparece)"; };
+const ligAlV = re => { const xs = alertas().filter(a => re.test(a.t)); return xs.length ? xs.map(a => txt(a.t)).join(" · ") : "sem aviso hoje"; };
+const LIG_VAL = (() => {
+  const C = k => { const c = como().find(x => x.k === k); return c ? `${txt(c.v)}${ivaTxt(c)}${c.vs ? " · " + c.vs : ""}` : null; };
+  const comA = () => { const cs = comList(), com = cs.filter(s => s.n > 0), xs = com.flatMap(s => s.xs); return { cs, com, a: aggNegs(xs), as: aggNegs(xs.filter(x => x.n.etapa === "assinar")) }; };
+  const atl = k => () => { const a = atalhos().find(x => x.k === k); return a ? `${txt(a.v)} · ${txt(a.h)}` : null; };
+  const tm = k => () => { const T = tmDados(), p = T.passos[T.passos.length - 1], m = TMM.find(x => x.k === k); return p && m ? `${m.f(p.v[k])}${ivaTxt(m)}${k === "ec" ? ` · ${eur(p.vi.ec)} com IVA` : ""}` : null; };
+  const linha = k => () => { const l = linhasNeg().find(x => x.k === k); return !l ? null : l.n ? `${eur(l.pf)} · ${pl(l.n, "negócio", "negócios")} · margem ${pct(l.mEac)}` : "sem negócios na carteira aceite"; };
+  const etp = k => () => { const ns = M.negs.filter(x => x.n.etapa === k), pf = sum(ns.map(x => x.pf)), c = sum(ns.map(x => x.custoEac)); return ns.length ? `${pl(ns.length, "negócio", "negócios")} · ${eur(pf)} · margem ${pct((pf - c) / pf)}` : "sem negócios"; };
+  const cat = k => () => eur(M.T["eac_" + k]);
+  const okO = () => D.obras.filter(o => o.ok);
+  const X = f => () => (XD ? f(xc(), XD) : null);
+  const fun = k => X(() => { const s = funilEtapas().find(e => e.k === k); return s ? `${num(s.n)}${s.e != null ? " · " + eur(s.e) : ""}` : null; });
+  const fat = () => { const val = CART; return { assin: sum(val.map(contratado)), fat: sum(val.map(n => n.faturado)), rec: sum(val.map(n => n.recebido)), ec: sum(val.flatMap(n => n.ct.filter(c => c.ec_em)).map(c => c.total)), emObra: val.filter(n => n.etapa === "obra") }; };
+  const V = {
+    // Pulso / Visão geral · os 5 números (como(): v + selo de IVA + vs)
+    "i.topo.carteira": () => C("carteira"), "i.topo.margem": () => C("margem"), "i.topo.obra": () => C("obra"), "i.topo.receber": () => C("receber"), "i.topo.cap": () => C("cap"),
+    "i.pulso.estado_geral": () => ST[estadoGeral(como())],
+    "i.pulso.briefing": () => pl(briefing().length, "ponto", "pontos"),
+    "i.pulso.decisoes3": () => { const xs = acoesCEO(); return xs.length ? xs.map(a => `${txt(a.t)} (${txt(a.v)})`).join(" · ") : "nenhuma"; },
+    "i.pulso.risco": () => pl(M.negs.length, "negócio", "negócios"),
+    // Decisões para o CEO (decisoes(): v + u)
+    "i.dec.abaixo_minimo": () => ligDecV(/#\/geral\/set\/abaixo/), "i.dec.por_assinar": () => ligDecV(/#\/geral\/set\/assinar/), "i.dec.receber": () => ligDecV(/#\/geral\/set\/receber/),
+    "i.dec.obras_desvio": () => ligDecV(/com desvio ou atraso/), "i.dec.abaixo_alvo": () => ligDecV(/#\/geral\/set\/alvo/),
+    "i.dec.custo_comerciais": () => ligDecV(/Custo dos comerciais fora das contas/), "i.dec.equip_sem_armazem": () => ligDecV(/^#\/equipamentos Equipamentos sem armazém/),
+    // Precisa de atenção (alertas(): o título como aparece)
+    "i.al.equip_sem_armazem": () => ligAlV(/equipamentos sem armazém/), "i.al.abaixo_minimo": () => ligAlV(/abaixo do mínimo da linha/), "i.al.faturas_teste": () => ligAlV(/faturas de teste/),
+    "i.al.por_assinar": () => ligAlV(/aceites? sem EC$/), "i.al.tarefas_atrasadas": () => ligAlV(/tarefa\(s\) com fim planeado já passado/), "i.al.tarefas_sem_ch": () => ligAlV(/tarefas atribuídas a pessoas sem €\/h/),
+    "i.al.pos_por_receber": () => { const a = alertas().find(x => /encomendas a fornecedor por receber/.test(x.t)); return a ? `${txt(a.t)} · ${eur(a.vn)}` : "sem aviso hoje"; },
+    "i.al.oficios_referencia": () => ligAlV(/ofícios com €\/h de referência/), "i.al.pessoas_sem_ch": () => ligAlV(/^\d+ de \d+ pessoas sem €\/h/), "i.al.sem_custo_real": () => "sem registo",
+    // Visão geral
+    "i.geral.linha.wc": linha("wc"), "i.geral.linha.coz": linha("coz"), "i.geral.linha.geral": linha("geral"),
+    "i.geral.cat.mo": cat("mo"), "i.geral.cat.mat": cat("mat"), "i.geral.cat.cons": cat("cons"), "i.geral.cat.eq": cat("eq"), "i.geral.cat.est": cat("est"), "i.geral.cat.aj": cat("aj"),
+    "i.geral.cat.margem": () => { const m = M.T.pf - M.T.custoEac; return `${eur(Math.max(0, m))}${m < 0 ? " (prejuízo)" : ""}`; },
+    "i.geral.etapa.obra": etp("obra"), "i.geral.etapa.assinar": etp("assinar"),
+    "i.geral.qualidade": () => `${NEG_X.length} negócios, ${FATS_X.length} faturas`,
+    "i.geral.dumbbell": () => pl(Math.min(12, M.negs.length), "negócio", "negócios"),
+    // Da proposta ao banco (bancoHtml / dinheiro(), com IVA)
+    "i.pulso.banco.0": () => `${eur(sum(CART.map(n => n.q.tciva)))} com IVA`, "i.pulso.banco.1": () => `${eur(dinheiro().contr)} com IVA`,
+    "i.pulso.banco.2": () => `${eur(dinheiro().fat)} com IVA`, "i.pulso.banco.3": () => `${eur(dinheiro().rec)} com IVA`,
+    // Ir para (atalhos())
+    "i.atalho.geral": atl("geral"), "i.atalho.negocios": atl("negocios"), "i.atalho.comerciais": atl("comerciais"), "i.atalho.obras": atl("obras"), "i.atalho.pessoas": atl("pessoas"),
+    "i.atalho.equipamentos": atl("equipamentos"), "i.atalho.estrutura": atl("estrutura"), "i.atalho.faturacao": atl("faturacao"), "i.atalho.comercial": atl("comercial"), "i.atalho.cerebro": atl("cerebro"), "i.atalho.operacao": atl("operacao"),
+    // Máquina do tempo: o último período (hoje)
+    "i.tm.cart": tm("cart"), "i.tm.ass": tm("ass"), "i.tm.ec": tm("ec"), "i.tm.fat": tm("fat"), "i.tm.rec": tm("rec"), "i.tm.obr": tm("obr"), "i.tm.gan": tm("gan"),
+    "i.tm.desde": () => desdeTxt() || null,
+    "i.tm.fora": () => pl(sum(Object.values(tmDados().fora)), "facto sem data", "factos sem data"),
+    // Negócios (KPI)
+    "i.neg.preco": () => eur(M.T.pf), "i.neg.custo_orc": () => eur(M.T.custoOrc), "i.neg.custo_eac": () => eur(M.T.custoEac),
+    "i.neg.abaixo": () => num(M.negs.filter(x => x.mEac < x.min).length),
+    "i.neg.tabela": () => pl(M.negs.length, "negócio", "negócios"),
+    "i.neg.fora": () => `${NEG_OK.filter(n => !(n.q && n.q.estado === "aceite") || negFora(n)).length} fora da carteira · ${NEG_X.length} excluídos`,
+    // Comerciais
+    "i.com.n": () => { const c = comA(); return `${c.com.length} / ${c.cs.length}`; }, "i.com.carteira": () => eur(comA().a.pf), "i.com.margem": () => pct(comA().a.mOrc),
+    "i.com.por_assinar": () => `${eur(comA().as.pf)} sem IVA`, "i.com.ranking": () => pl(comA().com.length, "comercial", "comerciais"), "i.com.custo": () => "por ligar",
+    // Obras
+    "i.obr.validas": () => num(okO().length), "i.obr.horas_plan": () => `${num(sum(okO().map(o => o.hPrev)))} h`, "i.obr.horas_reg": () => `${num(sum(okO().map(o => o.hReal)), 1)} h`,
+    "i.obr.desvio": () => sgn(sum(okO().map(o => o.desvio)), eur), "i.obr.tabela": () => pl(D.obras.length, "obra", "obras"),
+    // Pessoas, Equipamentos, Estrutura
+    "i.pes.pessoas": () => num(D.pessoas.length), "i.pes.ch_medio": () => eh(sum(TEC.map(p => M.pCh.get(p.id))) / TEC.length), "i.pes.oficios": () => num(D.oficios.length), "i.pes.capacidade": () => `${num(480 * 5 / 60)} h`,
+    "i.eq.kpis": () => num(D.equip.length), "i.eq.carteira": () => eur(M.T.orc_eq),
+    "i.est.taxa": () => eh(M.taxa), "i.est.carteira": () => eur(M.T.orc_est),
+    "i.est.cobertura": () => { const tc = trabCart(); return `${num(tc.mC, 1)} meses contratados por fazer · + ${num(tc.mA, 1)} meses aceites por assinar`; },
+    // Faturação
+    "i.fat.contratado": () => eur(fat().assin), "i.fat.faturado": () => `${eur(fat().fat)} / ${eur(fat().rec)}`, "i.fat.excluidas": () => num(FATS_X.length), "i.fat.ec": () => `${eur(fat().ec)} com IVA`,
+    "i.fat.parcelas": () => pl(fat().emObra.length, "negócio em obra", "negócios em obra"), "i.fat.pos": () => pl(TODAS_POS.filter(p => p.neg.ok).length, "PO", "POs"),
+    // Comercial (fontes novas)
+    "i.cm.taxa_aceitacao": X(x => pct(x.tx.rE ? x.tx.rA / x.tx.rE : null, 0)), "i.cm.desconto": X((x, Z) => eur(Z.propostas.desconto.valor_descontado_s_iva)),
+    "i.cm.abaixo_margem": X(x => num(x.aprR.length)), "i.cm.visitas": X(x => num(x.C.com_visita_feita)),
+    "i.cm.funil.ct": fun("ct"), "i.cm.funil.vi": fun("vi"), "i.cm.funil.pr": fun("pr"), "i.cm.funil.ac": fun("ac"), "i.cm.funil.as": fun("as"), "i.cm.funil.ec": fun("ec"),
+    "i.cm.presa": X(x => `${eur(x.porAss.v)} sem IVA`),
+    "i.cm.envios": X((x, Z) => `${num(sum(Z.propostas.envios_proposta.map(e => e.n)))} propostas · ${num(sum(Z.propostas.envios_contrato.map(e => e.n)))} contratos enviados`),
+    "i.cm.agenda": X((x, Z) => `${num(Z.visitas.agenda_total)} na agenda`), "i.cm.fases_origem": X(x => pl(x.F.total, "negócio", "negócios")),
+    // Cérebro e Operação (fontes novas)
+    "i.cb.notas": X(x => num(x.notas)), "i.cb.decisoes": X((x, Z) => num(Z.cerebro.decisoes_a_espera_total)), "i.cb.feitos": X((x, Z) => num(Z.cerebro.feitos_historico.total)),
+    "i.cb.constelacao": X((x, Z) => `${num(Z.grafo.nos.length)} nós · ${num(Z.grafo.arestas.length)} ligações`),
+    "i.op.ct_por_ler": X(x => num(x.ctLer)), "i.op.por_tratar": X((x, Z) => num(Z.notif.notificacoes.por_tratar)), "i.op.emails": X(x => pct(x.mailT ? x.mailF / x.mailT : null, 0)),
+    "i.op.avisos": X(x => num(x.avF)), "i.op.compras": X(x => eur(x.fornV)), "i.op.reservas": X(x => pct(x.cob, 0)),
+    "i.op.portal": X((x, Z) => num(sum(Z.portal.contas_portal.map(c => c.n)))), "i.op.rh": X((x, Z) => num(Z.rh.ativas)), "i.op.vazios": () => (XD ? pl(VAZIOS.length, "módulo", "módulos") : null),
+    "i.rodape.retratos": () => RETRATO_TXT()
+  };
+  return V;
+})();
+/* derivados: o resultado de hoje (e, quando é trivial, as entradas) */
+const LIG_DER = (() => {
+  const ok = f => () => f(OBRAS_OK);
+  const cnt = xs => { const c = {}; xs.forEach(k => { c[k] = (c[k] || 0) + 1; }); return c; };
+  return {
+    "d.motivoNeg": () => `${NEG_OK.length} válidos · ${NEG_X.length} fora`, "d.NEG_OK": () => `${NEG_OK.length} válidos · ${NEG_X.length} fora`,
+    "d.n.q": () => pl(D.negocios.filter(n => n.q).length, "negócio com orçamento", "negócios com orçamento"),
+    "d.n.q.pf": () => `${eur(sum(CART.map(n => n.q.pf)))} sem IVA · ${eur(sum(CART.map(n => n.q.tciva)))} com IVA (carteira)`,
+    "d.n.q.c": () => pl(D.negocios.filter(n => n.q && n.q.c).length, "orçamento com custos", "orçamentos com custos"),
+    "d.n.etapa": () => Object.entries(cnt(D.negocios.map(n => n.etapa))).map(([k, v]) => `${v} ${(ETAPA[k] || [k])[0].toLowerCase()}`).join(" · "),
+    "d.motivoFat": () => `${FATS.length - FATS_X.length} válidas · ${FATS_X.length} fora`, "d.FATS_X": () => `${FATS.length} faturas · ${FATS_X.length} excluídas`,
+    "d.f.pagoVal": () => `${eur(sum(FATS.map(f => f.pagoVal)))} validados`,
+    "d.n.faturado": () => { const d = dinheiro(); return `faturado ${eur(d.fat)} · recebido ${eur(d.rec)} (carteira, com IVA)`; },
+    "d.n.pos": () => `${pl(TODAS_POS.length, "PO", "POs")} · ${eur(sum(TODAS_POS.map(p => p.total)))}`, "d.TODAS_POS": () => pl(TODAS_POS.length, "PO", "POs"),
+    "d.contratado": () => `${eur(sum(CART.map(contratado)))} com IVA`, "d.CART": () => pl(CART.length, "negócio", "negócios"),
+    "d.o.ok": () => `${OBRAS_OK.length} de ${D.obras.length} obras`, "d.o.tar": ok(xs => pl(sum(xs.map(o => o.tar.length)), "tarefa", "tarefas")),
+    "d.o.hPrev": ok(xs => `${num(sum(xs.map(o => o.hPrev)))} h`), "d.o.hReal": ok(xs => `${num(sum(xs.map(o => o.hReal)), 1)} h em ${pl(sum(xs.map(o => o.nReal)), "tarefa", "tarefas")}`),
+    "d.o.chReal": ok(xs => pl(xs.flatMap(o => o.tar).filter(t => t.chReal != null).length, "tarefa com €/h", "tarefas com €/h")),
+    "d.o.desvio": ok(xs => sgn(sum(xs.map(o => o.desvio)), eur)), "d.o.atrasadas": ok(xs => pl(sum(xs.map(o => o.atrasadas)), "tarefa atrasada", "tarefas atrasadas")),
+    "d.o.semCh": ok(xs => pl(sum(xs.map(o => o.semCh)), "tarefa sem €/h", "tarefas sem €/h")), "d.o.ini": ok(xs => pl(xs.filter(o => o.ini).length, "obra com início", "obras com início")),
+    "d.TEC": () => pl(TEC.length, "técnico", "técnicos"), "d.p.tar": () => pl(D.pessoas.filter(p => p.tar.length).length, "pessoa com tarefas", "pessoas com tarefas"),
+    "d.COMS": () => pl(COMS.length, "comercial", "comerciais"), "d.chSim": () => (isBase() ? "sem simulação (€/h da BD)" : "simulação ativa"),
+    "d.M.taxa": () => `${eh(M.taxa)} · ${eur(M.estMensal)}/mês ÷ ${num(M.horasMes)} h`, "d.M.rMO": () => num(M.rMO, 3),
+    "d.minLinha": () => Object.keys(LINHAS).map(l => `${l} ${pct(minLinha(l), 0)}`).join(" · "),
+    "d.M.negs.custoOrc": () => eur(M.T.custoOrc), "d.M.negs.frac": () => `${num(M.T.hRem)} h por fazer de ${num(M.T.horas)} h`,
+    "d.M.negs.desvioMO": () => sgn(sum(M.negs.map(x => x.desvioMO)), eur), "d.M.negs.desvioMat": () => sgn(sum(M.negs.map(x => x.desvioMat)), eur),
+    "d.M.negs.dSim": () => sgn(M.T.dSim, eur), "d.M.negs.custoEac": () => eur(M.T.custoEac), "d.M.T": () => `${eur(M.T.pf)} · margem ${pct(M.T.mEac)}`,
+    "d.aggNegs": () => `${pl(linhasNeg().filter(l => l.n).length, "linha", "linhas")} · ${pl(COMS.length, "comercial", "comerciais")}`,
+    "d.capMes": () => `${num(capMes())} h/mês (${TEC.length} × ${num(S.horas)} h ÷ 12)`,
+    "d.dinheiro": () => { const d = dinheiro(); return `contratado ${eur(d.contr)} · recebido ${eur(d.rec)} · falta ${eur(d.falta)} (com IVA)`; },
+    "d.tmDados": () => pl(tmDados().passos.length, "período", "períodos"), "d.porAss0": () => `${eur(porAss0())} sem IVA`,
+    "d.planoDe": () => pl(D.obras.filter(o => o.pl).length, "obra com plano", "obras com plano"), "d.prevDaProposta": () => pl(D.obras.filter(o => o.prevProp).length, "obra com a proposta no plano", "obras com a proposta no plano"),
+    "d.XQ": () => (XD ? pl(Object.keys(XD.qual).length, "negócio classificado", "negócios classificados") : null),
+    "d.xc.C": () => (XD ? pl(xc().C.negocios, "negócio real", "negócios reais") : null), "d.xc.porAss": () => (XD ? `${eur(xc().porAss.v)} sem IVA` : null),
+    "d.xc.tx": () => (XD ? pct(xc().tx.rE ? xc().tx.rA / xc().tx.rE : null, 0) : null), "d.xc.desc": () => (XD ? `${xc().desc.length} com desconto · ${xc().aprR.length} aprovados abaixo da margem` : null),
+    "d.xc.notif": () => (XD ? `${num(xc().urgN)} urgentes por ler` : null), "d.xc.mail": () => (XD ? `${num(xc().mailF)} de ${num(xc().mailT)} emails falhados` : null),
+    "d.xc.forn": () => (XD ? eur(xc().fornV) : null), "d.xc.cob": () => (XD ? pct(xc().cob, 0) : null), "d.xc.notas": () => (XD ? num(xc().notas) : null)
+  };
+})();
+/* extrações: quantos registos o campo trouxe hoje */
+const LIG_EXT = (() => {
+  const N = () => D.negocios, all = f => () => sum(N().map(f));
+  const ct = n => n.ctTodos || n.ct;
+  const Q = {
+    "x.snap.negocios": [() => N().length, "negócio", "negócios"], "x.snap.negocios.cliente": [() => N().filter(n => n.cliente).length, "com cliente", "com cliente"],
+    "x.snap.negocios.comercial": [() => N().filter(n => n.comercial || n.comercial_id).length, "com comercial", "com comercial"],
+    "x.snap.orc": [all(n => n.orc.length), "orçamento", "orçamentos"], "x.snap.orc.calc": [all(n => n.orc.filter(o => o.c).length), "orçamento com somas", "orçamentos com somas"],
+    "x.snap.orc.parcelas": [all(n => sum(n.orc.map(o => o.parcelas.length))), "parcela", "parcelas"], "x.snap.orc.principal": [() => N().filter(n => n.principal).length, "negócio com principal", "negócios com principal"],
+    "x.snap.ct": [all(n => ct(n).length), "contrato", "contratos"], "x.snap.ct.pos": [all(n => sum(ct(n).map(c => c.pos.length))), "PO", "POs"],
+    "x.snap.ct.saidas": [all(n => ct(n).filter(c => c.saidas).length), "contrato com saídas", "contratos com saídas"],
+    "x.snap.fat": [all(n => n.fat.length), "fatura", "faturas"], "x.snap.fat.pag": [all(n => sum(n.fat.map(f => f.pag.length))), "pagamento", "pagamentos"],
+    "x.snap.adendas": [all(n => n.adendas.length), "adenda", "adendas"], "x.snap.obra_ids": [all(n => n.obra_ids.length), "obra ligada", "obras ligadas"],
+    "x.snap.obras": [() => D.obras.length, "obra", "obras"], "x.snap.obras.fases": [() => sum(D.obras.map(o => sum(o.fases.map(f => f.tarefas.length)))), "tarefa", "tarefas"],
+    "x.snap.obras.emylia": [() => sum(D.obras.map(o => (o.em && o.em.tarefas ? o.em.tarefas.length : 0))), "tarefa do plano", "tarefas do plano"],
+    "x.snap.obras.real": [() => D.obras.filter(o => o.em && (o.em.real || o.em.realFases)).length, "obra com real", "obras com real"],
+    "x.gantt": [() => D.obras.filter(o => o.pl).length, "plano", "planos"], "x.snap.parametros": [() => Object.keys(D.par || {}).length, "parâmetro", "parâmetros"],
+    "x.snap.margem_linha": [() => (D.margem_linha || []).length, "linha", "linhas"], "x.snap.estrutura": [() => D.est.linhas.length, "linha", "linhas"],
+    "x.snap.oficios": [() => D.oficios.length, "ofício", "ofícios"], "x.snap.cargos": [() => D.cargos.length, "cargo", "cargos"], "x.snap.pessoas": [() => D.pessoas.length, "pessoa", "pessoas"],
+    "x.snap.equipamentos": [() => D.equip.length, "equipamento", "equipamentos"], "x.snap.servicos": [() => (D.servicos ? D.servicos.total : null), "serviço", "serviços"],
+    "x.snap.warehouses": [() => D.armazens.length, "armazém", "armazéns"], "x.com": [() => (D.comerciais || []).length, "comercial", "comerciais"]
+  };
+  return Q;
+})();
+function ligFonteTabs(n) {
+  const F = D.fontes; if (!F || n.camada !== "fonte" || !/^t\./.test(n.id)) return [];
+  const t = n.id.split(".")[1]; if (F[t]) return [t];
+  return [...new Set(String(n.nome || "").match(/[a-z][a-z0-9_]{2,}/g) || [])].filter(k => F[k]);
+}
+const ligQuando = s => s ? `${dt(s, 1)} ${hhmm(s)}` : "sem data";
+function ligValorCalc(n) {
+  const id = n.id;
+  if (n.camada === "indicador") { const f = LIG_VAL[id]; return { v: f ? f() : null, d: f ? "Calculado agora, com as mesmas contas do ecrã." : "Sem valor único no ecrã (lista, gráfico ou ferramenta do Analista)." }; }
+  if (n.camada === "derivado") { const f = LIG_DER[id]; return { v: f ? f() : null, d: f ? "Resultado do cálculo, agora." : "Sem resumo seguro deste cálculo." }; }
+  if (n.camada === "extracao") {
+    const k = (id.match(/^x\.extra\.(\d\d)$/) || [])[1];
+    if (k) { const h = XD && XD.gerado_em && XD.gerado_em[k]; return { v: h ? `bloco ${k} lido às ${hhmm(h)}` : null, d: XD ? "Hora da leitura deste bloco." : "Leitura das fontes novas em falta." }; }
+    const q = LIG_EXT[id]; if (!q) return { v: null, d: "" };
+    const c = q[0](); return { v: c == null ? null : `${num(c)} ${c === 1 ? q[1] : q[2]}`, d: `Registos que o campo trouxe na leitura das ${D.meta.hora || "—"} de ${dt(D.meta.gerado_em, 1)}.` };
+  }
+  if (n.camada === "fonte") {
+    if (!D.fontes) return { v: null, d: "Registos por tabela indisponíveis (cg_ler_fontes por instalar)." };
+    const ts = ligFonteTabs(n); if (!ts.length) return { v: null, d: /^t\./.test(id) ? "A leitura cg_ler_fontes não traz esta tabela." : "Função ou regra: não tem registos próprios." };
+    return { v: ts.map(t => `${ts.length > 1 ? t + ": " : ""}${pl(D.fontes[t].n, "registo", "registos")} · última ${ligQuando(D.fontes[t].ultima)}`).join(" · "), d: `Registos desta organização e a última alteração (${ts.map(t => D.fontes[t].col_data || "").filter(Boolean).join("; ") || "cg_ler_fontes"}).` };
+  }
+  if (n.camada === "processo") {
+    const r = PROC_CONTA[id]; if (!r) return { v: null, d: "Sem regra segura: o estado desta etapa não vem nas leituras do painel." };
+    const out = r.f(D); if (out == null) return { v: null, d: `Regra: ${r.regra}. Dados em falta.` };
+    const c = Array.isArray(out) ? out.length : +out || 0, okN = Array.isArray(out) && out.length && out.every(x => x && typeof x.ok === "boolean") ? out.filter(x => x.ok).length : null;
+    return { v: `${num(c)} ${c === 1 ? r.un[0] : r.un[1]}${okN != null && okN !== c ? ` (${num(okN)} ${okN === 1 ? "válido" : "válidos"})` : ""}`, d: `Regra: ${r.regra}.` };
+  }
+  return { v: null, d: "" };
+}
+function ligValorDet(id) {
+  if (!LIG.vc) LIG.vc = new Map(); if (LIG.vc.has(id)) return LIG.vc.get(id);
+  const n = LIG.by.get(id); let r;
+  try { r = n ? ligValorCalc(n) : { v: null, d: "" }; } catch (e) { r = { v: null, d: "Não foi possível calcular com os dados de hoje." }; }
+  if (r.v == null || r.v === "" || /NaN|undefined/.test(String(r.v))) r = { ...r, v: null };
+  LIG.vc.set(id, r); return r;
+}
+const ligValor = id => ligValorDet(id).v ?? LIG_SEM;
+const ligHojeHtml = V => `<div class="lg-hoje"><div class="v">${ligTx(V.v ?? LIG_SEM)}</div>${V.d ? `<div class="ts">${ligTx(V.d)}</div>` : ""}</div>`;
+
+/* ---- painel de uma etapa ou automação do processo */
+const LIG_DISP = { rpc: "Função", ecra: "Ecrã", edge: "Edge Function", gatilho: "Gatilho", cron: "Agendado" };
+function ligDetalheProc(x) {
+  const sai = LIG.sai.get(x.id) || [], ent = LIG.ent.get(x.id) || [];
+  const esc_ = sai.filter(ligFlui), seg = sai.filter(a => a.tipo === "seguinte"), vem = ent.filter(a => a.tipo === "seguinte");
+  const aut = [...sai.filter(a => a.tipo === "dispara" || a.tipo === "lembra").map(a => ligItem(LIG.by.get(a.para), a, "Dispara")), ...ent.filter(a => a.tipo === "dispara" || a.tipo === "lembra").map(a => ligItem(LIG.by.get(a.de), a, "Disparada por"))];
+  const disp = (x.dispara || []).map(d => `<li><span class="b neu">${esc(LIG_DISP[d.tipo] || d.tipo)}</span> <b>${ligTx(d.nome)}</b>${d.onde ? `<div class="lg-onde">${ligTx(d.onde)}</div>` : ""}</li>`).join("");
+  const au = x.tipo === "automacao";
+  return `${ligSec(au ? "Hoje · em direto" : "Hoje nesta etapa · em direto", ligHojeHtml(ligValorDet(x.id)))}
+    ${ligSec(au ? "O que faz" : "O que é", x.descricao ? `<p>${ligTx(x.descricao)}</p>` : "")}
+    ${au ? ligSec("Quando corre", `${x.quando ? `<p>${ligTx(x.quando)}</p>` : ""}${x.onde ? `<div class="lg-onde">${ligTx(x.onde)}</div>` : ""}`) : ligSec(`O que a dispara · ${(x.dispara || []).length}`, disp ? `<ul class="lg-dsp">${disp}</ul>` : "")}
+    ${ligSec(`O que escreve · ${esc_.length}`, esc_.length ? esc_.map(a => ligItem(LIG.by.get(a.para), a, a.tipo === "guarda" ? "Guarda" : "Escreve")).join("") : '<p class="ts">Não escreve na base.</p>')}
+    ${ligSec("Estado resultante", x.resultado ? `<div class="lg-code">${ligTx(x.resultado)}</div>` : "")}
+    ${ligSec("Permissão", x.permissao ? `<p>${ligTx(x.permissao)}</p>` : "")}
+    ${ligSec(`Seguinte · ${seg.length}`, seg.map(a => ligItem(LIG.by.get(a.para), null, "Seguinte")).join(""))}
+    ${ligSec(`Vem de · ${vem.length}`, vem.map(a => ligItem(LIG.by.get(a.de), null, "Vem de")).join(""))}
+    ${ligSec(`Automações · ${aut.length}`, aut.join(""))}
+    ${ligSec("Variantes", x.variantes ? `<p>${ligTx(x.variantes)}</p>` : "")}`;
+}
+
 /* ---- painel lateral: história passo a passo, impacto, saúde */
 function ligItem(n, a, dir) {
-  const E = ligE(n);
-  return `<a class="lg-li ls-${esc(n.estado)}" href="${ligH(n.id)}" aria-label="${ligTx(`${dir}: ${n.nome}, ${LIG_CN[n.camada]}, ${E.n}`)}"><i class="lg-dt" aria-hidden="true"></i><span class="t">${ligTx(n.nome)}</span><span class="k">${LIG_CN[n.camada]}</span>${a && a.como ? `<span class="c">${ligTx(a.como)}</span>` : ""}</a>`;
+  const E = ligE(n), vv = ["indicador", "fonte", "processo"].includes(n.camada) ? ligValor(n.id) : "—";
+  return `<a class="lg-li ls-${esc(n.estado)} lc-${esc(n.camada)}" href="${ligH(n.id)}" aria-label="${ligTx(`${dir}: ${n.nome}, ${LIG_CN[n.camada]}, ${E.n}${vv !== "—" ? ", hoje " + vv : ""}`)}"><i class="lg-dt" aria-hidden="true"></i><span class="t">${ligTx(n.nome)}</span><span class="k">${LIG_CN[n.camada]}</span>${vv !== "—" ? `<span class="v">${ligTx(vv)}</span>` : ""}${a && a.como ? `<span class="c">${ligTx(a.como)}</span>` : ""}</a>`;
 }
 const ligSec = (t, h) => h ? `<div class="lg-sec"><h4>${t}</h4>${h}</div>` : "";
 function ligDetalhe(x) {
-  const E = ligE(x), vp = x.valor_painel, vh = x.valor_hoje, tem = vp != null || vh != null, dif = tem && vp !== vh;
+  if (x.camada === "processo") return ligDetalheProc(x);
+  const E = ligE(x), V = x.camada === "ecra" ? null : ligValorDet(x.id);
   return `${ligSec("O que mede", x.descricao ? `<p>${ligTx(x.descricao)}</p>` : "")}
+    ${V ? ligSec("Hoje · em direto", ligHojeHtml(V)) : ""}
     ${ligSec("Fórmula", x.formula ? `<div class="lg-code">${ligTx(x.formula)}</div>` : "")}
     ${ligSec("Filtros", x.filtros ? `<div class="lg-code">${ligTx(x.filtros)}</div>` : "")}
-    ${tem ? ligSec("Valor", `<div class="lg-vv"><div><div class="l">No painel · 27/11</div><div class="v">${ligTx(vp == null ? "—" : vp)}</div></div><div class="${dif ? "dif" : ""}"><div class="l">Recalculado na base · 27/11</div><div class="v">${ligTx(vh == null ? "—" : vh)}</div></div>
-      <div class="lg-dif-t ${dif ? "" : "ig"}">${ico(dif ? "warn" : "ok", "sm")}${dif ? "Valor diferente do recálculo na base" : "O painel bate com a base"}</div></div>`) : ""}
     ${ligSec("Estado", `<div class="lg-nota ls-${esc(x.estado)}"><b>${E.n}.</b> ${E.d}${x.nota ? `<br>${ligTx(x.nota)}` : ""}</div>`)}
     ${ligSec("SQL de verificação", x.sql_verificacao ? `<div class="lg-code">linhagem/sql/${esc(x.sql_verificacao)}</div>` : "")}`;
 }
@@ -3327,8 +3606,8 @@ function ligPainel(id) {
     const ind = [...C.des].map(i => LIG.by.get(i)).filter(n => n.camada === "indicador"), ecr = [...C.des].map(i => LIG.by.get(i)).filter(n => n.camada === "ecra");
     const zonas = [...new Set(ecr.map(n => n.modulo || n.nome))], sep = zonas.filter(m => !["Todas", "Analista"].includes(m)), G = new Map();
     ind.forEach(n => { const m = ligModsProprios(n)[0] || "Outros"; if (!G.has(m)) G.set(m, []); G.get(m).push(n); });
-    return `${head}<div class="lg-imp" role="status"><span class="ey">${ico("radar", "sm")}Impacto</span><p>Alimenta <b>${ind.length}</b> ${ind.length === 1 ? "indicador" : "indicadores"} em <b>${sep.length}</b> ${sep.length === 1 ? "separador" : "separadores"}.</p>
-      <div class="ts">${num(C.des.size)} pontos a jusante · ${sep.map(esc).join(" · ")}${zonas.length > sep.length ? " · e também " + zonas.filter(m => !sep.includes(m)).map(m => m === "Todas" ? "o rodapé" : "o Analista").join(" e ") : ""}</div></div>
+    return `${head}<div class="lg-imp" role="status"><span class="ey">${ico("radar", "sm")}Impacto${x.camada === "processo" ? " · o que esta " + (x.tipo === "automacao" ? "automação" : "etapa") + " escreve chega a" : ""}</span><p>Alimenta <b>${ind.length}</b> ${ind.length === 1 ? "indicador" : "indicadores"} em <b>${sep.length}</b> ${sep.length === 1 ? "separador" : "separadores"}.</p>
+      <div class="ts">${num(C.des.size)} pontos a jusante${sep.length ? " · " : ""}${sep.map(esc).join(" · ")}${zonas.length > sep.length ? " · e também " + zonas.filter(m => !sep.includes(m)).map(m => m === "Todas" ? "o rodapé" : "o Analista").join(" e ") : ""}</div></div>
       ${ligDetalhe(x)}
       ${ligSec(`O que alimenta · ${ind.length}`, ind.length ? [...G.entries()].map(([m, xs]) => `<div class="lg-ig"><div class="ts">${esc(m)}</div>${xs.map(n => ligItem(n, null, "Alimenta")).join("")}</div>`).join("") : '<p class="ts">Nenhum indicador.</p>')}
       ${ligDiretas(id)}`;
@@ -3341,6 +3620,7 @@ function ligPainel(id) {
       <div class="lg-nav"><button type="button" class="btn sm" data-lgp="prev"${p ? "" : " disabled"} aria-label="Passo anterior">◀</button><span class="ts" aria-live="polite">Passo ${p + 1} de ${cad.length}: ${LIG_CN[cur.camada].toLowerCase()}</span><button type="button" class="btn sm" data-lgp="next"${p < cad.length - 1 ? "" : " disabled"} aria-label="Passo seguinte">▶</button></div>
       <div class="lg-stepd ls-${esc(cur.estado)}"><div class="h"><span class="n">${p + 1}</span><b>${ligTx(cur.nome)}</b><span class="b ${ligE(cur).b}">${ligE(cur).n}</span></div>${ligDetalhe(cur)}</div></div>
     <div class="lg-path" aria-label="Caminho aceso">${LIG_CAM.map(([k, n], i) => `${i ? '<span aria-hidden="true">→</span>' : ""}<span><b>${[...C.anc, id, ...C.des].filter(q => LIG.by.get(q).camada === k).length}</b> ${n.toLowerCase()}</span>`).join("")}</div>
+    ${(() => { const PR = [...C.anc].map(i => LIG.by.get(i)).filter(n => n.camada === "processo"); return ligSec(`Etapas que escrevem nestas fontes · ${PR.length}`, PR.length ? `<p class="ts">O processo da empresa: quem escreve nas fontes de onde vem este valor, e quantos estão hoje em cada etapa.</p>${PR.map(n => ligItem(n, null, "Escreve nas fontes")).join("")}` : ""); })()}
     ${ligSec(`Todas as fontes · ${F.length}`, F.length ? `<div class="lg-fo">${F.slice(0, 30).map(f => `<a class="lg-ch ls-${esc(f.estado)}" href="${ligH(f.id)}" data-tip="${ligTx(f.nome)}"><i class="lg-dt" aria-hidden="true"></i><span>${ligTx(f.nome)}</span></a>`).join("")}${F.length > 30 ? `<span class="ts">e mais ${F.length - 30}</span>` : ""}</div>` : "")}
     ${ligDiretas(id)}`;
 }
@@ -3400,26 +3680,29 @@ function ligProbHtml() {
 /* ---- vistas: Rede, Lista e Mapa por módulo */
 const LIG_SORT = {
   nome: n => norm(n.nome || ""), camada: n => LIG_COL[n.camada], modulo: n => norm(n.modulo || "~"), estado: n => LIG_EST_ORD.indexOf(n.estado),
-  fontes: n => ligFontes(n.id).length, painel: n => norm(n.valor_painel || "~"), hoje: n => norm(n.valor_hoje || "~")
+  fontes: n => ligFontes(n.id).length, hoje: n => { const v = ligValor(n.id); return v === "—" ? "~" : norm(v); }
 };
 function ligLinhas() {
   const { k, d } = LS.sort, f = LIG_SORT[k] || LIG_SORT.estado;
   const xs = [...LIG.nos].sort((a, b) => { const va = f(a), vb = f(b); const c = typeof va === "number" ? va - vb : String(va).localeCompare(String(vb), "pt", { numeric: true }); return c * d || LIG_COL[a.camada] - LIG_COL[b.camada] || a.id.localeCompare(b.id); });
-  return xs.map(n => { const E = ligE(n), F = ligFontes(n.id), dif = (n.valor_painel != null || n.valor_hoje != null) && n.valor_painel !== n.valor_hoje;
+  return xs.map(n => { const E = ligE(n), F = ligFontes(n.id), vv = n.camada === "ecra" ? "—" : ligValor(n.id);
     return `<tr data-id="${esc(n.id)}" class="${ligPassa(n) ? "" : "fx"}${n.id === LS.sel ? " on" : ""}"><td><a class="lnk" href="${ligH(n.id)}">${ligTx(n.nome || n.id)}</a></td><td>${LIG_CN[n.camada]}</td><td>${ligTx(n.modulo || "—")}</td>
       <td class="lg-v">${F.length ? F.slice(0, 2).map(f => `<span style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px">${ligTx(f.nome)}</span>`).join("<br>") + (F.length > 2 ? `<div class="ts">e mais ${F.length - 2}</div>` : "") : "—"}</td>
-      <td><span class="b ${E.b}">${E.n}</span></td><td class="lg-v">${ligTx(n.valor_painel == null ? "—" : n.valor_painel)}</td><td class="lg-v${dif ? " lg-d" : ""}">${ligTx(n.valor_hoje == null ? "—" : n.valor_hoje)}${dif ? '<span class="sr"> (diferente do painel)</span>' : ""}</td></tr>`; }).join("");
+      <td><span class="b ${E.b}">${E.n}</span></td><td class="lg-v">${ligTx(vv)}</td></tr>`; }).join("");
 }
 function ligListaHtml() {
-  const C = [["nome", "Nome"], ["camada", "Camada"], ["modulo", "Módulo"], ["fontes", "De onde vem"], ["estado", "Estado"], ["painel", "No painel (27/11)"], ["hoje", "Na base (27/11)"]];
-  return `<div class="tw lg-tw" tabindex="0" role="region" aria-label="Lista das ligações"><table><caption class="sr">Cada ponto da linhagem com a camada, o módulo, as fontes, o estado e os valores. Os botões do cabeçalho ordenam a tabela.</caption>
+  const C = [["nome", "Nome"], ["camada", "Camada"], ["modulo", "Módulo"], ["fontes", "De onde vem"], ["estado", "Estado"], ["hoje", "Hoje"]];
+  return `<div class="tw lg-tw" tabindex="0" role="region" aria-label="Lista das ligações"><table><caption class="sr">Cada ponto da linhagem com a camada, o módulo, as fontes, o estado e o valor de hoje (calculado agora). Os botões do cabeçalho ordenam a tabela.</caption>
     <thead><tr>${C.map(([k, t]) => `<th scope="col"${LS.sort.k === k ? ` aria-sort="${LS.sort.d > 0 ? "ascending" : "descending"}"` : ""}><button type="button" data-lgs="${k}">${t}<span aria-hidden="true">${LS.sort.k === k ? (LS.sort.d > 0 ? "↑" : "↓") : "↕"}</span></button></th>`).join("")}</tr></thead>
     <tbody id="lgTb">${ligLinhas()}</tbody></table></div>`;
 }
 function ligMapaHtml() {
   const G = new Map();
   LIG.nos.filter(n => n.camada === "indicador").forEach(n => { const m = ligModsProprios(n)[0] || "Outros"; if (!G.has(m)) G.set(m, []); G.get(m).push(n); });
-  return `<div class="lg-map">${[...G.entries()].sort((a, b) => b[1].length - a[1].length).map(([m, xs]) => { xs.sort((a, b) => LIG_EST_ORD.indexOf(a.estado) - LIG_EST_ORD.indexOf(b.estado) || a.id.localeCompare(b.id));
+  const GP = new Map(); LIG.nos.filter(n => n.camada === "processo").forEach(n => { const m = n.modulo || "Outros"; if (!GP.has(m)) GP.set(m, []); GP.get(m).push(n); });
+  const proc = GP.size ? `<h3 class="lg-mh pr">Processo · quem escreve onde e quantos estão hoje em cada etapa</h3><div class="lg-map">${[...GP.entries()].map(([m, xs]) => `<section class="lg-mc pr" aria-label="${esc("Processo · " + m)}"><h3>${esc(m)}</h3><div class="ts">${xs.length} ${xs[0].tipo === "automacao" ? "automações" : "etapas"}</div>
+      <div class="lg-pcs">${xs.map(n => { const vv = ligValor(n.id); return `<a class="lg-pc${n.tipo === "automacao" ? " au" : ""}${ligPassa(n) ? "" : " fx"}${n.id === LS.sel ? " cur" : ""}" data-id="${esc(n.id)}" href="${ligH(n.id)}" aria-label="${ligTx(`${n.nome}: hoje ${vv}`)}"><span class="t">${ligTx(n.nome)}</span><b>${ligTx(vv)}</b></a>`; }).join("")}</div></section>`).join("")}</div><h3 class="lg-mh">Indicadores</h3>` : "";
+  return `${proc}<div class="lg-map">${[...G.entries()].sort((a, b) => b[1].length - a[1].length).map(([m, xs]) => { xs.sort((a, b) => LIG_EST_ORD.indexOf(a.estado) - LIG_EST_ORD.indexOf(b.estado) || a.id.localeCompare(b.id));
     const ct = LIG_EST_ORD.map(e => [e, xs.filter(x => x.estado === e).length]).filter(([, c]) => c);
     return `<section class="lg-mc" aria-label="${esc(m)}"><h3>${esc(m)}</h3><div class="ts">${xs.length} indicadores · ${ct.map(([e, c]) => `${c} ${LIG_EST[e].n.toLowerCase()}`).join(" · ")}</div>
       <div class="lg-cells">${xs.map(n => `<a class="lg-cell ls-${esc(n.estado)}${ligPassa(n) ? "" : " fx"}${n.id === LS.sel ? " cur" : ""}" data-id="${esc(n.id)}" href="${ligH(n.id)}" aria-label="${ligTx(`${n.nome}: ${ligE(n).n}`)}" data-tip="${ligTx(`${n.nome} · ${ligE(n).n}`)}"></a>`).join("")}</div></section>`; }).join("")}</div>`;
@@ -3430,20 +3713,21 @@ function ligRedeHtml() {
   const E = ligMotor(), ct = LIG_EST_ORD.slice().reverse().map(e => [e, LIG.nos.filter(n => n.estado === e).length]);
   const leg = LS.modo === "saude"
     ? ct.map(([e, c]) => `<span class="ls-${e}"><i class="lg-dt"></i>${LIG_EST[e].n} · ${c}</span>`).join("")
-    : `<span class="ls-ok"><i class="lg-dt" style="background:hsl(var(--rd-pt))"></i>Dados a correr</span><span class="ls-diferente_retrato"><i class="lg-dt"></i>Difere do retrato</span><span class="ls-suspeito"><i class="lg-dt"></i>Suspeito</span><span class="ls-incoerencia_bd"><i class="lg-dt"></i>Incoerência · coágulo</span>`;
+    : `<span><i class="lg-dt" style="background:hsl(var(--lg-proc))"></i>Processo · quem escreve</span><span class="ls-ok"><i class="lg-dt" style="background:hsl(var(--rd-pt))"></i>Dados a correr</span><span class="ls-diferente_retrato"><i class="lg-dt"></i>Difere do retrato</span><span class="ls-suspeito"><i class="lg-dt"></i>Suspeito</span><span class="ls-incoerencia_bd"><i class="lg-dt"></i>Incoerência · coágulo</span>`;
   return `<div class="lg-net"><div class="rvp mode-${LS.modo}" id="lgVp">${rdHtml(E)}
       <div class="rd-top rd-ui"><div id="lgMd">${ligModoChip()}</div></div>
       <div class="rd-bot rd-ui">${rdZm().replace('<div class="rd-zm rd-ui">', '<div class="rd-zm">')}<span id="lgZc"${LS.sel ? "" : " hidden"}><button type="button" class="rd-b" data-lg="limpar">Limpar</button></span><div class="rd-leg" aria-hidden="true">${leg}</div></div>
     </div><aside class="lg-pn" id="lgPn" aria-label="Detalhe do ponto escolhido">${LS.sel ? ligPainel(LS.sel) : LS.modo === "saude" ? ligSaudePainel() : ""}</aside></div>`;
 }
 function vLigacoes() {
+  if (LIG) LIG.vc = new Map(); // os valores de hoje recalculam-se a cada desenho (simulador, releitura)
   if (!LIG) return `<div class="none">${ico("info", "sm")}<div><b>Sem linhagem</b> — falta linhagem/linhagem.json no build.</div></div>`;
   if (!LS.vista) LS.vista = matchMedia("(max-width:760px)").matches ? "lista" : "rede";
   const ct = LIG_EST_ORD.slice().reverse().map(e => [e, LIG.nos.filter(n => n.estado === e).length]);
   const MO = ligModOpcoes(), opt = (v, t, cur) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(t)}</option>`;
   const corpo = LS.vista === "rede" ? ligRedeHtml() : `<div class="lg-lw${LS.sel ? " has-pn" : ""}">${LS.vista === "lista" ? ligListaHtml() : ligMapaHtml()}<aside class="lg-pn" id="lgPn" aria-label="Detalhe do ponto escolhido">${LS.sel ? ligPainel(LS.sel) : ""}</aside></div>`;
   return `<div class="anim lg">
-  <section class="card lg-top" aria-labelledby="lgT"><div class="ch"><div><h2 id="lgT">De onde vem cada valor</h2>${subt(`${LIG.nos.length} pontos e ${LIG.ar.length} ligações, da base de dados ao ecrã. Clica num valor para o rastrear até às fontes.`, "As fontes da base estão no anel de fora, em setores por módulo; para dentro vêm as extrações, os cálculos, os indicadores e o ecrã; no centro, os 5 números. O estado compara o valor do painel com o mesmo valor recalculado hoje sobre a base.")}</div></div>
+  <section class="card lg-top" aria-labelledby="lgT"><div class="ch"><div><h2 id="lgT">De onde vem cada valor</h2>${subt(`${LIG.nos.length} pontos e ${LIG.ar.length} ligações, do processo da empresa e da base de dados ao ecrã. Clica num valor para o rastrear até às fontes e às etapas que as escrevem.`, "No anel de fora, as etapas e automações do processo (quem escreve onde); a seguir, as fontes da base, em setores por módulo; para dentro vêm as extrações, os cálculos, os indicadores e o ecrã; no centro, os 5 números. Cada ponto mostra o valor de hoje, calculado agora.")}</div></div>
     <div class="lg-cnt" role="group" aria-label="Contagem por estado (carrega para filtrar)">${ct.map(([e, c]) => `<button type="button" class="ls-${e}" data-lge="${e}" aria-pressed="${LS.est === e}"><i aria-hidden="true"></i><b>${num(c)}</b>${LIG_EST[e].n}</button>`).join("")}</div>
     <p class="lg-rt">${ico("hist", "sm")}<span>${LIG_RT}.</span></p></section>
   <section class="card lg-main" id="lgMain" aria-labelledby="lgM"><h2 id="lgM" class="sr">Mapa das ligações</h2>
@@ -3452,7 +3736,7 @@ function vLigacoes() {
       ${LS.vista === "rede" ? `<div class="seg" role="group" aria-label="Modo">${[["fluxo", "Fluxo"], ["saude", "Saúde"]].map(([k, t]) => `<button type="button" data-lgm="${k}" aria-pressed="${LS.modo === k}">${t}</button>`).join("")}</div>` : ""}
       <div class="lg-q">${ico("spark", "sm")}<label class="sr" for="lgQ">Procurar por nome</label><input id="lgQ" type="search" placeholder="Procurar um valor, tabela ou cálculo…" autocomplete="off" value="${esc(LS.q)}" aria-describedby="lgN" aria-controls="lgQr"><div class="lg-qr" id="lgQr" hidden aria-label="Resultados da procura"></div></div>
       <select id="lgFe" aria-label="Filtrar por estado">${opt("", "Todos os estados", LS.est)}${LIG_EST_ORD.map(e => opt(e, LIG_EST[e].n, LS.est)).join("")}</select>
-      <select id="lgFm" aria-label="Filtrar por módulo">${opt("", "Todos os módulos", LS.mod)}<optgroup label="Módulos da base">${MO.base.map(m => opt(m, m, LS.mod)).join("")}</optgroup><optgroup label="Zonas do painel">${MO.ecra.map(m => opt(m, m, LS.mod)).join("")}</optgroup></select>
+      <select id="lgFm" aria-label="Filtrar por módulo">${opt("", "Todos os módulos", LS.mod)}<optgroup label="Módulos da base">${MO.base.map(m => opt(m, m, LS.mod)).join("")}</optgroup>${MO.proc.length ? `<optgroup label="Processo">${MO.proc.map(m => opt(m, m, LS.mod)).join("")}</optgroup>` : ""}<optgroup label="Zonas do painel">${MO.ecra.map(m => opt(m, m, LS.mod)).join("")}</optgroup></select>
       <select id="lgFc" aria-label="Filtrar por camada">${opt("", "Todas as camadas", LS.cam)}${LIG_CAM.map(([k, n]) => opt(k, n, LS.cam)).join("")}</select>
       <button type="button" class="btn sm" id="lgLimpa"${ligFiltrado() ? "" : " hidden"}>Limpar filtros</button>
       <span class="lg-n" id="lgN" aria-live="polite"></span>
@@ -3467,7 +3751,7 @@ function ligFiltra() {
   const on = ligFiltrado(); let c = 0;
   LIG.nos.forEach(n => { if (ligPassa(n)) c++; });
   const s = $("#lgS"); if (s) { s.classList.toggle("flt", on); s.querySelectorAll(".ns .rn").forEach(g => g.classList.toggle("fx", on && !ligPassa(LIG.by.get(g.dataset.id)))); }
-  document.querySelectorAll(".lg-tw tbody tr,.lg-cell").forEach(e => e.classList.toggle("fx", !ligPassa(LIG.by.get(e.dataset.id))));
+  document.querySelectorAll(".lg-tw tbody tr,.lg-cell,.lg-pc").forEach(e => e.classList.toggle("fx", !ligPassa(LIG.by.get(e.dataset.id))));
   const N = $("#lgN"); if (N) N.textContent = on ? `${c} de ${LIG.nos.length} pontos` : `${LIG.nos.length} pontos · ${LIG.ar.length} ligações`;
   const L = $("#lgLimpa"); if (L) L.hidden = !on;
   document.querySelectorAll("[data-lge]").forEach(b => b.setAttribute("aria-pressed", String(LS.est === b.dataset.lge)));
@@ -3529,16 +3813,16 @@ function ligResposta(q) {
       t: `${LIG_EST_ORD.slice().reverse().map(e => `<b>${num(LIG.nos.filter(n => n.estado === e).length)}</b> ${LIG_EST[e].n.toLowerCase()}`).join(", ")}. ${nP} pedem atenção. ${LIG_RT}.`,
       items: LIG_PROB.flatMap(g => g.p.map(p => ({ href: ligH(p.nos[0]), l: esc(p.t), k: g.g }))), all: { href: "#/ligacoes", l: "Abrir o separador Ligações" } };
   }
-  const x = hit[0], E = ligE(x), F = ligFontes(x.id), dif = x.valor_painel !== x.valor_hoje;
+  const x = hit[0], E = ligE(x), F = ligFontes(x.id), vv = x.camada === "ecra" ? "—" : ligValor(x.id);
   const cut = (s, n) => { s = String(s || ""); return s.length > n ? s.slice(0, n - 1) + "…" : s; };
   return { ic: "net", k: `De onde vem · ${ligTx(x.nome)}`, v: E.n,
-    t: `${x.descricao ? ligTx(x.descricao) + " " : ""}Vem de ${F.length ? F.slice(0, 4).map(f => `<b>${ligTx(f.nome)}</b>`).join(", ") + (F.length > 4 ? ` e mais ${F.length - 4}` : "") : "nenhuma fonte da base"}.${x.formula ? ` Fórmula: ${ligTx(cut(x.formula, 200))}.` : ""}${x.valor_painel != null ? ` No painel: <b>${ligTx(x.valor_painel)}</b>; hoje: <b>${ligTx(x.valor_hoje == null ? "—" : x.valor_hoje)}</b>${dif ? " (diferente)" : ""}.` : ""}`,
+    t: `${x.descricao ? ligTx(x.descricao) + " " : ""}Vem de ${F.length ? F.slice(0, 4).map(f => `<b>${ligTx(f.nome)}</b>`).join(", ") + (F.length > 4 ? ` e mais ${F.length - 4}` : "") : "nenhuma fonte da base"}.${x.formula ? ` Fórmula: ${ligTx(cut(x.formula, 200))}.` : ""}${vv !== "—" ? ` Hoje: <b>${ligTx(vv)}</b>.` : ""}`,
     items: [...hit.slice(1).map(n => ({ href: ligH(n.id), l: ligTx(n.nome), k: LIG_CN[n.camada], r: ligE(n).n })), ...F.slice(0, 6).map(f => ({ href: ligH(f.id), l: ligTx(f.nome), k: "Fonte", r: ligE(f).n }))],
     all: { href: ligH(x.id), l: "Acender o caminho no mapa de ligações" } };
 }
 if (LIG) {
   EXT.tabs.push({ k: "ligacoes", n: "Ligações", rail: "net", c: () => LIG.nos.filter(n => ["suspeito", "incoerencia_bd", "sem_dados"].includes(n.estado)).length,
-    sub: "De onde vem cada valor do painel, da base de dados ao ecrã, para confirmar que os números estão certos. Clica num ponto para acender o caminho; a vista Lista tem a mesma informação em tabela.", view: vLigacoes });
+    sub: "De onde vem cada valor do painel, do processo da empresa (quem escreve onde) e da base de dados ao ecrã, com o valor de hoje em cada ponto. Clica num ponto para acender o caminho; a vista Lista tem a mesma informação em tabela.", view: vLigacoes });
   EXT.intents.unshift({ re: /de onde (vem|veem|vem)|ligac(ao|oes)|linhagem|\borigem d/, ex: "De onde vem o trabalho em carteira?", f: q => ligResposta(q) });
 }
 
@@ -3779,7 +4063,7 @@ const AN_TOOLS = [
 
 // Ligações: de onde vem um indicador (linhagem). Só lê D.lig; nenhum número novo.
 if (LIG) AN_TOOLS.push({ name: "ligacoes_de", passo: i => i.indicador ? `A ver de onde vem «${anStr(i.indicador, 60)}»…` : "A ler o mapa de ligações…", feito: r => r.dados && r.dados.nome ? `Ligações de «${r.dados.nome}» lidas` : "Mapa de ligações lido",
-  description: "De onde vem um valor do painel (linhagem): as fontes na base (tabela.coluna), a fórmula, os filtros, o valor no painel e o valor recalculado em SQL sobre a base (ambos de 27/11/2026 ~16h30), o estado (OK, suspeito, incoerência na base, sem dados), a nota e o ficheiro SQL de verificação. Aceita o nome do indicador (ex.: «Trabalho em carteira») ou o id (ex.: i.topo.cap). Sem argumentos devolve as contagens por estado e os problemas encontrados.",
+  description: "De onde vem um valor do painel (linhagem): as fontes na base (tabela.coluna), a fórmula, os filtros, o valor de hoje (calculado agora com as mesmas contas do ecrã; nas fontes, os registos e a última alteração; no processo, quantos estão na etapa), o estado (OK, suspeito, incoerência na base, sem dados), a nota e o ficheiro SQL de verificação. Aceita o nome do indicador (ex.: «Trabalho em carteira») ou o id (ex.: i.topo.cap). Sem argumentos devolve as contagens por estado e os problemas encontrados.",
   inputSchema: { type: "object", properties: { indicador: { type: "string", description: "nome ou id do indicador, cálculo ou fonte" } } },
   run(i) {
     const est = e => LIG_EST[e] ? LIG_EST[e].n : e;
@@ -3793,7 +4077,7 @@ if (LIG) AN_TOOLS.push({ name: "ligacoes_de", passo: i => i.indicador ? `A ver d
     const ecr = [...C.des].map(k => LIG.by.get(k)).filter(n => n.camada === "ecra").map(n => n.nome);
     return anRes({ fonte: ["Ligações · linhagem.json"], links: [anLk(`Ligações de ${x.nome}`, ligH(x.id)), ...F.slice(0, 8).map(f => anLk(f.nome, ligH(f.id)))],
       dados: { id: x.id, nome: x.nome, camada: LIG_CN[x.camada], modulo: x.modulo, o_que_mede: x.descricao, de_onde_vem: F.map(f => `${f.nome} (${f.modulo})`), formula: x.formula, filtros: x.filtros,
-        valor_painel: x.valor_painel, valor_hoje: x.valor_hoje, mudou: x.valor_painel !== x.valor_hoje, estado: est(x.estado), nota: x.nota,
+        hoje: x.camada === "ecra" ? null : ligValor(x.id), estado: est(x.estado), nota: x.nota,
         sql_verificacao: x.sql_verificacao ? "linhagem/sql/" + x.sql_verificacao : null, cadeia: ligImpacto(x.id) ? null : ligCadeia(x.id).map(k => LIG.by.get(k).nome), aparece_em: ecr, retratos: LIG_RT,
         outros_candidatos: hit.slice(1).map(n => n.nome) } });
   } });

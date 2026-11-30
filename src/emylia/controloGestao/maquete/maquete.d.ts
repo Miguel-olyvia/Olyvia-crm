@@ -12,3 +12,5 @@ export declare function arrancarMaquete(
     pptx?: () => Promise<unknown>;
   },
 ): () => void;
+/** Regras de contagem do processo (Ligações): f(D) devolve a lista do que está na etapa, um número, ou null sem dados. */
+export declare const PROC_CONTA: Record<string, { un: [string, string]; regra: string; f: (D: any) => unknown[] | number | null }>;

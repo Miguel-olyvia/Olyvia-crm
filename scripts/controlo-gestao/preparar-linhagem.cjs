@@ -437,6 +437,91 @@ for (const c of CORRECOES) {
   }
 }
 
+/* ================================================================================================
+   PROCESSO (30/11/2026, passo final) — a camada «processo»: o funcionamento da empresa, quem escreve onde.
+   Lê src/emylia/controloGestao/processo.json (etapas e automações levantadas do código, com ficheiro:linha).
+   - nós camada "processo": ids p.* (tipo "etapa") e a.* (tipo "automacao"); o «estado» do processo.json (estado resultante)
+     fica em `resultado`, porque `estado` é a saúde do nó (ok, suspeito…) em todo o mapa;
+   - arestas processo → fonte (tipo "escreve") por cada `escreve`: t.<tabela>.<coluna> → senão o nó equivalente (EQUIV) →
+     senão o prefixo mais longo que exista (t.<tabela>) → senão cria t.<tabela> (módulo em MOD_NOVAS);
+   - arestas processo → processo: «seguinte» (etapa → etapa) e «dispara» (etapa → automação, quando o nome da automação
+     aparece no que dispara a etapa); AUTO_EXTRA para as automações que não escrevem (guarda / lembrete).
+   As arestas do processo levam um 4.º campo com o tipo; as outras continuam com 3.
+   ================================================================================================ */
+const PROC = JSON.parse(fs.readFileSync(path.join(__dirname, "../../src/emylia/controloGestao/processo.json"), "utf8"));
+const conta2 = { nosProcesso: 0, fontesNovas: 0, escreve: 0, seguinte: 0, dispara: 0, extra: 0 };
+{
+  // escrita → nó fonte que já existe com outro id (o mesmo sítio na base)
+  const EQUIV = {
+    "client_portal_users": "t.client_portal", "client_portal_documents": "t.client_portal",
+    "supplier_po_publications": "t.supplier_portal",
+    "ops_obra.imprevistos": "t.ops_obra.posobra", "ops_obra.auto": "t.ops_obra.posobra",
+  };
+  // módulo das tabelas que passam a ser fonte só por serem escritas pelo processo
+  const MOD_NOVAS = {
+    entity_interactions: "Negócios", levantamentos: "Negócios", levantamento_linhas: "Negócios", anew_leads: "Negócios",
+    schedule_item_assignees: "Agenda", quote_sends: "Orçamentos",
+    client_contract_pedidos: "Contratos/EC", client_contract_clausulas: "Contratos/EC", contract_sends: "Contratos/EC",
+    sms_otp_codes: "Portal", negocio_respostas_cliente: "Portal", negocio_vista_cliente: "Portal",
+    negocio_rececao_cliente: "Obras", supplier_delivery_notes: "Inventário/Compras", receiving_scans: "Inventário/Compras",
+    workflow_execution_log: "Operação", scheduled_emails: "Operação", entity_audit_log: "Operação",
+  };
+  // automações que não escrevem nada: ligação explícita (e com o porquê)
+  const AUTO_EXTRA = {
+    "a.trg.so_portal": [["t.quotes.estado", "guarda", "recusa aceitar o orçamento fora do portal (42501)"], ["t.client_contracts.status", "guarda", "recusa assinar o contrato fora do portal (42501)"]],
+    "a.cron.sms": [["p.neg.fase1.marcar_visita", "lembra", "lembrete por SMS da visita marcada (a edge function process-scheduled-sms não existe)"]],
+  };
+  const txt = (v, onde) => semCli(v == null || v === "" ? null : String(v), onde);
+  const M = byId();
+  const ids = new Set([...PROC.etapas, ...PROC.automacoes].map((x) => x.id));
+  if (ids.size !== PROC.etapas.length + PROC.automacoes.length) throw new Error("processo: ids repetidos");
+  for (const id of ids) if (M.has(id)) throw new Error("processo: o id já existe na linhagem: " + id);
+  const base = (x, tipo) => ({ id: x.id, camada: "processo", tipo, nome: txt(x.nome, x.id), filtros: null, formula: null, nota: null, valor_painel: null, valor_hoje: null, estado: "ok", sql_verificacao: null });
+  for (const e of PROC.etapas) {
+    nos.push({ ...base(e, "etapa"), modulo: e.modulo, descricao: txt(e.descricao, e.id + ".descricao"), fase: e.fase ?? null,
+      dispara: (e.dispara || []).map((d) => ({ tipo: d.tipo, nome: txt(d.nome, e.id), onde: txt(d.onde, e.id) })), escreve: e.escreve || [],
+      resultado: txt(e.estado, e.id + ".estado"), permissao: txt(e.permissao, e.id + ".permissao"), seguinte: e.seguinte || [], variantes: txt(e.variantes, e.id + ".variantes") });
+    conta2.nosProcesso++;
+  }
+  for (const a of PROC.automacoes) {
+    nos.push({ ...base(a, "automacao"), modulo: "Automações", descricao: txt(a.faz, a.id + ".faz"), escreve: a.escreve || [], quando: txt(a.quando, a.id + ".quando"), onde: txt(a.onde, a.id + ".onde") });
+    conta2.nosProcesso++;
+  }
+  // processo → fonte
+  const alvo = (w) => {
+    if (EQUIV[w]) return EQUIV[w];
+    const p = w.split(".");
+    for (let k = p.length; k >= 1; k--) { const id = "t." + p.slice(0, k).join("."); if (byId().has(id)) return id; }
+    const tab = p[0];
+    if (!MOD_NOVAS[tab]) throw new Error(`processo: a tabela ${tab} é escrita mas não tem nó fonte nem módulo em MOD_NOVAS`);
+    nos.push(no("t." + tab, "fonte", "tabela", tab, MOD_NOVAS[tab], `Tabela escrita pelo processo (${tab}); não é lida pelas RPCs cg_*.`, { filtros: "organization_id = organização aberta" }));
+    conta2.fontesNovas++;
+    return "t." + tab;
+  };
+  for (const x of [...PROC.etapas, ...PROC.automacoes]) {
+    const G = new Map();
+    for (const w of x.escreve || []) { const t = alvo(w); if (!G.has(t)) G.set(t, []); G.get(t).push(w); }
+    for (const [t, ws] of G) { arestas.push([x.id, t, "escreve " + ws.join(", "), "escreve"]); conta2.escreve++; }
+    for (const [para, tipo, como] of AUTO_EXTRA[x.id] || []) {
+      if (!byId().has(para)) throw new Error(`processo: ${x.id} → ${para}: nó em falta`);
+      arestas.push([x.id, para, como, tipo]); conta2.extra++;
+    }
+  }
+  // etapa → etapa (seguinte)
+  for (const e of PROC.etapas) for (const s of e.seguinte || []) {
+    if (!ids.has(s)) throw new Error(`processo: ${e.id} → seguinte ${s} não existe`);
+    arestas.push([e.id, s, "seguinte", "seguinte"]); conta2.seguinte++;
+  }
+  // etapa → automação (o nome da automação aparece no que dispara a etapa)
+  for (const a of PROC.automacoes) {
+    const toks = String(a.nome).split(/\s*(?:\/|,|\(|\))\s*/).map((s) => s.trim()).filter((s) => s.length >= 8 && /^[a-z0-9_\-]+$/.test(s));
+    for (const e of PROC.etapas) {
+      const d = (e.dispara || []).find((d) => toks.some((t) => String(d.nome).includes(t)));
+      if (d && idx(e.id, a.id) < 0) { arestas.push([e.id, a.id, `dispara · ${d.tipo}: ${d.nome}`, "dispara"]); conta2.dispara++; }
+    }
+  }
+}
+
 /* ---- garantias finais (as mesmas do teste linhagem.test.ts) */
 {
   const M = byId(), cam = (id) => M.get(id).camada;
@@ -455,6 +540,11 @@ for (const c of CORRECOES) {
   const chegaFonte = (id) => { const vis = new Set([id]), p = [id]; while (p.length) { const x = p.pop(); if (cam(x) === "fonte") return true; for (const y of ent.get(x)) if (!vis.has(y)) { vis.add(y); p.push(y); } } return false; };
   const orf = nos.filter((n) => n.camada === "indicador" && !chegaFonte(n.id));
   if (orf.length) throw new Error("linhagem: indicadores sem fonte: " + orf.map((n) => n.id).join(", "));
+  // processo: só liga a fontes ou a outro nó do processo; e todo o nó do processo liga a uma fonte ou a outra etapa
+  const pm = arestas.filter((a) => cam(a[0]) === "processo" && !["fonte", "processo"].includes(cam(a[1])) || cam(a[1]) === "processo" && cam(a[0]) !== "processo");
+  if (pm.length) throw new Error("linhagem: arestas do processo fora de fonte/processo: " + JSON.stringify(pm.slice(0, 5)));
+  const soltos = nos.filter((n) => n.camada === "processo" && !arestas.some((a) => (a[0] === n.id && ["fonte", "processo"].includes(cam(a[1]))) || (a[1] === n.id && cam(a[0]) === "processo")));
+  if (soltos.length) throw new Error("linhagem: nós do processo sem ligação: " + soltos.map((n) => n.id).join(", "));
 }
 
 // 30/11 (passo final): (a) notas com números do retrato de 27/11 saem — os números certos são os do ecrã e os da Saúde em direto
@@ -477,4 +567,4 @@ if (/(?<!montar)snapshot|Mudelar|salario|valor_base|SENSIVEL/i.test(txt)) {
 }
 const OUT = path.join(__dirname, "../../src/emylia/controloGestao/linhagem.app.json");
 fs.writeFileSync(OUT, JSON.stringify({ gerado_de, nos, arestas }));
-console.log("ok", nos.length, "nós", arestas.length, "arestas · correções:", JSON.stringify(conta));
+console.log("ok", nos.length, "nós", arestas.length, "arestas · correções:", JSON.stringify(conta), "· processo:", JSON.stringify(conta2));
