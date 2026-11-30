@@ -15,6 +15,9 @@ export function arrancarMaquete(D, raiz, opts = {}) {
   let __vivo = true;
   const __on = (alvo, ev, fn, o) => { alvo.addEventListener(ev, fn, o); __ouvintes.push([alvo, ev, fn, o]); };
   const requestAnimationFrame = (f) => (__vivo ? window.requestAnimationFrame(f) : 0);
+  // redesenho ao vivo: os números aparecem logo no valor final durante o arranque; depois tudo anima como antes
+  let __semContagem = !!opts.semAnimacao;
+  if (__semContagem) window.setTimeout(() => { __semContagem = false; }, 1500);
   // ligações para os módulos da app: qualquer [data-app] dentro da maquete navega na app
   __on(document, "click", (e) => {
     const a = e.target && e.target.closest ? e.target.closest("[data-app]") : null;
@@ -1598,7 +1601,7 @@ $("#themeBtn").addEventListener("click", () => { raiz.dataset.theme = darkNow() 
 const EXT = { tabs: [], slides: [], intents: [], atalhos: [], ritmo: [] };
 const D_EXTRA = D.extra || null;
 
-const REDUZ = () => !!opts.semAnimacao || matchMedia("(prefers-reduced-motion: reduce)").matches;
+const REDUZ = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ST_COR = { ok: "--success", warn: "--warning", bad: "--destructive", info: "--info" };
 const estadoGeral = CE => CE.some(c => c.s === "bad") ? "bad" : CE.some(c => c.s === "warn") ? "warn" : "ok";
 const REGRA_GERAL = "Estado geral: vermelho se algum dos 5 números está crítico, amarelo se algum pede atenção, senão verde. Cada número tem a sua regra (passa por cima do satélite).";
@@ -1617,7 +1620,7 @@ function dinheiro() {
 function tween(el, a, b, fmt, ms = 800, fim) {
   if (!el) return;
   cancelAnimationFrame(el._tw || 0);
-  if (REDUZ() || a === b || !isFinite(a) || !isFinite(b)) { el.textContent = fim != null ? fim : fmt(b); return; }
+  if (REDUZ() || __semContagem || a === b || !isFinite(a) || !isFinite(b)) { el.textContent = fim != null ? fim : fmt(b); return; }
   const t0 = performance.now();
   const step = t => { const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(a + (b - a) * e); if (k < 1) el._tw = requestAnimationFrame(step); else el.textContent = fim != null ? fim : fmt(b); };
   el._tw = requestAnimationFrame(step);

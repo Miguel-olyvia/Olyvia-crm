@@ -88,8 +88,9 @@ const TROCAS = [
   ['<h2 id="lgPT">Problemas encontrados</h2>', '<h2 id="lgPT">Problemas encontrados na auditoria de 27/11</h2>', 1],
   // na app os números são lidos em direto; a linhagem só guarda o caminho (os valores de 27/11 não vêm)
   ['LIG_RT = "Valores do painel e de hoje: dados de 27/11/2026 ~16h30, recalculados em SQL só de leitura sobre a base, com as mesmas fórmulas"', 'LIG_RT = "Os valores são os do ecrã, lidos em direto pelas RPCs cg_*; aqui fica o caminho de cada um, da tabela ao ecrã. Os estados que não são OK vêm da auditoria de 27/11"', 1],
-  // atualização ao vivo (de 20 em 20 s, como as Operações): sem animações ao redesenhar
-  ['const REDUZ = () => matchMedia("(prefers-reduced-motion: reduce)").matches;', 'const REDUZ = () => !!opts.semAnimacao || matchMedia("(prefers-reduced-motion: reduce)").matches;', 1],
+  // atualização ao vivo (de 20 em 20 s, como as Operações): ao redesenhar, os números não voltam a contar desde 0
+  // (só a contagem; as partículas e o resto do movimento continuam — 30/11: o REDUZ geral parava as Ligações)
+  ['if (REDUZ() || a === b', 'if (REDUZ() || __semContagem || a === b', 1],
   // ouvintes globais registados para se removerem ao sair da página
   [/document\.addEventListener\(/g, "__on(document, ", null],
   [/window\.addEventListener\(/g, "__on(window, ", null],
@@ -121,6 +122,9 @@ export function arrancarMaquete(D, raiz, opts = {}) {
   let __vivo = true;
   const __on = (alvo, ev, fn, o) => { alvo.addEventListener(ev, fn, o); __ouvintes.push([alvo, ev, fn, o]); };
   const requestAnimationFrame = (f) => (__vivo ? window.requestAnimationFrame(f) : 0);
+  // redesenho ao vivo: os números aparecem logo no valor final durante o arranque; depois tudo anima como antes
+  let __semContagem = !!opts.semAnimacao;
+  if (__semContagem) window.setTimeout(() => { __semContagem = false; }, 1500);
   // ligações para os módulos da app: qualquer [data-app] dentro da maquete navega na app
   __on(document, "click", (e) => {
     const a = e.target && e.target.closest ? e.target.closest("[data-app]") : null;
