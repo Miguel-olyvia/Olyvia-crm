@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 08c8246b9ea8 — não editar à mão. */
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template a1b788f223b2 — não editar à mão. */
 
 /* Olyvia · Controlo de Gestão — pele igual à app (src/index.css + inventario.css do ramo feature/rh-pessoas).
    Todas as cores são tokens; o modo escuro redefine os mesmos tokens. */
@@ -1480,6 +1480,9 @@
 
 
 
+/* v2p · a conta dos custos fixos já vendidos */
+.cg-root .cfx{padding:10px 12px;border-radius:12px;background:hsl(var(--primary)/.06);border:1px solid hsl(var(--primary)/.2);font-size:13.5px}
+.cg-root .cfx p{margin:0 0 6px}.cg-root .cfx ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 /* v2m · etapas finas na Análise de gestão e confiança por separador */
 .cg-root .lgg-ep{margin:0 0 12px;padding:10px 12px;border:1px dashed hsl(var(--border));border-radius:12px}
 .cg-root .lgg-eps{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px;margin-top:8px}

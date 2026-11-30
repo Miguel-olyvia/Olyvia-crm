@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 08c8246b9ea8 — não editar à mão.
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template a1b788f223b2 — não editar à mão.
  * O código abaixo é o da maquete aprovada do Controlo de Gestão, sem alterações de lógica (ver TROCAS no script).
  * O Analista usa opts.claude (analista/motorApp.ts: Gemini pela Edge Function controlo-gestao-ai); sem ele fica escondido. */
 /* eslint-disable */
@@ -1252,8 +1252,8 @@ function vEstrut() {
   <div class="kpis">
     <a class="kpi hero" href="#/estrutura" style="text-decoration:none"><div class="l">Custo fixo por hora</div><div class="v">${eh(M.taxa)}${!isBase() ? `<span class="delta">hoje ${eh(M.taxa0)}</span>` : ""}</div><div class="h">${eur(tot)} de custos fixos por mês ÷ ${num(M.horasMes)} horas produtivas</div></a>
     <div class="kpi"><div class="l">Custo mensal</div><div class="v">${eur(tot)}</div><div class="h">${pl(L.length, "custo fixo", "custos fixos")} · ${eur(tot * 12)} por ano</div></div>
-    <div class="kpi" data-go="set:cat-est" role="button" tabindex="0"><div class="l">Custos fixos já vendidos</div><div class="v">${eur(T.orc_est)}</div><div class="h">incluídos no preço das propostas aceites (${num(T.horas)} h × ${eh(T.horas ? T.orc_est / T.horas : null)})</div></div>
-    <div class="kpi"><div class="l">Meses de custos fixos garantidos</div><div class="v">${num(T.orc_est / D.est.total, 1)}</div><div class="h">o que já foi vendido paga ${num(T.orc_est / D.est.total, 1)} meses de renda, viaturas, seguros…</div></div>
+    <div class="kpi" data-go="set:cat-est" role="button" tabindex="0"><div class="l">Custos fixos já vendidos</div><div class="v">${eur(T.orc_est)}</div><div class="h">incluídos no preço das propostas aceites (${num(T.horas)} h × ${eh(T.horas ? T.orc_est / T.horas : null)}) · carrega para ver a conta</div></div>
+    <div class="kpi" data-go="set:cat-est" role="button" tabindex="0"><div class="l">Meses de custos fixos garantidos</div><div class="v">${num(T.orc_est / D.est.total, 1)}</div><div class="h">o que já foi vendido paga ${num(T.orc_est / D.est.total, 1)} meses de renda, viaturas, seguros…</div></div>
   </div>
   <div class="grid g2">
     <section class="card"><div class="ch"><div><h2>Custos fixos</h2><p class="d">Os custos fixos mensais da empresa (Catálogo)${S.est ? ` · simulado ${sgn(S.est, v => v + " %")}` : ""}</p></div></div>
@@ -1444,6 +1444,28 @@ function drSet(key) {
     cols = [C_PF, C_ME, C_MP, { h: "Falta de margem", f: x => eur(ref(x) * x.pf - (x.pf - x.custoEac)), t: ys => eur(sum(ys.map(x => ref(x) * x.pf - (x.pf - x.custoEac)))) }];
   }
   else if (key.startsWith("linha-")) { const k = key.slice(6); t = `Linha · ${LINHAS[k] || k}`; d = `Mínimo da linha ${pct(minLinha(k), 0)}`; xs = by(x => x.n.linha === k); cols = [C_PF, C_ME, C_MP, C_MIN]; }
+  else if (key === "cat-est") {
+    // os custos fixos que vão no preço de cada proposta aceite: horas da proposta × custo fixo por hora fixado no envio
+    const tx = x => (x.c.horas ? x.orc.est / x.c.horas : null), tot = D.est.total, meses = tot ? T.orc_est / tot : null;
+    xs = [...all].filter(x => x.c.horas > 0 || x.orc.est).sort((a, b) => b.orc.est - a.orc.est);
+    const ex = xs.find(x => x.c.horas > 0 && x.orc.est > 0) || null, txs = [...new Set(xs.map(x => tx(x)).filter(v => v != null).map(v => v.toFixed(2)))];
+    t = "Custos fixos já vendidos"; d = "A parte do preço das propostas aceites que serve para pagar os custos fixos da empresa";
+    cols = [C_PF, { h: "Horas", f: x => num(x.c.horas, 1) + " h", t: ys => num(sum(ys.map(x => x.c.horas)), 1) + " h" },
+      ...(txs.length > 1 ? [{ h: "Custo fixo por hora", f: x => eh(tx(x)), t: () => "" }] : []),
+      { h: "Custos fixos", f: x => `<b>${eur(x.orc.est)}</b>`, t: ys => eur(sum(ys.map(x => x.orc.est))) },
+      { h: "% do preço", f: x => pct(x.pf ? x.orc.est / x.pf : null), t: ys => pct(sum(ys.map(x => x.orc.est)) / sum(ys.map(x => x.pf))) }];
+    pre = `<div class="sec">1 · Quanto custa cada hora em custos fixos</div>
+      <div class="fx"><span class="t">${eur(tot)}<small>custos fixos por mês</small></span><span class="o">÷</span><span class="t">${num(M.horasMes)} h<small>horas produtivas por mês</small></span><span class="o">=</span><span class="t res">${eh(M.taxa0)}<small>por hora de trabalho</small></span></div>
+      <p class="ts" style="margin-top:6px">Renda, viaturas, seguros, gestão e software custam ${eur(tot)} por mês, trabalhe-se ou não. Repartidos pelas ${num(M.horasMes)} horas de trabalho que a empresa conta fazer num mês, dão ${eur(M.taxa0, 2)} por hora. Cada hora vendida a um cliente leva este valor no preço, para ajudar a pagar esses custos.</p>
+      ${ex ? `<div class="sec">2 · Um exemplo real: o negócio Nº ${ex.n.numero}</div>
+      <div class="cfx"><p><a class="lnk" href="#/negocios/neg/${ex.n.numero}">Nº ${ex.n.numero}</a> · ${esc(ex.n.servico || LINHAS[ex.n.linha] || "")} · ${eur(ex.pf)} sem IVA.</p>
+        <ul><li>A proposta tem <b>${num(ex.c.horas, 1)} horas</b> de trabalho.</li>
+        <li>Ao preço de cada hora, o sistema soma <b>${eur(tx(ex), 2)}</b> para os custos fixos (renda, viaturas, seguros, gestão, software).</li>
+        <li>${num(ex.c.horas, 1)} h × ${eur(tx(ex), 2)} = <b>${eur(ex.orc.est)}</b>. Destes ${eur(ex.pf)}, ${eur(ex.orc.est)} servem para pagar os custos fixos; o resto é material, mão de obra, consumíveis e lucro.</li></ul></div>` : ""}
+      <div class="sec">3 · Somado em todas as propostas aceites</div>
+      <div class="fx"><span class="t">${num(T.horas)} h<small>horas vendidas em ${pl(xs.length, "proposta", "propostas")}</small></span><span class="o">×</span><span class="t">${txs.length === 1 ? eh(+txs[0]) : "≈ " + eh(T.horas ? T.orc_est / T.horas : null)}<small>custo fixo por hora${txs.length === 1 ? "" : " (média)"}</small></span><span class="o">=</span><span class="t res">${eur(T.orc_est)}<small>custos fixos já vendidos</small></span></div>
+      <p class="ts" style="margin-top:6px">${eur(T.orc_est)} ÷ ${eur(tot)} por mês = <b>${num(meses, 1)} meses</b> de custos fixos garantidos pelo que já foi vendido. Não é dinheiro em caixa: entra à medida que as obras são faturadas e pagas.${txs.length > 1 ? " O custo fixo por hora fica fixado quando cada proposta é enviada; por isso pode variar entre propostas." : ""}</p>
+      <div class="sec">4 · Negócio a negócio</div>`; }
   else if (key.startsWith("cat-")) { const k = key.slice(4), c = CATS.find(z => z.k === k); if (!c) return null;
     t = `${c.n} na carteira`; d = "Custo fixado na proposta na proposta e estimado no fim, por negócio"; xs = [...all].sort((a, b) => b.eac[k] - a.eac[k]);
     cols = [C_PF, { h: "Fixado na proposta", f: x => eur(x.orc[k], 1), t: ys => eur(sum(ys.map(x => x.orc[k])), 1) }, { h: "Estimado", f: x => eur(x.eac[k], 1), t: ys => eur(sum(ys.map(x => x.eac[k])), 1) }, { h: "% do preço", f: x => pct(x.eac[k] / x.pf), t: ys => pct(sum(ys.map(x => x.eac[k])) / sum(ys.map(x => x.pf))) }];
