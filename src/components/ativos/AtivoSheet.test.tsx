@@ -124,10 +124,17 @@ describe("AtivoSheet: poucos passos, o essencial primeiro", () => {
     expect(campo(/Vida útil/).value).toBe("36");
   });
 
-  it("Pessoas pede o tipo (os seis do RH)", () => {
+  it("Pessoas pede o tipo (os cinco que se registam aqui: a viatura vive na Frota e já não se oferece, P7)", () => {
     abrir("pessoa");
     fireEvent.keyDown(screen.getByRole("combobox", { name: /^Tipo/ }), { key: "Enter" });
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Escolha o tipo", "Telemóvel", "Portátil", "Viatura", "Fardamento", "Ferramentas", "Outro"]);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Escolha o tipo", "Telemóvel", "Portátil", "Fardamento", "Ferramentas", "Outro"]);
+    expect(screen.queryByRole("option", { name: "Viatura" })).not.toBeInTheDocument();
+  });
+
+  it("um ativo que já fosse uma viatura continua a poder editar-se (o tipo atual mantém-se na lista, só ele)", () => {
+    abrir("pessoa", { ...EXISTENTE, id: "v0", grupo: "pessoa", tipo: "viatura", nome: "Carrinha antiga", codigo: "VIA-0001" });
+    fireEvent.keyDown(screen.getByRole("combobox", { name: /^Tipo/ }), { key: "Enter" });
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toContain("Viatura");
   });
 
   it("os seletores só pedem as opções com o painel aberto; falha a carregar: avisa em role=alert", () => {
@@ -584,8 +591,8 @@ describe("AtivoSheet: comprado ou alugado", () => {
   it("alugado: renda, início e fim são validados junto do campo, e o foco vai para o primeiro com erro", () => {
     abrir("pessoa");
     fireEvent.click(screen.getByRole("radio", { name: /Alugado/ }));
-    escrever(/^Nome/, "Carrinha");
-    escolher(/^Tipo/, "Viatura");
+    escrever(/^Nome/, "Berbequim");
+    escolher(/^Tipo/, "Ferramentas");
     escrever(/Início do aluguer/, "");
     guardar();
     expect(m.criar).not.toHaveBeenCalled();
@@ -603,31 +610,31 @@ describe("AtivoSheet: comprado ou alugado", () => {
   it("criar um alugado: renda e datas seguem, a compra e a vida vão a null, e o fim vazio é «sem fim»", async () => {
     abrir("pessoa");
     fireEvent.click(screen.getByRole("radio", { name: /Alugado/ }));
-    escrever(/^Nome/, "Carrinha");
-    escolher(/^Tipo/, "Viatura");
+    escrever(/^Nome/, "Berbequim");
+    escolher(/^Tipo/, "Ferramentas");
     escrever(/Renda mensal/, "450,50");
     escrever(/Início do aluguer/, "2026-01-01");
     guardar();
     await waitFor(() => expect(m.criar).toHaveBeenCalledTimes(1));
     expect(m.criar).toHaveBeenCalledWith("pessoa", expect.objectContaining({
-      p_nome: "Carrinha", p_tipo: "viatura", p_forma_aquisicao: "alugado", p_renda_mensal: 450.5, p_inicio_aluguer: "2026-01-01", p_fim_aluguer: null,
+      p_nome: "Berbequim", p_tipo: "ferramentas", p_forma_aquisicao: "alugado", p_renda_mensal: 450.5, p_inicio_aluguer: "2026-01-01", p_fim_aluguer: null,
       p_data_compra: null, p_valor_compra: null, p_valor_residual: null, p_vida_meses: null, p_vida_origem: null, p_cat_equipamento_id: null,
     }));
   });
 
-  it("a viatura alugada avisa que a Frota não está ligada (a renda não fica em dois sítios); um portátil alugado não", () => {
+  it("um ativo antigo do tipo viatura, alugado, avisa que a Frota não está ligada (a renda não fica em dois sítios); um portátil alugado não (a viatura já não se regista aqui, P7)", () => {
     abrir("pessoa");
     fireEvent.click(screen.getByRole("radio", { name: /Alugado/ }));
     expect(screen.queryByTestId("aviso-frota")).not.toBeInTheDocument();
     escolher(/^Tipo/, "Portátil");
     expect(screen.queryByTestId("aviso-frota")).not.toBeInTheDocument();
-    escolher(/^Tipo/, "Viatura");
+    cleanup();
+    abrir("pessoa", ALUGADO_EXISTENTE);
     expect(screen.getByTestId("aviso-frota")).toHaveTextContent("a renda fica em dois sítios");
   });
 
-  it("uma viatura comprada não tem o aviso da Frota", () => {
-    abrir("pessoa");
-    escolher(/^Tipo/, "Viatura");
+  it("um ativo antigo do tipo viatura, comprado, não tem o aviso da Frota", () => {
+    abrir("pessoa", { ...EXISTENTE, id: "v0", grupo: "pessoa", tipo: "viatura", nome: "Carrinha antiga", codigo: "VIA-0001" });
     expect(screen.queryByTestId("aviso-frota")).not.toBeInTheDocument();
   });
 
@@ -677,8 +684,8 @@ describe("AtivoSheet: comprado ou alugado", () => {
     m.criar.mockResolvedValueOnce({ ok: false, codigo: "ATV20", campo: null, mensagem: "A renda mensal tem de ser maior do que zero." });
     abrir("pessoa");
     fireEvent.click(screen.getByRole("radio", { name: /Alugado/ }));
-    escrever(/^Nome/, "Carrinha");
-    escolher(/^Tipo/, "Viatura");
+    escrever(/^Nome/, "Berbequim");
+    escolher(/^Tipo/, "Ferramentas");
     escrever(/Renda mensal/, "450");
     guardar();
     await waitFor(() => expect(campo(/Renda mensal/)).toHaveAttribute("aria-invalid", "true"));

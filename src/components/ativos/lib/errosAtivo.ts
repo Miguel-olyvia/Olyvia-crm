@@ -29,6 +29,9 @@ export const CODIGOS_ATV = [
   "ATV74", "ATV75", "ATV76", "ATV77", "ATV78",
   // Documentos e fotos (P6): ATV79 anexo inválido (tipo, formato, tamanho, nome ou caminho), ATV80 a perda ou o roubo pedem a participação anexada.
   "ATV79", "ATV80",
+  // Viaturas (P7): ATV81 viatura não encontrada, ATV82 dados do contrato inválidos (o DETAIL diz a chave; o cartão só com 4 dígitos), ATV83 cedência inválida (a mesma empresa, fora
+  // do grupo, datas, sobreposição, alvo inválido).
+  "ATV81", "ATV82", "ATV83",
   // Campos por tipo (P3b): ATV85 definição ou subtipo inválido, ATV86 parece um segredo ou um custo, ATV87 valor inválido (o DETAIL diz a chave), ATV88 campo ou
   // subtipo que não serve a este tipo (ou desativado), ATV89 campo obrigatório em falta, ATV90 definição, opção ou subtipo em uso.
   "ATV85", "ATV86", "ATV87", "ATV88", "ATV89", "ATV90",

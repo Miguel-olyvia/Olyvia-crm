@@ -2,7 +2,7 @@
 // 9 999 999 999,99, vida de 1 a 600 meses, e os argumentos `p_*` que seguem para a RPC. Também os erros (ATVnn) e o seu campo.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { campoDoCodigo, campoDoErro, chaveDoErro, codigoAtv, ativosIndisponivel, ativosRecusado, detalheDaBase, refazListaAposErro } from "./errosAtivo";
-import { argumentosDoAtivo, dataMaximaAtivo, dataValida, numeroDoCampo, validarAtivo, type CamposAtivo } from "./validarAtivo";
+import { argumentosDoAtivo, dataMaximaAtivo, dataValida, numeroDoCampo, tiposDoGrupo, tiposOferecidosDoGrupo, validarAtivo, type CamposAtivo } from "./validarAtivo";
 
 const BOM: CamposAtivo = {
   grupo: "estrutura", nome: " Mesa ", tipo: "mobiliario", catEquipamentoId: "", codigo: "", numSerie: "", dataCompra: "2026-03-01",
@@ -237,5 +237,24 @@ describe("errosAtivo", () => {
     expect(chaveDoErro({ message: "ATV17" })).toBe("ativos.erro.ATV17");
     expect(chaveDoErro({ code: "42501" })).toBe("ativos.erro.semPermissao");
     expect(chaveDoErro({ code: "XX000", message: "boom" })).toBe("ativos.erro.generico");
+  });
+});
+
+// P7: a viatura vive na Frota (com o contrato, o código, o cartão, a Via Verde e o GPS numa tabela ao lado), por isso o formulário de ativos deixa de a oferecer como tipo. A validação
+// continua a aceitá-la (um ativo antigo do tipo viatura, se existisse, continua a poder editar-se).
+describe("tipos oferecidos no formulário (P7)", () => {
+  it("Pessoas não oferece a viatura; Estrutura e Serviço ficam como estavam", () => {
+    expect(tiposOferecidosDoGrupo("pessoa")).toEqual(["telemovel", "portatil", "fardamento", "ferramentas", "outro"]);
+    expect(tiposOferecidosDoGrupo("estrutura")).toEqual(tiposDoGrupo("estrutura"));
+    expect(tiposOferecidosDoGrupo("servico")).toEqual([]);
+  });
+
+  it("um ativo que já é do tipo viatura mantém esse tipo na lista (e só esse)", () => {
+    expect(tiposOferecidosDoGrupo("pessoa", "viatura")).toEqual(["telemovel", "portatil", "viatura", "fardamento", "ferramentas", "outro"]);
+    expect(tiposOferecidosDoGrupo("pessoa", "portatil")).not.toContain("viatura");
+  });
+
+  it("a validação continua a aceitar o tipo viatura (só o que se oferece mudou)", () => {
+    expect(tiposDoGrupo("pessoa")).toContain("viatura");
   });
 });

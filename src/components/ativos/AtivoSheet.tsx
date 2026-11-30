@@ -33,7 +33,7 @@ import { DETALHES_VAZIOS, detalhesDoAtivo, eTelemovel, type DetalhesFicha } from
 import { campoDoCodigo } from "./lib/errosAtivo";
 import { previaDaConta, vidaDoCatalogoEmMeses } from "./lib/previaAtivo";
 import { GRUPOS_ATIVO, type Ativo, type FormaAquisicao, type GrupoAtivo, type OpcaoArmazem, type OpcoesAtivo, type OpcoesPatrimonio, type OrigemVida } from "./lib/tipos";
-import { argumentosDoAtivo, eAlugado, numeroDoCampo, numeroTexto, tiposDoGrupo, validarAtivo, type CamposAtivo, type ErrosAtivo } from "./lib/validarAtivo";
+import { argumentosDoAtivo, eAlugado, numeroDoCampo, numeroTexto, tiposOferecidosDoGrupo, validarAtivo, type CamposAtivo, type ErrosAtivo } from "./lib/validarAtivo";
 
 export interface AvisoGuardado {
   nome: string;
@@ -379,7 +379,7 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, opcoesPatrimonio, aCarre
                 {g !== "servico" && (
                   <CampoSelect
                     id="ativo-tipo" label={t("ativos.campo.tipo")} valor={campos.tipo} onChange={mudarTipo} obrigatorio
-                    vazioLabel={t("ativos.campo.tipoEscolher")} opcoes={tiposDoGrupo(g).map((x) => ({ value: x, label: t(`ativos.tipo.${g}.${x}`) }))} erro={erro("tipo")}
+                    vazioLabel={t("ativos.campo.tipoEscolher")} opcoes={tiposOferecidosDoGrupo(g, ativo?.tipo ?? null).map((x) => ({ value: x, label: t(`ativos.tipo.${g}.${x}`) }))} erro={erro("tipo")}
                   />
                 )}
                 {/* A ligação ao armazém logo por baixo do tipo, para se ver que existe (antes ficava no fim, depois do valor e da vida útil). */}

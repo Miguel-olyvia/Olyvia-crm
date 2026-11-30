@@ -90,6 +90,13 @@ export const dataValida = (d: string): boolean => dataReal(d) && d >= LIMITES_AT
 export const tiposDoGrupo = (grupo: GrupoAtivo): readonly string[] =>
   grupo === "pessoa" ? TIPOS_ATIVO_PESSOA : grupo === "estrutura" ? TIPOS_ATIVO_ESTRUTURA : [];
 
+/**
+ * Os tipos que o formulário OFERECE (P7): a viatura vive na Frota (com o contrato, o código, o cartão, a Via Verde e o GPS numa tabela ao lado), por isso já não se regista como ativo.
+ * `tiposDoGrupo` continua a aceitá-la (a validação não mudou); um ativo que já fosse uma viatura mantém esse tipo na lista, para continuar a poder editar-se.
+ */
+export const tiposOferecidosDoGrupo = (grupo: GrupoAtivo, tipoAtual: string | null = null): readonly string[] =>
+  tiposDoGrupo(grupo).filter((t) => t !== "viatura" || t === tipoAtual);
+
 /** O ativo é alugado: o que o formulário escolheu, salvo no grupo Serviço (nunca se aluga). */
 export const eAlugado = (c: Pick<CamposAtivo, "forma" | "grupo">): boolean => c.forma === "alugado" && c.grupo !== "servico";
 

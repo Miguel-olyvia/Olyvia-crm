@@ -36,7 +36,9 @@ import { PERMISSAO_CONFIGURAR_CAMPOS, SeparadorCampos, VALOR_SEPARADOR_CAMPOS } 
 import { SeparadorLicencas, VALOR_SEPARADOR_LICENCAS } from "@/components/ativos/SeparadorLicencas";
 import { PERMISSAO_EDITAR_LINHAS, PERMISSAO_VER_LINHAS, SeparadorLinhas, VALOR_SEPARADOR_LINHAS } from "@/components/ativos/SeparadorLinhas";
 import { SeparadorSaidas, VALOR_SEPARADOR_SAIDAS } from "@/components/ativos/SeparadorSaidas";
+import { PERMISSAO_VER_VIATURAS, SeparadorViaturas, VALOR_SEPARADOR_VIATURAS } from "@/components/ativos/SeparadorViaturas";
 import { TotaisGrupo } from "@/components/ativos/TotaisGrupo";
+import { ViaturasPainel } from "@/components/ativos/ViaturasPainel";
 import { custoParadoDosAtivos } from "@/components/ativos/lib/amortizacaoAtivo";
 import { ICONE_GRUPO, TOM_GRUPO } from "@/components/ativos/lib/ativosUi";
 import { useAgora } from "@/components/ativos/lib/useAgora";
@@ -149,6 +151,8 @@ export default function Ativos() {
   const podeVer = hasPermission(PERMISSAO_VER_ATIVOS);
   const podeVerLicencas = hasPermission(PERMISSAO_VER_LICENCAS);
   const podeVerLinhas = hasPermission(PERMISSAO_VER_LINHAS);
+  // P7: o separador «Viaturas» (contrato, código e empresa utilizadora; a viatura continua na Frota) só aparece a quem tem fleet.view, e só dentro do ecrã dos ativos.
+  const podeVerViaturas = hasPermission(PERMISSAO_VER_VIATURAS);
   const podeEditar = hasPermission(PERMISSAO_EDITAR_ATIVOS);
   // P3b: o separador «Campos» (configurar os campos por tipo) só aparece a quem tem `ativos.campos.config`; a base recusa a quem não a tem.
   const podeConfigurarCampos = hasPermission(PERMISSAO_CONFIGURAR_CAMPOS);
@@ -164,6 +168,8 @@ export default function Ativos() {
   const [emLinhas, setEmLinhas] = useState(() => params.get("aba") === VALOR_SEPARADOR_LINHAS);
   // «Campos» também não é um grupo de ativos (`?aba=campos`).
   const [emCampos, setEmCampos] = useState(() => params.get("aba") === VALOR_SEPARADOR_CAMPOS);
+  // «Viaturas» (P7) também não (`?aba=viaturas`).
+  const [emViaturas, setEmViaturas] = useState(() => params.get("aba") === VALOR_SEPARADOR_VIATURAS);
   const [texto, setTexto] = useState("");
   const [estado, setEstado] = useState<FiltroEstado>("ativos");
   const [uso, setUso] = useState<FiltroUso>("todos");
@@ -181,12 +187,13 @@ export default function Ativos() {
   const chaveDaRota = useLocation().key;
   useEffect(() => {
     if (abaPedida === null) return;
-    const dosSeparadores = [VALOR_SEPARADOR_SAIDAS, VALOR_SEPARADOR_LICENCAS, VALOR_SEPARADOR_LINHAS, VALOR_SEPARADOR_CAMPOS];
+    const dosSeparadores = [VALOR_SEPARADOR_SAIDAS, VALOR_SEPARADOR_LICENCAS, VALOR_SEPARADOR_LINHAS, VALOR_SEPARADOR_CAMPOS, VALOR_SEPARADOR_VIATURAS];
     if (!dosSeparadores.includes(abaPedida)) return;
     setEmSaidas(abaPedida === VALOR_SEPARADOR_SAIDAS);
     setEmLicencas(abaPedida === VALOR_SEPARADOR_LICENCAS);
     setEmLinhas(abaPedida === VALOR_SEPARADOR_LINHAS);
     setEmCampos(abaPedida === VALOR_SEPARADOR_CAMPOS);
+    setEmViaturas(abaPedida === VALOR_SEPARADOR_VIATURAS);
     setDetalheId(null);
     setAviso(null);
     setErroAcao(null);
@@ -241,16 +248,18 @@ export default function Ativos() {
   const painelLicencas = podeVerLicencas && emLicencas;
   const painelLinhas = podeVerLinhas && emLinhas && !painelLicencas;
   const painelCampos = podeConfigurarCampos && emCampos && !painelLicencas && !painelLinhas;
-  // Os separadores que não são grupos de ativos (Saídas, Licenças, Linhas e Campos) somam-se aos três grupos: a grelha tem uma coluna por separador (classes por extenso, para o Tailwind as ver).
-  const nSeparadores = 4 + (podeVerLicencas ? 1 : 0) + (podeVerLinhas ? 1 : 0) + (podeConfigurarCampos ? 1 : 0);
-  const colunasDosSeparadores = nSeparadores >= 7 ? "sm:grid-cols-7" : nSeparadores === 6 ? "sm:grid-cols-6" : nSeparadores === 5 ? "sm:grid-cols-5" : "sm:grid-cols-4";
+  const painelViaturas = podeVerViaturas && emViaturas && !painelLicencas && !painelLinhas && !painelCampos;
+  // Os separadores que não são grupos de ativos (Saídas, Licenças, Linhas, Viaturas e Campos) somam-se aos três grupos: a grelha tem uma coluna por separador (classes por extenso, para o Tailwind as ver).
+  const nSeparadores = 4 + (podeVerLicencas ? 1 : 0) + (podeVerLinhas ? 1 : 0) + (podeVerViaturas ? 1 : 0) + (podeConfigurarCampos ? 1 : 0);
+  const colunasDosSeparadores = nSeparadores >= 8 ? "sm:grid-cols-8" : nSeparadores === 7 ? "sm:grid-cols-7" : nSeparadores === 6 ? "sm:grid-cols-6" : nSeparadores === 5 ? "sm:grid-cols-5" : "sm:grid-cols-4";
   const detalhe = detalheId && dados ? procurarEm(dados, detalheId) : null;
   const mudarGrupo = (g: string) => {
     setEmSaidas(g === VALOR_SEPARADOR_SAIDAS);
     setEmLicencas(g === VALOR_SEPARADOR_LICENCAS);
     setEmLinhas(g === VALOR_SEPARADOR_LINHAS);
     setEmCampos(g === VALOR_SEPARADOR_CAMPOS);
-    if (g !== VALOR_SEPARADOR_SAIDAS && g !== VALOR_SEPARADOR_LICENCAS && g !== VALOR_SEPARADOR_LINHAS && g !== VALOR_SEPARADOR_CAMPOS) setGrupo(g as GrupoAtivo);
+    setEmViaturas(g === VALOR_SEPARADOR_VIATURAS);
+    if (g !== VALOR_SEPARADOR_SAIDAS && g !== VALOR_SEPARADOR_LICENCAS && g !== VALOR_SEPARADOR_LINHAS && g !== VALOR_SEPARADOR_CAMPOS && g !== VALOR_SEPARADOR_VIATURAS) setGrupo(g as GrupoAtivo);
     setAviso(null);
     setErroAcao(null);
   };
@@ -512,14 +521,14 @@ export default function Ativos() {
 
       {leitura.estado === "ok" && dados && !naoPodeVer && (
         <>
-          {!emSaidas && !painelLicencas && !painelLinhas && !painelCampos && (
+          {!emSaidas && !painelLicencas && !painelLinhas && !painelCampos && !painelViaturas && (
             <TotaisGrupo
               grupo={grupo} totais={totaisAtivos(dados[grupo], mes)} parcial={dados.truncado} soEmUso={estado !== "ativos"} podeVerCustos={podeVerCustos}
               parado={grupo === "estrutura" ? custoParadoDosAtivos(dados.pessoa, mes, hoje) : null}
               livres={grupo === "pessoa" ? livres : null}
             />
           )}
-          <Tabs value={painelLicencas ? VALOR_SEPARADOR_LICENCAS : painelLinhas ? VALOR_SEPARADOR_LINHAS : painelCampos ? VALOR_SEPARADOR_CAMPOS : emSaidas ? VALOR_SEPARADOR_SAIDAS : grupo} onValueChange={mudarGrupo} className="space-y-4" aria-busy={leitura.aAtualizar}>
+          <Tabs value={painelLicencas ? VALOR_SEPARADOR_LICENCAS : painelLinhas ? VALOR_SEPARADOR_LINHAS : painelCampos ? VALOR_SEPARADOR_CAMPOS : painelViaturas ? VALOR_SEPARADOR_VIATURAS : emSaidas ? VALOR_SEPARADOR_SAIDAS : grupo} onValueChange={mudarGrupo} className="space-y-4" aria-busy={leitura.aAtualizar}>
             <TabsList aria-label={t("ativos.separadores")} className={cn("grid h-auto w-full grid-cols-2 gap-1.5 rounded-2xl border bg-muted/50 p-1.5", colunasDosSeparadores)}>
               {GRUPOS_ATIVO.map((g) => {
                 const Icone = ICONE_GRUPO[g];
@@ -556,6 +565,7 @@ export default function Ativos() {
               <SeparadorSaidas />
               {podeVerLicencas && <SeparadorLicencas />}
               {podeVerLinhas && <SeparadorLinhas />}
+              {podeVerViaturas && <SeparadorViaturas />}
               {podeConfigurarCampos && <SeparadorCampos />}
             </TabsList>
             {GRUPOS_ATIVO.map((g) => (
@@ -582,6 +592,11 @@ export default function Ativos() {
             {podeVerLinhas && (
               <TabsContent value={VALOR_SEPARADOR_LINHAS} className="mt-0 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
                 <LinhasPainel organizationId={activeCompany.id} hoje={hoje} />
+              </TabsContent>
+            )}
+            {podeVerViaturas && (
+              <TabsContent value={VALOR_SEPARADOR_VIATURAS} className="mt-0 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
+                <ViaturasPainel organizationId={activeCompany.id} hoje={hoje} />
               </TabsContent>
             )}
           </Tabs>
