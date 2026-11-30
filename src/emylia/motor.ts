@@ -40,7 +40,7 @@ import { pedirPainelObra } from "./estudioObra/painelPedido";
 import { avisarTecnico, criarTarefa, criarTarefaInterna, juntarTarefa, materiaisDaTarefa, materiaisDoServico, moverTarefa, tirarTarefa, type NovaTarefa, type NovaTarefaInterna } from "./tarefasValidador";
 import { moverNaOrdem } from "./ordemPlano";
 import { registoDoPlano, resumoDiferencas, retratoTarefas, type RegistoPlano, type TarefaRetrato } from "./planoAntesDepois";
-import { ajustePorFazer, horasDaEmpresa, horasDasMicro, listaMicro, mexeNasHoras, microtarefasDe, mudarMicro, nomesFeitos, porFixar, ritmoDaTarefa, tarefaPelasMicro, type Micro, type MudancaMicro } from "./microtarefas";
+import { ajustePorFazer, horasDaEmpresa, horasDasMicro, listaMicro, mexeNasHoras, pesoDaLista, microtarefasDe, mudarMicro, nomesFeitos, porFixar, ritmoDaTarefa, tarefaPelasMicro, type Micro, type MudancaMicro } from "./microtarefas";
 import { ajusteReal, anularAjustesDaTarefa, ecDaAdenda, encomendarAjustes, porEncomendarDe, receberDeTeste } from "./encomendasAjuste";
 import { anularEcNoInventario, emitirNoInventario, idEcNegocio, pedidoDoNegocio, refNegocio, resumoEcNegocio, textoResumoEc } from "./inventario/ponteNegocios";
 import { CHAVE_CONTACTO_CONCLUIDO, CODIGO_GRAVAR_NEGOCIO, SEM_PERM, comPermissoesReais, contactoConcluido, passoDe, pelaPermissao, podeNeg, soAteAoContacto, temCodigoReal, type PermNeg } from "./permissoes";
@@ -4737,7 +4737,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
       if (!p || !t || p.estado === "concluída" || t.exec?.estado === "validada") return false;
       const L0 = listaMicro(t, S, p), ritmo = ritmoDaTarefa(t, L0);
-      const pesoDe = (L: readonly Micro[]) => `${r2(L.reduce((x, y) => x + (y.h ?? 0), 0))}|${L.reduce((x, y) => Math.max(x, y.dias ?? 0), 0)}`;
+      const pesoDe = pesoDaLista; // 30/11: conta também quem faz cada microtarefa (o tempo que demora)
       const peso0 = pesoDe(L0);
       const texto = mudarMicro(t, m, S, p);
       if (!texto) return false;

@@ -2,12 +2,14 @@
 // obra): a lista que o técnico marca no Hoje dele, com o que já marcou. O gestor junta, muda o texto, muda a ordem e tira, só nesta obra
 // (a ficha do serviço no Catálogo não muda). As contas e as mudanças estão em microtarefas.ts; gravam pelo motor (A.microtarefas).
 import { useMemo, useState, type KeyboardEvent } from "react";
-import { ArrowDown, ArrowUp, Check, Library, ListChecks, Plus, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Library, ListChecks, Plus, Search, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { nfmt, type Negocio } from "../motor";
+import { TECS, nfmt, type Negocio } from "../motor";
 import type { Ctx } from "../pecas";
-import { bibliotecaMicro, detalheMicro, diasDasMicro, microFeitas, microPorDia, microtarefasDe, procurarNaLista, ritmoMicro, type MicroDaLista, type MudancaMicro } from "../microtarefas";
+import { avancoPeloTempo, bibliotecaMicro, detalheMicro, diasDasMicro, duracaoDaMicro, horasCorridas, horasPorPessoa, microFeitas, microPorDia, microtarefasDe, pesosDasMicro, procurarNaLista, ritmoMicro, type MicroDaLista, type MudancaMicro } from "../microtarefas";
+import { grupoDe, useEquipasObra } from "../equipa/equipasObra";
+import { funcaoNaObra } from "../equipa/tecnicos";
 import { dataCurta } from "../planoObra";
 
 const ORIGEM = {
@@ -37,6 +39,18 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setAHoras(null); }
   };
   const somaH = L.reduce((a, m) => a + (m.h ?? 0), 0);
+  // 30/11 (Rúben: «em cada microtarefa o técnico que vai estar alocado; se levar 2 horas, com 2 técnicos leva só uma, e esse percentual
+  // também deve ser ajustado»): quem pode fazê-las é o grupo do técnico da tarefa (o responsável e os técnicos dele, na equipa)
+  useEquipasObra(); // a hierarquia das equipas mudou: volta a desenhar
+  const grupo = grupoDe(t.tec);
+  const nomeT = (id: string) => TECS.find((x) => x.id === id)?.n ?? "Pessoa que já não está na equipa";
+  const curto = (id: string) => nomeT(id).split(" ")[0];
+  const iniciaisT = (id: string) => nomeT(id).split(" ").map((x) => x[0]).slice(0, 2).join("").toUpperCase();
+  const [aQuem, setAQuem] = useState<number | null>(null);
+  const corridas = horasCorridas(L), comGente = L.some((m) => m.tecs?.length);
+  const pesos = pesosDasMicro(L);
+  const pctDe = (id: number) => Math.round((pesos.get(id) ?? 0) * 100);
+  const cadaUm = [...horasPorPessoa(L, t.tec)].sort((a, b) => b[1] - a[1]);
   const mudar = (m: MudancaMicro) => run(() => { A.microtarefas(d.id, ti, m); });
   const juntar = () => { if (!nova.trim()) return; mudar({ k: "juntar", n: nova }); setNova(""); };
   const gravarTexto = () => { if (aEditar) mudar({ k: "mudar", id: aEditar.id, n: aEditar.n }); setAEditar(null); };
@@ -44,7 +58,8 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
     if (e.key === "Enter") { e.preventDefault(); gravarTexto(); }
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setAEditar(null); }
   };
-  const pct = L.length ? (feitas.size / L.length) * 100 : 0;
+  // 30/11: com horas na lista, a barra anda pelo tempo (cada microtarefa pesa o que demora, já com quem a faz); sem horas, pelo número
+  const pct = L.length ? (somaH > 0 ? avancoPeloTempo(L, feitas) : feitas.size / L.length) * 100 : 0;
   // 30/11 (Rúben: «as microtarefas divididas por dias»): com mais de um dia, a lista vai por dias da tarefa
   const nDias = Math.max(1, Math.round(t.dur || 1));
   const porDia = nDias > 1 ? microPorDia(t, L) : [{ dia: 0, L: L.map((m, k) => ({ m, k })) }];
@@ -109,6 +124,17 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
                   ) : (
                     <span className={cn("min-w-0 flex-1 text-sm", on && "text-muted-foreground")}>{k + 1}. {m.n}</span>
                   )}
+                  {/* 30/11: quem faz esta microtarefa (o responsável da tarefa e os técnicos dele) */}
+                  {!editar && (mexe && !on && (grupo.length > 1 || (m.tecs?.length ?? 0) > 0) ? (
+                    <button type="button" aria-expanded={aQuem === m.id} onClick={() => setAQuem(aQuem === m.id ? null : m.id)}
+                      aria-label={`Quem faz «${m.n}»: ${m.tecs?.length ? m.tecs.map(nomeT).join(", ") : t.tec ? `${nomeT(t.tec)} (o técnico da tarefa)` : "por atribuir"}. Mudar`}
+                      title={m.tecs?.length ? m.tecs.map(nomeT).join(", ") : "Escolher quem faz"}
+                      className={cn("flex min-h-9 shrink-0 items-center gap-0.5 rounded-full px-1.5 text-xs transition-colors hover:bg-muted", aQuem === m.id && "bg-muted")}>
+                      {m.tecs?.length ? m.tecs.slice(0, 3).map((x) => <span key={x} aria-hidden="true" className="-ml-1 grid h-6 w-6 place-items-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary ring-2 ring-card first:ml-0">{iniciaisT(x)}</span>)
+                        : <UserPlus className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
+                      {(m.tecs?.length ?? 0) > 3 && <span className="pl-0.5 tabular-nums text-muted-foreground">+{m.tecs!.length - 3}</span>}
+                    </button>
+                  ) : (m.tecs?.length ?? 0) > 0 && <span className="shrink-0 text-xs text-muted-foreground" title={m.tecs!.map(nomeT).join(", ")}>{m.tecs!.map(curto).join(", ")}</span>)}
                   {aHoras?.id === m.id ? (
                     <span className="flex shrink-0 items-center gap-1 text-xs">
                       <input autoFocus inputMode="decimal" value={aHoras.v} aria-label={`Horas de «${m.n}» nesta obra`} onChange={(e) => setAHoras({ id: m.id, v: e.target.value })}
@@ -121,6 +147,9 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
                       {m.h != null ? `${nfmt(m.h)} h` : "+ h"}{m.hBase != null && <span className="ml-1 font-normal text-muted-foreground line-through">{nfmt(m.hBase)}</span>}
                     </button>
                   ) : m.h != null && !editar && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{nfmt(m.h)} h</span>}
+                  {!editar && (m.tecs?.length ?? 0) > 1 && (m.h ?? 0) > 0 && aHoras?.id !== m.id && (
+                    <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium tabular-nums text-primary" title={`${nfmt(m.h!)} h de trabalho a dividir por ${m.tecs!.length} pessoas`}>÷ {m.tecs!.length} = {nfmt(Math.round(duracaoDaMicro(m) * 100) / 100)} h</span>
+                  )}
                   {m.dias != null && !editar && <span className="shrink-0 text-xs tabular-nums text-muted-foreground" title="Espera (secagem): conta nos dias, não nas horas">{m.dias} {m.dias === 1 ? "dia" : "dias"} de espera</span>}
                   {mexe && !editar && nDias > 1 && ajustar && (
                     <select value={diaDe.get(m.id) ?? 0} aria-label={`Dia de «${m.n}»`} title={m.dia != null ? "Dia escolhido à mão" : "Dia pelas horas"}
@@ -137,6 +166,33 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
                     </span>
                   )}
                 </div>
+                {mexe && !editar && aQuem === m.id && (() => {
+                  const escolhidos = m.tecs ?? [], opcoes = [...grupo, ...escolhidos.filter((x) => !grupo.includes(x))];
+                  const n = Math.max(1, escolhidos.length);
+                  return (
+                    <div role="group" aria-label={`Quem faz «${m.n}»`} className="mb-1 ml-7 space-y-1.5 rounded-lg border border-border bg-card p-2">
+                      <ul className="flex flex-wrap gap-1.5">
+                        {opcoes.map((x) => {
+                          const sim = escolhidos.includes(x), tx = TECS.find((y) => y.id === x);
+                          return (
+                            <li key={x}>
+                              <button type="button" aria-pressed={sim} onClick={() => mudar({ k: "tecs", id: m.id, tecs: sim ? escolhidos.filter((y) => y !== x) : [...escolhidos, x] })}
+                                className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors", sim ? "border-primary bg-primary/10 font-medium text-primary" : "border-border hover:border-primary/50")}>
+                                {sim && <Check className="h-3.5 w-3.5" aria-hidden="true" />}{nomeT(x)}
+                                <span className={cn("font-normal", sim ? "opacity-80" : "text-muted-foreground")}>{x === t.tec ? "· responsável" : funcaoNaObra(tx) ? `· ${funcaoNaObra(tx)}` : ""}</span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      <p className="text-xs text-muted-foreground">
+                        {!escolhidos.length ? `Sem ninguém escolhido, faz ${t.tec ? curto(t.tec) : "quem ficar com a tarefa"}.`
+                          : (m.h ?? 0) > 0 ? <>Demora <b className="font-medium tabular-nums text-foreground">{nfmt(Math.round(duracaoDaMicro(m) * 100) / 100)} h</b>{n > 1 ? ` (${nfmt(m.h!)} h de trabalho ÷ ${n} pessoas; ${nfmt(Math.round((m.h! / n) * 100) / 100)} h cada)` : ""} · {pctDe(m.id)} % do tempo da tarefa.</>
+                            : "Sem horas: junte as horas para a duração se dividir por quem a faz."}
+                      </p>
+                    </div>
+                  );
+                })()}
                 {/* 27/11 (Rúben: «ao editar as tasks também devemos poder editar os pontos»): quem planeia muda, tira e junta pontos */}
                 {mexe && !editar && <PontosEditaveis key={`${m.id}-${D.det.join("|")}`} nome={m.n} det={D.det} gravar={(det) => mudar({ k: "pontos", id: m.id, det })} />}
                 {/* 25/11: a checklist da tarefa no Infraspeak e quem a faz */}
@@ -164,8 +220,14 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
       {somaH > 0 && (
         <p className="text-xs text-muted-foreground">
           Somam <b className="font-medium tabular-nums text-foreground">{nfmt(Math.round(somaH * 100) / 100)} h</b>; a tarefa tem <span className="tabular-nums">{nfmt(t.h)} h em {t.dur} {t.dur === 1 ? "dia" : "dias"}</span>.
-          {mexe && " Mudar as horas, juntar ou tirar uma microtarefa acerta as horas e os dias da tarefa (só nesta obra); as seguintes andam com ela."}
+          {comGente && Math.abs(corridas - somaH) > 0.005 && <> Com as pessoas alocadas demoram <b className="font-medium tabular-nums text-foreground">{nfmt(corridas)} h</b>.</>}
+          {mexe && " Mudar as horas, quem faz, juntar ou tirar uma microtarefa acerta as horas e os dias da tarefa (só nesta obra); as seguintes andam com ela."}
         </p>
+      )}
+      {comGente && somaH > 0 && cadaUm.length > 0 && (
+        <ul className="flex flex-wrap gap-1.5" aria-label="Horas de cada pessoa nesta tarefa">
+          {cadaUm.map(([x, h]) => <li key={x} className="rounded-full bg-muted px-2.5 py-1 text-xs">{curto(x)} · <span className="font-medium tabular-nums">{nfmt(h)} h</span><span className="tabular-nums text-muted-foreground"> · {Math.round((h / somaH) * 100)} %</span></li>)}
+        </ul>
       )}
       <p className="text-xs text-muted-foreground">{ORIGEM[origem]} O técnico marca-as no Hoje dele.</p>
     </section>
