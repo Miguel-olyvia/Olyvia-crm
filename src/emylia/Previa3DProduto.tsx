@@ -198,7 +198,7 @@ function Corpo({ nome, sub, no, arvore, medida, cor, textura, modelo3d, medidaRe
           className="h-full outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40">
           <Suspense fallback={<div className="grid h-full place-items-center"><Estado texto="A carregar o 3D…" /></div>}>
             <Visualizador3D espaco={cena.espaco} modelos={cena.modelos} vista="3d" teto={false} etiquetas={false} descricao={descricao}
-              selecionada={null} onSelecionar={SEM_ESCOLHA} camara={cena.camara} rolarPagina zoomRoda={foco && dentro} comandos={comandos} revestimento={revestimento}
+              selecionada={null} onSelecionar={SEM_ESCOLHA} camara={cena.camara} rolarPagina zoomRoda={foco && dentro} comandos={comandos} revestimento={revestimento} iluminacao="fiel"
               cotas={cotas && !superficie} zonaRealcada={zonasDaRegra ?? zonaApontada ?? zonaSobRato ?? zonaFixa}
               aoClicarZona={escolherNo3d && !superficie ? escolherZona3d : undefined} aoPassarZona={escolherNo3d && !superficie ? setZonaSobRato : undefined} zonasEscolheveis={zonasEscolheveis} />
           </Suspense>

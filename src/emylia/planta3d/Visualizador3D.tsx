@@ -30,6 +30,7 @@ import { criarPortaDoHover, foiClique, zonaDaPrimeiraIntersecao, type ObjetoDoCa
 import { aplicarAparenciaDasZonas, aplicarRealceDasZonas, criarMateriaisDeZona, type RealceDeZonas } from "./zonasMateriais";
 import { useTexturasPorUrl } from "./useTexturasPorUrl";
 import { criarAmbienteMetal, type AmbienteMetal } from "./ambienteMetal";
+import { precisaAmbienteDeMetal, resolverIluminacao, type Iluminacao } from "./iluminacaoFiel";
 
 export type Vista3D = "cima" | "3d" | "pessoa";
 export interface Visualizador3DProps {
@@ -69,6 +70,8 @@ export interface Visualizador3DProps {
   aoClicarZona?: (z: ZonaGlb | null) => void;
   aoPassarZona?: (z: ZonaGlb | null) => void;
   zonasEscolheveis?: ReadonlySet<ZonaGlb>;
+  /** 28/11: a luz. «fiel» (só a pré-visualização do produto, a ficha e a vista de família): sem tone mapping nem ambiente nos não metais, a cor desenha-se fiel ao hex (iluminacaoFiel.ts). Sem isto, «estudio»: a de sempre. */
+  iluminacao?: Iluminacao;
 }
 /** Os ganchos de escolher a zona no 3D, entregues à peça. */
 interface EscolhaDeZona { clicar?: (z: ZonaGlb | null) => void; passar?: (z: ZonaGlb | null) => void; validas?: ReadonlySet<ZonaGlb> }
@@ -1210,7 +1213,7 @@ function SombraDeContacto({ espaco }: { espaco: Espaco }) {
 }
 
 /** A luz de estúdio do HTML: céu quente e chão esverdeado, luz principal com sombras suaves e uma de enchimento fria, apontadas ao centro do espaço. */
-function LuzEstudio({ espaco }: { espaco: Espaco }) {
+function LuzEstudio({ espaco, iluminacao }: { espaco: Espaco; iluminacao?: Iluminacao }) {
   const { cx, cz, r } = useMemo(() => {
     const xs = espaco.paredes.map((p) => p.a.x), ys = espaco.paredes.map((p) => p.a.y);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
@@ -1220,21 +1223,35 @@ function LuzEstudio({ espaco }: { espaco: Espaco }) {
   const alvo = useMemo(() => new THREE.Object3D(), []);
   useEffect(() => { alvo.position.set(cx, 0.6, cz); alvo.updateMatrixWorld(); if (key.current) key.current.target = alvo; }, [alvo, cx, cz]);
   // as direcções do HTML (250, 750, 430) e (−340, 240, −320), à escala do espaço
-  const k = (r * 2.2) / 900;
+  const k = (r * 2.2) / 900, luz = resolverIluminacao(iluminacao);
   return (
     <>
       {/* o HTML usa 1,25 num estúdio aberto; dentro de uma divisão as paredes já devolvem luz, por isso menos */}
-      <hemisphereLight args={["#fffcf3", "#878e84", 0.95]} />
-      <directionalLight ref={key} position={[cx + 250 * k, 750 * k, cz + 430 * k]} intensity={2.8} color="#fffcf2" castShadow
+      <hemisphereLight args={[luz.hemisferio.ceu, luz.hemisferio.chao, luz.hemisferio.intensidade]} />
+      <directionalLight ref={key} position={[cx + 250 * k, 750 * k, cz + 430 * k]} intensity={luz.key.intensidade} color={luz.key.cor} castShadow
         shadow-mapSize={[2048, 2048]} shadow-camera-left={-r} shadow-camera-right={r} shadow-camera-top={r} shadow-camera-bottom={-r} shadow-camera-near={0.1} shadow-camera-far={r * 8} shadow-bias={-0.0001} shadow-normalBias={0.003} />
-      <directionalLight position={[cx - 340 * k, 240 * k, cz - 320 * k]} intensity={0.8} color="#d8e5e1" />
+      {luz.fill && <directionalLight position={[cx - 340 * k, 240 * k, cz - 320 * k]} intensity={luz.fill.intensidade} color={luz.fill.cor} />}
     </>
   );
 }
 
 /** O ambiente de estúdio do HTML: caixas de luz cozidas num mapa de reflexos (sem descarregar nada). É isto que dá o aspecto metálico; sem ele o metal fica baço. */
-function EstudioAmbiente() {
+function EstudioAmbiente({ iluminacao }: { iluminacao?: Iluminacao }) {
   const gl = useThree((s) => s.gl), scene = useThree((s) => s.scene), invalidate = useThree((s) => s.invalidate);
+  // 28/11 («fiel»): a cena não leva ambiente (clarearia as cores); só os metais o levam, como mapa próprio (precisaAmbienteDeMetal). «estudio»: o ambiente da cena, como sempre.
+  const amb = resolverIluminacao(iluminacao).ambiente, soMetais = useRef<THREE.Texture | null>(null);
+  useFrame(() => {
+    const tex = soMetais.current;
+    if (!tex) return;
+    scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+      if (!m) return;
+      for (const mat of Array.isArray(m) ? m : [m]) {
+        const s = mat as THREE.MeshStandardMaterial;
+        if (s.isMeshStandardMaterial && precisaAmbienteDeMetal(s)) { s.envMap = tex; s.envMapIntensity = amb.intensidade; s.needsUpdate = true; }
+      }
+    });
+  });
   useEffect(() => {
     const estudio = new THREE.Scene(); estudio.background = new THREE.Color("#aaa9a5");
     const caixa = (w: number, h: number, x: number, y: number, z: number, cor: string, k: number) => {
@@ -1244,11 +1261,12 @@ function EstudioAmbiente() {
     caixa(340, 1000, 480, 310, 330, "#ffffff", 3.5); caixa(180, 1000, -510, 360, 230, "#fffdf3", 2.3); caixa(320, 550, 0, 740, -150, "#ffffff", 3); caixa(100, 900, -140, 290, -500, "#434643", 0.45);
     caixa(300, 800, 450, 240, -460, "#353a37", 0.42); caixa(1200, 400, 0, -260, 0, "#d8d6ce", 0.9); caixa(100, 900, 150, 350, 540, "#ffffff", 1.5);
     const pmrem = new THREE.PMREMGenerator(gl), alvo = pmrem.fromScene(estudio, 0.02, 0.0001, 3);
-    scene.environment = alvo.texture; scene.environmentIntensity = 1.05; invalidate();
+    if (amb.paraTodos) { scene.environment = alvo.texture; scene.environmentIntensity = amb.intensidade; } else soMetais.current = alvo.texture;
+    invalidate();
     estudio.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
     pmrem.dispose();
-    return () => { scene.environment = null; alvo.dispose(); };
-  }, [gl, scene, invalidate]);
+    return () => { scene.environment = null; soMetais.current = null; alvo.dispose(); };
+  }, [gl, scene, invalidate, amb]);
   return null;
 }
 
@@ -1263,6 +1281,8 @@ function ToqueRolaPagina() {
 interface ControlosOrbita { object: THREE.Camera; target: THREE.Vector3; minDistance: number; maxDistance: number; update: () => void; saveState: () => void; reset: () => void }
 /** O passo de cada toque em «Aproximar» e «Afastar»: a distância ao alvo passa a 80 % ou a 125 %. */
 const PASSO_ZOOM = 0.8;
+/** O tone mapping de cada iluminação (iluminacaoFiel.ts não importa o three). */
+const TONE_MAPPING = { aces: THREE.ACESFilmicToneMapping, nenhum: THREE.NoToneMapping } as const;
 
 /** Os comandos do zoom, fora do canvas: aproximar e afastar mexem na distância ao alvo (dentro dos limites do OrbitControls), repor volta à vista de partida. */
 function ComandosDaVista({ comandos }: { comandos: MutableRefObject<ComandosVista | null> }) {
@@ -1284,7 +1304,8 @@ function ComandosDaVista({ comandos }: { comandos: MutableRefObject<ComandosVist
   return null;
 }
 
-export default function Visualizador3D({ espaco, modelos, vista, teto, etiquetas, descricao, selecionada, onSelecionar, camara, mover, porFazer, rolarPagina = false, zoomRoda = false, comandos, revestimento, cotas = false, zonaRealcada = null, aoClicarZona, aoPassarZona, zonasEscolheveis }: Visualizador3DProps) {
+export default function Visualizador3D({ espaco, modelos, vista, teto, etiquetas, descricao, selecionada, onSelecionar, camara, mover, porFazer, rolarPagina = false, zoomRoda = false, comandos, revestimento, cotas = false, zonaRealcada = null, aoClicarZona, aoPassarZona, zonasEscolheveis, iluminacao }: Visualizador3DProps) {
+  const luz = resolverIluminacao(iluminacao);
   const [arrasto, setArrasto] = useState<Arrasto | null>(null);
   const alvo = useRef<AlvoArrasto>({ grupo: null, camera: null, controls: null });
   const escolhaDeZona = useMemo<EscolhaDeZona | undefined>(() => (aoClicarZona || aoPassarZona ? { clicar: aoClicarZona, passar: aoPassarZona, validas: zonasEscolheveis } : undefined), [aoClicarZona, aoPassarZona, zonasEscolheveis]);
@@ -1303,10 +1324,10 @@ export default function Visualizador3D({ espaco, modelos, vista, teto, etiquetas
     <div ref={raiz} role="img" aria-label={descricao} className={rolarPagina ? "h-full w-full touch-pan-y" : "h-full w-full touch-none"} onPointerDownCapture={(e) => { if (mover) travarCamaraSeNaPeca(e, alvo.current); }}
       onPointerUpCapture={() => { if (!arrasto && alvo.current.controls) alvo.current.controls.enabled = true; }}>
       {/* como o HTML: ACES com exposição 1,08, sombras suaves (PCF), ambiente de estúdio e fundo claro neutro */}
-      <Canvas frameloop="demand" dpr={[1, 1.5]} shadows="soft" gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 1.08, preserveDrawingBuffer: true }} onPointerMissed={() => { onSelecionar(null); aoClicarZona?.(null); }}>
+      <Canvas key={iluminacao ?? "estudio"} frameloop="demand" dpr={[1, 1.5]} shadows="soft" gl={{ antialias: true, toneMapping: TONE_MAPPING[luz.toneMapping], toneMappingExposure: luz.exposicao, preserveDrawingBuffer: true }} onPointerMissed={() => { onSelecionar(null); aoClicarZona?.(null); }}>
         <color attach="background" args={["#ecebe7"]} />
-        <EstudioAmbiente />
-        <LuzEstudio espaco={espaco} />
+        <EstudioAmbiente iluminacao={iluminacao} />
+        <LuzEstudio espaco={espaco} iluminacao={iluminacao} />
         <Camaras vista={vista} espaco={espaco} camara={vista === "3d" ? camara : null} contido={rolarPagina} />
         {rolarPagina && <ToqueRolaPagina />}
         {comandos && <ComandosDaVista comandos={comandos} />}
