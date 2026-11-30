@@ -121,7 +121,7 @@ export function fraseDepreciacao(a: Ativo, mes: MesIso): FraseDepreciacao {
   const atual = valorAtual(a, mes);
   if (vida === null || atual === null) return { chave: motivoSemValor(a) ?? "semVida" };
   if (a.desativadoEm) return { chave: "desativada", fim: mesPt(mesDaData(a.desativadoEm)), valor: atual };
-  if (a.valorCompra === null || a.dataCompra === null) return { chave: "semVida" };
+  if (a.valorCompra === null || a.valorResidual === null || a.dataCompra === null) return { chave: "semVida" };
   if (a.valorCompra - a.valorResidual <= 0) return { chave: "semPerda" };
   const inicio = mesDaData(a.dataCompra);
   if (indiceDoMes(mes) < indiceDoMes(inicio)) return { chave: "aindaNaoComeca", inicio: mesPt(inicio) };

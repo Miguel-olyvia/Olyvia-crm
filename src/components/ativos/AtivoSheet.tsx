@@ -55,7 +55,7 @@ const VIDA_POR_OMISSAO: Record<GrupoAtivo, string> = { servico: "", estrutura: "
 const AVANCADOS: ReadonlyArray<keyof ErrosAtivo> = ["codigo", "numSerie", "residual", "manutencao", "centroCusto", "localizacao", "notas"];
 
 /** Um valor em euros como se escreve no campo: «1234,50» (com vírgula e dois decimais), «1200» se for inteiro, vazio se for 0. */
-const euroTexto = (n: number): string => (n === 0 ? "" : numeroTexto(n));
+const euroTexto = (n: number | null): string => (n === null || n === 0 ? "" : numeroTexto(n));
 
 /** A origem da vida de um ativo que já existe: a que ficou guardada, ou «à mão» (um serviço sem vida própria usa o modelo). */
 const origemDaVida = (a: Ativo): OrigemVida => a.vidaOrigem ?? "manual";

@@ -18,15 +18,20 @@ import { AtivoDetalhe } from "@/components/ativos/AtivoDetalhe";
 import { AtivoSheet, type AvisoGuardado } from "@/components/ativos/AtivoSheet";
 import { AvisoAtivo } from "@/components/ativos/AvisoAtivo";
 import { DesativarAtivoDialog } from "@/components/ativos/DesativarAtivoDialog";
+import { FaixaMaquinasAtrasadas } from "@/components/ativos/FaixaMaquinasAtrasadas";
 import { FaixaPorDevolver } from "@/components/ativos/FaixaPorDevolver";
 import { GrupoPessoas } from "@/components/ativos/GrupoPessoas";
 import { ListaAtivos } from "@/components/ativos/ListaAtivos";
 import { ReativarAtivoDialog } from "@/components/ativos/ReativarAtivoDialog";
+import { RegressoMaquinaDialogo } from "@/components/ativos/RegressoMaquinaDialogo";
+import { RequisitarMaquinaDialogo } from "@/components/ativos/RequisitarMaquinaDialogo";
 import { SaidasPorDevolver } from "@/components/ativos/SaidasPorDevolver";
 import { SeparadorSaidas, VALOR_SEPARADOR_SAIDAS } from "@/components/ativos/SeparadorSaidas";
 import { TotaisGrupo } from "@/components/ativos/TotaisGrupo";
 import { custoParadoDosAtivos } from "@/components/ativos/lib/amortizacaoAtivo";
 import { ICONE_GRUPO, TOM_GRUPO } from "@/components/ativos/lib/ativosUi";
+import { useAgora } from "@/components/ativos/lib/useAgora";
+import type { Requisicao } from "@/components/ativos/lib/requisicao";
 import { doEstado, filtrarAtivos, FILTROS_ESTADO, type FiltroEstado } from "@/components/ativos/lib/filtrarAtivos";
 import { estadoDoAtivo, totaisAtivos } from "@/components/ativos/lib/resumoAtivo";
 import { GRUPOS_ATIVO, type Ativo, type AtivosLidos, type GrupoAtivo } from "@/components/ativos/lib/tipos";
@@ -47,6 +52,8 @@ import { cn } from "@/lib/utils";
 
 export const PERMISSAO_VER_ATIVOS = "ativos.view";
 export const PERMISSAO_EDITAR_ATIVOS = "ativos.edit";
+// Ver os valores (compra, residual, manutenção, rendas) é ativos.custos.view, mas quem decide é a base: a lista traz `pode_ver_custos`
+// (`dados.podeVerCustos`) e a página não lê a permissão no cliente.
 // O valor em produtos de um armazém ligado: a base exige as duas (inventory.view e products.view_cost).
 const PERMISSAO_VER_STOCK = "inventory.view";
 const PERMISSAO_VER_CUSTO_STOCK = "products.view_cost";
@@ -123,6 +130,10 @@ export default function Ativos() {
   const [detalheId, setDetalheId] = useState<string | null>(null);
   const [aDesativar, setADesativar] = useState<Ativo | null>(null);
   const [aReativar, setAReativar] = useState<Ativo | null>(null);
+  // Máquinas de serviço: a que se vai requisitar (com o último horímetro conhecido) e a requisição a que se vai registar o regresso.
+  const [aRequisitar, setARequisitar] = useState<{ id: string; ultimoHorimetro: number | null } | null>(null);
+  const [aDevolver, setADevolver] = useState<Requisicao | null>(null);
+  const agoraMs = useAgora();
   // Quem abriu a folha ou o diálogo (o ativo da lista, ou o botão «Registar ativo»): ao fechar, o foco volta lá.
   const origem = useRef<HTMLElement | null>(null);
   useAtalhoPesquisa();
@@ -133,6 +144,8 @@ export default function Ativos() {
   const hoje = hojeLocal();
   const mes = hoje.slice(0, 7);
   const rhOculto = dados?.rhOculto ?? true;
+  // Sem `ativos.custos.view` a base não devolve os valores: nada de totais nem de valores, e registar e editar (que os escrevem) ficam desligados.
+  const podeVerCustos = dados?.podeVerCustos ?? true;
 
   const contagens = useMemo(
     () => Object.fromEntries(GRUPOS_ATIVO.map((g) => [g, dados ? doEstado(dados[g], estado).length : 0])) as Record<GrupoAtivo, number>,
@@ -169,6 +182,8 @@ export default function Ativos() {
   const desativar = (a: Ativo) => { setDetalheId(null); setADesativar(a); };
   // Reativar apaga a data de desativação e muda o passado: pede confirmação, com o aviso, antes de chamar a base.
   const reativar = (a: Ativo) => { setDetalheId(null); setAReativar(a); };
+  const requisitar = (a: Ativo, ultimoHorimetro: number | null) => { setDetalheId(null); setARequisitar({ id: a.id, ultimoHorimetro }); };
+  const registarRegresso = (r: Requisicao) => { setDetalheId(null); setADevolver(r); };
 
   const estadoVazio = (g: GrupoAtivo): JSX.Element => {
     const Icone = ICONE_GRUPO[g];
@@ -183,13 +198,13 @@ export default function Ativos() {
           <p className="text-base font-semibold">{t(`ativos.vazio.titulo.${g}`)}</p>
           <p className="text-sm text-muted-foreground">{t(`ativos.vazio.corpo.${g}`)}</p>
         </div>
-        {podeEditar
+        {podeEditar && podeVerCustos
           ? (
             <Button type="button" onClick={(e) => registarAtivo(g, e.currentTarget)} className={BOTAO_PRINCIPAL}>
               <Plus className="h-4 w-4" aria-hidden="true" />{t("ativos.novo")}
             </Button>
           )
-          : <p className="text-sm text-muted-foreground">{t("ativos.vazio.ajudaSoVer")}</p>}
+          : <p className="text-sm text-muted-foreground">{t(podeEditar ? "ativos.custos.semPermissaoEditar" : "ativos.vazio.ajudaSoVer")}</p>}
       </div>
     );
   };
@@ -204,7 +219,7 @@ export default function Ativos() {
           <p className="text-sm text-muted-foreground">{t("ativos.vazio.pesquisa")}</p>
         </div>
       )
-      : <ListaAtivos grupo={g} ativos={filtrado} mes={mes} rhOculto={rhOculto} aoAbrir={(a, el) => { lembrar(el); setDetalheId(a.id); }} />;
+      : <ListaAtivos grupo={g} ativos={filtrado} mes={mes} rhOculto={rhOculto} aoAbrir={(a, el) => { lembrar(el); setDetalheId(a.id); }} agoraMs={agoraMs} podeVerCustos={podeVerCustos} />;
   };
 
   const resumo = (dadosDoGrupo: readonly Ativo[]): string =>
@@ -276,9 +291,15 @@ export default function Ativos() {
           <p className="max-w-3xl text-sm text-muted-foreground sm:text-base">{t("ativos.sub")}</p>
         </div>
         {podeEditar && leitura.estado === "ok" && (
-          <Button type="button" onClick={(e) => registarAtivo(grupo, e.currentTarget)} className={cn(BOTAO_PRINCIPAL, "w-full sm:w-auto")}>
+          <Button
+            type="button" onClick={(e) => registarAtivo(grupo, e.currentTarget)} disabled={!podeVerCustos}
+            aria-describedby={podeVerCustos ? undefined : "ativos-novo-motivo"} className={cn(BOTAO_PRINCIPAL, "w-full sm:w-auto")}
+          >
             <Plus className="h-4 w-4" aria-hidden="true" />{t("ativos.novo")}
           </Button>
+        )}
+        {podeEditar && leitura.estado === "ok" && !podeVerCustos && (
+          <p id="ativos-novo-motivo" className="w-full text-sm text-muted-foreground">{t("ativos.custos.semPermissaoEditar")}</p>
         )}
       </div>
 
@@ -287,6 +308,10 @@ export default function Ativos() {
         organizationId={activeCompany.id} enabled={podeVer && !permissoesACarregar}
         aoVer={leitura.estado === "ok" && dados && !naoPodeVer ? () => mudarGrupo(VALOR_SEPARADOR_SAIDAS) : undefined}
       />
+
+      {leitura.estado === "ok" && dados && !naoPodeVer && (
+        <FaixaMaquinasAtrasadas maquinas={dados.servico} agoraMs={agoraMs} aoAbrir={(a, el) => { lembrar(el); setDetalheId(a.id); }} />
+      )}
 
       {leitura.estado === "a_carregar" && !naoPodeVer && (
         <div className="space-y-5">
@@ -327,7 +352,7 @@ export default function Ativos() {
         <>
           {!emSaidas && (
             <TotaisGrupo
-              grupo={grupo} totais={totaisAtivos(dados[grupo], mes)} parcial={dados.truncado} soEmUso={estado !== "ativos"}
+              grupo={grupo} totais={totaisAtivos(dados[grupo], mes)} parcial={dados.truncado} soEmUso={estado !== "ativos"} podeVerCustos={podeVerCustos}
               parado={grupo === "estrutura" ? custoParadoDosAtivos(dados.pessoa, mes, hoje) : null}
               livres={grupo === "pessoa" ? livres : null}
             />
@@ -381,13 +406,23 @@ export default function Ativos() {
       )}
 
       <AtivoDetalhe
-        ativo={detalhe} mes={mes} hoje={hoje} centrosCusto={dados?.centrosCusto ?? []} rhOculto={rhOculto} podeEditar={podeEditar} podeVerValorStock={podeVerValorStock}
+        ativo={detalhe} mes={mes} hoje={hoje} centrosCusto={dados?.centrosCusto ?? []} rhOculto={rhOculto} podeEditar={podeEditar} podeVerValorStock={podeVerValorStock} podeVerCustos={podeVerCustos}
         aoFechar={() => setDetalheId(null)} aoFecharFoco={devolverFoco} aoEditar={editar} aoDesativar={desativar} aoReativar={reativar}
+        agoraMs={agoraMs} aoRequisitar={requisitar} aoRegistarRegresso={registarRegresso}
       />
       <AtivoSheet aberto={painel !== null} grupo={painel?.grupo ?? grupo} ativo={painel?.ativo ?? null} aoFechar={() => setPainel(null)} aoFecharFoco={devolverFoco} aoGuardar={aoGuardar} />
       <DesativarAtivoDialog
         ativo={aDesativar} aoFechar={() => setADesativar(null)} aoFecharFoco={devolverFoco}
         aoDesativar={({ nome }) => registar(t("ativos.aviso.desativado", { nome }))}
+      />
+      <RequisitarMaquinaDialogo
+        ativo={aRequisitar && dados ? procurarEm(dados, aRequisitar.id) : null} ultimoHorimetro={aRequisitar?.ultimoHorimetro ?? null}
+        aoFechar={() => setARequisitar(null)} aoFecharFoco={devolverFoco}
+        aoRequisitado={({ nome }) => registar(t("ativos.requisicao.aviso.requisitada", { nome }))}
+      />
+      <RegressoMaquinaDialogo
+        requisicao={aDevolver} aoFechar={() => setADevolver(null)} aoFecharFoco={devolverFoco}
+        aoRegistado={({ nome }) => registar(t("ativos.regresso.aviso.registado", { nome }))}
       />
       <ReativarAtivoDialog
         ativo={aReativar} aoFechar={() => setAReativar(null)} aoFecharFoco={devolverFoco}

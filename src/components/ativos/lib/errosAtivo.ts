@@ -14,6 +14,8 @@ export const CODIGOS_ATV = [
   "ATV29", "ATV30", "ATV31", "ATV32", "ATV33",
   // Fase 1: ATV34 prefixo do código, ATV35 horizonte do «por devolver», ATV36 e ATV37 do termo de entrega ou devolução.
   "ATV34", "ATV35", "ATV36", "ATV37",
+  // Requisições de máquinas (armazém de casa, saída, regresso e checklist).
+  "ATV38", "ATV39", "ATV40", "ATV41", "ATV42", "ATV43", "ATV44", "ATV45", "ATV46", "ATV47", "ATV48", "ATV49", "ATV50", "ATV51", "ATV52", "ATV53", "ATV54",
 ] as const;
 export type CodigoAtv = (typeof CODIGOS_ATV)[number];
 
@@ -62,6 +64,19 @@ const CAMPO_DO_CODIGO: Partial<Record<CodigoAtv, CampoAtivo>> = {
 
 export const campoDoCodigo = (codigo: string | null): CampoAtivo | null => (codigo ? CAMPO_DO_CODIGO[codigo as CodigoAtv] ?? null : null);
 
+/** O campo de cada diálogo de requisição (saída, regresso e armazém de casa) a que um erro se refere (os outros mostram-se no resumo). */
+export type CampoDaRequisicao = "armazemCasa" | "pessoa" | "destino" | "datas" | "regressoEm" | "horimetro" | "checklist" | "estadoRegresso" | "notas";
+
+export const CAMPO_DA_REQUISICAO: Partial<Record<CodigoAtv, CampoDaRequisicao>> = {
+  ATV39: "armazemCasa", ATV54: "armazemCasa", ATV43: "pessoa", ATV44: "destino", ATV45: "datas", ATV46: "regressoEm", ATV47: "horimetro", ATV48: "checklist",
+  ATV49: "estadoRegresso", ATV52: "notas",
+};
+
+export const campoDaRequisicao = (erro: unknown): CampoDaRequisicao | null => {
+  const codigo = codigoAtv(erro);
+  return codigo ? CAMPO_DA_REQUISICAO[codigo] ?? null : null;
+};
+
 /** O DETAIL (texto pt-PT) que a base manda com o erro, ou `null`. */
 function detalheDoErro(erro: unknown): string | null {
   const { details } = comoErro(erro);
@@ -84,7 +99,7 @@ export function campoDoErro(erro: unknown): CampoAtivo | null {
 }
 
 /** Os códigos cujo texto próprio é genérico: a base diz porquê no DETAIL (pt-PT) e é esse que se mostra. */
-const COM_DETALHE_DA_BASE: readonly CodigoAtv[] = ["ATV03", "ATV16", "ATV18"];
+const COM_DETALHE_DA_BASE: readonly CodigoAtv[] = ["ATV03", "ATV16", "ATV18", "ATV45", "ATV46", "ATV47", "ATV51", "ATV54"];
 
 export function detalheDaBase(erro: unknown): string | null {
   const codigo = codigoAtv(erro);
@@ -117,7 +132,10 @@ export function subcodigoAtv(erro: unknown): string | null {
 /** Concorrência: o ativo mudou entretanto (não existe, já está desativado, ficou atribuído, a ligação mudou). A lista refaz-se sozinha. */
 export const refazListaAposErro = (erro: unknown): boolean => {
   const codigo = codigoAtv(erro);
-  return codigo === "ATV14" || codigo === "ATV15" || codigo === "ATV17" || codigo === "ATV18" || subcodigoAtv(erro) === "ATV26.mudou";
+  return (
+    codigo === "ATV14" || codigo === "ATV15" || codigo === "ATV17" || codigo === "ATV18" || codigo === "ATV42" || codigo === "ATV50"
+    || subcodigoAtv(erro) === "ATV26.mudou"
+  );
 };
 
 /** A chave do texto de um erro da base. */

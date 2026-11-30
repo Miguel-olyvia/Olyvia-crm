@@ -71,8 +71,11 @@ export const PERMISSOES_EM_USO: Readonly<Record<string, readonly string[]>> = {
   // Ativos (fase 1, /ativos): ativos.view abre o ecrã e lê o registo; ativos.edit cria, altera, desativa e liga a pessoas. Códigos NOVOS,
   // na categoria assets mas sem relação com a família antiga assets.* (que continua escondida, ver PERMISSOES_ESCONDIDAS.assets, e está
   // dada a papéis normais do Grupo BMLar): só os papéis globais super_admin e system_admin as recebem, na migration do registo.
+  // 30/11 (P1 do património): ativos.custos.view (ver os valores de compra, residual, manutenção e rendas) entra no editor: a lista e os
+  // totais dependem dela e a base exige-a também para registar e alterar (rpc_ativo_criar/alterar, 42501); sem ela no editor, um papel
+  // de organização com ativos.view e ativos.edit nunca a poderia receber e ficava sem registar nem editar. Depende de ativos.view.
   assets: [
-    "ativos.edit", "ativos.view",
+    "ativos.custos.view", "ativos.edit", "ativos.view",
   ],
   // Controlo de Gestão (/controlo-gestao): painel do CEO, só leitura. A migration só a dá a super_admin e system_admin.
   management_control: [
@@ -298,8 +301,12 @@ export const PERMISSOES_ESCONDIDAS: Readonly<Record<string, readonly string[]>> 
   api_keys: [
     "api_keys.copy", "api_keys.create", "api_keys.delete", "api_keys.edit", "api_keys.toggle",
   ],
+  // 30/11 (P1 do património): ativos.licencas.view/edit e ativos.linhas.view/edit existem na base (migration 20270132100000, dadas só a
+  // super_admin e system_admin) mas ainda não têm ecrã nem guarda no código (partes 4 e 5 do plano: licenças e subscrições, linhas de
+  // comunicações). Ficam escondidas até lá; quem construir esses ecrãs passa-as para PERMISSOES_EM_USO (categoria assets) e dá-lhes dependências.
   assets: [
     "assets.create", "assets.delete", "assets.edit", "assets.export", "assets.import", "assets.view",
+    "ativos.licencas.edit", "ativos.licencas.view", "ativos.linhas.edit", "ativos.linhas.view",
   ],
   business_units: [
     "business_units.create", "business_units.delete", "business_units.edit", "business_units.export", "business_units.import",
