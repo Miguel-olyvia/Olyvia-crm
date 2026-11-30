@@ -1,7 +1,7 @@
 // Os erros da base dos Ativos: os códigos novos da fase A1 (ATV19 a ATV33), os da fase 1 (ATV34 prefixo, ATV35 horizonte, ATV36 e ATV37 do
 // termo) e as várias causas do ATV26 (entrega recusada).
 import { describe, expect, it } from "vitest";
-import { chaveDoErro, codigoAtv, CODIGOS_ATV, refazListaAposErro, subcodigoAtv } from "./errosAtivo";
+import { CAMPO_DA_REQUISICAO, campoDaRequisicao, chaveDoErro, codigoAtv, CODIGOS_ATV, detalheDaBase, refazListaAposErro, subcodigoAtv } from "./errosAtivo";
 import { ativosTranslations } from "@/translations/ativos";
 
 const erro = (message: string, details: string | null = null) => ({ code: "P0001", message, details, hint: null });
@@ -66,5 +66,45 @@ describe("a lista refaz-se quando a base diz que o ativo mudou", () => {
     expect(refazListaAposErro(erro("ATV26", "O equipamento mudou entretanto. Volte a abrir a lista."))).toBe(true);
     expect(refazListaAposErro(erro("ATV26", "Esta entrega cruza outra ocupação do mesmo ativo. Corrija as datas."))).toBe(false);
     expect(refazListaAposErro(erro("ATV14"))).toBe(true);
+  });
+});
+
+describe("requisições do armazém (ATV38 a ATV54)", () => {
+  it("reconhece ATV38 a ATV54 na mensagem e nos detalhes, e a chave do texto é ativos.erro.ATVnn", () => {
+    for (let n = 38; n <= 54; n += 1) {
+      const codigo = `ATV${n}`;
+      expect(CODIGOS_ATV as readonly string[]).toContain(codigo);
+      expect(codigoAtv(erro(codigo))).toBe(codigo);
+      expect(codigoAtv({ code: "P0001", message: "outra coisa", details: `${codigo}: motivo` })).toBe(codigo);
+      expect(chaveDoErro(erro(codigo))).toBe(`ativos.erro.${codigo}`);
+    }
+    expect(codigoAtv(erro("ATV55"))).toBeNull();
+  });
+
+  it("o campo do formulário de cada erro", () => {
+    const esperado = { ATV39: "armazemCasa", ATV54: "armazemCasa", ATV43: "pessoa", ATV44: "destino", ATV45: "datas", ATV46: "regressoEm", ATV47: "horimetro", ATV48: "checklist", ATV49: "estadoRegresso", ATV52: "notas" };
+    for (const [codigo, campo] of Object.entries(esperado)) {
+      expect(CAMPO_DA_REQUISICAO[codigo as keyof typeof CAMPO_DA_REQUISICAO], codigo).toBe(campo);
+      expect(campoDaRequisicao(erro(codigo))).toBe(campo);
+    }
+    expect(campoDaRequisicao(erro("ATV42"))).toBeNull();
+    expect(campoDaRequisicao({ code: "42501", message: "permission denied" })).toBeNull();
+  });
+
+  it("a lista refaz-se com ATV42 e ATV50 (a requisição mudou entretanto)", () => {
+    expect(refazListaAposErro(erro("ATV42"))).toBe(true);
+    expect(refazListaAposErro(erro("ATV50"))).toBe(true);
+    expect(refazListaAposErro(erro("ATV43"))).toBe(false);
+  });
+
+  it("ATV45, ATV46, ATV47, ATV51 e ATV54 mostram o DETAIL da base; os outros não", () => {
+    for (const codigo of ["ATV45", "ATV46", "ATV47", "ATV51", "ATV54"]) expect(detalheDaBase(erro(codigo, "O motivo exacto."))).toBe("O motivo exacto.");
+    expect(detalheDaBase(erro("ATV42", "O motivo exacto."))).toBeNull();
+  });
+
+  it("todos os códigos novos têm texto em pt e em en", () => {
+    for (const lingua of ["pt", "en"] as const) {
+      for (let n = 38; n <= 54; n += 1) expect(ativosTranslations[lingua][`ativos.erro.ATV${n}`], `${lingua} ATV${n}`).toBeTruthy();
+    }
   });
 });

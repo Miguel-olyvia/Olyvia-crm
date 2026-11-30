@@ -30,6 +30,16 @@ vi.mock("@/hooks/ativos/useAtivos", () => ({
 vi.mock("@/hooks/ativos/useAtivoMutacoes", () => ({ useAtivoMutacoes: () => m.mut }));
 vi.mock("@/hooks/ativos/useAtivoLido", () => ({ useAtivoLido: () => ({ ativo: m.lido, ...m.lidoEstado }) }));
 vi.mock("@/hooks/ativos/useValorStockArmazem", () => ({ useValorStockArmazem: () => m.valorStock }));
+// As máquinas de serviço (armazém de casa e requisições): as leituras e as escritas são simuladas.
+const mq = vi.hoisted(() => ({ requisicoes: [] as unknown[] }));
+vi.mock("@/hooks/ativos/useRequisicoesMaquina", () => ({
+  CHAVE_REQUISICOES_MAQUINA: "ativos-requisicoes",
+  useRequisicoesMaquina: () => ({ requisicoes: mq.requisicoes, aCarregar: false, indisponivel: false, truncado: false }),
+}));
+vi.mock("@/hooks/ativos/useMaquinasOpcoes", () => ({
+  useMaquinasOpcoes: () => ({ opcoes: { armazens: [{ id: "w1", codigo: "A1", nome: "Porto" }], pessoas: [{ id: "p1", nome: "Zé Silva" }], obras: [{ id: "o1", codigo: "OB-1", titulo: "Obra X", estado: "em_curso" }], checklistItens: [] }, aCarregar: false, erro: null }),
+}));
+vi.mock("@/hooks/ativos/useMaquinaMutacoes", () => ({ useMaquinaMutacoes: () => ({ definirArmazemCasa: vi.fn(), requisitar: vi.fn(), registarRegresso: vi.fn() }) }));
 // «Saídas» e a faixa de aviso (a lista «por devolver» é simulada; por omissão recusada, o que não mostra nada).
 const pd = vi.hoisted(() => ({ leitura: {} as Record<string, unknown>, chamadas: vi.fn() }));
 vi.mock("@/hooks/ativos/useAtivosPorDevolver", () => ({ useAtivosPorDevolver: (o: unknown) => { pd.chamadas(o); return pd.leitura; } }));
@@ -1178,5 +1188,125 @@ describe("Ativos: separador «Saídas» e faixa «por devolver»", () => {
     );
     expect(separador(/^Saídas/)).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("Ana Silva")).toBeInTheDocument();
+  });
+});
+
+describe("Ativos: máquinas de serviço requisitadas", () => {
+  const maquina = (p: Partial<Ativo> = {}): Ativo => ativo({
+    id: "m1", grupo: "servico", tipo: null, nome: "Lavadora", codigo: "SRV-1", catEquipamentoId: "c1", vidaMeses: 60, valorCompra: 900,
+    catEquipamento: { id: "c1", nome: "Lavadora industrial", vidaAnos: 5, vidaHoras: null, usoAnoHoras: null },
+    armazemCasa: { id: "w1", nome: "Porto", apagado: false }, requisicaoAberta: null, ultimoRegressoEstado: null, ultimoRegressoEm: null, ...p,
+  });
+  const aberta = (previsto: string) => ({
+    id: "r1", pessoaId: "p1", pessoaNome: "Zé Silva", destino: "OB-1 - Obra X", opsObraId: "o1", saidaEm: "2026-06-15T09:00:00", regressoPrevistoEm: previsto, atrasada: false,
+  });
+  const REQ_COMPLETA = {
+    id: "r1", ativoId: "m1", ativoNome: "Lavadora", ativoCodigo: "SRV-1", armazemId: "w1", armazemNome: "Porto", pessoaId: "p1", pessoaNome: "Zé Silva", opsObraId: "o1",
+    destino: "OB-1 - Obra X", saidaEm: "2026-06-15T09:00:00", regressoPrevistoEm: "2026-06-15T18:00:00", atrasada: false, horimetroSaida: null, checklistSaida: null,
+    acessoriosSaida: null, notasSaida: null, estado: "aberta", regressoEm: null, devolvidaPorPessoaId: null, devolvidaPorNome: null, horimetroRegresso: null,
+    checklistRegresso: null, acessoriosRegresso: null, estadoRegresso: null, danosDescricao: null, notasRegresso: null, autorizadaPorNome: null, registadoPorNome: null,
+  };
+  const comMaquinas = (...ms: Ativo[]) => { m.dados = { ...DADOS, servico: ms }; };
+
+  beforeEach(() => { mq.requisicoes = []; });
+
+  it("uma máquina requisitada mostra na lista quem a tem e até quando", () => {
+    comMaquinas(maquina({ requisicaoAberta: aberta("2026-06-15T18:00:00") }));
+    ver();
+    expect(within(item("Lavadora")).getByText("Requisitada: Zé Silva até 15/06 18:00")).toBeInTheDocument();
+    expect(screen.queryByTestId("faixa-maquinas-atrasadas")).not.toBeInTheDocument();
+  });
+
+  it("uma máquina atrasada diz «Atrasada desde» com texto (não só cor) e aparece numa faixa com o número e o nome", () => {
+    comMaquinas(maquina({ requisicaoAberta: aberta("2026-06-15T09:30:00") }), maquina({ id: "m2", nome: "Compressor" }));
+    ver();
+    expect(within(item("Lavadora")).getByText("Atrasada desde 15/06 09:30")).toBeInTheDocument();
+    const faixa = screen.getByTestId("faixa-maquinas-atrasadas");
+    expect(faixa).toHaveAttribute("role", "status");
+    expect(faixa).toHaveTextContent("1 máquina atrasada");
+    expect(within(faixa).getByRole("button", { name: /Lavadora/ })).toBeInTheDocument();
+  });
+
+  it("a faixa só aparece com máquinas atrasadas e conta várias no plural", () => {
+    comMaquinas(maquina({ requisicaoAberta: aberta("2026-06-15T18:00:00") }));
+    ver();
+    expect(screen.queryByTestId("faixa-maquinas-atrasadas")).not.toBeInTheDocument();
+    cleanup();
+    comMaquinas(maquina({ requisicaoAberta: aberta("2026-06-15T09:30:00") }), maquina({ id: "m2", nome: "Compressor", requisicaoAberta: aberta("2026-06-15T10:00:00") }));
+    ver();
+    expect(screen.getByTestId("faixa-maquinas-atrasadas")).toHaveTextContent("2 máquinas atrasadas");
+  });
+
+  it("sem aberta e com a última devolução avariada, a lista diz «Avariada no último regresso»", () => {
+    comMaquinas(maquina({ ultimoRegressoEstado: "avariada" }));
+    ver();
+    expect(within(item("Lavadora")).getByText("Avariada no último regresso")).toBeInTheDocument();
+  });
+
+  it("o detalhe mostra a requisição aberta (com quem, onde, quando saiu e volta)", async () => {
+    m.permissoes = EDITAR;
+    mq.requisicoes = [REQ_COMPLETA];
+    comMaquinas(maquina({ requisicaoAberta: aberta("2026-06-15T18:00:00") }));
+    ver();
+    const d = within(await abrirDetalhe("Lavadora"));
+    expect(d.getByTestId("detalhe-requisicao-aberta")).toHaveTextContent("Com Zé Silva em OB-1 - Obra X, saiu 15/06 09:00, volta 15/06 18:00");
+  });
+
+  it("com ativos.edit e armazém de casa há «Requisitar», que abre o diálogo; sem armazém de casa o botão fica desligado com o motivo", async () => {
+    m.permissoes = EDITAR;
+    comMaquinas(maquina());
+    ver();
+    let d = within(await abrirDetalhe("Lavadora"));
+    fireEvent.click(d.getByRole("button", { name: "Requisitar" }));
+    expect(await screen.findByRole("dialog", { name: "Requisitar máquina" })).toBeInTheDocument();
+    cleanup();
+    comMaquinas(maquina({ armazemCasa: null }));
+    ver();
+    d = within(await abrirDetalhe("Lavadora"));
+    const botao = d.getByRole("button", { name: "Requisitar" });
+    expect(botao).toBeDisabled();
+    expect(botao).toHaveAttribute("aria-describedby", expect.any(String));
+    expect(d.getByText("Escolha primeiro o armazém de casa da máquina.")).toBeInTheDocument();
+  });
+
+  it("com uma requisição aberta há «Registar regresso» em vez de «Requisitar», e abre o diálogo do regresso", async () => {
+    m.permissoes = EDITAR;
+    mq.requisicoes = [REQ_COMPLETA];
+    comMaquinas(maquina({ requisicaoAberta: aberta("2026-06-15T18:00:00") }));
+    ver();
+    const d = within(await abrirDetalhe("Lavadora"));
+    expect(d.queryByRole("button", { name: "Requisitar" })).not.toBeInTheDocument();
+    fireEvent.click(d.getByRole("button", { name: "Registar regresso" }));
+    expect(await screen.findByRole("dialog", { name: "Registar regresso" })).toBeInTheDocument();
+  });
+
+  it("sem ativos.edit não há botões de requisitar nem de regresso, mas a requisição vê-se", async () => {
+    m.permissoes = ["ativos.view"];
+    mq.requisicoes = [REQ_COMPLETA];
+    comMaquinas(maquina({ requisicaoAberta: aberta("2026-06-15T18:00:00") }));
+    ver();
+    const d = within(await abrirDetalhe("Lavadora"));
+    expect(d.queryByRole("button", { name: "Requisitar" })).not.toBeInTheDocument();
+    expect(d.queryByRole("button", { name: "Registar regresso" })).not.toBeInTheDocument();
+    expect(d.getByTestId("detalhe-requisicao-aberta")).toBeInTheDocument();
+  });
+
+  it("nada disto aparece em ativos de estrutura ou de pessoas", async () => {
+    m.permissoes = EDITAR;
+    ver();
+    abrirSeparador(/^Estrutura/);
+    const d = within(await abrirDetalhe("Mesa grande"));
+    expect(d.queryByRole("button", { name: "Requisitar" })).not.toBeInTheDocument();
+    expect(d.queryByText("Armazém de casa")).not.toBeInTheDocument();
+    expect(d.queryByTestId("detalhe-requisicao-aberta")).not.toBeInTheDocument();
+  });
+
+  it("o detalhe avisa, sem bloquear, quando a última devolução foi registada como avariada", async () => {
+    m.permissoes = EDITAR;
+    comMaquinas(maquina({ ultimoRegressoEstado: "avariada" }));
+    ver();
+    const d = within(await abrirDetalhe("Lavadora"));
+    expect(d.getByText("A última devolução foi registada como avariada.")).toBeInTheDocument();
+    expect(d.getByRole("button", { name: "Requisitar" })).toBeEnabled();
   });
 });

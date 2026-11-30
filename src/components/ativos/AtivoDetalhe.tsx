@@ -14,17 +14,21 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { FOCO } from "@/components/ficha-comum/estilosAbas";
 import { dataPt, euros } from "@/components/rh-exemplo/custo/formato";
 import { useAtivoLido } from "@/hooks/ativos/useAtivoLido";
+import { useRequisicoesMaquina } from "@/hooks/ativos/useRequisicoesMaquina";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
 import { AmortizacaoAtivo } from "./AmortizacaoAtivo";
+import { ArmazemCasaSecao } from "./ArmazemCasaSecao";
 import { ArmazemDoAtivoSecao } from "./ArmazemDoAtivoSecao";
 import { AvisoAtivo } from "./AvisoAtivo";
 import { Linha, Seccao, TITULO_SECCAO } from "./DetalheBlocos";
 import { EtiquetaEstado } from "./EtiquetaEstado";
 import { LinhaDeVida } from "./LinhaDeVida";
 import { QuemPagaAtivo } from "./QuemPagaAtivo";
+import { RequisicaoMaquinaSecao } from "./RequisicaoMaquinaSecao";
 import { avisosDoAtivo, contaDoAtivo, ocupacaoParaConta, repartoDoAtivo, resumoAmortizacao } from "./lib/amortizacaoAtivo";
 import { MARCA_VALOR, TOM_GRUPO, iconeDoAtivo, partirTexto } from "./lib/ativosUi";
+import { requisicaoDaAberta, ultimoHorimetroDe, type Requisicao } from "./lib/requisicao";
 import { estadoDoAtivo, fraseDepreciacao, motivoSemValor, vidaRestante, type FraseDepreciacao } from "./lib/resumoAtivo";
 import type { Ativo, OpcaoCentroCusto } from "./lib/tipos";
 import { valorAtual, vidaEfetivaMeses } from "./lib/valorAtivo";
@@ -46,6 +50,12 @@ interface Props {
   aoEditar: (a: Ativo) => void;
   aoDesativar: (a: Ativo) => void;
   aoReativar: (a: Ativo) => void;
+  /** «Agora» em milissegundos (a página atualiza-o a cada minuto): o «atrasada» das máquinas requisitadas. */
+  agoraMs?: number;
+  /** Abre o diálogo de requisitar (máquinas de serviço); com o último horímetro conhecido, para o validar antes de enviar. */
+  aoRequisitar?: (a: Ativo, ultimoHorimetro: number | null) => void;
+  /** Abre o diálogo do regresso da requisição aberta. */
+  aoRegistarRegresso?: (r: Requisicao) => void;
 }
 
 function useFrase() {
@@ -147,8 +157,14 @@ function SeccaoAluguer({ a, pago }: { a: Ativo; pago: { valor: number; meses: nu
   );
 }
 
-function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, podeVerValorStock, aoEditar, aoDesativar, aoReativar }: PropsDoAtivo) {
+function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, podeVerValorStock, aoEditar, aoDesativar, aoReativar, agoraMs, aoRequisitar, aoRegistarRegresso }: PropsDoAtivo) {
   const { t } = useTranslation();
+  const servico = a.grupo === "servico";
+  // As requisições só se pedem para uma máquina de serviço (`ativos.view`); a leitura é tolerante e nunca rebenta o detalhe.
+  const requisicoes = useRequisicoesMaquina(a.id, servico);
+  const aberta = a.requisicaoAberta ?? null;
+  const agora = agoraMs ?? Date.now();
+  const semArmazemCasa = !a.armazemCasa || a.armazemCasa.apagado;
   // A lista só traz o id da pessoa; o nome vem de `rpc_ativo_ler`, que só se pede quando a ficha é de Pessoas e o RH deixa ver nomes.
   const lido = useAtivoLido(a.id, a.grupo === "pessoa" && !rhOculto);
   const ocupacoes = lido.ativo?.ocupacoes ?? a.ocupacoes;
@@ -233,6 +249,16 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
             </div>
           </div>
 
+          {servico && (
+            <div className="grid items-start gap-4 md:grid-cols-2">
+              <ArmazemCasaSecao ativo={a} podeEditar={podeEditar} />
+              <RequisicaoMaquinaSecao
+                ativo={a} requisicoes={requisicoes.requisicoes} aCarregar={requisicoes.aCarregar} indisponivel={requisicoes.indisponivel}
+                truncado={requisicoes.truncado} agoraMs={agora}
+              />
+            </div>
+          )}
+
           {a.notas && (
             <section className="rounded-2xl border bg-card p-4 sm:p-5">
               <h3 className={TITULO_SECCAO}>{t("ativos.campo.notas")}</h3>
@@ -248,9 +274,34 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
             <Button type="button" onClick={() => aoReativar(a)} className={cn(BOTAO, "sm:ml-auto")}>{t("ativos.acao.reativar")}</Button>
           ) : (
             <>
+              {servico && !aberta && (
+                <>
+                  <Button
+                    type="button" onClick={() => aoRequisitar?.(a, ultimoHorimetroDe(requisicoes.requisicoes))} disabled={semArmazemCasa}
+                    aria-describedby={semArmazemCasa ? "detalhe-requisitar-motivo" : undefined} className={BOTAO}
+                  >
+                    {t("ativos.requisicao.botao")}
+                  </Button>
+                  {semArmazemCasa && (
+                    <p id="detalhe-requisitar-motivo" className="min-w-0 basis-full text-xs text-muted-foreground">
+                      {t(a.armazemCasa?.apagado ? "ativos.maquina.apagadoMotivo" : "ativos.maquina.semArmazemMotivo")}
+                    </p>
+                  )}
+                </>
+              )}
+              {servico && aberta && (
+                <Button
+                  type="button" onClick={() => aoRegistarRegresso?.(requisicoes.requisicoes.find((r) => r.estado === "aberta" && r.id === aberta.id) ?? requisicaoDaAberta(a, aberta))}
+                  className={BOTAO}
+                >
+                  {t("ativos.regresso.botao")}
+                </Button>
+              )}
               {a.ligado
                 ? <p data-testid="detalhe-desativar-bloqueado" className="min-w-0 basis-full text-xs text-muted-foreground sm:flex-1 sm:basis-auto">{t("ativos.detalhe.desativarBloqueado")}</p>
-                : <Button type="button" variant="outline" onClick={() => aoDesativar(a)} className={cn(BOTAO, "sm:ml-auto")}>{t("ativos.acao.desativar")}</Button>}
+                : aberta
+                  ? <p data-testid="detalhe-desativar-requisitada" className="min-w-0 basis-full text-xs text-muted-foreground sm:flex-1 sm:basis-auto">{t("ativos.requisicao.desativarBloqueado")}</p>
+                  : <Button type="button" variant="outline" onClick={() => aoDesativar(a)} className={cn(BOTAO, "sm:ml-auto")}>{t("ativos.acao.desativar")}</Button>}
               <Button type="button" onClick={() => aoEditar(a)} className={BOTAO}>{t("ativos.acao.editar")}</Button>
             </>
           )}

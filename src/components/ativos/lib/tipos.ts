@@ -4,6 +4,8 @@
  * catálogo) e estrutura (armazéns, mesas, cadeiras...). Só se regista: nada daqui entra em preços, custos ou orçamentos.
  */
 
+import { requisicaoAbertaDaLinha, ESTADOS_REGRESSO, type EstadoRegresso, type RequisicaoAberta } from "./requisicao";
+
 export const GRUPOS_ATIVO = ["servico", "estrutura", "pessoa"] as const;
 export type GrupoAtivo = (typeof GRUPOS_ATIVO)[number];
 
@@ -78,6 +80,13 @@ export interface ArmazemDoAtivo {
   apagado: boolean;
 }
 
+/** O armazém de casa de uma máquina de serviço (de onde sai e para onde volta); `apagado` se foi apagado no Stock (a máquina fica). */
+export interface ArmazemCasaDoAtivo {
+  id: string;
+  nome: string | null;
+  apagado: boolean;
+}
+
 /** Um ativo, como o ecrã o usa (valores já em número, datas AAAA-MM-DD). Um alugado não tem compra, residual nem vida. */
 export interface Ativo {
   id: string;
@@ -123,6 +132,17 @@ export interface Ativo {
   armazemLigado: boolean;
   /** Todas as vezes que esteve entregue (só no grupo Pessoas). */
   ocupacoes: OcupacaoDoAtivo[];
+  /** Só nas máquinas de serviço; ausente (ou `null`) nas respostas antigas, que não trazem estas chaves. */
+  armazemCasa?: ArmazemCasaDoAtivo | null;
+  /**
+   * O armazém de casa vem do equipamento do catálogo a que a máquina está ligada (o equipamento tem um armazém que serve): não se escolhe à
+   * mão, muda-se no catálogo (a base recusa com ATV54). Independente de `armazemCasa`: pode estar ligada e ainda sem armazém de casa.
+   */
+  armazemCasaDoCatalogo?: boolean;
+  requisicaoAberta?: RequisicaoAberta | null;
+  ultimoRegressoEstado?: EstadoRegresso | null;
+  /** Quando foi o último regresso desta máquina (ISO); a saída por omissão nunca é antes. */
+  ultimoRegressoEm?: string | null;
 }
 
 export interface OpcaoCentroCusto {
@@ -218,6 +238,12 @@ function armazemDaLinha(l: Linha): ArmazemDoAtivo | null {
   return id ? { id, nome: texto(l.warehouse_nome), apagado: l.warehouse_apagado === true } : null;
 }
 
+/** O armazém de casa de uma linha (só nas máquinas de serviço); `null` sem armazém ou nas respostas antigas, que não trazem a chave. */
+function armazemCasaDaLinha(l: Linha): ArmazemCasaDoAtivo | null {
+  const id = texto(l.armazem_casa_id);
+  return id ? { id, nome: texto(l.armazem_casa_nome), apagado: l.armazem_casa_apagado === true } : null;
+}
+
 /** Uma linha de `rpc_ativos_listar` como `Ativo`; `null` se não tiver id, grupo ou os dados da conta (compra ou renda) legíveis. */
 export function ativoDaLinha(l: Linha): Ativo | null {
   const id = texto(l.id);
@@ -260,6 +286,11 @@ export function ativoDaLinha(l: Linha): Ativo | null {
     catEquipamento: catDaLinha(l.cat_equipamento),
     atribuicao: atribuicaoDaLinha(l.atribuicao),
     ligado: l.ligado === true,
+    armazemCasa: armazemCasaDaLinha(l),
+    armazemCasaDoCatalogo: l.armazem_casa_do_catalogo === true,
+    requisicaoAberta: requisicaoAbertaDaLinha(l.requisicao_aberta),
+    ultimoRegressoEstado: (ESTADOS_REGRESSO as readonly unknown[]).includes(l.ultimo_regresso_estado) ? (l.ultimo_regresso_estado as EstadoRegresso) : null,
+    ultimoRegressoEm: texto(l.ultimo_regresso_em),
   };
 }
 

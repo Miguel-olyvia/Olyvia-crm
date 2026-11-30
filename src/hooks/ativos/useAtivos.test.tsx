@@ -383,7 +383,7 @@ describe("useAtivosOpcoes (os seletores)", () => {
     await waitFor(() => expect(result.current.opcoes).not.toBeNull());
     expect(m.rpc).toHaveBeenCalledWith("rpc_ativos_opcoes", { p_organization_id: "org-1" });
     expect(result.current.opcoes).toEqual({
-      equipamentos: [{ id: "c1", nome: "Berbequim", vidaAnos: 5, vidaHoras: null }],
+      equipamentos: [{ id: "c1", nome: "Berbequim", vidaAnos: 5, vidaHoras: null, compra: null, residual: null }],
       centrosCusto: [{ id: "cc1", nome: "Obras" }],
       armazens: [],
       podeVerArmazens: false,
@@ -405,5 +405,58 @@ describe("useAtivosOpcoes (os seletores)", () => {
     const { result } = renderHook(() => useAtivosOpcoes(true), { wrapper: envolver });
     await waitFor(() => expect(result.current.erro).toBe("T:ativos.opcoes.erro"));
     expect(result.current.opcoes).toBeNull();
+  });
+});
+
+describe("useAtivos: máquinas de serviço (armazém de casa e requisição)", () => {
+  const MAQUINA = {
+    ...LISTA.servico[0], id: "m1", armazem_casa_id: "w1", armazem_casa_nome: "Porto", armazem_casa_apagado: false, ultimo_regresso_estado: "avariada", ultimo_regresso_em: "2026-11-29T17:00:00Z",
+    requisicao_aberta: { id: "r1", pessoa_id: "p1", pessoa_nome: "Zé Silva", destino_texto: "OB-1 - Obra X", ops_obra_id: "o1", saida_em: "2026-11-30T09:00:00Z", regresso_previsto_em: "2026-11-30T18:00:00Z", atrasada: false },
+  };
+
+  it("lê armazem_casa_*, requisicao_aberta e ultimo_regresso_* de uma linha de serviço", async () => {
+    m.rpc.mockResolvedValue({ data: { ...LISTA, servico: [MAQUINA] }, error: null });
+    const { result } = renderHook(() => useAtivos({}), { wrapper: envolver });
+    await waitFor(() => expect(result.current.estado).toBe("ok"));
+    const a = result.current.dados!.servico[0];
+    expect(a.armazemCasa).toEqual({ id: "w1", nome: "Porto", apagado: false });
+    expect(a.requisicaoAberta).toMatchObject({ id: "r1", pessoaNome: "Zé Silva", destino: "OB-1 - Obra X", opsObraId: "o1", atrasada: false });
+    expect(a.ultimoRegressoEstado).toBe("avariada");
+    expect(a.ultimoRegressoEm).toBe("2026-11-29T17:00:00Z");
+  });
+
+  it("armazem_casa_do_catalogo: verdadeiro só quando a base o diz, e falso nas respostas antigas", async () => {
+    m.rpc.mockResolvedValue({ data: { ...LISTA, servico: [{ ...MAQUINA, armazem_casa_do_catalogo: true }, { ...MAQUINA, id: "m2", armazem_casa_do_catalogo: false }, { ...MAQUINA, id: "m3" }] }, error: null });
+    const { result } = renderHook(() => useAtivos({}), { wrapper: envolver });
+    await waitFor(() => expect(result.current.estado).toBe("ok"));
+    expect(result.current.dados!.servico.map((a) => a.armazemCasaDoCatalogo)).toEqual([true, false, false]);
+  });
+
+  it("uma máquina sem armazém de casa mas ligada a um equipamento com armazém também traz o aviso do catálogo", async () => {
+    m.rpc.mockResolvedValue({ data: { ...LISTA, servico: [{ ...MAQUINA, armazem_casa_id: null, armazem_casa_nome: null, armazem_casa_do_catalogo: true }] }, error: null });
+    const { result } = renderHook(() => useAtivos({}), { wrapper: envolver });
+    await waitFor(() => expect(result.current.estado).toBe("ok"));
+    const a = result.current.dados!.servico[0];
+    expect(a.armazemCasa).toBeNull();
+    expect(a.armazemCasaDoCatalogo).toBe(true);
+  });
+
+  it("o fixture antigo (sem as chaves novas) continua a dar null nesses campos e o resto igual", async () => {
+    m.rpc.mockResolvedValue({ data: LISTA, error: null });
+    const { result } = renderHook(() => useAtivos({}), { wrapper: envolver });
+    await waitFor(() => expect(result.current.estado).toBe("ok"));
+    const a = result.current.dados!.servico[0];
+    expect(a).toMatchObject({ nome: "Berbequim 1", armazemCasa: null, requisicaoAberta: null, ultimoRegressoEstado: null, ultimoRegressoEm: null });
+  });
+
+  it("um armazém de casa apagado vem com apagado verdadeiro; uma requisição de forma errada vira null", async () => {
+    const m2 = { ...MAQUINA, armazem_casa_apagado: true, requisicao_aberta: { id: 5 }, ultimo_regresso_estado: "perdida" };
+    m.rpc.mockResolvedValue({ data: { ...LISTA, servico: [m2] }, error: null });
+    const { result } = renderHook(() => useAtivos({}), { wrapper: envolver });
+    await waitFor(() => expect(result.current.estado).toBe("ok"));
+    const a = result.current.dados!.servico[0];
+    expect(a.armazemCasa?.apagado).toBe(true);
+    expect(a.requisicaoAberta).toBeNull();
+    expect(a.ultimoRegressoEstado).toBeNull();
   });
 });

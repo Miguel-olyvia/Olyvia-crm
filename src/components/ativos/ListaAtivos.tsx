@@ -11,6 +11,7 @@ import { FOCO } from "@/components/ficha-comum/estilosAbas";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
 import { EtiquetaEstado } from "./EtiquetaEstado";
+import { EtiquetaRequisicao } from "./EtiquetaRequisicao";
 import { MARCA_VALOR, TOM_GRUPO, iconeDoAtivo, partirTexto, vidaATerminar, vidaDaLinha, type VidaDaLinha } from "./lib/ativosUi";
 import { estadoDoAtivo, motivoSemValor } from "./lib/resumoAtivo";
 import type { Ativo, GrupoAtivo } from "./lib/tipos";
@@ -28,9 +29,11 @@ interface Props {
   /** Sem `hr.pessoas.retribuicao.view` os nomes não se mostram, mesmo que venham. */
   rhOculto: boolean;
   aoAbrir: (a: Ativo, origem: HTMLElement) => void;
+  /** «Agora» em milissegundos (a página atualiza-o a cada minuto): o «atrasada» das máquinas requisitadas. */
+  agoraMs?: number;
 }
 
-function Ligacao({ a, rhOculto }: { a: Ativo; rhOculto: boolean }) {
+function Ligacao({ a, rhOculto, agoraMs }: { a: Ativo; rhOculto: boolean; agoraMs: number }) {
   const { t } = useTranslation();
   let principal: string | null = null;
   let secundario: string | null = null;
@@ -48,12 +51,19 @@ function Ligacao({ a, rhOculto }: { a: Ativo; rhOculto: boolean }) {
     principal = rhOculto ? t("ativos.pessoa.rhOculto") : (a.atribuicao?.pessoaNome ?? (a.ligado ? t("ativos.pessoa.ligado") : null));
     secundario = a.tipo ? t(`ativos.tipo.pessoa.${a.tipo}`) : null;
   }
-  if (!principal) return <span className="text-sm text-muted-foreground">—</span>;
+  // Uma máquina de serviço requisitada (ou avariada no último regresso) di-lo por baixo do que a liga ao catálogo.
+  const requisicao = <EtiquetaRequisicao ativo={a} agoraMs={agoraMs} />;
+  if (!principal) {
+    return a.grupo === "servico" && (a.requisicaoAberta || a.ultimoRegressoEstado === "avariada")
+      ? <span className="flex min-w-0 flex-col"><span className="text-sm text-muted-foreground">—</span>{requisicao}</span>
+      : <span className="text-sm text-muted-foreground">—</span>;
+  }
   return (
     <span className="flex min-w-0 flex-col">
       <span className={SUB}>{t(rotulo)}</span>
       <span className="truncate text-sm font-medium">{principal}</span>
       {secundario && <span className={cn(SUB, "truncate")}>{secundario}</span>}
+      {requisicao}
     </span>
   );
 }
@@ -125,8 +135,9 @@ function Valor({ a, mes }: { a: Ativo; mes: string }) {
   );
 }
 
-export function ListaAtivos({ grupo, ativos, mes, rhOculto, aoAbrir }: Props) {
+export function ListaAtivos({ grupo, ativos, mes, rhOculto, aoAbrir, agoraMs }: Props) {
   const { t } = useTranslation();
+  const agora = agoraMs ?? Date.now();
   const colunaValor = ativos.every((a) => a.forma === "alugado") ? "ativos.col.renda" : ativos.some((a) => a.forma === "alugado") ? "ativos.col.valorOuRenda" : "ativos.col.valorAtual";
   return (
     <div>
@@ -184,7 +195,7 @@ export function ListaAtivos({ grupo, ativos, mes, rhOculto, aoAbrir }: Props) {
                   </span>
                 </div>
               </div>
-              <div className="order-3 min-w-0 md:order-none"><Ligacao a={a} rhOculto={rhOculto} /></div>
+              <div className="order-3 min-w-0 md:order-none"><Ligacao a={a} rhOculto={rhOculto} agoraMs={agora} /></div>
               <div className="order-4 min-w-0 md:order-none"><Vida a={a} mes={mes} /></div>
               <div className="order-5 min-w-0 md:order-none"><Valor a={a} mes={mes} /></div>
               <div className="order-2 justify-self-start md:order-none"><EtiquetaEstado estado={estadoDoAtivo(a)} /></div>

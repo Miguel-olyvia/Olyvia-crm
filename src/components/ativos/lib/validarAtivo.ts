@@ -7,6 +7,7 @@
 import { hojeLocal } from "@/lib/hr/custoBase";
 import { LIMITES_ATIVO, TIPOS_ATIVO_ESTRUTURA, TIPOS_ATIVO_PESSOA, type FormaAquisicao, type GrupoAtivo, type OrigemVida } from "./tipos";
 import type { CampoAtivo } from "./errosAtivo";
+import { numeroDoCampo } from "./numeroCampo";
 
 export interface CamposAtivo {
   grupo: GrupoAtivo;
@@ -41,17 +42,7 @@ export type ErrosAtivo = Partial<Record<CampoAtivo, string>>;
 /** O limite do início do aluguer (um contrato que ainda vai começar, como a base: hoje + 366 dias) e do fim (2100-01-01). */
 const FIM_MAXIMO_ALUGUER = "2100-01-01";
 
-/**
- * «1.234,50», «1234,50», «1 234,50» ou «1234.5» -> número; vazio -> `null`; ilegível -> `NaN`. O ponto só é separador de milhares
- * quando vem em grupos de três algarismos («1.234», «1.234.567,89»); «0.125» e «1234.5» são decimais.
- */
-export function numeroDoCampo(texto: string): number | null {
-  const semEspacos = texto.replace(/\p{Zs}/gu, "").trim();
-  if (semEspacos === "") return null;
-  const comMilhares = /^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(semEspacos);
-  const limpo = comMilhares ? semEspacos.replace(/\./g, "").replace(",", ".") : semEspacos.replace(",", ".");
-  return /^-?\d+(\.\d+)?$/.test(limpo) ? Number(limpo) : Number.NaN;
-}
+export { numeroDoCampo };
 
 /** Um valor como se escreve no campo: «1234,50» (vírgula e dois decimais), «1200» se for inteiro. */
 export const numeroTexto = (n: number): string => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ","));

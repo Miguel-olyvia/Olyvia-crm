@@ -18,15 +18,20 @@ import { AtivoDetalhe } from "@/components/ativos/AtivoDetalhe";
 import { AtivoSheet, type AvisoGuardado } from "@/components/ativos/AtivoSheet";
 import { AvisoAtivo } from "@/components/ativos/AvisoAtivo";
 import { DesativarAtivoDialog } from "@/components/ativos/DesativarAtivoDialog";
+import { FaixaMaquinasAtrasadas } from "@/components/ativos/FaixaMaquinasAtrasadas";
 import { FaixaPorDevolver } from "@/components/ativos/FaixaPorDevolver";
 import { GrupoPessoas } from "@/components/ativos/GrupoPessoas";
 import { ListaAtivos } from "@/components/ativos/ListaAtivos";
 import { ReativarAtivoDialog } from "@/components/ativos/ReativarAtivoDialog";
+import { RegressoMaquinaDialogo } from "@/components/ativos/RegressoMaquinaDialogo";
+import { RequisitarMaquinaDialogo } from "@/components/ativos/RequisitarMaquinaDialogo";
 import { SaidasPorDevolver } from "@/components/ativos/SaidasPorDevolver";
 import { SeparadorSaidas, VALOR_SEPARADOR_SAIDAS } from "@/components/ativos/SeparadorSaidas";
 import { TotaisGrupo } from "@/components/ativos/TotaisGrupo";
 import { custoParadoDosAtivos } from "@/components/ativos/lib/amortizacaoAtivo";
 import { ICONE_GRUPO, TOM_GRUPO } from "@/components/ativos/lib/ativosUi";
+import { useAgora } from "@/components/ativos/lib/useAgora";
+import type { Requisicao } from "@/components/ativos/lib/requisicao";
 import { doEstado, filtrarAtivos, FILTROS_ESTADO, type FiltroEstado } from "@/components/ativos/lib/filtrarAtivos";
 import { estadoDoAtivo, totaisAtivos } from "@/components/ativos/lib/resumoAtivo";
 import { GRUPOS_ATIVO, type Ativo, type AtivosLidos, type GrupoAtivo } from "@/components/ativos/lib/tipos";
@@ -123,6 +128,10 @@ export default function Ativos() {
   const [detalheId, setDetalheId] = useState<string | null>(null);
   const [aDesativar, setADesativar] = useState<Ativo | null>(null);
   const [aReativar, setAReativar] = useState<Ativo | null>(null);
+  // Máquinas de serviço: a que se vai requisitar (com o último horímetro conhecido) e a requisição a que se vai registar o regresso.
+  const [aRequisitar, setARequisitar] = useState<{ id: string; ultimoHorimetro: number | null } | null>(null);
+  const [aDevolver, setADevolver] = useState<Requisicao | null>(null);
+  const agoraMs = useAgora();
   // Quem abriu a folha ou o diálogo (o ativo da lista, ou o botão «Registar ativo»): ao fechar, o foco volta lá.
   const origem = useRef<HTMLElement | null>(null);
   useAtalhoPesquisa();
@@ -169,6 +178,8 @@ export default function Ativos() {
   const desativar = (a: Ativo) => { setDetalheId(null); setADesativar(a); };
   // Reativar apaga a data de desativação e muda o passado: pede confirmação, com o aviso, antes de chamar a base.
   const reativar = (a: Ativo) => { setDetalheId(null); setAReativar(a); };
+  const requisitar = (a: Ativo, ultimoHorimetro: number | null) => { setDetalheId(null); setARequisitar({ id: a.id, ultimoHorimetro }); };
+  const registarRegresso = (r: Requisicao) => { setDetalheId(null); setADevolver(r); };
 
   const estadoVazio = (g: GrupoAtivo): JSX.Element => {
     const Icone = ICONE_GRUPO[g];
@@ -204,7 +215,7 @@ export default function Ativos() {
           <p className="text-sm text-muted-foreground">{t("ativos.vazio.pesquisa")}</p>
         </div>
       )
-      : <ListaAtivos grupo={g} ativos={filtrado} mes={mes} rhOculto={rhOculto} aoAbrir={(a, el) => { lembrar(el); setDetalheId(a.id); }} />;
+      : <ListaAtivos grupo={g} ativos={filtrado} mes={mes} rhOculto={rhOculto} aoAbrir={(a, el) => { lembrar(el); setDetalheId(a.id); }} agoraMs={agoraMs} />;
   };
 
   const resumo = (dadosDoGrupo: readonly Ativo[]): string =>
@@ -287,6 +298,10 @@ export default function Ativos() {
         organizationId={activeCompany.id} enabled={podeVer && !permissoesACarregar}
         aoVer={leitura.estado === "ok" && dados && !naoPodeVer ? () => mudarGrupo(VALOR_SEPARADOR_SAIDAS) : undefined}
       />
+
+      {leitura.estado === "ok" && dados && !naoPodeVer && (
+        <FaixaMaquinasAtrasadas maquinas={dados.servico} agoraMs={agoraMs} aoAbrir={(a, el) => { lembrar(el); setDetalheId(a.id); }} />
+      )}
 
       {leitura.estado === "a_carregar" && !naoPodeVer && (
         <div className="space-y-5">
@@ -383,11 +398,21 @@ export default function Ativos() {
       <AtivoDetalhe
         ativo={detalhe} mes={mes} hoje={hoje} centrosCusto={dados?.centrosCusto ?? []} rhOculto={rhOculto} podeEditar={podeEditar} podeVerValorStock={podeVerValorStock}
         aoFechar={() => setDetalheId(null)} aoFecharFoco={devolverFoco} aoEditar={editar} aoDesativar={desativar} aoReativar={reativar}
+        agoraMs={agoraMs} aoRequisitar={requisitar} aoRegistarRegresso={registarRegresso}
       />
       <AtivoSheet aberto={painel !== null} grupo={painel?.grupo ?? grupo} ativo={painel?.ativo ?? null} aoFechar={() => setPainel(null)} aoFecharFoco={devolverFoco} aoGuardar={aoGuardar} />
       <DesativarAtivoDialog
         ativo={aDesativar} aoFechar={() => setADesativar(null)} aoFecharFoco={devolverFoco}
         aoDesativar={({ nome }) => registar(t("ativos.aviso.desativado", { nome }))}
+      />
+      <RequisitarMaquinaDialogo
+        ativo={aRequisitar && dados ? procurarEm(dados, aRequisitar.id) : null} ultimoHorimetro={aRequisitar?.ultimoHorimetro ?? null}
+        aoFechar={() => setARequisitar(null)} aoFecharFoco={devolverFoco}
+        aoRequisitado={({ nome }) => registar(t("ativos.requisicao.aviso.requisitada", { nome }))}
+      />
+      <RegressoMaquinaDialogo
+        requisicao={aDevolver} aoFechar={() => setADevolver(null)} aoFecharFoco={devolverFoco}
+        aoRegistado={({ nome }) => registar(t("ativos.regresso.aviso.registado", { nome }))}
       />
       <ReativarAtivoDialog
         ativo={aReativar} aoFechar={() => setAReativar(null)} aoFecharFoco={devolverFoco}
