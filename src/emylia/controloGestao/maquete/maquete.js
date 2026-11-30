@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template ac81c687086f — não editar à mão.
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template bff1b90ce365 — não editar à mão.
  * O código abaixo é o da maquete aprovada do Controlo de Gestão, sem alterações de lógica (ver TROCAS no script).
  * O Analista usa opts.claude (analista/motorApp.ts: Gemini pela Edge Function controlo-gestao-ai); sem ele fica escondido. */
 /* eslint-disable */
@@ -654,7 +654,7 @@ const SUBS = {
   comerciais: "Carteira, margem e etapa por comercial. O custo do comercial (ordenado e comissões) ainda não está ligado.",
   obras: "Plano das obras (fases e tarefas), horas previstas contra registadas e quem está atribuído.",
   pessoas: "€/h por pessoa e por ofício, como no Catálogo. Os salários não aparecem aqui.",
-  equipamentos: "€/h de cada equipamento do Catálogo e onde está guardado.",
+  equipamentos: "Quanto custa cada máquina por hora de uso, quanto disso já foi vendido e onde está guardada.",
   estrutura: "Os custos fixos mensais e quanto deles entra em cada hora de serviço vendida.",
   faturacao: "Do contratado ao recebido: faturas emitidas e pagamentos validados pelo Financeiro."
 };
@@ -1240,22 +1240,22 @@ function vEquip() {
   <div class="kpis">
     <div class="kpi"><div class="l">Equipamentos</div><div class="v">${E.length}</div><div class="h">${E.filter(e => e.ativo).length} ativos · usados em ${D.servicos.com_equip} de ${D.servicos.total} serviços</div></div>
     <div class="kpi"><div class="l">Valor de compra</div><div class="v">${eur(sum(E.map(e => e.compra)))}</div><div class="h">residual ${eur(sum(E.map(e => e.residual)))}</div></div>
-    <div class="kpi" data-go="set:cat-eq" role="button" tabindex="0"><div class="l">Na carteira (fixado na proposta)</div><div class="v">${eur(M.T.orc_eq)}</div><div class="h">${pct(M.T.orc_eq / M.T.pf, 2)} do preço · real: sem registo</div></div>
+    <div class="kpi" data-go="set:cat-eq" role="button" tabindex="0"><div class="l">Desgaste das máquinas já vendido</div><div class="v">${eur(M.T.orc_eq)}</div><div class="h">incluído no preço das propostas aceites (${pct(M.T.orc_eq / M.T.pf, 2)} do preço) · carrega para ver a conta</div></div>
     <div class="kpi" style="border-color:hsl(var(--destructive)/.4)"><div class="l">${ico("pin", "sm")}Com armazém</div><div class="v">${E.length - semArm} / ${E.length}</div><div class="h">${D.armazens.map(a => esc(a.nome)).join(" · ")} disponíveis</div></div>
   </div>
-  ${semArm ? `<div class="al bad" style="margin-bottom:16px">${ico("warn")}<div><b>Nenhum equipamento tem armazém atribuído</b><span>A coluna cat_equipamentos.warehouse_id é nova; atribuir em Catálogo → Equipamentos. Armazéns: ${D.armazens.map(a => `${esc(a.nome)} (${esc(a.code)}, ${esc(a.cidade)})`).join(", ")}.</span></div></div>` : ""}
+  ${semArm ? `<div class="al bad" style="margin-bottom:16px">${ico("warn")}<div><b>Nenhum equipamento tem armazém atribuído</b><span>Sem armazém não se sabe onde está cada máquina. Atribui-se em Catálogo → Equipamentos. Armazéns: ${D.armazens.map(a => `${esc(a.nome)} (${esc(a.code)}, ${esc(a.cidade)})`).join(", ")}.</span></div></div>` : ""}
   <div class="grid g2">
     <section class="card"><div class="ch"><div><h2>Equipamentos mais caros por hora</h2><p class="d">Os 12 com maior €/h</p></div></div>
       <div class="stack16">${top.map(e => `<div data-go="equip:${e.id}" style="cursor:pointer"><div style="display:flex;justify-content:space-between;gap:10px;font-size:13px"><span class="tn ell">${esc(e.nome)}</span><b class="n">${eh(e.eh)}</b></div><div class="trk" style="margin-top:5px"><span class="c-eq" style="width:${(e.eh / mx * 100).toFixed(1)}%"></span></div></div>`).join("")}</div></section>
-    <section class="card"><div class="ch"><div><h2>Fórmula</h2><p class="d">equipHora · igual ao Catálogo</p></div></div>
-      <div class="fx"><span class="t">(compra − residual) ÷ vida<small>amortização por hora</small></span><span class="o">+</span><span class="t">manutenção/ano ÷ uso/ano<small>manutenção por hora</small></span></div>
-      <p class="ts" style="margin-top:10px">vida = vida_horas, ou vida_anos × uso_ano_horas quando não há vida em horas.</p>
-      <div class="sec">Uso real por obra</div>${none("Sem registo real", "não há horas de equipamento por obra; o custo entra pelo fixado de cada linha de serviço")}
+    <section class="card"><div class="ch"><div><h2>Quanto custa cada máquina por hora</h2><p class="d">O mesmo cálculo do Catálogo</p></div></div>
+      <div class="fx"><span class="t">(compra − valor residual) ÷ horas de vida<small>o que a máquina perde de valor por hora</small></span><span class="o">+</span><span class="t">manutenção por ano ÷ horas de uso por ano<small>a manutenção por hora</small></span></div>
+      <p class="ts" style="margin-top:10px">As horas de vida são as do Catálogo; quando não estão preenchidas, contam-se os anos de vida × as horas de uso por ano.</p>
+      <div class="sec">Uso real das máquinas</div>${none("Sem registo real", "a app ainda não regista as horas de cada máquina em cada obra; conta o valor fixado na proposta")}
     </section>
   </div>
-  <div class="tw" style="margin-top:16px"><table><thead><tr><th>Equipamento</th><th class="r">Compra</th><th class="r">Residual</th><th class="r">Vida (h)</th><th class="r">Manut./ano</th><th class="r">Uso/ano</th><th class="r">€/h</th><th class="r">Serviços</th><th>Armazém</th></tr></thead><tbody>
+  <div class="tw" style="margin-top:16px"><table><thead><tr><th>Equipamento</th><th class="r">Compra</th><th class="r">Residual</th><th class="r">Vida (h)</th><th class="r">Manutenção/ano</th><th class="r">Uso/ano</th><th class="r">Custo por hora</th><th class="r">Serviços</th><th>Armazém</th></tr></thead><tbody>
   ${E.map(e => `<tr class="go" data-go="equip:${e.id}" tabindex="0"><td class="tn">${esc(e.nome)}</td><td class="r">${eur(e.compra)}</td><td class="r">${eur(e.residual)}</td><td class="r">${num(e.vida_h)}</td><td class="r">${eur(e.manut)}</td><td class="r">${num(e.uso)} h</td><td class="r tn">${eh(e.eh)}</td><td class="r">${e.servicos}</td><td>${e.armazem ? `<span class="b ok">${esc(e.armazem)}</span>` : '<span class="b bad">Sem armazém</span>'}</td></tr>`).join("")}
-  </tbody></table></div><p class="src">cat_equipamentos · cat_servico_equipamentos (serviços que usam)</p></div>`;
+  </tbody></table></div><p class="src">Catálogo: equipamentos e os serviços que os usam</p></div>`;
 }
 
 function vEstrut() {
@@ -1457,6 +1457,33 @@ function drSet(key) {
     cols = [C_PF, C_ME, C_MP, { h: "Falta de margem", f: x => eur(ref(x) * x.pf - (x.pf - x.custoEac)), t: ys => eur(sum(ys.map(x => ref(x) * x.pf - (x.pf - x.custoEac)))) }];
   }
   else if (key.startsWith("linha-")) { const k = key.slice(6); t = `Linha · ${LINHAS[k] || k}`; d = `Mínimo da linha ${pct(minLinha(k), 0)}`; xs = by(x => x.n.linha === k); cols = [C_PF, C_ME, C_MP, C_MIN]; }
+  else if (key === "cat-eq") {
+    // o desgaste das máquinas que vai no preço de cada proposta aceite (horas de máquina dos serviços × custo por hora da máquina)
+    const E = D.equip.filter(e => e.ativo && e.eh > 0), em = [...E].sort((a, b) => b.eh - a.eh)[0] || null;
+    const ano = sum(E.map(e => e.eh * (e.uso || 0))), compra = sum(D.equip.map(e => e.compra || 0));
+    const cm = trabCart().cm, mCart = cm ? T.horas / cm : null, noPer = mCart != null ? ano / 12 * mCart : null; // o mesmo período: os meses de trabalho da carteira
+    xs = [...all].filter(x => x.orc.eq > 0).sort((a, b) => b.orc.eq - a.orc.eq);
+    const ex = xs[0] || null, semEq = all.length - xs.length;
+    t = "Desgaste das máquinas já vendido"; d = "A parte do preço das propostas aceites que paga o uso dos equipamentos da empresa";
+    cols = [C_PF, { h: "Desgaste das máquinas", f: x => `<b>${eur(x.orc.eq, 2)}</b>`, t: ys => eur(sum(ys.map(x => x.orc.eq))) },
+      { h: "% do preço", f: x => pct(x.pf ? x.orc.eq / x.pf : null, 2), t: ys => pct(sum(ys.map(x => x.orc.eq)) / sum(ys.map(x => x.pf)), 2) }];
+    pre = `<div class="sec">1 · Quanto custa cada máquina por hora de uso</div>
+      ${em ? `<p class="ts">Exemplo: <a class="lnk" href="#/equipamentos/equip/${em.id}">${esc(em.nome)}</a>, a mais cara por hora.</p>
+      <div class="fx"><span class="t">(${eur(em.compra)} − ${eur(em.residual)}) ÷ ${num(em.vida_h)} h<small>o que perde de valor por hora de uso</small></span><span class="o">+</span><span class="t">${eur(em.manut)} ÷ ${num(em.uso)} h<small>manutenção por ano ÷ horas de uso por ano</small></span><span class="o">=</span><span class="t res">${eh(em.eh)}<small>por hora de uso</small></span></div>` : ""}
+      <p class="ts" style="margin-top:6px">Cada máquina perde valor com o uso e precisa de manutenção. Repartido pelas horas em que é usada, dá um custo por hora. Os valores (compra, valor residual, vida, manutenção e uso) estão no Catálogo → Equipamentos.</p>
+      <div class="sec">2 · Como entra numa proposta</div>
+      <p class="ts">No Catálogo, cada serviço diz que máquinas usa e durante quantas horas (por exemplo, uma demolição usa o martelo e a carrinha). Quando a proposta é enviada, o sistema multiplica essas horas pela quantidade e pelo custo por hora de cada máquina, e o valor fica fixado no preço.</p>
+      ${ex ? `<div class="cfx"><p><a class="lnk" href="#/negocios/neg/${ex.n.numero}">Nº ${ex.n.numero}</a> · ${esc(ex.n.servico || LINHAS[ex.n.linha] || "")} · ${eur(ex.pf)} sem IVA.</p>
+        <ul><li>Os serviços desta proposta usam máquinas do Catálogo.</li>
+        <li>Horas de máquina × custo por hora de cada máquina = <b>${eur(ex.orc.eq, 2)}</b>.</li>
+        <li>Destes ${eur(ex.pf)}, ${eur(ex.orc.eq, 2)} pagam o desgaste das máquinas (${pct(ex.orc.eq / ex.pf, 2)} do preço).</li></ul></div>` : ""}
+      <div class="sec">3 · Somado em todas as propostas aceites</div>
+      <div class="fx"><span class="t">${pl(xs.length, "proposta", "propostas")}<small>com máquinas${semEq ? ` (${semEq} sem nenhuma)` : ""}</small></span><span class="o">=</span><span class="t res">${eur(T.orc_eq)}<small>desgaste das máquinas já vendido</small></span></div>
+      <p class="ts" style="margin-top:6px">É ${pct(T.orc_eq / T.pf, 2)} do preço da carteira. Não é dinheiro em caixa: entra à medida que as obras são faturadas e pagas.</p>
+      <div class="sec">4 · Comparado com o que as máquinas custam</div>
+      <p class="ts">As máquinas custaram ${eur(compra)}. Com as horas de uso por ano do Catálogo, custam cerca de ${eur(ano)} por ano em desgaste e manutenção.${noPer != null ? ` A carteira tem trabalho para cerca de ${num(mCart, 1)} meses (${num(T.horas)} h ÷ ${num(cm)} h por mês da equipa); nesse tempo, as máquinas custam cerca de <b>${eur(noPer)}</b>. O que foi vendido paga <b>${pct(T.orc_eq / noPer, 0)}</b> disso.${T.orc_eq / noPer < 0.5 ? " É pouco: ou os serviços do Catálogo têm poucas horas de máquina, ou as máquinas são usadas sem entrar nos orçamentos, ou as horas de uso por ano do Catálogo estão altas." : ""}` : ""}</p>
+      <p class="ts">A app ainda não regista as horas reais de cada máquina em cada obra; por isso não dá para comparar o vendido com o gasto.</p>
+      <div class="sec">5 · Negócio a negócio</div>`; }
   else if (key === "cat-est") {
     // os custos fixos que vão no preço de cada proposta aceite: horas da proposta × custo fixo por hora fixado no envio
     const tx = x => (x.c.horas ? x.orc.est / x.c.horas : null), tot = D.est.total, meses = tot ? T.orc_est / tot : null;
