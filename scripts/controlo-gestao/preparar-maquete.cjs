@@ -59,6 +59,9 @@ const ENCAIXE = `
 /* ---- encaixe na app (gerado por preparar-maquete.cjs) ---- */
 .cg-root .rail, .cg-root .mlogo, .cg-root .top .org, .cg-root #themeBtn { display: none !important; }
 .cg-root .top, .cg-root .main { margin-left: 0 !important; }
+/* a barra de cima do artefacto (pesquisa, nomes ocultos, sino, avatar) sai: a app já tem a sua */
+.cg-root .top { display: none !important; }
+.cg-root .lg-lw .lg-pn { top: 16px !important; }
 `;
 fs.writeFileSync(path.join(OUT, "maquete.css"), `/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template ${sha.slice(0, 12)} — não editar à mão. */\n${scoped}\n${ENCAIXE}`);
 
