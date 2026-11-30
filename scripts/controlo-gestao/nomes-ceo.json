@@ -335,9 +335,17 @@
   "nome": "Analista · Cérebro e agentes",
   "oque": "O que o Analista de Gestão consulta para responder sobre Cérebro e agentes."
  },
+ "i.an.comerciais": {
+  "nome": "Analista · comerciais",
+  "oque": "O que o Analista de Gestão consulta para responder sobre os comerciais."
+ },
  "i.an.detalhe_negocio": {
   "nome": "Analista · detalhe de um negócio",
   "oque": "O que o Analista de Gestão consulta para responder sobre detalhe de um negócio."
+ },
+ "i.an.faturacao": {
+  "nome": "Analista · faturação",
+  "oque": "O que o Analista de Gestão consulta para responder sobre a faturação."
  },
  "i.an.funil_comercial": {
   "nome": "Analista · funil comercial",
@@ -351,9 +359,25 @@
   "nome": "Analista · lista de negócios",
   "oque": "O que o Analista de Gestão consulta para responder sobre lista de negócios."
  },
+ "i.an.navegar": {
+  "nome": "Analista · abrir um ecrã do painel",
+  "oque": "O Analista usa-a para abrir o ecrã do painel de que se está a falar."
+ },
  "i.an.o_que_aconteceu": {
   "nome": "Analista · o que aconteceu",
   "oque": "O que o Analista de Gestão consulta para responder sobre o que aconteceu."
+ },
+ "i.an.obras": {
+  "nome": "Analista · obras",
+  "oque": "O que o Analista de Gestão consulta para responder sobre as obras."
+ },
+ "i.an.operacao": {
+  "nome": "Analista · operação",
+  "oque": "O que o Analista de Gestão consulta para responder sobre a operação da empresa."
+ },
+ "i.an.recursos": {
+  "nome": "Analista · pessoas e equipamentos",
+  "oque": "O que o Analista de Gestão consulta para responder sobre as pessoas e os equipamentos."
  },
  "i.an.resumo_empresa": {
   "nome": "Analista · resumo da empresa",

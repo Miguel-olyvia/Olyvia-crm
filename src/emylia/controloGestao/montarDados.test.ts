@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { montarD, montarSnapshot, type BaseCG } from "./montarDados";
+import { aplicarSaude, montarD, montarSnapshot, type BaseCG, type LinhagemCG } from "./montarDados";
 import { MARKUP } from "./maquete/maquete.js";
 import fonteMaquete from "./maquete/maquete.js?raw";
 import linhagem from "./linhagem.app.json";
@@ -63,5 +63,27 @@ describe("maquete gerada para a app", () => {
     expect(txt).not.toMatch(/snapshot|Mudelar/);
     expect(linhagem.nos.filter((n) => n.camada === "extracao").every((n) => /cg_ler_/.test(String((n as { tecnico?: string }).tecnico)))).toBe(true);
     expect(linhagem.nos.every((n) => n.valor_painel === null && n.valor_hoje === null)).toBe(true);
+  });
+});
+
+describe("Saúde em direto (aplicarSaude)", () => {
+  const lig = () => ({ ...linhagem, nos: linhagem.nos.map((n) => ({ ...n })) }) as unknown as LinhagemCG;
+  const no = (L: LinhagemCG) => L.nos.find((n) => n.id === "t.client_contracts.signature_method")!;
+
+  it("contratos com a prova do SMS mas sem a forma gravada: aviso, não incoerência", () => {
+    const L = aplicarSaude(lig(), { "t.client_contracts.signature_method": { n: 0, total: 39, exemplos: [], aviso: 39, exemplos_aviso: ["CC-2026-0040"] } });
+    expect(no(L).estado).toBe("suspeito");
+    expect(no(L).nota).toMatch(/39 de 39 contratos assinados sem a forma de assinatura gravada.*CC-2026-0040/);
+  });
+
+  it("sem forma nem prova: continua incoerência", () => {
+    const L = aplicarSaude(lig(), { "t.client_contracts.signature_method": { n: 1, total: 12, exemplos: ["CC-1"], aviso: 11, exemplos_aviso: [] } });
+    expect(no(L).estado).toBe("incoerencia_bd");
+    expect(no(L).nota).toMatch(/1 de 12 .*e mais 11 sem a forma gravada/);
+  });
+
+  it("tudo gravado: OK", () => {
+    const L = aplicarSaude(lig(), { "t.client_contracts.signature_method": { n: 0, total: 39, exemplos: [], aviso: 0, exemplos_aviso: [] } });
+    expect(no(L).estado).toBe("ok");
   });
 });
