@@ -6,11 +6,12 @@
  * Ao vivo como as Operações (ver useDadosCG): quando chegam dados novos o painel redesenha-se no mesmo separador, com a mesma gaveta
  * (estão no endereço) e no mesmo sítio do scroll. Com uma simulação, o Modo reunião ou o ⌘K abertos, espera que se fechem.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { useDadosCG } from "@/hooks/controloGestao/useDadosCG";
 import { MARKUP, arrancarMaquete } from "@/emylia/controloGestao/maquete/maquete.js";
+import { criarMotorApp } from "@/emylia/controloGestao/analista/motorApp";
 import "@/emylia/controloGestao/maquete/maquete.css";
 
 function Aviso({ titulo, texto }: { titulo: string; texto: string }) {
@@ -25,7 +26,8 @@ function Aviso({ titulo, texto }: { titulo: string; texto: string }) {
 /** O utilizador está a meio de alguma coisa que um redesenho apagaria? */
 function ocupado(raiz: HTMLElement) {
   const aberto = (sel: string) => { const el = raiz.querySelector<HTMLElement>(sel); return !!el && !el.hidden; };
-  return !!raiz.querySelector("#simbar.on") || raiz.querySelector("#simBtn")?.getAttribute("aria-expanded") === "true" || aberto("#meet") || aberto("#ask");
+  // o Analista aberto também conta: um redesenho apagava a conversa
+  return !!raiz.querySelector("#simbar.on") || raiz.querySelector("#simBtn")?.getAttribute("aria-expanded") === "true" || aberto("#meet") || aberto("#ask") || aberto("#an");
 }
 
 /** O elemento que faz scroll à volta do painel (o conteúdo da app), ou o documento. */
@@ -45,6 +47,8 @@ export default function ControloGestao() {
   navRef.current = navigate;
   const [mostrados, setMostrados] = useState<typeof dados>(null);
   const montadoRef = useRef(false);
+  // Analista de Gestão (Gemini pela Edge Function controlo-gestao-ai): um motor por empresa; o registo do CEO dura a sessão
+  const motor = useMemo(() => (org ? criarMotorApp({ org }) : null), [org]);
 
   // dados novos: mostra já, ou espera que o utilizador acabe o que está a fazer
   useEffect(() => {
@@ -66,7 +70,13 @@ export default function ControloGestao() {
     raiz.innerHTML = MARKUP;
     let parar: (() => void) | null = null;
     try {
-      parar = arrancarMaquete(structuredClone(dados.D), raiz, { ir: (rota) => navRef.current(rota), semAnimacao: montadoRef.current });
+      parar = arrancarMaquete(structuredClone(dados.D), raiz, {
+        ir: (rota) => navRef.current(rota),
+        semAnimacao: montadoRef.current,
+        claude: motor ?? undefined,
+        // o pptxgenjs só se carrega quando se pede um PPTX (a CSP não deixa o CDN da maquete)
+        pptx: () => import("pptxgenjs").then((m) => m.default),
+      });
     } catch (e) {
       raiz.innerHTML = "";
       throw e;
@@ -77,7 +87,7 @@ export default function ControloGestao() {
       parar?.();
       raiz.innerHTML = "";
     };
-  }, [mostrados, org]);
+  }, [mostrados, org, motor]);
 
   // ao trocar de organização começa do zero (sem guardar o scroll da anterior)
   useEffect(() => () => { montadoRef.current = false; }, [org]);
