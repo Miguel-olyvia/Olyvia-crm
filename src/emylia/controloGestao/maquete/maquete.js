@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 5e890aecc561 — não editar à mão.
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 8389ec2af0c4 — não editar à mão.
  * O código abaixo é o da maquete aprovada do Controlo de Gestão, sem alterações de lógica (ver TROCAS no script).
  * O Analista usa opts.claude (analista/motorApp.ts: Gemini pela Edge Function controlo-gestao-ai); sem ele fica escondido. */
 /* eslint-disable */
@@ -3739,7 +3739,7 @@ function ligRedeHtml() {
    A empresa vista como uma cadeia: do pedido ao dinheiro recebido. Os números são os do resto do painel (NEG_OK, CART, M, contratado,
    como()); só se juntam datas que já vêm nas leituras (criado, proposta enviada/aceite, contrato, EC, faturas, pagamentos, obra).
    Sem histórico de fases na leitura: nas fases 0-2 o tempo conta desde que o pedido entrou. */
-const LGG = { f: "", sel: null, exc: false };
+const LGG = { f: "", sel: null, exc: false, v: null, ap: null };
 const LGG_ET = [
   { k: "contactar", t: "Por contactar", d: "Pedido entrou, ainda ninguém ligou" },
   { k: "contacto", t: "Contacto", d: "Já houve contacto, falta marcar a visita" },
@@ -3853,16 +3853,16 @@ function lggFaixasHtml(R) {
   const pos = NEG_OK.filter(n => !negFora(n)).flatMap(n => n.pos), posT = sum(pos.map(p => p.total)), posR = sum(pos.map(p => p.receb)), posAb = pos.filter(p => p.receb < p.total - 0.5);
   const obras = D.obras.filter(o => o.ok && o.estado !== "concluida"), hP = sum(obras.map(o => o.hPrev)), hR = sum(obras.map(o => o.hReal || 0));
   return `<div class="lgg-fx">
-    <section class="lgg-f"><h3>${ico("euro", "sm")}Dinheiro <span class="ts">com IVA · carteira aceite</span></h3>
+    <section class="lgg-f f-dinheiro"><h3>${ico("euro", "sm")}Dinheiro <span class="ts">com IVA · carteira aceite</span></h3>
       <div class="row"><span>Contratado</span><b class="n">${eur(R.assin)}</b></div>${barra(R.assin, R.assin)}
       <div class="row"><span>Faturado</span><b class="n">${eur(R.fat)} <span class="ts">${R.assin ? pct(R.fat / R.assin, 0) : ""}</span></b></div>${barra(R.fat, R.assin)}
       <div class="row"><span>Recebido</span><b class="n">${eur(R.rec)} <span class="ts">${R.assin ? pct(R.rec / R.assin, 0) : ""}</span></b></div>${barra(R.rec, R.assin)}
       <p class="ts">Por faturar ${eur(Math.max(0, R.assin - R.fat))} · por receber ${eur(Math.max(0, R.assin - R.rec))}</p></section>
-    <section class="lgg-f"><h3>${ico("users", "sm")}Equipas <span class="ts">obras por acabar</span></h3>
+    <section class="lgg-f f-equipas"><h3>${ico("users", "sm")}Equipas <span class="ts">obras por acabar</span></h3>
       <div class="row"><span>Horas vendidas</span><b class="n">${num(hP)} h</b></div>${barra(hP, hP)}
       <div class="row"><span>Horas já registadas</span><b class="n">${num(hR)} h</b></div>${barra(hR, hP)}
       <p class="ts">${R.cap ? `Trabalho em carteira: <b>${txt(R.cap.v)}</b>${R.cap.vs ? " · " + txt(R.cap.vs) : ""}` : ""}</p></section>
-    <section class="lgg-f"><h3>${ico("box", "sm")}Compras <span class="ts">encomendas a fornecedor</span></h3>
+    <section class="lgg-f f-compras"><h3>${ico("box", "sm")}Compras <span class="ts">encomendas a fornecedor</span></h3>
       <div class="row"><span>Encomendado</span><b class="n">${eur(posT)}</b></div>${barra(posT, posT)}
       <div class="row"><span>Recebido</span><b class="n">${eur(posR)} <span class="ts">${posT ? pct(posR / posT, 0) : ""}</span></b></div>${barra(posR, posT)}
       <p class="ts">${pl(posAb.length, "encomenda por receber", "encomendas por receber")}</p></section></div>`;
@@ -3911,11 +3911,82 @@ function lggNegocioHtml(G) {
     <div class="lgg-ac"><a class="btn sm" href="#/negocios/neg/${n.numero}">Ficha completa do negócio</a>${o ? `<a class="btn sm" href="#/obras/obra/${esc(o.codigo)}">Ver a obra</a>` : ""}</div></div>`;
 }
 
+/* ---- v2l · a Análise de gestão em rede: os passos da cadeia como nós, os negócios à volta de cada passo, as partículas a correr
+   no sentido do processo (mais depressa onde o passo é rápido), e Dinheiro, Compras e Equipas como nós de apoio. */
+const LGG_W = 1200, LGG_H = 560;
+const LGG_AP = [
+  { k: "dinheiro", t: "Dinheiro", ic: "euro", x: 905, y: 70, liga: ["financeiro", "obra", "receber", "fechado"] },
+  { k: "compras", t: "Compras", ic: "box", x: 600, y: 505, liga: ["arranque", "obra"] },
+  { k: "equipas", t: "Equipas", ic: "users", x: 930, y: 505, liga: ["arranque", "obra"] }
+];
+const lggPos = i => ({ x: 70 + i * ((LGG_W - 140) / (LGG_ET.length - 1)), y: i % 2 ? 320 : 240 });
+function lggApoio(R) {
+  const pos = NEG_OK.filter(n => !negFora(n)).flatMap(n => n.pos), posT = sum(pos.map(p => p.total)), posR = sum(pos.map(p => p.receb));
+  const obras = D.obras.filter(o => o.ok && o.estado !== "concluida"), hP = sum(obras.map(o => o.hPrev)), hR = sum(obras.map(o => o.hReal || 0));
+  return {
+    dinheiro: { v: `${eur(R.rec)} recebido`, s: `de ${eur(R.assin)} contratado`, f: R.assin ? R.rec / R.assin : 0 },
+    compras: { v: `${eur(posR)} recebido`, s: `de ${eur(posT)} encomendado`, f: posT ? posR / posT : 0 },
+    equipas: { v: `${num(hR)} h registadas`, s: `de ${num(hP)} h vendidas`, f: hP ? hR / hP : 0 }
+  };
+}
+
+function lggRedeHtml(G, R) {
+  const maxE = Math.max(1, ...G.et.map(e => e.eur)), AP = lggApoio(R);
+  const segue = LGG.sel ? G.xs.find(r => String(r.n.numero) === LGG.sel) : null;
+  const visto = i => !segue || (segue.k === "perdido" ? i <= segue.alc : i <= segue.alc);
+  const P = G.et.map((e, i) => ({ ...lggPos(i), r: 16 + 26 * Math.sqrt(e.eur / maxE) + (e.n ? 4 : 0) }));
+  const ar = G.et.slice(0, -1).map((e, i) => {
+    const a = P[i], b = P[i + 1], w = e.passa == null ? 1.5 : 2 + 8 * e.passa, n = e.passa == null ? 0 : Math.max(1, Math.round(e.passa * 5));
+    const s = Math.min(12, Math.max(2.5, 2.5 + (e.normal.med || 3) * 0.4)), on = visto(i + 1);
+    return `<line class="lgg-ed${on ? "" : " fx"}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-width="${w.toFixed(1)}" data-pn="${n}" data-ps="${s.toFixed(1)}"></line>
+      ${e.passa != null ? `<text class="lgg-el" x="${(a.x + b.x) / 2}" y="${(a.y + b.y) / 2 - 10}">${pct(e.passa, 0)}</text>` : ""}`;
+  }).join("");
+  const apL = LGG_AP.flatMap(a => a.liga.map(k => { const p = P[LGG_IX[k]]; return `<line class="lgg-ea${segue ? " fx" : ""}" x1="${p.x}" y1="${p.y}" x2="${a.x}" y2="${a.y}"></line>`; })).join("");
+  const nos = G.et.map((e, i) => {
+    const p = P[i], pr = e.parados.length, cls = pr ? "pr" : e.n ? "ok" : "vz", sel = LGG.f === e.k;
+    const dots = e.xs.map((r, j) => {
+      const anel = Math.floor(j / 24), cap = Math.min(24, e.xs.length - anel * 24), ang = -Math.PI / 2 + (2 * Math.PI * (j % 24)) / cap, rr = p.r + 11 + anel * 11;
+      const eu = segue && segue === r;
+      return `<circle class="lgg-dn${r.parado ? " pr" : ""}${eu ? " eu" : ""}${r.n.ok ? "" : " xt"}" cx="${(p.x + rr * Math.cos(ang)).toFixed(1)}" cy="${(p.y + rr * Math.sin(ang)).toFixed(1)}" r="${eu ? 7 : r.parado ? 5.5 : 4.5}" data-lggn="${r.n.numero}" tabindex="0" role="button" aria-label="${esc(`Nº ${r.n.numero}, ${txt(nm(r.n.cliente))}, ${eur(r.pf)}${r.parado ? ", parado: " + r.porque : ""}. Abrir o percurso.`)}"><title>${esc(`Nº ${r.n.numero} · ${txt(nm(r.n.cliente))} · ${eur(r.pf)}${r.parado ? " · parado: " + r.porque : ""}`)}</title></circle>`;
+    }).join("");
+    const lab = i % 2 ? p.y + p.r + 30 + (e.xs.length > 24 ? 11 : 0) : p.y - p.r - 34 - (e.xs.length > 24 ? 11 : 0);
+    return `<g class="lgg-nd ${cls}${sel ? " sel" : ""}${visto(i) ? "" : " fx"}" data-lggf="${e.k}" tabindex="0" role="button" aria-pressed="${sel}" aria-label="${esc(`${e.t}: ${e.n} negócios, ${eur(e.eur)} sem IVA${pr ? `, ${pr} parados` : ""}. Ver a lista.`)}">
+      <circle class="c" cx="${p.x}" cy="${p.y}" r="${p.r.toFixed(1)}"></circle><text class="n" x="${p.x}" y="${p.y + 6}">${num(e.n)}</text>
+      <text class="t" x="${p.x}" y="${lab}">${esc(e.t)}</text><text class="e" x="${p.x}" y="${lab + 15}">${e.n ? eur(e.eur) : "vazio"}${pr ? ` · ${pr} parado${pr > 1 ? "s" : ""}` : ""}</text></g>${dots}`;
+  }).join("");
+  const ap = LGG_AP.map(a => { const v = AP[a.k], sel = LGG.ap === a.k;
+    return `<g class="lgg-ap${sel ? " sel" : ""}${segue ? " fx" : ""}" data-lgga="${a.k}" tabindex="0" role="button" aria-pressed="${sel}" aria-label="${esc(`${a.t}: ${v.v} ${v.s}. Ver os números.`)}">
+      <rect x="${a.x - 92}" y="${a.y - 30}" width="184" height="60" rx="14"></rect><text class="t" x="${a.x}" y="${a.y - 10}">${a.t}</text>
+      <text class="v" x="${a.x}" y="${a.y + 7}">${esc(v.v)}</text><text class="s" x="${a.x}" y="${a.y + 21}">${esc(v.s)}</text>
+      <rect class="bb" x="${a.x - 70}" y="${a.y + 25}" width="140" height="3" rx="1.5"></rect><rect class="bf" x="${a.x - 70}" y="${a.y + 25}" width="${(140 * Math.min(1, v.f)).toFixed(1)}" height="3" rx="1.5"></rect></g>`; }).join("");
+  const svg = `<svg class="lgg-rd${segue ? " seg" : ""}" id="lggRd" viewBox="0 0 ${LGG_W} ${LGG_H}" role="group" aria-label="Rede da empresa: os passos do pedido ao dinheiro, os negócios em cada passo e os apoios">
+    <g>${apL}</g><g>${ar}</g><g id="lggPt" aria-hidden="true"></g><g>${ap}</g><g>${nos}</g></svg>`;
+  const segTx = segue ? `<div class="lgg-sg">${ico("radar", "sm")}<span>A seguir o <b>Nº ${segue.n.numero}</b>: acesos os passos por onde já passou; agora em <b>${segue.k === "perdido" ? "Perdido ou anulado" : LGG_ET[LGG_IX[segue.k]].t}</b>${segue.parado ? ` · parado: ${esc(segue.porque)}` : ""}.</span><button type="button" class="btn sm" data-lggx>Deixar de seguir</button></div>` : "";
+  const leg = `<p class="ts lgg-leg">O tamanho de cada passo é o valor que lá está; os pontos à volta são os negócios (a vermelho, parados); a grossura das ligações é a % que passa ao passo seguinte e as partículas andam mais devagar onde o passo demora mais. Carrega num passo para ver os negócios, num ponto para seguir um negócio, e em Dinheiro, Compras ou Equipas para ver os números.</p>`;
+  const tab = LGG.f ? lggTabelaHtml(G) : "", pn = LGG.sel ? `<aside class="lgg-pn" aria-label="Percurso do negócio">${lggNegocioHtml(G)}</aside>` : "";
+  const fx = LGG.ap ? lggFaixasHtml(R).replace('<div class="lgg-fx">', `<div class="lgg-fx ap-${LGG.ap}">`) : "";
+  return `${segTx}<div class="lgg-rw">${svg}</div>${leg}${fx}${tab || pn ? `<div class="lgg-lw lgg-lw1">${pn}${tab}</div>` : ""}`;
+}
+
+/* partículas: só enquanto a rede está no ecrã e sem «reduzir movimento» */
+function lggAnimar() {
+  const svg = $("#lggRd"), g = $("#lggPt"); if (!svg || !g) return;
+  const ls = [...svg.querySelectorAll("line.lgg-ed")].filter(l => +l.dataset.pn > 0 && !l.classList.contains("fx"));
+  const ps = ls.flatMap(l => { const x1 = +l.getAttribute("x1"), y1 = +l.getAttribute("y1"), x2 = +l.getAttribute("x2"), y2 = +l.getAttribute("y2"), n = +l.dataset.pn, s = +l.dataset.ps;
+    return Array.from({ length: n }, (_, j) => { const c = document.createElementNS("http://www.w3.org/2000/svg", "circle"); c.setAttribute("r", "3"); c.setAttribute("class", "lgg-pt"); g.appendChild(c); return { c, x1, y1, x2, y2, s, o: j / n }; }); });
+  const pinta = t => ps.forEach(p => { const f = REDUZ() ? (p.o + 0.5 / ps.length) % 1 : (t / 1000 / p.s + p.o) % 1; p.c.setAttribute("cx", (p.x1 + (p.x2 - p.x1) * f).toFixed(1)); p.c.setAttribute("cy", (p.y1 + (p.y2 - p.y1) * f).toFixed(1)); });
+  if (REDUZ()) { pinta(0); return; }
+  const passo = t => { if (!svg.isConnected) return; pinta(t); requestAnimationFrame(passo); };
+  requestAnimationFrame(passo);
+}
+
 function lggHtml() {
   const G = lggDados(), R = lggResumo(G);
+  if (!LGG.v) LGG.v = matchMedia("(max-width:760px)").matches ? "quadro" : "rede";
   const garTx = R.gar ? `${R.gar.t}: ${pl(R.gar.parados.length, "parado", "parados")}${sum(R.gar.parados.map(r => r.pf)) ? " · " + eur(sum(R.gar.parados.map(r => r.pf))) : ""}` : "nenhum passo com negócios parados";
-  const corpo = `${lggTabelaHtml(G)}`;
-  return `<section class="card lgg" aria-labelledby="lggT"><div class="ch"><div><h2 id="lggT">Como a empresa está a funcionar</h2>${subt("Do pedido ao dinheiro recebido, com os números de hoje. Carrega num passo para ver os negócios e num negócio para ver o percurso todo.", "Os valores são os mesmos do resto do painel (negócios válidos, carteira aceite, margem esperada). Os tempos saem das datas registadas: pedido, proposta, contrato, EC, faturas, pagamentos e obra.")}</div></div>
+  const seg = `<div class="seg" role="group" aria-label="Forma de ver">${[["rede", "Rede"], ["quadro", "Quadro"]].map(([k, t]) => `<button type="button" data-lggv="${k}" aria-pressed="${LGG.v === k}">${t}</button>`).join("")}</div>`;
+  const quadro = `${lggCadeiaHtml(G)}${lggFaixasHtml(R)}<div class="lgg-lw${LGG.sel ? " has-ng" : ""}">${lggTabelaHtml(G)}${LGG.sel ? `<aside class="lgg-pn" aria-label="Percurso do negócio">${lggNegocioHtml(G)}</aside>` : ""}</div>`;
+  return `<section class="card lgg" aria-labelledby="lggT"><div class="ch"><div><h2 id="lggT">Como a empresa está a funcionar</h2>${subt("Do pedido ao dinheiro recebido, com os números de hoje. Carrega num passo para ver os negócios e num negócio para ver o percurso todo.", "Os valores são os mesmos do resto do painel (negócios válidos, carteira aceite, margem esperada). Os tempos saem das datas registadas: pedido, proposta, contrato, EC, faturas, pagamentos e obra.")}</div>${seg}</div>
     <div class="lgg-ks">
       ${lggKpi("Do pedido à EC", R.ciclo == null ? "—" : lggDiasTx(R.ciclo), `mediana de ${pl(R.nCiclo, "negócio", "negócios")}`)}
       ${lggKpi("Do pedido ao 1.º pagamento", R.aoDinheiro == null ? "—" : lggDiasTx(R.aoDinheiro), `mediana de ${pl(R.nDinheiro, "negócio", "negócios")}`)}
@@ -3923,17 +3994,19 @@ function lggHtml() {
       ${lggKpi("Margem da carteira", `${pct(M.T.mOrc)} → ${pct(M.T.mEac)}`, "na proposta → esperada no fim")}
       ${lggKpi("Onde está parado", R.gar ? esc(R.gar.t) : "nada parado", R.gar ? garTx : "", R.gar ? "bad" : "ok")}
     </div>
-    ${lggCadeiaHtml(G)}
-    ${lggFaixasHtml(R)}
-    <div class="lgg-lw${LGG.sel ? " has-ng" : ""}">${corpo}${LGG.sel ? `<aside class="lgg-pn" aria-label="Percurso do negócio">${lggNegocioHtml(G)}</aside>` : ""}</div></section>`;
+    ${LGG.v === "rede" ? lggRedeHtml(G, R) : quadro}</section>`;
 }
 
 function lggMontar(main) {
-  main.querySelectorAll("[data-lggf]").forEach(b => b.addEventListener("click", () => { const k = b.dataset.lggf; LGG.f = LGG.f === k ? "" : k; renderView(); const nb = $(`[data-lggf="${k}"]`); if (nb) nb.focus(); }));
-  const abrir = tr => { LGG.sel = LGG.sel === tr.dataset.lggn ? null : tr.dataset.lggn; renderView(); const p = $(".lgg-pn"); if (p) p.scrollIntoView({ behavior: REDUZ() ? "auto" : "smooth", block: "nearest" }); };
-  main.querySelectorAll("[data-lggn]").forEach(tr => { tr.addEventListener("click", () => abrir(tr)); tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(tr); } }); });
-  const x = main.querySelector("[data-lggx]"); if (x) x.addEventListener("click", () => { const k = LGG.sel; LGG.sel = null; renderView(); const tr = $(`[data-lggn="${k}"]`); if (tr) tr.focus(); });
+  const foca = sel => { const nb = $(sel); if (nb) nb.focus(); };
+  const ativa = (el, f) => { el.addEventListener("click", f); if (el.tagName !== "BUTTON") el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); f(); } }); };
+  main.querySelectorAll("[data-lggv]").forEach(b => ativa(b, () => { if (LGG.v === b.dataset.lggv) return; LGG.v = b.dataset.lggv; renderView(); foca(`[data-lggv="${LGG.v}"]`); }));
+  main.querySelectorAll("[data-lggf]").forEach(b => ativa(b, () => { const k = b.dataset.lggf; LGG.f = LGG.f === k ? "" : k; LGG.ap = null; renderView(); foca(`[data-lggf="${k}"]`); }));
+  main.querySelectorAll("[data-lgga]").forEach(b => ativa(b, () => { const k = b.dataset.lgga; LGG.ap = LGG.ap === k ? null : k; renderView(); foca(`[data-lgga="${k}"]`); const f = $(".lgg-fx"); if (f) f.scrollIntoView({ behavior: REDUZ() ? "auto" : "smooth", block: "nearest" }); }));
+  main.querySelectorAll("[data-lggn]").forEach(tr => ativa(tr, () => { const k = tr.dataset.lggn; LGG.sel = LGG.sel === k ? null : k; renderView(); const p = $(".lgg-pn"); if (p) p.scrollIntoView({ behavior: REDUZ() ? "auto" : "smooth", block: "nearest" }); }));
+  main.querySelectorAll("[data-lggx]").forEach(x => x.addEventListener("click", () => { const k = LGG.sel; LGG.sel = null; renderView(); foca(`[data-lggn="${k}"]`); }));
   const c = $("#lggExc"); if (c) c.addEventListener("change", () => { LGG.exc = c.checked; renderView(); });
+  lggAnimar();
 }
 
 function vLigacoes() {
