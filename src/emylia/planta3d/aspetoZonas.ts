@@ -7,7 +7,8 @@ import { sem } from "./catalogo3d";
 import type { LigacoesDeZonas, ZonaGlb } from "./zonasGlb";
 
 /** A rugosidade de cada superfície (0 = espelho, 1 = baço): constantes fáceis de afinar. */
-export const ROUGHNESS: Readonly<Record<Superficie, number>> = { polida: 0.15, acetinada: 0.4, mate: 0.8 };
+/** 30/11: a «escovada» fica a meio caminho entre a acetinada e a mate (reflexo alongado e difuso; a rugosidade é o que o material permite). */
+export const ROUGHNESS: Readonly<Record<Superficie, number>> = { polida: 0.15, acetinada: 0.4, escovada: 0.6, mate: 0.8 };
 /** A rugosidade de um metal sem superfície escolhida, e o `metalness` de um metal. */
 export const ROUGHNESS_METAL = 0.3;
 export const METALNESS_METAL = 1;
@@ -15,7 +16,7 @@ export const METALNESS_METAL = 1;
  * 25/11: a rugosidade de um METAL por superfície. Um metal só se lê como tal com reflexos, e a rugosidade decide se o reflexo é um espelho ou uma mancha: polida (cromo, espelho),
  * acetinada (cobre, ouro escovado ao toque) e mate (escovado). Mais estreita e mais baixa do que a dos não metais (`ROUGHNESS`), que ficam como estavam.
  */
-export const ROUGHNESS_METAL_POR_SUPERFICIE: Readonly<Record<Superficie, number>> = { polida: 0.14, acetinada: 0.34, mate: 0.55 };
+export const ROUGHNESS_METAL_POR_SUPERFICIE: Readonly<Record<Superficie, number>> = { polida: 0.14, acetinada: 0.34, escovada: 0.45, mate: 0.55 };
 
 /** O que se aplica ao material de uma zona. `metalness` ausente: não se mexe (um não metal só muda a rugosidade). */
 export interface MaterialZona { roughness: number; metalness?: number }
@@ -28,8 +29,9 @@ export function materialDaSuperficie(superficie: Superficie | null, metal: boole
   return superficie ? { roughness: ROUGHNESS[superficie] } : null;
 }
 
-const NOMES_SUPERFICIE = new Set(["brilho", "tonalidade"]);
-/** O atributo que dá a superfície às zonas: «Brilho» ou «Tonalidade» (nome ou código) com «Tem aspeto» ligado. */
+// 30/11: a «Tonalidade» passou a chamar-se «Superfície» (o code `tonalidade` não mudou): reconhece-se pelo código e pelo novo nome.
+const NOMES_SUPERFICIE = new Set(["brilho", "tonalidade", "superficie"]);
+/** O atributo que dá a superfície às zonas: «Brilho», «Tonalidade» ou «Superfície» (nome ou código) com «Tem aspeto» ligado. */
 export function ehAtributoDeSuperficie(d: AtributoDef): boolean {
   return d.temAspeto === true && (NOMES_SUPERFICIE.has(sem(d.nome).trim()) || NOMES_SUPERFICIE.has(d.codigo.toLowerCase()));
 }

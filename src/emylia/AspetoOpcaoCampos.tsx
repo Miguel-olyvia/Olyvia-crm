@@ -1,4 +1,4 @@
-// 25/11: os campos do aspeto de uma opção (atributo com «Tem aspeto»): «É metal» e a «Superfície por omissão» (nenhuma, polida, acetinada, mate). Só o ecrã: quem o usa (OpcaoForm de
+// 25/11: os campos do aspeto de uma opção (atributo com «Tem aspeto»): «É metal» e a «Superfície por omissão» (nenhuma, polida, acetinada, escovada, mate). Só o ecrã: quem o usa (OpcaoForm de
 // GestaoAtributos) guarda com aspetoOpcaoDados.definirAspetoOpcao. A superfície por omissão é a que a opção dá à zona que pinta; o atributo «Brilho» (ou «Tonalidade») escolhido num produto manda sobre ela.
 import { useId } from "react";
 import { Chips, NOTA } from "./pecasForm";

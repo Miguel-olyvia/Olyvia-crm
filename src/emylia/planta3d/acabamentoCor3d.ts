@@ -29,6 +29,8 @@ function classeDoNome(d: Pick<AtributoDef, "nome" | "codigo">): ClasseCor | null
   if (n === "cor" || c === "cor") return { papel: "geral", nivel: 3 };
   if (n === "acabamento do corpo" || c === "acabamento_corpo") return { papel: "corpo", nivel: 0 };
   if (n === "acabamento da frente" || c === "acabamento_frente") return { papel: "frente", nivel: 0 };
+  // 30/11: o código acabamento_cor passou a chamar-se «Acabamento» (o antigo, code acabamento, saiu): o código é que o reconhece, por isso vem ANTES do nome «acabamento» abaixo.
+  // O novo «Vidro» (code vidro) e a «Superfície» (code tonalidade) não são classes de cor: não entram aqui.
   if (n === "acabamento da cor" || c === "acabamento_cor") return { papel: "geral", nivel: 0 };
   if (n === "decor" || c === "decor") return { papel: "geral", nivel: 1 };
   if (n === "acabamento" || c === "acabamento") return { papel: "geral", nivel: 2 };
