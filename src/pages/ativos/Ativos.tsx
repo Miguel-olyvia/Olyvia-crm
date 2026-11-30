@@ -52,6 +52,8 @@ import { cn } from "@/lib/utils";
 
 export const PERMISSAO_VER_ATIVOS = "ativos.view";
 export const PERMISSAO_EDITAR_ATIVOS = "ativos.edit";
+// Ver os valores (compra, residual, manutenção, rendas) é ativos.custos.view, mas quem decide é a base: a lista traz `pode_ver_custos`
+// (`dados.podeVerCustos`) e a página não lê a permissão no cliente.
 // O valor em produtos de um armazém ligado: a base exige as duas (inventory.view e products.view_cost).
 const PERMISSAO_VER_STOCK = "inventory.view";
 const PERMISSAO_VER_CUSTO_STOCK = "products.view_cost";
@@ -142,6 +144,8 @@ export default function Ativos() {
   const hoje = hojeLocal();
   const mes = hoje.slice(0, 7);
   const rhOculto = dados?.rhOculto ?? true;
+  // Sem `ativos.custos.view` a base não devolve os valores: nada de totais nem de valores, e registar e editar (que os escrevem) ficam desligados.
+  const podeVerCustos = dados?.podeVerCustos ?? true;
 
   const contagens = useMemo(
     () => Object.fromEntries(GRUPOS_ATIVO.map((g) => [g, dados ? doEstado(dados[g], estado).length : 0])) as Record<GrupoAtivo, number>,
@@ -194,13 +198,13 @@ export default function Ativos() {
           <p className="text-base font-semibold">{t(`ativos.vazio.titulo.${g}`)}</p>
           <p className="text-sm text-muted-foreground">{t(`ativos.vazio.corpo.${g}`)}</p>
         </div>
-        {podeEditar
+        {podeEditar && podeVerCustos
           ? (
             <Button type="button" onClick={(e) => registarAtivo(g, e.currentTarget)} className={BOTAO_PRINCIPAL}>
               <Plus className="h-4 w-4" aria-hidden="true" />{t("ativos.novo")}
             </Button>
           )
-          : <p className="text-sm text-muted-foreground">{t("ativos.vazio.ajudaSoVer")}</p>}
+          : <p className="text-sm text-muted-foreground">{t(podeEditar ? "ativos.custos.semPermissaoEditar" : "ativos.vazio.ajudaSoVer")}</p>}
       </div>
     );
   };
@@ -215,7 +219,7 @@ export default function Ativos() {
           <p className="text-sm text-muted-foreground">{t("ativos.vazio.pesquisa")}</p>
         </div>
       )
-      : <ListaAtivos grupo={g} ativos={filtrado} mes={mes} rhOculto={rhOculto} aoAbrir={(a, el) => { lembrar(el); setDetalheId(a.id); }} agoraMs={agoraMs} />;
+      : <ListaAtivos grupo={g} ativos={filtrado} mes={mes} rhOculto={rhOculto} aoAbrir={(a, el) => { lembrar(el); setDetalheId(a.id); }} agoraMs={agoraMs} podeVerCustos={podeVerCustos} />;
   };
 
   const resumo = (dadosDoGrupo: readonly Ativo[]): string =>
@@ -287,9 +291,15 @@ export default function Ativos() {
           <p className="max-w-3xl text-sm text-muted-foreground sm:text-base">{t("ativos.sub")}</p>
         </div>
         {podeEditar && leitura.estado === "ok" && (
-          <Button type="button" onClick={(e) => registarAtivo(grupo, e.currentTarget)} className={cn(BOTAO_PRINCIPAL, "w-full sm:w-auto")}>
+          <Button
+            type="button" onClick={(e) => registarAtivo(grupo, e.currentTarget)} disabled={!podeVerCustos}
+            aria-describedby={podeVerCustos ? undefined : "ativos-novo-motivo"} className={cn(BOTAO_PRINCIPAL, "w-full sm:w-auto")}
+          >
             <Plus className="h-4 w-4" aria-hidden="true" />{t("ativos.novo")}
           </Button>
+        )}
+        {podeEditar && leitura.estado === "ok" && !podeVerCustos && (
+          <p id="ativos-novo-motivo" className="w-full text-sm text-muted-foreground">{t("ativos.custos.semPermissaoEditar")}</p>
         )}
       </div>
 
@@ -342,7 +352,7 @@ export default function Ativos() {
         <>
           {!emSaidas && (
             <TotaisGrupo
-              grupo={grupo} totais={totaisAtivos(dados[grupo], mes)} parcial={dados.truncado} soEmUso={estado !== "ativos"}
+              grupo={grupo} totais={totaisAtivos(dados[grupo], mes)} parcial={dados.truncado} soEmUso={estado !== "ativos"} podeVerCustos={podeVerCustos}
               parado={grupo === "estrutura" ? custoParadoDosAtivos(dados.pessoa, mes, hoje) : null}
               livres={grupo === "pessoa" ? livres : null}
             />
@@ -396,7 +406,7 @@ export default function Ativos() {
       )}
 
       <AtivoDetalhe
-        ativo={detalhe} mes={mes} hoje={hoje} centrosCusto={dados?.centrosCusto ?? []} rhOculto={rhOculto} podeEditar={podeEditar} podeVerValorStock={podeVerValorStock}
+        ativo={detalhe} mes={mes} hoje={hoje} centrosCusto={dados?.centrosCusto ?? []} rhOculto={rhOculto} podeEditar={podeEditar} podeVerValorStock={podeVerValorStock} podeVerCustos={podeVerCustos}
         aoFechar={() => setDetalheId(null)} aoFecharFoco={devolverFoco} aoEditar={editar} aoDesativar={desativar} aoReativar={reativar}
         agoraMs={agoraMs} aoRequisitar={requisitar} aoRegistarRegresso={registarRegresso}
       />

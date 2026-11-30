@@ -21,9 +21,9 @@ type ParaValor = Pick<Ativo, "valorResidual" | "vidaMeses" | "desativadoEm"> & {
   catEquipamento?: Pick<CatEquipamentoLigado, "vidaAnos"> | null;
 };
 
-/** Os dados de um ativo que deprecia, com compra e data presentes. */
-type ParaDepreciar = Omit<ParaValor, "valorCompra" | "dataCompra"> & { valorCompra: number; dataCompra: string };
-const deprecia = (a: ParaValor): a is ParaDepreciar => a.valorCompra !== null && a.dataCompra !== null;
+/** Os dados de um ativo que deprecia, com compra, residual e data presentes (sem `ativos.custos.view` não há compra nem residual: não deprecia). */
+type ParaDepreciar = Omit<ParaValor, "valorCompra" | "valorResidual" | "dataCompra"> & { valorCompra: number; valorResidual: number; dataCompra: string };
+const deprecia = (a: ParaValor): a is ParaDepreciar => a.valorCompra !== null && a.valorResidual !== null && a.dataCompra !== null;
 
 /**
  * A vida em meses: a do ativo; sem ela (só nos de serviço), a do modelo do catálogo (anos x 12). `null` quando não há vida em

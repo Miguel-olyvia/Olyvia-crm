@@ -24,7 +24,8 @@ export function contaDoAtivo(a: Ativo): AtivoParaConta | null {
     if (a.rendaMensal === null || a.inicioAluguer === null) return null;
     return { forma: "alugado", rendaMensal: a.rendaMensal, inicioAluguer: a.inicioAluguer, fimAluguer: a.fimAluguer, desativadoEm: a.desativadoEm };
   }
-  if (a.valorCompra === null || a.dataCompra === null) return null;
+  // Sem `ativos.custos.view` a base não devolve a compra nem o residual: não há conta (nunca uma conta a zeros).
+  if (a.valorCompra === null || a.valorResidual === null || a.dataCompra === null) return null;
   return {
     forma: "comprado", valorCompra: a.valorCompra, valorResidual: a.valorResidual, dataCompra: a.dataCompra,
     // Um serviço sem vida própria usa a do modelo do catálogo.

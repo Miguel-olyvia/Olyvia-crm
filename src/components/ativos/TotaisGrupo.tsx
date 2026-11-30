@@ -60,12 +60,44 @@ interface Props {
   parado?: number | null;
   /** Só no separador Pessoas: quantos em uso estão livres (ninguém os tem). */
   livres?: number | null;
+  /**
+   * Tem `ativos.custos.view`. Falso: nada de valor atual, compra, amortizado, rendas nem parado (a base não devolveu os valores e os totais
+   * seriam zeros que parecem dados): fica «Sem permissão para ver custos» e a quantidade (e os livres, que não são um custo).
+   */
+  podeVerCustos?: boolean;
 }
 
-export function TotaisGrupo({ grupo, totais, parcial = false, soEmUso = false, parado = null, livres = null }: Props) {
+export function TotaisGrupo({ grupo, totais, parcial = false, soEmUso = false, parado = null, livres = null, podeVerCustos = true }: Props) {
   const { t } = useTranslation();
   const nomeGrupo = t(`ativos.grupo.${grupo}`);
   const Icone = ICONE_GRUPO[grupo];
+  if (!podeVerCustos) {
+    return (
+      <section aria-label={t("ativos.totais.titulo", { grupo: nomeGrupo })} className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <div className={cn(CARTAO, "flex min-w-0 flex-col gap-3 p-5 sm:p-7")}>
+          <div className="flex items-center gap-2.5">
+            <span aria-hidden="true" className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-lg", TOM_GRUPO[grupo])}>
+              <Icone className="h-4 w-4" />
+            </span>
+            <span className={ROTULO}>{t("ativos.ui.hero.rotulo", { grupo: nomeGrupo })}</span>
+          </div>
+          <p data-testid="totais-sem-permissao" className="text-2xl font-bold leading-tight tracking-tight sm:text-3xl">{t("ativos.custos.semPermissao")}</p>
+          <p className="max-w-prose text-sm text-muted-foreground">{t("ativos.custos.semPermissaoAjuda")}</p>
+          {/* As legendas do que a quantidade conta valem também sem custos: continua a ser uma quantidade em uso, e talvez parcial. */}
+          {(soEmUso || parcial) && (
+            <div className="space-y-0.5 text-xs text-muted-foreground">
+              {soEmUso && <p>{t("ativos.totais.soEmUso")}</p>}
+              {parcial && <p className="font-semibold text-amber-800 dark:text-warning">{t("ativos.totais.parcial")}</p>}
+            </div>
+          )}
+        </div>
+        <dl className="grid grid-cols-2 gap-3 sm:gap-4">
+          <Indicador id="total-quantidade" rotulo={t("ativos.totais.quantidade")} valor={String(totais.quantidade)} />
+          {grupo === "pessoa" && <Indicador rotulo={t("ativos.ui.kpi.livres")} valor={String(livres ?? 0)} legenda={t("ativos.ui.kpi.livresLegenda")} />}
+        </dl>
+      </section>
+    );
+  }
   const base = totais.amortizado + totais.valorAtual;
   const parteAmortizada = base > 0 ? Math.min(100, Math.max(0, (totais.amortizado / base) * 100)) : 0;
   const rendas = t(totais.alugados === 1 ? "ativos.totais.rendas1" : "ativos.totais.rendas", { valor: MARCA_VALOR, n: totais.alugados });

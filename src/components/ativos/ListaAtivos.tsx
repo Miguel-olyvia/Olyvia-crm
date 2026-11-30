@@ -31,6 +31,8 @@ interface Props {
   aoAbrir: (a: Ativo, origem: HTMLElement) => void;
   /** «Agora» em milissegundos (a página atualiza-o a cada minuto): o «atrasada» das máquinas requisitadas. */
   agoraMs?: number;
+  /** Tem `ativos.custos.view`. Falso: sem valor atual nem renda («Sem permissão para ver custos») e sem a vida dos comprados (depende do valor). */
+  podeVerCustos?: boolean;
 }
 
 function Ligacao({ a, rhOculto, agoraMs }: { a: Ativo; rhOculto: boolean; agoraMs: number }) {
@@ -80,8 +82,12 @@ function textoDaVida(v: VidaDaLinha, t: (k: string, p?: Record<string, string | 
 }
 
 /** A micro-barra de vida: o desenho é decorativo; o texto ao lado diz o mesmo em palavras. */
-function Vida({ a, mes }: { a: Ativo; mes: string }) {
+function Vida({ a, mes, podeVerCustos }: { a: Ativo; mes: string; podeVerCustos: boolean }) {
   const { t } = useTranslation();
+  // Um comprado sem custos não tem vida legível (a conta precisa da compra): «—», nunca «sem prazo». O contrato de um alugado são datas.
+  if (!podeVerCustos && a.forma === "comprado") {
+    return <span className="text-sm text-muted-foreground"><span className="sr-only">{t("ativos.col.vida")}: </span>—</span>;
+  }
   const v = vidaDaLinha(a, mes);
   const parado = a.estado === "desativado";
   return (
@@ -105,8 +111,11 @@ function Vida({ a, mes }: { a: Ativo; mes: string }) {
   );
 }
 
-function Valor({ a, mes }: { a: Ativo; mes: string }) {
+function Valor({ a, mes, podeVerCustos }: { a: Ativo; mes: string; podeVerCustos: boolean }) {
   const { t } = useTranslation();
+  if (!podeVerCustos) {
+    return <span data-testid="valor-sem-permissao" className={cn(SUB, "md:block md:text-right")}>{t("ativos.custos.semPermissao")}</span>;
+  }
   if (a.forma === "alugado") {
     const [antes, depois] = partirTexto(t("ativos.lista.rendaMes", { valor: MARCA_VALOR }), MARCA_VALOR);
     return (
@@ -135,7 +144,7 @@ function Valor({ a, mes }: { a: Ativo; mes: string }) {
   );
 }
 
-export function ListaAtivos({ grupo, ativos, mes, rhOculto, aoAbrir, agoraMs }: Props) {
+export function ListaAtivos({ grupo, ativos, mes, rhOculto, aoAbrir, agoraMs, podeVerCustos = true }: Props) {
   const { t } = useTranslation();
   const agora = agoraMs ?? Date.now();
   const colunaValor = ativos.every((a) => a.forma === "alugado") ? "ativos.col.renda" : ativos.some((a) => a.forma === "alugado") ? "ativos.col.valorOuRenda" : "ativos.col.valorAtual";
@@ -196,8 +205,8 @@ export function ListaAtivos({ grupo, ativos, mes, rhOculto, aoAbrir, agoraMs }: 
                 </div>
               </div>
               <div className="order-3 min-w-0 md:order-none"><Ligacao a={a} rhOculto={rhOculto} agoraMs={agora} /></div>
-              <div className="order-4 min-w-0 md:order-none"><Vida a={a} mes={mes} /></div>
-              <div className="order-5 min-w-0 md:order-none"><Valor a={a} mes={mes} /></div>
+              <div className="order-4 min-w-0 md:order-none"><Vida a={a} mes={mes} podeVerCustos={podeVerCustos} /></div>
+              <div className="order-5 min-w-0 md:order-none"><Valor a={a} mes={mes} podeVerCustos={podeVerCustos} /></div>
               <div className="order-2 justify-self-start md:order-none"><EtiquetaEstado estado={estadoDoAtivo(a)} /></div>
               <ChevronRight
                 aria-hidden="true"

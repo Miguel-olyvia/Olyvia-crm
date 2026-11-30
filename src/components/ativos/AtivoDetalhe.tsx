@@ -44,6 +44,11 @@ interface Props {
   podeEditar: boolean;
   /** Tem `inventory.view` e `products.view_cost`: vê o valor em produtos do armazém ligado. */
   podeVerValorStock: boolean;
+  /**
+   * Tem `ativos.custos.view`. Falso: a base não devolveu os valores, o detalhe diz «Sem permissão para ver custos» em vez do valor atual, da
+   * amortização, do valor de compra, do residual, da manutenção e das rendas, e «Editar» fica desligado (editar mexe nesses valores).
+   */
+  podeVerCustos?: boolean;
   aoFechar: () => void;
   /** Ao fechar a folha, devolve o foco a quem a abriu (a página guarda a origem). */
   aoFecharFoco?: (e: Event) => void;
@@ -143,21 +148,32 @@ function SeccaoValorComprado({ a, mes }: { a: Ativo; mes: string }) {
   );
 }
 
-/** As datas do contrato e quanto já se pagou (a renda inteira de cada mês que o contrato tocou, até hoje). */
-function SeccaoAluguer({ a, pago }: { a: Ativo; pago: { valor: number; meses: number } | null }) {
+/** O que ocupa o lugar dos valores quando falta `ativos.custos.view`. */
+function SemCustos() {
+  const { t } = useTranslation();
+  return (
+    <section data-testid="detalhe-sem-custos" aria-label={t("ativos.custos.semPermissao")}>
+      <p className="text-2xl font-bold leading-tight tracking-tight">{t("ativos.custos.semPermissao")}</p>
+      <p className="mt-2 max-w-prose text-sm text-muted-foreground">{t("ativos.custos.semPermissaoAjuda")}</p>
+    </section>
+  );
+}
+
+/** As datas do contrato e quanto já se pagou (a renda inteira de cada mês que o contrato tocou, até hoje). Sem custos, só as datas. */
+function SeccaoAluguer({ a, pago, custos }: { a: Ativo; pago: { valor: number; meses: number } | null; custos: boolean }) {
   const { t } = useTranslation();
   return (
     <Seccao titulo={t("ativos.detalhe.seccaoAluguer")}>
       <Linha rotulo={t("ativos.aluguer.inicio")} id="detalhe-inicio-aluguer">{a.inicioAluguer ? dataPt(a.inicioAluguer) : "—"}</Linha>
       <Linha rotulo={t("ativos.aluguer.fim")} id="detalhe-fim-aluguer">{a.fimAluguer ? dataPt(a.fimAluguer) : t("ativos.aluguer.semFim")}</Linha>
-      {pago && <Linha rotulo={t("ativos.aluguer.meses")} id="detalhe-aluguer-meses">{pago.meses}</Linha>}
-      {pago && <Linha rotulo={t("ativos.aluguer.pago")} id="detalhe-aluguer-pago">{euros(pago.valor, "—")}</Linha>}
-      <Linha rotulo={t("ativos.campo.manutencao")} id="detalhe-manutencao">{t("ativos.detalhe.porAno", { valor: euros(a.manutencaoAno, "—") })}</Linha>
+      {custos && pago && <Linha rotulo={t("ativos.aluguer.meses")} id="detalhe-aluguer-meses">{pago.meses}</Linha>}
+      {custos && pago && <Linha rotulo={t("ativos.aluguer.pago")} id="detalhe-aluguer-pago">{euros(pago.valor, "—")}</Linha>}
+      {custos && <Linha rotulo={t("ativos.campo.manutencao")} id="detalhe-manutencao">{t("ativos.detalhe.porAno", { valor: euros(a.manutencaoAno, "—") })}</Linha>}
     </Seccao>
   );
 }
 
-function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, podeVerValorStock, aoEditar, aoDesativar, aoReativar, agoraMs, aoRequisitar, aoRegistarRegresso }: PropsDoAtivo) {
+function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, podeVerValorStock, podeVerCustos = true, aoEditar, aoDesativar, aoReativar, agoraMs, aoRequisitar, aoRegistarRegresso }: PropsDoAtivo) {
   const { t } = useTranslation();
   const servico = a.grupo === "servico";
   // As requisições só se pedem para uma máquina de serviço (`ativos.view`); a leitura é tolerante e nunca rebenta o detalhe.
@@ -172,7 +188,7 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
   const alugado = a.forma === "alugado";
   const resumo = conta?.forma === "comprado" ? resumoAmortizacao(conta, mes) : null;
   const pago = conta ? repartoDoAtivo(conta, ocupacoes.map(ocupacaoParaConta), mes, hoje).total : null;
-  const mostraQuemPaga = conta !== null && (a.grupo === "pessoa" || (alugado && a.grupo === "estrutura"));
+  const mostraQuemPaga = podeVerCustos && conta !== null && (a.grupo === "pessoa" || (alugado && a.grupo === "estrutura"));
   const avisos = avisosDoAtivo(a, hoje);
   const centro = a.centroCustoId ? (centrosCusto.find((c) => c.id === a.centroCustoId)?.nome ?? "—") : "—";
   const tipo = a.tipo && a.grupo !== "servico" ? t(`ativos.tipo.${a.grupo}.${a.tipo}`) : null;
@@ -185,7 +201,7 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
     : a.atribuicao
       ? (a.atribuicao.entrega ? t("ativos.pessoa.nomeDesde", { nome: a.atribuicao.pessoaNome ?? "—", data: dataPt(a.atribuicao.entrega) }) : (a.atribuicao.pessoaNome ?? "—"))
       : a.ligado ? t("ativos.pessoa.ligado") : t("ativos.pessoa.semAtribuicao");
-  const temLinhaDeVida = alugado ? a.inicioAluguer !== null : resumo !== null;
+  const temLinhaDeVida = podeVerCustos && (alugado ? a.inicioAluguer !== null : resumo !== null);
 
   return (
     <>
@@ -221,9 +237,9 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
           )}
 
           <div className="space-y-5 rounded-2xl border bg-muted/30 p-4 sm:p-6">
-            {alugado ? <TopoAlugado a={a} /> : <TopoComprado a={a} mes={mes} />}
+            {!podeVerCustos ? <SemCustos /> : alugado ? <TopoAlugado a={a} /> : <TopoComprado a={a} mes={mes} />}
             {temLinhaDeVida && <LinhaDeVida a={a} mes={mes} resumo={resumo} pago={pago?.valor ?? null} />}
-            {resumo && <AmortizacaoAtivo resumo={resumo} desativado={desativado} />}
+            {podeVerCustos && resumo && <AmortizacaoAtivo resumo={resumo} desativado={desativado} />}
           </div>
 
           {mostraQuemPaga && conta && (
@@ -235,7 +251,7 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
           )}
 
           <div className="grid items-start gap-4 md:grid-cols-2">
-            {alugado ? <SeccaoAluguer a={a} pago={pago} /> : <SeccaoValorComprado a={a} mes={mes} />}
+            {alugado ? <SeccaoAluguer a={a} pago={pago} custos={podeVerCustos} /> : podeVerCustos ? <SeccaoValorComprado a={a} mes={mes} /> : null}
             <div className="space-y-4">
               <Seccao titulo={t("ativos.detalhe.seccaoDados")}>
                 {!alugado && a.dataCompra && <Linha rotulo={t("ativos.col.compra")} id="detalhe-data-compra">{dataPt(a.dataCompra)}</Linha>}
@@ -302,7 +318,15 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
                 : aberta
                   ? <p data-testid="detalhe-desativar-requisitada" className="min-w-0 basis-full text-xs text-muted-foreground sm:flex-1 sm:basis-auto">{t("ativos.requisicao.desativarBloqueado")}</p>
                   : <Button type="button" variant="outline" onClick={() => aoDesativar(a)} className={cn(BOTAO, "sm:ml-auto")}>{t("ativos.acao.desativar")}</Button>}
-              <Button type="button" onClick={() => aoEditar(a)} className={BOTAO}>{t("ativos.acao.editar")}</Button>
+              <Button
+                type="button" onClick={() => aoEditar(a)} disabled={!podeVerCustos}
+                aria-describedby={podeVerCustos ? undefined : "detalhe-editar-motivo"} className={BOTAO}
+              >
+                {t("ativos.acao.editar")}
+              </Button>
+              {!podeVerCustos && (
+                <p id="detalhe-editar-motivo" className="min-w-0 basis-full text-xs text-muted-foreground">{t("ativos.custos.semPermissaoEditar")}</p>
+              )}
             </>
           )}
         </div>

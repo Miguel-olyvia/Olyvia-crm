@@ -76,6 +76,7 @@ const DADOS: AtivosLidos = {
   ],
   rhOculto: false,
   podeVerArmazens: true,
+  podeVerCustos: true,
   centrosCusto: [{ id: "cc1", nome: "Obras" }],
   truncado: false,
 };
@@ -1308,5 +1309,68 @@ describe("Ativos: máquinas de serviço requisitadas", () => {
     const d = within(await abrirDetalhe("Lavadora"));
     expect(d.getByText("A última devolução foi registada como avariada.")).toBeInTheDocument();
     expect(d.getByRole("button", { name: "Requisitar" })).toBeEnabled();
+  });
+});
+
+// P1 do plano dos Ativos: quem tem ativos.view mas não ativos.custos.view. A base não devolve os valores (compra, residual, manutenção, renda) e
+// o ecrã diz «Sem permissão para ver custos» em vez de 0 ou de um total inventado; registar e editar (que mexem nos valores) ficam desligados
+// com o motivo à vista, e o resto (ver, pesquisar, desativar, requisitar) continua.
+describe("Ativos: sem a permissão de ver custos", () => {
+  const SEM_CUSTOS = (): AtivosLidos => ({
+    ...DADOS,
+    podeVerCustos: false,
+    servico: DADOS.servico.map((a) => ({ ...a, valorCompra: null, valorResidual: null, manutencaoAno: null })),
+    estrutura: DADOS.estrutura.map((a) => ({ ...a, valorCompra: null, valorResidual: null, manutencaoAno: null })),
+    pessoa: DADOS.pessoa.map((a) => ({ ...a, valorCompra: null, valorResidual: null, manutencaoAno: null })),
+  });
+
+  it("o topo e a lista dizem que não há permissão, sem 0 nem euros", () => {
+    m.permissoes = EDITAR;
+    m.dados = SEM_CUSTOS();
+    ver();
+    const totais = screen.getByRole("region", { name: "Totais de Serviço" });
+    expect(within(totais).getByText("Sem permissão para ver custos")).toBeInTheDocument();
+    expect(within(totais).queryByTestId("total-atual")).not.toBeInTheDocument();
+    expect(within(totais).getByTestId("total-quantidade")).toHaveTextContent("2");
+    expect(norm(item("Berbequim 1").textContent)).not.toMatch(/\d,\d{2}\s*€/);
+    expect(within(item("Berbequim 1")).getByText("Sem permissão para ver custos")).toBeInTheDocument();
+  });
+
+  it("«Registar ativo» fica desligado, com o motivo à vista, e não abre o formulário", () => {
+    m.permissoes = EDITAR;
+    m.dados = SEM_CUSTOS();
+    ver();
+    const botao = screen.getByRole("button", { name: "Registar ativo" });
+    expect(botao).toBeDisabled();
+    expect(botao).toHaveAccessibleDescription(/ver custos/);
+    fireEvent.click(botao);
+    expect(screen.queryByRole("heading", { name: "Registar ativo" })).not.toBeInTheDocument();
+  });
+
+  it("no detalhe não há valores, «Editar» fica desligado com o motivo, e desativar continua", async () => {
+    m.permissoes = EDITAR;
+    m.dados = SEM_CUSTOS();
+    ver();
+    abrirSeparador(/^Estrutura/);
+    const d = within(await abrirDetalhe("Mesa grande"));
+    expect(d.getAllByText("Sem permissão para ver custos").length).toBeGreaterThan(0);
+    expect(d.queryByTestId("detalhe-valor-atual")).not.toBeInTheDocument();
+    expect(d.queryByTestId("detalhe-valor-compra")).not.toBeInTheDocument();
+    expect(d.queryByTestId("detalhe-residual")).not.toBeInTheDocument();
+    expect(d.queryByTestId("detalhe-manutencao")).not.toBeInTheDocument();
+    expect(d.queryByTestId("detalhe-amortizacao")).not.toBeInTheDocument();
+    expect(d.getByRole("button", { name: "Editar" })).toBeDisabled();
+    expect(d.getByRole("button", { name: "Desativar" })).toBeEnabled();
+  });
+
+  it("quando a base diz que pode ver custos (podeVerCustos) tudo fica como estava: registar e editar ligados, valores à vista", async () => {
+    // Quem decide é a base (a lista traz podeVerCustos); a página não lê a permissão ativos.custos.view no cliente.
+    m.permissoes = EDITAR;
+    m.dados = { ...DADOS, podeVerCustos: true };
+    ver();
+    expect(screen.getByRole("button", { name: "Registar ativo" })).toBeEnabled();
+    expect(norm(within(screen.getByRole("region", { name: "Totais de Serviço" })).getByTestId("total-atual").textContent)).toBe("540,00 €");
+    const d = within(await abrirDetalhe("Berbequim 1"));
+    expect(d.getByRole("button", { name: "Editar" })).toBeEnabled();
   });
 });

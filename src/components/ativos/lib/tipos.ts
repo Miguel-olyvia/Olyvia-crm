@@ -100,9 +100,13 @@ export interface Ativo {
   dataCompra: string | null;
   /** `null` no alugado. */
   valorCompra: number | null;
-  valorResidual: number;
+  /**
+   * Os quatro valores (compra, residual, manutenção e renda) só vêm a quem tem `ativos.custos.view`: sem a permissão a base não os devolve e
+   * ficam `null`, que quer dizer «sem permissão», nunca 0. Quem tem a permissão lê o residual e a manutenção de um comprado como número.
+   */
+  valorResidual: number | null;
   vidaMeses: number | null;
-  manutencaoAno: number;
+  manutencaoAno: number | null;
   centroCustoId: string | null;
   localizacao: string | null;
   notas: string | null;
@@ -169,6 +173,12 @@ export interface AtivosLidos {
   rhOculto: boolean;
   /** Tem `inventory.view`: vê os armazéns e pode ligar um. */
   podeVerArmazens: boolean;
+  /**
+   * Tem `ativos.custos.view` (chave `pode_ver_custos`): vê os valores de compra, residual, manutenção e rendas. Falso: a base não os devolveu,
+   * os ecrãs dizem «Sem permissão para ver custos» e registar e editar ficam desligados. A chave ausente (a base antiga, sem a migration)
+   * conta como «vê», que é o que essa base fazia.
+   */
+  podeVerCustos: boolean;
   centrosCusto: OpcaoCentroCusto[];
   /** A lista foi cortada nos 2000 ativos que a base devolve. */
   truncado: boolean;
@@ -196,7 +206,6 @@ const numeroOuNull = (v: unknown): number | null => {
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
 };
-const numero = (v: unknown): number => numeroOuNull(v) ?? 0;
 const data = (v: unknown): string | null => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
 const objeto = (v: unknown): Linha | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Linha) : null);
 const lista = (v: unknown): Linha[] => (Array.isArray(v) ? v.filter((x): x is Linha => objeto(x) !== null) : []);
@@ -265,7 +274,7 @@ export function ativoDaLinha(l: Linha): Ativo | null {
     catEquipamentoId: texto(l.cat_equipamento_id),
     dataCompra,
     valorCompra: numeroOuNull(l.valor_compra),
-    valorResidual: numero(l.valor_residual),
+    valorResidual: numeroOuNull(l.valor_residual),
     forma,
     rendaMensal: numeroOuNull(l.renda_mensal),
     inicioAluguer,
@@ -275,7 +284,7 @@ export function ativoDaLinha(l: Linha): Ativo | null {
     armazemLigado: l.armazem_ligado === true,
     ocupacoes: ocupacoesDaResposta(l.ocupacoes),
     vidaMeses: numeroOuNull(l.vida_meses),
-    manutencaoAno: numero(l.manutencao_ano),
+    manutencaoAno: numeroOuNull(l.manutencao_ano),
     centroCustoId: texto(l.centro_custo_id),
     localizacao: texto(l.localizacao),
     notas: texto(l.notas),
@@ -312,6 +321,7 @@ export function ativosLidosDaResposta(dados: unknown): AtivosLidos {
     pessoa: ativosDe(pessoa.ativos),
     rhOculto: pessoa.rh_oculto === true,
     podeVerArmazens: raiz.pode_ver_armazens === true,
+    podeVerCustos: raiz.pode_ver_custos !== false,
     centrosCusto: centrosDe(raiz.centros_custo),
     truncado: raiz.truncado === true,
   };

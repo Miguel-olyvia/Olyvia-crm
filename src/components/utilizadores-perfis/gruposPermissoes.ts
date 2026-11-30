@@ -55,7 +55,8 @@ export const GRUPOS_MENU: DefinicaoGrupo[] = [
       { rotulo: "Serviços", categorias: ["services", "service_catalog", "service_categories", "service_subcategories", "service_fees"] },
     ],
   },
-  // Ativos (/ativos): ativos.view e ativos.edit, na categoria assets (as assets.* antigas estão escondidas e não chegam ao editor).
+  // Ativos (/ativos): ativos.view, ativos.edit e ativos.custos.view, na categoria assets (as assets.* antigas estão escondidas e não chegam
+  // ao editor; as ativos.licencas.* e ativos.linhas.* também, até terem ecrã).
   { rotulo: "Ativos", categorias: ["assets"] },
   { rotulo: "Controlo de Gestão", categorias: ["management_control"] },
   { rotulo: "Organizações", categorias: ["organizations", "org_chart", "flow_builder"] },
