@@ -817,6 +817,16 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
   const p = d.obra.plano!, t = p.tasks[ti];
   const [nota, setNota] = useState(t.nota ?? "");
   const [tirar, setTirar] = useState(false);
+  // 30/11 (Rúben: «a confirmação está lá em baixo de tudo; o scroll devia ser automático»): ao pedir para tirar, o painel rola até à
+  // confirmação (no fim do painel) e o foco vai para ela
+  const confirmarTirar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!tirar) return;
+    const el = confirmarTirar.current;
+    el?.scrollIntoView?.({ block: "center", behavior: reduzir ? "auto" : "smooth" });
+    // o foco fica no «Cancelar» (um Enter a mais não tira a tarefa)
+    [...(el?.querySelectorAll<HTMLElement>("button") ?? [])].pop()?.focus({ preventScroll: true });
+  }, [tirar]); // eslint-disable-line react-hooks/exhaustive-deps
   const mats = materiaisDaTarefa(t, S.svc);
   const outras = p.tasks.filter((_, i) => i !== ti);
   const quem = TECS.map((x) => ({ x, doOficio: tecnicosDoOficio(t).some((y) => y.id === x.id), m: motivoOcupado(x.id, t, p, ocup, outras) }))
@@ -938,7 +948,7 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
 
         <AnimatePresence>
           {tirar && (
-            <motion.div initial={reduzir ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+            <motion.div ref={confirmarTirar} role="alertdialog" aria-label={`Tirar ${t.nome} do plano?`} initial={reduzir ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
               className="flex flex-wrap items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm">
               <span className="min-w-0 flex-1">Tirar «{t.nome}» do plano? O técnico é avisado e fica no histórico.{!t.nova && " É do contrato: o valor do contrato não muda."}</span>
               <Button type="button" variant="destructive" className="min-h-10" onClick={() => { fazer(() => A.tirarTarefaPlano(d.id, ti)); fechar(); }}>Tirar</Button>

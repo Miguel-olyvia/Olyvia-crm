@@ -39,6 +39,22 @@ describe("Estúdio do plano (10/11)", () => {
     expect(within(acoes).getByRole("button", { name: /Adiar até estar livre/ })).toBeTruthy();
     expect(within(acoes).getByRole("button", { name: /Tirar do plano/ })).toBeTruthy();
   });
+  // 30/11 (Rúben: «a confirmação está lá em baixo de tudo; o scroll devia ser automático»)
+  it("«Tirar do plano» rola o painel até à confirmação e põe o foco nela", () => {
+    montar();
+    fireEvent.click(within(screen.getByRole("region", { name: "Alertas e sugestões" })).getByRole("button", { name: "Abrir" }));
+    const rolou: unknown[] = [];
+    const antes = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (o?: unknown) { rolou.push([this, o]); };
+    try {
+      fireEvent.click(within(screen.getByRole("region", { name: "O que pode fazer" })).getByRole("button", { name: /Tirar do plano/ }));
+      const conf = screen.getByRole("alertdialog", { name: /^Tirar .* do plano\?$/ });
+      expect(rolou).toHaveLength(1);
+      expect((rolou[0] as [Element])[0]).toBe(conf);
+      expect(document.activeElement).toBe(within(conf).getByRole("button", { name: "Cancelar" }));
+      expect(within(conf).getByRole("button", { name: "Tirar" })).toBeTruthy();
+    } finally { Element.prototype.scrollIntoView = antes; }
+  });
   it("Gantt: uma linha por tarefa, pelas fases; «A obra» abre os blocos da visita", () => {
     montar();
     fireEvent.click(screen.getByRole("button", { name: "Gantt" }));
