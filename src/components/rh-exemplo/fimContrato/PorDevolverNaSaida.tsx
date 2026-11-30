@@ -22,7 +22,7 @@ interface Props {
 
 export function PorDevolverNaSaida({ organizationId, pessoaId = null, dias, enabled = true }: Props) {
   const { t } = useTranslation();
-  const { acessoCompleto, ligacaoFrota, podeGerirLicencas } = usePermissoesPorDevolver();
+  const { acessoCompleto, ligacaoFrota, podeGerirLicencas, podeGerirLinhas } = usePermissoesPorDevolver();
   // Uma pessoa sem o acesso completo é 42501: nem se pede (a base recusa o «Terminar» à mesma).
   const pedir = enabled && (pessoaId === null || acessoCompleto);
   const { estado, dados } = useAtivosPorDevolver({ organizationId, pessoaId, dias, enabled: pedir });
@@ -55,7 +55,7 @@ export function PorDevolverNaSaida({ organizationId, pessoaId = null, dias, enab
         <p className="text-sm font-semibold">{t("ativos.porDevolver.titulo")}</p>
         <p className="text-sm text-muted-foreground">{t("ativos.porDevolver.aviso")}</p>
         <ItensPorDevolver
-          itens={pessoa.itens} ligacaoFrota={ligacaoFrota} nome={pessoa.nome ?? t("ativos.saidas.semNome")} podeGerirLicencas={podeGerirLicencas}
+          itens={pessoa.itens} ligacaoFrota={ligacaoFrota} nome={pessoa.nome ?? t("ativos.saidas.semNome")} podeGerirLicencas={podeGerirLicencas} podeGerirLinhas={podeGerirLinhas}
           pessoaId={pessoa.pessoaId} ocultos={pessoa.ocultos}
         />
       </div>
@@ -65,7 +65,7 @@ export function PorDevolverNaSaida({ organizationId, pessoaId = null, dias, enab
   return (
     <section aria-label={t("ativos.porDevolver.titulo")} className="overflow-hidden rounded-xl border">
       <h3 className="border-b bg-muted/30 px-4 py-3 text-sm font-semibold">{t("ativos.porDevolver.titulo")}</h3>
-      <ListaPorDevolver dados={dados} ligacaoFrota={ligacaoFrota} podeGerirLicencas={podeGerirLicencas} />
+      <ListaPorDevolver dados={dados} ligacaoFrota={ligacaoFrota} podeGerirLicencas={podeGerirLicencas} podeGerirLinhas={podeGerirLinhas} />
     </section>
   );
 }

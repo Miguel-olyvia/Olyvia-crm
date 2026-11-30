@@ -21,9 +21,9 @@ import { PorDevolverNaSaida } from "./PorDevolverNaSaida";
 const COM_LICENCA: PorDevolver = {
   hoje: "2026-11-27", dias: 365, detalhe: true, totalPessoas: 1, totalItens: 1,
   pessoas: [{ pessoaId: "p1", nome: "Ana Silva", saidaPrevista: "2026-12-09", origem: "fim_contrato", diasRestantes: 12, vinculoId: "v1", nItens: 1,
-    itens: [{ origem: "licenca", itemId: "g1", refId: "l1", codigo: null, nome: "Microsoft 365", desde: "2026-01-02" }], ocultos: { licenca: 0, frota: 0 } }],
+    itens: [{ origem: "licenca", itemId: "g1", refId: "l1", codigo: null, nome: "Microsoft 365", desde: "2026-01-02" }], ocultos: { licenca: 0, linha: 0, frota: 0 } }],
 };
-const SO_OCULTOS: PorDevolver = { ...COM_LICENCA, pessoas: [{ ...COM_LICENCA.pessoas[0], itens: [], ocultos: { licenca: 1, frota: 0 } }] };
+const SO_OCULTOS: PorDevolver = { ...COM_LICENCA, pessoas: [{ ...COM_LICENCA.pessoas[0], itens: [], ocultos: { licenca: 1, linha: 0, frota: 0 } }] };
 const leitura = (dados: PorDevolver) => { m.leitura = { estado: "ok", dados, mensagem: null, aAtualizar: false, refazer: vi.fn() }; };
 const ver = () => render(<LanguageProvider><MemoryRouter><PorDevolverNaSaida organizationId="org-1" pessoaId="p1" dias={365} /></MemoryRouter></LanguageProvider>);
 

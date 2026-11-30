@@ -28,9 +28,11 @@ interface Props {
   ligacaoFrota: boolean;
   /** `ativos.licencas.edit`: oferece «Libertar lugar» e «Reatribuir» nos lugares de licença de quem sai. */
   podeGerirLicencas?: boolean;
+  /** `ativos.linhas.edit`: oferece «Devolver linha» e «Reatribuir» nas linhas de comunicações de quem sai. */
+  podeGerirLinhas?: boolean;
 }
 
-export function SaidasPorDevolver({ organizationId, ligacaoFrota, podeGerirLicencas = false }: Props) {
+export function SaidasPorDevolver({ organizationId, ligacaoFrota, podeGerirLicencas = false, podeGerirLinhas = false }: Props) {
   const { t } = useTranslation();
   const [dias, setDias] = useState<number>(HORIZONTE_OMISSAO);
   const leitura = useAtivosPorDevolver({ organizationId, dias });
@@ -76,7 +78,7 @@ export function SaidasPorDevolver({ organizationId, ligacaoFrota, podeGerirLicen
       )}
       {leitura.estado === "ok" && leitura.dados && (
         <div aria-busy={leitura.aAtualizar}>
-          <ListaPorDevolver dados={leitura.dados} ligacaoFrota={ligacaoFrota} podeGerirLicencas={podeGerirLicencas} />
+          <ListaPorDevolver dados={leitura.dados} ligacaoFrota={ligacaoFrota} podeGerirLicencas={podeGerirLicencas} podeGerirLinhas={podeGerirLinhas} />
         </div>
       )}
     </section>

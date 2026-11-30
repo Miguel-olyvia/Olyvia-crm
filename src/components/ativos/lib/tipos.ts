@@ -5,6 +5,7 @@
  */
 
 import { camposTipoDaResposta, type CamposTipo } from "./camposTipo";
+import { linhasDoAparelhoDaResposta, type LinhaDoAparelho } from "./linhas";
 import { requisicaoAbertaDaLinha, ESTADOS_REGRESSO, type EstadoRegresso, type RequisicaoAberta } from "./requisicao";
 
 export const GRUPOS_ATIVO = ["servico", "estrutura", "pessoa"] as const;
@@ -196,6 +197,8 @@ export interface Ativo {
   /** Falso: quem lê não tem `suppliers.view` nem `ativos.edit`, e a base não deu o nome do fornecedor. Só `false` explícito o diz (uma base antiga não traz a chave). */
   podeVerFornecedores?: boolean;
   kitPecas?: PecaDoKit[];
+  /** As linhas de comunicações deste telemóvel (P5, só em `rpc_ativo_ler`): `null` = quem lê não tem `ativos.linhas.view` (a base não mandou a chave); ausente na lista. */
+  linhas?: LinhaDoAparelho[] | null;
   prazos?: PrazoDoAtivo[];
   /** O último prazo de cada tipo (o mais recente pela data feita, ou pela prevista). */
   ultimosPrazos?: Partial<Record<TipoPrazo, PrazoDoAtivo>>;
@@ -536,6 +539,7 @@ export function ativoLidoDaResposta(dados: unknown): Ativo | null {
     fornecedorApagado: raiz.fornecedor_apagado === true,
     podeVerFornecedores: raiz.pode_ver_fornecedores !== false,
     kitPecas: lista(raiz.kit_pecas).flatMap((p) => pecaDoKitDaLinha(p) ?? []),
+    linhas: linhasDoAparelhoDaResposta(raiz),
     prazos: lista(raiz.prazos).flatMap((p) => prazoDaLinha(p) ?? []),
     ultimosPrazos: ultimosPrazosDaResposta(raiz.prazos_ultimos),
   };

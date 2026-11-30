@@ -27,6 +27,7 @@ import { EtiquetaEstado } from "./EtiquetaEstado";
 import { CaracteristicasDoAtivo } from "./CaracteristicasDoAtivo";
 import { FichaDoAtivo, type EstadoLeitura } from "./FichaDoAtivo";
 import { KitPecasSecao } from "./KitPecasSecao";
+import { LinhasDoAparelhoSecao } from "./LinhasDoAparelhoSecao";
 import { LinhaDeVida } from "./LinhaDeVida";
 import { PrazosSecao } from "./PrazosSecao";
 import { QuemPagaAtivo } from "./QuemPagaAtivo";
@@ -201,7 +202,7 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
   const extras = lido.ativo;
   const comExtras: Ativo = {
     ...a, fornecedorNome: extras?.fornecedorNome ?? null, fornecedorApagado: extras?.fornecedorApagado, podeVerFornecedores: extras?.podeVerFornecedores,
-    kitPecas: extras?.kitPecas, prazos: extras?.prazos, ultimosPrazos: extras?.ultimosPrazos,
+    kitPecas: extras?.kitPecas, linhas: extras?.linhas, prazos: extras?.prazos, ultimosPrazos: extras?.ultimosPrazos,
   };
   // O estado da leitura completa, para todos os grupos: o fornecedor, o kit e os prazos só vêm dela, e não se escondem sem aviso. Sem ativo e sem
   // carregar (defeito, recusa ou RPC por aplicar) conta como falhada: a ficha fica como a lista, e diz-se.
@@ -306,6 +307,7 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
           {leitura === "ok" && a.grupo === "pessoa" && a.tipo === "ferramentas" && (
             <KitPecasSecao ativo={comExtras} podeEditar={podeEditar && !desativado} podeVerCustos={podeVerCustos} valorCorte={opcoesPatrimonio?.valorCorteKit ?? 100} candidatos={candidatosKit} />
           )}
+          {leitura === "ok" && a.grupo === "pessoa" && a.tipo === "telemovel" && comExtras.linhas && <LinhasDoAparelhoSecao linhas={comExtras.linhas} />}
           {leitura === "ok" && <PrazosSecao ativo={comExtras} podeEditar={podeEditar && !desativado} hoje={hoje} fornecedores={opcoesPatrimonio?.fornecedores ?? []} />}
 
           {servico && (

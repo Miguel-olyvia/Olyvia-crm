@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { ativosTranslations } from "./ativos";
 import { ativosCamposTranslations } from "./ativosCampos";
 import { ativosLicencasTranslations } from "./ativosLicencas";
+import { ativosLinhasTranslations } from "./ativosLinhas";
 import { ativosPatrimonioTranslations } from "./ativosPatrimonio";
 
 const SRC = join(__dirname, "..");
@@ -45,6 +46,19 @@ describe("traduções de ativos", () => {
     }
   });
 
+  it("os textos das linhas de comunicações (P5) têm pt e en com as mesmas chaves, nenhum vazio, e não repetem as dos outros módulos", () => {
+    expect(Object.keys(ativosLinhasTranslations.en).sort()).toEqual(Object.keys(ativosLinhasTranslations.pt).sort());
+    for (const lingua of ["pt", "en"] as const) {
+      for (const [k, v] of Object.entries(ativosLinhasTranslations[lingua])) {
+        expect(v.trim(), `${lingua} ${k}`).not.toBe("");
+        expect(k in ativosTranslations[lingua], `${lingua} ${k} repetida em ativos`).toBe(false);
+        expect(k in ativosPatrimonioTranslations[lingua], `${lingua} ${k} repetida no património`).toBe(false);
+        expect(k in ativosLicencasTranslations[lingua], `${lingua} ${k} repetida nas licenças`).toBe(false);
+        expect(k in ativosCamposTranslations[lingua], `${lingua} ${k} repetida nos campos por tipo`).toBe(false);
+      }
+    }
+  });
+
   it("os textos dos campos por tipo (P3b) têm pt e en com as mesmas chaves, nenhum vazio, e não repetem as dos outros módulos", () => {
     expect(Object.keys(ativosCamposTranslations.en).sort()).toEqual(Object.keys(ativosCamposTranslations.pt).sort());
     for (const lingua of ["pt", "en"] as const) {
@@ -53,6 +67,7 @@ describe("traduções de ativos", () => {
         expect(k in ativosTranslations[lingua], `${lingua} ${k} repetida em ativos`).toBe(false);
         expect(k in ativosPatrimonioTranslations[lingua], `${lingua} ${k} repetida no património`).toBe(false);
         expect(k in ativosLicencasTranslations[lingua], `${lingua} ${k} repetida nas licenças`).toBe(false);
+        expect(k in ativosLinhasTranslations[lingua], `${lingua} ${k} repetida nas linhas`).toBe(false);
       }
     }
   });
@@ -68,7 +83,7 @@ describe("traduções de ativos", () => {
         for (const m of readFileSync(f, "utf8").matchAll(/["'`](ativos\.[A-Za-z0-9_.]+|sidebar\.ativos)["'`]/g)) usadas.add(m[1]);
       }
     }
-    const chaves = new Set([...Object.keys(ativosTranslations.pt), ...Object.keys(ativosPatrimonioTranslations.pt), ...Object.keys(ativosLicencasTranslations.pt), ...Object.keys(ativosCamposTranslations.pt)]);
+    const chaves = new Set([...Object.keys(ativosTranslations.pt), ...Object.keys(ativosPatrimonioTranslations.pt), ...Object.keys(ativosLicencasTranslations.pt), ...Object.keys(ativosLinhasTranslations.pt), ...Object.keys(ativosCamposTranslations.pt)]);
     // Prefixos com ${...} (tipos, estados, motivos, erros ATVnn) não se resolvem aqui: só as chaves completas.
     // `ativos.view` e `ativos.edit` são os códigos das permissões, não textos.
     const emFalta = [...usadas].filter((k) => !chaves.has(k) && !k.endsWith(".") && k !== "ativos.view" && k !== "ativos.edit" && !PERMISSOES_DO_PATRIMONIO.has(k));

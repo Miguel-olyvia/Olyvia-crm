@@ -4,21 +4,22 @@
  * (`total_pessoas`, `total_itens`), com `pessoas` vazio. Aqui isso fica garantido: com `detalhe = false` as pessoas nunca passam,
  * mesmo que a resposta as trouxesse. Quem decide o que cada pessoa vê é a base; o ecrã só apresenta.
  *
- * Três origens de item (P4): o equipamento do RH («ativo»), a viatura da Frota («frota») e o lugar de licença aberto («licenca»). Uma origem que o ecrã não
+ * Quatro origens de item: o equipamento do RH («ativo»), a viatura da Frota («frota»), o lugar de licença aberto («licenca», P4) e a linha de comunicações aberta
+ * («linha», P5: o código é o número e o `itemId` é a atribuição, não a linha). Uma origem que o ecrã não
  * conhece é IGNORADA, nunca tratada como «ativo» (ficaria com uma ligação para um ativo que não existe). Os itens que o utilizador não pode ver não vêm
  * na lista, mas a base di-los contados por origem em `ocultos`, para quem faz a saída saber que há algo por resolver e a quem pedir.
  */
 
 export type OrigemDaSaida = "data_saida" | "fim_contrato" | "fim_decidido";
-export type OrigemDoItem = "ativo" | "frota" | "licenca";
-const ORIGENS_ITEM: readonly OrigemDoItem[] = ["ativo", "frota", "licenca"];
+export type OrigemDoItem = "ativo" | "frota" | "licenca" | "linha";
+const ORIGENS_ITEM: readonly OrigemDoItem[] = ["ativo", "frota", "licenca", "linha"];
 
 export interface ItemPorDevolver {
   origem: OrigemDoItem;
   itemId: string;
-  /** O ativo (origem «ativo»), a viatura (origem «frota») ou a licença (origem «licenca»; o `itemId` é o lugar). */
+  /** O ativo (origem «ativo»), a viatura (origem «frota»), a licença (origem «licenca»; o `itemId` é o lugar) ou a linha (origem «linha»; o `itemId` é a atribuição). */
   refId: string | null;
-  /** O código do ativo, ou a matrícula da viatura; nulo numa licença (o nome é o produto). */
+  /** O código do ativo, a matrícula da viatura ou o número da linha; nulo numa licença (o nome é o produto). */
   codigo: string | null;
   nome: string | null;
   /** Desde quando está na posse da pessoa (AAAA-MM-DD). */
@@ -37,12 +38,13 @@ export interface PessoaPorDevolver {
   vinculoId: string | null;
   nItens: number;
   itens: ItemPorDevolver[];
-  /** Os itens que o utilizador não pode ver (contados, sem dados): as licenças sem `ativos.licencas.view` e as viaturas sem `fleet.view`. */
+  /** Os itens que o utilizador não pode ver (contados, sem dados): as licenças sem `ativos.licencas.view`, as linhas sem `ativos.linhas.view` e as viaturas sem `fleet.view`. */
   ocultos?: ItensOcultos;
 }
 
 export interface ItensOcultos {
   licenca: number;
+  linha: number;
   frota: number;
 }
 
@@ -96,7 +98,7 @@ function pessoaDaResposta(bruto: unknown): PessoaPorDevolver | null {
     vinculoId: texto(r.vinculo_id),
     nItens: numeroOuNull(r.n_itens) ?? itens.length,
     itens,
-    ocultos: { licenca: numero(registo(r.ocultos)?.licenca), frota: numero(registo(r.ocultos)?.frota) },
+    ocultos: { licenca: numero(registo(r.ocultos)?.licenca), linha: numero(registo(r.ocultos)?.linha), frota: numero(registo(r.ocultos)?.frota) },
   };
 }
 

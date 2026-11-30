@@ -75,10 +75,38 @@ describe("porDevolverDaResposta", () => {
       detalhe: true, total_pessoas: 2, total_itens: 3,
       pessoas: [{ ...PESSOA, itens: [], n_itens: 2, ocultos: { licenca: 1, frota: "1" } }, { ...PESSOA, pessoa_id: "p2", itens: PESSOA.itens.slice(0, 1), n_itens: 1 }],
     });
-    expect(r.pessoas[0].ocultos).toEqual({ licenca: 1, frota: 1 });
+    expect(r.pessoas[0].ocultos).toEqual({ licenca: 1, linha: 0, frota: 1 });
     expect(r.pessoas[0].itens).toEqual([]);
     expect(r.pessoas[0].nItens).toBe(2);
-    expect(r.pessoas[1].ocultos).toEqual({ licenca: 0, frota: 0 });
+    expect(r.pessoas[1].ocultos).toEqual({ licenca: 0, linha: 0, frota: 0 });
+  });
+
+  it("lê a origem «linha» (P5): a linha aberta de quem sai (codigo = o número, nome = operador e plano, ref = a linha, item = a atribuição), à parte da licença e do ativo", () => {
+    const r = porDevolverDaResposta({
+      detalhe: true, total_pessoas: 1, total_itens: 2,
+      pessoas: [{ ...PESSOA, itens: [{ origem: "linha", item_id: "at1", ref_id: "n1", codigo: "+351912345678", nome: "NOS · Tarifário Empresas 15", desde: "2026-01-02" }, PESSOA.itens[0]] }],
+    });
+    expect(r.pessoas[0].itens.map((i) => [i.origem, i.itemId, i.refId, i.codigo, i.nome])).toEqual([
+      ["linha", "at1", "n1", "+351912345678", "NOS · Tarifário Empresas 15"],
+      ["ativo", "i1", "a1", "NIKE-IT-LAP-26-0001", "Portátil"],
+    ]);
+  });
+
+  it("uma origem que o ecrã não conhece é IGNORADA, nunca tratada como «ativo» (ficaria com uma ligação para um ativo que não existe)", () => {
+    const r = porDevolverDaResposta({
+      detalhe: true, total_pessoas: 1, total_itens: 3,
+      pessoas: [{ ...PESSOA, itens: [{ origem: "contrato", item_id: "x1", ref_id: "r1", codigo: null, nome: "Outra coisa", desde: "2026-01-02" }, PESSOA.itens[0]] }],
+    });
+    expect(r.pessoas[0].itens.map((i) => i.origem)).toEqual(["ativo"]);
+  });
+
+  it("os itens ocultos de linhas (sem ativos.linhas.view) contam à parte, sem dados", () => {
+    const r = porDevolverDaResposta({
+      detalhe: true, total_pessoas: 1, total_itens: 2,
+      pessoas: [{ ...PESSOA, itens: [], n_itens: 2, ocultos: { licenca: 0, linha: "2", frota: 0 } }],
+    });
+    expect(r.pessoas[0].ocultos).toEqual({ licenca: 0, linha: 2, frota: 0 });
+    expect(r.pessoas[0].itens).toEqual([]);
   });
 
   it("os números que chegam como texto (numeric do Postgres) são lidos", () => {

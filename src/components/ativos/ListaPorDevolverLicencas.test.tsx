@@ -18,7 +18,7 @@ const ITEM_LICENCA = { origem: "licenca" as const, itemId: "g1", refId: "l1", co
 const ITEM_ATIVO = { origem: "ativo" as const, itemId: "i1", refId: "a1", codigo: "NIKE-IT-LAP-26-0001", nome: "Portátil Dell", desde: "2026-06-01" };
 const pessoa = (o: Record<string, unknown> = {}) => ({
   pessoaId: "p1", nome: "Ana Silva", saidaPrevista: "2026-12-09", origem: "fim_contrato" as const, diasRestantes: 12, vinculoId: "v1", nItens: 2,
-  itens: [ITEM_ATIVO, ITEM_LICENCA], ocultos: { licenca: 0, frota: 0 }, ...o,
+  itens: [ITEM_ATIVO, ITEM_LICENCA], ocultos: { licenca: 0, linha: 0, frota: 0 }, ...o,
 });
 const dados = (pessoas: unknown[]): PorDevolver => ({ hoje: "2026-11-27", dias: 90, detalhe: true, totalPessoas: pessoas.length, totalItens: 2, pessoas: pessoas as PorDevolver["pessoas"] });
 
@@ -138,14 +138,14 @@ describe("o foco e o aviso depois de libertar um lugar na saída", () => {
 
 describe("os itens que o utilizador não pode ver", () => {
   it("uma pessoa que só tem licenças escondidas continua na lista, e diz a quem pedir", () => {
-    ver(dados([pessoa({ itens: [], nItens: 1, ocultos: { licenca: 1, frota: 0 } })]), false);
+    ver(dados([pessoa({ itens: [], nItens: 1, ocultos: { licenca: 1, linha: 0, frota: 0 } })]), false);
     expect(screen.getByText("Ana Silva")).toBeInTheDocument();
     expect(screen.getByText("1 licença por libertar: peça a quem gere as licenças.")).toBeInTheDocument();
     expect(screen.getByText("1 item por devolver")).toBeInTheDocument();
   });
 
   it("o plural e a frota dizem a quem pedir (a quem gere a Frota)", () => {
-    ver(dados([pessoa({ itens: [], nItens: 3, ocultos: { licenca: 2, frota: 1 } })]), false);
+    ver(dados([pessoa({ itens: [], nItens: 3, ocultos: { licenca: 2, linha: 0, frota: 1 } })]), false);
     expect(screen.getByText("2 licenças por libertar: peça a quem gere as licenças.")).toBeInTheDocument();
     expect(screen.getByText("1 viatura por devolver: peça a quem gere a Frota.")).toBeInTheDocument();
   });

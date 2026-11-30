@@ -1,5 +1,5 @@
-// O ecrã «Ativos» (fase 1): a rota /ativos e a entrada do menu abrem com ativos.view OU ativos.licencas.view (P4: quem só gere licenças também entra;
-// cada separador só aparece a quem o pode ver), as mesmas na rota e no menu; as permissões novas estão na lista «em uso» do editor de papéis e as antigas
+// O ecrã «Ativos» (fase 1): a rota /ativos e a entrada do menu abrem com ativos.view, ativos.licencas.view OU ativos.linhas.view (P4 e P5: quem só gere licenças ou
+// linhas também entra; cada separador só aparece a quem o pode ver), as mesmas na rota e no menu; as permissões novas estão na lista «em uso» do editor de papéis e as antigas
 // assets.* continuam escondidas.
 import { describe, expect, it } from "vitest";
 import appSource from "@/App.tsx?raw";
@@ -12,17 +12,17 @@ import { menuSections } from "./menuConfig";
 
 const linhaDe = (p: string) => appSource.split(/\r?\n/).find((l) => l.includes(`path="${p}"`)) ?? "";
 const secao = menuSections.find((s) => s.id === "ativos")!;
-const PERMISSOES_DO_ECRA = ["ativos.view", "ativos.licencas.view"];
+const PERMISSOES_DO_ECRA = ["ativos.view", "ativos.licencas.view", "ativos.linhas.view"];
 
 describe("rota /ativos", () => {
-  it("pede ativos.view ou ativos.licencas.view (qualquer uma), e a página é carregada à preguiçosa", () => {
-    expect(linhaDe("/ativos")).toContain('<ProtectedRoute permissions={["ativos.view", "ativos.licencas.view"]}><Ativos />');
+  it("pede ativos.view, ativos.licencas.view ou ativos.linhas.view (qualquer uma), e a página é carregada à preguiçosa", () => {
+    expect(linhaDe("/ativos")).toContain('<ProtectedRoute permissions={["ativos.view", "ativos.licencas.view", "ativos.linhas.view"]}><Ativos />');
     expect(appSource).toMatch(/const Ativos = lazy\(\(\) => import\("\.\/pages\/ativos\/Ativos"\)\)/);
   });
 });
 
 describe("menu: a secção Ativos", () => {
-  it("existe logo a seguir ao Catálogo e custos, abre /ativos direto e pede ativos.view ou ativos.licencas.view", () => {
+  it("existe logo a seguir ao Catálogo e custos, abre /ativos direto e pede ativos.view, ativos.licencas.view ou ativos.linhas.view", () => {
     expect(secao).toBeDefined();
     const ids = menuSections.map((s) => s.id);
     expect(ids.indexOf("ativos")).toBe(ids.indexOf("catalogo") + 1);

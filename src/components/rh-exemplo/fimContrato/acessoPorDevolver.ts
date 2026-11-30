@@ -11,13 +11,16 @@ export const PERMISSAO_VER_ATIVOS = "ativos.view";
 export const PERMISSAO_VER_FROTA = "fleet.view";
 /** Libertar e reatribuir os lugares de licença de quem sai: a base exige `ativos.licencas.edit`. */
 export const PERMISSAO_EDITAR_LICENCAS = "ativos.licencas.edit";
+/** Devolver e reatribuir as linhas de comunicações de quem sai: a base exige `ativos.linhas.edit`. */
+export const PERMISSAO_EDITAR_LINHAS = "ativos.linhas.edit";
 
-export function usePermissoesPorDevolver(): { acessoCompleto: boolean; ligacaoFrota: boolean; ligacaoAtivos: boolean; podeGerirLicencas: boolean } {
+export function usePermissoesPorDevolver(): { acessoCompleto: boolean; ligacaoFrota: boolean; ligacaoAtivos: boolean; podeGerirLicencas: boolean; podeGerirLinhas: boolean } {
   const { hasPermission } = usePermissions();
   return {
     acessoCompleto: hasPermission(PERMISSAO_VER_VINCULOS) && hasPermission(PERMISSAO_VER_RETRIBUICAO),
     ligacaoFrota: hasPermission(PERMISSAO_VER_FROTA),
     ligacaoAtivos: hasPermission(PERMISSAO_VER_ATIVOS),
     podeGerirLicencas: hasPermission(PERMISSAO_EDITAR_LICENCAS),
+    podeGerirLinhas: hasPermission(PERMISSAO_EDITAR_LINHAS),
   };
 }

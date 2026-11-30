@@ -52,6 +52,7 @@ import { catalogoFamiliaVerTranslations } from "@/translations/catalogoFamiliaVe
 import { ativosTranslations } from "@/translations/ativos";
 import { ativosPatrimonioTranslations } from "@/translations/ativosPatrimonio";
 import { ativosLicencasTranslations } from "@/translations/ativosLicencas";
+import { ativosLinhasTranslations } from "@/translations/ativosLinhas";
 import { ativosCamposTranslations } from "@/translations/ativosCampos";
 
 // Merge bundle and priceContexts translations
@@ -282,6 +283,10 @@ Object.keys(ativosPatrimonioTranslations).forEach((lang) => {
 // Ativos, licenças e subscrições (P4): ficheiro à parte, mesmo padrão.
 Object.keys(ativosLicencasTranslations).forEach((lang) => {
   tabelaFundida[lang] = { ...tabelaFundida[lang], ...ativosLicencasTranslations[lang as keyof typeof ativosLicencasTranslations] };
+});
+// Ativos, linhas de comunicações (P5): ficheiro à parte, mesmo padrão.
+Object.keys(ativosLinhasTranslations).forEach((lang) => {
+  tabelaFundida[lang] = { ...tabelaFundida[lang], ...ativosLinhasTranslations[lang as keyof typeof ativosLinhasTranslations] };
 });
 // Ativos, campos por tipo (P3b): ficheiro à parte, mesmo padrão.
 Object.keys(ativosCamposTranslations).forEach((lang) => {

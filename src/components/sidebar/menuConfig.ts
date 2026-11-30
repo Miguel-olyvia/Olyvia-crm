@@ -260,11 +260,11 @@ export const menuSections: MenuSection[] = [
     icon: Boxes,
     labelKey: "sidebar.ativos",
     paths: ["/ativos"],
-    // P4: abre também a quem só gere licenças (ativos.licencas.view); dentro do ecrã cada separador só aparece a quem o pode ver.
-    permissions: ["ativos.view", "ativos.licencas.view"],
+    // P4 e P5: abre também a quem só gere licenças (ativos.licencas.view) ou linhas (ativos.linhas.view); dentro do ecrã cada separador só aparece a quem o pode ver.
+    permissions: ["ativos.view", "ativos.licencas.view", "ativos.linhas.view"],
     abreDireto: "/ativos",
     items: [
-      { to: "/ativos", icon: Boxes, labelKey: "sidebar.ativos", permissions: ["ativos.view", "ativos.licencas.view"] },
+      { to: "/ativos", icon: Boxes, labelKey: "sidebar.ativos", permissions: ["ativos.view", "ativos.licencas.view", "ativos.linhas.view"] },
     ],
   },
   {
