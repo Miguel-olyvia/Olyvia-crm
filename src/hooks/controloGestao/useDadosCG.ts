@@ -9,7 +9,7 @@ import { useEffect } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useCompany } from "@/contexts/CompanyContext";
 import { hrRpc } from "@/lib/hr/hrDb";
-import { montarD, type BaseCG, type ExtraCG, type LinhagemCG, type SaudeCG } from "@/emylia/controloGestao/montarDados";
+import { montarD, type BaseCG, type ExtraCG, type FontesCG, type LinhagemCG, type SaudeCG } from "@/emylia/controloGestao/montarDados";
 import linhagemApp from "@/emylia/controloGestao/linhagem.app.json";
 
 export type EstadoCG = "a_carregar" | "ok" | "recusado" | "indisponivel" | "erro" | "sem_organizacao";
@@ -50,10 +50,12 @@ export function useDadosCG() {
     placeholderData: (anterior, consultaAnterior) => (consultaAnterior?.queryKey[2] === org ? keepPreviousData(anterior) : undefined),
     queryFn: async (): Promise<Lida> => {
       try {
-        const [versao, saude, base, funil, operacao, compras, agentes] = await Promise.all([
+        const [versao, saude, fontes, base, funil, operacao, compras, agentes] = await Promise.all([
           lerVersao(org!),
           // a Saúde das Ligações em direto; sem ela (função por instalar) ficam os estados da auditoria de 27/11
           ler("cg_ler_saude", org!).catch(() => null) as Promise<SaudeCG | null>,
+          // registos e última alteração de cada tabela fonte (Ligações); sem ela (função por instalar) as fontes mostram «—»
+          ler("cg_ler_fontes", org!).catch(() => null) as Promise<FontesCG | null>,
           ler("cg_ler_base", org!),
           ler("cg_ler_funil", org!),
           ler("cg_ler_operacao", org!),
@@ -62,7 +64,7 @@ export function useDadosCG() {
         ]);
         const extra: ExtraCG = { ...(funil || {}), ...(operacao || {}), ...(compras || {}), ...(agentes || {}) };
         const b = base as BaseCG;
-        return { D: montarD(b, extra, linhagemApp as LinhagemCG, saude), geradoEm: b.gerado_em, versao };
+        return { D: montarD(b, extra, linhagemApp as LinhagemCG, saude, fontes), geradoEm: b.gerado_em, versao };
       } catch (e) {
         const c = codigo(e);
         if (c === "42501") return "recusado";

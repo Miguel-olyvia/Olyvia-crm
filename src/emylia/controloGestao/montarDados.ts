@@ -213,7 +213,11 @@ export function aplicarSaude(lig: LinhagemCG, saude: SaudeCG | null | undefined)
   return { ...lig, nos };
 }
 
-export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, saude?: SaudeCG | null) {
+/* ------------------------------------------------------------------ fontes (cg_ler_fontes, em direto) */
+/** Por tabela: registos da organização e a última alteração (col_data = as colunas de data usadas). */
+export type FontesCG = Record<string, { n: number; ultima: string | null; col_data?: string | null }>;
+
+export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, saude?: SaudeCG | null, fontes?: FontesCG | null) {
   const s = montarSnapshot(base);
   const comerciais = montarComerciais(s, base.q3);
   const GP = new Map(A<J>(base.gantt).map((g) => [g.id, g]));
@@ -280,5 +284,7 @@ export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, sa
   const ex = montarExtra(extra);
   if (ex) D.extra = ex;
   if (lig) D.lig = aplicarSaude(lig, saude);
+  // as Ligações mostram n/última de cada tabela fonte; sem a função (por instalar) fica «—» no ecrã
+  if (fontes && typeof fontes === "object") D.fontes = fontes;
   return D;
 }

@@ -3,7 +3,7 @@
  * Controlo de Gestão · gera o módulo da app a partir da maquete aprovada (congelada).
  *
  * Uso: node scripts/controlo-gestao/preparar-maquete.cjs <template.html> [sha256 esperado]
- *   template: C:\Olyvia\vault\gestao-geral\v2\maquetes\template-v2f-congelado.html
+ *   template: C:\Olyvia\vault\gestao-geral\v2\maquetes\template-v2i-congelado.html
  *
  * Gera em src/emylia/controloGestao/maquete/:
  *   - maquete.css  — o CSS da maquete, todo dentro de `.cg-root` (não toca no resto da app)
@@ -19,7 +19,7 @@ const postcss = require("postcss");
 
 const [, , tplPath, shaEsperado] = process.argv;
 if (!tplPath) { console.error("uso: preparar-maquete.cjs <template.html> [sha256]"); process.exit(1); }
-const tpl = fs.readFileSync(tplPath, "utf8");
+const tpl = fs.readFileSync(tplPath, "utf8").replace(/\r\n/g, "\n"); // o template no vault tem CRLF; o gerado fica com LF (como no repositório)
 const sha = crypto.createHash("sha256").update(fs.readFileSync(tplPath)).digest("hex");
 if (shaEsperado && sha !== shaEsperado) throw new Error(`template diferente do congelado: ${sha}`);
 
@@ -65,6 +65,15 @@ const ENCAIXE = `
 `;
 fs.writeFileSync(path.join(OUT, "maquete.css"), `/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template ${sha.slice(0, 12)} — não editar à mão. */\n${scoped}\n${ENCAIXE}`);
 
+/* ------------------------------------------------------------- PROC_CONTA: sai para o topo do módulo (exportado para os testes)
+   As regras do processo são puras (só leem D): o bloco marcado sai de dentro de arrancarMaquete e fica no topo de maquete.js,
+   exportado; o código da maquete continua a vê-lo pelo mesmo nome. */
+const P0 = "/* PROC_CONTA:inicio */", P1 = "/* PROC_CONTA:fim */";
+if (js.split(P0).length !== 2 || js.split(P1).length !== 2) throw new Error("esperava um só bloco PROC_CONTA no template");
+const procConta = js.slice(js.indexOf(P0), js.indexOf(P1) + P1.length);
+if (!/^\/\* PROC_CONTA:inicio \*\/\s*const PROC_CONTA = \(\(\) => \{/.test(procConta)) throw new Error("bloco PROC_CONTA inesperado");
+js = js.replace(procConta, "/* PROC_CONTA: no topo do módulo (exportado) */");
+
 /* ------------------------------------------------------------- JS: trocas exatas */
 const TROCAS = [
   // os dados passam a ser o argumento D
@@ -102,7 +111,9 @@ const TROCAS = [
   // os problemas descritos nas Ligações são os da auditoria de 27/11 (a linhagem da app não traz números desse dia)
   ['<h2 id="lgPT">Problemas encontrados</h2>', '<h2 id="lgPT">Problemas encontrados na auditoria de 27/11</h2>', 1],
   // na app os números são lidos em direto; a linhagem só guarda o caminho (os valores de 27/11 não vêm)
-  ['LIG_RT = "Valores do painel e de hoje: dados de 27/11/2026 ~16h30, recalculados em SQL só de leitura sobre a base, com as mesmas fórmulas"', 'LIG_RT = "Os valores são os do ecrã, lidos em direto pelas RPCs cg_*; aqui fica o caminho de cada um, da tabela ao ecrã. Os estados que não são OK vêm da auditoria de 27/11"', 1],
+  // (v2i: o «Hoje» de cada ponto já é calculado em direto no template; na app diz-se de onde vêm as leituras e os estados)
+  ['LIG_RT = "Os valores de «Hoje» são calculados agora, com as mesmas contas do ecrã; as fontes mostram os registos e a última alteração de cada tabela, e o processo quantos negócios ou obras estão em cada etapa"',
+    'LIG_RT = "Os valores de «Hoje» são calculados agora, com as mesmas contas do ecrã, sobre as leituras em direto cg_ler_* (as fontes por cg_ler_fontes: registos e última alteração de cada tabela); o processo diz quantos negócios ou obras estão em cada etapa. Os estados que não são OK vêm da Saúde em direto ou da auditoria de 27/11"', 1],
   // atualização ao vivo (de 20 em 20 s, como as Operações): ao redesenhar, os números não voltam a contar desde 0
   // (só a contagem; as partículas e o resto do movimento continuam — 30/11: o REDUZ geral parava as Ligações)
   ['if (REDUZ() || a === b', 'if (REDUZ() || __semContagem || a === b', 1],
@@ -141,6 +152,9 @@ const out = `/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir
  * O Analista usa opts.claude (analista/motorApp.ts: Gemini pela Edge Function controlo-gestao-ai); sem ele fica escondido. */
 /* eslint-disable */
 export const MARKUP = ${JSON.stringify(markup)};
+
+/** Quantos negócios/obras estão hoje em cada etapa do processo (separador Ligações): regras puras sobre D. */
+export ${procConta.replace(P0, "").replace(P1, "").trim()}
 
 /**
  * @param {any} D dados montados por montarDados.ts
