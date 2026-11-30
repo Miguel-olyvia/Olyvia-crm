@@ -158,7 +158,9 @@ function microtarefasCru(t: Tarefa, S?: Estado | null, p?: Plano | null): { L: M
  *    como estão; as do Infraspeak que sobram juntam-se no fim, com ids novos; nada se apaga. Só uma vez (depois já têm a referência). */
 export function porFixar(t: Tarefa, S?: Estado | null, p?: Plano | null): Micro[] | null {
   if (t.exec?.estado === "validada" || t.corrige != null) return null;
-  const inf = propostaMicro(t, p)?.L ?? [];
+  // 30/11: as que o gestor tirou desta tarefa não voltam
+  const fora = new Set(t.microTiradas ?? []);
+  const inf = (propostaMicro(t, p)?.L ?? []).filter((x) => !fora.has(x.ref ?? "n:" + x.n));
   const marcas = t.exec?.passos ?? [];
   if (!inf.length) {
     // 25/11: uma lista posta pela app (do Infraspeak) que esta tarefa já não tem (outra tarefa da obra ficou com essas tarefas): volta à
@@ -316,6 +318,8 @@ export function mudarMicro(t: Tarefa, m: MudancaMicro, S?: Estado | null, p?: Pl
       // um id que nunca foi usado (nem na lista, nem nas marcas antigas do técnico)
       const id = Math.max(-1, ...L.map((x) => x.id), ...(t.exec?.passos ?? [])) + 1;
       const h = m.h != null && Number.isFinite(m.h) && m.h > 0 ? r2(m.h) : undefined;
+      const k = m.ref ?? "n:" + n;
+      if (t.microTiradas?.includes(k)) { t.microTiradas = t.microTiradas.filter((x) => x !== k); if (!t.microTiradas.length) delete t.microTiradas; }
       L.push({ id, n, ...(h != null ? { h } : {}), ...(m.ref ? { ref: m.ref } : {}), ...(m.det?.length ? { det: m.det.map(limpo).filter(Boolean) } : {}),
         ...(m.dias ? { dias: m.dias } : {}), ...(m.quem ? { quem: m.quem } : {}) });
       texto = `juntou «${n}»${h != null ? ` (${String(h).replace(".", ",")} h)` : ""}`;
@@ -348,6 +352,9 @@ export function mudarMicro(t: Tarefa, m: MudancaMicro, S?: Estado | null, p?: Pl
     }
   } else if (i >= 0 && m.k === "tirar") {
     texto = `tirou «${L[i].n}»`;
+    // 30/11: fica registada, para a atualização pelo Infraspeak não a voltar a juntar
+    const k = L[i].ref ?? "n:" + L[i].n;
+    if (!(t.microTiradas ?? []).includes(k)) t.microTiradas = [...(t.microTiradas ?? []), k];
     L.splice(i, 1);
   }
   if (!texto) { if (antes === undefined) delete t.micro; return null; }

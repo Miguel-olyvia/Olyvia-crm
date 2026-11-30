@@ -110,3 +110,23 @@ describe("o painel", () => {
     expect(p.tasks[ti].micro!.some((m) => m.n === "Delimitação da Zona de Intervenção" && m.ref)).toBe(true);
   });
 });
+
+describe("as tiradas não voltam (1050, 30/11)", () => {
+  it("tirar uma do Infraspeak e reabrir o Estúdio não a junta outra vez; juntá-la da lista volta a valer", async () => {
+    const { porFixar, propostaMicro } = await import("../microtarefas");
+    const { S, d, A, p } = obra();
+    const ti = p.tasks.findIndex((x) => !x.exec && (propostaMicro(x, p)?.L.length ?? 0) > 2);
+    expect(ti).toBeGreaterThanOrEqual(0);
+    const t = p.tasks[ti];
+    A.fixarMicrotarefas(d.id);
+    const alvo = t.micro!.find((m) => m.ref)!;
+    A.microtarefas(d.id, ti, { k: "tirar", id: alvo.id });
+    expect(t.microTiradas).toContain(alvo.ref);
+    A.marcarPasso(d.id, ti, t.micro![0].id); // com marcas: antes, a atualização juntava as que faltavam
+    expect(porFixar(t, S, p)?.some((m) => m.ref === alvo.ref) ?? false).toBe(false);
+    A.fixarMicrotarefas(d.id);
+    expect(t.micro!.some((m) => m.ref === alvo.ref)).toBe(false);
+    A.microtarefas(d.id, ti, { k: "juntar", n: alvo.n, ref: alvo.ref, h: alvo.h });
+    expect(t.microTiradas).toBeUndefined();
+  });
+});
