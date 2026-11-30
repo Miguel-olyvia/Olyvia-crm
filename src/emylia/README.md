@@ -388,6 +388,23 @@ No separador **Equipa** do Estúdio da obra, o botão **Subcontratados** (`estud
 - **Acesso das equipas externas ao «Hoje»** (adiado a 28/11): o testarh está atrás da proteção do Vercel. Quando voltar: um 2.º projeto no Vercel com produção = `feature/rh-pessoas`, a base do testarh e um domínio próprio (o domínio também nos redirects do Supabase); antes, confirmar que a conta de um técnico externo só vê o «Hoje».
 ---
 
+## Supervisor de obra (30/11/2026)
+
+O gestor da obra (negocios.obra.planear) atribui o supervisor de obra no Estúdio da obra, no cartão por baixo dos KPIs
+(`estudioObra/SupervisorDaObra.tsx`): procura no RH (os cargos de supervisão e encarregados primeiro), «Mudar» e «Tirar o supervisor».
+O cartão tem o botão «Ligar» (`tel:`, o telefone de trabalho do RH).
+
+- Fica no negócio: `supervisor_obra` (o id da pessoa do RH), `supervisor_obra_nome` e `supervisor_obra_tel` (para quem não lê o RH).
+- Quem entra com a conta ligada a essa pessoa (`definirPessoaLigada` → `supervisorObra.ts`), nessa obra e só nela, pode:
+  validar as tarefas feitas e pedir correção (sem a tarefa nova de correção), registar imprevistos («atrasa» fica pedido ao gestor),
+  avisar o cliente no portal e escrever na conversa do cliente. Nada mais.
+- Motor: `exigeNaObra` em `validarTarefa`, `validarVarias`, `pedirCorrecao`, `avisarClienteObra`; `registarImprevisto` aceita o supervisor;
+  o registo fica com o nome dele (`quemNaObra`). Ação nova `supervisorObra(id, pessoa | null)`.
+- Servidor: `supabase/migrations/20270130500000_supervisor_de_obra.sql` (`fn_neg_sou_supervisor`, âmbito em `fn_neg_tem_tarefa` e
+  `fn_neg_ids_com_tarefa`, `fn_obra_supervisor_permitido`, trechos em `obra_guardar_negocio`, `neg_guardar_negocio` e `neg_mensagens_*`).
+- O perfil da conta do supervisor precisa de `negocios.obra.executar` (abre as Operações e entra em `obra_guardar_negocio`).
+- Testes: `estudioObra/supervisorObra.test.ts`.
+
 ## Como funciona (o essencial)
 
 - **O estado é um objeto mutável.**

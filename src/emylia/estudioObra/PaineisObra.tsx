@@ -30,6 +30,7 @@ import { custosDosMateriais } from "../preparacaoObra";
 import { EditorMateriais } from "../PlanoInterativo";
 import { AvatarTec, Miniaturas, nomeTec } from "../AcompanhamentoObra";
 import { ConversaDoClienteNaObra } from "../ObraOperacoes";
+import { souSupervisorDe } from "../supervisorObra";
 import { EstadoFotos, useFotosAJuntar } from "../fotosDaObra";
 import { ausenteNoRh } from "../equipa/tecnicos";
 import { useEquipasObra } from "../equipa/equipasObra";
@@ -66,6 +67,8 @@ export function ExecucaoTarefa({ ctx, d, ti, simular, simulado, imprevisto }: {
   const reduzir = useReduzir();
   const p = d.obra.plano!, t = p.tasks[ti], v = estadoVivo(t, p);
   const planeia = podeNeg(S.role, "obra.planear");
+  // 30/11: o supervisor da obra (sem negocios.obra.planear) valida e pede correção; o resto é do gestor
+  const sup = !planeia && souSupervisorDe(d);
   const vivo = p.estado === "em curso";
   const [modo, setModo] = useState<null | "pausar" | "corrigir" | "reabrir" | "feita">(null);
   const [motivo, setMotivo] = useState("");
@@ -84,7 +87,8 @@ export function ExecucaoTarefa({ ctx, d, ti, simular, simulado, imprevisto }: {
   const fecharEnviado = () => { setModo(null); setMotivo(""); F.limpar(); };
   if (!vivo) return null;
   // o toque principal da tarefa, pelo estado dela
-  const principal = !planeia ? null
+  const principal = sup ? (v === "feita" ? { t: "Validar", I: CheckCircle2, fn: () => run(() => A.validarTarefa(d.id, ti)) } : null)
+    : !planeia ? null
     : v === "feita" ? { t: "Validar", I: CheckCircle2, fn: () => run(() => A.validarTarefa(d.id, ti)) }
     : v === "pausada" ? { t: "Retomar", I: Play, fn: () => run(() => A.retomarTarefa(d.id, ti)) }
     : v === "por começar" || (v === "hoje" && !t.exec) || (v === "atrasada" && !t.exec) ? (t.dia <= p.dia ? { t: "Começar", I: Play, fn: () => run(() => A.comecarTarefa(d.id, ti)) } : null)
@@ -109,12 +113,12 @@ export function ExecucaoTarefa({ ctx, d, ti, simular, simulado, imprevisto }: {
       ))}
 
       {/* os toques: o principal e os outros, pelo estado */}
-      {planeia && (
+      {(planeia || (sup && v === "feita")) && (
         <div className="flex flex-wrap gap-2">
           {principal && <Button type="button" className="min-h-10 rounded-full" onClick={principal.fn}><principal.I className="mr-1.5 h-4 w-4" aria-hidden="true" />{principal.t}</Button>}
           {v === "feita" && <Button type="button" variant="outline" className="min-h-10 rounded-full" onClick={() => setModo("corrigir")}><RotateCcw className="mr-1.5 h-4 w-4" aria-hidden="true" />Pedir correção</Button>}
-          {(v === "validada" || v === "feita") && <Button type="button" variant="ghost" className="min-h-10 rounded-full" onClick={() => setModo("reabrir")}><Undo2 className="mr-1.5 h-4 w-4" aria-hidden="true" />Reabrir</Button>}
-          {!acabou && v !== "pausada" && !t.bloqueio && (t.exec || t.dia <= p.dia) && <Button type="button" variant="ghost" className="min-h-10 rounded-full" onClick={() => setModo("pausar")}><Pause className="mr-1.5 h-4 w-4" aria-hidden="true" />Pausar</Button>}
+          {planeia && (v === "validada" || v === "feita") && <Button type="button" variant="ghost" className="min-h-10 rounded-full" onClick={() => setModo("reabrir")}><Undo2 className="mr-1.5 h-4 w-4" aria-hidden="true" />Reabrir</Button>}
+          {planeia && !acabou && v !== "pausada" && !t.bloqueio && (t.exec || t.dia <= p.dia) && <Button type="button" variant="ghost" className="min-h-10 rounded-full" onClick={() => setModo("pausar")}><Pause className="mr-1.5 h-4 w-4" aria-hidden="true" />Pausar</Button>}
         </div>
       )}
 
@@ -131,11 +135,12 @@ export function ExecucaoTarefa({ ctx, d, ti, simular, simulado, imprevisto }: {
               {modo === "corrigir" && <>
                 <label className="grid gap-1 text-sm font-medium">O que está mal?
                   <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} placeholder="Ex.: junta torta na parede do duche" className="rounded-xl border border-input bg-background px-3 py-2 text-[15px]" /></label>
+                {sup ? <p className="text-xs text-muted-foreground">Volta a {primeiro(nomeTec(t.tec))}, com o motivo. Se precisar de mais tempo no plano, o gestor da obra trata.</p> : <>
                 <p className="text-sm font-medium">Quanto tempo leva a corrigir?</p>
                 <div className="flex flex-wrap gap-2">{TEMPOS_CORRECAO.map((x) => <button key={x.h} type="button" aria-pressed={horasCorr === x.h} onClick={() => setHorasCorr(x.h)} className={chip(horasCorr === x.h)}>{x.rot}</button>)}</div>
-                <p className="text-xs text-muted-foreground">Entra no plano como tarefa nova para {primeiro(nomeTec(t.tec))}{horasCorr >= 8 ? "; um dia ou mais começa amanhã e empurra o que vem depois" : ", ainda hoje"}.</p>
+                <p className="text-xs text-muted-foreground">Entra no plano como tarefa nova para {primeiro(nomeTec(t.tec))}{horasCorr >= 8 ? "; um dia ou mais começa amanhã e empurra o que vem depois" : ", ainda hoje"}.</p></>}
                 <div className="flex justify-end gap-2"><Button type="button" variant="ghost" className="min-h-10" onClick={fechar}>Cancelar</Button>
-                  <Button type="button" className="min-h-10" disabled={!motivo.trim()} onClick={() => { run(() => A.pedirCorrecao(d.id, ti, motivo, { horas: horasCorr })); fechar(); }}>Pedir correção</Button></div>
+                  <Button type="button" className="min-h-10" disabled={!motivo.trim()} onClick={() => { run(() => A.pedirCorrecao(d.id, ti, motivo, sup ? undefined : { horas: horasCorr })); fechar(); }}>Pedir correção</Button></div>
               </>}
               {modo === "reabrir" && <>
                 <label className="grid gap-1 text-sm font-medium">Porque reabre?
@@ -205,6 +210,11 @@ export function ExecucaoTarefa({ ctx, d, ti, simular, simulado, imprevisto }: {
             <AlertTriangle className="h-4 w-4" aria-hidden="true" />Registar um imprevisto nesta tarefa<ChevronRight className="ml-auto h-4 w-4" aria-hidden="true" />
           </button>
         </div>
+      )}
+      {sup && !acabou && (
+        <button type="button" onClick={imprevisto} className="flex min-h-10 w-full items-center gap-1.5 rounded-xl border-t border-border px-1 pt-3 text-left text-sm text-amber-800 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/30">
+          <AlertTriangle className="h-4 w-4" aria-hidden="true" />Registar um imprevisto nesta tarefa<ChevronRight className="ml-auto h-4 w-4" aria-hidden="true" />
+        </button>
       )}
 
       {/* os registos do técnico, com as fotografias e as notas
@@ -306,7 +316,7 @@ export function Execucao({ ctx, d, abrir, dias }: { ctx: Ctx; d: Negocio; abrir:
                                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-colors group-hover:text-foreground" aria-hidden="true" />
                               </button>
                               {(misto || diasDeAtraso(t, p) > 0) && <ChipVivo t={t} p={p} />}
-                              {planeia && v === "feita" && <Button type="button" size="sm" variant="outline" className="min-h-9 rounded-full" onClick={() => run(() => A.validarTarefa(d.id, ti))}><Check className="mr-1 h-4 w-4" aria-hidden="true" />Validar</Button>}
+                              {(planeia || souSupervisorDe(d)) && v === "feita" && <Button type="button" size="sm" variant="outline" className="min-h-9 rounded-full" onClick={() => run(() => A.validarTarefa(d.id, ti))}><Check className="mr-1 h-4 w-4" aria-hidden="true" />Validar</Button>}
                               {planeia && v === "pausada" && <Button type="button" size="sm" variant="outline" className="min-h-9 rounded-full" onClick={() => run(() => A.retomarTarefa(d.id, ti))}><Play className="mr-1 h-4 w-4" aria-hidden="true" />Retomar</Button>}
                             </li>
                           );
@@ -755,7 +765,8 @@ export function EquipaDaObra({ ctx, d, dias, abrirOutra, novaPara, abrir }: {
 const AVISOS_RAPIDOS = ["Amanhã a equipa chega às 9h.", "Os materiais já chegaram à obra.", "Hoje não vamos à obra; retomamos amanhã.", "A obra atrasa um dia: estamos a recuperar."];
 export function ClienteDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   const { S, A, run } = ctx;
-  const planeia = podeNeg(S.role, "obra.planear");
+  // 30/11: o supervisor da obra também fala com o cliente (a conversa e os avisos no portal)
+  const planeia = podeNeg(S.role, "obra.planear") || souSupervisorDe(d);
   const [texto, setTexto] = useState("");
   const vistos = (d.obra.alteracoes ?? []).filter((a) => a.cliente && a.avisoCliente);
   const ads = d.adendas ?? [];

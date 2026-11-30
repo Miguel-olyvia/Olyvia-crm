@@ -45,6 +45,7 @@ import { ajusteReal, anularAjustesDaTarefa, ecDaAdenda, encomendarAjustes, porEn
 import { anularEcNoInventario, emitirNoInventario, idEcNegocio, pedidoDoNegocio, refNegocio, resumoEcNegocio, textoResumoEc } from "./inventario/ponteNegocios";
 import { CHAVE_CONTACTO_CONCLUIDO, CODIGO_GRAVAR_NEGOCIO, SEM_PERM, comPermissoesReais, contactoConcluido, passoDe, pelaPermissao, podeNeg, soAteAoContacto, temCodigoReal, type PermNeg } from "./permissoes";
 import { lerVersao } from "./versaoPrototipo";
+import { CHAVE_SUPERVISOR_OBRA, definirPessoaDaConta, souSupervisorDe } from "./supervisorObra";
 import { lembrarErp, lerFaturaErp, resumoErp, type InfoErp } from "./erpEticadata";
 import { lerInventario, pedirAbrirEcInv, pedirRececaoClienteInv } from "./inventario/loja";
 import { origemAtual, pedirRota } from "./navegacao";
@@ -1977,6 +1978,7 @@ function log(d: Negocio, t: string, k: Evento["k"] = "a") { d.hist.unshift({ t, 
 let pessoaLigada: { id: string | null; nome: string } | null = null;
 export function definirPessoaLigada(p: { id: string | null; nome: string } | null): void {
   pessoaLigada = p && p.nome.trim() ? { id: p.id, nome: p.nome.trim() } : null;
+  definirPessoaDaConta(pessoaLigada?.id); // 30/11: o supervisor de obra (supervisorObra.ts)
 }
 export const lerPessoaLigada = (): { id: string | null; nome: string } | null => pessoaLigada;
 /** 11/11 (20270114310000): marcar a visita passou a lead e o negócio para o comercial dela. A base já o gravou (e a linha no histórico); aqui
@@ -2313,6 +2315,8 @@ export function permDoCampo(k: string): PermNeg | null {
   // 11/11: também a marca do contacto concluído (contacto_concluido, 20270113120000); e as medidas retificadas (retif_…) pedem
   // negocios.obra.planear, como o passo (F3, 20270113110000)
   if (k === "resultado" || k === "tentativas" || k === "religar" || k === CHAVE_CONTACTO_CONCLUIDO) return "contacto.registar";
+  // 30/11: o supervisor de obra escolhe-o quem planeia a obra (20270130500000, gatilho em negocio_respostas)
+  if (k === CHAVE_SUPERVISOR_OBRA || k === `${CHAVE_SUPERVISOR_OBRA}_nome` || k === `${CHAVE_SUPERVISOR_OBRA}_tel`) return "obra.planear";
   // 25/11 (divisoesNegocio.ts): também a planta corrigida de outra divisão (div_coz_retif_planta)
   if (k.startsWith("retif_") || /^div_[a-z0-9]+_retif_/.test(k)) return "obra.planear";
   // 11/11 (20270114320000): o combinado e o diagnóstico são preencher a visita; o resto de v<n>_ é a agenda (gerir)
@@ -2375,6 +2379,12 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
    *  negocios.obra.executar, e o servidor só aceita as tarefas atribuídas a quem a regista (fn_obra_execucao_permitida; no ecrã, o
    *  Hoje do técnico real fica no técnico ligado à conta). */
   const exigeExecucao = (): boolean => podeNeg(S.role, "obra.planear") || exigePerm("obra.executar");
+  /** 30/11 (Rúben: «o supervisor de obra só tem permissão para validar as tarefas, criar imprevistos e falar com o cliente»): nessa obra,
+   *  o supervisor dela (d.f.supervisor_obra, a pessoa da conta) passa sem a permissão do papel; os outros, como sempre. */
+  const exigeNaObra = (d: Negocio, p: PermNeg): boolean => podeNeg(S.role, p) || souSupervisorDe(d) || exigePerm(p);
+  /** 30/11: quem fica no registo: o supervisor pelo nome dele; senão o papel, como antes. */
+  const quemNaObra = (d: Negocio): string => !podeNeg(S.role, "obra.planear") && souSupervisorDe(d) && pessoaLigada ? pessoaLigada.nome
+    : PAPEIS[S.role].nome === "Filipe" ? "Filipe Rocha" : PAPEIS[S.role].nome;
   /** 3/11: o «Anular» do aviso de perda: pede negocios.perder e, numa organização real, grava-se pela neg_anular_perda. Devolve se anulou. */
   const anularPerda = (d: Negocio, razao: string): boolean => {
     if (!exigePerm("negocio.perder")) return false;
@@ -3488,6 +3498,16 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (d.obra.plano) avisarTecnico(d.obra.plano, -1, `Medir no local: ${d.nome} (${d.f.morada || d.local}). Aceite as medidas no Estúdio das medidas.`, agora(), tec);
       avisar({ msg: `${t.n} vai medir no local`, sub: TECS.some((x) => x.id === tec) ? "Tem o passo «Medir no local» no Hoje dele" : "Tem o passo Medidas no negócio e aceita as medidas no Estúdio das medidas", kind: "ok" });
     },
+    /** 30/11 (Rúben): o gestor da obra atribui o supervisor de obra (a pessoa do RH, pelo id); null tira-o. Fica em d.f.supervisor_obra. */
+    supervisorObra(id: number, pessoa: { id: string; nome: string; tel?: string | null } | null) {
+      if (!exigePerm("obra.planear")) return;
+      const d = deal(id), antes = d.f[CHAVE_SUPERVISOR_OBRA] || null;
+      if ((pessoa?.id ?? null) === antes) return;
+      // o nome e o telefone ficam também no negócio: quem não lê o RH (o técnico, o próprio supervisor) vê-o e liga-lhe
+      delete d.f[`${CHAVE_SUPERVISOR_OBRA}_nome`]; delete d.f[`${CHAVE_SUPERVISOR_OBRA}_tel`];
+      if (pessoa) { d.f[CHAVE_SUPERVISOR_OBRA] = pessoa.id; d.f[`${CHAVE_SUPERVISOR_OBRA}_nome`] = pessoa.nome; if (pessoa.tel?.trim()) d.f[`${CHAVE_SUPERVISOR_OBRA}_tel`] = pessoa.tel.trim(); log(d, `Obra: ${pessoa.nome} é o supervisor de obra`); avisar({ msg: `${pessoa.nome} é o supervisor da obra`, sub: "Valida as tarefas, regista imprevistos e fala com o cliente", kind: "ok" }); }
+      else { delete d.f[CHAVE_SUPERVISOR_OBRA]; log(d, "Obra: sem supervisor de obra"); avisar({ msg: "A obra ficou sem supervisor", kind: "" }); }
+    },
     abrirRetificacao(id: number) { S.view = "negocio"; S.deal = id; S.op = null; },
     /** Volta a emitir a encomenda de cliente no Inventário (se não chegou lá ao validar o pagamento). */
     emitirEc(id: number) {
@@ -4137,8 +4157,8 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
     /** O supervisor valida: a tarefa fica com o visto no Gantt e as horas contam no previsto e real. */
     /** 23/10: validar várias tarefas feitas de uma vez (as que o responsável marcou no cartão "Agora"), com um só aviso. */
     validarVarias(id: number, tis: number[]) {
-      if (!exigePerm("obra.planear")) return;
       const d = deal(id), p = d.obra.plano;
+      if (!exigeNaObra(d, "obra.planear")) return;
       if (!p || p.estado !== "em curso") return;
       const ok = [...new Set(tis)].filter((ti) => p.tasks[ti]?.exec?.estado === "feita");
       if (!ok.length) return;
@@ -4147,18 +4167,19 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       avisar({ msg: ok.length === 1 ? `${p.tasks[ok[0]].nome} validada` : `${ok.length} tarefas validadas`, sub: falta ? `${falta} ${falta === 1 ? "tarefa ainda não validada" : "tarefas ainda não validadas"}` : "Todas as tarefas validadas: pode registar o fim da obra", kind: "ok" });
     },
     validarTarefa(id: number, ti: number, calado = false) {
-      if (!exigePerm("obra.planear")) return;
       const d = deal(id), t = d.obra.plano?.tasks[ti];
+      if (!exigeNaObra(d, "obra.planear")) return;
       if (!t?.exec || t.exec.estado !== "feita") return;
+      const eu = quemNaObra(d);
       t.exec.estado = "validada"; t.exec.validada = agora();
       // 21/10: validar a correção valida também a tarefa corrigida
       const orig = t.corrige != null ? d.obra.plano!.tasks[t.corrige] : null;
       if (orig?.exec && orig.exec.estado !== "validada") {
         orig.exec.estado = "validada"; orig.exec.validada = agora(); orig.exec.motivo = undefined;
-        (orig.exec.envios ??= []).push({ q: agora(), dia: d.obra.plano!.dia, quem: PAPEIS[S.role].nome === "Filipe" ? "Filipe Rocha" : PAPEIS[S.role].nome, k: "validada", nota: "Validada depois da correção." });
+        (orig.exec.envios ??= []).push({ q: agora(), dia: d.obra.plano!.dia, quem: eu, k: "validada", nota: "Validada depois da correção." });
       }
-      (t.exec.envios ??= []).push({ q: agora(), dia: d.obra.plano!.dia, quem: PAPEIS[S.role].nome === "Filipe" ? "Filipe Rocha" : PAPEIS[S.role].nome, k: "validada" });
-      (d.obra.diario ??= []).push({ q: agora(), quem: PAPEIS[S.role].nome, t: `Validou ${t.nome.toLowerCase()}.`, k: "validacao" });
+      (t.exec.envios ??= []).push({ q: agora(), dia: d.obra.plano!.dia, quem: eu, k: "validada" });
+      (d.obra.diario ??= []).push({ q: agora(), quem: eu === "Filipe Rocha" ? PAPEIS[S.role].nome : eu, t: `Validou ${t.nome.toLowerCase()}.`, k: "validacao" });
       log(d, `Obra: ${t.nome} validada`);
       if (calado) return;
       const falta = d.obra.plano!.tasks.filter((x) => x.exec?.estado !== "validada").length;
@@ -4185,8 +4206,10 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
     },
     /** O supervisor pede correção, com o motivo: volta ao técnico. */
     pedirCorrecao(id: number, ti: number, motivo: string, extra?: { horas: number; tec?: string | null }) {
-      if (!exigePerm("obra.planear")) return;
       const d = deal(id), t = d.obra.plano?.tasks[ti];
+      if (!exigeNaObra(d, "obra.planear")) return;
+      // 30/11: o supervisor (sem negocios.obra.planear) devolve a tarefa ao técnico; a tarefa nova da correção mexe no plano (é do gestor)
+      if (!podeNeg(S.role, "obra.planear")) extra = undefined;
       if (!t?.exec || t.exec.estado !== "feita" || !motivo.trim()) return;
       // 21/10: com o tempo estimado, a correção é uma tarefa nova para o técnico (atrasa o plano se não couber hoje) e volta à validação
       if (extra) {
@@ -4202,8 +4225,9 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
         return;
       }
       t.exec.estado = "corrigir"; t.exec.motivo = motivo.trim();
-      (t.exec.envios ??= []).push({ q: agora(), dia: d.obra.plano!.dia, quem: PAPEIS[S.role].nome === "Filipe" ? "Filipe Rocha" : PAPEIS[S.role].nome, k: "correcao", nota: motivo.trim() });
-      (d.obra.diario ??= []).push({ q: agora(), quem: PAPEIS[S.role].nome, t: `Pediu correção em ${t.nome.toLowerCase()}: ${motivo.trim()}`, k: "correcao" });
+      const eu = quemNaObra(d);
+      (t.exec.envios ??= []).push({ q: agora(), dia: d.obra.plano!.dia, quem: eu, k: "correcao", nota: motivo.trim() });
+      (d.obra.diario ??= []).push({ q: agora(), quem: eu === "Filipe Rocha" ? PAPEIS[S.role].nome : eu, t: `Pediu correção em ${t.nome.toLowerCase()}: ${motivo.trim()}`, k: "correcao" });
       log(d, `Obra: correção pedida em ${t.nome} · ${motivo.trim()}`, "w");
       avisar({ msg: "Correção pedida", sub: "Volta ao técnico, com o motivo", kind: "" });
     },
@@ -4392,10 +4416,10 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
     },
     /** O gestor avisa o cliente no portal (um atraso, uma mudança de datas, uma novidade), sem mexer no plano. Fica nos ajustes da obra. */
     avisarClienteObra(id: number, texto: string) {
-      if (!exigePerm("obra.planear")) return;
       const d = deal(id), p = d.obra.plano, txt = texto.trim();
+      if (!exigeNaObra(d, "obra.planear")) return;
       if (!p || !txt) return;
-      const fim = rotuloDia(p, fimDe(p.tasks) - 1), quem = PAPEIS[S.role].nome === "Filipe" ? "Filipe Rocha" : PAPEIS[S.role].nome;
+      const fim = rotuloDia(p, fimDe(p.tasks) - 1), quem = quemNaObra(d);
       (d.obra.alteracoes ??= []).unshift({ q: agora(), dia: p.dia, quem, t: "Aviso ao cliente", motivo: txt, fimAntes: fim, fimDepois: fim, cliente: true, avisoCliente: txt });
       log(d, `Obra: aviso ao cliente no portal · ${txt}`);
       avisar({ msg: "Aviso no portal do cliente", sub: txt, kind: "ok" });
@@ -5194,17 +5218,17 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       /** 11/11 (Estúdio da obra): mais fotografias e o custo estimado (sem IVA) para o cliente */ fotos?: string[]; custo?: number;
       /** 19/11 (auditoria): «Faltou material» (o Hoje do técnico): é da empresa; não vai ao portal do cliente */ tipo?: "material" }): string | null {
       // 6/11 (permissões): quem executa (negocios.obra.executar: o técnico no Hoje) ou quem decide os imprevistos (negocios.obra.imprevistos: o gestor)
-      if (!podeNeg(S.role, "obra.executar") && !podeNeg(S.role, "obra.imprevistos")) {
+      if (!podeNeg(S.role, "obra.executar") && !podeNeg(S.role, "obra.imprevistos") && !souSupervisorDe(deal(id))) {
         avisar({ msg: "Sem permissão para registar o imprevisto", sub: "Registar um imprevisto na obra pede a permissão negocios.obra.executar ou negocios.obra.imprevistos.", kind: "bad" });
         return null;
       }
       const d = deal(id), p = d.obra.plano, texto = m.texto.trim();
       if (!p || p.estado !== "em curso") { avisar({ msg: "Só com a obra em curso", kind: "bad" }); return null; }
       // 9/11 (Lote 1, C): ou o papel, ou (conta real) quem planeia a obra (negocios.obra.planear, o que o servidor pede a quem não é o técnico da tarefa)
-      if (S.role !== "tecnico" && S.role !== "operacoes" && !pelaPermissao(S.role, ["obra.planear"])) { avisar({ msg: "Quem regista é a equipa da obra", sub: "O técnico no Hoje dele, ou o gestor das Operações", kind: "bad" }); return null; }
+      if (S.role !== "tecnico" && S.role !== "operacoes" && !pelaPermissao(S.role, ["obra.planear"]) && !souSupervisorDe(d)) { avisar({ msg: "Quem regista é a equipa da obra", sub: "O técnico no Hoje dele, ou o gestor das Operações", kind: "bad" }); return null; }
       if (!texto || !m.tarefas.length) { avisar({ msg: "Falta o que encontrou e as tarefas afetadas", kind: "bad" }); return null; }
       // 11/11: o gestor é o papel de quem regista (como nos ajustes ao vivo), não o «Filipe Rocha» do protótipo
-      const quem = S.role === "tecnico" ? TECS.find((x) => x.id === (S.tec ?? "hn"))?.n ?? "Técnico" : PAPEIS[S.role].nome === "Filipe" ? "Filipe Rocha" : PAPEIS[S.role].nome;
+      const quem = S.role === "tecnico" && !souSupervisorDe(d) ? TECS.find((x) => x.id === (S.tec ?? "hn"))?.n ?? "Técnico" : quemNaObra(d);
       const fotos = (m.fotos ?? (m.foto ? [m.foto] : [])).slice(0, 4);
       const im: Imprevisto = { id: novoIdImprevisto(d), q: agora(), dia: p.dia, quem, texto, onde: m.onde.trim(), foto: fotos[0] ?? m.foto, grav: m.grav, tarefas: m.tarefas.map((ti) => p.tasks[ti]?.nome).filter(Boolean), estado: "aberto",
         ...(fotos.length > 1 ? { fotos } : {}), ...(m.custo && m.custo > 0 ? { custo: Math.round(m.custo * 100) / 100 } : {}), ...(m.tipo ? { tipo: m.tipo } : {}) };

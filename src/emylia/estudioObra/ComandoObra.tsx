@@ -14,6 +14,7 @@ import { AlertTriangle, ArrowUpRight, CalendarCheck, Camera, Check, ChevronLeft,
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { TECS, eur, linhaCalc, nfmt, type Estado, type Negocio, type Plano } from "../motor";
+import { souSupervisorDe } from "../supervisorObra";
 import type { Ctx } from "../pecas";
 import { COR_FASE, FASES_OBRA } from "../fasesObra";
 import { custoObra } from "../custoObra";
@@ -245,8 +246,11 @@ export interface Pedido { k: string; t: string; sub?: string; rot: string; fn: (
 export function precisaDeTi(ctx: Ctx, d: Negocio, ir: Ir): Pedido[] {
   const { S, A, run } = ctx;
   const p = d.obra.plano!, L: Pedido[] = [];
-  if (!podeNeg(S.role, "obra.planear") || p.estado !== "em curso") return L;
+  // 30/11: o supervisor da obra vê só as validações (o resto é do gestor)
+  const sup = !podeNeg(S.role, "obra.planear") && souSupervisorDe(d);
+  if ((!podeNeg(S.role, "obra.planear") && !sup) || p.estado !== "em curso") return L;
   p.tasks.forEach((t, ti) => { if (estadoVivo(t, p) === "feita") L.push({ k: "v" + ti, t: `Validar ${nomeNoPlano(p, t).toLowerCase()}`, sub: `${primeiro(nomeTec(t.tec))} deu-a por feita, com ${t.exec?.fotos.length ?? 0} ${t.exec?.fotos.length === 1 ? "fotografia" : "fotografias"}`, rot: "Validar", fn: () => run(() => A.validarTarefa(d.id, ti)), nivel: "atencao" }); });
+  if (sup) return L;
   for (const im of imprevistosDe(d)) {
     // 23/11: o pedido de atraso do técnico: aceitar ou recusar no imprevisto
     if (pedidoDeAtraso(im)) { L.push({ k: "i" + im.id, t: textoPedidoAtraso(im), sub: "Aceite (o plano anda e o cliente é avisado) ou recuse", rot: "Decidir", fn: () => ir.imprevisto(im.id), nivel: "critico" }); continue; }
@@ -742,7 +746,7 @@ export function PontoDaSemana({ ctx, d, dias }: { ctx: Ctx; d: Negocio; dias: Da
         {fotos.length > 0 && <div className="mt-2"><Miniaturas fotos={fotos} tam="h-14 w-20" /></div>}
       </div>
       <div className="flex justify-end">
-        <Button type="button" variant="outline" className="min-h-10 rounded-full" disabled={!planeia || !texto.trim() || feito} onClick={() => { run(() => A.avisarClienteObra(d.id, texto)); setFeito(true); }}>
+        <Button type="button" variant="outline" className="min-h-10 rounded-full" disabled={!(planeia || souSupervisorDe(d)) || !texto.trim() || feito} onClick={() => { run(() => A.avisarClienteObra(d.id, texto)); setFeito(true); }}>
           {feito ? <><Check className="mr-1.5 h-4 w-4" aria-hidden="true" />Publicado</> : <><Send className="mr-1.5 h-4 w-4" aria-hidden="true" />Publicar no portal</>}
         </Button>
       </div>

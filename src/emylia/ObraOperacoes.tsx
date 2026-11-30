@@ -17,6 +17,7 @@ import { fimDe } from "./ajustesPlano";
 import { equipaDaObra, estadoDe, iniciais, porValidar, progresso } from "./obraOps";
 import type { Ctx } from "./pecas";
 import { semEnvioNaConversa } from "./permissoes";
+import { souSupervisorDe } from "./supervisorObra";
 import { useInventario } from "./inventario/loja";
 import { resumoEcNegocio } from "./inventario/ponteNegocios";
 import { Conversa } from "./ConversaObra";
@@ -172,7 +173,8 @@ function useConversaObra(ctx: Ctx, d: Negocio) {
   // 30/10 (2.0): com a base ligada a conversa é a da base, a mesma do portal do cliente (o autor é o utilizador com sessão); no protótipo de
   // sempre continua a do estado local do negócio.
   // 09/11 (20270111100000): com a leitura reduzida (sem pessoas.view) não se lê a conversa (neg_mensagens_ler recusa) nem se mostra
-  const reduzida = !!ctx.leituraReduzida;
+  // 30/11: o supervisor da obra lê e escreve na conversa desta obra (o servidor deixa-o: 20270130500000)
+  const reduzida = !!ctx.leituraReduzida && !souSupervisorDe(d);
   const org = reduzida ? null : orgDoModoReal();
   const real = useConversaReal(org, d.id);
   const fotoDe = useMemo(() => (org ? fotoDaEquipa(org) : undefined), [org]);
@@ -206,7 +208,7 @@ function ConversaNaObra({ ctx, d, conversa, abrirProblema, soLer }: { ctx: Ctx; 
   const { org, msgs, marcarLidas, enviar } = conversa, porLer = msgs.filter((m) => m.de === "cliente" && !m.lida).length;
   // 9/11 (Lote 1, I): com conta real, escrever ao cliente pede pessoas.edit (neg_mensagem_enviar); sem ela a caixa fica desligada.
   // Sem conta real, como sempre.
-  const semEnvio = semEnvioNaConversa();
+  const semEnvio = souSupervisorDe(d) ? undefined : semEnvioNaConversa();
   return (
     <section id="obra-chat" aria-labelledby="obra-chat-t" className={cn(CARTAO, "mt-4 scroll-mt-16 p-5", porLer > 0 && "border-warning/50")}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">

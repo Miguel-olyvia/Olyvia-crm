@@ -22,6 +22,8 @@ import { AlertTriangle, ArrowLeft, Box, FileDown, FileText, ArrowUpRight, Calend
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { comRelogioReal, eur, nfmt, type AvisoTec, type Negocio, type Plano, type Tarefa } from "../motor";
+import { souSupervisorDe } from "../supervisorObra";
+import { SupervisorDaObra } from "./SupervisorDaObra";
 import type { Ctx } from "../pecas";
 import { NaFrente } from "../NaFrente";
 import { COR_FASE, FASES_OBRA } from "../fasesObra";
@@ -370,6 +372,8 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
   const propostas: Proposta[] = contas.propostas;
   const vivo = p.estado === "em curso", acabou = p.estado === "concluída";
   const planeia = podeNeg(S.role, "obra.planear");
+  // 30/11 (Rúben): o supervisor da obra valida as tarefas, regista imprevistos e fala com o cliente; o resto continua só de quem planeia
+  const sup = !planeia && souSupervisorDe(d);
   // a fita dos agentes aparece com a obra em curso ou aprovada (é ela que mostra os alertas, com o próximo passo); quem só lê (o técnico)
   // continua a ver a lista aberta
   const comFita = (vivo || p.estado === "aprovado") && planeia;
@@ -493,7 +497,9 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
   // 20/11 (Rúben): no 50-25-25, a parcela do arranque está no Financeiro desde o contrato assinado; a obra arranca com ela paga
   const parcelaArranque = p.estado === "aprovado" ? parcelaDoArranquePorPagar(S, d) : null;
   // 23/11 (permissões: «o técnico pode ver a operação mas não clicar em nada»): sem negocios.obra.planear não há botão principal
-  const principal = !planeia ? null : p.estado === "aprovado"
+  const principal = sup ? (vivo && PV.length ? { t: PV.length === 1 ? "Validar a tarefa feita" : `Validar ${PV.length} tarefas feitas`, icone: CheckCircle2, desligado: false, porque: "", fn: () => fazer(() => A.validarVarias(d.id, PV)) }
+      : vivo ? { t: "Registar imprevisto", icone: AlertTriangle, desligado: false, porque: "", fn: () => setPainel({ k: "imprevisto" }) } : null)
+    : !planeia ? null : p.estado === "aprovado"
     ? { t: "Arrancar a obra", icone: Rocket, desligado: faltaArrancar.length > 0 || !planeia || !!parcelaArranque, porque: faltaArrancar.length ? `Falta ${faltaArrancar.join(", ")}.` : parcelaArranque ? `À espera de ${nomeDaParcela(parcelaArranque)} paga, no Financeiro.` : !planeia ? "Quem arranca a obra são as Operações." : "", fn: () => fazer(() => A.arrancar(d.id)) }
     : vivo && PV.length ? { t: PV.length === 1 ? "Validar a tarefa feita" : `Validar ${PV.length} tarefas feitas`, icone: CheckCircle2, desligado: !planeia, porque: "", fn: () => fazer(() => A.validarVarias(d.id, PV)) }
     : vivo && !falta.length ? { t: "Encerrar a obra", icone: CalendarCheck, desligado: !planeia, porque: "", fn: () => fazer(() => A.fimObra(d.id)) }
@@ -526,7 +532,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
               )}
               {planeia && !acabou && <BotoesPassos L={passos.current.L} pos={passos.current.pos} anular={anular} refazer={refazer} voltarAte={voltarAte} />}
               {vivo && planeia && <Button type="button" variant="outline" className="min-h-11 px-3 sm:px-4" aria-label="Replanear" onClick={() => { setPainel(null); setPrevia({ titulo: "Replanear a obra", k: "replanear", adiantar: true }); }}><Shuffle className="h-4 w-4 sm:mr-1.5" aria-hidden="true" /><span className="hidden sm:inline">Replanear</span></Button>}
-              {vivo && planeia && principal?.t !== "Registar imprevisto" && <Button type="button" variant="outline" className="hidden min-h-11 px-3 sm:inline-flex sm:px-4" aria-label="Registar imprevisto" onClick={() => setPainel({ k: "imprevisto" })}><AlertTriangle className="h-4 w-4 sm:mr-1.5" aria-hidden="true" /><span className="hidden sm:inline">Imprevisto</span></Button>}
+              {vivo && (planeia || sup) && principal?.t !== "Registar imprevisto" && <Button type="button" variant="outline" className="hidden min-h-11 px-3 sm:inline-flex sm:px-4" aria-label="Registar imprevisto" onClick={() => setPainel({ k: "imprevisto" })}><AlertTriangle className="h-4 w-4 sm:mr-1.5" aria-hidden="true" /><span className="hidden sm:inline">Imprevisto</span></Button>}
               {principal && <Button type="button" className="hidden min-h-11 sm:inline-flex" disabled={principal.desligado} title={principal.porque || undefined} onClick={principal.fn}><principal.icone className="mr-1.5 h-4 w-4" aria-hidden="true" />{principal.t}</Button>}
             </div>
           </div>
@@ -559,7 +565,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
               <Zap className={cn("h-4 w-4 text-amber-600", !principal && "mr-1.5")} aria-hidden="true" />{!principal && "Precisa de ti"}
               {pedidos.length > 0 && <span className="ml-1.5 rounded-full bg-amber-100 px-1.5 text-xs font-semibold text-amber-900">{pedidos.length}</span>}
             </Button>
-            {vivo && planeia && principal?.t !== "Registar imprevisto" && (
+            {vivo && (planeia || sup) && principal?.t !== "Registar imprevisto" && (
               <Button type="button" variant="outline" aria-label="Imprevisto" title="Imprevisto" className={cn("min-h-12 rounded-2xl", principal ? "min-w-12 shrink-0 px-3" : "min-w-0 flex-1")} onClick={() => setPainel({ k: "imprevisto" })}><AlertTriangle className={cn("h-4 w-4", !principal && "mr-1.5")} aria-hidden="true" />{!principal && "Imprevisto"}</Button>
             )}
             {principal && <Button type="button" className="min-h-12 min-w-0 flex-1 rounded-2xl" disabled={principal.desligado} onClick={principal.fn}><principal.icone className="mr-1.5 h-4 w-4 shrink-0" aria-hidden="true" /><span className="truncate">{principal.t}</span></Button>}
@@ -572,6 +578,8 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
               {/* 12/11 (Rúben): as adendas por disparar e o percurso das que andam, em cima, sem sair do Estúdio */}
               {(vivo || acabou) && <AdendasDaObra ctx={ctx} d={d} />}
               {viva.prev && <Pulso d={d} S={S} dias={dias} prev={viva.prev} margem={viva.margem} precisa={pedidos.length} ir={ir} />}
+              {/* 30/11 (Rúben): o supervisor de obra, atribuído pelo gestor, por baixo dos KPIs, com o botão para lhe ligar */}
+              <SupervisorDaObra ctx={ctx} d={d} />
               {(vivo || p.estado === "aprovado") && <ComandoHoje ctx={ctx} d={d} dias={dias} pedidos={pedidos} ir={ir} comandoRef={comandoRef} />}
               {(vivo || p.estado === "aprovado") && <FitaAgentes ctx={ctx} d={d} propostas={propostas} agir={agir} />}
 
@@ -632,7 +640,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
                 <section ref={imprevistosRef} aria-label="Imprevistos" className="scroll-mt-4 space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h2 className="text-[15px] font-semibold">Imprevistos</h2>
-                    {vivo && planeia && <Button type="button" size="sm" variant="outline" className="min-h-9" onClick={() => setPainel({ k: "imprevisto" })}><Plus className="mr-1 h-4 w-4" aria-hidden="true" />Registar</Button>}
+                    {vivo && (planeia || sup) && <Button type="button" size="sm" variant="outline" className="min-h-9" onClick={() => setPainel({ k: "imprevisto" })}><Plus className="mr-1 h-4 w-4" aria-hidden="true" />Registar</Button>}
                   </div>
                   {imsAbertos.length ? <ImprevistosNaObra ctx={ctx} d={d} porDisparar /> : <p className="rounded-xl bg-muted/50 px-4 py-3 text-[15px] text-muted-foreground">{ims.length ? "Os imprevistos estão todos tratados." : "Sem imprevistos. Se aparecer um problema na obra, registe-o aqui: vê logo o impacto no prazo e no valor."}</p>}
                   {ims.filter((i) => i.estado === "fechado" || i.estado === "aprovado").length > 0 && (
@@ -699,7 +707,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
           {/* ---------------------------------------------------------------- o painel da direita */}
           <AnimatePresence>
             {/* 23/11 (permissões): sem negocios.obra.planear só abre a tarefa (para ler); o imprevisto, a tarefa nova e o «Porquê?» não */}
-            {painel && (painel.k === "tarefa" ? !!p.tasks[painel.ti] : planeia) && (
+            {painel && (painel.k === "tarefa" ? !!p.tasks[painel.ti] : planeia || (sup && painel.k === "imprevisto")) && (
               <motion.aside key={painel.k} ref={painel.k === "tarefa" ? lembrarScroll : undefined} onScroll={painel.k === "tarefa" ? (e) => { scrollDaTarefa.current = e.currentTarget.scrollTop; } : undefined}
                 aria-label={painel.k === "tarefa" ? "A tarefa" : painel.k === "imprevisto" ? "Registar imprevisto" : painel.k === "porque" ? "Quem paga a mudança" : "Nova tarefa"}
                 className="absolute inset-0 z-30 w-full overflow-y-auto border-l border-border bg-card shadow-2xl sm:inset-y-0 sm:left-auto sm:right-0 sm:max-w-lg lg:relative lg:z-auto lg:shadow-none"
