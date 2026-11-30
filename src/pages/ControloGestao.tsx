@@ -3,8 +3,10 @@
  *
  * O ecrã é a maquete aprovada (vault/gestao-geral/v2), gerada para a app por scripts/controlo-gestao/preparar-maquete.cjs.
  * Os números vêm em direto das RPCs `cg_*` (leitura das tabelas de cada módulo); nada é copiado nem guardado.
+ * Ao vivo como as Operações (ver useDadosCG): quando chegam dados novos o painel redesenha-se no mesmo separador, com a mesma gaveta
+ * (estão no endereço) e no mesmo sítio do scroll. Com uma simulação, o Modo reunião ou o ⌘K abertos, espera que se fechem.
  */
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { useDadosCG } from "@/hooks/controloGestao/useDadosCG";
@@ -20,31 +22,65 @@ function Aviso({ titulo, texto }: { titulo: string; texto: string }) {
   );
 }
 
+/** O utilizador está a meio de alguma coisa que um redesenho apagaria? */
+function ocupado(raiz: HTMLElement) {
+  const aberto = (sel: string) => { const el = raiz.querySelector<HTMLElement>(sel); return !!el && !el.hidden; };
+  return !!raiz.querySelector("#simbar.on") || raiz.querySelector("#simBtn")?.getAttribute("aria-expanded") === "true" || aberto("#meet") || aberto("#ask");
+}
+
+/** O elemento que faz scroll à volta do painel (o conteúdo da app), ou o documento. */
+function contentorScroll(el: HTMLElement): HTMLElement {
+  for (let p = el.parentElement; p; p = p.parentElement) {
+    const o = getComputedStyle(p).overflowY;
+    if ((o === "auto" || o === "scroll") && p.scrollHeight > p.clientHeight) return p;
+  }
+  return (document.scrollingElement as HTMLElement) || document.documentElement;
+}
+
 export default function ControloGestao() {
   const { estado, dados, org } = useDadosCG();
   const raizRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const navRef = useRef(navigate);
   navRef.current = navigate;
+  const [mostrados, setMostrados] = useState<typeof dados>(null);
+  const montadoRef = useRef(false);
+
+  // dados novos: mostra já, ou espera que o utilizador acabe o que está a fazer
+  useEffect(() => {
+    if (!dados) { setMostrados(null); return; }
+    const raiz = raizRef.current;
+    if (!montadoRef.current || !raiz || !ocupado(raiz)) { setMostrados(dados); return; }
+    const t = window.setInterval(() => { if (!ocupado(raiz)) { window.clearInterval(t); setMostrados(dados); } }, 1000);
+    return () => window.clearInterval(t);
+  }, [dados]);
 
   useEffect(() => {
     const raiz = raizRef.current;
+    const dados = mostrados;
     if (!raiz || !dados) return;
+    const sc = montadoRef.current ? contentorScroll(raiz) : null;
+    const topo = sc ? sc.scrollTop : 0;
     // o tema é o da app (classe «dark» no <html>)
     raiz.dataset.theme = document.documentElement.classList.contains("dark") ? "dark" : "light";
     raiz.innerHTML = MARKUP;
     let parar: (() => void) | null = null;
     try {
-      parar = arrancarMaquete(structuredClone(dados.D), raiz, { ir: (rota) => navRef.current(rota) });
+      parar = arrancarMaquete(structuredClone(dados.D), raiz, { ir: (rota) => navRef.current(rota), semAnimacao: montadoRef.current });
     } catch (e) {
       raiz.innerHTML = "";
       throw e;
     }
+    if (sc) requestAnimationFrame(() => { sc.scrollTop = topo; });
+    montadoRef.current = true;
     return () => {
       parar?.();
       raiz.innerHTML = "";
     };
-  }, [dados, org]);
+  }, [mostrados, org]);
+
+  // ao trocar de organização começa do zero (sem guardar o scroll da anterior)
+  useEffect(() => () => { montadoRef.current = false; }, [org]);
 
   if (estado === "recusado") return <Aviso titulo="Só para administradores" texto="O Controlo de Gestão mostra a empresa inteira, por isso só abre para quem tem acesso total." />;
   if (estado === "indisponivel") return <Aviso titulo="Controlo de Gestão ainda não está disponível" texto="As leituras deste painel ainda não foram instaladas nesta base de dados." />;

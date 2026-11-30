@@ -85,6 +85,8 @@ const TROCAS = [
   ['<h2 id="lgPT">Problemas encontrados</h2>', '<h2 id="lgPT">Problemas encontrados na auditoria de 27/11</h2>', 1],
   // na app os números são lidos em direto; a linhagem só guarda o caminho (os valores de 27/11 não vêm)
   ['LIG_RT = "Valores do painel e de hoje: dados de 27/11/2026 ~16h30, recalculados em SQL só de leitura sobre a base, com as mesmas fórmulas"', 'LIG_RT = "Os valores são os do ecrã, lidos em direto pelas RPCs cg_*; aqui fica o caminho de cada um, da tabela ao ecrã. Os estados que não são OK vêm da auditoria de 27/11"', 1],
+  // atualização ao vivo (de 20 em 20 s, como as Operações): sem animações ao redesenhar
+  ['const REDUZ = () => matchMedia("(prefers-reduced-motion: reduce)").matches;', 'const REDUZ = () => !!opts.semAnimacao || matchMedia("(prefers-reduced-motion: reduce)").matches;', 1],
   // ouvintes globais registados para se removerem ao sair da página
   [/document\.addEventListener\(/g, "__on(document, ", null],
   [/window\.addEventListener\(/g, "__on(window, ", null],
@@ -108,7 +110,7 @@ export const MARKUP = ${JSON.stringify(markup)};
 /**
  * @param {any} D dados montados por montarDados.ts
  * @param {HTMLElement} raiz elemento .cg-root já com MARKUP
- * @param {{ ir?: (rota: string) => void }} [opts]
+ * @param {{ ir?: (rota: string) => void, semAnimacao?: boolean }} [opts]
  * @returns {() => void} desliga a maquete (ouvintes, ciclos de animação)
  */
 export function arrancarMaquete(D, raiz, opts = {}) {

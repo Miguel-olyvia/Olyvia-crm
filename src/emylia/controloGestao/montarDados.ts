@@ -93,7 +93,9 @@ export function montarComerciais(snap: ReturnType<typeof montarSnapshot>, q3: J)
   const asg = new Map(A<J>(q3?.neg).map((n) => [n.numero, n.assigned_to]));
   const deals: J[] = [];
   for (const n of snap.negocios) {
-    const q = A<J>(n.orcamentos).find((o) => o.estado == "aceite" && !o.adenda);
+    // 30/11: como o ecrã (template v2g) — o aceite de versão mais alta; perdidos e anulados não contam na carteira
+    if (n.estado === "perdido" || n.anulado_em) continue;
+    const q = A<J>(n.orcamentos).filter((o) => o.estado == "aceite" && !o.adenda).sort((a, b) => (b.versao ?? 0) - (a.versao ?? 0))[0];
     if (!q || !q.calc) continue;
     const m = motivoComercial(n, q);
     const pf = q.preco_final || q.calc.preco_linhas;
@@ -185,10 +187,10 @@ export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null) {
     equip: s.equipamentos.map((e: J) => ({ id: e.id, nome: e.nome, ativo: e.ativo, compra: e.compra, residual: e.residual, vida_anos: e.vida_anos, vida_horas: e.vida_horas, uso: e.uso_ano_horas, manut: e.manutencao_ano, eh: e.eur_hora, vida_h: e.vida_efetiva_h, armazem: e.armazem, warehouse_id: e.warehouse_id, servicos: e.servicos_que_usam })),
     armazens: s.warehouses.map((w: J) => ({ id: w.id, code: w.code, nome: w.nome, cidade: (w.cidade || "").trim(), stock_linhas: w.stock_linhas })),
     servicos: s.servicos_catalogo, ativos: s.ativos_count, frota: s.frota_count,
-    comerciais: comerciais.map((c) => ({ id: c.pessoa_id, nome: c.nome, cargo: c.cargo, tem: !!c.tem_negocios_atribuidos, n: c.negocios_validos, numeros: A(c.numeros), carteira: c.carteira_sem_iva, custo_prev: c.custo_previsto })),
+    comerciais: comerciais.map((c) => ({ id: c.pessoa_id, uid: c.anew_user_id ?? null, nome: c.nome, cargo: c.cargo, tem: !!c.tem_negocios_atribuidos, n: c.negocios_validos, numeros: A(c.numeros), carteira: c.carteira_sem_iva, custo_prev: c.custo_previsto })),
     negocios: s.negocios.map((n: J) => ({
       id: n.id, numero: n.numero, estado: n.estado, fase: n.fase, linha: n.linha, vd: n.venda_direta, titulo: n.titulo, cliente: n.cliente, cliente_colaborador: !!n.cliente_colaborador,
-      comercial: n.comercial, criado: n.criado, ganho_em: n.ganho_em, servico: n.servico_pedido, obra_ids: A(n.obra_ids), principal: n.orcamento_principal_id,
+      comercial: n.comercial, comercial_id: n.comercial_id ?? null, anulado: !!n.anulado_em, perdido_em: n.perdido_em ?? null, criado: n.criado, ganho_em: n.ganho_em, servico: n.servico_pedido, obra_ids: A(n.obra_ids), principal: n.orcamento_principal_id,
       adendas: A<J>(n.adendas).map((a) => ({ numero: a.numero, estado: a.estado, total: a.total, tciva: a.total_com_iva, assinada: a.assinada })),
       orc: A<J>(n.orcamentos).map((o) => ({
         id: o.id, numero: o.numero, versao: o.versao, estado: o.estado, adenda: o.adenda, enviado: o.enviado, aceite: o.aceite,
@@ -198,7 +200,7 @@ export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null) {
           ({ horas, ajuste, mao_obra, n_linhas, estrutura, consumiveis, custo_linhas, equipamentos, n_congeladas, preco_linhas, custo_servicos, preco_servicos, custo_materiais, preco_materiais }))(o.calc),
       })),
       ct: A<J>(n.contratos).map((c) => ({
-        id: c.id, numero: c.numero, ec: c.ec, estado: c.estado, assinado: c.assinado, ec_em: c.ec_emitida_em, total: c.total, tsiva: c.total_sem_iva, adenda: c.adenda,
+        id: c.id, numero: c.numero, ec: c.ec, estado: c.estado, assinado: c.assinado, ec_em: c.ec_emitida_em, total: c.total, tsiva: c.total_sem_iva, adenda: c.adenda, vd: !!c.venda_direta, subst: !!c.substituido,
         pos: A<J>(c.pos).map((p) => ({ numero: p.numero, data: p.data, estado: p.estado, fornecedor: p.fornecedor, total: p.total, receb: p.recebido_valor, itens: p.itens, entrega: p.entrega })),
         saidas: c.stock_saidas,
       })),

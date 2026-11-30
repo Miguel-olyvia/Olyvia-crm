@@ -19,6 +19,14 @@
 --   users[] sem auth; 01, 03, 08, 10, 11: o «original» é o SQL da maquete com a lista fixa
 --   numero IN (1001,1007,1009,1010,1016) trocada pela regra do cliente_colaborador (mesma
 --   CTE colab + predicado), por decisão do utilizador; gerado_em é now() nos dois lados.
+-- Desde 20270131600000 (regras dos módulos) o «original» é também o SQL da maquete com as mesmas
+-- regras aplicadas por troca textual (scratch: regras.py), independente do texto das funções:
+--   sB: custo coalesce(custo_un_exato, cost_price, 0); orçamentos só fluxo_emylia; comercial_id;
+--       contratos de venda direta (negocio_id null, orçamento VD do negócio) + venda_direta/substituido;
+--       faturas.adenda também por prestação de orçamento de adenda;
+--   sC, gantt: só obras de negócio vivo; gantt: orçamento fluxo_emylia e cu com cost_price;
+--   01: EC/assinatura com a venda direta; fase = greatest(fase, fn_neg_fase_minima) se não anulado;
+--   07: ativas = estado_registo 'activo'; 08, 10, 12: só obras de negócio vivo.
 -- Nota: SET LOCAL ROLE não aplica o statement_timeout de 8 s do authenticated (vem do login);
 -- a coluna ms mostra o tempo de cada chamada para comparar com esse limite.
 -- =============================================================================
@@ -56,7 +64,7 @@ select jsonb_build_object(
 INSERT INTO pg_temp.cg_orig VALUES ('sB', (
 with o as (select '3242e925-da26-459a-8258-be04d904e355'::uuid id),
 ql as (
-  select l.quote_id, l.tipo_emylia tipo, l.categoria, coalesce(l.quantidade_exata,l.qt,0) q, coalesce(l.preco_un_exato,0) pu, coalesce(l.custo_un_exato,0) cu, l.iva_percent, l.visible_to_client vis,
+  select l.quote_id, l.tipo_emylia tipo, l.categoria, coalesce(l.quantidade_exata,l.qt,0) q, coalesce(l.preco_un_exato,0) pu, coalesce(l.custo_un_exato,l.cost_price,0) cu, l.iva_percent, l.visible_to_client vis,
          c.horas_un, c.mao_obra_un, c.equipamentos_un, c.consumiveis_un, c.estrutura_un, c.ajuste_un, c.congelado
   from quote_lines l join quotes q on q.id=l.quote_id left join quote_line_custos c on c.quote_line_id=l.id, o where q.organization_id=o.id and q.deleted_at is null),
 qs as (
@@ -82,19 +90,19 @@ sm as (select m.sale_source_id, jsonb_build_object('movimentos',count(*),
         from stock_movements m, o where m.organization_id=o.id and m.sale_source_type='contract' group by 1)
 select jsonb_agg(jsonb_build_object(
  'id',n.id,'numero',n.numero,'titulo',n.titulo,'cliente',e.display_name,'estado',n.estado,'fase',n.fase,'linha',n.linha,'servico_pedido',n.servico_pedido,'venda_direta',n.venda_direta,'origem',n.origem,
- 'criado',n.created_at,'ganho_em',n.ganho_em,'perdido_em',n.perdido_em,'motivo_perda',n.motivo_perda,'anulado_em',n.anulado_em,'comercial',(select coalesce(to_jsonb(u)->>'full_name',to_jsonb(u)->>'name',to_jsonb(u)->>'display_name') from anew_users u where u.id=n.assigned_to),
+ 'criado',n.created_at,'ganho_em',n.ganho_em,'perdido_em',n.perdido_em,'motivo_perda',n.motivo_perda,'anulado_em',n.anulado_em,'comercial',(select coalesce(to_jsonb(u)->>'full_name',to_jsonb(u)->>'name',to_jsonb(u)->>'display_name') from anew_users u where u.id=n.assigned_to),'comercial_id',n.assigned_to,
  'orcamentos',(select jsonb_agg(jsonb_build_object('id',q.id,'numero',q.quote_number,'versao',q.versao,'estado',q.estado,'adenda',q.adenda_id is not null,'enviado',q.enviado_em,'aceite',q.accepted_at,'aprovacao',q.aprovacao,'justificacao_margem',q.justificacao_margem,
       'desconto_fracao',q.desconto_fracao,'desconto_pct',q.desconto_global_percent,'preco_final',q.preco_final,'total_com_iva',q.total_com_iva,'inicio_obra',q.inicio_obra,
       'calc',to_jsonb(qs)-'quote_id','categorias',qc.cats,
       'parcelas',(select jsonb_agg(jsonb_build_object('rotulo',p.rotulo,'pct',p.pct,'marco',p.marco,'fase',p.fase) order by p.ordem) from quote_prestacoes p where p.quote_id=q.id)) order by q.adenda_id nulls first, q.versao)
-    from quotes q left join qs on qs.quote_id=q.id left join qcat qc on qc.quote_id=q.id where q.negocio_id=n.id and q.deleted_at is null),
+    from quotes q left join qs on qs.quote_id=q.id left join qcat qc on qc.quote_id=q.id where q.negocio_id=n.id and q.deleted_at is null and q.fluxo_emylia),
  'propostas',(select jsonb_agg(jsonb_build_object('numero',p.proposal_number,'estado',p.status,'valor',p.value,'valor_sem_iva',p.value_sem_iva,'enviada',p.sent_at,'aceite',p.accepted_at)) from proposals p where p.negocio_id=n.id and p.deleted_at is null),
  'contratos',(select jsonb_agg(jsonb_build_object('id',c.id,'numero',c.contract_number,'ec',c.order_number,'estado',c.status,'total',c.total_value,'total_sem_iva',c.total_value_sem_iva,'assinado',c.signature_date,'ec_emitida_em',c.ec_emitida_em,'adenda',c.adenda_id is not null,
-      'pos',po.l,'stock_saidas',sm.j) order by c.contract_number) from client_contracts c left join po on po.source_id=c.id left join sm on sm.sale_source_id=c.id where c.negocio_id=n.id and c.deleted_at is null),
+      'venda_direta',c.negocio_id is null,'substituido',c.replaced_by_contract_id is not null,'pos',po.l,'stock_saidas',sm.j) order by c.contract_number) from client_contracts c left join po on po.source_id=c.id left join sm on sm.sale_source_id=c.id where c.deleted_at is null and (c.negocio_id=n.id or (c.negocio_id is null and c.adenda_id is null and exists (select 1 from quotes qv where qv.id = c.quote_id and qv.negocio_id = n.id and qv.fluxo_emylia and qv.venda_direta and qv.adenda_id is null and qv.deleted_at is null)))),
  'adendas',(select jsonb_agg(jsonb_build_object('numero',a.numero,'estado',a.estado,'total',a.total,'total_com_iva',a.total_com_iva,'assinada',a.assinada_em,'dias_a_mais',a.dias_a_mais,
       'custo_linhas',(select round(sum(coalesce(al.custo_un,0)*coalesce(al.quantidade,0)),2) from adenda_linhas al where al.adenda_id=a.id),
       'horas',(select round(sum(coalesce(al.horas_un,0)*coalesce(al.quantidade,0)),2) from adenda_linhas al where al.adenda_id=a.id))) from adendas a where a.negocio_id=n.id),
- 'faturas',(select jsonb_agg(jsonb_build_object('numero',f.numero,'emitida',f.emitida_em,'vencimento',f.vencimento,'estado',f.estado,'base_mao_obra',f.base_mao_obra,'base_materiais',f.base_materiais,'iva',f.iva,'total',f.total,'adenda',f.adenda_id is not null,
+ 'faturas',(select jsonb_agg(jsonb_build_object('numero',f.numero,'emitida',f.emitida_em,'vencimento',f.vencimento,'estado',f.estado,'base_mao_obra',f.base_mao_obra,'base_materiais',f.base_materiais,'iva',f.iva,'total',f.total,'adenda',(f.adenda_id is not null or exists (select 1 from quote_prestacoes qpa join quotes qa on qa.id = qpa.quote_id where qpa.id = f.quote_prestacao_id and qa.adenda_id is not null)),
       'pagamentos',(select jsonb_agg(jsonb_build_object('valor',pg.valor,'metodo',pg.metodo,'comunicado',pg.comunicado_em,'validado',pg.validado_em,'recusado',pg.recusado_motivo,'recibo',(select r.numero from recibos r where r.pagamento_id=pg.id limit 1))) from pagamentos pg where pg.fatura_id=f.id)) order by f.emitida_em) from faturas f where f.negocio_id=n.id),
  'obra_ids',(select jsonb_agg(ob.id) from ops_obra ob where ob.negocio_id=n.id)
 ) order by n.numero) from negocios n cross join o left join anew_entities e on e.id=n.entity_id where n.organization_id=o.id and n.deleted_at is null
@@ -130,7 +138,7 @@ select jsonb_agg(jsonb_build_object(
     'imprevistos',case when jsonb_typeof(ob.estado_emylia->'imprevistos')='array' then jsonb_array_length(ob.estado_emylia->'imprevistos') end,
     'alteracoes',case when jsonb_typeof(ob.estado_emylia->'alteracoes')='array' then jsonb_array_length(ob.estado_emylia->'alteracoes') end
  )
-) order by ob.codigo) from ops_obra ob cross join o where ob.organization_id=o.id
+) order by ob.codigo) from ops_obra ob cross join o join negocios nv on nv.id = ob.negocio_id and nv.organization_id = o.id and nv.deleted_at is null where ob.organization_id=o.id
 )::jsonb);
 INSERT INTO pg_temp.cg_orig VALUES ('g2', (
 with o as (select '3242e925-da26-459a-8258-be04d904e355'::uuid id),
@@ -147,10 +155,10 @@ select json_agg(json_build_object(
       )) order by k) from jsonb_array_elements(case when jsonb_typeof(ob.estado_emylia->'plano'->'tasks')='array' then ob.estado_emylia->'plano'->'tasks' else '[]' end) with ordinality x(t,k))),
  'imprevistos',(select json_agg(json_build_object('id',i->>'id','dia',i->'dia','texto',i->>'texto','estado',i->>'estado','atraso',i->'atraso')) from jsonb_array_elements(case when jsonb_typeof(ob.estado_emylia->'imprevistos')='array' then ob.estado_emylia->'imprevistos' else '[]' end) i),
  'orc',(select json_build_object('quote',q.id,'numero',q.quote_number,'desc',q.desconto_fracao,'pf',q.preco_final,
-     'linhas',(select json_agg(json_build_object('t',l.tipo_emylia,'chave',s.chave,'d',coalesce(l.descricao_snapshot,l.item_description),'q',coalesce(l.quantidade_exata,l.qt,0),'pu',l.preco_un_exato,'cu',l.custo_un_exato,
+     'linhas',(select json_agg(json_build_object('t',l.tipo_emylia,'chave',s.chave,'d',coalesce(l.descricao_snapshot,l.item_description),'q',coalesce(l.quantidade_exata,l.qt,0),'pu',l.preco_un_exato,'cu',coalesce(l.custo_un_exato,l.cost_price,0),
           'mo',c.mao_obra_un,'h',c.horas_un,'cg',c.congelado) order by l.ordem) from quote_lines l left join services s on s.id=l.service_id left join quote_line_custos c on c.quote_line_id=l.id where l.quote_id=q.id))
-   from quotes q where q.negocio_id=ob.negocio_id and q.deleted_at is null and q.adenda_id is null order by (q.estado='aceite') desc, q.versao desc limit 1)
-) order by ob.codigo) from ops_obra ob cross join o where ob.organization_id=o.id
+   from quotes q where q.negocio_id=ob.negocio_id and q.deleted_at is null and q.adenda_id is null and q.fluxo_emylia order by (q.estado='aceite') desc, q.versao desc limit 1)
+) order by ob.codigo) from ops_obra ob cross join o join negocios nv on nv.id = ob.negocio_id and nv.organization_id = o.id and nv.deleted_at is null where ob.organization_id=o.id
 )::jsonb);
 INSERT INTO pg_temp.cg_orig VALUES ('q3', (select jsonb_set((x - 'param') || jsonb_build_object('param', (x->'param') - 'organization_id' - 'atualizado_por'), '{users}', coalesce((select jsonb_agg(u - 'auth' order by k) from jsonb_array_elements(x->'users') with ordinality z(u, k)), 'null')) from (select (
 with org as (select '3242e925-da26-459a-8258-be04d904e355'::uuid id),
@@ -183,10 +191,12 @@ n as (
 r as (select negocio_id, campo_chave k, valor v from negocio_respostas, m where organization_id = m.o),
 qt as (select negocio_id, min(enviado_em) env, min(accepted_at) acc from quotes, m
        where organization_id = m.o and deleted_at is null and fluxo_emylia and adenda_id is null group by 1),
-cc as (select negocio_id, min(signature_date) sig, min(ec_emitida_em) ec from client_contracts, m
-       where organization_id = m.o and deleted_at is null and adenda_id is null group by 1),
+cc as (select coalesce(c.negocio_id, qv.negocio_id) negocio_id, min(c.signature_date) sig, min(c.ec_emitida_em) ec
+       from client_contracts c cross join m
+       left join quotes qv on c.negocio_id is null and qv.id = c.quote_id and qv.fluxo_emylia and qv.venda_direta and qv.adenda_id is null and qv.deleted_at is null
+       where c.organization_id = m.o and c.deleted_at is null and c.adenda_id is null and coalesce(c.negocio_id, qv.negocio_id) is not null group by 1),
 b as (
- select n.id, n.numero, n.q, n.estado, n.fase, n.created_at, coalesce(n.pedido_em, n.created_at) pedido,
+ select n.id, n.numero, n.q, n.estado, case when n.anulado_em is null then greatest(coalesce(n.fase, 0), public.fn_neg_fase_minima(n.id)) else coalesce(n.fase, 0) end fase, n.created_at, coalesce(n.pedido_em, n.created_at) pedido,
   (select case v when 'Email' then 'Correio eletronico' when 'Telefone' then 'Chamada' else v end from r where r.negocio_id = n.id and k = 'origem') origem, -- rotulos trocados so para o export passar o filtro de dados sensiveis (valor na app: Email / Telefone)
   (select v from r where r.negocio_id = n.id and k = 'resultado') resultado,
   (select v from r where r.negocio_id = n.id and k = 'v1_estado') visita_estado,
@@ -378,7 +388,7 @@ INSERT INTO pg_temp.cg_orig VALUES ('07', (
 -- Pessoa ativa = deleted_at null e (data_saida null ou >= hoje). Cargo em vigor = pessoas_cargos com valido_de <= hoje e (valido_ate null ou >= hoje).
 with m as (select '3242e925-da26-459a-8258-be04d904e355'::uuid o),
 p as (select p.* from pessoas p, m where p.organization_id = m.o and p.deleted_at is null),
-a as (select * from p where data_saida is null or data_saida >= current_date),
+a as (select * from p where estado_registo = 'activo'),
 v as (select v.* from pessoas_vinculos v, m where v.organization_id = m.o and v.deleted_at is null),
 vc as (select distinct on (pessoa_id) * from v where data_inicio <= current_date and (data_fim is null or data_fim >= current_date) order by pessoa_id, data_inicio desc),
 cg as (select distinct on (pc.pessoa_id) pc.pessoa_id, c.nome, c.tecnico_obra from pessoas_cargos pc join hr_cargos c on c.id = pc.cargo_id, m
@@ -425,7 +435,7 @@ colab as (select distinct lower(btrim(u.email)) em
           where am.organization_id = '3242e925-da26-459a-8258-be04d904e355'::uuid and am.status = 'active' and am.role_is_client is not true
             and u.deleted_at is null and nullif(btrim(u.email), '') is not null),
 ob as (select o.*, n.numero neg, case when n.titulo ~* '(teste|claude|demo|fsdfdas|ffffff|bhhbyhb)' then 'teste' when (exists (select 1 from public.anew_entities ce join colab on colab.em = lower(btrim(ce.email)) where ce.id = n.entity_id) or exists (select 1 from public.anew_entity_emails cx join colab on colab.em = lower(btrim(cx.email)) where cx.entity_id = n.entity_id)) then 'interno' else 'real' end qual
-       from ops_obra o left join negocios n on n.id = o.negocio_id, m where o.organization_id = m.o),
+       from ops_obra o join negocios n on n.id = o.negocio_id and n.deleted_at is null, m where o.organization_id = m.o and n.organization_id = m.o),
 im as (select ob.codigo, ob.qual, i from ob, jsonb_array_elements(case when jsonb_typeof(ob.estado_emylia->'imprevistos') = 'array' then ob.estado_emylia->'imprevistos' else '[]' end) i),
 r as (select r.campo_chave k, r.valor v, r.negocio_id from negocio_respostas r, m where r.organization_id = m.o)
 select json_build_object(
@@ -491,8 +501,8 @@ ob as (select k.numero, k.dados, k.atualizado_em, case when n.titulo ~* '(teste|
 pr as (select ob.numero, ob.qual, lower(p->>'agente') agente, coalesce(p->>'modo','pede') modo from ob, jsonb_array_elements(case when jsonb_typeof(ob.dados->'propostas')='array' then ob.dados->'propostas' else '[]' end) p),
 fe as (select o.codigo, f->>'q' q, lower(f->>'agente') agente, coalesce((f->>'auto')::boolean, true) auto, f->>'quem' quem, f ? 'desfeito' desfeito
        from ops_obra o, m, jsonb_array_elements(case when jsonb_typeof(o.estado_emylia->'agentes'->'feitos')='array' then o.estado_emylia->'agentes'->'feitos' else '[]' end) f
-       where o.organization_id = m.o),
-dg as (select o.codigo, d.key agente, d.value::int degrau from ops_obra o, m, jsonb_each_text(case when jsonb_typeof(o.estado_emylia->'agentes'->'degraus')='object' then o.estado_emylia->'agentes'->'degraus' else '{}' end) d where o.organization_id = m.o)
+       where o.organization_id = m.o and exists (select 1 from negocios nv where nv.id = o.negocio_id and nv.organization_id = m.o and nv.deleted_at is null)),
+dg as (select o.codigo, d.key agente, d.value::int degrau from ops_obra o, m, jsonb_each_text(case when jsonb_typeof(o.estado_emylia->'agentes'->'degraus')='object' then o.estado_emylia->'agentes'->'degraus' else '{}' end) d where o.organization_id = m.o and exists (select 1 from negocios nv where nv.id = o.negocio_id and nv.organization_id = m.o and nv.deleted_at is null))
 select json_build_object(
  'gerado_em', now(),
  'notas_por_tipo', (select json_agg(x) from (select tipo, count(*) n, min(atualizado_em) de, max(atualizado_em) ate from k group by 1 order by 2 desc) x),
@@ -514,8 +524,8 @@ select json_build_object(
      'sozinhos', count(*) filter (where auto), 'aprovados_por_pessoa', count(*) filter (where not auto),
      'por_agente', (select json_object_agg(agente, c) from (select agente, count(*) c from fe group by 1) y),
      'por_dia', (select json_agg(z order by dia) from (select left(q,10) dia, count(*) n, count(*) filter (where auto) sozinhos, count(*) filter (where not auto) aprovados from fe group by 1) z)) from fe),
- 'recusadas', (select coalesce(sum((select count(*) from jsonb_object_keys(case when jsonb_typeof(o.estado_emylia->'agentes'->'recusadas')='object' then o.estado_emylia->'agentes'->'recusadas' else '{}' end))),0) from ops_obra o, m where o.organization_id = m.o),
- 'propostas_vistas', (select coalesce(sum((select count(*) from jsonb_object_keys(case when jsonb_typeof(o.estado_emylia->'agentes'->'vistos')='object' then o.estado_emylia->'agentes'->'vistos' else '{}' end))),0) from ops_obra o, m where o.organization_id = m.o),
+ 'recusadas', (select coalesce(sum((select count(*) from jsonb_object_keys(case when jsonb_typeof(o.estado_emylia->'agentes'->'recusadas')='object' then o.estado_emylia->'agentes'->'recusadas' else '{}' end))),0) from ops_obra o, m where o.organization_id = m.o and exists (select 1 from negocios nv where nv.id = o.negocio_id and nv.organization_id = m.o and nv.deleted_at is null)),
+ 'propostas_vistas', (select coalesce(sum((select count(*) from jsonb_object_keys(case when jsonb_typeof(o.estado_emylia->'agentes'->'vistos')='object' then o.estado_emylia->'agentes'->'vistos' else '{}' end))),0) from ops_obra o, m where o.organization_id = m.o and exists (select 1 from negocios nv where nv.id = o.negocio_id and nv.organization_id = m.o and nv.deleted_at is null)),
  'degraus_mudados_a_mao', (select coalesce(json_agg(x),'[]') from (select agente, degrau, count(*) obras from dg group by 1,2) x),
  'degraus_de_origem', json_build_object('plano',2,'equipa',2,'materiais',1,'cliente',1,'margem',1,'aprendizagem',0),
  'avisos_sino_agentes', (select json_build_object('n', count(*), 'por_ler', count(*) filter (where not coalesce(is_read,false))) from notifications, m where organization_id = m.o and type = 'agentes_decisoes')
@@ -614,7 +624,7 @@ select json_build_object(
  'modulos', (select json_agg(json_build_object('tabela', tabela, 'area', area,
     'mudelar', (xpath('/row/c/text()', query_to_xml(format('select count(*) c from public.%I where organization_id = %L', tabela, (select o from m)), false, true, '')))[1]::text::int,
     'outras_orgs_ref', (xpath('/row/c/text()', query_to_xml(format('select count(*) c from public.%I where organization_id <> %L', tabela, (select o from m)), false, true, '')))[1]::text::int)) from t),
- 'problemas_cliente_json', (select coalesce(sum(jsonb_array_length(estado_emylia->'problemas')),0) from ops_obra, m where organization_id = m.o and jsonb_typeof(estado_emylia->'problemas') = 'array'),
+ 'problemas_cliente_json', (select coalesce(sum(jsonb_array_length(estado_emylia->'problemas')),0) from ops_obra, m where organization_id = m.o and jsonb_typeof(estado_emylia->'problemas') = 'array' and exists (select 1 from negocios nv where nv.id = ops_obra.negocio_id and nv.organization_id = m.o and nv.deleted_at is null)),
  'clientes', (select json_build_object('entidades', count(*), 'por_tipo', (select json_object_agg(coalesce(type,'?'), c) from (select type, count(*) c from anew_entities, m where organization_id = m.o and deleted_at is null group by 1) y),
      'por_estado', (select json_object_agg(coalesce(status,'?'), c) from (select status, count(*) c from anew_entities, m where organization_id = m.o and deleted_at is null group by 1) y),
      'com_negocio', (select count(distinct entity_id) from negocios, m where organization_id = m.o and deleted_at is null),

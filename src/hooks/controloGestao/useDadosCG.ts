@@ -1,7 +1,11 @@
 /**
  * Controlo de Gestão · lê em direto as RPCs `cg_*` da organização aberta e monta o objeto de dados da maquete.
  * Padrão de `useAtivos.ts`: sem novas tentativas, nunca mostra dados de outra organização, e classifica o erro.
+ *
+ * Ao vivo, como as Operações (`emylia/real/relerObrasPeriodico.ts`): de 20 em 20 s, só com o separador à vista, e logo ao voltar
+ * à janela, pergunta `cg_versao` (uma impressão leve do que o painel mostra). Só relê tudo quando a impressão muda.
  */
+import { useEffect } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useCompany } from "@/contexts/CompanyContext";
 import { hrRpc } from "@/lib/hr/hrDb";
@@ -10,7 +14,10 @@ import linhagemApp from "@/emylia/controloGestao/linhagem.app.json";
 
 export type EstadoCG = "a_carregar" | "ok" | "recusado" | "indisponivel" | "erro" | "sem_organizacao";
 
-type Lida = { D: unknown; geradoEm: string } | "recusado" | "indisponivel";
+type Lida = { D: unknown; geradoEm: string; versao: string | null } | "recusado" | "indisponivel";
+
+/** O mesmo intervalo da releitura das obras nas Operações. */
+export const CG_INTERVALO_MS = 20_000;
 
 const codigo = (e: unknown) => (e && typeof e === "object" && "code" in e ? String((e as { code?: unknown }).code) : "");
 
@@ -20,6 +27,16 @@ async function ler(fn: string, org: string) {
   return data;
 }
 
+/** A impressão do estado; null se a função ainda não existir nesta base (então não há releitura automática). */
+async function lerVersao(org: string): Promise<string | null> {
+  try {
+    const v = await ler("cg_versao", org);
+    return typeof v === "string" ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 export function useDadosCG() {
   const { activeCompany } = useCompany();
   const org = activeCompany?.id ?? null;
@@ -27,12 +44,14 @@ export function useDadosCG() {
     queryKey: ["cg", "dados", org],
     enabled: org !== null,
     retry: false,
-    staleTime: 60_000,
-    refetchOnWindowFocus: true,
+    // a releitura é decidida pela impressão (abaixo), não pelo relógio do react-query
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
     placeholderData: (anterior, consultaAnterior) => (consultaAnterior?.queryKey[2] === org ? keepPreviousData(anterior) : undefined),
     queryFn: async (): Promise<Lida> => {
       try {
-        const [base, funil, operacao, compras, agentes] = await Promise.all([
+        const [versao, base, funil, operacao, compras, agentes] = await Promise.all([
+          lerVersao(org!),
           ler("cg_ler_base", org!),
           ler("cg_ler_funil", org!),
           ler("cg_ler_operacao", org!),
@@ -41,7 +60,7 @@ export function useDadosCG() {
         ]);
         const extra: ExtraCG = { ...(funil || {}), ...(operacao || {}), ...(compras || {}), ...(agentes || {}) };
         const b = base as BaseCG;
-        return { D: montarD(b, extra, linhagemApp as LinhagemCG), geradoEm: b.gerado_em };
+        return { D: montarD(b, extra, linhagemApp as LinhagemCG), geradoEm: b.gerado_em, versao };
       } catch (e) {
         const c = codigo(e);
         if (c === "42501") return "recusado";
@@ -54,6 +73,24 @@ export function useDadosCG() {
   });
   const lida = consulta.data;
   const dados = lida && lida !== "recusado" && lida !== "indisponivel" ? lida : null;
+
+  // de 20 em 20 s com o separador à vista (o react-query pára com a janela escondida) e logo ao voltar à janela
+  const versao = useQuery({
+    queryKey: ["cg", "versao", org],
+    enabled: org !== null && dados !== null && dados.versao !== null,
+    retry: false,
+    staleTime: 0,
+    refetchInterval: CG_INTERVALO_MS,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    queryFn: () => lerVersao(org!),
+  });
+  const versaoAgora = versao.data ?? null;
+  const { refetch, isFetching } = consulta;
+  useEffect(() => {
+    if (dados && versaoAgora && dados.versao && versaoAgora !== dados.versao && !isFetching) void refetch();
+  }, [dados, versaoAgora, isFetching, refetch]);
+
   const estado: EstadoCG = org === null ? "sem_organizacao"
     : lida === "recusado" ? "recusado"
     : lida === "indisponivel" ? "indisponivel"
