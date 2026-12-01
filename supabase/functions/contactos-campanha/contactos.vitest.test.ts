@@ -69,6 +69,18 @@ describe('montarContacto', () => {
     expect(montarContacto(p, { email: 'x' })).toBeNull();
     expect(montarContacto(p, { email: 'a@b.pt', removido: true })).toMatchObject({ unsubscribed: true });
   });
+  it('nome em maiúsculas ou minúsculas sai arrumado; o resto fica', () => {
+    const nome = (display_name: string) => montarContacto({ ...p, display_name }, { email: 'a@b.pt' })?.name;
+    expect(nome('MARIA DA SILVA')).toBe('Maria da Silva');
+    expect(nome('joão dos santos e costa')).toBe('João dos Santos e Costa');
+    expect(nome('  ÂNGELA   SÁ-PEREIRA ')).toBe('Ângela Sá-Pereira');
+    expect(nome("ANA D'ALMEIDA")).toBe("Ana D'Almeida");
+    expect(nome('JOSÉ Silva')).toBe('José Silva');
+    expect(nome('Ronald McDonald')).toBe('Ronald McDonald');
+    expect(nome('Ana Silva')).toBe('Ana Silva');
+    expect(nome('DA COSTA')).toBe('Da Costa');
+    expect(nome('Rui A. Santos')).toBe('Rui A. Santos');
+  });
   it('mês em Lisboa', () => {
     expect(mesPorExtenso('2026-03-31T23:30:00Z')).toBe('abril');
     expect(mesPorExtenso(null)).toBeNull();

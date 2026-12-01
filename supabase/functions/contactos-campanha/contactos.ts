@@ -260,6 +260,27 @@ export interface DetalhesContacto {
 
 function texto(v: unknown): string | null { return typeof v === 'string' && v.trim() ? v.trim() : null; }
 
+const PARTICULAS = new Set(['da', 'das', 'de', 'do', 'dos', 'e', 'd']);
+const comMaiuscula = (s: string) => s.replace(/(^|[-'’])(\p{L})(\p{L}*)/gu, (_, sep, a, resto) => `${sep}${a.toUpperCase()}${resto.toLowerCase()}`);
+
+/**
+ * O nome como se escreve no início de um email: «MARIA DA SILVA» ou «maria da silva» → «Maria da Silva».
+ * Só mexe nas palavras todas em maiúsculas (com 2 ou mais letras) ou todas em minúsculas; as que já têm
+ * maiúsculas e minúsculas ficam como estão (McDonald, DiCaprio). Partículas em minúsculas, menos a primeira.
+ */
+export function nomeArrumado(nome: string | null): string | null {
+  if (!nome) return nome;
+  return nome.trim().split(/\s+/).map((w, i) => {
+    const letras = w.replace(/[^\p{L}]/gu, '');
+    if (!letras) return w;
+    const maius = letras === letras.toUpperCase() && letras !== letras.toLowerCase();
+    const minus = letras === letras.toLowerCase() && letras !== letras.toUpperCase();
+    if (!(maius && letras.length >= 2) && !minus) return w;
+    if (i > 0 && PARTICULAS.has(w.toLowerCase())) return w.toLowerCase();
+    return comMaiuscula(w);
+  }).join(' ');
+}
+
 /** O contacto para a plataforma, ou null sem email válido. */
 export function montarContacto(
   p: PessoaLida,
@@ -269,7 +290,7 @@ export function montarContacto(
   if (!email) return null;
   return {
     external_id: p.id,
-    name: texto(p.display_name) ?? texto([p.first_name, p.last_name].filter(Boolean).join(' ')),
+    name: nomeArrumado(texto(p.display_name) ?? texto([p.first_name, p.last_name].filter(Boolean).join(' '))),
     email,
     phone: texto(extras.phone),
     company: texto(p.company_name),
