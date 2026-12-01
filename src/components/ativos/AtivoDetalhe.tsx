@@ -22,6 +22,7 @@ import { AmortizacaoAtivo } from "./AmortizacaoAtivo";
 import { AnexosPatrimonioSecao } from "./AnexosPatrimonioSecao";
 import { ArmazemCasaSecao } from "./ArmazemCasaSecao";
 import { ArmazemDoAtivoSecao } from "./ArmazemDoAtivoSecao";
+import { AvariasReportadasSecao } from "./AvariasReportadasSecao";
 import { AvisoAtivo } from "./AvisoAtivo";
 import { Linha, Seccao, TITULO_SECCAO } from "./DetalheBlocos";
 import { EtiquetaEstado } from "./EtiquetaEstado";
@@ -207,7 +208,7 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
   const extras = lido.ativo;
   const comExtras: Ativo = {
     ...a, fornecedorNome: extras?.fornecedorNome ?? null, fornecedorApagado: extras?.fornecedorApagado, podeVerFornecedores: extras?.podeVerFornecedores,
-    kitPecas: extras?.kitPecas, linhas: extras?.linhas, prazos: extras?.prazos, ultimosPrazos: extras?.ultimosPrazos, anexos: extras?.anexos,
+    kitPecas: extras?.kitPecas, linhas: extras?.linhas, prazos: extras?.prazos, ultimosPrazos: extras?.ultimosPrazos, anexos: extras?.anexos, avarias: extras?.avarias,
   };
   // O estado da leitura completa, para todos os grupos: o fornecedor, o kit e os prazos só vêm dela, e não se escondem sem aviso. Sem ativo e sem
   // carregar (defeito, recusa ou RPC por aplicar) conta como falhada: a ficha fica como a lista, e diz-se.
@@ -319,6 +320,9 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
           {leitura === "ok" && comExtras.anexos && (
             <AnexosPatrimonioSecao alvo="ativo" alvoId={a.id} anexos={comExtras.anexos} podeEditar={podeEditar && !desativado} podeVerCustos={podeVerCustos} />
           )}
+
+          {/* As avarias que os colaboradores reportaram (a descrição só vem a quem tem `ativos.edit`, a mesma regra do histórico): só a quem gere os ativos e depois de a ficha estar lida. */}
+          {leitura === "ok" && podeEditar && comExtras.avarias && <AvariasReportadasSecao avarias={comExtras.avarias} />}
 
           {servico && (
             <div className="grid items-start gap-4 md:grid-cols-2">

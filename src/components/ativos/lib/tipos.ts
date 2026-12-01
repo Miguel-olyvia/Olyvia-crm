@@ -5,6 +5,7 @@
  */
 
 import { anexosDaResposta, participacaoDaResposta, type AnexoPatrimonio } from "./anexos";
+import { avariasDaResposta, type AvariaReportada } from "./avarias";
 import { camposTipoDaResposta, type CamposTipo } from "./camposTipo";
 import { linhasDoAparelhoDaResposta, type LinhaDoAparelho } from "./linhas";
 import { requisicaoAbertaDaLinha, ESTADOS_REGRESSO, type EstadoRegresso, type RequisicaoAberta } from "./requisicao";
@@ -200,6 +201,8 @@ export interface Ativo {
   kitPecas?: PecaDoKit[];
   /** Os documentos e as fotos (P6, só em `rpc_ativo_ler`): `null` = a base não mandou a lista (base antiga); sem a fatura nem o contrato a quem não vê custos. */
   anexos?: AnexoPatrimonio[] | null;
+  /** As avarias que os colaboradores reportaram (só em `rpc_ativo_ler`; a descrição só vem a quem tem `ativos.edit`), a mais recente primeiro; `null` = a base não mandou os eventos (base antiga). */
+  avarias?: AvariaReportada[] | null;
   /** Há uma participação válida (P6, só em `rpc_ativo_ler`)? Um booleano que a base dá mesmo a quem não vê o termo nem a participação na lista; `null` = a base não o mandou (base antiga). */
   temParticipacao?: boolean | null;
   /** As linhas de comunicações deste telemóvel (P5, só em `rpc_ativo_ler`): `null` = quem lê não tem `ativos.linhas.view` (a base não mandou a chave); ausente na lista. */
@@ -545,6 +548,7 @@ export function ativoLidoDaResposta(dados: unknown): Ativo | null {
     podeVerFornecedores: raiz.pode_ver_fornecedores !== false,
     kitPecas: lista(raiz.kit_pecas).flatMap((p) => pecaDoKitDaLinha(p) ?? []),
     anexos: anexosDaResposta(raiz),
+    avarias: avariasDaResposta(raiz),
     temParticipacao: participacaoDaResposta(raiz),
     linhas: linhasDoAparelhoDaResposta(raiz),
     prazos: lista(raiz.prazos).flatMap((p) => prazoDaLinha(p) ?? []),
