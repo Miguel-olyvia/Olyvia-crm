@@ -44,6 +44,11 @@ const entityLabels: Record<string, string> = {
   // Frota: a única notificação (kind='notification') é a multa identificada (fleet_fine_identified, link /frota/ocorrencias);
   // os avisos diários da Frota são kind='alert' e aparecem no Hoje da Frota.
   fleet_incident: "Frota",
+  // Alertas do património (P8): licenças, viaturas, ativos e quem saiu com itens por devolver.
+  patrimonio_licenca: "Licenças",
+  patrimonio_viatura: "Viaturas",
+  patrimonio_ativo: "Ativos",
+  patrimonio_pessoa: "Saídas",
 };
 
 const actionLabels: Record<string, { label: string; icon: typeof Send }> = {

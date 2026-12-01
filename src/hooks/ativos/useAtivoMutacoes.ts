@@ -17,6 +17,7 @@ import { hrRpc } from "@/lib/hr/hrDb";
 import { captureFlowError } from "@/lib/observability/captureFlowError";
 import { getLocalizedFallback } from "@/utils/friendlyError";
 import { CHAVE_ATIVOS } from "./useAtivos";
+import { refazAlertasPatrimonio } from "./usePatrimonioAlertas";
 
 /** `ok` verdadeiro: gravou (e `id` quando a RPC o devolve). Falso: `mensagem` já traduzida e, se a regra é de um campo, o `codigo` ATVnn. */
 export interface ResultadoAtivo {
@@ -70,6 +71,7 @@ export function useAtivoMutacoes(): AtivoMutacoes {
         // Valor, vida, renda, desativar e reativar mudam a quota dos meses passados (o custo da pessoa no RH), e um ativo novo, ou um que
         // deixou de estar ativo, muda o que esta livre para entregar: sem isto o RH mostra o valor de antes ate 5 minutos.
         await Promise.all([CHAVE_CUSTO_EQUIPAMENTOS, CHAVE_EQUIPAMENTOS_LIVRES, CHAVE_OCUPACOES_ATIVO, CHAVE_POR_DEVOLVER].map((k) => queryClient.invalidateQueries({ queryKey: [k, organizationId] })));
+        refazAlertasPatrimonio(queryClient);
         const resposta = data as { id?: unknown; aviso?: unknown } | null;
         const id = resposta?.id;
         const aviso = typeof resposta?.aviso === "string" && resposta.aviso !== "";

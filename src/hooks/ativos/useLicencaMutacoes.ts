@@ -16,6 +16,7 @@ import { captureFlowError } from "@/lib/observability/captureFlowError";
 import { getLocalizedFallback } from "@/utils/friendlyError";
 import { CHAVE_ATIVOS } from "./useAtivos";
 import { CHAVE_LICENCAS } from "./useLicencas";
+import { refazAlertasPatrimonio } from "./usePatrimonioAlertas";
 
 /** `ok` verdadeiro: gravou (e `id` quando a RPC o devolve). Falso: `mensagem` já traduzida e, se a regra é de um campo, o `campo` do formulário. */
 export interface ResultadoLicenca {
@@ -80,6 +81,7 @@ export function useLicencaMutacoes(): LicencaMutacoes {
           queryClient.invalidateQueries({ queryKey: [CHAVE_ATIVOS] }),
           queryClient.invalidateQueries({ queryKey: [CHAVE_POR_DEVOLVER, organizationId] }),
         ]);
+        refazAlertasPatrimonio(queryClient);
         const id = (data as { id?: unknown } | null)?.id;
         return { ok: true, ...(typeof id === "string" ? { id } : {}) };
       } catch (e) {

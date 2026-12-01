@@ -117,6 +117,21 @@ describe("LicencaDetalhe: leitura", () => {
     expect(within(eventos).getByText(/Lugar atribuído/)).toBeInTheDocument();
     expect(within(eventos).getByText(/Rui Costa/)).toBeInTheDocument();
   });
+
+  it("a renovação automática (sem autor) tem texto próprio e diz «Sistema», nunca a chave em bruto nem um nome em branco", () => {
+    m.lida.mockReturnValue(leitura({ licenca: { ...LIDA, eventos: [{ id: 10, tipo: "licenca_renovada", campos: ["proxima_renovacao"], em: "2027-01-02T03:00:00Z", actorNome: null }] } }));
+    const a = ver();
+    const eventos = screen.getByRole("list", { name: "Alterações" });
+    expect(within(eventos).getByText("Renovada automaticamente")).toBeInTheDocument();
+    expect(within(eventos).getByText("Sistema")).toBeInTheDocument();
+    expect(eventos.textContent).not.toMatch(/ativos\.lic\.evento/);
+    a.unmount();
+    window.localStorage.setItem("language", "en");
+    ver();
+    const eventosEn = screen.getByRole("list", { name: /Changes/ });
+    expect(within(eventosEn).getByText("Renewed automatically")).toBeInTheDocument();
+    expect(within(eventosEn).getByText("System")).toBeInTheDocument();
+  });
 });
 
 describe("LicencaDetalhe: ações", () => {

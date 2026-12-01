@@ -56,6 +56,7 @@ import { ativosLinhasTranslations } from "@/translations/ativosLinhas";
 import { ativosAnexosTranslations } from "@/translations/ativosAnexos";
 import { ativosCamposTranslations } from "@/translations/ativosCampos";
 import { ativosViaturasTranslations } from "@/translations/ativosViaturas";
+import { ativosAlertasTranslations } from "@/translations/ativosAlertas";
 
 // Merge bundle and priceContexts translations
 export const tabelaFundida: Record<string, Record<string, string>> = { ...translations } as any;
@@ -301,4 +302,8 @@ Object.keys(ativosCamposTranslations).forEach((lang) => {
 // Ativos, viaturas (P7): ficheiro à parte, mesmo padrão.
 Object.keys(ativosViaturasTranslations).forEach((lang) => {
   tabelaFundida[lang] = { ...tabelaFundida[lang], ...ativosViaturasTranslations[lang as keyof typeof ativosViaturasTranslations] };
+});
+// Ativos, alertas do património (P8): ficheiro à parte, mesmo padrão.
+Object.keys(ativosAlertasTranslations).forEach((lang) => {
+  tabelaFundida[lang] = { ...tabelaFundida[lang], ...ativosAlertasTranslations[lang as keyof typeof ativosAlertasTranslations] };
 });

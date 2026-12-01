@@ -146,6 +146,8 @@ export const ativosLicencasTranslations: Record<"en" | "pt", Record<string, stri
     "ativos.lic.evento.lugar_libertado": "Lugar libertado",
     "ativos.lic.evento.lugar_reatribuido": "Lugar reatribuído",
     "ativos.lic.evento.refaturacao_alterada": "Refaturação alterada",
+    "ativos.lic.evento.licenca_renovada": "Renovada automaticamente",
+    "ativos.lic.evento.sistema": "Sistema",
     // Cancelar.
     "ativos.lic.cancelar": "Cancelar licença",
     "ativos.lic.cancelar.lugaresAbertos": "Liberte primeiro os lugares abertos para poder cancelar a licença.",
@@ -360,6 +362,8 @@ export const ativosLicencasTranslations: Record<"en" | "pt", Record<string, stri
     "ativos.lic.evento.lugar_libertado": "Seat freed",
     "ativos.lic.evento.lugar_reatribuido": "Seat reassigned",
     "ativos.lic.evento.refaturacao_alterada": "Re-invoicing changed",
+    "ativos.lic.evento.licenca_renovada": "Renewed automatically",
+    "ativos.lic.evento.sistema": "System",
     // Cancel.
     "ativos.lic.cancelar": "Cancel license",
     "ativos.lic.cancelar.lugaresAbertos": "Free the open seats first to be able to cancel the license.",

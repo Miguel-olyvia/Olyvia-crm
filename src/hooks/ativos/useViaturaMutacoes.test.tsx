@@ -12,7 +12,9 @@ vi.mock("@/lib/hr/hrDb", () => ({ hrRpc: (...a: unknown[]) => m.rpc(...a) }));
 vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: "org-1" } }) }));
 vi.mock("@/lib/observability/captureFlowError", () => ({ captureFlowError: (...a: unknown[]) => m.captura(...a) }));
 
+import { CHAVE_ALERTAS_PATRIMONIO } from "./usePatrimonioAlertas";
 import { useViaturaMutacoes } from "./useViaturaMutacoes";
+import { CHAVE_VIATURAS } from "./useViaturasPatrimonio";
 
 const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const envolver = ({ children }: { children: ReactNode }) => (
@@ -93,7 +95,10 @@ describe("useViaturaMutacoes: refazer as leituras", () => {
     const { result } = renderHook(() => useViaturaMutacoes(), { wrapper: envolver });
     const r = await result.current.terminarCedencia("c1", "2026-11-30");
     expect(r).toMatchObject({ ok: true });
-    expect(invalidar).toHaveBeenCalledTimes(1);
+    // As viaturas e, a seguir, os alertas do património (o contrato, a inspeção e o seguro mexem nos prazos), os dois sem esperar.
+    expect(invalidar).toHaveBeenCalledTimes(2);
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: [CHAVE_VIATURAS] });
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: [CHAVE_ALERTAS_PATRIMONIO] });
     invalidar.mockRestore();
   });
 
@@ -103,7 +108,7 @@ describe("useViaturaMutacoes: refazer as leituras", () => {
     const { result } = renderHook(() => useViaturaMutacoes(), { wrapper: envolver });
     const r = await result.current.terminarCedencia("c1", null);
     expect(r).toMatchObject({ ok: false, codigo: "ATV83" });
-    expect(invalidar).toHaveBeenCalledTimes(1);
+    expect(invalidar).toHaveBeenCalledTimes(2);
     invalidar.mockRestore();
   });
 });

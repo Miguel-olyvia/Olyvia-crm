@@ -330,7 +330,8 @@ function DetalheDaLicenca({ l, hoje, aoEditar }: DetalheProps) {
                 {l.eventos.map((e) => (
                   <li key={e.id} className="flex flex-wrap items-baseline gap-x-2 text-sm">
                     <span className="font-medium">{t(`ativos.lic.evento.${e.tipo}`)}</span>
-                    {e.actorNome && <span className="text-muted-foreground">{e.actorNome}</span>}
+                    {/* Sem nome (actor nulo): foi a rotina automática, por exemplo a renovação. */}
+                    <span className="text-muted-foreground">{e.actorNome ?? t("ativos.lic.evento.sistema")}</span>
                     {e.em && <span className="text-xs text-muted-foreground">{dataPt(e.em.slice(0, 10))}</span>}
                   </li>
                 ))}

@@ -13,6 +13,7 @@ import { captureFlowError } from "@/lib/observability/captureFlowError";
 import { getLocalizedFallback } from "@/utils/friendlyError";
 import type { ResultadoAtivo } from "./useAtivoMutacoes";
 import { CHAVE_ATIVOS } from "./useAtivos";
+import { refazAlertasPatrimonio } from "./usePatrimonioAlertas";
 
 export interface AtivoDetalhesMutacoes {
   /** Substitui a lista de peças do kit (formato de `pecasParaEnviar`). */
@@ -39,6 +40,7 @@ export function useAtivoDetalhesMutacoes(): AtivoDetalhesMutacoes {
           return { ok: false, codigo: codigoAtv(error), campo: campoDoErro(error), mensagem: detalheDaBase(error) ?? getLocalizedFallback(chaveDoErro(error)) };
         }
         await queryClient.invalidateQueries({ queryKey: [CHAVE_ATIVOS] });
+        refazAlertasPatrimonio(queryClient);
         const id = (data as { id?: unknown } | null)?.id;
         return { ok: true, ...(typeof id === "string" ? { id } : {}) };
       } catch (e) {

@@ -19,6 +19,7 @@ import { AtivoSheet, type AvisoGuardado } from "@/components/ativos/AtivoSheet";
 import { AvisoAtivo } from "@/components/ativos/AvisoAtivo";
 import { CamposConfigPainel } from "@/components/ativos/CamposConfigPainel";
 import { DesativarAtivoDialog } from "@/components/ativos/DesativarAtivoDialog";
+import { FaixaAlertasPatrimonio } from "@/components/ativos/FaixaAlertasPatrimonio";
 import { FaixaMaquinasAtrasadas } from "@/components/ativos/FaixaMaquinasAtrasadas";
 import { FaixaPorDevolver } from "@/components/ativos/FaixaPorDevolver";
 import { FiltrosCampos, defsFiltraveis } from "@/components/ativos/FiltrosCampos";
@@ -39,6 +40,7 @@ import { SeparadorSaidas, VALOR_SEPARADOR_SAIDAS } from "@/components/ativos/Sep
 import { PERMISSAO_VER_VIATURAS, SeparadorViaturas, VALOR_SEPARADOR_VIATURAS } from "@/components/ativos/SeparadorViaturas";
 import { TotaisGrupo } from "@/components/ativos/TotaisGrupo";
 import { ViaturasPainel } from "@/components/ativos/ViaturasPainel";
+import { alertasDoAtivo } from "@/components/ativos/lib/alertasPatrimonio";
 import { custoParadoDosAtivos } from "@/components/ativos/lib/amortizacaoAtivo";
 import { ICONE_GRUPO, TOM_GRUPO } from "@/components/ativos/lib/ativosUi";
 import { useAgora } from "@/components/ativos/lib/useAgora";
@@ -58,6 +60,7 @@ import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCompany } from "@/contexts/CompanyContext";
 import { useAtivos } from "@/hooks/ativos/useAtivos";
+import { usePatrimonioAlertas } from "@/hooks/ativos/usePatrimonioAlertas";
 import { useCamposTipo } from "@/hooks/ativos/useCamposTipo";
 import { usePatrimonioOpcoes } from "@/hooks/ativos/usePatrimonioOpcoes";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -212,6 +215,18 @@ export default function Ativos() {
   // «Todos» e «Desativados» pedem também os desativados à base; «Desativados» filtra-se depois no ecrã.
   const leitura = useAtivos({ incluirDesativados: estado !== "ativos", enabled: podeVer && !permissoesACarregar });
   const dados = leitura.dados;
+  // P8: os alertas do património (a base decide o que cada um vê: licenças, viaturas e ativos); basta uma das famílias.
+  const { alertas } = usePatrimonioAlertas({ organizationId: activeCompany?.id ?? null, enabled: (podeVer || podeVerLicencas || podeVerViaturas) && !permissoesACarregar });
+  // `?ativo=<id>` (a ligação do sino) abre o detalhe desse ativo, uma vez por navegação: ao fechar, ou quando a lista é relida, não volta a abrir.
+  const ativoPedido = params.get("ativo");
+  const abertoPorLigacao = useRef<string | null>(null);
+  useEffect(() => {
+    if (!ativoPedido || !dados) return;
+    const chave = `${chaveDaRota}:${ativoPedido}`;
+    if (abertoPorLigacao.current === chave || !procurarEm(dados, ativoPedido)) return;
+    abertoPorLigacao.current = chave;
+    setDetalheId(ativoPedido);
+  }, [ativoPedido, chaveDaRota, dados]);
   const defsCampos = useCamposTipo(podeVer && !permissoesACarregar).dados?.defs;
   const hoje = hojeLocal();
   // Os fornecedores (só o nome, para o filtro): se não puderam ser lidos, o filtro por fornecedor não aparece.
@@ -480,6 +495,13 @@ export default function Ativos() {
         <FaixaMaquinasAtrasadas maquinas={dados.servico} agoraMs={agoraMs} aoAbrir={(a, el) => { lembrar(el); setDetalheId(a.id); }} />
       )}
 
+      {/* Os alertas do património (renovações, contratos, inspeções, garantias…): só os mesmos que vão para o sino. Os botões só existem com a lista lida (o separador e o detalhe). */}
+      <FaixaAlertasPatrimonio
+        alertas={alertas}
+        aoAbrirAba={leitura.estado === "ok" && dados && !naoPodeVer ? (aba) => mudarGrupo(aba === "licencas" ? VALOR_SEPARADOR_LICENCAS : VALOR_SEPARADOR_VIATURAS) : undefined}
+        aoAbrirAtivo={leitura.estado === "ok" && dados && !naoPodeVer ? (id, el) => { lembrar(el); setDetalheId(id); } : undefined}
+      />
+
       {leitura.estado === "a_carregar" && !naoPodeVer && (
         <div className="space-y-5">
           <OlyviaLoader size={16} text={t("ativos.aCarregar")} className="flex-row justify-start" />
@@ -604,7 +626,7 @@ export default function Ativos() {
       )}
 
       <AtivoDetalhe
-        ativo={detalhe} candidatosKit={todosOsAtivos} mes={mes} hoje={hoje} centrosCusto={dados?.centrosCusto ?? []} rhOculto={rhOculto} podeEditar={podeEditar} podeVerValorStock={podeVerValorStock} podeVerCustos={podeVerCustos}
+        ativo={detalhe} alertas={detalhe ? alertasDoAtivo(alertas, detalhe.id) : []} candidatosKit={todosOsAtivos} mes={mes} hoje={hoje} centrosCusto={dados?.centrosCusto ?? []} rhOculto={rhOculto} podeEditar={podeEditar} podeVerValorStock={podeVerValorStock} podeVerCustos={podeVerCustos}
         aoFechar={() => setDetalheId(null)} aoFecharFoco={devolverFoco} aoEditar={editar} aoDesativar={desativar} aoReativar={reativar} aoMudarSituacao={mudarSituacao}
         agoraMs={agoraMs} aoRequisitar={requisitar} aoRegistarRegresso={registarRegresso}
       />

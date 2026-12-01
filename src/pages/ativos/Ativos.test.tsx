@@ -49,6 +49,8 @@ vi.mock("@/hooks/ativos/useMaquinaMutacoes", () => ({ useMaquinaMutacoes: () => 
 // «Saídas» e a faixa de aviso (a lista «por devolver» é simulada; por omissão recusada, o que não mostra nada).
 const pd = vi.hoisted(() => ({ leitura: {} as Record<string, unknown>, chamadas: vi.fn() }));
 vi.mock("@/hooks/ativos/useAtivosPorDevolver", () => ({ useAtivosPorDevolver: (o: unknown) => { pd.chamadas(o); return pd.leitura; } }));
+// P8: os alertas do património (a faixa) não são o assunto deste teste: sem alertas.
+vi.mock("@/hooks/ativos/usePatrimonioAlertas", () => ({ CHAVE_ALERTAS_PATRIMONIO: "ativos-alertas", usePatrimonioAlertas: () => ({ alertas: [], aCarregar: false }) }));
 vi.mock("@/hooks/ativos/useAtivosOpcoes", () => ({
   useAtivosOpcoes: () => ({ opcoes: { equipamentos: [{ id: "c1", nome: "Berbequim Hilti", vidaAnos: 5, vidaHoras: null }], centrosCusto: [], armazens: [], podeVerArmazens: false }, erro: null, aCarregar: false }),
 }));

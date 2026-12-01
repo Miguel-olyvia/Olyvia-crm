@@ -13,6 +13,7 @@ import { campoDoErroCedencia, campoDoErroViatura, chaveDoMotivo, motivoDaViatura
 import { useTranslation } from "@/hooks/useTranslation";
 import { hrRpc } from "@/lib/hr/hrDb";
 import { captureFlowError } from "@/lib/observability/captureFlowError";
+import { refazAlertasPatrimonio } from "./usePatrimonioAlertas";
 import { CHAVE_VIATURAS } from "./useViaturasPatrimonio";
 
 /** `ok` verdadeiro: gravou (e `id` quando a RPC o devolve). Falso: `mensagem` já traduzida e, se a regra é de um campo, o `campo` do contrato ou o `campoCedencia` do diálogo da cedência. */
@@ -63,6 +64,7 @@ export function useViaturaMutacoes(): ViaturaMutacoes {
   // Refaz as leituras sem esperar: o resultado da escrita não depende delas, e uma falha ao relê-las só deixa a lista como estava (a leitura mostra o seu próprio erro).
   const refazerLeituras = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: [CHAVE_VIATURAS] }).catch(() => undefined);
+    refazAlertasPatrimonio(queryClient);
   }, [queryClient]);
 
   const mensagemDoErro = useCallback(

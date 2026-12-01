@@ -63,8 +63,25 @@ export const openNotificationRoute = (
   return true;
 };
 
+// P8 dos Ativos: os alertas do património chegam com o tipo `patrimonio_<marco>` e o entity_type `patrimonio_<licenca|viatura|ativo|pessoa>`. A base grava a ligação (`link`), que manda sempre;
+// sem ela (uma notificação antiga) o sino leva ao sítio que o destinatário consegue abrir: o separador das licenças, o próprio ativo (`?ativo=<id>`, que o ecrã dos Ativos abre), a Frota
+// (quem gere viaturas tem fleet.manage, não necessariamente ativos.view) ou a ficha da pessoa no RH (quem saiu). Nunca devolve nulo: o pior caso é a lista dos ativos.
+export const isPatrimonioNotification = (notification: Pick<NotificationLike, "type">): boolean =>
+  typeof notification.type === "string" && notification.type.startsWith("patrimonio_");
+
+const getPatrimonioRoute = (notification: Pick<NotificationLike, "entity_type" | "entity_id">): string => {
+  switch (notification.entity_type) {
+    case "patrimonio_licenca": return "/ativos?aba=licencas";
+    case "patrimonio_viatura": return "/frota/viaturas";
+    case "patrimonio_pessoa": return notification.entity_id ? `/rh-exemplo/pessoas/${notification.entity_id}` : "/ativos?aba=saidas";
+    case "patrimonio_ativo": return notification.entity_id ? `/ativos?ativo=${notification.entity_id}` : "/ativos";
+    default: return "/ativos";
+  }
+};
+
 export const getNotificationRoute = async (notification: NotificationLike): Promise<string | null> => {
   if (notification.link) return notification.link;
+  if (isPatrimonioNotification(notification)) return getPatrimonioRoute(notification);
 
   const actionConfig = notification.action_config || {};
   const referenceId = actionConfig.proposal_id || actionConfig.contract_id || actionConfig.client_id || actionConfig.contact_id || actionConfig.entity_id || notification.entity_id;

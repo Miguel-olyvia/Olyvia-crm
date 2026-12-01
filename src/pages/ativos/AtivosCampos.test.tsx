@@ -31,6 +31,8 @@ vi.mock("@/hooks/ativos/useMaquinaMutacoes", () => ({ useMaquinaMutacoes: () => 
 vi.mock("@/hooks/ativos/useAtivosPorDevolver", () => ({
   useAtivosPorDevolver: () => ({ estado: "recusado", dados: null, mensagem: null, aAtualizar: false, refazer: vi.fn() }),
 }));
+// P8: os alertas do património (a faixa) não são o assunto deste teste: sem alertas.
+vi.mock("@/hooks/ativos/usePatrimonioAlertas", () => ({ CHAVE_ALERTAS_PATRIMONIO: "ativos-alertas", usePatrimonioAlertas: () => ({ alertas: [], aCarregar: false }) }));
 vi.mock("@/hooks/ativos/useAtivosOpcoes", () => ({
   useAtivosOpcoes: () => ({ opcoes: { equipamentos: [], centrosCusto: [], armazens: [], podeVerArmazens: false }, erro: null, aCarregar: false }),
 }));

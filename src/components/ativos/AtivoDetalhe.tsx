@@ -25,6 +25,7 @@ import { ArmazemDoAtivoSecao } from "./ArmazemDoAtivoSecao";
 import { AvisoAtivo } from "./AvisoAtivo";
 import { Linha, Seccao, TITULO_SECCAO } from "./DetalheBlocos";
 import { EtiquetaEstado } from "./EtiquetaEstado";
+import { AvisosAlertaAtivo } from "./FaixaAlertasPatrimonio";
 import { CaracteristicasDoAtivo } from "./CaracteristicasDoAtivo";
 import { FichaDoAtivo, type EstadoLeitura } from "./FichaDoAtivo";
 import { KitPecasSecao } from "./KitPecasSecao";
@@ -33,6 +34,7 @@ import { LinhaDeVida } from "./LinhaDeVida";
 import { PrazosSecao } from "./PrazosSecao";
 import { QuemPagaAtivo } from "./QuemPagaAtivo";
 import { RequisicaoMaquinaSecao } from "./RequisicaoMaquinaSecao";
+import type { AlertaPatrimonio } from "./lib/alertasPatrimonio";
 import { avisosDoAtivo, contaDoAtivo, ocupacaoParaConta, repartoDoAtivo, resumoAmortizacao } from "./lib/amortizacaoAtivo";
 import { MARCA_VALOR, TOM_GRUPO, iconeDoAtivo, partirTexto } from "./lib/ativosUi";
 import { requisicaoDaAberta, ultimoHorimetroDe, type Requisicao } from "./lib/requisicao";
@@ -73,6 +75,8 @@ interface Props {
   aoRequisitar?: (a: Ativo, ultimoHorimetro: number | null) => void;
   /** Abre o diálogo do regresso da requisição aberta. */
   aoRegistarRegresso?: (r: Requisicao) => void;
+  /** Os alertas do património deste ativo (garantia a terminar, revisão a fazer): um aviso por alerta, no topo. A página filtra-os (`alertasDoAtivo`). */
+  alertas?: readonly AlertaPatrimonio[];
 }
 
 function useFrase() {
@@ -185,7 +189,7 @@ function SeccaoAluguer({ a, pago, custos }: { a: Ativo; pago: { valor: number; m
   );
 }
 
-function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, podeVerValorStock, podeVerCustos = true, candidatosKit = [], aoEditar, aoDesativar, aoReativar, aoMudarSituacao, agoraMs, aoRequisitar, aoRegistarRegresso }: PropsDoAtivo) {
+function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, podeVerValorStock, podeVerCustos = true, candidatosKit = [], aoEditar, aoDesativar, aoReativar, aoMudarSituacao, agoraMs, aoRequisitar, aoRegistarRegresso, alertas = [] }: PropsDoAtivo) {
   const { t } = useTranslation();
   const servico = a.grupo === "servico";
   // As requisições só se pedem para uma máquina de serviço (`ativos.view`); a leitura é tolerante e nunca rebenta o detalhe.
@@ -252,6 +256,7 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
           {avisos.map((aviso) => (
             <AvisoAtivo key={aviso} tom="aviso" role="note" data-testid={`detalhe-aviso-${aviso}`}>{t(`ativos.aviso.${aviso}`)}</AvisoAtivo>
           ))}
+          <AvisosAlertaAtivo alertas={alertas} />
 
           {desativado && (
             <p data-testid="detalhe-desativado" className="rounded-xl border border-dashed bg-muted/30 p-3 text-sm">

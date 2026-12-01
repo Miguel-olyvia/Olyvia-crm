@@ -1,0 +1,58 @@
+// Textos dos alertas do património nos Ativos (plano de 30/11, parte P8). Módulo próprio, juntado em `tabelaFundida.ts`, para não mexer nos outros ficheiros de textos dos Ativos. Apenas
+// pt/en: nas outras línguas o `t()` cai para `en`. Os marcadores {x} são substituídos por quem usa a chave. Os alertas só vão para o sino e para este ecrã (nunca por email).
+export const ativosAlertasTranslations: Record<"en" | "pt", Record<string, string>> = {
+  pt: {
+    "ativos.alerta.faixa.nome": "Avisos do património",
+    "ativos.alerta.faixa.um": "1 aviso do património",
+    "ativos.alerta.faixa.varios": "{n} avisos do património",
+    "ativos.alerta.maisN": "e mais {n}",
+    // Cada marco: o que está a vencer.
+    "ativos.alerta.renovacao_atrasada": "Renovação da licença em atraso",
+    "ativos.alerta.renovacao_15": "Renovação da licença",
+    "ativos.alerta.renovacao_60": "Renovação da licença",
+    "ativos.alerta.lugares_livres_30": "Lugares por usar",
+    "ativos.alerta.viatura_fim_30": "Fim do contrato da viatura",
+    "ativos.alerta.viatura_fim_90": "Fim do contrato da viatura",
+    "ativos.alerta.inspecao_30": "Inspeção da viatura",
+    "ativos.alerta.seguro_30": "Seguro da viatura",
+    "ativos.alerta.revisao_30": "Revisão a fazer",
+    "ativos.alerta.garantia_30": "Garantia a terminar",
+    // A linha de um alerta: «{rotulo}: {nome} · {quando}».
+    "ativos.alerta.nome": "{rotulo}: {nome}",
+    "ativos.alerta.linha": "{rotulo}: {nome} · {quando}",
+    // O que falta.
+    "ativos.alerta.dias.atraso": "há {n} dias",
+    "ativos.alerta.dias.atrasoUm": "ontem",
+    "ativos.alerta.dias.hoje": "hoje",
+    "ativos.alerta.dias.amanha": "amanhã",
+    "ativos.alerta.dias.varios": "daqui a {n} dias",
+    // Os lugares sem ninguém.
+    "ativos.alerta.lugares.um": "1 lugar sem ninguém",
+    "ativos.alerta.lugares.varios": "{n} lugares sem ninguém",
+  },
+  en: {
+    "ativos.alerta.faixa.nome": "Asset notices",
+    "ativos.alerta.faixa.um": "1 asset notice",
+    "ativos.alerta.faixa.varios": "{n} asset notices",
+    "ativos.alerta.maisN": "and {n} more",
+    "ativos.alerta.renovacao_atrasada": "Licence renewal overdue",
+    "ativos.alerta.renovacao_15": "Licence renewal",
+    "ativos.alerta.renovacao_60": "Licence renewal",
+    "ativos.alerta.lugares_livres_30": "Seats not in use",
+    "ativos.alerta.viatura_fim_30": "Vehicle contract ending",
+    "ativos.alerta.viatura_fim_90": "Vehicle contract ending",
+    "ativos.alerta.inspecao_30": "Vehicle inspection",
+    "ativos.alerta.seguro_30": "Vehicle insurance",
+    "ativos.alerta.revisao_30": "Service due",
+    "ativos.alerta.garantia_30": "Warranty ending",
+    "ativos.alerta.nome": "{rotulo}: {nome}",
+    "ativos.alerta.linha": "{rotulo}: {nome} · {quando}",
+    "ativos.alerta.dias.atraso": "{n} days ago",
+    "ativos.alerta.dias.atrasoUm": "yesterday",
+    "ativos.alerta.dias.hoje": "today",
+    "ativos.alerta.dias.amanha": "tomorrow",
+    "ativos.alerta.dias.varios": "in {n} days",
+    "ativos.alerta.lugares.um": "1 seat with nobody",
+    "ativos.alerta.lugares.varios": "{n} seats with nobody",
+  },
+};
