@@ -1,6 +1,9 @@
 // contactos-campanha (base principal): regras puras.
 import { describe, expect, it } from 'vitest';
-import { lerParametros, mesPorExtenso, montarContacto, pessoasSemAvanco, problemaDaChave, type OrcamentoLido } from './contactos.ts';
+import {
+  correspondeLocal, dentroDoPeriodo, lerParametros, localDaPessoa, mesPorExtenso, montarContacto, normalizar,
+  organizacoesDoGrupo, pessoasSemAvanco, problemaDaChave, temFiltroDeLocal, type OrcamentoLido,
+} from './contactos.ts';
 
 const AGORA = new Date('2026-11-29T12:00:00Z');
 const chave = (o = {}) => ({ id: 't', organization_id: 'org', is_active: true, expires_at: null, scopes: ['contacts.read'], ...o });
@@ -22,7 +25,10 @@ describe('problemaDaChave', () => {
 describe('lerParametros', () => {
   const u = (q: string) => new URL(`http://x/f${q}`);
   it('valores por omissão e recusas', () => {
-    expect(lerParametros(u(''))).toEqual({ limit: 500, after: null, filter: null });
+    expect(lerParametros(u(''))).toEqual({
+      limit: 500, after: null, filter: null, since: null, until: null, type: null,
+      city: [], district: [], postalCode: [], organization: null, details: false,
+    });
     expect(lerParametros(u('?limit=9999'))).toMatchObject({ limit: 500 });
     expect(lerParametros(u('?limit=0'))).toHaveProperty('error');
     expect(lerParametros(u('?after=x'))).toHaveProperty('error');
@@ -66,5 +72,67 @@ describe('montarContacto', () => {
   it('mês em Lisboa', () => {
     expect(mesPorExtenso('2026-03-31T23:30:00Z')).toBe('abril');
     expect(mesPorExtenso(null)).toBeNull();
+  });
+});
+
+describe('filtros novos', () => {
+  const u = (q: string) => new URL(`http://x/f${q}`);
+  it('a chave de grupo também serve', () => {
+    expect(problemaDaChave(chave({ scopes: ['contacts.read_group'] }), AGORA)).toBeNull();
+  });
+  it('datas: só o dia conta o dia inteiro; formatos errados e intervalo ao contrário são recusados', () => {
+    expect(lerParametros(u('?since=2025-12-01&until=2026-12-01'))).toMatchObject({
+      since: '2025-12-01T00:00:00.000Z', until: '2026-12-01T23:59:59.999Z',
+    });
+    expect(lerParametros(u('?since=2025-12-01T10:00:00%2B01:00'))).toMatchObject({ since: '2025-12-01T09:00:00.000Z' });
+    expect(lerParametros(u('?since=ontem'))).toHaveProperty('error');
+    expect(lerParametros(u('?since=2025-13-40'))).toHaveProperty('error');
+    expect(lerParametros(u('?since=2026-02-01&until=2026-01-01'))).toHaveProperty('error');
+  });
+  it('tipo, empresa e detalhes validados', () => {
+    expect(lerParametros(u('?type=client&details=full'))).toMatchObject({ type: 'client', details: true });
+    expect(lerParametros(u('?type=outro'))).toHaveProperty('error');
+    expect(lerParametros(u('?details=tudo'))).toHaveProperty('error');
+    expect(lerParametros(u('?organization=x'))).toHaveProperty('error');
+  });
+  it('listas de locais normalizadas, sem repetidos', () => {
+    expect(lerParametros(u('?city=Lisboa, São  João ,lisboa&district=Setúbal&postal_code=1000-1, 2800'))).toMatchObject({
+      city: ['lisboa', 'sao joao'], district: ['setubal'], postalCode: ['10001', '2800'],
+    });
+  });
+  it('dentroDoPeriodo', () => {
+    expect(dentroDoPeriodo(null, null, null)).toBe(true);
+    expect(dentroDoPeriodo(null, '2026-01-01T00:00:00Z', null)).toBe(false);
+    expect(dentroDoPeriodo('2026-03-01T00:00:00Z', '2026-01-01T00:00:00Z', '2026-06-01T00:00:00Z')).toBe(true);
+    expect(dentroDoPeriodo('2025-12-31T23:59:59Z', '2026-01-01T00:00:00Z', null)).toBe(false);
+    expect(dentroDoPeriodo('2026-07-01T00:00:00Z', null, '2026-06-01T00:00:00Z')).toBe(false);
+  });
+  it('organizacoesDoGrupo: desce a hierarquia toda, sem ciclos nem irmãs de cima', () => {
+    const h = [
+      { parent_org_id: 'grupo', child_org_id: 'bmlar' }, { parent_org_id: 'grupo', child_org_id: 'mudelar' },
+      { parent_org_id: 'mudelar', child_org_id: 'loja' }, { parent_org_id: 'loja', child_org_id: 'grupo' },
+      { parent_org_id: 'outro', child_org_id: 'alheia' },
+    ];
+    expect(organizacoesDoGrupo('grupo', h).sort()).toEqual(['bmlar', 'grupo', 'loja', 'mudelar']);
+    expect(organizacoesDoGrupo('mudelar', h).sort()).toEqual(['bmlar', 'grupo', 'loja', 'mudelar']);
+    expect(organizacoesDoGrupo('bmlar', h)).toEqual(['bmlar']);
+  });
+  it('localDaPessoa: a morada manda; o que falta vem da lead', () => {
+    expect(localDaPessoa({ city: 'Almada', district: null, postal_code: '2800-001' }, { distrito: 'Setúbal', field_values: { localidade: 'Outra' } }))
+      .toEqual({ city: 'Almada', district: 'Setúbal', postal_code: '2800-001' });
+    expect(localDaPessoa(null, { distrito: null, field_values: { po_localidade: ' Sintra ', codigo_postal: '2710' } }))
+      .toEqual({ city: 'Sintra', district: null, postal_code: '2710' });
+    expect(localDaPessoa(null, null)).toEqual({ city: null, district: null, postal_code: null });
+  });
+  it('correspondeLocal: todos os filtros pedidos; código postal por prefixo', () => {
+    const local = { city: 'São João da Madeira', district: 'Aveiro', postal_code: '3700-123' };
+    const f = (o = {}) => ({ city: [], district: [], postalCode: [], ...o });
+    expect(temFiltroDeLocal(f())).toBe(false);
+    expect(correspondeLocal(local, f())).toBe(true);
+    expect(correspondeLocal(local, f({ city: [normalizar('sao joao da madeira')] }))).toBe(true);
+    expect(correspondeLocal(local, f({ city: ['porto'] }))).toBe(false);
+    expect(correspondeLocal(local, f({ district: ['aveiro'], postalCode: ['1000', '37'] }))).toBe(true);
+    expect(correspondeLocal(local, f({ district: ['aveiro'], postalCode: ['1000'] }))).toBe(false);
+    expect(correspondeLocal({ city: null, district: null, postal_code: null }, f({ postalCode: ['37'] }))).toBe(false);
   });
 });

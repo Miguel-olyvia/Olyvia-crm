@@ -60,6 +60,7 @@ export default function TechnicalSettings() {
     { value: "leads.write", label: t('techSettings.scopes.leadsWrite') },
     { value: "leads.read", label: t('techSettings.scopes.leadsRead') },
     { value: "contacts.read", label: t('techSettings.scopes.contactsRead') },
+    { value: "contacts.read_group", label: t('techSettings.scopes.contactsReadGroup') },
     { value: "contacts.write", label: t('techSettings.scopes.contactsWrite') },
     { value: "quotes.read", label: t('techSettings.scopes.quotesRead') },
     { value: "products.read", label: t('techSettings.scopes.productsRead') },

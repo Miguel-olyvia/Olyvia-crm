@@ -15,6 +15,8 @@ const estado = vi.hoisted(() => ({ client: null as unknown, tabelas: {} as Recor
 
 const ORG = 'aaaaaaaa-0000-4000-8000-000000000001';
 const OUTRA = 'bbbbbbbb-0000-4000-8000-000000000002';
+const GRUPO = 'cccccccc-0000-4000-8000-000000000003';
+const ALHEIA = 'dddddddd-0000-4000-8000-000000000004';
 const id = (n: number) => `eeeeeeee-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 function clienteSimulado() {
@@ -63,6 +65,27 @@ beforeEach(async () => {
     anew_entity_emails: [1, 2, 3, 4, 6].map((n) => ({ entity_id: id(n), email: `p${n}@exemplo.pt`, is_primary: true })),
     anew_entity_phones: [],
   };
+  // Grupo: GRUPO -> ORG (Mudelar) e OUTRA (BMLar). Pessoa 8 é lead da BMLar; a 9 é de fora do grupo.
+  estado.tabelas.scoped_api_tokens.push({ id: 't3', token_key: 'grupo', organization_id: GRUPO, is_active: true, expires_at: null, scopes: ['contacts.read_group'], usage_count: 0 });
+  estado.tabelas.anew_organizations.push({ id: OUTRA, name: 'BMLar' }, { id: GRUPO, name: 'Grupo BMLAR' }, { id: ALHEIA, name: 'Alheia' });
+  estado.tabelas.anew_hierarchy = [{ parent_org_id: GRUPO, child_org_id: ORG }, { parent_org_id: GRUPO, child_org_id: OUTRA }];
+  estado.tabelas.anew_leads.push(
+    { id: 'l8', entity_id: id(8), organization_id: OUTRA, deleted_at: null, created_at: '2025-06-01T00:00:00Z', status: 'new', source: 'website', source_id: 's1', campaign_id: 'c1', lead_district_id: 'd1', tags: ['vip'], locale: 'pt', last_activity_at: '2025-06-02T00:00:00Z', field_values: { po_localidade: 'Sintra', codigo_postal: '2710-001' } },
+    { id: 'l9', entity_id: id(9), organization_id: ALHEIA, deleted_at: null, created_at: '2026-07-01T00:00:00Z' },
+  );
+  estado.tabelas.anew_entities.push({ id: id(8), display_name: 'Pessoa 8', first_name: null, last_name: null, company_name: 'Obras Lda' }, { id: id(9), display_name: 'Pessoa 9', first_name: null, last_name: null, company_name: null });
+  estado.tabelas.anew_entity_emails.push({ entity_id: id(8), email: 'p8@exemplo.pt', is_primary: true }, { entity_id: id(9), email: 'p9@exemplo.pt', is_primary: true });
+  estado.tabelas.anew_entity_addresses = [
+    { entity_id: id(1), address_id: 'a1', is_primary: true, valid_to: null },
+    { entity_id: id(4), address_id: 'a4', is_primary: true, valid_to: null },
+  ];
+  estado.tabelas.anew_addresses = [
+    { id: 'a1', city: 'Lisboa', district: 'Lisboa', postal_code: '1000-100' },
+    { id: 'a4', city: 'Almada', district: 'Setúbal', postal_code: '2800-200' },
+  ];
+  estado.tabelas.administrative_divisions = [{ id: 'd1', name: 'Lisboa' }];
+  estado.tabelas.campaigns = [{ id: 'c1', name: 'Campanha Verão' }];
+  estado.tabelas.lead_sources = [{ id: 's1', name: 'Site' }];
   (globalThis as Record<string, unknown>).Deno = { serve: (h: (req: Request) => Promise<Response>) => { handler = h; }, env: { get: () => 'x' } };
   vi.resetModules();
   await import('./index.ts');
@@ -97,5 +120,49 @@ describe('contactos-campanha (principal)', () => {
     const z = await (await pedir(`?limit=3&after=${a.next_cursor}`)).json();
     expect(ids(z)).toEqual([id(4)]);
     expect(z.next_cursor).toBeNull();
+  });
+  it('a chave de uma empresa não vê as outras, nem com organization=', async () => {
+    expect(ids(await (await pedir()).json())).not.toContain(id(8));
+    expect((await pedir(`?organization=${OUTRA}`)).status).toBe(403);
+  });
+  it('chave de grupo: todas as empresas abaixo dela, e só essas', async () => {
+    const b = await (await pedir('', 'grupo')).json();
+    expect(ids(b)).toEqual([id(1), id(2), id(3), id(4), id(8)]);
+    expect(b.organization).toEqual({ id: GRUPO, name: 'Grupo BMLAR' });
+    expect(b.organizations.map((o: Linha) => o.name).sort()).toEqual(['BMLar', 'Grupo BMLAR', 'Mudelar']);
+    expect(ids(await (await pedir(`?organization=${OUTRA}`, 'grupo')).json())).toEqual([id(8)]);
+    expect((await pedir(`?organization=${ALHEIA}`, 'grupo')).status).toBe(403);
+  });
+  it('datas e tipo', async () => {
+    expect(ids(await (await pedir('?since=2026-01-01', 'grupo')).json())).toEqual([id(1), id(2), id(3), id(4)]);
+    expect(ids(await (await pedir('?until=2025-12-31', 'grupo')).json())).toEqual([id(8)]);
+    expect(ids(await (await pedir('?type=client')).json())).toEqual([id(4)]);
+    expect(ids(await (await pedir('?type=lead')).json())).toEqual([id(1), id(2), id(3)]);
+    expect((await pedir('?since=ontem')).status).toBe(400);
+  });
+  it('localidade: morada da ficha ou, na falta dela, os dados da lead; as páginas continuam certas', async () => {
+    expect(ids(await (await pedir('?city=lisboa')).json())).toEqual([id(1)]);
+    expect(ids(await (await pedir('?district=Setubal')).json())).toEqual([id(4)]);
+    expect(ids(await (await pedir('?postal_code=1000,2800')).json())).toEqual([id(1), id(4)]);
+    expect(ids(await (await pedir('?city=Sintra', 'grupo')).json())).toEqual([id(8)]);
+    expect(ids(await (await pedir('?district=lisboa', 'grupo')).json())).toEqual([id(1), id(8)]);
+    const a = await (await pedir('?postal_code=1000,2800&limit=1')).json();
+    expect(ids(a)).toEqual([id(1)]);
+    const z = await (await pedir(`?postal_code=1000,2800&limit=1&after=${a.next_cursor}`)).json();
+    expect(ids(z)).toEqual([id(4)]);
+  });
+  it('sem details a resposta é a de sempre; details=full junta os dados todos', async () => {
+    const simples = await (await pedir('', 'grupo')).json();
+    expect(simples.contacts.every((c: Linha) => !('details' in c))).toBe(true);
+    const b = await (await pedir('?details=full', 'grupo')).json();
+    const oito = b.contacts.find((c: Linha) => c.external_id === id(8));
+    expect(oito).toMatchObject({ name: 'Pessoa 8', email: 'p8@exemplo.pt', company: 'Obras Lda', consent: false });
+    expect(oito.details).toEqual({
+      type: 'lead', organization: { id: OUTRA, name: 'BMLar' }, date: '2025-06-01T00:00:00Z', status: 'new',
+      source: 'Site', campaign: 'Campanha Verão', tags: ['vip'], locale: 'pt', last_activity_at: '2025-06-02T00:00:00Z',
+      city: 'Sintra', district: 'Lisboa', postal_code: '2710-001',
+    });
+    const quatro = b.contacts.find((c: Linha) => c.external_id === id(4));
+    expect(quatro.details).toMatchObject({ type: 'client', organization: { id: ORG, name: 'Mudelar' }, city: 'Almada', district: 'Setúbal', postal_code: '2800-200' });
   });
 });

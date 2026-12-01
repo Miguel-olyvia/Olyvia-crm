@@ -5,6 +5,8 @@
 // marcado lá). Só sai o que a plataforma precisa: nome, email, telefone, empresa e mês.
 
 export const ESCOPO_LEITURA = 'contacts.read';
+/** Chave de grupo: lê a organização da chave E as que estão abaixo dela na hierarquia (BMLar, Mudelar...). */
+export const ESCOPO_GRUPO = 'contacts.read_group';
 export const LIMITE_POR_OMISSAO = 500;
 export const LIMITE_MAXIMO = 500;
 export const FILTRO_PROPOSTA = 'proposta_sem_avanco';
@@ -21,28 +23,151 @@ export interface ChaveLida {
 export function problemaDaChave(chave: ChaveLida | null, agora: Date): { status: number; error: string } | null {
   if (!chave || !chave.is_active) return { status: 401, error: 'Chave inválida ou desligada.' };
   if (chave.expires_at && new Date(chave.expires_at).getTime() <= agora.getTime()) return { status: 401, error: 'Chave inválida ou desligada.' };
-  if (!(chave.scopes ?? []).includes(ESCOPO_LEITURA)) return { status: 403, error: `A chave não tem o âmbito ${ESCOPO_LEITURA}.` };
+  const ambitos = chave.scopes ?? [];
+  if (!ambitos.includes(ESCOPO_LEITURA) && !ambitos.includes(ESCOPO_GRUPO)) return { status: 403, error: `A chave não tem o âmbito ${ESCOPO_LEITURA}.` };
   if (!chave.organization_id) return { status: 403, error: 'A chave não está ligada a nenhuma organização.' };
   return null;
 }
 
-export interface Parametros { limit: number; after: string | null; filter: typeof FILTRO_PROPOSTA | null }
+export type TipoPessoa = 'lead' | 'client';
+
+export interface Parametros {
+  limit: number;
+  after: string | null;
+  filter: typeof FILTRO_PROPOSTA | null;
+  /** Só quem tem a data (a mesma que dá o mês) dentro deste intervalo. ISO; `until` só com dia conta o dia inteiro. */
+  since: string | null;
+  until: string | null;
+  type: TipoPessoa | null;
+  /** Localidade, distrito e código postal (prefixo), já normalizados. Vários valores separados por vírgula. */
+  city: string[];
+  district: string[];
+  postalCode: string[];
+  /** Uma só empresa, entre as que a chave alcança. */
+  organization: string | null;
+  /** details=full: junta tipo, empresa, estado, origem, campanha, localidade e datas a cada contacto. */
+  details: boolean;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SO_DIA = /^\d{4}-\d{2}-\d{2}$/;
+const DATA_ISO = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?)?$/;
+
+/** Minúsculas, sem acentos e sem espaços a mais: «São  João» = «sao joao». */
+export function normalizar(v: unknown): string {
+  return String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function lerLista(v: string | null, limpar: (x: string) => string = normalizar): string[] {
+  return [...new Set((v ?? '').split(',').map(limpar).filter(Boolean))].slice(0, 50);
+}
+
+/** Código postal só com algarismos («1000-123» = «1000123»), para comparar por prefixo. */
+export const soAlgarismos = (v: unknown): string => String(v ?? '').replace(/\D/g, '');
+
+function lerData(v: string | null, fimDoDia: boolean): string | null | { error: string } {
+  if (v === null || v === '') return null;
+  if (!DATA_ISO.test(v) || Number.isNaN(Date.parse(v))) return { error: 'since e until têm de ser datas ISO (2025-12-01 ou 2025-12-01T00:00:00Z).' };
+  if (SO_DIA.test(v)) return fimDoDia ? `${v}T23:59:59.999Z` : `${v}T00:00:00.000Z`;
+  return new Date(v).toISOString();
+}
 
 export function lerParametros(url: URL): Parametros | { error: string } {
-  const l = url.searchParams.get('limit');
+  const q = url.searchParams;
+  const l = q.get('limit');
   let limit = LIMITE_POR_OMISSAO;
   if (l !== null && l !== '') {
     const n = Number(l);
     if (!Number.isInteger(n) || n < 1) return { error: 'limit tem de ser um número inteiro positivo.' };
     limit = Math.min(n, LIMITE_MAXIMO);
   }
-  const after = url.searchParams.get('after') || null;
+  const after = q.get('after') || null;
   if (after && !UUID.test(after)) return { error: 'after tem de ser o next_cursor da página anterior.' };
-  const f = url.searchParams.get('filter') || null;
+  const f = q.get('filter') || null;
   if (f && f !== FILTRO_PROPOSTA) return { error: `filter só aceita «${FILTRO_PROPOSTA}».` };
-  return { limit, after, filter: f as Parametros['filter'] };
+
+  const since = lerData(q.get('since'), false);
+  if (since && typeof since === 'object') return since;
+  const until = lerData(q.get('until'), true);
+  if (until && typeof until === 'object') return until;
+  if (since && until && Date.parse(since as string) > Date.parse(until as string)) return { error: 'since tem de ser anterior a until.' };
+
+  const type = q.get('type') || null;
+  if (type && type !== 'lead' && type !== 'client') return { error: 'type só aceita «lead» ou «client».' };
+
+  const organization = q.get('organization') || null;
+  if (organization && !UUID.test(organization)) return { error: 'organization tem de ser o id de uma empresa.' };
+
+  const details = q.get('details') || null;
+  if (details && details !== 'full') return { error: 'details só aceita «full».' };
+
+  return {
+    limit, after, filter: f as Parametros['filter'],
+    since: since as string | null, until: until as string | null,
+    type: type as TipoPessoa | null,
+    city: lerLista(q.get('city')),
+    district: lerLista(q.get('district')),
+    postalCode: lerLista(q.get('postal_code'), soAlgarismos),
+    organization: organization ? organization.toLowerCase() : null,
+    details: details === 'full',
+  };
+}
+
+/** A data está dentro do intervalo pedido? Sem data só passa quando não se pediu intervalo. */
+export function dentroDoPeriodo(data: string | null, since: string | null, until: string | null): boolean {
+  if (!since && !until) return true;
+  const t = data ? Date.parse(data) : NaN;
+  if (Number.isNaN(t)) return false;
+  return (!since || t >= Date.parse(since)) && (!until || t <= Date.parse(until));
+}
+
+/** A organização da chave e todas as que estão abaixo dela (filhas, netas...), sem repetir. */
+export function organizacoesDoGrupo(raiz: string, hierarquia: readonly { parent_org_id: string | null; child_org_id: string | null }[]): string[] {
+  const filhas = new Map<string, string[]>();
+  for (const h of hierarquia) {
+    if (!h.parent_org_id || !h.child_org_id) continue;
+    filhas.set(h.parent_org_id, [...(filhas.get(h.parent_org_id) ?? []), h.child_org_id]);
+  }
+  const vistas = new Set<string>([raiz]);
+  const fila = [raiz];
+  while (fila.length) for (const f of filhas.get(fila.shift()!) ?? []) if (!vistas.has(f)) { vistas.add(f); fila.push(f); }
+  return [...vistas];
+}
+
+export interface Local { city: string | null; district: string | null; postal_code: string | null }
+
+const CHAVES_LOCALIDADE = ['city', 'po_localidade', 'localidade', 'cidade'];
+const CHAVES_POSTAL = ['postal_code', 'po_codigo_postal', 'codigo_postal'];
+
+/**
+ * Onde a pessoa está: a morada principal da ficha; o que lá faltar vem da lead (distrito escolhido no
+ * formulário e os campos de localidade/código postal preenchidos).
+ */
+export function localDaPessoa(
+  morada: { city?: string | null; district?: string | null; postal_code?: string | null } | null | undefined,
+  lead: { distrito?: string | null; field_values?: unknown } | null | undefined,
+): Local {
+  const campos = (lead?.field_values && typeof lead.field_values === 'object' ? lead.field_values : {}) as Record<string, unknown>;
+  const doCampo = (chaves: string[]) => { for (const k of chaves) { const v = texto(campos[k]); if (v) return v; } return null; };
+  return {
+    city: texto(morada?.city) ?? doCampo(CHAVES_LOCALIDADE),
+    district: texto(morada?.district) ?? texto(lead?.distrito),
+    postal_code: texto(morada?.postal_code) ?? doCampo(CHAVES_POSTAL),
+  };
+}
+
+export const temFiltroDeLocal = (p: Pick<Parametros, 'city' | 'district' | 'postalCode'>): boolean =>
+  p.city.length > 0 || p.district.length > 0 || p.postalCode.length > 0;
+
+/** Todos os filtros de local pedidos têm de bater; dentro de cada um basta um dos valores. */
+export function correspondeLocal(local: Local, p: Pick<Parametros, 'city' | 'district' | 'postalCode'>): boolean {
+  if (p.city.length && !p.city.includes(normalizar(local.city))) return false;
+  if (p.district.length && !p.district.includes(normalizar(local.district))) return false;
+  if (p.postalCode.length) {
+    const cp = soAlgarismos(local.postal_code);
+    if (!cp || !p.postalCode.some((prefixo) => cp.startsWith(prefixo))) return false;
+  }
+  return true;
 }
 
 export interface OrcamentoLido {
@@ -113,14 +238,32 @@ export interface ContactoCampanha {
   month: string | null;
   consent: false;
   unsubscribed?: true;
+  /** Só com details=full. */
+  details?: DetalhesContacto;
 }
 
-const texto = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null);
+/** O que details=full junta. Sem notas, morada da rua, NIF nem valores: nada disso é preciso para enviar emails. */
+export interface DetalhesContacto {
+  type: TipoPessoa;
+  organization: { id: string; name: string | null } | null;
+  date: string | null;
+  status: string | null;
+  source: string | null;
+  campaign: string | null;
+  tags: string[];
+  locale: string | null;
+  last_activity_at: string | null;
+  city: string | null;
+  district: string | null;
+  postal_code: string | null;
+}
+
+function texto(v: unknown): string | null { return typeof v === 'string' && v.trim() ? v.trim() : null; }
 
 /** O contacto para a plataforma, ou null sem email válido. */
 export function montarContacto(
   p: PessoaLida,
-  extras: { email?: string | null; phone?: string | null; data?: string | null; removido?: boolean },
+  extras: { email?: string | null; phone?: string | null; data?: string | null; removido?: boolean; detalhes?: DetalhesContacto | null },
 ): ContactoCampanha | null {
   const email = emailValido(extras.email);
   if (!email) return null;
@@ -134,6 +277,7 @@ export function montarContacto(
     month: mesPorExtenso(extras.data ?? null),
     consent: false,
     ...(extras.removido ? { unsubscribed: true as const } : {}),
+    ...(extras.detalhes ? { details: extras.detalhes } : {}),
   };
 }
 
