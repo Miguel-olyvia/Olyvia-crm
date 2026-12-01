@@ -23,7 +23,8 @@
 //     quem tem o consentimento marcado lá). Quem saiu pelo link dos convites de agendamento vem com unsubscribed.
 //   - Devolve nome, email, telefone, empresa e o mês. Com details=full junta, em `details`: tipo, organização,
 //     data, estado, origem, campanha, etiquetas, idioma, última atividade, localidade, distrito, código postal e
-//     tipo de obra (work_type, do formulário). Distrito e concelho guardados como id saem pelo nome.
+//     tipo e alcance da obra (work_type, work_scope, do formulário). Distrito e concelho guardados como id saem
+//     pelo nome.
 //     Nada de notas, morada da rua, NIF ou valores. Páginas por ordem do id; next_cursor = null na última.
 //   - Limite: 60 pedidos por minuto por IP e por chave. Cada pedido conta em usage_count.
 //
@@ -35,6 +36,7 @@ import { initSentry, captureError } from '../_shared/sentry.ts';
 import { checkRateLimit, getClientIp, rateLimitResponse, recordRateLimitAttempt } from '../_shared/rateLimit.ts';
 import {
   type ChaveLida,
+  alcanceDaObra,
   type ContactoCampanha,
   type DetalhesContacto,
   type Divisao,
@@ -326,6 +328,7 @@ Deno.serve(async (req) => {
               last_activity_at: lead?.last_activity_at ?? cliente?.last_interaction_at ?? null,
               ...local,
               work_type: tipoDeObra(lead?.field_values),
+              work_scope: alcanceDaObra(lead?.field_values),
             };
           }
         }

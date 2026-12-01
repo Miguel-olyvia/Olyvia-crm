@@ -1,7 +1,7 @@
 // contactos-campanha (base principal): regras puras.
 import { describe, expect, it } from 'vitest';
 import {
-  correspondeLocal, dentroDoPeriodo, lerParametros, localDaPessoa, localLegivel, mesPorExtenso, montarContacto, normalizar, pareceId, tipoDeObra,
+  correspondeLocal, dentroDoPeriodo, lerParametros, localDaPessoa, localLegivel, alcanceDaObra, mesPorExtenso, montarContacto, normalizar, pareceId, tipoDeObra,
   organizacoesDoGrupo, pessoasSemAvanco, problemaDaChave, temFiltroDeLocal, type OrcamentoLido,
 } from './contactos.ts';
 
@@ -103,6 +103,9 @@ describe('montarContacto', () => {
     expect(tipoDeObra({ po_servico: 'aaaaaaaa-0000-4000-8000-000000000001', servico: 'Limpeza' })).toBe('Limpeza');
     expect(tipoDeObra({ po_nome: 'Ana' })).toBeNull();
     expect(tipoDeObra(null)).toBeNull();
+    expect(alcanceDaObra({ po_tipo_remodelacao: 'remodelação  completa ' })).toBe('Remodelação completa');
+    expect(alcanceDaObra({ po_tipo_servico: 'Substituição ' })).toBe('Substituição');
+    expect(alcanceDaObra({ po_area_remodelar: 'Cozinha' })).toBeNull();
   });
   it('mês em Lisboa', () => {
     expect(mesPorExtenso('2026-03-31T23:30:00Z')).toBe('abril');

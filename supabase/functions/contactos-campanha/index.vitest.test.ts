@@ -70,7 +70,7 @@ beforeEach(async () => {
   estado.tabelas.anew_organizations.push({ id: OUTRA, name: 'BMLar' }, { id: GRUPO, name: 'Grupo BMLAR' }, { id: ALHEIA, name: 'Alheia' });
   estado.tabelas.anew_hierarchy = [{ parent_org_id: GRUPO, child_org_id: ORG }, { parent_org_id: GRUPO, child_org_id: OUTRA }];
   estado.tabelas.anew_leads.push(
-    { id: 'l8', entity_id: id(8), organization_id: OUTRA, deleted_at: null, created_at: '2025-06-01T00:00:00Z', status: 'new', source: 'website', source_id: 's1', campaign_id: 'c1', lead_district_id: 'd1', tags: ['vip'], locale: 'pt', last_activity_at: '2025-06-02T00:00:00Z', field_values: { po_localidade: 'Sintra', codigo_postal: '2710-001', po_area_remodelar: 'Cozinha' } },
+    { id: 'l8', entity_id: id(8), organization_id: OUTRA, deleted_at: null, created_at: '2025-06-01T00:00:00Z', status: 'new', source: 'website', source_id: 's1', campaign_id: 'c1', lead_district_id: 'd1', tags: ['vip'], locale: 'pt', last_activity_at: '2025-06-02T00:00:00Z', field_values: { po_localidade: 'Sintra', codigo_postal: '2710-001', po_area_remodelar: ['Cozinha', 'Cozinha'], po_tipo_remodelacao: ' remodelação  completa ' } },
     { id: 'l9', entity_id: id(9), organization_id: ALHEIA, deleted_at: null, created_at: '2026-07-01T00:00:00Z' },
   );
   estado.tabelas.anew_entities.push({ id: id(8), display_name: 'Pessoa 8', first_name: null, last_name: null, company_name: 'Obras Lda' }, { id: id(9), display_name: 'Pessoa 9', first_name: null, last_name: null, company_name: null });
@@ -165,7 +165,7 @@ describe('contactos-campanha (principal)', () => {
     expect(oito.details).toEqual({
       type: 'lead', organization: { id: OUTRA, name: 'BMLar' }, date: '2025-06-01T00:00:00Z', status: 'new',
       source: 'Site', campaign: 'Campanha Verão', tags: ['vip'], locale: 'pt', last_activity_at: '2025-06-02T00:00:00Z',
-      city: 'Sintra', district: 'Lisboa', postal_code: '2710-001', work_type: 'Cozinha',
+      city: 'Sintra', district: 'Lisboa', postal_code: '2710-001', work_type: 'Cozinha', work_scope: 'Remodelação completa',
     });
     const quatro = b.contacts.find((c: Linha) => c.external_id === id(4));
     expect(quatro.details).toMatchObject({ type: 'client', organization: { id: ORG, name: 'Mudelar' }, city: 'Almada', district: 'Setúbal', postal_code: '2800-200' });

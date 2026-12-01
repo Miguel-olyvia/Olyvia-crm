@@ -188,21 +188,34 @@ export function localLegivel(local: Local, divisoes: ReadonlyMap<string, Divisao
   return { ...local, city, district };
 }
 
-const CHAVES_OBRA = ['po_area_remodelar', 'area_remodelar', 'po_tipo_obra', 'tipo_obra', 'po_servico', 'servico', 'tipo_servico', 'po_trabalho', 'po_area'];
+// O que a pessoa quer fazer (Casa de Banho, Cozinha, Serviços de Limpezas…) e o alcance (Remodelação completa,
+// Parcial, Instalação nova, Substituição…). Chaves pela ordem de preferência; na produção, a 1/12/2026:
+// po_area_remodelar 7690 leads, po_tipo_remodelacao 657, po_tipo_servico 651, po_servico 97.
+const CHAVES_OBRA = ['po_area_remodelar', 'area_remodelar', 'po_servico', 'servico', 'po_tipo_obra', 'tipo_obra', 'po_trabalho', 'po_area'];
+const CHAVES_ALCANCE = ['po_tipo_remodelacao', 'tipo_remodelacao', 'po_tipo_servico', 'tipo_servico'];
 
-/** O tipo de obra ou serviço que a pessoa escolheu no formulário (campos da lead). Ids ficam de fora. */
-export function tipoDeObra(fieldValues: unknown): string | null {
+const comPrimeiraMaiuscula = (s: string) => s.charAt(0).toLocaleUpperCase('pt-PT') + s.slice(1);
+
+function campoDoFormulario(fieldValues: unknown, chaves: readonly string[]): string | null {
   const campos = (fieldValues && typeof fieldValues === 'object' ? fieldValues : {}) as Record<string, unknown>;
-  for (const k of CHAVES_OBRA) {
+  for (const k of chaves) {
     const v = campos[k];
-    const lista = (Array.isArray(v) ? v : [v]).map((x) => (typeof x === 'string' || typeof x === 'number' ? String(x).trim() : ''))
-      .filter((x) => x && !pareceId(x));
+    const lista = (Array.isArray(v) ? v : [v])
+      .map((x) => (typeof x === 'string' || typeof x === 'number' ? String(x).replace(/\s+/g, ' ').trim() : ''))
+      .filter((x) => x && !pareceId(x))
+      .map(comPrimeiraMaiuscula);
     if (lista.length) return [...new Set(lista)].join(', ');
   }
   return null;
 }
 
-export const temFiltroDeLocal =(p: Pick<Parametros, 'city' | 'district' | 'postalCode'>): boolean =>
+/** O tipo de obra ou serviço que a pessoa escolheu no formulário (campos da lead). Ids ficam de fora. */
+export const tipoDeObra = (fieldValues: unknown): string | null => campoDoFormulario(fieldValues, CHAVES_OBRA);
+
+/** O alcance da obra escolhido no formulário (ex.: «Remodelação completa», «Substituição»). */
+export const alcanceDaObra = (fieldValues: unknown): string | null => campoDoFormulario(fieldValues, CHAVES_ALCANCE);
+
+export const temFiltroDeLocal = (p: Pick<Parametros, 'city' | 'district' | 'postalCode'>): boolean =>
   p.city.length > 0 || p.district.length > 0 || p.postalCode.length > 0;
 
 /** Todos os filtros de local pedidos têm de bater; dentro de cada um basta um dos valores. */
@@ -304,6 +317,8 @@ export interface DetalhesContacto {
   postal_code: string | null;
   /** Tipo de obra ou serviço escolhido no formulário (ex.: «Cozinha»), quando a lead o tem. */
   work_type: string | null;
+  /** Alcance escolhido no formulário (ex.: «Remodelação completa», «Substituição»), quando a lead o tem. */
+  work_scope: string | null;
 }
 
 function texto(v: unknown): string | null { return typeof v === 'string' && v.trim() ? v.trim() : null; }
