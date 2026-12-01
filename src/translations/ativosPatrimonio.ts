@@ -58,6 +58,8 @@ export const ativosPatrimonioTranslations: Record<"en" | "pt", Record<string, st
     "ativos.erro.ATV57": "O pedido trouxe um detalhe que o registo não conhece. Atualize a página e tente outra vez.",
     "ativos.erro.ATV58": "Escolha uma situação válida; a nota tem no máximo 500 caracteres.",
     "ativos.erro.ATV59": "Este ativo está atribuído a uma pessoa: devolva-o primeiro no RH.",
+    // P9: reportar uma avaria (o mesmo texto para a descrição inválida e para um equipamento que já não está com a pessoa).
+    "ativos.erro.ATV84": "Não foi possível reportar: descreva o problema (5 a 500 caracteres) e confirme que o equipamento ainda está consigo.",
     // P3: campos da ficha, kit de peças, prazos, filtros e erros ATV60 a ATV65.
     "ativos.ficha.titulo": "Ficha do equipamento",
     "ativos.ficha.marca": "Marca",
@@ -239,6 +241,8 @@ export const ativosPatrimonioTranslations: Record<"en" | "pt", Record<string, st
     "ativos.erro.ATV57": "The request carried a detail the register does not know. Reload the page and try again.",
     "ativos.erro.ATV58": "Choose a valid situation; the note can have at most 500 characters.",
     "ativos.erro.ATV59": "This asset is assigned to a person: return it in HR first.",
+    // P9: reporting a fault (the same text for an invalid description and for equipment no longer with the person).
+    "ativos.erro.ATV84": "Could not report: describe the problem (5 to 500 characters) and check the equipment is still with you.",
     // P3: record fields, parts kit, deadlines, filters and errors ATV60 to ATV65.
     "ativos.ficha.titulo": "Equipment record",
     "ativos.ficha.marca": "Brand",

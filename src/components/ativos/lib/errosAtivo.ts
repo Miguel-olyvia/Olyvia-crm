@@ -32,6 +32,8 @@ export const CODIGOS_ATV = [
   // Viaturas (P7): ATV81 viatura não encontrada, ATV82 dados do contrato inválidos (o DETAIL diz a chave; o cartão só com 4 dígitos), ATV83 cedência inválida (a mesma empresa, fora
   // do grupo, datas, sobreposição, alvo inválido).
   "ATV81", "ATV82", "ATV83",
+  // «Os meus equipamentos» (P9): ATV84 avaria com descrição inválida, ou equipamento que não está atribuído a quem reporta (a mesma resposta nos dois casos).
+  "ATV84",
   // Campos por tipo (P3b): ATV85 definição ou subtipo inválido, ATV86 parece um segredo ou um custo, ATV87 valor inválido (o DETAIL diz a chave), ATV88 campo ou
   // subtipo que não serve a este tipo (ou desativado), ATV89 campo obrigatório em falta, ATV90 definição, opção ou subtipo em uso.
   "ATV85", "ATV86", "ATV87", "ATV88", "ATV89", "ATV90",

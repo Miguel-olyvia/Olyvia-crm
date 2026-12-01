@@ -63,7 +63,7 @@ beforeEach(() => {
 describe("o menu do canal de denúncias", () => {
   it("«Denúncias» é UMA só entrada em «A minha área», com as entradas de antes; «Denunciar» e «As minhas denúncias» já não existem", () => {
     expect(grupo("rh-exemplo-eu").items.map((i) => i.to)).toEqual([
-      "/rh-exemplo/documentos", "/rh-exemplo/ausencias", "/rh-exemplo/assiduidade", "/rh-exemplo/minhas-denuncias",
+      "/rh-exemplo/documentos", "/rh-exemplo/ausencias", "/rh-exemplo/assiduidade", "/rh-exemplo/meus-equipamentos", "/rh-exemplo/minhas-denuncias",
     ]);
     expect(grupo("rh-exemplo-eu").paths).toContain("/rh-exemplo/minhas-denuncias");
     expect(grupo("rh-exemplo-eu").paths).not.toContain("/rh-exemplo/denunciar");
@@ -111,7 +111,7 @@ describe("o menu do canal de denúncias", () => {
 
   it("os textos novos do menu existem em pt e en", () => {
     const chaves = [
-      ...grupo("rh-exemplo-eu").items.slice(3).map((i) => i.labelKey), "sidebar.rhExemploDenuncias", "sidebar.rhExemploDenunciasPorConfirmar",
+      ...grupo("rh-exemplo-eu").items.slice(4).map((i) => i.labelKey), "sidebar.rhExemploDenuncias", "sidebar.rhExemploDenunciasPorConfirmar",
     ];
     for (const chave of chaves) {
       expect(tr.pt[chave]).toBeTruthy();

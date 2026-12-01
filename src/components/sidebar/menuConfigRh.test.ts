@@ -50,6 +50,7 @@ describe("menu do RH: permissões hr.*", () => {
       "/rh-exemplo/documentos": PERMISSOES_RH_EU.documentos,
       "/rh-exemplo/ausencias": PERMISSOES_RH_EU.ausencias,
       "/rh-exemplo/assiduidade": PERMISSOES_RH_EU.assiduidade,
+      "/rh-exemplo/meus-equipamentos": PERMISSOES_RH_EU.equipamentos,
     };
     Object.entries(esperado).forEach(([to, perms]) => {
       const item = [...grupo("rh-exemplo").items, ...grupo("rh-exemplo-eu").items].find((i) => i.to === to)!;
@@ -90,9 +91,19 @@ describe("visibilidade por perfil", () => {
     const tem = new Set(["hr.pessoas.view.own", "hr.pessoas.documentos.view.own", "hr.ausencias.view.own", "hr.assiduidade.view.own"]);
     expect(grupoVisivel(grupo("rh-exemplo-eu"), tem)).toBe(true);
     expect(visiveis("rh-exemplo-eu", tem)).toEqual([
-      "/rh-exemplo/documentos", "/rh-exemplo/ausencias", "/rh-exemplo/assiduidade", "/rh-exemplo/minhas-denuncias",
+      "/rh-exemplo/documentos", "/rh-exemplo/ausencias", "/rh-exemplo/assiduidade", "/rh-exemplo/meus-equipamentos", "/rh-exemplo/minhas-denuncias",
     ]);
     expect(grupoVisivel(grupo("rh-exemplo"), tem)).toBe(false);
+  });
+
+  it("«Equipamentos» (os que a empresa entregou à própria pessoa) pede só hr.pessoas.view.own, no menu e na rota, e aparece a quem tem a ficha própria e a mais ninguém", () => {
+    expect(PERMISSOES_RH_EU.equipamentos).toEqual(["hr.pessoas.view.own"]);
+    const item = grupo("rh-exemplo-eu").items.find((i) => i.to === "/rh-exemplo/meus-equipamentos")!;
+    expect(item.labelKey).toBe("sidebar.rhExemploMeusEquipamentos");
+    expect(grupo("rh-exemplo-eu").paths).toContain("/rh-exemplo/meus-equipamentos");
+    expect(visiveis("rh-exemplo-eu", new Set(["hr.pessoas.view.own"]))).toEqual(["/rh-exemplo/meus-equipamentos", "/rh-exemplo/minhas-denuncias"]);
+    expect(visiveis("rh-exemplo-eu", new Set(["ativos.view", "ativos.edit"]))).toEqual(["/rh-exemplo/minhas-denuncias"]);
+    expect(permissoesDaRota("/rh-exemplo/meus-equipamentos")).toEqual(["hr.pessoas.view.own"]);
   });
 
   it("quem só pode pedir ausências e picar também vê as suas entradas", () => {

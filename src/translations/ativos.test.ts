@@ -10,6 +10,7 @@ import { ativosAnexosTranslations } from "./ativosAnexos";
 import { ativosPatrimonioTranslations } from "./ativosPatrimonio";
 import { ativosViaturasTranslations } from "./ativosViaturas";
 import { ativosAlertasTranslations } from "./ativosAlertas";
+import { ativosMinhaAreaTranslations } from "./ativosMinhaArea";
 
 const SRC = join(__dirname, "..");
 const PERMISSOES_DO_PATRIMONIO = new Set(["ativos.custos.view", "ativos.licencas.view", "ativos.licencas.edit", "ativos.linhas.view", "ativos.linhas.edit", "ativos.campos.config"]);
@@ -124,7 +125,7 @@ describe("traduções de ativos", () => {
         for (const m of readFileSync(f, "utf8").matchAll(/["'`](ativos\.[A-Za-z0-9_.]+|sidebar\.ativos)["'`]/g)) usadas.add(m[1]);
       }
     }
-    const chaves = new Set([...Object.keys(ativosTranslations.pt), ...Object.keys(ativosPatrimonioTranslations.pt), ...Object.keys(ativosLicencasTranslations.pt), ...Object.keys(ativosLinhasTranslations.pt), ...Object.keys(ativosAnexosTranslations.pt), ...Object.keys(ativosCamposTranslations.pt), ...Object.keys(ativosViaturasTranslations.pt), ...Object.keys(ativosAlertasTranslations.pt)]);
+    const chaves = new Set([...Object.keys(ativosTranslations.pt), ...Object.keys(ativosPatrimonioTranslations.pt), ...Object.keys(ativosLicencasTranslations.pt), ...Object.keys(ativosLinhasTranslations.pt), ...Object.keys(ativosAnexosTranslations.pt), ...Object.keys(ativosCamposTranslations.pt), ...Object.keys(ativosViaturasTranslations.pt), ...Object.keys(ativosAlertasTranslations.pt), ...Object.keys(ativosMinhaAreaTranslations.pt)]);
     // Prefixos com ${...} (tipos, estados, motivos, erros ATVnn) não se resolvem aqui: só as chaves completas.
     // `ativos.view` e `ativos.edit` são os códigos das permissões, não textos.
     const emFalta = [...usadas].filter((k) => !chaves.has(k) && !k.endsWith(".") && k !== "ativos.view" && k !== "ativos.edit" && !PERMISSOES_DO_PATRIMONIO.has(k));

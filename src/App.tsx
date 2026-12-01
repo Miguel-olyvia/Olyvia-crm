@@ -103,6 +103,7 @@ const RhAssiduidadeEAusencias = lazy(() => import("./pages/rh-exemplo/RhAssiduid
 const RhMinhasAusencias = lazy(() => import("./pages/rh-exemplo/RhMinhasAusencias"));
 const RhMeuPonto = lazy(() => import("./pages/rh-exemplo/RhMeuPonto"));
 const RhMeusDocumentos = lazy(() => import("./pages/rh-exemplo/RhMeusDocumentos"));
+const RhMeusEquipamentos = lazy(() => import("./pages/rh-exemplo/RhMeusEquipamentos"));
 const RhCentrosTrabalho = lazy(() => import("./pages/rh-exemplo/RhCentrosTrabalho"));
 const RhOrganizacao = lazy(() => import("./pages/rh-exemplo/RhOrganizacao"));
 const RhModelosDocumentos = lazy(() => import("./pages/rh-exemplo/RhModelosDocumentos"));
@@ -332,6 +333,8 @@ const App = () => (
                       <Route path="/rh-exemplo/ausencias" element={<ProtectedRoute permissions={["hr.ausencias.view.own", "hr.ausencias.pedir"]}><RhMinhasAusencias /></ProtectedRoute>} />
                       <Route path="/rh-exemplo/assiduidade" element={<ProtectedRoute permissions={["hr.assiduidade.view.own", "hr.assiduidade.picar"]}><RhMeuPonto /></ProtectedRoute>} />
                       <Route path="/rh-exemplo/documentos" element={<ProtectedRoute permissions={["hr.pessoas.documentos.view.own", "hr.pessoas.documentos.view"]}><RhMeusDocumentos /></ProtectedRoute>} />
+                      {/* P9: os equipamentos entregues à própria pessoa e o aviso de uma avaria (a base resolve a pessoa pela conta). */}
+                      <Route path="/rh-exemplo/meus-equipamentos" element={<ProtectedRoute permissions={["hr.pessoas.view.own"]}><RhMeusEquipamentos /></ProtectedRoute>} />
                       <Route path="/rh-exemplo/centros" element={<ProtectedRoute permission="hr.locais.view"><RhCentrosTrabalho /></ProtectedRoute>} />
                       <Route path="/rh-exemplo/organizacao" element={<ProtectedRoute permission="hr.pessoas.colocacao.view"><RhOrganizacao /></ProtectedRoute>} />
                       <Route path="/rh-exemplo/documentos/modelos" element={<ProtectedRoute permission="hr.pessoas.documentos.modelos.view"><RhModelosDocumentos /></ProtectedRoute>} />

@@ -153,6 +153,8 @@ export const PERMISSOES_RH_EU = {
   documentos: ["hr.pessoas.documentos.view.own", "hr.pessoas.documentos.view"],
   ausencias: ["hr.ausencias.view.own", "hr.ausencias.pedir"],
   assiduidade: ["hr.assiduidade.view.own", "hr.assiduidade.picar"],
+  // Os equipamentos que a empresa entregou à própria pessoa (P9): basta a ficha própria; a base resolve a pessoa pela conta.
+  equipamentos: ["hr.pessoas.view.own"],
 };
 
 export const topLevelItems: TopLevelItem[] = [
@@ -410,12 +412,14 @@ export const menuSections: MenuSection[] = [
     id: "rh-exemplo-eu",
     icon: CalendarDays,
     labelKey: "sidebar.rhExemploEu",
-    paths: ["/rh-exemplo/ausencias", "/rh-exemplo/assiduidade", "/rh-exemplo/documentos", "/rh-exemplo/minhas-denuncias"],
+    paths: ["/rh-exemplo/ausencias", "/rh-exemplo/assiduidade", "/rh-exemplo/documentos", "/rh-exemplo/meus-equipamentos", "/rh-exemplo/minhas-denuncias"],
     permissions: [],
     items: [
       { to: "/rh-exemplo/documentos", icon: FolderOpen, labelKey: "sidebar.rhExemploDocumentos", permissions: PERMISSOES_RH_EU.documentos },
       { to: "/rh-exemplo/ausencias", icon: CalendarDays, labelKey: "sidebar.rhExemploAusencias", permissions: PERMISSOES_RH_EU.ausencias },
       { to: "/rh-exemplo/assiduidade", icon: Clock, labelKey: "sidebar.rhExemploAssiduidade", permissions: PERMISSOES_RH_EU.assiduidade },
+      // Os equipamentos, licenças, linhas e viaturas que a empresa lhe entregou, e o aviso de uma avaria (P9).
+      { to: "/rh-exemplo/meus-equipamentos", icon: Boxes, labelKey: "sidebar.rhExemploMeusEquipamentos", permissions: PERMISSOES_RH_EU.equipamentos },
       // Canal de denúncias, do lado de quem denuncia: UMA entrada (denunciar num painel e acompanhar nas abas). Sem permissão.
       { to: "/rh-exemplo/minhas-denuncias", icon: Megaphone, labelKey: "sidebar.rhExemploMinhasDenuncias" },
     ],
