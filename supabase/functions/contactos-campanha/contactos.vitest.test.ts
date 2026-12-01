@@ -1,7 +1,7 @@
 // contactos-campanha (base principal): regras puras.
 import { describe, expect, it } from 'vitest';
 import {
-  correspondeLocal, dentroDoPeriodo, lerParametros, localDaPessoa, mesPorExtenso, montarContacto, normalizar,
+  correspondeLocal, dentroDoPeriodo, lerParametros, localDaPessoa, localLegivel, mesPorExtenso, montarContacto, normalizar, pareceId, tipoDeObra,
   organizacoesDoGrupo, pessoasSemAvanco, problemaDaChave, temFiltroDeLocal, type OrcamentoLido,
 } from './contactos.ts';
 
@@ -80,6 +80,29 @@ describe('montarContacto', () => {
     expect(nome('Ana Silva')).toBe('Ana Silva');
     expect(nome('DA COSTA')).toBe('Da Costa');
     expect(nome('Rui A. Santos')).toBe('Rui A. Santos');
+  });
+  it('distrito e concelho guardados como id saem pelo nome; id desconhecido sai null', () => {
+    const D = 'aaaaaaaa-0000-4000-8000-000000000001', C = 'AAAAAAAA-0000-4000-8000-000000000002', X = 'bbbbbbbb-0000-4000-8000-000000000009';
+    const divisoes = new Map([
+      [D, { id: D, name: 'Setúbal', admin_level: 1, parent_id: null }],
+      [C.toLowerCase(), { id: C, name: 'Almada', admin_level: 2, parent_id: D }],
+    ]);
+    const L = (city: string | null, district: string | null) => localLegivel({ city, district, postal_code: null }, divisoes);
+    expect(L('Lisboa', D)).toEqual({ city: 'Lisboa', district: 'Setúbal', postal_code: null });
+    expect(L(null, C)).toEqual({ city: 'Almada', district: 'Setúbal', postal_code: null });
+    expect(L('Cacilhas', C)).toEqual({ city: 'Cacilhas', district: 'Setúbal', postal_code: null });
+    expect(L(C, null)).toEqual({ city: 'Almada', district: 'Setúbal', postal_code: null });
+    expect(L('Sintra', X)).toEqual({ city: 'Sintra', district: null, postal_code: null });
+    expect(L('Sintra', 'Lisboa')).toEqual({ city: 'Sintra', district: 'Lisboa', postal_code: null });
+    expect(pareceId(' ' + D + ' ')).toBe(true);
+    expect(pareceId('Lisboa')).toBe(false);
+  });
+  it('tipo de obra pelos campos do formulário, sem ids', () => {
+    expect(tipoDeObra({ po_area_remodelar: 'Cozinha' })).toBe('Cozinha');
+    expect(tipoDeObra({ po_area_remodelar: ['Cozinha', 'Casa de banho', 'Cozinha'] })).toBe('Cozinha, Casa de banho');
+    expect(tipoDeObra({ po_servico: 'aaaaaaaa-0000-4000-8000-000000000001', servico: 'Limpeza' })).toBe('Limpeza');
+    expect(tipoDeObra({ po_nome: 'Ana' })).toBeNull();
+    expect(tipoDeObra(null)).toBeNull();
   });
   it('mês em Lisboa', () => {
     expect(mesPorExtenso('2026-03-31T23:30:00Z')).toBe('abril');

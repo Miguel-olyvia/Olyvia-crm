@@ -22,7 +22,8 @@
 //   - Esta base não regista consentimento: consent é sempre false. A plataforma decide (na Mudelar só envia a
 //     quem tem o consentimento marcado lá). Quem saiu pelo link dos convites de agendamento vem com unsubscribed.
 //   - Devolve nome, email, telefone, empresa e o mês. Com details=full junta, em `details`: tipo, organização,
-//     data, estado, origem, campanha, etiquetas, idioma, última atividade, localidade, distrito e código postal.
+//     data, estado, origem, campanha, etiquetas, idioma, última atividade, localidade, distrito, código postal e
+//     tipo de obra (work_type, do formulário). Distrito e concelho guardados como id saem pelo nome.
 //     Nada de notas, morada da rua, NIF ou valores. Páginas por ordem do id; next_cursor = null na última.
 //   - Limite: 60 pedidos por minuto por IP e por chave. Cada pedido conta em usage_count.
 //
@@ -36,6 +37,8 @@ import {
   type ChaveLida,
   type ContactoCampanha,
   type DetalhesContacto,
+  type Divisao,
+  type Local,
   type OrcamentoLido,
   type PessoaLida,
   ESCOPO_GRUPO,
@@ -44,7 +47,10 @@ import {
   dentroDoPeriodo,
   lerParametros,
   localDaPessoa,
+  localLegivel,
   montarContacto,
+  pareceId,
+  tipoDeObra,
   organizacoesDoGrupo,
   pessoasSemAvanco,
   principalPorPessoa,
@@ -228,6 +234,7 @@ Deno.serve(async (req) => {
 
       // Localidade e detalhes do lote.
       const moradaDe = new Map<string, { city: string | null; district: string | null; postal_code: string | null }>();
+      const localDe = new Map<string, Local>();
       const leadDe = new Map<string, LeadLida>();
       const clienteDe = new Map<string, ClienteLido>();
       let distritos = new Map<string, string | null>(), campanhas = new Map<string, string | null>(), origens = new Map<string, string | null>();
@@ -269,6 +276,22 @@ Deno.serve(async (req) => {
           p.details ? porNome('campaigns', [...[...leadDe.values()].map((l) => l.campaign_id), ...[...clienteDe.values()].map((c) => c.origin_campaign_id)]) : Promise.resolve(new Map<string, string | null>()),
           p.details ? porNome('lead_sources', [...leadDe.values()].map((l) => l.source_id)) : Promise.resolve(new Map<string, string | null>()),
         ]);
+
+        // O local de cada pessoa. Os formulários guardam às vezes o distrito ou o concelho como id: troca-se
+        // pelo nome (o concelho sobe até ao distrito), para nunca sair um código.
+        for (const id of ids) {
+          const lead = leadDe.get(id);
+          localDe.set(id, localDaPessoa(moradaDe.get(id), lead ? { distrito: lead.lead_district_id ? distritos.get(lead.lead_district_id) : null, field_values: lead.field_values } : null));
+        }
+        const divisoes = new Map<string, Divisao>();
+        let porLer = [...new Set([...localDe.values()].flatMap((l) => [l.city, l.district]).filter(pareceId).map((v) => v.trim().toLowerCase()))];
+        for (let ronda = 0; porLer.length && ronda < 4; ronda++) {
+          const lidas = await lerLote<Divisao>(sb.from('administrative_divisions').select('id, name, admin_level, parent_id').in('id', porLer), 'divisões');
+          for (const d of lidas) divisoes.set(d.id.toLowerCase(), d);
+          porLer = [...new Set(lidas.filter((d) => (d.admin_level ?? 1) > 1 && d.parent_id).map((d) => d.parent_id!.toLowerCase()))]
+            .filter((pai) => !divisoes.has(pai));
+        }
+        for (const [id, l] of localDe) localDe.set(id, localLegivel(l, divisoes));
       }
 
       const porId = new Map(pessoas.map((x) => [x.id, x]));
@@ -285,7 +308,7 @@ Deno.serve(async (req) => {
         let detalhes: DetalhesContacto | null = null;
         if (precisaDeLocal) {
           const lead = leadDe.get(id);
-          const local = localDaPessoa(moradaDe.get(id), lead ? { distrito: lead.lead_district_id ? distritos.get(lead.lead_district_id) : null, field_values: lead.field_values } : null);
+          const local = localDe.get(id) ?? { city: null, district: null, postal_code: null };
           if (filtraLocal && !correspondeLocal(local, p)) continue;
           if (p.details) {
             const cliente = clienteDe.get(id);
@@ -302,6 +325,7 @@ Deno.serve(async (req) => {
               locale: lead?.locale ?? null,
               last_activity_at: lead?.last_activity_at ?? cliente?.last_interaction_at ?? null,
               ...local,
+              work_type: tipoDeObra(lead?.field_values),
             };
           }
         }

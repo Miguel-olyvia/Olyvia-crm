@@ -156,7 +156,53 @@ export function localDaPessoa(
   };
 }
 
-export const temFiltroDeLocal = (p: Pick<Parametros, 'city' | 'district' | 'postalCode'>): boolean =>
+const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Um id (uuid) em vez de um nome: os formulários do site guardam o distrito ou o concelho assim. */
+export const pareceId = (v: unknown): v is string => typeof v === 'string' && ID_RE.test(v.trim());
+
+export interface Divisao { id: string; name: string | null; admin_level: number | null; parent_id: string | null }
+
+/**
+ * Troca os ids de divisões administrativas pelo nome. Nível 1 = distrito; nível 2 ou mais = concelho, que sobe
+ * pelos pais até ao distrito (e, se faltar a localidade, dá-lhe o nome do concelho). Id desconhecido sai null:
+ * nunca se devolve um código.
+ */
+export function localLegivel(local: Local, divisoes: ReadonlyMap<string, Divisao>): Local {
+  const achar = (v: string) => divisoes.get(v.trim().toLowerCase());
+  const distritoDe = (d: Divisao | undefined): string | null => {
+    let n = d;
+    for (let passo = 0; n && (n.admin_level ?? 1) > 1 && passo < 5; passo++) n = n.parent_id ? achar(n.parent_id) : undefined;
+    return n && (n.admin_level ?? 1) <= 1 ? n.name : null;
+  };
+  let { city, district } = local;
+  if (pareceId(district)) {
+    const d = achar(district);
+    district = distritoDe(d);
+    if (d && (d.admin_level ?? 1) > 1 && (!city || pareceId(city))) city = d.name;
+  }
+  if (pareceId(city)) {
+    const c = achar(city);
+    city = c?.name ?? null;
+    if (c && !district) district = distritoDe(c);
+  }
+  return { ...local, city, district };
+}
+
+const CHAVES_OBRA = ['po_area_remodelar', 'area_remodelar', 'po_tipo_obra', 'tipo_obra', 'po_servico', 'servico', 'tipo_servico', 'po_trabalho', 'po_area'];
+
+/** O tipo de obra ou serviço que a pessoa escolheu no formulário (campos da lead). Ids ficam de fora. */
+export function tipoDeObra(fieldValues: unknown): string | null {
+  const campos = (fieldValues && typeof fieldValues === 'object' ? fieldValues : {}) as Record<string, unknown>;
+  for (const k of CHAVES_OBRA) {
+    const v = campos[k];
+    const lista = (Array.isArray(v) ? v : [v]).map((x) => (typeof x === 'string' || typeof x === 'number' ? String(x).trim() : ''))
+      .filter((x) => x && !pareceId(x));
+    if (lista.length) return [...new Set(lista)].join(', ');
+  }
+  return null;
+}
+
+export const temFiltroDeLocal =(p: Pick<Parametros, 'city' | 'district' | 'postalCode'>): boolean =>
   p.city.length > 0 || p.district.length > 0 || p.postalCode.length > 0;
 
 /** Todos os filtros de local pedidos têm de bater; dentro de cada um basta um dos valores. */
@@ -256,6 +302,8 @@ export interface DetalhesContacto {
   city: string | null;
   district: string | null;
   postal_code: string | null;
+  /** Tipo de obra ou serviço escolhido no formulário (ex.: «Cozinha»), quando a lead o tem. */
+  work_type: string | null;
 }
 
 function texto(v: unknown): string | null { return typeof v === 'string' && v.trim() ? v.trim() : null; }
