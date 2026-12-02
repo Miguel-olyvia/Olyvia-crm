@@ -240,7 +240,7 @@ export function CasaToda({ ctx, d, abrirArea, soVer: soVerDado = false }: { ctx?
       {semPlanta.length > 0 && <p className="text-sm text-muted-foreground">Por desenhar: {semPlanta.join(", ")}. Desenhe-as no Estúdio de cada área.</p>}
 
       {/* a área destacada: o que tem e o que se faz com ela */}
-      {sel && selA && d.obra.plano && <TarefasDaArea p={d.obra.plano} area={sel.nome} />}
+      {sel && selA && d.obra.plano && <TarefasDaArea p={d.obra.plano} area={sel.nome} S={ctx?.S} />}
       {sel && selA ? (
         <div className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/[0.04] p-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="min-w-0 text-[15px]"><b className="font-semibold">{sel.nome}</b>

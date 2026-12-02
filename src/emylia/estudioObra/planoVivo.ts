@@ -238,6 +238,8 @@ export function nomeCurtoTarefa(nome: string): string {
   let n = nome.replace(/\s+/g, " ").trim();
   const k = n.lastIndexOf(" · ");
   if (k >= 0 && n.slice(k + 3).trim()) n = n.slice(k + 3).trim();
+  // 2/12 (Rúben: «só queremos o nome dos serviços, não é preciso dizer que é mão de obra, porque será sempre mão de obra»)
+  n = n.replace(/^(m[ãa]o[\s-]*de[\s-]*obra|m\.?\s?o\.?)(?=[\s:–-])\s*[-–:]?\s*/i, "").replace(/\s+(v|p)\/\s?hora$/i, "").trim();
   // só «Instalação de» (o resto, «Montagem de louças», «Aplicação de …», diz o que é)
   n = n.replace(/^(fornecimento e instala[çc][ãa]o|instala[çc][ãa]o)( de| do| da| dos| das)?\s+/i, "");
   n = n.replace(/\s+(m2|m²|ml|m3|un|und|unid\.?)$/i, "").trim();

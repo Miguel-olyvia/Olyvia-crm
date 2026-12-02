@@ -48,3 +48,14 @@ describe("repartir de novo quando a primeira divisão ficou com as horas da tare
     expect(porRepartir({ ...t, micro: L }, L)).toBe(false);
   });
 });
+
+describe("nomes sem «Mão de Obra» (2/12)", () => {
+  it("fica só o nome do serviço", async () => {
+    const { nomeCurtoTarefa } = await import("../estudioObra/planoVivo");
+    expect(nomeCurtoTarefa("Mão de Obra - Quadro Elétrico até 22 modulos")).toBe("Quadro Elétrico até 22 modulos");
+    expect(nomeCurtoTarefa("Mão de Obra Eletricista v/hora")).toBe("Eletricista");
+    expect(nomeCurtoTarefa("Mão de Obra - Deslocação de Ponto de Esgoto")).toBe("Deslocação de Ponto de Esgoto");
+    expect(nomeCurtoTarefa("Montagem de louças")).toBe("Montagem de louças");
+    expect(nomeCurtoTarefa("MO Modelo Remodelação Completa - Cozinha · eletricidade")).toBe("Eletricidade");
+  });
+});
