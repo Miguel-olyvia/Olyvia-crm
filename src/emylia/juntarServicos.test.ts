@@ -31,6 +31,14 @@ describe("juntar os serviços por divisões (2/12)", () => {
     expect(p.tasks.find((x) => x.nome === "Pintura")?.deps).toEqual([ti]);
     expect(gruposParaJuntar(p)).toEqual([]);
   });
+  it("a montagem das divisões chama-se «Móveis» (1050)", () => {
+    const p = { estado: "aprovado", dia: 0, tasks: [
+      t("MO Modelo Remodelação Completa - Casa de banho comum · montagem", { sk: "Montador", fase: 4, dia: 0 }),
+      t("MO Modelo Remodelação Completa - Cozinha · montagem de móveis", { sk: "Montador", fase: 4, dia: 1 }),
+    ] } as unknown as Plano;
+    const e = p.tasks[juntarServicos(p, gruposParaJuntar(p)[0], S, tirar)!];
+    expect(e.nomeObra).toBe("Móveis");
+  });
   it("a junta dura o que os serviços duravam com o técnico, não do primeiro ao último (1050: +21 dias)", () => {
     const p = { estado: "aprovado", dia: 0, tasks: [
       t("MO Modelo Remodelação Completa - Casa de banho comum · eletricidade", { dia: 0, dur: 2, h: 16 }),

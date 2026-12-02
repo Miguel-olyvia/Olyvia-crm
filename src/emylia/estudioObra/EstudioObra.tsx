@@ -18,7 +18,7 @@ import { exportarExcelPlano, exportarPdfPlano } from "./exportarPlano";
 import { FitaAgentes, useRastoAgente } from "./FitaAgentes";
 import { degrauDe, modoDa, propostasDosAgentes, type Proposta } from "./agentes";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, Hourglass, Layers, ArrowLeft, Box, FileDown, FileText, ArrowUpRight, CalendarCheck, CalendarRange, Camera, Check, CheckCircle2, ChevronDown, CornerDownRight, CircleHelp, ChevronLeft, ChevronRight, Clock, Euro, FastForward, Flag, Gauge, GripVertical, HardHat, Lightbulb, Link2, ListChecks, Lock, MessageSquare, Minus, Package, Pause, Plus, Redo2, ReceiptText, Rocket, Smartphone, RotateCcw, Route, Shuffle, Sparkles, TrendingUp, Users, X, Zap } from "lucide-react";
+import { AlertTriangle, Hourglass, ArrowLeft, Box, FileDown, FileText, ArrowUpRight, CalendarCheck, CalendarRange, Camera, Check, CheckCircle2, ChevronDown, CornerDownRight, CircleHelp, ChevronLeft, ChevronRight, Clock, Euro, FastForward, Flag, Gauge, GripVertical, HardHat, Lightbulb, Link2, ListChecks, Lock, MessageSquare, Minus, Package, Pause, Plus, Redo2, ReceiptText, Rocket, Smartphone, RotateCcw, Route, Shuffle, Sparkles, TrendingUp, Users, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { comRelogioReal, eur, nfmt, type AreaTarefa, type AvisoTec, type Negocio, type Plano, type Tarefa } from "../motor";
@@ -41,7 +41,8 @@ import { useInventario } from "../inventario/loja";
 import { resumoEcNegocio } from "../inventario/ponteNegocios";
 import { ImprevistosNaObra } from "../ImprevistosObra";
 import { AvatarTec, Miniaturas, nomeTec } from "../AcompanhamentoObra";
-import { divisaoDoServico, gruposParaJuntar, juntasPorArrumar } from "../juntarServicos";
+import { divisaoDoServico } from "../juntarServicos";
+import { SugestoesPlano } from "./SugestoesPlano";
 import { EstadoFotos, useFotosAJuntar } from "../fotosDaObra";
 import { AntesDepoisPlano } from "./AntesDepoisPlano";
 import { AprendizagemOlyvia } from "./AprendizagemOlyvia";
@@ -622,6 +623,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
                 ligar={planeia && !acabou ? (para, de) => pedirLigacao(para, de, true) : undefined}
                 novaTarefa={podeCriar ? (fase) => setPainel({ k: "nova", ...(fase ? { inicial: { fase } } : {}) }) : undefined}
                 juntar={planeia && !acabou ? () => run(() => { A.juntarServicosPlano(d.id); }) : undefined}
+                preparar={planeia && !acabou ? (ti) => run(() => { A.prepararDemolicao(d.id, ti); }) : undefined}
                 ordenar={planeia && !acabou ? (ti, para) => mudar(ti, () => A.ordemTarefaPlano(d.id, ti, para)) : undefined}
                 exportar={{ pdf: () => exportarPdfPlano(d, S, inv), excel: () => exportarExcelPlano(d, S, inv) }} />
               {planeia && !acabou && <DiasDoTecnico p={p} pedir={pedirRestricao} />}
@@ -855,8 +857,9 @@ function Exportar({ exportar }: { exportar: { pdf: () => Promise<unknown>; excel
 }
 
 type Arrasto = { ti: number; tipo: "mover" | "durar"; dx: number; dy: number };
-function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista, setVista, podeMexer, mover: moverTarefa, nova, obras, deFerias, abrirOutra, critico, passar, ligar, novaTarefa, ordenar, exportar, extraBarra, espera, detalhe, juntar }: {
+function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista, setVista, podeMexer, mover: moverTarefa, nova, obras, deFerias, abrirOutra, critico, passar, ligar, novaTarefa, ordenar, exportar, extraBarra, espera, detalhe, juntar, preparar }: {
   /** 2/12: junta os serviços do mesmo ofício com divisões numa tarefa (juntarServicos.ts) */ juntar?: () => void;
+  /** 2/12: a preparação antes da demolição `ti` (preparacaoDemolicao.ts) */ preparar?: (ti: number) => void;
   /** 2/12 (Rúben: «abres o drop down e tens as divisões, cada uma com a sua duração e ajustável no Gantt»; «e as microtarefas»): abrir uma
    *  tarefa no Gantt mostra as linhas das divisões e das microtarefas (SubLinhasGantt.tsx) */
   detalhe?: { medidas: readonly MedidasDaArea[]; pode: boolean; areas: (ti: number, L: AreaTarefa[]) => void; diaMicro: (ti: number, id: number, dia: number | null) => void;
@@ -1264,12 +1267,6 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
           {novaTarefa && !R && (
             <Button type="button" variant="outline" className="min-h-9 rounded-full" onClick={() => novaTarefa()}><Plus className="mr-1 h-4 w-4" aria-hidden="true" />Nova tarefa</Button>
           )}
-          {/* 2/12 (Rúben: «reduzir ao máximo estas rows de serviços»; «como na demolição»): os serviços por divisão numa tarefa só */}
-          {juntar && !R && vista === "gantt" && (() => { const n = gruposParaJuntar(p).length, a = juntasPorArrumar(p).length; return n + a > 0 ? (
-            <Button type="button" variant="outline" className="min-h-9 rounded-full" onClick={juntar} title={n ? "Os serviços do mesmo ofício com divisões ficam numa tarefa com as divisões; os sem divisão vão como microtarefas" : "As tarefas juntas passam a durar o que têm (as divisões umas a seguir às outras), sem prender o técnico nos dias do meio"}>
-              <Layers className="mr-1 h-4 w-4" aria-hidden="true" />{n ? `Juntar por divisões (${n})` : `Arrumar as tarefas juntas (${a})`}
-            </Button>
-          ) : null; })()}
           {vista === "gantt" && (
             <div role="group" aria-label="Zoom" className="inline-flex rounded-full border border-input p-0.5 text-sm">
               {([["dia", "Dia"], ["semana", "Semana"]] as const).map(([k, l]) => (
@@ -1293,6 +1290,8 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
           {vista === "gantt" && <li className="flex items-center gap-1.5"><svg aria-hidden="true" width="18" height="8"><path d="M0,4 H14" stroke="currentColor" strokeWidth="1.5" /><path d="M12,1 L17,4 L12,7 z" fill="currentColor" /></svg>Ligação (tracejada: pelas datas)</li>}
         </ul>
       </div>
+      {/* 2/12 (Rúben: «mais fácil e intuitiva, com o mínimo conhecimento da plataforma»): o que há para arrumar no plano, à vista */}
+      {!R && vista === "gantt" && <SugestoesPlano p={p} juntar={juntar} preparar={preparar} />}
       {erroLigar && <p role="alert" className="border-b border-border bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200">Não se liga: {erroLigar}</p>}
       {!R && ajuda && <p className="border-b border-border bg-muted/30 px-4 py-2 text-sm text-muted-foreground">{vivo ? "As tarefas que ainda não começaram arrastam-se (o dia) e a ponta muda os dias; as outras abrem-se para gerir a execução." : "Arraste uma barra para mudar o dia; a ponta muda os dias."}{nova && vista === "tecnicos" ? " Num dia vazio, «+» cria uma tarefa." : ""}{passar && vista === "tecnicos" ? " Arraste para a linha de outra pessoa para lhe passar a tarefa." : ""}{ligar && vista === "gantt" ? " Para ligar duas tarefas, arraste o círculo da ponta de uma barra até à tarefa que só começa depois." : ""}{podeOrdenar ? " Para mudar a ordem da lista, arraste o pegador ⋮⋮ à esquerda do nome (ou use as setas do teclado); as datas não mudam." : ""} Para ver os nomes inteiros, arraste a linha à direita de «{nomeCol}».</p>}
       <p aria-live="polite" className="sr-only">{anuncio}</p>

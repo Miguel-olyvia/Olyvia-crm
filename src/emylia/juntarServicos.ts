@@ -62,9 +62,17 @@ export function arrumarJuntas(p: Plano): number[] {
   return L;
 }
 
+/** O que fica de um grupo de `gruposParaJuntar`: o nome da tarefa junta e as divisões. */
+export function resumoDoGrupo(p: Pick<Plano, "tasks">, g: readonly number[]): { nome: string; divisoes: string[] } {
+  const T = g.map((ti) => p.tasks[ti]).filter(Boolean);
+  return { nome: nomeJunto(T), divisoes: [...new Set(T.map((t) => divisaoDoServico(t)).filter((x): x is string => !!x))] };
+}
 /** O nome da tarefa junta: o do serviço, se as divisões têm todas o mesmo («Eletricidade»); senão, o do ofício («Canalização»). */
 function nomeJunto(T: readonly Tarefa[]): string {
   const comDiv = T.filter((t) => divisaoDoServico(t)).map((t) => nomeCurtoTarefa(t.nome));
+  // 2/12 (Rúben, 1050: «aqui estás a dizer montagem, mas são móveis»): a montagem das divisões é a dos móveis (as louças e os toalheiros
+  // são tarefas próprias)
+  if (comDiv.some((n) => /m[óo]ve(l|is)/i.test(n)) || (comDiv.length && comDiv.every((n) => /^montagem$/i.test(n)))) return "Móveis";
   return comDiv.length && comDiv.every((n) => n === comDiv[0]) ? comDiv[0] : familiaDe(T[0].sk);
 }
 
