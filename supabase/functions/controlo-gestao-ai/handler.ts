@@ -15,17 +15,17 @@ export const CUSTO_CREDITOS = 2;
 export const LIMITE_MINUTO = { bucket: "controlo-gestao-ai", maxAttempts: 40, windowMinutes: 1 };
 export const LIMITE_DIA = { bucket: "controlo-gestao-ai-dia", maxAttempts: 800, windowMinutes: 1440 };
 const TEMPO_MAXIMO_MS = 60_000;
-// o modelo de análise pensa mais antes de responder
+// análise e apresentações (o mesmo modelo): respostas longas levam mais tempo a escrever
 const TEMPO_MAXIMO_ANALISE_MS = 120_000;
+// entre a 1.ª e a 2.ª tentativa de confirmar o acesso, quando a base está ocupada
+const ESPERA_ACESSO_MS = 700;
 
-export type CodigoErro = "sem_sessao" | "sem_permissao" | "sem_creditos" | "limite" | "modelo_indisponivel" | "pedido_invalido";
+export type CodigoErro = "sem_sessao" | "sem_permissao" | "sem_creditos" | "limite" | "modelo_indisponivel" | "pedido_invalido" | "ocupado";
 
 export interface Modelos {
   principal: string;
   reserva: string;
   rapido: string;
-  /** perguntas de análise, apresentações e explicação do módulo; se recusar o pedido (4xx), vai ao principal */
-  analise?: string;
 }
 
 export interface RespostaModelo {
@@ -52,6 +52,8 @@ export interface Dependencias {
   modelos: Modelos;
   cors: Record<string, string>;
   registar?: (metricas: Record<string, unknown>) => void;
+  /** testes: espera entre as duas tentativas de confirmar o acesso */
+  esperaAcessoMs?: number;
 }
 
 const ESTADO: Record<CodigoErro, number> = {
@@ -61,6 +63,7 @@ const ESTADO: Record<CodigoErro, number> = {
   limite: 429,
   modelo_indisponivel: 503,
   pedido_invalido: 400,
+  ocupado: 503,
 };
 
 function json(corpo: unknown, status: number, cors: Record<string, string>, extra: Record<string, string> = {}): Response {
@@ -76,7 +79,7 @@ async function gerar(
   deps: Dependencias,
   modelo: string,
   pedidoCorpo: (assinaturasReais: boolean) => Record<string, unknown>,
-  opcoes: { reserva?: string; tempoMs?: number } = {},
+  opcoes: { tempoMs?: number } = {},
 ): Promise<{ ok: true; resposta: RespostaAnalista; uso: Uso; modelo: string } | { ok: false; status?: number }> {
   const tentar = async (m: string, assinaturasReais: boolean) => {
     const ctl = new AbortController();
@@ -91,9 +94,8 @@ async function gerar(
   let r: RespostaModelo;
   try {
     r = await tentar(modelo, true);
-    const reserva = opcoes.reserva ?? deps.modelos.reserva;
-    if (r.status >= 400 && r.status < 500 && r.status !== 429 && reserva && reserva !== modelo) {
-      usado = reserva;
+    if (r.status >= 400 && r.status < 500 && r.status !== 429 && deps.modelos.reserva && deps.modelos.reserva !== modelo) {
+      usado = deps.modelos.reserva;
       // a assinatura é do modelo que a deu: no de reserva vai a assinatura de reserva
       r = await tentar(usado, false);
     }
@@ -146,16 +148,25 @@ export async function tratarPedido(req: Request, deps: Dependencias): Promise<Re
   if (!v.ok) return erro("pedido_invalido", v.erro, cors);
   const pedido = v.pedido;
 
-  // 3) permissão: cg_versao com o cliente do UTILIZADOR (exige controlo_gestao.view + pessoas.view + âmbito total + custos)
-  try {
-    const { error } = await deps.clienteUtilizador(authHeader).rpc("cg_versao", { p_org: pedido.org });
-    if (error) {
-      const semAcesso = error.code === "42501";
-      return erro("sem_permissao", semAcesso ? "Sem acesso ao Controlo de Gestão nesta empresa." : "Não foi possível confirmar o acesso.", cors);
+  // 3) permissão: cg_versao com o cliente do UTILIZADOR (exige controlo_gestao.view + pessoas.view + âmbito total + custos).
+  //    Só o 42501 é recusa. Outro erro (tempo esgotado com a base ocupada, rede) tenta uma 2.ª vez e, se falhar, devolve
+  //    «ocupado»: nunca se chama o modelo sem o acesso confirmado, mas o ecrã não esconde o Analista por uma falha passageira.
+  const confirmar = async (): Promise<"ok" | "recusado" | "falha"> => {
+    try {
+      const { error } = await deps.clienteUtilizador(authHeader).rpc("cg_versao", { p_org: pedido.org });
+      if (!error) return "ok";
+      return error.code === "42501" ? "recusado" : "falha";
+    } catch {
+      return "falha";
     }
-  } catch {
-    return erro("sem_permissao", "Não foi possível confirmar o acesso.", cors);
+  };
+  let acesso = await confirmar();
+  if (acesso === "falha") {
+    await new Promise((r) => setTimeout(r, deps.esperaAcessoMs ?? ESPERA_ACESSO_MS));
+    acesso = await confirmar();
   }
+  if (acesso === "recusado") return erro("sem_permissao", "Sem acesso ao Controlo de Gestão nesta empresa.", cors);
+  if (acesso === "falha") return erro("ocupado", "A base de dados está ocupada e não foi possível confirmar o acesso. Tente de novo daqui a pouco.", cors);
 
   // 4) limites por utilizador (todos os pedidos contam: cada um é uma chamada ao modelo)
   const limite = await deps.limitar(utilizador);
@@ -172,12 +183,11 @@ export async function tratarPedido(req: Request, deps: Dependencias): Promise<Re
   }
 
   // 6) modelo
-  const analise = pedido.tier === "analise" && !!deps.modelos.analise;
-  const modelo = pedido.tier === "quick" ? deps.modelos.rapido : analise ? deps.modelos.analise! : deps.modelos.principal;
+  const modelo = pedido.tier === "quick" ? deps.modelos.rapido : deps.modelos.principal;
   const sistema = instrucaoSistema(pedido.sistema ? limparTexto(pedido.sistema) : undefined);
   let resultado: Awaited<ReturnType<typeof gerar>>;
   try {
-    resultado = await gerar(deps, modelo, (reais) => corpoGemini(pedido, sistema, { assinaturasReais: reais }), analise ? { reserva: deps.modelos.principal, tempoMs: TEMPO_MAXIMO_ANALISE_MS } : {});
+    resultado = await gerar(deps, modelo, (reais) => corpoGemini(pedido, sistema, { assinaturasReais: reais }), pedido.tier === "analise" ? { tempoMs: TEMPO_MAXIMO_ANALISE_MS } : {});
   } catch {
     resultado = { ok: false };
   }

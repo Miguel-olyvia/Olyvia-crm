@@ -139,6 +139,7 @@ describe("motorApp · sample", () => {
     [403, "sem_permissao", "not_granted", /permissão/],
     [429, "limite", "rate_limited", /Muitos pedidos/],
     [503, "modelo_indisponivel", "upstream_error", /Gemini/],
+    [503, "ocupado", "upstream_error", /ocupada/],
     [401, "sem_sessao", "session_expired", /sessão expirou/],
   ])("(c) erro %i → mensagem pt-PT e código da maquete", async (status, codigo, code, msg) => {
     const { invocar } = falso([{ erroHttp: status, corpo: { erro: "detalhe do servidor", codigo } }]);
