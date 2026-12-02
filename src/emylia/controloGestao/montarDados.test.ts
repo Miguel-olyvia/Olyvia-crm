@@ -81,8 +81,36 @@ describe("equipamentos nas obras (cg_ler_equipamentos_obras, 02/12)", () => {
   it("com a leitura: D.eqob leva as obras (com as tarefas do plano) e, por equipamento, as obras e tarefas; sem obra = lista vazia", () => {
     const D = montarD(base(), {}, null, null, null, eq());
     expect(D.eqob.obras).toEqual([{ id: "ob1", codigo: "OB-1", numero: 7, estado: "em_curso", inicio: "2026-11-27",
-      tarefas: [{ i: 0, nome: "Demolição", fase: 1, dia: 0, dur: 2 }, { i: 3, nome: "Pintura", fase: 4, dia: 5, dur: null }] }]);
-    expect(D.eqob.equip).toEqual([{ id: "e1", obras: [{ id: "ob1", t: [0, 3] }] }, { id: "e2", obras: [] }, { id: "e3", obras: [] }]);
+      tarefas: [{ i: 0, nome: "Demolição", fase: 1, dia: 0, dur: 2, estado: null, horas: null, quem: null }, { i: 3, nome: "Pintura", fase: 4, dia: 5, dur: null, estado: null, horas: null, quem: null }] }]);
+    // leitura da versão 1 (sem uso real): horas_reais/n_reais ficam null → o ecrã mostra «—» no uso real
+    const R = { horas_reais: null, n_reais: null };
+    expect(D.eqob.equip).toEqual([{ id: "e1", obras: [{ id: "ob1", t: [0, 3] }], ...R }, { id: "e2", obras: [], ...R }, { id: "e3", obras: [], ...R }]);
+  });
+
+  it("uso real (versão 2): estado/horas/quem por tarefa e horas_reais/n_reais por equipamento (numeric em texto → número)", () => {
+    const v2: EquipObrasCG = {
+      versao: 2,
+      obras: [{ id: "ob1", codigo: "OB-1004", numero: 7, estado: "em_curso", inicio: "2026-11-27", tarefas: [
+        { i: 0, nome: "Canalização", fase: 1, dia: 0, dur: 2, estado: "validada", horas: 5, quem: "Gustavo Silva" },
+        { i: 1, nome: "Pontos elétricos", fase: 1, dia: 2, dur: 1, estado: "em curso", horas: 0, quem: null },
+        { i: 2, nome: "Pintura", fase: 4, dia: 5, dur: 1 },
+      ] }],
+      equip: [{ id: "e1", obras: [{ id: "ob1", t: [0, 1] }], horas_reais: "5.0", n_reais: 1 }, { id: "e2", obras: [{ id: "ob1", t: [2] }], horas_reais: 0, n_reais: 0 }],
+    };
+    const D = montarD(base(), {}, null, null, null, v2);
+    expect(D.eqob.obras[0].tarefas).toEqual([
+      { i: 0, nome: "Canalização", fase: 1, dia: 0, dur: 2, estado: "validada", horas: 5, quem: "Gustavo Silva" },
+      { i: 1, nome: "Pontos elétricos", fase: 1, dia: 2, dur: 1, estado: "em curso", horas: 0, quem: null },
+      { i: 2, nome: "Pintura", fase: 4, dia: 5, dur: 1, estado: null, horas: null, quem: null },
+    ]);
+    expect(D.eqob.equip).toEqual([
+      { id: "e1", obras: [{ id: "ob1", t: [0, 1] }], horas_reais: 5, n_reais: 1 },
+      { id: "e2", obras: [{ id: "ob1", t: [2] }], horas_reais: 0, n_reais: 0 },
+    ]);
+    // o resto do painel monta igual com ou sem o uso real
+    const { eqob: _a, ...comV2 } = D;
+    const { eqob: _b, ...semNada } = montarD(base(), {}, null);
+    expect(comV2).toEqual(semNada);
   });
 
   it("sem a leitura (null, por instalar ou falhou) ou com forma inesperada: D.eqob não existe e o resto monta igual", () => {
@@ -104,6 +132,18 @@ describe("equipamentos nas obras (cg_ler_equipamentos_obras, 02/12)", () => {
     expect(fonteMaquete).toMatch(/const X = eqob\(\); if \(!X\) return "—";/);
     // as datas usam a mesma conta do Gantt (dias úteis desde plano.inicio)
     expect(fonteMaquete).toContain("diasDaObra(deIso(o.inicio), fim + 1)");
+  });
+
+  it("a maquete mostra o uso real: só tarefas feitas/validadas, custo = horas × €/h do painel, e os textos sem registo", () => {
+    expect(fonteMaquete).toContain('const REAL_EQ = new Set(["feita", "validada"]);');
+    expect(fonteMaquete).toContain("custo: h * (eq.eh || 0)");
+    expect(fonteMaquete).toContain("nenhuma tarefa que a use foi dada como feita");
+    expect(fonteMaquete).toContain("Máquinas com uso real");
+    expect(fonteMaquete).toContain('<th class="r">Horas reais</th>');
+    expect(fonteMaquete).toContain("h += secRealEquip(e);");
+    // os textos antigos de «sem registo» das máquinas saíram
+    expect(fonteMaquete).not.toContain("a app ainda não regista as horas de cada máquina em cada obra");
+    expect(fonteMaquete).not.toContain("não há horas de equipamento por obra");
   });
 });
 

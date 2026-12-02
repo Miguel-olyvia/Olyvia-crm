@@ -228,8 +228,14 @@ export function aplicarSaude(lig: LinhagemCG, saude: SaudeCG | null | undefined)
 export type FontesCG = Record<string, { n: number; ultima: string | null; col_data?: string | null }>;
 
 /* ------------------------------------------------------------------ equipamentos nas obras (cg_ler_equipamentos_obras, em direto) */
-/** Tarefa do plano vivo (ops_obra.estado_emylia.plano.tasks[i]) que usa algum equipamento; dia/dur em dias úteis desde o início do plano. */
-export interface TarefaEqCG { i: number; nome: string | null; fase: number | null; dia: number | null; dur: number | null }
+/**
+ * Tarefa do plano vivo (ops_obra.estado_emylia.plano.tasks[i]) que usa algum equipamento; dia/dur em dias úteis desde o início do plano.
+ * Execução (versão 2): estado = exec.estado («em curso», «feita», «validada» ou null), horas = exec.horas, quem = quem a deu como feita.
+ */
+export interface TarefaEqCG {
+  i: number; nome: string | null; fase: number | null; dia: number | null; dur: number | null;
+  estado?: string | null; horas?: number | null; quem?: string | null;
+}
 /**
  * Por equipamento (cat_equipamentos), as obras cujo plano usa os serviços a que ele está ligado (cat_servico_equipamentos → services.chave).
  * As obras vêm uma só vez (com as tarefas); cada equipamento só aponta para a obra e para as posições das tarefas.
@@ -238,18 +244,26 @@ export interface EquipObrasCG {
   versao?: number;
   gerado_em?: string;
   obras: { id: string; codigo: string; numero: number | null; estado: string; inicio: string | null; tarefas: TarefaEqCG[] | null }[];
-  equip: { id: string; obras: { id: string; t: number[] | null }[] | null }[];
+  /** horas_reais = Σ exec.horas das tarefas feitas/validadas que usam a máquina (cada tarefa uma vez); n_reais = quantas (versão 2) */
+  equip: { id: string; obras: { id: string; t: number[] | null }[] | null; horas_reais?: number | string | null; n_reais?: number | null }[];
 }
 
-/** Só leitura: o que o ecrã precisa. Null (função por instalar ou falhou) → as secções novas mostram «—». */
+/** Só leitura: o que o ecrã precisa. Null (função por instalar ou falhou) → as secções novas mostram «—».
+ *  Sem uso real (leitura da versão 1): horas_reais fica null e o ecrã mostra «—» nas secções do uso real. */
 export function montarEqObras(eq: EquipObrasCG | null | undefined) {
   if (!eq || typeof eq !== "object" || !Array.isArray(eq.obras) || !Array.isArray(eq.equip)) return null;
   return {
     obras: eq.obras.map((o) => ({
       id: o.id, codigo: o.codigo, numero: o.numero ?? null, estado: o.estado, inicio: o.inicio ?? null,
-      tarefas: A(o.tarefas).map((t) => ({ i: t.i, nome: t.nome ?? "", fase: t.fase ?? null, dia: t.dia ?? null, dur: t.dur ?? null })),
+      tarefas: A(o.tarefas).map((t) => ({
+        i: t.i, nome: t.nome ?? "", fase: t.fase ?? null, dia: t.dia ?? null, dur: t.dur ?? null,
+        estado: t.estado ?? null, horas: t.horas == null ? null : +t.horas, quem: t.quem ?? null,
+      })),
     })),
-    equip: eq.equip.map((e) => ({ id: e.id, obras: A(e.obras).map((o) => ({ id: o.id, t: A(o.t) })) })),
+    equip: eq.equip.map((e) => ({
+      id: e.id, obras: A(e.obras).map((o) => ({ id: o.id, t: A(o.t) })),
+      horas_reais: e.horas_reais == null ? null : +e.horas_reais, n_reais: e.horas_reais == null ? null : +(e.n_reais ?? 0),
+    })),
   };
 }
 
