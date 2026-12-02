@@ -16,8 +16,6 @@ const MODELOS = {
   reserva: Deno.env.get("CONTROLO_GESTAO_MODELO_RESERVA") ?? "gemini-3.5-flash",
   // o modelo leve que a app já usa nas respostas rápidas (ai-assistant, chat-widget-ai, ...)
   rapido: Deno.env.get("CONTROLO_GESTAO_MODELO_RAPIDO") ?? "gemini-3.5-flash-lite",
-  // 02/12: análise a fundo, apresentações e explicação do módulo vão ao modelo de raciocínio mais forte (reserva: o principal)
-  analise: Deno.env.get("CONTROLO_GESTAO_MODELO_ANALISE") ?? "gemini-4-carbon",
 };
 
 Deno.serve(async (req) => {

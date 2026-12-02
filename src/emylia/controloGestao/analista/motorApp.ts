@@ -70,7 +70,7 @@ export class ErroAnalista extends Error {
   }
 }
 
-type CodigoFuncao = "sem_sessao" | "sem_permissao" | "sem_creditos" | "limite" | "modelo_indisponivel" | "pedido_invalido";
+type CodigoFuncao = "sem_sessao" | "sem_permissao" | "sem_creditos" | "limite" | "modelo_indisponivel" | "pedido_invalido" | "ocupado";
 const ERROS: Record<CodigoFuncao, { code: string; reason?: string; pt: string }> = {
   sem_sessao: { code: "session_expired", pt: "A sessão expirou: volta a entrar na Olyvia." },
   // not_granted está em AN_FORA: a maquete esconde o Analista
@@ -78,6 +78,8 @@ const ERROS: Record<CodigoFuncao, { code: string; reason?: string; pt: string }>
   sem_creditos: { code: "rate_limited", reason: "usage_limit", pt: "Acabaram os créditos de IA da empresa. O Analista volta quando forem renovados; o ⌘K continua a responder." },
   limite: { code: "rate_limited", pt: "Muitos pedidos seguidos. Espera um pouco e volta a perguntar." },
   modelo_indisponivel: { code: "upstream_error", pt: "O modelo de IA (Gemini) está indisponível neste momento. Tenta daqui a pouco." },
+  // base ocupada a confirmar o acesso: falha passageira (não esconde o Analista; a maquete mostra «Tentar de novo»)
+  ocupado: { code: "upstream_error", pt: "A base de dados está ocupada e não consegui confirmar o teu acesso. Tenta de novo daqui a pouco." },
   pedido_invalido: { code: "invalid_request", pt: "O pedido ao Analista não foi aceite (conversa longa demais ou dados inválidos). Começa uma nova conversa (botão +)." },
 };
 const POR_ESTADO: Record<number, CodigoFuncao> = { 400: "pedido_invalido", 401: "sem_sessao", 402: "sem_creditos", 403: "sem_permissao", 429: "limite", 503: "modelo_indisponivel" };

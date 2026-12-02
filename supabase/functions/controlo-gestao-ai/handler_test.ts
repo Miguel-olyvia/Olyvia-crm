@@ -56,7 +56,7 @@ function montar(o: Opcoes = {}) {
       registo.corpos.push(corpo);
       return Promise.resolve(respostas.shift() ?? { status: 500 });
     },
-    modelos: { principal: "gemini-3.8-flash", reserva: "gemini-3.5-flash", rapido: "gemini-3.5-flash-lite", analise: "gemini-4-carbon" },
+    modelos: { principal: "gemini-3.8-flash", reserva: "gemini-3.5-flash", rapido: "gemini-3.5-flash-lite" },
     cors: { "Access-Control-Allow-Origin": "https://www.olyvia-ai.com" },
     registar: (m) => registo.metricas.push(m),
   };
@@ -191,22 +191,41 @@ Deno.test("sem créditos → 402; limite → 429; tier quick usa o modelo rápid
   assertEquals(q.registo.modelos, ["gemini-3.5-flash-lite"]);
 });
 
-Deno.test("tier analise: modelo de análise com 16384 tokens; se recusar (4xx) vai ao principal, não à reserva", async () => {
+Deno.test("tier analise: o mesmo modelo principal, com 16384 tokens", async () => {
   const a = montar();
   const ra = await tratarPedido(pedido({ ...BASE, tier: "analise" }), a.deps);
   assertEquals(ra.status, 200);
-  assertEquals(a.registo.modelos, ["gemini-4-carbon"]);
+  assertEquals(a.registo.modelos, ["gemini-3.8-flash"]);
   assertEquals((a.registo.corpos[0].generationConfig as { maxOutputTokens: number }).maxOutputTokens, 16384);
-
-  const ok = { status: 200, json: { candidates: [{ content: { parts: [{ text: "Principal" }] } }] } };
-  const b = montar({ respostas: [{ status: 404 }, ok] });
-  const rb = await tratarPedido(pedido({ ...BASE, tier: "analise" }), b.deps);
-  assertEquals(rb.status, 200);
-  assertEquals(b.registo.modelos, ["gemini-4-carbon", "gemini-3.8-flash"]);
-
   const c = montar();
   await tratarPedido(pedido(BASE), c.deps);
   assertEquals((c.registo.corpos[0].generationConfig as { maxOutputTokens: number }).maxOutputTokens, 8192);
+});
+
+Deno.test("acesso: base ocupada (57014) duas vezes → 503 ocupado, sem cobrar nem chamar o modelo", async () => {
+  const o = montar({ erroCgVersao: { code: "57014", message: "canceling statement due to statement timeout" } });
+  o.deps.esperaAcessoMs = 0;
+  const r = await tratarPedido(pedido(BASE), o.deps);
+  assertEquals(r.status, 503);
+  assertEquals((await r.json()).codigo, "ocupado");
+  assertEquals(o.registo.rpc.length, 2);
+  assertEquals(o.registo.modelos.length, 0);
+  assertEquals(o.registo.cobrancas, 0);
+});
+
+Deno.test("acesso: falha uma vez e passa à 2.ª → 200", async () => {
+  const o = montar();
+  o.deps.esperaAcessoMs = 0;
+  let n = 0;
+  o.deps.clienteUtilizador = (auth) => ({
+    rpc: (nome: string, args: unknown) => {
+      o.registo.rpc.push({ nome, args, auth });
+      return Promise.resolve(n++ === 0 ? { data: null, error: { code: "57014" } } : { data: "abc", error: null });
+    },
+  });
+  const r = await tratarPedido(pedido(BASE), o.deps);
+  assertEquals(r.status, 200);
+  assertEquals(o.registo.rpc.length, 2);
 });
 
 Deno.test("dados pessoais saem limpos para o modelo", async () => {
