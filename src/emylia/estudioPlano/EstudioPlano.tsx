@@ -21,6 +21,7 @@ import { createRoot } from "react-dom/client";
 import { Pencil,
   AlertTriangle, ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, CalendarRange, Check, ChevronLeft, ChevronRight, Equal, FolderOpen,
   Lightbulb, Minus, Package, Plus, RotateCcw, Ruler, Sparkles, Trash2, TrendingDown, TrendingUp, Users, X, ZoomIn, ZoomOut,
+  ShieldCheck,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -36,6 +37,7 @@ import { InfoDoNegocio } from "./InfoDoNegocio";
 import { EscolherQuem } from "./EscolherQuem";
 import { AjudantesDaTarefa } from "./AjudantesDaTarefa";
 import { AreasDaTarefa } from "./AreasDaTarefa";
+import { eDemolicao, temPreparacao } from "../preparacaoDemolicao";
 import { ImpactoNoOrcamento, linhasDoImpacto, textoEur, type LinhaImpacto } from "./ImpactoNoOrcamento";
 import { materiaisDaTarefa, podeTirar } from "../tarefasValidador";
 import { diferencas } from "../ajustesPlano";
@@ -939,6 +941,17 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
         {/* 27/11 (Rúben: «melhora a UX de gestão da obra»): as ligações vêm depois do quando e do quem (o que se mexe mais vem primeiro) */}
         {ligacoes}
         {/* 2/12 (Rúben, 1050): as divisões da casa onde a tarefa se faz, com a duração e a medida de cada uma */}
+        {/* 2/12 (Rúben: «as demolições só acontecem quando existe o serviço de preparação»): a preparação antes da demolição */}
+        {eDemolicao(t) && !temPreparacao(p, ti) && podeAgir && p.estado !== "concluída" && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2.5 text-sm dark:border-amber-500/40 dark:bg-amber-500/10">
+            <ShieldCheck className="h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+            <p className="min-w-0 flex-1"><b className="font-semibold">Falta a preparação.</b> A demolição só começa depois de delimitar a zona e proteger o chão, as paredes e as instalações.</p>
+            <button type="button" onClick={() => ctx.run(() => { ctx.A.prepararDemolicao(d.id, ti); })}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-semibold text-background hover:opacity-90">
+              <Plus className="h-4 w-4" aria-hidden="true" />Juntar a preparação antes
+            </button>
+          </div>
+        )}
         <AreasDaTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && p.estado !== "concluída"} cor={cor} dias={dias} />
 
         {editavel && (

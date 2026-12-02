@@ -42,6 +42,7 @@ import { moverNaOrdem } from "./ordemPlano";
 import { registoDoPlano, resumoDiferencas, retratoTarefas, type RegistoPlano, type TarefaRetrato } from "./planoAntesDepois";
 import { medidasDasAreas, horasNasAreas, diasDasAreas } from "./casa/areasDaTarefa";
 import { diasDasMicro, dividirPelasAreas, juntarAsAreas, porRepartir } from "./microtarefas";
+import { separarPreparacao } from "./preparacaoDemolicao";
 import { ajustePorFazer, horasDaEmpresa, horasDasMicro, listaComEspera, listaMicro, mexeNasHoras, pesoDaLista, microtarefasDe, mudarMicro, nomesFeitos, porFixar, ritmoDaTarefa, tarefaPelasMicro, type Micro, type MudancaMicro } from "./microtarefas";
 import { ajusteReal, anularAjustesDaTarefa, ecDaAdenda, encomendarAjustes, porEncomendarDe, receberDeTeste } from "./encomendasAjuste";
 import { anularEcNoInventario, emitirNoInventario, idEcNegocio, pedidoDoNegocio, refNegocio, resumoEcNegocio, textoResumoEc } from "./inventario/ponteNegocios";
@@ -4747,6 +4748,23 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (!moverNaOrdem(p, ti, para)) return false;
       log(d, `Plano: ${t.nome} passou para o ${(t.ordem ?? 0) + 1}.º lugar da fase ${t.fase ?? 1}`);
       return true;
+    },
+    /** 2/12 (Rúben, 1050: «as demolições só acontecem quando existe o serviço de preparação»): junta a «Preparação da obra» logo antes
+     *  da demolição `ti`, com as microtarefas de preparação dela (preparacaoDemolicao.ts). Devolve o índice da preparação. */
+    prepararDemolicao(id: number, ti: number): number | null {
+      if (!exigePerm("obra.planear")) return null;
+      const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
+      if (!p || !t || p.estado === "concluída") return null;
+      guardarBase(p);
+      const np = separarPreparacao(p, ti, listaMicro(t, S, p));
+      if (np == null) return null;
+      const r = replanear(p, ocupacaoDosTecnicos(S, d.id), { adiantar: false });
+      for (const x of r.mudancas) { const tt = p.tasks[x.ti]; tt.dia = x.para.dia; tt.dur = x.para.dur; }
+      const P = p.tasks[np];
+      avisarTecnico(p, np, `Tem uma tarefa nova: ${P.nome}, a partir de ${rotuloDia(p, P.dia)}`, agora());
+      log(d, `Plano: ${P.nome} juntada antes de ${nomeCurtoTarefa(t.nome)} (${nfmt(P.h)} h, ${P.dur} ${P.dur === 1 ? "dia" : "dias"}; as horas saíram da demolição)`);
+      avisar({ msg: "Preparação juntada antes da demolição", sub: `${P.nome} · ${nfmt(P.h)} h · ${rotuloDia(p, P.dia)}`, kind: "ok" });
+      return np;
     },
     /** 30/11 (Ricardo: «não consigo mudar o nome das tarefas»): o nome da tarefa só nesta obra; vazio (ou igual ao do serviço) volta ao
      *  nome do serviço do Catálogo. O serviço e o orçamento não mudam. */
