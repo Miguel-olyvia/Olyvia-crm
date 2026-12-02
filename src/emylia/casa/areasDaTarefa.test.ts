@@ -19,3 +19,32 @@ describe("as áreas da casa numa tarefa (2/12)", () => {
     expect(tarefaNaArea(p.tasks[2], "Sala")).toBe(false);
   });
 });
+
+describe("repartir as microtarefas pelas divisões (2/12)", () => {
+  it("as horas mudadas à mão na tarefa inteira repartem-se também na primeira divisão", async () => {
+    const { dividirPelasAreas } = await import("../microtarefas");
+    const base = [{ id: 1, n: "Picar", h: 10, hBase: 6 }, { id: 2, n: "Remover", h: 4 }];
+    const L = dividirPelasAreas(base, base, [{ nome: "A", k: 0, parte: 0.25 }, { nome: "B", k: 1, parte: 0.75 }]);
+    const h = (area: string) => L.filter((m) => m.area === area).reduce((s, m) => s + (m.h ?? 0), 0);
+    expect(h("A")).toBeCloseTo(3.5);
+    expect(h("B")).toBeCloseTo(10.5);
+    // depois de repartir, uma hora posta à mão numa divisão fica
+    const mao = L.map((m) => (m.id === 1 ? { ...m, h: 5, hBase: 2.5 } : m));
+    const de = dividirPelasAreas(base, mao, [{ nome: "A", k: 0, parte: 0.25 }, { nome: "B", k: 1, parte: 0.75 }]);
+    expect(de.find((m) => m.id === 1)?.h).toBe(5);
+  });
+});
+
+describe("repartir de novo quando a primeira divisão ficou com as horas da tarefa toda (2/12)", () => {
+  it("reconhece e corrige", async () => {
+    const { dividirPelasAreas, porRepartir } = await import("../microtarefas");
+    const base = [{ id: 1, n: "Picar", h: 10, hBase: 6 }, { id: 2, n: "Remover", h: 4 }];
+    const errada = [{ id: 1, n: "Picar", h: 10, hBase: 6, area: "A" }, { id: 2, n: "Remover", h: 1, area: "A" },
+      { id: 100001, n: "Picar", h: 7.5, area: "B" }, { id: 100002, n: "Remover", h: 3, area: "B" }];
+    const t = { areas: [{ nome: "A", k: 0 }, { nome: "B", k: 1 }], micro: errada, microBase: base };
+    expect(porRepartir(t, errada)).toBe(true);
+    const L = dividirPelasAreas(base, errada, [{ nome: "A", k: 0, parte: 0.25 }, { nome: "B", k: 1, parte: 0.75 }]);
+    expect(L.find((m) => m.id === 1)?.h).toBe(2.5);
+    expect(porRepartir({ ...t, micro: L }, L)).toBe(false);
+  });
+});

@@ -41,7 +41,7 @@ import { avisarTecnico, criarTarefa, criarTarefaInterna, juntarTarefa, materiais
 import { moverNaOrdem } from "./ordemPlano";
 import { registoDoPlano, resumoDiferencas, retratoTarefas, type RegistoPlano, type TarefaRetrato } from "./planoAntesDepois";
 import { medidasDasAreas, horasNasAreas, diasDasAreas } from "./casa/areasDaTarefa";
-import { diasDasMicro, dividirPelasAreas, juntarAsAreas } from "./microtarefas";
+import { diasDasMicro, dividirPelasAreas, juntarAsAreas, porRepartir } from "./microtarefas";
 import { ajustePorFazer, horasDaEmpresa, horasDasMicro, listaComEspera, listaMicro, mexeNasHoras, pesoDaLista, microtarefasDe, mudarMicro, nomesFeitos, porFixar, ritmoDaTarefa, tarefaPelasMicro, type Micro, type MudancaMicro } from "./microtarefas";
 import { ajusteReal, anularAjustesDaTarefa, ecDaAdenda, encomendarAjustes, porEncomendarDe, receberDeTeste } from "./encomendasAjuste";
 import { anularEcNoInventario, emitirNoInventario, idEcNegocio, pedidoDoNegocio, refNegocio, resumoEcNegocio, textoResumoEc } from "./inventario/ponteNegocios";
@@ -4772,7 +4772,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       const usadas = new Set(L.map((a) => a.k).filter((x): x is number => x != null));
       for (const a of L) if (a.k == null) { let k = 0; while (usadas.has(k)) k++; a.k = k; usadas.add(k); }
       // as áreas escolhidas antes de as microtarefas se repartirem (2/12 de manhã) repartem-se agora
-      const porDividir = L.length > 0 && !(t.micro ?? []).some((m) => m.area) && listaMicro(t, S, p).length > 0;
+      const porDividir = L.length > 0 && porRepartir({ ...t, areas: L }, listaMicro(t, S, p));
       if (JSON.stringify(L) === JSON.stringify(t.areas ?? []) && !porDividir) return false;
       const antes = (t.areas ?? []).map((a) => a.nome);
       // a área que se arrasta no Gantt leva as microtarefas dela (o dia de cada uma anda o mesmo)

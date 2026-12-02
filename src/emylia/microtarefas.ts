@@ -490,11 +490,21 @@ export function dividirPelasAreas(base: readonly Micro[], atual: readonly Micro[
     const novo: Micro = { ...limpa, id, area: a.nome, ...(h != null ? { h } : {}) };
     if (!v) { out.push(novo); continue; }
     out.push({ ...novo, n: v.n, ...(v.tecs ? { tecs: v.tecs } : {}), ...(v.dia != null ? { dia: v.dia } : {}), ...(v.det ? { det: v.det } : {}),
-      ...(v.dias != null ? { dias: v.dias } : {}), ...(v.hBase != null && v.h != null ? { h: v.h, hBase: v.hBase } : {}) });
+      // as horas postas à mão numa divisão ficam; as da tarefa inteira (antes de repartir) repartem-se como as outras
+      ...(v.dias != null ? { dias: v.dias } : {}), ...(v.area === a.nome && v.hBase != null && v.h != null && v.hBase !== b.hBase ? { h: v.h, hBase: v.hBase } : {}) });
   }
   const ids = new Set(out.map((m) => m.id));
   for (const m of atual) if (m.area && areas.some((a) => a.nome === m.area) && !ids.has(m.id)) out.push(m);
   return out;
+}
+/** 2/12: se a lista da tarefa tem de se repartir pelas divisões: ainda não se repartiu, ou repartiu-se com as horas da tarefa inteira
+ *  numa divisão (antes de 0d816419 a primeira divisão ficava com as horas postas à mão na tarefa toda). */
+export function porRepartir(t: Pick<Tarefa, "areas" | "micro" | "microBase">, lista: readonly Micro[]): boolean {
+  if (!t.areas?.length || !lista.length) return false;
+  const M = t.micro ?? [];
+  if (!M.some((m) => m.area)) return true;
+  const base = new Map((t.microBase ?? []).map((b) => [b.id, b]));
+  return M.some((m) => m.area && m.hBase != null && base.get(m.id % ID_AREA)?.hBase === m.hBase);
 }
 /** A lista sem divisões: a base, com o que o gestor mudou nas da primeira divisão (os mesmos ids). */
 export function juntarAsAreas(base: readonly Micro[], atual: readonly Micro[]): Micro[] {

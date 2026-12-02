@@ -12,7 +12,7 @@ import type { Ctx } from "../pecas";
 import { dataCurta } from "../planoObra";
 import { diasDasAreas, horasNasAreas, medidasDasAreas } from "../casa/areasDaTarefa";
 import { MicrotarefasTarefa } from "../estudioObra/MicrotarefasTarefa";
-import { listaMicro } from "../microtarefas";
+import { listaMicro, porRepartir } from "../microtarefas";
 
 const num = (s: string): number | null => { const v = Number(s.replace(",", ".").trim()); return s.trim() && Number.isFinite(v) && v >= 0 ? v : null; };
 const m2 = (x: number | null | undefined) => (x == null ? "—" : `${nfmt(Math.round(x * 10) / 10)} m²`);
@@ -26,7 +26,7 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
   const [comNota, setComNota] = useState<ReadonlySet<string>>(new Set());
   // as áreas escolhidas antes de as microtarefas irem para dentro delas: repartem-se ao abrir (uma vez)
   // (a lista que se mostra: numa tarefa começada pode ainda não estar fixada na obra)
-  const porDividir = mexe && !!t?.areas?.length && !(t.micro ?? []).some((m) => m.area) && !!p && listaMicro(t, ctx.S, p).length > 0;
+  const porDividir = mexe && !!t && !!p && porRepartir(t, listaMicro(t, ctx.S, p));
   useEffect(() => {
     if (porDividir && t?.areas) ctx.run(() => { ctx.A.areasDaTarefa(d.id, ti, t.areas!); });
   }, [porDividir, ti]); // eslint-disable-line react-hooks/exhaustive-deps
