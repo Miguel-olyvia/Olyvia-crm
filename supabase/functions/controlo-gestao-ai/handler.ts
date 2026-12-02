@@ -11,9 +11,12 @@ import { corpoGemini, limparTexto, type RespostaAnalista, respostaDoGemini, type
 import { instrucaoSistema } from "./prompt.ts";
 
 export const CUSTO_CREDITOS = 2;
-export const LIMITE_MINUTO = { bucket: "controlo-gestao-ai", maxAttempts: 20, windowMinutes: 1 };
-export const LIMITE_DIA = { bucket: "controlo-gestao-ai-dia", maxAttempts: 300, windowMinutes: 1440 };
+// cada volta de ferramentas é um pedido: uma análise a fundo pode fazer até 16 seguidos
+export const LIMITE_MINUTO = { bucket: "controlo-gestao-ai", maxAttempts: 40, windowMinutes: 1 };
+export const LIMITE_DIA = { bucket: "controlo-gestao-ai-dia", maxAttempts: 800, windowMinutes: 1440 };
 const TEMPO_MAXIMO_MS = 60_000;
+// o modelo de análise pensa mais antes de responder
+const TEMPO_MAXIMO_ANALISE_MS = 120_000;
 
 export type CodigoErro = "sem_sessao" | "sem_permissao" | "sem_creditos" | "limite" | "modelo_indisponivel" | "pedido_invalido";
 
@@ -21,6 +24,8 @@ export interface Modelos {
   principal: string;
   reserva: string;
   rapido: string;
+  /** perguntas de análise, apresentações e explicação do módulo; se recusar o pedido (4xx), vai ao principal */
+  analise?: string;
 }
 
 export interface RespostaModelo {
@@ -71,10 +76,11 @@ async function gerar(
   deps: Dependencias,
   modelo: string,
   pedidoCorpo: (assinaturasReais: boolean) => Record<string, unknown>,
+  opcoes: { reserva?: string; tempoMs?: number } = {},
 ): Promise<{ ok: true; resposta: RespostaAnalista; uso: Uso; modelo: string } | { ok: false; status?: number }> {
   const tentar = async (m: string, assinaturasReais: boolean) => {
     const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), TEMPO_MAXIMO_MS);
+    const t = setTimeout(() => ctl.abort(), opcoes.tempoMs ?? TEMPO_MAXIMO_MS);
     try {
       return await deps.chamarModelo(m, pedidoCorpo(assinaturasReais), ctl.signal);
     } finally {
@@ -85,8 +91,9 @@ async function gerar(
   let r: RespostaModelo;
   try {
     r = await tentar(modelo, true);
-    if (r.status >= 400 && r.status < 500 && r.status !== 429 && deps.modelos.reserva && deps.modelos.reserva !== modelo) {
-      usado = deps.modelos.reserva;
+    const reserva = opcoes.reserva ?? deps.modelos.reserva;
+    if (r.status >= 400 && r.status < 500 && r.status !== 429 && reserva && reserva !== modelo) {
+      usado = reserva;
       // a assinatura é do modelo que a deu: no de reserva vai a assinatura de reserva
       r = await tentar(usado, false);
     }
@@ -165,11 +172,12 @@ export async function tratarPedido(req: Request, deps: Dependencias): Promise<Re
   }
 
   // 6) modelo
-  const modelo = pedido.tier === "quick" ? deps.modelos.rapido : deps.modelos.principal;
+  const analise = pedido.tier === "analise" && !!deps.modelos.analise;
+  const modelo = pedido.tier === "quick" ? deps.modelos.rapido : analise ? deps.modelos.analise! : deps.modelos.principal;
   const sistema = instrucaoSistema(pedido.sistema ? limparTexto(pedido.sistema) : undefined);
   let resultado: Awaited<ReturnType<typeof gerar>>;
   try {
-    resultado = await gerar(deps, modelo, (reais) => corpoGemini(pedido, sistema, { assinaturasReais: reais }));
+    resultado = await gerar(deps, modelo, (reais) => corpoGemini(pedido, sistema, { assinaturasReais: reais }), analise ? { reserva: deps.modelos.principal, tempoMs: TEMPO_MAXIMO_ANALISE_MS } : {});
   } catch {
     resultado = { ok: false };
   }

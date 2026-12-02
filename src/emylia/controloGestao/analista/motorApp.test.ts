@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: vi.fn() }, auth: { getSession: vi.fn() } } }));
 
-import { criarMotorApp, ErroAnalista, MAX_RESULTADO, MAX_VOLTAS, type Invocar, type PedidoIA, type RespostaIA } from "./motorApp";
+import { criarMotorApp, ErroAnalista, MAX_RESULTADO, MAX_VOLTAS, MAX_VOLTAS_ANALISE, type Invocar, type PedidoIA, type RespostaIA } from "./motorApp";
 
 type Sample = ((input: { role: string; content: string }[], o?: Record<string, unknown>) => Promise<{ text: string; truncated: boolean }>) & {
   limits: () => Promise<{ tools: { maxCount: number } }>;
@@ -91,7 +91,7 @@ describe("motorApp · sample", () => {
     expect(corpos[1].messages[corpos[1].messages.length - 1]).toEqual({ role: "tool", id: "c9", name: "apagar_tudo", result: { ok: false, erro: "Ferramenta desconhecida: apagar_tudo" } });
   });
 
-  it("erro de uma ferramenta vai como resultado e o ciclo continua; resultados grandes são cortados a 12000", async () => {
+  it("erro de uma ferramenta vai como resultado e o ciclo continua; resultados grandes são cortados a MAX_RESULTADO", async () => {
     const { invocar, corpos } = falso([
       { tipo: "ferramentas", calls: [{ id: "a", name: "falha", args: {} }, { id: "b", name: "grande", args: {} }] },
       { tipo: "texto", text: "ok" },
@@ -116,6 +116,22 @@ describe("motorApp · sample", () => {
     expect(r.text).toContain("A ver…");
     expect(onText).toHaveBeenCalledTimes(1);
     corpos.forEach((c) => expect(c.messages.length).toBeLessThanOrEqual(40));
+  });
+
+  it("modo análise: pede o tier «analise» e aceita mais voltas, até ao teto", async () => {
+    const { invocar, corpos } = falso([{ tipo: "ferramentas", calls: [{ id: "c", name: "diagnostico", args: {} }] }]);
+    const t = ferramenta("diagnostico");
+    const r = await sampleDe(motor(invocar))(input, { tools: [t], modelTier: "analise", voltas: 99 });
+    expect(corpos).toHaveLength(MAX_VOLTAS_ANALISE);
+    expect(corpos.every((c) => c.tier === "analise")).toBe(true);
+    expect(r.truncated).toBe(true);
+  });
+
+  it("voltas inválidas ficam nas 8 de sempre; tier desconhecido vai como default", async () => {
+    const { invocar, corpos } = falso([{ tipo: "ferramentas", calls: [{ id: "c", name: "obras", args: {} }] }]);
+    await sampleDe(motor(invocar))(input, { tools: [ferramenta("obras")], modelTier: "turbo", voltas: "x" });
+    expect(corpos).toHaveLength(MAX_VOLTAS);
+    expect(corpos[0].tier).toBe("default");
   });
 
   it.each([
