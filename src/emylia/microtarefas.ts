@@ -341,7 +341,10 @@ export type MudancaMicro =
   // 30/11 (Rúben: «as microtarefas divididas por dias»): o dia dentro da tarefa (0 = o primeiro); null volta ao dia pelas horas
   | { k: "dia"; id: number; dia: number | null }
   // 30/11 (Rúben: «em cada microtarefa o técnico que vai estar alocado»): quem a faz ([] volta ao técnico da tarefa)
-  | { k: "tecs"; id: number; tecs: string[] };
+  | { k: "tecs"; id: number; tecs: string[] }
+  // 2/12 (Rúben: «caso tenha técnicos dentro do técnico, selecionar um ou vários dos seus técnicos para esta função, o que diminui o tempo
+  // da tarefa»): os técnicos do responsável que o ajudam na tarefa toda (todas as microtarefas); [] volta a ser só o responsável
+  | { k: "ajudantes"; tecs: string[] };
 
 const limpo = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 200);
 
@@ -396,6 +399,15 @@ export function mudarMicro(t: Tarefa, m: MudancaMicro, S?: Estado | null, p?: Pl
       texto = !tecs.length ? `«${L[i].n}» volta ao técnico da tarefa`
         : `«${L[i].n}» com ${nomes.join(" e ")}${tecs.length > 1 && (L[i].h ?? 0) > 0 ? ` (${f(L[i].h!)} h ÷ ${tecs.length} = ${f(duracaoDaMicro(L[i]))} h)` : ""}`;
     }
+  } else if (m.k === "ajudantes") {
+    const dono = t.tec;
+    const aj = dono ? [...new Set(m.tecs.filter((x) => typeof x === "string" && x && x !== dono))].slice(0, 11) : [];
+    const L2 = L.map((x): Micro => { const { tecs: _t, ...resto } = x; return aj.length && dono ? { ...resto, tecs: [dono, ...aj] } : resto; });
+    if (L.length && JSON.stringify(L2) !== JSON.stringify(L)) {
+      L.splice(0, L.length, ...L2);
+      const nome = (x: string) => (TECNICOS.find((y) => y.id === x)?.n ?? x).split(" ")[0];
+      texto = aj.length ? `${nome(dono!)} com ${aj.map(nome).join(" e ")} na tarefa toda (${aj.length + 1} pessoas)` : `só ${dono ? nome(dono) : "o técnico da tarefa"} na tarefa toda`;
+    }
   } else if (i >= 0 && m.k === "horas") {
     const h = Math.max(0, Math.round((Number.isFinite(m.h) ? m.h : 0) * 4) / 4);
     if (h !== (L[i].h ?? 0)) {
@@ -449,7 +461,15 @@ export function listaComEspera(L: readonly Micro[], n: number): Micro[] {
 
 /* ------------------------------------------------------------------ 30/11: a tarefa segue as microtarefas desta obra */
 /** As mudanças que mexem nas horas da lista (e, por isso, nas horas e nos dias da tarefa). */
-export const mexeNasHoras = (m: MudancaMicro): boolean => m.k === "horas" || m.k === "espera" || m.k === "tirar" || m.k === "tecs" || (m.k === "juntar" && ((m.h ?? 0) > 0 || (m.dias ?? 0) > 0));
+export const mexeNasHoras = (m: MudancaMicro): boolean => m.k === "horas" || m.k === "espera" || m.k === "tirar" || m.k === "tecs" || m.k === "ajudantes" || (m.k === "juntar" && ((m.h ?? 0) > 0 || (m.dias ?? 0) > 0));
+/** 2/12: os técnicos que ajudam o responsável na tarefa toda (estão em todas as microtarefas), e os que só estão nalgumas. */
+export function ajudantesDaLista(L: readonly Micro[], dono: string | null): { todos: string[]; alguns: string[] } {
+  if (!L.length) return { todos: [], alguns: [] };
+  const conta = new Map<string, number>();
+  for (const m of L) for (const x of new Set(m.tecs ?? [])) if (x !== dono) conta.set(x, (conta.get(x) ?? 0) + 1);
+  const todos = [...conta].filter(([, n]) => n === L.length).map(([x]) => x), alguns = [...conta].filter(([, n]) => n < L.length).map(([x]) => x);
+  return { todos, alguns };
+}
 /** O que, na lista, decide as horas e os dias da tarefa: as horas de trabalho, o tempo que demoram (com quem as faz) e a maior espera. */
 export const pesoDaLista = (L: readonly Micro[]): string =>
   `${r2(L.reduce((x, y) => x + (y.h ?? 0), 0))}|${horasCorridas(L)}|${L.reduce((x, y) => Math.max(x, y.dias ?? 0), 0)}`;

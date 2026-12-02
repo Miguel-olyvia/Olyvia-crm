@@ -148,3 +148,29 @@ describe("os dias de espera só nesta obra (2/12)", () => {
   });
 });
 
+
+describe("os técnicos do responsável na tarefa toda (2/12)", () => {
+  it("juntar ajudantes põe-nos em todas as microtarefas e encurta a tarefa; tirar volta ao responsável", () => {
+    const { A, d, p } = obra();
+    const ti = p.tasks.findIndex((x) => !x.exec && x.tec);
+    const t = p.tasks[ti];
+    t.micro = [{ id: 0, n: "Picar", h: 16 }, { id: 1, n: "Remover", h: 16 }];
+    t.dur = 4; t.h = 32;
+    expect(A.microtarefas(d.id, ti, { k: "ajudantes", tecs: ["ajud-1"] })).toBe(true);
+    expect(t.micro!.every((m) => JSON.stringify(m.tecs) === JSON.stringify([t.tec, "ajud-1"]))).toBe(true);
+    expect(t.dur).toBe(2);
+    expect(t.h).toBe(32);
+    A.microtarefas(d.id, ti, { k: "ajudantes", tecs: [] });
+    expect(t.micro!.some((m) => m.tecs)).toBe(false);
+    expect(t.dur).toBe(4);
+  });
+  it("numa lista sem horas, os dias saem das horas da tarefa a dividir pelas pessoas", () => {
+    const { A, d, p } = obra();
+    const ti = p.tasks.findIndex((x) => !x.exec && x.tec);
+    const t = p.tasks[ti];
+    t.micro = [{ id: 0, n: "Picar" }];
+    t.dur = 3; t.h = 24;
+    A.microtarefas(d.id, ti, { k: "ajudantes", tecs: ["a", "b"] });
+    expect(t.dur).toBe(1);
+  });
+});

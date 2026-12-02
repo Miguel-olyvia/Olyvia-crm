@@ -4764,12 +4764,17 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       log(d, `Plano: microtarefas de ${t.nome} · ${texto}`);
       // 30/11 (Rúben: «esta obra vai ser menor do que o total das microtarefas»): juntar, tirar ou mudar as horas de uma microtarefa
       // acerta as horas e os dias desta tarefa (só nesta obra); as seguintes andam com ela. Numa tarefa começada, não acaba antes de hoje.
-      if (mexeNasHoras(m) && t.micro && pesoDe(t.micro) !== peso0 && t.exec?.estado !== "feita") {
+      // 2/12: «ajudantes» numa lista sem horas também muda os dias (pelas horas da tarefa a dividir pelas pessoas)
+      const semHoras = m.k === "ajudantes" && !(t.micro ?? []).some((x) => (x.h ?? 0) > 0);
+      if (mexeNasHoras(m) && t.micro && (pesoDe(t.micro) !== peso0 || semHoras) && t.exec?.estado !== "feita") {
         const ti = p.tasks.indexOf(t);
         const min = p.estado === "em curso" && t.exec ? duracaoMinima(p, ti) : 1;
         // 2/12: mudar só a espera anda os dias da tarefa pela diferença (as horas de trabalho ficam)
         const esp = (L: readonly Micro[]) => L.reduce((x, y) => Math.max(x, y.dias ?? 0), 0);
-        const a = m.k === "espera" ? { h: t.h, dur: Math.max(min, Math.max(1, t.dur - esp(L0)) + esp(t.micro)) } : tarefaPelasMicro(t, t.micro, ritmo, min);
+        const gente = semHoras ? 1 + (m.k === "ajudantes" && t.tec ? m.tecs.filter((x) => x !== t.tec).length : 0) : 1;
+        const a = m.k === "espera" ? { h: t.h, dur: Math.max(min, Math.max(1, t.dur - esp(L0)) + esp(t.micro)) }
+          : semHoras ? { h: t.h, dur: Math.max(min, Math.max(1, Math.ceil(t.h / (8 * gente) - 1e-9)) + esp(t.micro)) }
+            : tarefaPelasMicro(t, t.micro, ritmo, min);
         if (a && (Math.abs(a.h - t.h) > 0.001 || a.dur !== t.dur)) {
           const antes = { h: t.h, dur: t.dur }, sitio = p.tasks.map((x) => ({ dia: x.dia, dur: x.dur }));
           guardarBase(p);

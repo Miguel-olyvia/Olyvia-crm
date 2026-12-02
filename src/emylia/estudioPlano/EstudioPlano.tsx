@@ -34,6 +34,7 @@ import { NovaTarefa } from "../PlanoInterativo";
 import { pelaPermissao, podeNeg } from "../permissoes";
 import { InfoDoNegocio } from "./InfoDoNegocio";
 import { EscolherQuem } from "./EscolherQuem";
+import { AjudantesDaTarefa } from "./AjudantesDaTarefa";
 import { ImpactoNoOrcamento, linhasDoImpacto, textoEur, type LinhaImpacto } from "./ImpactoNoOrcamento";
 import { materiaisDaTarefa, podeTirar } from "../tarefasValidador";
 import { diferencas } from "../ajustesPlano";
@@ -931,6 +932,8 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
           <p className="text-sm font-medium">Quem faz</p>
           {/* 11/11 (Rúben: «as dropdowns devem ser muito mais bonitas, com pesquisa e sugestão de disponibilidade; e equipas») */}
           <EscolherQuem t={t} p={p} ocup={ocup} outras={outras} dias={dias} desligado={!podeAgir || acabada} escolher={(tec) => mudar(ti, () => A.trocarTec(d.id, ti, tec))} />
+          {/* 2/12 (Rúben: «caso tenha técnicos dentro do técnico, a checkbox bonita para selecionar um ou vários»): os técnicos dele */}
+          <AjudantesDaTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && !acabada} ocupado={(tec) => motivoOcupado(tec, t, p, ocup, outras)} />
         </div>
         {/* 27/11 (Rúben: «melhora a UX de gestão da obra»): as ligações vêm depois do quando e do quem (o que se mexe mais vem primeiro) */}
         {ligacoes}
