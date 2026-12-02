@@ -109,9 +109,18 @@ async function lerAtributos(sb: SupabaseClient, org: string): Promise<unknown> {
 /** 17/11 (20270121000001): a leitura LEVE do Catálogo. cat_ler_catalogo_servicos devolve o mesmo JSON, mas `produtos`, `precosProduto` e `fornecedores` só trazem os
  *  produtos dos consumos dos serviços (145 na Mudelar, em vez de 29 785: 32 MB, 4 a 15 s). Sem a função na base (PGRST202, 42883) lê-se cat_ler_catalogo, como antes;
  *  qualquer outro erro (permissão, tempo) sobe tal como veio, sem voltar à leitura pesada. */
+/** 2/12 (o Rúben viu o ecrã inteiro com «canceling statement due to statement timeout»): um tempo esgotado na base (57014) repete-se uma
+ *  vez, depois de uma pausa, antes de o erro subir (a leitura leve anda nos 2 a 4 s e só passa do limite com a base carregada). */
+const tempoEsgotado = (r: Resposta) => r?.error?.code === "57014" || /statement timeout/i.test(r?.error?.message ?? "");
+async function comNovaTentativa(fn: () => Promise<Resposta>): Promise<Resposta> {
+  const r = await fn();
+  if (!tempoEsgotado(r)) return r;
+  await new Promise((ok) => setTimeout(ok, 1200));
+  return fn();
+}
 async function lerLinhas(sb: SupabaseClient, org: string, leve: boolean): Promise<Resposta> {
   if (leve) {
-    const r = (await sb.rpc("cat_ler_catalogo_servicos" as never, { p_org: org } as never)) as Resposta;
+    const r = await comNovaTentativa(async () => (await sb.rpc("cat_ler_catalogo_servicos" as never, { p_org: org } as never)) as Resposta);
     if (!funcaoNomeadaEmFalta(r?.error, "cat_ler_catalogo_servicos")) return r;
   }
   return (await sb.rpc("cat_ler_catalogo" as never, { p_org: org } as never)) as Resposta;
@@ -121,7 +130,7 @@ async function lerLinhas(sb: SupabaseClient, org: string, leve: boolean): Promis
  *  só se a função nomeada não existe na base volta a cat_ler_produtos_tabelas. Qualquer outro erro sobe tal como veio (o chamador deixa o Catálogo sem tabelas). */
 async function lerTabelas(sb: SupabaseClient, org: string, leve: boolean): Promise<Resposta> {
   if (leve) {
-    const r = (await sb.rpc("cat_ler_produtos_tabelas_servicos" as never, { p_org: org } as never)) as Resposta;
+    const r = await comNovaTentativa(async () => (await sb.rpc("cat_ler_produtos_tabelas_servicos" as never, { p_org: org } as never)) as Resposta);
     if (!funcaoNomeadaEmFalta(r?.error, "cat_ler_produtos_tabelas_servicos")) return r;
   }
   return (await sb.rpc("cat_ler_produtos_tabelas" as never, { p_org: org } as never)) as Resposta;

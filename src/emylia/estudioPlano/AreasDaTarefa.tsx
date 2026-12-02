@@ -4,7 +4,7 @@
 // desaparecem e cada uma das áreas fica com as microtarefas, com dropdown para esconder e mostrar»; «melhora a UI, está tudo cinza»).
 // No painel da tarefa: as áreas da casa onde ela se faz (tocar junta ou tira) e, em cada uma, os dias no plano, as horas (sem elas,
 // repartem-se pelo chão), a medida, a nota e as microtarefas dela. Só nesta obra.
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown, Home, ListChecks, Minus, Plus, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { nfmt, type AreaTarefa, type Negocio } from "../motor";
@@ -23,6 +23,11 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
   const [aEditar, setAEditar] = useState<{ nome: string; campo: "h" | "m2" | "nota"; v: string } | null>(null);
   const [abertas, setAbertas] = useState<ReadonlySet<string>>(new Set());
   const [comNota, setComNota] = useState<ReadonlySet<string>>(new Set());
+  // as áreas escolhidas antes de as microtarefas irem para dentro delas: repartem-se ao abrir (uma vez)
+  const porDividir = mexe && !!t?.areas?.length && (t.micro?.length ?? 0) > 0 && !t.micro!.some((m) => m.area);
+  useEffect(() => {
+    if (porDividir && t?.areas) ctx.run(() => { ctx.A.areasDaTarefa(d.id, ti, t.areas!); });
+  }, [porDividir, ti]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!p || !t) return null;
   const L = t.areas ?? [];
   // só nas tarefas da fase 1 ou nas que já têm áreas; e só numa casa com mais de uma área (com uma, é essa)

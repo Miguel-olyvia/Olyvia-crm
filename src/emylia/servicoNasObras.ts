@@ -90,11 +90,33 @@ export function aplicarNaObra(o: ObraComServico, escolha: EscolhaObras, nomeServ
 interface LinhaObra { negocio_id: string; codigo?: string | null; emylia: unknown }
 
 /** As obras por acabar da organização com o serviço (obra_ler_negocios). null: não deu para ler. */
-export async function obrasComServico(sb: Pick<SupabaseClient, "rpc">, org: string, sid: string): Promise<ObraComServico[] | null> {
+// 2/12 (verificação da lentidão: «obra_ler_negocios, 2,6 MB, lido cada vez que se abre uma ficha de serviço»): para mostrar o aviso, as obras
+// lêem-se uma vez e guardam-se 2 minutos por organização (passar de serviço em serviço não volta a ler). Para gravar, lêem-se sempre de novo
+// (`frescas`), e gravar limpa a memória.
+const MEMORIA_MS = 120_000;
+const memoria = new Map<string, { quando: number; p: Promise<LinhaObra[] | null> }>();
+export const esquecerObrasLidas = () => memoria.clear();
+async function linhasObras(sb: Pick<SupabaseClient, "rpc">, org: string, frescas: boolean): Promise<LinhaObra[] | null> {
+  const m = memoria.get(org);
+  if (!frescas && m && Date.now() - m.quando < MEMORIA_MS) return m.p;
+  const p = (async () => {
+    const { data, error } = (await sb.rpc("obra_ler_negocios" as never, { p_org: org } as never)) as { data: unknown; error: unknown };
+    return error || !Array.isArray(data) ? null : (data as LinhaObra[]);
+  })();
+  memoria.set(org, { quando: Date.now(), p });
+  const r = await p;
+  if (r === null) memoria.delete(org); // um erro não fica guardado
+  return r;
+}
+
+export async function obrasComServico(sb: Pick<SupabaseClient, "rpc">, org: string, sid: string, opcoes: { frescas?: boolean } = {}): Promise<ObraComServico[] | null> {
   const { obraDaBase } = await import("./real/obraReal");
-  const { data, error } = (await sb.rpc("obra_ler_negocios" as never, { p_org: org } as never)) as { data: unknown; error: unknown };
-  if (error || !Array.isArray(data)) return null;
-  return (data as LinhaObra[]).flatMap((l) => {
+  const data = await linhasObras(sb, org, !!opcoes.frescas);
+  if (!data) return null;
+  // só se lê (obraDaBase) a obra que tem o serviço nalguma tarefa (o texto da obra diz o id do serviço)
+  const marca = JSON.stringify(sid);
+  return data.flatMap((l) => {
+    if (!JSON.stringify(l.emylia ?? "").includes(marca.slice(1, -1))) return [];
     const obra = obraDaBase(l.emylia);
     const tarefas = tarefasComServico(obra.plano, sid);
     return tarefas.length ? [{ negocioId: l.negocio_id, codigo: l.codigo || "Obra", obra, tarefas }] : [];
@@ -119,6 +141,7 @@ async function equipasNaBase(sb: SupabaseClient, ids: string[]): Promise<Map<str
  *  Devolve os erros (por obra). */
 export async function gravarObrasDoServico(sb: SupabaseClient, org: string, obras: ObraComServico[]): Promise<string[]> {
   if (!obras.length) return [];
+  esquecerObrasLidas();
   const { gravarObra } = await import("./real/negocioBase");
   const { paraObra } = await import("./real/obraReal");
   const eq = await equipasNaBase(sb, obras.map((o) => o.negocioId));

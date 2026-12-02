@@ -87,7 +87,7 @@ export function MicrotarefasServico({ sid, nome, oficio, fase, pode, S, obras, r
       if (escolha === "atualizar") {
         // relidas depois de gravar o serviço: a lista nova já está em memória
         const b = await base();
-        const frescas = b ? await obrasComServico(b.sb, b.org, sid) : null;
+        const frescas = b ? await obrasComServico(b.sb, b.org, sid, { frescas: true }) : null;
         mudadas = (frescas ?? lidas).filter((o) => aplicarNaObra(o, "atualizar", nome, S ?? null) > 0);
       }
       const b = mudadas.length ? await base() : null;
@@ -109,7 +109,7 @@ export function MicrotarefasServico({ sid, nome, oficio, fase, pode, S, obras, r
     setAGravar(true); setMsg(null);
     // as obras lêem-se agora (não as do início da página): alguém pode ter mexido entretanto
     let lidas: ObraComServico[] | null = null;
-    try { const b = await base(); lidas = b ? await obrasComServico(b.sb, b.org, sid) : []; } catch { lidas = null; }
+    try { const b = await base(); lidas = b ? await obrasComServico(b.sb, b.org, sid, { frescas: true }) : []; } catch { lidas = null; }
     setAGravar(false);
     if (lidas === null) { setMsg({ t: "Não deu para ler as obras com este serviço. Nada foi gravado; tente outra vez.", mau: true }); return; }
     if (lidas.length) { setPergunta(lidas); return; }

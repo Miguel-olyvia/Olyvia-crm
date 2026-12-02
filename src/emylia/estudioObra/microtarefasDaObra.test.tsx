@@ -222,3 +222,16 @@ describe("as microtarefas pelas divisões e ao mesmo tempo (2/12)", () => {
     expect(t.dur).toBe(2);
   });
 });
+
+describe("as áreas escolhidas antes de repartir (2/12)", () => {
+  it("gravar as mesmas áreas reparte as microtarefas que ainda não estão nelas", () => {
+    const { A, d, p } = obra();
+    const ti = p.tasks.findIndex((x) => !x.exec && x.tec);
+    const t = p.tasks[ti];
+    t.micro = [{ id: 0, n: "Picar", h: 4 }];
+    t.h = 4; t.areas = [{ nome: "Cozinha" }, { nome: "Sala" }];
+    expect(A.areasDaTarefa(d.id, ti, t.areas)).toBe(true);
+    expect(t.micro!.map((m) => m.area)).toEqual(["Cozinha", "Sala"]);
+    expect(A.areasDaTarefa(d.id, ti, t.areas!)).toBe(false);
+  });
+});

@@ -4771,7 +4771,9 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       // as chaves das áreas novas (a primeira de sempre fica com 0: guarda os ids das microtarefas e as marcas do técnico)
       const usadas = new Set(L.map((a) => a.k).filter((x): x is number => x != null));
       for (const a of L) if (a.k == null) { let k = 0; while (usadas.has(k)) k++; a.k = k; usadas.add(k); }
-      if (JSON.stringify(L) === JSON.stringify(t.areas ?? [])) return false;
+      // as áreas escolhidas antes de as microtarefas se repartirem (2/12 de manhã) repartem-se agora
+      const porDividir = L.length > 0 && !(t.micro ?? []).some((m) => m.area) && listaMicro(t, S, p).length > 0;
+      if (JSON.stringify(L) === JSON.stringify(t.areas ?? []) && !porDividir) return false;
       const antes = (t.areas ?? []).map((a) => a.nome);
       // a área que se arrasta no Gantt leva as microtarefas dela (o dia de cada uma anda o mesmo)
       const medidas = medidasDasAreas(d), velhas = diasDasAreas(t, medidas);
