@@ -5,7 +5,7 @@
 // passar do fim estica a tarefa-mãe) e, a pedido, uma por microtarefa (a barra arrasta-se para o dia em que acontece). Duplo clique numa
 // barra repõe-na (volta a seguir as horas). Teclado: setas mexem um dia; Shift + setas mudam os dias.
 import { Fragment, useRef, useState, type KeyboardEvent, type PointerEvent as RPE, type ReactNode } from "react";
-import { ChevronDown, CornerDownRight, Home, ListChecks, Plus } from "lucide-react";
+import { ChevronDown, CornerDownRight, GripVertical, Home, ListChecks, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TECS, nfmt, type AreaTarefa, type Plano } from "../motor";
 import { COR_FASE } from "../fasesObra";
@@ -15,10 +15,11 @@ import { diasDasAreas, type MedidasDaArea } from "../casa/areasDaTarefa";
 const SUB = 36, ALTO = 22;
 const diasTxt = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
 
-export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo, medidas, podeDetalhar, podeEsticarMae, areas, esticarMae, diaMicro, abrir, comMicro, trocarMicro }: {
+export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo, medidas, podeDetalhar, podeEsticarMae, areas, esticarMae, diaMicro, ordemAreas, moverMicro, abrir, comMicro, trocarMicro }: {
   p: Plano; ti: number; col: number; nDias: number; rotulo: string; largura?: { width: number }; fundo: () => ReactNode; medidas: readonly MedidasDaArea[];
   podeDetalhar: boolean; podeEsticarMae: boolean; areas: (ti: number, L: AreaTarefa[]) => void; esticarMae: (ti: number, dur: number) => void;
   diaMicro: (ti: number, id: number, dia: number | null) => void; abrir: (ti: number) => void; comMicro: boolean; trocarMicro: () => void;
+  /** 2/12 (Rúben: «drag and drop»): a ordem das divisões e das microtarefas */ ordemAreas?: (ti: number, L: AreaTarefa[]) => void; moverMicro?: (ti: number, id: number, para: number) => void;
 }) {
   const t = p.tasks[ti], D = Math.max(1, Math.round(t.dur || 1)), cor = COR_FASE[t.fase ?? 1];
   const A = diasDasAreas(t, medidas);
@@ -31,6 +32,68 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
   const soltas = comArea ? L.filter((m) => !m.area) : L;
   const arRef = useRef<typeof ar>(null);
   const largouEm = useRef(0);
+
+  // 2/12 (Rúben: «drag and drop»): arrastar as divisões (e as microtarefas dentro de cada uma) para cima e para baixo muda a ordem.
+  // grupo: "areas", ou "m:" + a divisão das microtarefas ("m:" sozinho: as que não são de nenhuma)
+  const caixa = useRef<HTMLDivElement>(null);
+  const [ord, setOrd] = useState<{ grupo: string; de: number; dy: number; alvo: number } | null>(null);
+  const ordRef = useRef<{ grupo: string; de: number; y0: number; meios: number[] } | null>(null);
+  const daOrdem = (grupo: string) => (grupo === "areas" ? (t.areas ?? []).length : L.filter((m) => (m.area ?? "") === grupo.slice(2)).length);
+  const podeOrdem = (grupo: string) => podeDetalhar && daOrdem(grupo) > 1 && (grupo === "areas" ? !!ordemAreas : !!moverMicro);
+  const aplicarOrdem = (grupo: string, de: number, para: number) => {
+    if (de === para) return;
+    if (grupo === "areas") {
+      const N = [...(t.areas ?? [])], [x] = N.splice(de, 1);
+      N.splice(para, 0, x);
+      ordemAreas?.(ti, N);
+      return;
+    }
+    const lista = L.filter((m) => (m.area ?? "") === grupo.slice(2)), alvo = lista[para];
+    if (lista[de] && alvo) moverMicro?.(ti, lista[de].id, L.findIndex((m) => m.id === alvo.id));
+  };
+  const pegarOrdem = (e: RPE, grupo: string, i: number) => {
+    e.stopPropagation(); e.preventDefault();
+    try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* sem captura */ }
+    const linhas = [...(caixa.current?.querySelectorAll<HTMLElement>("[data-ord]") ?? [])].filter((x) => x.dataset.ord === grupo);
+    ordRef.current = { grupo, de: i, y0: e.clientY, meios: linhas.map((x) => { const b = x.getBoundingClientRect(); return b.top + b.height / 2; }) };
+    setOrd({ grupo, de: i, dy: 0, alvo: i });
+  };
+  const alvoDe = (o: NonNullable<typeof ordRef.current>, y: number) => {
+    const aqui = (o.meios[o.de] ?? o.y0) + (y - o.y0);
+    let k = o.de, melhor = Infinity;
+    o.meios.forEach((m, j) => { const d = Math.abs(m - aqui); if (d < melhor) { melhor = d; k = j; } });
+    return k;
+  };
+  const arrastarOrdem = (e: RPE) => {
+    const o = ordRef.current;
+    if (!o) return;
+    e.stopPropagation();
+    setOrd({ grupo: o.grupo, de: o.de, dy: e.clientY - o.y0, alvo: alvoDe(o, e.clientY) });
+  };
+  const largarOrdem = (e: RPE) => {
+    const o = ordRef.current;
+    ordRef.current = null; setOrd(null);
+    if (!o) return;
+    e.stopPropagation();
+    aplicarOrdem(o.grupo, o.de, alvoDe(o, e.clientY));
+  };
+  const teclaOrdem = (e: KeyboardEvent, grupo: string, i: number) => {
+    const s = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0;
+    if (!s) return;
+    e.preventDefault();
+    const para = i + s;
+    if (para >= 0 && para < daOrdem(grupo)) aplicarOrdem(grupo, i, para);
+  };
+  const pegador = (grupo: string, i: number, nome: string) => podeOrdem(grupo) ? (
+    <button type="button" aria-label={`Mudar a ordem de ${nome}: lugar ${i + 1} de ${daOrdem(grupo)}. Setas para cima e para baixo para mudar.`}
+      title="Arraste para mudar a ordem"
+      onPointerDown={(e) => pegarOrdem(e, grupo, i)} onPointerMove={arrastarOrdem} onPointerUp={largarOrdem} onPointerCancel={() => { ordRef.current = null; setOrd(null); }}
+      onKeyDown={(e) => teclaOrdem(e, grupo, i)}
+      className={cn("-ml-1 grid h-8 w-6 shrink-0 touch-none place-items-center rounded text-muted-foreground/60 hover:bg-muted hover:text-foreground focus-visible:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        ord?.grupo === grupo && ord.de === i ? "cursor-grabbing" : "cursor-grab")}>
+      <GripVertical className="h-4 w-4" aria-hidden="true" />
+    </button>
+  ) : undefined;
 
   const gravarArea = (i: number, de: number, dias: number) => {
     let dd = Math.max(1, dias);
@@ -90,17 +153,22 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
   };
   const desvio = (k: string, tipo: "mover" | "durar") => (ar && ar.k === k && ar.tipo === tipo ? Math.round(ar.dx / COL) : 0);
 
-  const nome = (conteudo: ReactNode, titulo?: string) => (
+  const nome = (conteudo: ReactNode, titulo?: string, pega?: ReactNode) => (
     <div className={cn("sticky left-0 z-10 flex shrink-0 items-center gap-1.5 bg-card pl-7 pr-3 text-left sm:pl-12 sm:pr-4", rotulo)} style={largura} title={titulo}>
-      <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />{conteudo}
+      {pega ?? <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />}{conteudo}
     </div>
   );
-  const linha = (key: string, esquerda: ReactNode, barra: ReactNode, titulo?: string) => (
-    <div key={key} className="flex border-b border-dashed border-border/70 bg-muted/[0.18]">
-      {nome(esquerda, titulo)}
-      <div className="relative" style={{ width: nDias * COL, height: SUB }}>{fundo()}{barra}</div>
-    </div>
-  );
+  const linha = (key: string, esquerda: ReactNode, barra: ReactNode, titulo?: string, o?: { grupo: string; i: number; nome: string }) => {
+    const aqui = !!o && ord?.grupo === o.grupo && ord.de === o.i, alvo = !!o && !aqui && ord?.grupo === o.grupo && ord.alvo === o.i;
+    return (
+      <div key={key} data-ord={o?.grupo} className={cn("flex border-b border-dashed border-border/70 bg-muted/[0.18]", aqui && "relative z-30 bg-card shadow-lg ring-2 ring-primary/40",
+        alvo && (ord!.alvo > ord!.de ? "shadow-[inset_0_-3px_0_hsl(var(--primary))]" : "shadow-[inset_0_3px_0_hsl(var(--primary))]"))}
+        style={aqui ? { transform: `translateY(${ord!.dy}px)` } : undefined}>
+        {nome(esquerda, titulo, o ? pegador(o.grupo, o.i, o.nome) : undefined)}
+        <div className="relative" style={{ width: nDias * COL, height: SUB }}>{fundo()}{barra}</div>
+      </div>
+    );
+  };
   // o contorno da tarefa-mãe nas linhas de baixo (para se ver o tempo dela)
   const mae = <div aria-hidden="true" className="absolute inset-y-1 rounded-md border border-dashed" style={{ left: t.dia * COL + 1, width: D * COL - 2, borderColor: cor, background: `color-mix(in srgb, ${cor} 6%, transparent)` }} />;
 
@@ -128,11 +196,11 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
           {len * COL > 60 ? m.n : ""}
         </button>
       </>
-    ), txt);
+    ), txt, { grupo: `m:${m.area ?? ""}`, i: j, nome: m.n });
   };
 
   return (
-    <div role="group" aria-label={`Divisões e microtarefas de ${t.nomeObra ?? t.nome}`} onPointerMove={mexer} onPointerUp={largar} onPointerCancel={() => { arRef.current = null; setAr(null); }}>
+    <div ref={caixa} role="group" aria-label={`Divisões e microtarefas de ${t.nomeObra ?? t.nome}`} onPointerMove={mexer} onPointerUp={largar} onPointerCancel={() => { arRef.current = null; setAr(null); }}>
       {A.length ? A.map((a, i) => {
         const k = `a:${i}`, dm = desvio(k, "mover"), dd = desvio(k, "durar");
         const de = Math.max(0, a.de + dm), dias = Math.max(1, a.dias + dd), md = medidas.find((m) => m.nome === a.nome);
@@ -168,7 +236,7 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
             </button>
             {(dm !== 0 || dd !== 0) && <span aria-hidden="true" className="pointer-events-none absolute z-[3] whitespace-nowrap rounded bg-foreground px-1.5 py-0.5 text-[11px] font-medium text-background" style={{ left: (t.dia + de + dias) * COL + 4, top: (SUB - 20) / 2 }}>{diasTxt(dias)}{de + dias > D ? (podeEsticarMae ? " · a tarefa estica" : " · até ao fim da tarefa") : ""}</span>}
           </>
-        ), txt)}{abertas && minhas.map((m, j) => linhaMicro(m, j, minhas, true))}</Fragment>;
+        ), txt, { grupo: "areas", i, nome: a.nome })}{abertas && !(ord?.grupo === "areas") && minhas.map((m, j) => linhaMicro(m, j, minhas, true))}</Fragment>;
       }) : linha("sem", (
         <button type="button" onClick={() => abrir(ti)} className="flex min-h-8 items-center gap-1 text-[13px] font-medium text-primary hover:underline">
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />Escolher as divisões

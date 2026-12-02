@@ -4751,7 +4751,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
     /** 30/11 (Ricardo: «não consigo mudar o nome das tarefas»): o nome da tarefa só nesta obra; vazio (ou igual ao do serviço) volta ao
      *  nome do serviço do Catálogo. O serviço e o orçamento não mudam. */
     /** 2/12 (Rúben, 1050): as divisões da casa de uma tarefa (a lista inteira, já mudada), com as horas e a medida de cada uma. */
-    areasDaTarefa(id: number, ti: number, areas: AreaTarefa[]): boolean {
+    areasDaTarefa(id: number, ti: number, areas: AreaTarefa[], opc?: { /** 2/12: a ordem mudou (arrastar): as áreas e as microtarefas delas voltam a seguir-se pela ordem nova */ ordem?: boolean }): boolean {
       if (!exigePerm("obra.planear")) return false;
       const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
       if (!p || !t || p.estado === "concluída") return false;
@@ -4766,7 +4766,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
         const de = num(a.de, 365), dias = num(a.dias, 365);
         const k = (t.areas ?? []).find((x) => x.nome.toLowerCase() === nome.toLowerCase())?.k ?? (typeof a.k === "number" ? a.k : undefined);
         L.push({ nome, ...(k != null ? { k } : {}), ...(h != null ? { h } : {}), ...(m2 != null ? { m2 } : {}), ...(nota ? { nota } : {}),
-          ...(de != null ? { de: Math.round(de) } : {}), ...(dias != null && dias >= 1 ? { dias: Math.round(dias) } : {}) });
+          ...(de != null && !opc?.ordem ? { de: Math.round(de) } : {}), ...(dias != null && dias >= 1 ? { dias: Math.round(dias) } : {}) });
       }
       // as chaves das áreas novas (a primeira de sempre fica com 0: guarda os ids das microtarefas e as marcas do técnico)
       const usadas = new Set(L.map((a) => a.k).filter((x): x is number => x != null));
@@ -4779,7 +4779,8 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       const medidas = medidasDasAreas(d), velhas = diasDasAreas(t, medidas);
       if (L.length) t.areas = L; else delete t.areas;
       // 2/12 (Rúben: «caso estejam selecionadas divisões, cada uma das áreas fica com as microtarefas»): a lista reparte-se pelas áreas
-      const atual = listaMicro(t, S, p);
+      // com a ordem nova, os dias postos à mão nas microtarefas das áreas saem (seguem-se pela ordem)
+      const atual = listaMicro(t, S, p).map((m) => { if (!opc?.ordem || !m.area || m.dia == null) return m; const { dia: _d, ...r } = m; return r; });
       if (L.length && (atual.length || t.microBase?.length)) {
         const base = t.microBase ?? atual.filter((m) => !m.area);
         t.microBase = base;
