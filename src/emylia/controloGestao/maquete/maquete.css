@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 638967c2da36 — não editar à mão. */
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 8b083c39e59c — não editar à mão. */
 
 /* Olyvia · Controlo de Gestão — pele igual à app (src/index.css + inventario.css do ramo feature/rh-pessoas).
    Todas as cores são tokens; o modo escuro redefine os mesmos tokens. */
@@ -1214,6 +1214,32 @@
 .cg-root .an-cov{border:1px dashed hsl(var(--border));border-radius:1em;padding:1.2em 1.4em;font-size:1.1em;line-height:1.55;background:repeating-linear-gradient(135deg,transparent 0 7px,hsl(var(--hatch)/.06) 7px 14px)}
 .cg-root .sl.cover .an-logo{width:62%;margin:auto;display:block}
 @media (max-width:760px) and (orientation:portrait){.cg-root .an-sg{grid-template-columns:minmax(0,1fr)}}
+.cg-root .an-flx{display:flex;align-items:stretch;gap:.5em;flex-wrap:wrap}
+.cg-root .an-flx .st{flex:1 1 0;min-width:9em;border:1px solid hsl(var(--border));border-radius:.9em;padding:.8em .9em;background:hsl(var(--muted)/.6);display:flex;flex-direction:column;gap:.3em}
+.cg-root .an-flx .st:last-of-type{background:var(--grad);color:hsl(var(--on-grad));border-color:transparent}
+.cg-root .an-flx .st b{font-size:1.05em;line-height:1.25}
+.cg-root .an-flx .st span:not(.nb){font-size:.88em;line-height:1.4;opacity:.85}
+.cg-root .an-flx .nb{font-size:.75em;font-weight:700;color:hsl(var(--primary))}
+.cg-root .an-flx .st:last-of-type .nb{color:hsl(var(--on-grad))}
+.cg-root .an-flx .ar{align-self:center;color:hsl(var(--accent));font-size:1.4em;font-weight:700}
+.cg-root .an-fml .ex{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:1.35em;font-weight:650;color:hsl(var(--primary));background:hsl(var(--muted));border:1px solid hsl(var(--border));border-radius:.8em;padding:.7em 1em}
+.cg-root .an-fml dl{display:grid;grid-template-columns:auto 1fr;gap:.35em 1em;margin-top:.8em;font-size:.95em}
+.cg-root .an-fml dt{font-weight:700;color:hsl(var(--primary))}
+.cg-root .an-fml dd{margin:0;line-height:1.45}
+.cg-root .an-ag{list-style:none;padding:0;margin:0;columns:2;column-gap:2.5em}
+.cg-root .an-ag li{display:flex;gap:.8em;align-items:baseline;break-inside:avoid;padding:.45em 0;border-bottom:1px solid hsl(var(--border));font-size:1.1em}
+.cg-root .an-ag .nb{font-weight:800;color:hsl(var(--primary));font-variant-numeric:tabular-nums}
+@media (max-width:760px) and (orientation:portrait){.cg-root .an-ag{columns:1}.cg-root .an-flx{flex-direction:column}.cg-root .an-flx .ar{transform:rotate(90deg)}}
+.cg-root .an-brf{border:1px solid hsl(var(--border));border-radius:12px;padding:10px 12px;margin-bottom:12px;background:linear-gradient(180deg,hsl(var(--primary)/.07),transparent)}
+.cg-root .an-brf .hd{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:650;color:hsl(var(--primary));margin-bottom:4px}
+.cg-root .an-brf h4{font-size:14px;margin:0 0 6px}
+.cg-root .an-brf ul{list-style:none;padding:0;margin:0 0 8px;display:flex;flex-direction:column;gap:4px}
+.cg-root .an-brf li{font-size:12.5px;display:flex;gap:6px;align-items:flex-start}
+.cg-root .an-brf li .b{flex:none}
+.cg-root .an-brf .acts{display:flex;gap:6px;flex-wrap:wrap}
+.cg-root .an-btn{position:relative}
+.cg-root .an-btn .an-dot{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:hsl(var(--destructive));color:#fff;font-size:10.5px;font-weight:700;line-height:17px;text-align:center;box-shadow:0 0 0 2px hsl(var(--background))}
+.cg-root .an-btn .an-dot[hidden]{display:none}
 .cg-root #anPrint{display:none}
 @media print{
   @page{size:297mm 167mm;margin:0}

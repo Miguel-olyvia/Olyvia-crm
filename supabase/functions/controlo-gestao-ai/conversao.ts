@@ -7,12 +7,12 @@
 import { z } from "npm:zod";
 
 export const LIMITES = {
-  mensagens: 40,
+  mensagens: 60,
   ferramentas: 20,
-  sistema: 12000,
+  sistema: 24000,
   textoUtilizador: 4000,
   textoAssistente: 16000,
-  resultado: 12000,
+  resultado: 30000,
   idChamada: 24000, // o id leva a thought_signature do Gemini (ver idComAssinatura)
   descricaoFerramenta: 2000,
   esquemaFerramenta: 20000,
@@ -51,7 +51,7 @@ const ferramenta = z.object({
 
 export const esquemaPedido = z.object({
   org: z.string().uuid(),
-  tier: z.enum(["quick", "default"]).optional(),
+  tier: z.enum(["quick", "default", "analise"]).optional(),
   sistema: z.string().max(LIMITES.sistema).optional(),
   messages: z.array(mensagem).min(1).max(LIMITES.mensagens),
   tools: z.array(ferramenta).max(LIMITES.ferramentas),
@@ -301,7 +301,8 @@ export function corpoGemini(pedido: Pedido, instrucaoSistema: string, opcoes: { 
   const corpo: Record<string, unknown> = {
     contents: mensagensParaGemini(pedido.messages, opcoes),
     systemInstruction: { parts: [{ text: instrucaoSistema }] },
-    generationConfig: { temperature: 0.2, maxOutputTokens: 8192 },
+    // análise e apresentações: respostas longas e esboços de até 20 diapositivos numa só chamada de ferramenta
+    generationConfig: { temperature: 0.2, maxOutputTokens: pedido.tier === "analise" ? 16384 : 8192 },
   };
   const tools = ferramentasParaGemini(pedido.tools);
   if (tools) {
