@@ -373,7 +373,11 @@ export type MudancaMicro =
   | { k: "apos"; id: number; apos: number[] }
   // 2/12 (Rúben: «caso tenha técnicos dentro do técnico, selecionar um ou vários dos seus técnicos para esta função, o que diminui o tempo
   // da tarefa»): os técnicos do responsável que o ajudam na tarefa toda (todas as microtarefas); [] volta a ser só o responsável
-  | { k: "ajudantes"; tecs: string[] };
+  | { k: "ajudantes"; tecs: string[] }
+  // 2/12 (Rúben: «temos de ser super flexíveis»): a microtarefa passa para outra divisão da tarefa (null: para nenhuma, as «outras»)
+  | { k: "area"; id: number; area: string | null }
+  // 2/12: quem faz uma divisão inteira (todas as microtarefas dela); [] volta ao técnico da tarefa
+  | { k: "quemArea"; area: string; tecs: string[] };
 
 const limpo = (s: string) => s.replace(/\s+/g, " ").trim().slice(0, 200);
 
@@ -470,6 +474,32 @@ export function mudarMicro(t: Tarefa, m: MudancaMicro, S?: Estado | null, p?: Pl
     if (!(t.microTiradas ?? []).includes(k)) t.microTiradas = [...(t.microTiradas ?? []), k];
     L.splice(i, 1);
   }
+  else if (i >= 0 && m.k === "area") {
+    const para = m.area == null ? null : (t.areas ?? []).find((a) => a.nome === m.area) ?? null;
+    if ((m.area == null || para) && (L[i].area ?? null) !== (para?.nome ?? null) && !(t.exec?.passos ?? []).includes(L[i].id)) {
+      // um id novo no lugar da divisão (os ids das divisões são a chave × ID_AREA + o da base)
+      const k = para ? para.k ?? (t.areas ?? []).indexOf(para) : 0;
+      const novo = Math.max(0, ...L.map((x) => x.id % ID_AREA), ...(t.exec?.passos ?? []).map((x) => x % ID_AREA)) + 1 + (para ? ID_AREA * k : 0);
+      const { area: _a, dia: _d, apos: _p, ...resto } = L[i];
+      const velho = L[i].id;
+      L[i] = { ...resto, id: novo, ...(para ? { area: para.nome } : {}) };
+      for (const x of L) if (x.apos?.includes(velho)) { x.apos = x.apos.filter((y) => y !== velho); if (!x.apos.length) delete x.apos; }
+      texto = para ? `«${L[i].n}» passou para ${para.nome}` : `«${L[i].n}» já não é de nenhuma divisão`;
+    }
+  } else if (m.k === "quemArea") {
+    const tecs = [...new Set(m.tecs.filter((x) => typeof x === "string" && x))].slice(0, 12);
+    let n = 0;
+    for (let j = 0; j < L.length; j++) {
+      if (L[j].area !== m.area) continue;
+      const { tecs: _t, ...resto } = L[j];
+      const novo = tecs.length && !(tecs.length === 1 && tecs[0] === t.tec) ? { ...resto, tecs } : resto;
+      if (JSON.stringify(novo) !== JSON.stringify(L[j])) { L[j] = novo; n++; }
+    }
+    if (n) {
+      const nomes = tecs.map((x) => (TECNICOS.find((y) => y.id === x)?.n ?? x).split(" ")[0]);
+      texto = tecs.length ? `${m.area} com ${nomes.join(" e ")} (${n} ${n === 1 ? "microtarefa" : "microtarefas"})` : `${m.area} volta ao técnico da tarefa`;
+    }
+  }
   if (!texto) { if (antes === undefined) delete t.micro; return null; }
   t.micro = L;
   return texto;
@@ -538,7 +568,7 @@ export function listaComEspera(L: readonly Micro[], n: number): Micro[] {
 
 /* ------------------------------------------------------------------ 30/11: a tarefa segue as microtarefas desta obra */
 /** As mudanças que mexem nas horas da lista (e, por isso, nas horas e nos dias da tarefa). */
-export const mexeNasHoras = (m: MudancaMicro): boolean => m.k === "horas" || m.k === "espera" || m.k === "tirar" || m.k === "tecs" || m.k === "ajudantes" || m.k === "apos" || (m.k === "juntar" && ((m.h ?? 0) > 0 || (m.dias ?? 0) > 0));
+export const mexeNasHoras = (m: MudancaMicro): boolean => m.k === "horas" || m.k === "espera" || m.k === "tirar" || m.k === "tecs" || m.k === "ajudantes" || m.k === "quemArea" || m.k === "apos" || (m.k === "juntar" && ((m.h ?? 0) > 0 || (m.dias ?? 0) > 0));
 /** 2/12: os técnicos que ajudam o responsável na tarefa toda (estão em todas as microtarefas), e os que só estão nalgumas. */
 export function ajudantesDaLista(L: readonly Micro[], dono: string | null): { todos: string[]; alguns: string[] } {
   if (!L.length) return { todos: [], alguns: [] };
@@ -604,7 +634,7 @@ export function procurarNaLista(B: readonly MicroDaLista[], q: string, ja: reado
  *  · o dia escolhido à mão (`dia`) manda nessa microtarefa e não mexe nas outras.
  * Tudo limitado ao último dia da tarefa.
  */
-export function diasDasMicro(t: Pick<Tarefa, "dur"> & { tec?: string | null }, L: readonly Micro[]): Map<number, number> {
+export function diasDasMicro(t: Pick<Tarefa, "dur"> & { tec?: string | null; areas?: Tarefa["areas"] }, L: readonly Micro[]): Map<number, number> {
   const D = Math.max(1, Math.round(t.dur || 1));
   const ultimo = D - 1, res = new Map<number, number>();
   if (!L.length) return res;
@@ -629,11 +659,25 @@ export function diasDasMicro(t: Pick<Tarefa, "dur"> & { tec?: string | null }, L
     if (m.dias) empurra = Math.max(empurra, m.dias);
     else { cursor = ag.get(m.id)?.fim ?? cursor + hDe(m); k++; }
   }
+  // 2/12 (1050: a Cozinha dizia «15 a 20 jan» e as microtarefas dela «8, 11 e 12 jan»): uma divisão com os dias marcados (à mão, ou
+  // ao juntar serviços) leva as microtarefas dela para dentro desses dias, pela ordem e pelas horas (as de dia escolhido à mão ficam)
+  for (const a of t.areas ?? []) {
+    if (a.de == null) continue;
+    const de = Math.max(0, Math.min(ultimo, Math.round(a.de))), n = Math.max(1, Math.min(D - de, Math.round(a.dias ?? D - de)));
+    const ms = L.filter((m) => m.area === a.nome && m.dia == null);
+    const tot = ms.reduce((s, m) => s + hDe(m), 0);
+    let c = 0;
+    ms.forEach((m, j) => {
+      const pos = tot > 0 ? c / tot : j / Math.max(1, ms.length);
+      res.set(m.id, Math.min(ultimo, de + Math.min(n - 1, Math.floor(pos * n + 1e-9))));
+      c += hDe(m);
+    });
+  }
   return res;
 }
 
 /** As microtarefas agrupadas pelo dia da tarefa (só os dias que têm alguma), pela ordem dos dias; cada uma com o número na lista. */
-export function microPorDia(t: Pick<Tarefa, "dur">, L: readonly Micro[]): { dia: number; L: { m: Micro; k: number }[] }[] {
+export function microPorDia(t: Pick<Tarefa, "dur"> & { tec?: string | null; areas?: Tarefa["areas"] }, L: readonly Micro[]): { dia: number; L: { m: Micro; k: number }[] }[] {
   const dias = diasDasMicro(t, L);
   const grupos = new Map<number, { m: Micro; k: number }[]>();
   L.forEach((m, k) => { const x = dias.get(m.id) ?? 0; grupos.set(x, [...(grupos.get(x) ?? []), { m, k }]); });

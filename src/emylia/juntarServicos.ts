@@ -27,7 +27,7 @@ export function familiaDe(sk: string): string {
 const maiuscula = (s: string) => s.charAt(0).toLocaleUpperCase("pt-PT") + s.slice(1);
 /** A divisão da casa no nome do serviço («MO Modelo … - Cozinha · eletricidade» → «Cozinha»). */
 export const divisaoDoServico = (t: Pick<Tarefa, "nome">): string | null => { const x = divisaoNoNome(t.nome); return x ? maiuscula(x.toLocaleLowerCase("pt-PT")) : null; };
-const juntavel = (t: Tarefa) => !t.exec && t.corrige == null && !t.interna && !ePreparacao(t) && !eDemolicao(t) && !t.areas?.length;
+const juntavel = (t: Tarefa) => !t.exec && t.corrige == null && !t.interna && !t.separadaDe && !ePreparacao(t) && !eDemolicao(t) && !t.areas?.length;
 
 /** Os grupos que se podem juntar: por fase e ofício, com pelo menos dois serviços e um deles de uma divisão. Índices no plano. */
 export function gruposParaJuntar(p: Pick<Plano, "tasks">): number[][] {

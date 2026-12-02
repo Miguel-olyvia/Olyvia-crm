@@ -168,12 +168,14 @@ describe("no Estúdio: a tarefa segue quem faz as microtarefas", () => {
     }
   });
 
-  it("um técnico isolado (sem equipa) não tem o que escolher", () => {
+  // 2/12 (Rúben: «associar um técnico a tudo, opcionalmente»): mesmo sem equipa, qualquer técnico pode fazer uma microtarefa
+  it("um técnico isolado (sem equipa) também escolhe quem faz, entre todos os técnicos", () => {
     const { S, d, A, p } = obra();
     const ti = p.tasks.findIndex((x) => !x.exec && x.tec);
     p.tasks[ti].micro = [{ id: 0, n: "Partir", h: 2 }];
     const ctx = { S, A, run: (fn: () => void) => fn(), go: (fn: () => void) => () => fn(), q: "" } as unknown as Ctx;
     render(<MicrotarefasTarefa ctx={ctx} d={d} ti={ti} mexe cor="#000" />);
-    expect(screen.queryByRole("button", { name: /^Quem faz «Partir»/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Quem faz «Partir»/ }));
+    expect(screen.getByRole("combobox", { name: "Outro técnico para «Partir»" })).toBeTruthy();
   });
 });

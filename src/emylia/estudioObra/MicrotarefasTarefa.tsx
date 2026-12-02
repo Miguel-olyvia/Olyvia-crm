@@ -2,7 +2,7 @@
 // obra): a lista que o técnico marca no Hoje dele, com o que já marcou. O gestor junta, muda o texto, muda a ordem e tira, só nesta obra
 // (a ficha do serviço no Catálogo não muda). As contas e as mudanças estão em microtarefas.ts; gravam pelo motor (A.microtarefas).
 import { useMemo, useState, type KeyboardEvent } from "react";
-import { ArrowDown, ArrowUp, Check, Library, Link2, ListChecks, Plus, Search, UserPlus, X } from "lucide-react";
+import { ArrowDown, ArrowRightLeft, ArrowUp, Check, Library, Link2, ListChecks, Plus, Search, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { TECS, nfmt, type Negocio } from "../motor";
@@ -11,6 +11,8 @@ import { avancoPeloTempo, bibliotecaMicro, detalheMicro, diasDasMicro, duracaoDa
 import { grupoDe, useEquipasObra } from "../equipa/equipasObra";
 import { funcaoNaObra } from "../equipa/tecnicos";
 import { dataCurta } from "../planoObra";
+import { destinosDaMicro } from "../separarPlano";
+import { nomeCurtoTarefa } from "./planoVivo";
 
 const ORIGEM = {
   obra: "Lista desta obra. A ficha do serviço no Catálogo não muda.",
@@ -62,6 +64,10 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
   const curto = (id: string) => nomeT(id).split(" ")[0];
   const iniciaisT = (id: string) => nomeT(id).split(" ").map((x) => x[0]).slice(0, 2).join("").toUpperCase();
   const [aQuem, setAQuem] = useState<number | null>(null);
+  // 2/12 (Rúben: «temos de ser super flexíveis»): mover a microtarefa para outra divisão, outra tarefa ou uma tarefa só dela
+  const [aMover, setAMover] = useState<number | null>(null);
+  const passar = (id: number, para: number | "nova") => { setAMover(null); run(() => { A.passarMicroPlano(d.id, ti, id, para); }); };
+  const destinos = destinosDaMicro(p, ti);
   const corridas = horasCorridas(L, t.tec), comGente = L.some((m) => m.tecs?.length);
   // 2/12 (Rúben: «se um técnico A faz uma e o B faz outra, podem acontecer ao mesmo tempo se não houver dependência»)
   const paralelo = comGente && Lt.some((m) => m.tecs?.length && !m.tecs.includes(t.tec ?? ""));
@@ -144,7 +150,7 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
                     <span className={cn("min-w-0 flex-1 text-sm", on && "text-muted-foreground")}>{k + 1}. {m.n}</span>
                   )}
                   {/* 30/11: quem faz esta microtarefa (o responsável da tarefa e os técnicos dele) */}
-                  {!editar && (mexe && !on && (grupo.length > 1 || (m.tecs?.length ?? 0) > 0) ? (
+                  {!editar && (mexe && !on ? (
                     <button type="button" aria-expanded={aQuem === m.id} onClick={() => setAQuem(aQuem === m.id ? null : m.id)}
                       aria-label={`Quem faz «${m.n}»: ${m.tecs?.length ? m.tecs.map(nomeT).join(", ") : t.tec ? `${nomeT(t.tec)} (o técnico da tarefa)` : "por atribuir"}. Mudar`}
                       title={m.tecs?.length ? m.tecs.map(nomeT).join(", ") : "Escolher quem faz"}
@@ -205,6 +211,7 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
                     <span className="flex shrink-0 items-center">
                       <button type="button" className={iconeBtn} disabled={k === 0} aria-label={`Subir «${m.n}»`} onClick={() => mudar({ k: "mover", id: m.id, para: naTarefa(L[k - 1].id) })}><ArrowUp className="h-4 w-4" /></button>
                       <button type="button" className={iconeBtn} disabled={k === L.length - 1} aria-label={`Descer «${m.n}»`} onClick={() => mudar({ k: "mover", id: m.id, para: naTarefa(L[k + 1].id) })}><ArrowDown className="h-4 w-4" /></button>
+                      {!on && <button type="button" className={cn(iconeBtn, aMover === m.id && "bg-muted text-foreground")} aria-expanded={aMover === m.id} aria-label={`Mover «${m.n}» para outra divisão ou tarefa`} title="Mover para outra divisão ou tarefa" onClick={() => { setAMover(aMover === m.id ? null : m.id); setAQuem(null); }}><ArrowRightLeft className="h-4 w-4" /></button>}
                       <button type="button" className={cn(iconeBtn, "hover:text-destructive")} aria-label={`Tirar «${m.n}»`} onClick={() => mudar({ k: "tirar", id: m.id })}><X className="h-4 w-4" /></button>
                     </span>
                   )}
@@ -228,6 +235,12 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
                           );
                         })}
                       </ul>
+                      {/* 2/12 (Rúben: «associar um técnico a tudo, opcionalmente»): qualquer técnico, não só os do responsável */}
+                      <select aria-label={`Outro técnico para «${m.n}»`} value="" onChange={(e) => { if (e.target.value) mudar({ k: "tecs", id: m.id, tecs: [...escolhidos, e.target.value] }); }}
+                        className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm">
+                        <option value="">+ Outro técnico…</option>
+                        {TECS.filter((x) => !opcoes.includes(x.id)).map((x) => <option key={x.id} value={x.id}>{x.n}{funcaoNaObra(x) ? ` · ${funcaoNaObra(x)}` : ""}</option>)}
+                      </select>
                       <p className="text-xs text-muted-foreground">
                         {!escolhidos.length ? `Sem ninguém escolhido, faz ${t.tec ? curto(t.tec) : "quem ficar com a tarefa"}.`
                           : (m.h ?? 0) > 0 ? <>Demora <b className="font-medium tabular-nums text-foreground">{nfmt(Math.round(duracaoDaMicro(m) * 100) / 100)} h</b>{n > 1 ? ` (${nfmt(m.h!)} h de trabalho ÷ ${n} pessoas; ${nfmt(Math.round((m.h! / n) * 100) / 100)} h cada)` : ""} · {pctDe(m.id)} % do tempo da tarefa.</>
@@ -236,6 +249,34 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
                     </div>
                   );
                 })()}
+                {mexe && !editar && aMover === m.id && (
+                  <div role="group" aria-label={`Mover «${m.n}»`} className="mb-1 ml-7 space-y-2 rounded-lg border border-border bg-card p-2.5">
+                    {(t.areas?.length ?? 0) > 0 && (
+                      <div className="space-y-1">
+                        <p className="text-xs font-medium text-muted-foreground">Para outra divisão desta tarefa</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {[...t.areas!.map((x) => x.nome), null].filter((x) => x !== (m.area ?? null)).map((x) => (
+                            <button key={x ?? "-"} type="button" onClick={() => { setAMover(null); mudar({ k: "area", id: m.id, area: x }); }}
+                              className="inline-flex min-h-9 items-center rounded-full border border-border px-3 text-xs font-medium hover:border-primary/50 hover:bg-primary/5">{x ?? "Nenhuma (outras)"}</button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    <div className="space-y-1">
+                      <p className="text-xs font-medium text-muted-foreground">Para outra tarefa (as horas vão com ela)</p>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <select aria-label={`Tarefa para onde vai «${m.n}»`} defaultValue="" onChange={(e) => { if (e.target.value !== "") passar(m.id, +e.target.value); }}
+                          className="h-9 min-w-0 max-w-full flex-1 rounded-lg border border-input bg-background px-2 text-sm">
+                          <option value="" disabled>Escolher a tarefa…</option>
+                          {destinos.map((k2) => <option key={k2} value={k2}>{nomeCurtoTarefa(p.tasks[k2].nomeObra || p.tasks[k2].nome)} · fase {p.tasks[k2].fase ?? 1}</option>)}
+                        </select>
+                        <button type="button" onClick={() => passar(m.id, "nova")} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border px-3 text-xs font-medium hover:border-primary/50 hover:bg-primary/5">
+                          <Plus className="h-3.5 w-3.5" aria-hidden="true" />Uma tarefa só para ela
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {/* 27/11 (Rúben: «ao editar as tasks também devemos poder editar os pontos»): quem planeia muda, tira e junta pontos */}
                 {mexe && !editar && <PontosEditaveis key={`${m.id}-${D.det.join("|")}`} nome={m.n} det={D.det} gravar={(det) => mudar({ k: "pontos", id: m.id, det })} />}
                 {/* 25/11: a checklist da tarefa no Infraspeak e quem a faz */}

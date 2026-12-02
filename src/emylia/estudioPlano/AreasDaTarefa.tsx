@@ -5,9 +5,10 @@
 // No painel da tarefa: as áreas da casa onde ela se faz (tocar junta ou tira) e, em cada uma, os dias no plano, as horas (sem elas,
 // repartem-se pelo chão), a medida, a nota e as microtarefas dela. Só nesta obra.
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
-import { Check, ChevronDown, Home, ListChecks, Minus, Plus, RotateCcw } from "lucide-react";
+import { Check, ChevronDown, Home, ListChecks, Minus, Plus, RotateCcw, Scissors } from "lucide-react";
+import { TECS, nfmt, type AreaTarefa, type Negocio } from "../motor";
+import { porqueNaoSepara } from "../separarPlano";
 import { cn } from "@/lib/utils";
-import { nfmt, type AreaTarefa, type Negocio } from "../motor";
 import type { Ctx } from "../pecas";
 import { dataCurta } from "../planoObra";
 import { diasDasAreas, horasNasAreas, medidasDasAreas } from "../casa/areasDaTarefa";
@@ -155,6 +156,35 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
                     ) : mexe ? (
                       <button type="button" onClick={() => setComNota((S) => new Set(S).add(a.nome))} className="text-sm font-medium text-primary hover:underline">+ O que se faz aqui</button>
                     ) : null}
+                    {/* 2/12 (Rúben: «associar um técnico a tudo, opcionalmente»; «super flexíveis»): quem faz esta divisão e tirá-la para uma tarefa própria */}
+                    {mexe && (() => {
+                      const quem = [...new Set(minhas.flatMap((m) => m.tecs ?? []))];
+                      const todas = minhas.length > 0 && minhas.every((m) => JSON.stringify(m.tecs ?? []) === JSON.stringify(minhas[0].tecs ?? []));
+                      const valor = !minhas.length ? "" : todas ? (minhas[0].tecs?.length === 1 ? minhas[0].tecs[0] : minhas[0].tecs?.length ? "varios" : "") : "varios";
+                      const nao = porqueNaoSepara(p, ti, a.nome);
+                      return (
+                        <div className="flex flex-wrap items-center gap-2">
+                          {minhas.length > 0 && (
+                            <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+                              <span className="shrink-0 font-medium">Quem faz</span>
+                              <select value={valor} aria-label={`Quem faz ${a.nome}`} onChange={(e) => { const v = e.target.value; if (v !== "varios") ctx.run(() => { ctx.A.microtarefas(d.id, ti, { k: "quemArea", area: a.nome, tecs: v ? [v] : [] }); }); }}
+                                className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-sm">
+                                <option value="">{t.tec ? `${TECS.find((x) => x.id === t.tec)?.n ?? "O técnico"} (o da tarefa)` : "O técnico da tarefa"}</option>
+                                {valor === "varios" && <option value="varios" disabled>Várias pessoas ({quem.length})</option>}
+                                {TECS.filter((x) => x.id !== t.tec).map((x) => <option key={x.id} value={x.id}>{x.n}</option>)}
+                              </select>
+                            </label>
+                          )}
+                          {L.length > 1 && (
+                            <button type="button" disabled={!!nao} title={nao ?? "A divisão sai desta tarefa e fica numa tarefa só dela, com as horas, os dias e as microtarefas"}
+                              onClick={() => ctx.run(() => { ctx.A.separarDivisaoPlano(d.id, ti, a.nome); })}
+                              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 text-sm font-medium hover:border-primary/50 hover:bg-primary/5 disabled:opacity-40">
+                              <Scissors className="h-4 w-4" aria-hidden="true" />Tarefa própria
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()}
                     {/* as microtarefas desta área (abrir e fechar) */}
                     {minhas.length > 0 && (
                       <div className="rounded-xl border border-border">

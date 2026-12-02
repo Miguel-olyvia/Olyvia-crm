@@ -43,6 +43,7 @@ import { registoDoPlano, resumoDiferencas, retratoTarefas, type RegistoPlano, ty
 import { medidasDasAreas, horasNasAreas, diasDasAreas } from "./casa/areasDaTarefa";
 import { diasDasMicro, dividirPelasAreas, juntarAsAreas, porRepartir } from "./microtarefas";
 import { alinharPreparacao, NOME_PREPARACAO as NOME_PREP, separarPreparacao } from "./preparacaoDemolicao";
+import { passarMicro, porqueNaoSepara, separarDivisao } from "./separarPlano";
 import { gruposParaJuntar, juntarServicos, arrumarJuntas } from "./juntarServicos";
 import { ajustePorFazer, horasDaEmpresa, horasDasMicro, listaComEspera, listaMicro, mexeNasHoras, pesoDaLista, microtarefasDe, mudarMicro, nomesFeitos, porFixar, ritmoDaTarefa, tarefaPelasMicro, type Micro, type MudancaMicro } from "./microtarefas";
 import { ajusteReal, anularAjustesDaTarefa, ecDaAdenda, encomendarAjustes, porEncomendarDe, receberDeTeste } from "./encomendasAjuste";
@@ -404,7 +405,8 @@ export interface Tarefa { nome: string; svcs: SvcId[]; dia: number; dur: number;
   /** 26/11 (etapa 5, aprendizagem): o motor gerou esta duração com uma lição de outras obras: os dias das horas (`base`), a razão e
    *  quantas obras a ensinaram (aprendizagemMotor.ts) */ aprendido?: { base: number; razao: number; obras: number };
   /** 2/12: o que a forma do plano trouxe das obras anteriores (aprendizagemPlano.ts): «Junta «…» (2 obras)» */ licoes?: string[];
-  /** 2/12: os serviços que se juntaram nesta tarefa, com as divisões (juntarServicos.ts) */ juntadas?: string[] }
+  /** 2/12: os serviços que se juntaram nesta tarefa, com as divisões (juntarServicos.ts) */ juntadas?: string[];
+  /** 2/12: saiu de outra tarefa (uma divisão ou uma microtarefa, separarPlano.ts): o nome dela; não se volta a juntar sozinha */ separadaDe?: string }
 /** 21/10: um material de uma tarefa (da receita do serviço, ou juntado à mão). */
 export interface MatTarefa { n: string; q: number; un: string; preco?: number; forn?: string;
   /** 30/10: o produto do Catálogo (products.id), na Olyvia: é por ele que a base encomenda ao fornecedor (obra_encomendar_materiais) */ produto?: string }
@@ -4777,6 +4779,41 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       log(d, `Plano: serviços juntados por divisões · ${nomes.join("; ")}`);
       avisar({ msg: nomes.length === 1 ? "Serviços juntados numa tarefa" : `${nomes.length} tarefas com divisões`, sub: nomes.join(" · "), kind: "ok" });
       return nomes.length;
+    },
+    /** 2/12 (Rúben: «temos de ser super flexíveis»): a divisão `area` sai da tarefa `ti` para uma tarefa própria, logo a seguir. */
+    separarDivisaoPlano(id: number, ti: number, area: string): number | null {
+      if (!exigePerm("obra.planear")) return null;
+      const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
+      if (!p || !t || p.estado === "concluída") return null;
+      const nao = porqueNaoSepara(p, ti, area);
+      if (nao) { avisar({ msg: "Esta divisão não sai", sub: nao, kind: "bad" }); return null; }
+      guardarBase(p);
+      const np = separarDivisao(p, ti, area);
+      if (np == null) return null;
+      const r = replanear(p, ocupacaoDosTecnicos(S, d.id), { adiantar: false });
+      for (const x of r.mudancas) { const tt = p.tasks[x.ti]; tt.dia = x.para.dia; tt.dur = x.para.dur; }
+      const P = p.tasks[np];
+      avisarTecnico(p, np, `${P.nomeObra} · ${area} passou a uma tarefa própria, a partir de ${rotuloDia(p, P.dia)}`, agora());
+      log(d, `Plano: ${area} saiu de ${nomeCurtoTarefa(t.nomeObra || t.nome)} para uma tarefa própria (${nfmt(P.h)} h, ${P.dur} ${P.dur === 1 ? "dia" : "dias"})`);
+      avisar({ msg: `${area} numa tarefa própria`, sub: `${P.nomeObra} · ${nfmt(P.h)} h · ${rotuloDia(p, P.dia)}`, kind: "ok" });
+      return np;
+    },
+    /** 2/12 (Rúben: «temos de ser super flexíveis»): a microtarefa `mid` da tarefa `ti` passa para a tarefa `para` (ou uma tarefa nova). */
+    passarMicroPlano(id: number, ti: number, mid: number, para: number | "nova"): number | null {
+      if (!exigePerm("obra.planear")) return null;
+      const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
+      if (!p || !t || p.estado === "concluída") return null;
+      const nome = (t.micro ?? []).find((m) => m.id === mid)?.n ?? listaMicro(t, S, p).find((m) => m.id === mid)?.n;
+      guardarBase(p);
+      const k = passarMicro(p, ti, mid, para, S);
+      if (k == null) { avisar({ msg: "Esta microtarefa não muda de tarefa", sub: "Já está marcada pelo técnico, ou a tarefa já está feita.", kind: "bad" }); return null; }
+      const r = replanear(p, ocupacaoDosTecnicos(S, d.id), { adiantar: false });
+      for (const x of r.mudancas) { const tt = p.tasks[x.ti]; tt.dia = x.para.dia; tt.dur = x.para.dur; }
+      const u = p.tasks[k], nu = nomeCurtoTarefa(u.nomeObra || u.nome);
+      if (u.tec) avisarTecnico(p, k, para === "nova" ? `Tem uma tarefa nova: ${nu}, a partir de ${rotuloDia(p, u.dia)}` : `${nu}: juntou-se «${nome}»`, agora());
+      log(d, `Plano: «${nome}» passou de ${nomeCurtoTarefa(t.nomeObra || t.nome)} para ${para === "nova" ? "uma tarefa nova" : nu}`);
+      avisar({ msg: para === "nova" ? "Microtarefa numa tarefa própria" : `Passou para ${nu}`, sub: `«${nome}»`, kind: "ok" });
+      return k;
     },
     /** 2/12 (Rúben, 1050: «as demolições só acontecem quando existe o serviço de preparação»): junta a «Preparação da obra» logo antes
      *  da demolição `ti`, com as microtarefas de preparação dela (preparacaoDemolicao.ts). Devolve o índice da preparação. */
