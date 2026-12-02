@@ -40,6 +40,23 @@ export function horasNasAreas(t: Pick<Tarefa, "h" | "areas">, medidas: readonly 
     : { nome: x.nome, h: r1(livres.length ? (soma > 0 ? (resto * pesoDe(x)) / soma : resto / livres.length) : 0), auto: true });
 }
 
+/** 2/12: onde fica cada área dentro da tarefa (no Gantt): o dia em que começa (0 = o primeiro da tarefa) e quantos dias leva. As que o
+ *  gestor arrastou ficam onde as pôs (dentro da tarefa); as outras seguem-se pela ordem e pelas horas de cada uma. */
+export function diasDasAreas(t: Pick<Tarefa, "h" | "dur" | "areas">, medidas: readonly MedidasDaArea[]): { nome: string; de: number; dias: number; h: number; auto: boolean; mao: boolean }[] {
+  const D = Math.max(1, Math.round(t.dur || 1)), L = t.areas ?? [], H = horasNasAreas(t, medidas);
+  const total = H.reduce((a, x) => a + x.h, 0), n = Math.max(1, L.length);
+  let cursor = 0;
+  return L.map((a, i) => {
+    const h = H[i]?.h ?? 0;
+    const de0 = total > 0 ? Math.floor((cursor / total) * D + 1e-9) : Math.floor((i * D) / n);
+    const fim0 = total > 0 ? Math.ceil(((cursor + h) / total) * D - 1e-9) : Math.floor(((i + 1) * D) / n);
+    cursor += h;
+    const de = Math.max(0, Math.min(D - 1, a.de ?? de0));
+    const dias = Math.max(1, Math.min(D - de, a.dias ?? fim0 - de0));
+    return { nome: a.nome, de, dias, h, auto: H[i]?.auto ?? true, mao: a.de != null || a.dias != null };
+  });
+}
+
 /** Se a tarefa se faz numa área: pelas divisões escolhidas no detalhe, ou pela divisão no nome (as tarefas dos modelos de obra). */
 export function tarefaNaArea(t: Pick<Tarefa, "nome" | "areas">, area: string): boolean {
   if (t.areas?.some((a) => mesmo(a.nome, area))) return true;

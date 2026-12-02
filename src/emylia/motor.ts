@@ -360,7 +360,9 @@ export const MOTIVOS_DA_VISITA: readonly string[] = ["Outros materiais", "Juntar
 /** O número da proposta que está em cima da mesa (1 se nunca se refez). */
 export const versaoAtual = (o: Orcamento) => (o.versoes?.length ?? 0) + 1;
 /** 2/12: uma divisão da casa numa tarefa: o nome da área, as horas que a tarefa leva nela e a medida (m²), quando o gestor as escreveu. */
-export interface AreaTarefa { nome: string; h?: number; m2?: number; nota?: string }
+export interface AreaTarefa { nome: string; h?: number; m2?: number; nota?: string;
+  /** 2/12 (Rúben: «abres o drop down e tens as divisões, cada uma com a sua duração e ajustável no Gantt»): o dia em que começa dentro da
+   *  tarefa (0 = o primeiro) e quantos dias leva, quando o gestor a arrastou; sem eles, seguem-se pelas horas (diasDasAreas) */ de?: number; dias?: number }
 export interface Tarefa { nome: string; svcs: SvcId[]; dia: number; dur: number; sk: string; h: number; tec: string | null; /** a fase da obra (planos do orçamento) */ fase?: number;
   /** 30/11 (Ricardo: «não consigo mudar o nome das tarefas»; Rúben: «ter o serviço base e depois mudar o nome por obra»): o nome desta
    *  tarefa só nesta obra. `nome` continua o do serviço do Catálogo (as contas, as microtarefas e os materiais lêem-se por ele). */ nomeObra?: string;
@@ -4757,7 +4759,9 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
         if (!nome || vistos.has(k)) continue;
         vistos.add(k);
         const h = num(a.h, 999), m2 = num(a.m2, 9999), nota = String(a.nota ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
-        L.push({ nome, ...(h != null ? { h } : {}), ...(m2 != null ? { m2 } : {}), ...(nota ? { nota } : {}) });
+        const de = num(a.de, 365), dias = num(a.dias, 365);
+        L.push({ nome, ...(h != null ? { h } : {}), ...(m2 != null ? { m2 } : {}), ...(nota ? { nota } : {}),
+          ...(de != null ? { de: Math.round(de) } : {}), ...(dias != null && dias >= 1 ? { dias: Math.round(dias) } : {}) });
       }
       if (JSON.stringify(L) === JSON.stringify(t.areas ?? [])) return false;
       const antes = (t.areas ?? []).map((a) => a.nome);
@@ -4765,7 +4769,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       const juntas = L.filter((a) => !antes.includes(a.nome)).map((a) => a.nome), tiradas = antes.filter((n) => !L.some((a) => a.nome === n));
       const o = juntas.length || tiradas.length
         ? [juntas.length ? `juntou ${juntas.join(", ")}` : "", tiradas.length ? `tirou ${tiradas.join(", ")}` : ""].filter(Boolean).join("; ")
-        : L.map((a) => `${a.nome}${a.h != null ? ` ${nfmt(a.h)} h` : ""}${a.m2 != null ? ` ${nfmt(a.m2)} m²` : ""}`).join(", ");
+        : L.map((a) => `${a.nome}${a.h != null ? ` ${nfmt(a.h)} h` : ""}${a.m2 != null ? ` ${nfmt(a.m2)} m²` : ""}${a.dias != null ? ` ${a.dias} ${a.dias === 1 ? "dia" : "dias"} a partir do dia ${(a.de ?? 0) + 1}` : ""}`).join(", ");
       // o detalhe de onde se faz não muda o plano aprovado (não volta a por aprovar)
       log(d, `Plano: divisões de ${t.nomeObra ?? t.nome} · ${o}`);
       return true;

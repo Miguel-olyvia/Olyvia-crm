@@ -21,7 +21,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, Hourglass, ArrowLeft, Box, FileDown, FileText, ArrowUpRight, CalendarCheck, CalendarRange, Camera, Check, CheckCircle2, ChevronDown, CornerDownRight, CircleHelp, ChevronLeft, ChevronRight, Clock, Euro, FastForward, Flag, Gauge, GripVertical, HardHat, Lightbulb, Link2, ListChecks, Lock, MessageSquare, Minus, Package, Pause, Plus, Redo2, ReceiptText, Rocket, Smartphone, RotateCcw, Route, Shuffle, Sparkles, TrendingUp, Users, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { comRelogioReal, eur, nfmt, type AvisoTec, type Negocio, type Plano, type Tarefa } from "../motor";
+import { comRelogioReal, eur, nfmt, type AreaTarefa, type AvisoTec, type Negocio, type Plano, type Tarefa } from "../motor";
 import { souSupervisorDe } from "../supervisorObra";
 import { SupervisorDaObra } from "./SupervisorDaObra";
 import { DiasDeTrabalho } from "./DiasDeTrabalho";
@@ -52,6 +52,8 @@ import { servicoDaObra } from "../divisoesNegocio";
 import { ausenteNoRh, funcaoNaObra } from "../equipa/tecnicos";
 import { chefeDe, tecnicosDe, useEquipasObra } from "../equipa/equipasObra";
 import { diasDasMicro, esperaNaTarefa } from "../microtarefas";
+import { medidasDasAreas, type MedidasDaArea } from "../casa/areasDaTarefa";
+import { SubLinhasGantt } from "./SubLinhasGantt";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { definirIrMateriais, materiaisDasTarefasNovas } from "./materiaisTarefasNovas";
 import { DispersaoDaEquipa, Aba, ClienteDaObra, EquipaDaObra, Execucao, ExecucaoTarefa, FechoDaObra, MateriaisDaObra } from "./PaineisObra";
@@ -405,6 +407,8 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
   const deFerias = (tec: string, iso: string) => ausenteNoRh(tec, iso) || !!TECS.find((y) => y.id === tec)?.feriasDatas?.includes(iso);
   const foraDaObra = (tec: string, k: number) => { const x = dias[k]; if (!x) return false; const iso = isoDia(x); return deFerias(tec, iso) || !!ocup.get(tec)?.has(iso); };
   const podeMexer = (ti: number) => planeia && !acabou && !porqueNaoMexe(p, ti);
+  // 2/12: as medidas das áreas da casa (as divisões das tarefas no Gantt)
+  const medidasCasa = useMemo(() => medidasDasAreas(d), [d.f, d.linha]); // eslint-disable-line react-hooks/exhaustive-deps
   const podeCriar = planeia && !acabou;
   // 12/11 (Rúben: «quem paga?»): com a obra em curso, juntar uma tarefa, prolongá-la (dias ou horas) ou dar-lhe um atraso pergunta porquê
   // antes de mudar o plano. As peças partilhadas (o painel da tarefa, a tarefa nova, o Gantt) mudam pelo `ctxObra`, que desvia essas mudanças.
@@ -609,6 +613,8 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
                 vista={vista} setVista={setVista} podeMexer={podeMexer} mover={(ti, m) => mudar(ti, () => ctxObra.A.ajustarTarefa(d.id, ti, m))}
                 nova={podeCriar ? (dia, tec) => setPainel({ k: "nova", inicial: { dia, tec } }) : undefined} obras={obras} deFerias={deFerias} abrirOutra={setOutra}
                 espera={planeia && !acabou ? (ti, n) => mudar(ti, () => ctxObra.A.esperaDaTarefa(d.id, ti, n)) : undefined}
+                detalhe={{ medidas: medidasCasa, pode: planeia && !acabou, areas: (ti, L) => mudar(ti, () => ctxObra.A.areasDaTarefa(d.id, ti, L)),
+                  diaMicro: (ti, id, dia) => mudar(ti, () => ctxObra.A.microtarefas(d.id, ti, { k: "dia", id, dia })) }}
                 critico={viva.critico} passar={planeia && !acabou ? (ti, tec) => mudar(ti, () => A.trocarTec(d.id, ti, tec)) : undefined}
                 ligar={planeia && !acabou ? (para, de) => pedirLigacao(para, de, true) : undefined}
                 novaTarefa={podeCriar ? (fase) => setPainel({ k: "nova", ...(fase ? { inicial: { fase } } : {}) }) : undefined}
@@ -845,7 +851,10 @@ function Exportar({ exportar }: { exportar: { pdf: () => Promise<unknown>; excel
 }
 
 type Arrasto = { ti: number; tipo: "mover" | "durar"; dx: number; dy: number };
-function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista, setVista, podeMexer, mover: moverTarefa, nova, obras, deFerias, abrirOutra, critico, passar, ligar, novaTarefa, ordenar, exportar, extraBarra, espera }: {
+function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista, setVista, podeMexer, mover: moverTarefa, nova, obras, deFerias, abrirOutra, critico, passar, ligar, novaTarefa, ordenar, exportar, extraBarra, espera, detalhe }: {
+  /** 2/12 (Rúben: «abres o drop down e tens as divisões, cada uma com a sua duração e ajustável no Gantt»; «e as microtarefas»): abrir uma
+   *  tarefa no Gantt mostra as linhas das divisões e das microtarefas (SubLinhasGantt.tsx) */
+  detalhe?: { medidas: readonly MedidasDaArea[]; pode: boolean; areas: (ti: number, L: AreaTarefa[]) => void; diaMicro: (ti: number, id: number, dia: number | null) => void };
   /** 30/11: um controlo a mais na barra (os dias de trabalho da obra) */ extraBarra?: ReactNode;
   titulo: string; p: Plano; R: Replano | null; dias: Date[]; sel: number | null; abrir: (ti: number) => void; imprevistos: { id: string; dia: number; texto: string }[]; reduzir: boolean;
   vista: "gantt" | "tecnicos"; setVista: (v: "gantt" | "tecnicos") => void; podeMexer: (ti: number) => boolean;
@@ -865,6 +874,10 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
   exportar?: { pdf: () => Promise<unknown>; excel: () => Promise<unknown> };
 }) {
   const vivo = p.estado === "em curso";
+  // 2/12: as tarefas abertas no Gantt (as divisões por baixo) e as que mostram também as microtarefas
+  const [abertas, setAbertas] = useState<ReadonlySet<number>>(new Set());
+  const [comMicro, setComMicro] = useState<ReadonlySet<number>>(new Set());
+  const trocarEm = (S: ReadonlySet<number>, ti: number) => { const n = new Set(S); if (n.has(ti)) n.delete(ti); else n.add(ti); return n; };
   // 25/11 (agentes): de onde as tarefas saíram na última mudança de um agente (o rasto fica uns segundos)
   const rastoAgente = useRastoAgente();
   // 25/11: arrastar uma linha da lista (pelo pegador, com o rato ou o dedo) ou mexê-la com as setas do teclado
@@ -1340,7 +1353,8 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
                 const of = oficioDaTarefa(t), igual = (j: number) => j >= 0 && j < f.tis.length && !!of && oficioDaTarefa(p.tasks[f.tis[j]]) === of;
                 const noGrupo = igual(k - 1) || igual(k + 1);
                 return (
-                  <div key={ti} className={cn("group flex border-b border-border bg-card last:border-b-0", sel === ti && "bg-primary/[0.04]", aLigar?.alvo === ti && "bg-primary/[0.08]", aqui && "relative z-30 shadow-lg ring-2 ring-primary/40", ord && !aqui && "transition-transform duration-150")}
+                  <Fragment key={ti}>
+                  <div className={cn("group flex border-b border-border bg-card last:border-b-0", sel === ti && "bg-primary/[0.04]", aLigar?.alvo === ti && "bg-primary/[0.08]", aqui && "relative z-30 shadow-lg ring-2 ring-primary/40", ord && !aqui && "transition-transform duration-150")}
                     style={dy ? { transform: `translateY(${dy}px)` } : undefined} onPointerEnter={() => setHov(ti)} onPointerLeave={() => setHov((h) => (h === ti ? null : h))}>
                     <div className={cn("sticky left-0 z-10 flex shrink-0 items-stretch bg-card", rotulo)} style={largura} title={noGrupo ? `Grupo: ${t.sk}` : undefined}>
                       {noGrupo && <span aria-hidden="true" data-grupo={of} className={cn("absolute left-0 w-1 bg-primary/45", igual(k - 1) ? "top-0" : "top-1.5 rounded-t-full", igual(k + 1) ? "-bottom-px" : "bottom-1.5 rounded-b-full")} />}
@@ -1357,9 +1371,29 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
                         <span className="hidden sm:block"><AvatarTec id={t.tec} tam="h-7 w-7" /></span>
                         <span className="min-w-0" title={t.nome}><span className="block truncate text-sm font-medium">{nomeNoPlano(p, t)}</span>{(v !== "por começar" || atraso > 0) && <span className={cn("block truncate text-xs", v === "atrasada" || v === "corrigir" ? "font-medium text-destructive" : "text-muted-foreground")}>{rotuloVivo(t, p)}{atraso ? ` · +${atraso}` : ""}</span>}</span>
                       </button>
+                      {detalhe && !R && (() => {
+                        const nA = t.areas?.length ?? 0, nM = t.micro?.length ?? 0;
+                        if (!nA && !nM && detalhe.medidas.length < 2) return null;
+                        const on = abertas.has(ti);
+                        return (
+                          <button type="button" aria-expanded={on} onClick={() => setAbertas((S) => trocarEm(S, ti))}
+                            aria-label={`${on ? "Fechar" : "Abrir"} as divisões${nM ? " e as microtarefas" : ""} de ${nomeNoPlano(p, t)}${nA ? ` (${nA} ${nA === 1 ? "divisão" : "divisões"})` : ""}`}
+                            title={nA ? `${nA} ${nA === 1 ? "divisão" : "divisões"}` : "Divisões e microtarefas"}
+                            className="flex w-9 shrink-0 flex-col items-center justify-center gap-0.5 text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
+                            <ChevronDown className={cn("h-4 w-4 transition-transform", !on && "-rotate-90")} aria-hidden="true" />
+                            {nA > 0 && <span className="text-[10px] font-semibold tabular-nums leading-none">{nA}</span>}
+                          </button>
+                        );
+                      })()}
                     </div>
                     <div className="relative" data-linha={ti} style={{ width: dias.length * COL, height: LINHA }}>{fundo()}{barra(ti, 7)}</div>
                   </div>
+                  {detalhe && !R && !ord && abertas.has(ti) && (
+                    <SubLinhasGantt p={p} ti={ti} col={COL} nDias={dias.length} rotulo={rotulo} largura={largura} fundo={fundo} medidas={detalhe.medidas}
+                      podeDetalhar={detalhe.pode} podeEsticarMae={podeMexer(ti)} areas={detalhe.areas} esticarMae={(x, dur) => moverTarefa(x, { dur })}
+                      diaMicro={detalhe.diaMicro} abrir={abrir} comMicro={comMicro.has(ti)} trocarMicro={() => setComMicro((S) => trocarEm(S, ti))} />
+                  )}
+                  </Fragment>
                 );
               })}
             </div>

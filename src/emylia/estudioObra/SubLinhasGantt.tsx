@@ -1,0 +1,173 @@
+// 2/12 (Rúben, 1050: «nestas tarefas, ter um drop down e ter a divisão: por exemplo a demolição leva X dias, abres o drop down e tens as
+// divisões associadas à tarefa, cada uma com a sua duração e ajustável no Gantt»; «depois, opcionalmente, trazer as microtarefas para as
+// destacar no drop down e poder ajustar no Gantt quando elas acontecem dentro do tempo da tarefa mãe»).
+// As linhas por baixo de uma tarefa aberta no Gantt: uma por divisão da casa (a barra arrasta-se dentro da tarefa e a ponta muda os dias;
+// passar do fim estica a tarefa-mãe) e, a pedido, uma por microtarefa (a barra arrasta-se para o dia em que acontece). Duplo clique numa
+// barra repõe-na (volta a seguir as horas). Teclado: setas mexem um dia; Shift + setas mudam os dias.
+import { Fragment, useRef, useState, type KeyboardEvent, type PointerEvent as RPE, type ReactNode } from "react";
+import { ChevronDown, CornerDownRight, Home, ListChecks, Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { nfmt, type AreaTarefa, type Plano } from "../motor";
+import { COR_FASE } from "../fasesObra";
+import { diasDasMicro, duracaoDaMicro } from "../microtarefas";
+import { diasDasAreas, type MedidasDaArea } from "../casa/areasDaTarefa";
+
+const SUB = 36, ALTO = 22;
+const diasTxt = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
+
+export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo, medidas, podeDetalhar, podeEsticarMae, areas, esticarMae, diaMicro, abrir, comMicro, trocarMicro }: {
+  p: Plano; ti: number; col: number; nDias: number; rotulo: string; largura?: { width: number }; fundo: () => ReactNode; medidas: readonly MedidasDaArea[];
+  podeDetalhar: boolean; podeEsticarMae: boolean; areas: (ti: number, L: AreaTarefa[]) => void; esticarMae: (ti: number, dur: number) => void;
+  diaMicro: (ti: number, id: number, dia: number | null) => void; abrir: (ti: number) => void; comMicro: boolean; trocarMicro: () => void;
+}) {
+  const t = p.tasks[ti], D = Math.max(1, Math.round(t.dur || 1)), cor = COR_FASE[t.fase ?? 1];
+  const A = diasDasAreas(t, medidas);
+  const L = t.micro ?? [];
+  const diaDe = diasDasMicro(t, L);
+  const [ar, setAr] = useState<{ k: string; tipo: "mover" | "durar"; x0: number; dx: number } | null>(null);
+  const arRef = useRef<typeof ar>(null);
+  const largouEm = useRef(0);
+
+  const gravarArea = (i: number, de: number, dias: number) => {
+    let dd = Math.max(1, dias);
+    if (de + dd > D) {
+      if (podeEsticarMae) esticarMae(ti, de + dd);
+      else dd = Math.max(1, D - de);
+    }
+    const novo = (t.areas ?? []).map((a, j): AreaTarefa => (j === i ? { ...a, de, dias: dd } : a));
+    areas(ti, novo);
+  };
+  const reporArea = (i: number) => areas(ti, (t.areas ?? []).map((a, j) => { if (j !== i) return a; const { de: _d, dias: _n, ...resto } = a; return resto; }));
+  const pegar = (e: RPE, k: string, tipo: "mover" | "durar") => {
+    if (!podeDetalhar) return;
+    e.stopPropagation();
+    try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* sem captura */ }
+    const v = { k, tipo, x0: e.clientX, dx: 0 };
+    arRef.current = v; setAr(v);
+  };
+  const mexer = (e: RPE) => {
+    const v = arRef.current;
+    if (!v) return;
+    e.stopPropagation();
+    const n = { ...v, dx: e.clientX - v.x0 };
+    arRef.current = n; setAr(n);
+  };
+  const largar = (e: RPE) => {
+    const v = arRef.current;
+    arRef.current = null; setAr(null);
+    if (!v) return;
+    e.stopPropagation();
+    const passos = Math.round((e.clientX - v.x0) / COL);
+    if (!passos) return;
+    largouEm.current = Date.now();
+    const [tipo, idx] = v.k.split(":"), i = Number(idx);
+    if (tipo === "a") {
+      const a = A[i];
+      if (v.tipo === "mover") gravarArea(i, Math.max(0, Math.min(D - a.dias, a.de + passos)), a.dias);
+      else gravarArea(i, a.de, a.dias + passos);
+    } else {
+      const d0 = diaDe.get(i) ?? 0;
+      diaMicro(ti, i, Math.max(0, Math.min(D - 1, d0 + passos)));
+    }
+  };
+  const teclaArea = (e: KeyboardEvent, i: number) => {
+    const s = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!s || !podeDetalhar) return;
+    e.preventDefault();
+    const a = A[i];
+    if (e.shiftKey) gravarArea(i, a.de, a.dias + s);
+    else gravarArea(i, Math.max(0, Math.min(D - a.dias, a.de + s)), a.dias);
+  };
+  const teclaMicro = (e: KeyboardEvent, id: number) => {
+    const s = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!s || !podeDetalhar) return;
+    e.preventDefault();
+    diaMicro(ti, id, Math.max(0, Math.min(D - 1, (diaDe.get(id) ?? 0) + s)));
+  };
+  const desvio = (k: string, tipo: "mover" | "durar") => (ar && ar.k === k && ar.tipo === tipo ? Math.round(ar.dx / COL) : 0);
+
+  const nome = (conteudo: ReactNode, titulo?: string) => (
+    <div className={cn("sticky left-0 z-10 flex shrink-0 items-center gap-1.5 bg-card pl-7 pr-3 text-left sm:pl-12 sm:pr-4", rotulo)} style={largura} title={titulo}>
+      <CornerDownRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/70" aria-hidden="true" />{conteudo}
+    </div>
+  );
+  const linha = (key: string, esquerda: ReactNode, barra: ReactNode, titulo?: string) => (
+    <div key={key} className="flex border-b border-dashed border-border/70 bg-muted/[0.18]">
+      {nome(esquerda, titulo)}
+      <div className="relative" style={{ width: nDias * COL, height: SUB }}>{fundo()}{barra}</div>
+    </div>
+  );
+  // o contorno da tarefa-mãe nas linhas de baixo (para se ver o tempo dela)
+  const mae = <div aria-hidden="true" className="absolute inset-y-1 rounded-md border border-dashed" style={{ left: t.dia * COL + 1, width: D * COL - 2, borderColor: cor, background: `color-mix(in srgb, ${cor} 6%, transparent)` }} />;
+
+  return (
+    <div role="group" aria-label={`Divisões e microtarefas de ${t.nomeObra ?? t.nome}`} onPointerMove={mexer} onPointerUp={largar} onPointerCancel={() => { arRef.current = null; setAr(null); }}>
+      {A.length ? A.map((a, i) => {
+        const k = `a:${i}`, dm = desvio(k, "mover"), dd = desvio(k, "durar");
+        const de = Math.max(0, a.de + dm), dias = Math.max(1, a.dias + dd), md = medidas.find((m) => m.nome === a.nome);
+        const ar0 = t.areas?.[i];
+        const m2 = ar0?.m2 ?? md?.chao ?? null;
+        const txt = `${a.nome}: ${diasTxt(a.dias)}${a.h > 0 ? `, ${nfmt(a.h)} h` : ""}${m2 != null ? `, ${nfmt(Math.round(m2 * 10) / 10)} m²` : ""}`;
+        return linha(k, (
+          <span className="min-w-0"><span className="block truncate text-[13px] font-medium">{a.nome}</span>
+            <span className="block truncate text-[11px] tabular-nums text-muted-foreground">{diasTxt(a.dias)}{a.h > 0 ? ` · ${nfmt(a.h)} h` : ""}{m2 != null ? ` · ${nfmt(Math.round(m2 * 10) / 10)} m²` : ""}</span></span>
+        ), (
+          <>
+            {mae}
+            <button type="button" aria-label={`${txt}. Dia ${a.de + 1} a ${a.de + a.dias} da tarefa. ${podeDetalhar ? "Setas mexem um dia; Shift e setas mudam os dias; duplo clique repõe." : ""}`}
+              title={`${txt}${a.mao ? " (posta à mão; duplo clique repõe)" : ""}`}
+              onPointerDown={(e) => pegar(e, k, "mover")} onKeyDown={(e) => teclaArea(e, i)}
+              onClick={() => { if (Date.now() - largouEm.current > 350) abrir(ti); }}
+              onDoubleClick={() => { if (podeDetalhar && a.mao) reporArea(i); }}
+              className={cn("absolute z-[2] flex touch-none items-center gap-1 overflow-hidden whitespace-nowrap rounded-md px-1.5 text-[11px] font-semibold text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground",
+                podeDetalhar ? "cursor-grab active:cursor-grabbing" : "cursor-pointer", ar?.k === k && "ring-2 ring-foreground/60")}
+              style={{ left: (t.dia + de) * COL + 2, width: Math.max(10, dias * COL - 4), top: (SUB - ALTO) / 2, height: ALTO, background: cor, opacity: a.mao ? 1 : 0.82 }}>
+              <Home className="h-3 w-3 shrink-0" aria-hidden="true" /><span className="truncate">{dias * COL > 70 ? a.nome : ""}</span>
+              {podeDetalhar && <span aria-hidden="true" onPointerDown={(e) => pegar(e, k, "durar")} className="absolute inset-y-0 right-0 w-2.5 cursor-ew-resize hover:bg-white/30" />}
+            </button>
+            {(dm !== 0 || dd !== 0) && <span aria-hidden="true" className="pointer-events-none absolute z-[3] whitespace-nowrap rounded bg-foreground px-1.5 py-0.5 text-[11px] font-medium text-background" style={{ left: (t.dia + de + dias) * COL + 4, top: (SUB - 20) / 2 }}>{diasTxt(dias)}{de + dias > D ? (podeEsticarMae ? " · a tarefa estica" : " · até ao fim da tarefa") : ""}</span>}
+          </>
+        ), txt);
+      }) : linha("sem", (
+        <button type="button" onClick={() => abrir(ti)} className="flex min-h-8 items-center gap-1 text-[13px] font-medium text-primary hover:underline">
+          <Plus className="h-3.5 w-3.5" aria-hidden="true" />Escolher as divisões
+        </button>
+      ), mae)}
+      {L.length > 0 && linha("m", (
+        <button type="button" aria-expanded={comMicro} onClick={trocarMicro} className="flex min-h-8 min-w-0 items-center gap-1 text-[13px] font-medium text-muted-foreground hover:text-foreground">
+          <ListChecks className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="truncate">Microtarefas · {L.length}</span>
+          <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform", !comMicro && "-rotate-90")} aria-hidden="true" />
+        </button>
+      ), mae)}
+      {comMicro && L.map((m, j) => {
+        const k = `m:${m.id}`, d0 = diaDe.get(m.id) ?? 0, dm = desvio(k, "mover");
+        // ocupa até ao dia da seguinte que começa noutro dia (pelo menos um dia)
+        const prox = L.slice(j + 1).map((x) => diaDe.get(x.id) ?? d0).find((x) => x > d0);
+        const len = m.dias ? Math.min(D - d0, m.dias) : Math.max(1, (prox ?? d0 + 1) - d0);
+        const de = Math.max(0, d0 + dm), h = duracaoDaMicro(m);
+        const txt = `${m.n}: dia ${d0 + 1} da tarefa${h > 0 ? `, ${nfmt(Math.round(h * 100) / 100)} h` : ""}${m.dias ? `, ${diasTxt(m.dias)} de espera` : ""}`;
+        return (
+          <Fragment key={k}>
+            {linha(k, (
+              <span className="min-w-0"><span className="block truncate text-[12px]">{m.n}</span>
+                <span className="block truncate text-[11px] tabular-nums text-muted-foreground">dia {d0 + 1}{h > 0 ? ` · ${nfmt(Math.round(h * 100) / 100)} h` : ""}{m.dias ? ` · espera ${diasTxt(m.dias)}` : ""}{m.dia != null ? " · à mão" : ""}</span></span>
+            ), (
+              <>
+                {mae}
+                <button type="button" aria-label={`${txt}. ${podeDetalhar ? "Setas mudam o dia; duplo clique volta ao dia pelas horas." : ""}`} title={`${txt}${m.dia != null ? " (posta à mão; duplo clique repõe)" : ""}`}
+                  onPointerDown={(e) => pegar(e, k, "mover")} onKeyDown={(e) => teclaMicro(e, m.id)}
+                  onClick={() => { if (Date.now() - largouEm.current > 350) abrir(ti); }}
+                  onDoubleClick={() => { if (podeDetalhar && m.dia != null) diaMicro(ti, m.id, null); }}
+                  className={cn("absolute z-[2] touch-none overflow-hidden whitespace-nowrap rounded-md border px-1.5 text-left text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground",
+                    podeDetalhar ? "cursor-grab active:cursor-grabbing" : "cursor-pointer", m.dias && "bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(0_0_0/0.06)_4px_8px)]")}
+                  style={{ left: (t.dia + de) * COL + 3, width: Math.max(10, len * COL - 6), top: (SUB - 20) / 2, height: 20, borderColor: cor, color: "hsl(var(--foreground))", backgroundColor: `color-mix(in srgb, ${cor} 18%, hsl(var(--card)))` }}>
+                  {len * COL > 60 ? m.n : ""}
+                </button>
+              </>
+            ), txt)}
+          </Fragment>
+        );
+      })}
+    </div>
+  );
+}
