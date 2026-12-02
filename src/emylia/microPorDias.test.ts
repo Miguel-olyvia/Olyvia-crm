@@ -1,6 +1,6 @@
 // 30/11 (Rúben: «preciso que as microtarefas estejam divididas por dias»): o dia de cada microtarefa dentro da tarefa.
 import { describe, expect, it } from "vitest";
-import { diasDasMicro, microPorDia, mudarMicro, ritmoMicro, type Micro } from "./microtarefas";
+import { diasDasMicro, diasPrecisosDasMicro, microPorDia, mudarMicro, ritmoMicro, type Micro } from "./microtarefas";
 import type { Tarefa } from "./motor";
 
 const L = (hs: (number | undefined)[]): Micro[] => hs.map((h, id) => ({ id, n: `m${id}`, ...(h != null ? { h } : {}) }));
@@ -34,6 +34,15 @@ describe("as microtarefas pelos dias da tarefa", () => {
     // à mão dentro da espera também passa para o fim dela
     const M2 = M.map((m) => (m.id === 1 ? { ...m, dia: 3 } : m.id === 2 ? { ...m, dia: 4 } : m));
     expect(diasDasMicro(t, M2).get(2)).toBe(6);
+  });
+  it("os dias que as microtarefas precisam contam a espera (para a tarefa esticar), sem os limitar ao fim da tarefa", () => {
+    // a 1050: Eletricidade de 5 dias, Cozinha nos dias 4 e 5, rasgos no dia 4 com 2 dias de espera: precisa de 7 dias
+    const M: Micro[] = [{ id: 1, n: "Rasgos", h: 4, dias: 2, area: "Cozinha", dia: 3 }, { id: 2, n: "Tubo", h: 2, area: "Cozinha", dia: 7 }, { id: 3, n: "Quadro", h: 8, area: "Sala" }];
+    const t = { dur: 5, areas: [{ nome: "Sala", k: 0, de: 0, dias: 3 }, { nome: "Cozinha", k: 1, de: 3, dias: 2 }] };
+    expect(diasPrecisosDasMicro(t, M)).toBe(7);
+    expect(diasDasMicro(t, M).get(2)).toBe(4);
+    expect(diasDasMicro({ ...t, dur: 7 }, M).get(2)).toBe(6);
+    expect(diasPrecisosDasMicro({ dur: 3 }, L([8, 8, 8]))).toBeLessThanOrEqual(3);
   });
   it("a divisão estica até ao fim da espera", async () => {
     const { diasDasAreas } = await import("./casa/areasDaTarefa");

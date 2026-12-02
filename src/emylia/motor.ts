@@ -45,7 +45,7 @@ import { diasDasMicro, dividirPelasAreas, juntarAsAreas, porRepartir } from "./m
 import { alinharPreparacao, NOME_PREPARACAO as NOME_PREP, separarPreparacao } from "./preparacaoDemolicao";
 import { passarMicro, porqueNaoSepara, separarDivisao } from "./separarPlano";
 import { gruposParaJuntar, juntarServicos, arrumarJuntas } from "./juntarServicos";
-import { ajustePorFazer, horasDaEmpresa, horasDasMicro, listaComEspera, listaMicro, mexeNasHoras, pesoDaLista, microtarefasDe, mudarMicro, nomesFeitos, porFixar, ritmoDaTarefa, tarefaPelasMicro, type Micro, type MudancaMicro } from "./microtarefas";
+import { ajustePorFazer, diasPrecisosDasMicro, horasDaEmpresa, horasDasMicro, listaComEspera, listaMicro, mexeNasHoras, pesoDaLista, microtarefasDe, mudarMicro, nomesFeitos, porFixar, ritmoDaTarefa, tarefaPelasMicro, type Micro, type MudancaMicro } from "./microtarefas";
 import { ajusteReal, anularAjustesDaTarefa, ecDaAdenda, encomendarAjustes, porEncomendarDe, receberDeTeste } from "./encomendasAjuste";
 import { anularEcNoInventario, emitirNoInventario, idEcNegocio, pedidoDoNegocio, refNegocio, resumoEcNegocio, textoResumoEc } from "./inventario/ponteNegocios";
 import { CHAVE_CONTACTO_CONCLUIDO, CODIGO_GRAVAR_NEGOCIO, SEM_PERM, comPermissoesReais, contactoConcluido, passoDe, pelaPermissao, podeNeg, soAteAoContacto, temCodigoReal, type PermNeg } from "./permissoes";
@@ -4944,6 +4944,23 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
           log(d, `Plano: ${t.nome} · ${quanto} pelas microtarefas desta obra · a obra acaba a ${rotuloDia(p, fim)}`);
           if (antes.dur !== t.dur) avisarTecnico(p, ti, `${t.nome} mudou: ${t.dur} ${t.dur === 1 ? "dia" : "dias"} a partir de ${rotuloDia(p, t.dia)}`, agora());
           if (!A.planoMudou(d)) avisar({ msg: "A tarefa seguiu as microtarefas", sub: `${quanto} · a obra acaba a ${rotuloDia(p, fim)}`, kind: "ok" });
+        }
+      }
+      // 2/12 (Rúben, 1050: «ao esperar dois dias, deve criar um espaço temporal para as próximas microtarefas»): quando uma espera empurra
+      // as microtarefas seguintes para lá do fim da tarefa, a tarefa estica (nunca encolhe por aqui); as tarefas seguintes andam com ela
+      if (t.micro?.length && t.exec?.estado !== "feita") {
+        const ti = p.tasks.indexOf(t), precisa = diasPrecisosDasMicro(t, t.micro);
+        if (precisa > t.dur) {
+          const antes = t.dur, h0 = t.h, sitio = p.tasks.map((x) => ({ dia: x.dia, dur: x.dur }));
+          guardarBase(p);
+          mudarDuracao(p, ti, precisa);
+          t.h = h0; // a espera não é trabalho
+          protegerComecadas(p, sitio, ti);
+          const fim = Math.max(...p.tasks.map((x) => x.dia + x.dur)) - 1;
+          const f = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
+          log(d, `Plano: ${t.nome} · ${f(antes)} → ${f(t.dur)}, para caber a espera das microtarefas · a obra acaba a ${rotuloDia(p, fim)}`);
+          avisarTecnico(p, ti, `${t.nome} mudou: ${f(t.dur)} a partir de ${rotuloDia(p, t.dia)}`, agora());
+          if (!A.planoMudou(d)) avisar({ msg: "A tarefa esticou com a espera", sub: `${t.nomeObra ?? t.nome} · ${f(antes)} → ${f(t.dur)} · a obra acaba a ${rotuloDia(p, fim)}`, kind: "ok" });
         }
       }
       return true;

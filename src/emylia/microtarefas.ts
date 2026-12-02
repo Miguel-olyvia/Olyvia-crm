@@ -666,6 +666,14 @@ export function diasDeTrabalhoDaMicro(m: Pick<Micro, "h" | "tecs" | "dias">): nu
 }
 
 export function diasDasMicro(t: Pick<Tarefa, "dur"> & { tec?: string | null; areas?: Tarefa["areas"] }, L: readonly Micro[]): Map<number, number> {
+  return diasDasMicroAte(t, L, false);
+}
+/** 2/12: os dias que as microtarefas precisam, com as esperas (a tarefa estica quando uma espera empurra as seguintes para lá do fim). */
+export function diasPrecisosDasMicro(t: Pick<Tarefa, "dur"> & { tec?: string | null; areas?: Tarefa["areas"] }, L: readonly Micro[]): number {
+  const d = diasDasMicroAte(t, L, true);
+  return L.reduce((a, m) => Math.max(a, (d.get(m.id) ?? 0) + Math.max(1, (m.dias ? diasDeTrabalhoDaMicro(m) : 1) + (m.dias ?? 0))), 0);
+}
+function diasDasMicroAte(t: Pick<Tarefa, "dur"> & { tec?: string | null; areas?: Tarefa["areas"] }, L: readonly Micro[], solto: boolean): Map<number, number> {
   const D = Math.max(1, Math.round(t.dur || 1));
   const ultimo = D - 1, res = new Map<number, number>();
   if (!L.length) return res;
@@ -716,7 +724,7 @@ export function diasDasMicro(t: Pick<Tarefa, "dur"> & { tec?: string | null; are
       let d = res.get(m.id) ?? 0;
       if (m.dia == null) d += anda;
       if (d < minimo) { if (m.dia == null) anda += minimo - d; d = minimo; }
-      d = Math.min(ultimo, d);
+      if (!solto) d = Math.min(ultimo, d);
       res.set(m.id, d);
       if (m.dias) minimo = Math.max(minimo, d + diasDeTrabalhoDaMicro(m) + m.dias);
     }
