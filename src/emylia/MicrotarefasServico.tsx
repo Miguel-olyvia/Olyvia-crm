@@ -2,11 +2,13 @@
 // (Catálogo e custos): a lista de verificação que o técnico marca na obra, igual em todas as obras deste serviço. Propõe as tarefas da
 // Mudelar no Infraspeak; o gestor junta, muda o nome e as horas, muda a ordem e tira, e grava (real/microtarefasServico.ts). As obras que
 // já existem passam à lista nova pela «Atualizar as microtarefas das obras» (só mudam nomes e juntam as novas).
-import { useState, useSyncExternalStore } from "react";
-import { ArrowDown, ArrowUp, Check, ListChecks, Plus, Sparkles, X } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { ArrowDown, ArrowUp, Check, HardHat, ListChecks, Lock, Plus, RefreshCw, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { nfmt, type Tarefa } from "./motor";
+import { nfmt, type Estado, type Tarefa } from "./motor";
+import { aplicarNaObra, gravarObrasDoServico, marcadasNaObra, obrasComServico, type EscolhaObras, type ObraComServico } from "./servicoNasObras";
 import { tarefaMudelar, tarefasMudelarDe } from "./microtarefasMudelar";
 import { gravarMicrotarefasServico, microtarefasDoServico, ouvirMicrotarefasServicos, versaoMicrotarefasServicos, type MicroServico } from "./real/microtarefasServico";
 
@@ -18,26 +20,98 @@ export function propostaDoServico(sid: string, nome: string, oficio: string, fas
 
 const ENTRADA = "h-10 rounded-lg border border-input bg-background px-2 text-[15px]";
 
-export function MicrotarefasServico({ sid, nome, oficio, fase, pode }: { sid: string; nome: string; oficio: string; fase?: number; pode: boolean }) {
+/** 2/12: a organização do Catálogo lido e o cliente da base (sem organização, no protótipo, não há obras na base). */
+async function base() {
+  const { orgDoCatalogoLido } = await import("./real/catalogoLeve");
+  const org = orgDoCatalogoLido();
+  if (!org) return null;
+  const { supabase } = await import("@/integrations/supabase/client");
+  return { sb: supabase, org };
+}
+
+/** 2/12 (Rúben: «quando ajustar um serviço que esteja associado a uma obra»): as obras por acabar com este serviço. null: ainda a ler,
+ *  ou sem base. `reler` volta a ler (depois de gravar). */
+export function useObrasComServico(sid: string): { obras: ObraComServico[] | null; reler: () => void } {
+  const [obras, setObras] = useState<ObraComServico[] | null>(null);
+  const [vez, setVez] = useState(0);
+  useEffect(() => {
+    let vivo = true;
+    void (async () => {
+      try {
+        const b = await base();
+        const L = b ? await obrasComServico(b.sb, b.org, sid) : null;
+        if (vivo) setObras(L);
+      } catch { if (vivo) setObras(null); }
+    })();
+    return () => { vivo = false; };
+  }, [sid, vez]);
+  return { obras, reler: () => setVez((v) => v + 1) };
+}
+
+const nomesObras = (L: readonly ObraComServico[]) => L.map((o) => o.codigo).join(", ");
+
+export function MicrotarefasServico({ sid, nome, oficio, fase, pode, S, obras, reler, onPorGravar }: {
+  sid: string; nome: string; oficio: string; fase?: number; pode: boolean;
+  /** 2/12: o estado do Catálogo (a lista que cada obra mostra, quando vem dos passos do Catálogo) */ S?: Estado | null;
+  /** 2/12: as obras por acabar com este serviço (useObrasComServico) */ obras?: ObraComServico[] | null; reler?: () => void;
+  /** 2/12: há mudanças por gravar (a ficha não deixa mudar de serviço sem gravar ou cancelar) */ onPorGravar?: (sim: boolean) => void;
+}) {
   useSyncExternalStore(ouvirMicrotarefasServicos, versaoMicrotarefasServicos);
   const gravada = microtarefasDoServico(sid) ?? [];
-  const [rascunho, setRascunho] = useState<MicroServico[] | null>(null);
+  const [rascunho, setRascunhoCru] = useState<MicroServico[] | null>(null);
+  const setRascunho = (r: MicroServico[] | null) => { setRascunhoCru(r); onPorGravar?.(!!r); };
   const [nova, setNova] = useState("");
   const [msg, setMsg] = useState<{ t: string; mau: boolean } | null>(null);
   const [aGravar, setAGravar] = useState(false);
+  // 2/12: a pergunta «manter ou atualizar», com as obras lidas no momento de gravar
+  const [pergunta, setPergunta] = useState<ObraComServico[] | null>(null);
   const L = rascunho ?? gravada;
   const proposta = propostaDoServico(sid, nome, oficio, fase);
   const mudar = (f: (x: MicroServico[]) => MicroServico[]) => { setMsg(null); setRascunho(f(L.map((m) => ({ ...m, checklist: [...m.checklist] })))); };
   const mover = (k: number, d: number) => mudar((x) => { const [m] = x.splice(k, 1); x.splice(k + d, 0, m); return x; });
-  const gravar = async () => {
+  /** Grava a lista do serviço e, se houver obras, faz nelas o que se escolheu. */
+  const gravarCom = async (escolha: EscolhaObras | null, lidas: ObraComServico[]) => {
     if (!rascunho) return;
     setAGravar(true);
-    const r = await gravarMicrotarefasServico(sid, rascunho);
+    try {
+      // manter: a lista de cada obra lê-se ANTES de a lista do serviço mudar (é a que a obra mostra hoje)
+      const manter = escolha === "manter" ? lidas.filter((o) => aplicarNaObra(o, "manter", nome, S ?? null) > 0) : [];
+      const r = await gravarMicrotarefasServico(sid, rascunho.map((m) => ({ ...m, checklist: m.checklist.map((c) => c.trim()).filter(Boolean) })));
+      if (!r.ok) { setMsg({ t: "erro" in r ? r.erro : "Não foi possível gravar.", mau: true }); return; }
+      let mudadas: ObraComServico[] = manter;
+      if (escolha === "atualizar") {
+        // relidas depois de gravar o serviço: a lista nova já está em memória
+        const b = await base();
+        const frescas = b ? await obrasComServico(b.sb, b.org, sid) : null;
+        mudadas = (frescas ?? lidas).filter((o) => aplicarNaObra(o, "atualizar", nome, S ?? null) > 0);
+      }
+      const b = mudadas.length ? await base() : null;
+      const erros = b ? await gravarObrasDoServico(b.sb, b.org, mudadas) : [];
+      setRascunho(null); setPergunta(null); reler?.();
+      const nObras = mudadas.length - erros.length;
+      const feito = escolha === "manter" ? `${nObras} ${nObras === 1 ? "obra ficou" : "obras ficaram"} como estava${nObras === 1 ? "" : "m"} (${nomesObras(mudadas)}). As obras novas usam a lista nova.`
+        : escolha === "atualizar" ? (mudadas.length ? `${nObras} ${nObras === 1 ? "obra passou" : "obras passaram"} à lista nova (${nomesObras(mudadas)}). O que o técnico já marcou ficou.` : "As obras já tinham esta lista.")
+          : "As obras novas já as usam.";
+      setMsg(erros.length ? { t: `Microtarefas gravadas. Não deu para gravar em: ${erros.join(" · ")}`, mau: true } : { t: `Microtarefas gravadas. ${feito}`, mau: false });
+    } catch (e) {
+      setMsg({ t: `Não foi possível gravar: ${(e as Error).message}`, mau: true });
+    } finally {
+      setAGravar(false);
+    }
+  };
+  const gravar = async () => {
+    if (!rascunho) return;
+    setAGravar(true); setMsg(null);
+    // as obras lêem-se agora (não as do início da página): alguém pode ter mexido entretanto
+    let lidas: ObraComServico[] | null = null;
+    try { const b = await base(); lidas = b ? await obrasComServico(b.sb, b.org, sid) : []; } catch { lidas = null; }
     setAGravar(false);
-    if (r.ok) { setRascunho(null); setMsg({ t: "Microtarefas gravadas. As obras novas já as usam; as que existem mudam em «Atualizar as microtarefas das obras».", mau: false }); }
-    else setMsg({ t: "erro" in r ? r.erro : "Não foi possível gravar.", mau: true });
+    if (lidas === null) { setMsg({ t: "Não deu para ler as obras com este serviço. Nada foi gravado; tente outra vez.", mau: true }); return; }
+    if (lidas.length) { setPergunta(lidas); return; }
+    await gravarCom(null, []);
   };
   const horasTotal = L.reduce((a, m) => a + (m.horas ?? 0), 0);
+  const horasAntes = gravada.reduce((a, m) => a + (m.horas ?? 0), 0);
 
   return (
     <section aria-labelledby="micro-servico" className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-sm)]">
@@ -45,7 +119,13 @@ export function MicrotarefasServico({ sid, nome, oficio, fase, pode }: { sid: st
         <h2 id="micro-servico" className="flex items-center gap-2 text-xl font-semibold tracking-tight"><ListChecks className="h-5 w-5 text-primary" aria-hidden="true" />Microtarefas</h2>
         {L.length > 0 && <span className="text-[16px] font-medium tabular-nums">{L.length} · {nfmt(horasTotal)} h</span>}
       </div>
-      <p className="mt-1 text-[15px] text-muted-foreground">O que o técnico marca na obra, por esta ordem. Vale para todas as obras com este serviço.</p>
+      <p className="mt-1 text-[15px] text-muted-foreground">O que o técnico marca na obra, por esta ordem. As obras novas com este serviço usam esta lista.</p>
+      {!!obras?.length && (
+        <p className="mt-2 flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[15px] text-amber-950 dark:bg-amber-950/40 dark:text-amber-100" data-testid="obras-do-servico">
+          <HardHat className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Em {obras.length} {obras.length === 1 ? "obra por acabar" : "obras por acabar"}: {nomesObras(obras)}. Ao gravar, pergunta se ficam como estão ou passam à lista nova.</span>
+        </p>
+      )}
 
       {!L.length && (
         <div className="mt-3 rounded-xl bg-muted/50 p-3 text-[15px]">
@@ -74,7 +154,15 @@ export function MicrotarefasServico({ sid, nome, oficio, fase, pode }: { sid: st
                 </span>
               )}
             </div>
-            {m.checklist.length > 0 && (
+            {pode ? (
+              // 2/12: os pontos editam-se aqui (um por linha), para refazer o serviço sem sair da ficha
+              <details className="pl-8 text-sm text-muted-foreground">
+                <summary className="min-h-8 cursor-pointer select-none py-1">{m.checklist.filter((c) => c.trim()).length ? `${m.checklist.filter((c) => c.trim()).length} ${m.checklist.filter((c) => c.trim()).length === 1 ? "ponto" : "pontos"}` : "Juntar pontos"}</summary>
+                <textarea aria-label={`Pontos de ${m.nome}, um por linha`} rows={Math.max(2, m.checklist.length + 1)} value={m.checklist.join("\n")}
+                  onChange={(e) => mudar((x) => { x[k].checklist = e.target.value.split("\n"); return x; })}
+                  placeholder="Um ponto por linha" className="mb-1 w-full rounded-lg border border-input bg-background px-2 py-1.5 text-[15px] text-foreground" />
+              </details>
+            ) : m.checklist.length > 0 && (
               <details className="pl-8 text-sm text-muted-foreground">
                 <summary className="min-h-8 cursor-pointer select-none py-1">{m.checklist.length} {m.checklist.length === 1 ? "ponto" : "pontos"}</summary>
                 <ul className="list-disc space-y-0.5 pb-1 pl-4">{m.checklist.map((c, j) => <li key={j}>{c}</li>)}</ul>
@@ -95,14 +183,57 @@ export function MicrotarefasServico({ sid, nome, oficio, fase, pode }: { sid: st
                 <Sparkles className="mr-1.5 h-4 w-4" aria-hidden="true" />{L.length ? "Trocar pelas" : "Usar as"} {proposta.length} tarefas do Infraspeak
               </Button>
             )}
-            {rascunho && <>
-              <Button type="button" variant="outline" className="min-h-10" disabled={aGravar} onClick={gravar}><Check className="mr-1.5 h-4 w-4" aria-hidden="true" />{aGravar ? "A gravar…" : "Gravar as microtarefas"}</Button>
-              <Button type="button" variant="ghost" className="min-h-10" disabled={aGravar} onClick={() => { setRascunho(null); setMsg(null); }}>Cancelar</Button>
-            </>}
           </div>
+          {/* 2/12: com mudanças por gravar, a barra fica à vista no fundo do ecrã (refazer muitos serviços sem perder nada) */}
+          {rascunho && (
+            <div role="region" aria-label="Microtarefas por gravar" className="sticky bottom-3 z-20 mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-primary/40 bg-card p-3 shadow-lg">
+              <span className="min-w-0 flex-1 text-[15px]">
+                <b className="font-medium">Por gravar</b>
+                <span className="tabular-nums text-muted-foreground"> · {gravada.length !== L.length ? `${gravada.length} → ${L.length} microtarefas` : `${L.length} microtarefas`}{Math.abs(horasAntes - horasTotal) > 0.001 ? ` · ${nfmt(horasAntes)} → ${nfmt(horasTotal)} h` : ""}</span>
+              </span>
+              <Button type="button" variant="ghost" className="min-h-10" disabled={aGravar} onClick={() => { setRascunho(null); setMsg(null); }}>Cancelar</Button>
+              <Button type="button" className="min-h-10" disabled={aGravar} onClick={gravar}><Check className="mr-1.5 h-4 w-4" aria-hidden="true" />{aGravar ? "A gravar…" : "Gravar as microtarefas"}</Button>
+            </div>
+          )}
         </>
       )}
       {msg && <p role={msg.mau ? "alert" : "status"} className={cn("mt-2 text-[15px]", msg.mau ? "text-destructive" : "text-success")}>{msg.t}</p>}
+      <Dialog open={!!pergunta} onOpenChange={(o) => { if (!o && !aGravar) setPergunta(null); }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{pergunta?.length === 1 ? "Este serviço está numa obra por acabar" : `Este serviço está em ${pergunta?.length ?? 0} obras por acabar`}</DialogTitle>
+            <DialogDescription>O que fazer às microtarefas {pergunta?.length === 1 ? "dessa obra" : "dessas obras"}? As obras novas usam sempre a lista nova.</DialogDescription>
+          </DialogHeader>
+          <ul className="space-y-1 text-[15px]" aria-label="Obras com este serviço">
+            {pergunta?.map((o) => {
+              const k = marcadasNaObra(o), fixa = o.tarefas.some((i) => o.obra.plano?.tasks[i]?.microFixa);
+              return (
+                <li key={o.negocioId} className="flex flex-wrap items-baseline gap-x-2 rounded-lg bg-muted/50 px-3 py-1.5">
+                  <span className="font-medium">{o.codigo}</span>
+                  <span className="text-muted-foreground">{o.tarefas.map((i) => o.obra.plano?.tasks[i]?.nomeObra || o.obra.plano?.tasks[i]?.nome).join(", ")}</span>
+                  {k > 0 && <span className="text-sm text-muted-foreground">· o técnico já marcou {k}</span>}
+                  {fixa && <span className="text-sm text-muted-foreground">· ficou como estava da última vez</span>}
+                </li>
+              );
+            })}
+          </ul>
+          <div className="grid gap-2">
+            <button type="button" disabled={aGravar} onClick={() => { if (pergunta) void gravarCom("manter", pergunta); }}
+              className="flex min-h-14 items-start gap-3 rounded-xl border border-input bg-card p-3 text-left hover:border-primary hover:bg-primary/[0.04] disabled:opacity-60">
+              <Lock className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+              <span><b className="block font-medium">Manter nas obras como estavam</b><span className="text-sm text-muted-foreground">Cada obra fica com a lista que tem hoje. O Catálogo deixa de a mudar.</span></span>
+            </button>
+            <button type="button" disabled={aGravar} onClick={() => { if (pergunta) void gravarCom("atualizar", pergunta); }}
+              className="flex min-h-14 items-start gap-3 rounded-xl border border-input bg-card p-3 text-left hover:border-primary hover:bg-primary/[0.04] disabled:opacity-60">
+              <RefreshCw className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+              <span><b className="block font-medium">Atualizar nas obras</b><span className="text-sm text-muted-foreground">As obras passam à lista nova. O que o técnico já marcou fica.</span></span>
+            </button>
+          </div>
+          <div className="flex justify-end">
+            <Button type="button" variant="ghost" className="min-h-10" disabled={aGravar} onClick={() => setPergunta(null)}>{aGravar ? "A gravar…" : "Voltar sem gravar"}</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }

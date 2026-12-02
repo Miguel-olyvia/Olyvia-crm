@@ -195,6 +195,8 @@ function microtarefasCru(t: Tarefa, S?: Estado | null, p?: Plano | null): { L: M
  *    como estão; as do Infraspeak que sobram juntam-se no fim, com ids novos; nada se apaga. Só uma vez (depois já têm a referência). */
 export function porFixar(t: Tarefa, S?: Estado | null, p?: Plano | null): Micro[] | null {
   if (t.exec?.estado === "validada" || t.corrige != null) return null;
+  // 2/12: a obra ficou com a lista que tinha quando o serviço mudou no Catálogo (servicoNasObras.ts)
+  if (t.microFixa && t.micro) return null;
   // 30/11: as que o gestor tirou desta tarefa não voltam
   const fora = new Set(t.microTiradas ?? []);
   const inf = (propostaMicro(t, p)?.L ?? []).filter((x) => !fora.has(x.ref ?? "n:" + x.n));

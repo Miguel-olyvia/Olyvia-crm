@@ -229,7 +229,7 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
           {cadaUm.map(([x, h]) => <li key={x} className="rounded-full bg-muted px-2.5 py-1 text-xs">{curto(x)} · <span className="font-medium tabular-nums">{nfmt(h)} h</span><span className="tabular-nums text-muted-foreground"> · {Math.round((h / somaH) * 100)} %</span></li>)}
         </ul>
       )}
-      <p className="text-xs text-muted-foreground">{ORIGEM[origem]} O técnico marca-as no Hoje dele.</p>
+      <p className="text-xs text-muted-foreground">{ORIGEM[origem]}{t.microFixa ? " Ficou como estava quando o serviço mudou no Catálogo: o Catálogo não a muda." : ""} O técnico marca-as no Hoje dele.</p>
     </section>
   );
 }

@@ -112,6 +112,9 @@ function LinhaServico({ i, K, onAbrir, min, alvo, compacta, semDesat }: { i: Ite
   );
 }
 
+/** 2/12: a ordem dos serviços como a lista os mostrou da última vez (pesquisa, filtro, ofício e ordem), para o «Seguinte» da ficha. */
+let ordemVista: SvcId[] | null = null;
+
 function Servicos({ S, itens, K, onAbrir, min, alvo }: { S: Ctx["S"]; itens: (ItemLista & { caminho: string; no: string | null })[]; K: Catalogo; onAbrir: (sid: SvcId) => void; min: number; alvo: number }) {
   const [q, setQ] = useState("");
   const [filtro, setFiltro] = useState<FiltroV1 | null>(null);
@@ -138,6 +141,7 @@ function Servicos({ S, itens, K, onAbrir, min, alvo }: { S: Ctx["S"]; itens: (It
     return { oficio: g.oficio, n: g.itens.length, m: u.length ? u.reduce((a, i) => a + i.m, 0) / u.length : null };
   }), [comOficio, q, filtro, ordem]);
   const total = grupos.reduce((a, g) => a + g.itens.length, 0);
+  ordemVista = grupos.flatMap((g) => g.itens.map((i) => i.sid));
   const nDesat = grupos.reduce((a, g) => a + g.itens.filter((i) => i.alertas.some((x) => x.id === "desatualizado")).length, 0);
   const escolherFiltro = (f: FiltroV1 | null) => { setFiltro(f); setMais({}); };
   const podeServicos = usePermissoesCatalogo().servicos;
@@ -200,6 +204,21 @@ function Servicos({ S, itens, K, onAbrir, min, alvo }: { S: Ctx["S"]; itens: (It
   );
 }
 /** O ofício (nome) de um nó da árvore. */
+/** 2/12: o serviço anterior e o seguinte do aberto: pela ordem que a lista mostrou; aberto pelo endereço, os do mesmo ofício, em uso primeiro. */
+function vizinhosDe(sid: SvcId, itens: (ItemLista & { no: string | null })[], K: Catalogo) {
+  const nome = new Map(itens.map((i) => [i.sid, i.n]));
+  let ordem = ordemVista && ordemVista.includes(sid) ? ordemVista : null;
+  if (!ordem) {
+    const of = (i: ItemLista & { no: string | null }) => oficioDe(K, i.no) ?? i.oficio;
+    const meu = itens.find((i) => i.sid === sid);
+    ordem = itens.filter((i) => !meu || of(i) === of(meu)).sort((a, b) => (Number(b.emUso) - Number(a.emUso)) || b.usos - a.usos).map((i) => i.sid);
+  }
+  const k = ordem.indexOf(sid);
+  if (k < 0) return undefined;
+  const de = (x?: SvcId) => (x && nome.has(x) ? { sid: x, n: nome.get(x)! } : undefined);
+  return { ant: de(ordem[k - 1]), seg: de(ordem[k + 1]), pos: k + 1, total: ordem.length };
+}
+
 function oficioDe(K: Catalogo, no: string | null): string | null {
   if (!no) return null;
   const n = K.arvore.find((x) => x.id === no);
@@ -647,7 +666,8 @@ export function CatalogoV1({ S, run, real, rota }: Ctx & { real?: FichaProdutoRe
     return (
       <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-6 sm:px-8 sm:pt-10">
         {barraRota}
-        {painelFicha(<FichaServicoSimples key={aberto} S={S} C={C} run={run} sid={aberto} voltar={() => { voltarPara.current = aberto; setAberto(null); }} anunciar={anunciar} verLigacoes={verLigacoes} />)}
+        {painelFicha(<FichaServicoSimples key={aberto} S={S} C={C} run={run} sid={aberto} voltar={() => { voltarPara.current = aberto; setAberto(null); }} anunciar={anunciar} verLigacoes={verLigacoes}
+          vizinhos={vizinhosDe(aberto, itens, K)} irPara={(sid) => { setAberto(sid); window.scrollTo({ top: 0 }); }} />)}
         {regiao}
       </div>
     );

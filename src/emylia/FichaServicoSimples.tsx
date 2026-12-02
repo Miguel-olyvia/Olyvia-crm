@@ -6,7 +6,7 @@
 // para muitas, pecasFicha.tsx); equipamentos e consumíveis numa linha limpa cada um, com a conta numa só linha
 // e o total do bloco; e a secção "Entulho" (se gera, de onde vem e a conta, entulho.ts e entulhoPadrao.ts).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Clock, Info, Package, Plus, TriangleAlert, UserX, Waypoints, Wrench } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Info, Package, Plus, TriangleAlert, UserX, Waypoints, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -35,7 +35,7 @@ import { catalogoParcial, orgDoCatalogoLido } from "./real/catalogoLeve";
 import { escolherProdutoDoServidor, produtoDeLinha, usePesquisaProdutos } from "./real/pesquisaProdutos";
 import { normal } from "./catalogo";
 import { FASES_OBRA, fasesDoServico, fasesPadrao, type FaseObra } from "./fasesObra";
-import { MicrotarefasServico } from "./MicrotarefasServico";
+import { MicrotarefasServico, useObrasComServico } from "./MicrotarefasServico";
 
 const CARTAO = "rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)] sm:p-6";
 const ROT = "text-[15px] font-medium";
@@ -84,6 +84,9 @@ type PropsFicha = {
   S: Estado; C: Custos; run: (fn: () => void) => void; sid: SvcId; voltar: () => void; anunciar: (msg: string) => void;
   /** Abre o mapa das ligações (separador Ligações) centrado num serviço ou produto. Sem ele, não há o botão. */
   verLigacoes?: (r: { t: "svc" | "prod"; id: string }) => void;
+  /** 2/12 (Rúben: «vamos estar a refazer muitos serviços»): o serviço anterior e o seguinte da lista, para passar de um ao outro sem voltar */
+  vizinhos?: { ant?: { sid: SvcId; n: string }; seg?: { sid: SvcId; n: string }; pos: number; total: number };
+  irPara?: (sid: SvcId) => void;
 };
 
 /** A ficha; sem receita (serviço que não está em uso nem no Catálogo) mostra só o aviso e o "Voltar". */
@@ -107,8 +110,28 @@ const MODOS: { k: ModoEntulho; t: string; d: string }[] = [
   { k: "m3", t: "m³ por unidade", d: "Um volume fixo por unidade do serviço." },
 ];
 
-function Ficha({ S, C, run, sid, voltar, anunciar, verLigacoes }: PropsFicha) {
+function Ficha({ S, C, run, sid, voltar, anunciar, verLigacoes, vizinhos, irPara }: PropsFicha) {
   const titulo = useRef<HTMLHeadingElement>(null);
+  // 2/12: as obras por acabar com este serviço, e as microtarefas por gravar (não se muda de serviço com elas)
+  const { obras, reler } = useObrasComServico(sid);
+  const [porGravar, setPorGravar] = useState(false);
+  const [travou, setTravou] = useState(false);
+  const sair = (f: () => void) => {
+    if (porGravar) { setTravou(true); document.getElementById("micro-servico")?.scrollIntoView({ block: "center", behavior: "smooth" }); anunciar("Grave ou cancele as microtarefas primeiro"); return; }
+    f();
+  };
+  const ir = (x?: { sid: SvcId }) => { if (x && irPara) sair(() => irPara(x.sid)); };
+  useEffect(() => {
+    // Alt + seta: o serviço anterior ou o seguinte
+    const tecla = (e: KeyboardEvent) => {
+      if (!e.altKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+      const alvo = e.key === "ArrowLeft" ? vizinhos?.ant : vizinhos?.seg;
+      if (!alvo) return;
+      e.preventDefault(); ir(alvo);
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  });
   const K = useCatalogo();
   useEffect(() => { titulo.current?.focus(); }, [sid]);
   const s = S.svc[sid] ?? null, cat = itemCatalogo(sid);
@@ -223,9 +246,23 @@ function Ficha({ S, C, run, sid, voltar, anunciar, verLigacoes }: PropsFicha) {
   return (
     <article aria-labelledby="ficha-t">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button type="button" onClick={voltar} className="inline-flex min-h-11 items-center gap-2 rounded-lg pr-3 text-[15px] font-medium text-muted-foreground hover:text-foreground">
+        <button type="button" onClick={() => sair(voltar)} className="inline-flex min-h-11 items-center gap-2 rounded-lg pr-3 text-[15px] font-medium text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-5 w-5" aria-hidden="true" />Voltar ao Catálogo
         </button>
+        {vizinhos && irPara && (vizinhos.ant || vizinhos.seg) && (
+          <nav aria-label="Outros serviços" className="flex items-center gap-1 text-[15px]">
+            <button type="button" disabled={!vizinhos.ant} onClick={() => ir(vizinhos.ant)} title={vizinhos.ant ? `Anterior: ${vizinhos.ant.n} (Alt + ←)` : undefined}
+              aria-label={vizinhos.ant ? `Serviço anterior: ${vizinhos.ant.n}` : "Sem serviço anterior"} className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30">
+              <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+            </button>
+            <span className="tabular-nums text-muted-foreground">{vizinhos.pos} de {vizinhos.total}</span>
+            <button type="button" disabled={!vizinhos.seg} onClick={() => ir(vizinhos.seg)} title={vizinhos.seg ? `Seguinte: ${vizinhos.seg.n} (Alt + →)` : undefined}
+              aria-label={vizinhos.seg ? `Serviço seguinte: ${vizinhos.seg.n}` : "Sem serviço seguinte"}
+              className="inline-flex min-h-11 max-w-[16rem] items-center gap-1 rounded-lg px-2 font-medium text-primary hover:bg-primary/[0.06] disabled:opacity-30">
+              <span className="truncate">{vizinhos.seg ? `Seguinte: ${vizinhos.seg.n}` : "Seguinte"}</span><ChevronRight className="h-5 w-5 shrink-0" aria-hidden="true" />
+            </button>
+          </nav>
+        )}
         {verLigacoes && (
           <button type="button" onClick={() => verLigacoes({ t: "svc", id: sid })} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-[15px] font-medium text-muted-foreground hover:text-foreground">
             <Waypoints className="h-5 w-5" aria-hidden="true" />Ver ligações
@@ -341,7 +378,8 @@ function Ficha({ S, C, run, sid, voltar, anunciar, verLigacoes }: PropsFicha) {
       </Seccao>
 
       {/* 25/11: as microtarefas do serviço (o que o técnico marca na obra) */}
-      <MicrotarefasServico sid={sid} nome={nome} oficio={oficio} fase={fases[0]} pode={pode} />
+      {travou && porGravar && <p role="alert" className="mt-6 text-[15px] font-medium text-destructive">Há microtarefas por gravar: grave-as ou cancele antes de mudar de serviço.</p>}
+      <MicrotarefasServico sid={sid} nome={nome} oficio={oficio} fase={fases[0]} pode={pode} S={S} obras={obras} reler={reler} onPorGravar={(v) => { setPorGravar(v); if (!v) setTravou(false); }} />
 
       {/* ---------------------------------------------------------- equipamentos */}
       <Seccao id="eq-t" titulo="Equipamentos" total={`${eur(c.eq)} €/${un}`}>

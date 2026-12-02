@@ -374,6 +374,8 @@ export interface Tarefa { nome: string; svcs: SvcId[]; dia: number; dur: number;
   /** 25/11: o gestor mudou a lista à mão (A.microtarefas): não volta a ser trocada pela proposta */ microMao?: true;
   /** 30/11 (1050: as microtarefas tiradas voltavam ao abrir o Estúdio): as que o gestor tirou desta tarefa (a referência do Infraspeak, ou
    *  "n:" + o nome). A atualização pelo Infraspeak (microtarefas.ts: porFixar) não as volta a juntar. */ microTiradas?: string[];
+  /** 2/12 (Rúben: «perguntar se quero manter na obra como estava ou alterar»): a lista desta obra ficou como estava quando o serviço
+   *  mudou no Catálogo: o Catálogo e o Infraspeak já não a mudam (porFixar). Sai com «Atualizar nas obras» (servicoNasObras.ts). */ microFixa?: true;
   /** 24/11: uma tarefa interna (sem serviço do Catálogo e sem custo para o cliente): não muda o valor do contrato nem pede adenda */ interna?: true;
   /** 25/11: o lugar na lista da fase, quando o gestor a arrastou (ordemPlano.ts); sem ele, a ordem é a da data de início */ ordem?: number;
   /** 25/11 (Rúben: «permitir antecipar»): o gestor pô-la antes do fim da fase anterior; as fases não a empurram (ajustesPlano.ts) */ antecipada?: true;
