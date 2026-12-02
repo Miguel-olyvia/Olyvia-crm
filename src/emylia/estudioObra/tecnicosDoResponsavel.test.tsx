@@ -66,7 +66,9 @@ describe("quem faz cada microtarefa: a duração divide-se", () => {
   it("2 horas com 2 técnicos demoram 1; cada um faz 1", () => {
     expect(duracaoDaMicro(L[0])).toBe(1);
     expect(duracaoDaMicro(L[1])).toBe(2);
-    expect(horasCorridas(L)).toBe(7); // 1 + 2 + 4, de 8 h de trabalho
+    // 2/12: pessoas diferentes trabalham ao mesmo tempo: «Tirar o entulho» (do técnico da tarefa) corre com as outras; o «b» faz 1 + 4
+    expect(horasCorridas(L)).toBe(5);
+    expect(horasCorridas(L.map((m, i) => (i ? { ...m, apos: [i - 1] } : m)))).toBe(7); // com dependências, uma a seguir à outra: 1 + 2 + 4
     const H = horasPorPessoa(L, "rafa");
     expect(H.get("a")).toBe(1);
     expect(H.get("b")).toBe(5);
@@ -98,7 +100,9 @@ describe("quem faz cada microtarefa: a duração divide-se", () => {
     const X: Micro[] = [{ id: 0, n: "A", h: 8 }, { id: 1, n: "B", h: 8 }, { id: 2, n: "C", h: 8 }];
     expect([...diasDasMicro({ dur: 3 }, X).values()]).toEqual([0, 1, 2]);
     // A e B a dois: 4 + 4 + 8 = 16 h corridas em 3 dias; A e B cabem no primeiro dia
-    expect([...diasDasMicro({ dur: 3 }, X.map((m) => (m.id < 2 ? { ...m, tecs: ["a", "b"] } : m))).values()]).toEqual([0, 0, 1]);
+    expect([...diasDasMicro({ dur: 3 }, X.map((m) => (m.id < 2 ? { ...m, tecs: ["a", "b"] } : { ...m, tecs: ["a"] }))).values()]).toEqual([0, 0, 1]);
+    // 2/12: a C de outra pessoa (o técnico da tarefa) começa logo, ao mesmo tempo
+    expect([...diasDasMicro({ dur: 3 }, X.map((m) => (m.id < 2 ? { ...m, tecs: ["a", "b"] } : m))).values()]).toEqual([0, 1, 0]);
   });
 
   it("mudarMicro guarda quem faz, sem repetidos, e [] volta ao técnico da tarefa", () => {
@@ -121,6 +125,8 @@ describe("no Estúdio: a tarefa segue quem faz as microtarefas", () => {
     t.micro = [{ id: 0, n: "Partir", h: 8 }, { id: 1, n: "Tirar o entulho", h: 8 }];
     t.h = 16; t.dur = 2;
     const fim0 = t.dia + t.dur;
+    // 2/12: a 2.ª depende da 1.ª (senão, com outras pessoas, corriam ao mesmo tempo)
+    A.microtarefas(d.id, ti, { k: "apos", id: 1, apos: [0] });
     expect(A.microtarefas(d.id, ti, { k: "tecs", id: 0, tecs: ["a", "b"] })).toBe(true);
     expect({ h: t.h, dur: t.dur }).toEqual({ h: 16, dur: 2 }); // 4 + 8 = 12 h corridas: ainda 2 dias
     expect(A.microtarefas(d.id, ti, { k: "tecs", id: 1, tecs: ["a", "b"] })).toBe(true);
@@ -152,7 +158,7 @@ describe("no Estúdio: a tarefa segue quem faz as microtarefas", () => {
       expect(t.micro[0].tecs).toEqual(["t-aj1", "t-aj2"]);
       expect(screen.getByText("÷ 2 = 1 h")).toBeTruthy();
       expect(within(screen.getByRole("group", { name: "Quem faz «Partir»" })).getByText(/33 % do tempo da tarefa/)).toBeTruthy();
-      expect(screen.getByText(/Com as pessoas alocadas demoram/)).toBeTruthy();
+      expect(screen.getByText(/Com as pessoas alocadas/)).toBeTruthy();
       const cada = screen.getByRole("list", { name: "Horas de cada pessoa nesta tarefa" });
       expect(within(cada).getByText(/Ana/)).toBeTruthy();
       expect(t.h).toBe(4); // as horas de trabalho não mudam

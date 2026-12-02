@@ -181,9 +181,44 @@ describe("as divisões da casa de uma tarefa (2/12)", () => {
     const ti = p.tasks.findIndex((x) => !x.exec);
     const estado = p.estado;
     expect(A.areasDaTarefa(d.id, ti, [{ nome: " Cozinha " }, { nome: "cozinha" }, { nome: "Sala", h: 3.456, m2: 20 }])).toBe(true);
-    expect(p.tasks[ti].areas).toEqual([{ nome: "Cozinha" }, { nome: "Sala", h: 3.46, m2: 20 }]);
+    expect(p.tasks[ti].areas).toEqual([{ nome: "Cozinha", k: 0 }, { nome: "Sala", k: 1, h: 3.46, m2: 20 }]);
     expect(p.estado).toBe(estado);
     expect(A.areasDaTarefa(d.id, ti, [])).toBe(true);
     expect(p.tasks[ti].areas).toBeUndefined();
+  });
+});
+
+describe("as microtarefas pelas divisões e ao mesmo tempo (2/12)", () => {
+  it("cada área fica com a lista da base, com as horas pela parte dela; tirar as áreas repõe a lista", () => {
+    const { A, d, p } = obra();
+    const ti = p.tasks.findIndex((x) => !x.exec && x.tec);
+    const t = p.tasks[ti];
+    t.micro = [{ id: 0, n: "Picar", h: 6 }, { id: 1, n: "Remover", h: 2 }];
+    t.h = 8; t.dur = 1;
+    A.areasDaTarefa(d.id, ti, [{ nome: "Cozinha", h: 6 }, { nome: "Sala", h: 2 }]);
+    expect(t.micro!.map((m) => [m.id, m.area, m.h])).toEqual([[0, "Cozinha", 4.5], [1, "Cozinha", 1.5], [100000, "Sala", 1.5], [100001, "Sala", 0.5]]);
+    expect(t.microBase!.length).toBe(2);
+    A.areasDaTarefa(d.id, ti, []);
+    expect(t.micro!.map((m) => [m.id, m.area, m.h])).toEqual([[0, undefined, 6], [1, undefined, 2]]);
+  });
+  it("com técnicos diferentes as microtarefas correm ao mesmo tempo; com a dependência, uma espera pela outra", async () => {
+    const { agendaDasMicro, horasCorridas } = await import("../microtarefas");
+    const L = [{ id: 0, n: "A", h: 8, tecs: ["a"] }, { id: 1, n: "B", h: 8, tecs: ["b"] }];
+    expect(horasCorridas(L, "a")).toBe(8);
+    expect(horasCorridas([L[0], { ...L[1], apos: [0] }], "a")).toBe(16);
+    // sem ninguém, faz o técnico da tarefa (a mesma pessoa: uma depois da outra)
+    expect(horasCorridas([{ id: 0, n: "A", h: 8 }, { id: 1, n: "B", h: 8, tecs: ["a"] }], "a")).toBe(16);
+    expect(agendaDasMicro(L, "a").get(1)).toEqual({ ini: 0, fim: 8 });
+  });
+  it("na tarefa: passar uma microtarefa a outro técnico encurta os dias", () => {
+    const { A, d, p } = obra();
+    const ti = p.tasks.findIndex((x) => !x.exec && x.tec);
+    const t = p.tasks[ti];
+    t.micro = [{ id: 0, n: "Picar", h: 8 }, { id: 1, n: "Remover", h: 8 }];
+    t.h = 16; t.dur = 2;
+    A.microtarefas(d.id, ti, { k: "tecs", id: 1, tecs: ["outro-tec"] });
+    expect(t.dur).toBe(1);
+    A.microtarefas(d.id, ti, { k: "apos", id: 1, apos: [0] });
+    expect(t.dur).toBe(2);
   });
 });

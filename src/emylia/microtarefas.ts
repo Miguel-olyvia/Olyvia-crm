@@ -29,19 +29,46 @@ export interface Micro { id: number; n: string; h?: number; ref?: string;
    *  o gestor mudou as horas só nesta obra */ hBase?: number;
   /** 30/11 (Rúben: «meter em cada microtarefa o técnico que vai estar alocado a fazer isso; se levar 2 horas, com 2 técnicos leva só
    *  uma»): quem a faz (ids dos técnicos: o responsável da tarefa e os técnicos dele). Sem ninguém, faz-a o técnico da tarefa. As horas
-   *  (`h`) são o trabalho de uma pessoa; com N pessoas demora h ÷ N (horasCorridas) e cada uma faz h ÷ N. */ tecs?: string[] }
+   *  (`h`) são o trabalho de uma pessoa; com N pessoas demora h ÷ N (horasCorridas) e cada uma faz h ÷ N. */ tecs?: string[];
+  /** 2/12 (Rúben: «caso estejam selecionadas divisões, cada uma das áreas fica com as microtarefas»): a divisão da casa desta microtarefa
+   *  (Tarefa.areas). As divididas têm o id da base + ID_AREA × a chave da área (a primeira guarda os ids e as marcas do técnico). */ area?: string;
+  /** 2/12 (Rúben: «podem acontecer ao mesmo tempo se não houver dependência»): as microtarefas (ids) que têm de acabar antes desta começar.
+   *  Sem elas, só espera pela mesma pessoa (agendaDasMicro). */ apos?: number[] }
 
 /* ------------------------------------------------------------------ 30/11: quem faz cada microtarefa */
 /** Quantas pessoas fazem a microtarefa (pelo menos uma: o técnico da tarefa). */
 export const pessoasDaMicro = (m: Pick<Micro, "tecs">): number => Math.max(1, m.tecs?.length ?? 0);
 /** O tempo que a microtarefa demora: as horas de trabalho a dividir por quem a faz (2 h com 2 técnicos = 1 h). */
 export const duracaoDaMicro = (m: Pick<Micro, "h" | "tecs">): number => (m.h ?? 0) / pessoasDaMicro(m);
-/** O tempo que a lista demora (a soma das durações); sem ninguém alocado, é a soma das horas. */
-export const horasCorridas = (L: readonly Micro[]): number => r2(L.reduce((a, m) => a + duracaoDaMicro(m), 0));
+/**
+ * 2/12 (Rúben: «se um técnico A faz uma e o técnico B faz outra, então elas podem acontecer ao mesmo tempo se não houver dependência,
+ * podendo poupar tempo»). Quando cada microtarefa começa e acaba (em horas de trabalho desde o início da tarefa): cada pessoa faz as suas
+ * pela ordem da lista; uma microtarefa com várias pessoas espera que todas estejam livres; as que dependem de outras (`apos`) esperam
+ * que essas acabem. Sem ninguém escolhido, faz-a `dono` (o técnico da tarefa). Com uma só pessoa é a soma de sempre.
+ */
+export function agendaDasMicro(L: readonly Micro[], dono?: string | null, dur: (m: Micro) => number = duracaoDaMicro): Map<number, { ini: number; fim: number }> {
+  const livre = new Map<string, number>(), res = new Map<number, { ini: number; fim: number }>();
+  const eu = dono || "·";
+  for (const m of L) {
+    const quem = m.tecs?.length ? m.tecs : [eu];
+    const dep = (m.apos ?? []).reduce((a, id) => Math.max(a, res.get(id)?.fim ?? 0), 0);
+    const ini = quem.reduce((a, q) => Math.max(a, livre.get(q) ?? 0), dep);
+    const fim = ini + Math.max(0, dur(m));
+    for (const q of quem) livre.set(q, fim);
+    res.set(m.id, { ini, fim });
+  }
+  return res;
+}
+/** O tempo que a lista demora: com uma pessoa, a soma das durações; com várias a trabalhar ao mesmo tempo, até a última acabar. */
+export const horasCorridas = (L: readonly Micro[], dono?: string | null): number => {
+  let fim = 0;
+  for (const x of agendaDasMicro(L, dono).values()) fim = Math.max(fim, x.fim);
+  return r2(fim);
+};
 /** Quanto do tempo o trabalho demora com as pessoas alocadas (1 = igual às horas de trabalho; 0,5 = metade). */
-export function razaoCorrida(L: readonly Micro[]): number {
+export function razaoCorrida(L: readonly Micro[], dono?: string | null): number {
   const soma = L.reduce((a, m) => a + (m.h ?? 0), 0);
-  return soma > 0 ? L.reduce((a, m) => a + duracaoDaMicro(m), 0) / soma : 1;
+  return soma > 0 ? horasCorridas(L, dono) / soma : 1;
 }
 /** O peso de cada microtarefa no tempo da tarefa (0 a 1, pela duração: com mais gente pesa menos); sem horas na lista, todas igual. */
 export function pesosDasMicro(L: readonly Micro[]): Map<number, number> {
@@ -288,7 +315,7 @@ export function ajustePorFazer(t: Tarefa, S?: Estado | null, p?: Plano | null, h
   // a subir (ou igual), os dias nunca encolhem; a corrigir para baixo (a espera contada como horas), os dias são o trabalho mais a espera
   // sem horas novas nem espera, os dias ficam (uma tarefa com mais pessoas tem menos dias do que horas ÷ 8)
   // 30/11: com várias pessoas numa microtarefa, os dias contam o tempo que o trabalho demora (as horas ÷ quem as faz), não as horas
-  const rz = soma != null ? razaoCorrida(microtarefasDe(t, S, p).L) : 1;
+  const rz = soma != null ? razaoCorrida(microtarefasDe(t, S, p).L, t.tec) : 1;
   let dur = h < t.h ? diasDe(h * rz) + espera : h > t.h || espera ? Math.max(diasDe(h * rz) + espera, t.dur) : t.dur;
   // 25/11: dias que a regra pôs com as esperas somadas descem para a maior espera
   if (somada > espera && h === t.h && t.dur === diasDe(h) + somada) dur = diasDe(h) + espera;
@@ -328,7 +355,7 @@ export const nomesFeitos = (t: Tarefa, L: Micro[]): string[] => { const f = micr
 /* ------------------------------------------------------------------ o gestor muda a lista desta obra */
 export type MudancaMicro =
   // 30/11: juntar da lista (a biblioteca): com as horas de base, a referência, os pontos e a espera
-  | { k: "juntar"; n: string; h?: number; ref?: string; det?: string[]; dias?: number; quem?: string }
+  | { k: "juntar"; n: string; h?: number; ref?: string; det?: string[]; dias?: number; quem?: string; /** 2/12: na lista de uma divisão */ area?: string }
   // 30/11 (Rúben: «alterar apenas nessa obra o valor base da duração dessa microtask»)
   | { k: "horas"; id: number; h: number }
   // 2/12 (Rúben: «permitir editar dias de espera»): os dias de espera (secagem, cura) de uma microtarefa, só nesta obra (0 tira-a)
@@ -342,6 +369,8 @@ export type MudancaMicro =
   | { k: "dia"; id: number; dia: number | null }
   // 30/11 (Rúben: «em cada microtarefa o técnico que vai estar alocado»): quem a faz ([] volta ao técnico da tarefa)
   | { k: "tecs"; id: number; tecs: string[] }
+  // 2/12 (Rúben: «ao mesmo tempo se não houver dependência»): só começa depois destas (ids); [] tira a dependência
+  | { k: "apos"; id: number; apos: number[] }
   // 2/12 (Rúben: «caso tenha técnicos dentro do técnico, selecionar um ou vários dos seus técnicos para esta função, o que diminui o tempo
   // da tarefa»): os técnicos do responsável que o ajudam na tarefa toda (todas as microtarefas); [] volta a ser só o responsável
   | { k: "ajudantes"; tecs: string[] };
@@ -369,7 +398,7 @@ export function mudarMicro(t: Tarefa, m: MudancaMicro, S?: Estado | null, p?: Pl
       const k = m.ref ?? "n:" + n;
       if (t.microTiradas?.includes(k)) { t.microTiradas = t.microTiradas.filter((x) => x !== k); if (!t.microTiradas.length) delete t.microTiradas; }
       L.push({ id, n, ...(h != null ? { h } : {}), ...(m.ref ? { ref: m.ref } : {}), ...(m.det?.length ? { det: m.det.map(limpo).filter(Boolean) } : {}),
-        ...(m.dias ? { dias: m.dias } : {}), ...(m.quem ? { quem: m.quem } : {}) });
+        ...(m.dias ? { dias: m.dias } : {}), ...(m.quem ? { quem: m.quem } : {}), ...(m.area ? { area: m.area } : {}) });
       texto = `juntou «${n}»${h != null ? ` (${String(h).replace(".", ",")} h)` : ""}`;
     }
   } else if (i >= 0 && m.k === "mudar") {
@@ -408,6 +437,15 @@ export function mudarMicro(t: Tarefa, m: MudancaMicro, S?: Estado | null, p?: Pl
       const nome = (x: string) => (TECNICOS.find((y) => y.id === x)?.n ?? x).split(" ")[0];
       texto = aj.length ? `${nome(dono!)} com ${aj.map(nome).join(" e ")} na tarefa toda (${aj.length + 1} pessoas)` : `só ${dono ? nome(dono) : "o técnico da tarefa"} na tarefa toda`;
     }
+  } else if (i >= 0 && m.k === "apos") {
+    const ok = new Set(L.map((x) => x.id));
+    const apos = [...new Set(m.apos)].filter((x) => x !== L[i].id && ok.has(x)).slice(0, 10);
+    if (JSON.stringify(apos) !== JSON.stringify(L[i].apos ?? [])) {
+      const { apos: _a, ...resto } = L[i];
+      L[i] = apos.length ? { ...resto, apos } : resto;
+      const nomes = apos.map((x) => `«${L.find((y) => y.id === x)?.n ?? x}»`);
+      texto = apos.length ? `«${L[i].n}» só começa depois de ${nomes.join(" e ")}` : `«${L[i].n}» já não espera por outra microtarefa`;
+    }
   } else if (i >= 0 && m.k === "horas") {
     const h = Math.max(0, Math.round((Number.isFinite(m.h) ? m.h : 0) * 4) / 4);
     if (h !== (L[i].h ?? 0)) {
@@ -437,6 +475,33 @@ export function mudarMicro(t: Tarefa, m: MudancaMicro, S?: Estado | null, p?: Pl
   return texto;
 }
 
+/* ------------------------------------------------------------------ 2/12: as microtarefas pelas divisões da casa */
+/** O salto dos ids de cada divisão (a chave da área × ID_AREA + o id da base). */
+export const ID_AREA = 100000;
+/** A lista da tarefa repartida pelas divisões: cada uma com a lista da base, as horas pela parte dela (0 a 1). O que o gestor mudou numa
+ *  microtarefa de uma divisão (o texto, quem a faz, o dia, os pontos, as horas à mão) fica; as juntadas à mão numa divisão também. */
+export function dividirPelasAreas(base: readonly Micro[], atual: readonly Micro[], areas: readonly { nome: string; k: number; parte: number }[]): Micro[] {
+  const porId = new Map(atual.map((m) => [m.id, m]));
+  const out: Micro[] = [];
+  for (const a of areas) for (const b of base) {
+    const id = (b.id % ID_AREA) + ID_AREA * a.k, v = porId.get(id);
+    const { hBase: _b, area: _a, ...limpa } = b;
+    const h = b.h != null ? r2(b.h * a.parte) : undefined;
+    const novo: Micro = { ...limpa, id, area: a.nome, ...(h != null ? { h } : {}) };
+    if (!v) { out.push(novo); continue; }
+    out.push({ ...novo, n: v.n, ...(v.tecs ? { tecs: v.tecs } : {}), ...(v.dia != null ? { dia: v.dia } : {}), ...(v.det ? { det: v.det } : {}),
+      ...(v.dias != null ? { dias: v.dias } : {}), ...(v.hBase != null && v.h != null ? { h: v.h, hBase: v.hBase } : {}) });
+  }
+  const ids = new Set(out.map((m) => m.id));
+  for (const m of atual) if (m.area && areas.some((a) => a.nome === m.area) && !ids.has(m.id)) out.push(m);
+  return out;
+}
+/** A lista sem divisões: a base, com o que o gestor mudou nas da primeira divisão (os mesmos ids). */
+export function juntarAsAreas(base: readonly Micro[], atual: readonly Micro[]): Micro[] {
+  const porId = new Map(atual.map((m) => [m.id, m]));
+  return base.map((b) => { const v = porId.get(b.id); const { area: _a, ...x } = b; return v ? { ...x, n: v.n, ...(v.tecs ? { tecs: v.tecs } : {}), ...(v.det ? { det: v.det } : {}) } : x; });
+}
+
 /* ------------------------------------------------------------------ 30/11: os dias de espera de uma tarefa (secagens, curas) */
 // Rúben: «há tarefas que estão a gerar dias de espera […] quando há dias de espera, identificar no Gantt e permitir clicar para retirar ou
 // aumentar, e isso muda dinamicamente todo o plano». A espera de uma tarefa é a maior das microtarefas (`dias`).
@@ -461,7 +526,7 @@ export function listaComEspera(L: readonly Micro[], n: number): Micro[] {
 
 /* ------------------------------------------------------------------ 30/11: a tarefa segue as microtarefas desta obra */
 /** As mudanças que mexem nas horas da lista (e, por isso, nas horas e nos dias da tarefa). */
-export const mexeNasHoras = (m: MudancaMicro): boolean => m.k === "horas" || m.k === "espera" || m.k === "tirar" || m.k === "tecs" || m.k === "ajudantes" || (m.k === "juntar" && ((m.h ?? 0) > 0 || (m.dias ?? 0) > 0));
+export const mexeNasHoras = (m: MudancaMicro): boolean => m.k === "horas" || m.k === "espera" || m.k === "tirar" || m.k === "tecs" || m.k === "ajudantes" || m.k === "apos" || (m.k === "juntar" && ((m.h ?? 0) > 0 || (m.dias ?? 0) > 0));
 /** 2/12: os técnicos que ajudam o responsável na tarefa toda (estão em todas as microtarefas), e os que só estão nalgumas. */
 export function ajudantesDaLista(L: readonly Micro[], dono: string | null): { todos: string[]; alguns: string[] } {
   if (!L.length) return { todos: [], alguns: [] };
@@ -471,26 +536,26 @@ export function ajudantesDaLista(L: readonly Micro[], dono: string | null): { to
   return { todos, alguns };
 }
 /** O que, na lista, decide as horas e os dias da tarefa: as horas de trabalho, o tempo que demoram (com quem as faz) e a maior espera. */
-export const pesoDaLista = (L: readonly Micro[]): string =>
-  `${r2(L.reduce((x, y) => x + (y.h ?? 0), 0))}|${horasCorridas(L)}|${L.reduce((x, y) => Math.max(x, y.dias ?? 0), 0)}`;
+export const pesoDaLista = (L: readonly Micro[], dono?: string | null): string =>
+  `${r2(L.reduce((x, y) => x + (y.h ?? 0), 0))}|${horasCorridas(L, dono)}|${L.reduce((x, y) => Math.max(x, y.dias ?? 0), 0)}`;
 /** O ritmo da tarefa (horas por dia de trabalho), para os dias acompanharem as horas: nunca menos de 8 h (um técnico); uma tarefa com
  *  mais gente (menos dias do que horas ÷ 8) guarda esse ritmo. */
-export const ritmoDaTarefa = (t: Pick<Tarefa, "h" | "dur">, L: readonly Micro[]): number => {
+export const ritmoDaTarefa = (t: Pick<Tarefa, "h" | "dur"> & { tec?: string | null }, L: readonly Micro[]): number => {
   const espera = L.reduce((a, m) => Math.max(a, m.dias ?? 0), 0);
   // 30/11: o ritmo mede-se no tempo que o trabalho demora (com várias pessoas numa microtarefa, menos do que as horas)
-  return Math.max(8, (t.h * razaoCorrida(L)) / Math.max(1, t.dur - espera));
+  return Math.max(8, (t.h * razaoCorrida(L, t.tec)) / Math.max(1, t.dur - espera));
 };
 /**
  * 30/11 (Rúben: «a duração está a ser calculada a partir das microtarefas […] esta obra vai ser menor do que o total das microtarefas»).
  * As horas e os dias da tarefa pela lista desta obra: as horas são a soma das microtarefas; os dias, essas horas ao ritmo da tarefa mais a
  * maior espera (nunca menos de `min`). null: a lista não tem horas.
  */
-export function tarefaPelasMicro(t: Pick<Tarefa, "h" | "dur">, L: readonly Micro[], ritmo: number, min = 1): { h: number; dur: number } | null {
+export function tarefaPelasMicro(t: Pick<Tarefa, "h" | "dur"> & { tec?: string | null }, L: readonly Micro[], ritmo: number, min = 1): { h: number; dur: number } | null {
   const soma = r2(L.reduce((a, m) => a + (m.h ?? 0), 0));
   if (!(soma > 0)) return null;
   const espera = L.reduce((a, m) => Math.max(a, m.dias ?? 0), 0);
   // 30/11 (Rúben: «se levar 2 horas, com 2 técnicos leva só uma»): as horas da tarefa são o trabalho (a soma); os dias, o tempo que demora
-  return { h: soma, dur: Math.max(min, Math.max(1, Math.ceil(horasCorridas(L) / Math.max(8, ritmo) - 1e-9)) + espera) };
+  return { h: soma, dur: Math.max(min, Math.max(1, Math.ceil(horasCorridas(L, t.tec) / Math.max(8, ritmo) - 1e-9)) + espera) };
 }
 
 /** Uma microtarefa da lista (a biblioteca): as das fichas dos serviços (na base) e as da Mudelar no Infraspeak, sem repetidas. */
@@ -527,7 +592,7 @@ export function procurarNaLista(B: readonly MicroDaLista[], q: string, ja: reado
  *  · o dia escolhido à mão (`dia`) manda nessa microtarefa e não mexe nas outras.
  * Tudo limitado ao último dia da tarefa.
  */
-export function diasDasMicro(t: Pick<Tarefa, "dur">, L: readonly Micro[]): Map<number, number> {
+export function diasDasMicro(t: Pick<Tarefa, "dur"> & { tec?: string | null }, L: readonly Micro[]): Map<number, number> {
   const D = Math.max(1, Math.round(t.dur || 1));
   const ultimo = D - 1, res = new Map<number, number>();
   if (!L.length) return res;
@@ -538,15 +603,19 @@ export function diasDasMicro(t: Pick<Tarefa, "dur">, L: readonly Micro[]): Map<n
   // 30/11: cada microtarefa ocupa o tempo que demora (as horas ÷ quem a faz)
   const media = comH.length ? comH.reduce((a, m) => a + duracaoDaMicro(m), 0) / comH.length : 0;
   const hDe = (m: Micro) => (m.dias ? 0 : (m.h ?? 0) > 0 ? duracaoDaMicro(m) : media);
-  const total = L.reduce((a, m) => a + hDe(m), 0);
+  // 2/12: pela agenda (cada pessoa pela sua ordem; pessoas diferentes ao mesmo tempo); com uma pessoa, é a soma de antes
+  const ag = agendaDasMicro(L, t.tec, hDe);
+  let total = 0;
+  for (const x of ag.values()) total = Math.max(total, x.fim);
   const nTrab = L.filter((m) => !m.dias).length;
   let cursor = 0, k = 0, empurra = 0;
   for (const m of L) {
+    if (!m.dias && total > 0) cursor = ag.get(m.id)?.ini ?? cursor;
     const base = total > 0 ? Math.floor((cursor / total) * trabalho + 1e-9) : Math.floor((k * trabalho) / Math.max(1, nTrab));
     const auto = Math.min(ultimo, base + empurra);
     res.set(m.id, m.dia != null ? Math.max(0, Math.min(ultimo, m.dia)) : auto);
     if (m.dias) empurra = Math.max(empurra, m.dias);
-    else { cursor += hDe(m); k++; }
+    else { cursor = ag.get(m.id)?.fim ?? cursor + hDe(m); k++; }
   }
   return res;
 }

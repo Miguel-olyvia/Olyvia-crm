@@ -6,6 +6,7 @@
 import type { AreaTarefa, Negocio, Plano, Tarefa } from "../motor";
 import { areaChaoM2, areaParedesM2, lerPlanta, type Planta } from "../planta";
 import { divisaoNoNome, divisoesDoNegocio, eDaDivisao, fDaDivisao } from "../divisoesNegocio";
+import { diasDasMicro } from "../microtarefas";
 
 export interface MedidasDaArea { nome: string; chao: number | null; paredes: number | null }
 
@@ -42,8 +43,10 @@ export function horasNasAreas(t: Pick<Tarefa, "h" | "areas">, medidas: readonly 
 
 /** 2/12: onde fica cada área dentro da tarefa (no Gantt): o dia em que começa (0 = o primeiro da tarefa) e quantos dias leva. As que o
  *  gestor arrastou ficam onde as pôs (dentro da tarefa); as outras seguem-se pela ordem e pelas horas de cada uma. */
-export function diasDasAreas(t: Pick<Tarefa, "h" | "dur" | "areas">, medidas: readonly MedidasDaArea[]): { nome: string; de: number; dias: number; h: number; auto: boolean; mao: boolean }[] {
+export function diasDasAreas(t: Pick<Tarefa, "h" | "dur" | "areas" | "micro">, medidas: readonly MedidasDaArea[]): { nome: string; de: number; dias: number; h: number; auto: boolean; mao: boolean; micro: number }[] {
   const D = Math.max(1, Math.round(t.dur || 1)), L = t.areas ?? [], H = horasNasAreas(t, medidas);
+  // 2/12: com as microtarefas repartidas pelas áreas, cada área vai do dia da primeira ao da última dela
+  const M = t.micro ?? [], dm = M.some((m) => m.area) ? diasDasMicro(t, M) : null;
   const total = H.reduce((a, x) => a + x.h, 0), n = Math.max(1, L.length);
   let cursor = 0;
   return L.map((a, i) => {
@@ -51,9 +54,12 @@ export function diasDasAreas(t: Pick<Tarefa, "h" | "dur" | "areas">, medidas: re
     const de0 = total > 0 ? Math.floor((cursor / total) * D + 1e-9) : Math.floor((i * D) / n);
     const fim0 = total > 0 ? Math.ceil(((cursor + h) / total) * D - 1e-9) : Math.floor(((i + 1) * D) / n);
     cursor += h;
-    const de = Math.max(0, Math.min(D - 1, a.de ?? de0));
-    const dias = Math.max(1, Math.min(D - de, a.dias ?? fim0 - de0));
-    return { nome: a.nome, de, dias, h, auto: H[i]?.auto ?? true, mao: a.de != null || a.dias != null };
+    const minhas = dm ? M.filter((m) => m.area === a.nome) : [];
+    const dd = minhas.map((m) => dm!.get(m.id) ?? 0);
+    const mde = dd.length ? Math.min(...dd) : null, mfim = dd.length ? Math.max(...dd) + 1 : null;
+    const de = Math.max(0, Math.min(D - 1, a.de ?? mde ?? de0));
+    const dias = Math.max(1, Math.min(D - de, a.dias ?? (mfim != null ? mfim - de : fim0 - de0)));
+    return { nome: a.nome, de, dias, h, auto: H[i]?.auto ?? true, mao: a.de != null || a.dias != null, micro: minhas.length };
   });
 }
 

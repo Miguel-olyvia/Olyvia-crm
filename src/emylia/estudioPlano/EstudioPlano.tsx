@@ -939,7 +939,7 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
         {/* 27/11 (Rúben: «melhora a UX de gestão da obra»): as ligações vêm depois do quando e do quem (o que se mexe mais vem primeiro) */}
         {ligacoes}
         {/* 2/12 (Rúben, 1050): as divisões da casa onde a tarefa se faz, com a duração e a medida de cada uma */}
-        <AreasDaTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && p.estado !== "concluída"} />
+        <AreasDaTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && p.estado !== "concluída"} cor={cor} dias={dias} />
 
         {editavel && (
           <div className="space-y-1.5">
@@ -961,7 +961,11 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
         )}
 
         {/* 24/11: «O que se faz» passou a microtarefas (os passos do Catálogo), que o gestor muda só nesta obra e o técnico marca */}
-        <MicrotarefasTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && !acabada} cor={cor} dias={dias} />
+        {/* 2/12 (Rúben: «caso estejam selecionadas divisões, as microtarefas como secção desaparecem e cada uma das áreas fica com as
+            microtarefas»): com a lista repartida pelas áreas, cada área mostra as suas (AreasDaTarefa); aqui só as que não são de nenhuma */}
+        {(t.areas?.length ?? 0) > 0 && (t.micro ?? []).some((m) => m.area)
+          ? (t.micro ?? []).some((m) => !m.area) && <MicrotarefasTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && !acabada} cor={cor} dias={dias} area={null} />
+          : <MicrotarefasTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && !acabada} cor={cor} dias={dias} />}
         {mats.length > 0 && (
           <div className="space-y-1.5">
             <p className="flex items-center gap-1.5 text-sm font-medium"><Package className="h-4 w-4 text-primary" aria-hidden="true" />Materiais</p>

@@ -2,7 +2,7 @@
 // obra): a lista que o técnico marca no Hoje dele, com o que já marcou. O gestor junta, muda o texto, muda a ordem e tira, só nesta obra
 // (a ficha do serviço no Catálogo não muda). As contas e as mudanças estão em microtarefas.ts; gravam pelo motor (A.microtarefas).
 import { useMemo, useState, type KeyboardEvent } from "react";
-import { ArrowDown, ArrowUp, Check, Library, ListChecks, Plus, Search, UserPlus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Library, Link2, ListChecks, Plus, Search, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { TECS, nfmt, type Negocio } from "../motor";
@@ -20,11 +20,16 @@ const ORIGEM = {
   instrucoes: "Vêm das instruções do trabalho. Mudar aqui só muda esta obra.",
 } as const;
 
-export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Negocio; ti: number; /** o gestor pode mudar a lista */ mexe: boolean; cor: string;
-  /** 30/11: os dias da obra (as datas de cada dia da tarefa) */ dias?: Date[] }) {
+export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto }: { ctx: Ctx; d: Negocio; ti: number; /** o gestor pode mudar a lista */ mexe: boolean; cor: string;
+  /** 30/11: os dias da obra (as datas de cada dia da tarefa) */ dias?: Date[];
+  /** 2/12 (Rúben: «cada uma das áreas fica com as microtarefas»): só as de uma divisão (null: as que não são de nenhuma) */ area?: string | null;
+  /** 2/12: dentro do cartão da divisão (sem o título nem as notas de origem) */ compacto?: boolean }) {
   const { S, A, run } = ctx;
   const p = d.obra.plano!, t = p.tasks[ti];
-  const { L, origem } = microtarefasDe(t, S, p);
+  const { L: Lt, origem } = microtarefasDe(t, S, p);
+  const L = area === undefined ? Lt : Lt.filter((m) => (m.area ?? null) === area);
+  // o lugar na lista da tarefa (as setas sobem e descem dentro da divisão)
+  const naTarefa = (id: number) => Lt.findIndex((x) => x.id === id);
   const feitas = t.exec?.estado === "validada" ? new Set(L.map((m) => m.id)) : microFeitas(t, L);
   const [nova, setNova] = useState("");
   const [aEditar, setAEditar] = useState<{ id: number; n: string } | null>(null);
@@ -57,12 +62,14 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
   const curto = (id: string) => nomeT(id).split(" ")[0];
   const iniciaisT = (id: string) => nomeT(id).split(" ").map((x) => x[0]).slice(0, 2).join("").toUpperCase();
   const [aQuem, setAQuem] = useState<number | null>(null);
-  const corridas = horasCorridas(L), comGente = L.some((m) => m.tecs?.length);
+  const corridas = horasCorridas(L, t.tec), comGente = L.some((m) => m.tecs?.length);
+  // 2/12 (Rúben: «se um técnico A faz uma e o B faz outra, podem acontecer ao mesmo tempo se não houver dependência»)
+  const paralelo = comGente && Lt.some((m) => m.tecs?.length && !m.tecs.includes(t.tec ?? ""));
   const pesos = pesosDasMicro(L);
   const pctDe = (id: number) => Math.round((pesos.get(id) ?? 0) * 100);
   const cadaUm = [...horasPorPessoa(L, t.tec)].sort((a, b) => b[1] - a[1]);
   const mudar = (m: MudancaMicro) => run(() => { A.microtarefas(d.id, ti, m); });
-  const juntar = () => { if (!nova.trim()) return; mudar({ k: "juntar", n: nova }); setNova(""); };
+  const juntar = () => { if (!nova.trim()) return; mudar({ k: "juntar", n: nova, ...(area ? { area } : {}) }); setNova(""); };
   const gravarTexto = () => { if (aEditar) mudar({ k: "mudar", id: aEditar.id, n: aEditar.n }); setAEditar(null); };
   const teclaTexto = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter") { e.preventDefault(); gravarTexto(); }
@@ -72,8 +79,10 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
   const pct = L.length ? (somaH > 0 ? avancoPeloTempo(L, feitas) : feitas.size / L.length) * 100 : 0;
   // 30/11 (Rúben: «as microtarefas divididas por dias»): com mais de um dia, a lista vai por dias da tarefa
   const nDias = Math.max(1, Math.round(t.dur || 1));
-  const porDia = nDias > 1 ? microPorDia(t, L) : [{ dia: 0, L: L.map((m, k) => ({ m, k })) }];
-  const diaDe = diasDasMicro(t, L);
+  const dentro = new Map(L.map((m, k) => [m.id, k]));
+  const porDia = (nDias > 1 ? microPorDia(t, Lt) : [{ dia: 0, L: Lt.map((m, k) => ({ m, k })) }])
+    .map((g) => ({ dia: g.dia, L: g.L.filter((x) => dentro.has(x.m.id)).map((x) => ({ m: x.m, k: dentro.get(x.m.id)! })) })).filter((g) => g.L.length);
+  const diaDe = diasDasMicro(t, Lt);
   const hoje = p.estado === "em curso" ? p.dia - t.dia : -1;
   // os seletores do dia só no modo «Ajustar dias» (sem ele, 20 seletores à vista são ruído)
   const [ajustar, setAjustar] = useState(false);
@@ -83,9 +92,9 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
   const iconeBtn = "grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent";
 
   return (
-    <section aria-labelledby={`micro-${ti}`} className="space-y-2">
+    <section aria-labelledby={`micro-${ti}${area ? `-${area}` : ""}`} className="space-y-2">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 id={`micro-${ti}`} className="flex items-center gap-1.5 text-sm font-medium"><ListChecks className="h-4 w-4 text-primary" aria-hidden="true" />Microtarefas</h3>
+        <h3 id={`micro-${ti}${area ? `-${area}` : ""}`} className={cn("flex items-center gap-1.5 text-sm font-medium", compacto && "sr-only")}><ListChecks className="h-4 w-4 text-primary" aria-hidden="true" />{area === null ? "Outras microtarefas" : area ? `Microtarefas de ${area}` : "Microtarefas"}</h3>
         <span className="flex items-center gap-2">
           {mexe && nDias > 1 && L.length > 0 && (
             <button type="button" aria-pressed={ajustar} onClick={() => setAjustar((x) => !x)}
@@ -173,6 +182,18 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
                       {m.dias ? `${m.dias} ${m.dias === 1 ? "dia" : "dias"} de espera` : "sem espera"}
                     </button>
                   ) : <span className="shrink-0 text-xs tabular-nums text-muted-foreground" title={m.dias ? "Espera (secagem): conta nos dias, não nas horas" : "A espera foi tirada nesta obra"}>{m.dias ? `${m.dias} ${m.dias === 1 ? "dia" : "dias"} de espera` : "sem espera"}</span>)}
+                  {/* 2/12: com pessoas diferentes, as microtarefas correm ao mesmo tempo; esta pode esperar pela anterior (dependência) */}
+                  {!editar && k > 0 && (paralelo || (m.apos?.length ?? 0) > 0) && (() => {
+                    const ant = L[k - 1], espera = !!m.apos?.includes(ant.id);
+                    return mexe && !on ? (
+                      <button type="button" aria-pressed={espera} onClick={() => mudar({ k: "apos", id: m.id, apos: espera ? (m.apos ?? []).filter((x) => x !== ant.id) : [...(m.apos ?? []), ant.id] })}
+                        title={espera ? `Só começa quando «${ant.n}» acabar. Toque para poder ser ao mesmo tempo` : `Pode ser ao mesmo tempo que «${ant.n}» (outra pessoa). Toque para esperar por ela`}
+                        aria-label={espera ? `«${m.n}» espera por «${ant.n}». Deixar ser ao mesmo tempo` : `«${m.n}» pode ser ao mesmo tempo que «${ant.n}». Esperar por ela`}
+                        className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-lg transition-colors", espera ? "bg-primary/10 text-primary" : "text-muted-foreground/70 hover:bg-muted hover:text-foreground")}>
+                        <Link2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    ) : espera ? <span className="shrink-0 text-xs text-muted-foreground" title={`Depois de «${ant.n}»`}><Link2 className="inline h-3.5 w-3.5" aria-hidden="true" /> depois</span> : null;
+                  })()}
                   {mexe && !editar && nDias > 1 && ajustar && (
                     <select value={diaDe.get(m.id) ?? 0} aria-label={`Dia de «${m.n}»`} title={m.dia != null ? "Dia escolhido à mão" : "Dia pelas horas"}
                       onChange={(e) => mudar({ k: "dia", id: m.id, dia: +e.target.value })}
@@ -182,8 +203,8 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
                   )}
                   {mexe && !editar && (
                     <span className="flex shrink-0 items-center">
-                      <button type="button" className={iconeBtn} disabled={k === 0} aria-label={`Subir «${m.n}»`} onClick={() => mudar({ k: "mover", id: m.id, para: k - 1 })}><ArrowUp className="h-4 w-4" /></button>
-                      <button type="button" className={iconeBtn} disabled={k === L.length - 1} aria-label={`Descer «${m.n}»`} onClick={() => mudar({ k: "mover", id: m.id, para: k + 1 })}><ArrowDown className="h-4 w-4" /></button>
+                      <button type="button" className={iconeBtn} disabled={k === 0} aria-label={`Subir «${m.n}»`} onClick={() => mudar({ k: "mover", id: m.id, para: naTarefa(L[k - 1].id) })}><ArrowUp className="h-4 w-4" /></button>
+                      <button type="button" className={iconeBtn} disabled={k === L.length - 1} aria-label={`Descer «${m.n}»`} onClick={() => mudar({ k: "mover", id: m.id, para: naTarefa(L[k + 1].id) })}><ArrowDown className="h-4 w-4" /></button>
                       <button type="button" className={cn(iconeBtn, "hover:text-destructive")} aria-label={`Tirar «${m.n}»`} onClick={() => mudar({ k: "tirar", id: m.id })}><X className="h-4 w-4" /></button>
                     </span>
                   )}
@@ -238,11 +259,11 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
           <Button type="submit" variant="outline" className="min-h-10" disabled={!nova.trim()}><Plus className="mr-1 h-4 w-4" aria-hidden="true" />Juntar</Button>
         </form>
       )}
-      {mexe && <DaLista ctx={ctx} ja={L} juntar={(x) => mudar({ k: "juntar", n: x.n, ...(x.h != null ? { h: x.h } : {}), ...(x.ref ? { ref: x.ref } : {}), ...(x.det.length ? { det: x.det } : {}), ...(x.dias ? { dias: x.dias } : {}), ...(x.quem ? { quem: x.quem } : {}) })} />}
+      {mexe && <DaLista ctx={ctx} ja={L} juntar={(x) => mudar({ k: "juntar", n: x.n, ...(x.h != null ? { h: x.h } : {}), ...(x.ref ? { ref: x.ref } : {}), ...(x.det.length ? { det: x.det } : {}), ...(x.dias ? { dias: x.dias } : {}), ...(x.quem ? { quem: x.quem } : {}), ...(area ? { area } : {}) })} />}
       {somaH > 0 && (
         <p className="text-xs text-muted-foreground">
           Somam <b className="font-medium tabular-nums text-foreground">{nfmt(Math.round(somaH * 100) / 100)} h</b>; a tarefa tem <span className="tabular-nums">{nfmt(t.h)} h em {t.dur} {t.dur === 1 ? "dia" : "dias"}</span>.
-          {comGente && Math.abs(corridas - somaH) > 0.005 && <> Com as pessoas alocadas demoram <b className="font-medium tabular-nums text-foreground">{nfmt(corridas)} h</b>.</>}
+          {comGente && Math.abs(corridas - somaH) > 0.005 && <> Com as pessoas alocadas{paralelo ? ", umas ao mesmo tempo que outras," : ""} demoram <b className="font-medium tabular-nums text-foreground">{nfmt(corridas)} h</b>.</>}
           {mexe && " Mudar as horas, quem faz, juntar ou tirar uma microtarefa acerta as horas e os dias da tarefa (só nesta obra); as seguintes andam com ela."}
         </p>
       )}
@@ -251,7 +272,8 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; 
           {cadaUm.map(([x, h]) => <li key={x} className="rounded-full bg-muted px-2.5 py-1 text-xs">{curto(x)} · <span className="font-medium tabular-nums">{nfmt(h)} h</span><span className="tabular-nums text-muted-foreground"> · {Math.round((h / somaH) * 100)} %</span></li>)}
         </ul>
       )}
-      <p className="text-xs text-muted-foreground">{ORIGEM[origem]}{t.microFixa ? " Ficou como estava quando o serviço mudou no Catálogo: o Catálogo não a muda." : ""} O técnico marca-as no Hoje dele.</p>
+      {paralelo && mexe && <p className="text-xs text-muted-foreground">Quem é diferente trabalha ao mesmo tempo. Se uma tem de esperar pela anterior, toque no elo dela.</p>}
+      {!compacto && <p className="text-xs text-muted-foreground">{ORIGEM[origem]}{t.microFixa ? " Ficou como estava quando o serviço mudou no Catálogo: o Catálogo não a muda." : ""} O técnico marca-as no Hoje dele.</p>}
     </section>
   );
 }

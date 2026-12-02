@@ -1,21 +1,28 @@
 // 2/12 (Rúben, Schroeder 1050: «a demolição e remoção é uma linha de serviço no Gantt e está certo, mas no detalhe deve permitir associar
 // divisões da casa, porque temos casas de banho, quartos etc., e queremos ter detalhado a área da casa que se refere e a duração e
-// medidas»; «e o mesmo para todas as outras tarefas da fase 1»). No painel da tarefa: as áreas da casa onde ela se faz (tocar junta ou
-// tira), e em cada uma as horas (sem elas, repartem-se pelo chão) e a medida (o chão e as paredes vêm da planta). Só nesta obra.
-import { useMemo, useState } from "react";
-import { Check, Home } from "lucide-react";
+// medidas»; «e o mesmo para todas as outras tarefas da fase 1»; «caso estejam selecionadas divisões, as microtarefas como secção
+// desaparecem e cada uma das áreas fica com as microtarefas, com dropdown para esconder e mostrar»; «melhora a UI, está tudo cinza»).
+// No painel da tarefa: as áreas da casa onde ela se faz (tocar junta ou tira) e, em cada uma, os dias no plano, as horas (sem elas,
+// repartem-se pelo chão), a medida, a nota e as microtarefas dela. Só nesta obra.
+import { useMemo, useState, type KeyboardEvent } from "react";
+import { Check, ChevronDown, Home, ListChecks, Minus, Plus, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { nfmt, type AreaTarefa, type Negocio } from "../motor";
 import type { Ctx } from "../pecas";
-import { horasNasAreas, medidasDasAreas } from "../casa/areasDaTarefa";
+import { dataCurta } from "../planoObra";
+import { diasDasAreas, horasNasAreas, medidasDasAreas } from "../casa/areasDaTarefa";
+import { MicrotarefasTarefa } from "../estudioObra/MicrotarefasTarefa";
 
 const num = (s: string): number | null => { const v = Number(s.replace(",", ".").trim()); return s.trim() && Number.isFinite(v) && v >= 0 ? v : null; };
-const m2 = (x: number | null) => (x == null ? "—" : `${nfmt(Math.round(x * 10) / 10)} m²`);
+const m2 = (x: number | null | undefined) => (x == null ? "—" : `${nfmt(Math.round(x * 10) / 10)} m²`);
+const um = (x: number) => nfmt(Math.round(x * 10) / 10);
 
-export function AreasDaTarefa({ ctx, d, ti, mexe }: { ctx: Ctx; d: Negocio; ti: number; mexe: boolean }) {
+export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Negocio; ti: number; mexe: boolean; cor: string; dias?: Date[] }) {
   const p = d.obra.plano, t = p?.tasks[ti];
   const medidas = useMemo(() => medidasDasAreas(d), [d.f, d.linha]); // eslint-disable-line react-hooks/exhaustive-deps
   const [aEditar, setAEditar] = useState<{ nome: string; campo: "h" | "m2" | "nota"; v: string } | null>(null);
+  const [abertas, setAbertas] = useState<ReadonlySet<string>>(new Set());
+  const [comNota, setComNota] = useState<ReadonlySet<string>>(new Set());
   if (!p || !t) return null;
   const L = t.areas ?? [];
   // só nas tarefas da fase 1 ou nas que já têm áreas; e só numa casa com mais de uma área (com uma, é essa)
@@ -24,39 +31,36 @@ export function AreasDaTarefa({ ctx, d, ti, mexe }: { ctx: Ctx; d: Negocio; ti: 
   const tem = (n: string) => L.some((a) => a.nome === n);
   const gravar = (novas: AreaTarefa[]) => ctx.run(() => { ctx.A.areasDaTarefa(d.id, ti, novas); });
   const trocar = (n: string) => gravar(tem(n) ? L.filter((a) => a.nome !== n) : [...L, { nome: n }].sort((a, b) => medidas.findIndex((m) => m.nome === a.nome) - medidas.findIndex((m) => m.nome === b.nome)));
-  const horas = horasNasAreas(t, medidas);
+  const horas = horasNasAreas(t, medidas), noPlano = diasDasAreas(t, medidas);
   const somaMao = L.reduce((a, x) => a + (x.h ?? 0), 0);
+  const micro = t.micro ?? [];
+  const mudarArea = (nome: string, fn: (a: AreaTarefa) => AreaTarefa) => gravar(L.map((a) => (a.nome === nome ? fn(a) : a)));
+  const tirarCampo = (a: AreaTarefa, campo: "h" | "m2" | "nota" | "de"): AreaTarefa => {
+    const x: AreaTarefa = { ...a };
+    delete x[campo];
+    if (campo === "de") delete x.dias;
+    return x;
+  };
   const fechar = () => {
     if (!aEditar) return;
     const { nome, campo, v } = aEditar;
     setAEditar(null);
-    gravar(L.map((a) => {
-      if (a.nome !== nome) return a;
-      const { [campo]: _x, ...resto } = a;
-      if (campo === "nota") return v.trim() ? { ...resto, nota: v.trim() } : resto;
+    mudarArea(nome, (a) => {
+      if (campo === "nota") return v.trim() ? { ...a, nota: v.trim() } : tirarCampo(a, "nota");
       const n = num(v);
-      return n == null ? resto : { ...resto, [campo]: n };
-    }));
+      return n == null ? tirarCampo(a, campo) : { ...a, [campo]: n };
+    });
   };
-  const campo = (a: AreaTarefa, k: "h" | "m2", auto: string, rotulo: string, un: string) => {
-    const on = aEditar?.nome === a.nome && aEditar.campo === k, val = a[k];
-    return (
-      <label className="grid gap-0.5 text-xs text-muted-foreground">{rotulo}
-        <span className="flex items-center gap-1">
-          <input inputMode="decimal" disabled={!mexe} value={on ? aEditar!.v : val != null ? String(val).replace(".", ",") : ""} placeholder={auto}
-            aria-label={`${rotulo} em ${a.nome}`} onFocus={() => setAEditar({ nome: a.nome, campo: k, v: val != null ? String(val).replace(".", ",") : "" })}
-            onChange={(e) => setAEditar({ nome: a.nome, campo: k, v: e.target.value })} onBlur={fechar}
-            onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setAEditar(null); (e.target as HTMLInputElement).blur(); } }}
-            className="h-10 w-20 rounded-lg border border-input bg-background px-2 text-right text-sm tabular-nums text-foreground placeholder:text-muted-foreground/70" />
-          <span>{un}</span>
-        </span>
-      </label>
-    );
+  const tecla = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setAEditar(null); (e.target as HTMLInputElement).blur(); }
   };
+  const dataDe = (k: number) => { const x = dias?.[t.dia + k]; return x ? dataCurta(x) : `dia ${k + 1}`; };
+
   return (
-    <section aria-labelledby={`areas-${ti}`} className="space-y-2">
+    <section aria-labelledby={`areas-${ti}`} className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 id={`areas-${ti}`} className="flex items-center gap-1.5 text-sm font-medium"><Home className="h-4 w-4 text-primary" aria-hidden="true" />Onde se faz</h3>
+        <h3 id={`areas-${ti}`} className="flex items-center gap-1.5 text-sm font-semibold"><Home className="h-4 w-4 text-primary" aria-hidden="true" />Onde se faz</h3>
         {mexe && medidas.length > 1 && L.length < medidas.length && (
           <button type="button" onClick={() => gravar([...L, ...medidas.filter((m) => !tem(m.nome)).map((m) => ({ nome: m.nome }))])}
             className="min-h-9 rounded-lg px-2 text-sm font-medium text-primary hover:bg-primary/10">Casa toda</button>
@@ -68,8 +72,8 @@ export function AreasDaTarefa({ ctx, d, ti, mexe }: { ctx: Ctx; d: Negocio; ti: 
           return (
             <button key={m.nome} type="button" aria-pressed={on} disabled={!mexe} onClick={() => trocar(m.nome)}
               className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-all",
-                on ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card text-foreground hover:-translate-y-0.5 hover:border-primary/40",
-                !mexe && "hover:translate-y-0")}>
+                on ? "border-transparent text-white shadow-sm" : "border-border bg-card text-foreground hover:-translate-y-0.5 hover:border-primary/40",
+                !mexe && "hover:translate-y-0")} style={on ? { background: cor } : undefined}>
               {on && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />}{m.nome}
             </button>
           );
@@ -79,35 +83,94 @@ export function AreasDaTarefa({ ctx, d, ti, mexe }: { ctx: Ctx; d: Negocio; ti: 
             className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-dashed border-primary px-3 text-sm font-medium text-primary">{a.nome}</button>
         ))}
       </div>
+
       {L.length > 0 ? (
-        <ul className="space-y-2">
+        <ul className="space-y-2.5">
           {L.map((a) => {
-            const md = medidas.find((m) => m.nome === a.nome), hh = horas.find((x) => x.nome === a.nome);
-            const notaOn = aEditar?.nome === a.nome && aEditar.campo === "nota";
+            const md = medidas.find((m) => m.nome === a.nome), hh = horas.find((x) => x.nome === a.nome), pl = noPlano.find((x) => x.nome === a.nome);
+            const minhas = micro.filter((m) => m.area === a.nome), aberta = abertas.has(a.nome);
+            const hMinhas = minhas.reduce((s, m) => s + (m.h ?? 0), 0);
+            const hVal = hh?.h ?? 0, medida = a.m2 ?? md?.chao ?? null;
+            const editaH = aEditar?.nome === a.nome && aEditar.campo === "h", editaM = aEditar?.nome === a.nome && aEditar.campo === "m2", editaN = aEditar?.nome === a.nome && aEditar.campo === "nota";
+            const passoH = (s: number) => mudarArea(a.nome, (x) => ({ ...x, h: Math.max(0, Math.round((hVal + s) * 2) / 2) }));
             return (
-              <li key={a.nome} className="rounded-xl border border-border bg-card p-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-                  <p className="text-[15px] font-medium">{a.nome}</p>
-                  <p className="text-xs tabular-nums text-muted-foreground">Chão {m2(md?.chao ?? null)} · Paredes {m2(md?.paredes ?? null)}</p>
+              <li key={a.nome} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+                <div className="flex">
+                  <span aria-hidden="true" className="w-1.5 shrink-0" style={{ background: cor }} />
+                  <div className="min-w-0 flex-1 space-y-3 p-3">
+                    {/* o nome e quando, no plano */}
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                      <p className="text-base font-semibold">{a.nome}</p>
+                      {pl && (
+                        <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold tabular-nums" style={{ background: `color-mix(in srgb, ${cor} 14%, transparent)`, color: cor }}>
+                          {dataDe(pl.de)}{pl.dias > 1 ? ` a ${dataDe(pl.de + pl.dias - 1)}` : ""} · {pl.dias} {pl.dias === 1 ? "dia" : "dias"}
+                          {pl.mao && mexe && <button type="button" onClick={() => mudarArea(a.nome, (x) => tirarCampo(x, "de"))} aria-label={`Repor os dias de ${a.nome} pelas horas`} title="Repor (seguir as horas)" className="-mr-1 ml-0.5 grid h-5 w-5 place-items-center rounded-full hover:bg-black/10"><RotateCcw className="h-3 w-3" aria-hidden="true" /></button>}
+                        </span>
+                      )}
+                    </div>
+                    {/* as medidas da planta */}
+                    <div className="flex flex-wrap gap-1.5 text-xs">
+                      <span className="rounded-full bg-muted px-2.5 py-1">Chão <b className="font-semibold tabular-nums">{m2(md?.chao)}</b></span>
+                      <span className="rounded-full bg-muted px-2.5 py-1">Paredes <b className="font-semibold tabular-nums">{m2(md?.paredes)}</b></span>
+                    </div>
+                    {/* as horas e a medida desta tarefa nesta área */}
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="rounded-xl border border-border bg-background p-2">
+                        <p className="text-xs font-medium text-muted-foreground">Horas{hh?.auto && !editaH ? <span className="ml-1 rounded bg-muted px-1 text-[10px] font-normal">auto</span> : null}</p>
+                        <div className="mt-1 flex items-center gap-1">
+                          {mexe && <button type="button" disabled={hVal <= 0} onClick={() => passoH(-0.5)} aria-label={`Menos meia hora em ${a.nome}`} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border hover:bg-muted disabled:opacity-30"><Minus className="h-3.5 w-3.5" aria-hidden="true" /></button>}
+                          <input inputMode="decimal" disabled={!mexe} aria-label={`Horas em ${a.nome}`} value={editaH ? aEditar!.v : um(hVal)}
+                            onFocus={(e) => { setAEditar({ nome: a.nome, campo: "h", v: um(hVal) }); e.target.select(); }}
+                            onChange={(e) => setAEditar({ nome: a.nome, campo: "h", v: e.target.value })} onBlur={fechar} onKeyDown={tecla}
+                            className="h-8 w-full min-w-0 rounded-lg bg-transparent text-center text-lg font-semibold tabular-nums text-foreground outline-none focus:bg-muted/60" />
+                          {mexe && <button type="button" onClick={() => passoH(0.5)} aria-label={`Mais meia hora em ${a.nome}`} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border hover:bg-muted"><Plus className="h-3.5 w-3.5" aria-hidden="true" /></button>}
+                        </div>
+                        <p className="mt-0.5 text-center text-[11px] text-muted-foreground">{hVal > 0 ? `≈ ${um(hVal / 8)} ${hVal / 8 === 1 ? "dia" : "dias"} de uma pessoa` : "sem horas"}</p>
+                      </div>
+                      <div className="rounded-xl border border-border bg-background p-2">
+                        <p className="text-xs font-medium text-muted-foreground">Medida{a.m2 == null && !editaM ? <span className="ml-1 rounded bg-muted px-1 text-[10px] font-normal">do chão</span> : null}</p>
+                        <div className="mt-1 flex items-center gap-1">
+                          <input inputMode="decimal" disabled={!mexe} aria-label={`Medida em ${a.nome} (m²)`} value={editaM ? aEditar!.v : medida != null ? um(medida) : ""} placeholder="—"
+                            onFocus={(e) => { setAEditar({ nome: a.nome, campo: "m2", v: medida != null ? um(medida) : "" }); e.target.select(); }}
+                            onChange={(e) => setAEditar({ nome: a.nome, campo: "m2", v: e.target.value })} onBlur={fechar} onKeyDown={tecla}
+                            className="h-8 w-full min-w-0 rounded-lg bg-transparent text-center text-lg font-semibold tabular-nums text-foreground outline-none focus:bg-muted/60" />
+                          <span className="shrink-0 text-sm text-muted-foreground">m²</span>
+                        </div>
+                        <p className="mt-0.5 text-center text-[11px] text-muted-foreground">{a.m2 != null ? "escrita à mão" : "pela planta"}</p>
+                      </div>
+                    </div>
+                    {/* a nota */}
+                    {a.nota || editaN || comNota.has(a.nome) ? (
+                      <input autoFocus={comNota.has(a.nome) && !a.nota} disabled={!mexe} value={editaN ? aEditar!.v : a.nota ?? ""} placeholder="O que se faz aqui (ex.: só o pavimento)" aria-label={`O que se faz em ${a.nome}`} maxLength={200}
+                        onFocus={() => setAEditar({ nome: a.nome, campo: "nota", v: a.nota ?? "" })} onChange={(e) => setAEditar({ nome: a.nome, campo: "nota", v: e.target.value })}
+                        onBlur={() => { fechar(); setComNota((S) => { const n = new Set(S); n.delete(a.nome); return n; }); }} onKeyDown={tecla}
+                        className="h-10 w-full rounded-lg border border-input bg-background px-2.5 text-sm text-foreground" />
+                    ) : mexe ? (
+                      <button type="button" onClick={() => setComNota((S) => new Set(S).add(a.nome))} className="text-sm font-medium text-primary hover:underline">+ O que se faz aqui</button>
+                    ) : null}
+                    {/* as microtarefas desta área (abrir e fechar) */}
+                    {minhas.length > 0 && (
+                      <div className="rounded-xl border border-border">
+                        <button type="button" aria-expanded={aberta} onClick={() => setAbertas((S) => { const n = new Set(S); if (n.has(a.nome)) n.delete(a.nome); else n.add(a.nome); return n; })}
+                          className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-medium hover:bg-muted/50">
+                          <ListChecks className="h-4 w-4 shrink-0" style={{ color: cor }} aria-hidden="true" />
+                          <span className="min-w-0 flex-1">Microtarefas <span className="font-normal text-muted-foreground">· {minhas.length}{hMinhas > 0 ? ` · ${um(hMinhas)} h` : ""}</span></span>
+                          <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", !aberta && "-rotate-90")} aria-hidden="true" />
+                        </button>
+                        {aberta && <div className="border-t border-border p-2"><MicrotarefasTarefa ctx={ctx} d={d} ti={ti} mexe={mexe && t.exec?.estado !== "validada"} cor={cor} dias={dias} area={a.nome} compacto /></div>}
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <div className="mt-2 flex flex-wrap items-end gap-3">
-                  {campo(a, "h", hh ? nfmt(hh.h) : "", "Duração", "h")}
-                  {campo(a, "m2", md?.chao != null ? nfmt(Math.round(md.chao * 10) / 10) : "", "Medida", "m²")}
-                  {hh && (hh.h > 0) && <p className="pb-2.5 text-xs tabular-nums text-muted-foreground">≈ {nfmt(Math.round((hh.h / 8) * 10) / 10)} {hh.h / 8 === 1 ? "dia" : "dias"} de uma pessoa{hh.auto ? " (repartido pelo chão)" : ""}</p>}
-                </div>
-                <input disabled={!mexe} value={notaOn ? aEditar!.v : a.nota ?? ""} placeholder="O que se faz aqui (ex.: só o pavimento)" aria-label={`O que se faz em ${a.nome}`} maxLength={200}
-                  onFocus={() => setAEditar({ nome: a.nome, campo: "nota", v: a.nota ?? "" })} onChange={(e) => setAEditar({ nome: a.nome, campo: "nota", v: e.target.value })} onBlur={fechar}
-                  onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }}
-                  className="mt-2 h-10 w-full rounded-lg border border-input bg-background px-2 text-sm" />
               </li>
             );
           })}
         </ul>
-      ) : <p className="text-xs text-muted-foreground">Toque nas áreas onde esta tarefa se faz. Cada uma fica com a sua duração e medida.</p>}
+      ) : <p className="text-sm text-muted-foreground">Toque nas áreas onde esta tarefa se faz. Cada uma fica com os seus dias, horas, medida e microtarefas.</p>}
       {L.length > 0 && (
-        <p className={cn("text-xs tabular-nums", somaMao > t.h + 0.01 ? "text-amber-700 dark:text-amber-300" : "text-muted-foreground")} role="status">
-          {somaMao > t.h + 0.01 ? `As áreas somam ${nfmt(somaMao)} h e a tarefa tem ${nfmt(t.h)} h. Acerte as horas da tarefa nas microtarefas.`
-            : `${nfmt(t.h)} h da tarefa por ${L.length} ${L.length === 1 ? "área" : "áreas"}. As que não têm horas escritas repartem-se pelo chão.`}
+        <p className={cn("text-xs tabular-nums", somaMao > t.h + 0.01 ? "font-medium text-amber-700 dark:text-amber-300" : "text-muted-foreground")} role="status">
+          {somaMao > t.h + 0.01 ? `As áreas somam ${nfmt(somaMao)} h e a tarefa tem ${nfmt(t.h)} h. As microtarefas acertam as horas da tarefa.`
+            : `${nfmt(t.h)} h da tarefa por ${L.length} ${L.length === 1 ? "área" : "áreas"}. As horas «auto» repartem-se pelo chão. No Gantt, abra a tarefa para mexer nos dias de cada área.`}
         </p>
       )}
     </section>

@@ -7,7 +7,7 @@
 import { Fragment, useRef, useState, type KeyboardEvent, type PointerEvent as RPE, type ReactNode } from "react";
 import { ChevronDown, CornerDownRight, Home, ListChecks, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { nfmt, type AreaTarefa, type Plano } from "../motor";
+import { TECS, nfmt, type AreaTarefa, type Plano } from "../motor";
 import { COR_FASE } from "../fasesObra";
 import { diasDasMicro, duracaoDaMicro } from "../microtarefas";
 import { diasDasAreas, type MedidasDaArea } from "../casa/areasDaTarefa";
@@ -25,6 +25,10 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
   const L = t.micro ?? [];
   const diaDe = diasDasMicro(t, L);
   const [ar, setAr] = useState<{ k: string; tipo: "mover" | "durar"; x0: number; dx: number } | null>(null);
+  // 2/12 (Rúben: «cada uma das áreas fica com as microtarefas, com dropdown para esconder e mostrar»): as áreas com as microtarefas à vista
+  const [microsDe, setMicrosDe] = useState<ReadonlySet<string>>(new Set());
+  const comArea = L.some((m) => m.area);
+  const soltas = comArea ? L.filter((m) => !m.area) : L;
   const arRef = useRef<typeof ar>(null);
   const largouEm = useRef(0);
 
@@ -100,6 +104,33 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
   // o contorno da tarefa-mãe nas linhas de baixo (para se ver o tempo dela)
   const mae = <div aria-hidden="true" className="absolute inset-y-1 rounded-md border border-dashed" style={{ left: t.dia * COL + 1, width: D * COL - 2, borderColor: cor, background: `color-mix(in srgb, ${cor} 6%, transparent)` }} />;
 
+  const linhaMicro = (m: (typeof L)[number], j: number, lista: readonly (typeof L)[number][], fundo2 = false) => {
+    const k = `m:${m.id}`, d0 = diaDe.get(m.id) ?? 0, dm = desvio(k, "mover");
+    // ocupa até ao dia da seguinte (da mesma lista) que começa noutro dia (pelo menos um dia)
+    const prox = lista.slice(j + 1).map((x) => diaDe.get(x.id) ?? d0).find((x) => x > d0);
+    const len = m.dias ? Math.min(D - d0, m.dias) : Math.max(1, (prox ?? d0 + 1) - d0);
+    const de = Math.max(0, d0 + dm), h = duracaoDaMicro(m);
+    const quem = m.tecs?.length ? m.tecs.map((x) => TECS.find((y) => y.id === x)?.n.split(" ")[0] ?? "?").join(", ") : "";
+    const txt = `${m.n}: dia ${d0 + 1} da tarefa${h > 0 ? `, ${nfmt(Math.round(h * 100) / 100)} h` : ""}${m.dias ? `, ${diasTxt(m.dias)} de espera` : ""}${quem ? `, ${quem}` : ""}`;
+    return linha(k, (
+      <span className={cn("min-w-0", fundo2 && "pl-3")}><span className="block truncate text-[12px]">{m.n}</span>
+        <span className="block truncate text-[11px] tabular-nums text-muted-foreground">dia {d0 + 1}{h > 0 ? ` · ${nfmt(Math.round(h * 100) / 100)} h` : ""}{m.dias ? ` · espera ${diasTxt(m.dias)}` : ""}{quem ? ` · ${quem}` : ""}{m.dia != null ? " · à mão" : ""}</span></span>
+    ), (
+      <>
+        {mae}
+        <button type="button" aria-label={`${txt}. ${podeDetalhar ? "Setas mudam o dia; duplo clique volta ao dia pelas horas." : ""}`} title={`${txt}${m.dia != null ? " (posta à mão; duplo clique repõe)" : ""}`}
+          onPointerDown={(e) => pegar(e, k, "mover")} onKeyDown={(e) => teclaMicro(e, m.id)}
+          onClick={() => { if (Date.now() - largouEm.current > 350) abrir(ti); }}
+          onDoubleClick={() => { if (podeDetalhar && m.dia != null) diaMicro(ti, m.id, null); }}
+          className={cn("absolute z-[2] touch-none overflow-hidden whitespace-nowrap rounded-md border px-1.5 text-left text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground",
+            podeDetalhar ? "cursor-grab active:cursor-grabbing" : "cursor-pointer", m.dias && "bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(0_0_0/0.06)_4px_8px)]")}
+          style={{ left: (t.dia + de) * COL + 3, width: Math.max(10, len * COL - 6), top: (SUB - 20) / 2, height: 20, borderColor: cor, color: "hsl(var(--foreground))", backgroundColor: `color-mix(in srgb, ${cor} 18%, hsl(var(--card)))` }}>
+          {len * COL > 60 ? m.n : ""}
+        </button>
+      </>
+    ), txt);
+  };
+
   return (
     <div role="group" aria-label={`Divisões e microtarefas de ${t.nomeObra ?? t.nome}`} onPointerMove={mexer} onPointerUp={largar} onPointerCancel={() => { arRef.current = null; setAr(null); }}>
       {A.length ? A.map((a, i) => {
@@ -108,9 +139,19 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
         const ar0 = t.areas?.[i];
         const m2 = ar0?.m2 ?? md?.chao ?? null;
         const txt = `${a.nome}: ${diasTxt(a.dias)}${a.h > 0 ? `, ${nfmt(a.h)} h` : ""}${m2 != null ? `, ${nfmt(Math.round(m2 * 10) / 10)} m²` : ""}`;
-        return linha(k, (
-          <span className="min-w-0"><span className="block truncate text-[13px] font-medium">{a.nome}</span>
-            <span className="block truncate text-[11px] tabular-nums text-muted-foreground">{diasTxt(a.dias)}{a.h > 0 ? ` · ${nfmt(a.h)} h` : ""}{m2 != null ? ` · ${nfmt(Math.round(m2 * 10) / 10)} m²` : ""}</span></span>
+        const minhas = comArea ? L.filter((m) => m.area === a.nome) : [], abertas = microsDe.has(a.nome);
+        return <Fragment key={k}>{linha(k, (
+          <span className="flex min-w-0 flex-1 items-center gap-1">
+            <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium">{a.nome}</span>
+              <span className="block truncate text-[11px] tabular-nums text-muted-foreground">{diasTxt(a.dias)}{a.h > 0 ? ` · ${nfmt(a.h)} h` : ""}{m2 != null ? ` · ${nfmt(Math.round(m2 * 10) / 10)} m²` : ""}</span></span>
+            {minhas.length > 0 && (
+              <button type="button" aria-expanded={abertas} onClick={() => setMicrosDe((S) => { const n = new Set(S); if (n.has(a.nome)) n.delete(a.nome); else n.add(a.nome); return n; })}
+                aria-label={`${abertas ? "Esconder" : "Mostrar"} as ${minhas.length} microtarefas de ${a.nome}`} title={`${minhas.length} microtarefas`}
+                className="flex h-8 shrink-0 items-center gap-0.5 rounded-full px-1.5 text-[11px] font-semibold tabular-nums text-muted-foreground hover:bg-muted hover:text-foreground">
+                <ListChecks className="h-3.5 w-3.5" aria-hidden="true" />{minhas.length}<ChevronDown className={cn("h-3.5 w-3.5 transition-transform", !abertas && "-rotate-90")} aria-hidden="true" />
+              </button>
+            )}
+          </span>
         ), (
           <>
             {mae}
@@ -127,47 +168,19 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
             </button>
             {(dm !== 0 || dd !== 0) && <span aria-hidden="true" className="pointer-events-none absolute z-[3] whitespace-nowrap rounded bg-foreground px-1.5 py-0.5 text-[11px] font-medium text-background" style={{ left: (t.dia + de + dias) * COL + 4, top: (SUB - 20) / 2 }}>{diasTxt(dias)}{de + dias > D ? (podeEsticarMae ? " · a tarefa estica" : " · até ao fim da tarefa") : ""}</span>}
           </>
-        ), txt);
+        ), txt)}{abertas && minhas.map((m, j) => linhaMicro(m, j, minhas, true))}</Fragment>;
       }) : linha("sem", (
         <button type="button" onClick={() => abrir(ti)} className="flex min-h-8 items-center gap-1 text-[13px] font-medium text-primary hover:underline">
           <Plus className="h-3.5 w-3.5" aria-hidden="true" />Escolher as divisões
         </button>
       ), mae)}
-      {L.length > 0 && linha("m", (
+      {soltas.length > 0 && linha("m", (
         <button type="button" aria-expanded={comMicro} onClick={trocarMicro} className="flex min-h-8 min-w-0 items-center gap-1 text-[13px] font-medium text-muted-foreground hover:text-foreground">
-          <ListChecks className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="truncate">Microtarefas · {L.length}</span>
+          <ListChecks className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="truncate">{comArea ? "Outras microtarefas" : "Microtarefas"} · {soltas.length}</span>
           <ChevronDown className={cn("h-3.5 w-3.5 shrink-0 transition-transform", !comMicro && "-rotate-90")} aria-hidden="true" />
         </button>
       ), mae)}
-      {comMicro && L.map((m, j) => {
-        const k = `m:${m.id}`, d0 = diaDe.get(m.id) ?? 0, dm = desvio(k, "mover");
-        // ocupa até ao dia da seguinte que começa noutro dia (pelo menos um dia)
-        const prox = L.slice(j + 1).map((x) => diaDe.get(x.id) ?? d0).find((x) => x > d0);
-        const len = m.dias ? Math.min(D - d0, m.dias) : Math.max(1, (prox ?? d0 + 1) - d0);
-        const de = Math.max(0, d0 + dm), h = duracaoDaMicro(m);
-        const txt = `${m.n}: dia ${d0 + 1} da tarefa${h > 0 ? `, ${nfmt(Math.round(h * 100) / 100)} h` : ""}${m.dias ? `, ${diasTxt(m.dias)} de espera` : ""}`;
-        return (
-          <Fragment key={k}>
-            {linha(k, (
-              <span className="min-w-0"><span className="block truncate text-[12px]">{m.n}</span>
-                <span className="block truncate text-[11px] tabular-nums text-muted-foreground">dia {d0 + 1}{h > 0 ? ` · ${nfmt(Math.round(h * 100) / 100)} h` : ""}{m.dias ? ` · espera ${diasTxt(m.dias)}` : ""}{m.dia != null ? " · à mão" : ""}</span></span>
-            ), (
-              <>
-                {mae}
-                <button type="button" aria-label={`${txt}. ${podeDetalhar ? "Setas mudam o dia; duplo clique volta ao dia pelas horas." : ""}`} title={`${txt}${m.dia != null ? " (posta à mão; duplo clique repõe)" : ""}`}
-                  onPointerDown={(e) => pegar(e, k, "mover")} onKeyDown={(e) => teclaMicro(e, m.id)}
-                  onClick={() => { if (Date.now() - largouEm.current > 350) abrir(ti); }}
-                  onDoubleClick={() => { if (podeDetalhar && m.dia != null) diaMicro(ti, m.id, null); }}
-                  className={cn("absolute z-[2] touch-none overflow-hidden whitespace-nowrap rounded-md border px-1.5 text-left text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground",
-                    podeDetalhar ? "cursor-grab active:cursor-grabbing" : "cursor-pointer", m.dias && "bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(0_0_0/0.06)_4px_8px)]")}
-                  style={{ left: (t.dia + de) * COL + 3, width: Math.max(10, len * COL - 6), top: (SUB - 20) / 2, height: 20, borderColor: cor, color: "hsl(var(--foreground))", backgroundColor: `color-mix(in srgb, ${cor} 18%, hsl(var(--card)))` }}>
-                  {len * COL > 60 ? m.n : ""}
-                </button>
-              </>
-            ), txt)}
-          </Fragment>
-        );
-      })}
+      {comMicro && soltas.map((m, j) => linhaMicro(m, j, soltas))}
     </div>
   );
 }

@@ -40,6 +40,8 @@ import { pedirPainelObra } from "./estudioObra/painelPedido";
 import { avisarTecnico, criarTarefa, criarTarefaInterna, juntarTarefa, materiaisDaTarefa, materiaisDoServico, moverTarefa, tirarTarefa, type NovaTarefa, type NovaTarefaInterna } from "./tarefasValidador";
 import { moverNaOrdem } from "./ordemPlano";
 import { registoDoPlano, resumoDiferencas, retratoTarefas, type RegistoPlano, type TarefaRetrato } from "./planoAntesDepois";
+import { medidasDasAreas, horasNasAreas, diasDasAreas } from "./casa/areasDaTarefa";
+import { diasDasMicro, dividirPelasAreas, juntarAsAreas } from "./microtarefas";
 import { ajustePorFazer, horasDaEmpresa, horasDasMicro, listaComEspera, listaMicro, mexeNasHoras, pesoDaLista, microtarefasDe, mudarMicro, nomesFeitos, porFixar, ritmoDaTarefa, tarefaPelasMicro, type Micro, type MudancaMicro } from "./microtarefas";
 import { ajusteReal, anularAjustesDaTarefa, ecDaAdenda, encomendarAjustes, porEncomendarDe, receberDeTeste } from "./encomendasAjuste";
 import { anularEcNoInventario, emitirNoInventario, idEcNegocio, pedidoDoNegocio, refNegocio, resumoEcNegocio, textoResumoEc } from "./inventario/ponteNegocios";
@@ -361,6 +363,7 @@ export const MOTIVOS_DA_VISITA: readonly string[] = ["Outros materiais", "Juntar
 export const versaoAtual = (o: Orcamento) => (o.versoes?.length ?? 0) + 1;
 /** 2/12: uma divisão da casa numa tarefa: o nome da área, as horas que a tarefa leva nela e a medida (m²), quando o gestor as escreveu. */
 export interface AreaTarefa { nome: string; h?: number; m2?: number; nota?: string;
+  /** 2/12: a chave da área nesta tarefa (os ids das microtarefas dela: microtarefas.ts, ID_AREA); fica enquanto a área estiver */ k?: number;
   /** 2/12 (Rúben: «abres o drop down e tens as divisões, cada uma com a sua duração e ajustável no Gantt»): o dia em que começa dentro da
    *  tarefa (0 = o primeiro) e quantos dias leva, quando o gestor a arrastou; sem eles, seguem-se pelas horas (diasDasAreas) */ de?: number; dias?: number }
 export interface Tarefa { nome: string; svcs: SvcId[]; dia: number; dur: number; sk: string; h: number; tec: string | null; /** a fase da obra (planos do orçamento) */ fase?: number;
@@ -380,6 +383,7 @@ export interface Tarefa { nome: string; svcs: SvcId[]; dia: number; dur: number;
    *  "n:" + o nome). A atualização pelo Infraspeak (microtarefas.ts: porFixar) não as volta a juntar. */ microTiradas?: string[];
   /** 2/12 (Rúben: «perguntar se quero manter na obra como estava ou alterar»): a lista desta obra ficou como estava quando o serviço
    *  mudou no Catálogo: o Catálogo e o Infraspeak já não a mudam (porFixar). Sai com «Atualizar nas obras» (servicoNasObras.ts). */ microFixa?: true;
+  /** 2/12: a lista de antes de a repartir pelas divisões da casa (Tarefa.areas): cada divisão tem uma cópia dela (dividirPelasAreas) */ microBase?: Micro[];
   /** 24/11: uma tarefa interna (sem serviço do Catálogo e sem custo para o cliente): não muda o valor do contrato nem pede adenda */ interna?: true;
   /** 25/11: o lugar na lista da fase, quando o gestor a arrastou (ordemPlano.ts); sem ele, a ordem é a da data de início */ ordem?: number;
   /** 25/11 (Rúben: «permitir antecipar»): o gestor pô-la antes do fim da fase anterior; as fases não a empurram (ajustesPlano.ts) */ antecipada?: true;
@@ -4755,17 +4759,41 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       const vistos = new Set<string>();
       const L: AreaTarefa[] = [];
       for (const a of areas) {
-        const nome = String(a?.nome ?? "").replace(/\s+/g, " ").trim().slice(0, 40), k = nome.toLowerCase();
-        if (!nome || vistos.has(k)) continue;
-        vistos.add(k);
+        const nome = String(a?.nome ?? "").replace(/\s+/g, " ").trim().slice(0, 40), chave = nome.toLowerCase();
+        if (!nome || vistos.has(chave)) continue;
+        vistos.add(chave);
         const h = num(a.h, 999), m2 = num(a.m2, 9999), nota = String(a.nota ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
         const de = num(a.de, 365), dias = num(a.dias, 365);
-        L.push({ nome, ...(h != null ? { h } : {}), ...(m2 != null ? { m2 } : {}), ...(nota ? { nota } : {}),
+        const k = (t.areas ?? []).find((x) => x.nome.toLowerCase() === nome.toLowerCase())?.k ?? (typeof a.k === "number" ? a.k : undefined);
+        L.push({ nome, ...(k != null ? { k } : {}), ...(h != null ? { h } : {}), ...(m2 != null ? { m2 } : {}), ...(nota ? { nota } : {}),
           ...(de != null ? { de: Math.round(de) } : {}), ...(dias != null && dias >= 1 ? { dias: Math.round(dias) } : {}) });
       }
+      // as chaves das áreas novas (a primeira de sempre fica com 0: guarda os ids das microtarefas e as marcas do técnico)
+      const usadas = new Set(L.map((a) => a.k).filter((x): x is number => x != null));
+      for (const a of L) if (a.k == null) { let k = 0; while (usadas.has(k)) k++; a.k = k; usadas.add(k); }
       if (JSON.stringify(L) === JSON.stringify(t.areas ?? [])) return false;
       const antes = (t.areas ?? []).map((a) => a.nome);
+      // a área que se arrasta no Gantt leva as microtarefas dela (o dia de cada uma anda o mesmo)
+      const medidas = medidasDasAreas(d), velhas = diasDasAreas(t, medidas);
       if (L.length) t.areas = L; else delete t.areas;
+      // 2/12 (Rúben: «caso estejam selecionadas divisões, cada uma das áreas fica com as microtarefas»): a lista reparte-se pelas áreas
+      const atual = listaMicro(t, S, p);
+      if (L.length && (atual.length || t.microBase?.length)) {
+        const base = t.microBase ?? atual.filter((m) => !m.area);
+        t.microBase = base;
+        const H = horasNasAreas(t, medidas), soma = H.reduce((a, x) => a + x.h, 0) || 1;
+        t.micro = dividirPelasAreas(base, atual, L.map((a, i) => ({ nome: a.nome, k: a.k!, parte: t.h > 0 ? (H[i]?.h ?? 0) / t.h : (H[i]?.h ?? 0) / soma })));
+        for (const a of L) {
+          const v = velhas.find((x) => x.nome === a.nome);
+          if (!v || a.de == null || a.de === v.de) continue;
+          const delta = a.de - v.de, D = Math.max(1, Math.round(t.dur || 1)), dias = diasDasMicro(t, t.micro);
+          t.micro = t.micro.map((m) => (m.area === a.nome ? { ...m, dia: Math.max(0, Math.min(D - 1, (dias.get(m.id) ?? 0) + delta)) } : m));
+        }
+        t.microMao = true; t.microFixa = true;
+      } else if (!L.length && t.microBase) {
+        t.micro = juntarAsAreas(t.microBase, atual);
+        delete t.microBase;
+      }
       const juntas = L.filter((a) => !antes.includes(a.nome)).map((a) => a.nome), tiradas = antes.filter((n) => !L.some((a) => a.nome === n));
       const o = juntas.length || tiradas.length
         ? [juntas.length ? `juntou ${juntas.join(", ")}` : "", tiradas.length ? `tirou ${tiradas.join(", ")}` : ""].filter(Boolean).join("; ")
@@ -4791,7 +4819,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
       if (!p || !t || p.estado === "concluída" || t.exec?.estado === "validada") return false;
       const L0 = listaMicro(t, S, p), ritmo = ritmoDaTarefa(t, L0);
-      const pesoDe = pesoDaLista; // 30/11: conta também quem faz cada microtarefa (o tempo que demora)
+      const pesoDe = (L: readonly Micro[]) => pesoDaLista(L, t.tec); // 30/11: conta também quem faz cada microtarefa (o tempo que demora)
       const peso0 = pesoDe(L0);
       const texto = mudarMicro(t, m, S, p);
       if (!texto) return false;
