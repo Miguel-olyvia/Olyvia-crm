@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 734ce7c6758c — não editar à mão.
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template d5325abdbf11 — não editar à mão.
  * O código abaixo é o da maquete aprovada do Controlo de Gestão, sem alterações de lógica (ver TROCAS no script).
  * O Analista usa opts.claude (analista/motorApp.ts: Gemini pela Edge Function controlo-gestao-ai); sem ele fica escondido. */
 /* eslint-disable */
@@ -757,7 +757,7 @@ function vComerciais() {
   const mx = Math.max(1, ...com.map(s => s.pf)), semCom = M.negs.filter(x => !comDe(x.n));
   return `<div class="anim">
   <div class="kpis">
-    <div class="kpi"><div class="l">Comerciais com negócios</div><div class="v">${com.length} / ${cs.length}</div><div class="h">${cs.length} contas com permissão de comercial (fn_neg_e_comercial)</div></div>
+    <div class="kpi"><div class="l">Comerciais com negócios</div><div class="v">${com.length} / ${cs.length}</div><div class="h">${cs.length} pessoas com o perfil Comercial</div></div>
     <button class="kpi" type="button" data-go="set:carteira"><div class="l">Carteira</div><div class="v">${eur(a.pf)}</div><div class="h">${a.n} negócios · ticket médio <b>${eur(a.n ? a.pf / a.n : null)}</b></div></button>
     <button class="kpi" type="button" data-go="set:margem"><div class="l">Margem na proposta (média ponderada)</div><div class="v">${pct(a.mOrc)}</div><div class="h"><b>${eur(a.marO)}</b> · esperada ${pct(a.mEac)} (${eur(a.marE)})</div></button>
     <button class="kpi" type="button" data-go="set:assinar"><div class="l">Aceite sem EC</div><div class="v">${eur(as.pf)}${IVA0}</div><div class="h">${as.n} negócios · em obra <b>${eur(ob.pf)}</b> (${ob.n}) · sem IVA</div></button>
@@ -1659,7 +1659,7 @@ function drCom(id) {
       <dl class="kv" style="margin-top:12px"><dt>Em obra</dt><dd>${eur(s.obra.pf)} · ${s.obra.n} neg.</dd><dt>Aceite sem EC</dt><dd>${eur(s.assinar.pf)} · ${s.assinar.n} neg.</dd><dt>Custo fixado na proposta / estimado</dt><dd>${eur(s.cO)} / ${eur(s.cE)}</dd><dt>Abaixo do mínimo</dt><dd>${s.abaixo.length}</dd></dl>
       <div class="sec">Negócios (${s.n})</div>${setTable([...s.xs].sort((a, b) => b.pf - a.pf), DEF, true)}
       <p class="src">comerciais.json: ${c.n == null ? "sem registo" : `${c.n} negócios · ${eur(c.carteira, 2)}`} ${s.check === true ? "— bate com o calculado aqui" : s.check === false ? `— difere do calculado (${eur(s.pf, 2)})` : ""}</p>`;
-  } else h += none("Sem negócios válidos atribuídos", c.cargo ? `cargo ${esc(c.cargo)}` : "tem permissão de comercial (negocios.visita.preencher) mas nenhum negócio válido");
+  } else h += none("Sem negócios válidos atribuídos", c.cargo ? `cargo ${esc(c.cargo)}` : "tem o perfil Comercial mas nenhum negócio válido");
   h += `<div class="sec">Custo do comercial</div>${CUSTO_COM()}<p class="ts" style="margin-top:6px">A margem acima não desconta ordenado nem comissões. Nenhum valor é estimado aqui.</p>`;
   if (s.testes.length) h += `<div class="sec">Negócios de teste atribuídos (fora dos totais)</div><div class="tw"><table><tbody>${s.testes.map(n => `<tr class="go xcl" data-go="neg:${n.numero}" tabindex="0"><td class="tn">${n.numero}</td><td><div class="ell" style="max-width:220px">${nm(n.titulo)}</div></td><td><span class="b neu">${esc(n.motivo)}</span></td><td class="r">${n.q ? eur(n.q.pf) : "—"}</td></tr>`).join("")}</tbody></table></div>`;
   return { e: `Comercial${c.cargo ? " · " + esc(c.cargo) : ""}`, t: esc(c.nome), s: `<span class="ts">${s.n} negócios · ${eur(s.pf)} · margem na proposta ${pct(s.mOrc)}</span>`, h };
