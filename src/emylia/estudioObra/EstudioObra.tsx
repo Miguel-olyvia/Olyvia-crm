@@ -52,7 +52,7 @@ import { NovaTarefa } from "../PlanoInterativo";
 import { nomeLinha, porqueNaoMexe, TECS } from "../motor";
 import { servicoDaObra } from "../divisoesNegocio";
 import { ausenteNoRh, funcaoNaObra } from "../equipa/tecnicos";
-import { chefeDe, grupoDe, tecnicosDe, useEquipasObra } from "../equipa/equipasObra";
+import { chefeDe, tecnicosDe, useEquipasObra } from "../equipa/equipasObra";
 import { diasDasMicro, esperaNaTarefa, type MudancaMicro } from "../microtarefas";
 import { medidasDasAreas, type MedidasDaArea } from "../casa/areasDaTarefa";
 import { SubLinhasGantt } from "./SubLinhasGantt";
@@ -1403,7 +1403,7 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
                       <button type="button" onClick={() => abrir(ti)} className={cn("flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-3 text-left hover:bg-muted/60 sm:pr-4", ordenaAqui ? "pl-1" : "pl-3 sm:pl-4")}>
                         {(() => {
                           // 2/12 (Rúben: «quando se adiciona um técnico que não pertence ao dono da tarefa, devem aparecer mais bolinhas»)
-                          const dono = new Set(grupoDe(t.tec)), outros = [...new Set((t.micro ?? []).flatMap((m) => m.tecs ?? []))].filter((x) => x !== t.tec && !dono.has(x));
+                          const dono = new Set(t.tec ? tecnicosDe(t.tec) : []), outros = [...new Set((t.micro ?? []).flatMap((m) => m.tecs ?? []))].filter((x) => x !== t.tec && !dono.has(x));
                           return (
                             <span className="hidden shrink-0 items-center sm:flex" title={outros.length ? `${nomeTec(t.tec)} e ${outros.map((x) => nomeTec(x)).join(", ")}` : undefined}>
                               <AvatarTec id={t.tec} tam="h-7 w-7" />
