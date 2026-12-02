@@ -49,6 +49,26 @@ describe("repartir de novo quando a primeira divisão ficou com as horas da tare
   });
 });
 
+describe("mudar as divisões não desfaz o que se corrigiu nas microtarefas (2/12, 1050)", () => {
+  it("juntar uma divisão nova deixa as outras como estavam (tiradas, juntadas, ordem, pessoas, espera)", async () => {
+    const { dividirPelasAreas, ID_AREA } = await import("../microtarefas");
+    const base = [{ id: 1, n: "Picar", h: 8 }, { id: 2, n: "Remover", h: 4 }, { id: 3, n: "Limpar", h: 2 }];
+    const L = dividirPelasAreas(base, base, [{ nome: "A", k: 0, parte: 0.5 }, { nome: "B", k: 1, parte: 0.5 }]);
+    // em A: tira «Remover», junta «Tapar», «Limpar» passa para primeiro, com o Rafa e 2 dias de espera
+    const A = L.filter((m) => m.area === "A" && m.id !== 2);
+    const limpar = { ...A.find((m) => m.id === 3)!, tecs: ["rh"], dias: 2 };
+    const novaA = [limpar, A.find((m) => m.id === 1)!, { id: 9, n: "Tapar", h: 1, area: "A" }];
+    const atual = [...novaA, ...L.filter((m) => m.area === "B")];
+    const de = dividirPelasAreas(base, atual, [{ nome: "A", k: 0, parte: 0.25 }, { nome: "B", k: 1, parte: 0.25 }, { nome: "C", k: 2, parte: 0.5 }]);
+    expect(de.filter((m) => m.area === "A").map((m) => m.n)).toEqual(["Limpar", "Picar", "Tapar"]);
+    expect(de.find((m) => m.id === 3)).toMatchObject({ tecs: ["rh"], dias: 2, h: 0.5 });
+    expect(de.find((m) => m.id === 1)?.h).toBe(2);
+    expect(de.find((m) => m.id === 9)?.h).toBe(1);
+    expect(de.filter((m) => m.area === "C").map((m) => [m.n, m.id])).toEqual([["Picar", 1 + 2 * ID_AREA], ["Remover", 2 + 2 * ID_AREA], ["Limpar", 3 + 2 * ID_AREA]]);
+    expect(de.filter((m) => m.area === "B")).toHaveLength(3);
+  });
+});
+
 describe("nomes sem «Mão de Obra» (2/12)", () => {
   it("fica só o nome do serviço", async () => {
     const { nomeCurtoTarefa } = await import("../estudioObra/planoVivo");

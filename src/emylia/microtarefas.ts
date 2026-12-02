@@ -512,9 +512,24 @@ export const ID_AREA = 100000;
  *  microtarefa de uma divisão (o texto, quem a faz, o dia, os pontos, as horas à mão) fica; as juntadas à mão numa divisão também. */
 export function dividirPelasAreas(base: readonly Micro[], atual: readonly Micro[], areas: readonly { nome: string; k: number; parte: number }[]): Micro[] {
   const porId = new Map(atual.map((m) => [m.id, m]));
+  const baseDe = new Map(base.map((b) => [b.id % ID_AREA, b]));
   const out: Micro[] = [];
-  for (const a of areas) for (const b of base) {
-    const id = (b.id % ID_AREA) + ID_AREA * a.k, v = porId.get(id);
+  for (const a of areas) {
+    // 2/12 (Rúben, 1050: «ao editar e adicionar onde se faz, todas as correções que fizemos nas microtarefas voltam atrás, perdemos tudo»):
+    // a divisão que já tem a lista dela fica com ela como está (o que se tirou, juntou, mudou de ordem, de nome, de dia, as pessoas, a
+    // espera, as horas postas à mão); só as horas que vêm da base se repartem pela parte nova. Só uma divisão nova recebe a lista da base.
+    const ja = atual.filter((m) => m.area === a.nome);
+    if (ja.length) {
+      for (const v of ja) {
+        const b = Math.floor(v.id / ID_AREA) === a.k ? baseDe.get(v.id % ID_AREA) : undefined;
+        if (!b || b.h == null || (v.hBase != null && v.h != null && v.hBase !== b.hBase)) { out.push(v); continue; }
+        const { hBase: _h, ...r } = v;
+        out.push({ ...r, h: r2(b.h * a.parte) });
+      }
+      continue;
+    }
+    for (const b of base) {
+    const id = (b.id % ID_AREA) + ID_AREA * a.k, v0 = porId.get(id), v = v0 && (!v0.area || v0.area === a.nome) ? v0 : undefined;
     const { hBase: _b, area: _a, ...limpa } = b;
     const h = b.h != null ? r2(b.h * a.parte) : undefined;
     const novo: Micro = { ...limpa, id, area: a.nome, ...(h != null ? { h } : {}) };
@@ -522,6 +537,7 @@ export function dividirPelasAreas(base: readonly Micro[], atual: readonly Micro[
     out.push({ ...novo, n: v.n, ...(v.tecs ? { tecs: v.tecs } : {}), ...(v.dia != null ? { dia: v.dia } : {}), ...(v.det ? { det: v.det } : {}),
       // as horas postas à mão numa divisão ficam; as da tarefa inteira (antes de repartir) repartem-se como as outras
       ...(v.dias != null ? { dias: v.dias } : {}), ...(v.area === a.nome && v.hBase != null && v.h != null && v.hBase !== b.hBase ? { h: v.h, hBase: v.hBase } : {}) });
+    }
   }
   const ids = new Set(out.map((m) => m.id)), daBase = new Set(base.map((b) => b.id % ID_AREA));
   for (const m of atual) if (m.area && areas.some((a) => a.nome === m.area) && !ids.has(m.id)) out.push(m);

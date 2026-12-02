@@ -2,13 +2,14 @@
 // obra): a lista que o técnico marca no Hoje dele, com o que já marcou. O gestor junta, muda o texto, muda a ordem e tira, só nesta obra
 // (a ficha do serviço no Catálogo não muda). As contas e as mudanças estão em microtarefas.ts; gravam pelo motor (A.microtarefas).
 import { useMemo, useState, type KeyboardEvent } from "react";
-import { ArrowDown, ArrowRightLeft, ArrowUp, Check, Library, Link2, ListChecks, Plus, Search, UserPlus, X } from "lucide-react";
+import { ArrowDown, ArrowRightLeft, ArrowUp, Check, Clock, Hourglass, Library, Link2, ListChecks, Plus, Search, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { TECS, nfmt, type Negocio } from "../motor";
 import type { Ctx } from "../pecas";
 import { avancoPeloTempo, bibliotecaMicro, detalheMicro, diasDasMicro, duracaoDaMicro, horasCorridas, horasPorPessoa, microFeitas, microPorDia, microtarefasDe, pesosDasMicro, procurarNaLista, ritmoMicro, type MicroDaLista, type MudancaMicro } from "../microtarefas";
-import { grupoDe, useEquipasObra } from "../equipa/equipasObra";
+import { equipaDe, grupoDe, useEquipasObra } from "../equipa/equipasObra";
+import { OpcoesTecnicos, nomeDaEquipa, quemPorEquipas, tecsDaOpcao } from "../equipa/OpcoesTecnicos";
 import { funcaoNaObra } from "../equipa/tecnicos";
 import { dataCurta } from "../planoObra";
 import { destinosDaMicro } from "../separarPlano";
@@ -153,39 +154,41 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
                   {!editar && (mexe && !on ? (
                     <button type="button" aria-expanded={aQuem === m.id} onClick={() => setAQuem(aQuem === m.id ? null : m.id)}
                       aria-label={`Quem faz «${m.n}»: ${m.tecs?.length ? m.tecs.map(nomeT).join(", ") : t.tec ? `${nomeT(t.tec)} (o técnico da tarefa)` : "por atribuir"}. Mudar`}
-                      title={m.tecs?.length ? m.tecs.map(nomeT).join(", ") : "Escolher quem faz"}
+                      title={m.tecs?.length ? quemPorEquipas(m.tecs, nomeT) : "Escolher quem faz"}
                       className={cn("flex min-h-9 shrink-0 items-center gap-0.5 rounded-full px-1.5 text-xs transition-colors hover:bg-muted", aQuem === m.id && "bg-muted")}>
                       {m.tecs?.length ? m.tecs.slice(0, 3).map((x) => <span key={x} aria-hidden="true" className="-ml-1 grid h-6 w-6 place-items-center rounded-full bg-primary/15 text-[10px] font-semibold text-primary ring-2 ring-card first:ml-0">{iniciaisT(x)}</span>)
                         : <UserPlus className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
                       {(m.tecs?.length ?? 0) > 3 && <span className="pl-0.5 tabular-nums text-muted-foreground">+{m.tecs!.length - 3}</span>}
                     </button>
-                  ) : (m.tecs?.length ?? 0) > 0 && <span className="shrink-0 text-xs text-muted-foreground" title={m.tecs!.map(nomeT).join(", ")}>{m.tecs!.map(curto).join(", ")}</span>)}
+                  ) : (m.tecs?.length ?? 0) > 0 && <span className="shrink-0 text-xs text-muted-foreground" title={quemPorEquipas(m.tecs!, nomeT)}>{quemPorEquipas(m.tecs!, curto)}</span>)}
                   {aHoras?.id === m.id ? (
                     <span className="flex shrink-0 items-center gap-1 text-xs">
                       <input autoFocus inputMode="decimal" value={aHoras.v} aria-label={`Horas de «${m.n}» nesta obra`} onChange={(e) => setAHoras({ id: m.id, v: e.target.value })}
                         onBlur={gravarHoras} onKeyDown={teclaHoras} className="h-9 w-16 rounded-lg border border-primary/50 bg-background px-2 text-right text-sm tabular-nums" />h
                     </span>
-                  ) : mexe && !editar && !on && m.dias == null ? (
-                    <button type="button" onClick={() => setAHoras({ id: m.id, v: m.h != null ? String(m.h).replace(".", ",") : "" })} title="Mudar as horas só nesta obra"
-                      aria-label={`Horas de «${m.n}»: ${m.h != null ? nfmt(m.h) : "sem"} h. Mudar só nesta obra`}
-                      className={cn("min-h-9 shrink-0 rounded-lg px-1.5 text-xs tabular-nums underline-offset-2 hover:bg-muted hover:underline", m.hBase != null ? "font-medium text-primary" : "text-muted-foreground")}>
-                      {m.h != null ? `${nfmt(m.h)} h` : "+ h"}{m.hBase != null && <span className="ml-1 font-normal text-muted-foreground line-through">{nfmt(m.hBase)}</span>}
+                  ) : mexe && !editar && !on ? (
+                    // 2/12 (Rúben: «falta ter botão para determinar a duração e também o tempo de espera, que para uns aparece e outros não»):
+                    // a duração e a espera aparecem sempre, as duas, em todas as microtarefas
+                    <button type="button" onClick={() => setAHoras({ id: m.id, v: m.h != null ? String(m.h).replace(".", ",") : "" })} title="Duração: as horas de trabalho, só nesta obra"
+                      aria-label={`Duração de «${m.n}»: ${m.h != null ? nfmt(m.h) : "sem"} h. Mudar só nesta obra`}
+                      className={cn("inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-dashed px-1.5 text-xs tabular-nums hover:bg-muted", m.hBase != null ? "border-primary/50 font-medium text-primary" : "border-border text-muted-foreground")}>
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />{m.h != null ? `${nfmt(m.h)} h` : "duração"}{m.hBase != null && <span className="font-normal text-muted-foreground line-through">{nfmt(m.hBase)}</span>}
                     </button>
                   ) : m.h != null && !editar && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{nfmt(m.h)} h</span>}
                   {!editar && (m.tecs?.length ?? 0) > 1 && (m.h ?? 0) > 0 && aHoras?.id !== m.id && (
                     <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium tabular-nums text-primary" title={`${nfmt(m.h!)} h de trabalho a dividir por ${m.tecs!.length} pessoas`}>÷ {m.tecs!.length} = {nfmt(Math.round(duracaoDaMicro(m) * 100) / 100)} h</span>
                   )}
                   {/* 2/12 (Rúben: «permitir editar dias de espera»): tocar muda os dias de espera, só nesta obra; os dias da tarefa e as seguintes andam */}
-                  {m.dias != null && !editar && (aEspera?.id === m.id ? (
+                  {(m.dias != null || (mexe && !on)) && !editar && (aEspera?.id === m.id ? (
                     <span className="flex shrink-0 items-center gap-1 text-xs">
                       <input autoFocus inputMode="numeric" value={aEspera.v} aria-label={`Dias de espera de «${m.n}» nesta obra`} onChange={(e) => setAEspera({ id: m.id, v: e.target.value })}
                         onBlur={gravarEspera} onKeyDown={teclaEspera} className="h-9 w-14 rounded-lg border border-primary/50 bg-background px-2 text-right text-sm tabular-nums" />dias de espera
                     </span>
                   ) : mexe && !on ? (
-                    <button type="button" onClick={() => setAEspera({ id: m.id, v: String(m.dias ?? 0) })} title="Mudar os dias de espera só nesta obra (0 tira a espera)"
+                    <button type="button" onClick={() => setAEspera({ id: m.id, v: String(m.dias ?? 0) })} title="Espera depois desta microtarefa (secagem, cura), em dias, só nesta obra (0 tira a espera)"
                       aria-label={`${m.dias ? `${m.dias} ${m.dias === 1 ? "dia" : "dias"} de espera` : "Sem espera"} em «${m.n}». Mudar só nesta obra`}
-                      className="min-h-9 shrink-0 rounded-lg px-1.5 text-xs tabular-nums text-muted-foreground underline-offset-2 hover:bg-muted hover:underline">
-                      {m.dias ? `${m.dias} ${m.dias === 1 ? "dia" : "dias"} de espera` : "sem espera"}
+                      className={cn("inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-dashed px-1.5 text-xs tabular-nums hover:bg-muted", m.dias ? "border-primary/50 text-primary" : "border-border text-muted-foreground")}>
+                      <Hourglass className="h-3.5 w-3.5" aria-hidden="true" />{m.dias ? `espera ${m.dias} ${m.dias === 1 ? "dia" : "dias"}` : "sem espera"}
                     </button>
                   ) : <span className="shrink-0 text-xs tabular-nums text-muted-foreground" title={m.dias ? "Espera (secagem): conta nos dias, não nas horas" : "A espera foi tirada nesta obra"}>{m.dias ? `${m.dias} ${m.dias === 1 ? "dia" : "dias"} de espera` : "sem espera"}</span>)}
                   {/* 2/12: com pessoas diferentes, as microtarefas correm ao mesmo tempo; esta pode esperar pela anterior (dependência) */}
@@ -217,29 +220,47 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
                   )}
                 </div>
                 {mexe && !editar && aQuem === m.id && (() => {
-                  const escolhidos = m.tecs ?? [], opcoes = [...grupo, ...escolhidos.filter((x) => !grupo.includes(x))];
+                  // 2/12 (Rúben, 1050: «a eletricidade é do Pedro, mas há microtarefas que vai ser a equipa do Rafa a fazer: um ou vários
+                  // técnicos da equipa do Rafa, e não só o Rafa»): a equipa do técnico da tarefa e, por baixo, a de cada pessoa de fora escolhida
+                  const escolhidos = m.tecs ?? [];
+                  const fora = escolhidos.filter((x) => !grupo.includes(x));
+                  const outras: { k: string; titulo: string; L: string[] }[] = [];
+                  for (const x of fora) {
+                    if (outras.some((o) => o.L.includes(x))) continue;
+                    const L = grupoDe(x), e = equipaDe(x);
+                    outras.push({ k: x, titulo: e ? nomeDaEquipa(e) : "Sem equipa", L: [...L].sort((a, b) => TECS.findIndex((y) => y.id === a) - TECS.findIndex((y) => y.id === b)) });
+                  }
                   const n = Math.max(1, escolhidos.length);
+                  const chip = (x: string) => {
+                    const sim = escolhidos.includes(x), tx = TECS.find((y) => y.id === x);
+                    return (
+                      <li key={x}>
+                        <button type="button" aria-pressed={sim} onClick={() => mudar({ k: "tecs", id: m.id, tecs: sim ? escolhidos.filter((y) => y !== x) : [...escolhidos, x] })}
+                          className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors", sim ? "border-primary bg-primary/10 font-medium text-primary" : "border-border hover:border-primary/50")}>
+                          {sim && <Check className="h-3.5 w-3.5" aria-hidden="true" />}{nomeT(x)}
+                          <span className={cn("font-normal", sim ? "opacity-80" : "text-muted-foreground")}>{x === t.tec ? "· responsável" : funcaoNaObra(tx) ? `· ${funcaoNaObra(tx)}` : ""}</span>
+                        </button>
+                      </li>
+                    );
+                  };
+                  const eq = t.tec ? equipaDe(t.tec) : null;
                   return (
-                    <div role="group" aria-label={`Quem faz «${m.n}»`} className="mb-1 ml-7 space-y-1.5 rounded-lg border border-border bg-card p-2">
-                      <ul className="flex flex-wrap gap-1.5">
-                        {opcoes.map((x) => {
-                          const sim = escolhidos.includes(x), tx = TECS.find((y) => y.id === x);
-                          return (
-                            <li key={x}>
-                              <button type="button" aria-pressed={sim} onClick={() => mudar({ k: "tecs", id: m.id, tecs: sim ? escolhidos.filter((y) => y !== x) : [...escolhidos, x] })}
-                                className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors", sim ? "border-primary bg-primary/10 font-medium text-primary" : "border-border hover:border-primary/50")}>
-                                {sim && <Check className="h-3.5 w-3.5" aria-hidden="true" />}{nomeT(x)}
-                                <span className={cn("font-normal", sim ? "opacity-80" : "text-muted-foreground")}>{x === t.tec ? "· responsável" : funcaoNaObra(tx) ? `· ${funcaoNaObra(tx)}` : ""}</span>
-                              </button>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                      {/* 2/12 (Rúben: «associar um técnico a tudo, opcionalmente»): qualquer técnico, não só os do responsável */}
-                      <select aria-label={`Outro técnico para «${m.n}»`} value="" onChange={(e) => { if (e.target.value) mudar({ k: "tecs", id: m.id, tecs: [...escolhidos, e.target.value] }); }}
+                    <div role="group" aria-label={`Quem faz «${m.n}»`} className="mb-1 ml-7 space-y-2 rounded-lg border border-border bg-card p-2">
+                      <div className="space-y-1">
+                        {outras.length > 0 && <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{eq ? nomeDaEquipa(eq) : "A equipa da tarefa"}</p>}
+                        <ul className="flex flex-wrap gap-1.5">{grupo.map(chip)}</ul>
+                      </div>
+                      {outras.map((o) => (
+                        <div key={o.k} className="space-y-1">
+                          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{o.titulo}</p>
+                          <ul className="flex flex-wrap gap-1.5">{o.L.map(chip)}</ul>
+                        </div>
+                      ))}
+                      {/* 2/12 (Rúben: «associar um técnico a tudo, opcionalmente»): qualquer técnico ou uma equipa inteira, arrumados pelas equipas */}
+                      <select aria-label={`Outro técnico para «${m.n}»`} value="" onChange={(e) => { const v = tecsDaOpcao(e.target.value); if (v.length) mudar({ k: "tecs", id: m.id, tecs: [...new Set([...escolhidos, ...v])] }); }}
                         className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm">
-                        <option value="">+ Outro técnico…</option>
-                        {TECS.filter((x) => !opcoes.includes(x.id)).map((x) => <option key={x.id} value={x.id}>{x.n}{funcaoNaObra(x) ? ` · ${funcaoNaObra(x)}` : ""}</option>)}
+                        <option value="">+ Outro técnico ou equipa…</option>
+                        <OpcoesTecnicos fora={[...grupo, ...outras.flatMap((o) => o.L)]} />
                       </select>
                       <p className="text-xs text-muted-foreground">
                         {!escolhidos.length ? `Sem ninguém escolhido, faz ${t.tec ? curto(t.tec) : "quem ficar com a tarefa"}.`

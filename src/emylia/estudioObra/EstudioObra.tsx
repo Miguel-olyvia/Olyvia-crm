@@ -618,7 +618,11 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
                 detalhe={{ medidas: medidasCasa, pode: planeia && !acabou, areas: (ti, L) => mudar(ti, () => ctxObra.A.areasDaTarefa(d.id, ti, L)),
                   diaMicro: (ti, id, dia) => mudar(ti, () => ctxObra.A.microtarefas(d.id, ti, { k: "dia", id, dia })),
                   ordemAreas: (ti, L) => mudar(ti, () => ctxObra.A.areasDaTarefa(d.id, ti, L, { ordem: true })),
-                  moverMicro: (ti, id, para) => mudar(ti, () => ctxObra.A.microtarefas(d.id, ti, { k: "mover", id, para })) }}
+                  moverMicro: (ti, id, para) => mudar(ti, () => ctxObra.A.microtarefas(d.id, ti, { k: "mover", id, para })),
+                  tirarMicro: (ti, id) => mudar(ti, () => ctxObra.A.microtarefas(d.id, ti, { k: "tirar", id })),
+                  juntarMicro: (ti, n, area) => mudar(ti, () => ctxObra.A.microtarefas(d.id, ti, { k: "juntar", n, ...(area ? { area } : {}) })),
+                  quemMicro: (ti, id, tecs) => mudar(ti, () => ctxObra.A.microtarefas(d.id, ti, { k: "tecs", id, tecs })),
+                  quemArea: (ti, area, tecs) => mudar(ti, () => ctxObra.A.microtarefas(d.id, ti, { k: "quemArea", area, tecs })) }}
                 critico={viva.critico} passar={planeia && !acabou ? (ti, tec) => mudar(ti, () => A.trocarTec(d.id, ti, tec)) : undefined}
                 ligar={planeia && !acabou ? (para, de) => pedirLigacao(para, de, true) : undefined}
                 novaTarefa={podeCriar ? (fase) => setPainel({ k: "nova", ...(fase ? { inicial: { fase } } : {}) }) : undefined}
@@ -863,7 +867,9 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
   /** 2/12 (Rúben: «abres o drop down e tens as divisões, cada uma com a sua duração e ajustável no Gantt»; «e as microtarefas»): abrir uma
    *  tarefa no Gantt mostra as linhas das divisões e das microtarefas (SubLinhasGantt.tsx) */
   detalhe?: { medidas: readonly MedidasDaArea[]; pode: boolean; areas: (ti: number, L: AreaTarefa[]) => void; diaMicro: (ti: number, id: number, dia: number | null) => void;
-    /** 2/12 (Rúben: «drag and drop»): mudar a ordem das divisões e das microtarefas */ ordemAreas: (ti: number, L: AreaTarefa[]) => void; moverMicro: (ti: number, id: number, para: number) => void };
+    /** 2/12 (Rúben: «drag and drop»): mudar a ordem das divisões e das microtarefas */ ordemAreas: (ti: number, L: AreaTarefa[]) => void; moverMicro: (ti: number, id: number, para: number) => void;
+    /** 2/12: tirar, juntar e quem faz, direto na lista do Gantt */ tirarMicro: (ti: number, id: number) => void; juntarMicro: (ti: number, n: string, area?: string) => void;
+    quemMicro: (ti: number, id: number, tecs: string[]) => void; quemArea: (ti: number, area: string, tecs: string[]) => void };
   /** 30/11: um controlo a mais na barra (os dias de trabalho da obra) */ extraBarra?: ReactNode;
   titulo: string; p: Plano; R: Replano | null; dias: Date[]; sel: number | null; abrir: (ti: number) => void; imprevistos: { id: string; dia: number; texto: string }[]; reduzir: boolean;
   vista: "gantt" | "tecnicos"; setVista: (v: "gantt" | "tecnicos") => void; podeMexer: (ti: number) => boolean;
@@ -1408,7 +1414,8 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
                   {detalhe && !R && !ord && abertas.has(ti) && (
                     <SubLinhasGantt p={p} ti={ti} col={COL} nDias={dias.length} rotulo={rotulo} largura={largura} fundo={fundo} medidas={detalhe.medidas}
                       podeDetalhar={detalhe.pode} podeEsticarMae={podeMexer(ti)} areas={detalhe.areas} esticarMae={(x, dur) => moverTarefa(x, { dur })}
-                      diaMicro={detalhe.diaMicro} ordemAreas={detalhe.ordemAreas} moverMicro={detalhe.moverMicro} abrir={abrir} comMicro={comMicro.has(ti)} trocarMicro={() => setComMicro((S) => trocarEm(S, ti))} />
+                      diaMicro={detalhe.diaMicro} ordemAreas={detalhe.ordemAreas} moverMicro={detalhe.moverMicro} tirarMicro={detalhe.tirarMicro} juntarMicro={detalhe.juntarMicro}
+                      quemMicro={detalhe.quemMicro} quemArea={detalhe.quemArea} abrir={abrir} comMicro={comMicro.has(ti)} trocarMicro={() => setComMicro((S) => trocarEm(S, ti))} />
                   )}
                   </Fragment>
                 );

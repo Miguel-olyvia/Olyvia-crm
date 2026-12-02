@@ -99,7 +99,7 @@ describe("o painel", () => {
     p.tasks[ti].micro = [{ id: 0, n: "Partir", h: 4 }];
     const ctx = { S, A, run: (fn: () => void) => { fn(); r.rerender(<MicrotarefasTarefa ctx={ctx} d={d} ti={ti} mexe cor="#000" />); }, go: (fn: () => void) => () => fn(), q: "" } as unknown as Ctx;
     const r = render(<MicrotarefasTarefa ctx={ctx} d={d} ti={ti} mexe cor="#000" />);
-    fireEvent.click(screen.getByRole("button", { name: /Horas de «Partir»/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Duração de «Partir»/ }));
     const inp = screen.getByRole("textbox", { name: "Horas de «Partir» nesta obra" });
     fireEvent.change(inp, { target: { value: "3" } });
     fireEvent.keyDown(inp, { key: "Enter" });
