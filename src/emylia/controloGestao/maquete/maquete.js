@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 8b083c39e59c — não editar à mão.
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 734ce7c6758c — não editar à mão.
  * O código abaixo é o da maquete aprovada do Controlo de Gestão, sem alterações de lógica (ver TROCAS no script).
  * O Analista usa opts.claude (analista/motorApp.ts: Gemini pela Edge Function controlo-gestao-ai); sem ele fica escondido. */
 /* eslint-disable */
@@ -4578,9 +4578,12 @@ const AN_EXTRA_TAB = {
 };
 AN_TOOLS.push({ name: "manual_do_painel", passo: i => i.separador ? `A ler o manual de «${anStr(i.separador, 40)}»…` : "A ler o manual do Controlo de Gestão…", feito: r => r.dados && r.dados.separador ? `Manual de «${r.dados.separador}» lido` : "Manual do módulo lido",
   description: "COMO FUNCIONA o módulo Controlo de Gestão, a partir do mapa auditado de Ligações (não são números de negócio): sem argumentos, o mapa do módulo (separadores e a pergunta a que cada um responde, o caminho dos dados processo → registo → leitura → cálculo → indicador → ecrã, os módulos de onde vêm os dados, o estado da verificação). Com «separador» (ex.: Pulso, Estrutura, Obras), cada bloco do ecrã com os indicadores: o que medem, a fórmula, os filtros, o valor de hoje, de que módulos vêm, o estado e os passos do processo da empresa que os alimentam. Usa-a para explicar, ensinar ou apresentar o módulo.",
-  inputSchema: { type: "object", properties: { separador: { type: "string", description: "nome ou chave do separador (pulso, geral, negocios, comerciais, obras, pessoas, equipamentos, estrutura, faturacao, comercial, cerebro, operacao, ligacoes)" } } },
-  run(i) {
+  inputSchema: { type: "object", properties: { separador: { type: "string", description: "nome ou chave do separador (pulso, geral, negocios, comerciais, obras, pessoas, equipamentos, estrutura, faturacao, comercial, cerebro, operacao, ligacoes)" }, resumo: { type: "boolean", description: "true = só o essencial de cada indicador (nome, para que serve, fórmula curta, valor de hoje). Usa-o quando lês vários separadores, por exemplo para uma apresentação do módulo." } } },
+  run(i, ctx) {
     if (!LIG) return anRes({ fonte: ["Manual do painel"], sem_registo: ["O mapa de Ligações não foi carregado"], dados: null });
+    // vários separadores na mesma pergunta: a partir do 2.º vai resumido, para a resposta final caber no modelo
+    if (ctx && i.separador) ctx.nManual = (ctx.nManual || 0) + 1;
+    const RES = i.resumo === true || !!(ctx && ctx.nManual > 1);
     const est = e => (LIG_EST[e] || { n: e }).n, mods = ns => [...new Set(ns.flatMap(n => ligFontes(n.id)).map(f => f.modulo).filter(Boolean))].sort((a, b) => ligMi(a) - ligMi(b));
     const ecrasDe = nome => LIG.nos.filter(n => n.camada === "ecra" && n.modulo === nome);
     const indDe = e => (LIG.ent.get(e.id) || []).map(a => LIG.by.get(a.de)).filter(n => n && (n.camada === "indicador" || n.camada === "derivado"));
@@ -4598,13 +4601,15 @@ AN_TOOLS.push({ name: "manual_do_painel", passo: i => i.separador ? `A ler o man
     const t = AN_TABQ(i.separador);
     if (!t) return anRes({ fonte: ["Manual"], sem_registo: [`Separador não encontrado: ${anStr(i.separador, 40)}`], dados: { separadores: TABS.map(x => x.n) } });
     const E = ecrasDe(t.n);
-    const blocos = E.map(e => { const I = indDe(e).slice(0, 14);
-      return { bloco: e.nome.replace(/^[^·]+·\s*/, ""), o_que_mostra: e.descricao, indicadores: I.map(n => ({ nome: n.nome, o_que_mede: anCorta(n.descricao, 400), formula: anCorta(n.formula, 450), filtros: anCorta(n.filtros, 200), hoje: ligValor(n.id), vem_de: mods([n]), estado: est(n.estado), nota: anCorta(n.nota, 250) })) }; });
+    const blocos = E.map(e => { const I = indDe(e).slice(0, RES ? 6 : 14);
+      return { bloco: e.nome.replace(/^[^·]+·\s*/, ""), o_que_mostra: e.descricao, indicadores: I.map(n => RES
+        ? { nome: n.nome, para_que_serve: anCorta(n.descricao, 140), formula: anCorta(n.formula, 140), hoje: ligValor(n.id) }
+        : { nome: n.nome, o_que_mede: anCorta(n.descricao, 400), formula: anCorta(n.formula, 450), filtros: anCorta(n.filtros, 200), hoje: ligValor(n.id), vem_de: mods([n]), estado: est(n.estado), nota: anCorta(n.nota, 250) }) }; });
     const I = E.flatMap(indDe), anc = new Set(); I.forEach(n => ligCaminho(n.id).anc.forEach(k => anc.add(k)));
     const proc = [...anc].map(k => LIG.by.get(k)).filter(n => n && n.camada === "processo");
     return anRes({ fonte: ["Manual · mapa de Ligações (linhagem auditada) · separador " + t.n], links: [...(TABS.some(x => x.k === t.k) ? [anLk(t.n, "#/" + t.k)] : []), ...I.slice(0, 12).map(n => anLk(n.nome, ligH(n.id)))],
       sem_registo: E.length ? [] : ["Este separador ainda não tem blocos no mapa de Ligações"],
-      dados: { separador: t.n, pergunta_a_que_responde: SUBS[t.k] || null, blocos, modulos_de_origem: mods(I), processo_da_empresa: proc.slice(0, 16).map(n => ({ passo: n.nome, modulo: n.modulo, o_que_acontece: anCorta(n.descricao, 220) })),
+      dados: { separador: t.n, pergunta_a_que_responde: SUBS[t.k] || null, ...(RES ? { modo: "resumido (pede sem resumo para o detalhe deste separador)" } : {}), blocos, modulos_de_origem: mods(I), processo_da_empresa: RES ? proc.slice(0, 5).map(n => n.nome) : proc.slice(0, 16).map(n => ({ passo: n.nome, modulo: n.modulo, o_que_acontece: anCorta(n.descricao, 220) })),
         ...(t.k === "pulso" || t.k === "geral" ? { regra_estado_geral: REGRA_GERAL, regras_dos_5_numeros: como().map(c => ({ numero: txt(c.l), regra_da_cor: c.rule })) } : {}),
         ...(AN_EXTRA_TAB[t.k] ? AN_EXTRA_TAB[t.k]() : {}), link: "#/" + t.k } });
   } });
@@ -4785,9 +4790,9 @@ function anRegras(modo) {
     "- Primeiro lês o que precisas (diagnostico, o_que_aconteceu sempre que houver um período, manual_do_painel, explicar_desvio…); depois chamas propor_apresentacao com o esboço completo (até 20 diapositivos). Cada número dos blocos vem tal e qual de um resultado de ferramenta desta conversa, com fonte_ferramenta.",
     "- Cada diapositivo: o título é a conclusão numa frase curta (não «Faturação», mas «Falta receber X, metade já vencido»); a mensagem é o «e então?»; 1 a 4 blocos de prova (numero, tabela, grafico, fluxo, formula, texto). Usa fluxo para mostrar como os dados circulam e formula para explicar um cálculo.",
     "- Resultados ou situação da empresa: síntese executiva (3 a 4 números-chave) → uma secção por tema com causas → riscos → recomendações com impacto → próximos passos.",
-    "- «Como funciona o módulo» (ou um separador): chama manual_do_painel sem argumentos e depois para cada separador; estrutura: para que serve o módulo e para quem → o caminho dos dados (fluxo processo → registo → leitura → cálculo → indicador → ecrã) e os módulos de origem → um diapositivo por separador (a pergunta a que responde, os indicadores-chave com a fórmula, um exemplo com o valor de hoje, como ler as cores) → qualidade dos dados e o que falta registar → como usar no dia a dia (rotina do CEO) → o Analista. Um pedido «ao detalhe» leva todos os separadores.",
+    "- «Como funciona o módulo» (ou um separador): chama manual_do_painel sem argumentos e depois para cada separador com resumo: true (o detalhe só quando o CEO pedir um separador concreto); estrutura: para que serve o módulo e para quem → o caminho dos dados (fluxo processo → registo → leitura → cálculo → indicador → ecrã) e os módulos de origem → um diapositivo por separador (a pergunta a que responde, os indicadores-chave com a fórmula, um exemplo com o valor de hoje, como ler as cores) → qualidade dos dados e o que falta registar → como usar no dia a dia (rotina do CEO) → o Analista. Um pedido «ao detalhe» leva todos os separadores.",
     "- Se os dados não cobrirem o período pedido, põe um diapositivo que o diga, preenche periodo_de e periodo_ate, e não extrapoles. Público «investidores»: sem nomes de clientes (só números de negócio) e números agregados.",
-    "- Depois, numa resposta curta, diz o que ficou no esboço e o que não tem dados. Para mudar o esboço, chama de novo propor_apresentacao com o esboço inteiro.",
+    "- Esboço enxuto: mensagens de uma frase, textos curtos, no máximo 3 blocos por diapositivo. Depois, numa resposta curta, diz o que ficou no esboço e o que não tem dados. Para mudar o esboço, chama de novo propor_apresentacao com o esboço inteiro.",
     "", "CONTEXTO (informação):",
     `- Hoje: ${fSemL.format(new Date())}. Os números são lidos em direto da app: leitura principal de ${dt(D.meta.gerado_em, 1)}${XG.length ? `; fontes novas de ${anDH(XG[0])} a ${hhmm(XG[XG.length - 1])}` : ""}. Os factos com data começam em ${dt(isoDia(tmDados().d0), 1)}.`,
     `- Organização: ${D.meta.org}. O CEO vê custos e margens. Nomes de clientes ocultos: ${PRIV ? "sim" : "não"}. Simulador de custos ligado no ecrã: ${isBase() ? "não" : "sim"}.`
