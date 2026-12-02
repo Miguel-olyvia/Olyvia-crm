@@ -28,7 +28,8 @@ export interface LinhaEquipamento {
   /** 26/11: o armazém do equipamento (cat_equipamentos.warehouse_id) e o nome dele; sem as chaves (base antiga), sem armazém. */
   warehouse_id?: string | null; armazem?: string | null;
 }
-export interface LinhaEstruturaBase { id: string; nome: string; categoria: string; mensal: number; ativo: boolean; ordem: number }
+/** 02/12 (20270133500000): `origem` = o módulo de onde a linha foi calculada (ativos, frota, licencas, linhas); id em texto («ativos:instalacoes»). */
+export interface LinhaEstruturaBase { id: string; nome: string; categoria: string; mensal: number; ativo: boolean; ordem: number; origem?: string | null }
 export interface LinhaServicoBase {
   id: string; chave: string | null; name: string; sku: string | null; unidade: string | null;
   service_category_id: string | null; service_subcategory_id: string | null;
@@ -349,7 +350,8 @@ export function montarCatalogo(L: LinhasCatalogo, base: Catalogo, svcModelo: Rec
       armazemId: e.warehouse_id ?? null, armazemNome: e.warehouse_id ? e.armazem ?? null : null,
     })),
     estrutura: [...L.estrutura].sort((a, b) => a.ordem - b.ordem)
-      .map((e): LinhaEstrutura => ({ id: e.id, n: e.nome, cat: e.categoria as LinhaEstrutura["cat"], mensal: n(e.mensal), ativo: e.ativo })),
+      .map((e): LinhaEstrutura => ({ id: e.id, n: e.nome, cat: e.categoria as LinhaEstrutura["cat"], mensal: n(e.mensal), ativo: e.ativo,
+        ...(e.origem ? { origem: e.origem as LinhaEstrutura["origem"] } : {}) })),
     minLinha: Object.fromEntries(L.margemLinha.map((m) => [m.linha, n(m.margem_minima)])) as Custos["minLinha"],
     receitas,
   };

@@ -7,6 +7,7 @@
 // · Trocar de organização esquece tudo o que vive em memória (Inventário, Frota, RH, as páginas da V2, Pessoas, Negócios) antes de
 //   carregar a nova.
 import { VERSAO, demo, seed, type Estado } from "./motor";
+import { semEstruturaDeExemplo } from "./v2/custosModelo";
 import { migrarAdendas } from "./adendas";
 import { garantirTecnicos } from "./equipa/tecnicos";
 import { baseVazia } from "./inventario/seed";
@@ -33,7 +34,8 @@ export const chaveLocal = (org?: string | null, quem?: string | null): string =>
  *  fichas nem contas. 24/10 (junção com fix/agenda): também sem os técnicos de exemplo (marcado `semExemplos`: garantirTecnicos
  *  aceita a lista vazia); os técnicos de obra criam-se em Utilizadores e a agenda é a dos membros reais. */
 export function estadoVazio(org?: string): Estado {
-  const S = seed();
+  // 02/12: sem as linhas de estrutura de exemplo (a base põe as dela ao ler o Catálogo)
+  const S = semEstruturaDeExemplo(seed());
   S.deals = [];
   S.clientes = [];
   S.fichas = {};

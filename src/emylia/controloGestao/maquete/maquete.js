@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template bff1b90ce365 — não editar à mão.
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 211cd3385b55 — não editar à mão.
  * O código abaixo é o da maquete aprovada do Controlo de Gestão, sem alterações de lógica (ver TROCAS no script).
  * O Analista usa opts.claude (analista/motorApp.ts: Gemini pela Edge Function controlo-gestao-ai); sem ele fica escondido. */
 /* eslint-disable */
@@ -782,7 +782,7 @@ function vComerciais() {
       <ul class="ts" style="margin:10px 0 0;padding-left:18px">
         <li>Nenhum dos ${com.length} comerciais com negócios tem retribuição, cargo ou vínculo no RH, e o processamento salarial da ${esc(D.meta.org)} está vazio.</li>
         <li>Não existem tabelas nem regras de comissão (base, escalões ou momento de vencimento) — é preciso uma decisão da Direção.</li>
-        <li>A estrutura (${eur(D.est.total)}/mês) não tem linha «Comercial»; a linha «Gestão e administrativo» pode já incluir parte — confirmar antes de somar, para não contar duas vezes.</li>
+        <li>A estrutura (${eur(D.est.total)}/mês) não inclui pessoal (nem comercial, nem gestão ou administrativo): o custo do comercial soma-se à parte, sem contar duas vezes.</li>
         <li>Enquanto não houver dados, as margens deste módulo são antes do custo comercial.</li></ul>
     </section>
   </div></div>`;
@@ -800,8 +800,8 @@ function vObras() {
     <td><span class="b ${(EST[o.estado] || ["", "neu"])[1]}">${(EST[o.estado] || [o.estado])[0]}</span>${o.ok ? "" : ` <span class="b neu">excluído</span>`}</td><td>${dt(o.ini)} → ${dt(o.fim)}</td>
     <td class="r">${hVend(o) == null ? "—" : num(hVend(o), 1) + " h"}<div class="ts">no plano ${num(o.hPlano, 1)} h${hDif(o)}</div></td><td class="r">${o.nReal ? `${num(o.hReal, 1)} h <div class="ts">em ${o.nReal} tarefas (prev. ${num(o.hPrevComReal, 1)} h)</div>` : '<span class="b neu">sem registo</span>'}</td>
     <td style="min-width:120px"><div class="trk thin"><span class="c-mo" style="width:${(o.nVal / Math.max(1, o.tar.length) * 100).toFixed(1)}%"></span></div><div class="ts">${o.nVal}/${o.tar.length} validadas</div></td>
-    <td class="r">${o.nAcab ? `<span class="mg ${o.desvio <= 0 ? "ok" : "bad"}">${sgn(o.desvio, v => eur(v))}</span>${o.nMeio ? `<div class="ts">${o.nMeio} a meio fora</div>` : ""}` : o.nReal ? '<span class="ts">só a meio</span>' : "—"}</td></tr>`;
-  const head = `<thead><tr><th>Obra</th><th>Negócio</th><th>Estado</th><th>Plano</th><th class="r">Horas vendidas</th><th class="r">Horas registadas</th><th>Progresso</th><th class="r">Desvio MO</th></tr></thead>`;
+    <td class="r">${o.nAcab ? `<span class="mg ${o.desvio <= 0 ? "ok" : "bad"}">${sgn(o.desvio, v => eur(v))}</span>${o.nMeio ? `<div class="ts">${o.nMeio} a meio fora</div>` : ""}` : o.nReal ? '<span class="ts">só a meio</span>' : "—"}</td><td>${celEquipObra(o)}</td></tr>`;
+  const head = `<thead><tr><th>Obra</th><th>Negócio</th><th>Estado</th><th>Plano</th><th class="r">Horas vendidas</th><th class="r">Horas registadas</th><th>Progresso</th><th class="r">Desvio MO</th><th>Equipamentos</th></tr></thead>`;
   return `<div class="anim">
   <div class="kpis">
     <div class="kpi"><div class="l">Obras válidas</div><div class="v">${ok.length}</div><div class="h">${ok.filter(o => o.estado === "em_curso").length} em curso · ${ok.filter(o => o.estado === "planeada").length} planeadas · ${xo.length} de teste fora</div></div>
@@ -814,7 +814,7 @@ function vObras() {
     <p class="src" style="margin-top:6px">ops_obra.estado_emylia.plano (inicio, estado, tasks[]: fase, dia, dur, tec, exec, deps/semDeps, ordem, bloqueio) · imprevistos · linhas da proposta aceite com quote_line_custos (custo fixado na proposta) · €/h das pessoas (sem salários)${xo.length ? ` · ${xo.length} obra${xo.length === 1 ? "" : "s"} de teste fora` : ""}</p>
   </section>
   <div class="tw"><table>${head}<tbody>${obras.map(row).join("")}</tbody></table></div>
-  <p class="src">Tabela: ops_obra · ops_obra_fase · ops_obra_tarefa (minutos_previstos, datas: a projeção que a app grava para o RH) · ops_obra_tarefa_rh · horas reais em ops_obra.estado_emylia.plano.tasks[].exec</p>
+  <p class="src">Tabela: ops_obra · ops_obra_fase · ops_obra_tarefa (minutos_previstos, datas: a projeção que a app grava para o RH) · ops_obra_tarefa_rh · horas reais em ops_obra.estado_emylia.plano.tasks[].exec · equipamentos: os serviços do plano ligados a máquinas no Catálogo (abre a obra para ver tarefas e datas)</p>
   <div style="margin-top:12px">${none("Custo real de equipamento, consumíveis e estrutura por obra: sem registo real", "o estimado no fim usa o fixado na proposta")}</div></div>`;
 }
 
@@ -1232,13 +1232,80 @@ function vPessoas() {
   </section></div>`;
 }
 
+/* ================================================================ equipamentos nas obras (02/12) — só leitura
+   cg_ler_equipamentos_obras: por equipamento, as obras cujo plano vivo (ops_obra.estado_emylia.plano.tasks[].svcs) usa os serviços a que
+   ele está ligado no Catálogo (cat_servico_equipamentos → services.chave). As datas são as do Gantt: dias úteis desde plano.inicio, sem
+   fins de semana nem feriados (diasDaObra); a tarefa vai de datas[dia] a datas[dia + dur − 1], como as fases em «Plano e dinheiro por fase».
+   Horas de máquina por obra: não há registo nem valor fixado em horas (a proposta fixa só o € de equipamento por unidade) — não se mostram.
+   Sem a leitura (D.eqob ausente) as secções mostram «—». */
+const EST_OBRA_EQ = { planeada: ["Planeada", "info"], em_curso: ["Em curso", "vio"], concluida: ["Concluída", "ok"] };
+const estObraEq = e => `<span class="b ${(EST_OBRA_EQ[e] || ["", "neu"])[1]}">${esc((EST_OBRA_EQ[e] || [e])[0])}</span>`;
+let EQOB_C;
+function eqob() {
+  if (EQOB_C !== undefined) return EQOB_C;
+  const X = D.eqob;
+  if (!X || !Array.isArray(X.obras) || !Array.isArray(X.equip)) return (EQOB_C = null);
+  const obras = new Map(X.obras.map(o => {
+    const fim = Math.max(1, ...o.tarefas.map(t => (t.dia || 0) + Math.max(1, t.dur || 0)));
+    const datas = o.inicio ? diasDaObra(deIso(o.inicio), fim + 1) : null;
+    const dataDe = k => (datas && k != null && datas[k]) || null;
+    const tar = new Map(o.tarefas.map(t => [t.i, { ...t, ini: t.dia == null ? null : dataDe(t.dia), fim: t.dia == null ? null : dataDe(t.dia + Math.max(1, t.dur || 0) - 1) }]));
+    return [o.id, { ...o, tar, ob: D.obras.find(x => x.id === o.id) || null }];
+  }));
+  const EQ = new Map(D.equip.map(e => [e.id, e]));
+  const porEquip = new Map(), porObra = new Map();
+  for (const e of X.equip) {
+    const eq = EQ.get(e.id); if (!eq) continue;
+    const L = e.obras.map(x => { const o = obras.get(x.id); return o ? { o, ts: x.t.map(i => o.tar.get(i)).filter(Boolean) } : null; }).filter(Boolean);
+    porEquip.set(e.id, L);
+    for (const x of L) { if (!porObra.has(x.o.id)) porObra.set(x.o.id, []); porObra.get(x.o.id).push({ e: eq, ts: x.ts }); }
+  }
+  for (const L of porObra.values()) L.sort((a, b) => a.e.nome.localeCompare(b.e.nome, "pt-PT"));
+  return (EQOB_C = { porEquip, porObra });
+}
+const periodoEq = ts => { const a = ts.map(t => t.ini).filter(Boolean), b = ts.map(t => t.fim).filter(Boolean); return a.length ? `${dt(isoDia(new Date(Math.min(...a))))} → ${dt(isoDia(new Date(Math.max(...b))))}` : "—"; };
+const tarefaEq = t => `<div class="ell" style="max-width:260px" title="${esc(t.nome)}">${esc(nomeCurtoTarefa(t.nome))}</div><div class="ts">fase ${t.fase || "—"} · ${t.ini ? dt(isoDia(t.ini)) : "—"} → ${t.fim ? dt(isoDia(t.fim)) : "—"} · ${t.dur == null ? "—" : t.dur + (t.dur === 1 ? " dia útil" : " dias úteis")}</div>`;
+const SRC_EQOB = "cat_servico_equipamentos (serviços de cada equipamento) → services.chave → plano vivo da obra (ops_obra.estado_emylia.plano.tasks[].svcs) · datas em dias úteis desde o início do plano, como o Gantt · horas de máquina por obra não registadas (a proposta fixa só o € por unidade)";
+/** Obras: célula da tabela */
+function celEquipObra(o) {
+  const X = eqob(); if (!X) return "—";
+  const L = X.porObra.get(o.id) || [];
+  if (!L.length) return '<span class="b neu">nenhum</span>';
+  return `${L.length} ${L.length === 1 ? "equipamento" : "equipamentos"}<div class="ts ell" style="max-width:180px" title="${esc(L.map(x => x.e.nome).join(", "))}">${esc(L.slice(0, 2).map(x => x.e.nome).join(", "))}${L.length > 2 ? ` +${L.length - 2}` : ""}</div>`;
+}
+/** Obras: secção da gaveta */
+function secEquipObra(o) {
+  let h = `<div class="sec">Equipamentos no plano</div>`;
+  const X = eqob(); if (!X) return h + "—";
+  const L = X.porObra.get(o.id) || [];
+  if (!L.length) return h + none("Nenhum equipamento", "nenhum serviço do plano desta obra está ligado a um equipamento no Catálogo");
+  h += `<div class="tw"><table><thead><tr><th>Equipamento</th><th>Tarefas que o usam</th><th>Período</th></tr></thead><tbody>${L.map(x => `<tr><td><a class="lnk" href="#/equipamentos/equip/${x.e.id}">${esc(x.e.nome)}</a>${x.e.armazem ? `<div class="ts">${esc(x.e.armazem)}</div>` : ""}</td><td>${x.ts.map(tarefaEq).join("")}</td><td>${periodoEq(x.ts)}</td></tr>`).join("")}</tbody></table></div>`;
+  return h + `<p class="src">${SRC_EQOB}</p>`;
+}
+/** Equipamentos: célula da tabela */
+function celObrasEquip(e) {
+  const X = eqob(); if (!X) return "—";
+  const L = X.porEquip.get(e.id) || [];
+  if (!L.length) return '<span class="b warn">sem obra</span>';
+  return `${L.length} ${L.length === 1 ? "obra" : "obras"}<div class="ts ell" style="max-width:180px" title="${esc(L.map(x => x.o.codigo).join(", "))}">${esc(L.slice(0, 3).map(x => x.o.codigo).join(", "))}${L.length > 3 ? ` +${L.length - 3}` : ""}</div>`;
+}
+/** Equipamentos: secção da gaveta */
+function secObrasEquip(e) {
+  let h = `<div class="sec">Obras onde está (plano)</div>`;
+  const X = eqob(); if (!X) return h + "—";
+  const L = X.porEquip.get(e.id) || [];
+  if (!L.length) return h + `<span class="b warn">sem obra</span>` + none("Sem obra", "nenhum dos serviços ligados a este equipamento está no plano de uma obra");
+  h += `<div class="tw"><table><thead><tr><th>Obra</th><th>Estado</th><th>Tarefas que o usam</th><th>Período</th></tr></thead><tbody>${L.map(x => `<tr class="${x.o.ob && !x.o.ob.ok ? "xcl" : ""}"><td><a class="lnk" href="#/obras/obra/${esc(x.o.codigo)}">${esc(x.o.codigo)}</a>${x.o.numero != null ? `<div class="ts">Nº ${x.o.numero}</div>` : ""}</td><td>${estObraEq(x.o.estado)}${x.o.ob && !x.o.ob.ok ? ' <span class="b neu">teste</span>' : ""}</td><td>${x.ts.map(tarefaEq).join("")}</td><td>${periodoEq(x.ts)}</td></tr>`).join("")}</tbody></table></div>`;
+  return h + `<p class="src">${SRC_EQOB}</p>`;
+}
+
 function vEquip() {
   const E = [...D.equip].sort((a, b) => b.eh - a.eh);
   const top = E.slice(0, 12), mx = top[0].eh;
   const semArm = E.filter(e => !e.warehouse_id).length;
   return `<div class="anim">
   <div class="kpis">
-    <div class="kpi"><div class="l">Equipamentos</div><div class="v">${E.length}</div><div class="h">${E.filter(e => e.ativo).length} ativos · usados em ${D.servicos.com_equip} de ${D.servicos.total} serviços</div></div>
+    <div class="kpi"><div class="l">Equipamentos</div><div class="v">${E.length}</div><div class="h">${E.filter(e => e.ativo).length} ativos · usados em ${D.servicos.com_equip} de ${D.servicos.total} serviços${eqob() ? ` · ${E.filter(e => (eqob().porEquip.get(e.id) || []).length).length} em obras, ${E.filter(e => !(eqob().porEquip.get(e.id) || []).length).length} sem obra` : ""}</div></div>
     <div class="kpi"><div class="l">Valor de compra</div><div class="v">${eur(sum(E.map(e => e.compra)))}</div><div class="h">residual ${eur(sum(E.map(e => e.residual)))}</div></div>
     <div class="kpi" data-go="set:cat-eq" role="button" tabindex="0"><div class="l">Desgaste das máquinas já vendido</div><div class="v">${eur(M.T.orc_eq)}</div><div class="h">incluído no preço das propostas aceites (${pct(M.T.orc_eq / M.T.pf, 2)} do preço) · carrega para ver a conta</div></div>
     <div class="kpi" style="border-color:hsl(var(--destructive)/.4)"><div class="l">${ico("pin", "sm")}Com armazém</div><div class="v">${E.length - semArm} / ${E.length}</div><div class="h">${D.armazens.map(a => esc(a.nome)).join(" · ")} disponíveis</div></div>
@@ -1253,30 +1320,33 @@ function vEquip() {
       <div class="sec">Uso real das máquinas</div>${none("Sem registo real", "a app ainda não regista as horas de cada máquina em cada obra; conta o valor fixado na proposta")}
     </section>
   </div>
-  <div class="tw" style="margin-top:16px"><table><thead><tr><th>Equipamento</th><th class="r">Compra</th><th class="r">Residual</th><th class="r">Vida (h)</th><th class="r">Manutenção/ano</th><th class="r">Uso/ano</th><th class="r">Custo por hora</th><th class="r">Serviços</th><th>Armazém</th></tr></thead><tbody>
-  ${E.map(e => `<tr class="go" data-go="equip:${e.id}" tabindex="0"><td class="tn">${esc(e.nome)}</td><td class="r">${eur(e.compra)}</td><td class="r">${eur(e.residual)}</td><td class="r">${num(e.vida_h)}</td><td class="r">${eur(e.manut)}</td><td class="r">${num(e.uso)} h</td><td class="r tn">${eh(e.eh)}</td><td class="r">${e.servicos}</td><td>${e.armazem ? `<span class="b ok">${esc(e.armazem)}</span>` : '<span class="b bad">Sem armazém</span>'}</td></tr>`).join("")}
-  </tbody></table></div><p class="src">Catálogo: equipamentos e os serviços que os usam</p></div>`;
+  <div class="tw" style="margin-top:16px"><table><thead><tr><th>Equipamento</th><th class="r">Compra</th><th class="r">Residual</th><th class="r">Vida (h)</th><th class="r">Manutenção/ano</th><th class="r">Uso/ano</th><th class="r">Custo por hora</th><th class="r">Serviços</th><th>Obras</th><th>Armazém</th></tr></thead><tbody>
+  ${E.map(e => `<tr class="go" data-go="equip:${e.id}" tabindex="0"><td class="tn">${esc(e.nome)}</td><td class="r">${eur(e.compra)}</td><td class="r">${eur(e.residual)}</td><td class="r">${num(e.vida_h)}</td><td class="r">${eur(e.manut)}</td><td class="r">${num(e.uso)} h</td><td class="r tn">${eh(e.eh)}</td><td class="r">${e.servicos}</td><td>${celObrasEquip(e)}</td><td>${e.armazem ? `<span class="b ok">${esc(e.armazem)}</span>` : '<span class="b bad">Sem armazém</span>'}</td></tr>`).join("")}
+  </tbody></table></div><p class="src">Catálogo: equipamentos e os serviços que os usam · Obras: as obras cujo plano usa esses serviços (cat_servico_equipamentos → services.chave → plano vivo)</p></div>`;
 }
 
+/* 02/12: os custos fixos vêm dos módulos onde se registam (cat_estrutura_dos_modulos); a origem de cada linha */
+const ORIGEM_EST = { ativos: "Ativos", frota: "Frota", licencas: "Licenças", linhas: "Linhas", rh: "RH" };
+const SEM_CUSTOS_FIXOS = () => none("Sem custos fixos registados", "registe rendas, bens e seguros em Ativos → Estrutura");
 function vEstrut() {
-  const L = D.est.linhas.filter(l => l.ativo), tot = sum(L.map(l => l.mensal)) * (1 + S.est / 100), mx = Math.max(...L.map(l => l.mensal));
+  const L = D.est.linhas.filter(l => l.ativo), tot = sum(L.map(l => l.mensal)) * (1 + S.est / 100), mx = Math.max(1, ...L.map(l => l.mensal));
   const T = M.T, cobre = T.horas * M.taxa, tc = trabCart();
   return `<div class="anim">
   <div class="kpis">
     <a class="kpi hero" href="#/estrutura" style="text-decoration:none"><div class="l">Custo fixo por hora</div><div class="v">${eh(M.taxa)}${!isBase() ? `<span class="delta">hoje ${eh(M.taxa0)}</span>` : ""}</div><div class="h">${eur(tot)} de custos fixos por mês ÷ ${num(M.horasMes)} horas produtivas</div></a>
     <div class="kpi"><div class="l">Custo mensal</div><div class="v">${eur(tot)}</div><div class="h">${pl(L.length, "custo fixo", "custos fixos")} · ${eur(tot * 12)} por ano</div></div>
     <div class="kpi" data-go="set:cat-est" role="button" tabindex="0"><div class="l">Custos fixos já vendidos</div><div class="v">${eur(T.orc_est)}</div>${(() => { const pl = sum(M.negs.map(x => { const h = x.n.obras.length ? sum(x.n.obras.map(hPlanoProp)) : null, t = x.c.horas ? x.orc.est / x.c.horas : null; return h == null || t == null ? x.orc.est : h * t; })), d = T.orc_est - pl; return Math.abs(d) < 0.5 ? "" : `<div class="h">no plano das obras: ${eur(pl)} · <span class="mg ${d < 0 ? "bad" : "ok"}">${eur(Math.abs(d))} ${d < 0 ? "a mais" : "a menos"}</span> do que o vendido</div>`; })()}<div class="h">incluídos no preço das propostas aceites (${num(T.horas)} h × ${eh(T.horas ? T.orc_est / T.horas : null)}) · carrega para ver a conta</div></div>
-    <div class="kpi" data-go="set:cat-est" role="button" tabindex="0"><div class="l">Meses de custos fixos garantidos</div><div class="v">${num(T.orc_est / D.est.total, 1)}</div><div class="h">o que já foi vendido paga ${num(T.orc_est / D.est.total, 1)} meses de renda, viaturas, seguros…</div></div>
+    <div class="kpi" data-go="set:cat-est" role="button" tabindex="0"><div class="l">Meses de custos fixos garantidos</div><div class="v">${D.est.total ? num(T.orc_est / D.est.total, 1) : "—"}</div><div class="h">${D.est.total ? `o que já foi vendido paga ${num(T.orc_est / D.est.total, 1)} meses de renda, viaturas, seguros…` : "sem custos fixos registados"}</div></div>
   </div>
   <div class="grid g2">
-    <section class="card"><div class="ch"><div><h2>Custos fixos</h2><p class="d">Os custos fixos mensais da empresa (Catálogo)${S.est ? ` · simulado ${sgn(S.est, v => v + " %")}` : ""}</p></div></div>
-      <div class="tw"><table><thead><tr><th>Linha</th><th>Categoria</th><th style="min-width:120px"></th><th class="r">Mensal</th><th class="r">Por hora</th></tr></thead><tbody>
-      ${L.map(l => { const v = l.mensal * (1 + S.est / 100); return `<tr><td class="tn">${esc(l.nome)}</td><td><span class="b neu">${esc(l.categoria)}</span></td><td><div class="trk thin"><span class="c-est" style="width:${(l.mensal / mx * 100).toFixed(1)}%"></span></div></td><td class="r">${eur(v)}</td><td class="r">${eh(v / M.horasMes)}</td></tr>`; }).join("")}
-      </tbody><tfoot><tr><td>Total</td><td></td><td></td><td class="r">${eur(tot)}</td><td class="r">${eh(M.taxa)}</td></tr></tfoot></table></div></section>
+    <section class="card"><div class="ch"><div><h2>Custos fixos</h2><p class="d">Os custos fixos mensais da empresa, calculados do que está registado em Ativos, Frota, Licenças e Linhas${S.est ? ` · simulado ${sgn(S.est, v => v + " %")}` : ""}</p></div></div>
+      <div class="tw"><table><thead><tr><th>Linha</th><th>Categoria</th><th>Origem</th><th style="min-width:120px"></th><th class="r">Mensal</th><th class="r">Por hora</th></tr></thead><tbody>
+      ${L.length ? "" : `<tr><td colspan="6">${SEM_CUSTOS_FIXOS()}</td></tr>`}${L.map(l => { const v = l.mensal * (1 + S.est / 100); return `<tr><td class="tn">${esc(l.nome)}</td><td><span class="b neu">${esc(l.categoria)}</span></td><td>${l.origem ? `<span class="b neu">${esc(ORIGEM_EST[l.origem] || l.origem)}</span>` : "—"}</td><td><div class="trk thin"><span class="c-est" style="width:${(l.mensal / mx * 100).toFixed(1)}%"></span></div></td><td class="r">${eur(v)}</td><td class="r">${eh(v / M.horasMes)}</td></tr>`; }).join("")}
+      </tbody><tfoot><tr><td>Total</td><td></td><td></td><td></td><td class="r">${eur(tot)}</td><td class="r">${eh(M.taxa)}</td></tr></tfoot></table></div></section>
     <section class="card"><div class="ch"><div><h2>Como se faz a taxa</h2><p class="d">É o mesmo valor que entra em cada proposta</p></div></div>
       <div class="fx"><span class="t">${eur(tot)}<small>custos fixos por mês</small></span><span class="o">÷</span><span class="t">${num(M.horasMes)} h<small>horas produtivas / mês</small></span><span class="o">=</span><span class="t res">${eh(M.taxa)}<small>por hora de obra</small></span></div>
       <p class="ts" style="margin-top:10px">Cada hora vendida num serviço leva ${eh(M.taxa0)} de custos fixos; o valor fica fixado quando a proposta é enviada.</p>
-      <div class="sec">Custos fixos reais</div>${none("Sem registo real", "a app ainda não regista os custos fixos reais; usa-se o custo fixo por hora")}
+      <div class="sec">Custos fixos reais</div>${L.length ? `<dl class="kv">${Object.keys(ORIGEM_EST).filter(o => L.some(l => l.origem === o)).map(o => `<dt>${ORIGEM_EST[o]}</dt><dd>${eur(sum(L.filter(l => l.origem === o).map(l => l.mensal)))}/mês</dd>`).join("")}</dl><p class="ts" style="margin-top:6px">Calculados do que está registado nos módulos no mês de hoje: rendas e bens de estrutura em uso, viaturas (renda e despesas dos últimos 12 meses), licenças e linhas.</p>` : SEM_CUSTOS_FIXOS()}
       <div class="sec">Cobertura</div>
       <dl class="kv"><dt>Horas vendidas na carteira</dt><dd>${num(T.horas)} h</dd><dt>Horas produtivas por mês (só para repartir os custos fixos)</dt><dd>${num(M.horasMes)} h</dd><dt>Capacidade dos técnicos / mês</dt><dd>${num(tc.cm)} h · ${TEC.length} × ${num(S.horas)} h ÷ 12</dd><dt>Trabalho em carteira</dt><dd>${num(tc.mC, 1)} meses contratados por fazer · + ${num(tc.mA, 1)} meses aceites por assinar</dd><dt>Custos fixos já vendidos, ${!isBase() ? "à taxa simulada" : "à taxa de hoje"}</dt><dd>${eur(cobre)}</dd></dl>
       <p class="ts" style="margin-top:8px">As ${num(M.horasMes)} horas por mês servem só para repartir os custos fixos por hora. O trabalho em carteira usa a capacidade dos técnicos, como no Pulso: horas que faltam fazer ÷ (técnicos × horas produtivas por ano ÷ 12).</p>
@@ -1398,6 +1468,7 @@ function drObra(id) {
         <td class="ts">${t.pessoas.length ? t.pessoas.map(p => { const pp = PESS_N.get(p.nome); return pp ? `<a class="lnk" href="#/pessoas/pessoa/${pp.id}">${esc(p.nome)}</a>${p.ch == null ? ' <span class="b neu">sem €/h</span>' : ""}` : esc(p.nome); }).join(", ") : "—"}</td>
         <td class="r">${num(t.hPrev, 2)} h${o.prevProp && Math.abs(t.hPlano - t.hPrev) > 0.005 ? `<div class="ts">plano: ${num(t.hPlano, 2)} h</div>` : ""}</td><td class="r">${t.hReal != null ? `<b>${num(t.hReal, 2)} h</b><div class="ts" data-tip="${esc(t.chFonte)}">${eh(t.chReal)} · ${esc(t.quem || "")}</div>` : '<span class="ts">sem registo</span>'}</td></tr>`).join("")}</tbody></table></div></div>`;
   });
+  h += secEquipObra(o);
   h += none("Equipamento e consumíveis reais nesta obra: sem registo real", "conta o fixado na proposta");
   return { e: `Obra · ${o.estado}${o.ok ? "" : " · excluída (negócio de teste)"}`, t: `${o.codigo} · ${esc(o.titulo)}`, s: `<span class="ts">Início ${dt(o.ini, 1)} · fim planeado ${dt(o.fim, 1)}${o.iniciada ? ` · iniciada ${dt(o.iniciada)}` : ""}${o.concluida ? ` · concluída ${dt(o.concluida)}` : ""}</span>`, h };
 }
@@ -1419,6 +1490,7 @@ function drEquip(id) {
   let h = `<div class="fx"><span class="t">(${eur(e.compra)} − ${eur(e.residual)}) ÷ ${num(e.vida_h)} h<small>${e.vida_horas ? "vida em horas" : `${num(e.vida_anos, 2)} anos × ${num(e.uso)} h/ano`}</small></span><span class="o">+</span><span class="t">${eur(e.manut)} ÷ ${num(e.uso)} h<small>manutenção / uso por ano</small></span><span class="o">=</span><span class="t res">${eh(am + mn)}<small>${eh(am)} + ${eh(mn)}</small></span></div>`;
   h += `<dl class="kv" style="margin-top:12px"><dt>€/h no Catálogo</dt><dd>${eh(e.eh)}</dd><dt>Vida útil</dt><dd>${num(e.vida_anos, 2)} anos · ${num(e.vida_h)} h</dd><dt>Serviços que o usam</dt><dd>${e.servicos}</dd><dt>Estado</dt><dd>${e.ativo ? "ativo" : "inativo"}</dd></dl>`;
   h += `<div class="sec">Armazém</div>` + (e.warehouse_id ? `<span class="b ok">${ico("pin", "sm")}${esc(e.armazem)}</span>` : `<div class="al bad">${ico("warn")}<div><b>Sem armazém</b><span>Atribuir em Catálogo → Equipamentos. Disponíveis: ${D.armazens.map(a => esc(a.nome)).join(", ")}.</span></div></div>`);
+  h += secObrasEquip(e);
   h += `<div class="sec">Uso e custo real</div>` + none("Sem registo real", "não há horas de equipamento por obra; o custo entra pelo fixado de cada serviço que o usa");
   return { e: "Equipamento", t: esc(e.nome), s: `<span class="ts">cat_equipamentos</span>`, h };
 }
@@ -4327,7 +4399,7 @@ const AN_TOOLS = [
     description: "Estrutura (custos fixos mensais e taxa por hora), equipamentos (€/h e armazém) e pessoas (contagens, técnicos, cargos, €/h por ofício só com 3 ou mais pessoas). Nunca salários nem €/h por pessoa.",
     inputSchema: { type: "object", properties: { area: { type: "string", enum: ["estrutura", "equipamentos", "pessoas", "todas"] } } },
     run(i) { const a = i.area || "todas", d = {};
-      if (a === "estrutura" || a === "todas") d.estrutura = { mensal: eur(M.estMensal), na_bd: eur(D.est.total), taxa_por_hora_produtiva: eh(M.taxa), linhas: D.est.linhas.filter(l => l.ativo).map(l => ({ nome: l.nome, categoria: l.categoria, mensal: eur(l.mensal) })) };
+      if (a === "estrutura" || a === "todas") d.estrutura = { mensal: eur(M.estMensal), na_bd: eur(D.est.total), taxa_por_hora_produtiva: eh(M.taxa), linhas: D.est.linhas.filter(l => l.ativo).map(l => ({ nome: l.nome, categoria: l.categoria, origem: ORIGEM_EST[l.origem] || null, mensal: eur(l.mensal) })) };
       if (a === "equipamentos" || a === "todas") d.equipamentos = { total: D.equip.length, ativos: D.equip.filter(e => e.ativo).length, sem_armazem: D.equip.filter(e => e.ativo && !e.warehouse_id).map(e => e.nome).slice(0, 20), lista: D.equip.slice(0, 20).map(e => ({ nome: e.nome, custo_hora: eh(e.eh), armazem: e.armazem || null, ativo: e.ativo })) };
       if (a === "pessoas" || a === "todas") { const cg = {}; D.pessoas.forEach(p => { const k = p.cargo || "(sem cargo)"; cg[k] = (cg[k] || 0) + 1; });
         d.pessoas = { total: D.pessoas.length, tecnicos_de_obra: TEC.length, sem_custo_hora: D.pessoas.filter(p => p.ch == null).length, por_cargo: cg, capacidade_mensal: num(capMes()) + " h/mês", trabalho_em_carteira: `${num(trabCart().mC, 1)} meses contratados por fazer + ${num(trabCart().mA, 1)} meses aceites por assinar`, horas_mes_so_para_taxa_estrutura: num(P.horas_mes) + " h/mês",

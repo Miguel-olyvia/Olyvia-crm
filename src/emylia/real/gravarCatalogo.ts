@@ -83,14 +83,16 @@ export function diferencasCatalogo(org: string, antes: FotoCatalogo, depois: Fot
     } });
   }
 
-  // 2. estrutura
-  const estA = porId(antes.C.estrutura);
-  for (const e of depois.C.estrutura) {
+  // 2. estrutura. 02/12 (20270133500000): as linhas com `origem` são calculadas dos módulos (Ativos, Frota, Licenças, Linhas) e não
+  // existem em cat_estrutura: nunca se gravam nem se retiram por aqui (mudam-se nos módulos).
+  const daBase = (e: { origem?: unknown }) => !e.origem;
+  const estA = porId(antes.C.estrutura.filter(daBase));
+  for (const e of depois.C.estrutura.filter(daBase)) {
     const a = estA.get(e.id);
     if (a && igual(a, e)) continue;
     out.push({ rpc: "cat_guardar_estrutura", nota: `Estrutura: ${e.n}`, args: { p_org: org, p_id: a && UUID.test(e.id) ? e.id : null, p_nome: e.n, p_categoria: e.cat, p_mensal: e.mensal, p_ativo: e.ativo, p_apagar: false } });
   }
-  for (const a of antes.C.estrutura) if (!depois.C.estrutura.some((e) => e.id === a.id) && UUID.test(a.id))
+  for (const a of antes.C.estrutura.filter(daBase)) if (!depois.C.estrutura.some((e) => e.id === a.id) && UUID.test(a.id))
     out.push({ rpc: "cat_guardar_estrutura", nota: `Estrutura retirada: ${a.n}`, args: { p_org: org, p_id: a.id, p_nome: a.n, p_categoria: a.cat, p_mensal: a.mensal, p_ativo: false, p_apagar: true } });
 
   // 3. perfis (pela chave da Emylia)
