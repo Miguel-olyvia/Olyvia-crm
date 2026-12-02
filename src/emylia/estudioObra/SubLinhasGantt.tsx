@@ -12,7 +12,7 @@ import { OpcoesTecnicos, opcaoDe, primeiroNome, quemPorEquipas, tecsDaOpcao } fr
 import { grupoDe } from "../equipa/equipasObra";
 import { AvatarTec } from "../AcompanhamentoObra";
 import { COR_FASE } from "../fasesObra";
-import { diasDasMicro, duracaoDaMicro, type MudancaMicro } from "../microtarefas";
+import { diasDasMicro, diasDeTrabalhoDaMicro, duracaoDaMicro, type MudancaMicro } from "../microtarefas";
 import { diasDasAreas, type MedidasDaArea } from "../casa/areasDaTarefa";
 
 const SUB = 36, ALTO = 22;
@@ -263,7 +263,11 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
     const k = `m:${m.id}`, d0 = diaDe.get(m.id) ?? 0, dm = desvio(k, "mover");
     // ocupa até ao dia da seguinte (da mesma lista) que começa noutro dia (pelo menos um dia)
     const prox = lista.slice(j + 1).map((x) => diaDe.get(x.id) ?? d0).find((x) => x > d0);
-    const len = m.dias ? Math.min(D - d0, m.dias) : Math.max(1, (prox ?? d0 + 1) - d0);
+    // 2/12 (Rúben: «ao esperar dois dias, deve criar um espaço temporal para as próximas»): com espera, a barra é o trabalho e,
+    // a seguir, os dias de espera às riscas (as seguintes começam depois)
+    const trab = m.dias ? diasDeTrabalhoDaMicro(m) : 0;
+    const len = m.dias ? Math.max(trab ? 1 : 0, Math.min(D - d0, trab)) : Math.max(1, (prox ?? d0 + 1) - d0);
+    const esp = m.dias ? Math.max(0, Math.min(D - d0 - len, m.dias)) : 0;
     const de = Math.max(0, d0 + dm), h = duracaoDaMicro(m);
     // 2/12 (Rúben: «no Gantt, à esquerda, identificar a equipa e o nome dos técnicos atribuídos»)
     const quem = m.tecs?.length ? quemPorEquipas(m.tecs) : "";
@@ -314,10 +318,19 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
           onClick={() => { if (Date.now() - largouEm.current > 350) abrir(ti); }}
           onDoubleClick={() => { if (podeDetalhar && m.dia != null) diaMicro(ti, m.id, null); }}
           className={cn("absolute z-[2] touch-none overflow-hidden whitespace-nowrap rounded-md border px-1.5 text-left text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground",
-            podeDetalhar ? "cursor-grab active:cursor-grabbing" : "cursor-pointer", m.dias && "bg-[repeating-linear-gradient(135deg,transparent_0_4px,rgb(0_0_0/0.06)_4px_8px)]")}
-          style={{ left: (t.dia + de) * COL + 3, width: Math.max(10, len * COL - 6), top: (SUB - 20) / 2, height: 20, borderColor: cor, color: "hsl(var(--foreground))", backgroundColor: `color-mix(in srgb, ${cor} 18%, hsl(var(--card)))` }}>
+            podeDetalhar ? "cursor-grab active:cursor-grabbing" : "cursor-pointer")}
+          style={{ left: (t.dia + de) * COL + 3, width: Math.max(10, len * COL - 6), top: (SUB - 20) / 2, height: 20, borderColor: cor, color: "hsl(var(--foreground))", backgroundColor: `color-mix(in srgb, ${cor} 18%, hsl(var(--card)))`,
+            ...(len ? {} : { display: "none" }) }}>
           {len * COL > 60 ? m.n : ""}
         </button>
+        {esp > 0 && (
+          <span aria-hidden="true" title={`Espera de ${diasTxt(m.dias!)} depois de «${m.n}»`}
+            className="pointer-events-none absolute z-[1] flex items-center gap-1 overflow-hidden whitespace-nowrap rounded-md border border-dashed px-1.5 text-[11px] font-medium text-muted-foreground"
+            style={{ left: (t.dia + de + len) * COL + 3, width: Math.max(10, esp * COL - 6), top: (SUB - 20) / 2, height: 20, borderColor: cor,
+              background: `repeating-linear-gradient(135deg, color-mix(in srgb, ${cor} 22%, transparent) 0 4px, transparent 4px 8px), hsl(var(--card))` }}>
+            {esp * COL > 34 && <Hourglass className="h-3 w-3 shrink-0" />}{esp * COL > 90 ? `espera ${diasTxt(m.dias!)}` : ""}
+          </span>
+        )}
       </>
     ), txt, { grupo: `m:${m.area ?? ""}`, i: j, nome: m.n });
   };

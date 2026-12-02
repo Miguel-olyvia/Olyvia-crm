@@ -6,7 +6,7 @@
 import type { AreaTarefa, Negocio, Plano, Tarefa } from "../motor";
 import { areaChaoM2, areaParedesM2, lerPlanta, type Planta } from "../planta";
 import { divisaoNoNome, divisoesDoNegocio, eDaDivisao, fDaDivisao } from "../divisoesNegocio";
-import { diasDasMicro } from "../microtarefas";
+import { diasDasMicro, diasDeTrabalhoDaMicro } from "../microtarefas";
 
 export interface MedidasDaArea { nome: string; chao: number | null; paredes: number | null }
 
@@ -56,9 +56,12 @@ export function diasDasAreas(t: Pick<Tarefa, "h" | "dur" | "areas" | "micro">, m
     cursor += h;
     const minhas = dm ? M.filter((m) => m.area === a.nome) : [];
     const dd = minhas.map((m) => dm!.get(m.id) ?? 0);
-    const mde = dd.length ? Math.min(...dd) : null, mfim = dd.length ? Math.max(...dd) + 1 : null;
+    // 2/12: o fim de cada microtarefa conta com a espera dela (a divisão vai até ao fim da última espera)
+    const mde = dd.length ? Math.min(...dd) : null;
+    const mfim = dd.length ? Math.max(...minhas.map((m, j) => dd[j] + Math.max(1, diasDeTrabalhoDaMicro(m) + (m.dias ?? 0)))) : null;
     const de = Math.max(0, Math.min(D - 1, a.de ?? mde ?? de0));
-    const dias = Math.max(1, Math.min(D - de, a.dias ?? (mfim != null ? mfim - de : fim0 - de0)));
+    // com os dias da divisão postos (à mão, ou ao juntar serviços), estica se as microtarefas dela (com as esperas) passam do fim
+    const dias = Math.max(1, Math.min(D - de, Math.max(a.dias ?? (mfim != null ? mfim - de : fim0 - de0), a.dias != null && mfim != null && mde != null && mde >= de ? mfim - de : 0)));
     return { nome: a.nome, de, dias, h, auto: H[i]?.auto ?? true, mao: a.de != null || a.dias != null, micro: minhas.length };
   });
 }

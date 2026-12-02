@@ -19,6 +19,30 @@ describe("as microtarefas pelos dias da tarefa", () => {
     const M: Micro[] = [{ id: 0, n: "Betumar", h: 4 }, { id: 1, n: "Secar", dias: 1 }, { id: 2, n: "Lixar", h: 4 }];
     expect(lista(diasDasMicro({ dur: 2 }, M))).toEqual([0, 0, 1]);
   });
+  it("depois de uma espera, as seguintes da mesma divisão começam quando ela acaba (2/12, 1050)", () => {
+    const M: Micro[] = [
+      { id: 0, n: "Levantamento", h: 1, area: "Cozinha" }, { id: 1, n: "Rasgos", h: 4, dias: 2, area: "Cozinha" },
+      { id: 2, n: "Tubo", h: 2, area: "Cozinha" }, { id: 3, n: "Aparelhagem", h: 4, area: "Cozinha" },
+      { id: 4, n: "Quadro", h: 4, area: "Sala" },
+    ];
+    const t = { dur: 11, areas: [{ nome: "Cozinha", k: 0, de: 3, dias: 2 }, { nome: "Sala", k: 1, de: 0, dias: 1 }] };
+    const d = diasDasMicro(t, M);
+    // rasgos no dia 3 ou 4 (trabalho 1 dia), espera 2 dias: as seguintes a partir de 3 dias depois, com o mesmo espaço entre elas
+    expect(d.get(2)! - d.get(1)!).toBeGreaterThanOrEqual(3);
+    expect(d.get(3)! >= d.get(2)!).toBe(true);
+    expect(d.get(4)).toBe(0);
+    // à mão dentro da espera também passa para o fim dela
+    const M2 = M.map((m) => (m.id === 1 ? { ...m, dia: 3 } : m.id === 2 ? { ...m, dia: 4 } : m));
+    expect(diasDasMicro(t, M2).get(2)).toBe(6);
+  });
+  it("a divisão estica até ao fim da espera", async () => {
+    const { diasDasAreas } = await import("./casa/areasDaTarefa");
+    const M: Micro[] = [{ id: 1, n: "Rasgos", h: 4, dias: 2, area: "Cozinha", dia: 3 }, { id: 2, n: "Tubo", h: 2, area: "Cozinha" }];
+    const t = { h: 6, dur: 11, areas: [{ nome: "Cozinha", k: 0, de: 3, dias: 2 }], micro: M } as unknown as Tarefa;
+    const [a] = diasDasAreas(t, []);
+    expect(a.de).toBe(3);
+    expect(a.dias).toBe(4);
+  });
   it("o dia escolhido à mão manda, limitado ao último dia", () => {
     const M = L([4, 4, 4, 4]); M[0] = { ...M[0], dia: 5 };
     expect(diasDasMicro({ dur: 2 }, M).get(0)).toBe(1);

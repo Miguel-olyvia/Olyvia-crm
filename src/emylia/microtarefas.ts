@@ -659,6 +659,12 @@ export function procurarNaLista(B: readonly MicroDaLista[], q: string, ja: reado
  *  · o dia escolhido à mão (`dia`) manda nessa microtarefa e não mexe nas outras.
  * Tudo limitado ao último dia da tarefa.
  */
+/** 2/12: os dias de trabalho de uma microtarefa (pelas horas de cada pessoa, 8 h por dia); uma espera sem horas não tem trabalho. */
+export function diasDeTrabalhoDaMicro(m: Pick<Micro, "h" | "tecs" | "dias">): number {
+  const h = duracaoDaMicro(m);
+  return h > 0 ? Math.max(1, Math.ceil(h / 8 - 1e-9)) : m.dias ? 0 : 1;
+}
+
 export function diasDasMicro(t: Pick<Tarefa, "dur"> & { tec?: string | null; areas?: Tarefa["areas"] }, L: readonly Micro[]): Map<number, number> {
   const D = Math.max(1, Math.round(t.dur || 1));
   const ultimo = D - 1, res = new Map<number, number>();
@@ -697,6 +703,23 @@ export function diasDasMicro(t: Pick<Tarefa, "dur"> & { tec?: string | null; are
       res.set(m.id, Math.min(ultimo, de + Math.min(n - 1, Math.floor(pos * n + 1e-9))));
       c += hDe(m);
     });
+  }
+  // 2/12 (Rúben, 1050: «ao esperar dois dias, deve criar um espaço temporal para as próximas microtarefas»): numa lista (a de cada
+  // divisão, ou a das outras), as que vêm depois de uma espera só começam quando ela acaba (o trabalho, depois os dias de espera).
+  // As seguintes andam juntas, com o mesmo espaço entre elas; também as de dia posto à mão (não se começa durante uma secagem).
+  const listas = new Map<string, Micro[]>();
+  for (const m of L) listas.set(m.area ?? "", [...(listas.get(m.area ?? "") ?? []), m]);
+  for (const ms of listas.values()) {
+    if (!ms.some((m) => m.dias)) continue;
+    let minimo = 0, anda = 0;
+    for (const m of ms) {
+      let d = res.get(m.id) ?? 0;
+      if (m.dia == null) d += anda;
+      if (d < minimo) { if (m.dia == null) anda += minimo - d; d = minimo; }
+      d = Math.min(ultimo, d);
+      res.set(m.id, d);
+      if (m.dias) minimo = Math.max(minimo, d + diasDeTrabalhoDaMicro(m) + m.dias);
+    }
   }
   return res;
 }
