@@ -5,6 +5,7 @@
 // O plano gerado do contrato já nasce assim (preparacaoObra.ts: planoDoOrcamento); num plano antigo, o gestor junta-a no painel da tarefa.
 import { HORAS_DIA } from "./ganttOrcamento";
 import { r2, type Plano, type Tarefa } from "./motor";
+import type { ExecTarefa } from "./obraOps";
 import { ID_AREA, type Micro } from "./microtarefas";
 import { moverNaOrdem, tarefasDaFase } from "./ordemPlano";
 
@@ -32,6 +33,8 @@ export const demolicoesSemPreparacao = (p: Pick<Plano, "tasks">): number[] => p.
  * Junta a preparação antes da demolição `ti` (devolve o índice dela; null se não há nada a fazer). `lista`: as microtarefas da demolição
  * (as que o Estúdio mostra). Numa demolição por começar, a demolição passa a começar quando a preparação acaba (e fica com os dias que
  * sobram, para o fim não mudar); numa já começada, as datas ficam e a preparação ocupa os primeiros dias.
+ * 2/12 (1050: a preparação de uma demolição já começada ia para depois dela, porque o replaneamento a punha a seguir, com o mesmo técnico
+ * ocupado): numa já começada, a preparação fez-se com ela (as microtarefas estavam lá), por isso fica no início dela e com o mesmo estado.
  */
 export function separarPreparacao(p: Plano, ti: number, lista: readonly Micro[], opc?: { /** ao gerar o plano: entra no lugar da demolição (ainda não há índices guardados) */ gerar?: boolean }): number | null {
   const t = p.tasks[ti];
@@ -53,6 +56,7 @@ export function separarPreparacao(p: Plano, ti: number, lista: readonly Micro[],
   const dur = Math.max(1, Math.ceil(h / HORAS_DIA - 1e-9));
   const P: Tarefa = { nome: NOME_PREPARACAO, svcs: [], dia: t.dia, dur, sk: t.sk, ...(t.perfilId ? { perfilId: t.perfilId } : {}), h: r2(h), tec: t.tec,
     fase: t.fase, mats: [], micro, microFixa: true, microMao: true, ...(t.ini != null ? { ini: t.ini, dias: dur } : {}) };
+  if (t.exec) P.exec = execComADemolicao(t, micro);
   // a demolição fica sem a preparação (as horas dela passam para a tarefa nova)
   t.h = r2(Math.max(0.5, t.h - h));
   if (lista.length) { t.micro = resto; t.microFixa = true; t.microMao = true; }
@@ -74,4 +78,34 @@ export function separarPreparacao(p: Plano, ti: number, lista: readonly Micro[],
     if (!opc?.gerar) t.deps = [...new Set([...(t.deps ?? []), np])];
   }
   return np;
+}
+
+/** A preparação de uma demolição já começada está feita (não se demole sem ela): por validar, ou validada com a demolição. */
+function execComADemolicao(t: Tarefa, micro: readonly Micro[]): ExecTarefa {
+  const e = t.exec!, ids = new Set(micro.map((m) => m.id));
+  const passos = (e.passos ?? []).map((x) => x % ID_AREA).filter((x) => ids.has(x));
+  return { estado: e.estado === "validada" ? "validada" : "feita", horas: 0, fotos: [], nota: "Feita com a demolição (as microtarefas estavam nela).",
+    ...(e.feita ? { feita: e.feita } : {}), ...(e.validada ? { validada: e.validada } : {}), ...(passos.length ? { passos: [...new Set(passos)] } : {}) };
+}
+
+/** A preparação por começar que ficou depois de uma demolição já começada (o índice dela), para voltar ao início da demolição. */
+export function preparacaoForaDoSitio(p: Pick<Plano, "tasks">, ti: number): number | null {
+  const t = p.tasks[ti];
+  if (!t || !eDemolicao(t) || !t.exec) return null;
+  const k = p.tasks.findIndex((x, j) => j !== ti && ePreparacao(x) && (x.fase ?? 1) === (t.fase ?? 1) && !x.exec && x.dia > t.dia);
+  return k >= 0 ? k : null;
+}
+
+/** Põe a preparação `k` no início da demolição já começada `ti`, com o estado dela. Devolve se mudou. */
+export function alinharPreparacao(p: Plano, ti: number): boolean {
+  const k = preparacaoForaDoSitio(p, ti);
+  if (k == null) return false;
+  const t = p.tasks[ti], P = p.tasks[k];
+  P.dia = t.dia;
+  if (P.ini != null || t.ini != null) { P.ini = t.ini; P.dias = P.dur; }
+  delete P.antecipada;
+  P.deps = (P.deps ?? []).filter((x) => x !== ti);
+  if (!P.deps.length) delete P.deps;
+  P.exec = execComADemolicao(t, P.micro ?? []);
+  return true;
 }

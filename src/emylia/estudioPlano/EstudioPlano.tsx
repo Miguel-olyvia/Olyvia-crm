@@ -37,7 +37,7 @@ import { InfoDoNegocio } from "./InfoDoNegocio";
 import { EscolherQuem } from "./EscolherQuem";
 import { AjudantesDaTarefa } from "./AjudantesDaTarefa";
 import { AreasDaTarefa } from "./AreasDaTarefa";
-import { eDemolicao, temPreparacao } from "../preparacaoDemolicao";
+import { eDemolicao, preparacaoForaDoSitio, temPreparacao } from "../preparacaoDemolicao";
 import { ImpactoNoOrcamento, linhasDoImpacto, textoEur, type LinhaImpacto } from "./ImpactoNoOrcamento";
 import { materiaisDaTarefa, podeTirar } from "../tarefasValidador";
 import { diferencas } from "../ajustesPlano";
@@ -949,6 +949,16 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
             <button type="button" onClick={() => ctx.run(() => { ctx.A.prepararDemolicao(d.id, ti); })}
               className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-semibold text-background hover:opacity-90">
               <Plus className="h-4 w-4" aria-hidden="true" />Juntar a preparação antes
+            </button>
+          </div>
+        )}
+        {eDemolicao(t) && preparacaoForaDoSitio(p, ti) != null && podeAgir && p.estado !== "concluída" && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2.5 text-sm dark:border-amber-500/40 dark:bg-amber-500/10">
+            <ShieldCheck className="h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+            <p className="min-w-0 flex-1"><b className="font-semibold">A preparação está depois da demolição.</b> A demolição já começou, por isso a preparação fez-se com ela.</p>
+            <button type="button" onClick={() => ctx.run(() => { ctx.A.prepararDemolicao(d.id, ti); })}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-semibold text-background hover:opacity-90">
+              Pôr no início da demolição
             </button>
           </div>
         )}

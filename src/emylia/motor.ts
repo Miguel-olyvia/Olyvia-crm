@@ -42,7 +42,7 @@ import { moverNaOrdem } from "./ordemPlano";
 import { registoDoPlano, resumoDiferencas, retratoTarefas, type RegistoPlano, type TarefaRetrato } from "./planoAntesDepois";
 import { medidasDasAreas, horasNasAreas, diasDasAreas } from "./casa/areasDaTarefa";
 import { diasDasMicro, dividirPelasAreas, juntarAsAreas, porRepartir } from "./microtarefas";
-import { separarPreparacao } from "./preparacaoDemolicao";
+import { alinharPreparacao, NOME_PREPARACAO as NOME_PREP, separarPreparacao } from "./preparacaoDemolicao";
 import { gruposParaJuntar, juntarServicos } from "./juntarServicos";
 import { ajustePorFazer, horasDaEmpresa, horasDasMicro, listaComEspera, listaMicro, mexeNasHoras, pesoDaLista, microtarefasDe, mudarMicro, nomesFeitos, porFixar, ritmoDaTarefa, tarefaPelasMicro, type Micro, type MudancaMicro } from "./microtarefas";
 import { ajusteReal, anularAjustesDaTarefa, ecDaAdenda, encomendarAjustes, porEncomendarDe, receberDeTeste } from "./encomendasAjuste";
@@ -4783,6 +4783,12 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
       if (!p || !t || p.estado === "concluída") return null;
       guardarBase(p);
+      // 2/12: a de uma demolição já começada que ficou depois dela volta ao início da demolição
+      if (alinharPreparacao(p, ti)) {
+        log(d, `Plano: Preparação da obra posta no início de ${nomeCurtoTarefa(t.nome)} (fez-se com ela)`);
+        avisar({ msg: "Preparação no início da demolição", sub: `${NOME_PREP} · ${rotuloDia(p, t.dia)}`, kind: "ok" });
+        return p.tasks.findIndex((x) => x.nome === NOME_PREP && x.dia === t.dia);
+      }
       const np = separarPreparacao(p, ti, listaMicro(t, S, p));
       if (np == null) return null;
       const r = replanear(p, ocupacaoDosTecnicos(S, d.id), { adiantar: false });
