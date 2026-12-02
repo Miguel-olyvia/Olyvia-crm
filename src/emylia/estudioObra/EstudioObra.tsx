@@ -41,6 +41,7 @@ import { useInventario } from "../inventario/loja";
 import { resumoEcNegocio } from "../inventario/ponteNegocios";
 import { ImprevistosNaObra } from "../ImprevistosObra";
 import { AvatarTec, Miniaturas, nomeTec } from "../AcompanhamentoObra";
+import { CabecaGrupo, gruposDaFase, gruposFechadosDeInicio, nomeNoGrupo } from "./GruposGantt";
 import { EstadoFotos, useFotosAJuntar } from "../fotosDaObra";
 import { AntesDepoisPlano } from "./AntesDepoisPlano";
 import { AprendizagemOlyvia } from "./AprendizagemOlyvia";
@@ -881,6 +882,9 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
   const [abertas, setAbertas] = useState<ReadonlySet<number>>(new Set());
   const [comMicro, setComMicro] = useState<ReadonlySet<number>>(new Set());
   const trocarEm = (S: ReadonlySet<number>, ti: number) => { const n = new Set(S); if (n.has(ti)) n.delete(ti); else n.add(ti); return n; };
+  // 2/12 (Rúben: «reduzir ao máximo estas rows de serviços e ter em dropdowns»): os serviços seguidos do mesmo ofício numa fase ficam
+  // numa linha só (Eletricidade, Canalização…), fechada; abre-se para ver e mexer em cada um. As tarefas continuam as mesmas.
+  const [gruposAbertos, setGruposAbertos] = useState<ReadonlySet<string>>(new Set());
   // 25/11 (agentes): de onde as tarefas saíram na última mudança de um agente (o rasto fica uns segundos)
   const rastoAgente = useRastoAgente();
   // 25/11: arrastar uma linha da lista (pelo pegador, com o rato ou o dedo) ou mexê-la com as setas do teclado
@@ -1355,13 +1359,22 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
                 // levam uma risca à esquerda, a marcar o grupo
                 const of = oficioDaTarefa(t), igual = (j: number) => j >= 0 && j < f.tis.length && !!of && oficioDaTarefa(p.tasks[f.tis[j]]) === of;
                 const noGrupo = igual(k - 1) || igual(k + 1);
+                const aberto = (key: string) => !gruposFechadosDeInicio() !== gruposAbertos.has(key);
+                const G = gruposDaFase(p, f.tis), g = G.find((x) => k >= x.s && k <= x.e), ordenaAqui = podeOrdenar && G.every((x) => aberto(x.key));
+                // a tarefa aberta no painel (ou pré-visualizada) fica sempre à vista
+                const fechado = !!g && !aberto(g.key) && !R && !(sel != null && f.tis.slice(g.s, g.e + 1).includes(sel));
+                const cabeca = g && k === g.s ? (
+                  <CabecaGrupo p={p} tis={f.tis.slice(g.s, g.e + 1)} fase={f.n} aberto={!fechado} col={COL} nDias={dias.length} rotulo={rotulo} largura={largura} fundo={fundo}
+                    trocar={() => setGruposAbertos((S) => { const n = new Set(S); if (n.has(g.key)) n.delete(g.key); else n.add(g.key); return n; })} />
+                ) : null;
+                if (fechado) return k === g!.s ? <Fragment key={ti}>{cabeca}</Fragment> : null;
                 return (
-                  <Fragment key={ti}>
+                  <Fragment key={ti}>{cabeca}
                   <div className={cn("group flex border-b border-border bg-card last:border-b-0", sel === ti && "bg-primary/[0.04]", aLigar?.alvo === ti && "bg-primary/[0.08]", aqui && "relative z-30 shadow-lg ring-2 ring-primary/40", ord && !aqui && "transition-transform duration-150")}
                     style={dy ? { transform: `translateY(${dy}px)` } : undefined} onPointerEnter={() => setHov(ti)} onPointerLeave={() => setHov((h) => (h === ti ? null : h))}>
                     <div className={cn("sticky left-0 z-10 flex shrink-0 items-stretch bg-card", rotulo)} style={largura} title={noGrupo ? `Grupo: ${t.sk}` : undefined}>
                       {noGrupo && <span aria-hidden="true" data-grupo={of} className={cn("absolute left-0 w-1 bg-primary/45", igual(k - 1) ? "top-0" : "top-1.5 rounded-t-full", igual(k + 1) ? "-bottom-px" : "bottom-1.5 rounded-b-full")} />}
-                      {podeOrdenar && (
+                      {ordenaAqui && (
                         <button type="button" data-pegador={ti} aria-label={`Mudar a ordem de ${nomeNoPlano(p, t)}: lugar ${k + 1} de ${f.tis.length} na fase ${f.n}. Setas para cima e para baixo para mudar.`}
                           title="Arraste para mudar a ordem (ou use as setas do teclado)"
                           onPointerDown={(e) => pegarOrdem(e, ti)} onPointerMove={arrastarOrdem} onPointerUp={largarOrdem} onPointerCancel={() => { ordRef.current = null; setOrd(null); }}
@@ -1370,9 +1383,9 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
                           <GripVertical className="h-4 w-4" aria-hidden="true" />
                         </button>
                       )}
-                      <button type="button" onClick={() => abrir(ti)} className={cn("flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-3 text-left hover:bg-muted/60 sm:pr-4", podeOrdenar ? "pl-1" : "pl-3 sm:pl-4")}>
+                      <button type="button" onClick={() => abrir(ti)} className={cn("flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-3 text-left hover:bg-muted/60 sm:pr-4", ordenaAqui ? "pl-1" : "pl-3 sm:pl-4", g && "pl-6 sm:pl-8")}>
                         <span className="hidden sm:block"><AvatarTec id={t.tec} tam="h-7 w-7" /></span>
-                        <span className="min-w-0" title={t.nome}><span className="block truncate text-sm font-medium">{nomeNoPlano(p, t)}</span>{(v !== "por começar" || atraso > 0) && <span className={cn("block truncate text-xs", v === "atrasada" || v === "corrigir" ? "font-medium text-destructive" : "text-muted-foreground")}>{rotuloVivo(t, p)}{atraso ? ` · +${atraso}` : ""}</span>}</span>
+                        <span className="min-w-0" title={t.nome}><span className="block truncate text-sm font-medium">{g ? nomeNoGrupo(p, t) : nomeNoPlano(p, t)}</span>{(v !== "por começar" || atraso > 0) && <span className={cn("block truncate text-xs", v === "atrasada" || v === "corrigir" ? "font-medium text-destructive" : "text-muted-foreground")}>{rotuloVivo(t, p)}{atraso ? ` · +${atraso}` : ""}</span>}</span>
                       </button>
                       {detalhe && !R && (() => {
                         const nA = t.areas?.length ?? 0, nM = t.micro?.length ?? 0;
