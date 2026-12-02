@@ -1,4 +1,4 @@
-/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 211cd3385b55 — não editar à mão.
+/* GERADO por scripts/controlo-gestao/preparar-maquete.cjs a partir do template 638967c2da36 — não editar à mão.
  * O código abaixo é o da maquete aprovada do Controlo de Gestão, sem alterações de lógica (ver TROCAS no script).
  * O Analista usa opts.claude (analista/motorApp.ts: Gemini pela Edge Function controlo-gestao-ai); sem ele fica escondido. */
 /* eslint-disable */
@@ -1236,8 +1236,14 @@ function vPessoas() {
    cg_ler_equipamentos_obras: por equipamento, as obras cujo plano vivo (ops_obra.estado_emylia.plano.tasks[].svcs) usa os serviços a que
    ele está ligado no Catálogo (cat_servico_equipamentos → services.chave). As datas são as do Gantt: dias úteis desde plano.inicio, sem
    fins de semana nem feriados (diasDaObra); a tarefa vai de datas[dia] a datas[dia + dur − 1], como as fases em «Plano e dinheiro por fase».
-   Horas de máquina por obra: não há registo nem valor fixado em horas (a proposta fixa só o € de equipamento por unidade) — não se mostram.
+   Uso real (02/12, v2u): tarefa real = exec.estado «feita» ou «validada» (em curso ou sem exec não conta). Horas reais da máquina =
+   Σ exec.horas dessas tarefas (horas_reais, da leitura; cada tarefa uma vez por máquina, mesmo que a use por 2 serviços; uma tarefa
+   com várias máquinas conta as horas todas em cada uma). Custo real = horas reais × €/h que o painel já mostra (e.eh, a fórmula do
+   Catálogo). O desgaste vendido não é guardado por máquina (a proposta fixa só o total de equipamento): compara-se com o total.
    Sem a leitura (D.eqob ausente) as secções mostram «—». */
+const REAL_EQ = new Set(["feita", "validada"]);
+const EST_REAL_EQ = { feita: ["Feita", "info"], validada: ["Validada", "ok"] };
+const estRealEq = e => `<span class="b ${(EST_REAL_EQ[e] || ["", "neu"])[1]}">${esc((EST_REAL_EQ[e] || [e || "—"])[0])}</span>`;
 const EST_OBRA_EQ = { planeada: ["Planeada", "info"], em_curso: ["Em curso", "vio"], concluida: ["Concluída", "ok"] };
 const estObraEq = e => `<span class="b ${(EST_OBRA_EQ[e] || ["", "neu"])[1]}">${esc((EST_OBRA_EQ[e] || [e])[0])}</span>`;
 let EQOB_C;
@@ -1253,19 +1259,28 @@ function eqob() {
     return [o.id, { ...o, tar, ob: D.obras.find(x => x.id === o.id) || null }];
   }));
   const EQ = new Map(D.equip.map(e => [e.id, e]));
-  const porEquip = new Map(), porObra = new Map();
+  const porEquip = new Map(), porObra = new Map(), realEq = new Map();
+  const temReal = X.equip.some(e => e.horas_reais != null); // leitura antiga (sem uso real) → «—»
   for (const e of X.equip) {
     const eq = EQ.get(e.id); if (!eq) continue;
     const L = e.obras.map(x => { const o = obras.get(x.id); return o ? { o, ts: x.t.map(i => o.tar.get(i)).filter(Boolean) } : null; }).filter(Boolean);
     porEquip.set(e.id, L);
-    for (const x of L) { if (!porObra.has(x.o.id)) porObra.set(x.o.id, []); porObra.get(x.o.id).push({ e: eq, ts: x.ts }); }
+    for (const x of L) {
+      const tr = x.ts.filter(t => REAL_EQ.has(t.estado));
+      if (!porObra.has(x.o.id)) porObra.set(x.o.id, []);
+      porObra.get(x.o.id).push({ e: eq, ts: x.ts, tr, hReal: tr.length ? sum(tr.map(t => t.horas)) : null });
+    }
+    if (temReal) {
+      const h = e.horas_reais == null ? 0 : +e.horas_reais;
+      realEq.set(e.id, { e: eq, h, n: e.n_reais || 0, custo: h * (eq.eh || 0), ts: L.flatMap(x => x.ts.filter(t => REAL_EQ.has(t.estado)).map(t => ({ o: x.o, t }))) });
+    }
   }
   for (const L of porObra.values()) L.sort((a, b) => a.e.nome.localeCompare(b.e.nome, "pt-PT"));
-  return (EQOB_C = { porEquip, porObra });
+  return (EQOB_C = { porEquip, porObra, realEq: temReal ? realEq : null });
 }
 const periodoEq = ts => { const a = ts.map(t => t.ini).filter(Boolean), b = ts.map(t => t.fim).filter(Boolean); return a.length ? `${dt(isoDia(new Date(Math.min(...a))))} → ${dt(isoDia(new Date(Math.max(...b))))}` : "—"; };
-const tarefaEq = t => `<div class="ell" style="max-width:260px" title="${esc(t.nome)}">${esc(nomeCurtoTarefa(t.nome))}</div><div class="ts">fase ${t.fase || "—"} · ${t.ini ? dt(isoDia(t.ini)) : "—"} → ${t.fim ? dt(isoDia(t.fim)) : "—"} · ${t.dur == null ? "—" : t.dur + (t.dur === 1 ? " dia útil" : " dias úteis")}</div>`;
-const SRC_EQOB = "cat_servico_equipamentos (serviços de cada equipamento) → services.chave → plano vivo da obra (ops_obra.estado_emylia.plano.tasks[].svcs) · datas em dias úteis desde o início do plano, como o Gantt · horas de máquina por obra não registadas (a proposta fixa só o € por unidade)";
+const tarefaEq = t => `<div class="ell" style="max-width:260px" title="${esc(t.nome)}">${esc(nomeCurtoTarefa(t.nome))}${REAL_EQ.has(t.estado) ? ` ${estRealEq(t.estado)} <b class="n">${num(t.horas, 2)} h</b>` : ""}</div><div class="ts">fase ${t.fase || "—"} · ${t.ini ? dt(isoDia(t.ini)) : "—"} → ${t.fim ? dt(isoDia(t.fim)) : "—"} · ${t.dur == null ? "—" : t.dur + (t.dur === 1 ? " dia útil" : " dias úteis")}</div>`;
+const SRC_EQOB = "cat_servico_equipamentos (serviços de cada equipamento) → services.chave → plano vivo da obra (ops_obra.estado_emylia.plano.tasks[].svcs) · datas em dias úteis desde o início do plano, como o Gantt · horas reais = exec.horas das tarefas feitas ou validadas (cada tarefa uma vez por máquina) × €/h do Catálogo";
 /** Obras: célula da tabela */
 function celEquipObra(o) {
   const X = eqob(); if (!X) return "—";
@@ -1279,7 +1294,7 @@ function secEquipObra(o) {
   const X = eqob(); if (!X) return h + "—";
   const L = X.porObra.get(o.id) || [];
   if (!L.length) return h + none("Nenhum equipamento", "nenhum serviço do plano desta obra está ligado a um equipamento no Catálogo");
-  h += `<div class="tw"><table><thead><tr><th>Equipamento</th><th>Tarefas que o usam</th><th>Período</th></tr></thead><tbody>${L.map(x => `<tr><td><a class="lnk" href="#/equipamentos/equip/${x.e.id}">${esc(x.e.nome)}</a>${x.e.armazem ? `<div class="ts">${esc(x.e.armazem)}</div>` : ""}</td><td>${x.ts.map(tarefaEq).join("")}</td><td>${periodoEq(x.ts)}</td></tr>`).join("")}</tbody></table></div>`;
+  h += `<div class="tw"><table><thead><tr><th>Equipamento</th><th>Tarefas que o usam</th><th>Período</th><th class="r">Horas reais</th></tr></thead><tbody>${L.map(x => `<tr><td><a class="lnk" href="#/equipamentos/equip/${x.e.id}">${esc(x.e.nome)}</a>${x.e.armazem ? `<div class="ts">${esc(x.e.armazem)}</div>` : ""}</td><td>${x.ts.map(tarefaEq).join("")}</td><td>${periodoEq(x.ts)}</td><td class="r">${!X.realEq ? "—" : x.hReal != null ? `<b>${num(x.hReal, 2)} h</b><div class="ts">${eur(x.hReal * (x.e.eh || 0), 2)} · ${pl(x.tr.length, "tarefa feita", "tarefas feitas")}</div>` : '<span class="ts">sem registo</span>'}</td></tr>`).join("")}</tbody></table></div>`;
   return h + `<p class="src">${SRC_EQOB}</p>`;
 }
 /** Equipamentos: célula da tabela */
@@ -1288,6 +1303,26 @@ function celObrasEquip(e) {
   const L = X.porEquip.get(e.id) || [];
   if (!L.length) return '<span class="b warn">sem obra</span>';
   return `${L.length} ${L.length === 1 ? "obra" : "obras"}<div class="ts ell" style="max-width:180px" title="${esc(L.map(x => x.o.codigo).join(", "))}">${esc(L.slice(0, 3).map(x => x.o.codigo).join(", "))}${L.length > 3 ? ` +${L.length - 3}` : ""}</div>`;
+}
+/** Equipamentos: caixa «Uso real das máquinas» */
+function usoRealMaq() {
+  const X = eqob(); if (!X || !X.realEq) return "—";
+  const R = [...X.realEq.values()].filter(r => r.n > 0);
+  if (!R.length) return none("Sem registo real", "nenhuma tarefa que use uma máquina foi dada como feita");
+  const h = sum(R.map(r => r.h)), c = sum(R.map(r => r.custo));
+  const tst = new Set(R.flatMap(r => r.ts.filter(x => x.o.ob && !x.o.ob.ok).map(x => x.o.codigo)));
+  return `<div class="mini" style="margin-top:6px"><div><div class="l">Horas reais</div><div class="v">${num(h, 1)} h</div></div><div><div class="l">Custo real</div><div class="v">${eur(c, 2)}</div></div><div><div class="l">Máquinas com uso real</div><div class="v">${R.length} / ${D.equip.length}</div></div></div>
+    <p class="ts" style="margin-top:6px">Das tarefas dadas como feitas ou validadas (horas registadas pelo técnico) × €/h de cada máquina. Uma tarefa com várias máquinas conta as horas todas em cada uma. Desgaste já vendido: ${eur(M.T.orc_eq)} — cobre a carteira toda; o real só conta o que já foi feito.${tst.size ? ` Inclui tarefas de obras de teste (${[...tst].map(esc).join(", ")}).` : ""}</p>`;
+}
+/** Equipamentos: secção «Uso e custo real» da gaveta */
+function secRealEquip(e) {
+  let h = `<div class="sec">Uso e custo real</div>`;
+  const X = eqob(); if (!X || !X.realEq) return h + "—";
+  const r = X.realEq.get(e.id);
+  if (!r || !r.n) return h + none("Sem registo real", "nenhuma tarefa que a use foi dada como feita");
+  h += `<div class="mini"><div><div class="l">Horas reais</div><div class="v">${num(r.h, 2)} h</div><div class="ts">${pl(r.n, "tarefa feita", "tarefas feitas")}</div></div><div><div class="l">Custo real</div><div class="v">${eur(r.custo, 2)}</div><div class="ts">${num(r.h, 2)} h × ${eh(e.eh)}</div></div><div data-go="set:cat-eq" role="button" tabindex="0" style="cursor:pointer"><div class="l">Desgaste já vendido</div><div class="v">${eur(M.T.orc_eq)}</div><div class="ts">todas as máquinas: a proposta não o separa por máquina</div></div></div>`;
+  h += `<div class="tw" style="margin-top:10px"><table><thead><tr><th>Obra</th><th>Tarefa</th><th class="r">Horas</th><th>Estado</th><th>Quem</th></tr></thead><tbody>${r.ts.map(x => `<tr class="${x.o.ob && !x.o.ob.ok ? "xcl" : ""}"><td><a class="lnk" href="#/obras/obra/${esc(x.o.codigo)}">${esc(x.o.codigo)}</a>${x.o.ob && !x.o.ob.ok ? ' <span class="b neu">teste</span>' : ""}</td><td><div class="ell" style="max-width:220px" title="${esc(x.t.nome)}">${esc(nomeCurtoTarefa(x.t.nome))}</div></td><td class="r">${num(x.t.horas, 2)} h</td><td>${estRealEq(x.t.estado)}</td><td>${esc(x.t.quem || "—")}</td></tr>`).join("")}</tbody><tfoot><tr><td>Total</td><td></td><td class="r">${num(r.h, 2)} h</td><td></td><td></td></tr></tfoot></table></div>`;
+  return h + `<p class="src">Plano vivo da obra (ops_obra.estado_emylia.plano.tasks[]: exec.estado feita/validada, exec.horas, quem a deu como feita) · cada tarefa conta uma vez nesta máquina · €/h do Catálogo</p>`;
 }
 /** Equipamentos: secção da gaveta */
 function secObrasEquip(e) {
@@ -1317,7 +1352,7 @@ function vEquip() {
     <section class="card"><div class="ch"><div><h2>Quanto custa cada máquina por hora</h2><p class="d">O mesmo cálculo do Catálogo</p></div></div>
       <div class="fx"><span class="t">(compra − valor residual) ÷ horas de vida<small>o que a máquina perde de valor por hora</small></span><span class="o">+</span><span class="t">manutenção por ano ÷ horas de uso por ano<small>a manutenção por hora</small></span></div>
       <p class="ts" style="margin-top:10px">As horas de vida são as do Catálogo; quando não estão preenchidas, contam-se os anos de vida × as horas de uso por ano.</p>
-      <div class="sec">Uso real das máquinas</div>${none("Sem registo real", "a app ainda não regista as horas de cada máquina em cada obra; conta o valor fixado na proposta")}
+      <div class="sec">Uso real das máquinas</div>${usoRealMaq()}
     </section>
   </div>
   <div class="tw" style="margin-top:16px"><table><thead><tr><th>Equipamento</th><th class="r">Compra</th><th class="r">Residual</th><th class="r">Vida (h)</th><th class="r">Manutenção/ano</th><th class="r">Uso/ano</th><th class="r">Custo por hora</th><th class="r">Serviços</th><th>Obras</th><th>Armazém</th></tr></thead><tbody>
@@ -1469,7 +1504,7 @@ function drObra(id) {
         <td class="r">${num(t.hPrev, 2)} h${o.prevProp && Math.abs(t.hPlano - t.hPrev) > 0.005 ? `<div class="ts">plano: ${num(t.hPlano, 2)} h</div>` : ""}</td><td class="r">${t.hReal != null ? `<b>${num(t.hReal, 2)} h</b><div class="ts" data-tip="${esc(t.chFonte)}">${eh(t.chReal)} · ${esc(t.quem || "")}</div>` : '<span class="ts">sem registo</span>'}</td></tr>`).join("")}</tbody></table></div></div>`;
   });
   h += secEquipObra(o);
-  h += none("Equipamento e consumíveis reais nesta obra: sem registo real", "conta o fixado na proposta");
+  h += (eqob() && eqob().realEq && (eqob().porObra.get(o.id) || []).some(x => x.hReal != null)) ? none("Consumíveis reais nesta obra: sem registo real", "conta o fixado na proposta; as horas reais das máquinas estão em «Equipamentos no plano»") : none("Equipamento e consumíveis reais nesta obra: sem registo real", "conta o fixado na proposta");
   return { e: `Obra · ${o.estado}${o.ok ? "" : " · excluída (negócio de teste)"}`, t: `${o.codigo} · ${esc(o.titulo)}`, s: `<span class="ts">Início ${dt(o.ini, 1)} · fim planeado ${dt(o.fim, 1)}${o.iniciada ? ` · iniciada ${dt(o.iniciada)}` : ""}${o.concluida ? ` · concluída ${dt(o.concluida)}` : ""}</span>`, h };
 }
 
@@ -1491,7 +1526,7 @@ function drEquip(id) {
   h += `<dl class="kv" style="margin-top:12px"><dt>€/h no Catálogo</dt><dd>${eh(e.eh)}</dd><dt>Vida útil</dt><dd>${num(e.vida_anos, 2)} anos · ${num(e.vida_h)} h</dd><dt>Serviços que o usam</dt><dd>${e.servicos}</dd><dt>Estado</dt><dd>${e.ativo ? "ativo" : "inativo"}</dd></dl>`;
   h += `<div class="sec">Armazém</div>` + (e.warehouse_id ? `<span class="b ok">${ico("pin", "sm")}${esc(e.armazem)}</span>` : `<div class="al bad">${ico("warn")}<div><b>Sem armazém</b><span>Atribuir em Catálogo → Equipamentos. Disponíveis: ${D.armazens.map(a => esc(a.nome)).join(", ")}.</span></div></div>`);
   h += secObrasEquip(e);
-  h += `<div class="sec">Uso e custo real</div>` + none("Sem registo real", "não há horas de equipamento por obra; o custo entra pelo fixado de cada serviço que o usa");
+  h += secRealEquip(e);
   return { e: "Equipamento", t: esc(e.nome), s: `<span class="ts">cat_equipamentos</span>`, h };
 }
 
@@ -1554,7 +1589,7 @@ function drSet(key) {
       <p class="ts" style="margin-top:6px">É ${pct(T.orc_eq / T.pf, 2)} do preço da carteira. Não é dinheiro em caixa: entra à medida que as obras são faturadas e pagas.</p>
       <div class="sec">4 · Comparado com o que as máquinas custam</div>
       <p class="ts">As máquinas custaram ${eur(compra)}. Com as horas de uso por ano do Catálogo, custam cerca de ${eur(ano)} por ano em desgaste e manutenção.${noPer != null ? ` A carteira tem trabalho para cerca de ${num(mCart, 1)} meses (${num(T.horas)} h ÷ ${num(cm)} h por mês da equipa); nesse tempo, as máquinas custam cerca de <b>${eur(noPer)}</b>. O que foi vendido paga <b>${pct(T.orc_eq / noPer, 0)}</b> disso.${T.orc_eq / noPer < 0.5 ? " É pouco: ou os serviços do Catálogo têm poucas horas de máquina, ou as máquinas são usadas sem entrar nos orçamentos, ou as horas de uso por ano do Catálogo estão altas." : ""}` : ""}</p>
-      <p class="ts">A app ainda não regista as horas reais de cada máquina em cada obra; por isso não dá para comparar o vendido com o gasto.</p>
+      ${(() => { const X = eqob(), R = X && X.realEq ? [...X.realEq.values()].filter(r => r.n > 0) : null; return R && R.length ? `<p class="ts">Uso real até hoje (tarefas feitas ou validadas): ${num(sum(R.map(r => r.h)), 1)} h de máquina em ${pl(R.length, "máquina", "máquinas")}, ${eur(sum(R.map(r => r.custo)), 2)} ao €/h do Catálogo. O vendido cobre a carteira toda; o real só conta o que já foi feito.</p>` : `<p class="ts">Ainda nenhuma tarefa que use uma máquina foi dada como feita; por isso não dá para comparar o vendido com o gasto.</p>`; })()}
       <div class="sec">5 · Negócio a negócio</div>`; }
   else if (key === "cat-est") {
     // os custos fixos que vão no preço de cada proposta aceite: horas da proposta × custo fixo por hora fixado no envio
