@@ -331,6 +331,8 @@ export type MudancaMicro =
   | { k: "juntar"; n: string; h?: number; ref?: string; det?: string[]; dias?: number; quem?: string }
   // 30/11 (Rúben: «alterar apenas nessa obra o valor base da duração dessa microtask»)
   | { k: "horas"; id: number; h: number }
+  // 2/12 (Rúben: «permitir editar dias de espera»): os dias de espera (secagem, cura) de uma microtarefa, só nesta obra (0 tira-a)
+  | { k: "espera"; id: number; dias: number }
   | { k: "mudar"; id: number; n: string }
   | { k: "mover"; id: number; para: number }
   | { k: "tirar"; id: number }
@@ -403,6 +405,14 @@ export function mudarMicro(t: Tarefa, m: MudancaMicro, S?: Estado | null, p?: Pl
       const f = (x: number) => String(x).replace(".", ",");
       texto = `«${L[i].n}»: ${f(base ?? 0)} → ${f(h)} h (só nesta obra)`;
     }
+  } else if (i >= 0 && m.k === "espera") {
+    const N = Math.max(0, Math.min(30, Math.round(Number.isFinite(m.dias) ? m.dias : 0)));
+    const e0 = L[i].dias ?? 0;
+    if (N !== e0) {
+      L[i] = { ...L[i], dias: N };
+      const f = (x: number) => (x ? `${x} ${x === 1 ? "dia" : "dias"}` : "sem espera");
+      texto = `«${L[i].n}»: espera de ${f(e0)} para ${f(N)} (só nesta obra)`;
+    }
   } else if (i >= 0 && m.k === "tirar") {
     texto = `tirou «${L[i].n}»`;
     // 30/11: fica registada, para a atualização pelo Infraspeak não a voltar a juntar
@@ -439,7 +449,7 @@ export function listaComEspera(L: readonly Micro[], n: number): Micro[] {
 
 /* ------------------------------------------------------------------ 30/11: a tarefa segue as microtarefas desta obra */
 /** As mudanças que mexem nas horas da lista (e, por isso, nas horas e nos dias da tarefa). */
-export const mexeNasHoras = (m: MudancaMicro): boolean => m.k === "horas" || m.k === "tirar" || m.k === "tecs" || (m.k === "juntar" && ((m.h ?? 0) > 0 || (m.dias ?? 0) > 0));
+export const mexeNasHoras = (m: MudancaMicro): boolean => m.k === "horas" || m.k === "espera" || m.k === "tirar" || m.k === "tecs" || (m.k === "juntar" && ((m.h ?? 0) > 0 || (m.dias ?? 0) > 0));
 /** O que, na lista, decide as horas e os dias da tarefa: as horas de trabalho, o tempo que demoram (com quem as faz) e a maior espera. */
 export const pesoDaLista = (L: readonly Micro[]): string =>
   `${r2(L.reduce((x, y) => x + (y.h ?? 0), 0))}|${horasCorridas(L)}|${L.reduce((x, y) => Math.max(x, y.dias ?? 0), 0)}`;

@@ -4767,7 +4767,9 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (mexeNasHoras(m) && t.micro && pesoDe(t.micro) !== peso0 && t.exec?.estado !== "feita") {
         const ti = p.tasks.indexOf(t);
         const min = p.estado === "em curso" && t.exec ? duracaoMinima(p, ti) : 1;
-        const a = tarefaPelasMicro(t, t.micro, ritmo, min);
+        // 2/12: mudar só a espera anda os dias da tarefa pela diferença (as horas de trabalho ficam)
+        const esp = (L: readonly Micro[]) => L.reduce((x, y) => Math.max(x, y.dias ?? 0), 0);
+        const a = m.k === "espera" ? { h: t.h, dur: Math.max(min, Math.max(1, t.dur - esp(L0)) + esp(t.micro)) } : tarefaPelasMicro(t, t.micro, ritmo, min);
         if (a && (Math.abs(a.h - t.h) > 0.001 || a.dur !== t.dur)) {
           const antes = { h: t.h, dur: t.dur }, sitio = p.tasks.map((x) => ({ dia: x.dia, dur: x.dur }));
           guardarBase(p);

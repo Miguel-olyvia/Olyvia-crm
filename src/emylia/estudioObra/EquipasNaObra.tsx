@@ -71,7 +71,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
   const tarefasDe = (e: EquipaObra) => p.tasks.filter((t) => t.tec && e.membros.includes(t.tec) && estadoVivo(t, p) !== "validada").length;
   /** Um membro: o nome e a função; quem planeia toca para editar as funções. */
   const chipMembro = (m: string) => planeia ? (
-    <button type="button" onClick={() => setEditarTec(m)} aria-label={`Editar as funções de ${nomeDe(m)}`}
+    <button type="button" onClick={() => setEditarTec(m)} aria-label={`Editar o nome e as funções de ${nomeDe(m)}`}
       className="group inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs hover:border-primary/50 hover:bg-primary/[0.04]">
       {nomeDe(m)} <span className="text-muted-foreground">· {rotuloDe(m) || "sem ofício"}</span>
       <Pencil className="h-3 w-3 text-muted-foreground opacity-60 group-hover:opacity-100" aria-hidden="true" />

@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { usePessoas } from "@/hooks/usePessoas";
 import { useCargos } from "@/hooks/useCargos";
 import { useCompany } from "@/contexts/CompanyContext";
-import { hrRpc } from "@/lib/hr/hrDb";
+import { exigirLinhasGravadas, hrFrom, hrRpc } from "@/lib/hr/hrDb";
 import type { NovaPessoaPayload } from "@/lib/hr/novaPessoa";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -393,6 +393,22 @@ export function EditarFuncoesTecnico({ tecnico, oficios = [], fechar, aoGravar, 
   const [escolhidas, setEscolhidas] = useState<string[]>([]);
   const [novas, setNovas] = useState<OficioEscolha[]>([]);
   const [aGravar, setAGravar] = useState(false);
+  // 2/12 (Rúben: «podemos alterar o nome dos técnicos»): o nome e o apelido na ficha do RH (o nome completo sai dos dois)
+  const [nome0, setNome0] = useState<{ p: string; a: string } | null>(null);
+  const [nomeP, setNomeP] = useState("");
+  const [apelido, setApelido] = useState("");
+  useEffect(() => {
+    let vivo = true;
+    void (async () => {
+      const { data } = await hrFrom("pessoas").select("primeiro_nome, apelido").eq("id", pessoa).maybeSingle();
+      const d = data as { primeiro_nome?: string | null; apelido?: string | null } | null;
+      const partes = tecnico.n.trim().split(/\s+/);
+      const v = d ? { p: d.primeiro_nome ?? "", a: d.apelido ?? "" } : { p: partes[0] ?? "", a: partes.slice(1).join(" ") };
+      if (!vivo) return;
+      setNome0(d ? v : null); setNomeP(v.p); setApelido(v.a);
+    })();
+    return () => { vivo = false; };
+  }, [pessoa]); // eslint-disable-line react-hooks/exhaustive-deps
   // a lista das funções: as do Catálogo, as da ficha que não estão nele e as criadas aqui
   const lista = useMemo(() => {
     const L = [...oficios];
@@ -439,16 +455,24 @@ export function EditarFuncoesTecnico({ tecnico, oficios = [], fechar, aoGravar, 
       return lidos.find((o) => semAcento(o.nome) === semAcento(n))?.id ?? novas.find((x) => x.id === k)?.id ?? (lidos.some((o) => o.id === k) ? k : null);
     };
     const extras = escolhidas.filter((k) => !fixas.includes(k)).map(idDaFicha).filter((x): x is string => !!x);
+    // o nome primeiro (na ficha do RH); só se mudou e se a ficha foi lida
+    const p = nomeP.replace(/\s+/g, " ").trim(), a = apelido.replace(/\s+/g, " ").trim();
+    let nomeNovo = tecnico.n;
+    if (nome0 && p && (p !== nome0.p || a !== nome0.a)) {
+      const r = exigirLinhasGravadas(await hrFrom("pessoas").update({ primeiro_nome: p, apelido: a }, { count: "exact" }).eq("id", pessoa));
+      if (r.error) { setAGravar(false); setErro(`Não foi possível mudar o nome: ${(r.error as { message?: string }).message ?? "sem permissão"}`); return; }
+      nomeNovo = `${p} ${a}`.trim();
+    }
     const { error } = await hrRpc("rh_guardar_oficios_pessoa", { p_org: activeCompany.id, p_pessoa: pessoa, p_skills: [...new Set(extras)] });
     setAGravar(false);
     if (error) { setErro(error.message ?? "Não foi possível gravar."); return; }
     const nomes = escolhidas.map((k) => lista.find((x) => x.id === k)?.n ?? "").filter(Boolean);
     const { oficiosRotulo: _r, ...base } = tecnico;
     aoGravar?.({
-      ...base, sk: nomes[0] ?? "", perfilId: escolhidas[0], perfis: [...escolhidas],
+      ...base, n: nomeNovo, sk: nomes[0] ?? "", perfilId: escolhidas[0], perfis: [...escolhidas],
       ...(nomes.length > 1 ? { oficiosRotulo: [...nomes].sort((a, b) => a.localeCompare(b, "pt")).join(" · ") } : {}),
     });
-    toast.success(`Funções de ${tecnico.n.split(" ")[0]} gravadas`);
+    toast.success(nomeNovo !== tecnico.n ? `${nomeNovo}: nome e funções gravados` : `Funções de ${tecnico.n.split(" ")[0]} gravadas`);
     fechar();
   };
 
@@ -468,6 +492,16 @@ export function EditarFuncoesTecnico({ tecnico, oficios = [], fechar, aoGravar, 
           <p role="status" className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />A ler as funções…</p>
         ) : (
           <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); void gravar(); }}>
+            {nome0 && (
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="grid gap-1 text-sm font-medium">Nome
+                  <input value={nomeP} onChange={(e) => setNomeP(e.target.value)} autoComplete="off" maxLength={80} className="h-11 rounded-lg border border-input bg-background px-3 text-[15px] font-normal" />
+                </label>
+                <label className="grid gap-1 text-sm font-medium">Apelido
+                  <input value={apelido} onChange={(e) => setApelido(e.target.value)} autoComplete="off" maxLength={120} className="h-11 rounded-lg border border-input bg-background px-3 text-[15px] font-normal" />
+                </label>
+              </div>
+            )}
             <div className="rounded-2xl border border-border bg-muted/30 p-3 sm:p-4">
               <FuncoesDoTecnico n={1} lista={lista} escolhidas={escolhidas} fixas={fixas} mudar={setEscolhidas} criarFuncao={criarFuncao} />
             </div>

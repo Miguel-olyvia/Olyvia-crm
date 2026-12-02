@@ -130,3 +130,21 @@ describe("as tiradas não voltam (1050, 30/11)", () => {
     expect(t.microTiradas).toBeUndefined();
   });
 });
+
+describe("os dias de espera só nesta obra (2/12)", () => {
+  it("mudar a espera de uma microtarefa anda os dias da tarefa pela diferença e deixa as horas", () => {
+    const { A, d, p } = obra();
+    const ti = p.tasks.findIndex((x) => !x.exec);
+    const t = p.tasks[ti];
+    t.micro = [{ id: 0, n: "Betonilha", h: 4 }, { id: 1, n: "Secagem", dias: 1 }];
+    t.dur = 2; t.h = 4;
+    expect(A.microtarefas(d.id, ti, { k: "espera", id: 1, dias: 3 })).toBe(true);
+    expect(t.micro!.find((m) => m.id === 1)!.dias).toBe(3);
+    expect(t.dur).toBe(4);
+    expect(t.h).toBe(4);
+    // 0 tira a espera
+    A.microtarefas(d.id, ti, { k: "espera", id: 1, dias: 0 });
+    expect(t.dur).toBe(1);
+  });
+});
+
