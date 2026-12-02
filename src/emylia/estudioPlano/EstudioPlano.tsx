@@ -35,6 +35,7 @@ import { pelaPermissao, podeNeg } from "../permissoes";
 import { InfoDoNegocio } from "./InfoDoNegocio";
 import { EscolherQuem } from "./EscolherQuem";
 import { AjudantesDaTarefa } from "./AjudantesDaTarefa";
+import { AreasDaTarefa } from "./AreasDaTarefa";
 import { ImpactoNoOrcamento, linhasDoImpacto, textoEur, type LinhaImpacto } from "./ImpactoNoOrcamento";
 import { materiaisDaTarefa, podeTirar } from "../tarefasValidador";
 import { diferencas } from "../ajustesPlano";
@@ -937,6 +938,8 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
         </div>
         {/* 27/11 (Rúben: «melhora a UX de gestão da obra»): as ligações vêm depois do quando e do quem (o que se mexe mais vem primeiro) */}
         {ligacoes}
+        {/* 2/12 (Rúben, 1050): as divisões da casa onde a tarefa se faz, com a duração e a medida de cada uma */}
+        <AreasDaTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && p.estado !== "concluída"} />
 
         {editavel && (
           <div className="space-y-1.5">

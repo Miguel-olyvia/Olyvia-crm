@@ -174,3 +174,16 @@ describe("os técnicos do responsável na tarefa toda (2/12)", () => {
     expect(t.dur).toBe(1);
   });
 });
+
+describe("as divisões da casa de uma tarefa (2/12)", () => {
+  it("grava as áreas limpas, sem repetidas, e não volta o plano a por aprovar", () => {
+    const { A, d, p } = obra();
+    const ti = p.tasks.findIndex((x) => !x.exec);
+    const estado = p.estado;
+    expect(A.areasDaTarefa(d.id, ti, [{ nome: " Cozinha " }, { nome: "cozinha" }, { nome: "Sala", h: 3.456, m2: 20 }])).toBe(true);
+    expect(p.tasks[ti].areas).toEqual([{ nome: "Cozinha" }, { nome: "Sala", h: 3.46, m2: 20 }]);
+    expect(p.estado).toBe(estado);
+    expect(A.areasDaTarefa(d.id, ti, [])).toBe(true);
+    expect(p.tasks[ti].areas).toBeUndefined();
+  });
+});

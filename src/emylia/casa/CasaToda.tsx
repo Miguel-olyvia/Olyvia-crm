@@ -22,6 +22,7 @@ import type { EspacoNaCasa } from "../planta3d/Visualizador3D";
 import { PlantaVista } from "@/pages/prototipo-estudio/PlantaVista";
 import { areaTotal, arrumarCasa, corDaPeca, corDoChao, formaDaArea, caixaDe, encaixar, gravarLayout, lerLayout, limitesCasa, rodarMais, type AreaNaCasa, type LayoutCasa } from "./casaLayout";
 import type { Area3D } from "./CasaToda3D";
+import { TarefasDaArea } from "./TarefasDaArea";
 
 const CasaToda3D = lazy(() => import("./CasaToda3D"));
 // 28/11 (Rúben: «os modelos 3D não carregam»): a casa toda com os modelos verdadeiros (o visualizador, CasaEm3D); se falhar, as caixas
@@ -239,6 +240,7 @@ export function CasaToda({ ctx, d, abrirArea, soVer: soVerDado = false }: { ctx?
       {semPlanta.length > 0 && <p className="text-sm text-muted-foreground">Por desenhar: {semPlanta.join(", ")}. Desenhe-as no Estúdio de cada área.</p>}
 
       {/* a área destacada: o que tem e o que se faz com ela */}
+      {sel && selA && d.obra.plano && <TarefasDaArea p={d.obra.plano} area={sel.nome} />}
       {sel && selA ? (
         <div className="flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/[0.04] p-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="min-w-0 text-[15px]"><b className="font-semibold">{sel.nome}</b>

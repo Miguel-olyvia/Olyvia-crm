@@ -359,6 +359,8 @@ export const MOTIVOS_RECUSA = ["O preço", "Escolhi outra empresa", "Já não vo
 export const MOTIVOS_DA_VISITA: readonly string[] = ["Outros materiais", "Juntar ou tirar trabalhos"];
 /** O número da proposta que está em cima da mesa (1 se nunca se refez). */
 export const versaoAtual = (o: Orcamento) => (o.versoes?.length ?? 0) + 1;
+/** 2/12: uma divisão da casa numa tarefa: o nome da área, as horas que a tarefa leva nela e a medida (m²), quando o gestor as escreveu. */
+export interface AreaTarefa { nome: string; h?: number; m2?: number; nota?: string }
 export interface Tarefa { nome: string; svcs: SvcId[]; dia: number; dur: number; sk: string; h: number; tec: string | null; /** a fase da obra (planos do orçamento) */ fase?: number;
   /** 30/11 (Ricardo: «não consigo mudar o nome das tarefas»; Rúben: «ter o serviço base e depois mudar o nome por obra»): o nome desta
    *  tarefa só nesta obra. `nome` continua o do serviço do Catálogo (as contas, as microtarefas e os materiais lêem-se por ele). */ nomeObra?: string;
@@ -386,6 +388,9 @@ export interface Tarefa { nome: string; svcs: SvcId[]; dia: number; dur: number;
   /** 21/10: parada por um imprevisto (o id, imprevistos.ts) até o cliente decidir */ bloqueio?: string;
   /** 21/10: tarefa de uma adenda (o número): os materiais dela só se encomendam com o pagamento da adenda validado (encomendasAjuste.ts) */ adenda?: string;
   /** 3/11: resolve um problema que o cliente reportou na conversa (o id, problemasCliente.ts) */ problema?: string;
+  /** 2/12 (Rúben, 1050: «no detalhe deve permitir associar divisões da casa… a área da casa que se refere e a duração e medidas»): as
+   *  divisões da casa onde a tarefa se faz (pelo nome da área do negócio), cada uma com as suas horas e medida (sem elas, repartem-se pelas
+   *  áreas do chão: areasDaTarefa.ts). Só nesta obra; não mudam as horas da tarefa. */ areas?: AreaTarefa[];
   /** 10/11: o início e a duração reais no plano do orçamento, em frações de dia (dia e dur arredondam aos dias inteiros): duas tarefas de
    *  meio dia seguidas do mesmo técnico não se sobrepõem (preparacaoObra.ts: extensaoTarefa) */ ini?: number; dias?: number;
   /** 26/11 (etapa 5, aprendizagem): o motor gerou esta duração com uma lição de outras obras: os dias das horas (`base`), a razão e
@@ -4739,6 +4744,32 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
     },
     /** 30/11 (Ricardo: «não consigo mudar o nome das tarefas»): o nome da tarefa só nesta obra; vazio (ou igual ao do serviço) volta ao
      *  nome do serviço do Catálogo. O serviço e o orçamento não mudam. */
+    /** 2/12 (Rúben, 1050): as divisões da casa de uma tarefa (a lista inteira, já mudada), com as horas e a medida de cada uma. */
+    areasDaTarefa(id: number, ti: number, areas: AreaTarefa[]): boolean {
+      if (!exigePerm("obra.planear")) return false;
+      const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
+      if (!p || !t || p.estado === "concluída") return false;
+      const num = (v: unknown, max: number) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(max, Math.round(v * 100) / 100) : undefined);
+      const vistos = new Set<string>();
+      const L: AreaTarefa[] = [];
+      for (const a of areas) {
+        const nome = String(a?.nome ?? "").replace(/\s+/g, " ").trim().slice(0, 40), k = nome.toLowerCase();
+        if (!nome || vistos.has(k)) continue;
+        vistos.add(k);
+        const h = num(a.h, 999), m2 = num(a.m2, 9999), nota = String(a.nota ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+        L.push({ nome, ...(h != null ? { h } : {}), ...(m2 != null ? { m2 } : {}), ...(nota ? { nota } : {}) });
+      }
+      if (JSON.stringify(L) === JSON.stringify(t.areas ?? [])) return false;
+      const antes = (t.areas ?? []).map((a) => a.nome);
+      if (L.length) t.areas = L; else delete t.areas;
+      const juntas = L.filter((a) => !antes.includes(a.nome)).map((a) => a.nome), tiradas = antes.filter((n) => !L.some((a) => a.nome === n));
+      const o = juntas.length || tiradas.length
+        ? [juntas.length ? `juntou ${juntas.join(", ")}` : "", tiradas.length ? `tirou ${tiradas.join(", ")}` : ""].filter(Boolean).join("; ")
+        : L.map((a) => `${a.nome}${a.h != null ? ` ${nfmt(a.h)} h` : ""}${a.m2 != null ? ` ${nfmt(a.m2)} m²` : ""}`).join(", ");
+      // o detalhe de onde se faz não muda o plano aprovado (não volta a por aprovar)
+      log(d, `Plano: divisões de ${t.nomeObra ?? t.nome} · ${o}`);
+      return true;
+    },
     renomearTarefa(id: number, ti: number, nome: string): boolean {
       if (!exigePerm("obra.planear")) return false;
       const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
