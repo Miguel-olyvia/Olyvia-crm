@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gruposParaJuntar, juntarServicos } from "./juntarServicos";
+import { arrumarJuntas, gruposParaJuntar, juntarServicos, juntasPorArrumar } from "./juntarServicos";
 import type { Estado, Plano, Tarefa } from "./motor";
 
 const t = (nome: string, x: Partial<Tarefa> = {}): Tarefa => ({ nome, sk: "Eletricista", svcs: [nome], dia: 0, dur: 1, h: 8, tec: "pb", fase: 2, mats: [], ...x } as Tarefa);
@@ -30,5 +30,22 @@ describe("juntar os serviços por divisões (2/12)", () => {
     // a pintura esperava pelas horas de eletricista: passa a esperar pela tarefa junta
     expect(p.tasks.find((x) => x.nome === "Pintura")?.deps).toEqual([ti]);
     expect(gruposParaJuntar(p)).toEqual([]);
+  });
+  it("a junta dura o que os serviços duravam com o técnico, não do primeiro ao último (1050: +21 dias)", () => {
+    const p = { estado: "aprovado", dia: 0, tasks: [
+      t("MO Modelo Remodelação Completa - Casa de banho comum · eletricidade", { dia: 0, dur: 2, h: 16 }),
+      t("MO Modelo Remodelação Completa - Cozinha · eletricidade", { dia: 12, dur: 2, h: 16 }),
+      t("Quadro elétrico", { dia: 20, dur: 1, h: 8 }),
+    ] } as unknown as Plano;
+    const e = p.tasks[juntarServicos(p, gruposParaJuntar(p)[0], S, tirar)!];
+    expect(e.dur).toBe(5);
+    expect(e.areas?.map((a) => [a.nome, a.de, a.dias])).toEqual([["Casa de banho comum", 0, 2], ["Cozinha", 2, 2]]);
+    expect(juntasPorArrumar(p)).toEqual([]);
+    // uma junta de antes (de 0 a 21) arruma-se: 2 + 2 dias das divisões e 1 do quadro
+    e.dur = 21; e.areas![1].de = 12;
+    expect(juntasPorArrumar(p)).toEqual([0]);
+    expect(arrumarJuntas(p)).toEqual([0]);
+    expect(e.dur).toBe(5);
+    expect(e.areas![1].de).toBe(2);
   });
 });

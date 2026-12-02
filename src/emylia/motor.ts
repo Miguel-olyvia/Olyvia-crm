@@ -43,7 +43,7 @@ import { registoDoPlano, resumoDiferencas, retratoTarefas, type RegistoPlano, ty
 import { medidasDasAreas, horasNasAreas, diasDasAreas } from "./casa/areasDaTarefa";
 import { diasDasMicro, dividirPelasAreas, juntarAsAreas, porRepartir } from "./microtarefas";
 import { alinharPreparacao, NOME_PREPARACAO as NOME_PREP, separarPreparacao } from "./preparacaoDemolicao";
-import { gruposParaJuntar, juntarServicos } from "./juntarServicos";
+import { gruposParaJuntar, juntarServicos, arrumarJuntas } from "./juntarServicos";
 import { ajustePorFazer, horasDaEmpresa, horasDasMicro, listaComEspera, listaMicro, mexeNasHoras, pesoDaLista, microtarefasDe, mudarMicro, nomesFeitos, porFixar, ritmoDaTarefa, tarefaPelasMicro, type Micro, type MudancaMicro } from "./microtarefas";
 import { ajusteReal, anularAjustesDaTarefa, ecDaAdenda, encomendarAjustes, porEncomendarDe, receberDeTeste } from "./encomendasAjuste";
 import { anularEcNoInventario, emitirNoInventario, idEcNegocio, pedidoDoNegocio, refNegocio, resumoEcNegocio, textoResumoEc } from "./inventario/ponteNegocios";
@@ -4760,6 +4760,8 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (!p || p.estado === "concluída") return 0;
       guardarBase(p);
       const nomes: string[] = [];
+      // 2/12: as juntas de antes (do primeiro ao último serviço) passam a durar o que têm
+      for (const ti of arrumarJuntas(p)) nomes.push(`${p.tasks[ti].nomeObra || p.tasks[ti].nome} (arrumada: ${p.tasks[ti].dur} dias)`);
       for (let k = 0; k < 40; k++) {
         const g = gruposParaJuntar(p)[0];
         if (!g) break;

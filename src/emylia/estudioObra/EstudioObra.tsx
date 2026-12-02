@@ -41,7 +41,7 @@ import { useInventario } from "../inventario/loja";
 import { resumoEcNegocio } from "../inventario/ponteNegocios";
 import { ImprevistosNaObra } from "../ImprevistosObra";
 import { AvatarTec, Miniaturas, nomeTec } from "../AcompanhamentoObra";
-import { divisaoDoServico, gruposParaJuntar } from "../juntarServicos";
+import { divisaoDoServico, gruposParaJuntar, juntasPorArrumar } from "../juntarServicos";
 import { EstadoFotos, useFotosAJuntar } from "../fotosDaObra";
 import { AntesDepoisPlano } from "./AntesDepoisPlano";
 import { AprendizagemOlyvia } from "./AprendizagemOlyvia";
@@ -1265,9 +1265,9 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
             <Button type="button" variant="outline" className="min-h-9 rounded-full" onClick={() => novaTarefa()}><Plus className="mr-1 h-4 w-4" aria-hidden="true" />Nova tarefa</Button>
           )}
           {/* 2/12 (Rúben: «reduzir ao máximo estas rows de serviços»; «como na demolição»): os serviços por divisão numa tarefa só */}
-          {juntar && !R && vista === "gantt" && (() => { const n = gruposParaJuntar(p).length; return n > 0 ? (
-            <Button type="button" variant="outline" className="min-h-9 rounded-full" onClick={juntar} title="Os serviços do mesmo ofício com divisões ficam numa tarefa com as divisões; os sem divisão vão como microtarefas">
-              <Layers className="mr-1 h-4 w-4" aria-hidden="true" />Juntar por divisões ({n})
+          {juntar && !R && vista === "gantt" && (() => { const n = gruposParaJuntar(p).length, a = juntasPorArrumar(p).length; return n + a > 0 ? (
+            <Button type="button" variant="outline" className="min-h-9 rounded-full" onClick={juntar} title={n ? "Os serviços do mesmo ofício com divisões ficam numa tarefa com as divisões; os sem divisão vão como microtarefas" : "As tarefas juntas passam a durar o que têm (as divisões umas a seguir às outras), sem prender o técnico nos dias do meio"}>
+              <Layers className="mr-1 h-4 w-4" aria-hidden="true" />{n ? `Juntar por divisões (${n})` : `Arrumar as tarefas juntas (${a})`}
             </Button>
           ) : null; })()}
           {vista === "gantt" && (

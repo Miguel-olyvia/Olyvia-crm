@@ -41,6 +41,27 @@ export function gruposParaJuntar(p: Pick<Plano, "tasks">): number[][] {
     .map((L) => [...L].sort((a, b) => p.tasks[a].dia - p.tasks[b].dia || a - b));
 }
 
+/** As divisões umas a seguir às outras, pela ordem em que começavam. */
+function seguidas(areas: AreaTarefa[]): void {
+  let c = 0;
+  for (const a of [...areas].sort((x, y) => (x.de ?? 0) - (y.de ?? 0))) { a.de = c; c += Math.max(1, a.dias ?? 1); }
+}
+/** Os dias de uma tarefa junta pelo que tem: as divisões seguidas e as horas das microtarefas sem divisão. */
+function diasDaJunta(t: Tarefa): number {
+  const areas = (t.areas ?? []).reduce((s, a) => s + Math.max(1, a.dias ?? 1), 0);
+  const soltas = (t.micro ?? []).filter((m) => !m.area).reduce((s, m) => s + (m.h ?? 0), 0);
+  return Math.max(1, areas + Math.ceil(soltas / HORAS_DIA - 1e-9));
+}
+/** As tarefas juntas antes de 2/12 (do primeiro ao último serviço) que duram mais do que o que têm, e ainda não começaram. */
+export const juntasPorArrumar = (p: Pick<Plano, "tasks">): number[] =>
+  p.tasks.map((t, ti) => ti).filter((ti) => { const t = p.tasks[ti]; return !!t.juntadas?.length && !t.exec && t.dur > diasDaJunta(t); });
+/** Arruma as tarefas juntas de `juntasPorArrumar`: duram o que têm e as divisões seguem-se. Devolve os índices. */
+export function arrumarJuntas(p: Plano): number[] {
+  const L = juntasPorArrumar(p);
+  for (const ti of L) { const t = p.tasks[ti]; if (t.areas?.length) seguidas(t.areas); t.dur = diasDaJunta(t); }
+  return L;
+}
+
 /** O nome da tarefa junta: o do serviço, se as divisões têm todas o mesmo («Eletricidade»); senão, o do ofício («Canalização»). */
 function nomeJunto(T: readonly Tarefa[]): string {
   const comDiv = T.filter((t) => divisaoDoServico(t)).map((t) => nomeCurtoTarefa(t.nome));
@@ -56,7 +77,7 @@ export function juntarServicos(p: Plano, tis: readonly number[], S: Estado, tira
   if (L.length < 2) return null;
   const T = L.map((ti) => p.tasks[ti]);
   const bi = L.find((ti) => !!divisaoDoServico(p.tasks[ti])) ?? L[0], b = p.tasks[bi];
-  const dia = Math.min(...T.map((t) => t.dia)), fim = Math.max(...T.map((t) => t.dia + Math.max(1, t.dur)));
+  const dia = Math.min(...T.map((t) => t.dia));
   const lista = (t: Tarefa): Micro[] => { try { return listaMicro(t, S, p); } catch { return []; } };
   const areas: AreaTarefa[] = [], micro: Micro[] = [], soltas: Micro[] = [];
   let base: Micro[] | null = null;
@@ -81,11 +102,16 @@ export function juntarServicos(p: Plano, tis: readonly number[], S: Estado, tira
   const maxB = Math.max(0, ...(base ?? []).map((m) => m.id));
   soltas.forEach((m, i) => { m.id = maxB + 1 + i; });
   const h = r2(T.reduce((a, t) => a + (t.h ?? 0), 0));
+  // 2/12 (1050: juntar pôs a obra 21 dias úteis mais longa): a tarefa junta dura o que os serviços duravam com o mesmo técnico (somados),
+  // não do primeiro ao último (o técnico ficava preso nos dias do meio e as outras tarefas dele iam para depois); as divisões seguem-se
+  const porTec = new Map<string, number>();
+  for (const t of T) porTec.set(t.tec ?? "", (porTec.get(t.tec ?? "") ?? 0) + Math.max(1, t.dur));
+  seguidas(areas);
   const juntadas = T.map((t) => t.nomeObra || t.nome);
   // a tarefa junta (a da primeira divisão): os serviços, as horas e os materiais de todas
   b.nomeObra = nomeJunto(T);
   b.svcs = [...new Set(T.flatMap((t) => t.svcs ?? []))];
-  b.h = h; b.dia = dia; b.dur = Math.max(1, fim - dia, Math.ceil(h / HORAS_DIA / Math.max(1, new Set(T.map((t) => t.tec).filter(Boolean)).size) - 1e-9));
+  b.h = h; b.dia = dia; b.dur = Math.max(1, ...porTec.values());
   b.mats = T.flatMap((t) => t.mats ?? []);
   b.areas = areas;
   b.micro = [...micro, ...soltas];
