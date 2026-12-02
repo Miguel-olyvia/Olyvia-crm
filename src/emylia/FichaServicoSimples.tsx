@@ -6,7 +6,7 @@
 // para muitas, pecasFicha.tsx); equipamentos e consumíveis numa linha limpa cada um, com a conta numa só linha
 // e o total do bloco; e a secção "Entulho" (se gera, de onde vem e a conta, entulho.ts e entulhoPadrao.ts).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Clock, Info, Package, Plus, TriangleAlert, UserX, Waypoints, Wrench } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, Clock, FolderTree, Info, Package, Pencil, Plus, TriangleAlert, UserX, Waypoints, Wrench } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -36,6 +36,8 @@ import { escolherProdutoDoServidor, produtoDeLinha, usePesquisaProdutos } from "
 import { normal } from "./catalogo";
 import { FASES_OBRA, fasesDoServico, fasesPadrao, type FaseObra } from "./fasesObra";
 import { MicrotarefasServico, useObrasComServico } from "./MicrotarefasServico";
+import { ligarProdutos, MAX_LIGAR, produtosDoRamo, type ProdutoDoRamo } from "./real/ligarCategoria";
+import { idDoServicoLido } from "./real/catalogoLeve";
 
 const CARTAO = "rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)] sm:p-6";
 const ROT = "text-[15px] font-medium";
@@ -136,7 +138,7 @@ function Ficha({ S, C, run, sid, voltar, anunciar, verLigacoes, vizinhos, irPara
   useEffect(() => { titulo.current?.focus(); }, [sid]);
   const s = S.svc[sid] ?? null, cat = itemCatalogo(sid);
   const rec = receitaDe(C, sid, s, S.cfg.alvo)!;
-  const un = s?.un ?? cat?.un ?? "un", nome = s?.n ?? cat?.n ?? sid, oficio = cat?.cat ?? s?.perfil ?? "";
+  const un = s?.un ?? cat?.un ?? "un", nome = K.nomeServico?.[sid] ?? s?.n ?? cat?.n ?? sid, oficio = cat?.cat ?? s?.perfil ?? "";
   const c = custoReceita(rec, C, S.cfg.estrutura), preco = precoReceita(rec, c.total), min = minimoServico(C, sid, S.cfg.min);
   const m = margemSobrePreco(preco, c.total);
   const A = alertasServico({ rec, c, preco, un, min, alvo: S.cfg.alvo, mesesDesatualizado: C.par.mesesDesatualizado });
@@ -180,12 +182,46 @@ function Ficha({ S, C, run, sid, voltar, anunciar, verLigacoes, vizinhos, irPara
       r.hist.unshift({ data: HOJE, preco: p, nota: modo === "tabela" ? "Preço de tabela" : `Custo + ${margem}% de margem` });
     }, `Preço guardado: ${eur(p)} €/${un}`, false);
   };
+  // 2/12 (Rúben: «temos de ter possibilidade de alterar o nome»): o nome do serviço, mudado aqui; grava-se com o serviço (cat_guardar_servico).
+  // As obras que já existem guardam o nome que tinham (a tarefa tem o seu, e o «nome nesta obra»).
+  const [aMudarNome, setAMudarNome] = useState(false);
+  const mudarNome = (v: string) => {
+    const n = v.replace(/\s+/g, " ").trim();
+    setAMudarNome(false);
+    if (!n || n === nome) return;
+    run(() => { if (S.svc[sid]) S.svc[sid].n = n; });
+    if (cat) cat.n = n;
+    mudarCatalogo((k) => { k.nomeServico = { ...(k.nomeServico ?? {}), [sid]: n }; });
+    anunciar(`Nome mudado: ${n}`);
+  };
+  // 2/12 (Rúben: «ao associar produtos poder selecionar uma categoria completa ou subcategoria»)
+  const [ligarRamo, setLigarRamo] = useState<{ no: string; nome: string; L?: ProdutoDoRamo[]; demais?: boolean; erro?: string; trocar: boolean; feitos?: number; aLigar?: boolean; fim?: string } | null>(null);
+  const escolherRamo = async (no: string) => {
+    if (!orgPesquisa) return;
+    const nomeRamo = caminho(K.arvore, no) || (K.arvore.find((x) => x.id === no)?.n ?? no);
+    setLigarRamo({ no, nome: nomeRamo, trocar: false });
+    const r = await produtosDoRamo(orgPesquisa, K.arvore, no);
+    setLigarRamo((x) => (x && x.no === no ? ("erro" in r ? { ...x, erro: r.erro } : { ...x, L: r.L, demais: r.demais }) : x));
+  };
+  const idSvc = idDoServicoLido(sid);
+  const ligarORamo = async () => {
+    if (!ligarRamo?.L || !orgPesquisa || !idSvc) return;
+    const ids = ligarRamo.L.filter((p) => p.servicoId !== idSvc && (ligarRamo.trocar || !p.servicoId)).map((p) => p.id);
+    setLigarRamo({ ...ligarRamo, aLigar: true, feitos: 0 });
+    const r = await ligarProdutos(orgPesquisa, ids, idSvc, (n) => setLigarRamo((x) => (x ? { ...x, feitos: n } : x)));
+    const fim = r.erros.length ? `${r.feitos} de ${ids.length} ligados. Parou com: ${r.erros[0]}` : `${r.feitos} ${r.feitos === 1 ? "produto passou" : "produtos passaram"} a trazer este serviço.`;
+    setLigarRamo((x) => (x ? { ...x, aLigar: false, fim } : x));
+    setRelerLigados((v) => v + 1);
+    anunciar(fim);
+  };
   const nid = (pref: string, L: { id: string }[]) => pref + (Math.max(0, ...L.map((x) => Number(x.id.replace(/\D/g, "")) || 0)) + 1);
   const velhos = new Set(consumiveisDesatualizados(rec, C.par.mesesDesatualizado).map((x) => x.id));
   // 17/11: com o Catálogo leve K.produtos não é a lista toda: os produtos procuram-se no servidor (SeletorProdutoServidor). Sem ele (protótipo, Catálogo inteiro), a lista de sempre.
   const orgPesquisa = catalogoParcial() ? orgDoCatalogoLido() : null;
   // 22/01: no modo leve os produtos que trazem o serviço vêm de cat_pesquisar_produtos (por serviço), juntos aos do Catálogo em memória (que mandam: ligar e desligar ainda por gravar).
-  const doServidor = usePesquisaProdutos(orgPesquisa, { q: "", servico: sid }, { ativo: !!orgPesquisa });
+  const [relerLigados, setRelerLigados] = useState(0);
+  // 2/12: depois de ligar uma categoria, a lista relê-se (o texto muda e volta: a pesquisa repete)
+  const doServidor = usePesquisaProdutos(orgPesquisa, { q: relerLigados % 2 ? " " : "", servico: sid }, { ativo: !!orgPesquisa, atrasoMs: 0 });
   const lidos = useMemo(() => doServidor.linhas.map(produtoDeLinha), [doServidor.linhas]);
   const ligadosK = produtosQueTrazem(K, sid); // o que o entulho por produto sabe (precisa do m³ e do kg, que a lista não traz)
   const ligados = orgPesquisa ? ligadosDoServico(K, sid, lidos) : ligadosK;
@@ -275,7 +311,18 @@ function Ficha({ S, C, run, sid, voltar, anunciar, verLigacoes, vizinhos, irPara
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary"><IconeServico k={icone} className="h-7 w-7" /></span>
         <div className="min-w-0">
           <p className={NOTA}>{no ? caminho(K.arvore, no) : oficio}{sku ? ` · SKU ${sku}` : ""}{s ? " · em uso" : " · ainda não usado"}</p>
-          <h1 id="ficha-t" ref={titulo} tabIndex={-1} className="text-3xl font-semibold tracking-tight outline-none">{nome}</h1>
+          {aMudarNome ? (
+            <input autoFocus defaultValue={nome} aria-label="Nome do serviço" maxLength={200}
+              onBlur={(e) => mudarNome(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); else if (e.key === "Escape") { e.preventDefault(); setAMudarNome(false); } }}
+              className="h-12 w-full min-w-[16rem] rounded-lg border border-primary/50 bg-card px-2 text-2xl font-semibold tracking-tight outline-none focus-visible:ring-2 focus-visible:ring-primary/25" />
+          ) : (
+            <h1 id="ficha-t" ref={titulo} tabIndex={-1} className="flex flex-wrap items-center gap-x-2 text-3xl font-semibold tracking-tight outline-none">
+              {nome}
+              {pode && <button type="button" onClick={() => setAMudarNome(true)} aria-label="Mudar o nome do serviço" title="Mudar o nome"
+                className="grid h-10 w-10 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"><Pencil className="h-5 w-5" aria-hidden="true" /></button>}
+            </h1>
+          )}
         </div>
       </header>
       <dl className="mt-5 grid grid-cols-3 gap-3">
@@ -509,13 +556,52 @@ function Ficha({ S, C, run, sid, voltar, anunciar, verLigacoes, vizinhos, irPara
           </ul>
         ) : <p className={cn(NOTA, "mt-3")}>{orgPesquisa ? (doServidor.aCarregar ? "A ler os produtos que trazem este serviço…" : doServidor.erro ? `Não foi possível ler os produtos que trazem este serviço: ${doServidor.erro}` : "Nenhum produto traz este serviço.") : "Nenhum produto traz este serviço."}</p>}
         {orgPesquisa ? (
-          <SeletorProdutoServidor org={orgPesquisa} rotulo="Ligar um produto" gatilho={<Juntar t="Ligar um produto" />} noCatalogo aoErro={(m) => anunciar(`Não foi possível ligar o produto: ${m}`)}
-            aoEscolher={(p) => { mudarCatalogo((k) => { const y = k.produtos.find((z) => z.id === p.id); if (y) { y.servico = sid; y.fatorServico = 1; } }); anunciar(`${p.n} passa a trazer este serviço`); }} />
+          <div className="flex flex-wrap items-center gap-x-4">
+            <SeletorProdutoServidor org={orgPesquisa} rotulo="Ligar um produto" gatilho={<Juntar t="Ligar um produto" />} noCatalogo aoErro={(m) => anunciar(`Não foi possível ligar o produto: ${m}`)}
+              aoEscolher={(p) => { mudarCatalogo((k) => { const y = k.produtos.find((z) => z.id === p.id); if (y) { y.servico = sid; y.fatorServico = 1; } }); anunciar(`${p.n} passa a trazer este serviço`); }} />
+            {idSvc && pode && (
+              <SeletorPesquisa rotulo="Ligar uma categoria" gatilho={<span className="inline-flex items-center gap-1.5 px-1 font-medium text-primary"><FolderTree className="h-4 w-4" aria-hidden="true" />Ligar uma categoria</span>}
+                placeholder="Categoria ou subcategoria" max={80} opcoes={opcoesArvore(K.arvore)} onEscolher={(no) => { if (no) void escolherRamo(no); }} />
+            )}
+          </div>
         ) : (
           <SeletorPesquisa rotulo="Ligar um produto" gatilho={<Juntar t="Ligar um produto" />} placeholder="Nome, marca ou referência"
             opcoes={K.produtos.filter((p) => p.servico !== sid).map((p) => ({ v: p.id, t: p.n, sub: [p.marca, p.sku].filter(Boolean).join(" · ") || p.fornecedor, procura: `${p.sku ?? ""} ${p.sub ?? ""}`, valor: `${eur(precoProduto(p, S.cfg.alvo))} €`, icone: <FotoOuIlustracao fotos={p.fotos} nome={p.n} k={p.img ?? "generico"} className="h-9 w-9" /> }))}
             onEscolher={(id) => { const p = K.produtos.find((y) => y.id === id); if (!p) return; mudarCatalogo((k) => { const y = k.produtos.find((z) => z.id === id); if (y) { y.servico = sid; y.fatorServico = 1; } }); anunciar(`${p.n} passa a trazer este serviço`); }} />
         )}
+
+        {ligarRamo && (() => {
+          const L = ligarRamo.L ?? [];
+          const deste = L.filter((p) => p.servicoId === idSvc).length, outro = L.filter((p) => p.servicoId && p.servicoId !== idSvc).length;
+          const vao = L.length - deste - (ligarRamo.trocar ? 0 : outro);
+          return (
+            <div role="region" aria-label="Ligar uma categoria" className="mt-3 rounded-xl border border-primary/30 bg-primary/[0.04] p-3 text-[15px]">
+              <p className="font-medium">{ligarRamo.nome}</p>
+              {ligarRamo.erro ? <p role="alert" className="mt-1 text-destructive">{ligarRamo.erro}</p>
+                : !ligarRamo.L ? <p className="mt-1 text-muted-foreground" role="status">A contar os produtos…</p>
+                  : ligarRamo.demais ? <p className="mt-1">Mais de {MAX_LIGAR} produtos: escolha uma subcategoria.</p>
+                    : (
+                      <>
+                        <p className="mt-1">{L.length} {L.length === 1 ? "produto" : "produtos"}{deste ? `, ${deste} já ${deste === 1 ? "traz" : "trazem"} este serviço` : ""}.</p>
+                        {outro > 0 && (
+                          <label className="mt-1 flex min-h-11 items-center gap-2">
+                            <input type="checkbox" checked={ligarRamo.trocar} disabled={ligarRamo.aLigar} onChange={(e) => setLigarRamo({ ...ligarRamo, trocar: e.target.checked })} className="h-5 w-5 accent-[hsl(var(--primary))]" />
+                            {outro} já {outro === 1 ? "traz" : "trazem"} outro serviço: trocar também
+                          </label>
+                        )}
+                        {ligarRamo.fim ? <p role="status" className="mt-2 text-success">{ligarRamo.fim}</p> : (
+                          <div className="mt-2 flex flex-wrap items-center gap-2">
+                            <Button type="button" className="min-h-10" disabled={!vao || ligarRamo.aLigar} onClick={() => { void ligarORamo(); }}>
+                              {ligarRamo.aLigar ? `A ligar ${ligarRamo.feitos ?? 0} de ${vao}…` : vao ? `Ligar ${vao} ${vao === 1 ? "produto" : "produtos"}` : "Nada a ligar"}
+                            </Button>
+                          </div>
+                        )}
+                      </>
+                    )}
+              {!ligarRamo.aLigar && <Button type="button" variant="ghost" className="mt-1 min-h-10" onClick={() => setLigarRamo(null)}>{ligarRamo.fim ? "Fechar" : "Cancelar"}</Button>}
+            </div>
+          );
+        })()}
 
         <h3 className="mt-6 text-base font-semibold">Na visita</h3>
         <div className="mt-2 grid max-w-md gap-1">

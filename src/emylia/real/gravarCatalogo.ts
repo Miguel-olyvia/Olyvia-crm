@@ -205,13 +205,13 @@ export function diferencasCatalogo(org: string, antes: FotoCatalogo, depois: Fot
     if (!rD) continue;
     const meta = (F: FotoCatalogo) => ({
       un: F.svc[sid]?.un, no: F.K.classe[sid], fases: F.K.fasesServico?.[sid], exige: F.K.exigeProduto?.[sid], qtd: F.K.qtdDe?.[sid],
-      perg: F.K.perguntaManter?.[sid], ent: F.K.entulhoServico?.[sid], icone: F.K.icone?.[sid],
+      perg: F.K.perguntaManter?.[sid], ent: F.K.entulhoServico?.[sid], icone: F.K.icone?.[sid], nome: F.K.nomeServico?.[sid],
     });
     const mA = meta(antes), mD = meta(depois);
     const novo = !ids.servico.has(sid);
     if (!novo && igual(rA, rD) && igual(mA, mD)) continue;
     const item: ItemCatalogo | undefined = criados.get(sid) ?? itemCatalogo(sid);
-    const nome = depois.svc[sid]?.n ?? item?.n ?? sid;
+    const nome = depois.K.nomeServico?.[sid] ?? depois.svc[sid]?.n ?? item?.n ?? sid;
     // os consumíveis da receita: os que já são produtos usam o id; os escritos à mão criam um consumível
     const cons = rD.cons.map((c) => {
       let ref: string | Tmp;

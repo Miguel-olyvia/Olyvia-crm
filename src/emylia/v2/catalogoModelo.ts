@@ -136,6 +136,8 @@ export interface Pacote {
   linhas: LinhaPacote[];
 }
 export interface Catalogo {
+  /** 2/12 (Rúben: «temos de ter possibilidade de alterar o nome»): o nome novo de um serviço, mudado na ficha (grava-se com o serviço) */
+  nomeServico?: Record<SvcId, string>;
   arvore: No[];
   produtos: Produto[];
   pacotes: Pacote[];
