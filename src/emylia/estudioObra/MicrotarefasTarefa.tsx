@@ -138,18 +138,20 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
               const on = feitas.has(m.id), editar = aEditar?.id === m.id, D = detalheMicro(m);
               return (
                 <li key={m.id} className={cn("rounded-lg px-2 py-1", on ? "bg-success/[0.07]" : "bg-muted/50")}>
-                <div className="flex min-h-11 items-center gap-2">
+                <div className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-0.5">
                   <span aria-hidden="true" className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-md border-2", on ? "border-success bg-success text-white" : "border-input bg-card")}>{on && <Check className="h-3.5 w-3.5" />}</span>
                   <span className="sr-only">{on ? "Feita pelo técnico:" : "Por fazer:"}</span>
                   {editar ? (
                     <input autoFocus value={aEditar.n} aria-label="Texto da microtarefa" onChange={(e) => setAEditar({ id: m.id, n: e.target.value })} onBlur={gravarTexto} onKeyDown={teclaTexto}
-                      className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-sm" />
+                      className="h-9 min-w-0 flex-1 basis-[calc(100%-1.75rem)] rounded-lg border border-input bg-background px-2 text-sm" />
                   ) : mexe ? (
                     <button type="button" onClick={() => setAEditar({ id: m.id, n: m.n })} title="Mudar o texto"
-                      className={cn("min-w-0 flex-1 rounded-md py-1 text-left text-sm hover:underline", on && "text-muted-foreground")}>{k + 1}. {m.n}</button>
+                      className={cn("min-w-0 flex-1 basis-[calc(100%-1.75rem)] rounded-md py-1 text-left text-sm font-medium leading-snug hover:underline", on && "text-muted-foreground line-through")}>{k + 1}. {m.n}</button>
                   ) : (
-                    <span className={cn("min-w-0 flex-1 text-sm", on && "text-muted-foreground")}>{k + 1}. {m.n}</span>
+                    <span className={cn("min-w-0 flex-1 basis-[calc(100%-1.75rem)] py-1 text-sm font-medium leading-snug", on && "text-muted-foreground")}>{k + 1}. {m.n}</span>
                   )}
+                  {/* a segunda linha começa debaixo do nome (e não debaixo da caixa) */}
+                  {!editar && <span aria-hidden="true" className="w-5 shrink-0" />}
                   {/* 30/11: quem faz esta microtarefa (o responsável da tarefa e os técnicos dele) */}
                   {!editar && (mexe && !on ? (
                     <button type="button" aria-expanded={aQuem === m.id} onClick={() => setAQuem(aQuem === m.id ? null : m.id)}
@@ -211,7 +213,7 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
                     </select>
                   )}
                   {mexe && !editar && (
-                    <span className="flex shrink-0 items-center">
+                    <span className="ml-auto flex shrink-0 items-center">
                       <button type="button" className={iconeBtn} disabled={k === 0} aria-label={`Subir «${m.n}»`} onClick={() => mudar({ k: "mover", id: m.id, para: naTarefa(L[k - 1].id) })}><ArrowUp className="h-4 w-4" /></button>
                       <button type="button" className={iconeBtn} disabled={k === L.length - 1} aria-label={`Descer «${m.n}»`} onClick={() => mudar({ k: "mover", id: m.id, para: naTarefa(L[k + 1].id) })}><ArrowDown className="h-4 w-4" /></button>
                       {!on && <button type="button" className={cn(iconeBtn, aMover === m.id && "bg-muted text-foreground")} aria-expanded={aMover === m.id} aria-label={`Mover «${m.n}» para outra divisão ou tarefa`} title="Mover para outra divisão ou tarefa" onClick={() => { setAMover(aMover === m.id ? null : m.id); setAQuem(null); }}><ArrowRightLeft className="h-4 w-4" /></button>}
