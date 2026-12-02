@@ -47,7 +47,10 @@ export interface Perfil { id: string; n: string; salario: number | null; horaBd?
 export interface Equip { id: string; n: string; compra: number; vida: number; residual: number; manutAno: number; usoAno: number; armazemId?: string | null; armazemNome?: string | null }
 export type CategoriaEstrutura = "Renda" | "Viaturas" | "Seguros" | "Pessoal não operacional" | "Licenças e software" | "Energia e água" | "Outro";
 export const CATEGORIAS_ESTRUTURA: CategoriaEstrutura[] = ["Renda", "Viaturas", "Seguros", "Pessoal não operacional", "Licenças e software", "Energia e água", "Outro"];
-export interface LinhaEstrutura { id: string; n: string; cat: CategoriaEstrutura; mensal: number; ativo: boolean }
+/** 02/12 (20270133500000): na app real os custos fixos vêm calculados dos módulos onde se registam (cat_estrutura_dos_modulos). */
+export type OrigemEstrutura = "ativos" | "frota" | "licencas" | "linhas" | "rh";
+/** `origem` só nas linhas calculadas dos módulos: essas não se gravam nem se retiram pelo Catálogo (gravarCatalogo.ts). */
+export interface LinhaEstrutura { id: string; n: string; cat: CategoriaEstrutura; mensal: number; ativo: boolean; origem?: OrigemEstrutura }
 
 export interface PassoMO { id: string; n: string; perfil: string; h: number }
 export interface UsoEquip { id: string; equip: string; h: number }
@@ -244,16 +247,25 @@ export function origemHora(h: HoraPerfil): string {
 }
 
 /* ------------------------------------------------------------------ os custos no Estado (22/10) */
+/** 02/12: numa organização real (`semExemplos`, posto ao ler o Catálogo da base) os custos de arranque vêm SEM as linhas de estrutura
+ *  de exemplo (3.400 €): sem custos fixos registados a estrutura é 0 €/h, nunca a de exemplo. O protótipo/demonstração fica igual. */
+const custosDeArranque = (S: { semExemplos?: boolean }): Custos => (S.semExemplos ? { ...custos0(), estrutura: [] } : custos0());
+/** 02/12: tira as linhas de estrutura de exemplo de um Estado de uma organização real, enquanto o Catálogo da base não chega (a leitura
+ *  põe as da base por cima). Só nos estados das páginas reais; o motor e a fórmula não mudam. */
+export function semEstruturaDeExemplo<T extends { custos?: Custos }>(S: T): T {
+  if (S.custos) S.custos.estrutura = [];
+  return S;
+}
 /** Os custos do Estado (os de arranque, se ainda não os tem). */
-export function custosDe(S: { custos?: Custos }): Custos {
-  if (!S.custos) S.custos = custos0();
+export function custosDe(S: { custos?: Custos; semExemplos?: boolean }): Custos {
+  if (!S.custos) S.custos = custosDeArranque(S);
   return S.custos;
 }
 /** Garante os custos no Estado: um estado de antes de 22/10 fica com os de arranque; os perfis e os equipamentos novos juntam-se.
  *  Devolve se mudou alguma coisa (para o voltar a partilhar). */
-export function garantirCustos(S: { custos?: Custos }): boolean {
+export function garantirCustos(S: { custos?: Custos; semExemplos?: boolean }): boolean {
   const C = S.custos;
-  if (!C || !C.par || !Array.isArray(C.perfis) || !Array.isArray(C.equip) || !Array.isArray(C.estrutura)) { S.custos = custos0(); return true; }
+  if (!C || !C.par || !Array.isArray(C.perfis) || !Array.isArray(C.equip) || !Array.isArray(C.estrutura)) { S.custos = custosDeArranque(S); return true; }
   const c0 = custos0();
   let mudou = false;
   for (const p of c0.perfis) if (!C.perfis.some((x) => x.id === p.id)) { C.perfis.push(p); mudou = true; }
@@ -263,7 +275,7 @@ export function garantirCustos(S: { custos?: Custos }): boolean {
   return mudou;
 }
 /** O €/h de estrutura do Estado (a taxa dos custos dele). */
-export const taxaEstruturaDe = (S: { custos?: Custos }) => taxaEstrutura(custosDe(S));
+export const taxaEstruturaDe = (S: { custos?: Custos; semExemplos?: boolean }) => taxaEstrutura(custosDe(S));
 
 /* ------------------------------------------------------------------ receitas */
 const linhasDe = (sid: SvcId): LinhaCat[] => {

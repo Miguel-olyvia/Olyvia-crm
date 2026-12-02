@@ -235,7 +235,7 @@ export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, sa
     meta: { gerado_em: diaLisboa(base.gerado_em), hora: horaLisboa(base.gerado_em), org: s.org?.nome ?? "", fonte: "Olyvia · leitura em direto (cg_ler_base)" },
     par: (({ tsu, meses, horas_ano, horas_mes, margem_alvo, seguros_ano, margem_minima, atualizado_em }: J) => ({ tsu, meses, horas_ano, horas_mes, margem_alvo, seguros_ano, margem_minima, atualizado_em }))(s.parametros),
     margem_linha: s.margem_linha,
-    est: { linhas: s.estrutura.linhas.map((l: J) => ({ nome: l.nome, categoria: l.categoria, mensal: l.mensal, ativo: l.ativo })), total: s.estrutura.total_mensal_ativo, taxa: s.estrutura.taxa_estrutura_eur_h },
+    est: { linhas: s.estrutura.linhas.map((l: J) => ({ nome: l.nome, categoria: l.categoria, mensal: l.mensal, ativo: l.ativo, origem: l.origem ?? null })), total: s.estrutura.total_mensal_ativo, taxa: s.estrutura.taxa_estrutura_eur_h },
     oficios: s.oficios.map((o: J) => ({ id: o.id, nome: o.nome, fonte: o.fonte, n: o.n, nomes: o.nomes, ch: o.custo_hora, ativo: o.ativo })),
     cargos: s.cargos.map((c: J) => ({ nome: c.nome, ch: c.custo_hora, tecnico: c.tecnico_obra })),
     pessoas: s.pessoas.map((p: J) => ({ id: p.id, nome: p.nome, cargo: p.cargo, oficios: A(p.oficios), tecnica: p.tecnica, ch: p.custo_hora, origem: p.custo_hora_origem, estado: p.estado })),

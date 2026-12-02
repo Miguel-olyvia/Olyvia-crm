@@ -3,6 +3,7 @@
 // (src/emylia/propostaDados.ts, planoObra.ts, propostaConteudo.ts): aqui só se juntam, a partir da vista, sem React e sem idioma.
 // Serve a vista web e, numa segunda fase, o PDF (as mesmas funções, outro componente de apresentação).
 import { acoes, seed, totaisIva, type Estado, type Negocio } from "@/emylia/motor";
+import { semEstruturaDeExemplo } from "@/emylia/v2/custosModelo";
 import { aplicarRececao, aplicarResposta, comEstadoReal, type RececaoCliente, type RespostaCliente, type VistaCliente } from "@/emylia/real/vistaCliente";
 import type { FaseProposta, Fornecido } from "@/emylia/propostaConteudo";
 import {
@@ -20,7 +21,7 @@ export interface EstadoDosDocs { proposta?: string | null; contrato?: string | n
 /** O Estado mínimo do motor para este negócio: só ele e os serviços que usa, com o que o cliente já fez por cima (o estado real dos
  *  documentos, a receção e as respostas por aplicar). É o que ClientPortalNegocio.tsx faz (estadoDoCliente) para o ecrã da V1. */
 export function estadoDaVista(v: VistaDoPortal, docs: EstadoDosDocs = {}): Estado {
-  const S = seed();
+  const S = semEstruturaDeExemplo(seed()); // 02/12: sem a estrutura de exemplo
   const d = comEstadoReal(v.d, docs.proposta, docs.contrato);
   aplicarRececao(d, v.rececao ?? null);
   S.deals = [d]; S.clientes = []; S.svc = v.svc as Estado["svc"]; S.deal = d.id; S.semExemplos = true;

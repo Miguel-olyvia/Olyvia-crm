@@ -10,6 +10,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { toast } from "@/hooks/use-toast";
 import type { FichaProdutoReal } from "@/emylia/fichaProdutoDados";
 import { seed, type Estado } from "@/emylia/motor";
+import { semEstruturaDeExemplo } from "@/emylia/v2/custosModelo";
 import { lerCustos, useCustos } from "@/emylia/v2/custosStore";
 import { lerCatalogo as lerCatalogoStore, useCatalogo } from "@/emylia/v2/catalogoStore";
 import { CatalogoV1 } from "@/emylia/CatalogoV1";
@@ -38,7 +39,7 @@ export default function CatalogoCustos({ rota }: { rota?: RotaCatalogo } = {}) {
   usePaginaInteira();
   const { activeCompany, isLoading } = useCompany();
   const org = activeCompany?.id ?? null;
-  const S = useMemo<Estado>(() => { const s = seed(); s.deals = []; return s; }, []);
+  const S = useMemo<Estado>(() => { const s = semEstruturaDeExemplo(seed()); s.deals = []; return s; }, []); // 02/12: sem a estrutura de exemplo
   const [, setTique] = useState(0);
   const [erroLer, setErroLer] = useState<string | null>(null);
   const [pronto, setPronto] = useState(false);

@@ -18,6 +18,7 @@ import { useMinhaPessoa } from "@/hooks/useMinhaPessoa";
 import { resolveCurrentBusinessUserId } from "@/lib/identity/resolveBusinessUserId";
 import { tecnicosComTrabalho } from "@/emylia/trabalhoObra";
 import { TECS, acertarDiaDasObras, acoes, definirPerdaReal, definirPessoaLigada, definirRelogioReal, herdarFaturacao, marcarAutor, PAPEIS, seed, type Aviso, type Estado, type Negocio, type Papel, type Vista } from "@/emylia/motor";
+import { semEstruturaDeExemplo } from "@/emylia/v2/custosModelo";
 import { anularPerdaReal, mensagemDaPerda, perderNegocioReal } from "@/emylia/real/perdaReal";
 import { NegociosSimples } from "@/emylia/NegociosSimples";
 import { NegocioSimples } from "@/emylia/NegocioSimples";
@@ -206,7 +207,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
   // 9/11: ?negocio=<número> abre esse negócio (a volta do Estúdio e o indicador da gravação, sem recarregar a app)
   const negocioPedido = useRef(Number(params.get("negocio")) || null);
   const S = useMemo<Estado>(() => {
-    const s = seed(); s.deals = []; s.clientes = []; s.deal = null;
+    const s = semEstruturaDeExemplo(seed()); s.deals = []; s.clientes = []; s.deal = null; // 02/12: sem a estrutura de exemplo
     s.view = vistaPedida === "operacoes" || vistaPedida === "hoje" ? vistaPedida : "negocios";
     return s;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- a vista do endereço só conta ao abrir

@@ -39,6 +39,24 @@ describe("montarDados (porte de _montar.cjs, comerciais/build.py e build.cjs)", 
     expect(s.estrutura.taxa_estrutura_eur_h).toBe(Math.round((1000 / 133.33) * 1e4) / 1e4);
   });
 
+  it("estrutura dos módulos (02/12): cada linha leva a origem para o separador Estrutura", () => {
+    const b = base();
+    b.sA.estrutura = [
+      { id: "ativos:instalacoes", nome: "Armazéns e instalações", categoria: "Renda", mensal: 800, ativo: true, origem: "ativos" },
+      { id: "frota:viaturas", nome: "Viaturas", categoria: "Viaturas", mensal: 400, ativo: true, origem: "frota" },
+    ];
+    const D = montarD(b, {}, null);
+    expect(D.est.linhas.map((l: { origem: string }) => l.origem)).toEqual(["ativos", "frota"]);
+    expect(D.est.total).toBe(1200);
+  });
+
+  it("sem custos fixos registados: total 0, taxa 0 e nenhuma linha (nada de valores de exemplo)", () => {
+    const b = base();
+    b.sA.estrutura = null; // a base devolve null quando a função não tem linhas
+    const D = montarD(b, {}, null);
+    expect(D.est).toEqual({ linhas: [], total: 0, taxa: 0 });
+  });
+
   it("cliente da equipa interna vem de cliente_colaborador (sem lista de nomes) e fica fora da carteira do comercial", () => {
     const D = montarD(base(), {}, null);
     expect(D.negocios.find((n: { numero: number }) => n.numero === 2).cliente_colaborador).toBe(true);
@@ -56,6 +74,15 @@ describe("maquete gerada para a app", () => {
   it("não traz nomes de pessoas fixos nem o nome de uma organização", () => {
     expect(fonteMaquete).not.toMatch(/Rafael Gromicho|Rúben Macho|da Mudelar/);
     expect(MARKUP).toContain('id="drawer"');
+  });
+
+  it("Estrutura (02/12): coluna Origem, estado vazio claro e nada de valores de exemplo fixos", () => {
+    expect(fonteMaquete).toContain("<th>Origem</th>");
+    expect(fonteMaquete).toContain("Sem custos fixos registados");
+    expect(fonteMaquete).toContain("registe rendas, bens e seguros em Ativos → Estrutura");
+    expect(fonteMaquete).not.toContain("Os custos fixos mensais da empresa (Catálogo)");
+    expect(fonteMaquete).not.toContain("a app ainda não regista os custos fixos reais");
+    expect(fonteMaquete).not.toMatch(/3[.\s]?400|5,06/);
   });
 
   it("a linhagem da app aponta para as RPCs, não para o retrato de 27/11", () => {
