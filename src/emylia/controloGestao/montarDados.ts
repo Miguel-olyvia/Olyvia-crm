@@ -227,7 +227,33 @@ export function aplicarSaude(lig: LinhagemCG, saude: SaudeCG | null | undefined)
 /** Por tabela: registos da organização e a última alteração (col_data = as colunas de data usadas). */
 export type FontesCG = Record<string, { n: number; ultima: string | null; col_data?: string | null }>;
 
-export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, saude?: SaudeCG | null, fontes?: FontesCG | null) {
+/* ------------------------------------------------------------------ equipamentos nas obras (cg_ler_equipamentos_obras, em direto) */
+/** Tarefa do plano vivo (ops_obra.estado_emylia.plano.tasks[i]) que usa algum equipamento; dia/dur em dias úteis desde o início do plano. */
+export interface TarefaEqCG { i: number; nome: string | null; fase: number | null; dia: number | null; dur: number | null }
+/**
+ * Por equipamento (cat_equipamentos), as obras cujo plano usa os serviços a que ele está ligado (cat_servico_equipamentos → services.chave).
+ * As obras vêm uma só vez (com as tarefas); cada equipamento só aponta para a obra e para as posições das tarefas.
+ */
+export interface EquipObrasCG {
+  versao?: number;
+  gerado_em?: string;
+  obras: { id: string; codigo: string; numero: number | null; estado: string; inicio: string | null; tarefas: TarefaEqCG[] | null }[];
+  equip: { id: string; obras: { id: string; t: number[] | null }[] | null }[];
+}
+
+/** Só leitura: o que o ecrã precisa. Null (função por instalar ou falhou) → as secções novas mostram «—». */
+export function montarEqObras(eq: EquipObrasCG | null | undefined) {
+  if (!eq || typeof eq !== "object" || !Array.isArray(eq.obras) || !Array.isArray(eq.equip)) return null;
+  return {
+    obras: eq.obras.map((o) => ({
+      id: o.id, codigo: o.codigo, numero: o.numero ?? null, estado: o.estado, inicio: o.inicio ?? null,
+      tarefas: A(o.tarefas).map((t) => ({ i: t.i, nome: t.nome ?? "", fase: t.fase ?? null, dia: t.dia ?? null, dur: t.dur ?? null })),
+    })),
+    equip: eq.equip.map((e) => ({ id: e.id, obras: A(e.obras).map((o) => ({ id: o.id, t: A(o.t) })) })),
+  };
+}
+
+export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, saude?: SaudeCG | null, fontes?: FontesCG | null, eqObras?: EquipObrasCG | null) {
   const s = montarSnapshot(base);
   const comerciais = montarComerciais(s, base.q3);
   const GP = new Map(A<J>(base.gantt).map((g) => [g.id, g]));
@@ -296,5 +322,8 @@ export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, sa
   if (lig) D.lig = aplicarSaude(lig, saude);
   // as Ligações mostram n/última de cada tabela fonte; sem a função (por instalar) fica «—» no ecrã
   if (fontes && typeof fontes === "object") D.fontes = fontes;
+  // equipamentos nas obras (só leitura); sem a função ou se falhar, as secções novas mostram «—»
+  const eqob = montarEqObras(eqObras);
+  if (eqob) D.eqob = eqob;
   return D;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aplicarSaude, montarD, montarSnapshot, type BaseCG, type LinhagemCG } from "./montarDados";
+import { aplicarSaude, montarD, montarEqObras, montarSnapshot, type BaseCG, type EquipObrasCG, type LinhagemCG } from "./montarDados";
 import { MARKUP } from "./maquete/maquete.js";
 import fonteMaquete from "./maquete/maquete.js?raw";
 import linhagem from "./linhagem.app.json";
@@ -67,6 +67,43 @@ describe("montarDados (porte de _montar.cjs, comerciais/build.py e build.cjs)", 
     const D = montarD(base(), {}, null);
     expect(D.meta).toMatchObject({ gerado_em: "2026-11-30", hora: "15h05", org: "Empresa X" });
     expect(D.extra).toBeUndefined();
+  });
+});
+
+describe("equipamentos nas obras (cg_ler_equipamentos_obras, 02/12)", () => {
+  const eq = (): EquipObrasCG => ({
+    versao: 1,
+    gerado_em: "2026-12-02T10:00:00Z",
+    obras: [{ id: "ob1", codigo: "OB-1", numero: 7, estado: "em_curso", inicio: "2026-11-27", tarefas: [{ i: 0, nome: "Demolição", fase: 1, dia: 0, dur: 2 }, { i: 3, nome: "Pintura", fase: 4, dia: 5, dur: null }] }],
+    equip: [{ id: "e1", obras: [{ id: "ob1", t: [0, 3] }] }, { id: "e2", obras: [] }, { id: "e3", obras: null }],
+  });
+
+  it("com a leitura: D.eqob leva as obras (com as tarefas do plano) e, por equipamento, as obras e tarefas; sem obra = lista vazia", () => {
+    const D = montarD(base(), {}, null, null, null, eq());
+    expect(D.eqob.obras).toEqual([{ id: "ob1", codigo: "OB-1", numero: 7, estado: "em_curso", inicio: "2026-11-27",
+      tarefas: [{ i: 0, nome: "Demolição", fase: 1, dia: 0, dur: 2 }, { i: 3, nome: "Pintura", fase: 4, dia: 5, dur: null }] }]);
+    expect(D.eqob.equip).toEqual([{ id: "e1", obras: [{ id: "ob1", t: [0, 3] }] }, { id: "e2", obras: [] }, { id: "e3", obras: [] }]);
+  });
+
+  it("sem a leitura (null, por instalar ou falhou) ou com forma inesperada: D.eqob não existe e o resto monta igual", () => {
+    const sem = montarD(base(), {}, null, null, null, null);
+    expect(sem.eqob).toBeUndefined();
+    expect(montarD(base(), {}, null).eqob).toBeUndefined();
+    expect(montarEqObras({ obras: null, equip: [] } as unknown as EquipObrasCG)).toBeNull();
+    const com = montarD(base(), {}, null, null, null, eq());
+    const { eqob: _x, ...resto } = com;
+    expect(resto).toEqual(sem);
+  });
+
+  it("a maquete mostra a coluna, as gavetas, «sem obra» e «—» sem a leitura", () => {
+    expect(fonteMaquete).toContain("<th>Equipamentos</th>");
+    expect(fonteMaquete).toContain("<th>Obras</th>");
+    expect(fonteMaquete).toContain("Equipamentos no plano");
+    expect(fonteMaquete).toContain("Obras onde está (plano)");
+    expect(fonteMaquete).toContain("sem obra");
+    expect(fonteMaquete).toMatch(/const X = eqob\(\); if \(!X\) return "—";/);
+    // as datas usam a mesma conta do Gantt (dias úteis desde plano.inicio)
+    expect(fonteMaquete).toContain("diasDaObra(deIso(o.inicio), fim + 1)");
   });
 });
 
