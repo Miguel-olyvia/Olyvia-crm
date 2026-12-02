@@ -2,7 +2,8 @@
 // obra): a lista que o técnico marca no Hoje dele, com o que já marcou. O gestor junta, muda o texto, muda a ordem e tira, só nesta obra
 // (a ficha do serviço no Catálogo não muda). As contas e as mudanças estão em microtarefas.ts; gravam pelo motor (A.microtarefas).
 import { useMemo, useState, type KeyboardEvent } from "react";
-import { ArrowDown, ArrowRightLeft, ArrowUp, Check, Clock, Hourglass, Library, Link2, ListChecks, Plus, Search, UserPlus, X } from "lucide-react";
+import { BotaoDuracao, BotaoEspera, textoDuracao } from "./EscolherDuracao";
+import { ArrowDown, ArrowRightLeft, ArrowUp, Check, Library, Link2, ListChecks, Plus, Search, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { TECS, nfmt, type Negocio } from "../motor";
@@ -37,26 +38,9 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
   const [nova, setNova] = useState("");
   const [aEditar, setAEditar] = useState<{ id: number; n: string } | null>(null);
   // 30/11 (Rúben: «alterar apenas nessa obra o valor base da duração dessa microtask»): as horas de uma microtarefa, só nesta obra
-  const [aHoras, setAHoras] = useState<{ id: number; v: string } | null>(null);
-  const gravarHoras = () => {
-    if (aHoras) { const h = Number(aHoras.v.replace(",", ".")); if (Number.isFinite(h) && h >= 0) mudar({ k: "horas", id: aHoras.id, h }); }
-    setAHoras(null);
-  };
-  const teclaHoras = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") { e.preventDefault(); gravarHoras(); }
-    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setAHoras(null); }
-  };
+  // 2/12 (Rúben: «mais fácil escolher minutos e horas»): numa barra que se arrasta (BotaoDuracao)
   const somaH = L.reduce((a, m) => a + (m.h ?? 0), 0);
-  // 2/12: os dias de espera de uma microtarefa, só nesta obra
-  const [aEspera, setAEspera] = useState<{ id: number; v: string } | null>(null);
-  const gravarEspera = () => {
-    if (aEspera) { const n = Number(aEspera.v.replace(",", ".")); if (Number.isFinite(n) && n >= 0) mudar({ k: "espera", id: aEspera.id, dias: Math.round(n) }); }
-    setAEspera(null);
-  };
-  const teclaEspera = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter") { e.preventDefault(); gravarEspera(); }
-    else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setAEspera(null); }
-  };
+  // 2/12: os dias de espera de uma microtarefa, só nesta obra (BotaoEspera)
   // 30/11 (Rúben: «em cada microtarefa o técnico que vai estar alocado; se levar 2 horas, com 2 técnicos leva só uma, e esse percentual
   // também deve ser ajustado»): quem pode fazê-las é o grupo do técnico da tarefa (o responsável e os técnicos dele, na equipa)
   useEquipasObra(); // a hierarquia das equipas mudou: volta a desenhar
@@ -163,35 +147,17 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
                       {(m.tecs?.length ?? 0) > 3 && <span className="pl-0.5 tabular-nums text-muted-foreground">+{m.tecs!.length - 3}</span>}
                     </button>
                   ) : (m.tecs?.length ?? 0) > 0 && <span className="shrink-0 text-xs text-muted-foreground" title={quemPorEquipas(m.tecs!, nomeT)}>{quemPorEquipas(m.tecs!, curto)}</span>)}
-                  {aHoras?.id === m.id ? (
-                    <span className="flex shrink-0 items-center gap-1 text-xs">
-                      <input autoFocus inputMode="decimal" value={aHoras.v} aria-label={`Horas de «${m.n}» nesta obra`} onChange={(e) => setAHoras({ id: m.id, v: e.target.value })}
-                        onBlur={gravarHoras} onKeyDown={teclaHoras} className="h-9 w-16 rounded-lg border border-primary/50 bg-background px-2 text-right text-sm tabular-nums" />h
-                    </span>
-                  ) : mexe && !editar && !on ? (
+                  {mexe && !editar && !on ? (
                     // 2/12 (Rúben: «falta ter botão para determinar a duração e também o tempo de espera, que para uns aparece e outros não»):
                     // a duração e a espera aparecem sempre, as duas, em todas as microtarefas
-                    <button type="button" onClick={() => setAHoras({ id: m.id, v: m.h != null ? String(m.h).replace(".", ",") : "" })} title="Duração: as horas de trabalho, só nesta obra"
-                      aria-label={`Duração de «${m.n}»: ${m.h != null ? nfmt(m.h) : "sem"} h. Mudar só nesta obra`}
-                      className={cn("inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-dashed px-1.5 text-xs tabular-nums hover:bg-muted", m.hBase != null ? "border-primary/50 font-medium text-primary" : "border-border text-muted-foreground")}>
-                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />{m.h != null ? `${nfmt(m.h)} h` : "duração"}{m.hBase != null && <span className="font-normal text-muted-foreground line-through">{nfmt(m.hBase)}</span>}
-                    </button>
-                  ) : m.h != null && !editar && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{nfmt(m.h)} h</span>}
-                  {!editar && (m.tecs?.length ?? 0) > 1 && (m.h ?? 0) > 0 && aHoras?.id !== m.id && (
-                    <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium tabular-nums text-primary" title={`${nfmt(m.h!)} h de trabalho a dividir por ${m.tecs!.length} pessoas`}>÷ {m.tecs!.length} = {nfmt(Math.round(duracaoDaMicro(m) * 100) / 100)} h</span>
+                    <BotaoDuracao h={m.h} hBase={m.hBase} nome={m.n} gravar={(h) => mudar({ k: "horas", id: m.id, h })} />
+                  ) : m.h != null && !editar && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{textoDuracao(m.h)}</span>}
+                  {!editar && (m.tecs?.length ?? 0) > 1 && (m.h ?? 0) > 0 && (
+                    <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-xs font-medium tabular-nums text-primary" title={`${textoDuracao(m.h!)} de trabalho a dividir por ${m.tecs!.length} pessoas`}>÷ {m.tecs!.length} = {textoDuracao(duracaoDaMicro(m))}</span>
                   )}
                   {/* 2/12 (Rúben: «permitir editar dias de espera»): tocar muda os dias de espera, só nesta obra; os dias da tarefa e as seguintes andam */}
-                  {(m.dias != null || (mexe && !on)) && !editar && (aEspera?.id === m.id ? (
-                    <span className="flex shrink-0 items-center gap-1 text-xs">
-                      <input autoFocus inputMode="numeric" value={aEspera.v} aria-label={`Dias de espera de «${m.n}» nesta obra`} onChange={(e) => setAEspera({ id: m.id, v: e.target.value })}
-                        onBlur={gravarEspera} onKeyDown={teclaEspera} className="h-9 w-14 rounded-lg border border-primary/50 bg-background px-2 text-right text-sm tabular-nums" />dias de espera
-                    </span>
-                  ) : mexe && !on ? (
-                    <button type="button" onClick={() => setAEspera({ id: m.id, v: String(m.dias ?? 0) })} title="Espera depois desta microtarefa (secagem, cura), em dias, só nesta obra (0 tira a espera)"
-                      aria-label={`${m.dias ? `${m.dias} ${m.dias === 1 ? "dia" : "dias"} de espera` : "Sem espera"} em «${m.n}». Mudar só nesta obra`}
-                      className={cn("inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg border border-dashed px-1.5 text-xs tabular-nums hover:bg-muted", m.dias ? "border-primary/50 text-primary" : "border-border text-muted-foreground")}>
-                      <Hourglass className="h-3.5 w-3.5" aria-hidden="true" />{m.dias ? `espera ${m.dias} ${m.dias === 1 ? "dia" : "dias"}` : "sem espera"}
-                    </button>
+                  {(m.dias != null || (mexe && !on)) && !editar && (mexe && !on ? (
+                    <BotaoEspera dias={m.dias} nome={m.n} gravar={(dias) => mudar({ k: "espera", id: m.id, dias })} />
                   ) : <span className="shrink-0 text-xs tabular-nums text-muted-foreground" title={m.dias ? "Espera (secagem): conta nos dias, não nas horas" : "A espera foi tirada nesta obra"}>{m.dias ? `${m.dias} ${m.dias === 1 ? "dia" : "dias"} de espera` : "sem espera"}</span>)}
                   {/* 2/12: com pessoas diferentes, as microtarefas correm ao mesmo tempo; esta pode esperar pela anterior (dependência) */}
                   {!editar && k > 0 && (paralelo || (m.apos?.length ?? 0) > 0) && (() => {

@@ -5,12 +5,13 @@
 // passar do fim estica a tarefa-mãe) e, a pedido, uma por microtarefa (a barra arrasta-se para o dia em que acontece). Duplo clique numa
 // barra repõe-na (volta a seguir as horas). Teclado: setas mexem um dia; Shift + setas mudam os dias.
 import { Fragment, useRef, useState, type KeyboardEvent, type PointerEvent as RPE, type ReactNode } from "react";
-import { ChevronDown, Clock, CornerDownRight, GripVertical, Home, Hourglass, ListChecks, Plus, UserRound, X } from "lucide-react";
+import { ChevronDown, CornerDownRight, GripVertical, Home, Hourglass, ListChecks, Plus, UserRound, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { nfmt, TECS, type AreaTarefa, type Plano } from "../motor";
 import { OpcoesTecnicos, opcaoDe, primeiroNome, quemPorEquipas, tecsDaOpcao } from "../equipa/OpcoesTecnicos";
 import { grupoDe } from "../equipa/equipasObra";
 import { AvatarTec } from "../AcompanhamentoObra";
+import { BotaoDuracao, BotaoEspera, textoDuracao } from "./EscolherDuracao";
 import { COR_FASE } from "../fasesObra";
 import { diasDasMicro, diasDeTrabalhoDaMicro, duracaoDaMicro, type MudancaMicro } from "../microtarefas";
 import { diasDasAreas, type MedidasDaArea } from "../casa/areasDaTarefa";
@@ -279,24 +280,15 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
           {ed?.id === m.id && ed.campo === "n" ? campoEd(`Nome de «${m.n}»`, "w-full", "text")
             : edita ? <button type="button" onClick={() => setEd({ id: m.id, campo: "n", v: m.n })} title="Mudar o nome" className="block max-w-full truncate text-left text-[12px] hover:underline">{m.n}</button>
             : <span className={cn("block truncate text-[12px]", feita && "text-muted-foreground line-through")}>{m.n}</span>}
-          {ed?.id === m.id && ed.campo === "h" ? campoEd(`Horas de «${m.n}» nesta obra`, "w-14", "decimal", "h")
-            : ed?.id === m.id && ed.campo === "e" ? campoEd(`Dias de espera de «${m.n}» nesta obra`, "w-12", "numeric", "dias de espera")
-            : edita ? (
+          {edita ? (
               <span className="flex min-w-0 items-center gap-1 text-[11px] tabular-nums text-muted-foreground">
                 <span className="shrink-0">dia {d0 + 1}</span>
-                <button type="button" onClick={() => setEd({ id: m.id, campo: "h", v: m.h != null ? String(m.h).replace(".", ",") : "" })} title="Duração: as horas de trabalho, só nesta obra"
-                  aria-label={`Duração de «${m.n}»: ${m.h != null ? nfmt(m.h) : "sem"} h. Mudar`}
-                  className={cn("inline-flex shrink-0 items-center gap-0.5 rounded px-0.5 hover:bg-muted hover:text-foreground", m.hBase != null && "font-medium text-primary")}>
-                  <Clock className="h-3 w-3" aria-hidden="true" />{m.h != null ? `${nfmt(Math.round(m.h * 100) / 100)} h` : "horas"}{m.tecs && m.tecs.length > 1 && h > 0 ? ` ÷ ${m.tecs.length}` : ""}
-                </button>
-                <button type="button" onClick={() => setEd({ id: m.id, campo: "e", v: String(m.dias ?? 0) })} title="Espera depois desta microtarefa (secagem, cura), em dias, só nesta obra"
-                  aria-label={`${m.dias ? `Espera de ${diasTxt(m.dias)}` : "Sem espera"} em «${m.n}». Mudar`}
-                  className={cn("inline-flex shrink-0 items-center gap-0.5 rounded px-0.5 hover:bg-muted hover:text-foreground", m.dias ? "text-primary" : "")}>
-                  <Hourglass className="h-3 w-3" aria-hidden="true" />{m.dias ? `espera ${diasTxt(m.dias)}` : "sem espera"}
-                </button>
+                <BotaoDuracao compacto h={m.h} hBase={m.hBase} nome={m.n} gravar={(x) => mudarMicro!(ti, { k: "horas", id: m.id, h: x })}
+                  extra={m.tecs && m.tecs.length > 1 && h > 0 ? ` ÷ ${m.tecs.length}` : ""} />
+                <BotaoEspera compacto dias={m.dias} nome={m.n} gravar={(x) => mudarMicro!(ti, { k: "espera", id: m.id, dias: x })} />
                 {quem && <span className="min-w-0 truncate" title={quem}>· {quem}</span>}
               </span>
-            ) : <span className="block truncate text-[11px] tabular-nums text-muted-foreground" title={quem || undefined}>dia {d0 + 1}{h > 0 ? ` · ${nfmt(Math.round(h * 100) / 100)} h` : ""}{m.dias ? ` · espera ${diasTxt(m.dias)}` : ""}{quem ? ` · ${quem}` : ""}{m.dia != null ? " · à mão" : ""}</span>}
+            ) : <span className="block truncate text-[11px] tabular-nums text-muted-foreground" title={quem || undefined}>dia {d0 + 1}{h > 0 ? ` · ${textoDuracao(h)}` : ""}{m.dias ? ` · espera ${diasTxt(m.dias)}` : ""}{quem ? ` · ${quem}` : ""}{m.dia != null ? " · à mão" : ""}</span>}
         </span>
         {mexeLista && !feita && (quemMicro || tirarMicro) && (
           <span className={cn("flex shrink-0 items-center", !m.tecs?.length && "opacity-0 focus-within:opacity-100 group-hover/sub:opacity-100 [@media(hover:none)]:opacity-100")}>

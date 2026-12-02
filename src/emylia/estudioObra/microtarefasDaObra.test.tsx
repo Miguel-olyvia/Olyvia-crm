@@ -99,11 +99,13 @@ describe("o painel", () => {
     p.tasks[ti].micro = [{ id: 0, n: "Partir", h: 4 }];
     const ctx = { S, A, run: (fn: () => void) => { fn(); r.rerender(<MicrotarefasTarefa ctx={ctx} d={d} ti={ti} mexe cor="#000" />); }, go: (fn: () => void) => () => fn(), q: "" } as unknown as Ctx;
     const r = render(<MicrotarefasTarefa ctx={ctx} d={d} ti={ti} mexe cor="#000" />);
-    fireEvent.click(screen.getByRole("button", { name: /Duração de «Partir»/ }));
-    const inp = screen.getByRole("textbox", { name: "Horas de «Partir» nesta obra" });
-    fireEvent.change(inp, { target: { value: "3" } });
-    fireEvent.keyDown(inp, { key: "Enter" });
-    expect(p.tasks[ti].micro![0]).toMatchObject({ h: 3, hBase: 4 });
+    // 2/12: escolhe-se numa barra, com atalhos e ± (3 h = tirar uma hora às 4 h pelos «−» de 30 em 30 min)
+    fireEvent.click(screen.getByRole("button", { name: /Duração de «Partir»: 4 h/ }));
+    fireEvent.click(screen.getByRole("button", { name: "2 h" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mais tempo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Feito" }));
+    expect(p.tasks[ti].micro![0]).toMatchObject({ h: 2.25, hBase: 4 });
+    expect(screen.getByRole("button", { name: /Duração de «Partir»: 2 h 15/ })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Juntar da lista de microtarefas/ }));
     fireEvent.change(screen.getByRole("textbox", { name: "Procurar na lista de microtarefas" }), { target: { value: "delimitacao" } });
     fireEvent.click(screen.getAllByRole("button", { name: /Delimitação da Zona de Intervenção/ })[0]);
