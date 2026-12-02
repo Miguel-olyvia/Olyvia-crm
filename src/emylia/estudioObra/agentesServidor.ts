@@ -6,6 +6,7 @@
 // o gestor), não grava e fica para a volta seguinte. Nada vai para clientes: os rascunhos do Agente do Cliente ficam à espera de quem envia.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { acertarDiaDasObras, acoes, definirRelogioReal, seed, TECS, type Estado, type Negocio } from "../motor";
+import { semEstruturaDeExemplo } from "../v2/custosModelo";
 import { carregarCatalogo } from "../real/carregarCatalogo";
 import { carregarCamposConfig } from "../real/camposConfig";
 import { aplicarCompromissos, carregarAgendaReal, carregarVisitasCrm } from "../real/agendaReal";
@@ -42,7 +43,7 @@ export const OBRAS_POR_VOLTA = 8;
 export async function correrAgentesServidor(sb: SupabaseClient, org: string, agora = new Date()): Promise<ResumoAgentes> {
   const erros: string[] = [];
   definirRelogioReal(true);
-  const S: Estado = seed();
+  const S: Estado = semEstruturaDeExemplo(seed()); // 02/12: sem a estrutura de exemplo
   S.deals = []; S.clientes = []; S.deal = null;
   S.role = "operacoes";
   // o Catálogo (os serviços e os técnicos do RH), como a página: sem ele não se mexe em nada

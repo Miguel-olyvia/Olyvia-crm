@@ -11,6 +11,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { usePaginaInteira } from "@/hooks/usePaginaInteira";
 import { Button } from "@/components/ui/button";
 import { seed, type Estado } from "@/emylia/motor";
+import { semEstruturaDeExemplo } from "@/emylia/v2/custosModelo";
 import type { Catalogo } from "@/emylia/v2/catalogoModelo";
 import { lerCatalogo as lerCatalogoStore, marcarCatalogoDesatualizado, porCatalogo } from "@/emylia/v2/catalogoStore";
 import { lerCustos } from "@/emylia/v2/custosStore";
@@ -191,7 +192,7 @@ function CriarProduto({ org, K, margens, real, vivo, servicos, voltar, outroTipo
   gravar: (g: Gravacao) => void; depoisDeGravar: (navegar: boolean) => Promise<void>; anunciar: (msg: string) => void;
 }) {
   const guardado = useRef(lerCatalogoStore());
-  const S = useMemo<Estado>(() => { const s = seed(); s.deals = []; s.svc = {}; s.cfg.min = margens.min; s.cfg.alvo = margens.alvo; return s; }, [margens.min, margens.alvo]);
+  const S = useMemo<Estado>(() => { const s = semEstruturaDeExemplo(seed()); s.deals = []; s.svc = {}; s.cfg.min = margens.min; s.cfg.alvo = margens.alvo; return s; }, [margens.min, margens.alvo]);
   useEffect(() => {
     const original = guardado.current;
     porCatalogo(K);

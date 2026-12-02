@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { marcarMensagem, mensagemDeChave, mensagemDeTexto, resolverMensagem, resolverMensagemMarcada, usePortalT, type MensagemDoPortal } from "@/portal-i18n";
 import { PortalCliente } from "@/emylia/PortalCliente";
 import { acoes, seed, type Estado, type PedidoClausula } from "@/emylia/motor";
+import { semEstruturaDeExemplo } from "@/emylia/v2/custosModelo";
 import type { Ctx } from "@/emylia/pecas";
 import { definirModoReal } from "@/emylia/acessosPortal";
 import { definirFotosObraDoPortal } from "@/emylia/real/obraFotosReal";
@@ -51,7 +52,7 @@ async function lerDocs(negocioId: string): Promise<DocsReais> {
 /** O Estado mínimo do motor para o ecrã do cliente: só este negócio e os serviços que ele usa (sem o exemplo), com o que o cliente
  *  já fez por cima (o estado real dos documentos, a receção e as respostas por aplicar). */
 export function estadoDoCliente(v: VistaCliente, rececao: RececaoCliente | null, respostas: readonly RespostaCliente[], docs: DocsReais | undefined): Estado {
-  const S = seed();
+  const S = semEstruturaDeExemplo(seed()); // 02/12: sem a estrutura de exemplo
   const d = comEstadoReal(v.d, docs?.propostaEstado, docs?.contratoEstado);
   aplicarRececao(d, rececao);
   S.deals = [d]; S.clientes = []; S.svc = v.svc as Estado["svc"]; S.deal = d.id; S.semExemplos = true;
