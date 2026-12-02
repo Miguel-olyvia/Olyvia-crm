@@ -34,9 +34,9 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
   }, [porDividir, ti]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!p || !t) return null;
   const L = t.areas ?? [];
-  // só nas tarefas da fase 1 ou nas que já têm áreas; e só numa casa com mais de uma área (com uma, é essa)
+  // só numa casa com mais de uma área (com uma, é essa). 2/12 (Rúben, 1050: «nestas tarefas não consigo escolher onde vai ser a área»):
+  // em todas as fases (antes, só na fase 1 ou nas que já tinham áreas)
   if (medidas.length < 2 && !L.length) return null;
-  if ((t.fase ?? 1) !== 1 && !L.length) return null;
   const tem = (n: string) => L.some((a) => a.nome === n);
   const gravar = (novas: AreaTarefa[]) => ctx.run(() => { ctx.A.areasDaTarefa(d.id, ti, novas); });
   const trocar = (n: string) => gravar(tem(n) ? L.filter((a) => a.nome !== n) : [...L, { nome: n }].sort((a, b) => medidas.findIndex((m) => m.nome === a.nome) - medidas.findIndex((m) => m.nome === b.nome)));
