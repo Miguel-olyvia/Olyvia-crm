@@ -56,7 +56,7 @@ function montar(o: Opcoes = {}) {
       registo.corpos.push(corpo);
       return Promise.resolve(respostas.shift() ?? { status: 500 });
     },
-    modelos: { principal: "gemini-3.8-flash", reserva: "gemini-3.5-flash", rapido: "gemini-3.5-flash-lite" },
+    modelos: { principal: "gemini-3.8-flash", reserva: "gemini-3.5-flash", rapido: "gemini-3.5-flash-lite", analise: "gemini-4-carbon" },
     cors: { "Access-Control-Allow-Origin": "https://www.olyvia-ai.com" },
     registar: (m) => registo.metricas.push(m),
   };
@@ -189,6 +189,24 @@ Deno.test("sem créditos → 402; limite → 429; tier quick usa o modelo rápid
   const q = montar();
   await tratarPedido(pedido({ ...BASE, tier: "quick" }), q.deps);
   assertEquals(q.registo.modelos, ["gemini-3.5-flash-lite"]);
+});
+
+Deno.test("tier analise: modelo de análise com 16384 tokens; se recusar (4xx) vai ao principal, não à reserva", async () => {
+  const a = montar();
+  const ra = await tratarPedido(pedido({ ...BASE, tier: "analise" }), a.deps);
+  assertEquals(ra.status, 200);
+  assertEquals(a.registo.modelos, ["gemini-4-carbon"]);
+  assertEquals((a.registo.corpos[0].generationConfig as { maxOutputTokens: number }).maxOutputTokens, 16384);
+
+  const ok = { status: 200, json: { candidates: [{ content: { parts: [{ text: "Principal" }] } }] } };
+  const b = montar({ respostas: [{ status: 404 }, ok] });
+  const rb = await tratarPedido(pedido({ ...BASE, tier: "analise" }), b.deps);
+  assertEquals(rb.status, 200);
+  assertEquals(b.registo.modelos, ["gemini-4-carbon", "gemini-3.8-flash"]);
+
+  const c = montar();
+  await tratarPedido(pedido(BASE), c.deps);
+  assertEquals((c.registo.corpos[0].generationConfig as { maxOutputTokens: number }).maxOutputTokens, 8192);
 });
 
 Deno.test("dados pessoais saem limpos para o modelo", async () => {

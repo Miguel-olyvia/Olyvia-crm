@@ -2,6 +2,7 @@
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
   ASSINATURA_RESERVA,
+  LIMITES,
   assinaturaDoId,
   corpoGemini,
   esquemaParaGemini,
@@ -24,7 +25,7 @@ Deno.test("validarPedido: pedido mínimo válido", () => {
 
 Deno.test("validarPedido: recusa org inválida, mensagens a mais, última do assistente e resultado órfão", () => {
   assert(!validarPedido({ org: "x", messages: [{ role: "user", content: "a" }], tools: [] }).ok);
-  const muitas = Array.from({ length: 41 }, () => ({ role: "user", content: "a" }));
+  const muitas = Array.from({ length: LIMITES.mensagens + 1 }, () => ({ role: "user", content: "a" }));
   assert(!validarPedido({ org: ORG, messages: muitas, tools: [] }).ok);
   assert(!validarPedido({ org: ORG, messages: [{ role: "user", content: "a" }, { role: "assistant", content: "b" }], tools: [] }).ok);
   assert(!validarPedido({
@@ -49,12 +50,12 @@ Deno.test("limpeza: email, IBAN, NIF (com controlo), telefone; números JSON int
   assertEquals(limparValor({ total: 912345678, nota: "ok" }), { total: 912345678, nota: "ok" });
 });
 
-Deno.test("resultadoParaGemini: objeto passa, lista embrulhada, corte a 12000", () => {
+Deno.test("resultadoParaGemini: objeto passa, lista embrulhada, corte em LIMITES.resultado", () => {
   assertEquals(resultadoParaGemini({ a: 1 }), { a: 1 });
   assertEquals(resultadoParaGemini([1, 2]), { resultado: [1, 2] });
-  const grande = resultadoParaGemini({ x: "a".repeat(20000) });
+  const grande = resultadoParaGemini({ x: "a".repeat(LIMITES.resultado + 8000) });
   assertEquals(grande.cortado, true);
-  assertEquals((grande.resultado as string).length, 12000);
+  assertEquals((grande.resultado as string).length, LIMITES.resultado);
 });
 
 Deno.test("assinatura viaja no id", () => {

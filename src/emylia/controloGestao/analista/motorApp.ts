@@ -19,7 +19,7 @@ export type MensagemIA =
   | { role: "tool"; id: string; name: string; result: unknown };
 export type PedidoIA = {
   org: string;
-  tier?: "quick" | "default";
+  tier?: "quick" | "default" | "analise";
   sistema?: string;
   messages: MensagemIA[];
   tools: { name: string; description: string; parameters: unknown }[];
@@ -28,10 +28,12 @@ export type RespostaIA = { tipo: "texto"; text: string; truncated?: boolean } | 
 
 export const FUNCAO_IA = "controlo-gestao-ai";
 export const MAX_VOLTAS = 8;
-export const MAX_MENSAGENS = 40;
+/** perguntas de análise, apresentações e explicação do módulo: a maquete pede mais voltas (até este teto) */
+export const MAX_VOLTAS_ANALISE = 16;
+export const MAX_MENSAGENS = 60;
 export const MAX_FERRAMENTAS = 20;
 export const MAX_CONTEUDO = 4000;
-export const MAX_RESULTADO = 12000;
+export const MAX_RESULTADO = 30000;
 
 /* ------------------------------------------------------------------ o que a maquete passa e espera */
 type FerramentaMaquete = {
@@ -44,6 +46,7 @@ type OpcoesSample = {
   tools?: FerramentaMaquete[];
   signal?: AbortSignal;
   modelTier?: string;
+  voltas?: number;
   onText?: (e: { text: string }) => void;
 };
 type MensagemMaquete = { role: string; content: unknown };
@@ -109,7 +112,7 @@ async function lerErroInvoke(error: unknown, texto?: string): Promise<ErroAnalis
 const str = (v: unknown) => (typeof v === "string" ? v : v == null ? "" : JSON.stringify(v));
 const cortar = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
 
-/** O `result` de uma ferramenta vai no máximo com 12000 caracteres (corta-se aqui, antes de enviar). */
+/** O `result` de uma ferramenta vai no máximo com MAX_RESULTADO caracteres (corta-se aqui, antes de enviar). */
 export function cortarResultado(r: unknown): unknown {
   let s: string;
   try {
@@ -123,7 +126,7 @@ export function cortarResultado(r: unknown): unknown {
 }
 
 /**
- * Cabe nas 40 mensagens? Sai primeiro o histórico mais antigo (nunca a pergunta atual nem as voltas de ferramentas desta pergunta).
+ * Cabe nas MAX_MENSAGENS mensagens? Sai primeiro o histórico mais antigo (nunca a pergunta atual nem as voltas de ferramentas desta pergunta).
  * `nFixas` = mensagens de histórico + pergunta atual (a última delas). Devolve null se nem assim couber.
  */
 function caber(msgs: MensagemIA[], nFixas: number): MensagemIA[] | null {
@@ -247,21 +250,22 @@ function criarSample(org: string, invocar: Invocar) {
     const nFixas = msgs.length;
     const ferramentas = (o.tools ?? []).slice(0, MAX_FERRAMENTAS);
     const tools = ferramentas.map((t) => ({ name: t.name, description: str(t.description), parameters: t.inputSchema ?? { type: "object", properties: {} } }));
-    const tier: "quick" | "default" = o.modelTier === "quick" ? "quick" : "default";
+    const tier: "quick" | "default" | "analise" = o.modelTier === "quick" ? "quick" : o.modelTier === "analise" ? "analise" : "default";
+    const voltas = Math.min(MAX_VOLTAS_ANALISE, Math.max(1, Math.floor(Number(o.voltas) || MAX_VOLTAS)));
     const textos: string[] = [];
     const fim = (text: string, truncated: boolean) => {
       onText?.({ text });
       return { text, truncated };
     };
 
-    for (let volta = 1; volta <= MAX_VOLTAS; volta++) {
+    for (let volta = 1; volta <= voltas; volta++) {
       if (signal?.aborted) throw cancelado(textos.join("\n\n"));
       const messages = caber(msgs, nFixas);
-      if (!messages) break; // a cadeia de ferramentas já não cabe nas 40 mensagens
+      if (!messages) break; // a cadeia de ferramentas já não cabe nas MAX_MENSAGENS mensagens
       const r = await pedir({ org, tier, ...(sistema ? { sistema } : {}), messages, tools }, signal, textos.join("\n\n"));
       if (r.tipo === "texto") return fim(r.text, !!r.truncated);
       if (r.text) textos.push(r.text);
-      if (volta === MAX_VOLTAS) break; // não se corre o que já não vai ser lido
+      if (volta === voltas) break; // não se corre o que já não vai ser lido
       // as calls voltam tal e qual vieram (id com a assinatura do Gemini incluído)
       msgs.push({ role: "assistant", ...(r.text ? { content: cortar(r.text, MAX_CONTEUDO) } : {}), calls: r.calls });
       for (const c of r.calls) {
