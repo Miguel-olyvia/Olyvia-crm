@@ -18,7 +18,7 @@ import { exportarExcelPlano, exportarPdfPlano } from "./exportarPlano";
 import { FitaAgentes, useRastoAgente } from "./FitaAgentes";
 import { degrauDe, modoDa, propostasDosAgentes, type Proposta } from "./agentes";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, Hourglass, ArrowLeft, Box, FileDown, FileText, ArrowUpRight, CalendarCheck, CalendarRange, Camera, Check, CheckCircle2, ChevronDown, CornerDownRight, CircleHelp, ChevronLeft, ChevronRight, Clock, Euro, FastForward, Flag, Gauge, GripVertical, HardHat, Lightbulb, Link2, ListChecks, Lock, MessageSquare, Minus, Package, Pause, Plus, Redo2, ReceiptText, Rocket, Smartphone, RotateCcw, Route, Shuffle, Sparkles, TrendingUp, Users, X, Zap } from "lucide-react";
+import { AlertTriangle, Hourglass, Layers, ArrowLeft, Box, FileDown, FileText, ArrowUpRight, CalendarCheck, CalendarRange, Camera, Check, CheckCircle2, ChevronDown, CornerDownRight, CircleHelp, ChevronLeft, ChevronRight, Clock, Euro, FastForward, Flag, Gauge, GripVertical, HardHat, Lightbulb, Link2, ListChecks, Lock, MessageSquare, Minus, Package, Pause, Plus, Redo2, ReceiptText, Rocket, Smartphone, RotateCcw, Route, Shuffle, Sparkles, TrendingUp, Users, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { comRelogioReal, eur, nfmt, type AreaTarefa, type AvisoTec, type Negocio, type Plano, type Tarefa } from "../motor";
@@ -41,7 +41,7 @@ import { useInventario } from "../inventario/loja";
 import { resumoEcNegocio } from "../inventario/ponteNegocios";
 import { ImprevistosNaObra } from "../ImprevistosObra";
 import { AvatarTec, Miniaturas, nomeTec } from "../AcompanhamentoObra";
-import { CabecaGrupo, gruposDaFase, gruposFechadosDeInicio, nomeNoGrupo } from "./GruposGantt";
+import { divisaoDoServico, gruposParaJuntar } from "../juntarServicos";
 import { EstadoFotos, useFotosAJuntar } from "../fotosDaObra";
 import { AntesDepoisPlano } from "./AntesDepoisPlano";
 import { AprendizagemOlyvia } from "./AprendizagemOlyvia";
@@ -621,6 +621,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
                 critico={viva.critico} passar={planeia && !acabou ? (ti, tec) => mudar(ti, () => A.trocarTec(d.id, ti, tec)) : undefined}
                 ligar={planeia && !acabou ? (para, de) => pedirLigacao(para, de, true) : undefined}
                 novaTarefa={podeCriar ? (fase) => setPainel({ k: "nova", ...(fase ? { inicial: { fase } } : {}) }) : undefined}
+                juntar={planeia && !acabou ? () => run(() => { A.juntarServicosPlano(d.id); }) : undefined}
                 ordenar={planeia && !acabou ? (ti, para) => mudar(ti, () => A.ordemTarefaPlano(d.id, ti, para)) : undefined}
                 exportar={{ pdf: () => exportarPdfPlano(d, S, inv), excel: () => exportarExcelPlano(d, S, inv) }} />
               {planeia && !acabou && <DiasDoTecnico p={p} pedir={pedirRestricao} />}
@@ -854,7 +855,8 @@ function Exportar({ exportar }: { exportar: { pdf: () => Promise<unknown>; excel
 }
 
 type Arrasto = { ti: number; tipo: "mover" | "durar"; dx: number; dy: number };
-function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista, setVista, podeMexer, mover: moverTarefa, nova, obras, deFerias, abrirOutra, critico, passar, ligar, novaTarefa, ordenar, exportar, extraBarra, espera, detalhe }: {
+function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista, setVista, podeMexer, mover: moverTarefa, nova, obras, deFerias, abrirOutra, critico, passar, ligar, novaTarefa, ordenar, exportar, extraBarra, espera, detalhe, juntar }: {
+  /** 2/12: junta os serviços do mesmo ofício com divisões numa tarefa (juntarServicos.ts) */ juntar?: () => void;
   /** 2/12 (Rúben: «abres o drop down e tens as divisões, cada uma com a sua duração e ajustável no Gantt»; «e as microtarefas»): abrir uma
    *  tarefa no Gantt mostra as linhas das divisões e das microtarefas (SubLinhasGantt.tsx) */
   detalhe?: { medidas: readonly MedidasDaArea[]; pode: boolean; areas: (ti: number, L: AreaTarefa[]) => void; diaMicro: (ti: number, id: number, dia: number | null) => void;
@@ -882,9 +884,7 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
   const [abertas, setAbertas] = useState<ReadonlySet<number>>(new Set());
   const [comMicro, setComMicro] = useState<ReadonlySet<number>>(new Set());
   const trocarEm = (S: ReadonlySet<number>, ti: number) => { const n = new Set(S); if (n.has(ti)) n.delete(ti); else n.add(ti); return n; };
-  // 2/12 (Rúben: «reduzir ao máximo estas rows de serviços e ter em dropdowns»): os serviços seguidos do mesmo ofício numa fase ficam
-  // numa linha só (Eletricidade, Canalização…), fechada; abre-se para ver e mexer em cada um. As tarefas continuam as mesmas.
-  const [gruposAbertos, setGruposAbertos] = useState<ReadonlySet<string>>(new Set());
+
   // 25/11 (agentes): de onde as tarefas saíram na última mudança de um agente (o rasto fica uns segundos)
   const rastoAgente = useRastoAgente();
   // 25/11: arrastar uma linha da lista (pelo pegador, com o rato ou o dedo) ou mexê-la com as setas do teclado
@@ -1264,6 +1264,12 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
           {novaTarefa && !R && (
             <Button type="button" variant="outline" className="min-h-9 rounded-full" onClick={() => novaTarefa()}><Plus className="mr-1 h-4 w-4" aria-hidden="true" />Nova tarefa</Button>
           )}
+          {/* 2/12 (Rúben: «reduzir ao máximo estas rows de serviços»; «como na demolição»): os serviços por divisão numa tarefa só */}
+          {juntar && !R && vista === "gantt" && (() => { const n = gruposParaJuntar(p).length; return n > 0 ? (
+            <Button type="button" variant="outline" className="min-h-9 rounded-full" onClick={juntar} title="Os serviços do mesmo ofício com divisões ficam numa tarefa com as divisões; os sem divisão vão como microtarefas">
+              <Layers className="mr-1 h-4 w-4" aria-hidden="true" />Juntar por divisões ({n})
+            </Button>
+          ) : null; })()}
           {vista === "gantt" && (
             <div role="group" aria-label="Zoom" className="inline-flex rounded-full border border-input p-0.5 text-sm">
               {([["dia", "Dia"], ["semana", "Semana"]] as const).map(([k, l]) => (
@@ -1359,17 +1365,12 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
                 // levam uma risca à esquerda, a marcar o grupo
                 const of = oficioDaTarefa(t), igual = (j: number) => j >= 0 && j < f.tis.length && !!of && oficioDaTarefa(p.tasks[f.tis[j]]) === of;
                 const noGrupo = igual(k - 1) || igual(k + 1);
-                const aberto = (key: string) => !gruposFechadosDeInicio() !== gruposAbertos.has(key);
-                const G = gruposDaFase(p, f.tis), g = G.find((x) => k >= x.s && k <= x.e), ordenaAqui = podeOrdenar && G.every((x) => aberto(x.key));
-                // a tarefa aberta no painel (ou pré-visualizada) fica sempre à vista
-                const fechado = !!g && !aberto(g.key) && !R && !(sel != null && f.tis.slice(g.s, g.e + 1).includes(sel));
-                const cabeca = g && k === g.s ? (
-                  <CabecaGrupo p={p} tis={f.tis.slice(g.s, g.e + 1)} fase={f.n} aberto={!fechado} col={COL} nDias={dias.length} rotulo={rotulo} largura={largura} fundo={fundo}
-                    trocar={() => setGruposAbertos((S) => { const n = new Set(S); if (n.has(g.key)) n.delete(g.key); else n.add(g.key); return n; })} />
-                ) : null;
-                if (fechado) return k === g!.s ? <Fragment key={ti}>{cabeca}</Fragment> : null;
+                const ordenaAqui = podeOrdenar;
+                // 2/12 (Rúben: «uma tag à frente do nome a dizer as áreas de intervenção»): as divisões da tarefa, ou a do nome do serviço
+                const divNome = t.areas?.length ? null : divisaoDoServico(t), tags = t.areas?.length ? t.areas.map((a) => a.nome) : divNome ? [divNome] : [];
+                const nomeV = t.nomeObra ? t.nomeObra : divNome ? nomeCurtoTarefa(t.nome) : nomeNoPlano(p, t);
                 return (
-                  <Fragment key={ti}>{cabeca}
+                  <Fragment key={ti}>
                   <div className={cn("group flex border-b border-border bg-card last:border-b-0", sel === ti && "bg-primary/[0.04]", aLigar?.alvo === ti && "bg-primary/[0.08]", aqui && "relative z-30 shadow-lg ring-2 ring-primary/40", ord && !aqui && "transition-transform duration-150")}
                     style={dy ? { transform: `translateY(${dy}px)` } : undefined} onPointerEnter={() => setHov(ti)} onPointerLeave={() => setHov((h) => (h === ti ? null : h))}>
                     <div className={cn("sticky left-0 z-10 flex shrink-0 items-stretch bg-card", rotulo)} style={largura} title={noGrupo ? `Grupo: ${t.sk}` : undefined}>
@@ -1383,9 +1384,10 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
                           <GripVertical className="h-4 w-4" aria-hidden="true" />
                         </button>
                       )}
-                      <button type="button" onClick={() => abrir(ti)} className={cn("flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-3 text-left hover:bg-muted/60 sm:pr-4", ordenaAqui ? "pl-1" : "pl-3 sm:pl-4", g && "pl-6 sm:pl-8")}>
+                      <button type="button" onClick={() => abrir(ti)} className={cn("flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-3 text-left hover:bg-muted/60 sm:pr-4", ordenaAqui ? "pl-1" : "pl-3 sm:pl-4")}>
                         <span className="hidden sm:block"><AvatarTec id={t.tec} tam="h-7 w-7" /></span>
-                        <span className="min-w-0" title={t.nome}><span className="block truncate text-sm font-medium">{g ? nomeNoGrupo(p, t) : nomeNoPlano(p, t)}</span>{(v !== "por começar" || atraso > 0) && <span className={cn("block truncate text-xs", v === "atrasada" || v === "corrigir" ? "font-medium text-destructive" : "text-muted-foreground")}>{rotuloVivo(t, p)}{atraso ? ` · +${atraso}` : ""}</span>}</span>
+                        <span className="min-w-0" title={[t.nome, ...(t.juntadas ?? [])].join("\n")}><span className="flex min-w-0 items-center gap-1.5"><span className="truncate text-sm font-medium">{nomeV}</span>
+                          {tags.length > 0 && <span className="flex min-w-0 shrink items-center gap-1 overflow-hidden" aria-label={`Áreas de intervenção: ${tags.join(", ")}`}>{tags.slice(0, 3).map((a) => <span key={a} className="shrink-0 whitespace-nowrap rounded-full bg-primary/10 px-1.5 py-px text-[11px] font-medium text-primary">{a}</span>)}{tags.length > 3 && <span className="shrink-0 text-[11px] font-medium text-muted-foreground">+{tags.length - 3}</span>}</span>}</span>{(v !== "por começar" || atraso > 0) && <span className={cn("block truncate text-xs", v === "atrasada" || v === "corrigir" ? "font-medium text-destructive" : "text-muted-foreground")}>{rotuloVivo(t, p)}{atraso ? ` · +${atraso}` : ""}</span>}</span>
                       </button>
                       {detalhe && !R && (() => {
                         const nA = t.areas?.length ?? 0, nM = t.micro?.length ?? 0;

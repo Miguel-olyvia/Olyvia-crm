@@ -493,8 +493,10 @@ export function dividirPelasAreas(base: readonly Micro[], atual: readonly Micro[
       // as horas postas à mão numa divisão ficam; as da tarefa inteira (antes de repartir) repartem-se como as outras
       ...(v.dias != null ? { dias: v.dias } : {}), ...(v.area === a.nome && v.hBase != null && v.h != null && v.hBase !== b.hBase ? { h: v.h, hBase: v.hBase } : {}) });
   }
-  const ids = new Set(out.map((m) => m.id));
+  const ids = new Set(out.map((m) => m.id)), daBase = new Set(base.map((b) => b.id % ID_AREA));
   for (const m of atual) if (m.area && areas.some((a) => a.nome === m.area) && !ids.has(m.id)) out.push(m);
+  // 2/12: as que não são de nenhuma divisão (os serviços sem divisão de uma tarefa junta) ficam como estão
+  for (const m of atual) if (!m.area && !daBase.has(m.id % ID_AREA) && !ids.has(m.id)) out.push(m);
   return out;
 }
 /** 2/12: se a lista da tarefa tem de se repartir pelas divisões: ainda não se repartiu, ou repartiu-se com as horas da tarefa inteira

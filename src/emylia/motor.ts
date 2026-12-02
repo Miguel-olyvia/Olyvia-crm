@@ -43,6 +43,7 @@ import { registoDoPlano, resumoDiferencas, retratoTarefas, type RegistoPlano, ty
 import { medidasDasAreas, horasNasAreas, diasDasAreas } from "./casa/areasDaTarefa";
 import { diasDasMicro, dividirPelasAreas, juntarAsAreas, porRepartir } from "./microtarefas";
 import { separarPreparacao } from "./preparacaoDemolicao";
+import { gruposParaJuntar, juntarServicos } from "./juntarServicos";
 import { ajustePorFazer, horasDaEmpresa, horasDasMicro, listaComEspera, listaMicro, mexeNasHoras, pesoDaLista, microtarefasDe, mudarMicro, nomesFeitos, porFixar, ritmoDaTarefa, tarefaPelasMicro, type Micro, type MudancaMicro } from "./microtarefas";
 import { ajusteReal, anularAjustesDaTarefa, ecDaAdenda, encomendarAjustes, porEncomendarDe, receberDeTeste } from "./encomendasAjuste";
 import { anularEcNoInventario, emitirNoInventario, idEcNegocio, pedidoDoNegocio, refNegocio, resumoEcNegocio, textoResumoEc } from "./inventario/ponteNegocios";
@@ -401,7 +402,9 @@ export interface Tarefa { nome: string; svcs: SvcId[]; dia: number; dur: number;
   /** 10/11: o início e a duração reais no plano do orçamento, em frações de dia (dia e dur arredondam aos dias inteiros): duas tarefas de
    *  meio dia seguidas do mesmo técnico não se sobrepõem (preparacaoObra.ts: extensaoTarefa) */ ini?: number; dias?: number;
   /** 26/11 (etapa 5, aprendizagem): o motor gerou esta duração com uma lição de outras obras: os dias das horas (`base`), a razão e
-   *  quantas obras a ensinaram (aprendizagemMotor.ts) */ aprendido?: { base: number; razao: number; obras: number } }
+   *  quantas obras a ensinaram (aprendizagemMotor.ts) */ aprendido?: { base: number; razao: number; obras: number };
+  /** 2/12: o que a forma do plano trouxe das obras anteriores (aprendizagemPlano.ts): «Junta «…» (2 obras)» */ licoes?: string[];
+  /** 2/12: os serviços que se juntaram nesta tarefa, com as divisões (juntarServicos.ts) */ juntadas?: string[] }
 /** 21/10: um material de uma tarefa (da receita do serviço, ou juntado à mão). */
 export interface MatTarefa { n: string; q: number; un: string; preco?: number; forn?: string;
   /** 30/10: o produto do Catálogo (products.id), na Olyvia: é por ele que a base encomenda ao fornecedor (obra_encomendar_materiais) */ produto?: string }
@@ -4748,6 +4751,30 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (!moverNaOrdem(p, ti, para)) return false;
       log(d, `Plano: ${t.nome} passou para o ${(t.ordem ?? 0) + 1}.º lugar da fase ${t.fase ?? 1}`);
       return true;
+    },
+    /** 2/12 (Rúben, 1050: «as demolições só acontecem quando existe o serviço de preparação»): junta a «Preparação da obra» logo antes
+     *  da demolição `ti`, com as microtarefas de preparação dela (preparacaoDemolicao.ts). Devolve o índice da preparação. */
+    juntarServicosPlano(id: number): number {
+      if (!exigePerm("obra.planear")) return 0;
+      const d = deal(id), p = d.obra.plano;
+      if (!p || p.estado === "concluída") return 0;
+      guardarBase(p);
+      const nomes: string[] = [];
+      for (let k = 0; k < 40; k++) {
+        const g = gruposParaJuntar(p)[0];
+        if (!g) break;
+        const ti = juntarServicos(p, g, S, tirarTarefa);
+        if (ti == null) break;
+        const t = p.tasks[ti];
+        nomes.push(`${t.nomeObra} (${(t.juntadas ?? []).length} serviços, ${(t.areas ?? []).map((a) => a.nome).join(", ")})`);
+        if (t.tec) avisarTecnico(p, ti, `${t.nomeObra}: os serviços juntaram-se numa tarefa com as divisões`, agora());
+      }
+      if (!nomes.length) return 0;
+      const r = replanear(p, ocupacaoDosTecnicos(S, d.id), { adiantar: false });
+      for (const x of r.mudancas) { const tt = p.tasks[x.ti]; tt.dia = x.para.dia; tt.dur = x.para.dur; }
+      log(d, `Plano: serviços juntados por divisões · ${nomes.join("; ")}`);
+      avisar({ msg: nomes.length === 1 ? "Serviços juntados numa tarefa" : `${nomes.length} tarefas com divisões`, sub: nomes.join(" · "), kind: "ok" });
+      return nomes.length;
     },
     /** 2/12 (Rúben, 1050: «as demolições só acontecem quando existe o serviço de preparação»): junta a «Preparação da obra» logo antes
      *  da demolição `ti`, com as microtarefas de preparação dela (preparacaoDemolicao.ts). Devolve o índice da preparação. */

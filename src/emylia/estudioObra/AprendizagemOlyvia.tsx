@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { Brain, ChevronDown } from "lucide-react";
 import type { Estado, Negocio } from "../motor";
 import { MIN_OBRAS, aprender, tendenciaDoErro, type Licao } from "../aprendizagemMotor";
+import { aprenderPlanos } from "../aprendizagemPlano";
 
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 const vezes = (n: number) => `${n.toLocaleString("pt-PT", { maximumFractionDigits: 2 })}×`;
@@ -17,10 +18,13 @@ function estadoLicao(l: Licao): string {
   return "o motor já acerta";
 }
 
-export function AprendizagemOlyvia({ S, d }: { S: Pick<Estado, "deals">; d: Negocio }) {
+export function AprendizagemOlyvia({ S, d }: { S: Estado; d: Negocio }) {
   // as obras todas da empresa (menos esta): é o que o motor usa quando gera um plano novo
   const A = useMemo(() => { try { return aprender(S.deals ?? [], d.id); } catch { return null; } }, [S.deals, d.id, S.deals?.length]);
+  // 2/12 (Rúben: «tudo o que se altera no plano tem de ser aprendido»): a forma do plano (microtarefas, preparação, serviços juntos)
+  const LP = useMemo(() => { try { return aprenderPlanos(S.deals ?? [], S, d.id); } catch { return []; } }, [S, S.deals, d.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!A) return null;
+  const comLicoes = (d.obra.plano?.tasks ?? []).filter((t) => t.licoes?.length);
   const L = [...A.licoes.values()].sort((a, b) => Number(b.aplica) - Number(a.aplica) || b.obras - a.obras || Math.abs(b.razao - 1) - Math.abs(a.razao - 1));
   const valem = L.filter((x) => x.aplica).length;
   const neste = (d.obra.plano?.tasks ?? []).filter((t) => t.aprendido);
@@ -45,6 +49,27 @@ export function AprendizagemOlyvia({ S, d }: { S: Pick<Estado, "deals">; d: Nego
           <ul className="space-y-1 text-[15px]">
             {neste.map((t, i) => (
               <li key={i}><b className="font-medium">{t.nome}</b>: {dias(t.dias ?? t.dur)} em vez de {dias(t.aprendido!.base)} <span className="text-muted-foreground">(o que {obras(t.aprendido!.obras)} ensinaram)</span></li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {comLicoes.length > 0 && (
+        <div className="space-y-1">
+          <h3 className="text-[15px] font-semibold">A forma deste plano</h3>
+          <ul className="space-y-1 text-[15px]">
+            {comLicoes.map((t, i) => <li key={i}><b className="font-medium">{t.nomeObra ?? t.nome}</b>: {t.licoes!.join("; ")}</li>)}
+          </ul>
+        </div>
+      )}
+
+      {LP.length > 0 && (
+        <div className="space-y-1">
+          <h3 className="text-[15px] font-semibold">Como o plano se monta</h3>
+          <p className="text-sm text-muted-foreground">O que os gestores mudam nos planos (microtarefas, preparação, serviços juntos por divisões). O que vale entra sozinho nos planos novos gerados do contrato.</p>
+          <ul className="space-y-1 text-[15px]">
+            {LP.slice(0, 12).map((x) => (
+              <li key={x.k}>{x.texto} <span className={x.aplica ? "font-medium text-success" : "text-muted-foreground"}>({obras(x.obras.length)}{x.contra > 0 ? `, ${x.contra} contra` : ""}{x.aplica ? ", entra nos planos novos" : x.tipo === "divisoes" ? ", fica registado" : ", ainda não"})</span></li>
             ))}
           </ul>
         </div>

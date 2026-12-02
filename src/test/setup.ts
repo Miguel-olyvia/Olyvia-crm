@@ -16,6 +16,3 @@ if (typeof window !== "undefined") {
   });
 }
 
-
-// 2/12: no Gantt do Estúdio da obra, os serviços do mesmo ofício juntam-se numa linha fechada; os testes antigos contam com eles à vista
-(globalThis as { __ganttGruposAbertos?: boolean }).__ganttGruposAbertos = true;

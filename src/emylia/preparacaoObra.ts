@@ -13,6 +13,7 @@ import { DIAS, LINHAS, PAPEIS, TECS, calcMats, acertoDoValorPendente, conflitos,
 import { custosDe, perfilIdDe, receitaDe } from "./v2/custosModelo";
 import { HORAS_DIA, TAREFA_DEMOLICAO, type AjustarDias, type TarefaPrevista } from "./ganttOrcamento";
 import { aprender, chaveLicao, diasComLicao, type Aprendizagem } from "./aprendizagemMotor";
+import { aplicarLicoesPlano, aprenderPlanos } from "./aprendizagemPlano";
 import { PERFIL_DO_SK, tecnicosDoPerfil } from "./equipa/tecnicos";
 import { equipaDe } from "./equipa/equipasObra";
 import { dataCurta, deIso, diasDaObra, iniciosRapidos, isoDia, planoObra, proximoUtil } from "./planoObra";
@@ -263,6 +264,9 @@ export function planoDoOrcamento(d: Negocio, S: Estado): Plano {
     plano.tasks.push({ nome: t.nome, svcs: t.chave === "demolicao" ? [] : [sid], dia, dur: dur0, sk: of.sk, ...(of.perfilId ? { perfilId: of.perfilId } : {}), h: r2(t.h), tec, fase: t.fase, ini: r2(t.inicio), dias: r2(t.dias),
       ...(t.aprendido ? { aprendido: t.aprendido } : {}) });
   }
+  // 2/12 (Rúben: «tudo o que se altera no plano tem de ser aprendido, para a IA fazer planos a partir do contrato bem feitos»): as
+  // microtarefas de cada serviço e a preparação antes da demolição, como os gestores as deixaram nas outras obras
+  try { aplicarLicoesPlano(plano, S, aprenderPlanos(S.deals ?? [], S, d.id)); } catch { /* sem lições, o plano do Catálogo */ }
   // 9/11: com o dia de início, os técnicos livres (sem outra obra nesses dias, nem outra tarefa desta)
   if (plano.inicio && !tecnicosDepois(d)) escolherTecnicos(plano, ocupacaoDosTecnicos(S, d.id), escolhasDoNegocio(d.f ?? {}));
   agruparPorOficio(plano);
