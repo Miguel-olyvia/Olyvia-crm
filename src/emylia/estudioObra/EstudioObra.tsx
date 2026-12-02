@@ -52,7 +52,7 @@ import { NovaTarefa } from "../PlanoInterativo";
 import { nomeLinha, porqueNaoMexe, TECS } from "../motor";
 import { servicoDaObra } from "../divisoesNegocio";
 import { ausenteNoRh, funcaoNaObra } from "../equipa/tecnicos";
-import { chefeDe, tecnicosDe, useEquipasObra } from "../equipa/equipasObra";
+import { chefeDe, grupoDe, tecnicosDe, useEquipasObra } from "../equipa/equipasObra";
 import { diasDasMicro, esperaNaTarefa, type MudancaMicro } from "../microtarefas";
 import { medidasDasAreas, type MedidasDaArea } from "../casa/areasDaTarefa";
 import { SubLinhasGantt } from "./SubLinhasGantt";
@@ -972,6 +972,15 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
   };
   useLayoutEffect(medir);
   useEffect(() => { window.addEventListener("resize", medir); return () => window.removeEventListener("resize", medir); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // 2/12 (Rúben: «com os dropdowns abertos as dependências ficam soltas»): abrir as microtarefas de uma divisão (estado das sublinhas) não
+  // volta a desenhar o Gantt; a altura do conteúdo muda, e as setas medem-se outra vez
+  useEffect(() => {
+    const c = cont.current;
+    if (!c || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => medir());
+    ro.observe(c);
+    return () => ro.disconnect();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!erroLigar) return; const id = window.setTimeout(() => setErroLigar(""), 5000); return () => window.clearTimeout(id); }, [erroLigar]);
   // 25/11: dentro de cada fase, pela ordem da lista (a que o gestor deu ao arrastar; sem ela, pela data): ordemPlano.ts
   const fases = FASES_OBRA.map((f) => ({ ...f, tis: tarefasDaFase(p, f.n) })).filter((f) => f.tis.length);
@@ -1392,7 +1401,17 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
                         </button>
                       )}
                       <button type="button" onClick={() => abrir(ti)} className={cn("flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-3 text-left hover:bg-muted/60 sm:pr-4", ordenaAqui ? "pl-1" : "pl-3 sm:pl-4")}>
-                        <span className="hidden sm:block"><AvatarTec id={t.tec} tam="h-7 w-7" /></span>
+                        {(() => {
+                          // 2/12 (Rúben: «quando se adiciona um técnico que não pertence ao dono da tarefa, devem aparecer mais bolinhas»)
+                          const dono = new Set(grupoDe(t.tec)), outros = [...new Set((t.micro ?? []).flatMap((m) => m.tecs ?? []))].filter((x) => x !== t.tec && !dono.has(x));
+                          return (
+                            <span className="hidden shrink-0 items-center sm:flex" title={outros.length ? `${nomeTec(t.tec)} e ${outros.map((x) => nomeTec(x)).join(", ")}` : undefined}>
+                              <AvatarTec id={t.tec} tam="h-7 w-7" />
+                              {outros.slice(0, 2).map((x) => <span key={x} className="-ml-2"><AvatarTec id={x} tam="h-6 w-6" /></span>)}
+                              {outros.length > 2 && <span className="-ml-2 grid h-6 w-6 place-items-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground ring-2 ring-card">+{outros.length - 2}</span>}
+                            </span>
+                          );
+                        })()}
                         <span className="min-w-0" title={[t.nome, ...(t.juntadas ?? [])].join("\n")}><span className="flex min-w-0 items-center gap-1.5"><span className="truncate text-sm font-medium">{nomeV}</span>
                           {tags.length > 0 && <span className="flex min-w-0 shrink items-center gap-1 overflow-hidden" aria-label={`Áreas de intervenção: ${tags.join(", ")}`}>{tags.slice(0, 3).map((a) => <span key={a} className="shrink-0 whitespace-nowrap rounded-full bg-primary/10 px-1.5 py-px text-[11px] font-medium text-primary">{a}</span>)}{tags.length > 3 && <span className="shrink-0 text-[11px] font-medium text-muted-foreground">+{tags.length - 3}</span>}</span>}</span>{(v !== "por começar" || atraso > 0) && <span className={cn("block truncate text-xs", v === "atrasada" || v === "corrigir" ? "font-medium text-destructive" : "text-muted-foreground")}>{rotuloVivo(t, p)}{atraso ? ` · +${atraso}` : ""}</span>}</span>
                       </button>

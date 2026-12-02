@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 import { nfmt, TECS, type AreaTarefa, type Plano } from "../motor";
 import { OpcoesTecnicos, opcaoDe, primeiroNome, quemPorEquipas, tecsDaOpcao } from "../equipa/OpcoesTecnicos";
 import { grupoDe } from "../equipa/equipasObra";
+import { AvatarTec } from "../AcompanhamentoObra";
 import { COR_FASE } from "../fasesObra";
 import { diasDasMicro, duracaoDaMicro, type MudancaMicro } from "../microtarefas";
 import { diasDasAreas, type MedidasDaArea } from "../casa/areasDaTarefa";
@@ -25,9 +26,15 @@ function QuemFazLista({ tecs, tecTarefa, nome, escolher, abrir }: { tecs: readon
   const mais = [...new Set(tecs.flatMap((x) => grupoDe(x)))].filter((x) => !tecs.includes(x));
   const donoN = tecTarefa ? TECS.find((x) => x.id === tecTarefa)?.n : null;
   return (
-    <label className={cn("relative grid h-7 w-7 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-muted hover:text-foreground focus-within:ring-2 focus-within:ring-primary",
+    <label className={cn("relative flex h-7 min-w-7 shrink-0 cursor-pointer items-center justify-center rounded-full px-0.5 hover:bg-muted hover:text-foreground focus-within:ring-2 focus-within:ring-primary",
       tecs.length ? "text-primary" : "text-muted-foreground")} title={tecs.length ? `Quem faz: ${quemPorEquipas(tecs)}` : "Quem faz (o técnico da tarefa)"}>
-      <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
+      {/* 2/12 (Rúben: «o ícone com o nome do técnico»): as iniciais de quem faz */}
+      {tecs.length ? (
+        <span className="flex items-center">
+          {tecs.slice(0, 3).map((x, j) => <span key={x} className={j ? "-ml-2" : ""}><AvatarTec id={x} tam="h-6 w-6" /></span>)}
+          {tecs.length > 3 && <span className="-ml-2 grid h-6 w-6 place-items-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground ring-2 ring-card">+{tecs.length - 3}</span>}
+        </span>
+      ) : <UserRound className="h-3.5 w-3.5" aria-hidden="true" />}
       <select aria-label={`Quem faz ${nome}`} value={valor} className="absolute inset-0 cursor-pointer opacity-0"
         onChange={(e) => {
           const v = e.target.value;
@@ -240,7 +247,8 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
   const linha = (key: string, esquerda: ReactNode, barra: ReactNode, titulo?: string, o?: { grupo: string; i: number; nome: string }) => {
     const aqui = !!o && ord?.grupo === o.grupo && ord.de === o.i, alvo = !!o && !aqui && ord?.grupo === o.grupo && ord.alvo === o.i;
     return (
-      <div key={key} data-ord={o?.grupo} className={cn("group/sub flex border-b border-dashed border-border/70 bg-muted/[0.18]", aqui && "relative z-30 bg-card shadow-lg ring-2 ring-primary/40",
+      <div key={key} data-ord={o?.grupo} className={cn("group/sub flex border-b",
+        key.startsWith("a:") ? "border-t border-border bg-muted/40" : "border-dashed border-border/70 bg-card", aqui && "relative z-30 bg-card shadow-lg ring-2 ring-primary/40",
         alvo && (ord!.alvo > ord!.de ? "shadow-[inset_0_-3px_0_hsl(var(--primary))]" : "shadow-[inset_0_3px_0_hsl(var(--primary))]"))}
         style={aqui ? { transform: `translateY(${ord!.dy}px)` } : undefined}>
         {nome(esquerda, titulo, o ? pegador(o.grupo, o.i, o.nome) : undefined)}
@@ -263,7 +271,7 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
     const feita = marcadas.has(m.id), edita = mexeLista && !feita && !!mudarMicro;
     return linha(k, (
       <span className="flex min-w-0 flex-1 items-center gap-0.5">
-        <span className={cn("min-w-0 flex-1", fundo2 && "pl-3")}>
+        <span className={cn("min-w-0 flex-1", fundo2 ? "ml-1 self-stretch border-l-2 pl-3 flex flex-col justify-center" : "")} style={fundo2 ? { borderColor: `color-mix(in srgb, ${cor} 40%, transparent)` } : undefined}>
           {ed?.id === m.id && ed.campo === "n" ? campoEd(`Nome de «${m.n}»`, "w-full", "text")
             : edita ? <button type="button" onClick={() => setEd({ id: m.id, campo: "n", v: m.n })} title="Mudar o nome" className="block max-w-full truncate text-left text-[12px] hover:underline">{m.n}</button>
             : <span className={cn("block truncate text-[12px]", feita && "text-muted-foreground line-through")}>{m.n}</span>}
@@ -335,8 +343,9 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
         // 2/12: quem faz a divisão, pelas equipas (quando há microtarefas com pessoas escolhidas)
         const quemA = [...new Set(minhas.flatMap((m) => m.tecs ?? []))], quemTxt = quemA.length ? quemPorEquipas(quemA) : "";
         return <Fragment key={k}>{linha(k, (
-          <span className="flex min-w-0 flex-1 items-center gap-1">
-            <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-medium">{a.nome}</span>
+          <span className="flex min-w-0 flex-1 items-center gap-1.5">
+            <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-lg" style={{ background: `color-mix(in srgb, ${cor} 16%, transparent)`, color: cor }}><Home className="h-3.5 w-3.5" /></span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold">{a.nome}</span>
               <span className="block truncate text-[11px] tabular-nums text-muted-foreground" title={quemTxt || undefined}>{diasTxt(a.dias)}{a.h > 0 ? ` · ${nfmt(a.h)} h` : ""}{m2 != null ? ` · ${nfmt(Math.round(m2 * 10) / 10)} m²` : ""}{quemTxt ? ` · ${quemTxt}` : ""}</span></span>
             {mexeLista && minhas.length > 0 && quemArea && (
               <span className={cn("shrink-0", !quemA.length && "opacity-0 focus-within:opacity-100 group-hover/sub:opacity-100 [@media(hover:none)]:opacity-100")}>
