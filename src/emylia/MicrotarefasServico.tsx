@@ -48,7 +48,12 @@ export function useObrasComServico(sid: string): { obras: ObraComServico[] | nul
   return { obras, reler: () => setVez((v) => v + 1) };
 }
 
-const nomesObras = (L: readonly ObraComServico[]) => L.map((o) => o.codigo).join(", ");
+const ordenadas = (L: readonly ObraComServico[]) => [...L].sort((a, b) => a.codigo.localeCompare(b.codigo, "pt", { numeric: true }));
+/** Os códigos das obras; com muitas, os primeiros e «e mais N». */
+const nomesObras = (L: readonly ObraComServico[], max = 6) => {
+  const c = ordenadas(L).map((o) => o.codigo);
+  return c.length > max ? `${c.slice(0, max).join(", ")} e mais ${c.length - max}` : c.join(", ");
+};
 
 export function MicrotarefasServico({ sid, nome, oficio, fase, pode, S, obras, reler, onPorGravar }: {
   sid: string; nome: string; oficio: string; fase?: number; pode: boolean;
@@ -204,19 +209,6 @@ export function MicrotarefasServico({ sid, nome, oficio, fase, pode, S, obras, r
             <DialogTitle>{pergunta?.length === 1 ? "Este serviço está numa obra por acabar" : `Este serviço está em ${pergunta?.length ?? 0} obras por acabar`}</DialogTitle>
             <DialogDescription>O que fazer às microtarefas {pergunta?.length === 1 ? "dessa obra" : "dessas obras"}? As obras novas usam sempre a lista nova.</DialogDescription>
           </DialogHeader>
-          <ul className="space-y-1 text-[15px]" aria-label="Obras com este serviço">
-            {pergunta?.map((o) => {
-              const k = marcadasNaObra(o), fixa = o.tarefas.some((i) => o.obra.plano?.tasks[i]?.microFixa);
-              return (
-                <li key={o.negocioId} className="flex flex-wrap items-baseline gap-x-2 rounded-lg bg-muted/50 px-3 py-1.5">
-                  <span className="font-medium">{o.codigo}</span>
-                  <span className="text-muted-foreground">{o.tarefas.map((i) => o.obra.plano?.tasks[i]?.nomeObra || o.obra.plano?.tasks[i]?.nome).join(", ")}</span>
-                  {k > 0 && <span className="text-sm text-muted-foreground">· o técnico já marcou {k}</span>}
-                  {fixa && <span className="text-sm text-muted-foreground">· ficou como estava da última vez</span>}
-                </li>
-              );
-            })}
-          </ul>
           <div className="grid gap-2">
             <button type="button" disabled={aGravar} onClick={() => { if (pergunta) void gravarCom("manter", pergunta); }}
               className="flex min-h-14 items-start gap-3 rounded-xl border border-input bg-card p-3 text-left hover:border-primary hover:bg-primary/[0.04] disabled:opacity-60">
@@ -229,6 +221,19 @@ export function MicrotarefasServico({ sid, nome, oficio, fase, pode, S, obras, r
               <span><b className="block font-medium">Atualizar nas obras</b><span className="text-sm text-muted-foreground">As obras passam à lista nova. O que o técnico já marcou fica.</span></span>
             </button>
           </div>
+          <ul className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-border p-1.5 text-[15px]" aria-label="Obras com este serviço">
+            {ordenadas(pergunta ?? []).map((o) => {
+              const k = marcadasNaObra(o), fixa = o.tarefas.some((i) => o.obra.plano?.tasks[i]?.microFixa);
+              return (
+                <li key={o.negocioId} className="flex flex-wrap items-baseline gap-x-2 rounded-lg bg-muted/50 px-3 py-1.5">
+                  <span className="font-medium">{o.codigo}</span>
+                  <span className="text-muted-foreground">{o.tarefas.map((i) => o.obra.plano?.tasks[i]?.nomeObra || o.obra.plano?.tasks[i]?.nome).join(", ")}</span>
+                  {k > 0 && <span className="text-sm text-muted-foreground">· o técnico já marcou {k}</span>}
+                  {fixa && <span className="text-sm text-muted-foreground">· ficou como estava da última vez</span>}
+                </li>
+              );
+            })}
+          </ul>
           <div className="flex justify-end">
             <Button type="button" variant="ghost" className="min-h-10" disabled={aGravar} onClick={() => setPergunta(null)}>{aGravar ? "A gravar…" : "Voltar sem gravar"}</Button>
           </div>
