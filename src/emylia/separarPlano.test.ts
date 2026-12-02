@@ -63,6 +63,16 @@ describe("a divisão e quem a faz (2/12)", () => {
     expect(Math.floor(q.id / ID_AREA)).toBe(1);
     expect(mudarMicro(x, { k: "area", id: q.id, area: null })).toBe("«Quadro» já não é de nenhuma divisão");
   });
+  it("mudar o nome numa divisão muda-o nas outras e na lista base (Rúben: «muda em todo o lado»)", () => {
+    const x = junta();
+    x.microBase = [{ id: 1, n: "Passar cabos", h: 10 }, { id: 2, n: "Aparelhagem", h: 6 }];
+    x.micro!.find((m) => m.id === 1 + ID_AREA)!.n = "Passar cabos (cozinha)";
+    expect(mudarMicro(x, { k: "mudar", id: 1, n: "Passar cabos e tubos" })).toBe("«Passar cabos» passou a «Passar cabos e tubos» (em 2 divisões)");
+    expect(x.micro!.filter((m) => m.n === "Passar cabos e tubos").map((m) => m.id)).toEqual([1, 1 + ID_AREA]);
+    expect(x.microBase[0].n).toBe("Passar cabos e tubos");
+    expect(x.micro!.find((m) => m.id === 3)!.n).toBe("Quadro");
+    expect(mudarMicro(x, { k: "mudar", id: 3, n: "Quadro elétrico" })).toBe("«Quadro» passou a «Quadro elétrico»");
+  });
   it("quem faz uma divisão inteira, e volta ao técnico da tarefa", () => {
     const x = junta();
     expect(mudarMicro(x, { k: "quemArea", area: "Cozinha", tecs: ["rh"] })).toContain("2 microtarefas");

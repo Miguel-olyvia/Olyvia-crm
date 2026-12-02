@@ -407,7 +407,16 @@ export function mudarMicro(t: Tarefa, m: MudancaMicro, S?: Estado | null, p?: Pl
     }
   } else if (i >= 0 && m.k === "mudar") {
     const n = limpo(m.n);
-    if (n && n !== L[i].n) { texto = `«${L[i].n}» passou a «${n}»`; L[i] = { ...L[i], n }; }
+    if (n && n !== L[i].n) {
+      // 2/12 (Rúben: «quando se edita o nome, muda em todo o lado»): a mesma microtarefa nas outras divisões da tarefa (a mesma da
+      // lista base, ou o mesmo nome) e na lista base (as divisões novas já vêm com o nome novo)
+      const velho = L[i].n, daBase = new Set((t.microBase ?? []).map((b) => b.id % ID_AREA)), chave = L[i].id % ID_AREA;
+      const igual = (x: Micro) => x.n === velho || (!!L[i].area && !!x.area && daBase.has(chave) && x.id % ID_AREA === chave);
+      let k = 0;
+      for (let j = 0; j < L.length; j++) if (j === i || igual(L[j])) { L[j] = { ...L[j], n }; k++; }
+      if (t.microBase) t.microBase = t.microBase.map((b) => (b.n === velho || (daBase.has(chave) && b.id % ID_AREA === chave) ? { ...b, n } : b));
+      texto = `«${velho}» passou a «${n}»${k > 1 ? ` (em ${k} divisões)` : ""}`;
+    }
   } else if (i >= 0 && m.k === "mover") {
     const para = Math.max(0, Math.min(L.length - 1, m.para));
     if (para !== i) { const [x] = L.splice(i, 1); L.splice(para, 0, x); texto = `«${x.n}» mudou de lugar`; }
