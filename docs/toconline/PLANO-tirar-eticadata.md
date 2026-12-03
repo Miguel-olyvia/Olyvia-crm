@@ -19,7 +19,7 @@ O estado pago ou por pagar lê-se **no servidor**, pelo id. É a mesma verifica�
 
 ## Onde está
 
-- Ramo `feat/toconline`, worktree `D:\Olyvia\wt-toconline`. Commits b4da4228, 0de15124 e e05c1213. **Sem push**, porque o Rúben pediu às 12h de 3 de dezembro para não publicar em `feature/rh-pessoas` por agora.
+- No ramo `feature/rh-pessoas` desde 3 de dezembro (push 230105b0), no ar no testarh. Sem a ligação gravada, o passo dos pagamentos segue o caminho de antes (o número escreve-se à mão).
 - Migração `20270134300000_erp_toconline.sql`: **aplicada e verificada na base de teste uetjgh** a 3 de dezembro. Na produção (tzbf) não foi aplicada.
 - Edge Functions novas ou mudadas: `erp-toconline` (nova), `erp-fatura` e `erp-verificar-pagamentos`. **Por publicar.**
 - Ecrã da ligação: Pessoas › Workflow › Pagamentos › TOConline.
@@ -34,7 +34,7 @@ O estado pago ou por pagar lê-se **no servidor**, pelo id. É a mesma verifica�
 2. **Criar o acesso à API no TOConline**, na empresa «OCC - Empresa de demonstração - TOConline» (a única da conta, servidor app92):
    - Empresa › Configurações › **Dados API**. O TOConline pede um código de 6 dígitos, enviado para o email da conta.
    - Preencher o nome do integrador («Olyvia») e o email. O TOConline manda um link válido por 72 horas com quatro valores: identificador (client_id), segredo, endereço OAuth e endereço da API.
-3. **Ligar na Olyvia.** Abrir `http://127.0.0.1:8094` (o servidor local deste ramo, ligado à base de teste) e entrar. Depois Pessoas › Workflow › Pagamentos › TOConline: colar os quatro valores e carregar em «Ligar e testar». A Olyvia mostra as séries de faturas e notas de crédito da empresa.
+3. **Ligar na Olyvia.** No testarh, Pessoas › Workflow › Pagamentos › TOConline: colar os quatro valores e carregar em «Ligar e testar». A Olyvia mostra as séries de faturas e notas de crédito da empresa.
 4. **Testar sem emitir** num negócio de teste com contrato aceite e NIF de faturação válido (9 dígitos): passo dos pagamentos › «Testar sem emitir». Deve dizer que o total bate.
 5. **Emitir a sério só com o OK do Rúben**, e só na empresa de demonstração. Todo o documento emitido pela API fica certificado e não se apaga.
 6. Depois de emitir: passar um recibo a essa fatura no TOConline e ver a Olyvia pô-la como paga (até 10 minutos). Emitir uma nota de crédito parcial contra ela.
