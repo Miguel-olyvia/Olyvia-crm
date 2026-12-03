@@ -54,6 +54,7 @@ function Resumo({ v }: { v: FleetVehicleView }) {
           { label: "1.ª matrícula", value: fData(v.first_registration_on) },
           { label: "Combustível", value: COMBUSTIVEIS[v.fuel_type] }, { label: "Ano", value: v.model_year ? String(v.model_year) : "—" },
           { label: "Posse", value: POSSES[v.ownership] + (v.monthly_rent ? ` · ${verCustos ? fEur(v.monthly_rent) : "—"}/mês${v.contract_ends_on ? ` até ${fData(v.contract_ends_on)}` : ""}` : "") },
+          ...(v.ownership === "owned" || v.ownership === "leasing" ? [{ label: "Valor de compra", value: !verCustos ? "—" : v.purchase_value != null ? `${fEur(v.purchase_value)} (sem IVA)` : "Por preencher" }] : []),
           { label: "Carta exigida", value: "Categoria " + v.required_licence },
           { label: "Centro de custo", value: v.cost_center_label ?? "—" }, { label: "Seguro", value: [seguradora, v.insurance_policy_no].filter(Boolean).join(" · ") || "—" },
           { label: "Uso pessoal", value: v.personal_use ? "Autorizado (tributação em sede de IRS)" : "Não" }, { label: "Armazém móvel", value: v.warehouse_id ? "Sim (Inventário)" : "Não tem" },

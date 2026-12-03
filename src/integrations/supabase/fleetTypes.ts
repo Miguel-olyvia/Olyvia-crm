@@ -66,6 +66,8 @@ export interface FleetVehicleView {
   service_last_on: string | null;
   service_next_km: number | null;
   service_next_on: string | null;
+  /** Valor de compra sem IVA (20270133900000); null sem fleet.costs. */
+  purchase_value: number | null;
 }
 
 export interface FleetDriver {

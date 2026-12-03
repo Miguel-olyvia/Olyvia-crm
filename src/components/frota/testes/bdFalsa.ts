@@ -113,7 +113,7 @@ export function viaturaBase(o: Partial<FleetVehicleView> = {}): FleetVehicleView
     current_assignment_id: null, current_assignment_kind: null, current_driver_id: null, current_driver_name: null,
     insurance_until: dia(200), insurance_policy_no: "AP-1", insurer_supplier_id: null, inspection_until: dia(120), road_tax_until: dia(90), road_tax_exempt: false,
     contract_ends_on: null, service_every_km: 30000, service_every_months: 12, service_last_km: 130000, service_last_on: dia(-100),
-    service_next_km: 160000, service_next_on: addDias(dia(-100), 365), ...o,
+    service_next_km: 160000, service_next_on: addDias(dia(-100), 365), purchase_value: null, ...o,
   };
 }
 export function condutorBase(o: Partial<FleetDriver> = {}): FleetDriver {
