@@ -108,6 +108,28 @@ describe("Viaturas: nova, estado, km, abastecimento", () => {
     await waitFor(() => expect(contadores().viaturas).toBe(3));
   });
 
+  it("nova viatura: o valor de compra vai na RPC; com renting não se pede e não vai", async () => {
+    bd.respostas.rpc_fleet_create_vehicle = () => ({ data: { vehicle_id: "v3", warehouse_id: null, schedule_resource_id: null, default_warehouse_set: false } });
+    await ir("/frota/viaturas");
+    fireEvent.click(screen.getByRole("button", { name: "Nova viatura" }));
+    const dlg = await dialogo("Nova viatura");
+    await preencher(dlg, { "Matrícula": "BX-55-RT", Marca: "Ford", Modelo: "Transit", "Km atuais": "1000", "Seguro válido até": dia(300), "Valor da viatura (€, sem IVA)": "-1" });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Criar viatura" }));
+    expect((await within(dlg).findAllByText("O valor da viatura não pode ser negativo.")).length).toBeGreaterThan(0);
+    expect(bd.rpc).not.toHaveBeenCalled();
+    await preencher(dlg, { "Valor da viatura (€, sem IVA)": "23450.50" }, "Criar viatura");
+    await confirmar("nova", "rpc_fleet_create_vehicle", { p_organization_id: ORG, p_data: expect.objectContaining({ plate: "BX-55-RT", ownership: "owned", purchase_value: 23450.5 }) });
+  });
+
+  it("nova viatura em renting: sem campo de valor e purchase_value a null", async () => {
+    await ir("/frota/viaturas");
+    fireEvent.click(screen.getByRole("button", { name: "Nova viatura" }));
+    const dlg = await dialogo("Nova viatura");
+    expect(within(dlg).getByLabelText("Valor da viatura (€, sem IVA)")).toBeInTheDocument();
+    await preencher(dlg, { Posse: "renting" });
+    await waitFor(() => expect(within(dlg).queryByLabelText("Valor da viatura (€, sem IVA)")).toBeNull());
+  });
+
   it("sem warehouses.create não se cria o armazém móvel", async () => {
     estado.perms.delete("warehouses.create");
     await ir("/frota/viaturas");
@@ -494,6 +516,27 @@ describe("Editar a ficha da viatura", () => {
     await fechou("Editar viatura");
     expect(aviso()).toHaveTextContent("Ficha da AA-12-BC gravada.");
     await waitFor(() => expect(within(screen.getByRole("dialog")).getByRole("heading", { name: /Master L3/ })).toBeInTheDocument());
+  });
+
+  it("editar o valor de compra: vai só ele; a ficha mostra-o sem IVA; sem fleet.costs não há campo nem valor", async () => {
+    bd.tabelas.fleet_v_vehicles[0].purchase_value = 30000;
+    bd.respostas.rpc_fleet_update_vehicle = () => { bd.tabelas.fleet_v_vehicles[0].purchase_value = 28000; return { data: null }; };
+    const f = await ficha("AA-12-BC");
+    expect(within(f).getByText(/30.000,00.€ \(sem IVA\)/)).toBeInTheDocument();
+    fireEvent.click(within(f).getByRole("button", { name: "Editar" }));
+    const dlg = await dialogo("Editar viatura");
+    expect(within(dlg).getByLabelText("Valor da viatura (€, sem IVA)")).toHaveValue(30000);
+    await preencher(dlg, { "Valor da viatura (€, sem IVA)": "28000" }, "Guardar alterações");
+    await confirmar("editar", "rpc_fleet_update_vehicle", { p_vehicle_id: "v1", p_data: { purchase_value: 28000 } });
+  });
+
+  it("sem fleet.costs: a ficha não mostra o valor e o Editar não tem o campo", async () => {
+    estado.perms.delete("fleet.costs");
+    const f = await ficha("AA-12-BC");
+    expect(within(f).getByText("Valor de compra")).toBeInTheDocument();
+    fireEvent.click(within(f).getByRole("button", { name: "Editar" }));
+    const dlg = await dialogo("Editar viatura");
+    expect(within(dlg).queryByLabelText("Valor da viatura (€, sem IVA)")).toBeNull();
   });
 
   it("validação: sem alterações não grava; ano impossível fica no campo", async () => {

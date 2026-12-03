@@ -67,12 +67,15 @@ function kmMin(F: Frota, vid: string | undefined, km: string | undefined, campo 
 const naoFuturo = (F: Frota, d: string | undefined, campo = "data"): Erros =>
   !d ? { [campo]: "Indica a data." } : d > F.hoje ? { [campo]: "Não pode ser no futuro." } : {};
 
-/** O formulário "Editar viatura" nas chaves de p_data do rpc_fleet_update_vehicle (vazio → null; própria → sem renda nem locadora). */
+/** Com que posses se pede o valor de compra (renting e aluguer: a viatura não é da empresa, conta a renda). */
+export const comValor = (posse: string | undefined): boolean => posse === "owned" || posse === "leasing";
+
+/** O formulário "Editar viatura" nas chaves de p_data do rpc_fleet_update_vehicle (vazio → null; própria → sem renda nem locadora; renting/aluguer → sem valor de compra). */
 function dadosFicha(x: Vals): Record<string, unknown> {
   const propria = x.posse === "owned";
   const d: Record<string, unknown> = {
     make: (x.marca ?? "").trim(), model: (x.modelo ?? "").trim(), vehicle_type: nulo(x.tipo), vehicle_category: nulo(x.categoria), first_registration_on: nulo(x.primeira),
-    fuel_type: x.comb, ownership: x.posse, lessor_supplier_id: propria ? null : nulo(x.locadora), monthly_rent: propria ? null : numero(x.renda),
+    fuel_type: x.comb, ownership: x.posse, lessor_supplier_id: propria ? null : nulo(x.locadora), monthly_rent: propria ? null : numero(x.renda), purchase_value: comValor(x.posse) ? numero(x.valor) : null,
     model_year: inteiro(x.ano), required_licence: x.carta || "B", cost_center_id: nulo(x.centro), personal_use: !!x.usoPessoal, is_pool: !!x.pool,
     service_every_km: inteiro(x.revKm), service_every_months: inteiro(x.revMeses),
   };
@@ -333,7 +336,7 @@ const DEFS: Record<Exclude<TipoDlg, "importar" | "rever">, Def> = {
       const t = (n: number | null | undefined): string => (n == null ? "" : String(n));
       return {
         vid: d.v ?? "", marca: v?.make ?? "", modelo: v?.model ?? "", tipo: v?.vehicle_type ?? "", categoria: v?.vehicle_category ?? "", primeira: v?.first_registration_on ?? "",
-        comb: v?.fuel_type ?? "diesel", posse: v?.ownership ?? "owned", renda: t(v?.monthly_rent), locadora: v?.lessor_supplier_id ?? "", ano: t(v?.model_year),
+        comb: v?.fuel_type ?? "diesel", posse: v?.ownership ?? "owned", renda: t(v?.monthly_rent), valor: t(v?.purchase_value), locadora: v?.lessor_supplier_id ?? "", ano: t(v?.model_year),
         carta: v?.required_licence ?? "B", centro: v?.cost_center_id ?? "", revKm: t(v?.service_every_km), revMeses: t(v?.service_every_months),
         usoPessoal: v?.personal_use ? "on" : "", pool: v?.is_pool ? "on" : "", vin: "", notas: "", extra: "",
       };
@@ -353,6 +356,7 @@ const DEFS: Record<Exclude<TipoDlg, "importar" | "rever">, Def> = {
       const ano = inteiro(x.ano), anoMax = Number(F.hoje.slice(0, 4)) + 1;
       if ((x.ano ?? "").trim() && (ano == null || ano < 1950 || ano > anoMax)) e.ano = `Indica um ano entre 1950 e ${anoMax}.`;
       if (x.posse !== "owned" && (x.renda ?? "").trim() && !((numero(x.renda) ?? -1) >= 0)) e.renda = "A renda não pode ser negativa.";
+      if (comValor(x.posse) && (x.valor ?? "").trim() && !((numero(x.valor) ?? -1) >= 0)) e.valor = "O valor da viatura não pode ser negativo.";
       const km = inteiro(x.revKm), meses = inteiro(x.revMeses);
       if ((x.revKm ?? "").trim() && !(km != null && km > 0)) e.revKm = "Indica os km (maior do que 0).";
       if ((x.revMeses ?? "").trim() && !(meses != null && meses > 0)) e.revMeses = "Indica os meses (maior do que 0).";
@@ -371,7 +375,7 @@ const DEFS: Record<Exclude<TipoDlg, "importar" | "rever">, Def> = {
   nova: {
     titulo: "Nova viatura", ok: "Criar viatura", largo: true, requer: "gerir", refs: ["fornecedores", "centros"],
     ini: () => ({
-      mat: "", marca: "", modelo: "", tipo: "Furgão", categoria: "light_goods", primeira: "", comb: "diesel", posse: "owned", renda: "", fimContrato: "", locadora: "",
+      mat: "", marca: "", modelo: "", tipo: "Furgão", categoria: "light_goods", primeira: "", comb: "diesel", posse: "owned", renda: "", valor: "", fimContrato: "", locadora: "",
       ano: "", km: "", carta: "B", centro: "", seguro: "", apolice: "", seguradora: "", ipo: "", iuc: "", revKm: "30000", revMeses: "12",
       armazem: "", agenda: "on", usoPessoal: "", pool: "",
     }),
@@ -386,6 +390,7 @@ const DEFS: Record<Exclude<TipoDlg, "importar" | "rever">, Def> = {
       if (km == null || km < 0) e.km = "Indica os km.";
       if (!x.seguro) e.seguro = "Sem seguro válido não pode circular.";
       if (x.primeira && x.primeira > F.hoje) e.primeira = "A data da 1.ª matrícula não pode ser no futuro.";
+      if (comValor(x.posse) && (x.valor ?? "").trim() && !((numero(x.valor) ?? -1) >= 0)) e.valor = "O valor da viatura não pode ser negativo.";
       return e;
     },
     gravar: (g, x) => {
@@ -393,7 +398,7 @@ const DEFS: Record<Exclude<TipoDlg, "importar" | "rever">, Def> = {
       const centro = g.refs.centros?.find((c) => c.id === x.centro);
       const dados: Record<string, unknown> = {
         plate: mat, make: x.marca.trim(), model: x.modelo.trim(), vehicle_type: nulo(x.tipo), vehicle_category: nulo(x.categoria), first_registration_on: nulo(x.primeira),
-        fuel_type: x.comb as FleetFuelType, ownership: x.posse as FleetOwnership, monthly_rent: numero(x.renda), contract_ends_on: nulo(x.fimContrato),
+        fuel_type: x.comb as FleetFuelType, ownership: x.posse as FleetOwnership, monthly_rent: numero(x.renda), purchase_value: comValor(x.posse) ? numero(x.valor) : null, contract_ends_on: nulo(x.fimContrato),
         lessor_supplier_id: nulo(x.locadora), model_year: inteiro(x.ano), odometer_km: inteiro(x.km), required_licence: x.carta || "B",
         cost_center_id: nulo(x.centro), cost_center_label: centro?.nome ?? null, insurance_until: nulo(x.seguro), insurance_policy_no: nulo(x.apolice),
         insurer_supplier_id: nulo(x.seguradora), inspection_until: nulo(x.ipo), road_tax_until: nulo(x.iuc),
@@ -810,6 +815,7 @@ function Corpo({ tipo, x, e, muda, refs, ficheiro }: {
             {data("primeira", "Data da 1.ª matrícula", "Com a categoria, calcula a IPO pela regra legal")}
             {sel("comb", "Combustível", opcoesDe(COMBUSTIVEIS))}
             {sel("posse", "Posse", opcoesDe(POSSES))}
+            {comValor(x.posse) && tem(PERM.custos) ? num("valor", "Valor da viatura (€, sem IVA)", undefined, "0.01") : null}
             {x.posse !== "owned" ? <>{num("renda", "Renda mensal (€)", undefined, "0.01")}{sel("locadora", "Locadora", optsFornecedores, { placeholder: "Sem locadora" })}</> : null}
             {num("ano", "Ano")}
             {sel("carta", "Carta exigida", [...new Set(["B", "C1", "C", "D", "BE", "CE", x.carta].filter(Boolean))].map((c) => ({ value: c, label: `Categoria ${c}` })))}
@@ -840,6 +846,7 @@ function Corpo({ tipo, x, e, muda, refs, ficheiro }: {
             {data("primeira", "Data da 1.ª matrícula", "Com a categoria, calcula a IPO pela regra legal")}
             {sel("comb", "Combustível", opcoesDe(COMBUSTIVEIS))}
             {sel("posse", "Posse", opcoesDe(POSSES))}
+            {comValor(x.posse) ? num("valor", "Valor da viatura (€, sem IVA)", undefined, "0.01") : null}
             {x.posse !== "owned" ? <>{num("renda", "Renda mensal (€)", undefined, "0.01")}{data("fimContrato", "Fim do contrato")}{sel("locadora", "Locadora", optsFornecedores, { placeholder: "Escolher" })}</> : null}
             {num("ano", "Ano")}
             {num("km", "Km atuais")}

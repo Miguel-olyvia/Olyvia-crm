@@ -51,7 +51,7 @@ async function correr<T>(q: PromiseLike<{ data: unknown; error: unknown }>): Pro
 export const LEITORES: Record<TabelaFrota, (org: string, hoje: string) => Promise<unknown[]>> = {
   viaturas: async (org) => comNumeros<FleetVehicleView>(
     await correr(tabela("fleet_v_vehicles").select("*").eq("organization_id", org).order("plate")),
-    ["monthly_rent", "odometer_km", "service_every_km", "service_every_months", "service_last_km", "service_next_km", "model_year"]),
+    ["monthly_rent", "purchase_value", "odometer_km", "service_every_km", "service_every_months", "service_last_km", "service_next_km", "model_year"]),
   condutores: async (org) => correr<FleetDriver>(tabela("fleet_drivers").select("*").eq("organization_id", org).is("deleted_at", null).order("full_name")),
   atribuicoes: async (org) => correr<FleetAssignment>(tabela("fleet_assignments").select("*").eq("organization_id", org).is("cancelled_at", null).order("starts_on", { ascending: false }).limit(2000)),
   leituras: async (org, hoje) => comNumeros<FleetOdometerReading>(
