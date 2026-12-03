@@ -81,8 +81,18 @@ function listaDoCatalogo(t: Tarefa, S: Estado, p: Plano): Micro[] {
 /** Uma microtarefa da obra, juntando as cópias das divisões: as horas postas à mão (razão), os pontos, a espera mais vista. */
 interface MicroObra { n: string; ref?: string; h?: number; razoes: number[]; det?: string[]; dias?: number; areas: string[]; porTipo: Record<string, ValoresDivisao> }
 /** A lista da obra, uma vez cada microtarefa (as das divisões são cópias da mesma, pela ordem em que aparecem). */
-function listaDaObra(t: Tarefa): MicroObra[] {
+/** 3/12 (1015): numa tarefa repartida, uma divisão sem uma hora em nenhuma microtarefa ficou com os passos genéricos (trabalhoObra.ts):
+ *  o gestor não a trabalhou, e não ensina nada (na 1050, a eletricidade da casa de banho). */
+function divisoesCuradas(t: Tarefa): Set<string> | null {
   const L = t.micro?.length ? t.micro : t.microBase ?? [];
+  if (!L.some((m) => m.area)) return null;
+  const porArea = new Map<string, Micro[]>();
+  for (const m of L) if (m.area) (porArea.get(m.area) ?? porArea.set(m.area, []).get(m.area)!).push(m);
+  return new Set([...porArea].filter(([, ms]) => ms.some((m) => m.h != null && m.h > 0)).map(([a]) => a));
+}
+function listaDaObra(t: Tarefa): MicroObra[] {
+  const curadas = divisoesCuradas(t);
+  const L = (t.micro?.length ? t.micro : t.microBase ?? []).filter((m) => !curadas || !m.area || curadas.has(m.area));
   const porK = new Map<string, MicroObra & { esperas: number[] }>(), ordem: string[] = [];
   for (const m of L) {
     const k = m.ref ? `r:${m.ref}` : `n:${norm(m.n)}`;
@@ -187,10 +197,15 @@ export function aprenderPlanos(deals: readonly Negocio[], S: Estado, exceto?: nu
         let antes: string | undefined;
         // 3/12 (1015): as divisões da tarefa; o que só algumas têm leva-as consigo (a lareira da sala não vai para uma casa de banho)
         const tiposT = [...new Set((t.areas ?? []).map((a) => tipoDivisao(a.nome)))];
+        // as divisões que o gestor trabalhou (as outras ficaram com os passos genéricos)
+        const curadas = divisoesCuradas(t), tiposCurados = curadas ? [...new Set([...curadas].map(tipoDivisao))] : tiposT;
         for (const m of obra) {
           const c = par.get(m);
           const temT = [...new Set(m.areas.map(tipoDivisao))];
           const porDivisao = Object.keys(m.porTipo).length ? { porDivisao: m.porTipo } : {};
+          // 3/12 (1015): sem divisão numa tarefa repartida com serviços juntados é um serviço do contrato (o quadro elétrico, a deslocação
+          // do esgoto: juntarServicos.ts), não uma decisão do gestor
+          if (!c && tiposT.length && !m.areas.length && t.juntadas?.length) { antes = m.n; continue; }
           if (!c) {
             const soEm = tiposT.length && temT.length && tiposT.some((a) => !temT.includes(a)) ? { soEm: temT } : {};
             junta(`j:${chave}|${norm(m.n)}`, d, { tipo: "juntaMicro", chave, tarefa: nomeT, micro: m.n, ...(antes ? { depois: antes } : {}), ...(m.det ? { det: m.det } : {}), ...(m.dias ? { dias: m.dias } : {}), ...soEm, ...porDivisao }, { h: m.h });
@@ -203,8 +218,11 @@ export function aprenderPlanos(deals: readonly Negocio[], S: Estado, exceto?: nu
           antes = m.n;
         }
         // as de preparação que saíram da demolição foram para a tarefa da preparação: não se tiraram
+        // 3/12 (1015): numa tarefa repartida, o que se tirou vale para as divisões que o gestor trabalhou
+        const soEmT = tiposT.length && tiposT.some((a) => !tiposCurados.includes(a)) ? { soEm: tiposCurados } : {};
+        if (curadas && !curadas.size) continue;
         for (const c of cat) if (!usados.has(c) && !(eDemolicao(t) && eDaPreparacao(c)))
-          junta(`t:${chave}|${norm(c.n)}`, d, { tipo: "tiraMicro", chave, tarefa: nomeT, micro: c.n });
+          junta(`t:${chave}|${norm(c.n)}`, d, { tipo: "tiraMicro", chave, tarefa: nomeT, micro: c.n, ...soEmT });
         // a ordem: as do Catálogo que ficaram, pela ordem da obra, contra a ordem do Catálogo
         const ficaram = obra.filter((m) => par.has(m)).map((m) => norm(par.get(m)!.n)), doCat = cat.filter((c) => usados.has(c)).map((c) => norm(c.n));
         if (ficaram.length > 1 && !iguais(ficaram, doCat)) junta(`o:${chave}`, d, { tipo: "ordemMicro", chave, tarefa: nomeT, ordem: obra.map((m) => norm(par.get(m)?.n ?? m.n)) });
@@ -243,7 +261,7 @@ function textoLicao(x: LicaoPlano): string {
   const em = `Em «${x.tarefa}»`;
   switch (x.tipo) {
     case "juntaMicro": return `${em} junta-se «${x.micro}»${x.depois ? ` depois de «${x.depois}»` : ""}${x.h ? ` (${nfmt(x.h)} h)` : ""}${x.soEm?.length ? ` (só ${x.soEm.map((a) => DIVISAO[a] ?? `em ${a}`).join(" e ")})` : ""}.`;
-    case "tiraMicro": return `${em} tira-se «${x.micro}».`;
+    case "tiraMicro": return `${em} tira-se «${x.micro}»${x.soEm?.length ? ` (${x.soEm.map((a) => DIVISAO[a] ?? `em ${a}`).join(" e ")})` : ""}.`;
     case "renomeiaMicro": return `${em}, «${x.micro}» chama-se «${x.para}».`;
     case "horasMicro": return `${em}, «${x.micro}» leva ${Math.round((x.razao ?? 1) * 100)}% das horas que o Catálogo dá.`;
     case "pontosMicro": return `${em}, «${x.micro}» leva estes pontos: ${(x.det ?? []).join("; ")}.`;
@@ -285,7 +303,7 @@ export function aplicarLicoesTarefa(t: Tarefa, S: Estado, p: Plano, valem: reado
     const tem = lista.some(de(x.micro ?? ""));
     if (x.tipo === "renomeiaMicro" && tem && x.para && !lista.some(de(x.para))) {
       lista = lista.map((m) => (de(x.micro!)(m) ? { ...m, n: x.para! } : m)); ditas.push(`«${x.micro}» passa a «${x.para}»`);
-    } else if (x.tipo === "tiraMicro" && tem) {
+    } else if (x.tipo === "tiraMicro" && tem && (!x.soEm?.length || x.soEm.some((a) => tiposAqui.includes(a)))) {
       lista = lista.filter((m) => !de(x.micro!)(m)); ditas.push(`Tira «${x.micro}»`);
     } else if (x.tipo === "horasMicro" && tem && x.razao) {
       let mudou = false;

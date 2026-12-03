@@ -29,6 +29,9 @@ export interface ExecTarefa {
   envios?: Envio[];
   /** 21/10: os passos das instruções já marcados pelo técnico (índices). 24/11: os ids das microtarefas marcadas (microtarefas.ts). */
   passos?: number[];
+  /** 3/12 (Rúben: «o gestor de obra pode diretamente clicar nas bolinhas das microtarefas para considerar terminado»): as microtarefas que o
+   *  gestor deu por feitas, já validadas (pelo id, com quem e quando). O técnico vê-as feitas e validadas e não as desmarca. */
+  passosValidados?: Record<string, { quem: string; q: string }>;
   /** 24/11: de onde vinha a lista de microtarefas quando o técnico marcou a primeira (sem lista própria na tarefa): as marcas são dela. */
   microDe?: "servico" | "infraspeak" | "catalogo" | "instrucoes";
   /** 11/11: pausada pelo responsável (o técnico vê-o no Hoje), com o porquê; retomar tira-a. */

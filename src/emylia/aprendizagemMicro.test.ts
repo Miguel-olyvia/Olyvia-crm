@@ -148,3 +148,30 @@ describe("o que só algumas divisões têm não vai para uma obra sem elas (3/12
     expect(tc.micro!.find((m) => m.n === "Remoção de pavimentos")?.dias).toBe(1);
   });
 });
+
+describe("os serviços juntados e as divisões com os passos genéricos não ensinam (3/12, 1015)", () => {
+  const areas = [{ nome: "Casa de banho comum", k: 0 }, { nome: "Cozinha", k: 1 }];
+  const ele = t("Eletricidade", { sk: "Eletricista", fase: 2, microMao: true, areas, juntadas: ["Eletricidade · casa de banho", "Eletricidade · cozinha", "Mão de Obra - Quadro Elétrico"],
+    micro: [
+      // a casa de banho ficou com os passos genéricos (sem horas): o gestor não a trabalhou
+      { id: 1, n: "Marcar caixas e tomadas", area: "Casa de banho comum" }, { id: 2, n: "Testar o circuito e o diferencial", area: "Casa de banho comum" },
+      { id: 1 + ID_AREA, n: "Passar o tubo", h: 2, area: "Cozinha" },
+      // o serviço do contrato, sem divisão
+      { id: 9, n: "Instalação do quadro elétrico", h: 15 },
+    ] });
+  const L = aprenderPlanos([obra(1050, [ele])], S);
+  it("não aprende o quadro do contrato nem os passos genéricos", () => {
+    const juntas = L.filter((x) => x.tipo === "juntaMicro").map((x) => x.micro);
+    expect(juntas).not.toContain("Instalação do quadro elétrico");
+    expect(juntas).not.toContain("Marcar caixas e tomadas");
+    expect(L.find((x) => x.tipo === "juntaMicro" && x.micro === "Passar o tubo")).toMatchObject({ soEm: ["cozinha"] });
+  });
+  it("o que se tirou só vale para a cozinha (a divisão trabalhada)", () => {
+    const tiras = L.filter((x) => x.tipo === "tiraMicro");
+    expect(tiras.every((x) => x.soEm?.join() === "cozinha")).toBe(true);
+    const tb = t("Eletricidade", { sk: "Eletricista", fase: 2, nomeObra: "Eletricidade da casa de banho" });
+    const antes = listaMicro(tb, S, plano([tb])).map((m) => m.n);
+    aplicarLicoesTarefa(tb, S, plano([tb]), L.filter((x) => x.aplica));
+    expect((tb.micro ?? listaMicro(tb, S, plano([tb]))).map((m) => m.n)).toEqual(antes);
+  });
+});

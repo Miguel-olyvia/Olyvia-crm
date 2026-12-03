@@ -4328,11 +4328,34 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (!t || d.obra.plano!.estado !== "em curso") return;
       const e = t.exec ?? { estado: "em curso", horas: 0, fotos: [] };
       if (e.estado === "validada" || e.estado === "feita") return;
+      // 3/12: a que o gestor já deu por feita e validou não se desmarca no telemóvel
+      if (e.passosValidados?.[String(k)]) return;
       // 24/11: sem lista própria na tarefa, fica dito de onde vinha a lista que o técnico marcou (as marcas são ids dessa lista)
       if (!t.micro && !e.microDe && !e.passos?.length) { const o = microtarefasDe(t, S, d.obra.plano).origem; if (o !== "obra") e.microDe = o; }
       const L = new Set(e.passos ?? []);
       if (L.has(k)) L.delete(k); else L.add(k);
       e.passos = [...L].sort((a, b) => a - b); t.exec = e;
+    },
+    /** 3/12 (Rúben: «o gestor de obra pode diretamente clicar nas bolinhas das microtarefas para considerar terminado, e no Gantt aparece
+     *  também a verde; se isto acontecer, no perfil do técnico aparece já como feito e validado»): o gestor dá uma microtarefa por feita (já
+     *  validada) ou volta atrás. Só com a obra em curso e a tarefa por validar. */
+    validarMicro(id: number, ti: number, k: number, feita: boolean): boolean {
+      if (!exigePerm("obra.planear")) return false;
+      const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
+      if (!p || !t) return false;
+      if (p.estado !== "em curso") { avisar({ msg: "A obra ainda não começou", sub: "As microtarefas dão-se por feitas com a obra em curso.", kind: "bad" }); return false; }
+      const e = t.exec ?? { estado: "em curso", horas: 0, fotos: [] };
+      if (e.estado === "validada") return false;
+      if (!t.micro && !e.microDe && !e.passos?.length) { const o = microtarefasDe(t, S, p).origem; if (o !== "obra") e.microDe = o; }
+      const L = new Set(e.passos ?? []), V = { ...(e.passosValidados ?? {}) };
+      const quem = PAPEIS[S.role].nome === "Filipe" ? "Filipe Rocha" : PAPEIS[S.role].nome;
+      if (feita) { L.add(k); V[String(k)] = { quem, q: agora() }; } else { L.delete(k); delete V[String(k)]; }
+      e.passos = [...L].sort((a, b) => a - b);
+      if (Object.keys(V).length) e.passosValidados = V; else delete e.passosValidados;
+      t.exec = e;
+      const n = listaMicro(t, S, p).find((m) => m.id === k)?.n ?? "microtarefa";
+      log(d, `Plano: ${t.nomeObra ?? t.nome} · «${n}» ${feita ? `feita e validada por ${quem}` : `volta a estar por fazer (${quem})`}`);
+      return true;
     },
     /** O registo do dia do técnico: as horas de hoje, as fotografias e a descrição. Com `feita`, pede a validação. */
     enviarRegisto(id: number, ti: number, m: { horas: number; fotos: string[]; nota: string; feita?: boolean }) {

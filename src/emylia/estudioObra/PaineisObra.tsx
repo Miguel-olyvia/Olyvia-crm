@@ -7,6 +7,7 @@
 //  · EquipaDaObra: quem está, as tarefas de cada um, onde está nos próximos dias (outra obra, férias), passar as tarefas a outra pessoa;
 //  · ClienteDaObra: avisar o cliente, a conversa, o que ele já viu, as adendas (aprovadas, recusadas, à espera);
 //  · FechoDaObra: o que falta para fechar, a segurança, a vistoria e o auto, e encerrar.
+import { ZonaLargarFotos } from "../ZonaLargarFotos";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, ArrowUpRight, CalendarClock, Wrench, Camera, Check, CheckCircle2, ChevronRight, Clock, Minus, Package, Pause, Play, Plus, RotateCcw, Scissors, Send, ShieldCheck, TrendingUp, Undo2, Users, X } from "lucide-react";
@@ -151,11 +152,14 @@ export function ExecucaoTarefa({ ctx, d, ti, simular, simulado, imprevisto }: {
               {modo === "feita" && <>
                 <p className="text-sm font-medium">Uma fotografia do trabalho feito</p>
                 <input ref={input} type="file" accept="image/*" multiple className="sr-only" aria-label="Fotografias do trabalho feito" onChange={(e) => { void F.juntar(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
-                <div className="flex flex-wrap items-center gap-2">
-                  {fotos.length > 0 && <Miniaturas fotos={fotos} tam="h-12 w-16" />}
-                  {fotos.length > 0 && <button type="button" onClick={() => F.tirar(fotos.length - 1)} className="min-h-10 px-2 text-sm text-muted-foreground hover:text-foreground">Tirar a última</button>}
-                  <Button type="button" variant="outline" className="min-h-10" disabled={F.cheio} onClick={() => input.current?.click()}><Camera className="mr-1.5 h-4 w-4" aria-hidden="true" />{fotos.length ? "Mais" : "Juntar"}</Button>
-                </div>
+                {/* 3/12 (Rúben: «permitir drag and drop imagens») */}
+                <ZonaLargarFotos juntar={(L) => { void F.juntar(L); }} desligada={F.cheio}>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {fotos.length > 0 && <Miniaturas fotos={fotos} tam="h-12 w-16" />}
+                    {fotos.length > 0 && <button type="button" onClick={() => F.tirar(fotos.length - 1)} className="min-h-10 px-2 text-sm text-muted-foreground hover:text-foreground">Tirar a última</button>}
+                    <Button type="button" variant="outline" className="min-h-10" disabled={F.cheio} onClick={() => input.current?.click()}><Camera className="mr-1.5 h-4 w-4" aria-hidden="true" />{fotos.length ? "Mais" : "Juntar"}</Button>
+                  </div>
+                </ZonaLargarFotos>
                 <EstadoFotos aGuardar={F.aGuardar} erro={F.erro} />
                 <label className="grid gap-1 text-sm font-medium">Nota (opcional)
                   <input value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: ficou como combinado com a cliente" className="h-11 rounded-xl border border-input bg-background px-3 text-[15px]" /></label>

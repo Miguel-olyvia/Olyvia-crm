@@ -123,8 +123,23 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
               return (
                 <li key={m.id} className={cn("rounded-lg px-2 py-1", on ? "bg-success/[0.07]" : "bg-muted/50")}>
                 <div className="flex min-h-11 flex-wrap items-center gap-x-2 gap-y-0.5">
-                  <span aria-hidden="true" className={cn("grid h-5 w-5 shrink-0 place-items-center rounded-md border-2", on ? "border-success bg-success text-white" : "border-input bg-card")}>{on && <Check className="h-3.5 w-3.5" />}</span>
-                  <span className="sr-only">{on ? "Feita pelo técnico:" : "Por fazer:"}</span>
+                  {/* 3/12 (Rúben: «o gestor de obra pode diretamente clicar nas bolinhas das microtarefas para considerar terminado»): com a obra em
+                      curso, a caixa dá-a por feita (já validada) ou volta atrás; o técnico vê-a feita e validada */}
+                  {(() => {
+                    const val = t.exec?.passosValidados?.[String(m.id)];
+                    const caixa = cn("grid h-5 w-5 shrink-0 place-items-center rounded-md border-2 transition-colors", on ? "border-success bg-success text-white" : "border-input bg-card");
+                    const marca = on && <Check className="h-3.5 w-3.5" aria-hidden="true" />;
+                    const pode = mexe && p.estado === "em curso" && t.exec?.estado !== "validada";
+                    return pode ? (
+                      <button type="button" role="checkbox" aria-checked={on} onClick={() => run(() => { A.validarMicro(d.id, ti, m.id, !on); })}
+                        aria-label={on ? `«${m.n}» ${val ? `feita e validada por ${val.quem}` : "feita pelo técnico"}. Voltar a pôr por fazer` : `Dar «${m.n}» por feita (fica validada)`}
+                        title={on ? (val ? `Feita e validada por ${val.quem} (${val.q})` : "Feita pelo técnico") : "Dar por feita (fica validada)"}
+                        className={cn(caixa, "hover:border-success focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-success focus-visible:ring-offset-1")}>{marca}</button>
+                    ) : (<>
+                      <span aria-hidden="true" className={caixa}>{marca}</span>
+                      <span className="sr-only">{on ? (val ? `Feita e validada por ${val.quem}:` : "Feita pelo técnico:") : "Por fazer:"}</span>
+                    </>);
+                  })()}
                   {editar ? (
                     <input autoFocus value={aEditar.n} aria-label="Texto da microtarefa" onChange={(e) => setAEditar({ id: m.id, n: e.target.value })} onBlur={gravarTexto} onKeyDown={teclaTexto}
                       className="h-9 min-w-0 flex-1 basis-[calc(100%-1.75rem)] rounded-lg border border-input bg-background px-2 text-sm" />

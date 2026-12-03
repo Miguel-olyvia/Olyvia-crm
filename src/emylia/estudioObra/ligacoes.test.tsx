@@ -83,10 +83,11 @@ describe("no Estúdio da obra", () => {
     expect(within(sec).getAllByRole("button", { name: /^Tirar a ligação com / }).length).toBeGreaterThan(0);
     fireEvent.click(within(sec).getByRole("button", { name: /Depende de…/ }));
     expect(within(sec).getByRole("group", { name: "Depende de" })).toBeTruthy();
-    // tirar abre a pré-visualização (não aplica sozinho)
+    // 3/12 (Rúben: «remover as ligações deve ser direto»): tirar faz-se logo, sem pré-visualização
+    const antes = JSON.stringify([p.tasks[mont].deps, p.tasks[mont].semDeps]);
     fireEvent.click(within(sec).getAllByRole("button", { name: /^Tirar a ligação com / })[0]);
-    const previa = screen.getByRole("region", { name: "Antes de aplicar" });
-    expect(within(previa).getByText(/^Tirar a ligação: /)).toBeTruthy();
-    expect(within(previa).getByRole("button", { name: /Tirar e aplicar/ })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Antes de aplicar" })).toBeNull();
+    expect(JSON.stringify([p.tasks[mont].deps, p.tasks[mont].semDeps])).not.toBe(antes);
+    expect(x.d.obra.alteracoes![0].t).toMatch(/^Ligação tirada/);
   });
 });

@@ -101,3 +101,17 @@ describe("Estúdio da obra: o teclado", () => {
     expect(fechado).toBe(true);
   });
 });
+
+describe("a divisão que vem do serviço do contrato (3/12)", () => {
+  // Rúben: «não escolhi divisão nenhuma mas aparece casa de banho comum»
+  it("vê-se diferente da escolhida à mão e diz que vem do contrato", () => {
+    const { S, d } = obraDeExemplo();
+    const t = d.obra.plano!.tasks.find((x) => !x.exec && !x.areas?.length)!;
+    t.nome = "MO Modelo Remodelação Completa - Casa de Banho Comum · regularização e rebocos";
+    const A = acoes(S, () => {}, (fn) => fn());
+    const ctx = { S, A, run: (fn: () => void) => fn(), go: (fn: () => void) => () => fn(), q: "" } as unknown as Ctx;
+    render(<EstudioObra ctx={ctx} d={d} fechar={() => {}} />);
+    const tag = screen.getByLabelText(/Área pelo serviço do contrato: Casa de banho comum \(não escolhida à mão\)/);
+    expect(within(tag).getByText("Casa de banho comum").getAttribute("title")).toMatch(/Não foi escolhida à mão/);
+  });
+});

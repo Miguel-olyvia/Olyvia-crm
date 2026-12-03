@@ -16,22 +16,25 @@ export function textoDuracao(h: number | null | undefined): string {
 }
 
 // a barra: metade para as duas primeiras horas (de 5 em 5 min), depois até 6 h (de 15 em 15), depois até 16 h (de 30 em 30)
-const TROCOS = [{ ate: 0.5, de: 0, a: 120, passo: 5 }, { ate: 0.8, de: 120, a: 360, passo: 15 }, { ate: 1, de: 360, a: 960, passo: 30 }];
-export function minutosDaPosicao(x: number): number {
+type Troco = { ate: number; de: number; a: number; passo: number };
+const TROCOS: Troco[] = [{ ate: 0.5, de: 0, a: 120, passo: 5 }, { ate: 0.8, de: 120, a: 360, passo: 15 }, { ate: 1, de: 360, a: 960, passo: 30 }];
+/** 3/12: para criar uma tarefa (pode ter vários dias): até 40 h, de hora a hora depois das 16 h */
+const TROCOS_LONGOS: Troco[] = [{ ate: 0.3, de: 0, a: 120, passo: 15 }, { ate: 0.55, de: 120, a: 480, passo: 30 }, { ate: 0.75, de: 480, a: 960, passo: 30 }, { ate: 1, de: 960, a: 2400, passo: 60 }];
+export function minutosDaPosicao(x: number, T: readonly Troco[] = TROCOS): number {
   const p = Math.max(0, Math.min(1, x));
   let ini = 0;
-  for (const t of TROCOS) {
+  for (const t of T) {
     if (p <= t.ate + 1e-9) {
       const v = t.de + ((p - ini) / (t.ate - ini)) * (t.a - t.de);
       return Math.round(v / t.passo) * t.passo;
     }
     ini = t.ate;
   }
-  return 960;
+  return T[T.length - 1].a;
 }
-export function posicaoDosMinutos(min: number): number {
+export function posicaoDosMinutos(min: number, T: readonly Troco[] = TROCOS): number {
   let ini = 0;
-  for (const t of TROCOS) {
+  for (const t of T) {
     if (min <= t.a) return ini + ((Math.max(min, t.de) - t.de) / (t.a - t.de)) * (t.ate - ini);
     ini = t.ate;
   }
@@ -197,5 +200,40 @@ export function BotaoEspera({ dias, nome, gravar, compacto }: { dias: number | n
         <div className="mt-3 flex"><button type="button" onClick={() => abrir(false)} className="ml-auto h-9 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">Feito</button></div>
       </PopoverContent>
     </Popover>
+  );
+}
+
+const MARCAS_LONGAS = [{ min: 0, t: "0" }, { min: 60, t: "1 h" }, { min: 240, t: "4 h" }, { min: 480, t: "8 h" }, { min: 960, t: "16 h" }, { min: 2400, t: "40 h" }];
+const ATALHOS_LONGOS = [30, 60, 120, 240, 480, 960, 1440, 2400];
+
+/** 3/12 (Rúben: «criação de tarefas: estes campos devem ser tal como a outra, com selecionar os minutos e horas com barra»): as horas de uma
+ *  tarefa nova no próprio formulário, com a mesma barra e os atalhos (até 40 h; uma tarefa pode ter vários dias). */
+export function HorasComBarra({ h, mudar, nome, min: minH = 0.25 }: { h: number; mudar: (h: number) => void; nome: string; min?: number }) {
+  const minutos = Math.round(h * 60), piso = Math.round(minH * 60);
+  const por = (m: number) => mudar(Math.max(piso, Math.min(2400, Math.round(m))) / 60);
+  const passoDe = (m: number) => (m < 120 ? 15 : m < 960 ? 30 : 60);
+  return (
+    <div className="rounded-2xl border border-border bg-background p-3">
+      <div className="flex items-center justify-between gap-2">
+        <Passo onClick={() => por(minutos - passoDe(minutos - 1))} rotulo="Menos tempo"><Minus className="h-4 w-4" aria-hidden="true" /></Passo>
+        <p className="flex items-baseline gap-1 tabular-nums" aria-live="polite">
+          {minutos >= 60 && <><span className="text-3xl font-semibold">{Math.floor(minutos / 60)}</span><span className="text-sm text-muted-foreground">h</span></>}
+          {(minutos % 60 !== 0 || minutos < 60) && <><span className="text-3xl font-semibold">{minutos >= 60 ? String(minutos % 60).padStart(2, "0") : minutos % 60}</span><span className="text-sm text-muted-foreground">min</span></>}
+        </p>
+        <Passo onClick={() => por(minutos + passoDe(minutos))} rotulo="Mais tempo"><Plus className="h-4 w-4" aria-hidden="true" /></Passo>
+      </div>
+      <Barra pos={posicaoDosMinutos(minutos, TROCOS_LONGOS)} mudar={(p) => por(minutosDaPosicao(p, TROCOS_LONGOS))} rotulo={`Horas de trabalho de ${nome}`} valorTxt={textoDuracao(minutos / 60)}
+        marcas={MARCAS_LONGAS.map((m) => ({ p: posicaoDosMinutos(m.min, TROCOS_LONGOS), t: m.t }))}
+        setas={(dir, grande) => por(grande ? minutos + dir * 60 : minutos + dir * passoDe(dir > 0 ? minutos : minutos - 1))} />
+      <div className="flex flex-wrap gap-1.5">
+        {ATALHOS_LONGOS.map((a) => (
+          <button key={a} type="button" onClick={() => por(a)} aria-pressed={minutos === a}
+            className={cn("h-8 rounded-full border px-2.5 text-xs font-medium tabular-nums transition-colors",
+              minutos === a ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary/50 hover:bg-primary/5")}>
+            {textoDuracao(a / 60)}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
