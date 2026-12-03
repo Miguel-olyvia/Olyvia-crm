@@ -232,7 +232,7 @@ export const FINANCEIRO: Grupo[] = [
     titulo: "Pagamento",
     // 3/11 (Rúben): no Negócio, este passo já não se preenche à mão (PagamentoDoCliente.tsx): o cliente diz no portal que pagou (a data
     // e a referência vêm de lá; o valor é o da fatura) e o Financeiro só valida, enquanto não houver Eticadata. A conta é opcional.
-    nota: "Preenche-se com o que o cliente diz no portal. O Financeiro só valida, enquanto não houver Eticadata.",
+    nota: "Preenche-se com o que o cliente diz no portal. O Financeiro só valida; com o TOConline ligado, a Olyvia confirma lá sozinha.",
     campos: [
       { k: "data_pag", l: "Data do pagamento", t: "data" },
       { k: "valor_recebido", l: "Valor recebido", t: "numero", un: "€" },

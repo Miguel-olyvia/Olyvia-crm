@@ -4,7 +4,7 @@ import { fireEvent, within } from "@testing-library/react";
 
 /** Escreve o número no campo da adenda, carrega em «Registar o número da fatura» e, sem ligação ao ERP, em «Registar sem confirmar». */
 export async function registarNoEcra(onde: HTMLElement, numero: string, semErp = true): Promise<void> {
-  fireEvent.change(within(onde).getByLabelText(/Número da fatura no Eticadata/), { target: { value: numero } });
+  fireEvent.change(within(onde).getByLabelText(/Número da fatura no TOConline/), { target: { value: numero } });
   fireEvent.click(within(onde).getByRole("button", { name: "Registar o número da fatura" }));
   if (semErp) fireEvent.click(await within(onde).findByRole("button", { name: "Registar sem confirmar" }));
 }

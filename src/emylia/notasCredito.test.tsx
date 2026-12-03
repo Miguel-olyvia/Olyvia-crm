@@ -92,7 +92,7 @@ describe("notas de crédito: o botão nos Pagamentos", () => {
     ecra(S, d);
     fireEvent.click(screen.getByRole("button", { name: "+ Registar nota de crédito" }));
     const form = screen.getByRole("form", { name: "Registar nota de crédito" });
-    fireEvent.change(within(form).getByLabelText(/Número da nota de crédito no Eticadata/), { target: { value: "NC 2026/14" } });
+    fireEvent.change(within(form).getByLabelText(/Número da nota de crédito no TOConline/), { target: { value: "NC 2026/14" } });
     fireEvent.change(within(form).getByLabelText(/Valor \(€, sem IVA\)/), { target: { value: "123,45" } });
     fireEvent.change(within(form).getByLabelText("Motivo"), { target: { value: "devolucao" } });
     fireEvent.click(within(form).getByRole("button", { name: "Registar e enviar ao cliente" }));
@@ -115,7 +115,7 @@ describe("notas de crédito: o botão nos Pagamentos", () => {
     ecra(S, d);
     fireEvent.click(screen.getByRole("button", { name: "+ Registar nota de crédito" }));
     const form = screen.getByRole("form", { name: "Registar nota de crédito" });
-    fireEvent.change(within(form).getByLabelText(/Número da nota de crédito no Eticadata/), { target: { value: "NC 2026/14" } });
+    fireEvent.change(within(form).getByLabelText(/Número da nota de crédito no TOConline/), { target: { value: "NC 2026/14" } });
     fireEvent.change(within(form).getByLabelText(/Valor \(€, sem IVA\)/), { target: { value: "10" } });
     fireEvent.change(within(form).getByLabelText("PDF da nota de crédito"), { target: { files: [new File(["x"], "nc.pdf", { type: "application/pdf" })] } });
     fireEvent.click(within(form).getByRole("button", { name: "Registar e enviar ao cliente" }));

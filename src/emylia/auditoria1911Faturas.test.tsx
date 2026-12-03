@@ -1,6 +1,6 @@
 // 19/11/2026 (auditoria, ponto 1): a Olyvia não inventa números de fatura nas adendas. Antes, na versão «Atual», faturarAdendas e
 // faturarParcelaAdenda criavam «FT 2026/n» com um contador (S.ft) que só existia no browser. Agora, como nas parcelas do contrato: o
-// Financeiro emite no Eticadata, escreve o número, a Olyvia confirma-o no ERP e regista-o (registarFaturaAdenda). O «Emitir a fatura» do
+// Financeiro emite no TOConline, escreve o número, a Olyvia confirma-o no ERP e regista-o (registarFaturaAdenda). O «Emitir a fatura» do
 // Hoje passou a «Registar a fatura» e leva ao campo do número.
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -66,13 +66,13 @@ describe("a Olyvia já não emite faturas das adendas", () => {
   });
 });
 
-describe("registarFaturaAdenda: o número do Eticadata, confirmado no ERP", () => {
+describe("registarFaturaAdenda: o número do TOConline, confirmado no ERP", () => {
   it("com a leitura do ERP: regista com o valor da parcela, diz no histórico que foi confirmada e lembra a leitura", () => {
     const { A, d, a } = preparar();
     const v = parcelasAdenda(d, a)[0].v;
     expect(A.registarFaturaAdenda(d.id, N, " FAT  15200126/801 ", info(v))).toBe(true);
     expect(a.faturas![0]).toMatchObject({ n: "FAT 15200126/801", i: 0, v });
-    expect(d.hist[0].t).toMatch(/Fatura FAT 15200126\/801 registada \(adenda .*\) · confirmada no Eticadata · por pagar/);
+    expect(d.hist[0].t).toMatch(/Fatura FAT 15200126\/801 registada \(adenda .*\) · confirmada no TOConline · por pagar/);
     expect(erpLembrado("FAT 15200126/801")?.total).toBe(v);
   });
 
@@ -80,7 +80,7 @@ describe("registarFaturaAdenda: o número do Eticadata, confirmado no ERP", () =
     const { A, d, a } = preparar();
     expect(A.registarFaturaAdenda(d.id, N, "FAT 15200126/802", null)).toBe(true);
     expect(a.faturas![0].n).toBe("FAT 15200126/802");
-    expect(d.hist[0].t).toMatch(/sem confirmar no Eticadata/);
+    expect(d.hist[0].t).toMatch(/sem confirmar no TOConline/);
   });
 
   it("recusa o número vazio, o repetido (do contrato ou de outra adenda) e a fatura anulada no ERP", () => {
@@ -95,7 +95,7 @@ describe("registarFaturaAdenda: o número do Eticadata, confirmado no ERP", () =
   it("o total no ERP diferente do da parcela: regista, mas avisa para confirmar o número", () => {
     const { A, d, avisar } = preparar();
     expect(A.registarFaturaAdenda(d.id, N, "FAT 15200126/803", info(1))).toBe(true);
-    expect(avisar).toHaveBeenCalledWith(expect.objectContaining({ msg: expect.stringMatching(/no Eticadata não é o da parcela/), kind: "bad" }));
+    expect(avisar).toHaveBeenCalledWith(expect.objectContaining({ msg: expect.stringMatching(/no TOConline não é o da parcela/), kind: "bad" }));
   });
 });
 
@@ -112,16 +112,16 @@ describe("o campo do número na lista «Pagamentos»", () => {
     await registarNoEcra(cartao, "FAT 15200126/804", false);
     await waitFor(() => expect(a.faturas?.[0]?.n).toBe("FAT 15200126/804"));
     expect(lerMock).toHaveBeenCalledWith("FAT 15200126/804");
-    expect(d.hist[0].t).toMatch(/confirmada no Eticadata/);
+    expect(d.hist[0].t).toMatch(/confirmada no TOConline/);
   });
 
   it("a fatura que não existe no ERP não se regista (e não há «Registar sem confirmar»)", async () => {
     const { S, d, a } = preparar();
-    lerMock.mockResolvedValue({ ok: false, motivo: "nao_existe", msg: "A fatura FAT 9/9 não existe no Eticadata (Emp_Z004)." });
+    lerMock.mockResolvedValue({ ok: false, motivo: "nao_existe", msg: "A fatura FAT 9/9 não existe no TOConline (Emp_Z004)." });
     render(<Montar S={S}>{(ctx) => <Pagamentos ctx={ctx} d={d} />}</Montar>);
     const cartao = screen.getByTestId(`fin-adenda-${N}`);
     await registarNoEcra(cartao, "FAT 9/9", false);
-    expect(await within(cartao).findByRole("alert")).toHaveTextContent(/não existe no Eticadata/);
+    expect(await within(cartao).findByRole("alert")).toHaveTextContent(/não existe no TOConline/);
     expect(within(cartao).queryByRole("button", { name: "Registar sem confirmar" })).toBeNull();
     expect(a.faturas ?? []).toHaveLength(0);
   });
@@ -130,14 +130,14 @@ describe("o campo do número na lista «Pagamentos»", () => {
     const { S, A, d } = preparar();
     A.abrirFaturaAdenda(d.id, N);
     render(<Montar S={S}>{(ctx) => <Pagamentos ctx={ctx} d={d} />}</Montar>);
-    expect(document.activeElement).toBe(screen.getByLabelText(/Número da fatura no Eticadata/));
+    expect(document.activeElement).toBe(screen.getByLabelText(/Número da fatura no TOConline/));
   });
 
   it("os Trabalhos a mais só mostram o estado: sem campo do número nem botão de pagamento", () => {
     const { S, d } = preparar();
     render(<Montar S={S}>{(ctx) => <TrabalhosAMais {...ctx} d={d} />}</Montar>);
     const cartao = screen.getByRole("listitem", { name: `Adenda ${N}` });
-    expect(within(cartao).queryByLabelText(/Número da fatura no Eticadata/)).toBeNull();
+    expect(within(cartao).queryByLabelText(/Número da fatura no TOConline/)).toBeNull();
     expect(within(cartao).queryByRole("button", { name: /Ok, já foi paga|Validar o pagamento/ })).toBeNull();
     expect(cartao.textContent).toMatch(/registam-se em «Pagamentos»/);
   });

@@ -71,14 +71,14 @@ describe("B · passoDe: o papel continua; com conta real, a permissão do passo 
     expect(passoDe("financeiro", null, "contactar")).toBe(false);
   });
 
-  it("Verificar no ERP pede negocios.registar_fatura OU negocios.validar_pagamento (antes de ler o Eticadata)", () => {
+  it("Verificar no ERP pede negocios.registar_fatura OU negocios.validar_pagamento (antes de ler o TOConline)", () => {
     reais([]);
     expect(permEmFaltaDoPasso({ role: "financeiro" }, "verificarErp")).toBe("finance.validate_payment");
     expect(podeVerificarErp("financeiro")).toBe(false);
     reais(["finance.validate_payment"]);
     expect(permEmFaltaDoPasso({ role: "financeiro" }, "verificarErp")).toBeNull();
     expect(podeVerificarErp("financeiro")).toBe(true);
-    // só a fatura (negocios.registar_fatura) também basta: a leitura do Eticadata não valida nada
+    // só a fatura (negocios.registar_fatura) também basta: a leitura do TOConline não valida nada
     reais(["finance.invoice"]);
     expect(permEmFaltaDoPasso({ role: "financeiro" }, "verificarErp")).toBeNull();
     expect(podeVerificarErp("financeiro")).toBe(true);
@@ -339,7 +339,7 @@ describe("I · a caixa de envio da conversa da obra pede pessoas.edit", () => {
 });
 
 /* ------------------------------------------------------------------ L: a fatura do ERP */
-describe("L · o número da fatura (lista «Pagamentos»): sem negocios.registar_fatura, nem campo nem Eticadata", () => {
+describe("L · o número da fatura (lista «Pagamentos»): sem negocios.registar_fatura, nem campo nem TOConline", () => {
   // 20/11 (auditoria F10): o formulário antigo (RegistarFaturaErp) saiu; o número escreve-se só na lista «Pagamentos»
   const negocio = () => {
     const S = seed(), d = S.deals.find((x) => x.id === 1027)!;
@@ -350,7 +350,7 @@ describe("L · o número da fatura (lista «Pagamentos»): sem negocios.registar
     const { S, d } = negocio();
     reais([]);
     render(<Montar S={S}>{(ctx) => <Pagamentos ctx={ctx} d={d} />}</Montar>);
-    expect(screen.queryByLabelText(/Número da fatura no Eticadata/)).toBeNull();
+    expect(screen.queryByLabelText(/Número da fatura no TOConline/)).toBeNull();
     expect(screen.getByText(SEM_PERM["finance.invoice"].sub)).toBeTruthy();
     expect(erp.ler).not.toHaveBeenCalled();
   });
@@ -358,11 +358,11 @@ describe("L · o número da fatura (lista «Pagamentos»): sem negocios.registar
     const { S, d } = negocio();
     reais(["finance.invoice"]);
     render(<Montar S={S}>{(ctx) => <Pagamentos ctx={ctx} d={d} />}</Montar>);
-    expect(screen.getByLabelText(/Número da fatura no Eticadata/)).toBeTruthy();
+    expect(screen.getByLabelText(/Número da fatura no TOConline/)).toBeTruthy();
     cleanup();
     definirPermissoesReais(null);
     render(<Montar S={S}>{(ctx) => <Pagamentos ctx={ctx} d={d} />}</Montar>);
-    expect(screen.getByLabelText(/Número da fatura no Eticadata/)).toBeTruthy();
+    expect(screen.getByLabelText(/Número da fatura no TOConline/)).toBeTruthy();
   });
   it("o «Próximo passo» do Financeiro já não traz um 2.º formulário: o botão abre a lista", () => {
     const { S, d } = negocio();

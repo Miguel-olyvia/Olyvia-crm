@@ -22,8 +22,8 @@ import { fazer } from "./pecas";
 import { adendaAssinada, registarFaturasAdenda } from "./testeAdenda";
 import { registarNoEcra } from "./testeFaturaAdenda";
 
-// 19/11 (auditoria): a fatura da adenda regista-se com o número do Eticadata; aqui o ERP não responde (regista-se sem confirmar)
-vi.mock("./erpEticadata", async (orig) => ({ ...(await orig<typeof import("./erpEticadata")>()), lerFaturaErp: vi.fn(async () => ({ ok: false, motivo: "sem_ligacao", msg: "Sem ligação ao Eticadata." })) }));
+// 19/11 (auditoria): a fatura da adenda regista-se com o número do TOConline; aqui o ERP não responde (regista-se sem confirmar)
+vi.mock("./erpEticadata", async (orig) => ({ ...(await orig<typeof import("./erpEticadata")>()), lerFaturaErp: vi.fn(async () => ({ ok: false, motivo: "sem_ligacao", msg: "Sem ligação ao TOConline." })) }));
 afterEach(() => { cleanup(); localStorage.clear(); });
 beforeEach(() => { esquecerInventario(); });
 
@@ -73,7 +73,7 @@ describe("o pagamento da adenda no bloco Pagamento, como o contrato", () => {
     expect(within(bloco).getByText(`Registar a fatura da adenda ${N} · 1.ª parcela`)).toBeTruthy();
     expect(within(bloco).getByText(`Validar o pagamento da adenda ${N} · 1.ª parcela`).closest("li")!.textContent).toMatch(/Depois da fatura\./);
     expect(within(bloco).queryByText("pronto")).toBeNull();
-    // 19/11 (auditoria): «Registar a fatura» leva ao negócio, ao campo do número (a Olyvia não emite); regista-se o do Eticadata
+    // 19/11 (auditoria): «Registar a fatura» leva ao negócio, ao campo do número (a Olyvia não emite); regista-se o do TOConline
     fireEvent.click(within(bloco).getByRole("button", { name: "Registar a fatura" }));
     expect(S).toMatchObject({ view: "negocio", deal: d.id, pulse: alvoFaturaAdenda(N) });
     expect(d.adendas![0].faturas ?? []).toHaveLength(0);
@@ -307,7 +307,7 @@ describe("as parcelas seguintes da adenda, como no contrato", () => {
     S.role = "financeiro";
     render(<Montar S={S}>{(ctx) => <DocumentosSimples {...ctx} d={d} />}</Montar>);
     let bloco = screen.getByTestId(`fin-adenda-${N}`);
-    const campo = () => within(screen.getByTestId(`fin-adenda-${N}`)).queryByLabelText(/Número da fatura no Eticadata/);
+    const campo = () => within(screen.getByTestId(`fin-adenda-${N}`)).queryByLabelText(/Número da fatura no TOConline/);
     expect(campo()).toBeNull();
     expect(within(bloco).queryByRole("button", { name: "Emitir a fatura" })).toBeNull();
     expect(bloco.textContent).toMatch(/Depois de paga a 1\.ª parcela\./);
@@ -316,7 +316,7 @@ describe("as parcelas seguintes da adenda, como no contrato", () => {
     expect((within(bloco).getByRole("button", { name: "Ok, já foi paga" }) as HTMLButtonElement).disabled).toBe(false);
     cleanup();
     render(<Montar S={S}>{(ctx) => <TrabalhosAMais {...ctx} d={d} />}</Montar>);
-    expect(screen.queryByLabelText(/Número da fatura no Eticadata/)).toBeNull();
+    expect(screen.queryByLabelText(/Número da fatura no TOConline/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Ok, já foi paga|Validar o pagamento/ })).toBeNull();
     cleanup();
 

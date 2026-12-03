@@ -232,7 +232,7 @@ describe("Negócios (Emylia ligada à base)", { timeout: 20000 }, () => {
       fireEvent.change(screen.getByLabelText("A ver como"), { target: { value: papel } });
       fireEvent.click(screen.getAllByText("Marta Lima")[0]);
       await waitFor(() => expect(screen.queryAllByText(/FT 2026\/77/).length).toBeGreaterThan(0));
-      // o passo «Pagamento» da fase Financeiro: «Validar à mão» (a fatura registada, sem ligação ao Eticadata)
+      // o passo «Pagamento» da fase Financeiro: «Validar à mão» (a fatura registada, sem ligação ao TOConline)
       fireEvent.click(screen.getAllByRole("button", { name: "Pagamento" })[0]);
       await waitFor(() => expect(botaoValidar().length).toBeGreaterThan(0));
     };

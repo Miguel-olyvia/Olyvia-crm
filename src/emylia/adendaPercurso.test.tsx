@@ -18,8 +18,8 @@ import { totaisAdenda, versaoAdenda } from "./adendas";
 import { adendaAssinada, registarFaturasAdenda } from "./testeAdenda";
 import { registarNoEcra } from "./testeFaturaAdenda";
 
-// 19/11 (auditoria): a fatura da adenda regista-se com o número do Eticadata; aqui o ERP não responde (regista-se sem confirmar)
-vi.mock("./erpEticadata", async (orig) => ({ ...(await orig<typeof import("./erpEticadata")>()), lerFaturaErp: vi.fn(async () => ({ ok: false, motivo: "sem_ligacao", msg: "Sem ligação ao Eticadata." })) }));
+// 19/11 (auditoria): a fatura da adenda regista-se com o número do TOConline; aqui o ERP não responde (regista-se sem confirmar)
+vi.mock("./erpEticadata", async (orig) => ({ ...(await orig<typeof import("./erpEticadata")>()), lerFaturaErp: vi.fn(async () => ({ ok: false, motivo: "sem_ligacao", msg: "Sem ligação ao TOConline." })) }));
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 beforeEach(() => { esquecerInventario(); });
@@ -148,7 +148,7 @@ describe("a adenda com o percurso do orçamento, de ponta a ponta", () => {
     expect(d.obra.plano!.tasks.some((t) => t.adenda === N)).toBe(true);
     cleanup();
 
-    // 9. o Financeiro regista a fatura da 1.ª parcela (50%, como no contrato), emitida no Eticadata (19/11: a Olyvia não a emite)
+    // 9. o Financeiro regista a fatura da 1.ª parcela (50%, como no contrato), emitida no TOConline (19/11: a Olyvia não a emite)
     expect(tarefa(S, d, "financeiro", /^Registar a fatura da adenda AD 2026\/1027-1 · 1\.ª parcela$/)?.p).toMatchObject({ act: "abrirFaturaAdenda", btn: "Registar a fatura" });
     S.role = "financeiro";
     render(<Montar S={S}>{(ctx) => <DocumentosSimples {...ctx} d={d} />}</Montar>);

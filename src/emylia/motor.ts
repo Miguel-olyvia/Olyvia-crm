@@ -1855,11 +1855,11 @@ export function proximo(d: Negocio, S: Estado): Proximo {
       // 19/10: na V2 a Olyvia não emite faturas: o Financeiro regista a do programa certificado (sem botão no passo)
       if (!d.fin.fatura && lerVersao() !== "atual") return { t: "Registar a fatura", sub: "Emita-a no programa de faturação certificado e registe-a no Financeiro do negócio.", who: "financeiro" };
       // 22/10: no V1 também não: emite-se no Eticadata, regista-se aqui o número e a Olyvia lê no ERP se já foi paga (erpEticadata.ts)
-      if (!d.fin.fatura) return { t: "Registar a fatura do ERP", sub: "Emita-a no Eticadata e escreva o número na lista «Pagamentos». A Olyvia confirma no ERP se já foi paga.", btn: "Registar o número da fatura", act: "registarFaturaErp", who: "financeiro" };
+      if (!d.fin.fatura) return { t: "Registar a fatura do ERP", sub: "Emita-a no TOConline e escreva o número na lista «Pagamentos». A Olyvia confirma no ERP se já foi paga.", btn: "Registar o número da fatura", act: "registarFaturaErp", who: "financeiro" };
       // 3/11 (Rúben): a fatura vai ao portal com os dados para pagar. Seguida no Eticadata, passa a paga sozinha quando o ERP o disser;
       // validar à mão é opcional, com ou sem o aviso do cliente no portal. 20/11 (auditoria F10): o mesmo botão da lista «Pagamentos»,
       // «Ok, já foi paga»; o Eticadata é só texto (a lista volta a lê-lo sozinha a cada minuto)
-      if (d.fin.erp) return { t: "À espera do pagamento", sub: `${d.fin.fatura.n}: ${resumoErp(d.fin.erp)}. A Olyvia vê no Eticadata quando for paga.`, btn: "Ok, já foi paga", act: "validar", who: "financeiro" };
+      if (d.fin.erp) return { t: "À espera do pagamento", sub: `${d.fin.fatura.n}: ${resumoErp(d.fin.erp)}. A Olyvia vê no TOConline quando for paga.`, btn: "Ok, já foi paga", act: "validar", who: "financeiro" };
       if (d.f.comprovativo) return { t: "Validar o pagamento", sub: `O cliente diz que pagou a ${d.fin.fatura.n}${d.f.data_pag ? " a " + d.f.data_pag.split("-").reverse().join("/") : ""} · ${d.f.comprovativo}. Confirmar que o valor entrou na conta; o recibo é emitido ao validar.`, btn: "Ok, já foi paga", act: "validar", who: "financeiro" };
       return { t: "À espera do pagamento", sub: `A ${d.fin.fatura.n} está no portal do cliente, com os dados para pagar. Quando o valor entrar na conta, confirme aqui.`, btn: "Ok, já foi paga", act: "validar", who: "financeiro" };
     }
@@ -2520,14 +2520,14 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
   // o servidor recusava). `repetido`: a verificação em segundo plano já tinha visto a fatura paga; não avisa outra vez.
   const pagoNoErp = (d: Negocio, i: InfoErp, repetido = false) => {
     if (!podeNeg(S.role, "finance.validate_payment")) {
-      if (!repetido) avisar({ msg: "Paga no ERP: falta o Financeiro validar o pagamento", sub: `${d.fin.fatura?.n ?? "A fatura"} está paga no Eticadata. Validar o pagamento pede a permissão negocios.validar_pagamento.`, kind: "" });
+      if (!repetido) avisar({ msg: "Paga no ERP: falta o Financeiro validar o pagamento", sub: `${d.fin.fatura?.n ?? "A fatura"} está paga no TOConline. Validar o pagamento pede a permissão negocios.validar_pagamento.`, kind: "" });
       return;
     }
     const r = i.recibos[i.recibos.length - 1];
     d.f.valor_recebido = String(i.pago);
     if (r) { d.f.data_pag = r.data; d.f.comprovativo = r.n + (r.meio ? " · " + r.meio : ""); }
-    log(d, `Pagamento confirmado no Eticadata · ${d.fin.fatura!.n} paga${r ? " com o " + r.n : ""}`);
-    pago(d, { n: r?.n || "recibo no ERP", q: r ? r.data.slice(8, 10) + "/" + r.data.slice(5, 7) : "hoje" }, "no Eticadata");
+    log(d, `Pagamento confirmado no TOConline · ${d.fin.fatura!.n} paga${r ? " com o " + r.n : ""}`);
+    pago(d, { n: r?.n || "recibo no ERP", q: r ? r.data.slice(8, 10) + "/" + r.data.slice(5, 7) : "hoje" }, "no TOConline");
   };
   /** 19/11 (auditoria): quem aceita (a pessoa, não o papel): a da conta; no protótipo, o técnico que se vê, ou o nome do papel. */
   const quemAceita = (): { n: string; id: string } => {
@@ -2591,7 +2591,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
     if (!a.faturas) a.faturas = F;
     const f: FaturaAdenda = { n: numero, q: agora(), i: x.i, l: x.l, p: x.p, v: x.v };
     a.faturas.push(f);
-    const onde = info ? `confirmada no Eticadata · ${resumoErp(info)}` : info === null ? "sem confirmar no Eticadata (sem ligação ao ERP)" : "emitida no programa certificado";
+    const onde = info ? `confirmada no TOConline · ${resumoErp(info)}` : info === null ? "sem confirmar no TOConline (sem ligação ao ERP)" : "emitida no programa certificado";
     log(d, `Fatura ${f.n} registada (adenda ${a.n}, ${nomeParcela(f.i)}: ${x.l.toLowerCase()}, ${eur(f.v)} € com IVA) · ${onde}`);
     return f;
   };
@@ -3851,7 +3851,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (!x || x.i === 0 || x.fatura) return false;
       if (!d.fin.pago) { avisar({ msg: "Primeiro, a 1.ª parcela paga", sub: "As parcelas seguintes faturam-se depois", kind: "bad" }); return false; }
       if (!x.devida) { avisar({ msg: "Ainda não é a vez desta parcela", sub: x.momento === "arranque" ? "Cai no Financeiro quando as Operações carregam em «Arrancar a obra»" : x.momento === "fim" ? "Cai no Financeiro no fim da obra, antes da entrega" : "Cai no Financeiro com a obra a andar", kind: "bad" }); return false; }
-      if (!n) { avisar({ msg: "Escreva o número da fatura", sub: "Como aparece no Eticadata", kind: "bad" }); return false; }
+      if (!n) { avisar({ msg: "Escreva o número da fatura", sub: "Como aparece no TOConline", kind: "bad" }); return false; }
       if ((d.fin.tranches ?? []).some((f) => f.numero.trim().toLowerCase() === n.toLowerCase()) || d.fin.fatura?.n.trim().toLowerCase() === n.toLowerCase()) { avisar({ msg: `A fatura ${n} já está registada`, sub: "Cada parcela tem a sua fatura", kind: "bad" }); return false; }
       d.fin.tranches = comFaturaDaParcela(S, d, x, n);
       log(d, `Fatura ${n} registada · ${nomeDaParcela(x)} · ${eur(x.v)} € · enviada ao portal do cliente`);
@@ -3904,9 +3904,9 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       d.fin.erp = info ?? null;
       if (info) lembrarErp(n, info);
       // 26/10: sem leitura do ERP, a fatura fica registada sem confirmar (antes dizia "emitida no Eticadata" na mesma)
-      log(d, info ? `Fatura ${n} registada · confirmada no Eticadata · ${resumoErp(info)}` : `Fatura ${n} registada sem confirmar no Eticadata (sem ligação ao ERP)`);
+      log(d, info ? `Fatura ${n} registada · confirmada no TOConline · ${resumoErp(info)}` : `Fatura ${n} registada sem confirmar no TOConline (sem ligação ao ERP)`);
       avisarDocumento(d, "fatura", "Fatura " + n);
-      avisar({ msg: `Fatura ${n} registada`, sub: info ? `No Eticadata: ${resumoErp(info)}` : "Sem ligação ao Eticadata: valide o pagamento à mão", kind: "ok" });
+      avisar({ msg: `Fatura ${n} registada`, sub: info ? `No TOConline: ${resumoErp(info)}` : "Sem ligação ao TOConline: valide o pagamento à mão", kind: "ok" });
       if (info && nifDiferente(d, info))
         avisar({ msg: "O NIF da fatura no ERP não é o do negócio", sub: `ERP: ${info.nif} · negócio: ${d.f.nif_fat}. Confirme o número da fatura: o pagamento não se valida sozinho.`, kind: "bad", atraso: 400 });
       // 23/10: com o NIF diferente, nunca se dá como paga sozinha (valida-se à mão, depois de confirmar)
@@ -3919,7 +3919,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       void lerFaturaErp(n).then((r) => run(() => {
         const d = deal(id);
         if (!d || d.fin.pago || d.fin.fatura?.n !== n) return;
-        if (!("info" in r)) { if (!calado) avisar({ msg: "Não deu para ler o Eticadata", sub: r.msg, kind: "bad" }); return; }
+        if (!("info" in r)) { if (!calado) avisar({ msg: "Não deu para ler o TOConline", sub: r.msg, kind: "bad" }); return; }
         const antes = d.fin.erp?.estado;
         d.fin.erp = r.info;
         lembrarErp(n, r.info);
@@ -3927,7 +3927,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
           // 23/10: paga no ERP, mas com outro NIF: não se valida sozinha; avisa (uma vez, se for a verificação em segundo plano)
           if (!calado || antes !== r.info.estado) avisar({ msg: `${n}: paga no ERP, mas com outro NIF`, sub: `ERP: ${r.info.nif} · negócio: ${d.f.nif_fat}. Confirme o número da fatura e valide à mão.`, kind: "bad" });
         } else if (r.info.estado === "paga") pagoNoErp(d, r.info, calado && antes === "paga");
-        else if (!calado || antes !== r.info.estado) avisar({ msg: `${n}: ${resumoErp(r.info)}`, sub: "Lido agora no Eticadata", kind: "" });
+        else if (!calado || antes !== r.info.estado) avisar({ msg: `${n}: ${resumoErp(r.info)}`, sub: "Lido agora no TOConline", kind: "" });
       }));
     },
     abrirPlano(id: number) { S.view = "operacoes"; S.op = id; S.deal = null; },
@@ -5744,13 +5744,13 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
      *  para quem ainda a chamar. */
     faturarAdendas(id: number, n?: string) {
       if (!exigePerm("finance.invoice")) return;
-      avisar({ msg: "A Olyvia não emite faturas", sub: "Emita a fatura da adenda no Eticadata e registe o número no negócio («Registar a fatura»)", kind: "bad" });
+      avisar({ msg: "A Olyvia não emite faturas", sub: "Emita a fatura da adenda no TOConline e registe o número no negócio («Registar a fatura»)", kind: "bad" });
       void id; void n;
     },
     /** 19/11 (auditoria): como faturarAdendas, recusa: a fatura de cada parcela regista-se com o número do Eticadata. */
     faturarParcelaAdenda(id: number, n: string) {
       if (!exigePerm("finance.invoice")) return;
-      avisar({ msg: "A Olyvia não emite faturas", sub: "Emita a fatura da adenda no Eticadata e registe o número no negócio («Registar a fatura»)", kind: "bad" });
+      avisar({ msg: "A Olyvia não emite faturas", sub: "Emita a fatura da adenda no TOConline e registe o número no negócio («Registar a fatura»)", kind: "bad" });
       void id; void n;
     },
     /** 19/11 (auditoria): o passo «Registar a fatura» de uma adenda (Hoje do Financeiro): abre o negócio no sítio onde se escreve o número. */
@@ -5801,17 +5801,17 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (!exigePerm("finance.invoice")) return false;
       const num = numero.trim().replace(/\s+/g, " ");
       if (!a) return false;
-      if (!num) { avisar({ msg: "Escreva o número da fatura", sub: "Como aparece no Eticadata", kind: "bad" }); return false; }
+      if (!num) { avisar({ msg: "Escreva o número da fatura", sub: "Como aparece no TOConline", kind: "bad" }); return false; }
       const pf = parcelaFaturavel(d, a);
       if (pf.motivo) { if (pf.p) avisar({ msg: `A ${nomeParcela(pf.p.i)} ainda não se regista`, sub: `Adenda ${a.n} · ${pf.motivo}`, kind: "bad" }); return false; }
       if (faturaJaRegistada(d, num)) { avisar({ msg: `A fatura ${num} já está registada`, sub: "Cada parcela tem a sua fatura", kind: "bad" }); return false; }
-      if (info?.estado === "anulada") { avisar({ msg: `A fatura ${num} está anulada no Eticadata`, sub: "Registe a fatura em vigor", kind: "bad" }); return false; }
+      if (info?.estado === "anulada") { avisar({ msg: `A fatura ${num} está anulada no TOConline`, sub: "Registe a fatura em vigor", kind: "bad" }); return false; }
       const f = registarParcela(d, a, num, info);
       if (!f) return false;
       if (info) lembrarErp(num, info);
-      avisar({ msg: `Fatura ${num} registada`, sub: `Adenda ${a.n} · ${nomeParcela(f.i)} · ${info ? "no Eticadata: " + resumoErp(info) : info === null ? "sem ligação ao Eticadata: valide o pagamento à mão" : "vai para o portal do cliente"}`, kind: "ok" });
+      avisar({ msg: `Fatura ${num} registada`, sub: `Adenda ${a.n} · ${nomeParcela(f.i)} · ${info ? "no TOConline: " + resumoErp(info) : info === null ? "sem ligação ao TOConline: valide o pagamento à mão" : "vai para o portal do cliente"}`, kind: "ok" });
       if (info && Math.abs(info.total - f.v) > 0.01)
-        avisar({ msg: `O total da ${num} no Eticadata não é o da parcela`, sub: `ERP: ${eur(info.total)} € · ${nomeParcela(f.i)} da adenda ${a.n}: ${eur(f.v)} €. Confirme o número da fatura.`, kind: "bad", atraso: 400 });
+        avisar({ msg: `O total da ${num} no TOConline não é o da parcela`, sub: `ERP: ${eur(info.total)} € · ${nomeParcela(f.i)} da adenda ${a.n}: ${eur(f.v)} €. Confirme o número da fatura.`, kind: "bad", atraso: 400 });
       if (info && nifDiferente(d, info))
         avisar({ msg: "O NIF da fatura no ERP não é o do negócio", sub: `ERP: ${info.nif} · negócio: ${d.f.nif_fat}. Confirme o número da fatura.`, kind: "bad", atraso: 400 });
       return true;

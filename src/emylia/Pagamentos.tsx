@@ -9,10 +9,12 @@ import { cn } from "@/lib/utils";
 import { acertoDoValorPendente, eur, type Negocio } from "./motor";
 import type { Ctx } from "./pecas";
 import { SEM_PERM, pelaPermissaoAlguma, podeNeg, podeVerificarErp } from "./permissoes";
-import { lerFaturaErp } from "./erpEticadata";
+import { ERP_NOME, lerFaturaErp } from "./erpEticadata";
 import { alvoFaturaAdenda } from "./adendas";
+import { documentoDaParcela, totalDasLinhas, type LinhaDoc, type TaxaIva } from "./documentoErp";
+import { emitirNoErp, infoDoEmitido, pdfDoErp, podeEmitirNoErp, testarNoErp, useLigacaoErp, type Testado } from "./erpToconline";
 import { em3, ibanAVista, mbDisponivel, metodoDe, referenciaMb, useDadosPagamento } from "./pagamentoCliente";
-import { gruposPagamentos, type GrupoPagamentos, type LinhaPagamento } from "./listaPagamentos";
+import { gruposPagamentos, linhasPagamentos, type GrupoPagamentos, type LinhaPagamento } from "./listaPagamentos";
 import { modoReal, orgDoModoReal } from "./acessosPortal";
 import { MOTIVOS_NC, NC_MAX_MB, aberturaNc, quandoNc, temFaturaRegistada, type MotivoNc, type NotaCredito } from "./notasCredito";
 import { baixarPdfNc, registarNotaCreditoReal } from "./notasCreditoReal";
@@ -48,6 +50,65 @@ function ComoPaga({ d }: { d: Negocio }) {
   );
 }
 
+const DIAS: Record<string, number> = { "15 dias": 15, "30 dias": 30 };
+const eurLinha = (L: LinhaDoc[]) => `${eur(totalDasLinhas(L))} €`;
+
+/** 03/12/2026: «Emitir a fatura no TOConline»: confirma (o documento fica certificado e não se apaga), emite e regista o número como o
+ *  registo à mão. «Testar sem emitir» cria um rascunho no TOConline, confere o total e apaga-o. */
+function EmitirNoErp({ ctx, d, x, registar, outro }: { ctx: Ctx; d: Negocio; x: LinhaPagamento; registar: (n: string, info: ReturnType<typeof infoDoEmitido>) => void; outro: () => void }) {
+  const org = orgDoModoReal();
+  const [fase, setFase] = useState<"inicio" | "confirmar" | "a_emitir" | "a_testar">("inicio");
+  const [erro, setErro] = useState<string | null>(null);
+  const [teste, setTeste] = useState<Testado | null>(null);
+  const L = documentoDaParcela(ctx.S, d, x);
+  const nif = (d.f.nif_fat ?? "").replace(/\D/g, ""), nome = d.f.nome_fiscal?.trim() || d.nome;
+  if (!org) return null;
+  const pedido = { org, negocio: d.id, chave: x.chave, tipo: "FT" as const, linhas: L, vencimentoDias: DIAS[d.f.vencimento ?? ""] };
+  const semDados = !/^\d{9}$/.test(nif) ? "Faltam os dados de faturação do cliente (o NIF)." : !L.length ? "Não deu para fazer as linhas da fatura (sem valor)." : null;
+  const emitir = async () => {
+    setFase("a_emitir"); setErro(null);
+    try {
+      const e = await emitirNoErp(pedido);
+      registar(e.numero, infoDoEmitido(e, nif));
+    } catch (z) {
+      setErro(z instanceof Error ? z.message : `Não foi possível emitir no ${ERP_NOME}.`);
+    } finally { setFase("inicio"); }
+  };
+  const testar = async () => {
+    setFase("a_testar"); setErro(null); setTeste(null);
+    try { setTeste(await testarNoErp(pedido)); } catch (z) { setErro(z instanceof Error ? z.message : "O teste falhou."); } finally { setFase("inicio"); }
+  };
+  return (
+    <div className="mt-3 space-y-2" data-testid={`emitir-${x.chave}`}>
+      {fase === "confirmar" ? (
+        <div className="rounded-xl border border-warning/50 bg-warning/10 p-3 text-[15px]" role="alertdialog" aria-label="Confirmar a emissão">
+          <p className="font-medium">Emitir a fatura de {eurLinha(L)} (com IVA) a {nome}, NIF {nif}?</p>
+          <ul className="mt-1 list-disc pl-5 text-muted-foreground">{L.map((l) => <li key={l.descricao}>{l.descricao}: {eur(l.base)} € + IVA {l.taxa}%</li>)}</ul>
+          <p className="mt-1">Fica certificada no {ERP_NOME} e não se apaga (corrige-se com uma nota de crédito).</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <Button size="lg" onClick={() => void emitir()}>Confirmar e emitir</Button>
+            <Button size="lg" variant="ghost" onClick={() => setFase("inicio")}>Cancelar</Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="lg" disabled={!!semDados || fase !== "inicio"} onClick={() => setFase("confirmar")}>{fase === "a_emitir" ? `A emitir no ${ERP_NOME}…` : `Emitir a fatura no ${ERP_NOME}`}</Button>
+          <Button size="lg" variant="outline" disabled={!!semDados || fase !== "inicio"} onClick={() => void testar()}>{fase === "a_testar" ? "A testar…" : "Testar sem emitir"}</Button>
+        </div>
+      )}
+      {semDados && <p className="text-sm text-muted-foreground">{semDados}</p>}
+      {teste && (
+        <p role="status" className={cn("rounded-xl px-3 py-2 text-[15px]", teste.bate ? "bg-success/10" : "bg-destructive/10")}>
+          {teste.bate ? "Teste certo" : "O total não bate"}: o {ERP_NOME} calculou {eur(teste.total)} € para {teste.cliente.nome} (NIF {teste.cliente.nif}), série {teste.serie}
+          {teste.bate ? "" : `; a Olyvia espera ${eur(teste.esperado)} €`}. O rascunho foi apagado: nada ficou emitido.
+        </p>
+      )}
+      {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
+      <button type="button" className="text-sm font-medium text-primary underline-offset-4 hover:underline" onClick={outro}>Já emitiu no {ERP_NOME}? Escrever o número</button>
+    </div>
+  );
+}
+
 /** O número da fatura (ou da nota de crédito) emitida no Eticadata. A 1.ª fatura do contrato e as das adendas confirmam-se no ERP antes de
  *  se registarem; sem ligação ao ERP, regista-se sem confirmar. */
 function RegistarNumero({ ctx, d, x }: { ctx: Ctx; d: Negocio; x: LinhaPagamento }) {
@@ -58,6 +119,8 @@ function RegistarNumero({ ctx, d, x }: { ctx: Ctx; d: Negocio; x: LinhaPagamento
   const campo = useRef<HTMLInputElement>(null);
   const id = useId();
   const nota = x.tipo === "nota";
+  const { ligacao } = useLigacaoErp(orgDoModoReal());
+  const [aMao, setAMao] = useState(false);
   // o «Registar a fatura» do Hoje (A.abrirFaturaAdenda) traz o cursor para aqui
   const meu = x.adenda ? alvoFaturaAdenda(x.adenda) : x.tipo === "contrato" && x.i === 0 ? "sec-4" : null;
   const alvo = !!meu && (S.pulse === meu || focoPendente === meu);
@@ -82,10 +145,12 @@ function RegistarNumero({ ctx, d, x }: { ctx: Ctx; d: Negocio; x: LinhaPagamento
       : A.registarFaturaParcela(d.id, x.tranche!, n);
     if (ok) { setNumero(""); setErro(null); }
   });
+  // 03/12: com o TOConline ligado, emite-se lá (a fatura das parcelas e das adendas); o número escrito à mão fica como alternativa
+  if (!nota && !aMao && podeEmitirNoErp(ligacao)) return <EmitirNoErp ctx={ctx} d={d} x={x} registar={(n, info) => gravar(n, info)} outro={() => setAMao(true)} />;
   const registar = async (e: FormEvent) => {
     e.preventDefault();
     const n = limpo();
-    if (!n) { setErro({ msg: nota ? "Escreva o número da nota de crédito." : "Escreva o número da fatura, como aparece no Eticadata.", semLigacao: false }); return; }
+    if (!n) { setErro({ msg: nota ? "Escreva o número da nota de crédito." : `Escreva o número da fatura, como aparece no ${ERP_NOME}.`, semLigacao: false }); return; }
     // as parcelas do contrato a seguir à 1.ª e a nota de crédito registam-se sem ler o ERP (como até aqui)
     if (nota || (x.tipo === "contrato" && x.i > 0)) { gravar(n, undefined); return; }
     setALer(true); setErro(null);
@@ -96,7 +161,7 @@ function RegistarNumero({ ctx, d, x }: { ctx: Ctx; d: Negocio; x: LinhaPagamento
   };
   return (
     <form onSubmit={registar} className="mt-3 grid gap-1.5" aria-label={`Registar ${nota ? "a nota de crédito" : "a fatura"} · ${x.titulo}`}>
-      <label htmlFor={id} className="text-sm text-muted-foreground">{nota ? "Número da nota de crédito no Eticadata" : "Número da fatura no Eticadata"}</label>
+      <label htmlFor={id} className="text-sm text-muted-foreground">{nota ? `Número da nota de crédito no ${ERP_NOME}` : `Número da fatura no ${ERP_NOME}`}</label>
       <div className="flex flex-wrap gap-2">
         <input id={id} ref={campo} value={numero} onChange={(e) => setNumero(e.target.value)} placeholder={nota ? "NC 2026/…" : "FAT 15200126/538"} autoComplete="off"
           className="h-11 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-[15px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 sm:max-w-xs"
@@ -125,10 +190,43 @@ function FormNotaCredito({ ctx, d, motivo0 = "desconto", valor0, fechar }: { ctx
   const [erro, setErro] = useState<string | null>(null);
   const id = useId();
   const org = orgDoModoReal();
+  // 03/12: com o TOConline ligado, a nota de crédito emite-se lá (ligada à fatura que corrige) e o PDF vem de lá
+  const { ligacao } = useLigacaoErp(org);
+  const [aMao, setAMao] = useState(false);
+  const faturas = [...new Set(linhasPagamentos(ctx.S, d).filter((y) => y.tipo !== "nota" && y.numero).map((y) => y.numero!))];
+  const [origem, setOrigem] = useState(faturas[faturas.length - 1] ?? "");
+  const [taxa, setTaxa] = useState<TaxaIva>(6);
+  const [chaveNc] = useState(() => "nc:" + Math.random().toString(36).slice(2, 12));
+  const concluir = (n: string, lista: Awaited<ReturnType<typeof registarNotaCreditoReal>>) => run(() => {
+    d.f.nc_lista = JSON.stringify(lista);
+    // a da retificação regista também o acerto do valor (o plano aprova-se e a encomenda segue, como até aqui)
+    if (motivo === "retificacao" && !d.f.nota_credito?.trim() && acertoDoValorPendente(d)) A.registarNotaCredito(d.id, n);
+    else d.hist.push({ t: `Nota de crédito ${n} registada e enviada ao portal do cliente`, q: new Date().toLocaleDateString("pt-PT"), k: "a" });
+  });
+  const noErp = !aMao && podeEmitirNoErp(ligacao) && faturas.length > 0;
+  const emitir = async (e: FormEvent) => {
+    e.preventDefault();
+    const v = Number(valor.replace(/\s/g, "").replace(",", "."));
+    if (!origem) { setErro("Escolha a fatura que a nota de crédito corrige."); return; }
+    if (!(v > 0)) { setErro("Indique o valor da nota de crédito, sem IVA (maior do que 0)."); return; }
+    if (!org) return;
+    setAEnviar(true); setErro(null);
+    try {
+      const linhas: LinhaDoc[] = [{ descricao: `Obra ${d.id} · ${MOTIVOS_NC[motivo]} da fatura ${origem}`, base: Math.round(v * 100) / 100, taxa }];
+      const nc = await emitirNoErp({ org, negocio: d.id, chave: chaveNc, tipo: "NC", linhas, origem });
+      const lista = await registarNotaCreditoReal(org, d.id, { numero: nc.numero, valor: v, motivo }, await pdfDoErp(org, nc.id, nc.numero));
+      concluir(nc.numero, lista);
+      fechar?.();
+    } catch (x) {
+      setErro(x instanceof Error && x.message ? x.message : `Não foi possível emitir a nota de crédito no ${ERP_NOME}.`);
+    } finally {
+      setAEnviar(false);
+    }
+  };
   const registar = async (e: FormEvent) => {
     e.preventDefault();
     const n = numero.trim().replace(/\s+/g, " "), v = Number(valor.replace(/\s/g, "").replace(",", "."));
-    if (!n) { setErro("Escreva o número da nota de crédito, como aparece no Eticadata."); return; }
+    if (!n) { setErro(`Escreva o número da nota de crédito, como aparece no ${ERP_NOME}.`); return; }
     if (!(v > 0)) { setErro("Indique o valor da nota de crédito, sem IVA (maior do que 0)."); return; }
     if (!pdf) { setErro("Escolha o PDF da nota de crédito: é o que o cliente vê no portal."); return; }
     if (!/pdf$/i.test(pdf.type) && !/\.pdf$/i.test(pdf.name)) { setErro("O ficheiro tem de ser o PDF da nota de crédito."); return; }
@@ -136,13 +234,7 @@ function FormNotaCredito({ ctx, d, motivo0 = "desconto", valor0, fechar }: { ctx
     if (!org) return;
     setAEnviar(true); setErro(null);
     try {
-      const lista = await registarNotaCreditoReal(org, d.id, { numero: n, valor: v, motivo }, pdf);
-      run(() => {
-        d.f.nc_lista = JSON.stringify(lista);
-        // a da retificação regista também o acerto do valor (o plano aprova-se e a encomenda segue, como até aqui)
-        if (motivo === "retificacao" && !d.f.nota_credito?.trim() && acertoDoValorPendente(d)) A.registarNotaCredito(d.id, n);
-        else d.hist.push({ t: `Nota de crédito ${n} registada e enviada ao portal do cliente`, q: new Date().toLocaleDateString("pt-PT"), k: "a" });
-      });
+      concluir(n, await registarNotaCreditoReal(org, d.id, { numero: n, valor: v, motivo }, pdf));
       fechar?.();
     } catch (x) {
       setErro(x instanceof Error && x.message ? x.message : "Não foi possível registar a nota de crédito.");
@@ -151,9 +243,38 @@ function FormNotaCredito({ ctx, d, motivo0 = "desconto", valor0, fechar }: { ctx
     }
   };
   const campo = "h-11 min-w-0 rounded-lg border border-input bg-background px-3 text-[15px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/20";
+  if (noErp) return (
+    <form onSubmit={emitir} className="mt-3 grid gap-3 sm:grid-cols-2" aria-label="Emitir nota de crédito">
+      <label className="grid gap-1 text-sm text-muted-foreground">Fatura que corrige
+        <select value={origem} onChange={(e) => setOrigem(e.target.value)} className={campo}>
+          {faturas.map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+      <label className="grid gap-1 text-sm text-muted-foreground">Valor (€, sem IVA)
+        <input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" placeholder="0,00" autoComplete="off" className={cn(campo, "tabular-nums")} />
+      </label>
+      <label className="grid gap-1 text-sm text-muted-foreground">Taxa de IVA
+        <select value={taxa} onChange={(e) => setTaxa(Number(e.target.value) as TaxaIva)} className={campo}>
+          <option value={6}>6%</option><option value={23}>23%</option><option value={0}>0% (autoliquidação)</option>
+        </select>
+      </label>
+      <label className="grid gap-1 text-sm text-muted-foreground">Motivo
+        <select value={motivo} onChange={(e) => setMotivo(e.target.value as MotivoNc)} className={campo}>
+          {(Object.keys(MOTIVOS_NC) as MotivoNc[]).map((k) => <option key={k} value={k}>{MOTIVOS_NC[k]}</option>)}
+        </select>
+      </label>
+      <p className="text-sm text-muted-foreground sm:col-span-2">Sai certificada no {ERP_NOME}, ligada à fatura {origem || "escolhida"}. O PDF vem de lá e vai para o portal do cliente.</p>
+      {erro && <p role="alert" className="text-sm text-destructive sm:col-span-2">{erro}</p>}
+      <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+        <Button type="submit" size="lg" disabled={aEnviar}>{aEnviar ? "A emitir…" : `Emitir no ${ERP_NOME} e enviar ao cliente`}</Button>
+        {fechar && <Button type="button" variant="ghost" size="lg" disabled={aEnviar} onClick={fechar}>Cancelar</Button>}
+        <button type="button" className="text-sm font-medium text-primary underline-offset-4 hover:underline" onClick={() => setAMao(true)}>Já emitida? Registar com o PDF</button>
+      </div>
+    </form>
+  );
   return (
     <form onSubmit={registar} className="mt-3 grid gap-3 sm:grid-cols-2" aria-label="Registar nota de crédito">
-      <label className="grid gap-1 text-sm text-muted-foreground">Número da nota de crédito no Eticadata
+      <label className="grid gap-1 text-sm text-muted-foreground">Número da nota de crédito no {ERP_NOME}
         <input value={numero} onChange={(e) => setNumero(e.target.value)} placeholder="NC 2026/…" autoComplete="off" className={campo} />
       </label>
       <label className="grid gap-1 text-sm text-muted-foreground">Valor (€, sem IVA)
@@ -231,8 +352,8 @@ function Linha({ ctx, d, x }: { ctx: Ctx; d: Negocio; x: LinhaPagamento }) {
         </span>
       </div>
       <p className="mt-1 text-[15px] text-muted-foreground">{x.momento}</p>
-      {x.estado === "faturar" && x.tipo !== "nota" && <p className="mt-1 text-[15px]">Emita-a no Eticadata e escreva aqui o número: vai para o portal do cliente, com os dados para pagar.</p>}
-      {x.estado === "faturar" && x.tipo === "nota" && <p className="mt-1 text-[15px]">Emita-a no Eticadata e escreva aqui o número. Depois, aprova-se o plano e segue a encomenda de cliente.</p>}
+      {x.estado === "faturar" && x.tipo !== "nota" && <p className="mt-1 text-[15px]">Emita-a no {ERP_NOME} e fica aqui o número: vai para o portal do cliente, com os dados para pagar.</p>}
+      {x.estado === "faturar" && x.tipo === "nota" && <p className="mt-1 text-[15px]">Emita-a no {ERP_NOME} e fica aqui o número. Depois, aprova-se o plano e segue a encomenda de cliente.</p>}
       {x.estado === "pagar" && x.numero && <p className="mt-1 text-[15px]">Fatura {x.numero} registada, no portal do cliente.</p>}
       {x.erp && <p className="mt-1 text-[15px] text-muted-foreground">{x.erp}</p>}
       {x.aviso && <p className="mt-2 rounded-xl bg-primary/[0.06] px-3 py-2 text-[15px]">{x.aviso}</p>}

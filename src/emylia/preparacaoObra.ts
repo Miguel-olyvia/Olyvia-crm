@@ -860,21 +860,21 @@ export function passosPreparacao(d: Negocio, S: Estado, inv?: ResumoEcNeg | null
   }
   else if (acertoDoValorPendente(d)) L.push(difDoAcerto(d, S) > 0.004
     ? { id: "ac", trilho: "plano", estado: "agora", who: "comercial", t: "O valor mudou: enviar a retificação ao Financeiro", sub: `${mudancasDeValor(d).join("; ")}.`, act: "adendaDoValor", btn: "Enviar ao Financeiro" }
-    : { id: "ac", trilho: "plano", estado: "agora", who: "financeiro", t: "O valor baixou: registar a nota de crédito", sub: `${mudancasDeValor(d).join("; ")}. Emita-a no Eticadata e registe o número no negócio.` });
+    : { id: "ac", trilho: "plano", estado: "agora", who: "financeiro", t: "O valor baixou: registar a nota de crédito", sub: `${mudancasDeValor(d).join("; ")}. Emita-a no TOConline e registe o número no negócio.` });
 
   // o pagamento
   L.push(d.fin.fatura
-    ? { id: "ft", trilho: "pag", estado: "feito", who: "financeiro", t: `Fatura ${d.fin.fatura.n}`, sub: `${d.fin.erp !== undefined ? "Emitida no Eticadata" : "Emitida"} ${d.fin.fatura.q.startsWith("hoje") ? d.fin.fatura.q : "a " + d.fin.fatura.q}.` }
+    ? { id: "ft", trilho: "pag", estado: "feito", who: "financeiro", t: `Fatura ${d.fin.fatura.n}`, sub: `${d.fin.erp !== undefined ? "Emitida no TOConline" : "Emitida"} ${d.fin.fatura.q.startsWith("hoje") ? d.fin.fatura.q : "a " + d.fin.fatura.q}.` }
     // 19/10: na V2 a Olyvia não emite faturas: regista-se a do programa certificado no Financeiro do negócio (sem botão aqui)
     : lerVersao() !== "atual"
     ? { id: "ft", trilho: "pag", estado: "agora", who: "financeiro", t: "Registar a fatura", sub: "Emita-a no programa de faturação certificado e registe-a no Financeiro do negócio." }
     // 22/10: no V1 também não: emite-se no Eticadata e regista-se aqui o número (o botão abre o negócio, onde se escreve)
-    : { id: "ft", trilho: "pag", estado: "agora", who: "financeiro", t: "Registar a fatura do ERP", sub: "Emita-a no Eticadata e escreva o número na lista «Pagamentos».", act: "registarFaturaErp", btn: "Registar o número da fatura" });
+    : { id: "ft", trilho: "pag", estado: "agora", who: "financeiro", t: "Registar a fatura do ERP", sub: "Emita-a no TOConline e escreva o número na lista «Pagamentos».", act: "registarFaturaErp", btn: "Registar o número da fatura" });
   L.push(d.fin.pago
     ? { id: "pg", trilho: "pag", estado: "feito", who: "financeiro", t: `Pagamento validado`, sub: d.fin.recibo ? `Recibo ${d.fin.recibo.n}.` : "" }
     // 22/10: a fatura lida no Eticadata: o pagamento confirma-se lá (FaturaErp.tsx)
     : d.fin.fatura && d.fin.erp
-    ? { id: "pg", trilho: "pag", estado: "agora", who: "financeiro", t: "À espera do pagamento", sub: `No Eticadata: ${resumoErp(d.fin.erp)}. Quando for paga, o recibo é o do ERP e a encomenda de cliente vai para o Inventário.`, act: "validar", btn: "Ok, já foi paga" }
+    ? { id: "pg", trilho: "pag", estado: "agora", who: "financeiro", t: "À espera do pagamento", sub: `No TOConline: ${resumoErp(d.fin.erp)}. Quando for paga, o recibo é o do ERP e a encomenda de cliente vai para o Inventário.`, act: "validar", btn: "Ok, já foi paga" }
     : { id: "pg", trilho: "pag", estado: d.fin.fatura ? "agora" : "espera", who: "financeiro", t: "Validar o pagamento", sub: d.fin.fatura ? "Confirmar que o valor entrou. O recibo sai sozinho e a encomenda de cliente vai para o Inventário." : "Depois da fatura.", act: d.fin.fatura ? "validar" : undefined, btn: "Ok, já foi paga" });
   // 21/10: a 1.ª parcela de cada adenda assinada, com os mesmos dois passos do contrato (a fatura e o pagamento validado): é ela que
   // emite a encomenda dos materiais da adenda no Inventário. As parcelas seguintes ficam no Financeiro do negócio, como as do contrato.
@@ -905,7 +905,7 @@ export function passosPagamentoAdenda(d: Negocio, a: Adenda): PassoPrep[] {
     ? { id: "ft-ad-" + id, trilho: "pag", estado: "feito", who: "financeiro", t: `Fatura ${f0.n} · adenda ${a.n} · ${parc}`, sub: `Registada ${f0.q.startsWith("hoje") ? f0.q : "a " + f0.q} · ${eur(f0.v)} €.` }
     // 19/11 (auditoria): a Olyvia não emite faturas (antes, na «Atual», inventava o número): emite-se no Eticadata e regista-se o número no
     // negócio, como as parcelas do contrato. O botão leva ao campo onde se escreve (abrirFaturaAdenda)
-    : { id: "ft-ad-" + id, trilho: "pag", estado: "agora", who: "financeiro", t: `Registar a fatura da adenda ${a.n} · ${parc}`, sub: `${x ? eur(x.v) + " € com IVA · " : ""}Emita-a no Eticadata e registe o número no negócio: vai ao portal do cliente.`, act: "abrirFaturaAdenda", arg: a.n, btn: "Registar a fatura" };
+    : { id: "ft-ad-" + id, trilho: "pag", estado: "agora", who: "financeiro", t: `Registar a fatura da adenda ${a.n} · ${parc}`, sub: `${x ? eur(x.v) + " € com IVA · " : ""}Emita-a no TOConline e registe o número no negócio: vai ao portal do cliente.`, act: "abrirFaturaAdenda", arg: a.n, btn: "Registar a fatura" };
   const rc = f0?.recibo;
   const pg: PassoPrep = rc
     ? { id: "pg-ad-" + id, trilho: "pag", estado: "feito", who: "financeiro", t: `Pagamento validado · adenda ${a.n}`, sub: `Recibo ${rc.n}.` }
@@ -921,7 +921,7 @@ export function passosDaParcela(x: Parcela): PassoPrep[] {
   const nome = nomeDaParcela(x), Nome = nome[0].toUpperCase() + nome.slice(1);
   const ft: PassoPrep = x.fatura
     ? { id: "ft-pr-" + x.id, trilho: "pag", estado: "feito", who: "financeiro", t: `Fatura ${x.fatura.numero} · ${nome}`, sub: `${eur(x.fatura.valor)} € · no portal do cliente.` }
-    : { id: "ft-pr-" + x.id, trilho: "pag", estado: "agora", who: "financeiro", t: `Faturar ${nome}`, sub: `${eur(x.v)} € com IVA. Emita-a no Eticadata e registe o número no negócio: vai ao portal do cliente.`, act: "abrir", btn: "Registar a fatura" };
+    : { id: "ft-pr-" + x.id, trilho: "pag", estado: "agora", who: "financeiro", t: `Faturar ${nome}`, sub: `${eur(x.v)} € com IVA. Emita-a no TOConline e registe o número no negócio: vai ao portal do cliente.`, act: "abrir", btn: "Registar a fatura" };
   const pg: PassoPrep = x.paga
     ? { id: "pg-pr-" + x.id, trilho: "pag", estado: "feito", who: "financeiro", t: `${Nome} paga`, sub: x.fatura?.recibo ? `Recibo ${x.fatura.recibo}.` : "" }
     : { id: "pg-pr-" + x.id, trilho: "pag", estado: x.fatura ? "agora" : "espera", who: "financeiro", t: `Validar o pagamento · ${nome}`,
