@@ -895,6 +895,23 @@
 .cg-root .sl-cg{border-radius:1em;border:1px solid hsl(var(--border));background:radial-gradient(60% 60% at 50% 45%,hsl(var(--primary)/.08),transparent 70%),hsl(var(--muted)/.35);overflow:hidden}
 .cg-root .sl-cg svg{width:100%;height:auto;display:block}
 @media (max-width:760px) and (orientation:portrait){.cg-root .sl-2{grid-template-columns:minmax(0,1fr)}}
+/* Modo reunião · agentes: ritmo por dia + obras à espera */
+.cg-root .sl-ag{border-radius:1em;border:1px solid hsl(var(--border));background:hsl(var(--card));padding:1.2em 1.3em}
+.cg-root .sl-ag-h{display:flex;justify-content:space-between;align-items:baseline;gap:1em;margin-bottom:.7em}
+.cg-root .sl-ag-h b{font-size:1.05em}
+.cg-root .sl-ag-h span{font-size:.8em;color:hsl(var(--muted-foreground));display:flex;align-items:center;gap:.35em;white-space:nowrap}
+.cg-root .sl-ag-h i{display:inline-block;width:.7em;height:.7em;border-radius:.2em;margin-left:.6em}
+.cg-root .sl-ag-h i.k1{background:hsl(var(--cat-eq)/.35)}.cg-root .sl-ag-h i.k2{background:hsl(var(--cat-eq))}
+.cg-root .sl-ag-c{display:flex;align-items:flex-end;gap:3px;height:11em;border-bottom:1px solid hsl(var(--border))}
+.cg-root .sl-ag-c>i{flex:1;height:100%;position:relative;min-width:2px}
+.cg-root .sl-ag-c>i>span,.cg-root .sl-ag-c>i>b{position:absolute;left:0;right:0;bottom:0;border-radius:3px 3px 0 0}
+.cg-root .sl-ag-c>i>span{background:hsl(var(--cat-eq)/.35)}.cg-root .sl-ag-c>i>b{background:hsl(var(--cat-eq))}
+.cg-root .sl-ag-x{display:flex;justify-content:space-between;font-size:.75em;color:hsl(var(--muted-foreground));margin-top:.3em}
+.cg-root .sl-ag-o{display:flex;flex-direction:column;gap:.35em}
+.cg-root .sl-ag-o>div{display:flex;justify-content:space-between;align-items:center;gap:1em;padding:.45em .7em;border-radius:.6em;background:hsl(var(--muted)/.45)}
+.cg-root .sl-ag-o>div>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cg-root .sl-ag-o small{color:hsl(var(--muted-foreground))}
+.cg-root .sl-ag-o>div>b{font-variant-numeric:tabular-nums;color:hsl(var(--warning-text))}
 @media (prefers-reduced-motion:reduce){.cg-root .cg .pl{opacity:.8;transform:scale(1.6)}}
 
 /* =====================================================================================
