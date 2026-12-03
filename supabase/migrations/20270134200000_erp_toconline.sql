@@ -12,7 +12,8 @@
 --      Lê-se no ecrã do Financeiro; escreve-se só pelas Edge Functions (service_role).
 --   2. Os segredos (o cliente da API e os tokens OAuth) ficam no Vault, um por organização ('toconline:<org>'), lidos e gravados só
 --      pelas Edge Functions (fn_erp_toc_ler / fn_erp_toc_gravar, service_role).
---   3. erp_oauth_pedidos: o «state» do OAuth (15 minutos), para o regresso do TOConline saber de que organização e de quem é.
+--   3. (sem tabela) O OAuth faz-se no servidor: o TOConline dá o código de autorização a um GET do servidor (302 com ?code=), sem
+--      browser. Com o client_id e o segredo, a função pede e renova os tokens sozinha (access 4 h, refresh 8 h).
 --   4. erp_documentos: cada documento que a Olyvia pediu ao TOConline (fatura, fatura-recibo, nota de crédito), por negócio e chave.
 --      Antes de emitir, a função procura aqui: o mesmo pedido outra vez (um duplo clique, a rede a falhar a meio) devolve o mesmo
 --      documento em vez de emitir dois.
@@ -77,18 +78,6 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.fn_erp_toc_gravar(uuid, jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.fn_erp_toc_gravar(uuid, jsonb) TO service_role;
-
--- ------------------------------------------------------------------ 3. o «state» do OAuth
-CREATE TABLE IF NOT EXISTS public.erp_oauth_pedidos (
-  estado          text PRIMARY KEY CHECK (char_length(estado) >= 32),
-  organization_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
-  user_id         uuid NOT NULL,
-  voltar_a        text,
-  criado_em       timestamptz NOT NULL DEFAULT now()
-);
-COMMENT ON TABLE public.erp_oauth_pedidos IS 'OAuth do TOConline: o state de cada pedido de ligação (vale 15 minutos). Só as Edge Functions. 20270134200000.';
-ALTER TABLE public.erp_oauth_pedidos ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.erp_oauth_pedidos FROM anon, authenticated;
 
 -- ------------------------------------------------------------------ 4. os documentos pedidos ao ERP
 CREATE TABLE IF NOT EXISTS public.erp_documentos (
