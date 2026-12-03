@@ -1090,12 +1090,13 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
   // pessoas.view; as Operações com negocios.obra.executar ou negocios.obra.planear. As outras vistas (que abrem páginas reais) não se tocam.
   const vistaPermitida = (v: Vista): boolean =>
     v === "negocios" || v === "negocio" ? pode("pessoas.view")
-      : v === "operacoes" ? pode("negocios.obra.executar") || pode("negocios.obra.planear")
+      : v === "operacoes" ? pode("negocios.obra.executar") || pode("negocios.obra.planear") || pode("negocios.obra.ver")
       : true;
   // numa vista que não pode ver (o endereço, o menu, uma ligação dentro de um ecrã), fica no Hoje; só com as permissões lidas
   if (codigosLidos && !permsPerfilALer && !vistaPermitida(S.view)) { S.view = "hoje"; S.deal = null; S.op = null; }
   const ctx: Ctx = { S, A, run, go, q, setQ, ...(fixarTecnico ? { tecnicoFixo: { ref: tecConta } } : {}),
-    ...(verTecnicos ? { verTecnicos: { escolher: (id: string) => navigate({ search: "?tec=" + encodeURIComponent(id) }) } } : {}),
+    // 03/12: quem não planeia a obra (o supervisor de obra) vê o ecrã do técnico só a ler: registar por ele seria recusado pelo servidor
+    ...(verTecnicos ? { verTecnicos: { escolher: (id: string) => navigate({ search: "?tec=" + encodeURIComponent(id) }), soLer: !pode("negocios.obra.planear") } } : {}),
     podeCriarNegocio: pode("pessoas.create"), podeVerNegocio: pode("pessoas.view"), podeVerInventario: podeRota("client_orders.view"),
     podeVerCatalogo: podeRota("services.view"),
     idNegocioBase: (numero) => refs.current.get(numero)?.id ?? null,

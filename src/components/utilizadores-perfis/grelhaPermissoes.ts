@@ -153,7 +153,7 @@ const FLUXO_NEGOCIO: readonly string[] = [
   "negocios.orcamento.editar", "negocios.margem.aprovar", "negocios.proposta.enviar", "negocios.proposta.decidir",
   "negocios.contrato.editar", "client_contracts.cancel", "quotes.view_costs",
   "negocios.registar_fatura", "negocios.validar_pagamento",
-  "negocios.obra.planear", "negocios.obra.executar", "negocios.obra.tecnico", "negocios.obra.materiais", "negocios.obra.imprevistos", "negocios.obra.fechar",
+  "negocios.obra.planear", "negocios.obra.ver", "negocios.obra.executar", "negocios.obra.tecnico", "negocios.tecnicos.ver", "negocios.obra.materiais", "negocios.obra.imprevistos", "negocios.obra.fechar",
   "negocios.perder",
 ];
 
@@ -188,6 +188,9 @@ const ROTULOS_CHIP: Record<string, string> = {
   "deals.delete": "Eliminar definitivamente do Lixo",
   // 09/11: o perfil que faz de quem o tem técnico de obra no Negócio (o Hoje do técnico).
   "negocios.obra.tecnico": "É técnico de obra (Hoje do técnico)",
+  // 03/12 (supervisor de obra): dois «Ver» na linha da Obra; cada um diz o quê
+  "negocios.obra.ver": "Ver o plano de obra (sem editar)",
+  "negocios.tecnicos.ver": "Ver o ecrã dos técnicos",
 };
 
 function montarLinha(chave: string, rotulo: string, permissoes: Permissao[], soAcoes: boolean): LinhaGrelha {

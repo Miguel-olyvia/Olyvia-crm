@@ -193,7 +193,7 @@ export const topLevelItems: TopLevelItem[] = [
     labelKey: "sidebar.operations",
     // 10/11: as mesmas permissões com que a vista Operações aparece no /negocios (vistaPermitida) e que a rota aceita (RotaNegocios):
     // executar ou planear as obras (qualquer delas). Antes pedia a de operações E pessoas.view, e quem trabalha nas obras não o via.
-    permissions: ["negocios.obra.executar", "negocios.obra.planear"],
+    permissions: ["negocios.obra.executar", "negocios.obra.planear", "negocios.obra.ver"],
   },
   {
     // 27/11 (Rúben: «uma nova área no menu para o cérebro, mostrar os agentes a trabalhar, e a base do conhecimento toda, como se fosse
@@ -219,7 +219,8 @@ export const topLevelItems: TopLevelItem[] = [
     to: "/tecnicos",
     icon: HardHat,
     labelKey: "sidebar.tecnicos",
-    permissions: [],
+    // 03/12 (supervisor de obra): também quem tem «Ver o ecrã dos técnicos» (a rota também)
+    permissions: ["negocios.tecnicos.ver"],
     adminOnly: true,
   },
 ];

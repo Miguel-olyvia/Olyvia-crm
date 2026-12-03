@@ -8,7 +8,9 @@ import { ALTERNATIVAS, CODIGO_APROVAR_PO, CODIGO_BASE, CODIGO_ESCREVER_CONVERSA,
 
 /** 09/11: os códigos dos separadores de /negocios (NegociosEmylia.tsx): ver os Negócios e as Pessoas, criar um negócio, ver as encomendas
  *  de cliente (Inventário) e o Catálogo e custos. negocios.obra.executar e negocios.obra.planear (as Operações) já estão em CODIGO_BASE. */
-export const CODIGOS_VISTAS: readonly string[] = ["pessoas.view", "pessoas.create", "client_orders.view", "services.view"];
+export const CODIGOS_VISTAS: readonly string[] = ["pessoas.view", "pessoas.create", "client_orders.view", "services.view",
+  // 03/12 (supervisor de obra): ver o plano de obra nas Operações sem o editar, e o ecrã dos técnicos (/tecnicos)
+  "negocios.obra.ver", "negocios.tecnicos.ver"];
 
 /** Os códigos que o protótipo pergunta: os das ações (CODIGO_BASE), o de ver custos e (24/10) o de ver salários (a ponte do RH).
  *  2/11: os códigos reais da base (quotes.view_costs; o salário é a retribuição do RH, hr.pessoas.retribuicao.view). */

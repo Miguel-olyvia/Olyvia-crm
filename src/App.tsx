@@ -324,7 +324,7 @@ const App = () => (
                       <Route path="/cerebro" element={<ProtectedRoute permissions={["negocios.obra.planear", "negocios.obra.executar", "pessoas.view"]}><CerebroOlyvia /></ProtectedRoute>} />
                       <Route path="/controlo-gestao" element={<ProtectedRoute permission="controlo_gestao.view"><ControloGestao /></ProtectedRoute>} />
                       {/* 12/11: o ecrã de cada técnico, como ele o vê, para o super admin (sem entrar na conta dele); no menu: «Técnicos» */}
-                      <Route path="/tecnicos" element={<ProtectedRoute adminOnly><RotaNegocios><NegociosEmylia verTecnicos /></RotaNegocios></ProtectedRoute>} />
+                      <Route path="/tecnicos" element={<ProtectedRoute adminOnly permissions={["negocios.tecnicos.ver"]}><RotaNegocios><NegociosEmylia verTecnicos /></RotaNegocios></ProtectedRoute>} />
                       {/* Utilizadores e Roles num só ecrã: entra quem tem users.view OU roles.view; cada separador pede a sua. */}
                       <Route path="/utilizadores-perfis" element={<ProtectedRoute permissions={["users.view", "roles.view"]}><UtilizadoresPerfis /></ProtectedRoute>} />
                       {/* Uma só rota (`:id?`): abrir e fechar a ficha muda o endereço PELO ROUTER sem remontar a página. */}

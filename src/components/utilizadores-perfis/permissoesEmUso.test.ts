@@ -124,7 +124,7 @@ describe("permissões em uso: a lista", () => {
     expect(negocios?.subgrupos.map((s) => s.rotulo)).toEqual([
       "Geral", "Pessoas: leads e clientes", "Por contactar", "Contacto", "Visita", "Negócio", "Financeiro", "Obra",
     ]);
-    expect(negocios?.permissoes.filter((p) => p.codigo.startsWith("negocios."))).toHaveLength(17);
+    expect(negocios?.permissoes.filter((p) => p.codigo.startsWith("negocios."))).toHaveLength(19);
     const codigosDe = (rotulo: string) => negocios?.subgrupos.find((s) => s.rotulo === rotulo)?.permissoes.map((p) => p.codigo).sort();
     expect(codigosDe("Geral")).toContain("negocios.perder");
     expect(codigosDe("Por contactar")).toEqual(["leads.assign", "leads.create", "leads.view"]);
@@ -136,7 +136,7 @@ describe("permissões em uso: a lista", () => {
     ]);
     expect(codigosDe("Obra")).toEqual([
       "negocios.obra.executar", "negocios.obra.fechar", "negocios.obra.imprevistos", "negocios.obra.materiais", "negocios.obra.planear",
-      "negocios.obra.tecnico",
+      "negocios.obra.tecnico", "negocios.obra.ver", "negocios.tecnicos.ver",
     ]);
     expect(negocios?.permissoes.filter((p) => p.codigo.startsWith("pessoas."))).toHaveLength(6);
   });
@@ -443,7 +443,8 @@ describe("04/11: escondidas sem ação na app viva (canais, packs/marcas, contra
 
   it("10/11: o item «Operação» do menu pede negocios.obra.executar OU planear (já não operations.view E pessoas.view)", () => {
     const menu = readFileSync(join(SRC, "components/sidebar/menuConfig.ts"), "utf8");
-    expect(menu).toContain('permissions: ["negocios.obra.executar", "negocios.obra.planear"]');
+    // 03/12: também «Ver o plano de obra» (o supervisor de obra)
+    expect(menu).toContain('permissions: ["negocios.obra.executar", "negocios.obra.planear", "negocios.obra.ver"]');
     expect(menu).not.toContain('permissions: ["operations.view", "pessoas.view"]');
     expect(ESCONDIDAS_COM_GUARDA["operations.view"]).not.toContain("components/sidebar/menuConfig.ts");
   });

@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { PAPEIS, type Plano } from "../motor";
 import type { MeusPapeis } from "./papeisReal";
-import { podeNeg } from "../permissoes";
+import { definirPermissoesReais, ehGestorObra, podeNeg } from "../permissoes";
 import { RESPONSAVEL_OBRA, equipaDaObra, equipamentosDaObra } from "../obraOps";
 import { RESPONSAVEIS_OBRA } from "../campos";
 import { TECNICOS, tecnicosIniciais, usarTecnicos, type FichaTecnico } from "../equipa/tecnicos";
@@ -221,5 +221,25 @@ describe("os técnicos do RH no plano da obra", () => {
     const ap: Plano = { ...p, estado: "aprovado", tasks: [t("Canalização", "canalizador", 0)] };
     expect(atribuirPorAtribuir(ap)).toBe(0);
     expect(ap.tasks[0].tec).toBeNull();
+  });
+});
+
+// 03/12 (supervisor de obra): «Ver o plano de obra» abre as Operações; gerir a obra continua a pedir negocios.obra.planear
+describe("o supervisor de obra: ver o plano sem o editar", () => {
+  afterEach(() => definirPermissoesReais(null));
+  it("negocios.obra.ver dá as Operações (sem ela e sem planear, nenhum papel)", () => {
+    expect(papeisDasPermissoes(new Set(["negocios.obra.ver"]))).toEqual(["operacoes"]);
+    expect(papeisDasPermissoes(new Set(["negocios.obra.executar", "negocios.obra.imprevistos", "negocios.obra.fechar"]))).toEqual([]);
+  });
+  it("com conta real, gere a obra quem planeia; o papel Operações sozinho (só ver) não", () => {
+    definirPermissoesReais({ codigos: new Set(["negocios.obra.ver", "negocios.obra.executar", "negocios.obra.imprevistos"]), simular: false });
+    expect(ehGestorObra("operacoes")).toBe(false);
+    expect(podeNeg("operacoes", "obra.planear")).toBe(false);
+    definirPermissoesReais({ codigos: new Set(["negocios.obra.planear"]), simular: false });
+    expect(ehGestorObra("operacoes")).toBe(true);
+  });
+  it("sem conta (o protótipo), o papel decide como antes", () => {
+    expect(ehGestorObra("operacoes")).toBe(true);
+    expect(ehGestorObra("tecnico")).toBe(false);
   });
 });

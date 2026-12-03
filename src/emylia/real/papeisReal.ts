@@ -5,7 +5,7 @@
 // deixa de aparecer. Quem tem o perfil da Olyvia com pessoas.edit (ou é admin do sistema) continua a poder escolher todas.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { PAPEIS, type Papel } from "../motor";
-import { CODIGO_APROVAR_PO, CODIGO_BASE, PERMS_DIRECAO_EXTRA, PERMS_FASES, PERMS_PAPEL } from "../permissoes";
+import { CODIGO_APROVAR_PO, CODIGO_BASE, CODIGO_VER_PLANO, PERMS_DIRECAO_EXTRA, PERMS_FASES, PERMS_PAPEL } from "../permissoes";
 import { RESPONSAVEL_OBRA, definirViaturaObra } from "../obraOps";
 import { definirResponsaveisObra } from "../campos";
 import { definirSupervisoresMedidas } from "../supervisoresMedidas";
@@ -59,7 +59,9 @@ const PAPEL_PELAS_PERMISSOES: readonly [Papel, readonly string[]][] = [
   ["direcao", [CODIGO_BASE["margin.approve"]]],
   ["financeiro", [CODIGO_BASE["finance.validate_payment"], CODIGO_BASE["finance.invoice"]]],
   ["armazem", [CODIGO_APROVAR_PO]],
-  ["operacoes", [CODIGO_BASE["obra.planear"]]],
+  // 03/12: também «Ver o plano de obra» (o supervisor de obra): abre as Operações só para ler; editar o plano continua a pedir
+  // negocios.obra.planear, no ecrã (ehGestorObra, podeNeg) e no servidor (obra_guardar_negocio)
+  ["operacoes", [CODIGO_BASE["obra.planear"], CODIGO_VER_PLANO]],
 ];
 /** Os papéis (pela ordem do circuito, a de PAPEIS) a que basta uma das permissões de PAPEL_PELAS_PERMISSOES. */
 export function papeisDasPermissoes(codigos: ReadonlySet<string>): Papel[] {

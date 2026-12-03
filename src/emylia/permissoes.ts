@@ -140,6 +140,12 @@ export const comPermissoesReais = (): boolean => reais !== null;
 export const pelaPermissao = (role: Papel, ps: readonly PermNeg[]): boolean =>
   !!reais && ps.length > 0 && ps.every((x) => podeNeg(role, x));
 /** O mesmo caminho, com UMA das permissões (os passos de PERM_ALGUMA_DO_PASSO). */
+/** 03/12 (supervisor de obra): «Ver o plano de obra» abre as Operações (o papel) sem deixar editar; o ecrã dos técnicos (/tecnicos). */
+export const CODIGO_VER_PLANO = "negocios.obra.ver";
+export const CODIGO_VER_TECNICOS = "negocios.tecnicos.ver";
+/** 03/12: quem gere a obra (o plano, os problemas, as tarefas novas). Com conta real é quem tem negocios.obra.planear: o papel Operações
+ *  já não chega, porque «Ver o plano de obra» também o dá (o supervisor, só a ler). Sem conta (o protótipo, os testes), o papel. */
+export const ehGestorObra = (role: Papel): boolean => (reais ? podeNeg(role, "obra.planear") : role === "operacoes");
 export const pelaPermissaoAlguma = (role: Papel, ps: readonly PermNeg[]): boolean =>
   !!reais && ps.length > 0 && ps.some((x) => podeNeg(role, x));
 /** «Verificar no ERP»: negocios.registar_fatura OU negocios.validar_pagamento (podeNeg: o papel ou, com conta real, a permissão). */
