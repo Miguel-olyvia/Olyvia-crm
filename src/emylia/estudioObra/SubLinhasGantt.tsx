@@ -5,7 +5,7 @@
 // passar do fim estica a tarefa-mãe) e, a pedido, uma por microtarefa (a barra arrasta-se para o dia em que acontece). Duplo clique numa
 // barra repõe-na (volta a seguir as horas). Teclado: setas mexem um dia; Shift + setas mudam os dias.
 import { Fragment, useRef, useState, type KeyboardEvent, type PointerEvent as RPE, type ReactNode } from "react";
-import { ChevronDown, CornerDownRight, GripVertical, Home, Hourglass, ListChecks, Plus, X } from "lucide-react";
+import { Check, ChevronDown, CornerDownRight, GripVertical, Home, Hourglass, ListChecks, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { nfmt, TECS, type AreaTarefa, type Plano } from "../motor";
 import { EscolherQuem } from "../equipa/EscolherQuem";
@@ -280,9 +280,12 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
           onDoubleClick={() => { if (podeDetalhar && m.dia != null) diaMicro(ti, m.id, null); }}
           className={cn("absolute z-[2] touch-none overflow-hidden whitespace-nowrap rounded-md border px-1.5 text-left text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground",
             podeDetalhar ? "cursor-grab active:cursor-grabbing" : "cursor-pointer")}
-          style={{ left: (t.dia + de) * COL + 3, width: Math.max(10, len * COL - 6), top: (SUB - 20) / 2, height: 20, borderColor: cor, color: "hsl(var(--foreground))", backgroundColor: `color-mix(in srgb, ${cor} 18%, hsl(var(--card)))`,
+          style={{ left: (t.dia + de) * COL + 3, width: Math.max(10, len * COL - 6), top: (SUB - 20) / 2, height: 20,
+            // 3/12 (Rúben: «no Gantt aparece também a verde»): a microtarefa feita fica verde
+            ...(feita || acabada ? { borderColor: "hsl(var(--success))", color: "hsl(var(--success))", backgroundColor: "color-mix(in srgb, hsl(var(--success)) 16%, hsl(var(--card)))" }
+              : { borderColor: cor, color: "hsl(var(--foreground))", backgroundColor: `color-mix(in srgb, ${cor} 18%, hsl(var(--card)))` }),
             ...(len ? {} : { display: "none" }) }}>
-          {len * COL > 60 ? m.n : ""}
+          {(feita || acabada) && len * COL > 24 && <Check className="mr-0.5 inline h-3 w-3 align-[-2px]" aria-hidden="true" />}{len * COL > 60 ? m.n : ""}
         </button>
         {esp > 0 && (
           <span aria-hidden="true" title={`Espera de ${diasTxt(m.dias!)} depois de «${m.n}»`}

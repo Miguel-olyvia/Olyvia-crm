@@ -325,12 +325,16 @@ function TarefaDeHoje({ ctx, d, ti }: { ctx: Ctx; d: Negocio; ti: number }) {
               {(() => {
                 const item = (m: (typeof M)[number]) => {
                   const on = feitos.has(m.id), x = m.n, D = detalheMicro(m);
+                  // 3/12: a que o gestor deu por feita já vem validada (não se desmarca aqui)
+                  const val = t.exec?.passosValidados?.[String(m.id)];
                   return (
                     <li key={m.id}>
-                      <button type="button" role="checkbox" aria-checked={on} onClick={() => run(() => A.marcarPasso(d.id, ti, m.id))}
+                      <button type="button" role="checkbox" aria-checked={on} aria-disabled={!!val || undefined} onClick={() => { if (!val) run(() => A.marcarPasso(d.id, ti, m.id)); }}
+                        title={val ? `Feita e validada por ${val.quem}` : undefined}
                         className={cn("flex min-h-12 w-full items-center gap-3 rounded-xl border px-3 py-2 text-left text-[15px] transition-all active:scale-[0.99]", on ? "border-success/40 bg-success/[0.07]" : "border-input bg-card hover:border-foreground/40")}>
                         <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 transition-colors", on ? "border-success bg-success text-white" : "border-input")}>{on && <Check className="h-4 w-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200" aria-hidden="true" />}</span>
-                        <span className={cn(on && "text-muted-foreground line-through decoration-muted-foreground/50")}>{x}</span>
+                        <span className="min-w-0 flex-1"><span className={cn(on && "text-muted-foreground line-through decoration-muted-foreground/50")}>{x}</span>
+                          {val && <span className="mt-0.5 flex items-center gap-1 text-xs font-medium text-success"><Check className="h-3 w-3" aria-hidden="true" />Feita e validada por {val.quem.split(" ")[0]}</span>}</span>
                       </button>
                       {/* 25/11: a checklist da tarefa da Mudelar no Infraspeak */}
                       {D.det.length > 0 && (
