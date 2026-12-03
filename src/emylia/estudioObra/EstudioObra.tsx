@@ -9,6 +9,7 @@
 //  · os alertas, cada um com o próximo passo; os imprevistos (com fotografias, custo e dias, e o impacto no prazo e no orçamento antes de
 //    registar; com custo, a adenda vai logo ao cliente); a atividade (os ajustes ao plano).
 // A lógica está em planoVivo.ts e alertasObra.ts; as mudanças vão pelas ações do motor (A.replanearObra, A.registarImprevisto…).
+import { ZonaLargarFotos } from "../ZonaLargarFotos";
 import { HorasComBarra } from "./EscolherDuracao";
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { preCarregarVisualizador3D } from "@/emylia/planta3d/carregarVisualizador3D";
@@ -1820,11 +1821,14 @@ function NovoImprevisto({ ctx, d, ti, inicial, ocup: _ocup, fechar, mostrar }: {
       <div className="space-y-1.5">
         <p className="text-[15px] font-medium">Fotografias <span className="font-normal text-muted-foreground">({fotos.length} de 4)</span></p>
         <input ref={input} type="file" accept="image/*" multiple className="sr-only" aria-label="Fotografias do imprevisto" onChange={(e) => { void F.juntar(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
-        <div className="flex flex-wrap items-center gap-2">
-          {fotos.length > 0 && <Miniaturas fotos={fotos} tam="h-14 w-20" />}
-          {fotos.length > 0 && <button type="button" onClick={F.descartar} className="min-h-11 px-2 text-sm text-muted-foreground hover:text-foreground">Tirar</button>}
-          {!F.cheio && <Button type="button" variant="outline" className="min-h-11" onClick={() => input.current?.click()}><Camera className="mr-1.5 h-4 w-4" aria-hidden="true" />{fotos.length ? "Mais" : "Juntar"}</Button>}
-        </div>
+        {/* 3/12 (Rúben: «permitir drag and drop imagens») */}
+        <ZonaLargarFotos juntar={(L) => { void F.juntar(L); }} desligada={F.cheio}>
+          <div className="flex flex-wrap items-center gap-2">
+            {fotos.length > 0 && <Miniaturas fotos={fotos} tam="h-14 w-20" />}
+            {fotos.length > 0 && <button type="button" onClick={F.descartar} className="min-h-11 px-2 text-sm text-muted-foreground hover:text-foreground">Tirar</button>}
+            {!F.cheio && <Button type="button" variant="outline" className="min-h-11" onClick={() => input.current?.click()}><Camera className="mr-1.5 h-4 w-4" aria-hidden="true" />{fotos.length ? "Mais" : "Juntar"}</Button>}
+          </div>
+        </ZonaLargarFotos>
         <EstadoFotos aGuardar={F.aGuardar} erro={F.erro} />
       </div>
 
