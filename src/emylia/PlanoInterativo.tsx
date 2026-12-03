@@ -5,6 +5,7 @@
 // 20/11 (auditoria 19/11): a barra arrastável do Gantt (BarraTarefa), o painel da tarefa (ExtrasTarefa) e o botão «Nova tarefa»
 // (TarefasDoPlano) saíram com a página antiga da obra (PaginaObra), a única que os usava; o Estúdio da obra e o do plano têm os seus.
 // A lógica está em tarefasValidador.ts; o motor só a chama.
+import { HorasComBarra } from "./estudioObra/EscolherDuracao";
 import { useMemo, useState, type ReactNode } from "react";
 import { Bell, Minus, Package, Plus, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -288,9 +289,11 @@ function TarefaInterna({ ctx, d, fechar, voltar, inicial }: { ctx: Ctx; d: Negoc
           <input autoFocus value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Limpeza final da obra" maxLength={120}
             className="h-12 rounded-xl border border-input bg-background px-3 text-[15px] outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25" />
         </label>
-        <Linha rot="Horas de trabalho" sub={dias(dur)}>
-          <Passo rot="Horas" valor={`${nfmt(h)} h`} desMenos={h <= 0.5} menos={() => setH(Math.max(0.5, h - (h > 1 ? 1 : 0.5)))} mais={() => setH(h + (h >= 1 ? 1 : 0.5))} />
-        </Linha>
+        {/* 3/12 (Rúben: «estes campos devem ser tal como a outra, com selecionar os minutos e horas com barra») */}
+        <div className="grid gap-1.5">
+          <p className="flex items-baseline justify-between gap-2 text-[15px]">Horas de trabalho<span className="text-sm text-muted-foreground">{dias(dur)}</span></p>
+          <HorasComBarra h={h} mudar={setH} nome={nome.trim() || "a tarefa"} />
+        </div>
         <div>
           <p className="text-[15px]">Fase</p>
           <div role="group" aria-label="Fase" className="mt-2 flex flex-wrap gap-2">

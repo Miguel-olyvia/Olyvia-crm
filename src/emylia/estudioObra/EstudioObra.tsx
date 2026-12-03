@@ -9,6 +9,7 @@
 //  · os alertas, cada um com o próximo passo; os imprevistos (com fotografias, custo e dias, e o impacto no prazo e no orçamento antes de
 //    registar; com custo, a adenda vai logo ao cliente); a atividade (os ajustes ao plano).
 // A lógica está em planoVivo.ts e alertasObra.ts; as mudanças vão pelas ações do motor (A.replanearObra, A.registarImprevisto…).
+import { HorasComBarra } from "./EscolherDuracao";
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { preCarregarVisualizador3D } from "@/emylia/planta3d/carregarVisualizador3D";
 import { EnderecoAtivo, escreverParamUrl, usePainelUrl, useParamUrl } from "../usarParamUrl";
@@ -1867,7 +1868,8 @@ function NovoImprevisto({ ctx, d, ti, inicial, ocup: _ocup, fechar, mostrar }: {
       </fieldset>
       {custo && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="block space-y-1"><span className="text-sm text-muted-foreground">Horas de trabalho (estimativa)</span><input type="number" inputMode="decimal" min={0.5} step={0.5} value={horas || ""} onChange={(e) => setHoras(Math.max(0, Number(e.target.value.replace(",", ".")) || 0))} className={ENTRADA} /></label>
+          {/* 3/12 (Rúben: «com selecionar os minutos e horas com barra») */}
+          <div className="space-y-1 sm:col-span-2"><span className="text-sm text-muted-foreground">Horas de trabalho (estimativa)</span><HorasComBarra h={horas} mudar={setHoras} nome="o imprevisto" /></div>
           <label className="block space-y-1"><span className="text-sm text-muted-foreground">Preço sem IVA (€)</span><input type="number" inputMode="decimal" min={0} step={1} value={precoV || ""} onChange={(e) => setPreco(Math.max(0, Number(e.target.value.replace(",", ".")) || 0))} className={ENTRADA} /></label>
           <div className="sm:col-span-2">
             <p className="text-sm text-muted-foreground">Ofício</p>
