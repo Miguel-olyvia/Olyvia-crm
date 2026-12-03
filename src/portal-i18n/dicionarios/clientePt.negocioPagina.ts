@@ -248,6 +248,8 @@ export const clientePtNegocioPagina: Record<string, string> = {
   "pc.negocioPag.doc.tFaturaPrestacao": "Fatura {n} · {prestacao}",
   "pc.negocioPag.doc.tAuto": "Auto de receção {n}",
   "pc.negocioPag.doc.tRelatorio": "Relatório da obra",
+  "pc.negocioPag.doc.tNotaCredito": "Nota de crédito {n} · −{valor} €",
+  "pc.negocioPag.doc.ncErro": "Não foi possível abrir a nota de crédito. Tente de novo dentro de momentos.",
 
   // Pagar uma fatura
   "pc.negocioPag.pagar.copiar": "Copiar {rotulo}",

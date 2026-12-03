@@ -248,6 +248,8 @@ export const clienteEnNegocioPagina: Record<string, string> = {
   "pc.negocioPag.doc.tFaturaPrestacao": "Invoice {n} · {prestacao}",
   "pc.negocioPag.doc.tAuto": "Handover record {n}",
   "pc.negocioPag.doc.tRelatorio": "Works report",
+  "pc.negocioPag.doc.tNotaCredito": "Credit note {n} · −€{valor}",
+  "pc.negocioPag.doc.ncErro": "The credit note could not be opened. Please try again in a moment.",
 
   // Paying an invoice
   "pc.negocioPag.pagar.copiar": "Copy {rotulo}",

@@ -11,6 +11,7 @@ import { assinadas, faturaAValidar, nomeParcela, parcelaFaturavel, parcelasAdend
 import { ecDaAdenda, porEncomendarDe } from "./encomendasAjuste";
 import { EC_ADENDA_NO_PAGAMENTO } from "./preparacaoObra";
 import { erpLembrado, resumoErp } from "./erpEticadata";
+import { MOTIVOS_NC, diaNc, notasCredito, type NotaCredito } from "./notasCredito";
 
 /** Quando cai cada parcela do contrato, como se diz ao Financeiro. */
 export const QUANDO_CAI: Record<MomentoParcela, string> = {
@@ -61,6 +62,8 @@ export interface LinhaPagamento {
   i: number;
   tranche?: string;
   adenda?: string;
+  /** 03/12: a nota de crédito registada com o PDF no portal (notasCredito.ts). */
+  nc?: NotaCredito;
 }
 
 export interface GrupoPagamentos {
@@ -157,13 +160,19 @@ export function gruposPagamentos(S: Estado, d: Negocio): GrupoPagamentos[] {
     const T = totaisAdenda(a);
     G.push({ chave: `adenda:${a.n}`, tipo: "adenda", titulo: `Adenda ${a.n}`, sub: `${eur(T.total)} € com IVA (${textoIvaPorTaxa(T)})`, linhas: linhasDaAdenda(d, a.n) });
   }
+  // 03/12: as notas de crédito registadas com o PDF (uma linha cada); a da retificação por registar abre o mesmo formulário (Pagamentos.tsx)
+  const NC = notasCredito(d);
   const nc = d.f.nota_credito?.trim(), desce = nc ? null : notaDeCreditoPorRegistar(S, d);
-  if (nc || desce != null) {
+  const LN: LinhaPagamento[] = [];
+  if ((nc && !NC.some((n) => n.numero === nc)) || desce != null) {
     const base = { chave: "nc", tipo: "nota" as const, titulo: "Nota de crédito", valor: desce, comIva: false, momento: "A retificação das medidas baixou o valor", i: 0 };
-    G.push({ chave: "nota", tipo: "nota", titulo: "Nota de crédito", linhas: [nc
+    LN.push(nc
       ? { ...base, estado: "paga", textoEstado: `${nc} registada`, acao: null, numero: nc }
-      : { ...base, estado: "faturar", textoEstado: "por registar", acao: "registar" }] });
+      : { ...base, estado: "faturar", textoEstado: "por registar", acao: "registar" });
   }
+  for (const n of NC) LN.push({ chave: `nc:${n.id}`, tipo: "nota", titulo: `Nota de crédito ${n.numero}`, valor: -n.valor, comIva: false,
+    momento: `${MOTIVOS_NC[n.motivo] ?? n.motivo} · enviada ao portal a ${diaNc(n.em)}`, estado: "paga", textoEstado: "registada", acao: null, numero: n.numero, i: 0, nc: n });
+  if (LN.length) G.push({ chave: "nota", tipo: "nota", titulo: LN.length > 1 ? "Notas de crédito" : "Nota de crédito", linhas: LN });
   return G;
 }
 
