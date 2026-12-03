@@ -438,6 +438,9 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
   };
   // 23/11: pôr ou tirar uma ligação entre tarefas abre a pré-visualização do impacto (o fim, as tarefas que mudam, os técnicos)
   const pedirLigacao = (para: number, de: number, ligar: boolean) => {
+    // 3/12 (Rúben: «remover as ligações deve ser direto, não esperar validação; eu clico e nada faz»): tirar faz-se logo (a pré-visualização
+    // abria-se longe do painel da tarefa e parecia que o botão não fazia nada); tirar uma ligação não atrasa nada nem avisa o cliente
+    if (!ligar) { fazer(() => { A.ligarTarefas(d.id, para, de, false, { motivo: "Ligação tirada", cliente: false }); }); return; }
     const a = nomeCurtoTarefa(p.tasks[para]?.nome ?? ""), b = nomeCurtoTarefa(p.tasks[de]?.nome ?? "");
     setPrevia({ titulo: ligar ? `Ligar: ${a} só começa quando ${b} acabar` : `Tirar a ligação: ${a} deixa de esperar por ${b}`, k: "ligar", para, de, ligar });
   };
