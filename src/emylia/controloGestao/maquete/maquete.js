@@ -2968,11 +2968,12 @@ if (XD) {
       { t: "Funil comercial", x: "01", h: `${sHead(`${num(x.C.negocios)} negócios reais`, "Do contacto à encomenda")}<div class="sl-c"><div class="sl-bars">${S.map((s, i) => { const prev = i ? S[i - 1].n : s.n, dr = prev - s.n;
           return `<div class="sl-br sx" style="--si:${i}"><span class="nm">${s.l}</span><span class="tr"><span style="width:${(s.n / mx * 100).toFixed(1)}%${dr ? ";background:hsl(var(--accent))" : ""}"></span></span><span class="vv">${num(s.n)} <small>· ${dr ? `−${num(dr)} (−${pct(dr / prev, 0)})` : "sem perdas"}</small></span></div>`; }).join("")}</div>
         <div class="sl-kv sx" style="--si:7"><div><div class="l">Aceite · negócios reais · sem IVA</div><div class="v">${eur(x.tx.rAV)}</div></div><div><div class="l">Contratos em rascunho ou à espera do cliente · ${num(x.porAss.n)} · sem IVA</div><div class="v" style="color:hsl(var(--warning-text))">${eur(x.porAss.v)}</div></div><div><div class="l">Taxa de aceitação</div><div class="v">${pct(x.tx.rE ? x.tx.rA / x.tx.rE : null, 0)}</div></div></div></div>` },
-      { t: "Cérebro", x: "10", h: `${sHead(`Última escrita às ${hhmm(B.ultima_escrita)}`, "O Cérebro e os agentes")}<div class="sl-c"><div class="sl-2"><div class="sl-cg sl-cgr sx" style="--si:0">${cgrStatic()}</div><div class="sl-rows">
+      { t: "Agentes", x: "10", h: `${sHead(`Lido do módulo Cérebro · última escrita às ${hhmm(B.ultima_escrita)}`, "O que os agentes fizeram")}<div class="sl-c"><div class="sl-2">${slAgentes(B)}<div class="sl-rows">
           <div class="sl-row ${B.decisoes_a_espera_obras_reais ? "warn" : "ok"} sx" style="--si:1"><div class="tx"><b>Decisões à espera</b><span>${num(B.decisoes_a_espera_obras_reais)} em obras reais; as outras são de obras de teste/internas</span></div><div class="vv">${num(B.decisoes_a_espera_total)}</div></div>
           <div class="sl-row info sx" style="--si:2"><div class="tx"><b>Feito pelos agentes</b><span>${num(B.feitos_historico.sozinhos)} sozinhos · ${num(B.feitos_historico.desfeitos)} desfeitos</span></div><div class="vv">${num(B.feitos_historico.total)}</div></div>
           <div class="sl-row ok sx" style="--si:3"><div class="tx"><b>Recusas</b><span>de ${num(B.propostas_vistas)} propostas vistas</span></div><div class="vv">${num(B.recusadas)}</div></div>
-          <div class="sl-row info sx" style="--si:4"><div class="tx"><b>Notas no Cérebro</b><span>${XD.grafo.resumo.nos} pontos · ${XD.grafo.resumo.arestas} ligações · atualiza de 15 em 15 min</span></div><div class="vv">${num(x.notas)}</div></div></div></div></div>` },
+          ${(() => { const ob = B.obras.filter(o => o.pedem_decisao), re = ob.filter(o => o.qual !== "teste" && o.qual !== "interno").length;
+            return `<div class="sl-row ${re ? "warn" : "ok"} sx" style="--si:4"><div class="tx"><b>Obras com decisões à espera</b><span>${!ob.length ? "nenhuma decisão à espera" : re ? `${pl(re, "obra real", "obras reais")}${re < ob.length ? "; as outras são de teste/internas" : ""}` : "nenhuma obra real; só obras de teste/internas"}</span></div><div class="vv">${num(ob.length)}</div></div>`; })()}</div></div></div>` },
       { t: "Operação", x: "09", h: `${sHead(`${num(XD.notif.notificacoes.por_tratar)} notificações por tratar`, "Saúde operacional")}<div class="sl-c"><div class="sl-rows">
           <div class="sl-row bad sx" style="--si:0"><div class="tx"><b>Contratos assinados pelo cliente por ler</b><span>Mais ${num(x.prLer)} propostas aceites pelo cliente por ler · ${num(x.urgN)} urgentes</span></div><div class="vv">${num(x.ctLer)}</div></div>
           <div class="sl-row info sx" style="--si:1"><div class="tx"><b>Compras por receber</b><span>${pl(XD.compras.por_receber.pos, "PO", "POs")} · o Fornecedor Demo fica à parte</span></div><div class="vv">${eur(XD.compras.por_receber.valor)}</div></div>
@@ -3233,17 +3234,21 @@ function cgrNovo(key, svgId) {
       <text class="n0" y="-18">${esc(D.meta.org)}</text><text class="n1" y="6">${num(RD.obras)} obras</text><text class="n2" y="22">${num(B.decisoes_a_espera_total)} decisões à espera</text></g>`; },
     onClick: id => cgrSel(id && id === CGR.sel ? null : id), labOf: id => { const p = cgDados().N.find(q => q.id === id); return p ? esc(fixAc(p.r)) : esc(id); } });
 }
-/* Cérebro para o Modo reunião: o motor radial, estático (sem partículas, sem arrastar, sem foco). Rótulos e setores postos como em rdLabels, com rotação 0. */
-function cgrStatic() {
-  const E = cgrNovo("mcg", "mcgS"), box = document.createElement("div"); box.innerHTML = rdHtml(E);
-  const sv = box.querySelector("svg"); box.querySelectorAll("canvas,p.sr").forEach(x => x.remove());
-  const vb = CGR_R.nota + 34; sv.setAttribute("viewBox", `${-vb} ${-vb} ${2 * vb} ${2 * vb}`); // sem os rótulos das notas, chega ao anel de fora sv.setAttribute("preserveAspectRatio", "xMidYMid meet");
-  sv.setAttribute("role", "img"); sv.removeAttribute("aria-describedby");
-  sv.querySelectorAll("[tabindex]").forEach(x => x.removeAttribute("tabindex")); sv.querySelectorAll('[role="button"]').forEach(x => x.removeAttribute("role"));
-  sv.querySelectorAll(".ns .lb").forEach(t => { const a = +t.dataset.a, o = +t.dataset.o, fl = rdN(a) > 90 && rdN(a) < 270;
-    t.setAttribute("transform", fl ? `rotate(${rdF(a + 180)}) translate(${-o} 0)` : `rotate(${rdF(a)}) translate(${o} 0)`); t.setAttribute("text-anchor", fl ? "end" : "start"); });
-  E.sect.forEach((x, i) => { const p = sv.querySelector(`#mcgSp${i}`); if (!p) return; const va = rdN((x.a0 + x.a1) / 2); p.setAttribute("d", rdArco(va > 0 && va < 180 ? x.rt + 9 : x.rt, x.a0 - 30, x.a1 + 30, va > 0 && va < 180)); });
-  return `<div class="rvp cgr sl-rvp">${box.innerHTML}</div>`;
+/* Modo reunião · diapositivo dos agentes: o Cérebro é outro módulo; aqui só o que o CG lê dele (feitos por dia e obras à espera). */
+function slAgentes(B) {
+  const FD = B.feitos_historico.por_dia || [], hj = isoDia(HOJE), m = new Map(FD.map(d => [d.dia, d]));
+  const ini = FD.length ? FD.map(d => d.dia).sort()[0] : hj, D0 = new Date(hj + "T12:00:00"), dias = [];
+  for (let i = 29; i >= 0; i--) { const d = new Date(D0); d.setDate(d.getDate() - i); const k = isoDia(d); if (k >= ini) dias.push(k); }
+  const mx = Math.max(1, ...dias.map(k => (m.get(k) || {}).n || 0)), tot = sum(dias.map(k => (m.get(k) || {}).n || 0));
+  const col = dias.map(k => { const d = m.get(k) || { n: 0, sozinhos: 0 }, h = d.n / mx * 100, s = d.n ? d.sozinhos / d.n * h : 0;
+    return `<i data-tip="${esc(`${dt(k)}: ${d.n} feitos · ${d.sozinhos} sozinhos`)}"><span style="height:${h.toFixed(1)}%"></span><b style="height:${s.toFixed(1)}%"></b></i>`; }).join("");
+  const real = o => o.qual !== "teste" && o.qual !== "interno";
+  const ob = B.obras.filter(o => o.pedem_decisao).sort((a, b) => real(b) - real(a) || b.pedem_decisao - a.pedem_decisao).slice(0, 6);
+  return `<div class="sl-ag sx" style="--si:0"><div class="sl-ag-h"><b>Ritmo dos agentes</b><span>${num(tot)} feitos ${dias.length > 1 ? `em ${dias.length} dias` : "hoje"} · <i class="k1"></i>feito · <i class="k2"></i>sozinho</span></div>
+    <div class="sl-ag-c" role="img" aria-label="${esc(`Feitos pelos agentes por dia: ${num(tot)} ${dias.length > 1 ? `em ${dias.length} dias` : "hoje"}`)}">${col}</div>
+    <div class="sl-ag-x"><span>${dt(dias[0])}</span><span>${dt(dias[dias.length - 1])}</span></div>
+    <div class="sl-ag-h" style="margin-top:1.1em"><b>Obras com decisões à espera</b></div>
+    ${ob.length ? `<div class="sl-ag-o">${ob.map(o => `<div><span><b>Nº ${o.numero}</b> ${qBadge(o.qual)} <small>${negCli(o.numero)}</small></span><b>${num(o.pedem_decisao)}</b></div>`).join("")}</div>` : `<p class="ts">Nenhuma obra com decisões à espera.</p>`}</div>`;
 }
 function cgrCadeia(id) {
   const { N, E } = cgDados(), p = N.find(q => q.id === id); if (!p) return [id];
