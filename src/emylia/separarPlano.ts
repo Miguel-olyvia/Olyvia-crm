@@ -5,7 +5,7 @@
 // As horas andam com o trabalho (a soma do plano fica igual); os serviços e o orçamento ficam na tarefa de origem (o contrato não muda).
 import { HORAS_DIA } from "./ganttOrcamento";
 import { r2, type Plano, type Tarefa } from "./motor";
-import { ID_AREA, fixarMicro, type Micro } from "./microtarefas";
+import { ID_AREA, diasDasMicro, fixarMicro, type Micro } from "./microtarefas";
 import type { Estado } from "./motor";
 import { moverNaOrdem, tarefasDaFase } from "./ordemPlano";
 import { nomeCurtoTarefa } from "./estudioObra/planoVivo";
@@ -109,3 +109,48 @@ export function destinosDaMicro(p: Pick<Plano, "tasks">, de: number): number[] {
 }
 
 export type { Micro };
+
+/** 3/12 (Rúben, 1050: «retira esta parte dos móveis e cria rows para a cozinha com cada um destes serviços»): cada microtarefa `ids` da
+ *  tarefa `de` passa a uma tarefa própria, na divisão `area` (se houver), a começar no dia em que estava dentro da tarefa. As novas ficam
+ *  pela mesma ordem, logo a seguir à de origem. Nada mais no plano se mexe. Devolve os índices das tarefas novas. */
+export function microsEmTarefas(p: Plano, de: number, ids: readonly number[], area: string | null, S?: Estado | null): number[] {
+  const t = p.tasks[de];
+  if (!t || acabada(t)) return [];
+  const L0 = fixarMicro(t, S, p), dm = diasDasMicro(t, L0);
+  const ordem = ids.filter((id) => L0.some((m) => m.id === id));
+  const out: number[] = [];
+  // ao contrário: cada uma entra logo a seguir à de origem, por isso a primeira fica à frente
+  for (const id of [...ordem].reverse()) {
+    const off = dm.get(id) ?? 0;
+    const np = passarMicro(p, de, id, "nova", S);
+    if (np == null) continue;
+    const P = p.tasks[np];
+    P.dia = t.dia + Math.max(0, Math.round(off));
+    if (area) { P.areas = [{ nome: area, k: 0 }]; P.micro = (P.micro ?? []).map((m) => ({ ...m, area })); }
+    out.unshift(np);
+  }
+  return out;
+}
+
+const SUFIXO_CONT = " · continuação";
+/** 3/12 (Rúben, 1050: «faz undo à divisão dos dias»): a tarefa de onde saiu a continuação `ti` (feita por «Dividir em … dias»): a do mesmo
+ *  nome sem « · continuação», na mesma fase. null se não for uma continuação, se já tiver trabalho, ou se a de origem já não existir. */
+export function origemDaContinuacao(p: Pick<Plano, "tasks">, ti: number): number | null {
+  const t = p.tasks[ti];
+  if (!t || !t.nome.endsWith(SUFIXO_CONT) || t.exec) return null;
+  const base = t.nome.slice(0, -SUFIXO_CONT.length);
+  const L = p.tasks.map((x, i) => i).filter((i) => i !== ti && p.tasks[i].nome === base && (p.tasks[i].fase ?? 0) === (t.fase ?? 0) && !acabada(p.tasks[i]));
+  return L.length ? L.sort((a, b) => p.tasks[b].dia - p.tasks[a].dia)[0] : null;
+}
+
+/** Desfaz a divisão: os dias e as horas da continuação `ti` voltam à tarefa de origem, e a continuação sai do plano. O resto do plano não
+ *  se mexe (a continuação ocupava esses dias). Devolve o índice da tarefa de origem, já com o plano sem a continuação. */
+export function juntarContinuacao(p: Plano, ti: number, tirar: (p: Plano, ti: number) => boolean): number | null {
+  const o = origemDaContinuacao(p, ti);
+  if (o == null) return null;
+  const t = p.tasks[ti], O = p.tasks[o];
+  const dur = O.dur + t.dur, h = r2(O.h + t.h);
+  if (!tirar(p, ti)) return null;
+  O.dur = dur; O.h = h;
+  return o > ti ? o - 1 : o;
+}

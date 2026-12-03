@@ -19,7 +19,7 @@ import { usePainelUrl } from "../usarParamUrl";
 import { AnimatePresence, motion } from "framer-motion";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { Pencil,
+import { Merge, Pencil,
   AlertTriangle, ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, CalendarRange, Check, ChevronLeft, ChevronRight, Equal, FolderOpen,
   Lightbulb, Minus, Package, Plus, RotateCcw, Ruler, Sparkles, Trash2, TrendingDown, TrendingUp, Users, X, ZoomIn, ZoomOut,
   ShieldCheck,
@@ -44,6 +44,8 @@ import { trabalhaNoDia } from "../partesBarra";
 import { eDemolicao, preparacaoForaDoSitio, temPreparacao } from "../preparacaoDemolicao";
 import { ImpactoNoOrcamento, linhasDoImpacto, textoEur, type LinhaImpacto } from "./ImpactoNoOrcamento";
 import { materiaisDaTarefa, podeTirar } from "../tarefasValidador";
+import { origemDaContinuacao } from "../separarPlano";
+import { nomeCurtoTarefa } from "../estudioObra/planoVivo";
 import { diferencas } from "../ajustesPlano";
 import { MicrotarefasTarefa } from "../estudioObra/MicrotarefasTarefa";
 import { useMicrotarefasAutomaticas } from "../estudioObra/AtualizarMicrotarefas";
@@ -853,6 +855,9 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
     ...(onde ? [{ k: "outra", t: `Abrir a obra ${onde.nome}`, sub: `Onde ${primeiro(nomeTec(t.tec))} está nestes dias`, icone: <ArrowUpRight className="h-4 w-4" />, fn: () => abrirOutra(onde) }] : []),
     ...(podeAgir && !acabada ? livres.map((y) => ({ k: "p" + y.x.id, t: `Passar para ${y.x.n}`, sub: `${funcaoNaObra(y.x)} · livre nestes dias`, icone: <Lightbulb className="h-4 w-4" />, fn: () => mudar(ti, () => A.trocarTec(d.id, ti, y.x.id)) })) : []),
     ...(podeAgir && !acabada && t.tec && motivo && motivo !== "noutra tarefa desta obra" ? [{ k: "adiar", t: "Adiar até estar livre", sub: "Esta tarefa e as seguintes andam os dias que for preciso", icone: <CalendarDays className="h-4 w-4" />, fn: () => mudar(ti, () => A.adiar(d.id, ti)) }] : []),
+    // 3/12 (Rúben, 1050: «faz undo à divisão dos dias»): uma continuação (de «Dividir em … dias») volta à tarefa de onde saiu
+    ...(podeAgir && origemDaContinuacao(p, ti) != null ? [{ k: "juntar-cont", t: `Juntar de volta a ${nomeCurtoTarefa(p.tasks[origemDaContinuacao(p, ti)!].nomeObra || p.tasks[origemDaContinuacao(p, ti)!].nome)}`,
+      sub: "Desfaz a divisão: os dias e as horas voltam à tarefa de origem", icone: <Merge className="h-4 w-4" />, fn: () => { mudar(ti, () => { A.juntarContinuacaoPlano(d.id, ti); }); fechar(); } }] : []),
     ...(podeAgir && editavel && !acabada && podeTirar(p, ti) ? [{ k: "tirar", t: "Tirar do plano", sub: "O técnico é avisado", icone: <Trash2 className="h-4 w-4" />, fn: () => setTirar(true), perigo: true }] : []),
   ];
   // a semana à volta da tarefa: tocar num dia muda o início

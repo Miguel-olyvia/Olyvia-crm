@@ -626,6 +626,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
                   ordemAreas: (ti, L) => mudar(ti, () => ctxObra.A.areasDaTarefa(d.id, ti, L, { ordem: true })),
                   moverMicro: (ti, id, para) => mudar(ti, () => ctxObra.A.microtarefas(d.id, ti, { k: "mover", id, para })),
                   tirarMicro: (ti, id) => mudar(ti, () => ctxObra.A.microtarefas(d.id, ti, { k: "tirar", id })),
+                  separarMicros: (ti, ids, area) => mudar(ti, () => { ctxObra.A.microsEmTarefasPlano(d.id, ti, ids, area); }),
                   juntarMicro: (ti, n, area) => mudar(ti, () => ctxObra.A.microtarefas(d.id, ti, { k: "juntar", n, ...(area ? { area } : {}) })),
                   quemMicro: (ti, id, tecs) => mudar(ti, () => ctxObra.A.microtarefas(d.id, ti, { k: "tecs", id, tecs })),
                   quemArea: (ti, area, tecs) => mudar(ti, () => ctxObra.A.microtarefas(d.id, ti, { k: "quemArea", area, tecs })),
@@ -875,6 +876,7 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
    *  tarefa no Gantt mostra as linhas das divisões e das microtarefas (SubLinhasGantt.tsx) */
   detalhe?: { medidas: readonly MedidasDaArea[]; pode: boolean; areas: (ti: number, L: AreaTarefa[]) => void; diaMicro: (ti: number, id: number, dia: number | null) => void;
     /** 2/12 (Rúben: «drag and drop»): mudar a ordem das divisões e das microtarefas */ ordemAreas: (ti: number, L: AreaTarefa[]) => void; moverMicro: (ti: number, id: number, para: number) => void;
+    /** 3/12: as outras microtarefas, cada uma numa tarefa própria (numa divisão) */ separarMicros: (ti: number, ids: number[], area: string | null) => void;
     /** 2/12: tirar, juntar e quem faz, direto na lista do Gantt */ tirarMicro: (ti: number, id: number) => void; juntarMicro: (ti: number, n: string, area?: string) => void;
     quemMicro: (ti: number, id: number, tecs: string[]) => void; quemArea: (ti: number, area: string, tecs: string[]) => void;
     mudarMicro: (ti: number, m: MudancaMicro) => void };
@@ -1445,7 +1447,7 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
                   {detalhe && !R && !ord && abertas.has(ti) && (
                     <SubLinhasGantt p={p} ti={ti} col={COL} nDias={dias.length} rotulo={rotulo} largura={largura} fundo={fundo} medidas={detalhe.medidas}
                       podeDetalhar={detalhe.pode} podeEsticarMae={podeMexer(ti)} areas={detalhe.areas} esticarMae={(x, dur) => moverTarefa(x, { dur })}
-                      diaMicro={detalhe.diaMicro} ordemAreas={detalhe.ordemAreas} moverMicro={detalhe.moverMicro} tirarMicro={detalhe.tirarMicro} juntarMicro={detalhe.juntarMicro}
+                      diaMicro={detalhe.diaMicro} ordemAreas={detalhe.ordemAreas} moverMicro={detalhe.moverMicro} tirarMicro={detalhe.tirarMicro} separarMicros={detalhe.separarMicros} juntarMicro={detalhe.juntarMicro}
                       quemMicro={detalhe.quemMicro} quemArea={detalhe.quemArea} mudarMicro={detalhe.mudarMicro} abrir={abrir} comMicro={comMicro.has(ti)} trocarMicro={() => setComMicro((S) => trocarEm(S, ti))} />
                   )}
                   </Fragment>

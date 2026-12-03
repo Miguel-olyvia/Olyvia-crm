@@ -5,7 +5,7 @@
 // passar do fim estica a tarefa-mãe) e, a pedido, uma por microtarefa (a barra arrasta-se para o dia em que acontece). Duplo clique numa
 // barra repõe-na (volta a seguir as horas). Teclado: setas mexem um dia; Shift + setas mudam os dias.
 import { Fragment, useRef, useState, type KeyboardEvent, type PointerEvent as RPE, type ReactNode } from "react";
-import { Check, ChevronDown, CornerDownRight, GripVertical, Home, Hourglass, ListChecks, Plus, X } from "lucide-react";
+import { Check, ChevronDown, CornerDownRight, GripVertical, Home, Hourglass, ListChecks, Plus, Scissors, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { nfmt, TECS, type AreaTarefa, type Plano } from "../motor";
 import { EscolherQuem } from "../equipa/EscolherQuem";
@@ -27,13 +27,14 @@ function QuemFazLista({ tecs, tecTarefa, nome, escolher, abrir }: { tecs: readon
   return <EscolherQuem tecs={tecs} tecTarefa={tecTarefa} nome={nome} escolher={escolher} abrir={abrir} />;
 }
 
-export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo, medidas, podeDetalhar, podeEsticarMae, areas, esticarMae, diaMicro, ordemAreas, moverMicro, abrir, comMicro, trocarMicro, tirarMicro, juntarMicro, quemMicro, quemArea, mudarMicro }: {
+export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo, medidas, podeDetalhar, podeEsticarMae, areas, esticarMae, diaMicro, ordemAreas, moverMicro, abrir, comMicro, trocarMicro, tirarMicro, separarMicros, juntarMicro, quemMicro, quemArea, mudarMicro }: {
   p: Plano; ti: number; col: number; nDias: number; rotulo: string; largura?: { width: number }; fundo: () => ReactNode; medidas: readonly MedidasDaArea[];
   podeDetalhar: boolean; podeEsticarMae: boolean; areas: (ti: number, L: AreaTarefa[]) => void; esticarMae: (ti: number, dur: number) => void;
   diaMicro: (ti: number, id: number, dia: number | null) => void; abrir: (ti: number) => void; comMicro: boolean; trocarMicro: () => void;
   /** 2/12 (Rúben: «drag and drop»): a ordem das divisões e das microtarefas */ ordemAreas?: (ti: number, L: AreaTarefa[]) => void; moverMicro?: (ti: number, id: number, para: number) => void;
   /** 2/12 (Rúben: «permitir remover diretamente aqui microtarefas e adicionar»; «e também atribuir técnicos (por equipa ou subequipa)») */
   tirarMicro?: (ti: number, id: number) => void; juntarMicro?: (ti: number, n: string, area?: string) => void;
+  /** 3/12 (Rúben, 1050: «retira esta parte dos móveis e cria rows para a cozinha com cada um destes serviços») */ separarMicros?: (ti: number, ids: number[], area: string | null) => void;
   quemMicro?: (ti: number, id: number, tecs: string[]) => void; quemArea?: (ti: number, area: string, tecs: string[]) => void;
   /** 2/12 (Rúben: «permitir aqui diretamente meter tempo de espera, tempo da tarefa e alterar o nome») */ mudarMicro?: (ti: number, m: MudancaMicro) => void;
 }) {
@@ -44,6 +45,8 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
   const [ar, setAr] = useState<{ k: string; tipo: "mover" | "durar"; x0: number; dx: number } | null>(null);
   // 2/12 (Rúben: «cada uma das áreas fica com as microtarefas, com dropdown para esconder e mostrar»): as áreas com as microtarefas à vista
   const [microsDe, setMicrosDe] = useState<ReadonlySet<string>>(new Set());
+  // 3/12: a escolher a divisão das tarefas novas (as outras microtarefas, cada uma numa tarefa)
+  const [aSeparar, setASeparar] = useState(false);
   const comArea = L.some((m) => m.area);
   const soltas = comArea ? L.filter((m) => !m.area) : L;
   const arRef = useRef<typeof ar>(null);
@@ -383,6 +386,23 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
             </button>
           )}
           {soltas.length > 0 && botaoMais("", comArea ? "outras microtarefas" : "microtarefas")}
+          {/* 3/12: cada uma destas microtarefas numa tarefa própria (uma linha no Gantt), na divisão escolhida, no dia em que estava */}
+          {mexeLista && separarMicros && soltas.length > 0 && (aSeparar ? (
+            <span role="group" aria-label="Em que divisão ficam as tarefas novas" className="flex shrink-0 flex-wrap items-center gap-1">
+              {(t.areas ?? []).map((a) => (
+                <button key={a.nome} type="button" onClick={() => { setASeparar(false); separarMicros(ti, soltas.map((m) => m.id), a.nome); }}
+                  className="inline-flex min-h-8 items-center rounded-full bg-primary px-2.5 text-[12px] font-semibold text-primary-foreground hover:opacity-90">{a.nome}</button>
+              ))}
+              <button type="button" onClick={() => { setASeparar(false); separarMicros(ti, soltas.map((m) => m.id), null); }}
+                className="inline-flex min-h-8 items-center rounded-full border border-border px-2.5 text-[12px] font-medium hover:bg-muted">Sem divisão</button>
+              <button type="button" aria-label="Cancelar" onClick={() => setASeparar(false)} className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
+            </span>
+          ) : (
+            <button type="button" onClick={() => setASeparar(true)} title={`Cada uma das ${soltas.length} microtarefas passa a uma tarefa própria (uma linha no Gantt), no dia em que está. As horas vão com elas; o contrato não muda.`}
+              className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full px-2 text-[12px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+              <Scissors className="h-3.5 w-3.5" aria-hidden="true" />Cada uma numa tarefa
+            </button>
+          ))}
         </span>
       ), mae)}
       {comMicro && soltas.map((m, j) => linhaMicro(m, j, soltas))}
