@@ -3,22 +3,34 @@
 //  · as microtarefas que juntam ou tiram de cada serviço (a lista da obra contra a do Catálogo);
 //  · a preparação antes da demolição (preparacaoDemolicao.ts);
 //  · os serviços que se repartem pelas divisões da casa (fica registado; ainda não se escolhem as divisões sozinho).
+// 2/12 noite (Rúben: «estamos a fazer muitos ajustes, em microtarefas e tarefas novas, com mais detalhe (pontos) dentro das microtarefas,
+// preciso que aprendas»). Aprende também, em cada microtarefa: o nome novo, as horas (a parte das do Catálogo que o gestor deixou), os
+// pontos (o detalhe), os dias de espera e a ordem da lista; o nome que a tarefa leva na obra; e as tarefas que o gestor juntou ao plano
+// (ao lado do serviço com que têm a ver). Nas tarefas repartidas pelas divisões, lê as listas de todas as divisões (antes só lia a base,
+// e o que se corrigia dentro de cada divisão perdia-se); o que só uma divisão tem fica registado por tipo de divisão.
 // Uma mudança de estrutura é uma decisão do gestor, não uma medida: vale logo com uma obra, desde que haja mais obras a favor do que contra
 // (as obras em que o gestor mexeu na lista desse serviço e não fez o mesmo). O plano gerado do contrato nasce com as que valem
-// (preparacaoObra.ts: planoDoOrcamento) e cada tarefa diz o que trouxe (Tarefa.licoes). Sem SQL: calcula-se dos negócios carregados.
+// (preparacaoObra.ts: planoDoOrcamento) e cada tarefa diz o que trouxe (Tarefa.licoes). Numa obra já planeada, o painel das microtarefas
+// propõe-nas tarefa a tarefa (licoesParaTarefa; motor: aplicarLicoesTarefa). Sem SQL: calcula-se dos negócios carregados.
 import type { Estado, Negocio, Plano, Tarefa } from "./motor";
 import { chaveDaTarefa } from "./aprendizagemMotor";
-import { ID_AREA, listaMicro, type Micro } from "./microtarefas";
+import { ID_AREA, detalheMicro, listaMicro, type Micro } from "./microtarefas";
 import { gruposParaJuntar, juntarServicos } from "./juntarServicos";
-import { NOME_PREPARACAO, demolicoesSemPreparacao, eDaPreparacao, eDemolicao, ePreparacao, separarPreparacao } from "./preparacaoDemolicao";
+import { NOME_PREPARACAO, PREPARACAO_PADRAO, demolicoesSemPreparacao, eDaPreparacao, eDemolicao, ePreparacao, separarPreparacao } from "./preparacaoDemolicao";
 
-export type TipoLicaoPlano = "preparacao" | "juntaMicro" | "tiraMicro" | "divisoes" | "juntaServicos";
+export type TipoLicaoPlano = "preparacao" | "juntaMicro" | "tiraMicro" | "divisoes" | "juntaServicos"
+  | "renomeiaMicro" | "horasMicro" | "pontosMicro" | "esperaMicro" | "ordemMicro" | "nomeTarefa" | "novaTarefa" | "divisaoMicro";
 export interface LicaoPlano {
   k: string; tipo: TipoLicaoPlano;
   /** o serviço (a chave da lição: aprendizagemMotor.chaveDaTarefa) e o nome dele */
   chave?: string; tarefa?: string;
   /** a microtarefa juntada ou tirada, com as horas (a média das obras) */
   micro?: string; h?: number;
+  /** 2/12: o nome novo (da microtarefa, ou da tarefa na obra), as horas a multiplicar pelas do Catálogo, os pontos, a espera, a ordem
+   *  (os nomes pela ordem da obra), a microtarefa de antes (onde se junta), a divisão */
+  para?: string; razao?: number; det?: string[]; dias?: number; ordem?: string[]; depois?: string; divisao?: string;
+  /** 2/12: a tarefa que o gestor juntou ao plano (para a pôr igual nos planos novos, depois do serviço `chave`) */
+  nova?: Pick<Tarefa, "nome" | "sk" | "perfilId" | "h" | "dur" | "fase"> & { nomeObra?: string; micro?: Micro[] };
   /** as obras que o ensinaram e as que fizeram o contrário */
   obras: number[]; contra: number;
   aplica: boolean;
@@ -27,102 +39,265 @@ export interface LicaoPlano {
 
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLocaleLowerCase("pt-PT");
 const r2 = (n: number) => Math.round(n * 100) / 100;
+const nfmt = (n: number) => n.toLocaleString("pt-PT", { maximumFractionDigits: 2 });
+const mediana = (v: number[]) => { const s = [...v].sort((a, b) => a - b), k = Math.floor(s.length / 2); return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
+const iguais = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => norm(x) === norm(b[i]));
+/** O tipo de uma divisão («Casa de banho suite» e «Casa de banho comum» são casas de banho). */
+export const tipoDivisao = (n: string) => {
+  const x = norm(n);
+  for (const t of ["casa de banho", "cozinha", "sala", "quarto", "hall", "corredor", "lavandaria", "varanda", "escritório", "garagem"]) if (x.includes(t)) return t;
+  return x;
+};
 
-/** A lista do Catálogo para a tarefa (sem o que se mudou nesta obra). */
+/** A lista do Catálogo para a tarefa (sem o que se mudou nesta obra). A preparação vem da lista de sempre (preparacaoDemolicao.ts). */
 function listaDoCatalogo(t: Tarefa, S: Estado, p: Plano): Micro[] {
-  const limpa: Tarefa = { ...t, micro: undefined, microMao: undefined, microFixa: undefined, microBase: undefined, areas: undefined, exec: undefined };
+  if (ePreparacao(t)) return PREPARACAO_PADRAO.map((n, id) => ({ id, n }));
+  const limpa: Tarefa = { ...t, micro: undefined, microMao: undefined, microFixa: undefined, microBase: undefined, areas: undefined, exec: undefined, nomeObra: undefined };
   try { return listaMicro(limpa, S, p); } catch { return []; }
 }
-/** A lista da obra, uma vez cada microtarefa (as das divisões são cópias da mesma). */
-function listaDaObra(t: Tarefa): Micro[] {
-  if (t.microBase?.length) return t.microBase;
-  const vistos = new Set<number>(), L: Micro[] = [];
-  for (const m of t.micro ?? []) { const b = m.id % ID_AREA; if (!vistos.has(b)) { vistos.add(b); L.push(m); } }
-  return L;
+/** Uma microtarefa da obra, juntando as cópias das divisões: as horas postas à mão (razão), os pontos, a espera mais vista. */
+interface MicroObra { n: string; ref?: string; h?: number; razoes: number[]; det?: string[]; dias?: number; areas: string[] }
+/** A lista da obra, uma vez cada microtarefa (as das divisões são cópias da mesma, pela ordem em que aparecem). */
+function listaDaObra(t: Tarefa): MicroObra[] {
+  const L = t.micro?.length ? t.micro : t.microBase ?? [];
+  const porK = new Map<string, MicroObra & { esperas: number[] }>(), ordem: string[] = [];
+  for (const m of L) {
+    const k = m.ref ? `r:${m.ref}` : `n:${norm(m.n)}`;
+    let x = porK.get(k);
+    if (!x) { x = { n: m.n.trim(), ...(m.ref ? { ref: m.ref } : {}), ...(m.h != null ? { h: m.h } : {}), razoes: [], areas: [], esperas: [] }; porK.set(k, x); ordem.push(k); }
+    if (m.hBase != null && m.hBase > 0 && m.h != null) x.razoes.push(m.h / m.hBase);
+    if (m.det && !x.det) x.det = m.det;
+    x.esperas.push(m.dias ?? 0);
+    if (m.area) x.areas.push(m.area);
+  }
+  return ordem.map((k) => {
+    const { esperas, ...x } = porK.get(k)!;
+    // a espera que mais se vê nas divisões (empate: a maior)
+    const conta = new Map<number, number>();
+    for (const e of esperas) conta.set(e, (conta.get(e) ?? 0) + 1);
+    const dias = [...conta].sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]?.[0] ?? 0;
+    return { ...x, ...(dias ? { dias } : {}) };
+  });
 }
+/** A tarefa do plano com que uma tarefa nova tem a ver: a que partilha mais palavras raras do nome (sem a «instalação», a «mão de obra»). */
+const COMUNS = new Set(["instalação", "instalacao", "obra", "modelo", "remodelação", "remodelacao", "completa", "materiais", "serviço", "servico"]);
+const palavras = (s: string) => new Set(norm(s).split(/[^a-z0-9à-ÿ]+/i).filter((w) => w.length > 3 && !COMUNS.has(w)).map((w) => w.replace(/s$/, "")));
+export function ancoraDaNova(t: Pick<Tarefa, "nome" | "nomeObra">, tarefas: readonly Tarefa[]): Tarefa | null {
+  const P = palavras(`${t.nomeObra ?? ""} ${t.nome}`);
+  let melhor: Tarefa | null = null, n = 0;
+  for (const x of tarefas) {
+    if (x.nova || x.interna || x === t) continue;
+    const Q = palavras(`${x.nomeObra ?? ""} ${x.nome}`);
+    const c = [...P].filter((w) => Q.has(w)).length;
+    if (c > n) { n = c; melhor = x; }
+  }
+  return melhor;
+}
+
+type Base = Omit<LicaoPlano, "obras" | "contra" | "aplica" | "texto" | "k">;
 
 /** O que os planos das obras ensinam sobre a forma do plano (menos `exceto`, a obra que se está a planear). */
 export function aprenderPlanos(deals: readonly Negocio[], S: Estado, exceto?: number): LicaoPlano[] {
-  const prep = { a: new Set<number>(), nome: NOME_PREPARACAO };
+  const prep = new Set<number>();
   const juntou = new Set<number>();
   const div = new Map<string, { tarefa: string; obras: Set<number> }>();
-  // por serviço: as obras em que o gestor mexeu na lista e, por microtarefa, as que a juntaram ou tiraram
+  // por serviço: as obras em que o gestor mexeu na lista e, por lição, as obras que a ensinaram e o que ensinaram (a obra mais recente manda)
   const mexidas = new Map<string, Set<number>>();
-  const juntas = new Map<string, { chave: string; tarefa: string; micro: string; obras: Set<number>; h: number[] }>();
-  const tiradas = new Map<string, { chave: string; tarefa: string; micro: string; obras: Set<number> }>();
+  type Ac = Base & { k: string; obras: Set<number>; hs: number[]; razoes: number[]; ultima: number };
+  const ac = new Map<string, Ac>();
+  const junta = (k: string, d: Negocio, base: Base, extra?: { h?: number; razoes?: number[] }) => {
+    let x = ac.get(k);
+    if (!x) { x = { k, ...base, obras: new Set(), hs: [], razoes: [], ultima: -Infinity }; ac.set(k, x); }
+    x.obras.add(d.id);
+    if (extra?.h) x.hs.push(extra.h);
+    if (extra?.razoes) x.razoes.push(...extra.razoes);
+    // os valores (o nome, os pontos, a espera, a ordem) são os da obra mais recente
+    if (d.id >= x.ultima) { x.ultima = d.id; Object.assign(x, base); }
+  };
+  const em = (m: Map<string, Set<number>>, k: string) => m.get(k) ?? m.set(k, new Set()).get(k)!;
+  // as obras com cada serviço, num plano em que o gestor mexeu (para as tarefas novas: as que o têm e não a juntaram estão contra)
+  const comServico = new Map<string, Set<number>>();
   for (const d of deals) {
     const p = d.obra?.plano;
     if (!p || d.id === exceto || d.perdido) continue;
     try {
-      if (p.tasks.some(eDemolicao) && p.tasks.some(ePreparacao)) prep.a.add(d.id);
+      if (p.tasks.some(eDemolicao) && p.tasks.some(ePreparacao)) prep.add(d.id);
       if (p.tasks.some((t) => t.juntadas?.length)) juntou.add(d.id);
+      const curada = p.tasks.some((t) => t.microMao);
       for (const t of p.tasks) {
-        if (t.corrige != null || ePreparacao(t)) continue;
+        if (t.corrige != null) continue;
         const chave = chaveDaTarefa(t);
-        if (t.areas?.length) { const x = div.get(chave) ?? { tarefa: t.nome, obras: new Set<number>() }; x.obras.add(d.id); div.set(chave, x); }
-        if (!t.microMao || t.interna) continue;
+        if (curada && !t.nova) em(comServico, chave).add(d.id);
+        // 2/12: a tarefa que o gestor juntou ao plano, ao lado do serviço com que tem a ver
+        if (t.nova) {
+          const a = ancoraDaNova(t, p.tasks);
+          if (a) {
+            const nome = t.nomeObra ?? t.nome;
+            junta(`n:${chaveDaTarefa(a)}|${norm(nome)}`, d, { tipo: "novaTarefa", chave: chaveDaTarefa(a), tarefa: a.nomeObra ?? a.nome, para: nome,
+              nova: { nome: t.nome, ...(t.nomeObra ? { nomeObra: t.nomeObra } : {}), sk: t.sk, ...(t.perfilId ? { perfilId: t.perfilId } : {}), h: t.h, dur: t.dur, fase: t.fase,
+                ...(t.micro?.length ? { micro: t.micro.filter((m) => !m.area).map((m) => ({ id: m.id, n: m.n, ...(m.h != null ? { h: m.h } : {}), ...(m.det ? { det: m.det } : {}), ...(m.dias ? { dias: m.dias } : {}) })) } : {}) } });
+          }
+          continue;
+        }
+        if (t.interna && !ePreparacao(t)) continue;
+        // 2/12: o nome que a tarefa leva na obra («MO Modelo … · eletricidade» → «Eletricidade», «Preparação da obra» → «Preparação e proteção»)
+        if (t.nomeObra && norm(t.nomeObra) !== norm(t.nome)) junta(`nt:${chave}`, d, { tipo: "nomeTarefa", chave, tarefa: t.nome, para: t.nomeObra });
+        if (t.areas?.length) { const x = div.get(chave) ?? { tarefa: t.nomeObra ?? t.nome, obras: new Set<number>() }; x.obras.add(d.id); div.set(chave, x); }
+        if (!t.microMao) continue;
         const cat = listaDoCatalogo(t, S, p), obra = listaDaObra(t);
         if (!cat.length && !obra.length) continue;
-        (mexidas.get(chave) ?? mexidas.set(chave, new Set()).get(chave)!).add(d.id);
-        const C = new Set(cat.map((m) => norm(m.n))), O = new Set(obra.map((m) => norm(m.n)));
-        for (const m of obra) if (!C.has(norm(m.n))) {
-          const k = `${chave}|${norm(m.n)}`, x = juntas.get(k) ?? { chave, tarefa: t.nome, micro: m.n.trim(), obras: new Set<number>(), h: [] };
-          x.obras.add(d.id); if ((m.h ?? 0) > 0) x.h.push(m.h!); juntas.set(k, x);
+        em(mexidas, chave).add(d.id);
+        const nomeT = t.nomeObra ?? t.nome;
+        // cada microtarefa da obra com a do Catálogo: pela referência (mesmo com o nome mudado), senão pelo nome
+        const catRef = new Map(cat.filter((m) => m.ref).map((m) => [m.ref!, m] as const)), catNome = new Map(cat.map((m) => [norm(m.n), m] as const));
+        const par = new Map<MicroObra, Micro>(), usados = new Set<Micro>();
+        for (const m of obra) {
+          const c = (m.ref ? catRef.get(m.ref) : undefined) ?? catNome.get(norm(m.n));
+          if (c && !usados.has(c)) { par.set(m, c); usados.add(c); }
+        }
+        let antes: string | undefined;
+        for (const m of obra) {
+          const c = par.get(m);
+          if (!c) {
+            junta(`j:${chave}|${norm(m.n)}`, d, { tipo: "juntaMicro", chave, tarefa: nomeT, micro: m.n, ...(antes ? { depois: antes } : {}), ...(m.det ? { det: m.det } : {}), ...(m.dias ? { dias: m.dias } : {}) }, { h: m.h });
+          } else {
+            if (norm(c.n) !== norm(m.n)) junta(`r:${chave}|${norm(c.n)}`, d, { tipo: "renomeiaMicro", chave, tarefa: nomeT, micro: c.n, para: m.n });
+            if (m.razoes.length) { const r = mediana(m.razoes); if (Math.abs(r - 1) > 0.05) junta(`h:${chave}|${norm(c.n)}`, d, { tipo: "horasMicro", chave, tarefa: nomeT, micro: c.n, ...(c.h != null ? { h: c.h } : {}) }, { razoes: [r] }); }
+            if (m.det && !iguais(m.det, detalheMicro(c).det)) junta(`p:${chave}|${norm(c.n)}`, d, { tipo: "pontosMicro", chave, tarefa: nomeT, micro: c.n, det: m.det });
+            if ((m.dias ?? 0) !== (c.dias ?? 0)) junta(`e:${chave}|${norm(c.n)}`, d, { tipo: "esperaMicro", chave, tarefa: nomeT, micro: c.n, dias: m.dias ?? 0 });
+          }
+          antes = m.n;
         }
         // as de preparação que saíram da demolição foram para a tarefa da preparação: não se tiraram
-        for (const m of cat) if (!O.has(norm(m.n)) && !(eDemolicao(t) && eDaPreparacao(m))) {
-          const k = `${chave}|${norm(m.n)}`, x = tiradas.get(k) ?? { chave, tarefa: t.nome, micro: m.n.trim(), obras: new Set<number>() };
-          x.obras.add(d.id); tiradas.set(k, x);
+        for (const c of cat) if (!usados.has(c) && !(eDemolicao(t) && eDaPreparacao(c)))
+          junta(`t:${chave}|${norm(c.n)}`, d, { tipo: "tiraMicro", chave, tarefa: nomeT, micro: c.n });
+        // a ordem: as do Catálogo que ficaram, pela ordem da obra, contra a ordem do Catálogo
+        const ficaram = obra.filter((m) => par.has(m)).map((m) => norm(par.get(m)!.n)), doCat = cat.filter((c) => usados.has(c)).map((c) => norm(c.n));
+        if (ficaram.length > 1 && !iguais(ficaram, doCat)) junta(`o:${chave}`, d, { tipo: "ordemMicro", chave, tarefa: nomeT, ordem: obra.map((m) => norm(par.get(m)?.n ?? m.n)) });
+        // o que só algumas divisões têm (fica registado por tipo de divisão: ainda não se aplica sozinho)
+        const tipos = [...new Set((t.areas ?? []).map((a) => tipoDivisao(a.nome)))];
+        if (tipos.length > 1) for (const m of obra) {
+          if (!m.areas.length) continue;
+          const tem = new Set(m.areas.map(tipoDivisao));
+          for (const a of tipos) if (!tem.has(a)) junta(`dv:${chave}|${a}|${norm(m.n)}`, d, { tipo: "divisaoMicro", chave, tarefa: nomeT, micro: m.n, divisao: a });
         }
       }
     } catch { /* um plano estragado não para a aprendizagem */ }
   }
   const L: LicaoPlano[] = [];
-  if (prep.a.size) L.push({ k: "preparacao", tipo: "preparacao", obras: [...prep.a], contra: 0, aplica: true,
-    texto: "A demolição leva antes a «Preparação da obra» (delimitar a zona, proteger o chão, as paredes e as instalações)." });
+  if (prep.size) L.push({ k: "preparacao", tipo: "preparacao", obras: [...prep], contra: 0, aplica: true,
+    texto: `A demolição leva antes a «${NOME_PREPARACAO}» (delimitar a zona, proteger o chão, as paredes e as instalações).` });
   if (juntou.size) L.push({ k: "juntaServicos", tipo: "juntaServicos", obras: [...juntou], contra: 0, aplica: true,
     texto: "Os serviços do mesmo ofício com divisões («Eletricidade · cozinha», «Eletricidade · casa de banho») ficam numa tarefa com as divisões; o quadro, as horas do contrato e os outros serviços sem divisão vão como microtarefas." });
-  for (const x of juntas.values()) {
-    const contra = (mexidas.get(x.chave)?.size ?? 0) - x.obras.size;
-    const h = x.h.length ? r2(x.h.reduce((a, b) => a + b, 0) / x.h.length) : undefined;
-    L.push({ k: `j:${x.chave}|${norm(x.micro)}`, tipo: "juntaMicro", chave: x.chave, tarefa: x.tarefa, micro: x.micro, ...(h ? { h } : {}), obras: [...x.obras], contra,
-      aplica: x.obras.size > contra, texto: `Em «${x.tarefa}» junta-se «${x.micro}».` });
-  }
-  for (const x of tiradas.values()) {
-    const contra = (mexidas.get(x.chave)?.size ?? 0) - x.obras.size;
-    L.push({ k: `t:${x.chave}|${norm(x.micro)}`, tipo: "tiraMicro", chave: x.chave, tarefa: x.tarefa, micro: x.micro, obras: [...x.obras], contra,
-      aplica: x.obras.size > contra, texto: `Em «${x.tarefa}» tira-se «${x.micro}».` });
+  for (const x of ac.values()) {
+    const { hs, razoes, ultima: _u, obras, ...l } = x;
+    const contra = x.tipo === "novaTarefa" ? Math.max(0, (comServico.get(x.chave!)?.size ?? 0) - obras.size)
+      : x.tipo === "nomeTarefa" ? 0 : Math.max(0, (mexidas.get(x.chave!)?.size ?? 0) - obras.size);
+    const h = hs.length ? r2(hs.reduce((a, b) => a + b, 0) / hs.length) : l.h;
+    const lic: LicaoPlano = { ...l, ...(h != null ? { h } : {}), ...(razoes.length ? { razao: r2(mediana(razoes)) } : {}), obras: [...obras], contra,
+      aplica: x.tipo === "divisaoMicro" ? false : obras.size > contra, texto: "" };
+    lic.texto = textoLicao(lic);
+    L.push(lic);
   }
   for (const [chave, x] of div) L.push({ k: `d:${chave}`, tipo: "divisoes", chave, tarefa: x.tarefa, obras: [...x.obras], contra: 0, aplica: false,
     texto: `«${x.tarefa}» reparte-se pelas divisões da casa (por agora escolhem-se no Gantt).` });
   return L.sort((a, b) => Number(b.aplica) - Number(a.aplica) || b.obras.length - a.obras.length);
 }
 
+const DIVISAO: Record<string, string> = { "casa de banho": "na casa de banho", cozinha: "na cozinha", sala: "na sala", quarto: "no quarto", hall: "no hall", corredor: "no corredor" };
+function textoLicao(x: LicaoPlano): string {
+  const em = `Em «${x.tarefa}»`;
+  switch (x.tipo) {
+    case "juntaMicro": return `${em} junta-se «${x.micro}»${x.depois ? ` depois de «${x.depois}»` : ""}${x.h ? ` (${nfmt(x.h)} h)` : ""}.`;
+    case "tiraMicro": return `${em} tira-se «${x.micro}».`;
+    case "renomeiaMicro": return `${em}, «${x.micro}» chama-se «${x.para}».`;
+    case "horasMicro": return `${em}, «${x.micro}» leva ${Math.round((x.razao ?? 1) * 100)}% das horas que o Catálogo dá.`;
+    case "pontosMicro": return `${em}, «${x.micro}» leva estes pontos: ${(x.det ?? []).join("; ")}.`;
+    case "esperaMicro": return `${em}, «${x.micro}» ${x.dias ? `tem ${x.dias} ${x.dias === 1 ? "dia" : "dias"} de espera a seguir` : "não tem espera"}.`;
+    case "ordemMicro": return `${em}, as microtarefas vão pela ordem da obra.`;
+    case "nomeTarefa": return `«${x.tarefa}» chama-se «${x.para}» na obra.`;
+    case "novaTarefa": return `Com «${x.tarefa}», junta-se a tarefa «${x.para}»${x.nova?.h ? ` (${nfmt(x.nova.h)} h)` : ""}.`;
+    case "divisaoMicro": return `${em}, «${x.micro}» não se fez ${DIVISAO[x.divisao ?? ""] ?? `em ${x.divisao}`} (fica registado; não se aplica sozinho).`;
+    default: return x.texto;
+  }
+}
+
 const obrasTxt = (n: number) => `${n} ${n === 1 ? "obra" : "obras"}`;
+
+/**
+ * 2/12: o que as lições mudam numa tarefa (a lista de microtarefas e o nome), e o que disseram. `t` muda-se no sítio. Numa tarefa repartida
+ * pelas divisões, as mudanças a uma microtarefa (o nome, as horas, os pontos, a espera, tirá-la) fazem-se em todas as divisões; juntar e
+ * a ordem só numa lista sem divisões. O que o gestor já mudou nesta tarefa (horas à mão, os mesmos pontos) não se mexe.
+ */
+export function aplicarLicoesTarefa(t: Tarefa, S: Estado, p: Plano, valem: readonly LicaoPlano[]): string[] {
+  if (t.exec || t.corrige != null) return [];
+  const chave = chaveDaTarefa(t);
+  const M = valem.filter((x) => x.chave === chave && x.aplica);
+  if (!M.length) return [];
+  const ditas: string[] = [];
+  const nt = M.find((x) => x.tipo === "nomeTarefa");
+  if (nt?.para && !t.nomeObra) { t.nomeObra = nt.para; ditas.push(`Chama-se «${nt.para}»`); }
+  const deMicro = M.filter((x) => x.micro || x.tipo === "ordemMicro");
+  if (!deMicro.length) return ditas;
+  let lista: Micro[];
+  try { lista = (t.micro ?? listaMicro(t, S, p)).map((m) => ({ ...m })); } catch { return ditas; }
+  const comArea = lista.some((m) => m.area);
+  const de = (n: string) => (m: Micro) => norm(m.n) === norm(n);
+  const antes = JSON.stringify(lista);
+  for (const x of deMicro) {
+    const tem = lista.some(de(x.micro ?? ""));
+    if (x.tipo === "renomeiaMicro" && tem && x.para && !lista.some(de(x.para))) {
+      lista = lista.map((m) => (de(x.micro!)(m) ? { ...m, n: x.para! } : m)); ditas.push(`«${x.micro}» passa a «${x.para}»`);
+    } else if (x.tipo === "tiraMicro" && tem) {
+      lista = lista.filter((m) => !de(x.micro!)(m)); ditas.push(`Tira «${x.micro}»`);
+    } else if (x.tipo === "horasMicro" && tem && x.razao) {
+      let mudou = false;
+      lista = lista.map((m) => { if (!de(x.micro!)(m) || m.hBase != null || m.h == null) return m; mudou = true; return { ...m, h: r2(m.h * x.razao!), hBase: m.h }; });
+      if (mudou) ditas.push(`«${x.micro}» com ${Math.round(x.razao * 100)}% das horas`);
+    } else if (x.tipo === "pontosMicro" && tem && x.det?.length) {
+      let mudou = false;
+      lista = lista.map((m) => { if (!de(x.micro!)(m) || iguais(detalheMicro(m).det, x.det!)) return m; mudou = true; return { ...m, det: [...x.det!] }; });
+      if (mudou) ditas.push(`Pontos de «${x.micro}» (${x.det.length})`);
+    } else if (x.tipo === "esperaMicro" && tem && x.dias != null) {
+      let mudou = false;
+      lista = lista.map((m) => { if (!de(x.micro!)(m) || (m.dias ?? 0) === x.dias) return m; mudou = true; return { ...m, dias: x.dias! }; });
+      if (mudou) ditas.push(x.dias ? `«${x.micro}» com ${x.dias} ${x.dias === 1 ? "dia" : "dias"} de espera` : `«${x.micro}» sem espera`);
+    }
+  }
+  if (!comArea) {
+    let id = Math.max(0, ...lista.map((m) => m.id % ID_AREA));
+    for (const x of deMicro.filter((y) => y.tipo === "juntaMicro")) {
+      if (lista.some(de(x.micro!))) continue;
+      const m: Micro = { id: ++id, n: x.micro!, ...(x.h ? { h: x.h } : {}), ...(x.det ? { det: [...x.det] } : {}), ...(x.dias ? { dias: x.dias } : {}) };
+      const i = x.depois ? lista.findIndex(de(x.depois)) : -1;
+      if (i >= 0) lista.splice(i + 1, 0, m); else lista.push(m);
+      ditas.push(`Junta «${x.micro}»`);
+    }
+    const o = deMicro.find((y) => y.tipo === "ordemMicro")?.ordem;
+    if (o?.length) {
+      const pos = new Map(o.map((n, i) => [n, i] as const));
+      // as que a ordem aprendida não conhece ficam logo a seguir à anterior que conhece
+      let ult = -1;
+      const k = lista.map((m) => { const p0 = pos.get(norm(m.n)); if (p0 != null) ult = p0; return p0 ?? ult + 0.5; });
+      const nova = lista.map((m, i) => ({ m, k: k[i], i })).sort((a, b) => a.k - b.k || a.i - b.i).map((x) => x.m);
+      if (nova.some((m, i) => m !== lista[i])) { lista = nova; ditas.push("A ordem da obra"); }
+    }
+  }
+  if (JSON.stringify(lista) !== antes) { t.micro = lista; t.microFixa = true; t.microMao = true; }
+  return ditas;
+}
+
+/** 2/12: as lições que mudariam esta tarefa de uma obra já planeada (sem a mexer), e o que diriam. */
+export function licoesParaTarefa(t: Tarefa, S: Estado, p: Plano, L: readonly LicaoPlano[]): string[] {
+  const copia: Tarefa = JSON.parse(JSON.stringify(t));
+  try { return aplicarLicoesTarefa(copia, S, p, L.filter((x) => x.aplica)); } catch { return []; }
+}
 
 /** O plano gerado com o que os planos anteriores ensinaram: as microtarefas de cada serviço e a preparação antes da demolição. */
 export function aplicarLicoesPlano(p: Plano, S: Estado, L: readonly LicaoPlano[]): number {
   const valem = L.filter((x) => x.aplica);
   if (!valem.length) return 0;
   let n = 0;
-  for (const t of p.tasks) {
-    const chave = chaveDaTarefa(t);
-    const J = valem.filter((x) => x.tipo === "juntaMicro" && x.chave === chave), T = valem.filter((x) => x.tipo === "tiraMicro" && x.chave === chave);
-    if (!J.length && !T.length) continue;
-    const base = listaMicro(t, S, p);
-    const tira = new Set(T.map((x) => norm(x.micro!)));
-    let lista = base.filter((m) => !tira.has(norm(m.n)));
-    const tem = new Set(lista.map((m) => norm(m.n)));
-    let id = Math.max(0, ...base.map((m) => m.id % ID_AREA));
-    const novas = J.filter((x) => !tem.has(norm(x.micro!))).map((x): Micro => ({ id: ++id, n: x.micro!, ...(x.h ? { h: x.h } : {}) }));
-    lista = [...lista, ...novas];
-    const mudou = lista.length !== base.length || novas.length > 0;
-    if (!mudou) continue;
-    t.micro = lista; t.microFixa = true; t.microMao = true;
-    const ditas = [...J.filter((x) => novas.some((m) => m.n === x.micro)), ...T.filter((x) => base.some((m) => norm(m.n) === norm(x.micro!)))];
-    t.licoes = [...(t.licoes ?? []), ...ditas.map((x) => `${x.tipo === "juntaMicro" ? "Junta" : "Tira"} «${x.micro}» (${obrasTxt(x.obras.length)})`)];
-    n++;
-  }
   if (valem.some((x) => x.tipo === "juntaServicos")) {
     const ensinou = valem.find((x) => x.tipo === "juntaServicos")!;
     for (let k = 0; k < 40; k++) {
@@ -147,6 +322,25 @@ export function aplicarLicoesPlano(p: Plano, S: Estado, L: readonly LicaoPlano[]
       p.tasks[np].licoes = [`Antes da demolição (${obrasTxt(prep.obras.length)})`];
       n++;
     }
+  }
+  // 2/12: as tarefas que os gestores juntaram (depois do serviço com que têm a ver), uma vez cada
+  for (const x of valem.filter((y) => y.tipo === "novaTarefa" && y.nova)) {
+    if (p.tasks.some((t) => norm(t.nomeObra ?? t.nome) === norm(x.para ?? ""))) continue;
+    const ai = p.tasks.findIndex((t) => chaveDaTarefa(t) === x.chave);
+    if (ai < 0) continue;
+    const a = p.tasks[ai], v = x.nova!;
+    p.tasks.splice(ai + 1, 0, { nome: v.nome, ...(v.nomeObra ? { nomeObra: v.nomeObra } : {}), svcs: [], sk: v.sk, ...(v.perfilId ? { perfilId: v.perfilId } : {}), h: v.h, dur: Math.max(1, v.dur),
+      fase: v.fase ?? a.fase, dia: a.dia + a.dur, tec: a.tec ?? null, mats: [], nova: true, interna: true,
+      ...(v.micro?.length ? { micro: v.micro.map((m) => ({ ...m })), microMao: true, microFixa: true } : {}),
+      licoes: [`Juntada com «${x.tarefa}» (${obrasTxt(x.obras.length)})`] } as Tarefa);
+    n++;
+  }
+  // as microtarefas e o nome de cada tarefa (também das que a preparação e os serviços juntos criaram)
+  for (const t of p.tasks) {
+    const ditas = aplicarLicoesTarefa(t, S, p, valem);
+    if (!ditas.length) continue;
+    t.licoes = [...(t.licoes ?? []), ...ditas.map((x) => `${x} (aprendido)`)];
+    n++;
   }
   return n;
 }

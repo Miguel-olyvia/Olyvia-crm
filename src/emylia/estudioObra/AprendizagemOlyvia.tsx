@@ -66,12 +66,33 @@ export function AprendizagemOlyvia({ S, d }: { S: Estado; d: Negocio }) {
       {LP.length > 0 && (
         <div className="space-y-1">
           <h3 className="text-[15px] font-semibold">Como o plano se monta</h3>
-          <p className="text-sm text-muted-foreground">O que os gestores mudam nos planos (microtarefas, preparação, serviços juntos por divisões). O que vale entra sozinho nos planos novos gerados do contrato.</p>
+          <p className="text-sm text-muted-foreground">O que os gestores mudam nos planos: as microtarefas (juntar, tirar, o nome, as horas, os pontos, a espera, a ordem), o nome das tarefas, as tarefas novas, a preparação e os serviços juntos por divisões. O que vale entra sozinho nos planos novos gerados do contrato; nas obras já planeadas, propõe-se no painel de cada tarefa.</p>
+          {/* 2/12 (Rúben: «estamos a fazer muitos ajustes, em microtarefas e tarefas novas, com mais detalhe (pontos), preciso que aprendas»):
+              as lições por tarefa (o nome, as microtarefas, as horas, os pontos, a espera, a ordem, as tarefas novas), cada tarefa a abrir */}
           <ul className="space-y-1 text-[15px]">
-            {LP.slice(0, 12).map((x) => (
-              <li key={x.k}>{x.texto} <span className={x.aplica ? "font-medium text-success" : "text-muted-foreground"}>({obras(x.obras.length)}{x.contra > 0 ? `, ${x.contra} contra` : ""}{x.aplica ? ", entra nos planos novos" : x.tipo === "divisoes" ? ", fica registado" : ", ainda não"})</span></li>
+            {LP.filter((x) => !x.tarefa).map((x) => (
+              <li key={x.k}>{x.texto} <span className={x.aplica ? "font-medium text-success" : "text-muted-foreground"}>({obras(x.obras.length)}{x.aplica ? ", entra nos planos novos" : ""})</span></li>
             ))}
           </ul>
+          <div className="space-y-1.5">
+            {[...new Set(LP.filter((x) => x.tarefa).map((x) => x.tarefa!))].map((nome) => {
+              const G = LP.filter((x) => x.tarefa === nome), valem = G.filter((x) => x.aplica).length;
+              return (
+                <details key={nome} className="group rounded-xl border border-border bg-background">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-[15px]">
+                    <span className="min-w-0 flex-1 truncate font-medium">{nome}</span>
+                    <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{valem} de {G.length} {G.length === 1 ? "lição entra" : "lições entram"} nos planos novos</span>
+                    <ChevronDown className="h-4 w-4 shrink-0 transition-transform group-open:rotate-180" aria-hidden="true" />
+                  </summary>
+                  <ul className="space-y-1 px-3 pb-3 text-[14px]">
+                    {G.map((x) => (
+                      <li key={x.k}>{x.texto} <span className={x.aplica ? "font-medium text-success" : "text-muted-foreground"}>({obras(x.obras.length)}{x.contra > 0 ? `, ${x.contra} contra` : ""}{x.aplica ? ", entra nos planos novos" : x.tipo === "divisoes" || x.tipo === "divisaoMicro" ? ", fica registado" : ", ainda não"})</span></li>
+                    ))}
+                  </ul>
+                </details>
+              );
+            })}
+          </div>
         </div>
       )}
 

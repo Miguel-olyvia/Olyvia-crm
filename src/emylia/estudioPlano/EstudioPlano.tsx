@@ -36,6 +36,7 @@ import { pelaPermissao, podeNeg } from "../permissoes";
 import { InfoDoNegocio } from "./InfoDoNegocio";
 import { EscolherQuem } from "./EscolherQuem";
 import { AjudantesDaTarefa } from "./AjudantesDaTarefa";
+import { LicoesDaTarefa } from "../estudioObra/LicoesDaTarefa";
 import { AreasDaTarefa } from "./AreasDaTarefa";
 import { eDemolicao, preparacaoForaDoSitio, temPreparacao } from "../preparacaoDemolicao";
 import { ImpactoNoOrcamento, linhasDoImpacto, textoEur, type LinhaImpacto } from "./ImpactoNoOrcamento";
@@ -962,6 +963,7 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
             </button>
           </div>
         )}
+        <LicoesDaTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && p.estado !== "concluída"} />
         <AreasDaTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && p.estado !== "concluída"} cor={cor} dias={dias} />
 
         {editavel && (

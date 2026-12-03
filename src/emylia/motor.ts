@@ -45,6 +45,7 @@ import { diasDasMicro, dividirPelasAreas, juntarAsAreas, porRepartir } from "./m
 import { alinharPreparacao, NOME_PREPARACAO as NOME_PREP, separarPreparacao } from "./preparacaoDemolicao";
 import { passarMicro, porqueNaoSepara, separarDivisao } from "./separarPlano";
 import { gruposParaJuntar, juntarServicos, arrumarJuntas } from "./juntarServicos";
+import { aplicarLicoesTarefa, aprenderPlanos } from "./aprendizagemPlano";
 import { ajustePorFazer, diasPrecisosDasMicro, horasDaEmpresa, horasDasMicro, listaComEspera, listaMicro, mexeNasHoras, pesoDaLista, microtarefasDe, mudarMicro, nomesFeitos, porFixar, ritmoDaTarefa, tarefaPelasMicro, type Micro, type MudancaMicro } from "./microtarefas";
 import { ajusteReal, anularAjustesDaTarefa, ecDaAdenda, encomendarAjustes, porEncomendarDe, receberDeTeste } from "./encomendasAjuste";
 import { anularEcNoInventario, emitirNoInventario, idEcNegocio, pedidoDoNegocio, refNegocio, resumoEcNegocio, textoResumoEc } from "./inventario/ponteNegocios";
@@ -4905,6 +4906,19 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (novo) t.nomeObra = novo; else delete t.nomeObra;
       log(d, novo ? `Plano: «${antes}» passa a chamar-se «${novo}» nesta obra` : `Plano: «${antes}» volta ao nome do serviço, «${t.nome}»`);
       return true;
+    },
+    /** 2/12 (Rúben: «estamos a fazer muitos ajustes, em microtarefas e tarefas novas, com mais detalhe (pontos), preciso que aprendas»):
+     *  numa obra já planeada, a tarefa fica como as outras obras ensinaram (aprendizagemPlano.ts): o nome, as microtarefas que se juntam
+     *  ou tiram, os nomes, as horas, os pontos, a espera e a ordem. Só numa tarefa por começar. Devolve quantas coisas mudaram. */
+    aprenderNaTarefa(id: number, ti: number): number {
+      if (!exigePerm("obra.planear")) return 0;
+      const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
+      if (!p || !t || p.estado === "concluída" || t.exec) return 0;
+      const ditas = aplicarLicoesTarefa(t, S, p, aprenderPlanos(S.deals ?? [], S, d.id).filter((x) => x.aplica));
+      if (!ditas.length) return 0;
+      log(d, `Plano: ${t.nomeObra ?? t.nome} · como as outras obras ensinaram: ${ditas.join("; ")}`);
+      if (!A.planoMudou(d)) avisar({ msg: "A tarefa ficou como as outras obras ensinaram", sub: `${t.nomeObra ?? t.nome} · ${ditas.length} ${ditas.length === 1 ? "mudança" : "mudanças"}`, kind: "ok" });
+      return ditas.length;
     },
     /** 24/11: o gestor muda as microtarefas de uma tarefa só nesta obra (microtarefas.ts); a ficha do Catálogo não muda. */
     microtarefas(id: number, ti: number, m: MudancaMicro): boolean {
