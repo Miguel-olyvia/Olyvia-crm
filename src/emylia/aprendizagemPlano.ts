@@ -29,6 +29,9 @@ export interface LicaoPlano {
   /** 2/12: o nome novo (da microtarefa, ou da tarefa na obra), as horas a multiplicar pelas do Catálogo, os pontos, a espera, a ordem
    *  (os nomes pela ordem da obra), a microtarefa de antes (onde se junta), a divisão */
   para?: string; /** o nome de antes (nomeTarefa) */ de?: string; razao?: number; det?: string[]; dias?: number; ordem?: string[]; depois?: string; divisao?: string;
+  /** 3/12 (1015): a microtarefa juntada só em algumas divisões (a lareira da sala, os eletrodomésticos da cozinha) só se junta numa tarefa
+   *  que tenha uma dessas divisões; e em cada tipo de divisão, as horas, a espera e os pontos que o gestor lá deixou */
+  soEm?: string[]; porDivisao?: Record<string, ValoresDivisao>;
   /** 2/12: a tarefa que o gestor juntou ao plano (para a pôr igual nos planos novos, depois do serviço `chave`) */
   nova?: Pick<Tarefa, "nome" | "sk" | "perfilId" | "h" | "dur" | "fase"> & { nomeObra?: string; micro?: Micro[] };
   /** as obras que o ensinaram e as que fizeram o contrário */
@@ -37,6 +40,7 @@ export interface LicaoPlano {
   texto: string;
 }
 
+export interface ValoresDivisao { h?: number; dias?: number; det?: string[] }
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLocaleLowerCase("pt-PT");
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const nfmt = (n: number) => n.toLocaleString("pt-PT", { maximumFractionDigits: 2 });
@@ -50,6 +54,23 @@ export const tipoDivisao = (n: string) => {
   for (const t of ["casa de banho", "cozinha", "sala", "quarto", "hall", "corredor", "lavandaria", "varanda", "escritório", "garagem"]) if (x.includes(t)) return t;
   return x;
 };
+const TIPOS_DIVISAO = ["casa de banho", "cozinha", "sala", "quarto", "hall", "corredor", "lavandaria", "varanda", "escritório", "garagem"];
+/** 3/12: o tipo de divisão que um nome diz, ou nada («MO Modelo Remodelação Completa - Casa de Banho Comum · demolição» → casa de banho). */
+const tipoNoNome = (n: string) => { const x = norm(n); return TIPOS_DIVISAO.find((t) => x.includes(t)) ?? null; };
+/** 3/12: as divisões em que se faz a tarefa: as dela; senão a do nome; senão as que o plano todo diz. Vazio quando não se sabe. */
+export function tiposDaTarefa(t: Tarefa, p?: Plano): string[] {
+  if (t.areas?.length) return [...new Set(t.areas.map((a) => tipoDivisao(a.nome)))];
+  const n = tipoNoNome(`${t.nome} ${t.nomeObra ?? ""}`);
+  if (n) return [n];
+  const s = new Set<string>();
+  for (const x of p?.tasks ?? []) {
+    for (const a of x.areas ?? []) s.add(tipoDivisao(a.nome));
+    const y = tipoNoNome(`${x.nome} ${x.nomeObra ?? ""}`); if (y) s.add(y);
+  }
+  return [...s];
+}
+/** 3/12: menos de um quarto de hora numa divisão é a parte de uma divisão pequena; junta-se com 15 min. */
+const H_MIN = 0.25;
 
 /** A lista do Catálogo para a tarefa (sem o que se mudou nesta obra). A preparação vem da lista de sempre (preparacaoDemolicao.ts). */
 function listaDoCatalogo(t: Tarefa, S: Estado, p: Plano): Micro[] {
@@ -58,7 +79,7 @@ function listaDoCatalogo(t: Tarefa, S: Estado, p: Plano): Micro[] {
   try { return listaMicro(limpa, S, p); } catch { return []; }
 }
 /** Uma microtarefa da obra, juntando as cópias das divisões: as horas postas à mão (razão), os pontos, a espera mais vista. */
-interface MicroObra { n: string; ref?: string; h?: number; razoes: number[]; det?: string[]; dias?: number; areas: string[] }
+interface MicroObra { n: string; ref?: string; h?: number; razoes: number[]; det?: string[]; dias?: number; areas: string[]; porTipo: Record<string, ValoresDivisao> }
 /** A lista da obra, uma vez cada microtarefa (as das divisões são cópias da mesma, pela ordem em que aparecem). */
 function listaDaObra(t: Tarefa): MicroObra[] {
   const L = t.micro?.length ? t.micro : t.microBase ?? [];
@@ -66,11 +87,16 @@ function listaDaObra(t: Tarefa): MicroObra[] {
   for (const m of L) {
     const k = m.ref ? `r:${m.ref}` : `n:${norm(m.n)}`;
     let x = porK.get(k);
-    if (!x) { x = { n: m.n.trim(), ...(m.ref ? { ref: m.ref } : {}), ...(m.h != null ? { h: m.h } : {}), razoes: [], areas: [], esperas: [] }; porK.set(k, x); ordem.push(k); }
+    if (!x) { x = { n: m.n.trim(), ...(m.ref ? { ref: m.ref } : {}), ...(m.h != null ? { h: m.h } : {}), razoes: [], areas: [], esperas: [], porTipo: {} }; porK.set(k, x); ordem.push(k); }
     if (m.hBase != null && m.hBase > 0 && m.h != null) x.razoes.push(m.h / m.hBase);
     if (m.det && !x.det) x.det = m.det;
     x.esperas.push(m.dias ?? 0);
-    if (m.area) x.areas.push(m.area);
+    if (m.area) {
+      x.areas.push(m.area);
+      // a primeira cópia de cada tipo de divisão: o que o gestor lá deixou
+      const tp = tipoDivisao(m.area);
+      if (!x.porTipo[tp]) x.porTipo[tp] = { ...(m.h != null ? { h: m.h } : {}), ...(m.dias ? { dias: m.dias } : {}), ...(m.det ? { det: m.det } : {}) };
+    }
   }
   return ordem.map((k) => {
     const { esperas, ...x } = porK.get(k)!;
@@ -159,15 +185,20 @@ export function aprenderPlanos(deals: readonly Negocio[], S: Estado, exceto?: nu
           if (c && !usados.has(c)) { par.set(m, c); usados.add(c); }
         }
         let antes: string | undefined;
+        // 3/12 (1015): as divisões da tarefa; o que só algumas têm leva-as consigo (a lareira da sala não vai para uma casa de banho)
+        const tiposT = [...new Set((t.areas ?? []).map((a) => tipoDivisao(a.nome)))];
         for (const m of obra) {
           const c = par.get(m);
+          const temT = [...new Set(m.areas.map(tipoDivisao))];
+          const porDivisao = Object.keys(m.porTipo).length ? { porDivisao: m.porTipo } : {};
           if (!c) {
-            junta(`j:${chave}|${norm(m.n)}`, d, { tipo: "juntaMicro", chave, tarefa: nomeT, micro: m.n, ...(antes ? { depois: antes } : {}), ...(m.det ? { det: m.det } : {}), ...(m.dias ? { dias: m.dias } : {}) }, { h: m.h });
+            const soEm = tiposT.length && temT.length && tiposT.some((a) => !temT.includes(a)) ? { soEm: temT } : {};
+            junta(`j:${chave}|${norm(m.n)}`, d, { tipo: "juntaMicro", chave, tarefa: nomeT, micro: m.n, ...(antes ? { depois: antes } : {}), ...(m.det ? { det: m.det } : {}), ...(m.dias ? { dias: m.dias } : {}), ...soEm, ...porDivisao }, { h: m.h });
           } else {
             if (norm(c.n) !== norm(m.n)) junta(`r:${chave}|${norm(c.n)}`, d, { tipo: "renomeiaMicro", chave, tarefa: nomeT, micro: c.n, para: m.n });
             if (m.razoes.length) { const r = mediana(m.razoes); if (Math.abs(r - 1) > 0.05) junta(`h:${chave}|${norm(c.n)}`, d, { tipo: "horasMicro", chave, tarefa: nomeT, micro: c.n, ...(c.h != null ? { h: c.h } : {}) }, { razoes: [r] }); }
             if (m.det && !iguais(m.det, detalheMicro(c).det)) junta(`p:${chave}|${norm(c.n)}`, d, { tipo: "pontosMicro", chave, tarefa: nomeT, micro: c.n, det: m.det });
-            if ((m.dias ?? 0) !== (c.dias ?? 0)) junta(`e:${chave}|${norm(c.n)}`, d, { tipo: "esperaMicro", chave, tarefa: nomeT, micro: c.n, dias: m.dias ?? 0 });
+            if ((m.dias ?? 0) !== (c.dias ?? 0)) junta(`e:${chave}|${norm(c.n)}`, d, { tipo: "esperaMicro", chave, tarefa: nomeT, micro: c.n, dias: m.dias ?? 0, ...porDivisao });
           }
           antes = m.n;
         }
@@ -211,7 +242,7 @@ const DIVISAO: Record<string, string> = { "casa de banho": "na casa de banho", c
 function textoLicao(x: LicaoPlano): string {
   const em = `Em «${x.tarefa}»`;
   switch (x.tipo) {
-    case "juntaMicro": return `${em} junta-se «${x.micro}»${x.depois ? ` depois de «${x.depois}»` : ""}${x.h ? ` (${nfmt(x.h)} h)` : ""}.`;
+    case "juntaMicro": return `${em} junta-se «${x.micro}»${x.depois ? ` depois de «${x.depois}»` : ""}${x.h ? ` (${nfmt(x.h)} h)` : ""}${x.soEm?.length ? ` (só ${x.soEm.map((a) => DIVISAO[a] ?? `em ${a}`).join(" e ")})` : ""}.`;
     case "tiraMicro": return `${em} tira-se «${x.micro}».`;
     case "renomeiaMicro": return `${em}, «${x.micro}» chama-se «${x.para}».`;
     case "horasMicro": return `${em}, «${x.micro}» leva ${Math.round((x.razao ?? 1) * 100)}% das horas que o Catálogo dá.`;
@@ -246,6 +277,9 @@ export function aplicarLicoesTarefa(t: Tarefa, S: Estado, p: Plano, valem: reado
   try { lista = (t.micro ?? listaMicro(t, S, p)).map((m) => ({ ...m })); } catch { return ditas; }
   const comArea = lista.some((m) => m.area);
   const de = (n: string) => (m: Micro) => norm(m.n) === norm(n);
+  // 3/12 (1015): as divisões desta tarefa, para o que só algumas divisões têm e para os valores de cada tipo de divisão
+  const tiposAqui = tiposDaTarefa(t, p);
+  const daDivisao = (x: LicaoPlano): ValoresDivisao | undefined => { for (const a of tiposAqui) if (x.porDivisao?.[a]) return x.porDivisao[a]; return undefined; };
   const antes = JSON.stringify(lista);
   for (const x of deMicro) {
     const tem = lista.some(de(x.micro ?? ""));
@@ -263,15 +297,21 @@ export function aplicarLicoesTarefa(t: Tarefa, S: Estado, p: Plano, valem: reado
       if (mudou) ditas.push(`Pontos de «${x.micro}» (${x.det.length})`);
     } else if (x.tipo === "esperaMicro" && tem && x.dias != null) {
       let mudou = false;
-      lista = lista.map((m) => { if (!de(x.micro!)(m) || (m.dias ?? 0) === x.dias) return m; mudou = true; return { ...m, dias: x.dias! }; });
-      if (mudou) ditas.push(x.dias ? `«${x.micro}» com ${x.dias} ${x.dias === 1 ? "dia" : "dias"} de espera` : `«${x.micro}» sem espera`);
+      // a espera da mesma divisão, se a obra a tinha (na cozinha 1 dia, na casa de banho nenhum)
+      const v = x.porDivisao ? daDivisao(x) : undefined, dias = v ? v.dias ?? 0 : x.dias;
+      lista = lista.map((m) => { if (!de(x.micro!)(m) || (m.dias ?? 0) === dias) return m; mudou = true; return { ...m, dias }; });
+      if (mudou) ditas.push(dias ? `«${x.micro}» com ${dias} ${dias === 1 ? "dia" : "dias"} de espera` : `«${x.micro}» sem espera`);
     }
   }
   if (!comArea) {
     let id = Math.max(0, ...lista.map((m) => m.id % ID_AREA));
     for (const x of deMicro.filter((y) => y.tipo === "juntaMicro")) {
       if (lista.some(de(x.micro!))) continue;
-      const m: Micro = { id: ++id, n: x.micro!, ...(x.h ? { h: x.h } : {}), ...(x.det ? { det: [...x.det] } : {}), ...(x.dias ? { dias: x.dias } : {}) };
+      // o que só algumas divisões tinham só entra aqui se esta tarefa tiver uma delas (sem saber as divisões, não entra)
+      if (x.soEm?.length && !x.soEm.some((a) => tiposAqui.includes(a))) continue;
+      const v = daDivisao(x);
+      const h = v ? v.h : x.h, det = v ? v.det ?? x.det : x.det, dias = v ? v.dias : x.dias;
+      const m: Micro = { id: ++id, n: x.micro!, ...(h ? { h: r2(Math.max(H_MIN, h)) } : {}), ...(det ? { det: [...det] } : {}), ...(dias ? { dias } : {}) };
       const i = x.depois ? lista.findIndex(de(x.depois)) : -1;
       if (i >= 0) lista.splice(i + 1, 0, m); else lista.push(m);
       ditas.push(`Junta «${x.micro}»`);

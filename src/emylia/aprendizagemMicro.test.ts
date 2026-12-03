@@ -102,3 +102,49 @@ describe("nas tarefas com divisões, lê-se o que se fez em cada divisão (2/12,
     expect(L.find((x) => x.tipo === "divisaoMicro" && x.micro === "Remover")).toMatchObject({ divisao: "cozinha", aplica: false });
   });
 });
+
+describe("o que só algumas divisões têm não vai para uma obra sem elas (3/12, 1015)", () => {
+  const base: Micro[] = [{ id: 1, n: "Picar", h: 4 }, { id: 2, n: "Remover", h: 2 }];
+  const areas = [{ nome: "Casa de banho", k: 0 }, { nome: "Cozinha", k: 1 }, { nome: "Sala", k: 2 }];
+  const micro: Micro[] = [
+    { id: 1, n: "Picar", h: 2, area: "Casa de banho" }, { id: 2, n: "Remover", h: 1, area: "Casa de banho" },
+    { id: 7, n: "Desmontagem de tampos", h: 0.06, area: "Casa de banho" }, { id: 8, n: "Remoção de pavimentos", area: "Casa de banho" },
+    { id: 1 + ID_AREA, n: "Picar", h: 2, area: "Cozinha" }, { id: 2 + ID_AREA, n: "Remover", h: 1, area: "Cozinha" },
+    { id: 7 + ID_AREA, n: "Desmontagem de tampos", h: 0.26, area: "Cozinha" }, { id: 8 + ID_AREA, n: "Remoção de pavimentos", area: "Cozinha", dias: 1 },
+    { id: 9 + ID_AREA, n: "Desmontagem de eletrodomésticos", h: 0.26, area: "Cozinha" },
+    { id: 1 + 2 * ID_AREA, n: "Picar", h: 2, area: "Sala" }, { id: 10 + 2 * ID_AREA, n: "Demolição de lareira", h: 1, area: "Sala" },
+  ];
+  const a = obra(1050, [t("Demolição", { sk: "Servente", fase: 1, microMao: true, microBase: base, areas, micro })]);
+  const L = aprenderPlanos([a], S);
+
+  it("a lareira fica só para a sala e os eletrodomésticos só para a cozinha", () => {
+    expect(L.find((x) => x.tipo === "juntaMicro" && x.micro === "Demolição de lareira")).toMatchObject({ soEm: ["sala"] });
+    expect(L.find((x) => x.tipo === "juntaMicro" && x.micro === "Desmontagem de eletrodomésticos")?.texto).toContain("só na cozinha");
+  });
+
+  it("numa casa de banho entra só o que a casa de banho tinha, com as horas e a espera de lá (mínimo 15 min)", () => {
+    const tb = t("Demolição", { sk: "Servente", fase: 1, nomeObra: "Demolição da casa de banho comum" });
+    const p = plano([tb]);
+    aplicarLicoesTarefa(tb, S, p, L.filter((x) => x.aplica));
+    const nomes = (tb.micro ?? []).map((m) => m.n);
+    expect(nomes).not.toContain("Demolição de lareira");
+    expect(nomes).not.toContain("Desmontagem de eletrodomésticos");
+    expect(tb.micro!.find((m) => m.n === "Desmontagem de tampos")?.h).toBe(0.25);
+    expect(tb.micro!.find((m) => m.n === "Remoção de pavimentos")?.dias ?? 0).toBe(0);
+  });
+
+  it("sem saber as divisões, o que é só de algumas divisões não entra", () => {
+    const tx = t("Demolição", { sk: "Servente", fase: 1 });
+    aplicarLicoesTarefa(tx, S, plano([tx]), L.filter((x) => x.aplica));
+    expect((tx.micro ?? []).map((m) => m.n)).not.toContain("Demolição de lareira");
+  });
+
+  it("numa cozinha entram os eletrodomésticos, com a espera da cozinha", () => {
+    const tc = t("Demolição", { sk: "Servente", fase: 1, nomeObra: "Demolição da cozinha" });
+    aplicarLicoesTarefa(tc, S, plano([tc]), L.filter((x) => x.aplica));
+    const nomes = (tc.micro ?? []).map((m) => m.n);
+    expect(nomes).toContain("Desmontagem de eletrodomésticos");
+    expect(nomes).not.toContain("Demolição de lareira");
+    expect(tc.micro!.find((m) => m.n === "Remoção de pavimentos")?.dias).toBe(1);
+  });
+});
