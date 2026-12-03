@@ -152,7 +152,7 @@ describe("no Estúdio: a tarefa segue quem faz as microtarefas", () => {
       const r = render(<MicrotarefasTarefa ctx={ctx} d={d} ti={ti} mexe cor="#000" />);
       fireEvent.click(screen.getByRole("button", { name: /^Quem faz «Partir»/ }));
       const grupo = screen.getByRole("group", { name: "Quem faz «Partir»" });
-      expect(within(grupo).getAllByRole("button")).toHaveLength(3); // o responsável e os dois técnicos dele
+      expect(within(grupo).getAllByRole("button", { pressed: false })).toHaveLength(3); // o responsável e os dois técnicos dele (3/12: mais o botão «Outro técnico»)
       fireEvent.click(within(grupo).getByRole("button", { name: /Ana Ajudante/ }));
       fireEvent.click(within(screen.getByRole("group", { name: "Quem faz «Partir»" })).getByRole("button", { name: /Bruno Ajudante/ }));
       expect(t.micro[0].tecs).toEqual(["t-aj1", "t-aj2"]);
@@ -176,6 +176,8 @@ describe("no Estúdio: a tarefa segue quem faz as microtarefas", () => {
     const ctx = { S, A, run: (fn: () => void) => fn(), go: (fn: () => void) => () => fn(), q: "" } as unknown as Ctx;
     render(<MicrotarefasTarefa ctx={ctx} d={d} ti={ti} mexe cor="#000" />);
     fireEvent.click(screen.getByRole("button", { name: /^Quem faz «Partir»/ }));
-    expect(screen.getByRole("combobox", { name: "Outro técnico para «Partir»" })).toBeTruthy();
+    // 3/12: numa janela com as equipas e as pessoas, em vez da lista do browser
+    fireEvent.click(screen.getByRole("button", { name: "Outro técnico para «Partir»" }));
+    expect(screen.getAllByRole("menuitemcheckbox").length).toBeGreaterThan(0);
   });
 });

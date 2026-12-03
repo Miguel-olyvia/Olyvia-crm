@@ -40,6 +40,14 @@ describe("o gestor dá uma microtarefa por feita (motor)", () => {
     expect(t.exec!.passos).toEqual([0]);
     expect(t.exec!.passosValidados).toBeUndefined();
   });
+  it("voltar atrás numa tarefa por começar deixa-a por começar", () => {
+    const { d, A, ti, t } = obra();
+    t.exec = undefined;
+    A.validarMicro(d.id, ti, 0, true);
+    expect(t.exec?.estado).toBe("em curso");
+    A.validarMicro(d.id, ti, 0, false);
+    expect(t.exec).toBeUndefined();
+  });
   it("só com a obra em curso e a tarefa por validar", () => {
     const { d, A, p, ti, t, avisos } = obra();
     p.estado = "aprovado";

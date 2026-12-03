@@ -4353,6 +4353,8 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       e.passos = [...L].sort((a, b) => a - b);
       if (Object.keys(V).length) e.passosValidados = V; else delete e.passosValidados;
       t.exec = e;
+      // voltar atrás numa tarefa que só tinha esta marca: volta a não estar começada (senão ficava «em curso» por engano)
+      if (!feita && !e.passos.length && e.estado === "em curso" && !e.horas && !e.fotos?.length && !e.envios?.length && !e.pausa && !e.nota) delete t.exec;
       const n = listaMicro(t, S, p).find((m) => m.id === k)?.n ?? "microtarefa";
       log(d, `Plano: ${t.nomeObra ?? t.nome} · «${n}» ${feita ? `feita e validada por ${quem}` : `volta a estar por fazer (${quem})`}`);
       return true;

@@ -10,7 +10,8 @@ import { TECS, nfmt, type Negocio } from "../motor";
 import type { Ctx } from "../pecas";
 import { avancoPeloTempo, bibliotecaMicro, detalheMicro, diasDasMicro, duracaoDaMicro, horasCorridas, horasPorPessoa, microFeitas, microPorDia, microtarefasDe, pesosDasMicro, procurarNaLista, ritmoMicro, type MicroDaLista, type MudancaMicro } from "../microtarefas";
 import { equipaDe, grupoDe, useEquipasObra } from "../equipa/equipasObra";
-import { OpcoesTecnicos, nomeDaEquipa, quemPorEquipas, tecsDaOpcao } from "../equipa/OpcoesTecnicos";
+import { nomeDaEquipa, quemPorEquipas } from "../equipa/OpcoesTecnicos";
+import { EscolherQuem } from "../equipa/EscolherQuem";
 import { funcaoNaObra } from "../equipa/tecnicos";
 import { dataCurta } from "../planoObra";
 import { destinosDaMicro } from "../separarPlano";
@@ -229,6 +230,11 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
                   const eq = t.tec ? equipaDe(t.tec) : null;
                   return (
                     <div role="group" aria-label={`Quem faz «${m.n}»`} className="mb-1 ml-7 space-y-2 rounded-lg border border-border bg-card p-2">
+                      {/* 3/12 (Rúben: «este drop down tem de ser mais bonito e permitir selecionar vários»): a janela com as equipas; no topo, para não
+                          fugir debaixo do dedo quando os escolhidos aparecem por baixo */}
+                      <EscolherQuem tecs={escolhidos} tecTarefa={t.tec} nome={`«${m.n}»`} rotulo={`Outro técnico para «${m.n}»`} escolher={(L) => mudar({ k: "tecs", id: m.id, tecs: L })}
+                        className="h-9 w-full justify-start rounded-lg border border-input bg-background px-2.5 text-sm text-foreground"
+                        gatilho={<span className="flex items-center gap-1.5"><UserPlus className="h-4 w-4 text-muted-foreground" aria-hidden="true" />Outro técnico ou equipa…</span>} />
                       <div className="space-y-1">
                         {outras.length > 0 && <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">{eq ? nomeDaEquipa(eq) : "A equipa da tarefa"}</p>}
                         <ul className="flex flex-wrap gap-1.5">{grupo.map(chip)}</ul>
@@ -239,12 +245,6 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
                           <ul className="flex flex-wrap gap-1.5">{o.L.map(chip)}</ul>
                         </div>
                       ))}
-                      {/* 2/12 (Rúben: «associar um técnico a tudo, opcionalmente»): qualquer técnico ou uma equipa inteira, arrumados pelas equipas */}
-                      <select aria-label={`Outro técnico para «${m.n}»`} value="" onChange={(e) => { const v = tecsDaOpcao(e.target.value); if (v.length) mudar({ k: "tecs", id: m.id, tecs: [...new Set([...escolhidos, ...v])] }); }}
-                        className="h-9 w-full rounded-lg border border-input bg-background px-2 text-sm">
-                        <option value="">+ Outro técnico ou equipa…</option>
-                        <OpcoesTecnicos fora={[...grupo, ...outras.flatMap((o) => o.L)]} />
-                      </select>
                       <p className="text-xs text-muted-foreground">
                         {!escolhidos.length ? `Sem ninguém escolhido, faz ${t.tec ? curto(t.tec) : "quem ficar com a tarefa"}.`
                           : (m.h ?? 0) > 0 ? <>Demora <b className="font-medium tabular-nums text-foreground">{nfmt(Math.round(duracaoDaMicro(m) * 100) / 100)} h</b>{n > 1 ? ` (${nfmt(m.h!)} h de trabalho ÷ ${n} pessoas; ${nfmt(Math.round((m.h! / n) * 100) / 100)} h cada)` : ""} · {pctDe(m.id)} % do tempo da tarefa.</>
