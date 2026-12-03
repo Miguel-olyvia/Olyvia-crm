@@ -4,11 +4,12 @@
 // desaparecem e cada uma das áreas fica com as microtarefas, com dropdown para esconder e mostrar»; «melhora a UI, está tudo cinza»).
 // No painel da tarefa: as áreas da casa onde ela se faz (tocar junta ou tira) e, em cada uma, os dias no plano, as horas (sem elas,
 // repartem-se pelo chão), a medida, a nota e as microtarefas dela. Só nesta obra.
+import { EscolherQuem } from "../equipa/EscolherQuem";
 import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown, Home, ListChecks, Minus, Plus, RotateCcw, Scissors } from "lucide-react";
 import { TECS, nfmt, type AreaTarefa, type Negocio } from "../motor";
 import { porqueNaoSepara } from "../separarPlano";
-import { OpcoesTecnicos, opcaoDe, quemPorEquipas, tecsDaOpcao } from "../equipa/OpcoesTecnicos";
+import { opcaoDe, quemPorEquipas } from "../equipa/OpcoesTecnicos";
 import { cn } from "@/lib/utils";
 import type { Ctx } from "../pecas";
 import { dataCurta } from "../planoObra";
@@ -166,15 +167,13 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
                       return (
                         <div className="flex flex-wrap items-center gap-2">
                           {minhas.length > 0 && (
-                            <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+                            <div className="flex min-w-0 flex-1 items-center gap-2 text-sm">
                               <span className="shrink-0 font-medium">Quem faz</span>
-                              <select value={valor} aria-label={`Quem faz ${a.nome}`} onChange={(e) => { const v = e.target.value; if (v !== "varios") ctx.run(() => { ctx.A.microtarefas(d.id, ti, { k: "quemArea", area: a.nome, tecs: tecsDaOpcao(v) }); }); }}
-                                className="h-9 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 text-sm">
-                                <option value="">{t.tec ? `${TECS.find((x) => x.id === t.tec)?.n ?? "O técnico"} (o da tarefa)` : "O técnico da tarefa"}</option>
-                                {valor === "varios" && <option value="varios" disabled>{quemPorEquipas(quem)}</option>}
-                                <OpcoesTecnicos fora={t.tec ? [t.tec] : []} />
-                              </select>
-                            </label>
+                              {/* 3/12 (Rúben: «mais bonito e permitir selecionar vários»): a janela com as equipas, para marcar várias pessoas */}
+                              <EscolherQuem tecs={todas ? minhas[0].tecs ?? [] : quem} tecTarefa={t.tec} nome={a.nome} className="h-9 min-w-0 flex-1 justify-start rounded-lg border border-input bg-background px-2 text-sm text-foreground"
+                                escolher={(x) => ctx.run(() => { ctx.A.microtarefas(d.id, ti, { k: "quemArea", area: a.nome, tecs: x }); })}
+                                gatilho={<span className="min-w-0 truncate">{valor === "" ? (t.tec ? `${TECS.find((x) => x.id === t.tec)?.n ?? "O técnico"} (o da tarefa)` : "O técnico da tarefa") : quemPorEquipas(todas ? minhas[0].tecs ?? [] : quem)}</span>} />
+                            </div>
                           )}
                           {L.length > 1 && (
                             <button type="button" disabled={!!nao} title={nao ?? "A divisão sai desta tarefa e fica numa tarefa só dela, com as horas, os dias e as microtarefas"}

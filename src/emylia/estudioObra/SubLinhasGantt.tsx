@@ -5,12 +5,11 @@
 // passar do fim estica a tarefa-mãe) e, a pedido, uma por microtarefa (a barra arrasta-se para o dia em que acontece). Duplo clique numa
 // barra repõe-na (volta a seguir as horas). Teclado: setas mexem um dia; Shift + setas mudam os dias.
 import { Fragment, useRef, useState, type KeyboardEvent, type PointerEvent as RPE, type ReactNode } from "react";
-import { ChevronDown, CornerDownRight, GripVertical, Home, Hourglass, ListChecks, Plus, UserRound, X } from "lucide-react";
+import { ChevronDown, CornerDownRight, GripVertical, Home, Hourglass, ListChecks, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { nfmt, TECS, type AreaTarefa, type Plano } from "../motor";
-import { OpcoesTecnicos, opcaoDe, primeiroNome, quemPorEquipas, tecsDaOpcao } from "../equipa/OpcoesTecnicos";
-import { grupoDe } from "../equipa/equipasObra";
-import { AvatarTec } from "../AcompanhamentoObra";
+import { EscolherQuem } from "../equipa/EscolherQuem";
+import { quemPorEquipas } from "../equipa/OpcoesTecnicos";
 import { BotaoDuracao, BotaoEspera, textoDuracao } from "./EscolherDuracao";
 import { COR_FASE } from "../fasesObra";
 import { diasDasMicro, diasDeTrabalhoDaMicro, duracaoDaMicro, type MudancaMicro } from "../microtarefas";
@@ -19,42 +18,11 @@ import { diasDasAreas, type MedidasDaArea } from "../casa/areasDaTarefa";
 
 const SUB = 36, ALTO = 22;
 const diasTxt = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
-const ABRIR = "__abrir";
 
-/** 2/12 (Rúben: «atribuir técnicos (por equipa ou subequipa)» direto na lista do Gantt): um botão pequeno com uma lista por baixo
- *  (a lista do telemóvel/browser): o técnico da tarefa, juntar ou tirar alguém, uma pessoa, ou uma equipa inteira (ou a de um responsável). */
+/** 2/12 (Rúben: «atribuir técnicos (por equipa ou subequipa)» direto na lista do Gantt); 3/12 (Rúben: «este drop down tem de ser mais
+ *  bonito e permitir selecionar vários»): as iniciais de quem faz e, ao tocar, a janela com as equipas para marcar várias pessoas. */
 function QuemFazLista({ tecs, tecTarefa, nome, escolher, abrir }: { tecs: readonly string[]; tecTarefa?: string | null; nome: string; escolher: (tecs: string[]) => void; abrir?: () => void }) {
-  const valor = opcaoDe(tecs) ?? "varios";
-  const mais = [...new Set(tecs.flatMap((x) => grupoDe(x)))].filter((x) => !tecs.includes(x));
-  const donoN = tecTarefa ? TECS.find((x) => x.id === tecTarefa)?.n : null;
-  return (
-    <label className={cn("relative flex h-7 min-w-7 shrink-0 cursor-pointer items-center justify-center rounded-full px-0.5 hover:bg-muted hover:text-foreground focus-within:ring-2 focus-within:ring-primary",
-      tecs.length ? "text-primary" : "text-muted-foreground")} title={tecs.length ? `Quem faz: ${quemPorEquipas(tecs)}` : "Quem faz (o técnico da tarefa)"}>
-      {/* 2/12 (Rúben: «o ícone com o nome do técnico»): as iniciais de quem faz */}
-      {tecs.length ? (
-        <span className="flex items-center">
-          {tecs.slice(0, 3).map((x, j) => <span key={x} className={j ? "-ml-2" : ""}><AvatarTec id={x} tam="h-6 w-6" /></span>)}
-          {tecs.length > 3 && <span className="-ml-2 grid h-6 w-6 place-items-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground ring-2 ring-card">+{tecs.length - 3}</span>}
-        </span>
-      ) : <UserRound className="h-3.5 w-3.5" aria-hidden="true" />}
-      <select aria-label={`Quem faz ${nome}`} value={valor} className="absolute inset-0 cursor-pointer opacity-0"
-        onChange={(e) => {
-          const v = e.target.value;
-          if (v === ABRIR) { abrir?.(); return; }
-          if (v === "varios") return;
-          if (v.startsWith("add:")) escolher([...tecs, v.slice(4)]);
-          else if (v.startsWith("rm:")) escolher(tecs.filter((x) => x !== v.slice(3)));
-          else escolher(tecsDaOpcao(v));
-        }}>
-        <option value="">{donoN ? `${donoN} (o técnico da tarefa)` : "O técnico da tarefa"}</option>
-        {valor === "varios" && <option value="varios" disabled>Agora: {quemPorEquipas(tecs)}</option>}
-        {tecs.length > 0 && mais.length > 0 && <optgroup label="Juntar mais alguém">{mais.map((x) => <option key={x} value={`add:${x}`}>+ {TECS.find((y) => y.id === x)?.n ?? x}</option>)}</optgroup>}
-        {tecs.length > 1 && <optgroup label="Tirar">{tecs.map((x) => <option key={x} value={`rm:${x}`}>− {primeiroNome(x)}</option>)}</optgroup>}
-        <OpcoesTecnicos />
-        {abrir && <option value={ABRIR}>Mais opções (horas, pontos)…</option>}
-      </select>
-    </label>
-  );
+  return <EscolherQuem tecs={tecs} tecTarefa={tecTarefa} nome={nome} escolher={escolher} abrir={abrir} />;
 }
 
 export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo, medidas, podeDetalhar, podeEsticarMae, areas, esticarMae, diaMicro, ordemAreas, moverMicro, abrir, comMicro, trocarMicro, tirarMicro, juntarMicro, quemMicro, quemArea, mudarMicro }: {
