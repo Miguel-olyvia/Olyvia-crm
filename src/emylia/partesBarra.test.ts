@@ -35,6 +35,8 @@ describe("partesBarra", () => {
   it("sugere os nomes das fases pelo nome da tarefa", () => {
     expect(nomesSugeridos("Demolição e remoção")).toEqual(["Demolição", "Remoção"]);
     expect(nomesSugeridos("Pintura")).toEqual(["Fase 1", "Fase 2"]);
+    expect(nomesSugeridos("MO Modelo 1 - Casa de Banho: Remoção de Banheira ou Poliban + Revestimento até 60cm · demolição e remoção")).toEqual(["Demolição", "Remoção"]);
+    expect(nomesSugeridos("Demolição e remoção (13,8 m²)")).toEqual(["Demolição", "Remoção"]);
     expect(dividirEmDuas(5, "Demolição e remoção")).toEqual([{ de: 0, dias: 3, nome: "Demolição" }, { de: 3, dias: 2, nome: "Remoção" }]);
   });
 });

@@ -63,7 +63,8 @@ export function trabalhaNoDia(t: { dia: number; dur: number; partes?: readonly P
 
 /** Os nomes das fases sugeridos pelo nome da tarefa: «Demolição e remoção» → «Demolição», «Remoção». */
 export function nomesSugeridos(nome: string): [string, string] {
-  const limpo = nome.replace(/\s*[·(].*$/, "").trim();
+  // o nome curto: o que vem depois do último «·» (os serviços do Catálogo: «MO Modelo 1 … · demolição e remoção»), sem o que vai entre parênteses
+  const limpo = (nome.split(" · ").pop() ?? nome).replace(/\s*\(.*$/, "").trim();
   const m = limpo.split(/\s+(?:e|\/|\+|&)\s+|,\s*/i).map((x) => x.trim()).filter(Boolean);
   const maiuscula = (s: string) => s.charAt(0).toLocaleUpperCase("pt-PT") + s.slice(1);
   if (m.length >= 2) return [maiuscula(m[0]), maiuscula(m.slice(1).join(" e "))];
