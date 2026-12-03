@@ -49,8 +49,10 @@ async function chamar<T>(corpo: Record<string, unknown>): Promise<T> {
   const ctx = (error as { context?: { status?: number; json?: () => Promise<{ erro?: unknown }> } }).context;
   const j = typeof ctx?.json === "function" ? await ctx.json().catch(() => null) : null;
   if (typeof j?.erro === "string") throw new Error(j.erro);
-  // a função ainda não publicada no servidor: o Supabase responde 404 sem o nosso corpo de erro
-  if (ctx?.status === 404) throw new Error("A ligação ao TOConline ainda não está publicada no servidor (função erp-toconline). Até lá, o número da fatura escreve-se à mão.");
+  // a função ainda não publicada no servidor: o Supabase responde 404 sem o nosso corpo de erro e sem CORS, e o browser só vê uma
+  // falha de rede (FunctionsFetchError, sem resposta)
+  if (ctx?.status === 404 || (error as { name?: string }).name === "FunctionsFetchError")
+    throw new Error("Não foi possível chegar à ligação ao TOConline no servidor (a função erp-toconline pode ainda não estar publicada). Até lá, o número da fatura escreve-se à mão.");
   throw new Error("Não foi possível falar com o TOConline.");
 }
 

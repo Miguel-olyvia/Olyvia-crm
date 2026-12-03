@@ -8,8 +8,8 @@ import { configurarErp, useLigacaoErp, type Serie } from "@/emylia/erpToconline"
 const CAMPOS = [
   { k: "client_id", l: "Identificador (client_id)", ph: "o «Identificador» do Dados API" },
   { k: "secret", l: "Segredo", ph: "o «Segredo» do Dados API", segredo: true },
-  { k: "oauth_url", l: "Endereço OAuth", ph: "https://app10.toconline.pt/oauth" },
-  { k: "api_url", l: "Endereço da API", ph: "https://api10.toconline.pt" },
+  { k: "oauth_url", l: "Endereço OAuth", ph: "o endereço OAuth que vem no link do Dados API" },
+  { k: "api_url", l: "Endereço da API", ph: "o endereço da API que vem no link do Dados API" },
 ] as const;
 const OPCIONAIS = [
   { k: "serie_ft", l: "Série das faturas (prefixo)", ph: "vazio: a de omissão" },
