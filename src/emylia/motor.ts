@@ -4348,7 +4348,8 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (e.estado === "validada") return false;
       if (!t.micro && !e.microDe && !e.passos?.length) { const o = microtarefasDe(t, S, p).origem; if (o !== "obra") e.microDe = o; }
       const L = new Set(e.passos ?? []), V = { ...(e.passosValidados ?? {}) };
-      const quem = PAPEIS[S.role].nome === "Filipe" ? "Filipe Rocha" : PAPEIS[S.role].nome;
+      // o nome de quem está ligado (a pessoa no RH, senão o nome da conta); só no protótipo, o do papel
+      const quem = pessoaLigada?.nome || lerQuemAssina() || (PAPEIS[S.role].nome === "Filipe" ? "Filipe Rocha" : PAPEIS[S.role].nome);
       if (feita) { L.add(k); V[String(k)] = { quem, q: agora() }; } else { L.delete(k); delete V[String(k)]; }
       e.passos = [...L].sort((a, b) => a - b);
       if (Object.keys(V).length) e.passosValidados = V; else delete e.passosValidados;

@@ -6,8 +6,9 @@ import { acoes } from "../motor";
 import type { Ctx } from "../pecas";
 import { obraDeExemplo } from "./exemploObra";
 import { MicrotarefasTarefa } from "./MicrotarefasTarefa";
+import { definirQuemAssina } from "./quemAssina";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); definirQuemAssina(""); });
 
 function obra() {
   const { S, d } = obraDeExemplo();
@@ -47,6 +48,12 @@ describe("o gestor dá uma microtarefa por feita (motor)", () => {
     expect(t.exec?.estado).toBe("em curso");
     A.validarMicro(d.id, ti, 0, false);
     expect(t.exec).toBeUndefined();
+  });
+  it("fica com o nome de quem está ligado, não o do papel", () => {
+    const { d, A, ti, t } = obra();
+    definirQuemAssina("Rúben Carvalho");
+    A.validarMicro(d.id, ti, 0, true);
+    expect(t.exec!.passosValidados?.["0"]?.quem).toBe("Rúben Carvalho");
   });
   it("só com a obra em curso e a tarefa por validar", () => {
     const { d, A, p, ti, t, avisos } = obra();
