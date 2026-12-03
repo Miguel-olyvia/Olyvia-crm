@@ -26,7 +26,7 @@ SET lock_timeout = '5s';
 
 -- ------------------------------------------------------------------ 1. a ligação de cada organização
 CREATE TABLE IF NOT EXISTS public.erp_ligacoes (
-  organization_id uuid PRIMARY KEY REFERENCES public.organizations(id) ON DELETE CASCADE,
+  organization_id uuid PRIMARY KEY REFERENCES public.anew_organizations(id) ON DELETE CASCADE,
   erp             text NOT NULL DEFAULT 'toconline' CHECK (erp IN ('toconline')),
   estado          text NOT NULL DEFAULT 'por_ligar' CHECK (estado IN ('por_ligar', 'ligado', 'erro', 'desligado')),
   empresa         text,
@@ -82,7 +82,7 @@ GRANT EXECUTE ON FUNCTION public.fn_erp_toc_gravar(uuid, jsonb) TO service_role;
 -- ------------------------------------------------------------------ 4. os documentos pedidos ao ERP
 CREATE TABLE IF NOT EXISTS public.erp_documentos (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id uuid NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
+  organization_id uuid NOT NULL REFERENCES public.anew_organizations(id) ON DELETE CASCADE,
   negocio_id      uuid NOT NULL,
   -- a chave do pagamento no negócio: 'c:t1' (parcela do contrato), 'a:AD 2026/1027-1:0' (parcela de adenda), 'nc:<n>' (nota de crédito)
   chave           text NOT NULL CHECK (char_length(chave) BETWEEN 1 AND 120),
