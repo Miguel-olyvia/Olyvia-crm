@@ -1,5 +1,7 @@
 -- ============================================================
--- 20270134200000 erp_toconline
+-- 20270134300000 erp_toconline
+-- (nasceu como 20270134200000, número que outra migração também usou; as marcas lá dentro ficam 20270134200000, as que já estão
+-- aplicadas na uetjgh desde 3/12, para que correr outra vez não repita a troca de texto)
 -- ============================================================
 -- 03/12/2026 (Rúben): a Eticadata sai e o grupo passa a faturar no TOConline. «No passo dos pagamentos, ligar a fatura e as várias
 -- faturas e saber se já foi paga. Se houver uma forma mais direta do que a referência, emitir logo. Também as notas de crédito.»

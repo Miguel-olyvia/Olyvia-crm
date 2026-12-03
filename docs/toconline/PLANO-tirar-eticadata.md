@@ -20,7 +20,7 @@ O estado pago ou por pagar lê-se **no servidor**, pelo id. É a mesma verifica�
 ## Onde está
 
 - Ramo `feat/toconline`, worktree `D:\Olyvia\wt-toconline`. Commits b4da4228, 0de15124 e e05c1213. **Sem push**, porque o Rúben pediu às 12h de 3 de dezembro para não publicar em `feature/rh-pessoas` por agora.
-- Migração `20270134200000_erp_toconline.sql`: **aplicada e verificada na base de teste uetjgh** a 3 de dezembro. Na produção (tzbf) não foi aplicada.
+- Migração `20270134300000_erp_toconline.sql`: **aplicada e verificada na base de teste uetjgh** a 3 de dezembro. Na produção (tzbf) não foi aplicada.
 - Edge Functions novas ou mudadas: `erp-toconline` (nova), `erp-fatura` e `erp-verificar-pagamentos`. **Por publicar.**
 - Ecrã da ligação: Pessoas › Workflow › Pagamentos › TOConline.
 
@@ -52,7 +52,7 @@ Os passos de cima. Feito quando a fatura, a nota de crédito e o pago automátic
    - as séries de faturas e de notas de crédito (comunicadas à AT);
    - o motivo das linhas a 0%: M31 ou M35 (autoliquidação na construção);
    - se a fatura leva vencimento (hoje é o `vencimento_dias` do negócio).
-3. Aplicar a migração `20270134200000` na produção (tzbf) e publicar as três funções na tzbf.
+3. Aplicar a migração `20270134300000` na produção (tzbf) e publicar as três funções na tzbf.
 4. **Faturas antigas da Eticadata por pagar.** Quando uma organização passa ao TOConline, a verificação deixa de as encontrar. Ficam só marcadas como lidas, sem mudar de estado. Antes de ligar cada organização, listar as faturas por pagar com número da Eticadata e validar o pagamento delas à mão no passo dos pagamentos.
 
 ### Fase 3. Tirar a Eticadata do código (quando já não houver faturas dela por pagar)
