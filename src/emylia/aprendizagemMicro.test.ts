@@ -31,6 +31,8 @@ describe("as microtarefas aprendem-se com o que o gestor fez na obra (2/12)", ()
     const L = aprenderPlanos([a], S);
     const de = (tipo: string) => L.filter((x) => x.tipo === tipo);
     expect(de("nomeTarefa")[0]).toMatchObject({ para: "Pintura das paredes", aplica: true });
+    // o nome novo junta as lições num grupo só (o nome da tarefa na obra)
+    expect(new Set(L.filter((x) => x.chave === de("nomeTarefa")[0].chave).map((x) => x.tarefa))).toEqual(new Set(["Pintura das paredes"]));
     expect(de("horasMicro")[0]).toMatchObject({ micro: cat[1].n, razao: 0.5 });
     expect(de("pontosMicro")[0]).toMatchObject({ micro: cat[1].n, det: ["Lixar", "Limpar o pó"] });
     expect(de("esperaMicro")[0]).toMatchObject({ micro: cat[3].n, dias: 2 });
@@ -69,6 +71,17 @@ describe("as microtarefas aprendem-se com o que o gestor fez na obra (2/12)", ()
     const b = obra(1051, [t("Pintura", { microMao: true, micro: cat.map((m) => ({ ...m })) })]);
     const L = aprenderPlanos([a, b], S);
     expect(L.find((x) => x.tipo === "pontosMicro")).toMatchObject({ contra: 1, aplica: false });
+  });
+});
+
+describe("o nome aprendido não leva a medida da casa (2/12, 1050)", () => {
+  it("«Demolição e remoção (13,8 m²)» ensina «Demolição e remoção»", async () => {
+    const { semMedida } = await import("./aprendizagemPlano");
+    expect(semMedida("Demolição e remoção (13,8 m²)")).toBe("Demolição e remoção");
+    expect(semMedida("Pintura (120 m2)")).toBe("Pintura");
+    expect(semMedida("Eletricidade")).toBe("Eletricidade");
+    const L = aprenderPlanos([obra(7, [t("Demolição", { sk: "Servente", nomeObra: "Demolição e remoção (13,8 m²)" })])], S);
+    expect(L.find((x) => x.tipo === "nomeTarefa")).toMatchObject({ para: "Demolição e remoção", de: "Demolição" });
   });
 });
 

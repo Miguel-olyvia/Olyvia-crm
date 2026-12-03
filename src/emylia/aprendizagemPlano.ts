@@ -28,7 +28,7 @@ export interface LicaoPlano {
   micro?: string; h?: number;
   /** 2/12: o nome novo (da microtarefa, ou da tarefa na obra), as horas a multiplicar pelas do Catálogo, os pontos, a espera, a ordem
    *  (os nomes pela ordem da obra), a microtarefa de antes (onde se junta), a divisão */
-  para?: string; razao?: number; det?: string[]; dias?: number; ordem?: string[]; depois?: string; divisao?: string;
+  para?: string; /** o nome de antes (nomeTarefa) */ de?: string; razao?: number; det?: string[]; dias?: number; ordem?: string[]; depois?: string; divisao?: string;
   /** 2/12: a tarefa que o gestor juntou ao plano (para a pôr igual nos planos novos, depois do serviço `chave`) */
   nova?: Pick<Tarefa, "nome" | "sk" | "perfilId" | "h" | "dur" | "fase"> & { nomeObra?: string; micro?: Micro[] };
   /** as obras que o ensinaram e as que fizeram o contrário */
@@ -41,6 +41,8 @@ const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLocaleLowerCase("pt-
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const nfmt = (n: number) => n.toLocaleString("pt-PT", { maximumFractionDigits: 2 });
 const mediana = (v: number[]) => { const s = [...v].sort((a, b) => a - b), k = Math.floor(s.length / 2); return s.length % 2 ? s[k] : (s[k - 1] + s[k]) / 2; };
+/** 2/12: o nome sem a medida desta casa («Demolição e remoção (13,8 m²)» → «Demolição e remoção»), para servir noutras obras. */
+export const semMedida = (s: string) => s.replace(/\s*\(\s*[\d.,]+\s*(?:m²|m2|m³|m3|ml|m|un|uni)\.?\s*\)\s*$/i, "").trim();
 const iguais = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x, i) => norm(x) === norm(b[i]));
 /** O tipo de uma divisão («Casa de banho suite» e «Casa de banho comum» são casas de banho). */
 export const tipoDivisao = (n: string) => {
@@ -141,13 +143,14 @@ export function aprenderPlanos(deals: readonly Negocio[], S: Estado, exceto?: nu
         }
         if (t.interna && !ePreparacao(t)) continue;
         // 2/12: o nome que a tarefa leva na obra («MO Modelo … · eletricidade» → «Eletricidade», «Preparação da obra» → «Preparação e proteção»)
-        if (t.nomeObra && norm(t.nomeObra) !== norm(t.nome)) junta(`nt:${chave}`, d, { tipo: "nomeTarefa", chave, tarefa: t.nome, para: t.nomeObra });
-        if (t.areas?.length) { const x = div.get(chave) ?? { tarefa: t.nomeObra ?? t.nome, obras: new Set<number>() }; x.obras.add(d.id); div.set(chave, x); }
+        // (sem a medida desta casa, e no grupo do nome novo)
+        const nomeT = semMedida(t.nomeObra ?? t.nome);
+        if (t.nomeObra && norm(nomeT) !== norm(semMedida(t.nome))) junta(`nt:${chave}`, d, { tipo: "nomeTarefa", chave, tarefa: nomeT, de: t.nome, para: nomeT });
+        if (t.areas?.length) { const x = div.get(chave) ?? { tarefa: nomeT, obras: new Set<number>() }; x.obras.add(d.id); div.set(chave, x); }
         if (!t.microMao) continue;
         const cat = listaDoCatalogo(t, S, p), obra = listaDaObra(t);
         if (!cat.length && !obra.length) continue;
         em(mexidas, chave).add(d.id);
-        const nomeT = t.nomeObra ?? t.nome;
         // cada microtarefa da obra com a do Catálogo: pela referência (mesmo com o nome mudado), senão pelo nome
         const catRef = new Map(cat.filter((m) => m.ref).map((m) => [m.ref!, m] as const)), catNome = new Map(cat.map((m) => [norm(m.n), m] as const));
         const par = new Map<MicroObra, Micro>(), usados = new Set<Micro>();
@@ -215,7 +218,7 @@ function textoLicao(x: LicaoPlano): string {
     case "pontosMicro": return `${em}, «${x.micro}» leva estes pontos: ${(x.det ?? []).join("; ")}.`;
     case "esperaMicro": return `${em}, «${x.micro}» ${x.dias ? `tem ${x.dias} ${x.dias === 1 ? "dia" : "dias"} de espera a seguir` : "não tem espera"}.`;
     case "ordemMicro": return `${em}, as microtarefas vão pela ordem da obra.`;
-    case "nomeTarefa": return `«${x.tarefa}» chama-se «${x.para}» na obra.`;
+    case "nomeTarefa": return `«${x.de ?? x.tarefa}» chama-se «${x.para}» na obra.`;
     case "novaTarefa": return `Com «${x.tarefa}», junta-se a tarefa «${x.para}»${x.nova?.h ? ` (${nfmt(x.nova.h)} h)` : ""}.`;
     case "divisaoMicro": return `${em}, «${x.micro}» não se fez ${DIVISAO[x.divisao ?? ""] ?? `em ${x.divisao}`} (fica registado; não se aplica sozinho).`;
     default: return x.texto;
