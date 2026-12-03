@@ -26,7 +26,7 @@ interface DocLinha { id: string; nome: string; quando: string }
 const sbAny = supabase as any;
 
 /** O contrato do negócio (ou a proposta, antes do contrato): é a eles que os anexos do portal se ligam. */
-async function alvoDoNegocio(org: string, numero: number): Promise<Alvo | null> {
+export async function alvoDoNegocio(org: string, numero: number): Promise<Alvo | null> {
   const n = await sbAny.from("negocios").select("id").eq("organization_id", org).eq("numero", numero).is("deleted_at", null).maybeSingle();
   const negocio = n.data?.id as string | undefined;
   if (!negocio) return null;

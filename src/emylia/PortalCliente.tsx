@@ -32,6 +32,8 @@ import { nomeEmpresa } from "./acessosPortal";
 import { RESPONSAVEL_OBRA } from "./obraOps";
 import { numeroDoContratoDoNegocio } from "@/lib/numeroDocumento";
 import { CHAVE_CLAUSULA, CHAVE_FASE_CURTA, CHAVE_METODO, CHAVE_MOTIVO, rotuloDiaEm } from "./portalClienteIdioma";
+import { notasCredito } from "./notasCredito";
+import { abrirNotaCreditoPortal } from "./notasCreditoReal";
 
 /** 2/11: o portal real (/client-portal/negocios/:id). A proposta aceita-se e o contrato assina-se nas páginas reais do portal (com o
  *  código por SMS e a client-portal-action); a conversa é a da base (negocio_mensagens); o auto de receção assina-se com o código por
@@ -308,6 +310,7 @@ export function PortalCliente({ ctx, d: d0, fechar, previa, outrosPedidos, real,
   const { S, A } = ctx;
   const L = traduzirEm(idioma);
   const raiz = useRef<HTMLDivElement>(null);
+  const [erroNc, setErroNc] = useState<string | null>(null); // 03/12: o PDF da nota de crédito não abriu
   const parcela = (i: number) => L.t("pc.negocioPag.parcela", { n: i + 1 });
   const motivo = (m: string) => motivoDe(L, m), clausula = (c: string) => clausulaDe(L, c);
   // 12/11: na pré-visualização, o negócio como vai para o cliente (real/vistaCliente.ts): sem custos, notas e histórico internos
@@ -386,7 +389,14 @@ export function PortalCliente({ ctx, d: d0, fechar, previa, outrosPedidos, real,
   // 19/11, portal real: a proposta e o contrato do negócio abrem o documento do template (páginas reais), nunca o desenho da V1;
   // sem o contrato real (abrirContrato nulo) não há como o abrir no template, e por isso não se lista.
   const noTemplate = !!real?.documentosNoTemplate;
+  // 03/12: as notas de crédito com o PDF (portal real): abrir baixa o PDF e regista que o cliente o abriu (portal_nc_aberta)
+  const ncs = real ? notasCredito(d) : [];
   const abrirDocumento = (k: string) => {
+    if (k.startsWith("nc:")) {
+      const n = ncs.find((x) => x.id === k.slice(3));
+      if (n) { setErroNc(null); void abrirNotaCreditoPortal(n).then((ok) => { if (!ok) setErroNc(L.t("pc.negocioPag.doc.ncErro")); }); }
+      return;
+    }
     if (noTemplate && k === "proposta") return real!.abrirProposta();
     if (noTemplate && k === "contrato" && real!.abrirContrato) return real!.abrirContrato();
     setDoc(k);
@@ -401,6 +411,7 @@ export function PortalCliente({ ctx, d: d0, fechar, previa, outrosPedidos, real,
     ["fatura", d.fin.fatura ? L.t("pc.negocioPag.doc.tFatura", { n: d.fin.fatura.n }) + (d.fin.pago ? ` · ${d.fin.recibo ? L.t("pc.negocioPag.doc.pagaRecibo", { n: d.fin.recibo.n }) : L.t("pc.negocioPag.doc.paga")}` : ` · ${L.t("pc.negocioPag.doc.porPagar")}`) : "", !!d.fin.fatura && !faturasReais.some((f) => f.numero === d.fin.fatura?.n)],
     ...faturasReais.map((f): [string, string, boolean] => ["tr:" + f.id,
       L.t("pc.negocioPag.doc.tFaturaPrestacao", { n: f.numero, prestacao: nomeTranche(f) }) + (f.pagamento ? ` · ${f.recibo ? L.t("pc.negocioPag.doc.pagaRecibo", { n: f.recibo }) : L.t("pc.negocioPag.doc.paga")}` : ` · ${L.t("pc.negocioPag.doc.porPagar")}`), true]),
+    ...ncs.map((n): [string, string, boolean] => ["nc:" + n.id, L.t("pc.negocioPag.doc.tNotaCredito", { n: n.numero, valor: eur(n.valor) }), true]),
     ["auto", au ? L.t("pc.negocioPag.doc.tAuto", { n: au.n }) : "", !!au],
     ["relatorio", L.t("pc.negocioPag.doc.tRelatorio"), au?.estado === "assinado"],
   ];
@@ -909,6 +920,7 @@ export function PortalCliente({ ctx, d: d0, fechar, previa, outrosPedidos, real,
                   </li>
                 ))}
               </ul>
+              {erroNc && <p role="alert" className="px-2 pb-2 text-sm text-red-600">{erroNc}</p>}
             </section>
           )}
         </div>

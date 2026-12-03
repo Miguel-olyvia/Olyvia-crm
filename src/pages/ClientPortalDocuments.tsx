@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { FolderOpen, FileDown, Download } from "lucide-react";
 import { usePortalFormato, usePortalT } from "@/portal-i18n";
+import { registarAberturaNc } from "@/emylia/notasCreditoReal";
 
 type Traduzir = ReturnType<typeof usePortalT>["t"];
 
@@ -225,6 +226,8 @@ const ClientPortalDocuments = () => {
                     // Bucket privado — usar download() com auth (evita signed URL que pode falhar no portal)
                     const { data, error } = await supabase.storage.from(doc.bucket).download(doc.url);
                     if (error || !data) throw error || new Error("download failed");
+                    // 03/12: se este anexo for a nota de crédito de um negócio, fica registado que o cliente a abriu
+                    if (doc.source === "contract") void registarAberturaNc(doc.id);
                     const blobUrl = URL.createObjectURL(data);
                     const a = document.createElement("a");
                     a.href = blobUrl;
