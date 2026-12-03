@@ -50,14 +50,11 @@ export function useClientPortalAccess(options?: UseClientPortalAccessOptions) {
 
     setLoading(true);
     try {
-      const loginUrl = `${window.location.origin}/auth`;
-
       const { data, error } = await supabase.functions.invoke("create-client-portal-access", {
         body: {
           document_type: documentType,
           document_id: documentId,
           organization_id: activeCompany.id,
-          login_url: loginUrl,
           force_new_password: forceNewPassword || false,
         },
       });
@@ -88,10 +85,16 @@ export function useClientPortalAccess(options?: UseClientPortalAccessOptions) {
       if (data?.error) throw new Error(data.error);
 
       // M10: copy ONLY the login URL — never put credentials in the clipboard
-      try {
-        await navigator.clipboard.writeText(loginUrl);
-      } catch {
-        // clipboard may fail in some contexts
+      // The URL is the one the function put in the email (production domain),
+      // not the address of the sender's browser.
+      const loginUrl: string | undefined =
+        typeof data?.login_url === "string" && data.login_url ? data.login_url : undefined;
+      if (loginUrl) {
+        try {
+          await navigator.clipboard.writeText(loginUrl);
+        } catch {
+          // clipboard may fail in some contexts
+        }
       }
 
       const docLabel = PORTAL_DOC_LABELS[documentType];

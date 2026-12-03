@@ -6,6 +6,7 @@ import { validateOrgScope, checkUserPermission } from "../_shared/auth.ts";
 import { withRetryResult } from "../_shared/retry.ts";
 import { buildPortalAccessMail } from "../_shared/documentMails.ts";
 import { fetchDocumentLanguages, mailLangsOf } from "../_shared/documentLanguage.ts";
+import { resolveAppBaseUrl } from "../_shared/appBaseUrl.ts";
 
 const requestSchema = z.object({
   // "direct_sale" saiu (20261204600000_venda_direta_confirmacao_manual.sql):
@@ -14,6 +15,7 @@ const requestSchema = z.object({
   document_type: z.enum(["proposal", "contract", "quote"]),
   document_id: z.string(),
   organization_id: z.string(),
+  // Aceite mas ignorado: o link do email vem do servidor (versões antigas do browser ainda o enviam).
   login_url: z.string().optional(),
   force_new_password: z.boolean().optional(),
 });
@@ -143,7 +145,7 @@ serve(async (req: Request) => {
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
-    const { document_type, document_id, organization_id, login_url, force_new_password } = parsedBody.data;
+    const { document_type, document_id, organization_id, force_new_password } = parsedBody.data;
 
     // ── Scope check: verify caller belongs to the target organization ──
     if (!callerAnew) {
@@ -1102,8 +1104,8 @@ serve(async (req: Request) => {
       organizationId: organization_id,
     });
     const hasCredentials = !!tempPassword;
-    const fallbackSiteUrl = Deno.env.get("SITE_URL")?.replace(/\/$/, "") || "https://olyvia.lovable.app";
-    const finalLoginUrl = body.login_url || `${fallbackSiteUrl}/auth`;
+    // O link do email é sempre o do domínio da app (APP_URL / produção), nunca o do browser de quem envia.
+    const finalLoginUrl = `${resolveAppBaseUrl()}/auth`;
 
     if (!resolvedSmtp) {
       const safeMessage = smtpNotFoundMessage();

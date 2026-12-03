@@ -4,6 +4,7 @@ import { resolveSmtpForAuthenticatedUser, sendEmailViaSMTP, sanitizeSmtpError, s
 import { resolveDocumentOwner } from "../_shared/documentOwnerSender.ts";
 import { buildProposalEmail } from "../_shared/documentMails.ts";
 import { mailLangsOf, proposalLanguages } from "../_shared/documentLanguage.ts";
+import { resolveAppBaseUrl } from "../_shared/appBaseUrl.ts";
 import { z } from "npm:zod";
 
 import { getCorsHeadersExtended } from "../_shared/cors.ts";
@@ -211,7 +212,7 @@ const handler = async (req: Request): Promise<Response> => {
     // already has, or will separately receive, their client-portal
     // credentials (provisioned via the create-client-portal-access Edge
     // Function) — this function does not create or verify portal access.
-    const baseUrl = Deno.env.get("SITE_URL") || "https://olyvia.lovable.app";
+    const baseUrl = resolveAppBaseUrl();
     const publicUrl = `${baseUrl}/client-portal/proposals/${proposal.id}`;
 
     // Build tracking pixel URL
