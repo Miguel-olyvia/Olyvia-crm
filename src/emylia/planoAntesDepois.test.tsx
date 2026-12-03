@@ -8,7 +8,7 @@ import { diferencasPlano, resumoDiferencas, retratoTarefas } from "./planoAntesD
 import { tarefasDaFase } from "./ordemPlano";
 import { AntesDepoisPlano } from "./estudioObra/AntesDepoisPlano";
 
-vi.mock("./erpEticadata", async (orig) => ({ ...(await orig<typeof import("./erpEticadata")>()), lerFaturaErp: vi.fn(async () => ({ ok: false, motivo: "sem_ligacao", msg: "Sem ligação ao Eticadata." })) }));
+vi.mock("./erpEticadata", async (orig) => ({ ...(await orig<typeof import("./erpEticadata")>()), lerFaturaErp: vi.fn(async () => ({ ok: false, motivo: "sem_ligacao", msg: "Sem ligação ao TOConline." })) }));
 afterEach(() => { cleanup(); localStorage.clear(); });
 beforeEach(() => { esquecerInventario(); });
 

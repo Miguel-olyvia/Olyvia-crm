@@ -88,7 +88,7 @@ describe("o histórico que vai ao cliente", () => {
       { t: "Imprevisto IM-1026-1 registado por Marco: cano roto", q: "hoje 10:00", k: "w" },
       { t: "Encomenda de cliente EC 2026/31 emitida no Inventário · 1 encomenda a fornecedor no portal (PO-77, Fornecedor X)", q: "06/11 10:00", k: "a" },
       { t: "O cliente aceitou a adenda AD 2026/1026-1 no portal", q: "12/11 09:00", k: "a" },
-      { t: "Fatura FT TESTE/1026 registada sem confirmar no Eticadata (sem ligação ao ERP)", q: "10/11 11:02", k: "a" },
+      { t: "Fatura FT TESTE/1026 registada sem confirmar no TOConline (sem ligação ao ERP)", q: "10/11 11:02", k: "a" },
     ], HOJE);
     expect(h).toEqual([
       { t: "Obra concluída", q: "13/11/2026 15:21", k: "a" },

@@ -7,6 +7,8 @@ import { paraGravar, type DadosPagamento } from "@/emylia/pagamentoCliente";
 import { usePodeConfigurarPessoas } from "@/hooks/pessoas/usePodeConfigurarPessoas";
 import { useDadosPagamento } from "@/hooks/pessoas/workflow/useDadosPagamento";
 import { useTranslation } from "@/hooks/useTranslation";
+import { useFontePessoas } from "@/hooks/pessoas/useFontePessoas";
+import { LigacaoToconline } from "./LigacaoToconline";
 
 const P = "pessoasPagina.real.workflow.pag.";
 const VAZIO: DadosPagamento = { titular: null, iban: null, mbEntidade: null, mbway: null, sepaCredor: null };
@@ -41,6 +43,8 @@ export function PagamentosSeparador({ ativo }: { ativo: boolean }) {
   const pode = usePodeConfigurarPessoas();
   const base = useId();
   const dp = useDadosPagamento(ativo);
+  const fonte = useFontePessoas();
+  const org = fonte.modo === "real" ? fonte.organizationId : null;
   const [edicao, setEdicao] = useState<DadosPagamento | null>(null);
   const [aviso, setAviso] = useState<"ok" | "erro" | null>(null);
   useEffect(() => { if (!ativo) { setEdicao(null); setAviso(null); } }, [ativo]);
@@ -95,6 +99,7 @@ export function PagamentosSeparador({ ativo }: { ativo: boolean }) {
           {aviso === "erro" && <span className="text-destructive">{t(`${P}saveError`)}</span>}
         </p>
       </div>
+      {org && <LigacaoToconline org={org} pode={pode} />}
     </div>
   );
 }

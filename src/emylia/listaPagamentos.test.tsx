@@ -21,11 +21,11 @@ import { registarNoEcra } from "./testeFaturaAdenda";
 import { lerFaturaErp } from "./erpEticadata";
 import type { Ctx } from "./pecas";
 
-// sem ligação ao Eticadata: aparece «Registar sem confirmar»
+// sem ligação ao TOConline: aparece «Registar sem confirmar»
 vi.mock("./erpEticadata", async (orig) => ({ ...(await orig<typeof import("./erpEticadata")>()), lerFaturaErp: vi.fn() }));
 const lerMock = vi.mocked(lerFaturaErp);
 
-beforeEach(() => { esquecerInventario(); lerMock.mockResolvedValue({ ok: false, motivo: "sem_ligacao", msg: "Sem ligação ao Eticadata." }); });
+beforeEach(() => { esquecerInventario(); lerMock.mockResolvedValue({ ok: false, motivo: "sem_ligacao", msg: "Sem ligação ao TOConline." }); });
 afterEach(() => { cleanup(); localStorage.clear(); lerMock.mockReset(); });
 
 const N = "AD 2026/1027-1";
@@ -83,10 +83,10 @@ describe("a lista «Pagamentos» nos três esquemas, com uma adenda", () => {
     // um só botão principal em cada linha que é a vez
     for (const li of screen.getAllByRole("listitem")) expect(primarios(li).length).toBeLessThanOrEqual(1);
     expect(within(linha()).getByRole("button", { name: "Registar o número da fatura" })).toBeTruthy();
-    fireEvent.change(within(linha()).getByLabelText(/Número da fatura no Eticadata/), { target: { value: "FAT 15200126/901" } });
+    fireEvent.change(within(linha()).getByLabelText(/Número da fatura no TOConline/), { target: { value: "FAT 15200126/901" } });
     fireEvent.click(within(linha()).getByRole("button", { name: "Registar o número da fatura" }));
     await waitFor(() => expect(within(linha()).getByRole("button", { name: "Ok, já foi paga" })).toBeTruthy());
-    expect(within(linha()).queryByLabelText(/Número da fatura no Eticadata/)).toBeNull();
+    expect(within(linha()).queryByLabelText(/Número da fatura no TOConline/)).toBeNull();
     fireEvent.click(within(linha()).getByRole("button", { name: "Ok, já foi paga" }));
     expect(within(linha()).queryByRole("button")).toBeNull();
     expect(linha().textContent).toMatch(/paga · RC 2026\//);
@@ -101,14 +101,14 @@ describe("a lista «Pagamentos» nos três esquemas, com uma adenda", () => {
     expect(within(screen.getByTestId(`pagamento-a:${N}:0`)).queryByRole("button")).toBeNull();
   });
 
-  it("o estado do Eticadata é texto: sem «Verificar» nem «Validar à mão» repetidos", () => {
+  it("o estado do TOConline é texto: sem «Verificar» nem «Validar à mão» repetidos", () => {
     const S = seed(), d = S.deals.find((x) => x.id === 1027)!;
     d.fin.fatura = { n: "FT 2026/418", q: "15/10" }; d.fin.pago = false;
     d.fin.erp = { estado: "por pagar", data: "2026-11-19", total: 100, pago: 0, emFalta: 100, vencimento: "2026-12-19", atcud: "X", nif: "", recibos: [], bd: "Emp_Z004", lidaEm: "2026-11-19T10:00:00Z" };
     S.role = "financeiro";
     render(<Montar S={S}>{(ctx) => <Pagamentos ctx={ctx} d={d} />}</Montar>);
     const li = screen.getByTestId(`pagamento-c:${parcelasDoContrato(S, d)[0].id}`);
-    expect(li.textContent).toMatch(/No Eticadata: /);
+    expect(li.textContent).toMatch(/No TOConline: /);
     expect(within(li).getAllByRole("button").map((b) => b.textContent)).toEqual(["Ok, já foi paga"]);
     expect(screen.queryByRole("button", { name: /Verificar|Validar à mão/ })).toBeNull();
   });

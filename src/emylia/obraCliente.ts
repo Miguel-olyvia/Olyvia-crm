@@ -103,7 +103,7 @@ export const HIST_CLIENTE: readonly Regra[] = [
   { re: /^Adenda (.+?) retirada do portal do cliente/, canon: (m) => `Adenda ${m[1]} retirada do portal do cliente`, marco: (m) => ({ k: "adenda", t: `A adenda ${m[1]} foi retirada`, sub: "Já não precisa de responder a ela." }) },
   // «Fatura X registada · 1.ª prestação · emitida no programa certificado» ou «Fatura X registada sem confirmar no Eticadata (…)»
   { re: /^Fatura (.+?) registada(?: · (.+?) · emitida)?/, canon: (m) => `Fatura ${m[1]} registada${m[2] ? ` · ${m[2]} · emitida` : ""}`, marco: (m) => ({ k: "fatura", t: `Emitimos a fatura ${m[1]}`, sub: m[2] ? primeira(m[2]) : undefined }) },
-  { re: /^Pagamento confirmado no Eticadata · (.+?) paga(?: com o (.+))?$/, marco: (m) => ({ k: "pagamento", t: "Recebemos o seu pagamento", sub: `Fatura ${m[1]}${m[2] ? ` · recibo ${m[2]}` : ""}` }) },
+  { re: /^Pagamento confirmado no (?:Eticadata|TOConline|ERP) · (.+?) paga(?: com o (.+))?$/, marco: (m) => ({ k: "pagamento", t: "Recebemos o seu pagamento", sub: `Fatura ${m[1]}${m[2] ? ` · recibo ${m[2]}` : ""}` }) },
   { re: /^Pagamento da (.+?) validado · (.+?) emitido/, canon: (m) => `Pagamento da ${m[1]} validado · ${m[2]} emitido`, marco: (m) => ({ k: "pagamento", t: "Recebemos o seu pagamento", sub: `${primeira(m[1])} · recibo ${m[2]}` }) },
   { re: /^Pagamento validado · (.+?) emitido/, canon: (m) => `Pagamento validado · ${m[1]} emitido`, marco: (m) => ({ k: "pagamento", t: "Recebemos o seu pagamento", sub: `Recibo ${m[1]}` }) },
   { re: /^O cliente avisou no portal que pagou(?: a fatura (\S+(?: \S+)?))?/, canon: (m) => `O cliente avisou no portal que pagou${m[1] ? ` a fatura ${m[1]}` : ""}`,

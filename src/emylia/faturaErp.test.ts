@@ -10,7 +10,7 @@ import { CODIGO_BASE, definirPermissoesReais } from "./permissoes";
 const { invocar } = vi.hoisted(() => ({ invocar: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: invocar } } }));
 
-// 22/10: no V1, a fatura emite-se no Eticadata e regista-se aqui; a Olyvia lê no ERP se já foi paga (erpEticadata.ts)
+// 22/10: no V1, a fatura emite-se no TOConline e regista-se aqui; a Olyvia lê no ERP se já foi paga (erpEticadata.ts)
 const info = (x: Partial<InfoErp> = {}): InfoErp => ({
   estado: "por pagar", data: "2026-10-22", total: 4269.55, pago: 0, emFalta: 4269.55, vencimento: "2026-11-05", atcud: "J6H4WGK4-12",
   nif: "", recibos: [], bd: "Emp_Z004", lidaEm: "2026-10-22T10:00:00.000Z", ...x,
@@ -19,7 +19,7 @@ const paga = () => info({ estado: "paga", pago: 4269.55, emFalta: 0, recibos: [{
 const resposta = (corpo: unknown) => vi.fn(async () => new Response(JSON.stringify(corpo), { headers: { "Content-Type": "application/json" } }));
 const esperar = () => new Promise((r) => setTimeout(r, 0));
 
-describe("a fatura do Eticadata no V1", () => {
+describe("a fatura do TOConline no V1", () => {
   let S: Estado;
   const d = () => S.deals.find((x) => x.id === 1027)!;
   beforeEach(() => { localStorage.setItem(CHAVE_VERSAO, "0"); esquecerInventario(); S = seed(); S.role = "financeiro"; });
@@ -109,7 +109,7 @@ describe("a fatura do Eticadata no V1", () => {
     const A = acoes(S, () => {}, (fn) => fn());
     A.registarFaturaErp(1027, "FAT 15200126/12", null);
     expect(d().fin.fatura?.n).toBe("FAT 15200126/12");
-    // 3/11: sem o Eticadata, valida-se à mão quando se quiser (opcional), com ou sem o aviso do cliente no portal
+    // 3/11: sem o TOConline, valida-se à mão quando se quiser (opcional), com ou sem o aviso do cliente no portal
     delete d().f.comprovativo;
     expect(proximo(d(), S)).toMatchObject({ t: "À espera do pagamento", act: "validar", btn: "Ok, já foi paga" });
     A.avisarPagamento(1027, "TRF 123");
@@ -208,9 +208,9 @@ describe("26/10: a leitura pela ponte (site publicado, ou este PC fora da rede d
 
   it("a ponte ainda não configurada (ou em baixo): sem ligação, com o motivo da função", async () => {
     foraDaRede();
-    const context = { json: async () => ({ erro: "A ponte do Eticadata ainda nao esta configurada." }) };
+    const context = { json: async () => ({ erro: "A ponte do TOConline ainda nao esta configurada." }) };
     invocar.mockResolvedValue({ data: null, error: Object.assign(new Error("503"), { context }) });
-    expect(await lerFaturaErp("FAT 1/1")).toEqual({ ok: false, motivo: "sem_ligacao", msg: "A ponte do Eticadata ainda nao esta configurada." });
+    expect(await lerFaturaErp("FAT 1/1")).toEqual({ ok: false, motivo: "sem_ligacao", msg: "A ponte do TOConline ainda nao esta configurada." });
   });
 
   it("este PC na rede do ERP: lê aqui e não gasta a ponte", async () => {

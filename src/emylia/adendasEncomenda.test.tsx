@@ -20,8 +20,8 @@ import { totaisAdenda } from "./adendas";
 import { adendaAssinada } from "./testeAdenda";
 import { registarNoEcra } from "./testeFaturaAdenda";
 
-// 19/11 (auditoria): a fatura da adenda regista-se com o número do Eticadata; aqui o ERP não responde (regista-se sem confirmar)
-vi.mock("./erpEticadata", async (orig) => ({ ...(await orig<typeof import("./erpEticadata")>()), lerFaturaErp: vi.fn(async () => ({ ok: false, motivo: "sem_ligacao", msg: "Sem ligação ao Eticadata." })) }));
+// 19/11 (auditoria): a fatura da adenda regista-se com o número do TOConline; aqui o ERP não responde (regista-se sem confirmar)
+vi.mock("./erpEticadata", async (orig) => ({ ...(await orig<typeof import("./erpEticadata")>()), lerFaturaErp: vi.fn(async () => ({ ok: false, motivo: "sem_ligacao", msg: "Sem ligação ao TOConline." })) }));
 
 afterEach(() => { cleanup(); localStorage.clear(); });
 beforeEach(() => { esquecerInventario(); });
@@ -77,7 +77,7 @@ describe("adenda com encomenda própria, no pagamento dela", () => {
     expect(faltaParaArrancar(d)).toEqual([`faturar a 1.ª parcela da adenda ${N} e receber o pagamento`]);
     A.arrancar(d.id);
     expect(d.obra.plano!.estado).toBe("aprovado");
-    // o Hoje do Financeiro: registar a fatura da adenda (19/11: emitida no Eticadata; a Olyvia não a emite)
+    // o Hoje do Financeiro: registar a fatura da adenda (19/11: emitida no TOConline; a Olyvia não a emite)
     expect(minhas(S, "financeiro").some((x) => x.d === d && x.p.act === "abrirFaturaAdenda")).toBe(true);
 
     // o Financeiro, no passo Financeiro do negócio: a adenda com o valor com IVA, emite a fatura
@@ -90,7 +90,7 @@ describe("adenda com encomenda própria, no pagamento dela", () => {
     await registarNoEcra(bloco, "FAT 15200126/610");
     const a = d.adendas![0], ft = () => a.faturas![0];
     await waitFor(() => expect(a.faturas?.length).toBe(1));
-    // 21/10 (decisão C): a 1.ª parcela (50%, como no contrato), com o número do Eticadata
+    // 21/10 (decisão C): a 1.ª parcela (50%, como no contrato), com o número do TOConline
     expect(ft()).toMatchObject({ i: 0, p: 0.5, n: "FAT 15200126/610" });
     // 21/10: como no contrato, valida-se sem o aviso do cliente no portal (o aviso só informa)
     expect((within(bloco).getByRole("button", { name: "Ok, já foi paga" }) as HTMLButtonElement).disabled).toBe(false);

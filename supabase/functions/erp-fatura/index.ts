@@ -8,6 +8,7 @@
 // Sem a ponte configurada responde 503 «O ERP não está configurado»: o ecrã regista a fatura na mesma e o pagamento valida-se à mão.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.80.0";
 import { getCorsHeaders } from "../_shared/cors.ts";
+import { lerPeloToconline } from "../_shared/toconlineLigacao.ts";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NUMERO_RE = /^[\w .\-/]{3,50}$/;
@@ -55,6 +56,14 @@ Deno.serve(async (req: Request): Promise<Response> => {
   }
   const pode = pedidos.some((r) => r.data === true && !r.error);
   if (!pode) return resp(403, { erro: "Sem permissão para ler as faturas do ERP." });
+
+  // 03/12/2026: a empresa ligada ao TOConline lê lá (a Eticadata sai); as outras, pela ponte, como até aqui
+  const chave = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (chave) {
+    const sb = createClient(url, chave, { auth: { persistSession: false, autoRefreshToken: false } });
+    const toc = await lerPeloToconline(sb, org, numero);
+    if (toc) return toc.ok ? resp(200, toc.resposta) : resp(502, { erro: toc.erro });
+  }
 
   const ponte = (Deno.env.get("ERP_PONTE_URL") ?? "").replace(/\/+$/, "");
   const tokenPonte = Deno.env.get("ERP_PONTE_TOKEN") ?? "";

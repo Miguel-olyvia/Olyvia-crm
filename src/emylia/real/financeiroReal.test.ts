@@ -17,7 +17,7 @@ describe("financeiroDe", () => {
     ]);
   });
 
-  it("com a leitura do Eticadata, os dados do ERP vão com a fatura e o recibo é o do ERP", () => {
+  it("com a leitura do TOConline, os dados do ERP vão com a fatura e o recibo é o do ERP", () => {
     const erp = { estado: "paga", data: "2026-10-20", total: 500, pago: 500, emFalta: 0, vencimento: "2026-11-20", atcud: "A-1", nif: "123", bd: "X", lidaEm: "2026-10-28",
       recibos: [{ n: "REC 7", data: "2026-10-21", valor: 500, meio: "TRF" }] };
     const d = neg({ fin: { fatura: { n: "FAT 9", q: "20/10" }, pago: true, recibo: null, erp } as Negocio["fin"] });

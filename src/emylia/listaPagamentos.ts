@@ -104,7 +104,7 @@ function linhasDoContrato(S: Estado, d: Negocio): LinhaPagamento[] {
     }
     if (numero) {
       const info = x.i === 0 ? d.fin.erp ?? erpLembrado(numero) : erpLembrado(numero);
-      const erp = info ? `No Eticadata: ${resumoErp(info)}.` : x.i === 0 ? "Sem leitura do Eticadata: a Olyvia verifica sozinha, de 10 em 10 minutos, se já foi paga." : undefined;
+      const erp = info ? `No TOConline: ${resumoErp(info)}.` : x.i === 0 ? "Sem leitura do TOConline: a Olyvia verifica sozinha, de 10 em 10 minutos, se já foi paga." : undefined;
       const comp = x.i === 0 ? d.f.comprovativo : undefined;
       const aviso = comp && comp !== "Validado à mão no CRM" ? `O cliente avisou no portal${d.f.data_pag ? ` a ${dataPt(d.f.data_pag)}` : ""}: ${comp}.` : undefined;
       return { ...base, estado: "pagar", textoEstado: `${numero} por pagar`, acao: fechado ? null : "pagar", motivo: fechado ?? undefined, numero, erp, aviso };
@@ -141,7 +141,7 @@ function linhasDaAdenda(d: Negocio, n: string): LinhaPagamento[] {
       const info = erpLembrado(f.n), aVez = aValidar.f?.n === f.n;
       return {
         ...base, estado: "pagar", textoEstado: `${f.n} por pagar`, acao: aVez ? "pagar" : null, motivo: aVez ? undefined : `Depois do pagamento da ${nomeParcela(0)}.`,
-        numero: f.n, erp: info ? `No Eticadata: ${resumoErp(info)}.` : undefined, aviso: f.pag?.comprovativo ? `O cliente avisou no portal: ${f.pag.comprovativo}.` : undefined, extra,
+        numero: f.n, erp: info ? `No TOConline: ${resumoErp(info)}.` : undefined, aviso: f.pag?.comprovativo ? `O cliente avisou no portal: ${f.pag.comprovativo}.` : undefined, extra,
       };
     }
     const motivo = prox?.i !== x.i ? "Depois da parcela anterior." : fat.motivo;
