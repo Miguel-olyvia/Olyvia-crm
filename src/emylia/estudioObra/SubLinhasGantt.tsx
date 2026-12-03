@@ -14,6 +14,7 @@ import { AvatarTec } from "../AcompanhamentoObra";
 import { BotaoDuracao, BotaoEspera, textoDuracao } from "./EscolherDuracao";
 import { COR_FASE } from "../fasesObra";
 import { diasDasMicro, diasDeTrabalhoDaMicro, duracaoDaMicro, type MudancaMicro } from "../microtarefas";
+import { divisaoDoServico } from "../juntarServicos";
 import { diasDasAreas, type MedidasDaArea } from "../casa/areasDaTarefa";
 
 const SUB = 36, ALTO = 22;
@@ -385,9 +386,13 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
           </>
         ), txt, { grupo: "areas", i, nome: a.nome })}{abertas && !(ord?.grupo === "areas") && minhas.map((m, j) => linhaMicro(m, j, minhas, true))}{!(ord?.grupo === "areas") && linhaNova(a.nome)}</Fragment>;
       }) : linha("sem", (
-        <button type="button" onClick={() => abrir(ti)} className="flex min-h-8 items-center gap-1 text-[13px] font-medium text-primary hover:underline">
-          <Plus className="h-3.5 w-3.5" aria-hidden="true" />Escolher as divisões
-        </button>
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2">
+          {/* 3/12 (Rúben: «não escolhi divisão nenhuma mas aparece casa de banho comum»): a etiqueta vem do serviço do contrato; diz-se */}
+          {divisaoDoServico(t) && <span className="text-[13px] text-muted-foreground">{divisaoDoServico(t)}, pelo serviço do contrato ·</span>}
+          <button type="button" onClick={() => abrir(ti)} className="flex min-h-8 items-center gap-1 text-[13px] font-medium text-primary hover:underline">
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />{divisaoDoServico(t) ? "Escolher outras divisões" : "Escolher as divisões"}
+          </button>
+        </span>
       ), mae)}
       {(soltas.length > 0 || (mexeLista && !!juntarMicro)) && linha("m", (
         <span className="flex min-w-0 flex-1 items-center gap-1">
