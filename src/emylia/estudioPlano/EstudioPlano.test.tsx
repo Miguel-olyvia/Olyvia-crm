@@ -1,10 +1,14 @@
 // 10/11 (Rúben, no Estúdio do plano): o alerta «noutra obra» diz qual, com a ligação ao Estúdio dela; a tarefa aberta tem a lista do que se
 // pode fazer; «Nova tarefa»; a vista em Gantt; e «A obra» (as fotografias e o que se respondeu antes, em blocos que abrem e fecham).
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { TECS, acoes, seed, type Estado, type Negocio } from "../motor";
 import type { Ctx } from "../pecas";
 import { EstudioPlano } from "./EstudioPlano";
+
+// 3/12: o painel rola por rolarNoPainel (só o painel); o scrollIntoView deslocava também a página e cortava o ecrã a meio
+const rolados = vi.hoisted(() => [] as unknown[]);
+vi.mock("../rolarNoPainel", () => ({ rolarNoPainel: (el: unknown) => { rolados.push(el); }, reporEscondidos: () => {} }));
 
 afterEach(cleanup);
 
@@ -46,11 +50,12 @@ describe("Estúdio do plano (10/11)", () => {
     const rolou: unknown[] = [];
     const antes = Element.prototype.scrollIntoView;
     Element.prototype.scrollIntoView = function (o?: unknown) { rolou.push([this, o]); };
+    rolados.length = 0;
     try {
       fireEvent.click(within(screen.getByRole("region", { name: "O que pode fazer" })).getByRole("button", { name: /Tirar do plano/ }));
       const conf = screen.getByRole("alertdialog", { name: /^Tirar .* do plano\?$/ });
-      expect(rolou).toHaveLength(1);
-      expect((rolou[0] as [Element])[0]).toBe(conf);
+      expect(rolados).toEqual([conf]);
+      expect(rolou).toHaveLength(0); // nada de scrollIntoView (rolava a página toda)
       expect(document.activeElement).toBe(within(conf).getByRole("button", { name: "Cancelar" }));
       expect(within(conf).getByRole("button", { name: "Tirar" })).toBeTruthy();
     } finally { Element.prototype.scrollIntoView = antes; }

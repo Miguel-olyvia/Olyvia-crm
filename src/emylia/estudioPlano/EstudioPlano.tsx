@@ -12,6 +12,7 @@
 //    cria a tarefa nesse dia e com essa pessoa;
 //  · cada mudança pode desfazer-se («Desfazer», em baixo); aprovar o plano tem festa;
 //  · a tarefa aberta: «Quando» com o início e os dias à mão, e a semana em quadrados (tocar num dia muda o início).
+import { reporEscondidos, rolarNoPainel } from "../rolarNoPainel";
 import { DiasDeTrabalho } from "../estudioObra/DiasDeTrabalho";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { usePainelUrl } from "../usarParamUrl";
@@ -197,7 +198,9 @@ export function EstudioPlano({ ctx, d, fechar, voltar = "Voltar ao negócio" }: 
     if (s) setDica({ ti, x: r.left - s.left + Math.min(r.width / 2, 120), y: r.top - s.top });
   };
   const irParaBarra = (ti: number) => {
-    barras.current[ti]?.scrollIntoView({ behavior: reduzir ? "auto" : "smooth", block: "center", inline: "center" });
+    const b = barras.current[ti];
+    b?.scrollIntoView({ behavior: "auto", block: "nearest", inline: "center" });
+    reporEscondidos(b); // 3/12: o ecrã não fica cortado
     setSel(ti);
   };
 
@@ -289,7 +292,7 @@ export function EstudioPlano({ ctx, d, fechar, voltar = "Voltar ao negócio" }: 
               {d.fin.pago ? <Estado ok t="Pago" /> : !pago && <Estado ok={false} t="À espera do pagamento" />}
               {!medidasOk && <span title="O plano aprova-se depois das medidas aceites no local"><Estado ok={false} t="Medidas por aceitar" icone={<Ruler className="h-3.5 w-3.5" aria-hidden="true" />} /></span>}
               {/* os alertas levam à lista (com a correção) */}
-              <button type="button" onClick={() => secAlertas.current?.scrollIntoView({ behavior: reduzir ? "auto" : "smooth", block: "start" })}
+              <button type="button" onClick={() => rolarNoPainel(secAlertas.current, { block: "start", suave: !reduzir })}
                 className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-transform hover:-translate-y-px", alertas.length ? "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200" : "bg-success/10 text-success")}>
                 {alertas.length ? <><span aria-hidden="true" className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-500 opacity-60 motion-reduce:hidden" /><span className="relative inline-flex h-2 w-2 rounded-full bg-amber-500" /></span>{alertas.length} {alertas.length === 1 ? "alerta" : "alertas"}</> : <><Check className="h-3.5 w-3.5" aria-hidden="true" />Sem alertas</>}
               </button>
@@ -830,7 +833,8 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
   useEffect(() => {
     if (!tirar) return;
     const el = confirmarTirar.current;
-    el?.scrollIntoView?.({ block: "center", behavior: reduzir ? "auto" : "smooth" });
+    // 3/12: só o painel rola (o scrollIntoView rolava também a página e o ecrã ficava cortado a meio)
+    rolarNoPainel(el, { block: "center", suave: !reduzir });
     // o foco fica no «Cancelar» (um Enter a mais não tira a tarefa)
     [...(el?.querySelectorAll<HTMLElement>("button") ?? [])].pop()?.focus({ preventScroll: true });
   }, [tirar]); // eslint-disable-line react-hooks/exhaustive-deps
