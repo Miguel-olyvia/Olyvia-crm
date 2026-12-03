@@ -50,7 +50,7 @@ import { aplicarLicoesTarefa, aprenderPlanos } from "./aprendizagemPlano";
 import { ajustePorFazer, diasPrecisosDasMicro, horasDaEmpresa, horasDasMicro, listaComEspera, listaMicro, mexeNasHoras, pesoDaLista, microtarefasDe, mudarMicro, nomesFeitos, porFixar, ritmoDaTarefa, tarefaPelasMicro, type Micro, type MudancaMicro } from "./microtarefas";
 import { ajusteReal, anularAjustesDaTarefa, ecDaAdenda, encomendarAjustes, porEncomendarDe, receberDeTeste } from "./encomendasAjuste";
 import { anularEcNoInventario, emitirNoInventario, idEcNegocio, pedidoDoNegocio, refNegocio, resumoEcNegocio, textoResumoEc } from "./inventario/ponteNegocios";
-import { CHAVE_CONTACTO_CONCLUIDO, CODIGO_GRAVAR_NEGOCIO, SEM_PERM, comPermissoesReais, contactoConcluido, passoDe, pelaPermissao, podeNeg, soAteAoContacto, temCodigoReal, type PermNeg } from "./permissoes";
+import { CHAVE_CONTACTO_CONCLUIDO, CODIGO_GRAVAR_NEGOCIO, SEM_PERM, comPermissoesReais, contactoConcluido, ehGestorObra, passoDe, podeNeg, soAteAoContacto, temCodigoReal, type PermNeg } from "./permissoes";
 import { lerVersao } from "./versaoPrototipo";
 import { CHAVE_SUPERVISOR_OBRA, definirPessoaDaConta, souSupervisorDe } from "./supervisorObra";
 import { lembrarErp, lerFaturaErp, resumoErp, type InfoErp } from "./erpEticadata";
@@ -1934,7 +1934,7 @@ export function minhas(S: Estado, role: Papel) {
     }
     // 21/10: os imprevistos da obra (o gestor propõe ou decide; o comercial fala com o cliente que recusou) e as faturas das adendas
     // 9/11 (Lote 1, C): os do gestor também a quem, com conta real, decide os imprevistos e planeia a obra (o que o servidor exige)
-    const gestor = role === "operacoes" || pelaPermissao(role, ["obra.imprevistos", "obra.planear"]);
+    const gestor = ehGestorObra(role); // 03/12: o papel Operações sozinho (só «Ver o plano de obra») não gere
     for (const im of imprevistosPorTratar(d)) {
       if (gestor) L.push({ d, p: im.tipo === "material" && im.estado === "aberto"
         ? { t: `Faltou material · ${im.tarefas.join(", ")}`, sub: `${im.texto} (${im.quem}). Encomende o que falta e retome a tarefa.`, btn: "Abrir a obra", act: "abrirPlano", who: "operacoes" }
@@ -4717,7 +4717,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (!p || !s || p.estado === "concluída") return null;
       // 21/10: só o gestor das Operações cria tarefas; por isso não há aprovação
       // 9/11 (Lote 1, C): ou o papel, ou (conta real) a permissão que o servidor pede (negocios.obra.planear, já verificada acima)
-      if (S.role !== "operacoes" && !pelaPermissao(S.role, ["obra.planear"])) { avisar({ msg: "Só o gestor da obra cria tarefas", sub: "Peça ao gestor das Operações", kind: "bad" }); return null; }
+      if (!ehGestorObra(S.role)) { avisar({ msg: "Só o gestor da obra cria tarefas", sub: "Peça ao gestor das Operações", kind: "bad" }); return null; }
       const t = criarTarefa(p, s, n), ti = juntarTarefa(p, t);
       // 11/11: com a obra em curso, a tarefa nova não começa antes de hoje
       if (p.estado === "em curso" && t.dia < p.dia) mudarInicio(p, ti, p.dia);
@@ -5593,7 +5593,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       const d = deal(id), p = d.obra.plano, texto = m.texto.trim();
       if (!p || p.estado !== "em curso") { avisar({ msg: "Só com a obra em curso", kind: "bad" }); return null; }
       // 9/11 (Lote 1, C): ou o papel, ou (conta real) quem planeia a obra (negocios.obra.planear, o que o servidor pede a quem não é o técnico da tarefa)
-      if (S.role !== "tecnico" && S.role !== "operacoes" && !pelaPermissao(S.role, ["obra.planear"]) && !souSupervisorDe(d)) { avisar({ msg: "Quem regista é a equipa da obra", sub: "O técnico no Hoje dele, ou o gestor das Operações", kind: "bad" }); return null; }
+      if (S.role !== "tecnico" && !ehGestorObra(S.role) && !souSupervisorDe(d)) { avisar({ msg: "Quem regista é a equipa da obra", sub: "O técnico no Hoje dele, ou o gestor das Operações", kind: "bad" }); return null; }
       if (!texto || !m.tarefas.length) { avisar({ msg: "Falta o que encontrou e as tarefas afetadas", kind: "bad" }); return null; }
       // 11/11: o gestor é o papel de quem regista (como nos ajustes ao vivo), não o «Filipe Rocha» do protótipo
       const quem = S.role === "tecnico" && !souSupervisorDe(d) ? TECS.find((x) => x.id === (S.tec ?? "hn"))?.n ?? "Técnico" : quemNaObra(d);
@@ -5744,7 +5744,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (!exigePerm("obra.imprevistos")) return null;
       const d = deal(id), p = d.obra.plano;
       // 9/11 (Lote 1, C): ou o papel, ou (conta real) quem também planeia a obra (as tarefas entram no plano: negocios.obra.planear)
-      if (S.role !== "operacoes" && !pelaPermissao(S.role, ["obra.planear"])) { avisar({ msg: "Quem trata os problemas é o gestor da obra", sub: "Peça ao gestor das Operações", kind: "bad" }); return null; }
+      if (!ehGestorObra(S.role)) { avisar({ msg: "Quem trata os problemas é o gestor da obra", sub: "Peça ao gestor das Operações", kind: "bad" }); return null; }
       // 3/11: com a obra concluída também se trata (garantia depois da obra): a obra reabre para assistência quando as tarefas entram
       if (!p) { avisar({ msg: "A obra ainda não tem plano", sub: "As tarefas novas entram no plano da obra", kind: "bad" }); return null; }
       const erro = erroTarefas(x.tarefas, x.cobrar);
@@ -5764,7 +5764,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       // 6/11 (permissões): negocios.obra.imprevistos
       if (!exigePerm("obra.imprevistos")) return;
       const d = deal(id);
-      if (S.role !== "operacoes" && !pelaPermissao(S.role, ["obra.planear"])) { avisar({ msg: "Quem trata os problemas é o gestor da obra", kind: "bad" }); return; }
+      if (!ehGestorObra(S.role)) { avisar({ msg: "Quem trata os problemas é o gestor da obra", kind: "bad" }); return; }
       if (problemaDaMensagem(d, m.msg)) return;
       const pr: ProblemaCliente = { id: novoIdProblema(d), msg: m.msg, texto: m.texto.trim(), fotos: [...m.fotos], q: agora(), estado: "descartado", cobrar: false, tarefas: [],
         decisao: nota.trim() || "Não é um problema" };
@@ -5778,7 +5778,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (!exigePerm("obra.imprevistos")) return null;
       const d = deal(id), pr = d.obra.problemas?.find((x) => x.id === pid);
       if (!pr || pr.estado !== "recusado") return null;
-      if (S.role !== "operacoes" && !pelaPermissao(S.role, ["obra.planear"])) { avisar({ msg: "Quem decide é o gestor da obra", kind: "bad" }); return null; }
+      if (!ehGestorObra(S.role)) { avisar({ msg: "Quem decide é o gestor da obra", kind: "bad" }); return null; }
       if (k === "refazer") {
         pr.estado = "aberto"; pr.decisao = "Fazer outra proposta";
         log(d, `Problema do cliente ${pr.id}: o gestor vai fazer outra proposta`);

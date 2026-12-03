@@ -196,10 +196,11 @@ export const PERMISSOES_EM_USO: Readonly<Record<string, readonly string[]>> = {
   // negocios.obra.imprevistos, negocios.obra.fechar, negocios.perder.
   // 11/11/2026 (20270114320000): negocios.visita.preencher («Preencher a visita»): o levantamento; negocios.visita.gerir fica só a agenda.
   // 09/11: negocios.obra.tecnico («Ser técnico de obra»): o perfil faz de quem a tem técnico de obra no Negócio (fn_neg_papeis), como o cargo.
+  // 03/12 (supervisor de obra): negocios.obra.ver («Ver o plano de obra», as Operações só a ler) e negocios.tecnicos.ver (/tecnicos).
   pessoas: [
     "negocios.contacto.registar", "negocios.contrato.editar", "negocios.margem.aprovar", "negocios.obra.executar",
     "negocios.obra.fechar", "negocios.obra.imprevistos", "negocios.obra.materiais", "negocios.obra.planear",
-    "negocios.obra.tecnico", "negocios.orcamento.editar", "negocios.perder", "negocios.proposta.decidir", "negocios.proposta.enviar",
+    "negocios.obra.tecnico", "negocios.obra.ver", "negocios.tecnicos.ver", "negocios.orcamento.editar", "negocios.perder", "negocios.proposta.decidir", "negocios.proposta.enviar",
     "negocios.registar_fatura", "negocios.validar_pagamento", "negocios.visita.gerir", "negocios.visita.preencher", "pessoas.config", "pessoas.create",
     "pessoas.delete", "pessoas.edit", "pessoas.reopen", "pessoas.view",
   ],

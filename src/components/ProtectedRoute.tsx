@@ -23,6 +23,7 @@ interface ProtectedRouteProps {
    * deliberadamente uma trava de PAPEL e não de permissão: a permissão que
    * guardava a página dos agendamentos guarda também o calendário, o menu e a
    * ação na lista de leads — retirá-la a um papel fechava tudo isso junto.
+   * 03/12: com `permission`/`permissions` junto, entram também os que têm uma delas (ex.: /tecnicos e negocios.tecnicos.ver).
    */
   adminOnly?: boolean;
   /**
@@ -71,7 +72,8 @@ export function ProtectedRoute({ permission, permissions, requireAll = false, ad
   } else if (allowWithoutCompany && !activeCompany) {
     hasAccess = true;
   } else if (adminOnly) {
-    hasAccess = anewRoleCode === 'super_admin' || anewRoleCode === 'system_admin';
+    hasAccess = anewRoleCode === 'super_admin' || anewRoleCode === 'system_admin'
+      || (!!permission && hasPermission(permission)) || (!!permissions?.length && hasAnyPermission(permissions));
   } else if (permission) {
     hasAccess = hasPermission(permission);
   } else if (permissions && permissions.length > 0) {

@@ -64,9 +64,10 @@ export const AppSidebar = memo(function AppSidebar({ userName, userRole }: AppSi
       if (permissionsLoading) return true;
       // Páginas ainda não prontas para toda a gente: nem aparecem a quem não
       // pode entrar, em vez de aparecerem e negarem o acesso ao clique.
+      // 03/12: um item só de admin com permissões (ex.: /tecnicos) aparece também a quem tem uma delas, como a rota (ProtectedRoute)
       if ((item as { adminOnly?: boolean }).adminOnly
         && !(anewRoleCode === 'super_admin' || anewRoleCode === 'system_admin')) {
-        return false;
+        return !!item.permissions?.length && hasAnyPermission(item.permissions);
       }
       if (item.permissions && item.permissions.length > 0) {
         return item.requireAll

@@ -35,6 +35,8 @@ import { AvatarTec, ChipEstado, EnvioItem, HistoricoTarefa, Miniaturas } from ".
 import { EstadoFotos, FotoObra, useFotosAJuntar } from "./fotosDaObra";
 import { AvisosDoTecnico } from "./AvisosTecnico";
 import { RegistarImprevisto } from "./ImprevistosObra";
+import { estadoVivo } from "./estudioObra/planoVivo";
+import { podeNaObra } from "./supervisorObra";
 
 // 22/10: "A minha agenda" (a semana da pessoa do RH deste papel, a mesma da RH › Agenda; equipa/MinhaAgenda.tsx), carregada à parte
 const MinhaAgenda = lazy(() => import("./equipa/MinhaAgenda"));
@@ -42,6 +44,63 @@ const MinhaAgenda = lazy(() => import("./equipa/MinhaAgenda"));
 const saudacao = (h: number) => (h < 12 ? "Bom dia" : h < 20 ? "Boa tarde" : "Boa noite");
 const CARTAO = "rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]";
 const RAPIDAS = ["Correu como previsto.", "Falta acabar amanhã."];
+
+/** 03/12 (supervisor de obra): as tarefas feitas do técnico, por validar, nas obras onde quem vê pode validar (planeia a obra, ou é o
+ *  supervisor dela: podeNaObra, a mesma regra do Estúdio da obra e do servidor, fn_obra_supervisor_permitido). */
+export function porValidarDe(ctx: Ctx, tec: string): { d: Negocio; ti: number }[] {
+  const L: { d: Negocio; ti: number }[] = [];
+  for (const d of ctx.S.deals) {
+    const p = d.obra?.plano;
+    if (!p || p.estado !== "em curso" || !podeNaObra(ctx.S.role, d, "validar")) continue;
+    p.tasks.forEach((t, ti) => { if (t.tec === tec && estadoVivo(t, p) === "feita") L.push({ d, ti }); });
+  }
+  return L;
+}
+
+/** 03/12: «Por validar» no ecrã dos técnicos: validar ou pedir correção (A.validarTarefa, A.pedirCorrecao, as do Estúdio da obra). */
+function PorValidar({ ctx, eu, nome }: { ctx: Ctx; eu: string; nome: string }) {
+  const { A, run } = ctx;
+  const L = porValidarDe(ctx, eu);
+  const [corrigir, setCorrigir] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState("");
+  if (!L.length) return null;
+  return (
+    <section aria-labelledby="ht-por-validar" className="mt-4 rounded-2xl border border-amber-300 bg-card p-4 shadow-[var(--shadow-sm)]">
+      <h3 id="ht-por-validar" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+        <ShieldCheck className="h-5 w-5 text-amber-700" aria-hidden="true" />Por validar <span className="font-normal text-muted-foreground">· {L.length} de {nome.split(" ")[0]}</span>
+      </h3>
+      <ul className="mt-3 divide-y divide-border">
+        {L.map(({ d, ti }) => {
+          const t = d.obra.plano!.tasks[ti], e = t.exec, k = d.id + ":" + ti;
+          return (
+            <li key={k} className="py-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[15px] font-medium" title={t.nome}>{nomeDaTarefa(t)}</p>
+                  <p className="text-sm text-muted-foreground">{d.nome} · {hfmt(e?.horas ?? 0)} h registadas</p>
+                  {e?.nota && <p className="mt-1 text-sm">{e.nota}</p>}
+                  {!!e?.fotos?.length && <div className="mt-2"><Miniaturas fotos={e.fotos.slice(-4)} tam="h-16 w-24" /></div>}
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <Button type="button" className="min-h-10" onClick={() => run(() => A.validarTarefa(d.id, ti))}><Check className="mr-1.5 h-4 w-4" aria-hidden="true" />Validar</Button>
+                  <Button type="button" variant="outline" className="min-h-10" aria-expanded={corrigir === k} onClick={() => { setCorrigir(corrigir === k ? null : k); setMotivo(""); }}>Pedir correção</Button>
+                </div>
+              </div>
+              {corrigir === k && (
+                <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                  <label className="sr-only" htmlFor={`motivo-${k}`}>O que falta corrigir</label>
+                  <input id={`motivo-${k}`} value={motivo} onChange={(ev) => setMotivo(ev.target.value)} placeholder="O que falta corrigir"
+                    className="min-h-10 flex-1 rounded-xl border border-input bg-card px-3 text-[15px]" />
+                  <Button type="button" className="min-h-10" disabled={!motivo.trim()} onClick={() => { run(() => A.pedirCorrecao(d.id, ti, motivo)); setCorrigir(null); setMotivo(""); }}>Enviar ao técnico</Button>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
 
 /** 23/10: o técnico real sem técnico de obra ligado à conta: em vez de ver (e poder trocar para) a agenda de outro técnico, o aviso.
  *  09/11: também o perfil «Ser técnico de obra» sem a conta ligada a uma pessoa do RH (NegociosEmylia). */
@@ -83,7 +142,7 @@ function EscolherTecnico({ ctx, eu }: { ctx: Ctx; eu: string }) {
   const [q, setQ] = useState("");
   const linhas = TECS.map((x) => {
     const hoje = trabalhoDoTecnico(S.deals, x.id);
-    return { x, n: hoje.length, obras: new Set(hoje.map((h) => h.d.id)).size, seguir: aSeguirDoTecnico(S.deals, x.id).length };
+    return { x, n: hoje.length, obras: new Set(hoje.map((h) => h.d.id)).size, seguir: aSeguirDoTecnico(S.deals, x.id).length, validar: porValidarDe(ctx, x.id).length };
   }).sort((a, b) => Number(b.n > 0) - Number(a.n > 0) || a.x.n.localeCompare(b.x.n, "pt"));
   const termo = q.trim().toLowerCase();
   const vistos = termo ? linhas.filter((l) => l.x.n.toLowerCase().includes(termo) || rotuloOficios(l.x).toLowerCase().includes(termo)) : linhas;
@@ -104,7 +163,7 @@ function EscolherTecnico({ ctx, eu }: { ctx: Ctx; eu: string }) {
         )}
       </div>
       <ul className="mt-4 flex snap-x gap-2 overflow-x-auto pb-2 [scrollbar-width:thin] sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-4">
-        {vistos.map(({ x, n, obras, seguir }) => {
+        {vistos.map(({ x, n, obras, seguir, validar }) => {
           const ativo = x.id === eu;
           return (
             <li key={x.id} className="w-56 shrink-0 snap-start sm:w-auto">
@@ -118,6 +177,7 @@ function EscolherTecnico({ ctx, eu }: { ctx: Ctx; eu: string }) {
                   <span className={cn("block text-sm", n ? "font-medium text-primary" : "text-muted-foreground")}>
                     {n ? `${n} ${n === 1 ? "tarefa" : "tarefas"} hoje · ${obras} ${obras === 1 ? "obra" : "obras"}` : seguir ? `Sem tarefas hoje · ${seguir} a seguir` : "Sem tarefas"}
                   </span>
+                  {validar > 0 && <span className="mt-0.5 inline-block rounded-full bg-amber-100 px-2 text-xs font-semibold text-amber-900">{validar} por validar</span>}
                 </span>
               </button>
             </li>
@@ -127,9 +187,12 @@ function EscolherTecnico({ ctx, eu }: { ctx: Ctx; eu: string }) {
       </ul>
       {escolhido && (
         <p role="note" className="mt-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-[15px] text-amber-900">
-          Está a ver o ecrã de <b>{escolhido.n}</b>, tal como ele o vê. O que registar aqui conta como trabalho dele.
+          {ctx.verTecnicos?.soLer
+            ? <>Está a ver o ecrã de <b>{escolhido.n}</b>, tal como ele o vê. Só para ler: o registo do trabalho é do técnico.</>
+            : <>Está a ver o ecrã de <b>{escolhido.n}</b>, tal como ele o vê. O que registar aqui conta como trabalho dele.</>}
         </p>
       )}
+      {escolhido && <PorValidar ctx={ctx} eu={eu} nome={escolhido.n} />}
     </section>
   );
 }
@@ -175,7 +238,10 @@ export function HojeTecnico(ctx: Ctx) {
         })}
       </div>}
       {/* no computador, a app dentro de um telemóvel; no telemóvel, a app inteira */}
-      <div className="mx-auto mt-4 w-full sm:mt-6 sm:max-w-[440px] sm:overflow-hidden sm:rounded-[2.75rem] sm:border-[10px] sm:border-neutral-900 sm:bg-background sm:shadow-2xl">
+      {/* 03/12: só a ler (o supervisor de obra no ecrã dos técnicos): o telemóvel não reage a toques (inert); valida-se em «Por validar» */}
+      <div ref={(el) => { if (el) { if (ctx.verTecnicos?.soLer) el.setAttribute("inert", ""); else el.removeAttribute("inert"); } }}
+        aria-label={ctx.verTecnicos?.soLer ? `O ecrã de ${tec.n}, só para ler` : undefined}
+        className="mx-auto mt-4 w-full sm:mt-6 sm:max-w-[440px] sm:overflow-hidden sm:rounded-[2.75rem] sm:border-[10px] sm:border-neutral-900 sm:bg-background sm:shadow-2xl">
         <div className="hidden justify-center pt-2 sm:flex" aria-hidden="true"><span className="h-6 w-28 rounded-full bg-neutral-900" /></div>
         <div className="px-4 pb-10 pt-4 sm:px-4">
       <p className="text-[15px] text-muted-foreground first-letter:uppercase">{format(agora, "EEEE, d 'de' MMMM", { locale: pt })}</p>

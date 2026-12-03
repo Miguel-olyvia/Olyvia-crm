@@ -33,7 +33,7 @@ import { COR_FASE, FASES_OBRA } from "../fasesObra";
 import { dataCurta, diasDaObra, isoDia } from "../planoObra";
 import { arrancarSemMateriais, tecnicosDepois, blocosForaDaObra, inicioDoPlano, motivoOcupado, obraQueOcupa, obrasDosTecnicos, ocupacaoDosTecnicos, planoComAgendaDeHoje, retificacaoAceite, faltaMedirTexto, tecnicosDoOficio } from "../preparacaoObra";
 import { NovaTarefa } from "../PlanoInterativo";
-import { pelaPermissao, podeNeg } from "../permissoes";
+import { ehGestorObra, podeNeg } from "../permissoes";
 import { InfoDoNegocio } from "./InfoDoNegocio";
 import { EscolherQuem } from "./EscolherQuem";
 import { AjudantesDaTarefa } from "./AjudantesDaTarefa";
@@ -109,7 +109,7 @@ export function EstudioPlano({ ctx, d, fechar, voltar = "Voltar ao negócio" }: 
   const editavel = p.estado === "por aprovar" || p.estado === "aprovado";
   // 10/11: com a obra a andar já não se arrasta, mas ainda se passa a tarefa a outro técnico, se adia e se junta uma tarefa nova
   const podeAgir = editavel || p.estado === "em curso";
-  const podeCriar = podeAgir && (S.role === "operacoes" || pelaPermissao(S.role, ["obra.planear"])) && podeNeg(S.role, "obra.planear");
+  const podeCriar = podeAgir && ehGestorObra(S.role) && podeNeg(S.role, "obra.planear");
   const ondeEsta = (t: Tarefa) => (t.tec ? obraQueOcupa(S, t.tec, t, p, d.id) : null);
   const dif = diferencas(p);
   const podeRepor = p.estado === "por aprovar" && dif.mexidas.length > 0;

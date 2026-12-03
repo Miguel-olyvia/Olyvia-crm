@@ -181,6 +181,8 @@ const FASES_NEGOCIO = new Map<string, string>([
   ["orcamento", "negocios_negocio"], ["margem", "negocios_negocio"], ["proposta", "negocios_negocio"], ["contrato", "negocios_negocio"],
   ["registar_fatura", "negocios_financeiro"], ["validar_pagamento", "negocios_financeiro"],
   ["obra", "negocios_obra"],
+  // 03/12: negocios.tecnicos.ver («Ver o ecrã dos técnicos», o supervisor de obra) fica com as da Obra
+  ["tecnicos", "negocios_obra"],
   ["perder", "negocios_geral"],
 ]);
 

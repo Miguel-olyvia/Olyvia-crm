@@ -424,7 +424,7 @@ function coerente(menu: Entrada, rota: Guarda): boolean {
  */
 const GUARDAS_PROPRIAS: Readonly<Record<string, { ficheiro: string; contem: string; guarda: Guarda }>> = {
   // RotaNegocios: pessoas.view ou as da obra, ou (sem elas) técnico de obra pelo cargo do RH — o cargo não é uma permissão do editor.
-  "/negocios": { ficheiro: "components/RotaNegocios.tsx", contem: 'permissions={["pessoas.view", ...PERMS_OBRA]}', guarda: { permissoes: ["pessoas.view", "negocios.obra.executar", "negocios.obra.planear", "negocios.obra.tecnico"], todas: false } },
+  "/negocios": { ficheiro: "components/RotaNegocios.tsx", contem: 'permissions={["pessoas.view", ...PERMS_OBRA]}', guarda: { permissoes: ["pessoas.view", "negocios.obra.executar", "negocios.obra.planear", "negocios.obra.tecnico", "negocios.obra.ver", "negocios.tecnicos.ver"], todas: false } },
 };
 
 /** Rotas do menu sem guarda de permissão (basta a sessão); a entrada do menu também não pede nenhuma. */

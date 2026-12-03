@@ -18,7 +18,9 @@ export interface Ctx {
   tecnicoFixo?: { ref: string | null };
   /** 12/11 (página /tecnicos, só o super admin): ver o ecrã de qualquer técnico como ele o vê. `escolher` muda o técnico (vai para o
    *  endereço, ?tec=). Sem isto, o Hoje do técnico é o de sempre. */
-  verTecnicos?: { escolher: (id: string) => void };
+  verTecnicos?: { escolher: (id: string) => void;
+    /** 03/12: sem negocios.obra.planear (o supervisor de obra): o ecrã do técnico só se lê; valida-se em «Por validar». */
+    soLer?: boolean };
   /** 09/11: false: quem entrou não pode criar negócios (pessoas.create): o «Novo negócio» não aparece. Sem isto (o protótipo, os testes), aparece. */
   podeCriarNegocio?: boolean;
   /** 09/11 (20270111100000): quem entrou só lê as obras (sem pessoas.view, com negocios.obra.executar): o negócio vem reduzido (sem dinheiro)

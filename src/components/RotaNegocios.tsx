@@ -7,7 +7,8 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useTemPapelNegocio } from "@/hooks/pessoas/useTemPapelNegocio";
 
 /** As permissões do perfil com que se trabalha nas obras (as Operações e a app do técnico). */
-const PERMS_OBRA = ["negocios.obra.executar", "negocios.obra.planear", "negocios.obra.tecnico"] as const;
+// 03/12: também «Ver o plano de obra» (o supervisor de obra) e «Ver o ecrã dos técnicos» (/tecnicos passa por aqui)
+const PERMS_OBRA = ["negocios.obra.executar", "negocios.obra.planear", "negocios.obra.tecnico", "negocios.obra.ver", "negocios.tecnicos.ver"] as const;
 
 export function RotaNegocios({ children }: { children: ReactNode }) {
   const { hasPermission, hasAnyPermission, loading } = usePermissions();
