@@ -1,7 +1,8 @@
 // 3/12 (Rúben: «este drop down tem de ser mais bonito e permitir selecionar vários»). Quem faz uma microtarefa ou uma divisão: em vez da
 // lista do browser (uma pessoa de cada vez), uma janela com as equipas e as pessoas por baixo, cada uma com uma caixa para marcar, e
-// «Toda a equipa» para marcar ou tirar o grupo de uma vez. Sem ninguém marcado, faz o técnico da tarefa. Cada toque grava logo.
-import { useMemo, useState, type ReactNode } from "react";
+// «Toda a equipa» para marcar ou tirar o grupo de uma vez. Sem ninguém marcado, faz o técnico da tarefa. O que se marca grava-se ao
+// fechar (Feito, clicar fora, Esc): enquanto está aberta, nada por trás muda, e a janela não foge debaixo do dedo.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, Search, UserRound, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -39,27 +40,37 @@ function gruposDeQuem(): Grupo[] {
   return G;
 }
 
-export function EscolherQuem({ tecs, tecTarefa, nome, escolher, abrir, gatilho, className }: {
+export function EscolherQuem({ tecs, tecTarefa, nome, escolher, abrir, gatilho, className, rotulo }: {
   tecs: readonly string[]; tecTarefa?: string | null; nome: string; escolher: (tecs: string[]) => void;
   /** «Mais opções (horas, pontos)»: abre a microtarefa no painel */ abrir?: () => void;
   /** o botão (por omissão: as iniciais de quem faz) */ gatilho?: ReactNode; className?: string;
+  /** o nome do botão para leitores de ecrã (por omissão «Quem faz …») */ rotulo?: string;
 }) {
   useEquipasObra();
   const [aberto, setAberto] = useState(false);
   const [q, setQ] = useState("");
+  // as escolhas enquanto a janela está aberta (null fechada): gravam-se todas ao fechar
+  const [sel, setSel] = useState<string[] | null>(null);
   const G = useMemo(() => (aberto ? gruposDeQuem() : []), [aberto]);
-  const marcado = new Set(tecs);
+  const atual = sel ?? [...tecs];
+  const marcado = new Set(atual);
   const dono = tecTarefa ? nomeDe(tecTarefa) : null;
   const vale = (id: string) => !q.trim() || sem(nomeDe(id)).includes(sem(q.trim()));
-  const trocar = (id: string) => escolher(marcado.has(id) ? tecs.filter((x) => x !== id) : [...tecs, id]);
+  const trocar = (id: string) => setSel(marcado.has(id) ? atual.filter((x) => x !== id) : [...atual, id]);
   const todosMarcados = (L: readonly string[]) => L.length > 0 && L.every((x) => marcado.has(x));
-  const trocarGrupo = (L: readonly string[]) => escolher(todosMarcados(L) ? tecs.filter((x) => !L.includes(x)) : [...new Set([...tecs, ...L])]);
+  const trocarGrupo = (L: readonly string[]) => setSel(todosMarcados(L) ? atual.filter((x) => !L.includes(x)) : [...new Set([...atual, ...L])]);
+  const mudou = (L: readonly string[]) => L.length !== tecs.length || L.some((x, i) => x !== tecs[i]);
+  const fechar = () => { if (sel && mudou(sel)) escolher(sel); setSel(null); setAberto(false); setQ(""); };
+  // se a janela desaparecer aberta (o painel fecha), o que estava marcado não se perde
+  const pendente = useRef<(() => void) | null>(null);
+  pendente.current = sel && mudou(sel) ? () => escolher(sel) : null;
+  useEffect(() => () => pendente.current?.(), []);
   const titulo = tecs.length ? `Quem faz: ${quemPorEquipas(tecs)}` : `Quem faz: ${dono ?? "o técnico da tarefa"}`;
 
   return (
-    <Popover open={aberto} onOpenChange={(v) => { setAberto(v); if (!v) setQ(""); }}>
+    <Popover open={aberto} onOpenChange={(v) => { if (v) { setSel([...tecs]); setAberto(true); } else fechar(); }}>
       <PopoverTrigger asChild>
-        <button type="button" aria-label={`Quem faz ${nome}`} title={titulo}
+        <button type="button" aria-label={rotulo ?? `Quem faz ${nome}`} title={titulo}
           className={cn("flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full px-0.5 hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
             tecs.length ? "text-primary" : "text-muted-foreground", className)}>
           {gatilho ?? (tecs.length ? (
@@ -80,11 +91,11 @@ export function EscolherQuem({ tecs, tecTarefa, nome, escolher, abrir, gatilho, 
         </div>
         <div role="group" aria-label={`Quem faz ${nome}`} className="min-h-0 flex-1 overflow-y-auto p-1.5">
           {!q.trim() && (
-            <button type="button" role="menuitemradio" aria-checked={!tecs.length} onClick={() => escolher([])}
-              className={cn("flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm hover:bg-muted", !tecs.length && "bg-primary/[0.06]")}>
+            <button type="button" role="menuitemradio" aria-checked={!atual.length} onClick={() => setSel([])}
+              className={cn("flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm hover:bg-muted", !atual.length && "bg-primary/[0.06]")}>
               {tecTarefa ? <AvatarTec id={tecTarefa} tam="h-7 w-7" /> : <span className="grid h-7 w-7 place-items-center rounded-full bg-muted"><UserRound className="h-4 w-4" aria-hidden="true" /></span>}
               <span className="min-w-0 flex-1"><span className="block truncate font-medium">{dono ?? "O técnico da tarefa"}</span><span className="block text-xs text-muted-foreground">O técnico da tarefa</span></span>
-              {!tecs.length && <Check className="h-4 w-4 text-primary" aria-hidden="true" />}
+              {!atual.length && <Check className="h-4 w-4 text-primary" aria-hidden="true" />}
             </button>
           )}
           {G.map((g) => {
@@ -124,10 +135,10 @@ export function EscolherQuem({ tecs, tecTarefa, nome, escolher, abrir, gatilho, 
         </div>
         <div className="flex items-center gap-2 border-t border-border p-2.5">
           <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-            {tecs.length ? `${tecs.length} ${tecs.length === 1 ? "pessoa" : "pessoas"}` : `Faz ${dono ? dono.split(" ")[0] : "o técnico da tarefa"}`}
+            {atual.length ? `${atual.length} ${atual.length === 1 ? "pessoa" : "pessoas"}` : `Faz ${dono ? dono.split(" ")[0] : "o técnico da tarefa"}`}
           </span>
-          {abrir && <button type="button" onClick={() => { setAberto(false); abrir(); }} className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-primary/[0.06]">Horas e pontos…</button>}
-          <button type="button" onClick={() => setAberto(false)} className="h-8 shrink-0 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90">Feito</button>
+          {abrir && <button type="button" onClick={() => { fechar(); abrir(); }} className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-primary hover:bg-primary/[0.06]">Horas e pontos…</button>}
+          <button type="button" onClick={fechar} className="h-8 shrink-0 rounded-full bg-primary px-3.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90">Feito</button>
         </div>
       </PopoverContent>
     </Popover>
