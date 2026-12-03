@@ -12,6 +12,7 @@ import { custoHoraDe, fichaTecnico } from "./equipa/tecnicos";
 import { itemCatalogo } from "./catalogo";
 import { catalogoLigado, consumiveisLigados } from "./produtosVisita";
 import { SERVICOS_MODELO, faseDoMaterial, faseDoMaterialNaObra, mesmoNome, servicosDaObra, type ComFases, type FaseObra, type ServicoNaObra } from "./fasesObra";
+import { trabalhaNoDia } from "./partesBarra";
 
 /* ------------------------------------------------------------------ o ciclo da tarefa */
 export type EstadoExec = "por fazer" | "em curso" | "feita" | "validada" | "corrigir";
@@ -47,7 +48,7 @@ export const estadoDe = (t: Tarefa): EstadoExec => t.exec?.estado ?? "por fazer"
 /** As tarefas de um técnico no dia `dia` do plano (as que ocupam esse dia e ainda não estão validadas). */
 export function tarefasDoDia(p: Plano, dia: number, tec?: string): number[] {
   return p.tasks.map((t, i) => ({ t, i }))
-    .filter(({ t }) => (!tec || t.tec === tec) && t.dia <= dia && dia < t.dia + t.dur && estadoDe(t) !== "validada")
+    .filter(({ t }) => (!tec || t.tec === tec) && trabalhaNoDia(t, dia) && estadoDe(t) !== "validada")
     .map(({ i }) => i);
 }
 /** As tarefas feitas à espera do supervisor. */
@@ -129,7 +130,7 @@ export function equipaDaObra(p: Plano): Membro[] {
     const tec = TECS.find((x) => x.id === t.tec);
     if (!tec) continue;
     const m = M.get(tec.id) ?? { id: tec.id, n: tec.n, sk: tec.sk, tel: fichaTecnico(tec.id)?.tel ?? "—", custoH: custoHoraDe(tec.id), dias: 0, horas: 0, tarefas: [], ds: new Set<number>(), sks: new Set<string>() };
-    for (let k = t.dia; k < t.dia + t.dur; k++) m.ds.add(k);
+    for (let k = t.dia; k < t.dia + t.dur; k++) if (trabalhaNoDia(t, k)) m.ds.add(k);
     m.horas += t.h; m.tarefas.push(t.nome);
     if (t.sk) m.sks.add(t.sk);
     M.set(tec.id, m);

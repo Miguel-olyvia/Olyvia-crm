@@ -6,6 +6,7 @@
 // · Mais dias do que o orçamento conta = mais horas de equipa (o custo sobe; o preço ao cliente não muda), como no orçamento.
 import { HORAS_DIA } from "./ganttOrcamento";
 import type { Plano, Tarefa } from "./motor";
+import { diasSemTrabalho, partesDe } from "./partesBarra";
 import { retratoTarefas } from "./planoAntesDepois";
 
 export interface BaseTarefa { dia: number; dur: number; h: number; tec: string | null }
@@ -52,7 +53,22 @@ export function mudarDuracao(p: Plano, ti: number, dur: number): void {
   const nd = Math.max(1, Math.round(dur)), delta = nd - t.dur, fimAntes = t.dia + t.dur;
   if (!delta) return;
   t.dur = nd;
-  t.h = horasCom(p.base![ti], nd);
+  // 3/12: com fases, a última leva a mudança (os intervalos ficam) e as horas contam só os dias de trabalho
+  if (t.partes) { const P = partesDe(nd, t.partes); if (P) t.partes = P; else delete t.partes; }
+  t.h = horasCom(p.base![ti], nd - diasSemTrabalho(nd, t.partes));
+  p.tasks.forEach((x, i) => { if (i !== ti && x.dia >= fimAntes) x.dia = Math.max(0, x.dia + delta); });
+  encadearFases(p);
+}
+
+/** 3/12: a tarefa passa a ir de ponta a ponta em `dur` dias por causa dos intervalos entre as fases dela: as horas não mudam (os
+ *  intervalos não são trabalho); o que vinha depois anda o mesmo. */
+export function mudarExtensao(p: Plano, ti: number, dur: number): void {
+  const t = p.tasks[ti];
+  if (!t) return;
+  guardarBase(p);
+  const nd = Math.max(1, Math.round(dur)), delta = nd - t.dur, fimAntes = t.dia + t.dur;
+  if (!delta) return;
+  t.dur = nd;
   p.tasks.forEach((x, i) => { if (i !== ti && x.dia >= fimAntes) x.dia = Math.max(0, x.dia + delta); });
   encadearFases(p);
 }
@@ -64,10 +80,12 @@ export function mudarHoras(p: Plano, ti: number, h: number): void {
   const t = p.tasks[ti];
   if (!t) return;
   guardarBase(p);
-  const nh = Math.max(0.5, Math.round(h * 2) / 2), nd = diasDasHoras(nh), delta = nd - t.dur, fimAntes = t.dia + t.dur;
+  // 3/12: com fases, os intervalos entre elas somam-se aos dias de trabalho (a última fase leva a mudança)
+  const nh = Math.max(0.5, Math.round(h * 2) / 2), nd = diasDasHoras(nh) + diasSemTrabalho(t.dur, t.partes), delta = nd - t.dur, fimAntes = t.dia + t.dur;
   t.h = nh;
   if (!delta) return;
   t.dur = nd;
+  if (t.partes) { const P = partesDe(nd, t.partes); if (P) t.partes = P; else delete t.partes; }
   p.tasks.forEach((x, i) => { if (i !== ti && x.dia >= fimAntes) x.dia = Math.max(0, x.dia + delta); });
   encadearFases(p);
 }

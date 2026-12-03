@@ -28,6 +28,7 @@ import type { Inventario } from "./inventario/tipos";
 import { assinadas, diasAdenda, faturasAdenda, nomeParcela, parcelasAdenda, primeiraPaga, type Adenda } from "./adendas";
 import { ecDaAdenda, linhasDaEc, porEncomendarDe, totaisDaEc } from "./encomendasAjuste";
 import { nomeDaParcela, parcelaDoArranquePorPagar, parcelasNoFinanceiro, type Parcela } from "./parcelas";
+import { diasSemTrabalho, trabalhaNoDia, type ParteBarra } from "./partesBarra";
 
 /* ------------------------------------------------------------------ a encomenda de cliente */
 export interface LinhaEc {
@@ -297,7 +298,8 @@ export const planoOcupa = (p: Pick<Plano, "estado"> | null | undefined, d?: { fi
 /** A tarefa ainda ocupa o técnico (não está feita nem validada). */
 const tarefaOcupa = (t: Pick<Tarefa, "tec" | "exec">): boolean => !!t.tec && t.exec?.estado !== "validada" && t.exec?.estado !== "feita";
 /** As horas por dia de uma tarefa: as horas a dividir pelos dias (sem horas, o dia inteiro). */
-export const horasPorDia = (t: { h?: number; dur: number }): number => (t.h != null && t.h > 0 && t.dur > 0 ? Math.min(HORAS_DIA, t.h / t.dur) : HORAS_DIA);
+// 3/12: com fases, as horas repartem-se só pelos dias de trabalho (os intervalos entre as fases não ocupam)
+export const horasPorDia = (t: { h?: number; dur: number; partes?: readonly ParteBarra[] }): number => { const n = t.dur - diasSemTrabalho(t.dur, t.partes); return t.h != null && t.h > 0 && n > 0 ? Math.min(HORAS_DIA, t.h / n) : HORAS_DIA; };
 
 /** Um compromisso da agenda real que não vem do plano de um negócio: uma visita do CRM ou uma tarefa de uma obra (rh_agenda_tecnicos). */
 export interface CompromissoAgenda { tec: string; data: string; h: number; nome: string; tarefa: string;
@@ -333,7 +335,7 @@ export function cargaDosTecnicos(S: Pick<Estado, "deals">, exceto?: number): Car
       const h = horasPorDia(t);
       // 9/11: a equipa vem toda (ou nenhum membro): um membro numa obra ocupa a equipa inteira nesses dias
       for (const id of equipaDe(t.tec)?.membros ?? [t.tec])
-        for (let k = t.dia; k < t.dia + t.dur && k < ds.length; k++) juntar(id, isoDia(ds[k]), h, d.nome, t.nome, d as Negocio);
+        for (let k = t.dia; k < t.dia + t.dur && k < ds.length; k++) if (trabalhaNoDia(t, k)) juntar(id, isoDia(ds[k]), h, d.nome, t.nome, d as Negocio);
     }
   }
   for (const c of agendaExtra) if (c.negocio == null || (c.negocio !== exceto && !ids.has(c.negocio))) juntar(c.tec, c.data, c.h, c.nome, c.tarefa);
@@ -414,7 +416,7 @@ export function obraQueOcupa(S: Pick<Estado, "deals">, tec: string, t: Pick<Tare
     for (const x of q.tasks) {
       if (!x.tec || !tarefaOcupa(x)) continue;
       if (!(equipaDe(x.tec)?.membros ?? [x.tec]).some((m) => alvo.has(m))) continue;
-      for (let k = x.dia; k < x.dia + x.dur && k < ds.length; k++) if (meus.has(isoDia(ds[k]))) return d;
+      for (let k = x.dia; k < x.dia + x.dur && k < ds.length; k++) if (trabalhaNoDia(x, k) && meus.has(isoDia(ds[k]))) return d;
     }
   }
   return null;
@@ -477,7 +479,7 @@ export function motivoOcupado(tecId: string, t: Extensao, plano: Plano, ocupados
     // 12/11: com as horas (Ocupacao), a tarefa cabe ao lado de outra obra enquanto o dia não passar das HORAS_DIA
     const carga = ocupados instanceof Ocupacao ? ocupados : null, h = horasPorDia(t);
     for (let k = t.dia; k < t.dia + t.dur; k++) {
-      if (!ds[k]) continue;
+      if (!ds[k] || !trabalhaNoDia(t, k)) continue;
       const iso = isoDia(ds[k]);
       if (carga ? carga.horas(tecId, iso) > 0 && carga.horas(tecId, iso) + h > HORAS_DIA + 0.01 : fora?.has(iso)) return "noutra obra";
     }

@@ -14,6 +14,8 @@ import { cn } from "@/lib/utils";
 import type { Ctx } from "../pecas";
 import { dataCurta } from "../planoObra";
 import { diasDasAreas, horasNasAreas, medidasDasAreas } from "../casa/areasDaTarefa";
+import { diasSemTrabalho, extensaoDasPartes } from "../partesBarra";
+import { FasesDaBarra } from "./FasesDaBarra";
 import { MicrotarefasTarefa } from "../estudioObra/MicrotarefasTarefa";
 import { listaMicro, porRepartir } from "../microtarefas";
 
@@ -158,6 +160,21 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
                     ) : mexe ? (
                       <button type="button" onClick={() => setComNota((S) => new Set(S).add(a.nome))} className="text-sm font-medium text-primary hover:underline">+ O que se faz aqui</button>
                     ) : null}
+                    {/* 3/12 (Rúben: «o mesmo para as divisões»): as fases da divisão, com dias sem trabalho entre elas, na mesma linha do Gantt */}
+                    {pl && (mexe || pl.partes) && (
+                      <FasesDaBarra partes={pl.partes} dur={pl.dias} nome={a.nome} cor={cor} titulo={`Fases em ${a.nome}`} mexe={mexe}
+                        dataDe={(k) => dataDe(pl.de + k)}
+                        guardar={(P) => ctx.run(() => {
+                          const ext = P ? extensaoDasPartes(P) : Math.max(1, pl.dias - diasSemTrabalho(pl.dias, pl.partes));
+                          // a divisão passa do fim da tarefa: a tarefa estica (a última fase dela leva a mudança)
+                          if (pl.de + ext > t.dur) ctx.A.ajustarTarefa(d.id, ti, { dur: pl.de + ext });
+                          ctx.A.areasDaTarefa(d.id, ti, L.map((x) => {
+                            if (x.nome !== a.nome) return x;
+                            const { partes: _p, ...r } = x;
+                            return { ...r, de: pl.de, dias: ext, ...(P ? { partes: P } : {}) };
+                          }));
+                        })} />
+                    )}
                     {/* 2/12 (Rúben: «associar um técnico a tudo, opcionalmente»; «super flexíveis»): quem faz esta divisão e tirá-la para uma tarefa própria */}
                     {mexe && (() => {
                       const quem = [...new Set(minhas.flatMap((m) => m.tecs ?? []))];

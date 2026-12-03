@@ -15,6 +15,8 @@ import { COR_FASE } from "../fasesObra";
 import { diasDasMicro, diasDeTrabalhoDaMicro, duracaoDaMicro, type MudancaMicro } from "../microtarefas";
 import { divisaoDoServico } from "../juntarServicos";
 import { diasDasAreas, type MedidasDaArea } from "../casa/areasDaTarefa";
+import { partesDe } from "../partesBarra";
+import { fasesEmTexto, larguraDaPrimeira, mascaraDasFases, NomesDasFases } from "./FasesNaBarra";
 
 const SUB = 36, ALTO = 22;
 const diasTxt = (n: number) => `${n} ${n === 1 ? "dia" : "dias"}`;
@@ -313,6 +315,8 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
       {A.length ? A.map((a, i) => {
         const k = `a:${i}`, dm = desvio(k, "mover"), dd = desvio(k, "durar");
         const de = Math.max(0, a.de + dm), dias = Math.max(1, a.dias + dd), md = medidas.find((m) => m.nome === a.nome);
+        // 3/12 (Rúben: «o mesmo para as divisões»): as fases da divisão recortam a barra dela
+        const P = partesDe(dias, a.partes);
         const ar0 = t.areas?.[i];
         const m2 = ar0?.m2 ?? md?.chao ?? null;
         const txt = `${a.nome}: ${diasTxt(a.dias)}${a.h > 0 ? `, ${nfmt(a.h)} h` : ""}${m2 != null ? `, ${nfmt(Math.round(m2 * 10) / 10)} m²` : ""}`;
@@ -342,15 +346,16 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
         ), (
           <>
             {mae}
-            <button type="button" aria-label={`${txt}. Dia ${a.de + 1} a ${a.de + a.dias} da tarefa. ${podeDetalhar ? "Setas mexem um dia; Shift e setas mudam os dias; duplo clique repõe." : ""}`}
+            <button type="button" aria-label={`${txt}. Dia ${a.de + 1} a ${a.de + a.dias} da tarefa.${P ? ` Fases: ${fasesEmTexto(P, (x) => `dia ${a.de + x + 1}`)}.` : ""} ${podeDetalhar ? "Setas mexem um dia; Shift e setas mudam os dias; duplo clique repõe." : ""}`}
               title={`${txt}${a.mao ? " (posta à mão; duplo clique repõe)" : ""}`}
               onPointerDown={(e) => pegar(e, k, "mover")} onKeyDown={(e) => teclaArea(e, i)}
               onClick={() => { if (Date.now() - largouEm.current > 350) abrir(ti); }}
               onDoubleClick={() => { if (podeDetalhar && a.mao) reporArea(i); }}
               className={cn("absolute z-[2] flex touch-none items-center gap-1 overflow-hidden whitespace-nowrap rounded-md px-1.5 text-[11px] font-semibold text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground",
                 podeDetalhar ? "cursor-grab active:cursor-grabbing" : "cursor-pointer", ar?.k === k && "ring-2 ring-foreground/60")}
-              style={{ left: (t.dia + de) * COL + 2, width: Math.max(10, dias * COL - 4), top: (SUB - ALTO) / 2, height: ALTO, background: cor, opacity: a.mao ? 1 : 0.82 }}>
-              <Home className="h-3 w-3 shrink-0" aria-hidden="true" /><span className="truncate">{dias * COL > 70 ? a.nome : ""}</span>
+              style={{ left: (t.dia + de) * COL + 2, width: Math.max(10, dias * COL - 4), top: (SUB - ALTO) / 2, height: ALTO, background: cor, opacity: a.mao ? 1 : 0.82, ...mascaraDasFases(P, COL) }}>
+              <Home className="h-3 w-3 shrink-0" aria-hidden="true" /><span className="truncate" style={{ maxWidth: larguraDaPrimeira(P, COL) }}>{(P ? P[0].dias : dias) * COL > 70 ? (P?.[0].nome || a.nome) : ""}</span>
+              <NomesDasFases partes={P} col={COL} />
               {podeDetalhar && <span aria-hidden="true" onPointerDown={(e) => pegar(e, k, "durar")} className="absolute inset-y-0 right-0 w-2.5 cursor-ew-resize hover:bg-white/30" />}
             </button>
             {(dm !== 0 || dd !== 0) && <span aria-hidden="true" className="pointer-events-none absolute z-[3] whitespace-nowrap rounded bg-foreground px-1.5 py-0.5 text-[11px] font-medium text-background" style={{ left: (t.dia + de + dias) * COL + 4, top: (SUB - 20) / 2 }}>{diasTxt(dias)}{de + dias > D ? (podeEsticarMae ? " · a tarefa estica" : " · até ao fim da tarefa") : ""}</span>}

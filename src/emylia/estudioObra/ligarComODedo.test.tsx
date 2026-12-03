@@ -19,9 +19,10 @@ function abrir() {
 const pt = (x: number, y: number) => ({ pointerId: 7, pointerType: "touch", clientX: x, clientY: y, isPrimary: true });
 
 describe("ligar com o dedo", () => {
-  it("pressão longa na barra da que vem antes, arrastar até à que só começa depois: abre o «E se…?» da ligação", () => {
+  it("pressão longa na barra da que vem antes, arrastar até à que só começa depois: liga, sem mexer nas datas", () => {
     vi.useFakeTimers();
     const { p, mont, rev } = abrir();
+    const datas = p.tasks.map((t) => [t.dia, t.dur]);
     const barra = screen.getAllByRole("button", { name: /^Revestimento de parede:/ })[0];
     const linhaAlvo = document.querySelector(`[data-linha="${mont}"]`) as HTMLElement;
     expect(linhaAlvo).toBeTruthy();
@@ -33,10 +34,10 @@ describe("ligar com o dedo", () => {
       fireEvent.pointerMove(barra, pt(160, 180));
       fireEvent.pointerUp(barra, pt(160, 180));
     } finally { document.elementFromPoint = dfp; }
-    const previa = screen.getByRole("region", { name: "Antes de aplicar" });
-    expect(within(previa).getByText(/Ligar: Montagem de móveis só começa quando Revestimento de parede acabar/)).toBeTruthy();
-    expect(p.tasks[mont].deps).toBeUndefined(); // ainda nada aplicado
-    void rev;
+    // 3/12 (Rúben: «as dependências não devem alterar o plano, eu tenho de ser flexível»): liga logo, sem «E se…?» e sem mexer nas datas
+    expect(screen.queryByRole("region", { name: "Antes de aplicar" })).toBeNull();
+    expect(p.tasks[mont].deps).toEqual([rev]);
+    expect(p.tasks.map((t) => [t.dia, t.dur])).toEqual(datas);
   });
   it("mexer o dedo antes do meio segundo é o arrastar de sempre (não liga)", () => {
     vi.useFakeTimers();

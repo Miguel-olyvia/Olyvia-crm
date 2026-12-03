@@ -5,9 +5,10 @@
 import type { DadosLead } from "./real/dadosDaLead";
 import type { FaturaReg } from "./v2/financeiro";
 import { erroZonasLinha, limparZonas, porZona, type GrupoZona, type ZonaLinha } from "./zonasOrcamento";
-import { anteciparInicio, diferencas, fimDe, guardarBase, inicioMinimo, mudarDuracao, mudarHoras, mudarInicio, reporBase, type BaseTarefa } from "./ajustesPlano";
+import { anteciparInicio, diferencas, fimDe, guardarBase, inicioMinimo, mudarDuracao, mudarExtensao, mudarHoras, mudarInicio, reporBase, type BaseTarefa } from "./ajustesPlano";
+import { diasSemTrabalho, extensaoDasPartes, partesDe, type ParteBarra } from "./partesBarra";
 import { NOME_SEGURANCA, faltaParaFeita, fotoExemplo, type EntradaDiario, type ExecTarefa } from "./obraOps";
-import { comLigacao, comRestricao, conflitosNovos, ocupacaoDaObra, estadoVivo as estadoVivoTarefa, nomeCurtoTarefa, porqueNaoLigar, replanear, simularAtraso } from "./estudioObra/planoVivo";
+import { comLigacao, comRestricao, conflitosNovos, ocupacaoDaObra, estadoVivo as estadoVivoTarefa, nomeCurtoTarefa, porqueNaoLigar, replanear, replanearLigacao, simularAtraso } from "./estudioObra/planoVivo";
 import { porNaTarefa, type RetratoPlano } from "./estudioObra/passosObra";
 import { lerQuemAssina } from "./estudioObra/quemAssina";
 import { fotoPlano, guardarAlteracao, mudancasEntre, type Alteracao as AlteracaoPlano, type FotoPlano } from "./historicoPlano";
@@ -369,8 +370,12 @@ export const versaoAtual = (o: Orcamento) => (o.versoes?.length ?? 0) + 1;
 export interface AreaTarefa { nome: string; h?: number; m2?: number; nota?: string;
   /** 2/12: a chave da área nesta tarefa (os ids das microtarefas dela: microtarefas.ts, ID_AREA); fica enquanto a área estiver */ k?: number;
   /** 2/12 (Rúben: «abres o drop down e tens as divisões, cada uma com a sua duração e ajustável no Gantt»): o dia em que começa dentro da
-   *  tarefa (0 = o primeiro) e quantos dias leva, quando o gestor a arrastou; sem eles, seguem-se pelas horas (diasDasAreas) */ de?: number; dias?: number }
+   *  tarefa (0 = o primeiro) e quantos dias leva, quando o gestor a arrastou; sem eles, seguem-se pelas horas (diasDasAreas) */ de?: number; dias?: number
+  /** 3/12 (Rúben: «o mesmo para as divisões»): as fases da divisão, com dias sem trabalho entre elas (partesBarra.ts); `de` conta a partir
+   *  do início da divisão */ partes?: ParteBarra[] }
 export interface Tarefa { nome: string; svcs: SvcId[]; dia: number; dur: number; sk: string; h: number; tec: string | null; /** a fase da obra (planos do orçamento) */ fase?: number;
+  /** 3/12 (Rúben: «a demolição vai até dia 4, mas a remoção começa a 14 e vai a 16, e é a mesma linha»): as fases da tarefa, com dias
+   *  sem trabalho entre elas (partesBarra.ts). `dur` vai de ponta a ponta; os intervalos não ocupam a equipa. */ partes?: ParteBarra[];
   /** 30/11 (Ricardo: «não consigo mudar o nome das tarefas»; Rúben: «ter o serviço base e depois mudar o nome por obra»): o nome desta
    *  tarefa só nesta obra. `nome` continua o do serviço do Catálogo (as contas, as microtarefas e os materiais lêem-se por ele). */ nomeObra?: string;
   /** 22/10: o ofício pelo id do perfil do Catálogo (o técnico escolhe-se pelo perfil; sem técnicos do perfil, tec fica null: por atribuir) */ perfilId?: string;
@@ -4572,7 +4577,9 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       const quem = PAPEIS[S.role].nome === "Filipe" ? "Filipe Rocha" : PAPEIS[S.role].nome;
       const a = nomeCurtoTarefa(t.nome), b = nomeCurtoTarefa(p.tasks[de].nome);
       const texto = ligar ? `Ligação: ${a} só começa quando ${b} acabar` : `Ligação tirada: ${a} deixa de esperar por ${b}`;
-      const r = replanear(p, ocupacaoDosTecnicos(S, d.id), { adiantar: false });
+      // 3/12 (Rúben: «as dependências não devem alterar o plano, eu tenho de ser flexível»): pôr ou tirar uma ligação não mexe em datas
+      // (replanearLigacao não traz mudanças); a ligação só manda nos replaneamentos pedidos
+      const r = replanearLigacao(p, para, de, ligar, ocupacaoDosTecnicos(S, d.id));
       const fimAntes = rotuloDia(p, r.fimAntes - 1);
       if (r.mudancas.length) {
         guardarBase(p);
@@ -4868,6 +4875,32 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
     /** 30/11 (Ricardo: «não consigo mudar o nome das tarefas»): o nome da tarefa só nesta obra; vazio (ou igual ao do serviço) volta ao
      *  nome do serviço do Catálogo. O serviço e o orçamento não mudam. */
     /** 2/12 (Rúben, 1050): as divisões da casa de uma tarefa (a lista inteira, já mudada), com as horas e a medida de cada uma. */
+    /** 3/12 (Rúben: «deve ser possível criar fases para a tarefa: a demolição vai até dia 4, mas a remoção começa a 14 e vai a 16, e é a
+     *  mesma linha»): as fases da tarefa, com dias sem trabalho entre elas. A tarefa vai de ponta a ponta; as horas não mudam (os
+     *  intervalos não são trabalho) e o que vinha depois anda o mesmo. `null` tira as fases: a tarefa fica só com os dias de trabalho. */
+    partesDaTarefa(id: number, ti: number, partes: ParteBarra[] | null): boolean {
+      if (!exigePerm("obra.planear")) return false;
+      const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
+      if (!p || !t || p.estado === "concluída") return false;
+      // numa tarefa começada (e por validar), as fases mudam-se como a duração (ajustarTarefa): não acaba antes de hoje
+      const travada = p.estado === "em curso" ? porqueNaoMexe(p, ti) : null;
+      if (travada && !podeAjustar(p, ti).dur) { avisar({ msg: "Esta tarefa já não se mexe", sub: travada, kind: "bad" }); return false; }
+      const P = partesDe(null, partes);
+      if (JSON.stringify(P) === JSON.stringify(t.partes ?? null)) return false;
+      const dur = P ? extensaoDasPartes(P) : Math.max(1, t.dur - diasSemTrabalho(t.dur, t.partes));
+      if (travada && dur < duracaoMinima(p, ti)) { avisar({ msg: "Não pode acabar antes de hoje", sub: `Já leva ${duracaoMinima(p, ti)} dias`, kind: "bad" }); return false; }
+      const h0 = t.h, sitio = p.tasks.map((x) => ({ dia: x.dia, dur: x.dur }));
+      if (P) t.partes = P; else delete t.partes;
+      mudarExtensao(p, ti, dur);
+      t.h = h0;
+      protegerComecadas(p, sitio, ti);
+      const nome = t.nomeObra ?? t.nome, fim = Math.max(...p.tasks.map((x) => x.dia + x.dur)) - 1;
+      const txt = P ? P.map((x) => `${x.nome || "fase"} ${rotuloDia(p, t.dia + x.de)} a ${rotuloDia(p, t.dia + x.de + x.dias - 1)}`).join(", ") : "sem fases";
+      log(d, `Plano: ${nome} · ${txt} · a obra acaba a ${rotuloDia(p, fim)}`);
+      avisarTecnico(p, ti, `${nome} mudou: ${txt}`, agora());
+      if (!A.planoMudou(d)) avisar({ msg: P ? "Fases da tarefa guardadas" : "A tarefa ficou sem fases", sub: `${nome} · a obra acaba a ${rotuloDia(p, fim)}`, kind: "ok" });
+      return true;
+    },
     areasDaTarefa(id: number, ti: number, areas: AreaTarefa[], opc?: { /** 2/12: a ordem mudou (arrastar): as áreas e as microtarefas delas voltam a seguir-se pela ordem nova */ ordem?: boolean }): boolean {
       if (!exigePerm("obra.planear")) return false;
       const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
@@ -4882,8 +4915,11 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
         const h = num(a.h, 999), m2 = num(a.m2, 9999), nota = String(a.nota ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
         const de = num(a.de, 365), dias = num(a.dias, 365);
         const k = (t.areas ?? []).find((x) => x.nome.toLowerCase() === nome.toLowerCase())?.k ?? (typeof a.k === "number" ? a.k : undefined);
+        // 3/12: as fases da divisão (com dias sem trabalho entre elas) ficam com os dias da divisão
+        const partes = partesDe(dias != null && dias >= 1 ? Math.round(dias) : null, a.partes);
         L.push({ nome, ...(k != null ? { k } : {}), ...(h != null ? { h } : {}), ...(m2 != null ? { m2 } : {}), ...(nota ? { nota } : {}),
-          ...(de != null && !opc?.ordem ? { de: Math.round(de) } : {}), ...(dias != null && dias >= 1 ? { dias: Math.round(dias) } : {}) });
+          ...(de != null && !opc?.ordem ? { de: Math.round(de) } : {}), ...(dias != null && dias >= 1 ? { dias: Math.round(dias) } : {}),
+          ...(partes ? { partes, ...(dias == null ? { dias: extensaoDasPartes(partes) } : {}) } : {}) });
       }
       // as chaves das áreas novas (a primeira de sempre fica com 0: guarda os ids das microtarefas e as marcas do técnico)
       const usadas = new Set(L.map((a) => a.k).filter((x): x is number => x != null));
@@ -4971,6 +5007,8 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
         const a = m.k === "espera" ? { h: t.h, dur: Math.max(min, Math.max(1, t.dur - esp(L0)) + esp(t.micro)) }
           : semHoras ? { h: t.h, dur: Math.max(min, Math.max(1, Math.ceil(t.h / (8 * gente) - 1e-9)) + esp(t.micro)) }
             : tarefaPelasMicro(t, t.micro, ritmo, min);
+        // 3/12: com fases, os dias sem trabalho entre elas juntam-se aos dias de trabalho (a espera já parte da duração toda)
+        if (a && m.k !== "espera" && t.partes) a.dur += diasSemTrabalho(t.dur, t.partes);
         if (a && (Math.abs(a.h - t.h) > 0.001 || a.dur !== t.dur)) {
           const antes = { h: t.h, dur: t.dur }, sitio = p.tasks.map((x) => ({ dia: x.dia, dur: x.dur }));
           guardarBase(p);

@@ -32,7 +32,7 @@ describe("avisar os técnicos afetados", () => {
     segurarAvisos(p, av0, m0);
     expect(p.avisos ?? []).toEqual(av0);
   });
-  it("no Estúdio: ligar não avisa ninguém; o cartão lista a mudança, «Avisar» põe-na no Hoje, e anular tira-a da lista", () => {
+  it("no Estúdio: mudar uma tarefa não avisa ninguém; o cartão lista a mudança, «Avisar» põe-na no Hoje, e anular tira-a da lista", () => {
     const x = obraDeExemplo(), p = x.d.obra.plano!, A = acoes(x.S, () => {}, (fn) => fn());
     const mont = p.tasks.findIndex((t) => t.nome === "Montagem de móveis"), rev = p.tasks.findIndex((t) => t.nome === "Revestimento de parede");
     p.tasks[mont].dia = p.tasks[rev].dia + 1;
@@ -41,13 +41,8 @@ describe("avisar os técnicos afetados", () => {
     render(<EstudioObra ctx={ctx} d={x.d} fechar={() => {}} />);
     expect(screen.queryByRole("region", { name: "Avisar os técnicos afetados" })).toBeNull();
     fireEvent.click(screen.getAllByRole("button", { name: /^Montagem de móveis:/ })[0]);
-    const sec = screen.getByRole("region", { name: "As ligações da tarefa" });
-    fireEvent.click(within(sec).getByRole("button", { name: /Depende de…/ }));
-    fireEvent.click(within(within(sec).getByRole("group", { name: "Depende de" })).getByTitle(p.tasks[rev].nome));
-    const previa = screen.getByRole("region", { name: "Antes de aplicar" });
-    const aviso = within(previa).queryByRole("checkbox", { name: /Avisar o cliente/ }) as HTMLInputElement | null;
-    if (aviso?.checked) fireEvent.click(aviso);
-    fireEvent.click(within(previa).getByRole("button", { name: /Ligar e aplicar/ }));
+    // 3/12: ligar já não mexe nas datas; a mudança vem de pôr a tarefa a começar um dia depois
+    fireEvent.click(screen.getByRole("button", { name: "Começa: mais" }));
     expect((p.avisos ?? []).length).toBe(n0); // ninguém avisado ainda
     let card = screen.getByRole("region", { name: "Avisar os técnicos afetados" });
     expect(within(card).getByText(/^Montagem de móveis: passa a /)).toBeTruthy();
@@ -79,13 +74,8 @@ describe("o Agente da Equipa avisa sozinho", () => {
       const tec = p.tasks[mont].tec!;
       render(<EstudioObra ctx={ctx} d={x.d} fechar={() => {}} />);
       fireEvent.click(screen.getAllByRole("button", { name: /^Montagem de móveis:/ })[0]);
-      const sec = screen.getByRole("region", { name: "As ligações da tarefa" });
-      fireEvent.click(within(sec).getByRole("button", { name: /Depende de…/ }));
-      fireEvent.click(within(within(sec).getByRole("group", { name: "Depende de" })).getByTitle(p.tasks[rev].nome));
-      const previa = screen.getByRole("region", { name: "Antes de aplicar" });
-      const aviso = within(previa).queryByRole("checkbox", { name: /Avisar o cliente/ }) as HTMLInputElement | null;
-      if (aviso?.checked) fireEvent.click(aviso);
-      fireEvent.click(within(previa).getByRole("button", { name: /Ligar e aplicar/ }));
+      // 3/12: ligar já não mexe nas datas; a mudança vem de pôr a tarefa a começar um dia depois
+      fireEvent.click(screen.getByRole("button", { name: "Começa: mais" }));
       const card = screen.getByRole("region", { name: "Avisar os técnicos afetados" });
       expect(within(card).getByText(/O Agente da Equipa avisa sozinho às/)).toBeTruthy();
       await act(async () => { vi.advanceTimersByTime(121000); });

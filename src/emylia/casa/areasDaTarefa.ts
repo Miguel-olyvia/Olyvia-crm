@@ -7,6 +7,7 @@ import type { AreaTarefa, Negocio, Plano, Tarefa } from "../motor";
 import { areaChaoM2, areaParedesM2, lerPlanta, type Planta } from "../planta";
 import { divisaoNoNome, divisoesDoNegocio, eDaDivisao, fDaDivisao } from "../divisoesNegocio";
 import { diasDasMicro, diasDeTrabalhoDaMicro } from "../microtarefas";
+import { partesDe, type ParteBarra } from "../partesBarra";
 
 export interface MedidasDaArea { nome: string; chao: number | null; paredes: number | null }
 
@@ -43,7 +44,7 @@ export function horasNasAreas(t: Pick<Tarefa, "h" | "areas">, medidas: readonly 
 
 /** 2/12: onde fica cada área dentro da tarefa (no Gantt): o dia em que começa (0 = o primeiro da tarefa) e quantos dias leva. As que o
  *  gestor arrastou ficam onde as pôs (dentro da tarefa); as outras seguem-se pela ordem e pelas horas de cada uma. */
-export function diasDasAreas(t: Pick<Tarefa, "h" | "dur" | "areas" | "micro">, medidas: readonly MedidasDaArea[]): { nome: string; de: number; dias: number; h: number; auto: boolean; mao: boolean; micro: number }[] {
+export function diasDasAreas(t: Pick<Tarefa, "h" | "dur" | "areas" | "micro">, medidas: readonly MedidasDaArea[]): { nome: string; de: number; dias: number; h: number; auto: boolean; mao: boolean; micro: number; partes: ParteBarra[] | null }[] {
   const D = Math.max(1, Math.round(t.dur || 1)), L = t.areas ?? [], H = horasNasAreas(t, medidas);
   // 2/12: com as microtarefas repartidas pelas áreas, cada área vai do dia da primeira ao da última dela
   const M = t.micro ?? [], dm = M.some((m) => m.area) ? diasDasMicro(t, M) : null;
@@ -62,7 +63,8 @@ export function diasDasAreas(t: Pick<Tarefa, "h" | "dur" | "areas" | "micro">, m
     const de = Math.max(0, Math.min(D - 1, a.de ?? mde ?? de0));
     // com os dias da divisão postos (à mão, ou ao juntar serviços), estica se as microtarefas dela (com as esperas) passam do fim
     const dias = Math.max(1, Math.min(D - de, Math.max(a.dias ?? (mfim != null ? mfim - de : fim0 - de0), a.dias != null && mfim != null && mde != null && mde >= de ? mfim - de : 0)));
-    return { nome: a.nome, de, dias, h, auto: H[i]?.auto ?? true, mao: a.de != null || a.dias != null, micro: minhas.length };
+    // 3/12: as fases da divisão (com dias sem trabalho entre elas) ajustam-se aos dias que a divisão tem
+    return { nome: a.nome, de, dias, h, auto: H[i]?.auto ?? true, mao: a.de != null || a.dias != null, micro: minhas.length, partes: partesDe(dias, a.partes) };
   });
 }
 

@@ -69,11 +69,7 @@ describe("os passos do Estúdio da obra", () => {
     const sec = screen.getByRole("region", { name: "As ligações da tarefa" });
     fireEvent.click(within(sec).getByRole("button", { name: /Depende de…/ }));
     fireEvent.click(within(within(sec).getByRole("group", { name: "Depende de" })).getByTitle(x.p.tasks[x.rev].nome));
-    const previa = screen.getByRole("region", { name: "Antes de aplicar" });
-    // sem avisar o cliente (o aviso sai da obra e já não se anularia)
-    const aviso = within(previa).queryByRole("checkbox", { name: /Avisar o cliente/ }) as HTMLInputElement | null;
-    if (aviso?.checked) fireEvent.click(aviso);
-    fireEvent.click(within(previa).getByRole("button", { name: /Ligar e aplicar/ }));
+    // 3/12: ligar é direto (sem «E se…?») e não mexe nas datas
     expect(x.p.tasks[x.mont].deps).toEqual([x.rev]);
     const anular = within(grupo).getByRole("button", { name: /^Anular: Ligação: / });
     fireEvent.click(anular);

@@ -39,6 +39,8 @@ import { EscolherQuem } from "./EscolherQuem";
 import { AjudantesDaTarefa } from "./AjudantesDaTarefa";
 import { LicoesDaTarefa } from "../estudioObra/LicoesDaTarefa";
 import { AreasDaTarefa } from "./AreasDaTarefa";
+import { FasesDaBarra } from "./FasesDaBarra";
+import { trabalhaNoDia } from "../partesBarra";
 import { eDemolicao, preparacaoForaDoSitio, temPreparacao } from "../preparacaoDemolicao";
 import { ImpactoNoOrcamento, linhasDoImpacto, textoEur, type LinhaImpacto } from "./ImpactoNoOrcamento";
 import { materiaisDaTarefa, podeTirar } from "../tarefasValidador";
@@ -854,7 +856,9 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
     ...(podeAgir && editavel && !acabada && podeTirar(p, ti) ? [{ k: "tirar", t: "Tirar do plano", sub: "O técnico é avisado", icone: <Trash2 className="h-4 w-4" />, fn: () => setTirar(true), perigo: true }] : []),
   ];
   // a semana à volta da tarefa: tocar num dia muda o início
-  const de = Math.max(0, t.dia - 2), ate = Math.min(dias.length, t.dia + t.dur + 3);
+  // 3/12: dias que cheguem para arrastar (pelo menos 10 à volta da tarefa)
+  const de = Math.max(0, t.dia - 2), ate = Math.min(dias.length, Math.max(t.dia + t.dur + 3, de + 10));
+  const [arr, setArr] = useState<{ a: number; b: number; mexeu: boolean } | null>(null);
   return (
     <div>
       <motion.div aria-hidden="true" className="h-1.5" style={{ background: cor }} initial={reduzir ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.35 }} />
@@ -901,22 +905,68 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
               menos={(editavel && t.dur > 1) || (durViva && t.dur > durViva.min) ? () => mudar(ti, () => A.ajustarTarefa(d.id, ti, { dur: t.dur - 1 })) : undefined}
               mais={editavel || durViva ? () => mudar(ti, () => A.ajustarTarefa(d.id, ti, { dur: t.dur + 1 })) : undefined} />
           </div>
+          {/* 3/12 (Rúben: «a demolição vai até dia 4, mas a remoção começa a 14 e vai a 16, e é a mesma linha»): as fases da tarefa */}
+          <FasesDaBarra partes={t.partes} dur={t.dur} nome={t.nomeObra ?? t.nome} cor={cor} titulo="Fases da tarefa" mexe={editavel || !!durViva}
+            deMin={!editavel && durViva ? Math.max(0, p.dia - t.dia) : 0}
+            dataDe={(k) => (dias[t.dia + k] ? dataCurta(dias[t.dia + k]) : `dia ${t.dia + k + 1}`)}
+            guardar={(P) => mudar(ti, () => { A.partesDaTarefa(d.id, ti, P); })} />
           {durViva && !editavel && <p className="text-xs text-muted-foreground">Já começou: o início fica, a duração muda. {durViva.min > 1 ? `Já leva ${diasTxt(durViva.min)}, não acaba antes de hoje. ` : ""}As tarefas seguintes e o fim da obra acertam-se sozinhos.</p>}
-          <div className="flex gap-1" role="group" aria-label="Os dias à volta">
+          {/* 3/12 (Rúben: «selecionar tempo drag and drop»): arrastar por cima dos dias escolhe o início e a duração de uma vez (numa tarefa
+              já começada, só o fim); um toque num dia fora da tarefa põe-na a começar aí, como antes */}
+          <div className="flex touch-none select-none gap-1" role="group" aria-label="Os dias à volta. Arraste por cima dos dias para escolher quando começa e acaba."
+            onPointerDown={(e) => {
+              const k = Number((e.target as HTMLElement).closest<HTMLElement>("[data-k]")?.dataset.k);
+              if (!Number.isFinite(k) || !(editavel || durViva) || e.button !== 0) return;
+              e.currentTarget.setPointerCapture?.(e.pointerId);
+              setArr({ a: k, b: k, mexeu: false });
+            }}
+            onPointerMove={(e) => {
+              if (!arr) return;
+              const k = Number(document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-k]")?.dataset.k);
+              if (Number.isFinite(k) && k !== arr.b) setArr({ ...arr, b: k, mexeu: true });
+            }}
+            onPointerUp={() => {
+              const x = arr;
+              setArr(null);
+              if (!x) return;
+              const lo = Math.min(x.a, x.b), hi = Math.max(x.a, x.b);
+              if (!editavel && durViva) {
+                // já começou: o início fica, o dia largado passa a ser o último
+                const dur = Math.max(durViva.min, hi - t.dia + 1);
+                if (dur !== t.dur) mudar(ti, () => A.ajustarTarefa(d.id, ti, { dur }));
+                return;
+              }
+              if (!x.mexeu) { if ((lo < t.dia || lo >= t.dia + t.dur) && lo >= minDia) mudar(ti, () => A.ajustarTarefa(d.id, ti, { dia: lo })); return; }
+              const dia = Math.max(minDia, lo), dur = Math.max(1, hi - dia + 1);
+              if (dia !== t.dia || dur !== t.dur) mudar(ti, () => A.ajustarTarefa(d.id, ti, { dia, dur }));
+            }}
+            onPointerCancel={() => setArr(null)}>
             {Array.from({ length: ate - de }, (_, j) => {
-              const k = de + j, dentro = k >= t.dia && k < t.dia + t.dur, fora = !!t.tec && foraDaObra(t.tec, k);
+              const k = de + j, fora = !!t.tec && foraDaObra(t.tec, k);
+              const lo = arr ? Math.min(arr.a, arr.b) : 0, hi = arr ? Math.max(arr.a, arr.b) : 0;
+              const naSel = !!arr && (!editavel && durViva ? k >= t.dia && k <= Math.max(hi, t.dia + durViva.min - 1) : k >= Math.max(lo, minDia) && k <= hi);
+              const dentro = arr ? naSel : k >= t.dia && k < t.dia + t.dur, parada = !arr && dentro && !trabalhaNoDia(t, k);
+              const muitos = ate - de > 14;
               return (
-                <button key={k} type="button" disabled={!editavel || dentro || k < minDia} onClick={() => mudar(ti, () => A.ajustarTarefa(d.id, ti, { dia: k }))}
-                  aria-label={`Começar a ${dataCurta(dias[k])}${fora ? ` (${primeiro(nomeTec(t.tec))} não está livre)` : ""}`}
-                  className={cn("flex min-h-12 flex-1 flex-col items-center justify-center rounded-xl text-xs tabular-nums transition-all",
-                    dentro ? "font-semibold text-white shadow-sm" : "bg-muted/60 text-muted-foreground hover:-translate-y-0.5 hover:bg-muted disabled:hover:translate-y-0",
+                <button key={k} type="button" data-k={k} disabled={!(editavel || durViva) || (k < minDia && !dentro)}
+                  onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && editavel && !dentro && k >= minDia) { e.preventDefault(); mudar(ti, () => A.ajustarTarefa(d.id, ti, { dia: k })); } }}
+                  aria-label={`${dataCurta(dias[k])}${dentro ? " (na tarefa)" : editavel ? ": começar aqui" : ""}${fora ? ` (${primeiro(nomeTec(t.tec))} não está livre)` : ""}`}
+                  className={cn("flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center rounded-xl text-xs tabular-nums transition-colors",
+                    dentro ? "font-semibold text-white shadow-sm" : "bg-muted/60 text-muted-foreground hover:bg-muted",
+                    (editavel || durViva) && "cursor-ew-resize", arr && naSel && "ring-2 ring-foreground/40",
                     fora && !dentro && "bg-[repeating-linear-gradient(135deg,transparent_0_4px,hsl(var(--destructive)/0.18)_4px_7px)]")}
-                  style={dentro ? { background: cor } : undefined}>
-                  <span>{SEM[dias[k].getDay()]}</span><span className="text-sm">{dias[k].getDate()}</span>
+                  style={parada ? { background: `color-mix(in srgb, ${cor} 22%, transparent)`, color: cor } : dentro ? { background: cor } : undefined}
+                  title={parada ? "Sem trabalho (entre as fases)" : "Arraste por cima dos dias para escolher quando começa e acaba"}>
+                  {!muitos && <span>{SEM[dias[k].getDay()]}</span>}<span className="text-sm">{dias[k].getDate()}</span>
                 </button>
               );
             })}
           </div>
+          {arr?.mexeu && <p className="text-xs font-medium tabular-nums text-foreground" role="status">{(() => {
+            const lo = Math.min(arr.a, arr.b), hi = Math.max(arr.a, arr.b);
+            if (!editavel && durViva) { const f = Math.max(hi, t.dia + durViva.min - 1); return `Acaba a ${dataCurta(dias[f])} · ${diasTxt(f - t.dia + 1)}`; }
+            const a = Math.max(minDia, lo); return `${dataCurta(dias[a])} a ${dataCurta(dias[hi])} · ${diasTxt(hi - a + 1)}`;
+          })()}</p>}
         </section>
 
         {acoes.length > 0 && (

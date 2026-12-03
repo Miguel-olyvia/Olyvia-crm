@@ -14,6 +14,7 @@ import { fimDe } from "../ajustesPlano";
 import { motivoOcupado } from "../preparacaoObra";
 import { deIso, diasDaObra, isoDia } from "../planoObra";
 import { equipaDe } from "../equipa/equipasObra";
+import { trabalhaNoDia } from "../partesBarra";
 
 export type EstadoVivo = "validada" | "feita" | "corrigir" | "parada" | "pausada" | "atrasada" | "em curso" | "hoje" | "por começar";
 export const ROTULO_VIVO: Record<EstadoVivo, string> = {
@@ -166,7 +167,7 @@ function ocupacaoDeCalc(p: Plano): Map<string, Set<string>> {
     if (!t.tec || estadoDe(t) === "validada") continue;
     for (const id of equipaDe(t.tec)?.membros ?? [t.tec]) {
       const s = out.get(id) ?? new Set<string>();
-      for (let k = t.dia; k < t.dia + t.dur && k < ds.length; k++) s.add(isoDia(ds[k]));
+      for (let k = t.dia; k < t.dia + t.dur && k < ds.length; k++) if (trabalhaNoDia(t, k)) s.add(isoDia(ds[k]));
       out.set(id, s);
     }
   }
@@ -278,7 +279,7 @@ export function diasSemNinguem(p: Plano, min = 2): { ini: number; fim: number; s
   if (!porFazer.length) return [];
   const fim = Math.max(...porFazer.map(({ t }) => t.dia + t.dur));
   const ocupado = new Array(Math.max(0, fim)).fill(false);
-  for (const { t } of porFazer) for (let k = Math.max(0, t.dia); k < t.dia + t.dur && k < fim; k++) ocupado[k] = true;
+  for (const { t } of porFazer) for (let k = Math.max(0, t.dia); k < t.dia + t.dur && k < fim; k++) if (trabalhaNoDia(t, k)) ocupado[k] = true;
   const out: { ini: number; fim: number; seguinte: number | null }[] = [];
   let k = hoje;
   while (k < fim) {
@@ -370,6 +371,15 @@ export function comLigacao(p: Plano, para: number, de: number, ligar: boolean): 
   if (!t.semDeps.length) delete t.semDeps;
   return c;
 }
+/** 3/12 (Rúben: «remover uma dependência está a mover o plano todo e não pode»; «as dependências não devem alterar o plano, eu tenho de
+ *  ser flexível»): o plano com a ligação posta ou tirada, sem mexer em data nenhuma. A ligação fica a dizer a ordem; só um replaneamento
+ *  pedido (Replanear, um atraso) a faz cumprir. */
+export function replanearLigacao(p: Plano, para: number, de: number, ligar: boolean, _ocup?: Map<string, Set<string>>): Replano {
+  const fim = fimDe(p.tasks);
+  return { plano: comLigacao(p, para, de, ligar), mudancas: [], fimAntes: fim, fimDepois: fim };
+}
+
+
 
 /** 23/11 (revisão: «Olyvia, o Elvis só pode na quinta»): uma cópia do plano em que o técnico só pode vir nos dias da semana dados
  *  (1 = segunda … 5 = sexta); `null` (ou vazio) tira a restrição. O replaneamento conta com ela (motivoOcupado). */

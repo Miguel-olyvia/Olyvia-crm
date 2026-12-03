@@ -16,6 +16,7 @@ import { cobre } from "../frota/regras";
 import type { Atribuicao, Frota } from "../frota/tipos";
 import { rotuloOficios, type FichaTecnico } from "./tecnicos";
 import { lerVisitasCrm } from "./visitasCrm";
+import { diasSemTrabalho, trabalhaNoDia } from "../partesBarra";
 
 /** As horas de um dia de trabalho. */
 export const HORAS_DIA = 8;
@@ -110,10 +111,10 @@ export function tarefasDaAgenda(deals: readonly Negocio[], hoje = new Date()): T
     const local = d.f.localidade || d.local.split(",").pop()!.trim();
     p.tasks.forEach((t, ti) => {
       if (!t.tec) return;
-      const h = r1(t.h / Math.max(1, t.dur) / equipa);
+      const h = r1(t.h / Math.max(1, t.dur - diasSemTrabalho(t.dur, t.partes)) / equipa);
       for (let k = t.dia; k < t.dia + t.dur; k++) {
         const data = datas[k];
-        if (!data) continue;
+        if (!data || !trabalhaNoDia(t, k)) continue;
         L.push({ tec: t.tec, data, item: {
           tipo: "tarefa", titulo: `#${d.id} · ${t.nome}`, sub: `${d.nome}, ${local}${t.fase ? ` · fase ${t.fase}` : ""} · ${String(h).replace(".", ",")} h`,
           horas: h, obra: d.id, ti, fase: t.fase, previsto: p.estado === "por aprovar" || undefined, feito: t.exec?.estado === "validada" || undefined,

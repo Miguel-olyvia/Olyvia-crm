@@ -62,7 +62,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { definirIrMateriais, materiaisDasTarefasNovas } from "./materiaisTarefasNovas";
 import { DispersaoDaEquipa, Aba, ClienteDaObra, EquipaDaObra, Execucao, ExecucaoTarefa, FechoDaObra, MateriaisDaObra } from "./PaineisObra";
 import { AgendaEquipa, ComandoHoje, DiarioObra, FechoVivo, PontoDaSemana, PrevisaoViva, Pulso, precisaDeTi, obraViva, type Ir } from "./ComandoObra";
-import { ROTULO_VIVO, fimFeito, comLigacao, comRestricao, naoCabem, conflitosNovos, ligacoesDoPlano, nomeCurtoTarefa, nomeNoPlano, porqueNaoLigar, rotuloVivo, dataDoDia, derrapagem, diasDeAtraso, estadoVivo, feitoDe, replanear, replanoDe, simularAtraso, type ConflitoFora, type EstadoVivo, type Replano } from "./planoVivo";
+import { ROTULO_VIVO, fimFeito, replanearLigacao, comRestricao, naoCabem, conflitosNovos, ligacoesDoPlano, nomeCurtoTarefa, nomeNoPlano, porqueNaoLigar, rotuloVivo, dataDoDia, derrapagem, diasDeAtraso, estadoVivo, feitoDe, replanear, replanoDe, simularAtraso, type ConflitoFora, type EstadoVivo, type Replano } from "./planoVivo";
 import { alertasDaObra, type AcaoAlerta, type Alerta } from "./alertasObra";
 import { custoDosNossos, pedePorque, type AjusteObra } from "./quemPaga";
 import { contasDaObra } from "./contasDaObra";
@@ -86,6 +86,8 @@ import { LigacoesDaTarefa } from "./LigacoesTarefa";
 import { HistoricoObraPortal, ProgressoObraPortal } from "../ObraNoPortal";
 import { documentosEnviados, porResponder } from "./enviadosAoCliente";
 import { nomeDaParcela, parcelaDoArranquePorPagar } from "../parcelas";
+import { partesDe } from "../partesBarra";
+import { fasesEmTexto, larguraDaPrimeira, mascaraDasFases, NomesDasFases } from "./FasesNaBarra";
 
 const SEM = ["D", "S", "T", "Q", "Q", "S", "S"];
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -373,7 +375,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
   // obra e os dados da página não mudam (contasDaObra.ts); antes refaziam-se a cada clique, painel ou separador
   const contas = contasDaObra(ctx, d, S, inv);
   const ocup = contas.ocup;
-  const R: Replano | null = previa ? (previa.k === "atraso" ? simularAtraso(p, previa.ti, previa.dias, ocup) : previa.k === "ligar" ? replanear(comLigacao(p, previa.para, previa.de, previa.ligar), ocup, { adiantar: false })
+  const R: Replano | null = previa ? (previa.k === "atraso" ? simularAtraso(p, previa.ti, previa.dias, ocup) : previa.k === "ligar" ? replanearLigacao(p, previa.para, previa.de, previa.ligar, ocup)
     : previa.k === "restricao" ? replanear(comRestricao(p, previa.tec, previa.dias), ocup, { adiantar: false }) : replanear(p, ocup, { adiantar: previa.adiantar }))
     : fantasma && painel?.k === "imprevisto" ? replanoDe(p, fantasma) : null;
   const fora: ConflitoFora[] = R ? conflitosNovos(S, d, R.plano) : [];
@@ -442,9 +444,8 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
   const pedirLigacao = (para: number, de: number, ligar: boolean) => {
     // 3/12 (Rúben: «remover as ligações deve ser direto, não esperar validação; eu clico e nada faz»): tirar faz-se logo (a pré-visualização
     // abria-se longe do painel da tarefa e parecia que o botão não fazia nada); tirar uma ligação não atrasa nada nem avisa o cliente
-    if (!ligar) { fazer(() => { A.ligarTarefas(d.id, para, de, false, { motivo: "Ligação tirada", cliente: false }); }); return; }
-    const a = nomeCurtoTarefa(p.tasks[para]?.nome ?? ""), b = nomeCurtoTarefa(p.tasks[de]?.nome ?? "");
-    setPrevia({ titulo: ligar ? `Ligar: ${a} só começa quando ${b} acabar` : `Tirar a ligação: ${a} deixa de esperar por ${b}`, k: "ligar", para, de, ligar });
+    // 3/12 (Rúben: «as dependências não devem alterar o plano, eu tenho de ser flexível»): ligar também é direto e não mexe em datas
+    fazer(() => { A.ligarTarefas(d.id, para, de, ligar, { motivo: ligar ? "Ligação entre tarefas" : "Ligação tirada", cliente: false }); });
   };
   // 23/11 (revisão: «o Elvis só pode na quinta»): o «E se…?» com os dias em que o técnico pode vir (a partir do controlo à vista no Plano)
   const pedirRestricao = (tec: string, ds: number[] | null) => {
@@ -1568,25 +1569,31 @@ function Barra({ t, n, v, p, sel, mudou, abrir, reduzir, top, arrasto, mexe, peg
   const dataIni = dataDoDia(p, n.dia);
   const dx = arrasto?.tipo === "mover" ? arrasto.dx : 0, dw = arrasto?.tipo === "durar" ? arrasto.dx : 0;
   const passos = arrasto ? Math.round(arrasto.dx / COL) : 0;
+  // 3/12: as fases da tarefa (com dias sem trabalho entre elas) recortam a barra; ao esticar, a última fase leva a mudança
+  const P = partesDe(n.dur + (arrasto?.tipo === "durar" ? passos : 0), t.partes);
+  const fasesTxt = fasesEmTexto(P, (k) => { const x = dataDoDia(p, n.dia + k); return x ? dataCurta(x) : `dia ${n.dia + k + 1}`; });
   return (
     <motion.button type="button" onClick={abrir} onPointerDown={(e) => { premir?.(e); if (mexe) pegar(e, "mover"); }} initial={false}
       onContextMenu={premir ? (e) => e.preventDefault() : undefined}
       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abrir(); } }}
       animate={{ left: n.dia * COL + 2 + dx, width: Math.max(COL - 4, n.dur * COL - 4 + dw), scale: arrasto ? 1.03 : 1, y: arrasto?.dy ?? 0 }}
       transition={reduzir || arrasto ? { duration: 0 } : { type: "spring", stiffness: 260, damping: 30 }}
-      aria-label={`${t.nome}: ${ROTULO_VIVO[v].toLowerCase()}, ${n.dur} ${n.dur === 1 ? "dia" : "dias"}${dataIni ? ` a partir de ${dataCurta(dataIni)}` : ""}${critica ? ", no caminho crítico" : ""}${mudou ? " (muda)" : ""}`}
+      aria-label={`${t.nome}: ${ROTULO_VIVO[v].toLowerCase()}, ${n.dur} ${n.dur === 1 ? "dia" : "dias"}${dataIni ? ` a partir de ${dataCurta(dataIni)}` : ""}${critica ? ", no caminho crítico" : ""}${fasesTxt ? `. Fases: ${fasesTxt}` : ""}${mudou ? " (muda)" : ""}`}
       title={`${t.nome}
-${ROTULO_VIVO[v]} · ${n.dur} ${n.dur === 1 ? "dia" : "dias"}${dataIni ? ` a partir de ${dataCurta(dataIni)}` : ""}${critica ? " · caminho crítico (sem folga)" : ""}`}
+${ROTULO_VIVO[v]} · ${n.dur} ${n.dur === 1 ? "dia" : "dias"}${dataIni ? ` a partir de ${dataCurta(dataIni)}` : ""}${critica ? " · caminho crítico (sem folga)" : ""}${fasesTxt ? `
+${fasesTxt.split("; ").join(String.fromCharCode(10))}` : ""}`}
       className={cn("absolute flex items-center gap-1 overflow-hidden rounded-lg px-2 text-left text-xs font-medium text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
         mexe ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
         sel && "ring-2 ring-foreground ring-offset-2 ring-offset-card", v === "atrasada" && "ring-2 ring-destructive ring-offset-1 ring-offset-card", mudou && "ring-2 ring-primary ring-offset-1 ring-offset-card")}
       style={{ top, height: alto, touchAction: mexe ? "none" : undefined, zIndex: arrasto ? 20 : undefined, WebkitTouchCallout: premir ? "none" : undefined, userSelect: premir ? "none" : undefined,
-        background: v === "parada" || v === "pausada" ? "repeating-linear-gradient(135deg,#64748b 0 6px,#94a3b8 6px 12px)" : (v === "em curso" || v === "hoje" || v === "atrasada") ? `color-mix(in srgb, ${fundo} 45%, transparent)` : v === "por começar" ? `color-mix(in srgb, ${fundo} 80%, white)` : fundo }}>
+        background: v === "parada" || v === "pausada" ? "repeating-linear-gradient(135deg,#64748b 0 6px,#94a3b8 6px 12px)" : (v === "em curso" || v === "hoje" || v === "atrasada") ? `color-mix(in srgb, ${fundo} 45%, transparent)` : v === "por começar" ? `color-mix(in srgb, ${fundo} 80%, white)` : fundo,
+        ...mascaraDasFases(P, COL) }}>
       {(v === "em curso" || v === "hoje" || v === "atrasada") && <motion.span aria-hidden="true" className="absolute inset-y-0 left-0" style={{ background: fundo }} initial={reduzir ? false : { width: 0 }} animate={{ width: `${Math.round(feito * 100)}%` }} transition={{ duration: 0.6, ease: "easeOut" }} />}
       {I && <I className="relative h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
       {/* na vista por técnico, uma barra de um dia é só para o nome (o caminho crítico fica na dica e no rótulo) */}
       {critica && !I && !(largo && n.dur < 2) && <Route className="relative h-3.5 w-3.5 shrink-0 opacity-90" aria-hidden="true" />}
-      {!semTexto && <span lang="pt-PT" className={cn("relative drop-shadow-sm", largo ? "line-clamp-2 whitespace-normal hyphens-auto text-[11px] leading-tight" : "truncate")}>{nomeNoPlano(p, t)}</span>}
+      {!semTexto && <span lang="pt-PT" style={{ maxWidth: larguraDaPrimeira(P, COL) }} className={cn("relative drop-shadow-sm", largo ? "line-clamp-2 whitespace-normal hyphens-auto text-[11px] leading-tight" : "truncate")}>{P?.[0].nome || nomeNoPlano(p, t)}</span>}
+      {!semTexto && <NomesDasFases partes={P} col={COL} />}
       {arrasto && passos !== 0 && <span className="relative ml-auto shrink-0 rounded bg-black/25 px-1 text-[10px] tabular-nums">{passos > 0 ? "+" : ""}{passos}</span>}
       {mexe && <span onPointerDown={(e) => pegar(e, "durar")} aria-hidden="true" className="absolute inset-y-0 right-0 w-3 cursor-ew-resize bg-white/0 hover:bg-white/30" />}
     </motion.button>
