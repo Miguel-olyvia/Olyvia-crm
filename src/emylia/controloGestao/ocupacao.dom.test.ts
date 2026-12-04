@@ -22,6 +22,9 @@ const base = (): BaseCG => ({
   q3: { neg: [], users: [], comerciais_org: [] },
 } as unknown as BaseCG);
 
+// o jsdom não tem scrollIntoView (o sino desloca até aos avisos)
+if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = () => {};
+
 let parar: (() => void) | null = null;
 afterEach(() => { parar?.(); parar = null; document.body.innerHTML = ""; location.hash = ""; });
 
@@ -94,5 +97,37 @@ describe("Pessoas · ocupação: carregar numa célula mostra as obras e tarefas
     raiz.querySelector<HTMLButtonElement>("#bellBtn")!.click();
     await new Promise((ok) => setTimeout(ok, 50));
     expect(raiz.textContent).toContain("OB-0001: 2 tarefa(s) atrasada(s) no plano");
+  });
+
+  it("Obras: as tarefas da obra vêm do plano do Estúdio, mesmo sem par na projeção para o RH", async () => {
+    const b = base() as unknown as { sC: Record<string, unknown>[] };
+    // a projeção (ops_obra_tarefa) só tem a demolição; o plano tem as 3 tarefas
+    b.sC[0].fases = [{ nome: "Fase da projeção", ordem: 1, tarefas: [{ nome: "Demolir azulejo", ordem: 1, estado: "por_fazer", oficio: null, pessoas: [], minutos_previstos: 60 }] }];
+    b.sC[0].emylia = { plano_estado: "aprovado", tarefas: [
+      { nome: "Demolir azulejo", fase: 1, dia: 0, dur: 3, h_prev: 24, tecnico: "Lucas Andrade", envios: [] },
+      { nome: "Canalização", fase: 2, dia: 3, dur: 2, h_prev: 10, tecnico: "Lucas Andrade", envios: [] },
+      { nome: "Já feita", fase: 1, dia: 0, dur: 1, h_prev: 8, h_real: 9, tecnico: "Lucas Andrade", exec_estado: "validada", envios: [{ k: "e1", quem: "Lucas Andrade", horas: 9, ch: 15 }] },
+    ] };
+    const raiz = document.createElement("div"); raiz.className = "cg-root"; raiz.innerHTML = MARKUP; document.body.appendChild(raiz);
+    location.hash = "#/obras/obra/OB-0001";
+    const r = arrancarMaquete(montarD(b as unknown as BaseCG, {}, null), raiz, { semAnimacao: true }) as unknown;
+    parar = typeof r === "function" ? (r as () => void) : null;
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await new Promise((ok) => setTimeout(ok, 50));
+    const dB = raiz.querySelector("#dB")!.textContent || "";
+    expect(dB).toContain("Fases e tarefas (plano da obra no Estúdio)");
+    expect(dB).toContain("Canalização");
+    expect(dB).toContain("Infraestruturas (instalações técnicas)");
+    expect(dB).not.toContain("Fase da projeção");
+    // horas no plano = 24 + 10 + 8 (e não 1 h da projeção); a validada registou 9 h
+    location.hash = "#/obras";
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await new Promise((ok) => setTimeout(ok, 50));
+    const ob = raiz.querySelector('tr[data-go="obra:OB-0001"]')!.textContent || "";
+    const obN = ob.replace(/\s+/g, " ");
+    expect(obN).toContain("2 fases · 3 tarefas");
+    expect(obN).toContain("no plano 42,0 h");
+    expect(obN).toContain("9,0 h em 1 tarefas");
+    expect(obN).toContain("1/3 validadas");
   });
 });

@@ -230,6 +230,12 @@ function prevDaProposta(p) {
   });
 }
 
+const FASES_OBRA = [
+  { n: 1, nome: "Trabalhos preparatórios e demolições", curto: "Preparação e demolições" },
+  { n: 2, nome: "Infraestruturas (instalações técnicas)", curto: "Infraestruturas" },
+  { n: 3, nome: "Revestimentos e acabamentos base", curto: "Revestimentos" },
+  { n: 4, nome: "Montagem final e acabamentos finos", curto: "Montagem final" }
+];
 /* ---- obras: tarefas (plano) + horas reais (estado_emylia) */
 D.obras.forEach(o => {
   o.neg = NEG.get(o.negocio_id) || null;
@@ -239,15 +245,28 @@ D.obras.forEach(o => {
   const PV = prevDaProposta(o.pl), plT = PV ? o.pl.tasks : [], usedP = new Set();
   o.prevProp = !!PV;
   o.tar = [];
-  o.fases.sort((a, b) => a.ordem - b.ordem).forEach(f => f.tarefas.sort((a, b) => a.ordem - b.ordem).forEach(t => {
-    let k = em.findIndex((e, i) => !used.has(i) && e.fase === f.ordem && e.nome === t.nome);
-    if (k < 0) k = em.findIndex((e, i) => !used.has(i) && e.nome === t.nome);
-    const e = k >= 0 ? (used.add(k), em[k]) : null;
+  // 04/12 · as tarefas da obra vêm do plano da obra no Estúdio (estado_emylia.plano.tasks: em.tarefas + o.pl.tasks), como o Gantt;
+  // a projeção para o RH (ops_obra_fase/ops_obra_tarefa) só se usa numa obra sem plano.
+  const proj = [];
+  o.fases.sort((a, b) => a.ordem - b.ordem).forEach(f => f.tarefas.sort((a, b) => a.ordem - b.ordem).forEach(t => proj.push({ f, t })));
+  const plA = (o.pl && o.pl.tasks) || [], usedA = new Set(), concl = !!(o.em && o.em.plano_estado === "concluída");
+  const src = em.length ? em.map((e, i) => {
+    const fo = +e.fase || 1, fx = FASES_OBRA[fo - 1];
+    // a mesma tarefa no plano do Gantt (o.pl.tasks): o mesmo índice se o nome bate; senão pelo nome e fase
+    let a = plA[i] && plA[i].nome === e.nome && !usedA.has(i) ? i : plA.findIndex((x, k) => !usedA.has(k) && (+x.fase || 1) === fo && x.nome === e.nome);
+    if (a < 0) a = plA.findIndex((x, k) => !usedA.has(k) && x.nome === e.nome);
+    if (a >= 0) usedA.add(a);
+    const pt = a >= 0 ? plA[a] : null, pe = (pt && pt.tec && PESS.get(pt.tec)) || (e.tecnico && PESS_N.get(e.tecnico)) || null;
+    const pes = pe ? [{ nome: pe.nome, ch: pe.ch }] : (e.tecnico ? [{ nome: e.tecnico, ch: null }] : []);
+    return { f: { ordem: fo, nome: fx ? fx.nome : `Fase ${fo}` }, e, a,
+      t: { nome: e.nome, ordem: i, estado: concl ? "validada" : (e.exec || "por_fazer"), oficio: e.oficio, pessoas: pes, min: (e.h_prev || 0) * 60, np: pes.length } };
+  }) : proj.map(({ f, t }) => ({ f, t, e: null, a: -1 }));
+  src.forEach(({ f, t, e, a }) => {
     const hPlano = e && e.h_prev != null ? e.h_prev : (t.min || 0) / 60;
-    // previsto da proposta da tarefa do plano com o mesmo nome (e fase); sem par no plano: fora da proposta (0)
+    // previsto da proposta da tarefa do plano (o mesmo índice em o.pl.tasks); sem par no plano: fora da proposta (0)
     let hPrev = hPlano, moPrev = null, origem = null;
     if (PV) {
-      let j = plT.findIndex((x, i) => !usedP.has(i) && x.fase === f.ordem && x.nome === t.nome);
+      let j = a >= 0 && !usedP.has(a) ? a : plT.findIndex((x, i) => !usedP.has(i) && x.fase === f.ordem && x.nome === t.nome);
       if (j < 0) j = plT.findIndex((x, i) => !usedP.has(i) && x.nome === t.nome);
       if (j >= 0) { usedP.add(j); hPrev = PV[j].h; moPrev = PV[j].mo; origem = PV[j].origem; } else { hPrev = 0; moPrev = 0; origem = "fora"; }
     }
@@ -266,12 +285,19 @@ D.obras.forEach(o => {
     // 27/11 · o desvio só conta tarefas acabadas (estado ou exec «feita»/«validada»): uma tarefa a meio não é poupança nem derrapagem
     const acab = ["feita", "validada"].includes(t.estado) || ["feita", "validada"].includes(e && e.exec);
     const conta = acab && hReal != null;
-    o.tar.push({ ...t, fase: f.nome, faseOrd: f.ordem, hPrev, hPlano, moPrev, origem, hReal, chReal, chFonte, quem, exec: e && e.exec, envios: e ? e.envios : [], tecnico: e && e.tecnico, of, ofCh: of ? of.ch : null, acab,
+    const row = { ...t, fase: f.nome, faseOrd: f.ordem, hPrev, hPlano, moPrev, origem, hReal, chReal, chFonte, quem, exec: e && e.exec, envios: e ? e.envios : [], tecnico: e && e.tecnico, of, ofCh: of ? of.ch : null, acab,
       // horas que faltam: 0 se acabada; senão o previsto menos o já registado
       hRem: acab ? 0 : Math.max(0, hPrev - (hReal || 0)),
       // com a proposta: custo real (h reais × €/h de quem registou) − mão de obra da proposta; sem ela: (h reais − previstas) × €/h
-      desvioH: conta ? hReal - hPrev : 0, desvio: conta && chReal != null ? (moPrev != null ? hReal * chReal - moPrev : (hReal - hPrev) * chReal) : 0 });
-  }));
+      desvioH: conta ? hReal - hPrev : 0, desvio: conta && chReal != null ? (moPrev != null ? hReal * chReal - moPrev : (hReal - hPrev) * chReal) : 0 };
+    // datas da tarefa do plano = os dias da barra no Gantt, com o atraso (lidas na hora: o plano, pv, só fica pronto mais abaixo)
+    if (e) {
+      const dias = () => { const P = pv(o); if (!P || a < 0 || !P.vis[a]) return null; if (!o._datasPl) o._datasPl = diasDaObra(deIso(P.p.inicio), P.fimV + 1); const x = P.vis[a]; return o._datasPl.slice(x.dia, x.dia + x.dur + Math.max(0, x.atraso)); };
+      Object.defineProperty(row, "ini", { configurable: true, enumerable: true, get: () => { const ds = dias(); return ds && ds.length ? isoDia(ds[0]) : null; } });
+      Object.defineProperty(row, "fim", { configurable: true, enumerable: true, get: () => { const ds = dias(); return ds && ds.length ? isoDia(ds[ds.length - 1]) : null; } });
+    }
+    o.tar.push(row);
+  });
   o.hPrev = sum(o.tar.map(t => t.hPrev));
   o.hPlano = sum(o.tar.map(t => t.hPlano));
   o.hReal = sum(o.tar.filter(t => t.hReal != null).map(t => t.hReal));
@@ -287,9 +313,9 @@ D.obras.forEach(o => {
   o.desvio = sum(o.tar.map(t => t.desvio));
   // 04/12 · início, fim e tarefas atrasadas vêm do plano da obra no Estúdio (como o Gantt: primeiro e último dia da barra, atraso +N);
   // só sem plano se usa a projeção para o RH (ops_obra_tarefa). Lidos na hora (getter): o plano (pv) só fica pronto mais abaixo.
-  const iniProj = o.tar.map(t => t.ini).filter(Boolean).sort()[0] || o.inicio_prev;
-  const fimProj = o.tar.map(t => t.fim).filter(Boolean).sort().slice(-1)[0] || null;
-  const atrProj = o.tar.filter(t => t.fim && new Date(t.fim + "T23:59:00") < HOJE && !(t.estado === "validada" || t.exec === "validada" || t.exec === "feita")).length;
+  const iniProj = proj.map(x => x.t.ini).filter(Boolean).sort()[0] || o.inicio_prev;
+  const fimProj = proj.map(x => x.t.fim).filter(Boolean).sort().slice(-1)[0] || null;
+  const atrProj = proj.filter(({ t }) => t.fim && new Date(t.fim + "T23:59:00") < HOJE && !(t.estado === "validada" || t.estado === "feita")).length;
   Object.defineProperty(o, "ini", { configurable: true, enumerable: true, get: () => { const P = pv(o); return P && P.d0 ? isoDia(P.d0) : iniProj; } });
   Object.defineProperty(o, "fim", { configurable: true, enumerable: true, get: () => { const P = pv(o); return P ? (P.d1 ? isoDia(P.d1) : null) : fimProj; } });
   Object.defineProperty(o, "atrasadas", { configurable: true, enumerable: true, get: () => { const P = pv(o); return P ? P.vis.filter(v => v.v === "atrasada").length : atrProj; } });
@@ -820,7 +846,7 @@ function vObras() {
   const span = Math.max(1, (d1 - d0) / 864e5);
   const pos = d => ((new Date(d + "T12:00:00") - d0) / 864e5 / span * 100);
   const EST = { planeada: ["Planeada", "info"], em_curso: ["Em curso", "vio"], concluida: ["Concluída", "ok"] };
-  const row = o => `<tr class="go ${o.ok ? "" : "xcl"}" data-go="obra:${o.codigo}" tabindex="0"><td class="tn">${o.codigo}</td><td><div class="ell">${o.neg ? `Nº ${o.neg.numero} · ${nm(o.neg.cliente)}` : "—"}</div><div class="ts">${o.fases.length} fases · ${o.tar.length} tarefas</div></td>
+  const row = o => `<tr class="go ${o.ok ? "" : "xcl"}" data-go="obra:${o.codigo}" tabindex="0"><td class="tn">${o.codigo}</td><td><div class="ell">${o.neg ? `Nº ${o.neg.numero} · ${nm(o.neg.cliente)}` : "—"}</div><div class="ts">${new Set(o.tar.map(t => t.faseOrd)).size} fases · ${o.tar.length} tarefas</div></td>
     <td><span class="b ${(EST[o.estado] || ["", "neu"])[1]}">${(EST[o.estado] || [o.estado])[0]}</span>${o.ok ? "" : ` <span class="b neu">excluído</span>`}</td><td>${dt(o.ini)} → ${dt(o.fim)}</td>
     <td class="r">${hVend(o) == null ? "—" : num(hVend(o), 1) + " h"}<div class="ts">no plano ${num(o.hPlano, 1)} h${hDif(o)}</div></td><td class="r">${o.nReal ? `${num(o.hReal, 1)} h <div class="ts">em ${o.nReal} tarefas (prev. ${num(o.hPrevComReal, 1)} h)</div>` : '<span class="b neu">sem registo</span>'}</td>
     <td style="min-width:120px"><div class="trk thin"><span class="c-mo" style="width:${(o.nVal / Math.max(1, o.tar.length) * 100).toFixed(1)}%"></span></div><div class="ts">${o.nVal}/${o.tar.length} validadas</div></td>
@@ -842,7 +868,7 @@ function vObras() {
     <p class="src" style="margin-top:6px">ops_obra.estado_emylia.plano (inicio, estado, tasks[]: fase, dia, dur, tec, exec, deps/semDeps, ordem, bloqueio) · imprevistos · linhas da proposta aceite com quote_line_custos (custo fixado na proposta) · €/h das pessoas (sem salários)${xo.length ? ` · ${xo.length} obra${xo.length === 1 ? "" : "s"} de teste fora` : ""}</p>
   </section>
   <div class="tw"><table>${head}<tbody id="obT">${obras.map(o => obraBate(o) ? row(o) : row(o).replace("<tr ", "<tr hidden ")).join("")}</tbody></table></div>
-  <p class="src">Tabela: ops_obra · ops_obra_fase · ops_obra_tarefa (minutos_previstos, datas: a projeção que a app grava para o RH) · ops_obra_tarefa_rh · horas reais em ops_obra.estado_emylia.plano.tasks[].exec · equipamentos: os serviços do plano ligados a máquinas no Catálogo (abre a obra para ver tarefas e datas)</p>
+  <p class="src">Tabela: plano da obra no Estúdio (ops_obra.estado_emylia.plano.tasks[]: h, tec, dia, dur, exec com as horas reais; numa obra sem plano, a projeção para o RH em ops_obra_tarefa) · equipamentos: os serviços do plano ligados a máquinas no Catálogo (abre a obra para ver tarefas e datas)</p>
   <div style="margin-top:12px">${none("Custo real de equipamento, consumíveis e estrutura por obra: sem registo real", "o estimado no fim usa o fixado na proposta")}</div></div>`;
 }
 
@@ -851,12 +877,6 @@ function vObras() {
    planoObra.ts (dias úteis desde plano.inicio, sem fins de semana nem feriados nacionais), estudioObra/planoVivo.ts (estado vivo, atraso,
    parte feita, fim real, ligações), ordemPlano.ts (ordem da lista), fasesObra.ts (fases e cores), motor.ts: diaReal (o «hoje» da obra),
    custoObra.ts (mão de obra prevista/real por tarefa) e planoObra.ts: planoObra/realPorFase (preço e custo por fase). */
-const FASES_OBRA = [
-  { n: 1, nome: "Trabalhos preparatórios e demolições", curto: "Preparação e demolições" },
-  { n: 2, nome: "Infraestruturas (instalações técnicas)", curto: "Infraestruturas" },
-  { n: 3, nome: "Revestimentos e acabamentos base", curto: "Revestimentos" },
-  { n: 4, nome: "Montagem final e acabamentos finos", curto: "Montagem final" }
-];
 const COR_FASE = { 1: "#9074dc", 2: "#7452d1", 3: "#5a36bf", 4: "#432791" };
 const SEMA = ["D", "S", "T", "Q", "Q", "S", "S"], MESA = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"], DSEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const pad2 = n => String(n).padStart(2, "0");
@@ -1594,8 +1614,8 @@ function drObra(id) {
       </tbody><tfoot><tr><td>Total</td><td class="r">${eur(rf.preco)}</td><td class="r">${eur(rf.custoPrev)}</td><td class="r">${eur(rf.custoReal)}</td><td class="r">${num(rf.diasPrev, 1)} → ${num(rf.diasReal, 1)} dias</td></tr></tfoot></table></div>
       ${o.em.real && Math.abs(o.em.real.custoReal - rf.custoReal) > 1 ? `<div class="al warn" style="margin-top:8px">${ico("warn")}<div><b>Dois custos reais guardados</b><span>estado_emylia.real.custoReal = ${eur(o.em.real.custoReal, 2)} e realFases.custoReal = ${eur(rf.custoReal, 2)} — cálculos diferentes.</span></div></div>` : ""}`;
   }
-  h += `<div class="sec">Fases e tarefas (ops_obra_tarefa, a projeção para o RH)</div>`;
-  o.fases.forEach(f => {
+  h += `<div class="sec">Fases e tarefas (${o.em && o.em.tarefas && o.em.tarefas.length ? "plano da obra no Estúdio" : "ops_obra_tarefa, a projeção para o RH: a obra não tem plano"})</div>`;
+  [...new Map(o.tar.map(t => [t.faseOrd, { ordem: t.faseOrd, nome: t.fase }])).values()].sort((a, b) => a.ordem - b.ordem).forEach(f => {
     const ts = o.tar.filter(t => t.faseOrd === f.ordem); if (!ts.length) return;
     h += `<div class="card" style="padding:12px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:6px"><b>${esc(f.nome)}</b><span class="ts">${num(sum(ts.map(t => t.hPrev)), 1)} h prev.${o.prevProp ? ` · plano: ${num(sum(ts.map(t => t.hPlano)), 1)} h` : ""}${ts.some(t => t.hReal != null) ? ` · ${num(sum(ts.filter(t => t.hReal != null).map(t => t.hReal)), 1)} h reais` : ""}</span></div>
       <div class="tw"><table><thead><tr><th>Tarefa</th><th>Pessoas</th><th class="r">Prev.</th><th class="r">Real</th></tr></thead><tbody>${ts.map(t => `<tr><td><div class="ell" style="max-width:200px" title="${esc(t.nome)}">${esc(t.nome)}</div><div class="ts">${esc(t.oficio || "—")} · ${dt(t.ini)}–${dt(t.fim)}${t.estado !== "por_fazer" ? ` · ${esc(t.estado)}` : ""}</div></td>
