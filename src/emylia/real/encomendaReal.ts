@@ -181,11 +181,25 @@ export async function lerEncomendaReal(sb: SupabaseClient, org: string, contract
   return resumoDaBase((data ?? { order_number: null, lines: [] }) as DocEc, pos);
 }
 
-/** As encomendas emitidas de vários negócios (ref → contrato). Um erro num não impede os outros: volta na lista de erros. */
-export async function lerEncomendasReais(sb: SupabaseClient, org: string, pares: readonly { ref: string; contrato: string }[]): Promise<{ mapa: Map<string, ResumoEcNeg>; erros: string[] }> {
+// 04/12 (Rúben: «sinto que a plataforma está lenta»): as encomendas lidas há pouco, por organização e contrato. Abrir /negocios lia as
+// cerca de 30 encomendas da Mudelar, uma a uma (meio segundo cada na base), e voltar à página lia-as todas outra vez. Só a abertura
+// aceita uma leitura recente (maxIdadeMs); as releituras depois de gravar leem sempre da base, e guardam o que leram.
+const recentes = new Map<string, { t: number; r: ResumoEcNeg }>();
+
+/** As encomendas emitidas de vários negócios (ref → contrato). Um erro num não impede os outros: volta na lista de erros.
+ *  `maxIdadeMs`: aceita a de uma leitura feita há menos de tanto tempo (por omissão, nenhuma: lê da base). */
+export async function lerEncomendasReais(
+  sb: SupabaseClient, org: string, pares: readonly { ref: string; contrato: string }[], maxIdadeMs = 0,
+): Promise<{ mapa: Map<string, ResumoEcNeg>; erros: string[] }> {
   const mapa = new Map<string, ResumoEcNeg>(), erros: string[] = [];
   for (const p of pares) {
-    try { mapa.set(p.ref, await lerEncomendaReal(sb, org, p.contrato)); } catch (e) { erros.push(`${p.ref}: ${(e as Error).message}`); }
+    const k = `${org}|${p.contrato}`, ja = recentes.get(k);
+    if (maxIdadeMs > 0 && ja && Date.now() - ja.t < maxIdadeMs) { mapa.set(p.ref, ja.r); continue; }
+    try {
+      const r = await lerEncomendaReal(sb, org, p.contrato);
+      recentes.set(k, { t: Date.now(), r });
+      mapa.set(p.ref, r);
+    } catch (e) { recentes.delete(k); erros.push(`${p.ref}: ${(e as Error).message}`); }
   }
   return { mapa, erros };
 }

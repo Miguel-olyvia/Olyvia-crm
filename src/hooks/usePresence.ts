@@ -11,8 +11,10 @@ export function usePresence(anewUserId: string | null) {
   const dbChangesChannelNameRef = useRef("presence-db-changes-" + crypto.randomUUID());
 
   // Send heartbeat (upsert own presence)
+  const ultimoRef = useRef(0);
   const sendHeartbeat = useCallback(async () => {
     if (!anewUserId) return;
+    ultimoRef.current = Date.now();
     await (supabase as any)
       .from("user_presence")
       .upsert(
@@ -58,7 +60,10 @@ export function usePresence(anewUserId: string | null) {
     loadPresence();
 
     // Periodic heartbeat
+    // 04/12: só com o separador à vista (a base de teste estava cheia: cada separador escondido continuava a gravar de 90 em 90 s).
+    // Escondido, o canal de presença (websocket) continua a dizer que a pessoa está online; ao voltar, grava-se logo (handleVisibility).
     heartbeatRef.current = setInterval(() => {
+      if (typeof document !== "undefined" && document.hidden) return;
       sendHeartbeat();
       loadPresence(); // Also refresh others' state
     }, HEARTBEAT_INTERVAL_MS);
@@ -110,7 +115,8 @@ export function usePresence(anewUserId: string | null) {
     const handleVisibility = () => {
       if (document.hidden) {
         // Don't immediately go offline, let the threshold handle it
-      } else {
+      } else if (Date.now() - ultimoRef.current > 30_000) {
+        // 04/12: trocar de separador várias vezes seguidas não grava de cada vez
         sendHeartbeat();
         loadPresence();
       }

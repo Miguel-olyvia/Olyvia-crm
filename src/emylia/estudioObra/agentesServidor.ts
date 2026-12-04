@@ -63,10 +63,17 @@ export async function correrAgentesServidor(sb: SupabaseClient, org: string, ago
   acertarDiaDasObras(S.deals);
   garantirServicosDosNegocios(S, S.deals);
   aplicarCompromissos(TECS, new Set(S.deals.map((d) => d.id)), agora);
-  // as encomendas de cliente emitidas (o Agente dos Materiais)
+  const ativas = S.deals.filter((d) => d.obra.plano && (d.obra.plano.estado === "em curso" || d.obra.plano.estado === "aprovado") && !d.perdido).map((d) => d.id).sort((a, b) => a - b);
+  const obras = ativas.length;
+  // 27/11 (com 30 obras em curso a função passou o limite do Supabase: WORKER_RESOURCE_LIMIT): cada volta trata um grupo de
+  // OBRAS_POR_VOLTA obras, à vez (de 15 em 15 min: cada obra é vista de hora a hora com 30 obras). A página (VigiaAgentes) vê todas.
+  const grupos = Math.max(1, Math.ceil(obras / OBRAS_POR_VOLTA)), vez = Math.floor(agora.getTime() / (15 * 60_000)) % grupos;
+  const so = new Set(ativas.slice(vez * OBRAS_POR_VOLTA, (vez + 1) * OBRAS_POR_VOLTA));
+  // as encomendas de cliente emitidas (o Agente dos Materiais). 04/12 (Rúben: «sinto que a plataforma está lenta»): só as das obras
+  // desta volta; antes liam-se as cerca de 30 de cada vez (meio segundo cada uma na base), para tratar 8.
   const pares = lidos.flatMap((n) => {
     const d = S.deals.find((x) => x.id === n.linhas.negocio.numero);
-    return n.ec?.emitida_em && d ? [{ ref: refNegocio(d), contrato: n.ec.contract_id }] : [];
+    return n.ec?.emitida_em && d && so.has(d.id) ? [{ ref: refNegocio(d), contrato: n.ec.contract_id }] : [];
   });
   try { const r = await lerEncomendasReais(sb, org, pares); definirEncomendasReais(r.mapa); if (r.erros.length) erros.push(`Encomendas: ${r.erros[0]}`); }
   catch (e) { erros.push(`Encomendas: ${(e as Error).message}`); }
@@ -74,12 +81,6 @@ export async function correrAgentesServidor(sb: SupabaseClient, org: string, ago
   const porNumero = new Map(lidos.map((n) => [n.linhas.negocio.numero, n]));
   const antes = new Map(S.deals.map((d) => [d.id, marcaObra(d)]));
   const A = acoes(S, () => {}, (fn) => fn());
-  const ativas = S.deals.filter((d) => d.obra.plano && (d.obra.plano.estado === "em curso" || d.obra.plano.estado === "aprovado") && !d.perdido).map((d) => d.id).sort((a, b) => a - b);
-  const obras = ativas.length;
-  // 27/11 (com 30 obras em curso a função passou o limite do Supabase: WORKER_RESOURCE_LIMIT): cada volta trata um grupo de
-  // OBRAS_POR_VOLTA obras, à vez (de 15 em 15 min: cada obra é vista de hora a hora com 30 obras). A página (VigiaAgentes) vê todas.
-  const grupos = Math.max(1, Math.ceil(obras / OBRAS_POR_VOLTA)), vez = Math.floor(agora.getTime() / (15 * 60_000)) % grupos;
-  const so = new Set(ativas.slice(vez * OBRAS_POR_VOLTA, (vez + 1) * OBRAS_POR_VOLTA));
   const aplicadas = voltaDosAgentes({ S, A, run: (fn) => fn() }, agora, so);
 
   // gravar só as obras que mudaram, e só se a base ainda tem o que se leu

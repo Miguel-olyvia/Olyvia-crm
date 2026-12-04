@@ -177,28 +177,68 @@ export function caber(v: VistaCliente): VistaCliente {
   return c;
 }
 
-/** As vistas já gravadas nesta sessão (negócio → o JSON), para não gravar de novo o que não mudou. */
+/** As vistas já gravadas nesta sessão (negócio → a marca do JSON), para não gravar de novo o que não mudou. */
 export type VistasGravadas = Map<string, string>;
+
+/** Uma marca curta do JSON da vista (FNV-1a de 32 bits, duas passagens, e o tamanho): basta para saber se mudou. */
+export function marcaDaVista(json: string): string {
+  let a = 0x811c9dc5, b = 0x01000193 ^ json.length;
+  for (let i = 0; i < json.length; i++) {
+    const c = json.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b ^ c, 0x5bd1e995);
+  }
+  return `${(a >>> 0).toString(36)}.${(b >>> 0).toString(36)}.${json.length.toString(36)}`;
+}
+
+// 04/12 (Rúben: «sinto que a plataforma está lenta»): cada vez que /negocios abria, gravava de novo a vista de todos os negócios com
+// proposta enviada (cerca de 30 na Mudelar), porque a página não se lembrava do que já tinha gravado. Agora lembra-se no browser, por
+// uma hora: o que não mudou desde a última gravação daqui não volta a ir à base. Depois de uma hora grava-se outra vez (se alguém, com
+// uma versão antiga do ecrã, tiver gravado por cima, fica corrigido).
+const LEMBRAR_MS = 60 * 60_000;
+type Lembradas = Record<string, [string, number]>;
+const chaveLembradas = (org: string) => `olyvia.vistasCliente.${org}`;
+function lerLembradas(org: string): Lembradas {
+  try {
+    if (typeof window === "undefined" || !window.localStorage) return {};
+    const v = JSON.parse(window.localStorage.getItem(chaveLembradas(org)) ?? "{}") as Lembradas;
+    const agora = Date.now(), out: Lembradas = {};
+    for (const [k, x] of Object.entries(v ?? {})) if (Array.isArray(x) && typeof x[0] === "string" && agora - Number(x[1]) < LEMBRAR_MS) out[k] = x;
+    return out;
+  } catch { return {}; }
+}
+function guardarLembradas(org: string, l: Lembradas): void {
+  try { if (typeof window !== "undefined" && window.localStorage) window.localStorage.setItem(chaveLembradas(org), JSON.stringify(l)); }
+  catch { /* sem espaço: fica só a memória desta página */ }
+}
 
 /** Grava as vistas que mudaram. Devolve os erros (um negócio que falha não impede os outros). */
 export async function publicarVistas(
   sb: SupabaseClient, org: string, S: Estado, refs: ReadonlyMap<number, { id: string }>, gravadas: VistasGravadas,
 ): Promise<string[]> {
   const erros: string[] = [];
-  for (const d of S.deals) {
-    const ref = refs.get(d.id);
-    if (!ref || !temVista(d)) continue;
-    const vista = caber(vistaDoCliente(d, S));
-    const json = JSON.stringify(vista);
-    if (gravadas.get(ref.id) === json) continue;
-    const { error } = await sb.rpc("neg_vista_cliente_guardar" as never, { p_org: org, p_negocio_id: ref.id, p_vista: vista } as never);
-    if (error) {
-      // a base ainda sem a função (migration por aplicar): não há nada a fazer agora
-      if (error.code === "PGRST202" || error.code === "42883") return erros;
-      erros.push(`${d.id}: ${error.message}`);
-      continue;
+  const lembradas = lerLembradas(org);
+  let novas = false;
+  try {
+    for (const d of S.deals) {
+      const ref = refs.get(d.id);
+      if (!ref || !temVista(d)) continue;
+      const vista = caber(vistaDoCliente(d, S));
+      const marca = marcaDaVista(JSON.stringify(vista));
+      if (gravadas.get(ref.id) === marca || lembradas[ref.id]?.[0] === marca) { gravadas.set(ref.id, marca); continue; }
+      const { error } = await sb.rpc("neg_vista_cliente_guardar" as never, { p_org: org, p_negocio_id: ref.id, p_vista: vista } as never);
+      if (error) {
+        // a base ainda sem a função (migration por aplicar): não há nada a fazer agora
+        if (error.code === "PGRST202" || error.code === "42883") return erros;
+        erros.push(`${d.id}: ${error.message}`);
+        continue;
+      }
+      gravadas.set(ref.id, marca);
+      lembradas[ref.id] = [marca, Date.now()];
+      novas = true;
     }
-    gravadas.set(ref.id, json);
+  } finally {
+    if (novas) guardarLembradas(org, lembradas);
   }
   return erros;
 }

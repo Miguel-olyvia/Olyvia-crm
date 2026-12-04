@@ -9,6 +9,8 @@ vi.mock("@/emylia/permissoesReais", () => ({ CODIGOS_NEGOCIOS: ["negocios.valida
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: async (nome: string, args: { p_org: string; p_perm: string }) => {
+      // 04/12: a base sem fn_cat_pode_varios (o pedido só): volta a um pedido por código
+      if (nome === "fn_cat_pode_varios") return { data: null, error: { code: "PGRST202", message: "sem a função" } };
       m.chamadas.push({ nome, args });
       const concedidas = (await m.ler()) as Set<string> | null;
       return concedidas === null ? { data: null, error: { message: "falhou" } } : { data: concedidas.has(args.p_perm), error: null };

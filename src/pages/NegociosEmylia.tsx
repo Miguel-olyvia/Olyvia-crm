@@ -483,7 +483,8 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
   useEffect(() => { desligarEstudio(); }, []);
 
   // 28/10: a encomenda de cliente e as encomendas a fornecedor de cada negócio, da base (as emitidas no servidor)
-  const carregarEncomendas = useCallback(async (lidos: readonly NegocioLido[]) => {
+  // 04/12: `aoAbrir` aceita as encomendas lidas há menos de 2 minutos (voltar à página não as lê todas outra vez); depois de gravar, da base
+  const carregarEncomendas = useCallback(async (lidos: readonly NegocioLido[], aoAbrir = false) => {
     if (!org) return;
     // 09/11: quem não vê encomendas de cliente (sem client_orders.view no perfil, ex.: o técnico) não as pede: a base recusava-as e o
     // aviso «A encomenda de cliente não carregou» aparecia sempre. Fica sem nenhuma. 17/11: só pelo perfil (ou quem vê todos); o Papel
@@ -495,7 +496,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
       const d = S.deals.find((x) => x.id === n.linhas.negocio.numero);
       return n.ec?.emitida_em && d ? [{ ref: refNegocio(d), contrato: n.ec.contract_id }] : [];
     });
-    const r = await lerEncomendasReais(supabase, org, pares);
+    const r = await lerEncomendasReais(supabase, org, pares, aoAbrir ? 120_000 : 0);
     definirEncomendasReais(r.mapa);
     if (r.erros.length) avisar({ msg: "A encomenda de cliente não carregou", sub: r.erros[0], kind: "bad" });
     redesenhar();
@@ -793,7 +794,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
       definirEstadoVivo(S, org);
       preencherDaFicha();
       // 2/11: a vista do cliente grava-se depois de as encomendas carregarem (leva o estado dos materiais) e só depois os avisos
-      void carregarEncomendas(lidos).catch(() => undefined).then(() => publicarVistasCliente()).then(avisarClientes);
+      void carregarEncomendas(lidos, true).catch(() => undefined).then(() => publicarVistasCliente()).then(avisarClientes);
       if (recebidas) avisar({ msg: "Obra recebida pelo cliente", sub: `${recebidas} ${recebidas === 1 ? "auto de receção foi assinado" : "autos de receção foram assinados"} no portal.`, kind: "ok" });
       if (atribuidas) avisar({ msg: "Técnicos atribuídos", sub: `${atribuidas} ${atribuidas === 1 ? "tarefa ficou" : "tarefas ficaram"} com um técnico do RH.`, kind: "ok" });
       if (atribuidas || recebidas || respostasAplicadas.current.length) void gravar();
