@@ -296,8 +296,9 @@ html:has(.calma), html:has(.pn){scroll-behavior:auto!important}
 .leitura .pessoas-leitura *:not(p,li,label),.leitura.pessoas-leitura *:not(p,li,label){line-height:1.5}
 
 /* Proposta simples, 2.ª versão (09/10): menos "preto no branco". Fundo suave
-   e cartões brancos para agrupar; a cor só nos ícones de cada fase e bloco. */
-.calma{--background:240 24% 96.5%;--muted:240 20% 94.5%;--border:235 16% 87%;--card:0 0% 100%;
+   e cartões brancos para agrupar; a cor só nos ícones de cada fase e bloco.
+   4/12 (Rúben: «devia estar tudo branco»): o fundo passa a branco, como o resto da app; os cartões separam-se pela borda. */
+.calma{--background:0 0% 100%;--muted:240 20% 94.5%;--border:235 16% 87%;--card:0 0% 100%;
   --shadow-sm:0 1px 2px rgb(30 30 60 / .05), 0 1px 1px rgb(30 30 60 / .03);--shadow-md:0 4px 14px rgb(30 30 60 / .08)}
 .leitura{--background:42 45% 95%;--muted:40 22% 91%}
 
