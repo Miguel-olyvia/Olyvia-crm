@@ -116,7 +116,7 @@ export interface FiltrosUtilizadores {
 
 export const FILTROS_INICIAIS: FiltrosUtilizadores = { texto: "", estado: "ativos", roleId: "", organizacaoId: "" };
 
-export type Separador = "utilizadores" | "roles" | "portal";
+export type Separador = "utilizadores" | "acessos" | "roles" | "portal";
 export type Aberto = { tipo: "utilizador" | "role"; id: string } | null;
 
 /** A parte da chave de tradução do título de cada modo do formulário. */

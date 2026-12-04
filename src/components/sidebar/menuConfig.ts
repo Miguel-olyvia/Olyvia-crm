@@ -438,12 +438,15 @@ export const menuSections: MenuSection[] = [
     id: "users",
     icon: UserCog,
     labelKey: "sidebar.users",
-    paths: ["/users", "/roles", "/utilizadores-perfis", "/export-audit"],
+    paths: ["/users", "/roles", "/utilizadores-perfis", "/acessos", "/export-audit"],
     permissions: ["users.view", "roles.view"],
     items: [
       // Um só ecrã com Utilizadores e Roles em separadores; cada separador pede a sua permissão (users.view, roles.view).
       // /users continua a existir como rota da página antiga, sem item no menu; /roles redirecciona para /utilizadores-perfis?aba=roles.
       { to: "/utilizadores-perfis", icon: UserCog, labelKey: "sidebar.usersProfiles", permissions: ["users.view", "roles.view"] },
+      // 4/12 (Rúben: «uma área para super admin onde se gere acessos»): o separador Acessos de /utilizadores-perfis (links de entrada,
+      // técnicos de fora, perfil e permissões de cada um). /acessos também leva lá.
+      { to: "/utilizadores-perfis?aba=acessos", icon: KeyRound, labelKey: "sidebar.acessosOlyvia", permissions: ["users.view", "users.create"], requireAll: true },
       { to: "/export-audit", icon: FileDown, labelKey: "sidebar.exportAudit", permission: "exports.audit.view" },
     ],
   },

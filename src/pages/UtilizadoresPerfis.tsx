@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "@/hooks/useTranslation";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,9 @@ import {
 } from "@/components/utilizadores-perfis/tipos";
 import { useFormulariosPerfis } from "@/components/utilizadores-perfis/useFormulariosPerfis";
 import { useUltimo } from "@/components/utilizadores-perfis/useUltimo";
+
+// 4/12: o separador dos acessos (links de entrada, técnicos de fora) só se carrega quando se abre
+const AbaAcessos = lazy(() => import("@/components/utilizadores-perfis/hooks/AbaAcessos"));
 
 /**
  * "Utilizadores e perfis": utilizadores, roles e clientes do portal numa só página, sem redireccionamentos.
@@ -90,6 +93,16 @@ const ConteudoPerfis = ({ permitidos, tem }: ConteudoPerfisProps) => {
     fechar();
   };
 
+  /** Do separador Acessos: «Perfil e permissões» abre a ficha do utilizador com esse e-mail (ou a lista filtrada por ele). */
+  const verPerfil = (email: string) => {
+    const e = email.trim().toLowerCase();
+    const u = dados.todos.find((x) => x.email.trim().toLowerCase() === e);
+    if (!permitidos.includes("utilizadores")) return;
+    setFiltros({ ...FILTROS_INICIAIS, estado: "todos", texto: u ? "" : email });
+    setSeparador("utilizadores");
+    if (u) abrirUtilizador(u.id);
+  };
+
   const subtitulo = t("usersProfiles.summary", {
     users: utilizadores.filter((u) => u.ativo).length, roles: roles.length, orgs: organizacoes.length,
   });
@@ -103,6 +116,7 @@ const ConteudoPerfis = ({ permitidos, tem }: ConteudoPerfisProps) => {
       <Tabs value={separador} onValueChange={(v) => { const novo = permitidos.find((x) => x === v); if (novo) setSeparador(novo); }} className="space-y-5">
         <ListaAbas aria-label={t("usersProfiles.tabs.label")}>
           {permitidos.includes("utilizadores") && <Aba value="utilizadores" rotulo={t("usersProfiles.tabs.users")} contador={listaPronta ? utilizadores.length : undefined} />}
+          {permitidos.includes("acessos") && <Aba value="acessos" rotulo={t("usersProfiles.tabs.access")} />}
           {permitidos.includes("roles") && <Aba value="roles" rotulo={t("usersProfiles.tabs.roles")} contador={rolesPerfis.estado.carregando ? undefined : roles.length} />}
           {permitidos.includes("portal") && <Aba value="portal" rotulo={t("usersProfiles.tabs.portal")} contador={listaPronta ? dados.clientes.length : undefined} />}
         </ListaAbas>
@@ -123,6 +137,15 @@ const ConteudoPerfis = ({ permitidos, tem }: ConteudoPerfisProps) => {
               />
             ) : (
               <EstadoCargaUtilizadores carregando={dados.carregando} semOrganizacao={dados.semOrganizacao} erro={dados.erro} aoTentarDeNovo={dados.recarregar} />
+            )}
+          </TabsContent>
+        )}
+        {permitidos.includes("acessos") && (
+          <TabsContent value="acessos" className="mt-0">
+            {separador === "acessos" && (
+              <Suspense fallback={<p role="status" className="text-[15px] text-muted-foreground">A abrir os acessos…</p>}>
+                <AbaAcessos aoVerPerfil={verPerfil} />
+              </Suspense>
             )}
           </TabsContent>
         )}

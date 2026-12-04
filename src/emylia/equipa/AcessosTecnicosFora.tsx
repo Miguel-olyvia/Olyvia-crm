@@ -7,7 +7,7 @@
 //     password e entra com o perfil que já tem.
 //   · os técnicos de fora com acesso (mandar outro link, tirar) e, recolhidos, os que já entram com a conta da empresa.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Copy, KeyRound, Link2, MessageCircle, RefreshCw, Share2, UserX } from "lucide-react";
+import { Check, Copy, KeyRound, Link2, MessageCircle, Pencil, RefreshCw, Share2, ShieldCheck, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { EquipaObra } from "./equipasObra";
@@ -28,11 +28,15 @@ interface Props {
   equipas: readonly EquipaObra[];
   /** Para os testes: o endereço de onde sai o link. */
   origem?: string;
+  /** 4/12: na área dos acessos (Utilizadores e perfis): abre o perfil e as permissões de quem tem conta da empresa. */
+  aoVerPerfil?: (a: AcessoTecnico) => void;
+  /** 4/12: abre a ficha do técnico (nome e ofícios). */
+  aoEditarTecnico?: (pessoaId: string) => void;
 }
 
 type Link = { pessoa: string; nome: string; url: string; primeira: boolean };
 
-export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem }: Props) {
+export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem, aoVerPerfil, aoEditarTecnico }: Props) {
   const [L, setL] = useState<AcessoTecnico[] | null>(null);
   const [erroLer, setErroLer] = useState<string | null>(null);
   const [erroAcao, setErroAcao] = useState<{ pessoa: string | null; t: string } | null>(null);
@@ -118,6 +122,12 @@ export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem }:
   };
 
   if (!sb || !org) return null;
+  const botaoPerfil = (a: AcessoTecnico) => aoVerPerfil && a.tipo !== "tecnico_fora" ? (
+    <Button type="button" variant="ghost" className="min-h-11" onClick={() => aoVerPerfil(a)}><ShieldCheck className="mr-1.5 h-4 w-4" aria-hidden="true" />Perfil e permissões</Button>
+  ) : null;
+  const botaoEditar = (id: string) => aoEditarTecnico && tec(id) ? (
+    <Button type="button" variant="ghost" className="min-h-11" onClick={() => aoEditarTecnico(id)}><Pencil className="mr-1.5 h-4 w-4" aria-hidden="true" />Editar</Button>
+  ) : null;
   const erroDe = (pessoa: string | null) => erroAcao && erroAcao.pessoa === pessoa
     ? <p role="alert" className="basis-full rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">{erroAcao.t}</p> : null;
   const texto = (l: Link) => (l.primeira ? mensagemPrimeiraEntrada : mensagemParaTecnico)(l.nome, empresa, l.url);
@@ -195,6 +205,7 @@ export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem }:
                       <Button type="button" variant="outline" className="min-h-11" disabled={aFazer} onClick={() => void criarPrimeira(a)}>
                         <Link2 className="mr-1.5 h-4 w-4" aria-hidden="true" />{porAbrir ? "Mandar outro link" : "Link da primeira entrada"}
                       </Button>
+                      {botaoPerfil(a)}
                       {erroDe(a.pessoaId)}
                     </li>
                   );
@@ -221,6 +232,7 @@ export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem }:
                           <p className={cn("break-words text-sm", a.estado === "ativo" ? "text-success" : "text-muted-foreground")}>{estado}</p>
                         </div>
                         <div className="flex flex-wrap gap-2">
+                          {botaoEditar(a.pessoaId)}
                           {temAcesso && outro !== a.pessoaId && <Button type="button" variant="ghost" className="min-h-11" onClick={() => { setOutro(a.pessoaId); setEmail(a.email); setTirar(null); setErroAcao(null); }}><Link2 className="mr-1.5 h-4 w-4" aria-hidden="true" />Mandar outro link</Button>}
                           {!temAcesso && <Button type="button" variant="ghost" className="min-h-11" onClick={() => { setQuem(a.pessoaId); setEmail(a.email); }}><KeyRound className="mr-1.5 h-4 w-4" aria-hidden="true" />Dar acesso outra vez</Button>}
                           {temAcesso && tirar !== a.pessoaId && <Button type="button" variant="ghost" className="min-h-11 text-destructive hover:text-destructive" onClick={() => { setTirar(a.pessoaId); setOutro(null); }}><UserX className="mr-1.5 h-4 w-4" aria-hidden="true" />Tirar o acesso</Button>}
@@ -257,9 +269,12 @@ export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem }:
               <summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-medium">{grupos.entram.length} já entram com a conta da empresa</summary>
               <ul className="divide-y divide-border pb-1" aria-label="Entram com a conta da empresa">
                 {grupos.entram.map((a) => (
-                  <li key={a.pessoaId} className="py-2 text-sm">
-                    <span className="break-words font-medium">{nomeDe(a)}</span>
-                    <span className="text-muted-foreground">{nomeDe(a) !== a.email && a.email ? ` · ${a.email}` : ""}{a.contaPropria ? ` · ${a.contaPropria}` : ""}{a.ultimoAcesso ? ` · entrou a ${dataCurta(a.ultimoAcesso)}` : ""}</span>
+                  <li key={a.pessoaId} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
+                    <p className="min-w-0 flex-1">
+                      <span className="break-words font-medium">{nomeDe(a)}</span>
+                      <span className="text-muted-foreground">{nomeDe(a) !== a.email && a.email ? ` · ${a.email}` : ""}{a.contaPropria ? ` · ${a.contaPropria}` : ""}{a.ultimoAcesso ? ` · entrou a ${dataCurta(a.ultimoAcesso)}` : ""}</span>
+                    </p>
+                    {botaoPerfil(a)}
                   </li>
                 ))}
               </ul>

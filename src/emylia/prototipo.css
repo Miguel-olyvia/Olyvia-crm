@@ -241,8 +241,11 @@ html:has(.calma), html:has(.pn){scroll-behavior:auto!important}
    (Button, etc.) e os ecrãs antigos (.pg) mudam com eles.
    Contraste: texto secundário ~7:1 e primário ~6:1 sobre branco.
 ------------------------------------------------------------------ */
+/* 4/12 (Rúben: «aqui está cinza no background e aqui branco; devia estar tudo branco»): o fundo das páginas .calma (Negócios, Hoje,
+   Operações, Técnicos, Catálogo) era 220 20% 98%, um cinzento claro; passa a branco, como o resto da app (--background do index.css).
+   Os cartões separam-se pela borda (--border), não pelo fundo. */
 .calma{
-  --background:220 20% 98%; --foreground:224 28% 12%;
+  --background:0 0% 100%; --foreground:224 28% 12%;
   --card:0 0% 100%; --card-foreground:224 28% 12%; --popover:0 0% 100%; --popover-foreground:224 28% 12%;
   --primary:256 56% 48%; --primary-foreground:0 0% 100%;
   --secondary:220 14% 95%; --secondary-foreground:224 28% 12%;

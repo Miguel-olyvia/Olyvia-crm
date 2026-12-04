@@ -375,6 +375,8 @@ const App = () => (
                       <Route path="/users" element={<ProtectedRoute permission="users.view"><UsersNew /></ProtectedRoute>} />
                       {/* O editor antigo de roles deu lugar ao separador Roles de /utilizadores-perfis (que já pede roles.view). */}
                       <Route path="/roles" element={<Navigate to="/utilizadores-perfis?aba=roles" replace />} />
+                      {/* 4/12: a área dos acessos (super admin) é o separador Acessos de /utilizadores-perfis (que pede users.create). */}
+                      <Route path="/acessos" element={<Navigate to="/utilizadores-perfis?aba=acessos" replace />} />
                       <Route path="/api-keys" element={<ProtectedRoute permissions={["settings.update", "api_keys.view"]}><ApiKeys /></ProtectedRoute>} />
                       <Route path="/forms" element={<ProtectedRoute permission="forms.view"><Forms /></ProtectedRoute>} />
                       <Route path="/campaigns" element={<ProtectedRoute permission="campaigns.view"><Campaigns /></ProtectedRoute>} />

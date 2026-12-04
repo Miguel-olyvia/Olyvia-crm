@@ -20,7 +20,8 @@ vi.mock("@/integrations/supabase/client", () => ({
       : { select: () => ({ eq: () => ({ single: async () => ({ data: { numero: 1201 }, error: null }), maybeSingle: async () => ({ data: null, error: null }) }) }) }),
   },
 }));
-vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: ORG }, isLoading: false }) }));
+// 4/12: o HojeTecnico pergunta se é técnico de fora (SoTecnicoFora → useCompanyOpcional); sem isto o ecrã do técnico rebentava no teste
+vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: ORG }, isLoading: false }), useCompanyOpcional: () => ({ activeCompany: { id: ORG }, isLoading: false, userType: null }) }));
 // 04/11/2026: a página lê a permissão real de mandar ao portal (PermPortalNegocios); aqui tem-na toda (portal.manage)
 // 09/11: `perfil` null: todas; senão, só essas (o técnico só pelo papel não tem nenhuma no perfil)
 const perfil = vi.hoisted(() => ({ codigos: null as string[] | null }));
@@ -35,6 +36,17 @@ vi.mock("@/hooks/useMinhaPessoa", () => ({ useMinhaPessoa: () => ({ ...minha, ca
 
 import NegociosEmylia from "../NegociosEmylia";
 import { podeNeg } from "@/emylia/permissoes";
+
+// 4/12: os separadores saíram do topo da página; as vistas abrem-se pelo menu lateral, que só muda o endereço. Aqui, um menu de teste faz o mesmo.
+function Menu() {
+  const n = useNavigate();
+  return <>{([["Hoje", "?vista=hoje"], ["Negócios", ""], ["Operações", "?vista=operacoes"]] as const).map(([nome, q]) => (
+    <button key={nome} type="button" aria-label={"Menu " + nome} onClick={() => n({ search: q })}>{nome}</button>
+  ))}</>;
+}
+const irPeloMenu = (nome: "Hoje" | "Negócios" | "Operações") => fireEvent.click(screen.getByRole("button", { name: "Menu " + nome }));
+/** A vista que a página mostra (data-vista na raiz). */
+const vista = () => document.querySelector("[data-vista]")?.getAttribute("data-vista") ?? null;
 
 const CATALOGO = {
   parametros: { meses: 14, tsu: 23.75, seguros_ano: 713, horas_ano: 1345, horas_mes: 672, meses_desatualizado: 6, margem_minima: 28, margem_alvo: 35 },
@@ -53,6 +65,8 @@ const NEGOCIO = {
 describe("Negócios (Emylia ligada à base)", { timeout: 20000 }, () => {
   beforeEach(() => {
     rpc.mockReset(); gravarNovaLead.mockReset(); perfil.codigos = null; modoTeste.on = true;
+    // 4/12: o «Modo de teste» (com o «A ver como») começa fechado; aqui abre-se, como o super-admin o deixa nesta sessão do browser
+    sessionStorage.setItem("olyvia.modoTeste.aberto", "1");
     rpc.mockImplementation(async (fn: string) => {
       // 30/10 (20270101340000): os papéis do RH; aqui, quem vê todos (pessoas.edit pelo perfil da Olyvia)
       if (fn === "neg_meus_papeis") return { data: { papeis: [], pessoa: null, todos: true }, error: null };
@@ -96,13 +110,14 @@ describe("Negócios (Emylia ligada à base)", { timeout: 20000 }, () => {
   it("abrir um negócio põe-no no endereço; voltar atrás volta à lista; o endereço abre o negócio", async () => {
     const onde = { pesquisa: "", voltar: () => {} };
     function Espia() { const l = useLocation(), n = useNavigate(); onde.pesquisa = l.search; onde.voltar = () => n(-1); return null; }
-    render(comQuery(<MemoryRouter initialEntries={["/negocios"]}><NegociosEmylia /><Espia /></MemoryRouter>));
+    render(comQuery(<MemoryRouter initialEntries={["/negocios"]}><Menu /><NegociosEmylia /><Espia /></MemoryRouter>));
     await waitFor(() => expect(screen.queryAllByText("Marta Lima").length).toBeGreaterThan(0), { timeout: 8000 });
     fireEvent.click(screen.getAllByText("Marta Lima")[0]);
     await waitFor(() => expect(onde.pesquisa).toBe("?negocio=1101"));
     expect(screen.getByRole("heading", { level: 1, name: "Marta Lima" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Operações" }));
+    irPeloMenu("Operações");
     await waitFor(() => expect(onde.pesquisa).toBe("?vista=operacoes"));
+    await waitFor(() => expect(vista()).toBe("operacoes"));
     onde.voltar();
     await waitFor(() => expect(screen.queryByRole("heading", { level: 1, name: "Marta Lima" })).toBeTruthy());
     expect(onde.pesquisa).toBe("?negocio=1101");
@@ -156,15 +171,15 @@ describe("Negócios (Emylia ligada à base)", { timeout: 20000 }, () => {
   });
 
   it("o Hoje e as Operações abrem na página (Fase 3), também como técnico, sem o aviso de ecrã por ligar e sem gravar", async () => {
-    render(comQuery(<MemoryRouter><NegociosEmylia /></MemoryRouter>));
+    render(comQuery(<MemoryRouter><Menu /><NegociosEmylia /></MemoryRouter>));
     await waitFor(() => expect(screen.queryAllByText("Marta Lima").length).toBeGreaterThan(0), { timeout: 8000 });
-    fireEvent.click(screen.getByRole("button", { name: "Operações" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Operações" }).getAttribute("aria-current")).toBe("page"));
-    fireEvent.click(screen.getByRole("button", { name: "Hoje" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Hoje" }).getAttribute("aria-current")).toBe("page"));
+    irPeloMenu("Operações");
+    await waitFor(() => expect(vista()).toBe("operacoes"));
+    irPeloMenu("Hoje");
+    await waitFor(() => expect(vista()).toBe("hoje"));
     fireEvent.change(screen.getByLabelText("A ver como"), { target: { value: "tecnico" } });
     await new Promise((r) => setTimeout(r, 300));
-    expect(screen.getByRole("button", { name: "Hoje" }).getAttribute("aria-current")).toBe("page");
+    expect(vista()).toBe("hoje");
     expect(screen.queryByText("Este ecrã ainda não está ligado")).toBeNull();
     expect(rpc.mock.calls.filter(([fn]) => fn === "neg_guardar_negocio" || fn === "obra_guardar_negocio")).toHaveLength(0);
   });
@@ -188,7 +203,7 @@ describe("Negócios (Emylia ligada à base)", { timeout: 20000 }, () => {
   });
   // 09/11 (20270111100000): o técnico só com negocios.obra.executar e negocios.obra.materiais (sem pessoas.view): só o Hoje e as Operações,
   // sem as ligações, e sem pedir o que a base lhe recusa
-  it("só com executar: separadores Hoje e Operações, sem ligações, sem as RPCs recusadas e sem gravar o negócio", async () => {
+  it("só com executar: abre no Hoje, as Operações abrem e os Negócios não, sem as RPCs recusadas e sem gravar o negócio", async () => {
     perfil.codigos = [];
     const antes = rpc.getMockImplementation()!;
     rpc.mockImplementation(async (fn: string, ...r: unknown[]) => {
@@ -197,19 +212,50 @@ describe("Negócios (Emylia ligada à base)", { timeout: 20000 }, () => {
       if (fn === "neg_historico_autores" || fn === "neg_rececoes_ler" || fn === "neg_respostas_ler" || fn === "neg_gestores_obra") return { data: [], error: null };
       return antes(fn, ...r);
     });
-    render(comQuery(<MemoryRouter><NegociosEmylia /></MemoryRouter>));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Hoje" }).getAttribute("aria-current")).toBe("page"), { timeout: 8000 });
+    render(comQuery(<MemoryRouter><Menu /><NegociosEmylia /></MemoryRouter>));
+    await waitFor(() => expect(vista()).toBe("hoje"), { timeout: 8000 });
     await waitFor(() => expect(rpc.mock.calls.some(([fn]) => fn === "neg_ler_negocios")).toBe(true), { timeout: 8000 });
     await new Promise((r) => setTimeout(r, 300));
-    expect(screen.queryByRole("button", { name: "Negócios" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Operações" })).toBeTruthy();
-    for (const n of ["Pessoas", "Inventário", "Catálogo e custos"]) expect(screen.queryByRole("button", { name: n })).toBeNull();
+    expect(vista()).toBe("hoje"); // os Negócios (a vista por omissão) pedem pessoas.view: fica no Hoje
     const recusadas = ["neg_dados_pagamento_ler", "neg_sugestoes_formulario", "neg_ler_campos_config", "rpc_client_order_list_readiness",
       "neg_ler_linhas_modelo", "neg_guardar_negocio", "neg_vista_cliente_guardar"];
     expect(rpc.mock.calls.filter(([fn]) => recusadas.includes(fn as string)).map(([fn]) => fn)).toEqual([]);
     expect(screen.queryByText(/Não gravou/)).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Operações" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Operações" }).getAttribute("aria-current")).toBe("page"));
+    irPeloMenu("Operações");
+    await waitFor(() => expect(vista()).toBe("operacoes"));
+    // pedir os Negócios pelo endereço não os abre a quem não os pode ver: volta ao Hoje
+    irPeloMenu("Negócios");
+    await waitFor(() => expect(vista()).toBe("hoje"));
+  });
+
+  // 4/12 (Rúben: «parece que tenho um site a abrir dentro do site»): sem separadores nem ligações no topo; o andaime de teste fica atrás de
+  // um botão «Modo de teste», fechado por omissão, que mostra os seletores na própria linha
+  it("4/12: sem barra de vistas no topo; o «Modo de teste» começa fechado e abre o «A ver como» na linha", async () => {
+    sessionStorage.removeItem("olyvia.modoTeste.aberto");
+    render(comQuery(<MemoryRouter><NegociosEmylia /></MemoryRouter>));
+    await waitFor(() => expect(screen.queryAllByText("Marta Lima").length).toBeGreaterThan(0), { timeout: 8000 });
+    expect(screen.queryByRole("navigation", { name: "Vistas" })).toBeNull();
+    for (const n of ["Hoje", "Operações", "Pessoas", "Inventário", "Equipas de obra", "Catálogo e custos"]) expect(screen.queryByRole("button", { name: n })).toBeNull();
+    const botao = await screen.findByRole("button", { name: "Modo de teste" });
+    expect(botao.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByLabelText("A ver como")).toBeNull();
+    fireEvent.click(botao);
+    expect(botao.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("group", { name: "Modo de teste" })).toBeTruthy();
+    expect(screen.getByLabelText("A ver como")).toBeTruthy();
+    expect(sessionStorage.getItem("olyvia.modoTeste.aberto")).toBe("1");
+    fireEvent.click(botao);
+    expect(screen.queryByLabelText("A ver como")).toBeNull();
+    expect(sessionStorage.getItem("olyvia.modoTeste.aberto")).toBe("0");
+  });
+
+  it("4/12: um utilizador sem o andaime de teste não vê o «Modo de teste»", async () => {
+    modoTeste.on = false;
+    render(comQuery(<MemoryRouter><NegociosEmylia /></MemoryRouter>));
+    await waitFor(() => expect(screen.queryAllByText("Marta Lima").length).toBeGreaterThan(0), { timeout: 8000 });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(screen.queryByRole("button", { name: "Modo de teste" })).toBeNull();
+    expect(screen.queryByLabelText("A ver como")).toBeNull();
   });
 
   // 5/11: em /negocios as ações decidem-se pelas permissões reais (fn_cat_pode, como o servidor), e não pela tabela fixa do papel escolhido

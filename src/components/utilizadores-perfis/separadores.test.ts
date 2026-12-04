@@ -18,6 +18,10 @@ describe("separadoresPermitidos", () => {
     expect(separadoresPermitidos(com())).toEqual([]);
     expect(separadoresPermitidos(com("users.create", "roles.edit"))).toEqual([]);
   });
+  it("Acessos pede users.view e users.create", () => {
+    expect(separadoresPermitidos(com("users.view", "users.create"))).toEqual(["utilizadores", "acessos", "portal"]);
+    expect(separadoresPermitidos(com("users.view", "users.create", "roles.view"))).toEqual(["utilizadores", "acessos", "roles", "portal"]);
+  });
   it("o Portal pede a permissão que a sub-aba de clientes já exigia", () => {
     expect(PERMISSAO_SEPARADOR.portal).toBe("users.view");
   });

@@ -2,7 +2,7 @@
 // Os dados e as gravações seguem as permissões reais (nada disto toca na base).
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useNavigate } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 // 12/11: a página lê as visitas do negócio aberto com o React Query (useVisitasDoNegocio, eb14c0bd)
@@ -50,7 +50,8 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
-vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: empresa.id }, isLoading: false }) }));
+// 4/12: o HojeTecnico pergunta se é técnico de fora (SoTecnicoFora → useCompanyOpcional); sem isto o ecrã do técnico rebentava no teste
+vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: empresa.id }, isLoading: false }), useCompanyOpcional: () => ({ activeCompany: { id: empresa.id }, isLoading: false, userType: null }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ isSystemAdmin: real.admin, hasPermission: (c: string) => !real.perfil || real.perfil.includes(c), loading: false }) }));
 vi.mock("@/emylia/HojeSimples", async (orig) => {
   const m = await orig<typeof import("@/emylia/HojeSimples")>();
@@ -88,8 +89,26 @@ const NEGOCIO_COM_EC = { ...NEGOCIO, ec: { contract_id: "c1", order_number: "EC1
 const ASSISTENTE = ["negocios.contacto.registar", "pessoas.view", "pessoas.edit"];
 const COMERCIAL = [...ASSISTENTE, "negocios.visita.gerir", "negocios.visita.preencher", "negocios.orcamento.editar", "negocios.proposta.enviar"];
 
+// 4/12: os separadores saíram do topo da página; as vistas abrem-se pelo menu lateral, que só muda o endereço. Aqui, um menu de teste faz o mesmo.
+function Menu() {
+  const n = useNavigate();
+  return <>{([["Hoje", "?vista=hoje"], ["Negócios", ""], ["Operações", "?vista=operacoes"]] as const).map(([nome, q]) => (
+    <button key={nome} type="button" aria-label={"Menu " + nome} onClick={() => n({ search: q })}>{nome}</button>
+  ))}</>;
+}
+const irPeloMenu = (nome: "Hoje" | "Negócios" | "Operações") => fireEvent.click(screen.getByRole("button", { name: "Menu " + nome }));
+/** A vista que a página mostra (data-vista na raiz). */
+const vista = () => document.querySelector("[data-vista]")?.getAttribute("data-vista") ?? null;
+/** Com a simulação, a vista pedida pelo menu abre se a função a deixar ver; senão, a página fica no Hoje. */
+const abreOperacoes = async (abre: boolean) => {
+  irPeloMenu("Operações");
+  await waitFor(() => expect(vista()).toBe(abre ? "operacoes" : "hoje"));
+  irPeloMenu("Negócios");
+  await waitFor(() => expect(vista()).not.toBe("operacoes"));
+};
+
 const abrir = async () => {
-  render(comQuery(<MemoryRouter><NegociosEmylia /></MemoryRouter>));
+  render(comQuery(<MemoryRouter><Menu /><NegociosEmylia /></MemoryRouter>));
   await waitFor(() => expect(screen.queryAllByText("Marta Lima").length).toBeGreaterThan(0), { timeout: 8000 });
   await screen.findByLabelText("Simular função");
 };
@@ -105,6 +124,8 @@ describe("Simular função (só no ecrã)", { timeout: 20000 }, () => {
   beforeEach(() => {
     rpc.mockReset(); empresa.id = ORG; real.admin = true; real.modoTeste = true; real.filtrosRoles = null; real.perfil = null; real.papeis = { papeis: [], pessoa: null, todos: true }; real.negocios = [NEGOCIO];
     funcoesBase.espera = null; hoje.simples = null; hoje.tecnico = null; perda.atual = null;
+    // 4/12: o «Modo de teste» (onde estão os seletores) começa fechado; aqui abre-se, como o super-admin o deixa nesta sessão do browser
+    sessionStorage.setItem("olyvia.modoTeste.aberto", "1");
     funcoesBase.roles = { data: [{ id: "r1", code: "assistente", name: "Assistente comercial" }, { id: "r2", code: "comercial", name: "Comercial" }], error: null };
     funcoesBase.codigos = { r1: ASSISTENTE, r2: COMERCIAL };
     rpc.mockImplementation(async (fn: string, a?: unknown) => {
@@ -129,7 +150,7 @@ describe("Simular função (só no ecrã)", { timeout: 20000 }, () => {
     expect([...sel.options].map((o) => o.textContent)).toEqual(["A minha (real)", "Assistente comercial", "Comercial"]);
     expect(sel.value).toBe("");
     expect(screen.queryByText(/A simular a função/)).toBeNull();
-    expect(screen.getByRole("button", { name: "Operações" })).toBeTruthy();
+    await abreOperacoes(true);
   });
 
   it("a assistente (só até ao Contacto): faixa com texto e aviso, soAteAoContacto, sem Operações, passos seguintes desligados, papéis do «A ver como» pelas permissões", async () => {
@@ -144,8 +165,8 @@ describe("Simular função (só no ecrã)", { timeout: 20000 }, () => {
     expect(soAteAoContacto()).toBe(true);
     expect(permEmFaltaDoPasso({ role: "comercial" }, "marcarVisita")).toBe("visita.gerir");
     expect(permEmFaltaDoPasso({ role: "comercial" }, "contactar")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Operações" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Negócios" })).toBeTruthy();
+    await abreOperacoes(false);
+    await waitFor(() => expect(vista()).toBe("negocios"));
     await waitFor(() => expect(papeisDoAVerComo()).toEqual(["Comercial"]));
     expect((screen.getByLabelText("Simular função") as HTMLSelectElement).value).toBe("r1");
   });
@@ -165,7 +186,7 @@ describe("Simular função (só no ecrã)", { timeout: 20000 }, () => {
     fireEvent.click(screen.getByRole("button", { name: "Voltar à minha" }));
     await waitFor(() => expect(screen.queryByText(/A simular a função/)).toBeNull());
     expect(permEmFaltaDoPasso({ role: "comercial" }, "enviarContrato")).toBeNull();
-    expect(screen.getByRole("button", { name: "Operações" })).toBeTruthy();
+    await abreOperacoes(true);
     expect(papeisDoAVerComo()).toEqual(papeisReais);
     expect((screen.getByLabelText("Simular função") as HTMLSelectElement).value).toBe("");
   });
@@ -181,10 +202,10 @@ describe("Simular função (só no ecrã)", { timeout: 20000 }, () => {
 
   it("se a vista atual deixa de ser permitida, volta ao Hoje", async () => {
     await abrir();
-    fireEvent.click(screen.getByRole("button", { name: "Operações" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Operações" }).getAttribute("aria-current")).toBe("page"));
+    irPeloMenu("Operações");
+    await waitFor(() => expect(vista()).toBe("operacoes"));
     await simular("Assistente comercial");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Hoje" }).getAttribute("aria-current")).toBe("page"));
+    await waitFor(() => expect(vista()).toBe("hoje"));
   });
 
   it("uma função sem nenhuma permissão não vale por «a minha»: nada de separadores de negócios e a faixa diz qual", async () => {
@@ -192,9 +213,11 @@ describe("Simular função (só no ecrã)", { timeout: 20000 }, () => {
     await abrir();
     await simular("Assistente comercial");
     await screen.findByText(/A simular a função Assistente comercial\./);
-    expect(screen.queryByRole("button", { name: "Negócios" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Operações" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Hoje" })).toBeTruthy();
+    // nem os Negócios (a vista em que estava) nem as Operações: fica no Hoje
+    await waitFor(() => expect(vista()).toBe("hoje"));
+    irPeloMenu("Operações");
+    await new Promise((r) => setTimeout(r, 200));
+    expect(vista()).toBe("hoje");
   });
 
   it("uma função de técnico (negocios.obra.tecnico) abre como Técnico de obra", async () => {
@@ -247,7 +270,7 @@ describe("Simular função (só no ecrã)", { timeout: 20000 }, () => {
     expect(erro.textContent).toContain("sem rede");
     expect(screen.queryByLabelText("Simular função")).toBeNull();
     expect(screen.getByLabelText("A ver como")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Operações" })).toBeTruthy();
+    expect(vista()).toBe("negocios");
   });
 
   // ---- a conta real manda no que se lê e se grava; a simulação só desenha ----

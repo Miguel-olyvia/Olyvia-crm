@@ -2,7 +2,7 @@
 // organização ativa. Ao abrir lê o Catálogo (carregarCatalogo) e os negócios (neg_ler_negocios) e monta-os como a Emylia os usa. Cada ação
 // do ecrã corre no motor da Emylia (acoes); depois, o que mudou grava-se negócio a negócio (sincronizarNegocios.ts). Um negócio novo nasce
 // pela "Nova lead" do CRM. O Pipeline da equipa do RH continua em /pipeline.
-// O papel ("A ver como") escolhe-se no topo até os papéis da Emylia estarem ligados aos utilizadores do CRM.
+// O papel ("A ver como") escolhe-se no «Modo de teste» (super-admin) até os papéis da Emylia estarem ligados aos utilizadores do CRM.
 // 28/10 (Fase 3): o Hoje de cada papel (o do técnico é o HojeTecnico) e as Obras (OperacoesSimples: a lista e a página da obra) abrem
 // aqui, com o mesmo Estado: o que se faz na obra grava-se pela obra_guardar_negocio, como o resto. O Inventário ainda não.
 import { NegocioOuEstudio } from "@/emylia/EstudioEmPagina";
@@ -10,6 +10,8 @@ import { VigiaAgentes } from "@/emylia/estudioObra/VigiaAgentes";
 import { NaFrente } from "@/emylia/NaFrente";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { FlaskConical } from "lucide-react";
+import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 import { EnderecoAtivo } from "@/lib/paramUrl";
 import { ecraDoEndereco, ecraDoEstado, ecraValido, irParaEcra, mesmoEcra, pesquisaDoEcra } from "@/emylia/enderecoNegocios";
 import { EV_ABRIR, EV_FASE, EV_PESQUISA, FASES_NOMES, negocioPorNome, responderOlyvia } from "@/emylia/comandoOlyvia";
@@ -99,15 +101,15 @@ import "@/emylia/blocosPagina.css";
 interface Toast extends Aviso { id: number }
 type Gravacao = { k: "parado" } | { k: "a-gravar" } | { k: "gravado"; n: number } | { k: "erro"; t: string };
 const VISTAS = new Set(["negocios", "negocio", "hoje", "operacoes"]);
-/** As vistas que se escolhem no topo (a ficha do negócio abre-se a partir da lista). 09/11: cada uma só aparece a quem a pode ver (vistaPermitida). */
-const SEPARADORES: [Vista, string][] = [["hoje", "Hoje"], ["negocios", "Negócios"], ["operacoes", "Operações"]];
 /** As vistas da Emylia que abrem uma página da Olyvia: as Pessoas do CRM, as encomendas de cliente do Inventário e o Catálogo e custos. */
 const PAGINA_REAL: Partial<Record<Vista, string>> = {
   pessoas: "/pessoas", leads: "/pessoas", clientes: "/pessoas", inventario: "/client-orders", catalogo: "/catalogo/servicos",
 };
-/** As mesmas ligações, ao lado dos separadores (como o menu do protótipo). 09/11: com a permissão de cada página; sem ela, não aparece. */
-const LIGACOES: [string, string, string][] = [["Pessoas", "/pessoas", "pessoas.view"], ["Inventário", "/client-orders", "client_orders.view"], ["Equipas de obra", "/equipas-obra", "pessoas.view"],
-  ["Catálogo e custos", "/catalogo/servicos", "services.view"]];
+/** 4/12 (Rúben: «parece um site a abrir dentro do site»): os separadores (Hoje, Negócios, Operações) e as ligações (Pessoas, Inventário,
+ *  Equipas de obra, Catálogo e custos) saíram do topo: tudo se abre pelo menu lateral e pelo endereço (?vista=hoje, ?vista=operacoes).
+ *  O «Modo de teste» do super-admin fica fechado por omissão; aberto, continua aberto nesta sessão do browser (as outras páginas e o voltar). */
+const CHAVE_MODO_TESTE = "olyvia.modoTeste.aberto";
+const lerModoTesteAberto = (): boolean => { try { return sessionStorage.getItem(CHAVE_MODO_TESTE) === "1"; } catch { return false; } };
 
 /** 10/11: a permissão que a rota de cada página real pede (ProtectedRoute em App.tsx) e o nome com que se avisa. As rotas só olham para o
  *  perfil da Olyvia: sem ela, a ligação levava a «Acesso negado». */
@@ -148,6 +150,11 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
   // 13/11 (Rúben, «testes reais com users reais na Mudelar»): os seletores «A ver como» e «Simular função» são andaime de teste
   // (super-admin no ambiente de testes, como as Ferramentas de teste). Um user real não os vê — tem o seu papel e pronto.
   const [andaimeTeste, setAndaimeTeste] = useState(false);
+  const [modoTesteAberto, setModoTesteAberto] = useState(lerModoTesteAberto);
+  const alternarModoTeste = () => setModoTesteAberto((v) => {
+    try { sessionStorage.setItem(CHAVE_MODO_TESTE, v ? "0" : "1"); } catch { /* sem armazenamento: fica só nesta página */ }
+    return !v;
+  });
   const simulados = simular.simulacao?.codigos ?? null;
   const simularRef = useRef<HTMLSelectElement>(null);
   const simuladosRef = useRef(simulados);
@@ -1115,59 +1122,54 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
   const foraDoAmbitoAqui = S.view === "negocio" && S.deal != null && !doCrm && foraDoAmbito.current.has(S.deal);
   const negocioSoLeitura = comOComercialAqui || foraDoAmbitoAqui;
 
-  if (isLoading) return <div className="p-6 text-muted-foreground">A carregar…</div>;
+  // 4/12: o «Modo de teste» só aparece ao super-admin no ambiente de teste (fn_modo_teste_para_mim, o mesmo das Ferramentas de teste).
+  // Antes, o «Simular função» aparecia a quem conseguisse ler as funções da organização; agora é andaime de teste como o «A ver como».
+  const temModoTeste = !verTecnicos && !soOMeuDia && andaimeTeste;
+  if (isLoading) return <OlyviaLoader className="min-h-[50vh] p-6" />;
   if (!org) return <div className="p-6">Escolha uma organização para ver os negócios.</div>;
   return (
     // 04/11/2026: a permissão real de mandar a proposta / o contrato ao portal, para os botões dos passos (permPortalPasso.tsx)
     <PermPortalNegocios>
     {/* 12/11: o passo, a fase que se lê e os Estúdios abertos também vão para o endereço (?passo=, ?fase=, ?estudio=) */}
     <EnderecoAtivo.Provider value={enderecoNoUrl ? "pesquisa" : false}>
-    <div className="pn calma pg-root min-h-full bg-background">
+    <div className="pn calma pg-root min-h-full bg-background" data-vista={S.view}>
       {/* 25/11 (plano «Obra Viva», etapa 3a): os agentes vigiam todas as obras enquanto a Olyvia está aberta (não desenha nada) */}
       {pronto && !verTecnicos && !soOMeuDia && <VigiaAgentes ctx={ctx} />}
-      {/* 9/11 (Rúben, telemóvel): o papel e o estado da gravação numa linha; as vistas numa fila que desliza na sua própria largura
-          (antes alargavam a página toda para 563 px e o ecrã fugia para o lado ao arrastar) */}
-      {!verTecnicos && !soOMeuDia && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 text-[15px] sm:justify-between sm:gap-3">
-        {andaimeTeste && <label className="flex min-w-0 items-center gap-2">
-          <span className="hidden text-muted-foreground sm:inline">A ver como</span>
-          <select aria-label="A ver como" className="min-h-10 max-w-[60vw] rounded-lg border border-input bg-card px-3 sm:max-w-none" value={S.role}
-            onChange={(e) => run(() => { S.role = escolhaRef.current = e.target.value as Papel; })}>
-            {(meus ? papeisPermitidos(meus) : VISTAS_NEGOCIO).map((p) => <option key={p} value={p}>{PAPEIS[p].n}</option>)}
-          </select>
-        </label>}
-        {/* 12/11: «Simular função» (só no ecrã): escolhe uma função da organização e o ecrã responde só com as permissões dela. Só depois de a
-            página abrir (os papéis e os dados ao abrir são os reais). */}
-        {simular.funcoes && simular.funcoes.length > 0 && (
-          <label className="flex min-w-0 items-center gap-2">
-            <span className="hidden text-muted-foreground sm:inline">Simular função</span>
-            <select ref={simularRef} aria-label="Simular função" aria-busy={simular.aLer} className="min-h-10 max-w-[60vw] rounded-lg border border-input bg-card px-3 sm:max-w-none" value={simular.simulacao?.id ?? ""}
-              disabled={!pronto} onChange={(e) => { if (!simular.aLer) void simular.escolher(e.target.value); }}>
-              <option value="">A minha (real)</option>
-              {simular.funcoes.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
-            </select>
-          </label>
-        )}
-        {simular.erro && <span role="alert" className="min-w-0 text-sm text-destructive">{simular.erro}</span>}
-        <nav aria-label="Vistas" className="order-last -mx-4 flex w-[calc(100%+2rem)] gap-1 overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:order-none sm:mx-0 sm:w-auto sm:overflow-visible sm:px-0">
-          {SEPARADORES.filter(([v]) => vistaPermitida(v)).map(([v, nome]) => {
-            const ativo = S.view === v || (v === "negocios" && S.view === "negocio");
-            return (
-              <button key={v} type="button" aria-current={ativo ? "page" : undefined} onClick={go(() => A.nav(v))}
-                className={"min-h-10 shrink-0 whitespace-nowrap rounded-lg px-3 " + (ativo ? "bg-primary/10 font-medium text-primary" : "text-muted-foreground hover:bg-muted")}>
-                {nome}
-              </button>
-            );
-          })}
-          {LIGACOES.filter(([, , codigo]) => podeRota(codigo)).map(([nome, para]) => (
-            <button key={para} type="button" onClick={() => navigate(para)} className="min-h-10 shrink-0 whitespace-nowrap rounded-lg px-3 text-muted-foreground hover:bg-muted">{nome}</button>
-          ))}
-        </nav>
-        <span role="status" aria-live="polite" className="ml-auto min-w-0 text-sm sm:ml-0 sm:text-[15px]">
-          {gravacao.k === "a-gravar" && <span className="text-muted-foreground">A gravar…</span>}
-          {gravacao.k === "gravado" && <span className="text-muted-foreground">Gravado</span>}
-          {gravacao.k === "erro" && <span className="text-destructive">Não gravou: {gravacao.t}</span>}
-        </span>
-      </div>}
+      {/* 4/12 (Rúben: «parece que tenho um site a abrir dentro do site»): sem barra no topo; a página começa logo pelo conteúdo. As vistas
+          abrem-se pelo menu lateral. O «A ver como» e o «Simular função» (andaime de teste, 13/11) ficam atrás de um botão discreto
+          «Modo de teste», só para o super-admin no ambiente de teste, e abrem-se na própria linha, sem janela por cima. */}
+      {temModoTeste && (
+        <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-2 px-4 pt-2 text-[15px]">
+          {modoTesteAberto && (
+            <div id="modo-teste-seletores" role="group" aria-label="Modo de teste" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+              <label className="flex min-w-0 items-center gap-2">
+                <span className="hidden text-muted-foreground sm:inline">A ver como</span>
+                <select aria-label="A ver como" className="min-h-11 max-w-[60vw] rounded-lg border border-input bg-card px-3 sm:max-w-none" value={S.role}
+                  onChange={(e) => run(() => { S.role = escolhaRef.current = e.target.value as Papel; })}>
+                  {(meus ? papeisPermitidos(meus) : VISTAS_NEGOCIO).map((p) => <option key={p} value={p}>{PAPEIS[p].n}</option>)}
+                </select>
+              </label>
+              {/* 12/11: «Simular função» (só no ecrã): escolhe uma função da organização e o ecrã responde só com as permissões dela. Só depois de a
+                  página abrir (os papéis e os dados ao abrir são os reais). */}
+              {simular.funcoes && simular.funcoes.length > 0 && (
+                <label className="flex min-w-0 items-center gap-2">
+                  <span className="hidden text-muted-foreground sm:inline">Simular função</span>
+                  <select ref={simularRef} aria-label="Simular função" aria-busy={simular.aLer} className="min-h-11 max-w-[60vw] rounded-lg border border-input bg-card px-3 sm:max-w-none" value={simular.simulacao?.id ?? ""}
+                    disabled={!pronto} onChange={(e) => { if (!simular.aLer) void simular.escolher(e.target.value); }}>
+                    <option value="">A minha (real)</option>
+                    {simular.funcoes.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                  </select>
+                </label>
+              )}
+            </div>
+          )}
+          {simular.erro && <span role="alert" className="min-w-0 text-sm text-destructive">{simular.erro}</span>}
+          <button type="button" onClick={alternarModoTeste} aria-expanded={modoTesteAberto} aria-controls={modoTesteAberto ? "modo-teste-seletores" : undefined}
+            className={"inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm hover:bg-muted " + (modoTesteAberto ? "font-medium text-foreground" : "text-muted-foreground")}>
+            <FlaskConical className="h-4 w-4" aria-hidden="true" />Modo de teste
+          </button>
+        </div>
+      )}
       {/* 12/11 (/tecnicos): sem a barra de cima, o estado da gravação fica num canto (o que se regista no ecrã do técnico grava) */}
       {(verTecnicos || soOMeuDia) && (
         <span role="status" aria-live="polite" className="pointer-events-none fixed bottom-3 left-3 z-40 rounded-full bg-card/95 px-3 py-1 text-sm shadow-[var(--shadow-sm)] empty:p-0 empty:shadow-none sm:pointer-events-auto sm:static sm:block sm:bg-transparent sm:px-8 sm:pt-3 sm:text-right sm:shadow-none">
@@ -1193,7 +1195,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
             <button type="button" onClick={perms.repetir} className="min-h-10 rounded-lg border border-input bg-card px-3 font-medium hover:bg-muted">Tentar de novo</button>
           </div>
         )
-        : !pronto || perms.leitura.k === "a-ler" ? <p className="p-6 text-muted-foreground">A ler os negócios…</p>
+        : !pronto || perms.leitura.k === "a-ler" ? <OlyviaLoader text="A ler os negócios…" className="min-h-[50vh] p-6" />
         : S.view === "hoje" ? (S.role === "tecnico" ? <HojeTecnico {...ctx} /> : <HojeSimples {...ctx} />)
         : S.view === "operacoes" ? <OperacoesSimples {...ctx} />
         : S.view === "negocio" && S.deal && S.deals.some((d) => d.id === S.deal) ? <>
@@ -1223,6 +1225,15 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
             </NegocioOuEstudio>
           </>
         : <NegociosSimples {...ctx} />}
+      {/* 4/12: sem a barra de cima, o estado da gravação fica colado ao fundo do ecrã, à esquerda (sticky: segue a largura da área da página,
+          com ou sem o menu lateral); vazio, não ocupa espaço */}
+      {!verTecnicos && !soOMeuDia && (
+        <span role="status" aria-live="polite" className="pointer-events-none sticky bottom-3 z-40 ml-4 block w-fit max-w-[calc(100%-2rem)] rounded-full bg-card/95 px-3 py-1 text-sm shadow-[var(--shadow-sm)] empty:p-0 empty:shadow-none">
+          {gravacao.k === "a-gravar" && <span className="text-muted-foreground">A gravar…</span>}
+          {gravacao.k === "gravado" && <span className="text-muted-foreground">Gravado</span>}
+          {gravacao.k === "erro" && <span className="text-destructive">Não gravou: {gravacao.t}</span>}
+        </span>
+      )}
       {/* 26/11: os avisos iam dentro da página e ficavam por baixo do Estúdio da obra («Antecipar o resto» parecia não fazer nada) */}
       {/* 29/11 (Rúben: «notificações devem aparecer no canto inferior esquerdo na obra»): no Estúdio da obra o painel da tarefa está à
           direita, por isso os avisos vão para a esquerda */}

@@ -3,7 +3,7 @@
 // a lista dos técnicos isolados. Uma pessoa só está numa equipa. Grava-se na base (neg_equipas_guardar); sem a função ainda aplicada,
 // fica neste browser e diz-se isso.
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, Plus, Trash2, Users, X } from "lucide-react";
+import { ArrowLeft, Check, KeyRound, Pencil, Plus, Trash2, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
@@ -14,6 +14,7 @@ import { useCatalogoDoEstudio } from "@/pages/prototipo-estudio/catalogoDoEstudi
 import { irPara } from "@/emylia/urlNegocio";
 import { usePermissions } from "@/hooks/usePermissions";
 import { AcessosTecnicosFora } from "@/emylia/equipa/AcessosTecnicosFora";
+import { EditarTecnico } from "@/emylia/equipa/EditarTecnico";
 
 const novoId = () => (crypto?.randomUUID?.() ?? `e-${Date.now()}-${Math.round(Math.random() * 1e6)}`);
 
@@ -27,9 +28,12 @@ export default function EquipasObra() {
   const [L, setL] = useState<EquipaObra[]>(daBase);
   const [msg, setMsg] = useState<{ t: string; ok: boolean } | null>(null);
   const [aGravar, setAGravar] = useState(false);
+  // 4/12 (Rúben: «editar info do técnico»): carregar no nome abre a ficha (nome, apelido, ofícios, no RH)
+  const [editar, setEditar] = useState<string | null>(null);
+  const [versao, setVersao] = useState(0);
   useEffect(() => { if (org) void carregarEquipasObra(supabase, org); }, [org]);
   useEffect(() => { setL(daBase); }, [daBase]);
-  const tecs = useMemo(() => [...TECS].sort((a, b) => a.sk.localeCompare(b.sk, "pt") || a.n.localeCompare(b.n, "pt")), [S]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tecs = useMemo(() => [...TECS].sort((a, b) => a.sk.localeCompare(b.sk, "pt") || a.n.localeCompare(b.n, "pt")), [S, versao]); // eslint-disable-line react-hooks/exhaustive-deps
   const ativas = L.filter((e) => e.ativa);
   const equipaDe = (id: string, menos?: string) => ativas.find((e) => e.id !== menos && e.membros.includes(id));
   const isolados = tecs.filter((x) => !equipaDe(x.id));
@@ -77,7 +81,9 @@ export default function EquipasObra() {
               <p className="text-sm text-muted-foreground">{e.membros.length} {e.membros.length === 1 ? "pessoa" : "pessoas"}{oficios.length ? ` · ${oficios.join(", ")}` : ""}</p>
               <ul className="flex flex-wrap gap-2">
                 {e.membros.map((m) => { const t = TECS.find((x) => x.id === m); return (
-                  <li key={m} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-muted pl-3 text-sm">{t ? `${t.n} · ${t.sk}` : "Pessoa que já não está no RH"}
+                  <li key={m} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-muted text-sm">
+                    {t ? <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-full pl-3 pr-1 text-left hover:underline" aria-label={`Editar ${t.n}`} onClick={() => setEditar(m)}>{t.n} <span className="text-muted-foreground">· {t.sk}</span><Pencil className="h-3 w-3 text-muted-foreground" aria-hidden="true" /></button>
+                      : <span className="pl-3">Pessoa que já não está no RH</span>}
                     <button type="button" className="grid h-9 w-9 place-items-center rounded-full hover:bg-background" aria-label={`Tirar ${t?.n ?? "a pessoa"} da equipa`} onClick={() => mudar(e.id, (x) => ({ ...x, membros: x.membros.filter((y) => y !== m) }))}><X className="h-3.5 w-3.5" /></button>
                   </li>); })}
               </ul>
@@ -97,13 +103,30 @@ export default function EquipasObra() {
 
       <section aria-labelledby="t-isolados" className="space-y-2">
         <h2 id="t-isolados" className="text-lg font-semibold">Técnicos isolados <span className="font-normal text-muted-foreground">· {isolados.length}</span></h2>
-        <p className="text-sm text-muted-foreground">Escolhem-se tarefa a tarefa, sozinhos.</p>
+        <p className="text-sm text-muted-foreground">Escolhem-se tarefa a tarefa, sozinhos. Carregue num nome para mudar o nome ou os ofícios.</p>
         <ul className="flex flex-wrap gap-2">
-          {isolados.map((x) => <li key={x.id} className="rounded-full border border-border bg-card px-3 py-1.5 text-sm"><b className="font-medium">{x.n}</b> <span className="text-muted-foreground">· {x.sk}</span></li>)}
+          {isolados.map((x) => (
+            <li key={x.id}>
+              <button type="button" aria-label={`Editar ${x.n}`} onClick={() => setEditar(x.id)}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-sm hover:bg-muted">
+                <b className="font-medium">{x.n}</b> <span className="text-muted-foreground">· {x.sk}</span><Pencil className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+              </button>
+            </li>
+          ))}
         </ul>
       </section>
 
-      {hasPermission("users.create") && <AcessosTecnicosFora sb={org ? (supabase as unknown as Parameters<typeof AcessosTecnicosFora>[0]["sb"]) : null} org={org} empresa={activeCompany?.name ?? ""} tecs={tecs} equipas={L} />}
+      {hasPermission("users.create") && (
+        <>
+          <AcessosTecnicosFora sb={org ? (supabase as unknown as Parameters<typeof AcessosTecnicosFora>[0]["sb"]) : null} org={org} empresa={activeCompany?.name ?? ""} tecs={tecs} equipas={L} aoEditarTecnico={setEditar} />
+          <p className="text-sm text-muted-foreground">
+            <button type="button" className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline-offset-4 hover:underline" onClick={() => irPara("/utilizadores-perfis?aba=acessos")}>
+              <KeyRound className="h-4 w-4" aria-hidden="true" />Todos os acessos, perfis e permissões
+            </button>
+          </p>
+        </>
+      )}
+      {editar && <EditarTecnico id={editar} fechar={() => setEditar(null)} aoMudar={() => setVersao((n) => n + 1)} />}
     </div>
   );
 }
