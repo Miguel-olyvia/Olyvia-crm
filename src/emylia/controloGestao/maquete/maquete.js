@@ -497,6 +497,9 @@ function linhasNeg() {
 }
 /* 03/12: uma só capacidade — as horas produtivas dos técnicos do RH (as mesmas que dividem os custos fixos), a escalar com o simulador */
 const capMes = () => P.horas_ano ? P.horas_mes * S.horas / P.horas_ano : 0;
+// 04/12 · a capacidade mensal vem das horas dos técnicos no RH (cat_horas_mes; sem dados, os parâmetros antigos): o texto diz qual
+const tecCap = () => HP && HP.fonte === "rh" && HP.tecnicos_contados != null ? HP.tecnicos_contados : TEC.length;
+const capFonteTxt = () => HP && HP.fonte === "rh" ? `Σ por técnico do RH: (dias de trabalho do contrato − feriados − férias) × horas do dia ÷ 12, ${num(tecCap())} técnicos` : "parâmetros antigos (horas por mês): nenhum técnico com horas no contrato no RH";
 /* Trabalho em carteira (27/11): horas que faltam fazer, separadas entre contratadas (com EC) e aceites sem EC. */
 function trabCart() {
   const cm = capMes(), ob = M.negs.filter(x => x.n.etapa === "obra"), as = M.negs.filter(x => x.n.etapa === "assinar");
@@ -539,10 +542,10 @@ function como() {
     rule: "Por receber = contratos assinados (com IVA) − pagamentos validados de faturas válidas. Vermelho: há faturas válidas vencidas por pagar · Amarelo: nada recebido de forma válida com contratos assinados, ou há faturas de teste excluídas · Verde: restantes." });
   const tc = trabCart(), cm = tc.cm, meses = tc.mC;
   out.push({ k: "cap", l: "Trabalho em carteira", v: `${num(meses, 1)} meses`, vs: `contratados por fazer · + ${num(tc.mA, 1)} meses aceites por assinar`, s: meses < 1.5 ? "bad" : (meses < 3 || meses > 12) ? "warn" : "ok",
-    w: `Para ${TEC.length} técnicos: ` + (meses < 1.5 ? "pouco trabalho contratado por fazer" : meses < 3 ? "menos de 3 meses contratados por fazer" : meses > 12 ? "mais de 12 meses contratados, falta capacidade" : "entre 3 e 12 meses contratados por fazer"),
-    h: `contratado (com EC) por fazer <b>${num(tc.hC)} h</b> ÷ <b>${num(cm)} h/mês</b> (horas dos técnicos no RH) = <b>${num(meses, 1)} meses</b> · aceite sem EC por fazer <b>${num(tc.hA)} h</b> = + ${num(tc.mA, 1)} meses · vendidas ${num(T.horas)} h, já feitas ${num(tc.hFeitas)} h`, go: "#/geral/set/cap",
+    w: `Para ${num(tecCap())} técnicos: ` + (meses < 1.5 ? "pouco trabalho contratado por fazer" : meses < 3 ? "menos de 3 meses contratados por fazer" : meses > 12 ? "mais de 12 meses contratados, falta capacidade" : "entre 3 e 12 meses contratados por fazer"),
+    h: `contratado (com EC) por fazer <b>${num(tc.hC)} h</b> ÷ <b>${num(cm)} h/mês</b> (${HP && HP.fonte === "rh" ? "horas dos técnicos no RH" : "parâmetros antigos: nenhum técnico com horas no contrato"}) = <b>${num(meses, 1)} meses</b> · aceite sem EC por fazer <b>${num(tc.hA)} h</b> = + ${num(tc.mA, 1)} meses · vendidas ${num(T.horas)} h, já feitas ${num(tc.hFeitas)} h`, go: "#/geral/set/cap",
     h2: `<b>${num(tc.hC)} h</b> contratadas por fazer · <b>${num(cm)} h/mês</b> de capacidade`,
-    rule: "Meses contratados por fazer = horas que faltam fazer nos negócios com EC emitida ÷ capacidade mensal dos técnicos (nº de técnicos × horas produtivas/ano ÷ 12). As horas já feitas não contam; os aceites sem EC aparecem à parte («+ meses aceites por assinar») e não entram na cor. Verde: 3 a 12 meses contratados por fazer · Amarelo: 1,5 a 3 meses, ou mais de 12 (falta capacidade) · Vermelho: menos de 1,5 meses." });
+    rule: `Meses contratados por fazer = horas que faltam fazer nos negócios com EC emitida ÷ capacidade mensal dos técnicos (${capFonteTxt()}). As horas já feitas não contam; os aceites sem EC aparecem à parte («+ meses aceites por assinar») e não entram na cor. Verde: 3 a 12 meses contratados por fazer · Amarelo: 1,5 a 3 meses, ou mais de 12 (falta capacidade) · Vermelho: menos de 1,5 meses.` });
   return out;
 }
 const IVA = '<span class="iva">com IVA</span>';
@@ -1389,7 +1392,10 @@ function eqob() {
     const fim = Math.max(1, ...o.tarefas.map(t => (t.dia || 0) + Math.max(1, t.dur || 0)));
     const ob = D.obras.find(x => x.id === o.id || x.codigo === o.codigo), datas = o.inicio ? diasDaObra(deIso(o.inicio), fim + 1, ob && ob.pl ? ob.pl.trabalho : null) : null;
     const dataDe = k => (datas && k != null && datas[k]) || null;
-    const tar = new Map(o.tarefas.map(t => [t.i, { ...t, ini: t.dia == null ? null : dataDe(t.dia), fim: t.dia == null ? null : dataDe(t.dia + Math.max(1, t.dur || 0) - 1) }]));
+    // 04/12 · com o plano da obra no painel, as datas são as da barra no Gantt (atrasada +N; acabada até ao dia em que acabou)
+    const P = ob ? pv(ob) : null, dPl = P ? diasDaObra(deIso(P.p.inicio), P.fimV + 1, P.p.trabalho) : null;
+    const barra = t => { const x = P && t.i != null && P.vis[t.i] && P.p.tasks[t.i] && P.p.tasks[t.i].nome === t.nome ? P.vis[t.i] : null; if (!x) return null; const a = dPl[x.dia], b = dPl[x.dia + x.dur + Math.max(0, x.atraso) - 1]; return a && b ? { a, b } : null; };
+    const tar = new Map(o.tarefas.map(t => { const g = barra(t); return [t.i, { ...t, ini: g ? g.a : t.dia == null ? null : dataDe(t.dia), fim: g ? g.b : t.dia == null ? null : dataDe(t.dia + Math.max(1, t.dur || 0) - 1) }]; }));
     return [o.id, { ...o, tar, ob: D.obras.find(x => x.id === o.id) || null }];
   }));
   const EQ = new Map(D.equip.map(e => [e.id, e]));
@@ -1595,7 +1601,7 @@ function drNeg(id) {
     h += `<div class="sec">Orçamento ${esc(q.numero)} v${q.versao}</div>
     <p class="ts">Estado ${esc(q.estado)}${q.enviado ? ` · enviado ${dt(q.enviado)}` : ""}${q.aceite ? ` · aceite ${dt(q.aceite)}` : ""}${q.desc ? ` · desconto ${pct(q.desc)}` : ""}${q.aprovacao ? ` · margem ${esc(q.aprovacao)}` : ""}${c ? ` · custo fixado na proposta em ${c.n_congeladas} de ${c.n_linhas} linhas` : ""}</p>`;
     if (c) {
-      const rows = [["Mão de obra", c.mao_obra, x && x.eac.mo, "c-mo", `${num(c.horas, 1)} h × €/h do ofício`], ["Materiais", c.custo_materiais, x && x.eac.mat, "c-mat", "linhas material × custo_un"], ["Consumíveis", c.consumiveis, x && x.eac.cons, "c-cons", "por serviço"], ["Equipamentos", c.equipamentos, x && x.eac.eq, "c-eq", "€/h × horas por serviço"], ["Estrutura", c.estrutura, x && x.eac.est, "c-est", `${num(c.horas, 1)} h × ${eh(D.est.taxa)}`], ["Ajustes", c.ajuste, x && c.ajuste, "c-aj", "ajuste_un fixado (prazo, arredondamento)"]];
+      const rows = [["Mão de obra", c.mao_obra, x && x.eac.mo, "c-mo", `${num(c.horas, 1)} h × €/h do ofício`], ["Materiais", c.custo_materiais, x && x.eac.mat, "c-mat", "linhas material × custo_un"], ["Consumíveis", c.consumiveis, x && x.eac.cons, "c-cons", "por serviço"], ["Equipamentos", c.equipamentos, x && x.eac.eq, "c-eq", "€/h × horas por serviço"], ["Estrutura", c.estrutura, x && x.eac.est, "c-est", c.horas ? `${num(c.horas, 1)} h × ${eh(c.estrutura / c.horas)} (taxa fixada na proposta${Math.abs(c.estrutura / c.horas - D.est.taxa) > 0.005 ? `; hoje ${eh(D.est.taxa)}` : ""})` : "sem horas na proposta"], ["Ajustes", c.ajuste, x && c.ajuste, "c-aj", "ajuste_un fixado (prazo, arredondamento)"]];
       h += `<div class="tw" style="margin-top:8px"><table><thead><tr><th>Parte</th><th class="r">Fixado na proposta</th><th class="r">Estimado no fim</th><th>Real</th></tr></thead><tbody>
       ${rows.map(([l, v, e, cl, s], i) => { const real = i === 0 ? (n.obras.some(o => o.nReal) ? '<span class="b ok">horas registadas</span>' : '<span class="b neu">sem registo</span>') : i === 1 ? (n.pos.length ? '<span class="b ok">POs</span>' : '<span class="b neu">sem compras</span>') : i === 5 ? "" : '<span class="b neu">sem registo real</span>';
         return `<tr><td>${cl ? `<i class="${cl}" style="display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px"></i>` : ""}${l}<div class="ts">${s}</div></td><td class="r">${eur(v, 1)}</td><td class="r">${e == null ? "—" : eur(e, 1)}</td><td>${real}</td></tr>`; }).join("")}
@@ -1728,7 +1734,7 @@ function drSet(key) {
       <div class="fx"><span class="t">${pl(xs.length, "proposta", "propostas")}<small>com máquinas${semEq ? ` (${semEq} sem nenhuma)` : ""}</small></span><span class="o">=</span><span class="t res">${eur(T.orc_eq)}<small>desgaste das máquinas já vendido</small></span></div>
       <p class="ts" style="margin-top:6px">É ${pct(T.orc_eq / T.pf, 2)} do preço da carteira. Não é dinheiro em caixa: entra à medida que as obras são faturadas e pagas.</p>
       <div class="sec">4 · Comparado com o que as máquinas custam</div>
-      <p class="ts">As máquinas custaram ${eur(compra)}. Com as horas de uso por ano do Catálogo, custam cerca de ${eur(ano)} por ano em desgaste e manutenção.${noPer != null ? ` A carteira tem trabalho para cerca de ${num(mCart, 1)} meses (${num(T.horas)} h ÷ ${num(cm)} h por mês da equipa); nesse tempo, as máquinas custam cerca de <b>${eur(noPer)}</b>. O que foi vendido paga <b>${pct(T.orc_eq / noPer, 0)}</b> disso.${T.orc_eq / noPer < 0.5 ? " É pouco: ou os serviços do Catálogo têm poucas horas de máquina, ou as máquinas são usadas sem entrar nos orçamentos, ou as horas de uso por ano do Catálogo estão altas." : ""}` : ""}</p>
+      <p class="ts">As máquinas custaram ${eur(compra)}. Com as horas de uso por ano do Catálogo, custam cerca de ${eur(ano)} por ano em desgaste e manutenção.${noPer != null ? ` Todas as horas vendidas nas propostas aceites (${num(T.horas)} h, já feitas incluídas) dão para cerca de ${num(mCart, 1)} meses da equipa (÷ ${num(cm)} h por mês); nesse tempo, as máquinas custam cerca de <b>${eur(noPer)}</b>. O que foi vendido paga <b>${pct(T.orc_eq / noPer, 0)}</b> disso.${T.orc_eq / noPer < 0.5 ? " É pouco: ou os serviços do Catálogo têm poucas horas de máquina, ou as máquinas são usadas sem entrar nos orçamentos, ou as horas de uso por ano do Catálogo estão altas." : ""}` : ""}</p>
       ${(() => { const X = eqob(), R = X && X.realEq ? [...X.realEq.values()].filter(r => r.n > 0) : null; return R && R.length ? `<p class="ts">Uso real até hoje (tarefas feitas ou validadas): ${num(sum(R.map(r => r.h)), 1)} h de máquina em ${pl(R.length, "máquina", "máquinas")}, ${eur(sum(R.map(r => r.custo)), 2)} ao €/h do Catálogo. O vendido cobre a carteira toda; o real só conta o que já foi feito.</p>` : `<p class="ts">Ainda nenhuma tarefa que use uma máquina foi dada como feita; por isso não dá para comparar o vendido com o gasto.</p>`; })()}
       <div class="sec">5 · Negócio a negócio</div>`; }
   else if (key === "cat-est") {
@@ -1827,7 +1833,7 @@ function simUI() {
   set("#s-tsu", S.tsu); set("#s-h", S.horas); set("#s-est", S.est); set("#s-mat", S.mat);
   $("#v-tsu").textContent = num(S.tsu, 2) + " %"; $("#v-h").textContent = num(S.horas) + " h"; $("#v-est").textContent = sgn(S.est, v => v + " %"); $("#v-mat").textContent = sgn(S.mat, v => v + " %");
   $("#h-tsu").textContent = `BD: ${num(P.tsu, 2)} % · entra no €/h de cada pessoa e ofício`;
-  $("#h-h").textContent = `BD: ${num(P.horas_ano)} h/ano · técnicos no RH: ${num(P.horas_mes)} h/mês · escalam juntas`;
+  $("#h-h").textContent = `BD: ${num(P.horas_ano)} h/ano (parâmetros: entram no €/h das pessoas, como o Catálogo) · técnicos no RH: ${num(P.horas_mes)} h/mês (taxa de estrutura e capacidade) · o simulador escala as duas na mesma proporção`;
   $("#h-est").textContent = `BD: ${eur(D.est.total)}/mês → ${eur(M.estMensal)}/mês`;
   const T = M.T, abaixo = M.negs.filter(x => x.mEac < x.min).length;
   const tecH = sum(TEC.map(p => p.ch)) / TEC.length, tecS = sum(TEC.map(p => M.pCh.get(p.id))) / TEC.length;
@@ -2075,7 +2081,7 @@ function briefing() {
     : sx`Falta receber ${eur(dn.falta)} (com IVA) dos contratos assinados; recebido válido ${eur(dn.rec)}.` });
   const cc = by("cap");
   const tcb = trabCart();
-  F.push({ k: "cap", s: cc.s, go: cc.go, p: sx`O trabalho em carteira dá ${num(tcb.mC, 1)} meses contratados por fazer aos ${TEC.length} técnicos, mais ${num(tcb.mA, 1)} meses aceites por assinar.` });
+  F.push({ k: "cap", s: cc.s, go: cc.go, p: sx`O trabalho em carteira dá ${num(tcb.mC, 1)} meses contratados por fazer aos ${num(tecCap())} técnicos, mais ${num(tcb.mA, 1)} meses aceites por assinar.` });
   const d0 = DC.find(d => d.s === "bad") || DC[0];
   if (d0) F.push({ k: "dec", s: d0.s, go: d0.go, p: sx`Decisão mais urgente: ${{ t: d0.t.replace(/^\d+\s/, m => m) }} — ${d0.v}${{ t: d0.u ? " " + d0.u : "" }}.` });
   const ab = A.filter(a => a.s === "bad");
@@ -2437,7 +2443,7 @@ function askIntent(q) {
       items: xs.slice(0, 5).map(x => negItem(x, eur(x.pf))), all: { go: "set:carteira", l: "Ver a carteira toda" } }; }
   // meses de trabalho em carteira
   if (/\bmes|meses|garantid|capacidade|trabalho/.test(q)) { const tc = trabCart(), cap = como().find(c => c.k === "cap");
-    return { ic: "clock", k: "Trabalho em carteira", v: `${num(tc.mC, 1)} meses`, t: `<b>${num(tc.hC)} h</b> contratadas (com EC) por fazer ÷ <b>${num(tc.cm)} h/mês</b> de capacidade (${TEC.length} técnicos) = <b>${num(tc.mC, 1)} meses contratados por fazer</b>, + <b>${num(tc.mA, 1)} meses</b> aceites por assinar (${num(tc.hA)} h). ${esc(cap.w)}.`,
+    return { ic: "clock", k: "Trabalho em carteira", v: `${num(tc.mC, 1)} meses`, t: `<b>${num(tc.hC)} h</b> contratadas (com EC) por fazer ÷ <b>${num(tc.cm)} h/mês</b> de capacidade (${num(tecCap())} técnicos) = <b>${num(tc.mC, 1)} meses contratados por fazer</b>, + <b>${num(tc.mA, 1)} meses</b> aceites por assinar (${num(tc.hA)} h). ${esc(cap.w)}.`,
       items: [...M.negs].sort((a, b) => b.hRem - a.hRem).slice(0, 6).map(x => negItem(x, `${num(x.hRem, 1)} h por fazer`)), all: { go: "set:cap", l: "Abrir o detalhe" } }; }
   // equipamentos sem armazém
   if (/equipament|armaz|maquina/.test(q)) { const xs = D.equip.filter(e => e.ativo && !e.warehouse_id);
@@ -2621,7 +2627,7 @@ function xc() {
   const pq = F.por_qualidade, fora = (pq.teste || 0) + (pq.interno || 0);
   // contratos em rascunho ou à espera do cliente = Σ total_value_sem_iva com status draft | pending_signature, sem adenda (todas as qualidades)
   const ctP = P3.contratos.filter(c => !c.adenda && (c.status === "draft" || c.status === "pending_signature"));
-  const ctS = P3.contratos.filter(c => !c.adenda && c.status === "signed");
+  const ctS = P3.contratos.filter(c => !c.adenda && CT_ASS.includes(c.status));
   const porAss = { n: sum(ctP.map(c => c.n)), v: sum(ctP.map(c => c.valor_s_iva)), draft: sum(ctP.filter(c => c.status === "draft").map(c => c.n)), pend: sum(ctP.filter(c => c.status === "pending_signature").map(c => c.n)) };
   const assin = { n: sum(ctS.map(c => c.n)), v: sum(ctS.map(c => c.valor_s_iva)), ec: sum(ctS.map(c => c.ec_emitidas)) };
   // propostas: versões principais (sem adendas), enviadas = aceite + enviado + recusado
@@ -2632,7 +2638,8 @@ function xc() {
   tx.foraE = tx.tE - tx.rE; tx.foraA = tx.tA - tx.rA;
   const abertoR = sum(env("real").filter(e => e.estado === "enviado").map(e => e.n));
   // descontos e aprovações de margem: linhas do orçamento em D.negocios (mesmas regras de 03_propostas)
-  const desc = D.negocios.flatMap(n => n.orc.filter(o => !o.adenda && o.desc > 0).map(o => ({ nr: n.numero, q: XQ(n.numero), num: o.numero, d: o.desc, pf: o.pf, v: o.pf * o.desc / (1 - o.desc) })));
+  // 04/12 · as mesmas versões que o total da base (cg_ler_funil: sem adenda, estado aceite ou enviado, desconto entre 0 e 1)
+  const desc = D.negocios.flatMap(n => n.orc.filter(o => !o.adenda && o.desc > 0 && o.desc < 1 && ["aceite", "enviado"].includes(o.estado)).map(o => ({ nr: n.numero, q: XQ(n.numero), num: o.numero, d: o.desc, pf: o.pf, v: o.pf * o.desc / (1 - o.desc) })));
   const apr = D.negocios.flatMap(n => n.orc.filter(o => o.aprovacao === "aprovada").map(o => ({ nr: n.numero, q: XQ(n.numero), num: o.numero, est: o.estado, pf: o.pf })));
   const aprJ = P3.aprovacao_margem.find(a => a.aprovacao === "aprovada") || { n: 0, com_justificacao: 0 };
   const aprR = apr.filter(a => a.q === "real"), aprSem = aprJ.com_justificacao === 0;
@@ -2714,7 +2721,7 @@ function descHtml() {
   const x = xc(), D3 = XD.propostas.desconto, R = x.desc.filter(d => d.q === "real"), f = x.desc.length - R.length;
   return `<div class="mini" style="margin-bottom:10px"><div><div class="l">Dado em desconto</div><div class="v">${eur(D3.valor_descontado_s_iva)}</div></div><div><div class="l">Orçamentos com desconto</div><div class="v">${num(D3.com_desconto)}</div></div><div><div class="l">Desconto médio</div><div class="v">${pct(D3.media_fracao_quando_ha)}</div></div><div><div class="l">Máximo</div><div class="v">${pct(D3.max, 0)}</div></div></div>
     <div class="xrs">${[...R].sort((a, b) => b.v - a.v).map(d => `<div class="xr sm"${negGo(d.nr)}><div class="tx"><b>Nº ${d.nr} · ${negCli(d.nr)}</b><span>${esc(d.num)} · ${pct(d.d, 1)} sobre ${eur(d.pf)}</span></div><div class="vv">${eur(d.v)}</div><span class="go" aria-hidden="true">${ico("arrow", "sm")}</span></div>`).join("")}</div>
-    <p class="ts" style="margin-top:6px">Valor oferecido = Σ preço × d ÷ (1 − d). ${f ? `${f} de teste/internos fora.` : `Os ${num(R.length)} são de negócios reais.`}</p>`;
+    <p class="ts" style="margin-top:6px">Valor oferecido = Σ preço × d ÷ (1 − d), nas propostas aceites ou enviadas. ${f ? `A lista mostra os ${num(R.length)} de negócios reais (${eur(sum(R.map(d => d.v)))}); os números de cima contam também ${f} de teste/internos.` : `Os ${num(R.length)} são de negócios reais.`}</p>`;
 }
 function agendaHtml() {
   const V = XD.visitas, v = V.v, sem = V.agenda_por_semana, mx = Math.max(1, ...sem.map(s => s.n)), rec = V.recursos_agenda.reduce((a, r) => ({ n: a.n + r.n, at: a.at + r.ativos }), { n: 0, at: 0 });
@@ -3984,7 +3991,7 @@ function ligSaudePainel() {
 const LIG_PROB = [
   { g: "Corrigido no painel (27/11)", s: "ok", p: [
     { t: "Trabalho em carteira (Pulso, número 5, e Estrutura)", nos: ["i.topo.cap", "i.est.cobertura", "d.capMes", "d.M.T", "d.TEC", "t.cat_parametros"], l: [
-      "Agora: horas que faltam fazer (hRem) nos negócios com EC ÷ (técnicos × horas produtivas/ano ÷ 12) = «meses contratados por fazer»; à parte, «+ meses aceites por assinar» com as horas dos aceites sem EC. A cor usa só os contratados.",
+      "Agora: horas que faltam fazer (hRem) nos negócios com EC ÷ capacidade mensal (Σ por técnico do RH: (dias de trabalho do contrato − feriados − férias) × horas do dia ÷ 12) = «meses contratados por fazer»; à parte, «+ meses aceites por assinar» com as horas dos aceites sem EC. A cor usa só os contratados.",
       "Antes contava todas as horas vendidas, contratadas ou não, e também as já feitas.",
       `A Estrutura passa a mostrar o mesmo número. 03/12: a capacidade e a taxa de estrutura usam as mesmas horas, as dos técnicos no RH (${num(P.horas_mes)} h/mês).`] },
     { t: "Obras em curso na Máquina do tempo, pelo estado", nos: ["i.tm.obr", "i.ritmo", "i.an.o_que_aconteceu", "d.tmDados", "t.ops_obra.iniciada_em"], l: [

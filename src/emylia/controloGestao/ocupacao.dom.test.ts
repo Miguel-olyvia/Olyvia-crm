@@ -168,6 +168,34 @@ describe("Regra de dias de trabalho da obra (Estúdio, Plano.trabalho)", () => {
   });
 });
 
+describe("Grupo C: números que batem entre si (04/12)", () => {
+  it("gaveta do negócio: estrutura com a taxa fixada na proposta; capacidade com a fonte das horas", async () => {
+    const b = base() as unknown as { sA: Record<string, unknown>; sB: { orcamentos: Record<string, unknown>[] }[] };
+    b.sB[0].orcamentos[0].calc = { preco_linhas: 1000, custo_linhas: 600, horas: 10, estrutura: 200 };
+    b.sA.horas_produtivas = { fonte: "rh", tecnicos_contados: 3, tecnicos: [] };
+    const raiz = document.createElement("div"); raiz.className = "cg-root"; raiz.innerHTML = MARKUP; document.body.appendChild(raiz);
+    location.hash = "#/negocios/neg/2";
+    const r = arrancarMaquete(montarD(b as unknown as BaseCG, {}, null), raiz, { semAnimacao: true }) as unknown;
+    parar = typeof r === "function" ? (r as () => void) : null;
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await new Promise((ok) => setTimeout(ok, 50));
+    const dB = (raiz.querySelector("#dB")!.textContent || "").replace(/\s+/g, " ");
+    expect(dB).toContain("10,0 h × 20,00 €/h (taxa fixada na proposta");
+    location.hash = "#/geral/set/cap";
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await new Promise((ok) => setTimeout(ok, 50));
+    const t = (raiz.textContent || "").replace(/\s+/g, " ");
+    expect(t).not.toContain("${capFonteTxt");
+    expect(t).not.toContain("nº de técnicos × horas produtivas/ano");
+  });
+  it("Comerciais: «assinado» como no resto do painel e descontos com a regra da base", () => {
+    expect(fonteMaquete).toContain("c => !c.adenda && CT_ASS.includes(c.status)");
+    expect(fonteMaquete).toContain('["aceite", "enviado"].includes(o.estado)).map(');
+    expect(fonteMaquete).toContain("rule: `Meses contratados por fazer");
+    expect(fonteMaquete).not.toContain("escalam juntas");
+  });
+});
+
 describe("Controlo de Gestão · textos que seguem os dados (04/12)", () => {
   it("Comerciais: a estrutura já inclui o pessoal de escritório", () => {
     expect(fonteMaquete).toContain("já inclui o pessoal de escritório");
