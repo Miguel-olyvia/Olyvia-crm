@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { TECS, acoes, seed, MAX_FOTOS_NOTA, type Estado, type Negocio } from "../motor";
 import type { Ctx } from "../pecas";
 import { IndicacoesTarefa } from "./IndicacoesTarefa";
+import { HojeTecnico } from "../HojeTecnico";
 
 afterEach(cleanup);
 
@@ -66,5 +67,21 @@ describe("indicações para a equipa (4/12)", () => {
     A.indicacoesTarefa(d.id, 0, { nota: "não devia ficar", fotos: [FOTO(1)] });
     expect(t().nota).toBeUndefined();
     expect(t().fotosNota).toBeUndefined();
+  });
+
+  it("o técnico vê a nota e as fotografias no Hoje dele", () => {
+    Element.prototype.scrollIntoView = function () {};
+    const S: Estado = seed();
+    const A = acoes(S, () => {}, (fn) => fn());
+    const d = S.deals.find((x) => x.id === 1022)! as Negocio;
+    const ti = d.obra.plano!.tasks.findIndex((t) => !t.exec && t.tec);
+    S.role = "operacoes";
+    A.indicacoesTarefa(d.id, ti, { nota: "Retificar o canto junto à janela", fotos: [FOTO(1), FOTO(2)] });
+    S.role = "tecnico"; S.tec = d.obra.plano!.tasks[ti].tec!;
+    A.comecarTarefa(d.id, ti);
+    render(<HojeTecnico {...({ S, A, run: (fn: () => void) => fn(), go: (fn: () => void) => () => fn(), q: "" } as unknown as Ctx)} />);
+    const g = screen.getAllByRole("group", { name: "Indicações para a equipa" })[0];
+    expect(within(g).getByText(/Retificar o canto junto à janela/)).toBeTruthy();
+    expect(within(g).getAllByRole("button", { name: /Ampliar a fotografia/ })).toHaveLength(2);
   });
 });

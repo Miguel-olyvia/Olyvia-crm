@@ -1076,13 +1076,13 @@ function PainelTarefaDentro({ ctx, d, ti, editavel, podeAgir, dias, motivo, onde
               className={cn("flex flex-wrap items-center gap-2 rounded-xl border p-3 text-sm", tirar === 1 ? "border-destructive/40 bg-destructive/5" : "border-destructive bg-destructive/10")}>
               {tirar === 1 ? (
                 <>
-                  <span className="min-w-0 flex-1">Tirar «{t.nomeObra ?? t.nome}» do plano? O técnico é avisado e fica no histórico.{!t.nova && " É do contrato: o valor do contrato não muda."}</span>
+                  <span className="min-w-0 basis-full">Tirar «{t.nomeObra ?? t.nome}» do plano? O técnico é avisado e fica no histórico.{!t.nova && " É do contrato: o valor do contrato não muda."}</span>
                   <Button type="button" variant="destructive" className="min-h-10" onClick={() => setTirar(2)}>Sim, tirar</Button>
                   <Button type="button" variant="outline" className="min-h-10" onClick={() => setTirar(0)}>Cancelar</Button>
                 </>
               ) : (
                 <>
-                  <span className="min-w-0 flex-1"><b className="font-semibold">Tem a certeza?</b> É a segunda confirmação. «{t.nomeObra ?? t.nome}» sai do plano desta obra.</span>
+                  <span className="min-w-0 basis-full"><b className="font-semibold">Tem a certeza?</b> É a segunda confirmação. «{t.nomeObra ?? t.nome}» sai do plano desta obra.</span>
                   <Button type="button" variant="destructive" className="min-h-10" onClick={() => { fechar(); fazer(() => A.tirarTarefaPlano(d.id, ti)); }}>Sim, tirar de vez</Button>
                   <Button type="button" variant="outline" className="min-h-10" onClick={() => setTirar(0)}>Não, manter</Button>
                 </>

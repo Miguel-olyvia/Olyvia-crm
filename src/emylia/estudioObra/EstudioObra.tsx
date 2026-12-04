@@ -739,7 +739,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
             {painel && (painel.k === "tarefa" ? !!p.tasks[painel.ti] : planeia || (sup && painel.k === "imprevisto")) && (
               <motion.aside key={painel.k} ref={painel.k === "tarefa" ? lembrarScroll : undefined} onScroll={painel.k === "tarefa" ? (e) => { scrollDaTarefa.current = e.currentTarget.scrollTop; } : undefined}
                 aria-label={painel.k === "tarefa" ? "A tarefa" : painel.k === "imprevisto" ? "Registar imprevisto" : painel.k === "porque" ? "Quem paga a mudança" : "Nova tarefa"}
-                className="fixed inset-0 z-50 w-full overflow-y-auto overscroll-contain border-l border-border bg-card pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl sm:absolute sm:inset-y-0 sm:left-auto sm:right-0 sm:z-30 sm:max-w-lg sm:pb-0 lg:relative lg:z-auto lg:shadow-none"
+                className="fixed inset-0 z-50 w-full overflow-y-auto overscroll-contain border-l border-border bg-card pb-[max(6rem,env(safe-area-inset-bottom))] shadow-2xl sm:absolute sm:inset-y-0 sm:left-auto sm:right-0 sm:z-30 sm:max-w-lg sm:pb-0 lg:relative lg:z-auto lg:shadow-none"
                 initial={reduzir ? false : { x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 40, opacity: 0 }} transition={{ duration: 0.2 }}>
                 {/* 4/12 (Rúben, em obra: «scroll down no detalhe da tarefa é difícil»): no telemóvel o painel ocupa o ecrã todo (antes ficava
                     entre o cabeçalho e a barra de baixo, que tapava o fim) e o caminho de volta fica sempre à vista */}
