@@ -22,6 +22,7 @@ import { COR_FASE } from "./planoObra";
 import { FASES_OBRA } from "./fasesObra";
 import { medicoesDe, rotuloDia } from "./preparacaoObra";
 import { podeNeg } from "./permissoes";
+import { useTecnicoFora } from "@/components/SoTecnicoFora";
 import { AbrirEstudioMedidas } from "./estudioPlano/EstudioMedidas";
 import { RESPONSAVEL_OBRA, equipamentosDaObra, estadoDe, fotoExemplo, materiaisPorFase, nomeCurtoTarefa } from "./obraOps";
 import { nomeDaTarefa } from "./estudioObra/planoVivo";
@@ -302,6 +303,12 @@ export function HojeTecnico(ctx: Ctx) {
   // 19/11 (testarh): o técnico mostrado sem escolha (o primeiro com trabalho) fica o mesmo quando a releitura das obras lhe tira o
   // trabalho de hoje (o responsável validou-lhe a tarefa); antes, o ecrã saltava para outro técnico
   const mostrado = useRef<string | null>(null);
+  // 4/12: o técnico de fora (só o seu dia e a agenda): na agenda, tocar numa tarefa leva-o ao cartão dela neste ecrã (não há Operações)
+  const soMeuDia = useTecnicoFora();
+  const irParaTarefa = (id: number) => {
+    const el = document.querySelector<HTMLElement>(`[data-obra="${id}"]`) ?? document.querySelector<HTMLElement>("main h1, main h2");
+    el?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  };
   const comTrabalho = tecnicosComTrabalho(S.deals);
   // 23/10: o técnico real fica no seu (o ligado à conta) e não troca; sem nenhum ligado, o aviso
   const fixo = ctx.tecnicoFixo;
@@ -337,12 +344,13 @@ export function HojeTecnico(ctx: Ctx) {
           );
         })}
       </div>}
-      {/* no computador, a app dentro de um telemóvel; no telemóvel, a app inteira */}
+      {/* no computador, a app dentro de um telemóvel; no telemóvel, a app inteira. 4/12: o técnico de fora (a app a sério) vê uma
+          coluna normal, sem a moldura do protótipo */}
       {/* 03/12: só a ler (o supervisor de obra no ecrã dos técnicos): o telemóvel não reage a toques (inert); valida-se em «Por validar» */}
       <div ref={(el) => { if (el) { if (ctx.verTecnicos?.soLer) el.setAttribute("inert", ""); else el.removeAttribute("inert"); } }}
         aria-label={ctx.verTecnicos?.soLer ? `O ecrã de ${tec.n}, só para ler` : undefined}
-        className={cn("mx-auto w-full sm:mt-6 sm:max-w-[440px] sm:overflow-hidden sm:rounded-[2.75rem] sm:border-[10px] sm:border-neutral-900 sm:bg-background sm:shadow-2xl", ctx.verTecnicos ? "mt-0" : "mt-4")}>
-        <div className="hidden justify-center pt-2 sm:flex" aria-hidden="true"><span className="h-6 w-28 rounded-full bg-neutral-900" /></div>
+        className={cn("mx-auto w-full", soMeuDia ? "max-w-xl" : "sm:mt-6 sm:max-w-[440px] sm:overflow-hidden sm:rounded-[2.75rem] sm:border-[10px] sm:border-neutral-900 sm:bg-background sm:shadow-2xl", ctx.verTecnicos ? "mt-0" : "mt-4")}>
+        {!soMeuDia && <div className="hidden justify-center pt-2 sm:flex" aria-hidden="true"><span className="h-6 w-28 rounded-full bg-neutral-900" /></div>}
         <div className="px-4 pb-10 pt-4 sm:px-4">
       <p className="text-[15px] text-muted-foreground first-letter:uppercase">{format(agora, "EEEE, d 'de' MMMM", { locale: pt })}</p>
       <div className="mt-1 flex items-center gap-3">
@@ -360,7 +368,7 @@ export function HojeTecnico(ctx: Ctx) {
       <AvisosDoTecnico ctx={ctx} eu={eu} />
       <MedirNoLocal ctx={ctx} eu={eu} />
       <ul className="mt-6 space-y-6">
-        {hoje.map((x) => <li key={x.d.id + ":" + x.ti}><TarefaDeHoje ctx={ctx} d={x.d} ti={x.ti} /></li>)}
+        {hoje.map((x) => <li key={x.d.id + ":" + x.ti} data-obra={x.d.id} className="scroll-mt-20"><TarefaDeHoje ctx={ctx} d={x.d} ti={x.ti} /></li>)}
       </ul>
 
       {/* 19/11: o que ficou terminado e validado hoje (por si, ou dado por feito pelo responsável no Estúdio da obra) */}
@@ -392,13 +400,13 @@ export function HojeTecnico(ctx: Ctx) {
         // 21/10: o que vem a seguir, com antecedência: quem está a trabalhar antes e o que preparar
         <section aria-labelledby="seguir-t" className="mt-10">
           <h2 id="seguir-t" className="text-xl font-semibold tracking-tight">A seguir</h2>
-          <ul className="mt-3 space-y-3">{seguir.map((x) => <li key={x.d.id + ":" + x.ti}><TarefaASeguir ctx={ctx} x={x} eu={eu} /></li>)}</ul>
+          <ul className="mt-3 space-y-3">{seguir.map((x) => <li key={x.d.id + ":" + x.ti} data-obra={x.d.id} className="scroll-mt-20"><TarefaASeguir ctx={ctx} x={x} eu={eu} /></li>)}</ul>
         </section>
       )}
 
       {/* 22/10: a semana do técnico (a linha dele na agenda do RH); 23/10: é sempre o técnico que se vê aqui (`tecnico`) */}
       <Suspense fallback={<p className="mt-10 text-[15px] text-muted-foreground" role="status">A carregar a agenda…</p>}>
-        <MinhaAgenda S={S} tecnico={eu} irObra={(id) => run(() => A.abrirPlano(id))} irNegocio={(id) => { if (ctx.podeVerNegocio !== false) run(() => A.abrir(id)); }} id="ht-minha-agenda" className="mt-10" />
+        <MinhaAgenda S={S} tecnico={eu} irObra={(id) => (soMeuDia ? irParaTarefa(id) : run(() => A.abrirPlano(id)))} irNegocio={(id) => { if (ctx.podeVerNegocio !== false) run(() => A.abrir(id)); }} id="ht-minha-agenda" className="mt-10" />
       </Suspense>
         </div>
       </div>

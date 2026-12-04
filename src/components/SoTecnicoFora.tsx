@@ -3,7 +3,8 @@
 // outro endereço (o menu, um link, o endereço escrito à mão) volta ao /home. A base também só lhe dá o que negocios.obra.tecnico permite.
 import type { ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
-import { HardHat, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
+import olyviaIcon from "@/assets/olyvia-icon.png";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useCompany, useCompanyOpcional } from "@/contexts/CompanyContext";
@@ -36,8 +37,9 @@ export function LayoutTecnicoFora({ userName, children }: { userName: string; ch
   return (
     <div className="min-h-[100dvh] w-full bg-background">
       <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-border bg-card/95 px-4 backdrop-blur">
-        <span className="flex shrink-0 items-center gap-2 font-semibold text-primary"><HardHat className="h-5 w-5" aria-hidden="true" />Olyvia</span>
-        <span className="ml-auto min-w-0 truncate text-sm text-muted-foreground">{userName}{activeCompany?.name ? ` · ${activeCompany.name}` : ""}</span>
+        <span className="flex shrink-0 items-center gap-2 font-semibold"><img src={olyviaIcon} alt="" className="h-7 w-7" />Olyvia</span>
+        <span className="ml-auto min-w-0 truncate text-sm text-muted-foreground">{userName}{activeCompany?.name ? <span className="hidden sm:inline"> · {activeCompany.name}</span> : null}</span>
+        <span className="h-6 w-px shrink-0 bg-border" aria-hidden="true" />
         <Button type="button" variant="ghost" className="min-h-11 shrink-0" onClick={() => void sair()}><LogOut className="mr-1.5 h-4 w-4" aria-hidden="true" />Sair</Button>
       </header>
       <main className="w-full">{children}</main>

@@ -48,7 +48,9 @@ describe("só o dia do técnico de fora", () => {
 
   it("a moldura: o nome, a empresa e «Sair», sem menu", () => {
     render(<LayoutTecnicoFora userName="Eva Lopes"><p>O meu dia</p></LayoutTecnicoFora>);
-    expect(screen.getByText("Eva Lopes · Mudelar")).toBeTruthy();
+    expect(screen.getByText(/Eva Lopes/)).toBeTruthy();
+    // a empresa só a partir do tablet (no telemóvel não cabe)
+    expect(screen.getByText("· Mudelar").className).toMatch(/hidden sm:inline/);
     expect(screen.getByRole("button", { name: "Sair" })).toBeTruthy();
     expect(screen.queryByRole("navigation")).toBeNull();
   });

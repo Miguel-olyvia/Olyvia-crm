@@ -5,12 +5,13 @@
 // (A.associarEquipa, um só «anular»); criar e editar equipas aqui mesmo; e «Nova pessoa (subcontratado)» abre a ficha do RH, que cria a
 // pessoa e, com «Criar e enviar convite», a conta dela.
 import { lazy, Suspense, useMemo, useState } from "react";
-import { Check, CornerDownRight, Pencil, Plus, UserPlus, Users, X } from "lucide-react";
+import { Check, CornerDownRight, KeyRound, Pencil, Plus, UserPlus, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { TECS, propostaDeEquipa, type Negocio } from "../motor";
 import { podeNeg } from "../permissoes";
+import { irPara } from "../urlNegocio";
 import { orgDoModoReal } from "../acessosPortal";
 import { ocupacaoDosTecnicos } from "../preparacaoObra";
 import { arvoreDaEquipa, equipaDe, guardarEquipasObra, lerEquipasObra, porNaChefia, useEquipasObra, type EquipaObra } from "../equipa/equipasObra";
@@ -88,6 +89,8 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
         {planeia && (
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" className="min-h-10 rounded-full" onClick={() => setNovaPessoa(true)}><UserPlus className="mr-1.5 h-4 w-4" aria-hidden="true" />Subcontratados</Button>
+            {/* 4/12 (Rúben: «porque não temos a tab de equipas pronta a criar acessos à plataforma»): os acessos vivem em Equipas de obra */}
+            <Button type="button" variant="outline" className="min-h-10 rounded-full" onClick={() => irPara("/equipas-obra#acessos")}><KeyRound className="mr-1.5 h-4 w-4" aria-hidden="true" />Acessos à Olyvia</Button>
             <Button type="button" className="min-h-10 rounded-full" onClick={() => setEditar("nova")}><Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />Nova equipa</Button>
           </div>
         )}
