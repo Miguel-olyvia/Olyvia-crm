@@ -375,15 +375,16 @@ export function TopHeader({ userName, userRole, menuMovel }: TopHeaderProps) {
 
   return (
     <>
-      <header className="h-14 border-b border-sidebar-border bg-sidebar fixed top-0 right-0 left-0 md:left-16 z-[450] px-2 sm:px-4 flex items-center justify-between gap-2 sm:gap-4">
-        {/* 9/11 (telemóvel): o menu à esquerda; a barra cabe nos 360 px (sem idioma, Beta e agenda, que ficam no menu e no computador) */}
+      {/* 4/12 (Rúben: «melhora toda a estética do menu superior»): empresa à esquerda, pesquisa ao centro, ações agrupadas à direita.
+          No telemóvel a barra cabe nos 360 px: menu, empresa, pesquisa, notificações e a conta; o resto fica no menu da conta. */}
+      <header className="fixed top-0 right-0 left-0 z-[450] flex h-14 items-center gap-2 border-b border-sidebar-border bg-sidebar px-2 sm:gap-3 sm:px-4 md:left-60 lg:px-6">
         {menuMovel}
         <div className="min-w-0 shrink"><CompanySwitcher /></div>
 
         {globalSearchEnabled ? (
-          <GlobalSearch hasPermission={hasPermission} className="flex-1 min-w-0 max-w-xl" />
+          <GlobalSearch hasPermission={hasPermission} className="min-w-0 max-w-md flex-1 lg:mx-auto" />
         ) : (
-          <div className="flex-1 min-w-0 max-w-xl" aria-label="Pesquisa global (sem permissões de pesquisa)" aria-disabled="true">
+          <div className="min-w-0 max-w-md flex-1 lg:mx-auto" aria-label="Pesquisa global (sem permissões de pesquisa)" aria-disabled="true">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-sidebar-foreground/70" aria-hidden="true" />
               <Input
@@ -398,33 +399,36 @@ export function TopHeader({ userName, userRole, menuMovel }: TopHeaderProps) {
           </div>
         )}
 
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <div className="hidden sm:block"><LanguageSelector /></div>
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
+          <div className="hidden lg:block"><LanguageSelector /></div>
 
           <Button
             variant="ghost" size="sm" onClick={() => navigate("/team-hub")}
-            className="hidden sm:inline-flex text-sidebar-foreground hover:bg-sidebar-accent gap-1.5"
+            className="hidden h-10 gap-1.5 px-3 text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground lg:inline-flex"
           >
-            <Beaker className="h-4 w-4" />
-            <span className="font-medium">Beta</span>
-            <span className="ml-1 px-1.5 py-0.5 text-[10px] font-semibold bg-primary text-primary-foreground rounded">HUB</span>
+            <Beaker className="h-4 w-4" aria-hidden="true" />
+            <span className="font-medium">Beta HUB</span>
           </Button>
 
           <Button
             variant="ghost" size="icon" onClick={() => navigate("/scheduling")}
-            className="hidden sm:inline-flex text-sidebar-foreground hover:bg-sidebar-accent"
-            title={t('sidebar.scheduling')}
+            className="hidden h-10 w-10 text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground sm:inline-flex"
+            title={t('sidebar.scheduling')} aria-label={t('sidebar.scheduling')}
           >
-            <CalendarClock className="w-5 h-5" />
+            <CalendarClock className="h-5 w-5" aria-hidden="true" />
           </Button>
 
           {/* Notifications */}
           <Popover open={notificationsOpen} onOpenChange={setNotificationsOpen}>
             <PopoverTrigger asChild>
-              <Button variant="ghost" size="icon" className="relative text-sidebar-foreground hover:bg-sidebar-accent">
-                <Bell className="w-5 h-5" />
+              <Button
+                variant="ghost" size="icon"
+                aria-label={unreadCount > 0 ? `${t('header.notifications')}, ${unreadCount} por ler` : t('header.notifications')}
+                className="relative h-11 w-11 text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground sm:h-10 sm:w-10"
+              >
+                <Bell className="h-5 w-5" aria-hidden="true" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-5 h-5 bg-destructive rounded-full text-[10px] text-destructive-foreground flex items-center justify-center font-bold">
+                  <span className="absolute right-1 top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground ring-2 ring-sidebar">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
@@ -488,15 +492,22 @@ export function TopHeader({ userName, userRole, menuMovel }: TopHeaderProps) {
             </PopoverContent>
           </Popover>
 
+          <div className="mx-1 hidden h-6 w-px bg-sidebar-border sm:block" aria-hidden="true" />
+
           {/* User Menu */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="h-8 w-8 rounded-full p-0 hover:bg-sidebar-accent">
+              <Button
+                variant="ghost"
+                aria-label={`A sua conta: ${userName}`}
+                className="h-11 gap-2 rounded-full p-1 text-sidebar-foreground hover:bg-sidebar-accent sm:h-10 xl:pr-3"
+              >
                 <Avatar className="h-8 w-8">
                   <AvatarFallback className="bg-primary text-primary-foreground text-xs">
                     {userName.charAt(0).toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
+                <span className="hidden max-w-[10rem] truncate text-sm font-medium xl:inline">{userName.split(" ")[0]}</span>
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
@@ -512,7 +523,7 @@ export function TopHeader({ userName, userRole, menuMovel }: TopHeaderProps) {
                 <CalendarClock className="mr-2 h-4 w-4" />
                 <span>{t('sidebar.scheduling')}</span>
               </DropdownMenuItem>
-              <DropdownMenuItem className="sm:hidden" onClick={() => navigate("/team-hub")}>
+              <DropdownMenuItem className="lg:hidden" onClick={() => navigate("/team-hub")}>
                 <Beaker className="mr-2 h-4 w-4" />
                 <span>Beta HUB</span>
               </DropdownMenuItem>

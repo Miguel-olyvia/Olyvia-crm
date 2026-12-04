@@ -196,6 +196,15 @@ export const topLevelItems: TopLevelItem[] = [
     permissions: ["negocios.obra.executar", "negocios.obra.planear", "negocios.obra.ver"],
   },
   {
+    // 4/12 (Rúben: a página das equipas de obra e dos acessos dos técnicos de fora não estava no menu): quem planeia as obras gere
+    // as equipas; quem cria utilizadores dá os acessos. As mesmas permissões da rota /equipas-obra.
+    id: "equipas-obra",
+    to: "/equipas-obra",
+    icon: UsersRound,
+    labelKey: "sidebar.equipasObra",
+    permissions: ["negocios.obra.planear", "users.create"],
+  },
+  {
     // 27/11 (Rúben: «uma nova área no menu para o cérebro, mostrar os agentes a trabalhar, e a base do conhecimento toda, como se fosse
     // Obsidian»): o Cérebro da Olyvia. As mesmas permissões da rota (quem trabalha nas obras ou vê os negócios); a RLS da base faz o resto.
     id: "cerebro",

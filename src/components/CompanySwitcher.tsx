@@ -317,31 +317,23 @@ export function CompanySwitcher() {
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          className="flex min-w-0 max-w-full items-center gap-2 h-auto py-1.5 px-2 text-sidebar-foreground hover:bg-sidebar-accent"
+          aria-label={`Empresa: ${activeCompany.name}${activeOrgRole ? ` (${activeOrgRole})` : ""}. Mudar de empresa (${companies.length})`}
+          className="flex h-11 min-w-0 max-w-full items-center gap-2 rounded-lg px-2 text-sidebar-foreground hover:bg-sidebar-accent sm:h-10"
         >
-          <div className="relative shrink-0">
-            <Avatar className="h-7 w-7">
-              {activeCompany.logo_url && <AvatarImage src={activeCompany.logo_url} alt={activeCompany.name} />}
-              <AvatarFallback className="bg-primary/10 text-primary text-xs">
-                {activeCompany.name.charAt(0).toUpperCase()}
-              </AvatarFallback>
-            </Avatar>
-            <span className="absolute -top-1 -right-1 bg-primary text-primary-foreground text-[10px] font-bold rounded-full h-4 w-4 flex items-center justify-center">
-              {companies.length}
-            </span>
-          </div>
+          {/* 4/12: sem a bolinha do número de empresas nem o código do perfil (ruído); ficam na lista e no nome acessível */}
+          <Avatar className="h-7 w-7 shrink-0 rounded-md">
+            {activeCompany.logo_url && <AvatarImage src={activeCompany.logo_url} alt="" />}
+            <AvatarFallback className="rounded-md bg-sidebar-accent text-xs font-semibold text-sidebar-foreground">
+              {activeCompany.name.charAt(0).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
           <div className="flex min-w-0 flex-col items-start">
-            <div className="flex min-w-0 items-center gap-1.5">
-              <span className="max-w-[8rem] truncate font-medium text-sm leading-tight sm:max-w-none">{activeCompany.name}</span>
-              {activeOrgRole && (
-                <Badge variant="secondary" className="hidden sm:inline-flex text-[9px] px-1 py-0 h-4">{activeOrgRole}</Badge>
-              )}
-            </div>
+            <span className="max-w-[7rem] truncate text-sm font-medium leading-tight sm:max-w-[14rem]">{activeCompany.name}</span>
             {activeCompany.parent_name && (
-              <span className="text-muted-foreground text-[10px] leading-tight">{activeCompany.parent_name}</span>
+              <span className="hidden max-w-[14rem] truncate text-[11px] leading-tight text-sidebar-foreground/60 sm:block">{activeCompany.parent_name}</span>
             )}
           </div>
-          <ChevronDown className="h-4 w-4 shrink-0 opacity-50" />
+          <ChevronDown className="h-4 w-4 shrink-0 opacity-60" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-[360px] max-w-[90vw] p-0">

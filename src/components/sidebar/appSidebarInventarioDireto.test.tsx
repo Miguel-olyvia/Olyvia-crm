@@ -65,16 +65,17 @@ async function montar(ativo: boolean, rota: string) {
   );
 }
 
-/** O botão do Inventário no rail: o único botão do rail com o ícone do carrinho (o rótulo vive na dica). */
+/** O botão do Inventário no menu: o único botão do menu com o ícone do carrinho. */
 const iconeInventario = (): HTMLButtonElement => {
   const botoes = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-app-sidebar] button"));
   const b = botoes.find((x) => x.querySelector("svg.lucide-shopping-cart"));
   if (!b) throw new Error("Sem o ícone do Inventário no rail");
   return b;
 };
-/** O painel lateral do Inventário (o título e os itens da lista). */
-const painelAberto = (): boolean => screen.queryAllByText("Hoje").length > 0 || screen.queryAllByText("Armazéns").length > 0;
-const aceso = (b: HTMLElement): boolean => b.className.includes("bg-primary");
+/** 4/12: o grupo do Inventário aberto no próprio menu (já não há painel por cima): o botão diz «expandido». */
+const painelAberto = (): boolean => iconeInventario().getAttribute("aria-expanded") === "true";
+/** O grupo da página atual fica marcado (data-ativo); o que abre direto realça como um item. */
+const aceso = (b: HTMLElement): boolean => b.dataset.ativo === "true";
 const endereco = () => screen.getByTestId("endereco").textContent;
 
 // Cada montagem recarrega os módulos do projeto (a frio, com a bateria toda em paralelo pode passar dos 5 s).

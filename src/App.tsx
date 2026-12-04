@@ -271,7 +271,6 @@ const App = () => (
                   <Route path="/prototipo/estudio-plano" element={<PrototipoEstudioPlano />} />
                   <Route path="/prototipo/estudio-obra" element={<PrototipoEstudioObra />} />
                   <Route path="/prototipo/negocio-simples" element={<PrototipoNegocioSimples />} />
-                  <Route path="/equipas-obra" element={<EquipasObra />} />
                   <Route path="/prototipo/cozinha" element={<PlaneadorCozinha />} />
                   {/* Portal do colaborador de exemplo (página pública, sem sessão: acesso temporário pelo link) */}
                   <Route path="/rh-exemplo/portal-colaborador/:token" element={<RhPortalColaborador />} />
@@ -329,6 +328,8 @@ const App = () => (
                       {/* 27/11: o Cérebro (a base de conhecimento como grafo, os agentes ao vivo); no menu: «Cérebro» */}
                       <Route path="/cerebro" element={<ProtectedRoute permissions={["negocios.obra.planear", "negocios.obra.executar", "pessoas.view"]}><CerebroOlyvia /></ProtectedRoute>} />
                       <Route path="/controlo-gestao" element={<ProtectedRoute permission="controlo_gestao.view"><ControloGestao /></ProtectedRoute>} />
+                      {/* 4/12: as equipas de obra e os acessos dos técnicos de fora, dentro do layout (com o menu); no menu: «Equipas de obra» */}
+                      <Route path="/equipas-obra" element={<ProtectedRoute permissions={["negocios.obra.planear", "users.create"]}><EquipasObra /></ProtectedRoute>} />
                       {/* 12/11: o ecrã de cada técnico, como ele o vê, para o super admin (sem entrar na conta dele); no menu: «Técnicos» */}
                       <Route path="/tecnicos" element={<ProtectedRoute adminOnly permissions={["negocios.tecnicos.ver"]}><RotaNegocios><NegociosEmylia verTecnicos /></RotaNegocios></ProtectedRoute>} />
                       {/* Utilizadores e Roles num só ecrã: entra quem tem users.view OU roles.view; cada separador pede a sua. */}

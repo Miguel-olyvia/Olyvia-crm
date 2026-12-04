@@ -3,7 +3,7 @@ import { useNavigate, useLocation, Outlet } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Menu } from "lucide-react";
-import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/AppSidebar";
 import { TopHeader } from "@/components/TopHeader";
@@ -14,8 +14,6 @@ import { NoOrganizationState } from "@/components/NoOrganizationState";
 import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 import { useCompany } from "@/contexts/CompanyContext";
 import { useTranslation } from "@/hooks/useTranslation";
-import { useSidebarExpand } from "@/contexts/SidebarContext";
-import { cn } from "@/lib/utils";
 import { usePedidoPaginaInteira } from "@/hooks/usePaginaInteira";
 import { LayoutTecnicoFora } from "@/components/SoTecnicoFora";
 import { PAPEL_TECNICO_FORA } from "@/emylia/equipa/acessosTecnicos";
@@ -142,14 +140,13 @@ const LayoutContent = memo(function LayoutContent({
   displayRole: string;
   fullWidth?: boolean;
 }) {
-  const { isSubmenuOpen } = useSidebarExpand();
   const { activeCompany, isLoading: companyLoading } = useCompany();
   const location = useLocation();
+  // 4/12: a gaveta do menu no telemóvel fecha-se ao mudar de página (antes ficava aberta por cima do ecrã novo)
+  const [menuAberto, setMenuAberto] = useState(false);
+  useEffect(() => { setMenuAberto(false); }, [location.pathname, location.search]);
   // 30/10: as páginas do protótipo V1 pedem a área toda (usePaginaInteira): sem o container centrado nem as margens
   const paginaInteira = usePedidoPaginaInteira();
-
-  // Total sidebar width: icon rail (64px) + submenu panel (256px) when open
-  const sidebarWidth = isSubmenuOpen ? "md:ml-80" : "md:ml-16";
 
   // Check if current route requires an organization
   const isExemptRoute = NO_ORG_EXEMPT_ROUTES.some(r => location.pathname === r || location.pathname.startsWith(r + "/"));
@@ -165,14 +162,15 @@ const LayoutContent = memo(function LayoutContent({
       {/* Top Header - Fixed */}
       <TopHeader userName={userName} userRole={displayRole} menuMovel={
         /* Mobile Menu: 9/11, no cabeçalho (antes flutuava em baixo à esquerda, por cima dos cartões e dos botões) */
-        <Sheet>
+        <Sheet open={menuAberto} onOpenChange={setMenuAberto}>
           <SheetTrigger asChild className="md:hidden shrink-0">
-            <Button variant="ghost" size="icon" aria-label="Menu" className="text-sidebar-foreground hover:bg-sidebar-accent">
+            <Button variant="ghost" size="icon" aria-label="Abrir o menu" className="h-11 w-11 text-sidebar-foreground hover:bg-sidebar-accent">
               <Menu className="w-5 h-5" />
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="p-0 w-72">
-            <AppSidebar userName={userName} userRole={displayRole} />
+          <SheetContent side="left" className="w-72 max-w-[85vw] border-sidebar-border bg-sidebar p-0 text-sidebar-foreground [&>button]:text-sidebar-foreground">
+            <SheetTitle className="sr-only">Menu</SheetTitle>
+            <AppSidebar userName={userName} userRole={displayRole} movel />
           </SheetContent>
         </Sheet>
       } />
@@ -185,11 +183,8 @@ const LayoutContent = memo(function LayoutContent({
         <AppSidebar userName={userName} userRole={displayRole} />
       </div>
 
-      {/* Main Content - fixed, left edge shifts with sidebar */}
-      <main className={cn(
-        "fixed top-14 right-0 bottom-0 left-0 overflow-auto bg-background transition-[left] duration-300",
-        isSubmenuOpen ? "md:left-80" : "md:left-16"
-      )}>
+      {/* Main Content - fixed; 4/12: o menu tem largura fixa (w-60), já não empurra o conteúdo */}
+      <main className="fixed top-14 right-0 bottom-0 left-0 overflow-auto bg-background md:left-60">
         {companyLoading && !isExemptRoute ? (
           <div className="flex items-center justify-center min-h-[60vh]">
             <OlyviaLoader size={40} />

@@ -44,7 +44,7 @@ export default function EquipasObra() {
   };
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-8">
+    <div className="mx-auto max-w-5xl space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <button type="button" className="mb-2 inline-flex min-h-9 items-center gap-1 text-sm text-muted-foreground hover:text-foreground" onClick={() => irPara("/negocios")}><ArrowLeft className="h-4 w-4" aria-hidden="true" />Negócios</button>
@@ -104,6 +104,6 @@ export default function EquipasObra() {
       </section>
 
       {hasPermission("users.create") && <AcessosTecnicosFora sb={org ? (supabase as unknown as Parameters<typeof AcessosTecnicosFora>[0]["sb"]) : null} org={org} empresa={activeCompany?.name ?? ""} tecs={tecs} equipas={L} />}
-    </main>
+    </div>
   );
 }

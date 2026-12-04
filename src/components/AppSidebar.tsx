@@ -1,8 +1,12 @@
-import React, { useMemo, memo, useCallback, useState, useEffect } from "react";
+// 4/12/2026 (Rúben: «o menu deixa de ter só icons, fica também com texto, muito mais fácil de perceber»; «melhora toda a estética do
+// menu superior e lateral»; «nada de overlays»). O menu lateral é uma coluna com ícone e texto em cada entrada. As secções abrem-se ali
+// mesmo (grupos que se recolhem), em vez do painel que abria por cima do conteúdo. O grupo da página onde se está abre sozinho; os que se
+// abrem ou fecham à mão ficam assim neste browser (localStorage). O conteúdo da página já não se desloca quando um grupo abre.
+import { useMemo, memo, useCallback, useState, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { X } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useTranslation } from "@/hooks/useTranslation";
-import { usePermissionScope } from '@/hooks/usePermissionScope';
+import { usePermissionScope } from "@/hooks/usePermissionScope";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSidebarExpand } from "@/contexts/SidebarContext";
 import { useSidebarAlertCounts } from "@/hooks/useSidebarAlertCounts";
@@ -15,71 +19,72 @@ import { useInventoryCounters } from "@/components/inventory/ui/useInventoryCoun
 import { DICA_CONTADOR_FROTA, TOM_CONTADOR_FROTA, useContadoresFrota } from "@/components/frota/useContadoresFrota";
 import olyviaMascot from "@/assets/olyvia-mascot.png";
 import { cn } from "@/lib/utils";
-import {
-  topLevelItems,
-  menuSections,
-  MenuItem,
-  TopLevelItem,
-  MenuSection,
-} from "./sidebar/menuConfig";
-import { ChevronDown, ChevronRight } from "lucide-react";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { topLevelItems, menuSections, MenuItem, TopLevelItem, MenuSection } from "./sidebar/menuConfig";
 import { SidebarSkeleton } from "./sidebar/SidebarSkeleton";
 
 interface AppSidebarProps {
   userName: string;
   userRole: string;
+  /** No telemóvel o menu vive dentro da gaveta (Sheet): ocupa-a toda, sem posição fixa. */
+  movel?: boolean;
 }
 
-export const AppSidebar = memo(function AppSidebar({ userName, userRole }: AppSidebarProps) {
+/** Os grupos abertos à mão, neste browser. */
+const CHAVE_GRUPOS = "olyvia-menu-grupos-abertos";
+function lerGrupos(): string[] {
+  try {
+    const v: unknown = JSON.parse(window.localStorage.getItem(CHAVE_GRUPOS) ?? "[]");
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+function gravarGrupos(ids: Set<string>) {
+  try { window.localStorage.setItem(CHAVE_GRUPOS, JSON.stringify([...ids])); } catch { /* sem localStorage: fica só nesta sessão */ }
+}
+
+// A linha do menu: a mesma altura, o mesmo ícone e o mesmo realce em todo o lado (44 px no telemóvel, 40 px no computador).
+const LINHA = "group relative flex w-full items-center gap-3 rounded-lg border px-3 text-left text-sm transition-colors min-h-11 md:min-h-10 "
+  + "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring";
+const LINHA_NORMAL = "border-transparent text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground";
+const LINHA_ATIVA = "border-primary/40 bg-primary/25 font-medium text-sidebar-foreground";
+
+export const AppSidebar = memo(function AppSidebar({ movel = false }: AppSidebarProps) {
   const { t } = useTranslation();
   const location = useLocation();
   const navigate = useNavigate();
   const { hasPermission, hasAnyPermission, loading: permissionsLoading } = usePermissions();
   const { anewRoleCode } = usePermissionScope();
-  const { openSectionId, setOpenSectionId, closeSubmenu, isManuallyClosedRef } = useSidebarExpand();
+  const { openSectionId } = useSidebarExpand();
   const { activeCompany } = useCompany();
   const { sectionCounts } = useSidebarAlertCounts(activeCompany?.id);
   // Pessoas e Negócios estão em todas as organizações: `ativo` é só «há organização ativa» (a configuração do fecho
   // só se lê para quem já tem as permissões carregadas e pode ver Pessoas).
   const negocios = useNegociosAtivos({ habilitado: !permissionsLoading && hasPermission("pessoas.view") });
-  
-  // Show skeleton while loading permissions (first load only)
+
   const [showSkeleton, setShowSkeleton] = useState(true);
 
   // ─────────────────────────────────────────────────────────────
-  // Permission helpers (memoized) - MUST be before any conditional returns
+  // Permissões (antes de qualquer return condicional)
   // ─────────────────────────────────────────────────────────────
 
   const canViewItem = useCallback(
     (item: MenuItem): boolean => {
       // Sem organização ativa (ou sem pessoas.view: o hook fica desabilitado) o item não aparece, antes do atalho das permissões.
-      // Já não espera pela leitura da configuração do fecho: uma leitura lenta ou falhada não esconde o menu.
       if (item.requiresNegociosAtivos && !negocios.ativo) return false;
       if (permissionsLoading) return true;
-      // Páginas ainda não prontas para toda a gente: nem aparecem a quem não
-      // pode entrar, em vez de aparecerem e negarem o acesso ao clique.
       // 03/12: um item só de admin com permissões (ex.: /tecnicos) aparece também a quem tem uma delas, como a rota (ProtectedRoute)
       if ((item as { adminOnly?: boolean }).adminOnly
-        && !(anewRoleCode === 'super_admin' || anewRoleCode === 'system_admin')) {
+        && !(anewRoleCode === "super_admin" || anewRoleCode === "system_admin")) {
         return !!item.permissions?.length && hasAnyPermission(item.permissions);
       }
       if (item.permissions && item.permissions.length > 0) {
-        return item.requireAll
-          ? item.permissions.every((p) => hasPermission(p))
-          : hasAnyPermission(item.permissions);
+        return item.requireAll ? item.permissions.every((p) => hasPermission(p)) : hasAnyPermission(item.permissions);
       }
-      if (item.permission) {
-        return hasPermission(item.permission);
-      }
+      if (item.permission) return hasPermission(item.permission);
       return true;
     },
-    [permissionsLoading, hasPermission, hasAnyPermission, anewRoleCode, negocios.ativo]
+    [permissionsLoading, hasPermission, hasAnyPermission, anewRoleCode, negocios.ativo],
   );
 
   const canViewTopLevel = useCallback(
@@ -88,45 +93,27 @@ export const AppSidebar = memo(function AppSidebar({ userName, userRole }: AppSi
       if (item.permissions.length === 0) return true;
       return item.requireAll ? item.permissions.every((p) => hasPermission(p)) : hasAnyPermission(item.permissions);
     },
-    [permissionsLoading, hasAnyPermission, hasPermission]
+    [permissionsLoading, hasAnyPermission, hasPermission],
   );
 
   const canViewSection = useCallback(
     (section: MenuSection): boolean => {
       if (permissionsLoading) return true;
-      // A section is visible if at least ONE child item or subsection item is visible
-      const hasVisibleItem = section.items.some(item => canViewItem(item));
-      if (hasVisibleItem) return true;
-      if (section.subSections) {
-        return section.subSections.some(sub => sub.items.some(item => canViewItem(item)));
-      }
-      // Fallback: check section-level permissions
+      // Uma secção aparece se pelo menos UM item (ou item de uma subsecção) aparece
+      if (section.items.some((item) => canViewItem(item))) return true;
+      if (section.subSections) return section.subSections.some((sub) => sub.items.some((item) => canViewItem(item)));
       if (section.permissions.length === 0) return true;
       return hasAnyPermission(section.permissions);
     },
-    [permissionsLoading, hasAnyPermission, canViewItem]
+    [permissionsLoading, hasAnyPermission, canViewItem],
   );
 
-  // ─────────────────────────────────────────────────────────────
-  // Filter visible sections
-  // ─────────────────────────────────────────────────────────────
+  const visibleTopLevel = useMemo(() => topLevelItems.filter(canViewTopLevel), [canViewTopLevel]);
+  const visibleSections = useMemo(() => menuSections.filter((s) => canViewSection(s)), [canViewSection]);
 
-  const visibleTopLevel = useMemo(
-    () => topLevelItems.filter(canViewTopLevel),
-    [canViewTopLevel]
-  );
-
-  const visibleSections = useMemo(
-    () => menuSections.filter((s) => canViewSection(s)),
-    [canViewSection]
-  );
-
-  // Find which section the current route belongs to
+  // A secção da página atual: o PREFIXO MAIS LONGO (desde que «A minha área» e «Recursos Humanos» partilham caminhos, o mais
+  // específico é que decide; senão a ordem no array mudava qual abre ao entrar por URL direto).
   const activeSectionId = useMemo(() => {
-    // Escolhe o PREFIXO MAIS LONGO, nao o primeiro que bate certo: desde que
-    // "A minha area" e "Recursos Humanos" partilham o mesmo troco "/rh/...",
-    // o caminho mais especifico e que decide -- senao a ordem no array (so
-    // visual) mudava qual seccao abre ao entrar por URL directo.
     let melhorId: string | null = null;
     let melhorComprimento = -1;
     for (const section of visibleSections) {
@@ -140,41 +127,29 @@ export const AppSidebar = memo(function AppSidebar({ userName, userRole }: AppSi
     return melhorId;
   }, [location.pathname, visibleSections]);
 
-  // Contador do «Hoje» do Inventário na bolinha do ícone, quando o ícone abre logo o novo Inventário (sem painel, as
-  // pílulas dos itens não se veem). O mesmo número do separador Hoje; só pedido com essa secção visível.
+  // Os grupos abertos: os guardados, o pedido de fora (SidebarContext) e o da página atual.
+  const [abertos, setAbertos] = useState<Set<string>>(() => {
+    const s = new Set(lerGrupos());
+    if (openSectionId) s.add(openSectionId);
+    if (activeSectionId) s.add(activeSectionId);
+    return s;
+  });
+  useEffect(() => {
+    if (!activeSectionId) return;
+    setAbertos((prev) => (prev.has(activeSectionId) ? prev : new Set(prev).add(activeSectionId)));
+  }, [activeSectionId]);
+  useEffect(() => {
+    if (!openSectionId) return;
+    setAbertos((prev) => (prev.has(openSectionId) ? prev : new Set(prev).add(openSectionId)));
+  }, [openSectionId]);
+
+  // Contador do «Hoje» do Inventário no grupo, quando o grupo abre logo o novo Inventário (sem lista, as pílulas dos itens não
+  // se veem). O mesmo número do separador Hoje; só pedido com essa secção visível.
   const inventarioDireto = visibleSections.some((s) => s.id === "inventory" && !!s.abreDireto);
   const contadorInventario = useInventoryCounters(inventarioDireto);
 
-  // Auto-open section based on route (only if not manually closed)
-  useEffect(() => {
-    const ativa = visibleSections.find((s) => s.id === activeSectionId);
-    if (ativa?.abreDireto) {
-      // Secção que abre direto (ex. novo Inventário): o painel nunca abre sozinho; fecha o de outra secção, sem o
-      // marcar como fechado à mão (a secção seguinte volta a abrir pela rota).
-      setOpenSectionId(null);
-      isManuallyClosedRef.current = false;
-    } else if (activeSectionId && !isManuallyClosedRef.current) {
-      setOpenSectionId(activeSectionId);
-    } else if (!activeSectionId) {
-      // Reset manual close flag when leaving all sections
-      isManuallyClosedRef.current = false;
-      setOpenSectionId(null);
-    }
-  }, [activeSectionId]);
-
-  // Uma secção com `abreDireto` nunca mostra o painel.
-  const openSection = visibleSections.find((s) => s.id === openSectionId && !s.abreDireto);
-
-  // ─────────────────────────────────────────────────────────────
-  // Handlers
-  // ─────────────────────────────────────────────────────────────
-
   const handleTopLevelClick = (item: TopLevelItem) => {
-    isManuallyClosedRef.current = false;
-    setOpenSectionId(null);
-    // Destinos externos (outra app no mesmo domínio, como /operacao) não estão
-    // nas rotas deste SPA: navigate() cairia no NotFound. Tem de ser um
-    // carregamento de página a sério.
+    // Destinos externos (outra app no mesmo domínio) não estão nas rotas deste SPA: tem de ser um carregamento de página a sério.
     if (item.external) {
       window.location.assign(item.to);
       return;
@@ -182,31 +157,22 @@ export const AppSidebar = memo(function AppSidebar({ userName, userRole }: AppSi
     navigate(item.to);
   };
 
-  const handleSectionClick = (section: MenuSection) => {
+  const handleSectionClick = useCallback((section: MenuSection) => {
     if (section.abreDireto) {
-      // Abre logo o destino (ex. /inventory/novo, com os separadores lá dentro): fecha qualquer painel aberto.
-      setOpenSectionId(null);
-      isManuallyClosedRef.current = false;
       navigate(section.abreDireto);
       return;
     }
-    if (openSectionId === section.id) {
-      closeSubmenu();
-    } else {
-      isManuallyClosedRef.current = false;
-      setOpenSectionId(section.id);
-    }
-  };
+    setAbertos((prev) => {
+      const next = new Set(prev);
+      if (next.has(section.id)) next.delete(section.id);
+      else next.add(section.id);
+      gravarGrupos(next);
+      return next;
+    });
+  }, [navigate]);
 
-  const handleItemClick = (to: string) => {
-    navigate(to);
-    // Keep submenu open - don't close on navigation
-  };
-
-  // Check if item is active
   const isItemActive = (item: ItemAtivavel) => itemAtivo(item, location.pathname, location.search);
 
-  // Handle skeleton visibility - AFTER all hooks
   useEffect(() => {
     if (!permissionsLoading) {
       const timer = setTimeout(() => setShowSkeleton(false), 50);
@@ -214,138 +180,84 @@ export const AppSidebar = memo(function AppSidebar({ userName, userRole }: AppSi
     }
   }, [permissionsLoading]);
 
-  // Show skeleton on first load - AFTER all hooks
-  if (showSkeleton && permissionsLoading) {
-    return <SidebarSkeleton />;
-  }
-
-  // ─────────────────────────────────────────────────────────────
-  // Render
-  // ─────────────────────────────────────────────────────────────
+  if (showSkeleton && permissionsLoading) return <SidebarSkeleton movel={movel} />;
 
   return (
-    <>
-      {/* Icon Rail - Always visible */}
-      <aside
-        data-app-sidebar="true"
-        className="fixed left-0 top-0 h-screen w-16 border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-lg z-[400] flex flex-col"
-      >
-        {/* Header - Logo */}
-        <div className="py-4 px-2 border-b border-sidebar-border flex items-center justify-center shrink-0">
-          <img
-            src={olyviaMascot}
-            alt="Olyvia"
-            className="w-10 h-10 object-contain"
-          />
-        </div>
+    <aside
+      data-app-sidebar="true"
+      className={cn(
+        "flex flex-col bg-sidebar text-sidebar-foreground",
+        movel ? "h-full w-full" : "fixed left-0 top-0 z-[400] h-screen w-60 border-r border-sidebar-border",
+      )}
+    >
+      {/* A marca, à altura do cabeçalho */}
+      <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-sidebar-border px-4">
+        <img src={olyviaMascot} alt="" aria-hidden="true" className="h-8 w-8 object-contain" />
+        <span className="text-[15px] font-semibold tracking-tight">Olyvia</span>
+      </div>
 
-        {/* Scrollable icon list */}
-        <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-sidebar-accent scrollbar-track-transparent p-2">
-          <TooltipProvider delayDuration={100}>
-            <div className="flex flex-col gap-1">
-              {/* Top level items (Hoje, Dashboard, Atividades, Operações) */}
-              {visibleTopLevel.map((item) => {
-                const Icon = item.icon;
-                const isActive = isItemActive(item);
-                return (
-                  <Tooltip key={item.id}>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        onClick={() => handleTopLevelClick(item)}
-                        className={cn(
-                          "flex items-center justify-center w-full p-3 rounded-xl transition-all duration-200",
-                          "text-sidebar-foreground/80 hover:text-sidebar-foreground",
-                          "hover:bg-sidebar-accent",
-                          isActive && "bg-primary text-primary-foreground shadow-md"
-                        )}
-                      >
-                        <Icon className="w-5 h-5" />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent 
-                      side="right" 
-                      sideOffset={12}
-                      className="bg-primary text-primary-foreground font-medium px-3 py-2 text-sm shadow-lg border-0"
-                    >
-                      {t(item.labelKey)}
-                    </TooltipContent>
-                  </Tooltip>
-                );
-              })}
+      <nav aria-label="Menu principal" className="flex-1 overflow-y-auto overscroll-contain px-3 py-3 scrollbar-thin scrollbar-thumb-sidebar-accent scrollbar-track-transparent">
+        <ul className="space-y-0.5">
+          {visibleTopLevel.map((item) => {
+            const Icon = item.icon;
+            const ativo = isItemActive(item);
+            return (
+              <li key={item.id}>
+                <button
+                  type="button"
+                  onClick={() => handleTopLevelClick(item)}
+                  aria-current={ativo ? "page" : undefined}
+                  data-ativo={ativo || undefined}
+                  className={cn(LINHA, ativo ? LINHA_ATIVA : LINHA_NORMAL)}
+                >
+                  <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{t(item.labelKey)}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
 
-              {/* Grouped sections */}
+        {visibleSections.length > 0 && (
+          <>
+            <div className="mx-3 my-3 h-px bg-sidebar-border" aria-hidden="true" />
+            <ul className="space-y-0.5">
               {visibleSections.map((section) => {
-                const Icon = section.icon;
-                // Usa o mesmo calculo de `activeSectionId` (prefixo mais
-                // longo), nao um `isSectionActive` por seccao -- com "A minha
-                // area" e "Recursos Humanos" a partilharem o troco "/rh/...",
-                // duas seccoes bateriam certo ao mesmo tempo e acendiam os
-                // dois icones.
-                const isActive = activeSectionId === section.id;
-                const isOpen = openSectionId === section.id && !section.abreDireto;
-                // Bolinha: o «Hoje» do Inventário substitui o contador de alertas da secção quando o ícone abre direto.
                 const contadorHoje = section.abreDireto && section.id === "inventory" ? contadorInventario("today") : null;
                 const bolinha = section.abreDireto && section.id === "inventory"
                   ? contadorHoje
                   : sectionCounts[section.id as keyof typeof sectionCounts];
-                const rotulo = t(section.labelKey);
                 return (
-                  <Tooltip key={section.id}>
-                    <TooltipTrigger asChild>
-                      <button
-                        type="button"
-                        onClick={() => handleSectionClick(section)}
-                        aria-label={section.abreDireto ? (contadorHoje ? `${rotulo}, ${contadorHoje} para tratar hoje` : rotulo) : undefined}
-                        className={cn(
-                          "flex items-center justify-center w-full p-3 rounded-xl transition-all duration-200 relative",
-                          "text-sidebar-foreground/80 hover:text-sidebar-foreground",
-                          "hover:bg-sidebar-accent",
-                          (isActive || isOpen) && "bg-primary text-primary-foreground shadow-md"
-                        )}
-                      >
-                        <Icon className="w-5 h-5" />
-                        <BolinhaRail valor={bolinha} />
-                      </button>
-                    </TooltipTrigger>
-                    <TooltipContent 
-                      side="right" 
-                      sideOffset={12}
-                      className="bg-primary text-primary-foreground font-medium px-3 py-2 text-sm shadow-lg border-0"
-                    >
-                      {rotulo}
-                    </TooltipContent>
-                  </Tooltip>
+                  <GrupoMenu
+                    key={section.id}
+                    section={section}
+                    aberto={abertos.has(section.id) && !section.abreDireto}
+                    ativo={activeSectionId === section.id}
+                    bolinha={bolinha}
+                    contadorHoje={contadorHoje}
+                    t={t}
+                    canViewItem={canViewItem}
+                    isItemActive={isItemActive}
+                    onSectionClick={handleSectionClick}
+                    onItemClick={navigate}
+                  />
                 );
               })}
-            </div>
-          </TooltipProvider>
-        </div>
-
-      </aside>
-
-      {/* Flyout Panel - Shows when a section is open (no backdrop, content shifts) */}
-      {openSection && (
-        <FlyoutPanel
-          section={openSection}
-          t={t}
-          canViewItem={canViewItem}
-          onItemClick={handleItemClick}
-          onClose={closeSubmenu}
-          isItemActive={isItemActive}
-        />
-      )}
-    </>
+            </ul>
+          </>
+        )}
+      </nav>
+    </aside>
   );
 });
 
-/** A bolinha de contador no canto de um ícone do rail (nada com 0/null). */
+/** O número de alertas de um grupo, à direita do nome (nada com 0 ou null). */
 function BolinhaRail({ valor }: { valor: number | null | undefined }) {
   if (!valor || valor <= 0) return null;
   return (
     <span
       data-testid="bolinha-rail"
-      className="absolute -top-1 -right-1 w-4 h-4 bg-destructive rounded-full text-[9px] text-destructive-foreground flex items-center justify-center font-bold"
+      className="ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-destructive px-1.5 text-[11px] font-semibold text-destructive-foreground"
     >
       {valor}
     </span>
@@ -353,193 +265,160 @@ function BolinhaRail({ valor }: { valor: number | null | undefined }) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// Flyout Panel Component
+// Um grupo (secção) do menu: o cabeçalho e, aberto, os itens logo por baixo
 // ─────────────────────────────────────────────────────────────
 
-interface FlyoutPanelProps {
+interface GrupoMenuProps {
+  section: MenuSection;
+  aberto: boolean;
+  ativo: boolean;
+  bolinha: number | null | undefined;
+  contadorHoje: number | null;
+  t: (key: string) => string;
+  canViewItem: (item: MenuItem) => boolean;
+  isItemActive: (item: ItemAtivavel) => boolean;
+  onSectionClick: (section: MenuSection) => void;
+  onItemClick: (to: string) => void;
+}
+
+function GrupoMenu({
+  section, aberto, ativo, bolinha, contadorHoje, t, canViewItem, isItemActive, onSectionClick, onItemClick,
+}: GrupoMenuProps) {
+  const Icon = section.icon;
+  const rotulo = t(section.labelKey);
+  const idLista = `menu-grupo-${section.id}`;
+  // Um grupo que abre direto (ex. Ativos, novo Inventário) é uma entrada como as outras: realça como item.
+  const direto = !!section.abreDireto;
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={() => onSectionClick(section)}
+        aria-label={direto ? (contadorHoje ? `${rotulo}, ${contadorHoje} para tratar hoje` : rotulo) : undefined}
+        aria-expanded={direto ? undefined : aberto}
+        aria-controls={direto || !aberto ? undefined : idLista}
+        aria-current={direto && ativo ? "page" : undefined}
+        data-ativo={ativo || undefined}
+        className={cn(
+          LINHA,
+          direto && ativo ? LINHA_ATIVA : LINHA_NORMAL,
+          // Grupo da página atual (aberto ou fechado): o nome a cheio, para se saber onde se está sem acender duas linhas.
+          !direto && ativo && "font-medium text-sidebar-foreground",
+        )}
+      >
+        <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate">{rotulo}</span>
+        <BolinhaRail valor={bolinha} />
+        {!direto && (
+          <ChevronDown
+            className={cn("h-4 w-4 shrink-0 text-sidebar-foreground/50 transition-transform duration-200", aberto && "rotate-180")}
+            aria-hidden="true"
+          />
+        )}
+      </button>
+      {aberto && (
+        <ConteudoGrupo
+          id={idLista}
+          section={section}
+          t={t}
+          canViewItem={canViewItem}
+          isItemActive={isItemActive}
+          onItemClick={onItemClick}
+        />
+      )}
+    </li>
+  );
+}
+
+interface ConteudoGrupoProps {
+  id: string;
   section: MenuSection;
   t: (key: string) => string;
   canViewItem: (item: MenuItem) => boolean;
-  onItemClick: (to: string) => void;
-  onClose: () => void;
   isItemActive: (item: ItemAtivavel) => boolean;
+  onItemClick: (to: string) => void;
 }
 
-const FlyoutPanel = memo(function FlyoutPanel({
-  section,
-  t,
-  canViewItem,
-  onItemClick,
-  onClose,
-  isItemActive,
-}: FlyoutPanelProps) {
+/** Os itens de um grupo aberto. Os contadores só se pedem com o grupo aberto (como no painel de antes). */
+function ConteudoGrupo({ id, section, t, canViewItem, isItemActive, onItemClick }: ConteudoGrupoProps) {
   const location = useLocation();
   const [expandedSubs, setExpandedSubs] = useState<Record<string, boolean>>({});
 
-  // Contadores do Inventário (pílulas): só pedidos com o painel do Inventário
-  // aberto e a quem tem alguma permissão de inventário — a RPC volta a
-  // verificar no servidor. Falha/ausência da RPC = sem pílulas.
-  // Mesma lógica dos separadores da área (InventoryAreaTabs).
+  // Contadores do Inventário (pílulas): só com o grupo do Inventário aberto; a RPC volta a verificar no servidor.
   const inventoryCounter = useInventoryCounters(section.id === "inventory");
-  // Contadores da Frota: lidos da BD (mesmas chaves react-query dos ecrãs), atualizam logo após cada ação.
+  // Contadores da Frota: lidos da BD (mesmas chaves react-query dos ecrãs).
   const frotaCounter = useContadoresFrota();
   const counterFor = (item: MenuItem): number | null =>
     item.frotaCounterKey ? frotaCounter(item.frotaCounterKey) : inventoryCounter(item.counterKey);
   const pillProps = (item: MenuItem) =>
     item.frotaCounterKey ? { tone: TOM_CONTADOR_FROTA[item.frotaCounterKey], hint: DICA_CONTADOR_FROTA[item.frotaCounterKey] } : { counterKey: item.counterKey };
 
-  // Auto-expand subsection that contains active item (e as marcadas com
-  // defaultExpanded, só da primeira vez — se o utilizador as fechar, ficam
-  // fechadas).
+  // Abre a subsecção que tem o item ativo (e as marcadas com defaultExpanded, só da primeira vez).
   useEffect(() => {
-    if (section.subSections) {
-      const newExpanded: Record<string, boolean> = {};
-      for (const sub of section.subSections) {
-        if (sub.items.some((item) => isItemActive(item))) {
-          newExpanded[sub.key] = true;
-        }
-      }
-      const defaults = section.subSections.filter((sub) => sub.defaultExpanded);
-      if (Object.keys(newExpanded).length > 0 || defaults.length > 0) {
-        setExpandedSubs((prev) => {
-          const next = { ...prev, ...newExpanded };
-          for (const sub of defaults) {
-            if (!(sub.key in next)) next[sub.key] = true;
-          }
-          return next;
-        });
-      }
+    if (!section.subSections) return;
+    const novas: Record<string, boolean> = {};
+    for (const sub of section.subSections) if (sub.items.some((item) => isItemActive(item))) novas[sub.key] = true;
+    const defaults = section.subSections.filter((sub) => sub.defaultExpanded);
+    if (Object.keys(novas).length > 0 || defaults.length > 0) {
+      setExpandedSubs((prev) => {
+        const next = { ...prev, ...novas };
+        for (const sub of defaults) if (!(sub.key in next)) next[sub.key] = true;
+        return next;
+      });
     }
     // `isItemActive` é recriada em cada render: o que ela lê do endereço (caminho e `?tab=`) é que entra nas dependências.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname, location.search, section.subSections]);
 
-  const toggleSub = useCallback((key: string) => {
-    setExpandedSubs((prev) => ({ ...prev, [key]: !prev[key] }));
-  }, []);
+  const toggleSub = useCallback((key: string) => setExpandedSubs((prev) => ({ ...prev, [key]: !prev[key] })), []);
 
   const visibleItems = section.items.filter(canViewItem);
   const visibleSubSections = section.subSections
-    ?.map((sub) => ({
-      ...sub,
-      items: sub.items.filter(canViewItem),
-    }))
+    ?.map((sub) => ({ ...sub, items: sub.items.filter(canViewItem) }))
     .filter((sub) => sub.items.length > 0);
 
-  return (
-    <>
-      {/* Rounded corner effect at top of submenu */}
-      <div
-        className="fixed z-[40] bg-sidebar pointer-events-none"
-        style={{
-          left: "64px",
-          top: "56px",
-          width: "24px",
-          height: "24px",
-        }}
-      />
-      <div
-        className="fixed z-[40] bg-background rounded-tl-2xl pointer-events-none"
-        style={{
-          left: "64px",
-          top: "56px",
-          width: "24px",
-          height: "24px",
-        }}
-      />
-      <div
-        className="fixed left-16 top-14 bottom-0 w-64 bg-card border-r border-border shadow-xl z-[39] flex flex-col"
-      >
-      {/* Header */}
-      <div className="p-4 border-b border-border flex items-center justify-between shrink-0">
-        <h2 className="text-lg font-semibold text-foreground">
-          {t(section.labelKey)}
-        </h2>
+  const linhaItem = (item: MenuItem) => {
+    const Icon = item.icon;
+    const ativo = isItemActive(item);
+    return (
+      <li key={item.to}>
         <button
           type="button"
-          onClick={onClose}
-          className="p-1.5 rounded-lg hover:bg-accent transition-colors text-muted-foreground hover:text-foreground"
+          onClick={() => onItemClick(item.to)}
+          aria-current={ativo ? "page" : undefined}
+          data-ativo={ativo || undefined}
+          className={cn(LINHA, "gap-2.5", ativo ? LINHA_ATIVA : LINHA_NORMAL)}
         >
-          <X className="w-4 h-4" />
+          <Icon className="h-4 w-4 shrink-0 opacity-80" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate">{t(item.labelKey)}</span>
+          <CounterPill value={counterFor(item)} {...pillProps(item)} />
+          {item.textCounter === "rhDenunciasPorConfirmar" && <ContadorDenuncias />}
         </button>
-      </div>
+      </li>
+    );
+  };
 
-      {/* Content */}
-      <div className="flex-1 overflow-y-auto p-3 space-y-1">
-        {/* Main items */}
-        {visibleItems.map((item) => {
-          const Icon = item.icon;
-          const isActive = isItemActive(item);
-          return (
-            <button
-              key={item.to}
-              type="button"
-              onClick={() => onItemClick(item.to)}
-              className={cn(
-                "flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm transition-all duration-150",
-                "text-foreground/80 hover:text-foreground",
-                "hover:bg-accent",
-                isActive && "bg-primary/10 text-primary font-medium border-l-2 border-primary"
-              )}
-            >
-              <Icon className="w-4 h-4 flex-shrink-0" />
-              <span className="truncate">{t(item.labelKey)}</span>
-              <CounterPill value={counterFor(item)} {...pillProps(item)} />
-              {item.textCounter === "rhDenunciasPorConfirmar" && <ContadorDenuncias />}
-            </button>
-          );
-        })}
-
-        {/* Subsections */}
-        {visibleSubSections?.map((sub) => (
-          <div key={sub.key} className="pt-3">
-            <button
-              type="button"
-              onClick={() => toggleSub(sub.key)}
-              className="flex items-center justify-between w-full px-3 py-2 rounded-lg text-xs uppercase tracking-wider font-semibold text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors"
-            >
-              <span>{t(sub.labelKey)}</span>
-              {expandedSubs[sub.key] ? (
-                <ChevronDown className="w-3.5 h-3.5" />
-              ) : (
-                <ChevronRight className="w-3.5 h-3.5" />
-              )}
-            </button>
-            
-            {expandedSubs[sub.key] && (
-              <div className="mt-1 ml-2 space-y-0.5">
-                {sub.items.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = isItemActive(item);
-                  return (
-                    <button
-                      key={item.to}
-                      type="button"
-                      onClick={() => onItemClick(item.to)}
-                      className={cn(
-                        "flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm transition-all duration-150",
-                        "text-foreground/70 hover:text-foreground",
-                        "hover:bg-accent",
-                        isActive && "bg-primary/10 text-primary font-medium"
-                      )}
-                    >
-                      <Icon className="w-4 h-4 flex-shrink-0" />
-                      <span className="truncate">{t(item.labelKey)}</span>
-                      <CounterPill value={counterFor(item)} {...pillProps(item)} />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
+  return (
+    <div id={id} className="mb-2 ml-[1.375rem] mt-0.5 border-l border-sidebar-border pl-2">
+      <ul className="space-y-0.5">{visibleItems.map(linhaItem)}</ul>
+      {visibleSubSections?.map((sub) => (
+        <div key={sub.key} className="pt-2">
+          <button
+            type="button"
+            onClick={() => toggleSub(sub.key)}
+            aria-expanded={!!expandedSubs[sub.key]}
+            className="flex min-h-9 w-full items-center justify-between rounded-md px-3 text-[11px] font-semibold uppercase tracking-wider text-sidebar-foreground/55 transition-colors hover:text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          >
+            <span>{t(sub.labelKey)}</span>
+            <ChevronDown className={cn("h-3.5 w-3.5 transition-transform duration-200", expandedSubs[sub.key] && "rotate-180")} aria-hidden="true" />
+          </button>
+          {expandedSubs[sub.key] && <ul className="mt-0.5 space-y-0.5">{sub.items.map(linhaItem)}</ul>}
+        </div>
+      ))}
     </div>
-    </>
   );
-});
+}
 
-// CounterPill (contadores do Inventário) vive em components/inventory/ui,
-// partilhada com os separadores da área.
+// CounterPill (contadores do Inventário) vive em components/inventory/ui, partilhada com os separadores da área.
 
 export default AppSidebar;

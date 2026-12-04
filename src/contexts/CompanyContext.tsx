@@ -80,6 +80,11 @@ function pickHighestRole(roles: string[]): { tipo: string; roleName: string } {
   return best ?? { tipo: "", roleName: "" };
 }
 
+/** 4/12: a empresa escolhida ao entrar quando não há nenhuma guardada: a Mudelar, se a conta a tiver (null se não). */
+export function empresaPorOmissao<T extends { name: string }>(empresas: T[]): T | null {
+  return empresas.find((c) => /mudelar/i.test(c.name)) ?? null;
+}
+
 export function CompanyProvider({ children }: { children: ReactNode }) {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [activeCompany, setActiveCompanyState] = useState<Company | null>(null);
@@ -307,9 +312,12 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
         selectedCompany = savedCompany;
         setActiveCompanyState(savedCompany);
       } else if (userCompanies.length > 0) {
-        selectedCompany = userCompanies[0];
-        setActiveCompanyState(userCompanies[0]);
-        localStorage.setItem("activeCompanyId", userCompanies[0].id);
+        // 4/12 (Rúben: «a Mudelar fica por default a empresa escolhida ao dar login»): sem empresa guardada, a Mudelar (se a conta
+        // a tem); senão a primeira da lista, como antes.
+        const porOmissao = empresaPorOmissao(userCompanies) ?? userCompanies[0];
+        selectedCompany = porOmissao;
+        setActiveCompanyState(porOmissao);
+        localStorage.setItem("activeCompanyId", porOmissao.id);
       }
 
       // Determine contextual user type based on the selected company. system_admin

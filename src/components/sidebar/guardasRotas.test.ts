@@ -104,6 +104,17 @@ describe("guardas das rotas e do menu", () => {
     expect(linhaDe("/negocios")).toContain("<RotaNegocios>");
   });
 
+  it("4/12: «Equipas de obra» no menu pede o mesmo que a rota /equipas-obra (dentro do layout, com guarda)", () => {
+    const eq = topLevelItems.find((i) => i.id === "equipas-obra")!;
+    expect(eq.to).toBe("/equipas-obra");
+    expect(eq.permissions).toEqual(["negocios.obra.planear", "users.create"]);
+    expect(eq.requireAll).toBeFalsy();
+    expect(linhaDe("/equipas-obra")).toContain('<ProtectedRoute permissions={["negocios.obra.planear", "users.create"]}><EquipasObra /></ProtectedRoute>');
+    const layout = appSource.indexOf("<Route element={<LayoutRoute />}>");
+    expect(layout).toBeGreaterThan(-1);
+    expect(appSource.indexOf('path="/equipas-obra"')).toBeGreaterThan(layout);
+  });
+
   it("/lead-sources: lead_sources.view na rota e no menu", () => {
     expect(linhaDe("/lead-sources")).toContain('<ProtectedRoute permission="lead_sources.view"><LeadSources />');
     expect(itemMenu("/lead-sources")?.permission).toBe("lead_sources.view");
