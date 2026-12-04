@@ -20,7 +20,7 @@ import { exportarExcelPlano, exportarPdfPlano } from "./exportarPlano";
 import { FitaAgentes, useRastoAgente } from "./FitaAgentes";
 import { degrauDe, modoDa, propostasDosAgentes, type Proposta } from "./agentes";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, Hourglass, ArrowLeft, Box, FileDown, FileText, ArrowUpRight, CalendarCheck, CalendarRange, Camera, Check, CheckCircle2, ChevronDown, CornerDownRight, CircleHelp, ChevronLeft, ChevronRight, Clock, Euro, FastForward, Flag, Gauge, GripVertical, HardHat, Lightbulb, Link2, ListChecks, Lock, MessageSquare, Minus, Package, Pause, Plus, Redo2, ReceiptText, Rocket, Smartphone, RotateCcw, Route, Shuffle, Sparkles, TrendingUp, Users, X, Zap } from "lucide-react";
+import { AlertTriangle, Hourglass, ArrowLeft, Box, FileDown, FileText, ArrowUpRight, CalendarCheck, CalendarDays, CalendarRange, Camera, Check, CheckCircle2, ChevronDown, CornerDownRight, CircleHelp, ChevronLeft, ChevronRight, Clock, Euro, FastForward, Flag, Gauge, GripVertical, HardHat, Lightbulb, Link2, ListChecks, Lock, MessageSquare, Minus, Package, Pause, Plus, Redo2, ReceiptText, Rocket, Smartphone, RotateCcw, Route, Shuffle, Sparkles, TrendingUp, Users, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { comRelogioReal, eur, nfmt, type AreaTarefa, type AvisoTec, type Negocio, type Plano, type Tarefa } from "../motor";
@@ -739,15 +739,20 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
             {painel && (painel.k === "tarefa" ? !!p.tasks[painel.ti] : planeia || (sup && painel.k === "imprevisto")) && (
               <motion.aside key={painel.k} ref={painel.k === "tarefa" ? lembrarScroll : undefined} onScroll={painel.k === "tarefa" ? (e) => { scrollDaTarefa.current = e.currentTarget.scrollTop; } : undefined}
                 aria-label={painel.k === "tarefa" ? "A tarefa" : painel.k === "imprevisto" ? "Registar imprevisto" : painel.k === "porque" ? "Quem paga a mudança" : "Nova tarefa"}
-                className="absolute inset-0 z-30 w-full overflow-y-auto border-l border-border bg-card shadow-2xl sm:inset-y-0 sm:left-auto sm:right-0 sm:max-w-lg lg:relative lg:z-auto lg:shadow-none"
+                className="fixed inset-0 z-50 w-full overflow-y-auto overscroll-contain border-l border-border bg-card pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl sm:absolute sm:inset-y-0 sm:left-auto sm:right-0 sm:z-30 sm:max-w-lg sm:pb-0 lg:relative lg:z-auto lg:shadow-none"
                 initial={reduzir ? false : { x: 40, opacity: 0 }} animate={{ x: 0, opacity: 1 }} exit={{ x: 40, opacity: 0 }} transition={{ duration: 0.2 }}>
+                {/* 4/12 (Rúben, em obra: «scroll down no detalhe da tarefa é difícil»): no telemóvel o painel ocupa o ecrã todo (antes ficava
+                    entre o cabeçalho e a barra de baixo, que tapava o fim) e o caminho de volta fica sempre à vista */}
+                <div className="sticky top-0 z-20 flex items-center border-b border-border bg-card/95 px-2 py-1.5 backdrop-blur sm:hidden">
+                  <Button type="button" variant="ghost" className="min-h-11" onClick={() => setPainel(null)}><ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden="true" />Voltar à obra</Button>
+                </div>
                 {painel.k === "tarefa" && (() => {
                   const t = p.tasks[painel.ti], m = t.tec ? motivoOcupado(t.tec, t, p, ocup, p.tasks.filter((_, i) => i !== painel.ti)) : null;
                   const onde = m === "noutra obra" && t.tec ? obraQueOcupa(S, t.tec, t, p, d.id) : null;
                   return (
                     <PainelTarefa key={`${painel.ti}:${reposicoes.current}`} ctx={ctxObra} d={d} ti={painel.ti} editavel={podeMexer(painel.ti)} podeAgir={planeia && !acabou} dias={dias} motivo={m} onde={onde}
                       durViva={vivo && planeia && !podeMexer(painel.ti) && podeAjustar(p, painel.ti).dur ? { min: duracaoMinima(p, painel.ti) } : undefined}
-                      abrirOutra={setOutra} fechar={() => setPainel(null)} ocup={ocup} mudar={mudar} foraDaObra={foraDaObra} minDia={vivo ? p.dia : 0} notaLivre={planeia && !acabou}
+                      abrirOutra={setOutra} fechar={() => setPainel(null)} ocup={ocup} mudar={mudar} foraDaObra={foraDaObra} minDia={vivo ? p.dia : 0} notaLivre={(planeia || sup) && !acabou}
                       extra={<ExecucaoTarefa ctx={ctx} d={d} ti={painel.ti} imprevisto={() => setPainel({ k: "imprevisto", ti: painel.ti })}
                         simular={(n) => setPrevia(n ? { titulo: `${t.nome}: mais ${n} ${n === 1 ? "dia" : "dias"}`, k: "atraso", ti: painel.ti, dias: n } : null)}
                         simulado={previa?.k === "atraso" && previa.ti === painel.ti ? previa.dias : 0} />}
@@ -964,6 +969,14 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
     window.addEventListener("resize", pedir);
     return () => { alvo.removeEventListener("scroll", pedir); window.removeEventListener("resize", pedir); if (raf) cancelAnimationFrame(raf); };
   }, []);
+  // 4/12 (Rúben, em obra, no telemóvel): o Gantt da obra em curso abre no dia de hoje (antes abria no início, semanas atrás), e «Hoje» volta lá
+  const irHoje = (suave: boolean) => {
+    const el = rolarRef.current;
+    if (!el) return;
+    const x = Math.max(0, (p.dia - 1) * COL);
+    if (suave && typeof el.scrollTo === "function") el.scrollTo({ left: x, behavior: reduzir ? "auto" : "smooth" }); else el.scrollLeft = x;
+  };
+  useEffect(() => { if (vivo) irHoje(false); }, [vista, zoom]); // eslint-disable-line react-hooks/exhaustive-deps
   const [geo, setGeo] = useState<Record<number, { left: number; top: number }>>({});
   const [hov, setHov] = useState<number | null>(null);
   const [aLigar, setALigarEstado] = useState<{ de: number; x: number; y: number; alvo: number | null } | null>(null);
@@ -1039,8 +1052,10 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
   };
   const mudou = (ti: number) => !!R && (R.plano.tasks[ti].dia !== p.tasks[ti].dia || R.plano.tasks[ti].dur !== p.tasks[ti].dur);
   const legenda: [string, string][] = [["Validada", "hsl(var(--success))"], ["Por validar", "#d97706"], ["Em curso", "#7c5ce0"], ["Atrasada", "hsl(var(--destructive))"], ["Parada", "#64748b"]];
+  // 4/12 (Rúben, em obra: «navegar no Gantt é muito difícil» no telemóvel): com o dedo, arrastar rola o Gantt; mudar o dia faz-se na
+  // tarefa (um toque abre-a). A pressão longa continua a ligar tarefas. Com o rato, arrastar a barra muda o dia, como antes.
   const pegar = (e: React.PointerEvent, ti: number, tipo: "mover" | "durar") => {
-    if (R || !podeMexer(ti)) return;
+    if (R || !podeMexer(ti) || e.pointerType === "touch") return;
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     toque.current = { x: e.clientX, y: e.clientY, ti, tipo, el: e.currentTarget as HTMLElement };
@@ -1291,6 +1306,9 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
           </div>
           {novaTarefa && !R && (
             <Button type="button" variant="outline" className="min-h-9 rounded-full" onClick={() => novaTarefa()}><Plus className="mr-1 h-4 w-4" aria-hidden="true" />Nova tarefa</Button>
+          )}
+          {vivo && (
+            <Button type="button" variant="outline" className="min-h-9 rounded-full" onClick={() => irHoje(true)}><CalendarDays className="mr-1 h-4 w-4" aria-hidden="true" />Hoje</Button>
           )}
           {vista === "gantt" && (
             <div role="group" aria-label="Zoom" className="inline-flex rounded-full border border-input p-0.5 text-sm">
@@ -1587,7 +1605,7 @@ ${fasesTxt.split("; ").join(String.fromCharCode(10))}` : ""}`}
       className={cn("absolute flex items-center gap-1 overflow-hidden rounded-lg px-2 text-left text-xs font-medium text-white shadow-sm outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
         mexe ? "cursor-grab active:cursor-grabbing" : "cursor-pointer",
         sel && "ring-2 ring-foreground ring-offset-2 ring-offset-card", v === "atrasada" && "ring-2 ring-destructive ring-offset-1 ring-offset-card", mudou && "ring-2 ring-primary ring-offset-1 ring-offset-card")}
-      style={{ top, height: alto, touchAction: mexe ? "none" : undefined, zIndex: arrasto ? 20 : undefined, WebkitTouchCallout: premir ? "none" : undefined, userSelect: premir ? "none" : undefined,
+      style={{ top, height: alto, touchAction: "manipulation", zIndex: arrasto ? 20 : undefined, WebkitTouchCallout: premir ? "none" : undefined, userSelect: premir ? "none" : undefined,
         background: v === "parada" || v === "pausada" ? "repeating-linear-gradient(135deg,#64748b 0 6px,#94a3b8 6px 12px)" : (v === "em curso" || v === "hoje" || v === "atrasada") ? `color-mix(in srgb, ${fundo} 45%, transparent)` : v === "por começar" ? `color-mix(in srgb, ${fundo} 80%, white)` : fundo,
         ...mascaraDasFases(P, COL) }}>
       {(v === "em curso" || v === "hoje" || v === "atrasada") && <motion.span aria-hidden="true" className="absolute inset-y-0 left-0" style={{ background: fundo }} initial={reduzir ? false : { width: 0 }} animate={{ width: `${Math.round(feito * 100)}%` }} transition={{ duration: 0.6, ease: "easeOut" }} />}

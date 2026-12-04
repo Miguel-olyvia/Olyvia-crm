@@ -57,8 +57,26 @@ describe("Estúdio do plano (10/11)", () => {
       expect(rolados).toEqual([conf]);
       expect(rolou).toHaveLength(0); // nada de scrollIntoView (rolava a página toda)
       expect(document.activeElement).toBe(within(conf).getByRole("button", { name: "Cancelar" }));
-      expect(within(conf).getByRole("button", { name: "Tirar" })).toBeTruthy();
+      expect(within(conf).getByRole("button", { name: "Sim, tirar" })).toBeTruthy();
     } finally { Element.prototype.scrollIntoView = antes; }
+  });
+  // 4/12 (Rúben: «apagar a tarefa precisa de dupla validação, dois sins»)
+  it("tirar uma tarefa pede dois sins; o primeiro sozinho não tira", () => {
+    const { d2 } = montar();
+    fireEvent.click(within(screen.getByRole("region", { name: "Alertas e sugestões" })).getByRole("button", { name: "Abrir" }));
+    fireEvent.click(within(screen.getByRole("region", { name: "O que pode fazer" })).getByRole("button", { name: /Tirar do plano/ }));
+    fireEvent.click(within(screen.getByRole("alertdialog", { name: /^Tirar .* do plano\?$/ })).getByRole("button", { name: "Sim, tirar" }));
+    expect(d2.obra.plano!.tasks).toHaveLength(1);
+    const segunda = screen.getByRole("alertdialog", { name: /^Confirmar outra vez/ });
+    expect(document.activeElement).toBe(within(segunda).getByRole("button", { name: "Não, manter" }));
+    // «Não, manter» fecha sem tirar
+    fireEvent.click(within(segunda).getByRole("button", { name: "Não, manter" }));
+    expect(d2.obra.plano!.tasks).toHaveLength(1);
+    // os dois sins tiram
+    fireEvent.click(within(screen.getByRole("region", { name: "O que pode fazer" })).getByRole("button", { name: /Tirar do plano/ }));
+    fireEvent.click(within(screen.getByRole("alertdialog", { name: /^Tirar .* do plano\?$/ })).getByRole("button", { name: "Sim, tirar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sim, tirar de vez" }));
+    expect(d2.obra.plano!.tasks).toHaveLength(0);
   });
   it("Gantt: uma linha por tarefa, pelas fases; «A obra» abre os blocos da visita", () => {
     montar();

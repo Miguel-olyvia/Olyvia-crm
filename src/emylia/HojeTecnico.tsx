@@ -450,9 +450,16 @@ function TarefaDeHoje({ ctx, d, ti }: { ctx: Ctx; d: Negocio; ti: number }) {
           // 21/10: a tarefa de correção: o pedido do responsável e o que enviou antes, para comparar
           <div className="rounded-xl border border-destructive/40 bg-destructive/[0.06] p-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
             <p className="flex items-start gap-2 text-[15px]"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" /><span><b className="font-semibold">Nova tarefa de correção.</b> {RESPONSAVEL_OBRA.n.split(" ")[0]} pediu: {t.nota}. Corrija, fotografe e envie de novo: volta à validação.</span></p>
+            {!!t.fotosNota?.length && <><p className="mt-2 text-sm text-muted-foreground">Onde é (toque para ampliar):</p><Miniaturas fotos={t.fotosNota} tam="h-20 w-28" /></>}
             {orig && enviosDe(orig).some((e) => e.fotos?.length) && <><p className="mt-2 text-sm text-muted-foreground">O que enviou antes:</p><Miniaturas fotos={enviosDe(orig).flatMap((e) => e.fotos ?? []).slice(-3)} tam="h-16 w-24" /></>}
           </div>
-        ) : t.nota && <p className="flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/[0.08] px-3 py-2.5 text-[15px]"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" /><span><b className="font-medium">Das Operações:</b> {t.nota}</span></p>}
+        ) : (t.nota || !!t.fotosNota?.length) && (
+          // 4/12 (Rúben, em obra): a nota e as fotografias de onde é (ex.: as áreas a retificar), do gestor ou do supervisor da obra
+          <div className="rounded-xl border border-warning/40 bg-warning/[0.08] px-3 py-2.5 text-[15px]" role="group" aria-label="Indicações para a equipa">
+            <p className="flex items-start gap-2"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" /><span className="whitespace-pre-line"><b className="font-medium">Das Operações:</b> {t.nota || "veja as fotografias de onde é."}</span></p>
+            {!!t.fotosNota?.length && <Miniaturas fotos={t.fotosNota} tam="h-20 w-28" />}
+          </div>
+        )}
         {ex === "corrigir" && t.exec?.motivo && (
           <p className="flex items-start gap-2 rounded-xl bg-destructive/[0.07] px-3 py-2.5 text-[15px]"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" aria-hidden="true" /><span><b className="font-medium">{RESPONSAVEL_OBRA.n.split(" ")[0]} pediu uma correção:</b> {t.exec.motivo}. Corrija e envie um novo registo.</span></p>
         )}

@@ -373,6 +373,8 @@ export interface AreaTarefa { nome: string; h?: number; m2?: number; nota?: stri
    *  tarefa (0 = o primeiro) e quantos dias leva, quando o gestor a arrastou; sem eles, seguem-se pelas horas (diasDasAreas) */ de?: number; dias?: number
   /** 3/12 (Rúben: «o mesmo para as divisões»): as fases da divisão, com dias sem trabalho entre elas (partesBarra.ts); `de` conta a partir
    *  do início da divisão */ partes?: ParteBarra[] }
+/** 4/12: quantas fotografias nas indicações de uma tarefa (dito no ecrã) */
+export const MAX_FOTOS_NOTA = 12;
 export interface Tarefa { nome: string; svcs: SvcId[]; dia: number; dur: number; sk: string; h: number; tec: string | null; /** a fase da obra (planos do orçamento) */ fase?: number;
   /** 3/12 (Rúben: «a demolição vai até dia 4, mas a remoção começa a 14 e vai a 16, e é a mesma linha»): as fases da tarefa, com dias
    *  sem trabalho entre elas (partesBarra.ts). `dur` vai de ponta a ponta; os intervalos não ocupam a equipa. */ partes?: ParteBarra[];
@@ -380,6 +382,9 @@ export interface Tarefa { nome: string; svcs: SvcId[]; dia: number; dur: number;
    *  tarefa só nesta obra. `nome` continua o do serviço do Catálogo (as contas, as microtarefas e os materiais lêem-se por ele). */ nomeObra?: string;
   /** 22/10: o ofício pelo id do perfil do Catálogo (o técnico escolhe-se pelo perfil; sem técnicos do perfil, tec fica null: por atribuir) */ perfilId?: string;
   /** 15/10: uma nota das Operações para a equipa (ex.: "levar o andaime") */ nota?: string;
+  /** 4/12 (Rúben, em obra: «na retificação de medidas, o supervisor ou o gestor fazem upload de fotografias das áreas onde são precisas
+   *  retificações, para o técnico saber exatamente onde é»): as fotografias que acompanham a nota (referências «obrafoto:» ou, sem a
+   *  base, data URLs pequenos). O técnico vê-as no Hoje. */ fotosNota?: string[];
   /** 15/10: o que o técnico registou (horas, fotografias) e a validação do supervisor (obraOps.ts) */ exec?: ExecTarefa;
   /** 21/10: uma tarefa de correção (pedida ao recusar a validação): o índice da tarefa que corrige (trabalhoObra.ts) */ corrige?: number;
   /** 23/11 (Rúben: «criar dependências com click and drag»): as tarefas (índices) de que esta depende à mão (só começa quando acabam), e
@@ -4164,6 +4169,28 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (t.bloqueio) { avisar({ msg: "Tarefa parada por um imprevisto", sub: "Espere pela decisão do cliente", kind: "bad" }); return; }
       const e = t.exec ?? { estado: "em curso", horas: 0, fotos: [] };
       e.estado = "em curso"; t.exec = e;
+    },
+    /** 4/12 (Rúben, em obra): as indicações para a equipa numa tarefa: a nota e as fotografias de onde é (ex.: as áreas a retificar).
+     *  Quem planeia a obra e o supervisor dela. O técnico da tarefa é avisado quando há indicações novas. */
+    indicacoesTarefa(id: number, ti: number, m: { nota?: string; fotos?: string[] }) {
+      const d = deal(id), p = d.obra.plano, t = p?.tasks[ti];
+      if (!p || !t || p.estado === "concluída") return;
+      if (!exigeNaObra(d, "obra.planear")) return;
+      const nome = t.nomeObra ?? t.nome, novas: string[] = [];
+      if (m.nota != null) {
+        const n = m.nota.trim().slice(0, 2000);
+        if ((t.nota ?? "") !== n) { t.nota = n || undefined; log(d, `Plano: nota em ${nome}${n ? ": " + n : " apagada"} (${quemNaObra(d)})`); if (n) novas.push("uma nota"); }
+      }
+      if (m.fotos) {
+        const antes = t.fotosNota ?? [], F = [...new Set(m.fotos.filter((x) => typeof x === "string" && x))].slice(0, MAX_FOTOS_NOTA);
+        if (JSON.stringify(antes) !== JSON.stringify(F)) {
+          t.fotosNota = F.length ? F : undefined;
+          const mais = F.filter((x) => !antes.includes(x)).length;
+          log(d, `Plano: ${mais ? `${mais} ${mais === 1 ? "fotografia juntada" : "fotografias juntadas"}` : "fotografia tirada"} às indicações de ${nome} (${quemNaObra(d)})`);
+          if (mais) novas.push(mais === 1 ? "uma fotografia" : `${mais} fotografias`);
+        }
+      }
+      if (novas.length) avisarTecnico(p, ti, `${nome}: indicações novas (${novas.join(" e ")})`, agora());
     },
     /** O técnico regista as horas, junta ou tira fotografias e escreve uma nota. */
     registarTarefa(id: number, ti: number, m: { horas?: number; foto?: string; tirarFoto?: number; nota?: string }) {

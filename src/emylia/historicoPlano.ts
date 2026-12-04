@@ -23,7 +23,7 @@ export interface Alteracao {
 export const MAX_ALTERACOES = 3000;
 
 /** O que se compara de cada tarefa, além do retrato da validação. */
-interface Extra { nome: string; micro?: string[]; nota?: string; deps?: string[]; mats?: string[] }
+interface Extra { nome: string; micro?: string[]; nota?: string; fotosNota?: string[]; deps?: string[]; mats?: string[] }
 export interface FotoPlano { estado: Plano["estado"]; dia: number; inicio?: string; restricoes?: string; tarefas: TarefaRetrato[]; extra: Extra[]; json: string }
 
 const nomeDe = (T: readonly Tarefa[], i: number) => T[i]?.nome ?? `#${i + 1}`;
@@ -36,6 +36,7 @@ export function fotoPlano(p: Plano): FotoPlano {
     nome: t.nome,
     ...(t.micro ? { micro: microTxt(t) } : {}),
     ...(t.nota ? { nota: t.nota } : {}),
+    ...(t.fotosNota?.length ? { fotosNota: t.fotosNota } : {}),
     ...(t.deps?.length || t.semDeps?.length ? { deps: [...(t.deps ?? []).map((i) => nomeDe(T, i)), ...(t.semDeps ?? []).map((i) => `sem ${nomeDe(T, i)}`)] } : {}),
     ...(t.mats?.length ? { mats: t.mats.map((m) => `${m.n} ${m.q} ${m.un}`) } : {}),
   }]);
@@ -86,6 +87,9 @@ export function mudancasEntre(a: FotoPlano, b: FotoPlano, nomeTec: (id: string |
         detalhe: detalheMicro(antes ?? [], y.micro ?? []) || undefined });
     }
     if ((x.nota ?? "") !== (y.nota ?? "")) out.push({ tipo: "nota", tarefa: y.nome, antes: x.nota || "—", depois: y.nota || "—" });
+    // 4/12: as fotografias das indicações para a equipa
+    const nf = (t: { fotosNota?: string[] }) => t.fotosNota?.length ?? 0;
+    if (JSON.stringify(x.fotosNota ?? []) !== JSON.stringify(y.fotosNota ?? [])) out.push({ tipo: "nota", tarefa: y.nome, antes: `${nf(x)} ${nf(x) === 1 ? "fotografia" : "fotografias"}`, depois: `${nf(y)} ${nf(y) === 1 ? "fotografia" : "fotografias"}` });
     if (JSON.stringify(x.deps) !== JSON.stringify(y.deps)) out.push({ tipo: "ligacoes", tarefa: y.nome, antes: x.deps ? `depois de ${lista(x.deps)}` : "pelas datas", depois: y.deps ? `depois de ${lista(y.deps)}` : "pelas datas" });
     if (JSON.stringify(x.mats) !== JSON.stringify(y.mats)) out.push({ tipo: "materiais", tarefa: y.nome, antes: lista(x.mats), depois: lista(y.mats) });
   }
@@ -110,7 +114,7 @@ export const ROTULO_ALTERACAO: Record<TipoAlteracao, string> = {
 const ACOES: Record<string, string> = {
   trocar: "Trocou o técnico", trocarTec: "Trocou o técnico", microtarefas: "Mudou as microtarefas", fixarMicrotarefas: "Fixou as microtarefas",
   moverTarefaPlano: "Mudou a tarefa", ordemTarefaPlano: "Mudou a ordem", novaTarefaPlano: "Juntou uma tarefa", novaTarefaInterna: "Juntou uma tarefa interna",
-  tirarTarefaPlano: "Tirou uma tarefa", ligarTarefas: "Mudou uma ligação", ajustarTarefa: "Ajustou a tarefa", ajustarAoVivo: "Ajustou o plano",
+  tirarTarefaPlano: "Tirou uma tarefa", indicacoesTarefa: "Deu indicações à equipa", ligarTarefas: "Mudou uma ligação", ajustarTarefa: "Ajustou a tarefa", ajustarAoVivo: "Ajustou o plano",
   aprovarPlano: "Aprovou o plano", recomecarPlano: "Recomeçou o plano", inicioPlano: "Mudou o início", restricaoTecnico: "Mudou os dias de um técnico",
   replanearObra: "Replaneou a obra", refazerPlanoComAgenda: "Refez o plano com a agenda", adiar: "Adiou", adiantarPlano: "Adiantou o plano",
   dividirTarefa: "Dividiu uma tarefa", corrigirHoras: "Corrigiu as horas", ajustarHorasPelasMicro: "Ajustou as horas pelas microtarefas",

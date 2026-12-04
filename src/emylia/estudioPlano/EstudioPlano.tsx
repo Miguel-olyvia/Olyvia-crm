@@ -39,6 +39,7 @@ import { EscolherQuem } from "./EscolherQuem";
 import { AjudantesDaTarefa } from "./AjudantesDaTarefa";
 import { LicoesDaTarefa } from "../estudioObra/LicoesDaTarefa";
 import { AreasDaTarefa } from "./AreasDaTarefa";
+import { IndicacoesTarefa } from "./IndicacoesTarefa";
 import { FasesDaBarra } from "./FasesDaBarra";
 import { trabalhaNoDia } from "../partesBarra";
 import { eDemolicao, preparacaoForaDoSitio, temPreparacao } from "../preparacaoDemolicao";
@@ -816,7 +817,14 @@ function Passador({ rotulo, valor, menos, mais, chave, setas }: { rotulo: string
 /** A tarefa aberta: quando (o início, os dias e a semana), o que se pode fazer, quem a faz, a fase, o que se faz, os materiais e a nota.
  *  11/11: partilhado com o Estúdio da obra (obra em curso): `minDia` (não começa antes de hoje), `notaLivre` (a nota muda-se mesmo numa tarefa
  *  já começada) e `extra` (a execução da tarefa, logo a seguir ao cabeçalho). */
-export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, onde, abrirOutra, fechar, ocup, mudar, foraDaObra, minDia = 0, notaLivre, extra, ligacoes, durViva }: {
+type PropsPainelTarefa = Parameters<typeof PainelTarefaDentro>[0];
+/** A tarefa aberta. 4/12: depois de a tirar (os dois sins), o painel ainda se desenha durante a animação de saída; sem a tarefa, não desenha nada. */
+export function PainelTarefa(props: PropsPainelTarefa) {
+  if (!props.d.obra.plano?.tasks[props.ti]) return null;
+  return <PainelTarefaDentro {...props} />;
+}
+
+function PainelTarefaDentro({ ctx, d, ti, editavel, podeAgir, dias, motivo, onde, abrirOutra, fechar, ocup, mudar, foraDaObra, minDia = 0, notaLivre, extra, ligacoes, durViva }: {
   ctx: Ctx; d: Negocio; ti: number; editavel: boolean; podeAgir: boolean; dias: Date[]; motivo: string | null; onde: Negocio | null;
   abrirOutra: (o: Negocio) => void; fechar: () => void; ocup: Map<string, Set<string>>;
   mudar: (ti: number, fn: () => void) => void; foraDaObra: (tec: string, k: number) => boolean;
@@ -827,8 +835,8 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
   const { S, A, run } = ctx;
   const reduzir = useReduzir();
   const p = d.obra.plano!, t = p.tasks[ti];
-  const [nota, setNota] = useState(t.nota ?? "");
-  const [tirar, setTirar] = useState(false);
+  // 4/12 (Rúben: «apagar a tarefa precisa de dupla validação, dois sins»): 0 fechado, 1 primeira pergunta, 2 a segunda (a que tira)
+  const [tirar, setTirar] = useState<0 | 1 | 2>(0);
   const [aNome, setANome] = useState<string | null>(null);
   const gravarNome = () => { if (aNome != null) { const n = aNome; setANome(null); fazer(() => { A.renomearTarefa(d.id, ti, n); }); } };
   // 30/11 (Rúben: «a confirmação está lá em baixo de tudo; o scroll devia ser automático»): ao pedir para tirar, o painel rola até à
@@ -858,7 +866,7 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
     // 3/12 (Rúben, 1050: «faz undo à divisão dos dias»): uma continuação (de «Dividir em … dias») volta à tarefa de onde saiu
     ...(podeAgir && origemDaContinuacao(p, ti) != null ? [{ k: "juntar-cont", t: `Juntar de volta a ${nomeCurtoTarefa(p.tasks[origemDaContinuacao(p, ti)!].nomeObra || p.tasks[origemDaContinuacao(p, ti)!].nome)}`,
       sub: "Desfaz a divisão: os dias e as horas voltam à tarefa de origem", icone: <Merge className="h-4 w-4" />, fn: () => { mudar(ti, () => { A.juntarContinuacaoPlano(d.id, ti); }); fechar(); } }] : []),
-    ...(podeAgir && editavel && !acabada && podeTirar(p, ti) ? [{ k: "tirar", t: "Tirar do plano", sub: "O técnico é avisado", icone: <Trash2 className="h-4 w-4" />, fn: () => setTirar(true), perigo: true }] : []),
+    ...(podeAgir && editavel && !acabada && podeTirar(p, ti) ? [{ k: "tirar", t: "Tirar do plano", sub: "O técnico é avisado", icone: <Trash2 className="h-4 w-4" />, fn: () => setTirar(1), perigo: true }] : []),
   ];
   // a semana à volta da tarefa: tocar num dia muda o início
   // 3/12: dias que cheguem para arrastar (pelo menos 10 à volta da tarefa)
@@ -899,6 +907,8 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
         {motivo && <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{nomeTec(t.tec)} {onde ? <>está na obra <LigacaoObra o={onde} abrir={() => abrirOutra(onde)} /> nestes dias.</> : `está ${motivo} nestes dias.`}</span></p>}
         {extra}
+        {/* 4/12 (Rúben, em obra): a nota e as fotografias para a equipa (ex.: onde retificar), à vista no topo; antes, a nota era duas linhas no fim */}
+        <IndicacoesTarefa ctx={ctx} d={d} ti={ti} mexe={(editavel || !!notaLivre) && p.estado !== "concluída"} />
 
         {/* 11/11: quando, à mão (o início e os dias), e a semana em quadrados */}
         <section aria-label="Quando" className="space-y-2">
@@ -918,7 +928,8 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
           {durViva && !editavel && <p className="text-xs text-muted-foreground">Já começou: o início fica, a duração muda. {durViva.min > 1 ? `Já leva ${diasTxt(durViva.min)}, não acaba antes de hoje. ` : ""}As tarefas seguintes e o fim da obra acertam-se sozinhos.</p>}
           {/* 3/12 (Rúben: «selecionar tempo drag and drop»): arrastar por cima dos dias escolhe o início e a duração de uma vez (numa tarefa
               já começada, só o fim); um toque num dia fora da tarefa põe-na a começar aí, como antes */}
-          <div className="flex touch-none select-none gap-1" role="group" aria-label="Os dias à volta. Arraste por cima dos dias para escolher quando começa e acaba."
+          {/* 4/12 (Rúben, em obra, no telemóvel): o dedo que sobe ou desce por cima dos dias rola o painel (antes ficava preso) */}
+          <div className="flex touch-pan-y select-none gap-1" role="group" aria-label="Os dias à volta. Arraste por cima dos dias para escolher quando começa e acaba."
             onPointerDown={(e) => {
               const k = Number((e.target as HTMLElement).closest<HTMLElement>("[data-k]")?.dataset.k);
               if (!Number.isFinite(k) || !(editavel || durViva) || e.button !== 0) return;
@@ -1057,18 +1068,25 @@ export function PainelTarefa({ ctx, d, ti, editavel, podeAgir, dias, motivo, ond
           </div>
         )}
 
-        <label className="grid gap-1.5 text-sm font-medium">Nota para a equipa
-          <textarea value={nota} disabled={!editavel && !notaLivre} onChange={(e) => setNota(e.target.value)} onBlur={() => nota !== (t.nota ?? "") && fazer(() => A.ajustarTarefa(d.id, ti, { nota }))} rows={2}
-            placeholder="Ex.: levar o andaime; a cliente está em casa de manhã" className="rounded-xl border border-input bg-background px-3 py-2 text-[15px]" />
-        </label>
 
         <AnimatePresence>
-          {tirar && (
-            <motion.div ref={confirmarTirar} role="alertdialog" aria-label={`Tirar ${t.nome} do plano?`} initial={reduzir ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
-              className="flex flex-wrap items-center gap-2 rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm">
-              <span className="min-w-0 flex-1">Tirar «{t.nome}» do plano? O técnico é avisado e fica no histórico.{!t.nova && " É do contrato: o valor do contrato não muda."}</span>
-              <Button type="button" variant="destructive" className="min-h-10" onClick={() => { fazer(() => A.tirarTarefaPlano(d.id, ti)); fechar(); }}>Tirar</Button>
-              <Button type="button" variant="outline" className="min-h-10" onClick={() => setTirar(false)}>Cancelar</Button>
+          {tirar > 0 && (
+            <motion.div key={tirar} ref={confirmarTirar} role="alertdialog" aria-label={tirar === 1 ? `Tirar ${t.nome} do plano?` : `Confirmar outra vez: tirar ${t.nome} do plano?`}
+              initial={reduzir ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
+              className={cn("flex flex-wrap items-center gap-2 rounded-xl border p-3 text-sm", tirar === 1 ? "border-destructive/40 bg-destructive/5" : "border-destructive bg-destructive/10")}>
+              {tirar === 1 ? (
+                <>
+                  <span className="min-w-0 flex-1">Tirar «{t.nomeObra ?? t.nome}» do plano? O técnico é avisado e fica no histórico.{!t.nova && " É do contrato: o valor do contrato não muda."}</span>
+                  <Button type="button" variant="destructive" className="min-h-10" onClick={() => setTirar(2)}>Sim, tirar</Button>
+                  <Button type="button" variant="outline" className="min-h-10" onClick={() => setTirar(0)}>Cancelar</Button>
+                </>
+              ) : (
+                <>
+                  <span className="min-w-0 flex-1"><b className="font-semibold">Tem a certeza?</b> É a segunda confirmação. «{t.nomeObra ?? t.nome}» sai do plano desta obra.</span>
+                  <Button type="button" variant="destructive" className="min-h-10" onClick={() => { fechar(); fazer(() => A.tirarTarefaPlano(d.id, ti)); }}>Sim, tirar de vez</Button>
+                  <Button type="button" variant="outline" className="min-h-10" onClick={() => setTirar(0)}>Não, manter</Button>
+                </>
+              )}
             </motion.div>
           )}
         </AnimatePresence>

@@ -166,8 +166,9 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
     areas(ti, novo);
   };
   const reporArea = (i: number) => areas(ti, (t.areas ?? []).map((a, j) => { if (j !== i) return a; const { de: _d, dias: _n, ...resto } = a; return resto; }));
+  // 4/12: com o dedo, arrastar rola o Gantt (como nas barras das tarefas); com o rato, muda o dia
   const pegar = (e: RPE, k: string, tipo: "mover" | "durar") => {
-    if (!podeDetalhar) return;
+    if (!podeDetalhar || e.pointerType === "touch") return;
     e.stopPropagation();
     try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* sem captura */ }
     const v = { k, tipo, x0: e.clientX, dx: 0 };
@@ -283,7 +284,7 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
           onPointerDown={(e) => pegar(e, k, "mover")} onKeyDown={(e) => teclaMicro(e, m.id)}
           onClick={() => { if (Date.now() - largouEm.current > 350) abrir(ti); }}
           onDoubleClick={() => { if (podeDetalhar && m.dia != null) diaMicro(ti, m.id, null); }}
-          className={cn("absolute z-[2] touch-none overflow-hidden whitespace-nowrap rounded-md border px-1.5 text-left text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground",
+          className={cn("absolute z-[2] touch-manipulation overflow-hidden whitespace-nowrap rounded-md border px-1.5 text-left text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground",
             podeDetalhar ? "cursor-grab active:cursor-grabbing" : "cursor-pointer")}
           style={{ left: (t.dia + de) * COL + 3, width: Math.max(10, len * COL - 6), top: (SUB - 20) / 2, height: 20,
             // 3/12 (Rúben: «no Gantt aparece também a verde»): a microtarefa feita fica verde
@@ -354,7 +355,7 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
               onPointerDown={(e) => pegar(e, k, "mover")} onKeyDown={(e) => teclaArea(e, i)}
               onClick={() => { if (Date.now() - largouEm.current > 350) abrir(ti); }}
               onDoubleClick={() => { if (podeDetalhar && a.mao) reporArea(i); }}
-              className={cn("absolute z-[2] flex touch-none items-center gap-1 overflow-hidden whitespace-nowrap rounded-md px-1.5 text-[11px] font-semibold text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground",
+              className={cn("absolute z-[2] flex touch-manipulation items-center gap-1 overflow-hidden whitespace-nowrap rounded-md px-1.5 text-[11px] font-semibold text-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground",
                 podeDetalhar ? "cursor-grab active:cursor-grabbing" : "cursor-pointer", ar?.k === k && "ring-2 ring-foreground/60")}
               style={{ left: (t.dia + de) * COL + 2, width: Math.max(10, dias * COL - 4), top: (SUB - ALTO) / 2, height: ALTO, background: cor, opacity: a.mao ? 1 : 0.82, ...mascaraDasFases(P, COL) }}>
               <Home className="h-3 w-3 shrink-0" aria-hidden="true" /><span className="truncate" style={{ maxWidth: larguraDaPrimeira(P, COL) }}>{(P ? P[0].dias : dias) * COL > 70 ? (P?.[0].nome || a.nome) : ""}</span>
