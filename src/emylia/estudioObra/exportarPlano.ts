@@ -17,6 +17,7 @@ import { fimDe } from "../ajustesPlano";
 import type { ResumoEcNeg } from "../inventario/ponteNegocios";
 import { ROTULO_ALTERACAO, rotuloAcao } from "../historicoPlano";
 import { ROTULO_VIVO, estadoVivo, ligacoesDaTarefa, nomeCurtoTarefa, rotuloVivo, type EstadoVivo } from "./planoVivo";
+import { juntarHistorico, lerHistoricoObra } from "../real/historicoObraReal";
 
 export interface MicroLinha { ref: string; n: string; h: number; dias: number; feita: boolean }
 export interface TarefaLinha {
@@ -233,8 +234,14 @@ function descarregar(bytes: Uint8Array, nome: string, tipo: string) {
 }
 
 /** Gera e descarrega o Excel. */
+/** 04/12: com conta real, o histórico inteiro da base (no estado da obra ficam só as 40 alterações mais recentes; ops_obra_historico). */
+async function comHistoricoInteiro(d: Negocio): Promise<Negocio> {
+  const base = await lerHistoricoObra(d.id).catch(() => null);
+  return base ? { ...d, obra: { ...d.obra, mudancasPlano: juntarHistorico(base, d.obra.mudancasPlano ?? []) } } : d;
+}
+
 export async function exportarExcelPlano(d: Negocio, S?: Estado | null, ec?: ResumoEcNeg | null): Promise<boolean> {
-  const P = linhasDoPlano(d, S, ec);
+  const P = linhasDoPlano(await comHistoricoInteiro(d), S, ec);
   if (!P) return false;
   descarregar(await gerarExcelPlano(P), nomeFicheiro(P, "xlsx"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   return true;
@@ -413,7 +420,7 @@ export async function gerarPdfPlano(P: PlanoExportado, agora = new Date()): Prom
 
 /** Gera e descarrega o PDF. */
 export async function exportarPdfPlano(d: Negocio, S?: Estado | null, ec?: ResumoEcNeg | null): Promise<boolean> {
-  const P = linhasDoPlano(d, S, ec);
+  const P = linhasDoPlano(await comHistoricoInteiro(d), S, ec);
   if (!P) return false;
   descarregar(await gerarPdfPlano(P), nomeFicheiro(P, "pdf"), "application/pdf");
   return true;

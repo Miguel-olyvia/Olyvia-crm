@@ -6,6 +6,7 @@ import { ChevronDown, GraduationCap, History } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TECS, type Negocio } from "../motor";
 import { ROTULO_ALTERACAO, rotuloAcao, type Alteracao } from "../historicoPlano";
+import { useHistoricoObra } from "../real/historicoObraReal";
 import { ROTULO_DIFERENCA, diferencasPlano, geradoDe, resumoDiferencas, retratoTarefas, type Diferenca, type RegistoPlano } from "../planoAntesDepois";
 
 const nomeTec = (id: string | null) => TECS.find((x) => x.id === id)?.n ?? "por atribuir";
@@ -59,7 +60,9 @@ const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out
 const quando = (iso: string) => { const t = new Date(iso); return isNaN(t.getTime()) ? iso : `${t.getDate()} ${MES[t.getMonth()]} ${String(t.getHours()).padStart(2, "0")}:${String(t.getMinutes()).padStart(2, "0")}`; };
 
 /** 25/11 (Rúben: «qualquer alteração deve ir para um histórico»): todas as mudanças ao plano, da mais recente para a mais antiga. */
-function Alteracoes({ l }: { l: Alteracao[] }) {
+function Alteracoes({ numero, recentes: doEcra }: { numero: number; recentes: Alteracao[] }) {
+  // 04/12: no estado da obra ficam só as mais recentes; o histórico inteiro vem da base (ops_obra_historico)
+  const { lista: l, aLer } = useHistoricoObra(numero, doEcra);
   const [aberto, setAberto] = useState(false);
   const [quantas, setQuantas] = useState(20);
   const total = l.reduce((n, a) => n + a.mudancas.length, 0);
@@ -70,7 +73,7 @@ function Alteracoes({ l }: { l: Alteracao[] }) {
         <History className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-medium">Todas as alterações ao plano</span>
-          <span className="block text-sm text-muted-foreground">{l.length} {l.length === 1 ? "alteração" : "alterações"}, {total} {total === 1 ? "mudança" : "mudanças"} · a última a {quando(l[l.length - 1].q)}{l[l.length - 1].quem ? `, por ${l[l.length - 1].quem}` : ""}</span>
+          <span className="block text-sm text-muted-foreground">{aLer ? "A ler o histórico… · " : ""}{l.length} {l.length === 1 ? "alteração" : "alterações"}, {total} {total === 1 ? "mudança" : "mudanças"} · a última a {quando(l[l.length - 1].q)}{l[l.length - 1].quem ? `, por ${l[l.length - 1].quem}` : ""}</span>
         </span>
         <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", aberto && "rotate-180")} aria-hidden="true" />
       </button>
@@ -117,7 +120,7 @@ export function AntesDepoisPlano({ d, aoVivo = true }: { d: Negocio; aoVivo?: bo
           {vivo.length > 0 && <Tabela l={vivo} />}
         </div>
       )}
-      {alts.length > 0 && <Alteracoes l={alts} />}
+      {alts.length > 0 && <Alteracoes numero={d.id} recentes={alts} />}
       {regs.length > 0 && (
         <ul className="space-y-2">
           {[...regs].reverse().map((r, k) => <Registo key={regs.length - k} r={r} aberto={k === 0 && !vivo} />)}
