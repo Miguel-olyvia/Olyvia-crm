@@ -72,7 +72,7 @@ export function mensagemDoErro(e: { message?: string } | null | undefined): stri
   const k = Object.keys(ERROS).filter((c) => m.includes(c)).sort((a, b) => b.length - a.length)[0];
   if (k) return ERROS[k];
   if (/could not find the function|does not exist|PGRST202/i.test(m)) return "Falta aplicar na base a migração 20270135100000 (acessos dos técnicos de fora).";
-  if (/neg_acesso_primeira_entrada/.test(m)) return "Falta aplicar na base a migração 20270135200000 (link da primeira entrada).";
+  if (/neg_acesso_primeira_entrada/.test(m)) return "Falta aplicar na base a migração 20270135910000 (link da primeira entrada).";
   return m || "Não foi possível. Tente outra vez.";
 }
 
@@ -83,7 +83,7 @@ export async function listarAcessos(sb: ClienteRpc, org: string): Promise<{ L: A
   if (error) return { L: [], erro: mensagemDoErro(error) };
   const L = ((data as Linha[] | null) ?? []).map((r): AcessoTecnico => ({
     pessoaId: r.pessoa_id, nome: r.nome ?? "", email: r.email ?? "",
-    // sem a migração 20270135200000 não vem o tipo: as linhas da tabela eram todas de técnicos de fora
+    // sem a migração 20270135910000 não vem o tipo: as linhas da tabela eram todas de técnicos de fora
     tipo: (r.tipo === "primeira_entrada" || r.tipo === "tecnico_fora" ? r.tipo : ["pendente", "ativo", "tirado"].includes(r.estado) ? "tecnico_fora" : "conta") as TipoAcesso,
     estado: (["pendente", "ativo", "tirado"].includes(r.estado) ? r.estado : "conta") as EstadoAcesso,
     criadoEm: r.criado_em, expiraEm: r.expira_em, aceiteEm: r.aceite_em, ultimoAcesso: r.ultimo_acesso, contaPropria: r.conta_propria,

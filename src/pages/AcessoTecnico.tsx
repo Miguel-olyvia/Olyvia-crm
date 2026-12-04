@@ -1,7 +1,7 @@
 // 4/12/2026: a página do link que se manda a quem vai entrar na Olyvia (Equipas de obra › Acessos à Olyvia). Dois tipos de link:
 //   · técnico de fora (tipo «tecnico_fora»): sem sessão, mostra o convite e pede uma password nova (a conta cria-se no registo normal)
 //     ou, se o e-mail já tem conta, a password dele. Com a sessão certa, aceita o convite e abre o Hoje do técnico.
-//   · primeira entrada (tipo «primeira_entrada», 20270135200000): a pessoa já tem conta (ex.: um supervisor de obra) e nunca entrou.
+//   · primeira entrada (tipo «primeira_entrada», 20270135910000): a pessoa já tem conta (ex.: um supervisor de obra) e nunca entrou.
 //     Escolhe a password (neg_acesso_primeira_entrada_definir), entra com ela e abre a Olyvia com o perfil que já tinha.
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";

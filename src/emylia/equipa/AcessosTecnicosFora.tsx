@@ -3,7 +3,7 @@
 // Na página Equipas de obra (#acessos; o separador Equipa do Estúdio da obra tem um botão para aqui). Três grupos:
 //   · «Dar acesso a um técnico de fora»: escolhe-se o técnico e o e-mail; sai um link (não há e-mail a sair da Olyvia) que se copia
 //     ou manda por WhatsApp. O técnico escolhe a password e entra só no seu dia e na sua agenda.
-//   · «Têm conta e nunca entraram» (ex.: o Rui, supervisor de obra): o link da primeira entrada (20270135200000). A pessoa escolhe a
+//   · «Têm conta e nunca entraram» (ex.: o Rui, supervisor de obra): o link da primeira entrada (20270135910000). A pessoa escolhe a
 //     password e entra com o perfil que já tem.
 //   · os técnicos de fora com acesso (mandar outro link, tirar) e, recolhidos, os que já entram com a conta da empresa.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
