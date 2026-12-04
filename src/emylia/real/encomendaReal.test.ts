@@ -1,7 +1,7 @@
 // A encomenda de cliente da base nos ecrãs da Emylia (28/10): os estados das linhas como na V1, as encomendas a fornecedor e que o resumo
 // do negócio passa a ser o da base (e não o do Inventário do browser).
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { definirEncomendasReais, estadoDaLinha, lerEncomendaReal, poResumo, resumoDaBase, type LinhaDocEc } from "./encomendaReal";
+import { definirEncomendasReais, ENCOMENDAS_POR_PEDIDO, estadoDaLinha, lerEncomendaReal, lerEncomendasReais, poResumo, resumoDaBase, type LinhaDocEc } from "./encomendaReal";
 import { estadoLinhaNegocio, resumoEcNegocio } from "../inventario/ponteNegocios";
 
 const linha = (o: Partial<LinhaDocEc>): LinhaDocEc => ({
@@ -106,5 +106,40 @@ describe("2/11: a venda ao validar o pagamento não é uma saída para a obra", 
   });
   it("uma leitura antiga, sem o campo, fica como antes", () => {
     expect(estadoDaLinha(linha({}))).toBe("served");
+  });
+});
+
+// 04/12 (Rúben: «sinto que a plataforma está lenta»; «Sim, faz»): abrir /negocios fazia dois pedidos por contrato (74 na Mudelar).
+describe("lerEncomendasReais em grupos (neg_ler_encomendas_varias)", () => {
+  const doc = (n: string) => ({ order_number: n, lines: [linha({ qty_ordered: 1, purchase_order_id: "po-1" })] });
+  const pares = (n: number) => Array.from({ length: n }, (_, i) => ({ ref: `CT 2026/${2000 + i}`, contrato: `ct-${i}` }));
+  it("lê os contratos em grupos, um pedido por grupo, e um erro num contrato não impede os outros", async () => {
+    const rpc = vi.fn(async (_f: string, a: { p_contratos: string[] }) => ({
+      data: Object.fromEntries(a.p_contratos.map((c) => [c, c === "ct-3" ? { erro: "Sem permissão" } : { doc: doc(`EC-${c}`), pos: [{ id: "po-1", order_number: "PO-1", status: "ordered", fornecedor: "Beta" }] }])),
+      error: null,
+    }));
+    const r = await lerEncomendasReais({ rpc } as never, "org-g", pares(ENCOMENDAS_POR_PEDIDO + 2));
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc.mock.calls.every((c) => c[0] === "neg_ler_encomendas_varias")).toBe(true);
+    expect(rpc.mock.calls[0][1]).toEqual({ p_org: "org-g", p_contratos: pares(ENCOMENDAS_POR_PEDIDO).map((p) => p.contrato) });
+    expect(r.mapa.size).toBe(ENCOMENDAS_POR_PEDIDO + 1);
+    expect(r.mapa.get("CT 2026/2000")?.linhas[0].pos[0]).toMatchObject({ id: "PO-1", forn: "Beta" });
+    expect(r.erros).toEqual(["CT 2026/2003: Sem permissão"]);
+  });
+  it("um grupo que falha inteiro (por exemplo, o tempo da base) lê-se um a um", async () => {
+    const rpc = vi.fn(async (f: string) => f === "neg_ler_encomendas_varias" ? { data: null, error: { code: "57014", message: "statement timeout" } }
+      : f === "neg_ler_encomendas_fornecedor" ? { data: [], error: null } : { data: doc("EC-1"), error: null });
+    const r = await lerEncomendasReais({ rpc } as never, "org-h", pares(2));
+    expect(r.mapa.size).toBe(2);
+    expect(rpc.mock.calls.map((c) => c[0])).toEqual(["neg_ler_encomendas_varias", "rpc_get_client_order_document", "neg_ler_encomendas_fornecedor", "rpc_get_client_order_document", "neg_ler_encomendas_fornecedor"]);
+  });
+  it("sem a função na base, um a um, e não volta a tentar o grupo", async () => {
+    const rpc = vi.fn(async (f: string) => f === "neg_ler_encomendas_varias" ? { data: null, error: { code: "PGRST202", message: "sem a função" } }
+      : f === "neg_ler_encomendas_fornecedor" ? { data: [], error: null } : { data: doc("EC-1"), error: null });
+    await lerEncomendasReais({ rpc } as never, "org-i", pares(1));
+    rpc.mockClear();
+    const r = await lerEncomendasReais({ rpc } as never, "org-i", pares(1));
+    expect(r.mapa.size).toBe(1);
+    expect(rpc.mock.calls.map((c) => c[0])).toEqual(["rpc_get_client_order_document", "neg_ler_encomendas_fornecedor"]);
   });
 });

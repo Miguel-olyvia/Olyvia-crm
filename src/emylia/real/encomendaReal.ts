@@ -153,6 +153,15 @@ export const subscreverEncomendasReais = (f: () => void): (() => void) => { ouvi
 
 type Consulta = { eq: (c: string, v: string) => Consulta; is: (c: string, v: null) => Promise<{ data: Record<string, unknown>[] | null; error: { message: string } | null }> };
 
+/** As encomendas a fornecedor como neg_ler_encomendas_fornecedor as devolve. */
+function posDaFuncao(data: unknown): PoBase[] {
+  return (Array.isArray(data) ? data as Record<string, unknown>[] : []).map((p) => ({
+    id: String(p.id), order_number: (p.order_number as string | null) ?? null, status: String(p.status ?? ""),
+    expected_delivery: (p.expected_delivery as string | null) ?? null, fornecedor: (p.fornecedor as string | null) ?? null,
+    ...(typeof p.publicada === "boolean" ? { publicada: p.publicada } : {}), prometida: (p.prometida as string | null) ?? null,
+  }));
+}
+
 /** Lê o documento e as encomendas a fornecedor de um contrato. */
 export async function lerEncomendaReal(sb: SupabaseClient, org: string, contractId: string): Promise<ResumoEcNeg> {
   const { data, error } = await sb.rpc("rpc_get_client_order_document" as never, { p_contract_id: contractId } as never);
@@ -162,11 +171,7 @@ export async function lerEncomendaReal(sb: SupabaseClient, org: string, contract
   const r = await sb.rpc("neg_ler_encomendas_fornecedor" as never, { p_org: org, p_contrato: contractId } as never);
   let pos: PoBase[];
   if (!r.error && Array.isArray(r.data)) {
-    pos = (r.data as Record<string, unknown>[]).map((p) => ({
-      id: String(p.id), order_number: (p.order_number as string | null) ?? null, status: String(p.status ?? ""),
-      expected_delivery: (p.expected_delivery as string | null) ?? null, fornecedor: (p.fornecedor as string | null) ?? null,
-      ...(typeof p.publicada === "boolean" ? { publicada: p.publicada } : {}), prometida: (p.prometida as string | null) ?? null,
-    }));
+    pos = posDaFuncao(r.data);
   } else {
     if (r.error && r.error.code !== "PGRST202" && r.error.code !== "42883") throw new Error(r.error.message || "Não foi possível ler as encomendas a fornecedor.");
     const tabela = sb.from("purchase_orders" as never) as unknown as { select: (c: string) => Consulta };
@@ -186,20 +191,60 @@ export async function lerEncomendaReal(sb: SupabaseClient, org: string, contract
 // aceita uma leitura recente (maxIdadeMs); as releituras depois de gravar leem sempre da base, e guardam o que leram.
 const recentes = new Map<string, { t: number; r: ResumoEcNeg }>();
 
+/** Quantos contratos vão em cada pedido de neg_ler_encomendas_varias (cada documento leva até meio segundo na base, e o pedido corta
+ *  aos 8 segundos). */
+export const ENCOMENDAS_POR_PEDIDO = 6;
+/** false depois de a base dizer que não tem neg_ler_encomendas_varias (a migration por aplicar): um pedido por contrato, como antes. */
+let comLote = true;
+
+/** Vários contratos num pedido só (neg_ler_encomendas_varias, 20270134900000): contrato → o resumo, ou o erro desse contrato. null: o
+ *  pedido não correu (sem a função, ou falhou inteiro): lê-se um a um. */
+async function lerLote(sb: SupabaseClient, org: string, contratos: readonly string[]): Promise<Map<string, ResumoEcNeg | Error> | null> {
+  if (!comLote) return null;
+  try {
+    const { data, error } = await sb.rpc("neg_ler_encomendas_varias" as never, { p_org: org, p_contratos: contratos } as never);
+    if (error) {
+      if (error.code === "PGRST202" || error.code === "42883") comLote = false;
+      return null;
+    }
+    if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+    const m = new Map<string, ResumoEcNeg | Error>();
+    for (const [c, v] of Object.entries(data as Record<string, { doc?: unknown; pos?: unknown; erro?: string }>)) {
+      if (!v || typeof v !== "object") continue;
+      if (v.erro) { m.set(c, new Error(v.erro)); continue; }
+      m.set(c, resumoDaBase((v.doc ?? { order_number: null, lines: [] }) as DocEc, posDaFuncao(v.pos)));
+    }
+    return m;
+  } catch { return null; }
+}
+
 /** As encomendas emitidas de vários negócios (ref → contrato). Um erro num não impede os outros: volta na lista de erros.
- *  `maxIdadeMs`: aceita a de uma leitura feita há menos de tanto tempo (por omissão, nenhuma: lê da base). */
+ *  `maxIdadeMs`: aceita a de uma leitura feita há menos de tanto tempo (por omissão, nenhuma: lê da base).
+ *  04/12: lidas da base em grupos de ENCOMENDAS_POR_PEDIDO (eram dois pedidos por contrato, 74 ao abrir /negocios na Mudelar). */
 export async function lerEncomendasReais(
   sb: SupabaseClient, org: string, pares: readonly { ref: string; contrato: string }[], maxIdadeMs = 0,
 ): Promise<{ mapa: Map<string, ResumoEcNeg>; erros: string[] }> {
   const mapa = new Map<string, ResumoEcNeg>(), erros: string[] = [];
+  const porLer: { ref: string; contrato: string }[] = [];
   for (const p of pares) {
-    const k = `${org}|${p.contrato}`, ja = recentes.get(k);
-    if (maxIdadeMs > 0 && ja && Date.now() - ja.t < maxIdadeMs) { mapa.set(p.ref, ja.r); continue; }
-    try {
-      const r = await lerEncomendaReal(sb, org, p.contrato);
-      recentes.set(k, { t: Date.now(), r });
-      mapa.set(p.ref, r);
-    } catch (e) { recentes.delete(k); erros.push(`${p.ref}: ${(e as Error).message}`); }
+    const ja = recentes.get(`${org}|${p.contrato}`);
+    if (maxIdadeMs > 0 && ja && Date.now() - ja.t < maxIdadeMs) mapa.set(p.ref, ja.r); else porLer.push(p);
+  }
+  const guardar = (p: { ref: string; contrato: string }, r: ResumoEcNeg | Error) => {
+    const k = `${org}|${p.contrato}`;
+    if (r instanceof Error) { recentes.delete(k); erros.push(`${p.ref}: ${r.message}`); return; }
+    recentes.set(k, { t: Date.now(), r });
+    mapa.set(p.ref, r);
+  };
+  for (let i = 0; i < porLer.length; i += ENCOMENDAS_POR_PEDIDO) {
+    const grupo = porLer.slice(i, i + ENCOMENDAS_POR_PEDIDO);
+    const lote = await lerLote(sb, org, [...new Set(grupo.map((p) => p.contrato))]);
+    for (const p of grupo) {
+      const r = lote?.get(p.contrato);
+      if (r) { guardar(p, r); continue; }
+      // sem lote (ou o contrato não veio nele): um a um, como antes
+      try { guardar(p, await lerEncomendaReal(sb, org, p.contrato)); } catch (e) { guardar(p, e as Error); }
+    }
   }
   return { mapa, erros };
 }
