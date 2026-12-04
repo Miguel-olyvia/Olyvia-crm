@@ -62,7 +62,8 @@ export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem }:
   }, [L]);
 
   const tec = (id: string) => tecs.find((t) => t.id === id);
-  const nomeDe = (a: AcessoTecnico) => a.nome || tec(a.pessoaId)?.n || "Sem nome";
+  // sem a migração 20270135910000 a base não manda o nome: fica o do técnico ou, para os outros, o e-mail
+  const nomeDe = (a: AcessoTecnico) => a.nome || tec(a.pessoaId)?.n || a.email || "Sem nome";
   const empresaDe = (id: string) => equipas.find((e) => e.ativa && e.membros.includes(id))?.nome ?? "";
   const oficio = (id: string) => { const t = tec(id); const e = empresaDe(id); return [t?.sk, e].filter(Boolean).join(" · "); };
 
@@ -188,7 +189,7 @@ export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem }:
                   return (
                     <li key={a.pessoaId} aria-label={nomeDe(a)} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
                       <div className="min-w-0 flex-1">
-                        <p className="break-words text-[15px] font-medium">{nomeDe(a)} <span className="font-normal text-muted-foreground">· {a.email}</span></p>
+                        <p className="break-words text-[15px] font-medium">{nomeDe(a)}{nomeDe(a) !== a.email && <span className="font-normal text-muted-foreground"> · {a.email}</span>}</p>
                         <p className="text-sm text-muted-foreground">{estado}</p>
                       </div>
                       <Button type="button" variant="outline" className="min-h-11" disabled={aFazer} onClick={() => void criarPrimeira(a)}>
@@ -257,8 +258,8 @@ export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem }:
               <ul className="divide-y divide-border pb-1" aria-label="Entram com a conta da empresa">
                 {grupos.entram.map((a) => (
                   <li key={a.pessoaId} className="py-2 text-sm">
-                    <span className="font-medium">{nomeDe(a)}</span>
-                    <span className="text-muted-foreground">{a.contaPropria ? ` · ${a.contaPropria}` : ""}{a.ultimoAcesso ? ` · entrou a ${dataCurta(a.ultimoAcesso)}` : ""}</span>
+                    <span className="break-words font-medium">{nomeDe(a)}</span>
+                    <span className="text-muted-foreground">{nomeDe(a) !== a.email && a.email ? ` · ${a.email}` : ""}{a.contaPropria ? ` · ${a.contaPropria}` : ""}{a.ultimoAcesso ? ` · entrou a ${dataCurta(a.ultimoAcesso)}` : ""}</span>
                   </li>
                 ))}
               </ul>
