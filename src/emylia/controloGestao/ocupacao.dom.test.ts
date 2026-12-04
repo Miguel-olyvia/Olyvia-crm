@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { montarD, type BaseCG } from "./montarDados";
 import { MARKUP, arrancarMaquete } from "./maquete/maquete.js";
+import fonteMaquete from "./maquete/maquete.js?raw";
 
 const base = (): BaseCG => ({
   versao: 1, gerado_em: "2026-12-02T10:00:00Z", org: "o1",
@@ -129,5 +130,36 @@ describe("Pessoas · ocupação: carregar numa célula mostra as obras e tarefas
     expect(obN).toContain("no plano 42,0 h");
     expect(obN).toContain("9,0 h em 1 tarefas");
     expect(obN).toContain("1/3 validadas");
+  });
+
+  it("Faturação: uma fatura anulada não é «de teste» nem dá «faturação real a zero»", async () => {
+    const b = base() as unknown as { sB: Record<string, unknown>[] };
+    b.sB[0].faturas = [
+      { numero: "FT 2026/10", estado: "emitida", emitida: "2026-11-20", total: 500, pagamentos: [] },
+      { numero: "FT 2026/11", estado: "anulada", emitida: "2026-11-21", total: 200, pagamentos: [] },
+    ];
+    const raiz = document.createElement("div"); raiz.className = "cg-root"; raiz.innerHTML = MARKUP; document.body.appendChild(raiz);
+    location.hash = "#/faturacao";
+    const r = arrancarMaquete(montarD(b as unknown as BaseCG, {}, null), raiz, { semAnimacao: true }) as unknown;
+    parar = typeof r === "function" ? (r as () => void) : null;
+    await new Promise((ok) => setTimeout(ok, 50));
+    const t = (raiz.textContent || "").replace(/\s+/g, " ");
+    expect(t).toContain("1 anulada");
+    expect(t).not.toMatch(/faturas? de teste/);
+    expect(t).not.toContain("faturação real a zero");
+  });
+});
+
+describe("Controlo de Gestão · textos que seguem os dados (04/12)", () => {
+  it("Comerciais: a estrutura já inclui o pessoal de escritório", () => {
+    expect(fonteMaquete).toContain("já inclui o pessoal de escritório");
+    expect(fonteMaquete).not.toContain("não inclui pessoal (nem comercial");
+  });
+  it("Operação: valor do stock, ruturas, satisfação, assistência e módulos vazios vêm da RPC", () => {
+    expect(fonteMaquete).toContain("Valor do stock (custo médio)");
+    expect(fonteMaquete).toContain("Rt.com_minimo_definido > 0");
+    expect(fonteMaquete).toContain("PO.problemas_cliente_assistencia ?");
+    expect(fonteMaquete).toContain("function VAZ()");
+    expect(fonteMaquete).not.toContain("O único auto de receção assinado é de teste");
   });
 });
