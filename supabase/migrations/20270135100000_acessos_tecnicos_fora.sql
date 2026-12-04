@@ -58,7 +58,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_neg_acessos_tecnicos_codigo ON public.neg_
 ALTER TABLE public.neg_acessos_tecnicos ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.neg_acessos_tecnicos FROM anon, authenticated;
 COMMENT ON TABLE public.neg_acessos_tecnicos IS
-'20270135000000: os acessos dados a técnicos de fora (Equipas de obra). Só pelas funções neg_acesso_tecnico_* e neg_acessos_tecnicos_listar. O link guarda-se só como sha256.';
+'20270135100000: os acessos dados a técnicos de fora (Equipas de obra). Só pelas funções neg_acesso_tecnico_* e neg_acessos_tecnicos_listar. O link guarda-se só como sha256.';
 
 -- 1. O perfil «Técnico de fora» da organização (cria-o se ainda não existe)
 CREATE OR REPLACE FUNCTION public.fn_neg_papel_tecnico_fora(p_org uuid)

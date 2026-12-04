@@ -36,7 +36,7 @@ describe("acessos dos técnicos de fora: o módulo", () => {
 
   it("os erros da base chegam em português; sem a migração diz qual falta", () => {
     expect(mensagemDoErro({ message: "pessoa_ja_tem_conta" })).toMatch(/já tem uma conta da empresa/);
-    expect(mensagemDoErro({ message: "Could not find the function public.neg_acessos_tecnicos_listar" })).toMatch(/20270135000000/);
+    expect(mensagemDoErro({ message: "Could not find the function public.neg_acessos_tecnicos_listar" })).toMatch(/20270135100000/);
     expect(mensagemParaTecnico("Eva Lopes", "Mudelar", "https://x/l")).toBe("Olá Eva. A Mudelar deu-lhe acesso à Olyvia, para ver as suas tarefas nas obras e a sua agenda. Abra este link no telemóvel e escolha a sua password: https://x/l");
   });
 
@@ -113,6 +113,6 @@ describe("acessos dos técnicos de fora: a área", () => {
   it("sem a migração aplicada, diz qual falta", async () => {
     const { sb } = falsoRpc([], { neg_acessos_tecnicos_listar: () => ({ data: null, error: { message: "Could not find the function public.neg_acessos_tecnicos_listar(p_org) in the schema cache" } }) });
     render(<AcessosTecnicosFora sb={sb} org="org-1" empresa="Mudelar" tecs={TECS} equipas={EQUIPAS} />);
-    expect((await screen.findByRole("alert")).textContent).toMatch(/20270135000000/);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/20270135100000/);
   });
 });

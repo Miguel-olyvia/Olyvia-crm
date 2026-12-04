@@ -1,5 +1,5 @@
 // 4/12/2026 (Rúben: «criar uma área na equipa onde se cria e gere acessos aos técnicos de fora; quando entram na Olyvia, só podem ver
-// a tal screen e o seu calendário»). Fala com as funções da base (20270135000000_acessos_tecnicos_fora.sql): listar, dar acesso (um
+// a tal screen e o seu calendário»). Fala com as funções da base (20270135100000_acessos_tecnicos_fora.sql): listar, dar acesso (um
 // link), tirar, ver o link e aceitá-lo. Não há e-mail: o gestor manda o link ao técnico (WhatsApp, SMS) e o técnico escolhe a password.
 
 /** O código do perfil que a base cria em cada organização: a app, com ele, só mostra o Hoje do técnico e a agenda. */
@@ -51,7 +51,7 @@ export function mensagemDoErro(e: { message?: string } | null | undefined): stri
   const m = e?.message ?? "";
   const k = Object.keys(ERROS).find((c) => m.includes(c));
   if (k) return ERROS[k];
-  if (/could not find the function|does not exist|PGRST202/i.test(m)) return "Falta aplicar na base a migração 20270135000000 (acessos dos técnicos de fora).";
+  if (/could not find the function|does not exist|PGRST202/i.test(m)) return "Falta aplicar na base a migração 20270135100000 (acessos dos técnicos de fora).";
   return m || "Não foi possível. Tente outra vez.";
 }
 
