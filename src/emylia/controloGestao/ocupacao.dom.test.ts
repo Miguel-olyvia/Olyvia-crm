@@ -196,6 +196,36 @@ describe("Grupo C: números que batem entre si (04/12)", () => {
   });
 });
 
+describe("Adendas no dinheiro (04/12)", () => {
+  it("contam no contratado e no recebido, e aparecem à parte", async () => {
+    const b = base() as unknown as { sB: Record<string, unknown>[] };
+    b.sB[0].contratos = [
+      { id: "c1", numero: "CT-1", estado: "signed", assinado: "2026-11-01", ec: "EC-1", ec_emitida_em: "2026-11-02", total: 1230, total_sem_iva: 1000, adenda: false, pos: [] },
+      { id: "c2", numero: "CT-1-A1", estado: "signed", assinado: "2026-11-15", ec: "EC-1-A1", ec_emitida_em: "2026-11-16", total: 246, total_sem_iva: 200, adenda: true, pos: [] },
+    ];
+    b.sB[0].faturas = [
+      { numero: "FT 2026/20", estado: "emitida", emitida: "2026-11-03", total: 1230, pagamentos: [{ valor: 1230, validado: true }] },
+      { numero: "FT 2026/21", estado: "emitida", emitida: "2026-11-17", total: 246, adenda: true, pagamentos: [{ valor: 246, validado: true }] },
+    ];
+    const raiz = document.createElement("div"); raiz.className = "cg-root"; raiz.innerHTML = MARKUP; document.body.appendChild(raiz);
+    location.hash = "#/faturacao";
+    const r = arrancarMaquete(montarD(b as unknown as BaseCG, {}, null), raiz, { semAnimacao: true }) as unknown;
+    parar = typeof r === "function" ? (r as () => void) : null;
+    await new Promise((ok) => setTimeout(ok, 50));
+    const t = (raiz.textContent || "").replace(/\s+/g, " ");
+    // contratado = 1230 + 246; dos quais 246 de adendas
+    expect(t).toContain("1476 €");
+    expect(t).toContain("dos quais 246 € de adendas");
+    // por receber: tudo pago (principal + adenda) → 0
+    location.hash = "#/geral/set/receber";
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await new Promise((ok) => setTimeout(ok, 50));
+    const dB = (raiz.querySelector("#dB")!.textContent || "").replace(/\s+/g, " ");
+    expect(dB).toContain("Dos quais de adendas");
+    expect(dB).not.toContain("fora desta conta");
+  });
+});
+
 describe("Controlo de Gestão · textos que seguem os dados (04/12)", () => {
   it("Comerciais: a estrutura já inclui o pessoal de escritório", () => {
     expect(fonteMaquete).toContain("já inclui o pessoal de escritório");

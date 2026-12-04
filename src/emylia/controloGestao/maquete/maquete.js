@@ -197,9 +197,11 @@ D.negocios.forEach(n => {
   n.ok = !n.motivo;
   n.fatOk = n.fat.filter(f => !f.motivo);
   n.faturado = sum(n.fatOk.map(f => f.total));
-  // 30/11 · o recebido do contrato não leva as faturas de adenda (mostradas à parte em «Por receber»)
-  n.recebido = sum(n.fatOk.filter(f => !f.adenda).map(f => f.pagoVal));
+  // 04/12 · as adendas contam no contratado, no faturado e no recebido (dinheiro real do cliente: contrato, EC, fatura e pagamento);
+  // recebidoAd fica para mostrar «dos quais de adendas»
+  n.recebido = sum(n.fatOk.map(f => f.pagoVal));
   n.recebidoAd = sum(n.fatOk.filter(f => f.adenda).map(f => f.pagoVal));
+  n.faturadoAd = sum(n.fatOk.filter(f => f.adenda).map(f => f.total));
   n.obras = n.obra_ids.map(id => OBRA.get(id)).filter(Boolean);
   const ecOn = n.ct.some(c => c.ec && c.ec_em);
   n.etapa = negFora(n) ? "perdido" : ecOn ? "obra" : n.q && n.q.estado === "aceite" ? "assinar" : n.q && n.q.estado === "enviado" ? "proposta" : n.q ? "rascunho" : "sem";
@@ -475,7 +477,12 @@ const alHtml = a => `<a class="al ${a.s}" href="${a.go}" style="text-decoration:
    Só agrega o que já está calculado acima (M.negs = carteira aceite válida). Nada é inventado: o custo dos comerciais fica «por ligar». */
 const ST = { ok: "Bom", warn: "Atenção", bad: "Crítico", info: "Info" };
 const ETC = { obra: "Em obra", assinar: "Aceite sem EC" };
-const contratado = n => sum(n.ct.filter(c => !c.adenda && ctAss(c)).map(c => c.total)); // 30/11 · contrato principal assinado; a adenda tem as suas faturas à parte
+// 04/12 · contratado = contrato principal assinado + adendas assinadas (com IVA); as adendas também se mostram à parte
+const contratadoAd = n => sum(n.ct.filter(c => c.adenda && ctAss(c)).map(c => c.total));
+const contratado = n => sum(n.ct.filter(c => !c.adenda && ctAss(c)).map(c => c.total)) + contratadoAd(n);
+// a parte sem IVA das adendas com EC emitida (o preço sem IVA da carteira é só o do orçamento principal, que entra nas margens)
+const adSemIvaEc = n => sum(n.ct.filter(c => c.adenda && c.ec_em).map(c => c.tsiva || 0));
+const adTxt = (ctt, rec) => ctt > 0.005 || rec > 0.005 ? ` · dos quais de adendas: contratado ${eur(ctt)}, recebido ${eur(rec)}` : "";
 function aggNegs(xs) {
   const pf = sum(xs.map(x => x.pf)), cO = sum(xs.map(x => x.custoOrc)), cE = sum(xs.map(x => x.custoEac));
   return { n: xs.length, pf, cO, cE, marO: pf - cO, marE: pf - cE, mOrc: pf ? (pf - cO) / pf : null, mEac: pf ? (pf - cE) / pf : null, horas: sum(xs.map(x => x.c.horas)) };
@@ -528,17 +535,17 @@ function como() {
     h2: `<b>${eur(T.pf - T.custoEac)}</b> de margem · na proposta <b>${pct(T.mOrc)}</b>`,
     rule: `Verde: margem esperada no fim das obras ≥ alvo (${pct(alvo, 0)}), nenhum negócio abaixo do mínimo da sua linha e sem queda de mais de 1 ponto percentual face à proposta · Amarelo: entre o mínimo e o alvo, ou algum negócio abaixo do mínimo, ou queda de mais de 1 ponto percentual · Vermelho: margem da carteira abaixo do mínimo (${pct(min, 0)}).` });
   const aOb = aggNegs(ob), desv = OBRAS_OK.filter(o => o.nReal && o.desvio > 0.5), atr = OBRAS_OK.filter(o => o.atrasadas), obBx = ob.filter(x => x.mEac < x.min);
-  const obIva = sum(ob.map(x => ecComIva(x.n)));
-  out.push({ k: "obra", l: "Em obra · EC emitida", iva: false, v: eur(aOb.pf), h2: `<b>${ob.length}</b> negócios · <b>${eur(obIva)}</b> com IVA`, s: obBx.length ? "bad" : (desv.length || atr.length) ? "warn" : "ok",
+  const obIva = sum(ob.map(x => ecComIva(x.n))), obAd = sum(ob.map(x => adSemIvaEc(x.n))), obAdT = obAd > 0.005 ? ` + <b>${eur(obAd)}</b> de adendas` : "";
+  out.push({ k: "obra", l: "Em obra · EC emitida", iva: false, v: eur(aOb.pf), h2: `<b>${ob.length}</b> negócios${obAdT} · <b>${eur(obIva)}</b> com IVA${obAd > 0.005 ? " (adendas incluídas)" : ""}`, s: obBx.length ? "bad" : (desv.length || atr.length) ? "warn" : "ok",
     w: obBx.length ? `${obBx.length} obra(s) com margem abaixo do mínimo` : (desv.length || atr.length) ? [desv.length ? `${desv.length} com horas acima do previsto em tarefas acabadas (${sgn(sum(desv.map(o => o.desvio)), eur)})` : "", atr.length ? `${atr.length} com tarefas atrasadas` : ""].filter(Boolean).join(" · ") : "Dentro do previsto",
-    h: `<b>${eur(aOb.pf)}</b> sem IVA · <b>${eur(obIva)}</b> com IVA · <b>${ob.length}</b> negócios · <b>${OBRAS_OK.length}</b> obras (${OBRAS_OK.filter(o => o.estado === "em_curso").length} em curso, ${OBRAS_OK.filter(o => o.estado === "planeada").length} planeadas) · margem esperada no fim das obras <b>${pct(aOb.mEac)}</b> (${eur(aOb.marE)})`, go: "#/geral/set/obra",
+    h: `<b>${eur(aOb.pf)}</b> sem IVA${obAdT} · <b>${eur(obIva)}</b> com IVA${obAd > 0.005 ? " (adendas incluídas)" : ""} · <b>${ob.length}</b> negócios · <b>${OBRAS_OK.length}</b> obras (${OBRAS_OK.filter(o => o.estado === "em_curso").length} em curso, ${OBRAS_OK.filter(o => o.estado === "planeada").length} planeadas) · margem esperada no fim das obras <b>${pct(aOb.mEac)}</b> (${eur(aOb.marE)})`, go: "#/geral/set/obra",
     rule: "Valor sem IVA (com IVA na composição: os contratos com EC emitida, como em Faturação). Verde: nenhuma obra com horas reais acima do previsto em tarefas acabadas, tarefas com fim planeado já passado ou margem abaixo do mínimo · Amarelo: horas reais acima do previsto (só tarefas feitas ou validadas) ou tarefas atrasadas · Vermelho: alguma obra com margem esperada no fim das obras abaixo do mínimo da linha." });
   const contr = sum(CART.map(contratado)), rec = sum(CART.map(n => n.recebido)), fat = sum(CART.map(n => n.faturado)), aceIva = sum(CART.map(n => n.q.tciva));
   const venc = CART.flatMap(n => n.fatOk).filter(f => f.venc && new Date(f.venc + "T23:59:00") < HOJE && f.pagoVal < f.total - 0.5);
   out.push({ k: "receber", l: "Por receber (contratado)", iva: true, v: eur(contr - rec), s: venc.length ? "bad" : ((rec === 0 && contr > 0) || FATS_T.length) ? "warn" : "ok",
     w: venc.length ? `${venc.length} fatura(s) vencida(s) por pagar` : rec === 0 && FATS_T.length && !FATS.some(f => !f.motivo) ? `Recebido válido 0 €: as ${FATS_T.length} faturas emitidas são de teste (só contam as da série real)` : rec === 0 ? "Nada recebido de forma válida" : "Sem faturas vencidas",
     h2: `contratado <b>${eur(contr)}</b> · recebido válido <b>${eur(rec)}</b>`,
-    h: `contratado com IVA <b>${eur(contr)}</b> − recebido válido <b>${eur(rec)}</b> · faturado válido <b>${eur(fat)}</b> · contando também os aceites sem EC: <b>${eur(aceIva - rec)}</b> com IVA`, go: "#/geral/set/receber",
+    h: `contratado com IVA <b>${eur(contr)}</b> − recebido válido <b>${eur(rec)}</b> · faturado válido <b>${eur(fat)}</b> · contando também os aceites sem EC: <b>${eur(aceIva - rec)}</b> com IVA${adTxt(sum(CART.map(contratadoAd)), sum(CART.map(n => n.recebidoAd)))}`, go: "#/geral/set/receber",
     rule: "Por receber = contratos assinados (com IVA) − pagamentos validados de faturas válidas. Vermelho: há faturas válidas vencidas por pagar · Amarelo: nada recebido de forma válida com contratos assinados, ou há faturas de teste excluídas · Verde: restantes." });
   const tc = trabCart(), cm = tc.cm, meses = tc.mC;
   out.push({ k: "cap", l: "Trabalho em carteira", v: `${num(meses, 1)} meses`, vs: `contratados por fazer · + ${num(tc.mA, 1)} meses aceites por assinar`, s: meses < 1.5 ? "bad" : (meses < 3 || meses > 12) ? "warn" : "ok",
@@ -1551,7 +1558,7 @@ function vFat() {
   const emObra = val.filter(n => n.etapa === "obra");
   return `<div class="anim">
   <div class="kpis">
-    <div class="kpi"><div class="l">Contratado com IVA</div><div class="v">${eur(assin)}</div><div class="h">${val.filter(n => contratado(n) > 0).length} contratos assinados</div></div>
+    <div class="kpi"><div class="l">Contratado com IVA</div><div class="v">${eur(assin)}</div><div class="h">${val.filter(n => contratado(n) > 0).length} contratos assinados${sum(val.map(contratadoAd)) > 0.005 ? ` · dos quais ${eur(sum(val.map(contratadoAd)))} de adendas` : ""}</div></div>
     <div class="kpi"><div class="l">Faturado</div><div class="v">${eur(fat)}</div><div class="h">${val.reduce((a, n) => a + n.fatOk.length, 0)} faturas válidas</div></div>
     <div class="kpi"><div class="l">Recebido</div><div class="v">${eur(rec)}</div><div class="h">pagamentos validados</div></div>
     <div class="kpi"><div class="l">Excluídas</div><div class="v">${FATS_X.length}</div>${FATS_X.length ? `<div class="h">${fatsXTxt()}</div>` : ""}<div class="h">${eur(fx)} faturados · ${eur(rx)} «pagos»</div></div>
@@ -1699,7 +1706,8 @@ function drSet(key) {
   if (key === "carteira") { t = "Carteira aceite"; d = "Todos os negócios válidos com orçamento aceite"; xs = all; }
   else if (key === "margem") { t = "Margem por negócio"; d = "Da margem esperada no fim das obras mais baixa para a mais alta, contra o mínimo da linha"; xs = [...all].sort((a, b) => a.mEac - b.mEac); cols = [C_PF, C_ME, C_MP, C_MIN]; }
   else if (key === "obra") { t = "Em obra · EC emitida"; xs = by(x => x.n.etapa === "obra"); const vi = sum(xs.map(x => ecComIva(x.n)));
-    d = `${eur(sum(xs.map(x => x.pf)))} sem IVA · ${eur(vi)} com IVA (contratos com EC emitida)`;
+    const ad = sum(xs.map(x => adSemIvaEc(x.n)));
+    d = `${eur(sum(xs.map(x => x.pf)))} sem IVA${ad > 0.005 ? ` + ${eur(ad)} de adendas` : ""} · ${eur(vi)} com IVA (contratos com EC emitida${ad > 0.005 ? ", adendas incluídas" : ""})`;
     pre = `<div class="sec">Obras</div>${OBRAS_OK.map(o => `<button class="al info" type="button" data-go="obra:${o.codigo}">${ico("hammer")}<div><b>${o.codigo} · ${esc(o.estado)}</b><span>Nº ${o.neg.numero} · ${hTresTxt(o)}${o.nReal ? ` · desvio ${o.nAcab ? sgn(o.desvio, eur) + ` (${pl(o.nAcab, "tarefa acabada", "tarefas acabadas")})` : "— (nenhuma tarefa acabada)"}` : ""}${o.atrasadas ? ` · ${o.atrasadas} tarefa(s) atrasada(s)` : ""}</span></div><span class="go">Abrir</span></button>`).join("")}<div class="sec">Negócios</div>`; }
   else if (key === "assinar") { t = "Aceite sem EC"; d = "Orçamento aceite sem contrato assinado nem EC · valores sem IVA"; xs = by(x => x.n.etapa === "assinar"); }
   else if (key === "abaixo" || key === "alvo") {
@@ -1775,7 +1783,7 @@ function drSet(key) {
     cols = [{ h: "Contratado com IVA", f: x => eur(contratado(x.n), 1), t: ys => eur(sum(ys.map(x => contratado(x.n))), 1) }, { h: "Faturado", f: x => eur(x.n.faturado, 1), t: ys => eur(sum(ys.map(x => x.n.faturado)), 1) },
       { h: "Recebido", f: x => eur(x.n.recebido, 1), t: ys => eur(sum(ys.map(x => x.n.recebido)), 1) }, { h: "Por receber", f: x => `<b>${eur(contratado(x.n) - x.n.recebido, 1)}</b>`, t: ys => eur(sum(ys.map(x => contratado(x.n) - x.n.recebido)), 1) }];
     const rec = sum(CART.map(n => n.recebido)), ctt = sum(CART.map(contratado)), semCt = CART.filter(n => contratado(n) === 0), semCtV = sum(semCt.map(n => n.q ? n.q.tciva : 0));
-    pre = `<dl class="kv"><dt>Contratado (contratos assinados, com IVA)</dt><dd>${eur(ctt, 2)}</dd><dt>Faturado válido</dt><dd>${eur(sum(CART.map(n => n.faturado)), 2)}</dd><dt>Recebido válido</dt><dd>${eur(rec, 2)}</dd><dt><b>Por receber</b> (contratado − recebido)</dt><dd><b>${eur(ctt - rec, 2)}</b></dd>${sum(CART.map(n => n.recebidoAd)) > 0.005 ? `<dt>Recebido de adendas (fora desta conta)</dt><dd>${eur(sum(CART.map(n => n.recebidoAd)), 2)}</dd>` : ""}</dl>
+    pre = `<dl class="kv"><dt>Contratado (contratos assinados, com IVA)</dt><dd>${eur(ctt, 2)}</dd><dt>Faturado válido</dt><dd>${eur(sum(CART.map(n => n.faturado)), 2)}</dd><dt>Recebido válido</dt><dd>${eur(rec, 2)}</dd><dt><b>Por receber</b> (contratado − recebido)</dt><dd><b>${eur(ctt - rec, 2)}</b></dd>${sum(CART.map(contratadoAd)) + sum(CART.map(n => n.recebidoAd)) > 0.005 ? `<dt>Dos quais de adendas</dt><dd>contratado ${eur(sum(CART.map(contratadoAd)), 2)} · faturado ${eur(sum(CART.map(n => n.faturadoAd)), 2)} · recebido ${eur(sum(CART.map(n => n.recebidoAd)), 2)}</dd>` : ""}</dl>
       ${semCt.length ? `<button class="al info" type="button" data-go="set:assinar" style="margin-top:10px">${ico("info")}<div><b>Fora desta conta: ${semCt.length} negócios aceites sem contrato · ${eur(semCtV, 2)} com IVA</b><span>Ainda não há contrato assinado, por isso não é dinheiro que o cliente deva. Só passa a «por receber» quando o contrato for assinado.</span></div><span class="go">Ver</span></button>` : ""}
       ${FATS_X.length ? `<div class="al warn" style="margin-top:10px">${ico("warn")}<div><b>Recebido válido = ${eur(rec)}: ${pl(FATS_X.length, "fatura excluída", "faturas excluídas")} (${fatsXTxt()})</b><span>${FATS_X.length === 1 ? "A fatura" : `As ${FATS_X.length} faturas`} (${eur(sum(FATS_X.map(f => f.total)), 2)}, ${eur(sum(FATS_X.map(f => f.pagoVal)), 2)} «pagos») ficaram fora: as anuladas como no Financeiro, as de teste por não seguirem a série FT aaaa/…. Estão listadas abaixo, com o motivo.</span></div></div>` : ""}<div class="sec">Por negócio</div>`;
     post = FATS_X.length ? `<div class="sec">Faturas excluídas (anuladas ou de teste)</div><div class="tw"><table><thead><tr><th>Fatura</th><th>Negócio</th><th class="r">Total</th><th class="r">«Pago»</th></tr></thead><tbody>${FATS_X.map(f => `<tr class="go xcl" data-go="neg:${f.neg.numero}" tabindex="0"><td class="tn">${esc(f.numero)}<div class="ts">${esc(f.motivo)}</div></td><td>Nº ${f.neg.numero}${f.neg.ok ? "" : ' <span class="b neu">teste</span>'}</td><td class="r">${eur(f.total, 2)}</td><td class="r">${eur(f.pagoVal, 2)}</td></tr>`).join("")}</tbody><tfoot><tr><td>Total</td><td></td><td class="r">${eur(sum(FATS_X.map(f => f.total)), 2)}</td><td class="r">${eur(sum(FATS_X.map(f => f.pagoVal)), 2)}</td></tr></tfoot></table></div>` : "";
@@ -2075,7 +2083,7 @@ function briefing() {
   const ca = by("carteira"), ass = M.negs.filter(x => x.n.etapa === "assinar"), shA = T.pf ? sum(ass.map(x => x.pf)) / T.pf : 0;
   F.push({ k: "carteira", s: ca.s, go: ca.go, p: sx`A carteira aceite soma ${eur(T.pf)} sem IVA em ${M.negs.length} negócios; ${pct(shA, 0)} é aceite sem EC.` });
   const co = by("obra"), ob = aggNegs(M.negs.filter(x => x.n.etapa === "obra"));
-  F.push({ k: "obra", s: co.s, go: co.go, p: sx`Em obra (EC emitida) estão ${eur(ob.pf)} sem IVA (${eur(sum(M.negs.filter(x => x.n.etapa === "obra").map(x => ecComIva(x.n))))} com IVA) em ${ob.n} negócios: ${{ t: minus(co.w) }}.` });
+  F.push({ k: "obra", s: co.s, go: co.go, p: sx`Em obra (EC emitida) estão ${eur(ob.pf)} sem IVA${(() => { const a = sum(M.negs.filter(x => x.n.etapa === "obra").map(x => adSemIvaEc(x.n))); return a > 0.005 ? ` mais ${eur(a)} de adendas` : ""; })()} (${eur(sum(M.negs.filter(x => x.n.etapa === "obra").map(x => ecComIva(x.n))))} com IVA) em ${ob.n} negócios: ${{ t: minus(co.w) }}.` });
   const cr = by("receber");
   F.push({ k: "receber", s: cr.s, go: cr.go, p: dn.nx ? sx`Falta receber ${eur(dn.falta)} (com IVA) dos contratos assinados; recebido válido ${eur(dn.rec)}, porque as ${dn.nx} faturas emitidas são de teste.`
     : sx`Falta receber ${eur(dn.falta)} (com IVA) dos contratos assinados; recebido válido ${eur(dn.rec)}.` });
