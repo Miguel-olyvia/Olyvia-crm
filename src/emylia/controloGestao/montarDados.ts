@@ -132,6 +132,8 @@ function planoDe(GP: Map<string, J>, id: string) {
   const p = g.plano;
   return {
     inicio: p.inicio, estado: p.estado, dia: p.dia, origem: p.origem, fimAceite: p.fimAceite, base: p.base || null,
+    // 04/12 · a regra de dias de trabalho da obra (Plano.trabalho, Estúdio da obra): sábados, domingos, feriados, dias extra e fora
+    trabalho: p.trabalho || null,
     tasks: A<J>(p.tasks).map((t) => ({
       nome: t.nome, fase: t.fase, dia: t.dia, dur: t.dur, h: t.h, hN: t.hNossa, ordem: t.ordem, sk: t.sk, tec: t.tec || null, tecN: t.tecNome || null,
       svcs: A(t.svcs), deps: t.deps, semDeps: t.semDeps, corrige: t.corrige, adenda: t.adenda, nova: t.nova, interna: t.interna, problema: t.problema, bloqueio: t.bloqueio, antecipada: t.antecipada,

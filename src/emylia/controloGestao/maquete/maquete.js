@@ -292,7 +292,7 @@ D.obras.forEach(o => {
       desvioH: conta ? hReal - hPrev : 0, desvio: conta && chReal != null ? (moPrev != null ? hReal * chReal - moPrev : (hReal - hPrev) * chReal) : 0 };
     // datas da tarefa do plano = os dias da barra no Gantt, com o atraso (lidas na hora: o plano, pv, só fica pronto mais abaixo)
     if (e) {
-      const dias = () => { const P = pv(o); if (!P || a < 0 || !P.vis[a]) return null; if (!o._datasPl) o._datasPl = diasDaObra(deIso(P.p.inicio), P.fimV + 1); const x = P.vis[a]; return o._datasPl.slice(x.dia, x.dia + x.dur + Math.max(0, x.atraso)); };
+      const dias = () => { const P = pv(o); if (!P || a < 0 || !P.vis[a]) return null; if (!o._datasPl) o._datasPl = diasDaObra(deIso(P.p.inicio), P.fimV + 1, P.p.trabalho); const x = P.vis[a]; return o._datasPl.slice(x.dia, x.dia + x.dur + Math.max(0, x.atraso)); };
       Object.defineProperty(row, "ini", { configurable: true, enumerable: true, get: () => { const ds = dias(); return ds && ds.length ? isoDia(ds[0]) : null; } });
       Object.defineProperty(row, "fim", { configurable: true, enumerable: true, get: () => { const ds = dias(); return ds && ds.length ? isoDia(ds[ds.length - 1]) : null; } });
     }
@@ -331,7 +331,7 @@ function tarefasDoPlano() {
   const m = new Map(), porId = new Map(D.pessoas.map(p => [p.id, p]));
   D.obras.forEach(o => {
     const P = pv(o); if (!P) return;
-    const datas = diasDaObra(deIso(P.p.inicio), P.fimV + 1);
+    const datas = diasDaObra(deIso(P.p.inicio), P.fimV + 1, P.p.trabalho);
     P.p.tasks.forEach((t, i) => {
       const pe = (t.tec && porId.get(t.tec)) || (t.tecN && PESS_N.get(t.tecN)); if (!pe) return;
       const x = P.vis[i], ds = datas.slice(x.dia, x.dia + x.dur + Math.max(0, x.atraso));
@@ -905,8 +905,22 @@ function feriadosPT(ano) {
 }
 const feriado = d => feriadosPT(d.getFullYear()).get(isoDia(d)) || null;
 const diaUtil = d => d.getDay() !== 0 && d.getDay() !== 6 && !feriado(d);
-function proximoUtil(d) { let x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); for (let k = 0; k < 400 && !diaUtil(x); k++) x = maisDias(x, 1); return x; }
-function diasDaObra(ini, n) { const out = []; let x = proximoUtil(ini); for (let k = 0; k < n; k++) { out.push(x); x = proximoUtil(maisDias(x, 1)); } return out; }
+/* 04/12 · a regra de dias de trabalho de cada obra (Plano.trabalho, desde 30/11 no Estúdio), como planoObra.ts diaDeTrabalho:
+   sem regra só os dias úteis; «fora» nunca; «extra» sempre; antes de «desde» os úteis; sábados, domingos e feriados se a regra os ligar. */
+function diaDeTrabalho(d, r) {
+  if (!r) return diaUtil(d);
+  const iso = isoDia(d);
+  if ((r.fora || []).includes(iso)) return false;
+  if ((r.extra || []).includes(iso)) return true;
+  if (r.desde && iso < r.desde) return diaUtil(d);
+  const w = d.getDay();
+  if (w === 6 && !r.sabados) return false;
+  if (w === 0 && !r.domingos) return false;
+  if (feriado(d) && !r.feriados) return false;
+  return true;
+}
+function proximoUtil(d, r) { let x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); for (let k = 0; k < 400 && !diaDeTrabalho(x, r); k++) x = maisDias(x, 1); return x; }
+function diasDaObra(ini, n, r) { const out = []; let x = proximoUtil(ini, r); for (let k = 0; k < n; k++) { out.push(x); x = proximoUtil(maisDias(x, 1), r); } return out; }
 const dataCurta = d => d ? `${DSEM[d.getDay()]}, ${d.getDate()} ${MESA[d.getMonth()]}` : "—";
 const HOJE0 = new Date(HOJE.getFullYear(), HOJE.getMonth(), HOJE.getDate());
 
@@ -920,7 +934,7 @@ const fimDe = T => T.reduce((a, t) => Math.max(a, t.dia + t.dur), 0);
 function diaReal(p) {
   if (p.estado !== "em curso" || p.origem !== "orcamento" || !p.inicio) return null;
   const fim = Math.max(1, ...p.tasks.map(t => t.dia + t.dur));
-  const dias = diasDaObra(deIso(p.inicio), fim + 250);
+  const dias = diasDaObra(deIso(p.inicio), fim + 250, p.trabalho);
   let k = -1; for (let i = 0; i < dias.length && dias[i] <= HOJE0; i++) k = i;
   if (k < 0) return { dia: 0, atraso: 0 };
   return { dia: Math.min(k, fim - 1), atraso: Math.max(0, k - (fim - 1)) };
@@ -1056,7 +1070,7 @@ function pv(o) {
   if (!p0 || !p0.tasks.length || !p0.inicio) return (o._pv = null);
   const r = diaReal(p0), p = { ...p0, dia: r ? r.dia : p0.dia || 0 };
   const fim = Math.max(1, fimDe(p.tasks));
-  const datas = diasDaObra(deIso(p.inicio), fim + 12);
+  const datas = diasDaObra(deIso(p.inicio), fim + 12, p.trabalho);
   const din = dinheiroDoPlano(p);
   const fases = FASES_OBRA.map(f => {
     const tis = ordemDasTarefas(p).filter(i => (p.tasks[i].fase || 1) === f.n); if (!tis.length) return null;
@@ -1078,9 +1092,12 @@ function eixoGantt(obras) {
   obras.forEach(o => { const v = pv(o); if (!v) return; if (!a || v.d0 < a) a = v.d0; if (!b || v.d1 > b) b = v.d1; });
   if (!a) return null;
   if (HOJE0 < a) a = HOJE0; if (HOJE0 > b) b = HOJE0;
-  const dias = []; let x = proximoUtil(a);
-  while (x <= b) { dias.push(x); x = proximoUtil(maisDias(x, 1)); }
-  for (let k = 0; k < 3; k++) { dias.push(x); x = proximoUtil(maisDias(x, 1)); }
+  // 04/12 · o eixo tem os dias em que pelo menos uma das obras trabalha (cada uma com a sua regra: sábados, feriados, dias extra)
+  const RG = obras.map(o => pv(o)).filter(Boolean).map(v => v.p.trabalho || null), trab = d => RG.some(r => diaDeTrabalho(d, r));
+  const prox = d => { let x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); for (let k = 0; k < 400 && !trab(x); k++) x = maisDias(x, 1); return x; };
+  const dias = []; let x = prox(a);
+  while (x <= b) { dias.push(x); x = prox(maisDias(x, 1)); }
+  for (let k = 0; k < 3; k++) { dias.push(x); x = prox(maisDias(x, 1)); }
   const idx = new Map(dias.map((d, i) => [isoDia(d), i]));
   let hoje = idx.get(isoDia(HOJE0)); if (hoje == null) { const j = dias.findIndex(d => d > HOJE0); hoje = j < 0 ? dias.length - 0.5 : j - 0.5; }
   return { dias, idx, hoje };
@@ -1251,7 +1268,7 @@ function ocupacaoPlano() {
   const m = new Map();
   OBRAS_OK.forEach(o => {
     const P = pv(o); if (!P) return;
-    const datas = diasDaObra(deIso(P.p.inicio), P.fimV + 1);
+    const datas = diasDaObra(deIso(P.p.inicio), P.fimV + 1, P.p.trabalho);
     P.p.tasks.forEach((t, i) => {
       const x = P.vis[i]; if (x.v === "feita" || x.v === "validada" || !(t.h > 0)) return;
       const pe = (t.tec && PESS_ID.get(t.tec)) || (t.tecN && PESS_N.get(t.tecN)); if (!pe) return;
@@ -1370,7 +1387,7 @@ function eqob() {
   if (!X || !Array.isArray(X.obras) || !Array.isArray(X.equip)) return (EQOB_C = null);
   const obras = new Map(X.obras.map(o => {
     const fim = Math.max(1, ...o.tarefas.map(t => (t.dia || 0) + Math.max(1, t.dur || 0)));
-    const datas = o.inicio ? diasDaObra(deIso(o.inicio), fim + 1) : null;
+    const ob = D.obras.find(x => x.id === o.id || x.codigo === o.codigo), datas = o.inicio ? diasDaObra(deIso(o.inicio), fim + 1, ob && ob.pl ? ob.pl.trabalho : null) : null;
     const dataDe = k => (datas && k != null && datas[k]) || null;
     const tar = new Map(o.tarefas.map(t => [t.i, { ...t, ini: t.dia == null ? null : dataDe(t.dia), fim: t.dia == null ? null : dataDe(t.dia + Math.max(1, t.dur || 0) - 1) }]));
     return [o.id, { ...o, tar, ob: D.obras.find(x => x.id === o.id) || null }];

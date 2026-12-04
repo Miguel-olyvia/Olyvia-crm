@@ -131,7 +131,7 @@ describe("equipamentos nas obras (cg_ler_equipamentos_obras, 02/12)", () => {
     expect(fonteMaquete).toContain("sem obra");
     expect(fonteMaquete).toMatch(/const X = eqob\(\); if \(!X\) return "—";/);
     // as datas usam a mesma conta do Gantt (dias úteis desde plano.inicio)
-    expect(fonteMaquete).toContain("diasDaObra(deIso(o.inicio), fim + 1)");
+    expect(fonteMaquete).toContain("diasDaObra(deIso(o.inicio), fim + 1, ob && ob.pl ? ob.pl.trabalho : null)");
   });
 
   it("a maquete mostra o uso real: só tarefas feitas/validadas, custo = horas × €/h do painel, e os textos sem registo", () => {
@@ -151,7 +151,7 @@ describe("Pessoas · ocupação nas próximas 8 semanas (04/12)", () => {
   it("vem do plano da obra do Estúdio: técnico da tarefa, horas do plano, dias do Gantt com o atraso; feitas/validadas fora", () => {
     expect(fonteMaquete).toContain("function ocupacaoPlano()");
     expect(fonteMaquete).toContain("(t.tec && PESS_ID.get(t.tec)) || (t.tecN && PESS_N.get(t.tecN))");
-    expect(fonteMaquete).toContain("diasDaObra(deIso(P.p.inicio), P.fimV + 1)");
+    expect(fonteMaquete).toContain("diasDaObra(deIso(P.p.inicio), P.fimV + 1, P.p.trabalho)");
     expect(fonteMaquete).toContain("datas.slice(x.dia, x.dia + x.dur + Math.max(0, x.atraso))");
     expect(fonteMaquete).toContain('if (x.v === "feita" || x.v === "validada" || !(t.h > 0)) return;');
     // a leitura antiga (ops_obra_tarefa · inicio/fim_planeado) saiu

@@ -150,6 +150,24 @@ describe("Pessoas · ocupação: carregar numa célula mostra as obras e tarefas
   });
 });
 
+describe("Regra de dias de trabalho da obra (Estúdio, Plano.trabalho)", () => {
+  it("uma obra que trabalha aos sábados conta o sábado, como o Estúdio", async () => {
+    const b = base() as unknown as { gantt: { plano: Record<string, unknown> }[] };
+    b.gantt[0].plano.trabalho = { sabados: true };
+    const raiz = document.createElement("div"); raiz.className = "cg-root"; raiz.innerHTML = MARKUP; document.body.appendChild(raiz);
+    location.hash = "#/pessoas/ocup/p1~0";
+    const r = arrancarMaquete(montarD(b as unknown as BaseCG, {}, null), raiz, { semAnimacao: true }) as unknown;
+    parar = typeof r === "function" ? (r as () => void) : null;
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await new Promise((ok) => setTimeout(ok, 50));
+    const dB = (raiz.querySelector("#dB")!.textContent || "").replace(/\s+/g, " ");
+    // demolição qua–sex; a canalização (dia 3) começa no sábado 05/12 e acaba na segunda 07/12
+    expect(dB).toContain("qua 02/12, qui 03/12, sex 04/12");
+    expect(dB).toContain("Canalização");
+    expect(dB).toContain("sáb 05/12");
+  });
+});
+
 describe("Controlo de Gestão · textos que seguem os dados (04/12)", () => {
   it("Comerciais: a estrutura já inclui o pessoal de escritório", () => {
     expect(fonteMaquete).toContain("já inclui o pessoal de escritório");
