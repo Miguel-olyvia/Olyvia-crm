@@ -216,6 +216,7 @@ function EscolherTecnico({ ctx, eu }: { ctx: Ctx; eu: string }) {
 function BarraDoTecnicoMovel({ ctx, eu, linhas }: { ctx: Ctx; eu: string; linhas: LinhaTec[] }) {
   const [aberta, setAberta] = useState(false);
   const [q, setQ] = useState("");
+  const barra = useRef<HTMLDivElement>(null);
   const atual = linhas.find((l) => l.x.id === eu)!;
   const soLer = !!ctx.verTecnicos?.soLer;
   const vistos = filtrarTecs(linhas, q);
@@ -226,10 +227,16 @@ function BarraDoTecnicoMovel({ ctx, eu, linhas }: { ctx: Ctx; eu: string; linhas
   ];
   const escolher = (id: string) => {
     setAberta(false); setQ("");
-    if (id !== eu) { ctx.verTecnicos?.escolher(id); window.scrollTo({ top: 0 }); }
+    if (id !== eu) {
+      ctx.verTecnicos?.escolher(id);
+      // a página desce dentro do contentor da app (não na janela): volta ao topo o primeiro antepassado que desce
+      let el: HTMLElement | null = barra.current?.parentElement ?? null;
+      while (el && !(el.scrollHeight > el.clientHeight && /auto|scroll/.test(getComputedStyle(el).overflowY))) el = el.parentElement;
+      if (el) el.scrollTop = 0; else window.scrollTo?.({ top: 0 });
+    }
   };
   return (
-    <div className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:hidden">
+    <div ref={barra} className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:hidden">
       <div className="flex items-center gap-3 px-4 py-2">
         <AvatarTec id={eu} tam="h-10 w-10 text-sm" />
         <div className="min-w-0 flex-1">
@@ -271,7 +278,7 @@ function BarraDoTecnicoMovel({ ctx, eu, linhas }: { ctx: Ctx; eu: string; linhas
                           <AvatarTec id={l.x.id} tam="h-11 w-11 text-sm" />
                           <span className="min-w-0 flex-1">
                             <span className="block truncate text-base font-medium">{l.x.n}</span>
-                            <span className="block truncate text-sm text-muted-foreground">{[rotuloOficios(l.x), l.n ? resumoDoTec(l) : null].filter(Boolean).join(" · ") || resumoDoTec(l)}</span>
+                            <span className={cn("block truncate text-sm", l.n ? "font-medium text-primary" : "text-muted-foreground")}>{l.n ? resumoDoTec(l) : [rotuloOficios(l.x), l.seguir ? `${l.seguir} a seguir` : null].filter(Boolean).join(" · ") || "Sem tarefas"}</span>
                           </span>
                           {l.validar > 0 && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">{l.validar} por validar</span>}
                           {ativo ? <Check className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" /> : l.n > 0 && <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">{l.n}</span>}

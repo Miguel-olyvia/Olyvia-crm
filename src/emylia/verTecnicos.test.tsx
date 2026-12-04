@@ -68,7 +68,7 @@ describe("o ecrã de cada técnico (/tecnicos, super admin)", () => {
     expect(folha.getByText(/Nenhum técnico com/)).toBeTruthy();
     fireEvent.change(folha.getByRole("searchbox", { name: "Procurar técnico ou ofício" }), { target: { value: "" } });
     const outro = folha.getAllByRole("button").find((b) => b.getAttribute("aria-pressed") === "false")!;
-    window.scrollTo = vi.fn() as never;
+
     fireEvent.click(outro);
     expect(escolher).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog")).toBeNull();
