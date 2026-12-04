@@ -121,7 +121,8 @@ const permDaPagina = (url: string): readonly [string, string, string] | null =>
 /** `enderecoNoUrl` (12/11): o passo, a fase e os Estúdios abertos vão para o endereço; nos testes fica em memória (o jsdom partilha o
  *  histórico entre testes, e um ?passo= de um teste abria o seguinte noutro passo). */
 /** `verTecnicos` (12/11, /tecnicos, só o super admin): o ecrã de cada técnico, como ele o vê, sem entrar na conta dele (?tec=). */
-export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUrl = import.meta.env.MODE !== "test", verTecnicos = false }: { vistaInicial?: "hoje" | "operacoes"; enderecoNoUrl?: boolean; verTecnicos?: boolean } = {}) {
+/** `soOMeuDia` (4/12, a conta «Técnico de fora»): só o Hoje do técnico e a agenda dele, sem a barra de cima (papéis, separadores) nem os agentes. */
+export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUrl = import.meta.env.MODE !== "test", verTecnicos = false, soOMeuDia = false }: { vistaInicial?: "hoje" | "operacoes"; enderecoNoUrl?: boolean; verTecnicos?: boolean; soOMeuDia?: boolean } = {}) {
   const vistaInicial = verTecnicos ? "hoje" : vistaDaRota;
   usePaginaInteira();
   const { activeCompany, isLoading } = useCompany();
@@ -1085,6 +1086,8 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
     const tecValido = tecPedido && TECS.some((x) => x.id === tecPedido) ? tecPedido : tecnicosComTrabalho(S.deals)[0] ?? TECS[0]?.id;
     if (S.tec !== tecValido) S.tec = tecValido;
   } else if (tecConta && S.tec !== tecConta) S.tec = tecConta;
+  // 4/12: o técnico de fora fica sempre no Hoje (um «abrir a obra» da agenda não o leva a outra vista)
+  if (soOMeuDia && S.view !== "hoje") { S.view = "hoje"; S.deal = null; S.op = null; }
   // 09/11: quem só pode ser o técnico (sem ver todos) fica sempre fixo no seu, mesmo sem técnico ligado (null: o aviso), e nunca vê o de outro
   const fixarTecnico = !verTecnicos && (!!tecConta || (!!meus && !meus.todos && S.role === "tecnico"));
   // 09/11: cada separador só aparece a quem tem a permissão dele (perfil OU admin): o Hoje sempre; os Negócios (e a ficha) com
@@ -1120,10 +1123,10 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
     <EnderecoAtivo.Provider value={enderecoNoUrl ? "pesquisa" : false}>
     <div className="pn calma pg-root min-h-full bg-background">
       {/* 25/11 (plano «Obra Viva», etapa 3a): os agentes vigiam todas as obras enquanto a Olyvia está aberta (não desenha nada) */}
-      {pronto && !verTecnicos && <VigiaAgentes ctx={ctx} />}
+      {pronto && !verTecnicos && !soOMeuDia && <VigiaAgentes ctx={ctx} />}
       {/* 9/11 (Rúben, telemóvel): o papel e o estado da gravação numa linha; as vistas numa fila que desliza na sua própria largura
           (antes alargavam a página toda para 563 px e o ecrã fugia para o lado ao arrastar) */}
-      {!verTecnicos && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 text-[15px] sm:justify-between sm:gap-3">
+      {!verTecnicos && !soOMeuDia && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 text-[15px] sm:justify-between sm:gap-3">
         {andaimeTeste && <label className="flex min-w-0 items-center gap-2">
           <span className="hidden text-muted-foreground sm:inline">A ver como</span>
           <select aria-label="A ver como" className="min-h-10 max-w-[60vw] rounded-lg border border-input bg-card px-3 sm:max-w-none" value={S.role}
@@ -1165,7 +1168,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
         </span>
       </div>}
       {/* 12/11 (/tecnicos): sem a barra de cima, o estado da gravação fica num canto (o que se regista no ecrã do técnico grava) */}
-      {verTecnicos && (
+      {(verTecnicos || soOMeuDia) && (
         <span role="status" aria-live="polite" className="pointer-events-none fixed bottom-3 left-3 z-40 rounded-full bg-card/95 px-3 py-1 text-sm shadow-[var(--shadow-sm)] empty:p-0 empty:shadow-none sm:pointer-events-auto sm:static sm:block sm:bg-transparent sm:px-8 sm:pt-3 sm:text-right sm:shadow-none">
           {gravacao.k === "a-gravar" && <span className="text-muted-foreground">A gravar…</span>}
           {gravacao.k === "gravado" && <span className="text-muted-foreground">Gravado</span>}

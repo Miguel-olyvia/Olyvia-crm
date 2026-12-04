@@ -12,11 +12,15 @@ import { TECS } from "@/emylia/motor";
 import { carregarEquipasObra, guardarEquipasObra, origemEquipas, useEquipasObra, type EquipaObra } from "@/emylia/equipa/equipasObra";
 import { useCatalogoDoEstudio } from "@/pages/prototipo-estudio/catalogoDoEstudio";
 import { irPara } from "@/emylia/urlNegocio";
+import { usePermissions } from "@/hooks/usePermissions";
+import { AcessosTecnicosFora } from "@/emylia/equipa/AcessosTecnicosFora";
 
 const novoId = () => (crypto?.randomUUID?.() ?? `e-${Date.now()}-${Math.round(Math.random() * 1e6)}`);
 
 export default function EquipasObra() {
   const { activeCompany } = useCompany();
+  // 4/12: os acessos dos técnicos de fora, a quem pode criar utilizadores (a base volta a confirmar)
+  const { hasPermission } = usePermissions();
   const org = activeCompany?.id ?? null;
   const { S, aLer, erro } = useCatalogoDoEstudio();
   const daBase = useEquipasObra();
@@ -98,6 +102,8 @@ export default function EquipasObra() {
           {isolados.map((x) => <li key={x.id} className="rounded-full border border-border bg-card px-3 py-1.5 text-sm"><b className="font-medium">{x.n}</b> <span className="text-muted-foreground">· {x.sk}</span></li>)}
         </ul>
       </section>
+
+      {hasPermission("users.create") && <AcessosTecnicosFora sb={org ? (supabase as unknown as Parameters<typeof AcessosTecnicosFora>[0]["sb"]) : null} org={org} empresa={activeCompany?.name ?? ""} tecs={tecs} equipas={L} />}
     </main>
   );
 }

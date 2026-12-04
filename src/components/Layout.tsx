@@ -17,6 +17,8 @@ import { useTranslation } from "@/hooks/useTranslation";
 import { useSidebarExpand } from "@/contexts/SidebarContext";
 import { cn } from "@/lib/utils";
 import { usePedidoPaginaInteira } from "@/hooks/usePaginaInteira";
+import { LayoutTecnicoFora } from "@/components/SoTecnicoFora";
+import { PAPEL_TECNICO_FORA } from "@/emylia/equipa/acessosTecnicos";
 
 interface LayoutProps {
   children?: ReactNode;
@@ -107,6 +109,9 @@ const Layout = ({ children, fullWidth = false }: LayoutProps) => {
       </div>
     );
   }
+
+  // 4/12: o técnico de fora (Equipas de obra › Acessos) só tem o Hoje: sem menu, sem chat (SoTecnicoFora.tsx)
+  if (contextUserType === PAPEL_TECNICO_FORA) return <LayoutTecnicoFora userName={userName}>{children ?? <Outlet />}</LayoutTecnicoFora>;
 
   return (
     <SidebarProvider>

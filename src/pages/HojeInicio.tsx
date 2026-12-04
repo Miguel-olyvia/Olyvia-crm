@@ -4,6 +4,7 @@ import { lazy, Suspense } from "react";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useNegociosAtivos } from "@/hooks/pessoas/useNegociosAtivos";
 import { useTemPapelNegocio } from "@/hooks/pessoas/useTemPapelNegocio";
+import { useTecnicoFora } from "@/components/SoTecnicoFora";
 
 const Home = lazy(() => import("./Home"));
 const NegociosEmylia = lazy(() => import("./NegociosEmylia"));
@@ -17,8 +18,10 @@ export default function HojeInicio() {
   // 09/11: o perfil «Ser técnico de obra» (negocios.obra.tecnico) abre sempre no Hoje do técnico (sem a conta ligada ao RH, o aviso).
   // O código vai literal: a guarda do editor (garantiaPermissoes.test.ts) procura-o nas chamadas a hasPermission.
   const tecnicoPorPerfil = hasPermission("negocios.obra.tecnico");
+  // 4/12: o técnico de fora (Equipas de obra › Acessos) só vê o seu dia e a sua agenda
+  const soOMeuDia = useTecnicoFora();
   const papel = useTemPapelNegocio({ habilitado: !loading && (!hasPermission("pessoas.view") || tecnicoPorPerfil) });
   if (loading || negocios.isLoading || papel.loading) return aCarregar;
   const hojeV1 = (negocios.ativo && hasPermission("pessoas.view")) || papel.tem || tecnicoPorPerfil;
-  return <Suspense fallback={aCarregar}>{hojeV1 ? <NegociosEmylia vistaInicial="hoje" /> : <Home />}</Suspense>;
+  return <Suspense fallback={aCarregar}>{hojeV1 ? <NegociosEmylia vistaInicial="hoje" soOMeuDia={soOMeuDia} /> : <Home />}</Suspense>;
 }

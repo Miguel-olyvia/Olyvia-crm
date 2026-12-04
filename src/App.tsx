@@ -13,6 +13,7 @@ import { SidebarExpandProvider } from "@/contexts/SidebarContext";
 import { FornecedorFonteDenunciasReal } from "@/components/canal-denuncias/hooks/FonteDenunciasReal";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { NaoAoTecnicoFora, SoTecnicoFora } from "@/components/SoTecnicoFora";
 // O interruptor do novo Inventário (VITE_INVENTARIO_CLASSICO=1 desliga-o): ligado, as 9 rotas clássicas levam ao separador.
 import { INVENTARIO_NOVO_ATIVO } from "./pages/inventario-novo/separadores";
 import { RedirecionarParaSeparador } from "./pages/inventario-novo/RedirecionarParaSeparador";
@@ -164,6 +165,8 @@ const AuthAuditLog = lazy(() => import("./pages/AuthAuditLog"));
 const DataErasureRequests = lazy(() => import("./pages/DataErasureRequests"));
 const BookingManage = lazy(() => import("./pages/BookingManage"));
 const ConviteAdmissao = lazy(() => import("./pages/ConviteAdmissao"));
+// 4/12: o link que o gestor manda a um técnico de fora (Equipas de obra › Acessos)
+const AcessoTecnico = lazy(() => import("./pages/AcessoTecnico"));
 const BookingConfirm = lazy(() => import("./pages/BookingConfirm"));
 // 5/11 (Rúben): o Estúdio do projeto (o antes, o estilo, o depois, o 3D e a proposta), com um catálogo de teste, sem conta
 const EstudioProjeto = lazy(() => import("./pages/prototipo-estudio/EstudioProjeto"));
@@ -236,6 +239,8 @@ const App = () => (
                   usariam a loja de exemplo: nunca se monta o canal real sem este fornecedor (ver FonteDenunciasReal.tsx). */}
               <FornecedorFonteDenunciasReal>
               <Suspense fallback={<PageLoader />}>
+                {/* 4/12: a conta «Técnico de fora» só abre o /home (o Hoje do técnico e a agenda) */}
+                <SoTecnicoFora>
                 <Routes>
                   {/* Public routes */}
                   <Route path="/" element={<Index />} />
@@ -255,6 +260,7 @@ const App = () => (
                       fica fora do ProtectedRoute de proposito. Quem manda e a
                       validade do token, verificada na Edge Function. */}
                   <Route path="/admissao/:token" element={<ConviteAdmissao />} />
+                  <Route path="/acesso-tecnico/:codigo" element={<AcessoTecnico />} />
                   <Route path="/booking/confirm" element={<BookingConfirm />} />
                   {/* 20/11 (auditoria 19/11): a cópia antiga do protótipo de Negócios (pages/prototipo-negocios) saiu. Os endereços
                       antigos levam ao sítio certo: o portal do cliente para os links partilhados (?portal=, ?login=1), os Negócios para
@@ -513,9 +519,10 @@ const App = () => (
                   {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                   <Route path="*" element={<NotFound />} />
                 </Routes>
+                </SoTecnicoFora>
               </Suspense>
-              {/* 17/11 (protótipo): a Olyvia por comando de voz — botão flutuante que navega pela app (OlyviaComando.tsx) */}
-              <OlyviaComando />
+              {/* 17/11 (protótipo): a Olyvia por comando de voz — botão flutuante que navega pela app (OlyviaComando.tsx); 4/12: não ao técnico de fora */}
+              <NaoAoTecnicoFora><OlyviaComando /></NaoAoTecnicoFora>
               </FornecedorFonteDenunciasReal>
               </PermissionsProvider>
             </CompanyProvider>

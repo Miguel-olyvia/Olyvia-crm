@@ -1021,3 +1021,15 @@ Pedido original do Ruben (14/10): "o orçamento gera o contrato; depois do contr
   - as correções pedirem materiais;
   - a carrinha da Frota ler as encomendas de ajuste;
   - reorganizar a página da obra (3 partes, 3 separadores, o técnico só com a sua tarefa).
+
+## Acessos dos técnicos de fora (4/12/2026)
+
+Rúben: «criar uma área na equipa onde se cria e gere acessos aos técnicos de fora; quando entram na Olyvia, só podem ver a tal screen e o seu calendário».
+
+- **Onde:** Equipas de obra (/equipas-obra), secção «Acessos dos técnicos de fora» (equipa/AcessosTecnicosFora.tsx), para quem tem `users.create`.
+- **Dar acesso:** escolhe-se o técnico (uma pessoa do RH, ex.: um subcontratado) e escreve-se o e-mail dele. Sai um link (vale 14 dias, só para esse e-mail) para copiar ou mandar por WhatsApp. Não sai e-mail da Olyvia (a organização pode não ter SMTP).
+- **O técnico:** abre /acesso-tecnico/:codigo (pages/AcessoTecnico.tsx), escolhe a password (registo normal) ou, se o e-mail já tem conta, escreve a dela. A base (`neg_acesso_tecnico_aceitar`) põe-no na organização com o perfil «Técnico de fora» (`tecnico_fora`, só `negocios.obra.tecnico`) e liga a conta à ficha do RH (`pessoas_contas`).
+- **O que vê:** só o /home, que é o Hoje do técnico com a agenda (components/SoTecnicoFora.tsx: guarda das rotas, moldura sem menu nem chat, sem a Olyvia por voz; NegociosEmylia `soOMeuDia`).
+- **Tirar o acesso:** a associação ao perfil fica inativa e a conta desliga-se da ficha; o link deixa de valer. O que registou fica.
+- **Base:** migração 20270135000000_acessos_tecnicos_fora.sql (tabela `neg_acessos_tecnicos`, o link só em sha256; funções `neg_acessos_tecnicos_listar`, `neg_acesso_tecnico_criar`, `_tirar`, `_ver`, `_aceitar`).
+- **Limites:** no testarh o link sai pelo olyvia-obra-bmgest.vercel.app (o testarh está atrás da proteção do Vercel). Na base de teste o registo confirma-se logo; numa base que pede confirmação do e-mail, o técnico confirma-o e volta ao link. «Esqueceu a password?» precisa do endereço nos redirects do Supabase (um link novo do gestor não muda a password).
