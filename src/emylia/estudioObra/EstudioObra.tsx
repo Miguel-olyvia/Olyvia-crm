@@ -9,6 +9,7 @@
 //  · os alertas, cada um com o próximo passo; os imprevistos (com fotografias, custo e dias, e o impacto no prazo e no orçamento antes de
 //    registar; com custo, a adenda vai logo ao cliente); a atividade (os ajustes ao plano).
 // A lógica está em planoVivo.ts e alertasObra.ts; as mudanças vão pelas ações do motor (A.replanearObra, A.registarImprevisto…).
+import { useEstudioEmPagina } from "../estudioEmPaginaCtx";
 import { ZonaLargarFotos } from "../ZonaLargarFotos";
 import { HorasComBarra } from "./EscolherDuracao";
 import { Fragment, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -1941,6 +1942,7 @@ function NovoImprevisto({ ctx, d, ti, inicial, ocup: _ocup, fechar, mostrar }: {
 export function AbrirEstudioObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   // 12/11: o Estúdio aberto vai para o endereço (?estudio=obra): o «voltar» do browser fecha-o em vez de sair do negócio
   const [aberto, setAberto] = usePainelUrl("estudio", "obra");
+  const naPagina = useEstudioEmPagina(d.id);
   const p = d.obra.plano;
   if (!p || p.estado === "por aprovar") return null;
   const ocup = ocupacaoDosTecnicos(ctx.S, d.id);
@@ -1958,7 +1960,8 @@ export function AbrirEstudioObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
         </div>
         <Button type="button" className="min-h-11 shrink-0" onClick={() => setAberto(true)}><HardHat className="mr-1.5 h-4 w-4" aria-hidden="true" />Abrir o estúdio</Button>
       </div>
-      {aberto && <EstudioObra ctx={ctx} d={d} fechar={(mexeu) => setAberto(false, mexeu ? { substituir: true } : undefined)} />}
+      {/* 4/12: na página do negócio o Estúdio abre no lugar dela (EstudioEmPagina.tsx), não por cima */}
+      {aberto && !naPagina && <EstudioObra ctx={ctx} d={d} fechar={(mexeu) => setAberto(false, mexeu ? { substituir: true } : undefined)} />}
     </>
   );
 }

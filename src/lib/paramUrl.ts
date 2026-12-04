@@ -6,7 +6,7 @@
 // e larga-os ao mudar de ecrã (navegacao.ts: juntarExtras).
 // 12/11 (Rúben: «quero voltar atrás e manda para a página inicial»): a página dos Negócios da app (/negocios, /home) também põe o seu
 // estado no endereço, mas na pesquisa (?passo=…), não no hash: EnderecoAtivo = "pesquisa".
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 /** 26/10: a moldura do protótipo diz às páginas que o endereço é delas (PrototipoNegocios.tsx). Sem ela (os testes, uma página usada
  *  sozinha), o estado fica em memória e o endereço não se toca. */
@@ -91,18 +91,22 @@ export function useParamUrl<T extends string>(nome: string, omissao: T, validos?
  * fecha-o em vez de sair da página, e recarregar volta a abri-lo. Fechar com o botão do painel recua a entrada que o abriu (assim o
  * «voltar» a seguir não o reabre); `substituir` fecha-o sem mexer no histórico (quando logo a seguir se abre outra coisa).
  */
+/** Os painéis abertos nesta página com um passo no histórico (nome=valor): fechar um destes recua em vez de escrever outro passo. */
+const ABERTOS_AQUI = new Set<string>();
 export function usePainelUrl(nome: string, valor: string): [boolean, (abrir: boolean, op?: { substituir?: boolean }) => void] {
   const ativo = useContext(EnderecoAtivo);
   const modo: ModoEndereco = ativo === "pesquisa" ? "pesquisa" : "hash";
   const [v, setV] = useParamUrl<string>(nome, "");
-  const abertoAqui = useRef(false);
+  // 4/12: quem abriu fica guardado fora do componente: o Estúdio abre agora no lugar da página (EstudioEmPagina.tsx), o cartão que o
+  // abriu desmonta-se, e quem fecha (outra instância) tem de saber que foi aberto aqui para recuar no histórico em vez de empilhar
+  const chave = `${nome}=${valor}`;
   const mudar = useCallback((abrir: boolean, op?: { substituir?: boolean }) => {
-    if (abrir) { abertoAqui.current = !op?.substituir; setV(valor, op); return; }
-    const recuar = !!ativo && abertoAqui.current && !op?.substituir && lerParamUrl(nome, modo) === valor;
-    abertoAqui.current = false;
+    if (abrir) { if (op?.substituir) ABERTOS_AQUI.delete(chave); else ABERTOS_AQUI.add(chave); setV(valor, op); return; }
+    const recuar = !!ativo && ABERTOS_AQUI.has(chave) && !op?.substituir && lerParamUrl(nome, modo) === valor;
+    ABERTOS_AQUI.delete(chave);
     // o «popstate» do recuo fecha-o (useParamUrl volta a ler o endereço)
     if (recuar) { try { window.history.back(); return; } catch { /* sem window: fecha já */ } }
     setV("", op);
-  }, [ativo, modo, nome, setV, valor]);
+  }, [ativo, modo, nome, setV, valor, chave]);
   return [v === valor, mudar];
 }

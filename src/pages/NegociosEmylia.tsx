@@ -5,6 +5,7 @@
 // O papel ("A ver como") escolhe-se no topo até os papéis da Emylia estarem ligados aos utilizadores do CRM.
 // 28/10 (Fase 3): o Hoje de cada papel (o do técnico é o HojeTecnico) e as Obras (OperacoesSimples: a lista e a página da obra) abrem
 // aqui, com o mesmo Estado: o que se faz na obra grava-se pela obra_guardar_negocio, como o resto. O Inventário ainda não.
+import { NegocioOuEstudio } from "@/emylia/EstudioEmPagina";
 import { VigiaAgentes } from "@/emylia/estudioObra/VigiaAgentes";
 import { NaFrente } from "@/emylia/NaFrente";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -1212,11 +1213,14 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
             {/* 12/11: sem a permissão da fase (e não sendo do CRM), os passos e os botões que mudam o negócio ficam desativados: nada se grava.
                 20/11: o mesmo fora do âmbito de pessoas.edit (pode_gravar = false). Depois de marcar a visita relê-se (o negócio pode ter
                 passado ao comercial da visita e sair do âmbito de quem marcou) */}
+            {/* 4/12 (Rúben: «nada de overlays»): um Estúdio aberto (?estudio=) fica no lugar do negócio, que deixa de estar montado */}
+            <NegocioOuEstudio ctx={ctx} d={S.deals.find((d) => d.id === S.deal)!}>
             <NegocioSimples key={S.deal} {...ctx} soLeitura={negocioSoLeitura} ajustarPassos={(passos, d) => {
               const r = refs.current.get(d.id), c = { negocioId: r?.id ?? null, ctx, d, podeEditar: !doCrm && !negocioSoLeitura };
               const ajustados = comVisitasDoCrm(comTemplatesNosPassos(passos, c), { ...c, entityId: r?.entityId ?? null, visitasCrm: r?.id ? visitasAberto.visitas : undefined, aposGravarVisita: relerDepoisDaVisita });
               return negocioSoLeitura ? passosSoLeitura(ajustados) : ajustados;
             }} />
+            </NegocioOuEstudio>
           </>
         : <NegociosSimples {...ctx} />}
       {/* 26/11: os avisos iam dentro da página e ficavam por baixo do Estúdio da obra («Antecipar o resto» parecia não fazer nada) */}

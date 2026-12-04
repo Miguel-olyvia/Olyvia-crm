@@ -4,6 +4,7 @@
 // corrigida fica em f.retif_planta). As Operações aprovam o plano depois.
 // 19/11 (auditoria): é o único caminho para mudar e aceitar as medidas (o passo Medidas da página é só o resumo); abre-se com quem vai
 // medir escolhido (d.f.supervisor_medidas) e, se o valor mudar, segue a adenda do acerto ao Financeiro.
+import { useEstudioEmPagina } from "../estudioEmPaginaCtx";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { usePainelUrl } from "../usarParamUrl";
 import { AnimatePresence, motion } from "framer-motion";
@@ -220,6 +221,7 @@ export const estudioMedidasEPrincipal = (ctx: Ctx, d: Negocio): boolean => podeN
 export function AbrirEstudioMedidas({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   // 12/11: o Estúdio aberto vai para o endereço (?estudio=medidas): o «voltar» do browser fecha-o em vez de sair do negócio
   const [aberto, setAberto] = usePainelUrl("estudio", "medidas");
+  const naPagina = useEstudioEmPagina(d.id);
   const reduzir = useReduzir();
   // 11/11 (F3): sem negocios.obra.planear o estúdio não abre (aceitar as medidas pede-a; o aviso fica no passo)
   // 19/11 (auditoria): e com quem vai medir escolhido (o gestor escolhe-o no passo Medidas)
@@ -244,7 +246,8 @@ export function AbrirEstudioMedidas({ ctx, d }: { ctx: Ctx; d: Negocio }) {
           <Ruler className="h-5 w-5" aria-hidden="true" />Abrir o estúdio das medidas<ArrowRight className="h-4 w-4" aria-hidden="true" />
         </span>
       </motion.button>
-      {aberto && <EstudioMedidas ctx={ctx} d={d} fechar={() => setAberto(false)} />}
+      {/* 4/12: na página do negócio o Estúdio abre no lugar dela (EstudioEmPagina.tsx), não por cima */}
+      {aberto && !naPagina && <EstudioMedidas ctx={ctx} d={d} fechar={() => setAberto(false)} />}
     </>
   );
 }

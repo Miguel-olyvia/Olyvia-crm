@@ -23,14 +23,12 @@ export function OperacoesSimples(ctx: Ctx) {
   const { S, A, run } = ctx;
   const d = S.op ? S.deals.find((x) => x.id === S.op) : null;
   const voltar = () => run(() => A.nav("operacoes"));
-  return (
-    <>
-      <ListaObras {...ctx} />
-      {d?.obra.plano && (d.obra.plano.estado === "por aprovar"
-        ? <EstudioPlano key={`plano-${d.id}`} ctx={ctx} d={d} fechar={voltar} voltar="Operações" />
-        : <EstudioObra key={`obra-${d.id}`} ctx={ctx} d={d} fechar={voltar} voltar="Operações" />)}
-    </>
-  );
+  // 4/12 (Rúben: «nada de overlays, páginas separadas por motivos de performance»): a obra aberta fica no lugar da lista, que deixa de
+  // estar montada (antes o Estúdio cobria-a e a lista toda continuava a correr por trás)
+  if (d?.obra.plano) return d.obra.plano.estado === "por aprovar"
+    ? <EstudioPlano key={`plano-${d.id}`} ctx={ctx} d={d} fechar={voltar} voltar="Operações" />
+    : <EstudioObra key={`obra-${d.id}`} ctx={ctx} d={d} fechar={voltar} voltar="Operações" />;
+  return <ListaObras {...ctx} />;
 }
 
 /** O nome de cada material de stock (pela chave), a partir dos modelos. */

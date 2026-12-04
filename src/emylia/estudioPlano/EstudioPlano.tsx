@@ -12,6 +12,7 @@
 //    cria a tarefa nesse dia e com essa pessoa;
 //  · cada mudança pode desfazer-se («Desfazer», em baixo); aprovar o plano tem festa;
 //  · a tarefa aberta: «Quando» com o início e os dias à mão, e a semana em quadrados (tocar num dia muda o início).
+import { useEstudioEmPagina } from "../estudioEmPaginaCtx";
 import { reporEscondidos, rolarNoPainel } from "../rolarNoPainel";
 import { DiasDeTrabalho } from "../estudioObra/DiasDeTrabalho";
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
@@ -1100,6 +1101,7 @@ function PainelTarefaDentro({ ctx, d, ti, editavel, podeAgir, dias, motivo, onde
 export function AbrirEstudioPlano({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   // 12/11: o Estúdio aberto vai para o endereço (?estudio=plano): o «voltar» do browser fecha-o em vez de sair do negócio
   const [aberto, setAberto] = usePainelUrl("estudio", "plano");
+  const naPagina = useEstudioEmPagina(d.id);
   const reduzir = useReduzir();
   const p = d.obra.plano;
   if (!p) return null;
@@ -1146,7 +1148,8 @@ export function AbrirEstudioPlano({ ctx, d }: { ctx: Ctx; d: Negocio }) {
           </span>
         </div>
       </motion.button>
-      {aberto && <EstudioPlano ctx={ctx} d={d} fechar={() => setAberto(false)} />}
+      {/* 4/12: na página do negócio o Estúdio abre no lugar dela (EstudioEmPagina.tsx), não por cima */}
+      {aberto && !naPagina && <EstudioPlano ctx={ctx} d={d} fechar={() => setAberto(false)} />}
     </>
   );
 }
