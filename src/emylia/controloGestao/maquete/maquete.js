@@ -1197,17 +1197,65 @@ function weeks(n = 8) {
   const m = new Date(HOJE); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); m.setHours(0, 0, 0, 0);
   return Array.from({ length: n }, (_, i) => { const a = new Date(m); a.setDate(a.getDate() + 7 * i); const b = new Date(a); b.setDate(b.getDate() + 7); return { a, b }; });
 }
-function workdays(a, b) { const r = []; const d = new Date(a + "T12:00:00"), e = new Date(b + "T12:00:00"); while (d <= e) { if (d.getDay() % 6) r.push(new Date(d)); d.setDate(d.getDate() + 1); } return r; }
+/* 04/12 · ocupação pelo plano da obra do Estúdio (ops_obra.estado_emylia.plano.tasks[]): a pessoa é o técnico da tarefa (tec, senão
+   tecNome), as horas são as da tarefa no plano (h, já com as das microtarefas) e os dias são os do Gantt (pv: dias úteis desde plano.inicio,
+   sem fins de semana nem feriados); a atrasada estende-se pelo +N como a barra; feitas e validadas já não ocupam ninguém. */
+const PESS_ID = new Map(D.pessoas.map(p => [p.id, p]));
+function ocupacaoPlano() {
+  const m = new Map();
+  OBRAS_OK.forEach(o => {
+    const P = pv(o); if (!P) return;
+    const datas = diasDaObra(deIso(P.p.inicio), P.fimV + 1);
+    P.p.tasks.forEach((t, i) => {
+      const x = P.vis[i]; if (x.v === "feita" || x.v === "validada" || !(t.h > 0)) return;
+      const pe = (t.tec && PESS_ID.get(t.tec)) || (t.tecN && PESS_N.get(t.tecN)); if (!pe) return;
+      const ds = datas.slice(x.dia, x.dia + x.dur + Math.max(0, x.atraso)); if (!ds.length) return;
+      if (!m.has(pe.id)) m.set(pe.id, { p: pe, h: 0, ds: [] });
+      const r = m.get(pe.id), per = t.h / ds.length; r.h += t.h; ds.forEach(d => r.ds.push([d, per, o, t, x]));
+    });
+  });
+  return [...m.values()];
+}
+const CAP_SEMANA = 480 * 5 / 60;
+/* 04/12 · gaveta de uma célula da ocupação: as obras e as tarefas do plano que dão as horas dessa pessoa nessa semana (id = pessoa~semana) */
+const COR_OCUP = { atrasada: "warn", corrigir: "bad", "em curso": "vio", hoje: "vio", parada: "neu", pausada: "neu", "por começar": "info" };
+function drOcup(id) {
+  const [pid, k] = String(id).split("~"), w = weeks(8)[+k];
+  const r = ocupacaoPlano().find(x => x.p.id === pid); if (!w || !r) return null;
+  const its = r.ds.filter(([d]) => d >= w.a && d < w.b), tot = sum(its.map(([, h]) => h));
+  const obs = new Map();
+  its.forEach(([d, h, o, t, x]) => {
+    if (!obs.has(o)) obs.set(o, { o, h: 0, ts: new Map() });
+    const g = obs.get(o); g.h += h;
+    if (!g.ts.has(t)) g.ts.set(t, { t, x, h: 0, ds: [] });
+    const z = g.ts.get(t); z.h += h; z.ds.push(d);
+  });
+  const fim = new Date(w.b); fim.setDate(fim.getDate() - 1);
+  const dia = d => `${DSEM[d.getDay()]} ${dt(isoDia(d))}`;
+  const est = x => `<span class="b ${COR_OCUP[x.v] || "neu"}">${esc(ROTULO_VIVO[x.v] || x.v)}${x.atraso > 0 ? ` +${x.atraso}` : ""}</span>`;
+  let h = `<div class="mini"><div><div class="l">Horas na semana</div><div class="v">${num(tot, 1)} h</div><div class="ts">de ${num(CAP_SEMANA)} h (${pct(tot / CAP_SEMANA, 0)})</div></div><div><div class="l">Obras</div><div class="v">${obs.size}</div></div><div><div class="l">Tarefas</div><div class="v">${sum([...obs.values()].map(g => g.ts.size))}</div></div></div>`;
+  h += [...obs.values()].sort((a, b) => b.h - a.h).map(g => {
+    const o = g.o, cli = o.neg ? `Nº ${o.neg.numero} · ${nm(o.neg.cliente)}` : "";
+    return `<div class="sec">Obra</div><button class="al info" type="button" data-go="obra:${o.codigo}">${ico("hammer")}<div><b>${o.codigo}${cli ? " · " + cli : ""}</b><span>${num(g.h, 1)} h nesta semana · ${pl(g.ts.size, "tarefa", "tarefas")}</span></div><span class="go">Abrir</span></button>
+    <div class="tw"><table><thead><tr><th>Tarefa</th><th>Estado</th><th>Dias nesta semana</th><th class="r">Horas</th></tr></thead><tbody>${[...g.ts.values()].sort((a, b) => a.ds[0] - b.ds[0] || b.h - a.h).map(z => {
+      const f = FASES_OBRA[(z.t.fase || 1) - 1];
+      return `<tr><td><div class="ell" style="max-width:220px">${esc(z.t.nome)}</div><div class="ts">${esc(f ? f.curto : "")}</div></td><td>${est(z.x)}</td><td class="ts">${z.ds.map(dia).join(", ")}</td><td class="r">${num(z.h, 1)} h<div class="ts">de ${num(z.t.h, 1)} h da tarefa</div></td></tr>`;
+    }).join("")}</tbody></table></div>`;
+  }).join("");
+  h += `<p class="src">Plano da obra no Estúdio (ops_obra.estado_emylia.plano.tasks[]: tec, h, dia, dur, exec) · as horas de cada tarefa repartidas por igual pelos dias da barra no Gantt (dias úteis, sem feriados; a atrasada inclui os dias de atraso)</p>`;
+  return { e: "Ocupação · semana", t: esc(r.p.nome), s: `<span class="ts">Semana de ${dt(isoDia(w.a))} a ${dt(isoDia(fim))}</span>`, h };
+}
 
 function vPessoas() {
-  const W = weeks(8), cap = 480 * 5 / 60;
-  const ppl = D.pessoas.filter(p => p.tar.some(x => x.o.ok)).sort((a, b) => sum(b.tar.map(x => x.h)) - sum(a.tar.map(x => x.h)));
-  const load = p => W.map(w => { let h = 0; p.tar.filter(x => x.o.ok && x.t.ini).forEach(x => { const ds = workdays(x.t.ini, x.t.fim || x.t.ini); if (!ds.length) return; const per = x.h / ds.length; ds.forEach(d => { if (d >= w.a && d < w.b) h += per; }); }); return h; });
-  const cell = h => { if (h < 0.05) return `<div class="c" style="background:hsl(var(--muted));color:hsl(var(--muted-foreground))">—</div>`; const r = h / cap;
+  const W = weeks(8), cap = CAP_SEMANA;
+  const ppl = ocupacaoPlano().sort((a, b) => b.h - a.h || a.p.nome.localeCompare(b.p.nome));
+  const load = r => W.map(w => sum(r.ds.filter(([d]) => d >= w.a && d < w.b).map(([, h]) => h)));
+  const cell = (h, pr, k) => { if (h < 0.05) return `<div class="c" style="background:hsl(var(--muted));color:hsl(var(--muted-foreground))">—</div>`; const r = h / cap;
     const bg = r > 1.1 ? "hsl(var(--destructive)/.75)" : `hsl(var(--primary)/${(0.12 + Math.min(r, 1) * 0.7).toFixed(2)})`; const fg = r > .55 ? "hsl(var(--primary-foreground))" : "hsl(var(--foreground))";
-    return `<div class="c" style="background:${bg};color:${fg}" data-tip="${num(h, 1)} h de ${num(cap)} h (${pct(r, 0)})">${num(h, 0)}</div>`; };
+    const tip = `${num(h, 1)} h de ${num(cap)} h (${pct(h / cap, 0)}) · carrega para ver as obras e tarefas`;
+    return `<button class="c" type="button" data-go="ocup:${pr.p.id}~${k}" style="background:${bg};color:${fg};border:0;font:inherit;font-weight:600;cursor:pointer;width:100%" data-tip="${tip}" aria-label="${esc(pr.p.nome)}: ${tip}">${num(h, 0)}</button>`; };
   const heat = `<div class="hm" style="grid-template-columns:170px repeat(${W.length},minmax(48px,1fr))"><div></div>${W.map(w => `<div class="hd">${dt(w.a.toISOString().slice(0, 10))}</div>`).join("")}
-    ${ppl.map(p => `<button class="nm" type="button" data-go="pessoa:${p.id}" style="text-align:left">${esc(p.nome)}</button>${load(p).map(cell).join("")}`).join("")}</div>`;
+    ${ppl.map(r => `<button class="nm" type="button" data-go="pessoa:${r.p.id}" style="text-align:left">${esc(r.p.nome)}</button>${load(r).map((h, k) => cell(h, r, k)).join("")}`).join("")}</div>`;
   const ofs = [...D.oficios].sort((a, b) => b.ch - a.ch);
   const hOf = o => sum(OBRAS_OK.flatMap(ob => ob.tar).filter(t => t.of && t.of.id === o.id).map(t => t.hPrev));
   const FONTE = { rh: ["RH", "ok", "Média das pessoas técnicas com o ofício"], cargo: ["Cargo", "info", "Média dos cargos técnicos ligados"], referencia: ["Referência", "warn", "Salário de referência do ofício: ninguém no RH tem este ofício"], sem: ["Sem", "bad", "Conta 0 € e bloqueia"] };
@@ -1220,9 +1268,9 @@ function vPessoas() {
     <div class="kpi"><div class="l">Capacidade semanal</div><div class="v">${num(cap)} h</div><div class="h">por pessoa · 480 min/dia das obras × 5</div></div>
   </div>
   <div class="grid g2">
-    <section class="card"><div class="ch"><div><h2>Ocupação nas próximas 8 semanas</h2><p class="d">Horas das tarefas atribuídas (obras válidas), repartidas pelos dias úteis entre o início e o fim planeados e pelas pessoas da tarefa. Vermelho acima de 110 %.</p></div></div>
+    <section class="card"><div class="ch"><div><h2>Ocupação nas próximas 8 semanas</h2><p class="d">Horas que cada técnico trabalha nas obras, tiradas do plano da obra no Estúdio (obras válidas): as horas da tarefa repartidas pelos dias da barra no Gantt, sem fins de semana nem feriados; a atrasada estende-se pelos dias de atraso; feitas e validadas não contam. Vermelho acima de 110 %.</p></div></div>
       ${ppl.length ? `<div class="sx">${heat}</div>` : none("Sem atribuições")}
-      <p class="src">ops_obra_tarefa.minutos_previstos ÷ nº de pessoas em ops_obra_tarefa_rh · inicio/fim_planeado</p></section>
+      <p class="src">ops_obra.estado_emylia.plano (inicio, tasks[]: tec/tecNome, h, dia, dur, exec) · dias úteis e atrasos como o Gantt das Obras</p></section>
     <section class="card"><div class="ch"><div><h2>Como se faz o €/h</h2><p class="d">Igual ao Catálogo (fn_cat_custo_hora_salario). S = salário mensal da retribuição em vigor.</p></div></div>
       <div class="fx"><span class="o">(</span><span class="t">S × ${P.meses}<small>salário anual</small></span><span class="o">×</span><span class="t">(1 + ${num(S.tsu, 2)} %)<small>TSU</small></span><span class="o">+</span><span class="t">máx(${eur(P.seguros_ano)}; 5 % × S × ${P.meses})<small>seguros</small></span><span class="o">) ÷</span><span class="t">${num(S.horas)} h<small>produtivas / ano</small></span></div>
       <dl class="kv" style="margin-top:12px"><dt>Parâmetros</dt><dd>cat_parametros · atualizado ${dt(P.atualizado_em, 1)}</dd><dt>Sem retribuição</dt><dd>salário do cargo, se o cargo for técnico</dd><dt>Ofício</dt><dd>média RH → cargos → referência</dd></dl>
@@ -1686,7 +1734,7 @@ function drCom(id) {
 
 let lastFocus = null, BACK = null;
 function openDrawer(type, id) {
-  const r = type === "neg" ? drNeg(id) : type === "obra" ? drObra(id) : type === "pessoa" ? drPessoa(id) : type === "equip" ? drEquip(id) : type === "set" ? drSet(id) : type === "com" ? drCom(id) : null;
+  const r = type === "neg" ? drNeg(id) : type === "obra" ? drObra(id) : type === "pessoa" ? drPessoa(id) : type === "equip" ? drEquip(id) : type === "set" ? drSet(id) : type === "com" ? drCom(id) : type === "ocup" ? drOcup(id) : null;
   if (!r) return;
   $("#dE").textContent = r.e; $("#dT").innerHTML = r.t; $("#dS").innerHTML = (BACK ? `<a class="lnk back" href="${esc(BACK)}">← Voltar</a> ` : "") + r.s + __linkApp(type, id); $("#dB").innerHTML = r.h; $("#dB").scrollTop = 0; gxCentrar($("#dB"));
   const d = $("#drawer"); if (!d.classList.contains("on")) lastFocus = document.activeElement;
