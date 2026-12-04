@@ -8,9 +8,10 @@ import { createPortal } from "react-dom";
 import { format } from "date-fns";
 import { pt } from "date-fns/locale";
 import {
-  AlertTriangle, ArrowRight, BellRing, Camera, Check, ChevronDown, Clock, HardHat, ImagePlus, ListChecks, MapPin, MessageSquare, Minus, Package, PackageX, Phone, Plus, Ruler, ShieldCheck, Sparkles, Wrench, X,
+  AlertTriangle, ArrowRight, BellRing, Camera, Check, ChevronDown, Clock, Eye, HardHat, ImagePlus, ListChecks, MapPin, MessageSquare, Minus, Package, PackageX, Phone, Plus, Ruler, Search, ShieldCheck, Sparkles, Users, Wrench, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
 import { LINHAS, TECS, camposMedida, medida, nfmt, type Negocio, type Plano } from "./motor";
 import { avisosPorVer } from "./tarefasValidador";
@@ -137,19 +138,33 @@ function SemTecnicos() {
 
 /** 12/11 (Rúben: «o super admin precisa de, no menu inicial, conseguir ver a screen de todos os técnicos sem fazer login na conta deles»).
  *  Na página /tecnicos: todos os técnicos do RH, os que têm trabalho hoje primeiro; escolher um mostra o ecrã dele, como ele o vê. */
-function EscolherTecnico({ ctx, eu }: { ctx: Ctx; eu: string }) {
+/** Os técnicos para escolher no ecrã de cada técnico: os que têm trabalho hoje primeiro, com as tarefas, as obras, o que vem a seguir. */
+function linhasDosTecnicos(ctx: Ctx) {
   const { S } = ctx;
-  const [q, setQ] = useState("");
-  const linhas = TECS.map((x) => {
+  return TECS.map((x) => {
     const hoje = trabalhoDoTecnico(S.deals, x.id);
     return { x, n: hoje.length, obras: new Set(hoje.map((h) => h.d.id)).size, seguir: aSeguirDoTecnico(S.deals, x.id).length, validar: porValidarDe(ctx, x.id).length };
   }).sort((a, b) => Number(b.n > 0) - Number(a.n > 0) || a.x.n.localeCompare(b.x.n, "pt"));
+}
+type LinhaTec = ReturnType<typeof linhasDosTecnicos>[number];
+const resumoDoTec = ({ n, obras, seguir }: LinhaTec): string =>
+  n ? `${n} ${n === 1 ? "tarefa" : "tarefas"} hoje · ${obras} ${obras === 1 ? "obra" : "obras"}` : seguir ? `Sem tarefas hoje · ${seguir} a seguir` : "Sem tarefas";
+const filtrarTecs = (L: LinhaTec[], q: string): LinhaTec[] => {
   const termo = q.trim().toLowerCase();
-  const vistos = termo ? linhas.filter((l) => l.x.n.toLowerCase().includes(termo) || rotuloOficios(l.x).toLowerCase().includes(termo)) : linhas;
+  return termo ? L.filter((l) => l.x.n.toLowerCase().includes(termo) || rotuloOficios(l.x).toLowerCase().includes(termo)) : L;
+};
+
+function EscolherTecnico({ ctx, eu }: { ctx: Ctx; eu: string }) {
+  const [q, setQ] = useState("");
+  const linhas = linhasDosTecnicos(ctx);
+  const vistos = filtrarTecs(linhas, q);
   const escolhido = TECS.find((x) => x.id === eu);
   const aTrabalhar = linhas.filter((l) => l.n > 0).length;
   return (
-    <section aria-labelledby="ver-tecnicos" className="mx-auto max-w-5xl px-4 pt-4 sm:px-0 sm:pt-0">
+    <>
+    {/* 4/12 (Rúben, para usar na obra pelo telemóvel): no telemóvel, uma barra fixa com o técnico e «Trocar»; a lista abre por cima */}
+    {escolhido && <BarraDoTecnicoMovel ctx={ctx} eu={eu} linhas={linhas} />}
+    <section aria-labelledby="ver-tecnicos" className="mx-auto hidden max-w-5xl px-4 pt-4 sm:block sm:px-0 sm:pt-0">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 id="ver-tecnicos" className="text-2xl font-semibold tracking-tight">O ecrã de cada técnico</h2>
@@ -162,11 +177,12 @@ function EscolherTecnico({ ctx, eu }: { ctx: Ctx; eu: string }) {
             className="min-h-11 w-full rounded-xl border border-input bg-card px-3 text-[15px] sm:w-72" />
         )}
       </div>
-      <ul className="mt-4 flex snap-x gap-2 overflow-x-auto pb-2 [scrollbar-width:thin] sm:grid sm:grid-cols-3 sm:overflow-visible lg:grid-cols-4">
-        {vistos.map(({ x, n, obras, seguir, validar }) => {
+      <ul className="mt-4 grid grid-cols-3 gap-2 lg:grid-cols-4">
+        {vistos.map((l) => {
+          const { x, validar } = l;
           const ativo = x.id === eu;
           return (
-            <li key={x.id} className="w-56 shrink-0 snap-start sm:w-auto">
+            <li key={x.id}>
               <button type="button" aria-pressed={ativo} onClick={() => ctx.verTecnicos?.escolher(x.id)}
                 className={cn("flex min-h-16 w-full items-center gap-3 rounded-xl border p-3 text-left transition-colors",
                   ativo ? "border-primary bg-primary/[0.06] shadow-[var(--shadow-sm)]" : "border-border bg-card hover:border-foreground/30")}>
@@ -174,9 +190,7 @@ function EscolherTecnico({ ctx, eu }: { ctx: Ctx; eu: string }) {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-medium text-foreground">{x.n}</span>
                   <span className="block truncate text-sm text-muted-foreground">{rotuloOficios(x)}</span>
-                  <span className={cn("block text-sm", n ? "font-medium text-primary" : "text-muted-foreground")}>
-                    {n ? `${n} ${n === 1 ? "tarefa" : "tarefas"} hoje · ${obras} ${obras === 1 ? "obra" : "obras"}` : seguir ? `Sem tarefas hoje · ${seguir} a seguir` : "Sem tarefas"}
-                  </span>
+                  <span className={cn("block text-sm", l.n ? "font-medium text-primary" : "text-muted-foreground")}>{resumoDoTec(l)}</span>
                   {validar > 0 && <span className="mt-0.5 inline-block rounded-full bg-amber-100 px-2 text-xs font-semibold text-amber-900">{validar} por validar</span>}
                 </span>
               </button>
@@ -192,8 +206,87 @@ function EscolherTecnico({ ctx, eu }: { ctx: Ctx; eu: string }) {
             : <>Está a ver o ecrã de <b>{escolhido.n}</b>, tal como ele o vê. O que registar aqui conta como trabalho dele.</>}
         </p>
       )}
-      {escolhido && <PorValidar ctx={ctx} eu={eu} nome={escolhido.n} />}
     </section>
+    {escolhido && <div className="mx-auto max-w-5xl px-4 sm:px-0"><PorValidar ctx={ctx} eu={eu} nome={escolhido.n} /></div>}
+    </>
+  );
+}
+
+/** No telemóvel (só abaixo de sm): o técnico que se vê, fixo no topo ao descer, e «Trocar», que abre a lista inteira por cima. */
+function BarraDoTecnicoMovel({ ctx, eu, linhas }: { ctx: Ctx; eu: string; linhas: LinhaTec[] }) {
+  const [aberta, setAberta] = useState(false);
+  const [q, setQ] = useState("");
+  const atual = linhas.find((l) => l.x.id === eu)!;
+  const soLer = !!ctx.verTecnicos?.soLer;
+  const vistos = filtrarTecs(linhas, q);
+  const grupos: [string, LinhaTec[]][] = [
+    ["Com trabalho hoje", vistos.filter((l) => l.n > 0)],
+    ["Com trabalho a seguir", vistos.filter((l) => !l.n && l.seguir > 0)],
+    ["Sem tarefas", vistos.filter((l) => !l.n && !l.seguir)],
+  ];
+  const escolher = (id: string) => {
+    setAberta(false); setQ("");
+    if (id !== eu) { ctx.verTecnicos?.escolher(id); window.scrollTo({ top: 0 }); }
+  };
+  return (
+    <div className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 sm:hidden">
+      <div className="flex items-center gap-3 px-4 py-2">
+        <AvatarTec id={eu} tam="h-10 w-10 text-sm" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-semibold leading-tight">{atual.x.n}</p>
+          <p className={cn("truncate text-sm leading-tight", atual.n ? "text-primary" : "text-muted-foreground")}>{resumoDoTec(atual)}</p>
+        </div>
+        <button type="button" onClick={() => setAberta(true)} aria-haspopup="dialog" aria-label={`Trocar de técnico (agora: ${atual.x.n})`}
+          className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-input bg-card px-4 text-[15px] font-medium active:bg-muted">
+          <Users className="h-4 w-4" aria-hidden="true" />Trocar
+        </button>
+      </div>
+      <p className="flex items-center gap-1.5 bg-amber-50 px-4 py-1 text-[13px] text-amber-900">
+        <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span className="truncate">{soLer ? "Só para ler: o registo é do técnico" : `O que registar conta como trabalho de ${atual.x.n.split(" ")[0]}`}</span>
+      </p>
+      <Sheet open={aberta} onOpenChange={(o) => { setAberta(o); if (!o) setQ(""); }}>
+        <SheetContent side="bottom" className="flex h-[92dvh] flex-col gap-0 rounded-t-3xl p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
+          <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-muted-foreground/30" aria-hidden="true" />
+          <div className="px-4 pb-3 pt-3">
+            <SheetTitle className="text-xl font-semibold tracking-tight">Ver o ecrã de…</SheetTitle>
+            <SheetDescription className="text-sm text-muted-foreground">{TECS.length} técnicos · {linhas.filter((l) => l.n > 0).length} com trabalho hoje</SheetDescription>
+            <div className="relative mt-3">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar técnico ou ofício" aria-label="Procurar técnico ou ofício"
+                className="min-h-12 w-full rounded-xl border border-input bg-card pl-9 pr-3 text-base" />
+            </div>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            {grupos.filter(([, L]) => L.length).map(([titulo, L]) => (
+              <section key={titulo} aria-label={titulo} className="mb-2">
+                <h3 className="px-2 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{titulo}</h3>
+                <ul>
+                  {L.map((l) => {
+                    const ativo = l.x.id === eu;
+                    return (
+                      <li key={l.x.id}>
+                        <button type="button" aria-pressed={ativo} onClick={() => escolher(l.x.id)}
+                          className={cn("flex min-h-16 w-full items-center gap-3 rounded-2xl px-2 py-2 text-left active:bg-muted", ativo && "bg-primary/[0.07]")}>
+                          <AvatarTec id={l.x.id} tam="h-11 w-11 text-sm" />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-base font-medium">{l.x.n}</span>
+                            <span className="block truncate text-sm text-muted-foreground">{[rotuloOficios(l.x), l.n ? resumoDoTec(l) : null].filter(Boolean).join(" · ") || resumoDoTec(l)}</span>
+                          </span>
+                          {l.validar > 0 && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">{l.validar} por validar</span>}
+                          {ativo ? <Check className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" /> : l.n > 0 && <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">{l.n}</span>}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            ))}
+            {!vistos.length && <p className="px-2 py-6 text-center text-[15px] text-muted-foreground">Nenhum técnico com «{q}».</p>}
+          </div>
+        </SheetContent>
+      </Sheet>
+    </div>
   );
 }
 
@@ -241,7 +334,7 @@ export function HojeTecnico(ctx: Ctx) {
       {/* 03/12: só a ler (o supervisor de obra no ecrã dos técnicos): o telemóvel não reage a toques (inert); valida-se em «Por validar» */}
       <div ref={(el) => { if (el) { if (ctx.verTecnicos?.soLer) el.setAttribute("inert", ""); else el.removeAttribute("inert"); } }}
         aria-label={ctx.verTecnicos?.soLer ? `O ecrã de ${tec.n}, só para ler` : undefined}
-        className="mx-auto mt-4 w-full sm:mt-6 sm:max-w-[440px] sm:overflow-hidden sm:rounded-[2.75rem] sm:border-[10px] sm:border-neutral-900 sm:bg-background sm:shadow-2xl">
+        className={cn("mx-auto w-full sm:mt-6 sm:max-w-[440px] sm:overflow-hidden sm:rounded-[2.75rem] sm:border-[10px] sm:border-neutral-900 sm:bg-background sm:shadow-2xl", ctx.verTecnicos ? "mt-0" : "mt-4")}>
         <div className="hidden justify-center pt-2 sm:flex" aria-hidden="true"><span className="h-6 w-28 rounded-full bg-neutral-900" /></div>
         <div className="px-4 pb-10 pt-4 sm:px-4">
       <p className="text-[15px] text-muted-foreground first-letter:uppercase">{format(agora, "EEEE, d 'de' MMMM", { locale: pt })}</p>

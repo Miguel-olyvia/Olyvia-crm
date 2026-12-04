@@ -1165,7 +1165,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
       </div>}
       {/* 12/11 (/tecnicos): sem a barra de cima, o estado da gravação fica num canto (o que se regista no ecrã do técnico grava) */}
       {verTecnicos && (
-        <span role="status" aria-live="polite" className="block px-4 pt-3 text-right text-sm sm:px-8">
+        <span role="status" aria-live="polite" className="pointer-events-none fixed bottom-3 left-3 z-40 rounded-full bg-card/95 px-3 py-1 text-sm shadow-[var(--shadow-sm)] empty:p-0 empty:shadow-none sm:pointer-events-auto sm:static sm:block sm:bg-transparent sm:px-8 sm:pt-3 sm:text-right sm:shadow-none">
           {gravacao.k === "a-gravar" && <span className="text-muted-foreground">A gravar…</span>}
           {gravacao.k === "gravado" && <span className="text-muted-foreground">Gravado</span>}
           {gravacao.k === "erro" && <span className="text-destructive">Não gravou: {gravacao.t}</span>}

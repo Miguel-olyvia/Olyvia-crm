@@ -54,4 +54,23 @@ describe("o ecrã de cada técnico (/tecnicos, super admin)", () => {
     render(<HojeTecnico S={S} A={A} run={(fn) => fn()} go={(fn) => () => fn()} q="" />);
     expect(screen.queryByRole("region", { name: "O ecrã de cada técnico" })).toBeNull();
   });
+  it("no telemóvel: a barra com o técnico e «Trocar», que abre a lista por grupos; escolher outro pede-o e fecha", () => {
+    const { escolher } = montar(TECS[0].id);
+    const nome = TECS[0].n;
+    const trocar = screen.getByRole("button", { name: `Trocar de técnico (agora: ${nome})` });
+    fireEvent.click(trocar);
+    const folha = within(screen.getByRole("dialog"));
+    expect(folha.getByRole("region", { name: "Com trabalho hoje" })).toBeTruthy();
+    const botoes = folha.getAllByRole("button").filter((b) => b.hasAttribute("aria-pressed"));
+    expect(botoes).toHaveLength(TECS.length);
+    expect(botoes.find((b) => b.getAttribute("aria-pressed") === "true")!.textContent).toContain(nome);
+    fireEvent.change(folha.getByRole("searchbox", { name: "Procurar técnico ou ofício" }), { target: { value: "zzz" } });
+    expect(folha.getByText(/Nenhum técnico com/)).toBeTruthy();
+    fireEvent.change(folha.getByRole("searchbox", { name: "Procurar técnico ou ofício" }), { target: { value: "" } });
+    const outro = folha.getAllByRole("button").find((b) => b.getAttribute("aria-pressed") === "false")!;
+    window.scrollTo = vi.fn() as never;
+    fireEvent.click(outro);
+    expect(escolher).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
 });
