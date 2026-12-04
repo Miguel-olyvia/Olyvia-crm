@@ -269,3 +269,41 @@ describe("Custo do comercial vem do RH (04/12)", () => {
     expect(t).not.toContain("por ligar");
   });
 });
+
+describe("Obras concluídas: custo real guardado pela app (04/12)", () => {
+  const abrirNeg = async (real: number | null) => {
+    const b = base() as unknown as { sC: Record<string, unknown>[] };
+    b.sC[0].estado = "concluida";
+    b.sC[0].concluida_em = "2026-11-30T10:00:00Z";
+    b.sC[0].emylia = { plano_estado: "concluída", ...(real != null ? { real: { custoReal: real, tasks: [] } } : {}) };
+    const raiz = document.createElement("div"); raiz.className = "cg-root"; raiz.innerHTML = MARKUP; document.body.appendChild(raiz);
+    location.hash = "#/negocios/neg/2";
+    const r = arrancarMaquete(montarD(b as unknown as BaseCG, {}, null), raiz, { semAnimacao: true }) as unknown;
+    parar = typeof r === "function" ? (r as () => void) : null;
+    await new Promise((ok) => setTimeout(ok, 50));
+    const txt = () => (raiz.querySelector("#dB")?.textContent || "").replace(/\s+/g, " ");
+    return { raiz, txt };
+  };
+  it("usa o custo da app e não muda com a simulação", async () => {
+    const { raiz, txt } = await abrirNeg(700);
+    const t0 = txt();
+    expect(t0).toContain("Obra concluída: custo real guardado pela app em");
+    expect(t0).toContain("custo real da app");
+    const linha = (s: string) => (s.match(/Custo real da app [^.]*\./) || [""])[0];
+    expect(linha(t0)).toMatch(/700/);
+    const est = raiz.querySelector<HTMLInputElement>("#s-est")!;
+    est.value = "50"; est.dispatchEvent(new Event("input"));
+    await new Promise((ok) => setTimeout(ok, 400));
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await new Promise((ok) => setTimeout(ok, 50));
+    expect(linha(txt())).toBe(linha(t0));
+  });
+  it("concluída sem custo guardado: recalcula e avisa", async () => {
+    const { txt } = await abrirNeg(null);
+    expect(txt()).toContain("sem custo real guardado");
+    expect(txt()).not.toContain("Obra concluída: custo real guardado pela app");
+  });
+  it("o painel diz «orçamentado», não «orçado»", () => {
+    expect(fonteMaquete).not.toMatch(/orçad[oa]/);
+  });
+});
