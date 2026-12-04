@@ -91,3 +91,23 @@ describe("avisarCliente", () => {
     expect(rpc).toHaveBeenLastCalledWith("neg_avisos_cliente_resultado", expect.objectContaining({ p_enviado: false, p_erro: "SMTP" }));
   });
 });
+
+describe("avisarCliente ao abrir outra vez (04/12)", () => {
+  const avisoFatura = () => negocio({ fin: { fatura: null, pago: false, recibo: null, tranches: [{ id: "b1", numero: "FT 2026/10", data: "", valor: 10, tranche: "" }] } });
+  it("o que este browser já registou, sem erros, não volta à base durante uma hora (nem depois de recarregar a página)", async () => {
+    const rpc = vi.fn(async (f: string) => (f === "neg_avisos_cliente_registar" ? { data: { novas: [] }, error: null } : { data: null, error: null }));
+    const sb = { rpc, functions: { invoke: vi.fn() } } as never;
+    await avisarCliente(sb, "org", "neg-9", avisoFatura(), "https://site.pt");
+    expect(rpc).toHaveBeenCalledTimes(1);
+    vi.resetModules();
+    const { avisarCliente: deNovo } = await import("./avisosCliente");
+    rpc.mockClear();
+    await deNovo(sb, "org", "neg-9", avisoFatura(), "https://site.pt");
+    expect(rpc).not.toHaveBeenCalled();
+    window.localStorage.clear();
+    vi.resetModules();
+    const { avisarCliente: semMemoria } = await import("./avisosCliente");
+    await semMemoria(sb, "org", "neg-9", avisoFatura(), "https://site.pt");
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+});
