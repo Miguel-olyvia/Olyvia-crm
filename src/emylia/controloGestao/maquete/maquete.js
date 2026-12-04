@@ -812,10 +812,14 @@ function vObras() {
     <div class="kpi"><div class="l">Desvio de mão de obra</div><div class="v">${sgn(sum(ok.map(o => o.desvio)), eur)}</div><div class="h">só tarefas acabadas (feitas ou validadas): custo real (h reais × €/h de quem registou) − mão de obra da proposta${sum(ok.map(o => o.nMeio)) ? ` · ${sum(ok.map(o => o.nMeio))} a meio não contam` : ""}</div></div>
   </div>
   <section class="card" style="margin-bottom:16px"><div class="ch"><div><h2>Plano das obras</h2><p class="d">O mesmo Gantt do Estúdio da obra na app (Operações › obra › Plano): fases e tarefas pelos dias úteis a partir do início do plano, sem fins de semana nem feriados nacionais; estados, atrasos e ligações calculados como na app. A linha roxa é hoje (${dt(D.meta.gerado_em)}). Cada fase mostra o vendido, o custo fixado na proposta e o real.</p></div></div>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:2px 0 12px"><label class="sr" for="obQ">Procurar obra ou cliente</label>
+      <input id="obQ" type="search" placeholder="Procurar obra ou cliente" autocomplete="off" value="${esc(OBRAS_Q)}" aria-describedby="obQn"
+        style="min-height:38px;width:min(360px,100%);padding:0 12px;border:1px solid hsl(var(--border));border-radius:10px;background:hsl(var(--card));color:inherit;font:inherit">
+      <span class="ts" id="obQn" aria-live="polite">${obrasContagem()}</span></div>
     <div data-gxs="main">${ganttBloco("main", obrasDoGantt())}</div>
     <p class="src" style="margin-top:6px">ops_obra.estado_emylia.plano (inicio, estado, tasks[]: fase, dia, dur, tec, exec, deps/semDeps, ordem, bloqueio) · imprevistos · linhas da proposta aceite com quote_line_custos (custo fixado na proposta) · €/h das pessoas (sem salários)${xo.length ? ` · ${xo.length} obra${xo.length === 1 ? "" : "s"} de teste fora` : ""}</p>
   </section>
-  <div class="tw"><table>${head}<tbody>${obras.map(row).join("")}</tbody></table></div>
+  <div class="tw"><table>${head}<tbody id="obT">${obras.map(o => obraBate(o) ? row(o) : row(o).replace("<tr ", "<tr hidden ")).join("")}</tbody></table></div>
   <p class="src">Tabela: ops_obra · ops_obra_fase · ops_obra_tarefa (minutos_previstos, datas: a projeção que a app grava para o RH) · ops_obra_tarefa_rh · horas reais em ops_obra.estado_emylia.plano.tasks[].exec · equipamentos: os serviços do plano ligados a máquinas no Catálogo (abre a obra para ver tarefas e datas)</p>
   <div style="margin-top:12px">${none("Custo real de equipamento, consumíveis e estrutura por obra: sem registo real", "o estimado no fim usa o fixado na proposta")}</div></div>`;
 }
@@ -1044,7 +1048,13 @@ const ICV = { validada: '<path d="M20 6 9 17l-5-5"/>', feita: '<circle cx="12" c
 const icv = v => ICV[v] ? `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICV[v]}</svg>` : "";
 const iniciais = s => String(s || "").split(/\s+/).filter(Boolean).map(w => w[0]).slice(0, 2).join("").toUpperCase();
 const ALT = { o: 48, f: 42, t: 40 };
-const obrasDoGantt = () => OBRAS_OK.filter(o => pv(o)).sort((a, b) => pv(a).d0 - pv(b).d0 || a.codigo.localeCompare(b.codigo));
+// 03/12 (Rafael: «pesquisar por obra ou pelo nome do cliente»): a procura do separador Obras filtra o Gantt e a tabela (o código da obra,
+// o número do negócio e o nome do cliente; sem acentos nem maiúsculas). Os números do topo contam sempre todas as obras.
+let OBRAS_Q = "";
+const semAcento = x => String(x).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const obraBate = o => { const q = semAcento(OBRAS_Q.trim()); if (!q) return true; const n = o.neg; return semAcento(`${o.codigo} ${n ? n.numero : ""} ${n && n.cliente ? n.cliente : ""}`).includes(q); };
+const obrasContagem = () => { const t = OBRAS_OK.length, n = OBRAS_OK.filter(obraBate).length; return OBRAS_Q.trim() ? `${n} de ${t} ${t === 1 ? "obra" : "obras"}` : ""; };
+const obrasDoGantt = () => OBRAS_OK.filter(o => pv(o) && obraBate(o)).sort((a, b) => pv(a).d0 - pv(b).d0 || a.codigo.localeCompare(b.codigo));
 
 function gxAbertos(scope, obras) {
   const st = GX[scope];
@@ -1057,6 +1067,7 @@ function gxAbertos(scope, obras) {
 }
 
 function ganttHtml(scope, obras) {
+  if (scope === "main" && !obras.length && OBRAS_Q.trim()) return none(`Nenhuma obra com «${esc(OBRAS_Q.trim())}»`, "procure pelo código da obra, o número do negócio ou o nome do cliente");
   const st = GX[scope], COL = COLS[st.zoom], E = eixoGantt(obras);
   if (!E) return none("Sem plano com datas");
   const open = gxAbertos(scope, obras), N = E.dias.length, W = N * COL, dr = scope === "dr";
@@ -2222,6 +2233,14 @@ function tmAbrir() {
   if (curTab !== "pulso") { location.hash = "#/pulso"; setTimeout(ir, 80); } else ir();
 }
 __on(document, "input", e => { if (e.target.id === "tmR") tmSet(+e.target.value); });
+// 03/12: a procura do separador Obras (o Gantt redesenha-se; as linhas da tabela escondem-se, sem perder o foco da caixa)
+__on(document, "input", e => {
+  if (e.target.id !== "obQ") return;
+  OBRAS_Q = e.target.value;
+  gxRender("main");
+  document.querySelectorAll('#obT tr[data-go^="obra:"]').forEach(tr => { const o = D.obras.find(x => "obra:" + x.codigo === tr.dataset.go); tr.hidden = !!o && !obraBate(o); });
+  const n = document.getElementById("obQn"); if (n) n.textContent = obrasContagem();
+});
 __on(document, "keydown", e => {
   const b = e.target.closest && e.target.closest(".tm-day"); if (!b) return;
   const n = tmDados().passos.length, k = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
