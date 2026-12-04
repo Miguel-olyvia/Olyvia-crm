@@ -239,3 +239,33 @@ describe("Controlo de Gestão · textos que seguem os dados (04/12)", () => {
     expect(fonteMaquete).not.toContain("O único auto de receção assinado é de teste");
   });
 });
+
+describe("Custo do comercial vem do RH (04/12)", () => {
+  const abrirCom = async (vis: boolean) => {
+    const b = base() as unknown as { q3: Record<string, unknown> };
+    b.q3.comerciais_org = [
+      { pessoa: "c1", nome: "Ana Comercial", cargo: "Comercial", anew_user: "u1", custo_visivel: vis, tem_ret: vis ? true : null, custo_mes: vis ? 1503.17 : null },
+      { pessoa: "c2", nome: "Rui Vendas", cargo: "Comercial", anew_user: "u2", custo_visivel: vis, tem_ret: vis ? false : null, custo_mes: null },
+    ];
+    const raiz = document.createElement("div"); raiz.className = "cg-root"; raiz.innerHTML = MARKUP; document.body.appendChild(raiz);
+    location.hash = "#/comerciais";
+    const r = arrancarMaquete(montarD(b as unknown as BaseCG, {}, null), raiz, { semAnimacao: true }) as unknown;
+    parar = typeof r === "function" ? (r as () => void) : null;
+    await new Promise((ok) => setTimeout(ok, 50));
+    return (raiz.textContent || "").replace(/\s+/g, " ");
+  };
+  it("mostra o custo de quem tem retribuição e assinala quem não tem", async () => {
+    const t = await abrirCom(true);
+    expect(t).toContain("1 de 2 com retribuição no RH");
+    expect(t).toMatch(/1\s?503 €/);
+    expect(t).toContain("sem retribuição no RH");
+    expect(t).toContain("em falta: Rui Vendas");
+    expect(t).not.toContain("por ligar");
+  });
+  it("sem a permissão de ver retribuições não mostra valores", async () => {
+    const t = await abrirCom(false);
+    expect(t).toContain("sem acesso");
+    expect(t).not.toMatch(/1\s?503/);
+    expect(t).not.toContain("por ligar");
+  });
+});

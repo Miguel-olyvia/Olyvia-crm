@@ -384,6 +384,16 @@ const doCom = (n, c) => n.comercial_id && c.uid ? c.uid === n.comercial_id : c.n
 const comDe = n => COMS.find(c => doCom(n, c)) || null;
 CART.forEach(n => { if (n.comercial && !comDe(n)) COMS.push({ id: "x-" + n.comercial, nome: n.comercial, cargo: null, tem: true, n: null, numeros: [], carteira: null, extra: true }); });
 const COM_ID = new Map(COMS.map(c => [String(c.id), c]));
+/* 04/12 · custo do comercial = retribuição em vigor no RH com a conta do pessoal de escritório (cg_ler_base, 20270135200000):
+   (salário mensal × meses × (1 + TSU) + max(seguros, 5 % do salário anual)) ÷ 12. Só com a permissão de ver retribuições. */
+const COM_CV = COMS.some(c => c.custo_vis);
+const COM_RH = () => COMS.filter(c => !c.extra);
+const comCusto = c => c && !c.extra && c.custo_mes > 0 ? c.custo_mes : null;
+const COM_SEM = () => COM_RH().filter(c => !comCusto(c));
+const COM_TOT = () => sum(COM_RH().map(c => comCusto(c) || 0));
+const comCustoCell = c => !COM_CV ? '<span class="b neu" data-tip="Precisa da permissão de ver retribuições do RH">sem acesso</span>'
+  : c.extra ? '<span class="b neu" data-tip="Sem o perfil Comercial na ficha do RH">sem ficha RH</span>'
+  : comCusto(c) ? `<b>${eur(c.custo_mes)}</b><span class="ts"> /mês</span>` : '<span class="b warn" data-tip="Sem retribuição em vigor no RH">sem retribuição no RH</span>';
 const isAssinado = n => n.ct.some(c => !c.adenda && (ctAss(c) || c.ec_em));
 
 /* ================================================================ modelo (re-calcula com o simulador) */
@@ -474,7 +484,7 @@ function alertas() {
 const alHtml = a => `<a class="al ${a.s}" href="${a.go}" style="text-decoration:none;color:inherit">${ico(a.s === "bad" ? "warn" : a.s === "warn" ? "warn" : a.s === "ok" ? "ok" : "info")}<div style="min-width:0"><b>${a.t}</b><span>${a.d}</span></div><span class="go">Ver</span></a>`;
 
 /* ================================================================ camada executiva (CEO)
-   Só agrega o que já está calculado acima (M.negs = carteira aceite válida). Nada é inventado: o custo dos comerciais fica «por ligar». */
+   Só agrega o que já está calculado acima (M.negs = carteira aceite válida). Nada é inventado: o custo dos comerciais vem das retribuições do RH (04/12), sem estimativas. */
 const ST = { ok: "Bom", warn: "Atenção", bad: "Crítico", info: "Info" };
 const ETC = { obra: "Em obra", assinar: "Aceite sem EC" };
 // 04/12 · contratado = contrato principal assinado + adendas assinadas (com IVA); as adendas também se mostram à parte
@@ -583,7 +593,7 @@ function decisoes() {
     v: sgn(sum(obs.map(o => o.desvio)), eur), vn: Math.abs(sum(obs.map(o => o.desvio))), u: "desvio na mão de obra · sem IVA", go: obs.length === 1 ? `#/geral/obra/${obs[0].codigo}` : "#/obras" });
   const sub = M.negs.filter(x => x.mEac >= x.min && x.mEac < alvo);
   if (sub.length) R.push({ s: "info", t: `${sub.length} negócio${sub.length === 1 ? "" : "s"} acima do mínimo mas abaixo do alvo (${pct(alvo, 0)})`, d: `Faltam ${eur(sum(sub.map(x => alvo * x.pf - (x.pf - x.custoEac))))} de margem para chegarem ao alvo.`, v: eur(sum(sub.map(x => x.pf))), vn: sum(sub.map(x => x.pf)), u: "sem IVA", go: "#/geral/set/alvo" });
-  R.push({ s: "info", t: "Custo dos comerciais fora das contas", d: "Ordenado e comissões: por ligar — o RH ainda não tem salários processados e não há regra de comissões. As margens não descontam este custo.", v: `${COMS.filter(c => c.tem).length} comerciais`, u: "com negócios", go: "#/comerciais" });
+  if (COM_CV && COM_SEM().length) R.push({ s: "info", t: `${pl(COM_SEM().length, "comercial", "comerciais")} sem retribuição no RH`, d: `O custo do comercial vem da retribuição em vigor no RH; falta: ${COM_SEM().map(c => esc(c.nome)).join(", ")}. Comissões sem regra definida.`, v: `${COM_SEM().length} de ${COM_RH().length}`, u: "comerciais", go: "#/comerciais" });
   const semArm = D.equip.filter(e => e.ativo && !e.warehouse_id).length;
   if (semArm) R.push({ s: "info", lo: true, t: "Equipamentos sem armazém", d: "Operacional: atribuir o armazém na ficha do equipamento no Catálogo.", v: `${semArm} / ${D.equip.length}`, u: "equipamentos", go: "#/equipamentos" });
   return R;
@@ -600,7 +610,14 @@ function rankHtml(limit) {
     <div class="ts">margem na proposta ${mg(s.mOrc, min)} · <b>${eur(s.marO)}</b>${Math.abs(s.marE - s.marO) >= 1 ? ` · esperada ${pct(s.mEac)} (${eur(s.marE)})` : ""}${s.abaixo.length ? ` · <span class="b bad">${s.abaixo.length} abaixo do mínimo</span>` : ""}</div></button>`).join("");
 }
 const rankSeg = () => `<div class="seg" role="group" aria-label="Ordenar ranking"><button type="button" data-rank="cart" aria-pressed="${RANK === "cart"}">Carteira</button><button type="button" data-rank="mar" aria-pressed="${RANK === "mar"}">Margem €</button></div>`;
-const CUSTO_COM = () => none("Custo do comercial (ordenado + comissões): por ligar", "o RH ainda não tem salários processados e não há regra de comissões.");
+const CUSTO_COM = c => {
+  if (!COM_CV) return none("Custo do comercial: sem acesso", "precisa da permissão de ver retribuições do RH.");
+  const L = c ? [c] : COM_RH(), com = L.filter(comCusto), sem = L.filter(x => !comCusto(x)), tot = sum(com.map(comCusto));
+  if (!com.length) return none(c ? "Sem retribuição no RH" : "Nenhum comercial com retribuição no RH",
+    c ? (c.extra ? "não tem ficha do RH com o perfil Comercial" : "o custo aparece quando a retribuição for registada no RH") : `${pl(sem.length, "comercial", "comerciais")} sem retribuição em vigor: o custo aparece quando forem registadas. Comissões sem regra definida.`);
+  return `<dl class="kv"><dt>Custo por mês</dt><dd><b>${eur(tot)}</b></dd><dt>Por ano (× 12)</dt><dd>${eur(tot * 12)}</dd>${c ? "" : `<dt>Com retribuição no RH</dt><dd>${com.length} de ${L.length}${sem.length ? ` · em falta: ${sem.map(x => esc(x.nome)).join(", ")}` : ""}</dd>`}<dt>Comissões</dt><dd>sem regra definida</dd></dl>
+    <p class="ts" style="margin-top:6px">Salário do RH × meses × (1 + TSU) + seguros, ÷ 12: a conta do pessoal de escritório. Já está dentro da taxa de estrutura, por isso as margens não o descontam outra vez.</p>`;
+};
 
 /* ---- linhas de negócio */
 function linhasHtml() {
@@ -715,7 +732,7 @@ const SUBS = {
   pulso: `O estado da empresa num relance: os cinco números, as decisões de hoje e o que aconteceu. Dados de ${dt(D.meta.gerado_em, 1)}${D.meta.hora ? " " + D.meta.hora : ""}.`,
   geral: `Os números de topo, as decisões e o detalhe por comercial e linha de negócio. Dados de ${dt(D.meta.gerado_em, 1)}${D.meta.hora ? " " + D.meta.hora : ""}.`,
   negocios: "Cada negócio com orçamento aceite: preço fechado, custo fixado na proposta no envio da proposta e margem esperada no fim das obras.",
-  comerciais: "Carteira, margem e etapa por comercial. O custo do comercial (ordenado e comissões) ainda não está ligado.",
+  comerciais: "Carteira, margem e etapa por comercial. O custo do comercial vem da retribuição em vigor no RH (salário, TSU e seguros); as comissões ainda não têm regra.",
   obras: "Plano das obras (fases e tarefas), horas previstas contra registadas e quem está atribuído.",
   pessoas: "€/h por pessoa e por ofício, como no Catálogo. Os salários não aparecem aqui.",
   equipamentos: "Quanto custa cada máquina por hora de uso, quanto disso já foi vendido e onde está guardada.",
@@ -825,7 +842,7 @@ function vComerciais() {
     <button class="kpi" type="button" data-go="set:carteira"><div class="l">Carteira</div><div class="v">${eur(a.pf)}</div><div class="h">${a.n} negócios · ticket médio <b>${eur(a.n ? a.pf / a.n : null)}</b></div></button>
     <button class="kpi" type="button" data-go="set:margem"><div class="l">Margem na proposta (média ponderada)</div><div class="v">${pct(a.mOrc)}</div><div class="h"><b>${eur(a.marO)}</b> · esperada ${pct(a.mEac)} (${eur(a.marE)})</div></button>
     <button class="kpi" type="button" data-go="set:assinar"><div class="l">Aceite sem EC</div><div class="v">${eur(as.pf)}${IVA0}</div><div class="h">${as.n} negócios · em obra <b>${eur(ob.pf)}</b> (${ob.n}) · sem IVA</div></button>
-    <div class="kpi"><div class="l">Custo do comercial</div><div class="v">por ligar</div><div class="h">ordenado + comissões sem dados no RH</div></div>
+    <div class="kpi"><div class="l">Custo do comercial</div><div class="v">${!COM_CV ? "sem acesso" : COM_TOT() > 0 ? eur(COM_TOT()) : "—"}</div><div class="h">${!COM_CV ? "precisa de ver retribuições do RH" : `por mês · ${COM_RH().length - COM_SEM().length} de ${COM_RH().length} com retribuição no RH`}</div></div>
   </div>
   <div class="ch" style="margin-bottom:8px"><div><h2>Por comercial</h2><p class="d">Clica num comercial para ver os negócios dele. Margem % = Σ(preço − custo) ÷ Σ preço (média ponderada pelo preço).</p></div><div class="r">${rankSeg()}</div></div>
   <div class="tw"><table><thead><tr><th>Comercial</th><th class="r">Negócios</th><th class="r" style="min-width:170px">Carteira</th><th class="r">Margem na proposta</th><th class="r">Margem € vendida</th><th class="r">Esperada no fim</th><th class="r">Em obra</th><th class="r">Aceite sem EC</th><th class="r">Ticket médio</th><th>Custo do comercial</th></tr></thead><tbody>
@@ -833,21 +850,21 @@ function vComerciais() {
     <td class="r"><b>${eur(s.pf)}</b><div class="trk thin" style="margin-top:4px"><span class="c-cus" style="width:${(s.cE / mx * 100).toFixed(2)}%"></span><span class="c-mar" style="width:${(Math.max(0, s.marE) / mx * 100).toFixed(2)}%"></span></div><div class="ts">${pct(s.pf / a.pf)} da carteira</div></td>
     <td class="r">${mg(s.mOrc, min)}</td><td class="r"><b>${eur(s.marO)}</b></td><td class="r">${mg(s.mEac, min)}<div class="ts">${eur(s.marE)}</div></td>
     <td class="r">${s.obra.n ? `${eur(s.obra.pf)}<div class="ts">${s.obra.n} neg.</div>` : '<span class="ts">—</span>'}</td><td class="r">${s.assinar.n ? `${eur(s.assinar.pf)}<div class="ts">${s.assinar.n} neg.</div>` : '<span class="ts">—</span>'}</td>
-    <td class="r">${eur(s.ticket)}</td><td><span class="b neu" data-tip="O RH ainda não tem salários processados e não há regra de comissões">por ligar</span></td></tr>`).join("")}
-  ${sem.map(s => `<tr class="go xcl" data-go="com:${esc(s.c.id)}" tabindex="0"><td>${esc(s.c.nome)}${s.c.cargo ? ` <span class="ts">· ${esc(s.c.cargo)}</span>` : ""}</td><td class="r">0</td><td colspan="7" class="ts">sem negócios válidos atribuídos${s.testes.length ? ` · ${s.testes.length} de teste` : ""}</td><td><span class="b neu">por ligar</span></td></tr>`).join("")}
-  </tbody><tfoot><tr><td>Total</td><td class="r">${a.n}</td><td class="r">${eur(a.pf)}</td><td class="r">${pct(a.mOrc)}</td><td class="r">${eur(a.marO)}</td><td class="r">${pct(a.mEac)}<div class="ts">${eur(a.marE)}</div></td><td class="r">${eur(ob.pf)}</td><td class="r">${eur(as.pf)}</td><td class="r">${eur(a.n ? a.pf / a.n : null)}</td><td></td></tr></tfoot></table></div>
-  <p class="src">negocios.assigned_to → comercial · comerciais.json (sem salários) · quotes aceites (preco_final, custo fixado na proposta) · estimado no fim como no separador Negócios</p>
+    <td class="r">${eur(s.ticket)}</td><td>${comCustoCell(s.c)}</td></tr>`).join("")}
+  ${sem.map(s => `<tr class="go xcl" data-go="com:${esc(s.c.id)}" tabindex="0"><td>${esc(s.c.nome)}${s.c.cargo ? ` <span class="ts">· ${esc(s.c.cargo)}</span>` : ""}</td><td class="r">0</td><td colspan="7" class="ts">sem negócios válidos atribuídos${s.testes.length ? ` · ${s.testes.length} de teste` : ""}</td><td>${comCustoCell(s.c)}</td></tr>`).join("")}
+  </tbody><tfoot><tr><td>Total</td><td class="r">${a.n}</td><td class="r">${eur(a.pf)}</td><td class="r">${pct(a.mOrc)}</td><td class="r">${eur(a.marO)}</td><td class="r">${pct(a.mEac)}<div class="ts">${eur(a.marE)}</div></td><td class="r">${eur(ob.pf)}</td><td class="r">${eur(as.pf)}</td><td class="r">${eur(a.n ? a.pf / a.n : null)}</td><td>${COM_CV && COM_TOT() > 0 ? `<b>${eur(COM_TOT())}</b><span class="ts"> /mês</span>` : ""}</td></tr></tfoot></table></div>
+  <p class="src">negocios.assigned_to → comercial · pessoas_retribuicoes (custo do comercial, com TSU e seguros) · quotes aceites (preco_final, custo fixado na proposta) · estimado no fim como no separador Negócios</p>
   ${semCom.length ? `<div class="al warn" style="margin-top:12px">${ico("warn")}<div><b>${semCom.length} negócios sem comercial reconhecido</b><span>${semCom.map(x => `Nº ${x.n.numero}`).join(", ")} · ${eur(sum(semCom.map(x => x.pf)))}</span></div></div>` : ""}
   <div class="grid g2e" style="margin-top:16px">
     <section class="card"><div class="ch"><div><h2>Ranking</h2><p class="d">${RANK === "mar" ? "Por margem esperada no fim das obras em euros" : "Por carteira aceite"}</p></div></div>${rankHtml()}
       <div class="lg" style="margin-top:10px"><span><i class="c-cus"></i>Custo estimado</span><span><i class="c-mar"></i>Margem esperada no fim das obras</span></div></section>
-    <section class="card"><div class="ch"><div><h2>Custo do comercial</h2><p class="d">Para chegar à margem depois do custo comercial</p></div></div>
+    <section class="card"><div class="ch"><div><h2>Custo do comercial</h2><p class="d">Retribuição em vigor no RH, com TSU e seguros</p></div></div>
       ${CUSTO_COM()}
       <ul class="ts" style="margin:10px 0 0;padding-left:18px">
-        <li>Nenhum dos ${com.length} comerciais com negócios tem retribuição, cargo ou vínculo no RH, e o processamento salarial da ${esc(D.meta.org)} está vazio.</li>
+        ${COM_CV && COM_SEM().length ? `<li>${pl(COM_SEM().length, "comercial", "comerciais")} sem retribuição em vigor no RH: o custo fica em falta até ser registada.</li>` : ""}
         <li>Não existem tabelas nem regras de comissão (base, escalões ou momento de vencimento) — é preciso uma decisão da Direção.</li>
         <li>A estrutura (${eur(D.est.total)}/mês) já inclui o pessoal de escritório (quem não é técnico de obra, comerciais incluídos: salário, TSU e seguros): somar o custo do comercial à parte contaria duas vezes.</li>
-        <li>Enquanto não houver dados, as margens deste módulo são antes do custo comercial.</li></ul>
+        <li>As margens deste módulo não descontam o custo do comercial à parte (já está na taxa de estrutura de cada proposta).</li></ul>
     </section>
   </div></div>`;
 }
@@ -1814,7 +1831,7 @@ function drCom(id) {
       <div class="sec">Negócios (${s.n})</div>${setTable([...s.xs].sort((a, b) => b.pf - a.pf), DEF, true)}
       <p class="src">comerciais.json: ${c.n == null ? "sem registo" : `${c.n} negócios · ${eur(c.carteira, 2)}`} ${s.check === true ? "— bate com o calculado aqui" : s.check === false ? `— difere do calculado (${eur(s.pf, 2)})` : ""}</p>`;
   } else h += none("Sem negócios válidos atribuídos", c.cargo ? `cargo ${esc(c.cargo)}` : "tem o perfil Comercial mas nenhum negócio válido");
-  h += `<div class="sec">Custo do comercial</div>${CUSTO_COM()}<p class="ts" style="margin-top:6px">A margem acima não desconta ordenado nem comissões. Nenhum valor é estimado aqui.</p>`;
+  h += `<div class="sec">Custo do comercial</div>${CUSTO_COM(c)}`;
   if (s.testes.length) h += `<div class="sec">Negócios de teste atribuídos (fora dos totais)</div><div class="tw"><table><tbody>${s.testes.map(n => `<tr class="go xcl" data-go="neg:${n.numero}" tabindex="0"><td class="tn">${n.numero}</td><td><div class="ell" style="max-width:220px">${nm(n.titulo)}</div></td><td><span class="b neu">${esc(n.motivo)}</span></td><td class="r">${n.q ? eur(n.q.pf) : "—"}</td></tr>`).join("")}</tbody></table></div>`;
   return { e: `Comercial${c.cargo ? " · " + esc(c.cargo) : ""}`, t: esc(c.nome), s: `<span class="ts">${s.n} negócios · ${eur(s.pf)} · margem na proposta ${pct(s.mOrc)}</span>`, h };
 }
@@ -3762,7 +3779,7 @@ const LIG_VAL = (() => {
     "i.neg.fora": () => `${NEG_OK.filter(n => !(n.q && n.q.estado === "aceite") || negFora(n)).length} fora da carteira · ${NEG_X.length} excluídos`,
     // Comerciais
     "i.com.n": () => { const c = comA(); return `${c.com.length} / ${c.cs.length}`; }, "i.com.carteira": () => eur(comA().a.pf), "i.com.margem": () => pct(comA().a.mOrc),
-    "i.com.por_assinar": () => `${eur(comA().as.pf)} sem IVA`, "i.com.ranking": () => pl(comA().com.length, "comercial", "comerciais"), "i.com.custo": () => "por ligar",
+    "i.com.por_assinar": () => `${eur(comA().as.pf)} sem IVA`, "i.com.ranking": () => pl(comA().com.length, "comercial", "comerciais"), "i.com.custo": () => !COM_CV ? "sem acesso" : COM_SEM().length ? `${COM_SEM().length} de ${COM_RH().length} sem retribuição` : `${eur(COM_TOT())} /mês`,
     // Obras
     "i.obr.validas": () => num(okO().length), "i.obr.horas_plan": () => `${num(sum(okO().map(o => o.hPrev)))} h`, "i.obr.horas_reg": () => `${num(sum(okO().map(o => o.hReal)), 1)} h`,
     "i.obr.desvio": () => sgn(sum(okO().map(o => o.desvio)), eur), "i.obr.tabela": () => pl(D.obras.length, "obra", "obras"),
@@ -4589,16 +4606,16 @@ const AN_TOOLS = [
             ...(i.codigo ? { lista_tarefas: o.tar.slice(0, 40).map(t => ({ tarefa: String(t.nome).slice(0, 110), fase: t.fase, oficio: t.oficio || null, estado: t.exec || t.estado || null, fim_planeado: t.fim ? dt(t.fim, 1) : null, horas_previstas: num(t.hPrev, 1), horas_reais: t.hReal != null ? num(t.hReal, 1) : null, atrasada: !!lateT(t) })) } : {}) }; }) } });
     } },
   { name: "comerciais", passo: () => "A ler os comerciais…", feito: () => "Comerciais lidos",
-    description: "Os comerciais: carteira sem IVA, negócios, margem na proposta e esperada (em % e €), em obra, aceite sem EC, ticket médio, negócios abaixo do mínimo, ligação. Com «nome» traz os negócios dele. O custo dos comerciais (ordenado e comissões) ainda não está ligado.",
+    description: "Os comerciais: carteira sem IVA, negócios, margem na proposta e esperada (em % e €), em obra, aceite sem EC, ticket médio, negócios abaixo do mínimo, ligação. Com «nome» traz os negócios dele. Custo do comercial por mês a partir da retribuição em vigor no RH (salário, TSU e seguros); comissões sem regra.",
     inputSchema: { type: "object", properties: { nome: { type: "string" }, ordenar: { type: "string", enum: ["carteira", "margem"] } } },
     run(i) {
       let cs = comList(); const q = i.nome ? norm(String(i.nome)) : null;
       cs = q ? cs.filter(s => norm(s.c.nome).includes(q) || norm(s.c.nome).split(/\s+/).some(w => w.length >= 3 && q.includes(w))) : cs.filter(s => s.n > 0);
       cs.sort(i.ordenar === "margem" ? (a, b) => b.marE - a.marE : (a, b) => b.pf - a.pf);
       const lk = s => `#/comerciais/com/${encodeURIComponent(s.c.id)}`;
-      return anRes({ fonte: ["Comerciais · comStats() sobre a carteira aceite"], links: cs.map(s => anLk(s.c.nome, lk(s))), sem_registo: [cs.length ? null : "Nenhum comercial encontrado", "Custo do comercial (ordenado e comissões): por ligar"].filter(Boolean),
+      return anRes({ fonte: ["Comerciais · comStats() sobre a carteira aceite"], links: cs.map(s => anLk(s.c.nome, lk(s))), sem_registo: [cs.length ? null : "Nenhum comercial encontrado", !COM_CV ? "Custo do comercial: sem permissão para ver retribuições" : null, ...cs.filter(s => COM_CV && !comCusto(s.c)).map(s => `${s.c.nome}: sem retribuição no RH`), "Comissões: sem regra definida"].filter(Boolean),
         dados: { sem_negocios: COMS.filter(c => !c.tem).length, comerciais: cs.slice(0, 15).map(s => ({ nome: s.c.nome, cargo: s.c.cargo || null, negocios: s.n, carteira_sem_iva: eur(s.pf), margem_proposta: pct(s.mOrc), margem_proposta_eur: eur(s.marO), margem_esperada_fim_obras: pct(s.mEac), margem_esperada_eur: eur(s.marE),
-          em_obra_sem_iva: eur(s.obra.pf), aceite_sem_ec_sem_iva: eur(s.assinar.pf), ticket_medio: s.ticket != null ? eur(s.ticket) : null, abaixo_minimo: s.abaixo.map(x => x.n.numero), negocios_de_teste_fora: s.testes.length, link: lk(s),
+          em_obra_sem_iva: eur(s.obra.pf), aceite_sem_ec_sem_iva: eur(s.assinar.pf), ticket_medio: s.ticket != null ? eur(s.ticket) : null, custo_mes: COM_CV && comCusto(s.c) ? eur(comCusto(s.c)) : null, abaixo_minimo: s.abaixo.map(x => x.n.numero), negocios_de_teste_fora: s.testes.length, link: lk(s),
           ...(q ? { lista_negocios: [...s.xs].sort((a, b) => b.pf - a.pf).slice(0, 15).map(x => ({ numero: x.n.numero, cliente: anCli(x.n.cliente), linha: LINHAS[x.n.linha] || x.n.linha, etapa: ETAPA[x.n.etapa][0], preco_sem_iva: eur(x.pf), margem_esperada_fim_obras: pct(x.mEac), link: anNeg(x.n.numero) })) } : {}) })) } });
     } },
   { name: "linhas_negocio", passo: () => "A ler as linhas de negócio…", feito: () => "Linhas de negócio lidas",
