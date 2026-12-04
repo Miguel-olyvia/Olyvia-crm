@@ -285,16 +285,38 @@ D.obras.forEach(o => {
   o.nMeio = o.tar.filter(t => !t.acab && t.hReal != null).length;
   o.nVal = o.tar.filter(t => t.estado === "validada" || t.exec === "validada").length;
   o.desvio = sum(o.tar.map(t => t.desvio));
-  o.ini = o.tar.map(t => t.ini).filter(Boolean).sort()[0] || o.inicio_prev;
-  o.fim = o.tar.map(t => t.fim).filter(Boolean).sort().slice(-1)[0] || null;
-  o.atrasadas = o.tar.filter(t => t.fim && new Date(t.fim + "T23:59:00") < HOJE && !(t.estado === "validada" || t.exec === "validada" || t.exec === "feita")).length;
+  // 04/12 · início, fim e tarefas atrasadas vêm do plano da obra no Estúdio (como o Gantt: primeiro e último dia da barra, atraso +N);
+  // só sem plano se usa a projeção para o RH (ops_obra_tarefa). Lidos na hora (getter): o plano (pv) só fica pronto mais abaixo.
+  const iniProj = o.tar.map(t => t.ini).filter(Boolean).sort()[0] || o.inicio_prev;
+  const fimProj = o.tar.map(t => t.fim).filter(Boolean).sort().slice(-1)[0] || null;
+  const atrProj = o.tar.filter(t => t.fim && new Date(t.fim + "T23:59:00") < HOJE && !(t.estado === "validada" || t.exec === "validada" || t.exec === "feita")).length;
+  Object.defineProperty(o, "ini", { configurable: true, enumerable: true, get: () => { const P = pv(o); return P && P.d0 ? isoDia(P.d0) : iniProj; } });
+  Object.defineProperty(o, "fim", { configurable: true, enumerable: true, get: () => { const P = pv(o); return P ? (P.d1 ? isoDia(P.d1) : null) : fimProj; } });
+  Object.defineProperty(o, "atrasadas", { configurable: true, enumerable: true, get: () => { const P = pv(o); return P ? P.vis.filter(v => v.v === "atrasada").length : atrProj; } });
   o.semCh = o.tar.filter(t => t.pessoas.some(p => p.ch == null)).length;
 });
 
 /* ---- pessoas: tarefas atribuídas e horas registadas */
-D.pessoas.forEach(p => { p.tar = []; p.reg = []; });
+// 04/12 · as tarefas atribuídas vêm do plano da obra no Estúdio (técnico da tarefa: tec = pessoa, senão tecNome; horas h do plano;
+// datas = os dias da barra no Gantt, com o atraso). Lidas na hora (getter): o plano (pv) só fica pronto mais abaixo.
+let TAR_PLANO = null;
+function tarefasDoPlano() {
+  if (TAR_PLANO) return TAR_PLANO;
+  const m = new Map(), porId = new Map(D.pessoas.map(p => [p.id, p]));
+  D.obras.forEach(o => {
+    const P = pv(o); if (!P) return;
+    const datas = diasDaObra(deIso(P.p.inicio), P.fimV + 1);
+    P.p.tasks.forEach((t, i) => {
+      const pe = (t.tec && porId.get(t.tec)) || (t.tecN && PESS_N.get(t.tecN)); if (!pe) return;
+      const x = P.vis[i], ds = datas.slice(x.dia, x.dia + x.dur + Math.max(0, x.atraso));
+      if (!m.has(pe.id)) m.set(pe.id, []);
+      m.get(pe.id).push({ o, t, x, h: t.h || 0, ini: ds.length ? isoDia(ds[0]) : null, fim: ds.length ? isoDia(ds[ds.length - 1]) : null, acab: x.v === "feita" || x.v === "validada" });
+    });
+  });
+  return (TAR_PLANO = m);
+}
+D.pessoas.forEach(p => { p.reg = []; Object.defineProperty(p, "tar", { configurable: true, enumerable: true, get: () => tarefasDoPlano().get(p.id) || [] }); });
 D.obras.forEach(o => o.tar.forEach(t => {
-  t.pessoas.forEach(x => { const p = PESS_N.get(x.nome); if (p) p.tar.push({ o, t, h: t.hPrev / Math.max(1, t.pessoas.length) }); });
   t.envios.filter(e => e.horas).forEach(e => { const p = PESS_N.get(e.quem); if (p) p.reg.push({ o, t, h: e.horas, ch: e.ch }); });
   if (t.hReal != null && !t.envios.some(e => e.horas) && t.tecnico) { const p = PESS_N.get(t.tecnico); if (p) p.reg.push({ o, t, h: t.hReal, ch: t.chReal }); }
 }));
@@ -405,7 +427,7 @@ function alertas() {
   if (assSemEc.length) A.push({ s: "info", t: `${pl(assSemEc.length, "contrato assinado", "contratos assinados")} ainda sem EC`, d: `Nº ${assSemEc.map(n => n.numero).join(", ")}: o contrato está assinado mas a EC não foi emitida. Contam em «Aceite sem EC» até a EC sair — confirmar no módulo Contratos/EC.`, go: "#/geral/set/assinar" });
   const plIni = OBRAS_PLAN_INI();
   if (plIni.length) A.push({ s: "info", t: `${pl(plIni.length, "obra planeada", "obras planeadas")} já com data de início`, d: `${plIni.map(o => `${o.codigo} (${dt(o.iniciada)})`).join(", ")}: estado «planeada» com data de início preenchida — incoerência no módulo Obras, a confirmar lá. O painel não as conta como em curso e não corrige a obra.`, go: "#/obras" });
-  OBRAS_OK.filter(o => o.atrasadas).forEach(o => A.push({ s: "warn", t: `${o.codigo}: ${o.atrasadas} tarefa(s) com fim planeado já passado`, d: "Sem horas registadas e o fim planeado é anterior a hoje.", go: `#/obras/obra/${o.codigo}` }));
+  OBRAS_OK.filter(o => o.atrasadas).forEach(o => A.push({ s: "warn", t: `${o.codigo}: ${o.atrasadas} tarefa(s) atrasada(s) no plano`, d: "No plano da obra (Estúdio), o fim da tarefa já passou e não foi dada como feita: a barra com +N no Gantt.", go: `#/obras/obra/${o.codigo}` }));
   const semCh = OBRAS_OK.reduce((a, o) => a + o.semCh, 0);
   if (semCh) A.push({ s: "warn", t: `${semCh} tarefas atribuídas a pessoas sem €/h`, d: "Sem retribuição nem cargo técnico no RH, o custo real dessas horas fica por calcular.", go: "#/pessoas" });
   const posPend = TODAS_POS.filter(p => p.neg.ok && p.estado !== "received" && !poPorAprovar(p));
@@ -517,7 +539,7 @@ function decisoes() {
   if (contr - rec > 0.5) R.push({ s: "warn", t: "Dinheiro por receber", d: `Contratado ${eur(contr)} com IVA, recebido válido ${eur(rec)}. ${FATS_X.length ? `${FATS_X.length} faturas da ${esc(D.meta.org)} com numeração de teste (${eur(sum(FATS_X.map(f => f.total)))}) ficaram fora — confirmar a série real com o Financeiro.` : ""}`, v: eur(contr - rec), vn: contr - rec, u: "com IVA", go: "#/geral/set/receber" });
   const obs = OBRAS_OK.filter(o => (o.nReal && Math.abs(o.desvio) > 0.5) || o.atrasadas);
   if (obs.length) R.push({ s: obs.some(o => o.desvio > 0.5) ? "warn" : "info", t: `${obs.length} obra${obs.length === 1 ? "" : "s"} com desvio ou atraso`,
-    d: obs.map(o => `${o.codigo}: ${o.nAcab && Math.abs(o.desvio) > 0.5 ? `${sgn(o.desvio, eur)} em mão de obra (${num(o.hRealAcab, 1)} h reais vs ${num(o.hPrevAcab, 1)} h previstas, em ${pl(o.nAcab, "tarefa acabada", "tarefas acabadas")})` : ""}${o.nAcab && Math.abs(o.desvio) > 0.5 && o.atrasadas ? " · " : ""}${o.atrasadas ? `${o.atrasadas} tarefa(s) com fim já passado` : ""}`).join(" · "),
+    d: obs.map(o => `${o.codigo}: ${o.nAcab && Math.abs(o.desvio) > 0.5 ? `${sgn(o.desvio, eur)} em mão de obra (${num(o.hRealAcab, 1)} h reais vs ${num(o.hPrevAcab, 1)} h previstas, em ${pl(o.nAcab, "tarefa acabada", "tarefas acabadas")})` : ""}${o.nAcab && Math.abs(o.desvio) > 0.5 && o.atrasadas ? " · " : ""}${o.atrasadas ? `${o.atrasadas} tarefa(s) atrasada(s) no plano` : ""}`).join(" · "),
     v: sgn(sum(obs.map(o => o.desvio)), eur), vn: Math.abs(sum(obs.map(o => o.desvio))), u: "desvio na mão de obra · sem IVA", go: obs.length === 1 ? `#/geral/obra/${obs[0].codigo}` : "#/obras" });
   const sub = M.negs.filter(x => x.mEac >= x.min && x.mEac < alvo);
   if (sub.length) R.push({ s: "info", t: `${sub.length} negócio${sub.length === 1 ? "" : "s"} acima do mínimo mas abaixo do alvo (${pct(alvo, 0)})`, d: `Faltam ${eur(sum(sub.map(x => alvo * x.pf - (x.pf - x.custoEac))))} de margem para chegarem ao alvo.`, v: eur(sum(sub.map(x => x.pf))), vn: sum(sub.map(x => x.pf)), u: "sem IVA", go: "#/geral/set/alvo" });
@@ -1217,12 +1239,21 @@ function ocupacaoPlano() {
   return [...m.values()];
 }
 const CAP_SEMANA = 480 * 5 / 60;
+/* 04/12 · capacidade de cada pessoa numa semana = horas semanais do contrato no RH (D.hp.tecnicos: horas_semana; sem horas no contrato,
+   40 h por omissão, como a Estrutura) ÷ 5 × dias úteis da semana (sem fins de semana nem feriados nacionais). */
+const HP_ID = new Map(((HP && HP.tecnicos) || []).map(t => [t.id, t]));
+function capSemana(pid, w) {
+  const t = HP_ID.get(pid), hs = t && t.horas_semana != null ? +t.horas_semana : CAP_SEMANA;
+  let n = 0, fer = 0; for (let d = new Date(w.a); d < w.b; d.setDate(d.getDate() + 1)) { if (d.getDay() % 6 === 0) continue; if (feriado(d)) fer++; else n++; }
+  return { cap: hs / 5 * n, hs, contrato: !!(t && t.horas_origem === "contrato"), fer };
+}
+const capTxt = c => `${num(c.hs)} h/semana ${c.contrato ? "do contrato" : "(sem horas no contrato: 40 h)"}${c.fer ? ` · ${pl(c.fer, "feriado", "feriados")}` : ""}`;
 /* 04/12 · gaveta de uma célula da ocupação: as obras e as tarefas do plano que dão as horas dessa pessoa nessa semana (id = pessoa~semana) */
 const COR_OCUP = { atrasada: "warn", corrigir: "bad", "em curso": "vio", hoje: "vio", parada: "neu", pausada: "neu", "por começar": "info" };
 function drOcup(id) {
   const [pid, k] = String(id).split("~"), w = weeks(8)[+k];
   const r = ocupacaoPlano().find(x => x.p.id === pid); if (!w || !r) return null;
-  const its = r.ds.filter(([d]) => d >= w.a && d < w.b), tot = sum(its.map(([, h]) => h));
+  const its = r.ds.filter(([d]) => d >= w.a && d < w.b), tot = sum(its.map(([, h]) => h)), C = capSemana(pid, w);
   const obs = new Map();
   its.forEach(([d, h, o, t, x]) => {
     if (!obs.has(o)) obs.set(o, { o, h: 0, ts: new Map() });
@@ -1233,7 +1264,7 @@ function drOcup(id) {
   const fim = new Date(w.b); fim.setDate(fim.getDate() - 1);
   const dia = d => `${DSEM[d.getDay()]} ${dt(isoDia(d))}`;
   const est = x => `<span class="b ${COR_OCUP[x.v] || "neu"}">${esc(ROTULO_VIVO[x.v] || x.v)}${x.atraso > 0 ? ` +${x.atraso}` : ""}</span>`;
-  let h = `<div class="mini"><div><div class="l">Horas na semana</div><div class="v">${num(tot, 1)} h</div><div class="ts">de ${num(CAP_SEMANA)} h (${pct(tot / CAP_SEMANA, 0)})</div></div><div><div class="l">Obras</div><div class="v">${obs.size}</div></div><div><div class="l">Tarefas</div><div class="v">${sum([...obs.values()].map(g => g.ts.size))}</div></div></div>`;
+  let h = `<div class="mini"><div><div class="l">Horas na semana</div><div class="v">${num(tot, 1)} h</div><div class="ts">de ${num(C.cap)} h (${C.cap ? pct(tot / C.cap, 0) : "—"}) · ${capTxt(C)}</div></div><div><div class="l">Obras</div><div class="v">${obs.size}</div></div><div><div class="l">Tarefas</div><div class="v">${sum([...obs.values()].map(g => g.ts.size))}</div></div></div>`;
   h += [...obs.values()].sort((a, b) => b.h - a.h).map(g => {
     const o = g.o, cli = o.neg ? `Nº ${o.neg.numero} · ${nm(o.neg.cliente)}` : "";
     return `<div class="sec">Obra</div><button class="al info" type="button" data-go="obra:${o.codigo}">${ico("hammer")}<div><b>${o.codigo}${cli ? " · " + cli : ""}</b><span>${num(g.h, 1)} h nesta semana · ${pl(g.ts.size, "tarefa", "tarefas")}</span></div><span class="go">Abrir</span></button>
@@ -1247,12 +1278,13 @@ function drOcup(id) {
 }
 
 function vPessoas() {
-  const W = weeks(8), cap = CAP_SEMANA;
+  const W = weeks(8);
   const ppl = ocupacaoPlano().sort((a, b) => b.h - a.h || a.p.nome.localeCompare(b.p.nome));
+  const semHs = ppl.filter(r => !capSemana(r.p.id, W[0]).contrato).length;
   const load = r => W.map(w => sum(r.ds.filter(([d]) => d >= w.a && d < w.b).map(([, h]) => h)));
-  const cell = (h, pr, k) => { if (h < 0.05) return `<div class="c" style="background:hsl(var(--muted));color:hsl(var(--muted-foreground))">—</div>`; const r = h / cap;
+  const cell = (h, pr, k) => { if (h < 0.05) return `<div class="c" style="background:hsl(var(--muted));color:hsl(var(--muted-foreground))">—</div>`; const C = capSemana(pr.p.id, W[k]), cap = C.cap, r = cap ? h / cap : 9;
     const bg = r > 1.1 ? "hsl(var(--destructive)/.75)" : `hsl(var(--primary)/${(0.12 + Math.min(r, 1) * 0.7).toFixed(2)})`; const fg = r > .55 ? "hsl(var(--primary-foreground))" : "hsl(var(--foreground))";
-    const tip = `${num(h, 1)} h de ${num(cap)} h (${pct(h / cap, 0)}) · carrega para ver as obras e tarefas`;
+    const tip = `${num(h, 1)} h de ${num(cap)} h (${cap ? pct(h / cap, 0) : "—"}) · ${capTxt(C)} · carrega para ver as obras e tarefas`;
     return `<button class="c" type="button" data-go="ocup:${pr.p.id}~${k}" style="background:${bg};color:${fg};border:0;font:inherit;font-weight:600;cursor:pointer;width:100%" data-tip="${tip}" aria-label="${esc(pr.p.nome)}: ${tip}">${num(h, 0)}</button>`; };
   const heat = `<div class="hm" style="grid-template-columns:170px repeat(${W.length},minmax(48px,1fr))"><div></div>${W.map(w => `<div class="hd">${dt(w.a.toISOString().slice(0, 10))}</div>`).join("")}
     ${ppl.map(r => `<button class="nm" type="button" data-go="pessoa:${r.p.id}" style="text-align:left">${esc(r.p.nome)}</button>${load(r).map((h, k) => cell(h, r, k)).join("")}`).join("")}</div>`;
@@ -1265,7 +1297,7 @@ function vPessoas() {
     <div class="kpi"><div class="l">Pessoas</div><div class="v">${D.pessoas.length}</div><div class="h">${TEC.length} técnicas · ${D.pessoas.filter(p => p.ch != null).length} com €/h</div></div>
     <div class="kpi"><div class="l">€/h médio dos técnicos</div><div class="v">${eh(sum(TEC.map(p => M.pCh.get(p.id))) / TEC.length)}</div><div class="h">${changed ? `hoje ${eh(sum(TEC.map(p => p.ch)) / TEC.length)} · simulado` : "retribuição em vigor"}</div></div>
     <div class="kpi"><div class="l">Ofícios</div><div class="v">${D.oficios.length}</div><div class="h">${D.oficios.filter(o => o.fonte === "rh").length} pelo RH · ${D.oficios.filter(o => o.fonte === "referencia").length} por referência</div></div>
-    <div class="kpi"><div class="l">Capacidade semanal</div><div class="v">${num(cap)} h</div><div class="h">por pessoa · 480 min/dia das obras × 5</div></div>
+    <div class="kpi"><div class="l">Capacidade semanal</div><div class="v">${ppl.length ? num(sum(ppl.map(r => capSemana(r.p.id, W[0]).hs)) / ppl.length, 1) + " h" : "—"}</div><div class="h">média por pessoa · horas do contrato no RH${semHs ? ` · ${semHs} sem horas no contrato (40 h)` : ""} · feriados descontados</div></div>
   </div>
   <div class="grid g2">
     <section class="card"><div class="ch"><div><h2>Ocupação nas próximas 8 semanas</h2><p class="d">Horas que cada técnico trabalha nas obras, tiradas do plano da obra no Estúdio (obras válidas): as horas da tarefa repartidas pelos dias da barra no Gantt, sem fins de semana nem feriados; a atrasada estende-se pelos dias de atraso; feitas e validadas não contam. Vermelho acima de 110 %.</p></div></div>
@@ -1581,7 +1613,7 @@ function drPessoa(id) {
   let h = `<div class="mini"><div><div class="l">€/h</div><div class="v">${p.ch != null ? eh(M.pCh.get(p.id)) : "—"}</div></div><div><div class="l">Tarefas atribuídas</div><div class="v">${p.tar.length}</div></div><div><div class="l">Horas atribuídas</div><div class="v">${num(sum(p.tar.map(x => x.h)), 1)} h</div></div><div><div class="l">Horas registadas</div><div class="v">${num(sum(p.reg.map(x => x.h)), 1)} h</div></div></div>`;
   h += `<p class="src">${p.ch != null ? `${p.origem === "retribuicao" ? "Retribuição em vigor" : "Salário do cargo técnico"} → fórmula do Catálogo${!isBase() ? ` (simulado; hoje ${eh(p.ch)})` : ""}. O salário não é mostrado.` : "Sem retribuição em vigor nem cargo técnico: o custo das horas desta pessoa fica por calcular."}</p>`;
   h += `<div class="sec">Ofícios</div>` + (ofs.length ? `<div class="tw"><table><tbody>${ofs.map(o => `<tr><td>${esc(o.nome)}</td><td class="r">${eh(M.oCh.get(o.id))}</td></tr>`).join("")}</tbody></table></div>` : none("Sem ofícios no RH"));
-  h += `<div class="sec">Tarefas atribuídas</div>` + (p.tar.length ? `<div class="tw"><table><tbody>${p.tar.map(x => `<tr class="${x.o.ok ? "" : "xcl"}"><td><a class="lnk" href="#/obras/obra/${x.o.codigo}">${x.o.codigo}</a>${x.o.ok ? "" : ' <span class="b neu">teste</span>'}</td><td><div class="ell" style="max-width:220px">${esc(x.t.nome)}</div><div class="ts">${dt(x.t.ini)}–${dt(x.t.fim)}</div></td><td class="r">${num(x.h, 1)} h</td></tr>`).join("")}</tbody></table></div>` : none("Sem tarefas"));
+  h += `<div class="sec">Tarefas atribuídas</div>` + (p.tar.length ? `<div class="tw"><table><tbody>${[...p.tar].sort((a, b) => (a.ini || "9").localeCompare(b.ini || "9")).map(x => `<tr class="${x.o.ok ? "" : "xcl"}"><td><a class="lnk" href="#/obras/obra/${x.o.codigo}">${x.o.codigo}</a>${x.o.ok ? "" : ' <span class="b neu">teste</span>'}</td><td><div class="ell" style="max-width:220px">${esc(x.t.nome)}</div><div class="ts">${dt(x.ini)}–${dt(x.fim)} · ${esc(ROTULO_VIVO[x.x.v] || x.x.v)}${x.x.atraso > 0 ? ` +${x.x.atraso}` : ""}</div></td><td class="r">${num(x.h, 1)} h</td></tr>`).join("")}</tbody></table></div>` : none("Sem tarefas"));
   h += `<div class="sec">Horas registadas</div>` + (p.reg.length ? `<div class="tw"><table><tbody>${p.reg.map(x => `<tr class="${x.o.ok ? "" : "xcl"}"><td><a class="lnk" href="#/obras/obra/${x.o.codigo}">${x.o.codigo}</a></td><td><div class="ell" style="max-width:220px">${esc(x.t.nome)}</div></td><td class="r">${num(x.h, 2)} h</td><td class="r">${eh(x.ch)}</td></tr>`).join("")}</tbody></table></div>` : none("Sem horas registadas"));
   return { e: `Pessoa${p.tecnica ? " · técnica" : ""}`, t: esc(p.nome), s: `<span class="ts">${esc(p.cargo || "sem cargo")} · ${esc(p.estado)}</span>`, h };
 }

@@ -57,4 +57,42 @@ describe("Pessoas · ocupação: carregar numa célula mostra as obras e tarefas
     expect(dB).toContain("10,0 h");
     expect(dB).not.toContain("Demolir azulejo");
   });
+
+  it("Equipa, ficha da pessoa, atrasos e datas da obra vêm do plano; a capacidade é a do contrato menos feriados", async () => {
+    const b = base() as unknown as { sA: Record<string, unknown>; gantt: { plano: Record<string, unknown> }[] };
+    b.sA.horas_produtivas = { fonte: "rh", tecnicos: [{ id: "p1", nome: "Lucas Andrade", horas_semana: 35, horas_origem: "contrato" }] };
+    const pl = b.gantt[0].plano as { estado: string; inicio: string; tasks: Record<string, unknown>[] };
+    pl.estado = "em curso"; pl.inicio = "2026-11-25"; (pl as Record<string, unknown>).origem = "orcamento";
+    pl.tasks.push({ nome: "Proteções", fase: 1, dia: 0, dur: 1, h: 4, tec: "p1" });
+    const raiz = document.createElement("div"); raiz.className = "cg-root"; raiz.innerHTML = MARKUP; document.body.appendChild(raiz);
+    location.hash = "#/pessoas";
+    const r = arrancarMaquete(montarD(b as unknown as BaseCG, {}, null), raiz, { semAnimacao: true }) as unknown;
+    parar = typeof r === "function" ? (r as () => void) : null;
+    // capacidade: 35 h do contrato; semana de 30/11 tem o feriado de 01/12 → 28 h
+    const cel = raiz.querySelector<HTMLButtonElement>('button.c[data-go="ocup:p1~0"]');
+    expect(cel!.dataset.tip).toContain("de 28 h");
+    expect(cel!.dataset.tip).toContain("35 h/semana do contrato · 1 feriado");
+    // Equipa: atribuído = todas as tarefas do plano com este técnico (24 + 10 + 8 + 4)
+    const linha = raiz.querySelector('tr[data-go="pessoa:p1"]')!.textContent || "";
+    expect(linha).toContain("46,0 h");
+    expect(linha).toContain("4 tarefas");
+    // ficha da pessoa: tarefas do plano, com o estado vivo e o atraso
+    location.hash = "#/pessoas/pessoa/p1";
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await new Promise((ok) => setTimeout(ok, 50));
+    const dB = raiz.querySelector("#dB")!.textContent || "";
+    expect(dB).toContain("Proteções");
+    expect(dB).toMatch(/Atrasada \+\d/);
+    expect(dB).toContain("Validada");
+    // obra: atrasos e início pelo plano
+    location.hash = "#/obras";
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await new Promise((ok) => setTimeout(ok, 50));
+    const ob = raiz.querySelector('tr[data-go="obra:OB-0001"]')!.textContent || "";
+    expect(ob).toContain("25/11");
+    // atrasadas pelo plano: Proteções e Demolir (a validada e a em curso não), no aviso do sino
+    raiz.querySelector<HTMLButtonElement>("#bellBtn")!.click();
+    await new Promise((ok) => setTimeout(ok, 50));
+    expect(raiz.textContent).toContain("OB-0001: 2 tarefa(s) atrasada(s) no plano");
+  });
 });
