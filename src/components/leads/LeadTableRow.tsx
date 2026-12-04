@@ -23,6 +23,7 @@ import { pt } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { formatInternationalPhone } from "@/lib/phone/splitInternationalPhone";
 import type { ColumnConfig } from "./LeadsTableColumns";
+import { CampanhaDestaque, type CampanhaSinal } from "./CampanhaSinais";
 
 // Deal/Proposal/Quote aggregate for one lead's entity_id, sourced from the
 // get_lead_page_pipeline() RPC (20261110430000_lead_page_pipeline_rpc.sql).
@@ -89,6 +90,8 @@ export interface LeadTableRowProps {
   // onColumnsChange callback fires.
   visibleColumns: ColumnConfig[];
   pipelineData?: LeadPipelineEntry;
+  // Sinais da campanha de emails desta pessoa (pedido de presente, clique, resposta)
+  campanhaSinais?: CampanhaSinal[];
   // Helper functions
   getStatusColor: (status: string) => React.CSSProperties;
   getStatusLabel: (status: string) => string;
@@ -121,6 +124,7 @@ export const LeadTableRow = memo(function LeadTableRow({
   displayColumns,
   visibleColumns,
   pipelineData,
+  campanhaSinais,
   getStatusColor,
   getStatusLabel,
   getEffectiveStatus,
@@ -257,6 +261,7 @@ export const LeadTableRow = memo(function LeadTableRow({
               <TableCell key={column.id}>
                 <div className="flex flex-col gap-0.5">
                   <span className="font-medium">{name || "-"}</span>
+                  <CampanhaDestaque sinais={campanhaSinais} />
                   {/* Esta pessoa JA existia e voltou a preencher o formulario
                       publico: nao nasceu ficha nenhuma, carimbou-se
                       `last_activity_at` na ficha que ja ca estava (Edge

@@ -3,6 +3,10 @@ project_id = "tzbfgwpckrfbqcolqxtm"
 [functions.insert-lead]
 verify_jwt = false
 
+[functions.campanha-eventos]
+# chamada pela plataforma de emails com X-API-Key (scoped_api_tokens), sem JWT
+verify_jwt = false
+
 [functions.api-proxy]
 verify_jwt = false
 

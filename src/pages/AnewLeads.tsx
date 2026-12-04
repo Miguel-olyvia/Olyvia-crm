@@ -135,6 +135,8 @@ import { LeadSummaryBar } from "@/components/leads/detail/LeadSummaryBar";
 import { LeadSmartSuggestion } from "@/components/leads/detail/LeadSmartSuggestion";
 import { LeadPipelineBar } from "@/components/leads/detail/LeadPipelineBar";
 import { LeadInfoTab } from "@/components/leads/detail/LeadInfoTab";
+import { CampanhaCartao } from "@/components/leads/CampanhaSinais";
+import { useCampanhaSinais } from "@/hooks/useCampanhaSinais";
 import { LeadTimelineTab } from "@/components/leads/detail/LeadTimelineTab";
 import { LeadJourneyTab } from "@/components/leads/detail/LeadJourneyTab";
 import { ClientNotesTab } from "@/components/clients/detail/ClientNotesTab";
@@ -4967,6 +4969,13 @@ export default function AnewLeads() {
     // resolver e nunca mais era refeita.
   }, [leads, sortColumn, sortDirection, sourceFilter, identityMap]);
 
+  // Sinais da campanha de emails (pedido de presente, clique, resposta): destaque na lista e cartão no detalhe.
+  const campanhaEntityIds = useMemo(
+    () => [...filteredLeads.map((l) => l.entity_id || ""), selectedLead?.entity_id || ""].filter(Boolean),
+    [filteredLeads, selectedLead?.entity_id],
+  );
+  const { data: campanhaPorEntidade } = useCampanhaSinais(campanhaEntityIds);
+
   const visibleStatusCounts = useMemo(() => {
     const counts: Record<string, number> = {};
 
@@ -6258,6 +6267,7 @@ export default function AnewLeads() {
                               displayColumns={displayColumns}
                               visibleColumns={visibleColumns}
                               pipelineData={lead.entity_id ? leadPipelineData[lead.entity_id] : undefined}
+                              campanhaSinais={lead.entity_id ? campanhaPorEntidade?.get(lead.entity_id) : undefined}
                               getStatusColor={getStatusColor}
                               getStatusLabel={getStatusLabel}
                               getEffectiveStatus={getEffectiveStatus}
@@ -6493,6 +6503,13 @@ export default function AnewLeads() {
                         navigate(`/deals?open=${result.created_id}`);
                       }
                     }}
+                  />
+
+                  {/* CAMPANHA DE EMAILS: pediu presente / mostrou interesse */}
+                  <CampanhaCartao
+                    sinais={campanhaPorEntidade?.get(selectedEntityId)}
+                    leadPhone={leadPhone || null}
+                    leadEmail={leadEmail || null}
                   />
 
                   {/* TABS */}
