@@ -147,6 +147,19 @@ describe("equipamentos nas obras (cg_ler_equipamentos_obras, 02/12)", () => {
   });
 });
 
+describe("Pessoas · ocupação nas próximas 8 semanas (04/12)", () => {
+  it("vem do plano da obra do Estúdio: técnico da tarefa, horas do plano, dias do Gantt com o atraso; feitas/validadas fora", () => {
+    expect(fonteMaquete).toContain("function ocupacaoPlano()");
+    expect(fonteMaquete).toContain("(t.tec && PESS_ID.get(t.tec)) || (t.tecN && PESS_N.get(t.tecN))");
+    expect(fonteMaquete).toContain("diasDaObra(deIso(P.p.inicio), P.fimV + 1)");
+    expect(fonteMaquete).toContain("datas.slice(x.dia, x.dia + x.dur + Math.max(0, x.atraso))");
+    expect(fonteMaquete).toContain('if (x.v === "feita" || x.v === "validada" || !(t.h > 0)) return;');
+    // a leitura antiga (ops_obra_tarefa · inicio/fim_planeado) saiu
+    expect(fonteMaquete).not.toContain("function workdays(");
+    expect(fonteMaquete).not.toContain("ops_obra_tarefa.minutos_previstos ÷ nº de pessoas");
+  });
+});
+
 describe("maquete gerada para a app", () => {
   it("não traz nomes de pessoas fixos nem o nome de uma organização", () => {
     expect(fonteMaquete).not.toMatch(/Rafael Gromicho|Rúben Macho|da Mudelar/);
