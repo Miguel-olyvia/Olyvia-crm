@@ -33,4 +33,41 @@ describe("useDadosCG · releitura quando a versão muda", () => {
     expect(bases).toBe(2);
     expect(result.current.estado).toBe("ok"); // continua a mostrar os dados anteriores
   });
+
+  it("lê o €/h dos ofícios à parte (cg_ler_oficios) e põe-no na base", async () => {
+    const chamadas: [string, Record<string, unknown>][] = [];
+    const OF = [{ id: "s1", nome: "Pedreiro", chave: "pedreiro", ativo: true, custo_hora: 14.5, fonte: "rh", n: 3, nomes: ["A", "B", "C"], cargos: [] }];
+    mocks.hrRpc.mockImplementation(async (fn: string, args: Record<string, unknown>) => {
+      chamadas.push([fn, args]);
+      if (fn === "cg_versao") return { data: "v1", error: null };
+      if (fn === "cg_ler_base") return { data: { ...BASE, sA: { ...BASE.sA, oficios: null } }, error: null };
+      if (fn === "cg_ler_oficios") return { data: OF, error: null };
+      return { data: null, error: null };
+    });
+    const qc = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { useDadosCG } = await import("./useDadosCG");
+    const { result } = renderHook(() => useDadosCG(), { wrapper });
+    await waitFor(() => expect(result.current.estado).toBe("ok"));
+    expect(chamadas.find(([f]) => f === "cg_ler_base")![1]).toEqual({ p_org: "o1", p_sem_oficios: true });
+    const D = result.current.dados!.D as { oficios: { nome: string; ch: number }[] };
+    expect(D.oficios).toEqual([expect.objectContaining({ nome: "Pedreiro", ch: 14.5 })]);
+  });
+
+  it("base sem as funções novas: lê tudo de uma vez, como antes", async () => {
+    const OF = [{ id: "s1", nome: "Pedreiro", chave: "pedreiro", ativo: true, custo_hora: 12, fonte: "rh", n: 3, nomes: [], cargos: [] }];
+    mocks.hrRpc.mockImplementation(async (fn: string, args: Record<string, unknown>) => {
+      if (fn === "cg_versao") return { data: "v1", error: null };
+      if (fn === "cg_ler_oficios") return { data: null, error: { code: "PGRST202", message: "not found" } };
+      if (fn === "cg_ler_base") return "p_sem_oficios" in args ? { data: null, error: { code: "PGRST202", message: "not found" } } : { data: { ...BASE, sA: { ...BASE.sA, oficios: OF } }, error: null };
+      return { data: null, error: null };
+    });
+    const qc = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { useDadosCG } = await import("./useDadosCG");
+    const { result } = renderHook(() => useDadosCG(), { wrapper });
+    await waitFor(() => expect(result.current.estado).toBe("ok"));
+    const D = result.current.dados!.D as { oficios: { nome: string; ch: number }[] };
+    expect(D.oficios).toEqual([expect.objectContaining({ nome: "Pedreiro", ch: 12 })]);
+  });
 });

@@ -21,10 +21,25 @@ export const CG_INTERVALO_MS = 20_000;
 
 const codigo = (e: unknown) => (e && typeof e === "object" && "code" in e ? String((e as { code?: unknown }).code) : "");
 
-async function ler(fn: string, org: string) {
-  const { data, error } = await hrRpc(fn, { p_org: org });
+async function ler(fn: string, org: string, extra: Record<string, unknown> = {}) {
+  const { data, error } = await hrRpc(fn, { p_org: org, ...extra });
   if (error) throw error;
   return data;
+}
+
+/** 07/12 (20270136000000): o €/h dos ofícios lê-se à parte (cg_ler_oficios), ao mesmo tempo que o resto da base: era metade do tempo
+ *  de cg_ler_base. O valor é o mesmo (a mesma função do Catálogo, ao vivo). Base sem as funções novas: lê tudo de uma vez, como antes. */
+async function lerBase(org: string): Promise<BaseCG> {
+  try {
+    const [base, oficios] = await Promise.all([ler("cg_ler_base", org, { p_sem_oficios: true }), ler("cg_ler_oficios", org)]);
+    const b = base as BaseCG;
+    b.sA.oficios = oficios;
+    return b;
+  } catch (e) {
+    const c = codigo(e);
+    if (c === "PGRST202" || c === "42883") return (await ler("cg_ler_base", org)) as BaseCG;
+    throw e;
+  }
 }
 
 /** A impressão do estado; null se a função ainda não existir nesta base (então não há releitura automática). */
@@ -56,7 +71,7 @@ export function useDadosCG() {
           ler("cg_ler_saude", org!).catch(() => null) as Promise<SaudeCG | null>,
           // registos e última alteração de cada tabela fonte (Ligações); sem ela (função por instalar) as fontes mostram «—»
           ler("cg_ler_fontes", org!).catch(() => null) as Promise<FontesCG | null>,
-          ler("cg_ler_base", org!),
+          lerBase(org!),
           ler("cg_ler_funil", org!),
           ler("cg_ler_operacao", org!),
           ler("cg_ler_compras", org!),
