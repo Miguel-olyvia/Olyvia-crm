@@ -130,3 +130,46 @@ Deno.test("email: markdown simples, sem ligações do painel, com o rodapé", ()
   assertMatch(e.texto, /Feita às 07:04 .* sem nomes de clientes/);
   assertStringIncludes(contextoDiaria(null), "primeira análise");
 });
+
+const segunda = () => new Date("2026-12-07T07:05:00Z");
+
+Deno.test("à segunda: resumo da semana (3 créditos), com as datas das duas semanas e as 5 decisões", async () => {
+  const { d, linhas, envios, cobrancas, g } = deps({ agora: segunda });
+  const j = await (await tratarDiaria(pedido({ org: ORG, user: USER }), d)).json();
+  assertEquals(j, { estado: "feita", email: "enviado", tipo: "semanal" });
+  assertEquals(cobrancas, [3]);
+  const tudo = JSON.stringify(g.chamadas[0].corpo);
+  assertStringIncludes(tudo, "RESUMO DA SEMANA");
+  assertStringIncludes(tudo, "de=2026-11-30, ate=2026-12-06, comparar_de=2026-11-23, comparar_ate=2026-11-29");
+  assertStringIncludes(tudo, "As 5 decisões da semana");
+  assertEquals((linhas.get("2026-12-07")!.numeros as { tipo: string }).tipo, "semanal");
+  assertEquals(envios[0].subject, "Resumo da semana · Empresa X · 07/12/2026");
+  assertStringIncludes(envios[0].html, "Resumo da semana · 07/12/2026");
+  assertStringIncludes(envios[0].text, "resumo da semana");
+});
+
+Deno.test("à segunda, com o resumo semanal desligado: a análise do dia de sempre", async () => {
+  const { d, envios, cobrancas } = deps({ agora: segunda, prefs: { email: true, semanal: false } });
+  const j = await (await tratarDiaria(pedido({ org: ORG, user: USER }), d)).json();
+  assertEquals(j, { estado: "feita", email: "enviado" });
+  assertEquals(cobrancas, [2]);
+  assertEquals(envios[0].subject, "Análise do dia · Empresa X · 07/12/2026");
+});
+
+Deno.test("os alertas no momento entram na análise com as opções da pessoa, e nunca há email de alertas", async () => {
+  const g = gemini([texto("ok")]);
+  const base0 = deps().d.ler;
+  const { d, envios } = deps({ g, ler: async (fn, o, u, args) => fn === "cg_an_memoria_ler" && args?.chave === "alertas" ? { cfg: { tipos: { atraso: false }, x: 40 } } : base0(fn, o, u, args) });
+  await tratarDiaria(pedido({ org: ORG, user: USER }), d);
+  const tudo = JSON.stringify(g.chamadas[0].corpo);
+  assertStringIncludes(tudo, "ALERTAS NO MOMENTO");
+  assertStringIncludes(tudo, "desvio de obra acima de 40 %");
+  assertEquals(envios.length, 1); // só a análise
+  assert(!/alerta/i.test(envios[0].subject));
+});
+
+Deno.test("os textos da função dizem «orçamentado», nunca «orçado»", () => {
+  for (const f of ["diaria.ts", "email.ts", "modelo.ts", "painel.ts", "index.ts"]) {
+    assert(!/orçad[oa]/.test(Deno.readTextFileSync(new URL("./" + f, import.meta.url))), f);
+  }
+});

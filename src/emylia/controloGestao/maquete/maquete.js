@@ -496,6 +496,104 @@ function alertas() {
   A.push({ s: "info", t: "Custo real de equipamento, consumíveis e estrutura por obra: sem registo", d: "A app só guarda horas reais. Até lá, o estimado no fim usa o custo fixado na proposta na proposta.", go: "#/estrutura" });
   return A;
 }
+/* ================================================================ alertas no momento (07/12 · ponto 4 «Trabalhar sozinho»)
+   Calculados pela página com os números que o painel já mostra, SEM a simulação (o custo esperado sem dSim). Só no módulo, nunca
+   por email. Quatro tipos, cada um ligável/desligável pela pessoa, e o limite do desvio de obra (X %, 15 % por omissão).
+   Cada caso tem uma chave estável: é «novo» até a pessoa o dar como visto; só volta a ser novo se deixar de ser verdade e voltar. */
+const ALM_TIPOS = [["margem", "Negócio assinado abaixo da margem mínima"], ["desvio", "Obra com custo esperado acima do orçamentado"], ["atraso", "Cliente com pagamento em atraso"], ["carga", "Técnico com mais horas do que a capacidade na próxima semana"]];
+const ALM_TIPO = Object.fromEntries(ALM_TIPOS);
+const almCfg = c => ({ tipos: { margem: true, desvio: true, atraso: true, carga: true, ...((c && c.tipos) || {}) }, x: Math.max(1, Math.min(200, Math.round(+((c && c.x) ?? 15)) || 15)) });
+const ALM = { cfg: almCfg(null), casos: {}, lido: false, semDb: false, w: null, mais: false, pronto: null };
+// chave do cliente sem o nome (fica guardada na memória da pessoa)
+const almHash = s => { let h = 5381; for (const c of String(s)) h = ((h << 5) + h + c.codePointAt(0)) | 0; return (h >>> 0).toString(36); };
+function alertasMomento(cfg = ALM.cfg) {
+  const R = [], T = cfg.tipos || {}, X = cfg.x / 100;
+  M.negs.forEach(x => {
+    const n = x.n; if (!isAssinado(n) || !(x.pf > 0)) return;
+    const cE = x.custoEac - x.dSim, mE = (x.pf - cE) / x.pf, ob = n.obras[0];
+    const ass = n.ctP && /^\d{4}-\d{2}-\d{2}/.test(String(n.ctP.assinado || "")) ? String(n.ctP.assinado).slice(0, 10) : null;
+    if (T.margem !== false && mE < x.min) R.push({ k: "margem", id: "margem:" + n.id, s: "bad", desde: ass,
+      t: `Nº ${n.numero} assinado com margem esperada de ${pct(mE)}, abaixo do mínimo de ${pct(x.min, 0)}`,
+      d: `${nm(n.cliente)} · ${esc(LINHAS[n.linha] || n.linha || "sem linha")} · margem na proposta ${pct(x.mOrc)}. Faltam ${eur(x.min * x.pf - (x.pf - cE))} de margem para chegar ao mínimo da linha.`,
+      v: eur(x.pf), u: "preço · sem IVA", go: "neg:" + n.numero, q: `O negócio Nº ${n.numero} foi assinado com a margem esperada abaixo do mínimo da linha. Porquê, e o que devo fazer?` });
+    if (T.desvio !== false && ob && x.custoOrc > 0 && (cE - x.custoOrc) / x.custoOrc > X) { const d = cE - x.custoOrc;
+      R.push({ k: "desvio", id: "desvio:" + (ob.id || ob.codigo), s: "warn", desde: null,
+        t: `${esc(ob.codigo)}: custo esperado ${pct(d / x.custoOrc, 0)} acima do orçamentado`,
+        d: `Nº ${n.numero} · orçamentado ${eur(x.custoOrc)} → esperado no fim ${eur(cE)}${x.fech ? " (obra concluída: custo real guardado pela app)" : ""} · mão de obra ${sgn(x.desvioMO, eur)} · materiais comprados acima do orçamentado ${eur(x.desvioMat)}. Limite: ${cfg.x} %.`,
+        v: sgn(d, eur), u: "custo · sem IVA", go: "obra:" + ob.codigo, q: `A obra ${ob.codigo} tem o custo esperado acima do orçamentado. Onde está o desvio e o que devo fazer?` }); }
+  });
+  if (T.atraso !== false) { const G = new Map();
+    CART.forEach(n => n.fatOk.forEach(f => { if (!(f.venc && new Date(f.venc + "T23:59:00") < HOJE && f.pagoVal < f.total - 0.5)) return;
+      const c = String(n.cliente || "(sem cliente)"); if (!G.has(c)) G.set(c, { c, fs: [], ns: new Set() }); const g = G.get(c); g.fs.push(f); g.ns.add(n.numero); }));
+    G.forEach(g => { const v = sum(g.fs.map(f => f.total - f.pagoVal)), v0 = g.fs.map(f => f.venc).sort()[0], ns = [...g.ns], dias = Math.max(1, Math.floor((HOJE - new Date(v0 + "T00:00:00")) / 864e5));
+      R.push({ k: "atraso", id: "atraso:" + almHash(g.c), s: "bad", desde: v0,
+        t: `${nm(g.c)}: ${eur(v)} em atraso há ${pl(dias, "dia", "dias")}`,
+        d: `${pl(g.fs.length, "fatura vencida", "faturas vencidas")} por pagar (${g.fs.map(f => esc(f.numero)).join(", ")}) · negócio${ns.length === 1 ? "" : "s"} Nº ${ns.join(", ")}.`,
+        v: eur(v), u: "por pagar · com IVA", go: "neg:" + ns[0], q: `O cliente do negócio Nº ${ns[0]} tem faturas vencidas por pagar. O que devo fazer?` }); }); }
+  if (T.carga !== false) { const w = weeks(2)[1], fim = new Date(w.b); fim.setDate(fim.getDate() - 1);
+    ocupacaoPlano().forEach(r => { const h = sum(r.ds.filter(([d]) => d >= w.a && d < w.b).map(([, v]) => v)), C = capSemana(r.p.id, w);
+      if (!(C.cap > 0) || h <= C.cap + 0.05) return;
+      R.push({ k: "carga", id: `carga:${r.p.id}:${isoDia(w.a)}`, s: h > C.cap * 1.1 ? "bad" : "warn", desde: isoDia(w.a),
+        t: `${esc(r.p.nome)}: ${num(h, 1)} h na próxima semana, para ${num(C.cap)} h de capacidade (${pct(h / C.cap, 0)})`,
+        d: `Semana de ${dt(isoDia(w.a))} a ${dt(isoDia(fim))} · ${capTxt(C)} · horas das tarefas no plano das obras (Estúdio).`,
+        v: pct(h / C.cap, 0), u: "da capacidade", go: `ocup:${r.p.id}~1`, q: `${r.p.nome} tem mais horas do que a capacidade na próxima semana. Que tarefas posso mudar de dia ou de pessoa?` }); }); }
+  return porGrav(R);
+}
+const almNovo = a => !(ALM.casos[a.id] && ALM.casos[a.id].v);
+/* acerta os casos guardados com os de agora: os novos entram, os que deixaram de ser verdade saem (grava se mudou) */
+function almSync() {
+  const A = alertasMomento(); if (!ALM.lido) return A;
+  const agora = new Date().toISOString(), ids = new Set(A.map(a => a.id)); let mudou = false;
+  A.forEach(a => { if (!ALM.casos[a.id]) { ALM.casos[a.id] = { p: agora, v: null }; mudou = true; } });
+  Object.keys(ALM.casos).forEach(k => { if (!ids.has(k)) { delete ALM.casos[k]; mudou = true; } });
+  if (mudou) almGuardar();
+  return A;
+}
+function almGuardar() {
+  if (!ALM.lido || ALM.semDb || !AN.db || !AN.uid) return; if (ALM.w) { ALM.mais = true; return; }
+  ALM.w = Promise.resolve().then(() => AN.db.collection("data/users/" + AN.uid).doc("alertas").set(JSON.parse(JSON.stringify({ cfg: ALM.cfg, casos: ALM.casos }))))
+    .catch(() => { /* fica nesta sessão */ }).finally(() => { ALM.w = null; if (ALM.mais && __vivo) { ALM.mais = false; almGuardar(); } });
+}
+/* lê da memória da pessoa (chave «alertas»): as opções e os casos já vistos. Sem memória, fica tudo nesta sessão. */
+function almCarregar() {
+  if (ALM.pronto) return ALM.pronto;
+  return (ALM.pronto = (async () => {
+    if (AN.db && AN.uid) { try { const s = await AN.db.collection("data/users/" + AN.uid).doc("alertas").get(); if (s.exists) { const d = s.data() || {}; ALM.cfg = almCfg(d.cfg); if (d.casos && typeof d.casos === "object" && !Array.isArray(d.casos)) ALM.casos = d.casos; } } catch { ALM.semDb = true; } }
+    else ALM.semDb = true;
+    if (!__vivo) return; ALM.lido = true; almSync(); almPonto(); almRedesenhar();
+  })());
+}
+function almPonto() {
+  const b = $("#bellN"), bt = $("#bellBtn"); if (!b || !bt) return;
+  const n = ALM.lido ? almSync().filter(almNovo).length : 0;
+  b.textContent = n > 9 ? "9+" : String(n); b.style.display = n ? "" : "none";
+  bt.setAttribute("aria-label", n ? `Alertas no momento: ${n} ${n === 1 ? "novo" : "novos"}` : "Alertas no momento");
+}
+const almHref = () => `#/${curTab && curTab !== "ligacoes" ? curTab : "pulso"}/alm/agora`;
+function drAlm() {
+  const A = almSync(), nov = A.filter(almNovo), vis = A.filter(a => !almNovo(a)), C = ALM.cfg;
+  const item = a => { const c = ALM.casos[a.id] || {}, quando = a.desde ? `desde ${dt(a.desde, 1)}` : c.p ? `visto pela primeira vez a ${anQuando(c.p)}` : "";
+    return `<div class="al ${a.s} alm-i">${ico(a.s === "info" ? "info" : "warn")}<div style="min-width:0"><b>${a.t}</b><span>${a.d}</span><span class="ts">${esc(ALM_TIPO[a.k])}${quando ? " · " + quando : ""}</span>
+      <div class="alm-ac"><button class="btn sm" type="button" data-go="${esc(a.go)}">Abrir</button>${almNovo(a) ? `<button class="btn sm" type="button" data-alm="visto" data-alm-id="${esc(a.id)}">Visto</button>` : ""}${AN.ok ? `<button class="btn sm" type="button" data-alm="pedir" data-alm-id="${esc(a.id)}">Pedir ao Analista</button>` : ""}</div></div>
+      <span class="dv">${a.v}<small>${a.u}</small></span></div>`; };
+  let h = `<div class="mini"><div><div class="l">Novos</div><div class="v">${nov.length}</div></div><div><div class="l">Abertos</div><div class="v">${A.length}</div></div><div><div class="l">Desvio de obra</div><div class="v">${C.x} %</div><div class="ts">acima do orçamentado</div></div></div>`;
+  if (!ALM.lido) h += `<p class="ts">A ler o que já viste…</p>`;
+  if (nov.length) h += `<div class="sec">Novos <button class="btn sm" type="button" data-alm="todos" style="margin-left:8px">Marcar todos como vistos</button></div>${nov.map(item).join("")}`;
+  if (vis.length) h += `<div class="sec">Já vistos</div>${vis.map(item).join("")}`;
+  if (!A.length) h += none("Sem alertas", "Nenhum dos tipos ligados está a acontecer agora.");
+  h += `<div class="sec">Opções dos alertas</div><div class="alm-cfg" id="almCfg">${ALM_TIPOS.map(([k, l]) => `<label><input type="checkbox" data-alm-cfg="${k}"${C.tipos[k] !== false ? " checked" : ""}> <span>${esc(l)}</span></label>`).join("")}
+    <label class="x"><span>Desvio de obra: avisar acima de</span> <input type="number" min="1" max="200" step="1" value="${C.x}" data-alm-cfg="x" aria-label="Limite do desvio de obra em percentagem"> <span>% do custo orçamentado</span></label>
+    <p class="ts">${ALM.semDb ? "Sem área privada nesta vista: as opções e o que viste ficam só nesta sessão." : "Guardado só para ti. Os alertas aparecem só aqui no módulo, nunca por email."}</p></div>
+  <p class="src">Calculados agora com os números do painel, sem a simulação: margem esperada no fim contra o mínimo da linha (negócios com contrato assinado ou EC), custo esperado no fim contra o custo orçamentado (mão de obra das tarefas acabadas e materiais comprados acima do orçamentado), faturas válidas vencidas por pagar por cliente, e horas do plano das obras contra a capacidade do contrato no RH na semana que vem. <button class="lnk" type="button" data-alm="avisos" style="background:none;border:0;padding:0;cursor:pointer">Ver todos os avisos de gestão</button></p>`;
+  return { e: "Alertas no momento", t: nov.length ? `${pl(nov.length, "alerta novo", "alertas novos")}` : A.length ? `${pl(A.length, "alerta aberto", "alertas abertos")}` : "Sem alertas", s: `<span class="ts">Só no módulo · ${pl(ALM_TIPOS.filter(([k]) => C.tipos[k] !== false).length, "tipo ligado", "tipos ligados")}</span>`, h };
+}
+/* redesenha a gaveta dos alertas, se estiver aberta, sem lhe roubar o foco */
+function almRedesenhar() {
+  if (!$("#drawer").classList.contains("on") || parseHash().type !== "alm") return;
+  const ae = document.activeElement, sel = ae && ae.closest && ae.closest("#dB") ? (ae.dataset.almCfg ? `[data-alm-cfg="${ae.dataset.almCfg}"]` : null) : null, st = $("#dB").scrollTop;
+  const r = drAlm(); $("#dT").innerHTML = r.t; $("#dB").innerHTML = r.h; $("#dB").scrollTop = st;
+  const f = sel && $("#dB").querySelector(sel); if (f) f.focus(); else if (ae && ae.closest && ae.closest("#dB")) $("#dX").focus();
+}
 const alHtml = a => `<a class="al ${a.s}" href="${a.go}" style="text-decoration:none;color:inherit">${ico(a.s === "bad" ? "warn" : a.s === "warn" ? "warn" : a.s === "ok" ? "ok" : "info")}<div style="min-width:0"><b>${a.t}</b><span>${a.d}</span></div><span class="go">Ver</span></a>`;
 
 /* ================================================================ camada executiva (CEO)
@@ -1861,7 +1959,7 @@ function drCom(id) {
 
 let lastFocus = null, BACK = null;
 function openDrawer(type, id) {
-  const r = type === "neg" ? drNeg(id) : type === "obra" ? drObra(id) : type === "pessoa" ? drPessoa(id) : type === "equip" ? drEquip(id) : type === "set" ? drSet(id) : type === "com" ? drCom(id) : type === "ocup" ? drOcup(id) : null;
+  const r = type === "neg" ? drNeg(id) : type === "obra" ? drObra(id) : type === "pessoa" ? drPessoa(id) : type === "equip" ? drEquip(id) : type === "set" ? drSet(id) : type === "com" ? drCom(id) : type === "ocup" ? drOcup(id) : type === "alm" ? drAlm() : null;
   if (!r) return;
   $("#dE").textContent = r.e; $("#dT").innerHTML = r.t; $("#dS").innerHTML = (BACK ? `<a class="lnk back" href="${esc(BACK)}">← Voltar</a> ` : "") + r.s + __linkApp(type, id); $("#dB").innerHTML = r.h; $("#dB").scrollTop = 0; gxCentrar($("#dB"));
   const d = $("#drawer"); if (!d.classList.contains("on")) lastFocus = document.activeElement;
@@ -1999,7 +2097,23 @@ $("#simBtn").addEventListener("click", () => { const s = $("#sim"), on = !s.clas
 ["#s-tsu", "#s-h", "#s-est", "#s-mat"].forEach(id => $(id).addEventListener("input", simChange));
 const reset = () => { S = { ...BASE }; simUI(); simChange(); };
 $("#simReset").addEventListener("click", reset); $("#simbarR").addEventListener("click", reset);
-$("#bellBtn").addEventListener("click", () => { if (curTab !== "geral") { location.hash = "#/geral"; setTimeout(() => $("#alertas") && $("#alertas").scrollIntoView({ behavior: "smooth", block: "start" }), 60); } else $("#alertas").scrollIntoView({ behavior: "smooth", block: "start" }); });
+// 07/12 · o sino abre os alertas no momento (gaveta «alm»); os avisos de gestão continuam em «Precisa de atenção» (Visão geral)
+$("#bellBtn").setAttribute("data-tip", "Alertas no momento");
+$("#bellBtn").addEventListener("click", () => { location.hash = almHref(); });
+const almAvisos = () => { if (curTab !== "geral") { location.hash = "#/geral"; setTimeout(() => $("#alertas") && $("#alertas").scrollIntoView({ behavior: "smooth", block: "start" }), 60); } else { closeDrawer(); $("#alertas").scrollIntoView({ behavior: "smooth", block: "start" }); } };
+__on(document, "click", e => {
+  const t = e.target.closest("[data-alm]"); if (!t) return; const acao = t.dataset.alm, id = t.dataset.almId, agora = new Date().toISOString();
+  if (acao === "avisos") { almAvisos(); return; }
+  const A = almSync();
+  if (acao === "visto" || acao === "todos") { A.filter(a => acao === "todos" || a.id === id).forEach(a => { if (ALM.casos[a.id] && !ALM.casos[a.id].v) ALM.casos[a.id].v = agora; }); almGuardar(); almPonto(); almRedesenhar(); return; }
+  if (acao === "pedir") { const a = A.find(x => x.id === id); if (!a) return; if (ALM.casos[a.id] && !ALM.casos[a.id].v) { ALM.casos[a.id].v = agora; almGuardar(); } almPonto(); closeDrawer(); anOpen(a.q, true); }
+});
+__on(document, "change", e => {
+  const t = e.target.closest("[data-alm-cfg]"); if (!t) return; const box = t.closest(".alm-cfg"); if (!box) return;
+  const tipos = {}; box.querySelectorAll('input[type="checkbox"][data-alm-cfg]').forEach(c => { tipos[c.dataset.almCfg] = c.checked; });
+  const xi = box.querySelector('[data-alm-cfg="x"]'); ALM.cfg = almCfg({ tipos, x: xi ? xi.value : ALM.cfg.x });
+  almSync(); almGuardar(); almPonto(); almRedesenhar();
+});
 $("#privBtn").setAttribute("aria-pressed", PRIV);
 $("#privBtn").addEventListener("click", () => { PRIV = !PRIV; $("#privBtn").setAttribute("aria-pressed", PRIV); if (typeof opts.onPriv === "function") opts.onPriv(PRIV); renderView(); refreshDrawer(); });
 const darkNow = () => raiz.dataset.theme ? raiz.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
@@ -5073,6 +5187,9 @@ function anRegras(modo) {
   R.push(...(AN.reg.notas.length ? AN.reg.notas.map(n => `- ${n.texto}`) : ["- Nenhuma."]));
   if (AN.pres) { const p = AN.pres; R.push("", "ESBOÇO ATUAL DA APRESENTAÇÃO (informação, para o CEO pedir alterações):",
     JSON.stringify({ titulo: p.titulo, publico: p.publico, periodo: p.periodo, diapositivos: p.dias.map(d => ({ titulo: d.titulo, mensagem: d.mensagem, blocos: d.blocos.map(b => ({ tipo: b.tipo, fonte_ferramenta: b.fonte, rotulo: b.rotulo, valor: b.valor })) })) }).slice(0, 6000)); }
+  // 07/12 · alertas no momento: o que o CEO vê no sino do módulo (com as opções dele)
+  try { const AL = alertasMomento(); R.push("", `ALERTAS NO MOMENTO (informação, calculados pela página com os números do painel, sem a simulação; o CEO vê-os no sino do módulo; desvio de obra acima de ${ALM.cfg.x} % do custo orçamentado):`,
+    ...(AL.length ? AL.slice(0, 15).map(a => `- ${ALM.lido && almNovo(a) ? "[novo] " : ""}${ALM_TIPO[a.k]}: ${anStr(txt(a.t), 200)} — ${anStr(txt(a.d), 300)}`).concat(AL.length > 15 ? [`- (e mais ${AL.length - 15})`] : []) : ["- Nenhum."])); } catch { /* sem alertas: o resto continua */ }
   if (AN.srv) R.push("", "ANÁLISE DO DIA NO SERVIDOR (informação):", AN.srv);
   return (PRIV ? anSemNomes(R.join("\n")) : R.join("\n"));
 }
@@ -5157,7 +5274,9 @@ function anPonto() { const b = $("#anBtn"); if (!b) return; let d = b.querySelec
   b.setAttribute("aria-label", n ? `Analista de Gestão (atalho A) · ${n} ${n === 1 ? "aviso novo" : "avisos novos"} desde a última visita` : "Analista de Gestão (atalho A)"); }
 /* análise diária (07/12): na 1.ª abertura do dia o Analista faz sozinho a análise macro e micro; o texto fica guardado neste browser,
    por empresa e por dia, e não se volta a pedir à IA no mesmo dia (botão «Gerar de novo» para refazer). Números só das ferramentas, como sempre. */
-const AN_DIA_Q = "Faz a análise diária da empresa: diagnóstico em duas partes. **Macro**: estado geral e os 5 números, faturação, margem e recebido deste mês comparados com o mês passado, cobranças, carteira e funil comercial, e os principais riscos. **Micro**: os negócios abaixo da margem mínima (com o que falta em € para lá chegar), as obras atrasadas ou com desvio, os comerciais que precisam de atenção e as cobranças em atraso, sempre com o número do negócio, da obra ou o nome. Termina com **O que decidir hoje**: até 5 ações ordenadas pelo impacto em €. Usa diagnostico, o_que_aconteceu (este mês contra o mês passado), obras e comerciais. E o **acompanhamento**: o que decidi tratar e ainda está por fazer, e o que já se resolveu (ferramenta acompanhamento).";
+const AN_DIA_Q = "Faz a análise diária da empresa: diagnóstico em duas partes. **Macro**: estado geral e os 5 números, faturação, margem e recebido deste mês comparados com o mês passado, cobranças, carteira e funil comercial, e os principais riscos. **Micro**: os negócios abaixo da margem mínima (com o que falta em € para lá chegar), as obras atrasadas ou com desvio, os comerciais que precisam de atenção e as cobranças em atraso, sempre com o número do negócio, da obra ou o nome. Termina com **O que decidir hoje**: até 5 ações ordenadas pelo impacto em €. Usa diagnostico, o_que_aconteceu (este mês contra o mês passado), obras e comerciais. E o **acompanhamento**: o que decidi tratar e ainda está por fazer, e o que já se resolveu (ferramenta acompanhamento). Diz também os **alertas no momento** que estão abertos (vêm no contexto).";
+/* 07/12 · resumo semanal à segunda (servidor, em vez da análise do dia): as datas dos dois períodos vêm no contexto do servidor */
+const AN_SEM_Q = "Faz o resumo da semana da empresa, com diagnóstico e comparação. **A semana que passou**: o que aconteceu na semana passada comparado com a semana anterior (o_que_aconteceu com os dois períodos do contexto): orçamentos aceites, contratos assinados, EC emitidas, faturado e recebido, obras iniciadas. **As 5 decisões da semana**: numeradas de 1 a 5 e ordenadas pelo valor em €; em cada uma, o que decidir, porquê (o número e a fonte), quanto vale em € (diz se é com ou sem IVA), quem trata e onde se faz na app. Usa diagnostico, explicar_desvio, obras e comerciais. **Alertas no momento**: os que estão abertos (vêm no contexto). **Seguimento**: o que decidi tratar e ainda está por fazer, o que já se resolveu e o que deixei (ferramenta acompanhamento).";
 // 07/12 · na sessão do browser (sessionStorage), não no localStorage: o texto leva nomes de clientes e margens e não deve ficar
 // para quem usar o mesmo computador depois. Chave pelo id da empresa.
 const AN_DIA = () => "olyvia-cg-analista-diaria:" + (D.meta.org_id || D.meta.org);
@@ -5187,28 +5306,31 @@ function anDiaAuto() {
 /* 07/12 · os números do dia que o servidor guarda para comparar no dia seguinte: os 5 números e os avisos */
 function anNumerosDia() {
   const sn = t => PRIV ? anSemNomes(t) : t;
-  return { cinco: como().map(c => ({ nome: txt(c.l), valor: txt(c.v), estado: ST[c.s] })), avisos: porGrav(alertas().filter(a => a.s !== "info")).slice(0, 25).map(a => ({ estado: ST[a.s], aviso: sn(txt(a.t)) })) };
+  return { cinco: como().map(c => ({ nome: txt(c.l), valor: txt(c.v), estado: ST[c.s] })), avisos: porGrav(alertas().filter(a => a.s !== "info")).slice(0, 25).map(a => ({ estado: ST[a.s], aviso: sn(txt(a.t)) })),
+    alertas_no_momento: alertasMomento().slice(0, 25).map(a => ({ tipo: ALM_TIPO[a.k], alerta: sn(txt(a.t)) })) };
 }
 /* 07/12 · «Receber a análise do dia por email às 7h» (dias úteis): fica na memória da pessoa (chave «diaria»), no servidor */
 const anDiariaRef = () => AN.db.collection("data/users/" + AN.uid).doc("diaria");
 async function anDiariaCfg() {
   const v = $("#anVz"); if (!v || !AN.db || !AN.uid || !AN.dbOk || AN.dbNota || v.querySelector(".an-dcfg")) return;
-  let cfg = { email: false, sem_nomes: false }; try { const s = await anDiariaRef().get(); if (s.exists) cfg = { ...cfg, ...(s.data() || {}) }; } catch { return; }
+  let cfg = { email: false, sem_nomes: false, semanal: true }; try { const s = await anDiariaRef().get(); if (s.exists) cfg = { ...cfg, ...(s.data() || {}) }; } catch { return; }
   if (!__vivo || !v.isConnected || v.querySelector(".an-dcfg")) return;
-  const box = anEl("div", "an-dcfg"), l1 = anEl("label"), c1 = anEl("input"), l2 = anEl("label"), c2 = anEl("input"), st = anEl("p", "ts");
-  c1.type = c2.type = "checkbox"; c1.checked = !!cfg.email; c2.checked = !!cfg.sem_nomes; c2.disabled = !c1.checked;
+  const box = anEl("div", "an-dcfg"), l1 = anEl("label"), c1 = anEl("input"), l2 = anEl("label"), c2 = anEl("input"), l3 = anEl("label"), c3 = anEl("input"), st = anEl("p", "ts");
+  c1.type = c2.type = c3.type = "checkbox"; c1.checked = !!cfg.email; c2.checked = !!cfg.sem_nomes; c3.checked = cfg.semanal !== false; c2.disabled = c3.disabled = !c1.checked;
   l1.append(c1, anEl("span", null, "Receber a análise do dia por email às 7h (dias úteis)")); l2.append(c2, anEl("span", null, "Sem nomes de clientes"));
-  st.textContent = "Vai para o email da tua conta, pelo servidor de email da empresa. Gasta créditos de IA como uma pergunta.";
-  const gravar = () => { c2.disabled = !c1.checked; const d = { email: c1.checked, sem_nomes: c2.checked, em: new Date().toISOString() };
+  l3.append(c3, anEl("span", null, "À segunda-feira, o resumo da semana (as 5 decisões e quanto vale cada uma) em vez da análise do dia"));
+  st.textContent = "Vai para o email da tua conta, pelo servidor de email da empresa. Gasta créditos de IA como uma pergunta (o resumo da semana, um pouco mais). Os alertas no momento ficam só no sino do módulo.";
+  const gravar = () => { c2.disabled = c3.disabled = !c1.checked; const d = { email: c1.checked, sem_nomes: c2.checked, semanal: c3.checked, em: new Date().toISOString() };
     Promise.resolve().then(() => anDiariaRef().set(d)).then(() => anLive(c1.checked ? "Vais receber a análise do dia por email." : "Deixas de receber a análise do dia por email."))
-      .catch(() => { anLive("Não consegui guardar a preferência."); c1.checked = !!cfg.email; c2.checked = !!cfg.sem_nomes; c2.disabled = !c1.checked; }); };
-  c1.addEventListener("change", gravar); c2.addEventListener("change", gravar);
-  box.append(l1, l2, st); v.append(box);
+      .catch(() => { anLive("Não consegui guardar a preferência."); c1.checked = !!cfg.email; c2.checked = !!cfg.sem_nomes; c3.checked = cfg.semanal !== false; c2.disabled = c3.disabled = !c1.checked; }); };
+  c1.addEventListener("change", gravar); c2.addEventListener("change", gravar); c3.addEventListener("change", gravar);
+  box.append(l1, l2, l3, st); v.append(box);
 }
 function anBriefing() {
   const N = anNovos(), CE = como(), eg = estadoGeral(CE), c = anEl("div", "an-brf"); c.setAttribute("role", "group"); c.setAttribute("aria-label", "Briefing");
   const hd = anEl("div", "hd"); hd.append(anIco("pulse"), anEl("span", null, N.v ? `Briefing · desde a tua última visita (${anQuando(N.v.em)})` : "Briefing de hoje")); c.append(hd);
   c.append(anEl("h4", null, `Estado geral: ${ST[eg]} · ${N.A.length} ${N.A.length === 1 ? "aviso" : "avisos"}${N.v ? ` · ${N.novos.length} ${N.novos.length === 1 ? "novo" : "novos"} · ${N.resolvidos} ${N.resolvidos === 1 ? "resolvido" : "resolvidos"}` : ""}`));
+  try { if (ALM.lido) { const AL = alertasMomento(), nv = AL.filter(almNovo).length; if (AL.length) { const p = anEl("p", "an-almb"), l = anEl("a", "lnk", nv ? `${pl(nv, "alerta novo", "alertas novos")} no sino` : `${pl(AL.length, "alerta aberto", "alertas abertos")} no sino`); l.href = almHref(); p.append(anIco("warn"), l); c.append(p); } } } catch { /* sem alertas */ }
   const novosK = new Set(N.novos.map(anChaveAl)), top = porGrav([...N.novos, ...N.A.filter(a => !novosK.has(anChaveAl(a)))]).slice(0, 3);
   if (top.length) { const ul = anEl("ul"); top.forEach(a => { const li = anEl("li"); li.append(anEl("span", "b " + (a.s === "bad" ? "bad" : "warn"), ST[a.s])); if (novosK.has(anChaveAl(a))) li.append(anEl("span", "b vio", "novo"));
     const l = anEl("a", "lnk", PRIV ? anSemNomes(txt(a.t)) : txt(a.t)); l.href = a.go; li.append(l); ul.append(li); }); c.append(ul); }
@@ -5770,6 +5892,7 @@ async function anInit() {
   $("#anFoot").textContent = `Números só das ferramentas do painel · dados de ${anD0()} · não faz nada na app: diz o que fazer e acompanha`;
   if (db && us) { const uid = await Promise.resolve().then(() => us.id()).catch(() => null); if (uid) { AN.db = db; AN.uid = uid; anCarregar(); } else AN.dbNota = "Sem identificação nesta vista: o registo fica só nesta sessão."; }
   else AN.dbNota = "Sem área privada nesta vista: o registo fica só nesta sessão.";
+  almCarregar();
   if (dg && typeof dg.hoje === "function") { AN.diaria = dg; AN.srvHoje = await Promise.race([Promise.resolve().then(() => dg.hoje()).catch(() => null), new Promise(ok => setTimeout(() => ok(null), 4000))]); if (!__vivo) return; }
   anContas(); anDiaAuto();
 }
@@ -5800,15 +5923,16 @@ __on(document, "keydown", e => {
 /* arranque */
 $("#orgN").textContent = D.meta.org; $("#orgI").textContent = D.meta.org.slice(0, 2).toUpperCase();
 model();
-$("#bellN").textContent = alertas().filter(a => a.s !== "info").length;
+$("#bellN").style.display = "none"; // 07/12 · o número aparece quando os alertas no momento estiverem lidos (almCarregar)
 themeIco(); simUI(); route();
 const __anPronto = anInit();
+__anPronto.then(() => almCarregar(), () => almCarregar()); // sem Analista, os alertas ficam nesta sessão
 // 07/12 · análise do dia no servidor (Edge Function controlo-gestao-diaria): o painel monta-se sem ecrã e o Analista faz a
 // mesma análise, com as mesmas ferramentas e regras; «contexto» traz a comparação com a última análise. Só o servidor passa opts.servidor.
 if (typeof opts.servidor === "function") opts.servidor({
   numeros: anNumerosDia,
-  diaria: async contexto => { await __anPronto; if (!AN.ok) throw new Error("Analista indisponível: " + AN.estado); AN.srv = anStr(contexto, 12000);
-    $("#anQ").value = AN_DIA_Q; await anEnviar("Análise do dia"); }
+  diaria: async (contexto, semanal) => { await __anPronto; await almCarregar(); if (!AN.ok) throw new Error("Analista indisponível: " + AN.estado); AN.srv = anStr(contexto, 12000);
+    $("#anQ").value = semanal ? AN_SEM_Q : AN_DIA_Q; await anEnviar(semanal ? "Resumo da semana" : "Análise do dia"); }
 });
 
   return () => {

@@ -13,7 +13,7 @@ export type DadosLidos = {
   base: Record<string, unknown>; oficios: unknown; saude: unknown; fontes: unknown; funil: unknown; operacao: unknown;
   compras: unknown; agentes: unknown; eqObras: unknown;
 };
-export type ApiPainel = { numeros: () => unknown; diaria: (contexto: string) => Promise<void> };
+export type ApiPainel = { numeros: () => unknown; diaria: (contexto: string, semanal?: boolean) => Promise<void> };
 export type Motor = { notaRegisto: string; use: (n: string) => unknown };
 
 let fila: Promise<unknown> = Promise.resolve();

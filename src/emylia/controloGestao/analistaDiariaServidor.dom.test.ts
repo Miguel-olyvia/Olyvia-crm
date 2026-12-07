@@ -78,13 +78,17 @@ describe("Analista · análise do dia no servidor", () => {
     const raiz = montar(); await espera(60);
     $<HTMLButtonElement>(raiz, "#anBtn").click(); await espera(30);
     const caixas = raiz.querySelectorAll<HTMLInputElement>(".an-dcfg input");
-    expect(caixas.length).toBe(2);
+    expect(caixas.length).toBe(3);
     expect(caixas[1].disabled).toBe(true);
+    expect(caixas[2].disabled).toBe(true);
+    expect(caixas[2].checked).toBe(true); // resumo da semana à segunda, ligado por omissão
     caixas[0].click(); await espera(20);
     expect(loja.get("data/users/u1/diaria")).toMatchObject({ email: true, sem_nomes: false });
     expect(caixas[1].disabled).toBe(false);
     caixas[1].click(); await espera(20);
-    expect(loja.get("data/users/u1/diaria")).toMatchObject({ email: true, sem_nomes: true });
+    expect(loja.get("data/users/u1/diaria")).toMatchObject({ email: true, sem_nomes: true, semanal: true });
+    caixas[2].click(); await espera(20);
+    expect(loja.get("data/users/u1/diaria")).toMatchObject({ email: true, semanal: false });
   });
 
   it("a análise de hoje feita no servidor abre sozinha, sem perguntar ao modelo", async () => {
