@@ -497,7 +497,7 @@ function TarefaDeHoje({ ctx, d, ti }: { ctx: Ctx; d: Negocio; ti: number }) {
             <div className="mt-2 space-y-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
               <Preparacao ctx={ctx} d={d} ti={ti} mats={mats} />
               {ex === "por fazer" && !im && (
-                <Button size="lg" className="w-full sm:w-auto" onClick={() => run(() => { A.comecarTarefa(d.id, ti); setAbertoAntes(false); })}><HardHat className="mr-2 h-4 w-4" aria-hidden="true" />Começar a tarefa</Button>
+                <Button size="lg" data-passo="" className="w-full sm:w-auto" onClick={() => run(() => { A.comecarTarefa(d.id, ti); setAbertoAntes(false); })}><HardHat className="mr-2 h-4 w-4" aria-hidden="true" />Começar a tarefa</Button>
               )}
             </div>
           )}
@@ -827,7 +827,9 @@ function AgoraDoTecnico({ ctx, eu }: { ctx: Ctx; eu: string }) {
   const ir = () => {
     const el = document.getElementById(passo.alvo);
     el?.scrollIntoView?.({ behavior: "smooth", block: "start" });
-    el?.querySelector<HTMLElement>("button, textarea")?.focus({ preventScroll: true });
+    // o foco vai para o botão do passo («Começar a tarefa») ou, no registo, para o título (o leitor de ecrã diz onde está)
+    const f = el?.querySelector<HTMLElement>("[data-passo]") ?? el?.querySelector<HTMLElement>("h3");
+    if (f) { if (f.tagName === "H3") f.tabIndex = -1; f.focus({ preventScroll: true }); }
   };
   return (
     <div role="region" aria-label="O próximo passo" className="sticky bottom-[4.75rem] z-20 mt-4 sm:hidden">

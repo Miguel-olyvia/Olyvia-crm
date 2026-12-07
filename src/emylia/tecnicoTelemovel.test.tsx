@@ -70,6 +70,7 @@ describe("o próximo passo do técnico (um só)", () => {
     alvo.scrollIntoView = () => { foi = true; };
     fireEvent.click(barra.getByRole("button", { name: /Registar o dia/ }));
     expect(foi).toBe(true);
+    expect(document.activeElement?.id).toBe(`reg-${ti}`);
     void t;
   });
   it("sem nada a pedir hoje, não há barra", () => {
