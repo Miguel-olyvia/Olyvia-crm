@@ -64,7 +64,7 @@ import { definirIrMateriais, materiaisDasTarefasNovas } from "./materiaisTarefas
 import { DispersaoDaEquipa, Aba, ClienteDaObra, EquipaDaObra, Execucao, ExecucaoTarefa, FechoDaObra, MateriaisDaObra } from "./PaineisObra";
 import { AgendaEquipa, ComandoHoje, DiarioObra, FechoVivo, PontoDaSemana, PrevisaoViva, Pulso, precisaDeTi, obraViva, type Ir } from "./ComandoObra";
 import { ROTULO_VIVO, fimFeito, replanearLigacao, comRestricao, naoCabem, conflitosNovos, ligacoesDoPlano, nomeCurtoTarefa, nomeNoPlano, porqueNaoLigar, rotuloVivo, dataDoDia, derrapagem, diasDeAtraso, estadoVivo, feitoDe, replanear, replanoDe, simularAtraso, type ConflitoFora, type EstadoVivo, type Replano } from "./planoVivo";
-import { alertasDaObra, type AcaoAlerta, type Alerta } from "./alertasObra";
+import { alertasDaObra, ritmoDaTarefa, type AcaoAlerta, type Alerta } from "./alertasObra";
 import { custoDosNossos, pedePorque, type AjusteObra } from "./quemPaga";
 import { contasDaObra, type ContasObra } from "./contasDaObra";
 import { PorqueAjuste, type ImprevistoInicial } from "./PorqueAjuste";
@@ -1128,13 +1128,20 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
     const comIcone = critico.has(ti) || ["validada", "feita", "parada", "pausada", "atrasada", "corrigir"].includes(v);
     const cabe = vista !== "gantt" || nomeNoPlano(p, t).length * 6.9 + 18 + (comIcone ? 18 : 0) <= n.dur * COL - 4;
     // o nome à direita fica depois do atraso desenhado (+N), quando há
-    const fimVisto = n.dia + n.dur + (!R && atraso > 0 ? atraso : 0);
+    // 7/12 (radar do ritmo): a cauda tracejada até onde a tarefa vai ao ritmo dos registos
+    const rt = !R && !a && v === "em curso" ? ritmoDaTarefa(t, p) : null, aMaisR = rt && rt.aMais >= 1 ? rt.aMais : 0;
+    const fimVisto = n.dia + n.dur + (!R && atraso > 0 ? atraso : 0) + aMaisR;
     return (
       <Fragment key={ti}>
         {((R && mudou(ti)) || a) && <div aria-hidden="true" className="absolute rounded-lg border-2 border-dashed border-foreground/35" style={{ left: t.dia * COL + 2, width: Math.max(COL - 4, t.dur * COL - 4), top, height: ALTO }} />}
         {!R && atraso > 0 && (
           <div aria-hidden="true" className="absolute flex items-center justify-end rounded-r-lg bg-[repeating-linear-gradient(135deg,hsl(var(--destructive)/0.35)_0_5px,hsl(var(--destructive)/0.15)_5px_10px)] pr-1 text-[11px] font-bold text-destructive"
             style={{ left: (t.dia + t.dur) * COL - 2, width: atraso * COL, top, height: ALTO }}>+{atraso}</div>
+        )}
+        {aMaisR > 0 && (
+          <div role="img" aria-label={`${nomeNoPlano(p, t)}: ao ritmo dos registos acaba ${dd(aMaisR)} depois do previsto`} title={`Ao ritmo dos registos (${nfmt(Math.round(rt!.ritmo * 10) / 10)} h por dia) acaba ${dd(aMaisR)} depois do previsto`}
+            className="absolute flex items-center justify-end rounded-r-lg border-2 border-l-0 border-dashed border-amber-500/80 bg-amber-400/10 pr-1 text-[11px] font-bold text-amber-700 dark:text-amber-300"
+            style={{ left: (n.dia + n.dur) * COL - 4, width: aMaisR * COL, top, height: ALTO }}>~+{aMaisR}</div>
         )}
         {!R && rastoAgente?.has(ti) && rastoAgente.get(ti) !== n.dia && (
           <motion.div aria-hidden="true" initial={{ opacity: 0.9 }} animate={{ opacity: 0 }} transition={{ duration: 6 }}

@@ -15,10 +15,10 @@ import { ocupacaoDosTecnicos } from "../preparacaoObra";
 afterEach(cleanup);
 
 /** Uma tarefa da obra de exemplo posta em curso: começou há `passados` dias, com registos (dia relativo a hoje, horas). */
-function emCurso(regs: { antes: number; horas: number }[], o: { passados: number; dur: number; h: number }) {
+function emCurso(regs: { antes: number; horas: number }[], o: { passados: number; dur: number; h: number; nome?: string }) {
   const { S, d } = obraDeExemplo();
   const p = d.obra.plano!;
-  const ti = p.tasks.findIndex((t) => !t.exec && !t.bloqueio && t.tec);
+  const ti = o.nome ? p.tasks.findIndex((t) => t.nome === o.nome) : p.tasks.findIndex((t) => !t.exec && !t.bloqueio && t.tec);
   const t = p.tasks[ti];
   t.dia = p.dia - o.passados; t.dur = o.dur; t.h = o.h;
   const horas = regs.reduce((a, r) => a + r.horas, 0);
@@ -76,6 +76,26 @@ describe("ritmoDaTarefa: o atraso antes de chegar", () => {
     const { p, t } = emCurso([{ antes: 2, horas: 8 }, { antes: 1, horas: 8 }], { passados: 2, dur: 4, h: 32 });
     render(<RitmoDaTarefa t={t as Tarefa} p={p as Plano} />);
     expect(screen.getByRole("status", { name: "Ritmo da tarefa" }).textContent).toBe("Ritmo de 8 h por dia. Cabe nos 2 dias úteis que faltam.");
+  });
+});
+
+describe("7/12: a cascata e a cauda no Gantt", () => {
+  it("o alerta diz qual é a primeira tarefa que fica à espera (e de que dia para que dia)", () => {
+    const { S, d } = emCurso([{ antes: 2, horas: 3 }, { antes: 1, horas: 3 }], { passados: 2, dur: 4, h: 32, nome: "Revestimento de parede" });
+    const ti = d.obra.plano!.tasks.findIndex((t) => t.nome === "Revestimento de parede");
+    const al = alertasDaObra(d, S, ocupacaoDosTecnicos(S, d.id)).find((a) => a.id === `ritmo-${ti}`)!;
+    expect(al.sub).toMatch(/Prolongar já empurra \d+ tarefas?/);
+    expect(al.sub).toMatch(/A primeira à espera é .+, que passa de .+ para .+\.$/);
+  });
+  it("no Gantt, a barra ganha uma cauda tracejada até onde vai ao ritmo dos registos", () => {
+    const { S, d, t } = emCurso([{ antes: 2, horas: 3 }, { antes: 1, horas: 3 }], { passados: 2, dur: 4, h: 32 });
+    const A = acoes(S, () => {}, (fn) => fn());
+    const ctx = { S, A, run: (fn: () => void) => fn(), go: (fn: () => void) => () => fn(), q: "" } as unknown as Ctx;
+    render(<EstudioObra ctx={ctx} d={d} fechar={() => {}} />);
+    const cauda = screen.getByRole("img", { name: /ao ritmo dos registos acaba 7 dias úteis depois do previsto$/ });
+    expect(cauda.textContent).toBe("~+7");
+    expect(cauda.getAttribute("aria-label")).toMatch(/^.+: ao ritmo/);
+    void t;
   });
 });
 

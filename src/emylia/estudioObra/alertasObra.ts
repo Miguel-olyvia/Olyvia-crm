@@ -79,6 +79,9 @@ export function alertasDaObra(d: Negocio, S: Pick<Estado, "deals">, ocup: Map<st
   if (!p || p.estado === "concluída") return [];
   const L: Alerta[] = [];
   const vivo = p.estado === "em curso";
+  // 7/12 (otimização): o plano posto em dia (sem adiantar) faz-se uma vez; servem-se dele o radar do ritmo e a folga
+  let emDia0: Replano | null = null;
+  const emDia = () => (emDia0 ??= replanear(p, ocup, { adiantar: false }));
 
   p.tasks.forEach((t, ti) => {
     const v = estadoVivo(t, p);
@@ -128,7 +131,6 @@ export function alertasDaObra(d: Negocio, S: Pick<Estado, "deals">, ocup: Map<st
   // 7/12: o radar do ritmo. A tarefa em curso que, ao ritmo dos registos, não cabe nos dias que lhe faltam (ou que ficou sem registos):
   // avisa-se antes de ela se atrasar, com o que custa ao resto da obra prolongá-la já (face a pôr o plano em dia, sem mais nada)
   if (vivo) {
-    let base: Replano | null = null;
     let n = 0;
     for (const [ti, t] of p.tasks.entries()) {
       if (n >= 4) break;
@@ -138,12 +140,15 @@ export function alertasDaObra(d: Negocio, S: Pick<Estado, "deals">, ocup: Map<st
       const nome = nomeNoPlano(p, t);
       let custo = "";
       if (r.aMais >= 1) {
-        base ??= replanear(p, ocup, { adiantar: false });
+        const base = emDia();
         const com = replanear(p, ocup, { adiantar: false, forcar: { ti, dia: t.dia, dur: t.dur + r.aMais } });
         const fimAnda = com.fimDepois - base.fimDepois;
-        const empurra = com.plano.tasks.filter((x, i) => i !== ti && x.dia > base!.plano.tasks[i].dia).length;
-        custo = fimAnda > 0 ? ` Prolongar já empurra ${empurra} ${empurra === 1 ? "tarefa" : "tarefas"} e o fim da obra ${dias(fimAnda)}.`
-          : empurra > 0 ? ` Prolongar já empurra ${empurra} ${empurra === 1 ? "tarefa" : "tarefas"}, sem mexer no fim da obra.` : " Prolongar já não mexe em mais nada.";
+        // 7/12 (cascata): as que andam por causa dela, pela ordem em que começam; diz-se a primeira (quem fica à espera)
+        const andam = com.plano.tasks.map((x, i) => ({ x, i })).filter(({ x, i }) => i !== ti && x.dia > base.plano.tasks[i].dia).sort((a, b) => base.plano.tasks[a.i].dia - base.plano.tasks[b.i].dia);
+        const empurra = andam.length;
+        const primeira = andam[0] ? ` A primeira à espera é ${nomeNoPlano(p, p.tasks[andam[0].i])}, que passa de ${quando(p, base.plano.tasks[andam[0].i].dia)} para ${quando(p, andam[0].x.dia)}.` : "";
+        custo = fimAnda > 0 ? ` Prolongar já empurra ${empurra} ${empurra === 1 ? "tarefa" : "tarefas"} e o fim da obra ${dias(fimAnda)}.${primeira}`
+          : empurra > 0 ? ` Prolongar já empurra ${empurra} ${empurra === 1 ? "tarefa" : "tarefas"}, sem mexer no fim da obra.${primeira}` : " Prolongar já não mexe em mais nada.";
       }
       const ritmoTxt = r.ritmo > 0 ? `${r1(r.ritmo)} h por dia` : "sem horas registadas";
       const t1 = r.semRegisto >= 2 ? `${nome} está sem registos há ${dias(r.semRegisto)}` : `${nome} vai acabar ${dias(r.aMais)} depois do previsto`;
@@ -192,7 +197,7 @@ export function alertasDaObra(d: Negocio, S: Pick<Estado, "deals">, ocup: Map<st
     if (der > 0 && der > (p.fimAceite?.dias ?? 0)) L.push({ id: "derrapagem", nivel: "atencao", t: `A obra acaba ${dias(der)} depois do previsto. Está certo?`, sub: "",
       acoes: [{ rot: "OK", a: { k: "aceitarFim", dias: der } }, { rot: "Reagendar", a: { k: "replanear" } }] });
     // a folga: o que o plano ganha se se adiantar (face a só o pôr em dia)
-    const so = replanear(p, ocup, { adiantar: false }), r = replanear(p, ocup, { adiantar: true });
+    const so = emDia(), r = replanear(p, ocup, { adiantar: true });
     const adiantadas = r.mudancas.filter((m) => m.para.dia < so.plano.tasks[m.ti].dia);
     if (adiantadas.length) {
       // 26/11 (teste ao vivo: o título dizia 6 dias e a proposta do agente 2): o ganho conta-se face ao plano de agora; o que só evita um
