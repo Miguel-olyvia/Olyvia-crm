@@ -4534,7 +4534,7 @@ const AN_PPTX = { src: "https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxg
 const AN = { ok: false, estado: "a ligar", sample: null, db: null, uid: null, dl: null, dict: null, tts: null, toolsMax: 64,
   open: false, busy: false, ctl: null, view: "chat", turns: [], fontes: [], links: new Set(), pres: null, presN: 0,
   reg: { acoes: [], esbocos: [], notas: [] }, dbOk: false, dbNota: "", sujo: false, last: null, ttsEl: null, conv: 0,
-  cv: { api: null, id: null, w: null, mais: false }, seg: { api: null, lista: [], lida: false } };
+  cv: { api: null, id: null, w: null, mais: false }, seg: { api: null, lista: [], lida: false }, srv: "", srvHoje: null, diaria: null };
 const AN_PH = "Pergunta ao Analista…";
 const anEl = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const anIco = (k, cls = "sm") => { const t = document.createElement("template"); t.innerHTML = ico(k, cls); return t.content.firstChild; };
@@ -5073,6 +5073,7 @@ function anRegras(modo) {
   R.push(...(AN.reg.notas.length ? AN.reg.notas.map(n => `- ${n.texto}`) : ["- Nenhuma."]));
   if (AN.pres) { const p = AN.pres; R.push("", "ESBOÇO ATUAL DA APRESENTAÇÃO (informação, para o CEO pedir alterações):",
     JSON.stringify({ titulo: p.titulo, publico: p.publico, periodo: p.periodo, diapositivos: p.dias.map(d => ({ titulo: d.titulo, mensagem: d.mensagem, blocos: d.blocos.map(b => ({ tipo: b.tipo, fonte_ferramenta: b.fonte, rotulo: b.rotulo, valor: b.valor })) })) }).slice(0, 6000)); }
+  if (AN.srv) R.push("", "ANÁLISE DO DIA NO SERVIDOR (informação):", AN.srv);
   return (PRIV ? anSemNomes(R.join("\n")) : R.join("\n"));
 }
 
@@ -5095,6 +5096,7 @@ async function anCarregar() {
     AN.reg = { acoes: [...r.acoes, ...AN.reg.acoes.filter(x => !ids.has(x.id))], esbocos: [...r.esbocos, ...AN.reg.esbocos.filter(x => !ids.has(x.id))],
       notas: [...r.notas, ...AN.reg.notas.filter(x => !ids.has(x.id))].slice(-AN_NOTAS_MAX) };
     AN.dbOk = true; AN.dbNota = (opts.claude && opts.claude.notaRegisto) || ""; if (AN.sujo) { AN.sujo = false; anGuardar(); }
+    anDiariaCfg();
   } catch (e) { feito = true; clearTimeout(t); AN.dbNota = "Não consegui ler o teu registo guardado: o que fizeres agora fica só nesta sessão."; }
   anRenderLic(); anRenderAc(); anContas();
 }
@@ -5163,7 +5165,8 @@ try { localStorage.removeItem("olyvia-cg-analista-diaria:" + D.meta.org); } catc
 const anHoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 function anLerDia() { try { const v = JSON.parse(sessionStorage.getItem(AN_DIA()) || "null"); return v && v.dia === anHoje() ? v : null; } catch { return null; } }
 function anGravarDia(v) { try { sessionStorage.setItem(AN_DIA(), JSON.stringify({ dia: anHoje(), ...v })); } catch {} }
-const anDiaPronta = () => { const v = anLerDia(); return v && typeof v.text === "string" && v.text ? v : null; };
+const anDiaPronta = () => { const v = anLerDia(); if (v && typeof v.text === "string" && v.text) return v;
+  const h = AN.srvHoje; return h && typeof h.texto === "string" && h.texto ? { text: h.texto, em: h.feito_em, servidor: true } : null; };
 function anDia(forcar) {
   if (!AN.ok || AN.busy) return;
   const g = forcar ? null : anDiaPronta();
@@ -5171,14 +5174,36 @@ function anDia(forcar) {
   if (!g) { anGravarDia({ pedido: new Date().toISOString() }); $("#anQ").value = AN_DIA_Q; anEnviar("Análise do dia (macro e micro)"); return; }
   anMsgUser("Análise do dia (macro e micro)"); const ui = anMsgAsst(); anTexto(ui, g.text);
   AN.turns.push({ role: "user", content: AN_DIA_Q, rotulo: "Análise do dia (macro e micro)" }, { role: "assistant", content: g.text.slice(0, 4000) });
-  const n = anEl("div", "an-warn"); n.append(anIco("info"), anEl("span", null, `Análise de hoje feita às ${new Date(g.em).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })} com os dados de então (guardada nesta sessão do browser).`));
+  const n = anEl("div", "an-warn"); n.append(anIco("info"), anEl("span", null, `Análise de hoje feita às ${new Date(g.em).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })} com os dados de então (${g.servidor ? "no servidor" + (AN.srvHoje.email_enviado ? ", enviada por email" : "") : "guardada nesta sessão do browser"}).`));
   const b = anEl("button", "btn sm", "Gerar de novo"); b.type = "button"; b.addEventListener("click", () => anDia(true)); n.append(b); ui.cards.append(n); anRolar();
 }
 /* abre sozinha só na 1.ª montagem do painel (não nos redesenhos) e se hoje ainda não houve análise nem pedido nos últimos 5 minutos */
 function anDiaAuto() {
   if (opts.semAnimacao) return; const v = anLerDia();
   if (v && (v.text || (v.pedido && Date.now() - Date.parse(v.pedido) < 5 * 60000))) return;
+  if (AN.srvHoje && AN.srvHoje.texto) { anGravarDia({ pedido: new Date().toISOString() }); }
   setTimeout(() => { if (__vivo && !AN.busy && !AN.open) anDia(); }, 800);
+}
+/* 07/12 · os números do dia que o servidor guarda para comparar no dia seguinte: os 5 números e os avisos */
+function anNumerosDia() {
+  const sn = t => PRIV ? anSemNomes(t) : t;
+  return { cinco: como().map(c => ({ nome: txt(c.l), valor: txt(c.v), estado: ST[c.s] })), avisos: porGrav(alertas().filter(a => a.s !== "info")).slice(0, 25).map(a => ({ estado: ST[a.s], aviso: sn(txt(a.t)) })) };
+}
+/* 07/12 · «Receber a análise do dia por email às 7h» (dias úteis): fica na memória da pessoa (chave «diaria»), no servidor */
+const anDiariaRef = () => AN.db.collection("data/users/" + AN.uid).doc("diaria");
+async function anDiariaCfg() {
+  const v = $("#anVz"); if (!v || !AN.db || !AN.uid || !AN.dbOk || AN.dbNota || v.querySelector(".an-dcfg")) return;
+  let cfg = { email: false, sem_nomes: false }; try { const s = await anDiariaRef().get(); if (s.exists) cfg = { ...cfg, ...(s.data() || {}) }; } catch { return; }
+  if (!__vivo || !v.isConnected || v.querySelector(".an-dcfg")) return;
+  const box = anEl("div", "an-dcfg"), l1 = anEl("label"), c1 = anEl("input"), l2 = anEl("label"), c2 = anEl("input"), st = anEl("p", "ts");
+  c1.type = c2.type = "checkbox"; c1.checked = !!cfg.email; c2.checked = !!cfg.sem_nomes; c2.disabled = !c1.checked;
+  l1.append(c1, anEl("span", null, "Receber a análise do dia por email às 7h (dias úteis)")); l2.append(c2, anEl("span", null, "Sem nomes de clientes"));
+  st.textContent = "Vai para o email da tua conta, pelo servidor de email da empresa. Gasta créditos de IA como uma pergunta.";
+  const gravar = () => { c2.disabled = !c1.checked; const d = { email: c1.checked, sem_nomes: c2.checked, em: new Date().toISOString() };
+    Promise.resolve().then(() => anDiariaRef().set(d)).then(() => anLive(c1.checked ? "Vais receber a análise do dia por email." : "Deixas de receber a análise do dia por email."))
+      .catch(() => { anLive("Não consegui guardar a preferência."); c1.checked = !!cfg.email; c2.checked = !!cfg.sem_nomes; c2.disabled = !c1.checked; }); };
+  c1.addEventListener("change", gravar); c2.addEventListener("change", gravar);
+  box.append(l1, l2, st); v.append(box);
 }
 function anBriefing() {
   const N = anNovos(), CE = como(), eg = estadoGeral(CE), c = anEl("div", "an-brf"); c.setAttribute("role", "group"); c.setAttribute("aria-label", "Briefing");
@@ -5198,7 +5223,7 @@ function anVazio() {
   v.append(anEl("h3", null, "Pergunta o que quiseres sobre a empresa ou o módulo"), anEl("p", null, "Leio todos os separadores e o manual do módulo, vou ao fundo das causas, dou recomendações com impacto em €, proponho ações (tu confirmas) e preparo apresentações. Digo sempre a fonte e a data."));
   const ex = anEl("div", "an-exs"); ex.setAttribute("role", "group"); ex.setAttribute("aria-label", "Exemplos de perguntas");
   AN_EX().forEach(t => { const b = anEl("button"); b.type = "button"; b.append(anIco("spark"), anEl("span", null, t)); b.addEventListener("click", () => { $("#anQ").value = t; anEnviar(); }); ex.append(b); });
-  v.append(ex); box.append(v); anListaConv(v);
+  v.append(ex); box.append(v); anListaConv(v); anDiariaCfg();
 }
 /* conversas guardadas (07/12): cada resposta grava a conversa no servidor, privada da pessoa; «Conversas anteriores» no ecrã vazio */
 const AN_CV_MAX = 40; // pares pergunta/resposta guardados por conversa
@@ -5733,7 +5758,7 @@ async function anInit() {
   const C = opts.claude || window.claude;
   if (!C || typeof C.use !== "function") return anIndisp("fora");
   const use = n => Promise.resolve().then(() => C.use(n)).catch(() => null);
-  const [sm, db, us, dl, dc, ts, cv, ac] = await Promise.all(["sample", "db", "user", "downloads", "dictation", "tts", "conversas", "acoes"].map(use));
+  const [sm, db, us, dl, dc, ts, cv, ac, dg] = await Promise.all(["sample", "db", "user", "downloads", "dictation", "tts", "conversas", "acoes", "diaria"].map(use));
   if (typeof sm !== "function") return anIndisp("fora");
   const lim = typeof sm.limits === "function" ? await sm.limits().catch(() => null) : null;
   if (lim && !lim.tools) return anIndisp("tools_unavailable");
@@ -5745,6 +5770,7 @@ async function anInit() {
   $("#anFoot").textContent = `Números só das ferramentas do painel · dados de ${anD0()} · não faz nada na app: diz o que fazer e acompanha`;
   if (db && us) { const uid = await Promise.resolve().then(() => us.id()).catch(() => null); if (uid) { AN.db = db; AN.uid = uid; anCarregar(); } else AN.dbNota = "Sem identificação nesta vista: o registo fica só nesta sessão."; }
   else AN.dbNota = "Sem área privada nesta vista: o registo fica só nesta sessão.";
+  if (dg && typeof dg.hoje === "function") { AN.diaria = dg; AN.srvHoje = await Promise.race([Promise.resolve().then(() => dg.hoje()).catch(() => null), new Promise(ok => setTimeout(() => ok(null), 4000))]); if (!__vivo) return; }
   anContas(); anDiaAuto();
 }
 $("#anBtn").addEventListener("click", () => AN.open ? anClose() : anOpen());
@@ -5776,7 +5802,14 @@ $("#orgN").textContent = D.meta.org; $("#orgI").textContent = D.meta.org.slice(0
 model();
 $("#bellN").textContent = alertas().filter(a => a.s !== "info").length;
 themeIco(); simUI(); route();
-anInit();
+const __anPronto = anInit();
+// 07/12 · análise do dia no servidor (Edge Function controlo-gestao-diaria): o painel monta-se sem ecrã e o Analista faz a
+// mesma análise, com as mesmas ferramentas e regras; «contexto» traz a comparação com a última análise. Só o servidor passa opts.servidor.
+if (typeof opts.servidor === "function") opts.servidor({
+  numeros: anNumerosDia,
+  diaria: async contexto => { await __anPronto; if (!AN.ok) throw new Error("Analista indisponível: " + AN.estado); AN.srv = anStr(contexto, 12000);
+    $("#anQ").value = AN_DIA_Q; await anEnviar("Análise do dia"); }
+});
 
   return () => {
     __vivo = false;

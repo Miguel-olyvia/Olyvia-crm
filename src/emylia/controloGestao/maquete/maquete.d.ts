@@ -13,6 +13,8 @@ export declare function arrancarMaquete(
     /** «Ocultar nomes» ao montar, e aviso quando muda (para sobreviver aos redesenhos ao vivo) */
     priv?: boolean;
     onPriv?: (ligado: boolean) => void;
+    /** só a Edge Function controlo-gestao-diaria: recebe o acesso à análise do dia com o painel montado sem ecrã */
+    servidor?: (api: { numeros: () => unknown; diaria: (contexto: string) => Promise<void> }) => void;
   },
 ): () => void;
 /** Regras de contagem do processo (Ligações): f(D) devolve a lista do que está na etapa, um número, ou null sem dados. */

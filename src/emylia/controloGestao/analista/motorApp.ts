@@ -7,6 +7,7 @@
  *   - db         → registo do CEO (ações decididas, esboços aprovados, notas «lembra-te»), guardado no servidor por pessoa e empresa
  *                  (cg_an_memoria_ler/gravar, 07/12). Sem as funções na base: fica só em memória, nesta sessão do browser.
  *   - conversas  → conversas guardadas no servidor (cg_an_conversa_*), para reabrir. Sem as funções: null.
+ *   - diaria     → a análise de hoje feita no servidor às 7h (cg_an_analise_hoje), para não a pedir outra vez. Sem rpc: null.
  *   - acoes      → acompanhamento do que o CEO decidiu fazer (cg_an_acao*, bloco 3). O Analista nunca executa nada. Sem rpc: null.
  *   - user       → id e primeiro nome da sessão da app.
  *   - downloads  → descarga no browser (Blob + <a download>).
@@ -384,6 +385,15 @@ export function criarMotorApp({
     db: criarDb(registo, org, rpc, estado),
     conversas: rpc ? criarConversas(org, rpc, estado) : null,
     acoes: rpc ? criarAcoes(org, rpc) : null,
+    diaria: rpc
+      ? {
+          hoje: async () => {
+            const { data, error } = await rpc("cg_an_analise_hoje", { p_org: org });
+            if (error) throw erroRpc(error);
+            return data ?? null;
+          },
+        }
+      : null,
     user: {
       id: async () => (await sessao())?.id ?? null,
       nome: async () => {

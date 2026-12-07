@@ -1,0 +1,96 @@
+// controlo-gestao-diaria — ligação do Deno.serve às dependências reais. A lógica está em diaria.ts (testável sem rede).
+// Chamada só pelo pg_cron (cg_an_diaria_disparar, migração 20270136300000) com o token do Vault 'cg_diaria_segredo';
+// verify_jwt = false (o token confere-se em cg_an_diaria_segredo_confere, só com o service_role).
+import { createClient } from "npm:@supabase/supabase-js@2.45.0";
+import { initSentry, captureError } from "../_shared/sentry.ts";
+import { checkAndConsumeAiCredits, refundAiCredits } from "../_shared/aiCredits.ts";
+import { getAiGatewayKey } from "../_shared/aiGateway.ts";
+import { resolveOrganizationSmtp, sendEmailViaSMTP } from "../_shared/smtp.ts";
+import { tratarDiaria } from "./diaria.ts";
+import { comPainel } from "./painel.ts";
+
+initSentry();
+
+const GEMINI = "https://generativelanguage.googleapis.com/v1beta";
+
+Deno.serve(async (req) => {
+  try {
+    const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const tabela = () => admin.from("cg_analista_analises");
+    return await tratarDiaria(req, {
+      segredoConfere: async (token) => {
+        const { data, error } = await admin.rpc("cg_an_diaria_segredo_confere", { p_token: token });
+        return !error && data === true;
+      },
+      agora: () => new Date(),
+      lerAnalise: async (org, user, dia) => {
+        const { data } = await tabela().select("estado, criado_em").eq("org_id", org).eq("user_id", user).eq("dia", dia).maybeSingle();
+        return data ?? null;
+      },
+      reservar: async (org, user, dia, semNomes) => {
+        const { error } = await tabela().upsert(
+          { org_id: org, user_id: user, dia, estado: "a_gerar", sem_nomes: semNomes, criado_em: new Date().toISOString(), erro: null, texto: null, email_enviado: false },
+          { onConflict: "org_id,user_id,dia" },
+        );
+        if (error) throw new Error("reserva_falhou");
+      },
+      anterior: async (org, user, dia) => {
+        const { data } = await tabela().select("dia, numeros").eq("org_id", org).eq("user_id", user).eq("estado", "feita").lt("dia", dia)
+          .order("dia", { ascending: false }).limit(1).maybeSingle();
+        return data && data.numeros ? { dia: data.dia, numeros: data.numeros } : null;
+      },
+      terminar: async (org, user, dia, campos) => {
+        await tabela().update(campos).eq("org_id", org).eq("user_id", user).eq("dia", dia);
+      },
+      ler: async (fn, org, user, args) => {
+        const { data, error } = await admin.rpc("cg_servidor_ler", { p_fn: fn, p_org: org, p_user: user, p_args: args ?? {} });
+        if (error) throw Object.assign(new Error("leitura"), { code: error.code });
+        return data;
+      },
+      cobrar: (org, n) => checkAndConsumeAiCredits(admin, org, n),
+      reembolsar: async (org, n) => {
+        await refundAiCredits(admin, org, n);
+      },
+      emailDe: async (user) => {
+        const { data } = await admin.auth.admin.getUserById(user);
+        return data?.user?.email ?? null;
+      },
+      // direto pelo SMTP da organização (como o convite de admissão): nada do corpo fica em email_logs
+      enviar: async (org, msg) => {
+        try {
+          const r = await resolveOrganizationSmtp(admin, org);
+          if (!r) return "smtp_nao_configurado";
+          await sendEmailViaSMTP(r.smtp, msg);
+          return "enviado";
+        } catch {
+          return "smtp_falhou";
+        }
+      },
+      chamarModelo: async (modelo, corpo, sinal) => {
+        const r = await fetch(`${GEMINI}/models/${encodeURIComponent(modelo)}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": getAiGatewayKey() },
+          body: JSON.stringify(corpo),
+          signal: sinal,
+        });
+        if (!r.ok) {
+          await r.body?.cancel();
+          return { status: r.status };
+        }
+        return { status: r.status, json: await r.json() };
+      },
+      modelos: {
+        principal: Deno.env.get("CONTROLO_GESTAO_MODELO") ?? "gemini-3.8-flash",
+        reserva: Deno.env.get("CONTROLO_GESTAO_MODELO_RESERVA") ?? "gemini-3.5-flash",
+      },
+      comPainel,
+      registar: (m) => console.log(JSON.stringify(m)),
+    });
+  } catch (e) {
+    console.error("controlo-gestao-diaria: erro inesperado", e instanceof Error ? e.name : typeof e);
+    await captureError(e, { function: "controlo-gestao-diaria" });
+    return new Response(JSON.stringify({ erro: "Erro interno." }), { status: 500, headers: { "Content-Type": "application/json" } });
+  }
+});
