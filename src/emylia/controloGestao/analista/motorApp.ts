@@ -37,7 +37,7 @@ export const MAX_VOLTAS = 8;
 /** perguntas de análise, apresentações e explicação do módulo: a maquete pede mais voltas (até este teto) */
 export const MAX_VOLTAS_ANALISE = 16;
 export const MAX_MENSAGENS = 60;
-export const MAX_FERRAMENTAS = 24;
+export const MAX_FERRAMENTAS = 28; // 07/12 · ponto 5: 25 do painel (previsao_mes, simular_decisao, comparar) e folga
 export const MAX_CONTEUDO = 4000;
 export const MAX_RESULTADO = 30000;
 

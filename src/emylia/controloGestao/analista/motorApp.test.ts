@@ -41,8 +41,8 @@ const ferramenta = (name: string, run: (i: unknown) => unknown = () => ({ ok: tr
 });
 
 describe("motorApp · sample", () => {
-  it("limits: 24 ferramentas", async () => {
-    expect(await sampleDe(motor(falso([]).invocar)).limits()).toEqual({ tools: { maxCount: 24 } });
+  it("limits: 28 ferramentas", async () => {
+    expect(await sampleDe(motor(falso([]).invocar)).limits()).toEqual({ tools: { maxCount: 28 } });
   });
 
   it("(a) ciclo ferramentas → texto: regras no sistema, resultado como mensagem tool, onText uma vez", async () => {
