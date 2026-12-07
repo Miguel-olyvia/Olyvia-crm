@@ -6,6 +6,7 @@
 // Nunca regista o texto da análise nem o email da pessoa nos registos da função.
 import { contextoDiaria, contextoSemanal, conteudoEmail } from "./email.ts";
 import { criarSampleServidor, type ChamarModelo, type Modelos } from "./modelo.ts";
+import { LIMITES } from "../controlo-gestao-ai/conversao.ts";
 import type { ApiPainel, DadosLidos, Motor } from "./painel.ts";
 
 export const CUSTO_CREDITOS = 2;
@@ -124,7 +125,7 @@ export async function tratarDiaria(req: Request, deps: DepsDiaria): Promise<Resp
           erroModelo = true;
           throw e;
         }
-      }, { limits: async () => ({ tools: { maxCount: 24 } }) }),
+      }, { limits: async () => ({ tools: { maxCount: LIMITES.ferramentas } }) }),
       db: { collection: () => ({ doc: (id: string) => {
         const v = id === "analista" ? registo : id === "diaria" ? prefs : id === "alertas" ? alertas : null;
         return { id, get: async () => ({ exists: v != null, data: () => v }), set: async () => {} };
