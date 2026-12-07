@@ -9,16 +9,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useDadosCG } from "@/hooks/controloGestao/useDadosCG";
 import { MARKUP, arrancarMaquete } from "@/emylia/controloGestao/maquete/maquete.js";
 import { criarMotorApp } from "@/emylia/controloGestao/analista/motorApp";
 import "@/emylia/controloGestao/maquete/maquete.css";
 
-function Aviso({ titulo, texto }: { titulo: string; texto: string }) {
+function Aviso({ titulo, texto, acao }: { titulo: string; texto: string; acao?: { rotulo: string; fazer: () => void } }) {
   return (
     <div className="mx-auto max-w-xl p-8 text-center">
       <h1 className="text-xl font-semibold">{titulo}</h1>
       <p className="mt-2 text-sm text-muted-foreground">{texto}</p>
+      {acao && <Button type="button" variant="outline" className="mt-4" onClick={acao.fazer}>{acao.rotulo}</Button>}
     </div>
   );
 }
@@ -40,7 +42,7 @@ function contentorScroll(el: HTMLElement): HTMLElement {
 }
 
 export default function ControloGestao() {
-  const { estado, dados, org } = useDadosCG();
+  const { estado, dados, org, refazer } = useDadosCG();
   const raizRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const navRef = useRef(navigate);
@@ -94,7 +96,7 @@ export default function ControloGestao() {
 
   if (estado === "recusado") return <Aviso titulo="Só para administradores" texto="O Controlo de Gestão mostra a empresa inteira, por isso só abre para quem tem acesso total." />;
   if (estado === "indisponivel") return <Aviso titulo="Controlo de Gestão ainda não está disponível" texto="As leituras deste painel ainda não foram instaladas nesta base de dados." />;
-  if (estado === "erro") return <Aviso titulo="Não foi possível ler os dados" texto="Tenta outra vez dentro de momentos." />;
+  if (estado === "erro") return <Aviso titulo="Não foi possível ler os dados" texto="A leitura falhou ou demorou demasiado." acao={{ rotulo: "Tentar de novo", fazer: () => void refazer() }} />;
   if (estado === "sem_organizacao") return <Aviso titulo="Escolhe uma empresa" texto="O painel mostra os dados da empresa aberta." />;
 
   return (

@@ -95,7 +95,7 @@ const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&a
 const fE0 = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
 const fE2 = new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const eur = (v, d) => v == null || isNaN(v) ? "—" : (d ? fE2 : fE0).format(v);
-const eh = v => v == null ? "—" : fE2.format(v) + "/h";
+const eh = v => v == null || !Number.isFinite(v) ? "—" : fE2.format(v) + "/h";
 const num = (v, d = 0) => v == null || isNaN(v) ? "—" : new Intl.NumberFormat("pt-PT", { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
 const pct = (v, d = 1) => v == null || isNaN(v) ? "—" : new Intl.NumberFormat("pt-PT", { style: "percent", minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
 const sgn = (v, f) => (v > 0.0049 ? "+" : v < -0.0049 ? "−" : "±") + f(Math.abs(v));
@@ -158,6 +158,8 @@ function motivoNeg(n) {
   if (n.cliente_colaborador) return "Cliente é uma conta da equipa interna";
   const q = n.q;
   if (q && q.c && q.pf > 0 && q.c.custo_linhas <= 0) return "Custo 0 → margem 100 %";
+  // 07/12 · aceite sem preço (0 € ou vazio): a margem dividia por 0 e o gráfico do Pulso encravava a app
+  if (q && q.c && q.estado === "aceite" && !(q.pf > 0)) return "Proposta aceite sem preço (0 €)";
   return null;
 }
 function motivoFat(f) {
@@ -438,7 +440,9 @@ function model() {
     }
     const moRem = c.mao_obra * frac, hRem = c.horas * frac;
     dMO = moRem * (rObra - 1);
-    let dEst = c.estrutura * frac * (taxa / taxa0 - 1);
+    // 07/12 · sem custos fixos ou sem horas do mês a razão era 0/0 (NaN) e a margem aparecia a 100 %: sem razão válida, fica o da proposta
+    const rEst = taxa / taxa0;
+    let dEst = Number.isFinite(rEst) ? c.estrutura * frac * (rEst - 1) : 0;
     const matRem = Math.max(0, c.custo_materiais - n.posTot);
     const desvioMat = Math.max(0, n.posTot - c.custo_materiais);
     let dMat = matRem * S.mat / 100;
@@ -463,6 +467,7 @@ function model() {
 /* ================================================================ alertas */
 function alertas() {
   const A = [];
+  if (!(D.est.total > 0) || !(P.horas_mes > 0)) A.push({ s: "bad", t: "Faltam os custos fixos da empresa", d: !(P.horas_mes > 0) ? "As horas produtivas do mês estão a 0: o custo fixo por hora não se calcula e a margem esperada não conta com a estrutura." : "Sem custos fixos registados, a margem esperada não conta com renda, viaturas, seguros nem pessoal de escritório. Registar em Estrutura.", go: "#/estrutura" });
   const semArm = D.equip.filter(e => e.ativo && !e.warehouse_id).length;
   if (semArm) A.push({ s: "bad", t: `${semArm} de ${D.equip.length} equipamentos sem armazém`, d: "Ninguém sabe onde está cada máquina. Atribuir o armazém na ficha do equipamento no Catálogo.", go: "#/equipamentos" });
   const bx = M.negs.filter(x => x.mEac < x.min);
@@ -702,7 +707,8 @@ function sankey() {
 
 function dumbbell(list, opts = {}) {
   const cp = !!opts.compact, W = cp ? 360 : 820, lw = cp ? 74 : 230, rw = cp ? 64 : 170, rh = cp ? 34 : 30, H = list.length * rh + 30;
-  const vals = list.flatMap(x => [x.mOrc, x.mEac, x.min]);
+  const vals = list.flatMap(x => [x.mOrc, x.mEac, x.min]).filter(Number.isFinite);
+  if (!vals.length) return "";
   const lo = Math.floor((Math.min(...vals) - 0.02) * 20) / 20, hi = Math.ceil((Math.max(...vals) + 0.02) * 20) / 20;
   const X = v => lw + (v - lo) / (hi - lo) * (W - lw - rw);
   let g = "";
@@ -1509,7 +1515,9 @@ function secObrasEquip(e) {
 
 function vEquip() {
   const E = [...D.equip].sort((a, b) => b.eh - a.eh);
-  const top = E.slice(0, 12), mx = top[0].eh;
+  // 07/12 · empresa sem equipamentos: top[0] não existia e o separador rebentava
+  if (!E.length) return `<div class="anim">${none("Sem equipamentos registados", "a empresa ainda não tem equipamentos no Catálogo")}</div>`;
+  const top = E.slice(0, 12), mx = top[0].eh || 1;
   const semArm = E.filter(e => !e.warehouse_id).length;
   return `<div class="anim">
   <div class="kpis">

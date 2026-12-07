@@ -56,7 +56,7 @@ export function montarSnapshot(base: BaseCG) {
     org: sA.org,
     parametros: sA.parametros,
     margem_linha: sA.margem_linha,
-    estrutura: { linhas: est, total_mensal_ativo: tot, horas_mes: hm, taxa_estrutura_eur_h: Math.round((tot / hm) * 1e4) / 1e4 },
+    estrutura: { linhas: est, total_mensal_ativo: tot, horas_mes: hm, taxa_estrutura_eur_h: hm > 0 ? Math.round((tot / hm) * 1e4) / 1e4 : null },
     oficios: A<J>(sA.oficios),
     cargos: A<J>(sA.cargos),
     pessoas: A<J>(sA.pessoas),
