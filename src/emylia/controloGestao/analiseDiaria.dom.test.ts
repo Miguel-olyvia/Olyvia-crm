@@ -36,7 +36,7 @@ function montar(semAnimacao: boolean) {
 }
 const botao = (raiz: HTMLElement, t: string) => [...raiz.querySelectorAll<HTMLButtonElement>("#an button")].find((b) => b.textContent === t) || null;
 
-beforeEach(() => { localStorage.clear(); pedidos = []; location.hash = ""; });
+beforeEach(() => { localStorage.clear(); sessionStorage.clear(); pedidos = []; location.hash = ""; });
 afterEach(() => { parar?.(); parar = null; document.body.innerHTML = ""; });
 
 describe("Analista · análise diária", () => {
@@ -51,7 +51,7 @@ describe("Analista · análise diária", () => {
     const chat = raiz.querySelector("#anChat")!.textContent || "";
     expect(chat).toContain("Análise do dia (macro e micro)");
     expect(chat).toContain("Estado geral estável.");
-    const g = JSON.parse(localStorage.getItem("olyvia-cg-analista-diaria:Empresa X") || "null");
+    const g = JSON.parse(sessionStorage.getItem("olyvia-cg-analista-diaria:o1") || "null");
     expect(g.text).toBe(TEXTO);
   });
 

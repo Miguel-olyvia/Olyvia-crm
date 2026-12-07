@@ -36,15 +36,17 @@ Deno.serve(async (req) => {
           global: { headers: { Authorization: authHeader } },
           auth: { autoRefreshToken: false, persistSession: false },
         }),
+      // 07/12: regista a tentativa ANTES de contar (antes contava e só depois registava: pedidos em paralelo passavam todos).
+      // A contagem já inclui esta tentativa, por isso o máximo sobe 1 para o limite continuar o mesmo.
       limitar: async (utilizador) => {
-        for (const l of [LIMITE_MINUTO, LIMITE_DIA]) {
-          const r = await checkRateLimit(admin, { ...l, identifier: utilizador });
-          if (!r.allowed) return r;
-        }
         await Promise.all([
           recordRateLimitAttempt(admin, LIMITE_MINUTO.bucket, utilizador),
           recordRateLimitAttempt(admin, LIMITE_DIA.bucket, utilizador),
         ]);
+        for (const l of [LIMITE_MINUTO, LIMITE_DIA]) {
+          const r = await checkRateLimit(admin, { ...l, maxAttempts: l.maxAttempts + 1, identifier: utilizador });
+          if (!r.allowed) return r;
+        }
         return { allowed: true, retryAfterSeconds: 0 };
       },
       cobrar: (org, n) => checkAndConsumeAiCredits(admin, org, n),
@@ -64,6 +66,8 @@ Deno.serve(async (req) => {
         return { status: r.status, json: await r.json() };
       },
       modelos: MODELOS,
+      // a chave do selo das chamadas (selo.ts): uma própria se existir, senão derivada da service role (nunca sai daqui)
+      segredoSelo: Deno.env.get("CONTROLO_GESTAO_SELO") ?? `cg-selo:${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`,
       cors,
       registar: (m) => console.log(JSON.stringify(m)),
     });

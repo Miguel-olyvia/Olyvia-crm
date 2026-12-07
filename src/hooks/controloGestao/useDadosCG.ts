@@ -14,7 +14,7 @@ import linhagemApp from "@/emylia/controloGestao/linhagem.app.json";
 
 export type EstadoCG = "a_carregar" | "ok" | "recusado" | "indisponivel" | "erro" | "sem_organizacao";
 
-type Lida = { D: unknown; geradoEm: string; versao: string | null } | "recusado" | "indisponivel";
+type Lida = { D: unknown; geradoEm: string; versao: string | null; org: string } | "recusado" | "indisponivel";
 
 /** O mesmo intervalo da releitura das obras nas Operações. */
 export const CG_INTERVALO_MS = 20_000;
@@ -81,7 +81,7 @@ export function useDadosCG() {
         ]);
         const extra: ExtraCG = { ...(funil || {}), ...(operacao || {}), ...(compras || {}), ...(agentes || {}) };
         const b = base as BaseCG;
-        return { D: montarD(b, extra, linhagemApp as LinhagemCG, saude, fontes, eqObras), geradoEm: b.gerado_em, versao };
+        return { D: montarD(b, extra, linhagemApp as LinhagemCG, saude, fontes, eqObras), geradoEm: b.gerado_em, versao, org: org! };
       } catch (e) {
         const c = codigo(e);
         if (c === "42501") return "recusado";

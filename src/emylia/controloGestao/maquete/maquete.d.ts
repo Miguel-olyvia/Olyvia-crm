@@ -10,6 +10,9 @@ export declare function arrancarMaquete(
     claude?: unknown;
     /** devolve o construtor PptxGenJS (import dinâmico do pacote; a CSP não deixa o CDN) */
     pptx?: () => Promise<unknown>;
+    /** «Ocultar nomes» ao montar, e aviso quando muda (para sobreviver aos redesenhos ao vivo) */
+    priv?: boolean;
+    onPriv?: (ligado: boolean) => void;
   },
 ): () => void;
 /** Regras de contagem do processo (Ligações): f(D) devolve a lista do que está na etapa, um número, ou null sem dados. */

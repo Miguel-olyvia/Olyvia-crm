@@ -104,7 +104,8 @@ const HOJE = new Date(D.meta.gerado_em + "T12:00:00");
 const P = D.par;
 /* 03/12: as horas produtivas por mês vêm do RH, técnico a técnico (cat_horas_produtivas, ao vivo); P.horas_mes já é esse número */
 const HP = D.hp || null, ESC = D.escritorio || null;
-let PRIV = false;
+// 07/12 · «Ocultar nomes» sobrevive aos redesenhos ao vivo: o estado vem da página (opts.priv) e volta para lá (opts.onPriv)
+let PRIV = !!opts.priv;
 const nm = s => { if (!PRIV || !s) return esc(s); return esc(String(s).split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase() + ".").slice(0, 3).join(" ")); };
 const IC = {
   home: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
@@ -1999,7 +2000,8 @@ $("#simBtn").addEventListener("click", () => { const s = $("#sim"), on = !s.clas
 const reset = () => { S = { ...BASE }; simUI(); simChange(); };
 $("#simReset").addEventListener("click", reset); $("#simbarR").addEventListener("click", reset);
 $("#bellBtn").addEventListener("click", () => { if (curTab !== "geral") { location.hash = "#/geral"; setTimeout(() => $("#alertas") && $("#alertas").scrollIntoView({ behavior: "smooth", block: "start" }), 60); } else $("#alertas").scrollIntoView({ behavior: "smooth", block: "start" }); });
-$("#privBtn").addEventListener("click", () => { PRIV = !PRIV; $("#privBtn").setAttribute("aria-pressed", PRIV); renderView(); refreshDrawer(); });
+$("#privBtn").setAttribute("aria-pressed", PRIV);
+$("#privBtn").addEventListener("click", () => { PRIV = !PRIV; $("#privBtn").setAttribute("aria-pressed", PRIV); if (typeof opts.onPriv === "function") opts.onPriv(PRIV); renderView(); refreshDrawer(); });
 const darkNow = () => raiz.dataset.theme ? raiz.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
 const themeIco = () => { $("#themeBtn").innerHTML = `<svg class="ico" viewBox="0 0 24 24">${darkNow() ? IC.sun : IC.moon}</svg>`; };
 $("#themeBtn").addEventListener("click", () => { raiz.dataset.theme = darkNow() ? "light" : "dark"; themeIco(); });
@@ -4538,7 +4540,19 @@ const anIco = (k, cls = "sm") => { const t = document.createElement("template");
 const anIni = s => String(s).split(/\s+/).filter(Boolean).map(w => w[0].toUpperCase() + ".").slice(0, 3).join(" ");
 const anCli = s => s == null || s === "" ? null : PRIV ? anIni(s) : String(s);
 const AN_CLI = [...new Set(D.negocios.map(n => n.cliente).filter(s => s && s.trim().length >= 4))].sort((a, b) => b.length - a.length);
-const anSemNomes = s => { let t = String(s == null ? "" : s); for (const c of AN_CLI) if (t.includes(c)) t = t.split(c).join(anIni(c)); return t; };
+/* 07/12 · também apanha partes do nome (o apelido dentro do título ou de uma tarefa) e ignora acentos e maiúsculas:
+   cada palavra do nome de um cliente (3+ letras) passa à inicial («Bruno Costa» → «B. C.», «obra Costa» → «obra C.») */
+const anNorm = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const AN_TOK = [...new Set(D.negocios.flatMap(n => String(n.cliente || "").normalize("NFC").split(/[\s,.;()/-]+/)).filter(w => w.length >= 3).map(anNorm))].sort((a, b) => b.length - a.length);
+const AN_TOK_RE = AN_TOK.length ? new RegExp(`(^|[^a-z0-9])(${AN_TOK.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?=$|[^a-z0-9])`, "g") : null;
+const anSemNomes = s => {
+  let t = String(s == null ? "" : s).normalize("NFC"); if (!AN_TOK_RE) return t;
+  for (const c of AN_CLI) if (t.includes(c)) t = t.split(c).join(anIni(c));
+  const n = anNorm(t); if (n.length !== t.length) return t; // texto com caracteres que mudam de tamanho: fica a troca do nome inteiro
+  let out = "", i = 0, m; AN_TOK_RE.lastIndex = 0;
+  while ((m = AN_TOK_RE.exec(n))) { const ini = m.index + m[1].length, fim = ini + m[2].length; out += t.slice(i, ini) + t[ini].toUpperCase() + "."; i = fim; }
+  return out + t.slice(i);
+};
 const anId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const anClamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const anD0 = () => dt(D.meta.gerado_em, 1);
@@ -5036,7 +5050,7 @@ function anLimpaReg(d) {
 }
 async function anCarregar() {
   let feito = false;
-  const t = setTimeout(() => { if (!feito) { AN.dbNota = "Ainda não consegui ler o teu registo guardado. O que fizeres agora fica nesta sessão e junta-se quando a ligação responder."; anRenderLic(); } }, 10000);
+  const t = setTimeout(() => { if (!feito && __vivo) { AN.dbNota = "Ainda não consegui ler o teu registo guardado. O que fizeres agora fica nesta sessão e junta-se quando a ligação responder."; anRenderLic(); } }, 10000);
   try { const s = await anRef().get(); feito = true; clearTimeout(t);
     const r = anLimpaReg(s.exists ? s.data() : null), ids = new Set([...r.acoes, ...r.esbocos].map(x => x.id));
     AN.reg = { acoes: [...r.acoes, ...AN.reg.acoes.filter(x => !ids.has(x.id))], esbocos: [...r.esbocos, ...AN.reg.esbocos.filter(x => !ids.has(x.id))] };
@@ -5102,10 +5116,13 @@ function anPonto() { const b = $("#anBtn"); if (!b) return; let d = b.querySelec
 /* análise diária (07/12): na 1.ª abertura do dia o Analista faz sozinho a análise macro e micro; o texto fica guardado neste browser,
    por empresa e por dia, e não se volta a pedir à IA no mesmo dia (botão «Gerar de novo» para refazer). Números só das ferramentas, como sempre. */
 const AN_DIA_Q = "Faz a análise diária da empresa: diagnóstico em duas partes. **Macro**: estado geral e os 5 números, faturação, margem e recebido deste mês comparados com o mês passado, cobranças, carteira e funil comercial, e os principais riscos. **Micro**: os negócios abaixo da margem mínima (com o que falta em € para lá chegar), as obras atrasadas ou com desvio, os comerciais que precisam de atenção e as cobranças em atraso, sempre com o número do negócio, da obra ou o nome. Termina com **O que decidir hoje**: até 5 ações ordenadas pelo impacto em €. Usa diagnostico, o_que_aconteceu (este mês contra o mês passado), obras e comerciais.";
-const AN_DIA = () => "olyvia-cg-analista-diaria:" + D.meta.org;
+// 07/12 · na sessão do browser (sessionStorage), não no localStorage: o texto leva nomes de clientes e margens e não deve ficar
+// para quem usar o mesmo computador depois. Chave pelo id da empresa.
+const AN_DIA = () => "olyvia-cg-analista-diaria:" + (D.meta.org_id || D.meta.org);
+try { localStorage.removeItem("olyvia-cg-analista-diaria:" + D.meta.org); } catch {}
 const anHoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-function anLerDia() { try { const v = JSON.parse(localStorage.getItem(AN_DIA()) || "null"); return v && v.dia === anHoje() ? v : null; } catch { return null; } }
-function anGravarDia(v) { try { localStorage.setItem(AN_DIA(), JSON.stringify({ dia: anHoje(), ...v })); } catch {} }
+function anLerDia() { try { const v = JSON.parse(sessionStorage.getItem(AN_DIA()) || "null"); return v && v.dia === anHoje() ? v : null; } catch { return null; } }
+function anGravarDia(v) { try { sessionStorage.setItem(AN_DIA(), JSON.stringify({ dia: anHoje(), ...v })); } catch {} }
 const anDiaPronta = () => { const v = anLerDia(); return v && typeof v.text === "string" && v.text ? v : null; };
 function anDia(forcar) {
   if (!AN.ok || AN.busy) return;
@@ -5114,14 +5131,14 @@ function anDia(forcar) {
   if (!g) { anGravarDia({ pedido: new Date().toISOString() }); $("#anQ").value = AN_DIA_Q; anEnviar("Análise do dia (macro e micro)"); return; }
   anMsgUser("Análise do dia (macro e micro)"); const ui = anMsgAsst(); anTexto(ui, g.text);
   AN.turns.push({ role: "user", content: AN_DIA_Q }, { role: "assistant", content: g.text.slice(0, 4000) });
-  const n = anEl("div", "an-warn"); n.append(anIco("info"), anEl("span", null, `Análise de hoje feita às ${new Date(g.em).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })} com os dados de então (guardada neste browser).`));
+  const n = anEl("div", "an-warn"); n.append(anIco("info"), anEl("span", null, `Análise de hoje feita às ${new Date(g.em).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })} com os dados de então (guardada nesta sessão do browser).`));
   const b = anEl("button", "btn sm", "Gerar de novo"); b.type = "button"; b.addEventListener("click", () => anDia(true)); n.append(b); ui.cards.append(n); anRolar();
 }
 /* abre sozinha só na 1.ª montagem do painel (não nos redesenhos) e se hoje ainda não houve análise nem pedido nos últimos 5 minutos */
 function anDiaAuto() {
   if (opts.semAnimacao) return; const v = anLerDia();
   if (v && (v.text || (v.pedido && Date.now() - Date.parse(v.pedido) < 5 * 60000))) return;
-  setTimeout(() => { if (!AN.busy && !AN.open) anDia(); }, 800);
+  setTimeout(() => { if (__vivo && !AN.busy && !AN.open) anDia(); }, 800);
 }
 function anBriefing() {
   const N = anNovos(), CE = como(), eg = estadoGeral(CE), c = anEl("div", "an-brf"); c.setAttribute("role", "group"); c.setAttribute("aria-label", "Briefing");
@@ -5205,7 +5222,9 @@ async function anEnviar(diaria) {
   const ui = anMsgAsst(), ctx = { ui, res: [], acoes: 0, conv: AN.conv }, ctl = new AbortController();
   AN.busy = true; AN.ctl = ctl; anBusy(true);
   const tier = /^(abre|abrir|vai para|leva-me|mostra(-me)? o separador|onde (vejo|est[aá]))/i.test(q) ? "quick" : AN_ANALISE.test(q) ? "analise" : "default";
-  const input = [{ role: "user", content: anRegras(tier) }, ...AN.turns.slice(-10), { role: "user", content: q }];
+  // 07/12 · com «Ocultar nomes», o histórico e a própria pergunta também vão sem nomes (antes só os resultados das ferramentas)
+  const semN = t => PRIV ? { ...t, content: anSemNomes(t.content) } : t;
+  const input = [{ role: "user", content: anRegras(tier) }, ...AN.turns.slice(-10).map(semN), semN({ role: "user", content: q })];
   try {
     const r = await AN.sample(input, { tools: anTools(ctx), signal: ctl.signal, modelTier: tier, voltas: tier === "analise" ? 16 : 8, onText: ({ text }) => { if (ctx.conv === AN.conv) anTexto(ui, text); } });
     if (ctx.conv !== AN.conv) return;
@@ -5549,6 +5568,7 @@ anInit();
 
   return () => {
     __vivo = false;
+    if (AN.ctl) AN.ctl.abort(); // 07/12 · um pedido ao modelo em curso não continua (nem gasta) depois de sair ou redesenhar
     for (const [alvo, ev, fn, o] of __ouvintes) alvo.removeEventListener(ev, fn, o);
     __ouvintes.length = 0;
     raiz.classList.remove("an-on", "an-print");

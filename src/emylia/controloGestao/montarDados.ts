@@ -276,7 +276,7 @@ export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, sa
   const comerciais = montarComerciais(s, base.q3);
   const GP = new Map(A<J>(base.gantt).map((g) => [g.id, g]));
   const D: J = {
-    meta: { gerado_em: diaLisboa(base.gerado_em), hora: horaLisboa(base.gerado_em), org: s.org?.nome ?? "", fonte: "Olyvia · leitura em direto (cg_ler_base)" },
+    meta: { gerado_em: diaLisboa(base.gerado_em), hora: horaLisboa(base.gerado_em), org: s.org?.nome ?? "", org_id: s.org?.id ?? "", fonte: "Olyvia · leitura em direto (cg_ler_base)" },
     par: (({ tsu, meses, horas_ano, horas_mes, margem_alvo, seguros_ano, margem_minima, atualizado_em }: J) => ({ tsu, meses, horas_ano, horas_mes, margem_alvo, seguros_ano, margem_minima, atualizado_em }))(s.parametros),
     margem_linha: s.margem_linha,
     // 03/12 (20270134100000): horas produtivas dos técnicos (RH, ao vivo, por técnico) e o pessoal de escritório nos custos fixos

@@ -49,6 +49,7 @@ export default function ControloGestao() {
   navRef.current = navigate;
   const [mostrados, setMostrados] = useState<typeof dados>(null);
   const montadoRef = useRef(false);
+  const privRef = useRef(false);
   // Analista de Gestão (Gemini pela Edge Function controlo-gestao-ai): um motor por empresa; o registo do CEO dura a sessão
   const motor = useMemo(() => (org ? criarMotorApp({ org }) : null), [org]);
 
@@ -64,7 +65,8 @@ export default function ControloGestao() {
   useEffect(() => {
     const raiz = raizRef.current;
     const dados = mostrados;
-    if (!raiz || !dados) return;
+    // 07/12 · na troca de empresa há um render com os dados da anterior e o motor da nova: não montar até chegarem os certos
+    if (!raiz || !dados || dados.org !== org) return;
     const sc = montadoRef.current ? contentorScroll(raiz) : null;
     const topo = sc ? sc.scrollTop : 0;
     // o tema é o da app (classe «dark» no <html>)
@@ -75,6 +77,9 @@ export default function ControloGestao() {
       parar = arrancarMaquete(structuredClone(dados.D), raiz, {
         ir: (rota) => navRef.current(rota),
         semAnimacao: montadoRef.current,
+        // «Ocultar nomes» mantém-se nas atualizações ao vivo (cada uma volta a montar o painel)
+        priv: privRef.current,
+        onPriv: (v: boolean) => { privRef.current = v; },
         claude: motor ?? undefined,
         // o pptxgenjs só se carrega quando se pede um PPTX (a CSP não deixa o CDN da maquete)
         pptx: () => import("pptxgenjs").then((m) => m.default),
