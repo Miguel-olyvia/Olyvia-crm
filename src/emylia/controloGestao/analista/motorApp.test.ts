@@ -307,4 +307,22 @@ describe("motorApp · registo e conversas no servidor (07/12)", () => {
     ]);
     expect(criarMotorApp({ org: "org-1", invocar: falso([]).invocar, auth, rpc: null }).use("conversas")).toBeNull();
   });
+
+  it("acoes (bloco 3): listar, gravar e apagar só nas RPCs do acompanhamento do Controlo de Gestão", async () => {
+    const { rpc, chamadas } = rpcFalso({
+      cg_an_acoes_listar: () => ({ data: [{ id: "a1", estado: "a_tratar" }] }),
+      cg_an_acao_gravar: () => ({ data: "a1" }),
+      cg_an_acao_apagar: () => ({ data: true }),
+    });
+    const ac = criarMotorApp({ org: "org-1", invocar: falso([]).invocar, auth, registo: new Map(), rpc }).use("acoes") as {
+      listar: () => Promise<unknown[]>; gravar: (id: string | null, d: object) => Promise<string>; apagar: (id: string) => Promise<boolean>;
+    };
+    expect(await ac.listar()).toHaveLength(1);
+    expect(await ac.gravar(null, { tipo: "rever_margem", resumo: "x" })).toBe("a1");
+    expect(await ac.gravar("a1", { estado: "feito" })).toBe("a1");
+    expect(await ac.apagar("a1")).toBe(true);
+    expect(chamadas.map(([f]) => f)).toEqual(["cg_an_acoes_listar", "cg_an_acao_gravar", "cg_an_acao_gravar", "cg_an_acao_apagar"]);
+    expect(chamadas[1][1]).toEqual({ p_org: "org-1", p_id: null, p_dados: { tipo: "rever_margem", resumo: "x" } });
+    expect(criarMotorApp({ org: "org-1", invocar: falso([]).invocar, auth, rpc: null }).use("acoes")).toBeNull();
+  });
 });

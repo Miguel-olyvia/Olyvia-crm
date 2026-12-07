@@ -7,6 +7,7 @@
  *   - db         → registo do CEO (ações decididas, esboços aprovados, notas «lembra-te»), guardado no servidor por pessoa e empresa
  *                  (cg_an_memoria_ler/gravar, 07/12). Sem as funções na base: fica só em memória, nesta sessão do browser.
  *   - conversas  → conversas guardadas no servidor (cg_an_conversa_*), para reabrir. Sem as funções: null.
+ *   - acoes      → acompanhamento do que o CEO decidiu fazer (cg_an_acao*, bloco 3). O Analista nunca executa nada. Sem rpc: null.
  *   - user       → id e primeiro nome da sessão da app.
  *   - downloads  → descarga no browser (Blob + <a download>).
  *   - dictation, tts → indisponíveis nesta fase (null): a maquete esconde os botões de voz.
@@ -232,6 +233,20 @@ function criarConversas(org: string, rpc: Rpc, estado: EstadoDb) {
   };
 }
 
+/** Acompanhamento (bloco 3): o que o CEO marcou «Vou tratar». Só a tabela do Controlo de Gestão; nenhum outro módulo. */
+function criarAcoes(org: string, rpc: Rpc) {
+  const chamar = async (fn: string, args: Record<string, unknown>) => {
+    const { data, error } = await rpc(fn, { p_org: org, ...args });
+    if (error) throw erroRpc(error);
+    return data;
+  };
+  return {
+    listar: async () => ((await chamar("cg_an_acoes_listar", {})) ?? []) as Record<string, unknown>[],
+    gravar: async (id: string | null, dados: Record<string, unknown>) => (await chamar("cg_an_acao_gravar", { p_id: id ?? null, p_dados: dados })) as string,
+    apagar: async (id: string) => !!(await chamar("cg_an_acao_apagar", { p_id: id })),
+  };
+}
+
 /* ------------------------------------------------------------------ descargas */
 const TIPOS: Record<string, string> = {
   csv: "text/csv;charset=utf-8",
@@ -368,6 +383,7 @@ export function criarMotorApp({
     sample: criarSample(org, invocar),
     db: criarDb(registo, org, rpc, estado),
     conversas: rpc ? criarConversas(org, rpc, estado) : null,
+    acoes: rpc ? criarAcoes(org, rpc) : null,
     user: {
       id: async () => (await sessao())?.id ?? null,
       nome: async () => {

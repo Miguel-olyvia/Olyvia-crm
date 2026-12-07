@@ -1611,3 +1611,12 @@
 .cg-root .an-cvb span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cg-root .an-cvb:hover{border-color:hsl(var(--primary)/.5);background:hsl(var(--muted))}
 .cg-root .an-cvb .ts{color:hsl(var(--muted-foreground));font-size:12px;white-space:nowrap}
+/* 07/12 · Analista: cartão «O que fazer» e acompanhamento */
+.cg-root .an-como{margin:8px 0 2px;padding:8px 10px;border-radius:8px;background:hsl(var(--muted));font-size:12.5px}
+.cg-root .an-como b{display:block;font-weight:650;margin-bottom:2px}
+.cg-root .an-como p{margin:2px 0 0}
+.cg-root .an-lks{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 2px;font-size:12.5px}
+.cg-root .an-segb{margin:8px 0;padding-top:8px;border-top:1px dashed hsl(var(--border));font-size:12.5px}
+.cg-root .an-segb ul{margin:4px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:4px}
+.cg-root .an-dec{margin-top:12px}
+.cg-root .an-dec summary{cursor:pointer;font-size:12.5px;color:hsl(var(--muted-foreground));margin-bottom:6px}
