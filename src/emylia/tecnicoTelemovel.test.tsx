@@ -123,3 +123,21 @@ describe("os alvos de toque no telemóvel (44 px)", () => {
 });
 
 void ({} as Negocio); void trabalhoDoTecnico;
+
+describe("7/12: a tarefa começada que passou os seus dias não some do Hoje", () => {
+  it("fica à cabeça, marcada atrasada, e pede o registo (e pode terminar)", () => {
+    // começou há 4 dias, durava 2: o último dia foi p.dia-3, vai atrasada 3 dias úteis
+    const { S, d, ti } = obraComTarefa({ passados: 4, dur: 2, h: 16, regs: [{ antes: 4, horas: 8 }, { antes: 3, horas: 4 }] });
+    const L = trabalhoDoTecnico(S.deals, S.tec!);
+    expect(L[0]).toMatchObject({ ti });
+    expect(proximoPassoDoTecnico(S, S.tec!)).toMatchObject({ k: "registar", ti });
+    montar(S);
+    expect(screen.getByText("atrasada 3 dias úteis")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Enviar e terminar a tarefa/ })).toBeTruthy();
+    void d;
+  });
+  it("a que não começou e passou os dias não entra (o plano é do gestor)", () => {
+    const { S } = obraComTarefa({ passados: 4, dur: 2, h: 16, estado: "por fazer" });
+    expect(trabalhoDoTecnico(S.deals, S.tec!)).toEqual([]);
+  });
+});

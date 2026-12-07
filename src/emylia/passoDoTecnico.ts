@@ -33,7 +33,8 @@ export function passoDaTarefa(S: Pick<Estado, "deals"> | Estado, d: Negocio, ti:
   if (!registouNoDia(t, p.dia)) return "registar";
   // já registou hoje: só falta terminar quando as microtarefas estão todas feitas ou é o último dia
   const M = listaMicro(t, S as Estado, p), todos = M.length > 0 && microFeitas(t, M).size === M.length;
-  return todos || diaDaTarefa(t, p.dia) === t.dur ? "terminar" : null;
+  // (a atrasada, já fora dos seus dias, conta como no último dia)
+  return todos || (diaDaTarefa(t, p.dia) ?? t.dur) === t.dur ? "terminar" : null;
 }
 
 /** O próximo passo do técnico `tec` hoje, em todas as obras em curso (null: hoje já não há nada a pedir-lhe). */

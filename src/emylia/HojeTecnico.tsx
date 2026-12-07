@@ -31,7 +31,7 @@ import { detalheMicro, listaMicro, microFeitas, microPorDia, ritmoMicro } from "
 import { resumoEcNegocio } from "./inventario/ponteNegocios";
 import { useMateriaisDaObra } from "./real/materiaisObraReal";
 import {
-  aSeguirDoTecnico, diaDaTarefa, enviosDe, horasPorDia, instrucoesDe, rotuloDiaTarefa, tecnicosComTrabalho, terminadasHoje, trabalhoDoTecnico, type ASeguir,
+  aSeguirDoTecnico, atrasoDaTarefa, diaDaTarefa, enviosDe, horasPorDia, instrucoesDe, rotuloDiaTarefa, tecnicosComTrabalho, terminadasHoje, trabalhoDoTecnico, type ASeguir,
 } from "./trabalhoObra";
 import { AvatarTec, ChipEstado, EnvioItem, HistoricoTarefa, Miniaturas } from "./AcompanhamentoObra";
 import { EstadoFotos, FotoObra, useFotosAJuntar } from "./fotosDaObra";
@@ -423,7 +423,8 @@ function TarefaDeHoje({ ctx, d, ti }: { ctx: Ctx; d: Negocio; ti: number }) {
   const { S, A, run } = ctx;
   // 24/11: o passo a passo são as microtarefas da tarefa (as desta obra, ou do Catálogo, ou as instruções): microtarefas.ts
   const p = d.obra.plano!, t = p.tasks[ti], ex = estadoDe(t), I = instrucoesDe(t), M = listaMicro(t, S, p), feitos = microFeitas(t, M);
-  const k = diaDaTarefa(t, p.dia) ?? 1, ultimoDia = k === t.dur;
+  // 7/12: a atrasada (começada, já fora dos seus dias) está no último dia: pode terminar
+  const atraso = atrasoDaTarefa(t, p.dia), k = diaDaTarefa(t, p.dia) ?? (atraso > 0 ? t.dur : 1), ultimoDia = k === t.dur;
   const cor = t.fase ? COR_FASE[t.fase] : "#7c5ce0";
   const fase = t.fase ? FASES_OBRA[t.fase - 1] : null;
   const envHoje = enviosDe(t).filter((e) => e.dia === p.dia && (e.k === "registo" || e.k === "feita"));
@@ -447,7 +448,7 @@ function TarefaDeHoje({ ctx, d, ti }: { ctx: Ctx; d: Negocio; ti: number }) {
       {/* a obra */}
       <header className="relative p-5 pb-4 text-white" style={{ background: corr ? "linear-gradient(135deg, #dc2626, #7f1d1d)" : `linear-gradient(135deg, ${cor}, #2e1a6b)` }}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-white/80">{fase ? `Fase ${t.fase} · ${fase.curto}` : t.sk} · {rotuloDiaTarefa(t, p.dia)}</p>
+          <p className="text-sm text-white/80">{fase ? `Fase ${t.fase} · ${fase.curto}` : t.sk} · {rotuloDiaTarefa(t, p.dia) || (atraso > 0 ? <b className="rounded bg-white px-1.5 font-semibold text-amber-900">atrasada {atraso === 1 ? "1 dia útil" : `${atraso} dias úteis`}</b> : null)}</p>
           <span className="rounded-full bg-white shadow-sm"><ChipEstado e={ex} /></span>
         </div>
         <h2 className="mt-0.5 text-2xl font-semibold tracking-tight" title={t.nome}>{nomeDaTarefa(t)}</h2>

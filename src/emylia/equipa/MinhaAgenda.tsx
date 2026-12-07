@@ -17,7 +17,7 @@ import AgendaEquipa, { AgendaACarregar, Item } from "./AgendaEquipa";
 import { useEquipaReal } from "./membros";
 import type { EquipaCtx } from "./ctx";
 
-const BOTAO = "inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[15px] font-medium transition-colors hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
+const BOTAO = "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 text-[15px] font-medium transition-colors hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
 const horas = (h: number) => String(Math.round(h * 10) / 10).replace(".", ",") + " h";
 
 interface Props extends Pick<EquipaCtx, "S" | "irObra" | "irNegocio"> {

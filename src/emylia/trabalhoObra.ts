@@ -155,7 +155,7 @@ export function tempoDoDia(p: Plano, dia: number): "passado" | "hoje" | "futuro"
 export interface TrabalhoHoje { d: Negocio; ti: number; t: Tarefa }
 /** As tarefas de um técnico no dia de hoje de cada obra em curso (o protótipo não tem relógio: cada obra tem o seu dia). */
 export function trabalhoDoTecnico(deals: Negocio[], tec: string, desvio = 0): TrabalhoHoje[] {
-  const L: TrabalhoHoje[] = [];
+  const L: TrabalhoHoje[] = [], atrasadas: TrabalhoHoje[] = [];
   for (const d of deals) {
     const p = d.obra.plano;
     if (d.perdido || !p || p.estado !== "em curso") continue;
@@ -163,7 +163,11 @@ export function trabalhoDoTecnico(deals: Negocio[], tec: string, desvio = 0): Tr
     // 25/11: pela ordem da lista do plano (a que o gestor deu no Estúdio da obra)
     ordemDasTarefas(p).forEach((ti) => {
       const t = p.tasks[ti];
-      if (t.tec !== tec || diaDaTarefa(t, dia) == null) return;
+      if (t.tec !== tec) return;
+      // 7/12 (visto no ecrã do técnico): a tarefa começada que passou os seus dias sem acabar sumia do Hoje; fica, à cabeça, como atrasada
+      if (desvio === 0 && diaDaTarefa(t, dia) == null && atrasoDaTarefa(t, dia) > 0 && (estadoDe(t) === "em curso" || estadoDe(t) === "corrigir")
+        && !p.tasks.some((x) => x.corrige === ti && estadoDe(x) !== "validada")) { atrasadas.push({ d, ti, t }); return; }
+      if (diaDaTarefa(t, dia) == null) return;
       // a tarefa que está a ser corrigida sai do Hoje: o técnico trabalha na tarefa de correção
       if (p.tasks.some((x) => x.corrige === ti && estadoDe(x) !== "validada")) return;
       // hoje: as que não estão validadas; amanhã: todas as que ocupam o dia
@@ -171,8 +175,10 @@ export function trabalhoDoTecnico(deals: Negocio[], tec: string, desvio = 0): Tr
       L.push({ d, ti, t });
     });
   }
-  return L;
+  return [...atrasadas, ...L];
 }
+/** 7/12: há quantos dias (do plano, úteis) a tarefa devia ter acabado no dia `dia` (0: ainda está nos seus dias, ou não começou). */
+export const atrasoDaTarefa = (t: Tarefa, dia: number): number => Math.max(0, dia - (t.dia + t.dur - 1));
 /** 19/11 (Rúben: concluir no Estúdio da obra mostra-se no Hoje do técnico): as tarefas do técnico que ficaram terminadas e validadas
  *  hoje (por ele, ou dadas por feitas no Estúdio pelo responsável). Saem da lista de trabalho, mas o técnico vê que estão fechadas e por
  *  quem. `quem`: quem a validou; `porOutro`: foi o responsável que a deu por feita (sem registo de «feita» do técnico). */
