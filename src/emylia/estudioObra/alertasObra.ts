@@ -7,7 +7,8 @@ import { motivoOcupado, obraQueOcupa, tecnicosDoOficio } from "../preparacaoObra
 import { materiaisPorFase } from "../obraOps";
 import type { ResumoEcNeg } from "../inventario/ponteNegocios";
 import { dataCurta } from "../planoObra";
-import { antecessoras, comecada, dataDoDia, derrapagem, diasDeAtraso, diasSemNinguem, estadoVivo, nomeNoPlano, replanear } from "./planoVivo";
+import { antecessoras, comecada, dataDoDia, derrapagem, diasDeAtraso, diasSemNinguem, estadoVivo, nomeNoPlano, replanear, type Replano } from "./planoVivo";
+import { enviosDe } from "../trabalhoObra";
 
 export type Nivel = "critico" | "atencao" | "oportunidade";
 export type AcaoAlerta =
@@ -48,6 +49,30 @@ export function tarefaParaOBuraco(p: Plano, ini: number, ocup: Map<string, Set<s
     .sort((a, b) => a.t.dia - b.t.dia);
   return cands[0]?.ti ?? null;
 }
+
+/** 7/12 (Rúben: «otimiza a gestão da obra, inova ainda mais»): o ritmo de uma tarefa em curso, para ver o atraso ANTES de ele chegar.
+ *  Pelas horas registadas nos dias que já passaram (sem contar hoje): a quantas horas por dia vai, quantas faltam, quantos dias úteis
+ *  isso pede e quantos o plano lhe dá (com hoje). `aMais` > 0: ao ritmo dos registos, acaba depois do previsto. `semRegisto`: os dias
+ *  úteis desde o último registo (0 se registou ontem ou hoje). Só para as que têm horas previstas e já levam 2 dias. */
+export interface RitmoTarefa { ritmo: number; faltaH: number; precisa: number; restantes: number; aMais: number; semRegisto: number; ultimo: number | null }
+export function ritmoDaTarefa(t: Plano["tasks"][number], p: Plano): RitmoTarefa | null {
+  if (p.estado !== "em curso" || estadoVivo(t, p) !== "em curso" || !(t.h > 0)) return null;
+  const passados = p.dia - t.dia;
+  if (passados < 2) return null;
+  const horas = t.exec?.horas ?? 0, faltaH = Math.max(0, t.h - horas);
+  if (faltaH <= 0) return null; // já leva as horas todas: é o Agente da Margem que fala
+  const restantes = t.dia + t.dur - p.dia;
+  if (restantes <= 0) return null; // já está atrasada: é o alerta do atraso
+  const E = enviosDe(t).filter((e) => e.k === "registo" || e.k === "feita");
+  const ult = E.reduce((a, e) => Math.max(a, e.dia), -1);
+  const semRegisto = ult < 0 ? passados : Math.max(0, p.dia - 1 - ult);
+  const ritmo = horas / passados;
+  // sem horas nenhumas, não há ritmo: conta-se como se começasse hoje ao ritmo previsto
+  const porDia = ritmo > 0 ? ritmo : t.h / Math.max(1, t.dur);
+  const precisa = Math.ceil(faltaH / porDia - 1e-9);
+  return { ritmo, faltaH, precisa, restantes, aMais: Math.max(0, precisa - restantes), semRegisto, ultimo: ult >= 0 ? ult : null };
+}
+const r1 = (n: number) => (Math.round(n * 10) / 10).toLocaleString("pt-PT");
 
 export function alertasDaObra(d: Negocio, S: Pick<Estado, "deals">, ocup: Map<string, Set<string>>, inv?: ResumoEcNeg | null): Alerta[] {
   const p = d.obra.plano;
@@ -99,6 +124,36 @@ export function alertasDaObra(d: Negocio, S: Pick<Estado, "deals">, ocup: Map<st
     }
     if (!t.tec && v !== "validada") L.push({ id: `sem-${ti}`, nivel: "critico", ti, t: `${t.nome} não tem técnico`, sub: "Escolha quem a faz.", acoes: [{ rot: "Abrir", a: { k: "tarefa", ti } }] });
   });
+
+  // 7/12: o radar do ritmo. A tarefa em curso que, ao ritmo dos registos, não cabe nos dias que lhe faltam (ou que ficou sem registos):
+  // avisa-se antes de ela se atrasar, com o que custa ao resto da obra prolongá-la já (face a pôr o plano em dia, sem mais nada)
+  if (vivo) {
+    let base: Replano | null = null;
+    let n = 0;
+    for (const [ti, t] of p.tasks.entries()) {
+      if (n >= 4) break;
+      const r = ritmoDaTarefa(t, p);
+      if (!r || (r.aMais < 1 && r.semRegisto < 2)) continue;
+      n++;
+      const nome = nomeNoPlano(p, t);
+      let custo = "";
+      if (r.aMais >= 1) {
+        base ??= replanear(p, ocup, { adiantar: false });
+        const com = replanear(p, ocup, { adiantar: false, forcar: { ti, dia: t.dia, dur: t.dur + r.aMais } });
+        const fimAnda = com.fimDepois - base.fimDepois;
+        const empurra = com.plano.tasks.filter((x, i) => i !== ti && x.dia > base!.plano.tasks[i].dia).length;
+        custo = fimAnda > 0 ? ` Prolongar já empurra ${empurra} ${empurra === 1 ? "tarefa" : "tarefas"} e o fim da obra ${dias(fimAnda)}.`
+          : empurra > 0 ? ` Prolongar já empurra ${empurra} ${empurra === 1 ? "tarefa" : "tarefas"}, sem mexer no fim da obra.` : " Prolongar já não mexe em mais nada.";
+      }
+      const ritmoTxt = r.ritmo > 0 ? `${r1(r.ritmo)} h por dia` : "sem horas registadas";
+      const t1 = r.semRegisto >= 2 ? `${nome} está sem registos há ${dias(r.semRegisto)}` : `${nome} vai acabar ${dias(r.aMais)} depois do previsto`;
+      const parado = r.semRegisto < 2 ? "" : r.ultimo != null ? `${quem(t.tec)} não regista nada desde ${quando(p, r.ultimo)}. ` : `${quem(t.tec)} ainda não registou nada desde que começou, a ${quando(p, t.dia)}. `;
+      const sub = parado
+        + `Ao ritmo dos registos (${ritmoTxt}) faltam ${r1(r.faltaH)} h, que pedem ${dias(r.precisa)}, e o plano dá-lhe ${dias(r.restantes)}.${custo}`;
+      L.push({ id: `ritmo-${ti}`, nivel: "atencao", ti, t: t1, sub,
+        acoes: [...(r.aMais >= 1 ? [{ rot: `Prolongar ${dias(r.aMais)}`, a: { k: "prolongar" as const, ti, dur: t.dur + r.aMais } }] : []), { rot: "Abrir", a: { k: "tarefa", ti } }] });
+    }
+  }
 
   // os imprevistos que esperam pela empresa (a proposta ao cliente, ou decidir depois de ele recusar) e os que esperam pelo cliente
   for (const im of imprevistosDe(d)) {

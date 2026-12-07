@@ -66,7 +66,7 @@ import { AgendaEquipa, ComandoHoje, DiarioObra, FechoVivo, PontoDaSemana, Previs
 import { ROTULO_VIVO, fimFeito, replanearLigacao, comRestricao, naoCabem, conflitosNovos, ligacoesDoPlano, nomeCurtoTarefa, nomeNoPlano, porqueNaoLigar, rotuloVivo, dataDoDia, derrapagem, diasDeAtraso, estadoVivo, feitoDe, replanear, replanoDe, simularAtraso, type ConflitoFora, type EstadoVivo, type Replano } from "./planoVivo";
 import { alertasDaObra, type AcaoAlerta, type Alerta } from "./alertasObra";
 import { custoDosNossos, pedePorque, type AjusteObra } from "./quemPaga";
-import { contasDaObra } from "./contasDaObra";
+import { contasDaObra, type ContasObra } from "./contasDaObra";
 import { PorqueAjuste, type ImprevistoInicial } from "./PorqueAjuste";
 import { tomarPainelObra } from "./painelPedido";
 import { AdendasDaObra } from "./AdendasObra";
@@ -91,6 +91,13 @@ import { partesDe } from "../partesBarra";
 import { fasesEmTexto, larguraDaPrimeira, mascaraDasFases, NomesDasFases } from "./FasesNaBarra";
 
 const SEM = ["D", "S", "T", "Q", "Q", "S", "S"];
+/** 7/12: a previsão, a margem ao vivo e o caminho crítico guardam-se com as contas da obra (refazem-se quando elas se refazem) */
+const vivas = new WeakMap<ContasObra, ReturnType<typeof obraViva>>();
+function vivaDe(c: ContasObra, d: Negocio, S: Ctx["S"]): ReturnType<typeof obraViva> {
+  let v = vivas.get(c);
+  if (!v) { v = obraViva(d, S); vivas.set(c, v); }
+  return v;
+}
 const MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const COL_GANTT = 38; // px por dia útil
 const COL_TEC = 84; // 23/11: na vista por técnico, para o nome do serviço caber
@@ -370,11 +377,16 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
   }, [chaveAvisos, degrauEquipa, planeiaAv]);
   // ao sair do Estúdio, o que estava para sair sozinho sai já
   useEffect(() => () => { try { const x = pendentes.current; if (x.L.length) x.enviar(x.L, true); } catch { /* o ecrã já fechou */ } }, []);
+  // 2/12: as medidas das áreas da casa (as divisões das tarefas no Gantt). 7/12: antes do «return» (um hook depois dele rebentava o ecrã
+  // quando a obra ganhava ou perdia o plano com o Estúdio aberto)
+  const medidasCasa = useMemo(() => medidasDasAreas(d), [d.f, d.linha]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!p) return null;
   // as outras obras (para os técnicos noutra obra): lê-se a cada desenho, porque o estado muda no sítio
   // 27/11 (Rúben: «sinto o estúdio lento»): a ocupação, os alertas e as propostas dos agentes fazem-se uma vez e guardam-se enquanto a
   // obra e os dados da página não mudam (contasDaObra.ts); antes refaziam-se a cada clique, painel ou separador
-  const contas = contasDaObra(ctx, d, S, inv);
+  // 7/12 (Rúben: «otimiza a gestão da obra»): a chave é o contexto da página (ctx0). O `ctx` daqui refaz-se a cada desenho (o run com os
+  // passos), e com ele a guarda nunca acertava: tudo se refazia a cada clique, painel ou separador
+  const contas = contasDaObra(ctx0, d, S, inv);
   const ocup = contas.ocup;
   const R: Replano | null = previa ? (previa.k === "atraso" ? simularAtraso(p, previa.ti, previa.dias, ocup) : previa.k === "ligar" ? replanearLigacao(p, previa.para, previa.de, previa.ligar, ocup)
     : previa.k === "restricao" ? replanear(comRestricao(p, previa.tec, previa.dias), ocup, { adiantar: false }) : replanear(p, ocup, { adiantar: previa.adiantar }))
@@ -394,7 +406,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
   const fimR = R ? R.fimDepois : fim;
   const inicio = inicioDoPlano(p) ?? new Date();
   // 12/11: os números vivos (a previsão vai além do fim do plano: as datas têm de chegar lá)
-  const viva = obraViva(d, S);
+  const viva = vivaDe(contas, d, S);
   const nDias = Math.max(fim, fimR, viva.prev ? viva.prev.ate : 0) + 3;
   const dias = diasDaObra(inicio, nDias, p.trabalho);
   const PV = porValidar(p);
@@ -410,12 +422,12 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
   // 23/11: cada mudança fica nos passos (anular / refazer, no topo); o «Desfazer» de 7 segundos saiu
   const mudar = (_ti: number, fn: () => void) => fazer(fn);
   diasRef.current = dias;
-  const porAvisar = comTecnicos(p) && baseAv.current ? avisosPorDar(p, baseAv.current, quandoP).filter((x) => tocadas.current.has(x.ti)) : [];
+  // 7/12: é a mesma conta de cima (o mesmo plano, no mesmo desenho): não se refaz
+  const porAvisar = porAvisarAv;
   const deFerias = (tec: string, iso: string) => ausenteNoRh(tec, iso) || !!TECS.find((y) => y.id === tec)?.feriasDatas?.includes(iso);
   const foraDaObra = (tec: string, k: number) => { const x = dias[k]; if (!x) return false; const iso = isoDia(x); return deFerias(tec, iso) || !!ocup.get(tec)?.has(iso); };
   const podeMexer = (ti: number) => planeia && !acabou && !porqueNaoMexe(p, ti);
   // 2/12: as medidas das áreas da casa (as divisões das tarefas no Gantt)
-  const medidasCasa = useMemo(() => medidasDasAreas(d), [d.f, d.linha]); // eslint-disable-line react-hooks/exhaustive-deps
   const podeCriar = planeia && !acabou;
   // 12/11 (Rúben: «quem paga?»): com a obra em curso, juntar uma tarefa, prolongá-la (dias ou horas) ou dar-lhe um atraso pergunta porquê
   // antes de mudar o plano. As peças partilhadas (o painel da tarefa, a tarefa nova, o Gantt) mudam pelo `ctxObra`, que desvia essas mudanças.

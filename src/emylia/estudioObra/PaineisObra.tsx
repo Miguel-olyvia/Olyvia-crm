@@ -10,7 +10,7 @@
 import { ZonaLargarFotos } from "../ZonaLargarFotos";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, ArrowUpRight, CalendarClock, Wrench, Camera, Check, CheckCircle2, ChevronRight, Clock, Minus, Package, Pause, Play, Plus, RotateCcw, Scissors, Send, ShieldCheck, TrendingUp, Undo2, Users, X } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, CalendarClock, Gauge, Wrench, Camera, Check, CheckCircle2, ChevronRight, Clock, Minus, Package, Pause, Play, Plus, RotateCcw, Scissors, Send, ShieldCheck, TrendingUp, Undo2, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { TECS, eur, nfmt, type MatTarefa, type Negocio, type Plano, type Tarefa } from "../motor";
@@ -44,6 +44,7 @@ import { modoReal } from "../acessosPortal";
 import { useReduzir, MOLA } from "../movimento";
 import { podeNeg } from "../permissoes";
 import { ROTULO_VIVO, diasDeAtraso, estadoVivo, nomeCurtoTarefa, type EstadoVivo } from "./planoVivo";
+import { ritmoDaTarefa } from "./alertasObra";
 
 const primeiro = (n: string) => n.split(" ")[0];
 const dd = (n: number) => `${n} ${Math.abs(n) === 1 ? "dia" : "dias"}`;
@@ -61,6 +62,24 @@ export function ChipVivo({ t, p }: { t: Tarefa; p: Plano }) {
 
 /* ================================================================== a execução da tarefa aberta */
 const MOTIVOS_PAUSA = ["Falta material", "O cliente pediu", "Outra frente da obra", "Tempo", "Espera por outro ofício"];
+/** 7/12: o ritmo da tarefa em curso, ao pé da barra das horas: a quantas horas por dia vai e se cabe nos dias que lhe faltam. */
+export function RitmoDaTarefa({ t, p }: { t: Tarefa; p: Plano }) {
+  const r = ritmoDaTarefa(t, p);
+  if (!r) return null;
+  const dd = (n: number) => `${n} ${n === 1 ? "dia útil" : "dias úteis"}`;
+  const mau = r.aMais >= 1 || r.semRegisto >= 2;
+  return (
+    <p role="status" aria-label="Ritmo da tarefa" className={cn("flex items-start gap-1.5 text-sm", mau ? "text-amber-800 dark:text-amber-300" : "text-muted-foreground")}>
+      <Gauge className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+      <span>
+        {r.ritmo > 0 ? `Ritmo de ${nfmt(Math.round(r.ritmo * 10) / 10)} h por dia. ` : "Ainda sem horas registadas. "}
+        {r.aMais >= 1 ? `A este ritmo acaba ${dd(r.aMais)} depois do previsto.` : `Cabe nos ${dd(r.restantes)} que faltam.`}
+        {r.semRegisto >= 2 ? ` Sem registos há ${dd(r.semRegisto)}.` : ""}
+      </span>
+    </p>
+  );
+}
+
 export function ExecucaoTarefa({ ctx, d, ti, simular, simulado, imprevisto }: {
   ctx: Ctx; d: Negocio; ti: number; simular: (dias: number) => void; simulado: number; imprevisto: () => void;
 }) {
@@ -105,6 +124,7 @@ export function ExecucaoTarefa({ ctx, d, ti, simular, simulado, imprevisto }: {
         <motion.div className="h-full rounded-full" style={{ background: COR_FASE[t.fase ?? 1] }} initial={reduzir ? false : { width: 0 }}
           animate={{ width: `${Math.min(100, acabou ? 100 : (horas / Math.max(0.5, t.h)) * 100)}%` }} transition={{ duration: 0.5 }} />
       </div>
+      <RitmoDaTarefa t={t} p={p} />
       {t.exec?.pausa && <p className="text-sm text-muted-foreground">Pausada {t.exec.pausa.q}: {t.exec.pausa.motivo}</p>}
       {t.exec?.motivo && (v === "corrigir" || v === "em curso") && <p className="text-sm text-destructive">Pedido: {t.exec.motivo}</p>}
       {t.bloqueio && <p className="text-sm text-muted-foreground">Parada por um imprevisto, à espera do cliente.</p>}
