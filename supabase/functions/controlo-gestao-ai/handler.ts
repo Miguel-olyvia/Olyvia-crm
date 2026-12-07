@@ -9,6 +9,7 @@
 import { AuthError, resolveCallerIdentity } from "../_shared/auth.ts";
 import { corpoGemini, limparTexto, type RespostaAnalista, respostaDoGemini, type Uso, validarPedido, LIMITES } from "./conversao.ts";
 import { instrucaoSistema } from "./prompt.ts";
+import { type ContextoSelo, lerSelo, MAX_VOLTAS_GRATIS, selar } from "./selo.ts";
 
 export const CUSTO_CREDITOS = 2;
 // cada volta de ferramentas é um pedido: uma análise a fundo pode fazer até 16 seguidos
@@ -52,6 +53,8 @@ export interface Dependencias {
   modelos: Modelos;
   cors: Record<string, string>;
   registar?: (metricas: Record<string, unknown>) => void;
+  /** chave do selo HMAC das chamadas de ferramenta (selo.ts); nunca sai do servidor */
+  segredoSelo: string;
   /** testes: espera entre as duas tentativas de confirmar o acesso */
   esperaAcessoMs?: number;
 }
@@ -133,13 +136,13 @@ export async function tratarPedido(req: Request, deps: Dependencias): Promise<Re
     throw e;
   }
 
-  // 2) pedido
+  // 2) pedido (07/12: o tamanho conta-se em bytes enquanto se lê, sem ler primeiro o corpo todo para a memória)
   const tamanho = Number(req.headers.get("content-length") ?? "0");
   if (tamanho > LIMITES.corpoBytes) return erro("pedido_invalido", "Pedido grande demais.", cors);
   let corpo: unknown;
   try {
-    const texto = await req.text();
-    if (texto.length > LIMITES.corpoBytes) return erro("pedido_invalido", "Pedido grande demais.", cors);
+    const texto = await lerCorpo(req, LIMITES.corpoBytes);
+    if (texto === null) return erro("pedido_invalido", "Pedido grande demais.", cors);
     corpo = JSON.parse(texto);
   } catch {
     return erro("pedido_invalido", "Corpo JSON inválido.", cors);
@@ -174,9 +177,22 @@ export async function tratarPedido(req: Request, deps: Dependencias): Promise<Re
     return erro("limite", "Demasiados pedidos. Tente novamente daqui a pouco.", cors, { "Retry-After": String(limite.retryAfterSeconds) });
   }
 
-  // 5) créditos: só no primeiro pedido de cada pergunta (última mensagem do utilizador); continuações com resultados não cobram
+  // 5) créditos: só no primeiro pedido de cada pergunta (última mensagem do utilizador). Uma continuação (resultados de
+  //    ferramentas) só não cobra se responder a chamadas seladas por este servidor para este utilizador e empresa, há menos
+  //    de 15 min e com menos de MAX_VOLTAS_GRATIS voltas (selo.ts); senão conta como pergunta nova.
+  const ctxSelo: ContextoSelo = { segredo: deps.segredoSelo, utilizador, org: pedido.org };
   const ultima = pedido.messages[pedido.messages.length - 1];
-  const cobra = ultima.role === "user";
+  let cobra = ultima.role === "user";
+  let volta = 1;
+  if (!cobra) {
+    const ultimoAssistente = [...pedido.messages].reverse().find((m) => m.role === "assistant");
+    const chamadas = ultimoAssistente && ultimoAssistente.role === "assistant" ? ultimoAssistente.calls ?? [] : [];
+    const selos = await Promise.all(chamadas.map((c) => lerSelo(c.id, ctxSelo)));
+    const valido = selos.length > 0 && selos.every((s) => s !== null);
+    const v = valido ? Math.max(...selos.map((s) => s!.volta)) : Infinity;
+    if (v >= MAX_VOLTAS_GRATIS) cobra = true;
+    else volta = v + 1;
+  }
   if (cobra) {
     const c = await deps.cobrar(pedido.org, CUSTO_CREDITOS);
     if (c.blocked) return erro("sem_creditos", "A empresa não tem créditos de IA disponíveis.", cors);
@@ -199,6 +215,7 @@ export async function tratarPedido(req: Request, deps: Dependencias): Promise<Re
     n_mensagens: pedido.messages.length,
     n_ferramentas: pedido.tools.length,
     cobrou: cobra,
+    volta,
     ms: Date.now() - inicio,
   };
 
@@ -215,5 +232,34 @@ export async function tratarPedido(req: Request, deps: Dependencias): Promise<Re
     tokens_saida: resultado.uso.saida ?? null,
     resultado: resultado.resposta.tipo,
   });
-  return json(resultado.resposta, 200, cors);
+  const resposta = resultado.resposta;
+  if (resposta.tipo === "ferramentas") {
+    resposta.calls = await Promise.all(resposta.calls.map(async (c) => ({ ...c, id: await selar(c.id, volta, ctxSelo) })));
+  }
+  return json(resposta, 200, cors);
+}
+
+/** Lê o corpo contando bytes; null se passar de `max` (pára de ler logo). */
+async function lerCorpo(req: Request, max: number): Promise<string | null> {
+  if (!req.body) return "";
+  const leitor = req.body.getReader();
+  const partes: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await leitor.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > max) {
+      await leitor.cancel();
+      return null;
+    }
+    partes.push(value);
+  }
+  const tudo = new Uint8Array(total);
+  let i = 0;
+  for (const p of partes) {
+    tudo.set(p, i);
+    i += p.byteLength;
+  }
+  return new TextDecoder().decode(tudo);
 }

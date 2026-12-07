@@ -34,7 +34,7 @@ Deno.test("validarPedido: recusa org inválida, mensagens a mais, última do ass
     tools: [],
   }).ok);
   const t = { name: "f", description: "d", parameters: {} };
-  assert(!validarPedido({ org: ORG, messages: [{ role: "user", content: "a" }], tools: Array(21).fill(0).map((_, i) => ({ ...t, name: `f${i}` })) }).ok);
+  assert(!validarPedido({ org: ORG, messages: [{ role: "user", content: "a" }], tools: Array(25).fill(0).map((_, i) => ({ ...t, name: `f${i}` })) }).ok);
   assert(!validarPedido({ org: ORG, messages: [{ role: "user", content: "x".repeat(4001) }], tools: [] }).ok);
 });
 

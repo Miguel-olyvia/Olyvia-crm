@@ -57,6 +57,7 @@ function montar(o: Opcoes = {}) {
       return Promise.resolve(respostas.shift() ?? { status: 500 });
     },
     modelos: { principal: "gemini-3.8-flash", reserva: "gemini-3.5-flash", rapido: "gemini-3.5-flash-lite" },
+    segredoSelo: "segredo-de-teste",
     cors: { "Access-Control-Allow-Origin": "https://www.olyvia-ai.com" },
     registar: (m) => registo.metricas.push(m),
   };
@@ -245,4 +246,94 @@ Deno.test("dados pessoais saem limpos para o modelo", async () => {
   assert(!enviado.includes("\"912345678\""));
   assert(enviado.includes("\"total\":912345678"));
   assert(enviado.includes("Rui"));
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 07/12 · selo das continuações: só é gratuita a continuação de chamadas seladas por este servidor
+// ---------------------------------------------------------------------------------------------------------------------
+const TOOLS = [{ name: "margem_mes", description: "Margem do mês", parameters: { type: "object", properties: {} } }];
+const CHAMADA_GEMINI = { status: 200, json: { candidates: [{ content: { parts: [{ functionCall: { name: "margem_mes", args: {} }, thoughtSignature: "SIG" }] } }] } };
+
+async function primeiraVolta() {
+  const { deps } = montar({ respostas: [CHAMADA_GEMINI] });
+  const j = await (await tratarPedido(pedido({ ...BASE, tools: TOOLS }), deps)).json();
+  return j.calls as Array<{ id: string; name: string; args: unknown }>;
+}
+const continuacao = (calls: Array<{ id: string; name: string }>, org = ORG) => ({
+  ...BASE, org, tools: TOOLS,
+  messages: [...BASE.messages, { role: "assistant", calls }, ...calls.map((c) => ({ role: "tool", id: c.id, name: c.name, result: { margem: 0.31 } }))],
+});
+
+Deno.test("selo: o id devolvido leva o selo e mantém a assinatura do Gemini", async () => {
+  const calls = await primeiraVolta();
+  assert(/^cg_[0-9a-f]{16}\.1\.\d+\.[A-Za-z0-9_-]{22}~SIG$/.test(calls[0].id), calls[0].id);
+  assertEquals(assinaturaDoId(calls[0].id), "SIG");
+});
+
+Deno.test("selo: continuação inventada pelo browser (sem selo) cobra como pergunta nova", async () => {
+  const { deps, registo } = montar();
+  const r = await tratarPedido(pedido(continuacao([{ id: novoId("SIG"), name: "margem_mes" }])), deps);
+  assertEquals(r.status, 200);
+  assertEquals(registo.cobrancas, 1);
+});
+
+Deno.test("selo: id alterado, outra empresa ou outra chave cobram; o selo certo não cobra", async () => {
+  const calls = await primeiraVolta();
+  const certo = montar();
+  await tratarPedido(pedido(continuacao(calls)), certo.deps);
+  assertEquals(certo.registo.cobrancas, 0);
+
+  const alterado = calls.map((c) => ({ ...c, id: c.id.replace(".1.", ".2.") }));
+  const a = montar();
+  await tratarPedido(pedido(continuacao(alterado)), a.deps);
+  assertEquals(a.registo.cobrancas, 1);
+
+  const outra = montar();
+  await tratarPedido(pedido(continuacao(calls, "6143a685-9999-4222-8333-444455556666")), outra.deps);
+  assertEquals(outra.registo.cobrancas, 1);
+
+  const chave = montar();
+  chave.deps.segredoSelo = "outra-chave";
+  await tratarPedido(pedido(continuacao(calls)), chave.deps);
+  assertEquals(chave.registo.cobrancas, 1);
+});
+
+Deno.test("selo: as voltas contam; à 16.ª a continuação já cobra", async () => {
+  const { selar, MAX_VOLTAS_GRATIS } = await import("./selo.ts");
+  const ctx = { segredo: "segredo-de-teste", utilizador: "user-1", org: ORG };
+  const v15 = [{ id: await selar(novoId("SIG"), MAX_VOLTAS_GRATIS - 1, ctx), name: "margem_mes" }];
+  const a = montar({ respostas: [CHAMADA_GEMINI] });
+  const j = await (await tratarPedido(pedido(continuacao(v15)), a.deps)).json();
+  assertEquals(a.registo.cobrancas, 0);
+  assert(j.calls[0].id.includes(`.${MAX_VOLTAS_GRATIS}.`));
+  const b = montar();
+  await tratarPedido(pedido(continuacao(j.calls)), b.deps);
+  assertEquals(b.registo.cobrancas, 1);
+});
+
+Deno.test("selo: fora de prazo (mais de 15 min) cobra", async () => {
+  const { selar, VALIDADE_SELO_MS } = await import("./selo.ts");
+  const ctx = { segredo: "segredo-de-teste", utilizador: "user-1", org: ORG };
+  const velho = [{ id: await selar(novoId(), 1, ctx, Date.now() - VALIDADE_SELO_MS - 1000), name: "margem_mes" }];
+  const { deps, registo } = montar();
+  await tratarPedido(pedido(continuacao(velho)), deps);
+  assertEquals(registo.cobrancas, 1);
+});
+
+Deno.test("corpo enviado aos bocados acima do limite → 400 sem ler tudo", async () => {
+  const { deps, registo } = montar();
+  const pedaco = new TextEncoder().encode("x".repeat(256 * 1024));
+  let enviados = 0;
+  const corpo = new ReadableStream<Uint8Array>({
+    pull(c) {
+      if (enviados++ < 40) c.enqueue(pedaco); else c.close();
+    },
+  });
+  const req = new Request("http://localhost/functions/v1/controlo-gestao-ai", {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer jwt-do-utilizador" }, body: corpo,
+  });
+  const r = await tratarPedido(req, deps);
+  assertEquals(r.status, 400);
+  assert(enviados < 40, `leu ${enviados} pedaços`);
+  assertEquals(registo.modelos.length, 0);
 });

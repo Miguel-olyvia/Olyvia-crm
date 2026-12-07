@@ -94,9 +94,16 @@ describe("Pessoas · ocupação: carregar numa célula mostra as obras e tarefas
     await new Promise((ok) => setTimeout(ok, 50));
     const ob = raiz.querySelector('tr[data-go="obra:OB-0001"]')!.textContent || "";
     expect(ob).toContain("25/11");
-    // atrasadas pelo plano: Proteções e Demolir (a validada e a em curso não), no aviso do sino
+    // atrasadas pelo plano: Proteções e Demolir (a validada e a em curso não), nos avisos de gestão (07/12: o sino abre
+    // os alertas no momento; os avisos ficam em «Ver todos os avisos de gestão»)
     raiz.querySelector<HTMLButtonElement>("#bellBtn")!.click();
     await new Promise((ok) => setTimeout(ok, 50));
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await new Promise((ok) => setTimeout(ok, 50));
+    raiz.querySelector<HTMLButtonElement>('[data-alm="avisos"]')!.click();
+    await new Promise((ok) => setTimeout(ok, 50));
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await new Promise((ok) => setTimeout(ok, 100));
     expect(raiz.textContent).toContain("OB-0001: 2 tarefa(s) atrasada(s) no plano");
   });
 
