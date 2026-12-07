@@ -28,7 +28,8 @@ const OFICIOS = ["Canalização", "Eletricidade", "Revestimentos", "Carpintaria"
 /* ================================================================== registar */
 type Escolha = Gravidade | "aviso";
 /** 19/11 (auditoria): o que o registo leva já preenchido: «Faltou material» (o Hoje do técnico) abre-o com o tipo e o texto. */
-export interface InicialImprevisto { tipo?: "material"; texto?: string }
+/** 7/12: o técnico que vê pelo ritmo que não acaba a tempo abre-o com «Atrasa» e os dias que lhe faltam. */
+export interface InicialImprevisto { tipo?: "material"; texto?: string; grav?: Escolha; dias?: number }
 
 export function RegistarImprevisto({ ctx, d, ti, fechar, inicial }: { ctx: Ctx; d: Negocio; ti?: number; fechar: () => void; inicial?: InicialImprevisto }) {
   const { S, A, run } = ctx;
@@ -42,9 +43,9 @@ export function RegistarImprevisto({ ctx, d, ti, fechar, inicial }: { ctx: Ctx; 
   const [onde, setOnde] = useState("");
   // 20/11 (auditoria, Lote 3): guardada na base ao escolher (fica a referência)
   const F = useFotosAJuntar(d.id, 1), foto = F.fotos[0] ?? null;
-  const [grav, setGrav] = useState<Escolha>("impede");
+  const [grav, setGrav] = useState<Escolha>(inicial?.grav ?? "impede");
   const [tarefas, setTarefas] = useState<number[]>(ti != null && afetaveis.includes(ti) ? [ti] : []);
-  const [dias, setDias] = useState(1);
+  const [dias, setDias] = useState(Math.max(1, inicial?.dias ?? 1));
   const input = useRef<HTMLInputElement>(null);
   const falta = [!texto.trim() && (material ? "o material que faltou" : "o que encontrou"), grav !== "aviso" && !tarefas.length && "as tarefas afetadas", F.aGuardar > 0 && "acabar de guardar a fotografia"].filter(Boolean) as string[];
   const enviar = () => run(() => {

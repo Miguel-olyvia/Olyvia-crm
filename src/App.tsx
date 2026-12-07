@@ -172,6 +172,7 @@ const BookingConfirm = lazy(() => import("./pages/BookingConfirm"));
 const EstudioProjeto = lazy(() => import("./pages/prototipo-estudio/EstudioProjeto"));
 const PrototipoEstudioPlano = lazy(() => import("./pages/prototipo-estudio/PrototipoEstudioPlano"));
 const PrototipoEstudioObra = lazy(() => import("./pages/prototipo-estudio/PrototipoEstudioObra"));
+const PrototipoTecnico = lazy(() => import("./pages/prototipo-estudio/PrototipoTecnico"));
 const PrototipoNegocioSimples = lazy(() => import("./pages/prototipo-estudio/PrototipoNegocioSimples"));
 const EquipasObra = lazy(() => import("./pages/EquipasObra"));
 const PlaneadorCozinha = lazy(() => import("./pages/prototipo-estudio/cozinha/PlaneadorCozinha"));
@@ -270,6 +271,7 @@ const App = () => (
                   <Route path="/prototipo/estudio" element={<EstudioProjeto />} />
                   <Route path="/prototipo/estudio-plano" element={<PrototipoEstudioPlano />} />
                   <Route path="/prototipo/estudio-obra" element={<PrototipoEstudioObra />} />
+                  <Route path="/prototipo/tecnico" element={<PrototipoTecnico />} />
                   <Route path="/prototipo/negocio-simples" element={<PrototipoNegocioSimples />} />
                   <Route path="/prototipo/cozinha" element={<PlaneadorCozinha />} />
                   {/* Portal do colaborador de exemplo (página pública, sem sessão: acesso temporário pelo link) */}

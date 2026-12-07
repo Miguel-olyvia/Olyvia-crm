@@ -39,6 +39,9 @@ import { AvisosDoTecnico } from "./AvisosTecnico";
 import { RegistarImprevisto } from "./ImprevistosObra";
 import { estadoVivo } from "./estudioObra/planoVivo";
 import { podeNaObra } from "./supervisorObra";
+import { ritmoDaTarefa } from "./estudioObra/alertasObra";
+import { alvoDoPasso, proximoPassoDoTecnico } from "./passoDoTecnico";
+import type { Mat } from "./obraOps";
 
 // 22/10: "A minha agenda" (a semana da pessoa do RH deste papel, a mesma da RH › Agenda; equipa/MinhaAgenda.tsx), carregada à parte
 const MinhaAgenda = lazy(() => import("./equipa/MinhaAgenda"));
@@ -84,16 +87,16 @@ function PorValidar({ ctx, eu, nome }: { ctx: Ctx; eu: string; nome: string }) {
                   {!!e?.fotos?.length && <div className="mt-2"><Miniaturas fotos={e.fotos.slice(-4)} tam="h-16 w-24" /></div>}
                 </div>
                 <div className="flex shrink-0 gap-2">
-                  <Button type="button" className="min-h-10" onClick={() => run(() => A.validarTarefa(d.id, ti))}><Check className="mr-1.5 h-4 w-4" aria-hidden="true" />Validar</Button>
-                  <Button type="button" variant="outline" className="min-h-10" aria-expanded={corrigir === k} onClick={() => { setCorrigir(corrigir === k ? null : k); setMotivo(""); }}>Pedir correção</Button>
+                  <Button type="button" className="min-h-11" onClick={() => run(() => A.validarTarefa(d.id, ti))}><Check className="mr-1.5 h-4 w-4" aria-hidden="true" />Validar</Button>
+                  <Button type="button" variant="outline" className="min-h-11" aria-expanded={corrigir === k} onClick={() => { setCorrigir(corrigir === k ? null : k); setMotivo(""); }}>Pedir correção</Button>
                 </div>
               </div>
               {corrigir === k && (
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                   <label className="sr-only" htmlFor={`motivo-${k}`}>O que falta corrigir</label>
                   <input id={`motivo-${k}`} value={motivo} onChange={(ev) => setMotivo(ev.target.value)} placeholder="O que falta corrigir"
-                    className="min-h-10 flex-1 rounded-xl border border-input bg-card px-3 text-[15px]" />
-                  <Button type="button" className="min-h-10" disabled={!motivo.trim()} onClick={() => { run(() => A.pedirCorrecao(d.id, ti, motivo)); setCorrigir(null); setMotivo(""); }}>Enviar ao técnico</Button>
+                    className="min-h-11 flex-1 rounded-xl border border-input bg-card px-3 text-[15px]" />
+                  <Button type="button" className="min-h-11" disabled={!motivo.trim()} onClick={() => { run(() => A.pedirCorrecao(d.id, ti, motivo)); setCorrigir(null); setMotivo(""); }}>Enviar ao técnico</Button>
                 </div>
               )}
             </li>
@@ -338,7 +341,7 @@ export function HojeTecnico(ctx: Ctx) {
           const n = trabalhoDoTecnico(S.deals, x.id).length;
           return (
             <button key={x.id} type="button" aria-pressed={eu === x.id} onClick={() => run(() => A.souTec(x.id))}
-              className={cn("flex min-h-10 items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-3 text-sm transition-colors", eu === x.id ? "border-primary bg-primary/[0.06] font-medium" : "border-input bg-card hover:border-foreground/40", !n && eu !== x.id && "opacity-60")}>
+              className={cn("flex min-h-11 items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-3 text-sm transition-colors", eu === x.id ? "border-primary bg-primary/[0.06] font-medium" : "border-input bg-card hover:border-foreground/40", !n && eu !== x.id && "opacity-60")}>
               <AvatarTec id={x.id} tam="h-7 w-7" />{x.n.split(" ")[0]}{n > 0 && <span className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">{n}</span>}
             </button>
           );
@@ -370,6 +373,7 @@ export function HojeTecnico(ctx: Ctx) {
       <ul className="mt-6 space-y-6">
         {hoje.map((x) => <li key={x.d.id + ":" + x.ti} data-obra={x.d.id} className="scroll-mt-20"><TarefaDeHoje ctx={ctx} d={x.d} ti={x.ti} /></li>)}
       </ul>
+      <AgoraDoTecnico ctx={ctx} eu={eu} />
 
       {/* 19/11: o que ficou terminado e validado hoje (por si, ou dado por feito pelo responsável no Estúdio da obra) */}
       {fechadas.length > 0 && (
@@ -429,11 +433,14 @@ function TarefaDeHoje({ ctx, d, ti }: { ctx: Ctx; d: Negocio; ti: number }) {
   const [hist, setHist] = useState(false);
   // 21/10: uma só porta para os problemas: o imprevisto (impede, atrasa) ou só avisar o responsável (ImprevistosObra.tsx)
   // 19/11 (auditoria): «Faltou material» abre o mesmo registo já preenchido (tipo material); «O cliente pediu uma alteração» abre o pedido
-  const [problema, setProblema] = useState<false | "geral" | "material">(false);
+  const [problema, setProblema] = useState<false | "geral" | "material" | "ritmo">(false);
   const [pedido, setPedido] = useState(false);
   const im = t.bloqueio ? d.obra.imprevistos?.find((x) => x.id === t.bloqueio) : undefined;
   const [mais, setMais] = useState(false);
   const todos = M.length > 0 && feitos.size === M.length;
+  // 7/12: o ritmo do lado do técnico (o mesmo radar do Estúdio da obra) e o material desta fase que ainda não está na obra
+  const rt = ex !== "por fazer" && ex !== "feita" && !im ? ritmoDaTarefa(t, p) : null;
+  const mats = useMateriaisDaTarefa(ctx, d, ti);
 
   return (
     <article className={cn(CARTAO, "overflow-hidden")} aria-label={`${t.nome} · ${d.nome}`}>
@@ -447,9 +454,9 @@ function TarefaDeHoje({ ctx, d, ti }: { ctx: Ctx; d: Negocio; ti: number }) {
         <Mudou p={p} ti={ti} tec={t.tec} claro />
         <p className="mt-1 text-[15px] text-white/90">{d.nome} · {d.servico}</p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(morada)}`} target="_blank" rel="noreferrer" className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm hover:bg-white/25"><MapPin className="h-4 w-4" aria-hidden="true" />{morada}</a>
-          <a href={`tel:${d.tel.replace(/\s/g, "")}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm hover:bg-white/25"><Phone className="h-4 w-4" aria-hidden="true" />Cliente</a>
-          {RESPONSAVEL_OBRA.tel && <a href={`tel:${RESPONSAVEL_OBRA.tel.replace(/\s/g, "")}`} className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm hover:bg-white/25"><Phone className="h-4 w-4" aria-hidden="true" />{RESPONSAVEL_OBRA.n.split(" ")[0]} (responsável)</a>}
+          <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(morada)}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm hover:bg-white/25"><MapPin className="h-4 w-4" aria-hidden="true" />{morada}</a>
+          <a href={`tel:${d.tel.replace(/\s/g, "")}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm hover:bg-white/25"><Phone className="h-4 w-4" aria-hidden="true" />Cliente</a>
+          {RESPONSAVEL_OBRA.tel && <a href={`tel:${RESPONSAVEL_OBRA.tel.replace(/\s/g, "")}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm hover:bg-white/25"><Phone className="h-4 w-4" aria-hidden="true" />{RESPONSAVEL_OBRA.n.split(" ")[0]} (responsável)</a>}
         </div>
       </header>
 
@@ -477,15 +484,17 @@ function TarefaDeHoje({ ctx, d, ti }: { ctx: Ctx; d: Negocio; ti: number }) {
             <span><b className="font-semibold">Parada por um imprevisto:</b> {im.texto}. Não avance nesta tarefa: {im.tipo === "material" ? "o gestor da obra trata do material" : im.estado === "proposta" ? "o cliente está a decidir a proposta" : im.estado === "recusado" ? "o responsável está a decidir" : "o responsável prepara a proposta ao cliente"}. Recebe um aviso quando puder continuar.</span></p>
         )}
 
+        {ex !== "feita" && <FaltaMaterial mats={mats} avisar={() => { setPedido(false); setProblema("material"); }} />}
+
         {/* 1. antes de começar */}
-        <section aria-labelledby={`antes-${ti}`}>
+        <section id={alvoDoPasso("comecar", d.id, ti)} aria-labelledby={`antes-${ti}`} className="scroll-mt-4">
           <button type="button" onClick={() => setAbertoAntes(!abertoAntes)} aria-expanded={abertoAntes} className="flex min-h-11 w-full items-center justify-between gap-3 text-left">
             <h3 id={`antes-${ti}`} className="flex items-center gap-2 text-[17px] font-semibold tracking-tight"><Num n={1} ok={ex !== "por fazer"} />Antes de começar</h3>
             <ChevronDown className={cn("h-5 w-5 text-muted-foreground transition-transform", abertoAntes && "rotate-180")} aria-hidden="true" />
           </button>
           {abertoAntes && (
             <div className="mt-2 space-y-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
-              <Preparacao ctx={ctx} d={d} ti={ti} />
+              <Preparacao ctx={ctx} d={d} ti={ti} mats={mats} />
               {ex === "por fazer" && !im && (
                 <Button size="lg" className="w-full sm:w-auto" onClick={() => run(() => { A.comecarTarefa(d.id, ti); setAbertoAntes(false); })}><HardHat className="mr-2 h-4 w-4" aria-hidden="true" />Começar a tarefa</Button>
               )}
@@ -520,7 +529,7 @@ function TarefaDeHoje({ ctx, d, ti }: { ctx: Ctx; d: Negocio; ti: number }) {
                       {/* 25/11: a checklist da tarefa da Mudelar no Infraspeak */}
                       {D.det.length > 0 && (
                         <details className="mt-1 pl-12 text-sm text-muted-foreground">
-                          <summary className="min-h-9 cursor-pointer select-none py-1">Ver os {D.det.length} {D.det.length === 1 ? "ponto" : "pontos"}</summary>
+                          <summary className="flex min-h-11 cursor-pointer select-none items-center">Ver os {D.det.length} {D.det.length === 1 ? "ponto" : "pontos"}</summary>
                           <ul className="list-disc space-y-1 pl-4 pb-1">{D.det.map((y, j2) => <li key={j2}>{y}</li>)}</ul>
                         </details>
                       )}
@@ -543,7 +552,7 @@ function TarefaDeHoje({ ctx, d, ti }: { ctx: Ctx; d: Negocio; ti: number }) {
                       : <p className="mt-1 text-sm text-muted-foreground">Nenhuma microtarefa marcada para hoje.</p>}
                     {prox.length > 0 && (
                       <details className="mt-3 rounded-xl bg-muted/40 px-3 py-1">
-                        <summary className="min-h-10 cursor-pointer select-none py-2 text-sm font-medium">Os próximos dias · {R.proximas.length}</summary>
+                        <summary className="flex min-h-11 cursor-pointer select-none items-center text-sm font-medium">Os próximos dias · {R.proximas.length}</summary>
                         {prox.map((g) => (
                           <div key={g.dia} className="pb-2">
                             <p className="py-1 text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">Dia {g.dia + 1}</p>
@@ -563,8 +572,10 @@ function TarefaDeHoje({ ctx, d, ti }: { ctx: Ctx; d: Negocio; ti: number }) {
               )}
             </section>
 
+            {rt && ((rt.aMais >= 1 && rt.ritmo > 0) || rt.semRegisto >= 2) && <RitmoParaOTecnico r={rt} avisar={() => { setPedido(false); setProblema("ritmo"); }} />}
+
             {/* 3. o registo de hoje */}
-            <section aria-labelledby={`reg-${ti}`} className="border-t border-border pt-5">
+            <section id={alvoDoPasso("registar", d.id, ti)} aria-labelledby={`reg-${ti}`} className="scroll-mt-4 border-t border-border pt-5">
               <h3 id={`reg-${ti}`} className="flex items-center gap-2 text-[17px] font-semibold tracking-tight"><Num n={3} ok={envHoje.length > 0} />Registo de hoje</h3>
               {envHoje.length > 0 && !mais ? (
                 // enviado: o que foi (como o responsável e o cliente o veem) e, se for preciso, mais um registo
@@ -594,7 +605,8 @@ function TarefaDeHoje({ ctx, d, ti }: { ctx: Ctx; d: Negocio; ti: number }) {
         </div>
         {hist && <div className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200"><HistoricoTarefa t={t} p={p} /></div>}
         {problema && <RegistarImprevisto key={problema} ctx={ctx} d={d} ti={ti} fechar={() => setProblema(false)}
-          {...(problema === "material" ? { inicial: { tipo: "material" as const, texto: `Faltou material para ${nomeCurtoTarefa(t.nome).toLowerCase()}: ` } } : {})} />}
+          {...(problema === "material" ? { inicial: { tipo: "material" as const, texto: `Faltou material para ${nomeCurtoTarefa(t.nome).toLowerCase()}: ` } }
+            : problema === "ritmo" && rt ? { inicial: { grav: "atrasa" as const, dias: rt.aMais, texto: `Não vou conseguir acabar ${nomeCurtoTarefa(t.nome).toLowerCase()} nos dias previstos: faltam cerca de ${nfmt(Math.round(rt.faltaH))} h. ` } } : {})} />}
         {pedido && <PedidoDoCliente ctx={ctx} d={d} ti={ti} fechar={() => setPedido(false)} />}
       </div>
     </article>
@@ -612,7 +624,7 @@ function PedidoDoCliente({ ctx, d, ti, fechar }: { ctx: Ctx; d: Negocio; ti: num
     <div role="group" aria-label="O cliente pediu uma alteração" className="space-y-4 rounded-2xl border border-border bg-card p-4 animate-in fade-in-0 slide-in-from-top-1 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <p className="flex items-center gap-2 text-base font-semibold"><MessageSquare className="h-5 w-5 text-primary" aria-hidden="true" />O cliente pediu uma alteração</p>
-        <button type="button" onClick={fechar} aria-label="Fechar" className="grid h-10 w-10 place-items-center rounded-lg text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
+        <button type="button" onClick={fechar} aria-label="Fechar" className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
       </div>
       {planeia ? (
         <>
@@ -669,15 +681,24 @@ function MedirNoLocal({ ctx, eu }: { ctx: Ctx; eu: string }) {
   );
 }
 
-/** O que preparar para uma tarefa: o que fazer antes, a proteção, o material da fase e o que levar. */
-function Preparacao({ ctx, d, ti }: { ctx: Ctx; d: Negocio; ti: number }) {
-  const p = d.obra.plano!, t = p.tasks[ti], I = instrucoesDe(t);
+/** O material da fase da tarefa (o mesmo que as Operações veem). 09/11 (20270111870000): sem client_orders.view, com
+ *  negocios.obra.materiais (o técnico): a mesma leitura das Operações (obra_materiais_ler), uma por minuto por obra (cache). */
+function useMateriaisDaTarefa(ctx: Ctx, d: Negocio, ti: number): Mat[] {
+  const t = d.obra.plano!.tasks[ti];
   const db = useInventario();
-  // 09/11 (20270111870000): sem client_orders.view, com negocios.obra.materiais (o técnico): a mesma leitura das Operações (obra_materiais_ler)
   const lida = useMateriaisDaObra(ctx, d);
   const inv = lida.k === "lidos" ? lida.m.inv : d.obra.ec?.ref ? resumoEcNegocio(db, d.obra.ec.ref) : null;
   const G = lida.k === "lidos" ? materiaisPorFase(d, inv, lida.m.linhas) : lida.k === "fora" ? materiaisPorFase(d, inv) : [];
-  const mats = G.find((g) => g.fase === t.fase)?.itens ?? [];
+  return G.find((g) => g.fase === t.fase)?.itens ?? [];
+}
+/** O material que já se pode usar (na obra, na carrinha, reservado no armazém ou recebido). */
+const MAT_PRONTO: ReadonlySet<Mat["estado"]> = new Set(["na obra", "na carrinha", "reservado", "recebido"]);
+
+/** O que preparar para uma tarefa: o que fazer antes, a proteção, o material da fase e o que levar. */
+function Preparacao({ ctx, d, ti, mats: dados }: { ctx: Ctx; d: Negocio; ti: number; mats?: Mat[] }) {
+  const p = d.obra.plano!, t = p.tasks[ti], I = instrucoesDe(t);
+  const lidos = useMateriaisDaTarefa(ctx, d, ti);
+  const mats = dados ?? lidos;
   const equip = equipamentosDaObra(p).filter((e) => e.tarefas.includes(t.nome) || e.origem === "Frota");
   return (
     <>
@@ -693,7 +714,7 @@ function Preparacao({ ctx, d, ti }: { ctx: Ctx; d: Negocio; ti: number }) {
             {mats.map((m, k) => (
               <li key={`${m.n}:${k}`} className="flex items-center justify-between gap-3 px-3 py-2 text-[15px]">
                 <span className="min-w-0">{m.n}</span>
-                <span className={cn("shrink-0 text-sm tabular-nums", m.estado === "na obra" || m.estado === "na carrinha" || m.estado === "reservado" ? "text-success" : "text-warning")}>{nfmt(m.q)} {m.un} · {m.estado}{m.quando ? ` ${m.quando}` : ""}</span>
+                <span className={cn("shrink-0 text-sm tabular-nums", MAT_PRONTO.has(m.estado) ? "text-success" : "text-warning")}>{nfmt(m.q)} {m.un} · {m.estado}{m.quando ? ` ${m.quando}` : ""}</span>
               </li>
             ))}
           </ul>
@@ -779,6 +800,82 @@ function TarefaASeguir({ ctx, x, eu }: { ctx: Ctx; x: ASeguir; eu: string }) {
   );
 }
 
+/** 7/12: as horas num toque: as previstas e as mais comuns (meio dia, dia inteiro), por ordem. */
+export function horasRapidas(previstas: number): number[] {
+  return [...new Set([4, 8, previstas].filter((h) => h > 0 && h <= 12))].sort((a, b) => a - b);
+}
+
+/** 7/12: no telemóvel, o próximo passo do técnico numa barra ao fundo (ao alcance do polegar), por cima dos botões redondos da app
+ *  (Olyvia e chat, fixed bottom-4: a mesma folga do rodapé do PainelAspeto3D). Some quando o sítio do passo já está à vista: um só
+ *  botão principal no ecrã. Tocar leva à tarefa (o «Começar» e o registo ficam lá, com o que é preciso ver antes). */
+function AgoraDoTecnico({ ctx, eu }: { ctx: Ctx; eu: string }) {
+  const passo = proximoPassoDoTecnico(ctx.S, eu);
+  const alvo = passo?.alvo ?? null;
+  const [aVista, setAVista] = useState(false);
+  useEffect(() => {
+    setAVista(false);
+    if (!alvo || typeof IntersectionObserver === "undefined") return;
+    const el = document.getElementById(alvo);
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setAVista(e.isIntersecting), { rootMargin: "0px 0px -96px 0px" });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [alvo]);
+  if (!passo || aVista) return null;
+  const { d, t, rot, depois } = passo;
+  const ir = () => {
+    const el = document.getElementById(passo.alvo);
+    el?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    el?.querySelector<HTMLElement>("button, textarea")?.focus({ preventScroll: true });
+  };
+  return (
+    <div role="region" aria-label="O próximo passo" className="sticky bottom-[4.75rem] z-20 mt-4 sm:hidden">
+      <div className="flex items-center gap-3 rounded-2xl border border-border bg-card/95 py-2 pl-4 pr-2 shadow-[var(--shadow-lg)] backdrop-blur supports-[backdrop-filter]:bg-card/85">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs font-semibold uppercase tracking-[0.1em] text-primary">Agora{depois > 0 ? ` · depois mais ${depois}` : ""}</p>
+          <p className="truncate text-[15px] font-medium leading-snug" title={t.nome}>{nomeDaTarefa(t)}</p>
+          <p className="truncate text-sm leading-snug text-muted-foreground">{d.nome}</p>
+        </div>
+        <Button type="button" className="min-h-12 shrink-0 px-4" onClick={ir}>{rot}<ArrowRight className="ml-1.5 h-4 w-4" aria-hidden="true" /></Button>
+      </div>
+    </div>
+  );
+}
+
+/** 7/12: o material da fase da tarefa que ainda não está pronto a usar, à vista no cartão (antes ficava dentro de «Antes de começar»). */
+function FaltaMaterial({ mats, avisar }: { mats: Mat[]; avisar: () => void }) {
+  const F = mats.filter((m) => !MAT_PRONTO.has(m.estado));
+  if (!F.length) return null;
+  return (
+    <div role="group" aria-label="Material desta fase por chegar" className="rounded-xl border border-warning/40 bg-warning/[0.08] px-3 py-2.5 text-[15px]">
+      <p className="flex items-start gap-2"><PackageX className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+        <span><b className="font-medium">{F.length === mats.length ? "O material desta fase ainda não está na obra" : `${F.length} de ${mats.length} materiais desta fase ainda não estão na obra`}</b></span></p>
+      <ul className="mt-1.5 space-y-0.5 pl-6 text-sm">
+        {F.slice(0, 3).map((m, k) => <li key={`${m.n}:${k}`}><span>{m.n}</span> <span className="text-muted-foreground tabular-nums">· {nfmt(m.q)} {m.un} · {m.estado}{m.quando ? ` ${m.quando}` : ""}</span></li>)}
+        {F.length > 3 && <li className="text-muted-foreground">e mais {F.length - 3}</li>}
+      </ul>
+      <button type="button" onClick={avisar} className="ml-6 mt-1 inline-flex min-h-11 items-center text-[15px] font-medium text-primary underline-offset-4 hover:underline">Faz falta hoje? Avise o gestor da obra</button>
+    </div>
+  );
+}
+
+/** 7/12: o radar do ritmo do lado do técnico: pelas horas registadas, se a tarefa cabe nos dias que faltam. Só aparece quando não cabe
+ *  (ou quando há dias sem registo), sem culpas: diz o que falta e deixa pedir mais tempo ao responsável num toque. */
+function RitmoParaOTecnico({ r, avisar }: { r: NonNullable<ReturnType<typeof ritmoDaTarefa>>; avisar: () => void }) {
+  const dd = (n: number) => `${n} ${n === 1 ? "dia útil" : "dias úteis"}`;
+  return (
+    <div role="status" aria-label="O ritmo desta tarefa" className="rounded-xl border border-warning/40 bg-warning/[0.08] px-3 py-2.5 text-[15px]">
+      <p className="flex items-start gap-2"><Clock className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+        <span>
+          {r.aMais >= 1 && r.ritmo > 0
+            ? <><b className="font-medium">Faltam cerca de {nfmt(Math.round(r.faltaH))} h e o plano dá {dd(r.restantes)}.</b> Ao ritmo dos registos ({nfmt(Math.round(r.ritmo * 10) / 10)} h por dia), precisa de mais {dd(r.aMais)}.</>
+            : <><b className="font-medium">Sem registos há {dd(r.semRegisto)}.</b> Registe o dia para o responsável ver como vai a tarefa.</>}
+        </span></p>
+      {r.aMais >= 1 && r.ritmo > 0 && <button type="button" onClick={avisar} className="ml-6 mt-1 inline-flex min-h-11 items-center text-[15px] font-medium text-primary underline-offset-4 hover:underline">Pedir mais tempo ao responsável</button>}
+    </div>
+  );
+}
+
 function Num({ n, ok }: { n: number; ok: boolean }) {
   return <span className={cn("grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-semibold", ok ? "bg-success text-white" : "bg-primary/10 text-primary")} aria-hidden="true">{ok ? <Check className="h-3.5 w-3.5" /> : n}</span>;
 }
@@ -806,6 +903,15 @@ function RegistoDoDia({ ctx, d, ti, podeTerminar, cor, enviado, faltouMaterial, 
           <output className="min-w-[5.5rem] text-center text-xl font-semibold tabular-nums">{nfmt(horas)} h</output>
           <button type="button" aria-label="Mais meia hora" onClick={() => setHoras(horas + 0.5)} className="grid h-12 w-12 place-items-center rounded-lg hover:bg-muted"><Plus className="h-4 w-4" /></button>
         </span>
+        {/* 7/12 (o técnico com uma mão): as horas mais comuns num toque, em vez de muitos toques de meia hora */}
+        <div role="group" aria-label="Horas num toque" className="mt-2 flex flex-wrap gap-1.5">
+          {horasRapidas(horasPorDia(t)).map((h) => (
+            <button key={h} type="button" aria-pressed={horas === h} onClick={() => setHoras(h)}
+              className={cn("min-h-11 min-w-14 rounded-full border px-3 text-[15px] tabular-nums transition-colors", horas === h ? "border-primary bg-primary/[0.08] font-semibold text-primary" : "border-input hover:border-foreground/40")}>
+              {nfmt(h)} h
+            </button>
+          ))}
+        </div>
       </div>
       <div>
         <p className="text-sm font-medium text-muted-foreground">Fotografias do trabalho <span className="font-normal">(o cliente vê-as no portal; até {F.max} por envio)</span></p>
@@ -813,7 +919,7 @@ function RegistoDoDia({ ctx, d, ti, podeTerminar, cor, enviado, faltouMaterial, 
           {fotos.map((f, k) => (
             <span key={k} className="relative motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
               <FotoObra src={f} alt={`Fotografia ${k + 1}`} className="h-20 w-28 rounded-lg border border-border object-cover" />
-              <button type="button" aria-label={`Tirar a fotografia ${k + 1}`} onClick={() => F.tirar(k)} className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full border border-border bg-card shadow"><X className="h-3.5 w-3.5" /></button>
+              <button type="button" aria-label={`Tirar a fotografia ${k + 1}`} onClick={() => F.tirar(k)} className="absolute -right-4 -top-4 grid h-11 w-11 place-items-center"><span className="grid h-7 w-7 place-items-center rounded-full border border-border bg-card shadow"><X className="h-3.5 w-3.5" /></span></button>
             </span>
           ))}
           <input ref={input} type="file" accept="image/*" capture="environment" multiple className="sr-only" aria-label="Escolher fotografias" onChange={(e) => { void F.juntar(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
@@ -826,10 +932,10 @@ function RegistoDoDia({ ctx, d, ti, podeTerminar, cor, enviado, faltouMaterial, 
       <div>
         <label htmlFor={`nota-${d.id}-${ti}`} className="text-sm font-medium text-muted-foreground">O que fez hoje</label>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
-          {RAPIDAS.map((r) => <button key={r} type="button" onClick={() => setNota((n) => (n.trim() ? n.trim() + " " : "") + r)} className="min-h-9 rounded-full border border-input px-3 text-sm hover:border-foreground/40">{r}</button>)}
+          {RAPIDAS.map((r) => <button key={r} type="button" onClick={() => setNota((n) => (n.trim() ? n.trim() + " " : "") + r)} className="min-h-11 rounded-full border border-input px-3 text-sm hover:border-foreground/40">{r}</button>)}
           {/* 19/11 (auditoria): eram só texto na nota; agora avisam quem trata (o gestor da obra) */}
-          <button type="button" onClick={() => { setNota((n) => (n.trim() ? n.trim() + " " : "") + "Faltou material."); faltouMaterial(); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-warning/50 bg-warning/[0.08] px-3 text-sm hover:border-warning"><PackageX className="h-3.5 w-3.5" aria-hidden="true" />Faltou material</button>
-          <button type="button" onClick={() => { setNota((n) => (n.trim() ? n.trim() + " " : "") + "O cliente pediu uma alteração."); pedidoCliente(); }} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-primary/40 bg-primary/[0.06] px-3 text-sm hover:border-primary"><MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />O cliente pediu uma alteração</button>
+          <button type="button" onClick={() => { setNota((n) => (n.trim() ? n.trim() + " " : "") + "Faltou material."); faltouMaterial(); }} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-warning/50 bg-warning/[0.08] px-3 text-sm hover:border-warning"><PackageX className="h-3.5 w-3.5" aria-hidden="true" />Faltou material</button>
+          <button type="button" onClick={() => { setNota((n) => (n.trim() ? n.trim() + " " : "") + "O cliente pediu uma alteração."); pedidoCliente(); }} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary/40 bg-primary/[0.06] px-3 text-sm hover:border-primary"><MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />O cliente pediu uma alteração</button>
         </div>
         <textarea id={`nota-${d.id}-${ti}`} value={nota} onChange={(e) => setNota(e.target.value)} rows={3} placeholder="Ex.: assentei as paredes do duche e metade do chão; amanhã betumo as juntas."
           className="mt-2 w-full rounded-xl border border-input bg-background px-3 py-2.5 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring" />
