@@ -132,7 +132,8 @@ const IC = {
   pres: '<path d="M2 3h20"/><path d="M21 3v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3"/><path d="m7 21 5-5 5 5"/>',
   left: '<path d="m15 18-6-6 6-6"/>', right: '<path d="m9 18 6-6-6-6"/>', close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   arrow: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>', target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
-  radar: '<path d="M12 2 2 9l4 12h12l4-12z"/><path d="M12 7 7 10.5l2 6h6l2-6z"/>'
+  radar: '<path d="M12 2 2 9l4 12h12l4-12z"/><path d="M12 7 7 10.5l2 6h6l2-6z"/>',
+  fones: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>'
 };
 const ico = (k, cls = "") => `<svg class="ico ${cls}" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 const CATS = [
@@ -5254,6 +5255,7 @@ function anOpen(pre, enviar) {
 }
 function anClose() {
   if (!AN.open) return; AN.open = false; $("#an").hidden = true; raiz.classList.remove("an-on"); $("#anBtn").setAttribute("aria-expanded", "false"); anInert();
+  if (AN.vc) anVcParar();
   if (AN.dict && AN.dict.active()) AN.dict.stop().catch(() => {});
   const l = AN.last; if (l && l.focus && document.contains(l) && !l.closest("#an")) l.focus(); else if (!$("#anBtn").hidden) $("#anBtn").focus();
 }
@@ -5409,11 +5411,12 @@ function anMd(t) {
     if ((m = /^\s*[-*•]\s+(.*)$/.exec(l))) { if (lt !== "ul") { fecha(); h += "<ul>"; lt = "ul"; } h += `<li>${inl(m[1])}</li>`; }
     else if ((m = /^\s*\d+[.)]\s+(.*)$/.exec(l))) { if (lt !== "ol") { fecha(); h += "<ol>"; lt = "ol"; } h += `<li>${inl(m[1])}</li>`; }
     else if (!l.trim()) fecha();
-    else { fecha(); const hd = /^#{1,6}\s+(.*)$/.exec(l); h += hd ? `<p><b>${inl(hd[1])}</b></p>` : `<p>${inl(l)}</p>`; }
+    else { fecha(); const hd = /^#{1,6}\s+(.*)$/.exec(l), so = /^\*\*[^*\n]+\*\*:?$/.test(l.trim()); // 07/12 · título sozinho na linha: class t
+      h += hd ? `<p class="t"><b>${inl(hd[1])}</b></p>` : so ? `<p class="t">${inl(l)}</p>` : `<p>${inl(l)}</p>`; }
   }
   fecha(); return h;
 }
-const anPlano = t => String(t || "").replace(/\*\*/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/^\s*[-*•]\s+/gm, "").slice(0, 2000);
+const anPlano = t => String(t || "").replace(/\*\*/g, "").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/^\s*[-*•]\s+/gm, "").slice(0, 8000); // 07/12 · a leitura vai por frases: a análise do dia inteira
 
 function anMsgUser(q) { const vz = $("#anVz"); if (vz) vz.remove(); const m = anEl("div", "an-m u"); m.append(anEl("div", "bx", q)); anChat().append(m); }
 function anMsgAsst() {
@@ -5465,7 +5468,9 @@ async function anEnviar(diaria) {
     AN.turns.push({ role: "user", content: q, ...(typeof diaria === "string" ? { rotulo: diaria } : {}) }, { role: "assistant", content: String(r.text).slice(0, 4000) }); anGuardarConv();
     anFim(ui, ctx, r.text, r.truncated ? "Resposta cortada pelo limite de tamanho: pede menos de cada vez." : null);
     anLive("Resposta pronta.");
-  } catch (e) { if (ctx.conv === AN.conv) anErro(ui, ctx, e, q); }
+    if (AN.vc && r.text) anVcFalar(r.text);
+    if (typeof diaria === "string" && r.text) anBarraHoje();
+  } catch (e) { if (ctx.conv === AN.conv) anErro(ui, ctx, e, q); if (AN.vc) anVcParar(); }
   finally { AN.busy = false; if (AN.ctl === ctl) AN.ctl = null; anBusy(false); }
 }
 function anBusy(on) { $("#anGo").hidden = on; $("#anStop").hidden = !on; $("#anQ").disabled = false; if (!on && AN.open && AN.view === "chat" && document.activeElement === $("#anStop")) $("#anQ").focus(); }
@@ -5797,14 +5802,95 @@ function anFalar(btn, text) {
   if (T.active() && AN.ttsEl === btn) { T.stop().catch(() => {}); return; }
   AN.ttsEl = btn; T.speak(anPlano(text), { language: "pt-PT" }).catch(e => { if (e && ["unavailable", "not_granted"].includes(e.code)) { AN.tts = null; document.querySelectorAll(".an-mf .lk[aria-pressed]").forEach(b => b.remove()); } });
 }
+/* 07/12 · «Conversa por voz» (ponto 6, por exemplo no carro): falas, a pergunta segue quando paras de falar, a resposta é lida
+   em voz alta e volta a ouvir. Tocar outra vez, fechar o Analista ou não dizer nada param. Só com ditado E leitura no browser. */
+function anVcBotao() {
+  const mic = $("#anMic"); if (!AN.dict || !AN.tts || !mic || $("#anVc")) return;
+  const b = anEl("button", "btn"); b.type = "button"; b.id = "anVc"; b.setAttribute("aria-pressed", "false"); b.setAttribute("aria-label", "Conversa por voz");
+  b.setAttribute("data-tip", "Conversa por voz (por exemplo no carro): falas, a pergunta segue quando paras de falar e a resposta é lida em voz alta. Toca outra vez para parar.");
+  b.append(anIco("fones")); b.addEventListener("click", () => AN.vc ? anVcParar() : anVcIniciar()); mic.after(b);
+}
+function anVcEstado() { const b = $("#anVc"); if (b) { b.setAttribute("aria-pressed", String(!!AN.vc)); b.setAttribute("aria-label", AN.vc ? "Parar a conversa por voz" : "Conversa por voz"); } $("#an").classList.toggle("an-vc", !!AN.vc); }
+function anVcIniciar() { if (!AN.dict || !AN.tts || AN.busy) return; AN.vc = true; anVcEstado(); anLive("Conversa por voz ligada: podes falar."); anVcOuvir(); }
+function anVcParar() { if (!AN.vc) return; AN.vc = false; anVcEstado(); if (AN.dict && AN.dict.active()) AN.dict.stop().catch(() => {}); if (AN.tts && AN.tts.active()) AN.tts.stop().catch(() => {}); }
+function anVcOuvir() {
+  if (!AN.vc || AN.busy || !__vivo || !AN.dict) return;
+  AN.dict.start().catch(e => { anVcParar(); anLive(e && e.code === "not_granted" ? "O microfone não foi autorizado: a conversa por voz parou." : "O ditado falhou: a conversa por voz parou."); });
+}
+function anVcFalar(text) {
+  if (!AN.vc || !AN.tts) return; AN.ttsEl = null;
+  AN.tts.speak(anPlano(text), { language: "pt-PT" }).then(() => { if (AN.vc && __vivo) anVcOuvir(); }).catch(() => anVcParar());
+}
+/* 07/12 · no telemóvel: barra «Análise de hoje · Ler» no topo do módulo quando a análise do dia já está feita (servidor ou browser) */
+function anBarraHoje() {
+  let b = $("#anHoje"); const tabs = $("#tabs");
+  if (!b) { if (!tabs) return; b = anEl("button", "an-hoje"); b.type = "button"; b.id = "anHoje"; b.hidden = true; b.addEventListener("click", () => anDia()); tabs.parentNode.insertBefore(b, tabs); }
+  const g = AN.ok ? anDiaPronta() : null; b.hidden = !g; if (!g) return;
+  const h = g.em ? new Date(g.em).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" }) : "";
+  b.replaceChildren(anIco("pulse"), anEl("span", "t", "Análise de hoje"), anEl("span", "ts", h ? `feita às ${h}${g.servidor ? " no servidor" : ""}` : ""), anEl("b", null, "Ler"));
+  b.setAttribute("aria-label", `Ler a análise de hoje${h ? `, feita às ${h}` : ""}`);
+}
+
+/* ================================================================ «Porquê?» a partir de qualquer número (07/12 · ponto 6)
+   Rato por cima, foco do teclado (e «?» para perguntar) ou toque longo no telemóvel: aparece «Porquê?» junto do número; abre o
+   Analista com a pergunta e o contexto (separador, quadro, coluna, linha). O texto é o do ecrã: com «Ocultar nomes», já vai sem nomes. */
+const PQ_SEL = ".pz-k .v, .kpi .v, .hl .v, .al .dv, td.r, .mini .v, #simOut .big, .row b.n";
+const PQ = { el: null, chip: null, t: 0 };
+const pqTxt = el => el ? String(el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 90) : "";
+const pqValor = el => { const c = el.cloneNode(true); c.querySelectorAll("small,.ts,.iva,.b,div").forEach(x => x.remove()); return pqTxt(c); };
+function pqAlvo(t) {
+  const el = t && t.closest ? t.closest(PQ_SEL) : null; if (!el || el.closest("#an,#ask,#meet,.pq,.an-hoje")) return null;
+  const v = pqValor(el); return /\d/.test(v) && v.length <= 60 ? el : null;
+}
+function pqRotulo(el) {
+  if (el.matches("td")) { const tr = el.closest("tr"), tb = el.closest("table"), hr = tb && tb.tHead && tb.tHead.rows[0], th = hr && hr.cells[el.cellIndex];
+    const c0 = tr && tr.cells[0] && tr.cells[0] !== el ? tr.cells[0] : null; return { r: pqTxt(th), l: c0 ? pqTxt(c0.querySelector(".tn,.ell,b") || c0) : "" }; }
+  const k = el.closest(".pz-k,.kpi,.hl,.al,.row,.mini > div"); if (!k) return { r: "", l: "" };
+  const q = k.matches(".pz-k") ? ".l span:last-child" : k.matches(".hl") ? ".t span" : k.matches(".al") ? "b" : k.matches(".row") ? "span" : ".l";
+  return { r: pqTxt(k.querySelector(q)), l: "" };
+}
+function pqPergunta(el) {
+  const v = pqValor(el), { r, l } = pqRotulo(el), cx = el.closest("section,.card"), sec = cx ? pqTxt(cx.querySelector("h2")) : "";
+  const tab = (TABS.find(t => t.k === curTab) || {}).n, dr = el.closest("#drawer");
+  const onde = dr ? `na gaveta «${[pqTxt($("#dE")), pqTxt($("#dT"))].filter(Boolean).join(" · ")}»` : `no separador ${tab || "atual"}`;
+  return anStr(`Porquê ${v}${r ? ` em «${r}»` : ""}${l ? ` (${l})` : ""}${sec && sec !== r ? `, no quadro «${sec}»` : ""}, ${onde}? Diz de onde vem, como se calcula e o que o faz mudar.`, 600);
+}
+function pqChip() {
+  if (PQ.chip) return PQ.chip;
+  const b = document.createElement("button"); b.type = "button"; b.className = "pq"; b.hidden = true; b.setAttribute("aria-keyshortcuts", "?");
+  b.innerHTML = `${ico("spark", "sm")}<span>Porquê?</span>`;
+  b.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); const el = PQ.el; pqEsconder(); if (el && el.isConnected && AN.ok && !AN.busy) anOpen(pqPergunta(el), true); });
+  b.addEventListener("mouseenter", () => clearTimeout(PQ.t)); b.addEventListener("mouseleave", pqEsconderDepois);
+  raiz.append(b); return (PQ.chip = b);
+}
+function pqMostrar(el) {
+  if (!AN.ok || AN.busy) return; const b = pqChip(); PQ.el = el; clearTimeout(PQ.t);
+  const r = el.getBoundingClientRect(); b.hidden = false; b.setAttribute("aria-label", `Porquê ${pqValor(el)}? Perguntar ao Analista (tecla ?)`);
+  b.style.top = Math.max(4, r.top - 30) + "px"; b.style.left = Math.max(4, Math.min(window.innerWidth - 100, r.right - 84)) + "px";
+}
+function pqEsconder() { clearTimeout(PQ.t); if (PQ.chip) PQ.chip.hidden = true; PQ.el = null; }
+function pqEsconderDepois() { clearTimeout(PQ.t); PQ.t = setTimeout(pqEsconder, 350); }
+__on(document, "mouseover", e => { if (e.target.closest && e.target.closest(".pq")) return; const el = pqAlvo(e.target);
+  if (el) { if (el !== PQ.el) pqMostrar(el); else clearTimeout(PQ.t); } else if (PQ.el) pqEsconderDepois(); });
+__on(document, "contextmenu", e => { const el = pqAlvo(e.target); if (!el || !AN.ok || !matchMedia("(hover:none)").matches) return; e.preventDefault(); pqMostrar(el); });
+__on(document, "focusin", e => { const t = e.target; if (!t || !t.closest || t.closest(".pq")) return;
+  const el = t.closest("#an,#ask,#meet") ? null : pqAlvo(t) || (t.querySelectorAll ? [...t.querySelectorAll(PQ_SEL)].map(pqAlvo).find(Boolean) : null);
+  if (el) pqMostrar(el); else if (PQ.el) pqEsconder(); });
+__on(document, "keydown", e => { if (e.key !== "?" || !PQ.el || !PQ.chip || PQ.chip.hidden) return; const t = e.target; if (t && t.closest && t.closest("input,textarea,select,[contenteditable]")) return; e.preventDefault(); PQ.chip.click(); });
+__on(window, "scroll", () => { if (PQ.el) pqEsconder(); }, { capture: true, passive: true });
+__on(window, "hashchange", () => { if (PQ.el) pqEsconder(); });
+
 function anVoz() {
   const mic = $("#anMic");
-  if (AN.dict) { mic.hidden = false;
+  if (AN.dict) { mic.hidden = false; mic.setAttribute("data-tip", "Ditar a pergunta. No Chrome e no Edge, o ditado passa pelo serviço de voz do browser (Google).");
+    // 07/12 · conversa por voz: quando o ditado acaba, a pergunta segue sozinha; sem nada dito, a conversa por voz para
+    AN.dict.onState(e => { if (e.state !== "idle" || !AN.vc || AN.busy) return; if ($("#anQ").value.trim()) anEnviar(); else { anVcParar(); anLive("Não ouvi nada: a conversa por voz parou."); } });
     AN.dict.onFinal(e => { const q = $("#anQ"); q.value += q.value ? e.text : String(e.text).replace(/^\s+/, ""); anAuto(); });
     AN.dict.onPartial(e => { $("#anQ").placeholder = e.text ? e.text + "…" : AN_PH; });
     AN.dict.onState(e => { const on = e.state !== "idle"; mic.setAttribute("aria-pressed", on); mic.setAttribute("aria-label", on ? "Parar o ditado" : "Ditar a pergunta"); if (!on) $("#anQ").placeholder = AN_PH; if (!on && e.reason === "unavailable") { mic.hidden = true; AN.dict = null; } });
     mic.addEventListener("click", () => { const d = AN.dict; if (!d) return; if (d.active()) d.stop().catch(() => {}); else d.start().catch(e => { if (e && e.code === "unavailable") { mic.hidden = true; AN.dict = null; } else if (e && e.code !== "stopped") anLive(e.code === "not_granted" ? "O ditado não foi autorizado." : "O ditado falhou."); }); });
   }
+  anVcBotao();
   if (AN.tts) AN.tts.onState(e => { document.querySelectorAll(".an-mf .lk[aria-pressed]").forEach(b => { const on = e.state !== "idle" && b === AN.ttsEl; b.setAttribute("aria-pressed", on); b.lastChild.textContent = on ? "Parar a leitura" : "Ouvir"; }); });
 }
 
@@ -5894,7 +5980,7 @@ async function anInit() {
   else AN.dbNota = "Sem área privada nesta vista: o registo fica só nesta sessão.";
   almCarregar();
   if (dg && typeof dg.hoje === "function") { AN.diaria = dg; AN.srvHoje = await Promise.race([Promise.resolve().then(() => dg.hoje()).catch(() => null), new Promise(ok => setTimeout(() => ok(null), 4000))]); if (!__vivo) return; }
-  anContas(); anDiaAuto();
+  anContas(); anDiaAuto(); anBarraHoje();
 }
 $("#anBtn").addEventListener("click", () => AN.open ? anClose() : anOpen());
 $("#anX").addEventListener("click", anClose);

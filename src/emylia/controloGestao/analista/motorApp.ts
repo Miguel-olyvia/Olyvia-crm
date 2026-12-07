@@ -11,9 +11,11 @@
  *   - acoes      → acompanhamento do que o CEO decidiu fazer (cg_an_acao*, bloco 3). O Analista nunca executa nada. Sem rpc: null.
  *   - user       → id e primeiro nome da sessão da app.
  *   - downloads  → descarga no browser (Blob + <a download>).
- *   - dictation, tts → indisponíveis nesta fase (null): a maquete esconde os botões de voz.
+ *   - dictation, tts → a voz do browser (voz.ts, 07/12): ditar a pergunta e ouvir a resposta. Sem suporte no browser: null
+ *                  (a maquete esconde os botões). No Chrome/Edge o ditado usa o serviço de voz do browser.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { criarDitado, criarLeitura } from "./voz";
 
 /* ------------------------------------------------------------------ contrato da Edge Function controlo-gestao-ai */
 export type ChamadaFerramenta = { id: string; name: string; args?: Record<string, unknown> };
@@ -403,9 +405,9 @@ export function criarMotorApp({
       },
     },
     downloads: criarDownloads(),
-    // voz: indisponível nesta fase (a maquete deixa o microfone escondido e não mostra «Ouvir»)
-    dictation: null,
-    tts: null,
+    // voz do browser (07/12): sem suporte, null e a maquete esconde o microfone e o «Ouvir»
+    dictation: criarDitado(),
+    tts: criarLeitura(),
   };
   return {
     use: (nome: string) => (nome in capacidades ? capacidades[nome] : null),
