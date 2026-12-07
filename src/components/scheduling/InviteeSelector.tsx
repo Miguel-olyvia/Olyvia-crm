@@ -89,7 +89,7 @@ export function InviteeSelector({ companyId, selectedInvitees, onSelectionChange
           <button
             key={`${option.type}-${option.id}`}
             type="button"
-            className={`w-full flex items-center gap-3 p-2 rounded-md text-left hover:bg-accent transition-colors ${
+            className={`w-full flex items-center gap-3 p-2 rounded-md text-left hover:bg-muted transition-colors ${
               isSelected(option.type, option.id) ? 'bg-accent' : ''
             }`}
             onClick={() => toggleSelection(option)}

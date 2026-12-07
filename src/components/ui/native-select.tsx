@@ -33,7 +33,7 @@ const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
           value={value || ""}
           onChange={handleChange}
           className={cn(
-            "flex h-10 w-full appearance-none items-center rounded-md border border-input bg-background px-3 py-0 leading-none pr-8 text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+            "flex h-10 w-full appearance-none items-center rounded-lg border border-input bg-background px-3 py-0 leading-none pr-8 text-sm ring-offset-background transition-colors hover:border-muted-foreground/40 focus:border-ring focus:outline-none focus:ring-2 focus:ring-ring/30 focus:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-50",
             !value && "text-muted-foreground",
             className,
           )}

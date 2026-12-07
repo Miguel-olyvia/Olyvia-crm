@@ -32,7 +32,7 @@ export function Vista3D({ cena, sozinha = false, escuro = false, titulo = "Vista
     setInc(Math.max(0.25, Math.min(1.35, a.i + (e.clientY - a.y) * 0.005)));
   };
   const largar = () => { arrasto.current = null; setAMexer(false); };
-  const corBotao = escuro ? "border-white/20 bg-white/5 text-white hover:bg-white/10" : "border-input bg-background hover:bg-accent";
+  const corBotao = escuro ? "border-white/20 bg-white/5 text-white hover:bg-white/10" : "border-input bg-background hover:bg-muted";
 
   return (
     <div className={cn("space-y-3", className)}>

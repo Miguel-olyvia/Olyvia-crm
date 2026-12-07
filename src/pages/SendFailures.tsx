@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
 import { pt } from "date-fns/locale";
+import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 
 // Regra 11: as duas fontes tem a mesma forma essencial (para/quando/erro),
 // unificadas aqui num so tipo para a lista mostrar as duas juntas ordenadas
@@ -101,7 +102,7 @@ export default function SendFailures() {
   };
 
   if (scopeLoading || loading) {
-    return <div className="p-6 text-sm text-muted-foreground">A carregar...</div>;
+    return <OlyviaLoader text="A carregar..." className="min-h-[50vh] p-6" />;
   }
 
   return (

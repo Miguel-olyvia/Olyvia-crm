@@ -333,7 +333,7 @@ function SortableStageRow({
             <button
               {...attributes}
               {...listeners}
-              className="cursor-grab active:cursor-grabbing p-0.5 rounded hover:bg-accent text-muted-foreground"
+              className="cursor-grab active:cursor-grabbing p-0.5 rounded hover:bg-muted text-muted-foreground"
             >
               <GripVertical className="w-4 h-4" />
             </button>

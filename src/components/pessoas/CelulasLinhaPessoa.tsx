@@ -176,7 +176,7 @@ export function Whatsapp({ vista }: { vista: VistaLinhaPessoa }) {
     <a
       href={ligacao} target="_blank" rel="noopener noreferrer" onClick={(e) => e.stopPropagation()}
       aria-label={t(`${R}whatsappFor`, { name: vista.nome || t(`${R}noName`) })}
-      className={cn("inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-green-700 hover:bg-accent dark:text-green-400", FOCO)}
+      className={cn("inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-green-700 hover:bg-muted dark:text-green-400", FOCO)}
     >
       <MessageCircle className="h-4 w-4" aria-hidden="true" />
     </a>

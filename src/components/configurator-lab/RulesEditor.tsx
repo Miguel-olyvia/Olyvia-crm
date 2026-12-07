@@ -529,7 +529,7 @@ function MultiOptionPicker({
         return (
           <label
             key={o.id}
-            className="flex items-center gap-2 px-1 py-1 rounded hover:bg-accent/50 cursor-pointer text-sm"
+            className="flex items-center gap-2 px-1 py-1 rounded hover:bg-muted/50 cursor-pointer text-sm"
           >
             <Checkbox checked={checked} onCheckedChange={() => onToggle(o.id)} />
             <span>{o.label}</span>

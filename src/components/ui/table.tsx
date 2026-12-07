@@ -50,7 +50,7 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
   ({ className, ...props }, ref) => (
     <tr
       ref={ref}
-      className={cn("border-b transition-colors data-[state=selected]:bg-muted hover:bg-muted/50", className)}
+      className={cn("border-b transition-colors data-[state=selected]:bg-muted hover:bg-muted/40", className)}
       {...props}
     />
   ),
@@ -66,7 +66,7 @@ const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<
         className={cn(
           density === "compact"
             ? "h-9 px-3 text-left align-middle font-medium text-muted-foreground text-xs uppercase tracking-wide [&:has([role=checkbox])]:pr-0"
-            : "h-12 px-4 text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0",
+            : "h-11 px-4 text-left align-middle text-xs font-medium uppercase tracking-wide text-muted-foreground [&:has([role=checkbox])]:pr-0",
           className,
         )}
         {...props}
@@ -85,7 +85,7 @@ const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<
         className={cn(
           density === "compact"
             ? "px-3 py-2 align-middle text-sm [&:has([role=checkbox])]:pr-0"
-            : "p-4 align-middle [&:has([role=checkbox])]:pr-0",
+            : "px-4 py-3 align-middle [&:has([role=checkbox])]:pr-0",
           className,
         )}
         {...props}

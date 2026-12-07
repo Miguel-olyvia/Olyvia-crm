@@ -198,7 +198,7 @@ export function InternalChatWidget() {
                         <button
                           key={convo.id}
                           onClick={() => handleOpenConversation(convo.id)}
-                          className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-accent transition-colors text-left"
+                          className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-muted transition-colors text-left"
                         >
                           <div className="relative">
                             <Avatar className="h-9 w-9 shrink-0">
@@ -236,7 +236,7 @@ export function InternalChatWidget() {
                       <button
                         key={colleague.id}
                         onClick={() => handleStartChat(colleague)}
-                        className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-accent transition-colors text-left"
+                        className="w-full flex items-center gap-3 px-3 py-2.5 hover:bg-muted transition-colors text-left"
                       >
                         <div className="relative">
                           <Avatar className="h-9 w-9 shrink-0">

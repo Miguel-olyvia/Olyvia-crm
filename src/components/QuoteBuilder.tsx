@@ -4186,7 +4186,7 @@ export function QuoteBuilder({ quoteId, onClose, initialProposalId = null, initi
                 <div className="space-y-3">
                   <p className="text-sm text-muted-foreground mb-3">{t('quoteBuilder.selectFeesPrompt')}</p>
                   {serviceFees.map((fee) => (
-                    <div key={fee.id} className="flex items-start space-x-3 p-3 border rounded-lg hover:bg-accent/50 transition-colors">
+                    <div key={fee.id} className="flex items-start space-x-3 p-3 border rounded-lg hover:bg-muted/50 transition-colors">
                       <input type="checkbox" id={`fee-${fee.id}`} checked={selectedFees.has(fee.id)}
                         onChange={(e) => {
                           const s = new Set(selectedFees);

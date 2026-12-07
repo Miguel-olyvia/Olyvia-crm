@@ -153,7 +153,7 @@ function TreeItem({
               e.stopPropagation();
               toggleExpand(company.id);
             }}
-            className="flex-shrink-0 p-0.5 rounded hover:bg-accent"
+            className="flex-shrink-0 p-0.5 rounded hover:bg-muted"
           >
             {isExpanded ? (
               <ChevronDown className="h-3 w-3 text-muted-foreground" />

@@ -20,7 +20,7 @@ export function SeletorVista({ vista, aoMudar }: SeletorVistaProps) {
           key={v} type="button" aria-pressed={vista === v} onClick={() => aoMudar(v)}
           className={cn(
             "inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm motion-reduce:transition-none", FOCO,
-            vista === v ? "bg-primary font-medium text-primary-foreground" : "text-foreground hover:bg-accent",
+            vista === v ? "bg-primary font-medium text-primary-foreground" : "text-foreground hover:bg-muted",
           )}
         >
           {vista === v && <Check className="h-4 w-4" aria-hidden="true" />}

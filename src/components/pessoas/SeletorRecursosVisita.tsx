@@ -53,7 +53,7 @@ export function SeletorRecursosVisita({ id, recursos, escolhidos, emConflito, ao
                 key={r.id} type="button" aria-pressed={ligado} aria-disabled={desativado || undefined} onClick={() => alternar(r.id)}
                 className={cn(
                   CHIP, FOCO, desativado && "cursor-not-allowed opacity-70",
-                  ligado ? "border-primary bg-primary/10 font-medium text-foreground ring-1 ring-primary" : "border-input bg-background text-foreground hover:bg-accent",
+                  ligado ? "border-primary bg-primary/10 font-medium text-foreground ring-1 ring-primary" : "border-input bg-background text-foreground hover:bg-muted",
                 )}
               >
                 {ligado && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}

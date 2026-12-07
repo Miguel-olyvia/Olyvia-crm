@@ -23,7 +23,7 @@ import { MensagemErro } from "../CamposDataHora";
 import { somarDias } from "./HorasLivresVisita";
 
 const CHIP = "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 py-2 text-[15px] transition-colors motion-reduce:transition-none";
-const chip = (ligado: boolean) => cn(CHIP, FOCO, ligado ? "border-primary bg-primary/10 font-medium ring-1 ring-primary" : "border-input bg-background hover:bg-accent");
+const chip = (ligado: boolean) => cn(CHIP, FOCO, ligado ? "border-primary bg-primary/10 font-medium ring-1 ring-primary" : "border-input bg-background hover:bg-muted");
 const semFuncao = (e: { code?: string } | null) => e?.code === "PGRST202" || e?.code === "42883";
 /** Quantos dias a seguir à data se procuram comerciais livres, quando nesse dia não há nenhum. */
 const DIAS_A_PROCURAR = 7;

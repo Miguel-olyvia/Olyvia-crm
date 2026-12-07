@@ -28,7 +28,7 @@ function CodigosGuardados({ codigos, onUsar }: { codigos: readonly string[]; onU
                   type="button"
                   onClick={() => onUsar(c)}
                   aria-label={t("cdm.anonimas.usarCodigo", { codigo: c })}
-                  className={`min-h-11 rounded-md border bg-muted px-3 font-mono text-sm hover:bg-accent ${FOCO}`}
+                  className={`min-h-11 rounded-md border bg-muted px-3 font-mono text-sm hover:bg-muted ${FOCO}`}
                 >
                   {c}
                 </button>

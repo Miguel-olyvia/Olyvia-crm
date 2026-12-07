@@ -289,7 +289,7 @@ export function PessoaPicker({ value, onChange, organizationId, disabled = false
                   role="option"
                   aria-selected={i === activo}
                   className={cn(
-                    'flex min-h-11 cursor-pointer items-center px-3 py-2 text-sm hover:bg-accent/60',
+                    'flex min-h-11 cursor-pointer items-center px-3 py-2 text-sm hover:bg-muted/60',
                     i === activo && 'bg-accent',
                   )}
                   onMouseDown={e => e.preventDefault()}

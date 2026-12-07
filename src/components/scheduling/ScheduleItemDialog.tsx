@@ -812,7 +812,7 @@ export function ScheduleItemDialog({
                       <button
                         key={opt.id}
                         type="button"
-                        className="w-full text-left text-sm px-2 py-1.5 rounded hover:bg-accent transition-colors"
+                        className="w-full text-left text-sm px-2 py-1.5 rounded hover:bg-muted transition-colors"
                         onClick={() => {
                           setFormData(f => ({ ...f, location: opt.label }));
                           setShowAddressPicker(false);
@@ -898,7 +898,7 @@ export function ScheduleItemDialog({
                         <Badge
                           key={resource.id}
                           variant="outline"
-                          className="cursor-pointer hover:bg-accent"
+                          className="cursor-pointer hover:bg-muted"
                           onClick={() => toggleResource(resource.id)}
                         >
                           <div 

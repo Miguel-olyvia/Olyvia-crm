@@ -62,7 +62,7 @@ export function BlocksEditor({ blocks, selectedBlockId, onSelect, onAdd, onUpdat
             blocks.map((b) => (
               <div
                 key={b.id}
-                className={`flex items-center justify-between px-3 py-2 cursor-pointer hover:bg-accent/50 ${
+                className={`flex items-center justify-between px-3 py-2 cursor-pointer hover:bg-muted/50 ${
                   selectedBlockId === b.id ? "bg-accent" : ""
                 }`}
                 onClick={() => onSelect(b.id)}

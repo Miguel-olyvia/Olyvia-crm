@@ -1130,7 +1130,7 @@ export function ProposalCreateDialog({
                         {quoteSearchResults.length > 0 ? (
                           <div className="max-h-48 overflow-y-auto space-y-1">
                             {quoteSearchResults.filter(q => !selectedQuotes.some(sq => sq.id === q.id)).map(q => (
-                              <button key={q.id} type="button" className="w-full text-left px-2 py-1.5 rounded text-xs hover:bg-accent flex justify-between items-center"
+                              <button key={q.id} type="button" className="w-full text-left px-2 py-1.5 rounded text-xs hover:bg-muted flex justify-between items-center"
                                 onClick={() => {
                                   setSelectedQuotes([...selectedQuotes, q]);
                                   setShowQuoteDropdown(false); setQuoteSearch(""); setQuoteSearchResults([]);

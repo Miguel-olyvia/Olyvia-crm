@@ -147,7 +147,7 @@ export function TemplateVersionsPanel({
               <div
                 key={v.id}
                 className={`flex items-center justify-between gap-3 border rounded-md p-3 transition ${
-                  isSelected ? "border-primary bg-accent/40" : "hover:bg-accent/20"
+                  isSelected ? "border-primary bg-accent/40" : "hover:bg-muted/20"
                 }`}
               >
                 <div className="flex items-center gap-2 min-w-0 flex-1">

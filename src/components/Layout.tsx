@@ -193,12 +193,12 @@ const LayoutContent = memo(function LayoutContent({
           <div className="flex min-h-full w-full flex-col [&>*]:flex-1">{children}</div>
         ) : fullWidth ? (
           showNoOrgState ? (
-            <div className="p-6 md:p-8"><NoOrganizationState /></div>
+            <div className="p-4 sm:p-6 md:p-8"><NoOrganizationState /></div>
           ) : (
-            <div className="h-full flex flex-col px-6 md:px-11">{children}</div>
+            <div className="h-full flex flex-col px-4 sm:px-6 md:px-11">{children}</div>
           )
         ) : (
-          <div className="container mx-auto p-6 md:p-8">
+          <div className="container mx-auto px-4 py-5 sm:p-6 md:p-8">
             {showNoOrgState ? <NoOrganizationState /> : children}
           </div>
         )}

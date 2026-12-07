@@ -204,7 +204,7 @@ export function Combinacoes({ p, setP, cor, evitar }: { p: Projeto; setP: SetP; 
             <motion.li key={c.id} initial={reduzir ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduzir ? 0 : i * 0.05, duration: 0.2 }}>
               <button type="button" aria-pressed={on} onClick={() => { setP((x) => comEstilo(x, c.estilo, true)); setAnuncio(`${c.n}: aplicada às peças a trocar, às paredes e ao chão.`); }}
                 className={cn("flex h-full w-full flex-col gap-3 rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
-                  on ? "border-primary bg-primary/[0.06] ring-1 ring-primary" : "border-border bg-background hover:bg-accent")}>
+                  on ? "border-primary bg-primary/[0.06] ring-1 ring-primary" : "border-border bg-background hover:bg-muted")}>
                 <span className="flex items-center justify-between gap-2">
                   <span className="text-[15px] font-semibold">{c.n}</span>
                   {on && <span className="inline-flex items-center gap-1 text-sm text-primary"><Check className="h-4 w-4" aria-hidden="true" />Em uso</span>}

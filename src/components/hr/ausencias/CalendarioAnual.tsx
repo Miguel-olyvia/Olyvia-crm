@@ -240,7 +240,7 @@ export function CalendarioAnual({
                         "flex h-6 w-6 items-center justify-center rounded-[3px] text-[10px] tabular-nums",
                         "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                         naoUtil && "bg-muted text-muted-foreground",
-                        !naoUtil && !pintar && "text-foreground/80 hover:bg-accent",
+                        !naoUtil && !pintar && "text-foreground/80 hover:bg-muted",
                         pintar && "font-medium text-white",
                       )}
                       style={

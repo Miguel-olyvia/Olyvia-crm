@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useTemPapelNegocio } from "@/hooks/pessoas/useTemPapelNegocio";
+import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 
 /** As permissões do perfil com que se trabalha nas obras (as Operações e a app do técnico). */
 // 03/12: também «Ver o plano de obra» (o supervisor de obra) e «Ver o ecrã dos técnicos» (/tecnicos passa por aqui)
@@ -16,6 +17,6 @@ export function RotaNegocios({ children }: { children: ReactNode }) {
   const comPermissao = !loading && (hasPermission("pessoas.view") || hasAnyPermission([...PERMS_OBRA]));
   const papel = useTemPapelNegocio({ habilitado: !loading && !comPermissao });
   if (!loading && !comPermissao && !papel.loading && papel.tem) return <>{children}</>;
-  if (!comPermissao && (loading || papel.loading)) return <div className="p-6 text-muted-foreground">A carregar…</div>;
+  if (!comPermissao && (loading || papel.loading)) return <OlyviaLoader text="A carregar…" className="min-h-[50vh] p-6" />;
   return <ProtectedRoute permissions={["pessoas.view", ...PERMS_OBRA]}>{children}</ProtectedRoute>;
 }

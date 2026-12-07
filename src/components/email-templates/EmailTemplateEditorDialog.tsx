@@ -846,7 +846,7 @@ export default function EmailTemplateEditorDialog({ open, onOpenChange, template
                                 <button
                                   type="button"
                                   onClick={() => insertVarIntoEditor(v.key)}
-                                  className="flex-1 flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-accent text-left transition-colors text-xs"
+                                  className="flex-1 flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted text-left transition-colors text-xs"
                                 >
                                   <Badge variant="secondary" className="font-mono text-[10px] shrink-0 group-hover:bg-primary/20 group-hover:text-primary transition-colors">
                                     {`{{${v.key}}}`}
@@ -977,7 +977,7 @@ function SubjectVarInserter({ categories, onInsert }: { categories: VarCategory[
                   key={v.key}
                   type="button"
                   onClick={() => { onInsert(v.key); setOpen(false); }}
-                  className="w-full flex items-center gap-2 px-2 py-1 rounded hover:bg-accent text-left text-xs"
+                  className="w-full flex items-center gap-2 px-2 py-1 rounded hover:bg-muted text-left text-xs"
                 >
                   <Badge variant="secondary" className="font-mono text-[9px]">{`{{${v.key}}}`}</Badge>
                   <span className="text-muted-foreground">{v.label}</span>
@@ -1012,7 +1012,7 @@ function BodyVarInserter({ categories, onInsert }: { categories: VarCategory[]; 
                   key={v.key}
                   type="button"
                   onClick={() => { onInsert(v.key); setOpen(false); }}
-                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-accent text-left text-xs transition-colors"
+                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted text-left text-xs transition-colors"
                 >
                   <Badge variant="secondary" className="font-mono text-[9px] shrink-0">{`{{${v.key}}}`}</Badge>
                   <div className="flex-1 min-w-0">

@@ -90,7 +90,7 @@ function PainelNo({ n, grafo, obras, onFechar, onEscolher }: { n: NoGrafo; grafo
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{NOMES_TIPO[n.tipo].um}{n.atualizado ? ` · ${new Date(n.atualizado).toLocaleString("pt-PT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : ""}</p>
           <h2 className="text-lg font-semibold leading-snug">{n.titulo}</h2>
         </div>
-        <button ref={fechar} type="button" onClick={onFechar} aria-label="Fechar a nota" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        <button ref={fechar} type="button" onClick={onFechar} aria-label="Fechar a nota" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-muted-foreground transition hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>
@@ -157,7 +157,7 @@ function PainelNo({ n, grafo, obras, onFechar, onEscolher }: { n: NoGrafo; grafo
             <ul className="flex flex-wrap gap-1.5">
               {viz.slice(0, 40).map((v) => (
                 <li key={v.id}>
-                  <button type="button" onClick={() => onEscolher(v.id)} className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs font-medium transition hover:border-primary/40 hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  <button type="button" onClick={() => onEscolher(v.id)} className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs font-medium transition hover:border-primary/40 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                     <span className="h-2 w-2 rounded-full ring-1 ring-foreground/20" style={{ background: v.cor }} aria-hidden="true" />{v.rotulo}
                   </button>
                 </li>

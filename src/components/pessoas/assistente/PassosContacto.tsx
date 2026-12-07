@@ -299,7 +299,7 @@ function Escolhas({ legendaChave, opcoes, valor, rotulo, aoEscolher }: {
               key={opcao} type="button" aria-pressed={ligado} onClick={() => aoEscolher(ligado ? "" : opcao)}
               className={cn(
                 "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 py-2 text-[15px] transition-colors motion-reduce:transition-none", FOCO,
-                ligado ? "border-primary bg-primary/10 font-medium text-foreground ring-1 ring-primary" : "border-input bg-background text-foreground hover:bg-accent",
+                ligado ? "border-primary bg-primary/10 font-medium text-foreground ring-1 ring-primary" : "border-input bg-background text-foreground hover:bg-muted",
               )}
             >
               {ligado && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}

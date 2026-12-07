@@ -798,7 +798,7 @@ function AdicionarTarefa({ ctx, d, fechar, fase, juntada }: { ctx: Pick<Ctx, "S"
           <ul className="space-y-1">
             {lista.map((x) => (
               <li key={x.id}>
-                <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-[15px] hover:bg-accent"
+                <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-[15px] hover:bg-muted"
                   onClick={() => { setSid(x.id); setQ("1"); }}>
                   <span className="min-w-0"><span className="block truncate">{x.n}</span><span className="block text-xs text-muted-foreground">{x.perfil} · {nfmt(x.h)} h/{x.un}</span></span>
                   <span className="shrink-0 text-sm text-muted-foreground">{eur(x.preco)} €/{x.un}</span>

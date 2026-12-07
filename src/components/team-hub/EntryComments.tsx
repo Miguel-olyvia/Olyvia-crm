@@ -339,7 +339,7 @@ export function EntryComments({ entryId, entryAuthorId, entryAuthorName, current
                   <button
                     key={user.id}
                     className={cn(
-                      "flex items-center gap-2 w-full px-3 py-2 text-xs text-left hover:bg-accent transition-colors",
+                      "flex items-center gap-2 w-full px-3 py-2 text-xs text-left hover:bg-muted transition-colors",
                       idx === mentionIndex && "bg-accent"
                     )}
                     onMouseDown={(e) => {

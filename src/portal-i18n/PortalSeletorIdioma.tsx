@@ -50,7 +50,7 @@ export function PortalSeletorIdioma({ compacto = false, className }: PortalSelet
               compacto ? "px-2 text-xs tracking-wide" : "px-4",
               ativo
                 ? "bg-primary text-primary-foreground shadow-sm"
-                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
             )}
           >
             {compacto ? opcao.sigla : opcao.nome}

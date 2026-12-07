@@ -13,7 +13,7 @@ import { MensagemErro } from "../CamposDataHora";
 
 const CHIP = "inline-flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-full border px-4 py-2 text-[15px] transition-colors motion-reduce:transition-none";
 const chipClasse = (ligado: boolean): string => cn(
-  CHIP, FOCO, ligado ? "border-primary bg-primary/10 font-medium text-foreground ring-1 ring-primary" : "border-input bg-background text-foreground hover:bg-accent",
+  CHIP, FOCO, ligado ? "border-primary bg-primary/10 font-medium text-foreground ring-1 ring-primary" : "border-input bg-background text-foreground hover:bg-muted",
 );
 
 /** AAAA-MM-DD mais `n` dias (aritmética em UTC ao meio-dia: sem saltos de hora de verão). */

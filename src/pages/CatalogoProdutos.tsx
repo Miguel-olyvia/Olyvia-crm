@@ -28,6 +28,7 @@ import { lerServicosDaOrganizacao, opcoesServicos, type ServicoEscolha } from "@
 import type { TipoCriar } from "@/emylia/criarCatalogo";
 import "@/emylia/prototipo.css";
 import "@/emylia/blocosPagina.css";
+import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 
 const ID_PAINEL = "painel-produtos";
 type Gravacao = { k: "parado" } | { k: "a-gravar"; n: number } | { k: "gravado"; n: number; avisos: string[] } | { k: "erro"; t: string };
@@ -104,7 +105,7 @@ export default function CatalogoProdutos() {
     [org, podeEditar, podeMudarPrecos, podeStock, podeVerCusto, relerReferencias],
   );
 
-  if (isLoading || (!org && !erroLer)) return <div className="p-6 text-muted-foreground">A carregar…</div>;
+  if (isLoading || (!org && !erroLer)) return <OlyviaLoader text="A carregar…" className="min-h-[50vh] p-6" />;
   if (!org || !real) return <div className="p-6">Escolha uma organização para ver o Catálogo e custos.</div>;
 
   const K = leve?.K ?? null, margens = leve?.margens ?? null;

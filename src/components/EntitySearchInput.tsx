@@ -588,7 +588,7 @@ export function EntitySearchInput({
                     <button
                       key={`${item.type}-${item.id}`}
                       type="button"
-                      className="w-full px-3 py-2.5 text-left hover:bg-accent/50 flex items-center gap-3 transition-colors"
+                      className="w-full px-3 py-2.5 text-left hover:bg-muted/50 flex items-center gap-3 transition-colors"
                       onClick={() => handleSelect(item)}
                     >
                       <div className={cn("flex items-center justify-center h-8 w-8 rounded-full shrink-0", cfg.color)}>

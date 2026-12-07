@@ -314,7 +314,7 @@ export function TopHeader({ userName, userRole, menuMovel }: TopHeaderProps) {
         key={notification.id}
         onClick={() => handleNotificationClick(notification)}
         className={cn(
-          "p-3 cursor-pointer transition-colors hover:bg-accent group",
+          "p-3 cursor-pointer transition-colors hover:bg-muted group",
           !isRead && "bg-primary/5",
           isRead && "opacity-60"
         )}

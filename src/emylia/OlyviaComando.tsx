@@ -848,7 +848,7 @@ export function OlyviaComando() {
           <div className="flex gap-2">
             <button type="button" className="min-h-9 flex-1 rounded-xl bg-primary px-3 text-sm font-medium text-primary-foreground hover:bg-primary/90"
               onClick={() => { const p = pendenteRef.current; limparPendente(); if (p) { setAviso({ msg: "A fazer…", ok: true }); void p.fazer(); } }}>Confirmar</button>
-            <button type="button" className="min-h-9 flex-1 rounded-xl border border-border bg-background px-3 text-sm hover:bg-accent"
+            <button type="button" className="min-h-9 flex-1 rounded-xl border border-border bg-background px-3 text-sm hover:bg-muted"
               onClick={() => { limparPendente(); setAviso({ msg: "Está bem, não faço.", ok: true }); }}>Cancelar</button>
           </div>
         </div>
@@ -857,14 +857,14 @@ export function OlyviaComando() {
         <section aria-label="Comando da Olyvia" className="w-[min(calc(100vw-6rem),22rem)] space-y-3 rounded-2xl border border-primary/30 bg-card p-4 shadow-[var(--shadow-lg,0_10px_30px_rgba(0,0,0,0.18))]">
           <div className="flex items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-[15px] font-semibold tracking-tight"><Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />Diz ou escreve o que queres</h2>
-            <button type="button" aria-label="Fechar" className="rounded-lg p-1 text-muted-foreground hover:bg-accent" onClick={() => setAberto(false)}><X className="h-4 w-4" aria-hidden="true" /></button>
+            <button type="button" aria-label="Fechar" className="rounded-lg p-1 text-muted-foreground hover:bg-muted" onClick={() => setAberto(false)}><X className="h-4 w-4" aria-hidden="true" /></button>
           </div>
           <form onSubmit={(e) => { e.preventDefault(); if (texto.trim()) executar(texto); }} className="flex items-center gap-2">
             <input autoFocus value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="ex.: abre os negócios"
               className="min-h-10 flex-1 rounded-xl border border-border bg-background px-3 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-primary/40" aria-label="Comando" />
             {temVoz.current && !escutaSempre && (
               <button type="button" aria-label={aOuvir ? "Parar de ouvir" : "Falar"} aria-pressed={aOuvir} onClick={ouvirUmaVez}
-                className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition-colors", aOuvir ? "border-destructive bg-destructive/10 text-destructive animate-pulse" : "border-border bg-background hover:bg-accent")}>
+                className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl border transition-colors", aOuvir ? "border-destructive bg-destructive/10 text-destructive animate-pulse" : "border-border bg-background hover:bg-muted")}>
                 <Mic className="h-4 w-4" aria-hidden="true" />
               </button>
             )}
@@ -876,7 +876,7 @@ export function OlyviaComando() {
           {pendente ? null : aviso ? (
             <p role="status" className={cn("text-sm", aviso.ok ? "text-primary" : "text-muted-foreground")}>{aviso.msg}</p>
           ) : (
-            <p className="text-sm text-muted-foreground">Tenta: {EXEMPLOS.map((x) => <button key={x} type="button" onClick={() => executar(x)} className="mb-1 mr-1 rounded-full border border-border bg-background px-2 py-0.5 text-xs hover:bg-accent">{x}</button>)}</p>
+            <p className="text-sm text-muted-foreground">Tenta: {EXEMPLOS.map((x) => <button key={x} type="button" onClick={() => executar(x)} className="mb-1 mr-1 rounded-full border border-border bg-background px-2 py-0.5 text-xs hover:bg-muted">{x}</button>)}</p>
           )}
           <label className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2">
             <span className="flex items-center gap-2 text-sm"><Volume2 className="h-4 w-4 text-primary" aria-hidden="true" />Responder em voz alta</span>
@@ -898,7 +898,7 @@ export function OlyviaComando() {
             <div role="dialog" aria-label="Ligar a escuta" className="space-y-2 rounded-xl border border-primary/40 bg-background px-3 py-2">
               <p className="text-sm">{EXPLICACAO_ESCUTA}</p>
               <div className="flex justify-end gap-2">
-                <button type="button" className="rounded-lg px-3 py-1.5 text-sm hover:bg-accent" onClick={() => setExplicarEscuta(false)}>Agora não</button>
+                <button type="button" className="rounded-lg px-3 py-1.5 text-sm hover:bg-muted" onClick={() => setExplicarEscuta(false)}>Agora não</button>
                 <button type="button" className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90" onClick={ligarEscutaExplicada}>Ligar a escuta</button>
               </div>
             </div>

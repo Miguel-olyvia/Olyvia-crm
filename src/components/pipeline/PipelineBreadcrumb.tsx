@@ -281,7 +281,7 @@ export function PipelineBreadcrumb({ entityType, entityId }: PipelineBreadcrumbP
                   className={cn(
                     "flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-all whitespace-nowrap",
                     isCurrent && "bg-primary text-primary-foreground shadow-sm",
-                    isPast && "bg-accent text-accent-foreground hover:bg-accent/80 cursor-pointer",
+                    isPast && "bg-accent text-accent-foreground hover:bg-muted/80 cursor-pointer",
                     isFuture && !hasId && "text-muted-foreground/40",
                     isFuture && hasId && "bg-secondary text-secondary-foreground",
                     !hasId && !isCurrent && "opacity-40 cursor-default"

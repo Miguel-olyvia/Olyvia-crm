@@ -41,7 +41,7 @@ function SeletorTipo({ tipo, contagens, aoMudar }: { tipo: TipoPessoa; contagens
           key={k} type="button" aria-pressed={tipo === k} onClick={() => aoMudar(k)}
           className={cn(
             "inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm motion-reduce:transition-none", FOCO,
-            tipo === k ? "bg-primary font-medium text-primary-foreground" : "text-foreground hover:bg-accent",
+            tipo === k ? "bg-primary font-medium text-primary-foreground" : "text-foreground hover:bg-muted",
           )}
         >
           {tipo === k && <Check className="h-4 w-4" aria-hidden="true" />}

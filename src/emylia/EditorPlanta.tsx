@@ -15,7 +15,7 @@ import {
 } from "./planta";
 
 const INP = "h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-[15px] outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25";
-const CHIP = "inline-flex min-h-11 touch-none select-none items-center gap-1.5 rounded-full border border-input bg-background px-4 py-2 text-[15px] transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+const CHIP = "inline-flex min-h-11 touch-none select-none items-center gap-1.5 rounded-full border border-input bg-background px-4 py-2 text-[15px] transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 /** A tela sem nada desenhado: 5 m por 4 m. */
 const TELA = { x: 0, y: 0, w: 500, h: 400 };
 const arred = (n: number) => Math.round(n / PASSO) * PASSO;
@@ -483,7 +483,7 @@ export function EditorPlanta({ planta, onMudar, divisao, paredesFixas = false, t
         </svg>
         {(p.paredes.length > 0 || p.pecas.length > 0) && (
           <button type="button" onClick={() => setVista(vistaDe(p, fantasmas))} aria-label="Ver a planta toda" title="Ver a planta toda"
-            className="absolute bottom-2 right-2 grid h-11 w-11 place-items-center rounded-full border border-border bg-card/90 shadow-sm backdrop-blur hover:bg-accent">
+            className="absolute bottom-2 right-2 grid h-11 w-11 place-items-center rounded-full border border-border bg-card/90 shadow-sm backdrop-blur hover:bg-muted">
             <Maximize2 className="h-4 w-4" aria-hidden="true" />
           </button>
         )}

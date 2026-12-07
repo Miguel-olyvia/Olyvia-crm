@@ -30,6 +30,7 @@ import { criarCacheAtributos } from "@/emylia/familias/usarAtributosEscolhidos";
 import { lerCatalogoLeve, type CatalogoLeve } from "@/emylia/real/produtosLeves";
 import "@/emylia/prototipo.css";
 import "@/emylia/blocosPagina.css";
+import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 
 const SEPARADOR = "familias";
 const ID_NOVA = "nova-familia";
@@ -39,7 +40,7 @@ export default function CatalogoFamilias() {
   usePaginaInteira();
   const { activeCompany, isLoading } = useCompany();
   const org = activeCompany?.id ?? null;
-  if (isLoading) return <div className="p-6 text-muted-foreground">A carregar…</div>;
+  if (isLoading) return <OlyviaLoader text="A carregar…" className="min-h-[50vh] p-6" />;
   if (!org) return <div className="p-6">Escolha uma organização para ver o Catálogo e custos.</div>;
   return <PaginaFamilias key={org} org={org} />;
 }

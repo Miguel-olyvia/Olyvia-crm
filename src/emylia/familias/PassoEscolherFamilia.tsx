@@ -90,7 +90,7 @@ export function PassoEscolherFamilia({ org, K, escolhidos, familiaAtual, onAlter
               <li key={p.id} className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-full border border-input bg-background pl-3 text-[15px]">
                 <span className="min-w-0 break-words">{p.n}</span>
                 <button type="button" id={`remover-${p.id}`} aria-label={`Remover ${p.n} dos escolhidos`} onClick={() => onRemover(p)}
-                  className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span aria-hidden="true">✕</span></button>
+                  className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-full hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><span aria-hidden="true">✕</span></button>
               </li>
             ))}
           </ul>
@@ -109,7 +109,7 @@ const LinhaEscolha = memo(function LinhaEscolha({ p, marcado, desativado, noutra
   const detalhe = [`SKU ${r.sku}`, p.marca || "sem marca", r.preco > 0 ? `${preco(r.preco)}${r.semPvp ? " (sem PVP: custo + margem)" : ""}` : "sem preço de venda", p.sub, noutra ? "já está noutra família" : ""].filter(Boolean).join(" · ");
   return (
     <li className={cn("flex items-stretch", marcado && "bg-primary/10")}>
-      <label className={cn("flex min-h-11 min-w-0 flex-1 items-start gap-3 px-3 py-2 text-[15px] hover:bg-accent", desativado ? "cursor-not-allowed opacity-60" : "cursor-pointer")}>
+      <label className={cn("flex min-h-11 min-w-0 flex-1 items-start gap-3 px-3 py-2 text-[15px] hover:bg-muted", desativado ? "cursor-not-allowed opacity-60" : "cursor-pointer")}>
         <input type="checkbox" aria-labelledby={`${id}-nome`} aria-describedby={`${id}-detalhe`} className="mt-1 h-5 w-5 shrink-0" checked={marcado} disabled={desativado} onChange={() => onAlternar(p)} />
         <span className="min-w-0 break-words">
           <span id={`${id}-nome`} className="block font-medium">{p.n}</span>

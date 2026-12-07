@@ -19,6 +19,7 @@ import { NOTA } from "@/emylia/pecasForm";
 import { SeparadoresCatalogo } from "@/emylia/SeparadoresCatalogo";
 import "@/emylia/prototipo.css";
 import "@/emylia/blocosPagina.css";
+import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 
 const NOTA_GESTAO = "Gestão do Catálogo. Vale para toda a organização.";
 
@@ -39,7 +40,7 @@ export default function CatalogoGestao({ separador }: { separador: SeparadorGest
   const [aviso, setAviso] = useState<{ msg: string; n: number } | null>(null);
   const anunciar = useCallback((msg: string) => setAviso((a) => ({ msg, n: (a?.n ?? 0) + 1 })), []);
 
-  if (isLoading) return <div className="p-6 text-muted-foreground">A carregar…</div>;
+  if (isLoading) return <OlyviaLoader text="A carregar…" className="min-h-[50vh] p-6" />;
   if (!real) return <div className="p-6">Escolha uma organização para ver o Catálogo e custos.</div>;
   return (
     <div className="pn calma pg-root min-h-full bg-background">

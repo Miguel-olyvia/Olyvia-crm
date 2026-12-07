@@ -268,7 +268,7 @@ export function ScheduleBoardDialog({
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {ALL_MODULES.map(mod => (
-                  <label key={mod.value} className="flex items-center gap-2 cursor-pointer text-sm p-1.5 rounded hover:bg-accent transition-colors">
+                  <label key={mod.value} className="flex items-center gap-2 cursor-pointer text-sm p-1.5 rounded hover:bg-muted transition-colors">
                     <Checkbox
                       checked={allowedModules.includes(mod.value)}
                       onCheckedChange={() => toggleModule(mod.value)}
@@ -301,7 +301,7 @@ export function ScheduleBoardDialog({
                 </p>
               </div>
               {allowedModules.includes('location') && (
-                <label className="flex items-center gap-2 cursor-pointer text-sm p-1.5 rounded hover:bg-accent transition-colors border-t pt-2">
+                <label className="flex items-center gap-2 cursor-pointer text-sm p-1.5 rounded hover:bg-muted transition-colors border-t pt-2">
                   <Checkbox
                     checked={autoFillAddress}
                     onCheckedChange={(checked) => setAutoFillAddress(checked === true)}

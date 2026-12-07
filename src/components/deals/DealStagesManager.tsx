@@ -83,7 +83,7 @@ function SortableStageRow({
       <TableCell className="w-12">
         <div className="flex items-center gap-1">
           {!isTemplate && (
-            <button {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing p-0.5 rounded hover:bg-accent text-muted-foreground">
+            <button {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing p-0.5 rounded hover:bg-muted text-muted-foreground">
               <GripVertical className="w-4 h-4" />
             </button>
           )}

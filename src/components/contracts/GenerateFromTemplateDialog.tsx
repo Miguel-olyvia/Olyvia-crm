@@ -306,7 +306,7 @@ export function GenerateFromTemplateDialog({
                   return (
                     <div key={t.id}>
                       <div
-                        className="group border rounded-lg p-3 hover:border-primary/40 hover:bg-accent/30 transition-colors cursor-pointer"
+                        className="group border rounded-lg p-3 hover:border-primary/40 hover:bg-muted/30 transition-colors cursor-pointer"
                         onClick={() => handleSelectTemplate(t)}
                       >
                         <div className="flex items-center justify-between gap-3">

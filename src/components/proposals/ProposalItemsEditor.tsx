@@ -208,7 +208,7 @@ export default function ProposalItemsEditor({
                 <button
                   key={`${r.type}-${r.id}`}
                   type="button"
-                  className="w-full flex items-center gap-2 px-3 py-2 hover:bg-accent text-left text-sm border-b last:border-b-0"
+                  className="w-full flex items-center gap-2 px-3 py-2 hover:bg-muted text-left text-sm border-b last:border-b-0"
                   onClick={() => addFromCatalog(r)}
                 >
                   {r.type === "product" ? (

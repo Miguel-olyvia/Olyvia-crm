@@ -201,7 +201,7 @@ export default function RelatoriosOlyvia() {
       <nav aria-label="Tipo de relatório" className="mt-5 flex flex-wrap items-center gap-2">
         {TIPOS.map(({ k, rot, Icone }) => (
           <button key={k} type="button" aria-pressed={tipo === k || (k === "obras" && tipo === "obra")} onClick={() => ir(k, k === "orcamento" ? numero : null)}
-            className={cn("inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-medium transition", tipo === k || (k === "obras" && tipo === "obra") ? "bg-primary text-primary-foreground shadow-sm" : "border border-border bg-card hover:bg-accent")}>
+            className={cn("inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-medium transition", tipo === k || (k === "obras" && tipo === "obra") ? "bg-primary text-primary-foreground shadow-sm" : "border border-border bg-card hover:bg-muted")}>
             <Icone className="h-4 w-4" aria-hidden="true" />{rot}
           </button>
         ))}

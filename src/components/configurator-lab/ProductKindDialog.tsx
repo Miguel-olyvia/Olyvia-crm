@@ -96,7 +96,7 @@ export function ProductKindDialog({
         >
           <label
             htmlFor="kd-__none__"
-            className="flex items-start gap-3 border rounded-md p-3 cursor-pointer hover:bg-accent/50 transition border-dashed"
+            className="flex items-start gap-3 border rounded-md p-3 cursor-pointer hover:bg-muted/50 transition border-dashed"
           >
             <RadioGroupItem value="__none__" id="kd-__none__" className="mt-0.5" />
             <div className="flex-1">
@@ -108,7 +108,7 @@ export function ProductKindDialog({
             <label
               key={opt.value}
               htmlFor={`kd-${opt.value}`}
-              className="flex items-start gap-3 border rounded-md p-3 cursor-pointer hover:bg-accent/50 transition"
+              className="flex items-start gap-3 border rounded-md p-3 cursor-pointer hover:bg-muted/50 transition"
             >
               <RadioGroupItem value={opt.value} id={`kd-${opt.value}`} className="mt-0.5" />
               <div className="flex-1">

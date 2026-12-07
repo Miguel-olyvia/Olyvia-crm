@@ -226,7 +226,7 @@ export function MarcarVisitaNegocio({ entityId, negocioId, nome, moradaLead, ori
           {TIPOS_DE_VISITA.map((k) => (
             <button
               key={k} type="button" aria-pressed={tipo === k} aria-disabled={envio.aGuardar || soLeitura || undefined} onClick={() => { if (!envio.aGuardar && !soLeitura) setTipo(k); }}
-              className={cn(CHIP, FOCO, tipo === k ? "border-primary bg-primary/10 font-medium ring-1 ring-primary" : "border-input bg-background hover:bg-accent")}
+              className={cn(CHIP, FOCO, tipo === k ? "border-primary bg-primary/10 font-medium ring-1 ring-primary" : "border-input bg-background hover:bg-muted")}
             >
               {tipo === k && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}{TEXTO_DO_TIPO[k]}
             </button>

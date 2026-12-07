@@ -242,7 +242,7 @@ export default function Notifications() {
                     key={n.id}
                     onClick={() => { void handleAction(n); }}
                     className={cn(
-                      "flex items-start gap-3 p-4 rounded-lg border cursor-pointer transition-colors hover:bg-accent",
+                      "flex items-start gap-3 p-4 rounded-lg border cursor-pointer transition-colors hover:bg-muted",
                       !n.is_read && "bg-primary/5 border-primary/20"
                     )}
                   >

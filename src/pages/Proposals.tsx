@@ -3538,7 +3538,7 @@ const Proposals = () => {
                                           <button
                                             key={q.id}
                                             type="button"
-                                            className="w-full text-left px-2 py-1.5 rounded text-xs hover:bg-accent flex justify-between items-center"
+                                            className="w-full text-left px-2 py-1.5 rounded text-xs hover:bg-muted flex justify-between items-center"
                                             onClick={() => {
                                               setSelectedQuotes([...selectedQuotes, q]);
                                               setShowQuoteDropdown(false);
@@ -3601,7 +3601,7 @@ const Proposals = () => {
                                   <button
                                     key={q.id}
                                     type="button"
-                                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded border bg-background hover:bg-accent text-xs"
+                                    className="inline-flex items-center gap-1.5 px-2 py-1 rounded border bg-background hover:bg-muted text-xs"
                                     onClick={() => setSelectedQuotes([...selectedQuotes, q])}
                                   >
                                     <Plus className="h-3 w-3" />

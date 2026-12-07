@@ -76,7 +76,7 @@ export function IndicadorGravacao() {
           onClick={() => void iniciarGravacao({ negocio: g.negocio!, nome: g.nome, modo: g.modo, voltar: g.voltar }, true).catch(() => undefined)}>
           <Mic className="mr-1 inline h-4 w-4" aria-hidden="true" />{g.pedeToque ? "Toque para continuar a gravar" : "Continuar"}
         </button>
-        <button type="button" className="min-h-9 shrink-0 rounded-full border border-input px-3 text-sm font-medium hover:bg-accent" onClick={terminar}>
+        <button type="button" className="min-h-9 shrink-0 rounded-full border border-input px-3 text-sm font-medium hover:bg-muted" onClick={terminar}>
           <Square className="mr-1 inline h-3.5 w-3.5 fill-current" aria-hidden="true" />Terminar
         </button>
       </>) : g.estado === "a_ouvir" || g.estado === "a_ligar" ? (
@@ -87,7 +87,7 @@ export function IndicadorGravacao() {
         </button>
       ) : null}
       {(!parada || naoFechou) && (
-        <button type="button" className="min-h-9 shrink-0 rounded-full border border-input px-3 text-sm font-medium hover:bg-accent" onClick={() => irPara(g.voltar)}>
+        <button type="button" className="min-h-9 shrink-0 rounded-full border border-input px-3 text-sm font-medium hover:bg-muted" onClick={() => irPara(g.voltar)}>
           Ao negócio
         </button>
       )}

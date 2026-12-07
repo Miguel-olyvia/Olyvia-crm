@@ -318,7 +318,7 @@ export function ScheduleCalendarView({
                     <TooltipTrigger asChild>
                       <div
                         className={cn(
-                          'min-h-[120px] border-b border-r p-1 transition-colors cursor-pointer group hover:bg-accent/30',
+                          'min-h-[120px] border-b border-r p-1 transition-colors cursor-pointer group hover:bg-muted/30',
                           !isCurrentMonth && 'bg-muted/30',
                           isToday && 'bg-primary/5',
                           isDragOverThis && !isDisabled && 'bg-primary/20 ring-2 ring-primary',
@@ -471,7 +471,7 @@ export function ScheduleCalendarView({
                     <TooltipTrigger asChild>
                       <div
                         className={cn(
-                          'border-r p-2 min-h-[400px] cursor-pointer hover:bg-accent/30 transition-colors',
+                          'border-r p-2 min-h-[400px] cursor-pointer hover:bg-muted/30 transition-colors',
                           isDragOverThis && !isDisabled && 'bg-primary/20 ring-2 ring-primary',
                           isDragOverThis && isDisabled && 'bg-destructive/20 ring-2 ring-destructive'
                         )}
@@ -576,7 +576,7 @@ export function ScheduleCalendarView({
                 const isDisabled = isDropDisabled(hourDate);
 
                   return (
-                    <div key={hour} className="flex border-b min-h-[60px] cursor-pointer hover:bg-accent/30 transition-colors"
+                    <div key={hour} className="flex border-b min-h-[60px] cursor-pointer hover:bg-muted/30 transition-colors"
                       onClick={() => canCreate && onAddClick?.(hourDate)}
                     >
                       <div className="w-16 text-sm text-muted-foreground pr-2 pt-1 text-right shrink-0">

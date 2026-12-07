@@ -59,7 +59,7 @@ export function CelulaDia({ dia, dataLonga, diaSemanaCurto, aoAbrir, justificaca
       aria-current={dia.hoje ? "date" : undefined}
       onClick={() => aoAbrir(dia.data)}
       onKeyDown={(e) => aoCarregarTecla(e, dia.data)}
-      className={`flex min-h-11 w-full flex-col items-start gap-1 rounded-md border p-2 text-left text-xs transition-colors hover:bg-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none md:min-h-[7.5rem] ${
+      className={`flex min-h-11 w-full flex-col items-start gap-1 rounded-md border p-2 text-left text-xs transition-colors hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none md:min-h-[7.5rem] ${
         apagado ? "bg-muted/40 text-muted-foreground" : "bg-card"
       } ${dia.hoje ? "border-primary ring-2 ring-primary/40" : "border-border"}`}
     >

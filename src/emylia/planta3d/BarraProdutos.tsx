@@ -10,7 +10,7 @@ import { CATEGORIAS_FAMILIA, acabamentosDaMedida, familiasDaCategoria, modeloDaF
 import type { TipoEspaco } from "./modelo";
 
 const INP = "h-11 min-w-0 rounded-lg border border-input bg-card px-3 text-[15px] outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25";
-const CHIP = "inline-flex min-h-11 touch-none select-none items-center gap-1.5 rounded-full border border-input bg-background px-4 py-2 text-left text-[15px] transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
+const CHIP = "inline-flex min-h-11 touch-none select-none items-center gap-1.5 rounded-full border border-input bg-background px-4 py-2 text-left text-[15px] transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 const TAB = "inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 const PASSO_VISIVEIS = 24;
 const eur = (n: number) => n.toLocaleString("pt-PT", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
@@ -117,7 +117,7 @@ export function BarraProdutos({ produtos: todosProdutos, espaco, onEspaco, onPeg
   }, [produtos, atual, q, ehFamilia, ehConjuntos]);
   const escolher = (id: string) => { setGrupo(id); setQuantos(PASSO_VISIVEIS); };
   const tab = (id: string, rotulo: string) => (
-    <button key={id} type="button" role="tab" aria-selected={ativo === id} className={`${TAB} ${ativo === id ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background hover:bg-accent"}`} onClick={() => escolher(id)}>{rotulo}</button>
+    <button key={id} type="button" role="tab" aria-selected={ativo === id} className={`${TAB} ${ativo === id ? "border-primary bg-primary text-primary-foreground" : "border-input bg-background hover:bg-muted"}`} onClick={() => escolher(id)}>{rotulo}</button>
   );
 
   return (

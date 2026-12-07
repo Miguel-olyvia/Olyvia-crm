@@ -151,7 +151,7 @@ function Servicos({ p, setP, S, L }: { p: Projeto; setP: React.Dispatch<React.Se
       )}
       {L.tirados.length > 0 && (
         <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">Tirados:
-          {L.tirados.map((x) => <button key={x.chave} type="button" className="inline-flex min-h-9 items-center gap-1 rounded-full border border-input px-3 hover:bg-accent" onClick={() => setP((y) => reporServico(y, x.chave))}><Undo2 className="h-3.5 w-3.5" aria-hidden="true" />{x.n}</button>)}
+          {L.tirados.map((x) => <button key={x.chave} type="button" className="inline-flex min-h-9 items-center gap-1 rounded-full border border-input px-3 hover:bg-muted" onClick={() => setP((y) => reporServico(y, x.chave))}><Undo2 className="h-3.5 w-3.5" aria-hidden="true" />{x.n}</button>)}
         </p>
       )}
       {L.semPar.length > 0 && <p className="text-sm text-amber-800 dark:text-amber-300">Sem par no Catálogo (junte um serviço abaixo, se for preciso): {L.semPar.join("; ")}.</p>}
@@ -167,7 +167,7 @@ function Servicos({ p, setP, S, L }: { p: Projeto; setP: React.Dispatch<React.Se
           <ul className="space-y-1">
             {lista.map((x) => (
               <li key={x.id}>
-                <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-[15px] hover:bg-accent"
+                <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-[15px] hover:bg-muted"
                   onClick={() => { setP((y) => juntarExtra(y, x.id, 1)); setProcura(""); }}>
                   <span className="min-w-0 truncate">{x.n}</span>
                   <span className="flex shrink-0 items-center gap-2 text-sm text-muted-foreground">{eur(x.preco)} €/{x.un}<Plus className="h-4 w-4 text-primary" aria-hidden="true" /></span>
@@ -228,7 +228,7 @@ function Procurar({ rotulo, achados, escolher }: { rotulo: string; achados: (q: 
         <input type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Escreva parte do nome" className="h-11 rounded-lg border border-input bg-background px-3 text-[15px]" />
       </label>
       {lista.map((x) => (
-        <button key={x.id} type="button" className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-[15px] hover:bg-accent" onClick={() => escolher(x.id)}>
+        <button key={x.id} type="button" className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 text-left text-[15px] hover:bg-muted" onClick={() => escolher(x.id)}>
           <span className="min-w-0 truncate">{x.n}</span><span className="shrink-0 text-sm text-muted-foreground">{eur(x.preco)} €/{x.un}</span>
         </button>
       ))}

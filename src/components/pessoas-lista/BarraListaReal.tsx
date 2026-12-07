@@ -72,7 +72,7 @@ export function BarraListaReal(p: BarraListaRealProps) {
               key={chave} type="button" aria-pressed={p.papel === papel} onClick={() => p.aoMudarPapel(papel)}
               className={cn(
                 "inline-flex min-h-11 min-w-11 cursor-pointer items-center gap-1.5 rounded-md px-3 text-sm motion-reduce:transition-none", FOCO,
-                p.papel === papel ? "bg-primary font-medium text-primary-foreground" : "text-foreground hover:bg-accent",
+                p.papel === papel ? "bg-primary font-medium text-primary-foreground" : "text-foreground hover:bg-muted",
               )}
             >
               <Marca ativo={p.papel === papel} />

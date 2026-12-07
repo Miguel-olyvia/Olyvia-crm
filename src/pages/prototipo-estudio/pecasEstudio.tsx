@@ -15,7 +15,7 @@ import { pct } from "./ivaEstudio";
 export const eur = (n: number) => n.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €";
 export const nf = (n: number) => n.toLocaleString("pt-PT", { maximumFractionDigits: 2 });
 export const CHIP = "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-[15px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
-export const chip = (on: boolean) => cn(CHIP, on ? "border-primary bg-primary/10 font-medium ring-1 ring-primary" : "border-input bg-background hover:bg-accent");
+export const chip = (on: boolean) => cn(CHIP, on ? "border-primary bg-primary/10 font-medium ring-1 ring-primary" : "border-input bg-background hover:bg-muted");
 export const INP = "h-11 w-full rounded-lg border border-input bg-card px-3 text-[15px] outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25";
 
 /** Um número que conta até ao valor novo (o orçamento a mexer quando se escolhe). Sem movimento para quem o pediu. */

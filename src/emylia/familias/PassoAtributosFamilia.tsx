@@ -24,7 +24,7 @@ export interface PassoAtributosProps {
   problemas: readonly Problema[]; resumo: string;
 }
 
-const CAIXA = "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-input bg-background px-4 text-[15px] hover:bg-accent has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary";
+const CAIXA = "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-input bg-background px-4 text-[15px] hover:bg-muted has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary";
 const CEL = "px-2 py-1.5", CAB = `sticky top-0 bg-muted ${CEL}`;
 
 export function PassoAtributosFamilia({ produtos, estados, itens, nomes, eixos, onEixos, onExcluir, onTentar, problemas, resumo }: PassoAtributosProps) {

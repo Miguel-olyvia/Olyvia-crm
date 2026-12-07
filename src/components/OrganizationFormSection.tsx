@@ -604,7 +604,7 @@ function MultiSelectPopover({
                   <div
                     key={item.id}
                     className={cn(
-                      "flex items-center gap-2 p-2 rounded-md cursor-pointer hover:bg-accent",
+                      "flex items-center gap-2 p-2 rounded-md cursor-pointer hover:bg-muted",
                       isSelected && "bg-accent",
                     )}
                     onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); }}

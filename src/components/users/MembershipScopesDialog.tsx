@@ -354,7 +354,7 @@ export function MembershipScopesDialog({
                     return (
                       <div
                         key={perm.code}
-                        className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-accent/50 transition-colors"
+                        className="flex items-center justify-between p-3 rounded-lg border bg-card hover:bg-muted/50 transition-colors"
                       >
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-medium">{permNamePt[perm.name] || perm.name}</span>

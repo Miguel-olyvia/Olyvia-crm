@@ -24,6 +24,7 @@ import { usePaginaInteira } from "@/hooks/usePaginaInteira";
 import "@/emylia/prototipo.css";
 import "@/emylia/blocosPagina.css";
 import { ProvedorPermissoesCatalogo, permissoesCatalogo } from "@/emylia/permissoesCatalogo";
+import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 
 type Gravacao = { k: "parado" } | { k: "a-gravar"; n: number } | { k: "gravado"; n: number; avisos: string[] } | { k: "erro"; t: string };
 
@@ -144,7 +145,7 @@ export default function CatalogoCustos({ rota }: { rota?: RotaCatalogo } = {}) {
   const podeVerCusto = hasPermission("products.view_cost");
   const real = useMemo<FichaProdutoReal | undefined>(() => (org ? { org, podeEditar, podeMudarPrecos, podeStock, podeVerCusto, recarregar: () => carregar(org) } : undefined), [org, podeEditar, podeMudarPrecos, podeStock, podeVerCusto, carregar]);
 
-  if (isLoading || (!org && !erroLer)) return <div className="p-6 text-muted-foreground">A carregar…</div>;
+  if (isLoading || (!org && !erroLer)) return <OlyviaLoader text="A carregar…" className="min-h-[50vh] p-6" />;
   if (!org) return <div className="p-6">Escolha uma organização para ver o Catálogo e custos.</div>;
   return (
     <div className="pn calma pg-root min-h-full bg-background">

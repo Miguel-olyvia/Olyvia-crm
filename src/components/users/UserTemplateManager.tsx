@@ -516,7 +516,7 @@ export function UserTemplateManager({
                     {templates.map((template) => (
                       <div
                         key={template.id}
-                        className="p-4 border rounded-lg bg-card hover:bg-accent/50 transition-colors group cursor-pointer"
+                        className="p-4 border rounded-lg bg-card hover:bg-muted/50 transition-colors group cursor-pointer"
                         onClick={() => handleSelectTemplate(template)}
                       >
                         <div className="flex items-start justify-between">

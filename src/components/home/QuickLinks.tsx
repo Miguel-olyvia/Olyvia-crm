@@ -244,7 +244,7 @@ export function QuickLinks({ canSee }: QuickLinksProps) {
                             <li key={item.id}>
                               <Link
                                 to={item.to}
-                                className="flex min-h-[40px] items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                className="flex min-h-[40px] items-center gap-2 rounded-lg px-2 py-1.5 text-sm text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                               >
                                 <ItemIcon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                                 <span className="truncate">{t(item.labelKey)}</span>

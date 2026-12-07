@@ -33,7 +33,7 @@ function BotaoTexto({ rotulo, ligado, onEscolher, disponivel = true, idRazao, ra
   return (
     <button type="button" role="radio" aria-checked={ligado} aria-disabled={disponivel ? undefined : true} aria-describedby={disponivel ? undefined : idRazao}
       title={disponivel ? undefined : `${rotulo}: ${razao}`} tabIndex={ligado ? 0 : -1} onClick={() => { if (disponivel) onEscolher(); }} onKeyDown={aoTeclar} onFocus={onFoco} onBlur={onDesfoco}
-      className={cn(RADIO, "border-2", ligado ? "border-foreground bg-primary/10 font-semibold" : "border-input bg-background hover:bg-accent")}>
+      className={cn(RADIO, "border-2", ligado ? "border-foreground bg-primary/10 font-semibold" : "border-input bg-background hover:bg-muted")}>
       {ligado && <span aria-hidden="true" className="mr-1.5">✓</span>}{rotulo}
     </button>
   );

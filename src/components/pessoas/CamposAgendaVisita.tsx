@@ -174,7 +174,7 @@ function QuemVaiEstar({ valor, aoMudar, desativado }: Pick<CamposAgendaVisitaPro
               className={cn(
                 "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-2 text-sm transition-colors motion-reduce:transition-none", FOCO,
                 desativado && "cursor-not-allowed opacity-70",
-                ligado ? "border-primary bg-primary/10 font-medium text-foreground ring-1 ring-primary" : "border-input bg-background text-foreground hover:bg-accent",
+                ligado ? "border-primary bg-primary/10 font-medium text-foreground ring-1 ring-primary" : "border-input bg-background text-foreground hover:bg-muted",
               )}
             >
               {ligado && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}
