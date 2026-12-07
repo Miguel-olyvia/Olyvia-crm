@@ -25,7 +25,7 @@ function falso(respostas: (RespostaIA | { erroHttp: number; corpo: unknown } | (
   return { invocar, corpos };
 }
 const auth = { getSession: async () => ({ data: { session: { user: { id: "u-1", user_metadata: { full_name: "Rafael Gromicho" } } } } }) };
-const motor = (invocar: Invocar, registo = new Map<string, string>()) => criarMotorApp({ org: "org-1", invocar, auth, registo });
+const motor = (invocar: Invocar, registo = new Map<string, string>()) => criarMotorApp({ org: "org-1", invocar, auth, registo, rpc: null });
 const sampleDe = (m: ReturnType<typeof criarMotorApp>) => m.use("sample") as Sample;
 const input = [
   { role: "user", content: "REGRAS DO PAINEL" },
@@ -41,8 +41,8 @@ const ferramenta = (name: string, run: (i: unknown) => unknown = () => ({ ok: tr
 });
 
 describe("motorApp · sample", () => {
-  it("limits: 20 ferramentas", async () => {
-    expect(await sampleDe(motor(falso([]).invocar)).limits()).toEqual({ tools: { maxCount: 20 } });
+  it("limits: 24 ferramentas", async () => {
+    expect(await sampleDe(motor(falso([]).invocar)).limits()).toEqual({ tools: { maxCount: 24 } });
   });
 
   it("(a) ciclo ferramentas → texto: regras no sistema, resultado como mensagem tool, onText uma vez", async () => {
@@ -232,5 +232,79 @@ describe("motorApp · outras capacidades", () => {
     expect(criar).toHaveBeenCalledWith(expect.any(Blob));
     expect((criar.mock.calls[0] as unknown as [Blob])[0].type).toBe("text/csv;charset=utf-8");
     clique.mockRestore();
+  });
+});
+
+describe("motorApp · registo e conversas no servidor (07/12)", () => {
+  type Db = { collection: (p: string) => { doc: (id: string) => { get: () => Promise<{ exists: boolean; data: () => unknown }>; set: (o: unknown) => Promise<void> } } };
+  const rpcFalso = (servidor: Record<string, (a: Record<string, unknown>) => { data?: unknown; error?: { code?: string; message?: string } }>) => {
+    const chamadas: [string, Record<string, unknown>][] = [];
+    const rpc = vi.fn(async (fn: string, a: Record<string, unknown>) => {
+      chamadas.push([fn, a]);
+      const h = servidor[fn];
+      if (!h) return { data: null, error: { code: "PGRST202", message: "não existe" } };
+      const r = h(a);
+      return { data: r.data ?? null, error: r.error ?? null };
+    });
+    return { rpc, chamadas };
+  };
+
+  it("lê e grava o registo pelas RPCs, por empresa; a nota da sessão desaparece", async () => {
+    let guardado: unknown = { v: 1, acoes: [{ id: "a1" }], esbocos: [], notas: [{ id: "n1", texto: "Curto." }] };
+    const { rpc, chamadas } = rpcFalso({
+      cg_an_memoria_ler: () => ({ data: guardado }),
+      cg_an_memoria_gravar: (a) => { guardado = a.p_dados; return { data: "2026-12-07T10:00:00Z" }; },
+    });
+    const m = criarMotorApp({ org: "org-1", invocar: falso([]).invocar, auth, registo: new Map(), rpc });
+    const ref = (m.use("db") as Db).collection("data/users/u-1").doc("analista");
+    expect((await ref.get()).data()).toEqual(guardado);
+    expect(chamadas[0]).toEqual(["cg_an_memoria_ler", { p_org: "org-1", p_chave: "analista" }]);
+    expect(m.notaRegisto).toBe("");
+    await ref.set({ v: 1, acoes: [], esbocos: [], notas: [] });
+    expect(guardado).toEqual({ v: 1, acoes: [], esbocos: [], notas: [] });
+  });
+
+  it("sem as funções na base (PGRST202): fica em memória e avisa que é só da sessão", async () => {
+    const { rpc } = rpcFalso({});
+    const m = criarMotorApp({ org: "org-1", invocar: falso([]).invocar, auth, registo: new Map(), rpc });
+    const ref = (m.use("db") as Db).collection("data/users/u-1").doc("analista");
+    expect((await ref.get()).exists).toBe(false);
+    await ref.set({ v: 1, acoes: [] });
+    expect((await ref.get()).data()).toEqual({ v: 1, acoes: [] });
+    expect(m.notaRegisto).toMatch(/sessão/);
+    expect(rpc).toHaveBeenCalledTimes(1); // depois de saber que não existe, não volta a tentar
+  });
+
+  it("outro erro ao ler vai para a maquete; registo cheio vem como quota_exceeded", async () => {
+    const { rpc } = rpcFalso({
+      cg_an_memoria_ler: () => ({ error: { code: "42501", message: "Só para administradores" } }),
+      cg_an_memoria_gravar: () => ({ error: { code: "54000", message: "passa de 256 KB" } }),
+    });
+    const ref = (criarMotorApp({ org: "org-1", invocar: falso([]).invocar, auth, registo: new Map(), rpc }).use("db") as Db).collection("data/users/u-1").doc("analista");
+    await expect(ref.get()).rejects.toThrow("Só para administradores");
+    await expect(ref.set({})).rejects.toMatchObject({ code: "quota_exceeded" });
+  });
+
+  it("conversas: listar, ler, gravar e apagar passam o org e os argumentos certos", async () => {
+    const { rpc, chamadas } = rpcFalso({
+      cg_an_conversas_listar: () => ({ data: [{ id: "c1", titulo: "T", n: 2 }] }),
+      cg_an_conversa_ler: () => ({ data: { id: "c1", titulo: "T", mensagens: [] } }),
+      cg_an_conversa_gravar: () => ({ data: "c1" }),
+      cg_an_conversa_apagar: () => ({ data: true }),
+    });
+    const cv = criarMotorApp({ org: "org-1", invocar: falso([]).invocar, auth, registo: new Map(), rpc }).use("conversas") as {
+      listar: () => Promise<unknown[]>; ler: (id: string) => Promise<unknown>; gravar: (o: object) => Promise<string>; apagar: (id: string) => Promise<boolean>;
+    };
+    expect(await cv.listar()).toHaveLength(1);
+    expect(await cv.ler("c1")).toMatchObject({ id: "c1" });
+    expect(await cv.gravar({ titulo: "T", mensagens: [{ role: "user", content: "a" }] })).toBe("c1");
+    expect(await cv.apagar("c1")).toBe(true);
+    expect(chamadas.map(([f, a]) => [f, a])).toEqual([
+      ["cg_an_conversas_listar", { p_org: "org-1" }],
+      ["cg_an_conversa_ler", { p_org: "org-1", p_id: "c1" }],
+      ["cg_an_conversa_gravar", { p_org: "org-1", p_id: null, p_titulo: "T", p_mensagens: [{ role: "user", content: "a" }] }],
+      ["cg_an_conversa_apagar", { p_org: "org-1", p_id: "c1" }],
+    ]);
+    expect(criarMotorApp({ org: "org-1", invocar: falso([]).invocar, auth, rpc: null }).use("conversas")).toBeNull();
   });
 });

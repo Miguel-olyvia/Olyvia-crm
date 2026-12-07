@@ -4,7 +4,9 @@
  * A maquete aprovada usava `window.claude.use(nome)` (claude.ai). Este objeto tem a mesma forma (`{ use(nome) }`) e é passado
  * em `opts.claude` a `arrancarMaquete`: a UI e as ferramentas da maquete ficam iguais, só muda quem responde.
  *   - sample     → Edge Function `controlo-gestao-ai` (Gemini). As ferramentas correm aqui, no browser, sobre o que o painel já calculou.
- *   - db         → registo do CEO (ações confirmadas/recusadas/desfeitas, esboços aprovados) SÓ EM MEMÓRIA, nesta sessão do browser.
+ *   - db         → registo do CEO (ações decididas, esboços aprovados, notas «lembra-te»), guardado no servidor por pessoa e empresa
+ *                  (cg_an_memoria_ler/gravar, 07/12). Sem as funções na base: fica só em memória, nesta sessão do browser.
+ *   - conversas  → conversas guardadas no servidor (cg_an_conversa_*), para reabrir. Sem as funções: null.
  *   - user       → id e primeiro nome da sessão da app.
  *   - downloads  → descarga no browser (Blob + <a download>).
  *   - dictation, tts → indisponíveis nesta fase (null): a maquete esconde os botões de voz.
@@ -31,7 +33,7 @@ export const MAX_VOLTAS = 8;
 /** perguntas de análise, apresentações e explicação do módulo: a maquete pede mais voltas (até este teto) */
 export const MAX_VOLTAS_ANALISE = 16;
 export const MAX_MENSAGENS = 60;
-export const MAX_FERRAMENTAS = 20;
+export const MAX_FERRAMENTAS = 24;
 export const MAX_CONTEUDO = 4000;
 export const MAX_RESULTADO = 30000;
 
@@ -151,34 +153,82 @@ function abortavel<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
   });
 }
 
-/* ------------------------------------------------------------------ registo do CEO (db) — só em memória */
+/* ------------------------------------------------------------------ registo do CEO (db) e conversas — no servidor */
 /**
- * NOTA: as lições do Analista calculam-se a partir deste registo (anAprender na maquete). Nesta fase o registo é só da sessão:
- * vive em memória (Map ao nível do módulo, chave = caminho da maquete «data/users/<uid>/analista») e perde-se ao recarregar a página.
- * Decisão do utilizador: nada guardado no servidor. Sobrevive aos redesenhos ao vivo do painel e à troca de separador da app.
+ * As lições do Analista calculam-se a partir deste registo (anAprender na maquete). Desde 07/12 o registo vai para o servidor
+ * (cg_analista_memoria, privado por pessoa e empresa, só pelas RPCs). O Map ao nível do módulo continua como cópia local:
+ * serve de recuo quando as funções ainda não existem na base (PGRST202 / 42883) e sobrevive aos redesenhos ao vivo do painel.
  */
 export type RegistoSessao = Map<string, string>;
 const REGISTO_SESSAO: RegistoSessao = new Map();
+export type Rpc = (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }>;
+const SEM_FUNCAO = new Set(["PGRST202", "42883"]);
+type EstadoDb = { persistente: boolean | null };
+const chaveDe = (id: string) => id.toLowerCase().replace(/[^a-z0-9_.-]/g, "_").slice(0, 64) || "analista";
 
-function criarDb(registo: RegistoSessao) {
+function erroRpc(error: { code?: string; message?: string }) {
+  const code = error.code === "54000" ? "quota_exceeded" : error.code || "erro";
+  return Object.assign(new Error(error.message || "Falha a falar com o servidor."), { code });
+}
+
+function criarDb(registo: RegistoSessao, org: string, rpc: Rpc | null, estado: EstadoDb) {
+  const remoto = () => !!rpc && estado.persistente !== false;
   return {
     collection(caminho: string) {
       return {
         doc(id: string) {
-          const k = `${caminho}/${id}`;
+          const k = `${org}/${caminho}/${id}`;
           return {
             id,
             async get() {
+              if (remoto()) {
+                const { data, error } = await rpc!("cg_an_memoria_ler", { p_org: org, p_chave: chaveDe(id) });
+                if (!error) {
+                  estado.persistente = true;
+                  if (data != null) registo.set(k, JSON.stringify(data));
+                } else if (SEM_FUNCAO.has(error.code ?? "")) estado.persistente = false;
+                else throw erroRpc(error);
+              }
               const v = registo.get(k);
               return { id, exists: v !== undefined, data: () => (v === undefined ? undefined : JSON.parse(v)) };
             },
             async set(obj: unknown) {
               registo.set(k, JSON.stringify(obj ?? null));
+              if (!remoto()) return;
+              const { error } = await rpc!("cg_an_memoria_gravar", { p_org: org, p_chave: chaveDe(id), p_dados: obj ?? {} });
+              if (!error) {
+                estado.persistente = true;
+                return;
+              }
+              if (SEM_FUNCAO.has(error.code ?? "")) {
+                estado.persistente = false;
+                return;
+              }
+              throw erroRpc(error);
             },
           };
         },
       };
     },
+  };
+}
+
+export type ResumoConversa = { id: string; titulo: string; n: number; criado_em: string; atualizado_em: string };
+function criarConversas(org: string, rpc: Rpc, estado: EstadoDb) {
+  const chamar = async (fn: string, args: Record<string, unknown>) => {
+    const { data, error } = await rpc(fn, { p_org: org, ...args });
+    if (error) {
+      if (SEM_FUNCAO.has(error.code ?? "")) estado.persistente = false;
+      throw erroRpc(error);
+    }
+    return data;
+  };
+  return {
+    listar: async () => ((await chamar("cg_an_conversas_listar", {})) ?? []) as ResumoConversa[],
+    ler: async (id: string) => (await chamar("cg_an_conversa_ler", { p_id: id })) as { id: string; titulo: string; mensagens: unknown[]; atualizado_em: string } | null,
+    gravar: async ({ id, titulo, mensagens }: { id?: string | null; titulo: string; mensagens: unknown[] }) =>
+      (await chamar("cg_an_conversa_gravar", { p_id: id ?? null, p_titulo: titulo, p_mensagens: mensagens })) as string,
+    apagar: async (id: string) => !!(await chamar("cg_an_conversa_apagar", { p_id: id })),
   };
 }
 
@@ -294,23 +344,30 @@ function criarSample(org: string, invocar: Invocar) {
 }
 
 /* ------------------------------------------------------------------ o objeto «window.claude» da app */
-export type MotorApp = { use: (nome: string) => unknown; notaRegisto: string };
+export type MotorApp = { use: (nome: string) => unknown; readonly notaRegisto: string };
+const NOTA_SESSAO =
+  "O registo (ações decididas, esboços aprovados e o que pediste para lembrar) só dura esta sessão do browser: o servidor ainda não tem onde o guardar, e ao recarregar a página começa do zero.";
 
 export function criarMotorApp({
   org,
   invocar = (nome, o) => supabase.functions.invoke(nome, o as Parameters<typeof supabase.functions.invoke>[1]) as Promise<{ data: unknown; error: unknown }>,
   auth = supabase.auth as unknown as AuthSessao,
   registo = REGISTO_SESSAO,
+  rpc = (fn, args) => supabase.rpc(fn as never, args as never) as unknown as ReturnType<Rpc>,
 }: {
   org: string;
   invocar?: Invocar;
   auth?: AuthSessao;
   registo?: RegistoSessao;
+  /** null = sem servidor (só memória da sessão) */
+  rpc?: Rpc | null;
 }): MotorApp {
+  const estado: EstadoDb = { persistente: rpc ? null : false };
   const sessao = async () => (await auth.getSession()).data.session?.user ?? null;
   const capacidades: Record<string, unknown> = {
     sample: criarSample(org, invocar),
-    db: criarDb(registo),
+    db: criarDb(registo, org, rpc, estado),
+    conversas: rpc ? criarConversas(org, rpc, estado) : null,
     user: {
       id: async () => (await sessao())?.id ?? null,
       nome: async () => {
@@ -326,6 +383,9 @@ export function criarMotorApp({
   };
   return {
     use: (nome: string) => (nome in capacidades ? capacidades[nome] : null),
-    notaRegisto: "Nesta fase o registo (ações decididas e esboços aprovados) só dura esta sessão do browser: nada é guardado no servidor, e ao recarregar a página começa do zero.",
+    // lido pela maquete depois da 1.ª leitura do registo: vazio quando ficou guardado no servidor
+    get notaRegisto() {
+      return estado.persistente === true ? "" : NOTA_SESSAO;
+    },
   };
 }

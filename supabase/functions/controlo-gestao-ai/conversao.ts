@@ -8,7 +8,7 @@ import { z } from "npm:zod";
 
 export const LIMITES = {
   mensagens: 60,
-  ferramentas: 20,
+  ferramentas: 24, // 07/12: 21 do painel (com «lembrar») e folga
   sistema: 24000,
   textoUtilizador: 4000,
   textoAssistente: 16000,
