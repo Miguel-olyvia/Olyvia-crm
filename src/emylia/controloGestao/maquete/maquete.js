@@ -5091,6 +5091,30 @@ function anNovos() { const v = anLerVisto(), A = alertas().filter(a => a.s !== "
 function anPonto() { const b = $("#anBtn"); if (!b) return; let d = b.querySelector(".an-dot"); if (!d) { d = anEl("span", "an-dot"); d.setAttribute("aria-hidden", "true"); b.append(d); }
   const n = AN.open ? 0 : anNovos().novos.length; d.textContent = n > 9 ? "9+" : String(n); d.hidden = !n;
   b.setAttribute("aria-label", n ? `Analista de Gestão (atalho A) · ${n} ${n === 1 ? "aviso novo" : "avisos novos"} desde a última visita` : "Analista de Gestão (atalho A)"); }
+/* análise diária (07/12): na 1.ª abertura do dia o Analista faz sozinho a análise macro e micro; o texto fica guardado neste browser,
+   por empresa e por dia, e não se volta a pedir à IA no mesmo dia (botão «Gerar de novo» para refazer). Números só das ferramentas, como sempre. */
+const AN_DIA_Q = "Faz a análise diária da empresa: diagnóstico em duas partes. **Macro**: estado geral e os 5 números, faturação, margem e recebido deste mês comparados com o mês passado, cobranças, carteira e funil comercial, e os principais riscos. **Micro**: os negócios abaixo da margem mínima (com o que falta em € para lá chegar), as obras atrasadas ou com desvio, os comerciais que precisam de atenção e as cobranças em atraso, sempre com o número do negócio, da obra ou o nome. Termina com **O que decidir hoje**: até 5 ações ordenadas pelo impacto em €. Usa diagnostico, o_que_aconteceu (este mês contra o mês passado), obras e comerciais.";
+const AN_DIA = () => "olyvia-cg-analista-diaria:" + D.meta.org;
+const anHoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+function anLerDia() { try { const v = JSON.parse(localStorage.getItem(AN_DIA()) || "null"); return v && v.dia === anHoje() ? v : null; } catch { return null; } }
+function anGravarDia(v) { try { localStorage.setItem(AN_DIA(), JSON.stringify({ dia: anHoje(), ...v })); } catch {} }
+const anDiaPronta = () => { const v = anLerDia(); return v && typeof v.text === "string" && v.text ? v : null; };
+function anDia(forcar) {
+  if (!AN.ok || AN.busy) return;
+  const g = forcar ? null : anDiaPronta();
+  anOpen();
+  if (!g) { anGravarDia({ pedido: new Date().toISOString() }); $("#anQ").value = AN_DIA_Q; anEnviar("Análise do dia (macro e micro)"); return; }
+  anMsgUser("Análise do dia (macro e micro)"); const ui = anMsgAsst(); anTexto(ui, g.text);
+  AN.turns.push({ role: "user", content: AN_DIA_Q }, { role: "assistant", content: g.text.slice(0, 4000) });
+  const n = anEl("div", "an-warn"); n.append(anIco("info"), anEl("span", null, `Análise de hoje feita às ${new Date(g.em).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })} com os dados de então (guardada neste browser).`));
+  const b = anEl("button", "btn sm", "Gerar de novo"); b.type = "button"; b.addEventListener("click", () => anDia(true)); n.append(b); ui.cards.append(n); anRolar();
+}
+/* abre sozinha só na 1.ª montagem do painel (não nos redesenhos) e se hoje ainda não houve análise nem pedido nos últimos 5 minutos */
+function anDiaAuto() {
+  if (opts.semAnimacao) return; const v = anLerDia();
+  if (v && (v.text || (v.pedido && Date.now() - Date.parse(v.pedido) < 5 * 60000))) return;
+  setTimeout(() => { if (!AN.busy && !AN.open) anDia(); }, 800);
+}
 function anBriefing() {
   const N = anNovos(), CE = como(), eg = estadoGeral(CE), c = anEl("div", "an-brf"); c.setAttribute("role", "group"); c.setAttribute("aria-label", "Briefing");
   const hd = anEl("div", "hd"); hd.append(anIco("pulse"), anEl("span", null, N.v ? `Briefing · desde a tua última visita (${anQuando(N.v.em)})` : "Briefing de hoje")); c.append(hd);
@@ -5098,9 +5122,9 @@ function anBriefing() {
   const novosK = new Set(N.novos.map(anChaveAl)), top = porGrav([...N.novos, ...N.A.filter(a => !novosK.has(anChaveAl(a)))]).slice(0, 3);
   if (top.length) { const ul = anEl("ul"); top.forEach(a => { const li = anEl("li"); li.append(anEl("span", "b " + (a.s === "bad" ? "bad" : "warn"), ST[a.s])); if (novosK.has(anChaveAl(a))) li.append(anEl("span", "b vio", "novo"));
     const l = anEl("a", "lnk", PRIV ? anSemNomes(txt(a.t)) : txt(a.t)); l.href = a.go; li.append(l); ul.append(li); }); c.append(ul); }
-  const acts = anEl("div", "acts");
+  const acts = anEl("div", "acts"), bd = anEl("button", "btn pri sm", anDiaPronta() ? "Ver a análise de hoje" : "Análise do dia"); bd.type = "button"; bd.addEventListener("click", () => anDia()); acts.append(bd);
   [["Diagnóstico com recomendações", "Faz-me o diagnóstico completo da empresa, com as recomendações ordenadas pelo impacto em €."], ["Apresentação: como funciona o módulo", "Prepara uma apresentação ao detalhe de como funciona o módulo Controlo de Gestão, separador a separador, com exemplos dos valores de hoje."]].forEach(([l, q], j) => {
-    const b = anEl("button", j ? "btn sm" : "btn pri sm", l); b.type = "button"; b.addEventListener("click", () => { $("#anQ").value = q; anEnviar(); }); acts.append(b); });
+    const b = anEl("button", "btn sm", l); b.type = "button"; b.addEventListener("click", () => { $("#anQ").value = q; anEnviar(); }); acts.append(b); });
   c.append(acts); return c;
 }
 function anVazio() {
@@ -5167,9 +5191,9 @@ function anTools(ctx) {
 
 // perguntas que pedem análise a fundo, apresentações ou explicação do módulo: modelo de análise e mais voltas de ferramentas
 const AN_ANALISE = /porqu|explica|analis|compar|causa|desvio|diagn|sugest|recomend|prioridad|o que (devo|fazer|decidir)|apresenta|diapositiv|slides|pptx|relat[oó]rio|documento|como funciona|ensina|estrat[eé]g|a fundo|ao detalhe|detalhad|raio-?x|melhorar|plano de a/i;
-async function anEnviar() {
+async function anEnviar(diaria) {
   const q = $("#anQ").value.trim().slice(0, 2000); if (!q || AN.busy || !AN.ok) return;
-  $("#anQ").value = ""; anAuto(); anMsgUser(q);
+  $("#anQ").value = ""; anAuto(); anMsgUser(typeof diaria === "string" ? diaria : q);
   const ui = anMsgAsst(), ctx = { ui, res: [], acoes: 0, conv: AN.conv }, ctl = new AbortController();
   AN.busy = true; AN.ctl = ctl; anBusy(true);
   const tier = /^(abre|abrir|vai para|leva-me|mostra(-me)? o separador|onde (vejo|est[aá]))/i.test(q) ? "quick" : AN_ANALISE.test(q) ? "analise" : "default";
@@ -5177,7 +5201,8 @@ async function anEnviar() {
   try {
     const r = await AN.sample(input, { tools: anTools(ctx), signal: ctl.signal, modelTier: tier, voltas: tier === "analise" ? 16 : 8, onText: ({ text }) => { if (ctx.conv === AN.conv) anTexto(ui, text); } });
     if (ctx.conv !== AN.conv) return;
-    anTexto(ui, r.text); AN.turns.push({ role: "user", content: q }, { role: "assistant", content: String(r.text).slice(0, 4000) });
+    anTexto(ui, r.text); if (typeof diaria === "string" && r.text) anGravarDia({ em: new Date().toISOString(), text: String(r.text).slice(0, 20000) });
+    AN.turns.push({ role: "user", content: q }, { role: "assistant", content: String(r.text).slice(0, 4000) });
     anFim(ui, ctx, r.text, r.truncated ? "Resposta cortada pelo limite de tamanho: pede menos de cada vez." : null);
     anLive("Resposta pronta.");
   } catch (e) { if (ctx.conv === AN.conv) anErro(ui, ctx, e, q); }
@@ -5481,7 +5506,7 @@ async function anInit() {
   $("#anFoot").textContent = `Números só das ferramentas do painel · dados de ${anD0()} · ações e apresentações só com o teu clique`;
   if (db && us) { const uid = await Promise.resolve().then(() => us.id()).catch(() => null); if (uid) { AN.db = db; AN.uid = uid; anCarregar(); } else AN.dbNota = "Sem identificação nesta vista: o registo fica só nesta sessão."; }
   else AN.dbNota = "Sem área privada nesta vista: o registo fica só nesta sessão.";
-  anContas();
+  anContas(); anDiaAuto();
 }
 $("#anBtn").addEventListener("click", () => AN.open ? anClose() : anOpen());
 $("#anX").addEventListener("click", anClose);
