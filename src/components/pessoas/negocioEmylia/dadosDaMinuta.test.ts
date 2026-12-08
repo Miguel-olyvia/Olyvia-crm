@@ -22,4 +22,19 @@ describe("os dados da minuta do contrato", () => {
     expect(v.proposta_numero?.startsWith(`PR 2027/${d.id}`)).toBe(true);
     expect(v.contrato_numero).toBe(`CT ${new Date().getFullYear()}/${d.id}`);
   });
+
+  it("8/12: a data de aceitação, o prazo em dias úteis e o comercial vêm do negócio; a morada da empresa, da organização", () => {
+    const S = seed();
+    const d = structuredClone(S.deals.find((x) => x.orc)!) as Negocio;
+    d.f = { ...d.f, prazo_exec: " 15 " };
+    const v = dadosDaMinuta(d, { ctx: { S } } as never, "Mudelar", {},
+      { numero: "P-1", data: "02/12/2026", aceiteEm: "2026-12-03T10:00:00Z", comercial: { nome: "Sónia Comercial", email: "", telefone: "" } },
+      { empresa_morada: "Rua da Liberdade, 132", empresa_nif: "" });
+    expect(v.proposta_data_aceite).toBe("2026-12-03T10:00:00Z");
+    expect(v.prazo_execucao_dias).toBe("15");
+    expect(v.comercial_nome).toBe("Sónia Comercial");
+    expect(v.empresa_morada).toBe("Rua da Liberdade, 132");
+    expect(v.empresa_nif).toBeUndefined();
+    expect(v.empresa_nome).toBe("Mudelar");
+  });
 });

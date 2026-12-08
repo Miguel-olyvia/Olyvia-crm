@@ -20,6 +20,7 @@ vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany
 vi.mock("@/hooks/pessoas/useTemplatesDeDocumento", () => ({
   useMinutasDeContrato: () => ({ data: estadoMinutas.data, isLoading: false, error: null, refetch: vi.fn() }),
   usePerguntasDeContrato: () => ({ data: [], error: null }),
+  useDadosDaEmpresa: () => ({ data: { empresa_morada: "Rua da Liberdade, 132, 1675-043 Odivelas" }, isLoading: false }),
   useDadosDaProposta: () => ({ data: { numero: "PR-0042", data: "10/11/2026" } }),
   useNomeDoSignatario: () => ({ data: "Rúben", isLoading: false, isError: false, error: null }),
   useTemplatesDeAspeto: () => ({ data: [], isLoading: false, error: null, refetch: vi.fn() }),

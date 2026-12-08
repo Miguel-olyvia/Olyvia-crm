@@ -8,6 +8,8 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useCompany } from "@/contexts/CompanyContext";
 import { normalizeQuotePdfTemplate } from "@/utils/quotePdfTemplate";
+import { gatherContractData } from "@/components/contracts/contractDocument";
+import type { ContractVariableData } from "@/utils/contractVariables";
 
 export type TipoTemplateDocumento = "quote" | "proposal";
 
@@ -52,7 +54,7 @@ export interface PerguntaDaMinuta { key: string; label: string; description: str
 
 const COLUNAS_ASPETO = "id, name, description, is_default, logo_url, primary_color, secondary_color, accent_color, background_color, text_color, font_family, heading_font_family, header_text, footer_text, terms_conditions, thank_you_message, show_company_info, show_client_info, show_validity, show_terms, sections, design_settings";
 
-interface Consulta { select: (c: string) => Consulta; eq: (c: string, v: unknown) => Consulta; is: (c: string, v: null) => Consulta; order: (c: string, o: { ascending: boolean }) => Consulta; then: PromiseLike<{ data: unknown; error: { message: string } | null }>["then"] }
+interface Consulta { select: (c: string) => Consulta; eq: (c: string, v: unknown) => Consulta; is: (c: string, v: null) => Consulta; not: (c: string, op: string, v: unknown) => Consulta; limit: (n: number) => Consulta; order: (c: string, o: { ascending: boolean }) => Consulta; then: PromiseLike<{ data: unknown; error: { message: string } | null }>["then"] }
 const tabela = (nome: string): Consulta => (supabase as unknown as { from: (n: string) => Consulta }).from(nome);
 
 /** Os templates ativos da organização do tipo pedido, o por omissão primeiro. */
@@ -92,18 +94,53 @@ export function useMinutasDeContrato() {
 }
 
 /** O número e a data (dd/mm/aaaa) da proposta mais recente do negócio, que a minuta pede ({{proposta_numero}} e {{proposta_data}}); `null` sem proposta. */
+/** 8/12: o comercial que acompanhou o negócio (negocios.assigned_to → anew_users), para o contrato o citar. */
+export interface ComercialDoNegocio { nome: string; email: string; telefone: string }
+
 export function useDadosDaProposta(negocioId: string | null) {
   return useQuery({
     queryKey: ["pessoas-proposta-do-negocio", negocioId],
     enabled: negocioId !== null,
     staleTime: 30_000,
-    queryFn: async (): Promise<{ numero: string; data: string; criadaEm: string | null; id: string | null } | null> => {
-      const { data, error } = await tabela("proposals").select("id, proposal_number, created_at").eq("negocio_id", negocioId).is("deleted_at", null).order("created_at", { ascending: false });
-      if (error) throw new Error(error.message);
-      const p = ((data as { id?: string | null; proposal_number?: string | null; created_at?: string | null }[] | null) ?? [])[0];
+    queryFn: async (): Promise<{ numero: string; data: string; criadaEm: string | null; id: string | null; aceiteEm?: string | null; comercial?: ComercialDoNegocio | null } | null> => {
+      const [prop, quo, neg] = await Promise.all([
+        tabela("proposals").select("id, proposal_number, created_at, accepted_at").eq("negocio_id", negocioId).is("deleted_at", null).order("created_at", { ascending: false }),
+        // 8/12: a data em que o cliente aceitou (a proposta ou, sem ela, o orçamento do negócio), para «aceite em» na minuta
+        tabela("quotes").select("accepted_at").eq("negocio_id", negocioId).not("accepted_at", "is", null).order("accepted_at", { ascending: false }).limit(1),
+        tabela("negocios").select("assigned_to").eq("id", negocioId),
+      ]);
+      if (prop.error) throw new Error(prop.error.message);
+      const p = ((prop.data as { id?: string | null; proposal_number?: string | null; created_at?: string | null; accepted_at?: string | null }[] | null) ?? [])[0];
       if (!p?.proposal_number) return null;
+      // Sem a data de aceitação ou o comercial a minuta mostra o espaço por preencher: uma leitura falhada aqui não esconde a proposta.
+      const aceiteEm = p.accepted_at ?? ((quo.data as { accepted_at?: string | null }[] | null) ?? [])[0]?.accepted_at ?? null;
+      const comercialId = ((neg.data as { assigned_to?: string | null }[] | null) ?? [])[0]?.assigned_to ?? null;
+      let comercial: ComercialDoNegocio | null = null;
+      if (comercialId) {
+        const u = await tabela("anew_users").select("name, email, phone").eq("id", comercialId);
+        const row = ((u.data as { name?: string | null; email?: string | null; phone?: string | null }[] | null) ?? [])[0];
+        if (row?.name?.trim()) comercial = { nome: row.name.trim(), email: row.email?.trim() ?? "", telefone: row.phone?.trim() ?? "" };
+      }
       // criadaEm (ISO): o ano do número mostrado («PR <ano>/<n.º do negócio>», src/lib/numeroDocumento.ts); id: a proposta real, para o documento do passo
-      return { numero: p.proposal_number, data: p.created_at ? new Date(p.created_at).toLocaleDateString("pt-PT") : "", criadaEm: p.created_at ?? null, id: p.id ?? null };
+      return { numero: p.proposal_number, data: p.created_at ? new Date(p.created_at).toLocaleDateString("pt-PT") : "", criadaEm: p.created_at ?? null, id: p.id ?? null, aceiteEm, comercial };
+    },
+  });
+}
+
+/** 8/12: a morada, o NIF, o email e o telefone da organização (para o Anexo II e as variáveis empresa_* da minuta), os mesmos do contrato. */
+export type DadosDaEmpresa = Pick<ContractVariableData, "empresa_morada" | "empresa_nif"> & { empresa_email?: string; empresa_telefone?: string };
+
+export function useDadosDaEmpresa() {
+  const { activeCompany } = useCompany();
+  const orgId = activeCompany?.id ?? null;
+  return useQuery({
+    queryKey: ["minuta-dados-da-empresa", orgId],
+    enabled: orgId !== null,
+    staleTime: 300_000,
+    queryFn: async (): Promise<DadosDaEmpresa> => {
+      // sem contrato, gatherContractData só lê a organização
+      const g = await gatherContractData({}, orgId as string) as ContractVariableData & { empresa_email?: string; empresa_telefone?: string };
+      return { empresa_morada: g.empresa_morada, empresa_nif: g.empresa_nif, empresa_email: g.empresa_email, empresa_telefone: g.empresa_telefone };
     },
   });
 }

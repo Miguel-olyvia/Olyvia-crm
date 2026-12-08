@@ -197,6 +197,8 @@ export const VARIABLE_CATEGORIES: VariableCategory[] = [
       { key: "{{contrato_data_inicio}}", label: "Data de Início", description: "Data de início" },
       { key: "{{contrato_data_fim}}", label: "Data de Fim", description: "Data de fim" },
       { key: "{{contrato_duracao}}", label: "Duração", description: "Duração do contrato" },
+      { key: "{{prazo_execucao_dias}}", label: "Prazo (dias úteis)", description: "Prazo de execução em dias úteis, o do negócio" },
+      { key: "{{anexo_livre_resolucao}}", label: "Anexo: Livre Resolução", description: "Formulário de livre resolução numa página nova" },
     ],
   },
   {
@@ -206,6 +208,7 @@ export const VARIABLE_CATEGORIES: VariableCategory[] = [
       { key: "{{proposta_numero}}", label: "Nº da Proposta", description: "Número da proposta" },
       { key: "{{proposta_valor}}", label: "Valor da Proposta", description: "Valor da proposta original" },
       { key: "{{proposta_data}}", label: "Data da Proposta", description: "Data de emissão da proposta" },
+      { key: "{{proposta_data_aceite}}", label: "Data de Aceitação", description: "Dia em que o cliente aceitou a proposta" },
       { key: "{{orcamento_itens}}", label: "Itens do Orçamento", description: "Tabela de itens" },
     ],
   },

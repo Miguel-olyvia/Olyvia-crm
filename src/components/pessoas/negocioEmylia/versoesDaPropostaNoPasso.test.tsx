@@ -53,6 +53,7 @@ vi.mock("@/hooks/useClientPortalAccess", () => ({
   useClientPortalAccess: () => ({ generatePortalAccess: (...a: unknown[]) => { m.ordem.push("enviar"); m.gerar(...a); }, loading: false }),
 }));
 vi.mock("@/hooks/pessoas/useTemplatesDeDocumento", () => ({
+  useDadosDaEmpresa: () => ({ data: { empresa_morada: "Rua da Liberdade, 132, 1675-043 Odivelas" }, isLoading: false }),
   useDadosDaProposta: () => ({ data: m.propostaId ? { id: m.propostaId, numero: "P-1", data: "30/10/2026", criadaEm: "2026-10-30T10:00:00Z" } : null }),
 }));
 vi.mock("@/components/proposals/proposalPortalData", () => ({ loadProposalPortalData: (id: string) => m.carregar(id) }));

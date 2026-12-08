@@ -22,6 +22,7 @@ export const RESERVED_CONTRACT_KEYS: ReadonlySet<string> = new Set([
   "contrato_numero", "contrato_valor", "contrato_valor_extenso",
   "contrato_data_inicio", "contrato_data_fim", "contrato_duracao",
   "proposta_numero", "proposta_valor", "proposta_data", "proposta_validade",
+  "proposta_data_aceite", "prazo_execucao_dias", "anexo_livre_resolucao",
   "orcamento_itens", "tabela_artigos", "tabela_signatarios",
   "comercial_nome", "comercial_email", "comercial_telefone",
   "signatario_nome", "signatario_cargo",
@@ -58,6 +59,9 @@ export const CONTRACT_VARIABLES = [
   { key: "{{proposta_valor}}", label: "Valor da Proposta", description: "Valor da proposta original" },
   { key: "{{proposta_data}}", label: "Data da Proposta", description: "Data de emissão da proposta" },
   { key: "{{proposta_validade}}", label: "Validade da Proposta", description: "Validade da proposta enviada (ex: 30 dias)" },
+  { key: "{{proposta_data_aceite}}", label: "Data de Aceitação da Proposta", description: "Dia em que o cliente aceitou a proposta" },
+  { key: "{{prazo_execucao_dias}}", label: "Prazo de Execução (dias úteis)", description: "N.º de dias úteis da obra, o prazo do negócio" },
+  { key: "{{anexo_livre_resolucao}}", label: "Anexo: Formulário de Livre Resolução", description: "Formulário de livre resolução (DL 24/2014), numa página nova" },
   { key: "{{orcamento_itens}}", label: "Itens do Orçamento", description: "Tabela com itens do orçamento (respeita configuração do layout da minuta)" },
   { key: "{{tabela_artigos}}", label: "Tabela de Artigos (alias)", description: "Alias de {{orcamento_itens}} — mesma tabela" },
   { key: "{{comercial_nome}}", label: "Nome do Comercial", description: "Nome do comercial responsável" },
@@ -187,6 +191,10 @@ export interface ContractVariableData {
   proposta_data?: string;
   /** 17/11: a validade da proposta enviada (ex.: «30 dias»), para a minuta não a ter escrita à mão */
   proposta_validade?: string;
+  /** 8/12 (Ricardo, minuta WC): o dia em que o cliente aceitou a proposta (ISO), para «aceite em ____» do considerando a). */
+  proposta_data_aceite?: string;
+  /** 8/12: o prazo de execução em dias úteis (o «prazo_exec» do negócio), para a cláusula 2.2. */
+  prazo_execucao_dias?: string;
   orcamento_itens?: {
     descricao: string;
     qtd: number;
@@ -299,6 +307,12 @@ export function substituteVariables(html: string, data: ContractVariableData, hi
       : missingPlaceholder(rot("propostaData")),
     // Variável só do RH (17/11): o dicionário neutro de idiomaDocumento ainda não tem este rótulo, fica em português.
     "{{proposta_validade}}": resolveValue(data.proposta_validade, "Validade da proposta"),
+    // 8/12: a data em que o cliente aceitou a proposta e o prazo em dias úteis (minuta WC da Mudelar, considerando a) e cláusula 2.2)
+    "{{proposta_data_aceite}}": data.proposta_data_aceite
+      ? filledWrap(formatDate(data.proposta_data_aceite, idioma))
+      : missingPlaceholder("Data de aceitação da proposta"),
+    "{{prazo_execucao_dias}}": resolveValue(data.prazo_execucao_dias, "Prazo em dias úteis"),
+    "{{anexo_livre_resolucao}}": anexoLivreResolucao(data),
     "{{data_atual}}": filledWrap(formatDate(data.data_documento || new Date().toISOString(), idioma)),
     "{{cliente_localidade}}": resolveValue((data as any).cliente_localidade, rot("clienteLocalidade")),
   };
@@ -346,6 +360,30 @@ export function substituteVariables(html: string, data: ContractVariableData, hi
 }
 
 
+/** 8/12: o modelo de formulário de livre resolução (Anexo do DL 24/2014, parte B), numa página nova. Vai preenchido com o que já se sabe
+ *  (empresa, contrato, cliente); o que o cliente escreve à mão (assinatura e data) fica em branco. Os textos vêm escapados: não há HTML de fora. */
+export function anexoLivreResolucao(data: ContractVariableData): string {
+  const esc = (v: unknown): string => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const linha = "______________________________________________";
+  const empresaEmail = String((data as Record<string, unknown>).empresa_email ?? "").trim();
+  const para = [data.empresa_nome, data.empresa_morada, empresaEmail ? `correio eletrónico: ${empresaEmail}` : ""]
+    .map((v) => String(v ?? "").trim()).filter(Boolean).map(esc).join(", ");
+  const contrato = data.contrato_numero ? `contrato de empreitada n.º ${esc(data.contrato_numero)}` : `contrato de empreitada ${linha}`;
+  const p = (t: string) => `<p style="margin:0 0 12px;">${t}</p>`;
+  return `<div class="anexo-livre-resolucao" style="page-break-before:always;break-before:page;">`
+    + `<h2 style="text-align:center;margin:0 0 4px;">ANEXO II</h2>`
+    + `<h3 style="text-align:center;margin:0 0 16px;">Modelo de formulário de livre resolução</h3>`
+    + p("<em>(só deve preencher e devolver o presente formulário se quiser resolver o contrato)</em>")
+    + p(`Para: ${para || linha}`)
+    + p(`Pela presente comunico que resolvo o meu ${contrato}, relativo à prestação dos serviços nele previstos.`)
+    + p(`Celebrado em: ${linha}`)
+    + p(`Nome do consumidor: ${data.cliente_nome ? esc(data.cliente_nome) : linha}`)
+    + p(`Endereço do consumidor: ${data.cliente_morada ? esc(data.cliente_morada) : linha}`)
+    + p(`Assinatura do consumidor (só no caso de o presente formulário ser enviado em papel): ${linha}`)
+    + p(`Data: ____/____/________`)
+    + `</div>`;
+}
+
 // Sample data for preview
 export const SAMPLE_VARIABLE_DATA: ContractVariableData = {
   empresa_nome: "Mudelar",
@@ -375,6 +413,8 @@ export const SAMPLE_VARIABLE_DATA: ContractVariableData = {
   proposta_valor: 380.50,
   proposta_data: "2026-02-20",
   proposta_validade: "30 dias",
+  proposta_data_aceite: "2026-02-27",
+  prazo_execucao_dias: "15",
   signatario_nome: "Ricardo Pereira",
   signatario_cargo: "Administrador",
 };

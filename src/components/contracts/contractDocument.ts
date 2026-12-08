@@ -384,12 +384,30 @@ export async function gatherContractData(contract: any, orgId?: string): Promise
     }
   }
 
+  // 8/12: o negócio e o comercial do próprio contrato. Nem todos os ecrãs trazem estas colunas no objeto: lêem-se pelo id.
+  let contratoNegocioId: string | null = contract.negocio_id ?? null;
+  let contratoComercialId: string | null = contract.assigned_to ?? null;
+  if (contract.id && (contract.negocio_id === undefined || contract.assigned_to === undefined)) {
+    const { data: cc } = await (supabase as any)
+      .from("client_contracts")
+      .select("negocio_id, assigned_to")
+      .eq("id", contract.id)
+      .maybeSingle();
+    contratoNegocioId = contratoNegocioId ?? cc?.negocio_id ?? null;
+    contratoComercialId = contratoComercialId ?? cc?.assigned_to ?? null;
+  }
+  let propostaAceiteEm: string | null = null;
+  let propostaComercialId: string | null = null;
+
   if (contract.proposal_id) {
     const { data: proposal } = await (supabase as any)
       .from("proposals")
-      .select("title, proposal_number, value, created_at")
+      .select("title, proposal_number, value, created_at, accepted_at, assigned_to, negocio_id")
       .eq("id", contract.proposal_id)
       .single();
+    propostaAceiteEm = proposal?.accepted_at ?? null;
+    propostaComercialId = proposal?.assigned_to ?? null;
+    contratoNegocioId = contratoNegocioId ?? proposal?.negocio_id ?? null;
     // NEVER fall back to the proposal title here. This value is printed into
     // contract clauses as "a proposta n.º {{proposta_numero}}", so a title
     // produces legally-worded nonsense such as "a proposta n.º MODELO 3" —
@@ -452,7 +470,7 @@ export async function gatherContractData(contract: any, orgId?: string): Promise
     const [{ data: quote }, { data: lines }] = await Promise.all([
       (supabase as any)
         .from("quotes")
-        .select("total, desconto_global_percent")
+        .select("total, desconto_global_percent, accepted_at")
         .eq("id", resolvedQuoteId)
         .maybeSingle(),
       (supabase as any)
@@ -462,6 +480,7 @@ export async function gatherContractData(contract: any, orgId?: string): Promise
         .order("ordem"),
     ]);
 
+    propostaAceiteEm = propostaAceiteEm ?? quote?.accepted_at ?? null;
     const resolvedQuoteTotal = parseNumericAmount(quote?.total);
     if (resolvedQuoteTotal != null) {
       data.contrato_valor = resolvedQuoteTotal;
@@ -523,11 +542,35 @@ export async function gatherContractData(contract: any, orgId?: string): Promise
     }
   }
 
-  // Resolve comercial_nome with priority:
-  // 1) client.assigned_to (comercial atribuído ao cliente)
-  // 2) client.created_by  (quem criou o cliente)
-  // 3) contract.created_by (fallback: quem criou o contrato)
-  // All three are anew_users.id per identity boundary.
+  // 8/12 (Ricardo, minuta WC): a data em que o cliente aceitou a proposta e o prazo em dias úteis vêm do negócio do contrato.
+  let negocioComercialId: string | null = null;
+  if (contratoNegocioId) {
+    const [negRes, prazoRes, aceiteRes] = await Promise.all([
+      (supabase as any).from("negocios").select("assigned_to").eq("id", contratoNegocioId).maybeSingle(),
+      (supabase as any).from("negocio_respostas").select("valor, divisao").eq("negocio_id", contratoNegocioId).eq("campo_chave", "prazo_exec"),
+      propostaAceiteEm
+        ? Promise.resolve({ data: null })
+        : (supabase as any).from("quotes").select("accepted_at").eq("negocio_id", contratoNegocioId).not("accepted_at", "is", null)
+            .order("accepted_at", { ascending: false }).limit(1),
+    ]);
+    negocioComercialId = negRes?.data?.assigned_to ?? null;
+    // o prazo do negócio (sem divisão); havendo só o de uma divisão, esse
+    const prazos = ((prazoRes?.data ?? []) as Array<{ valor: string | null; divisao: string | null }>)
+      .filter((r) => String(r.valor ?? "").trim() !== "");
+    const prazo = prazos.find((r) => !r.divisao) ?? (prazos.length === 1 ? prazos[0] : undefined);
+    if (prazo) data.prazo_execucao_dias = String(prazo.valor).trim();
+    propostaAceiteEm = propostaAceiteEm ?? aceiteRes?.data?.[0]?.accepted_at ?? null;
+  }
+  if (propostaAceiteEm) data.proposta_data_aceite = propostaAceiteEm;
+
+  // Resolve comercial_nome with priority (8/12: o comercial que acompanhou o processo, não quem envia o contrato):
+  // 1) negocios.assigned_to (o comercial do negócio)
+  // 2) proposals.assigned_to (o da proposta aceite)
+  // 3) client_contracts.assigned_to
+  // 4) client.assigned_to (comercial atribuído ao cliente)
+  // 5) client.created_by  (quem criou o cliente)
+  // 6) contract.created_by (fallback: quem criou o contrato)
+  // All are anew_users.id per identity boundary.
   let clientRow: { assigned_to: string | null; created_by: string | null } | null = null;
   if (contract.client_id) {
     const { data: c } = await (supabase as any)
@@ -537,7 +580,7 @@ export async function gatherContractData(contract: any, orgId?: string): Promise
       .maybeSingle();
     clientRow = c || null;
   }
-  const resolvedUserId = [clientRow?.assigned_to, clientRow?.created_by, contract.created_by]
+  const resolvedUserId = [negocioComercialId, propostaComercialId, contratoComercialId, clientRow?.assigned_to, clientRow?.created_by, contract.created_by]
     .find((id) => !!id) as string | undefined;
   if (resolvedUserId) {
     const { data: user } = await (supabase as any)

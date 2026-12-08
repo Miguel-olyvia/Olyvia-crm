@@ -13,6 +13,7 @@ const carregar = vi.fn();
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
 vi.mock("@/hooks/pessoas/useTemplatesDeDocumento", () => ({
+  useDadosDaEmpresa: () => ({ data: { empresa_morada: "Rua da Liberdade, 132, 1675-043 Odivelas" }, isLoading: false }),
   useDadosDaProposta: () => ({ data: propostaReal.id ? { id: propostaReal.id, numero: "P-2026-0035", data: "30/10/2026", criadaEm: "2026-10-30T10:00:00Z" } : null }),
 }));
 vi.mock("@/components/proposals/proposalPortalData", () => ({ loadProposalPortalData: (id: string) => carregar(id) }));

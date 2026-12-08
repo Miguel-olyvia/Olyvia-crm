@@ -14,7 +14,7 @@ import type { Negocio } from "@/emylia/motor";
 import type { Ctx } from "@/emylia/pecas";
 import { PROPOSTA, efetivo, emFalta } from "@/emylia/campos";
 import { useCompany } from "@/contexts/CompanyContext";
-import { useDadosDaProposta, useMinutasDeContrato, useNomeDoSignatario, usePerguntasDeContrato, useTemplatesDeAspeto, type MinutaDeContrato, type TemplateDeAspeto } from "@/hooks/pessoas/useTemplatesDeDocumento";
+import { useDadosDaEmpresa, useDadosDaProposta, useMinutasDeContrato, useNomeDoSignatario, usePerguntasDeContrato, useTemplatesDeAspeto, type DadosDaEmpresa, type MinutaDeContrato, type TemplateDeAspeto } from "@/hooks/pessoas/useTemplatesDeDocumento";
 import { useTemplatesDoNegocio, type UseTemplatesDoNegocio } from "@/hooks/pessoas/useTemplatesDoNegocio";
 import { extractPromptTokens, substituteVariables, type ContractVariableData } from "@/utils/contractVariables";
 import { sanitizeRichHtml } from "@/utils/sanitize";
@@ -197,13 +197,14 @@ export const dataIso = (dmy: string): string => {
   return m ? `${m[3]}-${m[2]}-${m[1]}` : dmy;
 };
 
-type DadosDaProposta = { numero: string; data: string; criadaEm?: string | null } | null | undefined;
+type DadosDaProposta = { numero: string; data: string; criadaEm?: string | null; aceiteEm?: string | null; comercial?: { nome: string; email: string; telefone: string } | null } | null | undefined;
 
-export function dadosDaMinuta(d: Negocio, c: ContextoDosTemplates, nome: string, valores: Record<string, string>, proposta?: DadosDaProposta): ContractVariableData {
+export function dadosDaMinuta(d: Negocio, c: ContextoDosTemplates, nome: string, valores: Record<string, string>, proposta?: DadosDaProposta, empresa?: DadosDaEmpresa): ContractVariableData {
   const T = d.orc ? totaisIva(d, c.ctx.S) : null;
   // O início da obra é a data do contrato. 17/11: o número da proposta é o que o cliente recebeu (PR 2026/<negócio>); a data vem da base.
   const inicio = d.f.inicio_prev || d.orc?.inicioObra || "";
   const base: ContractVariableData = {
+    ...Object.fromEntries(Object.entries(empresa ?? {}).filter(([, v]) => typeof v === "string" && v.trim() !== "")),
     empresa_nome: nome, cliente_nome: d.f.nome_fiscal || d.nome, cliente_nif: d.f.nif_fat || d.f.nif || "", cliente_morada: d.f.morada || d.local || "",
     cliente_email: d.f.email || "", cliente_telefone: d.tel.includes("@") ? "" : d.tel, ...(T ? { contrato_valor: T.total, proposta_valor: T.total } : {}),
     // 17/11 (A-Z na Mudelar: o contrato citava «P-2026-0032, válida 15 dias» e o cliente recebeu a «PR 2026/1005», 30 dias): o número é o da
@@ -215,6 +216,10 @@ export function dadosDaMinuta(d: Negocio, c: ContextoDosTemplates, nome: string,
     ...(d.f.validade ? { proposta_validade: d.f.validade } : {}),
     // 17/11: em ISO, como a da proposta ({{contrato_data_inicio}} formata-se com new Date(): «30/10/2026» dava «NaN de undefined de NaN»)
     ...(inicio ? { contrato_data_inicio: dataIso(inicio) } : {}),
+    // 8/12 (Ricardo, minuta WC): a data em que o cliente aceitou a proposta, o prazo em dias úteis do negócio e o comercial que o acompanhou
+    ...(proposta?.aceiteEm ? { proposta_data_aceite: proposta.aceiteEm } : {}),
+    ...(d.f.prazo_exec?.trim() ? { prazo_execucao_dias: d.f.prazo_exec.trim() } : {}),
+    ...(proposta?.comercial ? { comercial_nome: proposta.comercial.nome, comercial_email: proposta.comercial.email, comercial_telefone: proposta.comercial.telefone } : {}),
   };
   return { ...base, ...valores } as ContractVariableData;
 }
@@ -288,9 +293,14 @@ function MinutaDoNegocio({ c, children, bloqueado, soEscolher = false }: { c: Co
   if (chave !== chaveVista) { setChaveVista(chave); setValores(neg.dados.minuta_respostas); }
   // a minuta por omissão: a marcada como tal ou, havendo uma só minuta ativa, essa
   const omissao = lista.data?.find((m) => m.is_default) ?? (lista.data?.length === 1 ? lista.data[0] : null);
-  const proposta = useDadosDaProposta(c.negocioId).data;
+  const propostaQ = useDadosDaProposta(c.negocioId);
+  const proposta = propostaQ.data;
+  const empresaQ = useDadosDaEmpresa();
+  const empresa = empresaQ.data;
+  // 8/12: o corpo grava-se com a data de aceitação, o comercial e a morada da empresa: a escolha automática espera por essas leituras
+  const dadosALer = propostaQ.isLoading || empresaQ.isLoading;
   const corpoPreenchido = (m: MinutaDeContrato, v: Record<string, string>): string =>
-    sanitizeRichHtml(substituteVariables(m.body_html, dadosDaMinuta(c.d, c, org.nome, v, proposta)));
+    sanitizeRichHtml(substituteVariables(m.body_html, dadosDaMinuta(c.d, c, org.nome, v, proposta, empresa)));
   const guardarRespostas = async (): Promise<void> => {
     if (!minuta) return;
     const guardado = neg.dados.minuta_respostas;
@@ -320,14 +330,14 @@ function MinutaDoNegocio({ c, children, bloqueado, soEscolher = false }: { c: Co
   const pode = !bloqueado && podeEscolher(neg, c);
   const jaEscolhida = useRef<string | null>(null);
   useEffect(() => {
-    if (soEscolher || !pode || neg.dados.minuta_id || !omissao || jaEscolhida.current === c.negocioId) return;
+    if (soEscolher || !pode || dadosALer || neg.dados.minuta_id || !omissao || jaEscolhida.current === c.negocioId) return;
     jaEscolhida.current = c.negocioId;
     escolherMinuta(omissao.id);
-  }, [soEscolher, pode, neg.dados.minuta_id, omissao?.id, c.negocioId]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [soEscolher, pode, dadosALer, neg.dados.minuta_id, omissao?.id, c.negocioId]); // eslint-disable-line react-hooks/exhaustive-deps
   // o corpo da minuta preenchido, com o que falta a amarelo (o que se grava vai sem o amarelo: corpoPreenchido)
   const minutaHtml = useMemo(
-    () => (minuta ? sanitizeRichHtml(substituteVariables(minuta.body_html, dadosDaMinuta(c.d, c, org.nome, valores, proposta), true)) : null),
-    [minuta, c, org.nome, valores, proposta],
+    () => (minuta ? sanitizeRichHtml(substituteVariables(minuta.body_html, dadosDaMinuta(c.d, c, org.nome, valores, proposta, empresa), true)) : null),
+    [minuta, c, org.nome, valores, proposta, empresa],
   );
   const falta = oQueFaltaNoContrato({ c, minuta, valores, nMinutas: lista.data?.length ?? 0, aLer: lista.isLoading });
   return (
