@@ -26,7 +26,7 @@ import { anularPerdaReal, mensagemDaPerda, perderNegocioReal } from "@/emylia/re
 import { NegociosSimples } from "@/emylia/NegociosSimples";
 import { NegocioSimples } from "@/emylia/NegocioSimples";
 import { comTemplatesNosPassos, dadosDaMinuta, type ContextoDosTemplates } from "@/components/pessoas/negocioEmylia/templatesDosPassos";
-import { levarAoArranque, RESPOSTA_TESTE, type ResultadoArranque } from "@/emylia/real/levarAoArranque";
+import { levarAoArranque, RESPOSTA_TESTE, type OpcoesArranque, type ResultadoArranque } from "@/emylia/real/levarAoArranque";
 import { lerTemplates, lerTemplatesDoNegocio } from "@/hooks/pessoas/useTemplatesDoNegocio";
 import { extractPromptTokens, substituteVariables } from "@/utils/contractVariables";
 import { sanitizeRichHtml } from "@/utils/sanitize";
@@ -557,7 +557,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
   // 10/11: as ligações ao Inventário real (abrirInv, abrirRececao, abrirInvLista…) também só abrem a página com a permissão da rota
   // 27/11 (Rúben: «passa todos os negócios que importamos via contrato para o arranque de obra»): as Ferramentas de teste levam negócios
   // até à obra em curso pelos passos da app (real/levarAoArranque.ts). Num ref: o modo de teste liga-se num efeito, e isto usa o A e o run.
-  const arranqueRef = useRef<(ids: number[], aoPasso: (t: string) => void) => Promise<ResultadoArranque[]>>(async () => []);
+  const arranqueRef = useRef<(ids: number[], aoPasso: (t: string) => void, opcoes?: OpcoesArranque) => Promise<ResultadoArranque[]>>(async () => []);
   const A = useMemo(() => acoes(S, avisar, run, ligacaoInventario((url) => {
     const perm = permDaPagina(url);
     if (perm && negaRotaRef.current(perm[1])) {
@@ -566,7 +566,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
     }
     navigate(url);
   })), [S, avisar, run, navigate]);
-  arranqueRef.current = async (lista, aoPasso) => {
+  arranqueRef.current = async (lista, aoPasso, opcoes) => {
     if (!org) return [];
     const esperarGravacao = async () => { await gravar(); while (aGravar.current) await new Promise((r) => setTimeout(r, 300)); };
     const reler = async () => {
@@ -611,7 +611,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
     const out: ResultadoArranque[] = [];
     for (const id of lista) {
       aoPasso(`${id}…`);
-      try { out.push(await levarAoArranque(dep, id, (t) => aoPasso(`${id}: ${t}`))); }
+      try { out.push(await levarAoArranque(dep, id, (t) => aoPasso(`${id}: ${t}`), opcoes)); }
       catch (e) { out.push({ id, nome: S.deals.find((x) => x.id === id)?.nome ?? "?", ok: false, ficou: (e as Error).message, feito: [] }); }
     }
     const ok = out.filter((r) => r.ok).length;
@@ -874,7 +874,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
             avisar({ msg: "O teste não foi feito", sub: (e as Error).message, kind: "bad" });
           } finally { redesenhar(); }
         },
-        levarAoArranque: (lista, aoPasso) => arranqueRef.current(lista, aoPasso),
+        levarAoArranque: (lista, aoPasso, opcoes) => arranqueRef.current(lista, aoPasso, opcoes),
         // 27/11 (Rúben: «um botão para dar "ok" aos materiais de uma obra»): recebe as POs da obra e dá entrada do que falta, sem fornecedores
         garantirMateriais: async (contrato) => {
           try {

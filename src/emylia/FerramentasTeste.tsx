@@ -129,10 +129,10 @@ export function FerramentasTeste({ ctx, d, ambiente = ambienteAqui }: { ctx: Ctx
   });
   const plano = d.obra.plano, podeRecomecar = !!plano && !!o && plano.estado !== "concluída";
   const fazerRecomecar = () => { setRecomecar(false); ctx.run(() => { ctx.A.recomecarPlano(d.id); }); };
-  const levar = (ids: number[]) => {
+  const levar = (ids: number[], refazerPlano = false) => {
     if (!teste.levarAoArranque || !ids.length) return;
     setLevados([]); setALevar("a começar…");
-    void teste.levarAoArranque(ids, (t) => setALevar(t)).then((r) => setLevados(r)).finally(() => setALevar(null));
+    void teste.levarAoArranque(ids, (t) => setALevar(t), { refazerPlano }).then((r) => setLevados(r)).finally(() => setALevar(null));
   };
   const botaoAvancar = P.tipo === "cliente" ? (P.acao === "aceitar" ? "Aceitar a proposta como o cliente" : "Assinar o contrato como o cliente")
     : P.tipo === "acao" ? `Avançar: ${P.btn}`
@@ -198,6 +198,13 @@ export function FerramentasTeste({ ctx, d, ambiente = ambienteAqui }: { ctx: Ctx
             <Button type="button" variant="outline" className="border-amber-600 bg-white text-amber-900 hover:bg-amber-50" disabled={!!aLevar || !lerNumeros(numeros).length}
               onClick={() => levar(lerNumeros(numeros))}>
               Levar estes ({lerNumeros(numeros).length})
+            </Button>
+            {/* 8/12 (Rúben: «refaz como na Schroeder»): o plano gerado outra vez do orçamento, com o que a Olyvia aprendeu, e os técnicos
+                escolhidos depois; volta a arrancar. Só nas obras sem tarefas começadas. */}
+            <Button type="button" variant="outline" className="border-amber-600 bg-white text-amber-900 hover:bg-amber-50" disabled={!!aLevar || !lerNumeros(numeros).length}
+              title="Gera o plano outra vez do orçamento, com os técnicos escolhidos depois, e volta a arrancar. Só se nenhuma tarefa começou."
+              onClick={() => levar(lerNumeros(numeros), true)}>
+              Refazer o plano e arrancar ({lerNumeros(numeros).length})
             </Button>
           </div>
           {aLevar && <p role="status" className="text-[15px]">A fazer: {aLevar}</p>}

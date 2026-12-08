@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { arrumarJuntas, gruposParaJuntar, juntarServicos, juntasPorArrumar } from "./juntarServicos";
+import { arrumarJuntas, gruposParaJuntar, juntarRepetidos, juntarServicos, juntasPorArrumar, repetidosParaJuntar } from "./juntarServicos";
 import type { Estado, Plano, Tarefa } from "./motor";
 
 const t = (nome: string, x: Partial<Tarefa> = {}): Tarefa => ({ nome, sk: "Eletricista", svcs: [nome], dia: 0, dur: 1, h: 8, tec: "pb", fase: 2, mats: [], ...x } as Tarefa);
@@ -55,5 +55,52 @@ describe("juntar os serviços por divisões (2/12)", () => {
     expect(arrumarJuntas(p)).toEqual([0]);
     expect(e.dur).toBe(5);
     expect(e.areas![1].de).toBe(2);
+  });
+});
+
+describe("como na Schroeder (8/12)", () => {
+  const dem = (nome: string, x: Partial<Tarefa> = {}) => t(nome, { sk: "Servente · demolição", fase: 1, ...x });
+  it("as demolições juntam-se numa «Demolição e remoção»; a de parede (sem divisão) vai como microtarefa; a preparação fica à parte", () => {
+    const p = { estado: "aprovado", dia: 0, tasks: [
+      dem("Preparação da obra", { nomeObra: "Preparação e proteção", dia: 0 }),
+      dem("Mão de Obra Demolição de parede m2", { dia: 27, h: 0.72 }),
+      dem("MO Modelo Remodelação Completa - Cozinha · demolição e remoção", { dia: 29, h: 1 }),
+    ] } as unknown as Plano;
+    const G = gruposParaJuntar(p);
+    expect(G).toEqual([[1, 2]]);
+    const e = p.tasks[juntarServicos(p, G[0], S, tirar)!];
+    expect(p.tasks).toHaveLength(2);
+    expect(e.nomeObra).toBe("Demolição e remoção");
+    expect(e.areas?.map((a) => a.nome)).toEqual(["Cozinha"]);
+    expect(e.micro?.filter((m) => !m.area).map((m) => m.n)).toHaveLength(1);
+    expect(p.tasks[0].nomeObra).toBe("Preparação e proteção");
+  });
+  it("duas demolições da mesma divisão (duas casas de banho iguais no contrato) ficam em duas divisões", () => {
+    const n = "MO Modelo Remodelação Completa - Casa de Banho Comum · demolição e remoção";
+    const p = { estado: "aprovado", dia: 0, tasks: [dem(n, { dia: 42, h: 9.65 }), dem(n, { dia: 43, dur: 3, h: 15.65 })] } as unknown as Plano;
+    const e = p.tasks[juntarServicos(p, gruposParaJuntar(p)[0], S, tirar)!];
+    expect(e.areas?.map((a) => [a.nome, a.h])).toEqual([["Casa de banho comum", 9.65], ["Casa de banho comum 2", 15.65]]);
+    expect(e.dur).toBe(4);
+  });
+  it("demolições sem divisão no nome também se juntam", () => {
+    const p = { estado: "aprovado", dia: 0, tasks: [dem("Demolição de parede", { dia: 0 }), dem("Demolição de pavimento", { dia: 2 })] } as unknown as Plano;
+    expect(gruposParaJuntar(p)).toEqual([[0, 1]]);
+  });
+  it("o mesmo serviço repetido fica numa tarefa (×2), com as horas e os dias somados", () => {
+    const p = { estado: "aprovado", dia: 0, tasks: [
+      t("Instalação de Ventaxia WC", { dia: 67, h: 2, micro: [{ id: 1, n: "Furar", h: 1 }, { id: 2, n: "Ligar", h: 1 }], microMao: true }),
+      t("Pintura", { sk: "Pintor", dia: 70, deps: [2] }),
+      t("Instalação de Ventaxia WC", { dia: 68, h: 2 }),
+    ] } as unknown as Plano;
+    const G = repetidosParaJuntar(p);
+    expect(G).toEqual([[0, 2]]);
+    const ti = juntarRepetidos(p, G[0], S, tirar)!;
+    const e = p.tasks[ti];
+    expect(p.tasks).toHaveLength(2);
+    expect(e.nomeObra).toBe("Instalação de Ventaxia WC (×2)");
+    expect([e.h, e.dur, e.dia]).toEqual([4, 2, 67]);
+    expect(e.micro?.map((m) => [m.n, m.h])).toEqual([["Furar", 2], ["Ligar", 2]]);
+    expect(p.tasks.find((x) => x.nome === "Pintura")?.deps).toEqual([ti]);
+    expect(repetidosParaJuntar(p)).toEqual([]);
   });
 });

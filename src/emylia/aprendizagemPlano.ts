@@ -15,7 +15,7 @@
 import type { Estado, Negocio, Plano, Tarefa } from "./motor";
 import { chaveDaTarefa } from "./aprendizagemMotor";
 import { ID_AREA, detalheMicro, listaMicro, type Micro } from "./microtarefas";
-import { gruposParaJuntar, juntarServicos } from "./juntarServicos";
+import { gruposParaJuntar, juntarRepetidos, juntarServicos, repetidosParaJuntar } from "./juntarServicos";
 import { NOME_PREPARACAO, PREPARACAO_PADRAO, demolicoesSemPreparacao, eDaPreparacao, eDemolicao, ePreparacao, separarPreparacao } from "./preparacaoDemolicao";
 
 export type TipoLicaoPlano = "preparacao" | "juntaMicro" | "tiraMicro" | "divisoes" | "juntaServicos"
@@ -368,6 +368,15 @@ export function aplicarLicoesPlano(p: Plano, S: Estado, L: readonly LicaoPlano[]
       const ti = juntarServicos(p, g, S, (q, i) => { q.tasks.splice(i, 1); return true; });
       if (ti == null) break;
       p.tasks[ti].licoes = [...(p.tasks[ti].licoes ?? []), `Serviços juntos por divisões (${obrasTxt(ensinou.obras.length)})`];
+      n++;
+    }
+    // 8/12: o mesmo serviço repetido (uma vez por casa de banho) fica numa tarefa
+    for (let k = 0; k < 40; k++) {
+      const g = repetidosParaJuntar(p)[0];
+      if (!g) break;
+      const ti = juntarRepetidos(p, g, S, (q, i) => { q.tasks.splice(i, 1); return true; });
+      if (ti == null) break;
+      p.tasks[ti].licoes = [...(p.tasks[ti].licoes ?? []), `O mesmo serviço numa tarefa (${obrasTxt(ensinou.obras.length)})`];
       n++;
     }
   }

@@ -45,4 +45,28 @@ describe("levar até ao arranque (teste)", () => {
     expect(valorDeTeste({ k: "multa", l: "", t: "sim_nao" }, "2026-11-27", "multa")).toBe("Não");
     expect(valorDeTeste({ k: "x", l: "", t: "escolha", op: ["A", "B"] }, "2026-11-27", "x")).toBe("A");
   });
+  it("refazer o plano (8/12, como na Schroeder): gera outra vez do orçamento, sem técnicos, e volta a levar", async () => {
+    const { S, d, dep } = montar();
+    await levarAoArranque(dep, d.id);
+    const p0 = S.deals.find((x) => x.id === d.id)!.obra.plano!;
+    expect(p0).toBeTruthy();
+    // uma mudança à mão que o refazer tira
+    p0.tasks[0].nomeObra = "MUDADA À MÃO";
+    const passos: string[] = [];
+    const r = await levarAoArranque(dep, d.id, (t) => passos.push(t), { refazerPlano: true });
+    const dd = S.deals.find((x) => x.id === d.id)!;
+    expect(passos[0]).toMatch(/^plano refeito do orçamento \(\d+ tarefas, técnicos escolhidos depois\)$/);
+    expect(dd.f.tecnicos_depois).toBe("Sim");
+    expect(dd.obra.plano!.tasks.some((t) => t.nomeObra === "MUDADA À MÃO")).toBe(false);
+    expect(dd.obra.plano!.tasks.every((t) => !t.tec)).toBe(true);
+    if (!r.ok) expect(r.ficou).toBeTruthy();
+  });
+  it("não refaz um plano com tarefas começadas", async () => {
+    const { S, d, dep } = montar();
+    await levarAoArranque(dep, d.id);
+    const p0 = S.deals.find((x) => x.id === d.id)!.obra.plano!;
+    (p0.tasks[0] as { exec?: unknown }).exec = { estado: "em curso" };
+    const r = await levarAoArranque(dep, d.id, undefined, { refazerPlano: true });
+    expect(r).toMatchObject({ ok: false, ficou: "o plano já tem tarefas começadas: não se refaz" });
+  });
 });

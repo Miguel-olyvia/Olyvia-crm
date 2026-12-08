@@ -45,7 +45,7 @@ import { medidasDasAreas, horasNasAreas, diasDasAreas } from "./casa/areasDaTare
 import { diasDasMicro, dividirPelasAreas, juntarAsAreas, porRepartir } from "./microtarefas";
 import { alinharPreparacao, NOME_PREPARACAO as NOME_PREP, separarPreparacao } from "./preparacaoDemolicao";
 import { juntarContinuacao, microsEmTarefas, passarMicro, porqueNaoSepara, separarDivisao } from "./separarPlano";
-import { gruposParaJuntar, juntarServicos, arrumarJuntas } from "./juntarServicos";
+import { gruposParaJuntar, juntarServicos, arrumarJuntas, repetidosParaJuntar, juntarRepetidos } from "./juntarServicos";
 import { aplicarLicoesTarefa, aprenderPlanos } from "./aprendizagemPlano";
 import { ajustePorFazer, diasPrecisosDasMicro, horasDaEmpresa, horasDasMicro, listaComEspera, listaMicro, mexeNasHoras, pesoDaLista, microtarefasDe, mudarMicro, nomesFeitos, porFixar, ritmoDaTarefa, tarefaPelasMicro, type Micro, type MudancaMicro } from "./microtarefas";
 import { ajusteReal, anularAjustesDaTarefa, ecDaAdenda, encomendarAjustes, porEncomendarDe, receberDeTeste } from "./encomendasAjuste";
@@ -4848,6 +4848,13 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
         const t = p.tasks[ti];
         nomes.push(`${t.nomeObra} (${(t.juntadas ?? []).length} serviços, ${(t.areas ?? []).map((a) => a.nome).join(", ")})`);
         if (t.tec) avisarTecnico(p, ti, `${t.nomeObra}: os serviços juntaram-se numa tarefa com as divisões`, agora());
+      }
+      for (let k = 0; k < 40; k++) {
+        const g = repetidosParaJuntar(p)[0];
+        if (!g) break;
+        const ti = juntarRepetidos(p, g, S, tirarTarefa);
+        if (ti == null) break;
+        nomes.push(`${p.tasks[ti].nomeObra}`);
       }
       if (!nomes.length) return 0;
       const r = replanear(p, ocupacaoDosTecnicos(S, d.id), { adiantar: false });

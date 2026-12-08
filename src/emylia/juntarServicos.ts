@@ -27,18 +27,59 @@ export function familiaDe(sk: string): string {
 const maiuscula = (s: string) => s.charAt(0).toLocaleUpperCase("pt-PT") + s.slice(1);
 /** A divisão da casa no nome do serviço («MO Modelo … - Cozinha · eletricidade» → «Cozinha»). */
 export const divisaoDoServico = (t: Pick<Tarefa, "nome">): string | null => { const x = divisaoNoNome(t.nome); return x ? maiuscula(x.toLocaleLowerCase("pt-PT")) : null; };
-const juntavel = (t: Tarefa) => !t.exec && t.corrige == null && !t.interna && !t.separadaDe && !ePreparacao(t) && !eDemolicao(t) && !t.areas?.length;
+// 8/12 (Rúben: «refaz como na Schroeder»): a demolição também se junta (na 1050 ficou UMA «Demolição e remoção» com as divisões e a
+// demolição de parede lá dentro); a preparação continua à parte, antes dela
+const juntavel = (t: Tarefa) => !t.exec && t.corrige == null && !t.interna && !t.separadaDe && !ePreparacao(t) && !t.areas?.length;
 
-/** Os grupos que se podem juntar: por fase e ofício, com pelo menos dois serviços e um deles de uma divisão. Índices no plano. */
+/** Os grupos que se podem juntar: por fase e ofício, com pelo menos dois serviços e um deles de uma divisão. As demolições de uma fase
+ *  juntam-se sempre numa (8/12, 1050), com ou sem divisão no nome. Índices no plano. */
 export function gruposParaJuntar(p: Pick<Plano, "tasks">): number[][] {
   const G = new Map<string, number[]>();
   p.tasks.forEach((t, ti) => {
     if (!juntavel(t)) return;
-    const k = `${t.fase ?? 1}|${oficioDaTarefa(t)}`;
+    const k = eDemolicao(t) ? `${t.fase ?? 1}|demolição` : `${t.fase ?? 1}|${oficioDaTarefa(t)}`;
     G.set(k, [...(G.get(k) ?? []), ti]);
   });
-  return [...G.values()].filter((L) => L.length >= 2 && L.some((ti) => !!divisaoDoServico(p.tasks[ti])))
+  return [...G.values()].filter((L) => L.length >= 2 && (L.some((ti) => !!divisaoDoServico(p.tasks[ti])) || L.every((ti) => eDemolicao(p.tasks[ti]))))
     .map((L) => [...L].sort((a, b) => p.tasks[a].dia - p.tasks[b].dia || a - b));
+}
+const normNome = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/\s+/g, " ").trim();
+/** 8/12 (1054: «Instalação de Ventaxia WC» e «Levantamento de Sanitários» duas vezes, uma por casa de banho): o mesmo serviço, sem
+ *  divisão no nome, repetido na mesma fase. Índices no plano. */
+export function repetidosParaJuntar(p: Pick<Plano, "tasks">): number[][] {
+  const G = new Map<string, number[]>();
+  p.tasks.forEach((t, ti) => {
+    if (!juntavel(t) || eDemolicao(t) || divisaoDoServico(t)) return;
+    const k = `${t.fase ?? 1}|${normNome(t.nome)}`;
+    G.set(k, [...(G.get(k) ?? []), ti]);
+  });
+  return [...G.values()].filter((L) => L.length >= 2).map((L) => [...L].sort((a, b) => p.tasks[a].dia - p.tasks[b].dia || a - b));
+}
+/** As tarefas `sai` saem do plano; quem esperava por elas passa a esperar pela `bi`. Devolve o índice novo da `bi`. */
+function tirarParaJunta(p: Plano, bi: number, sai: readonly number[], tirar: (p: Plano, ti: number) => boolean): number {
+  for (const t of p.tasks) if (t.deps?.some((x) => sai.includes(x))) t.deps = [...new Set(t.deps.map((x) => (sai.includes(x) ? bi : x)))].filter((x) => x !== p.tasks.indexOf(t));
+  let nb = bi;
+  for (const ti of [...sai].sort((x, y) => y - x)) { if (tirar(p, ti) && ti < nb) nb--; }
+  return nb;
+}
+/** Junta o mesmo serviço repetido (`repetidosParaJuntar`) numa tarefa: as horas e os dias somam-se, as microtarefas valem para todas
+ *  as vezes (as horas multiplicadas) e o nome diz quantas são («Instalação de Ventaxia WC (×2)»). Devolve o índice da tarefa. */
+export function juntarRepetidos(p: Plano, tis: readonly number[], S: Estado, tirar: (p: Plano, ti: number) => boolean): number | null {
+  const L = [...new Set(tis)].filter((ti) => p.tasks[ti] && juntavel(p.tasks[ti]));
+  if (L.length < 2) return null;
+  const T = L.map((ti) => p.tasks[ti]);
+  const bi = L[0], b = p.tasks[bi], n = T.length;
+  let M: Micro[] = [];
+  try { M = listaMicro(b, S, p); } catch { M = []; }
+  const h0 = b.h ?? 0, h = r2(T.reduce((a, t) => a + (t.h ?? 0), 0)), f = h0 > 0 ? h / h0 : n;
+  b.nomeObra = `${b.nomeObra || b.nome} (×${n})`;
+  b.svcs = [...new Set(T.flatMap((t) => t.svcs ?? []))];
+  b.h = h; b.dia = Math.min(...T.map((t) => t.dia)); b.dur = T.reduce((a, t) => a + Math.max(1, t.dur), 0);
+  b.mats = T.flatMap((t) => t.mats ?? []);
+  if (M.length) { b.micro = M.map(({ area: _a, dia: _d, apos: _p, hBase: _h, ...m }) => ({ ...m, ...(m.h != null ? { h: r2(m.h * f) } : {}) })); b.microFixa = true; b.microMao = true; }
+  b.juntadas = T.map((t) => t.nomeObra && t !== b ? t.nomeObra : t.nome);
+  delete b.ini; delete b.dias;
+  return tirarParaJunta(p, bi, L.slice(1), tirar);
 }
 
 /** As divisões umas a seguir às outras, pela ordem em que começavam. */
@@ -69,6 +110,8 @@ export function resumoDoGrupo(p: Pick<Plano, "tasks">, g: readonly number[]): { 
 }
 /** O nome da tarefa junta: o do serviço, se as divisões têm todas o mesmo («Eletricidade»); senão, o do ofício («Canalização»). */
 function nomeJunto(T: readonly Tarefa[]): string {
+  // 8/12: as demolições juntas chamam-se como na 1050
+  if (T.every((t) => eDemolicao(t))) return "Demolição e remoção";
   const comDiv = T.filter((t) => divisaoDoServico(t)).map((t) => nomeCurtoTarefa(t.nome));
   // 2/12 (Rúben, 1050: «aqui estás a dizer montagem, mas são móveis»): a montagem das divisões é a dos móveis (as louças e os toalheiros
   // são tarefas próprias)
@@ -93,13 +136,17 @@ export function juntarServicos(p: Plano, tis: readonly number[], S: Estado, tira
     const div = divisaoDoServico(t), quem = t.tec && t.tec !== b.tec ? { tecs: [t.tec] } : {};
     const M = lista(t).map(({ area: _a, dia: _d, apos: _p, hBase: _h, ...m }) => ({ ...m, ...quem }));
     if (div) {
-      let a = areas.find((x) => x.nome === div);
-      if (!a) { a = { nome: div, k: areas.length, h: 0, de: t.dia - dia, dias: Math.max(1, t.dur) }; areas.push(a); }
+      // 8/12 (1054: duas «Casa de Banho Comum» iguais no contrato): o mesmo serviço outra vez na mesma divisão é outra divisão
+      // («Casa de Banho Comum 2»), para as microtarefas não se misturarem
+      const iguais = T.slice(0, T.indexOf(t)).filter((x) => normNome(x.nome) === normNome(t.nome)).length;
+      const nomeDiv = iguais ? `${div} ${iguais + 1}` : div;
+      let a = areas.find((x) => x.nome === nomeDiv);
+      if (!a) { a = { nome: nomeDiv, k: areas.length, h: 0, de: t.dia - dia, dias: Math.max(1, t.dur) }; areas.push(a); }
       else { const ini = Math.min(a.de!, t.dia - dia), f = Math.max(a.de! + a.dias!, t.dia - dia + Math.max(1, t.dur)); a.de = ini; a.dias = f - ini; }
       a.h = r2((a.h ?? 0) + (t.h ?? 0));
       const daqui = M.length ? M : [{ id: 1, n: nomeCurtoTarefa(t.nome), ...(t.h ? { h: r2(t.h) } : {}), ...quem }];
-      const ja = micro.filter((m) => m.area === div).length;
-      daqui.forEach((m, i) => micro.push({ ...m, id: ja + i + 1 + ID_AREA * a!.k!, area: div }));
+      const ja = micro.filter((m) => m.area === nomeDiv).length;
+      daqui.forEach((m, i) => micro.push({ ...m, id: ja + i + 1 + ID_AREA * a!.k!, area: nomeDiv }));
       if (!base) base = daqui.map((m, i) => { const { tecs: _t, ...x } = m; return { ...x, id: i + 1 }; });
     } else {
       // um serviço sem divisão (o quadro, as horas do contrato) é uma microtarefa da tarefa, com os passos dele nos pontos
@@ -128,9 +175,5 @@ export function juntarServicos(p: Plano, tis: readonly number[], S: Estado, tira
   b.juntadas = juntadas;
   delete b.ini; delete b.dias;
   // as outras saem; quem esperava por elas passa a esperar pela junta
-  const sai = L.filter((ti) => ti !== bi);
-  for (const t of p.tasks) if (t.deps?.some((x) => sai.includes(x))) t.deps = [...new Set(t.deps.map((x) => (sai.includes(x) ? bi : x)))].filter((x) => x !== p.tasks.indexOf(t));
-  let nb = bi;
-  for (const ti of [...sai].sort((x, y) => y - x)) { if (tirar(p, ti) && ti < nb) nb--; }
-  return nb;
+  return tirarParaJunta(p, bi, L.filter((ti) => ti !== bi), tirar);
 }

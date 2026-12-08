@@ -62,7 +62,12 @@ export const retrato = (d: Negocio): string => JSON.stringify([
 ]);
 
 /** Leva o negócio até à obra em curso (ver o topo do ficheiro). */
-export async function levarAoArranque(dep: DependenciasArranque, id: number, aoPasso?: (t: string) => void): Promise<ResultadoArranque> {
+export interface OpcoesArranque {
+  /** 8/12 (Rúben: «refaz como na Schroeder»): antes de levar, o plano volta a ser gerado do orçamento (com o que a Olyvia aprendeu) e os
+   *  técnicos escolhem-se depois, como na 1050. Só se nenhuma tarefa começou. */
+  refazerPlano?: boolean;
+}
+export async function levarAoArranque(dep: DependenciasArranque, id: number, aoPasso?: (t: string) => void, opcoes: OpcoesArranque = {}): Promise<ResultadoArranque> {
   const { S, A } = dep;
   const deal = () => S.deals.find((x) => x.id === id);
   const papel0 = S.role;
@@ -70,6 +75,18 @@ export async function levarAoArranque(dep: DependenciasArranque, id: number, aoP
   const passo = (t: string) => { feito.push(t); aoPasso?.(t); };
   const fazer = async (papel: Estado["role"], fn: () => void) => { S.role = papel; dep.run(fn); await dep.esperarGravacao(); };
   try {
+    if (opcoes.refazerPlano) {
+      const d = deal();
+      const p = d?.obra.plano;
+      if (d && p && p.estado !== "concluída") {
+        if (p.tasks.some((t) => !!t.exec)) return { id, nome: d.nome, ok: false, ficou: "o plano já tem tarefas começadas: não se refaz", feito };
+        const antes = JSON.stringify(p.tasks);
+        await fazer("operacoes", () => { A.tecnicosDepois(id, true); A.recomecarPlano(id); });
+        const depois = deal()?.obra.plano;
+        if (!depois || depois.estado !== "por aprovar" || JSON.stringify(depois.tasks) === antes) return { id, nome: d.nome, ok: false, ficou: "o plano não se refez", feito };
+        passo(`plano refeito do orçamento (${depois.tasks.length} tarefas, técnicos escolhidos depois)`);
+      }
+    }
     for (let i = 0; i < MAX_PASSOS; i++) {
       const d = deal();
       if (!d) return { id, nome: "?", ok: false, ficou: "o negócio não está carregado", feito };
