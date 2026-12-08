@@ -4856,6 +4856,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
         if (ti == null) break;
         nomes.push(`${p.tasks[ti].nomeObra}`);
       }
+      for (const ti of arrumarJuntas(p)) nomes.push(`${p.tasks[ti].nomeObra || p.tasks[ti].nome} (arrumada: ${p.tasks[ti].dur} dias)`);
       if (!nomes.length) return 0;
       const r = replanear(p, ocupacaoDosTecnicos(S, d.id), { adiantar: false });
       for (const x of r.mudancas) { const tt = p.tasks[x.ti]; tt.dia = x.para.dia; tt.dur = x.para.dur; }

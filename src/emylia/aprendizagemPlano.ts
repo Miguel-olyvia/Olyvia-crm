@@ -15,7 +15,7 @@
 import type { Estado, Negocio, Plano, Tarefa } from "./motor";
 import { chaveDaTarefa } from "./aprendizagemMotor";
 import { ID_AREA, detalheMicro, listaMicro, type Micro } from "./microtarefas";
-import { gruposParaJuntar, juntarRepetidos, juntarServicos, repetidosParaJuntar } from "./juntarServicos";
+import { arrumarJuntas, gruposParaJuntar, juntarRepetidos, juntarServicos, repetidosParaJuntar } from "./juntarServicos";
 import { NOME_PREPARACAO, PREPARACAO_PADRAO, demolicoesSemPreparacao, eDaPreparacao, eDemolicao, ePreparacao, separarPreparacao } from "./preparacaoDemolicao";
 
 export type TipoLicaoPlano = "preparacao" | "juntaMicro" | "tiraMicro" | "divisoes" | "juntaServicos"
@@ -379,6 +379,8 @@ export function aplicarLicoesPlano(p: Plano, S: Estado, L: readonly LicaoPlano[]
       p.tasks[ti].licoes = [...(p.tasks[ti].licoes ?? []), `O mesmo serviço numa tarefa (${obrasTxt(ensinou.obras.length)})`];
       n++;
     }
+    // 8/12: as juntas nascem arrumadas (duram o que têm, as divisões umas a seguir às outras), como o gestor as deixou na 1050 com «Arrumar»
+    n += arrumarJuntas(p).length;
   }
   const prep = valem.find((x) => x.tipo === "preparacao");
   if (prep) {

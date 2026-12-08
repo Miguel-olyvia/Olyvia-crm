@@ -74,10 +74,12 @@ export function juntarRepetidos(p: Plano, tis: readonly number[], S: Estado, tir
   const h0 = b.h ?? 0, h = r2(T.reduce((a, t) => a + (t.h ?? 0), 0)), f = h0 > 0 ? h / h0 : n;
   b.nomeObra = `${b.nomeObra || b.nome} (×${n})`;
   b.svcs = [...new Set(T.flatMap((t) => t.svcs ?? []))];
-  b.h = h; b.dia = Math.min(...T.map((t) => t.dia)); b.dur = T.reduce((a, t) => a + Math.max(1, t.dur), 0);
+  b.h = h; b.dia = Math.min(...T.map((t) => t.dia));
   b.mats = T.flatMap((t) => t.mats ?? []);
   if (M.length) { b.micro = M.map(({ area: _a, dia: _d, apos: _p, hBase: _h, ...m }) => ({ ...m, ...(m.h != null ? { h: r2(m.h * f) } : {}) })); b.microFixa = true; b.microMao = true; }
   b.juntadas = T.map((t) => t.nomeObra && t !== b ? t.nomeObra : t.nome);
+  // dura o que tem (as horas a 8 por dia), não a soma dos dias de cada vez: duas sanitas de 0,9 h são 1 dia, não 2 (como «Arrumar»)
+  b.dur = M.length ? diasDaJunta(b) : Math.max(1, Math.ceil(h / HORAS_DIA - 1e-9));
   delete b.ini; delete b.dias;
   return tirarParaJunta(p, bi, L.slice(1), tirar);
 }

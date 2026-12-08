@@ -98,7 +98,9 @@ describe("como na Schroeder (8/12)", () => {
     const e = p.tasks[ti];
     expect(p.tasks).toHaveLength(2);
     expect(e.nomeObra).toBe("Instalação de Ventaxia WC (×2)");
-    expect([e.h, e.dur, e.dia]).toEqual([4, 2, 67]);
+    // dura o que tem (4 h = 1 dia), como «Arrumar»: não fica sugerida para arrumar
+    expect([e.h, e.dur, e.dia]).toEqual([4, 1, 67]);
+    expect(juntasPorArrumar(p)).toEqual([]);
     expect(e.micro?.map((m) => [m.n, m.h])).toEqual([["Furar", 2], ["Ligar", 2]]);
     expect(p.tasks.find((x) => x.nome === "Pintura")?.deps).toEqual([ti]);
     expect(repetidosParaJuntar(p)).toEqual([]);
