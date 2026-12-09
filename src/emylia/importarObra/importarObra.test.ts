@@ -2,7 +2,7 @@
 // divisões, os totais, e a ação do motor: o negócio aceite, com o contrato assinado, as zonas e o plano da obra por aprovar.
 import { describe, expect, it } from "vitest";
 import { acoes, seed, tot } from "../motor";
-import { faltaParaArrancar } from "../preparacaoObra";
+import { faltaParaArrancar, retificacaoAceite } from "../preparacaoObra";
 import { faltaParaAuto, parcelaDoArranquePorPagar } from "../parcelas";
 import { CATALOGO_TODO } from "../catalogo";
 import type { Produto } from "../v2/catalogoModelo";
@@ -111,6 +111,7 @@ describe("a ação do motor: importarObra", () => {
     expect(d.fin.pago).toBe(false);
     expect(faltaParaArrancar(d, null, S)).toEqual(["aprovar o plano"]);
     expect(faltaParaAuto(S, d)).toEqual([]);
+    expect(retificacaoAceite(d)).toBe(true);
     A.aprovarPlano(id);
     expect(d.obra.plano!.estado).toBe("aprovado");
     expect(faltaParaArrancar(d, null, S)).toEqual([]);

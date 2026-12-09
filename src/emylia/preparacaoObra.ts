@@ -146,7 +146,8 @@ export function ecDoFluxoAntigo(d: Pick<Negocio, "obra">): boolean {
 /** As medidas retificadas pelo supervisor e aceites (o primeiro passo da Obra). A venda direta não tem obra a medir. 19/11 (auditoria): a
  *  encomenda de cliente só conta nos negócios do fluxo antigo (ecDoFluxoAntigo); antes contava qualquer uma e um plano aprovado sem as
  *  medidas deixava-as dadas como aceites. */
-export const retificacaoAceite = (d: Negocio): boolean => !!d.f.retif_aceite || !!d.orc?.vendaDireta || ecDoFluxoAntigo(d);
+// 9/12: na obra importada (Operações à parte) as medidas são as do contrato: não há retificação a aceitar antes do plano
+export const retificacaoAceite = (d: Negocio): boolean => !!d.f.retif_aceite || !!d.orc?.vendaDireta || !!d.opsIndependente || ecDoFluxoAntigo(d);
 /** 19/11 (auditoria): quem vai medir ao local (d.f.supervisor_medidas): uma pessoa do RH, pelo id (o mesmo dos técnicos de obra, TECS, que
  *  o Hoje do técnico e a página Técnicos usam). Antes era um nome no campo «Responsável de obra» e ninguém era avisado. */
 export const supervisorDasMedidas = (d: Pick<Negocio, "f">): { id: string; n: string } | null => {
