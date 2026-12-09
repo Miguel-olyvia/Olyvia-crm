@@ -122,3 +122,12 @@ describe("1 · o .sl do simulador não é o .sl dos diapositivos", () => {
     sl.forEach((d) => expect(d.closest(".sgrid")).toBeTruthy());
   });
 });
+
+// 09/12 · os botões flutuantes da app tapavam a caixa de pergunta do Analista: o painel deixa espaço livre em baixo
+describe("Analista · espaço para os botões flutuantes da app", () => {
+  it("o painel tem margem em baixo (72 px; 88 px a partir de 640 px)", () => {
+    const css = readFileSync(resolve(__dirname, "maquete/maquete.css"), "utf8");
+    expect(css).toContain(".cg-root .an{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}");
+    expect(css).toContain("@media (min-width:640px){.cg-root .an{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}}");
+  });
+});
