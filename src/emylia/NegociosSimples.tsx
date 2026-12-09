@@ -81,7 +81,7 @@ export function NegociosSimples({ S, A, go, run, q, setQ, podeCriarNegocio }: Ct
   };
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 pb-24 pt-6 sm:px-8">
+    <div className="mx-auto w-full max-w-[1400px] px-4 pb-24 pt-6 sm:px-8 xl:max-w-[2000px] xl:px-10">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight">Negócios</h1>

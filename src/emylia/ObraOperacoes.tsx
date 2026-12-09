@@ -89,7 +89,7 @@ export function ListaObras(ctx: Ctx) {
     <span className="flex -space-x-2" aria-label={`Equipa: ${eq.map((m) => m.n).join(", ")}`}>{eq.slice(0, 5).map((m) => <Avatar key={m.id} id={m.id} n={m.n} />)}</span>
   );
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-8 sm:px-8 sm:pt-12 lg:max-w-[1680px] lg:pt-8">
+    <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-8 sm:px-8 sm:pt-12 lg:max-w-[2000px] lg:pt-8 xl:px-10">
       {/* 9/12 (Rúben: «aproveitar a tela grande»): no computador, o título, o «ao vivo» e a procura na mesma linha */}
       <div className="lg:flex lg:items-center lg:gap-6">
         <div className="flex flex-wrap items-end justify-between gap-3 lg:shrink-0 lg:justify-start lg:gap-5">
