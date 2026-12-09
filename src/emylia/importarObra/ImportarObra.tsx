@@ -10,8 +10,14 @@ import { cn } from "@/lib/utils";
 import { eur, nfmt } from "../motor";
 import { lerDocumentosDaObra, lerFotosDaObra, produtosPorSku, type FicheiroObra } from "../real/importarObraReal";
 import { ehImagem, ehPdf, ehPptx, type Papel } from "./ficheiros";
-import { divisaoDaLinha, ligarLinhas, linhasIgnoradas, nomesDivisoes, obraParaMotor, skusDeProdutos, textoPagamento, totaisDasLinhas, type ServicoCat } from "./ligar";
-import type { FotoLida, LinhaImportada, ObraImportada, ObraLida } from "./tipos";
+import { divisaoDaLinha, ligarLinhas, linhasIgnoradas, medDaDivisao, nomesDivisoes, obraParaMotor, skusDeProdutos, textoPagamento, totaisDasLinhas, type ServicoCat } from "./ligar";
+import type { DivisaoLida, FotoLida, LinhaImportada, ObraImportada, ObraLida } from "./tipos";
+
+/** 9/12: sem documentos (só fotografias, ou nada): a obra começa vazia e preenche-se no ecrã. */
+const OBRA_VAZIA: ObraLida = { cliente: { nome: null, telefone: null, email: null, rua: null, codigo_postal: null, localidade: null }, referencias: null,
+  divisoes: [], linhas: [], totais: {}, pagamento: [], resumo: "", avisos: [] };
+const divisaoNova = (tipo: string, nome: string): DivisaoLida =>
+  ({ nome, tipo, area_m2: null, pe_direito_m: null, pavimento_m2: null, revestimento_m2: null, escolhas: null, notas: null });
 
 export interface PropsImportarObra {
   aberto: boolean;
@@ -64,7 +70,8 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
     if (!org) return;
     setErro(null);
     try {
-      const { obra: o } = await lerDocumentosDaObra(org, fs, setPasso);
+      // sem documentos, não se chama o Gemini para eles: a obra começa vazia (uma casa de banho, que se muda no ecrã)
+      const o = fs.some((x) => x.papel !== "foto") ? (await lerDocumentosDaObra(org, fs, setPasso)).obra : { ...OBRA_VAZIA, divisoes: [divisaoNova("casa de banho", "Casa de banho")] };
       const skus = skusDeProdutos(o, servicos);
       const pr = skus.length ? await produtosPorSku(org, skus, setPasso) : { produtos: new Map(), semConsulta: new Set<string>() };
       const fotosF = fs.filter((x) => x.papel === "foto").map((x) => x.f);
@@ -78,14 +85,21 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
   };
 
   const divs = useMemo(() => (obra ? nomesDivisoes(obra) : []), [obra]);
-  const m = useMemo(() => (obra ? obraParaMotor(obra, linhas, { inicio }) : null), [obra, linhas, inicio]);
+  // sem o contrato assinado (só um PDF sem «proposta» no nome conta, como ao anexar): fica como venda direta aceite
+  const semContrato = !fs.some((x) => x.papel === "contrato" && ehPdf(x.f) && !/propost/i.test(x.f.name));
+  const m = useMemo(() => (obra ? obraParaMotor(obra, linhas, { inicio, semContrato }) : null), [obra, linhas, inicio, semContrato]);
+  const estimar = linhas.length === 0;
+  const comPacote = (obra?.divisoes ?? []).some((d) => medDaDivisao(d).lid);
   const T = useMemo(() => totaisDasLinhas(linhas, m?.desconto ?? 0), [linhas, m?.desconto]);
   const doc = obra?.totais ?? {};
   const difTotal = doc.total_com_iva != null ? Math.round((T.total - doc.total_com_iva) * 100) / 100 : null;
   const ignoradas = useMemo(() => (obra ? linhasIgnoradas(obra) : []), [obra]);
   const comIvaDuvida = linhas.filter((l) => l.avisoIva);
   // o que pede uma confirmação antes de criar: o total não bate ou não há total para conferir, IVA por confirmar, linhas que não entram
-  const precisaConferir = difTotal == null || Math.abs(difTotal) > 0.05 || comIvaDuvida.length > 0 || ignoradas.length > 0 || semConsulta.length > 0;
+  const precisaConferir = estimar ? ignoradas.length > 0
+    : difTotal == null || Math.abs(difTotal) > 0.05 || comIvaDuvida.length > 0 || ignoradas.length > 0 || semConsulta.length > 0;
+  const mudarDivisaoObra = (i: number, x: Partial<DivisaoLida>) =>
+    setObra((o) => (o ? { ...o, divisoes: o.divisoes.map((d, k) => (k === i ? { ...d, ...x } : d)) } : o));
 
   const mudarCliente = (k: keyof ObraLida["cliente"], v: string) => setObra((o) => (o ? { ...o, cliente: { ...o.cliente, [k]: v } } : o));
   const mudarDivisao = (i: number, z: string) => setLinhas((L) => L.map((l) => (l.i === i ? { ...l, divisao: divisaoDaLinha(z, divs) } : l)));
@@ -109,8 +123,8 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
         <DialogHeader className="space-y-1 text-left">
           <DialogTitle className="text-xl">Importar uma obra já vendida</DialogTitle>
           <DialogDescription>
-            {etapa === "ficheiros" && "Junte a proposta e o contrato, as plantas e as fotografias. A Olyvia lê tudo e prepara a obra."}
-            {etapa === "rever" && "Confira o que a Olyvia leu. Ao criar, o negócio fica aceite, com o contrato assinado e o plano da obra por aprovar."}
+            {etapa === "ficheiros" && "Junte o que tiver: a proposta, o contrato, as plantas, as fotografias. A Olyvia lê tudo e leva a obra direta à gestão da obra."}
+            {etapa === "rever" && `Confira o que a Olyvia leu. Ao criar, o negócio fica ${semContrato ? "aceite como venda direta, sem contrato" : "aceite, com o contrato assinado"}, e o plano da obra por aprovar.`}
             {etapa === "feito" && "A obra está criada. O plano espera pela aprovação das Operações."}
           </DialogDescription>
         </DialogHeader>
@@ -126,12 +140,15 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
             {erro && <Erro>{erro}</Erro>}
             <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
               <Button variant="outline" className="min-h-11" onClick={sair} disabled={aCorrer}>Cancelar</Button>
-              <Button className="min-h-11" onClick={() => void ler()} disabled={aCorrer || !org || !fs.some((x) => x.papel === "contrato")}>
+              <Button className="min-h-11" onClick={() => void ler()} disabled={aCorrer || !org}>
                 {aCorrer ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <Upload className="mr-2 h-4 w-4" aria-hidden="true" />}
-                Ler os documentos
+                {fs.length ? "Ler os ficheiros" : "Continuar sem ficheiros"}
               </Button>
             </div>
-            {!fs.some((x) => x.papel === "contrato") && <p className="text-sm text-muted-foreground">Para ler, junte pelo menos a proposta (é dela que vêm as linhas e os preços).</p>}
+            <p className="text-sm text-muted-foreground">
+              {!fs.some((x) => x.papel === "contrato") ? "Sem a proposta, o orçamento estima-se pelas medidas de cada divisão, com os preços do Catálogo. " : ""}
+              {semContrato ? "Sem o contrato assinado, o negócio fica como venda direta aceite e segue para a gestão da obra." : ""}
+            </p>
             {passo && <p role="status" className="text-sm text-muted-foreground">{passo}</p>}
           </div>
         )}
@@ -151,6 +168,43 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
               {m.refs.length > 0 && <p className="mt-3 text-sm text-muted-foreground">Referências: {m.refs.join(" · ")}</p>}
             </section>
 
+            {estimar ? (
+              <section className={CAIXA} aria-labelledby="imp-divs">
+                <h3 id="imp-divs" className="text-base font-semibold">Divisões e medidas</h3>
+                <p className="mb-3 text-sm text-muted-foreground">Sem as linhas da proposta, o orçamento faz-se por estas medidas, com os preços do Catálogo (como depois de uma visita). Em branco, vale a medida típica.</p>
+                <ul className="space-y-3">
+                  {obra.divisoes.map((d, k) => {
+                    const e = medDaDivisao(d);
+                    return (
+                      <li key={k} className="rounded-xl bg-muted/50 p-3">
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <Campo rotulo="Nome" valor={d.nome} mudar={(v) => mudarDivisaoObra(k, { nome: v })} />
+                          <label className="flex min-w-0 flex-col gap-1">
+                            <span className={ROTULO}>Tipo</span>
+                            <select className="min-h-11 rounded-lg border border-input bg-background px-2 text-[15px]" value={d.tipo} onChange={(ev) => mudarDivisaoObra(k, { tipo: ev.target.value })}>
+                              <option value="casa de banho">Casa de banho</option><option value="cozinha">Cozinha</option><option value="outra">Outra (sem orçamento)</option>
+                            </select>
+                          </label>
+                          <Campo rotulo={`Pavimento (m²)${e.lid ? ` · típico ${nfmt(e.med.pav)}` : ""}`} tipo="number" valor={d.pavimento_m2 != null ? String(d.pavimento_m2) : ""}
+                            mudar={(v) => mudarDivisaoObra(k, { pavimento_m2: v === "" ? null : Number(v.replace(",", ".")) })} />
+                          <Campo rotulo={`Paredes a revestir (m²)${e.lid ? ` · típico ${nfmt(e.med.par)}` : ""}`} tipo="number" valor={d.revestimento_m2 != null ? String(d.revestimento_m2) : ""}
+                            mudar={(v) => mudarDivisaoObra(k, { revestimento_m2: v === "" ? null : Number(v.replace(",", ".")) })} />
+                        </div>
+                        {obra.divisoes.length > 1 && (
+                          <Button variant="ghost" className="mt-2 min-h-11" onClick={() => setObra((o) => (o ? { ...o, divisoes: o.divisoes.filter((_, j) => j !== k) } : o))}>
+                            <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />Tirar esta divisão
+                          </Button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+                <Button variant="outline" className="mt-3 min-h-11" onClick={() => setObra((o) => (o ? { ...o, divisoes: [...o.divisoes, divisaoNova("casa de banho", `Casa de banho ${o.divisoes.length + 1}`)] } : o))}>
+                  Juntar uma divisão
+                </Button>
+                {!comPacote && <Erro>Junte pelo menos uma casa de banho ou uma cozinha: é por elas que se estima o orçamento.</Erro>}
+              </section>
+            ) : (
             <section className={CAIXA} aria-labelledby="imp-divs">
               <h3 id="imp-divs" className="mb-2 text-base font-semibold">{divs.length === 1 ? "1 divisão" : `${divs.length} divisões`}</h3>
               <ul className="space-y-2">
@@ -167,7 +221,9 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
                 })}
               </ul>
             </section>
+            )}
 
+            {!estimar && (<>
             <section className={CAIXA} aria-labelledby="imp-linhas">
               <h3 id="imp-linhas" className="text-base font-semibold">{linhas.length} linhas do contrato</h3>
               <p className="mb-3 text-sm text-muted-foreground">
@@ -216,6 +272,7 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
                 : <Erro>O total da Olyvia difere {eur(Math.abs(difTotal))} € da proposta. Confira as linhas antes de criar.</Erro>}
               {obra.pagamento.length > 0 && <p className="mt-2 text-sm text-muted-foreground">Pagamento: {textoPagamento(obra.pagamento)}</p>}
             </section>
+            </>)}
 
             {fotosEnviadas.length > 0 && (
               <section className={CAIXA} aria-labelledby="imp-fotos">
@@ -259,7 +316,7 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
             {erro && <Erro>{erro}</Erro>}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button variant="outline" className="min-h-11" onClick={() => setEtapa("ficheiros")} disabled={aCorrer}>Voltar aos ficheiros</Button>
-              <Button className="min-h-11" onClick={() => void confirmar()} disabled={aCorrer || !(obra.cliente.nome ?? "").trim() || !linhas.length || (precisaConferir && !conferido)}>
+              <Button className="min-h-11" onClick={() => void confirmar()} disabled={aCorrer || !(obra.cliente.nome ?? "").trim() || (estimar && !comPacote) || (precisaConferir && !conferido)}>
                 {aCorrer && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}Criar a obra e o plano
               </Button>
             </div>
@@ -270,7 +327,7 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
         {etapa === "feito" && feito && (
           <div className="space-y-4">
             <p className="flex items-start gap-2 text-[15px]"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden="true" />
-              <span>Negócio {feito.id} criado, com o contrato assinado e o plano da obra por aprovar. {feito.falhas.length ? "Os outros ficheiros ficaram no negócio." : "Os ficheiros ficaram no negócio."}</span></p>
+              <span>Negócio {feito.id} criado, {semContrato ? "aceite como venda direta" : "com o contrato assinado"} e com o plano da obra por aprovar. {feito.falhas.length ? "Os outros ficheiros ficaram no negócio." : "Os ficheiros ficaram no negócio."}</span></p>
             {feito.falhas.length > 0 && <Erro>Não ficaram: {feito.falhas.join(" · ")}</Erro>}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button variant="outline" className="min-h-11" onClick={() => { repor(); }}>Importar outra</Button>

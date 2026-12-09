@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { acoes, seed, tot } from "../motor";
 import { CATALOGO_TODO } from "../catalogo";
 import type { Produto } from "../v2/catalogoModelo";
-import { divisaoDaLinha, duvidaIva, juntarLinhas, ligarLinhas, linhaDaObra, linhasIgnoradas, obraParaMotor, opcaoPagamento, skusDeProdutos, taxaDe, totaisDasLinhas } from "./ligar";
+import { divisaoDaLinha, duvidaIva, medDaDivisao, juntarLinhas, ligarLinhas, linhaDaObra, linhasIgnoradas, obraParaMotor, opcaoPagamento, skusDeProdutos, taxaDe, totaisDasLinhas } from "./ligar";
 import type { ObraLida } from "./tipos";
 
 const comSku = CATALOGO_TODO.filter((c) => c.sku);
@@ -104,10 +104,44 @@ describe("a ação do motor: importarObra", () => {
     expect(d.obra.plano?.estado).toBe("por aprovar");
     expect(d.obra.plano!.tasks.length).toBeGreaterThan(0);
   });
-  it("sem nome ou sem linhas não cria", () => {
+  it("sem proposta nem contrato: orçamento estimado pelas divisões (repartido pelas zonas), venda direta aceite e plano por aprovar", () => {
     const S = seed(); S.role = "direcao";
     const A = acoes(S, () => {}, (fn) => fn());
-    const m = obraParaMotor(lida(), []);
+    const o = lida();
+    o.linhas = []; o.totais = {}; o.pagamento = [];
+    const m = obraParaMotor(o, [], { inicio: "2026-12-14", semContrato: true });
+    const id = A.importarObra(m);
+    expect(id).toBeGreaterThan(0);
+    const d = S.deals.find((x) => x.id === id)!;
+    expect(d.linha).toBe("wc");
+    expect(d.orc!.vendaDireta).toBe(true);
+    expect(d.orc!.contrato).toBeNull();
+    expect(d.orc!.aceite).toBeTruthy();
+    expect(d.fase).toBe(4);
+    // a casa de banho comum tem 5 m² de pavimento; a suite, sem medidas, vale a típica (4 m²): o pavimento soma 9 e reparte-se
+    expect(d.visita.med.pav).toBe(9);
+    const pav = d.orc!.linhas.find((l) => l.t === "svc" && l.sid === "pav");
+    expect(pav).toMatchObject({ q: 9, zonas: [{ z: "Casa de banho comum", q: 5 }, { z: "Casa de banho suite", q: 4 }] });
+    expect(d.orc!.linhas.filter((l) => l.t === "svc").length).toBeGreaterThan(2);
+    expect(d.obra.plano?.estado).toBe("por aprovar");
+    expect(d.obra.plano!.tasks.length).toBeGreaterThan(0);
+    expect(d.hist.some((h) => /Medidas por confirmar:.*Casa de banho suite: pavimento, paredes/.test(h.t))).toBe(true);
+  });
+  it("as medidas de uma divisão: as lidas, a área com o pé direito dá as paredes, sem nada as típicas; outras divisões não têm pacote", () => {
+    expect(medDaDivisao({ tipo: "casa de banho", area_m2: 4, pe_direito_m: 2.5, pavimento_m2: null, revestimento_m2: null }).med).toEqual({ pav: 4, par: 20, pts: 3, pcs: 3 });
+    expect(medDaDivisao({ tipo: "cozinha", area_m2: null, pe_direito_m: null, pavimento_m2: 12, revestimento_m2: 8 }).med).toEqual({ pav: 12, par: 8, pts: 2, pcs: 8 });
+    expect(medDaDivisao({ tipo: "sala", area_m2: 20, pe_direito_m: null, pavimento_m2: null, revestimento_m2: null }).lid).toBeNull();
+  });
+  it("sem linhas e sem casa de banho nem cozinha não cria", () => {
+    const S = seed(); S.role = "direcao";
+    const A = acoes(S, () => {}, (fn) => fn());
+    const o = lida(); o.linhas = []; o.divisoes = [{ ...o.divisoes[0], tipo: "sala", nome: "Sala" }];
+    expect(A.importarObra(obraParaMotor(o, []))).toBe(-1);
+  });
+  it("sem nome não cria", () => {
+    const S = seed(); S.role = "direcao";
+    const A = acoes(S, () => {}, (fn) => fn());
+    const m = { ...obraParaMotor(lida(), []), nome: "" };
     expect(A.importarObra(m)).toBe(-1);
   });
 });

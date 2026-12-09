@@ -4,7 +4,7 @@
 
 import type { DadosLead } from "./real/dadosDaLead";
 import type { FaturaReg } from "./v2/financeiro";
-import { juntarLinhas, opcaoPagamento, tipoDaDivisao } from "./importarObra/ligar";
+import { juntarLinhas, medDaDivisao, opcaoPagamento, tipoDaDivisao } from "./importarObra/ligar";
 import type { ObraImportada } from "./importarObra/tipos";
 import { erroZonasLinha, limparZonas, porZona, type GrupoZona, type ZonaLinha } from "./zonasOrcamento";
 import { anteciparInicio, diferencas, fimDe, guardarBase, inicioMinimo, mudarDuracao, mudarExtensao, mudarHoras, mudarInicio, reporBase, type BaseTarefa } from "./ajustesPlano";
@@ -2871,8 +2871,16 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
     importarObra(m: ObraImportada): number {
       for (const p of ["orcamento.editar", "proposta.decidir", "contrato.editar"] as const) if (!exigePerm(p)) return -1;
       const nome = m.nome.trim();
-      if (!nome || !m.linhas.length) { avisar({ msg: "A obra não foi importada", sub: !nome ? "Falta o nome do cliente." : "Não há linhas para o orçamento.", kind: "bad" }); return -1; }
-      const L = LINHAS[m.linha], hoje = agora();
+      // 9/12: sem linhas com preço (sem a proposta), o orçamento estima-se pelas medidas das divisões (casas de banho e cozinhas)
+      const estimar = !m.linhas.length;
+      const meds = m.divisoes.map((dv) => ({ dv, e: medDaDivisao(dv) }));
+      const semBase = estimar && !meds.some((x) => x.e.lid);
+      if (!nome || semBase) {
+        avisar({ msg: "A obra não foi importada", sub: !nome ? "Falta o nome do cliente." : "Sem as linhas da proposta, é preciso pelo menos uma casa de banho ou uma cozinha para estimar o orçamento.", kind: "bad" });
+        return -1;
+      }
+      const linhaId: LinhaId = !estimar || m.linha !== "geral" ? m.linha : meds.find((x) => x.e.lid)?.e.lid ?? "geral";
+      const L = LINHAS[linhaId], hoje = agora();
       const { email: emailTel, telefone } = separarContacto(m.tel);
       const email = (m.email && emailOk(m.email) ? m.email : emailTel) || "";
       const zonas = limparZonas(m.zonas);
@@ -2880,7 +2888,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       const tipos = [...new Set(m.divisoes.map((x) => tipoDaDivisao(x.tipo)).filter((x): x is string => !!x))];
       const pd = m.divisoes[0]?.pe_direito_m;
       const pe = pd && pd > 1.5 ? (pd >= 2.95 ? "3 m ou mais" : `${String(Math.round(pd * 10) / 10).replace(".", ",")} m`) : "";
-      const d = novoDeal({ id, nome, tel: telefone || m.tel.trim(), linha: m.linha, servico: L.n, local: [m.morada, m.localidade].filter(Boolean).join(", "),
+      const d = novoDeal({ id, nome, tel: telefone || m.tel.trim(), linha: linhaId, servico: L.n, local: [m.morada, m.localidade].filter(Boolean).join(", "),
         origem: "contrato importado", quando: hoje, fresh: true,
         f: {
           ...(email ? { email } : {}), morada: m.morada, cp: m.cp, localidade: m.localidade,
@@ -2889,7 +2897,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
           ...(tipos.length ? { diag_tipo_area: tipos.join(", "), [CHAVE_PRINCIPAL]: tipos[0] } : {}),
           ...(pe && ["2,4 m", "2,5 m", "2,6 m", "2,7 m", "2,8 m", "3 m ou mais"].includes(pe) ? { diag_pe_direito_m: pe } : {}),
         },
-        hist: [{ t: `Obra importada do contrato${m.refs.length ? " (" + m.refs.join(", ") + ")" : ""} · ${m.linhas.length} linhas · ${zonas.length || 1} ${zonas.length === 1 ? "divisão" : "divisões"}`, q: hoje, k: "a" }] });
+        hist: [{ t: `Obra importada ${m.semContrato ? "sem contrato" : "do contrato"}${m.refs.length ? " (" + m.refs.join(", ") + ")" : ""} · ${estimar ? "orçamento estimado pelas divisões" : `${m.linhas.length} linhas`} · ${zonas.length || 1} ${(zonas.length || 1) === 1 ? "divisão" : "divisões"}`, q: hoje, k: "a" }] });
       // os produtos ficam na visita (é por eles que a encomenda de cliente sabe o que comprar), sem o serviço que trazem: a instalação vem na sua
       // linha do contrato; o preço de venda é o do contrato
       const linhas: LinhaOrc[] = [];
@@ -2922,15 +2930,61 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
         const dl = linhas.some((x) => x.t === "mat" && x.d === j.d) ? `${j.d} (${j.sku ?? linhas.length})` : j.d;
         linhas.push({ t: "mat", d: dl, custo: 0, preco: r2(j.total), iva: j.iva, livre: { q: j.q, un: j.un, pu: j.pu }, ...comZonas });
       }
+      // sem linhas: o pacote da linha principal pelas medidas das suas divisões (criarOrc, como depois de uma visita), e os serviços do pacote
+      // das outras divisões (uma cozinha numa obra de casas de banho) pelas medidas delas; cada serviço repartido pelas divisões (zonas)
+      const estimadas: string[] = [];
+      if (estimar) {
+        const multi = zonas.length > 1;
+        const principais = meds.filter((x) => x.e.lid === linhaId);
+        const soma = (k: MedKey) => r2(principais.reduce((a, x) => a + (x.e.med[k as keyof typeof x.e.med] ?? 0), 0));
+        d.visita.med = { pav: soma("pav"), par: soma("par"), pts: soma("pts"), pcs: soma("pcs") };
+        for (const x of meds) if (x.e.estimadas.length) estimadas.push(`${x.dv.nome}: ${x.e.estimadas.join(", ")}`);
+        const porSid = new Map<string, Extract<LinhaOrc, { t: "svc" }>>();
+        for (const l of criarOrc(d, S).linhas) {
+          if (l.t === "svc") {
+            const k = L.map.find(([sid]) => sid === l.sid)?.[1];
+            const pesos = k ? principais.map((x) => ({ z: x.dv.nome, w: x.e.med[k as keyof typeof x.e.med] ?? 0 })).filter((p) => p.w > 0 && zonas.includes(p.z)) : [];
+            const tot = pesos.reduce((a, p) => a + p.w, 0);
+            if (multi && tot > 0) {
+              const zs = pesos.map((p) => ({ z: p.z, q: r2((l.q * p.w) / tot) }));
+              zs[zs.length - 1].q = r2(l.q - zs.slice(0, -1).reduce((a, z) => a + z.q, 0));
+              l.zonas = zs;
+            }
+            porSid.set(l.sid, l);
+          }
+          linhas.push(l);
+        }
+        for (const x of meds) {
+          if (!x.e.lid || x.e.lid === linhaId) continue;
+          for (const [sid, k] of LINHAS[x.e.lid].map) {
+            const q = x.e.med[k as keyof typeof x.e.med] ?? 0;
+            const s = q > 0 ? garantirServico(S, sid) : null;
+            if (!s) continue;
+            d.visita.extra[sid] = r2((d.visita.extra[sid] ?? 0) + q);
+            const ja = porSid.get(sid);
+            if (ja) {
+              if (!ja.zonas && principais.length === 1) ja.zonas = [{ z: principais[0].dv.nome, q: ja.q }];
+              ja.q = r2(ja.q + q);
+              if (ja.zonas) ja.zonas.push({ z: x.dv.nome, q });
+            } else {
+              const l = linhaSvc(d, S, sid, q, s) as Extract<LinhaOrc, { t: "svc" }>;
+              if (multi && zonas.includes(x.dv.nome)) l.zonas = [{ z: x.dv.nome, q }];
+              porSid.set(sid, l); linhas.push(l);
+            }
+          }
+        }
+      }
       d.visita.prod = prod;
       d.visita.fechada = true;
-      d.orc = { modelo: L.modelo, linhas, desconto: Math.max(0, Math.min(50, m.desconto || 0)), vendaDireta: false, verif: true, aprov: "ok", enviada: hoje, aceite: hoje,
-        contrato: "assinado", avisosVistos: {}, ...(zonas.length > 1 ? { zonas } : {}), ...(m.inicio ? { inicioObra: m.inicio } : {}),
+      // 9/12: sem o contrato assinado, fica como venda direta aceite (sem contrato), que segue para a obra como o contrato assinado
+      d.orc = { modelo: L.modelo, linhas, desconto: Math.max(0, Math.min(50, m.desconto || 0)), vendaDireta: !!m.semContrato, verif: true, aprov: "ok", enviada: hoje, aceite: hoje,
+        contrato: m.semContrato ? null : "assinado", avisosVistos: {}, ...(zonas.length > 1 ? { zonas } : {}), ...(m.inicio ? { inicioObra: m.inicio } : {}),
         precosMan: Object.fromEntries(linhas.flatMap((l) => (l.t === "mat" ? [[l.d, l.preco] as const] : []))) };
       S.deals.unshift(d);
       congelarProposta(d, S, hoje);
       congelarTotalAceite(d, S);
-      log(d, "Proposta aceite e contrato assinado fora da Olyvia (importados do contrato)");
+      log(d, m.semContrato ? "Venda aceite fora da Olyvia, sem contrato (importada com os dados da obra)" : "Proposta aceite e contrato assinado fora da Olyvia (importados do contrato)");
+      if (estimar) log(d, `Orçamento estimado pelas medidas das divisões, com os preços do Catálogo${estimadas.length ? `. Medidas por confirmar: ${estimadas.join("; ")}` : ""}`);
       if (m.pagamento) log(d, `Pagamento do contrato: ${m.pagamento}`);
       if ((m.desconto || 0) > 50) log(d, `O desconto do contrato (${m.desconto}%) passa o máximo da Olyvia: ficou 50%. Confira o total.`);
       if (soltas.length) log(d, `Ficaram como linhas livres (sem tarefa nem encomenda): ${soltas.join(", ")}`);

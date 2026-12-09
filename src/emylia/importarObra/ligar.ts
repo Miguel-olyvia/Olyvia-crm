@@ -131,6 +131,30 @@ export function linhaDaObra(divs: readonly Pick<DivisaoLida, "tipo">[]): LinhaId
   return "geral";
 }
 
+/** 9/12 (Rúben: «permitir logo sem contrato, só com os dados que temos»): sem linhas com preço, o orçamento faz-se pelas medidas de cada
+ *  divisão (como numa visita) com os preços do Catálogo. A linha do motor de cada divisão (casa de banho → wc, cozinha → coz; as outras não
+ *  têm pacote) e as medidas: as lidas (pavimento, revestimento; a área e o pé direito dão as paredes) ou, sem elas, as de uma divisão típica.
+ *  `estimadas`: as que não vieram dos documentos (o ecrã diz). */
+export interface MedDivisao { lid: Exclude<LinhaId, "geral"> | null; med: { pav: number; par: number; pts: number; pcs: number }; estimadas: string[] }
+export function medDaDivisao(dv: Pick<DivisaoLida, "tipo" | "area_m2" | "pe_direito_m" | "pavimento_m2" | "revestimento_m2">): MedDivisao {
+  const t = limpo(dv.tipo ?? "");
+  const lid = t === "casa de banho" ? "wc" : t === "cozinha" ? "coz" : null;
+  if (!lid) return { lid: null, med: { pav: 0, par: 0, pts: 0, pcs: 0 }, estimadas: [] };
+  const pos = (x: unknown) => (Number(x) > 0 ? Number(x) : null);
+  const estimadas: string[] = [];
+  const area = pos(dv.area_m2), pe = pos(dv.pe_direito_m);
+  let pav = pos(dv.pavimento_m2) ?? area;
+  if (pav == null) { pav = lid === "wc" ? 4 : 9; estimadas.push("pavimento"); }
+  // as paredes: o revestimento lido; senão o perímetro de um quadrado com a área, vezes o pé direito (na cozinha, só o pano entre bancadas)
+  let par = pos(dv.revestimento_m2);
+  if (par == null) {
+    par = lid === "wc" ? (area && pe ? r2(4 * Math.sqrt(area) * pe) : 18) : 6;
+    estimadas.push("paredes");
+  }
+  estimadas.push(lid === "wc" ? "pontos de água e louças" : "pontos de água e módulos");
+  return { lid, med: { pav: r2(pav), par: r2(par), pts: lid === "wc" ? 3 : 2, pcs: lid === "wc" ? 3 : 8 }, estimadas };
+}
+
 /** O tipo lido («casa de banho», «cozinha»…) como uma das divisões da ficha do local (campos.ts, DIVISOES); null nas outras. */
 export function tipoDaDivisao(tipo: string | null | undefined): string | null {
   const t = limpo(tipo ?? "");
@@ -154,7 +178,7 @@ export function cpDe(s: string | null | undefined): string {
 }
 
 /** O que o motor recebe, já com as linhas revistas no ecrã. */
-export function obraParaMotor(obra: ObraLida, linhas: LinhaImportada[], extra: { inicio?: string } = {}): ObraImportada {
+export function obraParaMotor(obra: ObraLida, linhas: LinhaImportada[], extra: { inicio?: string; semContrato?: boolean } = {}): ObraImportada {
   const divs = nomesDivisoes(obra);
   const sub = linhas.reduce((a, l) => a + l.q * l.pu, 0);
   const c = obra.cliente ?? ({} as ObraLida["cliente"]);
@@ -165,6 +189,7 @@ export function obraParaMotor(obra: ObraLida, linhas: LinhaImportada[], extra: {
     linha: linhaDaObra(obra.divisoes ?? []), refs, zonas: divs,
     divisoes: (obra.divisoes ?? []).map((d) => ({ ...d, nome: divs.find((x) => limpo(x) === limpo(d.nome)) ?? d.nome })),
     linhas, desconto: descontoDe(obra, sub), pagamento: textoPagamento(obra.pagamento), ...(extra.inicio ? { inicio: extra.inicio } : {}),
+    ...(extra.semContrato ? { semContrato: true } : {}),
     resumo: (obra.resumo ?? "").trim(),
   };
 }

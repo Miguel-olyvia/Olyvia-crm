@@ -106,8 +106,7 @@ export async function anexarFicheirosDaObra(org: string, numero: number, fs: rea
       if (ehContrato) contratoFeito = true;
     } catch (e) { falhas.push(`${x.f.name}: ${(e as Error).message}`); }
   }
-  if (docs.some((x) => x.papel === "contrato") && !contratoFeito)
-    falhas.push("Nenhum ficheiro ficou como contrato assinado (só um PDF sem «proposta» no nome conta como contrato); os outros ficaram como proposta original");
+  // 9/12: sem o contrato assinado não é falha: o negócio fica como venda direta (o ecrã já o disse antes de criar)
   for (const [k, x] of fotos.entries()) {
     aoPasso?.(`A guardar as fotografias (${k + 1} de ${fotos.length})…`);
     try {

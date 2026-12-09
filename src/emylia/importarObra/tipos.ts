@@ -60,6 +60,8 @@ export interface ObraImportada {
   desconto: number;
   /** As parcelas do pagamento, em texto («50% Adjudicação · 25% Início da Obra · 25% Fim da Obra»). */
   pagamento: string;
+  /** 9/12: sem o contrato assinado nos ficheiros: o negócio fica como venda direta aceite (sem contrato) e segue para a obra. */
+  semContrato?: boolean;
   /** O dia de início previsto da obra («aaaa-mm-dd»). */
   inicio?: string;
   resumo: string;
