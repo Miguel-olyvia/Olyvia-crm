@@ -189,7 +189,7 @@ export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem, a
             {c.funcaoId && !contas.funcoes.some((f) => f.id === c.funcaoId) && <option value={c.funcaoId}>{c.funcaoNome ?? "Função atual"}</option>}
             {contas.funcoes.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
           </select>
-        ) : c.funcaoNome ? <span className="text-sm text-muted-foreground">{c.funcaoNome}</span> : null}
+        ) : c.ativa && c.funcaoNome ? <span className="text-sm text-muted-foreground">{c.funcaoNome}</span> : null}
         {mudou && (
           <>
             <Button type="button" className="min-h-11" disabled={aFazer}
@@ -261,19 +261,19 @@ export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem, a
             <h3 id="t-dar" className="text-[15px] font-semibold">{contas ? "Dar acesso à Olyvia" : "Dar acesso a um técnico de fora"}{grupos.livres.length > 0 && <span className="font-normal text-muted-foreground"> · {grupos.livres.length} sem acesso</span>}</h3>
             {grupos.livres.length ? (
               <div className="flex flex-wrap items-end gap-2">
-                <label className="grid min-w-[12rem] flex-1 gap-1 text-sm font-medium">Técnico
-                  <select value={quem} onChange={(e) => escolherTecnico(e.target.value)} required className="h-11 rounded-lg border border-input bg-background px-3 text-[15px] font-normal">
+                <label className="grid w-full min-w-0 flex-1 gap-1 text-sm font-medium sm:w-auto sm:min-w-[12rem]">Técnico
+                  <select value={quem} onChange={(e) => escolherTecnico(e.target.value)} required className="h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-[15px] font-normal">
                     <option value="">Escolher…</option>
                     {grupos.livres.map((t) => <option key={t.id} value={t.id}>{t.n}{oficio(t.id) ? ` · ${oficio(t.id)}` : ""}</option>)}
                   </select>
                 </label>
-                <label className="grid min-w-[14rem] flex-1 gap-1 text-sm font-medium">E-mail do técnico (é com ele que entra)
+                <label className="grid w-full min-w-0 flex-1 gap-1 text-sm font-medium sm:w-auto sm:min-w-[14rem]">E-mail do técnico (é com ele que entra)
                   <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off"
                     className="h-11 rounded-lg border border-input bg-background px-3 text-[15px] font-normal" placeholder="nome@exemplo.pt" />
                 </label>
                 {contas && (contas.podeCriar && contas.funcoes.length > 0 ? (
-                  <label className="grid min-w-[12rem] flex-1 gap-1 text-sm font-medium">Função
-                    <select value={funcao} onChange={(e) => setFuncao(e.target.value)} className="h-11 rounded-lg border border-input bg-background px-3 text-[15px] font-normal">
+                  <label className="grid w-full min-w-0 flex-1 gap-1 text-sm font-medium sm:w-auto sm:min-w-[19rem]">Função
+                    <select value={funcao} onChange={(e) => setFuncao(e.target.value)} className="h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-[15px] font-normal">
                       <option value="">Técnico de fora (só o seu dia e a agenda)</option>
                       {contas.funcoes.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
                     </select>
