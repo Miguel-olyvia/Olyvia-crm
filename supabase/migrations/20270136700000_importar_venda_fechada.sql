@@ -11,7 +11,8 @@
 --   - só num negócio da Emylia, em aberto, não anulado, desta organização;
 --   - a versão atual do orçamento (sem adenda) passa a aceite (accepted_at agora); venda_direta = NOT assinado;
 --   - com assinado: o contrato principal mais recente (draft, pending_signature ou changes_requested) passa a signed, com
---     signature_method 'IMPORTADO' e signature_reference = o nome do ficheiro do contrato assinado (que fica nos Documentos);
+--     signature_reference «IMPORTADO · <ficheiro do contrato assinado>» (o ficheiro fica nos Documentos; signature_method fica vazio:
+--     o check só aceita sms / digital / desenho);
 --     signed_by_name = o nome da pessoa do negócio. Sem contrato na base, recusa (grava-se o negócio primeiro).
 --   - o ganho e a fase seguem os gatilhos de sempre (fn_neg_decidir_negocio pelos estados dos documentos).
 -- O contexto de auditoria fica com quem importou e a origem 'importacao'.
@@ -98,7 +99,9 @@ BEGIN
   IF p_assinado AND v_c_status <> 'signed' THEN
     UPDATE client_contracts SET
       status = 'signed', quote_id = v_q,
-      signature_method = 'IMPORTADO', signature_reference = v_doc,
+      -- signature_method só aceita sms / digital / desenho (client_contracts_signature_method_check): fica vazio, como em todos os
+      -- contratos da base; a referência diz que foi importado e de que ficheiro
+      signature_reference = 'IMPORTADO · ' || v_doc,
       signature_date = now(), accepted_at = now(), signed_by_name = v_nome,
       status_changed_by = v_user, status_changed_at = now(),
       contract_body_frozen_html = NULL, contract_frozen_at = NULL, updated_at = now()
@@ -111,6 +114,6 @@ END;
 $function$;
 
 COMMENT ON FUNCTION public.neg_importar_venda_fechada(uuid, uuid, boolean, text) IS
-  'Importar obra (9/12/2026): venda fechada fora da Olyvia. Dá a versão atual do orçamento como aceite e, com o contrato assinado em papel, o contrato principal como assinado (signature_method IMPORTADO, signature_reference = o ficheiro). Exige negocios.orcamento.editar, proposta.decidir e contrato.editar.';
+  'Importar obra (9/12/2026): venda fechada fora da Olyvia. Dá a versão atual do orçamento como aceite e, com o contrato assinado em papel, o contrato principal como assinado (signature_reference «IMPORTADO · ficheiro»). Exige negocios.orcamento.editar, proposta.decidir e contrato.editar.';
 REVOKE ALL ON FUNCTION public.neg_importar_venda_fechada(uuid, uuid, boolean, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.neg_importar_venda_fechada(uuid, uuid, boolean, text) TO authenticated;
