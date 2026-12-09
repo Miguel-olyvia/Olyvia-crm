@@ -67,6 +67,7 @@ Devolves o JSON pedido. Regras:
   unitário e IVA), com "bundle" = o nome do bundle. Uma linha simples (com SKU, descrição, unidade, quantidade, preço e IVA) é uma linha com bundle
   null. As listas de trabalhos incluídos por baixo de um «MO Modelo» (Demolições, Remoção do Entulho…) NÃO são linhas: vão em "inclui" dessa linha.
   As características escolhidas (Cor, Medida, Textura…) vão em "detalhe" (texto curto).
+- SKU: a referência da linha tal como está (ex.: MOIBDXXL, DBBD0026, RP0010); cada componente de um bundle tem o seu. Sem referência, null.
 - IVA: 0, 6 ou 23 (o número). Unidade: como está (UN, m², ml, vg…).
 - Divisões: a obra pode ter várias (várias casas de banho, cozinha…). Uma proposta com vários orçamentos tem normalmente um por divisão (cada
   um começa no seu «MO Modelo … - Casa de Banho Comum/Social/Suite» ou num título). Cada divisão: um nome curto e claro em português («Casa de
@@ -85,23 +86,30 @@ const str = { type: "STRING", nullable: true };
 const ESQ_DOCS = {
   type: "OBJECT",
   properties: {
-    cliente: { type: "OBJECT", properties: { nome: str, telefone: str, email: str, rua: str, codigo_postal: str, localidade: str }, required: ["nome"] },
-    referencias: { type: "OBJECT", properties: { proposta: str, contrato: str, processo: str, data_proposta: str, data_contrato: str, comercial: str } },
+    // 9/12 (teste com o MD 1586): o Gemini deixa de fora os campos que não são «required» (vinham as 82 linhas sem SKU nem divisão);
+    // por isso todos são obrigatórios, e o que não está escrito vem null
+    cliente: { type: "OBJECT", properties: { nome: str, telefone: str, email: str, rua: str, codigo_postal: str, localidade: str },
+      required: ["nome", "telefone", "email", "rua", "codigo_postal", "localidade"] },
+    referencias: { type: "OBJECT", properties: { proposta: str, contrato: str, processo: str, data_proposta: str, data_contrato: str, comercial: str },
+      required: ["proposta", "contrato", "processo", "data_proposta", "data_contrato", "comercial"] },
     divisoes: { type: "ARRAY", items: { type: "OBJECT", properties: {
       nome: { type: "STRING" }, tipo: { type: "STRING", enum: TIPOS }, area_m2: num, pe_direito_m: num, pavimento_m2: num, revestimento_m2: num,
       escolhas: str, notas: str,
-    }, required: ["nome", "tipo"] } },
+    }, required: ["nome", "tipo", "area_m2", "pe_direito_m", "pavimento_m2", "revestimento_m2", "escolhas", "notas"] } },
     linhas: { type: "ARRAY", items: { type: "OBJECT", properties: {
       sku: str, descricao: { type: "STRING" }, un: str, qt: { type: "NUMBER" }, preco_un: { type: "NUMBER" }, iva: { type: "NUMBER" }, total: num,
       bundle: str, divisao: str, detalhe: str, inclui: { type: "ARRAY", items: { type: "STRING" } },
-    }, required: ["descricao", "qt", "preco_un", "iva"] } },
-    totais: { type: "OBJECT", properties: { subtotal_sem_iva: num, desconto_pct: num, desconto_valor: num, total_sem_iva: num, iva: num, total_com_iva: num } },
+    }, required: ["sku", "descricao", "un", "qt", "preco_un", "iva", "total", "bundle", "divisao", "detalhe", "inclui"],
+      propertyOrdering: ["divisao", "bundle", "sku", "descricao", "detalhe", "un", "qt", "preco_un", "iva", "total", "inclui"] } },
+    totais: { type: "OBJECT", properties: { subtotal_sem_iva: num, desconto_pct: num, desconto_valor: num, total_sem_iva: num, iva: num, total_com_iva: num },
+      required: ["subtotal_sem_iva", "desconto_pct", "desconto_valor", "total_sem_iva", "iva", "total_com_iva"] },
     pagamento: { type: "ARRAY", items: { type: "OBJECT", properties: { pct: { type: "NUMBER" }, quando: { type: "STRING" } }, required: ["pct", "quando"] } },
     prazo_dias_uteis: num,
     resumo: { type: "STRING" },
     avisos: { type: "ARRAY", items: { type: "STRING" } },
   },
-  required: ["cliente", "divisoes", "linhas", "totais", "pagamento", "resumo", "avisos"],
+  required: ["cliente", "referencias", "divisoes", "linhas", "totais", "pagamento", "prazo_dias_uteis", "resumo", "avisos"],
+  propertyOrdering: ["cliente", "referencias", "divisoes", "linhas", "totais", "pagamento", "prazo_dias_uteis", "resumo", "avisos"],
 };
 
 const INSTRUCAO_FOTOS = `És um assistente de uma empresa de remodelações em Portugal. Recebes fotografias de uma obra (o antes, o local, às vezes uma
@@ -111,7 +119,7 @@ const ESQ_FOTOS = {
   type: "OBJECT",
   properties: { fotos: { type: "ARRAY", items: { type: "OBJECT", properties: {
     i: { type: "INTEGER" }, divisao: str, descricao: { type: "STRING" }, tipo: { type: "STRING", enum: ["local", "planta", "documento", "produto", "outra"] },
-  }, required: ["i", "descricao", "tipo"] } } },
+  }, required: ["i", "divisao", "descricao", "tipo"] } } },
   required: ["fotos"],
 };
 
@@ -127,7 +135,8 @@ async function gerarJson(partes: unknown[], esquema: unknown, instrucao: string)
     body: JSON.stringify({
       contents: [{ role: "user", parts: partes }],
       systemInstruction: { parts: [{ text: instrucao }] },
-      generationConfig: { responseMimeType: "application/json", responseSchema: esquema, temperature: 0, maxOutputTokens: 65536 },
+      // copiar linhas não pede pensar muito: o nível baixo corta o tempo (a 1.ª leitura do MD 1586 levou ~2 min)
+      generationConfig: { responseMimeType: "application/json", responseSchema: esquema, temperature: 0, maxOutputTokens: 65536, thinkingConfig: { thinkingLevel: "LOW" } },
     }),
   });
   if (!r.ok) {

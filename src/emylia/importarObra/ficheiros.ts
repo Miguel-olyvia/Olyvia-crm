@@ -8,6 +8,7 @@ export type Papel = "contrato" | "planta" | "foto";
 export type ParteEnvio = { nome: string; texto: string } | { nome: string; mime: "application/pdf" | "image/jpeg" | "image/png" | "image/webp"; b64: string };
 
 const MIN_TEXTO_PDF = 300;
+const MIN_TEXTO_PAGINA = 400;
 
 export const ehPdf = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
 export const ehPptx = (f: File) => /\.pptx$/i.test(f.name) || f.type === "application/vnd.openxmlformats-officedocument.presentationml.presentation";
@@ -89,7 +90,10 @@ export async function parteDoFicheiro(f: File, papel: Papel): Promise<ParteEnvio
   if (ehPdf(f)) {
     // sem texto legível (digitalizado, protegido ou estragado): vai o PDF inteiro, e o Gemini lê-o como imagem
     const t = await textoDoPdf(f).catch((e) => { console.warn("[importar-obra] texto do PDF", f.name, e); return ""; });
-    if (t.replace(/--- página \d+ ---/g, "").trim().length >= MIN_TEXTO_PDF) return { nome, texto: t };
+    // por página: um contrato digitalizado tem só o cabeçalho e o rodapé em texto (o CC-2026-0336: ~200 caracteres por página), e as
+    // cláusulas ficavam de fora; esse vai inteiro, como PDF
+    const pags = Math.max(1, (t.match(/--- página \d+ ---/g) ?? []).length);
+    if (t.replace(/--- página \d+ ---/g, "").trim().length >= Math.max(MIN_TEXTO_PDF, pags * MIN_TEXTO_PAGINA)) return { nome, texto: t };
     return { nome, mime: "application/pdf", b64: b64DeBytes(new Uint8Array(await f.arrayBuffer())) };
   }
   if (ehImagem(f)) { const x = await fotoParaEnvio(f, 2000); return { nome, mime: x.mime as "image/jpeg", b64: x.b64 }; }
