@@ -136,7 +136,7 @@ const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 export function divisaoNoNome(nome: string): string | null {
   // 9/12: a última parte antes do « · » («Mão de Obra - Construção de Nicho - Casa de banho suite · …» → «Casa de banho suite»)
   const m = /\s-\s((?:(?!\s-\s)[^·])+?)\s·\s/.exec(nome.replace(/\s+/g, " "));
-  return m ? m[1].trim() : null;
+  return m ? m[1].split(":")[0].trim() : null; // 9/12: «Casa de Banho: Remoção de poliban…» (MO Modelo 0, 2 e 3) → «Casa de Banho»
 }
 /** Se uma divisão da tarefa («Casa de Banho Comum») é a divisão do negócio («Casa de banho»). */
 export const eDaDivisao = (daTarefa: string, divisao: string): boolean => norm(daTarefa).includes(norm(divisao)) || norm(divisao).includes(norm(daTarefa));

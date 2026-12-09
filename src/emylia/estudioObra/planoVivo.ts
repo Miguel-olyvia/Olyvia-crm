@@ -255,7 +255,7 @@ export const nomeDaTarefa = (t: Pick<Tarefa, "nome" | "nomeObra">): string => t.
  *  Completa - Cozinha · eletricidade» → «Cozinha»); null nas outras. */
 export function divisaoDaTarefa(nome: string): string | null {
   const m = /\s-\s((?:(?!\s-\s)[^·])+?)\s·\s/.exec(nome.replace(/\s+/g, " ")); // 9/12: a última parte antes do « · »
-  return m ? m[1].trim() : null;
+  return m ? m[1].split(":")[0].trim() : null; // 9/12: «Casa de Banho: Remoção de poliban…» (MO Modelo 0, 2 e 3) → «Casa de Banho»
 }
 /** O nome curto com a divisão quando o plano tem mais do que uma (as duas «Demolição e remoção» da 1048 eram iguais no ecrã):
  *  «Demolição e remoção · cozinha». Com uma divisão só, fica o nome curto. */
