@@ -1,6 +1,7 @@
 // 25/11 (Rúben, no Gantt do plano vivo): «uma barra horizontal grossa que acompanha o scroll até à base do gráfico, para facilitar a
 // navegação». A barra de rolar do browser só aparece no fim do gráfico; esta fica colada ao fundo do ecrã enquanto o gráfico está à
 // vista, e mexe no mesmo rolar (arrastar o cursor, clicar na pista, as setas ou o teclado).
+// 9/12 (Rúben: «removia a barra cinzenta e metia a roxa mais grossa»): fica só esta, roxa e mais grossa; a do browser esconde-se no Gantt.
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -45,11 +46,11 @@ export function BarraRolar({ alvo, rotulo, passo = 120 }: { alvo: React.RefObjec
   return (
     <div className="sticky bottom-0 z-30 flex items-center gap-2 rounded-b-2xl border-t border-border bg-card/95 px-3 py-2 backdrop-blur supports-[backdrop-filter]:bg-card/80">
       <button type="button" aria-label="Rolar para trás" onClick={() => ir(m.sl - m.cw * 0.6, true)} disabled={m.sl <= 0}
-        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30">
+        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-primary hover:bg-primary/10 disabled:opacity-30">
         <ChevronLeft className="h-5 w-5" aria-hidden="true" />
       </button>
       <div ref={pista} role="scrollbar" aria-orientation="horizontal" aria-label={rotulo} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} tabIndex={0}
-        className="relative h-4 flex-1 cursor-pointer touch-none rounded-full bg-muted outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+        className="relative h-5 flex-1 cursor-pointer touch-none rounded-full bg-primary/15 outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
         onPointerDown={(e) => {
           if (e.target === cursor.current) return; // o cursor trata do seu arrasto
           const c = cursor.current?.getBoundingClientRect();
@@ -63,7 +64,7 @@ export function BarraRolar({ alvo, rotulo, passo = 120 }: { alvo: React.RefObjec
           ir(k[e.key]);
         }}>
         <div ref={cursor} aria-hidden="true"
-          className={cn("absolute inset-y-0 cursor-grab rounded-full transition-colors", aPuxar ? "cursor-grabbing bg-primary" : "bg-foreground/30 hover:bg-foreground/45")}
+          className={cn("absolute inset-y-0 cursor-grab rounded-full transition-colors", aPuxar ? "cursor-grabbing bg-primary/80" : "bg-primary hover:bg-primary/85")}
           style={{ left: `${esq}%`, width: `${larg}%` }}
           onPointerDown={(e) => {
             e.preventDefault();
@@ -78,7 +79,7 @@ export function BarraRolar({ alvo, rotulo, passo = 120 }: { alvo: React.RefObjec
           onPointerCancel={() => { puxar.current = null; setAPuxar(false); }} />
       </div>
       <button type="button" aria-label="Rolar para a frente" onClick={() => ir(m.sl + m.cw * 0.6, true)} disabled={m.sl >= max}
-        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30">
+        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-primary hover:bg-primary/10 disabled:opacity-30">
         <ChevronRight className="h-5 w-5" aria-hidden="true" />
       </button>
     </div>
