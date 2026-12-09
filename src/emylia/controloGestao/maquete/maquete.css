@@ -1038,6 +1038,14 @@
 @media (max-width:700px){.cg-root .risk{display:none}.cg-root .risk-l{display:block}}
 
 /* O que aconteceu */
+/* 09/12 · «O que aconteceu»: escolher meses ou dias (dias de um mês, com setas para mudar de mês) */
+.cg-root .tm-vis{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:2px 0 10px}
+.cg-root .tm-seg{display:inline-flex;padding:3px;border-radius:11px;background:hsl(var(--muted));gap:2px}
+.cg-root .tm-seg button{min-height:32px;padding:4px 14px;border-radius:8px;font-size:13px;font-weight:650;color:hsl(var(--muted-foreground));background:none;border:0;cursor:pointer}
+.cg-root .tm-seg button[aria-pressed="true"]{background:hsl(var(--card));color:hsl(var(--foreground));box-shadow:0 1px 3px hsl(var(--foreground)/.12)}
+.cg-root .tm-seg button:focus-visible{outline:2px solid hsl(var(--ring));outline-offset:1px}
+.cg-root .tm-mes{display:inline-flex;align-items:center;gap:8px}
+.cg-root .tm-mes b{min-width:120px;text-align:center;font-size:14px;font-weight:700}
 .cg-root .tm-top{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;margin:0 0 4px}
 .cg-root .tm-top .tm-ctl{flex:1;min-width:260px;margin:0}
 .cg-root .tm-days{display:flex;gap:6px;flex-wrap:wrap}

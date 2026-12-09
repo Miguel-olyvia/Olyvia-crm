@@ -2511,8 +2511,34 @@ function vPulso() {
 
 /* ================================================================ «O que aconteceu» (Máquina do tempo + Ritmo)
    Factos com data até ao fim do período escolhido. Sem data → fora (e contados). Margens e custos: valores de hoje. */
-let TMD = null;
-const TMS = { i: null };
+let TMD = null; // (TMDIAS limpa-se junto: ver tmDados)
+const TMS = { i: null, dias: false, mes: null };
+/* valores de um ponto do tempo: factos com data até p.f (a mesma conta para meses e para dias) */
+function tmValores(p, F) {
+  const ate = (xs, f) => xs.filter(x => x.d && x.d <= f);
+  const f = p.f, c = ate(F.cart, f), a = ate(F.ass, f), e = ate(F.ec, f), ft = ate(F.fat, f), r = ate(F.rec, f), g = ate(F.gan, f);
+  const o = F.obr.filter(x => x.d && !x.semFim && x.d <= f && (!x.c || x.c > f));
+  p.v = { cart: sum(c.map(x => x.v)), ass: sum(a.map(x => x.v)), ec: sum(e.map(x => x.v)), fat: sum(ft.map(x => x.v)), rec: sum(r.map(x => x.v)), obr: o.length, gan: g.length };
+  p.vi = { ec: sum(e.map(x => x.vi)) };
+  p.n = { cart: c.length, ass: a.length, ec: e.length, fat: ft.length, rec: r.length };
+  return p;
+}
+/* 09/12 · vista por dias: os dias de um mês (TMS.mes = índice do mês em tmDados().passos), do primeiro facto até hoje.
+   As colunas de cada dia contam os factos desse dia; somadas dão a coluna do mês. tmDados() continua por meses (o resto do painel usa-o). */
+const TMDIAS = new Map();
+function tmDiasDe(m) {
+  if (TMDIAS.has(m)) return TMDIAS.get(m);
+  const T = tmDados(), M0 = T.passos[m], fim = M0.f, ini = new Date(fim.getFullYear(), fim.getMonth(), 1), d0 = T.d0 > ini ? new Date(T.d0.getFullYear(), T.d0.getMonth(), T.d0.getDate()) : ini;
+  const hoje = new Date(HOJE.getFullYear(), HOJE.getMonth(), HOJE.getDate(), 23, 59, 59, 999), ps = [];
+  for (let d = d0; d <= fim && d <= hoje; d = maisDias(d, 1)) { const fd = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999), h = isoDia(d) === isoDia(HOJE);
+    ps.push(tmValores({ f: fd > hoje ? hoje : fd, a0: new Date(d.getFullYear(), d.getMonth(), d.getDate()) - 1, curto: `${d.getDate()} ${MESA[d.getMonth()]}`, cD: String(d.getDate()), cM: "", longo: (h ? "Hoje · " : "") + fSemL.format(d) }, T.F)); }
+  TMDIAS.set(m, ps); return ps;
+}
+const tmDiasOn = () => TMS.dias && tmDados().porMes;
+const tmMesI = () => { const n = tmDados().passos.length; return TMS.mes == null ? n - 1 : Math.max(0, Math.min(n - 1, TMS.mes)); };
+const tmPS = () => tmDiasOn() ? tmDiasDe(tmMesI()) : tmDados().passos;
+function tmVista(dias, mes) { TMS.dias = !!dias; if (mes != null) TMS.mes = mes; TMS.i = null; const t = $("#tm"); if (!t) return; const foco = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.tm : null;
+  t.outerHTML = tmHtml(); const f = foco && document.querySelector(`#tm [data-tm="${foco}"]`); if (f && f.getAttribute("aria-disabled") !== "true") f.focus(); else { const g = $("#tm [data-tm='v:" + (TMS.dias ? "d" : "m") + "']"); if (g) g.focus(); } }
 function tmDados() {
   if (TMD) return TMD;
   const dd = s => s ? new Date(s) : null;
@@ -2533,15 +2559,10 @@ function tmDados() {
   const nMeses = (HOJE.getFullYear() - d0.getFullYear()) * 12 + HOJE.getMonth() - d0.getMonth() + 1, porMes = nMeses >= 3, passos = [];
   if (porMes) for (let k = 0; k < nMeses; k++) { const a = new Date(d0.getFullYear(), d0.getMonth() + k, 1); passos.push({ f: k === nMeses - 1 ? hoje : new Date(a.getFullYear(), a.getMonth() + 1, 0, 23, 59, 59, 999), curto: `${MESA[a.getMonth()]} ${String(a.getFullYear()).slice(2)}`, cD: MESA[a.getMonth()], cM: "", longo: k === nMeses - 1 ? `Hoje · ${fDiaL.format(HOJE)}` : `Fim de ${fMesL.format(a)}` }); }
   else for (let d = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate()); d <= hoje; d = maisDias(d, 1)) passos.push({ f: fimDia(d) > hoje ? hoje : fimDia(d), curto: `${d.getDate()} ${MESA[d.getMonth()]}`, cD: String(d.getDate()), cM: " " + MESA[d.getMonth()], longo: (isoDia(d) === isoDia(HOJE) ? "Hoje · " : "") + fSemL.format(d) });
-  const ate = (xs, f) => xs.filter(x => x.d && x.d <= f);
-  passos.forEach(p => { const f = p.f, c = ate(F.cart, f), a = ate(F.ass, f), e = ate(F.ec, f), ft = ate(F.fat, f), r = ate(F.rec, f), g = ate(F.gan, f);
-    const o = F.obr.filter(x => x.d && !x.semFim && x.d <= f && (!x.c || x.c > f));
-    p.v = { cart: sum(c.map(x => x.v)), ass: sum(a.map(x => x.v)), ec: sum(e.map(x => x.v)), fat: sum(ft.map(x => x.v)), rec: sum(r.map(x => x.v)), obr: o.length, gan: g.length };
-    p.vi = { ec: sum(e.map(x => x.vi)) };
-    p.n = { cart: c.length, ass: a.length, ec: e.length, fat: ft.length, rec: r.length }; });
+  passos.forEach(p => tmValores(p, F));
   const fora = { cart: F.cart.filter(x => !x.d).length, ass: F.ass.filter(x => !x.d).length, ec: F.ec.filter(x => !x.d).length, fat: F.fat.filter(x => !x.d).length, rec: F.rec.filter(x => !x.d).length, gan: F.gan.filter(x => !x.d).length, obr: F.obr.filter(x => !x.d || x.semFim).length };
   const meses = [...new Set(ds.map(d => fMesL.format(d)))];
-  TMD = { F, passos, porMes, fora, d0, meses, planIni: OBRAS_PLAN_INI() };
+  TMD = { F, passos, porMes, fora, d0, meses, planIni: OBRAS_PLAN_INI() }; TMDIAS.clear();
   return TMD;
 }
 const pl = (n, a, b) => `${n} ${n === 1 ? a : b}`;
@@ -2584,9 +2605,9 @@ const TMM = [
   { k: "obr", l: "Obras em curso", f: v => num(v), h: () => "pelo estado: em curso ou concluídas depois", campo: "data de início das obras em curso ou concluídas (as planeadas não contam, mesmo com data de início) e, se tiver, data de conclusão", fora: "obras em curso ou concluídas sem data de início ou de conclusão" },
   { k: "gan", l: "Negócios ganhos", f: v => num(v), h: () => "negócios válidos", campo: "data em que o negócio foi ganho (sem ela, a da assinatura do contrato)", fora: "negócios ganhos sem data" }
 ];
-const tmI = () => { const n = tmDados().passos.length; return TMS.i == null ? n - 1 : TMS.i; };
+const tmI = () => { const n = tmPS().length; return TMS.i == null ? n - 1 : Math.min(TMS.i, n - 1); };
 const tmP = (i, n) => n > 1 ? (i / (n - 1) * 100).toFixed(2) + "%" : "100%";
-const tmRadio = () => tmDados().passos.length < 10; // com menos de 10 períodos, botões em vez da régua
+const tmRadio = () => tmPS().length < 10; // com menos de 10 períodos, botões em vez da régua
 function desdeTxt() {
   const T = tmDados(); if (T.porMes || T.passos.length < 2) return "";
   const f = T.passos[0].f, c = xs => xs.filter(x => x.d && x.d > f).length, a = c(T.F.cart), b = c(T.F.ass), o = c(T.F.obr);
@@ -2594,11 +2615,12 @@ function desdeTxt() {
   return parts.length ? `Desde ${T.passos[0].curto}: ${parts.join(", ")}` : "";
 }
 const tmDif = (m, a, b) => Math.abs(b - a) < 0.5 ? "sem mudança" : sgn(b - a, m.f);
-const tmDifTxt = (m, i) => { const PS = tmDados().passos, n = PS.length, hj = PS[n - 1].v[m.k]; return i < n - 1 ? `${tmDif(m, PS[i].v[m.k], hj)} até hoje` : n > 1 ? `${tmDif(m, PS[0].v[m.k], hj)} desde ${PS[0].curto}` : ""; };
+const tmDifTxt = (m, i) => { const MS = tmDados().passos, PS = tmPS(), n = MS.length, hj = MS[n - 1].v[m.k], p = PS[i], eHoje = p.f.getTime() === MS[n - 1].f.getTime();
+  return !eHoje ? `${tmDif(m, p.v[m.k], hj)} até hoje` : n > 1 ? `${tmDif(m, MS[0].v[m.k], hj)} desde ${MS[0].curto}` : ""; };
 /* colunas: factos de cada período (entre o fim do anterior e o fim deste), empilhados por tipo */
 function tmCols() {
-  const PS = tmDados().passos, TP = ritmoTipos().filter(t => !t.ext);
-  return { TP, C: PS.map((p, k) => { const a = k ? PS[k - 1].f : null; return TP.map(t => t.ds.filter(d => d <= p.f && (!a || d > a)).length); }) };
+  const PS = tmPS(), TP = ritmoTipos().filter(t => !t.ext);
+  return { TP, C: PS.map((p, k) => { const a = k ? PS[k - 1].f : p.a0 != null ? new Date(p.a0) : null; return TP.map(t => t.ds.filter(d => d <= p.f && (!a || d > a)).length); }) };
 }
 function tmMatriz() {
   const TP = ritmoTipos(), all = TP.flatMap(t => t.ds); if (!all.length) return "";
@@ -2612,19 +2634,21 @@ function tmMatriz() {
     </tbody></table></div>${ext ? `<p class="ts" style="margin-top:6px">As visitas e o que os agentes fizeram vêm das fontes novas (${rtXt("02")}), contam também negócios de teste e não entram nas colunas.</p>` : ""}</details>`;
 }
 function tmHtml() {
-  const T = tmDados(), PS = T.passos, n = PS.length, i = tmI(), p = PS[i];
+  const T = tmDados(), PS = tmPS(), n = PS.length, i = tmI(), p = PS[i], dias = tmDiasOn(), mi = tmMesI(), MS = T.passos;
   const fora = TMM.filter(x => T.fora[x.k]).map(x => `${T.fora[x.k]} ${x.fora}`);
   const gran = T.porMes ? "Cada ponto é o fim do mês." : `${T.meses.length === 1 ? `Todos os factos com data são de ${T.meses[0]}` : `Os factos com data vão de ${T.meses[0]} a ${T.meses[T.meses.length - 1]}`}.`;
-  const un = T.porMes ? "Mês" : "Dia", { TP, C } = tmCols(), mx = Math.max(1, ...C.map(c => sum(c)));
-  const ctl = tmRadio() ? `<div class="tm-days" role="radiogroup" aria-label="Escolher o dia">${PS.map((q, k) => `<button type="button" role="radio" class="tm-day" data-tm="i:${k}" aria-checked="${k === i}" tabindex="${k === i ? 0 : -1}" aria-label="${esc(q.longo)}"><b>${k === n - 1 ? "Hoje" : q.cD}</b><small>${k === n - 1 ? q.curto : (q.cM || "").trim()}</small></button>`).join("")}</div>`
+  const un = T.porMes && !dias ? "Mês" : "Dia", { TP, C } = tmCols(), mx = Math.max(1, ...C.map(c => sum(c)));
+  const mesNm = q => { const s = fMesL.format(q.f); return s[0].toUpperCase() + s.slice(1); };
+  const vis = T.porMes ? `<div class="tm-vis"><div class="tm-seg" role="group" aria-label="Ver por meses ou por dias"><button type="button" data-tm="v:m" aria-pressed="${!dias}">Meses</button><button type="button" data-tm="v:d" aria-pressed="${dias}">Dias</button></div>${dias ? `<div class="tm-mes"><button class="tm-btn" type="button" data-tm="m:${mi - 1}" aria-label="Mês anterior" aria-disabled="${mi === 0}">${ico("left", "sm")}</button><b aria-live="polite">${esc(mesNm(MS[mi]))}</b><button class="tm-btn" type="button" data-tm="m:${mi + 1}" aria-label="Mês seguinte" aria-disabled="${mi === MS.length - 1}">${ico("right", "sm")}</button></div>` : ""}</div>` : "";
+  const ctl = tmRadio() ? `<div class="tm-days" role="radiogroup" aria-label="Escolher o dia">${PS.map((q, k) => `<button type="button" role="radio" class="tm-day" data-tm="i:${k}" aria-checked="${k === i}" tabindex="${k === i ? 0 : -1}" aria-label="${esc(q.longo)}"><b>${k === n - 1 && q.f.getTime() === MS[MS.length - 1].f.getTime() ? "Hoje" : q.cD}</b><small>${k === n - 1 && q.f.getTime() === MS[MS.length - 1].f.getTime() ? q.curto : (q.cM || "").trim() || (dias ? MESA[q.f.getMonth()] : "")}</small></button>`).join("")}</div>`
     : `<div class="tm-ctl"><button class="tm-btn" type="button" data-tm="prev" aria-label="${un} anterior" aria-disabled="${i === 0}">${ico("left", "sm")}</button>
       <input class="tm-r" id="tmR" type="range" min="0" max="${n - 1}" step="1" value="${i}" aria-label="Escolher a data" aria-valuetext="${esc(p.longo)}" style="--p:${tmP(i, n)}">
       <button class="tm-btn" type="button" data-tm="next" aria-label="${un} seguinte" aria-disabled="${i === n - 1}">${ico("right", "sm")}</button><button class="btn sm" type="button" data-tm="hoje">Hoje</button></div>`;
   return `<section class="card" id="tm" aria-labelledby="tmT">
     <div class="ch"><div><h2 id="tmT" style="display:flex;gap:8px;align-items:center">${ico("hist")}O que aconteceu</h2>${subt("A empresa em cada dia, com os factos que já tinham data.", `${gran} Margens e custos usam sempre os valores de hoje. Faturas de teste nunca entram.`)}</div><div class="r">${rt0()}</div></div>
-    <div class="tm-top"><div class="tm-date" id="tmD" aria-live="polite">${p.longo}</div>${ctl}</div>
+    ${vis}<div class="tm-top"><div class="tm-date" id="tmD" aria-live="polite">${p.longo}</div>${ctl}</div>
     <div class="tm-k">${TMM.map(x => `<div class="tm-kb" data-tip="Conta só os factos com ${esc(x.campo)} até essa data."><div class="l">${x.l}${ivaChip(x)}</div><div class="v" data-k="${x.k}">${x.f(p.v[x.k])}</div><div class="h" data-h="${x.k}">${x.h(p)}</div><div class="dd" data-d="${x.k}">${tmDifTxt(x, i)}</div></div>`).join("")}</div>
-    <div class="tm-chart" id="tmC"><div class="tm-bars" role="img" aria-label="Factos ${T.porMes ? "por mês" : "por dia"}: ${PS.map((q, k) => `${q.curto} ${sum(C[k])}`).join(", ")}">${PS.map((q, k) => `<div class="tm-col${k === i ? " on" : ""}${k > i ? " fut" : ""}" data-tm="i:${k}"><div class="tm-bw"><div class="tm-stk" style="height:${(sum(C[k]) / mx * 100).toFixed(2)}%">${C[k].map((c, r) => c ? `<span style="flex:${c};--c:var(${TP[r].cor})" data-tip="${esc(q.curto)}: ${c} ${esc(TP[r].n.toLowerCase())}"></span>` : "").join("")}${sum(C[k]) ? `<em>${sum(C[k])}</em>` : ""}</div></div><small>${q.cD}<span class="m">${q.cM}</span></small></div>`).join("")}</div></div>
+    <div class="tm-chart" id="tmC"><div class="tm-bars" role="img" aria-label="Factos ${T.porMes && !dias ? "por mês" : "por dia"}: ${PS.map((q, k) => `${q.curto} ${sum(C[k])}`).join(", ")}">${PS.map((q, k) => `<div class="tm-col${k === i ? " on" : ""}${k > i ? " fut" : ""}" data-tm="${T.porMes && !dias ? `d:${k}` : `i:${k}`}"${T.porMes && !dias ? ` data-tip="Ver os dias de ${esc(mesNm(q))}"` : ""}><div class="tm-bw"><div class="tm-stk" style="height:${(sum(C[k]) / mx * 100).toFixed(2)}%">${C[k].map((c, r) => c ? `<span style="flex:${c};--c:var(${TP[r].cor})" data-tip="${esc(q.curto)}: ${c} ${esc(TP[r].n.toLowerCase())}"></span>` : "").join("")}${sum(C[k]) ? `<em>${sum(C[k])}</em>` : ""}</div></div><small>${q.cD}<span class="m">${q.cM}</span></small></div>`).join("")}</div></div>
     <div class="lg" style="margin-top:8px">${TP.map(t => `<span><i style="background:hsl(var(${t.cor}))"></i>${esc(t.n)} · ${t.ds.length}</span>`).join("")}<span><i style="border:1.5px dashed hsl(var(--muted-foreground));background:none"></i>depois do dia escolhido</span></div>
     ${tmMatriz()}
     <p class="ts" style="margin-top:10px">${fora.length ? `<b>Ficaram fora por não terem data:</b> ${fora.join(" · ")}.` : "Nenhum facto ficou fora por falta de data."}</p>
@@ -2632,9 +2656,9 @@ function tmHtml() {
   </section>`;
 }
 function tmSet(i) {
-  const T = tmDados(), n = T.passos.length, old = tmI(); i = Math.max(0, Math.min(n - 1, i)); TMS.i = i;
+  const PS = tmPS(), n = PS.length, old = tmI(); i = Math.max(0, Math.min(n - 1, i)); TMS.i = i;
   if (!$("#tm")) return;
-  const p = T.passos[i], po = T.passos[old];
+  const p = PS[i], po = PS[old];
   $("#tmD").textContent = p.longo;
   const r = $("#tmR");
   if (r) { r.value = i; r.setAttribute("aria-valuetext", p.longo); r.style.setProperty("--p", tmP(i, n));
@@ -2660,14 +2684,16 @@ __on(document, "input", e => {
 });
 __on(document, "keydown", e => {
   const b = e.target.closest && e.target.closest(".tm-day"); if (!b) return;
-  const n = tmDados().passos.length, k = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+  const n = tmPS().length, k = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
   let j = null; if (k) j = (tmI() + k + n) % n; else if (e.key === "Home") j = 0; else if (e.key === "End") j = n - 1;
   if (j == null) return; e.preventDefault(); tmSet(j); const nb = document.querySelectorAll("#tm .tm-day")[j]; if (nb) nb.focus();
 });
 __on(document, "click", e => {
   const t = e.target.closest("[data-tm]");
-  if (t) { const a = t.dataset.tm, n = tmDados().passos.length;
-    if (a === "prev") tmSet(tmI() - 1); else if (a === "next") tmSet(tmI() + 1); else if (a === "hoje") tmSet(n - 1);
+  if (t) { const a = t.dataset.tm, n = tmPS().length;
+    if (t.getAttribute("aria-disabled") === "true") return;
+    if (a === "v:m") tmVista(false); else if (a === "v:d") tmVista(true); else if (a.startsWith("d:")) tmVista(true, +a.slice(2)); else if (a.startsWith("m:")) tmVista(true, +a.slice(2));
+    else if (a === "prev") tmSet(tmI() - 1); else if (a === "next") tmSet(tmI() + 1); else if (a === "hoje") { const L = tmDados().passos.length - 1; if (tmDiasOn() && tmMesI() !== L) tmVista(true, L); else tmSet(n - 1); }
     else if (a.startsWith("i:")) tmSet(+a.slice(2));
     return; }
   const pz = e.target.closest("[data-pz]");
