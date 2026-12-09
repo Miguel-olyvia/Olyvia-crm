@@ -56,10 +56,44 @@ function parametrosDe(p: J): { par: J; emFalta: boolean } {
   return { par, emFalta: false };
 }
 
+/**
+ * 09/12 (lote 2, desempenho) · as tarefas do plano da obra (sC[].emylia.tarefas) a partir do `gantt` da mesma obra (ligação por id).
+ * As duas listas saem de estado_emylia.plano.tasks, pela mesma ordem; o servidor deixa de mandar a de sC (era ~80 % da leitura).
+ * Mesma forma da de sC, campo a campo: nome, oficio = sk, fase, h_prev = h, dia, dur, tecnico = tecNome ?? tec,
+ * exec_estado = ex.e, h_real = ex.h, ch = ex.ch, envios = ex.env (k, horas = h, ch, quem, dia).
+ * O gantt vem com json_strip_nulls: campo em falta = null, como em sC. Fica de fora `perfil` (perfilId): não está no gantt e nada o lê.
+ * Plano sem tarefas → null (o jsonb_agg de sC também dava null).
+ */
+export function tarefasDoGantt(g: J): J[] | null {
+  const ts = A<J>(g?.plano?.tasks);
+  if (!ts.length) return null;
+  return ts.map((t) => {
+    const ex = t && t.ex && typeof t.ex === "object" ? t.ex : null;
+    const env = ex ? A<J>(ex.env) : [];
+    return {
+      nome: t.nome ?? null, oficio: t.sk ?? null, fase: t.fase ?? null, h_prev: t.h ?? null, dia: t.dia ?? null, dur: t.dur ?? null,
+      tecnico: t.tecNome ?? t.tec ?? null,
+      exec_estado: ex ? ex.e ?? null : null, h_real: ex ? ex.h ?? null : null, ch: ex ? ex.ch ?? null : null,
+      envios: env.length ? env.map((v) => ({ k: v.k ?? null, horas: v.h ?? null, ch: v.ch ?? null, quem: v.quem ?? null, dia: v.dia ?? null })) : null,
+    };
+  });
+}
+
+/** Normaliza as obras de sC: se emylia não trouxer a lista de tarefas (servidor do lote 2), reconstrói-a a partir do gantt.
+ *  Com a lista em sC (leitura antiga) fica tal e qual: compatível nos dois sentidos. Não altera a resposta da RPC. */
+function obrasComTarefas(sC: J[] | null, gantt: J[] | null): J[] {
+  const GP = new Map(A<J>(gantt).map((g) => [g.id, g]));
+  return A<J>(sC).map((o) =>
+    o && o.emylia && typeof o.emylia === "object" && !Array.isArray(o.emylia.tarefas)
+      ? { ...o, emylia: { ...o.emylia, tarefas: tarefasDoGantt(GP.get(o.id)) } }
+      : o,
+  );
+}
+
 export function montarSnapshot(base: BaseCG) {
   const sA = base.sA;
   const neg = A<J>(base.sB);
-  const obras = A<J>(base.sC);
+  const obras = obrasComTarefas(base.sC, base.gantt);
   for (const n of neg) n.orcamento_principal_id = principal(n);
   const est = A<J>(sA.estrutura);
   const tot = est.filter((e) => e.ativo).reduce((a, e) => a + (+e.mensal || 0), 0);
