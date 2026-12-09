@@ -25,7 +25,7 @@ export interface PropsImportarObra {
   org: string | null;
   servicos: readonly ServicoCat[];
   /** Cria o negócio (a ação do motor), espera a gravação e anexa os ficheiros. Devolve o número e o que não ficou anexado. */
-  criar: (m: ObraImportada, fs: FicheiroObra[], aoPasso: (t: string) => void) => Promise<{ id: number; falhas: string[] } | null>;
+  criar: (m: ObraImportada, fs: FicheiroObra[], aoPasso: (t: string) => void) => Promise<{ id: number; falhas: string[]; avisos?: string[] } | null>;
   /** Abre o negócio criado (a gestão da obra, com o plano). */
   abrirObra: (id: number) => void;
   /** 9/12: as leads em aberto, sem proposta aceite, que podem receber a obra (o mesmo negócio, sem criar outro). */
@@ -75,7 +75,7 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra, 
   const [semConsulta, setSemConsulta] = useState<string[]>([]);
   const [conferido, setConferido] = useState(false);
   const [inicio, setInicio] = useState(proximaSegunda());
-  const [feito, setFeito] = useState<{ id: number; falhas: string[] } | null>(null);
+  const [feito, setFeito] = useState<{ id: number; falhas: string[]; avisos?: string[] } | null>(null);
   // 9/12: a obra pode ir para uma lead que já existe (o mesmo negócio); senão cria-se o cliente e o negócio pelos ficheiros
   const [paraLead, setParaLead] = useState(false);
   const [lead, setLead] = useState<LeadParaObra | null>(null);
@@ -400,7 +400,8 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra, 
         {etapa === "feito" && feito && (
           <div className="space-y-4">
             <p className="flex items-start gap-2 text-[15px]"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden="true" />
-              <span>Negócio {feito.id} criado, {semContrato ? "aceite como venda direta" : "com o contrato assinado"} e com o plano da obra por aprovar. {feito.falhas.length ? "Os outros ficheiros ficaram no negócio." : "Os ficheiros ficaram no negócio."}</span></p>
+              <span>{lead ? `A obra entrou no negócio ${feito.id}` : `Negócio ${feito.id} criado`}, {semContrato ? "aceite como venda direta" : "com o contrato assinado"} e com o plano da obra por aprovar. {feito.falhas.length ? "Os outros ficheiros ficaram no negócio." : "Os ficheiros ficaram no negócio."}</span></p>
+            {(feito.avisos ?? []).map((a) => <Erro key={a}>{a}</Erro>)}
             {feito.falhas.length > 0 && <Erro>Não ficaram: {feito.falhas.join(" · ")}</Erro>}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button variant="outline" className="min-h-[44px]" onClick={() => { repor(); }}>Importar outra</Button>

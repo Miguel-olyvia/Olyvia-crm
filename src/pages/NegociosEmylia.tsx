@@ -1137,7 +1137,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
   if (isLoading) return <OlyviaLoader className="min-h-[50vh] p-6" />;
   if (!org) return <div className="p-6">Escolha uma organização para ver os negócios.</div>;
   // 9/12: cria a obra importada pela ação do motor (como um clique), espera que fique gravada na base e anexa-lhe os ficheiros
-  const criarObraImportada = async (m: ObraImportada, fs: FicheiroObra[], aoPasso: (t: string) => void): Promise<{ id: number; falhas: string[] } | null> => {
+  const criarObraImportada = async (m: ObraImportada, fs: FicheiroObra[], aoPasso: (t: string) => void): Promise<{ id: number; falhas: string[]; avisos: string[] } | null> => {
     if (!org) return null;
     // 9/12 (teste do MD 1586): o cliente pode já existir na organização (outro negócio dele); o negócio importado fica dessa pessoa.
     // Sem esta procura, a base recusava criar outra pessoa com o mesmo email ou telefone e o negócio não gravava.
@@ -1159,17 +1159,20 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
     if (!refs.current.get(id)) throw new Error(`O negócio ${id} ficou no ecrã mas a base ainda não o gravou (veja o aviso «Não gravou»). Não importe outra vez: feche esta janela, abra o negócio ${id} e, quando gravar, junte os ficheiros na janela do contrato.`);
     // 9/12: a proposta aceite e o contrato assinado (ou a venda direta) na base; sem isto o negócio ficava na fase Negócio (o 1113)
     aoPasso(m.semContrato ? "A dar a venda direta como aceite…" : "A dar a proposta como aceite e o contrato como assinado…");
+    let faltaEmpresa = false;
     try {
-      await fecharVendaImportada(org, refs.current.get(id)!.id, m.semContrato ? null : contratoAssinadoDe(fs) ?? "contrato importado");
+      ({ faltaEmpresa } = await fecharVendaImportada(org, refs.current.get(id)!.id, m.semContrato ? null : contratoAssinadoDe(fs) ?? "contrato importado"));
     } catch (e) {
       throw new Error(`O negócio ${id} ficou gravado, mas a base não o deu como ${m.semContrato ? "venda aceite" : "aceite e assinado"}: ${(e as Error).message}. Não importe outra vez.`);
     }
     const falhas = await anexarFicheirosDaObra(org, id, fs, aoPasso);
+    const avisos: string[] = [];
+    if (faltaEmpresa) avisos.push("O contrato ficou assinado pelo cliente, mas falta a assinatura da empresa (não pode assinar contratos): quem os assina faz «Marcar como assinado» no contrato, e o negócio passa a ganho.");
     aoPasso("A ler o negócio da base…");
     try { aplicarLidos(await lerNegocios(supabase, org, ids.current, S.campos, { semSugestoes: soExecucaoRef.current })); }
-    catch (e) { falhas.push(`A releitura do negócio falhou (${(e as Error).message}): recarregue a página para ver o estado certo.`); }
+    catch (e) { avisos.push(`A releitura do negócio falhou (${(e as Error).message}): recarregue a página para ver o estado certo.`); }
     redesenhar();
-    return { id, falhas };
+    return { id, falhas, avisos };
   };
 
   return (

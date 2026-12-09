@@ -97,12 +97,13 @@ export function contratoAssinadoDe(fs: readonly FicheiroObra[]): string | null {
 /** 9/12 (teste do MD 1586): a venda fechou fora da Olyvia. A gravação normal não aceita a proposta nem assina o contrato (só o portal
  *  decide); neg_importar_venda_fechada (migração 20270136700000) dá a versão atual como aceite e, com o contrato em papel, o contrato
  *  como assinado (signature_reference «IMPORTADO · ficheiro»). O ganho e a fase seguem os gatilhos da base. */
-export async function fecharVendaImportada(org: string, negocioUuid: string, contrato: string | null): Promise<{ estado: string; fase: number }> {
+export async function fecharVendaImportada(org: string, negocioUuid: string, contrato: string | null): Promise<{ fase: number; faltaEmpresa: boolean }> {
   const { data, error } = await (supabase as unknown as { rpc: (f: string, a: unknown) => PromiseLike<{ data: unknown; error: { message: string } | null }> })
     .rpc("neg_importar_venda_fechada", { p_org: org, p_negocio_id: negocioUuid, p_assinado: !!contrato, p_documento: contrato ?? "" });
   if (error) throw new Error(error.message);
-  const r = (data ?? {}) as { estado?: string; fase?: number };
-  return { estado: r.estado ?? "", fase: Number(r.fase ?? 0) };
+  // a prova do contrato em papel é a assinatura da empresa: só quem pode assinar contratos a dá; sem ela o negócio fica aberto
+  const r = (data ?? {}) as { fase?: number; assinado_empresa?: boolean };
+  return { fase: Number(r.fase ?? 0), faltaEmpresa: !!contrato && r.assinado_empresa !== true };
 }
 
 /** Com o negócio criado e gravado: os ficheiros no negócio. Devolve o que não ficou (o resto ficou). */

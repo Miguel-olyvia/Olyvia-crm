@@ -14,6 +14,9 @@
 --     signature_reference «IMPORTADO · <ficheiro do contrato assinado>» (o ficheiro fica nos Documentos; signature_method fica vazio:
 --     o check só aceita sms / digital / desenho);
 --     signed_by_name = o nome da pessoa do negócio. Sem contrato na base, recusa (grava-se o negócio primeiro).
+--     A prova é a assinatura da empresa (P3), com quem importa, só se puder assinar contratos (fn_pode_assinar_contratos); sem ela,
+--     o negócio fica aberto com o alerta «sem prova» e alguém que assine contratos faz «Marcar como assinado».
+--   - a fase passa à mínima dos documentos (fn_neg_fase_minima: 4 com a proposta aceite).
 --   - o ganho e a fase seguem os gatilhos de sempre (fn_neg_decidir_negocio pelos estados dos documentos).
 -- O contexto de auditoria fica com quem importou e a origem 'importacao'.
 -- Sem tabelas nem colunas novas.
@@ -37,6 +40,8 @@ DECLARE
   v_c_status text;
   v_nome text;
   v_doc  text := left(btrim(coalesce(p_documento, '')), 200);
+  v_empresa boolean := false;
+  v_quem text;
 BEGIN
   PERFORM public.fn_cat_exigir(p_org, 'negocios.proposta.decidir');
   PERFORM public.fn_cat_exigir(p_org, 'negocios.contrato.editar');
@@ -97,6 +102,11 @@ BEGIN
   END IF;
 
   IF p_assinado AND v_c_status <> 'signed' THEN
+    -- a prova do contrato em papel é a assinatura da empresa (P3 de fn_neg_prova_contrato, como o «Marcar como assinado»): só com
+    -- quem pode assinar contratos pela empresa (fn_pode_assinar_contratos, a regra de rpc_contra_assinar_contrato). Sem ela o contrato
+    -- fica assinado pelo cliente, sem prova, e o negócio continua aberto com o alerta «sem prova» (fn_neg_decidir_negocio)
+    v_empresa := public.fn_pode_assinar_contratos(v_user, p_org);
+    SELECT nullif(btrim(u.name), '') INTO v_quem FROM anew_users u WHERE u.id = v_user;
     UPDATE client_contracts SET
       status = 'signed', quote_id = v_q,
       -- signature_method só aceita sms / digital / desenho (client_contracts_signature_method_check): fica vazio, como em todos os
@@ -104,12 +114,20 @@ BEGIN
       signature_reference = 'IMPORTADO · ' || v_doc,
       signature_date = now(), accepted_at = now(), signed_by_name = v_nome,
       status_changed_by = v_user, status_changed_at = now(),
+      company_signature_date = CASE WHEN v_empresa THEN now() ELSE company_signature_date END,
+      company_signed_by_id   = CASE WHEN v_empresa THEN v_user ELSE company_signed_by_id END,
+      company_signed_by_name = CASE WHEN v_empresa THEN coalesce(v_quem, 'Importado') ELSE company_signed_by_name END,
       contract_body_frozen_html = NULL, contract_frozen_at = NULL, updated_at = now()
      WHERE id = v_c;
   END IF;
 
+  -- a fase que os documentos dão (4 com a proposta aceite), como neg_guardar_negocio faria na próxima gravação; o ganho vem no fim da
+  -- transação, pelo gatilho adiado do contrato (fn_neg_fecho_contrato_trg)
+  UPDATE negocios SET fase = greatest(coalesce(fase, 0), public.fn_neg_fase_minima(id)), updated_at = now() WHERE id = p_negocio_id;
+
   SELECT * INTO v_neg FROM negocios WHERE id = p_negocio_id;
-  RETURN jsonb_build_object('negocio', v_neg.numero, 'estado', v_neg.estado, 'fase', v_neg.fase, 'orcamento', v_q, 'contrato', v_c);
+  RETURN jsonb_build_object('negocio', v_neg.numero, 'fase', v_neg.fase, 'orcamento', v_q, 'contrato', v_c,
+    'assinado_empresa', v_empresa, 'ganho_esperado', p_assinado AND v_empresa);
 END;
 $function$;
 
