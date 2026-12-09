@@ -3,7 +3,7 @@
 // Catálogo pelo SKU; quem importa revê o cliente, as divisões, as linhas e os totais; (3) cria o negócio já aceite, com o contrato assinado,
 // o orçamento repartido pelas divisões e o plano da obra por aprovar, e anexa os ficheiros. Nada vai ao cliente.
 import { useMemo, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, Camera, CheckCircle2, FileText, Loader2, Map as Planta, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, FileText, Loader2, Map as Planta, Search, Trash2, Upload, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -11,7 +11,7 @@ import { eur, nfmt } from "../motor";
 import { lerDocumentosDaObra, lerFotosDaObra, produtosPorSku, type FicheiroObra } from "../real/importarObraReal";
 import { ehImagem, ehPdf, ehPptx, type Papel } from "./ficheiros";
 import { divisaoDaLinha, ligarLinhas, linhasIgnoradas, medDaDivisao, nomesDivisoes, obraParaMotor, skusDeProdutos, textoPagamento, totaisDasLinhas, type ServicoCat } from "./ligar";
-import type { DivisaoLida, FotoLida, LinhaImportada, ObraImportada, ObraLida } from "./tipos";
+import type { DivisaoLida, FotoLida, LeadParaObra, LinhaImportada, ObraImportada, ObraLida } from "./tipos";
 
 /** 9/12: sem documentos (só fotografias, ou nada): a obra começa vazia e preenche-se no ecrã. */
 const OBRA_VAZIA: ObraLida = { cliente: { nome: null, telefone: null, email: null, rua: null, codigo_postal: null, localidade: null }, referencias: null,
@@ -28,18 +28,42 @@ export interface PropsImportarObra {
   criar: (m: ObraImportada, fs: FicheiroObra[], aoPasso: (t: string) => void) => Promise<{ id: number; falhas: string[] } | null>;
   /** Abre o negócio criado (a gestão da obra, com o plano). */
   abrirObra: (id: number) => void;
+  /** 9/12: as leads em aberto, sem proposta aceite, que podem receber a obra (o mesmo negócio, sem criar outro). */
+  leads?: readonly LeadParaObra[];
+}
+
+const semAcentos = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+/** As leads que batem com o que se escreveu (nome, número, telefone ou email), até 8. */
+export function procurarLeads(leads: readonly LeadParaObra[], q: string): LeadParaObra[] {
+  const p = semAcentos(q.trim());
+  if (!p) return leads.slice(0, 8);
+  const dig = p.replace(/\D/g, "");
+  return leads.filter((l) => semAcentos(l.nome).includes(p) || String(l.id) === p || semAcentos(l.email).includes(p)
+    || (dig.length >= 3 && l.tel.replace(/\D/g, "").includes(dig))).slice(0, 8);
 }
 
 type Etapa = "ficheiros" | "rever" | "feito";
 const CAIXA = "rounded-2xl border border-border bg-card p-4";
 const ROTULO = "text-sm font-medium text-muted-foreground";
 
+/** 9/12: os dados da lead valem para a pessoa (nome e contactos); a morada da obra vem dos ficheiros quando a trazem. Um nome diferente nos
+ *  ficheiros fica nos avisos (pode ser o contrato de outra pessoa). */
+export function comLead(o: ObraLida, l: LeadParaObra): ObraLida {
+  const c = o.cliente;
+  // «Paulo Peralta» na lead e «Paulo Manuel de Barros Peralta» no contrato é a mesma pessoa: basta que as palavras do nome mais curto estejam no outro
+  const pal = (t: string) => semAcentos(t).split(/\s+/).filter((w) => w.length > 2);
+  const [curto, longo] = [pal(c.nome ?? ""), pal(l.nome)].sort((a, b) => a.length - b.length);
+  const outro = c.nome && curto.length && !curto.every((w) => longo.includes(w)) ? [`O nome nos ficheiros (${c.nome}) não é o da lead (${l.nome}). Confirme que é a mesma pessoa.`] : [];
+  return { ...o, cliente: { nome: l.nome, telefone: l.tel || c.telefone, email: l.email || c.email, rua: c.rua || l.morada, codigo_postal: c.codigo_postal || l.cp, localidade: c.localidade || l.localidade },
+    avisos: [...outro, ...(o.avisos ?? [])] };
+}
+
 function proximaSegunda(): string {
   const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7));
   return d.toISOString().slice(0, 10);
 }
 
-export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }: PropsImportarObra) {
+export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra, leads = [] }: PropsImportarObra) {
   const [etapa, setEtapa] = useState<Etapa>("ficheiros");
   const [fs, setFs] = useState<FicheiroObra[]>([]);
   const [passo, setPasso] = useState<string | null>(null);
@@ -52,9 +76,14 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
   const [conferido, setConferido] = useState(false);
   const [inicio, setInicio] = useState(proximaSegunda());
   const [feito, setFeito] = useState<{ id: number; falhas: string[] } | null>(null);
+  // 9/12: a obra pode ir para uma lead que já existe (o mesmo negócio); senão cria-se o cliente e o negócio pelos ficheiros
+  const [paraLead, setParaLead] = useState(false);
+  const [lead, setLead] = useState<LeadParaObra | null>(null);
+  const [procura, setProcura] = useState("");
+  const achadas = useMemo(() => procurarLeads(leads, procura), [leads, procura]);
   const aCorrer = passo !== null;
 
-  const repor = () => { setEtapa("ficheiros"); setFs([]); setObra(null); setLinhas([]); setFotos([]); setErrosFotos([]); setSemConsulta([]); setConferido(false); setErro(null); setPasso(null); setFeito(null); setInicio(proximaSegunda()); };
+  const repor = () => { setEtapa("ficheiros"); setFs([]); setObra(null); setLinhas([]); setFotos([]); setErrosFotos([]); setSemConsulta([]); setConferido(false); setErro(null); setPasso(null); setFeito(null); setInicio(proximaSegunda()); setParaLead(false); setLead(null); setProcura(""); };
   const sair = () => { if (aCorrer) return; fechar(); if (etapa === "feito") repor(); };
 
   const juntar = (lista: FileList | null, papel: Papel) => {
@@ -71,7 +100,8 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
     setErro(null);
     try {
       // sem documentos, não se chama o Gemini para eles: a obra começa vazia (uma casa de banho, que se muda no ecrã)
-      const o = fs.some((x) => x.papel !== "foto") ? (await lerDocumentosDaObra(org, fs, setPasso)).obra : { ...OBRA_VAZIA, divisoes: [divisaoNova("casa de banho", "Casa de banho")] };
+      const lida = fs.some((x) => x.papel !== "foto") ? (await lerDocumentosDaObra(org, fs, setPasso)).obra : { ...OBRA_VAZIA, divisoes: [divisaoNova("casa de banho", "Casa de banho")] };
+      const o = lead ? comLead(lida, lead) : lida;
       const skus = skusDeProdutos(o, servicos);
       const pr = skus.length ? await produtosPorSku(org, skus, setPasso) : { produtos: new Map(), semConsulta: new Set<string>() };
       const fotosF = fs.filter((x) => x.papel === "foto").map((x) => x.f);
@@ -87,7 +117,7 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
   const divs = useMemo(() => (obra ? nomesDivisoes(obra) : []), [obra]);
   // sem o contrato assinado (só um PDF sem «proposta» no nome conta, como ao anexar): fica como venda direta aceite
   const semContrato = !fs.some((x) => x.papel === "contrato" && ehPdf(x.f) && !/propost/i.test(x.f.name));
-  const m = useMemo(() => (obra ? obraParaMotor(obra, linhas, { inicio, semContrato }) : null), [obra, linhas, inicio, semContrato]);
+  const m = useMemo(() => (obra ? { ...obraParaMotor(obra, linhas, { inicio, semContrato }), ...(lead ? { negocioId: lead.id } : {}) } : null), [obra, linhas, inicio, semContrato, lead]);
   const estimar = linhas.length === 0;
   const comPacote = (obra?.divisoes ?? []).some((d) => medDaDivisao(d).lid);
   const T = useMemo(() => totaisDasLinhas(linhas, m?.desconto ?? 0), [linhas, m?.desconto]);
@@ -131,6 +161,48 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
 
         {etapa === "ficheiros" && (
           <div className="space-y-3">
+            <section className={CAIXA} aria-labelledby="imp-para-quem">
+              <h3 id="imp-para-quem" className="mb-3 text-base font-semibold">Para quem é a obra?</h3>
+              <div className="grid gap-2 sm:grid-cols-2" role="group" aria-labelledby="imp-para-quem">
+                <Button variant={paraLead ? "outline" : "default"} aria-pressed={!paraLead} className="min-h-[44px] justify-start whitespace-normal text-left"
+                  onClick={() => { setParaLead(false); setLead(null); }} disabled={aCorrer}>Um cliente novo (o dos ficheiros)</Button>
+                <Button variant={paraLead ? "default" : "outline"} aria-pressed={paraLead} className="min-h-[44px] justify-start whitespace-normal text-left"
+                  onClick={() => setParaLead(true)} disabled={aCorrer || !leads.length}>Uma lead que já existe</Button>
+              </div>
+              {paraLead && lead && (
+                <div className="mt-3 flex min-w-0 flex-wrap items-center gap-3 rounded-xl bg-muted/50 p-3">
+                  <UserRound className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words font-medium">{lead.nome} <span className="font-normal text-muted-foreground">· N.º {lead.id}</span></p>
+                    <p className="break-words text-sm text-muted-foreground">{[lead.fase, lead.servico, lead.localidade].filter(Boolean).join(" · ")}</p>
+                  </div>
+                  <Button variant="outline" className="min-h-[44px]" onClick={() => setLead(null)} disabled={aCorrer}>Trocar</Button>
+                </div>
+              )}
+              {paraLead && !lead && (
+                <div className="mt-3 space-y-2">
+                  <label className="relative block">
+                    <span className="sr-only">Procurar a lead</span>
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                    <input type="search" value={procura} onChange={(e) => setProcura(e.target.value)} placeholder="Nome, n.º, telefone ou email"
+                      className="min-h-[44px] w-full min-w-0 rounded-lg border border-input bg-background pl-9 pr-3 text-[15px]" />
+                  </label>
+                  {achadas.length ? (
+                    <ul className="divide-y divide-border rounded-xl border border-border" aria-label="Leads em aberto">
+                      {achadas.map((l) => (
+                        <li key={l.id}>
+                          <button type="button" onClick={() => setLead(l)} className="flex min-h-[44px] w-full min-w-0 flex-col items-start px-3 py-2 text-left hover:bg-muted">
+                            <span className="break-words font-medium">{l.nome} <span className="font-normal text-muted-foreground">· N.º {l.id}</span></span>
+                            <span className="break-words text-sm text-muted-foreground">{[l.fase, l.servico, l.localidade].filter(Boolean).join(" · ")}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="text-sm text-muted-foreground">Nenhuma lead em aberto com «{procura}».</p>}
+                </div>
+              )}
+              {paraLead && <p className="mt-2 text-sm text-muted-foreground">A obra entra nesse negócio, com a mesma pessoa e o mesmo comercial. Só aparecem as que ainda não têm proposta aceite.</p>}
+            </section>
             <Zona papel="contrato" titulo="Proposta e contrato" ajuda="A proposta em PDF (com as linhas e os preços) e o contrato assinado." icone={<FileText className="h-5 w-5" aria-hidden="true" />}
               aceita=".pdf,.pptx,image/*" fs={fs} juntar={juntar} tirar={(x) => setFs((L) => L.filter((y) => y !== x))} desligado={aCorrer} />
             <Zona papel="planta" titulo="Plantas" ajuda="Uma por divisão: PowerPoint, PDF ou imagem." icone={<Planta className="h-5 w-5" aria-hidden="true" />}
@@ -139,8 +211,8 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
               aceita="image/*" fs={fs} juntar={juntar} tirar={(x) => setFs((L) => L.filter((y) => y !== x))} desligado={aCorrer} />
             {erro && <Erro>{erro}</Erro>}
             <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
-              <Button variant="outline" className="min-h-11" onClick={sair} disabled={aCorrer}>Cancelar</Button>
-              <Button className="min-h-11" onClick={() => void ler()} disabled={aCorrer || !org}>
+              <Button variant="outline" className="min-h-[44px]" onClick={sair} disabled={aCorrer}>Cancelar</Button>
+              <Button className="min-h-[44px]" onClick={() => void ler()} disabled={aCorrer || !org || (paraLead && !lead)}>
                 {aCorrer ? <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> : <Upload className="mr-2 h-4 w-4" aria-hidden="true" />}
                 {fs.length ? "Ler os ficheiros" : "Continuar sem ficheiros"}
               </Button>
@@ -157,8 +229,9 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
           <div className="min-w-0 space-y-4">
             <section className={CAIXA} aria-labelledby="imp-cliente">
               <h3 id="imp-cliente" className="mb-3 text-base font-semibold">Cliente e morada da obra</h3>
+              {lead && <p className="mb-3 text-sm text-muted-foreground">A obra entra no negócio N.º {lead.id} de {lead.nome}, que já existe. O nome fica o da ficha; a morada pode acertar-se aqui.</p>}
               <div className="grid gap-3 sm:grid-cols-2">
-                <Campo rotulo="Nome" valor={obra.cliente.nome ?? ""} mudar={(v) => mudarCliente("nome", v)} />
+                <Campo rotulo="Nome" valor={obra.cliente.nome ?? ""} mudar={(v) => mudarCliente("nome", v)} soLeitura={!!lead} />
                 <Campo rotulo="Telefone" valor={obra.cliente.telefone ?? ""} mudar={(v) => mudarCliente("telefone", v)} tipo="tel" />
                 <Campo rotulo="Email" valor={obra.cliente.email ?? ""} mudar={(v) => mudarCliente("email", v)} tipo="email" />
                 <Campo rotulo="Morada" valor={obra.cliente.rua ?? ""} mudar={(v) => mudarCliente("rua", v)} />
@@ -181,7 +254,7 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
                           <Campo rotulo="Nome" valor={d.nome} mudar={(v) => mudarDivisaoObra(k, { nome: v })} />
                           <label className="flex min-w-0 flex-col gap-1">
                             <span className={ROTULO}>Tipo</span>
-                            <select className="min-h-11 rounded-lg border border-input bg-background px-2 text-[15px]" value={d.tipo} onChange={(ev) => mudarDivisaoObra(k, { tipo: ev.target.value })}>
+                            <select className="min-h-[44px] rounded-lg border border-input bg-background px-2 text-[15px]" value={d.tipo} onChange={(ev) => mudarDivisaoObra(k, { tipo: ev.target.value })}>
                               <option value="casa de banho">Casa de banho</option><option value="cozinha">Cozinha</option><option value="outra">Outra (sem orçamento)</option>
                             </select>
                           </label>
@@ -191,7 +264,7 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
                             mudar={(v) => mudarDivisaoObra(k, { revestimento_m2: v === "" ? null : Number(v.replace(",", ".")) })} />
                         </div>
                         {obra.divisoes.length > 1 && (
-                          <Button variant="ghost" className="mt-2 min-h-11" onClick={() => setObra((o) => (o ? { ...o, divisoes: o.divisoes.filter((_, j) => j !== k) } : o))}>
+                          <Button variant="ghost" className="mt-2 min-h-[44px]" onClick={() => setObra((o) => (o ? { ...o, divisoes: o.divisoes.filter((_, j) => j !== k) } : o))}>
                             <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />Tirar esta divisão
                           </Button>
                         )}
@@ -199,7 +272,7 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
                     );
                   })}
                 </ul>
-                <Button variant="outline" className="mt-3 min-h-11" onClick={() => setObra((o) => (o ? { ...o, divisoes: [...o.divisoes, divisaoNova("casa de banho", `Casa de banho ${o.divisoes.length + 1}`)] } : o))}>
+                <Button variant="outline" className="mt-3 min-h-[44px]" onClick={() => setObra((o) => (o ? { ...o, divisoes: [...o.divisoes, divisaoNova("casa de banho", `Casa de banho ${o.divisoes.length + 1}`)] } : o))}>
                   Juntar uma divisão
                 </Button>
                 {!comPacote && <Erro>Junte pelo menos uma casa de banho ou uma cozinha: é por elas que se estima o orçamento.</Erro>}
@@ -245,7 +318,7 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
                       {divs.length > 1 && (
                         <label className="min-w-0">
                           <span className="sr-only">Divisão de {l.d}</span>
-                          <select className="min-h-11 max-w-[11rem] rounded-lg border border-input bg-background px-2 text-sm" value={l.divisao ?? ""} onChange={(e) => mudarDivisao(l.i, e.target.value)}>
+                          <select className="min-h-[44px] max-w-[11rem] rounded-lg border border-input bg-background px-2 text-sm" value={l.divisao ?? ""} onChange={(e) => mudarDivisao(l.i, e.target.value)}>
                             {divs.map((z) => <option key={z} value={z}>{z}</option>)}
                           </select>
                         </label>
@@ -303,20 +376,20 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
             <section className={CAIXA}>
               <label className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
                 <span className="font-medium">Início previsto da obra</span>
-                <input type="date" className="min-h-11 rounded-lg border border-input bg-background px-3" value={inicio} onChange={(e) => setInicio(e.target.value)} />
+                <input type="date" className="min-h-[44px] rounded-lg border border-input bg-background px-3" value={inicio} onChange={(e) => setInicio(e.target.value)} />
               </label>
             </section>
 
             {precisaConferir && (
-              <label className="flex min-h-11 items-start gap-3 rounded-2xl border border-warning/40 p-3 text-[15px]">
+              <label className="flex min-h-[44px] items-start gap-3 rounded-2xl border border-warning/40 p-3 text-[15px]">
                 <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={conferido} onChange={(e) => setConferido(e.target.checked)} />
                 <span>Conferi as linhas, o IVA e o total. Criar a obra assim.</span>
               </label>
             )}
             {erro && <Erro>{erro}</Erro>}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button variant="outline" className="min-h-11" onClick={() => setEtapa("ficheiros")} disabled={aCorrer}>Voltar aos ficheiros</Button>
-              <Button className="min-h-11" onClick={() => void confirmar()} disabled={aCorrer || !(obra.cliente.nome ?? "").trim() || (estimar && !comPacote) || (precisaConferir && !conferido)}>
+              <Button variant="outline" className="min-h-[44px]" onClick={() => setEtapa("ficheiros")} disabled={aCorrer}>Voltar aos ficheiros</Button>
+              <Button className="min-h-[44px]" onClick={() => void confirmar()} disabled={aCorrer || !(obra.cliente.nome ?? "").trim() || (estimar && !comPacote) || (precisaConferir && !conferido)}>
                 {aCorrer && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}Criar a obra e o plano
               </Button>
             </div>
@@ -330,8 +403,8 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
               <span>Negócio {feito.id} criado, {semContrato ? "aceite como venda direta" : "com o contrato assinado"} e com o plano da obra por aprovar. {feito.falhas.length ? "Os outros ficheiros ficaram no negócio." : "Os ficheiros ficaram no negócio."}</span></p>
             {feito.falhas.length > 0 && <Erro>Não ficaram: {feito.falhas.join(" · ")}</Erro>}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <Button variant="outline" className="min-h-11" onClick={() => { repor(); }}>Importar outra</Button>
-              <Button className="min-h-11" onClick={() => { const id = feito.id; repor(); fechar(); abrirObra(id); }}>Ver a obra</Button>
+              <Button variant="outline" className="min-h-[44px]" onClick={() => { repor(); }}>Importar outra</Button>
+              <Button className="min-h-[44px]" onClick={() => { const id = feito.id; repor(); fechar(); abrirObra(id); }}>Ver a obra</Button>
             </div>
           </div>
         )}
@@ -357,7 +430,7 @@ function Zona({ papel, titulo, ajuda, icone, aceita, fs, juntar, tirar, desligad
           <p className="font-semibold">{titulo}</p>
           <p className="text-sm text-muted-foreground">{ajuda}</p>
         </div>
-        <Button variant="outline" className="min-h-11 shrink-0" onClick={() => input.current?.click()} disabled={desligado}>Escolher</Button>
+        <Button variant="outline" className="min-h-[44px] shrink-0" onClick={() => input.current?.click()} disabled={desligado}>Escolher</Button>
         <input ref={input} type="file" multiple accept={aceita} className="sr-only" tabIndex={-1} aria-hidden="true"
           onChange={(e) => { juntar(e.target.files, papel); e.target.value = ""; }} />
       </div>
@@ -366,7 +439,7 @@ function Zona({ papel, titulo, ajuda, icone, aceita, fs, juntar, tirar, desligad
           {meus.map((x) => (
             <li key={x.f.name + x.f.size} className="flex items-center gap-2 rounded-lg bg-muted/50 pl-3 text-sm">
               <span className="min-w-0 flex-1 truncate">{x.f.name}</span>
-              <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label={`Tirar ${x.f.name}`} onClick={() => tirar(x)} disabled={desligado}>
+              <Button variant="ghost" size="icon" className="h-[44px] w-[44px] shrink-0" aria-label={`Tirar ${x.f.name}`} onClick={() => tirar(x)} disabled={desligado}>
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
               </Button>
             </li>
@@ -377,17 +450,17 @@ function Zona({ papel, titulo, ajuda, icone, aceita, fs, juntar, tirar, desligad
   );
 }
 
-function Campo({ rotulo, valor, mudar, tipo = "text" }: { rotulo: string; valor: string; mudar: (v: string) => void; tipo?: string }) {
+function Campo({ rotulo, valor, mudar, tipo = "text", soLeitura = false }: { rotulo: string; valor: string; mudar: (v: string) => void; tipo?: string; soLeitura?: boolean }) {
   return (
     <label className="flex min-w-0 flex-col gap-1">
       <span className={ROTULO}>{rotulo}</span>
-      <input type={tipo} className="min-h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-[15px]" value={valor} onChange={(e) => mudar(e.target.value)} />
+      <input type={tipo} readOnly={soLeitura} className={cn("min-h-[44px] w-full min-w-0 rounded-lg border border-input bg-background px-3 text-[15px]", soLeitura && "bg-muted/50 text-muted-foreground")} value={valor} onChange={(e) => mudar(e.target.value)} />
     </label>
   );
 }
 
 function Etiqueta({ tipo }: { tipo: LinhaImportada["alvo"]["tipo"] }) {
-  const t = { servico: ["Serviço", "bg-primary/10 text-primary"], produto: ["Produto", "bg-success/10 text-success"], livre: ["Livre", "bg-warning/15 text-warning-foreground"] }[tipo];
+  const t = { servico: ["Serviço", "bg-primary/10 text-primary"], produto: ["Produto", "bg-emerald-100 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100"], livre: ["Livre", "bg-amber-100 text-amber-900 dark:bg-amber-900/40 dark:text-amber-100"] }[tipo];
   return <span className={cn("rounded-md px-1.5 py-0.5 text-xs font-medium", t[1])}>{t[0]}</span>;
 }
 

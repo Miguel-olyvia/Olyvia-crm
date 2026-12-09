@@ -62,7 +62,20 @@ export interface ObraImportada {
   pagamento: string;
   /** 9/12: sem o contrato assinado nos ficheiros: o negócio fica como venda direta aceite (sem contrato) e segue para a obra. */
   semContrato?: boolean;
+  /** 9/12 (teste do MD 1586): a pessoa que já existe na organização com o mesmo email ou telefone; o negócio fica dela (sem isto a base
+   *  recusa criar outra pessoa: «Já existe uma pessoa com este email ou telefone»). */
+  pessoaId?: string;
+  /** 9/12: o negócio (uma lead em aberto, sem proposta aceite) que recebe a obra, em vez de se criar um novo. */
+  negocioId?: number;
   /** O dia de início previsto da obra («aaaa-mm-dd»). */
   inicio?: string;
   resumo: string;
+}
+
+/** 9/12: uma lead (negócio em aberto, sem proposta aceite) que pode receber a obra importada. */
+export interface LeadParaObra {
+  id: number; nome: string; tel: string; email: string;
+  morada: string; cp: string; localidade: string;
+  /** O nome da fase («Por contactar», «Visita»…) e o serviço, para a reconhecer na lista. */
+  fase: string; servico: string;
 }

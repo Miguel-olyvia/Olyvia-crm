@@ -5,7 +5,8 @@ import { acoes, seed, tot } from "../motor";
 import { CATALOGO_TODO } from "../catalogo";
 import type { Produto } from "../v2/catalogoModelo";
 import { divisaoDaLinha, duvidaIva, medDaDivisao, juntarLinhas, ligarLinhas, linhaDaObra, linhasIgnoradas, obraParaMotor, opcaoPagamento, skusDeProdutos, taxaDe, totaisDasLinhas } from "./ligar";
-import type { ObraLida } from "./tipos";
+import type { LeadParaObra, ObraLida } from "./tipos";
+import { comLead, procurarLeads } from "./ImportarObra";
 
 const comSku = CATALOGO_TODO.filter((c) => c.sku);
 const S1 = comSku[0], S2 = comSku[1];
@@ -143,5 +144,40 @@ describe("a ação do motor: importarObra", () => {
     const A = acoes(S, () => {}, (fn) => fn());
     const m = { ...obraParaMotor(lida(), []), nome: "" };
     expect(A.importarObra(m)).toBe(-1);
+  });
+  it("numa lead que já existe: o mesmo negócio (número, pessoa, comercial, histórico) fica aceite com a obra; não se cria outro", () => {
+    const S = seed(); S.role = "direcao";
+    const A = acoes(S, () => {}, (fn) => fn());
+    const lead = S.deals.find((d) => !d.perdido && !d.anulado && d.fase < 2 && !d.orc)!;
+    const antes = { n: S.deals.length, seq: S.seq, nome: lead.nome, dono: lead.dono, hist: lead.hist.length };
+    const o = lida(); o.linhas = []; o.totais = {}; o.pagamento = [];
+    const id = A.importarObra({ ...obraParaMotor(o, [], { semContrato: true }), negocioId: lead.id });
+    expect(id).toBe(lead.id);
+    expect(S.deals.length).toBe(antes.n);
+    expect(S.seq).toBe(antes.seq);
+    const d = S.deals.find((x) => x.id === id)!;
+    expect(d).toBe(lead);
+    expect(d.nome).toBe(antes.nome);
+    expect(d.dono).toBe(antes.dono);
+    expect(d.hist.length).toBeGreaterThan(antes.hist);
+    expect(d.orc!.vendaDireta).toBe(true);
+    expect(d.fase).toBe(4);
+    expect(d.obra.plano?.estado).toBe("por aprovar");
+    // uma lead já com proposta aceite não recebe outra obra
+    expect(A.importarObra({ ...obraParaMotor(o, [], { semContrato: true }), negocioId: lead.id })).toBe(-1);
+  });
+  it("procurar a lead pelo nome sem acentos, pelo número ou pelo telefone; os dados da lead valem para a pessoa", () => {
+    const L: LeadParaObra[] = [
+      { id: 1023, nome: "José Antão", tel: "+351 912 345 678", email: "ja@ex.pt", morada: "", cp: "", localidade: "Porto", fase: "Visita", servico: "Casa de banho" },
+      { id: 1024, nome: "Maria Lopes", tel: "", email: "", morada: "Rua A", cp: "4000-001", localidade: "Porto", fase: "Contacto", servico: "" },
+    ];
+    expect(procurarLeads(L, "jose antao").map((l) => l.id)).toEqual([1023]);
+    expect(procurarLeads(L, "1024").map((l) => l.id)).toEqual([1024]);
+    expect(procurarLeads(L, "912345").map((l) => l.id)).toEqual([1023]);
+    const o = lida();
+    const c = comLead({ ...o, cliente: { ...o.cliente, nome: "José Manuel Antão", rua: "Rua do Contrato" } }, L[0]);
+    expect(c.cliente).toMatchObject({ nome: "José Antão", telefone: "+351 912 345 678", rua: "Rua do Contrato" });
+    expect(c.avisos.some((a) => /não é o da lead/.test(a))).toBe(false);
+    expect(comLead({ ...o, cliente: { ...o.cliente, nome: "Rui Costa" } }, L[0]).avisos[0]).toMatch(/não é o da lead/);
   });
 });

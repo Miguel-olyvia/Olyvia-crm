@@ -2870,7 +2870,14 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
      *  orçamento, por aprovar pelas Operações. Segue o Financeiro (a fatura e o pagamento). Nada vai ao cliente. Devolve o número (-1: não criou). */
     importarObra(m: ObraImportada): number {
       for (const p of ["orcamento.editar", "proposta.decidir", "contrato.editar"] as const) if (!exigePerm(p)) return -1;
-      const nome = m.nome.trim();
+      // 9/12 (Rúben: «ir buscar uma lead para atribuir uma nova obra… temos muitas leads sem contrato»): a obra entra no negócio da lead,
+      // com o mesmo número, a mesma pessoa e o mesmo comercial; só um negócio em aberto e ainda sem proposta aceite
+      const ant = m.negocioId != null ? S.deals.find((x) => x.id === m.negocioId) : undefined;
+      if (m.negocioId != null && (!ant || ant.perdido || ant.anulado || ant.fase >= 4 || ant.orc?.aceite)) {
+        avisar({ msg: "A obra não foi importada", sub: !ant ? `O negócio ${m.negocioId} não está na lista.` : `O negócio ${ant.id} já não está em aberto sem proposta aceite.`, kind: "bad" });
+        return -1;
+      }
+      const nome = ant?.nome.trim() || m.nome.trim();
       // 9/12: sem linhas com preço (sem a proposta), o orçamento estima-se pelas medidas das divisões (casas de banho e cozinhas)
       const estimar = !m.linhas.length;
       const meds = m.divisoes.map((dv) => ({ dv, e: medDaDivisao(dv) }));
@@ -2884,11 +2891,11 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       const { email: emailTel, telefone } = separarContacto(m.tel);
       const email = (m.email && emailOk(m.email) ? m.email : emailTel) || "";
       const zonas = limparZonas(m.zonas);
-      const id = S.seq++;
+      const id = ant ? ant.id : S.seq++;
       const tipos = [...new Set(m.divisoes.map((x) => tipoDaDivisao(x.tipo)).filter((x): x is string => !!x))];
       const pd = m.divisoes[0]?.pe_direito_m;
       const pe = pd && pd > 1.5 ? (pd >= 2.95 ? "3 m ou mais" : `${String(Math.round(pd * 10) / 10).replace(".", ",")} m`) : "";
-      const d = novoDeal({ id, nome, tel: telefone || m.tel.trim(), linha: linhaId, servico: L.n, local: [m.morada, m.localidade].filter(Boolean).join(", "),
+      const novo = novoDeal({ id, nome, tel: telefone || m.tel.trim(), ...(m.pessoaId ? { pessoaId: m.pessoaId } : {}), linha: linhaId, servico: L.n, local: [m.morada, m.localidade].filter(Boolean).join(", "),
         origem: "contrato importado", quando: hoje, fresh: true,
         f: {
           ...(email ? { email } : {}), morada: m.morada, cp: m.cp, localidade: m.localidade,
@@ -2898,6 +2905,15 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
           ...(pe && ["2,4 m", "2,5 m", "2,6 m", "2,7 m", "2,8 m", "3 m ou mais"].includes(pe) ? { diag_pe_direito_m: pe } : {}),
         },
         hist: [{ t: `Obra importada ${m.semContrato ? "sem contrato" : "do contrato"}${m.refs.length ? " (" + m.refs.join(", ") + ")" : ""} · ${estimar ? "orçamento estimado pelas divisões" : `${m.linhas.length} linhas`} · ${zonas.length || 1} ${(zonas.length || 1) === 1 ? "divisão" : "divisões"}`, q: hoje, k: "a" }] });
+      // a lead que já existe guarda o que tem (pessoa, comercial, origem, histórico, respostas); a obra traz a linha, a visita e o orçamento
+      const d = ant ?? novo;
+      if (ant) {
+        ant.linha = novo.linha; delete ant.linhaPorDefinir; ant.servico = novo.servico;
+        if (novo.local) ant.local = novo.local;
+        ant.visita = novo.visita;
+        ant.f = { ...ant.f, ...Object.fromEntries(Object.entries(novo.f).filter(([, v]) => v !== "" && v != null)) };
+        for (const h of [...novo.hist].reverse()) ant.hist.unshift(h);
+      }
       // os produtos ficam na visita (é por eles que a encomenda de cliente sabe o que comprar), sem o serviço que trazem: a instalação vem na sua
       // linha do contrato; o preço de venda é o do contrato
       const linhas: LinhaOrc[] = [];
@@ -2980,7 +2996,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       d.orc = { modelo: L.modelo, linhas, desconto: Math.max(0, Math.min(50, m.desconto || 0)), vendaDireta: !!m.semContrato, verif: true, aprov: "ok", enviada: hoje, aceite: hoje,
         contrato: m.semContrato ? null : "assinado", avisosVistos: {}, ...(zonas.length > 1 ? { zonas } : {}), ...(m.inicio ? { inicioObra: m.inicio } : {}),
         precosMan: Object.fromEntries(linhas.flatMap((l) => (l.t === "mat" ? [[l.d, l.preco] as const] : []))) };
-      S.deals.unshift(d);
+      if (!ant) S.deals.unshift(d);
       congelarProposta(d, S, hoje);
       congelarTotalAceite(d, S);
       log(d, m.semContrato ? "Venda aceite fora da Olyvia, sem contrato (importada com os dados da obra)" : "Proposta aceite e contrato assinado fora da Olyvia (importados do contrato)");

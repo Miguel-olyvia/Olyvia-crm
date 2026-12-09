@@ -74,6 +74,7 @@ import { definirGuardarDadosLead, definirPodeAtribuirLead } from "@/emylia/Dados
 import { usePodeAtribuirComercial } from "@/hooks/pessoas/usePodeAtribuirComercial";
 import { useVisitasDoNegocio } from "@/hooks/pessoas/useVisitasDoNegocio";
 import { lerComerciais } from "@/hooks/pessoas/novaLead/comerciaisNovaLead";
+import { procurarDuplicados } from "@/hooks/pessoas/novaLead/duplicadosNovaLead";
 import { idsServico, lerNegocios, lerObras, MSG_ALTERADO_NOUTRO_LADO, negocioParaOEcra, type IdsServico } from "@/emylia/real/negocioBase";
 import { aplicarRececao, aplicarResposta, lerRececoes, lerRespostas, marcarRespostas, publicarVistas, type VistasGravadas } from "@/emylia/real/vistaCliente";
 import { avisarCliente } from "@/emylia/real/avisosCliente";
@@ -1138,6 +1139,15 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
   // 9/12: cria a obra importada pela ação do motor (como um clique), espera que fique gravada na base e anexa-lhe os ficheiros
   const criarObraImportada = async (m: ObraImportada, fs: FicheiroObra[], aoPasso: (t: string) => void): Promise<{ id: number; falhas: string[] } | null> => {
     if (!org) return null;
+    // 9/12 (teste do MD 1586): o cliente pode já existir na organização (outro negócio dele); o negócio importado fica dessa pessoa.
+    // Sem esta procura, a base recusava criar outra pessoa com o mesmo email ou telefone e o negócio não gravava.
+    if (m.negocioId == null && !m.pessoaId && (m.email || m.tel)) {
+      aoPasso("A procurar o cliente nas Pessoas…");
+      const { pessoas } = await procurarDuplicados(org, { nome: m.nome, email: m.email || null, telefone: m.tel || null, nif: null });
+      const existe = pessoas.find((p) => p.visivel && p.entityId);
+      if (existe?.entityId) m = { ...m, pessoaId: existe.entityId };
+      else if (pessoas.length) throw new Error("Já existe nas Pessoas alguém com este email ou telefone, mas não o consegue ver. Peça acesso a essa pessoa ou mude o contacto antes de importar.");
+    }
     let id = -1;
     run(() => { id = A.importarObra(m); });
     if (id < 0) return null; // o motor já avisou porquê (o ecrã de importar diz para ver o aviso)
@@ -1163,7 +1173,10 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
       {ctx.importarObra && (
         <ImportarObra aberto={importarAberto} fechar={() => setImportarAberto(false)} org={org}
           servicos={CATALOGO_TODO.map((c) => ({ id: c.id, n: c.n, un: c.un, ...(c.sku ? { sku: c.sku } : {}) }))}
-          criar={criarObraImportada} abrirObra={(id) => run(() => { A.abrirPlano(id); })} />
+          criar={criarObraImportada} abrirObra={(id) => run(() => { A.abrirPlano(id); })}
+          leads={importarAberto ? S.deals.filter((d) => !d.perdido && !d.anulado && d.fase < 4 && !d.orc?.aceite && refs.current.get(d.id))
+            .map((d) => ({ id: d.id, nome: d.nome, tel: d.tel ?? "", email: d.f.email ?? "", morada: d.f.morada ?? "", cp: d.f.cp ?? "", localidade: d.f.localidade ?? "",
+              fase: FASES_NOMES[d.fase] ?? "", servico: d.servico })) : []} />
       )}
       {/* 4/12 (Rúben: «parece que tenho um site a abrir dentro do site»): sem barra no topo; a página começa logo pelo conteúdo. As vistas
           abrem-se pelo menu lateral. O «A ver como» e o «Simular função» (andaime de teste, 13/11) ficam atrás de um botão discreto
