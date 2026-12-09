@@ -162,3 +162,21 @@ describe("prazo previsto no orçamento", () => {
     expect(novo.prazo).toEqual({ [t0.chave]: t0.dias + 1 });
   });
 });
+
+describe("9/12: linha repartida por várias divisões (zonas do orçamento, pelas plantas)", () => {
+  it("cada divisão tem a sua tarefa, com a parte das horas e do custo", () => {
+    const { S, d } = comServicos();
+    const l = d.orc!.linhas.find((x): x is Extract<typeof x, { t: "svc" }> => x.t === "svc" && x.q > 0)!;
+    const antes = tarefasPrevistas(d, S).filter((t) => (t.svc ?? t.chave) === l.sid);
+    const q = l.q;
+    d.orc!.zonas = ["Casa de banho 1", "Casa de banho 2"];
+    l.zonas = [{ z: "Casa de banho 1", q: q / 2 }, { z: "Casa de banho 2", q: q / 2 }];
+    const T = tarefasPrevistas(d, S).filter((t) => (t.svc ?? t.chave.replace(/@\d+$/, "")) === l.sid);
+    expect(T.length).toBe(antes.length * 2);
+    expect(T.some((t) => t.nome.includes("Casa de banho 1"))).toBe(true);
+    expect(T.some((t) => t.nome.includes("Casa de banho 2"))).toBe(true);
+    const soma = (L: typeof T) => Math.round(L.reduce((a, t) => a + t.custoOrc, 0) * 100) / 100;
+    expect(Math.abs(soma(T) - soma(antes))).toBeLessThan(0.05);
+    expect(new Set(T.map((t) => t.chave)).size).toBe(T.length);
+  });
+});

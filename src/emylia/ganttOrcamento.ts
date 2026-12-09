@@ -111,29 +111,37 @@ export function tarefasPrevistas(d: Negocio, S: Estado, equipa?: number, ajustar
     const eqUn = det?.eq ?? s.eq, consUn = det?.cons ?? s.cons;
     const custoOrc = l.cu * l.q, hOrc = hUn * l.q;
     const fases = fasesDoServico(K, l.sid, s.n, s.perfil);
-    // 9/12: a linha numa só divisão (as zonas do orçamento, pelas plantas): as tarefas dizem qual
-    const zona = o.zonas?.length && l.zonas?.length === 1 ? l.zonas[0].z : null;
+    // 9/12: a linha nas divisões do orçamento (as zonas, pelas plantas): as tarefas dizem qual. Numa só divisão, as tarefas levam o nome
+    // dela; repartida por várias (a 1111: as duas casas de banho iguais numa linha com 2), cada divisão tem as suas tarefas, com a parte
+    // da quantidade dela nas horas e nos custos
+    const zs = o.zonas?.length && l.zonas?.length ? l.zonas : null;
+    const pedacos = zs && zs.length > 1 && (o.zonas?.length ?? 0) > 1
+      ? zs.map((x, zi) => ({ zona: x.z as string | null, frac: x.q / l.q, suf: `@${zi + 1}` }))
+      : [{ zona: zs?.length === 1 ? zs[0].z : null, frac: 1, suf: "" }];
     // 26/10 (caso real P-2026-0109): um «MO Modelo» junta vários ofícios; cada um é uma tarefa, na fase do seu trabalho, a correr ao
     // lado dos outros serviços dessa fase. Antes era uma tarefa só, na fase 1: a fase 1 tinha 39,5 dias e o plano da obra, que já o
     // partia, empurrava tudo para a frente (99 dias úteis). As horas e os custos repartem-se pelas horas de cada ofício.
     const partes = partesPorOficio(S, l.sid, hOrc);
-    if (partes.length > 1) {
-      const C = custosDe(S);
-      let faseAnt: FaseObra = 1;
-      partes.forEach((pt, i) => {
-        const perfil = C.perfis.find((y) => y.id === pt.perfilId)?.n ?? pt.perfilId;
-        // os passos da receita vêm por ordem: a fase nunca recua ("apoio e limpeza", no fim, fica na última)
-        const fase = Math.max(faseAnt, fasesPadrao(pt.passos, perfil)[0]) as FaseObra;
-        faseAnt = fase;
-        const k = `${l.sid}#${i + 1}`, quota = hOrc > 0 ? pt.h / hOrc : 1 / partes.length;
-        base.push({ chave: k, svc: l.sid, nome: `${zona ? nomeNaZona(s.n, zona, true) : s.n} · ${pt.passos}`, perfil, perfilId: pt.perfilId, fase, fases: [fase], hOrc: pt.h, custoHora });
-        extra[k] = { eq: eqUn * l.q * quota, cons: consUn * l.q * quota, outros: (custoOrc - hOrc * custoHora - eqUn * l.q - consUn * l.q) * quota, custoOrc: custoOrc * quota };
-      });
-      continue;
+    for (const { zona, frac, suf } of pedacos) {
+      if (partes.length > 1) {
+        const C = custosDe(S);
+        let faseAnt: FaseObra = 1;
+        partes.forEach((pt, i) => {
+          const perfil = C.perfis.find((y) => y.id === pt.perfilId)?.n ?? pt.perfilId;
+          // os passos da receita vêm por ordem: a fase nunca recua ("apoio e limpeza", no fim, fica na última)
+          const fase = Math.max(faseAnt, fasesPadrao(pt.passos, perfil)[0]) as FaseObra;
+          faseAnt = fase;
+          const k = `${l.sid}#${i + 1}${suf}`, quota = (hOrc > 0 ? pt.h / hOrc : 1 / partes.length) * frac;
+          base.push({ chave: k, svc: l.sid, nome: `${zona ? nomeNaZona(s.n, zona, true) : s.n} · ${pt.passos}`, perfil, perfilId: pt.perfilId, fase, fases: [fase], hOrc: pt.h * frac, custoHora });
+          extra[k] = { eq: eqUn * l.q * quota, cons: consUn * l.q * quota, outros: (custoOrc - hOrc * custoHora - eqUn * l.q - consUn * l.q) * quota, custoOrc: custoOrc * quota };
+        });
+        continue;
+      }
+      const k = `${l.sid}${suf}`;
+      base.push({ chave: k, ...(suf ? { svc: l.sid } : {}), nome: zona && (o.zonas?.length ?? 0) > 1 ? nomeNaZona(s.n, zona, false) : s.n, perfil: s.perfil, ...(s.perfilId ? { perfilId: s.perfilId } : {}), fase: fases[0], fases, hOrc: hOrc * frac, custoHora });
+      // o que o custo da linha tem além da mão de obra (equipamento, consumíveis; e o que o Catálogo mudou desde então)
+      extra[k] = { eq: eqUn * l.q * frac, cons: consUn * l.q * frac, outros: (custoOrc - hOrc * custoHora - eqUn * l.q - consUn * l.q) * frac, custoOrc: custoOrc * frac };
     }
-    base.push({ chave: l.sid, nome: zona && (o.zonas?.length ?? 0) > 1 ? nomeNaZona(s.n, zona, false) : s.n, perfil: s.perfil, ...(s.perfilId ? { perfilId: s.perfilId } : {}), fase: fases[0], fases, hOrc, custoHora });
-    // o que o custo da linha tem além da mão de obra (equipamento, consumíveis; e o que o Catálogo mudou desde então)
-    extra[l.sid] = { eq: eqUn * l.q, cons: consUn * l.q, outros: custoOrc - hOrc * custoHora - eqUn * l.q - consUn * l.q, custoOrc };
   }
   // 9/11 (Rúben: «falta a task da demolição na primeira fase»): o orçamento lido da base não traz a conta da demolição (só a linha do
   // preço); refaz-se numa cópia, só para as horas da tarefa (o preço e o orçamento não mudam)

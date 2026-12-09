@@ -82,6 +82,12 @@ describe("como na Schroeder (8/12)", () => {
     expect(e.areas?.map((a) => [a.nome, a.h])).toEqual([["Casa de banho comum", 9.65], ["Casa de banho comum 2", 15.65]]);
     expect(e.dur).toBe(4);
   });
+  it("dois serviços com o mesmo nome na mesma divisão (9/12, 1057) ficam na mesma divisão", () => {
+    const n = "Instalação de Revestimento m2 - Casa de banho social · Instalação de Revestimento m2";
+    const p = { estado: "aprovado", dia: 0, tasks: [dem(n, { dia: 42, h: 4 }), dem(n, { dia: 43, h: 3 })] } as unknown as Plano;
+    const e = p.tasks[juntarServicos(p, [0, 1], S, tirar)!];
+    expect(e.areas?.map((a) => [a.nome, a.h])).toEqual([["Casa de banho social", 7]]);
+  });
   it("demolições sem divisão no nome também se juntam", () => {
     const p = { estado: "aprovado", dia: 0, tasks: [dem("Demolição de parede", { dia: 0 }), dem("Demolição de pavimento", { dia: 2 })] } as unknown as Plano;
     expect(gruposParaJuntar(p)).toEqual([[0, 1]]);

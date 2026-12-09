@@ -140,7 +140,9 @@ export function juntarServicos(p: Plano, tis: readonly number[], S: Estado, tira
     if (div) {
       // 8/12 (1054: duas «Casa de Banho Comum» iguais no contrato): o mesmo serviço outra vez na mesma divisão é outra divisão
       // («Casa de Banho Comum 2»), para as microtarefas não se misturarem
-      const iguais = T.slice(0, T.indexOf(t)).filter((x) => normNome(x.nome) === normNome(t.nome)).length;
+      // 9/12 (1057, com as divisões das plantas): só o «MO Modelo» repetido é outra divisão; dois serviços com o mesmo nome na mesma
+      // divisão (o revestimento da parede e o do chão) são a mesma divisão
+      const iguais = /^(mo|m[ãa]o de obra) modelo/i.test(t.nome.trim()) ? T.slice(0, T.indexOf(t)).filter((x) => normNome(x.nome) === normNome(t.nome)).length : 0;
       const nomeDiv = iguais ? `${div} ${iguais + 1}` : div;
       let a = areas.find((x) => x.nome === nomeDiv);
       if (!a) { a = { nome: nomeDiv, k: areas.length, h: 0, de: t.dia - dia, dias: Math.max(1, t.dur) }; areas.push(a); }
