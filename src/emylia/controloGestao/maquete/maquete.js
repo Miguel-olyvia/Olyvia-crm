@@ -6131,6 +6131,24 @@ function anFalar(btn, text) {
 }
 /* 07/12 · «Conversa por voz» (ponto 6, por exemplo no carro): falas, a pergunta segue quando paras de falar, a resposta é lida
    em voz alta e volta a ouvir. Tocar outra vez, fechar o Analista ou não dizer nada param. Só com ditado E leitura no browser. */
+/* 09/12 · os erros da voz eram só lidos pelo leitor de ecrã (anLive): no ecrã o botão parecia não fazer nada. Agora aparece um aviso
+   no painel com a causa e como resolver. «unavailable» antes de arrancar continua a esconder o botão (o browser não tem voz). */
+const AN_VOZ_ERRO = {
+  not_granted: ["O microfone está bloqueado para este site.", "No cadeado à esquerda do endereço, põe Microfone em «Permitir» e recarrega a página. Se continuar, vê no Windows: Definições → Privacidade e segurança → Microfone → permitir às aplicações de ambiente de trabalho."],
+  no_mic: ["O browser não encontrou um microfone que possa usar.", "Confirma que há um microfone ligado e, no Windows, Definições → Privacidade e segurança → Microfone → permitir às aplicações de ambiente de trabalho."],
+  network: ["O serviço de voz do browser não respondeu.", "O ditado do Edge e do Chrome passa por um serviço na internet. Tenta outra vez; se falhar sempre no Edge, experimenta no Chrome."],
+  no_speech: ["Não ouvi nada.", "Carrega no microfone e fala logo a seguir, perto do microfone."],
+  unavailable: ["Este browser não tem ditado por voz.", "Usa o Chrome ou o Edge atualizados."],
+};
+function anVozAviso(code, detalhe, extra) {
+  if (AN.vozT && Date.now() - AN.vozT < 500) return; AN.vozT = Date.now(); // o mesmo fim de ditado chega por dois ouvintes: um só aviso
+  const [t, como] = AN_VOZ_ERRO[code] || ["O ditado falhou.", "Tenta outra vez."];
+  anLive(t + (extra ? " " + extra : ""));
+  const box = anChat(); box.querySelectorAll(".an-warn.an-voz").forEach(x => x.remove());
+  const w = anEl("div", "an-warn an-voz"); w.setAttribute("role", "status");
+  w.append(anIco("info"), anEl("span", null, `${t}${extra ? " " + extra : ""} ${como}${detalhe ? ` (erro do browser: ${detalhe})` : ""}`));
+  box.append(w); anRolar();
+}
 function anVcBotao() {
   const mic = $("#anMic"); if (!AN.dict || !AN.tts || !mic || $("#anVc")) return;
   const b = anEl("button", "btn"); b.type = "button"; b.id = "anVc"; b.setAttribute("aria-pressed", "false"); b.setAttribute("aria-label", "Conversa por voz");
@@ -6142,7 +6160,7 @@ function anVcIniciar() { if (!AN.dict || !AN.tts || AN.busy) return; AN.vc = tru
 function anVcParar() { if (!AN.vc) return; AN.vc = false; anVcEstado(); if (AN.dict && AN.dict.active()) AN.dict.stop().catch(() => {}); if (AN.tts && AN.tts.active()) AN.tts.stop().catch(() => {}); }
 function anVcOuvir() {
   if (!AN.vc || AN.busy || !__vivo || !AN.dict) return;
-  AN.dict.start().catch(e => { anVcParar(); anLive(e && e.code === "not_granted" ? "O microfone não foi autorizado: a conversa por voz parou." : "O ditado falhou: a conversa por voz parou."); });
+  AN.dict.start().catch(e => { anVcParar(); anVozAviso(e && e.code, e && e.detalhe, "A conversa por voz parou."); });
 }
 function anVcFalar(text) {
   if (!AN.vc || !AN.tts) return; AN.ttsEl = null;
@@ -6211,11 +6229,11 @@ function anVoz() {
   const mic = $("#anMic");
   if (AN.dict) { mic.hidden = false; mic.setAttribute("data-tip", "Ditar a pergunta. No Chrome e no Edge, o ditado passa pelo serviço de voz do browser (Google).");
     // 07/12 · conversa por voz: quando o ditado acaba, a pergunta segue sozinha; sem nada dito, a conversa por voz para
-    AN.dict.onState(e => { if (e.state !== "idle" || !AN.vc || AN.busy) return; if ($("#anQ").value.trim()) anEnviar(); else { anVcParar(); anLive("Não ouvi nada: a conversa por voz parou."); } });
+    AN.dict.onState(e => { if (e.state !== "idle" || !AN.vc || AN.busy) return; if ($("#anQ").value.trim()) anEnviar(); else { anVcParar(); anVozAviso(e.reason && e.reason !== "unavailable" ? e.reason : "no_speech", null, "A conversa por voz parou."); } });
     AN.dict.onFinal(e => { const q = $("#anQ"); q.value += q.value ? e.text : String(e.text).replace(/^\s+/, ""); anAuto(); });
     AN.dict.onPartial(e => { $("#anQ").placeholder = e.text ? e.text + "…" : AN_PH; });
-    AN.dict.onState(e => { const on = e.state !== "idle"; mic.setAttribute("aria-pressed", on); mic.setAttribute("aria-label", on ? "Parar o ditado" : "Ditar a pergunta"); if (!on) $("#anQ").placeholder = AN_PH; if (!on && e.reason === "unavailable") { mic.hidden = true; AN.dict = null; } });
-    mic.addEventListener("click", () => { const d = AN.dict; if (!d) return; if (d.active()) d.stop().catch(() => {}); else d.start().catch(e => { if (e && e.code === "unavailable") { mic.hidden = true; AN.dict = null; } else if (e && e.code !== "stopped") anLive(e.code === "not_granted" ? "O ditado não foi autorizado." : "O ditado falhou."); }); });
+    AN.dict.onState(e => { const on = e.state !== "idle"; mic.setAttribute("aria-pressed", on); mic.setAttribute("aria-label", on ? "Parar o ditado" : "Ditar a pergunta"); if (!on) $("#anQ").placeholder = AN_PH; if (!on && e.reason === "unavailable") { mic.hidden = true; AN.dict = null; } else if (!on && e.reason && !AN.vc) anVozAviso(e.reason); });
+    mic.addEventListener("click", () => { const d = AN.dict; if (!d) return; if (d.active()) d.stop().catch(() => {}); else d.start().catch(e => { if (e && e.code === "unavailable") { mic.hidden = true; AN.dict = null; } else if (e && e.code !== "stopped") anVozAviso(e.code, e.detalhe); }); });
   }
   anVcBotao();
   if (AN.tts) AN.tts.onState(e => { document.querySelectorAll(".an-mf .lk[aria-pressed]").forEach(b => { const on = e.state !== "idle" && b === AN.ttsEl; b.setAttribute("aria-pressed", on); b.lastChild.textContent = on ? "Parar a leitura" : "Ouvir"; }); });

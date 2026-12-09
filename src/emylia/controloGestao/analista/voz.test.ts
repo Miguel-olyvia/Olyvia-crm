@@ -65,3 +65,37 @@ describe("voz do Analista (browser)", () => {
     expect(cancelada).toBeGreaterThan(0);
   });
 });
+
+
+// 09/12 · mais causas, com o erro original do browser; depois de arrancar, o motivo segue no onState
+describe("voz do Analista · causas dos erros", () => {
+  class SRErro {
+    static erro = ""; static depois = false; static ultimo: SRErro | null = null;
+    lang = ""; interimResults = false; continuous = true; maxAlternatives = 0;
+    onstart: any; onresult: any; onerror: any; onend: any;
+    constructor() { SRErro.ultimo = this; }
+    start() { setTimeout(() => { if (SRErro.depois) { this.onstart(); this.onerror({ error: SRErro.erro }); this.onend(); } else { this.onerror({ error: SRErro.erro }); this.onend(); } }, 0); }
+    stop() { setTimeout(() => this.onend(), 0); }
+  }
+  it("rede antes de arrancar: code «network» com o detalhe do browser", async () => {
+    SRErro.erro = "network"; SRErro.depois = false;
+    const d = criarDitado({ SpeechRecognition: SRErro })!;
+    await expect(d.start()).rejects.toMatchObject({ code: "network", detalhe: "network" });
+  });
+  it("sem microfone depois de arrancar: o onState leva o motivo «no_mic»", async () => {
+    SRErro.erro = "audio-capture"; SRErro.depois = true;
+    const d = criarDitado({ SpeechRecognition: SRErro })!;
+    const motivos: (string | undefined)[] = [];
+    d.onState((e) => { if (e.state === "idle") motivos.push(e.reason); });
+    await d.start(); await new Promise((ok) => setTimeout(ok, 10));
+    expect(motivos).toEqual(["no_mic"]);
+  });
+  it("parado à mão (aborted): sem motivo", async () => {
+    SRErro.erro = "aborted"; SRErro.depois = true;
+    const d = criarDitado({ SpeechRecognition: SRErro })!;
+    const motivos: (string | undefined)[] = [];
+    d.onState((e) => { if (e.state === "idle") motivos.push(e.reason); });
+    await d.start(); await new Promise((ok) => setTimeout(ok, 10));
+    expect(motivos).toEqual([undefined]);
+  });
+});

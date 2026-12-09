@@ -33,15 +33,15 @@ const voz = (() => {
   const fin: ((e: { text: string }) => void)[] = [], est: ((e: { state: string }) => void)[] = [];
   let ativo = false;
   const v = {
-    arranques: 0, lidas: [] as string[],
+    arranques: 0, lidas: [] as string[], falhar: "" as string,
     dict: {
       active: () => ativo, onFinal: (cb: (e: { text: string }) => void) => fin.push(cb), onPartial: () => {}, onState: (cb: (e: { state: string }) => void) => est.push(cb),
-      start: async () => { ativo = true; v.arranques++; est.forEach((f) => f({ state: "listening" })); },
+      start: async () => { if (v.falhar) throw Object.assign(new Error(v.falhar), { code: v.falhar, detalhe: "not-allowed" }); ativo = true; v.arranques++; est.forEach((f) => f({ state: "listening" })); },
       stop: async () => { if (ativo) { ativo = false; est.forEach((f) => f({ state: "idle" })); } },
     },
     tts: { active: () => false, onState: () => {}, stop: async () => {}, speak: async (t: string) => { v.lidas.push(t); } },
     ouvir: (t: string) => { fin.forEach((f) => f({ text: t })); ativo = false; est.forEach((f) => f({ state: "idle" })); },
-    limpar: () => { fin.length = 0; est.length = 0; ativo = false; v.arranques = 0; v.lidas = []; },
+    limpar: () => { fin.length = 0; est.length = 0; ativo = false; v.arranques = 0; v.lidas = []; v.falhar = ""; },
   };
   return v;
 })();
@@ -135,5 +135,22 @@ describe("Ponto 6 · mais fácil de usar", () => {
     expect(raiz.querySelector<HTMLElement>("#an")!.hidden).toBe(false);
     expect(raiz.querySelector("#anChat")!.innerHTML).toContain('<p class="t"><b>Macro</b></p>');
     expect(entradas.length).toBe(0);
+  });
+});
+
+
+// 09/12 · os erros da voz passam a ver-se no painel (antes só o leitor de ecrã os lia)
+describe("Voz · aviso visível quando o microfone falha", () => {
+  it("microfone bloqueado: aparece no painel a causa, como resolver e o erro do browser", async () => {
+    const raiz = await montar();
+    raiz.querySelector<HTMLButtonElement>("#anBtn")!.click(); await espera(30);
+    voz.falhar = "not_granted";
+    raiz.querySelector<HTMLButtonElement>("#anMic")!.click(); await espera(30);
+    const w = raiz.querySelector<HTMLElement>("#anChat .an-warn.an-voz");
+    expect(w).not.toBeNull();
+    expect(w!.textContent).toContain("O microfone está bloqueado para este site.");
+    expect(w!.textContent).toContain("cadeado");
+    expect(w!.textContent).toContain("(erro do browser: not-allowed)");
+    expect(raiz.querySelector<HTMLButtonElement>("#anMic")!.hidden).toBe(false);
   });
 });

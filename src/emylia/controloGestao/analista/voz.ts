@@ -4,6 +4,8 @@
  *   dictation: start(), stop(), active(), onFinal(cb), onPartial(cb), onState(cb)
  *   tts:       speak(texto, { language }), stop(), active(), onState(cb)
  * Erros com `code`: "unavailable" (o browser não tem), "not_granted" (microfone recusado), "stopped" (parado a meio).
+ * 09/12: e ainda "no_mic" (sem microfone, ou o Windows não deixa o browser usá-lo), "network" (o serviço de voz do browser não
+ * respondeu) e "no_speech" (não ouviu nada); `detalhe` leva o erro original do browser. Depois de arrancar, o motivo vai no onState.
  * Sem suporte no browser (ex.: Firefox no ditado), devolvem null e a maquete esconde os botões.
  * Nota: no Chrome e no Edge o reconhecimento de voz é feito pelo serviço do browser (Google), não localmente.
  */
@@ -16,7 +18,7 @@ export type Ditado = {
 };
 export type Leitura = { speak(texto: string, o?: { language?: string }): Promise<void>; stop(): Promise<void>; active(): boolean; onState(cb: Ouvinte<EstadoVoz>): void };
 
-const erro = (code: string) => Object.assign(new Error(code), { code });
+const erro = (code: string, detalhe?: string) => Object.assign(new Error(code), { code, ...(detalhe ? { detalhe } : {}) });
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export function criarDitado(w: any = typeof window !== "undefined" ? window : undefined, lingua = "pt-PT"): Ditado | null {
@@ -44,9 +46,12 @@ export function criarDitado(w: any = typeof window !== "undefined" ? window : un
         par.forEach((f) => f({ text: parcial }));
       };
       r.onerror = (ev: any) => {
-        const c = ev?.error === "not-allowed" || ev?.error === "service-not-allowed" ? "not_granted" : ev?.error === "aborted" ? "stopped" : ev?.error === "no-speech" ? "no_speech" : "unavailable";
-        motivo = c === "unavailable" ? "unavailable" : undefined;
-        if (!arrancou) nao(erro(c));
+        const b = String(ev?.error ?? "");
+        const c = b === "not-allowed" || b === "service-not-allowed" ? "not_granted" : b === "aborted" ? "stopped" : b === "no-speech" ? "no_speech"
+          : b === "audio-capture" ? "no_mic" : b === "network" ? "network" : "unavailable";
+        // 09/12 · o motivo segue no onState (antes só «unavailable»): o painel mostra porque parou
+        motivo = c === "stopped" ? undefined : c;
+        if (!arrancou) nao(erro(c, b || undefined));
       };
       r.onend = () => { ativo = false; r = null; par.forEach((f) => f({ text: "" })); estado("idle", motivo); };
       try { r.start(); } catch { r = null; nao(erro("unavailable")); }
