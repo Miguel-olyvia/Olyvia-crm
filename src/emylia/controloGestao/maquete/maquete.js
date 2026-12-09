@@ -5574,7 +5574,7 @@ function anDia(forcar) {
   anOpen();
   if (!g) { anGravarDia({ pedido: new Date().toISOString() }); $("#anQ").value = AN_DIA_Q; anEnviar("Análise do dia (macro e micro)"); return; }
   anMsgUser("Análise do dia (macro e micro)"); const ui = anMsgAsst(); anTexto(ui, g.text);
-  AN.turns.push({ role: "user", content: AN_DIA_Q, rotulo: "Análise do dia (macro e micro)" }, { role: "assistant", content: g.text.slice(0, 4000) });
+  AN.turns.push({ role: "user", content: AN_DIA_Q, rotulo: "Análise do dia (macro e micro)" }, { role: "assistant", content: g.text.slice(0, 4000), ...(g.text.length > 4000 ? { ecra: g.text.slice(0, AN_CV_TXT) } : {}) });
   const n = anEl("div", "an-warn"); n.append(anIco("info"), anEl("span", null, `Análise de hoje feita às ${new Date(g.em).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })} com os dados de então (${g.servidor ? "no servidor" + (AN.srvHoje.email_enviado ? ", enviada por email" : "") : "guardada nesta sessão do browser"}).`));
   const b = anEl("button", "btn sm", "Gerar de novo"); b.type = "button"; b.addEventListener("click", () => anDia(true)); n.append(b); ui.cards.append(n); anRolar();
 }
@@ -5631,10 +5631,16 @@ function anVazio() {
 }
 /* conversas guardadas (07/12): cada resposta grava a conversa no servidor, privada da pessoa; «Conversas anteriores» no ecrã vazio */
 const AN_CV_MAX = 40; // pares pergunta/resposta guardados por conversa
+/* 09/12 · as respostas eram guardadas cortadas aos 4000 caracteres: a análise do dia passou disso e, ao reabrir a conversa,
+   perdia-se o fim («O que decidir hoje» e o seguimento). Guarda-se até 12 000 por mensagem e, se a conversa toda passar
+   de ~450 KB (o servidor recusa acima de 512 KB), deixam de ir as trocas mais antigas. Ao modelo continua a ir só 4000 (AN.turns). */
+const AN_CV_TXT = 12000, AN_CV_BYTES = 450000;
 const anTituloConv = () => { const u = AN.turns.find(t => t.role === "user"); return anStr(u ? (u.rotulo || u.content) : "", 80).trim() || "Conversa"; };
 function anGuardarConv() {
   const C = AN.cv; if (!C.api || !AN.turns.length) return; if (C.w) { C.mais = true; return; }
-  const conv = AN.conv, msgs = AN.turns.slice(-AN_CV_MAX * 2).map(t => ({ role: t.role, content: String(t.content).slice(0, 4000), ...(t.rotulo ? { rotulo: anStr(t.rotulo, 200) } : {}) }));
+  const conv = AN.conv;
+  let msgs = AN.turns.slice(-AN_CV_MAX * 2).map(t => ({ role: t.role, content: String(t.ecra || t.content).slice(0, AN_CV_TXT), ...(t.rotulo ? { rotulo: anStr(t.rotulo, 200) } : {}) }));
+  while (msgs.length > 2 && new Blob([JSON.stringify(msgs)]).size > AN_CV_BYTES) msgs = msgs.slice(2);
   C.w = Promise.resolve().then(() => C.api.gravar({ id: C.id, titulo: anTituloConv(), mensagens: msgs }))
     .then(id => { if (conv === AN.conv && id) C.id = id; }).catch(() => { /* sem servidor: a conversa fica só no ecrã */ })
     .finally(() => { C.w = null; if (C.mais) { C.mais = false; if (__vivo) anGuardarConv(); } });
@@ -5669,10 +5675,10 @@ async function anAbrirConv(id) {
   if (!c || !Array.isArray(c.mensagens)) { anLive("Essa conversa já não existe."); return; }
   anNova(); C.id = c.id;
   AN.turns = c.mensagens.filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
-    .map(m => ({ role: m.role, content: m.content.slice(0, 4000), ...(m.rotulo ? { rotulo: anStr(m.rotulo, 200) } : {}) }));
+    .map(m => ({ role: m.role, content: m.content.slice(0, 4000), ...(m.content.length > 4000 ? { ecra: m.content.slice(0, AN_CV_TXT) } : {}), ...(m.rotulo ? { rotulo: anStr(m.rotulo, 200) } : {}) }));
   const vz = $("#anVz"); if (vz) vz.remove();
   const n = anEl("div", "an-warn"); n.append(anIco("info"), anEl("span", null, `Conversa de ${anQuando(c.atualizado_em)}: as respostas têm os números dessa altura. Se continuares, respondo com os dados de agora.`)); anChat().append(n);
-  for (const t of AN.turns) { if (t.role === "user") anMsgUser(t.rotulo || t.content); else anTexto(anMsgAsst(), t.content); }
+  for (const t of AN.turns) { if (t.role === "user") anMsgUser(t.rotulo || t.content); else anTexto(anMsgAsst(), t.ecra || t.content); }
   anRolar(true); anLive("Conversa reaberta."); $("#anQ").focus();
 }
 function anNova() {
@@ -5739,13 +5745,13 @@ async function anEnviar(diaria) {
   AN.busy = true; AN.ctl = ctl; anBusy(true);
   const tier = /^(abre|abrir|vai para|leva-me|mostra(-me)? o separador|onde (vejo|est[aá]))/i.test(q) ? "quick" : AN_ANALISE.test(q) ? "analise" : "default";
   // 07/12 · com «Ocultar nomes», o histórico e a própria pergunta também vão sem nomes (antes só os resultados das ferramentas)
-  const semN = t => PRIV ? { ...t, content: anSemNomes(t.content) } : t;
+  const semN = t => { const { ecra, ...m } = t; return PRIV ? { ...m, content: anSemNomes(m.content) } : m; }; // «ecra» (texto inteiro para o ecrã) não vai ao modelo
   const input = [{ role: "user", content: anRegras(tier) }, ...AN.turns.slice(-10).map(semN), semN({ role: "user", content: q })];
   try {
     const r = await AN.sample(input, { tools: anTools(ctx), signal: ctl.signal, modelTier: tier, voltas: tier === "analise" ? 16 : 8, onText: ({ text }) => { if (ctx.conv === AN.conv) anTexto(ui, text); } });
     if (ctx.conv !== AN.conv) return;
     anTexto(ui, r.text); if (typeof diaria === "string" && r.text) anGravarDia({ em: new Date().toISOString(), text: String(r.text).slice(0, 20000) });
-    AN.turns.push({ role: "user", content: q, ...(typeof diaria === "string" ? { rotulo: diaria } : {}) }, { role: "assistant", content: String(r.text).slice(0, 4000) }); anGuardarConv();
+    AN.turns.push({ role: "user", content: q, ...(typeof diaria === "string" ? { rotulo: diaria } : {}) }, { role: "assistant", content: String(r.text).slice(0, 4000), ...(String(r.text).length > 4000 ? { ecra: String(r.text).slice(0, AN_CV_TXT) } : {}) }); anGuardarConv();
     anFim(ui, ctx, r.text, r.truncated ? "Resposta cortada pelo limite de tamanho: pede menos de cada vez." : null);
     anLive("Resposta pronta.");
     if (AN.vc && r.text) anVcFalar(r.text);
