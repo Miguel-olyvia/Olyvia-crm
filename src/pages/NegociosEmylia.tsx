@@ -1139,6 +1139,13 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
   // 9/12: cria a obra importada pela ação do motor (como um clique), espera que fique gravada na base e anexa-lhe os ficheiros
   const criarObraImportada = async (m: ObraImportada, fs: FicheiroObra[], aoPasso: (t: string) => void): Promise<{ id: number; falhas: string[]; avisos: string[] } | null> => {
     if (!org) return null;
+    // 9/12 (MD1487 na lead 1076): sem o Catálogo, ou com o negócio só para consulta, a gravação não escreve nada e a obra ficava só no ecrã
+    // (e na vista do cliente): pára-se antes de mexer no negócio
+    if (catalogoFalhou.current) throw new Error("O Catálogo não carregou, por isso nada se grava nesta página. Volte a abrir a página e importe outra vez. Não foi criado nada.");
+    if (m.negocioId != null && soLeitura.current.has(m.negocioId))
+      throw new Error(`O negócio ${m.negocioId} abre só para consulta (tem documentos do CRM). Escolha outra lead ou importe como cliente novo. Não foi criado nada.`);
+    const falta = m.negocioId != null ? faltaDoNegocio(m.negocioId) : null;
+    if (falta) throw new Error(`${avisoDaFase(falta)} Não foi criado nada.`);
     // 9/12 (teste do MD 1586): o cliente pode já existir na organização (outro negócio dele); o negócio importado fica dessa pessoa.
     // Sem esta procura, a base recusava criar outra pessoa com o mesmo email ou telefone e o negócio não gravava.
     if (m.negocioId == null && !m.pessoaId && (m.email || m.tel)) {

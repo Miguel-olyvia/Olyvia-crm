@@ -2914,6 +2914,8 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
         hist: [{ t: `Obra importada ${m.semContrato ? "sem contrato" : "do contrato"}${m.refs.length ? " (" + m.refs.join(", ") + ")" : ""} · ${estimar ? "orçamento estimado pelas divisões" : `${m.linhas.length} linhas`} · ${zonas.length || 1} ${(zonas.length || 1) === 1 ? "divisão" : "divisões"}`, q: hoje, k: "a" }] });
       // a lead que já existe guarda o que tem (pessoa, comercial, origem, histórico, respostas); a obra traz a linha, a visita e o orçamento
       const d = ant ?? novo;
+      // 9/12 (MD1487 na lead 1076: o Catálogo não carregou e a estimativa saiu a 0 €): a lead só muda se a importação chegar ao fim
+      const antesDaLead = ant ? structuredClone(ant) : null;
       if (ant) {
         ant.linha = novo.linha; delete ant.linhaPorDefinir; ant.servico = novo.servico;
         if (novo.local) ant.local = novo.local;
@@ -2997,6 +2999,12 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
             }
           }
         }
+      }
+      // 9/12: sem uma única linha (o Catálogo não carregou ou não tem os serviços) não se importa: a obra saía com 0 € e sem plano
+      if (!linhas.length) {
+        if (ant && antesDaLead) { for (const k of Object.keys(ant)) delete (ant as unknown as Record<string, unknown>)[k]; Object.assign(ant, antesDaLead); }
+        avisar({ msg: "A obra não foi importada", sub: "O orçamento ficou sem linhas: o Catálogo não tem (ou não carregou) os serviços destas divisões. Volte a abrir a página e importe outra vez.", kind: "bad" });
+        return -1;
       }
       d.visita.prod = prod;
       d.visita.fechada = true;

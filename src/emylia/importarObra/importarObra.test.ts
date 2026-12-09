@@ -190,6 +190,16 @@ describe("a ação do motor: importarObra", () => {
     const m = { ...obraParaMotor(lida(), []), nome: "" };
     expect(A.importarObra(m)).toBe(-1);
   });
+  it("sem o Catálogo (9/12, MD1487 na lead 1076): o orçamento sem linhas não importa e a lead fica como estava", () => {
+    const S = seed(); S.role = "direcao"; S.svc = {} as typeof S.svc;
+    const A = acoes(S, () => {}, (fn) => fn());
+    const lead = S.deals.find((d) => !d.perdido && !d.anulado && d.fase < 2 && !d.orc)!;
+    const antes = structuredClone(lead);
+    const o = lida(); o.linhas = []; o.totais = {}; o.pagamento = [];
+    o.divisoes = [{ ...o.divisoes[0], nome: "Quarto", tipo: "pavimento", area_m2: null, pavimento_m2: 13, revestimento_m2: null }];
+    expect(A.importarObra({ ...obraParaMotor(o, [], { inicio: "2026-12-14", semContrato: true }), negocioId: lead.id })).toBe(-1);
+    expect(S.deals.find((d) => d.id === lead.id)).toEqual(antes);
+  });
   it("numa lead que já existe: o mesmo negócio (número, pessoa, comercial, histórico) fica aceite com a obra; não se cria outro", () => {
     const S = seed(); S.role = "direcao";
     const A = acoes(S, () => {}, (fn) => fn());
