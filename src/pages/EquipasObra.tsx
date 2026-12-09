@@ -87,7 +87,7 @@ export default function EquipasObra() {
                   <li key={m} className="inline-flex min-h-9 items-center gap-1 rounded-full bg-muted text-sm">
                     {t ? <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-full pl-3 pr-1 text-left hover:underline" aria-label={`Editar ${t.n}`} onClick={() => setEditar(m)}>{t.n} <span className="text-muted-foreground">· {t.sk}</span><Pencil className="h-3 w-3 text-muted-foreground" aria-hidden="true" /></button>
                       : <span className="pl-3">Pessoa que já não está no RH</span>}
-                    <button type="button" className="grid h-9 w-9 place-items-center rounded-full hover:bg-background" aria-label={`Tirar ${t?.n ?? "a pessoa"} da equipa`} onClick={() => mudar(e.id, (x) => ({ ...x, membros: x.membros.filter((y) => y !== m) }))}><X className="h-3.5 w-3.5" /></button>
+                    <button type="button" className="grid h-11 w-11 place-items-center rounded-full hover:bg-background" aria-label={`Tirar ${t?.n ?? "a pessoa"} da equipa`} onClick={() => mudar(e.id, (x) => ({ ...x, membros: x.membros.filter((y) => y !== m) }))}><X className="h-3.5 w-3.5" /></button>
                   </li>); })}
               </ul>
               {livres.length > 0 && (
