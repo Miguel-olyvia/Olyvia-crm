@@ -10,7 +10,7 @@
 --      medidas, e as leituras (neg_ler_negocios) dão a fase Obra.
 --   3. fn_neg_falta_para_arrancar: com ops_independente, só o plano aprovado e gravado segura o arranque.
 --   4. neg_ler_negocios devolve ops_independente no negócio (o ecrã: Negocio.opsIndependente, faltaParaArrancar, parcelas).
---   5. As obras já importadas (orçamento aceite com a fonte «importacao» no registo, ou contrato «IMPORTADO ·») ficam marcadas.
+--   5. As obras já importadas (orçamento aceite e a linha da importação no histórico, ou contrato «IMPORTADO ·») ficam marcadas.
 -- neg_importar_venda_fechada (20270136700000) marca as novas.
 
 -- 1. a coluna e quem a pode mudar
@@ -138,8 +138,11 @@ $do$;
 -- 5. as obras já importadas
 UPDATE public.negocios n SET ops_independente = true, updated_at = now()
  WHERE NOT n.ops_independente AND n.deleted_at IS NULL AND coalesce(n.fluxo_emylia, false)
-   AND (EXISTS (SELECT 1 FROM quotes q JOIN entity_audit_log a ON a.table_name = 'quotes' AND a.source = 'importacao'
-                                                              AND a.full_record->>'id' = q.id::text
+   AND EXISTS (SELECT 1 FROM quotes q
                 WHERE q.negocio_id = n.id AND q.adenda_id IS NULL AND q.deleted_at IS NULL AND q.estado = 'aceite')
+   -- o registo (entity_audit_log) só guarda a criação do orçamento: a marca da importação é a linha que o motor escreve no histórico
+   -- (importarObra em src/emylia/motor.ts) ou a referência do contrato importado
+   AND (EXISTS (SELECT 1 FROM negocio_historico h WHERE h.negocio_id = n.id
+                  AND (h.texto LIKE 'Venda aceite fora da Olyvia%' OR h.texto LIKE 'Proposta aceite e contrato assinado fora da Olyvia%'))
         OR EXISTS (SELECT 1 FROM client_contracts c WHERE c.negocio_id = n.id AND c.deleted_at IS NULL
                      AND c.signature_reference LIKE 'IMPORTADO ·%'));
