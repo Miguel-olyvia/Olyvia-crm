@@ -104,11 +104,13 @@ export async function levarAoArranque(dep: DependenciasArranque, id: number, aoP
         await dep.assinarContrato(deal()!);
         await dep.reler();
         passo("contrato assinado (teste)");
-      } else if (!d.fin.fatura) {
-        // 2. a fatura do ERP, sem confirmar (o ERP é só de leitura)
+      } else if (!d.opsIndependente && !d.fin.fatura) {
+        // 2. a fatura do ERP, sem confirmar (o ERP é só de leitura). 9/12: a obra importada (Operações à parte) não espera pelo
+        // Financeiro: nem fatura nem pagamento de teste; segue para o plano e o arranque
+        
         await fazer("financeiro", () => { A.registarFaturaErp(id, `FT 2026/TESTE-${id}`, null, true); });
         passo("fatura registada");
-      } else if (!d.fin.pago) {
+      } else if (!d.opsIndependente && !d.fin.pago) {
         await fazer("financeiro", () => { A.validar(id); });
         await dep.reler();
         passo("1.º pagamento validado");

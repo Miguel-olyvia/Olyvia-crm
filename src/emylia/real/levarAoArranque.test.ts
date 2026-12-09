@@ -3,6 +3,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { acoes, seed } from "../motor";
 import { levarAoArranque, lerNumeros, valorDeTeste, type DependenciasArranque } from "./levarAoArranque";
+import { obraParaMotor } from "../importarObra/ligar";
+import type { ObraLida } from "../importarObra/tipos";
+
+const lida = (): ObraLida => ({
+  cliente: { nome: "Cliente Importado", telefone: "910 000 000", email: "importado@exemplo.pt", rua: "Rua do Teste 1", codigo_postal: "4000 001", localidade: "Porto" },
+  referencias: { proposta: null, contrato: null, processo: "MD 9999" },
+  divisoes: [{ nome: "Casa de banho", tipo: "casa de banho", area_m2: 4, pe_direito_m: 2.4, pavimento_m2: 5, revestimento_m2: 20, escolhas: null, notas: null }],
+  linhas: [], totais: {}, pagamento: [], prazo_dias_uteis: null, resumo: null, avisos: [],
+} as unknown as ObraLida);
 
 function montar() {
   const S = seed();
@@ -60,6 +69,28 @@ describe("levar até ao arranque (teste)", () => {
     expect(dd.obra.plano!.tasks.some((t) => t.nomeObra === "MUDADA À MÃO")).toBe(false);
     expect(dd.obra.plano!.tasks.every((t) => !t.tec)).toBe(true);
     if (!r.ok) expect(r.ficou).toBeTruthy();
+  });
+  it("obra importada (Operações à parte, 9/12): plano refeito sem técnicos e arrancada sem fatura nem pagamento de teste", async () => {
+    const S = seed(); S.role = "direcao";
+    const A = acoes(S, () => {}, (fn) => fn());
+    const o = lida();
+    const id = A.importarObra(obraParaMotor(o, [], { inicio: "2026-12-14", semContrato: true }));
+    expect(id).toBeGreaterThan(0);
+    const dep: DependenciasArranque = {
+      S, A, run: (fn) => fn(), esperarGravacao: async () => {}, reler: async () => {}, hoje: () => "2026-12-09",
+      prepararMinuta: vi.fn(async () => {}), assinarContrato: vi.fn(async () => {}), garantirMateriais: vi.fn(async () => {}),
+    };
+    const passos: string[] = [];
+    const r = await levarAoArranque(dep, id, (t) => passos.push(t), { refazerPlano: true });
+    const d = S.deals.find((x) => x.id === id)!;
+    expect(passos[0]).toMatch(/^plano refeito do orçamento/);
+    expect(passos).not.toContain("fatura registada");
+    expect(passos).not.toContain("1.º pagamento validado");
+    expect(d.fin.fatura).toBeNull();
+    expect(d.f.tecnicos_depois).toBe("Sim");
+    expect(r).toMatchObject({ ok: true, ficou: "obra em curso" });
+    expect(d.obra.plano!.estado).toBe("em curso");
+    expect(dep.prepararMinuta).not.toHaveBeenCalled();
   });
   it("não refaz um plano com tarefas começadas", async () => {
     const { S, d, dep } = montar();
