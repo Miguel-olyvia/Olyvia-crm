@@ -1428,7 +1428,7 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
                 const of = oficioDaTarefa(t), igual = (j: number) => j >= 0 && j < f.tis.length && !!of && oficioDaTarefa(p.tasks[f.tis[j]]) === of;
                 const noGrupo = igual(k - 1) || igual(k + 1);
                 const ordenaAqui = podeOrdenar;
-                // 2/12 (Rúben: «uma tag à frente do nome a dizer as áreas de intervenção»): as divisões da tarefa, ou a do nome do serviço
+                // 2/12 (Rúben: «uma tag à frente do nome a dizer as áreas de intervenção»): as divisões da tarefa, ou a do nome do serviço (9/12: no telemóvel o nome tem a prioridade; as tags cortam-se primeiro)
                 const divNome = t.areas?.length ? null : divisaoDoServico(t), tags = t.areas?.length ? t.areas.map((a) => a.nome) : divNome ? [divNome] : [];
                 const nomeV = t.nomeObra ? t.nomeObra : divNome ? nomeCurtoTarefa(t.nome) : nomeNoPlano(p, t);
                 return (
@@ -1458,7 +1458,7 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
                             </span>
                           );
                         })()}
-                        <span className="min-w-0" title={[t.nome, ...(t.juntadas ?? [])].join("\n")}><span className="flex min-w-0 items-center gap-1.5"><span className="truncate text-sm font-medium">{nomeV}</span>
+                        <span className="min-w-0" title={[t.nome, ...(t.juntadas ?? [])].join("\n")}><span className="flex min-w-0 items-center gap-1.5"><span className="max-w-full shrink-0 truncate text-sm font-medium">{nomeV}</span>
                           {tags.length > 0 && <span className="flex min-w-0 shrink items-center gap-1 overflow-hidden" aria-label={divNome ? `Área pelo serviço do contrato: ${divNome} (não escolhida à mão)` : `Áreas de intervenção: ${tags.join(", ")}`}>{tags.slice(0, 3).map((a) => divNome
                             // 3/12 (Rúben: «não escolhi divisão nenhuma mas aparece casa de banho comum»): a do nome do serviço do contrato vê-se
                             // diferente da escolhida à mão (só o contorno) e diz de onde vem
