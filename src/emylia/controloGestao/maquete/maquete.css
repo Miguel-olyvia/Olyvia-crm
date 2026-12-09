@@ -200,7 +200,7 @@
 .cg-root .mg{font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cg-root .mg.ok{color:hsl(var(--success-text))}
 .cg-root .mg.warn{color:hsl(var(--warning-text))}
-.cg-root .mg.bad{color:hsl(var(--destructive))}
+.cg-root .mg.bad{color:color-mix(in srgb,hsl(var(--destructive)) 80%,hsl(var(--foreground)))} /* 09/12 · vermelho escurecido para contraste AA */
 
 /* alertas */
 .cg-root .al{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;width:100%;text-align:left;border:1px solid transparent}
@@ -231,6 +231,10 @@
 .cg-root .flow .nd:focus-visible rect{stroke:hsl(var(--primary));stroke-width:2}
 .cg-root .dbl g.row{cursor:pointer}
 .cg-root .dbl g.row:hover rect.bg{fill:hsl(var(--muted))}
+/* 09/12 · foco visível: linhas do gráfico de margens, nós do «Para onde vai cada euro», tabelas e separadores */
+.cg-root .dbl g.row:focus-visible rect.bg{fill:hsl(var(--muted));stroke:hsl(var(--primary));stroke-width:2}
+.cg-root .flow g[data-go]:focus-visible rect{stroke:hsl(var(--primary));stroke-width:2}
+.cg-root .tw :focus-visible,.cg-root .tab:focus-visible{outline-offset:-2px}
 
 /* fórmula */
 .cg-root .fx{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:12px;border-radius:10px;background:hsl(var(--muted));font-variant-numeric:tabular-nums}
@@ -252,7 +256,7 @@
 .cg-root .hm{display:grid;gap:3px;font-size:12px;min-width:640px}
 .cg-root .hm .c{height:30px;border-radius:6px;display:grid;place-items:center;font-variant-numeric:tabular-nums;font-weight:600}
 .cg-root .hm .hd{font-size:11.5px;color:hsl(var(--muted-foreground));text-align:center;font-weight:600}
-.cg-root .hm .nm{display:flex;align-items:center;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:6px}
+.cg-root .hm .nm{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:6px} /* 09/12 · em bloco para as reticências funcionarem (era flex) */
 
 /* gantt */
 .cg-root .gt{position:relative;min-width:560px}
@@ -268,10 +272,12 @@
 .cg-root .sgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(260px,1.3fr);gap:18px;align-items:start}
 @media (max-width:1180px){.cg-root .sgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.cg-root .sgrid .out{grid-column:1/-1}}
 @media (max-width:520px){.cg-root .sgrid{grid-template-columns:minmax(0,1fr)}}
-.cg-root .sl label{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:550;color:hsl(var(--muted-foreground))}
-.cg-root .sl label b{color:hsl(var(--foreground));font-variant-numeric:tabular-nums}
-.cg-root .sl input{width:100%;margin:10px 0 2px;accent-color:hsl(var(--primary));height:24px}
-.cg-root .sl small{display:block;font-size:11.5px;color:hsl(var(--muted-foreground))}
+/* 09/12 · simulador: as regras do .sl ficam só dentro da .sgrid (não passam para os diapositivos da reunião) e anulam as do diapositivo (.sl absoluto e escondido) */
+.cg-root .sgrid .sl{position:static;inset:auto;opacity:1;visibility:visible;transform:none;padding:0;font-size:inherit;background:none;box-shadow:none;border-radius:0;overflow:visible;display:block;color:inherit;line-height:inherit;transition:none}
+.cg-root .sgrid .sl label{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:550;color:hsl(var(--muted-foreground))}
+.cg-root .sgrid .sl label b{color:hsl(var(--foreground));font-variant-numeric:tabular-nums}
+.cg-root .sgrid .sl input{width:100%;margin:10px 0 2px;accent-color:hsl(var(--primary));height:24px}
+.cg-root .sgrid .sl small{display:block;font-size:11.5px;color:hsl(var(--muted-foreground))}
 .cg-root .sgrid .out{background:hsl(var(--muted));border-radius:10px;padding:12px 14px}
 .cg-root .sgrid .out .big{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
 .cg-root .sgrid .out .row b{white-space:nowrap}
@@ -323,6 +329,8 @@
 .cg-root .gxc{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
 .cg-root .gx{--lbl:300px;position:relative;overflow-x:auto;overflow-y:hidden;border:1px solid hsl(var(--border));border-radius:12px;background:hsl(var(--card));-webkit-overflow-scrolling:touch;max-width:100%;scrollbar-width:thin}
 .cg-root .gx.mini{--lbl:200px}
+/* 09/12 · o Gantt da gaveta (.gx.mini) não herda a grelha nem a moldura do .mini */
+.cg-root .gx.mini{display:block}.cg-root .gx.mini>.gxi{border:0;border-radius:0;padding:0;background:none}
 @media (max-width:760px){.cg-root .gx{--lbl:156px}.cg-root .gx.mini{--lbl:150px}}
 .cg-root .gxi{position:relative}
 .cg-root .gxh{display:flex;height:46px;border-bottom:1px solid hsl(var(--border))}
@@ -374,7 +382,8 @@
 .cg-root .gbar>span{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 1px rgb(0 0 0/.25)}
 .cg-root .gbar.atr{box-shadow:0 0 0 2px hsl(var(--destructive)),0 0 0 3px hsl(var(--card))}
 .cg-root .gbar:hover,.cg-root .gfase:hover,.cg-root .gsum:hover{filter:brightness(1.08)}
-.cg-root .gext{position:absolute;display:flex;align-items:center;justify-content:flex-end;padding-right:3px;border-radius:0 8px 8px 0;font-size:11px;font-weight:700;color:hsl(var(--destructive));background:repeating-linear-gradient(135deg,hsl(var(--destructive)/.35) 0 5px,hsl(var(--destructive)/.15) 5px 10px)}
+/* 09/12 · .gext: texto vermelho escurecido para contraste AA */
+.cg-root .gext{position:absolute;display:flex;align-items:center;justify-content:flex-end;padding-right:3px;border-radius:0 8px 8px 0;font-size:11px;font-weight:700;color:color-mix(in srgb,hsl(var(--destructive)) 80%,hsl(var(--foreground)));background:repeating-linear-gradient(135deg,hsl(var(--destructive)/.35) 0 5px,hsl(var(--destructive)/.15) 5px 10px)}
 .cg-root .gnm{position:absolute;white-space:nowrap;font-size:12px;font-weight:500;color:hsl(var(--foreground)/.8);pointer-events:none}
 .cg-root .gfase{position:absolute;height:12px;border-radius:99px;opacity:.9}
 .cg-root .gsum{position:absolute;height:12px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,var(--c) 30%,transparent);box-shadow:inset 0 0 0 1.5px var(--c)}
@@ -938,7 +947,9 @@
 .cg-root .pfoot b{color:hsl(var(--foreground));font-weight:650}
 .cg-root .hl .hl-f{margin-top:auto;padding-top:8px;display:flex;flex-wrap:wrap;gap:4px 12px}
 .cg-root .hl .hl-f .rl{margin-top:0;padding-top:0}
-.cg-root .hl .v{display:flex;align-items:baseline;gap:2px}
+.cg-root .hl .v{display:flex;align-items:baseline;gap:2px;flex-wrap:wrap}
+/* 09/12 · valores com chip de IVA ou delta passam para a linha de baixo em vez de serem cortados sem reticências */
+.cg-root .kpi .v:has(.iva),.cg-root .kpi .v:has(.delta){white-space:normal}
 
 /* Pulso · herói em duas colunas + faixa dos 5 números */
 .cg-root .pz-hero{grid-template-columns:minmax(0,224px) minmax(0,1fr);gap:4px 30px;align-items:center;padding:20px 26px 22px}
@@ -977,6 +988,8 @@
 .cg-root .pz-k .s i{width:7px;height:7px;border-radius:99px;background:hsl(var(--sc));box-shadow:0 0 8px hsl(var(--sc))}
 .cg-root .pz-k .w{font-size:12px;line-height:1.38;opacity:.86}
 .cg-root .pz-k .w b{font-weight:700;font-variant-numeric:tabular-nums}
+/* 09/12 · entre 1180 e 1440 px os cinco números não cabiam a 23px e eram cortados */
+@media (max-width:1440px){.cg-root .pz-k .v{font-size:20px}}
 .cg-root .pz-hero .iva{color:hsl(var(--sidebar-foreground)/.9);border-color:hsl(var(--sidebar-foreground)/.3);background:hsl(var(--sidebar-foreground)/.06);font-size:10px;letter-spacing:0}
 .cg-root .ent .pz-k{animation:cardIn .6s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i) * 90ms + .45s)}
 .cg-root .pz-arc,.cg-root .pz-an{transition:opacity .2s}
@@ -1069,12 +1082,13 @@
 .cg-root .pz-sc:hover{transform:translateY(-2px)}
 @media (max-width:620px){.cg-root .pz-go{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.cg-root .pz-sc{min-height:56px}}
 
+/* 09/12 · o esbatido «há mais à direita» dos separadores vale em todas as larguras (o JS põe .end quando já não há mais) */
+.cg-root .tabs{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent)}
+.cg-root .tabs.end{-webkit-mask-image:none;mask-image:none}
 /* cabeçalho e separadores no telemóvel */
 @media (max-width:620px){
   .cg-root .ph .acts .btn.pri.ic{flex:none;width:40px;padding:0}
   .cg-root .ph .acts .btn.pri.ic .bl{display:none}
-  .cg-root .tabs{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 48px),transparent)}
-  .cg-root .tabs.end{-webkit-mask-image:none;mask-image:none}
 }
 
 /* reunião: faixa dos 5 números na capa */

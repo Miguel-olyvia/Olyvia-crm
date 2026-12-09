@@ -104,7 +104,7 @@ describe("Pessoas · ocupação: carregar numa célula mostra as obras e tarefas
     await new Promise((ok) => setTimeout(ok, 50));
     window.dispatchEvent(new HashChangeEvent("hashchange"));
     await new Promise((ok) => setTimeout(ok, 100));
-    expect(raiz.textContent).toContain("OB-0001: 2 tarefa(s) atrasada(s) no plano");
+    expect(raiz.textContent).toContain("OB-0001: 2 tarefas atrasadas no plano");
   });
 
   it("Obras: as tarefas da obra vêm do plano do Estúdio, mesmo sem par na projeção para o RH", async () => {
