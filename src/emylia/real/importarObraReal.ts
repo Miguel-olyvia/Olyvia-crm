@@ -31,7 +31,7 @@ async function chamar(corpo: unknown): Promise<Record<string, unknown>> {
 }
 
 /** Os contratos, propostas e plantas lidos de uma vez (o Gemini cruza a proposta com as plantas para nomear as divisões). */
-export async function lerDocumentosDaObra(fs: readonly FicheiroObra[], aoPasso?: (t: string) => void): Promise<{ obra: ObraLida; motor: string }> {
+export async function lerDocumentosDaObra(org: string, fs: readonly FicheiroObra[], aoPasso?: (t: string) => void): Promise<{ obra: ObraLida; motor: string }> {
   const partes: ParteEnvio[] = [];
   for (const x of fs.filter((y) => y.papel !== "foto")) {
     aoPasso?.(`A preparar ${x.f.name}…`);
@@ -39,41 +39,54 @@ export async function lerDocumentosDaObra(fs: readonly FicheiroObra[], aoPasso?:
   }
   if (!partes.length) throw new Error("Junte pelo menos a proposta ou o contrato.");
   aoPasso?.("A Olyvia está a ler os documentos (pode demorar um minuto)…");
-  const d = await chamar({ tarefa: "documentos", partes });
+  const d = await chamar({ tarefa: "documentos", organization_id: org, partes });
   const obra = d.obra as ObraLida | undefined;
   if (!obra || !Array.isArray(obra.linhas)) throw new Error("A leitura não trouxe as linhas da proposta.");
   return { obra: { ...obra, divisoes: obra.divisoes ?? [], avisos: obra.avisos ?? [], pagamento: obra.pagamento ?? [], totais: obra.totais ?? {} }, motor: String(d.motor ?? "") };
 }
 
-/** De que divisão é cada fotografia (em grupos de 12). Uma falha num grupo não pára os outros: essas ficam sem divisão. */
-export async function lerFotosDaObra(fotos: readonly File[], divisoes: readonly string[], aoPasso?: (t: string) => void): Promise<FotoLida[]> {
-  const out: FotoLida[] = [];
+/** De que divisão é cada fotografia (em grupos de 12). Uma falha num grupo não pára os outros: essas ficam sem divisão, e `erros` diz porquê. */
+export async function lerFotosDaObra(org: string, fotos: readonly File[], divisoes: readonly string[], aoPasso?: (t: string) => void): Promise<{ fotos: FotoLida[]; erros: string[] }> {
+  const out: FotoLida[] = [], erros: string[] = [];
   for (let i = 0; i < fotos.length; i += 12) {
     const grupo = fotos.slice(i, i + 12);
     aoPasso?.(`A ver as fotografias ${i + 1} a ${i + grupo.length} de ${fotos.length}…`);
     try {
-      const d = await chamar({ tarefa: "fotos", fotos: await Promise.all(grupo.map(fotoPequena)), divisoes });
+      const d = await chamar({ tarefa: "fotos", organization_id: org, fotos: await Promise.all(grupo.map(fotoPequena)), divisoes });
       for (const x of (d.fotos as FotoLida[] | undefined) ?? []) if (x.i >= 0 && x.i < grupo.length) out.push({ ...x, i: x.i + i });
-    } catch { /* ficam sem divisão; o ecrã diz */ }
+    } catch (e) { erros.push(`fotografias ${i + 1} a ${i + grupo.length}: ${(e as Error).message}`); }
   }
-  return out;
+  return { fotos: out, erros };
 }
 
 /** Os produtos do Catálogo pelo SKU (a pesquisa do servidor por texto; só conta o SKU igual), lidos inteiros. */
-export async function produtosPorSku(org: string, skus: readonly string[], aoPasso?: (t: string) => void): Promise<Map<string, Produto>> {
-  const out = new Map<string, Produto>();
+/** `semConsulta`: os SKUs que não se conseguiram procurar (rede, base): não se diz que o Catálogo não os tem. */
+export async function produtosPorSku(org: string, skus: readonly string[], aoPasso?: (t: string) => void): Promise<{ produtos: Map<string, Produto>; semConsulta: Set<string> }> {
+  const out = new Map<string, Produto>(), semConsulta = new Set<string>();
   const fila = [...skus];
   let feitos = 0;
   const um = async () => {
     for (let sku = fila.shift(); sku; sku = fila.shift()) {
-      const r = await lerProdutosPagina(org, { ...SEM_FILTRO_SERVIDOR, q: sku }, 1);
-      const p = r.ok ? r.v.produtos.find((x) => (x.sku ?? "").replace(/\s+/g, "").toUpperCase() === sku) : undefined;
-      if (p) { const f = await escolherProdutoDoServidor(org, p.id); if (f.ok) out.set(sku, f.v); }
-      aoPasso?.(`A procurar os produtos no Catálogo (${++feitos} de ${skus.length})…`);
+      try {
+        const r = await lerProdutosPagina(org, { ...SEM_FILTRO_SERVIDOR, q: sku }, 1);
+        if (!r.ok) { semConsulta.add(sku); continue; }
+        const p = r.v.produtos.find((x) => (x.sku ?? "").replace(/\s+/g, "").toUpperCase() === sku);
+        if (p) { const f = await escolherProdutoDoServidor(org, p.id); if (f.ok) out.set(sku, f.v); else semConsulta.add(sku); }
+      } catch { semConsulta.add(sku); } finally { aoPasso?.(`A procurar os produtos no Catálogo (${++feitos} de ${skus.length})…`); }
     }
   };
   await Promise.all([um(), um(), um(), um()]);
-  return out;
+  return { produtos: out, semConsulta };
+}
+
+/** O negócio acabado de gravar pode ainda não ter a proposta ou o contrato ligados quando se lê: tenta-se de novo umas vezes. */
+async function comEspera<T>(fn: () => Promise<T>): Promise<T> {
+  for (let k = 0; ; k++) {
+    try { return await fn(); } catch (e) {
+      if (k >= 4 || !/ainda não (tem|está)/.test((e as Error).message)) throw e;
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+  }
 }
 
 /** Com o negócio criado e gravado: os ficheiros no negócio. Devolve o que não ficou (o resto ficou). */
@@ -86,13 +99,15 @@ export async function anexarFicheirosDaObra(org: string, numero: number, fs: rea
     // o contrato assinado é o PDF digitalizado (o primeiro PDF de contrato sem «proposta» no nome); a proposta original fica como documento à parte
     const ehContrato = x.papel === "contrato" && /\.pdf$/i.test(x.f.name) && !/propost/i.test(x.f.name) && !contratoFeito;
     try {
-      await anexarAoNegocio(org, numero, x.f, ehContrato
+      await comEspera(() => anexarAoNegocio(org, numero, x.f, ehContrato
         ? { tipo: DOC_CONTRATO_ASSINADO, notas: `Contrato assinado (PDF) do negócio ${numero}, importado com a obra` }
         : x.papel === "planta" ? { tipo: "planta", notas: `Planta do negócio ${numero}, importada com a obra` }
-        : { tipo: "proposta_original", notas: `Proposta original do negócio ${numero}, importada com a obra` });
+        : { tipo: "proposta_original", notas: `Proposta original do negócio ${numero}, importada com a obra` }));
       if (ehContrato) contratoFeito = true;
     } catch (e) { falhas.push(`${x.f.name}: ${(e as Error).message}`); }
   }
+  if (docs.some((x) => x.papel === "contrato") && !contratoFeito)
+    falhas.push("Nenhum ficheiro ficou como contrato assinado (só um PDF sem «proposta» no nome conta como contrato); os outros ficaram como proposta original");
   for (const [k, x] of fotos.entries()) {
     aoPasso?.(`A guardar as fotografias (${k + 1} de ${fotos.length})…`);
     try {

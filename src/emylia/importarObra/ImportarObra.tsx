@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { eur, nfmt } from "../motor";
 import { lerDocumentosDaObra, lerFotosDaObra, produtosPorSku, type FicheiroObra } from "../real/importarObraReal";
 import { ehImagem, ehPdf, ehPptx, type Papel } from "./ficheiros";
-import { divisaoDaLinha, ligarLinhas, nomesDivisoes, obraParaMotor, skusDeProdutos, textoPagamento, totaisDasLinhas, type ServicoCat } from "./ligar";
+import { divisaoDaLinha, ligarLinhas, linhasIgnoradas, nomesDivisoes, obraParaMotor, skusDeProdutos, textoPagamento, totaisDasLinhas, type ServicoCat } from "./ligar";
 import type { FotoLida, LinhaImportada, ObraImportada, ObraLida } from "./tipos";
 
 export interface PropsImportarObra {
@@ -41,18 +41,22 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
   const [obra, setObra] = useState<ObraLida | null>(null);
   const [linhas, setLinhas] = useState<LinhaImportada[]>([]);
   const [fotos, setFotos] = useState<FotoLida[]>([]);
+  const [errosFotos, setErrosFotos] = useState<string[]>([]);
+  const [semConsulta, setSemConsulta] = useState<string[]>([]);
+  const [conferido, setConferido] = useState(false);
   const [inicio, setInicio] = useState(proximaSegunda());
   const [feito, setFeito] = useState<{ id: number; falhas: string[] } | null>(null);
   const aCorrer = passo !== null;
 
-  const repor = () => { setEtapa("ficheiros"); setFs([]); setObra(null); setLinhas([]); setFotos([]); setErro(null); setPasso(null); setFeito(null); setInicio(proximaSegunda()); };
+  const repor = () => { setEtapa("ficheiros"); setFs([]); setObra(null); setLinhas([]); setFotos([]); setErrosFotos([]); setSemConsulta([]); setConferido(false); setErro(null); setPasso(null); setFeito(null); setInicio(proximaSegunda()); };
   const sair = () => { if (aCorrer) return; fechar(); if (etapa === "feito") repor(); };
 
   const juntar = (lista: FileList | null, papel: Papel) => {
     if (!lista) return;
-    const novos = [...lista].filter((f) => (papel === "foto" ? ehImagem(f) : ehPdf(f) || ehPptx(f) || ehImagem(f))).map((f) => ({ f, papel }));
-    const recusados = [...lista].length - novos.length;
-    setErro(recusados ? `${recusados} ${recusados === 1 ? "ficheiro não é" : "ficheiros não são"} do tipo certo (PDF, PowerPoint ou imagem; nas fotografias, só imagens).` : null);
+    const serve = (f: File) => (papel === "foto" ? ehImagem(f) : ehPdf(f) || ehPptx(f) || ehImagem(f));
+    const novos = [...lista].filter(serve).map((f) => ({ f, papel }));
+    const recusados = [...lista].filter((f) => !serve(f)).map((f) => f.name);
+    setErro(recusados.length ? `Não ${recusados.length === 1 ? "entrou" : "entraram"}: ${recusados.join(", ")}. ${papel === "foto" ? "Nas fotografias, só imagens." : "Só PDF, PowerPoint (.pptx) ou imagem."}` : null);
     setFs((x) => [...x, ...novos.filter((n) => !x.some((y) => y.f.name === n.f.name && y.f.size === n.f.size && y.papel === n.papel))]);
   };
 
@@ -60,12 +64,13 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
     if (!org) return;
     setErro(null);
     try {
-      const { obra: o } = await lerDocumentosDaObra(fs, setPasso);
+      const { obra: o } = await lerDocumentosDaObra(org, fs, setPasso);
       const skus = skusDeProdutos(o, servicos);
-      const prods = skus.length ? await produtosPorSku(org, skus, setPasso) : new Map();
+      const pr = skus.length ? await produtosPorSku(org, skus, setPasso) : { produtos: new Map(), semConsulta: new Set<string>() };
       const fotosF = fs.filter((x) => x.papel === "foto").map((x) => x.f);
-      const fl = fotosF.length ? await lerFotosDaObra(fotosF, nomesDivisoes(o), setPasso) : [];
-      setObra(o); setLinhas(ligarLinhas(o, servicos, prods)); setFotos(fl);
+      const fl = fotosF.length ? await lerFotosDaObra(org, fotosF, nomesDivisoes(o), setPasso) : { fotos: [], erros: [] };
+      setObra(o); setLinhas(ligarLinhas(o, servicos, pr.produtos, pr.semConsulta)); setFotos(fl.fotos); setErrosFotos(fl.erros);
+      setSemConsulta([...pr.semConsulta]); setConferido(false);
       setEtapa("rever");
     } catch (e) {
       setErro((e as Error).message);
@@ -77,16 +82,21 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
   const T = useMemo(() => totaisDasLinhas(linhas, m?.desconto ?? 0), [linhas, m?.desconto]);
   const doc = obra?.totais ?? {};
   const difTotal = doc.total_com_iva != null ? Math.round((T.total - doc.total_com_iva) * 100) / 100 : null;
+  const ignoradas = useMemo(() => (obra ? linhasIgnoradas(obra) : []), [obra]);
+  const comIvaDuvida = linhas.filter((l) => l.avisoIva);
+  // o que pede uma confirmação antes de criar: o total não bate ou não há total para conferir, IVA por confirmar, linhas que não entram
+  const precisaConferir = difTotal == null || Math.abs(difTotal) > 0.05 || comIvaDuvida.length > 0 || ignoradas.length > 0 || semConsulta.length > 0;
 
   const mudarCliente = (k: keyof ObraLida["cliente"], v: string) => setObra((o) => (o ? { ...o, cliente: { ...o.cliente, [k]: v } } : o));
   const mudarDivisao = (i: number, z: string) => setLinhas((L) => L.map((l) => (l.i === i ? { ...l, divisao: divisaoDaLinha(z, divs) } : l)));
+  const fotosEnviadas = fs.filter((x) => x.papel === "foto");
 
   const confirmar = async () => {
     if (!m) return;
     setErro(null);
     try {
       const r = await criar(m, fs, setPasso);
-      if (r) { setFeito(r); setEtapa("feito"); }
+      if (r) { setFeito(r); setEtapa("feito"); } else setErro("A obra não foi criada. Veja o aviso no canto do ecrã.");
     } catch (e) { setErro((e as Error).message); } finally { setPasso(null); }
   };
 
@@ -121,6 +131,7 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
                 Ler os documentos
               </Button>
             </div>
+            {!fs.some((x) => x.papel === "contrato") && <p className="text-sm text-muted-foreground">Para ler, junte pelo menos a proposta (é dela que vêm as linhas e os preços).</p>}
             {passo && <p role="status" className="text-sm text-muted-foreground">{passo}</p>}
           </div>
         )}
@@ -172,6 +183,7 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
                       <p className="text-sm text-muted-foreground">
                         {l.sku ? `${l.sku} · ` : ""}{nfmt(l.q)} {l.un} × {eur(l.pu)} € · IVA {l.iva}%{l.porque ? ` · ${l.porque}` : ""}
                       </p>
+                      {l.avisoIva && <p className="text-sm font-medium text-warning-foreground">{l.avisoIva}</p>}
                     </div>
                     <div className="flex items-center justify-between gap-3 sm:justify-end">
                       {divs.length > 1 && (
@@ -197,17 +209,20 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
                 <dt>Desconto</dt><dd className="text-right tabular-nums">{nfmt(m.desconto)}%</dd><dd className="text-right tabular-nums">{doc.desconto_valor ? `${eur(Math.abs(doc.desconto_valor))} €` : doc.desconto_pct ? `${nfmt(doc.desconto_pct)}%` : "—"}</dd>
                 <dt>Total com IVA</dt><dd className="text-right font-semibold tabular-nums">{eur(T.total)} €</dd><dd className="text-right font-semibold tabular-nums">{doc.total_com_iva != null ? `${eur(doc.total_com_iva)} €` : "—"}</dd>
               </dl>
-              {difTotal != null && (Math.abs(difTotal) <= 0.05
+              {difTotal == null
+                ? <Erro>A Olyvia não encontrou o total na proposta: não há com que conferir. Confira as linhas antes de criar.</Erro>
+                : Math.abs(difTotal) <= 0.05
                 ? <p className="mt-2 flex items-center gap-2 text-sm text-success"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />O total bate com a proposta.</p>
-                : <Erro>O total da Olyvia difere {eur(Math.abs(difTotal))} € da proposta. Confira as linhas antes de criar.</Erro>)}
+                : <Erro>O total da Olyvia difere {eur(Math.abs(difTotal))} € da proposta. Confira as linhas antes de criar.</Erro>}
               {obra.pagamento.length > 0 && <p className="mt-2 text-sm text-muted-foreground">Pagamento: {textoPagamento(obra.pagamento)}</p>}
             </section>
 
-            {fotos.length > 0 && (
+            {fotosEnviadas.length > 0 && (
               <section className={CAIXA} aria-labelledby="imp-fotos">
                 <h3 id="imp-fotos" className="mb-2 text-base font-semibold">Fotografias</h3>
-                <ul className="space-y-1 text-sm">
-                  {fs.filter((x) => x.papel === "foto").map((x, k) => {
+                {errosFotos.length > 0 && <Erro>Algumas fotografias não foram vistas (ficam sem divisão, mas são guardadas na mesma): {errosFotos.join(" · ")}</Erro>}
+                <ul className="mt-2 space-y-1 text-sm">
+                  {fotosEnviadas.map((x, k) => {
                     const lf = fotos.find((f) => f.i === k);
                     return <li key={x.f.name + k} className="break-words"><span className="font-medium">{lf?.divisao ?? "Sem divisão"}</span> · {lf?.descricao ?? x.f.name}</li>;
                   })}
@@ -215,11 +230,14 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
               </section>
             )}
 
-            {(obra.avisos.length > 0 || livres.length > 0) && (
+            {(obra.avisos.length > 0 || livres.length > 0 || ignoradas.length > 0 || comIvaDuvida.length > 0 || semConsulta.length > 0) && (
               <section className="rounded-2xl border border-warning/40 bg-warning/10 p-4" aria-labelledby="imp-avisos">
                 <h3 id="imp-avisos" className="mb-1 flex items-center gap-2 text-base font-semibold"><AlertTriangle className="h-4 w-4" aria-hidden="true" />A ver</h3>
                 <ul className="list-disc space-y-1 pl-5 text-sm">
                   {obra.avisos.map((a) => <li key={a}>{a}</li>)}
+                  {ignoradas.length > 0 && <li>{ignoradas.length === 1 ? "1 linha não entra" : `${ignoradas.length} linhas não entram`} no orçamento: {ignoradas.join("; ")}.</li>}
+                  {comIvaDuvida.length > 0 && <li>Confira o IVA de {comIvaDuvida.length === 1 ? "1 linha" : `${comIvaDuvida.length} linhas`}: {comIvaDuvida.map((l) => `${l.sku ?? l.d} (${l.avisoIva})`).join("; ")}.</li>}
+                  {semConsulta.length > 0 && <li>Não consegui consultar o Catálogo para {semConsulta.join(", ")}: essas linhas ficam livres. Volte a ler os documentos para tentar outra vez.</li>}
                   {livres.length > 0 && <li>{livres.length === 1 ? "1 linha fica livre" : `${livres.length} linhas ficam livres`} (entram no orçamento com o preço do contrato, mas não dão tarefas no plano): {livres.map((l) => l.sku ?? l.d).join(", ")}.</li>}
                 </ul>
               </section>
@@ -232,10 +250,16 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
               </label>
             </section>
 
+            {precisaConferir && (
+              <label className="flex min-h-11 items-start gap-3 rounded-2xl border border-warning/40 p-3 text-[15px]">
+                <input type="checkbox" className="mt-1 h-5 w-5 shrink-0" checked={conferido} onChange={(e) => setConferido(e.target.checked)} />
+                <span>Conferi as linhas, o IVA e o total. Criar a obra assim.</span>
+              </label>
+            )}
             {erro && <Erro>{erro}</Erro>}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button variant="outline" className="min-h-11" onClick={() => setEtapa("ficheiros")} disabled={aCorrer}>Voltar aos ficheiros</Button>
-              <Button className="min-h-11" onClick={() => void confirmar()} disabled={aCorrer || !(obra.cliente.nome ?? "").trim() || !linhas.length}>
+              <Button className="min-h-11" onClick={() => void confirmar()} disabled={aCorrer || !(obra.cliente.nome ?? "").trim() || !linhas.length || (precisaConferir && !conferido)}>
                 {aCorrer && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}Criar a obra e o plano
               </Button>
             </div>
@@ -246,7 +270,7 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra }
         {etapa === "feito" && feito && (
           <div className="space-y-4">
             <p className="flex items-start gap-2 text-[15px]"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" aria-hidden="true" />
-              <span>Negócio {feito.id} criado, com o contrato assinado e o plano da obra por aprovar. Os ficheiros ficaram no negócio.</span></p>
+              <span>Negócio {feito.id} criado, com o contrato assinado e o plano da obra por aprovar. {feito.falhas.length ? "Os outros ficheiros ficaram no negócio." : "Os ficheiros ficaram no negócio."}</span></p>
             {feito.falhas.length > 0 && <Erro>Não ficaram: {feito.falhas.join(" · ")}</Erro>}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button variant="outline" className="min-h-11" onClick={() => { repor(); }}>Importar outra</Button>

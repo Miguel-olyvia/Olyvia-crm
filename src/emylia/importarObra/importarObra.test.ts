@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { acoes, seed, tot } from "../motor";
 import { CATALOGO_TODO } from "../catalogo";
 import type { Produto } from "../v2/catalogoModelo";
-import { divisaoDaLinha, juntarLinhas, ligarLinhas, linhaDaObra, obraParaMotor, opcaoPagamento, skusDeProdutos, taxaDe, totaisDasLinhas } from "./ligar";
+import { divisaoDaLinha, duvidaIva, juntarLinhas, ligarLinhas, linhaDaObra, linhasIgnoradas, obraParaMotor, opcaoPagamento, skusDeProdutos, taxaDe, totaisDasLinhas } from "./ligar";
 import type { ObraLida } from "./tipos";
 
 const comSku = CATALOGO_TODO.filter((c) => c.sku);
@@ -37,6 +37,20 @@ describe("ligar a proposta ao Catálogo", () => {
     expect(L.map((l) => l.alvo.tipo)).toEqual(["servico", "produto", "servico", "servico", "livre"]);
     expect(L[4].porque).toMatch(/XPTO9/);
     expect(skusDeProdutos(lida(), CATALOGO_TODO)).toEqual(["DBBD0026", "XPTO9"]);
+  });
+  it("as linhas que não entram dizem-se; o IVA duvidoso também; o SKU que não se pôde procurar não «falta no Catálogo»", () => {
+    expect(linhasIgnoradas(lida())).toEqual(["Linha sem quantidade (sem quantidade)"]);
+    expect([duvidaIva(6), duvidaIva(null), duvidaIva(13)]).toEqual([null, "IVA não lido: ficou 23%", "IVA lido 13%: ficou 6%"]);
+    const L = ligarLinhas(lida(), CATALOGO_TODO, new Map([["DBBD0026", BASE]]), new Set(["XPTO9"]));
+    expect(L[4].porque).toMatch(/Não consegui procurar/);
+  });
+  it("com SKU, um serviço de nome igual não o apanha (fica livre); o mesmo serviço com IVA diferente fica em duas linhas", () => {
+    const o = lida();
+    o.linhas = [{ ...o.linhas[0], sku: "OUTRO1" }, { ...o.linhas[2], iva: 23 }];
+    const L = ligarLinhas(o, CATALOGO_TODO, new Map());
+    expect(L[0].alvo.tipo).toBe("livre");
+    const J = juntarLinhas([...ligarLinhas(lida(), CATALOGO_TODO, new Map()).slice(0, 1), ...L.slice(1)]);
+    expect(J.filter((j) => j.alvo.tipo === "servico").map((j) => j.iva).sort()).toEqual([23, 6]);
   });
   it("a divisão de cada linha é uma das divisões (sem ligar a acentos e maiúsculas; «suite» é a da suite; sem divisão, a primeira)", () => {
     const divs = ["Casa de banho comum", "Casa de banho suite"];

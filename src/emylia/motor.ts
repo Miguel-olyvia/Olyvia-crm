@@ -2894,6 +2894,8 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       // linha do contrato; o preço de venda é o do contrato
       const linhas: LinhaOrc[] = [];
       const prod: ProdVisita[] = [];
+      // o que no ecrã era serviço ou produto e aqui ficou linha livre (o serviço já não existe…): diz-se no fim e fica no histórico
+      const soltas: string[] = [];
       for (const j of juntarLinhas(m.linhas)) {
         const zs = zonas.length > 1 && j.zonas.length ? j.zonas.filter((z) => zonas.includes(z.z)) : [];
         const comZonas = zs.length && Math.abs(zs.reduce((a, z) => a + z.q, 0) - j.q) < 0.001 ? { zonas: zs.map((z) => ({ z: z.z, q: r2(z.q) })) } : {};
@@ -2904,9 +2906,10 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
             l.pu = j.pu;
             if (j.iva !== (s.iva ?? 6)) l.iva = j.iva; else delete l.iva;
             linhas.push({ ...l, ...comZonas });
-            d.visita.extra[j.alvo.sid] = j.q;
+            d.visita.extra[j.alvo.sid] = r2((d.visita.extra[j.alvo.sid] ?? 0) + j.q);
             continue;
           }
+          soltas.push(j.d);
         }
         if (j.alvo.tipo === "produto") {
           const v: ProdVisita = { ...fotografia(j.alvo.produto, j.q, false, S.cfg.alvo), pvp: j.pu };
@@ -2914,6 +2917,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
           prod.push(v);
           const [l] = linhasDosProdutos([v]) as Extract<LinhaOrc, { t: "mat" }>[];
           if (l) { linhas.push({ ...l, preco: r2(j.total), ...(j.iva !== 23 ? { iva: j.iva } : {}), ...comZonas }); continue; }
+          prod.pop(); soltas.push(j.d);
         }
         const dl = linhas.some((x) => x.t === "mat" && x.d === j.d) ? `${j.d} (${j.sku ?? linhas.length})` : j.d;
         linhas.push({ t: "mat", d: dl, custo: 0, preco: r2(j.total), iva: j.iva, livre: { q: j.q, un: j.un, pu: j.pu }, ...comZonas });
@@ -2927,11 +2931,15 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       congelarProposta(d, S, hoje);
       congelarTotalAceite(d, S);
       log(d, "Proposta aceite e contrato assinado fora da Olyvia (importados do contrato)");
+      if (m.pagamento) log(d, `Pagamento do contrato: ${m.pagamento}`);
+      if ((m.desconto || 0) > 50) log(d, `O desconto do contrato (${m.desconto}%) passa o máximo da Olyvia: ficou 50%. Confira o total.`);
+      if (soltas.length) log(d, `Ficaram como linhas livres (sem tarefa nem encomenda): ${soltas.join(", ")}`);
       criarCliente(S, d);
       fase(d, 4);
       prepararObra(d);
       S.view = "negocio"; S.deal = id; S.confirmPerda = null;
-      avisar({ msg: "Obra importada", sub: `${nome} · ${d.orc.linhas.length} linhas · plano da obra com ${d.obra.plano?.tasks.length ?? 0} tarefas, por aprovar`, kind: "ok" });
+      avisar({ msg: "Obra importada", sub: `${nome} · ${d.orc.linhas.length} linhas · plano da obra com ${d.obra.plano?.tasks.length ?? 0} tarefas, por aprovar`
+        + (soltas.length ? ` · ${soltas.length} ${soltas.length === 1 ? "linha ficou livre" : "linhas ficaram livres"} (veja o histórico)` : ""), kind: soltas.length ? "" : "ok" });
       return id;
     },
     /** 19/11 (auditoria): regista a chamada com o resultado escolhido (sem valor por omissão). Na Lead passa a Contacto; no Contacto é mais

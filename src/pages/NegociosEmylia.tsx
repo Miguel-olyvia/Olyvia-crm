@@ -1140,12 +1140,13 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
     if (!org) return null;
     let id = -1;
     run(() => { id = A.importarObra(m); });
-    if (id < 0) return null;
+    if (id < 0) return null; // o motor já avisou porquê (o ecrã de importar diz para ver o aviso)
     aoPasso("A gravar o negócio, o orçamento e o plano…");
     const esperar = async () => { await gravar(); while (aGravar.current) await new Promise((r) => setTimeout(r, 300)); };
     await esperar();
     for (let k = 0; k < 10 && !refs.current.get(id); k++) { await new Promise((r) => setTimeout(r, 600)); await esperar(); }
-    if (!refs.current.get(id)) throw new Error(`O negócio ${id} foi criado no ecrã mas a base não o gravou. Veja o aviso «Não gravou».`);
+    // não se cria outra vez: o negócio está no ecrã e a gravação volta a tentar a cada mudança
+    if (!refs.current.get(id)) throw new Error(`O negócio ${id} ficou no ecrã mas a base ainda não o gravou (veja o aviso «Não gravou»). Não importe outra vez: feche esta janela, abra o negócio ${id} e, quando gravar, junte os ficheiros na janela do contrato.`);
     const falhas = await anexarFicheirosDaObra(org, id, fs, aoPasso);
     redesenhar();
     return { id, falhas };

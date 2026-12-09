@@ -90,7 +90,10 @@ export async function anexarAoNegocio(org: string, numero: number, f: File, o: {
   const alvo = l.contratos[0] ? { tipo: "contract", id: l.contratos[0] } : l.propostas[0] ? { tipo: "proposal", id: l.propostas[0] } : null;
   if (!alvo) throw new Error("Este negócio ainda não tem a proposta gravada na base.");
   const caminho = `${org}/${alvo.tipo}/${alvo.id}/${generateSecureFileName(f)}`;
-  const mime = f.type || (/\.pdf$/i.test(f.name) ? "application/pdf" : "application/octet-stream");
+  // 9/12: o browser nem sempre dá o tipo (sobretudo .pptx); tira-se da extensão, para o bucket o aceitar
+  const PELA_EXT: Record<string, string> = { pdf: "application/pdf", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" };
+  const mime = f.type || PELA_EXT[(/\.([a-z0-9]+)$/i.exec(f.name)?.[1] ?? "").toLowerCase()] || "application/octet-stream";
   try {
     const { data: u } = await supabase.auth.getUser();
     const quem = u.user ? (await sbAny.from("anew_users").select("id").eq("auth_user_id", u.user.id).maybeSingle()).data?.id ?? null : null;

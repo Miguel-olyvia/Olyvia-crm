@@ -39,6 +39,26 @@ export function divisaoDaLinha(lida: string | null | undefined, divs: readonly s
   return divs.find((d) => limpo(d) === l) ?? divs.find((d) => limpo(d).includes(l) || l.includes(limpo(d))) ?? divs[0];
 }
 
+/** O IVA lido que não é exatamente 0, 6 ou 23 (ou não veio): o aviso a mostrar; null quando está certo. */
+export function duvidaIva(iva: unknown): string | null {
+  if (iva == null || iva === "") return "IVA não lido: ficou 23%";
+  const n = Number(iva);
+  if (!Number.isFinite(n)) return "IVA não lido: ficou 23%";
+  return [0, 6, 23].includes(n) ? null : `IVA lido ${n}%: ficou ${taxaDe(n)}%`;
+}
+
+/** As linhas lidas que não entram (sem quantidade, ou preço negativo ou ilegível), com a razão: o ecrã mostra-as. */
+export function linhasIgnoradas(obra: Pick<ObraLida, "linhas">): string[] {
+  return (obra.linhas ?? []).flatMap((l) => {
+    const q = Number(l.qt), pu = Number(l.preco_un);
+    const nome = (l.descricao ?? "").trim() || l.sku || "linha sem nome";
+    if (!(q > 0)) return [`${nome} (sem quantidade)`];
+    if (!Number.isFinite(pu)) return [`${nome} (preço ilegível)`];
+    if (pu < 0) return [`${nome} (valor negativo de ${pu} €: os descontos por linha não entram; confira o total)`];
+    return [];
+  });
+}
+
 /** Os SKUs que não são serviços do Catálogo: são os produtos a procurar no servidor. */
 export function skusDeProdutos(obra: Pick<ObraLida, "linhas">, servicos: readonly ServicoCat[]): string[] {
   const deServico = new Set(servicos.map((s) => skuLimpo(s.sku)).filter(Boolean));
@@ -46,7 +66,9 @@ export function skusDeProdutos(obra: Pick<ObraLida, "linhas">, servicos: readonl
 }
 
 /** Liga cada linha lida ao Catálogo: o serviço pelo SKU (ou pelo nome igual), o produto pelo SKU (já procurado no servidor), senão livre. */
-export function ligarLinhas(obra: Pick<ObraLida, "linhas" | "divisoes">, servicos: readonly ServicoCat[], produtos: ReadonlyMap<string, Produto>): LinhaImportada[] {
+export function ligarLinhas(obra: Pick<ObraLida, "linhas" | "divisoes">, servicos: readonly ServicoCat[], produtos: ReadonlyMap<string, Produto>,
+  /** Os SKUs que não se conseguiram procurar (falha de rede ou da base): a linha fica livre, mas sem dizer que o Catálogo não os tem. */
+  semConsulta: ReadonlySet<string> = new Set()): LinhaImportada[] {
   const porSku = new Map(servicos.filter((s) => s.sku).map((s) => [skuLimpo(s.sku), s] as const));
   const porNome = new Map(servicos.map((s) => [limpo(s.n), s] as const));
   const divs = nomesDivisoes(obra);
@@ -54,12 +76,15 @@ export function ligarLinhas(obra: Pick<ObraLida, "linhas" | "divisoes">, servico
     const q = Number(l.qt), pu = Number(l.preco_un);
     if (!(q > 0) || !Number.isFinite(pu) || pu < 0) return [];
     const sku = skuLimpo(l.sku) || null;
-    const base = { i, sku, d: (l.descricao ?? "").trim() || sku || "Linha", q, un: (l.un ?? "un").trim() || "un", pu, iva: taxaDe(l.iva), divisao: divisaoDaLinha(l.divisao, divs) };
-    const s = (sku && porSku.get(sku)) || porNome.get(limpo(l.descricao ?? ""));
+    const dIva = duvidaIva(l.iva);
+    const base = { i, sku, d: (l.descricao ?? "").trim() || sku || "Linha", q, un: (l.un ?? "un").trim() || "un", pu, iva: taxaDe(l.iva), divisao: divisaoDaLinha(l.divisao, divs),
+      ...(dIva ? { avisoIva: dIva } : {}) };
+    // pelo nome só quando não há SKU (um SKU que o Catálogo não tem não se troca por um serviço de nome igual)
+    const s = sku ? porSku.get(sku) : porNome.get(limpo(l.descricao ?? ""));
     if (s) return [{ ...base, alvo: { tipo: "servico", sid: s.id, n: s.n } }];
     const p = sku ? produtos.get(sku) : undefined;
     if (p) return [{ ...base, alvo: { tipo: "produto", produto: p } }];
-    return [{ ...base, alvo: { tipo: "livre" }, porque: sku ? `O Catálogo não tem o ${sku}` : "Sem referência" }];
+    return [{ ...base, alvo: { tipo: "livre" }, porque: !sku ? "Sem referência" : semConsulta.has(sku) ? `Não consegui procurar o ${sku} no Catálogo` : `O Catálogo não tem o ${sku}` }];
   });
 }
 
@@ -72,7 +97,8 @@ export interface LinhaJunta {
 export function juntarLinhas(L: readonly LinhaImportada[]): LinhaJunta[] {
   const out = new Map<string, LinhaJunta>();
   for (const l of L) {
-    const k = l.alvo.tipo === "servico" ? "s:" + l.alvo.sid : l.alvo.tipo === "produto" ? "p:" + l.alvo.produto.id : "l:" + limpo(l.d) + "|" + l.iva;
+    // o IVA também separa: a mesma coisa com taxas diferentes fica em duas linhas (o IVA de cada uma é o do contrato)
+    const k = (l.alvo.tipo === "servico" ? "s:" + l.alvo.sid : l.alvo.tipo === "produto" ? "p:" + l.alvo.produto.id : "l:" + limpo(l.d)) + "|" + l.iva;
     const t = l.q * l.pu;
     const j = out.get(k);
     if (!j) { out.set(k, { alvo: l.alvo, d: l.d, sku: l.sku, un: l.un, iva: l.iva, q: l.q, pu: l.pu, total: t, zonas: l.divisao ? [{ z: l.divisao, q: l.q }] : [] }); continue; }

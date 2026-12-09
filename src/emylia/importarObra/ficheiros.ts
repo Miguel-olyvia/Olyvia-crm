@@ -76,7 +76,7 @@ export async function textoDoPptx(f: File): Promise<string> {
   const out: string[] = [];
   for (const k of slides) {
     const xml = new TextDecoder().decode(await z.get(k)!());
-    const pars = xml.split(/<\/a:p>/).map((p) => [...p.matchAll(/<a:t>([^<]*)<\/a:t>/g)].map((m) => entidades(m[1])).join("").trim()).filter(Boolean);
+    const pars = xml.split(/<\/a:p>/).map((p) => [...p.matchAll(/<a:t(?:\s[^>]*)?>([^<]*)<\/a:t>/g)].map((m) => entidades(m[1])).join("").trim()).filter(Boolean);
     out.push(`--- diapositivo ${/(\d+)\.xml/.exec(k)![1]} ---\n${pars.join("\n")}`);
   }
   return out.join("\n");
@@ -87,7 +87,8 @@ export async function parteDoFicheiro(f: File, papel: Papel): Promise<ParteEnvio
   const nome = `${papel === "planta" ? "Planta" : "Contrato ou proposta"}: ${f.name}`;
   if (ehPptx(f)) return { nome, texto: (await textoDoPptx(f)) || "(diapositivo sem texto)" };
   if (ehPdf(f)) {
-    const t = await textoDoPdf(f).catch(() => "");
+    // sem texto legível (digitalizado, protegido ou estragado): vai o PDF inteiro, e o Gemini lê-o como imagem
+    const t = await textoDoPdf(f).catch((e) => { console.warn("[importar-obra] texto do PDF", f.name, e); return ""; });
     if (t.replace(/--- página \d+ ---/g, "").trim().length >= MIN_TEXTO_PDF) return { nome, texto: t };
     return { nome, mime: "application/pdf", b64: b64DeBytes(new Uint8Array(await f.arrayBuffer())) };
   }

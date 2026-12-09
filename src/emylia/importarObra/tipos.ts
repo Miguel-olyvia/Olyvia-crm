@@ -41,6 +41,8 @@ export interface LinhaImportada {
   alvo: AlvoLinha;
   /** Porque ficou livre (sem SKU, SKU que o Catálogo não tem…). */
   porque?: string;
+  /** O IVA não veio escrito ou não é 0, 6 ou 23: ficou o mais perto (ou 23%) e tem de se conferir. */
+  avisoIva?: string;
 }
 
 /** O que o motor recebe (acoes.importarObra). */
