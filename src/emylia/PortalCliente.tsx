@@ -306,7 +306,9 @@ function PagarFatura({ numero, montante, vence, refMb, refTeste = true, alvo, ti
  *  `outrosPedidos` (23/10): o cliente com vários negócios volta à lista deles (PortalClienteConta.tsx). */
 /** `idioma` (2/11, portal real): o idioma do portal; só o ClientPortalNegocio o passa (do usePortalIdioma). Sem a prop o ecrã sai em português,
  *  como sempre (o CRM, a pré-visualização e o protótipo não leem o idioma do portal). O documento inline das adendas (DocsCliente) fica em português. */
-export function PortalCliente({ ctx, d: d0, fechar, previa, outrosPedidos, real, idioma = "pt" }: { ctx: Ctx; d: Negocio; fechar: () => void; previa?: boolean; outrosPedidos?: () => void; real?: PortalReal; idioma?: PortalIdioma }) {
+/** `embutido` (9/12, Rúben: «aqui tem de ser exatamente o que o cliente vê»): o portal inteiro dentro de uma moldura (o telemóvel do
+ *  separador Cliente do Estúdio da obra), sem janela por cima da página nem botão de fechar. Só com `previa`. */
+export function PortalCliente({ ctx, d: d0, fechar, previa, outrosPedidos, real, idioma = "pt", embutido }: { ctx: Ctx; d: Negocio; fechar: () => void; previa?: boolean; outrosPedidos?: () => void; real?: PortalReal; idioma?: PortalIdioma; embutido?: boolean }) {
   const { S, A } = ctx;
   const L = traduzirEm(idioma);
   const raiz = useRef<HTMLDivElement>(null);
@@ -770,9 +772,10 @@ export function PortalCliente({ ctx, d: d0, fechar, previa, outrosPedidos, real,
     )
   ) : null;
 
-  return (
-    <NaFrente>
-    <div className="fixed inset-0 z-[90] overflow-y-auto bg-slate-100 text-slate-900 animate-in fade-in-0 duration-200" role="dialog" aria-modal="true" aria-label={L.t("pc.negocioPag.portalAria", { nome: d.nome })} ref={raiz}>
+  const camada = embutido && previa;
+  const ecra = (
+    <div className={cn("inset-0 overflow-y-auto bg-slate-100 text-slate-900", camada ? "absolute" : "fixed z-[90] animate-in fade-in-0 duration-200")}
+      role={camada ? "region" : "dialog"} aria-modal={camada ? undefined : true} aria-label={L.t("pc.negocioPag.portalAria", { nome: d.nome })} ref={raiz}>
       <div className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-4 py-2 backdrop-blur">
         <p className="text-sm font-semibold tracking-[0.18em] text-slate-900">{nomeEmpresa().toUpperCase()}</p>
         <div className="flex items-center gap-1">
@@ -781,7 +784,7 @@ export function PortalCliente({ ctx, d: d0, fechar, previa, outrosPedidos, real,
               <ArrowLeft className="h-4 w-4" aria-hidden="true" />{L.t("pc.negocioPag.meusPedidos")}
             </button>
           )}
-          <button type="button" onClick={doc ? () => setDoc(null) : fechar} aria-label={doc ? L.t("pc.negocioPag.voltarPortal") : L.t("pc.negocioPag.fechar")} className="grid h-11 w-11 place-items-center rounded-lg hover:bg-slate-200"><X className="h-5 w-5" /></button>
+          {(!camada || doc) && <button type="button" onClick={doc ? () => setDoc(null) : fechar} aria-label={doc ? L.t("pc.negocioPag.voltarPortal") : L.t("pc.negocioPag.fechar")} className="grid h-11 w-11 place-items-center rounded-lg hover:bg-slate-200"><X className="h-5 w-5" /></button>}
         </div>
       </div>
       {/* 23/10: "Ver como o cliente": a equipa só vê; responder (aceitar, assinar, pagar, escrever) é só do cliente */}
@@ -932,8 +935,8 @@ export function PortalCliente({ ctx, d: d0, fechar, previa, outrosPedidos, real,
         </div>
       )}
     </div>
-    </NaFrente>
   );
+  return camada ? ecra : <NaFrente>{ecra}</NaFrente>;
 }
 
 /** 2/11, portal real: a fatura e o valor (sem dados bancários de exemplo) e o aviso de que pagou (portal_neg_responder). */

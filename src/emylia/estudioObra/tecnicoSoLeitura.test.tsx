@@ -18,6 +18,10 @@ function montar(role: "tecnico" | "operacoes") {
   return { S, d };
 }
 
+/** 9/12: o separador Cliente mostra o portal inteiro do cliente (PortalCliente embutido, com a caixa de escrever dele): conta só o que é da
+ *  equipa, fora da pré-visualização «O que o cliente vê no portal». */
+const daEquipa = (rotulo: string) => screen.queryAllByLabelText(rotulo).filter((e) => !e.closest('[aria-label="O que o cliente vê no portal"]'));
+
 describe("Estúdio da obra sem obra.planear (23/11)", () => {
   it("o técnico vê o plano e os alertas, sem botões de ação", () => {
     montar("tecnico");
@@ -44,7 +48,7 @@ describe("Estúdio da obra sem obra.planear (23/11)", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Cliente/ }));
     expect(screen.queryByRole("region", { name: "Avisar o cliente" })).toBeNull();
     expect(screen.queryByRole("region", { name: "O ponto da semana" })).toBeNull();
-    expect(screen.queryByLabelText("Escrever uma mensagem")).toBeNull();
+    expect(daEquipa("Escrever uma mensagem")).toHaveLength(0);
     fireEvent.click(screen.getByRole("tab", { name: /Fecho/ }));
     expect(screen.queryByLabelText(/Data da vistoria/)).toBeNull();
     expect(screen.getByText(/Data da vistoria:/)).toBeTruthy();
@@ -60,6 +64,6 @@ describe("Estúdio da obra sem obra.planear (23/11)", () => {
     expect(within(topo).getByRole("button", { name: "Registar imprevisto" })).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: /Cliente/ }));
     expect(screen.getByRole("region", { name: "Avisar o cliente" })).toBeTruthy();
-    expect(screen.getByLabelText("Escrever uma mensagem")).toBeTruthy();
+    expect(daEquipa("Escrever uma mensagem")).toHaveLength(1);
   });
 });

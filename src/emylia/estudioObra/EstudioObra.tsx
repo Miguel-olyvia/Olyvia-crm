@@ -84,7 +84,7 @@ import { TemposInfraspeak } from "./TemposInfraspeak";
 import { useMicrotarefasAutomaticas } from "./AtualizarMicrotarefas";
 import { passoEntre, retratoDe, type Passo } from "./passosObra";
 import { LigacoesDaTarefa } from "./LigacoesTarefa";
-import { HistoricoObraPortal, ProgressoObraPortal } from "../ObraNoPortal";
+import { PortalCliente } from "../PortalCliente";
 import { documentosEnviados, porResponder } from "./enviadosAoCliente";
 import { nomeDaParcela, parcelaDoArranquePorPagar } from "../parcelas";
 import { partesDe } from "../partesBarra";
@@ -730,10 +730,11 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
                       {/* 23/11 (Rúben: «mega next-level»): o que o cliente vê no portal, sem sair do Estúdio */}
                       <section aria-label="O que o cliente vê no portal" className="space-y-2 xl:sticky xl:top-4 xl:self-start">
                         <p className="flex items-center gap-1.5 text-sm font-semibold"><Smartphone className="h-4 w-4 text-primary" aria-hidden="true" />O que o cliente vê no portal</p>
-                        <p className="text-xs text-muted-foreground">Pré-visualização: o progresso e o histórico como aparecem ao cliente. Os custos, as margens e as notas da equipa nunca saem do CRM.</p>
-                        <div className="max-h-[75vh] space-y-4 overflow-y-auto rounded-[2rem] border-8 border-foreground/80 bg-background p-3 shadow-xl">
-                          <ProgressoObraPortal d={d} />
-                          <HistoricoObraPortal d={d} />
+                        <p className="text-xs text-muted-foreground">O portal dele, como ele o vê, só de leitura. Os custos, as margens e as notas da equipa nunca saem do CRM.</p>
+                        {/* 9/12 (Rúben: «aqui tem de ser exatamente o que o cliente vê»): o próprio portal (PortalCliente, como no «Ver como o
+                            cliente»), e não só o progresso e o histórico; o transform prende a barra de baixo do portal dentro da moldura */}
+                        <div className="relative h-[75vh] min-h-[28rem] overflow-hidden rounded-[2rem] border-8 border-foreground/80 bg-slate-100 shadow-xl [transform:translateZ(0)]">
+                          <PortalCliente ctx={ctx} d={d} previa embutido fechar={() => {}} />
                         </div>
                       </section>
                     </div>

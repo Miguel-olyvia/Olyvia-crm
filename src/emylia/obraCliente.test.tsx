@@ -149,6 +149,30 @@ describe("a linha do tempo da obra", () => {
   });
 });
 
+describe("a obra importada com o início real (9/12, Infraspeak)", () => {
+  it("«A obra começou» fica no dia do 1.º trabalho e o aceite datado depois do início não aparece", () => {
+    const { d } = emObra();
+    // importada e arrancada hoje (13 nov) numa obra que começou a 10 nov: a proposta «aceite» e o arranque ficaram com a hora da importação
+    d.orc!.aceite = "hoje 17:29"; d.orc!.contrato = null; d.orc!.vendaDireta = true;
+    d.hist = [{ t: "Obra arrancou", q: "hoje 17:36", k: "a" }, { t: "Venda aceite fora da Olyvia, sem contrato (importada com os dados da obra)", q: "hoje 17:29", k: "a" }];
+    const L = historicoDaObra(negocioParaCliente(d, HOJE), HOJE);
+    expect(L.find((m) => m.k === "inicio")!.quando).toEqual(new Date(2026, 10, 10));
+    expect(L.map((m) => m.t)).not.toContain("Aceitou a proposta");
+  });
+
+  it("o separador Cliente do Estúdio mostra o portal inteiro, só de leitura, sem botão de fechar", () => {
+    const { S, d } = emObra();
+    const ctx = { S, A: acoes(S, () => {}, (fn) => fn()), run: (fn: () => void) => fn() } as unknown as Ctx;
+    render(<div className="relative h-[600px]"><PortalCliente ctx={ctx} d={d} previa embutido fechar={() => {}} /></div>);
+    const portal = screen.getByRole("region", { name: new RegExp(d.nome) });
+    expect(portal).not.toHaveAttribute("aria-modal");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(portal).queryByRole("button", { name: /fechar/i })).toBeNull();
+    expect(within(portal).getByText(/Pré-visualização, só de leitura/)).toBeInTheDocument();
+    expect(within(portal).getAllByText(/Como vai a obra/).length).toBeGreaterThan(0);
+  });
+});
+
 describe("o progresso da obra", () => {
   it("conta os trabalhos, as datas previstas, o atraso e o que vem a seguir", () => {
     const { d } = emObra();

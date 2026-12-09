@@ -197,6 +197,19 @@ export function historicoDaObra(d: Negocio, hoje = new Date()): MarcoCliente[] {
   }
   // 23/11: antes do primeiro trabalho, a obra ainda não começou para o cliente (o «Começa …» está no progresso)
   if (p && !comecoParaCliente(p, hoje).comecou) for (let i = L.length - 1; i >= 0; i--) if (L[i].m.k === "inicio") L.splice(i, 1);
+  // 9/12 (obras importadas com o início real do Infraspeak: o cliente via «Hoje: a obra começou» e «Aceitou a proposta», com a hora da
+  // importação, numa obra começada a 28 out): a obra começa, para o cliente, no dia do 1.º trabalho (não no arranque na Olyvia); e o que
+  // ficou datado depois desse dia sem poder ser (aceitar a proposta, assinar o contrato) não se mostra
+  if (p && comecoParaCliente(p, hoje).comecou) {
+    const ini = dataDoDia(p, comecoParaCliente(p, hoje).dia, hoje);
+    if (ini) {
+      for (const x of L) if (x.m.k === "inicio") x.m = { ...x.m, quando: ini };
+      for (let i = L.length - 1; i >= 0; i--) {
+        const q = L[i].m.quando;
+        if (L[i].m.k === "contrato" && q && q.getTime() > ini.getTime() + 864e5) L.splice(i, 1);
+      }
+    }
+  }
   // do mais recente para o mais antigo; com a mesma data, o que entrou depois primeiro; sem data, no fim
   return L.sort((a, b) => {
     const x = a.m.quando?.getTime(), y = b.m.quando?.getTime();
