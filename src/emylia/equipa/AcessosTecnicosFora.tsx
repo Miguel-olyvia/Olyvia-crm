@@ -261,18 +261,18 @@ export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem, a
             <h3 id="t-dar" className="text-[15px] font-semibold">{contas ? "Dar acesso à Olyvia" : "Dar acesso a um técnico de fora"}{grupos.livres.length > 0 && <span className="font-normal text-muted-foreground"> · {grupos.livres.length} sem acesso</span>}</h3>
             {grupos.livres.length ? (
               <div className="flex flex-wrap items-end gap-2">
-                <label className="grid w-full min-w-0 flex-1 gap-1 text-sm font-medium sm:w-auto sm:min-w-[12rem]">Técnico
+                <label className="grid w-full min-w-0 flex-none gap-1 text-sm font-medium sm:w-auto sm:flex-1 sm:min-w-[12rem]">Técnico
                   <select value={quem} onChange={(e) => escolherTecnico(e.target.value)} required className="h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-[15px] font-normal">
                     <option value="">Escolher…</option>
                     {grupos.livres.map((t) => <option key={t.id} value={t.id}>{t.n}{oficio(t.id) ? ` · ${oficio(t.id)}` : ""}</option>)}
                   </select>
                 </label>
-                <label className="grid w-full min-w-0 flex-1 gap-1 text-sm font-medium sm:w-auto sm:min-w-[14rem]">E-mail do técnico (é com ele que entra)
+                <label className="grid w-full min-w-0 flex-none gap-1 text-sm font-medium sm:w-auto sm:flex-1 sm:min-w-[14rem]">E-mail do técnico (é com ele que entra)
                   <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off"
                     className="h-11 rounded-lg border border-input bg-background px-3 text-[15px] font-normal" placeholder="nome@exemplo.pt" />
                 </label>
                 {contas && (contas.podeCriar && contas.funcoes.length > 0 ? (
-                  <label className="grid w-full min-w-0 flex-1 gap-1 text-sm font-medium sm:w-auto sm:min-w-[19rem]">Função
+                  <label className="grid w-full min-w-0 flex-none gap-1 text-sm font-medium sm:w-auto sm:flex-1 sm:min-w-[19rem]">Função
                     <select value={funcao} onChange={(e) => setFuncao(e.target.value)} className="h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-[15px] font-normal">
                       <option value="">Técnico de fora (só o seu dia e a agenda)</option>
                       {contas.funcoes.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
