@@ -35,6 +35,13 @@ describe("o que as obras ensinam", () => {
     expect(aprender(tres, 3).licoes.get(k)?.aplica).toBe(false);
   });
 
+  it("as obras vindas do Infraspeak (9/12: tarefas passadas dadas como feitas, plano esticado) não ensinam", () => {
+    const k = chaveDaTarefa({ svcs: ["s1"], perfilId: "p-pintor", sk: "Pintor", nome: "Pintura" });
+    const tres = [1, 2, 3].map((i) => obra(i, [feita({ nome: "Pintura", dur: 2, h: 16 }, 4)]));
+    for (const d of tres) d.obra.infraspeak = { pedidos: [1] };
+    expect(aprender(tres).licoes.get(k)).toBeUndefined();
+    expect(aprender(tres).erros).toEqual([]);
+  });
   it("o motor que já acerta não muda nada (desvio abaixo de 15%)", () => {
     const L = [1, 2, 3].map((i) => obra(i, [feita({ nome: "Pintura", dur: 4, h: 32 }, 4)]));
     expect([...aprender(L).licoes.values()][0]).toMatchObject({ razao: 1, aplica: false });

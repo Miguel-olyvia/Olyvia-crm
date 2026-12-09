@@ -157,7 +157,8 @@ export function aprenderPlanos(deals: readonly Negocio[], S: Estado, exceto?: nu
   const comServico = new Map<string, Set<number>>();
   for (const d of deals) {
     const p = d.obra?.plano;
-    if (!p || d.id === exceto || d.perdido) continue;
+    // 9/12: as obras vindas do Infraspeak não foram curadas por um gestor na Olyvia: não ensinam
+    if (!p || d.id === exceto || d.perdido || d.obra.infraspeak) continue;
     try {
       if (p.tasks.some(eDemolicao) && p.tasks.some(ePreparacao)) prep.add(d.id);
       if (p.tasks.some((t) => t.juntadas?.length)) juntou.add(d.id);

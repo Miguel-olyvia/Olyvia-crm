@@ -6,6 +6,7 @@ import { fimDe } from "../ajustesPlano";
 import { dataDoDia } from "../obraCliente";
 import { estadoDe, porValidar, progresso } from "../obraOps";
 import { previsao } from "../estudioObra/previsaoObra";
+import { derrapagem } from "../estudioObra/planoVivo";
 
 const DIA = 864e5;
 const meiaNoite = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -68,7 +69,9 @@ export function resumoDaObra(p: Plano, x: ExtrasObra, agora = new Date()): Resum
   const pv = previsao(p);
   const fimProvavel = Math.max(fimPlano, pv.fimProvavel);
   const hoje = p.estado === "em curso" ? p.dia : p.estado === "concluída" ? fimPlano - 1 : -1;
-  const atraso = grupo === "curso" ? Math.max(0, fimProvavel - fimPlano) : 0;
+  // 9/12 (obras do Infraspeak com o início real: o plano esticou até hoje e a lista dizia «no prazo»): o atraso conta também o que o
+  // plano já andou face ao orçamento (a derrapagem do Estúdio), menos o que o gestor deu como certo («Está certo?» → OK)
+  const atraso = grupo === "curso" ? Math.max(0, fimProvavel - fimPlano) + Math.max(0, derrapagem(p) - (p.fimAceite?.dias ?? 0)) : 0;
   const tHoje = grupo === "curso" ? p.tasks.find((t) => t.dia <= p.dia && p.dia < t.dia + t.dur) ?? null : null;
   const fase = (tHoje?.fase ?? [...p.tasks].sort((a, b) => a.dia - b.dia)[0]?.fase) ?? null;
   const total = p.tasks.reduce((a, t) => a + t.h, 0);

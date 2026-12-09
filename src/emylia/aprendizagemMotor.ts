@@ -122,7 +122,8 @@ export function erroDaObra(d: Pick<Negocio, "id" | "nome" | "obra">): ErroObra |
 export function aprender(deals: readonly Negocio[], exceto?: number): Aprendizagem {
   const obs: Observacao[] = [], oh: ObsHoras[] = [], erros: ErroObra[] = [];
   for (const d of deals) {
-    if (d.id === exceto || d.perdido || !d.obra?.plano) continue;
+    // 9/12: as obras vindas do Infraspeak (tarefas passadas dadas como feitas, a última esticada até hoje) não ensinam durações
+    if (d.id === exceto || d.perdido || !d.obra?.plano || d.obra.infraspeak) continue;
     try {
       const o = observacoesDaObra(d);
       obs.push(...o.dias); oh.push(...o.horas);

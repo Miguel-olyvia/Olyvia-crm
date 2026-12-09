@@ -551,7 +551,10 @@ export interface Negocio {
     /** 21/10: a conversa com o cliente sobre a obra (a página da obra e o portal do cliente) */
     chat?: MensagemObra[];
     /** 3/11: os problemas que o cliente reportou na conversa e o que o gestor decidiu (problemasCliente.ts) */
-    problemas?: ProblemaCliente[] };
+    problemas?: ProblemaCliente[];
+    /** 9/12 (Rúben: «ter tudo real»): a obra veio do Infraspeak com o início real e as tarefas passadas dadas como feitas (pedidos, início,
+     *  atraso real). Não ensina a aprendizagem: as durações são as do plano esticado, não as vistas em obra. */
+    infraspeak?: Record<string, unknown> | null };
   /** Os trabalhos a mais depois do contrato assinado (adendas.ts). */
   adendas?: Adenda[];
   /** 23/10 (2.0): a conta real do cliente no portal, criada no envio (estadoContaPortal.ts): a criar, pronta ou com erro. */
