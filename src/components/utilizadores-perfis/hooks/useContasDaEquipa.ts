@@ -73,7 +73,7 @@ export function useContasDaEquipa(ligado = true): GestaoContas | null {
     // a conta já existia (de outra empresa): a base só a juntou a esta, sem devolver o id; a ligação à ficha faz-se na ficha do utilizador
     if (!("id" in r) || !r.id) return { ok: true, aviso: r.aviso ?? "A conta já existia: foi juntada à empresa. Ligue-a à ficha do RH em «Perfil e permissões»." };
     const l = await ligarPessoaRhNaBase(pessoaId, r.id);
-    if (!l.ok) return { ok: false, erro: `A conta foi criada, mas não ficou ligada à ficha do RH: ${l.erro}` };
+    if (l.ok === false) return { ok: false, erro: `A conta foi criada, mas não ficou ligada à ficha do RH: ${l.erro}` };
     return { ok: true };
   }, [org, acoes]);
 

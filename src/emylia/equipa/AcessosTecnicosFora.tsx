@@ -117,7 +117,7 @@ export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem, a
     const nome = tec(pessoa)?.n ?? "";
     setAFazer(true); setErroAcao(null); setAviso(null);
     const r = await contas.criarConta({ pessoaId: pessoa, nome, email: mail, funcaoId });
-    if (!r.ok) { setAFazer(false); setErroAcao({ pessoa, t: r.erro }); await ler(); return; }
+    if (r.ok === false) { setAFazer(false); setErroAcao({ pessoa, t: r.erro }); await ler(); return; }
     if (r.aviso) { setAFazer(false); setAviso(r.aviso); setQuem(""); setEmail(""); await ler(); return; }
     const l = await darPrimeiraEntrada(sb, org, pessoa);
     setAFazer(false);
