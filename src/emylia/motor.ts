@@ -4,6 +4,8 @@
 
 import type { DadosLead } from "./real/dadosDaLead";
 import type { FaturaReg } from "./v2/financeiro";
+import { juntarLinhas, opcaoPagamento, tipoDaDivisao } from "./importarObra/ligar";
+import type { ObraImportada } from "./importarObra/tipos";
 import { erroZonasLinha, limparZonas, porZona, type GrupoZona, type ZonaLinha } from "./zonasOrcamento";
 import { anteciparInicio, diferencas, fimDe, guardarBase, inicioMinimo, mudarDuracao, mudarExtensao, mudarHoras, mudarInicio, reporBase, type BaseTarefa } from "./ajustesPlano";
 import { diasSemTrabalho, extensaoDasPartes, partesDe, type ParteBarra } from "./partesBarra";
@@ -59,7 +61,7 @@ import { origemAtual, pedirRota } from "./navegacao";
 import { CAMPOS_COM_EFEITO, PREFIXO_LEV, efeitosDoLevantamento } from "./efeitosLevantamento";
 import { AREA, CONTACTO, ESCOLHAS, EXTERIOR, FINANCEIRO, INTERIOR, LEAD, OBRA, PROPOSTA, RES_INTERESSADO, RES_NUMERO_ERRADO, RES_PERDA, RES_RELIGAR, RESULTADOS_CHAMADA, efetivo, emFalta, grupoVisita, type CfgCampos, type Grupo } from "./campos";
 import { isoDoDia, rotuloVaga, vagaDe, type Vaga } from "./vagaData";
-import { RESPONSAVEIS_OBRA, chaveBase, divisaoPrincipal, divisoesEscolhidas, gruposArea, juntarDivisoes, prefixoDivisao, reorganizarDivisoes } from "./campos";
+import { CHAVE_PRINCIPAL, RESPONSAVEIS_OBRA, chaveBase, divisaoPrincipal, divisoesEscolhidas, gruposArea, juntarDivisoes, prefixoDivisao, reorganizarDivisoes } from "./campos";
 import { equipaDe as equipaDeObra } from "./equipa/equipasObra";
 import { quemVaiPorOmissao } from "./equipa/membros";
 import { TECNICOS, ausenteNoRh, custoHoraDe, garantirTecnicos, perfilDoTecnico, temAusenciasRh, tecnicosIniciais, usarTecnicos, type FichaTecnico, type Tecnico } from "./equipa/tecnicos";
@@ -2859,6 +2861,77 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
         local: p.morada.trim(), origem: "site", quando: agora(), f: { origem: "Formulário", ...(p.email ? { email: p.email.trim() } : {}), ...(p.morada ? { morada: p.morada.trim() } : {}) },
         hist: [{ t: `Pedido pelo formulário${p.formulario ? " «" + p.formulario + "»" : ""}`, q: agora(), k: "a" }], fresh: true }));
       avisar({ msg: "Pedido trazido para a Olyvia", sub: `${p.nome} · fase ${FASES[0]}`, kind: "ok" });
+      return id;
+    },
+    /** 9/12 (Rúben: «permitas importar um contrato e a planta e fotos e ele gera todo o plano de obra»): uma obra JÁ VENDIDA entra de uma vez
+     *  (importarObra/): o negócio com o cliente e a morada da obra; o orçamento com as linhas e os preços do contrato (os serviços e os produtos do
+     *  Catálogo pelo SKU, o resto como linhas livres), repartido pelas divisões das plantas (as zonas: o plano faz uma tarefa por divisão); a
+     *  proposta aceite e o contrato assinado (fora da Olyvia: o PDF anexa-se a seguir, real/importarObraReal.ts); e o plano da obra gerado do
+     *  orçamento, por aprovar pelas Operações. Segue o Financeiro (a fatura e o pagamento). Nada vai ao cliente. Devolve o número (-1: não criou). */
+    importarObra(m: ObraImportada): number {
+      for (const p of ["orcamento.editar", "proposta.decidir", "contrato.editar"] as const) if (!exigePerm(p)) return -1;
+      const nome = m.nome.trim();
+      if (!nome || !m.linhas.length) { avisar({ msg: "A obra não foi importada", sub: !nome ? "Falta o nome do cliente." : "Não há linhas para o orçamento.", kind: "bad" }); return -1; }
+      const L = LINHAS[m.linha], hoje = agora();
+      const { email: emailTel, telefone } = separarContacto(m.tel);
+      const email = (m.email && emailOk(m.email) ? m.email : emailTel) || "";
+      const zonas = limparZonas(m.zonas);
+      const id = S.seq++;
+      const tipos = [...new Set(m.divisoes.map((x) => tipoDaDivisao(x.tipo)).filter((x): x is string => !!x))];
+      const pd = m.divisoes[0]?.pe_direito_m;
+      const pe = pd && pd > 1.5 ? (pd >= 2.95 ? "3 m ou mais" : `${String(Math.round(pd * 10) / 10).replace(".", ",")} m`) : "";
+      const d = novoDeal({ id, nome, tel: telefone || m.tel.trim(), linha: m.linha, servico: L.n, local: [m.morada, m.localidade].filter(Boolean).join(", "),
+        origem: "contrato importado", quando: hoje, fresh: true,
+        f: {
+          ...(email ? { email } : {}), morada: m.morada, cp: m.cp, localidade: m.localidade,
+          pedido: m.resumo || `Obra importada do contrato${m.refs.length ? " " + m.refs.join(", ") : ""}`,
+          ...(m.pagamento ? { pagamento: opcaoPagamento(m.pagamento) } : {}),
+          ...(tipos.length ? { diag_tipo_area: tipos.join(", "), [CHAVE_PRINCIPAL]: tipos[0] } : {}),
+          ...(pe && ["2,4 m", "2,5 m", "2,6 m", "2,7 m", "2,8 m", "3 m ou mais"].includes(pe) ? { diag_pe_direito_m: pe } : {}),
+        },
+        hist: [{ t: `Obra importada do contrato${m.refs.length ? " (" + m.refs.join(", ") + ")" : ""} · ${m.linhas.length} linhas · ${zonas.length || 1} ${zonas.length === 1 ? "divisão" : "divisões"}`, q: hoje, k: "a" }] });
+      // os produtos ficam na visita (é por eles que a encomenda de cliente sabe o que comprar), sem o serviço que trazem: a instalação vem na sua
+      // linha do contrato; o preço de venda é o do contrato
+      const linhas: LinhaOrc[] = [];
+      const prod: ProdVisita[] = [];
+      for (const j of juntarLinhas(m.linhas)) {
+        const zs = zonas.length > 1 && j.zonas.length ? j.zonas.filter((z) => zonas.includes(z.z)) : [];
+        const comZonas = zs.length && Math.abs(zs.reduce((a, z) => a + z.q, 0) - j.q) < 0.001 ? { zonas: zs.map((z) => ({ z: z.z, q: r2(z.q) })) } : {};
+        if (j.alvo.tipo === "servico") {
+          const s = garantirServico(S, j.alvo.sid);
+          if (s) {
+            const l = linhaSvc(d, S, j.alvo.sid, j.q, s) as Extract<LinhaOrc, { t: "svc" }>;
+            l.pu = j.pu;
+            if (j.iva !== (s.iva ?? 6)) l.iva = j.iva; else delete l.iva;
+            linhas.push({ ...l, ...comZonas });
+            d.visita.extra[j.alvo.sid] = j.q;
+            continue;
+          }
+        }
+        if (j.alvo.tipo === "produto") {
+          const v: ProdVisita = { ...fotografia(j.alvo.produto, j.q, false, S.cfg.alvo), pvp: j.pu };
+          delete v.svc; delete v.fator;
+          prod.push(v);
+          const [l] = linhasDosProdutos([v]) as Extract<LinhaOrc, { t: "mat" }>[];
+          if (l) { linhas.push({ ...l, preco: r2(j.total), ...(j.iva !== 23 ? { iva: j.iva } : {}), ...comZonas }); continue; }
+        }
+        const dl = linhas.some((x) => x.t === "mat" && x.d === j.d) ? `${j.d} (${j.sku ?? linhas.length})` : j.d;
+        linhas.push({ t: "mat", d: dl, custo: 0, preco: r2(j.total), iva: j.iva, livre: { q: j.q, un: j.un, pu: j.pu }, ...comZonas });
+      }
+      d.visita.prod = prod;
+      d.visita.fechada = true;
+      d.orc = { modelo: L.modelo, linhas, desconto: Math.max(0, Math.min(50, m.desconto || 0)), vendaDireta: false, verif: true, aprov: "ok", enviada: hoje, aceite: hoje,
+        contrato: "assinado", avisosVistos: {}, ...(zonas.length > 1 ? { zonas } : {}), ...(m.inicio ? { inicioObra: m.inicio } : {}),
+        precosMan: Object.fromEntries(linhas.flatMap((l) => (l.t === "mat" ? [[l.d, l.preco] as const] : []))) };
+      S.deals.unshift(d);
+      congelarProposta(d, S, hoje);
+      congelarTotalAceite(d, S);
+      log(d, "Proposta aceite e contrato assinado fora da Olyvia (importados do contrato)");
+      criarCliente(S, d);
+      fase(d, 4);
+      prepararObra(d);
+      S.view = "negocio"; S.deal = id; S.confirmPerda = null;
+      avisar({ msg: "Obra importada", sub: `${nome} · ${d.orc.linhas.length} linhas · plano da obra com ${d.obra.plano?.tasks.length ?? 0} tarefas, por aprovar`, kind: "ok" });
       return id;
     },
     /** 19/11 (auditoria): regista a chamada com o resultado escolhido (sem valor por omissão). Na Lead passa a Contacto; no Contacto é mais

@@ -95,6 +95,11 @@ import { definirEstadoVivo } from "@/emylia/estadoVivo";
 import { carregarEquipasObra } from "@/emylia/equipa/equipasObra";
 import { aplicarFaturacao, lerFaturacaoDaFicha, precisaDaFicha } from "@/emylia/real/faturacaoDaFicha";
 import { definirDadosPagamento, lerDadosPagamento } from "@/emylia/pagamentoCliente";
+import { ImportarObra } from "@/emylia/importarObra/ImportarObra";
+import { anexarFicheirosDaObra } from "@/emylia/real/importarObraReal";
+import { CATALOGO_TODO } from "@/emylia/catalogo";
+import type { ObraImportada } from "@/emylia/importarObra/tipos";
+import type { FicheiroObra } from "@/emylia/real/importarObraReal";
 import "@/emylia/prototipo.css";
 import "@/emylia/blocosPagina.css";
 
@@ -151,6 +156,8 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
   // (super-admin no ambiente de testes, como as Ferramentas de teste). Um user real não os vê — tem o seu papel e pronto.
   const [andaimeTeste, setAndaimeTeste] = useState(false);
   const [modoTesteAberto, setModoTesteAberto] = useState(lerModoTesteAberto);
+  // 9/12: «Importar uma obra já vendida» (importarObra/ImportarObra.tsx)
+  const [importarAberto, setImportarAberto] = useState(false);
   const alternarModoTeste = () => setModoTesteAberto((v) => {
     try { sessionStorage.setItem(CHAVE_MODO_TESTE, v ? "0" : "1"); } catch { /* sem armazenamento: fica só nesta página */ }
     return !v;
@@ -1111,6 +1118,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
     ...(verTecnicos ? { verTecnicos: { escolher: (id: string) => navigate({ search: "?tec=" + encodeURIComponent(id) }), soLer: !pode("negocios.obra.planear") } } : {}),
     podeCriarNegocio: pode("pessoas.create"), podeVerNegocio: pode("pessoas.view"), podeVerInventario: podeRota("client_orders.view"),
     podeVerCatalogo: podeRota("services.view"),
+    ...(pode("pessoas.create") && pode("negocios.orcamento.editar") && pode("negocios.proposta.decidir") && pode("negocios.contrato.editar") ? { importarObra: () => setImportarAberto(true) } : {}),
     idNegocioBase: (numero) => refs.current.get(numero)?.id ?? null,
     // a leitura reduzida também quando é a da conta REAL: os dados que a base não devolveu não se desenham como se existissem
     ...(soExecucao || soExecucaoReal ? { leituraReduzida: true } : {}) };
@@ -1127,6 +1135,22 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
   const temModoTeste = !verTecnicos && !soOMeuDia && andaimeTeste;
   if (isLoading) return <OlyviaLoader className="min-h-[50vh] p-6" />;
   if (!org) return <div className="p-6">Escolha uma organização para ver os negócios.</div>;
+  // 9/12: cria a obra importada pela ação do motor (como um clique), espera que fique gravada na base e anexa-lhe os ficheiros
+  const criarObraImportada = async (m: ObraImportada, fs: FicheiroObra[], aoPasso: (t: string) => void): Promise<{ id: number; falhas: string[] } | null> => {
+    if (!org) return null;
+    let id = -1;
+    run(() => { id = A.importarObra(m); });
+    if (id < 0) return null;
+    aoPasso("A gravar o negócio, o orçamento e o plano…");
+    const esperar = async () => { await gravar(); while (aGravar.current) await new Promise((r) => setTimeout(r, 300)); };
+    await esperar();
+    for (let k = 0; k < 10 && !refs.current.get(id); k++) { await new Promise((r) => setTimeout(r, 600)); await esperar(); }
+    if (!refs.current.get(id)) throw new Error(`O negócio ${id} foi criado no ecrã mas a base não o gravou. Veja o aviso «Não gravou».`);
+    const falhas = await anexarFicheirosDaObra(org, id, fs, aoPasso);
+    redesenhar();
+    return { id, falhas };
+  };
+
   return (
     // 04/11/2026: a permissão real de mandar a proposta / o contrato ao portal, para os botões dos passos (permPortalPasso.tsx)
     <PermPortalNegocios>
@@ -1135,6 +1159,11 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
     <div className="pn calma pg-root min-h-full bg-background" data-vista={S.view}>
       {/* 25/11 (plano «Obra Viva», etapa 3a): os agentes vigiam todas as obras enquanto a Olyvia está aberta (não desenha nada) */}
       {pronto && !verTecnicos && !soOMeuDia && <VigiaAgentes ctx={ctx} />}
+      {ctx.importarObra && (
+        <ImportarObra aberto={importarAberto} fechar={() => setImportarAberto(false)} org={org}
+          servicos={CATALOGO_TODO.map((c) => ({ id: c.id, n: c.n, un: c.un, ...(c.sku ? { sku: c.sku } : {}) }))}
+          criar={criarObraImportada} abrirObra={(id) => run(() => { A.abrirPlano(id); })} />
+      )}
       {/* 4/12 (Rúben: «parece que tenho um site a abrir dentro do site»): sem barra no topo; a página começa logo pelo conteúdo. As vistas
           abrem-se pelo menu lateral. O «A ver como» e o «Simular função» (andaime de teste, 13/11) ficam atrás de um botão discreto
           «Modo de teste», só para o super-admin no ambiente de teste, e abrem-se na própria linha, sem janela por cima. */}

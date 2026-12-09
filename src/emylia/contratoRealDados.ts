@@ -79,23 +79,29 @@ export async function pdfDoContrato(caminho: string): Promise<Blob> {
 export async function anexarContratoReal(org: string, numero: number, f: File): Promise<ContratoReal> {
   const recusa = porqueRecusarPdf(f);
   if (recusa) throw new Error(recusa);
+  return anexarAoNegocio(org, numero, f, { tipo: DOC_CONTRATO_ASSINADO, notas: `Contrato assinado (PDF) do negócio ${numero}` });
+}
+
+/** 9/12 (importar uma obra): um anexo qualquer do negócio (a proposta original, uma planta), pelo mesmo caminho do contrato assinado:
+ *  quarentena, validate-upload, e a linha em `documents` ligada ao contrato (ou à proposta), interna (visible_to_client = false). */
+export async function anexarAoNegocio(org: string, numero: number, f: File, o: { tipo: string; notas: string }): Promise<ContratoReal> {
   const l = await ligacoesDoNegocio(org, numero);
   if (!l) throw new Error("Este negócio ainda não está gravado na base.");
   const alvo = l.contratos[0] ? { tipo: "contract", id: l.contratos[0] } : l.propostas[0] ? { tipo: "proposal", id: l.propostas[0] } : null;
   if (!alvo) throw new Error("Este negócio ainda não tem a proposta gravada na base.");
   const caminho = `${org}/${alvo.tipo}/${alvo.id}/${generateSecureFileName(f)}`;
+  const mime = f.type || (/\.pdf$/i.test(f.name) ? "application/pdf" : "application/octet-stream");
   try {
     const { data: u } = await supabase.auth.getUser();
     const quem = u.user ? (await sbAny.from("anew_users").select("id").eq("auth_user_id", u.user.id).maybeSingle()).data?.id ?? null : null;
-    const up = await supabase.storage.from(QUARENTENA).upload(caminho, f, { contentType: "application/pdf" });
+    const up = await supabase.storage.from(QUARENTENA).upload(caminho, f, { contentType: mime });
     if (up.error) throw up.error;
     const v = await supabase.functions.invoke("validate-upload", { body: { quarantineBucket: QUARENTENA, finalBucket: BUCKET, path: caminho } });
     const vr = parseValidateUploadResponse(v.data);
     if (v.error || !vr.ok) throw new Error(await resolveValidateUploadErrorMessage(vr, v.error));
     const ins = await sbAny.from("documents").insert({
       organization_id: org, entity_type: alvo.tipo, entity_id: alvo.id, file_name: f.name, file_url: caminho,
-      file_type: "application/pdf", file_size: f.size, document_type: DOC_CONTRATO_ASSINADO,
-      notes: `Contrato assinado (PDF) do negócio ${numero}`, uploaded_by: quem, visible_to_client: false,
+      file_type: mime, file_size: f.size, document_type: o.tipo, notes: o.notas, uploaded_by: quem, visible_to_client: false,
     }).select("id, created_at").single();
     if (ins.error) { await supabase.storage.from(BUCKET).remove([caminho]); throw ins.error; }
     return { id: ins.data.id, nome: f.name, caminho, quando: new Date(ins.data.created_at).toLocaleDateString("pt-PT"), tamanho: f.size };

@@ -1,0 +1,99 @@
+// 9/12: importar uma obra já vendida (a proposta da Mudelar com «bundles», várias casas de banho). A ligação ao Catálogo pelo SKU, as
+// divisões, os totais, e a ação do motor: o negócio aceite, com o contrato assinado, as zonas e o plano da obra por aprovar.
+import { describe, expect, it } from "vitest";
+import { acoes, seed, tot } from "../motor";
+import { CATALOGO_TODO } from "../catalogo";
+import type { Produto } from "../v2/catalogoModelo";
+import { divisaoDaLinha, juntarLinhas, ligarLinhas, linhaDaObra, obraParaMotor, opcaoPagamento, skusDeProdutos, taxaDe, totaisDasLinhas } from "./ligar";
+import type { ObraLida } from "./tipos";
+
+const comSku = CATALOGO_TODO.filter((c) => c.sku);
+const S1 = comSku[0], S2 = comSku[1];
+const BASE: Produto = { id: "p-base", n: "Base de Duche STONE PLUS 75x200", custo: 150, un: "un", marca: "", fornecedor: "", data: "2026-12-01", no: null, sku: "DBBD0026", servico: S1.id };
+
+const lida = (): ObraLida => ({
+  cliente: { nome: "Paulo Peralta", telefone: "932 642 401", email: "paulo@exemplo.pt", rua: "Rua da Colónia 514, 3.º Dto", codigo_postal: "4410 191", localidade: "São Félix da Marinha" },
+  referencias: { proposta: "P-2026-0297", contrato: "CC-2026-0336", processo: "MD 1586" },
+  divisoes: [
+    { nome: "Casa de banho comum", tipo: "casa de banho", area_m2: 4, pe_direito_m: 2.4, pavimento_m2: 5, revestimento_m2: 20, escolhas: null, notas: null },
+    { nome: "casa de banho suite", tipo: "casa de banho", area_m2: null, pe_direito_m: null, pavimento_m2: null, revestimento_m2: null, escolhas: null, notas: null },
+  ],
+  linhas: [
+    { sku: S1.sku!, descricao: S1.n, un: "UN", qt: 1, preco_un: 100, iva: 6, total: 100, bundle: "[BUNDLE] Base", divisao: "Casa de banho comum", detalhe: null },
+    { sku: "DBBD0026", descricao: "Base de Duche STONE PLUS 75x200", un: "UN", qt: 1, preco_un: 291, iva: 23, total: 291, bundle: "[BUNDLE] Base", divisao: "Casa de banho comum", detalhe: null },
+    { sku: S1.sku!, descricao: S1.n, un: "UN", qt: 2, preco_un: 100, iva: 6, total: 200, bundle: null, divisao: "Casa de Banho Suite", detalhe: null },
+    { sku: S2.sku!.toLowerCase(), descricao: S2.n, un: S2.un, qt: 3, preco_un: 10, iva: 6, total: 30, bundle: null, divisao: "suite", detalhe: null },
+    { sku: "XPTO9", descricao: "Tomada c/tampa", un: "un", qt: 2, preco_un: 8, iva: 23, total: 16, bundle: null, divisao: null, detalhe: null },
+    { sku: null, descricao: "Linha sem quantidade", un: "un", qt: 0, preco_un: 5, iva: 23, total: 0, bundle: null, divisao: null, detalhe: null },
+  ],
+  totais: { subtotal_sem_iva: 637, desconto_pct: 5, desconto_valor: -31.85, total_sem_iva: 605.15 },
+  pagamento: [{ pct: 50, quando: "Adjudicação" }, { pct: 25, quando: "Início da Obra" }, { pct: 25, quando: "Fim da Obra" }],
+  resumo: "Duas casas de banho.", avisos: [],
+});
+
+describe("ligar a proposta ao Catálogo", () => {
+  it("serviço pelo SKU (sem ligar a maiúsculas), produto pelo SKU procurado, o resto livre; linhas sem quantidade saem", () => {
+    const L = ligarLinhas(lida(), CATALOGO_TODO, new Map([["DBBD0026", BASE]]));
+    expect(L.map((l) => l.alvo.tipo)).toEqual(["servico", "produto", "servico", "servico", "livre"]);
+    expect(L[4].porque).toMatch(/XPTO9/);
+    expect(skusDeProdutos(lida(), CATALOGO_TODO)).toEqual(["DBBD0026", "XPTO9"]);
+  });
+  it("a divisão de cada linha é uma das divisões (sem ligar a acentos e maiúsculas; «suite» é a da suite; sem divisão, a primeira)", () => {
+    const divs = ["Casa de banho comum", "Casa de banho suite"];
+    expect(divisaoDaLinha("Casa de Banho Suite", divs)).toBe("Casa de banho suite");
+    expect(divisaoDaLinha("suite", divs)).toBe("Casa de banho suite");
+    expect(divisaoDaLinha(null, divs)).toBe("Casa de banho comum");
+  });
+  it("o mesmo serviço em duas divisões fica numa linha repartida pelas zonas", () => {
+    const J = juntarLinhas(ligarLinhas(lida(), CATALOGO_TODO, new Map([["DBBD0026", BASE]])));
+    const s1 = J.find((j) => j.alvo.tipo === "servico" && j.alvo.sid === S1.id)!;
+    expect(s1.q).toBe(3);
+    expect(s1.total).toBe(300);
+    expect(s1.zonas).toEqual([{ z: "Casa de banho comum", q: 1 }, { z: "Casa de banho suite", q: 2 }]);
+  });
+  it("o desconto em percentagem sai do valor; os totais com IVA por linha; o pagamento numa das condições da app", () => {
+    const m = obraParaMotor(lida(), ligarLinhas(lida(), CATALOGO_TODO, new Map([["DBBD0026", BASE]])));
+    expect(m.desconto).toBe(5);
+    expect(m.cp).toBe("4410-191");
+    expect(m.linha).toBe("wc");
+    expect(m.zonas).toEqual(["Casa de banho comum", "Casa de banho suite"]);
+    expect(opcaoPagamento(m.pagamento)).toBe("50% + 25% no arranque + 25% no fim");
+    const T = totaisDasLinhas([{ q: 1, pu: 100, iva: 6 }, { q: 1, pu: 100, iva: 23 }], 10);
+    expect(T).toEqual({ subtotal: 200, semIva: 180, iva: 26.1, total: 206.1 });
+    expect([taxaDe(0), taxaDe(6), taxaDe(23), taxaDe(null)]).toEqual([0, 6, 23, 23]);
+    expect(linhaDaObra([{ tipo: "cozinha" }, { tipo: "casa de banho" }])).toBe("geral");
+  });
+});
+
+describe("a ação do motor: importarObra", () => {
+  it("cria o negócio aceite, com o contrato assinado, as linhas e preços do contrato, as zonas e o plano por aprovar", () => {
+    const S = seed(); S.role = "direcao";
+    const A = acoes(S, () => {}, (fn) => fn());
+    const m = obraParaMotor(lida(), ligarLinhas(lida(), CATALOGO_TODO, new Map([["DBBD0026", BASE]])), { inicio: "2026-12-14" });
+    const id = A.importarObra(m);
+    expect(id).toBeGreaterThan(0);
+    const d = S.deals.find((x) => x.id === id)!;
+    expect(d.fase).toBe(4);
+    expect(d.orc!.aceite).toBeTruthy();
+    expect(d.orc!.contrato).toBe("assinado");
+    expect(d.orc!.zonas).toEqual(["Casa de banho comum", "Casa de banho suite"]);
+    expect(d.orc!.inicioObra).toBe("2026-12-14");
+    expect(d.f.cp).toBe("4410-191");
+    expect(d.f.pagamento).toBe("50% + 25% no arranque + 25% no fim");
+    // o produto vai à visita sem o serviço que traz (a instalação é a linha do contrato)
+    expect(d.visita.prod).toEqual([expect.objectContaining({ id: "p-base", q: 1, pvp: 291 })]);
+    expect(d.visita.prod![0].svc).toBeUndefined();
+    const s1 = d.orc!.linhas.find((l) => l.t === "svc" && l.sid === S1.id)!;
+    expect(s1).toMatchObject({ q: 3, pu: 100, zonas: [{ z: "Casa de banho comum", q: 1 }, { z: "Casa de banho suite", q: 2 }] });
+    // o total sem IVA é o do contrato (637 com 5% de desconto)
+    expect(Math.round(tot(d, S).pf * 100) / 100).toBe(605.15);
+    expect(d.obra.plano?.estado).toBe("por aprovar");
+    expect(d.obra.plano!.tasks.length).toBeGreaterThan(0);
+  });
+  it("sem nome ou sem linhas não cria", () => {
+    const S = seed(); S.role = "direcao";
+    const A = acoes(S, () => {}, (fn) => fn());
+    const m = obraParaMotor(lida(), []);
+    expect(A.importarObra(m)).toBe(-1);
+  });
+});

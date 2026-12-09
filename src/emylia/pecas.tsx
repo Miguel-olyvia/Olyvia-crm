@@ -23,6 +23,9 @@ export interface Ctx {
     soLer?: boolean };
   /** 09/11: false: quem entrou não pode criar negócios (pessoas.create): o «Novo negócio» não aparece. Sem isto (o protótipo, os testes), aparece. */
   podeCriarNegocio?: boolean;
+  /** 9/12: abre «Importar uma obra já vendida» (a proposta, o contrato, as plantas e as fotografias → o negócio aceite com o plano da obra).
+   *  Só a quem pode editar o orçamento, registar a aceitação e mudar o contrato. Sem isto, o botão não aparece. */
+  importarObra?: () => void;
   /** 09/11 (20270111100000): quem entrou só lê as obras (sem pessoas.view, com negocios.obra.executar): o negócio vem reduzido (sem dinheiro)
    *  e a conversa com o cliente, a ficha do negócio e o Inventário não são dele; as Operações não os mostram. */
   leituraReduzida?: boolean;

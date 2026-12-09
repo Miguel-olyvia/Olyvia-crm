@@ -1,7 +1,7 @@
 // A lista de Negócios na proposta simples: uma coluna por fase, cartões com
 // três linhas (quem, o quê, o próximo passo). No telemóvel, uma fase de cada vez.
 import { useState } from "react";
-import { ArrowRight, Plus, Search } from "lucide-react";
+import { ArrowRight, FileUp, Plus, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { FASES, aberto, eur, proximo, tot, type Negocio } from "./motor";
@@ -18,7 +18,7 @@ import { LigacaoNegocio } from "./LigacaoNegocio";
 const POR_COLUNA = 10;
 const FILTROS: [string, string][] = [["meus", "Os meus"], ["todos", "Todos"], ["atraso", "Com atraso"], ["wc", "Casa de banho"], ["coz", "Cozinha"]];
 
-export function NegociosSimples({ S, A, go, run, q, setQ, podeCriarNegocio }: Ctx) {
+export function NegociosSimples({ S, A, go, run, q, setQ, podeCriarNegocio, importarObra }: Ctx) {
   // 17/11: sem acentos dos dois lados («ruben carvalho» encontra «Rúben Carvalho», como se diz à Olyvia ou se escreve à pressa)
   const semAcento = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   const f = S.filtro, ql = semAcento(q.trim());
@@ -90,6 +90,7 @@ export function NegociosSimples({ S, A, go, run, q, setQ, podeCriarNegocio }: Ct
         <div className="flex flex-wrap items-center gap-3">
           <SeletorModo modo={modo} mudar={setModo} />
           {/* 09/11: só a quem pode criar negócios (pessoas.create) */}
+          {importarObra && <Button size="lg" variant="outline" onClick={importarObra}><FileUp className="mr-2 h-4 w-4" aria-hidden="true" />Importar obra</Button>}
           {podeCriarNegocio !== false && <Button size="lg" onClick={go(() => { A.novo(); setFaseMovel(0); setModo("quadro"); })}><Plus className="mr-2 h-4 w-4" />Novo negócio</Button>}
         </div>
       </header>
