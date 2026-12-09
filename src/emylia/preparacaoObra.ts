@@ -707,6 +707,8 @@ const faltaEcAdenda = (n: string, S?: object | null): string => (ecNoServidor(S)
  *  em vez de «emitir» (uma ação que lá não existe). */
 export function faltaParaArrancar(d: Negocio, db?: Inventario | null, S?: Estado | null): string[] {
   const p = d.obra.plano, F: string[] = [];
+  // 9/12: obra importada (Operações à parte): só o plano aprovado segura o arranque
+  if (d.opsIndependente) return !p || p.estado === "por aprovar" ? ["aprovar o plano"] : [];
   // 12/11 (Rúben: as medidas e o plano depois do Financeiro): primeiro o pagamento; depois, ao mesmo tempo, as medidas e o plano
   // (11/11: «em simultâneo»); com os dois, o contrato; assinado, a encomenda de cliente
   if (!d.fin.pago) F.push(d.fin.fatura ? "receber o pagamento" : "registar a fatura do ERP e receber o pagamento");

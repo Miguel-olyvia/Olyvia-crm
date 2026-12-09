@@ -8,7 +8,7 @@ import { SinalAoVivo } from "./SinalAoVivo";
 import { useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, ChevronRight, FileWarning, MapPin, Search, Truck, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { TECS, aberto, conflitos, type Negocio } from "./motor";
+import { TECS, aberto, conflitos, medidasEPlanoAbertos, type Negocio } from "./motor";
 import { COR_FASE } from "./planoObra";
 import { FASES_OBRA } from "./fasesObra";
 import { faltaParaArrancar, ocupacaoDosTecnicos, rotuloDia } from "./preparacaoObra";
@@ -74,7 +74,7 @@ export function ListaObras(ctx: Ctx) {
       for (const x of contasDaObra(ctx, o, S, r0).propostas) { const m = modoDa(x, o.obra.agentes); if (m === "pede") pedem++; else if (m === "prazo") comPrazo++; }
     } catch { /* sem agentes nesta obra */ }
     const r = resumoDaObra(p, {
-      pedem, comPrazo, conflitos: conflitos(p).length, faltaMat: !!r0 && !r0.pronta, prevMat, pago: !!o.fin.pago,
+      pedem, comPrazo, conflitos: conflitos(p).length, faltaMat: !!r0 && !r0.pronta, prevMat, pago: medidasEPlanoAbertos(o),
       faltaArrancar: p.estado === "aprovado" ? faltaParaArrancar(o, db, S) : [],
       auto: o.obra.auto ? (o.obra.auto.estado === "assinado" ? "assinado" : "por assinar") : null,
     });

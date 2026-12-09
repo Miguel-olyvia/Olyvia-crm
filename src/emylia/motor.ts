@@ -467,6 +467,10 @@ export const comoAssinou = (a: Assinatura): string => a.tipo === "digital" ? "Ch
 
 export interface Negocio {
   id: number;
+  /** 9/12 (Rúben: «tratar o módulo de operações como um módulo à parte que não depende de tudo o que vem antes»): obra importada (vendida
+   *  fora da Olyvia). As Operações não esperam pelo pagamento, pelas medidas, pelo contrato, pela encomenda de cliente nem pelas parcelas:
+   *  só pelo plano aprovado. Quem o dá é a base (negocios.ops_independente, neg_importar_venda_fechada); o ecrã só o lê. */
+  opsIndependente?: boolean;
   nome: string;
   tel: string;
   linha: LinhaId;
@@ -1640,7 +1644,7 @@ export interface Proximo {
 // 16/11 (o fluxo em vigor): proposta assinada → contrato assinado (ou só a proposta, na venda direta) → pagamento validado e fatura →
 // as medidas e o plano (ao mesmo tempo) → se a retificação muda o valor, a fatura dela no Financeiro (adenda do acerto, sem o cliente
 // assinar; se baixa, a nota de crédito) → encomenda de cliente e obra. A venda direta também espera pelo pagamento (como a base).
-export const medidasEPlanoAbertos = (d: Pick<Negocio, "fin" | "obra" | "orc">): boolean => d.fin.pago || !!d.obra.ec;
+export const medidasEPlanoAbertos = (d: Pick<Negocio, "fin" | "obra" | "orc" | "opsIndependente">): boolean => d.fin.pago || !!d.obra.ec || !!d.opsIndependente;
 /** 16/11: a adenda do acerto (a fatura da retificação) por pagar: a encomenda de cliente espera por ela (fn_neg_emitir_ec_se_pronta). */
 // 18/11: e assinada pelo cliente (antes contava só o pagamento: a de 1009 ficou paga sem o cliente a ver)
 export const retificacaoPorPagar = (d: Pick<Negocio, "adendas">): boolean =>
@@ -3006,7 +3010,12 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (soltas.length) log(d, `Ficaram como linhas livres (sem tarefa nem encomenda): ${soltas.join(", ")}`);
       criarCliente(S, d);
       fase(d, 4);
+      // 9/12 (Rúben: «o módulo de operações à parte, que não depende de tudo o que vem antes»): a obra vai direta para a fase Obra; a
+      // fatura e os pagamentos seguem no Financeiro sem segurar nada (numa organização real, é a base que marca e dá a fase 5)
+      d.opsIndependente = true;
       prepararObra(d);
+      d.fase = 5;
+      log(d, "Obra com as Operações à parte: o plano, o arranque e o auto não esperam pelo Financeiro nem pelo contrato");
       S.view = "negocio"; S.deal = id; S.confirmPerda = null;
       avisar({ msg: "Obra importada", sub: `${nome} · ${d.orc.linhas.length} linhas · plano da obra com ${d.obra.plano?.tasks.length ?? 0} tarefas, por aprovar`
         + (soltas.length ? ` · ${soltas.length} ${soltas.length === 1 ? "linha ficou livre" : "linhas ficaram livres"} (veja o histórico)` : ""), kind: soltas.length ? "" : "ok" });
@@ -5487,10 +5496,11 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (!medidasEPlanoAbertos(d)) { avisar({ msg: "Primeiro, o pagamento", sub: "O plano aprova-se depois de o Financeiro validar o pagamento", kind: "bad" }); return; }
       // 19/11 (auditoria): as medidas aceites no local vêm antes do plano (antes aprovava-se sem elas e a encomenda de cliente dava-as como
       // aceites). A base também: a encomenda de cliente só sai com elas (20270123050000)
-      if (!retificacaoAceite(d)) { avisar({ msg: "Primeiro, as medidas", sub: faltaMedirTexto(d), kind: "bad" }); return; }
+      // 9/12: a obra importada não espera pelas medidas nem pela retificação (Operações à parte)
+      if (!d.opsIndependente && !retificacaoAceite(d)) { avisar({ msg: "Primeiro, as medidas", sub: faltaMedirTexto(d), kind: "bad" }); return; }
       // 16/11 (o fluxo em vigor): se as medidas ou o plano mudaram o valor, primeiro a retificação vai ao Financeiro (ou a nota de crédito,
       // ou segue sem acerto); só depois se aprova o plano. Assim a base nunca emite a encomenda de cliente com o acerto por decidir.
-      if (acertoDoValorPendente(d)) { avisar({ msg: "Primeiro, a retificação", sub: `O valor mudou (${mudancasDeValor(d).join("; ")}). O comercial envia a retificação ao Financeiro, ou o Financeiro regista a nota de crédito; depois, aprova-se o plano`, kind: "bad" }); return; }
+      if (!d.opsIndependente && acertoDoValorPendente(d)) { avisar({ msg: "Primeiro, a retificação", sub: `O valor mudou (${mudancasDeValor(d).join("; ")}). O comercial envia a retificação ao Financeiro, ou o Financeiro regista a nota de crédito; depois, aprova-se o plano`, kind: "bad" }); return; }
       // 17/11: as tarefas da retificação assinada por quem não planeia (o comercial) entram agora, com quem aprova o plano
       juntarAcertosPendentes(d);
       if (conflitos(d.obra.plano!).length) { avisar({ msg: "Há um conflito por resolver", sub: "Troque o técnico ou adie a fase", kind: "bad" }); return; }
@@ -5503,7 +5513,8 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       // 9/11: o plano aprovado (com o pagamento validado e o contrato assinado) emite a encomenda de cliente; numa organização real, a base
       // 16/11 (o fluxo em vigor): o contrato já vem assinado antes do pagamento (ou é venda direta); a retificação que muda o valor volta ao
       // Financeiro e a encomenda espera pela fatura dela paga
-      if (!d.obra.ec && retificacaoPorPagar(d)) avisar({ msg: "Falta a retificação paga", sub: "O Financeiro fatura a retificação e valida o pagamento; depois, sai a encomenda de cliente", kind: "auto", atraso: 500 });
+      if (d.opsIndependente) { /* 9/12: obra importada: sem encomenda de cliente; os materiais tratam-se nas Operações */ }
+      else if (!d.obra.ec && retificacaoPorPagar(d)) avisar({ msg: "Falta a retificação paga", sub: "O Financeiro fatura a retificação e valida o pagamento; depois, sai a encomenda de cliente", kind: "auto", atraso: 500 });
       else if (!d.obra.ec && d.orc?.contrato !== "assinado" && !d.orc?.vendaDireta) avisar({ msg: "Falta o contrato assinado", sub: "O cliente assina o contrato no portal; depois, sai a encomenda de cliente", kind: "auto", atraso: 500 });
       else if (!d.obra.ec && d.fin.pago) {
         if (real) avisar({ msg: "A encomenda de cliente é emitida ao gravar", sub: "O plano aprovado manda-a para as Encomendas de cliente: stock reservado; o que falta vai ao fornecedor", kind: "auto", atraso: 500 });

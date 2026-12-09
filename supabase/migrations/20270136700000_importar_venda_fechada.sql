@@ -16,7 +16,7 @@
 --     signed_by_name = o nome da pessoa do negócio. Sem contrato na base, recusa (grava-se o negócio primeiro).
 --     A prova é a assinatura da empresa (P3), com quem importa, só se puder assinar contratos (fn_pode_assinar_contratos); sem ela,
 --     o negócio fica aberto com o alerta «sem prova» e alguém que assine contratos faz «Marcar como assinado».
---   - a fase passa à mínima dos documentos (fn_neg_fase_minima: 4 com a proposta aceite).
+--   - a fase passa à mínima dos documentos (fn_neg_fase_minima: 5, porque a obra fica com as Operações à parte, 20270136800000).
 --   - o ganho e a fase seguem os gatilhos de sempre (fn_neg_decidir_negocio pelos estados dos documentos).
 -- O contexto de auditoria fica com quem importou e a origem 'importacao'.
 -- Sem tabelas nem colunas novas.
@@ -121,8 +121,11 @@ BEGIN
      WHERE id = v_c;
   END IF;
 
-  -- a fase que os documentos dão (4 com a proposta aceite), como neg_guardar_negocio faria na próxima gravação; o ganho vem no fim da
-  -- transação, pelo gatilho adiado do contrato (fn_neg_fecho_contrato_trg)
+  -- 20270136800000 (Rúben, 9/12: «o módulo de operações à parte, que não depende de tudo o que vem antes»): a obra importada fica com as
+  -- Operações à parte (o plano, o arranque e o auto não esperam pelo Financeiro nem pelo contrato). Antes da fase: a fase mínima lê-o.
+  UPDATE negocios SET ops_independente = true, updated_at = now() WHERE id = p_negocio_id;
+  -- a fase que os documentos dão (5 com as Operações à parte; 4 com a proposta aceite), como neg_guardar_negocio faria na próxima
+  -- gravação; o ganho vem no fim da transação, pelo gatilho adiado do contrato (fn_neg_fecho_contrato_trg)
   UPDATE negocios SET fase = greatest(coalesce(fase, 0), public.fn_neg_fase_minima(id)), updated_at = now() WHERE id = p_negocio_id;
 
   SELECT * INTO v_neg FROM negocios WHERE id = p_negocio_id;

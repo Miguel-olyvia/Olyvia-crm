@@ -2,6 +2,8 @@
 // divisões, os totais, e a ação do motor: o negócio aceite, com o contrato assinado, as zonas e o plano da obra por aprovar.
 import { describe, expect, it } from "vitest";
 import { acoes, seed, tot } from "../motor";
+import { faltaParaArrancar } from "../preparacaoObra";
+import { faltaParaAuto, parcelaDoArranquePorPagar } from "../parcelas";
 import { CATALOGO_TODO } from "../catalogo";
 import type { Produto } from "../v2/catalogoModelo";
 import { divisaoDaLinha, duvidaIva, medDaDivisao, juntarLinhas, ligarLinhas, linhaDaObra, linhasIgnoradas, obraParaMotor, opcaoPagamento, skusDeProdutos, taxaDe, totaisDasLinhas } from "./ligar";
@@ -88,7 +90,8 @@ describe("a ação do motor: importarObra", () => {
     const id = A.importarObra(m);
     expect(id).toBeGreaterThan(0);
     const d = S.deals.find((x) => x.id === id)!;
-    expect(d.fase).toBe(4);
+    expect(d.fase).toBe(5);
+    expect(d.opsIndependente).toBe(true);
     expect(d.orc!.aceite).toBeTruthy();
     expect(d.orc!.contrato).toBe("assinado");
     expect(d.orc!.zonas).toEqual(["Casa de banho comum", "Casa de banho suite"]);
@@ -104,6 +107,14 @@ describe("a ação do motor: importarObra", () => {
     expect(Math.round(tot(d, S).pf * 100) / 100).toBe(605.15);
     expect(d.obra.plano?.estado).toBe("por aprovar");
     expect(d.obra.plano!.tasks.length).toBeGreaterThan(0);
+    // 9/12 (Operações à parte): sem pagamento, medidas nem encomenda de cliente, o plano aprova-se e a obra arranca
+    expect(d.fin.pago).toBe(false);
+    expect(faltaParaArrancar(d, null, S)).toEqual(["aprovar o plano"]);
+    expect(faltaParaAuto(S, d)).toEqual([]);
+    A.aprovarPlano(id);
+    expect(d.obra.plano!.estado).toBe("aprovado");
+    expect(faltaParaArrancar(d, null, S)).toEqual([]);
+    expect(parcelaDoArranquePorPagar(S, d)).toBeNull();
   });
   it("sem proposta nem contrato: orçamento estimado pelas divisões (repartido pelas zonas), venda direta aceite e plano por aprovar", () => {
     const S = seed(); S.role = "direcao";
@@ -118,7 +129,8 @@ describe("a ação do motor: importarObra", () => {
     expect(d.orc!.vendaDireta).toBe(true);
     expect(d.orc!.contrato).toBeNull();
     expect(d.orc!.aceite).toBeTruthy();
-    expect(d.fase).toBe(4);
+    expect(d.fase).toBe(5);
+    expect(d.opsIndependente).toBe(true);
     // a casa de banho comum tem 5 m² de pavimento; a suite, sem medidas, vale a típica (4 m²): o pavimento soma 9 e reparte-se
     expect(d.visita.med.pav).toBe(9);
     const pav = d.orc!.linhas.find((l) => l.t === "svc" && l.sid === "pav");
@@ -161,7 +173,8 @@ describe("a ação do motor: importarObra", () => {
     expect(d.dono).toBe(antes.dono);
     expect(d.hist.length).toBeGreaterThan(antes.hist);
     expect(d.orc!.vendaDireta).toBe(true);
-    expect(d.fase).toBe(4);
+    expect(d.fase).toBe(5);
+    expect(d.opsIndependente).toBe(true);
     expect(d.obra.plano?.estado).toBe("por aprovar");
     // uma lead já com proposta aceite não recebe outra obra
     expect(A.importarObra({ ...obraParaMotor(o, [], { semContrato: true }), negocioId: lead.id })).toBe(-1);

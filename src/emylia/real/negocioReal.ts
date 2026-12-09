@@ -46,6 +46,8 @@ export interface LinhaNegocioBase {
   numero: number; titulo: string; telefone: string; /** O email da entidade (neg_ler_negocios: anew_entities.email, ou o principal em anew_entity_emails). Vazio na leitura só de obra; ausente ao gravar. */ email?: string | null; fase: number; linha: string; linha_por_definir: boolean; servico_pedido: string;
   morada_obra: string; origem: string; pedido_em: string | null; dono_papel: Papel; estado: "aberto" | "perdido"; motivo_perda: string | null;
   anulado_em: string | null; anulado_por: string | null; anulado_motivo: string | null; anulado_origem: string | null;
+  /** 9/12 (20270136800000): obra importada, com as Operações à parte. Só se lê (a base dá-o; ausente nas bases sem a coluna). */
+  ops_independente?: boolean;
   fatura_numero: string | null; fatura_em: string | null; fatura_paga: boolean; recibo_numero: string | null; recibo_em: string | null;
 }
 export interface LinhaResposta { campo_chave: string; valor: string; sugerido: boolean }
@@ -511,7 +513,7 @@ export function deLinhas(L: LinhasNegocio): Negocio {
   return {
     id: n.numero, nome: n.titulo, tel: n.telefone, linha: n.linha as Negocio["linha"], ...(n.linha_por_definir ? { linhaPorDefinir: true } : {}),
     servico: n.servico_pedido, local: n.morada_obra, origem: n.origem, quando: deIso(n.pedido_em), dono: n.dono_papel, fase: n.fase, perdido: n.estado === "perdido",
-    ...(n.motivo_perda ? { motivoPerda: n.motivo_perda } : {}),
+    ...(n.motivo_perda ? { motivoPerda: n.motivo_perda } : {}), ...(n.ops_independente ? { opsIndependente: true } : {}),
     ...(n.anulado_em ? { anulado: { q: deIso(n.anulado_em), por: n.anulado_por ?? "", motivo: n.anulado_motivo ?? "", origem: (n.anulado_origem ?? "negocio") as "negocio" | "inventario" } } : {}),
     f, ...(emailEntidade ? { emailEntidade } : {}), ...(Object.keys(sug).length ? { sug } : {}), ...(L.visitas.length ? { vis: L.visitas } : {}),
     visita: {

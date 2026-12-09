@@ -123,13 +123,16 @@ export function parcelasDoContrato(S: Estado, d: Negocio): Parcela[] {
 
 /** A parcela do arranque por pagar (null: não há, ou já está paga). */
 export const parcelaDoArranquePorPagar = (S: Estado, d: Negocio): Parcela | null =>
-  parcelasDoContrato(S, d).find((x) => x.momento === "arranque" && !x.paga) ?? null;
+  // 9/12: obra importada (Operações à parte): as parcelas não seguram o arranque
+  d.opsIndependente ? null : parcelasDoContrato(S, d).find((x) => x.momento === "arranque" && !x.paga) ?? null;
 
 /** As parcelas por pagar que seguram o auto de receção (todas: a última é sempre antes da entrega). */
 export const porPagarAntesDoAuto = (S: Estado, d: Negocio): Parcela[] => parcelasDoContrato(S, d).filter((x) => !x.paga);
 
 /** O que falta para enviar o auto de receção (vazio: pode enviar-se). */
 export function faltaParaAuto(S: Estado, d: Negocio): string[] {
+  // 9/12: obra importada (Operações à parte): os pagamentos não seguram o auto de receção
+  if (d.opsIndependente) return [];
   const F = porPagarAntesDoAuto(S, d).map((x) => (x.fatura ? `receber o pagamento da ${x.fatura.numero} (${nomeDaParcela(x)})` : `faturar e receber ${nomeDaParcela(x)}`));
   // as adendas assinadas pagam-se nas mesmas parcelas: a do fim também antes da entrega
   for (const a of assinadas(d)) for (const x of parcelasAdenda(d, a)) if (!x.ft?.recibo) F.push(`${x.ft ? "receber" : "faturar e receber"} a ${nomeParcela(x.i)} da adenda ${a.n}`);
