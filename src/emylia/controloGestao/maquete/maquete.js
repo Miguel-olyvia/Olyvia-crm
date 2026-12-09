@@ -144,6 +144,9 @@ const CATS = [
   { k: "est", n: "Estrutura", c: "c-est", v: "--cat-est" },
   { k: "aj", n: "Ajustes", c: "c-aj", v: "--cat-aj" }
 ];
+// 09/12 · custo das linhas sem repartição pelas partes (ver M): só aparece em «Para onde vai cada euro» quando existe
+const CAT_SD = { k: "sd", n: "Sem decomposição", c: "c-sd", v: "--cat-sd" };
+const r2c = v => Math.round(v * 100) / 100;
 const LINHAS = { wc: "Casas de banho", coz: "Cozinhas", geral: "Geral" };
 const minLinha = l => { const r = (D.margem_linha || []).find(x => x.linha === l); return (r ? r.margem_minima : P.margem_minima) / 100; };
 const mgCls = (m, min) => m == null ? "" : m >= min + 0.02 ? "ok" : m >= min ? "warn" : "bad";
@@ -177,6 +180,11 @@ const ctAss = c => CT_ASS.includes(c.estado); // assinado = signed/assinado/acti
 const poCancelada = p => ["cancelled", "canceled", "cancelada", "cancelado", "anulada"].includes(p.estado);
 const poPorAprovar = p => ["pending", "por_aprovar"].includes(p.estado); // ainda não encomendada: não é «por receber»
 const negFora = n => n.estado === "perdido" || !!n.anulado; // perdido ou anulado: fora da carteira e das etapas de dinheiro
+/* 09/12 · negócio GANHO, a regra da app (src/emylia/negociosApp.ts, ehGanho): o contrato assinado; ou, sem contrato exigido (venda direta),
+   a proposta aceite; Financeiro e Obra (fase 4 e 5) já passaram pelo ganho; perdido ou anulado nunca. A coluna negocios.estado = «ganho»
+   não basta: há negócios já em obra que ficaram «aberto». A data é ganho_em; sem ela, a da assinatura do contrato (ou a da aceitação, na venda direta). */
+const negGanho = n => !negFora(n) && ((n.fase || 0) >= 4 || n.ct.some(c => !c.adenda && ctAss(c)) || (!!n.vd && !!(n.q && n.q.aceite)));
+const negGanhoEm = n => n.ganho_em || n.ct.filter(c => !c.adenda && ctAss(c) && c.assinado).map(c => c.assinado).sort()[0] || (n.vd && n.q && n.q.aceite) || null;
 
 /* ================================================================ índices */
 const PESS = new Map(D.pessoas.map(p => [p.id, p]));
@@ -489,6 +497,9 @@ function model() {
     if (fech) { desvioMO = fech.custoReal - c.custo_linhas; dMO = 0; dEst = 0; dMat = 0; }
     const orc = { mo: c.mao_obra, mat: c.custo_materiais, cons: c.consumiveis, eq: c.equipamentos, est: c.estrutura, aj: c.ajuste };
     const eac = { mo: c.mao_obra + desvioMO + dMO, mat: c.custo_materiais + desvioMat + dMat, cons: c.consumiveis, eq: c.equipamentos, est: c.estrutura + dEst, aj: c.ajuste };
+    /* 09/12 · orçamento sem custo fixado por linha (quote_line_custos em falta, n_congeladas = 0): custo_linhas está certo, mas a mão de obra,
+       consumíveis, equipamentos e estrutura vêm a 0. A diferença fica em «Sem decomposição» (CAT_SD), para as partes somarem o custo. */
+    orc.sd = eac.sd = Math.max(0, r2c(c.custo_linhas - sum(CATS.map(k => orc[k.k] || 0))));
     const custoOrc = c.custo_linhas, custoEac = c.custo_linhas + desvioMO + dMO + desvioMat + dMat + dEst;
     return { n, pf, c, frac, moRem, hRem, matRem, desvioMO, desvioMat, dMO, dEst, dMat, dSim: dMO + dEst + dMat, orc, eac, custoOrc, custoEac, fech, semReal: !!(ob && obConcl(ob) && !fech),
       mOrc: (pf - custoOrc) / pf, mEac: (pf - custoEac) / pf, min: minLinha(n.linha), aj: c.ajuste };
@@ -496,7 +507,7 @@ function model() {
   const T = { pf: sum(negs.map(x => x.pf)), custoOrc: sum(negs.map(x => x.custoOrc)), custoEac: sum(negs.map(x => x.custoEac)), dSim: sum(negs.map(x => x.dSim)),
     desvio: sum(negs.map(x => x.desvioMO + x.desvioMat)), horas: sum(negs.map(x => x.c.horas)), hRem: sum(negs.map(x => x.hRem)), aj: sum(negs.map(x => x.aj)) };
   T.mOrc = (T.pf - T.custoOrc) / T.pf; T.mEac = (T.pf - T.custoEac) / T.pf;
-  CATS.forEach(k => { T["orc_" + k.k] = sum(negs.map(x => x.orc[k.k])); T["eac_" + k.k] = sum(negs.map(x => x.eac[k.k])); });
+  [...CATS, CAT_SD].forEach(k => { T["orc_" + k.k] = sum(negs.map(x => x.orc[k.k])); T["eac_" + k.k] = sum(negs.map(x => x.eac[k.k])); });
   M = { negs, byId: new Map(negs.map(x => [x.n.id, x])), T, taxa, taxa0, horasMes, estMensal, pCh, oCh, rMO, hR };
 }
 
@@ -530,7 +541,7 @@ function alertas() {
   if (ref.length) A.push({ s: "info", t: `${ref.length} ofícios com €/h de referência`, d: `${ref.map(o => o.nome.split(" ·")[0]).join(", ")}: ninguém no RH tem o ofício; o Catálogo usa o salário de referência.`, go: "#/pessoas" });
   const semP = D.pessoas.filter(p => p.ch == null).length;
   if (semP) A.push({ s: "info", t: `${semP} de ${D.pessoas.length} pessoas sem €/h`, d: "Não têm retribuição em vigor nem cargo técnico.", go: "#/pessoas" });
-  A.push({ s: "info", t: "Custo real de equipamento, consumíveis e estrutura por obra: sem registo", d: "A app só guarda horas reais. Até lá, o estimado no fim usa o custo fixado na proposta na proposta.", go: "#/estrutura" });
+  A.push({ s: "info", t: "Custo real de equipamento, consumíveis e estrutura por obra: sem registo", d: "A app só guarda horas reais. Até lá, o estimado no fim usa o custo fixado na proposta.", go: "#/estrutura" });
   return A;
 }
 /* ================================================================ alertas no momento (07/12 · ponto 4 «Trabalhar sozinho»)
@@ -705,9 +716,9 @@ function como() {
   const aOb = aggNegs(ob), desv = OBRAS_OK.filter(o => o.nReal && o.desvio > 0.5), atr = OBRAS_OK.filter(o => o.atrasadas), obBx = ob.filter(x => x.mEac < x.min);
   const obIva = sum(ob.map(x => ecComIva(x.n))), obAd = sum(ob.map(x => adSemIvaEc(x.n))), obAdT = obAd > 0.005 ? ` + <b>${eur(obAd)}</b> de adendas` : "";
   out.push({ k: "obra", l: "Em obra · EC emitida", iva: false, v: eur(aOb.pf), h2: `<b>${ob.length}</b> negócios${obAdT} · <b>${eur(obIva)}</b> com IVA${obAd > 0.005 ? " (adendas incluídas)" : ""}`, s: obBx.length ? "bad" : (desv.length || atr.length) ? "warn" : "ok",
-    w: obBx.length ? `${obBx.length} obra(s) com margem abaixo do mínimo` : (desv.length || atr.length) ? [desv.length ? `${desv.length} com horas acima do previsto em tarefas acabadas (${sgn(sum(desv.map(o => o.desvio)), eur)})` : "", atr.length ? `${atr.length} com tarefas atrasadas` : ""].filter(Boolean).join(" · ") : "Dentro do previsto",
+    w: obBx.length ? `${pl(obBx.length, "negócio", "negócios")} com margem abaixo do mínimo` : (desv.length || atr.length) ? [desv.length ? `${desv.length} com horas acima do previsto em tarefas acabadas (${sgn(sum(desv.map(o => o.desvio)), eur)})` : "", atr.length ? `${atr.length} com tarefas atrasadas` : ""].filter(Boolean).join(" · ") : "Dentro do previsto",
     h: `<b>${eur(aOb.pf)}</b> sem IVA${obAdT} · <b>${eur(obIva)}</b> com IVA${obAd > 0.005 ? " (adendas incluídas)" : ""} · <b>${ob.length}</b> negócios · <b>${OBRAS_OK.length}</b> obras (${OBRAS_OK.filter(o => o.estado === "em_curso").length} em curso, ${OBRAS_OK.filter(o => o.estado === "planeada").length} planeadas) · margem esperada no fim das obras <b>${pct(aOb.mEac)}</b> (${eur(aOb.marE)})`, go: "#/geral/set/obra",
-    rule: "Valor sem IVA (com IVA na composição: os contratos com EC emitida, como em Faturação). Verde: nenhuma obra com horas reais acima do previsto em tarefas acabadas, tarefas com fim planeado já passado ou margem abaixo do mínimo · Amarelo: horas reais acima do previsto (só tarefas feitas ou validadas) ou tarefas atrasadas · Vermelho: alguma obra com margem esperada no fim das obras abaixo do mínimo da linha." });
+    rule: "Valor sem IVA (com IVA na composição: os contratos com EC emitida, como em Faturação). Verde: nenhuma obra com horas reais acima do previsto em tarefas acabadas, tarefas com fim planeado já passado ou margem abaixo do mínimo · Amarelo: horas reais acima do previsto (só tarefas feitas ou validadas) ou tarefas atrasadas · Vermelho: algum negócio em obra com margem esperada no fim das obras abaixo do mínimo da linha." });
   const contr = sum(CART.map(contratado)), rec = sum(CART.map(n => n.recebido)), fat = sum(CART.map(n => n.faturado)), aceIva = sum(CART.map(n => n.q.tciva)), ncT = sum(CART.map(ncDe));
   const venc = CART.flatMap(n => n.fatOk).filter(f => f.venc && new Date(f.venc + "T23:59:00") < HOJE && f.pagoVal < f.total - 0.5);
   out.push({ k: "receber", l: "Por receber (contratado)", iva: true, v: eur(contr - ncT - rec), s: venc.length ? "bad" : ((rec === 0 && contr > 0) || FATS_T.length) ? "warn" : "ok",
@@ -792,7 +803,8 @@ function stack(parts, total, cls = "") {
   const T = total || sum(parts.map(p => p.v));
   return `<div class="trk ${cls}">${parts.filter(p => p.v > 0).map(p => `<span class="${p.c}" style="width:${(p.v / T * 100).toFixed(2)}%" data-tip="${esc(p.n)}: ${eur(p.v)} (${pct(p.v / T)})"></span>`).join("")}</div>`;
 }
-const legend = (mar = true) => `<div class="lg">${CATS.map(c => `<span><i class="${c.c}"></i>${c.n}</span>`).join("")}${mar ? `<span><i class="c-mar"></i>Margem</span>` : ""}</div>`;
+const legend = (mar = true, sd = false) => `<div class="lg">${(sd ? [...CATS, CAT_SD] : CATS).map(c => `<span><i class="${c.c}"></i>${c.n}</span>`).join("")}${mar ? `<span><i class="c-mar"></i>Margem</span>` : ""}</div>`;
+const temSd = () => M.T.eac_sd >= 0.5; // há orçamentos sem decomposição do custo na carteira
 const none = (t, d) => `<div class="none">${ico("clock", "sm")}<div><b>${t}</b>${d ? ` — ${d}` : ""}</div></div>`;
 
 function sankey() {
@@ -802,10 +814,10 @@ function sankey() {
     { k: "assinar", n: "Aceite sem EC", s: "sem contrato assinado nem EC" }
   ].map(g => { const ns = M.negs.filter(x => x.n.etapa === g.k); return { ...g, ns, v: sum(ns.map(x => x.pf)) }; }).filter(g => g.v > 0);
   const total = sum(groups.map(g => g.v));
-  const right = CATS.map(c => ({ ...c, v: M.T["eac_" + c.k] }));
+  const right = (temSd() ? [...CATS, CAT_SD] : CATS).map(c => ({ ...c, v: M.T["eac_" + c.k] }));
   const mar = total - sum(right.map(r => r.v));
   right.push({ k: "mar", n: mar >= 0 ? "Margem" : "Prejuízo", c: "c-mar", v: Math.max(0, mar), vv: mar, v_: "--cat-mar" });
-  right.forEach(r => { r.col = r.k === "mar" ? "hsl(var(--cat-mar))" : `hsl(var(${r.v_ || CATS.find(c => c.k === r.k).v}))`; });
+  right.forEach(r => { r.col = r.k === "mar" ? "hsl(var(--cat-mar))" : `hsl(var(${r.v_ || [...CATS, CAT_SD].find(c => c.k === r.k).v}))`; });
   const rows = Math.max(right.length, 6);
   const H = Math.max(380, rows * 44 + 20);
   const k = (H - 20 - gap * (right.length - 1)) / Math.max(total, sum(right.map(r => r.v)));
@@ -890,7 +902,7 @@ const TABS = [
 const SUBS = {
   pulso: `O estado da empresa num relance: os cinco números, as decisões de hoje e o que aconteceu. Dados de ${dt(D.meta.gerado_em, 1)}${D.meta.hora ? " " + D.meta.hora : ""}.`,
   geral: `Os números de topo, as decisões e o detalhe por comercial e linha de negócio. Dados de ${dt(D.meta.gerado_em, 1)}${D.meta.hora ? " " + D.meta.hora : ""}.`,
-  negocios: "Cada negócio com orçamento aceite: preço fechado, custo fixado na proposta no envio da proposta e margem esperada no fim das obras.",
+  negocios: "Cada negócio com orçamento aceite: preço fechado, custo fixado no envio da proposta e margem esperada no fim das obras.",
   comerciais: "Carteira, margem e etapa por comercial. O custo do comercial vem da retribuição em vigor no RH (salário, TSU e seguros); as comissões ainda não têm regra.",
   obras: "Plano das obras (fases e tarefas), horas previstas contra registadas e quem está atribuído.",
   pessoas: "€/h por pessoa e por ofício, como no Catálogo. Os salários não aparecem aqui.",
@@ -900,7 +912,7 @@ const SUBS = {
 };
 
 function vGeral() {
-  const T = M.T, A = alertas();
+  const T = M.T, A = porGrav(alertas()); // «os mais graves primeiro»: crítico → atenção → informação, pela ordem de sempre dentro de cada nível
   const fatX = sum(FATS_X.map(f => f.total));
   const worst = [...M.negs].sort((a, b) => (a.n.etapa === "obra" ? -1 : 0) - (b.n.etapa === "obra" ? -1 : 0) || a.mEac - b.mEac).slice(0, 12);
   const porEtapa = ["obra", "assinar"].map(k => { const ns = M.negs.filter(x => x.n.etapa === k); return { k, ns, pf: sum(ns.map(x => x.pf)), c: sum(ns.map(x => x.custoEac)) }; });
@@ -933,8 +945,8 @@ function vGeral() {
     <div class="stack16">
     <section class="card"><div class="ch"><div><h2>Para onde vai cada euro contratado</h2>${subt("Preço dos orçamentos aceites, repartido pelo custo.", "Repartido pelo custo estimado no fim. Passa por cima de um grupo para ver só os fluxos dele.")}</div></div>
       ${sankey()}
-      <div style="margin-top:10px">${legend()}</div>
-      <p class="src">quote_line_custos fixados na proposta no envio de cada proposta (Ajustes = ajuste_un, p.ex. prazo) · horas reais de estado_emylia · POs por EC</p>
+      <div style="margin-top:10px">${legend(true, temSd())}</div>
+      <p class="src">quote_line_custos fixados no envio de cada proposta (Ajustes = ajuste_un, p.ex. prazo) · horas reais de estado_emylia · POs por EC</p>
     </section>
     <section class="card"><div class="ch"><div><h2>Margem na proposta contra esperada no fim</h2>${subt("Negócios em obra e as margens mais baixas.", "A margem esperada no fim das obras só se afasta da margem na proposta onde há horas reais, compras acima do previsto ou simulação.")}</div><div class="r"><a class="btn sm" href="#/negocios">Ver os ${CART.length}</a></div></div>
       ${dumbbell(worst)}
@@ -1978,8 +1990,9 @@ function drSet(key) {
       <div class="sec">4 · O que o plano das obras diz</div>
       <p class="ts">As obras já planeadas levam ${num(sum(xs.map(x => hpl(x) ?? x.c.horas)), 1)} h de trabalho da proposta (sem adendas, que são vendidas à parte): ${eur(totPl)} de custos fixos. ${Math.abs(totDif) < 0.5 ? "É o mesmo que foi vendido." : totDif < 0 ? `São <b class="mg bad">${eur(-totDif)} a mais</b> do que os custos fixos vendidos: horas a mais no plano que o preço não cobre.` : `São <b class="mg ok">${eur(totDif)} a menos</b> do que os custos fixos vendidos.`} Os negócios ainda sem plano contam com as horas vendidas.</p>
       <div class="sec">5 · Negócio a negócio</div>`; }
-  else if (key.startsWith("cat-")) { const k = key.slice(4), c = CATS.find(z => z.k === k); if (!c) return null;
-    t = `${c.n} na carteira`; d = "Custo fixado na proposta na proposta e estimado no fim, por negócio"; xs = [...all].sort((a, b) => b.eac[k] - a.eac[k]);
+  else if (key.startsWith("cat-")) { const k = key.slice(4), c = [...CATS, CAT_SD].find(z => z.k === k); if (!c) return null;
+    t = `${c.n} na carteira`; d = k === "sd" ? "Custo das linhas que o orçamento não reparte pelas partes (sem custo fixado por linha no envio da proposta), por negócio" : "Custo fixado na proposta e estimado no fim, por negócio"; xs = [...all].sort((a, b) => b.eac[k] - a.eac[k]);
+    if (k === "sd") xs = xs.filter(x => x.eac.sd >= 0.5);
     cols = [C_PF, { h: "Fixado na proposta", f: x => eur(x.orc[k], 1), t: ys => eur(sum(ys.map(x => x.orc[k])), 1) }, { h: "Estimado", f: x => eur(x.eac[k], 1), t: ys => eur(sum(ys.map(x => x.eac[k])), 1) }, { h: "% do preço", f: x => pct(x.eac[k] / x.pf), t: ys => pct(sum(ys.map(x => x.eac[k])) / sum(ys.map(x => x.pf))) }];
     pre = `<div class="mini"><div><div class="l">Fixado na proposta</div><div class="v">${eur(T["orc_" + k])}</div></div><div><div class="l">Estimado no fim</div><div class="v">${eur(T["eac_" + k])}</div></div><div><div class="l">% do preço</div><div class="v">${pct(T["eac_" + k] / T.pf)}</div></div></div><div class="sec">Por negócio</div>`; }
   else if (key === "receber" || key === "assinados") {
@@ -2475,7 +2488,7 @@ function vPulso() {
   ${tmHtml()}
 
   <section class="pz-gos" aria-labelledby="goT"><h2 id="goT">Ir para</h2>
-    <div class="pz-go">${atalhos().map(a => { const tip = `${txt(a.v)} · ${txt(a.h)}`; return `<a class="pz-sc" href="#/${a.k}" data-tip="${esc(tip)}" aria-label="${esc(a.n)}: ${esc(tip)}"><span class="ic" aria-hidden="true">${ico(a.ic, "sm")}</span><span class="n">${esc(a.n)}</span></a>`; }).join("")}</div>
+    <div class="pz-go">${atalhos().map(a => { const tip = `${txt(a.v)} · ${txt(a.h)}`; return `<a class="pz-sc" href="${a.app ? a.app : "#/" + a.k}"${a.app ? ` data-app="${a.app}"` : ""} data-tip="${esc(tip)}" aria-label="${esc(a.n)}: ${esc(tip)}"><span class="ic" aria-hidden="true">${ico(a.ic, "sm")}</span><span class="n">${esc(a.n)}</span></a>`; }).join("")}</div>
   </section></div>`;
 }
 
@@ -2492,7 +2505,7 @@ function tmDados() {
     ec: CART.filter(n => n.ct.some(c => c.ec)).map(n => { const ds = n.ct.filter(c => c.ec && c.ec_em).map(c => c.ec_em).sort(); return { d: ds.length ? dd(ds[0]) : null, v: n.q.pf, vi: ecComIva(n) }; }),
     fat: CART.flatMap(n => n.fatOk.map(f => ({ d: dd(f.emitida), v: f.total }))),
     rec: CART.flatMap(n => n.fatOk.flatMap(f => f.pag.filter(p => p.validado && !p.recusado).map(p => ({ d: dd(p.validado), v: p.valor })))),
-    gan: NEG_OK.filter(n => n.estado === "ganho").map(n => ({ d: dd(n.ganho_em), v: 1 })),
+    gan: NEG_OK.filter(negGanho).map(n => ({ d: dd(negGanhoEm(n)), v: 1 })),
     // 27/11 · conta pelo estado: em curso numa data = iniciada ≤ data, sem conclusão (ou conclusão > data) E estado em_curso ou concluida.
     // As «planeada» com data de início ficam de fora (OBRAS_PLAN_INI, aviso à parte).
     obr: OBRAS_OK.filter(o => o.estado === "em_curso" || o.estado === "concluida").map(o => ({ d: dd(o.iniciada), c: dd(o.concluida), semFim: o.estado === "concluida" && !o.concluida }))
@@ -2552,7 +2565,7 @@ const TMM = [
   { k: "fat", l: "Faturado válido", iva: true, f: v => eur(v), h: p => `${pl(p.n.fat, "fatura", "faturas")} da série real`, campo: "data de emissão das faturas válidas (só da série real; as de teste ficam fora)", fora: "faturas válidas sem data de emissão" },
   { k: "rec", l: "Recebido válido", iva: true, f: v => eur(v), h: p => pl(p.n.rec, "pagamento", "pagamentos"), campo: "data de validação dos pagamentos de faturas válidas", fora: "pagamentos sem data de validação" },
   { k: "obr", l: "Obras em curso", f: v => num(v), h: () => "pelo estado: em curso ou concluídas depois", campo: "data de início das obras em curso ou concluídas (as planeadas não contam, mesmo com data de início) e, se tiver, data de conclusão", fora: "obras em curso ou concluídas sem data de início ou de conclusão" },
-  { k: "gan", l: "Negócios ganhos", f: v => num(v), h: () => "negócios válidos", campo: "data em que o negócio foi ganho", fora: "negócios ganhos sem data" }
+  { k: "gan", l: "Negócios ganhos", f: v => num(v), h: () => "negócios válidos", campo: "data em que o negócio foi ganho (sem ela, a da assinatura do contrato)", fora: "negócios ganhos sem data" }
 ];
 const tmI = () => { const n = tmDados().passos.length; return TMS.i == null ? n - 1 : TMS.i; };
 const tmP = (i, n) => n > 1 ? (i / (n - 1) * 100).toFixed(2) + "%" : "100%";
@@ -3384,7 +3397,7 @@ if (XD) {
   );
   EXT.atalhos.push(() => { const x = xc(); return [
     { k: "comercial", ic: "target", n: "Comercial", v: pct(x.tx.rE ? x.tx.rA / x.tx.rE : null, 0), h: `aceitação das propostas (negócios reais) · ${rtXt("03")}` },
-    { k: "cerebro", ic: "spark", n: "Cérebro", v: num(XD.cerebro.decisoes_a_espera_total), h: `decisões à espera · ${num(XD.cerebro.decisoes_a_espera_obras_reais)} em obras reais · ${rtXt("10")}` },
+    { k: "cerebro", app: "/cerebro", ic: "spark", n: "Cérebro", v: num(XD.cerebro.decisoes_a_espera_total), h: `decisões à espera · ${num(XD.cerebro.decisoes_a_espera_obras_reais)} em obras reais · ${rtXt("10")}` },
     { k: "operacao", ic: "warn", n: "Operação", v: num(XD.notif.notificacoes.por_tratar), h: `notificações por tratar · ${num(x.urgN)} urgentes · ${rtXt("09")}` }
   ]; });
   EXT.ritmo.push(() => { const hj = isoDia(HOJE), V = XD.visitas.v.por_dia, FD = XD.cerebro.feitos_historico.por_dia;
@@ -4415,7 +4428,8 @@ function lggDados() {
 function lggResumo(G) {
   const comEc = G.xs.filter(r => r.m.ec), comPago = G.xs.filter(r => r.m.pago);
   const ciclo = lggMed(comEc.map(r => lggDias(r.m.pedido, r.m.ec))), aoDinheiro = lggMed(comPago.map(r => lggDias(r.m.pedido, r.m.pago)));
-  const decididos = G.xs.filter(r => r.k === "perdido" || r.alc >= LGG_IX.arranque), ganhos = decididos.filter(r => r.k !== "perdido");
+  // 09/12 · ganho = a regra da app (negGanho), a mesma de «O que aconteceu»; decididos = ganhos + perdidos ou anulados
+  const decididos = G.xs.filter(r => r.k === "perdido" || negGanho(r.n)), ganhos = decididos.filter(r => r.k !== "perdido");
   const gar = G.et.filter(e => e.parados.length).sort((a, b) => sum(b.parados.map(r => r.pf)) - sum(a.parados.map(r => r.pf)) || b.parados.length - a.parados.length)[0] || null;
   const assin = sum(CART.map(contratado)), fat = sum(CART.map(n => n.faturado)), rec = sum(CART.map(n => n.recebido)), nc = sum(CART.map(ncDe));
   const cap = como().find(c => c.k === "cap");
@@ -5745,11 +5759,11 @@ function anErro(ui, ctx, e, q) {
   const code = (e && e.code) || "upstream_error", keep = e && typeof e.text === "string" ? e.text : "";
   if (ui.think) { ui.think.remove(); ui.think = null; }
   if (code === "refused") ui.bx.textContent = ""; else if (keep) anTexto(ui, keep);
-  const msg = (e && e.analistaApp && e.message) || { cancelled: "Parado.", rate_limited: e && e.reason === "usage_limit" ? "Atingiste o limite de utilização do Claude. Tenta mais tarde." : "Muitos pedidos seguidos. Espera um pouco e volta a perguntar.",
-    session_expired: "A sessão expirou: volta a entrar no claude.ai.", prompt_too_large: "A conversa ficou demasiado longa: começa uma nova conversa (botão +).", refused: "O Claude recusou responder a isto. Reformula a pergunta.",
-    empty_completion: "Não veio resposta. Reformula ou pede menos de cada vez.", invalid_request: "Erro da maquete ao preparar o pedido.", transform_error: "Erro da maquete ao preparar o pedido.", queue_overflow: "Demasiados pedidos em fila.",
-    not_granted: "O Claude não foi autorizado nesta vista: o Analista fica escondido.", sampling_disabled: "O Claude não está disponível nesta conta: o Analista fica escondido.", tools_unavailable: "Esta vista não deixa o Claude usar as ferramentas do painel: o Analista fica escondido." }[code]
-    || (AN_FORA.includes(code) ? "O Analista não está disponível nesta vista." : "Falha de ligação ao Claude.");
+  const msg = (e && e.analistaApp && e.message) || { cancelled: "Parado.", rate_limited: e && e.reason === "usage_limit" ? "Atingiste o limite de utilização do Analista. Tenta mais tarde." : "Muitos pedidos seguidos. Espera um pouco e volta a perguntar.",
+    session_expired: "A sessão expirou: volta a entrar na Olyvia.", prompt_too_large: "A conversa ficou demasiado longa: começa uma nova conversa (botão +).", refused: "O Analista não respondeu a isto. Reformula a pergunta.",
+    empty_completion: "Não veio resposta. Reformula ou pede menos de cada vez.", invalid_request: "Erro do painel ao preparar o pedido.", transform_error: "Erro do painel ao preparar o pedido.", queue_overflow: "Demasiados pedidos em fila.",
+    not_granted: "O Analista não está autorizado nesta vista: fica escondido.", sampling_disabled: "O Analista não está disponível nesta conta: fica escondido.", tools_unavailable: "Esta vista não deixa o Analista usar as ferramentas do painel: fica escondido." }[code]
+    || (AN_FORA.includes(code) ? "O Analista não está disponível nesta vista." : "Falha de ligação ao Analista.");
   const n = anEl("div", code === "cancelled" ? "an-warn" : "an-err"); n.append(anIco(code === "cancelled" ? "info" : "warn"), anEl("span", null, msg)); ui.cards.append(n);
   if (e && e.message && !AN_FORA.includes(code) && code !== "cancelled") { const dd = anEl("details", "an-errd"); dd.append(anEl("summary", null, "Detalhe técnico"), anEl("code", null, String(code) + ": " + String(e.detalhe || e.message).slice(0, 600))); ui.cards.append(dd); try { console.warn("Analista", code, e.message); } catch {} }
   if (!["cancelled", "refused", "rate_limited", "session_expired", "prompt_too_large", ...AN_FORA].includes(code)) { const b = anEl("button", "btn sm", "Tentar de novo"); b.type = "button"; b.addEventListener("click", () => { $("#anQ").value = q; anEnviar(); }); n.append(b); }
@@ -5789,7 +5803,7 @@ function anOrigemResp(ctx, text) {
 function anIndisp(code) {
   AN.ok = false; AN.estado = code; $("#anBtn").hidden = true;
   const o = $("#anOff"); o.hidden = false; o.textContent = "";
-  o.append(anIco("info"), anEl("span", null, code === "fora" ? "Analista de Gestão (IA, Gemini): indisponível neste momento. O ⌘K continua a responder." : "Analista de Gestão indisponível nesta vista. O ⌘K continua a responder."));
+  o.append(anIco("info"), anEl("span", null, code === "fora" ? `Analista de Gestão indisponível neste momento. O ${MAC ? "⌘K" : "Ctrl+K"} continua a responder.` : `Analista de Gestão indisponível nesta vista. O ${MAC ? "⌘K" : "Ctrl+K"} continua a responder.`));
   if (AN.open) { $("#anQ").disabled = true; $("#anGo").disabled = true; }
 }
 
