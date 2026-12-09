@@ -10,12 +10,15 @@ import { useCatalogoDoEstudio } from "@/pages/prototipo-estudio/catalogoDoEstudi
 import { carregarEquipasObra, useEquipasObra } from "@/emylia/equipa/equipasObra";
 import { AcessosTecnicosFora } from "@/emylia/equipa/AcessosTecnicosFora";
 import { EditarTecnico } from "@/emylia/equipa/EditarTecnico";
+import { useContasDaEquipa } from "./useContasDaEquipa";
 
 export default function AbaAcessos({ aoVerPerfil }: { aoVerPerfil: (email: string) => void }) {
   const { activeCompany } = useCompany();
   const org = activeCompany?.id ?? null;
   const { S, aLer, erro } = useCatalogoDoEstudio();
   const equipas = useEquipasObra();
+  // 9/12: dar contas da empresa com função, mudar a função, desativar e reativar
+  const contas = useContasDaEquipa();
   const [editar, setEditar] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
   useEffect(() => { if (org) void carregarEquipasObra(supabase, org); }, [org]);
@@ -26,7 +29,7 @@ export default function AbaAcessos({ aoVerPerfil }: { aoVerPerfil: (email: strin
       {erro && <p className="text-sm text-amber-800 dark:text-amber-300">{erro}</p>}
       <AcessosTecnicosFora sb={org ? (supabase as unknown as Parameters<typeof AcessosTecnicosFora>[0]["sb"]) : null} org={org}
         empresa={activeCompany?.name ?? ""} tecs={tecs} equipas={equipas}
-        aoVerPerfil={(a) => aoVerPerfil(a.email)} aoEditarTecnico={setEditar} />
+        aoVerPerfil={(a) => aoVerPerfil(a.email)} aoEditarTecnico={setEditar} contas={contas} />
       {editar && <EditarTecnico id={editar} fechar={() => setEditar(null)} aoMudar={() => setVersao((n) => n + 1)} />}
     </div>
   );

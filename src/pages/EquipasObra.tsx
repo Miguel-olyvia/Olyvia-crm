@@ -15,6 +15,7 @@ import { irPara } from "@/emylia/urlNegocio";
 import { usePermissions } from "@/hooks/usePermissions";
 import { AcessosTecnicosFora } from "@/emylia/equipa/AcessosTecnicosFora";
 import { EditarTecnico } from "@/emylia/equipa/EditarTecnico";
+import { useContasDaEquipa } from "@/components/utilizadores-perfis/hooks/useContasDaEquipa";
 
 const novoId = () => (crypto?.randomUUID?.() ?? `e-${Date.now()}-${Math.round(Math.random() * 1e6)}`);
 
@@ -22,6 +23,8 @@ export default function EquipasObra() {
   const { activeCompany } = useCompany();
   // 4/12: os acessos dos técnicos de fora, a quem pode criar utilizadores (a base volta a confirmar)
   const { hasPermission } = usePermissions();
+  // 9/12: as contas da empresa na área dos acessos (função, desativar, reativar); só lê quem pode criar utilizadores
+  const contas = useContasDaEquipa(hasPermission("users.create") && hasPermission("users.view"));
   const org = activeCompany?.id ?? null;
   const { S, aLer, erro } = useCatalogoDoEstudio();
   const daBase = useEquipasObra();
@@ -118,7 +121,7 @@ export default function EquipasObra() {
 
       {hasPermission("users.create") && (
         <>
-          <AcessosTecnicosFora sb={org ? (supabase as unknown as Parameters<typeof AcessosTecnicosFora>[0]["sb"]) : null} org={org} empresa={activeCompany?.name ?? ""} tecs={tecs} equipas={L} aoEditarTecnico={setEditar} />
+          <AcessosTecnicosFora sb={org ? (supabase as unknown as Parameters<typeof AcessosTecnicosFora>[0]["sb"]) : null} org={org} empresa={activeCompany?.name ?? ""} tecs={tecs} equipas={L} aoEditarTecnico={setEditar} contas={contas} />
           <p className="text-sm text-muted-foreground">
             <button type="button" className="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline-offset-4 hover:underline" onClick={() => irPara("/utilizadores-perfis?aba=acessos")}>
               <KeyRound className="h-4 w-4" aria-hidden="true" />Todos os acessos, perfis e permissões
