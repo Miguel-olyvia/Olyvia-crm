@@ -89,6 +89,22 @@ async function comEspera<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
+/** O nome do contrato assinado entre os ficheiros: o primeiro PDF de contrato sem «proposta» no nome (null: venda direta, sem contrato). */
+export function contratoAssinadoDe(fs: readonly FicheiroObra[]): string | null {
+  return fs.find((x) => x.papel === "contrato" && /\.pdf$/i.test(x.f.name) && !/propost/i.test(x.f.name))?.f.name ?? null;
+}
+
+/** 9/12 (teste do MD 1586): a venda fechou fora da Olyvia. A gravação normal não aceita a proposta nem assina o contrato (só o portal
+ *  decide); neg_importar_venda_fechada (migração 20270136700000) dá a versão atual como aceite e, com o contrato em papel, o contrato
+ *  como assinado («IMPORTADO», com o nome do ficheiro). O ganho e a fase seguem os gatilhos da base. */
+export async function fecharVendaImportada(org: string, negocioUuid: string, contrato: string | null): Promise<{ estado: string; fase: number }> {
+  const { data, error } = await (supabase as unknown as { rpc: (f: string, a: unknown) => PromiseLike<{ data: unknown; error: { message: string } | null }> })
+    .rpc("neg_importar_venda_fechada", { p_org: org, p_negocio_id: negocioUuid, p_assinado: !!contrato, p_documento: contrato ?? "" });
+  if (error) throw new Error(error.message);
+  const r = (data ?? {}) as { estado?: string; fase?: number };
+  return { estado: r.estado ?? "", fase: Number(r.fase ?? 0) };
+}
+
 /** Com o negócio criado e gravado: os ficheiros no negócio. Devolve o que não ficou (o resto ficou). */
 export async function anexarFicheirosDaObra(org: string, numero: number, fs: readonly FicheiroObra[], aoPasso?: (t: string) => void): Promise<string[]> {
   const falhas: string[] = [];

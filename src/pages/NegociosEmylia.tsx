@@ -97,7 +97,7 @@ import { carregarEquipasObra } from "@/emylia/equipa/equipasObra";
 import { aplicarFaturacao, lerFaturacaoDaFicha, precisaDaFicha } from "@/emylia/real/faturacaoDaFicha";
 import { definirDadosPagamento, lerDadosPagamento } from "@/emylia/pagamentoCliente";
 import { ImportarObra } from "@/emylia/importarObra/ImportarObra";
-import { anexarFicheirosDaObra } from "@/emylia/real/importarObraReal";
+import { anexarFicheirosDaObra, contratoAssinadoDe, fecharVendaImportada } from "@/emylia/real/importarObraReal";
 import { CATALOGO_TODO } from "@/emylia/catalogo";
 import type { ObraImportada } from "@/emylia/importarObra/tipos";
 import type { FicheiroObra } from "@/emylia/real/importarObraReal";
@@ -1157,7 +1157,17 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
     for (let k = 0; k < 10 && !refs.current.get(id); k++) { await new Promise((r) => setTimeout(r, 600)); await esperar(); }
     // não se cria outra vez: o negócio está no ecrã e a gravação volta a tentar a cada mudança
     if (!refs.current.get(id)) throw new Error(`O negócio ${id} ficou no ecrã mas a base ainda não o gravou (veja o aviso «Não gravou»). Não importe outra vez: feche esta janela, abra o negócio ${id} e, quando gravar, junte os ficheiros na janela do contrato.`);
+    // 9/12: a proposta aceite e o contrato assinado (ou a venda direta) na base; sem isto o negócio ficava na fase Negócio (o 1113)
+    aoPasso(m.semContrato ? "A dar a venda direta como aceite…" : "A dar a proposta como aceite e o contrato como assinado…");
+    try {
+      await fecharVendaImportada(org, refs.current.get(id)!.id, m.semContrato ? null : contratoAssinadoDe(fs) ?? "contrato importado");
+    } catch (e) {
+      throw new Error(`O negócio ${id} ficou gravado, mas a base não o deu como ${m.semContrato ? "venda aceite" : "aceite e assinado"}: ${(e as Error).message}. Não importe outra vez.`);
+    }
     const falhas = await anexarFicheirosDaObra(org, id, fs, aoPasso);
+    aoPasso("A ler o negócio da base…");
+    try { aplicarLidos(await lerNegocios(supabase, org, ids.current, S.campos, { semSugestoes: soExecucaoRef.current })); }
+    catch (e) { falhas.push(`A releitura do negócio falhou (${(e as Error).message}): recarregue a página para ver o estado certo.`); }
     redesenhar();
     return { id, falhas };
   };
