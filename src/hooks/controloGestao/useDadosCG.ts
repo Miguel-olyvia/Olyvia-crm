@@ -6,6 +6,9 @@
  * à janela, pergunta `cg_versao` (uma impressão leve do que o painel mostra). Só relê tudo quando a impressão muda.
  * 09/12 · se essa releitura falhar, lembra a versão que falhou e só volta a tentar quando a versão mudar outra vez ou depois de uma
  * espera crescente (20 s, 40 s, 80 s… até 5 min); entretanto mostra os dados anteriores e diz, discretamente, que a atualização falhou.
+ * 09/12 · a PRIMEIRA leitura (ainda sem dados no ecrã) já não desiste à primeira falha: um reinício da base ou a base ainda fria
+ * (leituras acima dos 8 s) passam em segundos. Tenta de novo sozinha até 4 vezes (2 s, 5 s, 10 s, 20 s) e só depois mostra o erro.
+ * Recusado e função em falta não se repetem (vêm como valor, não como erro). As releituras com dados continuam como acima.
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -30,6 +33,10 @@ export function esperaAposFalha(falhas: number): number {
 }
 
 type Falha = { versao: string | null; n: number; proxima: number };
+
+/** Esperas entre as novas tentativas da primeira leitura (ms): 4 tentativas, cerca de 37 s no total. */
+export const CG_ESPERAS_1A_LEITURA = [2_000, 5_000, 10_000, 20_000] as const;
+export const CG_TENTATIVAS_1A_LEITURA = CG_ESPERAS_1A_LEITURA.length;
 
 const codigo = (e: unknown) => (e && typeof e === "object" && "code" in e ? String((e as { code?: unknown }).code) : "");
 
@@ -67,10 +74,13 @@ async function lerVersao(org: string): Promise<string | null> {
 export function useDadosCG() {
   const { activeCompany } = useCompany();
   const org = activeCompany?.id ?? null;
+  // há dados desta empresa no ecrã? (lido dentro do retry: só a primeira leitura se repete sozinha)
+  const temDados = useRef(false);
   const consulta = useQuery({
     queryKey: ["cg", "dados", org],
     enabled: org !== null,
-    retry: false,
+    retry: (falhas) => !temDados.current && falhas < CG_TENTATIVAS_1A_LEITURA,
+    retryDelay: (i) => CG_ESPERAS_1A_LEITURA[Math.min(i, CG_TENTATIVAS_1A_LEITURA - 1)],
     // a releitura é decidida pela impressão (abaixo), não pelo relógio do react-query
     staleTime: Infinity,
     refetchOnWindowFocus: false,
@@ -106,6 +116,7 @@ export function useDadosCG() {
   });
   const lida = consulta.data;
   const dados = lida && lida !== "recusado" && lida !== "indisponivel" ? lida : null;
+  temDados.current = dados !== null && dados.org === org;
 
   // de 20 em 20 s com o separador à vista (o react-query pára com a janela escondida) e logo ao voltar à janela
   const versao = useQuery({
@@ -158,6 +169,9 @@ export function useDadosCG() {
     : dados ? "ok" : consulta.error ? "erro" : "a_carregar";
   return {
     estado, dados, org, aAtualizar: consulta.isFetching, refazer,
+    /** primeira leitura: quantas tentativas já falharam (0 = a primeira ainda a decorrer); o ecrã diz que está a tentar de novo */
+    tentativasFalhadas: estado === "a_carregar" ? consulta.failureCount : 0,
+    tentativasMax: CG_TENTATIVAS_1A_LEITURA,
     /** a última atualização ao vivo falhou: o ecrã continua com os dados anteriores (lidos a `dados.geradoEm`) */
     falhouAtualizar,
   };

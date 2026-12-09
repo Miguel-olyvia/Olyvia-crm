@@ -131,3 +131,47 @@ describe("useDadosCG · releitura quando a versão muda", () => {
     expect(D.oficios).toEqual([expect.objectContaining({ nome: "Pedreiro", ch: 12 })]);
   });
 });
+
+// 09/12 · a base reiniciou e a primeira leitura falhou: o ecrã mostrava logo «Não foi possível ler os dados»
+describe("useDadosCG · primeira leitura tenta de novo sozinha", () => {
+  it("duas falhas seguidas (timeout) e depois sucesso: abre sem mostrar o erro e diz que está a tentar de novo", async () => {
+    let bases = 0;
+    mocks.hrRpc.mockImplementation(async (fn: string) => {
+      if (fn === "cg_versao") return { data: "v1", error: null };
+      if (fn === "cg_ler_base") { bases++; return bases <= 2 ? { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } } : { data: BASE, error: null }; }
+      return { data: null, error: null };
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { useDadosCG } = await import("./useDadosCG");
+    const { result } = renderHook(() => useDadosCG(), { wrapper });
+    const estados = new Set<string>();
+    let maxTent = 0;
+    await waitFor(() => { estados.add(result.current.estado); maxTent = Math.max(maxTent, result.current.tentativasFalhadas); expect(result.current.estado).toBe("ok"); }, { timeout: 12000, interval: 100 });
+    expect(bases).toBe(3);
+    expect(estados.has("erro")).toBe(false);
+    expect(maxTent).toBeGreaterThanOrEqual(1);
+    expect(result.current.tentativasFalhadas).toBe(0);
+  }, 15000);
+
+  it("sem permissão não tenta de novo", async () => {
+    let bases = 0;
+    mocks.hrRpc.mockImplementation(async (fn: string) => {
+      if (fn === "cg_ler_base") { bases++; return { data: null, error: { code: "42501", message: "Só para administradores" } }; }
+      return { data: null, error: null };
+    });
+    const qc = new QueryClient();
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { useDadosCG } = await import("./useDadosCG");
+    const { result } = renderHook(() => useDadosCG(), { wrapper });
+    await waitFor(() => expect(result.current.estado).toBe("recusado"));
+    await new Promise((ok) => setTimeout(ok, 2500));
+    expect(bases).toBe(1);
+  }, 8000);
+
+  it("as esperas são 2 s, 5 s, 10 s e 20 s (4 tentativas)", async () => {
+    const { CG_ESPERAS_1A_LEITURA, CG_TENTATIVAS_1A_LEITURA } = await import("./useDadosCG");
+    expect([...CG_ESPERAS_1A_LEITURA]).toEqual([2000, 5000, 10000, 20000]);
+    expect(CG_TENTATIVAS_1A_LEITURA).toBe(4);
+  });
+});

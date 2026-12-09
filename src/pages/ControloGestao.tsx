@@ -42,7 +42,7 @@ function contentorScroll(el: HTMLElement): HTMLElement {
 }
 
 export default function ControloGestao() {
-  const { estado, dados, org, refazer, falhouAtualizar, aAtualizar } = useDadosCG();
+  const { estado, dados, org, refazer, falhouAtualizar, aAtualizar, tentativasFalhadas, tentativasMax } = useDadosCG();
   const raizRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const navRef = useRef(navigate);
@@ -108,7 +108,11 @@ export default function ControloGestao() {
     <>
       {estado === "a_carregar" && (
         <div className="flex items-center justify-center gap-2 p-16 text-sm text-muted-foreground">
-          <Loader2 className="h-4 w-4 animate-spin" /> A ler os módulos…
+          <Loader2 className="h-4 w-4 animate-spin" />
+          {/* 09/12 · a primeira leitura falhou (base a reiniciar ou ainda fria): tenta de novo sozinha antes de mostrar o erro */}
+          {tentativasFalhadas > 0
+            ? <span role="status">A base de dados está a demorar a responder, a tentar de novo ({Math.min(tentativasFalhadas, tentativasMax)} de {tentativasMax})…</span>
+            : "A ler os módulos…"}
         </div>
       )}
       {/* 09/12 · a atualização ao vivo falhou: os números ficam os anteriores; volta a tentar sozinho (com espera crescente) */}
