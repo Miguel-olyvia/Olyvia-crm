@@ -134,7 +134,8 @@ const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 /** A divisão de uma tarefa dos modelos de obra («… - Casa de Banho Comum · …» → «Casa de Banho Comum»), ou null. A mesma regra de
  *  divisaoDaTarefa (planoVivo.ts), aqui sem as dependências do plano vivo. */
 export function divisaoNoNome(nome: string): string | null {
-  const m = /\s-\s([^·]+?)\s·\s/.exec(nome.replace(/\s+/g, " "));
+  // 9/12: a última parte antes do « · » («Mão de Obra - Construção de Nicho - Casa de banho suite · …» → «Casa de banho suite»)
+  const m = /\s-\s((?:(?!\s-\s)[^·])+?)\s·\s/.exec(nome.replace(/\s+/g, " "));
   return m ? m[1].trim() : null;
 }
 /** Se uma divisão da tarefa («Casa de Banho Comum») é a divisão do negócio («Casa de banho»). */

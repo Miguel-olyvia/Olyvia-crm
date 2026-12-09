@@ -83,6 +83,15 @@ export function partesPorOficio(S: Estado, sid: string, h: number): { perfilId: 
   return [...por.values()].map((x) => ({ perfilId: x.perfilId, passos: x.passos.join(", ").toLowerCase(), h: (x.h / total) * h }));
 }
 
+/** 9/12 (Rúben: «as plantas estão no Infraspeak»; 1054 com a suite e a social): o nome do serviço na divisão da linha do contrato.
+ *  Num «MO Modelo … - Casa de Banho Comum» a divisão do modelo dá lugar à da planta («… - Casa de banho suite»); num serviço sem divisão
+ *  no nome junta-se a divisão antes do « · » («Instalação de Base de Duche - Casa de banho suite · Instalação de Base de Duche»), como a
+ *  leem divisaoNoNome e divisaoDaTarefa. */
+export function nomeNaZona(n: string, zona: string, modelo: boolean): string {
+  if (modelo) return /\s-\s/.test(n) ? n.replace(/\s-\s(?:(?!\s-\s).)*$/, ` - ${zona}`) : `${n} - ${zona}`;
+  return `${n} - ${zona} · ${n}`;
+}
+
 /** `equipa`: pessoas por ofício (por omissão, as do orçamento, `Orcamento.equipa`, ou 1); serve para pré-ver o reforço. */
 export function tarefasPrevistas(d: Negocio, S: Estado, equipa?: number, ajustar?: AjustarDias): TarefaPrevista[] {
   const o = d.orc;
@@ -102,6 +111,8 @@ export function tarefasPrevistas(d: Negocio, S: Estado, equipa?: number, ajustar
     const eqUn = det?.eq ?? s.eq, consUn = det?.cons ?? s.cons;
     const custoOrc = l.cu * l.q, hOrc = hUn * l.q;
     const fases = fasesDoServico(K, l.sid, s.n, s.perfil);
+    // 9/12: a linha numa só divisão (as zonas do orçamento, pelas plantas): as tarefas dizem qual
+    const zona = o.zonas?.length && l.zonas?.length === 1 ? l.zonas[0].z : null;
     // 26/10 (caso real P-2026-0109): um «MO Modelo» junta vários ofícios; cada um é uma tarefa, na fase do seu trabalho, a correr ao
     // lado dos outros serviços dessa fase. Antes era uma tarefa só, na fase 1: a fase 1 tinha 39,5 dias e o plano da obra, que já o
     // partia, empurrava tudo para a frente (99 dias úteis). As horas e os custos repartem-se pelas horas de cada ofício.
@@ -115,12 +126,12 @@ export function tarefasPrevistas(d: Negocio, S: Estado, equipa?: number, ajustar
         const fase = Math.max(faseAnt, fasesPadrao(pt.passos, perfil)[0]) as FaseObra;
         faseAnt = fase;
         const k = `${l.sid}#${i + 1}`, quota = hOrc > 0 ? pt.h / hOrc : 1 / partes.length;
-        base.push({ chave: k, svc: l.sid, nome: `${s.n} · ${pt.passos}`, perfil, perfilId: pt.perfilId, fase, fases: [fase], hOrc: pt.h, custoHora });
+        base.push({ chave: k, svc: l.sid, nome: `${zona ? nomeNaZona(s.n, zona, true) : s.n} · ${pt.passos}`, perfil, perfilId: pt.perfilId, fase, fases: [fase], hOrc: pt.h, custoHora });
         extra[k] = { eq: eqUn * l.q * quota, cons: consUn * l.q * quota, outros: (custoOrc - hOrc * custoHora - eqUn * l.q - consUn * l.q) * quota, custoOrc: custoOrc * quota };
       });
       continue;
     }
-    base.push({ chave: l.sid, nome: s.n, perfil: s.perfil, ...(s.perfilId ? { perfilId: s.perfilId } : {}), fase: fases[0], fases, hOrc, custoHora });
+    base.push({ chave: l.sid, nome: zona && (o.zonas?.length ?? 0) > 1 ? nomeNaZona(s.n, zona, false) : s.n, perfil: s.perfil, ...(s.perfilId ? { perfilId: s.perfilId } : {}), fase: fases[0], fases, hOrc, custoHora });
     // o que o custo da linha tem além da mão de obra (equipamento, consumíveis; e o que o Catálogo mudou desde então)
     extra[l.sid] = { eq: eqUn * l.q, cons: consUn * l.q, outros: custoOrc - hOrc * custoHora - eqUn * l.q - consUn * l.q, custoOrc };
   }

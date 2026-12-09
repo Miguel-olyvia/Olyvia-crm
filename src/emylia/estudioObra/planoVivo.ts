@@ -254,7 +254,7 @@ export const nomeDaTarefa = (t: Pick<Tarefa, "nome" | "nomeObra">): string => t.
 /** 25/11 (revisão do Estúdio da obra, 1048: casa de banho e cozinha): a divisão de uma tarefa dos modelos de obra («MO Modelo Remodelação
  *  Completa - Cozinha · eletricidade» → «Cozinha»); null nas outras. */
 export function divisaoDaTarefa(nome: string): string | null {
-  const m = /\s-\s([^·]+?)\s·\s/.exec(nome.replace(/\s+/g, " "));
+  const m = /\s-\s((?:(?!\s-\s)[^·])+?)\s·\s/.exec(nome.replace(/\s+/g, " ")); // 9/12: a última parte antes do « · »
   return m ? m[1].trim() : null;
 }
 /** O nome curto com a divisão quando o plano tem mais do que uma (as duas «Demolição e remoção» da 1048 eram iguais no ecrã):
