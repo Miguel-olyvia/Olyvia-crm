@@ -13,8 +13,7 @@ import { COR_FASE } from "./planoObra";
 import { FASES_OBRA } from "./fasesObra";
 import { faltaParaArrancar, ocupacaoDosTecnicos, rotuloDia } from "./preparacaoObra";
 import { modoDa, propostasDosAgentes } from "./estudioObra/agentes";
-import { fimDe } from "./ajustesPlano";
-import { equipaDaObra, estadoDe, iniciais, porValidar, progresso } from "./obraOps";
+import { equipaDaObra, iniciais } from "./obraOps";
 import type { Ctx } from "./pecas";
 import { semEnvioNaConversa } from "./permissoes";
 import { souSupervisorDe } from "./supervisorObra";
@@ -25,6 +24,8 @@ import { orgDoModoReal } from "./acessosPortal";
 import { fotoDaEquipa, useConversaReal } from "./real/conversaReal";
 import { AcaoMensagemCliente, ProblemasDoCliente, type ConversaDaObra } from "./ProblemasObra";
 import { contasDaObra } from "./estudioObra/contasDaObra";
+import { resumoDaObra, type ResumoObra } from "./operacoes/torreObras";
+import { TorreObras } from "./operacoes/TorreDeControlo";
 
 const ESTADO_PLANO: Record<string, string> = {
   "por aprovar": "plano por aprovar", aprovado: "pronta a arrancar", "em curso": "em curso", "concluída": "concluída",
@@ -50,6 +51,9 @@ export function obraBate(o: Negocio, q: string): boolean {
 }
 
 /* ================================================================== a lista de obras */
+/** Tudo o que a lista e a torre mostram de uma obra, contado uma vez por desenho. */
+interface InfoObra { o: Negocio; r: ResumoObra; eq: ReturnType<typeof equipaDaObra>; fimTxt: string }
+
 export function ListaObras(ctx: Ctx) {
   const { S, A, go } = ctx;
   // os materiais vivem no Inventário: a lista redesenha quando lá muda alguma coisa
@@ -58,63 +62,77 @@ export function ListaObras(ctx: Ctx) {
   const todas = aberto(S).filter((x) => x.obra.plano && x.fase >= 4);
   const [q, setQ] = useState("");
   const obras = q.trim() ? todas.filter((o) => obraBate(o, q)) : todas;
-  const grupos: [string, Negocio[]][] = [
-    ["Em curso", obras.filter((o) => o.obra.plano!.estado === "em curso")],
-    ["Por arrancar", obras.filter((o) => o.obra.plano!.estado === "por aprovar" || o.obra.plano!.estado === "aprovado")],
-    ["Concluídas", obras.filter((o) => o.obra.plano!.estado === "concluída")],
+  const info: InfoObra[] = obras.map((o) => {
+    const p = o.obra.plano!;
+    const r0 = o.obra.ec?.ref ? resumoEcNegocio(db, o.obra.ec.ref) : null;
+    // a data mais tarde das encomendas a fornecedor ainda por receber
+    const prevMat = r0?.pos.filter((x) => x.fase !== "recebida" && x.fase !== "cancelada").map((x) => x.prevista).filter(Boolean).sort().at(-1) ?? null;
+    // 25/11 (agentes, etapa 2): o que os agentes desta obra pedem, sem abrir o Estúdio
+    let pedem = 0, comPrazo = 0;
+    try {
+      // 27/11 (desempenho): as contas de cada obra guardam-se enquanto a obra e os dados da página não mudam (contasDaObra.ts)
+      for (const x of contasDaObra(ctx, o, S, r0).propostas) { const m = modoDa(x, o.obra.agentes); if (m === "pede") pedem++; else if (m === "prazo") comPrazo++; }
+    } catch { /* sem agentes nesta obra */ }
+    const r = resumoDaObra(p, {
+      pedem, comPrazo, conflitos: conflitos(p).length, faltaMat: !!r0 && !r0.pronta, prevMat, pago: !!o.fin.pago,
+      faltaArrancar: p.estado === "aprovado" ? faltaParaArrancar(o, db, S) : [],
+      auto: o.obra.auto ? (o.obra.auto.estado === "assinado" ? "assinado" : "por assinar") : null,
+    });
+    return { o, r, eq: equipaDaObra(p), fimTxt: rotuloDia(p, r.fimPlano - 1) };
+  });
+  const grupos: [string, InfoObra[]][] = [
+    ["Em curso", info.filter((x) => x.r.grupo === "curso")],
+    ["Por arrancar", info.filter((x) => x.r.grupo === "arrancar")],
+    ["Concluídas", info.filter((x) => x.r.grupo === "concluida")],
   ];
+  const avatares = (eq: InfoObra["eq"]) => eq.length > 0 && (
+    <span className="flex -space-x-2" aria-label={`Equipa: ${eq.map((m) => m.n).join(", ")}`}>{eq.slice(0, 5).map((m) => <Avatar key={m.id} id={m.id} n={m.n} />)}</span>
+  );
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-8 sm:px-8 sm:pt-12">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-3xl font-semibold tracking-tight">Operações</h1>
-        {/* 26/11 (Rúben: «animações assim, para mostrar mesmo que está live»): os agentes vigiam as obras */}
-        {todas.length > 0 && <p className="flex items-center gap-2 pb-1 text-sm text-muted-foreground"><SinalAoVivo rotulo="Ao vivo: os agentes vigiam as obras" tamanho={16} />Ao vivo · os agentes vigiam as obras</p>}
+    <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-8 sm:px-8 sm:pt-12 lg:max-w-[1680px] lg:pt-8">
+      {/* 9/12 (Rúben: «aproveitar a tela grande»): no computador, o título, o «ao vivo» e a procura na mesma linha */}
+      <div className="lg:flex lg:items-center lg:gap-6">
+        <div className="flex flex-wrap items-end justify-between gap-3 lg:shrink-0 lg:justify-start lg:gap-5">
+          <h1 className="text-3xl font-semibold tracking-tight">Operações</h1>
+          {/* 26/11 (Rúben: «animações assim, para mostrar mesmo que está live»): os agentes vigiam as obras */}
+          {todas.length > 0 && <p className="flex items-center gap-2 pb-1 text-sm text-muted-foreground"><SinalAoVivo rotulo="Ao vivo: os agentes vigiam as obras" tamanho={16} />Ao vivo · os agentes vigiam as obras</p>}
+        </div>
+        {todas.length > 0 && (
+          <div className="relative mt-5 lg:mt-0 lg:ml-auto lg:w-[440px]">
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar obra: cliente, morada, serviço ou n.º"
+              aria-label="Procurar obra" className="h-11 w-full rounded-xl border border-input bg-card pl-10 pr-10 text-[15px] shadow-[var(--shadow-sm)] outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden" />
+            {q && <button type="button" onClick={() => setQ("")} aria-label="Limpar a pesquisa" className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:bg-muted"><X className="h-4 w-4" aria-hidden="true" /></button>}
+          </div>
+        )}
       </div>
+      {q.trim() && <p className={cn(NOTA, "mt-2 lg:hidden")} role="status">{obras.length ? `${obras.length} ${obras.length === 1 ? "obra" : "obras"} com «${q.trim()}»` : `Nenhuma obra com «${q.trim()}».`}</p>}
+      {/* 25/11: as microtarefas das obras passam às do Catálogo (só nomes e as novas); 9/12: numa linha */}
+      <AtualizarMicrotarefas ctx={ctx} obras={todas} compacto />
+      {!todas.length && <p className={cn(NOTA, "mt-8")}>Ainda não há obras. Aparecem quando o cliente assina o contrato.</p>}
+      {/* 9/12: no computador, a torre de controlo */}
       {todas.length > 0 && (
-        <div className="relative mt-5">
-          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar obra: cliente, morada, serviço ou n.º"
-            aria-label="Procurar obra" className="h-11 w-full rounded-xl border border-input bg-card pl-10 pr-10 text-[15px] shadow-[var(--shadow-sm)] outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-search-cancel-button]:hidden" />
-          {q && <button type="button" onClick={() => setQ("")} aria-label="Limpar a pesquisa" className="absolute right-1.5 top-1/2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-muted-foreground hover:bg-muted"><X className="h-4 w-4" aria-hidden="true" /></button>}
+        <div className="hidden lg:block">
+          <TorreObras procura={q} abrir={(id) => go(() => A.abrirPlano(id))}
+            linhas={info.map((x) => ({ o: x.o, nome: x.o.nome, r: x.r, equipa: avatares(x.eq) }))} />
         </div>
       )}
-      {q.trim() && <p className={cn(NOTA, "mt-2")} role="status">{obras.length ? `${obras.length} ${obras.length === 1 ? "obra" : "obras"} com «${q.trim()}»` : `Nenhuma obra com «${q.trim()}».`}</p>}
-      {/* 25/11: as microtarefas das obras passam às do Catálogo (só nomes e as novas) */}
-      <AtualizarMicrotarefas ctx={ctx} obras={todas} />
-      {!todas.length && <p className={cn(NOTA, "mt-8")}>Ainda não há obras. Aparecem quando o cliente assina o contrato.</p>}
+      {/* no telemóvel e no tablet, os cartões */}
+      <div className="lg:hidden">
       {grupos.filter(([, L]) => L.length).map(([titulo, L]) => {
         // 27/10: as concluídas num grupo fechado, para a lista ficar no que ainda está a andar
         const fechado = titulo === "Concluídas";
         const lista = (
           <ul className="mt-2 space-y-3">
-            {L.map((o) => {
-              const p = o.obra.plano!, fim = fimDe(p.tasks), eq = equipaDaObra(p), pv = porValidar(p).length;
-              const corr = p.tasks.filter((t) => estadoDe(t) === "corrigir").length, nc = conflitos(p).length;
-              const r = o.obra.ec?.ref ? resumoEcNegocio(db, o.obra.ec.ref) : null, faltaMat = !!r && !r.pronta;
-              // a data mais tarde das encomendas a fornecedor ainda por receber
-              const prev = r?.pos.filter((x) => x.fase !== "recebida" && x.fase !== "cancelada").map((x) => x.prevista).filter(Boolean).sort().at(-1);
-              const tHoje = p.estado === "em curso" ? p.tasks.find((t) => t.dia <= p.dia && p.dia < t.dia + t.dur) : null;
-              const fase = tHoje?.fase ?? p.tasks[0]?.fase;
-              const pr = progresso(p);
-              const F = faltaParaArrancar(o, db, S);
-              // 21/10 (revisto): a próxima ação em destaque quando é do Filipe; senão, à espera de quê (sem repetir o estado)
-              const Fa = F.filter((f) => !/plano/.test(f));
-              const [marco, acao]: [string, boolean] = p.estado === "por aprovar" ? (o.fin.pago ? ["Aprovar o plano", true] : ["À espera do pagamento do sinal", false])
-                : p.estado === "aprovado" ? (Fa.length ? [`Para arrancar falta ${Fa.join(", ")}`, false] : [`Arrancar a obra · ${rotuloDia(p, 0)}`, true])
-                : p.estado === "em curso" ? [pv ? `Validar ${pv === 1 ? "1 tarefa" : `${pv} tarefas`}` : `Dia ${p.dia + 1} de ${fim} · acaba a ${rotuloDia(p, fim - 1)}`, !!pv]
-                : [o.obra.auto?.estado === "assinado" ? "Recebida pelo cliente" : o.obra.auto ? "Auto de receção por assinar" : `Acabou a ${rotuloDia(p, fim - 1)}`, false];
-              // 25/11 (agentes, etapa 2): o que os agentes desta obra pedem, sem abrir o Estúdio
-              let pedem = 0, comPrazo = 0;
-              try {
-                // 27/11 (desempenho): as contas de cada obra guardam-se enquanto a obra e os dados da página não mudam (contasDaObra.ts)
-                for (const x of contasDaObra(ctx, o, S, r).propostas) { const m = modoDa(x, o.obra.agentes); if (m === "pede") pedem++; else if (m === "prazo") comPrazo++; }
-              } catch { /* sem agentes nesta obra */ }
+            {L.map(({ o, r, eq, fimTxt }) => {
+              const fase = r.fase;
+              const marco = r.grupo === "curso" && !r.acao ? `${r.marco} · acaba a ${fimTxt}` : r.marco;
               const alertas: [ReactNode, string][] = [
-                ...(pedem ? [[<span key="ag" aria-hidden="true" className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-50 motion-reduce:hidden" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary" /></span>, `os agentes pedem ${pedem} ${pedem === 1 ? "decisão" : "decisões"}`] as [ReactNode, string]] : []),
-                ...(comPrazo ? [[<span key="ap" aria-hidden="true" className="inline-flex h-2.5 w-2.5 rounded-full bg-amber-500" />, `${comPrazo} ${comPrazo === 1 ? "aplica-se sozinha" : "aplicam-se sozinhas"} se ninguém recusar`] as [ReactNode, string]] : []),
-                ...(nc ? [[<AlertTriangle key="c" className="h-4 w-4 text-warning" aria-hidden="true" />, `${nc} conflito de férias`] as [ReactNode, string]] : []),
-                ...(faltaMat && p.estado !== "concluída" ? [[<Truck key="m" className="h-4 w-4 text-warning" aria-hidden="true" />, prev ? `material previsto a ${prev.slice(8, 10)}/${prev.slice(5, 7)}` : "material por chegar"] as [ReactNode, string]] : []),
-                ...(corr ? [[<FileWarning key="r" className="h-4 w-4 text-destructive" aria-hidden="true" />, `${corr} a corrigir`] as [ReactNode, string]] : []),
+                ...(r.pedem ? [[<span key="ag" aria-hidden="true" className="relative flex h-2.5 w-2.5"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-50 motion-reduce:hidden" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary" /></span>, `os agentes pedem ${r.pedem} ${r.pedem === 1 ? "decisão" : "decisões"}`] as [ReactNode, string]] : []),
+                ...(r.comPrazo ? [[<span key="ap" aria-hidden="true" className="inline-flex h-2.5 w-2.5 rounded-full bg-amber-500" />, `${r.comPrazo} ${r.comPrazo === 1 ? "aplica-se sozinha" : "aplicam-se sozinhas"} se ninguém recusar`] as [ReactNode, string]] : []),
+                ...(r.conflitos ? [[<AlertTriangle key="c" className="h-4 w-4 text-warning" aria-hidden="true" />, `${r.conflitos} conflito de férias`] as [ReactNode, string]] : []),
+                ...(r.faltaMat ? [[<Truck key="m" className="h-4 w-4 text-warning" aria-hidden="true" />, r.prevMat ? `material previsto a ${r.prevMat.slice(8, 10)}/${r.prevMat.slice(5, 7)}` : "material por chegar"] as [ReactNode, string]] : []),
+                ...(r.corrigir ? [[<FileWarning key="r" className="h-4 w-4 text-destructive" aria-hidden="true" />, `${r.corrigir} a corrigir`] as [ReactNode, string]] : []),
               ];
               return (
                 <li key={o.id}>
@@ -128,16 +146,16 @@ export function ListaObras(ctx: Ctx) {
                       <ArrowRight className="mt-1 h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
                     </span>
                     <span className="mt-3 flex items-center gap-3">
-                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden="true"><span className="block h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${Math.round(pr * 100)}%` }} /></span>
-                      <span className="text-sm tabular-nums text-muted-foreground">{Math.round(pr * 100)}%</span>
+                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted" aria-hidden="true"><span className="block h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${Math.round(r.progresso * 100)}%` }} /></span>
+                      <span className="text-sm tabular-nums text-muted-foreground">{Math.round(r.progresso * 100)}%</span>
                     </span>
                     <span className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
                       <span className="text-[15px]">
-                        {p.estado === "concluída" ? <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />Concluída</span>
-                          : fase ? <><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: COR_FASE[fase] }} aria-hidden="true" />{p.estado === "em curso" ? "Fase " : "Começa pela fase "}{fase} · {FASES_OBRA[fase - 1].curto}</> : ESTADO_PLANO[p.estado]}
-                        <span className={cn("block text-sm", acao ? "font-medium text-primary" : "text-muted-foreground")}>{marco}{acao && <ArrowRight className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" />}</span>
+                        {r.grupo === "concluida" ? <span className="inline-flex items-center gap-1.5"><CheckCircle2 className="h-4 w-4 text-success" aria-hidden="true" />Concluída</span>
+                          : fase ? <><span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full align-middle" style={{ background: COR_FASE[fase] }} aria-hidden="true" />{r.grupo === "curso" ? "Fase " : "Começa pela fase "}{fase} · {FASES_OBRA[fase - 1].curto}</> : ESTADO_PLANO[o.obra.plano!.estado]}
+                        <span className={cn("block text-sm", r.acao ? "font-medium text-primary" : "text-muted-foreground")}>{marco}{r.acao && <ArrowRight className="ml-1 inline h-3.5 w-3.5" aria-hidden="true" />}</span>
                       </span>
-                      <span className="flex -space-x-2" aria-label={`Equipa: ${eq.map((m) => m.n).join(", ")}`}>{eq.slice(0, 5).map((m) => <Avatar key={m.id} id={m.id} n={m.n} />)}</span>
+                      {avatares(eq)}
                     </span>
                     {alertas.length > 0 && (
                       <span className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-border pt-3 text-sm">
@@ -164,6 +182,7 @@ export function ListaObras(ctx: Ctx) {
           </section>
         );
       })}
+      </div>
     </div>
   );
 }

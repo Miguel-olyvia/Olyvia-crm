@@ -11,6 +11,7 @@ import { PRONTO_PARA_VISITA, contactoConcluido, soAteAoContacto } from "./permis
 import { PainelNegocios } from "./PainelNegocios";
 import { eurosTexto } from "./graficosTipos";
 import { csvDe, descarregarCsv, valorCsv } from "./funcCsv";
+import { ATENCAO, contarAtencao, funilDe, idadeDe, type Atencao, type DegrauFunil, type Idade } from "./funilNegocios";
 import {
   ESTADOS, NOME_ESTADO, NOME_PERIODO, NOME_VALOR, SEM_FILTROS_H, filtrarH, filtrosLigados, linhasHistorico, opcoes, ordenarH,
   type ColunaH, type EstadoH, type FaixaValor, type FiltrosH, type LinhaH, type OrdemH, type Periodo,
@@ -67,20 +68,92 @@ export function NegociosHistorico({ S, A, go, q, setQ, modo, setModo, filtros: f
   const hoje = useMemo(() => hojeDado ?? new Date(), [hojeDado]);
   // o Estado muda no sítio (run volta a desenhar): conta-se a cada desenho, sem memória
   const todas = linhasHistorico(S, hoje);
-  const ls = filtrarH(todas, f, q, hoje);
+  // 9/12 (Rúben: «uma lista muito grande corrida e não se percebe nada»): no computador, o funil e o que precisa de alguém por cima
+  const [so, setSo] = useState<Exclude<Atencao, "parados"> | null>(null);
+  const testeSo = so ? ATENCAO.find((a) => a.id === so)!.teste : null;
+  const base = filtrarH(todas, f, q, hoje);
+  const ls = testeSo ? base.filter(testeSo) : base;
+  const semFase = filtrarH(todas, f, q, hoje, "fase"), semParados = filtrarH(todas, f, q, hoje, "parados");
   const muda = (p: Partial<FiltrosH>): void => setFiltros({ ...f, ...p });
-  const nLigados = filtrosLigados(f) + (q.trim() ? 1 : 0);
+  const nLigados = filtrosLigados(f) + (q.trim() ? 1 : 0) + (so ? 1 : 0);
   /** Do Painel para a Lista, já filtrada. */
   const verNaLista = (p: Partial<FiltrosH>): void => { setFiltros({ ...f, ...p }); setModo("lista"); };
   const abrir = (id: number) => go(() => A.abrir(id));
 
   return (
     <div>
-      <Filtros todas={todas} f={f} q={q} setQ={setQ} muda={muda} hoje={hoje} limpar={nLigados ? () => { setFiltros(SEM_FILTROS_H); setQ?.(""); } : undefined} />
+      <Filtros todas={todas} f={f} q={q} setQ={setQ} muda={muda} hoje={hoje} limpar={nLigados ? () => { setFiltros(SEM_FILTROS_H); setQ?.(""); setSo(null); } : undefined} />
+      {modo === "lista" && (
+        <Funil degraus={funilDe(testeSo ? semFase.filter(testeSo) : semFase)} fase={f.fase} escolherFase={(v) => muda({ fase: f.fase === v ? "" : v })}
+          atencao={contarAtencao(semParados)} ligada={f.parados ? "parados" : so}
+          escolher={(a) => { if (a === "parados") muda({ parados: !f.parados }); else setSo(so === a ? null : a); }} />
+      )}
       {modo === "lista"
         ? <Lista ls={ls} total={todas.length} abrir={abrir} />
         : <PainelNegocios ls={ls} hoje={hoje} verNaLista={verNaLista} abrir={abrir} />}
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ o funil (9/12) */
+/** A idade do último acontecimento: verde até 2 dias, âmbar de 3 a 6, vermelho a partir de 7 (o texto «há N dias» está sempre ao lado). */
+const COR_IDADE: Record<Idade, string> = { recente: "bg-emerald-500", morno: "bg-amber-500", parado: "bg-destructive" };
+const COR_IDADE_TXT: Record<Idade | "nada", string> = { recente: "text-muted-foreground", morno: "text-muted-foreground", parado: "font-medium text-destructive", nada: "text-muted-foreground" };
+
+/** A fase em 6 degraus: os feitos cheios, o nome por baixo. */
+function Etapas({ fase, perdido }: { fase: number; perdido?: boolean }) {
+  return (
+    <span className="block min-w-[8.5rem]">
+      <span className="flex gap-0.5" aria-hidden="true">
+        {FASES.map((_, i) => <span key={i} className={cn("h-1.5 flex-1 rounded-full", i <= fase ? (perdido ? "bg-muted-foreground/50" : i === fase ? "bg-primary" : "bg-primary/45") : "bg-muted")} />)}
+      </span>
+      <span className="mt-1 flex items-baseline gap-1.5 whitespace-nowrap">
+        <span>{FASES[fase]}</span><span className="text-sm tabular-nums text-muted-foreground">{fase + 1} de {FASES.length}</span>
+      </span>
+    </span>
+  );
+}
+
+function Funil({ degraus, fase, escolherFase, atencao, ligada, escolher }: {
+  degraus: DegrauFunil[]; fase: string; escolherFase: (v: string) => void;
+  atencao: Record<Atencao, number>; ligada: Atencao | null; escolher: (a: Atencao) => void;
+}) {
+  const max = Math.max(1, ...degraus.map((d) => d.n));
+  return (
+    <section aria-label="O funil dos negócios" className="mt-6 hidden gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem]">
+      <div role="group" aria-label="Filtrar pela fase" className="grid grid-cols-6 gap-2">
+        {degraus.map((d) => {
+          const ligado = fase === String(d.fase);
+          return (
+            <button key={d.fase} type="button" aria-pressed={ligado} onClick={() => escolherFase(String(d.fase))}
+              className={cn("flex min-h-[112px] min-w-0 flex-col rounded-xl border bg-card p-3 text-left transition-colors", FOCO,
+                ligado ? "border-primary bg-primary/[0.06] shadow-[var(--shadow-sm)]" : "border-border hover:border-foreground/30")}>
+              <span className="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"><IconeFase fase={d.fase} tam="sm" /><span className="truncate">{d.nome}</span></span>
+              <span className={cn("mt-1 text-2xl font-semibold tabular-nums", ligado && "text-primary")}>{d.n}</span>
+              <span className="truncate text-sm tabular-nums text-muted-foreground">{d.valor ? eurosTexto(d.valor) : "sem valor"}</span>
+              <span className="mt-auto pt-2">
+                <span className="block h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true"><span className="block h-full rounded-full bg-primary/70" style={{ width: `${(d.n / max) * 100}%` }} /></span>
+                <span className={cn("mt-1 block text-sm", d.parados ? "font-medium text-destructive" : "text-transparent")} aria-hidden={!d.parados}>{d.parados ? `${d.parados} ${d.parados === 1 ? "parado" : "parados"}` : "0"}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div role="group" aria-label="Precisa de ti" className="flex flex-col gap-2">
+        <p className="text-sm font-semibold">Precisa de ti</p>
+        {ATENCAO.map((a) => {
+          const n = atencao[a.id], ligado = ligada === a.id;
+          return (
+            <button key={a.id} type="button" aria-pressed={ligado} onClick={() => escolher(a.id)} disabled={!n && !ligado}
+              className={cn("flex min-h-11 items-center gap-3 rounded-lg border px-3 py-1.5 text-left transition-colors disabled:opacity-60", FOCO,
+                ligado ? "border-primary bg-primary/[0.06]" : "border-border bg-card hover:border-foreground/30")}>
+              <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{a.nome}</span><span className="block truncate text-sm text-muted-foreground">{a.nota}</span></span>
+              <span className={cn("text-lg font-semibold tabular-nums", n && a.id === "parados" ? "text-destructive" : ligado && "text-primary")}>{n}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -217,9 +290,7 @@ function Lista({ ls, total, abrir }: { ls: LinhaH[]; total: number; abrir: (id: 
                         <button type="button" onClick={abrir(l.id)} className={cn("text-left font-semibold hover:underline", FOCO)}>{l.nome}</button>
                         <span className="block text-sm text-muted-foreground">{l.servico}{l.local ? ` · ${l.local}` : ""}</span>{contactoConcluido(l.d) && !soAteAoContacto() && <span className="mt-1 inline-block rounded-full bg-primary/10 px-2 py-0.5 text-sm font-medium text-primary">{PRONTO_PARA_VISITA}</span>}
                       </td>
-                      <td className="px-3 py-2.5">
-                        <span className="flex items-center gap-2"><IconeFase fase={l.fase} tam="sm" /><span className="whitespace-nowrap">{FASES[l.fase]}</span></span>
-                      </td>
+                      <td className="px-3 py-2.5"><Etapas fase={l.fase} perdido={l.estado === "perdido"} /></td>
                       <td className="px-3 py-2.5"><SeloEstado e={l.estado} /></td>
                       <td className="px-3 py-2.5 text-right tabular-nums">{l.valor === null ? "—" : eurosTexto(l.valor)}</td>
                       <td className="hidden px-3 py-2.5 xl:table-cell">{l.origem}</td>
@@ -227,7 +298,8 @@ function Lista({ ls, total, abrir }: { ls: LinhaH[]; total: number; abrir: (id: 
                       <td className="whitespace-nowrap px-3 py-2.5 tabular-nums">{dataTexto(l.entrada)}</td>
                       <td className="max-w-[18rem] px-3 py-2.5">
                         <span className="line-clamp-1">{l.ultimoTexto}</span>
-                        <span className={cn("text-sm tabular-nums", (l.parado ?? 0) >= 7 ? "font-medium text-destructive" : "text-muted-foreground")}>
+                        <span className={cn("flex items-center gap-1.5 text-sm tabular-nums", COR_IDADE_TXT[idadeDe(l.parado) ?? "nada"])}>
+                          {idadeDe(l.parado) && <span aria-hidden="true" className={cn("h-2 w-2 shrink-0 rounded-full", COR_IDADE[idadeDe(l.parado)!])} />}
                           {dataTexto(l.ultima)}{l.parado !== null ? ` · ${haDias(l.parado)}` : ""}
                         </span>
                       </td>

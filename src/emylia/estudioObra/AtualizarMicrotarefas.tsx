@@ -2,7 +2,7 @@
 // serviço (ou às tarefas da Mudelar no Infraspeak). Só mudam nomes e juntam-se as novas: os ids ficam, o que o técnico marcou fica e nada
 // se apaga (microtarefas.ts: porFixar). Primeiro diz quantas obras e tarefas mudam; fica no histórico de cada obra.
 import { useEffect, useState } from "react";
-import { ListChecks, RefreshCw } from "lucide-react";
+import { ChevronRight, ListChecks, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { reporArredondamentos, type Negocio, type Plano, type Tarefa } from "../motor";
 import type { Ctx } from "../pecas";
@@ -39,7 +39,9 @@ export function useMicrotarefasAutomaticas(ctx: Ctx, d: Negocio): void {
   }, [S.svc, d.id, d.obra.plano?.tasks.length, d.obra.plano?.estado]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-export function AtualizarMicrotarefas({ ctx, obras }: { ctx: Ctx; obras: Negocio[] }) {
+/** 9/12 (Rúben: as Operações com «um grande rework»): `compacto` diz tudo numa linha, com o botão ao lado; os nomes das obras ficam atrás
+ *  de «Ver as obras» (antes eram um parágrafo enorme por cima da lista). */
+export function AtualizarMicrotarefas({ ctx, obras, compacto }: { ctx: Ctx; obras: Negocio[]; compacto?: boolean }) {
   const { S, A, run } = ctx;
   const [feito, setFeito] = useState<{ obras: number; tarefas: number } | null>(null);
   if (!podeNeg(S.role, "obra.planear")) return null;
@@ -51,6 +53,26 @@ export function AtualizarMicrotarefas({ ctx, obras }: { ctx: Ctx; obras: Negocio
     run(() => { for (const x of L) { const n = A.fixarMicrotarefas(x.d.id, true) + A.ajustarHorasPelasMicro(x.d.id); if (n) { o++; t += n; } } });
     setFeito({ obras: o, tarefas: t });
   };
+  if (compacto) return (
+    <section aria-label="Microtarefas das obras" className="mt-5 rounded-xl border border-primary/25 bg-primary/[0.04] px-4 py-2">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <ListChecks className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+        <p role="status" className="min-w-0 flex-1 text-[15px]">
+          {L.length ? <><span className="font-semibold">Microtarefas:</span> {L.length} {L.length === 1 ? "obra" : "obras"} e {tarefas} {tarefas === 1 ? "tarefa podem" : "tarefas podem"} passar às do Catálogo. O que o técnico marcou fica.</>
+            : <>Feito: {feito!.tarefas} {feito!.tarefas === 1 ? "tarefa atualizada" : "tarefas atualizadas"} em {feito!.obras} {feito!.obras === 1 ? "obra" : "obras"}. Fica no histórico de cada uma.</>}
+        </p>
+        {L.length > 0 && <Button type="button" variant="outline" className="min-h-11" onClick={atualizar}><RefreshCw className="mr-1.5 h-4 w-4" aria-hidden="true" />Atualizar as microtarefas</Button>}
+      </div>
+      {L.length > 0 && (
+        <details className="group/mt">
+          <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 text-sm font-medium text-primary [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="h-4 w-4 transition-transform group-open/mt:rotate-90" aria-hidden="true" />Ver as obras
+          </summary>
+          <p className="pb-2 text-sm text-muted-foreground">{L.map((x) => `${x.d.nome} (${x.n})`).join(", ")}.</p>
+        </details>
+      )}
+    </section>
+  );
   return (
     <section aria-label="Microtarefas das obras" className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/30 bg-primary/[0.04] p-4">
       <div className="min-w-0">
