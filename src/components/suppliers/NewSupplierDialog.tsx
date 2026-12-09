@@ -12,7 +12,7 @@
 // motivo (a edge function e a RPC voltam a verificar do lado do servidor).
 import { useId, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertTriangle, Check, Loader2, Send } from "lucide-react";
+import { AlertTriangle, Building2, Check, FileText, Loader2, Send, UserRound } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -222,6 +222,18 @@ export function NewSupplierDialog({
     </div>
   );
 
+  // 09/12 · só o aspeto: janela mais larga (deixa de cortar a coluna da direita e de ter barra horizontal), campos em 3 blocos
+  // e rodapé que cabe. Campos, validações, permissões e o que cada botão faz ficam iguais.
+  const secao = (Icone: typeof Building2, titulo: string, corpo: React.ReactNode, colunas = "sm:grid-cols-2") => (
+    <section className="space-y-3 rounded-xl border bg-muted/30 p-4" aria-label={titulo}>
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <Icone className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+        {titulo}
+      </h3>
+      <div className={cn("grid grid-cols-1 gap-4 [&>*]:min-w-0", colunas)}>{corpo}</div>
+    </section>
+  );
+
   return (
     <Dialog
       open
@@ -229,84 +241,109 @@ export function NewSupplierDialog({
         if (!v && busy === null) onClose();
       }}
     >
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Novo fornecedor</DialogTitle>
-          <DialogDescription>
-            É o fornecedor que preenche a ficha: indique o essencial e envie-lhe o acesso ao portal.
-          </DialogDescription>
+      <DialogContent className="max-h-[92vh] w-[calc(100vw-1.5rem)] max-w-2xl gap-5 overflow-y-auto overflow-x-hidden">
+        <DialogHeader className="flex-row items-start gap-3 space-y-0 pr-6 text-left">
+          <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+            <Building2 className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div className="min-w-0 space-y-1">
+            <DialogTitle>Novo fornecedor</DialogTitle>
+            <DialogDescription>
+              Indique o essencial e envie-lhe o acesso ao portal: é o fornecedor que preenche a ficha. Se preferir, crie sem portal e
+              preencha-a você.
+            </DialogDescription>
+          </div>
         </DialogHeader>
 
         <form
           id={`${uid}-form`}
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2"
+          className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
             if (created) void retryInvite();
             else if (canInvite) void createAndInvite();
           }}
         >
-          <div className="space-y-1.5">
-            <Label htmlFor={fieldId("organizationId")}>Empresa *</Label>
-            <Select value={d.organizationId} onValueChange={(v) => set({ organizationId: v })} disabled={locked}>
-              <SelectTrigger
-                id={fieldId("organizationId")}
-                aria-invalid={!!errors.organizationId}
-                aria-describedby={describedBy("organizationId")}
-                className={errors.organizationId ? "border-destructive" : ""}
-              >
-                <SelectValue placeholder="Selecione a empresa" />
-              </SelectTrigger>
-              <SelectContent>
-                {organizations.map((o) => (
-                  <SelectItem key={o.id} value={o.id}>
-                    {o.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {errorText("organizationId")}
-          </div>
-          {textField("name", "Nome do fornecedor", { disabled: locked, inputProps: { maxLength: 200 } })}
-          <div className="space-y-1.5">
-            <Label htmlFor={`${fieldId("taxId")}-pais`}>País do NIF</Label>
-            <Select value={paisDoNif(d.taxId)} onValueChange={(cc) => set({ taxId: nifComPais(d.taxId, cc) })} disabled={locked}>
-              <SelectTrigger id={`${fieldId("taxId")}-pais`} className="h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {PAISES_NIF.map(([cc, nome]) => (
-                  <SelectItem key={cc} value={cc}>
-                    {nome} ({cc})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          {textField("taxId", "NIF", {
-            disabled: locked,
-            hint: nifOk ? (
-              <span className="inline-flex items-center gap-1 text-success">
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                NIF válido
-              </span>
-            ) : (
-              "Obrigatório e válido para convidar (estrangeiros com o prefixo do país, ex.: ESB12345678)."
-            ),
-            inputProps: { maxLength: 50, placeholder: paisDoNif(d.taxId) === "PT" ? "9 dígitos" : `${paisDoNif(d.taxId)}…` },
-          })}
-          {textField("email", "Email", {
-            type: "email",
-            disabled: busy !== null,
-            inputProps: { maxLength: 255, placeholder: "compras@fornecedor.pt" },
-          })}
-          <div className="sm:col-span-2">
-            {textField("contactName", "Nome do contacto", {
-              disabled: busy !== null,
-              hint: "Recebe o convite e fica como primeiro utilizador.",
-              inputProps: { maxLength: 200 },
-            })}
-          </div>
+          {secao(
+            Building2,
+            "Fornecedor",
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor={fieldId("organizationId")}>Empresa *</Label>
+                <Select value={d.organizationId} onValueChange={(v) => set({ organizationId: v })} disabled={locked}>
+                  <SelectTrigger
+                    id={fieldId("organizationId")}
+                    aria-invalid={!!errors.organizationId}
+                    aria-describedby={describedBy("organizationId")}
+                    className={errors.organizationId ? "border-destructive" : ""}
+                  >
+                    <SelectValue placeholder="Selecione a empresa" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {organizations.map((o) => (
+                      <SelectItem key={o.id} value={o.id}>
+                        {o.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {errorText("organizationId")}
+              </div>
+              {textField("name", "Nome do fornecedor", { disabled: locked, inputProps: { maxLength: 200 } })}
+            </>,
+          )}
+
+          {secao(
+            FileText,
+            "Identificação fiscal",
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor={`${fieldId("taxId")}-pais`}>País do NIF</Label>
+                <Select value={paisDoNif(d.taxId)} onValueChange={(cc) => set({ taxId: nifComPais(d.taxId, cc) })} disabled={locked}>
+                  <SelectTrigger id={`${fieldId("taxId")}-pais`}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PAISES_NIF.map(([cc, nome]) => (
+                      <SelectItem key={cc} value={cc}>
+                        {nome} ({cc})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              {textField("taxId", "NIF", {
+                disabled: locked,
+                hint: nifOk ? (
+                  <span className="inline-flex items-center gap-1 text-success">
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    NIF válido
+                  </span>
+                ) : (
+                  "Obrigatório e válido para convidar. Estrangeiro: com o prefixo do país (ex.: ESB12345678)."
+                ),
+                inputProps: { maxLength: 50, placeholder: paisDoNif(d.taxId) === "PT" ? "9 dígitos" : `${paisDoNif(d.taxId)}…` },
+              })}
+            </>,
+            "sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]",
+          )}
+
+          {secao(
+            UserRound,
+            "Quem recebe o convite",
+            <>
+              {textField("contactName", "Nome do contacto", {
+                disabled: busy !== null,
+                hint: "Recebe o convite e fica como primeiro utilizador.",
+                inputProps: { maxLength: 200 },
+              })}
+              {textField("email", "Email", {
+                type: "email",
+                disabled: busy !== null,
+                inputProps: { maxLength: 255, placeholder: "compras@fornecedor.pt" },
+              })}
+            </>,
+          )}
         </form>
 
         {created && inviteError && (
@@ -319,13 +356,13 @@ export function NewSupplierDialog({
           </Alert>
         )}
 
-        <DialogFooter className="gap-2 sm:gap-2">
+        <DialogFooter className="flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-2 sm:space-x-0">
           {created ? (
             <>
-              <Button type="button" variant="outline" onClick={() => onOpenSupplier(created.id)} disabled={busy !== null}>
+              <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => onOpenSupplier(created.id)} disabled={busy !== null}>
                 Abrir ficha
               </Button>
-              <Button type="submit" form={`${uid}-form`} disabled={busy !== null}>
+              <Button type="submit" form={`${uid}-form`} className="w-full sm:w-auto" disabled={busy !== null}>
                 {busy === "invite" ? (
                   <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : (
@@ -336,32 +373,35 @@ export function NewSupplierDialog({
             </>
           ) : (
             <>
-              <Button type="button" variant="outline" onClick={onClose} disabled={busy !== null}>
+              <Button type="button" variant="ghost" className="w-full sm:w-auto" onClick={onClose} disabled={busy !== null}>
                 Cancelar
               </Button>
-              <Button type="button" variant="outline" onClick={withoutPortal} disabled={busy !== null}>
-                Criar sem portal (preencho eu)
-              </Button>
-              <span title={canInvite ? undefined : NO_PORTAL_PERMISSION} className={cn(!canInvite && "cursor-not-allowed")}>
-                <Button
-                  type="submit"
-                  form={`${uid}-form`}
-                  disabled={!canInvite || busy !== null}
-                  aria-describedby={canInvite ? undefined : `${uid}-noperm`}
-                >
-                  {busy !== null ? (
-                    <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />
-                  ) : (
-                    <Send className="mr-1 h-4 w-4" aria-hidden="true" />
-                  )}
-                  Criar e enviar acesso ao portal
+              <div className="flex w-full flex-col-reverse gap-2 sm:w-auto sm:flex-row">
+                <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={withoutPortal} disabled={busy !== null}>
+                  Criar sem portal (preencho eu)
                 </Button>
-              </span>
+                <span title={canInvite ? undefined : NO_PORTAL_PERMISSION} className={cn("w-full sm:w-auto", !canInvite && "cursor-not-allowed")}>
+                  <Button
+                    type="submit"
+                    form={`${uid}-form`}
+                    className="w-full sm:w-auto"
+                    disabled={!canInvite || busy !== null}
+                    aria-describedby={canInvite ? undefined : `${uid}-noperm`}
+                  >
+                    {busy !== null ? (
+                      <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Send className="mr-1 h-4 w-4" aria-hidden="true" />
+                    )}
+                    Criar e enviar acesso ao portal
+                  </Button>
+                </span>
+              </div>
             </>
           )}
         </DialogFooter>
         {!canInvite && !created && (
-          <p id={`${uid}-noperm`} className="text-xs text-muted-foreground">
+          <p id={`${uid}-noperm`} className="-mt-2 text-right text-xs text-muted-foreground">
             {NO_PORTAL_PERMISSION} Pode criar sem portal e convidar mais tarde.
           </p>
         )}
