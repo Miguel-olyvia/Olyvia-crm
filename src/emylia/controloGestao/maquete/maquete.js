@@ -185,6 +185,8 @@ const OFI_N = new Map(D.oficios.map(o => [o.nome, o]));
 const OBRA = new Map(D.obras.map(o => [o.id, o]));
 const NEG = new Map();
 const TEC = D.pessoas.filter(p => p.tecnica);
+// 09/12 · €/h médio dos técnicos: média só dos que têm €/h (os sem valor contavam como 0 e baixavam a média); null sem nenhum
+const mediaChTec = f => { const v = TEC.map(f).filter(x => x != null && Number.isFinite(+x)); return v.length ? sum(v) / v.length : null; };
 
 D.negocios.forEach(n => {
   // 30/11 · entre os aceites sem adenda, o de versão mais alta (como o módulo)
@@ -193,14 +195,28 @@ D.negocios.forEach(n => {
   n.ctTodos = n.ct;
   n.ct = n.ct.filter(c => !c.subst);
   n.ctP = n.ct.find(c => !c.adenda && ctAss(c)) || n.ct.find(c => !c.adenda) || null;
-  n.pos = n.ctTodos.flatMap(c => c.pos.filter(p => !poCancelada(p)).map(p => ({ ...p, ct: c.numero, ec: c.ec })));
+  n.pos = n.ctTodos.flatMap(c => c.pos.filter(p => !poCancelada(p)).map(p => ({ ...p, ct: c.numero, ec: c.ec, ad: !!c.adenda })));
   n.posTot = sum(n.pos.map(p => p.total));
   n.posReceb = sum(n.pos.map(p => p.receb));
+  // 09/12 · as POs dos contratos de adenda (contrato com adenda_id) contam à parte, contra a receita da adenda; o desvio de materiais
+  // do orçamento principal só compara as POs dos contratos do principal (posTotP)
+  n.posAd = n.pos.filter(p => p.ad);
+  n.posTotP = sum(n.pos.filter(p => !p.ad).map(p => p.total));
+  n.posTotAd = sum(n.posAd.map(p => p.total));
   n.fat.forEach(f => { f.motivo = motivoFat(f); f.pagoVal = sum(f.pag.filter(p => p.validado && !p.recusado).map(p => p.valor)); f.neg = n; });
   n.motivo = motivoNeg(n);
   n.ok = !n.motivo;
   n.fatOk = n.fat.filter(f => !f.motivo);
-  n.faturado = sum(n.fatOk.map(f => f.total));
+  // 09/12 · notas de crédito do negócio (cg_ler_base: n.nc, sem o campo = []): abatem ao faturado válido e ao por receber.
+  // O valor da nota é SEM IVA e as faturas são COM IVA: converte-se pela taxa de IVA efetiva das faturas válidas do negócio
+  // (Σ iva ÷ Σ (base_materiais + base_mao_obra)); sem base para a taxa, 23 % e «IVA estimado». Nota sem valor: por confirmar, não abate.
+  n.nc = Array.isArray(n.nc) ? n.nc : [];
+  { const fb = n.fatOk.filter(f => f.iva != null && (+f.base_mat || 0) + (+f.base_mo || 0) > 0), bs = sum(fb.map(f => (+f.base_mat || 0) + (+f.base_mo || 0)));
+    n.ncTaxa = bs > 0 ? sum(fb.map(f => f.iva)) / bs : 0.23; n.ncTaxaEst = !(bs > 0); }
+  n.nc.forEach(x => { x.comIva = x.valor == null ? null : x.valor * (1 + n.ncTaxa); });
+  n.ncTot = sum(n.nc.filter(x => x.comIva != null).map(x => x.comIva));
+  n.faturadoBruto = sum(n.fatOk.map(f => f.total));
+  n.faturado = n.faturadoBruto - n.ncTot;
   // 04/12 · as adendas contam no contratado, no faturado e no recebido (dinheiro real do cliente: contrato, EC, fatura e pagamento);
   // recebidoAd fica para mostrar «dos quais de adendas»
   n.recebido = sum(n.fatOk.map(f => f.pagoVal));
@@ -291,11 +307,16 @@ D.obras.forEach(o => {
     // 27/11 · o desvio só conta tarefas acabadas (estado ou exec «feita»/«validada»): uma tarefa a meio não é poupança nem derrapagem
     const acab = ["feita", "validada"].includes(t.estado) || ["feita", "validada"].includes(e && e.exec);
     const conta = acab && hReal != null;
-    const row = { ...t, fase: f.nome, faseOrd: f.ordem, hPrev, hPlano, moPrev, origem, hReal, chReal, chFonte, quem, exec: e && e.exec, envios: e ? e.envios : [], tecnico: e && e.tecnico, of, ofCh: of ? of.ch : null, acab,
+    // 09/12 · tarefa de adenda (origem «adenda» na proposta, campo adenda da tarefa no plano, ou «(adenda …)» no nome): o custo dela
+    // compara-se com a receita da adenda (adNeg), não é desvio do orçamento principal
+    const pa = a >= 0 ? plA[a] : null, ad = origem === "adenda" || !!(pa && pa.adenda) || /\(adenda [^)]+\)$/.test(String(t.nome || ""));
+    const row = { ...t, fase: f.nome, faseOrd: f.ordem, hPrev, hPlano, moPrev, origem, hReal, chReal, chFonte, quem, exec: e && e.exec, envios: e ? e.envios : [], tecnico: e && e.tecnico, of, ofCh: of ? of.ch : null, acab, ad,
       // horas que faltam: 0 se acabada; senão o previsto menos o já registado
       hRem: acab ? 0 : Math.max(0, hPrev - (hReal || 0)),
       // com a proposta: custo real (h reais × €/h de quem registou) − mão de obra da proposta; sem ela: (h reais − previstas) × €/h
-      desvioH: conta ? hReal - hPrev : 0, desvio: conta && chReal != null ? (moPrev != null ? hReal * chReal - moPrev : (hReal - hPrev) * chReal) : 0 };
+      desvioH: conta && !ad ? hReal - hPrev : 0, desvio: conta && !ad && chReal != null ? (moPrev != null ? hReal * chReal - moPrev : (hReal - hPrev) * chReal) : 0,
+      // custo registado de uma tarefa de adenda acabada (h reais × €/h de quem registou), para comparar com a receita da adenda
+      custoAd: ad && conta && chReal != null ? hReal * chReal : 0 };
     // datas da tarefa do plano = os dias da barra no Gantt, com o atraso (lidas na hora: o plano, pv, só fica pronto mais abaixo)
     if (e) {
       const dias = () => { const P = pv(o); if (!P || a < 0 || !P.vis[a]) return null; if (!o._datasPl) o._datasPl = diasDaObra(deIso(P.p.inicio), P.fimV + 1, P.p.trabalho); const x = P.vis[a]; return o._datasPl.slice(x.dia, x.dia + x.dur + Math.max(0, x.atraso)); };
@@ -310,10 +331,10 @@ D.obras.forEach(o => {
   o.hPrevComReal = sum(o.tar.filter(t => t.hReal != null).map(t => t.hPrev));
   o.hRem = sum(o.tar.map(t => t.hRem));
   o.nReal = o.tar.filter(t => t.hReal != null).length;
-  // só as acabadas com horas entram no desvio (e nas frases «h reais vs h previstas» do desvio)
-  o.nAcab = o.tar.filter(t => t.acab && t.hReal != null).length;
-  o.hRealAcab = sum(o.tar.filter(t => t.acab && t.hReal != null).map(t => t.hReal));
-  o.hPrevAcab = sum(o.tar.filter(t => t.acab && t.hReal != null).map(t => t.hPrev));
+  // só as acabadas com horas entram no desvio (e nas frases «h reais vs h previstas» do desvio); 09/12 · sem as tarefas de adenda
+  o.nAcab = o.tar.filter(t => t.acab && t.hReal != null && !t.ad).length;
+  o.hRealAcab = sum(o.tar.filter(t => t.acab && t.hReal != null && !t.ad).map(t => t.hReal));
+  o.hPrevAcab = sum(o.tar.filter(t => t.acab && t.hReal != null && !t.ad).map(t => t.hPrev));
   o.nMeio = o.tar.filter(t => !t.acab && t.hReal != null).length;
   o.nVal = o.tar.filter(t => t.estado === "validada" || t.exec === "validada").length;
   o.desvio = sum(o.tar.map(t => t.desvio));
@@ -379,6 +400,18 @@ const hDifN = o => { const v = hVend(o); return v == null ? null : hPlanoProp(o)
 const hDif = o => { const d = hDifN(o); return d == null || Math.abs(d) < 0.05 ? "" : ` <span class="mg ${d > 0 ? "bad" : "ok"}">(${d > 0 ? "+" : "−"}${num(Math.abs(d), 1)} h)</span>`; };
 const hAdTxt = o => { const a = hAdenda(o); return a > 0.05 ? ` · ${num(a, 1)} h de adendas` : ""; };
 const hForaPlano = o => { const v = hVend(o); return v != null && o.prevProp && v - o.hPrev > 0.5 ? v - o.hPrev : 0; };
+/* 09/12 · adendas à parte (decisão do CEO): as assinadas contam no contratado e os custos delas comparam-se com a receita da própria adenda,
+   não com o orçamento principal. Receita = adendas «assinada» (total sem IVA / total_com_iva); custo previsto = linhas da adenda
+   (adenda_linhas: custo × quantidade, horas × quantidade); custo registado = horas das tarefas de adenda acabadas × €/h de quem registou
+   + POs dos contratos de adenda. */
+function adNeg(n) {
+  if (n._ad) return n._ad;
+  const as = adAssinadas(n), tar = n.obras.flatMap(o => o.tar.filter(t => t.ad)), acab = tar.filter(t => t.acab && t.hReal != null);
+  const receita = sum(as.map(a => a.total)), custoMO = sum(tar.map(t => t.custoAd)), posTot = n.posTotAd || 0;
+  return (n._ad = { n: as.length, receita, receitaIva: sum(as.map(a => a.tciva)), custoPrev: sum(as.map(a => a.custo || 0)), hPrev: sum(as.map(a => a.horas || 0)),
+    nTar: tar.length, hPlano: sum(tar.map(t => t.hPlano || 0)), nAcab: acab.length, hReal: sum(acab.map(t => t.hReal)), semCh: acab.filter(t => t.chReal == null).length,
+    custoMO, posTot, custoReal: custoMO + posTot, temReal: acab.length > 0 || posTot > 0 });
+}
 const hTresTxt = o => { const v = hVend(o); return `${v != null ? `Vendidas ${num(v, 1)} h · ` : ""}No plano ${num(o.hPlano, 1)} h${hDif(o)}${hAdTxt(o)} · Registadas ${num(o.hReal || 0, 1)} h`; };
 
 /* ---- comerciais: lista de comerciais.json (sem salários); negócios ligados pelo nome do comercial do negócio (negocios.assigned_to) */
@@ -445,8 +478,9 @@ function model() {
     // 07/12 · sem custos fixos ou sem horas do mês a razão era 0/0 (NaN) e a margem aparecia a 100 %: sem razão válida, fica o da proposta
     const rEst = taxa / taxa0;
     let dEst = Number.isFinite(rEst) ? c.estrutura * frac * (rEst - 1) : 0;
-    const matRem = Math.max(0, c.custo_materiais - n.posTot);
-    const desvioMat = Math.max(0, n.posTot - c.custo_materiais);
+    // 09/12 · só as POs dos contratos do principal; as das adendas ficam à parte (adNeg)
+    const matRem = Math.max(0, c.custo_materiais - n.posTotP);
+    const desvioMat = Math.max(0, n.posTotP - c.custo_materiais);
     let dMat = matRem * S.mat / 100;
     /* 04/12 · obra concluída com o custo real guardado pela app ao concluir (estado_emylia.real, o da «Margem real» na página do negócio):
        fica esse número, congelado (não muda com o €/h de hoje nem com a simulação); a diferença para a proposta entra na mão de obra.
@@ -469,6 +503,8 @@ function model() {
 /* ================================================================ alertas */
 function alertas() {
   const A = [];
+  // 09/12 · sem parâmetros do Catálogo (cat_parametros): o painel usa os valores por omissão da tabela, em vez de rebentar
+  if (D.par_em_falta) A.push({ s: "bad", t: "Faltam parâmetros do Catálogo", d: `A empresa não tem parâmetros de custo no Catálogo: o painel usa os valores por omissão (${num(P.meses)} meses, TSU ${num(P.tsu, 2)} %, ${num(P.horas_ano)} h/ano, margem mínima ${num(P.margem_minima)} % e alvo ${num(P.margem_alvo)} %). Registar em Catálogo → Parâmetros.`, go: "#/estrutura" });
   if (!(D.est.total > 0) || !(P.horas_mes > 0)) A.push({ s: "bad", t: "Faltam os custos fixos da empresa", d: !(P.horas_mes > 0) ? "As horas produtivas do mês estão a 0: o custo fixo por hora não se calcula e a margem esperada não conta com a estrutura." : "Sem custos fixos registados, a margem esperada não conta com renda, viaturas, seguros nem pessoal de escritório. Registar em Estrutura.", go: "#/estrutura" });
   const semArm = D.equip.filter(e => e.ativo && !e.warehouse_id).length;
   if (semArm) A.push({ s: "bad", t: `${semArm} de ${D.equip.length} equipamentos sem armazém`, d: "Ninguém sabe onde está cada máquina. Atribuir o armazém na ficha do equipamento no Catálogo.", go: "#/equipamentos" });
@@ -602,8 +638,16 @@ const alHtml = a => `<a class="al ${a.s}" href="${a.go}" style="text-decoration:
 const ST = { ok: "Bom", warn: "Atenção", bad: "Crítico", info: "Info" };
 const ETC = { obra: "Em obra", assinar: "Aceite sem EC" };
 // 04/12 · contratado = contrato principal assinado + adendas assinadas (com IVA); as adendas também se mostram à parte
-const contratadoAd = n => sum(n.ct.filter(c => c.adenda && ctAss(c)).map(c => c.total));
+// 09/12 · as adendas assinadas contam pelo valor da própria adenda (adendas.estado «assinada», total_com_iva): os contratos das adendas
+// ficam em rascunho e sem negocio_id, por isso não chegam a n.ct e o contratado das adendas dava sempre 0.
+// Sem a lista de adendas (dados antigos) ficam os contratos de adenda assinados, como antes — nunca os dois (não conta a dobrar).
+const adAssinadas = n => (n.adendas || []).filter(a => a.estado === "assinada");
+const contratadoAd = n => (n.adendas || []).length ? sum(adAssinadas(n).map(a => a.tciva)) : sum(n.ct.filter(c => c.adenda && ctAss(c)).map(c => c.total));
 const contratado = n => sum(n.ct.filter(c => !c.adenda && ctAss(c)).map(c => c.total)) + contratadoAd(n);
+// 09/12 · por receber = contratado − notas de crédito − recebido válido (por negócio; os totais somam isto)
+const ncDe = n => n.ncTot || 0;
+const porReceber = n => contratado(n) - ncDe(n) - n.recebido;
+const ncTxt = v => v > 0.005 ? ` − notas de crédito <b>${eur(v)}</b>` : "";
 // a parte sem IVA das adendas com EC emitida (o preço sem IVA da carteira é só o do orçamento principal, que entra nas margens)
 const adSemIvaEc = n => sum(n.ct.filter(c => c.adenda && c.ec_em).map(c => c.tsiva || 0));
 const adTxt = (ctt, rec) => ctt > 0.005 || rec > 0.005 ? ` · dos quais de adendas: contratado ${eur(ctt)}, recebido ${eur(rec)}` : "";
@@ -664,13 +708,13 @@ function como() {
     w: obBx.length ? `${obBx.length} obra(s) com margem abaixo do mínimo` : (desv.length || atr.length) ? [desv.length ? `${desv.length} com horas acima do previsto em tarefas acabadas (${sgn(sum(desv.map(o => o.desvio)), eur)})` : "", atr.length ? `${atr.length} com tarefas atrasadas` : ""].filter(Boolean).join(" · ") : "Dentro do previsto",
     h: `<b>${eur(aOb.pf)}</b> sem IVA${obAdT} · <b>${eur(obIva)}</b> com IVA${obAd > 0.005 ? " (adendas incluídas)" : ""} · <b>${ob.length}</b> negócios · <b>${OBRAS_OK.length}</b> obras (${OBRAS_OK.filter(o => o.estado === "em_curso").length} em curso, ${OBRAS_OK.filter(o => o.estado === "planeada").length} planeadas) · margem esperada no fim das obras <b>${pct(aOb.mEac)}</b> (${eur(aOb.marE)})`, go: "#/geral/set/obra",
     rule: "Valor sem IVA (com IVA na composição: os contratos com EC emitida, como em Faturação). Verde: nenhuma obra com horas reais acima do previsto em tarefas acabadas, tarefas com fim planeado já passado ou margem abaixo do mínimo · Amarelo: horas reais acima do previsto (só tarefas feitas ou validadas) ou tarefas atrasadas · Vermelho: alguma obra com margem esperada no fim das obras abaixo do mínimo da linha." });
-  const contr = sum(CART.map(contratado)), rec = sum(CART.map(n => n.recebido)), fat = sum(CART.map(n => n.faturado)), aceIva = sum(CART.map(n => n.q.tciva));
+  const contr = sum(CART.map(contratado)), rec = sum(CART.map(n => n.recebido)), fat = sum(CART.map(n => n.faturado)), aceIva = sum(CART.map(n => n.q.tciva)), ncT = sum(CART.map(ncDe));
   const venc = CART.flatMap(n => n.fatOk).filter(f => f.venc && new Date(f.venc + "T23:59:00") < HOJE && f.pagoVal < f.total - 0.5);
-  out.push({ k: "receber", l: "Por receber (contratado)", iva: true, v: eur(contr - rec), s: venc.length ? "bad" : ((rec === 0 && contr > 0) || FATS_T.length) ? "warn" : "ok",
+  out.push({ k: "receber", l: "Por receber (contratado)", iva: true, v: eur(contr - ncT - rec), s: venc.length ? "bad" : ((rec === 0 && contr > 0) || FATS_T.length) ? "warn" : "ok",
     w: venc.length ? `${venc.length} fatura(s) vencida(s) por pagar` : rec === 0 && FATS_T.length && !FATS.some(f => !f.motivo) ? `Recebido válido 0 €: as ${FATS_T.length} faturas emitidas são de teste (só contam as da série real)` : rec === 0 ? "Nada recebido de forma válida" : "Sem faturas vencidas",
     h2: `contratado <b>${eur(contr)}</b> · recebido válido <b>${eur(rec)}</b>`,
-    h: `contratado com IVA <b>${eur(contr)}</b> − recebido válido <b>${eur(rec)}</b> · faturado válido <b>${eur(fat)}</b> · contando também os aceites sem EC: <b>${eur(aceIva - rec)}</b> com IVA${adTxt(sum(CART.map(contratadoAd)), sum(CART.map(n => n.recebidoAd)))}`, go: "#/geral/set/receber",
-    rule: "Por receber = contratos assinados (com IVA) − pagamentos validados de faturas válidas. Vermelho: há faturas válidas vencidas por pagar · Amarelo: nada recebido de forma válida com contratos assinados, ou há faturas de teste excluídas · Verde: restantes." });
+    h: `contratado com IVA <b>${eur(contr)}</b>${ncTxt(ncT)} − recebido válido <b>${eur(rec)}</b> · faturado válido <b>${eur(fat)}</b> · contando também os aceites sem EC: <b>${eur(aceIva - ncT - rec)}</b> com IVA${adTxt(sum(CART.map(contratadoAd)), sum(CART.map(n => n.recebidoAd)))}`, go: "#/geral/set/receber",
+    rule: "Por receber = contratos assinados e adendas assinadas (com IVA) − notas de crédito − pagamentos validados de faturas válidas. Vermelho: há faturas válidas vencidas por pagar · Amarelo: nada recebido de forma válida com contratos assinados, ou há faturas de teste excluídas · Verde: restantes." });
   const tc = trabCart(), cm = tc.cm, meses = tc.mC;
   out.push({ k: "cap", l: "Trabalho em carteira", v: `${num(meses, 1)} meses`, vs: `contratados por fazer · + ${num(tc.mA, 1)} meses aceites por assinar`, s: meses < 1.5 ? "bad" : (meses < 3 || meses > 12) ? "warn" : "ok",
     w: `Para ${num(tecCap())} técnicos: ` + (meses < 1.5 ? "pouco trabalho contratado por fazer" : meses < 3 ? "menos de 3 meses contratados por fazer" : meses > 12 ? "mais de 12 meses contratados, falta capacidade" : "entre 3 e 12 meses contratados por fazer"),
@@ -699,8 +743,8 @@ function decisoes() {
   const ass = M.negs.filter(x => x.n.etapa === "assinar");
   if (ass.length) { const a = aggNegs(ass), big = [...ass].sort((p, q) => q.pf - p.pf)[0];
     R.push({ s: "warn", t: `${pl(ass.length, "negócio aceite sem EC", "negócios aceites sem EC")}`, d: `Orçamentos aceites sem contrato assinado nem EC — ${pct(a.pf / T.pf, 0)} da carteira, margem na proposta ${pct(a.mOrc)} (${eur(a.marO)}). Maior: Nº ${big.n.numero} (${eur(big.pf)}).`, v: eur(a.pf), vn: a.pf, u: "sem IVA", go: "#/geral/set/assinar" }); }
-  const contr = sum(CART.map(contratado)), rec = sum(CART.map(n => n.recebido));
-  if (contr - rec > 0.5) R.push({ s: "warn", t: "Dinheiro por receber", d: `Contratado ${eur(contr)} com IVA, recebido válido ${eur(rec)}. ${FATS_T.length ? `${pl(FATS_T.length, "fatura", "faturas")} da ${esc(D.meta.org)} com numeração de teste (${eur(sum(FATS_T.map(f => f.total)))}) ficaram fora — confirmar a série real com o Financeiro.` : ""}`, v: eur(contr - rec), vn: contr - rec, u: "com IVA", go: "#/geral/set/receber" });
+  const contr = sum(CART.map(contratado)), rec = sum(CART.map(n => n.recebido)), ncT = sum(CART.map(ncDe)), falta = contr - ncT - rec;
+  if (falta > 0.5) R.push({ s: "warn", t: "Dinheiro por receber", d: `Contratado ${eur(contr)} com IVA${ncT > 0.005 ? `, notas de crédito ${eur(ncT)}` : ""}, recebido válido ${eur(rec)}. ${FATS_T.length ? `${pl(FATS_T.length, "fatura", "faturas")} da ${esc(D.meta.org)} com numeração de teste (${eur(sum(FATS_T.map(f => f.total)))}) ficaram fora — confirmar a série real com o Financeiro.` : ""}`, v: eur(falta), vn: falta, u: "com IVA", go: "#/geral/set/receber" });
   const obs = OBRAS_OK.filter(o => (o.nReal && Math.abs(o.desvio) > 0.5) || o.atrasadas);
   if (obs.length) R.push({ s: obs.some(o => o.desvio > 0.5) ? "warn" : "info", t: `${obs.length} obra${obs.length === 1 ? "" : "s"} com desvio ou atraso`,
     d: obs.map(o => `${o.codigo}: ${o.nAcab && Math.abs(o.desvio) > 0.5 ? `${sgn(o.desvio, eur)} em mão de obra (${num(o.hRealAcab, 1)} h reais vs ${num(o.hPrevAcab, 1)} h previstas, em ${pl(o.nAcab, "tarefa acabada", "tarefas acabadas")})` : ""}${o.nAcab && Math.abs(o.desvio) > 0.5 && o.atrasadas ? " · " : ""}${o.atrasadas ? `${o.atrasadas} tarefa(s) atrasada(s) no plano` : ""}`).join(" · "),
@@ -1193,7 +1237,10 @@ function dinheiroDoPlano(p) {
   });
   const F = FASES_OBRA.map(f => ({ n: f.n, nome: f.curto, vend: 0, custo: 0, mat: 0, moPrev: 0, moReal: 0, desvio: 0, hPrev: 0, hReal: 0, reg: 0, nT: 0, est: false }));
   let semTarefa = 0, semTarefaV = 0;
-  tar.forEach(x => { const f = F[(T[x.ti].fase || 1) - 1]; f.moPrev += x.prev; f.hPrev += x.h; f.nT++; if (x.est) f.est = true; if (x.real != null) { f.moReal += x.real; f.desvio += x.desvio; f.hReal += x.hR; f.reg++; } });
+  // 09/12 · as tarefas de adenda ficam fora do dinheiro da proposta (vendidas à parte): contam em «ad», para mostrar à parte
+  const ad = { n: 0, hPlano: 0, hR: 0, real: 0, reg: 0 };
+  tar.forEach(x => { if (x.origem === "adenda") { ad.n++; ad.hPlano += T[x.ti].h || 0; if (x.real != null) { ad.real += x.real; ad.hR += x.hR; ad.reg++; } return; }
+    const f = F[(T[x.ti].fase || 1) - 1]; f.moPrev += x.prev; f.hPrev += x.h; f.nT++; if (x.est) f.est = true; if (x.real != null) { f.moReal += x.real; f.desvio += x.desvio; f.hReal += x.hR; f.reg++; } });
   for (const l of L) {
     const custo = (l.cu || 0) * (l.q || 0), preco = (l.pu || 0) * (l.q || 0);
     if (!ehSvc(l)) { const f = F[(l.d === LINHA_DEMOLICAO ? 1 : fasesPadrao(l.d || "")[0]) - 1]; f.mat += custo; f.custo += custo; f.vend += preco * desc; continue; }
@@ -1203,7 +1250,7 @@ function dinheiroDoPlano(p) {
     else { F[3].vend += preco * desc; F[3].custo += custo; semTarefa += custo; semTarefaV += preco * desc; }
   }
   F.forEach(f => { f.real = f.custo + f.desvio; f.mPrev = f.vend > 0 ? (f.vend - f.custo) / f.vend : null; f.mReal = f.vend > 0 ? (f.vend - f.real) / f.vend : null; });
-  return { tar, fases: F, semTarefa, semTarefaV, vend: sum(F.map(f => f.vend)), custo: sum(F.map(f => f.custo)), real: sum(F.map(f => f.real)), desvio: sum(F.map(f => f.desvio)), reg: sum(F.map(f => f.reg)) };
+  return { tar, fases: F, semTarefa, semTarefaV, ad, vend: sum(F.map(f => f.vend)), custo: sum(F.map(f => f.custo)), real: sum(F.map(f => f.real)), desvio: sum(F.map(f => f.desvio)), reg: sum(F.map(f => f.reg)) };
 }
 
 /* ---- o plano pronto a desenhar (por obra, uma vez) */
@@ -1395,7 +1442,8 @@ function tabelaPlanoDinheiro(o) {
     <p class="src">Vendido = preço da proposta ${esc((v.p.orc && v.p.orc.numero) || "")} com o desconto, repartido como o app (planoObra): serviços pelas horas do orçamento das tarefas que os fazem, materiais pela fase do nome (fasesPadrao), a linha da demolição na fase 1.
       ${pf != null ? (Math.abs(dif) < 1 ? `Bate com o preço final da proposta (${eur(pf)}).` : `Preço final da proposta: ${eur(pf)} (diferença ${sgn(dif, eur)}: linhas sem quantidade ou arredondamentos).`) : ""}
       Custo fixado na proposta = custo das linhas no envio (quote_line_custos), repartido da mesma forma. Real / previsto = fixado + desvio da mão de obra das tarefas com horas registadas (horas × €/h de quem registou − previsto da proposta), como realPorFase/custoPorFase.
-      ${D2.semTarefa ? `Inclui ${eur(D2.semTarefa)} de custo de serviços sem tarefa no plano (na fase 4, como o app).` : ""}</p>`;
+      ${D2.semTarefa ? `Inclui ${eur(D2.semTarefa)} de custo de serviços sem tarefa no plano (na fase 4, como o app).` : ""}
+      ${D2.ad && D2.ad.n ? `Fora desta tabela: ${pl(D2.ad.n, "tarefa de adenda", "tarefas de adendas")} (${num(D2.ad.hPlano, 1)} h no plano${D2.ad.reg ? `; ${eur(D2.ad.real)} registados em ${num(D2.ad.hR, 1)} h` : ""}), vendidas à parte: comparam-se com a receita da adenda, na gaveta do negócio.` : ""}</p>`;
 }
 
 
@@ -1479,7 +1527,7 @@ function vPessoas() {
   return `<div class="anim">
   <div class="kpis">
     <div class="kpi"><div class="l">Pessoas</div><div class="v">${D.pessoas.length}</div><div class="h">${TEC.length} técnicas · ${D.pessoas.filter(p => p.ch != null).length} com €/h</div></div>
-    <div class="kpi"><div class="l">€/h médio dos técnicos</div><div class="v">${eh(sum(TEC.map(p => M.pCh.get(p.id))) / TEC.length)}</div><div class="h">${changed ? `hoje ${eh(sum(TEC.map(p => p.ch)) / TEC.length)} · simulado` : "retribuição em vigor"}</div></div>
+    <div class="kpi"><div class="l">€/h médio dos técnicos</div><div class="v">${eh(mediaChTec(p => M.pCh.get(p.id)))}</div><div class="h">${changed ? `hoje ${eh(mediaChTec(p => p.ch))} · simulado` : "retribuição em vigor"}</div></div>
     <div class="kpi"><div class="l">Ofícios</div><div class="v">${D.oficios.length}</div><div class="h">${D.oficios.filter(o => o.fonte === "rh").length} pelo RH · ${D.oficios.filter(o => o.fonte === "referencia").length} por referência</div></div>
     <div class="kpi"><div class="l">Capacidade semanal</div><div class="v">${ppl.length ? num(sum(ppl.map(r => capSemana(r.p.id, W[0]).hs)) / ppl.length, 1) + " h" : "—"}</div><div class="h">média por pessoa · horas do contrato no RH${semHs ? ` · ${semHs} sem horas no contrato (40 h)` : ""} · feriados descontados</div></div>
   </div>
@@ -1687,14 +1735,14 @@ function vFat() {
     ["Orçamentos aceites", aceite, "quotes.total_com_iva", "c-mo", 0, "carteira"],
     ["Contratos assinados", assin, "client_contracts.total (signed)", "c-mo", 0, "assinados"],
     ["Em obra · EC emitida", ec, `client_contracts com ec_emitida_em · ${eur(sum(val.filter(n => n.etapa === "obra").map(n => n.q.pf)))} sem IVA`, "c-mo", 0, "obra"],
-    ["Faturado", fat, "faturas.total (com IVA)", "c-mat", fx, "receber"],
+    ["Faturado", fat, "faturas.total (com IVA) − notas de crédito", "c-mat", fx, "receber"],
     ["Recebido", rec, "pagamentos.validado_em", "c-mar", rx, "receber"]
   ];
   const emObra = val.filter(n => n.etapa === "obra");
   return `<div class="anim">
   <div class="kpis">
     <div class="kpi"><div class="l">Contratado com IVA</div><div class="v">${eur(assin)}</div><div class="h">${val.filter(n => contratado(n) > 0).length} contratos assinados${sum(val.map(contratadoAd)) > 0.005 ? ` · dos quais ${eur(sum(val.map(contratadoAd)))} de adendas` : ""}</div></div>
-    <div class="kpi"><div class="l">Faturado</div><div class="v">${eur(fat)}</div><div class="h">${val.reduce((a, n) => a + n.fatOk.length, 0)} faturas válidas</div></div>
+    <div class="kpi"><div class="l">Faturado</div><div class="v">${eur(fat)}</div><div class="h">${val.reduce((a, n) => a + n.fatOk.length, 0)} faturas válidas${(() => { const k = val.flatMap(n => n.nc); return k.length ? ` − ${pl(k.length, "nota de crédito", "notas de crédito")} (${eur(sum(val.map(ncDe)))} com IVA)` : ""; })()}</div></div>
     <div class="kpi"><div class="l">Recebido</div><div class="v">${eur(rec)}</div><div class="h">pagamentos validados</div></div>
     <div class="kpi"><div class="l">Excluídas</div><div class="v">${FATS_X.length}</div>${FATS_X.length ? `<div class="h">${fatsXTxt()}</div>` : ""}<div class="h">${eur(fx)} faturados · ${eur(rx)} «pagos»</div></div>
   </div>
@@ -1736,8 +1784,10 @@ function drNeg(id) {
     <div style="margin-top:12px">${stack(parts, x.pf)}</div><div style="margin-top:6px">${legend()}</div>`;
   }
   if (q && n.ok !== false) {
-    const ctt = contratado(n), assin = ctt > 0;
-    h += `<div class="sec">Dinheiro deste negócio (com IVA)</div><dl class="kv"><dt>Valor da proposta aceite</dt><dd>${eur(q.tciva, 2)}</dd><dt>Contrato</dt><dd>${assin ? `assinado · ${eur(ctt, 2)}` : '<span class="b warn">sem contrato assinado</span>'}</dd><dt>Faturado válido</dt><dd>${eur(n.faturado || 0, 2)}</dd><dt>Recebido válido</dt><dd>${eur(n.recebido || 0, 2)}</dd><dt><b>Por receber</b></dt><dd>${assin ? `<b>${eur(ctt - (n.recebido || 0), 2)}</b>` : '<span class="ts">nada: ainda sem contrato assinado</span>'}</dd></dl>`;
+    const ctt = contratado(n), assin = ctt > 0, cAd = contratadoAd(n), NC = n.nc || [];
+    // 09/12 · contratado com as adendas assinadas; faturado e por receber já sem as notas de crédito (listadas abaixo)
+    h += `<div class="sec">Dinheiro deste negócio (com IVA)</div><dl class="kv"><dt>Valor da proposta aceite</dt><dd>${eur(q.tciva, 2)}</dd><dt>Contrato</dt><dd>${assin ? `assinado · ${eur(ctt, 2)}${cAd > 0.005 ? ` <span class="ts">(dos quais ${eur(cAd, 2)} de adendas assinadas)</span>` : ""}` : '<span class="b warn">sem contrato assinado</span>'}</dd><dt>Faturado válido</dt><dd>${eur(n.faturado || 0, 2)}${NC.length ? ` <span class="ts">(${eur(n.faturadoBruto, 2)} em faturas − ${eur(n.ncTot, 2)} de notas de crédito)</span>` : ""}</dd><dt>Recebido válido</dt><dd>${eur(n.recebido || 0, 2)}</dd><dt><b>Por receber</b></dt><dd>${assin ? `<b>${eur(porReceber(n), 2)}</b>${NC.length ? ' <span class="ts">(contratado − notas de crédito − recebido)</span>' : ""}` : '<span class="ts">nada: ainda sem contrato assinado</span>'}</dd></dl>`;
+    if (NC.length) h += `<div class="tw" style="margin-top:8px"><table><thead><tr><th>Nota de crédito</th><th>Data</th><th>Motivo</th><th class="r">Sem IVA</th><th class="r">Abatido com IVA</th></tr></thead><tbody>${NC.map(x => `<tr><td class="tn">${esc(x.numero || "—")}</td><td>${x.data ? dt(x.data, 1) : "—"}</td><td><div class="ell" style="max-width:200px" title="${esc(x.motivo || "")}">${esc(x.motivo || "—")}</div></td>${x.valor == null ? '<td class="r" colspan="2"><span class="b warn">valor por confirmar</span></td>' : `<td class="r">${eur(x.valor, 2)}</td><td class="r">${eur(x.comIva, 2)}</td>`}</tr>`).join("")}</tbody><tfoot><tr><td>Total</td><td></td><td></td><td class="r">${eur(sum(NC.filter(x => x.valor != null).map(x => x.valor)), 2)}</td><td class="r">${eur(n.ncTot, 2)}</td></tr></tfoot></table></div><p class="src">Notas de crédito registadas nos Pagamentos do negócio (valor sem IVA), abatidas ao faturado válido e ao por receber com o IVA ${n.ncTaxaEst ? '<span class="b warn">IVA estimado</span> a 23 % (as faturas do negócio não têm base para a taxa)' : `efetivo das faturas do negócio (${pct(n.ncTaxa)})`}.${NC.some(x => x.valor == null) ? " As notas sem valor ficam por confirmar e não abatem." : ""}</p>`;
   }
   if (q) {
     h += `<div class="sec">Orçamento ${esc(q.numero)} v${q.versao}</div>
@@ -1761,18 +1811,33 @@ function drNeg(id) {
   h += n.prop.length || n.ct.length ? `<div class="tw"><table><tbody>${n.prop.map(p => `<tr><td>Proposta ${esc(p.numero)}</td><td>${esc(p.estado)}</td><td>${dt(p.enviada)}${p.aceite ? " → " + dt(p.aceite) : ""}</td><td class="r">${eur(p.valor, 1)}</td></tr>`).join("")}
     ${n.ct.map(c => `<tr><td>Contrato ${esc(c.numero)}${c.adenda ? ' <span class="b vio">adenda</span>' : ""}</td><td>${esc(c.estado)}</td><td>${c.assinado ? "assinado " + dt(c.assinado) : "—"}</td><td class="r">${eur(c.total, 1)}</td></tr>
     <tr><td>Encomenda de cliente</td><td colspan="2">${c.ec ? `<b>${esc(c.ec)}</b> · emitida ${dt(c.ec_em)}` : '<span class="ts">ainda sem EC</span>'}</td><td class="r">${c.saidas ? `<span class="ts" data-tip="Saídas de stock sem custo médio registado">${num(c.saidas.saida_qtd, 2)} un. saídas · ${eur(c.saidas.saida_valor_custo_medio)}</span>` : ""}</td></tr>`).join("")}</tbody></table></div>` : none("Sem proposta nem contrato");
-  if (n.adendas.length) h += `<div class="sec">Adendas</div><div class="pill-row">${n.adendas.map(a => `<span class="b ${a.estado === "assinada" ? "ok" : "neu"}">A${a.numero} · ${esc(a.estado)} · ${eur(a.total)}</span>`).join("")}</div>`;
-  h += `<div class="sec">Encomendas a fornecedor</div>` + (n.pos.length ? `<div class="tw"><table><tbody>${n.pos.map(p => `<tr><td class="tn">${esc(p.numero)}</td><td><div class="ell" style="max-width:180px">${esc(p.fornecedor)}</div></td><td>${poBadge(p)}</td><td class="r">${eur(p.total, 1)}</td></tr>`).join("")}</tbody><tfoot><tr><td>Total</td><td></td><td></td><td class="r">${eur(n.posTot, 1)}</td></tr></tfoot></table></div>${c ? `<p class="src">Previsto em materiais ${eur(c.custo_materiais, 1)} · comprado ${eur(n.posTot, 1)} · recebido ${eur(n.posReceb, 1)}</p>` : ""}` : none("Sem POs"));
+  if (n.adendas.length || adNeg(n).nTar || n.posAd.length) h += adendasHtml(n);
+  h += `<div class="sec">Encomendas a fornecedor</div>` + (n.pos.length ? `<div class="tw"><table><tbody>${n.pos.map(p => `<tr><td class="tn">${esc(p.numero)}${p.ad ? ' <span class="b vio">adenda</span>' : ""}</td><td><div class="ell" style="max-width:180px">${esc(p.fornecedor)}</div></td><td>${poBadge(p)}</td><td class="r">${eur(p.total, 1)}</td></tr>`).join("")}</tbody><tfoot><tr><td>Total</td><td></td><td></td><td class="r">${eur(n.posTot, 1)}</td></tr></tfoot></table></div>${c ? `<p class="src">Previsto em materiais ${eur(c.custo_materiais, 1)} · comprado ${eur(n.posTotP, 1)}${n.posTotAd ? ` (mais ${eur(n.posTotAd, 1)} das adendas, à parte)` : ""} · recebido ${eur(n.posReceb, 1)}</p>` : ""}` : none("Sem POs"));
   h += `<div class="sec">Faturas</div>` + (n.fat.length ? `<div class="tw"><table><tbody>${n.fat.map(f => `<tr class="${f.motivo ? "xcl" : ""}"><td class="tn">${esc(f.numero)}</td><td>${dt(f.emitida)}</td><td class="r">${eur(f.total, 1)}</td><td>${f.motivo ? `<span class="b neu">${esc(f.motivo)}</span>` : `<span class="b ok">${esc(f.estado)}</span>`}</td></tr>`).join("")}</tbody></table></div>` : none("Sem faturas"));
   h += `<div class="sec">Obra</div>` + (n.obras.length ? n.obras.map(o => `<button class="al info" type="button" data-go="obra:${o.codigo}">${ico("hammer")}<div><b>${o.codigo} · ${esc(o.estado)}</b><span>${o.tar.length} tarefas · ${hTresTxt(o)}</span></div><span class="go">Abrir</span></button>`).join("") : none("Sem obra"));
   return { ...head, h };
 }
 
+/* 09/12 · as adendas na gaveta do negócio: receita (conta no contratado) contra o custo previsto e o registado, à parte do principal */
+function adendasHtml(n) {
+  const A = adNeg(n), min = minLinha(n.linha);
+  let h = `<div class="sec">Adendas <span class="ts">à parte do orçamento principal</span></div>`;
+  if (n.adendas.length) h += `<div class="tw"><table><thead><tr><th>Adenda</th><th>Estado</th><th class="r">Sem IVA</th><th class="r">Com IVA</th><th class="r">Custo previsto</th></tr></thead><tbody>${n.adendas.map(a => `<tr><td>A${esc(a.numero)}${a.assinada ? `<div class="ts">assinada ${dt(a.assinada, 1)}</div>` : ""}</td><td><span class="b ${a.estado === "assinada" ? "ok" : "neu"}">${esc(a.estado)}</span></td><td class="r">${eur(a.total, 2)}</td><td class="r">${eur(a.tciva, 2)}</td><td class="r">${a.custo != null ? eur(a.custo, 2) : "—"}</td></tr>`).join("")}</tbody></table></div>`;
+  const mPrev = A.receita > 0 ? (A.receita - A.custoPrev) / A.receita : null, mReal = A.receita > 0 && A.temReal ? (A.receita - A.custoReal) / A.receita : null;
+  h += `<dl class="kv" style="margin-top:8px"><dt>Receita das assinadas</dt><dd>${A.n ? `${eur(A.receita, 2)} sem IVA · ${eur(A.receitaIva, 2)} com IVA <span class="ts">(conta no contratado)</span>` : '<span class="ts">nenhuma adenda assinada</span>'}</dd>
+    ${A.n ? `<dt>Custo previsto</dt><dd>${eur(A.custoPrev, 2)}${A.hPrev ? ` · ${num(A.hPrev, 1)} h` : ""}${mPrev != null ? ` · margem prevista ${mg(mPrev, min)}` : ""}</dd>` : ""}
+    <dt>No plano da obra</dt><dd>${A.nTar ? `${pl(A.nTar, "tarefa", "tarefas")} · ${num(A.hPlano, 1)} h` : '<span class="ts">sem tarefas de adenda no plano</span>'}</dd>
+    <dt>Custo registado até agora</dt><dd>${A.temReal ? `${A.nAcab ? `mão de obra ${eur(A.custoMO, 2)} (${num(A.hReal, 1)} h em ${pl(A.nAcab, "tarefa acabada", "tarefas acabadas")}${A.semCh ? `, ${A.semCh} sem €/h` : ""})` : "sem horas em tarefas acabadas"}${A.posTot ? ` + compras ${eur(A.posTot, 2)}` : ""} = <b>${eur(A.custoReal, 2)}</b>${mReal != null ? ` · margem com o registado ${mg(mReal, min)}` : ""}` : '<span class="ts">sem horas em tarefas acabadas nem compras</span>'}</dd></dl>
+  <p class="ts">As horas e as compras das adendas não entram no desvio do orçamento principal: comparam-se com a receita da própria adenda.</p>`;
+  return h;
+}
 function drObra(id) {
   const o = D.obras.find(x => x.codigo === id || x.id === id); if (!o) return null;
   const n = o.neg, x = n && M.byId.get(n.id);
   let h = `<div class="mini"><div><div class="l">Vendidas</div><div class="v">${hVend(o) == null ? "—" : num(hVend(o), 1) + " h"}</div>${hForaPlano(o) ? `<div class="ts">${num(hForaPlano(o), 1)} h vendidas não estão em nenhuma tarefa do plano</div>` : ""}</div><div><div class="l">No plano</div><div class="v">${num(o.hPlano, 1)} h${hDif(o)}</div>${hAdenda(o) > 0.05 ? `<div class="ts">inclui ${num(hAdenda(o), 1)} h de adendas (vendidas à parte)</div>` : ""}</div><div><div class="l">Registadas</div><div class="v">${num(o.hReal || 0, 1)} h</div></div><div><div class="l">Desvio MO (tarefas acabadas)</div><div class="v">${o.nAcab ? sgn(o.desvio, v => eur(v)) : "—"}</div></div><div><div class="l">Validadas</div><div class="v">${o.nVal}/${o.tar.length}</div></div></div>`;
   if (n) h += `<p class="ts" style="margin-top:8px">Negócio <a class="lnk" href="#/negocios/neg/${n.numero}">Nº ${n.numero} · ${nm(n.cliente)}</a>${n.q ? ` · mão de obra fixada ${eur(n.q.c.mao_obra)} para ${num(n.q.c.horas, 1)} h` : ""} · EC ${esc((o.em && o.em.ec && o.em.ec.n) || "—")} · plano ${esc((o.em && o.em.plano_estado) || "—")}${o.em && o.em.alteracoes ? ` · ${o.em.alteracoes} alterações ao plano` : ""}</p>`;
+  { const ta = o.tar.filter(t => t.ad), ac = ta.filter(t => t.acab && t.hReal != null);
+    if (ta.length) h += `<p class="ts" style="margin-top:8px">Adendas: ${pl(ta.length, "tarefa", "tarefas")} no plano (${num(sum(ta.map(t => t.hPlano || 0)), 1)} h)${ac.length ? ` · ${eur(sum(ta.map(t => t.custoAd)))} registados em ${num(sum(ac.map(t => t.hReal)), 1)} h` : ""} — fora do desvio da mão de obra: comparam-se com a receita da adenda${n ? ` (<a class="lnk" href="#/negocios/neg/${n.numero}">gaveta do negócio</a>)` : ""}.</p>`; }
   if (n && o.pl) h += `<p class="ts" style="margin-top:8px">Abrir na app: <code class="app">/negocios?vista=operacoes&amp;obra=${n.numero}</code> <span class="mut">— ${o.pl.estado === "por aprovar" ? "com o plano por aprovar abre o Estúdio do plano" : "abre o Estúdio da obra no separador Plano"} (o número é o do negócio)</span></p>`;
   if (pv(o)) {
     if (GX.dr.id !== o.id) { GX.dr.id = o.id; GX.dr.open = null; }
@@ -1921,9 +1986,9 @@ function drSet(key) {
     xs = by(x => contratado(x.n) > 0 || x.n.fat.length);
     t = key === "receber" ? "Por receber" : "Contratos assinados"; d = "Valores com IVA · só faturas válidas contam como faturado/recebido";
     cols = [{ h: "Contratado com IVA", f: x => eur(contratado(x.n), 1), t: ys => eur(sum(ys.map(x => contratado(x.n))), 1) }, { h: "Faturado", f: x => eur(x.n.faturado, 1), t: ys => eur(sum(ys.map(x => x.n.faturado)), 1) },
-      { h: "Recebido", f: x => eur(x.n.recebido, 1), t: ys => eur(sum(ys.map(x => x.n.recebido)), 1) }, { h: "Por receber", f: x => `<b>${eur(contratado(x.n) - x.n.recebido, 1)}</b>`, t: ys => eur(sum(ys.map(x => contratado(x.n) - x.n.recebido)), 1) }];
-    const rec = sum(CART.map(n => n.recebido)), ctt = sum(CART.map(contratado)), semCt = CART.filter(n => contratado(n) === 0), semCtV = sum(semCt.map(n => n.q ? n.q.tciva : 0));
-    pre = `<dl class="kv"><dt>Contratado (contratos assinados, com IVA)</dt><dd>${eur(ctt, 2)}</dd><dt>Faturado válido</dt><dd>${eur(sum(CART.map(n => n.faturado)), 2)}</dd><dt>Recebido válido</dt><dd>${eur(rec, 2)}</dd><dt><b>Por receber</b> (contratado − recebido)</dt><dd><b>${eur(ctt - rec, 2)}</b></dd>${sum(CART.map(contratadoAd)) + sum(CART.map(n => n.recebidoAd)) > 0.005 ? `<dt>Dos quais de adendas</dt><dd>contratado ${eur(sum(CART.map(contratadoAd)), 2)} · faturado ${eur(sum(CART.map(n => n.faturadoAd)), 2)} · recebido ${eur(sum(CART.map(n => n.recebidoAd)), 2)}</dd>` : ""}</dl>
+      { h: "Recebido", f: x => eur(x.n.recebido, 1), t: ys => eur(sum(ys.map(x => x.n.recebido)), 1) }, { h: "Por receber", f: x => `<b>${eur(porReceber(x.n), 1)}</b>`, t: ys => eur(sum(ys.map(x => porReceber(x.n))), 1) }];
+    const rec = sum(CART.map(n => n.recebido)), ctt = sum(CART.map(contratado)), ncT = sum(CART.map(ncDe)), semCt = CART.filter(n => contratado(n) === 0), semCtV = sum(semCt.map(n => n.q ? n.q.tciva : 0));
+    pre = `<dl class="kv"><dt>Contratado (contratos assinados, com IVA)</dt><dd>${eur(ctt, 2)}</dd><dt>Faturado válido</dt><dd>${eur(sum(CART.map(n => n.faturado)), 2)}</dd>${ncT > 0.005 ? `<dt>Notas de crédito</dt><dd>${eur(ncT, 2)} com IVA · ${pl(CART.flatMap(n => n.nc).length, "nota", "notas")} (já abatidas ao faturado)</dd>` : ""}<dt>Recebido válido</dt><dd>${eur(rec, 2)}</dd><dt><b>Por receber</b> (contratado${ncT > 0.005 ? " − notas de crédito" : ""} − recebido)</dt><dd><b>${eur(ctt - ncT - rec, 2)}</b></dd>${sum(CART.map(contratadoAd)) + sum(CART.map(n => n.recebidoAd)) > 0.005 ? `<dt>Dos quais de adendas</dt><dd>contratado ${eur(sum(CART.map(contratadoAd)), 2)} · faturado ${eur(sum(CART.map(n => n.faturadoAd)), 2)} · recebido ${eur(sum(CART.map(n => n.recebidoAd)), 2)}</dd>` : ""}</dl>
       ${semCt.length ? `<button class="al info" type="button" data-go="set:assinar" style="margin-top:10px">${ico("info")}<div><b>Fora desta conta: ${semCt.length} negócios aceites sem contrato · ${eur(semCtV, 2)} com IVA</b><span>Ainda não há contrato assinado, por isso não é dinheiro que o cliente deva. Só passa a «por receber» quando o contrato for assinado.</span></div><span class="go">Ver</span></button>` : ""}
       ${FATS_X.length ? `<div class="al warn" style="margin-top:10px">${ico("warn")}<div><b>Recebido válido = ${eur(rec)}: ${pl(FATS_X.length, "fatura excluída", "faturas excluídas")} (${fatsXTxt()})</b><span>${FATS_X.length === 1 ? "A fatura" : `As ${FATS_X.length} faturas`} (${eur(sum(FATS_X.map(f => f.total)), 2)}, ${eur(sum(FATS_X.map(f => f.pagoVal)), 2)} «pagos») ficaram fora: as anuladas como no Financeiro, as de teste por não seguirem a série FT aaaa/…. Estão listadas abaixo, com o motivo.</span></div></div>` : ""}<div class="sec">Por negócio</div>`;
     post = FATS_X.length ? `<div class="sec">Faturas excluídas (anuladas ou de teste)</div><div class="tw"><table><thead><tr><th>Fatura</th><th>Negócio</th><th class="r">Total</th><th class="r">«Pago»</th></tr></thead><tbody>${FATS_X.map(f => `<tr class="go xcl" data-go="neg:${f.neg.numero}" tabindex="0"><td class="tn">${esc(f.numero)}<div class="ts">${esc(f.motivo)}</div></td><td>Nº ${f.neg.numero}${f.neg.ok ? "" : ' <span class="b neu">teste</span>'}</td><td class="r">${eur(f.total, 2)}</td><td class="r">${eur(f.pagoVal, 2)}</td></tr>`).join("")}</tbody><tfoot><tr><td>Total</td><td></td><td class="r">${eur(sum(FATS_X.map(f => f.total)), 2)}</td><td class="r">${eur(sum(FATS_X.map(f => f.pagoVal)), 2)}</td></tr></tfoot></table></div>` : "";
@@ -1984,7 +2049,7 @@ function simUI() {
   $("#h-h").textContent = `BD: ${num(P.horas_ano)} h/ano (parâmetros: entram no €/h das pessoas, como o Catálogo) · técnicos no RH: ${num(P.horas_mes)} h/mês (taxa de estrutura e capacidade) · o simulador escala as duas na mesma proporção`;
   $("#h-est").textContent = `BD: ${eur(D.est.total)}/mês → ${eur(M.estMensal)}/mês`;
   const T = M.T, abaixo = M.negs.filter(x => x.mEac < x.min).length;
-  const tecH = sum(TEC.map(p => p.ch)) / TEC.length, tecS = sum(TEC.map(p => M.pCh.get(p.id))) / TEC.length;
+  const tecH = mediaChTec(p => p.ch), tecS = mediaChTec(p => M.pCh.get(p.id));
   $("#simOut").innerHTML = `<div class="ts">Margem esperada no fim das obras da carteira</div><div class="big">${pct(T.mEac)}</div><div class="ts" style="margin-bottom:6px">${sgn((T.mEac - T.mOrc) * 100, v => num(v, 1) + " pontos percentuais")} vs proposta · ${sgn(-T.dSim, eur)} no trabalho por fazer</div>
     <div class="row"><span>€/h médio dos técnicos</span><b class="n">${eh(tecH)} → ${eh(tecS)}</b></div>
     <div class="row"><span>Custo fixo por hora</span><b class="n">${eh(M.taxa0)} → ${eh(M.taxa)}</b></div>
@@ -2149,8 +2214,8 @@ const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 /* ---- dinheiro: as mesmas contas do cartão «Por receber (contratado)» de como() */
 function dinheiro() {
-  const contr = sum(CART.map(contratado)), rec = sum(CART.map(n => n.recebido)), fat = sum(CART.map(n => n.faturado));
-  return { contr, rec, fat, falta: contr - rec, porAss: sum(CART.map(n => n.q.tciva)) - rec, fx: sum(FATS_X.map(f => f.total)), nx: FATS_X.length };
+  const contr = sum(CART.map(contratado)), rec = sum(CART.map(n => n.recebido)), fat = sum(CART.map(n => n.faturado)), nc = sum(CART.map(ncDe));
+  return { contr, rec, fat, nc, falta: contr - nc - rec, porAss: sum(CART.map(n => n.q.tciva)) - nc - rec, fx: sum(FATS_X.map(f => f.total)), nx: FATS_X.length };
 }
 
 /* ---- contagem animada */
@@ -2628,9 +2693,9 @@ function askIntent(q) {
     return { ic: "brief", k: "Aceite sem EC", v: eur(a.pf), t: (xs.length ? `<b>${xs.length}</b> orçamentos aceites sem contrato assinado nem EC: <b>${eur(a.pf)}</b> sem IVA, <b>${pct(T.pf ? a.pf / T.pf : 0, 0)}</b> da carteira, margem na proposta ${pct(a.mOrc)}.` : "Todos os orçamentos aceites têm EC emitida (0 € aceite sem EC).") + ct,
       items: xs.map(x => negItem(x, eur(x.pf))), all: { go: "set:assinar", l: "Abrir o detalhe" } }; }
   // quanto falta receber
-  if (/receb|receber|cobrar|dinheiro|pagament|divid|falta/.test(q)) { const d = dinheiro(), xs = M.negs.filter(x => contratado(x.n) > 0).sort((a, b) => (contratado(b.n) - b.n.recebido) - (contratado(a.n) - a.n.recebido));
-    return { ic: "euro", k: "Quanto falta receber", v: eur(d.falta), t: `Contratado <b>${eur(d.contr)}</b> com IVA, faturado válido <b>${eur(d.fat)}</b>, recebido válido <b>${eur(d.rec)}</b>.${d.nx ? ` Excluídas: <b>${d.nx}</b> (${fatsXTxt()}, ${eur(d.fx)}).` : ""}`,
-      items: xs.map(x => negItem(x, eur(contratado(x.n) - x.n.recebido))), all: { go: "set:receber", l: "Abrir o detalhe" } }; }
+  if (/receb|receber|cobrar|dinheiro|pagament|divid|falta/.test(q)) { const d = dinheiro(), xs = M.negs.filter(x => contratado(x.n) > 0).sort((a, b) => porReceber(b.n) - porReceber(a.n));
+    return { ic: "euro", k: "Quanto falta receber", v: eur(d.falta), t: `Contratado <b>${eur(d.contr)}</b> com IVA, faturado válido <b>${eur(d.fat)}</b>${d.nc > 0.005 ? ` (já sem ${eur(d.nc)} de notas de crédito)` : ""}, recebido válido <b>${eur(d.rec)}</b>.${d.nx ? ` Excluídas: <b>${d.nx}</b> (${fatsXTxt()}, ${eur(d.fx)}).` : ""}`,
+      items: xs.map(x => negItem(x, eur(porReceber(x.n)))), all: { go: "set:receber", l: "Abrir o detalhe" } }; }
   // maior negócio
   if (/maior|top|grande/.test(q)) { const xs = [...M.negs].sort((a, b) => b.pf - a.pf), t = xs[0];
     if (!t) return null;
@@ -3954,7 +4019,7 @@ const LIG_VAL = (() => {
     "i.obr.validas": () => num(okO().length), "i.obr.horas_plan": () => `${num(sum(okO().map(o => o.hPrev)))} h`, "i.obr.horas_reg": () => `${num(sum(okO().map(o => o.hReal)), 1)} h`,
     "i.obr.desvio": () => sgn(sum(okO().map(o => o.desvio)), eur), "i.obr.tabela": () => pl(D.obras.length, "obra", "obras"),
     // Pessoas, Equipamentos, Estrutura
-    "i.pes.pessoas": () => num(D.pessoas.length), "i.pes.ch_medio": () => eh(sum(TEC.map(p => M.pCh.get(p.id))) / TEC.length), "i.pes.oficios": () => num(D.oficios.length), "i.pes.capacidade": () => `${num(480 * 5 / 60)} h`,
+    "i.pes.pessoas": () => num(D.pessoas.length), "i.pes.ch_medio": () => eh(mediaChTec(p => M.pCh.get(p.id))), "i.pes.oficios": () => num(D.oficios.length), "i.pes.capacidade": () => `${num(480 * 5 / 60)} h`,
     "i.eq.kpis": () => num(D.equip.length), "i.eq.carteira": () => eur(M.T.orc_eq),
     "i.est.taxa": () => eh(M.taxa), "i.est.carteira": () => eur(M.T.orc_est),
     "i.est.cobertura": () => { const tc = trabCart(); return `${num(tc.mC, 1)} meses contratados por fazer · + ${num(tc.mA, 1)} meses aceites por assinar`; },
@@ -4285,7 +4350,7 @@ function lggMarcos(n) {
   const q = n.q, ct = n.ctP, o = n.obras[0] || null, fats = n.fatOk.filter(f => !f.adenda);
   const fatEm = fats.map(f => f.emitida).filter(Boolean).sort();
   const pags = fats.flatMap(f => f.pag.filter(p => p.validado && !p.recusado).map(p => p.validado)).filter(Boolean).sort();
-  const ctt = contratado(n), tudo = ctt > 0 && n.recebido >= ctt - 0.5;
+  const ctt = contratado(n), tudo = ctt > 0 && porReceber(n) <= 0.5;
   return {
     pedido: n.criado, proposta: q && q.enviado, aceite: q && q.aceite, contrato: ct && ctAss(ct) ? ct.assinado : null,
     fatura: fatEm[0] || null, pago: pags[0] || null, ec: ct && ct.ec && ct.ec_em ? ct.ec_em : null,
@@ -4352,9 +4417,9 @@ function lggResumo(G) {
   const ciclo = lggMed(comEc.map(r => lggDias(r.m.pedido, r.m.ec))), aoDinheiro = lggMed(comPago.map(r => lggDias(r.m.pedido, r.m.pago)));
   const decididos = G.xs.filter(r => r.k === "perdido" || r.alc >= LGG_IX.arranque), ganhos = decididos.filter(r => r.k !== "perdido");
   const gar = G.et.filter(e => e.parados.length).sort((a, b) => sum(b.parados.map(r => r.pf)) - sum(a.parados.map(r => r.pf)) || b.parados.length - a.parados.length)[0] || null;
-  const assin = sum(CART.map(contratado)), fat = sum(CART.map(n => n.faturado)), rec = sum(CART.map(n => n.recebido));
+  const assin = sum(CART.map(contratado)), fat = sum(CART.map(n => n.faturado)), rec = sum(CART.map(n => n.recebido)), nc = sum(CART.map(ncDe));
   const cap = como().find(c => c.k === "cap");
-  return { ciclo, nCiclo: comEc.length, aoDinheiro, nDinheiro: comPago.length, decididos: decididos.length, ganhos: ganhos.length, gar, assin, fat, rec, cap };
+  return { ciclo, nCiclo: comEc.length, aoDinheiro, nDinheiro: comPago.length, decididos: decididos.length, ganhos: ganhos.length, gar, assin, fat, rec, nc, cap };
 }
 
 function lggKpi(l, v, s, cls = "") { return `<div class="lgg-k ${cls}"><div class="l">${l}</div><div class="v">${v}</div>${s ? `<div class="ts">${s}</div>` : ""}</div>`; }
@@ -4379,7 +4444,7 @@ function lggFaixasHtml(R) {
       <div class="row"><span>Contratado</span><b class="n">${eur(R.assin)}</b></div>${barra(R.assin, R.assin)}
       <div class="row"><span>Faturado</span><b class="n">${eur(R.fat)} <span class="ts">${R.assin ? pct(R.fat / R.assin, 0) : ""}</span></b></div>${barra(R.fat, R.assin)}
       <div class="row"><span>Recebido</span><b class="n">${eur(R.rec)} <span class="ts">${R.assin ? pct(R.rec / R.assin, 0) : ""}</span></b></div>${barra(R.rec, R.assin)}
-      <p class="ts">Por faturar ${eur(Math.max(0, R.assin - R.fat))} · por receber ${eur(Math.max(0, R.assin - R.rec))}</p></section>
+      <p class="ts">Por faturar ${eur(Math.max(0, R.assin - R.nc - R.fat))} · por receber ${eur(Math.max(0, R.assin - R.nc - R.rec))}${R.nc > 0.005 ? ` · notas de crédito ${eur(R.nc)}` : ""}</p></section>
     <section class="lgg-f f-equipas"><h3>${ico("users", "sm")}Equipas <span class="ts">obras por acabar</span></h3>
       <div class="row"><span>Horas vendidas</span><b class="n">${num(hP)} h</b></div>${barra(hP, hP)}
       <div class="row"><span>Horas já registadas</span><b class="n">${num(hR)} h</b></div>${barra(hR, hP)}
@@ -4442,7 +4507,7 @@ function lggNegocioHtml(G) {
     <div class="mini"><div><div class="l">Valor s/IVA</div><div class="v">${eur(r.pf)}</div></div><div><div class="l">Lucro esperado</div><div class="v">${x ? eur(x.pf - x.custoEac) : "—"}</div></div><div><div class="l">Margem no fim</div><div class="v">${x ? mg(x.mEac, x.min) : "—"}</div></div></div>
     <div class="sec">Percurso</div><ol class="lgg-tl">${linha}</ol>
     <div class="sec">Dinheiro (com IVA)</div><dl class="kv"><dt>Proposta aceite</dt><dd>${q && q.estado === "aceite" ? eur(q.tciva) : "—"}</dd><dt>Contratado</dt><dd>${ctt ? eur(ctt) : "sem contrato assinado"}</dd>
-      <dt>Faturado</dt><dd>${eur(n.faturado)}</dd><dt>Recebido</dt><dd>${eur(n.recebido)}</dd><dt>Por receber</dt><dd>${ctt ? eur(Math.max(0, ctt - n.recebido)) : "—"}</dd>
+      <dt>Faturado</dt><dd>${eur(n.faturado)}${n.ncTot > 0.005 ? ` <span class="ts">(− ${eur(n.ncTot)} de notas de crédito)</span>` : ""}</dd><dt>Recebido</dt><dd>${eur(n.recebido)}</dd><dt>Por receber</dt><dd>${ctt ? eur(Math.max(0, porReceber(n))) : "—"}</dd>
       ${q && q.parcelas.length ? `<dt>Parcelas</dt><dd>${q.parcelas.map(p => `${esc(p.rotulo)} ${pct(p.pct, 0)}`).join(" · ")}</dd>` : ""}</dl>
     ${x ? `<div class="sec">Custos e lucro (sem IVA)</div><div class="tw"><table><thead><tr><th>Parte</th><th class="r">Na proposta</th><th class="r">Esperado no fim</th></tr></thead><tbody>${custos}</tbody>
       <tfoot><tr><td>Custo</td><td class="r">${eur(x.custoOrc)}</td><td class="r">${eur(x.custoEac)}</td></tr><tr><td>Lucro</td><td class="r">${eur(x.pf - x.custoOrc)} · ${pct(x.mOrc)}</td><td class="r">${eur(x.pf - x.custoEac)} · ${mg(x.mEac, x.min)}</td></tr></tfoot></table></div>` : ""}
@@ -4709,6 +4774,29 @@ const anLk = (rotulo, href) => ({ rotulo: String(rotulo), href });
 const anNeg = nr => `#/negocios/neg/${nr}`;
 const anParS = s => ({ tsu: num(s.tsu, 2) + " %", horas_produtivas_ano: num(s.horas) + " h", estrutura: sgn(s.est, v => v + " %"), materiais_por_comprar: sgn(s.mat, v => v + " %") });
 function anExcl() { const m = {}; NEG_X.forEach(n => { m[n.motivo] = (m[n.motivo] || 0) + 1; }); return { fora_dos_totais: NEG_X.length, por_motivo: m }; }
+/* 09/12 · privacidade: nada que deixe deduzir o salário de alguém vai ao modelo (Analista, briefing e análise do dia usam as mesmas
+   ferramentas, e todos os resultados passam por anLimpa → anSemCustoPessoa). Retira os campos de custo por pessoa em qualquer nível;
+   os totais de um grupo de pessoas (equipa comercial, pessoal de escritório, €/h médio dos técnicos) só passam com 3 ou mais pessoas
+   com custo, como o €/h dos ofícios. No ecrã fica tudo como está (já depende da permissão de ver retribuições). */
+const AN_MIN_PESSOAS = 3;
+const AN_CUSTO_PESSOA = new Set(["custo_mes", "custo_mes_pessoa", "custo_pessoa", "custo_hora_pessoa", "ch_pessoa", "salario", "salario_mes", "salario_base", "retribuicao", "remuneracao", "vencimento"]);
+function anSemCustoPessoa(v) {
+  if (Array.isArray(v)) return v.map(anSemCustoPessoa);
+  if (v && typeof v === "object") { const o = {}; for (const [k, x] of Object.entries(v)) if (!AN_CUSTO_PESSOA.has(k)) o[k] = anSemCustoPessoa(x); return o; }
+  return v;
+}
+const AN_OCULTO = n => `oculto ao Analista: ${n ? `só ${n} ${n === 1 ? "pessoa" : "pessoas"} com custo` : "ninguém com custo"} (com menos de ${AN_MIN_PESSOAS} revelaria o salário de alguém)`;
+/* custo da equipa comercial: só o total e só com 3 ou mais comerciais com custo */
+function anCustoEquipaCom() {
+  if (!COM_CV) return "sem permissão para ver retribuições";
+  const k = COM_RH().filter(comCusto).length;
+  return k >= AN_MIN_PESSOAS ? { mensal: eur(COM_TOT()), por_ano: eur(COM_TOT() * 12), comerciais_com_custo: k, comerciais_sem_retribuicao: COM_SEM().length, regra: "Total da equipa: salário do RH × meses × (1 + TSU) + seguros, ÷ 12. Já está dentro da taxa de estrutura (pessoal de escritório)." } : AN_OCULTO(k);
+}
+/* o pessoal de escritório é uma linha da estrutura (origem RH): o valor só passa com 3 ou mais pessoas com salário */
+const anEscOculto = () => !!ESC && +ESC.com_salario > 0 && +ESC.com_salario < AN_MIN_PESSOAS;
+/* valores das Ligações que o Analista lê: os de custo de pessoas só com 3 ou mais pessoas com custo */
+const AN_LIG_PRIV = { "i.com.custo": () => COM_RH().filter(comCusto).length, "i.pes.ch_medio": () => TEC.filter(p => p.ch != null).length };
+const anLigValor = id => { const f = AN_LIG_PRIV[id]; if (f) { const k = f(); if (k < AN_MIN_PESSOAS) return AN_OCULTO(k); } return ligValor(id); };
 function anRes(o) {
   const sim = o.simulacao != null ? o.simulacao : !isBase();
   return { fonte: o.fonte, dados_de: o.dados_de || anD0(), simulacao: sim, ...(sim ? { parametros_simulacao: o.parSim || anParS(o.S || S), nota_simulacao: o.simulacao ? "Simulação pedida: nada foi gravado." : "O CEO tem o simulador de custos ligado no ecrã: estes números são simulados." } : {}),
@@ -4765,9 +4853,12 @@ const AN_TOOLS = [
           custo_orcado_sem_iva: c ? { mao_obra: eur(c.mao_obra), materiais: eur(c.custo_materiais), consumiveis: eur(c.consumiveis), equipamentos: eur(c.equipamentos), estrutura: eur(c.estrutura), ajustes: eur(c.ajuste), total: eur(c.custo_linhas), horas: num(c.horas, 1) + " h" } : null,
           esperado_no_fim: x ? { custo_esperado: eur(x.custoEac), margem_proposta: pct(x.mOrc), margem_esperada_fim_obras: pct(x.mEac), margem_esperada_eur: eur(x.pf - x.custoEac), minimo_linha: pct(x.min, 0), abaixo_minimo: x.mEac < x.min, desvio_mao_obra: sgn(x.desvioMO, eur), materiais_acima_do_orcado: eur(x.desvioMat), material_por_comprar: eur(x.matRem), horas_por_fazer: num(x.hRem, 1) + " h" } : null,
           contratos: n.ct.map(k => ({ numero: k.numero, ec: k.ec || null, estado: k.estado, adenda: !!k.adenda, assinado: dt(k.assinado, 1), ec_emitida: dt(k.ec_em, 1), total_com_iva: eur(k.total) })),
-          compras: { encomendas_fornecedor: n.pos.length, total: eur(n.posTot), recebido: eur(n.posReceb) },
-          dinheiro_com_iva: { contratado: eur(contratado(n)), faturado_valido: eur(n.faturado), recebido_valido: eur(n.recebido), faturas_de_teste_fora: n.fat.filter(f => f.motivo).length },
-          adendas: n.adendas.map(a => ({ numero: a.numero, estado: a.estado, total_sem_iva: eur(a.total) })),
+          compras: { encomendas_fornecedor: n.pos.length, total: eur(n.posTot), do_orcamento_principal: eur(n.posTotP), das_adendas: eur(n.posTotAd), recebido: eur(n.posReceb) },
+          dinheiro_com_iva: { contratado: eur(contratado(n)), dos_quais_adendas_assinadas: eur(contratadoAd(n)), notas_de_credito: n.nc.map(x => ({ numero: x.numero, data: x.data ? dt(x.data, 1) : null, motivo: x.motivo, valor_sem_iva: x.valor == null ? "valor por confirmar (não abate)" : eur(x.valor), abatido_com_iva: x.comIva == null ? null : eur(x.comIva), iva: n.ncTaxaEst ? "estimado a 23 %" : pct(n.ncTaxa) })),
+            faturado_valido: eur(n.faturado), recebido_valido: eur(n.recebido), por_receber: eur(porReceber(n)), faturas_de_teste_fora: n.fat.filter(f => f.motivo).length },
+          adendas: n.adendas.map(a => ({ numero: a.numero, estado: a.estado, total_sem_iva: eur(a.total), total_com_iva: eur(a.tciva), custo_previsto: a.custo != null ? eur(a.custo) : null })),
+          adendas_a_parte: (() => { const A = adNeg(n); return A.n || A.nTar ? { regra: "As adendas assinadas contam no contratado; as horas e compras delas comparam-se com a receita da adenda, não entram no desvio do orçamento principal.",
+            receita_sem_iva: eur(A.receita), custo_previsto: eur(A.custoPrev), tarefas_no_plano: A.nTar, horas_no_plano: num(A.hPlano, 1) + " h", custo_registado: A.temReal ? eur(A.custoReal) : "sem registo", horas_registadas: num(A.hReal, 1) + " h" } : null; })(),
           obras: n.obras.map(o => ({ codigo: o.codigo, estado: o.estado, link: `#/obras/obra/${o.codigo}` })) } });
     } },
   { name: "obras", passo: i => i.codigo ? `A ler a obra ${i.codigo}…` : "A ler as obras…", feito: r => r.dados && r.dados.obras ? `Obras lidas (${r.dados.obras.length})` : "Obras lidas",
@@ -4789,16 +4880,16 @@ const AN_TOOLS = [
             ...(i.codigo ? { lista_tarefas: o.tar.slice(0, 40).map(t => ({ tarefa: String(t.nome).slice(0, 110), fase: t.fase, oficio: t.oficio || null, estado: t.exec || t.estado || null, fim_planeado: t.fim ? dt(t.fim, 1) : null, horas_previstas: num(t.hPrev, 1), horas_reais: t.hReal != null ? num(t.hReal, 1) : null, atrasada: !!lateT(t) })) } : {}) }; }) } });
     } },
   { name: "comerciais", passo: () => "A ler os comerciais…", feito: () => "Comerciais lidos",
-    description: "Os comerciais: carteira sem IVA, negócios, margem na proposta e esperada (em % e €), em obra, aceite sem EC, ticket médio, negócios abaixo do mínimo, ligação. Com «nome» traz os negócios dele. Custo do comercial por mês a partir da retribuição em vigor no RH (salário, TSU e seguros); comissões sem regra.",
+    description: "Os comerciais: carteira sem IVA, negócios, margem na proposta e esperada (em % e €), em obra, aceite sem EC, ticket médio, negócios abaixo do mínimo, ligação. Com «nome» traz os negócios dele. Custo da equipa comercial por mês (só o total, a partir da retribuição em vigor no RH, e só com 3 ou mais comerciais com custo); nunca o custo de cada comercial. Comissões sem regra.",
     inputSchema: { type: "object", properties: { nome: { type: "string" }, ordenar: { type: "string", enum: ["carteira", "margem"] } } },
     run(i) {
       let cs = comList(); const q = i.nome ? norm(String(i.nome)) : null;
       cs = q ? cs.filter(s => norm(s.c.nome).includes(q) || norm(s.c.nome).split(/\s+/).some(w => w.length >= 3 && q.includes(w))) : cs.filter(s => s.n > 0);
       cs.sort(i.ordenar === "margem" ? (a, b) => b.marE - a.marE : (a, b) => b.pf - a.pf);
       const lk = s => `#/comerciais/com/${encodeURIComponent(s.c.id)}`;
-      return anRes({ fonte: ["Comerciais · comStats() sobre a carteira aceite"], links: cs.map(s => anLk(s.c.nome, lk(s))), sem_registo: [cs.length ? null : "Nenhum comercial encontrado", !COM_CV ? "Custo do comercial: sem permissão para ver retribuições" : null, ...cs.filter(s => COM_CV && !comCusto(s.c)).map(s => `${s.c.nome}: sem retribuição no RH`), "Comissões: sem regra definida"].filter(Boolean),
-        dados: { sem_negocios: COMS.filter(c => !c.tem).length, comerciais: cs.slice(0, 15).map(s => ({ nome: s.c.nome, cargo: s.c.cargo || null, negocios: s.n, carteira_sem_iva: eur(s.pf), margem_proposta: pct(s.mOrc), margem_proposta_eur: eur(s.marO), margem_esperada_fim_obras: pct(s.mEac), margem_esperada_eur: eur(s.marE),
-          em_obra_sem_iva: eur(s.obra.pf), aceite_sem_ec_sem_iva: eur(s.assinar.pf), ticket_medio: s.ticket != null ? eur(s.ticket) : null, custo_mes: COM_CV && comCusto(s.c) ? eur(comCusto(s.c)) : null, abaixo_minimo: s.abaixo.map(x => x.n.numero), negocios_de_teste_fora: s.testes.length, link: lk(s),
+      return anRes({ fonte: ["Comerciais · comStats() sobre a carteira aceite"], links: cs.map(s => anLk(s.c.nome, lk(s))), sem_registo: [cs.length ? null : "Nenhum comercial encontrado", !COM_CV ? "Custo do comercial: sem permissão para ver retribuições" : null, "Custo por comercial: nunca vai ao Analista (só o total da equipa)", "Comissões: sem regra definida"].filter(Boolean),
+        dados: { sem_negocios: COMS.filter(c => !c.tem).length, custo_equipa_comercial: anCustoEquipaCom(), comerciais: cs.slice(0, 15).map(s => ({ nome: s.c.nome, cargo: s.c.cargo || null, negocios: s.n, carteira_sem_iva: eur(s.pf), margem_proposta: pct(s.mOrc), margem_proposta_eur: eur(s.marO), margem_esperada_fim_obras: pct(s.mEac), margem_esperada_eur: eur(s.marE),
+          em_obra_sem_iva: eur(s.obra.pf), aceite_sem_ec_sem_iva: eur(s.assinar.pf), ticket_medio: s.ticket != null ? eur(s.ticket) : null, abaixo_minimo: s.abaixo.map(x => x.n.numero), negocios_de_teste_fora: s.testes.length, link: lk(s),
           ...(q ? { lista_negocios: [...s.xs].sort((a, b) => b.pf - a.pf).slice(0, 15).map(x => ({ numero: x.n.numero, cliente: anCli(x.n.cliente), linha: LINHAS[x.n.linha] || x.n.linha, etapa: ETAPA[x.n.etapa][0], preco_sem_iva: eur(x.pf), margem_esperada_fim_obras: pct(x.mEac), link: anNeg(x.n.numero) })) } : {}) })) } });
     } },
   { name: "linhas_negocio", passo: () => "A ler as linhas de negócio…", feito: () => "Linhas de negócio lidas",
@@ -4809,19 +4900,19 @@ const AN_TOOLS = [
   { name: "faturacao", passo: () => "A ler a faturação…", feito: () => "Faturação lida",
     description: "Do contratado ao recebido (tudo com IVA): contratado, faturado válido, recebido válido, por receber, faturas vencidas, faturas de teste excluídas e o que falta receber por negócio.",
     run() { const d = dinheiro(), fv = CART.flatMap(n => n.fatOk), venc = fv.filter(f => f.venc && new Date(f.venc + "T23:59:00") < HOJE && f.pagoVal < f.total - 0.5);
-      const pn = CART.filter(n => contratado(n) > 0).map(n => ({ n, f: contratado(n) - n.recebido })).sort((a, b) => b.f - a.f).slice(0, 15);
+      const pn = CART.filter(n => contratado(n) > 0).map(n => ({ n, f: porReceber(n) })).sort((a, b) => b.f - a.f).slice(0, 15);
       return anRes({ fonte: ["Faturação · dinheiro() e faturas válidas"], links: [anLk("Faturação", "#/faturacao"), anLk("Por receber", "#/geral/set/receber"), ...pn.map(o => anLk(`Nº ${o.n.numero}`, anNeg(o.n.numero)))],
-        dados: { iva: "Todos os valores com IVA", contratado: eur(d.contr), faturado_valido: eur(d.fat), recebido_valido: eur(d.rec), por_receber: eur(d.falta), por_receber_contando_aceites_sem_ec: eur(d.porAss), faturas_validas: fv.length, faturas_vencidas_por_pagar: venc.length,
+        dados: { iva: "Todos os valores com IVA", contratado: eur(d.contr), faturado_valido: eur(d.fat), notas_de_credito: { total_com_iva: eur(d.nc), n: CART.flatMap(n => n.nc).length, por_confirmar: CART.flatMap(n => n.nc).filter(x => x.valor == null).length, regra: "Registadas sem IVA; abatidas ao faturado válido e ao por receber com o IVA efetivo das faturas do negócio (23 % estimado se não houver base)" }, recebido_valido: eur(d.rec), por_receber: eur(d.falta), por_receber_contando_aceites_sem_ec: eur(d.porAss), faturas_validas: fv.length, faturas_vencidas_por_pagar: venc.length,
           faturas_de_teste_fora: { n: d.nx, total: eur(d.fx), regra: "Só contam faturas da série real FT/FR/FS/NC aaaa/…" },
-          por_negocio: pn.map(o => ({ numero: o.n.numero, cliente: anCli(o.n.cliente), contratado: eur(contratado(o.n)), faturado_valido: eur(o.n.faturado), recebido_valido: eur(o.n.recebido), por_receber: eur(o.f), link: anNeg(o.n.numero) })) } }); } },
+          por_negocio: pn.map(o => ({ numero: o.n.numero, cliente: anCli(o.n.cliente), contratado: eur(contratado(o.n)), ...(o.n.ncTot ? { notas_de_credito: eur(o.n.ncTot) } : {}), faturado_valido: eur(o.n.faturado), recebido_valido: eur(o.n.recebido), por_receber: eur(o.f), link: anNeg(o.n.numero) })) } }); } },
   { name: "recursos", passo: i => `A ler ${({ estrutura: "a estrutura", equipamentos: "os equipamentos", pessoas: "as pessoas e os ofícios" })[i.area] || "estrutura, equipamentos e pessoas"}…`, feito: () => "Recursos lidos",
-    description: "Estrutura (custos fixos mensais por linha e de que módulo vêm: Ativos, Frota, Licenças, Linhas; taxa por hora produtiva e a fórmula), equipamentos (€/h, armazém, obras onde estão no plano, uso real: horas e custo das tarefas feitas ou validadas) e pessoas (contagens, técnicos, cargos, €/h por ofício só com 3 ou mais pessoas). Nunca salários nem €/h por pessoa.",
+    description: "Estrutura (custos fixos mensais por linha e de que módulo vêm: Ativos, Frota, Licenças, Linhas, RH; taxa por hora produtiva e a fórmula), equipamentos (€/h, armazém, obras onde estão no plano, uso real: horas e custo das tarefas feitas ou validadas) e pessoas (contagens, técnicos, cargos, €/h por ofício só com 3 ou mais pessoas). Nunca salários nem €/h por pessoa; o pessoal de escritório só com 3 ou mais pessoas com salário.",
     inputSchema: { type: "object", properties: { area: { type: "string", enum: ["estrutura", "equipamentos", "pessoas", "todas"] } } },
     run(i) { const a = i.area || "todas", d = {};
       if (a === "estrutura" || a === "todas") d.estrutura = { mensal: eur(M.estMensal), na_bd: eur(D.est.total), taxa_por_hora_produtiva: eh(M.taxa), horas_produtivas_mes: num(M.horasMes) + " h/mês",
         como_se_calcula: "Taxa de estrutura = soma dos custos fixos mensais ÷ horas produtivas dos técnicos por mês. Os custos fixos vêm dos módulos: Ativos › Estrutura (renda; ou amortização + manutenção ÷ 12 nos comprados), Frota (renda + média mensal das despesas das viaturas ativas), Licenças, Linhas e o pessoal de escritório do RH (quem não é técnico de obra: salário × meses × (1 + TSU) + seguros, ÷ 12). As horas são, técnico a técnico, (dias de trabalho do contrato nos próximos 12 meses − feriados − férias) × horas do dia, ÷ 12.", horas_tecnicos: HP ? { fonte: HP.fonte === "rh" ? "RH" : "valor antigo dos parâmetros (nenhum técnico com horas no contrato)", contados: HP.tecnicos_contados, sem_dados: (HP.tecnicos || []).filter(t => t.falta).map(t => ({ nome: t.nome, falta: t.falta })) } : null, pessoal_sem_salario: ESC ? ESC.sem_salario.length : null,
-        por_origem: Object.entries(D.est.linhas.filter(l => l.ativo).reduce((m, l) => { const k = ORIGEM_EST[l.origem] || "Catálogo (manual)"; m[k] = (m[k] || 0) + l.mensal; return m; }, {})).map(([origem, v]) => ({ origem, mensal: eur(v) })),
-        linhas: D.est.linhas.filter(l => l.ativo).map(l => ({ nome: l.nome, categoria: l.categoria, origem: ORIGEM_EST[l.origem] || null, mensal: eur(l.mensal) })) };
+        por_origem: Object.entries(D.est.linhas.filter(l => l.ativo).reduce((m, l) => { const k = ORIGEM_EST[l.origem] || "Catálogo (manual)"; m[k] = (m[k] || 0) + l.mensal; return m; }, {})).map(([origem, v]) => ({ origem, mensal: origem === ORIGEM_EST.rh && anEscOculto() ? AN_OCULTO(+ESC.com_salario) : eur(v) })),
+        linhas: D.est.linhas.filter(l => l.ativo).map(l => ({ nome: l.nome, categoria: l.categoria, origem: ORIGEM_EST[l.origem] || null, mensal: l.origem === "rh" && anEscOculto() ? AN_OCULTO(+ESC.com_salario) : eur(l.mensal) })) };
       if (a === "equipamentos" || a === "todas") { const X = eqob(), R = X && X.realEq ? [...X.realEq.values()] : null, usa = R ? R.filter(r => r.n > 0) : [];
         d.equipamentos = { total: D.equip.length, ativos: D.equip.filter(e => e.ativo).length, sem_armazem: D.equip.filter(e => e.ativo && !e.warehouse_id).map(e => e.nome).slice(0, 20),
           uso_real: R ? { horas_reais: num(sum(usa.map(r => r.h)), 1) + " h", custo_real: eur(sum(usa.map(r => r.custo)), 2), maquinas_com_uso_real: `${usa.length} de ${D.equip.length}`, regra: "Horas reais = horas das tarefas do plano dadas como feitas ou validadas que usam a máquina (cada tarefa uma vez por máquina). Custo real = horas reais × €/h do Catálogo. Tarefas em curso não contam.", inclui_obras_de_teste: usa.some(r => r.ts.some(x => !(x.o.ob && x.o.ob.ok))) } : "sem registo (leitura do uso real não disponível)",
@@ -4942,7 +5033,7 @@ if (LIG) AN_TOOLS.push({ name: "ligacoes_de", passo: i => i.indicador ? `A ver d
     const ecr = [...C.des].map(k => LIG.by.get(k)).filter(n => n.camada === "ecra").map(n => n.nome);
     return anRes({ fonte: ["Ligações · linhagem.json"], links: [anLk(`Ligações de ${x.nome}`, ligH(x.id)), ...F.slice(0, 8).map(f => anLk(f.nome, ligH(f.id)))],
       dados: { id: x.id, nome: x.nome, camada: LIG_CN[x.camada], modulo: x.modulo, o_que_mede: x.descricao, de_onde_vem: F.map(f => `${f.nome} (${f.modulo})`), formula: x.formula, filtros: x.filtros,
-        hoje: x.camada === "ecra" ? null : ligValor(x.id), estado: est(x.estado), nota: x.nota,
+        hoje: x.camada === "ecra" ? null : anLigValor(x.id), estado: est(x.estado), nota: x.nota,
         sql_verificacao: x.sql_verificacao ? "linhagem/sql/" + x.sql_verificacao : null, cadeia: ligImpacto(x.id) ? null : ligCadeia(x.id).map(k => LIG.by.get(k).nome), aparece_em: ecr, retratos: LIG_RT,
         outros_candidatos: hit.slice(1).map(n => n.nome) } });
   } });
@@ -4986,8 +5077,8 @@ AN_TOOLS.push({ name: "manual_do_painel", passo: i => i.separador ? `A ler o man
     const E = ecrasDe(t.n);
     const blocos = E.map(e => { const I = indDe(e).slice(0, RES ? 6 : 14);
       return { bloco: e.nome.replace(/^[^·]+·\s*/, ""), o_que_mostra: e.descricao, indicadores: I.map(n => RES
-        ? { nome: n.nome, para_que_serve: anCorta(n.descricao, 140), formula: anCorta(n.formula, 140), hoje: ligValor(n.id) }
-        : { nome: n.nome, o_que_mede: anCorta(n.descricao, 400), formula: anCorta(n.formula, 450), filtros: anCorta(n.filtros, 200), hoje: ligValor(n.id), vem_de: mods([n]), estado: est(n.estado), nota: anCorta(n.nota, 250) }) }; });
+        ? { nome: n.nome, para_que_serve: anCorta(n.descricao, 140), formula: anCorta(n.formula, 140), hoje: anLigValor(n.id) }
+        : { nome: n.nome, o_que_mede: anCorta(n.descricao, 400), formula: anCorta(n.formula, 450), filtros: anCorta(n.filtros, 200), hoje: anLigValor(n.id), vem_de: mods([n]), estado: est(n.estado), nota: anCorta(n.nota, 250) }) }; });
     const I = E.flatMap(indDe), anc = new Set(); I.forEach(n => ligCaminho(n.id).anc.forEach(k => anc.add(k)));
     const proc = [...anc].map(k => LIG.by.get(k)).filter(n => n && n.camada === "processo");
     return anRes({ fonte: ["Manual · mapa de Ligações (linhagem auditada) · separador " + t.n], links: [...(TABS.some(x => x.k === t.k) ? [anLk(t.n, "#/" + t.k)] : []), ...I.slice(0, 12).map(n => anLk(n.nome, ligH(n.id)))],
@@ -5022,10 +5113,11 @@ AN_TOOLS.push({ name: "explicar_desvio", passo: i => i.numero || i.codigo ? `A d
           { passo: "Custo esperado no fim", valor: eur(x.custoEac) }, { passo: "Margem esperada no fim", valor: pct(x.mEac), em_euros: eur(x.pf - x.custoEac) }, { passo: "Mínimo da linha", valor: pct(x.min, 0), abaixo: x.mEac < x.min }],
         maior_causa: Math.abs(maiorCausa[1]) > 0.5 ? { causa: maiorCausa[0], valor: sgn(maiorCausa[1], eur) } : "sem desvio relevante: a margem esperada é a da proposta",
         por_categoria: CATS.map(k => ({ categoria: k.n, orcado: eur(x.orc[k.k]), esperado_no_fim: eur(x.eac[k.k]), diferenca: sgn(x.eac[k.k] - x.orc[k.k], eur) })),
-        materiais: { orcado: eur(x.c.custo_materiais), comprado_em_POs: eur(n.posTot), por_comprar: eur(x.matRem) }, horas: { orcadas: num(x.c.horas, 1) + " h", por_fazer: num(x.hRem, 1) + " h" },
+        materiais: { orcado: eur(x.c.custo_materiais), comprado_em_POs: eur(n.posTotP), ...(n.posTotAd ? { compras_das_adendas_a_parte: eur(n.posTotAd) } : {}), por_comprar: eur(x.matRem) }, horas: { orcadas: num(x.c.horas, 1) + " h", por_fazer: num(x.hRem, 1) + " h" },
         por_fase: P ? P.din.fases.filter(f => f.nT || f.vend).map(f => ({ fase: f.nome, vendido: eur(f.vend), custo_previsto: eur(f.custo), custo_com_o_real: eur(f.real), desvio_mao_obra: sgn(f.desvio, eur), margem_prevista: pct(f.mPrev), margem_com_o_real: pct(f.mReal), horas_previstas: num(f.hPrev, 1) + " h", horas_reais: num(f.hReal, 1) + " h", tarefas_com_registo: `${f.reg} de ${f.nT}` })) : null,
-        tarefas_que_mais_pesam: P ? P.din.tar.filter(t => t.desvio != null).sort((a, b) => Math.abs(b.desvio) - Math.abs(a.desvio)).slice(0, 6).map(t => ({ tarefa: nomeCurtoTarefa(P.p.tasks[t.ti].nome), fase: P.p.tasks[t.ti].fase || 1, horas_previstas: num(t.h, 1), horas_reais: num(t.hR, 1), custo_previsto: eur(t.prev), custo_real: eur(t.real), desvio: sgn(t.desvio, eur) })) : null,
-        nota: "Os equipamentos, consumíveis e a estrutura usam o custo fixado na proposta (a app ainda não guarda o real destas categorias por obra)." } });
+        tarefas_que_mais_pesam: P ? P.din.tar.filter(t => t.desvio != null).sort((a, b) => Math.abs(b.desvio) - Math.abs(a.desvio)).slice(0, 6).map(t => ({ tarefa: nomeCurtoTarefa(P.p.tasks[t.ti].nome), fase: P.p.tasks[t.ti].fase || 1, horas_previstas: num(t.h, 1), horas_reais: num(t.hR, 1), desvio: sgn(t.desvio, eur) })) : null,
+        nota_privacidade: "Por tarefa vão só as horas e o desvio: o custo real de uma tarefa (horas × €/h de quem a fez) revelaria o custo de uma pessoa.",
+        nota: "Os equipamentos, consumíveis e a estrutura usam o custo fixado na proposta (a app ainda não guarda o real destas categorias por obra). As tarefas e compras das adendas ficam fora deste desvio (comparam-se com a receita da adenda: detalhe_negocio, adendas_a_parte)." } });
   } });
 
 AN_TOOLS.push({ name: "acompanhamento", passo: () => "A ver o que decidiste tratar…", feito: r => r.dados ? `Acompanhamento lido (${r.dados.a_tratar.length} a tratar)` : "Acompanhamento lido",
@@ -5604,9 +5696,9 @@ function anTexto(ui, t) { if (ui.think) { ui.think.remove(); ui.think = null; } 
 function anStep(ctx, t) { if (!ctx.ui) return null; const li = anEl("li"), sp = anEl("span", "st"); sp.setAttribute("aria-hidden", "true"); li.append(sp, anEl("span", null, t)); ctx.ui.steps.append(li); anRolar(); anLive(t); return li; }
 function anStepOk(li, t, erro) { if (!li) return; li.classList.add(erro ? "er" : "ok"); if (t) li.lastChild.textContent = t; }
 
-/* corta os resultados grandes (< 32 KB) e, com os nomes ocultos, passa qualquer nome de cliente a iniciais */
+/* corta os resultados grandes (< 32 KB), tira os custos por pessoa (anSemCustoPessoa) e, com os nomes ocultos, passa qualquer nome de cliente a iniciais */
 function anLimpa(r) {
-  let s = JSON.stringify(r); if (PRIV) s = anSemNomes(s);
+  let s = JSON.stringify(anSemCustoPessoa(r)); if (PRIV) s = anSemNomes(s);
   let o = JSON.parse(s), k = 0;
   while (s.length > 28000 && k++ < 12) { let best = null; const walk = (v, p) => { if (Array.isArray(v)) { if (!best || v.length > best.v.length) best = { v, p }; v.forEach(walk); } else if (v && typeof v === "object") Object.values(v).forEach(walk); };
     walk(o); if (!best || best.v.length < 2) break; best.v.length = Math.ceil(best.v.length / 2); o.nota_corte = "Algumas listas foram cortadas para caber."; s = JSON.stringify(o); }

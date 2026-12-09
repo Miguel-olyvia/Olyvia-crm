@@ -44,6 +44,18 @@ const principal = (n: J) => {
   return v ? v.id : null;
 };
 
+/** 09/12 · os valores por omissão de cat_parametros (a tabela do Catálogo); horas_mes = horas_ano ÷ 12 (na tabela é 0, que anulava a taxa). */
+export const PARAMETROS_OMISSAO = { tsu: 23.75, meses: 14, horas_ano: 1345, horas_mes: 1345 / 12, margem_alvo: 35, seguros_ano: 0, margem_minima: 28, atualizado_em: null };
+
+/** 09/12 · sem parâmetros do Catálogo (sA.parametros null) o painel rebentava em .horas_mes: usa os valores por omissão e avisa.
+ *  Campos que vierem a null também ficam com o valor por omissão. */
+function parametrosDe(p: J): { par: J; emFalta: boolean } {
+  if (!p || typeof p !== "object") return { par: { ...PARAMETROS_OMISSAO }, emFalta: true };
+  const par: J = { ...PARAMETROS_OMISSAO };
+  for (const [k, v] of Object.entries(p)) if (v != null) par[k] = v;
+  return { par, emFalta: false };
+}
+
 export function montarSnapshot(base: BaseCG) {
   const sA = base.sA;
   const neg = A<J>(base.sB);
@@ -51,10 +63,12 @@ export function montarSnapshot(base: BaseCG) {
   for (const n of neg) n.orcamento_principal_id = principal(n);
   const est = A<J>(sA.estrutura);
   const tot = est.filter((e) => e.ativo).reduce((a, e) => a + (+e.mensal || 0), 0);
-  const hm = sA.parametros.horas_mes;
+  const { par, emFalta } = parametrosDe(sA.parametros);
+  const hm = par.horas_mes;
   return {
     org: sA.org,
-    parametros: sA.parametros,
+    parametros: par,
+    parametros_em_falta: emFalta,
     margem_linha: sA.margem_linha,
     estrutura: { linhas: est, total_mensal_ativo: tot, horas_mes: hm, taxa_estrutura_eur_h: hm > 0 ? Math.round((tot / hm) * 1e4) / 1e4 : null },
     oficios: A<J>(sA.oficios),
@@ -278,6 +292,8 @@ export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, sa
   const D: J = {
     meta: { gerado_em: diaLisboa(base.gerado_em), hora: horaLisboa(base.gerado_em), org: s.org?.nome ?? "", org_id: s.org?.id ?? "", fonte: "Olyvia · leitura em direto (cg_ler_base)" },
     par: (({ tsu, meses, horas_ano, horas_mes, margem_alvo, seguros_ano, margem_minima, atualizado_em }: J) => ({ tsu, meses, horas_ano, horas_mes, margem_alvo, seguros_ano, margem_minima, atualizado_em }))(s.parametros),
+    // 09/12 · sem parâmetros do Catálogo: valores por omissão e o aviso «Faltam parâmetros do Catálogo» (maquete: alertas)
+    par_em_falta: s.parametros_em_falta,
     margem_linha: s.margem_linha,
     // 03/12 (20270134100000): horas produtivas dos técnicos (RH, ao vivo, por técnico) e o pessoal de escritório nos custos fixos
     hp: base.sA.horas_produtivas ?? null, escritorio: base.sA.pessoal_escritorio ?? null,
@@ -288,11 +304,17 @@ export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, sa
     equip: s.equipamentos.map((e: J) => ({ id: e.id, nome: e.nome, ativo: e.ativo, compra: e.compra, residual: e.residual, vida_anos: e.vida_anos, vida_horas: e.vida_horas, uso: e.uso_ano_horas, manut: e.manutencao_ano, eh: e.eur_hora, vida_h: e.vida_efetiva_h, armazem: e.armazem, warehouse_id: e.warehouse_id, servicos: e.servicos_que_usam })),
     armazens: s.warehouses.map((w: J) => ({ id: w.id, code: w.code, nome: w.nome, cidade: (w.cidade || "").trim(), stock_linhas: w.stock_linhas })),
     servicos: s.servicos_catalogo, ativos: s.ativos_count, frota: s.frota_count,
-    comerciais: comerciais.map((c) => ({ id: c.pessoa_id, uid: c.anew_user_id ?? null, nome: c.nome, cargo: c.cargo, tem: !!c.tem_negocios_atribuidos, n: c.negocios_validos, numeros: A(c.numeros), carteira: c.carteira_sem_iva, custo_prev: c.custo_previsto, custo_vis: !!c.custo_visivel, custo_mes: c.custo_mes ?? null })),
+    comerciais: comerciais.map((c) => ({ id: c.pessoa_id, uid: c.anew_user_id ?? null, nome: c.nome, cargo: c.cargo, tem: !!c.tem_negocios_atribuidos, n: c.negocios_validos, numeros: A(c.numeros), carteira: c.carteira_sem_iva, custo_prev: c.custo_previsto, custo_vis: !!c.custo_visivel,
+      // custo_mes por pessoa só para o ecrã (já depende da permissão); o Analista nunca o manda ao modelo (maquete: anSemCustoPessoa)
+      custo_mes: c.custo_mes ?? null })),
     negocios: s.negocios.map((n: J) => ({
       id: n.id, numero: n.numero, estado: n.estado, fase: n.fase, linha: n.linha, vd: n.venda_direta, titulo: n.titulo, cliente: n.cliente, cliente_colaborador: !!n.cliente_colaborador,
       comercial: n.comercial, comercial_id: n.comercial_id ?? null, anulado: !!n.anulado_em, perdido_em: n.perdido_em ?? null, criado: n.criado, ganho_em: n.ganho_em, servico: n.servico_pedido, obra_ids: A(n.obra_ids), principal: n.orcamento_principal_id,
-      adendas: A<J>(n.adendas).map((a) => ({ numero: a.numero, estado: a.estado, total: a.total, tciva: a.total_com_iva, assinada: a.assinada })),
+      // 09/12 · custo e horas das linhas da adenda (adenda_linhas): os custos da adenda comparam-se com a receita dela, não com o orçamento principal
+      adendas: A<J>(n.adendas).map((a) => ({ numero: a.numero, estado: a.estado, total: a.total, tciva: a.total_com_iva, assinada: a.assinada, custo: a.custo_linhas ?? null, horas: a.horas ?? null })),
+      // 09/12 · notas de crédito do negócio (negocio_respostas.nc_lista); sem o campo (base antiga) fica []. valor SEM IVA (o formulário
+      // dos Pagamentos pede-o assim); null = por confirmar (não abate)
+      nc: A<J>(n.nc).map((x) => ({ numero: x.numero ?? null, valor: x.valor == null || !Number.isFinite(+x.valor) ? null : +x.valor, motivo: x.motivo ?? null, data: x.data ?? null })),
       orc: A<J>(n.orcamentos).map((o) => ({
         id: o.id, numero: o.numero, versao: o.versao, estado: o.estado, adenda: o.adenda, enviado: o.enviado, aceite: o.aceite,
         pf: o.preco_final, tciva: o.total_com_iva, desc: o.desconto_fracao, aprovacao: o.aprovacao, inicio: o.inicio_obra,

@@ -4,8 +4,10 @@
  *
  * Ao vivo, como as Operações (`emylia/real/relerObrasPeriodico.ts`): de 20 em 20 s, só com o separador à vista, e logo ao voltar
  * à janela, pergunta `cg_versao` (uma impressão leve do que o painel mostra). Só relê tudo quando a impressão muda.
+ * 09/12 · se essa releitura falhar, lembra a versão que falhou e só volta a tentar quando a versão mudar outra vez ou depois de uma
+ * espera crescente (20 s, 40 s, 80 s… até 5 min); entretanto mostra os dados anteriores e diz, discretamente, que a atualização falhou.
  */
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useCompany } from "@/contexts/CompanyContext";
 import { hrRpc } from "@/lib/hr/hrDb";
@@ -18,6 +20,16 @@ type Lida = { D: unknown; geradoEm: string; versao: string | null; org: string }
 
 /** O mesmo intervalo da releitura das obras nas Operações. */
 export const CG_INTERVALO_MS = 20_000;
+/** Teto da espera entre tentativas depois de uma releitura falhar. */
+export const CG_ESPERA_MAX_MS = 5 * 60_000;
+
+/** Espera antes de tentar de novo a mesma versão depois de `falhas` releituras falhadas seguidas: 20 s, 40 s, 80 s… até 5 min. */
+export function esperaAposFalha(falhas: number): number {
+  const n = Math.max(1, Math.floor(falhas));
+  return Math.min(CG_ESPERA_MAX_MS, CG_INTERVALO_MS * 2 ** Math.min(n - 1, 20));
+}
+
+type Falha = { versao: string | null; n: number; proxima: number };
 
 const codigo = (e: unknown) => (e && typeof e === "object" && "code" in e ? String((e as { code?: unknown }).code) : "");
 
@@ -107,14 +119,46 @@ export function useDadosCG() {
     queryFn: () => lerVersao(org!),
   });
   const versaoAgora = versao.data ?? null;
-  const { refetch, isFetching } = consulta;
+  const { refetch, isFetching, isRefetchError, errorUpdatedAt, dataUpdatedAt } = consulta;
+  // a última leitura falhou depois de já haver dados (a consulta guarda os anteriores): é uma releitura falhada
+  const falhouAtualizar = dados !== null && isRefetchError && errorUpdatedAt > dataUpdatedAt;
+  const falha = useRef<Falha | null>(null);
+  const erroVisto = useRef(0);
+  const alvo = useRef<string | null>(null);
+  const [relogio, setRelogio] = useState(0);
+  // leitura bem-sucedida: esquece as falhas (antes do efeito abaixo, que corre a seguir no mesmo render)
+  useEffect(() => { falha.current = null; }, [dataUpdatedAt, org]);
   useEffect(() => {
-    if (dados && versaoAgora && dados.versao && versaoAgora !== dados.versao && !isFetching) void refetch();
-  }, [dados, versaoAgora, isFetching, refetch]);
+    // 1. uma releitura acabou de falhar: lembra a versão que se ia buscar e quando se pode tentar de novo
+    if (falhouAtualizar && errorUpdatedAt !== erroVisto.current) {
+      erroVisto.current = errorUpdatedAt;
+      const n = (falha.current?.n ?? 0) + 1;
+      falha.current = { versao: alvo.current, n, proxima: Date.now() + esperaAposFalha(n) };
+    }
+    // 2. a versão mudou: relê, a não ser que seja a mesma versão que falhou e a espera ainda não tenha passado
+    if (!dados || !versaoAgora || !dados.versao || versaoAgora === dados.versao || isFetching) return;
+    const f = falha.current;
+    if (f && f.versao === versaoAgora) {
+      const falta = f.proxima - Date.now();
+      if (falta > 0) {
+        const t = window.setTimeout(() => setRelogio((x) => x + 1), falta);
+        return () => window.clearTimeout(t);
+      }
+    }
+    alvo.current = versaoAgora;
+    void refetch();
+  }, [dados, versaoAgora, isFetching, refetch, falhouAtualizar, errorUpdatedAt, relogio]);
+
+  // «Tentar de novo» à mão: esquece a espera
+  const refazer = useCallback(() => { falha.current = null; return refetch(); }, [refetch]);
 
   const estado: EstadoCG = org === null ? "sem_organizacao"
     : lida === "recusado" ? "recusado"
     : lida === "indisponivel" ? "indisponivel"
     : dados ? "ok" : consulta.error ? "erro" : "a_carregar";
-  return { estado, dados, org, aAtualizar: consulta.isFetching, refazer: consulta.refetch };
+  return {
+    estado, dados, org, aAtualizar: consulta.isFetching, refazer,
+    /** a última atualização ao vivo falhou: o ecrã continua com os dados anteriores (lidos a `dados.geradoEm`) */
+    falhouAtualizar,
+  };
 }

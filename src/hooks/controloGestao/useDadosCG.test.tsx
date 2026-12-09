@@ -34,6 +34,66 @@ describe("useDadosCG · releitura quando a versão muda", () => {
     expect(result.current.estado).toBe("ok"); // continua a mostrar os dados anteriores
   });
 
+  // 09/12 · com atraso real nas RPCs (como na base), a releitura falhada relia sem parar (24 leituras em 1,5 s)
+  it("com atraso real nas RPCs e a releitura a falhar: leituras limitadas, dados mantidos e aviso de falha", async () => {
+    let versoes = 0, bases = 0;
+    const atraso = () => new Promise((ok) => setTimeout(ok, 50));
+    mocks.hrRpc.mockImplementation(async (fn: string) => {
+      await atraso();
+      if (fn === "cg_versao") return { data: versoes++ === 0 ? "v1" : "v2", error: null };
+      if (fn === "cg_ler_base") { bases++; return bases === 1 ? { data: BASE, error: null } : { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } }; }
+      return { data: null, error: null };
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { useDadosCG } = await import("./useDadosCG");
+    const { result } = renderHook(() => useDadosCG(), { wrapper });
+    await waitFor(() => expect(result.current.estado).toBe("ok"));
+    await waitFor(() => expect(bases).toBeGreaterThanOrEqual(2), { timeout: 2000 }); // a versão mudou → uma releitura (falha)
+    await new Promise((ok) => setTimeout(ok, 1500));
+    expect(bases).toBe(2); // a mesma versão só se tenta outra vez depois da espera (20 s), não em ciclo
+    expect(result.current.falhouAtualizar).toBe(true);
+    expect(result.current.estado).toBe("ok");
+    expect(result.current.dados).not.toBeNull(); // continua a mostrar os dados anteriores
+  });
+
+  it("depois de falhar, volta a tentar logo quando a versão muda outra vez (uma vez por versão)", async () => {
+    let versao = "v1", bases = 0;
+    const atraso = () => new Promise((ok) => setTimeout(ok, 50));
+    mocks.hrRpc.mockImplementation(async (fn: string) => {
+      await atraso();
+      if (fn === "cg_versao") return { data: versao, error: null };
+      if (fn === "cg_ler_base") { bases++; return bases === 1 ? { data: BASE, error: null } : { data: null, error: { code: "57014", message: "timeout" } }; }
+      return { data: null, error: null };
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { useDadosCG } = await import("./useDadosCG");
+    const { result } = renderHook(() => useDadosCG(), { wrapper });
+    await waitFor(() => expect(result.current.estado).toBe("ok"));
+    versao = "v2";
+    await qc.refetchQueries({ queryKey: ["cg", "versao", "o1"] });
+    await waitFor(() => expect(bases).toBe(2), { timeout: 2000 });
+    await waitFor(() => expect(result.current.falhouAtualizar).toBe(true));
+    // a mesma versão outra vez: espera
+    await qc.refetchQueries({ queryKey: ["cg", "versao", "o1"] });
+    await new Promise((ok) => setTimeout(ok, 400));
+    expect(bases).toBe(2);
+    // uma versão nova: tenta logo, uma vez
+    versao = "v3";
+    await qc.refetchQueries({ queryKey: ["cg", "versao", "o1"] });
+    await waitFor(() => expect(bases).toBe(3), { timeout: 2000 });
+    await new Promise((ok) => setTimeout(ok, 800));
+    expect(bases).toBe(3);
+    expect(result.current.estado).toBe("ok");
+  });
+
+  it("a espera entre tentativas cresce: 20 s, 40 s, 80 s… até 5 min", async () => {
+    const { esperaAposFalha } = await import("./useDadosCG");
+    expect([1, 2, 3, 4, 5, 6, 50].map(esperaAposFalha)).toEqual([20_000, 40_000, 80_000, 160_000, 300_000, 300_000, 300_000]);
+    expect(esperaAposFalha(0)).toBe(20_000);
+  });
+
   it("lê o €/h dos ofícios à parte (cg_ler_oficios) e põe-no na base", async () => {
     const chamadas: [string, Record<string, unknown>][] = [];
     const OF = [{ id: "s1", nome: "Pedreiro", chave: "pedreiro", ativo: true, custo_hora: 14.5, fonte: "rh", n: 3, nomes: ["A", "B", "C"], cargos: [] }];

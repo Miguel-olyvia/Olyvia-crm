@@ -1,6 +1,10 @@
 // controlo-gestao-diaria · a análise do dia de UMA pessoa numa empresa, pedida pelo pg_cron (cg_an_diaria_disparar).
 // Ordem: token do Vault → já feita hoje? → a pessoa quer receber? → reserva o dia → lê os dados «como» a pessoa →
-// cobra os créditos → painel sem ecrã + Analista → grava → email pelo SMTP da organização.
+// painel sem ecrã + Analista (no máximo TEMPO_TOTAL_MS) → grava a análise → cobra os créditos → email pelo SMTP da organização.
+// 09/12: cobra-se DEPOIS de gravar. Antes cobrava antes do modelo: se a função morria por tempo, a linha ficava 'a_gerar' e a
+// nova tentativa (8h/9h) voltava a cobrar. Agora só cobra quem passa a SUA reserva de 'a_gerar' a 'feita' (concluir, condicional
+// à hora da reserva), e uma linha 'feita' nunca volta a ser reservada: no máximo uma cobrança por pessoa e dia. Se a função
+// morrer entre gravar e cobrar, a análise desse dia fica sem cobrança (nunca o contrário).
 // À segunda-feira (se a pessoa não desligou «semanal»), em vez da análise do dia faz o resumo da semana: as 5 decisões e
 // quanto vale cada uma, a semana passada contra a anterior e o seguimento. Os alertas no momento NÃO vão por email.
 // Nunca regista o texto da análise nem o email da pessoa nos registos da função.
@@ -14,20 +18,24 @@ export const CUSTO_SEMANAL = 3;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type CodigoFalha = "sem_acesso" | "leitura_falhou" | "sem_creditos" | "modelo_indisponivel" | "painel_falhou";
-export type Analise = { estado: "a_gerar" | "feita" | "falhou"; criado_em: string };
+export type Analise = { estado: "a_gerar" | "feita" | "falhou"; criado_em: string; erro?: string | null };
 export type ResultadoEnvio = "enviado" | "smtp_nao_configurado" | "smtp_falhou";
 
 export interface DepsDiaria {
   segredoConfere(token: string): Promise<boolean>;
   agora(): Date;
   lerAnalise(org: string, user: string, dia: string): Promise<Analise | null>;
-  reservar(org: string, user: string, dia: string, semNomes: boolean): Promise<void>;
+  /** Reserva o dia ('a_gerar'), nunca por cima de uma linha 'feita'. Devolve a marca desta reserva, ou null se já está feita. */
+  reservar(org: string, user: string, dia: string, semNomes: boolean): Promise<string | null>;
   anterior(org: string, user: string, dia: string): Promise<{ dia: string; numeros: unknown } | null>;
   terminar(org: string, user: string, dia: string, campos: Record<string, unknown>): Promise<void>;
+  /** Grava a análise só se a linha ainda é ESTA reserva em 'a_gerar' (atómico). true = gravou. */
+  concluir(org: string, user: string, dia: string, reserva: string, campos: Record<string, unknown>): Promise<boolean>;
   /** cg_servidor_ler: a mesma função do ecrã, «como» a pessoa. Erro com `code` (42501 = sem acesso). */
   ler(fn: string, org: string, user: string, args?: Record<string, unknown>): Promise<unknown>;
   cobrar(org: string, n: number): Promise<{ blocked: boolean }>;
-  reembolsar(org: string, n: number): Promise<void>;
+  /** testes: tempo máximo do ciclo do modelo (por omissão TEMPO_TOTAL_MS, modelo.ts) */
+  tempoModeloMs?: number;
   emailDe(user: string): Promise<string | null>;
   enviar(org: string, msg: { to: string; subject: string; html: string; text: string }): Promise<ResultadoEnvio>;
   chamarModelo: ChamarModelo;
@@ -70,6 +78,8 @@ export async function tratarDiaria(req: Request, deps: DepsDiaria): Promise<Resp
   const ja = await deps.lerAnalise(org, user, dia);
   if (ja?.estado === "feita") return fim("ja_feita");
   if (ja?.estado === "a_gerar" && Date.now() - Date.parse(ja.criado_em) < 30 * 60_000) return fim("em_curso");
+  // sem créditos já hoje: não se volta a pôr o modelo a trabalhar às 8h/9h para nada (só se cobra no fim)
+  if (ja?.estado === "falhou" && ja.erro === "sem_creditos") return fim("sem_creditos");
 
   // a preferência é lida «como» a pessoa: sem acesso ao Controlo de Gestão, não há análise
   let prefs: { email?: boolean; sem_nomes?: boolean; semanal?: boolean } | null;
@@ -82,9 +92,11 @@ export async function tratarDiaria(req: Request, deps: DepsDiaria): Promise<Resp
   const semNomes = !!prefs.sem_nomes;
   const semanal = segunda && prefs.semanal !== false, custo = semanal ? CUSTO_SEMANAL : CUSTO_CREDITOS;
 
-  await deps.reservar(org, user, dia, semNomes);
+  const reserva = await deps.reservar(org, user, dia, semNomes);
+  if (!reserva) return fim("ja_feita");
+  // só mexe na linha se ainda for esta reserva (outra execução pode ter reservado o dia depois)
   const falhou = async (erro: CodigoFalha) => {
-    await deps.terminar(org, user, dia, { estado: "falhou", erro });
+    await deps.concluir(org, user, dia, reserva, { estado: "falhou", erro });
     return fim("falhou", { erro });
   };
 
@@ -109,12 +121,11 @@ export async function tratarDiaria(req: Request, deps: DepsDiaria): Promise<Resp
   }
   const anterior = await deps.anterior(org, user, dia).catch(() => null);
 
-  const c = await deps.cobrar(org, custo);
-  if (c.blocked) return falhou("sem_creditos");
-
   // o motor do Analista no servidor: lê o registo e o acompanhamento da pessoa, não grava nada (só a análise, no fim)
   let texto = "", erroModelo = false;
-  const sample = criarSampleServidor({ org, chamarModelo: deps.chamarModelo, modelos: deps.modelos, aoTerminar: (t) => { texto = t; } });
+  const sample = criarSampleServidor({
+    org, chamarModelo: deps.chamarModelo, modelos: deps.modelos, tempoTotalMs: deps.tempoModeloMs, aoTerminar: (t) => { texto = t; },
+  });
   const motor: Motor = {
     notaRegisto: "",
     use: (n: string) => ({
@@ -145,16 +156,23 @@ export async function tratarDiaria(req: Request, deps: DepsDiaria): Promise<Resp
     const b = dados.base as { sA?: { org?: { nome?: string } }; org?: { nome?: string } };
     orgNome = b.sA?.org?.nome ?? b.org?.nome ?? "";
   } catch {
-    await deps.reembolsar(org, custo);
+    // ainda nada cobrado: não há o que devolver
     return falhou("painel_falhou");
   }
-  if (!texto.trim()) {
-    await deps.reembolsar(org, custo);
-    return falhou(erroModelo ? "modelo_indisponivel" : "painel_falhou");
-  }
+  if (!texto.trim()) return falhou(erroModelo ? "modelo_indisponivel" : "painel_falhou");
 
   if (numeros && typeof numeros === "object") numeros = { ...(numeros as Record<string, unknown>), tipo: semanal ? "semanal" : "diaria" };
-  await deps.terminar(org, user, dia, { estado: "feita", texto: texto.slice(0, 40000), numeros, feito_em: new Date().toISOString(), erro: null });
+  const gravou = await deps.concluir(org, user, dia, reserva, { estado: "feita", texto: texto.slice(0, 40000), numeros, feito_em: new Date().toISOString(), erro: null });
+  // outra execução reservou o dia depois desta: é essa que grava, cobra e envia
+  if (!gravou) return fim("substituida");
+
+  // cobra só agora, com a análise gravada (a única passagem de 'a_gerar' a 'feita' deste dia)
+  const c = await deps.cobrar(org, custo);
+  if (c.blocked) {
+    // sem créditos: a análise não fica nem vai por email (a linha 'feita' volta a 'falhou' sem texto)
+    await deps.terminar(org, user, dia, { estado: "falhou", erro: "sem_creditos", texto: null, numeros: null, feito_em: null });
+    return fim("falhou", { erro: "sem_creditos" });
+  }
 
   // email: para a conta da pessoa, pelo SMTP da organização
   const para = await deps.emailDe(user).catch(() => null);

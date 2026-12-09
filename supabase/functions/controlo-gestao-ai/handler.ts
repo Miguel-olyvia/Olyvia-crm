@@ -9,7 +9,7 @@
 import { AuthError, resolveCallerIdentity } from "../_shared/auth.ts";
 import { corpoGemini, limparTexto, type RespostaAnalista, respostaDoGemini, type Uso, validarPedido, LIMITES } from "./conversao.ts";
 import { instrucaoSistema } from "./prompt.ts";
-import { type ContextoSelo, lerSelo, MAX_VOLTAS_GRATIS, selar } from "./selo.ts";
+import { type ContextoSelo, lerSelo, MAX_VOLTAS_GRATIS, resumoPergunta, selar } from "./selo.ts";
 
 export const CUSTO_CREDITOS = 2;
 // cada volta de ferramentas é um pedido: uma análise a fundo pode fazer até 16 seguidos
@@ -180,7 +180,10 @@ export async function tratarPedido(req: Request, deps: Dependencias): Promise<Re
   // 5) créditos: só no primeiro pedido de cada pergunta (última mensagem do utilizador). Uma continuação (resultados de
   //    ferramentas) só não cobra se responder a chamadas seladas por este servidor para este utilizador e empresa, há menos
   //    de 15 min e com menos de MAX_VOLTAS_GRATIS voltas (selo.ts); senão conta como pergunta nova.
-  const ctxSelo: ContextoSelo = { segredo: deps.segredoSelo, utilizador, org: pedido.org };
+  //    09/12: o selo cobre também a pergunta (última mensagem do utilizador + «sistema»): id selado antigo + pergunta nova cobra.
+  const ultimaDoUtilizador = [...pedido.messages].reverse().find((m) => m.role === "user");
+  const pergunta = await resumoPergunta(ultimaDoUtilizador?.role === "user" ? ultimaDoUtilizador.content : undefined, pedido.sistema);
+  const ctxSelo: ContextoSelo = { segredo: deps.segredoSelo, utilizador, org: pedido.org, pergunta };
   const ultima = pedido.messages[pedido.messages.length - 1];
   let cobra = ultima.role === "user";
   let volta = 1;

@@ -3,7 +3,7 @@
 // verify_jwt = false (o token confere-se em cg_an_diaria_segredo_confere, só com o service_role).
 import { createClient } from "npm:@supabase/supabase-js@2.45.0";
 import { initSentry, captureError } from "../_shared/sentry.ts";
-import { checkAndConsumeAiCredits, refundAiCredits } from "../_shared/aiCredits.ts";
+import { checkAndConsumeAiCredits } from "../_shared/aiCredits.ts";
 import { getAiGatewayKey } from "../_shared/aiGateway.ts";
 import { resolveOrganizationSmtp, sendEmailViaSMTP } from "../_shared/smtp.ts";
 import { tratarDiaria } from "./diaria.ts";
@@ -26,15 +26,27 @@ Deno.serve(async (req) => {
       },
       agora: () => new Date(),
       lerAnalise: async (org, user, dia) => {
-        const { data } = await tabela().select("estado, criado_em").eq("org_id", org).eq("user_id", user).eq("dia", dia).maybeSingle();
+        const { data } = await tabela().select("estado, criado_em, erro").eq("org_id", org).eq("user_id", user).eq("dia", dia).maybeSingle();
         return data ?? null;
       },
+      // 09/12: a hora da reserva (criado_em) é a marca desta execução; uma linha 'feita' nunca é reservada outra vez
       reservar: async (org, user, dia, semNomes) => {
-        const { error } = await tabela().upsert(
-          { org_id: org, user_id: user, dia, estado: "a_gerar", sem_nomes: semNomes, criado_em: new Date().toISOString(), erro: null, texto: null, email_enviado: false },
-          { onConflict: "org_id,user_id,dia" },
-        );
+        const marca = new Date().toISOString();
+        const linha = {
+          org_id: org, user_id: user, dia, estado: "a_gerar", sem_nomes: semNomes, criado_em: marca,
+          erro: null, texto: null, numeros: null, feito_em: null, email_enviado: false,
+        };
+        const novo = await tabela().upsert(linha, { onConflict: "org_id,user_id,dia", ignoreDuplicates: true });
+        if (novo.error) throw new Error("reserva_falhou");
+        const { data, error } = await tabela().update(linha).eq("org_id", org).eq("user_id", user).eq("dia", dia).neq("estado", "feita").select("id");
         if (error) throw new Error("reserva_falhou");
+        return data && data.length > 0 ? marca : null;
+      },
+      concluir: async (org, user, dia, reserva, campos) => {
+        const { data, error } = await tabela().update(campos).eq("org_id", org).eq("user_id", user).eq("dia", dia)
+          .eq("estado", "a_gerar").eq("criado_em", reserva).select("id");
+        if (error) throw new Error("conclusao_falhou");
+        return !!data && data.length > 0;
       },
       anterior: async (org, user, dia) => {
         const { data } = await tabela().select("dia, numeros").eq("org_id", org).eq("user_id", user).eq("estado", "feita").lt("dia", dia)
@@ -49,10 +61,8 @@ Deno.serve(async (req) => {
         if (error) throw Object.assign(new Error("leitura"), { code: error.code });
         return data;
       },
+      // 09/12: cobra-se só no fim, com a análise gravada (diaria.ts): já não há créditos a devolver
       cobrar: (org, n) => checkAndConsumeAiCredits(admin, org, n),
-      reembolsar: async (org, n) => {
-        await refundAiCredits(admin, org, n);
-      },
       emailDe: async (user) => {
         const { data } = await admin.auth.admin.getUserById(user);
         return data?.user?.email ?? null;

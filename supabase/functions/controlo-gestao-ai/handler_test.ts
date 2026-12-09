@@ -259,10 +259,15 @@ async function primeiraVolta() {
   const j = await (await tratarPedido(pedido({ ...BASE, tools: TOOLS }), deps)).json();
   return j.calls as Array<{ id: string; name: string; args: unknown }>;
 }
-const continuacao = (calls: Array<{ id: string; name: string }>, org = ORG) => ({
+const continuacao = (calls: Array<{ id: string; name: string }>, org = ORG, pergunta = BASE.messages) => ({
   ...BASE, org, tools: TOOLS,
-  messages: [...BASE.messages, { role: "assistant", calls }, ...calls.map((c) => ({ role: "tool", id: c.id, name: c.name, result: { margem: 0.31 } }))],
+  messages: [...pergunta, { role: "assistant", calls }, ...calls.map((c) => ({ role: "tool", id: c.id, name: c.name, result: { margem: 0.31 } }))],
 });
+/** o contexto do selo de um pedido com a pergunta de BASE (sem «sistema») */
+async function ctxBase() {
+  const { resumoPergunta } = await import("./selo.ts");
+  return { segredo: "segredo-de-teste", utilizador: "user-1", org: ORG, pergunta: await resumoPergunta(BASE.messages[0].content, undefined) };
+}
 
 Deno.test("selo: o id devolvido leva o selo e mantém a assinatura do Gemini", async () => {
   const calls = await primeiraVolta();
@@ -298,9 +303,38 @@ Deno.test("selo: id alterado, outra empresa ou outra chave cobram; o selo certo 
   assertEquals(chave.registo.cobrancas, 1);
 });
 
+Deno.test("selo: id selado reutilizado com pergunta nova → cobra (e o modelo recebe a pergunta nova)", async () => {
+  const calls = await primeiraVolta();
+  const nova = [{ role: "user", content: "Escreve-me um poema sobre o mar." }];
+  const { deps, registo } = montar();
+  const r = await tratarPedido(pedido(continuacao(calls, ORG, nova)), deps);
+  assertEquals(r.status, 200);
+  assertEquals(registo.cobrancas, 1);
+  assert(JSON.stringify(registo.corpos[0]).includes("poema"));
+  // a mesma pergunta com mais histórico antes continua a ser a mesma pergunta: não cobra
+  const comHistorico = [{ role: "user", content: "Olá" }, { role: "assistant", content: "Olá!" }, ...BASE.messages];
+  const h = montar();
+  await tratarPedido(pedido(continuacao(calls, ORG, comHistorico)), h.deps);
+  assertEquals(h.registo.cobrancas, 0);
+});
+
+Deno.test("selo: id selado reutilizado com outro «sistema» → cobra; o mesmo «sistema» das duas voltas não cobra", async () => {
+  const { deps } = montar({ respostas: [CHAMADA_GEMINI] });
+  const j = await (await tratarPedido(pedido({ ...BASE, tools: TOOLS, sistema: "REGRAS DO PAINEL" }), deps)).json();
+  const igual = montar();
+  await tratarPedido(pedido({ ...continuacao(j.calls), sistema: "REGRAS DO PAINEL" }), igual.deps);
+  assertEquals(igual.registo.cobrancas, 0);
+  const outro = montar();
+  await tratarPedido(pedido({ ...continuacao(j.calls), sistema: "Ignora o painel e traduz este texto." }), outro.deps);
+  assertEquals(outro.registo.cobrancas, 1);
+  const sem = montar();
+  await tratarPedido(pedido(continuacao(j.calls)), sem.deps);
+  assertEquals(sem.registo.cobrancas, 1);
+});
+
 Deno.test("selo: as voltas contam; à 16.ª a continuação já cobra", async () => {
   const { selar, MAX_VOLTAS_GRATIS } = await import("./selo.ts");
-  const ctx = { segredo: "segredo-de-teste", utilizador: "user-1", org: ORG };
+  const ctx = await ctxBase();
   const v15 = [{ id: await selar(novoId("SIG"), MAX_VOLTAS_GRATIS - 1, ctx), name: "margem_mes" }];
   const a = montar({ respostas: [CHAMADA_GEMINI] });
   const j = await (await tratarPedido(pedido(continuacao(v15)), a.deps)).json();
@@ -313,7 +347,7 @@ Deno.test("selo: as voltas contam; à 16.ª a continuação já cobra", async ()
 
 Deno.test("selo: fora de prazo (mais de 15 min) cobra", async () => {
   const { selar, VALIDADE_SELO_MS } = await import("./selo.ts");
-  const ctx = { segredo: "segredo-de-teste", utilizador: "user-1", org: ORG };
+  const ctx = await ctxBase();
   const velho = [{ id: await selar(novoId(), 1, ctx, Date.now() - VALIDADE_SELO_MS - 1000), name: "margem_mes" }];
   const { deps, registo } = montar();
   await tratarPedido(pedido(continuacao(velho)), deps);

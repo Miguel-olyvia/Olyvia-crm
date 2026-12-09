@@ -8,7 +8,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Loader2 } from "lucide-react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDadosCG } from "@/hooks/controloGestao/useDadosCG";
 import { MARKUP, arrancarMaquete } from "@/emylia/controloGestao/maquete/maquete.js";
@@ -42,7 +42,7 @@ function contentorScroll(el: HTMLElement): HTMLElement {
 }
 
 export default function ControloGestao() {
-  const { estado, dados, org, refazer } = useDadosCG();
+  const { estado, dados, org, refazer, falhouAtualizar, aAtualizar } = useDadosCG();
   const raizRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const navRef = useRef(navigate);
@@ -109,6 +109,18 @@ export default function ControloGestao() {
       {estado === "a_carregar" && (
         <div className="flex items-center justify-center gap-2 p-16 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> A ler os módulos…
+        </div>
+      )}
+      {/* 09/12 · a atualização ao vivo falhou: os números ficam os anteriores; volta a tentar sozinho (com espera crescente) */}
+      {estado === "ok" && falhouAtualizar && (
+        <div role="status" className="mx-4 mt-2 flex flex-wrap items-center gap-2 rounded-md border border-amber-300/60 bg-amber-50 px-3 py-1.5 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-200">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>
+            A última atualização falhou. Estás a ver os dados lidos às {dados ? new Date(dados.geradoEm).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" }) : "—"}; volto a tentar sozinho.
+          </span>
+          <Button type="button" variant="ghost" size="sm" className="h-6 min-h-6 px-2 text-xs" disabled={aAtualizar} onClick={() => void refazer()}>
+            {aAtualizar ? "A tentar…" : "Tentar agora"}
+          </Button>
         </div>
       )}
       <div ref={raizRef} className="cg-root" />

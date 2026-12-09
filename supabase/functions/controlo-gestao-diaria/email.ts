@@ -39,20 +39,31 @@ export function mdParaTexto(t: string): string {
   return semLigacoes(String(t || "")).replace(/\*\*/g, "").replace(/^#{1,6}\s+/gm, "");
 }
 
+/** Texto numa só linha: caracteres de controlo (CR, LF, tab, …) e separadores de linha Unicode passam a um espaço. */
+export const umaLinha = (s: string) =>
+  [...String(s ?? "")]
+    .map((ch) => {
+      const c = ch.charCodeAt(0);
+      return c < 32 || (c >= 127 && c < 160) || c === 0x2028 || c === 0x2029 ? " " : ch;
+    })
+    .join("").replace(/ {2,}/g, " ").trim().slice(0, 200);
+
 export function conteudoEmail(o: { org: string; dia: string; hora: string; texto: string; semNomes: boolean; semanal?: boolean }) {
   const [a, m, d] = o.dia.split("-");
   const data = `${d}/${m}/${a}`, nome = o.semanal ? "Resumo da semana" : "Análise do dia";
-  const assunto = `${nome} · ${o.org} · ${data}`;
+  // 09/12: o nome da empresa vem da base: sem quebras de linha nem outros caracteres de controlo no assunto (cabeçalho do email)
+  const orgLinha = umaLinha(o.org) || "a empresa";
+  const assunto = `${nome} · ${orgLinha} · ${data}`;
   const rodape = `Feita às ${o.hora} pelo Analista de Gestão, com os dados do Controlo de Gestão dessa hora${o.semNomes ? ", sem nomes de clientes" : ""}. ` +
     "Para deixar de receber: Controlo de Gestão → Analista → desligar «Receber a análise do dia por email»" +
     (o.semanal ? " (ou só o resumo da semana: desligar «À segunda-feira, o resumo da semana»)." : ".");
   const html = `<!doctype html><html><body style="margin:0;background:#f6f6f8">` +
     `<div style="max-width:680px;margin:0 auto;padding:24px;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#1f1f29">` +
-    `<p style="margin:0 0 4px;font-size:12px;color:#6b6b7b">Controlo de Gestão · ${esc(o.org)}</p>` +
+    `<p style="margin:0 0 4px;font-size:12px;color:#6b6b7b">Controlo de Gestão · ${esc(orgLinha)}</p>` +
     `<h1 style="margin:0 0 16px;font-size:20px">${nome} · ${esc(data)}</h1>` +
     `<div style="background:#fff;border:1px solid #e6e6ee;border-radius:12px;padding:16px 20px">${mdParaHtml(o.texto)}</div>` +
     `<p style="margin:16px 0 0;font-size:12px;color:#6b6b7b">${esc(rodape)}</p></div></body></html>`;
-  const texto = `${nome} · ${o.org} · ${data}\n\n${mdParaTexto(o.texto)}\n\n${rodape}\n`;
+  const texto = `${nome} · ${orgLinha} · ${data}\n\n${mdParaTexto(o.texto)}\n\n${rodape}\n`;
   return { assunto, html, texto };
 }
 
