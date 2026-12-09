@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { eur, nfmt } from "../motor";
 import { lerDocumentosDaObra, lerFotosDaObra, produtosPorSku, type FicheiroObra } from "../real/importarObraReal";
 import { ehImagem, ehPdf, ehPptx, type Papel } from "./ficheiros";
-import { divisaoDaLinha, ligarLinhas, linhasIgnoradas, medDaDivisao, nomesDivisoes, obraParaMotor, skusDeProdutos, textoPagamento, totaisDasLinhas, type ServicoCat } from "./ligar";
+import { daBaseAoOrcamento, divisaoDaLinha, ligarLinhas, linhasIgnoradas, medDaDivisao, nomesDivisoes, obraParaMotor, skusDeProdutos, textoPagamento, totaisDasLinhas, type ServicoCat } from "./ligar";
 import type { DivisaoLida, FotoLida, LeadParaObra, LinhaImportada, ObraImportada, ObraLida } from "./tipos";
 
 /** 9/12: sem documentos (só fotografias, ou nada): a obra começa vazia e preenche-se no ecrã. */
@@ -119,7 +119,7 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra, 
   const semContrato = !fs.some((x) => x.papel === "contrato" && ehPdf(x.f) && !/propost/i.test(x.f.name));
   const m = useMemo(() => (obra ? { ...obraParaMotor(obra, linhas, { inicio, semContrato }), ...(lead ? { negocioId: lead.id } : {}) } : null), [obra, linhas, inicio, semContrato, lead]);
   const estimar = linhas.length === 0;
-  const comPacote = (obra?.divisoes ?? []).some((d) => medDaDivisao(d).lid);
+  const comPacote = (obra?.divisoes ?? []).some((d) => daBaseAoOrcamento(medDaDivisao(d)));
   const T = useMemo(() => totaisDasLinhas(linhas, m?.desconto ?? 0), [linhas, m?.desconto]);
   const doc = obra?.totais ?? {};
   const difTotal = doc.total_com_iva != null ? Math.round((T.total - doc.total_com_iva) * 100) / 100 : null;
@@ -255,13 +255,15 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra, 
                           <label className="flex min-w-0 flex-col gap-1">
                             <span className={ROTULO}>Tipo</span>
                             <select className="min-h-[44px] rounded-lg border border-input bg-background px-2 text-[15px]" value={d.tipo} onChange={(ev) => mudarDivisaoObra(k, { tipo: ev.target.value })}>
-                              <option value="casa de banho">Casa de banho</option><option value="cozinha">Cozinha</option><option value="outra">Outra (sem orçamento)</option>
+                              <option value="casa de banho">Casa de banho</option><option value="cozinha">Cozinha</option><option value="pavimento">Pavimento (só o chão)</option><option value="outra">Outra (sem orçamento)</option>
                             </select>
                           </label>
-                          <Campo rotulo={`Pavimento (m²)${e.lid ? ` · típico ${nfmt(e.med.pav)}` : ""}`} tipo="number" valor={d.pavimento_m2 != null ? String(d.pavimento_m2) : ""}
+                          <Campo rotulo={`Pavimento (m²)${e.lid ? ` · típico ${nfmt(e.med.pav)}` : e.pavimento ? " · obrigatório" : ""}`} tipo="number" valor={d.pavimento_m2 != null ? String(d.pavimento_m2) : ""}
                             mudar={(v) => mudarDivisaoObra(k, { pavimento_m2: v === "" ? null : Number(v.replace(",", ".")) })} />
-                          <Campo rotulo={`Paredes a revestir (m²)${e.lid ? ` · típico ${nfmt(e.med.par)}` : ""}`} tipo="number" valor={d.revestimento_m2 != null ? String(d.revestimento_m2) : ""}
-                            mudar={(v) => mudarDivisaoObra(k, { revestimento_m2: v === "" ? null : Number(v.replace(",", ".")) })} />
+                          {!e.pavimento && (
+                            <Campo rotulo={`Paredes a revestir (m²)${e.lid ? ` · típico ${nfmt(e.med.par)}` : ""}`} tipo="number" valor={d.revestimento_m2 != null ? String(d.revestimento_m2) : ""}
+                              mudar={(v) => mudarDivisaoObra(k, { revestimento_m2: v === "" ? null : Number(v.replace(",", ".")) })} />
+                          )}
                         </div>
                         {obra.divisoes.length > 1 && (
                           <Button variant="ghost" className="mt-2 min-h-[44px]" onClick={() => setObra((o) => (o ? { ...o, divisoes: o.divisoes.filter((_, j) => j !== k) } : o))}>
@@ -275,7 +277,7 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra, 
                 <Button variant="outline" className="mt-3 min-h-[44px]" onClick={() => setObra((o) => (o ? { ...o, divisoes: [...o.divisoes, divisaoNova("casa de banho", `Casa de banho ${o.divisoes.length + 1}`)] } : o))}>
                   Juntar uma divisão
                 </Button>
-                {!comPacote && <Erro>Junte pelo menos uma casa de banho ou uma cozinha: é por elas que se estima o orçamento.</Erro>}
+                {!comPacote && <Erro>Junte pelo menos uma casa de banho, uma cozinha ou um pavimento com os m²: é por elas que se estima o orçamento.</Erro>}
               </section>
             ) : (
             <section className={CAIXA} aria-labelledby="imp-divs">

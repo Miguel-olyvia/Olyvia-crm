@@ -135,12 +135,16 @@ export function linhaDaObra(divs: readonly Pick<DivisaoLida, "tipo">[]): LinhaId
  *  divisão (como numa visita) com os preços do Catálogo. A linha do motor de cada divisão (casa de banho → wc, cozinha → coz; as outras não
  *  têm pacote) e as medidas: as lidas (pavimento, revestimento; a área e o pé direito dão as paredes) ou, sem elas, as de uma divisão típica.
  *  `estimadas`: as que não vieram dos documentos (o ecrã diz). */
-export interface MedDivisao { lid: Exclude<LinhaId, "geral"> | null; med: { pav: number; par: number; pts: number; pcs: number }; estimadas: string[] }
+export interface MedDivisao { lid: Exclude<LinhaId, "geral"> | null; med: { pav: number; par: number; pts: number; pcs: number }; estimadas: string[]; pavimento?: boolean }
+/** 9/12 (obras só de pavimento, como o SPC da MD1487): a divisão «Pavimento» estima a remoção e o assentamento do pavimento do Catálogo,
+ *  pelos m² (sem medida típica: os m² têm de vir). */
+export const SERVICOS_PAVIMENTO: readonly (readonly [string, "pav"])[] = [["demol", "pav"], ["pav", "pav"]];
+const pos = (x: unknown) => (Number(x) > 0 ? Number(x) : null);
 export function medDaDivisao(dv: Pick<DivisaoLida, "tipo" | "area_m2" | "pe_direito_m" | "pavimento_m2" | "revestimento_m2">): MedDivisao {
   const t = limpo(dv.tipo ?? "");
   const lid = t === "casa de banho" ? "wc" : t === "cozinha" ? "coz" : null;
+  if (t === "pavimento") return { lid: null, pavimento: true, med: { pav: r2(pos(dv.pavimento_m2) ?? pos(dv.area_m2) ?? 0), par: 0, pts: 0, pcs: 0 }, estimadas: [] };
   if (!lid) return { lid: null, med: { pav: 0, par: 0, pts: 0, pcs: 0 }, estimadas: [] };
-  const pos = (x: unknown) => (Number(x) > 0 ? Number(x) : null);
   const estimadas: string[] = [];
   const area = pos(dv.area_m2), pe = pos(dv.pe_direito_m);
   let pav = pos(dv.pavimento_m2) ?? area;
@@ -154,6 +158,9 @@ export function medDaDivisao(dv: Pick<DivisaoLida, "tipo" | "area_m2" | "pe_dire
   estimadas.push(lid === "wc" ? "pontos de água e louças" : "pontos de água e módulos");
   return { lid, med: { pav: r2(pav), par: r2(par), pts: lid === "wc" ? 3 : 2, pcs: lid === "wc" ? 3 : 8 }, estimadas };
 }
+
+/** A divisão dá base ao orçamento estimado: uma casa de banho, uma cozinha, ou um pavimento com os m². */
+export const daBaseAoOrcamento = (e: MedDivisao) => !!e.lid || (!!e.pavimento && e.med.pav > 0);
 
 /** O tipo lido («casa de banho», «cozinha»…) como uma das divisões da ficha do local (campos.ts, DIVISOES); null nas outras. */
 export function tipoDaDivisao(tipo: string | null | undefined): string | null {

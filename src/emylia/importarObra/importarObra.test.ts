@@ -6,7 +6,7 @@ import { faltaParaArrancar, retificacaoAceite } from "../preparacaoObra";
 import { faltaParaAuto, parcelaDoArranquePorPagar } from "../parcelas";
 import { CATALOGO_TODO } from "../catalogo";
 import type { Produto } from "../v2/catalogoModelo";
-import { divisaoDaLinha, duvidaIva, medDaDivisao, juntarLinhas, ligarLinhas, linhaDaObra, linhasIgnoradas, obraParaMotor, opcaoPagamento, skusDeProdutos, taxaDe, totaisDasLinhas } from "./ligar";
+import { daBaseAoOrcamento, divisaoDaLinha, duvidaIva, medDaDivisao, juntarLinhas, ligarLinhas, linhaDaObra, linhasIgnoradas, obraParaMotor, opcaoPagamento, skusDeProdutos, taxaDe, totaisDasLinhas } from "./ligar";
 import type { LeadParaObra, ObraLida } from "./tipos";
 import { comLead, procurarLeads } from "./ImportarObra";
 
@@ -151,6 +151,38 @@ describe("a ação do motor: importarObra", () => {
     const A = acoes(S, () => {}, (fn) => fn());
     const o = lida(); o.linhas = []; o.divisoes = [{ ...o.divisoes[0], tipo: "sala", nome: "Sala" }];
     expect(A.importarObra(obraParaMotor(o, []))).toBe(-1);
+  });
+  it("só pavimento (9/12, MD1487): remoção e assentamento do pavimento do Catálogo pelos m²; sem os m² não cria", () => {
+    const S = seed(); S.role = "direcao";
+    const A = acoes(S, () => {}, (fn) => fn());
+    const o = lida(); o.linhas = []; o.totais = {}; o.pagamento = [];
+    o.divisoes = [{ ...o.divisoes[0], nome: "Sala", tipo: "pavimento", area_m2: null, pavimento_m2: null, revestimento_m2: null }];
+    expect(daBaseAoOrcamento(medDaDivisao(o.divisoes[0]))).toBe(false);
+    expect(A.importarObra(obraParaMotor(o, [], { inicio: "2026-12-14", semContrato: true }))).toBe(-1);
+    o.divisoes = [{ ...o.divisoes[0], pavimento_m2: 32 }, { ...o.divisoes[0], nome: "Quarto", pavimento_m2: 12 }];
+    expect(medDaDivisao(o.divisoes[0])).toMatchObject({ lid: null, pavimento: true, med: { pav: 32 } });
+    const id = A.importarObra(obraParaMotor(o, [], { inicio: "2026-12-14", semContrato: true }));
+    expect(id).toBeGreaterThan(0);
+    const d = S.deals.find((x) => x.id === id)!;
+    expect(d.linha).toBe("geral");
+    const svc = d.orc!.linhas.filter((l) => l.t === "svc");
+    expect(svc.map((l) => l.t === "svc" && l.sid).sort()).toEqual(["demol", "pav"]);
+    expect(svc.find((l) => l.t === "svc" && l.sid === "pav")).toMatchObject({ q: 44, zonas: [{ z: "Sala", q: 32 }, { z: "Quarto", q: 12 }] });
+    expect(d.opsIndependente).toBe(true);
+    expect(d.obra.plano!.tasks.length).toBeGreaterThan(0);
+  });
+  it("uma casa de banho com o pavimento da sala: o pavimento soma-se à linha da casa de banho", () => {
+    const S = seed(); S.role = "direcao";
+    const o = lida(); o.linhas = []; o.totais = {}; o.pagamento = [];
+    o.divisoes = [o.divisoes[0], { ...o.divisoes[0], nome: "Sala", tipo: "pavimento", area_m2: null, pavimento_m2: 20, revestimento_m2: null }];
+    const avisos: string[] = [];
+    const A2 = acoes(S, (x) => { avisos.push(`${x.msg} ${x.sub ?? ""}`); }, (fn) => fn());
+    const id = A2.importarObra(obraParaMotor(o, [], { inicio: "2026-12-14", semContrato: true }));
+    expect(avisos.filter((x) => /não foi importada/.test(x))).toEqual([]);
+    const d = S.deals.find((x) => x.id === id)!;
+    expect(d.linha).toBe("wc");
+    const pav = d.orc!.linhas.find((l) => l.t === "svc" && l.sid === "pav");
+    expect(pav).toMatchObject({ q: 25, zonas: [{ z: "Casa de banho comum", q: 5 }, { z: "Sala", q: 20 }] });
   });
   it("sem nome não cria", () => {
     const S = seed(); S.role = "direcao";

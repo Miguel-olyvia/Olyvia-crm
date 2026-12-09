@@ -4,7 +4,7 @@
 
 import type { DadosLead } from "./real/dadosDaLead";
 import type { FaturaReg } from "./v2/financeiro";
-import { juntarLinhas, medDaDivisao, opcaoPagamento, tipoDaDivisao } from "./importarObra/ligar";
+import { SERVICOS_PAVIMENTO, daBaseAoOrcamento, juntarLinhas, medDaDivisao, opcaoPagamento, tipoDaDivisao } from "./importarObra/ligar";
 import type { ObraImportada } from "./importarObra/tipos";
 import { erroZonasLinha, limparZonas, porZona, type GrupoZona, type ZonaLinha } from "./zonasOrcamento";
 import { anteciparInicio, diferencas, fimDe, guardarBase, inicioMinimo, mudarDuracao, mudarExtensao, mudarHoras, mudarInicio, reporBase, type BaseTarefa } from "./ajustesPlano";
@@ -2885,9 +2885,9 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       // 9/12: sem linhas com preço (sem a proposta), o orçamento estima-se pelas medidas das divisões (casas de banho e cozinhas)
       const estimar = !m.linhas.length;
       const meds = m.divisoes.map((dv) => ({ dv, e: medDaDivisao(dv) }));
-      const semBase = estimar && !meds.some((x) => x.e.lid);
+      const semBase = estimar && !meds.some((x) => daBaseAoOrcamento(x.e));
       if (!nome || semBase) {
-        avisar({ msg: "A obra não foi importada", sub: !nome ? "Falta o nome do cliente." : "Sem as linhas da proposta, é preciso pelo menos uma casa de banho ou uma cozinha para estimar o orçamento.", kind: "bad" });
+        avisar({ msg: "A obra não foi importada", sub: !nome ? "Falta o nome do cliente." : "Sem as linhas da proposta, é preciso pelo menos uma casa de banho, uma cozinha ou um pavimento com os m² para estimar o orçamento.", kind: "bad" });
         return -1;
       }
       const linhaId: LinhaId = !estimar || m.linha !== "geral" ? m.linha : meds.find((x) => x.e.lid)?.e.lid ?? "geral";
@@ -2960,7 +2960,8 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
         d.visita.med = { pav: soma("pav"), par: soma("par"), pts: soma("pts"), pcs: soma("pcs") };
         for (const x of meds) if (x.e.estimadas.length) estimadas.push(`${x.dv.nome}: ${x.e.estimadas.join(", ")}`);
         const porSid = new Map<string, Extract<LinhaOrc, { t: "svc" }>>();
-        for (const l of criarOrc(d, S).linhas) {
+        // 9/12: numa obra só de pavimento não há pacote principal (linha geral): os serviços vêm só das divisões, abaixo
+        for (const l of principais.length ? criarOrc(d, S).linhas : []) {
           if (l.t === "svc") {
             const k = L.map.find(([sid]) => sid === l.sid)?.[1];
             const pesos = k ? principais.map((x) => ({ z: x.dv.nome, w: x.e.med[k as keyof typeof x.e.med] ?? 0 })).filter((p) => p.w > 0 && zonas.includes(p.z)) : [];
@@ -2975,8 +2976,8 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
           linhas.push(l);
         }
         for (const x of meds) {
-          if (!x.e.lid || x.e.lid === linhaId) continue;
-          for (const [sid, k] of LINHAS[x.e.lid].map) {
+          if (x.e.lid ? x.e.lid === linhaId : !x.e.pavimento) continue;
+          for (const [sid, k] of x.e.lid ? LINHAS[x.e.lid].map : SERVICOS_PAVIMENTO) {
             const q = x.e.med[k as keyof typeof x.e.med] ?? 0;
             const s = q > 0 ? garantirServico(S, sid) : null;
             if (!s) continue;
