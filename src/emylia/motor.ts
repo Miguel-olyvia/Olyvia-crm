@@ -5471,7 +5471,8 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       }
       if (!Object.keys(M).length) delete d.obra.matManual;
       const rot = para ? `${ROTULO_ESTADO_MAT[para]}${para === "a chegar" && dia ? ` (chega a ${dia.slice(8, 10)}/${dia.slice(5, 7)})` : ""}` : "como o Inventário diz";
-      const quem = quemNaObra(d);
+      // quem mudou: a pessoa da conta (o nome); sem ela, o supervisor ou o papel (quemNaObra)
+      const quem = pessoaLigada?.nome || quemNaObra(d);
       log(d, L.length === 1 ? `Material ${L[0].n}: ${L[0].de} → ${rot} (à mão, ${quem})`
         : `${L.length} materiais (${L.map((x) => x.n).join(", ")}): ${[...new Set(L.map((x) => x.de))].join(" / ")} → ${rot} (à mão, ${quem})`);
       avisar({ msg: para ? `Agora: ${ROTULO_ESTADO_MAT[para]}` : "Como o Inventário diz", sub: L.length === 1 ? L[0].n : `${L.length} materiais`, kind: "ok" });
@@ -5480,7 +5481,7 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
     estadoEquipamento(id: number, n: string, de: string, para: EstadoEq | null) {
       const d = deal(id);
       if (!exigeNaObra(d, "obra.planear")) return;
-      const E = (d.obra.eqManual ??= {}), quem = quemNaObra(d);
+      const E = (d.obra.eqManual ??= {}), quem = pessoaLigada?.nome || quemNaObra(d);
       if (para) E[n] = { estado: para, em: isoDia(new Date()), quem }; else delete E[n];
       if (!Object.keys(E).length) delete d.obra.eqManual;
       log(d, `Equipamento ${n}: ${de} → ${para ?? "sem estado"} (à mão, ${quem})`);
