@@ -300,11 +300,11 @@ export function FormularioNovaPessoa({ colegas, anexos, aCriar, aoCriar, aoCance
         <form noValidate onSubmit={submeter} className="flex min-h-0 flex-1 flex-col">
           <Tabs value={aba} onValueChange={(v) => setAba(v as AbaNova)} className="flex min-h-0 flex-1 flex-col">
             <ListaAbasNova aria-label={t("rhForm.nova.tabs.label")} className="shrink-0">
-              {ABAS_NOVA.map((id) => (
-                <AbaComErros key={id} value={id} rotulo={t(`rhNova.tabs.${id}`)} erros={resumo.porAba[id]} />
+              {ABAS_NOVA.map((id, i) => (
+                <AbaComErros key={id} value={id} rotulo={t(`rhNova.tabs.${id}`)} erros={resumo.porAba[id]} passo={i + 1} />
               ))}
             </ListaAbasNova>
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-7 py-5">
               {tentou && <ErrosNova porAba={resumo.porAba} aoIrParaAba={irParaAba} />}
               <AvisosNova
                 configuracaoNaoCarregada={configuracaoNaoCarregada} configuracaoSemAcesso={configuracaoSemAcesso}
@@ -314,7 +314,14 @@ export function FormularioNovaPessoa({ colegas, anexos, aCriar, aoCriar, aoCance
               />
               {ABAS_NOVA.map((id) => {
                 const Conteudo = ABAS_CONTEUDO[id];
-                return <TabsContent key={id} value={id} className="mt-0"><Conteudo /></TabsContent>;
+                return (
+                  <TabsContent
+                    key={id} value={id}
+                    className="mt-0 space-y-5 animate-in fade-in-0 slide-in-from-bottom-2 duration-300 motion-reduce:animate-none"
+                  >
+                    <Conteudo />
+                  </TabsContent>
+                );
               })}
             </div>
           </Tabs>

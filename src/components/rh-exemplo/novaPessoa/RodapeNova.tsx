@@ -43,13 +43,13 @@ export function RodapeNova({ erros, aCriar, motivoCriar, conviteTravado, semPerm
   const criarDescrito = motivoCriar !== null ? ID_MOTIVO : undefined;
   const textoDeEstado = anuncio ?? (erros === 0 ? "" : t(erros === 1 ? "rhNova.erros.um" : "rhNova.erros.varios", { n: erros }));
   return (
-    <footer className="space-y-2 border-t border-border p-4 px-6">
+    <footer className="shrink-0 space-y-2 border-t border-border bg-card px-7 py-4">
       <p role="status" className="min-h-5 text-sm text-destructive">{textoDeEstado}</p>
       {motivoCriar !== null && <p id={ID_MOTIVO} className="text-sm text-muted-foreground">{t(motivoCriar)}</p>}
       <div className="flex flex-wrap items-center justify-end gap-3">
         <Button
           type="button" variant="ghost" aria-disabled={aCriar || undefined} onClick={() => { if (!aCriar) aoCancelar(); }}
-          className={cn("min-h-11", aCriar && TRAVADO, FOCO)}
+          className={cn("min-h-11 rounded-xl", aCriar && TRAVADO, FOCO)}
         >
           {t("rhForm.nova.cancel")}
         </Button>
@@ -57,13 +57,16 @@ export function RodapeNova({ erros, aCriar, motivoCriar, conviteTravado, semPerm
           type="button" variant="outline" onClick={() => { if (!aCriar) aoCriarEConvidar(); }}
           aria-disabled={conviteBloqueado || undefined}
           aria-describedby={semPermissaoConvite ? ID_NOTA : conviteTravado ? ID_MOTIVO : ID_NOTA}
-          className={cn("min-h-11", conviteBloqueado && TRAVADO, FOCO)}
+          className={cn("min-h-11 rounded-xl", conviteBloqueado ? TRAVADO : "hover:border-primary/40", FOCO)}
         >
           {t("rhNova.criarEConvidar")}
         </Button>
         <Button
           type="submit" aria-disabled={criarBloqueado || undefined} aria-describedby={criarDescrito}
-          className={cn("min-h-11 gap-2", criarBloqueado && TRAVADO, FOCO)}
+          className={cn(
+            "min-h-11 gap-2 rounded-xl border-transparent bg-[image:var(--gradient-primary)] px-5 text-white shadow-[0_6px_20px_hsl(var(--primary)/0.3)]",
+            criarBloqueado ? TRAVADO : "hover:opacity-95", FOCO,
+          )}
         >
           {aCriar && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
           {t("rhForm.nova.create")}

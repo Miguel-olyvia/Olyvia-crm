@@ -14,13 +14,15 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { Plus, Settings } from "lucide-react";
+import { Plus, SearchX, Settings, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { NoOrganizationState } from "@/components/NoOrganizationState";
-import { Aba, ListaAbas } from "@/components/ficha-comum/AbasSublinhadas";
-import { FOCO } from "@/components/ficha-comum/estilosAbas";
+import { CartaoRh } from "@/components/rh-exemplo/visual/CartaoRh";
+import { BOTAO_BRANCO, BOTAO_VIDRO, ENTRADA } from "@/components/rh-exemplo/visual/estilos";
+import { HeroRh } from "@/components/rh-exemplo/visual/HeroRh";
+import { ListaSeparadoresRh, SeparadorRh } from "@/components/rh-exemplo/visual/SeparadoresRh";
 import { PipelineAdmissoes } from "@/components/rh-exemplo/hooks/PipelineAdmissoesReal";
 import { useEstadoAdmissaoPorPessoa } from "@/components/rh-exemplo/hooks/useEstadoAdmissaoPorPessoa";
 import { ContratosATerminarTab } from "@/components/rh-exemplo/fimContrato/ContratosATerminarTab";
@@ -76,30 +78,27 @@ function CabecalhoPessoasRh({ podeCriar, podeGerirAdmissao, podeGerirRegrasFimCo
     { mostrar: podeGerirRegrasFimContrato, caminho: "/rh-exemplo/contratos/configuracao", chave: "rhA.pessoas.regrasFimContrato" },
   ].filter((c) => c.mostrar);
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div className="space-y-1">
-        <h1 className="flex flex-wrap items-center gap-3 text-2xl font-bold">
-          {t("hr.pessoas.title")}
-          <SeloExemplo />
-        </h1>
-        <p className="text-muted-foreground">{t("rhForm.lista.sub")}</p>
-        <p className="text-sm tabular-nums text-muted-foreground">{resumo}</p>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {botoesConfiguracao.map(({ caminho, chave }) => (
-          <Button key={caminho} type="button" variant="outline" onClick={() => navigate(caminho)} className={cn("min-h-11 gap-2", FOCO)}>
-            <Settings className="h-4 w-4" aria-hidden="true" />
-            {t(chave)}
-          </Button>
-        ))}
-        {podeCriar && (
-          <Button type="button" onClick={aoCriar} className={cn("min-h-11 gap-2", FOCO)}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            {t("hr.pessoas.new")}
-          </Button>
-        )}
-      </div>
-    </div>
+    <HeroRh
+      titulo={<>{t("hr.pessoas.title")}<SeloExemplo naFaixa /></>}
+      subtitulo={t("rhForm.lista.sub")}
+      resumo={resumo}
+      acoes={
+        <>
+          {botoesConfiguracao.map(({ caminho, chave }) => (
+            <button key={caminho} type="button" onClick={() => navigate(caminho)} className={BOTAO_VIDRO}>
+              <Settings className="h-4 w-4" aria-hidden="true" />
+              {t(chave)}
+            </button>
+          ))}
+          {podeCriar && (
+            <button type="button" onClick={aoCriar} className={BOTAO_BRANCO}>
+              <Plus className="h-4 w-4" strokeWidth={2.6} aria-hidden="true" />
+              {t("hr.pessoas.new")}
+            </button>
+          )}
+        </>
+      }
+    />
   );
 }
 
@@ -246,48 +245,57 @@ export default function PessoasRh({ pessoaIdInicial }: { pessoaIdInicial?: strin
         resumo={t("rhForm.lista.resumo", { activos: stats.activos, entradas: stats.entradas90d, saidas: stats.saidas90d })}
       />
 
-      <Tabs value={activeTab} onValueChange={mudarTab} className="space-y-4">
-        <ListaAbas>
+      <Tabs value={activeTab} onValueChange={mudarTab} className="space-y-5">
+        <ListaSeparadoresRh>
           {subtabsVisiveis.map(({ value, labelKey }) => (
-            <Aba
+            <SeparadorRh
               key={value} value={value} rotulo={t(labelKey)}
               {...(value === "admissoes" && porAprovar > 0 ? { contador: porAprovar, contadorLeitor: t("rhAdm.tabPorAprovar", { n: porAprovar }) } : {})}
             />
           ))}
-        </ListaAbas>
+        </ListaSeparadoresRh>
 
-        <TabsContent value="pessoas" className="mt-0 space-y-4">
-          <BarraListaRh
-            pesquisa={procura} aoPesquisar={setProcura} filtro={filtro} aoFiltrar={setFiltro}
-            contagens={contagemDosChips} total={filtradas.length}
-          />
-          {error && <p role="alert" className="text-sm text-destructive">{t("hr.erros.carregarLista")} — {error}</p>}
-          {admissoes.erro && <p role="alert" className="text-sm text-destructive">{t("rhForm.lista.admissaoErro")}</p>}
-          {admissoes.incompleto && <p role="status" className="text-sm text-muted-foreground">{t("rhForm.lista.admissaoIncompleta")}</p>}
-          {loading ? (
-            <OlyviaLoader />
-          ) : filtradas.length === 0 ? (
-            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-border p-4">
-              <p className="text-sm text-foreground">{pessoas.length === 0 ? t("rhForm.lista.vazia") : t("hr.pessoas.emptyFiltered")}</p>
-              {pessoas.length > 0 && <Button type="button" className="min-h-11" onClick={limpar}>{t("rhForm.lista.limpar")}</Button>}
-            </div>
-          ) : (
-            <TabelaPessoasRh
-              pessoas={filtradas} nomeDoLocal={nomeDoLocal} comContrato={podeVerVinculos}
-              abertaId={ficha.aberta ? ficha.id : null} aoAbrir={abrirFicha}
-              estadoAdmissaoPorPessoa={admissoes.estadoPorPessoa}
+        <TabsContent value="pessoas" className="mt-0">
+          <CartaoRh>
+            <BarraListaRh
+              pesquisa={procura} aoPesquisar={setProcura} filtro={filtro} aoFiltrar={setFiltro}
+              contagens={contagemDosChips} total={filtradas.length}
             />
-          )}
+            {(error || admissoes.erro || admissoes.incompleto) && (
+              <div className="space-y-1 border-b border-border/70 px-5 py-3 sm:px-6">
+                {error && <p role="alert" className="text-sm text-destructive">{t("hr.erros.carregarLista")} — {error}</p>}
+                {admissoes.erro && <p role="alert" className="text-sm text-destructive">{t("rhForm.lista.admissaoErro")}</p>}
+                {admissoes.incompleto && <p role="status" className="text-sm text-muted-foreground">{t("rhForm.lista.admissaoIncompleta")}</p>}
+              </div>
+            )}
+            {loading ? (
+              <div className="py-12"><OlyviaLoader /></div>
+            ) : filtradas.length === 0 ? (
+              <div className={cn("flex flex-col items-center gap-3.5 px-5 py-14 text-center", ENTRADA)}>
+                <span aria-hidden="true" className="flex size-14 items-center justify-center rounded-[18px] bg-primary/10 text-primary dark:bg-primary/20 dark:text-violet-300">
+                  {pessoas.length === 0 ? <Users className="h-6 w-6" /> : <SearchX className="h-6 w-6" />}
+                </span>
+                <p className="text-base font-bold text-foreground">{pessoas.length === 0 ? t("rhForm.lista.vazia") : t("hr.pessoas.emptyFiltered")}</p>
+                {pessoas.length > 0 && <Button type="button" variant="outline" className="min-h-11 rounded-xl" onClick={limpar}>{t("rhForm.lista.limpar")}</Button>}
+              </div>
+            ) : (
+              <TabelaPessoasRh
+                pessoas={filtradas} nomeDoLocal={nomeDoLocal} comContrato={podeVerVinculos}
+                abertaId={ficha.aberta ? ficha.id : null} aoAbrir={abrirFicha}
+                estadoAdmissaoPorPessoa={admissoes.estadoPorPessoa}
+              />
+            )}
+          </CartaoRh>
         </TabsContent>
 
-        <TabsContent value="admissoes" className="mt-0">
-          {podeVerAdmissoes && <PipelineAdmissoes key={activeCompany.id} aoAbrirFicha={abrirFicha} />}
+        <TabsContent value="admissoes" className={cn("mt-0", ENTRADA)}>
+          {podeVerAdmissoes && <PipelineAdmissoes key={activeCompany.id} aoAbrirFicha={abrirFicha} vista="colunas" />}
         </TabsContent>
-        <TabsContent value="cargos" className="mt-0">
+        <TabsContent value="cargos" className={cn("mt-0", ENTRADA)}>
           <PessoasFuncoesTab pessoas={pessoas} loading={loading} />
         </TabsContent>
         {podeVerVinculos && (
-          <TabsContent value="contratos" className="mt-0">
+          <TabsContent value="contratos" className={cn("mt-0", ENTRADA)}>
             <ContratosATerminarTab organizationId={activeCompany.id} />
           </TabsContent>
         )}

@@ -11,7 +11,9 @@
  */
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Badge } from "@/components/ui/badge";
+import { CARTAO, ENTRADA } from "@/components/rh-exemplo/visual/estilos";
+import { PilulaRh, type TomPilula } from "@/components/rh-exemplo/visual/PilulaRh";
+import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
@@ -48,6 +50,11 @@ function varianteDoQueAcontece(valor: OQueAcontece): "default" | "secondary" | "
   return "secondary";
 }
 
+/** Só o aspeto: a mesma decisão de `varianteDoQueAcontece`, nas pílulas suaves do novo aspeto. */
+const TOM_DA_VARIANTE: Record<ReturnType<typeof varianteDoQueAcontece>, TomPilula> = {
+  destructive: "perigo", outline: "neutro", secondary: "suave", default: "primario",
+};
+
 interface ContratosATerminarTabProps {
   organizationId: string;
 }
@@ -64,9 +71,9 @@ export function ContratosATerminarTab({ organizationId }: ContratosATerminarTabP
     <div className="mb-4 empty:hidden">
       <FaixaPorDevolverRh organizationId={organizationId} />
     </div>
-    <Card>
-      <CardHeader className="flex flex-row flex-wrap items-end justify-between gap-3 pb-3">
-        <CardTitle className="text-base">{t("hr.fimContrato.lista.titulo")}</CardTitle>
+    <Card className={cn(CARTAO, ENTRADA, "overflow-hidden")}>
+      <CardHeader className="flex flex-row flex-wrap items-end justify-between gap-3 space-y-0 border-b border-border/70 px-5 py-5 sm:px-6">
+        <CardTitle className="text-[22px] font-bold tracking-[-0.02em]">{t("hr.fimContrato.lista.titulo")}</CardTitle>
         <div className="flex flex-wrap items-end gap-3">
           <SinoFimContrato />
         <div className="space-y-1.5">
@@ -74,7 +81,7 @@ export function ContratosATerminarTab({ organizationId }: ContratosATerminarTabP
             {t("hr.fimContrato.lista.filtroDias")}
           </Label>
           <Select value={filtro} onValueChange={setFiltro}>
-            <SelectTrigger id="hr-fim-contrato-lista-dias" className="w-48">
+            <SelectTrigger id="hr-fim-contrato-lista-dias" className="h-10 w-48 rounded-xl">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -89,7 +96,7 @@ export function ContratosATerminarTab({ organizationId }: ContratosATerminarTabP
         </div>
         </div>
       </CardHeader>
-      <CardContent className={contratos.length > 0 ? "p-0" : undefined}>
+      <CardContent className={contratos.length > 0 ? "p-0" : "px-5 py-6 sm:px-6"}>
         {isLoading ? (
           <p className="text-sm text-muted-foreground" role="status">
             {t("common.loading")}
@@ -104,7 +111,7 @@ export function ContratosATerminarTab({ organizationId }: ContratosATerminarTabP
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow>
+                <TableRow className="bg-muted/40 hover:bg-muted/40 [&>th]:text-xs [&>th]:font-semibold">
                   <TableHead>{t("hr.fimContrato.lista.pessoa")}</TableHead>
                   <TableHead>{t("hr.fimContrato.lista.responsavel")}</TableHead>
                   <TableHead>{t("hr.contrato.tipoContrato")}</TableHead>
@@ -120,40 +127,40 @@ export function ContratosATerminarTab({ organizationId }: ContratosATerminarTabP
                 {contratos.map((c) => (
                   <TableRow
                     key={c.vinculo_id}
-                    className="cursor-pointer"
+                    className="cursor-pointer transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none"
                     tabIndex={0}
                     onClick={() => navigate(`/rh-exemplo/pessoas/${c.pessoa_id}?tab=contratos`)}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") navigate(`/rh-exemplo/pessoas/${c.pessoa_id}?tab=contratos`);
                     }}
                   >
-                    <TableCell className="font-medium">{c.pessoa_nome}</TableCell>
+                    <TableCell className="font-semibold">{c.pessoa_nome}</TableCell>
                     <TableCell>{c.responsavel_nome ?? "—"}</TableCell>
                     <TableCell>{t(`hr.tipoContrato.${c.tipo_contrato}`)}</TableCell>
-                    <TableCell className="tabular-nums">{c.data_fim}</TableCell>
-                    <TableCell className="tabular-nums">
+                    <TableCell className="font-mono text-[13px] tabular-nums">{c.data_fim}</TableCell>
+                    <TableCell className="font-mono font-bold tabular-nums">
                       {c.dias_restantes < 0
                         ? t("hr.fimContrato.lista.haDias", { n: Math.abs(c.dias_restantes) })
                         : c.dias_restantes}
                     </TableCell>
-                    <TableCell className="tabular-nums">
+                    <TableCell className="font-mono tabular-nums">
                       {t("hr.fimContrato.card.renovacoesValor", {
                         realizadas: c.renovacoes_realizadas,
                         max: c.max_renovacoes,
                       })}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={c.fonte === "personalizado" ? "default" : "secondary"} className="font-normal">
+                      <PilulaRh tom={c.fonte === "personalizado" ? "primario" : "suave"}>
                         {t(`hr.fimContrato.fonte.${c.fonte}`)}
-                      </Badge>
+                      </PilulaRh>
                     </TableCell>
                     <TableCell>
                       {c.resposta ? t(`hr.fimContrato.resposta.${c.resposta}`) : t("hr.fimContrato.lista.semResposta")}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={varianteDoQueAcontece(c.o_que_acontece)} className="font-normal">
+                      <PilulaRh tom={TOM_DA_VARIANTE[varianteDoQueAcontece(c.o_que_acontece)]}>
                         {t(`hr.fimContrato.oQueAcontece.${c.o_que_acontece}`)}
-                      </Badge>
+                      </PilulaRh>
                     </TableCell>
                   </TableRow>
                 ))}

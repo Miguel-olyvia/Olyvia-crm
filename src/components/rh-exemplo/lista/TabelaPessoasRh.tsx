@@ -1,5 +1,6 @@
 // A tabela compacta de pessoas de RH. A coluna do estado do contrato só existe para quem pode ver vínculos: o cabeçalho e a
 // célula desaparecem juntos (não há "Sem contrato" a fingir resposta a quem não pode mesmo ver).
+// Novo aspeto (lote 1): vive dentro do cartão branco da lista (sem borda própria), com o cabeçalho num lilás muito claro.
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { PessoaListItem } from "@/components/rh-exemplo/tipos";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -17,16 +18,16 @@ interface TabelaPessoasRhProps {
   estadoAdmissaoPorPessoa?: ReadonlyMap<string, EstadoAdmissao>;
 }
 
-const CABECALHO = "px-3 text-xs font-medium text-muted-foreground";
+const CABECALHO = "h-11 bg-muted/40 px-4 text-xs font-semibold text-muted-foreground";
 
 export function TabelaPessoasRh({ pessoas, nomeDoLocal, comContrato, abertaId, aoAbrir, estadoAdmissaoPorPessoa }: TabelaPessoasRhProps) {
   const { t } = useTranslation();
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
-      <Table density="compact">
+    <div className="overflow-hidden">
+      <Table density="compact" className="min-w-[760px]">
         <caption className="sr-only">{t("rhForm.lista.cabecalho")}</caption>
         <TableHeader>
-          <TableRow>
+          <TableRow className="border-border/70 hover:bg-transparent">
             <TableHead className={CABECALHO}>{t("hr.columns.colaborador")}</TableHead>
             <TableHead className={CABECALHO}>{t("hr.columns.cargo")}</TableHead>
             <TableHead className={CABECALHO}>{t("hr.columns.local")}</TableHead>

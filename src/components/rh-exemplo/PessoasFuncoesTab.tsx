@@ -23,7 +23,9 @@
  * para aqui. Ver `CargosGestao` para as contagens e as permissoes.
  */
 import { useNavigate } from "react-router-dom";
-import { Badge } from "@/components/ui/badge";
+import { CARTAO, ENTRADA } from "@/components/rh-exemplo/visual/estilos";
+import { PilulaRh } from "@/components/rh-exemplo/visual/PilulaRh";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ShieldCheck } from "lucide-react";
@@ -47,23 +49,25 @@ export function PessoasFuncoesTab({ pessoas, loading }: PessoasFuncoesTabProps) 
     <div className="space-y-4">
       <CargosGestao pessoas={pessoas} loading={loading} />
 
-      <Card>
+      <Card className={cn(CARTAO, ENTRADA)}>
         <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-2 text-base">
-            <ShieldCheck className="h-4 w-4 text-muted-foreground" />
+          <CardTitle className="flex items-center gap-2 text-base font-bold">
+            <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-[10px] bg-primary/10 text-primary dark:bg-primary/20 dark:text-violet-300">
+              <ShieldCheck className="h-4 w-4" />
+            </span>
             {t("hr.funcoes.papeisTitulo")}
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-3">
           <p className="text-sm text-muted-foreground">{t("hr.funcoes.papeisExplicacao")}</p>
           {podeVerPapeis ? (
-            <Button variant="outline" size="sm" onClick={() => navigate("/roles")}>
+            <Button variant="outline" size="sm" className="min-h-9 rounded-[10px] hover:border-primary/40" onClick={() => navigate("/roles")}>
               {t("hr.funcoes.gerirEmPapeis")}
             </Button>
           ) : (
-            <Badge variant="outline" className="font-normal">
+            <PilulaRh tom="neutro">
               {t("hr.semAcesso")}
-            </Badge>
+            </PilulaRh>
           )}
         </CardContent>
       </Card>

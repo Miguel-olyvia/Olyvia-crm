@@ -157,7 +157,7 @@ export function NovaPessoaDialogo({ open, onOpenChange, colegas, onCriar, onCria
             e.preventDefault();
             if (!criou.current && origem.current?.isConnected) origem.current.focus();
           }}
-          className="flex w-full flex-col gap-0 p-0 sm:w-1/2 sm:min-w-[640px] sm:max-w-none motion-reduce:!animate-none [&>button:last-child]:hidden"
+          className="flex w-full flex-col gap-0 border-l-0 bg-background p-0 shadow-[-30px_0_70px_hsl(var(--primary)/0.25)] sm:w-1/2 sm:min-w-[640px] sm:max-w-[900px] motion-reduce:!animate-none [&>button:last-child]:hidden"
         >
           <CabecalhoNova />
           <FormularioNovaPessoa

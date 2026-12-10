@@ -63,7 +63,9 @@ import { Fragment, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { CARTAO, ENTRADA } from "@/components/rh-exemplo/visual/estilos";
+import { PilulaRh } from "@/components/rh-exemplo/visual/PilulaRh";
+import { cn } from "@/lib/utils";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -387,7 +389,7 @@ export function CargosGestao({ pessoas, loading }: CargosGestaoProps) {
   return (
     <div className="space-y-4">
       {!loading && fichasSemCargo.length > 0 && (
-        <Card className="border-amber-400/50">
+        <Card className={cn(CARTAO, ENTRADA, "border-amber-300/70 bg-amber-50/60 dark:border-amber-500/30 dark:bg-amber-500/5")}>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base text-amber-700 dark:text-amber-400">
               <AlertTriangle className="h-4 w-4" />
@@ -402,7 +404,7 @@ export function CargosGestao({ pessoas, loading }: CargosGestaoProps) {
                   <Link
                     to={`/rh-exemplo/pessoas/${p.id}?tab=laborais`}
                     title={t("hr.cargos.semCargoAbrir")}
-                    className="inline-block rounded-md border px-2 py-1 text-sm underline-offset-2 hover:bg-muted hover:underline"
+                    className="inline-flex min-h-9 items-center rounded-full border border-amber-300/70 bg-card px-3 py-1 text-sm font-medium underline-offset-2 transition-colors hover:border-primary/40 hover:underline dark:border-amber-500/30"
                   >
                     {p.nome_completo}
                   </Link>
@@ -414,7 +416,7 @@ export function CargosGestao({ pessoas, loading }: CargosGestaoProps) {
       )}
 
       {podeVerRetribuicao && !divergenciasPeriodoALoad && (
-        <Card className={divergenciasPeriodo.length > 0 ? "border-amber-400/50" : undefined}>
+        <Card className={cn(CARTAO, ENTRADA, divergenciasPeriodo.length > 0 && "border-amber-300/70 bg-amber-50/60 dark:border-amber-500/30 dark:bg-amber-500/5")}>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base">
               {divergenciasPeriodo.length > 0 && <AlertTriangle className="h-4 w-4 text-amber-600" />}
@@ -466,7 +468,7 @@ export function CargosGestao({ pessoas, loading }: CargosGestaoProps) {
       )}
 
       {!divergenciasALoad && divergencias.length > 0 && (
-        <Card className="border-amber-400/50">
+        <Card className={cn(CARTAO, ENTRADA, "border-amber-300/70 bg-amber-50/60 dark:border-amber-500/30 dark:bg-amber-500/5")}>
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center gap-2 text-base text-amber-700 dark:text-amber-400">
               <AlertTriangle className="h-4 w-4" />
@@ -500,11 +502,13 @@ export function CargosGestao({ pessoas, loading }: CargosGestaoProps) {
         </Card>
       )}
 
-      <Card>
-        <CardHeader className="pb-3 flex flex-row items-center justify-between gap-3">
+      <Card className={cn(CARTAO, ENTRADA, "overflow-hidden")}>
+        <CardHeader className="flex flex-row flex-wrap items-end justify-between gap-3 border-b border-border/70 px-5 py-5 sm:px-6">
           <div className="min-w-0">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Briefcase className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="flex items-center gap-2 text-[22px] font-bold tracking-[-0.02em]">
+              <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-[10px] bg-primary/10 text-primary dark:bg-primary/20 dark:text-violet-300">
+                <Briefcase className="h-4 w-4" />
+              </span>
               {t("hr.cargos.tituloPagina")}
             </CardTitle>
             <p className="mt-1 text-sm text-muted-foreground">{t("hr.cargos.subtitulo")}</p>
@@ -520,11 +524,11 @@ export function CargosGestao({ pessoas, loading }: CargosGestaoProps) {
                 type="checkbox"
                 checked={mostrarInactivos}
                 onChange={(e) => setMostrarInactivos(e.target.checked)}
-                className="h-4 w-4"
+                className="h-[18px] w-[18px] accent-[hsl(var(--primary))]"
               />
             </div>
             {podeEditar && (
-              <Button size="sm" onClick={abrirNovo}>
+              <Button size="sm" onClick={abrirNovo} className="min-h-10 rounded-xl border-transparent bg-[image:var(--gradient-primary)] px-4 text-white shadow-[0_6px_20px_hsl(var(--primary)/0.3)] hover:opacity-95">
                 <Plus className="h-4 w-4 mr-2" /> {t("hr.cargos.novoCargo")}
               </Button>
             )}
@@ -570,7 +574,7 @@ export function CargosGestao({ pessoas, loading }: CargosGestaoProps) {
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                className="h-6 w-6"
+                                className="h-8 w-8 rounded-[10px] border border-border text-primary dark:text-violet-300"
                                 onClick={() => alternarExpandido(cargo.id)}
                                 title={t("hr.cargos.periodos.titulo")}
                                 aria-label={t("hr.cargos.periodos.titulo")}
@@ -583,13 +587,10 @@ export function CargosGestao({ pessoas, loading }: CargosGestaoProps) {
                                   <ChevronRight className="h-4 w-4" />
                                 )}
                               </Button>
-                              <span className="font-medium">{cargo.nome}</span>
-                              <Badge
-                                variant={cargo.activo ? "default" : "secondary"}
-                                className="text-[10px]"
-                              >
+                              <span className="font-bold">{cargo.nome}</span>
+                              <PilulaRh tom={cargo.activo ? "sucesso" : "neutro"} className="text-[11px]">
                                 {cargo.activo ? t("hr.cargos.activo") : t("hr.cargos.inactivo")}
-                              </Badge>
+                              </PilulaRh>
                             </div>
                           </TableCell>
                           <TableCell className="font-mono text-sm">
@@ -601,10 +602,10 @@ export function CargosGestao({ pessoas, loading }: CargosGestaoProps) {
                           <TableCell>
                             {cargo.tecnico_obra ? (
                               <div className="space-y-1">
-                                <Badge variant="outline" className="gap-1 text-[10px]">
+                                <PilulaRh tom="suave" className="gap-1 text-[11px]">
                                   <HardHat className="h-3 w-3" aria-hidden="true" />
                                   {t("hr.cargos.tecnico.marca")}
-                                </Badge>
+                                </PilulaRh>
                                 <div className="text-xs text-muted-foreground">
                                   {(oficiosDoCargo.get(cargo.id) ?? []).join(", ") || t("hr.cargos.tecnico.nenhumOficio")}
                                 </div>
@@ -633,7 +634,7 @@ export function CargosGestao({ pessoas, loading }: CargosGestaoProps) {
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="h-8 w-8"
+                                    className="h-9 w-9 rounded-[10px] border border-border hover:border-primary/40"
                                     onClick={() => setCargoSalario(cargo)}
                                     title={t("hr.cargos.alterarSalario")}
                                     aria-label={t("hr.cargos.alterarSalario")}
@@ -646,7 +647,7 @@ export function CargosGestao({ pessoas, loading }: CargosGestaoProps) {
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                      className="h-8 w-8"
+                                      className="h-9 w-9 rounded-[10px] border border-border hover:border-primary/40"
                                       onClick={() => abrirEdicao(cargo)}
                                       title={t("hr.cargos.editarCargo")}
                                       aria-label={t("hr.cargos.editarCargo")}
@@ -656,7 +657,7 @@ export function CargosGestao({ pessoas, loading }: CargosGestaoProps) {
                                     <Button
                                       variant="ghost"
                                       size="icon"
-                                      className="h-8 w-8"
+                                      className="h-9 w-9 rounded-[10px] border border-border hover:border-primary/40"
                                       onClick={() => alternarActivo(cargo)}
                                       title={
                                         cargo.activo ? t("hr.cargos.desactivar") : t("hr.cargos.reactivar")
@@ -679,7 +680,7 @@ export function CargosGestao({ pessoas, loading }: CargosGestaoProps) {
                         </TableRow>
                         {expandido && (
                           <TableRow id={`cargo-periodos-${cargo.id}`}>
-                            <TableCell colSpan={nColunas} className="bg-muted/30">
+                            <TableCell colSpan={nColunas} className="bg-muted/40">
                               <CargoPeriodosLista
                                 periodos={periodos.filter((p) => p.cargo_id === cargo.id)}
                                 hoje={hoje}
