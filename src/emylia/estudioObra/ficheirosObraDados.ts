@@ -182,7 +182,7 @@ export async function fazerMiniatura(f: Blob, tipo: TipoFicheiro): Promise<Blob 
 export async function guardarMiniatura(caminho: string, mini: Blob): Promise<boolean> {
   const alvo = caminhoMini(caminho);
   try {
-    const up = await supabase.storage.from("documents-quarantine").upload(alvo, mini, { contentType: "image/jpeg", upsert: true });
+    const up = await supabase.storage.from("documents-quarantine").upload(alvo, mini, { contentType: "image/jpeg" });
     if (up.error) { console.warn("ficheirosObra: miniatura não carregada", alvo, up.error.message); return false; }
     const v = await supabase.functions.invoke("validate-upload", { body: { quarantineBucket: "documents-quarantine", finalBucket: "documents", path: alvo } });
     const vr = parseValidateUploadResponse(v.data);
