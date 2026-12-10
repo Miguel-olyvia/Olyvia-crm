@@ -71,12 +71,16 @@ export async function negocioIdDe(org: string, numero: number): Promise<string |
   return id;
 }
 
-let euCache: string | null | undefined;
-/** O anew_users.id de quem está a usar (uploaded_by), como nos outros anexos. */
-export async function quemSouEu(): Promise<string | null> {
-  if (euCache !== undefined) return euCache;
-  const { data: u } = await supabase.auth.getUser();
-  euCache = u.user ? ((await sb.from("anew_users").select("id").eq("auth_user_id", u.user.id).maybeSingle()).data?.id ?? null) : null;
+let euCache: string | undefined;
+/** O anew_users.id de quem está a usar (uploaded_by), como nos outros anexos. Um erro não fica guardado: a próxima vez tenta outra vez. */
+export async function quemSouEu(): Promise<string> {
+  if (euCache) return euCache;
+  const { data: u, error: eAuth } = await supabase.auth.getUser();
+  if (eAuth || !u.user) throw new Error("A sessão terminou. Entre outra vez.");
+  const r = await sb.from("anew_users").select("id").eq("auth_user_id", u.user.id).maybeSingle();
+  if (r.error) throw new Error(`Não foi possível saber quem está a usar: ${r.error.message}`);
+  if (!r.data?.id) throw new Error("Esta conta não tem ficha de utilizador na empresa.");
+  euCache = r.data.id as string;
   return euCache;
 }
 
@@ -158,20 +162,27 @@ export async function juntarFicheiro(org: string, negId: string, original: File,
   const f = foto ? await reduzirFoto(original) : original;
   if (f.size > MAX_MB * 1024 * 1024) throw new Error(`«${original.name}» passa de ${MAX_MB} MB.`);
   const caminho = `${org}/negocio/${negId}/${generateSecureFileName(f)}`;
-  const up = await supabase.storage.from("documents-quarantine").upload(caminho, f);
+  const quem = await quemSouEu();
+  // upload e invoke podem rebentar (rede): a mensagem leva sempre o nome do ficheiro
+  let up: Awaited<ReturnType<ReturnType<typeof supabase.storage.from>["upload"]>>;
+  try { up = await supabase.storage.from("documents-quarantine").upload(caminho, f); }
+  catch (e) { throw new Error(`«${original.name}» não foi carregado: ${getUploadErrorMessage(e)}`); }
   if (up.error) throw new Error(`«${original.name}» não foi carregado: ${getUploadErrorMessage(up.error)}`);
-  const v = await supabase.functions.invoke("validate-upload", { body: { quarantineBucket: "documents-quarantine", finalBucket: "documents", path: caminho } });
+  let v: Awaited<ReturnType<typeof supabase.functions.invoke>>;
+  try { v = await supabase.functions.invoke("validate-upload", { body: { quarantineBucket: "documents-quarantine", finalBucket: "documents", path: caminho } }); }
+  catch (e) { throw new Error(`«${original.name}» não foi verificado: ${getUploadErrorMessage(e)}`); }
   const vr = parseValidateUploadResponse(v.data);
   if (v.error || !vr.ok) throw new Error(`«${original.name}» foi recusado: ${await resolveValidateUploadErrorMessage(vr, v.error)}`);
-  const quem = await quemSouEu();
   const ins = await sb.from("documents").insert({
     organization_id: org, entity_type: "negocio", entity_id: negId, file_name: f.name, file_url: caminho,
     file_type: f.type || f.name.split(".").pop(), file_size: f.size, document_type: foto ? DOC_FOTO : DOC_FICHEIRO,
     notes: nota ?? null, uploaded_by: quem, visible_to_client: false,
   }).select("id, file_name, file_url, file_type, file_size, document_type, notes, created_at, uploaded_by").single();
   if (ins.error || !ins.data) {
-    await supabase.storage.from("documents").remove([caminho]);
-    throw new Error(`«${original.name}» não foi gravado: ${getUploadErrorMessage(ins.error ?? new Error("sem resposta"))}`);
+    const rm = await supabase.storage.from("documents").remove([caminho]).catch((e: unknown) => ({ data: null, error: e }));
+    const solto = !!rm.error || !rm.data?.length;
+    if (solto) console.error("ficheirosObra: ficheiro solto no armazenamento (documents)", caminho, rm.error);
+    throw new Error(`«${original.name}» não foi gravado: ${getUploadErrorMessage(ins.error ?? new Error("sem resposta"))}${solto ? " (o ficheiro ficou solto no armazenamento)" : ""}`);
   }
   return deLinha(ins.data as LinhaDoc);
 }
@@ -181,5 +192,6 @@ export async function apagarFicheiro(x: FicheiroObra): Promise<void> {
   const r = await sb.from("documents").delete().eq("id", x.id);
   if (r.error) throw new Error(`Não foi possível apagar: ${getUploadErrorMessage(r.error)}`);
   const s = await supabase.storage.from("documents").remove([x.caminho]);
-  if (s.error) console.warn("ficheirosObra: o ficheiro ficou no Storage", x.caminho, s.error);
+  // sem erro e sem objetos removidos = o Storage não o deixou apagar (ou já não existia): fica registado para limpar
+  if (s.error || !s.data?.length) console.error("ficheirosObra: o ficheiro ficou no armazenamento (documents)", x.caminho, s.error);
 }

@@ -30,7 +30,7 @@ export function FicheirosDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   const [minis, setMinis] = useState<Record<string, string>>({});
   const [erroLer, setErroLer] = useState<string | null>(null);
   const [envio, setEnvio] = useState<{ feitos: number; total: number } | null>(null);
-  const [avisos, setAvisos] = useState<string[]>([]);
+  const [resultado, setResultado] = useState<{ ok: number; falhas: string[] } | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("tudo");
   const [mostrar, setMostrar] = useState(POR_PAGINA);
   const [aberta, setAberta] = useState<number | null>(null);
@@ -53,7 +53,7 @@ export function FicheirosDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
     }
   }, [real, org, d.id]);
   useEffect(() => { void ler(); }, [ler]);
-  useEffect(() => { if (real) void quemSouEu().then(setEu).catch(() => setEu(null)); }, [real]);
+  useEffect(() => { if (real) void quemSouEu().then(setEu).catch((e) => { console.error("ficheirosObra: quem sou eu", e); setEu(null); }); }, [real]);
 
   const fotos = useMemo(() => (L ?? []).filter((x) => x.tipo === "foto"), [L]);
   const outros = useMemo(() => (L ?? []).filter((x) => x.tipo === "ficheiro"), [L]);
@@ -78,20 +78,25 @@ export function FicheirosDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
     return () => { vivo = false; };
   }, [fotosVis]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // a fotografia aberta (e as vizinhas) em tamanho inteiro
+  // a fotografia aberta (e as vizinhas) em tamanho inteiro; as que não vierem ficam marcadas (a janela diz que falhou e deixa tentar outra vez)
+  const [semUrl, setSemUrl] = useState<Record<string, true>>({});
+  const [tentar, setTentar] = useState(0);
   useEffect(() => {
     if (aberta == null) return;
     const falta = [aberta - 1, aberta, aberta + 1].map((i) => fotosVis[i]?.caminho).filter((c): c is string => !!c && !urls[c]);
     if (!falta.length) return;
     let vivo = true;
-    enderecos(falta).then((u) => { if (vivo) setUrls((a) => ({ ...a, ...u })); }).catch((e) => console.warn("fotografia sem endereço", e));
+    setSemUrl((a) => { const b = { ...a }; for (const c of falta) delete b[c]; return b; });
+    enderecos(falta)
+      .then((u) => { if (!vivo) return; setUrls((a) => ({ ...a, ...u })); const sem = falta.filter((c) => !u[c]); if (sem.length) setSemUrl((a) => ({ ...a, ...Object.fromEntries(sem.map((c) => [c, true as const])) })); })
+      .catch((e) => { console.error("ficheirosObra: fotografia sem endereço", e); if (vivo) setSemUrl((a) => ({ ...a, ...Object.fromEntries(falta.map((c) => [c, true as const])) })); });
     return () => { vivo = false; };
-  }, [aberta, fotosVis]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [aberta, fotosVis, tentar]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const juntar = async (lista: FileList | File[] | null) => {
     const fs = Array.from(lista ?? []);
     if (!fs.length || !org || !negId || !podeJuntar) return;
-    setAvisos([]); setEnvio({ feitos: 0, total: fs.length });
+    setResultado(null); setEnvio({ feitos: 0, total: fs.length });
     const novos: FicheiroObra[] = [], erros: string[] = [];
     for (let i = 0; i < fs.length; i++) {
       try { novos.push(await juntarFicheiro(org, negId, fs[i])); } catch (e) { erros.push(e instanceof Error ? e.message : String(e)); }
@@ -99,10 +104,10 @@ export function FicheirosDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
     }
     setEnvio(null);
     if (novos.length) {
-      setL((a) => [...novos.reverse(), ...(a ?? [])]);
+      setL((a) => [...[...novos].reverse(), ...(a ?? [])]);
       d.hist.push({ t: `${novos.length === 1 ? "Juntou" : `Juntou ${novos.length} ficheiros:`} ${novos.slice(0, 3).map((x) => x.nome).join(", ")}${novos.length > 3 ? "…" : ""} (Documentos da obra)`, q: new Date().toLocaleDateString("pt-PT"), k: "a" });
     }
-    setAvisos(erros.length ? erros : [`${novos.length === 1 ? "Ficou guardado" : `Ficaram guardados ${novos.length}`} na obra.`]);
+    setResultado({ ok: novos.length, falhas: erros });
     if (escolher.current) escolher.current.value = "";
     if (camara.current) camara.current.value = "";
   };
@@ -155,16 +160,21 @@ export function FicheirosDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
         )}
       </div>
 
-      {avisos.length > 0 && (
-        <div role="status" className={cn("rounded-xl px-4 py-2 text-sm", avisos.some((a) => /recusado|não foi|passa de|Não consegui/.test(a)) ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success")}>
-          {avisos.map((a, i) => <p key={i}>{a}</p>)}
+      {resultado && (
+        <div role="status" className={cn("rounded-xl px-4 py-2 text-sm", resultado.falhas.length ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success")}>
+          <p className="font-medium">
+            {resultado.ok > 0 && `${resultado.ok === 1 ? "Ficou guardado 1" : `Ficaram guardados ${resultado.ok}`} na obra.`}
+            {resultado.ok > 0 && resultado.falhas.length > 0 && " "}
+            {resultado.falhas.length > 0 && `${resultado.falhas.length === 1 ? "1 não entrou" : `${resultado.falhas.length} não entraram`}:`}
+          </p>
+          {resultado.falhas.map((a, i) => <p key={i}>{a}</p>)}
         </div>
       )}
       {erroLer && <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-2 text-sm text-destructive">{erroLer} <button type="button" className="underline" onClick={() => void ler()}>Tentar outra vez</button></p>}
 
       {L === null ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />A ler…</p>
-      ) : !L.length ? (
+      ) : !L.length ? (erroLer ? null :
         <p className="rounded-xl bg-muted/50 px-4 py-3 text-[15px] text-muted-foreground">{negId ? "Ainda não há fotografias nem ficheiros nesta obra." : "Este negócio ainda não está gravado na base."}</p>
       ) : (
         <>
@@ -206,7 +216,7 @@ export function FicheirosDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
       )}
 
       {aberta != null && fotosVis[aberta] && (
-        <FotoGrande L={fotosVis} i={aberta} urls={urls} minis={minis} mudar={setAberta} fechar={() => setAberta(null)} podeApagar={podeApagar} apagar={async (x) => { await apagar(x); setAberta(null); }} />
+        <FotoGrande L={fotosVis} i={aberta} urls={urls} minis={minis} falhou={!!semUrl[fotosVis[aberta].caminho]} tentar={() => setTentar((t) => t + 1)} mudar={setAberta} fechar={() => setAberta(null)} podeApagar={podeApagar} apagar={async (x) => { await apagar(x); setAberta(null); }} />
       )}
     </section>
   );
@@ -215,11 +225,13 @@ export function FicheirosDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
 async function abrirEm(x: FicheiroObra, descarregar: boolean) {
   // a janela abre já (no clique), senão o browser bloqueia-a; o endereço chega a seguir
   const w = descarregar ? null : window.open("", "_blank");
+  if (w) w.opener = null;
   try {
     const u = (await enderecos([x.caminho], descarregar))[x.caminho];
     if (!u) throw new Error("sem endereço");
     if (w) w.location.href = u; else window.location.assign(u);
-  } catch {
+  } catch (e) {
+    console.error("ficheirosObra: abrir", x.caminho, e);
     w?.close();
     window.alert(`Não foi possível abrir «${x.nome}». Tente outra vez.`);
   }
@@ -267,8 +279,8 @@ function LinhaFicheiro({ x, podeApagar, apagar }: { x: FicheiroObra; podeApagar:
 }
 
 /** A fotografia em grande, por cima de tudo: setas (e as teclas), Esc fecha. */
-function FotoGrande({ L, i, urls, minis, mudar, fechar, podeApagar, apagar }: {
-  L: FicheiroObra[]; i: number; urls: Record<string, string>; minis: Record<string, string>; mudar: (i: number) => void; fechar: () => void;
+function FotoGrande({ L, i, urls, minis, falhou, tentar, mudar, fechar, podeApagar, apagar }: {
+  L: FicheiroObra[]; i: number; urls: Record<string, string>; minis: Record<string, string>; falhou: boolean; tentar: () => void; mudar: (i: number) => void; fechar: () => void;
   podeApagar: (x: FicheiroObra) => boolean; apagar: (x: FicheiroObra) => Promise<void>;
 }) {
   const x = L[i];
@@ -297,7 +309,12 @@ function FotoGrande({ L, i, urls, minis, mudar, fechar, podeApagar, apagar }: {
         <div className="relative flex min-h-0 flex-1 items-center justify-center px-2 pb-3">
           {urls[x.caminho] || minis[x.caminho]
             ? <img key={x.caminho} src={urls[x.caminho] || minis[x.caminho]} alt={x.nota ?? x.nome} className="max-h-full max-w-full rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />
-            : <Loader2 className="h-8 w-8 animate-spin text-white" aria-label="A abrir" />}
+            : falhou
+              ? <div role="alert" className="space-y-3 text-center text-white" onClick={(e) => e.stopPropagation()}>
+                  <p>Não foi possível abrir esta fotografia.</p>
+                  <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={tentar}>Tentar outra vez</Button>
+                </div>
+              : <Loader2 className="h-8 w-8 animate-spin text-white" aria-label="A abrir" />}
           <button type="button" className={cn(seta, "absolute left-2 top-1/2 -translate-y-1/2")} aria-label="Fotografia anterior" disabled={i === 0} onClick={(e) => { e.stopPropagation(); mudar(i - 1); }}><ChevronLeft className="h-6 w-6" aria-hidden="true" /></button>
           <button type="button" className={cn(seta, "absolute right-2 top-1/2 -translate-y-1/2")} aria-label="Fotografia seguinte" disabled={i === L.length - 1} onClick={(e) => { e.stopPropagation(); mudar(i + 1); }}><ChevronRight className="h-6 w-6" aria-hidden="true" /></button>
         </div>
