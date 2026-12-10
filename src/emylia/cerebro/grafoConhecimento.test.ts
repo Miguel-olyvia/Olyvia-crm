@@ -1,4 +1,4 @@
-// 27/11: o Cérebro da Olyvia. A montagem do grafo (nós e arestas a partir das linhas da base), a pesquisa, os agentes por obra e as forças.
+// 27/11: o Cérebro da Olyvia. A montagem do grafo (nós e arestas a partir das linhas da base), a pesquisa, os agentes por obra e o painel (10/12: o grafo de bolinhas saiu).
 import { describe, expect, it } from "vitest";
 import { obraDeExemplo } from "../estudioObra/exemploObra";
 import { GUIA, itensDoConhecimento } from "../conhecimentoOlyvia";
@@ -7,7 +7,6 @@ import {
   filtrarGrafo, ligacoesDoNo, montarGrafo, obrasDaBase, obrasDoEstado, procurar, proximaVolta, resumoDosAgentes, temasDoGuia, ultimaEscrita, vizinhos,
   type LinhaConhecimento,
 } from "./grafoConhecimento";
-import { Simulacao, corpoDoNo, enquadrar } from "./forcas";
 
 const linha = (tipo: string, numero: number | null, titulo: string, dados: Record<string, unknown> = {}, chave?: string): LinhaConhecimento =>
   ({ chave: chave ?? `${tipo}:${numero ?? titulo}`, tipo, numero, titulo, texto: `${titulo}.`, dados, atualizado_em: "2026-11-27T10:00:00Z" });
@@ -169,58 +168,5 @@ describe("o servidor e a base", () => {
     const { S } = obraDeExemplo();
     const r = itensDoConhecimento(S, new Date(2026, 10, 26, 10, 0), "servidor").find((x) => x.tipo === "resumo")!;
     expect(r.dados).toMatchObject({ origem: "servidor" });
-  });
-});
-
-describe("as forças", () => {
-  it("assenta: os nós ligados ficam perto, os soltos afastam-se, nada sai para o infinito", () => {
-    const g = montarGrafo(BASE);
-    const sim = new Simulacao(g.nos.map((n) => ({ id: n.id, r: 6 })), g.arestas);
-    sim.correr(400);
-    const c = (id: string) => sim.corpo(id)!;
-    const dist = (a: string, b: string) => Math.hypot(c(a).x - c(b).x, c(a).y - c(b).y);
-    for (const x of sim.corpos) { expect(Number.isFinite(x.x)).toBe(true); expect(Math.abs(x.x)).toBeLessThan(2000); }
-    expect(dist("negocio:1048", "orcamento:1048")).toBeLessThan(dist("negocio:1048", "guia:voz"));
-    // nenhum par em cima do outro
-    for (let i = 0; i < sim.corpos.length; i++) for (let j = i + 1; j < sim.corpos.length; j++)
-      expect(Math.hypot(sim.corpos[i].x - sim.corpos[j].x, sim.corpos[i].y - sim.corpos[j].y)).toBeGreaterThan(4);
-  });
-  it("é determinística e mantém as posições de antes quando os dados se atualizam", () => {
-    const g = montarGrafo(BASE);
-    const a = new Simulacao(g.nos.map((n) => ({ id: n.id, r: 6 })), g.arestas); a.correr(100);
-    const b = new Simulacao(g.nos.map((n) => ({ id: n.id, r: 6 })), g.arestas); b.correr(100);
-    expect(a.corpos.map((x) => Math.round(x.x))).toEqual(b.corpos.map((x) => Math.round(x.x)));
-    const antes = new Map(a.corpos.map((x) => [x.id, { x: x.x, y: x.y }]));
-    const c = new Simulacao(g.nos.map((n) => ({ id: n.id, r: 6 })), g.arestas, {}, antes);
-    expect(c.corpo("negocio:1048")!.x).toBe(a.corpo("negocio:1048")!.x);
-  });
-  it("um nó preso (a ser arrastado) fica onde o dedo está", () => {
-    const sim = new Simulacao([{ id: "a", r: 5 }, { id: "b", r: 5 }], [{ de: "a", para: "b" }]);
-    const a = sim.corpo("a")!; a.fx = 100; a.fy = -50;
-    sim.correr(20);
-    expect([a.x, a.y]).toEqual([100, -50]);
-  });
-  it("com o tamanho da Mudelar (50 negócios, 6 obras), os temas, os agentes e as obras não se sobrepõem com o nome", () => {
-    const L: LinhaConhecimento[] = [...BASE.filter((l) => l.tipo === "guia" || l.tipo === "resumo")];
-    const P = ["Plano", "Equipa", "Cliente", "Margem", "Aprendizagem"].map((agente, i) => ({ agente, modo: i % 2 ? "ver" : "pede", titulo: "x" }));
-    for (let i = 1; i <= 50; i++) {
-      L.push(linha("negocio", i, `Negócio ${i} · X`));
-      if (i <= 44) L.push(linha("orcamento", i, `Orçamento ${i} · X`));
-      if (i <= 41) L.push(linha("custos", i, `Custos ${i} · X`));
-      if (i <= 6) L.push(linha("obra", i, `Obra ${i} · X`, { propostas: P }));
-    }
-    const g = montarGrafo(L);
-    const sim = new Simulacao(g.nos.map(corpoDoNo), g.arestas);
-    sim.correr(500);
-    const com = sim.corpos.filter((c) => /^(tema|agente|obra|resumo):/.test(c.id));
-    for (let i = 0; i < com.length; i++) for (let j = i + 1; j < com.length; j++) {
-      const a = com[i], b = com[j];
-      expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.id} e ${b.id}`).toBeGreaterThan(a.c + b.c);
-    }
-  });
-  it("enquadra o grafo na janela", () => {
-    const e = enquadrar({ x0: -100, y0: -50, x1: 100, y1: 50 }, 440, 240, 20);
-    expect(e.k).toBe(2);
-    expect(e).toMatchObject({ x: 220, y: 120 });
   });
 });
