@@ -175,3 +175,126 @@ describe("useDadosCG · primeira leitura tenta de novo sozinha", () => {
     expect(CG_TENTATIVAS_1A_LEITURA).toBe(4);
   });
 });
+
+// 10/12 · leitura em duas fases e novas tentativas só do que falhou (timeouts na base do ramo RH)
+describe("useDadosCG · duas fases e novas tentativas parciais", () => {
+  const FONTES = { negocios: { n: 7, ultima: "2026-12-10T10:00:00Z", col_data: "created_at" } };
+
+  it("o ecrã abre sem esperar pelas Ligações, Saúde e equipamentos; estas só se pedem depois e o painel atualiza quando chegam", async () => {
+    const ordem: string[] = [];
+    let soltar: () => void = () => {};
+    const travadas = new Promise<void>((ok) => { soltar = ok; });
+    mocks.hrRpc.mockImplementation(async (fn: string) => {
+      ordem.push(fn);
+      if (fn === "cg_versao") return { data: "v1", error: null };
+      if (fn === "cg_ler_base") return { data: BASE, error: null };
+      if (fn === "cg_ler_fontes") { await travadas; return { data: FONTES, error: null }; }
+      if (fn === "cg_ler_saude" || fn === "cg_ler_equipamentos_obras") { await travadas; return { data: null, error: null }; }
+      return { data: null, error: null };
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { useDadosCG } = await import("./useDadosCG");
+    const { result } = renderHook(() => useDadosCG(), { wrapper });
+    await waitFor(() => expect(result.current.estado).toBe("ok"));
+    // o ecrã já tem dados e as secundárias ainda não responderam
+    expect((result.current.dados!.D as { fontes?: unknown }).fontes).toBeUndefined();
+    await waitFor(() => expect(ordem).toContain("cg_ler_fontes"));
+    // nenhuma secundária foi pedida antes de a 1.ª fase acabar (a última leitura da 1.ª fase vem antes da primeira secundária)
+    const primeiraSec = Math.min(...["cg_ler_fontes", "cg_ler_saude", "cg_ler_equipamentos_obras"].map((f) => ordem.indexOf(f)));
+    const ultimaPrim = Math.max(...["cg_ler_base", "cg_ler_oficios", "cg_ler_funil", "cg_ler_operacao", "cg_ler_compras", "cg_ler_agentes", "cg_versao"].map((f) => ordem.indexOf(f)));
+    expect(primeiraSec).toBeGreaterThan(ultimaPrim);
+    soltar();
+    await waitFor(() => expect((result.current.dados!.D as { fontes?: unknown }).fontes).toEqual(FONTES));
+    expect(result.current.estado).toBe("ok");
+    expect(result.current.falhasSecundarias).toEqual([]);
+  });
+
+  it("uma nova tentativa só repete as leituras que falharam", async () => {
+    const n: Record<string, number> = {};
+    mocks.hrRpc.mockImplementation(async (fn: string) => {
+      n[fn] = (n[fn] ?? 0) + 1;
+      if (fn === "cg_versao") return { data: "v1", error: null };
+      if (fn === "cg_ler_base") return { data: BASE, error: null };
+      if (fn === "cg_ler_funil" && n[fn] === 1) return { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } };
+      return { data: null, error: null };
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { useDadosCG } = await import("./useDadosCG");
+    const { result } = renderHook(() => useDadosCG(), { wrapper });
+    await waitFor(() => expect(result.current.estado).toBe("ok"), { timeout: 6000 });
+    expect(n.cg_ler_funil).toBe(2);
+    for (const f of ["cg_ler_base", "cg_ler_oficios", "cg_ler_operacao", "cg_ler_compras", "cg_ler_agentes"]) expect(n[f]).toBe(1);
+    // a impressão veio na 1.ª tentativa, com as outras: fica tal e qual (sem releitura a mais)
+    expect(result.current.dados!.versao).toBe("v1");
+  }, 10000);
+
+  it("se a impressão só vier numa tentativa depois das outras leituras, fica marcada e a primeira pergunta relê uma vez", async () => {
+    const n: Record<string, number> = {};
+    mocks.hrRpc.mockImplementation(async (fn: string) => {
+      n[fn] = (n[fn] ?? 0) + 1;
+      if (fn === "cg_versao") return n[fn] === 1 ? { data: null, error: { code: "57014", message: "timeout" } } : { data: "v1", error: null };
+      if (fn === "cg_ler_base") return { data: BASE, error: null };
+      if (fn === "cg_ler_funil" && n[fn] === 1) return { data: null, error: { code: "57014", message: "timeout" } };
+      return { data: null, error: null };
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { useDadosCG } = await import("./useDadosCG");
+    const { result } = renderHook(() => useDadosCG(), { wrapper });
+    await waitFor(() => expect(result.current.estado).toBe("ok"), { timeout: 6000 });
+    // base da 1.ª tentativa, impressão da 2.ª → marcada; a pergunta seguinte dá «v1» ≠ «~v1» → uma releitura completa
+    await waitFor(() => expect(n.cg_ler_base).toBe(2), { timeout: 3000 });
+    await waitFor(() => expect(result.current.dados!.versao).toBe("v1"));
+    await new Promise((ok) => setTimeout(ok, 300));
+    expect(n.cg_ler_base).toBe(2);
+  }, 12000);
+
+  it("uma secundária que falha não engole o erro: fica no log e em falhasSecundarias, e o ecrã continua", async () => {
+    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+    let fontes = 0;
+    mocks.hrRpc.mockImplementation(async (fn: string) => {
+      if (fn === "cg_versao") return { data: "v1", error: null };
+      if (fn === "cg_ler_base") return { data: BASE, error: null };
+      if (fn === "cg_ler_fontes") { fontes++; return { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } }; }
+      return { data: null, error: null };
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { useDadosCG } = await import("./useDadosCG");
+    const { result } = renderHook(() => useDadosCG(), { wrapper });
+    await waitFor(() => expect(result.current.estado).toBe("ok"));
+    await waitFor(() => expect(result.current.falhasSecundarias).toEqual(["cg_ler_fontes"]), { timeout: 15000 });
+    expect(fontes).toBe(3); // 1 + 2 novas tentativas
+    expect(erro).toHaveBeenCalledWith(expect.stringContaining("cg_ler_fontes"), expect.anything());
+    expect(result.current.estado).toBe("ok");
+    expect(result.current.falhouAtualizar).toBe(false);
+    erro.mockRestore();
+  }, 20000);
+
+  it("secundária por instalar nesta base: secção «—» sem erro nem novas tentativas", async () => {
+    let saude = 0;
+    mocks.hrRpc.mockImplementation(async (fn: string) => {
+      if (fn === "cg_versao") return { data: "v1", error: null };
+      if (fn === "cg_ler_base") return { data: BASE, error: null };
+      if (fn === "cg_ler_saude") { saude++; return { data: null, error: { code: "PGRST202", message: "not found" } }; }
+      return { data: null, error: null };
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { useDadosCG } = await import("./useDadosCG");
+    const { result } = renderHook(() => useDadosCG(), { wrapper });
+    await waitFor(() => expect(result.current.estado).toBe("ok"));
+    await waitFor(() => expect(saude).toBe(1));
+    await new Promise((ok) => setTimeout(ok, 500));
+    expect(saude).toBe(1);
+    expect(result.current.falhasSecundarias).toEqual([]);
+  });
+
+  it("a impressão pergunta-se de 60 em 60 s", async () => {
+    const { CG_INTERVALO_MS, CG_SECUNDARIAS } = await import("./useDadosCG");
+    expect(CG_INTERVALO_MS).toBe(60_000);
+    expect([...CG_SECUNDARIAS]).toEqual(["cg_ler_fontes", "cg_ler_saude", "cg_ler_equipamentos_obras"]);
+  });
+});
