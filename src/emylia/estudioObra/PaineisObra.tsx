@@ -663,7 +663,7 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
                 <span className="flex min-w-0 flex-1 items-start gap-2">
                   <AvatarTec id={x.tec} tam="h-7 w-7" />
                   <span className="min-w-0">
-                    <span className="block text-sm"><b className="font-medium">{primeiro(nomeTec(x.tec)) || "Sem técnico"}</b> leva {x.itens.length} {x.itens.length === 1 ? "material" : "materiais"} · {[...new Set(x.tarefas)].join(", ")}</span>
+                    <span className="block text-sm"><b className="font-medium">{x.tec ? primeiro(nomeTec(x.tec)) : "Sem técnico"}</b> leva {x.itens.length} {x.itens.length === 1 ? "material" : "materiais"} · {[...new Set(x.tarefas)].join(", ")}</span>
                     <span className="block text-xs text-muted-foreground">{x.itens.map((m) => `${m.n} · ${nfmt(m.q)} ${m.un}`).join(" · ")}</span>
                   </span>
                 </span>
