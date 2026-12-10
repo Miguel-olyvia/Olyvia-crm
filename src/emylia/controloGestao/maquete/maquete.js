@@ -2111,8 +2111,16 @@ function renderView() {
   const f = { pulso: vPulso, geral: vGeral, negocios: vNegocios, comerciais: vComerciais, obras: vObras, pessoas: vPessoas, equipamentos: vEquip, estrutura: vEstrut, faturacao: vFat }[r.tab] || (EXT.tabs.find(t => t.k === r.tab) || {}).view;
   const v = $("#view");
   if (!ENTRAR) v.classList.remove("ent");
-  v.innerHTML = f();
+  // 10/12 · um separador que rebenta mostra o aviso no lugar dele; o #view nunca fica com o conteúdo do separador anterior
+  let html, falhou = false;
+  try { html = f(); } catch (e) {
+    falhou = true; console.error("controlo-gestao: falha ao desenhar o separador", r.tab, e);
+    const msg = String((e && e.message) || e || "").slice(0, 160);
+    html = `<div class="none" role="alert">${ico("warn", "sm")}<div><b>Não foi possível mostrar este separador.</b>${msg ? ` — ${esc(msg)}` : ""}</div></div>`;
+  }
+  v.innerHTML = html;
   const pf = $("#pfoot"); if (pf) pf.innerHTML = typeof retratosHtml === "function" ? retratosHtml() : "";
+  if (falhou) { ENTRAR = false; return; }
   wireFlow(); gxCentrar(v);
   if (typeof ligDepois === "function") ligDepois(v, r);
   if (ENTRAR) { ENTRAR = false; entrada(v); }
@@ -2152,10 +2160,12 @@ function vtTrocar(fn) {
   try {
     t = document.startViewTransition(() => {
       if (foco) foco.style.viewTransitionName = "";
-      fn();
+      // 10/12 · o erro de fn() deixa de ficar escondido na promessa da transição
+      try { fn(); } catch (e) { console.error("controlo-gestao: falha ao trocar de separador", e); }
       if (foco) { const v = $("#view"); alvo = v ? v.querySelector(".kpis,.hls,section,.card") || v : null; if (alvo) alvo.style.viewTransitionName = "cg-foco"; }
     });
   } catch (e) { limpa(); fn(); return; }
+  if (t && t.updateCallbackDone && typeof t.updateCallbackDone.catch === "function") t.updateCallbackDone.catch(e => console.error("controlo-gestao: falha ao trocar de separador", e));
   if (t && t.finished && typeof t.finished.finally === "function") t.finished.catch(() => {}).finally(limpa); else limpa();
 }
 function wireFlow() {

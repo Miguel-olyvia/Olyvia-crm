@@ -195,6 +195,16 @@ function planoDe(GP: Map<string, J>, id: string) {
 }
 
 const pk = (o: J, ks: string[]) => (o ? Object.fromEntries(ks.filter((k) => k in o).map((k) => [k, o[k]])) : null);
+/**
+ * 10/12 · a leitura (cg_ler_operacao/compras/agentes) devolve null num json_agg/json_object_agg sem linhas (ex.: nenhum auto de
+ * receção): a maquete faz .filter/.map/Object.entries sobre esses campos e o separador não abria. Só preenche o que vem null
+ * (ou falta) com a forma vazia; com dados fica exatamente igual.
+ */
+const vz = (o: J, vazio: J): J => {
+  const r: J = o ? { ...o } : {};
+  for (const k of Object.keys(vazio)) if (r[k] == null) r[k] = vazio[k];
+  return r;
+};
 
 function montarExtra(X: ExtraCG) {
   const ks = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"] as const;
@@ -206,13 +216,26 @@ function montarExtra(X: ExtraCG) {
     funil: { ...pk(x["01"], ["total", "por_qualidade", "por_fase", "conversao_reais", "motivos_perda", "datas"]), por_origem: A<J>(x["01"].por_origem).map((o) => pk(o, ["origem", "total", "reais", "aceites"])) },
     visitas: { ...pk(x["02"], ["agenda_total", "agenda_por_semana", "agenda_confirmadas", "agenda_ligada_a_negocio", "recursos_agenda"]), v: pk(x["02"].visita_no_negocio, ["estado", "por_dia", "fotos_visita", "negocios_com_medidas", "medidas_fechadas"]) },
     propostas: pk(x["03"], ["por_estado", "em_aberto_enviadas_nao_aceites", "taxa_aceitacao", "desconto", "aprovacao_margem", "adendas", "envios_proposta", "envios_contrato", "contratos", "motivos_recusa"]),
-    portal: pk(x["04"], ["contas_portal", "documentos_publicados", "aceitacao_otp", "avisos_ao_cliente", "avisos_falhados", "mensagens"]),
-    inv: pk(x["05"], ["armazens", "ruturas", "movimentos", "transferencias", "reservas_ec"]),
-    compras: pk(x["06"], ["pos_por_estado", "por_receber", "sla_contrato", "portal_fornecedor", "fornecedores", "top_fornecedores_valor", "guias_fornecedor", "rececoes", "alteracoes_preco"]),
-    rh: pk(x["07"], ["pessoas_registo", "ativas", "com_vinculo_em_vigor", "por_tipo_contrato", "tecnicos_obra", "sem_data_admissao", "saidas_por_mes", "contratos_a_terminar", "acessos_dados_sensiveis", "ausencias_pedidos_mudelar", "ausencias_tipos_configurados", "por_cargo"]),
-    pos: pk(x["08"], ["obras_por_estado", "autos_rececao", "garantia_contratada", "satisfacao", "imprevistos", "problemas_cliente_assistencia", "alteracoes_plano_em_curso", "mudancas_plano"]),
-    notif: { ...pk(x["09"], ["notificacoes", "notificacoes_por_tipo", "correio_agendado", "historico_negocio_por_dia"]), correio: x["09"].correio_enviado },
-    cerebro: pk(x["10"], ["notas_por_tipo", "ultima_escrita", "resumo_do_dia", "obras", "propostas_por_agente", "decisoes_a_espera_total", "decisoes_a_espera_obras_reais", "feitos_historico", "recusadas", "propostas_vistas", "degraus_mudados_a_mao", "degraus_de_origem", "avisos_sino_agentes"]),
+    portal: vz(pk(x["04"], ["contas_portal", "documentos_publicados", "aceitacao_otp", "avisos_ao_cliente", "avisos_falhados", "mensagens"]),
+      { contas_portal: [], documentos_publicados: [], avisos_ao_cliente: [], mensagens: [], aceitacao_otp: { propostas_otp: 0, propostas_aceites: 0, contratos_otp: 0, contratos_assinados: 0, contratos_por_metodo: {} } }),
+    inv: vz(pk(x["05"], ["armazens", "ruturas", "movimentos", "transferencias", "reservas_ec"]), { armazens: [], movimentos: [], ruturas: {}, reservas_ec: {} }),
+    compras: (() => {
+      const c = vz(pk(x["06"], ["pos_por_estado", "por_receber", "sla_contrato", "portal_fornecedor", "fornecedores", "top_fornecedores_valor", "guias_fornecedor", "rececoes", "alteracoes_preco"]),
+        { pos_por_estado: [], top_fornecedores_valor: [], guias_fornecedor: [], por_receber: {}, sla_contrato: {}, fornecedores: {}, rececoes: {}, alteracoes_preco: {} });
+      return { ...c, portal_fornecedor: vz(c.portal_fornecedor, { publicacoes: [], contas_ligadas: [], contratos: [], eventos_contrato: {} }) };
+    })(),
+    rh: vz(pk(x["07"], ["pessoas_registo", "ativas", "com_vinculo_em_vigor", "por_tipo_contrato", "tecnicos_obra", "sem_data_admissao", "saidas_por_mes", "contratos_a_terminar", "acessos_dados_sensiveis", "ausencias_pedidos_mudelar", "ausencias_tipos_configurados", "por_cargo"]),
+      { por_tipo_contrato: [], saidas_por_mes: [], por_cargo: [], contratos_a_terminar: { ate_30_dias: 0, ate_90_dias: 0, sem_data_fim: 0, termo_certo_sem_data_fim: 0 }, acessos_dados_sensiveis: { n: 0, por_campo: {} } }),
+    pos: vz(pk(x["08"], ["obras_por_estado", "autos_rececao", "garantia_contratada", "satisfacao", "imprevistos", "problemas_cliente_assistencia", "alteracoes_plano_em_curso", "mudancas_plano"]),
+      { obras_por_estado: [], autos_rececao: [], garantia_contratada: {}, satisfacao: { respostas: 0, media: null, distribuicao: {} },
+        imprevistos: { total: 0, obras: 0, por_gravidade: null, por_estado: null, por_pedido: null, dias_atraso_total: null } }),
+    notif: vz({ ...pk(x["09"], ["notificacoes", "notificacoes_por_tipo", "correio_agendado", "historico_negocio_por_dia"]), correio: x["09"].correio_enviado },
+      { notificacoes: { total: 0, por_ler: 0, por_tratar: 0, de: null, ate: null }, notificacoes_por_tipo: [], correio_agendado: [], historico_negocio_por_dia: [], correio: [] }),
+    cerebro: (() => {
+      const b = vz(pk(x["10"], ["notas_por_tipo", "ultima_escrita", "resumo_do_dia", "obras", "propostas_por_agente", "decisoes_a_espera_total", "decisoes_a_espera_obras_reais", "feitos_historico", "recusadas", "propostas_vistas", "degraus_mudados_a_mao", "degraus_de_origem", "avisos_sino_agentes"]),
+        { notas_por_tipo: [], obras: [], propostas_por_agente: [], degraus_mudados_a_mao: [], degraus_de_origem: {}, resumo_do_dia: {}, avisos_sino_agentes: { n: 0, por_ler: 0 } });
+      return { ...b, feitos_historico: vz(b.feitos_historico, { total: 0, desfeitos: 0, sozinhos: 0, aprovados_por_pessoa: 0, por_agente: {}, por_dia: [] }) };
+    })(),
     grafo: { resumo: x["11"].resumo, nos: A<J>(x["11"].nos).map((n) => ({ id: n.id, t: n.tipo, nr: n.numero, r: n.rotulo, g: n.grau, q: n.qualidade, p: n.agentes_a_pedir,
       // 30/11: os valores da nota do Cérebro (olyvia_conhecimento.dados/título/texto), com a RLS do /cerebro; kc = ?no= do /cerebro (não «ch»: a maquete usa n.ch na física do grafo)
       kc: n.chave ?? null, at: n.atualizado_em ?? null, ti: n.titulo ?? null, tx: n.texto ?? null, v: n.v ?? null })), arestas: A<J>(x["11"].arestas).map((a) => [a.de, a.para, a.tipo, a.ativa ? 1 : 0]) },
