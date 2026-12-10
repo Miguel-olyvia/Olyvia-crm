@@ -5,7 +5,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useCompany } from "@/contexts/CompanyContext";
-import { papeisDoLido, type MeusPapeis } from "@/emylia/real/papeisReal";
+import { papeisDoLido, type MeusPapeis } from "@/emylia/real/papeisLidos";
 
 // 09/11: devolve também a pessoa do RH ligada à conta e os papéis (o perfil «Ser técnico de obra» sem conta ligada não tem papel: o Hoje
 // avisa que falta ligar a conta à ficha do RH).

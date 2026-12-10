@@ -1,7 +1,6 @@
 import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
-import { OlyviaComando } from "@/emylia/OlyviaComando";
 import { IndicadorGravacao } from "@/emylia/IndicadorGravacao";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -26,10 +25,14 @@ import { RedirectRh } from "@/components/RedirectRh";
 import { RedirectCatalogo } from "@/components/RedirectCatalogo";
 
 // Critical routes loaded eagerly
-import Index from "./pages/Index";
+// 10/12 (desempenho): a página pública «/» (Landing) já não vai no arranque de quem entra na app
+const Index = lazy(() => import("./pages/Index"));
+// 10/12 (desempenho): o botão da voz carrega-se à parte, sem atrasar o primeiro ecrã
+const OlyviaComando = lazy(() => import("@/emylia/OlyviaComando").then((m) => ({ default: m.OlyviaComando })));
 import Auth from "./pages/Auth";
 import ChooseAccess from "./pages/ChooseAccess";
-import ResetPassword from "./pages/ResetPassword";
+// 10/12 (desempenho): à parte (trazia os dicionários do portal, ~225 KB, para o arranque de todas as páginas)
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 import NotFound from "./pages/NotFound";
 
 // All other routes lazy-loaded
@@ -527,7 +530,7 @@ const App = () => (
                 </SoTecnicoFora>
               </Suspense>
               {/* 17/11 (protótipo): a Olyvia por comando de voz — botão flutuante que navega pela app (OlyviaComando.tsx); 4/12: não ao técnico de fora */}
-              <NaoAoTecnicoFora><OlyviaComando /></NaoAoTecnicoFora>
+              <NaoAoTecnicoFora><Suspense fallback={null}><OlyviaComando /></Suspense></NaoAoTecnicoFora>
               </FornecedorFonteDenunciasReal>
               </PermissionsProvider>
             </CompanyProvider>

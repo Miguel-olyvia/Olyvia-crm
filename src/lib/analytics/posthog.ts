@@ -1,4 +1,6 @@
-import posthog from "posthog-js";
+// 10/12 (desempenho): o posthog-js (300 KB) só se pede quando há chave (VITE_POSTHOG_KEY). Antes entrava sempre no arranque da
+// aplicação, mesmo sem chave (o testarh não tem), e não fazia nada. As funções continuam a ser chamadas da mesma forma.
+type PostHog = typeof import("posthog-js").default;
 
 /**
  * Field names that must never reach PostHog as event/user properties — same
@@ -20,49 +22,57 @@ function scrubPii<T>(value: T, depth = 0): T {
   return value;
 }
 
-let initialized = false;
+/** O posthog já iniciado (null sem chave ou se não carregou). */
+let pronto: Promise<PostHog | null> | null = null;
 
 /** No-op until VITE_POSTHOG_KEY is set — safe to call unconditionally from app boot. */
 export function initAnalytics(): void {
   const key = import.meta.env.VITE_POSTHOG_KEY;
-  if (!key || initialized) return;
+  if (!key || pronto) return;
 
-  posthog.init(key, {
-    api_host: import.meta.env.VITE_POSTHOG_HOST || "https://eu.i.posthog.com",
-    person_profiles: "identified_only",
-    capture_pageview: true,
-    // Session recordings are opt-in at the project level in PostHog itself;
-    // if enabled later, mask every input by default so form fields (NIF,
-    // phone, email, addresses) never appear in a recording.
-    session_recording: {
-      maskAllInputs: true,
+  pronto = import("posthog-js").then(
+    ({ default: posthog }) => {
+      posthog.init(key, {
+        api_host: import.meta.env.VITE_POSTHOG_HOST || "https://eu.i.posthog.com",
+        person_profiles: "identified_only",
+        capture_pageview: true,
+        // Session recordings are opt-in at the project level in PostHog itself;
+        // if enabled later, mask every input by default so form fields (NIF,
+        // phone, email, addresses) never appear in a recording.
+        session_recording: {
+          maskAllInputs: true,
+        },
+        before_send: (event) => (event ? (scrubPii(event) as typeof event) : event),
+      });
+      return posthog;
     },
-    before_send: (event) => (event ? (scrubPii(event) as typeof event) : event),
-  });
-  initialized = true;
+    (e: unknown) => {
+      console.warn("[analytics] o PostHog não carregou:", e);
+      return null;
+    },
+  );
+}
+
+function comPosthog(f: (p: PostHog) => void): void {
+  if (!pronto) return;
+  void pronto.then((p) => { if (p) f(p); });
 }
 
 /** Call after a successful sign-in. Identifies by user id only — no email/name. */
 export function identifyUser(userId: string, properties?: Record<string, unknown>): void {
-  if (!initialized) return;
-  posthog.identify(userId, properties ? scrubPii(properties) : undefined);
+  comPosthog((p) => p.identify(userId, properties ? scrubPii(properties) : undefined));
 }
 
 /** Call on sign-out so the next session doesn't inherit the previous user's identity. */
 export function resetAnalytics(): void {
-  if (!initialized) return;
-  posthog.reset();
+  comPosthog((p) => p.reset());
 }
 
 /** Respect a user's opt-out choice (wire to a cookie-consent banner action). */
 export function optOutAnalytics(): void {
-  if (!initialized) return;
-  posthog.opt_out_capturing();
+  comPosthog((p) => p.opt_out_capturing());
 }
 
 export function optInAnalytics(): void {
-  if (!initialized) return;
-  posthog.opt_in_capturing();
+  comPosthog((p) => p.opt_in_capturing());
 }
-
-export { posthog };

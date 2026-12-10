@@ -7,7 +7,19 @@ import {
   type SessionContext,
 } from "@/lib/auth/sessionContext";
 import { eInterno } from "@/lib/auth/papelInterno";
-import { spWhoami } from "@/lib/supplierPortal/spRpc";
+import type { SpWhoami } from "@/lib/supplierPortal/spRpc";
+
+// 10/12 (desempenho): o spRpc (com os dicionários do portal, ~225 KB) só se carrega para as contas que fazem esta pergunta (sem perfil ou
+// só cliente), e não no arranque de todas as páginas. Como o spWhoami, qualquer falha (aqui também a do ficheiro) dá { is_supplier: false }.
+async function spWhoami(): Promise<SpWhoami> {
+  try {
+    const m = await import("@/lib/supplierPortal/spRpc");
+    return await m.spWhoami();
+  } catch (e) {
+    console.warn("sp_whoami: não foi possível perguntar", e);
+    return { is_supplier: false };
+  }
+}
 
 export type ClientAccessKind =
   | "loading"
