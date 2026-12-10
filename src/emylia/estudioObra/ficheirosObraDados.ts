@@ -107,6 +107,31 @@ export async function enderecos(caminhos: string[], descarregar = false): Promis
   return out;
 }
 
+/** Lado da miniatura da grelha (o servidor corta ao quadrado). */
+export const LADO_MINI = 360;
+
+/**
+ * Miniaturas para a grelha: o Storage reduz a imagem no servidor (poucos KB em vez da fotografia inteira).
+ * Cada uma é um endereço assinado com a transformação; as que falharem não vêm na resposta,
+ * e quem chama usa o endereço inteiro para essas.
+ */
+export async function miniaturas(caminhos: string[], lado = LADO_MINI): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  let i = 0;
+  const um = async () => {
+    while (i < caminhos.length) {
+      const c = caminhos[i++];
+      try {
+        const r = await supabase.storage.from("documents").createSignedUrl(c, 3600, { transform: { width: lado, height: lado, resize: "cover", quality: 70 } });
+        if (!r.error && r.data?.signedUrl) out[c] = r.data.signedUrl;
+        else console.warn("miniatura sem endereço", c, r.error?.message);
+      } catch (e) { console.warn("miniatura sem endereço", c, e); }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(6, caminhos.length) }, um));
+  return out;
+}
+
 /** Reduz uma fotografia a JPEG (lado maior LADO_MAX). Um GIF passa como está. Sem conseguir ler (HEIC num computador), dá erro claro. */
 export async function reduzirFoto(f: File): Promise<File> {
   if (/gif$/i.test(f.type)) return f;

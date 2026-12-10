@@ -12,7 +12,7 @@ import { NaFrente } from "../NaFrente";
 import { podeNeg } from "../permissoes";
 import { modoReal, orgDoModoReal } from "../acessosPortal";
 import { souSupervisorDe } from "../supervisorObra";
-import { ACEITA, apagarFicheiro, enderecos, formatoDe, juntarFicheiro, lerFicheiros, negocioIdDe, quemSouEu, tamanhoLegivel, type FicheiroObra } from "./ficheirosObraDados";
+import { ACEITA, apagarFicheiro, enderecos, formatoDe, juntarFicheiro, lerFicheiros, miniaturas, negocioIdDe, quemSouEu, tamanhoLegivel, type FicheiroObra } from "./ficheirosObraDados";
 
 type Filtro = "tudo" | "foto" | "ficheiro" | "infraspeak";
 const POR_PAGINA = 60;
@@ -26,6 +26,8 @@ export function FicheirosDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   const [negId, setNegId] = useState<string | null>(null);
   const [L, setL] = useState<FicheiroObra[] | null>(null);
   const [urls, setUrls] = useState<Record<string, string>>({});
+  // miniaturas da grelha; "" = já se pediu e não veio (fica o ícone até chegar o endereço inteiro)
+  const [minis, setMinis] = useState<Record<string, string>>({});
   const [erroLer, setErroLer] = useState<string | null>(null);
   const [envio, setEnvio] = useState<{ feitos: number; total: number } | null>(null);
   const [avisos, setAvisos] = useState<string[]>([]);
@@ -61,14 +63,30 @@ export function FicheirosDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   const outrosVis = useMemo(() => visiveis.filter((x) => x.tipo === "ficheiro"), [visiveis]);
   const nFotosVis = visiveis.filter((x) => x.tipo === "foto").length;
 
-  // os endereços das fotografias à vista (pedidos só os que faltam)
+  // as miniaturas das fotografias à vista (pedidas só as que faltam); sem miniatura, vai o endereço inteiro
   useEffect(() => {
-    const falta = fotosVis.map((x) => x.caminho).filter((c) => !urls[c]);
+    const falta = fotosVis.map((x) => x.caminho).filter((c) => !(c in minis));
     if (!falta.length) return;
     let vivo = true;
-    enderecos(falta).then((u) => { if (vivo) setUrls((a) => ({ ...a, ...u })); }).catch(() => { /* a fotografia mostra o nome */ });
+    setMinis((a) => ({ ...a, ...Object.fromEntries(falta.map((c) => [c, ""])) }));
+    void miniaturas(falta).then((m) => {
+      if (!vivo) return;
+      setMinis((a) => ({ ...a, ...m }));
+      const sem = falta.filter((c) => !m[c]);
+      if (sem.length) enderecos(sem).then((u) => { if (vivo) setMinis((a) => ({ ...a, ...u })); }).catch((e) => console.warn("fotografias sem endereço", e));
+    });
     return () => { vivo = false; };
   }, [fotosVis]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // a fotografia aberta (e as vizinhas) em tamanho inteiro
+  useEffect(() => {
+    if (aberta == null) return;
+    const falta = [aberta - 1, aberta, aberta + 1].map((i) => fotosVis[i]?.caminho).filter((c): c is string => !!c && !urls[c]);
+    if (!falta.length) return;
+    let vivo = true;
+    enderecos(falta).then((u) => { if (vivo) setUrls((a) => ({ ...a, ...u })); }).catch((e) => console.warn("fotografia sem endereço", e));
+    return () => { vivo = false; };
+  }, [aberta, fotosVis]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const juntar = async (lista: FileList | File[] | null) => {
     const fs = Array.from(lista ?? []);
@@ -163,8 +181,8 @@ export function FicheirosDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
                 <li key={x.id}>
                   <button type="button" onClick={() => setAberta(i)} aria-label={`Abrir a fotografia ${x.nome}, de ${dataDe(x.quando)}`}
                     className="group relative block aspect-square w-full overflow-hidden rounded-xl bg-muted ring-1 ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-                    {urls[x.caminho]
-                      ? <img src={urls[x.caminho]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]" />
+                    {minis[x.caminho]
+                      ? <img src={minis[x.caminho]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]" />
                       : <span className="grid h-full w-full place-items-center text-muted-foreground"><ImageIcon className="h-6 w-6" aria-hidden="true" /></span>}
                     {x.deInfraspeak && <span className="absolute left-1 top-1 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">Infraspeak</span>}
                     <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-1.5 pb-1 pt-4 text-left text-[11px] text-white">{dataDe(x.quando)}</span>
@@ -188,7 +206,7 @@ export function FicheirosDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
       )}
 
       {aberta != null && fotosVis[aberta] && (
-        <FotoGrande L={fotosVis} i={aberta} urls={urls} mudar={setAberta} fechar={() => setAberta(null)} podeApagar={podeApagar} apagar={async (x) => { await apagar(x); setAberta(null); }} />
+        <FotoGrande L={fotosVis} i={aberta} urls={urls} minis={minis} mudar={setAberta} fechar={() => setAberta(null)} podeApagar={podeApagar} apagar={async (x) => { await apagar(x); setAberta(null); }} />
       )}
     </section>
   );
@@ -210,7 +228,7 @@ async function abrirEm(x: FicheiroObra, descarregar: boolean) {
 function Apagar({ x, apagar, escuro }: { x: FicheiroObra; apagar: (x: FicheiroObra) => Promise<void>; escuro?: boolean }) {
   const [pergunta, setPergunta] = useState(false), [a, setA] = useState(false), [erro, setErro] = useState<string | null>(null);
   if (!pergunta) return (
-    <Button type="button" size="sm" variant="ghost" className={cn("min-h-11 rounded-full", escuro && "text-white hover:bg-white/10 hover:text-white")} aria-label={`Apagar ${x.nome}`} onClick={() => setPergunta(true)}>
+    <Button type="button" size="sm" variant="ghost" className={cn("min-h-11 min-w-11 rounded-full", escuro && "text-white hover:bg-white/10 hover:text-white")} aria-label={`Apagar ${x.nome}`} onClick={() => setPergunta(true)}>
       <Trash2 className="h-4 w-4" aria-hidden="true" />
     </Button>
   );
@@ -240,8 +258,8 @@ function LinhaFicheiro({ x, podeApagar, apagar }: { x: FicheiroObra; podeApagar:
         </span>
       </button>
       <span className="flex items-center gap-1">
-        <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-full" aria-label={`Abrir ${x.nome} noutro separador`} onClick={() => void abrirEm(x, false)}><ExternalLink className="h-4 w-4" aria-hidden="true" /></Button>
-        <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-full" aria-label={`Descarregar ${x.nome}`} onClick={() => void abrirEm(x, true)}><Download className="h-4 w-4" aria-hidden="true" /></Button>
+        <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 rounded-full" aria-label={`Abrir ${x.nome} noutro separador`} onClick={() => void abrirEm(x, false)}><ExternalLink className="h-4 w-4" aria-hidden="true" /></Button>
+        <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 rounded-full" aria-label={`Descarregar ${x.nome}`} onClick={() => void abrirEm(x, true)}><Download className="h-4 w-4" aria-hidden="true" /></Button>
         {podeApagar && <Apagar x={x} apagar={apagar} />}
       </span>
     </li>
@@ -249,8 +267,8 @@ function LinhaFicheiro({ x, podeApagar, apagar }: { x: FicheiroObra; podeApagar:
 }
 
 /** A fotografia em grande, por cima de tudo: setas (e as teclas), Esc fecha. */
-function FotoGrande({ L, i, urls, mudar, fechar, podeApagar, apagar }: {
-  L: FicheiroObra[]; i: number; urls: Record<string, string>; mudar: (i: number) => void; fechar: () => void;
+function FotoGrande({ L, i, urls, minis, mudar, fechar, podeApagar, apagar }: {
+  L: FicheiroObra[]; i: number; urls: Record<string, string>; minis: Record<string, string>; mudar: (i: number) => void; fechar: () => void;
   podeApagar: (x: FicheiroObra) => boolean; apagar: (x: FicheiroObra) => Promise<void>;
 }) {
   const x = L[i];
@@ -272,13 +290,13 @@ function FotoGrande({ L, i, urls, mudar, fechar, podeApagar, apagar }: {
             <p className="truncate text-sm font-medium">{x.nome}</p>
             <p className="text-xs text-white/70">{i + 1} de {L.length} · {dataDe(x.quando)}{x.deInfraspeak ? " · Infraspeak" : ""}</p>
           </div>
-          <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-full text-white hover:bg-white/10 hover:text-white" aria-label={`Descarregar ${x.nome}`} onClick={() => void abrirEm(x, true)}><Download className="h-5 w-5" aria-hidden="true" /></Button>
+          <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 rounded-full text-white hover:bg-white/10 hover:text-white" aria-label={`Descarregar ${x.nome}`} onClick={() => void abrirEm(x, true)}><Download className="h-5 w-5" aria-hidden="true" /></Button>
           {podeApagar(x) && <Apagar x={x} apagar={apagar} escuro />}
-          <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-full text-white hover:bg-white/10 hover:text-white" aria-label="Fechar" onClick={fechar}><X className="h-5 w-5" aria-hidden="true" /></Button>
+          <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 rounded-full text-white hover:bg-white/10 hover:text-white" aria-label="Fechar" onClick={fechar}><X className="h-5 w-5" aria-hidden="true" /></Button>
         </div>
         <div className="relative flex min-h-0 flex-1 items-center justify-center px-2 pb-3">
-          {urls[x.caminho]
-            ? <img src={urls[x.caminho]} alt={x.nota ?? x.nome} className="max-h-full max-w-full rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />
+          {urls[x.caminho] || minis[x.caminho]
+            ? <img key={x.caminho} src={urls[x.caminho] || minis[x.caminho]} alt={x.nota ?? x.nome} className="max-h-full max-w-full rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />
             : <Loader2 className="h-8 w-8 animate-spin text-white" aria-label="A abrir" />}
           <button type="button" className={cn(seta, "absolute left-2 top-1/2 -translate-y-1/2")} aria-label="Fotografia anterior" disabled={i === 0} onClick={(e) => { e.stopPropagation(); mudar(i - 1); }}><ChevronLeft className="h-6 w-6" aria-hidden="true" /></button>
           <button type="button" className={cn(seta, "absolute right-2 top-1/2 -translate-y-1/2")} aria-label="Fotografia seguinte" disabled={i === L.length - 1} onClick={(e) => { e.stopPropagation(); mudar(i + 1); }}><ChevronRight className="h-6 w-6" aria-hidden="true" /></button>
