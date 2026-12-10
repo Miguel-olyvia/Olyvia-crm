@@ -25,9 +25,9 @@ export function TotaisCabecalho({ totais }: { totais: TotaisGestao }) {
     // Em vidro, por cima do gradiente do herói da gestão (é o único sítio onde se usa): número grande e rótulo em branco.
     <dl aria-label={t("cd.totais.titulo")} className="relative z-[1] grid grid-cols-2 gap-3 sm:grid-cols-4">
       {itens.map(([rotulo, valor]) => (
-        <div key={rotulo} className="flex flex-col-reverse justify-end gap-2 rounded-[18px] border border-white/30 bg-white/15 p-4 backdrop-blur-md sm:p-[18px]">
+        <div key={rotulo} className="flex flex-col-reverse justify-end gap-2 rounded-[18px] border border-white/25 bg-[rgba(31,11,65,0.3)] p-4 backdrop-blur-md sm:p-[18px]">
           <dd className="text-3xl font-extrabold leading-none tracking-[-0.03em] tabular-nums text-white sm:text-[44px]">{valor}</dd>
-          <dt className="text-[13px] font-semibold leading-tight text-white/90">{rotulo}</dt>
+          <dt className="text-sm font-bold leading-tight text-white">{rotulo}</dt>
         </div>
       ))}
     </dl>
