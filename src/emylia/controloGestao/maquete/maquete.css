@@ -115,15 +115,15 @@
 .cg-root .ch .r{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .cg-root .stack16>*+*{margin-top:16px}
 .cg-root .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
-.cg-root .kpi{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:12px;padding:12px 14px;box-shadow:var(--shadow-kpi);min-width:0;transition:border-color .15s;text-align:left;display:block;width:100%}
+.cg-root .kpi{background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:12px;padding:12px 14px;box-shadow:var(--shadow-kpi);min-width:0;container-type:inline-size;transition:border-color .15s;text-align:left;display:block;width:100%}
 .cg-root button.kpi:hover,.cg-root .kpi:hover{border-color:hsl(var(--primary))}
 .cg-root .kpi .l{font-size:12.5px;font-weight:550;color:hsl(var(--muted-foreground));display:flex;gap:6px;align-items:center}
-.cg-root .kpi .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cg-root .kpi .v{font-size:clamp(15px,13cqi,24px);font-weight:700;font-variant-numeric:tabular-nums;margin-top:2px;line-height:1.2;white-space:nowrap}
 .cg-root .kpi .h{font-size:12px;color:hsl(var(--muted-foreground));margin-top:2px}
 .cg-root .kpi.hero{background:var(--grad);border-color:transparent;color:hsl(var(--on-grad));grid-column:span 2;position:relative;overflow:hidden}
 .cg-root .kpi.hero::after{content:"";position:absolute;right:-40px;top:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(closest-side,rgb(255 255 255/.22),transparent);pointer-events:none}
 .cg-root .kpi.hero .l,.cg-root .kpi.hero .h{color:hsl(var(--on-grad)/.86)}
-.cg-root .kpi.hero .v{font-size:34px}
+.cg-root .kpi.hero .v{font-size:clamp(18px,10cqi,34px)}
 .cg-root .kpi.hero .delta{display:inline-block;margin-left:8px;font-size:13px;font-weight:650;background:rgb(255 255 255/.2);border-radius:99px;padding:1px 8px;vertical-align:middle}
 @media (max-width:520px){.cg-root .kpi.hero{grid-column:1/-1}}
 .cg-root .src{font-size:11.5px;color:hsl(var(--muted-foreground));margin-top:4px}
@@ -134,12 +134,12 @@
 @media (max-width:1320px){.cg-root .hls{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:860px){.cg-root .hls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){.cg-root .hls{grid-template-columns:minmax(0,1fr)}}
-.cg-root .hl{position:relative;display:flex;flex-direction:column;gap:3px;background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:12px;padding:15px 14px 12px;box-shadow:var(--shadow-kpi);text-decoration:none;color:inherit;min-width:0;overflow:hidden;transition:border-color .15s}
+.cg-root .hl{position:relative;display:flex;flex-direction:column;gap:3px;background:hsl(var(--card));border:1px solid hsl(var(--border));border-radius:12px;padding:15px 14px 12px;box-shadow:var(--shadow-kpi);text-decoration:none;color:inherit;min-width:0;overflow:hidden;container-type:inline-size;transition:border-color .15s}
 .cg-root .hl::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:hsl(var(--muted-foreground))}
 .cg-root .hl.ok::before{background:hsl(var(--success))}.cg-root .hl.warn::before{background:hsl(var(--warning))}.cg-root .hl.bad::before{background:hsl(var(--destructive))}
 .cg-root .hl:hover{border-color:hsl(var(--primary))}
 .cg-root .hl .t{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:hsl(var(--muted-foreground))}
-.cg-root .hl .v{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.cg-root .hl .v{font-size:clamp(15px,13cqi,26px);font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap;margin-top:2px}
 .cg-root .hl .w{font-size:12.5px;font-weight:600;line-height:1.35}
 .cg-root .hl .h{font-size:12px;color:hsl(var(--muted-foreground));line-height:1.4}
 .cg-root .hl .h b{color:hsl(var(--foreground));font-weight:600;font-variant-numeric:tabular-nums}
@@ -408,8 +408,8 @@
   .cg-root .main{margin-left:0;padding:16px max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px))}
   .cg-root .ph .acts{margin-left:0;width:100%}
   .cg-root .ph .acts .btn.pri{flex:1}
-  .cg-root .kpi .v{font-size:21px}
-  .cg-root .kpi.hero .v{font-size:28px}
+  .cg-root .kpi .v{font-size:clamp(15px,13cqi,21px)}
+  .cg-root .kpi.hero .v{font-size:clamp(18px,10cqi,28px)}
 }
 
 /* =====================================================================================
@@ -976,20 +976,19 @@
 .cg-root .pz-more .pz-brief{margin-top:4px}
 .cg-root .pz-acts{margin-top:12px}
 .cg-root .pz-strip{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:14px}
-.cg-root .pz-k{--sc:var(--success);position:relative;display:flex;flex-direction:column;gap:3px;padding:13px 14px 12px;border-radius:14px;background:hsl(var(--sidebar-accent)/.72);border:1px solid hsl(var(--sidebar-foreground)/.12);color:hsl(var(--sidebar-foreground));text-decoration:none;overflow:hidden;min-width:0;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:transform .22s cubic-bezier(.2,.8,.2,1),background .2s,border-color .2s}
+.cg-root .pz-k{--sc:var(--success);position:relative;display:flex;flex-direction:column;gap:3px;padding:13px 14px 12px;border-radius:14px;background:hsl(var(--sidebar-accent)/.72);border:1px solid hsl(var(--sidebar-foreground)/.12);color:hsl(var(--sidebar-foreground));text-decoration:none;overflow:hidden;min-width:0;container-type:inline-size;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);transition:transform .22s cubic-bezier(.2,.8,.2,1),background .2s,border-color .2s}
 .cg-root .pz-k.warn{--sc:var(--warning)}.cg-root .pz-k.bad{--sc:var(--destructive)}
 .cg-root .pz-k::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:hsl(var(--sc))}
 .cg-root .pz-k:hover,.cg-root .pz-k:focus-visible{transform:translateY(-2px);background:hsl(var(--sidebar-accent));border-color:hsl(var(--sc)/.6)}
 .cg-root .pz-k.ttl{border-color:hsl(var(--sc)/.55);background:linear-gradient(180deg,hsl(var(--sc)/.16),hsl(var(--sidebar-accent)/.72) 70%)}
 .cg-root .pz-k .l{display:flex;gap:7px;align-items:flex-start;font-size:12px;font-weight:600;line-height:1.3;opacity:.88;min-height:2.6em}
 .cg-root .pz-k .ix{flex:none;width:18px;height:18px;margin-top:-1px;border-radius:99px;display:grid;place-items:center;font-size:10.5px;font-weight:800;border:2px solid hsl(var(--sc));font-variant-numeric:tabular-nums}
-.cg-root .pz-k .v{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 2px;font-size:23px;font-weight:780;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}
+.cg-root .pz-k .v{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 2px;font-size:clamp(15px,13cqi,23px);font-weight:780;letter-spacing:-.01em;font-variant-numeric:tabular-nums;line-height:1.15;white-space:nowrap}
 .cg-root .pz-k .s{display:flex;gap:6px;align-items:center;font-size:11.5px;font-weight:700;color:color-mix(in srgb,hsl(var(--sc)) 78%,hsl(var(--sidebar-foreground)))}
 .cg-root .pz-k .s i{width:7px;height:7px;border-radius:99px;background:hsl(var(--sc));box-shadow:0 0 8px hsl(var(--sc))}
 .cg-root .pz-k .w{font-size:12px;line-height:1.38;opacity:.86}
 .cg-root .pz-k .w b{font-weight:700;font-variant-numeric:tabular-nums}
-/* 09/12 · entre 1180 e 1440 px os cinco números não cabiam a 23px e eram cortados */
-@media (max-width:1440px){.cg-root .pz-k .v{font-size:20px}}
+/* 10/12 · o tamanho dos números acompanha a largura do cartão (container-type + cqi): o @media de 1440 px deixou de ser preciso */
 .cg-root .pz-hero .iva{color:hsl(var(--sidebar-foreground)/.9);border-color:hsl(var(--sidebar-foreground)/.3);background:hsl(var(--sidebar-foreground)/.06);font-size:10px;letter-spacing:0}
 .cg-root .ent .pz-k{animation:cardIn .6s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i) * 90ms + .45s)}
 .cg-root .pz-arc,.cg-root .pz-an{transition:opacity .2s}
@@ -1004,7 +1003,7 @@
   .cg-root .pz-strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .cg-root .pz-k:last-child{grid-column:1/-1}
   .cg-root .pz-k{padding:11px 12px 10px}
-  .cg-root .pz-k .v{font-size:20px}
+  .cg-root .pz-k .v{font-size:clamp(15px,13cqi,20px)}
 }
 
 /* «As 3 decisões de hoje» */
@@ -1693,3 +1692,25 @@
   .cg-root .an-nota{font-size:11.5px;padding:5px 8px;margin-top:6px}
   .cg-root .an-exs button{min-height:44px;font-size:14px}
 }
+
+/* =====================================================================================
+   10/12 · euros sem corte, letra própria nos números, transições entre separadores e minigráficos no herói (só visual)
+   ===================================================================================== */
+/* cêntimos e «€» mais pequenos (centsDecorar em maquete.js; o texto lido continua igual) */
+.cg-root .cg-eur{white-space:nowrap}
+.cg-root small.cents{font-size:.62em;font-weight:600;opacity:.7;margin-left:.04em;letter-spacing:0}
+/* números grandes com letra própria; o texto corrido fica como estava */
+.cg-root .pz-k .v,.cg-root .hl .v,.cg-root .kpi .v,.cg-root .pz-ttl em,.cg-root .sl.cover .big em,.cg-root .sl-kc .v,.cg-root .sl-kv .v{font-family:"Bricolage Grotesque Variable",ui-sans-serif,system-ui,sans-serif;font-variant-numeric:tabular-nums;font-weight:780;letter-spacing:-.01em}
+.cg-root .pz-k .v .iva,.cg-root .hl .v .iva,.cg-root .kpi .v .iva,.cg-root .kpi .v .delta{font-family:ui-sans-serif,system-ui,sans-serif;letter-spacing:normal}
+/* transições entre separadores (document.startViewTransition; sem suporte ou com movimento reduzido fica como antes) */
+.cg-root .tab{position:relative}
+.cg-root .tab[aria-current="page"]::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2px;background:hsl(var(--primary));view-transition-name:cg-tab-ind}
+.cg-root .tab[aria-current="page"]{border-bottom-color:transparent}
+::view-transition-group(root),::view-transition-group(cg-foco),::view-transition-group(cg-tab-ind){animation-duration:.35s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.35s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+::view-transition-old(cg-foco),::view-transition-new(cg-foco){height:100%;object-fit:cover;object-position:top left}
+@media (prefers-reduced-motion:reduce){::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}}
+/* minigráfico nos cartões do herói (série da Máquina do tempo) */
+.cg-root .pz-spark{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:650;line-height:1.2;color:color-mix(in srgb,hsl(var(--sc)) 70%,hsl(var(--sidebar-foreground)));min-width:0}
+.cg-root .pz-spark svg{flex:none;width:60px;height:18px;overflow:visible;color:hsl(var(--sc))}
+.cg-root .pz-spark .t{opacity:.9;min-width:0;overflow-wrap:anywhere}

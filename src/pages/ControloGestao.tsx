@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useDadosCG } from "@/hooks/controloGestao/useDadosCG";
 import { MARKUP, arrancarMaquete } from "@/emylia/controloGestao/maquete/maquete.js";
 import { criarMotorApp } from "@/emylia/controloGestao/analista/motorApp";
+import "@fontsource-variable/bricolage-grotesque";
 import "@/emylia/controloGestao/maquete/maquete.css";
 
 function Aviso({ titulo, texto, acao }: { titulo: string; texto: string; acao?: { rotulo: string; fazer: () => void } }) {

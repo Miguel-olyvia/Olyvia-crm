@@ -704,7 +704,7 @@ function como() {
   const ass = M.negs.filter(x => x.n.etapa === "assinar"), ob = M.negs.filter(x => x.n.etapa === "obra");
   const pfAss = sum(ass.map(x => x.pf)), shAss = T.pf ? pfAss / T.pf : 0;
   const out = [];
-  out.push({ k: "carteira", l: "Carteira aceite", iva: false, v: eur(T.pf), s: shAss > 0.75 ? "bad" : shAss > 0.5 ? "warn" : "ok",
+  out.push({ k: "carteira", l: "Carteira aceite", iva: false, v: eur(T.pf), n: T.pf, s: shAss > 0.75 ? "bad" : shAss > 0.5 ? "warn" : "ok",
     w: `${pct(shAss, 0)} da carteira é aceite sem EC`,
     h: `<b>${M.negs.length}</b> negócios · em obra (EC emitida) <b>${eur(T.pf - pfAss)}</b> · aceite sem EC <b>${eur(pfAss)}</b> (${ass.length}) · tudo sem IVA`, go: "#/geral/set/carteira",
     h2: `<b>${M.negs.length}</b> negócios · aceite sem EC <b>${eur(pfAss)}</b>`,
@@ -717,7 +717,7 @@ function como() {
     rule: `Verde: margem esperada no fim das obras ≥ alvo (${pct(alvo, 0)}), nenhum negócio abaixo do mínimo da sua linha e sem queda de mais de 1 ponto percentual face à proposta · Amarelo: entre o mínimo e o alvo, ou algum negócio abaixo do mínimo, ou queda de mais de 1 ponto percentual · Vermelho: margem da carteira abaixo do mínimo (${pct(min, 0)}).` });
   const aOb = aggNegs(ob), desv = OBRAS_OK.filter(o => o.nReal && o.desvio > 0.5), atr = OBRAS_OK.filter(o => o.atrasadas), obBx = ob.filter(x => x.mEac < x.min);
   const obIva = sum(ob.map(x => ecComIva(x.n))), obAd = sum(ob.map(x => adSemIvaEc(x.n))), obAdT = obAd > 0.005 ? ` + <b>${eur(obAd)}</b> de adendas` : "";
-  out.push({ k: "obra", l: "Em obra · EC emitida", iva: false, v: eur(aOb.pf), h2: `<b>${ob.length}</b> negócios${obAdT} · <b>${eur(obIva)}</b> com IVA${obAd > 0.005 ? " (adendas incluídas)" : ""}`, s: obBx.length ? "bad" : (desv.length || atr.length) ? "warn" : "ok",
+  out.push({ k: "obra", l: "Em obra · EC emitida", iva: false, v: eur(aOb.pf), n: aOb.pf, h2: `<b>${ob.length}</b> negócios${obAdT} · <b>${eur(obIva)}</b> com IVA${obAd > 0.005 ? " (adendas incluídas)" : ""}`, s: obBx.length ? "bad" : (desv.length || atr.length) ? "warn" : "ok",
     w: obBx.length ? `${pl(obBx.length, "negócio", "negócios")} com margem abaixo do mínimo` : (desv.length || atr.length) ? [desv.length ? `${desv.length} com horas acima do previsto em tarefas acabadas (${sgn(sum(desv.map(o => o.desvio)), eur)})` : "", atr.length ? `${atr.length} com tarefas atrasadas` : ""].filter(Boolean).join(" · ") : "Dentro do previsto",
     h: `<b>${eur(aOb.pf)}</b> sem IVA${obAdT} · <b>${eur(obIva)}</b> com IVA${obAd > 0.005 ? " (adendas incluídas)" : ""} · <b>${ob.length}</b> negócios · <b>${OBRAS_OK.length}</b> obras (${OBRAS_OK.filter(o => o.estado === "em_curso").length} em curso, ${OBRAS_OK.filter(o => o.estado === "planeada").length} planeadas) · margem esperada no fim das obras <b>${pct(aOb.mEac)}</b> (${eur(aOb.marE)})`, go: "#/geral/set/obra",
     rule: "Valor sem IVA (com IVA na composição: os contratos com EC emitida, como em Faturação). Verde: nenhuma obra com horas reais acima do previsto em tarefas acabadas, tarefas com fim planeado já passado ou margem abaixo do mínimo · Amarelo: horas reais acima do previsto (só tarefas feitas ou validadas) ou tarefas atrasadas · Vermelho: algum negócio em obra com margem esperada no fim das obras abaixo do mínimo da linha." });
@@ -2057,7 +2057,7 @@ let lastFocus = null, BACK = null;
 function openDrawer(type, id) {
   const r = type === "neg" ? drNeg(id) : type === "obra" ? drObra(id) : type === "pessoa" ? drPessoa(id) : type === "equip" ? drEquip(id) : type === "set" ? drSet(id) : type === "com" ? drCom(id) : type === "ocup" ? drOcup(id) : type === "alm" ? drAlm() : null;
   if (!r) return;
-  $("#dE").textContent = r.e; $("#dT").innerHTML = r.t; $("#dS").innerHTML = (BACK ? `<a class="lnk back" href="${esc(BACK)}">← Voltar</a> ` : "") + r.s + __linkApp(type, id); $("#dB").innerHTML = r.h; $("#dB").scrollTop = 0; gxCentrar($("#dB"));
+  $("#dE").textContent = r.e; $("#dT").innerHTML = r.t; $("#dS").innerHTML = (BACK ? `<a class="lnk back" href="${esc(BACK)}">← Voltar</a> ` : "") + r.s + __linkApp(type, id); $("#dB").innerHTML = r.h; $("#dB").scrollTop = 0; gxCentrar($("#dB")); centsDecorar($("#dB"));
   const d = $("#drawer"); if (!d.classList.contains("on")) lastFocus = document.activeElement;
   d.classList.add("on"); d.setAttribute("aria-hidden", "false"); $("#scrim").classList.add("on");
   setTimeout(() => $("#dX").focus(), 30);
@@ -2116,14 +2116,45 @@ function renderView() {
   wireFlow(); gxCentrar(v);
   if (typeof ligDepois === "function") ligDepois(v, r);
   if (ENTRAR) { ENTRAR = false; entrada(v); }
+  centsDecorar(v);
 }
 let ENTRAR = false;
 function route() {
   const r = parseHash();
   if (BACK && location.hash === BACK) BACK = null;
-  if (r.tab !== curTab) { curTab = r.tab; ENTRAR = true; renderShell(); renderView(); window.scrollTo({ top: 0 }); }
-  if (r.tab === "ligacoes") { closeDrawer(false); if (typeof ligRoute === "function") ligRoute(r); return; }
-  if (r.type) openDrawer(r.type, r.id); else closeDrawer(false);
+  const resto = () => {
+    if (r.tab === "ligacoes") { closeDrawer(false); if (typeof ligRoute === "function") ligRoute(r); return; }
+    if (r.type) openDrawer(r.type, r.id); else closeDrawer(false);
+  };
+  if (r.tab !== curTab) {
+    const prim = curTab === null; curTab = r.tab;
+    const troca = () => { renderShell(); renderView(); window.scrollTo({ top: 0 }); };
+    // 10/12 · troca de separador com view transition (se o browser a tiver e sem movimento reduzido); senão exatamente como antes
+    if (!prim && vtPode()) { vtTrocar(() => { troca(); resto(); }); return; }
+    ENTRAR = true; troca();
+  }
+  resto();
+}
+/* ---- 10/12 · transições entre separadores (só visual). Clique num cartão do herói (.pz-k): o cartão cresce até ao primeiro bloco
+   do separador de destino (view-transition-name «cg-foco», único em cada momento). Sem startViewTransition: route() faz o de sempre. */
+const VT = { el: null, t: 0 };
+const vtPode = () => typeof document.startViewTransition === "function" && !REDUZ() && !__semContagem;
+__on(document, "click", e => { const k = e.target && e.target.closest ? e.target.closest(".pz-k[href]") : null; if (k && k.closest("#view")) { VT.el = k; VT.t = Date.now(); } }, true);
+function vtTrocar(fn) {
+  const foco = VT.el && VT.el.isConnected && Date.now() - VT.t < 1000 ? VT.el : null; VT.el = null;
+  let alvo = null;
+  const limpa = () => { if (foco) foco.style.viewTransitionName = ""; if (alvo) alvo.style.viewTransitionName = ""; };
+  ENTRAR = false; // a entrada (cartões a subir e números a contar) chocaria com a transição
+  if (foco) foco.style.viewTransitionName = "cg-foco";
+  let t = null;
+  try {
+    t = document.startViewTransition(() => {
+      if (foco) foco.style.viewTransitionName = "";
+      fn();
+      if (foco) { const v = $("#view"); alvo = v ? v.querySelector(".kpis,.hls,section,.card") || v : null; if (alvo) alvo.style.viewTransitionName = "cg-foco"; }
+    });
+  } catch (e) { limpa(); fn(); return; }
+  if (t && t.finished && typeof t.finished.finally === "function") t.finished.catch(() => {}).finally(limpa); else limpa();
 }
 function wireFlow() {
   const f = $("#flow"); if (!f) return;
@@ -2252,11 +2283,30 @@ function dinheiro() {
 function tween(el, a, b, fmt, ms = 800, fim) {
   if (!el) return;
   cancelAnimationFrame(el._tw || 0);
-  if (REDUZ() || __semContagem || a === b || !isFinite(a) || !isFinite(b)) { el.textContent = fim != null ? fim : fmt(b); return; }
-  const t0 = performance.now();
-  const step = t => { const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(a + (b - a) * e); if (k < 1) el._tw = requestAnimationFrame(step); else el.textContent = fim != null ? fim : fmt(b); };
+  const fecha = () => { el._twOn = false; el.textContent = fim != null ? fim : fmt(b); centsEl(el); };
+  if (REDUZ() || __semContagem || a === b || !isFinite(a) || !isFinite(b)) { fecha(); return; }
+  const t0 = performance.now(); el._twOn = true;
+  const step = t => { const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3); el.textContent = fmt(a + (b - a) * e); if (k < 1) el._tw = requestAnimationFrame(step); else fecha(); };
   el._tw = requestAnimationFrame(step);
 }
+/* ---- 10/12 · cêntimos e «€» mais pequenos nos números grandes (só no ecrã). eur() fica igual: o texto (textContent, aria-label,
+   Analista, PDF, PPTX) não muda; aqui só se troca o nó de texto final por <span class="cg-eur">1 234<small class="cents">,56 €</small></span>. */
+const CENTS_SEL = ".pz-k .v, .hl .v, .kpi .v";
+const CENTS_RE = /(,\d{2}[\s\u00a0\u202f]?€|[\s\u00a0\u202f]?€)(\s*)$/;
+function centsEl(el) {
+  if (!el || el._twOn || !el.matches || !el.matches(CENTS_SEL) || el.querySelector("small.cents")) return;
+  const ns = [...el.childNodes].filter(n => n.nodeType === 3 && CENTS_RE.test(n.data));
+  ns.forEach(n => {
+    const m = n.data.match(CENTS_RE), corte = n.data.length - m[0].length, pre = n.data.slice(0, corte);
+    if (!/\d/.test(pre)) return;
+    // número e cêntimos num só bloco: em .pz-k .v e .hl .v (flex) não ganham o gap nem passam para a linha de baixo
+    const doc = el.ownerDocument, w = doc.createElement("span"), sm = doc.createElement("small"); w.className = "cg-eur"; sm.className = "cents"; sm.textContent = m[1];
+    w.append(doc.createTextNode(pre), sm); el.insertBefore(w, n);
+    if (m[2]) el.insertBefore(doc.createTextNode(m[2]), n);
+    el.removeChild(n);
+  });
+}
+function centsDecorar(root) { if (root && root.querySelectorAll) root.querySelectorAll(CENTS_SEL).forEach(centsEl); }
 function contarTexto(el) {
   if (el.children.length) return;
   const orig = el.textContent, m = orig.match(/^(\D*?)(\d(?:[\d   ]*\d)?)(?:,(\d+))?(\D*)$/);
@@ -2476,8 +2526,8 @@ function vPulso() {
   const conta = [["bad", "crítico", "críticos"], ["warn", "em atenção", "em atenção"], ["ok", "bem", "bem"]].filter(([s]) => cnt(s)).map(([s, a, b]) => `${cnt(s)} ${cnt(s) === 1 ? a : b}`).join(" · ");
   const ttl = wk ? esc(wk.w).replace(/^[\d\s  ,.]+%?/, m => `<em>${m}</em>`) : `<em>Os ${CE.length} números</em> estão bem`;
   const B = porGrav(briefing()), top = B.filter(f => !wk || f.k !== wk.k).slice(0, 3), mais = B.filter(f => !top.includes(f)), ds = desdeTxt();
-  const kc = (c, i) => `<a class="pz-k ${c.s}${c === wk ? " ttl" : ""}" href="${c.go}" data-i="${i}" style="--i:${i}" data-tip="${esc(c.rule)}" aria-label="${i + 1}. ${esc(txt(c.l))}: ${esc(txt(c.v))}${ivaTxt(c)}${c.vs ? " " + esc(c.vs) : ""}, ${ST[c.s]}. ${esc(c === wk ? txt(c.h2) : c.w)}">
-    <span class="l"><span class="ix" aria-hidden="true">${i + 1}</span><span>${c.l}</span></span><span class="v">${c.v}${ivaChip(c)}</span>${vsHtml(c, "vs pz-vs")}<span class="s"><i></i>${ST[c.s]}</span><span class="w">${c === wk ? c.h2 : esc(c.w)}</span></a>`;
+  const kc = (c, i) => { const sp = pzSpark(c, i); return `<a class="pz-k ${c.s}${c === wk ? " ttl" : ""}" href="${c.go}" data-i="${i}" style="--i:${i}" data-tip="${esc(c.rule)}" aria-label="${i + 1}. ${esc(txt(c.l))}: ${esc(txt(c.v))}${ivaTxt(c)}${c.vs ? " " + esc(c.vs) : ""}, ${ST[c.s]}. ${esc(c === wk ? txt(c.h2) : c.w)}${sp ? esc(sp.aria) : ""}">
+    <span class="l"><span class="ix" aria-hidden="true">${i + 1}</span><span>${c.l}</span></span><span class="v">${c.v}${ivaChip(c)}</span>${vsHtml(c, "vs pz-vs")}${sp ? sp.html : ""}<span class="s"><i></i>${ST[c.s]}</span><span class="w">${c === wk ? c.h2 : esc(c.w)}</span></a>`; };
   return `<div class="anim">
   <section class="pz-hero st-${st}" aria-labelledby="pzT">
     <div class="pz-mesh" aria-hidden="true"></div>${pzEcg()}
@@ -2507,6 +2557,25 @@ function vPulso() {
   <section class="pz-gos" aria-labelledby="goT"><h2 id="goT">Ir para</h2>
     <div class="pz-go">${atalhos().map(a => { const tip = `${txt(a.v)} · ${txt(a.h)}`; return `<a class="pz-sc" href="${a.app ? a.app : "#/" + a.k}"${a.app ? ` data-app="${a.app}"` : ""} data-tip="${esc(tip)}" aria-label="${esc(a.n)}: ${esc(tip)}"><span class="ic" aria-hidden="true">${ico(a.ic, "sm")}</span><span class="n">${esc(a.n)}</span></a>`; }).join("")}</div>
   </section></div>`;
+}
+
+/* ---- 10/12 · minigráfico nos cartões do herói: a série da Máquina do tempo (tmDados().passos), sem contas novas.
+   Carteira (cart) e Em obra (ec) só aparecem se o último ponto bater com o número do cartão (±0,50 €); Por receber mostra a série
+   «recebido válido» (outra métrica, por isso com legenda). Margem e Trabalho em carteira não têm série: sem minigráfico. */
+const PZ_SPARK = { carteira: { k: "cart", igual: true }, obra: { k: "ec", igual: true }, receber: { k: "rec", leg: "recebido válido" } };
+function pzSpark(c, i) {
+  const sp = PZ_SPARK[c.k]; if (!sp) return null;
+  const P = tmDados().passos; if (!P || P.length < 2) return null;
+  const ys = P.map(p => p.v[sp.k]); if (ys.some(y => !isFinite(y))) return null;
+  const ult = ys[ys.length - 1];
+  if (sp.igual && !(typeof c.n === "number" && Math.abs(ult - c.n) <= 0.5)) return null;
+  const m = TMM.find(t => t.k === sp.k), dif = `${tmDif(m, ys[0], ult)} desde ${P[0].curto}`;
+  const lo = Math.min(...ys), hi = Math.max(...ys), W = 60, H = 18, n = ys.length;
+  const xy = ys.map((y, k) => [1 + k / (n - 1) * (W - 2), H - 2 - (hi > lo ? (y - lo) / (hi - lo) : 0.5) * (H - 4)].map(v => v.toFixed(1)));
+  const ln = xy.map(p => p.join(",")).join(" "), [ex, ey] = xy[n - 1], gid = `pzsg${i}`;
+  const svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true" focusable="false"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".32"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><polygon points="${xy[0][0]},${H} ${ln} ${ex},${H}" fill="url(#${gid})"/><polyline points="${ln}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${ex}" cy="${ey}" r="2.2" fill="currentColor"/></svg>`;
+  const t = `${sp.leg ? sp.leg + " " : ""}${dif}`;
+  return { html: `<span class="pz-spark">${svg}<span class="t">${esc(t)}</span></span>`, aria: `, evolução${sp.leg ? " do " + sp.leg : ""}: ${dif}` };
 }
 
 /* ================================================================ «O que aconteceu» (Máquina do tempo + Ritmo)
@@ -3409,7 +3478,7 @@ openDrawer = function (type, id) {
     notif: () => ({ e: "Operação", t: "Notificações por tratar", s: `<a class="lnk" href="#/operacao">Abrir o separador Operação</a>`, h: notifHtml() })
   }[id];
   if (!R) return; const r = R();
-  $("#dE").textContent = r.e; $("#dT").innerHTML = r.t; $("#dS").innerHTML = (BACK ? `<a class="lnk back" href="${esc(BACK)}">← Voltar</a> ` : "") + r.s; $("#dB").innerHTML = r.h; $("#dB").scrollTop = 0;
+  $("#dE").textContent = r.e; $("#dT").innerHTML = r.t; $("#dS").innerHTML = (BACK ? `<a class="lnk back" href="${esc(BACK)}">← Voltar</a> ` : "") + r.s; $("#dB").innerHTML = r.h; $("#dB").scrollTop = 0; centsDecorar($("#dB"));
   const d = $("#drawer"); if (!d.classList.contains("on")) lastFocus = document.activeElement;
   d.classList.add("on"); d.setAttribute("aria-hidden", "false"); $("#scrim").classList.add("on");
   setTimeout(() => $("#dX").focus(), 30);
@@ -6208,7 +6277,7 @@ function anBarraHoje() {
 const PQ_SEL = ".pz-k .v, .kpi .v, .hl .v, .al .dv, td.r, .mini .v, #simOut .big, .row b.n";
 const PQ = { el: null, chip: null, t: 0 };
 const pqTxt = el => el ? String(el.textContent || "").replace(/\s+/g, " ").trim().slice(0, 90) : "";
-const pqValor = el => { const c = el.cloneNode(true); c.querySelectorAll("small,.ts,.iva,.b,div").forEach(x => x.remove()); return pqTxt(c); };
+const pqValor = el => { const c = el.cloneNode(true); c.querySelectorAll("small:not(.cents),.ts,.iva,.b,div").forEach(x => x.remove()); return pqTxt(c); };
 function pqAlvo(t) {
   const el = t && t.closest ? t.closest(PQ_SEL) : null; if (!el || el.closest("#an,#ask,#meet,.pq,.an-hoje")) return null;
   const v = pqValor(el); return /\d/.test(v) && v.length <= 60 ? el : null;
