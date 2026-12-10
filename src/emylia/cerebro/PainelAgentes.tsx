@@ -110,14 +110,17 @@ export function CartoesAgentes({ agentes, obras, escolhido, onEscolher }: {
   agentes: ResumoAgente[]; obras: ObraCerebro[]; escolhido: AgenteId | null; onEscolher(a: AgenteId | null): void;
 }) {
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {agentes.map((a) => {
         const on = escolhido === a.id;
         const pede = oQuePede(obras, a.id, 2);
+        // sem nada nas obras não há o que filtrar: o cartão fica só para ler (e mais calmo)
+        const ativo = a.propostas > 0 || a.feitos > 0 || on;
+        const Cartao = ativo ? "button" : "div";
         return (
-          <li key={a.id}>
-            <button type="button" aria-pressed={on} onClick={() => onEscolher(on ? null : a.id)}
-              className={cn("flex h-full w-full flex-col rounded-2xl border bg-card p-4 text-left shadow-sm transition hover:border-primary/50 hover:shadow", FOCO,
+          <li key={a.id} className="min-w-0">
+            <Cartao {...(ativo ? { type: "button" as const, "aria-pressed": on, onClick: () => onEscolher(on ? null : a.id) } : {})}
+              className={cn("flex h-full w-full flex-col rounded-2xl border bg-card p-4 text-left shadow-sm transition", ativo && cn("hover:border-primary/50 hover:shadow", FOCO),
                 on ? "border-primary ring-2 ring-primary/30" : "border-border")}
               style={{ borderTopColor: a.cor, borderTopWidth: 3 }}>
               <span className="flex items-start gap-3">
@@ -146,10 +149,12 @@ export function CartoesAgentes({ agentes, obras, escolhido, onEscolher }: {
                     </span>
                   ))}
               </span>
-              <span className={cn("mt-3 inline-flex items-center gap-1 text-[13px] font-semibold", on ? "text-primary" : "text-primary/90")}>
-                {on ? <>A mostrar só o {a.nome} <X className="h-3.5 w-3.5" aria-hidden="true" /></> : <>Ver as obras do {a.nome} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></>}
-              </span>
-            </button>
+              {ativo && (
+                <span className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-primary">
+                  {on ? <>A mostrar só este agente <X className="h-3.5 w-3.5" aria-hidden="true" /></> : <>Ver as obras deste agente <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></>}
+                </span>
+              )}
+            </Cartao>
           </li>
         );
       })}

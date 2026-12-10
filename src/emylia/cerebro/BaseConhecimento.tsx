@@ -25,6 +25,8 @@ const corDoTipo = (t: TipoNo) => (t === "agente" ? "#8c6df2" : t === "resumo" ? 
 /** A ordem da lista: primeiro o que explica (o guia, o resumo do dia), depois o que é de cada negócio. */
 const ORDEM: TipoNo[] = ["guia", "resumo", "obra", "negocio", "orcamento", "custos", "tema"];
 const PAGINA = 30;
+/** Na nota, as propostas que pedem decisão vêm primeiro. */
+const PESO = { pede: 0, prazo: 1, ja: 2, ver: 3 } as const;
 
 export function BaseConhecimento({ grafo, carregado, onAbrir }: { grafo: Grafo; carregado: boolean; onAbrir(id: string): void }) {
   const [pesquisa, setPesquisa] = useState("");
@@ -83,7 +85,7 @@ export function BaseConhecimento({ grafo, carregado, onAbrir }: { grafo: Grafo; 
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/10" style={{ background: corDoTipo(x.tipo) }} aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{x.titulo}</span>
-                  <span className="block truncate text-xs text-muted-foreground">{NOMES_TIPO[x.tipo].um}{x.atualizado ? ` · ${quando(x.atualizado)}` : ""}{x.texto && x.tipo === "guia" ? ` · ${x.texto}` : ""}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{NOMES_TIPO[x.tipo].um}{x.atualizado ? ` · ${quando(x.atualizado)}` : ""}{x.texto && x.tipo === "guia" ? ` · ${x.texto.slice(0, 140)}` : ""}</span>
                 </span>
                 {x.decisoes > 0 && <span className="shrink-0 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900 dark:bg-amber-500/15 dark:text-amber-300">{x.decisoes} {x.decisoes === 1 ? "decisão" : "decisões"}</span>}
                 <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -218,7 +220,7 @@ function ConteudoNota({ n, grafo, obras, onFechar, onAbrir }: { n: NoGrafo; graf
           <div>
             <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">O que os agentes propõem</h3>
             <ul className="space-y-1.5 text-sm">
-              {obra.propostas.slice(0, 30).map((p, i) => (
+              {[...obra.propostas].sort((x, y) => PESO[x.modo] - PESO[y.modo]).slice(0, 30).map((p, i) => (
                 <li key={i} className="flex gap-2 leading-snug">
                   <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: agente(p.agente).cor }} aria-hidden="true" />
                   <span><b className="font-semibold">{agente(p.agente).nome}</b> · {ROTULO_MODO[p.modo].toLowerCase()}: {p.titulo}</span>

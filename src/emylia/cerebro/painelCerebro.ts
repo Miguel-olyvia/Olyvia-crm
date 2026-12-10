@@ -43,7 +43,8 @@ export function indicadores(obras: ObraCerebro[]): Indicadores {
 
 /** Os tipos de proposta que se repetem, para as juntar numa linha só. A ordem conta: o primeiro que bate ganha. */
 const TIPOS: { re: RegExp; nome: string }[] = [
-  { re: /n[ãa]o tem t[ée]cnico/i, nome: "Tarefas sem técnico" },
+  // o servidor corta os títulos longos («… não tem téc…»): basta o «não tem»
+  { re: /n[ãa]o tem\b/i, nome: "Tarefas sem técnico" },
   { re: /atrasad/i, nome: "Tarefas atrasadas" },
   { re: /dias? sem ningu[ée]m|buraco/i, nome: "Dias sem ninguém na obra" },
   { re: /f[ée]rias|aus[êe]ncia|indispon/i, nome: "Técnicos ausentes" },

@@ -121,7 +121,7 @@ export default function CerebroOlyvia() {
       </header>
 
       <div role="tablist" aria-label="Separadores do Cérebro" className="mt-5 flex gap-1 border-b border-border">
-        {([["agentes", "Agentes e decisões", ind.pede], ["base", "Base de conhecimento", notas]] as const).map(([id, rot, conta]) => {
+        {([["agentes", "Agentes e decisões", "Agentes", ind.pede], ["base", "Base de conhecimento", "Conhecimento", notas]] as const).map(([id, rot, curto, conta]) => {
           const on = aba === id;
           return (
             <button key={id} id={`cerebro-tab-${id}`} type="button" role="tab" aria-selected={on} aria-controls={`cerebro-painel-${id}`} tabIndex={on ? 0 : -1}
@@ -129,7 +129,7 @@ export default function CerebroOlyvia() {
               onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); const o = id === "base" ? "agentes" : "base"; mudar({ aba: o === "base" ? "base" : null }, false); window.setTimeout(() => document.getElementById(`cerebro-tab-${o}`)?.focus(), 0); } }}
               className={cn("-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 px-3 text-sm font-medium transition sm:px-4", FOCO,
                 on ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>
-              {rot}
+              <span className="sm:hidden">{curto}</span><span className="hidden sm:inline">{rot}</span>
               {conta > 0 && <span className={cn("rounded-full px-1.5 py-0.5 text-[11px] font-semibold tabular-nums", on ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")}>{conta.toLocaleString("pt-PT")}</span>}
             </button>
           );
@@ -166,7 +166,7 @@ export default function CerebroOlyvia() {
 
                 <p className="text-sm text-muted-foreground">
                   Procuras o que a Olyvia sabe de um cliente ou de um tema?{" "}
-                  <Link to="/cerebro?aba=base" className={cn("font-semibold text-primary underline-offset-2 hover:underline", FOCO)}>Abrir a base de conhecimento</Link>
+                  <Link to="/cerebro?aba=base" className={cn("inline-flex min-h-11 items-center font-semibold text-primary underline-offset-2 hover:underline", FOCO)}>Abrir a base de conhecimento</Link>
                 </p>
               </>
             )}

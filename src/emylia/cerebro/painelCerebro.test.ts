@@ -35,6 +35,7 @@ describe("os números do Cérebro", () => {
 describe("as propostas parecidas juntam-se", () => {
   it("pelo tipo, sem os números nem o nome da tarefa", () => {
     expect(tipoDaProposta("MO Modelo 1 · canalização não tem técnico")).toBe("Tarefas sem técnico");
+    expect(tipoDaProposta("MO Modelo 2 - Casa de Banho: Remoção de Banheira · montagem de louças e móveis não tem téc…")).toBe("Tarefas sem técnico");
     expect(tipoDaProposta("Canalização está atrasada 2 dias úteis")).toBe("Tarefas atrasadas");
     expect(tipoDaProposta("Pintura já leva mais 3 h do que o previsto")).toBe("Horas a mais nas tarefas");
     expect(tipoDaProposta("Uma coisa nova")).toBe("Uma coisa nova");
