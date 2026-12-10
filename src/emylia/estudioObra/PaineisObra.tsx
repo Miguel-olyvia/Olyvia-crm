@@ -19,7 +19,8 @@ import { EquipasNaObra } from "./EquipasNaObra";
 import { COR_FASE, FASES_OBRA } from "../fasesObra";
 import { dataCurta } from "../planoObra";
 import { blocosForaDaObra, motivoOcupado, obrasDosTecnicos, ocupacaoDosTecnicos, tecnicosDoOficio } from "../preparacaoObra";
-import { equipamentosDaObra, materiaisPorFase, seguranca } from "../obraOps";
+import { ESTADOS_EQ, ESTADOS_MAT_A_MAO, ROTULO_ESTADO_MAT, equipamentosDaObra, materiaisPorFase, seguranca, type EstadoEq, type EstadoMat, type Mat } from "../obraOps";
+import { EtiquetaEstado, type OpcaoEstado } from "./EtiquetaEstado";
 import { RECEBIDO_DE_TESTE, ROTULO_MAT_NOVO, emFalta, equipamentosDasTarefasNovas, materiaisDasTarefasNovas, resumoFalta, type EstadoMatNovo, type MatDaTarefaNova } from "./materiaisTarefasNovas";
 import { enviosDe, TEMPOS_CORRECAO } from "../trabalhoObra";
 import { pontosEncerrar } from "../encerrarObra";
@@ -371,7 +372,24 @@ export function quemPrecisa(d: Negocio, fase: number, nome: string): { ti: numbe
   return { ti: (porSvc ?? daFase)?.ti ?? null, contrato: !!prod };
 }
 const isoDe = (x: Date) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
-const ROTULO_MAT: Record<string, string> = { reservado: "no armazém", recebido: "no armazém", "na obra": "na obra", "na carrinha": "na carrinha" };
+/** 10/12: o menu da etiqueta de um material (os estados que o gestor pode escolher; a caminho pede a data). */
+const OPCOES_MAT: readonly OpcaoEstado<EstadoMat>[] = ESTADOS_MAT_A_MAO.map((v) => ({ v, rot: ROTULO_ESTADO_MAT[v], ...(v === "a chegar" ? { data: true } : {}) }));
+/** 10/12: o menu da etiqueta de uma saída para a obra: muda todos os materiais dela de uma vez. */
+type EstadoSaida = "pronto" | "saiu" | "obra";
+const OPCOES_SAIDA: readonly OpcaoEstado<EstadoSaida>[] = [
+  { v: "pronto", rot: "pronto a sair", sub: "Os materiais estão no armazém" },
+  { v: "saiu", rot: "já saiu", sub: "Vão na carrinha para a obra" },
+  { v: "obra", rot: "na obra", sub: "Já foram entregues na obra" },
+];
+const MAT_DA_SAIDA: Record<EstadoSaida, EstadoMat> = { pronto: "recebido", saiu: "na carrinha", obra: "na obra" };
+const OPCOES_EQ: readonly OpcaoEstado<EstadoEq>[] = ESTADOS_EQ.map((v) => ({ v, rot: v }));
+const TOM_EQ: Record<EstadoEq, string> = {
+  "por receber": "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200", "no armazém": "bg-success/15 text-success",
+  "já saiu": "bg-primary/10 text-primary", "na obra": "bg-success/15 text-success", devolvido: "bg-muted text-muted-foreground",
+};
+/** 10/12: a cor da etiqueta de um material: verde garantido; vermelho se chega tarde; azul pedido ao fornecedor; âmbar o que falta. */
+const tomMat = (m: Mat, tarde: boolean): string => OK_MAT.has(m.estado) ? "bg-success/15 text-success" : tarde ? "bg-destructive/10 text-destructive"
+  : m.estado === "a chegar" || m.estado === "encomendado" ? "bg-primary/10 text-primary" : "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200";
 
 /** 27/11: o chip de cada estado do que falta (âmbar: há um passo a dar; vermelho: está parado; neutro: à espera de outra coisa). */
 const TOM_NOVO: Record<EstadoMatNovo, string> = {
@@ -394,7 +412,7 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
   const porTarefa = [...new Set(novos.map((x) => x.ti))].map((i) => ({ ti: i, L: novos.filter((x) => x.ti === i) })).sort((a, b) => p.tasks[a.ti].dia - p.tasks[b.ti].dia);
   // 27/11 (Rúben: «novo equipamento funciona tal como o step de materiais»): o equipamento que as tarefas novas pedem fora dos dias em que
   // já estava na obra, por receber até alguém o dar como recebido
-  const EQ = equipamentosDasTarefasNovas(p), eqFalta = EQ.filter((e) => !e.recebido);
+  const EQ = equipamentosDasTarefasNovas(p, d.obra.eqManual), eqFalta = EQ.filter((e) => !e.recebido);
   const E = equipamentosDaObra(p), nomesNovas = new Set(p.tasks.filter((t) => t.nova).map((t) => t.nome));
   const temFalta = F.length > 0 || eqFalta.length > 0;
   const [verGarantidos, setVerGarantidos] = useState(false);
@@ -402,6 +420,9 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
   const podeReceber = RECEBIDO_DE_TESTE && podeNeg(S.role, "obra.planear");
   const todos = G.flatMap((g) => g.itens), ok = todos.filter((m) => OK_MAT.has(m.estado)).length;
   const planeia = podeNeg(S.role, "obra.planear");
+  // 10/12 (Rúben: «o gestor não pode ficar dependente disto»): as etiquetas de estado mudam-se com um clique (gestor, admin e o
+  // supervisor desta obra); gravam na obra (matManual, eqManual) e a barra, as saídas e os avisos seguem
+  const mudaEstado = planeia || souSupervisorDe(d);
   const [ti, setTi] = useState<number | null>(null);
   const t = ti != null ? p.tasks[ti] : null;
   const pend = porEncomendarDe(d), sobra = aMais(p);
@@ -418,13 +439,13 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
   const tarde = G.flatMap((g) => g.itens.filter((m) => linhaDe(g.fase, m).tarde));
   // as saídas: os materiais agrupados pelo dia e por quem faz a tarefa que precisa deles
   const saidas = (() => {
-    const M = new Map<string, { dia: number; quando: string; tec: string | null; tarefas: string[]; itens: (typeof todos)[number][]; naObra: boolean; pronto: boolean }>();
+    const M = new Map<string, { dia: number; quando: string; tec: string | null; tarefas: string[]; itens: (typeof todos)[number][]; naObra: boolean; saiu: boolean; pronto: boolean }>();
     for (const g of G) for (const m of g.itens) {
       const x = linhaDe(g.fase, m);
       if (!x.t) continue;
-      const k = `${x.t.dia}:${x.t.tec ?? ""}`, cur = M.get(k) ?? { dia: x.t.dia, quando: x.precisa, tec: x.t.tec, tarefas: [], itens: [], naObra: true, pronto: true };
+      const k = `${x.t.dia}:${x.t.tec ?? ""}`, cur = M.get(k) ?? { dia: x.t.dia, quando: x.precisa, tec: x.t.tec, tarefas: [], itens: [], naObra: true, saiu: true, pronto: true };
       cur.tarefas.push(nomeCurtoTarefa(x.t.nome)); cur.itens.push(m);
-      cur.naObra &&= m.estado === "na obra"; cur.pronto &&= OK_MAT.has(m.estado);
+      cur.naObra &&= m.estado === "na obra"; cur.saiu &&= m.estado === "na obra" || m.estado === "na carrinha"; cur.pronto &&= OK_MAT.has(m.estado);
       M.set(k, cur);
     }
     return [...M.values()].sort((a, b) => a.dia - b.dia);
@@ -442,6 +463,8 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
     const x = m.ec ? novos.find((y) => y.ec === m.ec && y.n === m.n) : undefined;
     return x && x.estado !== "garantido" ? ROTULO_MAT_NOVO[x.estado] : null;
   };
+  const rotuloDoMat = (m: Mat): string => OK_MAT.has(m.estado) || m.manual ? (m.quando ? `chega a ${m.quando}` : ROTULO_ESTADO_MAT[m.estado])
+    : m.quando ? `chega a ${m.quando}` : rotuloNovo(m) ?? ROTULO_ESTADO_MAT[m.estado] ?? m.estado;
   const precisaA = (t: Tarefa) => (dias[t.dia] ? dataCurta(dias[t.dia]) : `dia ${t.dia + 1}`);
   const quandoE = (k: number) => (dias[k] ? dataCurta(dias[k]) : `dia ${k + 1}`);
   return (
@@ -567,12 +590,18 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
                           {x.t && <span className="block text-xs text-muted-foreground">Precisa a {x.precisa} · <button type="button" title={x.t.nome} onClick={() => setTi(x.ti)} className="underline-offset-2 hover:underline">{nomeCurtoTarefa(x.t.nome)}</button></span>}
                           {x.tarde && <span className="block text-xs font-medium text-destructive">Chega depois de a tarefa começar</span>}
                         </span>
-                        <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", OK_MAT.has(m.estado) ? "bg-success/15 text-success" : x.tarde ? "bg-destructive/10 text-destructive" : "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200")}>
-                          {OK_MAT.has(m.estado) ? ((m as { manual?: true }).manual ? "recebido" : ROTULO_MAT[m.estado] ?? m.estado) : m.quando ? `chega a ${m.quando}` : rotuloNovo(m) ?? m.estado}
-                        </span>
-                        {/* 27/11 (Rúben: «ajustar à mão os materiais (gerir)»): a data prevista e o recebido, à mão */}
-                        {planeia && <GerirMaterial n={m.n} manual={d.obra.matManual?.[m.n]} pronto={OK_MAT.has(m.estado) && !(m as { manual?: true }).manual}
-                          mudar={(x) => run(() => A.materialManual(d.id, m.n, x))} />}
+                        {/* 10/12 (Rúben: «clicar nas tags dos materiais e mudar para outra»): a etiqueta abre os estados; à mão fica por cima
+                            do Inventário até «Como o Inventário diz». Substitui o «Recebido» e a data de 27/11 (estão no menu). */}
+                        {(() => {
+                          const rot = rotuloDoMat(m);
+                          return (
+                            <EtiquetaEstado titulo={m.n} rotulo={rot} tom={tomMat(m, x.tarde)} opcoes={OPCOES_MAT} pode={mudaEstado}
+                              atual={m.estado === "reservado" ? "recebido" : m.estado} manual={!!m.manual} dataAtual={m.chega ?? null}
+                              inventario={m.manual && m.doInv ? ROTULO_ESTADO_MAT[m.doInv] : null}
+                              repor={m.manual ? { rot: "Como o Inventário diz", fn: () => run(() => A.estadoMaterial(d.id, [{ n: m.n, de: rot }], null)) } : null}
+                              mudar={(v, data) => run(() => A.estadoMaterial(d.id, [{ n: m.n, de: rot }], v, data))} />
+                          );
+                        })()}
                       </li>
                     );
                   })}
@@ -601,9 +630,18 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
                     <span className="block text-sm font-medium">{e.n}{nova && <span className="ml-1.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">tarefa nova</span>}</span>
                     <span className="block text-xs text-muted-foreground">{quandoE(e.dia)}{e.fim - 1 > e.dia ? ` a ${quandoE(e.fim - 1)}` : ""} · {e.tarefas.map(nomeCurtoTarefa).join(", ")}</span>
                   </span>
-                  <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", EQ.some((x) => x.n === e.n && x.recebido) ? TOM_NOVO.garantido : e.origem === "Aluguer" ? "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200" : "bg-muted text-muted-foreground")}>
-                    {e.origem === "Aluguer" ? `aluguer${e.de ? ` · ${e.de}` : ""}` : e.origem === "Frota" ? "Frota" : "armazém"}{EQ.some((x) => x.n === e.n && x.recebido) ? " · recebido para a tarefa nova" : ""}
-                  </span>
+                  {(() => {
+                    // 10/12: o estado à mão (já saiu, na obra, devolvido…); sem ele, de onde vem, como antes
+                    const em = d.obra.eqManual?.[e.n], origem = e.origem === "Aluguer" ? `aluguer${e.de ? ` · ${e.de}` : ""}` : e.origem === "Frota" ? "Frota" : "armazém";
+                    const rot = em ? em.estado : `${origem}${EQ.some((x) => x.n === e.n && x.recebido) ? " · recebido para a tarefa nova" : ""}`;
+                    const tom = em ? TOM_EQ[em.estado] : EQ.some((x) => x.n === e.n && x.recebido) ? TOM_NOVO.garantido : e.origem === "Aluguer" ? "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200" : "bg-muted text-muted-foreground";
+                    return (
+                      <EtiquetaEstado titulo={e.n} rotulo={rot} tom={tom} opcoes={OPCOES_EQ} pode={mudaEstado && e.origem !== "Frota"} atual={em?.estado ?? null}
+                        inventario={em ? `vem de: ${origem}` : null}
+                        repor={em ? { rot: "Tirar o estado (mostra de onde vem)", fn: () => run(() => A.estadoEquipamento(d.id, e.n, em.estado, null)) } : null}
+                        mudar={(v) => run(() => A.estadoEquipamento(d.id, e.n, rot, v))} />
+                    );
+                  })()}
                 </li>
               );
             })}
@@ -629,9 +667,18 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
                     <span className="block text-xs text-muted-foreground">{x.itens.map((m) => `${m.n} · ${nfmt(m.q)} ${m.un}`).join(" · ")}</span>
                   </span>
                 </span>
-                <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", x.naObra ? "bg-success/15 text-success" : x.pronto ? "bg-primary/10 text-primary" : "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200")}>
-                  {x.naObra ? "na obra" : x.pronto ? "pronto a sair" : "ainda não está no armazém"}
-                </span>
+                {(() => {
+                  // 10/12: a etiqueta da saída muda os materiais dela todos (pronto a sair = no armazém; já saiu = na carrinha; na obra)
+                  const rot = x.naObra ? "na obra" : x.saiu ? "já saiu" : x.pronto ? "pronto a sair" : "ainda não está no armazém";
+                  const L = [...new Map(x.itens.map((m) => [m.n, { n: m.n, de: rotuloDoMat(m) }])).values()], aMao = x.itens.some((m) => m.manual);
+                  return (
+                    <EtiquetaEstado titulo={`Saída de ${x.quando}${x.tec ? ` · ${primeiro(nomeTec(x.tec))}` : ""}`} rotulo={rot}
+                      tom={x.naObra ? "bg-success/15 text-success" : x.saiu || x.pronto ? "bg-primary/10 text-primary" : "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200"}
+                      opcoes={OPCOES_SAIDA} pode={mudaEstado} atual={x.naObra ? "obra" : x.saiu ? "saiu" : x.pronto ? "pronto" : null} manual={aMao}
+                      repor={aMao ? { rot: "Como o Inventário diz", fn: () => run(() => A.estadoMaterial(d.id, L, null)) } : null}
+                      mudar={(v) => run(() => A.estadoMaterial(d.id, L, MAT_DA_SAIDA[v]))} />
+                  );
+                })()}
               </li>
             ))}
           </ol>
@@ -907,27 +954,5 @@ export function Aba({ on, rot, n, aviso, onClick, icone }: { on: boolean; rot: s
       <span className="relative" aria-hidden="true">{icone}</span><span className="relative">{rot}</span>
       {!!n && <span className={cn("relative rounded-full px-1.5 text-xs tabular-nums", on ? "bg-background/20" : aviso ? "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200" : "bg-muted")}>{n}</span>}
     </button>
-  );
-}
-
-/** 27/11 (Rúben: «permitir ajustar à mão os materiais (gerir)»): num material por receber, a data prevista de chegada e o «Recebido»;
- *  num recebido à mão, desfazer. Os que o Inventário já dá como no armazém ou na obra não se mexem aqui. */
-function GerirMaterial({ n, manual, pronto, mudar }: { n: string; manual?: { chega?: string; recebido?: string }; pronto: boolean;
-  mudar: (m: { chega?: string | null; recebido?: boolean }) => void }) {
-  if (pronto) return null;
-  if (manual?.recebido) return (
-    <button type="button" onClick={() => mudar({ recebido: false })} aria-label={`Desfazer o recebido de ${n}`}
-      className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-medium text-muted-foreground hover:bg-muted">
-      <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />Desfazer</button>
-  );
-  return (
-    <span className="flex shrink-0 items-center gap-1.5">
-      <label className="sr-only" htmlFor={`chega-${n}`}>Chega a (data prevista) de {n}</label>
-      <input id={`chega-${n}`} type="date" value={manual?.chega ?? ""} onChange={(e) => mudar({ chega: e.target.value || null })}
-        title="Data prevista de chegada (à mão)" className="h-9 rounded-lg border border-input bg-background px-2 text-xs" />
-      <button type="button" onClick={() => mudar({ recebido: true })} aria-label={`Recebido: ${n}`} title="Dá o material como recebido (à mão)"
-        className="inline-flex min-h-9 items-center gap-1 rounded-full border border-input bg-card px-3 text-xs font-medium hover:border-success hover:text-success">
-        <Check className="h-3.5 w-3.5" aria-hidden="true" />Recebido</button>
-    </span>
   );
 }

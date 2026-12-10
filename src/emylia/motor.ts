@@ -9,7 +9,7 @@ import type { ObraImportada } from "./importarObra/tipos";
 import { erroZonasLinha, limparZonas, porZona, type GrupoZona, type ZonaLinha } from "./zonasOrcamento";
 import { anteciparInicio, diferencas, fimDe, guardarBase, inicioMinimo, mudarDuracao, mudarExtensao, mudarHoras, mudarInicio, reporBase, type BaseTarefa } from "./ajustesPlano";
 import { diasSemTrabalho, extensaoDasPartes, partesDe, type ParteBarra } from "./partesBarra";
-import { NOME_SEGURANCA, faltaParaFeita, fotoExemplo, type EntradaDiario, type ExecTarefa } from "./obraOps";
+import { NOME_SEGURANCA, ROTULO_ESTADO_MAT, faltaParaFeita, fotoExemplo, type EntradaDiario, type EstadoEq, type EstadoMat, type ExecTarefa, type MatManual } from "./obraOps";
 import { comLigacao, comRestricao, conflitosNovos, ocupacaoDaObra, estadoVivo as estadoVivoTarefa, nomeCurtoTarefa, porqueNaoLigar, replanear, replanearLigacao, simularAtraso } from "./estudioObra/planoVivo";
 import { porNaTarefa, type RetratoPlano } from "./estudioObra/passosObra";
 import { lerQuemAssina } from "./estudioObra/quemAssina";
@@ -530,7 +530,10 @@ export interface Negocio {
     ecsAjuste?: EcAjuste[];
     /** 27/11 (Rúben: «permitir ajustar à mão os materiais (gerir) no plano da obra, tab materiais»): por material (o nome), a data prevista
      *  de chegada escrita à mão (ISO; ex.: o prazo que o fornecedor deu à Susana) e quando foi dado como recebido. Por cima do Inventário. */
-    matManual?: Record<string, { chega?: string; recebido?: string; nota?: string }>;
+    matManual?: Record<string, MatManual>;
+    /** 10/12 (Rúben: «o gestor não pode ficar dependente disto»): por equipamento (o nome), o estado posto à mão na etiqueta (no armazém,
+     *  já saiu, na obra, devolvido…), quando e por quem. */
+    eqManual?: Record<string, { estado: EstadoEq; em: string; quem?: string }>;
     /** 29/11 (Rúben: «uma equipa multifacetada não deve estar a substituir as funções de outra equipa; pode entrar sem tarefas, entra
      *  na obra como backup»): as equipas (ids) que estão na obra como reserva, sem tarefas. */
     equipasReserva?: string[];
@@ -5448,6 +5451,40 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (Object.keys(x).length) M[n] = x; else delete M[n];
       log(d, m.recebido === true ? `Material recebido (à mão): ${n}` : m.recebido === false ? `Material volta a por receber: ${n}`
         : m.chega !== undefined ? (x.chega ? `Material ${n}: chega a ${x.chega.slice(8, 10)}/${x.chega.slice(5, 7)} (à mão)` : `Material ${n}: sem data prevista`) : `Material ${n}: nota`);
+    },
+    /** 10/12 (Rúben: «eu podia simplesmente clicar nas tags dos materiais e mudar para outra, por vezes eu já tenho o material mas o
+     *  sistema ainda está atrasado porque alguém não atualizou. O gestor não pode ficar dependente disto»): o estado de um ou mais
+     *  materiais, escolhido na etiqueta (no Estúdio da obra, separador Materiais, ou numa saída para a obra). Fica na obra (matManual), por
+     *  cima do Inventário: a barra «garantidos», as saídas, os avisos e o Hoje leem-no (materiaisPorFase). `para` null: volta ao que o
+     *  Inventário diz. `de`: o rótulo que a etiqueta mostrava, para o histórico («em falta → no armazém»). Gestor, admin e o supervisor
+     *  da obra. */
+    estadoMaterial(id: number, L: readonly { n: string; de: string }[], para: EstadoMat | null, chega?: string | null) {
+      const d = deal(id);
+      if (!L.length || !exigeNaObra(d, "obra.planear")) return;
+      const M: Record<string, MatManual> = (d.obra.matManual ??= {});
+      const dia = chega && /^\d{4}-\d{2}-\d{2}$/.test(chega) ? chega : undefined;
+      for (const { n } of L) {
+        const x: MatManual = { ...(M[n] ?? {}) };
+        delete x.recebido; delete x.chega; delete x.estado; delete x.em;
+        if (para) { x.estado = para; x.em = isoDia(new Date()); if (para === "a chegar" && dia) x.chega = dia; }
+        if (Object.keys(x).length) M[n] = x; else delete M[n];
+      }
+      if (!Object.keys(M).length) delete d.obra.matManual;
+      const rot = para ? `${ROTULO_ESTADO_MAT[para]}${para === "a chegar" && dia ? ` (chega a ${dia.slice(8, 10)}/${dia.slice(5, 7)})` : ""}` : "como o Inventário diz";
+      const quem = quemNaObra(d);
+      log(d, L.length === 1 ? `Material ${L[0].n}: ${L[0].de} → ${rot} (à mão, ${quem})`
+        : `${L.length} materiais (${L.map((x) => x.n).join(", ")}): ${[...new Set(L.map((x) => x.de))].join(" / ")} → ${rot} (à mão, ${quem})`);
+      avisar({ msg: para ? `Agora: ${ROTULO_ESTADO_MAT[para]}` : "Como o Inventário diz", sub: L.length === 1 ? L[0].n : `${L.length} materiais`, kind: "ok" });
+    },
+    /** 10/12: o estado de um equipamento, escolhido na etiqueta (já saiu, na obra, devolvido…). `para` null: volta a mostrar de onde vem. */
+    estadoEquipamento(id: number, n: string, de: string, para: EstadoEq | null) {
+      const d = deal(id);
+      if (!exigeNaObra(d, "obra.planear")) return;
+      const E = (d.obra.eqManual ??= {}), quem = quemNaObra(d);
+      if (para) E[n] = { estado: para, em: isoDia(new Date()), quem }; else delete E[n];
+      if (!Object.keys(E).length) delete d.obra.eqManual;
+      log(d, `Equipamento ${n}: ${de} → ${para ?? "sem estado"} (à mão, ${quem})`);
+      avisar({ msg: para ? `Agora: ${para}` : "Sem estado à mão", sub: n, kind: "ok" });
     },
     /** 27/11 (Rúben: «a obra sem técnicos, determinam isso depois»): o gestor escolhe os técnicos depois. Ligado, as tarefas do plano por
      *  aprovar ficam sem técnico e não voltam a ser escolhidas sozinhas; desligado, o plano volta a propor os técnicos livres. */

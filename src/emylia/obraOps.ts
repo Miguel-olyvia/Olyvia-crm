@@ -183,7 +183,27 @@ export function equipamentosDaObra(p: Plano): Equip[] {
 export type EstadoMat = "na obra" | "na carrinha" | "reservado" | "recebido" | "a chegar" | "encomendado" | "por encomendar" | "em falta";
 export interface Mat { n: string; q: number; un: string; estado: EstadoMat; quando?: string; forn?: string;
   /** 23/11: a data prometida pelo fornecedor (ISO), para comparar com o dia da tarefa que precisa do material */ chega?: string;
-  /** 27/11: a encomenda de ajuste de onde vem (EC-<id>-A<k>), nas linhas das tarefas novas; sem ela, é da encomenda inicial */ ec?: string }
+  /** 27/11: a encomenda de ajuste de onde vem (EC-<id>-A<k>), nas linhas das tarefas novas; sem ela, é da encomenda inicial */ ec?: string;
+  /** 10/12: o estado foi posto à mão (matManual) por cima do Inventário; `doInv`: o que o Inventário (ou a encomenda) dizia */
+  manual?: true; doInv?: EstadoMat }
+
+/** 10/12 (Rúben: «eu podia simplesmente clicar nas tags dos materiais e mudar para outra, por vezes eu já tenho o material mas o sistema
+ *  ainda está atrasado porque alguém não atualizou»): o que o gestor escreve à mão num material da obra (o nome é a chave). `estado` manda
+ *  por cima do Inventário, nos dois sentidos, até alguém o tirar («Como o Inventário diz»). `recebido` e `chega` são os de 27/11. */
+export interface MatManual { chega?: string; recebido?: string; nota?: string; estado?: EstadoMat; em?: string }
+/** 10/12: o rótulo de cada estado, o mesmo em todo o lado (a etiqueta, o menu e o histórico). */
+export const ROTULO_ESTADO_MAT: Record<EstadoMat, string> = {
+  "na obra": "na obra", "na carrinha": "na carrinha", reservado: "no armazém", recebido: "no armazém", "a chegar": "a caminho",
+  encomendado: "encomendado", "por encomendar": "por encomendar", "em falta": "em falta",
+};
+/** 10/12: os estados que o gestor pode escolher na etiqueta (reservado e recebido são o mesmo «no armazém»: à mão fica «recebido»). */
+export const ESTADOS_MAT_A_MAO: readonly EstadoMat[] = ["recebido", "na carrinha", "na obra", "a chegar", "encomendado", "em falta"];
+
+/** 10/12: o estado de um equipamento na obra, posto à mão (obra.eqManual). Sem ele, a etiqueta diz de onde vem (armazém, aluguer, Frota). */
+export type EstadoEq = "por receber" | "no armazém" | "já saiu" | "na obra" | "devolvido";
+export const ESTADOS_EQ: readonly EstadoEq[] = ["por receber", "no armazém", "já saiu", "na obra", "devolvido"];
+/** 10/12: os estados de um equipamento que contam como recebido (para o destaque das tarefas novas). */
+export const EQ_RECEBIDO = new Set<EstadoEq>(["no armazém", "já saiu", "na obra"]);
 /** A fase em que o material entra, só pelo nome. 02/11: mora em fasesObra.ts (a regra única); fica aqui para os imports de sempre. */
 export { faseDoMaterial };
 
@@ -255,10 +275,15 @@ export function materiaisPorFase(d: Negocio, inv?: ResumoEcNeg | null, lidas?: r
 
 const PRONTO_MAT = new Set<EstadoMat>(["na obra", "na carrinha", "reservado", "recebido"]);
 /** 27/11: um material com o que se escreveu à mão: recebido passa a «recebido»; com data prevista e ainda por receber, «a chegar» nessa data. */
-export function aplicarManual<T extends Mat>(x: T, m?: { chega?: string; recebido?: string }): T & { manual?: true } {
+export function aplicarManual<T extends Mat>(x: T, m?: MatManual): T & { manual?: true } {
   if (!m) return x;
-  if (m.recebido && !PRONTO_MAT.has(x.estado)) return { ...x, estado: "recebido", quando: undefined, chega: undefined, manual: true };
-  if (m.chega && !PRONTO_MAT.has(x.estado)) return { ...x, estado: "a chegar", quando: `${m.chega.slice(8, 10)}/${m.chega.slice(5, 7)}`, chega: m.chega, manual: true };
+  // 10/12: o estado escolhido na etiqueta manda, para a frente ou para trás (o Inventário pode estar atrasado ou adiantado)
+  if (m.estado) {
+    const chega = m.estado === "a chegar" ? m.chega : undefined;
+    return { ...x, estado: m.estado, quando: chega ? `${chega.slice(8, 10)}/${chega.slice(5, 7)}` : undefined, chega, manual: true, doInv: x.estado };
+  }
+  if (m.recebido && !PRONTO_MAT.has(x.estado)) return { ...x, estado: "recebido", quando: undefined, chega: undefined, manual: true, doInv: x.estado };
+  if (m.chega && !PRONTO_MAT.has(x.estado)) return { ...x, estado: "a chegar", quando: `${m.chega.slice(8, 10)}/${m.chega.slice(5, 7)}`, chega: m.chega, manual: true, doInv: x.estado };
   return x;
 }
 

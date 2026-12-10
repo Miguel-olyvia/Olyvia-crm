@@ -11,7 +11,7 @@
 //  · garantido: reservado no armazém, na carrinha ou na obra.
 // O separador Materiais põe em destaque o que não está garantido; o aviso de quando se junta a tarefa usa o mesmo resumo.
 import type { Negocio, Plano, Tarefa } from "../motor";
-import { equipamentosDaObra } from "../obraOps";
+import { EQ_RECEBIDO, equipamentosDaObra, type EstadoEq, type EstadoMat } from "../obraOps";
 import { linhaDoResumo, type LinhaResumoNeg, type ResumoEcNeg } from "../inventario/ponteNegocios";
 import { ajusteDisponivel, contaParaAjuste, ecDaAdenda } from "../encomendasAjuste";
 
@@ -85,15 +85,28 @@ export function materiaisDasTarefasNovas(d: Negocio, inv?: ResumoEcNeg | null): 
       }
     }
   });
-  return out;
+  // 10/12 (Rúben: «por vezes eu já tenho o material mas o sistema ainda está atrasado»): o estado escolhido à mão na etiqueta do
+  // material (obra.matManual) conta também aqui, para a frente: no armazém, na carrinha ou na obra fica garantido; a caminho ou
+  // encomendado deixa de estar por encomendar. Para trás (em falta) não: o que falta e se encomenda segue o Inventário.
+  const M = d.obra.matManual ?? {};
+  return out.map((x) => {
+    const e = M[x.n]?.estado;
+    if (!e || x.estado === "garantido") return x;
+    if (PRONTO_A_MAO.has(e)) return { ...x, estado: "garantido" as const, recebido: true as const };
+    if (e === "a chegar") return { ...x, estado: "a chegar" as const, ...(M[x.n]?.chega ? { chega: M[x.n]!.chega } : {}) };
+    if (e === "encomendado") return { ...x, estado: "encomendado" as const };
+    return x;
+  });
 }
+const PRONTO_A_MAO = new Set<EstadoMat>(["na obra", "na carrinha", "reservado", "recebido"]);
 
 /* ------------------------------------------------------------------ os equipamentos das tarefas novas */
 // 27/11 (Rúben: «novo equipamento funciona tal como o step de materiais»): o equipamento que uma tarefa nova pede fora dos dias em que já
 // estava na obra (para as tarefas do contrato) entra no destaque como os materiais: por receber (do armazém ou de aluguer) até alguém o dar
 // como recebido. A carrinha da Frota não conta (vai todos os dias).
 export interface EquipDaTarefaNova { n: string; origem: "Armazém" | "Aluguer"; de?: string; tarefas: number[]; dia: number; fim: number; recebido: boolean }
-export function equipamentosDasTarefasNovas(p: Plano | null | undefined): EquipDaTarefaNova[] {
+/** `eqm`: 10/12, o estado dos equipamentos posto à mão (obra.eqManual): no armazém, já saiu ou na obra conta como recebido. */
+export function equipamentosDasTarefasNovas(p: Plano | null | undefined, eqm?: Record<string, { estado: EstadoEq }> | null): EquipDaTarefaNova[] {
   if (!p || p.estado === "concluída") return [];
   return equipamentosDaObra(p).flatMap((e) => {
     if (e.origem === "Frota") return [];
@@ -103,7 +116,7 @@ export function equipamentosDasTarefasNovas(p: Plano | null | undefined): EquipD
     const fora = ts.filter(({ t }) => t.nova && (!velhas.length || t.dia < ini || t.dia + t.dur > fim));
     if (!fora.length) return [];
     return [{ n: e.n, origem: e.origem, ...(e.de ? { de: e.de } : {}), tarefas: fora.map((x) => x.i), dia: Math.min(...fora.map((x) => x.t.dia)), fim: Math.max(...fora.map((x) => x.t.dia + x.t.dur)),
-      recebido: fora.every(({ t }) => !!t.recebidos?.some((r) => r.n === e.n)) }];
+      recebido: (!!eqm?.[e.n] && EQ_RECEBIDO.has(eqm[e.n].estado)) || fora.every(({ t }) => !!t.recebidos?.some((r) => r.n === e.n)) }];
   });
 }
 
