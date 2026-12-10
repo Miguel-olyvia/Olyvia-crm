@@ -5,6 +5,7 @@ import { useTranslation } from "@/hooks/useTranslation";
 import { EstadoChip, OrigemChip, PrazoTexto } from "../comum/Etiquetas";
 import { prazoAtual } from "../lib/prazos";
 import type { Denuncia, Responsavel } from "../lib/tipos";
+import { CARTAO } from "./aspeto";
 
 interface ListaDenunciasProps {
   denuncias: readonly Denuncia[];
@@ -20,14 +21,14 @@ export function ListaDenuncias({ denuncias, hoje, responsaveis, onAbrir }: Lista
   const { t } = useTranslation();
   const nomeDoResponsavel = (id: string | null): string | null => responsaveis.find((r) => r.id === id)?.nome ?? null;
   if (denuncias.length === 0) {
-    return <p role="status" className="rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground">{t("cd.lista.vazia")}</p>;
+    return <p role="status" className="rounded-[20px] border border-dashed border-primary/25 bg-card/70 p-8 text-center text-sm text-muted-foreground dark:border-primary/30">{t("cd.lista.vazia")}</p>;
   }
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
+    <div className={`overflow-x-auto ${CARTAO} [&_thead_tr]:bg-primary/[0.035] dark:[&_thead_tr]:bg-primary/10 [&_tbody_tr:hover]:bg-primary/[0.05] dark:[&_tbody_tr:hover]:bg-primary/10`}>
       <Table aria-label={t("cd.lista.titulo")}>
         <TableHeader>
           <TableRow>
-            {COLUNAS.map((c) => <TableHead key={c} className="h-10 whitespace-nowrap">{t(`cd.coluna.${c}`)}</TableHead>)}
+            {COLUNAS.map((c) => <TableHead key={c} className="h-11 whitespace-nowrap text-xs font-bold tracking-[0.02em]">{t(`cd.coluna.${c}`)}</TableHead>)}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -36,7 +37,7 @@ export function ListaDenuncias({ denuncias, hoje, responsaveis, onAbrir }: Lista
               <TableCell className="py-0">
                 <button
                   type="button"
-                  className={`h-11 whitespace-nowrap rounded-sm px-1 font-mono text-sm font-medium underline-offset-2 hover:underline ${FOCO}`}
+                  className={`h-11 whitespace-nowrap rounded-sm px-1 font-mono text-sm font-semibold text-violet-700 underline-offset-2 hover:underline dark:text-violet-300 ${FOCO}`}
                   onClick={(e) => { e.stopPropagation(); onAbrir(d.id); }}
                   aria-label={t("cd.lista.abrir", { codigo: d.codigo })}
                 >

@@ -32,8 +32,8 @@ export function partirResumo(resumo: string): MetricaHero[] | null {
   return metricas;
 }
 
-/** A grelha ténue por cima do gradiente (decorativa), a desvanecer para a esquerda. */
-function Grelha() {
+/** A grelha ténue por cima do gradiente (decorativa), a desvanecer para a esquerda. Também para os heróis por herança (`HEROI_HERANCA`). */
+export function GrelhaRh() {
   return (
     <span
       aria-hidden="true"
@@ -70,7 +70,7 @@ export function HeroRh({ titulo, subtitulo, resumo, acoes, className }: HeroRhPr
         className,
       )}
     >
-      <Grelha />
+      <GrelhaRh />
       <div className="relative z-[1] flex flex-wrap items-end justify-between gap-7">
         <div className="flex min-w-0 max-w-[560px] flex-col gap-3">
           <h1 className="flex flex-wrap items-center gap-3 text-4xl font-extrabold leading-none tracking-[-0.04em] sm:text-[56px]">

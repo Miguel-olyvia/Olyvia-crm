@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Textarea } from "@/components/ui/textarea";
 import { BlocoLocal, BlocoPessoa, BlocoVinculo } from "@/components/rh-exemplo/organizacao/CamposLigacao";
 import { useFormLigacao } from "@/components/rh-exemplo/organizacao/useFormLigacao";
+import { BOTAO_CONTORNO, BOTAO_GRADIENTE } from "@/components/rh-exemplo/visual/estilos";
 import { useTranslation } from "@/hooks/useTranslation";
 import type { EstadoOrganizacao, EstruturaOrg, PedidoLigacao, PessoaOrg, ResultadoGravacao } from "@/components/rh-exemplo/organizacao/tipos";
 
@@ -39,7 +40,7 @@ function Corpo(p: FormularioLigacaoProps) {
         <Label htmlFor="rhOrg-desde">{t("rhOrg.form.desde")}</Label>
         <input
           id="rhOrg-desde" type="date" value={f.desde} onChange={(e) => f.setDesde(e.target.value)}
-          className="flex min-h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex min-h-11 w-full rounded-xl border border-input bg-card px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
       </div>
       <div className="space-y-1.5">
@@ -48,8 +49,8 @@ function Corpo(p: FormularioLigacaoProps) {
       </div>
       {f.erro && <p role="alert" className="text-sm text-destructive">{f.mensagemErro ?? t(`rhOrg.erro.${f.erro}`)}</p>}
       <SheetFooter className="mt-auto gap-2 sm:space-x-0">
-        <Button type="button" variant="outline" className="min-h-11" onClick={p.aoFechar}>{t("rhOrg.form.cancelar")}</Button>
-        <Button type="submit" className="min-h-11" disabled={f.aGuardar}>{t("rhOrg.form.guardar")}</Button>
+        <Button type="button" variant="outline" className={`min-h-11 ${BOTAO_CONTORNO}`} onClick={p.aoFechar}>{t("rhOrg.form.cancelar")}</Button>
+        <Button type="submit" className={`min-h-11 rounded-xl font-bold ${BOTAO_GRADIENTE}`} disabled={f.aGuardar}>{t("rhOrg.form.guardar")}</Button>
       </SheetFooter>
     </form>
   );

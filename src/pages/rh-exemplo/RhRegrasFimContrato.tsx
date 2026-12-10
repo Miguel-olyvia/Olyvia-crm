@@ -33,6 +33,9 @@ import {
   type RegraFimContratoOrg,
 } from "@/components/rh-exemplo/lib/fimContrato";
 import { toast } from "@/lib/toast";
+import { HeroRh } from "@/components/rh-exemplo/visual/HeroRh";
+import { ALERTA_ERRO, BOTAO_GRADIENTE, CONTEUDO_CONFIG_RH, HERO_COMPACTO } from "@/components/rh-exemplo/visual/estilos";
+import { cn } from "@/lib/utils";
 
 function formDaRegra(regra: RegraFimContratoOrg): FormRegraFimContrato & { ativo: boolean } {
   return {
@@ -86,15 +89,12 @@ export default function RhRegrasFimContrato() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className={cn("space-y-5", CONTEUDO_CONFIG_RH)}>
       <VoltarAPessoas />
-      <div>
-        <h1 className="text-2xl font-bold">{t("hr.fimContrato.config.titulo")}</h1>
-        <p className="text-muted-foreground">{t("hr.fimContrato.config.descricao")}</p>
-      </div>
+      <HeroRh className={HERO_COMPACTO} titulo={t("hr.fimContrato.config.titulo")} subtitulo={t("hr.fimContrato.config.descricao")} />
 
       {error ? (
-        <p className="text-sm text-destructive" role="alert">
+        <p className={ALERTA_ERRO} role="alert">
           {t("hr.fimContrato.config.erroLeitura")}
         </p>
       ) : null}
@@ -130,7 +130,7 @@ export default function RhRegrasFimContrato() {
 
           <p className="text-xs text-muted-foreground">{t("hr.fimContrato.config.excepcaoNota")}</p>
 
-          <Button onClick={() => void submeter()} disabled={isSaving}>
+          <Button onClick={() => void submeter()} disabled={isSaving} className={cn("min-h-11 rounded-xl px-6 font-bold", BOTAO_GRADIENTE)}>
             {isSaving && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
             {t("common.save")}
           </Button>

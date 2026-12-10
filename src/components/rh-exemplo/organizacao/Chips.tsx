@@ -4,16 +4,20 @@ import { ICONE_TIPO } from "@/components/rh-exemplo/organizacao/iconesTipo";
 import { useTranslation } from "@/hooks/useTranslation";
 import type { TipoNo } from "@/components/rh-exemplo/organizacao/tipos";
 
-/** A cor nunca é o único indicador: cada tipo tem também um ícone e a palavra. */
+/**
+ * A cor nunca é o único indicador: cada tipo tem também um ícone e a palavra. Os quatro tons são os do protótipo e
+ * distinguem-se entre si (grupo cheio a roxo profundo, empresa lilás, filial rosa, centro azul); a legenda usa estes chips.
+ */
 const COR_TIPO: Record<TipoNo, string> = {
-  grupo: "border-foreground/30 bg-muted text-foreground",
-  empresa: "border-sky-600/40 bg-sky-50 text-sky-900 dark:bg-sky-950/60 dark:text-sky-200",
-  filial: "border-emerald-600/40 bg-emerald-50 text-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200",
-  centro: "border-amber-600/40 bg-amber-50 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200",
+  grupo: "border-transparent bg-violet-950 text-white dark:bg-violet-200 dark:text-violet-950",
+  empresa: "border-primary/30 bg-primary/10 text-violet-700 dark:bg-primary/20 dark:text-violet-200",
+  filial: "border-accent/30 bg-accent/10 text-pink-700 dark:bg-accent/20 dark:text-pink-200",
+  centro: "border-sky-600/30 bg-sky-100 text-sky-800 dark:bg-sky-500/15 dark:text-sky-200",
 };
 
-const COR_NOUTRO = "border-violet-600/40 bg-violet-50 text-violet-900 dark:bg-violet-950/60 dark:text-violet-200";
-const BASE = "inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium";
+/** «Trabalha noutro centro»: âmbar e tracejado, para não se confundir com nenhum tipo de nó. */
+const COR_NOUTRO = "border-dashed border-amber-600/50 bg-amber-50 text-amber-800 dark:border-amber-400/40 dark:bg-amber-500/15 dark:text-amber-200";
+const BASE = "inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold";
 
 export function ChipTipo({ tipo }: { tipo: TipoNo }) {
   const { t } = useTranslation();
@@ -37,7 +41,7 @@ export function ChipNoutroCentro({ texto }: { texto?: string }) {
   );
 }
 
-const COR_CHEFIA = "border-primary/40 bg-primary/10 text-foreground";
+const COR_CHEFIA = "border-transparent bg-pink-700 text-white dark:bg-pink-300 dark:text-pink-950";
 
 /** «Chefia»: a pessoa tem equipa. Texto e ícone, nunca só cor. */
 export function ChipChefia() {

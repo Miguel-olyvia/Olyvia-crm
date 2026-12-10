@@ -11,7 +11,9 @@ import { ChipTipo } from "@/components/rh-exemplo/organizacao/Chips";
 import { DadosNo } from "@/components/rh-exemplo/organizacao/DadosNo";
 import { ListaPessoasNo } from "@/components/rh-exemplo/organizacao/ListaPessoasNo";
 import { ligacoesDoCentro, ligacoesDoVinculo } from "@/components/rh-exemplo/organizacao/arvore";
+import { BOTAO_GRADIENTE, TITULO_SECCAO } from "@/components/rh-exemplo/visual/estilos";
 import { useTranslation } from "@/hooks/useTranslation";
+import { cn } from "@/lib/utils";
 import type { EstadoOrganizacao, EstruturaOrg, NoOrg, PessoaOrg } from "@/components/rh-exemplo/organizacao/tipos";
 
 interface PainelNoProps {
@@ -39,13 +41,13 @@ export function PainelNo({ est, estado, pessoas, no, aoFechar, aoLigar, aoAltera
           <>
             <SheetHeader className="pr-8">
               <div className="flex flex-wrap items-center gap-2">
-                <SheetTitle>{no.nome}</SheetTitle>
+                <SheetTitle className={cn(TITULO_SECCAO, "text-xl")}>{no.nome}</SheetTitle>
                 <ChipTipo tipo={no.tipo} />
               </div>
               <SheetDescription>{t("rhOrg.painel.desc", { tipo: t(`rhOrg.tipo.${no.tipo}`), n })}</SheetDescription>
               {podeAlterar && (
                 <div>
-                  <Button type="button" size="sm" className="min-h-11 gap-1.5" onClick={aoLigar}>
+                  <Button type="button" size="sm" className={cn("min-h-11 gap-1.5 rounded-xl font-bold", BOTAO_GRADIENTE)} onClick={aoLigar}>
                     <UserPlus className="h-4 w-4" aria-hidden="true" />
                     {t("rhOrg.ligarPessoa")}
                   </Button>

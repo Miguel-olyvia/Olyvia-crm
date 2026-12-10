@@ -20,7 +20,11 @@ import { LegendaOrganizacao } from "@/components/rh-exemplo/organizacao/LegendaO
 import { PainelNo } from "@/components/rh-exemplo/organizacao/PainelNo";
 import { usePaginaOrganizacao } from "@/components/rh-exemplo/organizacao/usePaginaOrganizacao";
 import { usePermissions } from "@/components/rh-exemplo/hooks/usePermissions";
+import { CartaoRh } from "@/components/rh-exemplo/visual/CartaoRh";
+import { GrelhaRh } from "@/components/rh-exemplo/visual/HeroRh";
+import { ALERTA_ERRO, BOTAO_BRANCO, BOTAO_CONTORNO, HEROI_HERANCA, NOTA_RH } from "@/components/rh-exemplo/visual/estilos";
 import { useTranslation } from "@/hooks/useTranslation";
+import { cn } from "@/lib/utils";
 
 const ORGANIZACAO_URL = "/rh-exemplo/organizacao";
 
@@ -32,40 +36,48 @@ function PaginaOrganizacao() {
   // Ligar, Alterar e Desligar escrevem a colocação: pedem `hr.pessoas.colocacao.edit` (a RLS recusaria o resto).
   const podeAlterar = hasPermission("hr.pessoas.colocacao.edit");
   const botaoLigar = !podeAlterar ? null : (
-    <Button type="button" className="min-h-11 gap-1.5" onClick={() => p.abrirForm(null)}>
+    <Button type="button" className={cn(BOTAO_BRANCO, "hover:bg-white")} onClick={() => p.abrirForm(null)}>
       <UserPlus className="h-4 w-4" aria-hidden="true" />
       {t("rhOrg.ligarPessoa")}
     </Button>
   );
   return (
-    <div className="space-y-5 p-6">
-      <CabecalhoPagina
-        titulo={t("rhOrg.titulo")} subtitulo={t("rhOrg.sub")} aviso={null}
-        pai={{ to: "/rh-exemplo/pessoas", texto: t("rhOrg.pai") }} acoes={botaoLigar}
-      />
+    <div className="space-y-5 p-4 sm:p-6">
+      {/* O cabeçalho de sempre (migalhas, título, subtítulo e o botão), dentro do herói em gradiente: só aspeto. */}
+      <div className={HEROI_HERANCA}>
+        <GrelhaRh />
+        <CabecalhoPagina
+          titulo={t("rhOrg.titulo")} subtitulo={t("rhOrg.sub")} aviso={null}
+          pai={{ to: "/rh-exemplo/pessoas", texto: t("rhOrg.pai") }} acoes={botaoLigar}
+        />
+      </div>
       <div className="space-y-5">
-        <p role="note" className="rounded-md border border-dashed bg-muted/40 px-3 py-2 text-sm">{t("rhOrg.ajuda")}</p>
-        <LegendaOrganizacao />
+        <p role="note" className={NOTA_RH}>{t("rhOrg.ajuda")}</p>
         <BarraOrganizacao termo={p.termo} aoPesquisar={p.setTermo} aoExpandir={p.expandirTudo} aoRecolher={p.recolherTudo} />
         <p role="status" aria-live="polite" className="min-h-5 text-sm text-muted-foreground">{p.aviso}</p>
-        {p.semPermissao && <p role="alert" className="text-sm text-destructive">{t("rhOrg.semPermissao")}</p>}
-        {p.falhaDados && <p role="alert" className="text-sm text-destructive">{t("rhOrg.falhaDados")}</p>}
+        {p.semPermissao && <p role="alert" className={ALERTA_ERRO}>{t("rhOrg.semPermissao")}</p>}
+        {p.falhaDados && <p role="alert" className={ALERTA_ERRO}>{t("rhOrg.falhaDados")}</p>}
         {p.falhaLeitura && (
-          <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-destructive">
+          <div role="alert" className={cn("flex flex-wrap items-center gap-3", ALERTA_ERRO)}>
             <span>{t("rhOrg.falhaLeitura")}</span>
-            <Button type="button" variant="outline" size="sm" onClick={p.recarregar}>{t("rhOrg.tentarDeNovo")}</Button>
+            <Button type="button" variant="outline" size="sm" className={cn("min-h-11", BOTAO_CONTORNO)} onClick={p.recarregar}>{t("rhOrg.tentarDeNovo")}</Button>
           </div>
         )}
-        {p.loading ? (
-          <p role="status" className="py-10 text-center text-muted-foreground">{t("rhOrg.carregar")}</p>
-        ) : p.visivel ? (
-          <ArvoreOrganizacao
-            raiz={p.visivel} abertos={p.abertos} seleccionado={p.seleccionado} aoAlternar={p.alternar} aoAbrir={p.setSeleccionado}
-            aoAbrirPessoa={(id) => navigate(`/rh-exemplo/pessoas/${id}`)}
-          />
-        ) : (
-          <p className="py-10 text-center text-muted-foreground">{t("rhOrg.semResultados")}</p>
-        )}
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_260px]">
+          <CartaoRh semEntrada className="p-3 sm:p-5">
+            {p.loading ? (
+              <p role="status" className="py-10 text-center text-muted-foreground">{t("rhOrg.carregar")}</p>
+            ) : p.visivel ? (
+              <ArvoreOrganizacao
+                raiz={p.visivel} abertos={p.abertos} seleccionado={p.seleccionado} aoAlternar={p.alternar} aoAbrir={p.setSeleccionado}
+                aoAbrirPessoa={(id) => navigate(`/rh-exemplo/pessoas/${id}`)}
+              />
+            ) : (
+              <p className="py-10 text-center text-muted-foreground">{t("rhOrg.semResultados")}</p>
+            )}
+          </CartaoRh>
+          <LegendaOrganizacao />
+        </div>
         <PainelNo
           est={p.est} estado={p.estado} pessoas={p.porId} no={p.noAberto} aoFechar={() => p.setSeleccionado(null)}
           aoLigar={() => p.abrirForm(null)} aoAlterar={p.abrirForm} aoDesligar={p.setADesligar} podeAlterar={podeAlterar}

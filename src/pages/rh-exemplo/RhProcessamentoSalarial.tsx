@@ -20,7 +20,7 @@
  * pode continuar a apontar para aqui com o separador certo aberto.
  */
 import { useSearchParams } from "react-router-dom";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
 import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 import { NoOrganizationState } from "@/components/NoOrganizationState";
 import { SemAcessoCard } from "@/components/rh-exemplo/SemAcessoCard";
@@ -28,6 +28,10 @@ import { ProcessamentoVisaoGeralTab } from "@/components/rh-exemplo/processament
 import { ProcessamentoFluxoTab } from "@/components/rh-exemplo/fluxosC/ProcessamentoFluxoTab";
 import { useCompany } from "@/components/rh-exemplo/hooks/useCompany";
 import { usePermissions } from "@/components/rh-exemplo/hooks/usePermissions";
+import { HeroRh } from "@/components/rh-exemplo/visual/HeroRh";
+import { CLASSE_SEPARADOR_RH, ListaSeparadoresRh } from "@/components/rh-exemplo/visual/SeparadoresRh";
+import { CONTEUDO_CONFIG_RH } from "@/components/rh-exemplo/visual/estilos";
+import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/useTranslation";
 import ConfiguracaoVencimento from "./RhConfiguracaoVencimento";
 
@@ -58,28 +62,25 @@ export default function RhProcessamentoSalarial() {
     });
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">{t("hr.vencimento.tituloPagina")}</h1>
-        <p className="text-muted-foreground">{t("hr.vencimento.subtituloPagina")}</p>
-      </div>
+    <div className="space-y-5">
+      <HeroRh titulo={t("hr.vencimento.tituloPagina")} subtitulo={t("hr.vencimento.subtituloPagina")} />
 
-      <Tabs value={abaActiva} onValueChange={mudarAba}>
-        <TabsList>
-          <TabsTrigger value="visao-geral">{t("hr.vencimento.abaVisaoGeral")}</TabsTrigger>
-          <TabsTrigger value="calculo">{t("rhFluxosC.proc.aba")}</TabsTrigger>
-          <TabsTrigger value="configuracao">{t("hr.vencimento.abaConfiguracao")}</TabsTrigger>
-        </TabsList>
+      <Tabs value={abaActiva} onValueChange={mudarAba} className="space-y-5">
+        <ListaSeparadoresRh>
+          <TabsTrigger value="visao-geral" className={CLASSE_SEPARADOR_RH}>{t("hr.vencimento.abaVisaoGeral")}</TabsTrigger>
+          <TabsTrigger value="calculo" className={CLASSE_SEPARADOR_RH}>{t("rhFluxosC.proc.aba")}</TabsTrigger>
+          <TabsTrigger value="configuracao" className={CLASSE_SEPARADOR_RH}>{t("hr.vencimento.abaConfiguracao")}</TabsTrigger>
+        </ListaSeparadoresRh>
 
-        <TabsContent value="visao-geral" className="mt-4">
+        <TabsContent value="visao-geral" className="mt-0">
           <ProcessamentoVisaoGeralTab />
         </TabsContent>
 
-        <TabsContent value="calculo" className="mt-4">
+        <TabsContent value="calculo" className={cn("mt-0", CONTEUDO_CONFIG_RH)}>
           <ProcessamentoFluxoTab />
         </TabsContent>
 
-        <TabsContent value="configuracao" className="mt-4">
+        <TabsContent value="configuracao" className="mt-0">
           <ConfiguracaoVencimento />
         </TabsContent>
       </Tabs>

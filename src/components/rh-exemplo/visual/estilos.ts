@@ -219,3 +219,53 @@ export const NUMEROS_EM_DESTAQUE = cn(
 
 /** O conteúdo de uma página da minha área: o mesmo aspeto dos separadores da ficha, com as tabelas do RH. */
 export const CONTEUDO_MINHA_AREA = cn(CONTEUDO_FICHA_RH, TABELA_RH);
+
+/* ---- Lote 5: Organização, Centros, Modelos, Processamento, Denúncias, Portal e configurações ---- */
+
+/**
+ * O herói em gradiente POR HERANÇA, à volta de um cabeçalho que já existe e não se altera (`negocio-metas/CabecalhoPagina`,
+ * com as migalhas, a ligação, o `h1` e o subtítulo): o texto passa a branco, o título a grande. Igual ao herói do lote 4
+ * nas denúncias da minha área. Junta-se `GrelhaRh` (de `HeroRh`) como primeiro filho para a grelha ténue.
+ */
+export const HEROI_HERANCA = cn(
+  "relative overflow-hidden rounded-3xl px-6 py-7 text-white shadow-[0_18px_40px_hsl(var(--primary)/0.28)] sm:px-9 sm:py-9",
+  GRADIENTE,
+  ENTRADA,
+  "[&_header]:relative [&_header]:z-[1] [&_header]:items-end [&_header]:gap-y-5",
+  "[&_nav_ol]:text-white/90 [&_nav_li[aria-current]]:font-semibold [&_nav_li[aria-current]]:text-white",
+  "[&_nav_a]:underline-offset-4 [&_nav_a:hover]:text-white [&_nav_a:hover]:underline",
+  "[&_nav_a:focus-visible]:ring-white [&_nav_a:focus-visible]:ring-offset-primary",
+  "[&_h1]:text-4xl [&_h1]:font-extrabold [&_h1]:leading-none [&_h1]:tracking-[-0.04em] [&_h1]:text-white sm:[&_h1]:text-[56px]",
+  "[&_header_p]:text-[15px] [&_header_p]:text-white/90",
+);
+
+/** Uma nota de ajuda (lilás muito ténue, cantos de 16 px): o texto é o mesmo de antes. */
+export const NOTA_RH =
+  "rounded-2xl border border-primary/15 bg-primary/[0.04] px-4 py-3 text-sm text-foreground/85 dark:border-primary/25 dark:bg-primary/10";
+
+/** Um aviso âmbar (borda e fundo suaves, cantos de 16 px), para os avisos que já eram âmbar. */
+export const NOTA_AVISO =
+  "rounded-2xl border border-amber-300/70 bg-amber-50/70 px-4 py-3 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300";
+
+/** O campo de pesquisa do protótipo: lilás ténue, sem borda até ganhar o foco; o ícone vai à esquerda (pl-10). */
+export const CAMPO_PESQUISA =
+  "min-h-11 rounded-xl border-transparent bg-primary/[0.05] pl-10 focus-visible:border-primary/40 focus-visible:bg-card dark:bg-primary/10";
+
+/** O mosaico quadrado de um ícone (cantos de 12 px); a cor vem de quem o usa. */
+export const MOSAICO_ICONE = "flex size-10 shrink-0 items-center justify-center rounded-xl";
+
+/** Botão secundário de perigo (Desativar): branco com borda e texto vermelhos suaves; o texto nunca perde contraste. */
+export const BOTAO_PERIGO = cn(
+  "rounded-xl border-destructive/30 bg-card font-semibold text-destructive",
+  "transition-colors duration-200 hover:border-destructive/50 hover:bg-destructive/5 hover:text-destructive motion-reduce:transition-none",
+  "dark:border-destructive/40 dark:hover:bg-destructive/10",
+);
+
+/** Um botão secundário (contorno) que pode estar `aria-disabled`: nesse caso não sobe nem ganha sombra ao passar. */
+export const BOTAO_CONTORNO_TRAVAVEL = cn(
+  BOTAO_CONTORNO,
+  "aria-disabled:hover:translate-y-0 aria-disabled:hover:border-border aria-disabled:hover:shadow-none",
+);
+
+/** O cartão de um formulário de configuração dentro do conteúdo (`ui/card`, que não se altera), por herança. */
+export const CONTEUDO_CONFIG_RH = cn(CONTEUDO_FICHA_RH, TABELA_RH, "[&_button[role=combobox]]:rounded-xl");

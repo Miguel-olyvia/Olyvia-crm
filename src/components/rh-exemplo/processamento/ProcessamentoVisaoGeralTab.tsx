@@ -15,8 +15,7 @@
  */
 import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -78,6 +77,14 @@ import { AvisosDeDesvios } from "@/components/rh-exemplo/processamento/AvisosDeD
 import { AvisosDeHorasExtra } from "@/components/rh-exemplo/processamento/AvisosDeHorasExtra";
 import { AvisoSubsidiosPorLer } from "@/components/rh-exemplo/processamento/AvisoSubsidiosPorLer";
 import { useSubsidiosDoPeriodo } from "@/components/rh-exemplo/processamento/useSubsidiosDoPeriodo";
+import { iniciaisDoNome } from "@/components/rh-exemplo/lib/anexosAdmissao";
+import { AvatarRh } from "@/components/rh-exemplo/visual/AvatarRh";
+import { CabecalhoCartaoRh, CartaoRh } from "@/components/rh-exemplo/visual/CartaoRh";
+import { PilulaRh } from "@/components/rh-exemplo/visual/PilulaRh";
+import {
+  BOTAO_CONTORNO, BOTAO_CONTORNO_TRAVAVEL, BOTAO_GRADIENTE, CARTAO, NOTA_AVISO, TITULO_SECCAO,
+} from "@/components/rh-exemplo/visual/estilos";
+import { cn } from "@/lib/utils";
 import { AVISO_SUBSIDIO_CHAVE } from "@/components/rh-exemplo/hooks/subsidiosReal";
 import { prepararFechoComDesvios, prepararFechoComHorasExtra } from "@/components/rh-exemplo/hooks/horasExtraReal";
 import { argsDoFechoDeHorasExtra, assinaturaDeHorasExtraDoCalculo } from "@/components/rh-exemplo/hooks/horasExtraFechoReal";
@@ -528,8 +535,8 @@ export function ProcessamentoVisaoGeralTab() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="space-y-5">
+      <div className={cn(CARTAO, "flex flex-wrap items-end justify-between gap-4 p-4 sm:p-5 [&_button[role=combobox]]:rounded-xl [&_input]:rounded-xl [&_select]:rounded-xl")}>
         <SeletorPeriodoFolha ano={ano} mes={mes} de={intervalo.de} ate={intervalo.ate} onMudar={escolher} />
         {intervalo.estimado && (
           <p role="status" className="w-full text-xs text-muted-foreground">
@@ -539,14 +546,18 @@ export function ProcessamentoVisaoGeralTab() {
 
         {periodo && (
           <div className="flex items-center gap-3">
-            <Badge variant={periodoFechado ? "secondary" : "default"}>
+            <PilulaRh tom={periodoFechado ? "neutro" : "sucesso"} className="min-h-9 gap-1.5 px-3 text-sm">
+              <span
+                aria-hidden="true"
+                className={cn("size-2 rounded-full", periodoFechado ? "bg-muted-foreground/60" : "bg-emerald-600 dark:bg-emerald-400")}
+              />
               {periodoFechado
                 ? t("hr.vencimento.visaoGeral.estadoFechado")
                 : t("hr.vencimento.visaoGeral.estadoAberto")}
-            </Badge>
+            </PilulaRh>
             {podeGerirPeriodo && !periodoFechado && (
               <Button
-                variant="outline" className="min-h-11 aria-disabled:cursor-not-allowed aria-disabled:opacity-50" aria-busy={periodoHook.saving}
+                variant="outline" className={cn("min-h-11 aria-disabled:cursor-not-allowed aria-disabled:opacity-50", BOTAO_CONTORNO_TRAVAVEL)} aria-busy={periodoHook.saving}
                 onClick={() => { if (textoBloqueio === null && !periodoHook.saving) setConfirmarFecho(true); }}
                 aria-disabled={textoBloqueio !== null || periodoHook.saving}
                 aria-describedby={textoBloqueio ? "fecho-bloqueio" : undefined}
@@ -560,7 +571,7 @@ export function ProcessamentoVisaoGeralTab() {
       </div>
 
       {periodo && podeGerirPeriodo && !periodoFechado && textoBloqueio && (
-        <p id="fecho-bloqueio" role="status" className="text-sm text-amber-800 dark:text-amber-300">{textoBloqueio}</p>
+        <p id="fecho-bloqueio" role="status" className={NOTA_AVISO}>{textoBloqueio}</p>
       )}
 
       {periodoHook.loading || pessoasLoading || direitosHook.isLoading ? (
@@ -568,8 +579,8 @@ export function ProcessamentoVisaoGeralTab() {
           <OlyviaLoader />
         </div>
       ) : !periodo ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-4 py-12 text-center">
+        <CartaoRh semEntrada className="border-dashed border-primary/25 dark:border-primary/30">
+          <div className="flex flex-col items-center gap-4 px-6 py-12 text-center">
             <p role="status" className="text-muted-foreground">
               {t("hr.vencimento.visaoGeral.semPeriodoIntervalo", {
                 mes: nomeDaFolha(ano, mes, locale),
@@ -577,7 +588,7 @@ export function ProcessamentoVisaoGeralTab() {
               })}
             </p>
             {podeGerirPeriodo ? (
-              <Button className="min-h-11" onClick={abrirPeriodo} disabled={periodoHook.saving} aria-busy={periodoHook.saving}>
+              <Button className={cn("min-h-11 rounded-xl font-bold", BOTAO_GRADIENTE)} onClick={abrirPeriodo} disabled={periodoHook.saving} aria-busy={periodoHook.saving}>
                 {periodoHook.saving && <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
                 {t("hr.vencimento.visaoGeral.abrirPeriodo")}
               </Button>
@@ -586,14 +597,14 @@ export function ProcessamentoVisaoGeralTab() {
                 {t("hr.vencimento.visaoGeral.semPermissaoAbrir")}
               </p>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </CartaoRh>
       ) : (
         <>
           {!direitosLidos && (
             <p
               role={direitosHook.estado === "erro" ? "alert" : "status"}
-              className="flex items-start gap-2 rounded-md border border-amber-800/40 p-3 text-sm text-amber-800 dark:border-amber-300/40 dark:text-amber-300"
+              className={cn("flex items-start gap-2", NOTA_AVISO)}
             >
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               {t("hr.vencimento.visaoGeral.avisoDireitosIndisponiveis")}
@@ -632,14 +643,14 @@ export function ProcessamentoVisaoGeralTab() {
             <BannerFechoGravado estado={leitura.estado} fechadoEm={leitura.fechadoEm} fechadoPorNome={leitura.fechadoPorNome} antesDoRegisto={leitura.antesDoRegisto} innerRef={estadoFechoRef} aoTentarDeNovo={leitura.recarregar} />
           )}
           {!semValoresGravados && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">{t("hr.vencimento.visaoGeral.resumoTitulo")}</CardTitle>
-            </CardHeader>
-            <CardContent className="overflow-x-auto p-0">
+          <CartaoRh semEntrada>
+            <CabecalhoCartaoRh>
+              <CardTitle className={TITULO_SECCAO}>{t("hr.vencimento.visaoGeral.resumoTitulo")}</CardTitle>
+            </CabecalhoCartaoRh>
+            <div className="overflow-x-auto">
               <TooltipProvider>
-              <table className="w-full text-sm">
-                <thead className="border-b bg-muted/50 text-left text-xs text-muted-foreground">
+              <table className="w-full text-sm [&_tbody_tr:hover]:bg-primary/[0.04] dark:[&_tbody_tr:hover]:bg-primary/10">
+                <thead className="border-b bg-primary/[0.035] text-left text-xs font-bold tracking-[0.02em] text-muted-foreground dark:bg-primary/10">
                   <tr>
                     <th scope="col" className="px-4 py-2">{t("hr.vencimento.visaoGeral.colunaPessoa")}</th>
                     <th scope="col" className="px-4 py-2">{t("hr.vencimento.visaoGeral.colunaDiasPlaneados")}</th>
@@ -660,8 +671,13 @@ export function ProcessamentoVisaoGeralTab() {
                     const resultadoPessoa = resultadosMostrados.get(pessoa.id);
                     const semPermissaoRetribuicao = periodoFechado ? leitura.estado === "recusado" : retribuicoesHook.recusado;
                     return (
-                      <tr key={pessoa.id} className="border-b last:border-b-0 align-top">
-                        <td className="px-4 py-3 font-medium">{pessoa.nome_completo}</td>
+                      <tr key={pessoa.id} className="border-b align-top transition-colors last:border-b-0 motion-reduce:transition-none">
+                        <td className="px-4 py-3 font-semibold">
+                          <span className="flex items-center gap-2.5">
+                            <AvatarRh id={pessoa.id} iniciais={iniciaisDoNome(pessoa.nome_completo)} className="size-8 rounded-full text-[11px]" />
+                            <span>{pessoa.nome_completo}</span>
+                          </span>
+                        </td>
                         <td className="px-4 py-3 tabular-nums">
                           {totais ? (
                             `${totais.diasPlaneados ?? 0} ${horasEntreParenteses(totais.planeadoMinutos)}`
@@ -746,7 +762,7 @@ export function ProcessamentoVisaoGeralTab() {
                             ""
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                        <td className="px-4 py-3 text-right font-bold tabular-nums text-violet-700 dark:text-violet-300">
                           {semPermissaoRetribuicao
                             ? "—"
                             : !resultadoPessoa || resultadoPessoa.resultado.totalBrutoEstimado === null
@@ -762,8 +778,8 @@ export function ProcessamentoVisaoGeralTab() {
                           <div className="flex justify-end gap-2">
                             <Button
                               size="sm"
-                              variant="ghost"
-                              className="min-h-11"
+                              variant="outline"
+                              className={cn("min-h-11", BOTAO_CONTORNO)}
                               onClick={() => setPessoaParaDetalhe(pessoa.id)}
                             >
                               <Eye className="mr-1 h-3 w-3" aria-hidden="true" />
@@ -774,7 +790,7 @@ export function ProcessamentoVisaoGeralTab() {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="min-h-11"
+                                className={cn("min-h-11", BOTAO_CONTORNO)}
                                 onClick={() => abrirFormularioLancamento(pessoa.id)}
                               >
                                 <Plus className="mr-1 h-3 w-3" aria-hidden="true" />
@@ -817,8 +833,8 @@ export function ProcessamentoVisaoGeralTab() {
                 </tbody>
               </table>
               </TooltipProvider>
-            </CardContent>
-          </Card>
+            </div>
+          </CartaoRh>
           )}
         </>
       )}

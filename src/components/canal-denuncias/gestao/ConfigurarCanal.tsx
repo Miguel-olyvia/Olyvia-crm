@@ -98,8 +98,8 @@ function Responsaveis({ organizationId, config }: { organizationId: string; conf
 export function ConfigurarCanal({ organizationId, config }: { organizationId: string; config: ConfiguracaoCanal }) {
   const { t } = useTranslation();
   return (
-    <section aria-labelledby="den-config" className="space-y-4 rounded-lg border bg-card p-4">
-      <h3 id="den-config" className="text-sm font-semibold">{t("cd.config.titulo")}</h3>
+    <section aria-labelledby="den-config" className="space-y-4 rounded-[20px] border border-border bg-card p-5 shadow-[0_1px_2px_hsl(var(--primary)/0.06)]">
+      <h3 id="den-config" className="text-base font-extrabold tracking-[-0.02em] text-violet-950 dark:text-violet-100">{t("cd.config.titulo")}</h3>
       {config.semQuemTrate > 0 && (
         <p role="alert" className="flex items-start gap-1.5 text-sm text-destructive">
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />

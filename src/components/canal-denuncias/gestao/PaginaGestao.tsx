@@ -8,6 +8,7 @@ import { useFonte, type EstadoLeitura } from "../dados/fonte";
 import { SEM_FILTROS, filtrarDenuncias, totaisDaGestao, type FiltrosGestao } from "../lib/filtros";
 import { contarPorOrigem } from "../lib/organizacao";
 import { AbasOrigem } from "./AbasOrigem";
+import { CARTAO, GRELHA, HEROI } from "./aspeto";
 import { BarraFiltros } from "./BarraFiltros";
 import { ConfigurarCanal } from "./ConfigurarCanal";
 import { ListaDenuncias } from "./ListaDenuncias";
@@ -41,26 +42,30 @@ export function PaginaGestao({ organizacaoId, organizacaoNome }: PaginaGestaoPro
   const recarregar = (): void => { leitura.recarregar(); responsaveis.recarregar(); };
 
   return (
-    <div className="space-y-4 p-4 sm:p-6">
-      <CabecalhoPagina
-        titulo={t("cd.gestao.titulo")}
-        subtitulo={t("cd.gestao.subtitulo", { n: denuncias.length })}
-        raiz={{ rotulo: t("sidebar.rhExemploModulo"), to: "/rh-exemplo/pessoas" }}
-        organizacao={organizacaoNome}
-      />
+    <div className="space-y-5 p-4 sm:p-6">
+      {/* O cabeçalho de sempre e os quatro totais, dentro do herói em gradiente (só aspeto). */}
+      <div className={HEROI}>
+        <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={GRELHA} />
+        <CabecalhoPagina
+          titulo={t("cd.gestao.titulo")}
+          subtitulo={t("cd.gestao.subtitulo", { n: denuncias.length })}
+          raiz={{ rotulo: t("sidebar.rhExemploModulo"), to: "/rh-exemplo/pessoas" }}
+          organizacao={organizacaoNome}
+        />
+        {estado === "ok" && <TotaisCabecalho totais={totais} />}
+      </div>
       <FaixaResponsavel />
       {configuracao.dados && <ConfigurarCanal organizationId={organizacaoId} config={configuracao.dados} />}
       {estado !== "ok" ? (
         <AvisoLeitura estado={estado} onTentar={recarregar} />
       ) : (
-        <>
-          <TotaisCabecalho totais={totais} />
-          <AbasOrigem origem={filtros.origem} contagem={contagem} onChange={(origem) => setFiltros({ ...filtros, origem })}>
+        <AbasOrigem origem={filtros.origem} contagem={contagem} onChange={(origem) => setFiltros({ ...filtros, origem })}>
+          <div className={`${CARTAO} space-y-3 p-4 sm:p-5`}>
             <BarraFiltros filtros={filtros} onChange={setFiltros} responsaveis={responsaveis.dados.lista} />
-            <p role="status" className="text-xs text-muted-foreground">{t("cd.lista.contagem", { n: visiveis.length, total: denuncias.length })}</p>
-            <ListaDenuncias denuncias={visiveis} hoje={hoje} responsaveis={responsaveis.dados.lista} onAbrir={setAberta} />
-          </AbasOrigem>
-        </>
+            <p role="status" className="font-mono text-xs tabular-nums text-muted-foreground">{t("cd.lista.contagem", { n: visiveis.length, total: denuncias.length })}</p>
+          </div>
+          <ListaDenuncias denuncias={visiveis} hoje={hoje} responsaveis={responsaveis.dados.lista} onAbrir={setAberta} />
+        </AbasOrigem>
       )}
       <PainelDenuncia id={aberta} onFechar={() => setAberta(null)} />
     </div>

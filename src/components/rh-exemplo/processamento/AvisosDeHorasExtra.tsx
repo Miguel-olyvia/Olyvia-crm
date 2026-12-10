@@ -75,7 +75,7 @@ export function AvisosDeHorasExtra({
   };
 
   return (
-    <div className={cn("space-y-1", className)} data-testid="avisos-horas-extra">
+    <div className={cn("space-y-1 rounded-2xl border border-amber-300/70 bg-amber-50/70 px-4 py-2 dark:border-amber-500/30 dark:bg-amber-500/10", className)} data-testid="avisos-horas-extra">
       {pessoasSemHorasExtra > 0 && (
         <p role="alert" className="flex items-start gap-2 text-sm text-destructive">
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />

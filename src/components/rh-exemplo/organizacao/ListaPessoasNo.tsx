@@ -14,6 +14,7 @@ import { eventosDeColocacoes } from "@/components/rh-exemplo/organizacao/histori
 import { useCompany } from "@/components/rh-exemplo/hooks/useCompany";
 import { usePessoaColocacaoOrganograma } from "@/components/rh-exemplo/hooks/usePessoaColocacaoOrganograma";
 import { dataDeHojeBase } from "@/components/rh-exemplo/lib/dataBase";
+import { BOTAO_CONTORNO, BOTAO_PERIGO } from "@/components/rh-exemplo/visual/estilos";
 import { useTranslation } from "@/hooks/useTranslation";
 import type { DestinoLigacao, EstruturaOrg, EventoLigacao, Ligacao, PessoaOrg } from "@/components/rh-exemplo/organizacao/tipos";
 
@@ -40,7 +41,7 @@ function Historico({ est, eventos }: { est: EstruturaOrg; eventos: EventoLigacao
   const semFilial = t("rhOrg.historico.semFilial");
   const texto = (d: DestinoLigacao): string => destinoColocacao(est, d, semFilial);
   return (
-    <ol className="space-y-2 border-l pl-3">
+    <ol className="space-y-2 border-l-2 border-primary/15 pl-3 dark:border-primary/25">
       {[...eventos].reverse().map((e) => (
         <li key={e.id} className="space-y-0.5 text-xs">
           <p className="font-medium">{dataCurta(e.data)} · {t(`rhOrg.ev.${e.tipo}`)}</p>
@@ -83,10 +84,10 @@ function LinhaPessoa({ p, lig, pessoa }: { p: ListaPessoasProps; lig: Ligacao; p
   const nome = pessoa?.nome ?? lig.pessoaId;
   const difere = centroDifere(p.est, lig);
   return (
-    <li className="space-y-2 rounded-md border bg-card p-3">
+    <li className="space-y-2.5 rounded-2xl border border-border bg-card p-4 shadow-[0_1px_2px_hsl(var(--primary)/0.06)]">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-sm font-medium">{nome}</p>
+          <p className="text-sm font-semibold">{nome}</p>
           {pessoa?.cargo && <p className="text-xs text-muted-foreground">{pessoa.cargo}</p>}
         </div>
         <div className="flex flex-wrap gap-1.5">
@@ -110,10 +111,10 @@ function LinhaPessoa({ p, lig, pessoa }: { p: ListaPessoasProps; lig: Ligacao; p
         </Button>
         {(p.podeAlterar ?? true) && (
           <>
-            <Button type="button" variant="outline" size="sm" className={`min-h-11 ${FOCO}`} aria-label={`${t("rhOrg.alterar")}: ${nome}`} onClick={() => p.aoAlterar(lig.pessoaId)}>
+            <Button type="button" variant="outline" size="sm" className={`min-h-11 ${BOTAO_CONTORNO} ${FOCO}`} aria-label={`${t("rhOrg.alterar")}: ${nome}`} onClick={() => p.aoAlterar(lig.pessoaId)}>
               {t("rhOrg.alterar")}
             </Button>
-            <Button type="button" variant="outline" size="sm" className={`min-h-11 ${FOCO}`} aria-label={`${t("rhOrg.desligar")}: ${nome}`} onClick={() => p.aoDesligar(lig.pessoaId)}>
+            <Button type="button" variant="outline" size="sm" className={`min-h-11 ${BOTAO_PERIGO} ${FOCO}`} aria-label={`${t("rhOrg.desligar")}: ${nome}`} onClick={() => p.aoDesligar(lig.pessoaId)}>
               {t("rhOrg.desligar")}
             </Button>
           </>

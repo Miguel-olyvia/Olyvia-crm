@@ -2,24 +2,26 @@
 import { Users } from "lucide-react";
 import { ChipChefia, ChipNoutroCentro, ChipTipo } from "@/components/rh-exemplo/organizacao/Chips";
 import type { TipoNo } from "@/components/rh-exemplo/organizacao/tipos";
+import { CARTAO } from "@/components/rh-exemplo/visual/estilos";
 import { useTranslation } from "@/hooks/useTranslation";
+import { cn } from "@/lib/utils";
 
 const TIPOS: TipoNo[] = ["grupo", "empresa", "filial", "centro"];
 
 export function LegendaOrganizacao() {
   const { t } = useTranslation();
   return (
-    <section aria-label={t("rhOrg.legenda")} className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-      <span className="font-medium text-foreground">{t("rhOrg.legenda")}</span>
-      <ul className="flex flex-wrap items-center gap-2">
+    <section aria-label={t("rhOrg.legenda")} className={cn(CARTAO, "flex flex-col gap-3 p-4 text-xs text-muted-foreground lg:sticky lg:top-4")}>
+      <span className="text-[11px] font-bold uppercase tracking-[0.08em] text-muted-foreground">{t("rhOrg.legenda")}</span>
+      <ul className="flex flex-wrap items-center gap-2 lg:flex-col lg:items-start">
         {TIPOS.map((tipo) => (
           <li key={tipo}><ChipTipo tipo={tipo} /></li>
         ))}
         <li className="flex items-center gap-1.5"><ChipChefia /> {t("rhOrg.legendaChefia")}</li>
         <li className="flex items-center gap-1.5"><ChipNoutroCentro /> {t("rhOrg.legendaNoutro")}</li>
       </ul>
-      <span className="inline-flex items-center gap-1">
-        <Users className="h-3.5 w-3.5" aria-hidden="true" />
+      <span className="inline-flex items-start gap-1.5 border-t border-border/70 pt-3 leading-relaxed">
+        <Users className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         {t("rhOrg.legendaLegais")}; {t("rhOrg.legendaLocais")}
       </span>
     </section>

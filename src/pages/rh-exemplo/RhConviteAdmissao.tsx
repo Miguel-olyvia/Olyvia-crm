@@ -82,6 +82,8 @@ import {
 } from "@/components/rh-exemplo/lib/errosAdmissao";
 import { useConviteAnexos } from "@/components/rh-exemplo/hooks/useConviteAnexos";
 import { ConviteAnexosCard } from "@/components/rh-exemplo/convite/ConviteAnexosCard";
+import { ALERTA_ERRO, BOTAO_GRADIENTE, CONTEUDO_CONFIG_RH } from "@/components/rh-exemplo/visual/estilos";
+import { cn } from "@/lib/utils";
 
 /** Um debounce generoso: nao vale a pena gravar a cada tecla. */
 const DEBOUNCE_RASCUNHO_MS = 3000;
@@ -454,7 +456,7 @@ export function ConviteAdmissaoEcra({ idioma }: { idioma: IdiomaConvite }) {
   const propsPagina = { t, rascunho, definir, erroDe, obrigatorio };
 
   return (
-    <div className="space-y-6">
+    <div className={cn("space-y-6", CONTEUDO_CONFIG_RH)}>
       {/* tabIndex -1: recebe o foco ao mudar de pagina, sem entrar na ordem de tabulacao. */}
       <div ref={topoRef} id="convite-topo" tabIndex={-1} className="outline-none">
         <ConviteSaudacao t={t} estado={estado} pagina={pagina} />
@@ -479,20 +481,20 @@ export function ConviteAdmissaoEcra({ idioma }: { idioma: IdiomaConvite }) {
           )}
 
           {erroRascunho && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className={ALERTA_ERRO}>
               {mensagemErroAdmissao(t, { error: erroRascunho })}
             </p>
           )}
 
           {erroSubmissao && (
-            <p role="alert" className="text-sm text-destructive">
+            <p role="alert" className={ALERTA_ERRO}>
               {erroSubmissao}
             </p>
           )}
 
           {pagina === 1 ? (
             <div className="flex justify-end">
-              <Button onClick={avancar}>{t("hr.convite.seguinte")}</Button>
+              <Button onClick={avancar} className={cn("min-h-11 rounded-xl px-6 font-bold", BOTAO_GRADIENTE)}>{t("hr.convite.seguinte")}</Button>
             </div>
           ) : (
             <div className="space-y-2">
@@ -502,6 +504,7 @@ export function ConviteAdmissaoEcra({ idioma }: { idioma: IdiomaConvite }) {
                 </Button>
                 <Button
                   onClick={submeterFormulario}
+                  className={cn("min-h-11 rounded-xl px-6 font-bold", BOTAO_GRADIENTE)}
                   disabled={submetendo || anexosEmCurso}
                   aria-describedby={anexosEmCurso ? "convite-aguardar-envio" : undefined}
                 >

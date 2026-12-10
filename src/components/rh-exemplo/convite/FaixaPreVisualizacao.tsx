@@ -10,7 +10,7 @@ import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
 
 const LIGACAO =
-  "inline-flex min-h-11 items-center gap-1 rounded-md px-2 font-medium text-foreground underline-offset-4 hover:underline " +
+  "inline-flex min-h-11 items-center gap-1 rounded-lg px-2 font-semibold text-violet-700 underline-offset-4 hover:underline dark:text-violet-300 " +
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background";
 
 export function FaixaPreVisualizacao({ token }: { token: string | undefined }) {
@@ -20,7 +20,7 @@ export function FaixaPreVisualizacao({ token }: { token: string | undefined }) {
     <nav
       aria-label={t("rhAdmIdx.faixa.aria")}
       data-testid="faixa-previsualizacao"
-      className="flex flex-wrap items-center justify-between gap-x-4 border-b bg-muted px-4 text-sm text-muted-foreground"
+      className="flex flex-wrap items-center justify-between gap-x-4 border-b border-primary/15 bg-primary/[0.06] px-4 text-sm text-foreground/80 dark:border-primary/25 dark:bg-primary/15"
     >
       <p className="flex flex-wrap items-center gap-x-2">
         <span className="font-medium">{t("rhAdmIdx.faixa.texto")}</span>

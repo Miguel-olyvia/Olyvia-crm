@@ -12,10 +12,12 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { Users } from "lucide-react";
 import { ChipTipo } from "@/components/rh-exemplo/organizacao/Chips";
 import { ColunaChevron, LinhaPessoaArvore, LinhaSemCentroArvore } from "@/components/rh-exemplo/organizacao/LinhasArvore";
-import { ANEL_FOCO, idRotuloNo } from "@/components/rh-exemplo/organizacao/estilosArvore";
+import { ANEL_FOCO, CARTAO_LINHA, TOM_MOSAICO_TIPO, idRotuloNo } from "@/components/rh-exemplo/organizacao/estilosArvore";
 import { ICONE_TIPO } from "@/components/rh-exemplo/organizacao/iconesTipo";
 import { listaVisivel } from "@/components/rh-exemplo/organizacao/arvore";
+import { MOSAICO_ICONE } from "@/components/rh-exemplo/visual/estilos";
 import { useTranslation } from "@/hooks/useTranslation";
+import { cn } from "@/lib/utils";
 import type { NoArvore, NoOrg } from "@/components/rh-exemplo/organizacao/tipos";
 
 interface Contexto {
@@ -34,7 +36,7 @@ function Contador({ no }: { no: NoOrg }) {
   const n = no.locais ?? no.legais;
   const chave = no.locais !== null ? "rhOrg.aqui" : "rhOrg.pessoas";
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground tabular-nums">
+    <span className="inline-flex shrink-0 items-center gap-1 font-mono text-xs text-muted-foreground tabular-nums">
       <Users className="h-3.5 w-3.5" aria-hidden="true" />
       {t(n === 1 ? `${chave}.um` : `${chave}.n`, { n })}
     </span>
@@ -44,18 +46,23 @@ function Contador({ no }: { no: NoOrg }) {
 /** O cartão de um nó da estrutura: ícone, nome, tipo e contador. */
 function LinhaEstrutura({ no, ctx }: { no: NoOrg; ctx: Contexto }) {
   const Icone = ICONE_TIPO[no.tipo];
+  const destaque = no.tipo === "grupo" || no.tipo === "empresa";
   return (
     <div className="flex items-stretch gap-1">
       <ColunaChevron aberto={ctx.abertos.has(no.id)} temFilhos={no.filhos.length > 0} aoAlternar={() => ctx.aoAlternar(no.id)} />
       <div
         id={idRotuloNo(no.id)}
         onClick={() => ctx.aoAbrir(no.id)}
-        className={`flex min-h-11 min-w-0 flex-1 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-md border bg-card px-3 py-2 text-left transition-colors hover:border-primary/50 hover:bg-muted/50 motion-reduce:transition-none ${ctx.seleccionado === no.id ? "border-primary bg-muted/50" : ""}`}
+        className={cn(
+          CARTAO_LINHA,
+          no.tipo === "grupo" && "bg-primary/[0.04] dark:bg-primary/10",
+          ctx.seleccionado === no.id && "border-primary ring-2 ring-primary/20 dark:ring-primary/40",
+        )}
       >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-muted">
-          <Icone className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+        <span className={cn(MOSAICO_ICONE, TOM_MOSAICO_TIPO[no.tipo])}>
+          <Icone className="h-[18px] w-[18px]" aria-hidden="true" />
         </span>
-        <span className="min-w-0 flex-1 basis-40 truncate text-sm font-medium">{no.nome}</span>
+        <span className={cn("min-w-0 flex-1 basis-40 truncate", destaque ? "text-base font-bold tracking-[-0.01em]" : "text-sm font-semibold")}>{no.nome}</span>
         <ChipTipo tipo={no.tipo} />
         <Contador no={no} />
       </div>
@@ -89,7 +96,7 @@ function ItemNo({ no, nivel, ctx }: { no: NoArvore; nivel: number; ctx: Contexto
     >
       <Linha no={no} ctx={ctx} />
       {temFilhos && aberto && (
-        <ul role="group" className="ml-6 space-y-2 border-l pl-4">
+        <ul role="group" className="ml-6 space-y-2 border-l-2 border-primary/15 pl-4 dark:border-primary/25">
           {no.filhos.map((f) => <ItemNo key={f.id} no={f} nivel={nivel + 1} ctx={ctx} />)}
         </ul>
       )}

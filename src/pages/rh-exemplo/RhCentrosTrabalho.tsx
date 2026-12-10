@@ -31,9 +31,7 @@
  * `friendlyError.ts` (`organograma_no_fora_da_arvore`).
  */
 import { useMemo, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 import {
@@ -75,6 +73,36 @@ import { toast } from "@/lib/toast";
 import { getFriendlyErrorMessage } from "@/utils/friendlyError";
 import { encontrarNomeParecido } from "@/components/rh-exemplo/lib/centrosSimilaridade";
 import { TIPOS_LOCAL, type LocalTrabalho, type TipoLocal } from "@/components/rh-exemplo/tipos";
+import { CartaoRh } from "@/components/rh-exemplo/visual/CartaoRh";
+import { HeroRh } from "@/components/rh-exemplo/visual/HeroRh";
+import { PilulaRh, type TomPilula } from "@/components/rh-exemplo/visual/PilulaRh";
+import {
+  BOTAO_BRANCO, BOTAO_CONTORNO, BOTAO_GRADIENTE, BOTAO_PERIGO, CAMPO_PESQUISA, MOSAICO_ICONE, TABELA_RH,
+} from "@/components/rh-exemplo/visual/estilos";
+import { cn } from "@/lib/utils";
+
+/**
+ * O tom de cada tipo de centro (só aspeto: o nome do tipo continua escrito ao lado). Tipos que não estejam aqui ficam neutros.
+ */
+const TOM_TIPO: Partial<Record<TipoLocal, TomPilula>> = {
+  sede: "suave",
+  loja: "acento",
+  armazem: "aviso",
+  escritorio: "info",
+  obra: "contorno",
+};
+
+const MOSAICO_TOM: Record<TomPilula, string> = {
+  suave: "bg-primary/10 text-violet-700 dark:bg-primary/20 dark:text-violet-300",
+  acento: "bg-accent/10 text-pink-700 dark:bg-accent/20 dark:text-pink-300",
+  aviso: "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
+  info: "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300",
+  sucesso: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+  neutro: "bg-muted text-muted-foreground",
+  primario: "bg-primary/10 text-violet-700 dark:bg-primary/20 dark:text-violet-300",
+  contorno: "border border-primary/40 bg-card text-violet-700 dark:text-violet-300",
+  perigo: "bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300",
+};
 
 const FORM_VAZIO: DadosLocalTrabalho = {
   nome: "",
@@ -230,33 +258,33 @@ export default function RhCentrosTrabalho() {
   if (!hasPermission("hr.locais.view") || semPermissao) return <SemAcessoCard className="m-6" />;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">{t("hr.locais.gestaoTitulo")}</h1>
-          <p className="text-muted-foreground">{t("hr.locais.gestaoSubtitulo")}</p>
-        </div>
-        {podeEditar && (
-          <Button onClick={abrirNovo} className="gap-2">
-            <Plus className="h-4 w-4" />
-            {t("hr.locais.novoCentro")}
-          </Button>
-        )}
-      </div>
+    <div className="space-y-5">
+      <HeroRh
+        titulo={t("hr.locais.gestaoTitulo")}
+        subtitulo={t("hr.locais.gestaoSubtitulo")}
+        acoes={
+          podeEditar && (
+            <Button onClick={abrirNovo} className={cn(BOTAO_BRANCO, "hover:bg-white")}>
+              <Plus className="h-4 w-4" />
+              {t("hr.locais.novoCentro")}
+            </Button>
+          )
+        }
+      />
 
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="relative max-w-md">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <CartaoRh semEntrada>
+        <div className="border-b border-border/70 p-4 sm:px-5">
+          <div className="relative max-w-xl">
+            <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={procura}
               onChange={(e) => setProcura(e.target.value)}
               placeholder={t("hr.locais.pesquisar")}
-              className="pl-9"
+              className={CAMPO_PESQUISA}
             />
           </div>
-        </CardHeader>
-        <CardContent>
+        </div>
+        <div className={cn("p-2 sm:p-3", TABELA_RH)}>
           {locaisLoading ? (
             <div className="flex justify-center py-12">
               <OlyviaLoader size={32} />
@@ -280,20 +308,26 @@ export default function RhCentrosTrabalho() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtrados.map((local) => (
+                {filtrados.map((local) => {
+                  const tom = TOM_TIPO[local.tipo] ?? "neutro";
+                  return (
                   <TableRow key={local.id}>
                     <TableCell>
-                      <div className="flex items-center gap-2">
-                        <MapPin className="h-4 w-4 text-muted-foreground" />
+                      <div className="flex items-center gap-3">
+                        <span className={cn(MOSAICO_ICONE, MOSAICO_TOM[tom])}>
+                          <MapPin className="h-4 w-4" />
+                        </span>
                         <div>
-                          <div className="font-medium">{local.nome}</div>
+                          <div className="font-semibold">{local.nome}</div>
                           {local.codigo && (
-                            <div className="text-xs text-muted-foreground">{local.codigo}</div>
+                            <div className="font-mono text-xs text-muted-foreground">{local.codigo}</div>
                           )}
                         </div>
                       </div>
                     </TableCell>
-                    <TableCell>{t(`hr.locais.tipos.${local.tipo}`)}</TableCell>
+                    <TableCell>
+                      <PilulaRh tom={tom}>{t(`hr.locais.tipos.${local.tipo}`)}</PilulaRh>
+                    </TableCell>
                     <TableCell>{nomeDaFilial(local.organograma_node_id) ?? "-"}</TableCell>
                     <TableCell>
                       {local.contacto_nome || local.contacto_telefone ? (
@@ -308,16 +342,21 @@ export default function RhCentrosTrabalho() {
                       )}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={local.activo ? "default" : "outline"} className="font-normal">
+                      <PilulaRh tom={local.activo ? "sucesso" : "neutro"} className="gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className={cn("size-1.5 rounded-full", local.activo ? "bg-emerald-600 dark:bg-emerald-400" : "bg-muted-foreground/60")}
+                        />
                         {t(local.activo ? "hr.locais.activo" : "hr.locais.inactivo")}
-                      </Badge>
+                      </PilulaRh>
                     </TableCell>
                     {podeEditar && (
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Button
-                            variant="ghost"
+                            variant="outline"
                             size="sm"
+                            className={cn("min-h-10 min-w-10", BOTAO_CONTORNO)}
                             onClick={() => abrirEditar(local)}
                             aria-label={t("hr.locais.editarCentroAria", { nome: local.nome })}
                           >
@@ -325,16 +364,18 @@ export default function RhCentrosTrabalho() {
                           </Button>
                           {local.activo ? (
                             <Button
-                              variant="ghost"
+                              variant="outline"
                               size="sm"
+                              className={cn("min-h-10", BOTAO_PERIGO)}
                               onClick={() => setAlvoDesactivar(local)}
                             >
                               {t("hr.locais.desactivar")}
                             </Button>
                           ) : (
                             <Button
-                              variant="ghost"
+                              variant="outline"
                               size="sm"
+                              className={cn("min-h-10", BOTAO_CONTORNO)}
                               onClick={() => setAlvoReactivar(local)}
                             >
                               {t("hr.locais.reactivar")}
@@ -344,12 +385,13 @@ export default function RhCentrosTrabalho() {
                       </TableCell>
                     )}
                   </TableRow>
-                ))}
+                  );
+                })}
               </TableBody>
             </Table>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </CartaoRh>
 
       {/* Criar / editar */}
       <Dialog open={dialogoAberto} onOpenChange={(aberto) => !salvando && setDialogoAberto(aberto)}>
@@ -428,7 +470,7 @@ export default function RhCentrosTrabalho() {
             <Button variant="ghost" onClick={() => setDialogoAberto(false)} disabled={salvando}>
               {t("common.cancel")}
             </Button>
-            <Button onClick={() => void gravar(false)} disabled={salvando}>
+            <Button onClick={() => void gravar(false)} disabled={salvando} className={cn("rounded-xl font-bold", BOTAO_GRADIENTE)}>
               {salvando && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
               {t("hr.locais.guardar")}
             </Button>

@@ -38,6 +38,9 @@ import {
   type CampoRhAdmissao,
 } from "@/components/rh-exemplo/lib/admissaoCamposRh";
 import { toast } from "@/lib/toast";
+import { HeroRh } from "@/components/rh-exemplo/visual/HeroRh";
+import { CONTEUDO_CONFIG_RH, HERO_COMPACTO, LISTA_SEGMENTADA, SEGMENTO } from "@/components/rh-exemplo/visual/estilos";
+import { cn } from "@/lib/utils";
 import { getFriendlyErrorMessage } from "@/utils/friendlyError";
 
 const POSICOES: readonly PosicaoCampoPessoa[] = ["convite", "ficha", "opcional"];
@@ -229,12 +232,9 @@ export default function RhConfiguracaoAdmissao() {
   const rhObrigatorios = CAMPOS_RH_OBRIGATORIOS.filter((c) => c.disponivel !== false);
 
   return (
-    <div className="space-y-6">
+    <div className={cn("space-y-5", CONTEUDO_CONFIG_RH)}>
       <VoltarAPessoas />
-      <div>
-        <h1 className="text-2xl font-bold">{t("hr.admissao.configTitulo")}</h1>
-        <p className="text-muted-foreground">{t("hr.admissao.configSubtitulo")}</p>
-      </div>
+      <HeroRh className={HERO_COMPACTO} titulo={t("hr.admissao.configTitulo")} subtitulo={t("hr.admissao.configSubtitulo")} />
 
       {/* Anuncia o resultado de cada gravacao a leitores de ecra. */}
       <div role="status" aria-live="polite" className="sr-only">
@@ -256,13 +256,13 @@ export default function RhConfiguracaoAdmissao() {
           </CardContent>
         </Card>
       ) : (
-        <Tabs defaultValue="pessoa" className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="pessoa">{t("hr.admissao.configTabPessoa")}</TabsTrigger>
-            <TabsTrigger value="rh">{t("hr.admissao.configTabRh")}</TabsTrigger>
+        <Tabs defaultValue="pessoa" className="space-y-5">
+          <TabsList className={LISTA_SEGMENTADA}>
+            <TabsTrigger value="pessoa" className={SEGMENTO}>{t("hr.admissao.configTabPessoa")}</TabsTrigger>
+            <TabsTrigger value="rh" className={SEGMENTO}>{t("hr.admissao.configTabRh")}</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="pessoa" className="space-y-4">
+          <TabsContent value="pessoa" className="mt-0 space-y-4">
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-base">{t("hr.admissao.configSeccaoPessoa")}</CardTitle>
@@ -298,7 +298,7 @@ export default function RhConfiguracaoAdmissao() {
             </Card>
           </TabsContent>
 
-          <TabsContent value="rh" className="space-y-4">
+          <TabsContent value="rh" className="mt-0 space-y-4">
             <p className="text-sm text-muted-foreground">{t("hr.admissao.configRhAjuda")}</p>
             <Card>
               <CardHeader className="pb-1">

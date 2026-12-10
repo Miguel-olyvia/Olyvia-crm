@@ -27,7 +27,7 @@
  */
 import { useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -72,6 +72,13 @@ import {
 import { toast } from "@/lib/toast";
 import { getFriendlyErrorMessage } from "@/utils/friendlyError";
 import { FileText, Loader2, Plus, Pencil, Ban, RotateCcw, Eye, AlertTriangle } from "lucide-react";
+import { CabecalhoCartaoRh, CartaoRh } from "@/components/rh-exemplo/visual/CartaoRh";
+import { HeroRh } from "@/components/rh-exemplo/visual/HeroRh";
+import { PilulaRh } from "@/components/rh-exemplo/visual/PilulaRh";
+import {
+  BOTAO_BRANCO, BOTAO_CONTORNO, BOTAO_GRADIENTE, BOTAO_PERIGO, CAMPO_RH, CARTAO, GRADIENTE, MOSAICO_ICONE, TITULO_SECCAO,
+} from "@/components/rh-exemplo/visual/estilos";
+import { cn } from "@/lib/utils";
 
 const FORM_VAZIO: NovoModeloDocumentoRH = {
   nome: "",
@@ -179,103 +186,120 @@ export default function RhModelosDocumentos() {
   if (!podeVer) return <SemAcessoCard className="m-6" />;
 
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">{t("hr.modelos.tituloPagina")}</h1>
-          <p className="text-muted-foreground">{t("hr.modelos.subtitulo")}</p>
-        </div>
-        {podeEditar && (
-          <Button onClick={abrirNovo}>
-            <Plus className="h-4 w-4 mr-2" /> {t("hr.modelos.novoModelo")}
-          </Button>
-        )}
-      </div>
+    <div className="space-y-5">
+      <HeroRh
+        titulo={t("hr.modelos.tituloPagina")}
+        subtitulo={t("hr.modelos.subtitulo")}
+        acoes={
+          podeEditar && (
+            <Button onClick={abrirNovo} className={cn(BOTAO_BRANCO, "hover:bg-white")}>
+              <Plus className="h-4 w-4" /> {t("hr.modelos.novoModelo")}
+            </Button>
+          )
+        }
+      />
 
-      <Card>
-        <CardHeader className="pb-3 flex flex-row items-center justify-between">
-          <CardTitle className="text-base">{t("hr.modelos.tituloPagina")}</CardTitle>
-          <div className="flex items-center gap-2">
+      <CartaoRh semEntrada>
+        <CabecalhoCartaoRh
+          className="items-center"
+          acoes={
+          <div className="flex items-center gap-2.5">
             <Switch
               id="mostrar-inactivos"
               checked={mostrarInactivos}
               onCheckedChange={setMostrarInactivos}
             />
-            <Label htmlFor="mostrar-inactivos" className="text-sm font-normal">
+            <Label htmlFor="mostrar-inactivos" className="text-sm font-semibold">
               {t("hr.modelos.mostrarInactivos")}
             </Label>
           </div>
-        </CardHeader>
-        <CardContent className="space-y-1">
+          }
+        >
+          <CardTitle className={TITULO_SECCAO}>{t("hr.modelos.tituloPagina")}</CardTitle>
+        </CabecalhoCartaoRh>
+        <div className="p-4 sm:p-5">
           {isLoading ? (
             <div className="flex justify-center py-12">
               <OlyviaLoader size={32} />
             </div>
           ) : modelosVisiveis.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground">
-              <FileText className="h-10 w-10 mx-auto mb-3 opacity-50" />
+            <div className="rounded-[20px] border border-dashed border-primary/25 py-12 text-center text-muted-foreground dark:border-primary/30">
+              <FileText className="mx-auto mb-3 h-10 w-10 text-primary/50" />
               <p>{t("hr.modelos.semModelos")}</p>
             </div>
           ) : (
-            modelosVisiveis.map((modelo) => (
+            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {modelosVisiveis.map((modelo) => (
               <div
                 key={modelo.id}
-                className="flex items-center justify-between gap-4 border-b py-3 last:border-b-0"
+                className={cn(
+                  CARTAO,
+                  "flex flex-col gap-3 p-5 transition-all duration-200 hover:border-primary/40 hover:shadow-[0_6px_20px_hsl(var(--primary)/0.12)] motion-reduce:transition-none",
+                  !modelo.activo && "bg-card/70",
+                )}
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <FileText className="h-4 w-4 text-muted-foreground shrink-0" />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-medium">{modelo.nome}</span>
-                      <Badge variant="outline" className="text-[10px]">
-                        {t(`hr.tipoDocumentoRH.${modelo.tipo}`)}
-                      </Badge>
-                      <Badge variant={modelo.activo ? "default" : "secondary"} className="text-[10px]">
-                        {modelo.activo ? t("hr.modelos.activo") : t("hr.modelos.inactivo")}
-                      </Badge>
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {t("hr.modelos.ultimaActualizacao")}:{" "}
-                      {new Date(modelo.updated_at).toLocaleDateString("pt-PT")}
-                    </p>
-                  </div>
+                <div className="flex items-start justify-between gap-3">
+                  <span
+                    className={cn(
+                      MOSAICO_ICONE,
+                      modelo.activo
+                        ? cn(GRADIENTE, "text-white shadow-[0_4px_12px_hsl(var(--primary)/0.3)]")
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    <FileText className="h-[18px] w-[18px]" />
+                  </span>
+                  <PilulaRh tom={modelo.activo ? "sucesso" : "neutro"}>
+                    {modelo.activo ? t("hr.modelos.activo") : t("hr.modelos.inactivo")}
+                  </PilulaRh>
+                </div>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <span className="block text-base font-bold leading-snug tracking-[-0.01em] text-violet-950 dark:text-violet-100">{modelo.nome}</span>
+                  <PilulaRh tom="suave">{t(`hr.tipoDocumentoRH.${modelo.tipo}`)}</PilulaRh>
+                  <p className="text-xs text-muted-foreground">
+                    {t("hr.modelos.ultimaActualizacao")}:{" "}
+                    <span className="font-mono tabular-nums text-foreground/80">{new Date(modelo.updated_at).toLocaleDateString("pt-PT")}</span>
+                  </p>
                 </div>
                 {podeEditar && (
-                  <div className="flex items-center gap-1 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
                     <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
+                      variant="outline"
+                      size="sm"
+                      className={cn("min-h-10 flex-1 gap-1.5", BOTAO_CONTORNO)}
                       onClick={() => abrirEdicao(modelo)}
                       title={t("hr.modelos.editarModelo")}
                     >
-                      <Pencil className="h-4 w-4" />
+                      <Pencil className="h-4 w-4" aria-hidden="true" />
+                      {t("hr.modelos.editarModelo")}
                     </Button>
                     <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8"
+                      variant="outline"
+                      size="sm"
+                      className={cn("min-h-10 gap-1.5", modelo.activo ? BOTAO_PERIGO : BOTAO_CONTORNO)}
                       onClick={() => alternarActivo(modelo)}
                       title={modelo.activo ? t("hr.modelos.desactivar") : t("hr.modelos.reactivar")}
                     >
                       {modelo.activo ? (
-                        <Ban className="h-4 w-4 text-destructive" />
+                        <Ban className="h-4 w-4" aria-hidden="true" />
                       ) : (
-                        <RotateCcw className="h-4 w-4" />
+                        <RotateCcw className="h-4 w-4" aria-hidden="true" />
                       )}
+                      {modelo.activo ? t("hr.modelos.desactivar") : t("hr.modelos.reactivar")}
                     </Button>
                   </div>
                 )}
               </div>
-            ))
+            ))}
+            </div>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </CartaoRh>
 
       <Dialog open={dialogoAberto} onOpenChange={(open) => !open && fecharDialogo()}>
-        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto rounded-[20px]">
           <DialogHeader>
-            <DialogTitle>
+            <DialogTitle className={TITULO_SECCAO}>
               {modeloAEditar
                 ? `${t("hr.modelos.editarModelo")} — "${modeloAEditar.nome}"`
                 : t("hr.modelos.novoModelo")}
@@ -289,6 +313,7 @@ export default function RhModelosDocumentos() {
                 <Label htmlFor="modelo-nome">{t("hr.documentos.coluna.titulo")}</Label>
                 <Input
                   id="modelo-nome"
+                  className={CAMPO_RH}
                   value={form.nome}
                   onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))}
                 />
@@ -299,7 +324,7 @@ export default function RhModelosDocumentos() {
                   value={form.tipo}
                   onValueChange={(v) => setForm((f) => ({ ...f, tipo: v as TipoDocumentoRH }))}
                 >
-                  <SelectTrigger id="modelo-tipo">
+                  <SelectTrigger id="modelo-tipo" className={CAMPO_RH}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -320,7 +345,7 @@ export default function RhModelosDocumentos() {
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-7 gap-1 text-xs"
+                  className="min-h-9 gap-1.5 rounded-xl text-xs font-semibold text-violet-700 hover:bg-primary/[0.07] hover:text-violet-800 dark:text-violet-300 dark:hover:bg-primary/15 dark:hover:text-violet-200"
                   onClick={() => setMostrarPreview((v) => !v)}
                 >
                   <Eye className="h-3.5 w-3.5" />
@@ -328,11 +353,13 @@ export default function RhModelosDocumentos() {
                 </Button>
               </div>
               {mostrarPreview ? (
-                <div
-                  className="rounded-lg border bg-background p-4 text-sm min-h-[220px] overflow-y-auto"
-                  style={{ maxHeight: "300px" }}
-                  dangerouslySetInnerHTML={{ __html: preview }}
-                />
+                <div className="rounded-2xl bg-primary/[0.05] p-3 sm:p-4 dark:bg-primary/10">
+                  <div
+                    className="min-h-[220px] overflow-y-auto rounded-lg border border-border bg-card px-6 py-5 font-serif text-sm leading-relaxed shadow-[0_6px_20px_hsl(var(--primary)/0.1)]"
+                    style={{ maxHeight: "300px" }}
+                    dangerouslySetInnerHTML={{ __html: preview }}
+                  />
+                </div>
               ) : (
                 <RichTextEditor
                   ref={editorRef}
@@ -358,7 +385,11 @@ export default function RhModelosDocumentos() {
                     <Badge
                       key={token}
                       variant={tokensFora.includes(token) ? "destructive" : "secondary"}
-                      className="font-mono text-[10px]"
+                      className={cn(
+                        "rounded-lg font-mono text-[11px]",
+                        !tokensFora.includes(token) &&
+                          "border-primary/20 bg-primary/[0.07] text-violet-800 hover:bg-primary/[0.07] dark:bg-primary/15 dark:text-violet-200",
+                      )}
                       title={tokensFora.includes(token) ? t("hr.modelos.variavelDesconhecidaAjuda") : undefined}
                     >
                       {tokensFora.includes(token) && <AlertTriangle className="h-3 w-3 mr-1" />}
@@ -372,12 +403,13 @@ export default function RhModelosDocumentos() {
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={fecharDialogo}>
+            <Button type="button" variant="outline" className={BOTAO_CONTORNO} onClick={fecharDialogo}>
               {t("common.cancel")}
             </Button>
             <Button
               type="button"
               onClick={submeter}
+              className={cn("rounded-xl font-bold", BOTAO_GRADIENTE)}
               disabled={isSaving || !form.nome.trim() || !form.corpo_html.trim()}
             >
               {isSaving && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}

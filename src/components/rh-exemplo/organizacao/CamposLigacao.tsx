@@ -34,7 +34,7 @@ export function BlocoPessoa({ f, est, pessoas }: Props & { pessoas: PessoaOrg[] 
 export function BlocoVinculo({ f, est }: Props) {
   const { t } = useTranslation();
   return (
-    <fieldset className="space-y-3 rounded-md border p-3">
+    <fieldset className="space-y-3 rounded-2xl border border-border p-4">
       <legend className="px-1 text-sm font-medium">{t("rhOrg.form.vinculo")}</legend>
       <div className="space-y-1.5">
         <Label htmlFor="rhOrg-empresa">{t("rhOrg.form.empresa")}</Label>
@@ -60,7 +60,7 @@ export function BlocoLocal({ f, est }: Props) {
   // O centro é o local da ficha (derivado da afectação em aberto): aqui só se mostra, não se escolhe.
   const actual = est.centros.find((c) => c.id === f.centroId)?.nome ?? t("rhOrg.form.centroNenhum");
   return (
-    <fieldset className="space-y-1.5 rounded-md border p-3">
+    <fieldset className="space-y-1.5 rounded-2xl border border-border p-4">
       <legend className="px-1 text-sm font-medium">{t("rhOrg.form.local")}</legend>
       {f.ligada && <p className="text-sm"><span className="text-muted-foreground">{t("rhOrg.form.centro")}: </span>{actual}</p>}
       <p id="rhOrg-centro-ajuda" className="text-xs text-muted-foreground">{t("rhOrg.form.centroNaFicha")}</p>

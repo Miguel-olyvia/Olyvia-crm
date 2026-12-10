@@ -58,6 +58,8 @@ import { ConfiguracaoSubsidios } from "@/components/rh-exemplo/fluxosC/Configura
 import { ConfiguracaoPeriodoFolha } from "@/components/rh-exemplo/fluxosC/ConfiguracaoPeriodoFolha";
 import { SeccaoRegrasSalariais } from "@/components/rh-exemplo/hooks/regrasSalariaisReal";
 import { Ban, Loader2, Pencil, Plus, RotateCcw, Tag } from "lucide-react";
+import { CONTEUDO_CONFIG_RH, LISTA_SEGMENTADA, SEGMENTO } from "@/components/rh-exemplo/visual/estilos";
+import { cn } from "@/lib/utils";
 
 /** Os 4 modos, na ordem em que aparecem no Select. */
 const MODOS_CALCULO: readonly HrCodigoProcessamentoModoCalculo[] = [
@@ -525,51 +527,51 @@ export default function RhConfiguracaoVencimento() {
   const abaOmissao = podeVerCodigos ? "codigos" : podeVerRegras ? "regras" : "periodo";
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">{t("hr.vencimento.tituloPagina")}</h1>
+    <div className={cn("space-y-5", CONTEUDO_CONFIG_RH)}>
+      <div className="space-y-1">
+        <h1 className="text-2xl font-extrabold tracking-[-0.03em] text-violet-950 dark:text-violet-50">{t("hr.vencimento.tituloPagina")}</h1>
         <p className="text-muted-foreground">{t("hr.vencimento.subtituloPagina")}</p>
       </div>
 
-      <Tabs value={aba ?? abaOmissao} onValueChange={setAba}>
-        <TabsList>
+      <Tabs value={aba ?? abaOmissao} onValueChange={setAba} className="space-y-5">
+        <TabsList className={LISTA_SEGMENTADA}>
           {podeVerCodigos && (
-            <TabsTrigger value="codigos">{t("hr.vencimento.abaCodigos")}</TabsTrigger>
+            <TabsTrigger value="codigos" className={SEGMENTO}>{t("hr.vencimento.abaCodigos")}</TabsTrigger>
           )}
           {podeVerRegras && (
             <>
-              <TabsTrigger value="regras">{t("hr.vencimento.abaRegrasSalariais")}</TabsTrigger>
-              <TabsTrigger value="horas-extra">{t("rhFluxosD.cfg.aba")}</TabsTrigger>
-              <TabsTrigger value="subsidios">{t("rhSubs.cfg.aba")}</TabsTrigger>
+              <TabsTrigger value="regras" className={SEGMENTO}>{t("hr.vencimento.abaRegrasSalariais")}</TabsTrigger>
+              <TabsTrigger value="horas-extra" className={SEGMENTO}>{t("rhFluxosD.cfg.aba")}</TabsTrigger>
+              <TabsTrigger value="subsidios" className={SEGMENTO}>{t("rhSubs.cfg.aba")}</TabsTrigger>
             </>
           )}
-          {podeVerPeriodo && <TabsTrigger value="periodo">{t("hr.vencimento.abaPeriodoFolha")}</TabsTrigger>}
+          {podeVerPeriodo && <TabsTrigger value="periodo" className={SEGMENTO}>{t("hr.vencimento.abaPeriodoFolha")}</TabsTrigger>}
         </TabsList>
 
         {podeVerCodigos && (
-          <TabsContent value="codigos" className="mt-4">
+          <TabsContent value="codigos" className="mt-0">
             <SeccaoCodigosProcessamento podeGerir={podeGerirCodigos} />
           </TabsContent>
         )}
         {podeVerRegras && (
           <>
-            <TabsContent value="regras" className="mt-4">
+            <TabsContent value="regras" className="mt-0">
               <SeccaoRegrasSalariais podeGerir={podeGerirCodigos} />
             </TabsContent>
 
-            <TabsContent value="horas-extra" className="mt-4 space-y-4">
+            <TabsContent value="horas-extra" className="mt-0 space-y-4">
               <ConfiguracaoHorasExtra aoIrParaRegrasSalariais={() => setAba("regras")} />
               <ConfiguracaoMargemTempo />
             </TabsContent>
 
-            <TabsContent value="subsidios" className="mt-4">
+            <TabsContent value="subsidios" className="mt-0">
               <ConfiguracaoSubsidios podeGerir={podeGerirCodigos} />
             </TabsContent>
           </>
         )}
 
         {podeVerPeriodo && (
-          <TabsContent value="periodo" className="mt-4">
+          <TabsContent value="periodo" className="mt-0">
             <ConfiguracaoPeriodoFolha podeGerir={podeGerirPeriodo} />
           </TabsContent>
         )}
