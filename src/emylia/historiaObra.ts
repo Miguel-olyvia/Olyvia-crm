@@ -47,7 +47,8 @@ export function historiaDaObra(d: Negocio): Marco[] {
   }
   // o que o diário de obra registou para o cliente (ocorrências e marcos; as horas e as validações já estão nas tarefas)
   // 23/11: sem as linhas do anular e refazer do Estúdio (são da gestão do plano, não da obra)
-  for (const e of d.obra.diario ?? []) if ((e.k === "ocorrencia" || e.k === "marco") && !/^(Anulado|Refeito): /.test(e.t)) m({ q: e.q, t: e.t, fotos: e.fotos?.length ? e.fotos : undefined, k: "diario" });
+  // 10/12: nem as observações da equipa (com secção, o separador Observações) nem o histórico trazido do Infraspeak: são internos
+  for (const e of d.obra.diario ?? []) if ((e.k === "ocorrencia" || e.k === "marco") && !/^(Anulado|Refeito): /.test(e.t) && !e.sec?.length && !/^Infraspeak\b/.test(e.quem)) m({ q: e.q, t: e.t, fotos: e.fotos?.length ? e.fotos : undefined, k: "diario" });
   if (p?.estado === "concluída") m({ q: quando(d, /^Obra concluída/) ?? "", t: "Obra concluída", k: "obra" });
   const au = d.obra.auto;
   if (au?.estado === "assinado") m({ q: au.assinado ?? au.q, t: `Auto de receção ${au.n} assinado`, sub: au.reservas ? `Com observações: ${au.reservas}` : "Está tudo bem", k: "auto" });

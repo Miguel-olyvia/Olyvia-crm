@@ -69,6 +69,14 @@ describe("o relatório da obra", () => {
     expect(ts.at(-1)).toMatch(/Auto de receção/);
     expect(JSON.stringify(H)).not.toMatch(/margem|custo/i);
     expect(garantiaAte(j)).toBe("08/10/2028");
+    // 10/12: as observações da equipa e o histórico do Infraspeak não vão para o relatório do cliente
+    (j.obra.diario ??= []).push(
+      { q: "26 fev 2026", quem: "Infraspeak · Supervisor Mudelar", k: "ocorrencia", t: "Infraspeak: cliente não costuma atender. Pedido 1" },
+      { q: "hoje 10:00", quem: "Ana", k: "ocorrencia", t: "O canalizador faltou", sec: ["atrasos"] },
+      { q: "hoje 11:00", quem: "Ana", k: "ocorrencia", t: "Tubo fissurado trocado" });
+    const ts2 = historiaDaObra(j).map((x) => x.t);
+    expect(ts2.join("|")).not.toMatch(/não costuma atender|canalizador faltou/);
+    expect(ts2).toContain("Tubo fissurado trocado");
     expect(resumoObra(j)!.equipa.length).toBeGreaterThan(0);
   });
 
