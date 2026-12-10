@@ -78,6 +78,16 @@ describe("a etiqueta de cada material", () => {
     expect(within(sec).getAllByRole("button", { name: new RegExp(`^Estado de ${esc(falta.n)}: chega a 29/12`) }).length).toBeGreaterThan(0);
   });
 
+  it("Esc fecha só o menu; o Estúdio fica aberto", () => {
+    montar();
+    const sec = screen.getByRole("region", { name: "O que chegou e o que falta" });
+    fireEvent.click(within(sec).getAllByRole("button", { name: /^Estado de / })[0]);
+    const opcao = screen.getByRole("button", { name: "na obra" });
+    fireEvent.keyDown(opcao, { key: "Escape" });
+    expect(screen.queryByRole("button", { name: "na obra" })).toBeNull();
+    expect(screen.getByRole("region", { name: "O que chegou e o que falta" })).toBeTruthy();
+  });
+
   it("sem planear a obra (o técnico), a etiqueta não é um botão", () => {
     montar("tecnico");
     expect(screen.queryAllByRole("button", { name: /^Estado de / })).toEqual([]);

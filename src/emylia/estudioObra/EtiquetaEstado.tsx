@@ -66,7 +66,9 @@ export function EtiquetaEstado<V extends string>({ rotulo, tom, titulo, opcoes, 
           </span>
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" collisionPadding={12} className="w-[min(18rem,calc(100vw-24px))] p-1.5">
+      {/* Esc fecha só o menu (o Estúdio da obra fecha com Esc quando nada o marcou: EstudioObra.tsx) */}
+      <PopoverContent align="end" collisionPadding={12} className="w-[min(18rem,calc(100vw-24px))] p-1.5"
+        onEscapeKeyDown={(e) => { e.preventDefault(); fechar(); }}>
         <p className="px-2.5 pb-1 pt-1.5 text-xs text-muted-foreground"><span className="block font-medium text-foreground">Mudar o estado</span><span className="block truncate" title={titulo}>{titulo}</span></p>
         {comData == null ? (
           <ul role="list" className="space-y-0.5">
