@@ -21,6 +21,8 @@ import { podeEnviarNovoConvite } from "@/components/rh-exemplo/modoEnvioConvite"
 import type { Pessoa } from "@/components/rh-exemplo/tipos";
 import { useTranslation } from "@/hooks/useTranslation";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
+import { CONTEUDO_FICHA_RH, ENTRADA } from "@/components/rh-exemplo/visual/estilos";
 import { AbaCusto } from "@/components/rh-exemplo/custo/AbaCusto";
 import { AbaAusencias, AbaContratos, AbaDocumentos, AbaPlaneamento } from "./AbasTempo";
 import { AbaLaborais, AbaPessoais, AbaVisaoGeral, type AbaProps } from "./AbasPessoa";
@@ -236,36 +238,44 @@ function FichaCompleta({ vizinhas, aoIr, aba, aoMudarAba, ficha, pessoa, aoPront
     conclusao.aoCriarAcesso(resultado.emailEnviado);
   };
 
+  // Aspeto novo (lote 2): a ficha inteira rola (herói, faixa, separadores e conteúdo) e a barra dos separadores fica colada
+  // ao topo; os cartões dos separadores ganham o aspeto novo por herança (`CONTEUDO_FICHA_RH`).
   return (
     <>
-      <CabecalhoFichaRh
-        pessoa={pessoa} subtitulo={subtitulo} fotografiaUrl={fotografiaUrl} temConta={temConta}
-        estadoContrato={ctx.estadoContratoDerivado} vizinhas={vizinhas} aoIr={aoIr}
-      />
-      <AcoesFicha
-        temConta={temConta} pendencias={pendencias} aoCriarAcesso={() => dialogos.setAcessoAberto(true)}
-        aoEnviarConvite={() => dialogos.setConviteAberto(true)} podeEnviarConvite={podeEnviarNovoConvite(convite.resumo)}
-        aoAbrirAba={aoMudarAba}
-      />
-      <FaixaProgressoAdmissaoDaFicha resumo={convite.resumo} />
-      <Tabs value={abaAtiva} onValueChange={aoMudarAba} className="flex min-h-0 flex-1 flex-col">
-        <ListaAbasFicha contadores={contadoresDaFicha(ficha)} abaAtiva={abaAtiva} />
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
-          <PessoaConviteAdmissaoEstado
-            pessoaId={pessoa.id} estado={convite} podeEnviar={ctx.hasPermission("hr.pessoas.convite.enviar") && !temConta}
-            podeAprovar={podeAprovar}
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="space-y-4 px-5 pb-12 pt-5 sm:px-6">
+          <CabecalhoFichaRh
+            pessoa={pessoa} subtitulo={subtitulo} fotografiaUrl={fotografiaUrl} temConta={temConta}
+            estadoContrato={ctx.estadoContratoDerivado} vizinhas={vizinhas} aoIr={aoIr}
+            acoes={
+              <AcoesFicha
+                temConta={temConta} pendencias={pendencias} aoCriarAcesso={() => dialogos.setAcessoAberto(true)}
+                aoEnviarConvite={() => dialogos.setConviteAberto(true)} podeEnviarConvite={podeEnviarNovoConvite(convite.resumo)}
+                aoAbrirAba={aoMudarAba}
+              />
+            }
           />
-          <PassoAcessoAdmissao
-            resumo={convite.resumo} temConta={temConta} podeCriarAcesso={ctx.hasPermission("hr.pessoas.conta.criar")}
-            podeAprovar={podeAprovar} aoEnviarAcesso={() => dialogos.setAcessoAberto(true)}
-            aoConcluir={() => void conclusao.concluirAgora(false)} aConcluir={conclusao.aConcluir} erro={conclusao.erro} emailNaoSaiu={conclusao.emailNaoSaiu}
-          />
-          <PessoaAdmissaoPendencias pessoaId={pessoa.id} estado={p} />
-          <ConteudoAba
-            ficha={ficha} pessoa={pessoa} ctx={ctx} aoMudarAba={aoMudarAba} aoMudarCargo={aoMudarCargo} resumoConvite={convite.resumo}
-          />
+          <FaixaProgressoAdmissaoDaFicha resumo={convite.resumo} />
+          <Tabs value={abaAtiva} onValueChange={aoMudarAba} className="flex flex-col gap-2">
+            <ListaAbasFicha contadores={contadoresDaFicha(ficha)} abaAtiva={abaAtiva} />
+            <div className={cn("space-y-4 pt-2", CONTEUDO_FICHA_RH)}>
+              <PessoaConviteAdmissaoEstado
+                pessoaId={pessoa.id} estado={convite} podeEnviar={ctx.hasPermission("hr.pessoas.convite.enviar") && !temConta}
+                podeAprovar={podeAprovar}
+              />
+              <PassoAcessoAdmissao
+                resumo={convite.resumo} temConta={temConta} podeCriarAcesso={ctx.hasPermission("hr.pessoas.conta.criar")}
+                podeAprovar={podeAprovar} aoEnviarAcesso={() => dialogos.setAcessoAberto(true)}
+                aoConcluir={() => void conclusao.concluirAgora(false)} aConcluir={conclusao.aConcluir} erro={conclusao.erro} emailNaoSaiu={conclusao.emailNaoSaiu}
+              />
+              <PessoaAdmissaoPendencias pessoaId={pessoa.id} estado={p} />
+              <ConteudoAba
+                ficha={ficha} pessoa={pessoa} ctx={ctx} aoMudarAba={aoMudarAba} aoMudarCargo={aoMudarCargo} resumoConvite={convite.resumo}
+              />
+            </div>
+          </Tabs>
         </div>
-      </Tabs>
+      </div>
       <Dialogos
         pessoa={pessoa} ctx={ctx} convite={convite} temConta={temConta} {...dialogos}
         aoCriadoAcesso={aoCriadoAcesso}
@@ -274,17 +284,20 @@ function FichaCompleta({ vizinhas, aoIr, aba, aoMudarAba, ficha, pessoa, aoPront
   );
 }
 
+/** Cada separador entra com a subida suave do RH (desliga-se com «reduzir movimento»); só este nível anima. */
+const PAINEL = cn("mt-0", ENTRADA);
+
 function ConteudoAba(p: AbaProps & { aoMudarAba: (aba: string) => void; aoMudarCargo: () => void; resumoConvite: ResumoConvite | null }) {
   return (
     <>
-      <TabsContent value="visaoGeral" className="mt-0"><AbaVisaoGeral {...p} aoAbrirAba={p.aoMudarAba} resumoConvite={p.resumoConvite} /></TabsContent>
-      <TabsContent value="laborais" className="mt-0"><AbaLaborais {...p} aoMudarCargo={p.aoMudarCargo} aoAbrirContratos={() => p.aoMudarAba("contratos")} /></TabsContent>
-      <TabsContent value="pessoais" className="mt-0"><AbaPessoais {...p} /></TabsContent>
-      <TabsContent value="contratos" className="mt-0"><AbaContratos {...p} /></TabsContent>
-      <TabsContent value="planeamento" className="mt-0"><AbaPlaneamento {...p} /></TabsContent>
-      <TabsContent value="ausencias" className="mt-0"><AbaAusencias {...p} /></TabsContent>
-      <TabsContent value="documentos" className="mt-0"><AbaDocumentos {...p} /></TabsContent>
-      <TabsContent value="custo" className="mt-0"><AbaCusto {...p} /></TabsContent>
+      <TabsContent value="visaoGeral" className={PAINEL}><AbaVisaoGeral {...p} aoAbrirAba={p.aoMudarAba} resumoConvite={p.resumoConvite} /></TabsContent>
+      <TabsContent value="laborais" className={PAINEL}><AbaLaborais {...p} aoMudarCargo={p.aoMudarCargo} aoAbrirContratos={() => p.aoMudarAba("contratos")} /></TabsContent>
+      <TabsContent value="pessoais" className={PAINEL}><AbaPessoais {...p} /></TabsContent>
+      <TabsContent value="contratos" className={PAINEL}><AbaContratos {...p} /></TabsContent>
+      <TabsContent value="planeamento" className={PAINEL}><AbaPlaneamento {...p} /></TabsContent>
+      <TabsContent value="ausencias" className={PAINEL}><AbaAusencias {...p} /></TabsContent>
+      <TabsContent value="documentos" className={PAINEL}><AbaDocumentos {...p} /></TabsContent>
+      <TabsContent value="custo" className={PAINEL}><AbaCusto {...p} /></TabsContent>
     </>
   );
 }

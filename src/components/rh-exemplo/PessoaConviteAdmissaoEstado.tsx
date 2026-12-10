@@ -245,7 +245,7 @@ export function PessoaConviteAdmissaoEstado({
               <Button
                 type="button"
                 variant="outline"
-                className={cn("min-h-11 gap-2", FOCO)}
+                className={cn("min-h-11 gap-2 rounded-xl", FOCO)}
                 onClick={() => setProlongarAberto(true)}
               >
                 <CalendarPlus className="h-4 w-4" aria-hidden="true" />
@@ -257,7 +257,7 @@ export function PessoaConviteAdmissaoEstado({
                 <Button
                   type="button"
                   variant="outline"
-                  className={cn("min-h-11 gap-2", FOCO, (reenviarBloqueado || aReenviar) && "cursor-not-allowed opacity-50")}
+                  className={cn("min-h-11 gap-2 rounded-xl", FOCO, (reenviarBloqueado || aReenviar) && "cursor-not-allowed opacity-50")}
                   aria-disabled={reenviarBloqueado || aReenviar || undefined}
                   aria-describedby={reenviarBloqueado ? ID_RAZAO_REENVIAR : undefined}
                   onClick={() => void reenviarConvite()}
@@ -277,7 +277,7 @@ export function PessoaConviteAdmissaoEstado({
                 <Button
                   type="button"
                   variant="outline"
-                  className={cn("min-h-11 gap-2", FOCO, cancelarBloqueado && "cursor-not-allowed opacity-50")}
+                  className={cn("min-h-11 gap-2 rounded-xl", FOCO, cancelarBloqueado && "cursor-not-allowed opacity-50")}
                   aria-disabled={cancelarBloqueado || undefined}
                   aria-describedby={cancelarBloqueado ? ID_RAZAO_CANCELAR : undefined}
                   onClick={() => {

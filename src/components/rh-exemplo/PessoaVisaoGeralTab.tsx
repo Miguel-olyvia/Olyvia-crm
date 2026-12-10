@@ -68,17 +68,43 @@ interface PessoaVisaoGeralTabProps {
 
 const ESTADOS_PEDIDO_PENDENTE = ["pendente_chefia", "pendente_rh"];
 
+/**
+ * O mosaico do ícone de cada cartão (aspeto novo do RH): um tom suave por cartão, com par para o modo escuro. Decorativo:
+ * o nome do cartão está sempre em texto.
+ */
+const TOM_ICONE: Record<string, string> = {
+  "hr.visaoGeral.cards.ponto": "bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300",
+  "hr.pessoa.tabs.ausencias": "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+  "hr.visaoGeral.cards.folhaHoras": "bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300",
+  "hr.visaoGeral.cards.activos": "bg-accent/10 text-pink-700 dark:bg-accent/20 dark:text-pink-300",
+  "hr.visaoGeral.cards.compensacoes": "bg-primary/10 text-violet-700 dark:bg-primary/20 dark:text-violet-300",
+};
+
+function MosaicoIcone({ labelKey, icon: Icon }: { labelKey: string; icon: typeof Clock }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("flex size-9 items-center justify-center rounded-xl", TOM_ICONE[labelKey] ?? "bg-muted text-muted-foreground")}
+    >
+      <Icon className="h-[18px] w-[18px]" />
+    </span>
+  );
+}
+
+/** O rótulo do cartão: pequeno, em maiúsculas e espaçado (como no protótipo). */
+const ROTULO_CARTAO = "text-xs font-bold uppercase leading-snug tracking-[0.06em] text-muted-foreground";
+
 /** Um cartao com moldura mas sem destino nem dados: o estado "em construcao". */
-function CartaoVazio({ labelKey, icon: Icon }: { labelKey: string; icon: typeof Clock }) {
+function CartaoVazio({ labelKey, icon }: { labelKey: string; icon: typeof Clock }) {
   const { t } = useTranslation();
   return (
-    <Card className="border-dashed">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{t(labelKey)}</CardTitle>
-        <Icon className="h-4 w-4 text-muted-foreground" />
+    <Card className="rounded-[20px] border-dashed shadow-none">
+      <CardHeader className="space-y-3 p-[18px] pb-2">
+        <MosaicoIcone labelKey={labelKey} icon={icon} />
+        <CardTitle className={ROTULO_CARTAO}>{t(labelKey)}</CardTitle>
       </CardHeader>
-      <CardContent>
-        <Badge variant="outline" className="text-xs font-normal text-muted-foreground">
+      <CardContent className="px-[18px] pb-[18px]">
+        <Badge variant="outline" className="border-dashed text-xs font-normal text-muted-foreground">
           {t("hr.emConstrucao.title")}
         </Badge>
       </CardContent>
@@ -89,7 +115,7 @@ function CartaoVazio({ labelKey, icon: Icon }: { labelKey: string; icon: typeof 
 /** Um cartao com dados reais: clicavel, leva ao separador onde a coisa vive. */
 function CartaoComDados({
   labelKey,
-  icon: Icon,
+  icon,
   valor,
   ariaLabel,
   onAbrir,
@@ -107,17 +133,18 @@ function CartaoComDados({
       onClick={onAbrir}
       aria-label={ariaLabel}
       className={cn(
-        "w-full rounded-lg border bg-card text-left text-card-foreground shadow-sm transition-all duration-200",
-        "hover:shadow-md hover:bg-muted/50",
+        "w-full rounded-[20px] border border-border bg-card text-left text-card-foreground shadow-[0_1px_2px_hsl(var(--primary)/0.06)]",
+        "transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_8px_24px_hsl(var(--primary)/0.12)]",
+        "motion-reduce:transition-none motion-reduce:hover:translate-y-0",
         "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
       )}
     >
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="text-sm font-medium">{t(labelKey)}</CardTitle>
-        <Icon className="h-4 w-4 text-muted-foreground" />
+      <CardHeader className="space-y-3 p-[18px] pb-2">
+        <MosaicoIcone labelKey={labelKey} icon={icon} />
+        <CardTitle className={ROTULO_CARTAO}>{t(labelKey)}</CardTitle>
       </CardHeader>
-      <CardContent>
-        <p className="text-sm font-medium tabular-nums">{valor}</p>
+      <CardContent className="px-[18px] pb-[18px]">
+        <p className="text-[15px] font-semibold leading-snug tabular-nums">{valor}</p>
       </CardContent>
     </button>
   );
@@ -212,8 +239,8 @@ export function PessoaVisaoGeralTab({
   ];
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[1fr_18rem]">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid items-start gap-4 lg:grid-cols-[1fr_18rem]">
+      <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(170px,1fr))]">
         {podeVerRealizado ? (
           <CartaoComDados
             labelKey="hr.visaoGeral.cards.ponto"
@@ -291,17 +318,17 @@ export function PessoaVisaoGeralTab({
       </div>
 
       <Card className="h-fit">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-xs uppercase tracking-wider text-muted-foreground">
+        <CardHeader className="px-5 pb-1 pt-5">
+          <CardTitle className="text-base">
             {t("hr.detalhes.title")}
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="divide-y divide-border/70 px-5 pb-3">
           {detalhes.map(({ labelKey, valor }) => (
-            <div key={labelKey} className="space-y-0.5">
-              <p className="text-xs text-muted-foreground">{t(labelKey)}</p>
-              <p className="text-sm">
-                {valor ?? <span className="text-muted-foreground">{t("hr.campos.semValor")}</span>}
+            <div key={labelKey} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 py-3">
+              <p className="text-[13px] text-muted-foreground">{t(labelKey)}</p>
+              <p className="text-right text-[13px] font-semibold">
+                {valor ?? <span className="font-normal italic text-muted-foreground">{t("hr.campos.semValor")}</span>}
               </p>
             </div>
           ))}

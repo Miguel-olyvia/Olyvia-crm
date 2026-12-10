@@ -1,13 +1,13 @@
 // Os botões de ação do cabeçalho da ficha de RH: Criar acesso (o único primário, só a quem ainda não tem conta), Enviar
 // convite e Mais. RH é a pessoa como trabalhadora: o acesso à plataforma é uma ação à parte, nunca obrigatória.
+// Aspeto novo: vivem no fundo do herói escuro (primário em gradiente, os outros em vidro).
 import { MoreHorizontal, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { FOCO } from "@/components/ficha-comum/estilosAbas";
 import { BotaoCriarAcesso } from "@/components/rh-exemplo/BotaoCriarAcesso";
 import { PermissionGate } from "@/components/rh-exemplo/PermissionGate";
+import { BOTAO_VIDRO } from "@/components/rh-exemplo/visual/estilos";
 import { useTranslation } from "@/hooks/useTranslation";
-import { cn } from "@/lib/utils";
 
 /** As abas a que o menu "Mais" salta (as que não cabem em botões). */
 const SALTOS = ["contratos", "planeamento", "documentos", "ausencias"] as const;
@@ -33,15 +33,15 @@ export function AcoesFicha({
 }: AcoesFichaProps) {
   const { t } = useTranslation();
   return (
-    <div className="flex flex-wrap items-start gap-2 px-6 pb-4">
+    <div className="flex flex-wrap items-start gap-2.5">
       {!emAdmissao && (
         <PermissionGate permission="hr.pessoas.conta.criar">
-          <BotaoCriarAcesso reenviar={temConta} pendencias={pendencias} principal={!temConta} onClick={aoCriarAcesso} />
+          <BotaoCriarAcesso reenviar={temConta} pendencias={pendencias} principal={!temConta} onClick={aoCriarAcesso} naFaixa />
         </PermissionGate>
       )}
       {!temConta && !emAdmissao && podeEnviarConvite && (
         <PermissionGate permission="hr.pessoas.convite.enviar">
-          <Button type="button" variant="outline" className={cn("min-h-11 gap-2", FOCO)} onClick={aoEnviarConvite}>
+          <Button type="button" variant="outline" className={BOTAO_VIDRO} onClick={aoEnviarConvite}>
             <Send className="h-4 w-4" aria-hidden="true" />
             {t("hr.convite.enviar")}
           </Button>
@@ -49,14 +49,14 @@ export function AcoesFicha({
       )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button type="button" variant="outline" className={cn("min-h-11 gap-2", FOCO)} aria-label={t("rhForm.ficha.maisAjuda")}>
+          <Button type="button" variant="outline" className={BOTAO_VIDRO} aria-label={t("rhForm.ficha.maisAjuda")}>
             <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
             {t("rhForm.ficha.mais")}
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
+        <DropdownMenuContent align="start" className="min-w-60 rounded-2xl p-1.5 shadow-[0_16px_40px_rgba(31,11,65,0.3)]">
           {SALTOS.map((aba) => (
-            <DropdownMenuItem key={aba} className="min-h-11" onSelect={() => aoAbrirAba(aba)}>
+            <DropdownMenuItem key={aba} className="min-h-11 rounded-xl px-3 font-medium" onSelect={() => aoAbrirAba(aba)}>
               {t("rhForm.ficha.irPara", { aba: t(`hr.pessoa.tabs.${aba}`) })}
             </DropdownMenuItem>
           ))}

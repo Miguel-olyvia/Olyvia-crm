@@ -4,6 +4,8 @@
 // próprio Fechar. Ao fechar, o foco volta ao que abriu a ficha (ou, se já não existe, ao título da página).
 import { useRef, useState } from "react";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
+import { FUNDO_FICHA_RH } from "@/components/rh-exemplo/visual/estilos";
+import { cn } from "@/lib/utils";
 import { ConteudoFichaRh } from "./ConteudoFichaRh";
 import { vizinhas } from "./navegacao";
 import { useTeclasFicha } from "./useTeclasFicha";
@@ -54,7 +56,10 @@ export function FichaPessoaRh({ id, aberta, aoFechar, idsVisiveis, aoIrPara, aba
       <SheetContent
         data-ficha-rh=""
         tabIndex={-1}
-        className="flex w-full flex-col gap-0 p-0 outline-none sm:w-1/2 sm:min-w-[640px] sm:max-w-none motion-reduce:!animate-none [&>button:last-child]:hidden"
+        className={cn(
+          "flex w-full flex-col gap-0 p-0 outline-none sm:w-1/2 sm:min-w-[640px] sm:max-w-none motion-reduce:!animate-none [&>button:last-child]:hidden",
+          FUNDO_FICHA_RH, "shadow-[-30px_0_70px_rgba(31,11,65,0.35)]",
+        )}
         onOpenAutoFocus={(e) => {
           origem.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
           e.preventDefault();

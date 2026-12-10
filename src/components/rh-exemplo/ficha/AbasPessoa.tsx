@@ -12,6 +12,7 @@ import { PessoaPessoaisTab } from "@/components/rh-exemplo/PessoaPessoaisTab";
 import { PessoaVisaoGeralTab } from "@/components/rh-exemplo/PessoaVisaoGeralTab";
 import type { usePessoa } from "@/components/rh-exemplo/hooks/usePessoa";
 import type { Pessoa } from "@/components/rh-exemplo/tipos";
+import { OFICIOS_EM_PILULA } from "@/components/rh-exemplo/visual/estilos";
 import { useTranslation } from "@/hooks/useTranslation";
 import type { ContextoFicha } from "./useContextoFicha";
 
@@ -25,7 +26,7 @@ export function SemAcesso() {
   const { t } = useTranslation();
   return (
     <Card>
-      <CardContent className="py-12 text-center text-muted-foreground">{t("hr.semAcesso")}</CardContent>
+      <CardContent className="py-12 text-center text-sm text-muted-foreground">{t("hr.semAcesso")}</CardContent>
     </Card>
   );
 }
@@ -69,10 +70,13 @@ export function AbaLaborais({ ficha, pessoa, ctx, aoMudarCargo, aoAbrirContratos
     />
     {/* 28/10: os ofícios de obra da pessoa (o mesmo cartão do /rh): é daqui que o Catálogo e o orçamento tiram os técnicos.
         A chave com o cargo relê o cartão quando o cargo muda (os ofícios herdados e se é técnica vêm do cargo, 20261231998000). */}
-    <PessoaOficiosObraCard
-      key={`${pessoa.id}:${pessoa.cargo_id ?? ""}`}
-      pessoaId={pessoa.id} organizationId={pessoa.organization_id} podeEditar={w.podeEditarLaborais}
-    />
+    {/* Aspeto novo (lote 2): cada ofício em pílula, só por classes herdadas (o cartão do RH real fica igual no /rh). */}
+    <div className={`empty:hidden ${OFICIOS_EM_PILULA}`}>
+      <PessoaOficiosObraCard
+        key={`${pessoa.id}:${pessoa.cargo_id ?? ""}`}
+        pessoaId={pessoa.id} organizationId={pessoa.organization_id} podeEditar={w.podeEditarLaborais}
+      />
+    </div>
     {/* 28/10 (20261231999000): as tarefas de obra da pessoa, do plano da obra de cada negócio. */}
     <PessoaAgendaObraCard pessoaId={pessoa.id} organizationId={pessoa.organization_id} />
     </div>

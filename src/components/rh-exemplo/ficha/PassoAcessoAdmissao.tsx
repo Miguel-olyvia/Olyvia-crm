@@ -9,6 +9,7 @@ import { podeConcluirAdmissao } from "@/components/rh-exemplo/hooks/estadoAdmiss
 import type { ResumoConvite } from "@/components/rh-exemplo/hooks/useConviteAdmissaoResumo";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
+import { BOTAO_GRADIENTE } from "@/components/rh-exemplo/visual/estilos";
 
 const ID_TITULO = "hr-acesso-passo-titulo";
 
@@ -47,7 +48,7 @@ export function PassoAcessoAdmissao({
 
   return (
     <section aria-labelledby={ID_TITULO}>
-      <Card className="border-emerald-500/40">
+      <Card className="rounded-[20px] border-emerald-500/40 bg-emerald-50/40 dark:bg-emerald-500/5">
         <CardHeader className="pb-3">
           <h2 id={ID_TITULO} className="flex items-center gap-2 text-base font-semibold leading-none tracking-tight">
             <CheckCircle2 className="h-4 w-4 text-emerald-600" aria-hidden="true" />
@@ -63,13 +64,13 @@ export function PassoAcessoAdmissao({
           )}
           {chaveSemPermissao && <p className="text-sm text-muted-foreground">{t(chaveSemPermissao)}</p>}
           {mostrarEnviar && (
-            <Button type="button" className={cn("min-h-11 gap-2", FOCO)} onClick={aoEnviarAcesso} disabled={aConcluir}>
+            <Button type="button" className={cn("min-h-11 gap-2 rounded-xl font-semibold", BOTAO_GRADIENTE, FOCO)} onClick={aoEnviarAcesso} disabled={aConcluir}>
               <KeyRound className="h-4 w-4" aria-hidden="true" />
               {t("hr.acesso.passo.enviar")}
             </Button>
           )}
           {mostrarConcluir && (
-            <Button type="button" className={cn("min-h-11 gap-2", FOCO)} onClick={aoConcluir} disabled={aConcluir}>
+            <Button type="button" className={cn("min-h-11 gap-2 rounded-xl font-semibold", BOTAO_GRADIENTE, FOCO)} onClick={aoConcluir} disabled={aConcluir}>
               {aConcluir && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
               {t("hr.acesso.passo.concluir")}
             </Button>

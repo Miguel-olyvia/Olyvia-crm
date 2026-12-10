@@ -45,14 +45,14 @@ function ListaDeCampos({ titulo, itens }: { titulo: string; itens: Pendencia[] }
   const { t } = useTranslation();
   if (itens.length === 0) return null;
   return (
-    <div className="space-y-2">
-      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+    <div className="space-y-2 rounded-xl bg-primary/[0.06] px-3 py-2.5 dark:bg-primary/10">
+      <p className="text-[13px] text-muted-foreground">
         {titulo}
       </p>
       <ul className="flex flex-wrap gap-1.5">
         {itens.map((item) => (
           <li key={`${item.origem}-${item.codigo}`}>
-            <Badge variant="outline" className="font-normal">
+            <Badge variant="outline" className="border-transparent bg-card font-semibold text-foreground shadow-[0_1px_2px_hsl(var(--primary)/0.08)]">
               {rotuloDeCampoAdmissao(t, item.codigo)}
             </Badge>
           </li>
@@ -85,13 +85,13 @@ export function PessoaAdmissaoPendencias({ pessoaId, estado }: PessoaAdmissaoPen
           )}
           {t("hr.pendencias.titulo")}
           {!completo && (
-            <span className="text-sm font-normal text-muted-foreground">
+            <span className="ml-auto rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-bold text-pink-700 dark:bg-accent/20 dark:text-pink-300">
               {t("hr.pendencias.contagem", { n: pendencias.length })}
             </span>
           )}
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-2.5">
         {completo ? (
           <p className="text-sm text-muted-foreground">{t("hr.pendencias.completo")}</p>
         ) : (
@@ -99,7 +99,7 @@ export function PessoaAdmissaoPendencias({ pessoaId, estado }: PessoaAdmissaoPen
             <ListaDeCampos titulo={t("hr.pendencias.noConvite")} itens={noConvite} />
             <ListaDeCampos titulo={t("hr.pendencias.naFicha")} itens={naFicha} />
             <ListaDeCampos titulo={t("hr.pendencias.doRh")} itens={doRh} />
-            <p className="text-xs text-muted-foreground">{t("hr.pendencias.ajuda")}</p>
+            <p className="pt-1 text-xs text-muted-foreground">{t("hr.pendencias.ajuda")}</p>
           </>
         )}
       </CardContent>

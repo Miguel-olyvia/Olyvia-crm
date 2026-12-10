@@ -4,10 +4,13 @@
 // No painel lateral (~640 px) as oito não cabem: a barra rola na horizontal com encaixe (scroll-snap), a aba ativa vem
 // sempre à vista, e há uma seta (botão de 44 px) de cada lado quando há abas escondidas, para que «Custo», a última,
 // nunca fique cortada sem aviso. O teclado não precisa das setas: as setas do teclado já passam de aba em aba.
+// Aspeto novo (lote 2): os separadores em pílula do RH (`visual/SeparadoresRh`, os mesmos de Pessoas), numa barra que fica
+// colada ao topo enquanto a ficha rola.
 import { useRef } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Aba, ListaAbas } from "@/components/ficha-comum/AbasSublinhadas";
 import { FOCO } from "@/components/ficha-comum/estilosAbas";
+import { FUNDO_FICHA_RH } from "@/components/rh-exemplo/visual/estilos";
+import { ListaSeparadoresRh, SeparadorRh } from "@/components/rh-exemplo/visual/SeparadoresRh";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
 import { ABAS_FICHA, type AbaFicha } from "./abas";
@@ -27,8 +30,8 @@ function Seta({ lado, rotulo, aoClicar }: SetaProps) {
     <button
       type="button" aria-label={rotulo} onClick={aoClicar} tabIndex={-1} data-testid={`rh-abas-seta-${lado}`}
       className={cn(
-        "absolute top-0 z-10 flex h-11 w-11 items-center justify-center bg-background/95 text-foreground shadow-sm",
-        anterior ? "left-0 border-r" : "right-0 border-l", FOCO,
+        "absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-[0_4px_14px_hsl(var(--primary)/0.15)]",
+        anterior ? "left-5 sm:left-6" : "right-5 sm:right-6", FOCO,
       )}
     >
       <Icone className="h-5 w-5" aria-hidden="true" />
@@ -52,16 +55,16 @@ export function ListaAbasFicha({ contadores, abaAtiva }: Props) {
     ...((contadores.ausenciasPorDecidir ?? 0) > 0 ? { ausencias: contadores.ausenciasPorDecidir } : {}),
   };
   return (
-    <div ref={raiz} className="relative shrink-0">
+    <div ref={raiz} className={cn("sticky top-0 z-20 -mx-5 shrink-0 px-5 py-2 sm:-mx-6 sm:px-6", FUNDO_FICHA_RH)}>
       {haAnteriores && <Seta lado="anterior" rotulo={t("rhAbas.fichaAbas.anteriores")} aoClicar={() => rolar("anterior")} />}
-      <ListaAbas aria-label={t("rhForm.ficha.tabs.label")} className="snap-x snap-proximity scroll-px-12 px-6">
+      <ListaSeparadoresRh aria-label={t("rhForm.ficha.tabs.label")} className="snap-x snap-proximity scroll-px-12 sm:w-full">
         {ABAS_FICHA.map((aba) => (
-          <Aba
-            key={aba} value={aba} rotulo={t(`hr.pessoa.tabs.${aba}`)} contador={numero[aba]} className="snap-start px-2.5"
+          <SeparadorRh
+            key={aba} value={aba} rotulo={t(`hr.pessoa.tabs.${aba}`)} contador={numero[aba]} className="snap-start px-3.5"
             contadorLeitor={t("rhForm.ficha.tabs.contador", { n: numero[aba] ?? 0 })}
           />
         ))}
-      </ListaAbas>
+      </ListaSeparadoresRh>
       {haSeguintes && <Seta lado="seguinte" rotulo={t("rhAbas.fichaAbas.seguintes")} aoClicar={() => rolar("seguinte")} />}
     </div>
   );

@@ -1,13 +1,17 @@
 // O cabeçalho da ficha de RH, no padrão da ficha de Pessoas: avatar (fotografia ou iniciais), nome, a linha "Cargo · Filial",
 // os estados (acesso e contrato, sempre em texto), a navegação "n de N" e Fechar, e por baixo as ações.
+// Aspeto novo (lote 2): um herói escuro com o brilho da marca, o avatar grande em gradiente e as pílulas por cima. A ordem no
+// documento é a mesma de antes (avatar, título, descrição, estados, navegação, ações).
+import type { ReactNode } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import { SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SeloExemplo } from "@/components/rh-exemplo/SeloExemplo";
 import { iniciaisDoNome } from "@/components/rh-exemplo/lib/anexosAdmissao";
 import type { EstadoContratoDerivado } from "@/components/rh-exemplo/lib/estadoContrato";
 import type { Pessoa } from "@/components/rh-exemplo/tipos";
+import { GRADIENTE, HERO_ESCURO, PILULA_HERO, PILULA_HERO_TONS } from "@/components/rh-exemplo/visual/estilos";
 import { useTranslation } from "@/hooks/useTranslation";
+import { cn } from "@/lib/utils";
 import { BotoesNavegacao } from "./BotoesNavegacao";
 import type { TeclaNavegacao, Vizinhas } from "./navegacao";
 
@@ -21,38 +25,59 @@ interface CabecalhoFichaRhProps {
   estadoContrato: EstadoContratoDerivado | null;
   vizinhas: Vizinhas;
   aoIr: (id: string, qual: TeclaNavegacao) => void;
+  /** As ações da ficha (`AcoesFicha`), que ficam no fundo do herói. */
+  acoes?: ReactNode;
 }
 
-export function CabecalhoFichaRh({ pessoa, subtitulo, fotografiaUrl, temConta, estadoContrato, vizinhas, aoIr }: CabecalhoFichaRhProps) {
+/** O brilho rosa no canto do herói (decorativo). */
+function Brilho() {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute -right-36 -top-56 size-[420px] rounded-full"
+      style={{ background: "radial-gradient(circle, hsl(340 82% 52% / 0.55), hsl(262 83% 58% / 0) 70%)" }}
+    />
+  );
+}
+
+export function CabecalhoFichaRh({ pessoa, subtitulo, fotografiaUrl, temConta, estadoContrato, vizinhas, aoIr, acoes }: CabecalhoFichaRhProps) {
   const { t } = useTranslation();
   return (
-    <SheetHeader className="flex-row flex-wrap items-start gap-x-3 gap-y-2 space-y-0 p-6 pb-3 text-left">
-      <Avatar className="h-12 w-12">
-        {/* Decorativa: o nome está no título logo a seguir. */}
-        {fotografiaUrl && <AvatarImage src={fotografiaUrl} alt="" />}
-        <AvatarFallback aria-hidden="true">{iniciaisDoNome(pessoa.nome_completo)}</AvatarFallback>
-      </Avatar>
-      <div className="min-w-40 flex-1 space-y-1.5">
-        <SheetTitle asChild className="text-xl">
-          <h1 tabIndex={-1} data-titulo-ficha className="outline-none">{pessoa.nome_completo}</h1>
-        </SheetTitle>
-        <SheetDescription className="text-[15px]">{subtitulo}</SheetDescription>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <SeloExemplo />
-          <Badge variant={temConta ? "default" : "outline"} className="font-normal">
-            {t(temConta ? "hr.estadoAcesso.ativo" : "hr.estadoAcesso.semConta")}
-          </Badge>
-          {estadoContrato && (
-            <Badge variant={estadoContrato === "em_curso" ? "secondary" : "outline"} className="font-normal">
-              {t(`hr.estadoContrato.${estadoContrato}`)}
-            </Badge>
-          )}
-          {pessoa.estado_registo === "arquivado" && (
-            <Badge variant="outline" className="font-normal">{t("hr.estadoRegisto.arquivado")}</Badge>
-          )}
+    <SheetHeader className={cn(HERO_ESCURO, "space-y-0 p-5 text-left sm:p-6")}>
+      <Brilho />
+      <div className="relative z-[1] flex flex-wrap items-start gap-x-5 gap-y-3">
+        <Avatar className="h-16 w-16 rounded-[22px] shadow-[0_0_0_5px_rgba(255,255,255,0.08),0_14px_30px_hsl(340_82%_52%/0.4)] sm:h-[84px] sm:w-[84px] sm:rounded-[26px]">
+          {/* Decorativa: o nome está no título logo a seguir. */}
+          {fotografiaUrl && <AvatarImage src={fotografiaUrl} alt="" className="object-cover" />}
+          <AvatarFallback aria-hidden="true" className={cn(GRADIENTE, "rounded-[inherit] text-2xl font-extrabold text-white sm:text-[30px]")}>
+            {iniciaisDoNome(pessoa.nome_completo)}
+          </AvatarFallback>
+        </Avatar>
+        <div className="min-w-40 flex-1 space-y-2">
+          <SheetTitle asChild className="text-[28px] font-extrabold leading-[1.05] tracking-[-0.035em] text-white sm:text-[34px]">
+            <h1 tabIndex={-1} data-titulo-ficha className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+              {pessoa.nome_completo}
+            </h1>
+          </SheetTitle>
+          <SheetDescription className="text-[15px] text-[#DCD0F0]">{subtitulo}</SheetDescription>
+          <div className="flex flex-wrap items-center gap-2">
+            <SeloExemplo naFaixa />
+            <span className={cn(PILULA_HERO, temConta ? PILULA_HERO_TONS.cheia : PILULA_HERO_TONS.vidro)}>
+              {t(temConta ? "hr.estadoAcesso.ativo" : "hr.estadoAcesso.semConta")}
+            </span>
+            {estadoContrato && (
+              <span className={cn(PILULA_HERO, estadoContrato === "em_curso" ? PILULA_HERO_TONS.cheia : PILULA_HERO_TONS.acento)}>
+                {t(`hr.estadoContrato.${estadoContrato}`)}
+              </span>
+            )}
+            {pessoa.estado_registo === "arquivado" && (
+              <span className={cn(PILULA_HERO, PILULA_HERO_TONS.vidro)}>{t("hr.estadoRegisto.arquivado")}</span>
+            )}
+          </div>
         </div>
+        <BotoesNavegacao vizinhas={vizinhas} aoIr={aoIr} />
       </div>
-      <BotoesNavegacao vizinhas={vizinhas} aoIr={aoIr} />
+      {acoes && <div className="relative z-[1] mt-5">{acoes}</div>}
     </SheetHeader>
   );
 }

@@ -41,7 +41,7 @@ export function CartaoAdmissaoDaFicha({ pessoaId, nome, cargo, resumo, aoAbrirFi
   if (!item) return null;
   return (
     <>
-      <ul className="overflow-hidden rounded-xl border border-border bg-card">
+      <ul className="overflow-hidden rounded-[20px] border border-border bg-card shadow-[0_1px_2px_hsl(var(--primary)/0.06)]">
         <CartaoAdmissao item={item} podeRever={hasPermission("hr.onboarding.approve")} aoRever={setEmRevisao} aoAbrirFicha={aoAbrirFicha} />
       </ul>
       <RevisaoAdmissaoDialog item={emRevisao} aoFechar={() => setEmRevisao(null)} />
