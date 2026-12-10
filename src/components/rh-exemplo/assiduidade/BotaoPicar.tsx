@@ -38,6 +38,7 @@ import {
 import { LogIn, LogOut, Loader2 } from "lucide-react";
 import { useTranslation } from "@/hooks/useTranslation";
 import { toast } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 import { EscolhaDeLocalizacao } from "@/components/rh-exemplo/fluxosB/alertas/EscolhaDeLocalizacao";
 import { agoraHoraLocal, horaCurta, sentidoSeguinte } from "@/components/rh-exemplo/lib/assiduidade";
 import { avaliarPicagem, referenciaDoLocal, type EscolhaLocalizacao } from "@/components/rh-exemplo/lib/picagemLocal";
@@ -136,71 +137,98 @@ export function BotaoPicar({
 
   const idLocal = `${idPrefixo}-local`;
 
+  // Aspeto (lote 4): em cima do gradiente do cartão de picar. À esquerda a hora, o local e onde se está; à direita o botão
+  // redondo branco, que fica por último (é a ação final). Os textos, os campos e o que cada um faz são os mesmos.
   return (
-    <div className="space-y-3">
-      <EscolhaDeLocalizacao valor={onde} onChange={setOnde} idPrefixo={idPrefixo} />
-      <Button
-        type="button"
-        size="lg"
-        className="h-16 w-full text-base"
-        disabled={aGravar}
-        onClick={() => void picar()}
-      >
-        {aGravar ? (
-          <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-        ) : eEntrada ? (
-          <LogIn className="mr-2 h-5 w-5" />
-        ) : (
-          <LogOut className="mr-2 h-5 w-5" />
-        )}
-        {eEntrada ? t("hr.assiduidade.picar.entrar") : t("hr.assiduidade.picar.sair")}
-      </Button>
-
-      <p className="text-center text-sm text-muted-foreground tabular-nums">
-        {t("hr.assiduidade.picar.agoraSao", { hora: agora })}
-      </p>
-
-      <div className="space-y-1.5">
-        <Label htmlFor={idLocal}>{t("hr.assiduidade.picar.local")}</Label>
-        <Select
-          value={localEfectivo ?? SEM_LOCAL}
-          onValueChange={(valor) => {
-            tocado.current = true;
-            setLocalEscolhido(valor === SEM_LOCAL ? null : valor);
-          }}
-        >
-          <SelectTrigger id={idLocal}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={SEM_LOCAL}>{t("hr.assiduidade.semLocal")}</SelectItem>
-            {locais.map((local) => (
-              <SelectItem key={local.id} value={local.id}>
-                {local.nome}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {planeadoAgora && (
-          <p className="text-xs text-muted-foreground">
-            {t("hr.assiduidade.picar.doPlaneado", {
-              inicio: horaCurta(planeadoAgora.hora_inicio),
-              fim: horaCurta(planeadoAgora.hora_fim),
-            })}
+    <div className="space-y-4">
+      <div className="flex flex-col gap-7 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 flex-1 flex-col gap-5">
+          <p className="text-3xl font-extrabold leading-tight tracking-[-0.03em] tabular-nums [text-shadow:0_8px_30px_rgba(31,11,65,0.25)] sm:text-5xl">
+            {t("hr.assiduidade.picar.agoraSao", { hora: agora })}
           </p>
-        )}
+
+          <div className="max-w-sm space-y-2">
+            <Label htmlFor={idLocal} className="block text-[13px] font-semibold text-white">
+              {t("hr.assiduidade.picar.local")}
+            </Label>
+            <Select
+              value={localEfectivo ?? SEM_LOCAL}
+              onValueChange={(valor) => {
+                tocado.current = true;
+                setLocalEscolhido(valor === SEM_LOCAL ? null : valor);
+              }}
+            >
+              <SelectTrigger
+                id={idLocal}
+                className="h-12 rounded-xl border-white/60 bg-white text-[15px] font-semibold text-violet-950 focus:ring-white focus:ring-offset-primary dark:border-white/60 dark:bg-white dark:text-violet-950"
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={SEM_LOCAL}>{t("hr.assiduidade.semLocal")}</SelectItem>
+                {locais.map((local) => (
+                  <SelectItem key={local.id} value={local.id}>
+                    {local.nome}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {planeadoAgora && (
+              <p className="text-sm font-medium text-white">
+                {t("hr.assiduidade.picar.doPlaneado", {
+                  inicio: horaCurta(planeadoAgora.hora_inicio),
+                  fim: horaCurta(planeadoAgora.hora_fim),
+                })}
+              </p>
+            )}
+          </div>
+
+          <EscolhaDeLocalizacao valor={onde} onChange={setOnde} idPrefixo={idPrefixo} />
+        </div>
+
+        <div className="flex shrink-0 justify-center lg:px-6">
+          <Button
+            type="button"
+            size="lg"
+            className={cn(
+              "h-16 w-full rounded-2xl border border-white bg-white text-base font-extrabold text-violet-700",
+              "shadow-[0_0_0_10px_rgba(255,255,255,0.14),0_18px_40px_rgba(31,11,65,0.3)]",
+              "transition-transform duration-200 hover:bg-white hover:text-violet-800 motion-safe:hover:scale-[1.02]",
+              "focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-primary",
+              "disabled:opacity-80 [&_svg]:size-5 lg:[&_svg]:size-7",
+              "dark:bg-white dark:text-violet-700 dark:hover:bg-white dark:hover:text-violet-800",
+              "lg:size-[208px] lg:flex-col lg:gap-2 lg:rounded-full lg:text-lg",
+              "lg:shadow-[0_0_0_14px_rgba(255,255,255,0.16),0_0_0_30px_rgba(255,255,255,0.08),0_18px_40px_rgba(31,11,65,0.3)]",
+            )}
+            disabled={aGravar}
+            onClick={() => void picar()}
+          >
+            {aGravar ? (
+              <Loader2 className="animate-spin" />
+            ) : eEntrada ? (
+              <LogIn />
+            ) : (
+              <LogOut />
+            )}
+            {eEntrada ? t("hr.assiduidade.picar.entrar") : t("hr.assiduidade.picar.sair")}
+          </Button>
+        </div>
       </div>
 
       <p aria-live="polite" className="sr-only">
         {anuncio}
       </p>
       {alerta && (
-        <p key={alerta.seq} role="alert" className="text-sm font-medium text-destructive">
+        <p
+          key={alerta.seq}
+          role="alert"
+          className="rounded-xl bg-white px-3.5 py-2.5 text-sm font-semibold text-red-700 shadow-sm dark:bg-white dark:text-red-700"
+        >
           {alerta.texto}
         </p>
       )}
       {ultimaForaDoLocal !== null && (
-        <p className="rounded-md border border-amber-600 p-2 text-sm font-medium text-amber-800 dark:text-amber-300">
+        <p className="rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2.5 text-sm font-semibold text-amber-900 dark:border-amber-300 dark:bg-amber-50 dark:text-amber-900">
           {t("rhExemplo.pic.marcadaForaDoLocal", { metros: String(ultimaForaDoLocal) })}
         </p>
       )}

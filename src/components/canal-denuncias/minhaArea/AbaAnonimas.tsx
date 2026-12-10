@@ -14,8 +14,8 @@ import { useFonte } from "../dados/fonte";
 function CodigosGuardados({ codigos, onUsar }: { codigos: readonly string[]; onUsar: (codigo: string) => void }) {
   const { t } = useTranslation();
   return (
-    <section aria-labelledby="minhas-codigos" className="space-y-2 rounded-lg border bg-card p-4">
-      <h3 id="minhas-codigos" className="text-sm font-semibold">{t("cdm.anonimas.guardadosTitulo")}</h3>
+    <section aria-labelledby="minhas-codigos" className="space-y-2.5 rounded-[20px] border border-border bg-card p-5 shadow-[0_1px_2px_hsl(var(--primary)/0.06)]">
+      <h3 id="minhas-codigos" className="text-base font-extrabold tracking-[-0.02em] text-violet-950 dark:text-violet-100">{t("cdm.anonimas.guardadosTitulo")}</h3>
       {codigos.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("cdm.anonimas.guardadosVazio")}</p>
       ) : (
@@ -28,7 +28,7 @@ function CodigosGuardados({ codigos, onUsar }: { codigos: readonly string[]; onU
                   type="button"
                   onClick={() => onUsar(c)}
                   aria-label={t("cdm.anonimas.usarCodigo", { codigo: c })}
-                  className={`min-h-11 rounded-md border bg-muted px-3 font-mono text-sm hover:bg-muted ${FOCO}`}
+                  className={`min-h-11 rounded-xl border border-border bg-primary/[0.06] px-3.5 font-mono text-sm font-semibold text-violet-800 transition-colors duration-150 hover:border-primary/40 hover:bg-primary/10 motion-reduce:transition-none dark:bg-primary/15 dark:text-violet-200 ${FOCO}`}
                 >
                   {c}
                 </button>
@@ -70,11 +70,14 @@ export function AbaAnonimas({ organizacaoId }: { organizacaoId: string }) {
   const [codigo, setCodigo] = useState("");
   const guardados = useCodigosGuardados();
   const fonte = useFonte();
+  // Aspeto (lote 4): o formulário de acesso é o MESMO do público (não se altera); aqui só ganha os cantos e a sombra por herança.
   return (
-    <div className="space-y-4">
-      <div role="note" className="flex items-start gap-2 rounded-lg border border-border bg-muted p-3 text-sm">
-        <EyeOff className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        <p>{t("cdm.anonimas.explica")}</p>
+    <div className="space-y-4 [&>form]:rounded-[20px] [&>form]:shadow-[0_1px_2px_hsl(var(--primary)/0.06)]">
+      <div role="note" className="flex items-start gap-3 rounded-2xl border border-primary/20 bg-primary/[0.05] p-4 text-sm text-foreground dark:border-primary/30 dark:bg-primary/10">
+        <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-violet-700 dark:bg-primary/20 dark:text-violet-300">
+          <EyeOff className="h-4 w-4" />
+        </span>
+        <p className="pt-1.5">{t("cdm.anonimas.explica")}</p>
       </div>
       {aberta === null ? (
         <FormularioAcesso key={codigo} organizacaoId={organizacaoId} codigoInicial={codigo} onAcesso={setAberta} />

@@ -17,14 +17,16 @@
  */
 import { useMemo } from "react";
 import { OlyviaLoader } from "@/components/ui/olyvia-loader";
-import { Card, CardContent } from "@/components/ui/card";
 import { NoOrganizationState } from "@/components/NoOrganizationState";
 import { PessoaAusenciasTab } from "@/components/rh-exemplo/PessoaAusenciasTab";
 import { useCompany } from "@/components/rh-exemplo/hooks/useCompany";
 import { useMinhaPessoa } from "@/components/rh-exemplo/hooks/useMinhaPessoa";
 import { usePermissions } from "@/components/rh-exemplo/hooks/usePermissions";
 import { usePessoas } from "@/components/rh-exemplo/hooks/usePessoas";
+import { HeroRh } from "@/components/rh-exemplo/visual/HeroRh";
+import { CONTEUDO_MINHA_AREA, HERO_COMPACTO, NUMEROS_EM_DESTAQUE, SEPARADORES_SEGMENTADOS_HERANCA, VAZIO_RH } from "@/components/rh-exemplo/visual/estilos";
 import { useTranslation } from "@/hooks/useTranslation";
+import { cn } from "@/lib/utils";
 
 export default function RhMinhasAusencias() {
   const { t } = useTranslation();
@@ -46,38 +48,38 @@ export default function RhMinhasAusencias() {
 
   if (minha.semFicha || !minha.pessoaId) {
     return (
-      <div className="space-y-4 p-6">
-        <h1 className="text-xl font-semibold">{t("hr.ausencias.minhas.titulo")}</h1>
-        <Card className="border-dashed">
-          <CardContent className="py-16 text-center text-sm text-muted-foreground">
-            {t("hr.ausencias.minhas.semFicha")}
-          </CardContent>
-        </Card>
+      <div className="space-y-5 p-4 sm:p-6">
+        <HeroRh titulo={t("hr.ausencias.minhas.titulo")} className={HERO_COMPACTO} />
+        <div className={VAZIO_RH}>{t("hr.ausencias.minhas.semFicha")}</div>
       </div>
     );
   }
 
+  // Aspeto (lote 4): o herói do RH com o título (só ele anima a entrada) e o conteúdo, que é o mesmo separador da ficha,
+  // com o aspeto novo por herança de classes.
   return (
-    <div className="space-y-4 p-6">
-      <h1 className="text-xl font-semibold">{t("hr.ausencias.minhas.titulo")}</h1>
-      <PessoaAusenciasTab
-        pessoaId={minha.pessoaId}
-        pessoaNome={minha.nome ?? t("hr.ausencias.minhas.eu")}
-        souAPessoa
-        aprovadorChefiaNome={aprovadorChefiaNome}
-        nomePorPessoaId={nomePorPessoaId}
-        permissoes={{
-          view: hasAnyPermission(["hr.ausencias.view.own", "hr.ausencias.view"]),
-          pedir: hasPermission("hr.ausencias.pedir"),
-          pedirOutros: false,
-          aprovarChefia: false,
-          aprovarRh: false,
-          direitosView: hasPermission("hr.ausencias.direitos.view"),
-          ajustar: false,
-          historicoEditar: hasPermission("hr.ausencias.historico.editar"),
-          justificacaoView: hasPermission("hr.ausencias.justificacao.view"),
-        }}
-      />
+    <div className="space-y-5 p-4 sm:p-6">
+      <HeroRh titulo={t("hr.ausencias.minhas.titulo")} className={HERO_COMPACTO} />
+      <div className={cn(CONTEUDO_MINHA_AREA, SEPARADORES_SEGMENTADOS_HERANCA, NUMEROS_EM_DESTAQUE)}>
+        <PessoaAusenciasTab
+          pessoaId={minha.pessoaId}
+          pessoaNome={minha.nome ?? t("hr.ausencias.minhas.eu")}
+          souAPessoa
+          aprovadorChefiaNome={aprovadorChefiaNome}
+          nomePorPessoaId={nomePorPessoaId}
+          permissoes={{
+            view: hasAnyPermission(["hr.ausencias.view.own", "hr.ausencias.view"]),
+            pedir: hasPermission("hr.ausencias.pedir"),
+            pedirOutros: false,
+            aprovarChefia: false,
+            aprovarRh: false,
+            direitosView: hasPermission("hr.ausencias.direitos.view"),
+            ajustar: false,
+            historicoEditar: hasPermission("hr.ausencias.historico.editar"),
+            justificacaoView: hasPermission("hr.ausencias.justificacao.view"),
+          }}
+        />
+      </div>
     </div>
   );
 }

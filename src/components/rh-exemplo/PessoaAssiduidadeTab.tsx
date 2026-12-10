@@ -48,6 +48,8 @@ interface PessoaAssiduidadeTabProps {
   /** A aba aberta, quando quem chama a controla (por exemplo no endereco). Sem isto o componente guarda-a sozinho. */
   aba?: string | null;
   aoMudarAba?: (aba: string) => void;
+  /** Só aspeto: as abas em pílula («O meu ponto») em vez de sublinhadas (a ficha). */
+  abasEmPilula?: boolean;
 }
 
 /** O primeiro e o ultimo dia de um mes (1 a 12), em ISO, sem passar por UTC. */
@@ -80,6 +82,7 @@ interface CorpoProps {
   aoAbrirRegisto: (data: string) => void;
   aoAbrirRelatorio: () => void;
   dataAdmissao: string | null;
+  abasEmPilula: boolean;
 }
 
 /** As abas e o conteudo de cada uma. A aba aberta e a pedida por quem chama, ou a que a pessoa escolheu aqui. */
@@ -96,7 +99,7 @@ function CorpoAbas(p: CorpoProps) {
   };
   return (
     <Tabs value={abaAberta(p.aba ?? abaLocal, visiveis)} onValueChange={mudar} className="space-y-4">
-      <ListaAbasAssiduidade visiveis={visiveis} contadores={contadores} />
+      <ListaAbasAssiduidade visiveis={visiveis} contadores={contadores} emPilula={p.abasEmPilula} />
       <TabsContent value="picar" className="mt-0">
         <AbaPicar assiduidade={p.assiduidade} locais={p.locais} podePicar={p.permissoes.picar} />
       </TabsContent>
@@ -124,7 +127,7 @@ function CorpoAbas(p: CorpoProps) {
 }
 
 export function PessoaAssiduidadeTab({
-  pessoaId, pessoaNome, souAPessoa, permissoes, cargo = null, dataAdmissao = null, aba = null, aoMudarAba,
+  pessoaId, pessoaNome, souAPessoa, permissoes, cargo = null, dataAdmissao = null, aba = null, aoMudarAba, abasEmPilula = false,
 }: PessoaAssiduidadeTabProps) {
   const mes = useMesVisivel();
   const [relatorioAberto, setRelatorioAberto] = useState(false);
@@ -146,6 +149,7 @@ export function PessoaAssiduidadeTab({
       <CorpoAbas
         pessoaId={pessoaId} pessoaNome={pessoaNome} souAPessoa={souAPessoa} permissoes={permissoes} assiduidade={assiduidade}
         locais={locais} mes={mes} dataAdmissao={dataAdmissao} aba={aba} aoMudarAba={aoMudarAba} aoAbrirRegisto={setDiaAberto}
+        abasEmPilula={abasEmPilula}
         aoAbrirRelatorio={() => setRelatorioAberto(true)}
       />
       {diaAberto && (

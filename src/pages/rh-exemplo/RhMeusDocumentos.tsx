@@ -11,12 +11,13 @@
  * SEUS documentos por `souAPessoa` + `hr.pessoas.documentos.view.own`.
  */
 import { OlyviaLoader } from "@/components/ui/olyvia-loader";
-import { Card, CardContent } from "@/components/ui/card";
 import { NoOrganizationState } from "@/components/NoOrganizationState";
 import { PessoaDocumentosTab } from "@/components/rh-exemplo/PessoaDocumentosTab";
 import { useCompany } from "@/components/rh-exemplo/hooks/useCompany";
 import { useMinhaPessoa } from "@/components/rh-exemplo/hooks/useMinhaPessoa";
 import { usePermissions } from "@/components/rh-exemplo/hooks/usePermissions";
+import { HeroRh } from "@/components/rh-exemplo/visual/HeroRh";
+import { CONTEUDO_MINHA_AREA, HERO_COMPACTO, VAZIO_RH } from "@/components/rh-exemplo/visual/estilos";
 import { useTranslation } from "@/hooks/useTranslation";
 
 export default function RhMeusDocumentos() {
@@ -30,34 +31,34 @@ export default function RhMeusDocumentos() {
 
   if (minha.semFicha || !minha.pessoaId) {
     return (
-      <div className="space-y-4 p-6">
-        <h1 className="text-xl font-semibold">{t("hr.documentos.minhas.titulo")}</h1>
-        <Card className="border-dashed">
-          <CardContent className="py-16 text-center text-sm text-muted-foreground">
-            {t("hr.documentos.minhas.semFicha")}
-          </CardContent>
-        </Card>
+      <div className="space-y-5 p-4 sm:p-6">
+        <HeroRh titulo={t("hr.documentos.minhas.titulo")} className={HERO_COMPACTO} />
+        <div className={VAZIO_RH}>{t("hr.documentos.minhas.semFicha")}</div>
       </div>
     );
   }
 
+  // Aspeto (lote 4): o herói do RH com o título (só ele anima a entrada) e o conteúdo, que é o mesmo separador da ficha,
+  // com o aspeto novo por herança de classes.
   return (
-    <div className="space-y-4 p-6">
-      <h1 className="text-xl font-semibold">{t("hr.documentos.minhas.titulo")}</h1>
-      <PessoaDocumentosTab
-        pessoaId={minha.pessoaId}
-        organizationId={activeCompany.id}
-        souAPessoa
-        permissoes={{
-          view: false,
-          viewOwn: hasPermission("hr.pessoas.documentos.view.own"),
-          edit: false,
-          emitir: false,
-          anular: false,
-          conteudoView: false,
-          modelosView: false,
-        }}
-      />
+    <div className="space-y-5 p-4 sm:p-6">
+      <HeroRh titulo={t("hr.documentos.minhas.titulo")} className={HERO_COMPACTO} />
+      <div className={CONTEUDO_MINHA_AREA}>
+        <PessoaDocumentosTab
+          pessoaId={minha.pessoaId}
+          organizationId={activeCompany.id}
+          souAPessoa
+          permissoes={{
+            view: false,
+            viewOwn: hasPermission("hr.pessoas.documentos.view.own"),
+            edit: false,
+            emitir: false,
+            anular: false,
+            conteudoView: false,
+            modelosView: false,
+          }}
+        />
+      </div>
     </div>
   );
 }

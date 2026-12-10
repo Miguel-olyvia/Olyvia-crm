@@ -17,14 +17,15 @@
  * tem pagina propria: o link antigo redireciona para a aba `horas-extra`.
  */
 import { useSearchParams } from "react-router-dom";
-import { Card, CardContent } from "@/components/ui/card";
 import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 import { NoOrganizationState } from "@/components/NoOrganizationState";
 import { PessoaAssiduidadeTab } from "@/components/rh-exemplo/PessoaAssiduidadeTab";
 import { useCompany } from "@/components/rh-exemplo/hooks/useCompany";
 import { useMinhaPessoa } from "@/components/rh-exemplo/hooks/useMinhaPessoa";
 import { usePermissoesAssiduidade } from "@/components/rh-exemplo/hooks/usePermissoesAssiduidade";
+import { CONTEUDO_MINHA_AREA, ENTRADA, TITULO_PAGINA_RH, VAZIO_RH } from "@/components/rh-exemplo/visual/estilos";
 import { useTranslation } from "@/hooks/useTranslation";
+import { cn } from "@/lib/utils";
 
 export default function RhMeuPonto() {
   const { t } = useTranslation();
@@ -40,21 +41,20 @@ export default function RhMeuPonto() {
 
   if (minha.semFicha || !minha.pessoaId) {
     return (
-      <div className="space-y-4 p-6">
-        <h1 className="text-xl font-semibold">{t("hr.assiduidade.meuPonto.titulo")}</h1>
-        <Card className="border-dashed">
-          <CardContent className="py-16 text-center text-sm text-muted-foreground">
-            {t("hr.assiduidade.meuPonto.semFicha")}
-          </CardContent>
-        </Card>
+      <div className={cn("space-y-5 p-4 sm:p-6", ENTRADA)}>
+        <h1 className={TITULO_PAGINA_RH}>{t("hr.assiduidade.meuPonto.titulo")}</h1>
+        <div className={VAZIO_RH}>{t("hr.assiduidade.meuPonto.semFicha")}</div>
       </div>
     );
   }
 
+  // Aspeto (lote 4): título grande sem herói (o gradiente é o cartão de picar), abas em pílula e os cartões das abas com o
+  // aspeto da ficha. Só esta camada anima a entrada.
   return (
-    <div className="space-y-4 p-6">
-      <h1 className="text-xl font-semibold">{t("hr.assiduidade.meuPonto.titulo")}</h1>
+    <div className={cn("space-y-5 p-4 sm:p-6", ENTRADA, CONTEUDO_MINHA_AREA)}>
+      <h1 className={TITULO_PAGINA_RH}>{t("hr.assiduidade.meuPonto.titulo")}</h1>
       <PessoaAssiduidadeTab
+        abasEmPilula
         pessoaId={minha.pessoaId}
         pessoaNome={minha.nome ?? t("hr.assiduidade.meuPonto.eu")}
         souAPessoa

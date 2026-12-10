@@ -182,3 +182,40 @@ export const TABELA_RH = cn(
 
 /** A grelha de um mapa (dias × pessoas) num contorno arredondado, como no protótipo. */
 export const MOLDURA_MAPA = "rounded-[18px] border border-border p-3 sm:p-3.5";
+
+/* ---- Lote 4: A minha área (o meu ponto, ausências, documentos, equipamentos) ---- */
+
+/** O título grande de uma página da minha área sem herói (o meu ponto: o gradiente é o cartão de picar). */
+export const TITULO_PAGINA_RH =
+  "text-4xl font-extrabold leading-none tracking-[-0.03em] text-violet-950 dark:text-violet-50 sm:text-[40px]";
+
+/** Um herói compacto (só o título): menos altura que o herói das páginas de gestão. */
+export const HERO_COMPACTO = "py-6 sm:py-8";
+
+/** O estado vazio da minha área (sem ficha): cartão tracejado de cantos de 20 px, texto ao centro. */
+export const VAZIO_RH =
+  "rounded-[20px] border border-dashed border-primary/25 bg-card/70 px-6 py-14 text-center text-sm text-muted-foreground dark:border-primary/30";
+
+/**
+ * Separadores `ui/tabs` (que não se altera) dentro do conteúdo, por herança: o segmentado lilás do lote 3 (`LISTA_SEGMENTADA`
+ * e `SEGMENTO`), o ativo branco com o texto na cor da marca. Só classes: o papel, as setas e o estado vêm do Radix.
+ */
+export const SEPARADORES_SEGMENTADOS_HERANCA = cn(
+  "[&_[role=tablist]]:h-auto [&_[role=tablist]]:max-w-full [&_[role=tablist]]:overflow-x-auto [&_[role=tablist]]:rounded-xl [&_[role=tablist]]:p-1",
+  "[&_[role=tablist]]:bg-primary/[0.07] [&_[role=tablist]]:text-foreground/75 dark:[&_[role=tablist]]:bg-primary/15",
+  "[&_[role=tab]]:min-h-10 [&_[role=tab]]:rounded-lg [&_[role=tab]]:px-4 [&_[role=tab]]:font-semibold",
+  "[&_[role=tab][data-state=active]]:bg-card [&_[role=tab][data-state=active]]:text-violet-700 [&_[role=tab][data-state=active]]:shadow-[0_2px_8px_hsl(var(--primary)/0.15)]",
+  "dark:[&_[role=tab][data-state=active]]:text-violet-300",
+);
+
+/**
+ * O contador de ausências (`ausencias/AusenciasContador`, partilhado com a ficha e que não se altera) na minha área: o número
+ * de dias disponíveis maior e a roxo profundo, como no protótipo. Só classes por herança; o texto é o mesmo.
+ */
+export const NUMEROS_EM_DESTAQUE = cn(
+  "[&_p.text-2xl]:text-[32px] [&_p.text-2xl]:font-extrabold [&_p.text-2xl]:leading-none [&_p.text-2xl]:tracking-[-0.03em]",
+  "[&_p.text-2xl]:text-violet-950 dark:[&_p.text-2xl]:text-violet-100",
+);
+
+/** O conteúdo de uma página da minha área: o mesmo aspeto dos separadores da ficha, com as tabelas do RH. */
+export const CONTEUDO_MINHA_AREA = cn(CONTEUDO_FICHA_RH, TABELA_RH);
