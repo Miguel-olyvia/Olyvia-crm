@@ -1,9 +1,10 @@
 // 10/12/2026 (Rúben: «colocar na área das obras, numa tab que diz documentos, permitir upload de fotos etc.»).
 // Estúdio da obra › Documentos › «Fotografias e ficheiros»: juntar vários de uma vez (ou largar em cima, no computador), tirar uma
 // fotografia com o telemóvel, ver as fotografias em grelha e em grande (setas, Esc fecha), abrir e descarregar os ficheiros, apagar.
+// Os vídeos entram na mesma grelha (miniatura do fotograma e um sinal de «tocar») e tocam na mesma janela.
 // Os dados vivem em ficheirosObraDados.ts. O cliente não vê nada disto (visible_to_client = false).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, ChevronLeft, ChevronRight, Download, ExternalLink, FileSpreadsheet, FileText, ImageIcon, Loader2, Paperclip, Trash2, X } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, Download, ExternalLink, FileSpreadsheet, FileText, ImageIcon, Loader2, Paperclip, Play, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { Negocio } from "../motor";
@@ -14,7 +15,7 @@ import { modoReal, orgDoModoReal } from "../acessosPortal";
 import { souSupervisorDe } from "../supervisorObra";
 import { ACEITA, apagarFicheiro, enderecos, formatoDe, juntarFicheiro, lerFicheiros, miniaturas, negocioIdDe, quemSouEu, tamanhoLegivel, type FicheiroObra } from "./ficheirosObraDados";
 
-type Filtro = "tudo" | "foto" | "ficheiro" | "infraspeak";
+type Filtro = "tudo" | "foto" | "video" | "ficheiro" | "infraspeak";
 const POR_PAGINA = 60;
 const dataDe = (iso: string) => { const d = new Date(iso); return isNaN(+d) ? "" : d.toLocaleDateString("pt-PT", { day: "numeric", month: "short", year: "numeric" }); };
 
@@ -56,25 +57,27 @@ export function FicheirosDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   useEffect(() => { if (real) void quemSouEu().then(setEu).catch((e) => { console.error("ficheirosObra: quem sou eu", e); setEu(null); }); }, [real]);
 
   const fotos = useMemo(() => (L ?? []).filter((x) => x.tipo === "foto"), [L]);
+  const videos = useMemo(() => (L ?? []).filter((x) => x.tipo === "video"), [L]);
   const outros = useMemo(() => (L ?? []).filter((x) => x.tipo === "ficheiro"), [L]);
   const nInfra = useMemo(() => (L ?? []).filter((x) => x.deInfraspeak).length, [L]);
   const visiveis = useMemo(() => (L ?? []).filter((x) => filtro === "tudo" || (filtro === "infraspeak" ? x.deInfraspeak : x.tipo === filtro)), [L, filtro]);
-  const fotosVis = useMemo(() => visiveis.filter((x) => x.tipo === "foto").slice(0, mostrar), [visiveis, mostrar]);
+  // a grelha: fotografias e vídeos
+  const fotosVis = useMemo(() => visiveis.filter((x) => x.tipo !== "ficheiro").slice(0, mostrar), [visiveis, mostrar]);
   const outrosVis = useMemo(() => visiveis.filter((x) => x.tipo === "ficheiro"), [visiveis]);
-  const nFotosVis = visiveis.filter((x) => x.tipo === "foto").length;
+  const nFotosVis = visiveis.filter((x) => x.tipo !== "ficheiro").length;
 
-  // as miniaturas das fotografias à vista (pedidas só as que faltam); sem miniatura, vai o endereço inteiro
+  // as miniaturas guardadas das fotografias e dos vídeos à vista (pedidas só as que faltam); uma fotografia sem miniatura
+  // mostra-se inteira, um vídeo sem miniatura fica com o ícone
   useEffect(() => {
     const falta = fotosVis.map((x) => x.caminho).filter((c) => !(c in minis));
     if (!falta.length) return;
     let vivo = true;
     setMinis((a) => ({ ...a, ...Object.fromEntries(falta.map((c) => [c, ""])) }));
-    void miniaturas(falta).then((m) => {
-      if (!vivo) return;
-      setMinis((a) => ({ ...a, ...m }));
-      const sem = falta.filter((c) => !m[c]);
-      if (sem.length) enderecos(sem).then((u) => { if (vivo) setMinis((a) => ({ ...a, ...u })); }).catch((e) => console.warn("fotografias sem endereço", e));
-    });
+    const deFoto = new Set(fotosVis.filter((x) => x.tipo === "foto").map((x) => x.caminho));
+    const inteiras = (cs: string[]) => { if (cs.length) enderecos(cs).then((u) => { if (vivo) setMinis((a) => ({ ...a, ...u })); }).catch((e) => console.warn("fotografias sem endereço", e)); };
+    miniaturas(falta)
+      .then((m) => { if (!vivo) return; setMinis((a) => ({ ...a, ...m })); inteiras(falta.filter((c) => !m[c] && deFoto.has(c))); })
+      .catch((e) => { console.warn("miniaturas sem endereço", e); if (vivo) inteiras(falta.filter((c) => deFoto.has(c))); });
     return () => { vivo = false; };
   }, [fotosVis]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -181,19 +184,22 @@ export function FicheirosDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
           <div role="group" aria-label="Mostrar" className="flex flex-wrap gap-2">
             {chip("tudo", "Tudo", L.length)}
             {fotos.length > 0 && chip("foto", "Fotografias", fotos.length)}
+            {videos.length > 0 && chip("video", "Vídeos", videos.length)}
             {outros.length > 0 && chip("ficheiro", "Ficheiros", outros.length)}
             {nInfra > 0 && chip("infraspeak", "Do Infraspeak", nInfra)}
           </div>
 
           {fotosVis.length > 0 && (
-            <ul aria-label="Fotografias" className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6">
+            <ul aria-label="Fotografias e vídeos" className="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-6">
               {fotosVis.map((x, i) => (
                 <li key={x.id}>
-                  <button type="button" onClick={() => setAberta(i)} aria-label={`Abrir a fotografia ${x.nome}, de ${dataDe(x.quando)}`}
-                    className="group relative block aspect-square w-full overflow-hidden rounded-xl bg-muted ring-1 ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  <button type="button" onClick={() => setAberta(i)} aria-label={`Abrir ${x.tipo === "video" ? "o vídeo" : "a fotografia"} ${x.nome}, de ${dataDe(x.quando)}`}
+                    className={cn("group relative block aspect-square w-full overflow-hidden rounded-xl ring-1 ring-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", x.tipo === "video" ? "bg-neutral-800" : "bg-muted")}>
                     {minis[x.caminho]
                       ? <img src={minis[x.caminho]} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform group-hover:scale-[1.03]" />
+                      : x.tipo === "video" ? null
                       : <span className="grid h-full w-full place-items-center text-muted-foreground"><ImageIcon className="h-6 w-6" aria-hidden="true" /></span>}
+                    {x.tipo === "video" && <span className="absolute left-1/2 top-1/2 grid h-10 w-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/60 text-white"><Play className="ml-0.5 h-5 w-5" aria-hidden="true" /></span>}
                     {x.deInfraspeak && <span className="absolute left-1 top-1 rounded-full bg-black/60 px-1.5 py-0.5 text-[10px] font-medium text-white">Infraspeak</span>}
                     <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-1.5 pb-1 pt-4 text-left text-[11px] text-white">{dataDe(x.quando)}</span>
                   </button>
@@ -203,7 +209,7 @@ export function FicheirosDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
           )}
           {nFotosVis > fotosVis.length && (
             <Button type="button" variant="outline" className="min-h-11 w-full rounded-full" onClick={() => setMostrar((m) => m + POR_PAGINA)}>
-              Ver mais fotografias ({nFotosVis - fotosVis.length})
+              Ver mais ({nFotosVis - fotosVis.length})
             </Button>
           )}
 
@@ -246,7 +252,7 @@ function Apagar({ x, apagar, escuro }: { x: FicheiroObra; apagar: (x: FicheiroOb
   );
   return (
     <span className={cn("inline-flex flex-wrap items-center gap-2 text-sm", escuro && "text-white")}>
-      {erro ?? `Apagar ${x.tipo === "foto" ? "esta fotografia" : "este ficheiro"}? Não se desfaz.`}
+      {erro ?? `Apagar ${x.tipo === "foto" ? "esta fotografia" : x.tipo === "video" ? "este vídeo" : "este ficheiro"}? Não se desfaz.`}
       <Button type="button" size="sm" variant="destructive" className="min-h-11 rounded-full" disabled={a}
         onClick={async () => { setA(true); try { await apagar(x); } catch (e) { setErro(e instanceof Error ? e.message : String(e)); setA(false); } }}>
         {a ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : "Apagar"}
@@ -278,7 +284,7 @@ function LinhaFicheiro({ x, podeApagar, apagar }: { x: FicheiroObra; podeApagar:
   );
 }
 
-/** A fotografia em grande, por cima de tudo: setas (e as teclas), Esc fecha. */
+/** A fotografia (ou o vídeo, a tocar) em grande, por cima de tudo: setas (e as teclas), Esc fecha. */
 function FotoGrande({ L, i, urls, minis, falhou, tentar, mudar, fechar, podeApagar, apagar }: {
   L: FicheiroObra[]; i: number; urls: Record<string, string>; minis: Record<string, string>; falhou: boolean; tentar: () => void; mudar: (i: number) => void; fechar: () => void;
   podeApagar: (x: FicheiroObra) => boolean; apagar: (x: FicheiroObra) => Promise<void>;
@@ -296,7 +302,7 @@ function FotoGrande({ L, i, urls, minis, falhou, tentar, mudar, fechar, podeApag
   const seta = "grid h-12 w-12 place-items-center rounded-full bg-black/50 text-white hover:bg-black/70 disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white";
   return (
     <NaFrente>
-      <div role="dialog" aria-modal="true" aria-label={`Fotografia ${i + 1} de ${L.length}: ${x.nome}`} className="fixed inset-0 z-[60] flex flex-col bg-black/90" onClick={fechar}>
+      <div role="dialog" aria-modal="true" aria-label={`${x.tipo === "video" ? "Vídeo" : "Fotografia"} ${i + 1} de ${L.length}: ${x.nome}`} className="fixed inset-0 z-[60] flex flex-col bg-black/90" onClick={fechar}>
         <div className="flex items-center gap-2 p-3 text-white" onClick={(e) => e.stopPropagation()}>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium">{x.nome}</p>
@@ -307,16 +313,18 @@ function FotoGrande({ L, i, urls, minis, falhou, tentar, mudar, fechar, podeApag
           <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 rounded-full text-white hover:bg-white/10 hover:text-white" aria-label="Fechar" onClick={fechar}><X className="h-5 w-5" aria-hidden="true" /></Button>
         </div>
         <div className="relative flex min-h-0 flex-1 items-center justify-center px-2 pb-3">
-          {urls[x.caminho] || minis[x.caminho]
+          {x.tipo === "video" && urls[x.caminho]
+            ? <video key={x.caminho} src={urls[x.caminho]} poster={minis[x.caminho] || undefined} controls playsInline preload="metadata" aria-label={x.nome} className="max-h-full max-w-full rounded-lg bg-black" onClick={(e) => e.stopPropagation()} />
+            : x.tipo !== "video" && (urls[x.caminho] || minis[x.caminho])
             ? <img key={x.caminho} src={urls[x.caminho] || minis[x.caminho]} alt={x.nota ?? x.nome} className="max-h-full max-w-full rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />
             : falhou
               ? <div role="alert" className="space-y-3 text-center text-white" onClick={(e) => e.stopPropagation()}>
-                  <p>Não foi possível abrir esta fotografia.</p>
+                  <p>Não foi possível abrir {x.tipo === "video" ? "este vídeo" : "esta fotografia"}.</p>
                   <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={tentar}>Tentar outra vez</Button>
                 </div>
               : <Loader2 className="h-8 w-8 animate-spin text-white" aria-label="A abrir" />}
-          <button type="button" className={cn(seta, "absolute left-2 top-1/2 -translate-y-1/2")} aria-label="Fotografia anterior" disabled={i === 0} onClick={(e) => { e.stopPropagation(); mudar(i - 1); }}><ChevronLeft className="h-6 w-6" aria-hidden="true" /></button>
-          <button type="button" className={cn(seta, "absolute right-2 top-1/2 -translate-y-1/2")} aria-label="Fotografia seguinte" disabled={i === L.length - 1} onClick={(e) => { e.stopPropagation(); mudar(i + 1); }}><ChevronRight className="h-6 w-6" aria-hidden="true" /></button>
+          <button type="button" className={cn(seta, "absolute left-2 top-1/2 -translate-y-1/2")} aria-label="Anterior" disabled={i === 0} onClick={(e) => { e.stopPropagation(); mudar(i - 1); }}><ChevronLeft className="h-6 w-6" aria-hidden="true" /></button>
+          <button type="button" className={cn(seta, "absolute right-2 top-1/2 -translate-y-1/2")} aria-label="Seguinte" disabled={i === L.length - 1} onClick={(e) => { e.stopPropagation(); mudar(i + 1); }}><ChevronRight className="h-6 w-6" aria-hidden="true" /></button>
         </div>
         {x.nota && !x.deInfraspeak && <p className="px-4 pb-4 text-center text-sm text-white/80" onClick={(e) => e.stopPropagation()}>{x.nota}</p>}
       </div>

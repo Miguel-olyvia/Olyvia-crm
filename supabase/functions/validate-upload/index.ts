@@ -43,7 +43,8 @@ const QUARANTINE_TO_FINAL_BUCKET: Record<QuarantineBucket, FinalBucket> = {
 };
 
 const ALLOWED_SIGNATURES_BY_BUCKET: Record<FinalBucket, ReadonlySet<string>> = {
-  documents: new Set(["pdf", "zip-office", "ole2-office", "png", "jpeg", "gif", "webp"]),
+  // mp4 = vídeos da obra (MP4 e QuickTime, ambos com a caixa «ftyp»); ver ehVideoIsoBmff
+  documents: new Set(["pdf", "zip-office", "ole2-office", "png", "jpeg", "gif", "webp", "mp4"]),
   "company-logos": new Set(["png", "jpeg", "webp"]),
   media: new Set(["png", "jpeg", "gif", "webp", "mp4", "webm", "mp3", "pdf", "zip-office", "ole2-office"]),
   // Sem HEIC aqui de proposito: detectSignature nao sabe reconhecer esse
@@ -55,6 +56,17 @@ const ALLOWED_SIGNATURES_BY_BUCKET: Record<FinalBucket, ReadonlySet<string>> = {
 // A deteccao de assinaturas vive em _shared/fileSignature.ts (partilhada com os
 // anexos do convite de admissao); re-exportada para o index.test.ts nao mudar.
 export { detectSignature };
+
+/**
+ * A caixa «ftyp» (assinatura "mp4") também abre imagens HEIC/AVIF e áudio M4A. Em documents só entram vídeos:
+ * a marca (bytes 8–11) não pode ser de imagem nem de áudio.
+ */
+const MARCAS_FTYP_NAO_VIDEO = new Set(["heic", "heix", "heim", "heis", "hevc", "hevx", "mif1", "msf1", "avif", "avis", "M4A ", "M4B ", "M4P "]);
+export function ehVideoIsoBmff(bytes: Uint8Array): boolean {
+  if (bytes.length < 12) return false;
+  const marca = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
+  return !MARCAS_FTYP_NAO_VIDEO.has(marca);
+}
 
 export function isSignatureAllowedForBucket(signature: string | null, finalBucket: string): boolean {
   if (!signature) return false;
@@ -444,8 +456,9 @@ serve(async (req) => {
     }
 
     let signature: string | null;
+    let headBytes: Uint8Array;
     try {
-      const headBytes = await readObjectHeadBytes(
+      headBytes = await readObjectHeadBytes(
         supabaseUrl,
         supabaseServiceKey,
         quarantineBucket,
@@ -461,7 +474,8 @@ serve(async (req) => {
       );
     }
 
-    if (!isSignatureAllowedForBucket(signature, finalBucket)) {
+    const videoRecusado = finalBucket === "documents" && signature === "mp4" && !ehVideoIsoBmff(headBytes);
+    if (!isSignatureAllowedForBucket(signature, finalBucket) || videoRecusado) {
       try {
         await supabase.storage.from(quarantineBucket).remove([path]);
       } catch (error) {
@@ -471,6 +485,27 @@ serve(async (req) => {
       return new Response(
         JSON.stringify({ ok: false, error: "Conteúdo do ficheiro não corresponde a um tipo permitido." }),
         { status: 422, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+
+    // Vídeos da obra (até 200 MB): cópia feita pelo próprio Storage, sem passar os bytes pela memória da função.
+    // O caminho tem um uuid novo por carregamento, por isso a cópia nunca escreve por cima de outro objeto.
+    if (finalBucket === "documents" && signature === "mp4") {
+      const { error: copyError } = await supabase.storage
+        .from(quarantineBucket)
+        .copy(path, path, { destinationBucket: finalBucket });
+      if (copyError) {
+        console.error("validate-upload: failed to copy video to final bucket:", copyError);
+        return new Response(
+          JSON.stringify({ error: "Falha ao mover o ficheiro validado para o destino final." }),
+          { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      const { error: removeError } = await supabase.storage.from(quarantineBucket).remove([path]);
+      if (removeError) console.error("validate-upload: failed to clean up quarantined video after copy:", removeError);
+      return new Response(
+        JSON.stringify({ ok: true, finalPath: path }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 

@@ -1,7 +1,7 @@
 // Unit tests for detectSignature + isSignatureAllowedForBucket.
 // Run: deno test supabase/functions/validate-upload/index.test.ts
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { detectSignature, isSignatureAllowedForBucket } from "./index.ts";
+import { detectSignature, ehVideoIsoBmff, isSignatureAllowedForBucket } from "./index.ts";
 
 const MIN_LENGTH = 16;
 
@@ -93,11 +93,11 @@ Deno.test("detectSignature: bytes insuficientes para qualquer assinatura devolve
   assertEquals(detectSignature(new Uint8Array([0x00, 0x01, 0x02])), null);
 });
 
-Deno.test("isSignatureAllowedForBucket: documents aceita pdf, zip-office, ole2-office, png, jpeg, gif, webp", () => {
+Deno.test("isSignatureAllowedForBucket: documents aceita pdf, zip-office, ole2-office, png, jpeg, gif, webp e mp4", () => {
   for (const signature of ["pdf", "zip-office", "ole2-office", "png", "jpeg", "gif", "webp"]) {
     assertEquals(isSignatureAllowedForBucket(signature, "documents"), true);
   }
-  assertEquals(isSignatureAllowedForBucket("mp4", "documents"), false);
+  assertEquals(isSignatureAllowedForBucket("mp4", "documents"), true); // vídeos da obra
   assertEquals(isSignatureAllowedForBucket("webm", "documents"), false);
 });
 
@@ -128,9 +128,9 @@ Deno.test("isSignatureAllowedForBucket: media aceita png, jpeg, gif, webp, mp4, 
   }
 });
 
-Deno.test("isSignatureAllowedForBucket: mp4 só é permitido em media", () => {
+Deno.test("isSignatureAllowedForBucket: mp4 em media e documents (vídeos da obra), nunca em company-logos", () => {
   assertEquals(isSignatureAllowedForBucket("mp4", "media"), true);
-  assertEquals(isSignatureAllowedForBucket("mp4", "documents"), false);
+  assertEquals(isSignatureAllowedForBucket("mp4", "documents"), true); // vídeos da obra
   assertEquals(isSignatureAllowedForBucket("mp4", "company-logos"), false);
 });
 
@@ -149,4 +149,15 @@ Deno.test("isSignatureAllowedForBucket: signature null é sempre recusada", () =
 Deno.test("isSignatureAllowedForBucket: finalBucket desconhecido devolve false sem lançar exceção", () => {
   assertEquals(isSignatureAllowedForBucket("pdf", "nao-existe"), false);
   assertEquals(isSignatureAllowedForBucket(null, "nao-existe"), false);
+});
+
+Deno.test("ehVideoIsoBmff: aceita marcas de vídeo e recusa imagens HEIC/AVIF e áudio M4A", () => {
+  const ftyp = (marca: string) => new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, ...[...marca].map((c) => c.charCodeAt(0))]);
+  assertEquals(ehVideoIsoBmff(ftyp("isom")), true);
+  assertEquals(ehVideoIsoBmff(ftyp("mp42")), true);
+  assertEquals(ehVideoIsoBmff(ftyp("qt  ")), true);
+  assertEquals(ehVideoIsoBmff(ftyp("heic")), false);
+  assertEquals(ehVideoIsoBmff(ftyp("avif")), false);
+  assertEquals(ehVideoIsoBmff(ftyp("M4A ")), false);
+  assertEquals(ehVideoIsoBmff(new Uint8Array([0, 0, 0, 0x18])), false);
 });
