@@ -22,6 +22,7 @@ import { AutoRececaoDoc } from "../AutoRececao";
 import { useParamUrl, usePainelUrl } from "../usarParamUrl";
 import { Vista3D } from "@/pages/prototipo-estudio/Vista3D";
 import { documentosEnviados, type DocEnviado, type TomDoc } from "./enviadosAoCliente";
+import { FicheirosDaObra } from "./FicheirosObra";
 import { antesDoArranque } from "./ComandoObra";
 import { comNomesDoContrato, extrasDoContrato, obraEm3D, obraEm3DComModelos, obraEm3DNoDia, pedidosDosExtras, projetoDaDivisao, tarefaDaPeca } from "./obra3d";
 import { areasPorJuntar, semDivisao, chaveDaDivisao, comDivisao, divisaoPeloNome, divisoesDoNegocio, type DivisaoNegocio } from "../divisoesNegocio";
@@ -54,15 +55,18 @@ const TOM: Record<TomDoc, string> = {
 /* ================================================================== os documentos enviados ao cliente */
 export function DocumentosDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   const L = documentosEnviados(d, ctx.S);
-  if (!L.length) return <p className="rounded-xl bg-muted/50 px-4 py-3 text-[15px] text-muted-foreground">Ainda nada foi enviado ao cliente.</p>;
+  // 10/12: primeiro as fotografias e os ficheiros da obra (FicheirosObra.tsx), depois o que foi para o portal do cliente
   return (
-    <section aria-label="Documentos enviados ao cliente" className="space-y-3">
-      <div>
-        <h2 className="text-[15px] font-semibold">Enviados ao cliente</h2>
-        <p className="text-sm text-muted-foreground">O que o cliente tem no portal, do primeiro ao último. Toque para abrir.</p>
-      </div>
-      <ul className="space-y-2">{L.map((x) => <LinhaDoc key={x.id} ctx={ctx} d={d} x={x} />)}</ul>
-    </section>
+    <div className="space-y-6">
+      <FicheirosDaObra ctx={ctx} d={d} />
+      <section aria-label="Documentos enviados ao cliente" className="space-y-3">
+        <div>
+          <h2 className="text-[15px] font-semibold">Enviados ao cliente</h2>
+          <p className="text-sm text-muted-foreground">{L.length ? "O que o cliente tem no portal, do primeiro ao último. Toque para abrir." : "Ainda nada foi enviado ao cliente."}</p>
+        </div>
+        {L.length > 0 && <ul className="space-y-2">{L.map((x) => <LinhaDoc key={x.id} ctx={ctx} d={d} x={x} />)}</ul>}
+      </section>
+    </div>
   );
 }
 
