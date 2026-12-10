@@ -292,9 +292,9 @@ describe("useDadosCG · duas fases e novas tentativas parciais", () => {
     expect(result.current.falhasSecundarias).toEqual([]);
   });
 
-  it("a impressão pergunta-se de 60 em 60 s", async () => {
+  it("a impressão pergunta-se de 20 em 20 s", async () => {
     const { CG_INTERVALO_MS, CG_SECUNDARIAS } = await import("./useDadosCG");
-    expect(CG_INTERVALO_MS).toBe(60_000);
+    expect(CG_INTERVALO_MS).toBe(20_000);
     expect([...CG_SECUNDARIAS]).toEqual(["cg_ler_fontes", "cg_ler_saude", "cg_ler_equipamentos_obras"]);
   });
 });

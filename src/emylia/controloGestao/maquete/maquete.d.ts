@@ -5,7 +5,10 @@ export declare function arrancarMaquete(
   raiz: HTMLElement,
   opts?: {
     ir?: (rota: string) => void;
+    /** redesenho ao vivo: sem entrada animada nem números a contar */
     semAnimacao?: boolean;
+    /** redesenho ao vivo: a primeira rota não faz scroll para o topo (a página repõe a posição) */
+    manterScroll?: boolean;
     /** o motor do Analista (compatível com `window.claude`): ver analista/motorApp.ts */
     claude?: unknown;
     /** devolve o construtor PptxGenJS (import dinâmico do pacote; a CSP não deixa o CDN) */

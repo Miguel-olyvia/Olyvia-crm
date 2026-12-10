@@ -58,7 +58,7 @@ export const PROC_CONTA = (() => {
 /**
  * @param {any} D dados montados por montarDados.ts
  * @param {HTMLElement} raiz elemento .cg-root já com MARKUP
- * @param {{ ir?: (rota: string) => void, semAnimacao?: boolean, claude?: any, pptx?: () => Promise<any> }} [opts]
+ * @param {{ ir?: (rota: string) => void, semAnimacao?: boolean, manterScroll?: boolean, claude?: any, pptx?: () => Promise<any> }} [opts]
  * @returns {() => void} desliga a maquete (ouvintes, ciclos de animação)
  */
 export function arrancarMaquete(D, raiz, opts = {}) {
@@ -2128,10 +2128,12 @@ function route() {
   };
   if (r.tab !== curTab) {
     const prim = curTab === null; curTab = r.tab;
-    const troca = () => { renderShell(); renderView(); window.scrollTo({ top: 0 }); };
+    // 10/12 · redesenho ao vivo (opts.manterScroll): a 1.ª rota não sobe ao topo — a página repõe o scroll onde estava
+    const troca = () => { renderShell(); renderView(); if (!(prim && opts.manterScroll)) window.scrollTo({ top: 0 }); };
     // 10/12 · troca de separador com view transition (se o browser a tiver e sem movimento reduzido); senão exatamente como antes
     if (!prim && vtPode()) { vtTrocar(() => { troca(); resto(); }); return; }
-    ENTRAR = true; troca();
+    // 10/12 · redesenho ao vivo (opts.semAnimacao): sem a entrada (cartões a subir a partir de invisíveis = o painel a piscar)
+    ENTRAR = !(prim && opts.semAnimacao); troca();
   }
   resto();
 }

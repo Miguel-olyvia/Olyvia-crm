@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { montarD, type BaseCG } from "./montarDados";
 import { MARKUP, arrancarMaquete } from "./maquete/maquete.js";
 import linhagem from "./linhagem.app.json";
@@ -114,5 +114,24 @@ describe("transições entre separadores", () => {
     expect(raiz.querySelector("#tabs [aria-current]")!.getAttribute("href")).toBe("#/geral");
     acabar(); await espera(10);
     expect(alvo!.style.viewTransitionName).toBe("");
+  });
+});
+
+// 10/12 · redesenho ao vivo (a página passa semAnimacao + manterScroll): sem entrada animada e sem subir ao topo; a primeira
+// abertura continua igual (entrada animada e scroll para o topo).
+describe("redesenho ao vivo: sem piscar nem voltar ao topo", () => {
+  it("com semAnimacao + manterScroll a 1.ª rota não faz scrollTo nem a entrada (.ent)", async () => {
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const raiz = await montar("#/pulso", { semAnimacao: true, manterScroll: true });
+    expect(scroll).not.toHaveBeenCalled();
+    expect(raiz.querySelector("#view")!.classList.contains("ent")).toBe(false);
+    scroll.mockRestore();
+  });
+  it("na primeira abertura (sem opções) continua a entrada e o scroll para o topo", async () => {
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    const raiz = await montar("#/pulso", { semAnimacao: false });
+    expect(scroll).toHaveBeenCalledWith({ top: 0 });
+    expect(raiz.querySelector("#view")!.classList.contains("ent")).toBe(true);
+    scroll.mockRestore();
   });
 });

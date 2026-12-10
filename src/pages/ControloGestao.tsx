@@ -3,16 +3,21 @@
  *
  * O ecrã é a maquete aprovada (vault/gestao-geral/v2), gerada para a app por scripts/controlo-gestao/preparar-maquete.cjs.
  * Os números vêm em direto das RPCs `cg_*` (leitura das tabelas de cada módulo); nada é copiado nem guardado.
- * Ao vivo como as Operações (ver useDadosCG): quando chegam dados novos o painel redesenha-se no mesmo separador, com a mesma gaveta
- * (estão no endereço) e no mesmo sítio do scroll. Com uma simulação, o Modo reunião ou o ⌘K abertos, espera que se fechem.
+ * Ao vivo como as Operações (ver useDadosCG), sem interromper quem está a trabalhar (10/12, ver emylia/controloGestao/aoVivo.ts):
+ * - só se redesenha quando os dados mudam mesmo (`dados.impressao`);
+ * - dados novos esperam que o utilizador esteja parado há 30 s e sem nada a meio (gaveta, campo com foco, texto selecionado,
+ *   simulação, Modo reunião, ⌘K, Analista); com o separador do browser escondido não é preciso esperar os 30 s;
+ * - o painel troca-se de uma só vez (a raiz nunca fica vazia nem perde a altura), sem animação de entrada, no mesmo separador,
+ *   com a mesma gaveta (estão no endereço), os mesmos <details> abertos e no mesmo sítio do scroll.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useDadosCG } from "@/hooks/controloGestao/useDadosCG";
+import { useDadosCG, type DadosCG } from "@/hooks/controloGestao/useDadosCG";
 import { MARKUP, arrancarMaquete } from "@/emylia/controloGestao/maquete/maquete.js";
 import { criarMotorApp } from "@/emylia/controloGestao/analista/motorApp";
+import { CG_EVENTOS_ATIVIDADE, CG_PARADO_MS, CG_VERIFICAR_MS, capturarEstado, ocupado, reporEstado } from "@/emylia/controloGestao/aoVivo";
 import "@fontsource-variable/bricolage-grotesque";
 import "@/emylia/controloGestao/maquete/maquete.css";
 
@@ -26,58 +31,82 @@ function Aviso({ titulo, texto, acao }: { titulo: string; texto: string; acao?: 
   );
 }
 
-/** O utilizador está a meio de alguma coisa que um redesenho apagaria? */
-function ocupado(raiz: HTMLElement) {
-  const aberto = (sel: string) => { const el = raiz.querySelector<HTMLElement>(sel); return !!el && !el.hidden; };
-  // o Analista aberto também conta: um redesenho apagava a conversa
-  return !!raiz.querySelector("#simbar.on") || raiz.querySelector("#simBtn")?.getAttribute("aria-expanded") === "true" || aberto("#meet") || aberto("#ask") || aberto("#an");
-}
-
-/** O elemento que faz scroll à volta do painel (o conteúdo da app), ou o documento. */
-function contentorScroll(el: HTMLElement): HTMLElement {
-  for (let p = el.parentElement; p; p = p.parentElement) {
-    const o = getComputedStyle(p).overflowY;
-    if ((o === "auto" || o === "scroll") && p.scrollHeight > p.clientHeight) return p;
-  }
-  return (document.scrollingElement as HTMLElement) || document.documentElement;
-}
-
 export default function ControloGestao() {
   const { estado, dados, org, refazer, falhouAtualizar, aAtualizar, tentativasFalhadas, tentativasMax } = useDadosCG();
   const raizRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const navRef = useRef(navigate);
   navRef.current = navigate;
-  const [mostrados, setMostrados] = useState<typeof dados>(null);
+  const [mostrados, setMostrados] = useState<DadosCG | null>(null);
+  const mostradosRef = useRef(mostrados);
+  mostradosRef.current = mostrados;
   const montadoRef = useRef(false);
   const privRef = useRef(false);
+  // o painel montado agora: a raiz onde está e a função que o desliga (ouvintes no documento, ciclos de animação)
+  const painelRef = useRef<{ raiz: HTMLElement; parar: (() => void) | null } | null>(null);
+  // última interação na página; «interagiu» = mexeu desde a primeira montagem; o scroll que nós próprios repomos não conta
+  const atividade = useRef({ ultima: 0, interagiu: false, ignorarScrollAte: 0 });
   // Analista de Gestão (Gemini pela Edge Function controlo-gestao-ai): um motor por empresa; o registo do CEO dura a sessão
   const motor = useMemo(() => (org ? criarMotorApp({ org }) : null), [org]);
 
-  // dados novos: mostra já, ou espera que o utilizador acabe o que está a fazer
+  // o utilizador está a mexer na página?
+  useEffect(() => {
+    const marca = (e: Event) => {
+      if (e.type === "scroll" && performance.now() < atividade.current.ignorarScrollAte) return;
+      atividade.current.ultima = Date.now();
+      atividade.current.interagiu = true;
+    };
+    for (const ev of CG_EVENTOS_ATIVIDADE) document.addEventListener(ev, marca, { capture: true, passive: true });
+    return () => { for (const ev of CG_EVENTOS_ATIVIDADE) document.removeEventListener(ev, marca, { capture: true }); };
+  }, []);
+
+  // dados novos: só se forem diferentes do que está no ecrã, e só quando o utilizador não está a meio de nada
   useEffect(() => {
     if (!dados) { setMostrados(null); return; }
-    const raiz = raizRef.current;
-    if (!montadoRef.current || !raiz || !ocupado(raiz)) { setMostrados(dados); return; }
-    const t = window.setInterval(() => { if (!ocupado(raiz)) { window.clearInterval(t); setMostrados(dados); } }, 1000);
+    const agora = mostradosRef.current;
+    // a mesma leitura (ou uma releitura com os mesmos números): não se redesenha
+    if (agora && agora.org === dados.org && agora.impressao === dados.impressao) return;
+    const pode = () => {
+      const m = mostradosRef.current;
+      const raiz = raizRef.current;
+      // primeira montagem, ou outra empresa: já
+      if (!m || m.org !== dados.org || !montadoRef.current || !raiz || !raiz.isConnected) return true;
+      if (ocupado(raiz)) return false;
+      const a = atividade.current;
+      // ainda não mexeu desde que o painel abriu (ex.: a 2.ª fase a chegar logo a seguir), ou o separador está escondido: já
+      if (!a.interagiu || document.hidden) return true;
+      return Date.now() - a.ultima >= CG_PARADO_MS;
+    };
+    if (pode()) { setMostrados(dados); return; }
+    const t = window.setInterval(() => { if (pode()) { window.clearInterval(t); setMostrados(dados); } }, CG_VERIFICAR_MS);
     return () => window.clearInterval(t);
   }, [dados]);
 
   useEffect(() => {
     const raiz = raizRef.current;
-    const dados = mostrados;
+    const d = mostrados;
     // 07/12 · na troca de empresa há um render com os dados da anterior e o motor da nova: não montar até chegarem os certos
-    if (!raiz || !dados || dados.org !== org) return;
-    const sc = montadoRef.current ? contentorScroll(raiz) : null;
-    const topo = sc ? sc.scrollTop : 0;
+    if (!raiz || !d || d.org !== org) return;
+    const antigo = painelRef.current && painelRef.current.raiz === raiz && montadoRef.current && raiz.childElementCount > 0;
+    // 1. ANTES de mexer no DOM: scroll do contentor real, <details> abertos, gaveta e foco; e a altura fica presa durante a troca
+    //    (com a raiz mais baixa o browser cortava o scroll e o painel voltava ao topo)
+    const est = antigo ? capturarEstado(raiz) : null;
+    if (est) raiz.style.minHeight = `${est.altura}px`;
+    // 2. desliga o painel antigo (os ouvintes dele ficavam no documento) e troca tudo de uma só vez: sem frame com a raiz vazia
+    painelRef.current?.parar?.();
+    painelRef.current = null;
     // o tema é o da app (classe «dark» no <html>)
     raiz.dataset.theme = document.documentElement.classList.contains("dark") ? "dark" : "light";
-    raiz.innerHTML = MARKUP;
+    const tpl = document.createElement("template");
+    tpl.innerHTML = MARKUP;
+    raiz.replaceChildren(tpl.content);
     let parar: (() => void) | null = null;
     try {
-      parar = arrancarMaquete(structuredClone(dados.D), raiz, {
+      parar = arrancarMaquete(structuredClone(d.D), raiz, {
         ir: (rota) => navRef.current(rota),
-        semAnimacao: montadoRef.current,
+        // redesenho ao vivo: sem entrada animada nem números a contar, e a 1.ª rota não faz scroll para o topo
+        semAnimacao: !!antigo,
+        manterScroll: !!antigo,
         // «Ocultar nomes» mantém-se nas atualizações ao vivo (cada uma volta a montar o painel)
         priv: privRef.current,
         onPriv: (v: boolean) => { privRef.current = v; },
@@ -86,19 +115,34 @@ export default function ControloGestao() {
         pptx: () => import("pptxgenjs").then((m) => m.default),
       });
     } catch (e) {
-      raiz.innerHTML = "";
+      raiz.replaceChildren();
+      raiz.style.minHeight = "";
       throw e;
     }
-    if (sc) requestAnimationFrame(() => { sc.scrollTop = topo; });
+    painelRef.current = { raiz, parar };
+    if (!antigo) { atividade.current.interagiu = false; atividade.current.ultima = 0; }
     montadoRef.current = true;
-    return () => {
-      parar?.();
-      raiz.innerHTML = "";
-    };
+    // 3. repõe o que o utilizador tinha e o scroll: já (layout síncrono) e de novo nos dois frames seguintes (se a altura ainda
+    //    não tinha chegado); só depois solta a altura presa
+    if (est) {
+      reporEstado(raiz, est);
+      const repor = () => { atividade.current.ignorarScrollAte = performance.now() + 200; if (est.sc.scrollTop !== est.topo) est.sc.scrollTop = est.topo; };
+      repor();
+      requestAnimationFrame(() => {
+        repor();
+        requestAnimationFrame(() => { raiz.style.minHeight = ""; repor(); });
+      });
+    }
   }, [mostrados, org, motor]);
 
-  // ao trocar de organização começa do zero (sem guardar o scroll da anterior)
-  useEffect(() => () => { montadoRef.current = false; }, [org]);
+  // ao sair ou ao trocar de organização: desliga e limpa o painel (a nova empresa começa do zero, sem o scroll da anterior)
+  useEffect(() => () => {
+    const p = painelRef.current;
+    painelRef.current = null;
+    montadoRef.current = false;
+    if (p) { p.parar?.(); p.raiz.replaceChildren(); p.raiz.style.minHeight = ""; }
+  }, [org]);
+
 
   if (estado === "recusado") return <Aviso titulo="Só para administradores" texto="O Controlo de Gestão mostra a empresa inteira, por isso só abre para quem tem acesso total." />;
   if (estado === "indisponivel") return <Aviso titulo="Controlo de Gestão ainda não está disponível" texto="As leituras deste painel ainda não foram instaladas nesta base de dados." />;

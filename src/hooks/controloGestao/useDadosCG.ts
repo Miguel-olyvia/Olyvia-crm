@@ -4,7 +4,10 @@
  *
  * Ao vivo, como as Operações (`emylia/real/relerObrasPeriodico.ts`): com o separador à vista, e logo ao voltar à janela, pergunta
  * `cg_versao` (uma impressão leve do que o painel mostra). Só relê tudo quando a impressão muda.
- * 10/12 · de 60 em 60 s (era 20 s): a impressão já não conta as tabelas, mas não é preciso perguntar mais vezes.
+ * 10/12 · de 20 em 20 s outra vez (esteve a 60 s durante o dia 10/12): a cg_versao volta a ser só da empresa aberta e rápida
+ * (20270137000000: só recalcula as tabelas em que alguém escreveu, com uma cache por organização).
+ * 10/12 · `dados.impressao`: uma impressão estável do objeto da maquete (sem a hora da leitura). A página só redesenha quando ela
+ * muda: uma releitura que traz os mesmos números (ou a 2.ª fase sem novidades) não mexe no ecrã.
  * 09/12 · se essa releitura falhar, lembra a versão que falhou e só volta a tentar quando a versão mudar outra vez ou depois de uma
  * espera crescente (20 s, 40 s, 80 s… até 5 min); entretanto mostra os dados anteriores e diz, discretamente, que a atualização falhou.
  * 09/12 · a PRIMEIRA leitura (ainda sem dados no ecrã) já não desiste à primeira falha: um reinício da base ou a base ainda fria
@@ -28,10 +31,10 @@ export type EstadoCG = "a_carregar" | "ok" | "recusado" | "indisponivel" | "erro
 /** O que a 1.ª fase leu (ainda sem as leituras secundárias); o objeto da maquete monta-se à parte, quando chegam as secundárias. */
 type Bruto = { base: BaseCG; extra: ExtraCG; geradoEm: string; versao: string | null; org: string };
 type Lida = Bruto | "recusado" | "indisponivel";
-export type DadosCG = { D: unknown; geradoEm: string; versao: string | null; org: string };
+export type DadosCG = { D: unknown; geradoEm: string; versao: string | null; org: string; /** impressão estável de D (ver impressaoDados) */ impressao: string };
 
 /** De quanto em quanto tempo se pergunta a impressão (cg_versao) com o separador à vista. */
-export const CG_INTERVALO_MS = 60_000;
+export const CG_INTERVALO_MS = 20_000;
 /** Primeira espera depois de uma releitura falhar (depois duplica). */
 export const CG_ESPERA_BASE_MS = 20_000;
 /** Teto da espera entre tentativas depois de uma releitura falhar. */
@@ -44,6 +47,27 @@ export function esperaAposFalha(falhas: number): number {
 }
 
 type Falha = { versao: string | null; n: number; proxima: number };
+
+/**
+ * Impressão estável do objeto da maquete, para saber se uma leitura nova traz mesmo alguma coisa diferente do que está no ecrã.
+ * Fica de fora só o que muda em todas as leituras sem mudar os números: a hora da leitura (`meta.hora`) e a parte da hora dos
+ * carimbos `gerado_em` (fica o dia: a mudança de dia redesenha, porque o painel conta a partir de «hoje»).
+ */
+export function impressaoDados(D: unknown): string {
+  const dia = (v: unknown): unknown =>
+    typeof v === "string" ? v.slice(0, 10) : v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, dia(x)])) : v;
+  const txt = JSON.stringify(D, (k, v) => (k === "hora" && typeof v === "string" ? undefined : k === "gerado_em" ? dia(v) : v)) ?? "";
+  // cyrb53 (53 bits): basta para comparar duas leituras seguidas; o texto inteiro (~2 MB) não fica guardado
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < txt.length; i++) {
+    const c = txt.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return `${txt.length}:${(h2 >>> 0).toString(36)}${(h1 >>> 0).toString(36)}`;
+}
 
 /** Esperas entre as novas tentativas da primeira leitura (ms): 4 tentativas, cerca de 37 s no total. */
 export const CG_ESPERAS_1A_LEITURA = [2_000, 5_000, 10_000, 20_000] as const;
@@ -193,13 +217,11 @@ export function useDadosCG() {
   const dados = useMemo<DadosCG | null>(() => {
     if (!bruto) return null;
     const [fontes, saude, eqObras] = secOrg ?? [null, null, null];
-    return {
-      D: montarD(bruto.base, bruto.extra, linhagemApp as LinhagemCG, saude as SaudeCG | null, fontes as FontesCG | null, eqObras as EquipObrasCG | null),
-      geradoEm: bruto.geradoEm, versao: bruto.versao, org: bruto.org,
-    };
+    const D = montarD(bruto.base, bruto.extra, linhagemApp as LinhagemCG, saude as SaudeCG | null, fontes as FontesCG | null, eqObras as EquipObrasCG | null);
+    return { D, geradoEm: bruto.geradoEm, versao: bruto.versao, org: bruto.org, impressao: impressaoDados(D) };
   }, [bruto, secOrg]);
 
-  // de 60 em 60 s com o separador à vista (o react-query pára com a janela escondida) e logo ao voltar à janela
+  // de 20 em 20 s com o separador à vista (o react-query pára com a janela escondida) e logo ao voltar à janela
   const versao = useQuery({
     queryKey: ["cg", "versao", org],
     enabled: org !== null && dados !== null && dados.versao !== null,
