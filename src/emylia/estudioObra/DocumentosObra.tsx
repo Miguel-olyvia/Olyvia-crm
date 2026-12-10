@@ -27,7 +27,7 @@ import { antesDoArranque } from "./ComandoObra";
 import { comNomesDoContrato, extrasDoContrato, obraEm3D, obraEm3DComModelos, obraEm3DNoDia, pedidosDosExtras, projetoDaDivisao, tarefaDaPeca } from "./obra3d";
 import { areasPorJuntar, semDivisao, chaveDaDivisao, comDivisao, divisaoPeloNome, divisoesDoNegocio, type DivisaoNegocio } from "../divisoesNegocio";
 import { CasaToda } from "../casa/CasaToda";
-import { FotoRealista } from "../render/FotoRealista";
+import { FotoRealista } from "../render/FotoRealistaLazy";
 import { TirarDivisao } from "../casa/TirarDivisao";
 
 /** 28/11: no endereço (?divisao=), a casa toda (as áreas juntas, CasaToda.tsx). */

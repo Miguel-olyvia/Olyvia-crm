@@ -16,7 +16,7 @@ import { Campos } from "@/emylia/CamposFase";
 import { FINANCEIRO, PROPOSTA, efetivo, nomeGrupo } from "@/emylia/campos";
 import { BotaoAcessoPortal, EstadoAcessoPortal, temPortal } from "@/emylia/AcessoPortalNegocio";
 import { modoReal } from "@/emylia/acessosPortal";
-import { PortalCliente } from "@/emylia/PortalCliente";
+import { PortalCliente } from "@/emylia/estudiosLazy";
 import { eur0, pct, tot, type Negocio } from "@/emylia/motor";
 import type { Ctx } from "@/emylia/pecas";
 import { Button } from "@/components/ui/button";

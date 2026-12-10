@@ -4,7 +4,8 @@
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { CampoModelo3D } from "./CampoModelo3D";
-import { Modelo3DProduto, type Modelo3DProdutoProps } from "./Modelo3DProduto";
+import { Modelo3DProduto } from "./Modelo3DProdutoLazy";
+import type { Modelo3DProdutoProps } from "./Modelo3DProduto";
 import { definirModelo3d, modelo3dDeLeitura } from "./modelo3dDados";
 import { eUuid, type FichaProdutoReal } from "./fichaProdutoDados";
 import { resolverDoNo, rotuloDoModelo3D } from "./planta3d/modelos3dEscolha";

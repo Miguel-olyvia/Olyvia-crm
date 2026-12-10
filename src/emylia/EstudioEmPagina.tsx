@@ -6,9 +6,7 @@ import type { ReactNode } from "react";
 import { usePainelUrl } from "@/lib/paramUrl";
 import type { Ctx } from "./pecas";
 import type { Negocio } from "./motor";
-import { EstudioObra } from "./estudioObra/EstudioObra";
-import { EstudioPlano } from "./estudioPlano/EstudioPlano";
-import { EstudioMedidas } from "./estudioPlano/EstudioMedidas";
+import { EstudioObra, EstudioPlano, EstudioMedidas } from "./estudiosLazy";
 import { EstudioEmPagina } from "./estudioEmPaginaCtx";
 
 

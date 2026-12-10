@@ -26,7 +26,7 @@ import { NovaVersao } from "./VoltarAtras";
 import { RetificacaoMedidas } from "./RetificacaoMedidas";
 import { estudioMedidasEPrincipal } from "./estudioPlano/EstudioMedidas";
 import { AbrirEstudioPlano } from "./estudioPlano/EstudioPlano";
-import { AbrirEstudioObra } from "./estudioObra/EstudioObra";
+import { AbrirEstudioObra } from "./estudiosLazy";
 import { planoAprovadoDe, retificacaoAceite } from "./preparacaoObra";
 import { AcoesAdenda } from "./TrabalhosAMais";
 import { UsarLocalizacao } from "./Localizacao";

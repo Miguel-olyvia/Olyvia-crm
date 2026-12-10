@@ -13,7 +13,7 @@ import { ChamadaDireto } from "./ChamadaDireto";
 import { useFecharGravacao } from "./fecharGravacao";
 import { ACaminho } from "./VisitaEstudio";
 import { modoReal } from "./acessosPortal";
-import { PortalCliente } from "./PortalCliente";
+import { PortalCliente } from "./estudiosLazy";
 import { NovaVersao, VoltarVisita } from "./VoltarAtras";
 import { CaminhoObra } from "./CaminhoObra";
 import { PedidoDoCliente } from "./PedidoDoCliente";

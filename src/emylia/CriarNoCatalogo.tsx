@@ -22,7 +22,7 @@ import {
 import { podeCriarTipo, usePermissoesCatalogo } from "./permissoesCatalogo";
 import { AtributosCriar } from "./AtributosProduto";
 import { PreviaSku } from "./PreviaSku";
-import { Modelo3DProduto } from "./Modelo3DProduto";
+import { Modelo3DProduto } from "./Modelo3DProdutoLazy";
 import { CampoModelo3D } from "./CampoModelo3D";
 import { resolverDoNo } from "./planta3d/modelos3dEscolha";
 import { CampoFornecedor, fornecedorParaModelo } from "./CampoFornecedor";
