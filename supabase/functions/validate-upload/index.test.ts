@@ -160,4 +160,6 @@ Deno.test("ehVideoIsoBmff: aceita marcas de vídeo e recusa imagens HEIC/AVIF e 
   assertEquals(ehVideoIsoBmff(ftyp("avif")), false);
   assertEquals(ehVideoIsoBmff(ftyp("M4A ")), false);
   assertEquals(ehVideoIsoBmff(new Uint8Array([0, 0, 0, 0x18])), false);
+  assertEquals(ehVideoIsoBmff(ftyp("crx ")), false); // marca desconhecida: fora
+  assertEquals(ehVideoIsoBmff(ftyp("jp2 ")), false);
 });

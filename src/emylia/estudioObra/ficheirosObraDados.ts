@@ -137,8 +137,9 @@ export async function miniaturas(caminhos: string[]): Promise<Record<string, str
   for (let i = 0; i < caminhos.length; i += 100) {
     const parte = caminhos.slice(i, i + 100);
     const deMini = new Map(parte.map((c) => [caminhoMini(c), c]));
-    const r = await supabase.storage.from("documents").createSignedUrls([...deMini.keys()], 3600);
-    if (r.error) throw r.error;
+    // um lote que falha não deita fora os outros: as que ficaram sem endereço voltam a ser pedidas noutra altura
+    const r = await supabase.storage.from("documents").createSignedUrls([...deMini.keys()], 3600).catch((e: unknown) => ({ data: null, error: e }));
+    if (r.error) { console.warn("ficheirosObra: miniaturas sem endereço (lote)", r.error); continue; }
     for (const x of r.data ?? []) { const c = x.path ? deMini.get(x.path) : undefined; if (c && x.signedUrl && !x.error) out[c] = x.signedUrl; }
   }
   return out;
@@ -155,15 +156,26 @@ function quadradoJpeg(fonte: CanvasImageSource, w: number, h: number, lado = LAD
   return new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.72));
 }
 
-/** Um fotograma do vídeo (a 1 s, ou a meio se for mais curto). Sem conseguir ler o vídeo (formato que o browser não toca), null. */
+/** Espera por um evento do vídeo, no máximo `ms` (o relógio é desligado no fim). */
+function esperarVideo(v: HTMLVideoElement, evento: "loadeddata" | "seeked", ms: number, antes?: () => void): Promise<void> {
+  return new Promise<void>((ok, nao) => {
+    const t = setTimeout(() => nao(new Error("vídeo demorou")), ms);
+    v.addEventListener(evento, () => { clearTimeout(t); ok(); }, { once: true });
+    v.addEventListener("error", () => { clearTimeout(t); nao(new Error("vídeo ilegível")); }, { once: true });
+    antes?.();
+  });
+}
+
+/** Um fotograma do vídeo (a 1 s, ou a meio se for mais curto). Sem conseguir ler o vídeo (formato que o browser não toca), null.
+ *  No máximo ~16 s, para não atrasar o carregamento: sem fotograma, o vídeo fica com o ícone. */
 async function fotogramaDoVideo(f: Blob): Promise<Blob | null> {
   const url = URL.createObjectURL(f);
   const v = document.createElement("video");
-  v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = url;
+  v.muted = true; v.playsInline = true; v.preload = "auto";
   try {
-    await new Promise<void>((ok, nao) => { v.onloadedmetadata = () => ok(); v.onerror = () => nao(new Error("vídeo ilegível")); setTimeout(() => nao(new Error("vídeo demorou")), 20000); });
+    await esperarVideo(v, "loadeddata", 8000, () => { v.src = url; });
     const t = Math.min(1, (v.duration || 0) / 2);
-    await new Promise<void>((ok, nao) => { v.onseeked = () => ok(); v.onerror = () => nao(new Error("vídeo ilegível")); setTimeout(() => nao(new Error("vídeo demorou")), 20000); v.currentTime = t; });
+    await esperarVideo(v, "seeked", 8000, () => { v.currentTime = t; });
     return await quadradoJpeg(v, v.videoWidth, v.videoHeight);
   } finally { v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); }
 }
@@ -251,6 +263,7 @@ export async function apagarFicheiro(x: FicheiroObra): Promise<void> {
   const r = await sb.from("documents").delete().eq("id", x.id);
   if (r.error) throw new Error(`Não foi possível apagar: ${getUploadErrorMessage(r.error)}`);
   const s = await supabase.storage.from("documents").remove(x.tipo === "ficheiro" ? [x.caminho] : [x.caminho, caminhoMini(x.caminho)]);
-  // sem erro e sem objetos removidos = o Storage não o deixou apagar (ou já não existia): fica registado para limpar
-  if (s.error || !s.data?.length) console.error("ficheirosObra: o ficheiro ficou no armazenamento (documents)", x.caminho, s.error);
+  // o ficheiro tem de vir na lista dos apagados (a miniatura pode não existir); senão o Storage não o deixou apagar: fica registado para limpar
+  const apagados = new Set((s.data ?? []).map((o) => o.name));
+  if (s.error || !apagados.has(x.caminho)) console.error("ficheirosObra: o ficheiro ficou no armazenamento (documents)", x.caminho, s.error);
 }

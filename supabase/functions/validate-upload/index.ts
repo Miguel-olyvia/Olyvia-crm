@@ -58,14 +58,16 @@ const ALLOWED_SIGNATURES_BY_BUCKET: Record<FinalBucket, ReadonlySet<string>> = {
 export { detectSignature };
 
 /**
- * A caixa «ftyp» (assinatura "mp4") também abre imagens HEIC/AVIF e áudio M4A. Em documents só entram vídeos:
- * a marca (bytes 8–11) não pode ser de imagem nem de áudio.
+ * A caixa «ftyp» (assinatura "mp4") também abre imagens HEIC/AVIF, áudio M4A e outros formatos. Em documents só entram
+ * vídeos: a marca (bytes 8–11) tem de ser uma das marcas de vídeo dos telemóveis e câmaras (lista fechada).
  */
-const MARCAS_FTYP_NAO_VIDEO = new Set(["heic", "heix", "heim", "heis", "hevc", "hevx", "mif1", "msf1", "avif", "avis", "M4A ", "M4B ", "M4P "]);
+const MARCAS_FTYP_VIDEO = new Set([
+  "isom", "iso2", "iso4", "iso5", "iso6", "mp41", "mp42", "avc1", "qt  ", "M4V ", "M4VH", "M4VP", "3gp4", "3gp5", "3gp6", "3g2a", "MSNV", "XAVC",
+]);
 export function ehVideoIsoBmff(bytes: Uint8Array): boolean {
   if (bytes.length < 12) return false;
   const marca = String.fromCharCode(bytes[8], bytes[9], bytes[10], bytes[11]);
-  return !MARCAS_FTYP_NAO_VIDEO.has(marca);
+  return MARCAS_FTYP_VIDEO.has(marca);
 }
 
 export function isSignatureAllowedForBucket(signature: string | null, finalBucket: string): boolean {
@@ -489,20 +491,25 @@ serve(async (req) => {
     }
 
     // Vídeos da obra (até 200 MB): cópia feita pelo próprio Storage, sem passar os bytes pela memória da função.
-    // O caminho tem um uuid novo por carregamento, por isso a cópia nunca escreve por cima de outro objeto.
+    // A cópia não escreve por cima (sem upsert): um destino que já existe dá erro.
     if (finalBucket === "documents" && signature === "mp4") {
       const { error: copyError } = await supabase.storage
         .from(quarantineBucket)
         .copy(path, path, { destinationBucket: finalBucket });
+      // a quarentena não se pode apagar do lado do utilizador: sai sempre daqui, com ou sem cópia
+      const limparQuarentena = async () => {
+        const { error: removeError } = await supabase.storage.from(quarantineBucket).remove([path]);
+        if (removeError) console.error("validate-upload: vídeo ficou na quarentena", quarantineBucket, path, removeError);
+      };
       if (copyError) {
-        console.error("validate-upload: failed to copy video to final bucket:", copyError);
+        console.error("validate-upload: failed to copy video to final bucket:", path, copyError);
+        await limparQuarentena();
         return new Response(
           JSON.stringify({ error: "Falha ao mover o ficheiro validado para o destino final." }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
         );
       }
-      const { error: removeError } = await supabase.storage.from(quarantineBucket).remove([path]);
-      if (removeError) console.error("validate-upload: failed to clean up quarantined video after copy:", removeError);
+      await limparQuarentena();
       return new Response(
         JSON.stringify({ ok: true, finalPath: path }),
         { headers: { ...corsHeaders, "Content-Type": "application/json" } },
@@ -525,9 +532,11 @@ serve(async (req) => {
       // já existente só pode significar uma tentativa de escrever exactamente
       // por cima de um objecto já promovido (nomeadamente o de um documento
       // já assinado) — upsert:true aceitaria essa sobreposição silenciosamente.
+      // documents também nunca: todos os anexos (negócios, contratos, frota, obra) usam um uuid novo por carregamento,
+      // e com upsert quem é da empresa podia substituir o ficheiro de outro negócio escolhendo o caminho dele.
       const { error: uploadError } = await supabase.storage
         .from(finalBucket)
-        .upload(path, fileData, { upsert: finalBucket !== "hr-documentos" });
+        .upload(path, fileData, { upsert: finalBucket !== "hr-documentos" && finalBucket !== "documents" });
 
       if (uploadError) {
         throw uploadError;
