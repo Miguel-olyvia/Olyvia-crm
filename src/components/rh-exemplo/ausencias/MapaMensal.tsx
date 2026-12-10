@@ -24,6 +24,8 @@ import { eachDayOfInterval, endOfMonth, format, startOfMonth } from "date-fns";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
 import { corDoTipo } from "@/components/rh-exemplo/ausencias/TipoEtiqueta";
+import { iniciaisDoNome } from "@/components/rh-exemplo/lib/anexosAdmissao";
+import { AvatarRh } from "@/components/rh-exemplo/visual/AvatarRh";
 import { eFeriado, eFimDeSemana, nomeTipoAusencia, type IndiceFeriados } from "@/components/rh-exemplo/lib/ausencias";
 import type { AusenciaDia, AusenciaTipo } from "@/components/rh-exemplo/tiposAusencias";
 
@@ -131,7 +133,7 @@ export function MapaMensal({
 
   if (porPessoa.size === 0) {
     return (
-      <p className="py-8 text-center text-sm text-muted-foreground">
+      <p className="rounded-2xl bg-primary/[0.04] py-8 text-center text-sm text-muted-foreground dark:bg-primary/10">
         {t("hr.ausencias.organizacao.semMarcacoes")}
       </p>
     );
@@ -147,10 +149,10 @@ export function MapaMensal({
         aria-colcount={datas.length + 1}
         className="w-max text-xs"
       >
-        <div role="row" className="flex">
+        <div role="row" className="flex items-end pb-1">
           <div
             role="columnheader"
-            className="sticky left-0 z-10 bg-background pr-2 text-left font-medium"
+            className="sticky left-0 z-10 w-48 shrink-0 bg-card pr-2 text-left font-bold text-muted-foreground"
           >
             {t("hr.ausencias.lista.pessoa")}
           </div>
@@ -158,7 +160,10 @@ export function MapaMensal({
             <div
               key={data}
               role="columnheader"
-              className="m-px w-5 shrink-0 text-center font-normal tabular-nums"
+              className={cn(
+                "m-[2px] w-6 shrink-0 text-center text-[11px] font-semibold tabular-nums",
+                eFimDeSemana(data) || eFeriado(data, feriados) ? "text-violet-600 dark:text-violet-400/80" : "text-muted-foreground",
+              )}
             >
               {data.slice(8)}
             </div>
@@ -171,9 +176,10 @@ export function MapaMensal({
             <div key={pessoaId} role="row" className="flex items-center">
               <div
                 role="rowheader"
-                className="sticky left-0 z-10 whitespace-nowrap bg-background pr-2 text-left font-normal"
+                className="sticky left-0 z-10 flex w-48 shrink-0 items-center gap-2 whitespace-nowrap bg-card py-0.5 pr-2 text-left text-[13px] font-semibold"
               >
-                {nomePorPessoaId.get(pessoaId) ?? "—"}
+                <AvatarRh id={pessoaId} iniciais={iniciaisDoNome(nomePorPessoaId.get(pessoaId) ?? "—")} className="size-6 rounded-full text-[10px]" />
+                <span className="min-w-0 truncate" title={nomePorPessoaId.get(pessoaId) ?? undefined}>{nomePorPessoaId.get(pessoaId) ?? "—"}</span>
               </div>
               {datas.map((data, coluna) => {
                 const marca = linhaMapa?.get(data);
@@ -199,11 +205,12 @@ export function MapaMensal({
                     onKeyDown={(evento) => mover(evento, linha, coluna, marca)}
                     onClick={() => accionavel && onAbrirPedido?.(marca!.pedido_id)}
                     className={cn(
-                      "m-px h-5 w-5 shrink-0 rounded-[2px]",
-                      "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1",
-                      accionavel && "cursor-pointer",
-                      naoUtil && "bg-muted",
-                      !naoUtil && !pintar && "bg-accent/40",
+                      "m-[2px] h-6 w-6 shrink-0 rounded-md",
+                      "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary",
+                      accionavel &&
+                        "cursor-pointer transition-transform duration-150 hover:relative hover:z-[2] hover:scale-110 hover:shadow-[0_6px_16px_hsl(var(--primary)/0.4)] motion-reduce:transition-none motion-reduce:hover:scale-100",
+                      naoUtil && "bg-[repeating-linear-gradient(135deg,hsl(var(--primary)/0.22)_0_3px,hsl(var(--primary)/0.08)_3px_6px)] dark:bg-[repeating-linear-gradient(135deg,hsl(var(--primary)/0.4)_0_3px,hsl(var(--primary)/0.15)_3px_6px)]",
+                      !naoUtil && !pintar && "bg-card ring-1 ring-inset ring-border",
                     )}
                     style={
                       pintar

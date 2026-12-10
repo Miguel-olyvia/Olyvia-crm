@@ -19,8 +19,13 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { CartaoRh } from "@/components/rh-exemplo/visual/CartaoRh";
+import { BOTAO_CONTORNO, CONTEUDO_FICHA_RH } from "@/components/rh-exemplo/visual/estilos";
+import {
+  CLASSE_CONTADOR_RH, CLASSE_SEPARADOR_RH, ListaSeparadoresRh, SeparadorRh,
+} from "@/components/rh-exemplo/visual/SeparadoresRh";
+import { cn } from "@/lib/utils";
 import { ChevronLeft, ChevronRight, Printer } from "lucide-react";
 import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 import { SemAcessoCard } from "@/components/rh-exemplo/SemAcessoCard";
@@ -153,60 +158,62 @@ export function EcraMapaAssiduidade({ titulo, permissoes }: EcraMapaAssiduidadeP
   if (organizacao.loading) return <OlyviaLoader />;
 
   return (
-    <div className="space-y-4 p-6">
-      <h1 className="text-xl font-semibold">{titulo}</h1>
+    <div className="space-y-5">
+      <h1 className="text-2xl font-extrabold tracking-[-0.03em] text-violet-950 dark:text-violet-100">{titulo}</h1>
 
       {organizacao.recusado ? (
         <SemAcessoCard />
       ) : (
-        <Tabs defaultValue={separadorInicial} className="space-y-4">
-          <TabsList>
-            <TabsTrigger value="mapa">{t("hr.assiduidade.mapa.separador")}</TabsTrigger>
-            <TabsTrigger value="fila" className="gap-2">
+        <Tabs defaultValue={separadorInicial} className="space-y-5">
+          <ListaSeparadoresRh>
+            <SeparadorRh value="mapa" rotulo={t("hr.assiduidade.mapa.separador")} />
+            <TabsTrigger value="fila" className={CLASSE_SEPARADOR_RH}>
               {t("hr.assiduidade.desvios.separador")}
               {fila.pessoas.length > 0 && (
                 <>
                   {/* O numero visivel e decorativo; o leitor de ecra ouve a frase completa (um aria-label num span sem papel seria ignorado). */}
-                  <span aria-hidden="true" data-testid="rhd-contador-fila" className="rounded-full border px-1.5 text-xs tabular-nums">
+                  <span aria-hidden="true" data-testid="rhd-contador-fila" className={CLASSE_CONTADOR_RH}>
                     {fila.contador}
                   </span>
                   <span className="sr-only" data-testid="rhd-contador-fila-texto">{textoDoContadorDaFila}</span>
                 </>
               )}
             </TabsTrigger>
-            <TabsTrigger value="faltas">{t("rhExemplo.fal.separador")}</TabsTrigger>
-          </TabsList>
+            <SeparadorRh value="faltas" rotulo={t("rhExemplo.fal.separador")} />
+          </ListaSeparadoresRh>
 
-          <TabsContent value="mapa">
-            <Card>
-              <CardHeader className="flex-row items-center justify-between space-y-0 pb-3">
-                <CardTitle className="text-base capitalize">{nomeDoMes}</CardTitle>
-                <div className="flex gap-1">
+          <TabsContent value="mapa" className="mt-0">
+            <CartaoRh semEntrada>
+              <div className="flex flex-wrap items-center justify-between gap-3 px-5 pb-3 pt-5 sm:px-6">
+                <h3 className="text-xl font-extrabold capitalize tracking-[-0.02em] text-violet-700 dark:text-violet-300">{nomeDoMes}</h3>
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     size="icon"
+                    className={cn("h-10 w-10", BOTAO_CONTORNO)}
                     aria-label={t("hr.assiduidade.mesAnterior")}
                     onClick={() => mudarMes(-1)}
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
                   <Button
-                    variant="ghost"
+                    variant="outline"
                     size="icon"
+                    className={cn("h-10 w-10", BOTAO_CONTORNO)}
                     aria-label={t("hr.assiduidade.mesSeguinte")}
                     onClick={() => mudarMes(1)}
                   >
                     <ChevronRight className="h-4 w-4" />
                   </Button>
                   {pessoasDoMapa.length > 0 && (
-                    <Button variant="outline" size="sm" onClick={() => setExportarTudoAberto(true)}>
+                    <Button variant="outline" size="sm" className={cn("min-h-10", BOTAO_CONTORNO)} onClick={() => setExportarTudoAberto(true)}>
                       <Printer className="mr-2 h-4 w-4" />
                       {t("hr.assiduidade.mapa.exportarTudo")}
                     </Button>
                   )}
                 </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
+              </div>
+              <div className="space-y-3 px-5 pb-5 sm:px-6 sm:pb-6">
                 <AvisoDeLeitura
                   estado={{ recusado: organizacao.realizadoRecusado, erro: organizacao.realizadoErro }}
                   onTentarDeNovo={() => void organizacao.recarregar()}
@@ -218,11 +225,11 @@ export function EcraMapaAssiduidade({ titulo, permissoes }: EcraMapaAssiduidadeP
                   locais={locais}
                   onAbrirDia={(pessoaId, data) => setAberto({ pessoaId, data })}
                 />
-              </CardContent>
-            </Card>
+              </div>
+            </CartaoRh>
           </TabsContent>
 
-          <TabsContent value="fila" className="space-y-4">
+          <TabsContent value="fila" className="mt-0 space-y-4">
             <ListaFilaPessoas
               fila={fila}
               permissoes={permissoes}
@@ -231,7 +238,8 @@ export function EcraMapaAssiduidade({ titulo, permissoes }: EcraMapaAssiduidadeP
               aoAlterarMapa={() => void organizacao.recarregar()}            />
           </TabsContent>
 
-          <TabsContent value="faltas">
+          {/* As faltas (cartão `ui/card` de fluxosB, intocado) ganham os cantos e os títulos novos por herança de classes. */}
+          <TabsContent value="faltas" className={cn("mt-0", CONTEUDO_FICHA_RH)}>
             <FaltasPainel
               faltas={organizacao.faltas}
               desvios={organizacao.desvios}

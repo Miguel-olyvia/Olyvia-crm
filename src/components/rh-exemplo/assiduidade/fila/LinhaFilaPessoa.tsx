@@ -11,6 +11,7 @@ import { dataCurta } from "@/components/rh-exemplo/fluxosC/formatosC";
 import { TIPOS_FILA, type PessoaNaFila } from "@/components/rh-exemplo/hooks/useFilaDeTrabalho";
 import { diasDesdeEnvio } from "@/components/rh-exemplo/lib/justificacaoDia";
 import { iniciaisDoNome } from "@/components/rh-exemplo/lib/anexosAdmissao";
+import { AvatarRh } from "@/components/rh-exemplo/visual/AvatarRh";
 import { EtiquetaDoTipo, textoDaContagem, textoDasPendencias, textoDeHaQuanto, type Traduzir } from "./aspectoTipoFila";
 
 interface LinhaFilaPessoaProps {
@@ -52,27 +53,23 @@ export function LinhaFilaPessoa({ pessoa, hoje, aoAbrir }: LinhaFilaPessoaProps)
         })}
         onClick={() => aoAbrir(pessoa)}
         className={cn(
-          "flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-2 rounded-md px-3 py-3 text-left text-sm hover:bg-muted/50",
+          "flex min-h-11 w-full flex-wrap items-center gap-x-3.5 gap-y-2 rounded-2xl border border-border bg-card px-3.5 py-3.5 text-left text-sm",
+          "transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-[0_10px_28px_hsl(var(--primary)/0.16)] motion-reduce:transition-none motion-reduce:hover:translate-y-0",
           FOCO,
         )}
       >
-        <span
-          aria-hidden="true"
-          className="flex size-8 shrink-0 select-none items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-xs font-semibold text-foreground"
-        >
-          {iniciaisDoNome(pessoa.nome)}
-        </span>
-        <span className="min-w-40 flex-1 basis-40 font-medium">{pessoa.nome}</span>
+        <AvatarRh id={pessoa.pessoaId} iniciais={iniciaisDoNome(pessoa.nome)} />
+        <span className="min-w-40 flex-1 basis-40 font-bold">{pessoa.nome}</span>
         <span className="flex flex-wrap items-center gap-1.5">
           {TIPOS_FILA.filter((tipo) => pessoa.contagem[tipo] > 0).map((tipo) => (
             <EtiquetaDoTipo key={tipo} tipo={tipo} texto={textoDaContagem(t, tipo, pessoa.contagem[tipo])} />
           ))}
         </span>
         <span className="ml-auto flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-          <span className="font-medium tabular-nums text-foreground">{textoDasPendencias(t, pessoa.total)}</span>
+          <span className="font-bold tabular-nums text-foreground">{textoDasPendencias(t, pessoa.total)}</span>
           <span className="tabular-nums">{antigo}</span>
           {fecha && (
-            <span className="inline-flex items-center gap-1 rounded-full border border-destructive/50 bg-destructive/10 px-2 py-0.5 font-medium text-destructive">
+            <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2.5 py-0.5 font-semibold text-red-700 dark:bg-red-500/15 dark:text-red-300">
               <Clock className="h-3.5 w-3.5" aria-hidden="true" />
               {fecha}
             </span>

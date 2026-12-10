@@ -7,6 +7,7 @@ import { ArrowDown, ArrowUp, ChevronsUpDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { FOCO } from "@/components/ficha-comum/estilosAbas";
+import { BOTAO_CONTORNO, TABELA_RH } from "@/components/rh-exemplo/visual/estilos";
 import type { ColunaCusto, LinhaCusto, Sentido, TotaisCusto } from "@/components/rh-exemplo/lib/custoOrganizacao";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
@@ -54,10 +55,10 @@ function Cabecalho({ ordem, aoOrdenar }: CabecalhoProps) {
                 <Button
                   type="button" variant="ghost" size="sm" onClick={() => aoOrdenar(coluna)}
                   aria-label={`${t("rhCustos.ordenar", { coluna: rotulo })}${ativa ? `, ${t(`rhCustos.ordem.${ordem.sentido}`)}` : ""}`}
-                  className={cn("-mx-2 min-h-11 gap-1 px-2 font-medium", numerica && "flex-row-reverse", FOCO)}
+                  className={cn("-mx-2 min-h-11 gap-1 px-2 font-bold hover:bg-primary/10", ativa && "text-violet-700 dark:text-violet-300", numerica && "flex-row-reverse", FOCO)}
                 >
                   {rotulo}
-                  <Seta aria-hidden="true" className={cn("h-3.5 w-3.5", ativa ? "text-foreground" : "text-muted-foreground")} />
+                  <Seta aria-hidden="true" className={cn("h-3.5 w-3.5", ativa ? "text-violet-700 dark:text-violet-300" : "text-muted-foreground")} />
                 </Button>
               )}
             </TableHead>
@@ -71,17 +72,17 @@ function Cabecalho({ ordem, aoOrdenar }: CabecalhoProps) {
 function LinhaTotais({ totais, n }: { totais: TotaisCusto; n: number }) {
   const { t } = useTranslation();
   const eur = (v: number) => euros(v, "—");
-  const celula = "px-3 py-2 text-right text-sm font-semibold tabular-nums";
+  const celula = "px-3 py-3 text-right text-sm font-bold tabular-nums";
   return (
-    <TableFooter>
+    <TableFooter className="bg-primary/[0.035] dark:bg-primary/10">
       <TableRow>
-        <TableHead scope="row" colSpan={2} className="h-auto px-3 py-2 text-sm font-semibold text-foreground">{t("rhCustos.totalLinha", { n })}</TableHead>
+        <TableHead scope="row" colSpan={2} className="h-auto px-3 py-3 text-sm font-bold text-foreground">{t("rhCustos.totalLinha", { n })}</TableHead>
         <TableCell className={celula}>{eur(totais.retribuicao)}</TableCell>
         <TableCell className={celula}>{eur(totais.encargos)}</TableCell>
         <TableCell className={celula}>{eur(totais.avulsos)}</TableCell>
         <TableCell className={celula}>{eur(totais.equipamentos)}</TableCell>
         <TableCell className={celula}>{eur(totais.seguro)}</TableCell>
-        <TableCell className={celula} data-testid="rhcustos-linha-total">{eur(totais.total)}</TableCell>
+        <TableCell className={cn(celula, "text-violet-700 dark:text-violet-300")} data-testid="rhcustos-linha-total">{eur(totais.total)}</TableCell>
         <TableCell colSpan={2} />
       </TableRow>
     </TableFooter>
@@ -110,14 +111,14 @@ export function TabelaCustos({ linhas, totais, mesTexto, ordem, aoOrdenar, aoAbr
 
   if (linhas.length === 0) {
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-border p-4">
-        <p className="text-sm text-foreground">{t(filtrado ? "rhCustos.vazioFiltro" : "rhCustos.vazio")}</p>
-        {filtrado && <Button type="button" className={cn("min-h-11", FOCO)} onClick={aoLimpar}>{t("rhCustos.limpar")}</Button>}
+      <div className="flex flex-col items-center gap-3.5 px-5 py-14 text-center">
+        <p className="text-base font-bold text-foreground">{t(filtrado ? "rhCustos.vazioFiltro" : "rhCustos.vazio")}</p>
+        {filtrado && <Button type="button" variant="outline" className={cn("min-h-11", BOTAO_CONTORNO, FOCO)} onClick={aoLimpar}>{t("rhCustos.limpar")}</Button>}
       </div>
     );
   }
   return (
-    <div className="rounded-md border">
+    <div className={TABELA_RH}>
       <Table density="compact" aria-label={t("rhCustos.tabela", { mes: mesTexto })}>
         <Cabecalho ordem={ordem} aoOrdenar={aoOrdenar} />
         <TableBody>

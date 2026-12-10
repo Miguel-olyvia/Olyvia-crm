@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { FOCO } from "@/components/ficha-comum/estilosAbas";
+import { BOTAO_CONTORNO, CAMPO_RH } from "@/components/rh-exemplo/visual/estilos";
 import { SEM_FILTRO, type FiltrosCusto, type LinhaCusto } from "@/components/rh-exemplo/lib/custoOrganizacao";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
@@ -48,20 +49,20 @@ export function FiltrosCustos({ linhas, filtros, aoMudar, aoLimpar, visiveis }: 
           <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             id="rhCustos-procurar" type="search" value={filtros.texto} placeholder={t("rhCustos.procurarMarca")}
-            onChange={(e) => aoMudar({ texto: e.target.value })} className={cn("h-11 pl-9", FOCO)}
+            onChange={(e) => aoMudar({ texto: e.target.value })} className={cn("h-11 pl-9", CAMPO_RH, FOCO)}
           />
         </div>
       </div>
       <div className="w-60 space-y-1.5">
         <Label htmlFor="rhCustos-local">{t("rhCustos.local")}</Label>
-        <NativeSelect id="rhCustos-local" className="h-11" options={opcoesLocal} value={filtros.local} onValueChange={(local) => aoMudar({ local })} />
+        <NativeSelect id="rhCustos-local" className={cn("h-11", CAMPO_RH)} options={opcoesLocal} value={filtros.local} onValueChange={(local) => aoMudar({ local })} />
       </div>
       <div className="w-52 space-y-1.5">
         <Label htmlFor="rhCustos-contrato">{t("rhCustos.contrato")}</Label>
-        <NativeSelect id="rhCustos-contrato" className="h-11" options={opcoesContrato} value={filtros.contrato} onValueChange={(contrato) => aoMudar({ contrato })} />
+        <NativeSelect id="rhCustos-contrato" className={cn("h-11", CAMPO_RH)} options={opcoesContrato} value={filtros.contrato} onValueChange={(contrato) => aoMudar({ contrato })} />
       </div>
-      <p role="status" className="pb-3 text-sm tabular-nums text-muted-foreground">{t("rhCustos.resumoFiltro", { n: visiveis, total: linhas.length })}</p>
-      {filtrado && <Button type="button" variant="outline" onClick={aoLimpar} className={cn("min-h-11", FOCO)}>{t("rhCustos.limpar")}</Button>}
+      <p role="status" className="mb-2 rounded-full bg-primary/10 px-3 py-1 text-[13px] font-bold tabular-nums text-violet-700 dark:bg-primary/20 dark:text-violet-300">{t("rhCustos.resumoFiltro", { n: visiveis, total: linhas.length })}</p>
+      {filtrado && <Button type="button" variant="outline" onClick={aoLimpar} className={cn("min-h-11", BOTAO_CONTORNO, FOCO)}>{t("rhCustos.limpar")}</Button>}
     </div>
   );
 }

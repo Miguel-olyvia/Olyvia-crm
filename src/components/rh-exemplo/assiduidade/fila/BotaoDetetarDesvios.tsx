@@ -5,6 +5,8 @@
  */
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { BOTAO_CONTORNO } from "@/components/rh-exemplo/visual/estilos";
+import { cn } from "@/lib/utils";
 import { hojeLisboa, useDesviosAcoes } from "@/components/rh-exemplo/hooks/horasExtraReal";
 import { useTranslation } from "@/hooks/useTranslation";
 
@@ -49,7 +51,7 @@ export function BotaoDetetarDesvios({ periodo, aoDetetar }: Props) {
       <Button
         type="button"
         variant="outline"
-        className="min-h-11 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+        className={cn("min-h-11 aria-disabled:cursor-not-allowed aria-disabled:opacity-50", BOTAO_CONTORNO, "aria-disabled:hover:translate-y-0 aria-disabled:hover:shadow-none")}
         // `aria-disabled` e nao `disabled`: o botao continua na ordem do Tab e o motivo (por baixo) chega a quem usa teclado.
         aria-disabled={!periodo || aCorrer || aExecutar ? "true" : undefined}
         aria-busy={aCorrer}

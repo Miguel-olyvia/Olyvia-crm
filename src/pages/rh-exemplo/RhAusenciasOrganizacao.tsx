@@ -23,8 +23,12 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { format } from "date-fns";
 import { de, enUS, es, fr, pt } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CartaoRh } from "@/components/rh-exemplo/visual/CartaoRh";
+import {
+  ALERTA_ERRO, BOTAO_CONTORNO, CAMPO_RH, FOCO_RH, LISTA_SEGMENTADA, MOLDURA_MAPA, SEGMENTO, segmentoAlternar,
+} from "@/components/rh-exemplo/visual/estilos";
+import { cn } from "@/lib/utils";
 import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 import { NoOrganizationState } from "@/components/NoOrganizationState";
 import { SemAcessoCard } from "@/components/rh-exemplo/SemAcessoCard";
@@ -193,25 +197,25 @@ export function OrganizacaoConteudo({ tabParam = "tab" }: OrganizacaoConteudoPro
       ) : dados.loading || tipos.loading ? (
         <OlyviaLoader />
       ) : (
-        <Card>
-          <CardContent className="pt-6">
-            <Tabs value={activeTab} onValueChange={mudarTab} className="space-y-4">
-              <TabsList>
-                <TabsTrigger value="mapa">{t("hr.ausencias.organizacao.mapaAusencias")}</TabsTrigger>
-                <TabsTrigger value="pedidos">{t("hr.ausencias.organizacao.pedidos")}</TabsTrigger>
+        <CartaoRh semEntrada className="p-5 sm:p-6">
+            <Tabs value={activeTab} onValueChange={mudarTab} className="space-y-5">
+              <TabsList className={LISTA_SEGMENTADA}>
+                <TabsTrigger value="mapa" className={SEGMENTO}>{t("hr.ausencias.organizacao.mapaAusencias")}</TabsTrigger>
+                <TabsTrigger value="pedidos" className={SEGMENTO}>{t("hr.ausencias.organizacao.pedidos")}</TabsTrigger>
               </TabsList>
 
-              <TabsContent value="mapa" className="space-y-3">
-                <div className="flex flex-wrap items-end gap-4">
+              <TabsContent value="mapa" className="mt-0 space-y-4">
+                <div className="flex flex-wrap items-end gap-4 [&_button[role=combobox]]:rounded-xl">
                   <fieldset className="space-y-1.5">
                     <legend className="text-sm font-medium">
                       {t("hr.ausencias.organizacao.modo")}
                     </legend>
-                    <div className="flex gap-2">
+                    <div className="flex gap-1 rounded-xl bg-primary/[0.07] p-1 dark:bg-primary/15">
                       <Button
                         type="button"
                         size="sm"
-                        variant={modoMapa === "mes" ? "default" : "outline"}
+                        variant="ghost"
+                        className={segmentoAlternar(modoMapa === "mes")}
                         aria-pressed={modoMapa === "mes"}
                         onClick={() => setModoMapa("mes")}
                       >
@@ -220,7 +224,8 @@ export function OrganizacaoConteudo({ tabParam = "tab" }: OrganizacaoConteudoPro
                       <Button
                         type="button"
                         size="sm"
-                        variant={modoMapa === "ano" ? "default" : "outline"}
+                        variant="ghost"
+                        className={segmentoAlternar(modoMapa === "ano")}
                         aria-pressed={modoMapa === "ano"}
                         onClick={() => setModoMapa("ano")}
                       >
@@ -268,7 +273,7 @@ export function OrganizacaoConteudo({ tabParam = "tab" }: OrganizacaoConteudoPro
                       <input
                         id="hr-ausencias-org-mes"
                         type="month"
-                        className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+                        className={cn("h-10 w-full border border-input px-3 text-sm", CAMPO_RH, FOCO_RH)}
                         value={mes.slice(0, 7)}
                         onChange={(evento) => setMes(`${evento.target.value}-01`)}
                       />
@@ -278,6 +283,7 @@ export function OrganizacaoConteudo({ tabParam = "tab" }: OrganizacaoConteudoPro
                       <Button
                         size="sm"
                         variant="outline"
+                        className={cn("min-h-10 tabular-nums", BOTAO_CONTORNO)}
                         aria-label={t("hr.ausencias.organizacao.anoAnterior", {
                           ano: anoCalendario - 1,
                         })}
@@ -285,10 +291,11 @@ export function OrganizacaoConteudo({ tabParam = "tab" }: OrganizacaoConteudoPro
                       >
                         {anoCalendario - 1}
                       </Button>
-                      <span className="text-sm font-medium tabular-nums">{anoCalendario}</span>
+                      <span className="px-1 text-base font-extrabold tabular-nums text-violet-700 dark:text-violet-300">{anoCalendario}</span>
                       <Button
                         size="sm"
                         variant="outline"
+                        className={cn("min-h-10 tabular-nums", BOTAO_CONTORNO)}
                         aria-label={t("hr.ausencias.organizacao.anoSeguinte", {
                           ano: anoCalendario + 1,
                         })}
@@ -301,7 +308,7 @@ export function OrganizacaoConteudo({ tabParam = "tab" }: OrganizacaoConteudoPro
                 </div>
 
                 {(erroFeriados || feriadosRecusados) && (
-                  <p role="alert" className="text-sm font-medium text-destructive">
+                  <p role="alert" className={cn("font-medium", ALERTA_ERRO)}>
                     {t(erroFeriados ? "rhExemplo.aus.feriadosErro" : "rhExemplo.aus.feriadosRecusados")}
                   </p>
                 )}
@@ -309,6 +316,7 @@ export function OrganizacaoConteudo({ tabParam = "tab" }: OrganizacaoConteudoPro
                 <LegendaMapaAusencias />
 
                 {modoMapa === "mes" ? (
+                  <div className={MOLDURA_MAPA}>
                   <MapaMensal
                     mes={mes}
                     dias={diasDoMapaMensal}
@@ -317,6 +325,7 @@ export function OrganizacaoConteudo({ tabParam = "tab" }: OrganizacaoConteudoPro
                     feriados={feriados}
                     onAbrirPedido={setPedidoAberto}
                   />
+                  </div>
                 ) : pessoaAnoId ? (
                   <CalendarioAnual
                     ano={anoCalendario}
@@ -328,8 +337,8 @@ export function OrganizacaoConteudo({ tabParam = "tab" }: OrganizacaoConteudoPro
                 ) : (
                   <div className="space-y-4">
                     {mesesDoAno.map((mesDoAno) => (
-                      <div key={mesDoAno} className="space-y-1.5">
-                        <p className="text-sm font-medium capitalize">
+                      <div key={mesDoAno} className={cn("space-y-2", MOLDURA_MAPA)}>
+                        <p className="text-sm font-bold capitalize text-violet-700 dark:text-violet-300">
                           {format(new Date(`${mesDoAno}T12:00:00Z`), "LLLL yyyy", { locale })}
                         </p>
                         <MapaMensal
@@ -346,8 +355,8 @@ export function OrganizacaoConteudo({ tabParam = "tab" }: OrganizacaoConteudoPro
                 )}
               </TabsContent>
 
-              <TabsContent value="pedidos" className="space-y-3">
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <TabsContent value="pedidos" className="mt-0 space-y-4">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 [&_button[role=combobox]]:rounded-xl">
                   <CampoSelect
                     id="hr-ausencias-org-estado"
                     label={t("hr.ausencias.lista.estado")}
@@ -377,8 +386,7 @@ export function OrganizacaoConteudo({ tabParam = "tab" }: OrganizacaoConteudoPro
                 />
               </TabsContent>
             </Tabs>
-          </CardContent>
-        </Card>
+        </CartaoRh>
       )}
 
       {pedidoSeleccionado && (

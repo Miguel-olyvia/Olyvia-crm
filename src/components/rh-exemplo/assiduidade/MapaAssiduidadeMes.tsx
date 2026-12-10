@@ -33,6 +33,9 @@ import { corDoLocal } from "@/components/rh-exemplo/HorarioEditor";
 import { formatarDuracao } from "@/components/rh-exemplo/lib/assiduidade";
 import { chaveCelula, type CelulaDoDia } from "@/components/rh-exemplo/hooks/useAssiduidadeDaOrganizacao";
 import { nomeDoLocal } from "@/components/rh-exemplo/assiduidade/LocalEtiqueta";
+import { iniciaisDoNome } from "@/components/rh-exemplo/lib/anexosAdmissao";
+import { AvatarRh } from "@/components/rh-exemplo/visual/AvatarRh";
+import { MOLDURA_MAPA } from "@/components/rh-exemplo/visual/estilos";
 import type { LocalTrabalho } from "@/components/rh-exemplo/tipos";
 
 export interface PessoaDoMapa {
@@ -116,7 +119,7 @@ export function MapaAssiduidadeMes({
 
   if (pessoas.length === 0) {
     return (
-      <p className="py-12 text-center text-sm text-muted-foreground">
+      <p className="rounded-2xl bg-primary/[0.04] py-12 text-center text-sm text-muted-foreground dark:bg-primary/10">
         {t("hr.assiduidade.mapa.semPessoas")}
       </p>
     );
@@ -125,31 +128,31 @@ export function MapaAssiduidadeMes({
   return (
     <div className="space-y-3">
       {/* A legenda vem ANTES da grelha, de proposito. */}
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      <ul className="flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-muted-foreground">
         {locaisPresentes.map((localId) => (
-          <li key={localId ?? "sem-local"} className="flex items-center gap-1.5">
+          <li key={localId ?? "sem-local"} className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="h-2.5 w-2.5 rounded-full"
+              className="h-3.5 w-3.5 rounded-[5px]"
               style={{ backgroundColor: corDoLocal(locais, localId) }}
             />
             {nomeDoLocal(locais, localId, t("hr.assiduidade.semLocal"))}
           </li>
         ))}
-        <li className="flex items-center gap-1.5">
+        <li className="flex items-center gap-2">
           <span
             aria-hidden="true"
-            className="h-2.5 w-2.5 rounded-full border-2 border-amber-500"
+            className="h-3.5 w-3.5 rounded-[5px] border-2 border-amber-500"
           />
           {t("hr.assiduidade.mapa.legendaDesvio")}
         </li>
-        <li className="flex items-center gap-1.5">
-          <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-destructive" />
+        <li className="flex items-center gap-2">
+          <span aria-hidden="true" className="h-3.5 w-3.5 rounded-[5px] bg-destructive" />
           {t("hr.assiduidade.mapa.legendaFalta")}
         </li>
       </ul>
 
-      <div className="overflow-x-auto">
+      <div className={`overflow-x-auto ${MOLDURA_MAPA}`}>
         <div
           ref={grelhaRef}
           role="grid"
@@ -158,15 +161,15 @@ export function MapaAssiduidadeMes({
           aria-colcount={dias.length + 1}
           className="min-w-max"
         >
-          <div role="row" className="flex">
-            <div role="columnheader" className="w-44 shrink-0 px-2 py-1 text-xs font-medium">
+          <div role="row" className="flex items-end pb-1">
+            <div role="columnheader" className="w-48 shrink-0 px-2 py-1 text-xs font-bold text-muted-foreground">
               {t("hr.assiduidade.mapa.pessoa")}
             </div>
             {dias.map((dia) => (
               <div
                 key={dia}
                 role="columnheader"
-                className="m-px w-6 shrink-0 text-center text-[10px] text-muted-foreground tabular-nums"
+                className="m-[2px] w-6 shrink-0 text-center text-[11px] font-semibold text-muted-foreground tabular-nums"
               >
                 {dia.slice(8, 10)}
               </div>
@@ -175,8 +178,9 @@ export function MapaAssiduidadeMes({
 
           {pessoas.map((pessoa, linha) => (
             <div key={pessoa.id} role="row" className="flex items-center">
-              <div role="rowheader" className="w-44 shrink-0 truncate px-2 py-1 text-sm">
-                {pessoa.nome}
+              <div role="rowheader" className="flex w-48 shrink-0 items-center gap-2 px-2 py-0.5 text-[13px] font-semibold">
+                <AvatarRh id={pessoa.id} iniciais={iniciaisDoNome(pessoa.nome)} className="size-6 rounded-full text-[10px]" />
+                <span className="min-w-0 truncate">{pessoa.nome}</span>
               </div>
               {dias.map((dia, coluna) => {
                 const celula = celulas.get(chaveCelula(pessoa.id, dia));
@@ -197,9 +201,10 @@ export function MapaAssiduidadeMes({
                       comDesvio: t("hr.assiduidade.mapa.comDesvio"),
                     })}
                     className={cn(
-                      "m-px flex h-6 w-6 shrink-0 cursor-pointer overflow-hidden rounded-sm",
-                      "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1",
-                      !celula && "bg-muted/40",
+                      "m-[2px] flex h-6 w-6 shrink-0 cursor-pointer overflow-hidden rounded-md",
+                      "transition-transform duration-150 hover:relative hover:z-[2] hover:scale-125 hover:shadow-[0_6px_16px_hsl(var(--primary)/0.4)] motion-reduce:transition-none motion-reduce:hover:scale-100",
+                      "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary",
+                      !celula && "bg-primary/[0.05] dark:bg-primary/10",
                       celula?.temDesvio && "ring-2 ring-amber-500",
                     )}
                     onFocus={() => setFocada({ linha, coluna })}

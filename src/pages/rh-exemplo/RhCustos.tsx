@@ -32,6 +32,8 @@ import { useMinhaPessoa } from "@/components/rh-exemplo/hooks/useMinhaPessoa";
 import {
   SEM_FILTRO, filtrarLinhas, ordenarLinhas, totaisDaOrganizacao, type ColunaCusto, type FiltrosCusto,
 } from "@/components/rh-exemplo/lib/custoOrganizacao";
+import { CartaoRh } from "@/components/rh-exemplo/visual/CartaoRh";
+import { ALERTA_ERRO, BOTAO_CONTORNO } from "@/components/rh-exemplo/visual/estilos";
 import { RecolhaDeAssiduidade } from "@/components/rh-exemplo/processamento/useCalculoReal";
 import { useTranslation } from "@/hooks/useTranslation";
 
@@ -87,17 +89,19 @@ export default function RhCustos() {
 
   return (
     <AvulsosReaisProvider valor={avulsosPorPessoa}>
-    <div className="space-y-5 p-6">
+    <div className="space-y-6 p-6">
       <CabecalhoPagina aoRegistarAvulso={() => setAvulsoAberto(true)} aoAtribuirEquipamento={() => setEquipamentoAberto(true)} podeAtribuir={podeEditar} />
 
+      <div className="flex flex-wrap items-end gap-x-5 gap-y-2">
       <SeletorMesCusto id="rhCustos-mes" />
-      <p role="status" aria-live="polite" className="min-h-5 text-sm text-muted-foreground">{aviso || t("rhCustos.mesVisto", { mes: nomeDoMes(mes, language) })}</p>
+      <p role="status" aria-live="polite" className="min-h-5 pb-3 text-sm font-semibold text-violet-700 dark:text-violet-300">{aviso || t("rhCustos.mesVisto", { mes: nomeDoMes(mes, language) })}</p>
+      </div>
       {/* Mês fechado: as horas e a retribuição são as gravadas no fecho, por isso o cálculo vivo (uma recolha por pessoa) nem se monta. */}
       {!fechado && <RecolhaDeAssiduidade calculo={calculo} ano={ano} mes={mesNum} />}
       {fechado && <p role="status" className="text-sm text-muted-foreground">{t("rhCustoFecho.nota")}</p>}
       {semValoresGravados && <p role="status" className="text-sm text-amber-800 dark:text-amber-300">{t("rhCustoFecho.semValoresDetalhe")}</p>}
       {fechado && gravadosFalhou && (
-        <Button type="button" variant="outline" className="min-h-11" onClick={recarregarGravados}>{t("rhCustoFecho.tentarDeNovo")}</Button>
+        <Button type="button" variant="outline" className={`min-h-11 ${BOTAO_CONTORNO}`} onClick={recarregarGravados}>{t("rhCustoFecho.tentarDeNovo")}</Button>
       )}
       {gravadosACarregar && (
         <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -105,7 +109,7 @@ export default function RhCustos() {
         </div>
       )}
       {calculo.pessoasErro && (
-        <p role="alert" className="flex items-start gap-2 rounded-md border border-destructive/40 p-3 text-sm text-destructive">
+        <p role="alert" className={`flex items-start gap-2 ${ALERTA_ERRO}`}>
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           {t("rhProcReal.custo.erroPessoas", { erro: calculo.pessoasErro })}
         </p>
@@ -117,13 +121,13 @@ export default function RhCustos() {
         </div>
       )}
       {erroBase !== null && !semPermissaoCusto && (
-        <p role="alert" className="flex items-start gap-2 rounded-md border border-destructive/40 p-3 text-sm text-destructive">
+        <p role="alert" className={`flex items-start gap-2 ${ALERTA_ERRO}`}>
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           {t("rhCustos.base.erro", { erro: erroBase })}
         </p>
       )}
       {vinculosHook.error && (
-        <p role="alert" className="flex items-start gap-2 rounded-md border border-destructive/40 p-3 text-sm text-destructive">
+        <p role="alert" className={`flex items-start gap-2 ${ALERTA_ERRO}`}>
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           {t("rhCustos.erroVinculos", { erro: vinculosHook.error })}
         </p>
@@ -142,15 +146,20 @@ export default function RhCustos() {
       {!semDados && (
         <>
           <CabecalhoTotais totais={totaisOrganizacao} />
-          <FiltrosCustos
-            linhas={linhas} filtros={filtros} visiveis={visiveis.length}
-            aoMudar={(parcial) => setFiltros((f) => ({ ...f, ...parcial }))} aoLimpar={limpar}
-          />
-          <TabelaCustos
-            linhas={visiveis} totais={totaisVisiveis} mesTexto={nomeDoMes(mes, language)} ordem={ordem}
-            aoOrdenar={(coluna) => setOrdem((o) => ordemSeguinte(o, coluna))}
-            aoAbrir={(id) => setFicha({ id, aberta: true })} filtrado={filtrado} aoLimpar={limpar}
-          />
+          {/* Filtros e tabela no mesmo cartão, como no protótipo. */}
+          <CartaoRh>
+            <div className="border-b border-border/70 px-5 py-4 sm:px-6">
+              <FiltrosCustos
+                linhas={linhas} filtros={filtros} visiveis={visiveis.length}
+                aoMudar={(parcial) => setFiltros((f) => ({ ...f, ...parcial }))} aoLimpar={limpar}
+              />
+            </div>
+            <TabelaCustos
+              linhas={visiveis} totais={totaisVisiveis} mesTexto={nomeDoMes(mes, language)} ordem={ordem}
+              aoOrdenar={(coluna) => setOrdem((o) => ordemSeguinte(o, coluna))}
+              aoAbrir={(id) => setFicha({ id, aberta: true })} filtrado={filtrado} aoLimpar={limpar}
+            />
+          </CartaoRh>
           <p className="text-xs text-muted-foreground">{t("rhCustos.nota")}</p>
         </>
       )}

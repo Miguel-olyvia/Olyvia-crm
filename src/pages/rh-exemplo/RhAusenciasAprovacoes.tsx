@@ -22,8 +22,9 @@
  */
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CartaoRh } from "@/components/rh-exemplo/visual/CartaoRh";
+import { ALERTA_ERRO, LISTA_SEGMENTADA, SEGMENTO, TITULO_SECCAO } from "@/components/rh-exemplo/visual/estilos";
 import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 import { NoOrganizationState } from "@/components/NoOrganizationState";
 import { SemAcessoCard } from "@/components/rh-exemplo/SemAcessoCard";
@@ -116,9 +117,9 @@ export function AprovacoesConteudo({ tabParam = "tab" }: AprovacoesConteudoProps
         // So ate a primeira resposta: as releituras depois de decidir nao podem desmontar a fila nem o painel aberto.
         <OlyviaLoader />
       ) : (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">
+        <CartaoRh semEntrada>
+          <div className="px-5 pb-3 pt-5 sm:px-6">
+            <h3 className={TITULO_SECCAO}>
               {leituraComErro
                 ? t("hr.ausencias.aprovacoes.aDecidir")
                 : t("rhFila.ausencias.contador", {
@@ -126,15 +127,15 @@ export function AprovacoesConteudo({ tabParam = "tab" }: AprovacoesConteudoProps
                       n: String(fila.pessoas.length),
                     }),
                   })}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Tabs value={activeTab} onValueChange={mudarTab} className="space-y-3">
-              <TabsList>
-                <TabsTrigger value="aDecidir">
+            </h3>
+          </div>
+          <div className="px-5 pb-5 sm:px-6 sm:pb-6">
+            <Tabs value={activeTab} onValueChange={mudarTab} className="space-y-4">
+              <TabsList className={LISTA_SEGMENTADA}>
+                <TabsTrigger value="aDecidir" className={SEGMENTO}>
                   {t("hr.ausencias.aprovacoes.aDecidir")}
                 </TabsTrigger>
-                <TabsTrigger value="decididos">
+                <TabsTrigger value="decididos" className={SEGMENTO}>
                   {t("hr.ausencias.aprovacoes.decididos")}
                 </TabsTrigger>
               </TabsList>
@@ -154,7 +155,7 @@ export function AprovacoesConteudo({ tabParam = "tab" }: AprovacoesConteudoProps
 
               <TabsContent value="decididos">
                 {leituraComErro && (
-                  <p role="alert" className="mb-3 text-sm text-destructive">{textoErroLeitura}</p>
+                  <p role="alert" className={`mb-3 ${ALERTA_ERRO}`}>{textoErroLeitura}</p>
                 )}
                 <PedidosLista
                   pedidos={jaDecididos}
@@ -165,8 +166,8 @@ export function AprovacoesConteudo({ tabParam = "tab" }: AprovacoesConteudoProps
                 />
               </TabsContent>
             </Tabs>
-          </CardContent>
-        </Card>
+          </div>
+        </CartaoRh>
       )}
 
       {pedidoSeleccionado && (

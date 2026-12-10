@@ -23,6 +23,8 @@
  */
 import { useSearchParams } from "react-router-dom";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ENTRADA, LISTA_SEPARADORES_VIDRO, SEPARADOR_VIDRO } from "@/components/rh-exemplo/visual/estilos";
+import { HeroRh } from "@/components/rh-exemplo/visual/HeroRh";
 import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 import { NoOrganizationState } from "@/components/NoOrganizationState";
 import { SemAcessoCard } from "@/components/rh-exemplo/SemAcessoCard";
@@ -75,33 +77,35 @@ export default function RhAssiduidadeEAusencias() {
     );
 
   return (
-    <div className="space-y-4 p-6">
-      <div>
-        <h1 className="text-xl font-semibold">{t("hr.assiduidadeEAusencias.titulo")}</h1>
-      </div>
-
-      <Tabs value={activeDominio} onValueChange={mudarDominio} className="space-y-4">
-        <TabsList>
-          {podeAusencias && (
-            <TabsTrigger value={DOMINIO_AUSENCIAS}>
-              {t("hr.assiduidadeEAusencias.tabAusencias")}
-            </TabsTrigger>
-          )}
-          {podeAssiduidade && (
-            <TabsTrigger value={DOMINIO_ASSIDUIDADE}>
-              {t("hr.assiduidadeEAusencias.tabAssiduidade")}
-            </TabsTrigger>
-          )}
-        </TabsList>
+    <div className="p-6">
+      {/* O separador de dominio vive no heroi (vidro sobre o gradiente); o conteudo de cada dominio entra por baixo. */}
+      <Tabs value={activeDominio} onValueChange={mudarDominio} className="space-y-6">
+        <HeroRh
+          titulo={t("hr.assiduidadeEAusencias.titulo")}
+          acoes={
+            <TabsList className={LISTA_SEPARADORES_VIDRO}>
+              {podeAusencias && (
+                <TabsTrigger value={DOMINIO_AUSENCIAS} className={SEPARADOR_VIDRO}>
+                  {t("hr.assiduidadeEAusencias.tabAusencias")}
+                </TabsTrigger>
+              )}
+              {podeAssiduidade && (
+                <TabsTrigger value={DOMINIO_ASSIDUIDADE} className={SEPARADOR_VIDRO}>
+                  {t("hr.assiduidadeEAusencias.tabAssiduidade")}
+                </TabsTrigger>
+              )}
+            </TabsList>
+          }
+        />
 
         {podeAusencias && (
-          <TabsContent value={DOMINIO_AUSENCIAS} className="-mx-6 -mt-4">
+          <TabsContent value={DOMINIO_AUSENCIAS} className={`mt-0 ${ENTRADA}`}>
             <AusenciasGestao />
           </TabsContent>
         )}
 
         {podeAssiduidade && (
-          <TabsContent value={DOMINIO_ASSIDUIDADE} className="-mx-6 -mt-4">
+          <TabsContent value={DOMINIO_ASSIDUIDADE} className={`mt-0 ${ENTRADA}`}>
             <AssiduidadeOrganizacao />
           </TabsContent>
         )}

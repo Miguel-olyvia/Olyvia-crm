@@ -7,7 +7,7 @@
  * `TipoEtiqueta`/os filtros do proprio ecra. O que falta explicar aqui e o
  * que a FORMA e a INTENSIDADE da celula significam, que e sempre igual
  * independentemente da organizacao: solido = aprovado, riscado = pendente,
- * `bg-muted` = dia nao util, `bg-accent/40` = sem marcacao.
+ * tom lilas mais forte = dia nao util, lilas tenue = sem marcacao (os mesmos tons das celulas do `MapaMensal`).
  *
  * Vive UMA VEZ no ecra pai (`AusenciasOrganizacao`), nao dentro de
  * `MapaMensal` -- este e repetido ate 12 vezes no modo Ano, e repetir a
@@ -21,19 +21,19 @@ export function LegendaMapaAusencias() {
   const { t } = useTranslation();
 
   return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-      <li className="flex items-center gap-1.5">
+    <ul className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-muted-foreground">
+      <li className="flex items-center gap-2">
         <span
           aria-hidden="true"
-          className="h-3.5 w-3.5 shrink-0 rounded-[2px]"
+          className="h-4 w-4 shrink-0 rounded-[5px]"
           style={{ backgroundColor: COR_EXEMPLO }}
         />
         <span>{t("hr.ausencias.organizacao.legendaAprovado")}</span>
       </li>
-      <li className="flex items-center gap-1.5">
+      <li className="flex items-center gap-2">
         <span
           aria-hidden="true"
-          className="h-3.5 w-3.5 shrink-0 rounded-[2px]"
+          className="h-4 w-4 shrink-0 rounded-[5px]"
           style={{
             backgroundImage: `repeating-linear-gradient(45deg, ${COR_EXEMPLO}, ${COR_EXEMPLO} 3px, transparent 3px, transparent 6px)`,
             boxShadow: `inset 0 0 0 1px ${COR_EXEMPLO}`,
@@ -41,12 +41,12 @@ export function LegendaMapaAusencias() {
         />
         <span>{t("hr.ausencias.organizacao.legendaPendente")}</span>
       </li>
-      <li className="flex items-center gap-1.5">
-        <span aria-hidden="true" className="h-3.5 w-3.5 shrink-0 rounded-[2px] bg-muted" />
+      <li className="flex items-center gap-2">
+        <span aria-hidden="true" className="h-4 w-4 shrink-0 rounded-[5px] bg-[repeating-linear-gradient(135deg,hsl(var(--primary)/0.22)_0_3px,hsl(var(--primary)/0.08)_3px_6px)] dark:bg-[repeating-linear-gradient(135deg,hsl(var(--primary)/0.4)_0_3px,hsl(var(--primary)/0.15)_3px_6px)]" />
         <span>{t("hr.ausencias.organizacao.legendaNaoUtil")}</span>
       </li>
-      <li className="flex items-center gap-1.5">
-        <span aria-hidden="true" className="h-3.5 w-3.5 shrink-0 rounded-[2px] bg-accent/40" />
+      <li className="flex items-center gap-2">
+        <span aria-hidden="true" className="h-4 w-4 shrink-0 rounded-[5px] bg-card ring-1 ring-inset ring-border" />
         <span>{t("hr.ausencias.organizacao.legendaSemMarcacao")}</span>
       </li>
     </ul>

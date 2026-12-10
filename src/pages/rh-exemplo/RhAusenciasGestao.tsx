@@ -21,7 +21,8 @@
  * "Organizacao".
  */
 import { useSearchParams } from "react-router-dom";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { ListaSeparadoresRh, SeparadorRh } from "@/components/rh-exemplo/visual/SeparadoresRh";
 import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 import { NoOrganizationState } from "@/components/NoOrganizationState";
 import { SemAcessoCard } from "@/components/rh-exemplo/SemAcessoCard";
@@ -68,34 +69,30 @@ export default function RhAusenciasGestao() {
     );
 
   return (
-    <div className="space-y-4 p-6">
-      <div>
-        <h1 className="text-xl font-semibold">{t("hr.ausencias.gestao.titulo")}</h1>
+    <div className="space-y-5">
+      <div className="space-y-1">
+        <h1 className="text-2xl font-extrabold tracking-[-0.03em] text-violet-950 dark:text-violet-100">{t("hr.ausencias.gestao.titulo")}</h1>
         <p className="text-sm text-muted-foreground">{t("hr.ausencias.gestao.descricao")}</p>
       </div>
 
-      <Tabs value={activeTab} onValueChange={mudarTab} className="space-y-4">
-        <TabsList>
+      <Tabs value={activeTab} onValueChange={mudarTab} className="space-y-5">
+        <ListaSeparadoresRh>
           {podeAprovar && (
-            <TabsTrigger value={TAB_APROVACOES}>
-              {t("hr.ausencias.gestao.tabAprovacoes")}
-            </TabsTrigger>
+            <SeparadorRh value={TAB_APROVACOES} rotulo={t("hr.ausencias.gestao.tabAprovacoes")} />
           )}
           {podeOrganizacao && (
-            <TabsTrigger value={TAB_ORGANIZACAO}>
-              {t("hr.ausencias.gestao.tabOrganizacao")}
-            </TabsTrigger>
+            <SeparadorRh value={TAB_ORGANIZACAO} rotulo={t("hr.ausencias.gestao.tabOrganizacao")} />
           )}
-        </TabsList>
+        </ListaSeparadoresRh>
 
         {podeAprovar && (
-          <TabsContent value={TAB_APROVACOES}>
+          <TabsContent value={TAB_APROVACOES} className="mt-0">
             <AprovacoesConteudo tabParam="subtab" />
           </TabsContent>
         )}
 
         {podeOrganizacao && (
-          <TabsContent value={TAB_ORGANIZACAO}>
+          <TabsContent value={TAB_ORGANIZACAO} className="mt-0">
             <OrganizacaoConteudo tabParam="subtab" />
           </TabsContent>
         )}

@@ -21,19 +21,24 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TipoEtiqueta } from "@/components/rh-exemplo/ausencias/TipoEtiqueta";
+import { iniciaisDoNome } from "@/components/rh-exemplo/lib/anexosAdmissao";
+import { AvatarRh } from "@/components/rh-exemplo/visual/AvatarRh";
+import { BOTAO_CONTORNO, TABELA_RH } from "@/components/rh-exemplo/visual/estilos";
+import { PilulaRh, type TomPilula } from "@/components/rh-exemplo/visual/PilulaRh";
+import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/useTranslation";
 import { formatarDias } from "@/components/rh-exemplo/lib/ausencias";
 import type { AusenciaPedido, AusenciaTipo, EstadoPedido } from "@/components/rh-exemplo/tiposAusencias";
 
-const VARIANTE: Record<EstadoPedido, "default" | "secondary" | "outline" | "destructive"> = {
-  pendente_chefia: "secondary",
-  pendente_rh: "secondary",
-  aprovado: "default",
-  recusado: "destructive",
-  cancelado: "outline",
+/** O tom da pilula de cada estado (so aspeto: o texto do estado e sempre o mesmo). */
+const TOM: Record<EstadoPedido, TomPilula> = {
+  pendente_chefia: "aviso",
+  pendente_rh: "aviso",
+  aprovado: "sucesso",
+  recusado: "perigo",
+  cancelado: "neutro",
 };
 
 interface PedidosListaProps {
@@ -55,7 +60,9 @@ export function PedidosLista({
   const { t } = useTranslation();
 
   if (pedidos.length === 0) {
-    return <p className="py-8 text-center text-sm text-muted-foreground">{vazioTexto}</p>;
+    return (
+      <p className="rounded-2xl bg-primary/[0.04] px-4 py-8 text-center text-sm text-muted-foreground dark:bg-primary/10">{vazioTexto}</p>
+    );
   }
 
   return (
@@ -63,7 +70,7 @@ export function PedidosLista({
       <p aria-live="polite" className="sr-only">
         {t("hr.ausencias.lista.contagem", { total: pedidos.length })}
       </p>
-      <div className="overflow-x-auto">
+      <div className={cn("overflow-x-auto rounded-2xl border border-border", TABELA_RH)}>
         <Table>
           <TableHeader>
             <TableRow>
@@ -79,8 +86,15 @@ export function PedidosLista({
             {pedidos.map((pedido) => (
               <TableRow key={pedido.id}>
                 {nomePorPessoaId && (
-                  <TableCell className="font-medium">
-                    {nomePorPessoaId.get(pedido.pessoa_id) ?? "—"}
+                  <TableCell className="font-semibold">
+                    <span className="flex items-center gap-2.5">
+                      <AvatarRh
+                        id={pedido.pessoa_id}
+                        iniciais={iniciaisDoNome(nomePorPessoaId.get(pedido.pessoa_id) ?? "—")}
+                        className="size-8 rounded-full text-[11px]"
+                      />
+                      <span>{nomePorPessoaId.get(pedido.pessoa_id) ?? "—"}</span>
+                    </span>
                   </TableCell>
                 )}
                 <TableCell>
@@ -93,13 +107,13 @@ export function PedidosLista({
                         original que ela substitui ficam como duas linhas
                         quase iguais na mesma lista, e nao se distinguem. */}
                     {pedido.substitui_pedido_id && (
-                      <Badge variant="outline" className="font-normal">
+                      <PilulaRh tom="contorno">
                         {t("hr.ausencias.lista.etiquetaAlteracao")}
-                      </Badge>
+                      </PilulaRh>
                     )}
                   </div>
                 </TableCell>
-                <TableCell className="whitespace-nowrap">
+                <TableCell className="whitespace-nowrap text-[13px] tabular-nums">
                   {pedido.data_inicio === pedido.data_fim
                     ? pedido.data_inicio
                     : `${pedido.data_inicio} → ${pedido.data_fim}`}
@@ -108,12 +122,12 @@ export function PedidosLista({
                   {formatarDias(Number(pedido.dias_solicitados))}
                 </TableCell>
                 <TableCell>
-                  <Badge variant={VARIANTE[pedido.estado]} className="font-normal">
+                  <PilulaRh tom={TOM[pedido.estado]}>
                     {t(`hr.ausencias.estado.${pedido.estado}`)}
-                  </Badge>
+                  </PilulaRh>
                 </TableCell>
                 <TableCell>
-                  <Button size="sm" variant="ghost" onClick={() => onAbrir(pedido.id)}>
+                  <Button size="sm" variant="outline" className={cn("min-h-9", BOTAO_CONTORNO)} onClick={() => onAbrir(pedido.id)}>
                     {t("hr.ausencias.lista.abrir")}
                   </Button>
                 </TableCell>

@@ -7,6 +7,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { FOCO } from "@/components/ficha-comum/estilosAbas";
 import { iniciaisDoNome } from "@/components/rh-exemplo/lib/anexosAdmissao";
+import { AvatarRh } from "@/components/rh-exemplo/visual/AvatarRh";
 import type { LinhaCusto } from "@/components/rh-exemplo/lib/custoOrganizacao";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
@@ -39,14 +40,12 @@ function CelulaPessoa({ linha, aoAbrir }: { linha: LinhaCusto; aoAbrir: (id: str
   return (
     <TableCell className={CELULA}>
       <span className="flex items-center gap-2.5">
-        <span aria-hidden="true" className="flex size-8 shrink-0 select-none items-center justify-center rounded-full border border-primary/40 bg-primary/10 text-xs font-semibold text-foreground">
-          {iniciaisDoNome(linha.nome)}
-        </span>
+        <AvatarRh id={linha.pessoaId} iniciais={iniciaisDoNome(linha.nome)} className="size-9 rounded-full text-xs" />
         <span className="flex min-w-0 flex-col">
           <button
             type="button" aria-label={t("rhCustos.abrirFicha", { nome: linha.nome })}
             onClick={(e) => { e.stopPropagation(); aoAbrir(linha.pessoaId); }}
-            className={cn("relative w-fit rounded-sm text-left text-sm font-medium leading-5 text-foreground hover:underline after:absolute after:-inset-x-1 after:-inset-y-3 after:content-['']", FOCO)}
+            className={cn("relative w-fit rounded-sm text-left text-sm font-bold leading-5 text-foreground hover:text-violet-700 hover:underline dark:hover:text-violet-300 after:absolute after:-inset-x-1 after:-inset-y-3 after:content-['']", FOCO)}
           >
             {linha.nome}
           </button>
@@ -105,14 +104,14 @@ export function LinhaTabelaCusto({ linha, expandida, aoAbrir, aoAlternar }: Prop
         <TableCell className={NUMERO}>{eur(linha.avulsosMes)}</TableCell>
         <TableCell className={NUMERO}><Equipamentos linha={linha} /></TableCell>
         <TableCell className={NUMERO}>{eur(linha.retribuicao === null ? null : linha.seguro)}</TableCell>
-        <TableCell className={cn(NUMERO, "font-semibold")}>{eur(linha.total)}</TableCell>
+        <TableCell className={cn(NUMERO, "font-bold text-violet-700 dark:text-violet-300")}>{eur(linha.total)}</TableCell>
         <TableCell className={NUMERO}>{eur(linha.porHora)}</TableCell>
         <CelulaComposicao linha={linha} expandida={expandida} idDetalhe={idDetalhe} aoAlternar={aoAlternar} />
       </TableRow>
       {expandida && (
-        <TableRow id={idDetalhe} className="bg-muted/30 hover:bg-muted/30">
-          <TableCell colSpan={10} className="px-3 py-3">
-            <p className="mb-2 text-xs font-medium text-muted-foreground">{t("rhCustos.comp.titulo", { nome: linha.nome })}</p>
+        <TableRow id={idDetalhe} className="bg-primary/[0.035] hover:bg-primary/[0.035] dark:bg-primary/10 dark:hover:bg-primary/10">
+          <TableCell colSpan={10} className="px-5 py-5">
+            <p className="mb-3 text-base font-extrabold tracking-[-0.01em] text-violet-950 dark:text-violet-100">{t("rhCustos.comp.titulo", { nome: linha.nome })}</p>
             <BarraComposicao partes={linha.composicao} titulo={t("rhCustos.comp.titulo", { nome: linha.nome })} />
             <ItensDoMes pessoaId={linha.pessoaId} />
           </TableCell>

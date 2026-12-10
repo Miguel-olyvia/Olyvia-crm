@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { FOCO } from "@/components/ficha-comum/estilosAbas";
 import { hojeLocal } from "@/components/rh-exemplo/hooks/dataLocal";
+import { BOTAO_CONTORNO, CAMPO_RH } from "@/components/rh-exemplo/visual/estilos";
 import { definirMesCusto, useCusto } from "@/components/rh-exemplo/dados/lojaCusto";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
@@ -20,10 +21,10 @@ export function SeletorMesCusto({ id, rotulo }: { id: string; rotulo?: string })
         <Label htmlFor={id} className="mb-1.5 block">{rotulo ?? t("rhCustos.mes")}</Label>
         <input
           id={id} type="month" value={mes} onChange={(e) => definirMesCusto(e.target.value)}
-          className={cn("h-11 w-full rounded-md border border-input bg-background px-3 text-sm", FOCO)}
+          className={cn("h-11 w-full border border-input px-3 text-sm", CAMPO_RH, FOCO)}
         />
       </div>
-      <Button type="button" variant="outline" disabled={mes === hoje} onClick={() => definirMesCusto(hoje)} className={cn("min-h-11", FOCO)}>
+      <Button type="button" variant="outline" disabled={mes === hoje} onClick={() => definirMesCusto(hoje)} className={cn("min-h-11", BOTAO_CONTORNO, FOCO)}>
         {t("rhCustos.hoje")}
       </Button>
     </div>

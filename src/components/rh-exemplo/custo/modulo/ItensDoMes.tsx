@@ -24,19 +24,19 @@ export function ItensDoMes({ pessoaId }: { pessoaId: string }) {
   const titulo = t("rhCustos.itens.titulo", { mes: nomeDoMes(mes, language) });
   return (
     <div className="mt-3">
-      <p className="mb-1 text-xs font-medium text-muted-foreground">{titulo}</p>
+      <p className="mb-2 text-xs font-bold text-muted-foreground">{titulo}</p>
       {itens.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("rhCustos.itens.vazio")}</p>
       ) : (
-        <ul aria-label={titulo} className="divide-y rounded-md border bg-background text-sm">
+        <ul aria-label={titulo} className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border bg-card text-sm">
           {itens.map((i) => (
-            <li key={i.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-3 py-1.5">
+            <li key={i.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-2.5">
               <span className="min-w-0">
                 <span className="text-xs text-muted-foreground">{t(`rhCustos.itens.${i.tipo}`)}: </span>
                 {i.descricao}
                 <span className="block text-xs text-muted-foreground">{t("rhCustos.conta.titulo")}: {rotuloDoEquipamento(t, i, language)}</span>
               </span>
-              <span className="tabular-nums font-medium">{euros(i.valorMes, "—")}</span>
+              <span className="tabular-nums font-bold">{euros(i.valorMes, "—")}</span>
             </li>
           ))}
         </ul>

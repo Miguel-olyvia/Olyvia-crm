@@ -28,17 +28,23 @@ interface SeparadorRhProps extends Omit<ComponentPropsWithoutRef<typeof TabsTrig
   contadorLeitor?: string;
 }
 
+/** As classes de um separador em pílula (para quem precisa de um `TabsTrigger` com conteúdo próprio). */
+export const CLASSE_SEPARADOR_RH = cn(
+  "group min-h-[42px] shrink-0 gap-2 rounded-xl px-[18px] py-2 text-sm font-semibold text-foreground/75 shadow-none",
+  "transition-all duration-200 hover:bg-muted hover:text-foreground motion-reduce:transition-none",
+  "focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+  "data-[state=active]:bg-[image:var(--gradient-primary)]",
+  "data-[state=active]:text-white data-[state=active]:shadow-[0_6px_18px_hsl(var(--primary)/0.3)]",
+);
+
+/** A pastilha do contador dentro de um separador em pílula. */
+export const CLASSE_CONTADOR_RH =
+  "rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-bold tabular-nums text-pink-700 group-data-[state=active]:bg-white/25 group-data-[state=active]:text-white dark:text-pink-300";
+
 export function SeparadorRh({ rotulo, contador, contadorLeitor, className, ...props }: SeparadorRhProps) {
   return (
     <TabsTrigger
-      className={cn(
-        "group min-h-[42px] shrink-0 gap-2 rounded-xl px-[18px] py-2 text-sm font-semibold text-foreground/75 shadow-none",
-        "transition-all duration-200 hover:bg-muted hover:text-foreground motion-reduce:transition-none",
-        "focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-transparent focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-        "data-[state=active]:bg-[image:var(--gradient-primary)]",
-        "data-[state=active]:text-white data-[state=active]:shadow-[0_6px_18px_hsl(var(--primary)/0.3)]",
-        className,
-      )}
+      className={cn(CLASSE_SEPARADOR_RH, className)}
       {...props}
     >
       {rotulo}
@@ -46,7 +52,7 @@ export function SeparadorRh({ rotulo, contador, contadorLeitor, className, ...pr
         <>
           <span
             aria-hidden="true"
-            className="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-bold tabular-nums text-pink-700 group-data-[state=active]:bg-white/25 group-data-[state=active]:text-white dark:text-pink-300"
+            className={CLASSE_CONTADOR_RH}
           >
             {contador}
           </span>

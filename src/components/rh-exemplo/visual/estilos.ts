@@ -113,3 +113,72 @@ export const OFICIOS_EM_PILULA = cn(
  */
 export const FUNDO_FICHA_RH =
   "bg-background bg-[image:linear-gradient(hsl(var(--primary)/0.035),hsl(var(--primary)/0.035))]";
+
+/* ---- Lote 3: Assiduidade e ausências, Custos ---- */
+
+/** A barra dos separadores de vidro, por cima do herói em gradiente (o roxo profundo translúcido do protótipo). */
+export const LISTA_SEPARADORES_VIDRO =
+  "flex h-auto w-fit max-w-full flex-nowrap justify-start gap-1.5 overflow-x-auto rounded-2xl bg-[rgba(31,11,65,0.25)] p-[5px] text-white";
+
+/** Um separador de vidro: o ativo fica branco com o texto na cor da marca; os outros, texto branco sobre o vidro. */
+export const SEPARADOR_VIDRO = cn(
+  "min-h-11 shrink-0 rounded-xl px-5 py-2 text-[15px] font-bold text-white/90 shadow-none",
+  "transition-all duration-200 hover:bg-white/10 hover:text-white motion-reduce:transition-none",
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary",
+  "data-[state=active]:bg-white data-[state=active]:text-violet-700 data-[state=active]:shadow-[0_6px_18px_rgba(31,11,65,0.25)]",
+  "dark:data-[state=active]:bg-white dark:data-[state=active]:text-violet-700",
+);
+
+/** Separadores de terceiro nível (dentro de um cartão): um segmentado lilás discreto, o ativo branco. */
+export const LISTA_SEGMENTADA =
+  "flex h-auto w-fit max-w-full flex-nowrap justify-start gap-1 overflow-x-auto rounded-xl bg-primary/[0.07] p-1 text-foreground/75 dark:bg-primary/15";
+
+export const SEGMENTO = cn(
+  "min-h-11 shrink-0 gap-2 rounded-lg px-4 py-1.5 text-sm font-semibold shadow-none",
+  "transition-all duration-150 hover:text-foreground motion-reduce:transition-none",
+  FOCO_RH,
+  "data-[state=active]:bg-card data-[state=active]:text-violet-700 data-[state=active]:shadow-[0_2px_8px_hsl(var(--primary)/0.15)]",
+  "dark:data-[state=active]:text-violet-300",
+);
+
+/** Um botão de alternância (Mês/Ano) no mesmo segmentado: o premido cheio de primária. */
+export function segmentoAlternar(premido: boolean): string {
+  return cn(
+    "inline-flex min-h-10 items-center justify-center rounded-lg px-4 text-sm font-bold",
+    "transition-all duration-150 motion-reduce:transition-none",
+    FOCO_RH,
+    premido
+      ? "bg-primary text-primary-foreground shadow-[0_4px_14px_hsl(var(--primary)/0.3)] hover:bg-primary hover:text-primary-foreground"
+      : "bg-transparent text-foreground/70 hover:bg-card hover:text-foreground",
+  );
+}
+
+/** Um campo (input/select) de cantos de 12 px, igual ao do protótipo. */
+export const CAMPO_RH = "rounded-xl border-border bg-card";
+
+/** Botão secundário fora do herói: branco com borda, que sobe ligeiramente ao passar (o texto nunca perde contraste). */
+export const BOTAO_CONTORNO = cn(
+  "rounded-xl border-border bg-card font-semibold text-foreground",
+  "transition-all duration-200 hover:-translate-y-px hover:border-primary/40 hover:bg-card hover:text-foreground hover:shadow-[0_4px_16px_hsl(var(--primary)/0.15)]",
+  "motion-reduce:transition-none motion-reduce:hover:translate-y-0",
+);
+
+/** Um aviso de erro (borda e fundo vermelhos suaves, cantos de 16 px). */
+export const ALERTA_ERRO =
+  "rounded-2xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive dark:border-destructive/40 dark:bg-destructive/10";
+
+/** O título de secção dentro de um cartão (roxo profundo, negrito). */
+export const TITULO_SECCAO = "text-lg font-extrabold tracking-[-0.02em] text-violet-950 dark:text-violet-100";
+
+/**
+ * Uma tabela (`ui/table`, que não se altera) dentro de um cartão: cabeçalho num lilás muito ténue, linhas que ganham o tom
+ * da marca ao passar. Só classes por herança.
+ */
+export const TABELA_RH = cn(
+  "[&_thead_tr]:bg-primary/[0.035] dark:[&_thead_tr]:bg-primary/10",
+  "[&_thead_th]:text-xs [&_thead_th]:font-bold [&_thead_th]:tracking-[0.02em] [&_thead_th]:text-muted-foreground",
+  "[&_tbody_tr:hover]:bg-primary/[0.05] dark:[&_tbody_tr:hover]:bg-primary/10",
+);
+
+/** A grelha de um mapa (dias × pessoas) num contorno arredondado, como no protótipo. */
+export const MOLDURA_MAPA = "rounded-[18px] border border-border p-3 sm:p-3.5";
