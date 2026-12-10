@@ -119,7 +119,8 @@ export function Pulso({ d, S, dias, prev, margem, precisa, ir }: { d: Negocio; S
               </span>
               <span className="min-w-0">
                 <span className="block text-xs font-semibold uppercase tracking-[0.14em] text-white/75">{p.estado === "concluída" ? "Obra concluída" : "Feito"}</span>
-                <span className="block text-2xl font-semibold leading-tight">Dia {Math.min(p.dia + 1, prev.fimPlano)} de {prev.fimPlano}</span>
+                {/* 10/12: para lá do fim do plano, o dia real da obra (o plano tinha menos dias) */}
+                <span className="block text-2xl font-semibold leading-tight">{prev.alem > 0 ? `Dia ${prev.fimPlano + prev.alem} · plano de ${prev.fimPlano}` : `Dia ${Math.min(p.dia + 1, prev.fimPlano)} de ${prev.fimPlano}`}</span>
                 <span className="mt-0.5 block text-sm text-white/85">{terminadasDe(p)}</span>
               </span>
             </>

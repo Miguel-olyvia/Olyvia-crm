@@ -555,7 +555,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Saude p={p} der={der} />
+              <Saude p={p} der={der} alem={viva.prev?.alem ?? 0} />
               {vivo && planeia && !comRelogioReal() && (
                 <span role="group" aria-label="Dia da obra (simulação)" className="inline-flex items-center rounded-full border border-input">
                   <button type="button" aria-label="Dia anterior" disabled={p.dia <= 0} onClick={() => fazer(() => A.irParaDia(d.id, p.dia - 1))} className="grid h-10 w-10 place-items-center rounded-full hover:bg-muted disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
@@ -816,10 +816,15 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
 }
 
 /* ================================================================== peças pequenas */
-function Saude({ p, der }: { p: Plano; der: number }) {
+function Saude({ p, der, alem = 0 }: { p: Plano; der: number; alem?: number }) {
   const atras = p.tasks.filter((t) => estadoVivo(t, p) === "atrasada").length;
+  // 10/12: pausadas (ou paradas por um imprevisto) e os dias que já passaram do fim do plano (previsaoObra.diasAlemDoFim)
+  const paradas = p.tasks.filter((t) => { const v = estadoVivo(t, p); return v === "pausada" || v === "parada"; }).length;
   const [t, tom] = p.estado === "concluída" ? ["Concluída", "ok"] : p.estado === "aprovado" ? ["Plano aprovado · por arrancar", "neutro"] : p.estado === "por aprovar" ? ["Plano por aprovar", "aviso"]
-    : atras ? [`${atras} ${atras === 1 ? "tarefa atrasada" : "tarefas atrasadas"}`, "mau"] : der > 0 ? [`+${dd(der)} face ao orçamento`, "aviso"] : der < 0 ? [`${dd(-der)} adiantada`, "ok"] : ["Em curso · no prazo", "ok"];
+    : alem > 0 ? [`${paradas ? "Pausada · " : ""}${dd(alem)} depois do fim previsto`, "mau"]
+    : atras ? [`${atras} ${atras === 1 ? "tarefa atrasada" : "tarefas atrasadas"}`, "mau"]
+    : paradas ? [`${paradas} ${paradas === 1 ? "tarefa pausada" : "tarefas pausadas"}`, "aviso"]
+    : der > 0 ? [`+${dd(der)} face ao orçamento`, "aviso"] : der < 0 ? [`${dd(-der)} adiantada`, "ok"] : ["Em curso · no prazo", "ok"];
   return (
     <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium",
       tom === "ok" ? "bg-success/10 text-success" : tom === "mau" ? "bg-destructive/10 text-destructive" : tom === "aviso" ? "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200" : "bg-muted text-foreground")}>

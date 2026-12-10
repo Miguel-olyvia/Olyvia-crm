@@ -8,7 +8,7 @@
 //  · diarioDaObra: o que se passou, do mais recente para o mais antigo, com as fotografias; antesEDepois: a primeira e a última fotografia;
 //  · pontoDaSemana: o resumo da semana para o cliente.
 import { custoDosNossos } from "./quemPaga";
-import { tot, type Estado, type Negocio, type Plano, type Tarefa } from "../motor";
+import { comRelogioReal, diaReal, tot, type Estado, type Negocio, type Plano, type Tarefa } from "../motor";
 import { custoObra } from "../custoObra";
 import { assinadas, totaisAdenda } from "../adendas";
 import { porEncomendarDe } from "../encomendasAjuste";
@@ -28,6 +28,8 @@ export interface Previsao {
   confianca: "baixa" | "média" | "alta";
   /** as horas acumuladas, dia a dia: as do plano (todos os dias) e as reais (até hoje) */
   planeadas: number[]; reais: number[];
+  /** os dias úteis que já passaram do último dia do plano, com tarefas por acabar (0 se não passou) */
+  alem: number;
   totalH: number; feitoH: number;
 }
 /** As horas que o plano previa até ao fim do dia k (cada tarefa reparte as horas pelos dias dela). */
@@ -38,6 +40,15 @@ export function diasDeAtraso(p: Plano, hoje: number, feitoH: number): number {
   let k = 0;
   while (k < hoje && planeadoAte(p, k) <= feitoH + 0.01) k++;
   return Math.max(0, hoje - k);
+}
+
+/** 10/12 (Rúben: «todas estas obras têm durações de montagem longuíssimas e erradas»): com o relógio real, o dia de hoje no plano pára
+ *  no último dia (diaReal). Uma obra que passou do fim com tarefas por acabar (pausada, ou ainda aberta no Infraspeak há meses) dizia
+ *  «no prazo», ou tinha a última tarefa esticada até hoje. Os dias úteis para lá do fim contam aqui. */
+export function diasAlemDoFim(p: Plano, hoje = new Date()): number {
+  if (!comRelogioReal() || p.estado !== "em curso") return 0;
+  if (p.tasks.every((t) => { const v = estadoVivo(t, p); return v === "feita" || v === "validada"; })) return 0;
+  return diaReal(p, hoje)?.atraso ?? 0;
 }
 
 export function previsao(p: Plano): Previsao {
@@ -80,7 +91,14 @@ export function previsao(p: Plano): Previsao {
     acc += porDia[k];
     if (k <= hoje) reais.push(r2(acc));
   }
-  return { fimPlano, fimProvavel, de: Math.max(hoje + 1, fimProvavel - folga), ate: fimProvavel + folga, ritmo: r2(ritmo), confianca, planeadas, reais, totalH: r2(totalH), feitoH: r2(feitoH) };
+  // 10/12: passou do fim do plano com tarefas por acabar: o fim provável é, pelo menos, hoje (o dia que já se vive para lá do plano);
+  // não se sabe quando retoma, por isso a confiança é baixa e não há intervalo
+  const alem = diasAlemDoFim(p);
+  if (alem > 0) {
+    const fimAlem = Math.max(fimProvavel, fimPlano + alem);
+    return { fimPlano, fimProvavel: fimAlem, de: fimAlem, ate: fimAlem, ritmo: r2(ritmo), confianca: "baixa", planeadas, reais, totalH: r2(totalH), feitoH: r2(feitoH), alem };
+  }
+  return { fimPlano, fimProvavel, de: Math.max(hoje + 1, fimProvavel - folga), ate: fimProvavel + folga, ritmo: r2(ritmo), confianca, planeadas, reais, totalH: r2(totalH), feitoH: r2(feitoH), alem: 0 };
 }
 
 /* ------------------------------------------------------------------ a margem ao vivo */
