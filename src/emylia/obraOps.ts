@@ -284,7 +284,10 @@ export function seguranca(d: Negocio): ItemSeg[] {
 export interface EntradaDiario { q: string; quem: string; t: string; k: "horas" | "foto" | "nota" | "ocorrencia" | "validacao" | "correcao" | "marco"; fotos?: string[];
   /** 19/11 (auditoria): «O cliente pediu uma alteração» no Hoje do técnico: o pedido (PC-<negócio>-<n>), a tarefa (pelo nome) e quando o gestor
    *  o abriu no Estúdio da obra. Vai no diário (uma ocorrência) porque é o que a base deixa o técnico gravar (fn_obra_execucao_permitida). */
-  pedido?: { id: string; tarefa: string; texto: string; tratado?: string } }
+  pedido?: { id: string; tarefa: string; texto: string; tratado?: string };
+  /** 9/12 (o separador Observações, estudioObra/observacoesDados.ts): as secções da observação («problemas», «retificacoes», «material»,
+   *  «atrasos», «cliente», «calendario», «notas»), a principal primeiro. Sem elas, a secção vem das etiquetas do Infraspeak ou do tipo. */
+  sec?: string[] }
 
 /* ------------------------------------------------------------------ custos previstos e reais (Direção e Operações) */
 // 22/10 (fase 3): o previsto e o real da mão de obra da obra estão em custoObra.ts (o previsto da proposta congelada, o real das horas

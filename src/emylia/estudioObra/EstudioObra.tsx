@@ -21,7 +21,7 @@ import { exportarExcelPlano, exportarPdfPlano } from "./exportarPlano";
 import { FitaAgentes, useRastoAgente } from "./FitaAgentes";
 import { degrauDe, modoDa, propostasDosAgentes, type Proposta } from "./agentes";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, Hourglass, ArrowLeft, Box, FileDown, FileText, ArrowUpRight, CalendarCheck, CalendarDays, CalendarRange, Camera, Check, CheckCircle2, ChevronDown, CornerDownRight, CircleHelp, ChevronLeft, ChevronRight, Clock, Euro, FastForward, Flag, Gauge, GripVertical, HardHat, Lightbulb, Link2, ListChecks, Lock, MessageSquare, Minus, Package, Pause, Plus, Redo2, ReceiptText, Rocket, Smartphone, RotateCcw, Route, Shuffle, Sparkles, TrendingUp, Users, X, Zap } from "lucide-react";
+import { AlertTriangle, MessageSquareText, Hourglass, ArrowLeft, Box, FileDown, FileText, ArrowUpRight, CalendarCheck, CalendarDays, CalendarRange, Camera, Check, CheckCircle2, ChevronDown, CornerDownRight, CircleHelp, ChevronLeft, ChevronRight, Clock, Euro, FastForward, Flag, Gauge, GripVertical, HardHat, Lightbulb, Link2, ListChecks, Lock, MessageSquare, Minus, Package, Pause, Plus, Redo2, ReceiptText, Rocket, Smartphone, RotateCcw, Route, Shuffle, Sparkles, TrendingUp, Users, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { comRelogioReal, eur, nfmt, type AreaTarefa, type AvisoTec, type Negocio, type Plano, type Tarefa } from "../motor";
@@ -85,6 +85,8 @@ import { useMicrotarefasAutomaticas } from "./AtualizarMicrotarefas";
 import { passoEntre, retratoDe, type Passo } from "./passosObra";
 import { LigacoesDaTarefa } from "./LigacoesTarefa";
 import { PortalCliente } from "../PortalCliente";
+import { ObservacoesObra } from "./ObservacoesObra";
+import { observacoesDaObra } from "./observacoesDados";
 import { documentosEnviados, porResponder } from "./enviadosAoCliente";
 import { nomeDaParcela, parcelaDoArranquePorPagar } from "../parcelas";
 import { partesDe } from "../partesBarra";
@@ -115,9 +117,9 @@ type Previa = { titulo: string; k: "replanear"; adiantar: boolean } | { titulo: 
 type Painel = { k: "tarefa"; ti: number } | { k: "imprevisto"; ti?: number; inicial?: ImprevistoInicial } | { k: "nova"; inicial?: { dia?: number; tec?: string | null; fase?: number } }
   /** 12/11 (quem paga): o «Porquê?» de uma mudança com a obra em curso (volta: a tarefa aberta antes) */
   | { k: "porque"; aj: AjusteObra; volta?: number } | null;
-type AbaObra = "plano" | "execucao" | "diario" | "materiais" | "equipa" | "cliente" | "contrato" | "documentos" | "3d" | "fecho";
-const ABAS_OBRA: readonly AbaObra[] = ["plano", "execucao", "diario", "materiais", "equipa", "cliente", "contrato", "documentos", "3d", "fecho"];
-const ROTULO_ABA: Record<AbaObra, string> = { plano: "Plano", execucao: "Execução", diario: "Diário", materiais: "Materiais", equipa: "Equipa", cliente: "Cliente", contrato: "Contrato", documentos: "Documentos", "3d": "3D", fecho: "Fecho" };
+type AbaObra = "plano" | "execucao" | "diario" | "observacoes" | "materiais" | "equipa" | "cliente" | "contrato" | "documentos" | "3d" | "fecho";
+const ABAS_OBRA: readonly AbaObra[] = ["plano", "execucao", "diario", "observacoes", "materiais", "equipa", "cliente", "contrato", "documentos", "3d", "fecho"];
+const ROTULO_ABA: Record<AbaObra, string> = { plano: "Plano", execucao: "Execução", diario: "Diário", observacoes: "Observações", materiais: "Materiais", equipa: "Equipa", cliente: "Cliente", contrato: "Contrato", documentos: "Documentos", "3d": "3D", fecho: "Fecho" };
 
 /* 12/11 (o «voltar» do browser): o separador (?aba=equipa) e o painel aberto (?painel=tarefa-3) vivem no endereço. O painel em texto:
    tarefa-<i>, imprevisto[-<i>], nova, porque-<o ajuste em JSON>. O que não cabe (o dia e o técnico da tarefa nova, de onde veio o
@@ -417,6 +419,8 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
   const custoPend = ims.filter((i) => i.estado === "aberto" || i.estado === "proposta").reduce((a, i) => a + (i.custo ?? 0), 0);
   const nossos = custoDosNossos(d);
   const nDocs = porResponder(documentosEnviados(d, S));
+  // 9/12: no separador Observações, o número de problemas (as outras secções não pedem atenção)
+  const nObs = observacoesDaObra(d).filter((o) => o.secs.includes("problemas")).length;
   const validadas = p.tasks.filter((t) => acabou || estadoVivo(t, p) === "validada").length;
   const fazer = (fn: () => void) => run(fn);
   // 23/11: cada mudança fica nos passos (anular / refazer, no topo); o «Desfazer» de 7 segundos saiu
@@ -572,6 +576,8 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
             <Aba on={aba === "plano"} rot="Plano" n={alertas.length} aviso onClick={() => setAba("plano")} icone={<CalendarRange className="h-4 w-4" />} />
             <Aba on={aba === "execucao"} rot="Execução" n={n.execucao} aviso onClick={() => setAba("execucao")} icone={<ListChecks className="h-4 w-4" />} />
             <Aba on={aba === "diario"} rot="Diário" onClick={() => setAba("diario")} icone={<Camera className="h-4 w-4" />} />
+            {/* 9/12 (Rúben): as observações da obra por secções (problemas, retificações, material…), também as do Infraspeak */}
+            <Aba on={aba === "observacoes"} rot="Observações" n={nObs} onClick={() => setAba("observacoes")} icone={<MessageSquareText className="h-4 w-4" />} />
             <Aba on={aba === "materiais"} rot="Materiais" n={n.materiais} aviso onClick={() => setAba("materiais")} icone={<Package className="h-4 w-4" />} />
             <Aba on={aba === "equipa"} rot="Equipa" n={n.equipa} aviso onClick={() => setAba("equipa")} icone={<Users className="h-4 w-4" />} />
             <Aba on={aba === "cliente"} rot="Cliente" n={n.cliente} aviso onClick={() => setAba("cliente")} icone={<MessageSquare className="h-4 w-4" />} />
@@ -720,6 +726,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
                   </>}
                   {aba === "execucao" && <Execucao ctx={ctx} d={d} dias={dias} abrir={(ti) => setPainel({ k: "tarefa", ti })} />}
                   {aba === "diario" && <DiarioObra d={d} ir={ir} dias={dias} />}
+                  {aba === "observacoes" && <ObservacoesObra ctx={ctx} d={d} />}
                   {aba === "materiais" && <MateriaisDaObra ctx={ctx} d={d} dias={dias} abrir={(ti) => setPainel({ k: "tarefa", ti })} irAba={(x) => setAba(x)} realce={realceMat} />}
                   {aba === "equipa" && <DispersaoDaEquipa ctx={ctx} d={d} />}
                   {aba === "equipa" && <AgendaEquipa ctx={ctx} d={d} dias={dias} ir={ir} />}

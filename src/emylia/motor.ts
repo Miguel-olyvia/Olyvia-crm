@@ -5825,6 +5825,19 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
     },
     /* -------------------------------------------- 21/10: os imprevistos a meio da obra (imprevistos.ts) e a fatura das adendas */
     /** O técnico (no Hoje) ou o gestor (na página da obra) registam o que encontraram: impede (as tarefas param) ou atrasa (o plano anda). */
+    /** 9/12 (Rúben: o separador Observações do Estúdio da obra, por secções): uma observação escrita pela equipa, no diário da obra.
+     *  Quem planeia a obra ou o supervisor dela; o cliente não a vê (do diário só as fotografias vão para o portal). */
+    observacaoObra(id: number, sec: string, texto: string): boolean {
+      const d = deal(id), t = texto.trim();
+      if (!d?.obra) return false;
+      if (!exigeNaObra(d, "obra.planear")) return false;
+      if (!t) { avisar({ msg: "Escreva a observação", sub: "", kind: "bad" }); return false; }
+      const k = sec === "calendario" ? "marco" : sec === "notas" ? "nota" : "ocorrencia";
+      const quem = quemNaObra(d);
+      (d.obra.diario ??= []).push({ q: agora(), quem, t: t.slice(0, 4000), k, sec: [sec] });
+      avisar({ msg: "Observação registada", sub: t.length > 80 ? t.slice(0, 80) + "…" : t, kind: "ok" });
+      return true;
+    },
     registarImprevisto(id: number, m: { texto: string; onde: string; foto?: string; grav: Gravidade; tarefas: number[]; dias?: number;
       /** 11/11 (Estúdio da obra): mais fotografias e o custo estimado (sem IVA) para o cliente */ fotos?: string[]; custo?: number;
       /** 19/11 (auditoria): «Faltou material» (o Hoje do técnico): é da empresa; não vai ao portal do cliente */ tipo?: "material" }): string | null {

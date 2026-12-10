@@ -66,4 +66,23 @@ describe("Estúdio da obra sem obra.planear (23/11)", () => {
     expect(screen.getByRole("region", { name: "Avisar o cliente" })).toBeTruthy();
     expect(daEquipa("Escrever uma mensagem")).toHaveLength(1);
   });
+  it("9/12: o separador Observações, por secções; quem planeia escreve uma nova, o técnico só lê", () => {
+    const { d } = montar("operacoes");
+    (d.obra.diario ??= []).push({ q: "26 fev 2026", quem: "Infraspeak · Supervisor Mudelar", k: "ocorrencia", t: "Infraspeak: [material / fornecedor] Rodapé errado. Pedido 16230860" });
+    fireEvent.click(screen.getByRole("tab", { name: /Observações/ }));
+    expect(screen.getByRole("region", { name: "Material e fornecedores" })).toBeTruthy();
+    expect(screen.getByText("Rodapé errado")).toBeTruthy();
+    expect(screen.getByText(/Infraspeak · pedido 16230860/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Nova observação/ }));
+    fireEvent.change(screen.getByLabelText("Secção"), { target: { value: "atrasos" } });
+    fireEvent.change(screen.getByLabelText("O que aconteceu"), { target: { value: "O canalizador faltou" } });
+    fireEvent.click(screen.getByRole("button", { name: "Gravar" }));
+    const atrasos = screen.getByRole("region", { name: "Atrasos e esperas" });
+    expect(within(atrasos).getByText("O canalizador faltou")).toBeTruthy();
+    expect(d.obra.diario!.at(-1)).toMatchObject({ k: "ocorrencia", sec: ["atrasos"], t: "O canalizador faltou" });
+    cleanup();
+    montar("tecnico");
+    fireEvent.click(screen.getByRole("tab", { name: /Observações/ }));
+    expect(screen.queryByRole("button", { name: /Nova observação/ })).toBeNull();
+  });
 });
