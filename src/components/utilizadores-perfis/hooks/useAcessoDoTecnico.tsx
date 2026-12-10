@@ -9,7 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useCompany } from "@/contexts/CompanyContext";
 import { usePermissions } from "@/hooks/usePermissions";
 import { AcessoDoTecnico } from "@/emylia/equipa/AcessoDoTecnico";
-import { lerAcesso, useAcessoDeExemplo, type FonteAcesso, type ResultadoLink } from "@/emylia/equipa/estadoAcessoTecnico";
+import { lerAcesso, noPrototipo, useAcessoDeExemplo, type FonteAcesso, type ResultadoLink } from "@/emylia/equipa/estadoAcessoTecnico";
 import {
   darAcesso, darPrimeiraEntrada, linkDoAcesso, listarAcessos, tirarAcesso, type AcessoTecnico, type ClienteRpc,
 } from "@/emylia/equipa/acessosTecnicos";
@@ -50,7 +50,6 @@ export function useAcessoDoTecnico(pessoaId: string, nome: string, ligado = true
       acesso,
       funcoes: contas?.funcoes ?? [],
       podeDarConta: !!contas?.podeCriar,
-      emailProposto: linha?.email || contas?.emailDaFicha(pessoaId) || "",
       empresa: activeCompany?.name ?? "",
       darAcesso: async ({ email, funcaoId }) => {
         if (!funcaoId) { const r = await darAcesso(sb, org, pessoaId, email); return depois(comLink(r.codigo, r.erro, false)); }
@@ -78,14 +77,20 @@ export function useAcessoDoTecnico(pessoaId: string, nome: string, ligado = true
   }, [gere, org, L, erro, contas, linha, acesso, pessoaId, nome, activeCompany?.name, ler]);
 }
 
-const noPrototipo = () => typeof window !== "undefined" && window.location.pathname.startsWith("/prototipo");
-
 /** A secção ligada: a base quando há empresa; o exemplo em memória no protótipo; nada para quem não gere acessos. */
-export default function AcessoDoTecnicoLigado({ pessoaId, nome }: { pessoaId: string; nome: string }) {
+export default function AcessoDoTecnicoLigado({ pessoaId, nome, emailFicha, emailPorGravar, irParaEmail }: {
+  pessoaId: string; nome: string;
+  /** O e-mail gravado na ficha do RH: é com ele que se dá o acesso. */
+  emailFicha: string;
+  /** Há um e-mail escrito na ficha que ainda não se gravou. */
+  emailPorGravar?: boolean;
+  /** Leva ao campo do e-mail na ficha. */
+  irParaEmail?: () => void;
+}) {
   const { activeCompany } = useCompany();
   const exemplo = !activeCompany?.id && noPrototipo();
   const real = useAcessoDoTecnico(pessoaId, nome, !exemplo);
   const ex = useAcessoDeExemplo(nome);
   const fonte = exemplo ? ex : real;
-  return fonte ? <AcessoDoTecnico fonte={fonte} nome={nome} /> : null;
+  return fonte ? <AcessoDoTecnico fonte={fonte} nome={nome} emailFicha={emailFicha} emailPorGravar={emailPorGravar} irParaEmail={irParaEmail} /> : null;
 }

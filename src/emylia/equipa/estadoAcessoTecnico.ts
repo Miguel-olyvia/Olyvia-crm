@@ -5,7 +5,7 @@
 // components/utilizadores-perfis/hooks/useAcessoDoTecnico.ts (as mesmas funções da área dos acessos, sem regras novas).
 import { useMemo, useState } from "react";
 import type { AcessoTecnico } from "./acessosTecnicos";
-import type { ContaDaEquipa, FuncaoConta, Resultado } from "./contasEquipa";
+import { mesmoEmail, type ContaDaEquipa, type FuncaoConta, type Resultado } from "./contasEquipa";
 
 /** Os quatro estados que a secção mostra. */
 export type EstadoDoAcesso = "sem" | "convite" | "ativo" | "desativado";
@@ -80,6 +80,21 @@ export function lerAcesso(a: AcessoTecnico | null | undefined, conta: ContaDaEqu
   return { ...empresa, estado: "ativo", detalhe: a.ultimoAcesso ? `Entrou a ${dataCurta(a.ultimoAcesso)}.` : "Já escolheu a password." };
 }
 
+/** 10/12 (Rúben: «só a partir do email é que é possível gerar o acesso»): quando o e-mail da ficha não é o e-mail com que a pessoa
+ *  entra na Olyvia. O login não muda sozinho: diz-se a diferença e o que fazer. Null quando não há diferença (ou não há acesso). */
+export function diferencaDeEmail(a: AcessoLido, emailFicha: string): { ficha: string; entra: string; comoResolver: string } | null {
+  if (a.estado === "sem" || !a.email || !emailFicha.trim() || mesmoEmail(a.email, emailFicha)) return null;
+  return {
+    ficha: emailFicha.trim(), entra: a.email,
+    comoResolver: a.tipo === "fora"
+      ? "Para passar a entrar com o e-mail da ficha, tire o acesso e dê-o outra vez. Ou volte a pôr na ficha o e-mail com que entra."
+      : "O e-mail de entrada muda-se na conta, em Utilizadores e perfis. Ou volte a pôr na ficha o e-mail com que entra.",
+  };
+}
+
+/** O protótipo (sem base): /prototipo, sem empresa ativa. */
+export const noPrototipo = (): boolean => typeof window !== "undefined" && window.location.pathname.startsWith("/prototipo");
+
 /** O link que sai de uma ação: o do técnico de fora ou o da primeira entrada. */
 export interface LinkDado { url: string; primeira: boolean }
 export type ResultadoLink = { ok: true; link?: LinkDado; aviso?: string } | { ok: false; erro: string };
@@ -93,12 +108,10 @@ export interface FonteAcesso {
   funcoes: readonly FuncaoConta[];
   /** Pode dar contas da empresa (além do acesso de técnico de fora). */
   podeDarConta: boolean;
-  /** O e-mail a propor ao dar acesso (o do acesso anterior ou o da ficha do RH). */
-  emailProposto: string;
   empresa: string;
   /** Dados de exemplo (protótipo): nada é gravado. */
   exemplo?: boolean;
-  /** funcaoId vazio = técnico de fora. */
+  /** funcaoId vazio = técnico de fora. O e-mail é sempre o da ficha do técnico. */
   darAcesso: (p: { email: string; funcaoId: string }) => Promise<ResultadoLink>;
   /** Outro link: o do técnico de fora (para o mesmo e-mail) ou o da primeira entrada. */
   novoLink: () => Promise<ResultadoLink>;
@@ -128,7 +141,7 @@ export function useAcessoDeExemplo(nome: string, origem = typeof window !== "und
     });
     return {
       aLer: false, erro: null, acesso: lerAcesso(a, conta), funcoes: FUNCOES_DE_EXEMPLO, podeDarConta: true,
-      emailProposto: a?.email ?? "", empresa: "Mudelar", exemplo: true,
+      empresa: "Mudelar", exemplo: true,
       darAcesso: async ({ email, funcaoId }) => {
         if (!funcaoId) { setA(linha({ email })); setConta(null); return { ok: true, link: link(false) }; }
         const f = FUNCOES_DE_EXEMPLO.find((x) => x.id === funcaoId);

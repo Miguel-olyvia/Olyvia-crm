@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AcessoDoTecnico } from "./AcessoDoTecnico";
-import { lerAcesso, type FonteAcesso } from "./estadoAcessoTecnico";
+import { diferencaDeEmail, lerAcesso, type FonteAcesso } from "./estadoAcessoTecnico";
 import type { AcessoTecnico } from "./acessosTecnicos";
 import type { ContaDaEquipa } from "./contasEquipa";
 
@@ -58,7 +58,7 @@ describe("lerAcesso: os quatro estados", () => {
 function fonte(p: Partial<FonteAcesso> = {}): FonteAcesso {
   return {
     aLer: false, erro: null, acesso: lerAcesso(null, null, AGORA), funcoes: [{ id: "f-gestor", nome: "Gestor de obra", codigo: "gestor" }, { id: "f-tec", nome: "Técnico de obra", codigo: "tec" }],
-    podeDarConta: true, emailProposto: "rui@exemplo.pt", empresa: "Mudelar",
+    podeDarConta: true, empresa: "Mudelar",
     darAcesso: vi.fn(async () => ({ ok: true as const, link: { url: "https://x.pt/acesso-tecnico/abc", primeira: false } })),
     novoLink: vi.fn(async () => ({ ok: true as const, link: { url: "https://x.pt/acesso-tecnico/novo", primeira: true } })),
     mudarFuncao: vi.fn(async () => ({ ok: true as const })), desativar: vi.fn(async () => ({ ok: true as const })),
@@ -66,14 +66,44 @@ function fonte(p: Partial<FonteAcesso> = {}): FonteAcesso {
   };
 }
 
+describe("diferencaDeEmail: o e-mail da ficha contra o de entrada", () => {
+  it("sem acesso, sem e-mail na ficha ou o mesmo e-mail (maiúsculas à parte): nada a dizer", () => {
+    expect(diferencaDeEmail(lerAcesso(null, null, AGORA), "outro@exemplo.pt")).toBeNull();
+    expect(diferencaDeEmail(lerAcesso(linha({ estado: "ativo" }), null, AGORA), "")).toBeNull();
+    expect(diferencaDeEmail(lerAcesso(linha({ estado: "ativo" }), null, AGORA), " Rui@Exemplo.PT ")).toBeNull();
+  });
+  it("diferente: mostra os dois e o que fazer (técnico de fora: tirar e dar outra vez; conta: Utilizadores e perfis)", () => {
+    const f = diferencaDeEmail(lerAcesso(linha({ estado: "ativo" }), null, AGORA), "novo@exemplo.pt");
+    expect(f).toMatchObject({ ficha: "novo@exemplo.pt", entra: "rui@exemplo.pt" });
+    expect(f?.comoResolver).toMatch(/tire o acesso e dê-o outra vez/);
+    const c = diferencaDeEmail(lerAcesso(linha({ tipo: "conta", estado: "conta" }), conta(), AGORA), "novo@exemplo.pt");
+    expect(c?.comoResolver).toMatch(/Utilizadores e perfis/);
+  });
+});
+
 describe("a secção na janela do técnico", () => {
-  it("sem acesso: «Dar acesso» abre o e-mail (o da ficha) e a função; cria com a função escolhida e mostra o link", async () => {
+  it("sem e-mail na ficha: diz para o pôr primeiro, «Dar acesso» desligado e «Pôr o e-mail» leva ao campo", () => {
+    const f = fonte(), ir = vi.fn();
+    render(<AcessoDoTecnico fonte={f} nome="Rui Pinto" emailFicha="" irParaEmail={ir} />);
+    expect(screen.getByText(/ponha primeiro o e-mail de Rui na ficha/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: /Dar acesso a Rui/ }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Pôr o e-mail" }));
+    expect(ir).toHaveBeenCalled();
+  });
+
+  it("com o e-mail escrito mas por gravar: pede para gravar primeiro", () => {
+    render(<AcessoDoTecnico fonte={fonte()} nome="Rui Pinto" emailFicha="rui@exemplo.pt" emailPorGravar irParaEmail={() => {}} />);
+    expect(screen.getByText(/Grave a ficha primeiro/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: /Dar acesso a Rui/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("com e-mail na ficha: «Dar acesso» usa esse e-mail sem o pedir; cria com a função escolhida e mostra o link", async () => {
     const f = fonte();
-    render(<AcessoDoTecnico fonte={f} nome="Rui Pinto" />);
+    render(<AcessoDoTecnico fonte={f} nome="Rui Pinto" emailFicha=" rui@exemplo.pt " />);
     expect(screen.getByText("Sem acesso")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Dar acesso a Rui/ }));
-    const email = screen.getByLabelText(/E-mail/) as HTMLInputElement;
-    expect(email.value).toBe("rui@exemplo.pt");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByText("rui@exemplo.pt")).toBeTruthy();
     fireEvent.change(screen.getByLabelText("Função"), { target: { value: "f-tec" } });
     expect(screen.getByText(/Fica com a conta da empresa/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Criar o acesso/ }));
@@ -81,21 +111,30 @@ describe("a secção na janela do técnico", () => {
     expect(await screen.findByLabelText("O link do acesso")).toBeTruthy();
   });
 
-  it("o Enter no e-mail cria o acesso e não grava o formulário da janela à volta", async () => {
+  it("dentro do formulário da janela, criar o acesso não grava a ficha", async () => {
     const f = fonte();
     const gravar = vi.fn((e: React.FormEvent) => e.preventDefault());
-    render(<form onSubmit={gravar}><AcessoDoTecnico fonte={f} nome="Rui Pinto" /></form>);
+    render(<form onSubmit={gravar}><AcessoDoTecnico fonte={f} nome="Rui Pinto" emailFicha="rui@exemplo.pt" /></form>);
     fireEvent.click(screen.getByRole("button", { name: /Dar acesso/ }));
-    fireEvent.keyDown(screen.getByLabelText(/E-mail/), { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: /Criar o acesso/ }));
     await waitFor(() => expect(f.darAcesso).toHaveBeenCalledWith({ email: "rui@exemplo.pt", funcaoId: "" }));
     expect(gravar).not.toHaveBeenCalled();
   });
 
+  it("e-mail da ficha diferente do de entrada: avisa e não troca o login", () => {
+    const f = fonte({ acesso: lerAcesso(linha({ tipo: "conta", estado: "conta", ultimoAcesso: "2026-12-08T08:00:00Z" }), conta(), AGORA) });
+    render(<AcessoDoTecnico fonte={f} nome="Rui Pinto" emailFicha="novo@exemplo.pt" />);
+    const nota = screen.getByRole("note");
+    expect(nota.textContent).toMatch(/novo@exemplo\.pt/);
+    expect(nota.textContent).toMatch(/Entra com: rui@exemplo\.pt/);
+    expect(f.mudarFuncao).not.toHaveBeenCalled();
+  });
+
   it("convite enviado: o próximo passo é mandar outro link; mudar a função pede «Guardar a função»", async () => {
     const f = fonte({ acesso: lerAcesso(linha({ tipo: "primeira_entrada", estado: "pendente" }), conta(), AGORA) });
-    render(<AcessoDoTecnico fonte={f} nome="Rui Pinto" />);
+    render(<AcessoDoTecnico fonte={f} nome="Rui Pinto" emailFicha="rui@exemplo.pt" />);
     expect(screen.getByText("Convite enviado")).toBeTruthy();
-    expect(screen.getByText("rui@exemplo.pt")).toBeTruthy();
+    expect(screen.queryByRole("note")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Mandar outro link/ }));
     await waitFor(() => expect(f.novoLink).toHaveBeenCalled());
     fireEvent.change(screen.getByLabelText("Mudar a função"), { target: { value: "f-tec" } });
@@ -105,7 +144,7 @@ describe("a secção na janela do técnico", () => {
 
   it("ativo (técnico de fora): tirar o acesso pede confirmação", async () => {
     const f = fonte({ acesso: lerAcesso(linha({ estado: "ativo" }), null, AGORA) });
-    render(<AcessoDoTecnico fonte={f} nome="Rui Pinto" />);
+    render(<AcessoDoTecnico fonte={f} nome="Rui Pinto" emailFicha="rui@exemplo.pt" />);
     expect(screen.getByText("Ativo")).toBeTruthy();
     expect(screen.queryByLabelText("Mudar a função")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Tirar o acesso/ }));
@@ -119,14 +158,17 @@ describe("a secção na janela do técnico", () => {
       acesso: lerAcesso(linha({ tipo: "conta", estado: "conta" }), conta({ ativa: false }), AGORA),
       reativar: vi.fn(async () => ({ ok: false as const, erro: "A sua conta não pode gerir esta pessoa." })),
     });
-    render(<AcessoDoTecnico fonte={f} nome="Rui Pinto" />);
+    render(<AcessoDoTecnico fonte={f} nome="Rui Pinto" emailFicha="rui@exemplo.pt" />);
     expect(screen.getByText("Desativado")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Reativar a conta/ }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/não pode gerir/);
   });
 
   it("todos os botões têm pelo menos 44 px (min-h-11)", () => {
-    render(<AcessoDoTecnico fonte={fonte({ acesso: lerAcesso(linha({ tipo: "conta", estado: "conta" }), conta(), AGORA) })} nome="Rui Pinto" />);
+    const { unmount } = render(<AcessoDoTecnico fonte={fonte({ acesso: lerAcesso(linha({ tipo: "conta", estado: "conta" }), conta(), AGORA) })} nome="Rui Pinto" emailFicha="rui@exemplo.pt" />);
+    for (const b of screen.getAllByRole("button")) expect(b.className).toMatch(/min-h-11|h-11/);
+    unmount();
+    render(<AcessoDoTecnico fonte={fonte()} nome="Rui Pinto" emailFicha="" irParaEmail={() => {}} />);
     for (const b of screen.getAllByRole("button")) expect(b.className).toMatch(/min-h-11|h-11/);
   });
 });

@@ -63,6 +63,10 @@ function problemaDeData(campoId: string, valor: string, hoje: string, semFuturo:
   return semFuturo && valor > hoje ? [{ campoId, mensagemKey: DATA_FUTURA }] : [];
 }
 
+/** 10/12: as mesmas regras, para a ficha do técnico no Estúdio da obra (vazio não é erro). */
+export const telefoneValido = (valor: string): boolean => textoOuNull(valor) === null || TELEFONE.test(semSeparadores(valor));
+export const emailValido = (valor: string): boolean => textoOuNull(valor) === null || EMAIL.test(valor.trim());
+
 function problemasDeTelefone(campoId: string, valor: string): ProblemaNova[] {
   if (textoOuNull(valor) === null || TELEFONE.test(semSeparadores(valor))) return [];
   return [{ campoId, mensagemKey: "rhNova.erro.telefone" }];

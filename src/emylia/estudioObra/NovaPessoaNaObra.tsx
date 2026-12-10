@@ -7,7 +7,7 @@
 //    faz (os ofícios do Catálogo, por toque). Ficam no RH com um cargo de técnico de obra (o de subempreiteiro, se existir) e os ofícios
 //    escolhidos; o resto da ficha completa-se depois no RH. Sem convite (sem conta). Entram logo nas equipas desta página, sem recarregar.
 //  · Completa: a ficha toda do RH, como antes.
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Building2, Check, ChevronDown, ClipboardList, Loader2, Lock, Phone, Plus, Search, Sparkles, Trash2, UserPlus, X, Zap } from "lucide-react";
 import { NovaPessoaDialogo } from "@/components/hr/NovaPessoaDialogo";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -25,6 +25,9 @@ import { orgDoModoReal } from "../acessosPortal";
 import { supabase } from "@/integrations/supabase/client";
 // 10/12: a secção «Acesso à Olyvia» do técnico (estado, e-mail, função e as ações de quem gere acessos); carrega quando a janela abre
 const AcessoDoTecnicoLigado = lazy(() => import("@/components/utilizadores-perfis/hooks/useAcessoDoTecnico"));
+import { emailValido, telefoneValido } from "@/components/hr/novaPessoa/validacao";
+import { juntarTelefoneRh } from "@/lib/phone/indicativosRh";
+import { noPrototipo } from "../equipa/estadoAcessoTecnico";
 
 /** Um ofício do Catálogo (o perfil: a chave e o nome). */
 export interface OficioEscolha { id: string; n: string }
@@ -399,18 +402,50 @@ export function EditarFuncoesTecnico({ tecnico, oficios = [], fechar, aoGravar, 
   const [nome0, setNome0] = useState<{ p: string; a: string } | null>(null);
   const [nomeP, setNomeP] = useState("");
   const [apelido, setApelido] = useState("");
+  // 10/12 (Rúben: «o técnico na ficha deve ter também campos telefone e mail; só a partir do email é que é possível gerar o acesso»):
+  // o e-mail e o telefone de trabalho da ficha do RH (pessoas.email_trabalho e telefone_trabalho, os do separador Laborais). Gravam com o
+  // Gravar, como o nome. O acesso à Olyvia (a secção por baixo) dá-se com o e-mail gravado.
+  const [contacto0, setContacto0] = useState<{ email: string; telefone: string } | null>(null);
+  const [email, setEmail] = useState("");
+  const [telefone, setTelefone] = useState("");
+  const [emailPessoal, setEmailPessoal] = useState("");
+  const [errosContacto, setErrosContacto] = useState<{ email?: string; telefone?: string }>({});
+  const emailRef = useRef<HTMLInputElement>(null);
+  const telefoneRef = useRef<HTMLInputElement>(null);
+  // o protótipo (sem empresa, em /prototipo): a ficha abre com o nome do técnico e grava só no ecrã
+  const exemplo = !activeCompany?.id && noPrototipo();
   useEffect(() => {
     let vivo = true;
     void (async () => {
-      const { data } = await hrFrom("pessoas").select("primeiro_nome, apelido").eq("id", pessoa).maybeSingle();
-      const d = data as { primeiro_nome?: string | null; apelido?: string | null } | null;
+      const { data } = await hrFrom("pessoas").select("primeiro_nome, apelido, email_trabalho, telefone_trabalho").eq("id", pessoa).maybeSingle();
+      const d = data as { primeiro_nome?: string | null; apelido?: string | null; email_trabalho?: string | null; telefone_trabalho?: string | null } | null;
       const partes = tecnico.n.trim().split(/\s+/);
       const v = d ? { p: d.primeiro_nome ?? "", a: d.apelido ?? "" } : { p: partes[0] ?? "", a: partes.slice(1).join(" ") };
       if (!vivo) return;
-      setNome0(d ? v : null); setNomeP(v.p); setApelido(v.a);
+      setNome0(d || exemplo ? v : null); setNomeP(v.p); setApelido(v.a);
+      const c = { email: (d?.email_trabalho ?? "").trim(), telefone: (d?.telefone_trabalho ?? "").trim() };
+      setContacto0(d || exemplo ? c : null); setEmail(c.email); setTelefone(c.telefone);
+      // o e-mail pessoal só para sugerir (pode não se poder ler: fica sem sugestão)
+      if (d && !c.email) {
+        const r = await hrFrom("pessoas").select("email_pessoal").eq("id", pessoa).maybeSingle();
+        if (vivo) setEmailPessoal(((r.data as { email_pessoal?: string | null } | null)?.email_pessoal ?? "").trim());
+      }
     })();
     return () => { vivo = false; };
   }, [pessoa]); // eslint-disable-line react-hooks/exhaustive-deps
+  const emailPorGravar = !!contacto0 && email.trim() !== contacto0.email;
+  const irParaEmail = () => { emailRef.current?.scrollIntoView?.({ block: "center" }); emailRef.current?.focus(); };
+  /** Valida o e-mail e o telefone; devolve os valores a gravar (o telefone com o indicativo, como no RH) ou null com os erros à vista. */
+  const contactoValido = (): { email: string; telefone: string } | null => {
+    const e = email.trim(), t = telefone.trim() ? juntarTelefoneRh("+351", telefone) : "";
+    const erros: { email?: string; telefone?: string } = {};
+    if (!emailValido(e)) erros.email = "Este e-mail não parece certo. Escreva-o assim: nome@empresa.pt";
+    if (!telefoneValido(t)) erros.telefone = "O telefone tem de ter 9 a 15 algarismos. Por exemplo: 912 345 678 ou +351 912 345 678.";
+    setErrosContacto(erros);
+    if (erros.email) { irParaEmail(); return null; }
+    if (erros.telefone) { telefoneRef.current?.focus(); return null; }
+    return { email: e, telefone: t };
+  };
   // a lista das funções: as do Catálogo, as da ficha que não estão nele e as criadas aqui
   const lista = useMemo(() => {
     const L = [...oficios];
@@ -423,7 +458,7 @@ export function EditarFuncoesTecnico({ tecnico, oficios = [], fechar, aoGravar, 
 
   useEffect(() => {
     let vivo = true;
-    if (!activeCompany?.id) return;
+    if (!activeCompany?.id) { if (exemplo) setLidos([]); return; }
     void hrRpc("rh_ler_oficios_pessoa", { p_org: activeCompany.id, p_pessoa: pessoa }).then(({ data, error }) => {
       if (!vivo) return;
       if (error) { setErro(error.message ?? "Não foi possível ler as funções."); setLidos([]); return; }
@@ -449,6 +484,13 @@ export function EditarFuncoesTecnico({ tecnico, oficios = [], fechar, aoGravar, 
   };
 
   const gravar = async () => {
+    const contacto = contactoValido();
+    if (!contacto) return;
+    if (exemplo && contacto0) {
+      setContacto0(contacto); setEmail(contacto.email); setTelefone(contacto.telefone);
+      toast.success("Ficha gravada (exemplo do protótipo: só neste ecrã)");
+      return;
+    }
     if (!activeCompany?.id || !lidos) return;
     setAGravar(true); setErro("");
     // o id na ficha de cada função escolhida: pelo nome (as da ficha) ou o próprio (as criadas aqui, que já são da ficha)
@@ -457,13 +499,19 @@ export function EditarFuncoesTecnico({ tecnico, oficios = [], fechar, aoGravar, 
       return lidos.find((o) => semAcento(o.nome) === semAcento(n))?.id ?? novas.find((x) => x.id === k)?.id ?? (lidos.some((o) => o.id === k) ? k : null);
     };
     const extras = escolhidas.filter((k) => !fixas.includes(k)).map(idDaFicha).filter((x): x is string => !!x);
-    // o nome primeiro (na ficha do RH); só se mudou e se a ficha foi lida
+    // o nome, o e-mail e o telefone primeiro (na ficha do RH); só o que mudou e se a ficha foi lida
     const p = nomeP.replace(/\s+/g, " ").trim(), a = apelido.replace(/\s+/g, " ").trim();
     let nomeNovo = tecnico.n;
-    if (nome0 && p && (p !== nome0.p || a !== nome0.a)) {
-      const r = exigirLinhasGravadas(await hrFrom("pessoas").update({ primeiro_nome: p, apelido: a }, { count: "exact" }).eq("id", pessoa));
-      if (r.error) { setAGravar(false); setErro(`Não foi possível mudar o nome: ${(r.error as { message?: string }).message ?? "sem permissão"}`); return; }
-      nomeNovo = `${p} ${a}`.trim();
+    const ficha: Record<string, string | null> = {};
+    if (nome0 && p && (p !== nome0.p || a !== nome0.a)) { ficha.primeiro_nome = p; ficha.apelido = a; }
+    const mudouEmail = !!contacto0 && contacto.email !== contacto0.email;
+    if (mudouEmail) ficha.email_trabalho = contacto.email || null;
+    if (contacto0 && contacto.telefone !== contacto0.telefone) ficha.telefone_trabalho = contacto.telefone || null;
+    if (Object.keys(ficha).length) {
+      const r = exigirLinhasGravadas(await hrFrom("pessoas").update(ficha, { count: "exact" }).eq("id", pessoa));
+      if (r.error) { setAGravar(false); setErro(`Não foi possível gravar a ficha: ${(r.error as { message?: string }).message ?? "sem permissão"}`); return; }
+      if ("primeiro_nome" in ficha) { nomeNovo = `${p} ${a}`.trim(); setNome0({ p, a }); }
+      setContacto0(contacto); setEmail(contacto.email); setTelefone(contacto.telefone);
     }
     const { error } = await hrRpc("rh_guardar_oficios_pessoa", { p_org: activeCompany.id, p_pessoa: pessoa, p_skills: [...new Set(extras)] });
     setAGravar(false);
@@ -474,7 +522,9 @@ export function EditarFuncoesTecnico({ tecnico, oficios = [], fechar, aoGravar, 
       ...base, n: nomeNovo, sk: nomes[0] ?? "", perfilId: escolhidas[0], perfis: [...escolhidas],
       ...(nomes.length > 1 ? { oficiosRotulo: [...nomes].sort((a, b) => a.localeCompare(b, "pt")).join(" · ") } : {}),
     });
-    toast.success(nomeNovo !== tecnico.n ? `${nomeNovo}: nome e funções gravados` : `Funções de ${tecnico.n.split(" ")[0]} gravadas`);
+    // com o e-mail novo a janela fica aberta: o próximo passo é dar acesso, aqui mesmo
+    if (mudouEmail && contacto.email) { toast.success(`Ficha de ${nomeNovo.split(" ")[0]} gravada. Já pode dar acesso com este e-mail.`); return; }
+    toast.success(nomeNovo !== tecnico.n ? `${nomeNovo}: ficha e funções gravadas` : `Ficha de ${tecnico.n.split(" ")[0]} gravada`);
     fechar();
   };
 
@@ -493,10 +543,10 @@ export function EditarFuncoesTecnico({ tecnico, oficios = [], fechar, aoGravar, 
         {lidos === null ? (
           <>
             <p role="status" className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />A ler as funções…</p>
-            <Suspense fallback={null}><AcessoDoTecnicoLigado pessoaId={pessoa} nome={tecnico.n} /></Suspense>
+            <Suspense fallback={null}><AcessoDoTecnicoLigado pessoaId={pessoa} nome={tecnico.n} emailFicha={contacto0?.email ?? ""} /></Suspense>
           </>
         ) : (
-          <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); void gravar(); }}>
+          <form noValidate className="space-y-5" onSubmit={(e) => { e.preventDefault(); void gravar(); }}>
             {nome0 && (
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="grid gap-1 text-sm font-medium">Nome
@@ -507,11 +557,38 @@ export function EditarFuncoesTecnico({ tecnico, oficios = [], fechar, aoGravar, 
                 </label>
               </div>
             )}
+            {contacto0 && (
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid content-start gap-1">
+                  <label htmlFor="tec-email" className="text-sm font-medium">E-mail <span className="font-normal text-muted-foreground">(é com ele que entra)</span></label>
+                  <input id="tec-email" ref={emailRef} type="email" inputMode="email" autoComplete="off" maxLength={160} value={email} placeholder="nome@empresa.pt"
+                    onChange={(e) => { setEmail(e.target.value); if (errosContacto.email) setErrosContacto((x) => ({ ...x, email: undefined })); }}
+                    aria-invalid={errosContacto.email ? true : undefined} aria-describedby={errosContacto.email ? "tec-email-erro" : undefined}
+                    className={cn("h-11 min-w-0 rounded-lg border bg-background px-3 text-[15px]", errosContacto.email ? "border-destructive" : "border-input")} />
+                  {errosContacto.email && <p id="tec-email-erro" role="alert" className="text-sm text-destructive">{errosContacto.email}</p>}
+                  {!email.trim() && emailPessoal && (
+                    <button type="button" onClick={() => setEmail(emailPessoal)} className="inline-flex min-h-11 items-center rounded-lg text-left text-sm text-primary hover:underline">
+                      <span className="min-w-0 break-all">Usar o e-mail pessoal da ficha ({emailPessoal})</span>
+                    </button>
+                  )}
+                </div>
+                <div className="grid content-start gap-1">
+                  <label htmlFor="tec-telefone" className="text-sm font-medium">Telefone</label>
+                  <input id="tec-telefone" ref={telefoneRef} type="tel" inputMode="tel" autoComplete="off" maxLength={24} value={telefone} placeholder="912 345 678"
+                    onChange={(e) => { setTelefone(e.target.value); if (errosContacto.telefone) setErrosContacto((x) => ({ ...x, telefone: undefined })); }}
+                    aria-invalid={errosContacto.telefone ? true : undefined} aria-describedby={errosContacto.telefone ? "tec-telefone-erro" : undefined}
+                    className={cn("h-11 min-w-0 rounded-lg border bg-background px-3 text-[15px]", errosContacto.telefone ? "border-destructive" : "border-input")} />
+                  {errosContacto.telefone && <p id="tec-telefone-erro" role="alert" className="text-sm text-destructive">{errosContacto.telefone}</p>}
+                </div>
+              </div>
+            )}
             <div className="rounded-2xl border border-border bg-muted/30 p-3 sm:p-4">
               <FuncoesDoTecnico n={1} lista={lista} escolhidas={escolhidas} fixas={fixas} mudar={setEscolhidas} criarFuncao={criarFuncao} />
             </div>
             {fixas.length > 0 && <p className="text-xs text-muted-foreground">As funções com cadeado vêm do cargo no RH: mudam-se no cargo.</p>}
-            <Suspense fallback={null}><AcessoDoTecnicoLigado pessoaId={pessoa} nome={tecnico.n} /></Suspense>
+            <Suspense fallback={null}>
+              <AcessoDoTecnicoLigado pessoaId={pessoa} nome={tecnico.n} emailFicha={contacto0?.email ?? ""} emailPorGravar={emailPorGravar} irParaEmail={contacto0 ? irParaEmail : undefined} />
+            </Suspense>
             {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
             <div className="sticky bottom-0 -mx-6 -mb-6 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background/95 px-6 py-3 backdrop-blur">
               <a href={`/rh-exemplo/pessoas/${pessoa}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-primary hover:underline">

@@ -2,14 +2,16 @@
 // (EditarFuncoesTecnico: o chip «Nome · ofício» do Estúdio da obra › Equipa, e a mesma janela em Equipas de obra e na área dos acessos).
 // Mostra o estado (sem acesso, convite enviado, ativo, desativado), o e-mail e a função, e um próximo passo à vista para cada estado.
 // Só recebe a `fonte` (estadoAcessoTecnico.FonteAcesso): as ações e as regras são as da área «Acessos à Olyvia», sem duplicar.
-// Vive DENTRO do formulário da janela: por isso não tem <form> próprio, os botões são type="button" e o Enter no e-mail cria o acesso
-// (em vez de gravar as funções).
+// Vive DENTRO do formulário da janela: por isso não tem <form> próprio e os botões são type="button".
+// 10/12 (Rúben: «só a partir do email é que é possível gerar o acesso»): o acesso dá-se sempre com o e-mail da ficha (o campo E-mail, por
+// cima). Sem e-mail gravado, o botão fica desligado e leva ao campo. Se o e-mail da ficha não for o de entrada, diz-se a diferença; o login
+// não muda sozinho.
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, KeyRound, Link2, Loader2, MessageCircle, RefreshCw, RotateCcw, Share2, UserX } from "lucide-react";
+import { AlertTriangle, Check, Copy, KeyRound, Link2, Loader2, Mail, MessageCircle, RefreshCw, RotateCcw, Share2, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { mensagemParaTecnico, mensagemPrimeiraEntrada } from "./acessosTecnicos";
-import { FUNCAO_TECNICO_FORA, ROTULO_ESTADO, type EstadoDoAcesso, type FonteAcesso, type LinkDado, type ResultadoLink } from "./estadoAcessoTecnico";
+import { diferencaDeEmail, FUNCAO_TECNICO_FORA, ROTULO_ESTADO, type EstadoDoAcesso, type FonteAcesso, type LinkDado, type ResultadoLink } from "./estadoAcessoTecnico";
 
 const COR: Record<EstadoDoAcesso, { pilula: string; ponto: string }> = {
   sem: { pilula: "bg-muted text-muted-foreground", ponto: "bg-muted-foreground/60" },
@@ -18,11 +20,18 @@ const COR: Record<EstadoDoAcesso, { pilula: string; ponto: string }> = {
   desativado: { pilula: "bg-destructive/10 text-destructive", ponto: "bg-destructive" },
 };
 
-export function AcessoDoTecnico({ fonte, nome }: { fonte: FonteAcesso; nome: string }) {
+export function AcessoDoTecnico({ fonte, nome, emailFicha, emailPorGravar = false, irParaEmail }: {
+  fonte: FonteAcesso; nome: string;
+  /** O e-mail gravado na ficha: o único com que se dá acesso. */
+  emailFicha: string;
+  /** Escreveu-se outro e-mail na ficha e ainda não se gravou. */
+  emailPorGravar?: boolean;
+  /** Leva ao campo E-mail da ficha. */
+  irParaEmail?: () => void;
+}) {
   const { acesso: a } = fonte;
   const primeiro = nome.split(" ")[0] || nome;
   const [dar, setDar] = useState(false);
-  const [email, setEmail] = useState("");
   const [funcao, setFuncao] = useState(""); // "" = técnico de fora (o acesso mais curto)
   const [novaFuncao, setNovaFuncao] = useState<string | null>(null);
   const [confirmar, setConfirmar] = useState(false);
@@ -32,9 +41,9 @@ export function AcessoDoTecnico({ fonte, nome }: { fonte: FonteAcesso; nome: str
   const [link, setLink] = useState<LinkDado | null>(null);
   const [copiado, setCopiado] = useState(false);
   const copiarRef = useRef<HTMLButtonElement>(null);
-  const emailRef = useRef<HTMLInputElement>(null);
+  const funcaoRef = useRef<HTMLSelectElement>(null);
   useEffect(() => { if (link) copiarRef.current?.focus(); }, [link]);
-  useEffect(() => { if (dar) emailRef.current?.focus(); }, [dar]);
+  useEffect(() => { if (dar) funcaoRef.current?.focus(); }, [dar]);
 
   const correr = async (f: () => Promise<ResultadoLink | { ok: true } | { ok: false; erro: string }>) => {
     setAFazer(true); setErro(null); setAviso(null);
@@ -45,11 +54,15 @@ export function AcessoDoTecnico({ fonte, nome }: { fonte: FonteAcesso; nome: str
     if ("aviso" in r && r.aviso) setAviso(r.aviso);
     return true;
   };
-  const abrirDar = () => { setEmail(fonte.emailProposto); setFuncao(""); setErro(null); setDar(true); };
+  const email = emailFicha.trim();
+  // só com o e-mail gravado na ficha (o que se escreveu e não se gravou ainda não conta)
+  const podeDar = !!email && !emailPorGravar;
+  const abrirDar = () => { setFuncao(""); setErro(null); setDar(true); };
   const criar = () => {
-    if (!email.trim() || aFazer) return;
-    void correr(() => fonte.darAcesso({ email: email.trim(), funcaoId: funcao })).then((ok) => { if (ok) setDar(false); });
+    if (!podeDar || aFazer) return;
+    void correr(() => fonte.darAcesso({ email, funcaoId: funcao })).then((ok) => { if (ok) setDar(false); });
   };
+  const diferenca = diferencaDeEmail(a, email);
   const copiar = async (url: string) => { try { await navigator.clipboard.writeText(url); setCopiado(true); } catch { setCopiado(false); } };
   const texto = (l: LinkDado) => (l.primeira ? mensagemPrimeiraEntrada : mensagemParaTecnico)(nome, fonte.empresa, l.url);
   const cor = COR[a.estado];
@@ -103,20 +116,29 @@ export function AcessoDoTecnico({ fonte, nome }: { fonte: FonteAcesso; nome: str
             </div>
           )}
 
-          {/* SEM ACESSO: o próximo passo é dar acesso */}
-          {a.estado === "sem" && !dar && !link && (
+          {/* SEM ACESSO: o próximo passo é dar acesso, com o e-mail da ficha */}
+          {a.estado === "sem" && !podeDar && !link && (
+            <div className="space-y-3 rounded-xl bg-muted/40 p-3">
+              <p className="flex items-start gap-2 text-sm"><Mail className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span id="acesso-sem-email">{emailPorGravar
+                  ? `Grave a ficha primeiro. O acesso usa o e-mail gravado de ${primeiro}.`
+                  : `Para dar acesso, ponha primeiro o e-mail de ${primeiro} na ficha, aqui em cima, e grave. É com ele que entra na Olyvia.`}</span>
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {irParaEmail && <Button type="button" variant="outline" className="min-h-11" onClick={irParaEmail}><Mail className="mr-1.5 h-4 w-4" aria-hidden="true" />{emailPorGravar ? "Ver o e-mail" : "Pôr o e-mail"}</Button>}
+                <Button type="button" className="min-h-11" disabled aria-describedby="acesso-sem-email"><KeyRound className="mr-1.5 h-4 w-4" aria-hidden="true" />Dar acesso a {primeiro}</Button>
+              </div>
+            </div>
+          )}
+          {a.estado === "sem" && podeDar && !dar && !link && (
             <Button type="button" className="min-h-11 w-full sm:w-auto" onClick={abrirDar}><KeyRound className="mr-1.5 h-4 w-4" aria-hidden="true" />Dar acesso a {primeiro}</Button>
           )}
-          {a.estado === "sem" && dar && (
+          {a.estado === "sem" && podeDar && dar && (
             <div role="group" aria-label={`Dar acesso a ${nome}`} className="space-y-3 rounded-xl bg-muted/40 p-3">
-              <label className="grid gap-1 text-sm font-medium">E-mail (é com ele que entra)
-                <input ref={emailRef} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" placeholder="nome@exemplo.pt"
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); criar(); } }}
-                  className="h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-[15px] font-normal" />
-              </label>
+              <p className="text-sm">Entra com o e-mail da ficha: <b className="break-all font-medium">{email}</b></p>
               {fonte.podeDarConta && fonte.funcoes.length > 0 && (
                 <label className="grid gap-1 text-sm font-medium">Função
-                  <select value={funcao} onChange={(e) => setFuncao(e.target.value)} className="h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-[15px] font-normal">
+                  <select ref={funcaoRef} value={funcao} onChange={(e) => setFuncao(e.target.value)} className="h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-[15px] font-normal">
                     <option value="">{FUNCAO_TECNICO_FORA} (só o seu dia e a agenda)</option>
                     {fonte.funcoes.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}
                   </select>
@@ -126,9 +148,18 @@ export function AcessoDoTecnico({ fonte, nome }: { fonte: FonteAcesso; nome: str
                 ? "Fica com a conta da empresa e esta função. Recebe o link da primeira entrada e escolhe a password."
                 : "Vê só o seu dia nas obras e a sua agenda. Recebe um link e escolhe a password."}</p>
               <div className="flex flex-wrap gap-2">
-                <Button type="button" className="min-h-11" disabled={aFazer || !email.trim()} onClick={criar}>{aFazer ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : <Link2 className="mr-1.5 h-4 w-4" aria-hidden="true" />}{aFazer ? "A criar…" : "Criar o acesso"}</Button>
+                <Button type="button" className="min-h-11" disabled={aFazer} onClick={criar}>{aFazer ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : <Link2 className="mr-1.5 h-4 w-4" aria-hidden="true" />}{aFazer ? "A criar…" : "Criar o acesso"}</Button>
                 <Button type="button" variant="ghost" className="min-h-11" onClick={() => { setDar(false); setErro(null); }}>Cancelar</Button>
               </div>
+            </div>
+          )}
+
+          {/* o e-mail da ficha não é o de entrada: não se troca o login sozinho */}
+          {diferenca && (
+            <div role="note" className="space-y-1 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-950 dark:text-amber-100">
+              <p className="flex items-start gap-2 font-medium"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />O e-mail da ficha não é o e-mail com que entra.</p>
+              <p className="break-all">Na ficha: <b className="font-medium">{diferenca.ficha}</b>. Entra com: <b className="font-medium">{diferenca.entra}</b>.</p>
+              <p>{diferenca.comoResolver}</p>
             </div>
           )}
 
