@@ -1,4 +1,5 @@
-import { translations } from "@/translations/index";
+// 10/12: a tabela fundida (as línguas carregadas: a do utilizador e o inglês), em vez da tabela inteira de todas as línguas
+import { tabelaFundida } from "@/translations/tabelaFundida";
 
 type Language = "en" | "pt" | "es" | "fr" | "de";
 
@@ -19,7 +20,7 @@ function getCurrentLanguage(): Language {
 
 function translate(key: string): string {
   const lang = getCurrentLanguage();
-  const table = translations as unknown as Record<string, Record<string, string>>;
+  const table = tabelaFundida;
   return table[lang]?.[key] || table.en?.[key] || key;
 }
 

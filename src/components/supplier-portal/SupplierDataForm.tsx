@@ -5,7 +5,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { PhoneInput, type PhoneInputLabels } from "@/components/PhoneInput";
-import { translations } from "@/translations/index";
+// 10/12: a tabela fundida (carregada por língua no build) em vez da tabela inteira de todas as línguas
+import { tabelaFundida } from "@/translations/tabelaFundida";
+import { useLinguaCarregada } from "@/translations/carregarTraducoes";
 import { useToast } from "@/hooks/use-toast";
 import { seVazio, useMoradaPorCodigoPostal } from "@/hooks/useMoradaPorCodigoPostal";
 import { ehPortugal } from "@/lib/addresses/procurarCodigoPostal";
@@ -30,7 +32,7 @@ import { marcarMensagem, resolverMensagemMarcada, usePortalT } from "@/portal-i1
 
 /** Nome de um país (chave em inglês) no idioma do portal; sem tradução fica o nome em inglês. */
 function nomeDoPais(nome: string, idioma: string): string {
-  const doIdioma = (translations as unknown as Record<string, Record<string, string> | undefined>)[idioma];
+  const doIdioma = tabelaFundida[idioma] as Record<string, string> | undefined;
   return doIdioma?.[`countries.${nome}`] ?? nome;
 }
 
@@ -61,6 +63,8 @@ interface SupplierDataFormProps {
 export function SupplierDataForm({ initial, submitLabel, idPrefix, onSaved, onNoAccess, className, extraFields, beforeSave }: SupplierDataFormProps) {
   const { toast } = useToast();
   const { t, idioma } = usePortalT();
+  // os nomes dos países no idioma do portal: carrega essa língua se faltar (até lá ficam em inglês, como sem tradução)
+  const versaoTextos = useLinguaCarregada(idioma);
   // Os erros por campo ficam em estado como mensagens com a CHAVE (marcadas) e traduzem-se ao mostrar:
   // mudar de idioma com o erro visível muda também o erro.
   const messages = useMemo(() => supplierDataMessages(marcarMensagem), []);
@@ -73,7 +77,8 @@ export function SupplierDataForm({ initial, submitLabel, idPrefix, onSaved, onNo
       telefone: t("sp.dados.form.telefoneCampo"),
       nomesDosPaises: (nome: string) => nomeDoPais(nome, idioma),
     }),
-    [t, idioma],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- versaoTextos: chegaram os textos do idioma
+    [t, idioma, versaoTextos],
   );
   const [values, setValues] = useState<SupplierDataFormValues>(() => toFormValues(initial.data));
   // Base de comparação do payload (só vai o que mudou). Passa a ser o que se

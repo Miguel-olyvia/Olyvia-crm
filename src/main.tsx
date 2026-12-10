@@ -5,6 +5,7 @@ import { createRoot } from "react-dom/client";
 import * as Sentry from "@sentry/react";
 import "./index.css";
 import { LanguageProvider } from "./contexts/LanguageContext";
+import { carregarLingua } from "./translations/carregarTraducoes";
 import { initAnalytics } from "./lib/analytics/posthog";
 import {
   beforeBreadcrumb,
@@ -171,7 +172,10 @@ const renderLoadFailure = (error: unknown) => {
 
 const loadApp = async () => {
   try {
-    const { default: App } = await import("./App.tsx");
+    // 10/12 (desempenho): no build as traduções vêm por língua; a guardada (a mesma regra do LanguageContext) e o inglês, que é a reserva
+    // do `t()`, carregam-se ao mesmo tempo que a app. Um erro aqui segue o caminho de um chunk em falta (recarregar uma vez).
+    const linguaGuardada = (() => { try { return localStorage.getItem("language") || "en"; } catch { return "en"; } })();
+    const [{ default: App }] = await Promise.all([import("./App.tsx"), carregarLingua("en"), carregarLingua(linguaGuardada)]);
     root.render(
       <LanguageProvider>
         <App />

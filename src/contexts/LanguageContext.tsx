@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { carregarLingua } from '@/translations/carregarTraducoes';
 
 type Language = 'en' | 'pt' | 'es' | 'fr' | 'de';
 
@@ -28,7 +29,9 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, [language]);
 
   const setLanguage = useCallback((lang: Language) => {
-    setLanguageState(lang);
+    // 10/12: no build cada língua vem à parte; troca-se quando os textos chegarem (com erro, troca na mesma e fica o inglês)
+    carregarLingua(lang).catch((e) => console.warn(`Não foi possível carregar os textos em «${lang}»; fica o inglês.`, e))
+      .finally(() => setLanguageState(lang));
   }, []);
 
   // Memoized so consumers of useLanguage() only see a new context value when

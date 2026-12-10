@@ -9,12 +9,15 @@ import sleepingSheep from "@/assets/sleeping-sheep.jpg";
 import olyviaLogo from "@/assets/olyvia-logo.png";
 import olyviaIcon from "@/assets/olyvia-icon.png";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { translations } from "@/translations";
+import { tabelaFundida } from "@/translations/tabelaFundida";
+import { useLinguaCarregada } from "@/translations/carregarTraducoes";
 
 const Landing = () => {
   const navigate = useNavigate();
   const { language } = useLanguage();
-  const t = translations[language];
+  // 10/12: a língua vem à parte no build (carregarTraducoes); sem ela ainda, o inglês, que se carrega sempre ao arrancar
+  useLinguaCarregada(language);
+  const t = tabelaFundida[language] ?? tabelaFundida.en ?? {};
   const [expandedProduct, setExpandedProduct] = useState<string | null>(null);
 
   const features = [
