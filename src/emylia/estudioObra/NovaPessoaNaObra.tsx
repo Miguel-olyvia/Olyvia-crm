@@ -7,7 +7,7 @@
 //    faz (os ofícios do Catálogo, por toque). Ficam no RH com um cargo de técnico de obra (o de subempreiteiro, se existir) e os ofícios
 //    escolhidos; o resto da ficha completa-se depois no RH. Sem convite (sem conta). Entram logo nas equipas desta página, sem recarregar.
 //  · Completa: a ficha toda do RH, como antes.
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Building2, Check, ChevronDown, ClipboardList, Loader2, Lock, Phone, Plus, Search, Sparkles, Trash2, UserPlus, X, Zap } from "lucide-react";
 import { NovaPessoaDialogo } from "@/components/hr/NovaPessoaDialogo";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -23,6 +23,8 @@ import type { FichaTecnico } from "../equipa/tecnicos";
 import { guardarEquipasObra, lerEquipasObra, useEquipasObra } from "../equipa/equipasObra";
 import { orgDoModoReal } from "../acessosPortal";
 import { supabase } from "@/integrations/supabase/client";
+// 10/12: a secção «Acesso à Olyvia» do técnico (estado, e-mail, função e as ações de quem gere acessos); carrega quando a janela abre
+const AcessoDoTecnicoLigado = lazy(() => import("@/components/utilizadores-perfis/hooks/useAcessoDoTecnico"));
 
 /** Um ofício do Catálogo (o perfil: a chave e o nome). */
 export interface OficioEscolha { id: string; n: string }
@@ -489,7 +491,10 @@ export function EditarFuncoesTecnico({ tecnico, oficios = [], fechar, aoGravar, 
           </div>
         </DialogHeader>
         {lidos === null ? (
-          <p role="status" className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />A ler as funções…</p>
+          <>
+            <p role="status" className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />A ler as funções…</p>
+            <Suspense fallback={null}><AcessoDoTecnicoLigado pessoaId={pessoa} nome={tecnico.n} /></Suspense>
+          </>
         ) : (
           <form className="space-y-5" onSubmit={(e) => { e.preventDefault(); void gravar(); }}>
             {nome0 && (
@@ -506,6 +511,7 @@ export function EditarFuncoesTecnico({ tecnico, oficios = [], fechar, aoGravar, 
               <FuncoesDoTecnico n={1} lista={lista} escolhidas={escolhidas} fixas={fixas} mudar={setEscolhidas} criarFuncao={criarFuncao} />
             </div>
             {fixas.length > 0 && <p className="text-xs text-muted-foreground">As funções com cadeado vêm do cargo no RH: mudam-se no cargo.</p>}
+            <Suspense fallback={null}><AcessoDoTecnicoLigado pessoaId={pessoa} nome={tecnico.n} /></Suspense>
             {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
             <div className="sticky bottom-0 -mx-6 -mb-6 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background/95 px-6 py-3 backdrop-blur">
               <a href={`/rh-exemplo/pessoas/${pessoa}`} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-primary hover:underline">
