@@ -4682,6 +4682,46 @@ function lggApoio(R) {
   };
 }
 
+/* 10/12 · o raio máximo à volta de um passo: metade da distância ao passo vizinho (e sem entrar nas caixas Dinheiro/Compras/Equipas),
+   menos uma margem; nunca menos que o passo + 14 */
+function lggRaioMax(P, i) {
+  const p = P[i], M = 6;
+  const viz = [P[i - 1], P[i + 1]].filter(Boolean).map(q => Math.hypot(q.x - p.x, q.y - p.y) / 2 - M);
+  const cx = LGG_AP.map(a => Math.hypot(Math.max(Math.abs(p.x - a.x) - 92, 0), Math.max(Math.abs(p.y - a.y) - 30, 0)) - M);
+  return Math.max(p.r + 14, Math.min(Infinity, ...viz, ...cx));
+}
+/* os negócios à volta de um passo: com poucos, os anéis de 24 de sempre; se os anéis passarem do raio máximo, um disco em espiral
+   (ângulo de ouro) entre o passo e o raio máximo, com bolinhas mais pequenas (mínimo 2,5 px); se nem assim couberem, primeiro os
+   parados, depois os outros, e o resto fica no selo «+N». O negócio seguido aparece sempre. */
+const LGG_OURO = 2.39996;
+function lggDisco(P, i, xs, segue) {
+  const p = P[i], R = lggRaioMax(P, i), n = xs.length;
+  const aneis = Math.ceil(n / 24), maxR = xs.some(r => segue && segue === r) ? 7 : xs.some(r => r.parado) ? 5.5 : 4.5;
+  if (!n || p.r + 11 + (aneis - 1) * 11 + maxR <= R) {
+    return { R, disco: false, mais: 0, dots: xs.map((r, j) => {
+      const anel = Math.floor(j / 24), cap = Math.min(24, n - anel * 24), ang = -Math.PI / 2 + (2 * Math.PI * (j % 24)) / cap, rr = p.r + 11 + anel * 11;
+      return { r, x: p.x + rr * Math.cos(ang), y: p.y + rr * Math.sin(ang), rad: r.parado ? 5.5 : 4.5 };
+    }) };
+  }
+  const PR = 5.5 / 4.5, K = 0.4; // parado proporcionalmente maior; raio ≈ 0,4 × o espaço de cada bolinha
+  const cabe = d => { const a = p.r + 3 + d * PR, b = R - d * PR; return b > a ? Math.floor((Math.PI * (b * b - a * a)) / ((d / K) ** 2)) : 0; };
+  let d = 4.5; while (d > 2.5 && cabe(d) < n) d = Math.max(2.5, +(d - 0.1).toFixed(2));
+  const cap = Math.max(1, cabe(d));
+  const ord = [...xs.filter(r => r.parado), ...xs.filter(r => !r.parado)];
+  let vis = ord.slice(0, cap);
+  const eu = segue && xs.includes(segue) ? segue : null;
+  if (eu && !vis.includes(eu)) {
+    let k = vis.length - 1; while (k > 0 && vis[k].parado) k--; // sai o último dos outros (se só houver parados, o último parado)
+    vis = [...vis.slice(0, k), ...vis.slice(k + 1), eu];
+    vis = [...vis.filter(r => r.parado), ...vis.filter(r => !r.parado)];
+  }
+  const a = p.r + 3 + d * PR, b = R - d * PR, m = vis.length, rad = +d.toFixed(2), radP = +(d * PR).toFixed(2);
+  return { R, disco: true, mais: n - m, dots: vis.map((r, k) => {
+    const rr = Math.sqrt(a * a + ((k + 0.5) / m) * (b * b - a * a)), ang = -Math.PI / 2 + k * LGG_OURO;
+    return { r, x: p.x + rr * Math.cos(ang), y: p.y + rr * Math.sin(ang), rad: r.parado ? radP : rad };
+  }) };
+}
+
 function lggRedeHtml(G, R) {
   const maxE = Math.max(1, ...G.et.map(e => e.eur)), AP = lggApoio(R);
   const segue = LGG.sel ? G.xs.find(r => String(r.n.numero) === LGG.sel) : null;
@@ -4696,15 +4736,17 @@ function lggRedeHtml(G, R) {
   const apL = LGG_AP.flatMap(a => a.liga.map(k => { const p = P[LGG_IX[k]]; return `<line class="lgg-ea${segue ? " fx" : ""}" x1="${p.x}" y1="${p.y}" x2="${a.x}" y2="${a.y}"></line>`; })).join("");
   const nos = G.et.map((e, i) => {
     const p = P[i], pr = e.parados.length, cls = pr ? "pr" : e.n ? "ok" : "vz", sel = LGG.f === e.k;
-    const dots = e.xs.map((r, j) => {
-      const anel = Math.floor(j / 24), cap = Math.min(24, e.xs.length - anel * 24), ang = -Math.PI / 2 + (2 * Math.PI * (j % 24)) / cap, rr = p.r + 11 + anel * 11;
+    const L = lggDisco(P, i, e.xs, segue), tabTodos = L.dots.length <= 40;
+    const dots = L.dots.map(({ r, x: cx, y: cy, rad }) => {
       const eu = segue && segue === r;
-      return `<circle class="lgg-dn${r.parado ? " pr" : ""}${eu ? " eu" : ""}${r.n.ok ? "" : " xt"}" cx="${(p.x + rr * Math.cos(ang)).toFixed(1)}" cy="${(p.y + rr * Math.sin(ang)).toFixed(1)}" r="${eu ? 7 : r.parado ? 5.5 : 4.5}" data-lggn="${r.n.numero}" tabindex="0" role="button" aria-label="${esc(`Nº ${r.n.numero}, ${txt(nm(r.n.cliente))}, ${eur(r.pf)}${r.parado ? ", parado: " + r.porque : ""}. Abrir o percurso.`)}"><title>${esc(`Nº ${r.n.numero} · ${txt(nm(r.n.cliente))} · ${eur(r.pf)}${r.parado ? " · parado: " + r.porque : ""}`)}</title></circle>`;
+      return `<circle class="lgg-dn${r.parado ? " pr" : ""}${eu ? " eu" : ""}${r.n.ok ? "" : " xt"}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${eu ? 7 : rad}" data-lggn="${r.n.numero}" tabindex="${tabTodos || eu || r.parado ? "0" : "-1"}" role="button" aria-label="${esc(`Nº ${r.n.numero}, ${txt(nm(r.n.cliente))}, ${eur(r.pf)}${r.parado ? ", parado: " + r.porque : ""}. Abrir o percurso.`)}"><title>${esc(`Nº ${r.n.numero} · ${txt(nm(r.n.cliente))} · ${eur(r.pf)}${r.parado ? " · parado: " + r.porque : ""}`)}</title></circle>`;
     }).join("");
-    const lab = i % 2 ? p.y + p.r + 30 + (e.xs.length > 24 ? 11 : 0) : p.y - p.r - 34 - (e.xs.length > 24 ? 11 : 0);
+    // em disco o rótulo sai para fora do raio máximo (nos anéis fica onde estava)
+    const lab = i % 2 ? p.y + Math.max(p.r + 30 + (e.xs.length > 24 ? 11 : 0), L.disco ? L.R + 14 : 0) : p.y - Math.max(p.r + 34 + (e.xs.length > 24 ? 11 : 0), L.disco ? L.R + 22 : 0);
+    const mais = L.mais ? `<g class="lgg-mais" data-lggf="${e.k}" tabindex="0" role="button" aria-label="${esc(`Mais ${L.mais} negócios neste passo; carrega no passo para ver todos`)}"><title>${esc(`Mais ${L.mais} negócios neste passo; carrega no passo para ver todos`)}</title><text x="${p.x}" y="${i % 2 ? lab + 30 : lab - 17}">+${num(L.mais)}</text></g>` : "";
     return `<g class="lgg-nd ${cls}${sel ? " sel" : ""}${visto(i) ? "" : " fx"}" data-lggf="${e.k}" tabindex="0" role="button" aria-pressed="${sel}" aria-label="${esc(`${e.t}: ${e.n} negócios, ${eur(e.eur)} sem IVA${pr ? `, ${pr} parados` : ""}. Ver a lista.`)}">
       <circle class="c" cx="${p.x}" cy="${p.y}" r="${p.r.toFixed(1)}"></circle><text class="n" x="${p.x}" y="${p.y + 6}">${num(e.n)}</text>
-      <text class="t" x="${p.x}" y="${lab}">${esc(e.t)}</text><text class="e" x="${p.x}" y="${lab + 15}">${e.n ? eur(e.eur) : "vazio"}${pr ? ` · ${pr} parado${pr > 1 ? "s" : ""}` : ""}</text></g>${dots}`;
+      <text class="t" x="${p.x}" y="${lab}">${esc(e.t)}</text><text class="e" x="${p.x}" y="${lab + 15}">${e.n ? eur(e.eur) : "vazio"}${pr ? ` · ${pr} parado${pr > 1 ? "s" : ""}` : ""}</text></g>${dots}${mais}`;
   }).join("");
   const ap = LGG_AP.map(a => { const v = AP[a.k], sel = LGG.ap === a.k;
     return `<g class="lgg-ap${sel ? " sel" : ""}${segue ? " fx" : ""}" data-lgga="${a.k}" tabindex="0" role="button" aria-pressed="${sel}" aria-label="${esc(`${a.t}: ${v.v} ${v.s}. Ver os números.`)}">

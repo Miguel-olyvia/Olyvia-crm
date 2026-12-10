@@ -1578,6 +1578,7 @@
 .cg-root .lgg-dn{fill:hsl(var(--primary)/.75);stroke:hsl(var(--card));stroke-width:1.2;cursor:pointer;outline:none}.cg-root .lgg-dn.xt{fill:hsl(var(--muted-foreground)/.6)}
 .cg-root .lgg-dn.pr{fill:hsl(var(--destructive));animation:lggPisca 1.6s ease-in-out infinite}.cg-root .lgg-dn:hover,.cg-root .lgg-dn:focus-visible{stroke:hsl(var(--foreground));stroke-width:2}
 .cg-root .lgg-dn.eu{fill:hsl(var(--warning));stroke:hsl(var(--foreground));stroke-width:2}
+.cg-root .lgg-mais{cursor:pointer;outline:none}.cg-root .lgg-mais text{font-size:11px;font-weight:700;fill:hsl(var(--muted-foreground))!important;paint-order:stroke;stroke:hsl(var(--card));stroke-width:3px}.cg-root .lgg-mais:hover text,.cg-root .lgg-mais:focus-visible text{fill:hsl(var(--primary))!important;text-decoration:underline}
 @keyframes lggPisca{50%{opacity:.35}}@media (prefers-reduced-motion:reduce){.cg-root .lgg-dn.pr{animation:none}}
 .cg-root .lgg-ap{cursor:pointer;outline:none}.cg-root .lgg-ap rect:first-child{fill:hsl(var(--card));stroke:hsl(var(--border));stroke-width:1.5}
 .cg-root .lgg-ap:hover rect:first-child,.cg-root .lgg-ap:focus-visible rect:first-child,.cg-root .lgg-ap.sel rect:first-child{stroke:hsl(var(--primary));stroke-width:2.5}
