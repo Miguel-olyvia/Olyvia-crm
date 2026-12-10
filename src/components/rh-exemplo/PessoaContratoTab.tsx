@@ -81,8 +81,21 @@
  * (`hr.pessoas.documentos.emitir`) que o abre em Documentos. A LISTAGEM dos
  * documentos continua so em Documentos -- este separador nunca a mostra,
  * so o atalho de criacao.
+ *
+ * LER O CONTRATO ANEXADO COM IA (10/12)
+ * -------------------------------------
+ * Depois de anexar um contrato (tipo «contrato», PDF) por esse atalho, o
+ * separador le-o com a Edge `hr-ler-contrato` (`useLerContratoPdf`) e
+ * PRE-PREENCHE o rascunho (`preencherDoPdf`): so campos do formulario, nunca
+ * por cima do que a pessoa ja mudou, e nada se grava -- «Criar»/«Actualizar»
+ * continua a ser o unico caminho, com as mesmas validacoes. O aviso
+ * (`ContratoLeituraPdf`) diz o que veio do PDF e tem «Desfazer», que so repoe
+ * os campos que ainda tem o valor lido (o que se editou depois fica). So com
+ * `podeEditar` (sem ele o formulario nem se edita). Com um contrato em vigor,
+ * so se aplica se o documento anexado ficou ligado A ESSE contrato; senao o
+ * aviso diz «lido, nao aplicado» e o formulario nao muda.
  */
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -90,6 +103,14 @@ import { FileText, Loader2 } from "lucide-react";
 import { useTranslation } from "@/hooks/useTranslation";
 import { toast } from "@/lib/toast";
 import { type OpcaoVinculoDocumento } from "@/components/rh-exemplo/AnexarContratoAssinadoDialog";
+import { ContratoLeituraPdf } from "@/components/rh-exemplo/contrato/ContratoLeituraPdf";
+import {
+  camposAindaDoPdf,
+  desfazerPreenchimento,
+  preencherDoPdf,
+  type CampoDoPdf,
+} from "@/components/rh-exemplo/contrato/preencherDoPdf";
+import { useLerContratoPdf } from "@/components/rh-exemplo/hooks/useLerContratoPdf";
 import { CamposTocadosProvider } from "@/components/rh-exemplo/form/Campos";
 import { ContratoAtalhosDocumentos } from "@/components/rh-exemplo/contrato/ContratoAtalhosDocumentos";
 import { ContratoGrupoContrato } from "@/components/rh-exemplo/contrato/ContratoGrupoContrato";
@@ -114,7 +135,7 @@ import { problemasDosNumerosDoContrato } from "@/components/rh-exemplo/lib/contr
 import { PessoaVinculoHorasCard } from "@/components/rh-exemplo/PessoaVinculoHorasCard";
 import { PessoaRetribuicaoCard } from "@/components/rh-exemplo/PessoaRetribuicaoCard";
 import { CartaoDireitosSalariais } from "@/components/rh-exemplo/hooks/regrasSalariaisReal";
-import type { PessoaRetribuicao, PessoaVinculo, TipoTrabalho } from "@/components/rh-exemplo/tipos";
+import type { PessoaRetribuicao, PessoaVinculo, TipoDocumentoRH, TipoTrabalho } from "@/components/rh-exemplo/tipos";
 import type { HrCargo } from "@/components/rh-exemplo/hooks/useCargos";
 import type { HrCargoPeriodo } from "@/components/rh-exemplo/lib/cargosPeriodos";
 
@@ -242,11 +263,40 @@ export function PessoaContratoTab({
   const antiguidadeLida = activo === null || activo.data_antiguidade !== undefined;
 
   const [rascunho, setRascunho] = useState<RascunhoVinculo>(() => rascunhoDe(activo));
+  /**
+   * Leitura do PDF: `base` e o rascunho de partida (ou o resultado da ultima
+   * leitura) -- o que difere dela foi a pessoa que mudou, e o PDF nao lhe
+   * toca. `leituraPdf` guarda o que se preencheu e o estado anterior, para o
+   * aviso e o «Desfazer».
+   */
+  const [basePdf, setBasePdf] = useState<RascunhoVinculo>(() => rascunhoDe(activo));
+  const [leituraPdf, setLeituraPdf] = useState<{
+    preenchidos: CampoDoPdf[];
+    mantidos: CampoDoPdf[];
+    avisos: string[];
+    valores: Partial<RascunhoVinculo>;
+    /** Tudo o que a leitura mudou (para o «Desfazer» parcial). */
+    alterados: Partial<RascunhoVinculo>;
+    anterior: RascunhoVinculo;
+    baseAnterior: RascunhoVinculo;
+    /** A leitura ligou o interruptor do periodo experimental. */
+    ligouExperimental: boolean;
+    naoAplicado: boolean;
+  } | null>(null);
+  /** Muda a cada contrato recarregado: uma leitura que acabe depois disso ja nao se aplica. */
+  const geracaoPdf = useRef(0);
   useEffect(() => {
     setRascunho(rascunhoDe(activo));
+    setBasePdf(rascunhoDe(activo));
+    setLeituraPdf(null);
+    geracaoPdf.current += 1;
   }, [activo]);
 
   const experimental = useExperimentalDoContrato(rascunho, setRascunho, activo);
+  const leitorPdf = useLerContratoPdf();
+  /** O rascunho e o interruptor do experimental no instante em que a leitura acaba (a leitura demora segundos). */
+  const agoraPdf = useRef({ rascunho, temExperimental: experimental.temExperimental, basePdf });
+  agoraPdf.current = { rascunho, temExperimental: experimental.temExperimental, basePdf };
 
   // Termo certo: a data de fim acompanha o inicio e os meses (a vespera do dia
   // correspondente). Escrever a data a mao acerta os meses -- ver o grupo das datas.
@@ -303,6 +353,64 @@ export function PessoaContratoTab({
     if (!mostrarTodos && !tocados.has(campoId)) return null;
     return t(problema.mensagemKey);
   };
+
+  const aoContratoAnexado = async (ficheiro: File, tipo: TipoDocumentoRH, vinculoId: string | null) => {
+    // So o contrato: um aditamento ou outro documento nao preenche o «Novo contrato».
+    if (tipo !== "contrato") return;
+    const geracao = geracaoPdf.current;
+    // Aplica-se ao criar, ou se o PDF ficou ligado ao contrato em vigor que o formulario mostra; senao so se mostra o que se leu.
+    const aplicar = criandoContrato || (activo !== null && vinculoId === activo.id);
+    const lido = await leitorPdf.ler({ organizationId, pessoaId, ficheiro });
+    if (lido === null || geracao !== geracaoPdf.current) return; // uma leitura mais recente ou outro contrato ja carregado
+    if ("codigo" in lido) {
+      // O anexo ficou feito; so a leitura falhou (a mensagem diz isso mesmo).
+      toast.error(t(`hr.contrato.lerPdf.erro.${lido.codigo}`));
+      return;
+    }
+    const { rascunho: actual, temExperimental, basePdf: base } = agoraPdf.current;
+    const r = preencherDoPdf({ actual, base, campos: lido.campos, criandoContrato, antiguidadeLida });
+    const ligouExperimental = aplicar && r.ligarExperimental && !temExperimental;
+    setLeituraPdf({
+      preenchidos: r.preenchidos,
+      mantidos: r.mantidos,
+      avisos: lido.avisos,
+      valores: r.valores,
+      alterados: r.alterados,
+      anterior: actual,
+      baseAnterior: base,
+      ligouExperimental,
+      naoAplicado: !aplicar,
+    });
+    if (!aplicar || r.preenchidos.length === 0) return;
+    if (ligouExperimental) experimental.alternar(true);
+    setRascunho(r.rascunho);
+    setBasePdf(r.rascunho);
+  };
+
+  const desfazerLeituraPdf = () => {
+    if (!leituraPdf || leituraPdf.naoAplicado) return;
+    // So volta o que a leitura mudou E ainda tem o valor lido: o que a pessoa editou depois fica.
+    const { rascunho: reposto, restaurados } = desfazerPreenchimento(rascunho, leituraPdf.anterior, leituraPdf.alterados);
+    // O interruptor so se desliga se foi a leitura que o ligou e os dois campos voltaram a ficar vazios.
+    if (
+      leituraPdf.ligouExperimental &&
+      reposto.periodo_experimental_dias.trim() === "" &&
+      reposto.periodo_experimental_ate.trim() === ""
+    ) {
+      experimental.alternar(false);
+    }
+    setRascunho(reposto);
+    setBasePdf((base) => {
+      const nova = { ...base };
+      for (const campo of restaurados) (nova as Record<string, unknown>)[campo] = leituraPdf.baseAnterior[campo];
+      return nova;
+    });
+    setLeituraPdf(null);
+  };
+
+  const camposMarcadosPdf = leituraPdf && !leituraPdf.naoAplicado
+    ? camposAindaDoPdf(rascunho, leituraPdf.preenchidos, leituraPdf.valores)
+    : [];
 
   const gravar = async () => {
     if (rascunho.data_inicio.trim() === "") {
@@ -401,10 +509,20 @@ export function PessoaContratoTab({
               organizationId={organizationId}
               podeAnexarContratoAssinado={podeAnexarContratoAssinado}
               vinculosOpcoesDocumento={vinculosOpcoesDocumento}
+              aoContratoAnexado={
+                podeEditar ? (ficheiro, tipo, vinculoId) => void aoContratoAnexado(ficheiro, tipo, vinculoId) : undefined
+              }
             />
           </div>
         </CardHeader>
         <CardContent className="space-y-6">
+          <ContratoLeituraPdf
+            aLer={leitorPdf.aLer}
+            leitura={leituraPdf}
+            marcados={camposMarcadosPdf}
+            onDesfazer={desfazerLeituraPdf}
+            onFechar={() => setLeituraPdf(null)}
+          />
           <CamposTocadosProvider onTocar={tocar}>
             <ContratoGrupoContrato rascunho={rascunho} definir={definir} podeEditar={podeEditar} />
             <ContratoGrupoDatas

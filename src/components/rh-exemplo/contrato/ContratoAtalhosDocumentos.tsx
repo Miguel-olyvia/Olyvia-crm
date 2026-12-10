@@ -22,6 +22,7 @@ import { useTranslation } from "@/hooks/useTranslation";
 import { usePessoaDocumentos } from "@/components/rh-exemplo/hooks/usePessoaDocumentos";
 import {
   AnexarContratoAssinadoDialog,
+  type AnexarContratoAssinadoDialogProps,
   type OpcaoVinculoDocumento,
 } from "@/components/rh-exemplo/AnexarContratoAssinadoDialog";
 import { InserirDocumentoDialog } from "@/components/rh-exemplo/InserirDocumentoDialog";
@@ -33,6 +34,8 @@ interface ContratoAtalhosDocumentosProps {
   podeAnexarContratoAssinado: boolean;
   /** Vinculos desta pessoa, para o selector opcional dos dialogos. */
   vinculosOpcoesDocumento: OpcaoVinculoDocumento[];
+  /** Opcional: passa para `AnexarContratoAssinadoDialog` (so o «Anexar contrato ja assinado»; o aditamento nao le nada). */
+  aoContratoAnexado?: AnexarContratoAssinadoDialogProps["aoFicheiroAnexado"];
 }
 
 export function ContratoAtalhosDocumentos({
@@ -40,6 +43,7 @@ export function ContratoAtalhosDocumentos({
   organizationId,
   podeAnexarContratoAssinado,
   vinculosOpcoesDocumento,
+  aoContratoAnexado,
 }: ContratoAtalhosDocumentosProps) {
   const { t } = useTranslation();
   const dadosDocumentos = usePessoaDocumentos(pessoaId, false);
@@ -68,6 +72,7 @@ export function ContratoAtalhosDocumentos({
         criarPorUpload={dadosDocumentos.criarPorUpload}
         anexarFicheiro={dadosDocumentos.anexarFicheiro}
         saving={dadosDocumentos.saving}
+        aoFicheiroAnexado={aoContratoAnexado}
       />
       <InserirDocumentoDialog
         open={aCriarAditamento}

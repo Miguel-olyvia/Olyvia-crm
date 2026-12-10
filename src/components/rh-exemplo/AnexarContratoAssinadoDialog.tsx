@@ -40,6 +40,7 @@ import { useTranslation } from "@/hooks/useTranslation";
 import { toast } from "@/lib/toast";
 import { CampoSelect, CampoTexto } from "@/components/rh-exemplo/form/Campos";
 import { AnexarFicheiroDialog } from "@/components/rh-exemplo/AnexarFicheiroDialog";
+import { ficheiroEPdf } from "@/components/rh-exemplo/lib/ficheiroPdf";
 import { TIPOS_DOCUMENTO_RH, type PessoaDocumento, type TipoDocumentoRH } from "@/components/rh-exemplo/tipos";
 
 export interface OpcaoVinculoDocumento {
@@ -61,6 +62,13 @@ export interface AnexarContratoAssinadoDialogProps {
   }) => Promise<{ documentoId: string | null; erro: string | null }>;
   anexarFicheiro: (documentoId: string, ficheiro: File) => Promise<string | null>;
   saving: boolean;
+  /**
+   * Opcional (10/12): chamado DEPOIS de o ficheiro ficar anexado, e so se for um PDF, com o ficheiro e o tipo do documento.
+   * O separador Contratos usa-o para ler o contrato com IA e pre-preencher o «Novo contrato». Sem ele (Documentos) o fluxo e
+   * exactamente o mesmo de sempre. Nao muda o resultado do anexo: e so um aviso a quem chama. `vinculoId` e o contrato a que
+   * o documento ficou ligado no passo 1 (`null` sem ligacao).
+   */
+  aoFicheiroAnexado?: (ficheiro: File, tipo: TipoDocumentoRH, vinculoId: string | null) => void;
 }
 
 const RASCUNHO_VAZIO = { tipo: "contrato" as TipoDocumentoRH, titulo: "", vinculoId: "" };
@@ -74,6 +82,7 @@ export function AnexarContratoAssinadoDialog({
   criarPorUpload,
   anexarFicheiro,
   saving,
+  aoFicheiroAnexado,
 }: AnexarContratoAssinadoDialogProps) {
   const { t } = useTranslation();
   const [rascunho, setRascunho] = useState<{
@@ -125,6 +134,17 @@ export function AnexarContratoAssinadoDialog({
     fechar();
     setDocumentoParaAnexar(documentoNovo);
   };
+
+  // Sem `aoFicheiroAnexado` passa-se o `anexarFicheiro` de quem chama tal e qual (o mesmo comportamento de sempre).
+  const tipoParaAnexar = documentoParaAnexar?.tipo ?? null;
+  const vinculoParaAnexar = documentoParaAnexar?.vinculo_id ?? null;
+  const anexarEAvisar = aoFicheiroAnexado
+    ? async (documentoId: string, ficheiro: File) => {
+        const erro = await anexarFicheiro(documentoId, ficheiro);
+        if (!erro && tipoParaAnexar && ficheiroEPdf(ficheiro)) aoFicheiroAnexado(ficheiro, tipoParaAnexar, vinculoParaAnexar);
+        return erro;
+      }
+    : anexarFicheiro;
 
   return (
     <>
@@ -180,7 +200,7 @@ export function AnexarContratoAssinadoDialog({
       <AnexarFicheiroDialog
         documento={documentoParaAnexar}
         onOpenChange={(aberto) => !aberto && setDocumentoParaAnexar(null)}
-        anexarFicheiro={anexarFicheiro}
+        anexarFicheiro={anexarEAvisar}
         saving={saving}
       />
     </>
