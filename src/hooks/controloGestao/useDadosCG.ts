@@ -23,7 +23,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import { useCompany } from "@/contexts/CompanyContext";
 import { hrRpc } from "@/lib/hr/hrDb";
-import { montarD, type BaseCG, type EquipObrasCG, type ExtraCG, type FontesCG, type LinhagemCG, type SaudeCG } from "@/emylia/controloGestao/montarDados";
+import { montarD, type BaseCG, type EquipObrasCG, type ExtraCG, type FontesCG, type LinhagemCG, type QualidadeCG, type SaudeCG } from "@/emylia/controloGestao/montarDados";
 import linhagemApp from "@/emylia/controloGestao/linhagem.app.json";
 
 export type EstadoCG = "a_carregar" | "ok" | "recusado" | "indisponivel" | "erro" | "sem_organizacao";
@@ -74,7 +74,8 @@ export const CG_ESPERAS_1A_LEITURA = [2_000, 5_000, 10_000, 20_000] as const;
 export const CG_TENTATIVAS_1A_LEITURA = CG_ESPERAS_1A_LEITURA.length;
 
 /** Leituras da 2.ª fase: cada uma tenta de novo sozinha até 2 vezes (3 s, 8 s); se mesmo assim falhar, a secção fica «—» e fica no log. */
-export const CG_SECUNDARIAS = ["cg_ler_fontes", "cg_ler_saude", "cg_ler_equipamentos_obras"] as const;
+// 11/12 · + cg_ler_qualidade (cartão «Qualidade dos dados» em Ligações: só contagens)
+export const CG_SECUNDARIAS = ["cg_ler_fontes", "cg_ler_saude", "cg_ler_equipamentos_obras", "cg_ler_qualidade"] as const;
 export type SecundariaCG = (typeof CG_SECUNDARIAS)[number];
 export const CG_ESPERAS_SECUNDARIAS = [3_000, 8_000] as const;
 
@@ -216,8 +217,8 @@ export function useDadosCG() {
   const secOrg = sec && sec.org === org ? sec.v : null;
   const dados = useMemo<DadosCG | null>(() => {
     if (!bruto) return null;
-    const [fontes, saude, eqObras] = secOrg ?? [null, null, null];
-    const D = montarD(bruto.base, bruto.extra, linhagemApp as LinhagemCG, saude as SaudeCG | null, fontes as FontesCG | null, eqObras as EquipObrasCG | null);
+    const [fontes, saude, eqObras, qualidade] = secOrg ?? [null, null, null, null];
+    const D = montarD(bruto.base, bruto.extra, linhagemApp as LinhagemCG, saude as SaudeCG | null, fontes as FontesCG | null, eqObras as EquipObrasCG | null, (qualidade ?? null) as QualidadeCG | null);
     return { D, geradoEm: bruto.geradoEm, versao: bruto.versao, org: bruto.org, impressao: impressaoDados(D) };
   }, [bruto, secOrg]);
 

@@ -295,6 +295,31 @@ describe("useDadosCG · duas fases e novas tentativas parciais", () => {
   it("a impressão pergunta-se de 20 em 20 s", async () => {
     const { CG_INTERVALO_MS, CG_SECUNDARIAS } = await import("./useDadosCG");
     expect(CG_INTERVALO_MS).toBe(20_000);
-    expect([...CG_SECUNDARIAS]).toEqual(["cg_ler_fontes", "cg_ler_saude", "cg_ler_equipamentos_obras"]);
+    expect([...CG_SECUNDARIAS]).toEqual(["cg_ler_fontes", "cg_ler_saude", "cg_ler_equipamentos_obras", "cg_ler_qualidade"]);
+  });
+
+  // 11/12 · cartão «Qualidade dos dados»: a qualidade (só contagens) e a saúde em bruto chegam a D na mesma atualização da 2.ª fase
+  it("cg_ler_qualidade é secundária: D.qual e D.saude chegam com as outras, depois da 1.ª fase", async () => {
+    const ordem: string[] = [];
+    const SAUDE = { "t.stocks": { n: 2, total: 9, exemplos: [] } };
+    const QUAL = { pessoas_sem_retribuicao: { n: 3, tecnicas: 1, escritorio: 2, total: 10 }, meses_processados: 0, gerado_em: "2026-12-11T10:00:00Z" };
+    mocks.hrRpc.mockImplementation(async (fn: string) => {
+      ordem.push(fn);
+      if (fn === "cg_versao") return { data: "v1", error: null };
+      if (fn === "cg_ler_base") return { data: BASE, error: null };
+      if (fn === "cg_ler_saude") return { data: SAUDE, error: null };
+      if (fn === "cg_ler_qualidade") return { data: QUAL, error: null };
+      return { data: null, error: null };
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { useDadosCG } = await import("./useDadosCG");
+    const { result } = renderHook(() => useDadosCG(), { wrapper });
+    await waitFor(() => expect((result.current.dados?.D as { qual?: unknown } | undefined)?.qual).toBeTruthy());
+    const D = result.current.dados!.D as { qual: unknown; saude: unknown };
+    expect(D.qual).toEqual({ sem_ret: { n: 3, tecnicas: 1, escritorio: 2, total: 10 }, meses: 0, gerado_em: "2026-12-11T10:00:00Z" });
+    expect(D.saude).toEqual(SAUDE);
+    expect(ordem.indexOf("cg_ler_qualidade")).toBeGreaterThan(ordem.indexOf("cg_ler_base"));
+    expect(result.current.falhasSecundarias).toEqual([]);
   });
 });

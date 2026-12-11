@@ -342,7 +342,26 @@ export function montarEqObras(eq: EquipObrasCG | null | undefined) {
   };
 }
 
-export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, saude?: SaudeCG | null, fontes?: FontesCG | null, eqObras?: EquipObrasCG | null) {
+/* ------------------------------------------------------------------ qualidade dos dados (cg_ler_qualidade, em direto) */
+/** Só contagens (nunca nomes nem valores): pessoas ativas sem retribuição em vigor (técnicas/escritório) e meses processados no RH. */
+export interface QualidadeCG {
+  pessoas_sem_retribuicao?: { n?: number | null; tecnicas?: number | null; escritorio?: number | null; total?: number | null } | null;
+  meses_processados?: number | null;
+  gerado_em?: string | null;
+}
+const numOuNull = (v: unknown) => (v == null || v === "" || !Number.isFinite(+(v as number)) ? null : +(v as number));
+/** Só leitura: as contagens que o cartão «Qualidade dos dados» usa. Null (função por instalar ou falhou) → o cartão mostra «—». */
+export function montarQual(q: QualidadeCG | null | undefined) {
+  if (!q || typeof q !== "object") return null;
+  const p = q.pessoas_sem_retribuicao && typeof q.pessoas_sem_retribuicao === "object" ? q.pessoas_sem_retribuicao : null;
+  return {
+    sem_ret: p ? { n: numOuNull(p.n), tecnicas: numOuNull(p.tecnicas), escritorio: numOuNull(p.escritorio), total: numOuNull(p.total) } : null,
+    meses: numOuNull(q.meses_processados),
+    gerado_em: q.gerado_em ?? null,
+  };
+}
+
+export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, saude?: SaudeCG | null, fontes?: FontesCG | null, eqObras?: EquipObrasCG | null, qualidade?: QualidadeCG | null) {
   const s = montarSnapshot(base);
   const comerciais = montarComerciais(s, base.q3);
   const GP = new Map(A<J>(base.gantt).map((g) => [g.id, g]));
@@ -424,5 +443,10 @@ export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, sa
   // equipamentos nas obras (só leitura); sem a função ou se falhar, as secções novas mostram «—»
   const eqob = montarEqObras(eqObras);
   if (eqob) D.eqob = eqob;
+  // 11/12 · qualidade dos dados (cartão em Ligações): a saúde em bruto (cg_ler_saude, já aplicada à linhagem acima) e as contagens
+  // de cg_ler_qualidade; sem as funções (por instalar ou falharam) o cartão mostra «—» nessas linhas
+  if (saude && typeof saude === "object") D.saude = saude;
+  const qual = montarQual(qualidade);
+  if (qual) D.qual = qual;
   return D;
 }

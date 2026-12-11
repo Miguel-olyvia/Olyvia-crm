@@ -363,6 +363,43 @@ const CORRECOES = [
 
   { passo: "20 · notas «sem nota» partidas",
     nosAlterar: { "i.al.sem_custo_real": { nota: "Auditoria de 27/11 (a confirmar em direto)." }, "i.op.vazios": { nota: "Auditoria de 27/11 (a confirmar em direto)." } } },
+
+  // 11/12 · cartão «Qualidade dos dados» nas Ligações (maquete.js QUAL/qualidadeLigHtml) e a leitura cg_ler_qualidade (migração 20270138610000)
+  { passo: "21 · Qualidade dos dados (cg_ler_qualidade e o cartão das Ligações)",
+    nosNovos: [
+      no("t.hr_processamento_resultados", "fonte", "tabela", "hr_processamento_resultados (periodo_id)", "RH", "Resultados do processamento salarial por pessoa e período.",
+        { filtros: "organization_id = organização aberta" }),
+      no("x.qualidade", "extracao", "rpc", "cg_ler_qualidade → pessoas_sem_retribuicao {n, tecnicas, escritorio, total}, meses_processados", null,
+        "Só contagens (nunca nomes nem valores): pessoas ativas sem retribuição em vigor, técnicas (fn_rh_pessoa_tecnica) e de escritório; períodos distintos processados no RH.",
+        { filtros: "pessoas deleted_at is null e (data_saida is null ou ≥ hoje) · retribuição deleted_at is null, valido_de ≤ hoje e (valido_ate is null ou ≥ hoje)", nota: "Leitura secundária (CG_SECUNDARIAS); sem ela o cartão mostra «—» nessas linhas." }),
+      no("i.lig.qualidade", "indicador", "indicador", "Qualidade dos dados (QUAL)", "Ligações",
+        "Por módulo: contagem, impacto e onde se corrige, para cada verificação que falseia os números do painel. As de contagem 0 ficam em «Sem problemas».",
+        { formula: "QUAL(): motivoFat/motivoNeg, Fornecedor Demo nas POs, OBRAS_PLAN_INI, D.saude (cg_ler_saude), D.qual (cg_ler_qualidade), HP.tecnicos[].falta, XD.rh, D.oficios.fonte, D.equip, q.c.n_congeladas, D.par_em_falta, faturas sem vencimento" }),
+    ],
+    arestasNovas: [
+      ["t.pessoas", "x.qualidade", "cg_ler_qualidade · pessoas ativas (deleted_at is null, sem saída)"],
+      ["t.pessoas_retribuicoes", "x.qualidade", "cg_ler_qualidade · existe retribuição em vigor (só conta)"],
+      ["f.fn_rh_pessoa_tecnica", "x.qualidade", "cg_ler_qualidade · técnica ou escritório"],
+      ["t.hr_processamento_resultados", "x.qualidade", "cg_ler_qualidade · count(distinct periodo_id)"],
+      ["x.qualidade", "i.lig.qualidade", "D.qual (montarDados.montarQual) · pessoas sem retribuição e meses processados"],
+      ["d.motivoFat", "i.lig.qualidade", "faturas de teste (FATS_T)"],
+      ["d.motivoNeg", "i.lig.qualidade", "negócios excluídos (NEG_X) por motivo"],
+      ["x.snap.fat", "i.lig.qualidade", "faturas válidas sem vencimento"],
+      ["x.snap.ct.pos", "i.lig.qualidade", "POs do Fornecedor Demo (/\\bdemo\\b/i no fornecedor)"],
+      ["x.snap.obras", "i.lig.qualidade", "obras «planeada» com data de início (OBRAS_PLAN_INI)"],
+      ["x.snap.orc.calc", "i.lig.qualidade", "orçamentos sem custo fixado por linha (n_congeladas = 0)"],
+      ["x.snap.oficios", "i.lig.qualidade", "ofícios com €/h de referência"],
+      ["x.snap.equipamentos", "i.lig.qualidade", "equipamentos ativos sem armazém"],
+      ["x.snap.parametros", "i.lig.qualidade", "parâmetros do Catálogo em falta e horas do mês"],
+      ["x.snap.estrutura", "i.lig.qualidade", "custos fixos em falta"],
+      ["x.extra.07", "i.lig.qualidade", "contratos a termo certo sem data de fim"],
+      ["i.com.custo", "i.lig.qualidade", "cg_ler_saude · comerciais sem retribuição e processamento salarial"],
+      ["i.cm.taxa_aceitacao", "i.lig.qualidade", "cg_ler_saude · aceites no próprio dia"],
+      ["i.op.vazios", "i.lig.qualidade", "cg_ler_saude · módulos sem registos"],
+      ["i.al.sem_custo_real", "i.lig.qualidade", "cg_ler_saude · obras em curso sem custo real"],
+      ["i.lig.qualidade", "e.geral.etapa", "ligação «Ver tudo o que falseia os números → Ligações»"],
+      ["i.lig.qualidade", "e.analista", "diagnostico · verificacoes_de_qualidade"],
+    ] },
 ];
 
 /* ---- motor das correções (falha se um id não existir) */
@@ -593,6 +630,13 @@ for (const n of nos) n.sql_verificacao = null;
     const outro = nos.find((x) => x !== n && String(x.nome).toLowerCase() === k);
     if (outro) throw new Error(`linhagem: nome repetido «${n.nome}» em ${n.id} e ${outro.id}`);
   }
+}
+
+// 11/12: «orçamentado», nunca «orçado» (regra do painel; o linhagem.app.json em git já estava assim, corrigido à mão a 09/12)
+{
+  const orc = (v) => (typeof v === "string" ? v.replace(/\borçad(o|a|os|as)\b/g, "orçamentad$1") : v);
+  for (const n of nos) for (const k of Object.keys(n)) n[k] = orc(n[k]);
+  arestas = arestas.map((a) => a.map(orc));
 }
 
 const gerado_de = `Gerado a ${DATA_CORRECOES} por scripts/controlo-gestao/preparar-linhagem.cjs a partir do mapa auditado da maquete (vault/gestao-geral/v2/linhagem/linhagem.json, auditoria de 27/11), com as correções de ${DATA_CORRECOES} conferidas com as RPCs cg_ler_* (migrações 20270131100000, 20270131200000 e 20270131600000), montarDados.ts e maquete.js.`;

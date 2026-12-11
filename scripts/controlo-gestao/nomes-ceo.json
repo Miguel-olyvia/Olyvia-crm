@@ -383,6 +383,10 @@
   "nome": "Analista · simular custos",
   "oque": "O que o Analista de Gestão consulta para responder sobre simular custos."
  },
+ "i.lig.qualidade": {
+  "nome": "Qualidade dos dados (o que falseia os números)",
+  "oque": "Cartão das Ligações que junta, por módulo, os registos que ficam fora dos totais ou que tornam um número menos certo: faturas de teste, negócios excluídos, obras e pessoas com dados em falta, stock sem custo, parâmetros em falta. Diz quantos são, o que afetam e onde se corrigem na app. O painel não corrige nada noutros módulos."
+ },
  "p.obra.tarefas": {
   "nome": "Executar as tarefas (por fazer, em curso, feita)",
   "oque": "O técnico só mexe nas tarefas que lhe estão atribuídas: põe em curso, marca como feita e regista horas e fotografias."
@@ -530,6 +534,10 @@
  "t.hr_cargos": {
   "nome": "Cargo em vigor de cada pessoa",
   "oque": "Cargo que cada pessoa ocupa, incluindo se é técnico de obra. É definido no RH."
+ },
+ "t.hr_processamento_resultados": {
+  "nome": "Processamento salarial (resultados por mês)",
+  "oque": "Resultado do processamento salarial de cada pessoa em cada mês, registado no RH. O painel só conta quantos meses já foram processados; não lê valores."
  },
  "t.item_supplier_price_history": {
   "nome": "Histórico de preços de compra",
@@ -894,6 +902,10 @@
  "x.gantt": {
   "nome": "Plano da obra e linhas da proposta",
   "oque": "O painel lê o plano tal como a app o guarda (início, estado, tarefas, imprevistos) e as linhas da proposta da obra, para o calendário, o dinheiro por fase e o previsto. O €/h só aparece a quem tem permissão para ver retribuições."
+ },
+ "x.qualidade": {
+  "nome": "Contagens da qualidade dos dados",
+  "oque": "O painel conta quantas pessoas ativas não têm retribuição em vigor no RH (técnicas e de escritório) e quantos meses já foram processados no RH. Só números: nunca nomes nem valores, por isso serve também a quem não pode ver salários."
  },
  "x.snap.adendas": {
   "nome": "Adendas de cada negócio",

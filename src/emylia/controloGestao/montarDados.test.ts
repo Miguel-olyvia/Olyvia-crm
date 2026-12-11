@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aplicarSaude, montarD, montarEqObras, montarSnapshot, type BaseCG, type EquipObrasCG, type LinhagemCG } from "./montarDados";
+import { aplicarSaude, montarD, montarEqObras, montarQual, montarSnapshot, type BaseCG, type EquipObrasCG, type LinhagemCG } from "./montarDados";
 import { MARKUP } from "./maquete/maquete.js";
 import fonteMaquete from "./maquete/maquete.js?raw";
 import linhagem from "./linhagem.app.json";
@@ -202,5 +202,33 @@ describe("Saúde em direto (aplicarSaude)", () => {
   it("tudo gravado: OK", () => {
     const L = aplicarSaude(lig(), { "t.client_contracts.signature_method": { n: 0, total: 39, exemplos: [], aviso: 0, exemplos_aviso: [] } });
     expect(no(L).estado).toBe("ok");
+  });
+});
+
+// 11/12 · cartão «Qualidade dos dados»: a saúde em bruto e as contagens de cg_ler_qualidade ficam em D, sem mudar o resto
+describe("qualidade dos dados (D.saude e D.qual, 11/12)", () => {
+  const SAUDE = { "t.stocks": { n: 2, total: 9, exemplos: ["SKU-1"] }, "i.com.custo": { n: 1, total: 3, exemplos: [], processamento_salarial: false } };
+  const QUAL = { pessoas_sem_retribuicao: { n: 5, tecnicas: 2, escritorio: 3, total: 12 }, meses_processados: 0, gerado_em: "2026-12-11T10:00:00Z" };
+
+  it("com as leituras: D.saude é o objeto em bruto e D.qual só leva contagens", () => {
+    const D = montarD(base(), {}, null, SAUDE, null, null, QUAL);
+    expect(D.saude).toEqual(SAUDE);
+    expect(D.qual).toEqual({ sem_ret: { n: 5, tecnicas: 2, escritorio: 3, total: 12 }, meses: 0, gerado_em: "2026-12-11T10:00:00Z" });
+  });
+
+  it("sem as leituras: D.saude e D.qual não existem e o resto monta igual (nada do que já se montava muda)", () => {
+    const sem = montarD(base(), {}, null);
+    expect(sem.saude).toBeUndefined();
+    expect(sem.qual).toBeUndefined();
+    const { saude: _s, qual: _q, ...resto } = montarD(base(), {}, null, SAUDE, null, null, QUAL);
+    expect(resto).toEqual(sem);
+  });
+
+  it("forma inesperada: números em texto viram número, o resto fica null; nada que não seja objeto → null", () => {
+    expect(montarQual({ pessoas_sem_retribuicao: { n: "4" as unknown as number, tecnicas: null, escritorio: undefined, total: "x" as unknown as number }, meses_processados: "2" as unknown as number }))
+      .toEqual({ sem_ret: { n: 4, tecnicas: null, escritorio: null, total: null }, meses: 2, gerado_em: null });
+    expect(montarQual({})).toEqual({ sem_ret: null, meses: null, gerado_em: null });
+    expect(montarQual(null)).toBeNull();
+    expect(montarQual("x" as never)).toBeNull();
   });
 });

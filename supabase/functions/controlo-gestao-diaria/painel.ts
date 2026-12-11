@@ -12,6 +12,8 @@ import linhagem from "../../../src/emylia/controloGestao/linhagem.app.json" with
 export type DadosLidos = {
   base: Record<string, unknown>; oficios: unknown; saude: unknown; fontes: unknown; funil: unknown; operacao: unknown;
   compras: unknown; agentes: unknown; eqObras: unknown;
+  /** 11/12 · cg_ler_qualidade (opcional: sem ela o cartão «Qualidade dos dados» mostra «—») */
+  qualidade?: unknown;
 };
 export type ApiPainel = { numeros: () => unknown; diaria: (contexto: string, semanal?: boolean) => Promise<void> };
 export type Motor = { notaRegisto: string; use: (n: string) => unknown };
@@ -50,7 +52,7 @@ export function comPainel<T>(dados: DadosLidos, motor: Motor, semNomes: boolean,
     if (dados.oficios !== undefined && dados.oficios !== null) base.sA.oficios = dados.oficios;
     const extra = { ...(dados.funil as object || {}), ...(dados.operacao as object || {}), ...(dados.compras as object || {}), ...(dados.agentes as object || {}) };
     // deno-lint-ignore no-explicit-any
-    const D = montarD(base as any, extra as any, linhagem as any, dados.saude as any, dados.fontes as any, dados.eqObras as any);
+    const D = montarD(base as any, extra as any, linhagem as any, dados.saude as any, dados.fontes as any, dados.eqObras as any, (dados.qualidade ?? null) as any);
     const raiz = document.createElement("div");
     raiz.className = "cg-root";
     raiz.innerHTML = MARKUP;

@@ -965,6 +965,7 @@ function vGeral() {
         <div style="margin-top:4px">${legend()}</div>
         <div class="sec" style="margin-top:20px">Qualidade dos dados</div>
         ${qualidade()}
+        ${LIG ? `<a class="lnk" href="#/ligacoes/qualidade" style="display:inline-block;margin-top:8px">Ver tudo o que falseia os números → Ligações</a>` : ""}
       </div>
     </section>
     </div>
@@ -4437,6 +4438,143 @@ function ligProbHtml() {
         <div class="ft">${ns.map(x => `<a class="lg-ch ls-${esc(x.estado)}" href="${ligH(x.id)}" aria-label="${ligTx(`Acender ${x.nome} no mapa`)}"><i class="lg-dt" aria-hidden="true"></i><span>${ligTx(x.nome)}</span></a>`).join("")}${sq ? `<span class="sql">linhagem/sql/${esc(sq)}</span>` : ""}</div></article>`; }).join("")}</div></div>`).join("")}</div></section>`;
 }
 
+/* ================================================================ 11/12 · Qualidade dos dados (cartão das Ligações)
+   O que falseia os números do painel, por módulo: quantos são, o que afetam e onde se corrigem na app. Só junta o que o painel já
+   calcula (motivoFat/motivoNeg, Fornecedor Demo, obras «planeada» com início, HP.tecnicos[].falta, XD.rh, ofícios, equipamentos,
+   q.c.n_congeladas, parâmetros) e as verificações em direto: cg_ler_saude (D.saude) e cg_ler_qualidade (D.qual, só contagens).
+   n = null: sem a leitura (por instalar ou falhou) → «—». Nada de nomes de pessoas nem valores de salários. O painel não corrige
+   nada noutros módulos: só diz onde se corrige. */
+const QUAL_MODS = ["Financeiro", "Negócios e Portal", "Obras e Estúdio", "RH", "Catálogo", "Inventário e Compras", "Parâmetros do painel"];
+function QUAL() {
+  const SA = D.saude && typeof D.saude === "object" ? D.saude : null, Q = D.qual || null;
+  const sv = k => SA && SA[k] && typeof SA[k] === "object" ? SA[k] : null;
+  const sn = k => { const x = sv(k); return x && x.n != null && Number.isFinite(+x.n) ? +x.n : null; };
+  const nr = v => v != null && Number.isFinite(+v) ? +v : null;
+  const R = [], add = o => R.push({ nos: [], ...o });
+  const negApp = nr0 => nr0 != null ? "/negocios?negocio=" + encodeURIComponent(nr0) : "/negocios";
+  const obraApp = o => o && o.numero != null ? "/negocios?vista=operacoes&obra=" + encodeURIComponent(o.numero) : "/negocios?vista=operacoes";
+  const podeRet = COM_CV || D.pessoas.some(p => p.ch != null || p.origem != null); // sem hr.pessoas.retribuicao.view o €/h vem a null para todos
+
+  /* Financeiro */
+  { const fs = FATS_T, v = sum(fs.map(f => f.total)), zero = !FATS.some(f => !f.motivo), dir = sv("t.faturas.numero");
+    add({ id: "fat.teste", mod: "Financeiro", s: "warn", t: "Faturas com numeração de teste", n: fs.length,
+      imp: `${eur(v)} com IVA fora do faturado e do recebido válidos${zero && fs.length ? " — faturado válido = 0 €" : ""}; afeta o «Por receber» do Pulso e o fecho do mês.${dir && nr(dir.n) != null ? ` Em direto: ${pl(+dir.n, "fatura", "faturas")} fora da série${nr(dir.pagas) ? `, ${pl(+dir.pagas, "paga", "pagas")}` : ""}.` : ""}`,
+      onde: "Financeiro, no negócio (anular ou corrigir a numeração)", app: negApp(fs[0] && fs[0].neg && fs[0].neg.numero), go: "#/faturacao", nos: ["t.faturas.numero", "i.al.faturas_teste", "i.fat.excluidas"] }); }
+  { const x = sv("t.faturas.base_mao_obra");
+    add({ id: "fat.base_mo", mod: "Financeiro", s: "info", t: "Faturas com a base de mão de obra a 0", n: sn("t.faturas.base_mao_obra"), total: x ? nr(x.total) : null,
+      imp: "Sem efeito em €: a separação mão de obra/materiais vem do orçamento; só a taxa de IVA das notas de crédito usa as bases da fatura.",
+      onde: "Financeiro (reportado ao módulo)", app: "/negocios", nos: ["t.faturas.base_mao_obra"] }); }
+  { const fs = FATS.filter(f => !f.motivo && !f.venc);
+    add({ id: "fat.venc", mod: "Financeiro", s: "warn", t: "Faturas válidas sem data de vencimento", n: fs.length,
+      imp: `${eur(sum(fs.map(f => f.total)))} com IVA que nunca contam como em atraso nem como «a vencer» no fecho do mês.`,
+      onde: "Financeiro, no negócio (data de vencimento da fatura)", app: negApp(fs[0] && fs[0].neg && fs[0].neg.numero), go: "#/faturacao", nos: ["x.snap.fat"] }); }
+
+  /* Negócios e Portal */
+  { const INT = "Cliente é uma conta da equipa interna", xs = NEG_X.filter(n => n.motivo === INT), v = sum(xs.map(n => n.q ? +n.q.pf || 0 : 0));
+    add({ id: "neg.interno", mod: "Negócios e Portal", s: "warn", t: "Negócios de conta interna (cliente da equipa)", n: xs.length,
+      imp: `${eur(v)} sem IVA fora da carteira, das margens e dos comerciais${xs.length ? ` (Nº ${xs.slice(0, 8).map(n => n.numero).join(", ")}${xs.length > 8 ? "…" : ""})` : ""}.`,
+      onde: "Negócios (apagar ou anular os de teste)", app: negApp(xs[0] && xs[0].numero), go: xs.length ? `#/negocios/neg/${xs[0].numero}` : "#/negocios", nos: ["d.motivoNeg", "x.snap.negocios.cliente"] }); }
+  { const xs = NEG_X.filter(n => n.motivo !== "Cliente é uma conta da equipa interna"), v = sum(xs.map(n => n.q ? +n.q.pf || 0 : 0)), by = {};
+    xs.forEach(n => { by[n.motivo] = (by[n.motivo] || 0) + 1; });
+    add({ id: "neg.excluidos", mod: "Negócios e Portal", s: "warn", t: "Outros negócios excluídos (teste, demonstração, sem significado, custo 0, aceite a 0 €)", n: xs.length,
+      imp: `${eur(v)} sem IVA fora dos totais${xs.length ? ` · ${Object.entries(by).map(([m, k]) => `${esc(m)}: ${k}`).join(" · ")}` : ""}.`,
+      onde: "Negócios (corrigir o nome ou o orçamento, ou apagar os de teste)", app: negApp(xs[0] && xs[0].numero), go: xs.length ? `#/negocios/neg/${xs[0].numero}` : "#/negocios", nos: ["d.motivoNeg"] }); }
+  { const x = sv("t.client_contracts.signature_method"), nI = x ? nr(x.n) : null, nA = x ? nr(x.aviso) || 0 : null;
+    add({ id: "ct.assinatura", mod: "Negócios e Portal", s: nI ? "bad" : "warn", t: "Contratos assinados sem a forma de assinatura gravada", n: x ? (nI || 0) + nA : null, total: x ? nr(x.total) : null,
+      imp: `Sem efeito em €: o ecrã do negócio pode não dizer como foi assinado.${x && nA ? ` ${pl(nA, "tem", "têm")} a prova do SMS guardada (o portal não grava a forma).` : ""}${x && nI ? ` ${num(nI)} sem forma nem prova.` : ""}`,
+      onde: "Negócios e Portal (reportado ao módulo)", app: "/negocios", nos: ["t.client_contracts.signature_method"] }); }
+  { const xs = M.negs.filter(x => x.n.q && x.n.q.c && x.n.q.c.n_congeladas === 0);
+    add({ id: "neg.orc_sem_linha", mod: "Negócios e Portal", s: "info", t: "Orçamentos aceites sem custo fixado por linha", n: xs.length,
+      imp: `O custo total está certo, mas a mão de obra, os consumíveis, os equipamentos e a estrutura vêm a 0: ${eur(sum(xs.map(x => x.orc.sd || 0)))} ficam em «Sem decomposição» na composição do custo.`,
+      onde: "Negócios (reenviar a proposta para fixar o custo por linha)", app: negApp(xs[0] && xs[0].n.numero), go: xs.length ? `#/negocios/neg/${xs[0].n.numero}` : "#/negocios", nos: ["x.snap.orc.calc"] }); }
+  add({ id: "neg.prazo", mod: "Negócios e Portal", s: "info", t: "Obras sem prazo prometido na proposta", n: null, semTxt: "chega com a leitura dos prazos das obras",
+    imp: "O desvio contra o prazo prometido ao cliente fica «—».", onde: "Negócios › condições da proposta", app: "/negocios" });
+  add({ id: "neg.aceite_dia", mod: "Negócios e Portal", s: "info", t: "Orçamentos aceites no próprio dia em que foram criados ou enviados", n: sn("i.cm.taxa_aceitacao"), total: sv("i.cm.taxa_aceitacao") ? nr(sv("i.cm.taxa_aceitacao").total) : null,
+    imp: "Puxa para cima a taxa de aceitação e encurta o tempo até ao «sim» (podem ser registos feitos depois).", onde: "— (informativo)", app: null, nos: ["i.cm.taxa_aceitacao"] });
+
+  /* Obras e Estúdio */
+  { const xs = OBRAS_PLAN_INI(), dir = sn("t.ops_obra.iniciada_em");
+    add({ id: "obra.planeada_inicio", mod: "Obras e Estúdio", s: "warn", t: "Obras «planeada» com data de início", n: xs.length,
+      imp: `Não contam como em curso: afetam «Em obra» e a Máquina do tempo${xs.length ? ` (${xs.slice(0, 6).map(o => esc(o.codigo)).join(", ")})` : ""}.${dir != null ? ` Em direto: ${dir}.` : ""}`,
+      onde: "Obras / Estúdio (reportado ao módulo)", app: obraApp(xs[0]), go: xs.length ? `#/obras/obra/${xs[0].codigo}` : "#/obras", nos: ["t.ops_obra.iniciada_em"] }); }
+  add({ id: "obra.dois_reais", mod: "Obras e Estúdio", s: "warn", t: "Obras com dois custos reais diferentes (total e por fases)", n: sn("t.ops_obra.real"), total: sv("t.ops_obra.real") ? nr(sv("t.ops_obra.real").total) : null,
+    imp: "Desvio de mão de obra e margem esperada no fim podem não bater com o Estúdio.", onde: "Obras / Estúdio", app: "/negocios?vista=operacoes", go: "#/obras", nos: ["t.ops_obra.real"] });
+  add({ id: "obra.tarefas_sem_horas", mod: "Obras e Estúdio", s: "warn", t: "Tarefas feitas sem horas registadas", n: sn("t.ops_obra.plano.exec"), total: sv("t.ops_obra.plano.exec") ? nr(sv("t.ops_obra.plano.exec").total) : null,
+    imp: "O custo real dessas tarefas fica a 0 €: o desvio de mão de obra fica abaixo do verdadeiro.", onde: "Obras / Estúdio (registar as horas)", app: "/negocios?vista=operacoes", go: "#/obras", nos: ["t.ops_obra.plano.exec"] });
+  add({ id: "obra.sem_custo_real", mod: "Obras e Estúdio", s: "info", t: "Obras em curso sem custo real", n: sn("i.al.sem_custo_real"), total: sv("i.al.sem_custo_real") ? nr(sv("i.al.sem_custo_real").total) : null,
+    imp: "A margem esperada no fim usa só o previsto.", onde: "Obras / Estúdio (registar as horas)", app: "/negocios?vista=operacoes", go: "#/obras", nos: ["i.al.sem_custo_real"] });
+
+  /* RH */
+  { const s = Q && Q.sem_ret ? Q.sem_ret : null, n = s ? nr(s.n) : null, semCh = OBRAS_OK.reduce((a, o) => a + o.semCh, 0), com = sv("i.com.custo");
+    add({ id: "rh.sem_retribuicao", mod: "RH", s: "warn", t: "Pessoas ativas sem retribuição em vigor no RH", n, total: s ? nr(s.total) : null,
+      det: s ? `${pl(nr(s.tecnicas) || 0, "técnica", "técnicas")} · ${nr(s.escritorio) || 0} de escritório, de ${pl(nr(s.total) || 0, "pessoa ativa", "pessoas ativas")}` : "",
+      imp: (s && nr(s.tecnicas) ? "Técnicas: as horas delas ficam sem €/h, o custo real das horas a 0 € e o desvio de mão de obra abaixo do verdadeiro" + (podeRet && semCh ? ` (hoje ${pl(semCh, "tarefa", "tarefas")} sem €/h)` : "") + ". " : "")
+        + (s && nr(s.escritorio) ? "Escritório: o custo do pessoal de escritório na estrutura fica abaixo. " : "")
+        + (com && nr(com.n) ? `Comerciais sem retribuição: ${num(+com.n)} de ${num(nr(com.total))}. ` : "")
+        + (podeRet ? "" : "Sem a permissão de ver retribuições o painel não mostra €/h a ninguém: esta contagem vem do servidor e não revela salários."),
+      onde: "RH › ficha da pessoa (retribuição)", app: "/rh-exemplo/pessoas", go: "#/pessoas", nos: ["x.qualidade", "t.pessoas_retribuicoes", "i.com.custo"] }); }
+  { const m = Q && nr(Q.meses) != null ? nr(Q.meses) : (sv("i.com.custo") && typeof sv("i.com.custo").processamento_salarial === "boolean" ? (sv("i.com.custo").processamento_salarial ? null : 0) : null);
+    const comProc = sv("i.com.custo") && sv("i.com.custo").processamento_salarial === true;
+    add({ id: "rh.processamento", mod: "RH", s: "info", t: "Meses processados no RH (processamento salarial)", n: m == null ? (comProc ? 0 : null) : m === 0 ? 1 : 0, nTxt: m === 0 ? "0 meses" : null,
+      imp: "Informativo: o painel usa a retribuição contratual, não o processado. Nenhum número muda.", onde: "RH › Processamento salarial", app: "/rh-exemplo/processamento-salarial", nos: ["x.qualidade", "t.hr_processamento_resultados"] }); }
+  { const tt = HP && Array.isArray(HP.tecnicos) ? HP.tecnicos : null;
+    add({ id: "rh.horas_contrato", mod: "RH", s: "warn", t: "Técnicos sem contrato ou sem horas no contrato (contam 40 h)", n: tt ? tt.filter(t => t.falta).length : null, total: tt ? tt.length : null,
+      imp: "Capacidade e trabalho em carteira, horas do mês da taxa de estrutura, ocupação e alerta de carga.", onde: "RH › ficha da pessoa › contrato", app: "/rh-exemplo/pessoas", go: "#/estrutura", nos: ["t.pessoas_vinculos", "d.capMes"] }); }
+  { const dir = sn("t.pessoas_vinculos"), xd = XD && XD.rh && XD.rh.contratos_a_terminar ? nr(XD.rh.contratos_a_terminar.termo_certo_sem_data_fim) : null;
+    add({ id: "rh.termo_sem_fim", mod: "RH", s: "info", t: "Contratos a termo certo sem data de fim", n: dir != null ? dir : xd,
+      imp: "Sem efeito em €: o RH não avisa estes contratos a terminar.", onde: "RH › ficha da pessoa › contrato", app: "/rh-exemplo/pessoas", go: XD ? "#/operacao" : null, nos: ["t.pessoas_vinculos"] }); }
+
+  /* Catálogo */
+  { const xs = D.oficios.filter(o => o.fonte === "referencia");
+    add({ id: "cat.oficios_referencia", mod: "Catálogo", s: "info", t: "Ofícios com €/h de referência (ninguém no RH tem o ofício)", n: xs.length,
+      imp: `O custo da mão de obra destes ofícios é estimado com o salário de referência${xs.length ? ` (${xs.slice(0, 6).map(o => esc(String(o.nome).split(" ·")[0])).join(", ")})` : ""}.`,
+      onde: "RH (dar o ofício a quem o faz) ou Catálogo › Técnicos", app: "/catalogo/servicos/tecnicos", go: "#/pessoas", nos: ["x.snap.oficios", "i.al.oficios_referencia"] }); }
+  { const xs = D.equip.filter(e => e.ativo && !e.warehouse_id);
+    add({ id: "cat.equip_sem_armazem", mod: "Catálogo", s: "warn", t: "Equipamentos sem armazém", n: xs.length, total: D.equip.length,
+      imp: "Sem efeito em €: ninguém sabe onde está cada máquina.", onde: "Catálogo › Equipamentos (ficha do equipamento)", app: "/catalogo/servicos/equipamentos", go: "#/equipamentos", nos: ["i.al.equip_sem_armazem", "x.snap.equipamentos"] }); }
+
+  /* Inventário e Compras */
+  { const xs = TODAS_POS.filter(p => /\bdemo\b/i.test(p.fornecedor || ""));
+    add({ id: "inv.fornecedor_demo", mod: "Inventário e Compras", s: "warn", t: "Encomendas ao «Fornecedor Demo»", n: xs.length,
+      imp: `${eur(sum(xs.map(p => +p.total || 0)))} sem IVA em POs de teste: na Operação ficam à parte, na Faturação (encomendas a fornecedor) contam. Afeta os materiais comprados e o desvio de materiais.`,
+      onde: "Inventário › Fornecedores (confirmar com o Financeiro)", app: "/suppliers", go: "#/operacao", nos: ["x.snap.ct.pos", "i.op.compras"] }); }
+  { const dir = sn("t.stocks"), xi = XD && XD.inv && Array.isArray(XD.inv.armazens) ? sum(XD.inv.armazens.map(a => +a.linhas_sem_custo || 0)) : null;
+    add({ id: "inv.stock_sem_custo", mod: "Inventário e Compras", s: "warn", t: "Linhas de stock com quantidade e sem custo médio", n: dir != null ? dir : xi, total: sv("t.stocks") ? nr(sv("t.stocks").total) : null,
+      imp: "O valor do stock e as saídas para EC dessas linhas dão 0 € (o painel não inventa o custo).", onde: "Inventário (custo médio do artigo)", app: "/inventory", go: XD ? "#/operacao" : null, nos: ["t.stocks", "i.op.reservas"] }); }
+
+  /* Parâmetros do painel */
+  add({ id: "par.catalogo", mod: "Parâmetros do painel", s: "bad", t: "Parâmetros do Catálogo em falta", n: D.par_em_falta ? 1 : 0,
+    imp: "Todas as margens: o painel usa os valores por omissão (meses, TSU, horas por ano e margens).", onde: "Catálogo › Parâmetros", app: "/catalogo/servicos", go: "#/estrutura", nos: ["x.snap.parametros"] });
+  add({ id: "par.estrutura", mod: "Parâmetros do painel", s: "bad", t: "Custos fixos da empresa em falta", n: D.est.total > 0 ? 0 : 1,
+    imp: "A margem esperada não conta com renda, viaturas, seguros nem pessoal de escritório.", onde: "Ativos › Estrutura (e Frota, RH)", app: "/ativos", go: "#/estrutura", nos: ["x.snap.estrutura"] });
+  add({ id: "par.horas_mes", mod: "Parâmetros do painel", s: "bad", t: "Horas produtivas do mês a 0", n: P.horas_mes > 0 ? 0 : 1,
+    imp: "O custo fixo por hora e a capacidade não se calculam.", onde: "RH (técnicos de obra com contrato e horas)", app: "/rh-exemplo/pessoas", go: "#/estrutura", nos: ["d.capMes"] });
+  add({ id: "par.modulos_vazios", mod: "Parâmetros do painel", s: "info", t: "Módulos sem nenhum registo", n: sn("i.op.vazios"), total: sv("i.op.vazios") ? nr(sv("i.op.vazios").total) : null,
+    imp: "Os separadores e indicadores que dependem deles ficam vazios.", onde: "— (informativo)", app: null, go: XD ? "#/operacao" : null, nos: ["i.op.vazios"] });
+  return R;
+}
+const qualN = q => q.nTxt || (q.n == null ? "—" : num(q.n) + (q.total != null && q.total > 0 ? ` de ${num(q.total)}` : ""));
+function qualidadeLigHtml() {
+  const R = QUAL(), mal = R.filter(q => q.n > 0), ok = R.filter(q => q.n === 0), sem = R.filter(q => q.n == null);
+  const noDe = q => LIG ? (q.nos || []).find(id => LIG.by.has(id)) : null;
+  const linha = q => { const no = noDe(q);
+    return `<div class="al ${q.s}" data-q="${esc(q.id)}">${ico(q.s === "info" ? "info" : "warn")}<div style="min-width:0"><b><span class="n" style="display:inline">${qualN(q)}</span> · ${esc(q.t)}</b>${q.det ? `<span>${esc(q.det)}</span>` : ""}<span>${q.imp}</span>
+      <span>Corrige-se em ${esc(q.onde)}${q.app ? ` <a class="lnk" href="${esc(q.app)}" data-app="${esc(q.app)}">Abrir na app ↗</a>` : ""}${q.go ? ` · <a class="lnk" href="${esc(q.go)}">Ver no painel</a>` : ""}${no ? ` · <a class="lnk" href="${ligH(no)}">Rastrear no mapa</a>` : ""}</span></div></div>`; };
+  const grupos = QUAL_MODS.map(m => [m, mal.filter(q => q.mod === m)]).filter(([, xs]) => xs.length);
+  return `<section class="card" id="lgQual" style="margin-top:16px" aria-labelledby="lgQualT"><div class="ch"><div><h2 id="lgQualT" tabindex="-1">Qualidade dos dados</h2>${subt(`${mal.length ? pl(mal.length, "verificação encontrou problemas", "verificações encontraram problemas") : "Nenhuma verificação encontrou problemas"}, em ${R.length}: quantos são, o que afetam nos números e onde se corrigem na app.`, "Contas do próprio painel (as mesmas regras dos totais e de «Precisa de atenção») e verificações em direto na base (cg_ler_saude e cg_ler_qualidade, esta só com contagens). O painel não corrige nada noutros módulos: cada linha diz onde se corrige.")}</div></div>
+    ${grupos.length ? grupos.map(([m, xs]) => `<div class="sec">${esc(m)} · ${xs.length}</div>${xs.map(linha).join("")}`).join("") : none("Sem problemas encontrados")}
+    ${ok.length ? `<details class="q" style="margin-top:12px"><summary>Sem problemas (${pl(ok.length, "verificação", "verificações")})</summary><ul>${ok.map(q => `<li>${esc(q.mod)} · ${esc(q.t)}</li>`).join("")}</ul></details>` : ""}
+    ${sem.length ? `<details class="q" style="margin-top:8px"><summary>Sem dados para verificar (${sem.length})</summary><ul>${sem.map(q => `<li>${esc(q.mod)} · ${esc(q.t)}: — <span class="ts">(${esc(q.semTxt || "sem a leitura em direto")})</span></li>`).join("")}</ul></details>` : ""}
+    <p class="src">Contas do painel e verificação em direto (cg_ler_saude, cg_ler_qualidade). O painel não corrige nada noutros módulos.</p></section>`;
+}
+/* para o Analista (diagnostico): o mesmo cartão, sem HTML; só contagens, € e números de negócio/obra (nunca nomes de pessoas) */
+function anQualidade() {
+  const R = QUAL();
+  return { com_problemas: R.filter(q => q.n > 0).map(q => ({ modulo: q.mod, problema: q.t, quantos: txt(qualN(q)), ...(q.det ? { detalhe: q.det } : {}), impacto: txt(q.imp), onde_corrigir: q.onde, ...(q.app || q.go ? { link: q.go || q.app } : {}) })),
+    sem_problemas: R.filter(q => q.n === 0).map(q => q.t), sem_dados: R.filter(q => q.n == null).map(q => q.t),
+    regra: "Contas do painel e verificação em direto (cg_ler_saude, cg_ler_qualidade). O painel não corrige nada noutros módulos: diz onde se corrige." };
+}
+
 /* ---- vistas: Rede e Lista (o Mapa por módulo saiu a 30/11: etapas na Análise de gestão, confiança na Saúde) */
 const LIG_SORT = {
   nome: n => norm(n.nome || ""), camada: n => LIG_COL[n.camada], modulo: n => norm(n.modulo || "~"), estado: n => LIG_EST_ORD.indexOf(n.estado),
@@ -4810,7 +4948,7 @@ function vLigacoes() {
   { const r = parseHash(); if (r.type === "no" && LS.vista === "gestao") LS.vista = matchMedia("(max-width:760px)").matches ? "lista" : "rede"; }
   const VISTAS = [["gestao", "Análise de gestão"], ["rede", "Rede"], ["lista", "Lista"]];
   if (LS.vista === "mapa") LS.vista = "lista";
-  if (LS.vista === "gestao") return `<div class="anim lg"><section class="card lg-main" id="lgMain" aria-label="Ligações"><div class="lg-bar"><div class="seg" role="group" aria-label="Vista">${VISTAS.map(([k, t]) => `<button type="button" data-lgv="${k}" aria-pressed="${LS.vista === k}">${t}</button>`).join("")}</div><span class="ts">A empresa do pedido ao dinheiro. O mapa técnico de onde vem cada valor está em Rede e Lista.</span></div></section>${lggHtml()}</div>`;
+  if (LS.vista === "gestao") return `<div class="anim lg"><section class="card lg-main" id="lgMain" aria-label="Ligações"><div class="lg-bar"><div class="seg" role="group" aria-label="Vista">${VISTAS.map(([k, t]) => `<button type="button" data-lgv="${k}" aria-pressed="${LS.vista === k}">${t}</button>`).join("")}</div><span class="ts">A empresa do pedido ao dinheiro. O mapa técnico de onde vem cada valor está em Rede e Lista.</span></div></section>${lggHtml()}${qualidadeLigHtml()}</div>`;
   const ct = LIG_EST_ORD.slice().reverse().map(e => [e, LIG.nos.filter(n => n.estado === e).length]).filter(([e, c]) => c || e !== "diferente_retrato");
   const MO = ligModOpcoes(), opt = (v, t, cur) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(t)}</option>`;
   const corpo = LS.vista === "rede" ? ligRedeHtml() : `<div class="lg-lw${LS.sel ? " has-pn" : ""}">${ligListaHtml()}<aside class="lg-pn" id="lgPn" aria-label="Detalhe do ponto escolhido">${LS.sel ? ligPainel(LS.sel) : ""}</aside></div>`;
@@ -4831,6 +4969,7 @@ function vLigacoes() {
     </div>
     ${corpo}
   </section>
+  ${qualidadeLigHtml()}
   ${ligProbHtml()}</div>`;
 }
 
@@ -4857,6 +4996,7 @@ function ligMontar() {
   const r = parseHash(); const id = r.type === "no" && LIG.by.has(r.id) ? r.id : null; if (id !== LS.sel) LS.passo = null; LS.sel = id;
   const main = $("#lgMain"); if (!main) return;
   ligFiltra();
+  if (parseHash().type === "qualidade") { const qc = $("#lgQualT"); if (qc) { qc.scrollIntoView({ behavior: "auto", block: "start" }); qc.focus({ preventScroll: true }); } } // 11/12 · vem da Visão geral
   main.querySelectorAll("[data-lgv]").forEach(b => b.addEventListener("click", () => { if (LS.vista === b.dataset.lgv) return; LS.vista = b.dataset.lgv; if (LS.vista === "gestao" && parseHash().type === "no") { location.hash = "#/ligacoes"; return; } renderView(); const nb = $(`[data-lgv="${LS.vista}"]`); if (nb) nb.focus(); }));
   if (LS.vista === "gestao") { const pg = main.closest(".lg") || main.parentElement; lggMontar(pg); return; }
   main.querySelectorAll("[data-lgm]").forEach(b => b.addEventListener("click", () => { if (LS.modo === b.dataset.lgm) return; LS.modo = b.dataset.lgm;
@@ -5328,6 +5468,7 @@ AN_TOOLS.push({ name: "diagnostico", passo: () => "A fazer o diagnóstico comple
         pontos,
         abaixo_do_minimo: { negocios: ab.length, total_em_falta_para_o_minimo: eur(sum(ab.map(o => o.falta))), regra: "em falta = (mínimo da linha − margem esperada) × preço sem IVA", lista: ab.slice(0, 10).map(o => ({ numero: o.x.n.numero, cliente: anCli(o.x.n.cliente), margem_esperada: pct(o.x.mEac), minimo: pct(o.x.min, 0), em_falta: eur(o.falta), link: anNeg(o.x.n.numero) })) },
         qualidade_dos_dados: { excluidos_dos_totais: anExcl(), ...(LIG ? { problemas_no_mapa: LIG_PROB.filter(g => g.s !== "ok").flatMap(g => g.p.map(p => ({ grupo: g.g, problema: p.t }))).slice(0, 12), pontos_a_verificar: LIG.nos.filter(n => ["suspeito", "incoerencia_bd", "sem_dados"].includes(n.estado)).length } : {}), ...(XD ? { modulos_sem_registo: VAZ().map(v => ({ modulo: v.n, o_que_falta: v.d })) } : {}) },
+        verificacoes_de_qualidade: anQualidade(), // 11/12 · o cartão «Qualidade dos dados» das Ligações (por módulo, contagem, impacto, onde se corrige)
         como_usar: "Ordena as recomendações pelo impacto em € quando houver valor, senão pela gravidade (Crítico, Atenção, Info). Cada recomendação: o quê, porquê (número e fonte), impacto, quem e até quando." } });
   } });
 
