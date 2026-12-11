@@ -13,6 +13,7 @@ import { rotuloDia } from "../preparacaoObra";
 import { ROTULO_ALTERACAO } from "../historicoPlano";
 import { fimDe } from "../ajustesPlano";
 import { aprender, chaveDaTarefa } from "../aprendizagemMotor";
+import { A_CONFIRMAR, UNIDADE, defRendimento, desviosDoPlano, medidasDoNegocio, rendimentoPara, rendimentosAprendidos, textoValor } from "../rendimentos";
 
 export type AgenteId = "plano" | "equipa" | "materiais" | "cliente" | "margem" | "aprendizagem";
 export type Degrau = 0 | 1 | 2 | 3;
@@ -182,6 +183,20 @@ export function propostasDosAgentes(d: Negocio, S: Pick<Estado, "deals"> & Parti
       acoes: [{ rot: "Decidir", a: { k: "tarefa", ti } }] });
   }
 
+  // 3b) 11/12 (análise da gestora de obra): o Plano avisa quando as horas de uma tarefa por fazer fogem muito do rendimento conhecido
+  //     (o de quem a faz; senão o da empresa; senão o da gestora, a confirmar). Só avisa: quem decide é o gestor.
+  try {
+    const M = medidasDoNegocio(d);
+    for (const x of desviosDoPlano(p, M).slice(0, 3)) {
+      const t = p.tasks[x.ti], def = defRendimento(x.tipo), r = rendimentoPara(x.tipo, t.tec);
+      const poucas = x.razao < 1;
+      out.push({ id: `rend-${x.ti}-${x.tipo}-${Math.round(x.h * 4)}`, agente: "plano", nivel: poucas ? "atencao" : "oportunidade", ti: x.ti, info: true,
+        titulo: `${nomeNoPlano(p, t)}: ${x.h} h previstas, o rendimento dá ${x.esperado} h`,
+        sub: `${def.nome}: ${x.conta}. ${poucas ? "Pode faltar tempo." : "Pode sobrar tempo."} Rendimento ${r.de === "tec" ? "do técnico" : r.de === "equipa" ? "da equipa" : r.de === "empresa" ? "da empresa" : `da gestora, ${A_CONFIRMAR}`}.`,
+        acoes: [{ rot: "Ver a tarefa", a: { k: "tarefa", ti: x.ti } }] });
+    }
+  } catch { /* sem medidas */ }
+
   // 4) Aprendizagem: o que nesta obra se muda vezes sem conta (o motor está a prever mal)
   const alt = d.obra.mudancasPlano ?? [];
   const porTipo = new Map<string, number>();
@@ -196,6 +211,24 @@ export function propostasDosAgentes(d: Negocio, S: Pick<Estado, "deals"> & Parti
   if (comLicao.length) out.push({ id: `aprende-plano-${comLicao.length}`, agente: "aprendizagem", nivel: "oportunidade",
     titulo: `Este plano nasceu com ${comLicao.length} ${comLicao.length === 1 ? "lição" : "lições"} de outras obras`,
     sub: comLicao.slice(0, 3).map((t) => `${nomeNoPlano(p, t)}: ${t.dias ?? t.dur} dias em vez de ${t.aprendido!.base} (${t.aprendido!.obras} obras)`).join(" · ") + (comLicao.length > 3 ? " …" : ""), acoes: [] });
+  // 5b) 11/12: os rendimentos com que o plano nasceu (quantos por confirmar) e o que as obras acabadas mostram dos rendimentos de quem
+  //     está nesta obra (a empresa e os técnicos dela): fica como proposta para os Rendimentos das equipas (/tecnicos?rendimentos=1)
+  const comRend = p.tasks.flatMap((t) => (t.micro ?? []).filter((m) => m.rend).map((m) => m.rend!));
+  if (comRend.length) {
+    const porConfirmar = new Set(comRend.filter((m) => !m.confirmado).map((m) => m.tipo)).size, tipos = new Set(comRend.map((m) => m.tipo)).size;
+    out.push({ id: `aprende-rend-${tipos}-${porConfirmar}`, agente: "aprendizagem", nivel: "oportunidade",
+      titulo: `Este plano usa ${tipos} ${tipos === 1 ? "rendimento" : "rendimentos"} das equipas`,
+      sub: porConfirmar ? `${porConfirmar} ainda com o valor da gestora de obra, ${A_CONFIRMAR} em Rendimentos das equipas.` : "Todos confirmados pelos supervisores.", acoes: [] });
+  }
+  try {
+    const quem = new Set(["empresa", ...p.tasks.filter((t) => t.tec).map((t) => `tec:${t.tec}`)]);
+    for (const x of rendimentosAprendidos((S.deals ?? []).filter((y) => y.id !== d.id)).filter((y) => quem.has(y.alvo)).slice(0, 2)) {
+      const def = defRendimento(x.tipo);
+      out.push({ id: `aprende-rend-${x.tipo}-${x.alvo}-${x.obras}`, agente: "aprendizagem", nivel: "oportunidade",
+        titulo: `${def.nome}: as obras acabadas fazem ${textoValor(x.valor, def.unidade)}${x.alvo === "empresa" ? "" : " com este técnico"}`,
+        sub: `Em ${x.obras} obras. O valor de hoje é ${textoValor(x.atual, def.unidade)} (${UNIDADE[def.unidade]}). Mudar em Rendimentos das equipas: decide o supervisor ou o gestor.`, acoes: [] });
+    }
+  } catch { /* sem aprendizagem */ }
   try {
     const A = aprender(S.deals ?? [], d.id), aqui = new Set(p.tasks.map((t) => chaveDaTarefa(t)));
     for (const c of A.catalogo.filter((x) => aqui.has(x.chave)).slice(0, 2))

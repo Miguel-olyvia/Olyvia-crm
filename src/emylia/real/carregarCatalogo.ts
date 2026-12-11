@@ -15,6 +15,8 @@ import { fotografar, type FotoCatalogo } from "./gravarCatalogo";
 import { aplicarLinhasModelo, lerLinhasModelo } from "./linhasModelo";
 import { definirArvoreProdutos, definirCatalogoLido, definirServicosLidos } from "./catalogoLeve";
 import { lerMicrotarefasServicos } from "./microtarefasServico";
+import { lerRendimentos } from "./rendimentosBase";
+import { definirAnaliseGestora } from "../analiseGestora";
 
 export interface CatalogoCarregado {
   org: string; M: CatalogoMontado; produtos: LinhaProduto[]; foto: FotoCatalogo;
@@ -71,6 +73,9 @@ export async function carregarCatalogo(sb: SupabaseClient, org: string, S: Estad
   definirServicosLidos(M.ids.servico);
   // 25/11: as microtarefas dos serviços (SQL 19); não atrasa o Catálogo e falha calada sem a migration
   void lerMicrotarefasServicos(sb, org);
+  // 11/12: os rendimentos das equipas (o plano gerado usa-os); sem a migration ficam os da gestora
+  void lerRendimentos(sb, org);
+  definirAnaliseGestora(true);
   const c = aplicarCatalogo(org, M, L.produtos, S);
   return erro ? { ...c, erro } : c;
 }

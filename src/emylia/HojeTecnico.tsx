@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { format } from "date-fns";
 import { pt } from "date-fns/locale";
 import {
-  AlertTriangle, ArrowRight, BellRing, Camera, Check, ChevronDown, Clock, Eye, HardHat, ImagePlus, ListChecks, MapPin, MessageSquare, Minus, Package, PackageX, Phone, Plus, Ruler, Search, ShieldCheck, Sparkles, Users, Wrench, X,
+  AlertTriangle, ArrowRight, BellRing, Gauge, Camera, Check, ChevronDown, Clock, Eye, HardHat, ImagePlus, ListChecks, MapPin, MessageSquare, Minus, Package, PackageX, Phone, Plus, Ruler, Search, ShieldCheck, Sparkles, Users, Wrench, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -38,6 +38,8 @@ import { EstadoFotos, FotoObra, useFotosAJuntar } from "./fotosDaObra";
 import { AvisosDoTecnico } from "./AvisosTecnico";
 import { RegistarImprevisto } from "./ImprevistosObra";
 import { estadoVivo } from "./estudioObra/planoVivo";
+import { usePainelUrl } from "./usarParamUrl";
+import { RendimentosEquipas } from "./RendimentosEquipas";
 import { podeNaObra } from "./supervisorObra";
 import { ritmoDaTarefa } from "./estudioObra/alertasObra";
 import { alvoDoPasso, proximoPassoDoTecnico } from "./passoDoTecnico";
@@ -164,10 +166,13 @@ function EscolherTecnico({ ctx, eu }: { ctx: Ctx; eu: string }) {
   const vistos = filtrarTecs(linhas, q);
   const escolhido = TECS.find((x) => x.id === eu);
   const aTrabalhar = linhas.filter((l) => l.n > 0).length;
+  // 11/12 (análise da gestora de obra): o levantamento dos rendimentos, que os supervisores preenchem (?rendimentos=1)
+  const [rendAberto, setRendAberto] = usePainelUrl("rendimentos", "1");
   return (
     <>
     {/* 4/12 (Rúben, para usar na obra pelo telemóvel): no telemóvel, uma barra fixa com o técnico e «Trocar»; a lista abre por cima */}
-    {escolhido && <BarraDoTecnicoMovel ctx={ctx} eu={eu} linhas={linhas} />}
+    {escolhido && <BarraDoTecnicoMovel ctx={ctx} eu={eu} linhas={linhas} abrirRendimentos={() => setRendAberto(true)} />}
+    <RendimentosEquipas aberto={rendAberto} onFechar={() => setRendAberto(false)} />
     <section aria-labelledby="ver-tecnicos" className="mx-auto hidden max-w-5xl px-4 pt-4 sm:block sm:px-0 sm:pt-0">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
@@ -176,10 +181,16 @@ function EscolherTecnico({ ctx, eu }: { ctx: Ctx; eu: string }) {
             {TECS.length} {TECS.length === 1 ? "técnico" : "técnicos"} · {aTrabalhar ? `${aTrabalhar} com trabalho hoje` : "nenhum com trabalho hoje"}. Escolha um para ver o ecrã dele, como ele o vê.
           </p>
         </div>
-        {TECS.length > 6 && (
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar técnico ou ofício" aria-label="Procurar técnico ou ofício"
-            className="min-h-11 w-full rounded-xl border border-input bg-card px-3 text-[15px] sm:w-72" />
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={() => setRendAberto(true)} aria-haspopup="dialog"
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-input bg-card px-3 text-[15px] font-medium hover:bg-muted">
+            <Gauge className="h-4 w-4" aria-hidden="true" />Rendimentos das equipas
+          </button>
+          {TECS.length > 6 && (
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Procurar técnico ou ofício" aria-label="Procurar técnico ou ofício"
+              className="min-h-11 w-full rounded-xl border border-input bg-card px-3 text-[15px] sm:w-72" />
+          )}
+        </div>
       </div>
       <ul className="mt-4 grid grid-cols-3 gap-2 lg:grid-cols-4">
         {vistos.map((l) => {
@@ -217,7 +228,7 @@ function EscolherTecnico({ ctx, eu }: { ctx: Ctx; eu: string }) {
 }
 
 /** No telemóvel (só abaixo de sm): o técnico que se vê, fixo no topo ao descer, e «Trocar», que abre a lista inteira por cima. */
-function BarraDoTecnicoMovel({ ctx, eu, linhas }: { ctx: Ctx; eu: string; linhas: LinhaTec[] }) {
+function BarraDoTecnicoMovel({ ctx, eu, linhas, abrirRendimentos }: { ctx: Ctx; eu: string; linhas: LinhaTec[]; abrirRendimentos?: () => void }) {
   const [aberta, setAberta] = useState(false);
   const [q, setQ] = useState("");
   const barra = useRef<HTMLDivElement>(null);
@@ -247,6 +258,12 @@ function BarraDoTecnicoMovel({ ctx, eu, linhas }: { ctx: Ctx; eu: string; linhas
           <p className="truncate text-[15px] font-semibold leading-tight">{atual.x.n}</p>
           <p className={cn("truncate text-sm leading-tight", atual.n ? "text-primary" : "text-muted-foreground")}>{resumoDoTec(atual)}</p>
         </div>
+        {abrirRendimentos && (
+          <button type="button" onClick={abrirRendimentos} aria-haspopup="dialog" aria-label="Rendimentos das equipas"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-full border border-input bg-card active:bg-muted">
+            <Gauge className="h-4 w-4" aria-hidden="true" />
+          </button>
+        )}
         <button type="button" onClick={() => setAberta(true)} aria-haspopup="dialog" aria-label={`Trocar de técnico (agora: ${atual.x.n})`}
           className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border border-input bg-card px-4 text-[15px] font-medium active:bg-muted">
           <Users className="h-4 w-4" aria-hidden="true" />Trocar

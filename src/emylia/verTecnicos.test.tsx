@@ -20,9 +20,18 @@ function montar(tec?: string) {
 }
 
 describe("o ecrã de cada técnico (/tecnicos, super admin)", () => {
+  it("11/12: «Rendimentos das equipas» abre o levantamento, com o valor da gestora a confirmar", () => {
+    montar();
+    fireEvent.click(within(screen.getByRole("region", { name: "O ecrã de cada técnico" })).getByRole("button", { name: /Rendimentos das equipas/ }));
+    const painel = screen.getByRole("dialog");
+    expect(within(painel).getByText("Aplicação de revestimento")).toBeTruthy();
+    expect(within(painel).getAllByText("A confirmar").length).toBeGreaterThan(0);
+    expect(within(painel).getByRole("button", { name: "Gravar" })).toHaveProperty("disabled", true);
+  });
+
   it("mostra todos os técnicos, os que têm trabalho hoje primeiro, com as tarefas de hoje", () => {
     const { S } = montar();
-    const lista = within(screen.getByRole("region", { name: "O ecrã de cada técnico" }));
+    const lista = within(within(screen.getByRole("region", { name: "O ecrã de cada técnico" })).getByRole("list"));
     const botoes = lista.getAllByRole("button");
     expect(botoes).toHaveLength(TECS.length);
     const comTrabalho = tecnicosComTrabalho(S.deals);
@@ -36,7 +45,7 @@ describe("o ecrã de cada técnico (/tecnicos, super admin)", () => {
   it("escolher um técnico pede-o (vai para o endereço); o escolhido fica marcado, com o aviso de que se vê o ecrã dele", () => {
     const outro = TECS[TECS.length - 1];
     const { escolher } = montar(outro.id);
-    const lista = within(screen.getByRole("region", { name: "O ecrã de cada técnico" }));
+    const lista = within(within(screen.getByRole("region", { name: "O ecrã de cada técnico" })).getByRole("list"));
     const dele = lista.getByRole("button", { name: new RegExp(outro.n) });
     expect(dele.getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("note").textContent).toContain(`Está a ver o ecrã de ${outro.n}`);

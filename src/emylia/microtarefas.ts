@@ -33,7 +33,9 @@ export interface Micro { id: number; n: string; h?: number; ref?: string;
   /** 2/12 (Rúben: «caso estejam selecionadas divisões, cada uma das áreas fica com as microtarefas»): a divisão da casa desta microtarefa
    *  (Tarefa.areas). As divididas têm o id da base + ID_AREA × a chave da área (a primeira guarda os ids e as marcas do técnico). */ area?: string;
   /** 2/12 (Rúben: «podem acontecer ao mesmo tempo se não houver dependência»): as microtarefas (ids) que têm de acabar antes desta começar.
-   *  Sem elas, só espera pela mesma pessoa (agendaDasMicro). */ apos?: number[] }
+   *  Sem elas, só espera pela mesma pessoa (agendaDasMicro). */ apos?: number[];
+  /** 11/12 (análise da gestora de obra): as horas vieram de um rendimento (rendimentos.ts): qual, o valor, a medida da divisão e de onde */
+  rend?: { tipo: string; valor: number; medida: number; origem: string; confirmado: boolean } }
 
 /* ------------------------------------------------------------------ 30/11: quem faz cada microtarefa */
 /** Quantas pessoas fazem a microtarefa (pelo menos uma: o técnico da tarefa). */

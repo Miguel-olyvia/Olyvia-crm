@@ -93,7 +93,15 @@ export function nomeNaZona(n: string, zona: string, modelo: boolean): string {
 }
 
 /** `equipa`: pessoas por ofício (por omissão, as do orçamento, `Orcamento.equipa`, ou 1); serve para pré-ver o reforço. */
-export function tarefasPrevistas(d: Negocio, S: Estado, equipa?: number, ajustar?: AjustarDias): TarefaPrevista[] {
+/** 11/12 (análise da gestora de obra): só para o plano da obra gerado (preparacaoObra.ts), nunca para o prazo do orçamento.
+ *  · faseDe: a fase de uma tarefa (a base de duche antes do revestimento); a fase mudada à mão no Gantt ganha.
+ *  · horasDe: as horas e a espera que as microtarefas corrigidas pedem: os dias da tarefa saem delas (as horas e o custo do orçamento
+ *    ficam). */
+export interface OpcoesPlano {
+  faseDe?: (t: Pick<TarefaPrevista, "chave" | "svc" | "nome" | "perfil">) => FaseObra | null;
+  horasDe?: (t: Pick<TarefaPrevista, "chave" | "svc" | "nome" | "perfil">) => { h: number; espera: number } | null;
+}
+export function tarefasPrevistas(d: Negocio, S: Estado, equipa?: number, ajustar?: AjustarDias, opcoes?: OpcoesPlano): TarefaPrevista[] {
   const o = d.orc;
   if (!o) return [];
   const man = o.prazo ?? {};
@@ -156,6 +164,7 @@ export function tarefasPrevistas(d: Negocio, S: Estado, equipa?: number, ajustar
   // 9/11 (Rúben: «drag and drop para reorganizar as tasks»): a fase e a ordem mudadas à mão no Gantt (f.plano_fase, f.plano_ordem). Numa
   // fase com a ordem à mão, as tarefas fazem-se uma a seguir à outra, por essa ordem; as que não estão na lista (novas) vão no fim
   const { ordem, fase: faseMao } = ordemDoPlano(d.f ?? {});
+  if (opcoes?.faseDe) for (const t of base) { const f = opcoes.faseDe(t); if (f && f >= 1 && f <= 4) { t.fase = f; t.fases = [f]; } }
   for (const t of base) { const f = faseMao[t.chave]; if (f && f >= 1 && f <= 4) { t.fase = f as FaseObra; t.fases = [f as FaseObra]; } }
   // a etapa: a fase da obra e, dentro dela, a ordem dos ofícios; dentro da mesma etapa, a ordem das linhas
   const etapaDe = (t: { chave: string; nome: string; perfil: string; fase: FaseObra }) => {
@@ -180,8 +189,11 @@ export function tarefasPrevistas(d: Negocio, S: Estado, equipa?: number, ajustar
     const n = t.chave === TAREFA_DEMOLICAO ? 1 : pessoas;
     const dias0 = manual ? man[t.chave] : diasDeHoras(t.hOrc / n);
     // 26/11 (etapa 5): a duração que as obras anteriores ensinaram (só os dias do calendário; as horas e o custo ficam os do orçamento)
-    const lic = !manual && ajustar ? ajustar(t, dias0) : null;
-    const dias = lic ? lic.dias : dias0;
+    // 11/12: as horas corrigidas (a análise da gestora, os rendimentos) dão os dias de base; o que as obras acabadas ensinaram vem por cima
+    const hc = !manual && opcoes?.horasDe ? opcoes.horasDe(t) : null;
+    const base = hc ? diasDeHoras(hc.h / n) + hc.espera : dias0;
+    const lic = !manual && ajustar ? ajustar(t, base) : null;
+    const dias = lic ? lic.dias : base;
     const h = manual ? dias * HORAS_DIA * n : t.hOrc;
     const x = extra[t.chave];
     const mo = h * t.custoHora;
@@ -190,7 +202,7 @@ export function tarefasPrevistas(d: Negocio, S: Estado, equipa?: number, ajustar
       ...t, dias, manual, h, inicio: dia,
       custo: { mo: r2(mo), eq: r2(x.eq), cons: r2(x.cons), outros: r2(x.outros), total: r2(total) },
       custoOrc: r2(x.custoOrc), delta: r2((h - t.hOrc) * t.custoHora),
-      ...(lic ? { aprendido: { base: dias0, razao: lic.razao, obras: lic.obras } } : {}),
+      ...(lic ? { aprendido: { base, razao: lic.razao, obras: lic.obras } } : {}),
     };
     fila[oficio] = dia + dias;
     fimEtapa = Math.max(fimEtapa, dia + dias);

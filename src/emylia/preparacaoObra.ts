@@ -12,6 +12,8 @@ import { itemCatalogo, normal } from "./catalogo";
 import { DIAS, LINHAS, PAPEIS, TECS, calcMats, acertoDoValorPendente, conflitos, difDoAcerto, retificacaoPorPagar, diaDeFerias, eur, margemSemAdenda, medidasEPlanoAbertos, mudancasDeValor, nfmt, pct, r2, type Estado, type Negocio, type Papel, type Plano, type Servico, type StockKey, type Tarefa } from "./motor";
 import { custosDe, perfilIdDe, receitaDe } from "./v2/custosModelo";
 import { HORAS_DIA, TAREFA_DEMOLICAO, type AjustarDias, type TarefaPrevista } from "./ganttOrcamento";
+import { analiseGestoraLigada, aplicarAnaliseGestora, faseDaGestora } from "./analiseGestora";
+import type { FaseObra } from "./fasesObra";
 import { aprender, chaveLicao, diasComLicao, type Aprendizagem } from "./aprendizagemMotor";
 import { aplicarLicoesPlano, aprenderPlanos } from "./aprendizagemPlano";
 import { PERFIL_DO_SK, tecnicosDoPerfil } from "./equipa/tecnicos";
@@ -254,21 +256,38 @@ export function planoDoOrcamento(d: Negocio, S: Estado): Plano {
     const of = oficioDe(t), r = diasComLicao(licoes, chaveLicao(t.chave === TAREFA_DEMOLICAO ? undefined : t.svc ?? t.chave, of.perfilId || of.sk, t.nome), dias);
     return r ? { dias: r.dias, razao: r.licao.razao, obras: r.licao.obras } : null;
   };
-  const P = planoObra(d, S, undefined, ajustar);
-  const plano: Plano = { tasks: [], estado: "por aprovar", dia: 0, origem: "orcamento", inicio: d.orc?.inicioObra };
-  // 26/10: as partes de um «MO Modelo» (uma por ofício) já vêm do plano do orçamento (ganttOrcamento.ts: partesPorOficio), cada uma
-  // na sua fase e ao lado dos outros serviços: o plano da obra e o do orçamento têm as mesmas tarefas e os mesmos dias
-  for (const t of [...P.tarefas].sort((a, b) => a.inicio - b.inicio)) {
-    const dia = Math.floor(t.inicio), dur0 = Math.max(1, Math.ceil(t.inicio + t.dias - 1e-9) - dia);
-    const sid = t.svc ?? t.chave;
-    const of = oficioDe(t);
-    const tec = tecnicosDepois(d) ? null : tecnicoDoOficio(of, plano, dia, dur0);
-    plano.tasks.push({ nome: t.nome, svcs: t.chave === "demolicao" ? [] : [sid], dia, dur: dur0, sk: of.sk, ...(of.perfilId ? { perfilId: of.perfilId } : {}), h: r2(t.h), tec, fase: t.fase, ini: r2(t.inicio), dias: r2(t.dias),
-      ...(t.aprendido ? { aprendido: t.aprendido } : {}) });
-  }
+  // 11/12 (análise da gestora de obra): a base de duche antes do revestimento; as horas das tarefas que a gestora corrigiu (e as dos
+  // rendimentos) fazem os dias. Primeiro gera-se como sempre e corrige-se numa cópia, para saber as horas; depois gera-se outra vez com
+  // elas (os dias e a ordem mudam), e as correções ficam no plano a sério, depois das lições das outras obras.
+  const gestora = analiseGestoraLigada();
+  const faseDe = (t: Pick<TarefaPrevista, "nome">) => (gestora ? faseDaGestora(t.nome) as FaseObra | null : null);
+  const montar = (P: ReturnType<typeof planoObra>) => {
+    const plano: Plano = { tasks: [], estado: "por aprovar", dia: 0, origem: "orcamento", inicio: d.orc?.inicioObra };
+    const chaves: string[] = [];
+    // 26/10: as partes de um «MO Modelo» (uma por ofício) já vêm do plano do orçamento (ganttOrcamento.ts: partesPorOficio), cada uma
+    // na sua fase e ao lado dos outros serviços: o plano da obra e o do orçamento têm as mesmas tarefas e os mesmos dias
+    for (const t of [...P.tarefas].sort((a, b) => a.inicio - b.inicio)) {
+      const dia = Math.floor(t.inicio), dur0 = Math.max(1, Math.ceil(t.inicio + t.dias - 1e-9) - dia);
+      const sid = t.svc ?? t.chave;
+      const of = oficioDe(t);
+      const tec = tecnicosDepois(d) ? null : tecnicoDoOficio(of, plano, dia, dur0);
+      plano.tasks.push({ nome: t.nome, svcs: t.chave === "demolicao" ? [] : [sid], dia, dur: dur0, sk: of.sk, ...(of.perfilId ? { perfilId: of.perfilId } : {}), h: r2(t.h), tec, fase: t.fase, ini: r2(t.inicio), dias: r2(t.dias),
+        ...(t.aprendido ? { aprendido: t.aprendido } : {}) });
+      chaves.push(t.chave);
+    }
+    return { plano, chaves };
+  };
+  let { plano, chaves } = montar(planoObra(d, S, undefined, ajustar, { faseDe }));
+  if (gestora) try {
+    const Cg = aplicarAnaliseGestora(structuredClone(plano), d, S);
+    const horas = new Map(Cg.map((c) => [chaves[c.ti], { h: c.h, espera: c.espera }]));
+    if (horas.size) ({ plano, chaves } = montar(planoObra(d, S, undefined, ajustar, { faseDe, horasDe: (t) => horas.get(t.chave) ?? null })));
+  } catch { /* sem a análise, o plano de sempre */ }
   // 2/12 (Rúben: «tudo o que se altera no plano tem de ser aprendido, para a IA fazer planos a partir do contrato bem feitos»): as
   // microtarefas de cada serviço e a preparação antes da demolição, como os gestores as deixaram nas outras obras
   try { aplicarLicoesPlano(plano, S, aprenderPlanos(S.deals ?? [], S, d.id)); } catch { /* sem lições, o plano do Catálogo */ }
+  // 11/12: as correções da gestora e os rendimentos (o do técnico, o da equipa dele, o da empresa ou o da gestora, a confirmar)
+  if (gestora) try { aplicarAnaliseGestora(plano, d, S, undefined, (t) => ({ tec: t.tec, equipa: t.tec ? equipaDe(t.tec)?.id ?? null : null })); } catch { /* fica sem */ }
   // 9/11: com o dia de início, os técnicos livres (sem outra obra nesses dias, nem outra tarefa desta)
   if (plano.inicio && !tecnicosDepois(d)) escolherTecnicos(plano, ocupacaoDosTecnicos(S, d.id), escolhasDoNegocio(d.f ?? {}));
   agruparPorOficio(plano);
