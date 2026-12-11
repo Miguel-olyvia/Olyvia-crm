@@ -24,6 +24,8 @@ interface LayoutProps {
 }
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+/** A última atividade em qualquer separador deste browser (Date.now()). */
+const CHAVE_ATIVIDADE = "olyvia.ultimaAtividade";
 
 const Layout = ({ children, fullWidth = false }: LayoutProps) => {
   const navigate = useNavigate();
@@ -33,17 +35,33 @@ const Layout = ({ children, fullWidth = false }: LayoutProps) => {
   const [isLoading, setIsLoading] = useState(true);
 
   // Idle timeout — auto logout after 30 min inactivity
+  // 11/12 (Rúben: a sessão caía de hora a hora): a inatividade era contada por separador e o signOut() era global. Um separador esquecido
+  // (sem rato nem teclado) deitava fora, ao fim de 30 min, a sessão de TODOS os separadores e aparelhos, incluindo aquele em que se estava a
+  // trabalhar (registos do Auth: POST /logout às 12:15:30 e 13:31:49). Agora a última atividade é comum a todos os separadores deste
+  // browser (localStorage) e só se sai quando todos estão parados há 30 min, e só neste browser (scope "local").
   useEffect(() => {
     let timeoutId: ReturnType<typeof setTimeout>;
-
-    const resetTimer = () => {
+    let ultimaEscrita = 0;
+    const lerUltima = (): number => {
+      try { return Number(localStorage.getItem(CHAVE_ATIVIDADE)) || 0; } catch { return 0; }
+    };
+    const marcar = () => {
+      const agora = Date.now();
+      if (agora - ultimaEscrita < 10_000) return; // no máximo uma escrita a cada 10 s
+      ultimaEscrita = agora;
+      try { localStorage.setItem(CHAVE_ATIVIDADE, String(agora)); } catch { /* sem localStorage: conta só este separador */ }
+    };
+    const agendar = (ms: number) => {
       clearTimeout(timeoutId);
       timeoutId = setTimeout(async () => {
+        const parado = Date.now() - Math.max(lerUltima(), ultimaEscrita);
+        if (parado < IDLE_TIMEOUT_MS) { agendar(IDLE_TIMEOUT_MS - parado + 1000); return; } // outro separador esteve ativo
         console.log("[Layout] Idle timeout reached, signing out");
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
         navigate("/auth", { replace: true });
-      }, IDLE_TIMEOUT_MS);
+      }, ms);
     };
+    const resetTimer = () => { marcar(); agendar(IDLE_TIMEOUT_MS); };
 
     const events = ["mousemove", "keydown", "click", "scroll", "touchstart"];
     events.forEach((e) => window.addEventListener(e, resetTimer, { passive: true }));
@@ -71,10 +89,8 @@ const Layout = ({ children, fullWidth = false }: LayoutProps) => {
     const loadUserData = async () => {
       const { data: { session }, error } = await supabase.auth.getSession();
 
-      if (error) {
-        console.warn("[Layout] Session error; signing out.", error);
-        await supabase.auth.signOut();
-      }
+      // 11/12: um erro a ler a sessão (ex.: a renovação do token falhou na rede) não deita ninguém fora: sem sessão, vai-se para a entrada
+      if (error) console.warn("[Layout] Session error.", error);
 
       if (!session) {
         console.log("[Layout] No session found, redirecting to auth");
