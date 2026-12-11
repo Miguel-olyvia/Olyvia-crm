@@ -35,15 +35,23 @@ export const cacheObrasAtivo = (): boolean => ativoForcado ?? temIdb();
 let bd: Promise<IDBDatabase | null> | null = null;
 function abrir(): Promise<IDBDatabase | null> {
   if (!temIdb() || ativoForcado != null) return Promise.resolve(null);
-  bd ??= new Promise((ok) => {
+  // a loja pode faltar numa base que já existe (criada sem ela): reabre-se numa versão acima, que a cria
+  const abrirEm = (versao?: number): Promise<IDBDatabase | null> => new Promise((ok) => {
     try {
-      const r = indexedDB.open(BD, 1);
+      const r = versao ? indexedDB.open(BD, versao) : indexedDB.open(BD);
       r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains(LOJA)) r.result.createObjectStore(LOJA); };
-      r.onsuccess = () => ok(r.result);
+      r.onsuccess = () => {
+        const d = r.result;
+        if (d.objectStoreNames.contains(LOJA)) { d.onversionchange = () => d.close(); ok(d); return; }
+        const v = d.version + 1;
+        d.close();
+        void abrirEm(v).then(ok);
+      };
       r.onerror = () => ok(null);
       r.onblocked = () => ok(null);
     } catch { ok(null); }
   });
+  bd ??= abrirEm();
   return bd;
 }
 
