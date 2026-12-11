@@ -57,6 +57,8 @@ export interface Produto {
   modelo3d?: string;
   /** 24/11: de onde veio o `modelo3d` (o produto, o Modelo do Catálogo, a subcategoria ou a categoria). Sem ele, conta como «produto». */
   modelo3dOrigem?: "produto" | "modelo" | "subcategoria" | "categoria";
+  /** 11/12: a primeira foto do produto no Catálogo (products.image_urls), só https. O 3D realista (Blender) faz com ela o chão e as paredes, peça a peça. */
+  foto?: string;
 }
 
 const P = (id: string, cat: Categoria, n: string, colecao: string, cores: Cor[], preco: number, inst: number, extra: Partial<Produto> = {}): Produto =>

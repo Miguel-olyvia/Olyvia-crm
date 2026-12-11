@@ -6,6 +6,8 @@ export interface Revestimento {
   /** Lado de uma peça de azulejo, ou largura de uma tábua (m). */ modulo: number;
   /** 18/11: a outra medida de uma peça retangular (m), na vertical da superfície (a altura na parede, o fundo no chão). Sem ela, quadrada. */
   moduloAlto?: number;
+  /** 11/12: a foto do produto no Catálogo (https). Por agora só o 3D realista (Blender) a usa: cada peça é a foto, com a medida de cima. */
+  foto?: string;
 }
 export type Superficie = "pavimento" | "parede";
 

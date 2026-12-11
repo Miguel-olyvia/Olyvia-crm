@@ -42,11 +42,12 @@ function escurecer(hex: string, f: number): string {
 
 /** O material 3D de um pavimento ou de um revestimento do Estúdio: a cor dele, e madeira (tábuas), peças (azulejo com a medida do nome,
  *  «45x45», «30x60», «120 x 20») ou contínuo (microcimento). A maior medida fica na horizontal; sem medida, a peça de sempre da lista. */
-export function materialDoProduto(prod: Pick<Produto, "id" | "n" | "hex" | "cores"> & { destaque?: string }, superficie: Superficie): Revestimento {
+export function materialDoProduto(prod: Pick<Produto, "id" | "n" | "hex" | "cores"> & { destaque?: string; foto?: string }, superficie: Superficie): Revestimento {
   const texto = semAcento(`${prod.n} ${prod.destaque ?? ""}`);
   const md = medidasDoTexto(prod.n)?.slice(0, 2).map((x) => x / 100).filter((x) => x >= 0.05 && x <= 3.2);
   const [maior, menor] = md && md.length === 2 ? [Math.max(...md), Math.min(...md)] : [null, null];
-  const base = { id: `estudio:${prod.id}`, nome: prod.n, cor: prod.hex };
+  // 11/12: a foto do Catálogo vai com o material (o 3D realista faz as peças com ela)
+  const base = { id: `estudio:${prod.id}`, nome: prod.n, cor: prod.hex, ...(prod.foto ? { foto: prod.foto } : {}) };
   if (CONTINUO.test(texto)) return { ...base, tipo: "tinta", modulo: 1 };
   if (prod.cores[0] === "madeira" || MADEIRA.test(texto)) return { ...base, tipo: "madeira", modulo: menor ?? (superficie === "pavimento" ? 0.18 : 0.12) };
   const lado = superficie === "pavimento" ? 0.6 : 0.3;

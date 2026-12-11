@@ -45,6 +45,12 @@ describe("a linha do servidor como produto do Estúdio", () => {
   it("revestimentos por m²", () => {
     expect(produtoDaLinha(linha("Revestimento PORCELÂNICO STATUÁRIO 60x120", { unidade: "m2" }), "pavimento")!.un).toBe("m²");
   });
+  it("11/12: a foto do Catálogo vai com o produto, só se for https", () => {
+    expect(produtoDaLinha(linha("Revestimento TRAVERTINO NAVONA", { imagem: " https://cdn.exemplo.pt/navona.jpg " }), "revestimento")!.foto).toBe("https://cdn.exemplo.pt/navona.jpg");
+    expect("foto" in produtoDaLinha(linha("X", { imagem: "http://cdn.exemplo.pt/x.jpg" }), "revestimento")!).toBe(false);
+    expect("foto" in produtoDaLinha(linha("X", { imagem: "javascript:alert(1)" }), "revestimento")!).toBe(false);
+    expect("foto" in produtoDaLinha(linha("X"), "revestimento")!).toBe(false);
+  });
 });
 
 describe("17/11 (Rúben: «a mão de obra a vir do serviço ligado»)", () => {

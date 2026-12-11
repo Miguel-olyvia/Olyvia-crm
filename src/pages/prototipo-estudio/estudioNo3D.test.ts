@@ -74,6 +74,11 @@ describe("o pavimento e o revestimento escolhidos no 3D (18/11)", () => {
     // a junta é a cor do produto, mais escura
     expect(materialDoProduto(GRIS, "pavimento").junta).toBe("#686a6d");
   });
+  it("11/12: a foto do Catálogo vai com o material (o 3D realista faz as peças com ela)", () => {
+    const foto = "https://cdn.exemplo.pt/arena.jpg";
+    expect(materialDoProduto({ ...ARENA, foto }, "parede")).toMatchObject({ foto, tipo: "azulejo", modulo: 0.6, moduloAlto: 0.3 });
+    expect("foto" in materialDoProduto(ARENA, "parede")).toBe(false);
+  });
   it("o pavimento escolhido muda o chão: cada um tem o seu material", () => {
     usarProdutosReais([GRIS, SPC]);
     const a = revestimentosDe({ pavimento: GRIS.id }).materiais?.pavimento, b = revestimentosDe({ pavimento: SPC.id }).materiais?.pavimento;

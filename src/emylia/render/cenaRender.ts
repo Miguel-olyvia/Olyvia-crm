@@ -21,7 +21,8 @@ export const VERSAO_CENA_RENDER = 2;
  *  a ser desenhada da próxima vez que se abre o 3D realista, em vez de ficar para sempre com a foto antiga. O trabalhador não o lê. */
 export const VERSAO_DESENHO = 2;
 
-export interface SuperficieRender { tipo: Revestimento["tipo"]; cor: string; junta?: string; modulo: number; moduloAlto?: number; nome: string }
+/** 11/12: `foto` é a foto do produto no Catálogo (só https): o trabalhador faz as peças com ela (sem ela, ou se não descarregar, a cor). */
+export interface SuperficieRender { tipo: Revestimento["tipo"]; cor: string; junta?: string; modulo: number; moduloAlto?: number; nome: string; foto?: string }
 export interface ParedeRender { id: string; a: [number, number]; b: [number, number]; espessura: number; normal: [number, number]; trocos: Troco[] }
 export interface AberturaRender { parede: string; tipo: "porta" | "janela"; posicao: number; largura: number; altura: number; peitoril: number; cor: string }
 export interface ParteRender { nome: string; forma: FormaGlb; mat: MaterialGlb; pos: V3; esc: V3; rot: V3; emRuntime: boolean; cor?: string; textura?: TexturaRender }
@@ -49,7 +50,8 @@ const par = (p: Ponto): [number, number] => [r3(p.x), r3(p.y)];
 const COR_PORTA = "#a98467", COR_JANELA = "#f1f1ee";
 
 function superficie(r: Revestimento): SuperficieRender {
-  return { tipo: r.tipo, cor: r.cor, ...(r.junta ? { junta: r.junta } : {}), modulo: r.modulo, ...(r.moduloAlto ? { moduloAlto: r.moduloAlto } : {}), nome: r.nome };
+  return { tipo: r.tipo, cor: r.cor, ...(r.junta ? { junta: r.junta } : {}), modulo: r.modulo, ...(r.moduloAlto ? { moduloAlto: r.moduloAlto } : {}), nome: r.nome,
+    ...(r.foto && /^https:\/\//.test(r.foto) ? { foto: r.foto } : {}) };
 }
 
 /** A categoria genérica que a peça usa, pela mesma regra do Visualizador3D (categoriaDaPeca). */

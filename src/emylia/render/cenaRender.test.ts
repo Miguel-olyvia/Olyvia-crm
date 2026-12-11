@@ -53,6 +53,14 @@ describe("a cena do render", () => {
     expect(c.pecas.find((p) => p.id === "x2")!.z).toBe(1.1);
     expect(c.pecas.find((p) => p.id === "x3")!.modelo).toEqual({ k: "glb", glb: "https://x.supabase.co/storage/v1/object/public/catalogo-modelos3d/a/b.glb" });
   });
+  it("11/12: o revestimento e o pavimento levam a foto do Catálogo (só https)", () => {
+    const foto = "https://cdn.exemplo.pt/navona.jpg";
+    const mat = (f: string) => ({ id: "estudio:n", nome: "Revestimento TRAVERTINO NAVONA", tipo: "azulejo" as const, cor: "#d9d9d6", modulo: 0.6, foto: f });
+    const comFoto = cenaDoEspaco({ ...espaco, revestimentos: { ...espaco.revestimentos, materiais: { parede: mat(foto), pavimento: mat("http://x.pt/a.jpg") } } } as Espaco, modelos);
+    expect(comFoto.parede.foto).toBe(foto);
+    expect(comFoto.pavimento.foto).toBeUndefined();
+    expect(c.parede.foto).toBeUndefined();
+  });
   it("uma peça sem produto carregado fica uma caixa", () => {
     const sem = cenaDoEspaco({ ...espaco, pecas: [peca("z", "naoha", 1, 1)] } as Espaco, modelos);
     expect(sem.pecas[0].modelo).toEqual({ k: "caixa" });

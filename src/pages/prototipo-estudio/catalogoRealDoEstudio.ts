@@ -72,6 +72,8 @@ export function produtoDaLinha(l: LinhaPaginaProduto, cat: Categoria, modelos: R
     ...(l.atributos_resumo ? { destaque: l.atributos_resumo.slice(0, 120) } : {}),
     // 23/11: a referência e o resto do texto, para a pesquisa do Estúdio (pelo SKU, pela marca, pela subcategoria, por todos os atributos)
     ...(l.sku?.trim() ? { ref: l.sku.trim() } : {}),
+    // 11/12: a foto do Catálogo (o 3D realista faz com ela os revestimentos e os pavimentos); só https
+    ...(l.imagem && /^https:\/\/\S+$/.test(l.imagem.trim()) ? { foto: l.imagem.trim() } : {}),
     ...(() => { const t = [l.marca, l.subcategoria, l.atributos_resumo].filter(Boolean).join(" "); return t ? { procura: t } : {}; })(),
     ...(() => {
       const r = resolverModelo3D({ produto: l.modelo3d, subcategoria: l.subcategoria_id ? modelos.get(l.subcategoria_id) : null, categoria: l.categoria_id ? modelos.get(l.categoria_id) : null });
