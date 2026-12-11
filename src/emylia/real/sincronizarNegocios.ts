@@ -43,6 +43,11 @@ export const fotografarNegocios = (deals: readonly Negocio[]): Map<number, strin
   fotosObra.set(foto, new Map(deals.map((d) => [d.id, marcaObra(d)])));
   return foto;
 };
+/** 11/12 (leitura por partes): junta à fotografia os negócios que chegaram depois (a parte das concluídas), sem mexer na dos outros. */
+export function juntarFotografia(foto: Map<number, string>, deals: readonly Negocio[]): void {
+  const obras = fotosObra.get(foto);
+  for (const d of deals) { foto.set(d.id, marcaNegocio(d)); obras?.set(d.id, marcaObra(d)); }
+}
 export const negociosMudados = (deals: readonly Negocio[], foto: ReadonlyMap<number, string>): Negocio[] =>
   deals.filter((d) => foto.get(d.id) !== marcaNegocio(d));
 

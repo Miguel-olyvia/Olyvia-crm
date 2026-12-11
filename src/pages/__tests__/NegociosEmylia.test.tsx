@@ -90,6 +90,24 @@ describe("Negócios (Emylia ligada à base)", { timeout: 20000 }, () => {
     gravarNovaLead.mockResolvedValue({ entityId: "44444444-4444-4444-a444-444444444444", leadId: null, negocioId: "55555555-5555-4555-a555-555555555555" });
   });
 
+  // 11/12 (desempenho, 20270138400000): a página abre com os negócios ativos e junta os concluídos a seguir, por trás
+  it("lê primeiro os ativos (neg_ler_negocios_parte) e junta os concluídos a seguir, sem gravar nada", async () => {
+    const CONCLUIDO = { ...NEGOCIO, negocio: { ...NEGOCIO.negocio, id: "99999999-9999-4999-a999-999999999999", numero: 1500, titulo: "Obra antiga" } };
+    const base = rpc.getMockImplementation()!;
+    rpc.mockImplementation(async (fn: string, args?: { p_concluidas?: boolean }) => {
+      if (fn === "neg_ler_negocios_parte") return { data: args?.p_concluidas ? [CONCLUIDO] : [NEGOCIO], error: null };
+      if (fn === "obra_ler_negocios_parte") return { data: { agora: "2026-12-11T11:00:00.000Z", obras: [] }, error: null };
+      return base(fn, args);
+    });
+    render(comQuery(<MemoryRouter><NegociosEmylia /></MemoryRouter>));
+    await waitFor(() => expect(screen.queryAllByText("Marta Lima").length).toBeGreaterThan(0), { timeout: 8000 });
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("neg_ler_negocios_parte", { p_org: ORG, p_concluidas: true }), { timeout: 8000 });
+    expect(rpc).toHaveBeenCalledWith("neg_ler_negocios_parte", { p_org: ORG, p_concluidas: false });
+    expect(rpc.mock.calls.filter(([fn]) => fn === "neg_ler_negocios")).toHaveLength(0);
+    await waitFor(() => expect(screen.queryAllByText(/Obra antiga/).length).toBeGreaterThan(0), { timeout: 8000 });
+    expect(rpc.mock.calls.filter(([fn]) => fn === "neg_guardar_negocio")).toHaveLength(0);
+  });
+
   // 17/11: cat_ler_catalogo trazia os 29 785 produtos da Mudelar (32 MB, statement timeout). Os Negócios leem a versão leve e não a inteira.
   it("lê o Catálogo LEVE (cat_ler_catalogo_servicos) e não o inteiro (cat_ler_catalogo)", async () => {
     render(comQuery(<MemoryRouter><NegociosEmylia /></MemoryRouter>));

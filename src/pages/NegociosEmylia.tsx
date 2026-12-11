@@ -79,7 +79,7 @@ import { useRetratoEcra } from "@/emylia/real/retratoEcra";
 import { horaDaLeituraDasObras, idsServico, lerNegocios, lerObras, montarNegocios, MSG_ALTERADO_NOUTRO_LADO, pedirNegocios, negocioParaOEcra, type IdsServico } from "@/emylia/real/negocioBase";
 import { aplicarRececao, aplicarResposta, lerRececoes, lerRespostas, marcarRespostas, publicarVistas, type VistasGravadas } from "@/emylia/real/vistaCliente";
 import { avisarCliente } from "@/emylia/real/avisosCliente";
-import { fotografarNegocios, gravarMudancas, juntarObrasDaBase, type RefNegocio } from "@/emylia/real/sincronizarNegocios";
+import { fotografarNegocios, gravarMudancas, juntarFotografia, juntarObrasDaBase, renumerar, type RefNegocio } from "@/emylia/real/sincronizarNegocios";
 import { criarReleituraObras, type ReleituraObras } from "@/emylia/real/releituraObras";
 import { iniciarReleituraPeriodica } from "@/emylia/real/relerObrasPeriodico";
 import { desligarEstudio } from "@/pages/prototipo-estudio/projetoGuardado";
@@ -379,6 +379,35 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
     foto.current = fotografarNegocios(S.deals);
     // 3/11: no Financeiro, o NIF e o email da faturação que faltam vêm da Lead (depois da fotografia: grava-se na próxima gravação)
     for (const d of S.deals) if (!soLeitura.current.has(d.id)) herdarFaturacao(d);
+  }, [S]);
+  // 11/12 (desempenho, 20270138400000): os negócios da parte das concluídas, lidos depois de a página abrir com os ativos, juntam-se aos que
+  // já estão no ecrã, sem tocar nestes (nem na fotografia deles: o que se mudou entretanto continua por gravar). Um que já esteja (uma
+  // releitura de tudo chegou primeiro) não se junta outra vez. Devolve os que entraram.
+  const juntarLidos = useCallback((lidos: readonly NegocioLido[]): Negocio[] => {
+    const ja = new Set([...refs.current.values()].map((r) => r.id));
+    const novos = lidos.filter((n) => !ja.has(n.id));
+    if (!novos.length) return [];
+    // um negócio novo deste ecrã, ainda sem o número da base, com o número de um que chega: passa para o número seguinte livre
+    let livre = Math.max(S.seq, ...S.deals.map((d) => d.id + 1), ...novos.map((n) => n.linhas.negocio.numero + 1));
+    for (const n of novos) {
+      const temp = S.deals.find((d) => d.id === n.linhas.negocio.numero);
+      if (temp && !refs.current.has(temp.id)) renumerar(S, temp.id, livre++);
+    }
+    S.seq = Math.max(S.seq, livre);
+    for (const n of novos) {
+      const num = n.linhas.negocio.numero;
+      refs.current.set(num, { id: n.id, entityId: n.entityId, versao: n.versao });
+      if (n.docsCrm || catalogoFalhou.current) soLeitura.current.add(num);
+      if (n.podeGravar === false) foraDoAmbito.current.add(num);
+    }
+    const deals = novos.map(negocioParaOEcra);
+    acertarDiaDasObras(deals);
+    garantirServicosDosNegocios(S, deals);
+    S.deals = [...S.deals, ...deals].sort((a, b) => a.id - b.id);
+    for (const d of deals) faseLida.current.set(d.id, codigosDaFase(d));
+    juntarFotografia(foto.current, deals);
+    for (const d of deals) if (!soLeitura.current.has(d.id)) herdarFaturacao(d);
+    return deals;
   }, [S]);
 
   // 2/11 (20270103800000): a vista do cliente de cada negócio com proposta enviada (o portal real desenha-a com o ecrã da V1). Só se
@@ -700,7 +729,10 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
     // sítio de sempre. As sugestões do formulário esperam por saber se a leitura é só a da execução (quem não as pode ler nem as pede).
     let definirSemSugestoes: (v: boolean) => void = () => undefined;
     const pSemSugestoes = new Promise<boolean>((ok) => { definirSemSugestoes = ok; });
-    const pNegocios = pedirNegocios(supabase, org, { semSugestoes: pSemSugestoes }).then((v) => ({ v }), (e: unknown) => ({ e }));
+    // 11/12 (desempenho, 20270138400000): primeiro os ativos (a página fica pronta com eles), as concluídas a seguir, por trás. Com uma
+    // obra ou um negócio no endereço lê-se tudo de uma vez (pode ser um concluído).
+    const parte = obraPedida.current || negocioPedido.current ? undefined : "ativos" as const;
+    const pNegocios = pedirNegocios(supabase, org, { semSugestoes: pSemSugestoes, parte }).then((v) => ({ v }), (e: unknown) => ({ e }));
     (async () => {
       // 30/10: a pessoa do RH ligada à conta, `todos` (pessoas.edit, admin) e o Técnico (neg_meus_papeis; 17/11: os outros papéis saíram)
       const rh = await lerMeusPapeis(supabase, org);
@@ -770,7 +802,8 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
       const vc = await tirar(pVisitas);
       if (vc.erro) avisar({ msg: "As visitas da agenda do CRM não carregaram", sub: vc.erro, kind: "bad" });
       ids.current = idsServico(cat.M.ids.servico);
-      const lidos = montarNegocios(await tirar(pNegocios), ids.current, S.campos);
+      const pedidos = await tirar(pNegocios);
+      const lidos = montarNegocios(pedidos, ids.current, S.campos);
       if (!vivo) return;
       aplicarLidos(lidos);
       // 12/11: o plano da obra conta também o que a agenda real já tem marcado aos técnicos fora dos negócios lidos (tarefas de obra, visitas)
@@ -799,6 +832,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
       const respostas = await tirar(pRespostas);
       if (!vivo) return;
       const numeroDe = new Map([...refs.current].map(([n, r]) => [r.id, n]));
+      const numeroDeNegocio = (id: string): number | undefined => [...refs.current].find(([, r]) => r.id === id)?.[0];
       const Aresp = acoes(S, avisar, (fn) => fn());
       for (const r of respostas) {
         const d = S.deals.find((x) => x.id === numeroDe.get(r.negocio));
@@ -823,7 +857,48 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
       definirEstadoVivo(S, org);
       preencherDaFicha();
       // 2/11: a vista do cliente grava-se depois de as encomendas carregarem (leva o estado dos materiais) e só depois os avisos
-      void carregarEncomendas(lidos, true).catch(() => undefined).then(() => publicarVistasCliente()).then(avisarClientes);
+      const pEncomendas = carregarEncomendas(lidos, true).catch(() => undefined).then(() => publicarVistasCliente()).then(avisarClientes);
+      // 11/12 (desempenho, 20270138400000): a parte das concluídas, por trás; entra com os mesmos passos da abertura
+      if (parte) {
+        void (async () => {
+          const p2 = await pedirNegocios(supabase, org, { parte: "concluidos" });
+          if (!vivo) return;
+          const lidos2 = montarNegocios({ ...p2, autores: pedidos.autores, sugestoes: pedidos.sugestoes }, ids.current, S.campos);
+          const deals = juntarLidos(lidos2);
+          if (!vivo || !deals.length) return;
+          aplicarCompromissos(TECS, new Set(S.deals.map((d) => d.id)));
+          const entidades = deals.map((d) => refs.current.get(d.id)?.entityId).filter((e): e is string => !!e);
+          void lerMoradasDasPessoas(supabase, entidades).then((m) => {
+            if (!vivo) return;
+            sugerirMoradas(deals, (d) => refs.current.get(d.id)?.entityId, m);
+            redesenhar();
+          });
+          void lerDadosDasLeads(supabase, org, entidades).then(({ porPessoa, fontes }) => {
+            if (!vivo) return;
+            for (const d of deals) {
+              const e = refs.current.get(d.id)?.entityId, x = e ? porPessoa.get(e) : undefined;
+              if (x) d.dadosLead = x; else delete d.dadosLead;
+            }
+            if (fontes.length) setFontesLead((ant) => [...ant, ...fontes.filter((f) => !ant.some((a) => JSON.stringify(a) === JSON.stringify(f)))]);
+            redesenhar();
+          });
+          const recebidas2 = deals.filter((d) => { const ref = refs.current.get(d.id); return !!ref && aplicarRececao(d, rececoes.get(ref.id)); }).length;
+          const meus = new Set(deals.map((d) => d.id));
+          let respondidas = 0;
+          for (const r of respostas) {
+            const n = numeroDeNegocio(r.negocio);
+            const d = n != null && meus.has(n) ? S.deals.find((x) => x.id === n) : undefined;
+            if (d && aplicarResposta(d, Aresp, r)) { respostasAplicadas.current.push(r.id); respondidas++; }
+          }
+          marcarAutor(deals, "");
+          redesenhar();
+          // as encomendas de todos (depois das da abertura: cada leitura substitui as anteriores), a vista do cliente e os avisos
+          await pEncomendas;
+          if (!vivo) return;
+          void carregarEncomendas([...lidos, ...lidos2], true).catch(() => undefined).then(() => publicarVistasCliente()).then(avisarClientes);
+          if (recebidas2 || respondidas) void gravar();
+        })().catch((e: Error) => { if (vivo) avisar({ msg: "Os negócios concluídos não carregaram", sub: e.message, kind: "bad" }); });
+      }
       if (recebidas) avisar({ msg: "Obra recebida pelo cliente", sub: `${recebidas} ${recebidas === 1 ? "auto de receção foi assinado" : "autos de receção foram assinados"} no portal.`, kind: "ok" });
       if (atribuidas) avisar({ msg: "Técnicos atribuídos", sub: `${atribuidas} ${atribuidas === 1 ? "tarefa ficou" : "tarefas ficaram"} com um técnico do RH.`, kind: "ok" });
       if (atribuidas || recebidas || respostasAplicadas.current.length) void gravar();
