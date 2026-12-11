@@ -29,7 +29,8 @@ export function PedidosFormulario({ A, run }: Pick<Ctx, "A" | "run">) {
     const { data, error } = await db.rpc("app_pedidos_formulario", { p_org: org });
     if (!error && Array.isArray(data)) setL(data as PedidoFormulario[]);
   }, [org]);
-  useEffect(() => { void ler(); const t = window.setInterval(() => { void ler(); }, 60_000); return () => window.clearInterval(t); }, [ler]);
+  // 11/12 (desempenho): com o separador escondido não se pergunta à base (volta-se a ler no minuto seguinte com ele à vista)
+  useEffect(() => { void ler(); const t = window.setInterval(() => { if (!document.hidden) void ler(); }, 60_000); return () => window.clearInterval(t); }, [ler]);
   if (!org || !L.length) return null;
 
   const trazer = async (p: PedidoFormulario) => {

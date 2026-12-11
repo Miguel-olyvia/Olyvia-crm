@@ -418,8 +418,9 @@ export function LeadsDashboard(props: LeadsDashboardProps) {
   useEffect(() => {
     if (!query) return;
 
+    // 11/12 (desempenho): com o separador escondido não se relê (volta-se a ler na volta seguinte com ele à vista)
     const interval = setInterval(() => {
-      setRefreshTick((current) => current + 1);
+      if (!document.hidden) setRefreshTick((current) => current + 1);
     }, 300000);
 
     return () => clearInterval(interval);

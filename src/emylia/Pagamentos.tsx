@@ -392,7 +392,8 @@ export function Pagamentos({ ctx, d, so }: { ctx: Ctx; d: Negocio; so?: "adendas
   const verificar = (S.role === "financeiro" || pelaPermissaoAlguma(S.role, ["finance.validate_payment", "finance.invoice"])) && podeVerificarErp(S.role);
   useEffect(() => {
     if (!porPagar || !verificar) return;
-    const t = setInterval(() => go(() => A.verificarErp(d.id, true))(), INTERVALO_MS);
+    // 11/12 (desempenho): com o separador escondido não se lê o ERP (volta-se a ler no minuto seguinte com ele à vista)
+    const t = setInterval(() => { if (!document.hidden) go(() => A.verificarErp(d.id, true))(); }, INTERVALO_MS);
     return () => clearInterval(t);
   }, [porPagar, verificar, d.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!G.length) return so ? null : <p className="text-[15px] text-muted-foreground">Ainda não há pagamentos: aparecem com a proposta aceite.</p>;
