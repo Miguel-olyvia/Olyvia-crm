@@ -16,6 +16,7 @@ import { useCompany } from "@/contexts/CompanyContext";
 import { useTranslation } from "@/hooks/useTranslation";
 import { usePedidoPaginaInteira } from "@/hooks/usePaginaInteira";
 import { LayoutTecnicoFora } from "@/components/SoTecnicoFora";
+import { useSecundariosLivres } from "@/lib/prioridadeCarga";
 import { PAPEL_TECNICO_FORA } from "@/emylia/equipa/acessosTecnicos";
 
 interface LayoutProps {
@@ -163,6 +164,7 @@ const LayoutContent = memo(function LayoutContent({
   useEffect(() => { setMenuAberto(false); }, [location.pathname, location.search]);
   // 30/10: as páginas do protótipo V1 pedem a área toda (usePaginaInteira): sem o container centrado nem as margens
   const paginaInteira = usePedidoPaginaInteira();
+  const chatLivre = useSecundariosLivres();
 
   // Check if current route requires an organization
   const isExemptRoute = NO_ORG_EXEMPT_ROUTES.some(r => location.pathname === r || location.pathname.startsWith(r + "/"));
@@ -221,7 +223,8 @@ const LayoutContent = memo(function LayoutContent({
       </main>
 
       {/* Chat Widget */}
-      <InternalChatWidget />
+      {/* 11/12 (desempenho): o chat abre depois de a página pesada mostrar os dados (prioridadeCarga) */}
+      {chatLivre && <InternalChatWidget />}
     </div>
   );
 });

@@ -8,6 +8,7 @@
 // inventário; partilha a cache (inventoryTodayQueryKey) com o Hoje e o menu.
 import { useCallback } from "react";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useSecundariosLivres } from "@/lib/prioridadeCarga";
 import {
   INVENTORY_TODAY_PERMISSIONS,
   getInventoryCounter,
@@ -18,7 +19,9 @@ import {
 export function useInventoryCounters(enabled = true): (key?: InventoryCounterKey) => number | null {
   const { hasPermission, hasAnyPermission } = usePermissions();
   const wants = enabled && hasAnyPermission(INVENTORY_TODAY_PERMISSIONS);
-  const { data } = useInventoryToday({ enabled: wants });
+  // 11/12 (desempenho): espera que a página pesada mostre os dados (prioridadeCarga)
+  const livres = useSecundariosLivres();
+  const { data } = useInventoryToday({ enabled: wants && livres });
   return useCallback(
     (key?: InventoryCounterKey) => {
       if (!key || !wants) return null;

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useSecundariosLivres } from "@/lib/prioridadeCarga";
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { getCachedAuthUser } from '@/lib/cachedAuth';
@@ -112,8 +113,11 @@ export function useSidebarAlertCounts(activeOrgId?: string) {
   const queryClient = useQueryClient();
   const queryKey = ['notifications', 'sidebar-counts', activeOrgId ?? null];
 
+  // 11/12 (desempenho): espera que a página pesada mostre os dados (prioridadeCarga)
+  const livres = useSecundariosLivres();
   const { data } = useQuery({
     queryKey,
+    enabled: livres,
     queryFn: () => fetchSidebarAlertData(activeOrgId),
     refetchInterval: POLL_INTERVAL_MS,
     initialData: emptySidebarAlertData,

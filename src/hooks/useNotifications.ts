@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useSecundariosLivres } from "@/lib/prioridadeCarga";
 import { supabase } from '@/integrations/supabase/client';
 import { getCachedAuthUser } from '@/lib/cachedAuth';
 import { toast } from '@/lib/toast';
@@ -214,9 +215,12 @@ export function useNotifications(activeOrgId?: string | null) {
   const channelRef = useRef<RealtimeChannel | null>(null);
 
   // Effect #1: fetch notifications (re-runs when activeOrgId changes via fetchNotifications)
+  // 11/12 (desempenho): espera que a página pesada mostre os dados (prioridadeCarga)
+  const livres = useSecundariosLivres();
   useEffect(() => {
+    if (!livres) return;
     fetchNotifications();
-  }, [fetchNotifications]);
+  }, [fetchNotifications, livres]);
 
   // Effect #2: setup Realtime channel ONCE (independent of activeOrgId)
   // Org filtering happens inside callbacks via subtreeRef.current, which is kept fresh by the

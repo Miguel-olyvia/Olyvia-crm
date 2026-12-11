@@ -93,6 +93,7 @@ import { aprovarPoReal, definirAprovadorPo, definirPedidorFalta, pedirFaltaReal,
 import { definirAjusteReal, desfazerAjusteReal } from "@/emylia/encomendasAjuste";
 import { definirMateriaisReais } from "@/emylia/tarefasValidador";
 import { lerCatalogo } from "@/emylia/v2/catalogoStore";
+import { libertarSecundarios } from "@/lib/prioridadeCarga";
 import { definirEstadoVivo } from "@/emylia/estadoVivo";
 import { carregarEquipasObra } from "@/emylia/equipa/equipasObra";
 import { aplicarFaturacao, lerFaturacaoDaFicha, precisaDaFicha } from "@/emylia/real/faturacaoDaFicha";
@@ -853,6 +854,8 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
       const np = negocioPedido.current;
       if (np && S.deals.some((x) => x.id === np)) { S.view = "negocio"; S.deal = np; S.op = null; }
       setPronto(true);
+      // 11/12 (desempenho): a página já mostra os dados: os contadores do menu, as notificações e o chat podem ir (prioridadeCarga)
+      libertarSecundarios();
       // 9/11: o Estúdio (no mesmo separador) lê daqui o Catálogo, os técnicos e as obras marcadas, para o plano da obra da visita
       definirEstadoVivo(S, org);
       preencherDaFicha();

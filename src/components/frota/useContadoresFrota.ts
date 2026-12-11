@@ -4,6 +4,7 @@
 // Manutenção = revisões a fazer. Só lê quando o utilizador vê a Frota (fleet.view ou fleet.self).
 import { useCallback } from "react";
 import { usePermissions } from "@/hooks/usePermissions";
+import { useSecundariosLivres } from "@/lib/prioridadeCarga";
 import { alertas, ativa, multasPend, revisao, useDadosFrota, type TabelaFrota } from "./dados";
 import { PERMISSOES_VER_FROTA } from "./contexto";
 
@@ -24,7 +25,9 @@ const TABELAS: readonly TabelaFrota[] = ["viaturas", "condutores", "atribuicoes"
 export function useContadoresFrota(): (k?: ChaveContadorFrota) => number | null {
   const { hasAnyPermission, loading } = usePermissions();
   const ve = !loading && hasAnyPermission(PERMISSOES_VER_FROTA);
-  const { F } = useDadosFrota({ enabled: ve, tabelas: TABELAS });
+  // 11/12 (desempenho): as pílulas esperam que a página pesada mostre os dados (prioridadeCarga)
+  const livres = useSecundariosLivres();
+  const { F } = useDadosFrota({ enabled: ve && livres, tabelas: TABELAS });
   return useCallback((k?: ChaveContadorFrota) => {
     if (!k || !ve) return null;
     const vs = F.viaturas.filter(ativa);

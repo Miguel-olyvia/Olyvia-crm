@@ -2,6 +2,7 @@
 // (as stores dos custos e do Catálogo, o Catálogo inteiro, os técnicos e os serviços e as margens do Estado). Usam-no a página do
 // Catálogo e a dos Negócios. Devolve o "antes" das comparações (para gravar o que mudar no Catálogo) e os ids dos serviços.
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { depoisDoPrincipal } from "@/lib/prioridadeCarga";
 import { seed, type Estado } from "../motor";
 import { aplicarTodos } from "../v2/custosModelo";
 import { catalogo0 } from "../v2/catalogoModelo";
@@ -72,9 +73,10 @@ export async function carregarCatalogo(sb: SupabaseClient, org: string, S: Estad
   definirArvoreProdutos(M.K.arvore, L.tabelas?.categoriasProduto);
   definirServicosLidos(M.ids.servico);
   // 25/11: as microtarefas dos serviços (SQL 19); não atrasa o Catálogo e falha calada sem a migration
-  void lerMicrotarefasServicos(sb, org);
+  // 11/12 (desempenho): depois de a página pesada mostrar os dados (prioridadeCarga); nas outras páginas logo
+  void depoisDoPrincipal().then(() => lerMicrotarefasServicos(sb, org));
   // 11/12: os rendimentos das equipas (o plano gerado usa-os); sem a migration ficam os da gestora
-  void lerRendimentos(sb, org);
+  void depoisDoPrincipal().then(() => lerRendimentos(sb, org));
   definirAnaliseGestora(true);
   const c = aplicarCatalogo(org, M, L.produtos, S);
   return erro ? { ...c, erro } : c;
