@@ -16,6 +16,10 @@ import { contornoDe, normalInterior, trocosDeParede, type Espaco, type PecaProdu
 import { revestimentoDaSuperficie, type Revestimento } from "../planta3d/revestimentos";
 
 export const VERSAO_CENA_RENDER = 2;
+/** 11/12: a versão do desenho do computador das fotos. Entra na impressão digital: quando o Blender passa a desenhar melhor (11/12, as
+ *  casas de banho a sério: lavatório com cuba e torneira, espelho LED, chuveiro, travertino), sobe-se este número e cada divisão volta
+ *  a ser desenhada da próxima vez que se abre o 3D realista, em vez de ficar para sempre com a foto antiga. O trabalhador não o lê. */
+export const VERSAO_DESENHO = 2;
 
 export interface SuperficieRender { tipo: Revestimento["tipo"]; cor: string; junta?: string; modulo: number; moduloAlto?: number; nome: string }
 export interface ParedeRender { id: string; a: [number, number]; b: [number, number]; espessura: number; normal: [number, number]; trocos: Troco[] }
@@ -37,7 +41,7 @@ export interface CenaRender {
 export interface CameraRender { posicao: [number, number, number]; alvo: [number, number, number]; lente: number }
 /** 10/12: o ponto do 360 (a altura dos olhos) e para onde fica a olhar ao abrir (o meio das peças). */
 export interface PanoramaRender { posicao: [number, number, number]; alvo: [number, number, number] }
-export interface PedidoRender { versao: number; titulo: string; antes: CenaRender; depois: CenaRender; camera: CameraRender; panorama: PanoramaRender }
+export interface PedidoRender { versao: number; desenho: number; titulo: string; antes: CenaRender; depois: CenaRender; camera: CameraRender; panorama: PanoramaRender }
 
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
 const r3v = (v: readonly number[]): V3 => [r3(v[0]), r3(v[1]), r3(v[2])];
@@ -200,7 +204,7 @@ export function pontoPanorama(c: CenaRender, outras: readonly PecaRender[] = [])
 /** O pedido inteiro: o antes, o depois e a câmara (a do depois, que é a que interessa ver bem). */
 export function pedidoRender(titulo: string, antes: { espaco: Espaco; modelos: Readonly<Record<string, ProdutoModelo3D>> }, depois: { espaco: Espaco; modelos: Readonly<Record<string, ProdutoModelo3D>> }): PedidoRender {
   const a = cenaDoEspaco(antes.espaco, antes.modelos), d = cenaDoEspaco(depois.espaco, depois.modelos);
-  return { versao: VERSAO_CENA_RENDER, titulo, antes: a, depois: d, camera: cameraDaCena(d, a.pecas), panorama: pontoPanorama(d, a.pecas) };
+  return { versao: VERSAO_CENA_RENDER, desenho: VERSAO_DESENHO, titulo, antes: a, depois: d, camera: cameraDaCena(d, a.pecas), panorama: pontoPanorama(d, a.pecas) };
 }
 
 /** O texto do pedido com as chaves por ordem (o mesmo projeto dá sempre o mesmo texto e, por isso, a mesma impressão digital). */

@@ -97,5 +97,7 @@ describe("a impressão digital", () => {
     expect(ha).toMatch(/^[0-9a-f]{64}$/);
     expect(await impressaoDoPedido(pedidoRender("WC", { espaco, modelos }, { espaco, modelos }))).toBe(ha);
     expect(await impressaoDoPedido(b)).not.toBe(ha);
+    // um desenho melhor no computador das fotos (VERSAO_DESENHO) também pede uma foto nova
+    expect(await impressaoDoPedido({ ...a, desenho: a.desenho + 1 })).not.toBe(ha);
   });
 });
