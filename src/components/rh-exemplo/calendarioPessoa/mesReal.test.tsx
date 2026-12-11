@@ -5,11 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 
 // O limite do subsidio vem da REGRA SALARIAL em vigor (wrapper do hook real `useRegrasSalariais`); aqui entra por argumento.
-// `limiteMin: null` = sem regra em vigor.
-const regraSubsidio = vi.hoisted(() => ({ limiteMin: 1 as number | null, estado: "ok" as string }));
+// `limiteMin: null` = sem regra em vigor; `semLimite: true` = regra em vigor com `subsidio_limite_min` NULL.
+const regraSubsidio = vi.hoisted(() => ({ limiteMin: 1 as number | null, semLimite: false, estado: "ok" as string }));
 vi.mock("@/components/rh-exemplo/hooks/useRegrasSalariais", () => ({
   useRegrasSalariais: () => ({
-    emVigor: regraSubsidio.limiteMin === null ? null : { subsidio_limite_min: regraSubsidio.limiteMin },
+    emVigor: regraSubsidio.semLimite
+      ? { subsidio_limite_min: null }
+      : regraSubsidio.limiteMin === null ? null : { subsidio_limite_min: regraSubsidio.limiteMin },
     estado: regraSubsidio.estado,
     isLoading: false,
   }),
@@ -53,6 +55,7 @@ const planeada = (id: string, extra: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   regraSubsidio.limiteMin = 1;
+  regraSubsidio.semLimite = false;
   regraSubsidio.estado = "ok";
 });
 
@@ -195,6 +198,17 @@ describe("useMesDaPessoa com o limite do subsidio da regra salarial em vigor", (
   it("nao conta o dia quando o limite da regra e superior ao que se fez", () => {
     regraSubsidio.limiteMin = 241;
     expect(elegiveis().totais.diasElegiveisSubsidio).toBe(0);
+  });
+
+  it("regra em vigor sem limite (NULL) conta todos os dias trabalhados, por pouco que seja, e nao esconde o numero", () => {
+    regraSubsidio.semLimite = true;
+    const curto = realizado("r2", "2026-02-05", { hora_inicio: "09:00:00", hora_fim: "09:30:00", minutos: 30 });
+    const mes = renderHook(() =>
+      useMesDaPessoa(PESSOA, 2026, 2, { assiduidade: assiduidade({ realizado: [realizado("r1", "2026-02-04"), curto] as never }), dataAdmissao: null }),
+    ).result.current;
+    // Os dias sem nada feito (0 min) nao contam.
+    expect(mes.totais.diasElegiveisSubsidio).toBe(2);
+    expect(mes.erroRegraSubsidio).toBe(false);
   });
 
   it("sem regra salarial em vigor esconde o numero (null) e nao avisa de erro", () => {

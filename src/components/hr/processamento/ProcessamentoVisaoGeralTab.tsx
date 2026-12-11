@@ -143,6 +143,10 @@ const AVISO_CHAVE: Record<AvisoProcessamento, string> = {
   sem_horas_planeadas_no_mes: "hr.vencimento.visaoGeral.avisoSemHorasPlaneadasNoMes",
   faltas_provisorias: "hr.vencimento.visaoGeral.avisoFaltasProvisorias",
   dias_sem_picagem_descontados: "hr.vencimento.visaoGeral.avisoDiasSemPicagemDescontados",
+  iht_sem_percentagem: "hr.vencimento.visaoGeral.avisoIhtSemPercentagem",
+  horas_extra_sem_percentagem: "hr.vencimento.visaoGeral.avisoHorasExtraSemPercentagem",
+  subsidio_sem_valor_dia: "hr.vencimento.visaoGeral.avisoSubsidioSemValorDia",
+  subsidio_sem_valor_hora: "hr.vencimento.visaoGeral.avisoSubsidioSemValorHora",
 };
 
 const SEM_FAIXAS: readonly { hora_inicio: string; hora_fim: string }[] = [];

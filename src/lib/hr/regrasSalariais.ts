@@ -8,16 +8,17 @@ import type { FaixaNoturna, RegraSalarial } from "@/types/hr";
 
 /** O que a RPC `rpc_hr_regras_salariais_guardar` recebe em `_regra`. */
 export interface PayloadRegraSalarial {
-  subsidio_limite_min: number;
-  subsidio_valor_hora: number;
-  subsidio_valor_dia: number;
-  he_pct_dia_util: number;
-  he_pct_feriado: number;
-  he_pct_descanso: number;
-  he_limite_anual_min: number;
-  iht_pct: number;
-  km_valor: number;
-  ajudas_custo_dia: number;
+  /** Todos os valores sao opcionais: `null` = "nao definido" (nunca se inventa um zero). */
+  subsidio_limite_min: number | null;
+  subsidio_valor_hora: number | null;
+  subsidio_valor_dia: number | null;
+  he_pct_dia_util: number | null;
+  he_pct_feriado: number | null;
+  he_pct_descanso: number | null;
+  he_limite_anual_min: number | null;
+  iht_pct: number | null;
+  km_valor: number | null;
+  ajudas_custo_dia: number | null;
   noturnas: Array<{ hora_inicio: string; hora_fim: string; percentagem?: number; preco_hora?: number }>;
 }
 
@@ -55,6 +56,11 @@ export type ErrosRegraSalarial = Record<string, string>;
 const MINUTOS_DIA = 1440;
 const LIMITE_SUBSIDIO_MAX_MIN = 1440;
 const LIMITE_ANUAL_MAX_MIN = 24000;
+/**
+ * O limite anual de horas extra que o servidor aplica (`hr_horas_extra_pessoa_ctx`, origem 'omissao') quando nao ha regra
+ * em vigor OU a regra em vigor tem `he_limite_anual_min` NULL: 100 h. Nunca e «sem limite».
+ */
+export const LIMITE_ANUAL_OMISSAO_MIN = 6000;
 export const MAX_FAIXAS = 12;
 
 /** Os intervalos da base (CHECK de hr_regras_salariais e hr_regras_salariais_noturnas, 20270107600000). */
@@ -86,7 +92,9 @@ const inteiroNaoNegativo = (texto: string): number | null => {
   return /^\d+$/.test(limpo) ? Number(limpo) : null;
 };
 
-const decimalParaTexto = (n: number): string => String(n).replace(".", ",");
+const decimalParaTexto = (n: number | null): string => (n === null || n === undefined ? "" : String(n).replace(".", ","));
+const horasDe = (min: number | null): string => (min === null || min === undefined ? "" : String(Math.floor(min / 60)));
+const minutosDe = (min: number | null): string => (min === null || min === undefined ? "" : String(min % 60));
 
 /** "HH:MM" em minutos do dia, ou `null` se nao for uma hora valida. Como FIM de faixa, "24:00" e o fim do dia (1440). */
 export function minutosDaHora(texto: string, comoFim = false): number | null {
@@ -132,15 +140,15 @@ export function formDeRegra(regra: RegraSalarial | null, hoje: string): FormRegr
     };
   }
   return {
-    limiteHoras: String(Math.floor(regra.subsidio_limite_min / 60)),
-    limiteMinutos: String(regra.subsidio_limite_min % 60),
+    limiteHoras: horasDe(regra.subsidio_limite_min),
+    limiteMinutos: minutosDe(regra.subsidio_limite_min),
     valorHora: decimalParaTexto(regra.subsidio_valor_hora),
     valorDia: decimalParaTexto(regra.subsidio_valor_dia),
     hePctDiaUtil: decimalParaTexto(regra.he_pct_dia_util),
     hePctFeriado: decimalParaTexto(regra.he_pct_feriado),
     hePctDescanso: decimalParaTexto(regra.he_pct_descanso),
-    heLimiteHoras: String(Math.floor(regra.he_limite_anual_min / 60)),
-    heLimiteMinutos: String(regra.he_limite_anual_min % 60),
+    heLimiteHoras: horasDe(regra.he_limite_anual_min),
+    heLimiteMinutos: minutosDe(regra.he_limite_anual_min),
     ihtPct: decimalParaTexto(regra.iht_pct),
     kmValor: decimalParaTexto(regra.km_valor),
     ajudasDia: decimalParaTexto(regra.ajudas_custo_dia),
@@ -163,25 +171,35 @@ export interface ResultadoValidacao {
   payload: PayloadRegraSalarial | null;
 }
 
-/** Valida o formulario como a base: `payload` so existe sem erros. */
+const vazio = (texto: string): boolean => texto.trim() === "";
+
+/**
+ * Um limite em horas + minutos. Os dois vazios = `null` (nao definido). Se so um estiver preenchido, o outro conta como 0
+ * e o total tem de caber em [1, max]. Devolve `undefined` quando e invalido.
+ */
+function limiteEmMinutos(textoHoras: string, textoMinutos: string, max: number): number | null | undefined {
+  if (vazio(textoHoras) && vazio(textoMinutos)) return null;
+  const horas = vazio(textoHoras) ? 0 : inteiroNaoNegativo(textoHoras);
+  const minutos = vazio(textoMinutos) ? 0 : inteiroNaoNegativo(textoMinutos);
+  if (horas === null || minutos === null || minutos > 59) return undefined;
+  const total = horas * 60 + minutos;
+  return total < 1 || total > max ? undefined : total;
+}
+
+/** Valida o formulario como a base: `payload` so existe sem erros. Campo vazio = `null` (nao definido), nunca 0. */
 export function validarRegraSalarial(form: FormRegraSalarial): ResultadoValidacao {
   const erros: ErrosRegraSalarial = {};
 
-  const horas = inteiroNaoNegativo(form.limiteHoras);
-  const minutos = form.limiteMinutos.trim() === "" ? 0 : inteiroNaoNegativo(form.limiteMinutos);
-  let limiteMin = 0;
-  if (horas === null || minutos === null || minutos > 59) {
-    erros.limite = "hr.regrasSalariais.erro.limiteInvalido";
-  } else {
-    limiteMin = horas * 60 + minutos;
-    if (limiteMin < 1 || limiteMin > LIMITE_SUBSIDIO_MAX_MIN) erros.limite = "hr.regrasSalariais.erro.limiteInvalido";
-  }
+  const limite = limiteEmMinutos(form.limiteHoras, form.limiteMinutos, LIMITE_SUBSIDIO_MAX_MIN);
+  if (limite === undefined) erros.limite = "hr.regrasSalariais.erro.limiteInvalido";
+  const limiteMin = limite ?? null;
 
-  const dinheiro = (campo: string, texto: string, intervalo: readonly [number, number], chave: string): number => {
+  const dinheiro = (campo: string, texto: string, intervalo: readonly [number, number], chave: string): number | null => {
+    if (vazio(texto)) return null;
     const n = numeroComDuasCasas(texto);
     if (n === null || !dentro(n, intervalo)) {
       erros[campo] = chave;
-      return 0;
+      return null;
     }
     return n;
   };
@@ -195,15 +213,9 @@ export function validarRegraSalarial(form: FormRegraSalarial): ResultadoValidaca
   const ajudasDia = dinheiro("ajudasDia", form.ajudasDia, INTERVALOS.ajudasDia, "hr.regrasSalariais.erro.ajudasInvalido");
 
   // Limite anual de horas extra: horas e minutos inteiros (sem dizimas), de 1 minuto a 400 horas.
-  const heHoras = inteiroNaoNegativo(form.heLimiteHoras);
-  const heMinutos = form.heLimiteMinutos.trim() === "" ? 0 : inteiroNaoNegativo(form.heLimiteMinutos);
-  let heMin = 0;
-  if (heHoras === null || heMinutos === null || heMinutos > 59) {
-    erros.heLimiteHoras = "hr.regrasSalariais.erro.limiteAnualInvalido";
-  } else {
-    heMin = heHoras * 60 + heMinutos;
-    if (heMin < 1 || heMin > LIMITE_ANUAL_MAX_MIN) erros.heLimiteHoras = "hr.regrasSalariais.erro.limiteAnualInvalido";
-  }
+  const heLimite = limiteEmMinutos(form.heLimiteHoras, form.heLimiteMinutos, LIMITE_ANUAL_MAX_MIN);
+  if (heLimite === undefined) erros.heLimiteHoras = "hr.regrasSalariais.erro.limiteAnualInvalido";
+  const heMin = heLimite ?? null;
 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(form.validoDe)) {
     erros.validoDe = "hr.regrasSalariais.erro.dataInvalida";
@@ -269,6 +281,11 @@ export function validarRegraSalarial(form: FormRegraSalarial): ResultadoValidaca
 
 export type CampoDaRegra = Exclude<keyof PayloadRegraSalarial, "noturnas">;
 
+/** Os campos que ficam por definir (`null`) no payload, pela ordem em que se mostram. */
+export function camposPorDefinir(payload: PayloadRegraSalarial): CampoDaRegra[] {
+  return CAMPOS_DA_REGRA.filter((campo) => payload[campo] === null || payload[campo] === undefined);
+}
+
 /** Os campos numericos da regra, pela ordem em que se mostram. */
 export const CAMPOS_DA_REGRA: readonly CampoDaRegra[] = [
   "subsidio_limite_min",
@@ -292,7 +309,8 @@ export interface FaixaDoPayload {
 
 export interface DiferencasDaRegra {
   /** Os campos que mudam; `antes` e `null` quando ainda nao havia regra. */
-  campos: Array<{ campo: CampoDaRegra; antes: number | null; depois: number }>;
+  /** `antes` e `null` sem regra anterior ou com o campo por definir; `depois` e `null` quando fica por definir. */
+  campos: Array<{ campo: CampoDaRegra; antes: number | null; depois: number | null }>;
   faixas: { mudou: boolean; antes: FaixaDoPayload[]; depois: FaixaDoPayload[] };
 }
 
@@ -302,8 +320,10 @@ const chaveDaFaixa = (f: FaixaDoPayload): string =>
 /** O que a regra nova muda em relacao a regra de partida (a que se ve no ecra), para a confirmacao antes de gravar. */
 export function diferencasDaRegra(base: RegraSalarial | null, payload: PayloadRegraSalarial): DiferencasDaRegra {
   const campos = CAMPOS_DA_REGRA.flatMap((campo) => {
-    const antes = base ? (base[campo] as number) : null;
-    return antes === payload[campo] ? [] : [{ campo, antes, depois: payload[campo] }];
+    const antes = base ? (base[campo] ?? null) : null;
+    const depois = payload[campo] ?? null;
+    // Sem regra anterior, um campo deixado vazio nao e uma mudanca.
+    return antes === depois ? [] : [{ campo, antes, depois }];
   });
   const antes: FaixaDoPayload[] = (base?.noturnas ?? []).map((f) => ({
     hora_inicio: f.hora_inicio,

@@ -517,6 +517,26 @@ describe("contasDoMes: detalhe do subsidio de alimentacao e das faltas", () => {
     expect(normal(linha(c, "subsidioAlimentacaoDia")?.formula)).toBe("3 days × 6.15 € = 18.45 €");
   });
 
+  it("regra sem limite (null): todos os dias pelo valor do dia, na linha do subsidio, sem «dias com X ou mais» e sem rebentar", () => {
+    const sub = { ...detalheSubsidio(DIAS_DIA, [], 0), limiteMin: null };
+    const c = contasCom({ subsidioAlimentacao: 18.45, subsidioDetalhe: sub });
+    expect(linha(c, "subsidioAlimentacaoDia")).toBeUndefined();
+    const l = linha(c, "subsidioAlimentacao");
+    expect(l).toMatchObject({ tipo: "parcela", valor: 18.45, dias: ["2026-10-01", "2026-10-02", "2026-10-05"] });
+    expect(l?.rotuloParams).toBeUndefined();
+    expect(normal(l?.formula)).toBe("3 dias × 6,15 € = 18,45 €");
+    bate(c);
+  });
+
+  it("regra sem valor por hora (null): os dias abaixo do limite ficam a 0, sem conta, e nada rebenta", () => {
+    const sub = { ...detalheSubsidio(DIAS_DIA, DIAS_HORA, 0), valorHora: null };
+    const c = contasCom({ subsidioAlimentacao: 18.45, subsidioDetalhe: sub });
+    const hora = linha(c, "subsidioAlimentacaoHora");
+    expect(hora).toMatchObject({ valor: 0, formula: "", dias: ["2026-10-06", "2026-10-07"] });
+    expect(normal(linha(c, "subsidioAlimentacaoDia")?.formula)).toBe("3 dias × 6,15 € = 18,45 €");
+    bate(c);
+  });
+
   it("sem detalhe (mes fechado): uma so linha, como antes, sem dias", () => {
     const c = contasCom({ subsidioAlimentacao: 23.76 });
     expect(linha(c, "subsidioAlimentacaoDia")).toBeUndefined();

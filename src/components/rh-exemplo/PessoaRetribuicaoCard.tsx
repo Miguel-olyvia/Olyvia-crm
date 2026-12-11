@@ -260,13 +260,21 @@ export function PessoaRetribuicaoCard({
   };
 
   const dinheiro = (n: number) => new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(n);
-  const textoDoSubsidioDaRegra = regra
-    ? t("hr.retribuicaoCartao.subsidioDaRegra", {
-        dia: dinheiro(regra.subsidio_valor_dia),
-        hora: dinheiro(regra.subsidio_valor_hora),
-        limite: String(Math.round((regra.subsidio_limite_min / 60) * 100) / 100).replace(".", ","),
-      })
-    : t("hr.retribuicaoCartao.subsidioSemRegra");
+  const horasDoLimite = (min: number) => String(Math.round((min / 60) * 100) / 100).replace(".", ",");
+  // Valores da regra por definir (`null`): diz-se «Não definido», nunca um 0 inventado.
+  const textoDoSubsidioDaRegra = !regra
+    ? t("hr.retribuicaoCartao.subsidioSemRegra")
+    : regra.subsidio_valor_dia !== null && regra.subsidio_valor_hora !== null && regra.subsidio_limite_min !== null
+      ? t("hr.retribuicaoCartao.subsidioDaRegra", {
+          dia: dinheiro(regra.subsidio_valor_dia),
+          hora: dinheiro(regra.subsidio_valor_hora),
+          limite: horasDoLimite(regra.subsidio_limite_min),
+        })
+      : t("hr.retribuicaoCartao.subsidioDaRegraParcial", {
+          dia: regra.subsidio_valor_dia !== null ? dinheiro(regra.subsidio_valor_dia) : t("hr.regrasSalariais.naoDefinido"),
+          hora: regra.subsidio_valor_hora !== null ? dinheiro(regra.subsidio_valor_hora) : t("hr.regrasSalariais.naoDefinido"),
+          limite: regra.subsidio_limite_min !== null ? `${horasDoLimite(regra.subsidio_limite_min)} h` : t("hr.regrasSalariais.naoDefinido"),
+        });
 
   const opcoesSubsidioModo = MODOS_SUBSIDIO.map((m) => ({
     value: m,

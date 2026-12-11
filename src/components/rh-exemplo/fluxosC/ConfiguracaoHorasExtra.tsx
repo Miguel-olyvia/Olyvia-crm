@@ -22,6 +22,8 @@ import { ContagemHorasExtraAprovadas } from "./ContagemHorasExtraAprovadas";
 import { useHorasExtraConfig } from "@/components/rh-exemplo/hooks/horasExtraReal";
 import { useRegrasSalariais } from "@/components/rh-exemplo/hooks/useRegrasSalariais";
 import { usePermissoesAssiduidade } from "@/components/rh-exemplo/hooks/usePermissoesAssiduidade";
+// O limite anual por omissão da base (100 h): sem regra em vigor ou com a regra sem limite anual (NULL).
+import { LIMITE_ANUAL_OMISSAO_MIN } from "@/lib/hr/regrasSalariais";
 
 type CampoRegra = "diaH" | "alertaPct" | "minimoMin";
 const CAMPOS_REGRA: CampoRegra[] = ["diaH", "alertaPct", "minimoMin"];
@@ -35,8 +37,6 @@ const positivo = (v: string): boolean => v.trim() !== "" && Number.isFinite(Numb
 const inteiroEntre = (v: string, min: number, max: number): boolean => v.trim() !== "" && Number.isInteger(Number(v)) && Number(v) >= min && Number(v) <= max;
 
 /** A mesma validacao da base: minimo inteiro de 1 a 240 minutos, alerta inteiro de 1 a 100 %, limite por dia positivo. */
-/** O limite anual por omissão da base quando ainda não há regra salarial em vigor (100 h). */
-const LIMITE_ANUAL_OMISSAO_MIN = 6000;
 const MINIMO_MIN = 1;
 const MINIMO_MAX = 240;
 const ALERTA_MIN = 1;
@@ -104,7 +104,9 @@ export function ConfiguracaoHorasExtra({ aoIrParaRegrasSalariais }: Configuracao
                 : regrasNaoLidas
                   ? t("rhFluxosD.cfg.anoRegraNaoLida")
                   : emVigor
-                  ? t("rhFluxosD.cfg.anoRegraValor", { horas: horasTexto(emVigor.he_limite_anual_min) })
+                  ? emVigor.he_limite_anual_min === null
+                    ? t("rhFluxosD.cfg.anoRegraOmissao", { horas: horasTexto(LIMITE_ANUAL_OMISSAO_MIN) })
+                    : t("rhFluxosD.cfg.anoRegraValor", { horas: horasTexto(emVigor.he_limite_anual_min) })
                   : t("rhFluxosD.cfg.anoRegraSem", { horas: horasTexto(LIMITE_ANUAL_OMISSAO_MIN) })}
             </p>
             {aoIrParaRegrasSalariais && (

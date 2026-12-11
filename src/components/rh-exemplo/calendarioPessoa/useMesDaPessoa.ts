@@ -2,7 +2,8 @@
  * O mes de uma pessoa, dia a dia. Picagens, horas realizadas, faltas e ausencias vem da assiduidade REAL da pessoa
  * (o hook que a aba Assiduidade ja carregou para esta janela, entregue por quem chama para nao ir duas vezes a base),
  * tal como o horario planeado (`pessoas_horario_planeado`, que vem na mesma leitura). O minimo de minutos do subsidio
- * e o limite da regra salarial em vigor (`subsidio_limite_min`); sem regra em vigor nao ha contagem de dias. Continuam a vir dos stores de exemplo, por ainda
+ * e o limite da regra salarial em vigor (`subsidio_limite_min`); sem regra em vigor nao ha contagem de dias; com regra mas
+ * limite NULL contam todos os dias trabalhados (minutos > 0), como no processamento (valor/dia em todos os dias trabalhados). Continuam a vir dos stores de exemplo, por ainda
  * nao ter tabela, so o banco de horas. As horas extra vem da base (`rpc_hr_horas_extra_listar`, so as do mes desta pessoa).
  */
 import { useMemo } from "react";
@@ -44,11 +45,14 @@ const SEM_TIPOS: readonly Pick<AusenciaTipo, "id" | "nome">[] = [];
 const SEM_LOCAIS: readonly LocalTrabalho[] = [];
 /** Banco de horas escondido (`bancoHorasVisivel.ts`): o calendario nao desenha creditos, debitos nem saldo de exemplo. */
 const SEM_BANCO: MovimentoBanco[] = [];
+/** Regra em vigor sem limite do subsidio (NULL): basta ter trabalhado (> 0 min) para o dia contar. */
+const MINIMO_SEM_LIMITE_MIN = 1;
 
 export function useMesDaPessoa(pessoaId: string, ano: number, mes: number, fonte: FonteRealDoMes): MesDaPessoa {
   // O limite do subsidio e o da REGRA SALARIAL em vigor (`subsidio_limite_min`); sem regra em vigor (ou ainda por ler) nao ha numero.
+  // «Regra sem limite» (NULL) nao e «sem regra»: conta todos os dias trabalhados.
   const { emVigor, estado: estadoRegras } = useRegrasSalariais();
-  const minimo: number | null = emVigor ? emVigor.subsidio_limite_min : null;
+  const minimo: number | null = emVigor ? (emVigor.subsidio_limite_min ?? MINIMO_SEM_LIMITE_MIN) : null;
   const erroRegra = estadoRegras === "erro";
   const bancoEmMemoria = useFluxosC((e) => e.banco);
   const banco = BANCO_DE_HORAS_VISIVEL ? bancoEmMemoria : SEM_BANCO;

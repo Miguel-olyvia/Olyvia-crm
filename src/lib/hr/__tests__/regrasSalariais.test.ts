@@ -1,6 +1,7 @@
 /** Validacao das regras salariais no cliente: intervalos, faixas (meia-noite, sobreposicao, percentagem OU preco) e erros da base. */
 import { describe, it, expect } from "vitest";
 import {
+  camposPorDefinir,
   chaveDoErroDeRegrasSalariais,
   diferencasDaRegra,
   faixaVazia,
@@ -107,10 +108,55 @@ describe("validarRegraSalarial", () => {
     expect(validarRegraSalarial(f("preco", "50,01")).erros["faixa.0.valor"]).toBeDefined();
   });
 
-  it("recusa mais de duas casas, texto e vazio", () => {
+  it("recusa mais de duas casas e texto; vazio nao e erro (fica por definir)", () => {
     expect(validarRegraSalarial({ ...formValido(), kmValor: "0,401" }).erros.kmValor).toBeDefined();
     expect(validarRegraSalarial({ ...formValido(), valorDia: "abc" }).erros.valorDia).toBeDefined();
-    expect(validarRegraSalarial({ ...formValido(), hePctFeriado: "" }).erros.hePctFeriado).toBeDefined();
+    const vazio = validarRegraSalarial({ ...formValido(), hePctFeriado: "" });
+    expect(vazio.erros.hePctFeriado).toBeUndefined();
+    expect(vazio.payload?.he_pct_feriado).toBeNull();
+  });
+
+  it("todos os valores vazios: sem erros e o payload leva null em cada um, nunca 0", () => {
+    const vazio = formDeRegra(null, HOJE);
+    const { erros, payload } = validarRegraSalarial(vazio);
+    expect(erros).toEqual({});
+    expect(payload).toEqual({
+      subsidio_limite_min: null,
+      subsidio_valor_hora: null,
+      subsidio_valor_dia: null,
+      he_pct_dia_util: null,
+      he_pct_feriado: null,
+      he_pct_descanso: null,
+      he_limite_anual_min: null,
+      iht_pct: null,
+      km_valor: null,
+      ajudas_custo_dia: null,
+      noturnas: [],
+    });
+    expect(camposPorDefinir(payload!)).toHaveLength(10);
+    expect(camposPorDefinir(validarRegraSalarial(formValido()).payload!)).toEqual([]);
+  });
+
+  it("espacos contam como vazio; um valor fora do intervalo continua a ser erro", () => {
+    const r = validarRegraSalarial({ ...formValido(), ihtPct: "   ", kmValor: "3" });
+    expect(r.erros.ihtPct).toBeUndefined();
+    expect(r.erros.kmValor).toBeDefined();
+    expect(r.payload).toBeNull();
+  });
+
+  it("limites: horas e minutos vazios = null; so um preenchido, o outro conta 0 e valida o intervalo", () => {
+    const sub = (h: string, m: string) => validarRegraSalarial({ ...formValido(), limiteHoras: h, limiteMinutos: m });
+    expect(sub("", "").erros.limite).toBeUndefined();
+    expect(sub("", "").payload?.subsidio_limite_min).toBeNull();
+    expect(sub("", "30").payload?.subsidio_limite_min).toBe(30);
+    expect(sub("5", "").payload?.subsidio_limite_min).toBe(300);
+    expect(sub("0", "").erros.limite).toBeDefined();
+    expect(sub("", "0").erros.limite).toBeDefined();
+    expect(sub("", "60").erros.limite).toBeDefined();
+    const he = (h: string, m: string) => validarRegraSalarial({ ...formValido(), heLimiteHoras: h, heLimiteMinutos: m });
+    expect(he("", "").payload?.he_limite_anual_min).toBeNull();
+    expect(he("", "45").payload?.he_limite_anual_min).toBe(45);
+    expect(he("401", "").erros.heLimiteHoras).toBeDefined();
   });
 
   it("o limite anual e em horas e minutos inteiros, de 1 minuto a 400 horas (24000 min)", () => {
@@ -123,6 +169,20 @@ describe("validarRegraSalarial", () => {
     expect(com("400", "1").erros.heLimiteHoras).toBeDefined();
     expect(com("0", "0").erros.heLimiteHoras).toBeDefined();
     expect(com("1", "60").erros.heLimiteHoras).toBeDefined();
+  });
+
+  it("uma regra com valores por definir volta ao formulario vazia nesses campos (nunca o texto «null»)", () => {
+    const f = formDeRegra(
+      { ...regra, subsidio_limite_min: null, iht_pct: null, km_valor: null, he_limite_anual_min: null, subsidio_valor_hora: null },
+      HOJE,
+    );
+    expect([f.limiteHoras, f.limiteMinutos, f.ihtPct, f.kmValor, f.heLimiteHoras, f.heLimiteMinutos, f.valorHora]).toEqual(["", "", "", "", "", "", ""]);
+    expect(f.valorDia).toBe("6,15");
+    // E volta ao mesmo payload: nulls continuam null.
+    const p = validarRegraSalarial(f).payload!;
+    expect(p.iht_pct).toBeNull();
+    expect(p.subsidio_limite_min).toBeNull();
+    expect(p.subsidio_valor_dia).toBe(6.15);
   });
 
   it("a regra de 100 minutos volta ao formulario sem dizimas e ao mesmo valor", () => {
@@ -215,6 +275,14 @@ describe("diferencasDaRegra", () => {
     const d = diferencasDaRegra(regra, nova);
     expect(d.campos).toEqual([{ campo: "km_valor", antes: 0.4, depois: 0.45 }]);
     expect(d.faixas.mudou).toBe(true);
+  });
+  it("um valor que passa a por definir aparece (depois null); null para null nao e mudanca", () => {
+    const igual = validarRegraSalarial(formValido()).payload!;
+    const d = diferencasDaRegra(regra, { ...igual, iht_pct: null });
+    expect(d.campos).toEqual([{ campo: "iht_pct", antes: 25, depois: null }]);
+    const base = { ...regra, iht_pct: null };
+    expect(diferencasDaRegra(base, { ...igual, iht_pct: null }).campos).toEqual([]);
+    expect(diferencasDaRegra(null, validarRegraSalarial(formDeRegra(null, HOJE)).payload!).campos).toEqual([]);
   });
   it("sem regra anterior tudo e novo (antes null)", () => {
     const payload = validarRegraSalarial(formValido()).payload!;

@@ -162,7 +162,12 @@ export type AvisoProcessamento =
   | "sem_regra_salarial"
   | "sem_horas_planeadas_no_mes"
   | "faltas_provisorias"
-  | "dias_sem_picagem_descontados";
+  | "dias_sem_picagem_descontados"
+  // Regra em vigor com valores por definir (`null`): nunca se inventa um zero calado, diz-se o que ficou por pagar.
+  | "iht_sem_percentagem"
+  | "horas_extra_sem_percentagem"
+  | "subsidio_sem_valor_dia"
+  | "subsidio_sem_valor_hora";
 
 export interface LinhaCodigoAplicado {
   codigoId: string;
@@ -196,9 +201,11 @@ export interface DiaComMinutos {
 
 /** De onde vem o subsidio de alimentacao: os dias pagos pelo valor do dia e os pagos pelo valor da hora, com a regra usada. */
 export interface DetalheSubsidio {
-  limiteMin: number;
+  /** `null` = a regra nao define limite: todos os dias trabalhados pagam o valor do dia. */
+  limiteMin: number | null;
   valorDia: number;
-  valorHora: number;
+  /** `null` = a regra nao define valor por hora: os dias abaixo do limite pagam 0 (com aviso). */
+  valorHora: number | null;
   /** Dias com minutos >= limite: pagam o valor do dia. */
   diasPeloDia: DiaComMinutos[];
   /** Dias com minutos abaixo do limite: pagam o valor da hora (arredondado ao centimo POR DIA). */
@@ -377,7 +384,8 @@ function calcularDivisorDuodecimos(
  * As PERCENTAGENS das horas extra vem da regra salarial (dia util, feriado,
  * descanso), nao da percentagem do codigo: o codigo diz SE se paga, a regra diz
  * QUANTO. Sem regra, a linha existe mas vale 0 (e o aviso `sem_regra_salarial`
- * fica registado por quem chama). As horas noturnas por codigo
+ * fica registado por quem chama). Com regra mas a percentagem por definir (`null`), a linha vale 0 e fica o
+ * aviso `horas_extra_sem_percentagem` quando ha horas desse tipo de dia. As horas noturnas por codigo
  * (`horas_extra_noturnas`) ja nao geram linha: pagam-se por faixa em
  * `calcularLinhasRegra`.
  */
@@ -386,6 +394,7 @@ function calcularLinhasAutomaticas(
   totais: EntradaProcessamentoPessoa["totais"],
   valorHoraReal: number | null,
   regra: RegraParaCalculo | null,
+  avisos: AvisoProcessamento[],
 ): LinhaCodigoAplicado[] {
   const linhas: LinhaCodigoAplicado[] = [];
 
@@ -413,7 +422,11 @@ function calcularLinhasAutomaticas(
       if (origem === "horas_extra_noturnas") continue;
       const minutos = totais[MINUTOS_POR_ORIGEM[origem]];
       const horas = minutos / 60;
-      const percentagem = regra ? (percentagemDaRegra(origem, regra) ?? 0) : 0;
+      const daRegra = regra ? percentagemDaRegra(origem, regra) : null;
+      if (regra && daRegra === null && Number(minutos) > 0 && !avisos.includes("horas_extra_sem_percentagem")) {
+        avisos.push("horas_extra_sem_percentagem");
+      }
+      const percentagem = daRegra ?? 0;
       const valor = valorHoraReal === null ? 0 : arredondarAoCentimo(horas * valorHoraReal * (percentagem / 100));
       linhas.push({
         codigoId: codigo.id,
@@ -461,6 +474,7 @@ function calcularLinhasRegra(
   entrada: EntradaProcessamentoPessoa,
   retribuicaoMensal: number | null,
   valorHoraReal: number | null,
+  avisos: AvisoProcessamento[],
 ): LinhaRegraSalarial[] {
   const { regra } = entrada;
   const linhas: LinhaRegraSalarial[] = [];
@@ -479,12 +493,16 @@ function calcularLinhasRegra(
       linhas.push({ tipo: "noturnas", faixa: indice, quantidade: horas, valor: arredondarAoCentimo(horas * precoHora) });
     });
 
-    if (entrada.direitoIht && retribuicaoMensal !== null) {
+    const ihtPct = regra.iht_pct ?? null;
+    if (entrada.direitoIht && ihtPct === null) {
+      // Tem direito mas a regra nao define a percentagem: sem linha (nao se paga um 0 inventado) e com aviso.
+      avisos.push("iht_sem_percentagem");
+    } else if (entrada.direitoIht && ihtPct !== null && retribuicaoMensal !== null) {
       linhas.push({
         tipo: "iht",
         faixa: null,
         quantidade: null,
-        valor: arredondarAoCentimo(retribuicaoMensal * (regra.iht_pct / 100)),
+        valor: arredondarAoCentimo(retribuicaoMensal * (ihtPct / 100)),
       });
     }
   }
@@ -508,6 +526,10 @@ function calcularLinhasRegra(
  * menos do limite (5 h) = valor por hora x horas trabalhadas (minutos proporcionais); o limite ou mais
  * (exactamente 5 h conta como «a partir de 5 h») = valor por dia. Cada dia arredonda-se ao centimo ANTES
  * de somar o mes. Sem regra o subsidio e 0 e fica o aviso.
+ *
+ * Valores por definir (`null`) na regra: sem valor por dia nao se paga nada (aviso `subsidio_sem_valor_dia`); sem limite, todos
+ * os dias trabalhados pagam o valor do dia; com limite mas sem valor por hora, os dias abaixo do limite pagam 0 (aviso
+ * `subsidio_sem_valor_hora`). Com tudo preenchido a conta e exactamente a de sempre.
  */
 function calcularSubsidioAlimentacao(
   regra: RegraParaCalculo | null,
@@ -518,15 +540,22 @@ function calcularSubsidioAlimentacao(
     avisos.push("sem_regra_salarial");
     return { total: 0, detalhe: null };
   }
-  const centimosHora = Math.round(regra.subsidio_valor_hora * 100);
-  const centimosDia = Math.round(regra.subsidio_valor_dia * 100);
+  const valorDia = regra.subsidio_valor_dia ?? null;
+  if (valorDia === null) {
+    avisos.push("subsidio_sem_valor_dia");
+    return { total: 0, detalhe: null };
+  }
+  const limiteMin = regra.subsidio_limite_min ?? null;
+  const valorHora = regra.subsidio_valor_hora ?? null;
+  const centimosHora = valorHora === null ? 0 : Math.round(valorHora * 100);
+  const centimosDia = Math.round(valorDia * 100);
   const diasPeloDia: DiaComMinutos[] = [];
   const diasPelaHora: DiaComMinutos[] = [];
   let centimosPeloDia = 0;
   let centimosPelaHora = 0;
   for (const dia of dias) {
     if (!(dia.minutos > 0)) continue;
-    if (dia.minutos >= regra.subsidio_limite_min) {
+    if (limiteMin === null || dia.minutos >= limiteMin) {
       diasPeloDia.push(dia);
       centimosPeloDia += centimosDia;
     } else {
@@ -534,12 +563,13 @@ function calcularSubsidioAlimentacao(
       centimosPelaHora += Math.round((dia.minutos * centimosHora) / 60);
     }
   }
+  if (valorHora === null && diasPelaHora.length > 0) avisos.push("subsidio_sem_valor_hora");
   return {
     total: (centimosPeloDia + centimosPelaHora) / 100,
     detalhe: {
-      limiteMin: regra.subsidio_limite_min,
-      valorDia: regra.subsidio_valor_dia,
-      valorHora: regra.subsidio_valor_hora,
+      limiteMin,
+      valorDia,
+      valorHora,
       diasPeloDia,
       diasPelaHora,
       totalPeloDia: centimosPeloDia / 100,
@@ -710,10 +740,10 @@ export function calcularProcessamentoPessoa(
 
   const valorHoraReal = calcularValorHoraReal(baseMes, entrada.totais.planeadoMinutos, avisos);
 
-  const linhasAutomaticas = calcularLinhasAutomaticas(entrada.codigos, entrada.totais, valorHoraReal, entrada.regra);
+  const linhasAutomaticas = calcularLinhasAutomaticas(entrada.codigos, entrada.totais, valorHoraReal, entrada.regra, avisos);
   const totalCodigosAutomaticos = arredondarAoCentimo(linhasAutomaticas.reduce((soma, linha) => soma + linha.valor, 0));
 
-  const linhasRegra = calcularLinhasRegra(entrada, retribuicaoMensal, valorHoraReal);
+  const linhasRegra = calcularLinhasRegra(entrada, retribuicaoMensal, valorHoraReal, avisos);
   const totalRegras = arredondarAoCentimo(linhasRegra.reduce((soma, linha) => soma + linha.valor, 0));
 
   const { valor: descontoFaltas, detalhe: faltasDetalhe } = calcularDescontoFaltas(entrada.totais, valorHoraReal, avisos);

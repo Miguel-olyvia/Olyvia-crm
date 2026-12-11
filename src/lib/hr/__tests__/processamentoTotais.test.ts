@@ -488,6 +488,34 @@ describe("calcularProcessamentoPessoa", () => {
       expect(resultado.avisos).toContain("sem_regra_salarial");
     });
 
+    it("percentagem por definir (null) na regra: a linha vale 0 e fica o aviso; os outros tipos de dia pagam igual", () => {
+      const resultado = calcularProcessamentoPessoa(
+        entradaBase({
+          retribuicao: retribuicao({ valorBase: 1300, periodicidade: "mensal" }),
+          regra: { ...REGRA, he_pct_feriado: null },
+          totais: totaisBase({ minutosExtraNormal: 120, minutosFeriadoTrabalhado: 480 }),
+          codigos: [he("horas_extra", 999), he("feriado_trabalhado", 200)],
+        }),
+      );
+      const valor = (id: string) => resultado.linhasAutomaticas.find((l) => l.codigoId === id)!.valor;
+      expect(valor("feriado_trabalhado")).toBe(0);
+      expect(valor("horas_extra")).toBe(cent(2 * VALOR_HORA * 0.5));
+      expect(resultado.avisos.filter((a) => a === "horas_extra_sem_percentagem")).toHaveLength(1);
+      expect(resultado.avisos).not.toContain("sem_regra_salarial");
+    });
+
+    it("percentagem por definir mas sem horas nesse tipo de dia: sem aviso", () => {
+      const resultado = calcularProcessamentoPessoa(
+        entradaBase({
+          retribuicao: retribuicao({ valorBase: 1300, periodicidade: "mensal" }),
+          regra: { ...REGRA, he_pct_descanso: null },
+          totais: totaisBase({ minutosExtraNormal: 120 }),
+          codigos: [he("horas_extra", 50), he("descanso_trabalhado", 50)],
+        }),
+      );
+      expect(resultado.avisos).not.toContain("horas_extra_sem_percentagem");
+    });
+
     it("um codigo antigo de horas noturnas nao paga uma segunda vez: as noturnas pagam-se por faixa", () => {
       const resultado = calcularProcessamentoPessoa(
         entradaBase({
@@ -613,6 +641,22 @@ describe("calcularProcessamentoPessoa", () => {
         entradaBase({ retribuicao: retribuicao({ valorBase: 1000, periodicidade: "mensal" }), direitoIht: false }),
       );
       expect(resultado.linhasRegra.filter((l) => l.tipo === "iht")).toHaveLength(0);
+    });
+
+    it("com direito e a percentagem por definir (null): sem linha de IHT e com aviso", () => {
+      const resultado = calcularProcessamentoPessoa(
+        entradaBase({ retribuicao: retribuicao({ valorBase: 1000, periodicidade: "mensal" }), direitoIht: true, regra: { ...REGRA, iht_pct: null } }),
+      );
+      expect(resultado.linhasRegra.filter((l) => l.tipo === "iht")).toHaveLength(0);
+      expect(resultado.avisos).toContain("iht_sem_percentagem");
+    });
+
+    it("sem direito e a percentagem por definir: nem linha nem aviso", () => {
+      const resultado = calcularProcessamentoPessoa(
+        entradaBase({ retribuicao: retribuicao({ valorBase: 1000, periodicidade: "mensal" }), direitoIht: false, regra: { ...REGRA, iht_pct: null } }),
+      );
+      expect(resultado.linhasRegra).toHaveLength(0);
+      expect(resultado.avisos).not.toContain("iht_sem_percentagem");
     });
 
     it("com direito mas sem regra nao inventa percentagem", () => {
@@ -875,6 +919,48 @@ describe("calcularProcessamentoPessoa", () => {
     it("com regra nao ha aviso", () => {
       const resultado = calcularProcessamentoPessoa(entradaBase({ retribuicao: retribuicao(), minutosPorDia: [480] }));
       expect(resultado.avisos).not.toContain("sem_regra_salarial");
+    });
+
+    it("regra completa: os avisos novos nunca aparecem e o total e o de sempre", () => {
+      const resultado = calcularProcessamentoPessoa(
+        entradaBase({ retribuicao: retribuicao(), direitoIht: true, minutosPorDia: [...Array(10).fill(480), 270] }),
+      );
+      expect(resultado.subsidioAlimentacao).toBeCloseTo(61.5 + 3.42, 6);
+      for (const aviso of ["iht_sem_percentagem", "horas_extra_sem_percentagem", "subsidio_sem_valor_dia", "subsidio_sem_valor_hora"] as const) {
+        expect(resultado.avisos).not.toContain(aviso);
+      }
+    });
+
+    it("sem limite (null) e com valor por dia: paga o valor por dia em todos os dias trabalhados, sem limite", () => {
+      const regra = { ...REGRA, subsidio_limite_min: null };
+      expect(subsidio([30, 270, 480, 0], regra)).toBe(cent(3 * 6.15));
+      const resultado = calcularProcessamentoPessoa(
+        entradaBase({ regra, minutosPorDia: [], diasComData: [{ iso: "2027-01-04", minutos: 30 }, { iso: "2027-01-05", minutos: 0 }] }),
+      );
+      expect(resultado.subsidioAlimentacao).toBe(6.15);
+      expect(resultado.subsidioDetalhe).toMatchObject({ limiteMin: null, valorDia: 6.15, diasPelaHora: [], totalPeloDia: 6.15, totalPelaHora: 0 });
+      expect(resultado.avisos).not.toContain("subsidio_sem_valor_dia");
+      expect(resultado.avisos).not.toContain("subsidio_sem_valor_hora");
+    });
+
+    it("sem valor por dia (null): nao paga nada e fica o aviso, mesmo com limite e valor por hora", () => {
+      const resultado = calcularProcessamentoPessoa(
+        entradaBase({ retribuicao: retribuicao(), regra: { ...REGRA, subsidio_valor_dia: null }, minutosPorDia: [270, 480] }),
+      );
+      expect(resultado.subsidioAlimentacao).toBe(0);
+      expect(resultado.avisos).toContain("subsidio_sem_valor_dia");
+      expect(resultado.avisos).not.toContain("sem_regra_salarial");
+    });
+
+    it("com limite mas sem valor por hora (null): os dias abaixo do limite pagam 0 com aviso; os outros pagam o dia", () => {
+      const regra = { ...REGRA, subsidio_valor_hora: null };
+      const resultado = calcularProcessamentoPessoa(entradaBase({ regra, minutosPorDia: [270, 480] }));
+      expect(resultado.subsidioAlimentacao).toBe(6.15);
+      expect(resultado.avisos).toContain("subsidio_sem_valor_hora");
+      // Sem dias abaixo do limite o valor por hora nao faz falta: sem aviso.
+      const so8h = calcularProcessamentoPessoa(entradaBase({ regra, minutosPorDia: [480, 480] }));
+      expect(so8h.subsidioAlimentacao).toBe(12.3);
+      expect(so8h.avisos).not.toContain("subsidio_sem_valor_hora");
     });
   });
   describe("lancamentos pontuais", () => {

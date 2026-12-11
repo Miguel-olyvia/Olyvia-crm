@@ -37,6 +37,10 @@ const AVISOS_CONHECIDOS: ReadonlySet<string> = new Set<AvisoProcessamento | Avis
   "sem_horas_planeadas_no_mes",
   "faltas_provisorias",
   "dias_sem_picagem_descontados",
+  "iht_sem_percentagem",
+  "horas_extra_sem_percentagem",
+  "subsidio_sem_valor_dia",
+  "subsidio_sem_valor_hora",
   // Os avisos dos subsidios de ferias e de Natal (`avisosSubsidios` no resultado, nao em `avisos`).
   "subsidio_sem_duodecimos",
   "subsidio_sem_vinculo",

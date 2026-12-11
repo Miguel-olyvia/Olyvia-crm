@@ -19,8 +19,10 @@ beforeAll(() => {
   } as unknown as typeof ResizeObserver;
 });
 
+// `t` devolve a chave; o espiao deixa ver os parametros (ex.: o limite anual por omissao).
+const tEspiao = vi.hoisted(() => vi.fn((chave: string, _p?: Record<string, unknown>) => chave));
 vi.mock("@/hooks/useTranslation", () => ({
-  useTranslation: () => ({ t: (chave: string) => chave, language: "pt" }),
+  useTranslation: () => ({ t: tEspiao, language: "pt" }),
 }));
 const toastErro = vi.fn();
 const toastSucesso = vi.fn();
@@ -216,6 +218,39 @@ describe("SeccaoRegrasSalariais", () => {
       noturnas: [{ hora_inicio: "21:00", hora_fim: "24:00", percentagem: 25 }],
     });
     await waitFor(() => expect(toastSucesso).toHaveBeenCalledWith("hr.regrasSalariais.guardarSucesso"));
+  });
+
+  it("valores por definir: o resumo diz «não definido», vazio nao e erro e a confirmacao diz o que fica por definir", async () => {
+    const porDefinir = { ...regra, iht_pct: null, km_valor: null };
+    versoesMock = [porDefinir];
+    render(<SeccaoRegrasSalariais podeGerir />);
+    const emVigor = screen.getByTestId("regras-salariais-em-vigor");
+    expect(emVigor).toHaveTextContent("hr.regrasSalariais.resumoIhtNaoDefinido");
+    expect(emVigor).toHaveTextContent("hr.regrasSalariais.resumoKmNaoDefinido");
+    expect(emVigor).toHaveTextContent("hr.regrasSalariais.resumoAjudas");
+    expect(screen.getByTestId("regras-salariais-ajuda-opcional")).toHaveTextContent("hr.regrasSalariais.ajudaOpcional");
+    // O formulario abre vazio nesses campos (nunca «null»).
+    expect(screen.getByLabelText("hr.regrasSalariais.campoKm")).toHaveValue("");
+
+    fireEvent.change(screen.getByLabelText("hr.regrasSalariais.campoAjudas"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: GRAVAR }));
+    const dialogo = await screen.findByRole("alertdialog");
+    expect(screen.queryByTestId("regras-salariais-resumo-erros")).toBeNull();
+    expect(within(dialogo).getByTestId("regras-salariais-por-definir")).toHaveTextContent("hr.regrasSalariais.confirmar.porDefinir");
+    fireEvent.click(within(dialogo).getByRole("button", { name: "hr.regrasSalariais.confirmar.gravar" }));
+    await waitFor(() => expect(guardarMock).toHaveBeenCalledTimes(1));
+    const [, payload] = guardarMock.mock.calls[0] as [string, Record<string, unknown>];
+    expect(payload).toMatchObject({ iht_pct: null, km_valor: null, ajudas_custo_dia: null, subsidio_valor_dia: 6.15 });
+  });
+
+  it("limite anual de horas extra NULL: o resumo diz o limite por omissao (100 h), nunca «Não definido»", () => {
+    const semLimiteAnual = { ...regra, he_limite_anual_min: null };
+    versoesMock = [semLimiteAnual];
+    tEspiao.mockClear();
+    render(<SeccaoRegrasSalariais podeGerir />);
+    expect(tEspiao).toHaveBeenCalledWith("hr.regrasSalariais.limiteAnualOmissao", expect.objectContaining({ limite: expect.any(String) }));
+    const resumoHE = tEspiao.mock.calls.find(([c]) => c === "hr.regrasSalariais.resumoHorasExtraParcial");
+    expect(resumoHE?.[1]?.limite).toBe("hr.regrasSalariais.limiteAnualOmissao");
   });
 
   it("cancelar a confirmacao nao grava nada", async () => {

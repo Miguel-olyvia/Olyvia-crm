@@ -416,7 +416,9 @@ function linhasDoSubsidio(
   const { diasPeloDia, diasPelaHora } = detalhe;
   if (diasPeloDia.length + diasPelaHora.length === 0) return null;
   if (centimos(detalhe.totalPeloDia) + centimos(detalhe.totalPelaHora) !== centimos(subsidio)) return null;
-  const rotuloParams = { limite: duracao(detalhe.limiteMin) };
+  // Sem limite na regra (`null`) todos os dias pagam o valor do dia: a linha e a do subsidio, sem «dias com X ou mais».
+  const semLimite = detalhe.limiteMin === null;
+  const rotuloParams = detalhe.limiteMin === null ? undefined : { limite: duracao(detalhe.limiteMin) };
   const linhas: LinhaConta[] = [];
   if (diasPeloDia.length > 0) {
     // O valor do dia mostra-se a 2 casas mas o processamento arredonda-o a centimos: so se mostra «n × valor» se reproduzir o total.
@@ -425,15 +427,28 @@ function linhasDoSubsidio(
     const formula = reproduzDia
       ? `${quantosDias(diasPeloDia.length, f)} × ${f.eur(detalhe.valorDia)} = ${f.eur(detalhe.totalPeloDia)}`
       : `= ${f.eur(detalhe.totalPeloDia)}, ${f.rotuloDiaADia}`;
-    linhas.push({ ...parcela("subsidioAlimentacaoDia", detalhe.totalPeloDia, formula), rotuloParams, dias: datas(diasPeloDia) });
+    linhas.push({
+      ...parcela(semLimite ? "subsidioAlimentacao" : "subsidioAlimentacaoDia", detalhe.totalPeloDia, formula),
+      ...(rotuloParams ? { rotuloParams } : {}),
+      dias: datas(diasPeloDia),
+    });
   }
   if (diasPelaHora.length > 0) {
     const minutos = diasPelaHora.reduce((soma, x) => soma + x.minutos, 0);
-    const reproduz = centimos(arredondar((minutos / 60) * detalhe.valorHora)) === centimos(detalhe.totalPelaHora);
-    const formula = reproduz
-      ? `${duracao(minutos)} × ${f.numero(detalhe.valorHora, 2, 4)}\u00a0€/h = ${f.eur(detalhe.totalPelaHora)}`
-      : `= ${f.eur(detalhe.totalPelaHora)}, ${f.rotuloDiaADia}`;
-    linhas.push({ ...parcela("subsidioAlimentacaoHora", detalhe.totalPelaHora, formula), rotuloParams, dias: datas(diasPelaHora) });
+    const { valorHora } = detalhe;
+    // Sem valor por hora na regra (`null`) estes dias pagam 0: a linha fica, sem conta (o aviso diz porque).
+    const reproduz = valorHora !== null && centimos(arredondar((minutos / 60) * valorHora)) === centimos(detalhe.totalPelaHora);
+    const formula =
+      valorHora === null
+        ? ""
+        : reproduz
+          ? `${duracao(minutos)} × ${f.numero(valorHora, 2, 4)}\u00a0€/h = ${f.eur(detalhe.totalPelaHora)}`
+          : `= ${f.eur(detalhe.totalPelaHora)}, ${f.rotuloDiaADia}`;
+    linhas.push({
+      ...parcela("subsidioAlimentacaoHora", detalhe.totalPelaHora, formula),
+      ...(rotuloParams ? { rotuloParams } : {}),
+      dias: datas(diasPelaHora),
+    });
   }
   return linhas;
 }

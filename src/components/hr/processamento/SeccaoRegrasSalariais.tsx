@@ -34,9 +34,11 @@ import { useTranslation } from "@/hooks/useTranslation";
 import { useRegrasSalariais } from "@/hooks/useRegrasSalariais";
 import { hojeEmLisboa, localeDaLingua } from "@/lib/hr/periodoFolha";
 import {
+  camposPorDefinir,
   diferencasDaRegra,
   faixaVazia,
   formDeRegra,
+  LIMITE_ANUAL_OMISSAO_MIN,
   MAX_FAIXAS,
   minutosDaHora,
   validarRegraSalarial,
@@ -196,6 +198,14 @@ export function SeccaoRegrasSalariais({ podeGerir }: { podeGerir: boolean }) {
 
   const euros = (n: number): string => new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" }).format(n);
   const numero = (n: number): string => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(n);
+  /** Um valor da regra para o resumo: `null` = por definir («Não definido»), nunca «0». */
+  const ouNaoDefinido = (n: number | null, formatar: (v: number) => string): string =>
+    n === null || n === undefined ? t("hr.regrasSalariais.naoDefinido") : formatar(n);
+  /** O limite anual de horas extra NULL nao e «sem limite»: o servidor aplica o de omissao (100 h). */
+  const limiteAnualDoResumo = (n: number | null): string =>
+    n === null || n === undefined
+      ? t("hr.regrasSalariais.limiteAnualOmissao", { limite: horasEMinutos(LIMITE_ANUAL_OMISSAO_MIN, t) })
+      : horasEMinutos(n, t);
 
   const mudar = (patch: Partial<FormRegraSalarial>, campoComErro?: string) => {
     setEdicao({ ...form, ...patch });
@@ -277,8 +287,9 @@ export function SeccaoRegrasSalariais({ podeGerir }: { podeGerir: boolean }) {
 
   const e = (campo: string): string | undefined => (erros[campo] ? t(erros[campo]) : undefined);
 
-  const valorDoCampo = (campo: CampoDaRegra, n: number | null): string => {
-    if (n === null) return t("hr.regrasSalariais.confirmar.semRegra");
+  /** `semRegra`: nao havia regra antes (o «antes» diz «sem regra»); com regra, `null` e um valor por definir. */
+  const valorDoCampo = (campo: CampoDaRegra, n: number | null, semRegra = false): string => {
+    if (n === null) return semRegra ? t("hr.regrasSalariais.confirmar.semRegra") : t("hr.regrasSalariais.naoDefinido");
     const tipo = DO_PAYLOAD[campo].tipo;
     return tipo === "duracao" ? horasEMinutos(n, t) : tipo === "pct" ? `${numero(n)} %` : euros(n);
   };
@@ -354,23 +365,48 @@ export function SeccaoRegrasSalariais({ podeGerir }: { podeGerir: boolean }) {
               {emVigor && (
                 <ul className="space-y-1 text-sm">
                   <li>
-                    {t("hr.regrasSalariais.resumoSubsidio", {
-                      limite: horasEMinutos(emVigor.subsidio_limite_min, t),
-                      valorHora: euros(emVigor.subsidio_valor_hora),
-                      valorDia: euros(emVigor.subsidio_valor_dia),
-                    })}
+                    {/* Com algum valor por definir o texto corrido nao se le («abaixo de Não definido»): diz-se campo a campo. */}
+                    {t(
+                      [emVigor.subsidio_limite_min, emVigor.subsidio_valor_hora, emVigor.subsidio_valor_dia].some((v) => v === null)
+                        ? "hr.regrasSalariais.resumoSubsidioParcial"
+                        : "hr.regrasSalariais.resumoSubsidio",
+                      {
+                        limite: ouNaoDefinido(emVigor.subsidio_limite_min, (n) => horasEMinutos(n, t)),
+                        valorHora: ouNaoDefinido(emVigor.subsidio_valor_hora, euros),
+                        valorDia: ouNaoDefinido(emVigor.subsidio_valor_dia, euros),
+                      },
+                    )}
                   </li>
                   <li>
-                    {t("hr.regrasSalariais.resumoHorasExtra", {
-                      diaUtil: numero(emVigor.he_pct_dia_util),
-                      feriado: numero(emVigor.he_pct_feriado),
-                      descanso: numero(emVigor.he_pct_descanso),
-                      limite: horasEMinutos(emVigor.he_limite_anual_min, t),
-                    })}
+                    {[emVigor.he_pct_dia_util, emVigor.he_pct_feriado, emVigor.he_pct_descanso, emVigor.he_limite_anual_min].some((v) => v === null)
+                      ? t("hr.regrasSalariais.resumoHorasExtraParcial", {
+                          diaUtil: ouNaoDefinido(emVigor.he_pct_dia_util, (n) => `+${numero(n)} %`),
+                          feriado: ouNaoDefinido(emVigor.he_pct_feriado, (n) => `+${numero(n)} %`),
+                          descanso: ouNaoDefinido(emVigor.he_pct_descanso, (n) => `+${numero(n)} %`),
+                          limite: limiteAnualDoResumo(emVigor.he_limite_anual_min),
+                        })
+                      : t("hr.regrasSalariais.resumoHorasExtra", {
+                          diaUtil: ouNaoDefinido(emVigor.he_pct_dia_util, numero),
+                          feriado: ouNaoDefinido(emVigor.he_pct_feriado, numero),
+                          descanso: ouNaoDefinido(emVigor.he_pct_descanso, numero),
+                          limite: limiteAnualDoResumo(emVigor.he_limite_anual_min),
+                        })}
                   </li>
-                  <li>{t("hr.regrasSalariais.resumoIht", { pct: numero(emVigor.iht_pct) })}</li>
-                  <li>{t("hr.regrasSalariais.resumoKm", { valor: euros(emVigor.km_valor) })}</li>
-                  <li>{t("hr.regrasSalariais.resumoAjudas", { valor: euros(emVigor.ajudas_custo_dia) })}</li>
+                  <li>
+                    {emVigor.iht_pct === null
+                      ? t("hr.regrasSalariais.resumoIhtNaoDefinido")
+                      : t("hr.regrasSalariais.resumoIht", { pct: numero(emVigor.iht_pct) })}
+                  </li>
+                  <li>
+                    {emVigor.km_valor === null
+                      ? t("hr.regrasSalariais.resumoKmNaoDefinido")
+                      : t("hr.regrasSalariais.resumoKm", { valor: euros(emVigor.km_valor) })}
+                  </li>
+                  <li>
+                    {emVigor.ajudas_custo_dia === null
+                      ? t("hr.regrasSalariais.resumoAjudasNaoDefinido")
+                      : t("hr.regrasSalariais.resumoAjudas", { valor: euros(emVigor.ajudas_custo_dia) })}
+                  </li>
                   {emVigor.noturnas.length === 0 ? (
                     <li>{pt("resumoSemFaixas")}</li>
                   ) : (
@@ -392,6 +428,9 @@ export function SeccaoRegrasSalariais({ podeGerir }: { podeGerir: boolean }) {
               >
                 <p className="text-sm text-muted-foreground" data-testid="regras-salariais-aviso-calculo">
                   {pt("avisoCalculo")}
+                </p>
+                <p className="text-sm text-muted-foreground" data-testid="regras-salariais-ajuda-opcional">
+                  {pt("ajudaOpcional")}
                 </p>
 
                 {/* Anuncios para leitores de ecra (faixa adicionada ou removida, resultado de gravar). */}
@@ -741,7 +780,7 @@ export function SeccaoRegrasSalariais({ podeGerir }: { podeGerir: boolean }) {
                     <li key={d.campo}>
                       {t("hr.regrasSalariais.confirmar.linha", {
                         campo: rotuloDoCampo(DO_PAYLOAD[d.campo].campo),
-                        antes: valorDoCampo(d.campo, d.antes),
+                        antes: valorDoCampo(d.campo, d.antes, maisRecente === null),
                         depois: valorDoCampo(d.campo, d.depois),
                       })}
                     </li>
@@ -756,6 +795,15 @@ export function SeccaoRegrasSalariais({ podeGerir }: { podeGerir: boolean }) {
                     </li>
                   )}
                 </ul>
+              )}
+              {camposPorDefinir(confirmacao.payload).length > 0 && (
+                <p data-testid="regras-salariais-por-definir">
+                  {t("hr.regrasSalariais.confirmar.porDefinir", {
+                    campos: camposPorDefinir(confirmacao.payload)
+                      .map((c) => rotuloDoCampo(DO_PAYLOAD[c].campo))
+                      .join("; "),
+                  })}
+                </p>
               )}
             </div>
           )}
