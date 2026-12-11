@@ -11,6 +11,7 @@ import { erpLembrado } from "../erpEticadata";
 import { refNegocio } from "../inventario/ponteNegocios";
 import type { CfgCampos } from "../campos";
 import { linhasSugeridas, type SugestaoBase } from "../sugestoesForm";
+import { cacheObrasAtivo, chaveCacheObras, guardarObras, juntarObras, lerObrasGuardadas, limparAoSair, MARGEM_MS, type ObraLidaBase } from "./cacheObras";
 
 export interface IdsServico { paraId: ReadonlyMap<string, string>; paraChave: ReadonlyMap<string, string> }
 /** Os mapas chave ↔ id a partir do que o Catálogo montou (CatalogoMontado.ids.servico: chave → id). */
@@ -141,17 +142,40 @@ export function deBase(j: unknown, ids: IdsServico): NegocioLido {
  *  passam por aqui, por isso veem as mesmas sugestões que o ecrã. */
 export async function lerNegocios(sb: SupabaseClient, org: string, ids: IdsServico, campos?: CfgCampos,
   opcoes: { semSugestoes?: boolean } = {}): Promise<NegocioLido[]> {
+  return montarNegocios(await pedirNegocios(sb, org, opcoes), ids, campos);
+}
+
+type RespostaRpc = { data: unknown; error: { code?: string; message?: string } | null };
+/** O que lerNegocios pede à base, ainda por montar (pedirNegocios → montarNegocios). */
+export interface NegociosPedidos {
+  org: string;
+  versoes: Map<string, number> | null;
+  neg: RespostaRpc;
+  obras: RespostaRpc & { agora?: string };
+  autores: RespostaRpc;
+  sugestoes: SugestaoBase[];
+}
+
+/** 11/12 (desempenho): só os pedidos à base de lerNegocios, sem o Catálogo (os ids dos serviços) nem os campos da organização. A página
+ *  começa-os logo ao abrir, ao mesmo tempo que o Catálogo, e monta-os (montarNegocios) quando ele chega; antes esperavam por ele. */
+export async function pedirNegocios(sb: SupabaseClient, org: string, opcoes: { semSugestoes?: boolean } = {}): Promise<NegociosPedidos> {
   // 20/11 (20270125020000): as versões ANTES dos negócios: uma gravação de outra pessoa entre as duas leituras dá, no pior caso, um conflito
   // a mais (relê-se), nunca uma gravação por cima do que não se leu
   const versoes = await lerVersoes(sb, org);
   const [neg, obras, autores, sugestoes] = await Promise.all([
-    sb.rpc("neg_ler_negocios" as never, { p_org: org } as never),
+    sb.rpc("neg_ler_negocios" as never, { p_org: org } as never) as unknown as Promise<RespostaRpc>,
     lerObrasDoAbrir(sb, org),
     // 3/11 (20270105100000): quem fez cada entrada do histórico; sem a função (ou com erro), o histórico fica sem nomes
-    sb.rpc("neg_historico_autores" as never, { p_org: org } as never),
+    sb.rpc("neg_historico_autores" as never, { p_org: org } as never) as unknown as Promise<RespostaRpc>,
     // 09/11 (20270111100000): quem só lê as obras (sem pessoas.view, com negocios.obra.executar) não pode ler as sugestões: nem se pedem
     opcoes.semSugestoes ? Promise.resolve([] as SugestaoBase[]) : lerSugestoes(sb, org),
   ]);
+  return { org, versoes, neg, obras, autores, sugestoes };
+}
+
+/** Os negócios lidos a partir dos pedidos (pedirNegocios): o mesmo que lerNegocios devolvia. Lança os mesmos erros. */
+export function montarNegocios(p: NegociosPedidos, ids: IdsServico, campos?: CfgCampos): NegocioLido[] {
+  const { org, versoes, neg, obras, autores, sugestoes } = p;
   if (neg.error) throw new Error(neg.error.message || "Não foi possível ler os negócios.");
   if (obras.error && !semFuncao(obras.error)) throw new Error(obras.error.message || "Não foi possível ler as obras.");
   if (!obras.error && obras.agora) horaDasObras.set(org, obras.agora);
@@ -181,10 +205,32 @@ export async function lerNegocios(sb: SupabaseClient, org: string, ids: IdsServi
 const horaDasObras = new Map<string, string>();
 /** A hora do servidor da última leitura das obras ao abrir, por organização (null: ainda não se leu, ou sem a hora). */
 export const horaDaLeituraDasObras = (org: string): string | null => horaDasObras.get(org) ?? null;
+// 11/12 (desempenho): no browser, as obras já lidas ficam guardadas (cacheObras.ts) e só se pedem as mudadas desde a última leitura.
 async function lerObrasDoAbrir(sb: SupabaseClient, org: string): Promise<{ data: unknown; error: { code?: string; message?: string } | null; agora?: string }> {
+  const chave = cacheObrasAtivo() ? await chaveCacheObras(sb, org) : null;
+  if (chave) {
+    limparAoSair(sb);
+    const g = await lerObrasGuardadas(chave);
+    if (g) {
+      const t = Date.parse(g.agora);
+      const desde = Number.isFinite(t) ? new Date(t - MARGEM_MS).toISOString() : null;
+      const r = desde ? await sb.rpc("obra_ler_negocios_desde" as never, { p_org: org, p_desde: desde } as never) : null;
+      const d = r?.data as { agora?: string; obras?: ObraLidaBase[] } | null | undefined;
+      if (r && !r.error && d && Array.isArray(d.obras) && typeof d.agora === "string") {
+        // o que fica guardado nunca vai para o ecrã (o ecrã muda as obras que recebe): entrega-se uma cópia
+        const obras = juntarObras(g.obras, d.obras);
+        guardarObras(chave, { agora: d.agora, obras, completaEm: g.completaEm });
+        return { data: structuredClone(obras), error: null, agora: d.agora };
+      }
+      // com erro, lê-se tudo como antes
+    }
+  }
   const r = await sb.rpc("obra_ler_negocios_desde" as never, { p_org: org, p_desde: null } as never);
   const d = r.data as { agora?: string; obras?: unknown[] } | null;
-  if (!r.error && d && Array.isArray(d.obras)) return { data: d.obras, error: null, ...(typeof d.agora === "string" ? { agora: d.agora } : {}) };
+  if (!r.error && d && Array.isArray(d.obras)) {
+    if (chave && typeof d.agora === "string") guardarObras(chave, { agora: d.agora, obras: structuredClone(d.obras) as ObraLidaBase[], completaEm: Date.now() });
+    return { data: d.obras, error: null, ...(typeof d.agora === "string" ? { agora: d.agora } : {}) };
+  }
   if (r.error && !semFuncao(r.error)) return { data: null, error: r.error };
   const t = await sb.rpc("obra_ler_negocios" as never, { p_org: org } as never);
   return { data: t.data, error: t.error };
