@@ -75,6 +75,7 @@ import { usePodeAtribuirComercial } from "@/hooks/pessoas/usePodeAtribuirComerci
 import { useVisitasDoNegocio } from "@/hooks/pessoas/useVisitasDoNegocio";
 import { lerComerciais } from "@/hooks/pessoas/novaLead/comerciaisNovaLead";
 import { procurarDuplicados } from "@/hooks/pessoas/novaLead/duplicadosNovaLead";
+import { useRetratoEcra } from "@/emylia/real/retratoEcra";
 import { horaDaLeituraDasObras, idsServico, lerNegocios, lerObras, montarNegocios, MSG_ALTERADO_NOUTRO_LADO, pedirNegocios, negocioParaOEcra, type IdsServico } from "@/emylia/real/negocioBase";
 import { aplicarRececao, aplicarResposta, lerRececoes, lerRespostas, marcarRespostas, publicarVistas, type VistasGravadas } from "@/emylia/real/vistaCliente";
 import { avisarCliente } from "@/emylia/real/avisosCliente";
@@ -231,6 +232,10 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
   const [, setTique] = useState(0);
   const redesenhar = useCallback(() => setTique((t) => t + 1), []);
   const [pronto, setPronto] = useState(false);
+  // 11/12 (desempenho; Rúben: «mais de 10 s a carregar as Operações»): o último ecrã das listas (Hoje, Operações, Negócios) fica guardado
+  // neste browser e mostra-se logo na entrada seguinte, só para ver, enquanto se lê (retratoEcra.ts)
+  const vistaLista = pronto && !S.deal && S.op == null && !verTecnicos && !soOMeuDia ? S.view : null;
+  const retratoEcra = useRetratoEcra(supabase, org, verTecnicos || soOMeuDia ? null : S.view, vistaLista, pronto);
   // 12/11 (Rúben: «quero voltar atrás e manda para a página inicial»): o ecrã vai para o endereço (enderecoNegocios.ts). O endereço manda
   // quando muda por fora (as setas do browser, o menu «Operações», uma ligação); o estado manda quando muda cá dentro (abrir um negócio).
   const omissao = vistaInicial ?? "negocios";
@@ -1265,9 +1270,11 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
             <button type="button" onClick={perms.repetir} className="min-h-10 rounded-lg border border-input bg-card px-3 font-medium hover:bg-muted">Tentar de novo</button>
           </div>
         )
-        : !pronto || perms.leitura.k === "a-ler" ? <OlyviaLoader text="A ler os negócios…" className="min-h-[50vh] p-6" />
-        : S.view === "hoje" ? (S.role === "tecnico" ? <HojeTecnico {...ctx} /> : <HojeSimples {...ctx} />)
-        : S.view === "operacoes" ? <OperacoesSimples {...ctx} />
+        : !pronto || perms.leitura.k === "a-ler" ? (retratoEcra.retrato && !verTecnicos && !soOMeuDia
+          ? <RetratoAAtualizar html={retratoEcra.retrato} />
+          : <OlyviaLoader text="A ler os negócios…" className="min-h-[50vh] p-6" />)
+        : S.view === "hoje" ? <div ref={retratoEcra.ref} className="contents">{S.role === "tecnico" ? <HojeTecnico {...ctx} /> : <HojeSimples {...ctx} />}</div>
+        : S.view === "operacoes" ? <div ref={retratoEcra.ref} className="contents"><OperacoesSimples {...ctx} /></div>
         : S.view === "negocio" && S.deal && S.deals.some((d) => d.id === S.deal) ? <>
             {doCrm && (
               <p role="alert" className="mx-4 mt-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-[15px] text-amber-900">
@@ -1294,7 +1301,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
             }} />
             </NegocioOuEstudio>
           </>
-        : <NegociosSimples {...ctx} />}
+        : <div ref={retratoEcra.ref} className="contents"><NegociosSimples {...ctx} /></div>}
       {/* 4/12: sem a barra de cima, o estado da gravação fica colado ao fundo do ecrã, à esquerda (sticky: segue a largura da área da página,
           com ou sem o menu lateral); vazio, não ocupa espaço */}
       {!verTecnicos && !soOMeuDia && (
@@ -1319,5 +1326,16 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
     </div>
     </EnderecoAtivo.Provider>
     </PermPortalNegocios>
+  );
+}
+
+/** 11/12: o último ecrã guardado (retratoEcra.ts), só para ver enquanto se lê: inerte (nem foco nem cliques), com «A atualizar…». */
+function RetratoAAtualizar({ html }: { html: string }) {
+  return (
+    <div aria-busy="true" className="relative">
+      <p role="status" className="sticky top-2 z-10 mx-auto mt-2 w-fit rounded-full bg-card/95 px-3 py-1 text-sm text-muted-foreground shadow-[var(--shadow-sm)]">A atualizar…</p>
+      <div data-retrato="" aria-hidden="true" className="pointer-events-none select-none"
+        ref={(el) => { el?.setAttribute("inert", ""); }} dangerouslySetInnerHTML={{ __html: html }} />
+    </div>
   );
 }
