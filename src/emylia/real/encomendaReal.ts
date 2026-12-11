@@ -192,8 +192,9 @@ export async function lerEncomendaReal(sb: SupabaseClient, org: string, contract
 const recentes = new Map<string, { t: number; r: ResumoEcNeg }>();
 
 /** Quantos contratos vão em cada pedido de neg_ler_encomendas_varias (cada documento leva até meio segundo na base, e o pedido corta
- *  aos 8 segundos). */
-export const ENCOMENDAS_POR_PEDIDO = 6;
+ *  aos 8 segundos). 11/12 (desempenho): 20, o máximo da função (eram 6). Desde 20270137900000 cada documento leva ~85 ms e as reservas
+ *  da organização leem-se uma vez por pedido: medido no testarh, 60 contratos em 2,7 s de base em grupos de 20 (4,0 s em grupos de 6). */
+export const ENCOMENDAS_POR_PEDIDO = 20;
 /** false depois de a base dizer que não tem neg_ler_encomendas_varias (a migration por aplicar): um pedido por contrato, como antes. */
 let comLote = true;
 
