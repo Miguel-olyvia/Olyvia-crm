@@ -146,7 +146,7 @@ export async function lerNegocios(sb: SupabaseClient, org: string, ids: IdsServi
   const versoes = await lerVersoes(sb, org);
   const [neg, obras, autores, sugestoes] = await Promise.all([
     sb.rpc("neg_ler_negocios" as never, { p_org: org } as never),
-    sb.rpc("obra_ler_negocios" as never, { p_org: org } as never),
+    lerObrasDoAbrir(sb, org),
     // 3/11 (20270105100000): quem fez cada entrada do histórico; sem a função (ou com erro), o histórico fica sem nomes
     sb.rpc("neg_historico_autores" as never, { p_org: org } as never),
     // 09/11 (20270111100000): quem só lê as obras (sem pessoas.view, com negocios.obra.executar) não pode ler as sugestões: nem se pedem
@@ -154,6 +154,7 @@ export async function lerNegocios(sb: SupabaseClient, org: string, ids: IdsServi
   ]);
   if (neg.error) throw new Error(neg.error.message || "Não foi possível ler os negócios.");
   if (obras.error && !semFuncao(obras.error)) throw new Error(obras.error.message || "Não foi possível ler as obras.");
+  if (!obras.error && obras.agora) horaDasObras.set(org, obras.agora);
   const porNegocio = new Map(((obras.error ? [] : obras.data) as { negocio_id: string; emylia: unknown }[] | null ?? [])
     .map((o) => [o.negocio_id, obraDaBase(o.emylia)]));
   const quem = new Map(((autores.error ? [] : autores.data) as { negocio_id: string; ordem: number; quem: string | null }[] | null ?? [])
@@ -172,6 +173,21 @@ export async function lerNegocios(sb: SupabaseClient, org: string, ids: IdsServi
     const obra = porNegocio.get(n.id), versao = versoes?.get(n.id);
     return { ...n, ...(obra ? { obra } : {}), ...(versao != null ? { versao } : {}) };
   });
+}
+
+// 11/12 (desempenho): as obras do abrir vêm com a hora do servidor (obra_ler_negocios_desde sem «desde»: as mesmas obras, com as mesmas
+// permissões). A releitura de 20 em 20 s começa daqui (criarReleituraObras) em vez de voltar a ler todas as obras na primeira volta.
+// Sem a função na base, obra_ler_negocios como antes (e a releitura lê tudo na primeira volta, como antes).
+const horaDasObras = new Map<string, string>();
+/** A hora do servidor da última leitura das obras ao abrir, por organização (null: ainda não se leu, ou sem a hora). */
+export const horaDaLeituraDasObras = (org: string): string | null => horaDasObras.get(org) ?? null;
+async function lerObrasDoAbrir(sb: SupabaseClient, org: string): Promise<{ data: unknown; error: { code?: string; message?: string } | null; agora?: string }> {
+  const r = await sb.rpc("obra_ler_negocios_desde" as never, { p_org: org, p_desde: null } as never);
+  const d = r.data as { agora?: string; obras?: unknown[] } | null;
+  if (!r.error && d && Array.isArray(d.obras)) return { data: d.obras, error: null, ...(typeof d.agora === "string" ? { agora: d.agora } : {}) };
+  if (r.error && !semFuncao(r.error)) return { data: null, error: r.error };
+  const t = await sb.rpc("obra_ler_negocios" as never, { p_org: org } as never);
+  return { data: t.data, error: t.error };
 }
 
 /** 20/11 (20270125020000): {id do negócio → versão} dos negócios que o utilizador lê. Sem a função (ou com erro), null: grava-se como antes. */

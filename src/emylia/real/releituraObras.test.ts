@@ -32,6 +32,17 @@ describe("ler só o que mudou", () => {
     expect(chamadas[1].args.p_desde).toBe(r.desde);
   });
 
+  // 11/12 (desempenho): a página já leu todas as obras ao abrir; a primeira volta começa dessa hora, em vez de voltar a ler tudo
+  it("com a hora da leitura do abrir, a primeira volta já é só do que mudou desde aí (menos a margem)", async () => {
+    const { sb, chamadas } = base({ obra_ler_negocios_desde: () => ({ data: { agora: AGORA, obras: [] } }) });
+    const r = criarReleituraObras(sb, "org", "2026-11-20T09:59:00.000Z");
+    expect(r.desde).toBe(new Date(Date.parse("2026-11-20T09:59:00.000Z") - MARGEM_RELEITURA_MS).toISOString());
+    await r.ler();
+    expect(chamadas[0].args.p_desde).toBe(r.desde);
+    expect(criarReleituraObras(sb, "org", null).desde).toBeNull();
+    expect(criarReleituraObras(sb, "org", "não é hora").desde).toBeNull();
+  });
+
   it("uma leitura que não se juntou (começou a gravar) não avança: a seguinte volta a pedir desde o mesmo sítio", async () => {
     const { sb, chamadas } = base({ obra_ler_negocios_desde: () => ({ data: { agora: AGORA, obras: [] } }) });
     const r = criarReleituraObras(sb, "org");

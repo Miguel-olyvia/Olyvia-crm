@@ -76,6 +76,8 @@ describe("Negócios (Emylia ligada à base)", { timeout: 20000 }, () => {
       if (fn === "neg_ler_negocios") return { data: [NEGOCIO], error: null };
       // 20261231999000: as obras dos negócios lêem-se ao lado (aqui, nenhuma)
       if (fn === "obra_ler_negocios") return { data: [], error: null };
+      // 11/12: ao abrir, as obras vêm com a hora do servidor (obra_ler_negocios_desde sem «desde»)
+      if (fn === "obra_ler_negocios_desde") return { data: { agora: "2026-12-11T11:00:00.000Z", obras: [] }, error: null };
       // 4/11: as sugestões do formulário (migration por aplicar): sem a função, os negócios abrem na mesma
       if (fn === "neg_sugestoes_formulario") return { data: null, error: { code: "PGRST202" } };
       // 28/10: a agenda do RH (as ausências aprovadas dos técnicos)

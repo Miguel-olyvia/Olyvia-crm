@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { seed, type Negocio, type Plano } from "../motor";
 import { obraDaBase, obraVazia, paraObra } from "./obraReal";
 import { paraLinhas } from "./negocioReal";
-import { lerNegocios, negocioDoLido, type IdsServico } from "./negocioBase";
+import { horaDaLeituraDasObras, lerNegocios, negocioDoLido, type IdsServico } from "./negocioBase";
 import { fotografarNegocios, gravarMudancas, obraMudou } from "./sincronizarNegocios";
 
 const HOJE = new Date(2026, 9, 28, 10, 0);
@@ -133,6 +133,17 @@ describe("gravar e ler a obra", () => {
     expect(lidos2[0].obra).toBeUndefined();
     const falha = falso({ neg_ler_negocios: { data: [linhas] }, obra_ler_negocios: { error: { code: "CT001", message: "Sem permissão (pessoas.view)." } } });
     await expect(lerNegocios(falha.sb, "org", IDS)).rejects.toThrow("Sem permissão");
+  });
+
+  // 11/12 (desempenho): as obras do abrir leem-se com a hora do servidor (obra_ler_negocios_desde sem «desde»), para a releitura começar daí
+  it("lerNegocios lê as obras com a hora do servidor e guarda-a por organização", async () => {
+    const linhas = { negocio: { id: "neg-1", entity_id: "e", estado_crm: "aberto", fluxo_emylia: true, numero: 1001 }, servicos: [], orcamentos: [], historico: [] };
+    const agora = "2026-12-11T11:00:00.000Z";
+    const c = falso({ neg_ler_negocios: { data: [linhas] }, obra_ler_negocios_desde: { data: { agora, obras: [{ negocio_id: "neg-1", emylia: { plano: plano() } }] } } });
+    const lidos = await lerNegocios(c.sb, "org-hora", IDS);
+    expect(lidos[0].obra?.plano?.tasks).toHaveLength(3);
+    expect(horaDaLeituraDasObras("org-hora")).toBe(agora);
+    expect(horaDaLeituraDasObras("outra")).toBeNull();
   });
 
   it("negocioDoLido põe a obra lida no negócio; sem obra, fica a vazia", () => {

@@ -27,8 +27,11 @@ export async function lerObrasDesde(sb: SupabaseClient, org: string, desde: stri
  * Quem relê as obras guarda onde ficou. `ler()` devolve as obras a juntar; só depois de as juntar (`confirmar`) a próxima leitura passa a
  * ser a partir desta (uma leitura que não se juntou, porque entretanto se estava a gravar, volta a vir na seguinte).
  */
-export function criarReleituraObras(sb: SupabaseClient, org: string) {
-  let desde: string | null = null; // null: ainda não se leu tudo
+export function criarReleituraObras(sb: SupabaseClient, org: string, lidasAs: string | null = null) {
+  // 11/12: `lidasAs`, a hora do servidor a que a página já leu todas as obras ao abrir (horaDaLeituraDasObras): começa-se daí, com a
+  // mesma margem, em vez de ler tudo outra vez na primeira volta
+  const t0 = lidasAs ? Date.parse(lidasAs) : NaN;
+  let desde: string | null = Number.isFinite(t0) ? new Date(t0 - MARGEM_RELEITURA_MS).toISOString() : null; // null: ainda não se leu tudo
   let semNova = false;
   return {
     async ler(): Promise<LeituraObras | null> {

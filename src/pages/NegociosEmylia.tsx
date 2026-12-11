@@ -75,7 +75,7 @@ import { usePodeAtribuirComercial } from "@/hooks/pessoas/usePodeAtribuirComerci
 import { useVisitasDoNegocio } from "@/hooks/pessoas/useVisitasDoNegocio";
 import { lerComerciais } from "@/hooks/pessoas/novaLead/comerciaisNovaLead";
 import { procurarDuplicados } from "@/hooks/pessoas/novaLead/duplicadosNovaLead";
-import { idsServico, lerNegocios, lerObras, MSG_ALTERADO_NOUTRO_LADO, negocioParaOEcra, type IdsServico } from "@/emylia/real/negocioBase";
+import { horaDaLeituraDasObras, idsServico, lerNegocios, lerObras, MSG_ALTERADO_NOUTRO_LADO, negocioParaOEcra, type IdsServico } from "@/emylia/real/negocioBase";
 import { aplicarRececao, aplicarResposta, lerRececoes, lerRespostas, marcarRespostas, publicarVistas, type VistasGravadas } from "@/emylia/real/vistaCliente";
 import { avisarCliente } from "@/emylia/real/avisosCliente";
 import { fotografarNegocios, gravarMudancas, juntarObrasDaBase, type RefNegocio } from "@/emylia/real/sincronizarNegocios";
@@ -478,7 +478,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
   const releitura = useRef<{ org: string; r: ReleituraObras } | null>(null);
   useEffect(() => {
     if (!org || !pronto) return;
-    if (releitura.current?.org !== org) releitura.current = { org, r: criarReleituraObras(supabase, org) };
+    if (releitura.current?.org !== org) releitura.current = { org, r: criarReleituraObras(supabase, org, horaDaLeituraDasObras(org)) };
     const { r } = releitura.current;
     return iniciarReleituraPeriodica({
       podeLer: () => !aGravar.current && S.deals.some((d) => d.obra?.plano),

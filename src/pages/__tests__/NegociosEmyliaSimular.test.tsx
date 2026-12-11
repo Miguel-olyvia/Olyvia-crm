@@ -135,6 +135,8 @@ describe("Simular função (só no ecrã)", { timeout: 20000 }, () => {
       if (fn === "cat_ler_catalogo_servicos" || fn === "cat_ler_catalogo") return { data: CATALOGO, error: null };
       if (fn === "neg_ler_negocios") return { data: real.negocios, error: null };
       if (fn === "obra_ler_negocios") return { data: [], error: null };
+      // 11/12: ao abrir, as obras vêm com a hora do servidor (obra_ler_negocios_desde sem «desde»)
+      if (fn === "obra_ler_negocios_desde") return { data: { agora: "2026-12-11T11:00:00.000Z", obras: [] }, error: null };
       if (fn === "neg_sugestoes_formulario") return { data: null, error: { code: "PGRST202" } };
       if (fn === "rh_agenda_tecnicos") return { data: [], error: null };
       if (fn === "neg_guardar_negocio") return { data: { negocio_id: "x" }, error: null };
