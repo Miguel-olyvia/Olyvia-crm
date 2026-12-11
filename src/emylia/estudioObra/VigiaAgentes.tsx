@@ -18,12 +18,24 @@ import { gravarConhecimento, itensDoConhecimento } from "../conhecimentoOlyvia";
 /** 26/11: de quanto em quanto tempo a página dos Negócios atualiza a base de conhecimento da Olyvia (o servidor faz de 15 em 15 min). */
 // 27/11: de 30 em 30 min (era 10): com 30 obras, a base inteira leva ~2 s; o servidor vai pondo as obras em dia à vez
 export const CONHECIMENTO_MS = 30 * 60_000;
+// 11/12 (desempenho): a hora da última gravação fica no browser (por organização). Só em memória, voltava a zero a cada recarga, e cada
+// abertura dos Negócios regravava as ~900 linhas (2 s na base) em vez de ser de 30 em 30 min; agora vale também entre separadores.
+const CHAVE_CONHECIMENTO = "olyvia:conhecimento:ultima:";
 let ultimoConhecimento = 0;
+function ultimaGravacao(org: string): number {
+  try { return Math.max(ultimoConhecimento, Number(localStorage.getItem(CHAVE_CONHECIMENTO + org)) || 0); } catch { return ultimoConhecimento; }
+}
+function marcarGravacao(org: string, agora: number): void {
+  ultimoConhecimento = agora;
+  try { localStorage.setItem(CHAVE_CONHECIMENTO + org, String(agora)); } catch { /* sem armazenamento: fica a memória */ }
+}
 /** Grava a base de conhecimento a partir do que a página tem carregado (só quem planeia obras; falhas não incomodam ninguém). */
 export async function atualizarConhecimento(ctx: Pick<Ctx, "S">, agora = Date.now()): Promise<boolean> {
   const v = lerEstadoVivo();
-  if (!v?.org || !podeNeg(ctx.S.role, "obra.planear") || agora - ultimoConhecimento < CONHECIMENTO_MS) return false;
-  ultimoConhecimento = agora;
+  if (!v?.org || !podeNeg(ctx.S.role, "obra.planear")) return false;
+  const ultima = ultimaGravacao(v.org);
+  if (agora - ultima < CONHECIMENTO_MS && agora >= ultima) return false;
+  marcarGravacao(v.org, agora);
   try { await gravarConhecimento(supabase, v.org, itensDoConhecimento(ctx.S as Parameters<typeof itensDoConhecimento>[0], new Date(agora), "pagina")); return true; }
   catch (e) { console.warn("base de conhecimento", e); return false; }
 }
