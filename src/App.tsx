@@ -27,8 +27,8 @@ import { RedirectCatalogo } from "@/components/RedirectCatalogo";
 // Critical routes loaded eagerly
 // 10/12 (desempenho): a página pública «/» (Landing) já não vai no arranque de quem entra na app
 const Index = lazy(() => import("./pages/Index"));
-// 10/12 (desempenho): o botão da voz carrega-se à parte, sem atrasar o primeiro ecrã
-const OlyviaComando = lazy(() => import("@/emylia/OlyviaComando").then((m) => ({ default: m.OlyviaComando })));
+// 10/12 (desempenho): o botão da voz carrega-se à parte, sem atrasar o primeiro ecrã; 11/12: se falhar, a página fica sem ele (OlyviaComandoLazy.tsx)
+import { OlyviaComandoLazy } from "@/emylia/OlyviaComandoLazy";
 import Auth from "./pages/Auth";
 import ChooseAccess from "./pages/ChooseAccess";
 // 10/12 (desempenho): à parte (trazia os dicionários do portal, ~225 KB, para o arranque de todas as páginas)
@@ -530,7 +530,7 @@ const App = () => (
                 </SoTecnicoFora>
               </Suspense>
               {/* 17/11 (protótipo): a Olyvia por comando de voz — botão flutuante que navega pela app (OlyviaComando.tsx); 4/12: não ao técnico de fora */}
-              <NaoAoTecnicoFora><Suspense fallback={null}><OlyviaComando /></Suspense></NaoAoTecnicoFora>
+              <NaoAoTecnicoFora><OlyviaComandoLazy /></NaoAoTecnicoFora>
               </FornecedorFonteDenunciasReal>
               </PermissionsProvider>
             </CompanyProvider>
