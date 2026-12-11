@@ -387,6 +387,10 @@
   "nome": "Qualidade dos dados (o que falseia os números)",
   "oque": "Cartão das Ligações que junta, por módulo, os registos que ficam fora dos totais ou que tornam um número menos certo: faturas de teste, negócios excluídos, obras e pessoas com dados em falta, stock sem custo, parâmetros em falta. Diz quantos são, o que afetam e onde se corrigem na app. O painel não corrige nada noutros módulos."
  },
+ "i.obras.prazos": {
+  "nome": "Prazos das obras (atraso e prometido ao cliente)",
+  "oque": "Cartão do separador Obras: por obra, o fim do orçamento, o fim provável, os dias úteis de atraso (a mesma conta da torre de controlo das Operações, no plano vivo do Estúdio), o que o gestor aceitou e o prazo prometido ao cliente na proposta. Também na gaveta da obra e no Analista."
+ },
  "p.obra.tarefas": {
   "nome": "Executar as tarefas (por fazer, em curso, feita)",
   "oque": "O técnico só mexe nas tarefas que lhe estão atribuídas: põe em curso, marca como feita e regista horas e fotografias."
@@ -902,6 +906,10 @@
  "x.gantt": {
   "nome": "Plano da obra e linhas da proposta",
   "oque": "O painel lê o plano tal como a app o guarda (início, estado, tarefas, imprevistos) e as linhas da proposta da obra, para o calendário, o dinheiro por fase e o previsto. O €/h só aparece a quem tem permissão para ver retribuições."
+ },
+ "x.prazos": {
+  "nome": "Prazos prometidos nas propostas aceites",
+  "oque": "Para cada negócio com obra, o painel lê da proposta aceite só o prazo de execução (dias úteis) e o início previsto, das condições da proposta. Mais nada da proposta sai: nem pagamento, nem garantia, nem notas."
  },
  "x.qualidade": {
   "nome": "Contagens da qualidade dos dados",

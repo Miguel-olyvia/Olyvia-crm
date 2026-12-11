@@ -14,6 +14,8 @@ export type DadosLidos = {
   compras: unknown; agentes: unknown; eqObras: unknown;
   /** 11/12 · cg_ler_qualidade (opcional: sem ela o cartão «Qualidade dos dados» mostra «—») */
   qualidade?: unknown;
+  /** 11/12 · cg_ler_prazos (opcional: sem ela o cartão «Prazos das obras» mostra «—» no prometido ao cliente) */
+  prazos?: unknown;
 };
 export type ApiPainel = { numeros: () => unknown; diaria: (contexto: string, semanal?: boolean) => Promise<void> };
 export type Motor = { notaRegisto: string; use: (n: string) => unknown };
@@ -52,7 +54,7 @@ export function comPainel<T>(dados: DadosLidos, motor: Motor, semNomes: boolean,
     if (dados.oficios !== undefined && dados.oficios !== null) base.sA.oficios = dados.oficios;
     const extra = { ...(dados.funil as object || {}), ...(dados.operacao as object || {}), ...(dados.compras as object || {}), ...(dados.agentes as object || {}) };
     // deno-lint-ignore no-explicit-any
-    const D = montarD(base as any, extra as any, linhagem as any, dados.saude as any, dados.fontes as any, dados.eqObras as any, (dados.qualidade ?? null) as any);
+    const D = montarD(base as any, extra as any, linhagem as any, dados.saude as any, dados.fontes as any, dados.eqObras as any, (dados.qualidade ?? null) as any, (dados.prazos ?? null) as any);
     const raiz = document.createElement("div");
     raiz.className = "cg-root";
     raiz.innerHTML = MARKUP;

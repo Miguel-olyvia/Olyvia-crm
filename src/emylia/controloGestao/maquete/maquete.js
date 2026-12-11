@@ -1080,9 +1080,76 @@ function vObras() {
     <div data-gxs="main">${ganttBloco("main", obrasDoGantt())}</div>
     <p class="src" style="margin-top:6px">ops_obra.estado_emylia.plano (inicio, estado, tasks[]: fase, dia, dur, tec, exec, deps/semDeps, ordem, bloqueio) · imprevistos · linhas da proposta aceite com quote_line_custos (custo fixado na proposta) · €/h das pessoas (sem salários)${xo.length ? ` · ${xo.length} obra${xo.length === 1 ? "" : "s"} de teste fora` : ""}</p>
   </section>
+  ${prazosObrasHtml(ok)}
   <div class="tw"><table>${head}<tbody id="obT">${obras.map(o => obraBate(o) ? row(o) : row(o).replace("<tr ", "<tr hidden ")).join("")}</tbody></table></div>
   <p class="src">Tabela: plano da obra no Estúdio (ops_obra.estado_emylia.plano.tasks[]: h, tec, dia, dur, exec com as horas reais; numa obra sem plano, a projeção para o RH em ops_obra_tarefa) · equipamentos: os serviços do plano ligados a máquinas no Catálogo (abre a obra para ver tarefas e datas)</p>
   <div style="margin-top:12px">${none("Custo real de equipamento, consumíveis e estrutura por obra: sem registo real", "o estimado no fim usa o fixado na proposta")}</div></div>`;
+}
+
+/* ================================================================ 11/12 · Prazos das obras (cartão no separador Obras e bloco na gaveta)
+   O atraso é o da torre de controlo das Operações (torreObras.ts: resumoDaObra), calculado no plano vivo do Estúdio que o Gantt
+   desenha (pv(o)): em curso, max(0, fim provável − fim do plano) + max(0, derrapagem face ao orçamento − fim aceite pelo gestor), em
+   dias úteis da obra; noutros estados 0. Fim do orçamento = o plano que veio do orçamento (plano.base; sem base, o próprio plano).
+   Prometido ao cliente = proposals.terms da proposta aceite (cg_ler_prazos → D.prazos): início previsto + prazo de execução em dias
+   úteis. Sem a leitura (por instalar ou falhou) → «—». Só lê: nada se grava no Estúdio nem na proposta. */
+const PRZ_LIM = 5; // até 5 d.ú. de atraso: atenção; mais: crítico
+function prazoDaObra(o) {
+  if (o._prz !== undefined) return o._prz;
+  const v = pv(o); if (!v) return (o._prz = null);
+  const p = v.p, r = przAtraso(p);
+  const grupo = p.estado === "em curso" ? "curso" : p.estado === "concluída" ? "concluida" : "arrancar";
+  const fimOrcI = Math.max(1, r.fimPlano - r.der), fimProvI = Math.max(r.fimPlano, r.fimProvavel);
+  const ds = diasDaObra(deIso(p.inicio), Math.max(fimOrcI, fimProvI, r.fimPlano), p.trabalho), dia = k => ds[k - 1] || null;
+  const concl = grupo === "concluida" && o.concluida ? deIso(String(o.concluida).slice(0, 10)) : null;
+  const z = D.prazos ? D.prazos[o.negocio_id] || null : null;
+  const prom = z && z.prazo && z.inicio ? { data: diasDaObra(deIso(z.inicio), z.prazo, null)[z.prazo - 1], prazo: z.prazo, inicio: z.inicio, proposta: z.proposta } : null;
+  const fimOrc = dia(fimOrcI), fimProv = dia(fimProvI), ref = grupo === "concluida" ? concl : fimProv;
+  return (o._prz = { grupo, estado: p.estado, atraso: r.atraso, der: r.der, aceite: r.aceite, fimOrc, fimPlano: dia(r.fimPlano), fimProv, concl,
+    dConcl: concl ? przDifUteis(fimOrc, concl) : null, semLeitura: !D.prazos, proposta: z ? z.proposta : null, prom, dProm: prom && ref ? przDifUteis(prom.data, ref) : null });
+}
+const przCls = n => n <= 0 ? "ok" : n <= PRZ_LIM ? "warn" : "bad";
+const przSelo = P => P.grupo !== "curso" ? '<span class="ts">—</span>' : `<span class="mg ${przCls(P.atraso)}">${P.atraso ? `+${P.atraso} d.ú.` : "no prazo"}</span>`;
+const przDif = (n, ref) => n == null ? "" : `<div class="ts"><span class="mg ${przCls(n)}">${n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0"} d.ú.</span> ${ref}</div>`;
+const przDt = d => d ? dt(isoDia(d), 1) : "—";
+function przPromHtml(P) {
+  if (P.prom) return `${przDt(P.prom.data)}<div class="ts">${esc(P.prom.proposta || "proposta aceite")} · ${P.prom.prazo} d.ú. desde ${dt(P.prom.inicio, 1)}</div>${przDif(P.dProm, P.grupo === "concluida" ? "na conclusão" : "do fim provável")}`;
+  return P.semLeitura ? "—" : '<span class="b neu">sem prazo na proposta</span>';
+}
+const PRZ_EST = { curso: ["Em curso", "vio"], arrancar: ["Por arrancar", "info"], concluida: ["Concluída", "ok"] };
+function prazosObrasHtml(ok) {
+  const L = ok.map(o => ({ o, P: prazoDaObra(o) })).filter(x => x.P);
+  const ord = { curso: 0, arrancar: 1, concluida: 2 };
+  L.sort((a, b) => ord[a.P.grupo] - ord[b.P.grupo] || b.P.atraso - a.P.atraso || a.o.codigo.localeCompare(b.o.codigo));
+  const cur = L.filter(x => x.P.grupo === "curso"), atr = cur.filter(x => x.P.atraso > 0), semPl = ok.length - L.length;
+  const fimProvCel = P => P.grupo === "concluida" ? (P.concl ? `concluída a ${przDt(P.concl)}${przDif(P.dConcl, "face ao orçamento")}` : '<span class="ts">concluída (sem data)</span>')
+    : `${przDt(P.fimProv)}${P.fimProv && P.fimPlano && +P.fimProv !== +P.fimPlano ? `<div class="ts">plano: ${przDt(P.fimPlano)}</div>` : ""}`;
+  const row = ({ o, P }) => `<tr data-prz="${esc(o.codigo)}"><td class="tn"><a class="lnk" href="#/obras/obra/${o.codigo}">${o.codigo}</a></td><td><div class="ell"${o.neg ? ` title="Nº ${o.neg.numero} · ${nm(o.neg.cliente)}"` : ""}>${o.neg ? `Nº ${o.neg.numero} · ${nm(o.neg.cliente)}` : "—"}</div></td>
+    <td><span class="b ${PRZ_EST[P.grupo][1]}">${PRZ_EST[P.grupo][0]}</span></td><td>${przDt(P.fimOrc)}${P.der ? `<div class="ts">plano ${P.der > 0 ? "+" : "−"}${Math.abs(P.der)} d.ú. face ao orçamento</div>` : ""}</td><td>${fimProvCel(P)}</td>
+    <td class="r">${przSelo(P)}</td><td class="r">${P.aceite ? `+${P.aceite} d.ú.` : '<span class="ts">—</span>'}</td><td>${przPromHtml(P)}</td><td>${__linkApp("obra", o.codigo)}</td></tr>`;
+  return `<section class="card" id="obPrazos" style="margin-bottom:16px"><div class="ch"><div><h2>Prazos das obras</h2><p class="d">O atraso é o mesmo da torre de controlo das Operações, calculado no plano vivo do Estúdio (o do Gantt acima): nas obras em curso, os dias úteis que o fim provável passa do fim do plano, mais o que o plano já andou face ao orçamento, menos o que o gestor aceitou («Está certo?»). O prometido ao cliente vem das condições da proposta aceite (início previsto + prazo de execução, em dias úteis).</p></div></div>
+    <div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="l">Obras atrasadas</div><div class="v"><span class="mg ${atr.length ? "bad" : "ok"}">${atr.length}</span></div><div class="h">de ${pl(cur.length, "obra em curso", "obras em curso")}${atr.length ? ` · ${num(sum(atr.map(x => x.P.atraso)))} d.ú. ao todo` : ""}</div></div>
+      <div class="kpi"><div class="l">Com prazo prometido</div><div class="v">${D.prazos ? L.filter(x => x.P.prom).length : "—"}</div><div class="h">${D.prazos ? `de ${pl(L.length, "obra com plano", "obras com plano")}` : "sem a leitura dos prazos"}</div></div></div>
+    ${L.length ? `<div class="tw"><table><thead><tr><th>Obra</th><th>Negócio</th><th>Estado</th><th>Fim do orçamento</th><th>Fim provável</th><th class="r">Atraso</th><th class="r">Aceite pelo gestor</th><th>Prometido ao cliente</th><th></th></tr></thead><tbody>${L.map(row).join("")}</tbody></table></div>` : none("Sem obras com plano e datas")}
+    <p class="src" style="margin-top:6px">Plano vivo do Estúdio (ops_obra.estado_emylia.plano: base, fimAceite, inicio, trabalho, tasks[].exec) · regra de torreObras.ts e previsaoObra.ts · proposals.terms da proposta aceite (cg_ler_prazos: prazo_execucao_dias, inicio_previsto)${semPl ? ` · ${pl(semPl, "obra sem plano com datas fica", "obras sem plano com datas ficam")} de fora` : ""}</p>
+  </section>`;
+}
+function prazoGavetaHtml(o) {
+  const P = prazoDaObra(o);
+  if (!P) return `<div class="sec">Prazo</div>${none("Sem plano com datas nesta obra", "o atraso calcula-se no plano do Estúdio")}`;
+  return `<div class="sec">Prazo</div><dl class="kv" data-prz-dr="${esc(o.codigo)}"><dt>Fim do orçamento</dt><dd>${przDt(P.fimOrc)}${P.der ? ` <span class="ts">(o plano está ${P.der > 0 ? "+" : "−"}${Math.abs(P.der)} d.ú. face ao orçamento)</span>` : ""}</dd>
+    <dt>${P.grupo === "concluida" ? "Concluída" : "Fim provável"}</dt><dd>${P.grupo === "concluida" ? `${przDt(P.concl)}${P.dConcl != null ? ` <span class="mg ${przCls(P.dConcl)}">${P.dConcl > 0 ? `+${P.dConcl}` : P.dConcl < 0 ? `−${-P.dConcl}` : "0"} d.ú.</span> face ao orçamento` : ""}` : przDt(P.fimProv)}</dd>
+    <dt>Dias úteis de atraso</dt><dd>${przSelo(P)}${P.grupo !== "curso" ? ' <span class="ts">só conta nas obras em curso</span>' : ""}</dd>
+    <dt>Aceite pelo gestor</dt><dd>${P.aceite ? `+${P.aceite} d.ú.` : "—"}</dd>
+    <dt>Prometido ao cliente</dt><dd>${P.prom ? `${przDt(P.prom.data)} · ${esc(P.prom.proposta || "proposta aceite")}, ${P.prom.prazo} d.ú. desde ${dt(P.prom.inicio, 1)}${P.dProm != null ? ` · <span class="mg ${przCls(P.dProm)}">${P.dProm > 0 ? `+${P.dProm}` : P.dProm < 0 ? `−${-P.dProm}` : "0"} d.ú.</span> ${P.grupo === "concluida" ? "na conclusão" : "do fim provável"}` : ""}` : P.semLeitura ? "—" : "sem prazo na proposta aceite"}</dd></dl>
+    <p class="ts">${__linkApp("obra", o.codigo).trim() || ""} A mesma regra da torre de controlo das Operações, no plano vivo do Estúdio.</p>`;
+}
+/** Analista (ferramenta obras): os prazos da obra, com a mesma conta do cartão. */
+function anPrazoObra(o) {
+  const P = prazoDaObra(o);
+  if (!P) return { dias_uteis_de_atraso: null, fim_orcamento: null, fim_provavel: null, prometido_ao_cliente: "sem plano com datas" };
+  return { dias_uteis_de_atraso: P.atraso, fim_orcamento: P.fimOrc ? dt(isoDia(P.fimOrc), 1) : null, fim_provavel: P.grupo === "concluida" ? (P.concl ? `concluída a ${dt(isoDia(P.concl), 1)}` : "concluída") : P.fimProv ? dt(isoDia(P.fimProv), 1) : null,
+    prometido_ao_cliente: P.prom ? { data: dt(isoDia(P.prom.data), 1), proposta: P.prom.proposta || null, prazo_dias_uteis: P.prom.prazo, inicio_previsto: dt(P.prom.inicio, 1), diferenca_dias_uteis: P.dProm }
+      : P.semLeitura ? "sem a leitura dos prazos" : "sem prazo na proposta aceite" };
 }
 
 /* ================================================================ o plano da obra (Gantt) — o mesmo do Estúdio da obra na app
@@ -1178,6 +1245,53 @@ function feitoDe(t, p) {
 function derrapagem(p) {
   if (!p.base || !p.base.length) return 0;
   return fimDe(p.tasks) - fimDe(p.base.map(([dia, dur], i) => ({ dia, dur, i })).filter((_, i) => !(p.tasks[i] && (p.tasks[i].corrige || p.tasks[i].adenda || p.tasks[i].problema))));
+}
+/* ---- 11/12 · Prazos das obras: estudioObra/previsaoObra.ts (previsao, só o fim provável) e operacoes/torreObras.ts (resumoDaObra: o
+   atraso), portados à letra. Correm sobre o MESMO plano do Gantt (pv(o).p): o plano vivo do Estúdio lido por cg_ler_base, com o dia
+   de hoje pelo relógio real (diaReal) e a regra de dias de trabalho da obra. Nada guardado à parte: muda quando o plano muda.
+   Diferença de forma (não de regra): no CG, t.ex = exec (e = estado, h = horas), plano.base = [[dia, dur]] e fimAceite = os dias. */
+const przPlaneadoAte = (p, k) => p.tasks.reduce((a, t) => a + (t.h || 0) * Math.max(0, Math.min(1, (k + 1 - t.dia) / Math.max(1, t.dur))), 0);
+/** previsaoObra.ts: diasDeAtraso (os dias que o feito está atrás do plano). Outro nome: diasDeAtraso já existe aqui (o de uma tarefa). */
+function diasAtrasoFeito(p, hoje, feitoH) { let k = 0; while (k < hoje && przPlaneadoAte(p, k) <= feitoH + 0.01) k++; return Math.max(0, hoje - k); }
+/** previsaoObra.ts: diasAlemDoFim, com o relógio real (o CG lê sempre a obra a dia de hoje, como pv). */
+function przAlemDoFim(p) {
+  if (p.estado !== "em curso") return 0;
+  if (p.tasks.every(t => { const v = estadoVivo(t, p); return v === "feita" || v === "validada"; })) return 0;
+  const r = diaReal(p); return r ? r.atraso : 0;
+}
+/** previsaoObra.ts: previsao (o fim do plano e o fim provável, índices de dia exclusivos). */
+function przPrevisao(p) {
+  const fimPlano = Math.max(1, fimDe(p.tasks));
+  const hoje = p.estado === "em curso" ? p.dia : p.estado === "concluída" ? fimPlano - 1 : -1;
+  const totalH = p.tasks.reduce((a, t) => a + (t.h || 0), 0) || 1;
+  const feitoH = p.tasks.reduce((a, t) => a + (t.h || 0) * feitoDe(t, p), 0);
+  const planOntem = hoje >= 0 ? przPlaneadoAte(p, hoje - 1) : 0, planHoje = hoje >= 0 ? przPlaneadoAte(p, hoje) : 0;
+  const ritmo = hoje < 0 ? 1
+    : planHoje >= 0.5 && feitoH > planHoje + 0.01 ? Math.min(1.8, feitoH / planHoje)
+    : planOntem >= 0.5 && feitoH < planOntem - 0.01 ? Math.max(0.35, feitoH / planOntem)
+    : 1;
+  const resto = Math.max(0, fimPlano - (hoje + 1)), f = feitoH / totalH;
+  const confianca = f >= 0.6 ? "alta" : f >= 0.25 ? "média" : "baixa";
+  const fimProvavel = p.estado === "concluída" || hoje < 0 ? fimPlano
+    : confianca === "baixa" ? Math.max(hoje + 1, fimPlano + diasAtrasoFeito(p, hoje, feitoH))
+    : hoje + 1 + Math.ceil(resto / ritmo - 1e-9);
+  const alem = przAlemDoFim(p);
+  return alem > 0 ? { fimPlano, fimProvavel: Math.max(fimProvavel, fimPlano + alem), confianca: "baixa", alem } : { fimPlano, fimProvavel, confianca, alem: 0 };
+}
+/** torreObras.ts: resumoDaObra → atraso (dias úteis), só obras em curso: max(0, fim provável − fim do plano) + max(0, derrapagem − fim aceite). */
+function przAtraso(p) {
+  const pr = przPrevisao(p), fimPlano = pr.fimPlano, fimProvavel = Math.max(fimPlano, pr.fimProvavel);
+  const aceite = typeof p.fimAceite === "number" ? p.fimAceite : (p.fimAceite && +p.fimAceite.dias) || 0, der = derrapagem(p);
+  const atraso = p.estado === "em curso" ? Math.max(0, fimProvavel - fimPlano) + Math.max(0, der - aceite) : 0;
+  return { fimPlano, fimProvavel, der, aceite, atraso, confianca: pr.confianca, alem: pr.alem };
+}
+/** Os dias úteis (sem fins de semana nem feriados nacionais) de a até b: positivo se b é depois de a, negativo se antes. */
+function przDifUteis(a, b) {
+  if (!a || !b) return null;
+  const x = new Date(a.getFullYear(), a.getMonth(), a.getDate()), y = new Date(b.getFullYear(), b.getMonth(), b.getDate());
+  const s = y > x ? 1 : -1; let n = 0, d = x;
+  while (+d !== +y) { d = maisDias(d, s); if (diaUtil(d)) n += s; }
+  return n;
 }
 function nomeCurtoTarefa(nome) {
   let n = String(nome).replace(/\s+/g, " ").trim();
@@ -1868,6 +1982,7 @@ function drObra(id) {
   { const ta = o.tar.filter(t => t.ad), ac = ta.filter(t => t.acab && t.hReal != null);
     if (ta.length) h += `<p class="ts" style="margin-top:8px">Adendas: ${pl(ta.length, "tarefa", "tarefas")} no plano (${num(sum(ta.map(t => t.hPlano || 0)), 1)} h)${ac.length ? ` · ${eur(sum(ta.map(t => t.custoAd)))} registados em ${num(sum(ac.map(t => t.hReal)), 1)} h` : ""} — fora do desvio da mão de obra: comparam-se com a receita da adenda${n ? ` (<a class="lnk" href="#/negocios/neg/${n.numero}">gaveta do negócio</a>)` : ""}.</p>`; }
   if (n && o.pl) h += `<p class="ts" style="margin-top:8px">Abrir na app: <code class="app">/negocios?vista=operacoes&amp;obra=${n.numero}</code> <span class="mut">— ${o.pl.estado === "por aprovar" ? "com o plano por aprovar abre o Estúdio do plano" : "abre o Estúdio da obra no separador Plano"} (o número é o do negócio)</span></p>`;
+  h += prazoGavetaHtml(o);
   if (pv(o)) {
     if (GX.dr.id !== o.id) { GX.dr.id = o.id; GX.dr.open = null; }
     h += `<div class="sec">Plano (Gantt) — igual ao Estúdio da obra</div><div data-gxs="dr">${ganttBloco("dr", [o])}</div>`;
@@ -4487,8 +4602,10 @@ function QUAL() {
     add({ id: "neg.orc_sem_linha", mod: "Negócios e Portal", s: "info", t: "Orçamentos aceites sem custo fixado por linha", n: xs.length,
       imp: `O custo total está certo, mas a mão de obra, os consumíveis, os equipamentos e a estrutura vêm a 0: ${eur(sum(xs.map(x => x.orc.sd || 0)))} ficam em «Sem decomposição» na composição do custo.`,
       onde: "Negócios (reenviar a proposta para fixar o custo por linha)", app: negApp(xs[0] && xs[0].n.numero), go: xs.length ? `#/negocios/neg/${xs[0].n.numero}` : "#/negocios", nos: ["x.snap.orc.calc"] }); }
-  add({ id: "neg.prazo", mod: "Negócios e Portal", s: "info", t: "Obras sem prazo prometido na proposta", n: null, semTxt: "chega com a leitura dos prazos das obras",
-    imp: "O desvio contra o prazo prometido ao cliente fica «—».", onde: "Negócios › condições da proposta", app: "/negocios" });
+  { const xs = D.prazos ? OBRAS_OK.filter(o => { const z = D.prazos[o.negocio_id]; return !(z && z.prazo && z.inicio); }) : null;
+    add({ id: "neg.prazo", mod: "Negócios e Portal", s: "info", t: "Obras sem prazo prometido na proposta", n: xs ? xs.length : null, total: xs ? OBRAS_OK.length : null, semTxt: "sem a leitura dos prazos (cg_ler_prazos)",
+      imp: `O desvio contra o prazo prometido ao cliente fica «—» no cartão «Prazos das obras»${xs && xs.length ? ` (${xs.slice(0, 6).map(o => esc(o.codigo)).join(", ")}${xs.length > 6 ? "…" : ""})` : ""}. O atraso face ao orçamento não depende disto.`,
+      onde: "Negócios › condições da proposta (prazo de execução e início previsto)", app: negApp(xs && xs[0] && xs[0].numero), go: "#/obras", nos: ["x.prazos", "i.obras.prazos"] }); }
   add({ id: "neg.aceite_dia", mod: "Negócios e Portal", s: "info", t: "Orçamentos aceites no próprio dia em que foram criados ou enviados", n: sn("i.cm.taxa_aceitacao"), total: sv("i.cm.taxa_aceitacao") ? nr(sv("i.cm.taxa_aceitacao").total) : null,
     imp: "Puxa para cima a taxa de aceitação e encurta o tempo até ao «sim» (podem ser registos feitos depois).", onde: "— (informativo)", app: null, nos: ["i.cm.taxa_aceitacao"] });
 
@@ -5203,6 +5320,7 @@ const AN_TOOLS = [
           return { codigo: o.codigo, negocio: o.numero, cliente: anCli(o.neg && o.neg.cliente), estado: o.estado, valida: o.ok, inicio: o.ini ? dt(o.ini, 1) : null, fim: o.fim ? dt(o.fim, 1) : null, tarefas: o.tar.length, validadas: o.nVal,
             horas_previstas: num(o.hPrev, 1) + " h", ...(o.prevProp ? { horas_do_plano: num(o.hPlano, 1) + " h" } : {}), horas_registadas: o.nReal ? num(o.hReal, 1) + " h" : "sem registo", horas_por_fazer: num(o.hRem, 1) + " h", desvio_mao_obra: o.nReal ? sgn(o.desvio, eur) : "sem horas registadas",
             tarefas_atrasadas: o.atrasadas, tarefas_sem_custo_hora: o.semCh, margem_esperada_fim_obras: x ? pct(x.mEac) : null, link: `#/obras/obra/${o.codigo}`,
+            ...anPrazoObra(o),
             equipamentos_no_plano: (() => { const X = eqob(); if (!X) return "sem registo"; return (X.porObra.get(o.id) || []).map(q => ({ equipamento: q.e.nome, custo_hora: eh(q.e.eh), tarefas_que_o_usam: q.ts.length, horas_reais: q.hReal != null ? num(q.hReal, 1) + " h" : "sem tarefas feitas", custo_real: q.hReal != null ? eur(q.hReal * (q.e.eh || 0), 2) : null })); })(),
             ...(i.codigo ? { lista_tarefas: o.tar.slice(0, 40).map(t => ({ tarefa: String(t.nome).slice(0, 110), fase: t.fase, oficio: t.oficio || null, estado: t.exec || t.estado || null, fim_planeado: t.fim ? dt(t.fim, 1) : null, horas_previstas: num(t.hPrev, 1), horas_reais: t.hReal != null ? num(t.hReal, 1) : null, atrasada: !!lateT(t) })) } : {}) }; }) } });
     } },

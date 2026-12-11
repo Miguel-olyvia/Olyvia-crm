@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aplicarSaude, montarD, montarEqObras, montarQual, montarSnapshot, type BaseCG, type EquipObrasCG, type LinhagemCG } from "./montarDados";
+import { aplicarSaude, montarD, montarEqObras, montarPrazos, montarQual, montarSnapshot, type BaseCG, type EquipObrasCG, type LinhagemCG } from "./montarDados";
 import { MARKUP } from "./maquete/maquete.js";
 import fonteMaquete from "./maquete/maquete.js?raw";
 import linhagem from "./linhagem.app.json";
@@ -230,5 +230,19 @@ describe("qualidade dos dados (D.saude e D.qual, 11/12)", () => {
     expect(montarQual({})).toEqual({ sem_ret: null, meses: null, gerado_em: null });
     expect(montarQual(null)).toBeNull();
     expect(montarQual("x" as never)).toBeNull();
+  });
+});
+
+// 11/12 · cartão «Prazos das obras»: o prometido ao cliente (cg_ler_prazos) fica em D.prazos, sem mudar o resto
+describe("prazos das obras (D.prazos, 11/12)", () => {
+  const PRAZOS = [{ negocio_id: "n1", proposta: "P-1", prazo_execucao_dias: 20, inicio_previsto: "2027-01-11", aceite_em: "2026-11-03T10:00:00Z" }];
+  it("com a leitura: D.prazos por negócio; sem ela: não existe e o resto monta igual", () => {
+    const com = montarD(base(), {}, null, null, null, null, null, PRAZOS);
+    expect(com.prazos).toEqual({ n1: { proposta: "P-1", prazo: 20, inicio: "2027-01-11", aceite: "2026-11-03T10:00:00Z" } });
+    const sem = montarD(base(), {}, null);
+    expect(sem.prazos).toBeUndefined();
+    const { prazos: _p, ...resto } = com;
+    expect(resto).toEqual(sem);
+    expect(montarPrazos(null)).toBeNull();
   });
 });

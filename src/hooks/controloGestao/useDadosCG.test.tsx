@@ -295,7 +295,28 @@ describe("useDadosCG · duas fases e novas tentativas parciais", () => {
   it("a impressão pergunta-se de 20 em 20 s", async () => {
     const { CG_INTERVALO_MS, CG_SECUNDARIAS } = await import("./useDadosCG");
     expect(CG_INTERVALO_MS).toBe(20_000);
-    expect([...CG_SECUNDARIAS]).toEqual(["cg_ler_fontes", "cg_ler_saude", "cg_ler_equipamentos_obras", "cg_ler_qualidade"]);
+    expect([...CG_SECUNDARIAS]).toEqual(["cg_ler_fontes", "cg_ler_saude", "cg_ler_equipamentos_obras", "cg_ler_qualidade", "cg_ler_prazos"]);
+  });
+
+  // 11/12 · cartão «Prazos das obras»: o prometido ao cliente (cg_ler_prazos) chega a D na mesma atualização da 2.ª fase
+  it("cg_ler_prazos é secundária: D.prazos chega com as outras, depois da 1.ª fase", async () => {
+    const ordem: string[] = [];
+    const PRAZOS = [{ negocio_id: "n1", proposta: "P-2026-0001", prazo_execucao_dias: 20, inicio_previsto: "2027-01-11", aceite_em: "2026-11-03T10:00:00Z" }];
+    mocks.hrRpc.mockImplementation(async (fn: string) => {
+      ordem.push(fn);
+      if (fn === "cg_versao") return { data: "v1", error: null };
+      if (fn === "cg_ler_base") return { data: BASE, error: null };
+      if (fn === "cg_ler_prazos") return { data: PRAZOS, error: null };
+      return { data: null, error: null };
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { gcTime: Infinity } } });
+    const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+    const { useDadosCG } = await import("./useDadosCG");
+    const { result } = renderHook(() => useDadosCG(), { wrapper });
+    await waitFor(() => expect((result.current.dados?.D as { prazos?: unknown } | undefined)?.prazos).toBeTruthy());
+    expect((result.current.dados!.D as { prazos: unknown }).prazos).toEqual({ n1: { proposta: "P-2026-0001", prazo: 20, inicio: "2027-01-11", aceite: "2026-11-03T10:00:00Z" } });
+    expect(ordem.indexOf("cg_ler_prazos")).toBeGreaterThan(ordem.indexOf("cg_ler_base"));
+    expect(result.current.falhasSecundarias).toEqual([]);
   });
 
   // 11/12 · cartão «Qualidade dos dados»: a qualidade (só contagens) e a saúde em bruto chegam a D na mesma atualização da 2.ª fase

@@ -400,6 +400,26 @@ const CORRECOES = [
       ["i.lig.qualidade", "e.geral.etapa", "ligação «Ver tudo o que falseia os números → Ligações»"],
       ["i.lig.qualidade", "e.analista", "diagnostico · verificacoes_de_qualidade"],
     ] },
+
+  // 11/12 · cartão «Prazos das obras» no separador Obras (maquete.js prazoDaObra/prazosObrasHtml) e a leitura cg_ler_prazos (migração 20270138620000)
+  { passo: "22 · Prazos das obras (cg_ler_prazos e o cartão das Obras)",
+    nosNovos: [
+      no("x.prazos", "extracao", "rpc", "cg_ler_prazos → [{negocio_id, proposta, prazo_execucao_dias, inicio_previsto, aceite_em}]", null,
+        "Por negócio com obra, a proposta aceite mais recente: só as 2 chaves de proposals.terms, validadas como em lerTermos (inteiro > 0; dia AAAA-MM-DD que existe; senão null).",
+        { filtros: "proposals accepted_at is not null e deleted_at is null · negócio com obra (ops_obra.negocio_id, negócio não apagado)", nota: "Leitura secundária (CG_SECUNDARIAS); sem ela o prometido ao cliente mostra «—»." }),
+      no("i.obras.prazos", "indicador", "indicador", "Prazos das obras (prazoDaObra)", "Obras",
+        "Por obra: fim do orçamento, fim provável, dias úteis de atraso, aceite pelo gestor e prometido ao cliente; total de obras atrasadas.",
+        { formula: "em curso: max(0, fim provável − fim do plano) + max(0, derrapagem − fimAceite) (torreObras.ts resumoDaObra; previsaoObra.ts previsao); outros estados: 0 · prometido = inicio_previsto + prazo_execucao_dias dias úteis" }),
+    ],
+    arestasNovas: [
+      ["t.proposals", "x.prazos", "cg_ler_prazos · terms (prazo_execucao_dias, inicio_previsto), proposal_number, accepted_at"],
+      ["t.ops_obra.negocio_id", "x.prazos", "cg_ler_prazos · só negócios com obra"],
+      ["x.prazos", "i.obras.prazos", "D.prazos (montarDados.montarPrazos) · prometido ao cliente"],
+      ["x.gantt", "i.obras.prazos", "o mesmo plano vivo do Gantt (pv): base, fimAceite, inicio, trabalho, tasks[].exec"],
+      ["i.obras.prazos", "e.obras", "cartão «Prazos das obras» e bloco «Prazo» na gaveta da obra"],
+      ["i.obras.prazos", "e.analista", "obras · dias_uteis_de_atraso, fim_orcamento, fim_provavel, prometido_ao_cliente"],
+      ["x.prazos", "i.lig.qualidade", "obras sem prazo prometido na proposta"],
+    ] },
 ];
 
 /* ---- motor das correções (falha se um id não existir) */

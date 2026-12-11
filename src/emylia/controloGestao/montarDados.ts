@@ -361,7 +361,35 @@ export function montarQual(q: QualidadeCG | null | undefined) {
   };
 }
 
-export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, saude?: SaudeCG | null, fontes?: FontesCG | null, eqObras?: EquipObrasCG | null, qualidade?: QualidadeCG | null) {
+/* ------------------------------------------------------------------ prazos das obras (cg_ler_prazos, em direto) */
+/** Por negócio com obra, a proposta aceite: só as 2 chaves de `proposals.terms` (já validadas no servidor, como lerTermos). */
+export interface PrazoCG {
+  negocio_id: string;
+  proposta?: string | null;
+  prazo_execucao_dias?: number | null;
+  inicio_previsto?: string | null;
+  aceite_em?: string | null;
+}
+export type PrazosCG = PrazoCG[];
+const DIA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+/** Só leitura: o prometido ao cliente por negócio (Map negocio_id → prazo). Null (função por instalar ou falhou) → o cartão mostra «—». */
+export function montarPrazos(p: PrazosCG | null | undefined) {
+  if (!Array.isArray(p)) return null;
+  const out: Record<string, { proposta: string | null; prazo: number | null; inicio: string | null; aceite: string | null }> = {};
+  for (const x of p) {
+    if (!x || typeof x !== "object" || !x.negocio_id) continue;
+    const prazo = numOuNull(x.prazo_execucao_dias);
+    out[String(x.negocio_id)] = {
+      proposta: x.proposta ?? null,
+      prazo: prazo != null && Number.isInteger(prazo) && prazo > 0 ? prazo : null,
+      inicio: typeof x.inicio_previsto === "string" && DIA_ISO.test(x.inicio_previsto) ? x.inicio_previsto : null,
+      aceite: x.aceite_em ?? null,
+    };
+  }
+  return out;
+}
+
+export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, saude?: SaudeCG | null, fontes?: FontesCG | null, eqObras?: EquipObrasCG | null, qualidade?: QualidadeCG | null, prazos?: PrazosCG | null) {
   const s = montarSnapshot(base);
   const comerciais = montarComerciais(s, base.q3);
   const GP = new Map(A<J>(base.gantt).map((g) => [g.id, g]));
@@ -448,5 +476,9 @@ export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, sa
   if (saude && typeof saude === "object") D.saude = saude;
   const qual = montarQual(qualidade);
   if (qual) D.qual = qual;
+  // 11/12 · prazos das obras (cartão no separador Obras): o prometido ao cliente na proposta aceite (cg_ler_prazos); sem a função
+  // (por instalar ou falhou) o cartão mostra «—» nessa coluna; o atraso face ao orçamento vem do plano (D.obras[].pl), como antes
+  const prz = montarPrazos(prazos);
+  if (prz) D.prazos = prz;
   return D;
 }

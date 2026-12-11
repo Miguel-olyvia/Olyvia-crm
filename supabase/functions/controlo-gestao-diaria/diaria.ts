@@ -105,7 +105,7 @@ export async function tratarDiaria(req: Request, deps: DepsDiaria): Promise<Resp
   let dados: DadosLidos, registo: unknown, acoes: unknown, alertas: unknown;
   try {
     const l = (fn: string, args?: Record<string, unknown>) => deps.ler(fn, org, user, args);
-    const [base, oficios, saude, fontes, funil, operacao, compras, agentes, eqObras, reg, ac, al, qualidade] = await Promise.all([
+    const [base, oficios, saude, fontes, funil, operacao, compras, agentes, eqObras, reg, ac, al, qualidade, prazos] = await Promise.all([
       l("cg_ler_base", { sem_oficios: true }), l("cg_ler_oficios"), opcional(l("cg_ler_saude")), opcional(l("cg_ler_fontes")),
       l("cg_ler_funil"), l("cg_ler_operacao"), l("cg_ler_compras"), l("cg_ler_agentes"), opcional(l("cg_ler_equipamentos_obras")),
       opcional(l("cg_an_memoria_ler", { chave: "analista" })), opcional(l("cg_an_acoes_listar")),
@@ -113,8 +113,10 @@ export async function tratarDiaria(req: Request, deps: DepsDiaria): Promise<Resp
       opcional(l("cg_an_memoria_ler", { chave: "alertas" })),
       // 11/12 · cartão «Qualidade dos dados» (só contagens); opcional como as outras secundárias
       opcional(l("cg_ler_qualidade")),
+      // 11/12 · cartão «Prazos das obras» (prometido ao cliente); opcional como as outras secundárias
+      opcional(l("cg_ler_prazos")),
     ]);
-    dados = { base: base as Record<string, unknown>, oficios, saude, fontes, funil, operacao, compras, agentes, eqObras, qualidade };
+    dados = { base: base as Record<string, unknown>, oficios, saude, fontes, funil, operacao, compras, agentes, eqObras, qualidade, prazos };
     registo = reg;
     acoes = ac;
     alertas = al;
