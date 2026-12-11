@@ -159,7 +159,9 @@ describe("Negócios (Emylia ligada à base)", { timeout: 20000 }, () => {
     expect([...sel.options].map((o) => o.value)).toEqual(["comercial", "direcao", "financeiro", "armazem", "operacoes", "tecnico"]);
   });
 
-  it("sem permissões do Negócio no perfil (e sem o perfil que vê todos): diz o que falta e não lê os negócios", async () => {
+  // 11/12 (desempenho): os negócios pedem-se logo ao abrir, antes de se saberem as permissões (a base recusa-os a quem não as tem); o que
+  // conta é que não se mostram nem se montam
+  it("sem permissões do Negócio no perfil (e sem o perfil que vê todos): diz o que falta e não mostra os negócios", async () => {
     modoTeste.on = false; // utilizador normal, sem o andaime de teste
     const antes = rpc.getMockImplementation()!;
     // 17/11: um papel que a base ainda devolva do RH (o Comercial) já não chega: sem permissões, nenhuma vista
@@ -169,7 +171,8 @@ describe("Negócios (Emylia ligada à base)", { timeout: 20000 }, () => {
       : antes(fn, ...r));
     render(comQuery(<MemoryRouter><NegociosEmylia /></MemoryRouter>));
     await waitFor(() => expect(screen.getByText("Não tem nenhum papel no Negócio. Peça um perfil com permissões do Negócio.")).toBeTruthy(), { timeout: 8000 });
-    expect(rpc.mock.calls.some(([fn]) => fn === "neg_ler_negocios")).toBe(false);
+    expect(screen.queryAllByText("Marta Lima").length).toBe(0);
+    expect(rpc.mock.calls.some(([fn]) => fn === "neg_sugestoes_formulario")).toBe(false);
   });
 
   it("o Hoje e as Operações abrem na página (Fase 3), também como técnico, sem o aviso de ecrã por ligar e sem gravar", async () => {

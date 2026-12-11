@@ -158,7 +158,8 @@ export interface NegociosPedidos {
 
 /** 11/12 (desempenho): só os pedidos à base de lerNegocios, sem o Catálogo (os ids dos serviços) nem os campos da organização. A página
  *  começa-os logo ao abrir, ao mesmo tempo que o Catálogo, e monta-os (montarNegocios) quando ele chega; antes esperavam por ele. */
-export async function pedirNegocios(sb: SupabaseClient, org: string, opcoes: { semSugestoes?: boolean } = {}): Promise<NegociosPedidos> {
+export async function pedirNegocios(sb: SupabaseClient, org: string,
+  opcoes: { semSugestoes?: boolean | PromiseLike<boolean> } = {}): Promise<NegociosPedidos> {
   // 20/11 (20270125020000): as versões ANTES dos negócios: uma gravação de outra pessoa entre as duas leituras dá, no pior caso, um conflito
   // a mais (relê-se), nunca uma gravação por cima do que não se leu
   const versoes = await lerVersoes(sb, org);
@@ -168,7 +169,8 @@ export async function pedirNegocios(sb: SupabaseClient, org: string, opcoes: { s
     // 3/11 (20270105100000): quem fez cada entrada do histórico; sem a função (ou com erro), o histórico fica sem nomes
     sb.rpc("neg_historico_autores" as never, { p_org: org } as never) as unknown as Promise<RespostaRpc>,
     // 09/11 (20270111100000): quem só lê as obras (sem pessoas.view, com negocios.obra.executar) não pode ler as sugestões: nem se pedem
-    opcoes.semSugestoes ? Promise.resolve([] as SugestaoBase[]) : lerSugestoes(sb, org),
+    // (11/12: pode vir por uma promessa: a página começa a ler antes de saber as permissões; as sugestões esperam por elas)
+    Promise.resolve(opcoes.semSugestoes).then((sem) => sem ? [] as SugestaoBase[] : lerSugestoes(sb, org)),
   ]);
   return { org, versoes, neg, obras, autores, sugestoes };
 }

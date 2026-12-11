@@ -690,6 +690,12 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
     let vivo = true;
     setPronto(false); setErroLer(null);
     papeisBase.current = null; gravarEfeitosRef.current = null;
+    // 11/12 (desempenho; Rúben: «mais de 10 s a carregar as Operações»): os negócios e as obras pedem-se logo, mal se sabe a organização
+    // (antes só depois dos papéis, das permissões, do Catálogo, da agenda e das visitas: ~2,5 s parados); montam-se mais abaixo, no mesmo
+    // sítio de sempre. As sugestões do formulário esperam por saber se a leitura é só a da execução (quem não as pode ler nem as pede).
+    let definirSemSugestoes: (v: boolean) => void = () => undefined;
+    const pSemSugestoes = new Promise<boolean>((ok) => { definirSemSugestoes = ok; });
+    const pNegocios = pedirNegocios(supabase, org, { semSugestoes: pSemSugestoes }).then((v) => ({ v }), (e: unknown) => ({ e }));
     (async () => {
       // 30/10: a pessoa do RH ligada à conta, `todos` (pessoas.edit, admin) e o Técnico (neg_meus_papeis; 17/11: os outros papéis saíram)
       const rh = await lerMeusPapeis(supabase, org);
@@ -725,9 +731,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
       const pAgenda = ja(carregarAgendaReal(supabase, org));
       const pVisitas = ja(carregarVisitasCrm(supabase, org));
       const pRececoes = ja(lerRececoes(supabase, org)), pRespostas = ja(lerRespostas(supabase, org));
-      // 11/12 (desempenho; Rúben: «mais de 10 s a carregar as Operações»): os negócios e as obras pedem-se já, ao mesmo tempo que o
-      // Catálogo (antes só depois dele, da agenda e das visitas: ~2,7 s parados); montam-se mais abaixo, no mesmo sítio de sempre
-      const pNegocios = ja(pedirNegocios(supabase, org, { semSugestoes: so }));
+      definirSemSugestoes(so);
       // 11/11 (F1): um erro do Catálogo (ex.: CT001) não bloqueia o ecrã: avisa e os negócios abrem só para consulta
       const cat = await carregarCatalogo(supabase, org, S, { semLinhasModelo: so, tolerante: true, leve: true });
       catalogoFalhou.current = !!cat.erro;
@@ -818,8 +822,8 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
       if (recebidas) avisar({ msg: "Obra recebida pelo cliente", sub: `${recebidas} ${recebidas === 1 ? "auto de receção foi assinado" : "autos de receção foram assinados"} no portal.`, kind: "ok" });
       if (atribuidas) avisar({ msg: "Técnicos atribuídos", sub: `${atribuidas} ${atribuidas === 1 ? "tarefa ficou" : "tarefas ficaram"} com um técnico do RH.`, kind: "ok" });
       if (atribuidas || recebidas || respostasAplicadas.current.length) void gravar();
-    })().catch((e: Error) => { if (vivo) setErroLer(e.message); });
-    return () => { vivo = false; };
+    })().catch((e: Error) => { if (vivo) setErroLer(e.message); }).finally(() => definirSemSugestoes(true));
+    return () => { vivo = false; definirSemSugestoes(true); };
   }, [org, S, avisar, carregarEncomendas, aplicarLidos, permsLidas]); // eslint-disable-line react-hooks/exhaustive-deps -- gravar só depois de ler
   useEffect(() => () => reporNomesPapeis(), []);
   // 3/11 (20270105200000): perder e anular a perda gravam-se pelas funções da base (neg_guardar_negocio ignora o estado e o motivo); depois,
