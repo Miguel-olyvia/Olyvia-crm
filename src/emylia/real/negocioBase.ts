@@ -137,10 +137,18 @@ export function deBase(j: unknown, ids: IdsServico): NegocioLido {
   return { id, entityId, estadoCrm, fluxoEmylia, docsCrm, ec, ...(pg !== undefined ? { podeGravar: pg } : {}), linhas: trocarServicos(L, (s) => (s == null ? null : ids.paraChave.get(s) ?? s)) };
 }
 
-/** `campos`: os ajustes da organização (S.campos), para traduzir as respostas do formulário para as perguntas da fase. A foto e o conflito()
- *  passam por aqui, por isso veem as mesmas sugestões que o ecrã. */
-export async function lerNegocios(sb: SupabaseClient, org: string, ids: IdsServico, campos?: CfgCampos,
-  opcoes: { semSugestoes?: boolean } = {}): Promise<NegocioLido[]> {
+/** As respostas da base para montar os negócios (pedirNegocios), antes de as traduzir com o Catálogo e os campos (montarNegocios). */
+export interface NegociosPedidos {
+  versoes: Map<string, number> | null;
+  neg: { data: unknown; error: { message?: string } | null };
+  obras: { data: unknown; error: { message?: string; code?: string } | null };
+  autores: { data: unknown; error: unknown };
+  sugestoes: SugestaoBase[];
+}
+
+/** 10/12 (desempenho): só os pedidos à base, sem o Catálogo nem os campos. Assim o ecrã dos Negócios pede-os ao mesmo tempo que o
+ *  Catálogo (antes esperavam por ele: 4 a 7 s no testarh) e monta-os depois, pela ordem de sempre. Não lança: os erros vão nas respostas. */
+export async function pedirNegocios(sb: SupabaseClient, org: string, opcoes: { semSugestoes?: boolean } = {}): Promise<NegociosPedidos> {
   // 20/11 (20270125020000): as versões ANTES dos negócios: uma gravação de outra pessoa entre as duas leituras dá, no pior caso, um conflito
   // a mais (relê-se), nunca uma gravação por cima do que não se leu
   const versoes = await lerVersoes(sb, org);
@@ -152,6 +160,13 @@ export async function lerNegocios(sb: SupabaseClient, org: string, ids: IdsServi
     // 09/11 (20270111100000): quem só lê as obras (sem pessoas.view, com negocios.obra.executar) não pode ler as sugestões: nem se pedem
     opcoes.semSugestoes ? Promise.resolve([] as SugestaoBase[]) : lerSugestoes(sb, org),
   ]);
+  return { versoes, neg, obras, autores, sugestoes } as NegociosPedidos;
+}
+
+/** Monta os negócios a partir das respostas (pedirNegocios). `campos`: os ajustes da organização (S.campos), para traduzir as respostas
+ *  do formulário para as perguntas da fase. Lança como lerNegocios lançava. */
+export function montarNegocios(r: NegociosPedidos, ids: IdsServico, campos?: CfgCampos): NegocioLido[] {
+  const { versoes, neg, obras, autores, sugestoes } = r;
   if (neg.error) throw new Error(neg.error.message || "Não foi possível ler os negócios.");
   if (obras.error && !semFuncao(obras.error)) throw new Error(obras.error.message || "Não foi possível ler as obras.");
   const porNegocio = new Map(((obras.error ? [] : obras.data) as { negocio_id: string; emylia: unknown }[] | null ?? [])
@@ -172,6 +187,13 @@ export async function lerNegocios(sb: SupabaseClient, org: string, ids: IdsServi
     const obra = porNegocio.get(n.id), versao = versoes?.get(n.id);
     return { ...n, ...(obra ? { obra } : {}), ...(versao != null ? { versao } : {}) };
   });
+}
+
+/** `campos`: os ajustes da organização (S.campos), para traduzir as respostas do formulário para as perguntas da fase. A foto e o conflito()
+ *  passam por aqui, por isso veem as mesmas sugestões que o ecrã. */
+export async function lerNegocios(sb: SupabaseClient, org: string, ids: IdsServico, campos?: CfgCampos,
+  opcoes: { semSugestoes?: boolean } = {}): Promise<NegocioLido[]> {
+  return montarNegocios(await pedirNegocios(sb, org, opcoes), ids, campos);
 }
 
 /** 20/11 (20270125020000): {id do negócio → versão} dos negócios que o utilizador lê. Sem a função (ou com erro), null: grava-se como antes. */

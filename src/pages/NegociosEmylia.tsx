@@ -75,7 +75,7 @@ import { usePodeAtribuirComercial } from "@/hooks/pessoas/usePodeAtribuirComerci
 import { useVisitasDoNegocio } from "@/hooks/pessoas/useVisitasDoNegocio";
 import { lerComerciais } from "@/hooks/pessoas/novaLead/comerciaisNovaLead";
 import { procurarDuplicados } from "@/hooks/pessoas/novaLead/duplicadosNovaLead";
-import { idsServico, lerNegocios, lerObras, MSG_ALTERADO_NOUTRO_LADO, negocioParaOEcra, type IdsServico } from "@/emylia/real/negocioBase";
+import { idsServico, lerNegocios, lerObras, montarNegocios, pedirNegocios, MSG_ALTERADO_NOUTRO_LADO, negocioParaOEcra, type IdsServico } from "@/emylia/real/negocioBase";
 import { aplicarRececao, aplicarResposta, lerRececoes, lerRespostas, marcarRespostas, publicarVistas, type VistasGravadas } from "@/emylia/real/vistaCliente";
 import { avisarCliente } from "@/emylia/real/avisosCliente";
 import { fotografarNegocios, gravarMudancas, juntarObrasDaBase, type RefNegocio } from "@/emylia/real/sincronizarNegocios";
@@ -725,6 +725,9 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
       const pAgenda = ja(carregarAgendaReal(supabase, org));
       const pVisitas = ja(carregarVisitasCrm(supabase, org));
       const pRececoes = ja(lerRececoes(supabase, org)), pRespostas = ja(lerRespostas(supabase, org));
+      // 10/12 (desempenho): os pedidos dos negócios e das obras também começam já (não dependem do Catálogo: só a montagem precisa dos
+      // ids dos serviços e dos campos); montam-se no sítio de sempre, depois do Catálogo, dos campos e da agenda
+      const pNegocios = ja(pedirNegocios(supabase, org, { semSugestoes: so }));
       // 11/11 (F1): um erro do Catálogo (ex.: CT001) não bloqueia o ecrã: avisa e os negócios abrem só para consulta
       const cat = await carregarCatalogo(supabase, org, S, { semLinhasModelo: so, tolerante: true, leve: true });
       catalogoFalhou.current = !!cat.erro;
@@ -758,7 +761,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
       const vc = await tirar(pVisitas);
       if (vc.erro) avisar({ msg: "As visitas da agenda do CRM não carregaram", sub: vc.erro, kind: "bad" });
       ids.current = idsServico(cat.M.ids.servico);
-      const lidos = await lerNegocios(supabase, org, ids.current, S.campos, { semSugestoes: so });
+      const lidos = montarNegocios(await tirar(pNegocios), ids.current, S.campos);
       if (!vivo) return;
       aplicarLidos(lidos);
       // 12/11: o plano da obra conta também o que a agenda real já tem marcado aos técnicos fora dos negócios lidos (tarefas de obra, visitas)
