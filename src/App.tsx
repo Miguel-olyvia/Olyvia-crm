@@ -1,4 +1,5 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
+import { lazyPagina, registarPrecarga } from "@/lib/paginasLazy";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { IndicadorGravacao } from "@/emylia/IndicadorGravacao";
@@ -26,173 +27,183 @@ import { RedirectCatalogo } from "@/components/RedirectCatalogo";
 
 // Critical routes loaded eagerly
 // 10/12 (desempenho): a página pública «/» (Landing) já não vai no arranque de quem entra na app
-const Index = lazy(() => import("./pages/Index"));
+const Index = lazyPagina(() => import("./pages/Index"));
 // 10/12 (desempenho): o botão da voz carrega-se à parte, sem atrasar o primeiro ecrã; 11/12: se falhar, a página fica sem ele (OlyviaComandoLazy.tsx)
 import { OlyviaComandoLazy } from "@/emylia/OlyviaComandoLazy";
 import Auth from "./pages/Auth";
 import ChooseAccess from "./pages/ChooseAccess";
 // 10/12 (desempenho): à parte (trazia os dicionários do portal, ~225 KB, para o arranque de todas as páginas)
-const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const ResetPassword = lazyPagina(() => import("./pages/ResetPassword"));
 import NotFound from "./pages/NotFound";
 
 // All other routes lazy-loaded
-const Dashboard = lazy(() => import("./pages/Dashboard"));
+const Dashboard = lazyPagina(() => import("./pages/Dashboard"));
 
 
-const Proposals = lazy(() => import("./pages/Proposals"));
+const Proposals = lazyPagina(() => import("./pages/Proposals"));
 
 
-const Settings = lazy(() => import("./pages/Settings"));
-const Quotes = lazy(() => import("./pages/Quotes"));
-const QuoteModels = lazy(() => import("./pages/QuoteModels"));
-const QuoteTemplates = lazy(() => import("./pages/QuoteTemplates"));
-const ProposalTemplates = lazy(() => import("./pages/ProposalTemplates"));
-const FlowBuilder = lazy(() => import("./pages/FlowBuilder"));
+const Settings = lazyPagina(() => import("./pages/Settings"));
+const Quotes = lazyPagina(() => import("./pages/Quotes"));
+const QuoteModels = lazyPagina(() => import("./pages/QuoteModels"));
+const QuoteTemplates = lazyPagina(() => import("./pages/QuoteTemplates"));
+const ProposalTemplates = lazyPagina(() => import("./pages/ProposalTemplates"));
+const FlowBuilder = lazyPagina(() => import("./pages/FlowBuilder"));
 
 
-const ApiKeys = lazy(() => import("./pages/ApiKeys"));
-const Campaigns = lazy(() => import("./pages/Campaigns"));
-const CampaignDetail = lazy(() => import("./pages/CampaignDetail"));
-const Channels = lazy(() => import("./pages/Channels"));
-const ChannelDetail = lazy(() => import("./pages/ChannelDetail"));
-const LeadSources = lazy(() => import("./pages/LeadSources"));
-const LeadContactResults = lazy(() => import("./pages/LeadContactResults"));
+const ApiKeys = lazyPagina(() => import("./pages/ApiKeys"));
+const Campaigns = lazyPagina(() => import("./pages/Campaigns"));
+const CampaignDetail = lazyPagina(() => import("./pages/CampaignDetail"));
+const Channels = lazyPagina(() => import("./pages/Channels"));
+const ChannelDetail = lazyPagina(() => import("./pages/ChannelDetail"));
+const LeadSources = lazyPagina(() => import("./pages/LeadSources"));
+const LeadContactResults = lazyPagina(() => import("./pages/LeadContactResults"));
 
 
 
-const Stocks = lazy(() => import("./pages/Stocks"));
-const InventoryToday = lazy(() => import("./pages/InventoryToday"));
-const InventarioNovo = lazy(() => import("./pages/inventario-novo/InventarioNovo"));
-const StockMovements = lazy(() => import("./pages/StockMovements"));
-const Warehouses = lazy(() => import("./pages/Warehouses"));
-const Frota = lazy(() => import("./pages/frota/Frota"));
-const PurchaseOrders = lazy(() => import("./pages/PurchaseOrders"));
-const Receiving = lazy(() => import("./pages/Receiving"));
-const ClientOrders = lazy(() => import("./pages/ClientOrders"));
-const StockCounts = lazy(() => import("./pages/StockCounts"));
-const Suppliers = lazy(() => import("./pages/Suppliers"));
-const CatalogoRota = lazy(() => import("./pages/CatalogoRota"));
-const CatalogoGestao = lazy(() => import("./pages/CatalogoGestao"));
-const CatalogoFamilias = lazy(() => import("./pages/CatalogoFamilias"));
-const CatalogoFamiliaVer = lazy(() => import("./pages/CatalogoFamiliaVer"));
-const CatalogoProdutos = lazy(() => import("./pages/CatalogoProdutos"));
-const Ativos = lazy(() => import("./pages/ativos/Ativos"));
-const ControloGestao = lazy(() => import("./pages/ControloGestao"));
-const NegociosEmylia = lazy(() => import("./pages/NegociosEmylia"));
+const Stocks = lazyPagina(() => import("./pages/Stocks"));
+const InventoryToday = lazyPagina(() => import("./pages/InventoryToday"));
+const InventarioNovo = lazyPagina(() => import("./pages/inventario-novo/InventarioNovo"));
+const StockMovements = lazyPagina(() => import("./pages/StockMovements"));
+const Warehouses = lazyPagina(() => import("./pages/Warehouses"));
+const Frota = lazyPagina(() => import("./pages/frota/Frota"));
+const PurchaseOrders = lazyPagina(() => import("./pages/PurchaseOrders"));
+const Receiving = lazyPagina(() => import("./pages/Receiving"));
+const ClientOrders = lazyPagina(() => import("./pages/ClientOrders"));
+const StockCounts = lazyPagina(() => import("./pages/StockCounts"));
+const Suppliers = lazyPagina(() => import("./pages/Suppliers"));
+const CatalogoRota = lazyPagina(() => import("./pages/CatalogoRota"));
+const CatalogoGestao = lazyPagina(() => import("./pages/CatalogoGestao"));
+const CatalogoFamilias = lazyPagina(() => import("./pages/CatalogoFamilias"));
+const CatalogoFamiliaVer = lazyPagina(() => import("./pages/CatalogoFamiliaVer"));
+const CatalogoProdutos = lazyPagina(() => import("./pages/CatalogoProdutos"));
+const Ativos = lazyPagina(() => import("./pages/ativos/Ativos"));
+const ControloGestao = lazyPagina(() => import("./pages/ControloGestao"));
+const NegociosEmylia = lazyPagina(() => import("./pages/NegociosEmylia"));
 // 26/11: os relatórios da Olyvia (negócios, obras, orçamento; PDF e Excel), a partir da base de conhecimento
-const RelatoriosOlyvia = lazy(() => import("./pages/RelatoriosOlyvia"));
+const RelatoriosOlyvia = lazyPagina(() => import("./pages/RelatoriosOlyvia"));
 // 27/11: o Cérebro da Olyvia (a base de conhecimento em grafo e os agentes a trabalhar)
-const CerebroOlyvia = lazy(() => import("./pages/CerebroOlyvia"));
+const CerebroOlyvia = lazyPagina(() => import("./pages/CerebroOlyvia"));
 
-const TeamHub = lazy(() => import("./pages/TeamHub"));
-const TechnicalSettings = lazy(() => import("./pages/TechnicalSettings"));
-const Scheduling = lazy(() => import("./pages/Scheduling"));
-const Atividades = lazy(() => import("./pages/Atividades"));
-const ContractTemplates = lazy(() => import("./pages/ContractTemplates"));
-const ClientContracts = lazy(() => import("./pages/ClientContracts"));
-const Countries = lazy(() => import("./pages/Countries"));
+const TeamHub = lazyPagina(() => import("./pages/TeamHub"));
+const TechnicalSettings = lazyPagina(() => import("./pages/TechnicalSettings"));
+const Scheduling = lazyPagina(() => import("./pages/Scheduling"));
+const Atividades = lazyPagina(() => import("./pages/Atividades"));
+const ContractTemplates = lazyPagina(() => import("./pages/ContractTemplates"));
+const ClientContracts = lazyPagina(() => import("./pages/ClientContracts"));
+const Countries = lazyPagina(() => import("./pages/Countries"));
 
-const OrgChart = lazy(() => import("./pages/OrgChart"));
-const Home = lazy(() => import("./pages/Home"));
-const HojeInicio = lazy(() => import("./pages/HojeInicio"));
+const OrgChart = lazyPagina(() => import("./pages/OrgChart"));
+const Home = lazyPagina(() => import("./pages/Home"));
+const HojeInicio = lazyPagina(() => import("./pages/HojeInicio"));
 
-const WelcomeGuide = lazy(() => import("./pages/WelcomeGuide"));
+const WelcomeGuide = lazyPagina(() => import("./pages/WelcomeGuide"));
 
 
-const PessoasCrm = lazy(() => import("./pages/PessoasCrm"));
-const PessoasPipeline = lazy(() => import("./pages/PessoasPipeline"));
-const UtilizadoresPerfis = lazy(() => import("./pages/UtilizadoresPerfis"));
-const PessoaRhDetalhe = lazy(() => import("./pages/rh-exemplo/PessoaRhDetalhe"));
-const RhAssiduidadeEAusencias = lazy(() => import("./pages/rh-exemplo/RhAssiduidadeEAusencias"));
-const RhMinhasAusencias = lazy(() => import("./pages/rh-exemplo/RhMinhasAusencias"));
-const RhMeuPonto = lazy(() => import("./pages/rh-exemplo/RhMeuPonto"));
-const RhMeusDocumentos = lazy(() => import("./pages/rh-exemplo/RhMeusDocumentos"));
-const RhMeusEquipamentos = lazy(() => import("./pages/rh-exemplo/RhMeusEquipamentos"));
-const RhCentrosTrabalho = lazy(() => import("./pages/rh-exemplo/RhCentrosTrabalho"));
-const RhOrganizacao = lazy(() => import("./pages/rh-exemplo/RhOrganizacao"));
-const RhModelosDocumentos = lazy(() => import("./pages/rh-exemplo/RhModelosDocumentos"));
-const RhProcessamentoSalarial = lazy(() => import("./pages/rh-exemplo/RhProcessamentoSalarial"));
-const RhConfiguracaoAdmissao = lazy(() => import("./pages/rh-exemplo/RhConfiguracaoAdmissao"));
-const RhCustos = lazy(() => import("./pages/rh-exemplo/RhCustos"));
-const RhRegrasFimContrato = lazy(() => import("./pages/rh-exemplo/RhRegrasFimContrato"));
-const RhConviteAdmissao = lazy(() => import("./pages/rh-exemplo/RhConviteAdmissao"));
-const RhPortalColaborador = lazy(() => import("./pages/rh-exemplo/RhPortalColaborador"));
-const RhAdmissaoIndice = lazy(() => import("./pages/rh-exemplo/RhAdmissaoIndice"));
-const NovaDenuncia = lazy(() => import("./pages/canal-denuncias/NovaDenuncia"));
-const AcompanharDenuncia = lazy(() => import("./pages/canal-denuncias/AcompanharDenuncia"));
-const RhMinhasDenuncias = lazy(() => import("./pages/rh-exemplo/RhMinhasDenuncias"));
-const RhDenuncias = lazy(() => import("./pages/rh-exemplo/RhDenuncias"));
-const PendingFormSubmissions = lazy(() => import("./pages/PendingFormSubmissions"));
+const PessoasCrm = lazyPagina(() => import("./pages/PessoasCrm"));
+const PessoasPipeline = lazyPagina(() => import("./pages/PessoasPipeline"));
+const UtilizadoresPerfis = lazyPagina(() => import("./pages/UtilizadoresPerfis"));
+const PessoaRhDetalhe = lazyPagina(() => import("./pages/rh-exemplo/PessoaRhDetalhe"));
+const RhAssiduidadeEAusencias = lazyPagina(() => import("./pages/rh-exemplo/RhAssiduidadeEAusencias"));
+const RhMinhasAusencias = lazyPagina(() => import("./pages/rh-exemplo/RhMinhasAusencias"));
+const RhMeuPonto = lazyPagina(() => import("./pages/rh-exemplo/RhMeuPonto"));
+const RhMeusDocumentos = lazyPagina(() => import("./pages/rh-exemplo/RhMeusDocumentos"));
+const RhMeusEquipamentos = lazyPagina(() => import("./pages/rh-exemplo/RhMeusEquipamentos"));
+const RhCentrosTrabalho = lazyPagina(() => import("./pages/rh-exemplo/RhCentrosTrabalho"));
+const RhOrganizacao = lazyPagina(() => import("./pages/rh-exemplo/RhOrganizacao"));
+const RhModelosDocumentos = lazyPagina(() => import("./pages/rh-exemplo/RhModelosDocumentos"));
+const RhProcessamentoSalarial = lazyPagina(() => import("./pages/rh-exemplo/RhProcessamentoSalarial"));
+const RhConfiguracaoAdmissao = lazyPagina(() => import("./pages/rh-exemplo/RhConfiguracaoAdmissao"));
+const RhCustos = lazyPagina(() => import("./pages/rh-exemplo/RhCustos"));
+const RhRegrasFimContrato = lazyPagina(() => import("./pages/rh-exemplo/RhRegrasFimContrato"));
+const RhConviteAdmissao = lazyPagina(() => import("./pages/rh-exemplo/RhConviteAdmissao"));
+const RhPortalColaborador = lazyPagina(() => import("./pages/rh-exemplo/RhPortalColaborador"));
+const RhAdmissaoIndice = lazyPagina(() => import("./pages/rh-exemplo/RhAdmissaoIndice"));
+const NovaDenuncia = lazyPagina(() => import("./pages/canal-denuncias/NovaDenuncia"));
+const AcompanharDenuncia = lazyPagina(() => import("./pages/canal-denuncias/AcompanharDenuncia"));
+const RhMinhasDenuncias = lazyPagina(() => import("./pages/rh-exemplo/RhMinhasDenuncias"));
+const RhDenuncias = lazyPagina(() => import("./pages/rh-exemplo/RhDenuncias"));
+const PendingFormSubmissions = lazyPagina(() => import("./pages/PendingFormSubmissions"));
 // AnewContacts page retired: Contacto merged into Lead lifecycle (Fase 1). Route removed from routing, file kept on disk for reference.
-const Gallery = lazy(() => import("./pages/Gallery"));
-const MarketingApi = lazy(() => import("./pages/MarketingApi"));
-const MarketingIntegration = lazy(() => import("./pages/MarketingIntegration"));
-const PostalCodesImport = lazy(() => import("./pages/PostalCodesImport"));
-const PublicLeadForm = lazy(() => import("./pages/PublicLeadForm"));
-const TestIframe = lazy(() => import("./pages/TestIframe"));
-const TestWidget = lazy(() => import("./pages/TestWidget"));
-const MarketingHelp = lazy(() => import("./pages/MarketingHelp"));
-const Forms = lazy(() => import("./pages/Forms"));
-const AILearning = lazy(() => import("./pages/AILearning"));
-const AIAssistantAdmin = lazy(() => import("./pages/AIAssistantAdmin"));
-const AIAssistantConfig = lazy(() => import("./pages/AIAssistantConfig"));
-const DocsArchitecture = lazy(() => import("./pages/docs/DocsArchitecture"));
-const DocsUserModel = lazy(() => import("./pages/docs/DocsUserModel"));
-const DocsApi = lazy(() => import("./pages/docs/DocsApi"));
-const DocsDatabase = lazy(() => import("./pages/docs/DocsDatabase"));
-const DocsIntegrations = lazy(() => import("./pages/docs/DocsIntegrations"));
-const DocsEdgeFunctions = lazy(() => import("./pages/docs/DocsEdgeFunctions"));
-const DocsAuthentication = lazy(() => import("./pages/docs/DocsAuthentication"));
-const DocsGuides = lazy(() => import("./pages/docs/DocsGuides"));
-const DocsPermissions = lazy(() => import("./pages/docs/DocsPermissions"));
-const DocsAutoScheduling = lazy(() => import("./pages/docs/DocsAutoScheduling"));
-const DocsTranslations = lazy(() => import("./pages/docs/DocsTranslations"));
-const DocsInviteLinks = lazy(() => import("./pages/docs/DocsInviteLinks"));
-const DocsEmbedWidget = lazy(() => import("./pages/docs/DocsEmbedWidget"));
-const Landing = lazy(() => import("./pages/Landing"));
-const Organizations = lazy(() => import("./pages/Organizations"));
-const OrganizationDetail = lazy(() => import("./pages/OrganizationDetail"));
-const OrgTemplates = lazy(() => import("./pages/OrgTemplates"));
-const OrgHelp = lazy(() => import("./pages/OrgHelp"));
-const NeedsAssessmentConfig = lazy(() => import("./pages/NeedsAssessmentConfig"));
-const UsersNew = lazy(() => import("./pages/UsersNew"));
-const SmtpManagement = lazy(() => import("./pages/SmtpManagement"));
-const EmailTemplates = lazy(() => import("./pages/EmailTemplates"));
-const Trash = lazy(() => import("./pages/Trash"));
-const SendFailures = lazy(() => import("./pages/SendFailures"));
-const NotificationsPage = lazy(() => import("./pages/Notifications"));
-const AlertSettings = lazy(() => import("./pages/AlertSettings"));
-const ExportAudit = lazy(() => import("./pages/ExportAudit"));
-const SupportAccess = lazy(() => import("./pages/SupportAccess"));
-const AuthAuditLog = lazy(() => import("./pages/AuthAuditLog"));
-const DataErasureRequests = lazy(() => import("./pages/DataErasureRequests"));
-const BookingManage = lazy(() => import("./pages/BookingManage"));
-const ConviteAdmissao = lazy(() => import("./pages/ConviteAdmissao"));
+const Gallery = lazyPagina(() => import("./pages/Gallery"));
+const MarketingApi = lazyPagina(() => import("./pages/MarketingApi"));
+const MarketingIntegration = lazyPagina(() => import("./pages/MarketingIntegration"));
+const PostalCodesImport = lazyPagina(() => import("./pages/PostalCodesImport"));
+const PublicLeadForm = lazyPagina(() => import("./pages/PublicLeadForm"));
+const TestIframe = lazyPagina(() => import("./pages/TestIframe"));
+const TestWidget = lazyPagina(() => import("./pages/TestWidget"));
+const MarketingHelp = lazyPagina(() => import("./pages/MarketingHelp"));
+const Forms = lazyPagina(() => import("./pages/Forms"));
+const AILearning = lazyPagina(() => import("./pages/AILearning"));
+const AIAssistantAdmin = lazyPagina(() => import("./pages/AIAssistantAdmin"));
+const AIAssistantConfig = lazyPagina(() => import("./pages/AIAssistantConfig"));
+const DocsArchitecture = lazyPagina(() => import("./pages/docs/DocsArchitecture"));
+const DocsUserModel = lazyPagina(() => import("./pages/docs/DocsUserModel"));
+const DocsApi = lazyPagina(() => import("./pages/docs/DocsApi"));
+const DocsDatabase = lazyPagina(() => import("./pages/docs/DocsDatabase"));
+const DocsIntegrations = lazyPagina(() => import("./pages/docs/DocsIntegrations"));
+const DocsEdgeFunctions = lazyPagina(() => import("./pages/docs/DocsEdgeFunctions"));
+const DocsAuthentication = lazyPagina(() => import("./pages/docs/DocsAuthentication"));
+const DocsGuides = lazyPagina(() => import("./pages/docs/DocsGuides"));
+const DocsPermissions = lazyPagina(() => import("./pages/docs/DocsPermissions"));
+const DocsAutoScheduling = lazyPagina(() => import("./pages/docs/DocsAutoScheduling"));
+const DocsTranslations = lazyPagina(() => import("./pages/docs/DocsTranslations"));
+const DocsInviteLinks = lazyPagina(() => import("./pages/docs/DocsInviteLinks"));
+const DocsEmbedWidget = lazyPagina(() => import("./pages/docs/DocsEmbedWidget"));
+const Landing = lazyPagina(() => import("./pages/Landing"));
+const Organizations = lazyPagina(() => import("./pages/Organizations"));
+const OrganizationDetail = lazyPagina(() => import("./pages/OrganizationDetail"));
+const OrgTemplates = lazyPagina(() => import("./pages/OrgTemplates"));
+const OrgHelp = lazyPagina(() => import("./pages/OrgHelp"));
+const NeedsAssessmentConfig = lazyPagina(() => import("./pages/NeedsAssessmentConfig"));
+const UsersNew = lazyPagina(() => import("./pages/UsersNew"));
+const SmtpManagement = lazyPagina(() => import("./pages/SmtpManagement"));
+const EmailTemplates = lazyPagina(() => import("./pages/EmailTemplates"));
+const Trash = lazyPagina(() => import("./pages/Trash"));
+const SendFailures = lazyPagina(() => import("./pages/SendFailures"));
+const NotificationsPage = lazyPagina(() => import("./pages/Notifications"));
+const AlertSettings = lazyPagina(() => import("./pages/AlertSettings"));
+const ExportAudit = lazyPagina(() => import("./pages/ExportAudit"));
+const SupportAccess = lazyPagina(() => import("./pages/SupportAccess"));
+const AuthAuditLog = lazyPagina(() => import("./pages/AuthAuditLog"));
+const DataErasureRequests = lazyPagina(() => import("./pages/DataErasureRequests"));
+const BookingManage = lazyPagina(() => import("./pages/BookingManage"));
+const ConviteAdmissao = lazyPagina(() => import("./pages/ConviteAdmissao"));
 // 4/12: o link que o gestor manda a um técnico de fora (Equipas de obra › Acessos)
-const AcessoTecnico = lazy(() => import("./pages/AcessoTecnico"));
-const BookingConfirm = lazy(() => import("./pages/BookingConfirm"));
+const AcessoTecnico = lazyPagina(() => import("./pages/AcessoTecnico"));
+const BookingConfirm = lazyPagina(() => import("./pages/BookingConfirm"));
 // 5/11 (Rúben): o Estúdio do projeto (o antes, o estilo, o depois, o 3D e a proposta), com um catálogo de teste, sem conta
-const EstudioProjeto = lazy(() => import("./pages/prototipo-estudio/EstudioProjeto"));
-const PrototipoEstudioPlano = lazy(() => import("./pages/prototipo-estudio/PrototipoEstudioPlano"));
-const PrototipoEstudioObra = lazy(() => import("./pages/prototipo-estudio/PrototipoEstudioObra"));
-const PrototipoTecnico = lazy(() => import("./pages/prototipo-estudio/PrototipoTecnico"));
-const PrototipoNegocioSimples = lazy(() => import("./pages/prototipo-estudio/PrototipoNegocioSimples"));
-const EquipasObra = lazy(() => import("./pages/EquipasObra"));
-const PlaneadorCozinha = lazy(() => import("./pages/prototipo-estudio/cozinha/PlaneadorCozinha"));
-const ClientPortal = lazy(() => import("./pages/ClientPortal"));
-const ClientPortalProposalDetail = lazy(() => import("./pages/ClientPortalProposalDetail"));
-const ClientPortalNegocios = lazy(() => import("./pages/ClientPortalNegocios"));
-const ClientPortalNegocio = lazy(() => import("./pages/ClientPortalNegocio"));
-const ClientPortalContractDetail = lazy(() => import("./pages/ClientPortalContractDetail"));
-const ClientPortalDocuments = lazy(() => import("./pages/ClientPortalDocuments"));
+const EstudioProjeto = lazyPagina(() => import("./pages/prototipo-estudio/EstudioProjeto"));
+const PrototipoEstudioPlano = lazyPagina(() => import("./pages/prototipo-estudio/PrototipoEstudioPlano"));
+const PrototipoEstudioObra = lazyPagina(() => import("./pages/prototipo-estudio/PrototipoEstudioObra"));
+const PrototipoTecnico = lazyPagina(() => import("./pages/prototipo-estudio/PrototipoTecnico"));
+const PrototipoNegocioSimples = lazyPagina(() => import("./pages/prototipo-estudio/PrototipoNegocioSimples"));
+const EquipasObra = lazyPagina(() => import("./pages/EquipasObra"));
+const PlaneadorCozinha = lazyPagina(() => import("./pages/prototipo-estudio/cozinha/PlaneadorCozinha"));
+const ClientPortal = lazyPagina(() => import("./pages/ClientPortal"));
+const ClientPortalProposalDetail = lazyPagina(() => import("./pages/ClientPortalProposalDetail"));
+const ClientPortalNegocios = lazyPagina(() => import("./pages/ClientPortalNegocios"));
+const ClientPortalNegocio = lazyPagina(() => import("./pages/ClientPortalNegocio"));
+const ClientPortalContractDetail = lazyPagina(() => import("./pages/ClientPortalContractDetail"));
+const ClientPortalDocuments = lazyPagina(() => import("./pages/ClientPortalDocuments"));
 // Portal do Fornecedor (F3.1): contexto sp_whoami + layout montados uma vez.
-const SupplierPortalShell = lazy(() => import("./components/supplier-portal/SupplierPortalLayout"));
-const SupplierPortal = lazy(() => import("./pages/SupplierPortal"));
-const SupplierPortalCatalog = lazy(() => import("./pages/SupplierPortalCatalog"));
-const SupplierPortalOrders = lazy(() => import("./pages/SupplierPortalOrders"));
-const SupplierPortalOrderDetail = lazy(() => import("./pages/SupplierPortalOrderDetail"));
-const SupplierPortalProfile = lazy(() => import("./pages/SupplierPortalProfile"));
-const SupplierPortalContract = lazy(() => import("./pages/SupplierPortalContract"));
+const SupplierPortalShell = lazyPagina(() => import("./components/supplier-portal/SupplierPortalLayout"));
+const SupplierPortal = lazyPagina(() => import("./pages/SupplierPortal"));
+const SupplierPortalCatalog = lazyPagina(() => import("./pages/SupplierPortalCatalog"));
+const SupplierPortalOrders = lazyPagina(() => import("./pages/SupplierPortalOrders"));
+const SupplierPortalOrderDetail = lazyPagina(() => import("./pages/SupplierPortalOrderDetail"));
+const SupplierPortalProfile = lazyPagina(() => import("./pages/SupplierPortalProfile"));
+const SupplierPortalContract = lazyPagina(() => import("./pages/SupplierPortalContract"));
+
+// 11/12 (Rúben: «o menu devia manter-se, para ter uma transição fluida»): o código destas páginas pede-se ao passar o rato ou o foco no
+// menu (AppSidebar) e, depois do primeiro ecrã, as mais usadas (Layout). O endereço mais comprido ganha.
+registarPrecarga({
+  "/home": HojeInicio, "/negocios": NegociosEmylia, "/tecnicos": NegociosEmylia, "/cerebro": CerebroOlyvia,
+  "/catalogo": CatalogoRota, "/catalogo/servicos": CatalogoRota, "/catalogo/produtos": CatalogoProdutos,
+  "/pessoas": PessoasCrm, "/pipeline": PessoasPipeline, "/controlo-gestao": ControloGestao, "/dashboard": Dashboard,
+  "/atividades": Atividades, "/equipas-obra": EquipasObra, "/utilizadores-perfis": UtilizadoresPerfis,
+  "/ativos": Ativos, "/frota": Frota, "/inventory/novo": InventarioNovo,
+});
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -235,7 +246,9 @@ const App = () => (
         <Sonner />
         {/* 9/11: a gravação da visita continua por toda a app (o Estúdio); o indicador em baixo */}
         <IndicadorGravacao />
-        <BrowserRouter>
+        {/* 11/12: a navegação é uma transição (v7_startTransition): a página anterior fica à vista até o código da nova chegar,
+            em vez de o ecrã ficar em branco; a barra fina no topo do conteúdo diz que está a carregar (Layout) */}
+        <BrowserRouter future={{ v7_startTransition: true }}>
           <SidebarExpandProvider>
             <CompanyProvider>
               <PermissionsProvider>

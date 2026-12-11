@@ -58,7 +58,7 @@ describe("App.tsx: as rotas /pessoas e /pipeline", () => {
 
   it("/pipeline exige pessoas.view, passa pela PessoasRota e é lazy", () => {
     expect(pipeline).toMatch(/<ProtectedRoute permission="pessoas\.view"><PessoasRota><PessoasPipeline \/><\/PessoasRota><\/ProtectedRoute>/);
-    expect(appSource).toMatch(/const PessoasPipeline = lazy\(/);
+    expect(appSource).toMatch(/const PessoasPipeline = lazyPagina\(/);
   });
 
   it("importa a PessoasRota", () => {

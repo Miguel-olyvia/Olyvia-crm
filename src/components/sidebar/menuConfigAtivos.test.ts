@@ -17,7 +17,7 @@ const PERMISSOES_DO_ECRA = ["ativos.view", "ativos.licencas.view", "ativos.linha
 describe("rota /ativos", () => {
   it("pede ativos.view, ativos.licencas.view ou ativos.linhas.view (qualquer uma), e a página é carregada à preguiçosa", () => {
     expect(linhaDe("/ativos")).toContain('<ProtectedRoute permissions={["ativos.view", "ativos.licencas.view", "ativos.linhas.view"]}><Ativos />');
-    expect(appSource).toMatch(/const Ativos = lazy\(\(\) => import\("\.\/pages\/ativos\/Ativos"\)\)/);
+    expect(appSource).toMatch(/const Ativos = lazyPagina\(\(\) => import\("\.\/pages\/ativos\/Ativos"\)\)/);
   });
 });
 

@@ -1,4 +1,4 @@
-import { ReactNode, useState, useEffect, memo, useMemo } from "react";
+import { ReactNode, Suspense, useState, useEffect, memo, useMemo } from "react";
 import { useNavigate, useLocation, Outlet } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -16,7 +16,8 @@ import { useCompany } from "@/contexts/CompanyContext";
 import { useTranslation } from "@/hooks/useTranslation";
 import { usePedidoPaginaInteira } from "@/hooks/usePaginaInteira";
 import { LayoutTecnicoFora } from "@/components/SoTecnicoFora";
-import { useSecundariosLivres } from "@/lib/prioridadeCarga";
+import { depoisDoPrincipal, useSecundariosLivres } from "@/lib/prioridadeCarga";
+import { precarregarEmIdle, usePaginaACarregar } from "@/lib/paginasLazy";
 import { PAPEL_TECNICO_FORA } from "@/emylia/equipa/acessosTecnicos";
 
 interface LayoutProps {
@@ -126,18 +127,46 @@ const Layout = ({ children, fullWidth = false }: LayoutProps) => {
   }
 
   // 4/12: o técnico de fora (Equipas de obra › Acessos) só tem o Hoje: sem menu, sem chat (SoTecnicoFora.tsx)
-  if (contextUserType === PAPEL_TECNICO_FORA) return <LayoutTecnicoFora userName={userName}>{children ?? <Outlet />}</LayoutTecnicoFora>;
+  if (contextUserType === PAPEL_TECNICO_FORA) return <LayoutTecnicoFora userName={userName}><Suspense fallback={<PaginaACarregar />}>{children ?? <Outlet />}</Suspense></LayoutTecnicoFora>;
 
   return (
     <SidebarProvider>
       <LayoutContent userName={userName} displayRole={displayRole} fullWidth={fullWidth}>
-        {children ?? <Outlet />}
+        {/* 11/12 (Rúben: «o ecrã todo fica branco»): o código da página carrega-se aqui dentro. O menu, o cabeçalho e a barra
+            ficam; da primeira vez aparece o esqueleto do conteúdo, depois fica a página anterior com a barra fina (App: v7_startTransition) */}
+        <Suspense fallback={<PaginaACarregar />}>{children ?? <Outlet />}</Suspense>
       </LayoutContent>
     </SidebarProvider>
   );
 };
 
 export { Layout as LayoutRoute };
+
+/** 11/12: a barra fina no topo do conteúdo enquanto o código de uma página carrega (a página anterior fica à vista por baixo). */
+function BarraCarregarPagina() {
+  const aCarregar = usePaginaACarregar();
+  if (!aCarregar) return null;
+  return (
+    <div role="progressbar" aria-label="A carregar a página" className="pointer-events-none fixed left-0 right-0 top-14 z-[450] h-0.5 overflow-hidden bg-primary/15 md:left-60">
+      <style>{"@keyframes olyvia-barra{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}"}</style>
+      <div className="h-full w-1/3 bg-primary motion-reduce:w-full" style={{ animation: "olyvia-barra 1.1s ease-in-out infinite" }} />
+    </div>
+  );
+}
+
+/** 11/12: da primeira vez (sem página anterior), o esqueleto do conteúdo; o menu e o cabeçalho ficam. */
+function PaginaACarregar() {
+  return (
+    <div role="status" aria-label="A carregar a página" className="space-y-4 py-2">
+      <div className="h-8 w-48 animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
+      <div className="h-4 w-72 max-w-full animate-pulse rounded bg-muted motion-reduce:animate-none" />
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => <div key={i} className="h-24 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" />)}
+      </div>
+      <div className="h-64 animate-pulse rounded-xl bg-muted motion-reduce:animate-none" />
+    </div>
+  );
+}
 
 // Pages that don't require an active organization
 const NO_ORG_EXEMPT_ROUTES = [
@@ -165,6 +194,13 @@ const LayoutContent = memo(function LayoutContent({
   // 30/10: as páginas do protótipo V1 pedem a área toda (usePaginaInteira): sem o container centrado nem as margens
   const paginaInteira = usePedidoPaginaInteira();
   const chatLivre = useSecundariosLivres();
+  // 11/12: depois do primeiro ecrã, com o browser livre, o código das páginas mais usadas (Negócios e Operações, Hoje, Catálogo)
+  useEffect(() => {
+    let parar: (() => void) | undefined;
+    let vivo = true;
+    void depoisDoPrincipal().then(() => { if (vivo) parar = precarregarEmIdle(["/negocios", "/home", "/catalogo/servicos"]); });
+    return () => { vivo = false; parar?.(); };
+  }, []);
 
   // Check if current route requires an organization
   const isExemptRoute = NO_ORG_EXEMPT_ROUTES.some(r => location.pathname === r || location.pathname.startsWith(r + "/"));
@@ -186,7 +222,9 @@ const LayoutContent = memo(function LayoutContent({
               <Menu className="w-5 h-5" />
             </Button>
           </SheetTrigger>
-          <SheetContent side="left" className="w-72 max-w-[85vw] border-sidebar-border bg-sidebar p-0 text-sidebar-foreground [&>button]:text-sidebar-foreground">
+          <SheetContent side="left" className="w-72 max-w-[85vw] border-sidebar-border bg-sidebar p-0 text-sidebar-foreground [&>button]:text-sidebar-foreground"
+            // 11/12: a navegação é uma transição (a página anterior fica até a nova chegar); a gaveta fecha logo no toque num destino
+            onClickCapture={(e) => { if (e.target instanceof Element && e.target.closest("[data-rota]")) setMenuAberto(false); }}>
             <SheetTitle className="sr-only">Menu</SheetTitle>
             <AppSidebar userName={userName} userRole={displayRole} movel />
           </SheetContent>
@@ -202,6 +240,7 @@ const LayoutContent = memo(function LayoutContent({
       </div>
 
       {/* Main Content - fixed; 4/12: o menu tem largura fixa (w-60), já não empurra o conteúdo */}
+      <BarraCarregarPagina />
       <main className="fixed top-14 right-0 bottom-0 left-0 overflow-auto bg-background md:left-60">
         {companyLoading && !isExemptRoute ? (
           <div className="flex items-center justify-center min-h-[60vh]">

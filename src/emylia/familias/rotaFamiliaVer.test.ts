@@ -15,6 +15,6 @@ describe("App.tsx: rota da vista da família", () => {
   });
 
   it("a página carrega-se à parte (lazy)", () => {
-    expect(app).toMatch(/const CatalogoFamiliaVer = lazy\(\(\) => import\("\.\/pages\/CatalogoFamiliaVer"\)\);/);
+    expect(app).toMatch(/const CatalogoFamiliaVer = lazyPagina\(\(\) => import\("\.\/pages\/CatalogoFamiliaVer"\)\);/);
   });
 });

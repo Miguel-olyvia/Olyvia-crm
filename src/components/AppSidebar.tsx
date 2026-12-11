@@ -16,6 +16,7 @@ import { CounterPill } from "@/components/inventory/ui/CounterPill";
 import { ContadorDenuncias } from "./sidebar/ContadorDenuncias";
 import { itemAtivo, type ItemAtivavel } from "./sidebar/itemAtivo";
 import { useInventoryCounters } from "@/components/inventory/ui/useInventoryCounters";
+import { precarregarRota } from "@/lib/paginasLazy";
 import { DICA_CONTADOR_FROTA, TOM_CONTADOR_FROTA, useContadoresFrota } from "@/components/frota/useContadoresFrota";
 import olyviaMascot from "@/assets/olyvia-mascot.png";
 import { cn } from "@/lib/utils";
@@ -48,6 +49,12 @@ const LINHA = "group relative flex w-full items-center gap-3 rounded-lg border p
   + "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring";
 const LINHA_NORMAL = "border-transparent text-sidebar-foreground/75 hover:bg-sidebar-accent hover:text-sidebar-foreground";
 const LINHA_ATIVA = "border-primary/40 bg-primary/25 font-medium text-sidebar-foreground";
+
+/** 11/12: o item do menu debaixo do rato, do foco ou do dedo: pede o código da página dele. */
+function precarregarDoAlvo(e: { target: EventTarget | null }): void {
+  const el = e.target instanceof Element ? e.target.closest<HTMLElement>("[data-rota]") : null;
+  if (el) precarregarRota(el.dataset.rota);
+}
 
 export const AppSidebar = memo(function AppSidebar({ movel = false }: AppSidebarProps) {
   const { t } = useTranslation();
@@ -185,6 +192,10 @@ export const AppSidebar = memo(function AppSidebar({ movel = false }: AppSidebar
   return (
     <aside
       data-app-sidebar="true"
+      // 11/12: passar o rato, o foco ou o dedo num item pede já o código dessa página (paginasLazy): o clique abre-a sem esperar
+      onMouseOver={precarregarDoAlvo}
+      onFocus={precarregarDoAlvo}
+      onTouchStart={precarregarDoAlvo}
       className={cn(
         "flex flex-col bg-sidebar text-sidebar-foreground",
         movel ? "h-full w-full" : "fixed left-0 top-0 z-[400] h-screen w-60 border-r border-sidebar-border",
@@ -206,6 +217,7 @@ export const AppSidebar = memo(function AppSidebar({ movel = false }: AppSidebar
                 <button
                   type="button"
                   onClick={() => handleTopLevelClick(item)}
+                  data-rota={item.external ? undefined : item.to}
                   aria-current={ativo ? "page" : undefined}
                   data-ativo={ativo || undefined}
                   className={cn(LINHA, ativo ? LINHA_ATIVA : LINHA_NORMAL)}
@@ -294,6 +306,7 @@ function GrupoMenu({
       <button
         type="button"
         onClick={() => onSectionClick(section)}
+        data-rota={section.abreDireto || undefined}
         aria-label={direto ? (contadorHoje ? `${rotulo}, ${contadorHoje} para tratar hoje` : rotulo) : undefined}
         aria-expanded={direto ? undefined : aberto}
         aria-controls={direto || !aberto ? undefined : idLista}
@@ -385,6 +398,7 @@ function ConteudoGrupo({ id, section, t, canViewItem, isItemActive, onItemClick 
         <button
           type="button"
           onClick={() => onItemClick(item.to)}
+          data-rota={item.to}
           aria-current={ativo ? "page" : undefined}
           data-ativo={ativo || undefined}
           className={cn(LINHA, "gap-2.5", ativo ? LINHA_ATIVA : LINHA_NORMAL)}
