@@ -104,7 +104,7 @@ export async function correrAgentesServidor(sb: SupabaseClient, org: string, ago
     catch (e) { erros.push(`Portal: ${(e as Error).message}`); }
   }
   // 26/11 (recomendação 5): decisões à espera há mais de meio dia avisam no sino quem planeia obras (das 8h às 20h; uma vez por conjunto)
-  let avisos = 0;
+  let avisos = 0, porAvisar = 0, semPermissaoAviso = false;
   const h = horaEmLisboa(agora);
   if (h >= 8 && h < 20) {
     for (const d of S.deals) {
@@ -120,11 +120,17 @@ export async function correrAgentesServidor(sb: SupabaseClient, org: string, ago
       const chave = `agentes:${d.id}:${L.map((x) => x.id).sort().join(",")}`.slice(0, 300);
       const titulo = `${d.nome}: ${L.length} ${L.length === 1 ? "decisão à espera" : "decisões à espera"} há mais de meio dia`;
       const mensagem = `${L.slice(0, 3).map((x) => x.titulo).join(" · ")}${L.length > 3 ? " …" : ""}. Decida no Estúdio da obra, ou diga à Olyvia «o que se passa na obra ${d.id}?».`;
+      // 11/12: sem permissão para avisar (a conta robô não a tem), as outras obras desta volta também não teriam: não se pede outra vez
+      if (semPermissaoAviso) { porAvisar++; continue; }
       try {
         const { data, error } = await sb.rpc("olyvia_avisar_gestores" as never, { p_org: org, p_numero: d.id, p_chave: chave, p_titulo: titulo, p_mensagem: mensagem, p_nomes: nomes } as never);
-        if (error) erros.push(`Aviso ao gestor (${d.id}): ${error.message}`); else avisos += Number(data ?? 0);
+        if (error) {
+          erros.push(`Aviso ao gestor (${d.id}): ${error.message}`);
+          if ((error as { code?: string }).code === "42501") semPermissaoAviso = true;
+        } else avisos += Number(data ?? 0);
       } catch (e) { erros.push(`Aviso ao gestor (${d.id}): ${(e as Error).message}`); }
     }
+    if (porAvisar) erros.push(`Aviso ao gestor: mais ${porAvisar} ${porAvisar === 1 ? "obra" : "obras"} por avisar, sem permissão`);
   }
   // 26/11: a base de conhecimento da Olyvia (o chat e a voz leem-na de qualquer página), já com o que os agentes fizeram nesta volta
   let conhecimento = 0;

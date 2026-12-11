@@ -20,6 +20,7 @@ vi.mock("../real/negocioBase", async (orig) => ({
 }));
 
 import { correrAgentesServidor, gestoresDaObra } from "./agentesServidor";
+import { AGENTES } from "./agentes";
 
 /** A obra de exemplo com um buraco de 2 dias, com as propostas vistas há dois dias (o prazo do degrau 2 já passou). */
 function preparar() {
@@ -51,6 +52,38 @@ describe("os agentes no servidor", () => {
     const r = await correrAgentesServidor(sbFalso as never, "org");
     expect(r.adiadas).toBeGreaterThan(0);
     expect(estado.gravadas).not.toContain(`uuid-${d.id}`);
+  });
+});
+
+// 11/12: a conta robô não tem permissão para avisar os gestores; pedia-o para cada obra da volta e falhava em todas
+describe("sem permissão para avisar os gestores", () => {
+  it("pede uma vez e não volta a pedir nas outras obras da volta", async () => {
+    const a = obraDeExemplo(), b = obraDeExemplo();
+    b.d.id = a.d.id + 1;
+    for (const { d } of [a, b]) {
+      const p = d.obra.plano!;
+      for (const t of p.tasks) if (!t.exec && t.dia > p.dia) t.dia += 2;
+      d.f = { ...d.f, responsavel: "Marco Rodrigues" };
+      // todos os agentes a pedir decisão (degrau 1): nada se aplica sozinho
+      d.obra.agentes = { ...d.obra.agentes, degraus: Object.fromEntries(AGENTES.map((x) => [x.id, 1])) };
+    }
+    estado.deals = [a.d, b.d];
+    estado.gravadas = [];
+    // a primeira volta marca as propostas vistas; dois dias depois, ao meio-dia, estão à espera há mais de meio dia
+    const antes = new Date("2026-12-09T12:00:00Z"), agora = new Date("2026-12-11T12:00:00Z");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(antes);
+    await correrAgentesServidor(sbFalso as never, "org", antes);
+    vi.setSystemTime(agora);
+    const pedidos: string[] = [];
+    const sb = { rpc: async (n: string) => {
+      pedidos.push(n);
+      if (n === "olyvia_avisar_gestores") return { data: null, error: { code: "42501", message: "Sem permissão para avisar os gestores" } };
+      return { data: 1, error: null };
+    } };
+    const r = await correrAgentesServidor(sb as never, "org", agora).finally(() => vi.useRealTimers());
+    expect(pedidos.filter((n) => n === "olyvia_avisar_gestores")).toHaveLength(1);
+    expect(r.erros).toContain("Aviso ao gestor: mais 1 obra por avisar, sem permissão");
   });
 });
 
