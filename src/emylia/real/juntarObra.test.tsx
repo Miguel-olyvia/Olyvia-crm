@@ -206,3 +206,22 @@ describe("as Operações abrem o Estúdio da obra", () => {
     expect(screen.queryByRole("heading", { name: "Agora" })).toBeNull();
   });
 });
+
+// 11/12 (20270138500000): a obra leve (a lista lê-a sem a aprendizagem inteira nem o detalhe das alterações) nunca perde a marca: sem ela,
+// a base gravava-a por cima; com ela, junta por chave ao que tem
+describe("obra leve", () => {
+  it("lida leve e a base a vir inteira: a junção continua leve", () => {
+    const antes = { ...obraCom(plano()), _leve: true } as Negocio["obra"];
+    const inteira = { ...clone(antes), aprendizagem: [] } as Record<string, unknown>;
+    delete inteira._leve;
+    expect(obraJunta(antes, clone(antes), inteira).obra._leve).toBe(true);
+  });
+  it("lida inteira e a base a vir leve: a junção fica leve (a base junta em vez de gravar por cima)", () => {
+    const antes = obraCom(plano());
+    expect(obraJunta(antes, clone(antes), { ...clone(antes), _leve: true }).obra._leve).toBe(true);
+  });
+  it("sem leve em lado nenhum, fica como antes (sem a marca)", () => {
+    const antes = obraCom(plano());
+    expect("_leve" in obraJunta(antes, clone(antes), clone(antes)).obra).toBe(false);
+  });
+});

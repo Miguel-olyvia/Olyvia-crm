@@ -19,15 +19,18 @@ function base(obrasPorLeitura: Array<{ agora: string; obras: { negocio_id: strin
     rpc: vi.fn(async (fn: string, args: Record<string, unknown>) => {
       chamadas.push({ fn, args });
       if (fn === "neg_ler_negocios") return { data: [negocio("n1", 1001), negocio("n2", 1002), negocio("n3", 1003)], error: null };
-      if (fn === "obra_ler_negocios_desde") return { data: obrasPorLeitura[Math.min(i++, obrasPorLeitura.length - 1)], error: null };
+      // 11/12 (20270138500000): o ecrã lê as obras leves (obra_ler_negocios_parte com p_leve)
+      if (fn === "obra_ler_negocios_parte" || fn === "obra_ler_negocios_desde") return { data: obrasPorLeitura[Math.min(i++, obrasPorLeitura.length - 1)], error: null };
       if (fn === "neg_versoes") return { data: {}, error: null };
       return { data: [], error: null };
     }),
     from: () => ({ select: () => ({ eq: () => ({ eq: async () => ({ data: [], error: null }) }) }) }),
   } as unknown as SupabaseClient;
-  return { sb, chamadas, desdes: () => chamadas.filter((c) => c.fn === "obra_ler_negocios_desde").map((c) => c.args.p_desde) };
+  return { sb, chamadas, desdes: () => chamadas.filter((c) => c.fn === "obra_ler_negocios_parte" || c.fn === "obra_ler_negocios_desde").map((c) => c.args.p_desde) };
 }
 const plano = (n: string) => ({ plano: { nome: n, tarefas: [{ id: "t", nome: n }] } });
+type PlanoTeste = { nome?: string; tarefas: { nome: string }[] };
+const pl = (n: { obra?: { plano?: unknown } | null }) => n.obra?.plano as PlanoTeste | undefined;
 
 describe("juntarObras", () => {
   it("põe as mudadas por cima, mantém a ordem e junta as novas no fim", () => {
@@ -50,10 +53,10 @@ describe("lerNegocios com as obras guardadas", () => {
     ]);
     const a = await lerNegocios(sb, ORG, ids);
     expect(desdes()).toEqual([null]);
-    expect(a.map((n) => n.obra?.plano?.nome)).toEqual(["A", "B", undefined]);
+    expect(a.map((n) => pl(n)?.nome)).toEqual(["A", "B", undefined]);
     const b = await lerNegocios(sb, ORG, ids);
     expect(desdes()).toEqual([null, new Date(Date.parse("2026-12-11T12:00:00.000Z") - MARGEM_MS).toISOString()]);
-    expect(b.map((n) => n.obra?.plano?.nome)).toEqual(["A", "B2", "C"]);
+    expect(b.map((n) => pl(n)?.nome)).toEqual(["A", "B2", "C"]);
   });
 
   it("o que o ecrã muda nas obras recebidas não passa para as guardadas", async () => {
@@ -62,14 +65,14 @@ describe("lerNegocios com as obras guardadas", () => {
       { agora: "2026-12-11T12:05:00.000Z", obras: [] },
     ]);
     const a = await lerNegocios(sb, ORG, ids);
-    a[0].obra!.plano!.nome = "mudado no ecrã";
-    (a[0].obra!.plano!.tarefas as { nome: string }[])[0].nome = "mudada";
+    pl(a[0])!.nome = "mudado no ecrã";
+    pl(a[0])!.tarefas[0].nome = "mudada";
     const b = await lerNegocios(sb, ORG, ids);
-    expect(b[0].obra?.plano?.nome).toBe("A");
-    expect((b[0].obra!.plano!.tarefas as { nome: string }[])[0].nome).toBe("A");
-    b[0].obra!.plano!.nome = "outra vez";
+    expect(pl(b[0])?.nome).toBe("A");
+    expect(pl(b[0])!.tarefas[0].nome).toBe("A");
+    pl(b[0])!.nome = "outra vez";
     const c = await lerNegocios(sb, ORG, ids);
-    expect(c[0].obra?.plano?.nome).toBe("A");
+    expect(pl(c[0])?.nome).toBe("A");
   });
 
   it("guarda por utilizador: outro utilizador lê tudo", async () => {

@@ -17,7 +17,10 @@ export interface LeituraObras {
 
 /** Lê as obras mudadas desde `desde` (null: todas). Devolve "sem-funcao" se a base ainda não tem obra_ler_negocios_desde; null com erro. */
 export async function lerObrasDesde(sb: SupabaseClient, org: string, desde: string | null): Promise<LeituraObras | "sem-funcao" | null> {
-  const { data, error } = await sb.rpc("obra_ler_negocios_desde" as never, { p_org: org, p_desde: desde } as never);
+  // 11/12 (20270138500000): leves, como as do abrir; sem a função nova, inteiras como antes
+  const leve = await sb.rpc("obra_ler_negocios_parte" as never, { p_org: org, p_desde: desde, p_concluidas: null, p_leve: true } as never);
+  if (leve.error && !semFuncao(leve.error)) return null;
+  const { data, error } = leve.error ? await sb.rpc("obra_ler_negocios_desde" as never, { p_org: org, p_desde: desde } as never) : leve;
   if (error) return semFuncao(error) ? "sem-funcao" : null;
   const r = data as { agora?: string; obras?: { negocio_id: string; emylia: unknown }[] } | null;
   return { lidas: new Map((r?.obras ?? []).map((o) => [o.negocio_id, o.emylia])), agora: r?.agora ?? null };
@@ -40,7 +43,7 @@ export function criarReleituraObras(sb: SupabaseClient, org: string, lidasAs: st
         if (r !== "sem-funcao") return r;
         semNova = true; // a base ainda não tem a função: até se recarregar a página, lê-se como antes
       }
-      const lidas = await lerObras(sb, org);
+      const lidas = await lerObras(sb, org, { leve: true });
       return lidas ? { lidas, agora: null } : null;
     },
     confirmar(l: LeituraObras): void {

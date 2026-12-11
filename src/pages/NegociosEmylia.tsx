@@ -449,7 +449,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
       do {
         deNovo.current = false;
         // 09/11 (20270111100000): com a leitura reduzida só se grava a obra (neg_guardar_negocio recusa-o; sem o «Não gravou»)
-        const r = await gravarMudancas(supabase, org, S, refs.current, foto.current, ids.current, new Set([...soLeitura.current, ...bloqueadosAssistente()]), { soObra: soExecucaoRef.current, lerObras: () => lerObras(supabase, org) });
+        const r = await gravarMudancas(supabase, org, S, refs.current, foto.current, ids.current, new Set([...soLeitura.current, ...bloqueadosAssistente()]), { soObra: soExecucaoRef.current, lerObras: () => lerObras(supabase, org, { leve: true }) });
         if (r.reler) relerFinanceiro = true;
         if (relerPedido.current) { relerPedido.current = false; relerFinanceiro = true; }
         // 20/11 (20270125020000): gravado noutro lado depois de se ler: relê-se no fim (o que se mudou aqui nesse negócio perde-se e diz-se)

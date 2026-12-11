@@ -21,10 +21,11 @@ const AGORA = "2026-11-20T10:00:00.000Z";
 
 describe("ler só o que mudou", () => {
   it("a primeira leitura é de tudo; depois de juntar, a seguinte é desde a hora do servidor menos a margem", async () => {
-    const { sb, chamadas } = base({ obra_ler_negocios_desde: () => ({ data: { agora: AGORA, obras: [{ negocio_id: "n1", emylia: { a: 1 } }] } }) });
+    const { sb, chamadas } = base({ obra_ler_negocios_parte: () => ({ data: { agora: AGORA, obras: [{ negocio_id: "n1", emylia: { a: 1 } }] } }) });
     const r = criarReleituraObras(sb, "org");
     const l1 = await r.ler();
-    expect(chamadas[0]).toEqual({ fn: "obra_ler_negocios_desde", args: { p_org: "org", p_desde: null } });
+    // 11/12 (20270138500000): as obras leves, como as do abrir
+    expect(chamadas[0]).toEqual({ fn: "obra_ler_negocios_parte", args: { p_org: "org", p_desde: null, p_concluidas: null, p_leve: true } });
     expect(l1?.lidas.get("n1")).toEqual({ a: 1 });
     r.confirmar(l1!);
     expect(r.desde).toBe(new Date(Date.parse(AGORA) - MARGEM_RELEITURA_MS).toISOString());
@@ -44,7 +45,7 @@ describe("ler só o que mudou", () => {
   });
 
   it("uma leitura que não se juntou (começou a gravar) não avança: a seguinte volta a pedir desde o mesmo sítio", async () => {
-    const { sb, chamadas } = base({ obra_ler_negocios_desde: () => ({ data: { agora: AGORA, obras: [] } }) });
+    const { sb, chamadas } = base({ obra_ler_negocios_parte: () => ({ data: { agora: AGORA, obras: [] } }) });
     const r = criarReleituraObras(sb, "org");
     await r.ler();
     await r.ler();
@@ -60,7 +61,17 @@ describe("ler só o que mudou", () => {
     r.confirmar(l!);
     expect(r.desde).toBeNull();
     await r.ler();
-    expect(chamadas.map((c) => c.fn)).toEqual(["obra_ler_negocios_desde", "obra_ler_negocios", "obra_ler_negocios"]);
+    expect(chamadas.map((c) => c.fn)).toEqual(["obra_ler_negocios_parte", "obra_ler_negocios_desde", "obra_ler_negocios_parte", "obra_ler_negocios",
+      "obra_ler_negocios_parte", "obra_ler_negocios"]);
+  });
+
+  it("com a leitura leve a dar erro (não é falta da função), null: nunca as obras inteiras a juntar com as leves do ecrã", async () => {
+    const { sb, chamadas } = base({
+      obra_ler_negocios_parte: () => ({ error: { code: "57014", message: "timeout" } }),
+      obra_ler_negocios_desde: () => ({ data: { agora: AGORA, obras: [{ negocio_id: "n1", emylia: { inteira: true } }] } }),
+    });
+    expect(await lerObrasDesde(sb, "org", null)).toBeNull();
+    expect(chamadas.map((c) => c.fn)).toEqual(["obra_ler_negocios_parte"]);
   });
 
   it("um erro que não é de falta da função dá null (tenta-se na volta seguinte)", async () => {

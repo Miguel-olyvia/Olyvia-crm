@@ -57,7 +57,11 @@ export function obraDaBaseComoNoEcra(lida: unknown, antes: Negocio["obra"], hoje
 /** A obra junta: o que este ecrã mudou desde que leu (`antes`) por cima do que está agora na base (`lida`, de obra_ler_negocios). */
 export function obraJunta(antes: Negocio["obra"], local: Negocio["obra"], lida: unknown, hoje = new Date()): { obra: Negocio["obra"]; base: Negocio["obra"] } {
   const base = obraDaBaseComoNoEcra(lida, antes, hoje);
-  return { obra: juntar3(antes, local, base) as Negocio["obra"], base };
+  const obra = juntar3(antes, local, base) as Negocio["obra"];
+  // 11/12 (20270138500000): uma obra leve continua leve, venha a base como vier. Sem a marca, a base gravava-a por cima (a aprendizagem e
+  // as alterações ao plano que a leitura leve não trouxe perdiam-se); com ela, junta-as por chave ao que tem (fn_obra_juntar_leve).
+  if (antes._leve || local._leve || base._leve) obra._leve = true;
+  return { obra, base };
 }
 
 /** Põe `novo` no lugar de `alvo` (o mesmo objeto: quem o tem na mão vê a mudança). */

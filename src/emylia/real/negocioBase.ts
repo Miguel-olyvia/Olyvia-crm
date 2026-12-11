@@ -216,6 +216,12 @@ export const horaDaLeituraDasObras = (org: string): string | null => horaDasObra
  *  juntar. Sem parte: todos, como antes (as releituras depois de gravar leem sempre tudo). */
 export type ParteNegocios = "ativos" | "concluidos";
 
+/** 11/12 (20270138500000): as obras da página numa leitura só, sempre leves (fn_obra_leve: sem a aprendizagem inteira nem o detalhe das
+ *  alterações ao plano; a base junta-as por chave ao gravar). `null` em concluidas: todas. */
+async function lerObrasLeves(sb: SupabaseClient, org: string, desde: string | null, concluidas: boolean | null): Promise<RespostaRpc> {
+  return sb.rpc("obra_ler_negocios_parte" as never, { p_org: org, p_desde: desde, p_concluidas: concluidas, p_leve: true } as never) as unknown as Promise<RespostaRpc>;
+}
+
 /** As obras lidas na parte dos ativos, até a parte das concluídas as usar (por organização). `completas`: já trazem as concluídas (vieram
  *  das guardadas no browser, ou da leitura de tudo); senão são só as ativas (uma cópia como vieram da base, para guardar no browser com as
  *  concluídas quando chegarem: o ecrã muda as que recebe) e `agora` a hora dessa leitura. */
@@ -229,7 +235,7 @@ async function lerObrasConcluidas(sb: SupabaseClient, org: string): Promise<Leit
   aberturaObras.delete(org);
   // as concluídas nunca foram para o ecrã (só se montaram as dos ativos): entregam-se como estão
   if (ab?.completas) return { data: ab.obras, error: null };
-  const r = await sb.rpc("obra_ler_negocios_parte" as never, { p_org: org, p_desde: null, p_concluidas: true } as never);
+  const r = await lerObrasLeves(sb, org, null, true);
   const d = r.data as { agora?: string; obras?: ObraLidaBase[] } | null;
   if (r.error || !d || !Array.isArray(d.obras)) {
     // sem a função: a parte dos ativos leu tudo (lerObrasDoAbrir); nada a juntar. Com outro erro, lê-se tudo, como antes
@@ -259,7 +265,7 @@ async function lerObrasDoAbrirTudo(sb: SupabaseClient, org: string, parte?: Part
     if (g) {
       const t = Date.parse(g.agora);
       const desde = Number.isFinite(t) ? new Date(t - MARGEM_MS).toISOString() : null;
-      const r = desde ? await sb.rpc("obra_ler_negocios_desde" as never, { p_org: org, p_desde: desde } as never) : null;
+      const r = desde ? await lerObrasLeves(sb, org, desde, null) : null;
       const d = r?.data as { agora?: string; obras?: ObraLidaBase[] } | null | undefined;
       if (r && !r.error && d && Array.isArray(d.obras) && typeof d.agora === "string") {
         // o que fica guardado nunca vai para o ecrã (o ecrã muda as obras que recebe): entrega-se uma cópia
@@ -272,7 +278,7 @@ async function lerObrasDoAbrirTudo(sb: SupabaseClient, org: string, parte?: Part
   }
   // 11/12 (20270138400000): sem obras guardadas, a parte dos ativos lê só as obras não concluídas
   if (parte === "ativos") {
-    const r = await sb.rpc("obra_ler_negocios_parte" as never, { p_org: org, p_desde: null, p_concluidas: false } as never);
+    const r = await lerObrasLeves(sb, org, null, false);
     const d = r.data as { agora?: string; obras?: ObraLidaBase[] } | null;
     if (!r.error && d && Array.isArray(d.obras)) {
       const agora = typeof d.agora === "string" ? d.agora : undefined;
@@ -281,7 +287,10 @@ async function lerObrasDoAbrirTudo(sb: SupabaseClient, org: string, parte?: Part
     }
     // sem a função, ou com erro: tudo, como antes
   }
-  const r = await sb.rpc("obra_ler_negocios_desde" as never, { p_org: org, p_desde: null } as never);
+  // todas, leves; sem a função nova (ou com erro), como antes (inteiras)
+  const rl = await lerObrasLeves(sb, org, null, null);
+  const r = !rl.error && Array.isArray((rl.data as { obras?: unknown } | null)?.obras) ? rl
+    : await sb.rpc("obra_ler_negocios_desde" as never, { p_org: org, p_desde: null } as never);
   const d = r.data as { agora?: string; obras?: unknown[] } | null;
   if (!r.error && d && Array.isArray(d.obras)) {
     if (chave && typeof d.agora === "string") guardarObras(chave, { agora: d.agora, obras: structuredClone(d.obras) as ObraLidaBase[], completaEm: Date.now() });
@@ -324,7 +333,15 @@ const eConflitoDeVersao = (e: { code?: string; message?: string } | null): boole
 
 /** 19/11: só as obras, como estão agora na base (obra_ler_negocios, a mesma leitura do abrir): o id do negócio → o estado da Emylia.
  *  Com erro (ou sem a função), null: quem chama continua como antes. */
-export async function lerObras(sb: SupabaseClient, org: string): Promise<Map<string, unknown> | null> {
+export async function lerObras(sb: SupabaseClient, org: string, opcoes: { leve?: boolean } = {}): Promise<Map<string, unknown> | null> {
+  // 11/12 (20270138500000): a página lê-as leves (as que tem no ecrã também o são); o servidor dos agentes lê-as inteiras
+  if (opcoes.leve) {
+    const r = await lerObrasLeves(sb, org, null, null);
+    const obras = (r.data as { obras?: { negocio_id: string; emylia: unknown }[] } | null)?.obras;
+    if (!r.error && Array.isArray(obras)) return new Map(obras.map((o) => [o.negocio_id, o.emylia]));
+    // um erro que não é de falta da função: nada (quem chama tenta outra vez); nunca as inteiras a juntar com as leves do ecrã
+    if (!r.error || !semFuncao(r.error)) return null;
+  }
   const { data, error } = await sb.rpc("obra_ler_negocios" as never, { p_org: org } as never);
   if (error) return null;
   return new Map(((data as { negocio_id: string; emylia: unknown }[] | null) ?? []).map((o) => [o.negocio_id, o.emylia]));

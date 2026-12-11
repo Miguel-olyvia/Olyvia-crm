@@ -18,6 +18,8 @@ export interface Alteracao {
   /** o estado do plano antes da mudança e o dia da obra (0 = o primeiro) */
   estado: Plano["estado"]; dia: number;
   mudancas: MudancaPlano[];
+  /** 11/12 (20270138500000): cópia resumida de uma entrada da base, da obra leve (sem o antes, o depois e o detalhe); nunca se grava */
+  _leve?: boolean;
 }
 /** O tecto por obra: um plano mexido todos os dias durante meses cabe com folga; acima disto, saem as mais antigas. */
 export const MAX_ALTERACOES = 3000;

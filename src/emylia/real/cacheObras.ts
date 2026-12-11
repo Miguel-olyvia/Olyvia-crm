@@ -63,7 +63,8 @@ export async function chaveCacheObras(sb: SupabaseClient, org: string): Promise<
   try {
     const { data } = await sb.auth.getSession();
     const u = data.session?.user?.id;
-    return u ? `${u}:${org}` : null;
+    // 11/12 (20270138500000): «leve»: as obras guardadas são as da leitura leve (as de antes não se misturam com estas)
+    return u ? `${u}:${org}:leve` : null;
   } catch { return null; }
 }
 

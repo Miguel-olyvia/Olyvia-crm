@@ -543,6 +543,9 @@ export interface Negocio {
     aprendizagem?: RegistoPlano[];
     /** 25/11 (Rúben: «qualquer alteração deve ir para um histórico… o sistema tem de aprender»): cada mudança ao plano, por ação (historicoPlano.ts) */
     mudancasPlano?: AlteracaoPlano[];
+    /** 11/12 (20270138500000): a obra leve da lista dos negócios (a aprendizagem só com o último «aprovado», as alterações ao plano
+     *  resumidas e marcadas _leve). Ao gravar, a base junta-a por chave ao que tem (fn_obra_juntar_leve): nada do que não veio se perde. */
+    _leve?: boolean;
     /** 25/11 (plano «Obra Viva», etapa 1): os agentes desta obra (degraus, propostas vistas e recusadas, o que aplicaram) (estudioObra/agentes.ts) */
     agentes?: EstadoAgentes;
     /** O previsto e o real por fase, congelados no fim da obra: atualizar depois a receita no Catálogo não muda o histórico (planoObra.ts). */

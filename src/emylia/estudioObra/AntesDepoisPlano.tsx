@@ -6,7 +6,7 @@ import { ChevronDown, GraduationCap, History } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TECS, type Negocio } from "../motor";
 import { ROTULO_ALTERACAO, rotuloAcao, type Alteracao } from "../historicoPlano";
-import { useHistoricoObra } from "../real/historicoObraReal";
+import { useAprendizagemObra, useHistoricoObra } from "../real/historicoObraReal";
 import { ROTULO_DIFERENCA, diferencasPlano, geradoDe, resumoDiferencas, retratoTarefas, type Diferenca, type RegistoPlano } from "../planoAntesDepois";
 
 const nomeTec = (id: string | null) => TECS.find((x) => x.id === id)?.n ?? "por atribuir";
@@ -103,7 +103,9 @@ function Alteracoes({ numero, recentes: doEcra }: { numero: number; recentes: Al
 
 /** As mudanças face ao plano gerado (ao vivo, com o plano por aprovar) e os registos das validações. */
 export function AntesDepoisPlano({ d, aoVivo = true }: { d: Negocio; aoVivo?: boolean }) {
-  const p = d.obra.plano, regs = d.obra.aprendizagem ?? [], alts = d.obra.mudancasPlano ?? [];
+  const p = d.obra.plano, alts = d.obra.mudancasPlano ?? [];
+  // 11/12 (20270138500000): na obra leve da lista vem só o último «aprovado»: os registos todos leem-se da base
+  const regs = useAprendizagemObra(d.id, !!d.obra._leve, d.obra.aprendizagem ?? []);
   const gerado = p ? geradoDe(p) : null;
   // 25/11: também com a obra aprovada ou em curso (o supervisor valida o plano já na gestão da obra)
   const vivo = aoVivo && p && p.estado !== "concluída" && gerado ? diferencasPlano(gerado, retratoTarefas(p), nomeTec) : null;
