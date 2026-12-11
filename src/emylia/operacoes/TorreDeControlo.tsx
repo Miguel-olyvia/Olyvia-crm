@@ -22,6 +22,21 @@ const pct = (x: number) => `${(x * 100).toFixed(3)}%`;
 /** a cauda do atraso: riscas âmbar (a cor ajuda; o texto «atrasa N dias» está sempre ao lado) */
 const RISCAS: CSSProperties = { backgroundImage: "repeating-linear-gradient(135deg, rgb(245 158 11 / 0.55) 0 4px, transparent 4px 8px)" };
 
+/** 11/12 (desempenho): a grelha do calendário (as segundas-feiras e o início de cada mês) como fundo da barra, igual em todas as linhas.
+ *  Antes eram 23 elementos por obra (410 obras = 9 500 elementos). Mesmas linhas, cores e alturas: cada uma é uma camada de 1 px; a
+ *  posição `calc(x% + x px)` põe a margem esquerda em x da largura, como o `left` de antes. As semanas ficam por cima dos meses. */
+function grelhaDoEixo(e: Eixo): CSSProperties {
+  const camadas: string[] = [], tamanhos: string[] = [], posicoes: string[] = [];
+  const linha = (cor: string, x: number, alto: string, topo: string) => {
+    camadas.push(`linear-gradient(${cor}, ${cor})`);
+    tamanhos.push(`1px ${alto}`);
+    posicoes.push(`calc(${pct(x)} + ${x.toFixed(5)}px) ${topo}`);
+  };
+  for (const w of e.semanas) linha("hsl(var(--border) / 0.4)", w.x, "calc(100% - 1rem)", "0.5rem");
+  for (const m of e.meses.slice(1)) linha("hsl(var(--border))", m.x, "100%", "0px");
+  return camadas.length ? { backgroundImage: camadas.join(", "), backgroundSize: tamanhos.join(", "), backgroundPosition: posicoes.join(", "), backgroundRepeat: "no-repeat" } : {};
+}
+
 const AVISO: Partial<Record<FiltroObras, string>> = { decisao: "bg-primary", atrasadas: "bg-amber-500", material: "bg-amber-500" };
 
 export function TorreObras({ linhas, abrir, procura }: { linhas: LinhaTorre[]; abrir: (id: number) => () => void; procura: string }) {
@@ -29,6 +44,7 @@ export function TorreObras({ linhas, abrir, procura }: { linhas: LinhaTorre[]; a
   const [ordem, setOrdem] = useState<OrdemObras>("atencao");
   const agora = useMemo(() => new Date(), []);
   const eixo = useMemo(() => eixoDoCalendario(agora), [agora]);
+  const grelha = useMemo(() => grelhaDoEixo(eixo), [eixo]);
   const conta = contarFiltros(linhas.map((l) => l.r), agora);
   const vistas = ordenarObras(linhas.filter((l) => passaNoFiltro(l.r, filtro, agora)), ordem);
   const nomeFiltro = filtro === "ativas" ? "obras por acabar" : FILTROS_OBRAS.find((f) => f.id === filtro)!.nome.toLowerCase();
@@ -80,7 +96,7 @@ export function TorreObras({ linhas, abrir, procura }: { linhas: LinhaTorre[]; a
         </div>
         {!vistas.length && <p role="status" className="px-5 py-10 text-center text-[15px] text-muted-foreground">Nenhuma obra aqui.</p>}
         <ul aria-label="Obras">
-          {vistas.map((l) => <LinhaObra key={l.o.id} l={l} e={eixo} abrir={abrir(l.o.id)} />)}
+          {vistas.map((l) => <LinhaObra key={l.o.id} l={l} e={eixo} grelha={grelha} abrir={abrir(l.o.id)} />)}
         </ul>
       </div>
     </div>
@@ -105,7 +121,7 @@ function CabecalhoEixo({ e }: { e: Eixo }) {
   );
 }
 
-function LinhaObra({ l, e, abrir }: { l: LinhaTorre; e: Eixo; abrir: () => void }) {
+function LinhaObra({ l, e, grelha, abrir }: { l: LinhaTorre; e: Eixo; grelha: CSSProperties; abrir: () => void }) {
   const { o, r } = l;
   const fase = r.fase ? FASES_OBRA[r.fase - 1] : null;
   const att: [ReactNode, string, string][] = [
@@ -137,7 +153,7 @@ function LinhaObra({ l, e, abrir }: { l: LinhaTorre; e: Eixo; abrir: () => void 
           </span>
         </span>
         {/* a linha do tempo */}
-        <BarraObra r={r} e={e} />
+        <BarraObra r={r} e={e} grelha={grelha} />
         {/* o fim e a atenção */}
         <span className="min-w-0 text-[15px]">
           {r.grupo === "arrancar" ? <span className="block">Começa a {diaMes(r.inicio)}</span>
@@ -161,7 +177,7 @@ function LinhaObra({ l, e, abrir }: { l: LinhaTorre; e: Eixo; abrir: () => void 
 }
 
 /** A obra no calendário comum: do início ao fim do plano, o feito por dentro, a cauda do atraso até ao fim provável e a linha de hoje. */
-function BarraObra({ r, e }: { r: ResumoObra; e: Eixo }) {
+function BarraObra({ r, e, grelha }: { r: ResumoObra; e: Eixo; grelha: CSSProperties }) {
   const s = segmento(e, r.inicio, r.fim);
   const total = r.fim.getTime() - r.inicio.getTime();
   const feito = segmento(e, r.inicio, new Date(r.inicio.getTime() + total * r.progresso));
@@ -170,10 +186,8 @@ function BarraObra({ r, e }: { r: ResumoObra; e: Eixo }) {
   const leitura = `${r.grupo === "arrancar" ? "Prevista" : "Obra"} de ${diaMes(r.inicio)} a ${diaMes(new Date(r.fim.getTime() - 864e5))}${r.atraso ? `, provável a ${diaMes(ultimo)}` : ""}`;
   const cor = r.grupo === "concluida" ? "border-emerald-500/50 bg-emerald-500/15" : r.grupo === "arrancar" ? "border-dashed border-muted-foreground/50 bg-muted" : "border-primary/40 bg-primary/10";
   return (
-    <span className="relative block h-11 min-w-0" title={leitura}>
+    <span className="relative block h-11 min-w-0" title={leitura} style={grelha}>
       <span className="sr-only">{leitura}.</span>
-      {e.meses.slice(1).map((m) => <span key={m.x} aria-hidden="true" className="absolute inset-y-0 w-px bg-border" style={{ left: pct(m.x) }} />)}
-      {e.semanas.map((w) => <span key={w.x} aria-hidden="true" className="absolute inset-y-2 w-px bg-border/40" style={{ left: pct(w.x) }} />)}
       {s && (
         <span aria-hidden="true" className={cn("absolute top-3 h-5 overflow-hidden border", cor, s.antes ? "rounded-l-none" : "rounded-l-md", s.depois || cauda ? "rounded-r-none" : "rounded-r-md")} style={{ left: pct(s.x), width: pct(s.w) }}>
           {feito && r.grupo !== "arrancar" && <span className={cn("absolute inset-y-0 left-0", r.grupo === "concluida" ? "bg-emerald-500/60" : "bg-primary/80")} style={{ width: pct(feito.w / s.w) }} />}
