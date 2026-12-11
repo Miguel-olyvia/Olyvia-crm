@@ -5,13 +5,13 @@
 // (OperacoesSimples.tsx, estudioObra/); a conversa com o cliente ficou aqui porque o Estúdio a usa.
 import { AtualizarMicrotarefas } from "./estudioObra/AtualizarMicrotarefas";
 import { SinalAoVivo } from "./SinalAoVivo";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AlertTriangle, ArrowRight, CheckCircle2, ChevronRight, FileWarning, MapPin, Search, Truck, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TECS, aberto, conflitos, medidasEPlanoAbertos, type Negocio } from "./motor";
 import { COR_FASE } from "./planoObra";
 import { FASES_OBRA } from "./fasesObra";
-import { faltaParaArrancar, ocupacaoDosTecnicos, rotuloDia } from "./preparacaoObra";
+import { cargasSemCadaObra, faltaParaArrancar, ocupacaoDosTecnicos, rotuloDia, type CargaTecnicos } from "./preparacaoObra";
 import { modoDa, propostasDosAgentes } from "./estudioObra/agentes";
 import { equipaDaObra, iniciais } from "./obraOps";
 import type { Ctx } from "./pecas";
@@ -51,17 +51,34 @@ export function obraBate(o: Negocio, q: string): boolean {
 }
 
 /* ================================================================== a lista de obras */
+/** 11/12 (desempenho): no computador vê-se a torre e no telemóvel os cartões. Antes desenhavam-se as duas e o CSS escondia uma (com ~500
+ *  obras, mais de 20 000 elementos). Agora desenha-se só a que se vê; muda sozinha quando a janela passa a fronteira (lg, 1024 px). */
+const LARGO = "(min-width: 1024px)";
+const ouvirLargura = (f: () => void) => {
+  const m = typeof window !== "undefined" ? window.matchMedia?.(LARGO) : undefined;
+  m?.addEventListener?.("change", f);
+  return () => m?.removeEventListener?.("change", f);
+};
+const ecraLargo = () => typeof window !== "undefined" && !!window.matchMedia?.(LARGO)?.matches;
+const useEcraLargo = () => useSyncExternalStore(ouvirLargura, ecraLargo, () => false);
+
 /** Tudo o que a lista e a torre mostram de uma obra, contado uma vez por desenho. */
 interface InfoObra { o: Negocio; r: ResumoObra; eq: ReturnType<typeof equipaDaObra>; fimTxt: string }
 
 export function ListaObras(ctx: Ctx) {
   const { S, A, go } = ctx;
+  const largo = useEcraLargo();
+  // 11/12 (desempenho): os cartões das concluídas só se desenham com o grupo aberto
+  const [verConcluidas, setVerConcluidas] = useState(false);
   // os materiais vivem no Inventário: a lista redesenha quando lá muda alguma coisa
   const db = useInventario();
   // 16/10: a obra aparece com o contrato assinado (o plano, por aprovar depois do pagamento)
   const todas = aberto(S).filter((x) => x.obra.plano && x.fase >= 4);
   const [q, setQ] = useState("");
   const obras = q.trim() ? todas.filter((o) => obraBate(o, q)) : todas;
+  // 11/12 (desempenho): a carga dos técnicos de todas as obras faz-se uma vez por desenho, e só se alguma obra não tem as contas guardadas
+  let cargas: ((id: number) => CargaTecnicos) | undefined;
+  const semObra = (id: number) => (cargas ??= cargasSemCadaObra(S))(id);
   const info: InfoObra[] = obras.map((o) => {
     const p = o.obra.plano!;
     const r0 = o.obra.ec?.ref ? resumoEcNegocio(db, o.obra.ec.ref) : null;
@@ -71,7 +88,7 @@ export function ListaObras(ctx: Ctx) {
     let pedem = 0, comPrazo = 0;
     try {
       // 27/11 (desempenho): as contas de cada obra guardam-se enquanto a obra e os dados da página não mudam (contasDaObra.ts)
-      for (const x of contasDaObra(ctx, o, S, r0).propostas) { const m = modoDa(x, o.obra.agentes); if (m === "pede") pedem++; else if (m === "prazo") comPrazo++; }
+      for (const x of contasDaObra(ctx, o, S, r0, semObra).propostas) { const m = modoDa(x, o.obra.agentes); if (m === "pede") pedem++; else if (m === "prazo") comPrazo++; }
     } catch { /* sem agentes nesta obra */ }
     const r = resumoDaObra(p, {
       pedem, comPrazo, conflitos: conflitos(p).length, faltaMat: !!r0 && !r0.pronta, prevMat, pago: medidasEPlanoAbertos(o),
@@ -111,14 +128,14 @@ export function ListaObras(ctx: Ctx) {
       <AtualizarMicrotarefas ctx={ctx} obras={todas} compacto />
       {!todas.length && <p className={cn(NOTA, "mt-8")}>Ainda não há obras. Aparecem quando o cliente assina o contrato.</p>}
       {/* 9/12: no computador, a torre de controlo */}
-      {todas.length > 0 && (
+      {todas.length > 0 && largo && (
         <div className="hidden lg:block">
           <TorreObras procura={q} abrir={(id) => go(() => A.abrirPlano(id))}
             linhas={info.map((x) => ({ o: x.o, nome: x.o.nome, r: x.r, equipa: avatares(x.eq) }))} />
         </div>
       )}
       {/* no telemóvel e no tablet, os cartões */}
-      <div className="lg:hidden">
+      {!largo && <div className="lg:hidden">
       {grupos.filter(([, L]) => L.length).map(([titulo, L]) => {
         // 27/10: as concluídas num grupo fechado, para a lista ficar no que ainda está a andar
         const fechado = titulo === "Concluídas";
@@ -169,11 +186,11 @@ export function ListaObras(ctx: Ctx) {
           </ul>
         );
         return fechado ? (
-          <details key={titulo} className="group/concl mt-8">
+          <details key={titulo} className="group/concl mt-8" onToggle={(e) => setVerConcluidas(e.currentTarget.open)}>
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-[15px] font-semibold [&::-webkit-details-marker]:hidden">
               <ChevronRight className="h-4 w-4 text-muted-foreground transition-transform group-open/concl:rotate-90" aria-hidden="true" />{titulo} <span className="font-normal text-muted-foreground">· {L.length}</span>
             </summary>
-            {lista}
+            {verConcluidas && lista}
           </details>
         ) : (
           <section key={titulo} aria-label={titulo} className="mt-8">
@@ -182,7 +199,7 @@ export function ListaObras(ctx: Ctx) {
           </section>
         );
       })}
-      </div>
+      </div>}
     </div>
   );
 }

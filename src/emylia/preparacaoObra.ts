@@ -362,6 +362,39 @@ export function cargaDosTecnicos(S: Pick<Estado, "deals">, exceto?: number): Car
   return out;
 }
 
+/** 11/12 (desempenho, Operações): a carga dos técnicos fora de cada obra, para muitas obras de seguida. A lista das Operações pedia
+ *  `cargaDosTecnicos(S, obra)` uma vez por obra, e cada vez refazia as datas de todas as obras (com ~150 obras, 2 a 2,5 s por desenho).
+ *  Aqui as datas fazem-se uma vez; para cada obra só se refazem os dias em que ela entra. O resultado de cada obra tem os mesmos técnicos,
+ *  dias, horas e itens (pela mesma ordem) que `cargaDosTecnicos(S, obra)`; só a ordem das chaves dos mapas pode ser outra. Só para ler. */
+export function cargasSemCadaObra(S: Pick<Estado, "deals">): (exceto: number) => CargaTecnicos {
+  const total = cargaDosTecnicos(S);
+  // onde entra cada obra: técnico → dias
+  const porObra = new Map<number, Map<string, Set<string>>>();
+  for (const [id, m] of total) for (const [iso, c] of m) for (const it of c.itens) {
+    if (!it.negocio) continue;
+    const o = porObra.get(it.negocio.id) ?? new Map<string, Set<string>>();
+    const dias = o.get(id) ?? new Set<string>();
+    dias.add(iso); o.set(id, dias); porObra.set(it.negocio.id, o);
+  }
+  return (exceto) => {
+    const minhas = porObra.get(exceto);
+    if (!minhas) return total;
+    const out: CargaTecnicos = new Map(total);
+    for (const [id, dias] of minhas) {
+      const m = new Map(total.get(id));
+      for (const iso of dias) {
+        const itens = m.get(iso)!.itens.filter((x) => x.negocio?.id !== exceto);
+        if (!itens.length) { m.delete(iso); continue; }
+        let h = 0;
+        for (const x of itens) h += x.h;
+        m.set(iso, { h, itens });
+      }
+      if (m.size) out.set(id, m); else out.delete(id);
+    }
+    return out;
+  };
+}
+
 /** O dia está cheio (sem horas livres). */
 export const diaCheio = (c: CargaDia | undefined): boolean => !!c && c.h >= HORAS_DIA - 0.01;
 
