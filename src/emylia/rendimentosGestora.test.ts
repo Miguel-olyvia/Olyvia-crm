@@ -7,7 +7,8 @@ import {
   A_CONFIRMAR, ORIGEM_GESTORA, RENDIMENTOS, WC_1048, aplicarRendimentosNaLista, definirRendimentos, defRendimento, desviosDoPlano, horasPelo,
   rendimentoPara, rendimentosAprendidos, type MedidasDivisao,
 } from "./rendimentos";
-import { corrigirLista, definirAnaliseGestora, faseDaGestora, tarefaDaCasaDeBanho } from "./analiseGestora";
+import { corrigirLista, definirAnaliseGestora, divisaoParaRendimento, faseDaGestora, medidasDoServico, tarefaDaCasaDeBanho } from "./analiseGestora";
+import type { Negocio } from "./motor";
 import { catalogo0 } from "./v2/catalogoModelo";
 import { ligarCatalogo } from "./produtosVisita";
 import { planoDoOrcamento } from "./preparacaoObra";
@@ -158,6 +159,43 @@ describe("os rendimentos", () => {
     const emp = A.find((x) => x.tipo === "aplicacaoRevestimento" && x.alvo === "empresa");
     expect(emp).toBeTruthy();
     expect(emp!.razao).toBeLessThan(1);
+  });
+});
+
+describe("a medida da linha do orçamento (11/12, negócio de teste 1593 no testarh)", () => {
+  // a 1593: casa de banho importada sem planta, 3,41 m² de chão e 17,1 m² de paredes; a demolição vende-se em m² de chão e o revestimento
+  // de parede em m² de parede. Antes, a linha dava a mesma medida a tudo (demolir o azulejo por 3,41 m²; o pavimento por 17,1 m²).
+  const S = { svc: { dem: { n: "Demolição de pavimento", un: "m²" }, rev: { n: "Revestimento de parede", un: "m2" }, tet: { n: "Teto falso em pladur", un: "m²" } } } as unknown as Estado;
+  const d = { orc: { linhas: [{ t: "svc", sid: "dem", q: 3.41 }, { t: "svc", sid: "rev", q: 17.1 }, { t: "svc", sid: "tet", q: 20 }] } } as unknown as Negocio;
+  const dem = tarefa(`${WC}demolição`, [], { svcs: ["dem"] }), rev = tarefa(`${WC}revestimento de parede`, [], { svcs: ["rev"] }), tet = tarefa("Teto falso", [], { svcs: ["tet"] });
+  const p = { tasks: [dem, rev, tet] } as unknown as Plano;
+  it("cada serviço só dá a medida que mede", () => {
+    expect([...medidasDoServico("Revestimento de parede")].sort()).toEqual(["paredes", "revestimento"]);
+    expect([...medidasDoServico("Demolição de pavimento")]).toEqual(["chao"]);
+    expect([...medidasDoServico("Mão de Obra - Pintura de Teto")]).toEqual(["teto"]);
+    const a = divisaoParaRendimento(d, S, dem, p, [])!, b = divisaoParaRendimento(d, S, rev, p, [])!;
+    expect([a.chao, a.paredes, a.revestimento]).toEqual([3.41, null, null]);
+    expect([b.chao, b.paredes, b.revestimento]).toEqual([null, 17.1, 17.1]);
+    expect(divisaoParaRendimento(d, S, tet, p, [])!.teto).toBe(20);
+  });
+  it("com a planta, a planta manda nas paredes e no chão; a linha só no teto", () => {
+    const M: MedidasDivisao[] = [{ nome: "Casa de banho", tipo: "casa de banho", chao: 3.41, paredes: 17.1, revestimento: 15 }];
+    const a = divisaoParaRendimento(d, S, dem, p, M)!;
+    expect([a.chao, a.paredes, a.revestimento]).toEqual([3.41, 17.1, 15]);
+    expect(divisaoParaRendimento(d, S, tet, p, M)!.teto).toBe(20);
+  });
+  it("numa obra só de casa de banho, «Demolição e entulho» (sem divisão no nome) recebe as correções da gestora", () => {
+    const t = tarefa("Demolição e entulho", L(["Remoção de revestimentos e pavimentos", 1], ["Transporte interno e armazenamento temporário", 1]));
+    const pp = { tasks: [t, tarefa("Canalização", []), tarefa("Revestimento de parede", [])] } as unknown as Plano;
+    expect(tarefaDaCasaDeBanho(t, pp)).toBe(false);
+    expect(tarefaDaCasaDeBanho(t, pp, true)).toBe(true);
+    expect(horas(corrigirLista(t, t.micro!.map((m) => ({ ...m })), pp).L)).toEqual(horas(t.micro!));
+    expect(horas(corrigirLista(t, t.micro!.map((m) => ({ ...m })), pp, true).L)).toEqual({ "Remoção de revestimentos e pavimentos": 3, "Transporte interno e armazenamento temporário": 3 });
+  });
+  it("o pavimento na tarefa do revestimento de parede, sem a medida do chão, fica com as horas que tinha", () => {
+    const lista = L(["Colocação de revestimentos em paredes", 6], ["Colocação de revestimentos em pavimentos", 4]);
+    aplicarRendimentosNaLista(rev, lista, divisaoParaRendimento(d, S, rev, p, [])!);
+    expect(horas(lista)).toEqual({ "Colocação de revestimentos em paredes": 11.5, "Colocação de revestimentos em pavimentos": 4 });
   });
 });
 

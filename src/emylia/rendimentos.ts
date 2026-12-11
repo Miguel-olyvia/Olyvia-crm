@@ -109,7 +109,8 @@ export function rendimentoPara(tipo: TipoRendimento, tec?: string | null, equipa
 }
 
 /* ------------------------------------------------------------------ as medidas */
-export interface MedidasDivisao { nome: string; tipo: string; chao: number | null; paredes: number | null; revestimento: number | null }
+/** `teto`: a área do teto quando a linha do orçamento a diz (o teto falso, a pintura do teto); sem ela, vale o chão. */
+export interface MedidasDivisao { nome: string; tipo: string; chao: number | null; paredes: number | null; revestimento: number | null; teto?: number | null }
 const norm = (s: string) => s.replace(/\s+/g, " ").trim().toLocaleLowerCase("pt-PT");
 const TIPOS = ["casa de banho", "cozinha", "sala", "quarto", "hall", "corredor", "lavandaria", "varanda", "escritório", "garagem"];
 export const tipoDaDivisao = (n: string) => { const x = norm(n); return TIPOS.find((t) => x.includes(t)) ?? (/\bwc\b|suite/.test(x) ? "casa de banho" : x); };
@@ -158,7 +159,8 @@ export function medidaPara(def: DefRendimento, m: MedidasDivisao): number | null
   switch (def.medida) {
     case "paredes": return m.paredes;
     case "revestimento": return m.revestimento;
-    case "chao": case "teto": return m.chao;
+    case "chao": return m.chao;
+    case "teto": return m.teto ?? m.chao;
     case "divisao": return m.chao ?? 5;
   }
 }

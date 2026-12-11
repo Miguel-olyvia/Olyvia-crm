@@ -13,7 +13,7 @@ import type { Estado, Negocio, Plano, Tarefa } from "./motor";
 import type { Micro } from "./microtarefas";
 import { listaMicro } from "./microtarefas";
 import { tiposDaTarefa } from "./aprendizagemPlano";
-import { A_CONFIRMAR, ORIGEM_GESTORA, aplicarRendimentosNaLista, divisaoDaTarefa, medidasDoNegocio, tipoDaDivisao, type MedidasDivisao, type QuemFaz, type ValorRendimento } from "./rendimentos";
+import { A_CONFIRMAR, ORIGEM_GESTORA, aplicarRendimentosNaLista, divisaoDaTarefa, medidasDoNegocio, tipoDaDivisao, type MedidaRendimento, type MedidasDivisao, type QuemFaz, type ValorRendimento } from "./rendimentos";
 
 const sem = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -26,11 +26,15 @@ export const analiseGestoraLigada = (): boolean => ligada;
 
 /** A tarefa é da casa de banho: o nome di-lo, ou as divisões dela são só casas de banho. */
 const WC = /casa de banho|\bwc\b|sanita|base de duche|lavatorio|bide|banheira|resguardo|coluna de duche|toalheiro|ventax|mobiliario wc/;
-export function tarefaDaCasaDeBanho(t: Tarefa, p?: Plano): boolean {
+export function tarefaDaCasaDeBanho(t: Tarefa, p?: Plano, obraSoWc = false): boolean {
   if (WC.test(sem(`${t.nome} ${t.nomeObra ?? ""}`))) return true;
   const T = tiposDaTarefa(t, p);
-  return T.length > 0 && T.every((x) => x === "casa de banho");
+  // 11/12 (negócio de teste 1593): numa obra só de casa de banho, as tarefas sem divisão no nome («Demolição e entulho») são dela
+  if (!T.length) return obraSoWc;
+  return T.every((x) => x === "casa de banho");
 }
+/** A obra é só uma (ou mais) casa de banho: todas as divisões do negócio o são. */
+export const obraSoDeCasaDeBanho = (M: readonly MedidasDivisao[]) => M.length > 0 && M.every((m) => m.tipo === "casa de banho");
 
 /* ------------------------------------------------------------------ as regras */
 type Mudanca = { re: RegExp; h?: number; tirar?: true; nota?: string };
@@ -97,8 +101,8 @@ const nomeDe = (t: Tarefa) => sem(`${t.nome} ${t.nomeObra ?? ""}`);
 const curto = (t: Tarefa) => sem(t.nome.split(" · ").slice(-1)[0] ?? t.nome);
 
 /** As correções da gestora numa lista (muda-a no sítio). Devolve o que disse. */
-export function corrigirLista(t: Tarefa, lista: Micro[], p: Plano): { L: Micro[]; ditas: string[] } {
-  const wc = tarefaDaCasaDeBanho(t, p);
+export function corrigirLista(t: Tarefa, lista: Micro[], p: Plano, obraSoWc = false): { L: Micro[]; ditas: string[] } {
+  const wc = tarefaDaCasaDeBanho(t, p, obraSoWc);
   const nomes = p.tasks.map((x) => sem(`${x.nome} ${x.nomeObra ?? ""}`));
   const tem = (re: RegExp) => nomes.some((n) => re.test(n));
   const n = nomeDe(t), c = curto(t);
@@ -144,15 +148,34 @@ export function medidaDaLinha(d: Pick<Negocio, "orc">, S: Pick<Estado, "svc">, t
   return q > 0 ? r2(q / n) : null;
 }
 
-/** A divisão (com as medidas) para os rendimentos de uma tarefa: a da linha em m² (a medida do serviço) ou a da planta. */
-function divisaoParaRendimento(d: Negocio, S: Estado, t: Tarefa, p: Plano, M: readonly MedidasDivisao[]): MedidasDivisao | null {
+/** As medidas que um serviço vendido em m² mede, pelo nome: o teto; as paredes (e o revestimento); o chão. */
+export function medidasDoServico(nome: string): Set<MedidaRendimento> {
+  const x = nome.toLocaleLowerCase("pt-PT").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const out = new Set<MedidaRendimento>();
+  if (/\bteto|\btecto/.test(x)) out.add("teto");
+  if (/parede|revestimento|azulejo/.test(x)) { out.add("paredes"); out.add("revestimento"); }
+  if (/pavimento|\bpiso|\bchao|betonilha/.test(x)) out.add("chao");
+  return out;
+}
+
+/** A divisão (com as medidas) para os rendimentos de uma tarefa: as da planta; a quantidade da linha em m² entra só na medida que o
+ *  serviço mede (11/12, teste no testarh: a linha da demolição, em m² de chão, dava a área do chão às paredes; a do revestimento de
+ *  parede dava as paredes ao pavimento). O teto usa sempre a linha (o contrato diz a área do teto falso). */
+export function divisaoParaRendimento(d: Negocio, S: Pick<Estado, "svc">, t: Tarefa, p: Plano, M: readonly MedidasDivisao[]): MedidasDivisao | null {
   const div = divisaoDaTarefa(t, M);
   const q = medidaDaLinha(d, S, t, p);
-  if (q != null) {
-    const tipo = div?.tipo ?? (tarefaDaCasaDeBanho(t, p) ? "casa de banho" : tipoDaDivisao(tiposDaTarefa(t, p)[0] ?? ""));
-    return { nome: div?.nome ?? "", tipo, chao: q, paredes: q, revestimento: q };
-  }
-  return div;
+  if (q == null) return div;
+  const mede = medidasDoServico(`${S.svc[t.svcs[0]]?.n ?? ""} ${t.nome}`);
+  if (!mede.size) return div;
+  const tipo = div?.tipo ?? (tarefaDaCasaDeBanho(t, p, obraSoDeCasaDeBanho(M)) ? "casa de banho" : tipoDaDivisao(tiposDaTarefa(t, p)[0] ?? ""));
+  const b: MedidasDivisao = div ?? { nome: "", tipo, chao: null, paredes: null, revestimento: null };
+  return {
+    ...b,
+    teto: mede.has("teto") ? q : b.teto ?? null,
+    chao: b.chao ?? (mede.has("chao") ? q : null),
+    paredes: b.paredes ?? (mede.has("paredes") ? q : null),
+    revestimento: b.revestimento ?? (mede.has("revestimento") ? q : null),
+  };
 }
 
 export interface Corrigida { ti: number; h: number; espera: number; ditas: string[] }
@@ -165,12 +188,13 @@ export interface Corrigida { ti: number; h: number; espera: number; ditas: strin
 export function aplicarAnaliseGestora(p: Plano, d: Negocio, S: Estado, L?: readonly ValorRendimento[], quemDe?: (t: Tarefa) => QuemFaz): Corrigida[] {
   let M: MedidasDivisao[] = [];
   try { M = medidasDoNegocio(d); } catch { M = []; }
+  const soWc = obraSoDeCasaDeBanho(M);
   const out: Corrigida[] = [];
   p.tasks.forEach((t, ti) => {
     if (t.exec || t.corrige != null) return;
     let lista: Micro[];
     try { lista = (t.micro ?? listaMicro(t, S, p)).map((m) => ({ ...m })); } catch { return; }
-    const { L: corr, ditas } = corrigirLista(t, lista, p);
+    const { L: corr, ditas } = corrigirLista(t, lista, p, soWc);
     let rend: string[] = [];
     const div = divisaoParaRendimento(d, S, t, p, M);
     if (div) { try { rend = aplicarRendimentosNaLista(t, corr, div, quemDe?.(t) ?? { tec: t.tec }, L); } catch { rend = []; } }
