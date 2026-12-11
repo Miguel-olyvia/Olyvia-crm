@@ -1715,3 +1715,5 @@
 .cg-root .pz-spark{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:650;line-height:1.2;color:color-mix(in srgb,hsl(var(--sc)) 70%,hsl(var(--sidebar-foreground)));min-width:0}
 .cg-root .pz-spark svg{flex:none;width:60px;height:18px;overflow:visible;color:hsl(var(--sc))}
 .cg-root .pz-spark .t{opacity:.9;min-width:0;overflow-wrap:anywhere}
+/* 11/12 · Antiguidade das dívidas: cores dos escalões (desde o vencimento) */
+.cg-root .c-ag-nv{background:hsl(var(--success)/.7)}.cg-root .c-ag-30{background:hsl(var(--warning)/.55)}.cg-root .c-ag-60{background:hsl(var(--warning))}.cg-root .c-ag-90{background:hsl(var(--destructive)/.6)}.cg-root .c-ag-m90{background:hsl(var(--destructive))}.cg-root .c-ag-sv{background:hsl(var(--muted-foreground)/.45)}

@@ -1899,6 +1899,7 @@ function vFat() {
         <div class="tw" style="margin-top:6px"><table><tbody>${n.q.parcelas.map(p => `<tr><td>${esc(p.rotulo)}</td><td class="r">${pct(p.pct, 0)}</td><td class="r">${eur(p.pct * n.q.tciva, 1)}</td><td><span class="b ${n.faturado ? "info" : "warn"}">${n.faturado ? "ver faturas" : "por faturar"}</span></td></tr>`).join("")}</tbody></table></div></div>`).join("") || none("Sem negócios em obra")}
     </section>
   </div>
+  ${antigHtml()}
   <section class="card" style="margin-top:16px"><div class="ch"><div><h2>Faturas emitidas</h2><p class="d">Todas as faturas da organização, com o motivo de exclusão</p></div></div>
     <div class="tw"><table><thead><tr><th>Fatura</th><th>Negócio</th><th>Emitida</th><th class="r">Base</th><th class="r">IVA</th><th class="r">Total</th><th class="r">Pago validado</th><th>Estado</th></tr></thead><tbody>
     ${FATS.length ? "" : `<tr><td colspan="8">${none("Sem faturas emitidas")}</td></tr>`}${FATS.sort((a, b) => (a.emitida || "").localeCompare(b.emitida || "")).map(f => `<tr class="go ${f.motivo ? "xcl" : ""}" data-go="neg:${f.neg.numero}" tabindex="0"><td class="tn">${esc(f.numero)}${f.adenda ? ' <span class="b vio">adenda</span>' : ""}</td><td><div class="ell" title="Nº ${f.neg.numero} · ${nm(f.neg.cliente)}">Nº ${f.neg.numero} · ${nm(f.neg.cliente)}</div></td><td>${dt(f.emitida)}</td>
@@ -1913,6 +1914,98 @@ function vFat() {
   </section></div>`;
 }
 const poBadge = p => p.estado === "received" ? '<span class="b ok">Recebida</span>' : p.estado === "ordered" ? '<span class="b info">Encomendada</span>' : p.estado === "pending" ? '<span class="b warn">Pendente</span>' : `<span class="b neu">${esc(p.estado)}</span>`;
+
+/* ================================================================ 11/12 · Antiguidade das dívidas (separador Faturação, gaveta «Por receber», Analista)
+   Sem leitura nova: os mesmos dados de cg_ler_base que o resto da Faturação (CART, fatOk/motivoFat, pagoVal, ncDe, contratado), por
+   isso redesenha na mesma atualização ao vivo. Só faturas válidas da carteira (as de teste e as anuladas não contam).
+   Em dívida = total − pago validado, quando passa de 0,5 € (a mesma folga da regra de «vencida»). Escalões desde o VENCIMENTO, com a regra
+   de «vencida» do painel (venc < hoje): ainda não venceu, 0-30, 31-60, 61-90, > 90 dias, sem data de vencimento. Por cliente (n.cliente,
+   como os avisos de atraso); as notas de crédito ficam numa coluna à parte e abatem ao total do cliente, não aos escalões.
+   Reconciliação: por receber (contratado) = faturado por receber (Σ escalões − notas de crédito) + contratado ainda por faturar
+   (contratado − faturado bruto) + acertos (faturas válidas com diferença até 0,5 € ou pagas a mais; só aparece se não for 0).
+   Prazo médio de recebimento = Σ(valor × dias da emissão da fatura à validação do pagamento) ÷ Σ valor, pagamentos validados e não
+   recusados de faturas válidas (um pagamento validado antes da emissão conta 0 dias); a tempo = validado até ao dia do vencimento. */
+const AG_ESC = [
+  { k: "nv", n: "Ainda não venceu", c: "c-ag-nv" }, { k: "d30", n: "0-30 dias", c: "c-ag-30" }, { k: "d60", n: "31-60 dias", c: "c-ag-60" },
+  { k: "d90", n: "61-90 dias", c: "c-ag-90" }, { k: "m90", n: "> 90 dias", c: "c-ag-m90" }, { k: "sv", n: "Sem data de vencimento", c: "c-ag-sv" }];
+const AG_VENC = ["d30", "d60", "d90", "m90"];
+/** O dia (AAAA-MM-DD, hora local) de uma data ou de um instante. */
+const agIso = s => { const t = String(s); return t.length <= 10 ? t : isoDia(new Date(t)); };
+function agEscalao(f) {
+  if (!f.venc) return "sv";
+  if (!(new Date(f.venc + "T23:59:00") < HOJE)) return "nv"; // a mesma regra de «vencida» do Pulso, dos avisos e do Analista
+  const d = Math.floor((HOJE - new Date(f.venc + "T00:00:00")) / 864e5);
+  return d <= 30 ? "d30" : d <= 60 ? "d60" : d <= 90 ? "d90" : "m90";
+}
+function antig() {
+  const z = () => Object.fromEntries(AG_ESC.map(e => [e.k, 0]));
+  const tot = z(), nEsc = z(), G = new Map(), fs = [];
+  let acerto = 0, nFat = 0;
+  const gr = c => { if (!G.has(c)) G.set(c, { c, e: z(), nc: 0, divida: 0, nf: 0, ns: new Set() }); return G.get(c); };
+  CART.forEach(n => {
+    const c = String(n.cliente || "(sem cliente)");
+    n.fatOk.forEach(f => { nFat++; const v = f.total - f.pagoVal;
+      if (!(v > 0.5)) { acerto += v; return; }
+      const k = agEscalao(f), g = gr(c); tot[k] += v; nEsc[k]++; g.e[k] += v; g.divida += v; g.nf++; g.ns.add(n.numero); fs.push({ f, n, v, k }); });
+    if (Math.abs(ncDe(n)) > 0.005) { const g = gr(c); g.nc += ncDe(n); g.ns.add(n.numero); }
+  });
+  const clientes = [...G.values()].map(g => ({ ...g, ns: [...g.ns], total: g.divida - g.nc })).sort((a, b) => b.total - a.total || a.c.localeCompare(b.c));
+  const divida = sum(AG_ESC.map(e => tot[e.k])), nc = sum(CART.map(ncDe));
+  const contr = sum(CART.map(contratado)), fatB = sum(CART.map(n => n.faturadoBruto)), rec = sum(CART.map(n => n.recebido));
+  // prazo médio de recebimento
+  const de12 = new Date(HOJE); de12.setFullYear(de12.getFullYear() - 1); const lim = isoDia(de12);
+  const P = CART.flatMap(n => n.fatOk.flatMap(f => f.pag.filter(p => p.validado && !p.recusado && +p.valor > 0).map(p => ({ f, n, p, v: +p.valor }))));
+  const Pd = P.filter(x => x.f.emitida).map(x => { const dv = agIso(x.p.validado);
+    return { ...x, dv, d: Math.max(0, Math.round((new Date(dv + "T12:00:00") - new Date(agIso(x.f.emitida) + "T12:00:00")) / 864e5)), aTempo: x.f.venc ? dv <= String(x.f.venc).slice(0, 10) : null }; });
+  const pm = xs => { const s = sum(xs.map(x => x.v)); return s > 0 ? { dias: sum(xs.map(x => x.v * x.d)) / s, n: xs.length, valor: s } : null; };
+  const grp = xs => ({ n: xs.length, valor: sum(xs.map(x => x.v)) });
+  return { nFat, fs, tot, nEsc, divida, vencido: sum(AG_VENC.map(k => tot[k])), nVenc: sum(AG_VENC.map(k => nEsc[k])), nc, clientes, contr, fatB, rec,
+    porRec: contr - nc - rec, fatPorRec: divida - nc, porFat: contr - fatB, acerto,
+    pm12: pm(Pd.filter(x => x.dv >= lim)), pmTot: pm(Pd), semEmissao: P.length - Pd.length,
+    aTempo: grp(Pd.filter(x => x.aTempo === true)), fora: grp(Pd.filter(x => x.aTempo === false)), semVenc: grp(Pd.filter(x => x.aTempo === null)) };
+}
+const agDias = x => x ? `${num(x.dias)} ${Math.round(x.dias) === 1 ? "dia" : "dias"}` : "—";
+/** A linha da reconciliação com o «Por receber» do Pulso (os mesmos totais, com IVA). */
+function agRecHtml(A) {
+  return `<div class="fx" data-ag-rec><span class="t">${eur(A.porRec, 2)}<small>Por receber (contratado)</small></span><span class="o">=</span><span class="t">${eur(A.fatPorRec, 2)}<small>Faturado por receber${Math.abs(A.nc) > 0.005 ? " (escalões − notas de crédito)" : ""}</small></span><span class="o">+</span><span class="t">${eur(A.porFat, 2)}<small>Contratado ainda por faturar</small></span>${Math.abs(A.acerto) >= 0.005 ? `<span class="o">+</span><span class="t">${eur(A.acerto, 2)}<small>Acertos (diferenças até 0,5 € ou pago a mais)</small></span>` : ""}${A.porFat < -0.5 ? ' <span class="b warn" data-ag-acima>faturado acima do contratado</span>' : ""}</div>`;
+}
+function antigHtml() {
+  const A = antig();
+  const lig = LIG ? `<a class="lnk" href="#/ligacoes/qualidade" style="display:inline-block;margin-top:8px">Ver o que fica fora → Qualidade dos dados</a>` : "";
+  const pmH = `<div class="kpi" data-ag-pm><div class="l">Prazo médio de recebimento</div><div class="v">${agDias(A.pm12)}</div><div class="h">${A.pm12 ? `últimos 12 meses · ${pl(A.pm12.n, "pagamento", "pagamentos")} · ${eur(A.pm12.valor)}` : "sem pagamentos validados nos últimos 12 meses"}</div><div class="h">todo o período: ${agDias(A.pmTot)}${A.pmTot ? ` · a tempo ${eur(A.aTempo.valor)} (${A.aTempo.n}) · fora de prazo ${eur(A.fora.valor)} (${A.fora.n})${A.semVenc.n ? ` · sem vencimento ${eur(A.semVenc.valor)} (${A.semVenc.n})` : ""}` : ""}</div></div>`;
+  const head = `<section class="card" id="fatAntig" style="margin-top:16px"><div class="ch"><div><h2>Antiguidade das dívidas</h2><p class="d">Valores com IVA. O que falta pagar em cada fatura válida (total − pagamentos validados), por dias desde o vencimento. As notas de crédito ficam à parte por cliente e abatem ao total do cliente.</p></div></div>`;
+  const src = `<p class="src" style="margin-top:6px">faturas válidas (as de teste e as anuladas ficam fora) · faturas.total, vencimento, emitida · pagamentos validados e não recusados (pagamentos.validado_em) · notas de crédito do negócio com o IVA das faturas · contratos e adendas assinados</p></section>`;
+  if (!A.nFat) return `${head}${none("Sem faturas válidas por receber", FATS_X.length ? `${pl(FATS_X.length, "fatura emitida ficou", "faturas emitidas ficaram")} fora (${fatsXTxt()})` : "nenhuma fatura válida emitida")}${lig}<div style="margin-top:12px">${agRecHtml(A)}</div>${src}`;
+  const cel = v => Math.abs(v) > 0.005 ? eur(v, 1) : '<span class="ts">—</span>';
+  const row = (g, i) => `<tr class="go" data-ag="${i}" data-go="neg:${g.ns[0]}" tabindex="0"><td><div class="ell" title="${nm(g.c)}">${nm(g.c)}</div><div class="ts">Nº ${g.ns.join(", ")}</div></td>${AG_ESC.map(e => `<td class="r">${cel(g.e[e.k])}</td>`).join("")}<td class="r">${Math.abs(g.nc) > 0.005 ? `− ${eur(g.nc, 1)}` : '<span class="ts">—</span>'}</td><td class="r"><b>${eur(g.total, 1)}</b></td></tr>`;
+  return `${head}
+    <div class="kpis" style="margin-bottom:12px"><div class="kpi"><div class="l">Em dívida</div><div class="v">${eur(A.divida)}</div><div class="h">${pl(A.fs.length, "fatura válida", "faturas válidas")} por pagar${Math.abs(A.nc) > 0.005 ? ` · − ${eur(A.nc)} de notas de crédito` : ""}</div></div>
+      <div class="kpi"><div class="l">Vencido</div><div class="v"><span class="mg ${A.vencido > 0.5 ? "bad" : "ok"}">${eur(A.vencido)}</span></div><div class="h">${pl(A.nVenc, "fatura vencida", "faturas vencidas")} · ${eur(A.tot.m90)} há mais de 90 dias</div></div>${pmH}</div>
+    ${A.divida > 0.5 ? `${stack(AG_ESC.map(e => ({ v: A.tot[e.k], c: e.c, n: e.n })), A.divida)}<div class="lg" style="margin-top:8px">${AG_ESC.map(e => `<span><i class="${e.c}"></i>${e.n} · ${eur(A.tot[e.k])}</span>`).join("")}</div>` : none("Sem faturas em dívida", "as faturas válidas estão pagas")}
+    ${A.clientes.length ? `<div class="tw" style="margin-top:12px"><table><thead><tr><th>Cliente</th>${AG_ESC.map(e => `<th class="r">${e.n}</th>`).join("")}<th class="r">Notas de crédito</th><th class="r">Total</th></tr></thead><tbody>${A.clientes.map(row).join("")}</tbody>
+      <tfoot><tr><td>Total</td>${AG_ESC.map(e => `<td class="r">${eur(A.tot[e.k], 1)}</td>`).join("")}<td class="r">${Math.abs(A.nc) > 0.005 ? `− ${eur(A.nc, 1)}` : "—"}</td><td class="r">${eur(A.fatPorRec, 1)}</td></tr></tfoot></table></div>` : ""}
+    <div style="margin-top:12px">${agRecHtml(A)}</div>${src}`;
+}
+/** Gaveta «Por receber»: o resumo por escalão, no fim (o resto da gaveta fica igual). */
+function antigGavetaHtml() {
+  const A = antig();
+  if (!A.nFat) return `<div class="sec">Antiguidade das dívidas</div>${none("Sem faturas válidas por receber")}${agRecHtml(A)}`;
+  return `<div class="sec">Antiguidade das dívidas (desde o vencimento)</div><div class="tw"><table data-ag-dr><thead><tr><th>Escalão</th><th class="r">Faturas</th><th class="r">Em dívida</th></tr></thead><tbody>${AG_ESC.map(e => `<tr><td><i class="${e.c}" style="display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px"></i>${e.n}</td><td class="r">${A.nEsc[e.k]}</td><td class="r">${eur(A.tot[e.k], 2)}</td></tr>`).join("")}</tbody>
+    <tfoot><tr><td>Total em dívida</td><td class="r">${A.fs.length}</td><td class="r">${eur(A.divida, 2)}</td></tr>${Math.abs(A.nc) > 0.005 ? `<tr><td>Notas de crédito (à parte)</td><td></td><td class="r">− ${eur(A.nc, 2)}</td></tr>` : ""}</tfoot></table></div>
+    <div style="margin-top:8px">${agRecHtml(A)}</div><p class="ts" style="margin-top:6px">Prazo médio de recebimento: ${agDias(A.pm12)} nos últimos 12 meses · ${agDias(A.pmTot)} em todo o período. <a class="lnk" href="#/faturacao">Ver por cliente em Faturação</a></p>`;
+}
+/** Analista (ferramenta faturacao): a mesma conta do cartão. */
+function anAntig() {
+  const A = antig(), g = xs => ({ pagamentos: xs.n, valor: eur(xs.valor) });
+  return {
+    antiguidade: { regra: "Em dívida = total da fatura válida − pagamentos validados (> 0,5 €), por dias desde o vencimento; as notas de crédito ficam à parte por cliente e não entram nos escalões", sem_faturas_validas: !A.nFat,
+      escaloes: AG_ESC.map(e => ({ escalao: e.n, faturas: A.nEsc[e.k], em_divida: eur(A.tot[e.k]) })), em_divida: eur(A.divida), vencido: eur(A.vencido), notas_de_credito: eur(A.nc),
+      reconciliacao: { por_receber_contratado: eur(A.porRec), faturado_por_receber: eur(A.fatPorRec), contratado_ainda_por_faturar: eur(A.porFat), ...(Math.abs(A.acerto) >= 0.005 ? { acertos: eur(A.acerto) } : {}), ...(A.porFat < -0.5 ? { aviso: "faturado acima do contratado" } : {}) },
+      por_cliente: A.clientes.slice(0, 10).map(c => ({ cliente: anCli(c.c), negocios: c.ns, ...Object.fromEntries(AG_ESC.map(e => [e.n, eur(c.e[e.k])])), notas_de_credito: eur(c.nc), total: eur(c.total) })) },
+    prazo_medio_recebimento_dias: { ultimos_12_meses: A.pm12 ? Math.round(A.pm12.dias) : null, todo_o_periodo: A.pmTot ? Math.round(A.pmTot.dias) : null, pagamentos: A.pmTot ? A.pmTot.n : 0,
+      a_tempo: g(A.aTempo), fora_de_prazo: g(A.fora), sem_vencimento: g(A.semVenc), regra: "Média ponderada pelo valor: dias da emissão da fatura à validação do pagamento; a tempo = validado até ao vencimento" },
+  };
+}
 
 /* ================================================================ gaveta */
 function drNeg(id) {
@@ -2137,6 +2230,7 @@ function drSet(key) {
       ${semCt.length ? `<button class="al info" type="button" data-go="set:assinar" style="margin-top:10px">${ico("info")}<div><b>Fora desta conta: ${semCt.length} negócios aceites sem contrato · ${eur(semCtV, 2)} com IVA</b><span>Ainda não há contrato assinado, por isso não é dinheiro que o cliente deva. Só passa a «por receber» quando o contrato for assinado.</span></div><span class="go">Ver</span></button>` : ""}
       ${FATS_X.length ? `<div class="al warn" style="margin-top:10px">${ico("warn")}<div><b>Recebido válido = ${eur(rec)}: ${pl(FATS_X.length, "fatura excluída", "faturas excluídas")} (${fatsXTxt()})</b><span>${FATS_X.length === 1 ? "A fatura" : `As ${FATS_X.length} faturas`} (${eur(sum(FATS_X.map(f => f.total)), 2)}, ${eur(sum(FATS_X.map(f => f.pagoVal)), 2)} «pagos») ficaram fora: as anuladas como no Financeiro, as de teste por não seguirem a série FT aaaa/…. Estão listadas abaixo, com o motivo.</span></div></div>` : ""}<div class="sec">Por negócio</div>`;
     post = FATS_X.length ? `<div class="sec">Faturas excluídas (anuladas ou de teste)</div><div class="tw"><table><thead><tr><th>Fatura</th><th>Negócio</th><th class="r">Total</th><th class="r">«Pago»</th></tr></thead><tbody>${FATS_X.map(f => `<tr class="go xcl" data-go="neg:${f.neg.numero}" tabindex="0"><td class="tn">${esc(f.numero)}<div class="ts">${esc(f.motivo)}</div></td><td>Nº ${f.neg.numero}${f.neg.ok ? "" : ' <span class="b neu">teste</span>'}</td><td class="r">${eur(f.total, 2)}</td><td class="r">${eur(f.pagoVal, 2)}</td></tr>`).join("")}</tbody><tfoot><tr><td>Total</td><td></td><td class="r">${eur(sum(FATS_X.map(f => f.total)), 2)}</td><td class="r">${eur(sum(FATS_X.map(f => f.pagoVal)), 2)}</td></tr></tfoot></table></div>` : "";
+    if (key === "receber") post += antigGavetaHtml(); // 11/12 · só acrescenta, no fim
   }
   else if (key === "cap") {
     const tc = trabCart(), cm = tc.cm; t = "Trabalho em carteira"; d = "Horas que faltam fazer contra a capacidade dos técnicos: contratadas (com EC) e, à parte, aceites sem EC"; xs = [...all].sort((a, b) => (a.n.etapa === "obra" ? 0 : 1) - (b.n.etapa === "obra" ? 0 : 1) || b.hRem - a.hRem);
@@ -5343,13 +5437,14 @@ const AN_TOOLS = [
       return anRes({ fonte: ["Visão geral · linhasNeg()"], links: L.map(l => anLk(l.nome, `#/geral/set/linha-${l.k}`)),
         dados: { alvo_empresa: pct(P.margem_alvo / 100, 0), linhas: L.map(l => ({ chave: l.k, nome: l.nome, negocios: l.n, preco_sem_iva: eur(l.pf), margem_proposta: l.n ? pct(l.mOrc) : null, margem_esperada_fim_obras: l.n ? pct(l.mEac) : null, margem_esperada_eur: eur(l.marE), minimo: pct(l.min, 0), abaixo_minimo: l.abaixo.map(x => x.n.numero), link: `#/geral/set/linha-${l.k}` })) } }); } },
   { name: "faturacao", passo: () => "A ler a faturação…", feito: () => "Faturação lida",
-    description: "Do contratado ao recebido (tudo com IVA): contratado, faturado válido, recebido válido, por receber, faturas vencidas, faturas de teste excluídas e o que falta receber por negócio.",
+    description: "Do contratado ao recebido (tudo com IVA): contratado, faturado válido, recebido válido, por receber, faturas vencidas, faturas de teste excluídas e o que falta receber por negócio. Também a antiguidade das dívidas (escalões desde o vencimento e por cliente, notas de crédito à parte) e o prazo médio de recebimento.",
     run() { const d = dinheiro(), fv = CART.flatMap(n => n.fatOk), venc = fv.filter(f => f.venc && new Date(f.venc + "T23:59:00") < HOJE && f.pagoVal < f.total - 0.5);
       const pn = CART.filter(n => contratado(n) > 0).map(n => ({ n, f: porReceber(n) })).sort((a, b) => b.f - a.f).slice(0, 15);
       return anRes({ fonte: ["Faturação · dinheiro() e faturas válidas"], links: [anLk("Faturação", "#/faturacao"), anLk("Por receber", "#/geral/set/receber"), ...pn.map(o => anLk(`Nº ${o.n.numero}`, anNeg(o.n.numero)))],
         dados: { iva: "Todos os valores com IVA", contratado: eur(d.contr), faturado_valido: eur(d.fat), notas_de_credito: { total_com_iva: eur(d.nc), n: CART.flatMap(n => n.nc).length, por_confirmar: CART.flatMap(n => n.nc).filter(x => x.valor == null).length, regra: "Registadas sem IVA; abatidas ao faturado válido e ao por receber com o IVA efetivo das faturas do negócio (23 % estimado se não houver base)" }, recebido_valido: eur(d.rec), por_receber: eur(d.falta), por_receber_contando_aceites_sem_ec: eur(d.porAss), faturas_validas: fv.length, faturas_vencidas_por_pagar: venc.length,
           faturas_de_teste_fora: { n: d.nx, total: eur(d.fx), regra: "Só contam faturas da série real FT/FR/FS/NC aaaa/…" },
-          por_negocio: pn.map(o => ({ numero: o.n.numero, cliente: anCli(o.n.cliente), contratado: eur(contratado(o.n)), ...(o.n.ncTot ? { notas_de_credito: eur(o.n.ncTot) } : {}), faturado_valido: eur(o.n.faturado), recebido_valido: eur(o.n.recebido), por_receber: eur(o.f), link: anNeg(o.n.numero) })) } }); } },
+          por_negocio: pn.map(o => ({ numero: o.n.numero, cliente: anCli(o.n.cliente), contratado: eur(contratado(o.n)), ...(o.n.ncTot ? { notas_de_credito: eur(o.n.ncTot) } : {}), faturado_valido: eur(o.n.faturado), recebido_valido: eur(o.n.recebido), por_receber: eur(o.f), link: anNeg(o.n.numero) })),
+          ...anAntig() } }); } },
   { name: "recursos", passo: i => `A ler ${({ estrutura: "a estrutura", equipamentos: "os equipamentos", pessoas: "as pessoas e os ofícios" })[i.area] || "estrutura, equipamentos e pessoas"}…`, feito: () => "Recursos lidos",
     description: "Estrutura (custos fixos mensais por linha e de que módulo vêm: Ativos, Frota, Licenças, Linhas, RH; taxa por hora produtiva e a fórmula), equipamentos (€/h, armazém, obras onde estão no plano, uso real: horas e custo das tarefas feitas ou validadas) e pessoas (contagens, técnicos, cargos, €/h por ofício só com 3 ou mais pessoas). Nunca salários nem €/h por pessoa; o pessoal de escritório só com 3 ou mais pessoas com salário.",
     inputSchema: { type: "object", properties: { area: { type: "string", enum: ["estrutura", "equipamentos", "pessoas", "todas"] } } },

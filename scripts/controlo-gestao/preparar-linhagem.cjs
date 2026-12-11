@@ -420,6 +420,25 @@ const CORRECOES = [
       ["i.obras.prazos", "e.analista", "obras · dias_uteis_de_atraso, fim_orcamento, fim_provavel, prometido_ao_cliente"],
       ["x.prazos", "i.lig.qualidade", "obras sem prazo prometido na proposta"],
     ] },
+
+  // 11/12 · cartão «Antiguidade das dívidas» no separador Faturação (maquete.js antig/antigHtml), resumo na gaveta «Por receber» e Analista (faturacao). Sem leitura nova.
+  { passo: "23 · Antiguidade das dívidas e prazo médio de recebimento (cartão da Faturação)",
+    nosNovos: [
+      no("i.fat.antiguidade", "indicador", "indicador", "Antiguidade das dívidas e prazo médio de recebimento (antig)", "Faturação",
+        "Em dívida por fatura válida, por escalão desde o vencimento (ainda não venceu, 0-30, 31-60, 61-90, > 90 dias, sem vencimento) e por cliente, com as notas de crédito à parte; reconciliação com o «Por receber»; prazo médio de recebimento (12 meses e todo o período) e a tempo / fora de prazo.",
+        { formula: "em dívida = f.total − f.pagoVal (> 0,5 €), só fatOk de CART · escalão = dias desde f.venc (vencida: venc < hoje) · por receber = (Σ escalões − Σ ncDe) + (Σ contratado − Σ faturado bruto) + acertos (faturas com total − pago ≤ 0,5 €) · prazo médio = Σ(p.valor × dias de f.emitida a p.validado) ÷ Σ p.valor, pagamentos validados e não recusados" }),
+    ],
+    arestasNovas: [
+      ["x.snap.fat", "i.fat.antiguidade", "vencimento e emissão de cada fatura (escalões e prazo médio)"],
+      ["x.snap.fat.pag", "i.fat.antiguidade", "pagamentos validados e não recusados: data de validação e valor (prazo médio de recebimento)"],
+      ["d.f.pagoVal", "i.fat.antiguidade", "em dívida = total − pago validado"],
+      ["d.motivoFat", "i.fat.antiguidade", "só faturas válidas (as de teste e as anuladas ficam fora)"],
+      ["d.n.faturado", "i.fat.antiguidade", "notas de crédito do negócio (coluna à parte) e faturado bruto"],
+      ["d.contratado", "i.fat.antiguidade", "contratado ainda por faturar (reconciliação)"],
+      ["d.dinheiro", "i.fat.antiguidade", "reconciliação com o «Por receber (contratado)»"],
+      ["i.fat.antiguidade", "e.faturacao", "cartão «Antiguidade das dívidas» e resumo por escalão na gaveta «Por receber»"],
+      ["i.fat.antiguidade", "e.analista", "faturacao · antiguidade, prazo_medio_recebimento_dias"],
+    ] },
 ];
 
 /* ---- motor das correções (falha se um id não existir) */

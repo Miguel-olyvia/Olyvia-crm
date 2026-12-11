@@ -391,6 +391,10 @@
   "nome": "Prazos das obras (atraso e prometido ao cliente)",
   "oque": "Cartão do separador Obras: por obra, o fim do orçamento, o fim provável, os dias úteis de atraso (a mesma conta da torre de controlo das Operações, no plano vivo do Estúdio), o que o gestor aceitou e o prazo prometido ao cliente na proposta. Também na gaveta da obra e no Analista."
  },
+ "i.fat.antiguidade": {
+  "nome": "Antiguidade das dívidas e prazo médio de recebimento",
+  "oque": "Cartão do separador Faturação: o que falta pagar em cada fatura válida, por dias desde o vencimento (ainda não venceu, 0-30, 31-60, 61-90, mais de 90 dias, sem data de vencimento) e por cliente, com as notas de crédito à parte. Bate com o «Por receber»: faturado por receber mais contratado ainda por faturar. Mostra também quantos dias, em média, se demora a receber desde a emissão da fatura. Também na gaveta «Por receber» e no Analista."
+ },
  "p.obra.tarefas": {
   "nome": "Executar as tarefas (por fazer, em curso, feita)",
   "oque": "O técnico só mexe nas tarefas que lhe estão atribuídas: põe em curso, marca como feita e regista horas e fotografias."
