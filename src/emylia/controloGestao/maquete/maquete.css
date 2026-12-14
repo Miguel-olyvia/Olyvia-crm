@@ -1138,12 +1138,6 @@
 /* =====================================================================================
    v2 · Analista de Gestão (agente de IA da maquete). Só tokens da app, claro e escuro.
    ===================================================================================== */
-.cg-root .an-btn{background:var(--grad);border-color:transparent;color:hsl(var(--on-grad))}
-.cg-root .an-btn[hidden]{display:none}
-.cg-root .an-btn:hover{background:var(--grad);border-color:transparent;filter:saturate(1.15)}
-.cg-root .an-btn .kbd{background:hsl(var(--on-grad)/.18);border-color:hsl(var(--on-grad)/.3);color:hsl(var(--on-grad))}
-.cg-root .an-off{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:hsl(var(--muted-foreground));max-width:280px;line-height:1.3}
-.cg-root .an-off[hidden]{display:none}
 .cg-root .an{position:fixed;top:0;right:0;bottom:0;width:420px;max-width:100vw;z-index:35;display:flex;flex-direction:column;background:hsl(var(--background));color:hsl(var(--foreground));border-left:1px solid hsl(var(--border));box-shadow:var(--shadow-lg);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 /* 09/12 · os botões flutuantes da app (chat interno e assistente: fixos em baixo à direita, 48–56 px + 16–24 px de margem) tapavam a caixa de pergunta,
    o microfone e o «Enviar»: o painel deixa esse espaço livre em baixo. Os botões da app não se mexem. */
@@ -1154,7 +1148,6 @@
 @media (max-width:760px){.cg-root .an{width:100vw;z-index:80;border-left:0}}
 .cg-root .an-h{position:relative;display:flex;align-items:center;gap:10px;padding:12px 10px 10px 14px;border-bottom:1px solid hsl(var(--border))}
 .cg-root .an-h::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:var(--grad)}
-.cg-root .an-h .sp{width:34px;height:34px;border-radius:10px;background:var(--grad);color:hsl(var(--on-grad));display:grid;place-items:center;flex:none}
 .cg-root .an-h .tt{flex:1;min-width:0}
 .cg-root .an-h h2{font-size:15px;line-height:1.2}
 .cg-root .an-tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:3px;min-height:4px}
@@ -1291,9 +1284,6 @@
 .cg-root .an-brf li{font-size:12.5px;display:flex;gap:6px;align-items:flex-start}
 .cg-root .an-brf li .b{flex:none}
 .cg-root .an-brf .acts{display:flex;gap:6px;flex-wrap:wrap}
-.cg-root .an-btn{position:relative}
-.cg-root .an-btn .an-dot{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:99px;background:hsl(var(--destructive));color:#fff;font-size:10.5px;font-weight:700;line-height:17px;text-align:center;box-shadow:0 0 0 2px hsl(var(--background))}
-.cg-root .an-btn .an-dot[hidden]{display:none}
 .cg-root #anPrint{display:none}
 @media print{
   @page{size:297mm 167mm;margin:0}
@@ -1759,3 +1749,134 @@
 .cg-root .cm-mesnav span{padding:0 10px;font-size:12.5px;font-weight:600;min-width:120px;text-align:center}
 .cg-root .cm-mesnav button{min-width:28px;min-height:28px}
 .cg-root .cm-mesnav button:disabled{opacity:.4;cursor:not-allowed}
+
+/* =====================================================================================
+   14/12 · Analista com rosto: botão redondo flutuante ao lado dos botões redondos da app (chat da equipa e Olyvia),
+   mesmo tamanho, mesma linha e mesmo espaço; o painel nasce a partir dele. Só vive dentro do CG (MARKUP da maquete).
+   Lugar: --an-fab-r/-b/-s medidos em anFabLugar() a partir dos botões da app (só lidos); estes valores são os do Tailwind deles
+   (bottom-4 right-[4.75rem] 48 px · sm: bottom-6 right-[5.75rem] 56 px) para o primeiro desenho; sem nenhum à vista, canto.
+   ===================================================================================== */
+.cg-root{--an-fab-r:160px;--an-fab-b:24px;--an-fab-s:56px}
+@media (max-width:639px){.cg-root{--an-fab-r:136px;--an-fab-b:16px;--an-fab-s:48px}}
+.cg-root.an-fab-canto{--an-fab-r:24px;--an-fab-b:24px}
+@media (max-width:639px){.cg-root.an-fab-canto{--an-fab-r:16px;--an-fab-b:16px}}
+
+.cg-root .an-fab{position:fixed;right:var(--an-fab-r);bottom:var(--an-fab-b);z-index:34;display:flex;align-items:center;transform-origin:center;
+  transition:opacity .2s,transform .3s cubic-bezier(.2,.9,.25,1),visibility 0s}
+.cg-root.an-on .an-fab{opacity:0;transform:scale(.4);visibility:hidden;pointer-events:none;transition:opacity .16s,transform .2s,visibility 0s linear .2s}
+@media print{.cg-root .an-fab{display:none}}
+
+/* o botão: só o rosto, com brilho do gradiente por trás */
+.cg-root .an-btn{position:relative;display:block;width:var(--an-fab-s);height:var(--an-fab-s);padding:0;border-radius:99px;
+  box-shadow:0 10px 26px -8px hsl(var(--accent)/.6),0 4px 12px -4px hsl(var(--primary)/.55);
+  transition:transform .25s cubic-bezier(.2,.9,.25,1),box-shadow .25s}
+.cg-root .an-btn[hidden]{display:none}
+.cg-root .an-btn::before{content:"";position:absolute;inset:-5px;border-radius:99px;background:var(--grad);filter:blur(12px);opacity:.32;z-index:-1;transition:opacity .25s}
+.cg-root .an-btn:hover{transform:translateY(-2px) scale(1.05);box-shadow:0 14px 32px -8px hsl(var(--accent)/.7),0 6px 16px -4px hsl(var(--primary)/.6)}
+.cg-root .an-btn:hover::before{opacity:.55}
+.cg-root .an-btn:active{transform:scale(.95)}
+.cg-root .an-btn:focus-visible{outline:2px solid hsl(var(--primary));outline-offset:3px}
+.cg-root .an-fab-in .an-btn:not([hidden]){animation:anEntra .65s cubic-bezier(.3,1.5,.5,1)}
+@keyframes anEntra{from{transform:scale(.2) rotate(-30deg);opacity:0}}
+/* selo com o número (o mesmo de anPonto) */
+.cg-root .an-btn .an-dot{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:hsl(0 74% 46%);color:#fff;font-size:11px;font-weight:700;line-height:20px;text-align:center;box-shadow:0 0 0 2px hsl(var(--background));animation:anSelo .45s cubic-bezier(.3,1.6,.5,1)}
+.cg-root .an-btn .an-dot[hidden]{display:none}
+@keyframes anSelo{from{transform:scale(0)}}
+/* anel: a respirar para fora quando há avisos novos; a rodar quando está a pensar */
+.cg-root .an-halo{position:absolute;inset:-5px;border-radius:99px;pointer-events:none;opacity:0}
+.cg-root .an-fab[data-cara="atento"] .an-halo{opacity:1;border:2px solid hsl(var(--accent)/.6);animation:anAnel 2.4s ease-out infinite}
+@keyframes anAnel{0%{transform:scale(.94);opacity:.95}75%,100%{transform:scale(1.34);opacity:0}}
+.cg-root .an-fab[data-cara="pensa"] .an-halo,.cg-root .an-fab[data-cara="fala"] .an-halo{opacity:1;inset:-4px;background:conic-gradient(from 0deg,transparent 0 35%,hsl(var(--primary)) 60%,hsl(var(--accent)) 85%,transparent);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 3px),#000 calc(100% - 2.5px));animation:anGira 1.1s linear infinite}
+.cg-root .an-fab[data-cara="fala"] .an-halo{animation-duration:2.2s}
+@keyframes anGira{to{transform:rotate(1turn)}}
+
+/* bolha de saudação (rato por cima ou foco do teclado); frase em anBolhaTexto, só por textContent */
+.cg-root .an-bolha{position:absolute;right:calc(100% + 12px);bottom:50%;display:flex;flex-direction:column;gap:2px;width:max-content;
+  max-width:min(260px,calc(100vw - var(--an-fab-r) - var(--an-fab-s) - 32px));padding:10px 13px 9px;border-radius:14px 14px 4px 14px;overflow:hidden;
+  background:hsl(var(--card));color:hsl(var(--card-foreground));border:1px solid hsl(var(--border));box-shadow:var(--shadow-lg);
+  font-size:13px;line-height:1.35;text-align:left;opacity:0;transform:translate(8px,50%) scale(.95);transform-origin:right center;
+  transition:opacity .18s,transform .24s cubic-bezier(.2,.9,.25,1);pointer-events:none}
+.cg-root .an-bolha::before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:var(--grad)}
+.cg-root .an-bolha b{font-weight:600}
+.cg-root .an-bolha small{font-size:11.5px;color:hsl(var(--muted-foreground))}
+.cg-root .an-bolha .kbd{font-size:10.5px;padding:0 4px}
+.cg-root .an-btn[hidden]~.an-bolha{display:none}
+.cg-root .an-btn:hover~.an-bolha,.cg-root .an-btn:focus-visible~.an-bolha,.cg-root .an-off:hover .an-bolha,.cg-root .an-off:focus .an-bolha{opacity:1;transform:translate(0,50%)}
+@media (hover:none){.cg-root .an-btn~.an-bolha{display:none}}
+
+/* indisponível: o rosto apagado no lugar do botão (o botão continua escondido, como antes) */
+.cg-root .an-off{position:relative;display:block;width:var(--an-fab-s);height:var(--an-fab-s);border-radius:99px;cursor:help}
+.cg-root .an-off[hidden]{display:none}
+.cg-root .an-off:focus-visible{outline:2px solid hsl(var(--primary));outline-offset:3px}
+
+/* ---------------------------------------------------------------- o rosto */
+.cg-root .an-face{position:relative;display:block;flex:none}
+.cg-root .an-face .an-cara{display:block;width:100%;height:100%;overflow:visible;transition:transform .3s cubic-bezier(.2,.9,.25,1),filter .3s,opacity .3s}
+.cg-root .an-face-fab,.cg-root .an-off .an-face{width:100%;height:100%}
+.cg-root .an-face-fab .an-cara{animation:anRespira 4.6s ease-in-out infinite}
+@keyframes anRespira{0%,100%{transform:scale(1)}50%{transform:scale(1.04)}}
+.cg-root .an-cara .co{transform-box:fill-box;transform-origin:center;animation:anPisca 5.6s infinite}
+@keyframes anPisca{0%,90%,96%,100%{transform:scaleY(1)}93%{transform:scaleY(.08)}}
+.cg-root .an-cara .cw{transform:translate(calc(var(--ex,0) * .45px),calc(var(--ey,0) * .45px));transition:transform .25s ease-out}
+.cg-root .an-cara .cp{transform:translate(calc(var(--ex,0) * .55px),calc(var(--ey,0) * .55px));transition:transform .25s ease-out}
+.cg-root .an-cara .cbw{opacity:0;transform:translateY(2.5px);transition:opacity .2s,transform .25s}
+.cg-root .an-cara .m>*{opacity:0;transition:opacity .18s}
+.cg-root .an-face:not([data-cara]) .m-sorri,.cg-root .an-face[data-cara="repouso"] .m-sorri,.cg-root .an-face[data-cara="atento"] .m-aberta,
+.cg-root .an-face[data-cara="fala"] .m-fala,.cg-root .an-face[data-cara="ouve"] .m-fala,.cg-root .an-face[data-cara="pensa"] .m-pensa,
+.cg-root .an-face[data-cara="off"] .m-off{opacity:1}
+/* atento: sobrancelhas no ar, boca aberta, um aceno de vez em quando */
+.cg-root .an-face[data-cara="atento"] .cbw,.cg-root .an-face[data-cara="ouve"] .cbw{opacity:1;transform:none}
+.cg-root .an-face-fab[data-cara="atento"] .an-cara{animation:anAcena 3.2s ease-in-out infinite}
+@keyframes anAcena{0%,70%,100%{transform:rotate(0)}76%{transform:rotate(-9deg) scale(1.05)}84%{transform:rotate(7deg) scale(1.05)}92%{transform:rotate(-3deg)}}
+/* a pensar: olhos para cima e pontinhos aos saltos */
+.cg-root .an-face[data-cara="pensa"] .cw{transform:translate(1.2px,-1.8px)}
+.cg-root .an-face[data-cara="pensa"] .cp{transform:translate(1px,-1.6px)}
+.cg-root .an-face[data-cara="pensa"] .m-pensa circle{transform-box:fill-box;transform-origin:center;animation:anPensa 1.1s ease-in-out infinite}
+.cg-root .an-face[data-cara="pensa"] .m-pensa circle:nth-child(2){animation-delay:.15s}
+.cg-root .an-face[data-cara="pensa"] .m-pensa circle:nth-child(3){animation-delay:.3s}
+@keyframes anPensa{0%,60%,100%{transform:translateY(0);opacity:.6}30%{transform:translateY(-2.6px);opacity:1}}
+/* a falar: a boca mexe; a ouvir (ditado): boca em «o» e cabeça inclinada */
+.cg-root .an-cara .m-fala{transform-box:fill-box;transform-origin:center}
+.cg-root .an-face[data-cara="fala"] .m-fala{animation:anFala .3s ease-in-out infinite alternate}
+@keyframes anFala{from{transform:scaleY(.35) scaleX(1.1)}to{transform:scale(1)}}
+.cg-root .an-face[data-cara="ouve"] .m-fala{transform:scale(.62)}
+.cg-root .an-face[data-cara="ouve"] .an-cara{transform:rotate(-7deg)}
+/* indisponível: cinzento, olhos fechados, parado */
+.cg-root .an-face[data-cara="off"] .an-cara{filter:grayscale(1);opacity:.55;animation:none}
+.cg-root .an-face[data-cara="off"] .co{animation:none;transform:scaleY(.14)}
+.cg-root .an-face[data-cara="off"] .cc{opacity:0}
+
+/* ---------------------------------------------------------------- painel: nasce do botão; o rosto passa para o cabeçalho */
+.cg-root .an:not([hidden]){animation:anNasce .44s cubic-bezier(.2,.9,.25,1)}
+@keyframes anNasce{
+  from{clip-path:circle(calc(var(--an-fab-s) / 2) at calc(100% - var(--an-fab-r) - var(--an-fab-s) / 2) calc(100% - var(--an-fab-b) - var(--an-fab-s) / 2));opacity:.7}
+  to{clip-path:circle(150% at calc(100% - var(--an-fab-r) - var(--an-fab-s) / 2) calc(100% - var(--an-fab-b) - var(--an-fab-s) / 2));opacity:1}}
+.cg-root .an-h{background:linear-gradient(180deg,hsl(var(--primary)/.08),transparent)}
+.cg-root .an-face-h{width:40px;height:40px;filter:drop-shadow(0 5px 12px hsl(var(--accent)/.35))}
+.cg-root .an:not([hidden]) .an-face-h{animation:anChega .6s .08s cubic-bezier(.3,1.5,.5,1) backwards}
+@keyframes anChega{from{transform:translate(40px,30px) scale(.3) rotate(-30deg);opacity:0}}
+
+/* conversa vazia: rosto grande, saudação e pastilhas com perguntas */
+.cg-root .an-hero{display:flex;flex-direction:column;align-items:center;text-align:center;padding:16px 10px 16px;margin-bottom:12px;border-radius:16px;
+  background:radial-gradient(120% 85% at 50% 0%,hsl(var(--primary)/.13),hsl(var(--accent)/.04) 55%,transparent 80%)}
+.cg-root .an-face-xl{width:84px;height:84px;margin-bottom:10px;filter:drop-shadow(0 10px 22px hsl(var(--accent)/.35))}
+.cg-root .an-face-xl .an-cara{animation:anRespira 4.6s ease-in-out infinite}
+.cg-root .an-hero .an-ola{font-size:12.5px;font-weight:650;color:hsl(var(--foreground));margin:0 0 2px}
+.cg-root .an-hero h3{font-size:16px;line-height:1.3;margin-bottom:6px;text-wrap:balance}
+.cg-root .an-hero p{max-width:340px}
+.cg-root .an-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:2px}
+.cg-root .an-chip{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:6px 12px;border-radius:99px;border:1px solid hsl(var(--primary)/.3);
+  background:hsl(var(--card));color:hsl(var(--foreground));font-size:12.5px;line-height:1.3;text-align:left;box-shadow:var(--shadow-sm);
+  transition:background .2s,color .2s,border-color .2s,transform .2s}
+.cg-root .an-chip .ico{color:hsl(var(--primary));flex:none}
+.cg-root .an-chip:hover{background:var(--grad);color:hsl(var(--on-grad));border-color:transparent;transform:translateY(-1px)}
+.cg-root .an-chip:hover .ico{color:inherit}
+.cg-root .an-exh{font-size:12px;font-weight:650;color:hsl(var(--muted-foreground));margin:4px 2px 6px}
+@media (max-width:760px){.cg-root .an-chip{min-height:40px;font-size:13.5px}}
+
+@media (prefers-reduced-motion:reduce){
+  .cg-root .an-fab *,.cg-root .an-face *,.cg-root .an,.cg-root .an-face{animation:none!important;transition:none!important}
+  .cg-root .an-cara .cw,.cg-root .an-cara .cp{transform:none}
+  .cg-root .an-fab[data-cara="atento"] .an-halo{transform:none;opacity:.8}
+}
