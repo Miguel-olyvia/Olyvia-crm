@@ -15,7 +15,7 @@ const D1056 = obra([
   { q: "8 set 2026, 09:16", quem: "Infraspeak · Supervisor Mudelar", k: "marco", t: "Infraspeak: 4 documentos e fotografias carregados: Proposta, Contrato, CC-2026-0218, Pedro Sá. Pedido 20002344" },
   { q: "24 nov 2026, 12:11", quem: "Infraspeak · Mensagens", k: "nota", t: "Infraspeak: pago\nOntem\nontem, 12:02\nobra concluída, porém o cliente quer trocar a sanita\nontem, 12:03\nFaturar Final de obra. Pedido 20002344" },
   { q: "9 dez 2026", quem: "Infraspeak · Supervisor Mudelar", k: "marco", t: "Infraspeak: Pedido fechado. Pedido 20002344" },
-  { q: "9 dez 2026", quem: "Infraspeak · Olyvia", k: "marco", t: "Infraspeak: Fechada no Infraspeak a 09/12/2026. O plano previa acabar a 28/09/2026. Pedido 20002344" },
+  { q: "9 dez 2026", quem: "Infraspeak · Olyvia", k: "marco", t: "Infraspeak: Fechada no Infraspeak a 09/12/2026. O plano previa acabar a 28/09/2026: 49 dias úteis de atraso real. Pedido 20002344" },
   { q: "9 dez 2026, 10:51", quem: "Infraspeak · Supervisor Mudelar", k: "marco", t: "Infraspeak: Incidência pós-obra criada no Infraspeak. Pedido 21643793" },
   { q: "9 dez 2026, 10:57", quem: "Infraspeak · Supervisor Mudelar", k: "ocorrencia", t: RECLAMACAO },
   { q: "9 dez 2026, 10:58", quem: "Infraspeak · Supervisor Mudelar", k: "marco", t: "Infraspeak: Incidência pós-obra: 4 documentos e fotografias carregados. Pedido 21643793" },
@@ -33,6 +33,7 @@ describe("o diário da obra (14/12)", () => {
     expect(valorPendente(RECLAMACAO)).toBeCloseTo(1430.81);
     expect(retemPagamento(RECLAMACAO)).toBe(true);
     expect(retemPagamento("O técnico reteve a porta")).toBe(false);
+    expect(retemPagamento("Informa que não pretende proceder ao pagamento dos 25% finais.")).toBe(true);
     expect(primeiraFrase("Uma frase curta e clara. A segunda.")).toBe("Uma frase curta e clara.");
   });
   it("as mensagens do Infraspeak sem o ruído do ecrã de lá", () => {
@@ -48,7 +49,9 @@ describe("o diário da obra (14/12)", () => {
     expect(recl).toMatchObject({ tipo: "incidencia", titulo: "Incidência pós-obra", contexto: "Incidência pós-obra" });
     expect(recl.essencial).toEqual({ porResolver: true, valorPendente: 1430.81, retem: true });
     expect(L.find((e) => e.titulo === "Pedido fechado")?.tipo).toBe("fecho");
-    expect(L.find((e) => e.titulo.startsWith("Fechada no Infraspeak"))?.titulo).toContain("9 de dezembro de 2026");
+    const fechada = L.find((e) => e.titulo.startsWith("Fechada no Infraspeak"))!;
+    expect(fechada.titulo).toBe("Fechada no Infraspeak a 9 de dezembro de 2026.");
+    expect(fechada.texto).toBe("O plano previa acabar a 28 de setembro de 2026: 49 dias úteis de atraso real");
     const anexos = L.find((e) => e.pedido === "20002344" && e.anexos)!;
     expect(anexos).toMatchObject({ tipo: "anexos", titulo: "4 documentos e fotografias", anexos: { n: 4, nomes: ["Proposta", "Contrato", "CC-2026-0218", "Pedro Sá"] } });
     expect(L.find((e) => e.quem === "Abdul")).toMatchObject({ tipo: "tecnico", origem: "Técnico" });

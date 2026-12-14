@@ -726,7 +726,7 @@ export function DiarioObra({ d, ir, dias = [] }: { d: Negocio; ir: Ir; dias?: Da
   const lado = temResumo || !!ad || !!pr || fotos.length > 0;
   return (
     <div className={cn("grid grid-cols-1 gap-5", lado && "lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]")}>
-      <section aria-label="O diário da obra" className="min-w-0">
+      <section aria-label="O diário da obra" className={cn("min-w-0", !lado && "max-w-4xl")}>
         <DiarioLista d={d} />
       </section>
       {lado && (

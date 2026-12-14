@@ -104,7 +104,9 @@ export function valorPendente(t: string): number | null {
   }
   return null;
 }
-export const retemPagamento = (t: string) => RX_RETEM.test(t) && /pag|valor|montante|fatura|%|€/i.test(t);
+// «retém 25%», «não pretende proceder ao pagamento», «recusa-se a pagar», «suspende o pagamento»
+const RX_NAO_PAGA = /n[ãa]o\s+(?:pretende|vai|quer|ir[áa])\s+(?:proceder\s+ao\s+)?pag|recus\w*(?:-se)?\s+a\s+pagar|suspend\w*\s+o\s+pagamento|n[ãa]o\s+paga\b/i;
+export const retemPagamento = (t: string) => (RX_RETEM.test(t) && /pag|valor|montante|fatura|%|€/i.test(t)) || RX_NAO_PAGA.test(t);
 
 /** A primeira frase, até `max` letras (com «…» se cortar). */
 export function primeiraFrase(t: string, max = 140): string {
@@ -240,12 +242,14 @@ export function entradasDoDiario(d: Negocio, hoje = new Date()): EntradaVista[] 
       const f = formatarTexto(t);
       if (f.length <= CURTO && !f.includes("\n")) titulo = f;
       else {
-        titulo = tipo === "incidencia" ? (contexto ?? "Incidência") : tipo === "nota" ? (/Mensagens/.test(e.quem) ? "Mensagem" : "Nota")
-          : tipo === "tecnico" ? "Registo do técnico" : tipo === "olyvia" ? "A Olyvia" : primeiraFrase(f, 80);
-        texto = f;
+        // a incidência fica com o nome do tipo (o essencial vai nas etiquetas); o resto com a primeira frase (ou linha)
+        titulo = tipo === "incidencia" ? (contexto ?? "Incidência") : primeiraFrase(f.split("\n")[0], 90);
+        // o título já é a primeira frase: o texto fica com o resto (sem repetir)
+        texto = f.startsWith(titulo) && !titulo.endsWith("…") ? f.slice(titulo.length).trim() : f;
       }
     } else if (texto) texto = formatarTexto(texto);
     titulo = formatarTexto(titulo);
+    titulo = titulo.charAt(0).toUpperCase() + titulo.slice(1);
 
     const corpo = `${t}`;
     const essencial: Essencial | null = tipo === "incidencia"
