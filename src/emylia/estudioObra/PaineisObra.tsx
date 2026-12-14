@@ -50,6 +50,7 @@ import { podeNeg } from "../permissoes";
 import { ROTULO_VIVO, diasDeAtraso, estadoVivo, nomeCurtoTarefa, type EstadoVivo } from "./planoVivo";
 import { ritmoDaTarefa } from "./alertasObra";
 import { SecaoTarefa, SecoesTarefa } from "../estudioPlano/SecaoTarefa";
+import { LinhaDoTempo } from "./LinhaDoTempo";
 
 const primeiro = (n: string) => n.split(" ")[0];
 const dd = (n: number) => `${n} ${Math.abs(n) === 1 ? "dia" : "dias"}`;
@@ -305,10 +306,15 @@ export function Execucao({ ctx, d, abrir, dias }: { ctx: Ctx; d: Negocio; abrir:
   const curta = (k: number) => quando(k).replace(/^[^,]+, /, ""); // «30 nov», sem o dia da semana
   const intervalo = (a: number, b: number) => (a === b ? quando(a) : `${curta(a)} – ${curta(b)}`);
   const [verFeitas, setVerFeitas] = useState(false);
+  // 14/12: a linha do tempo no topo; tocar numa fase filtra as listas por baixo (que continuam como estavam)
+  const [fase, setFase] = useState<number | null>(null);
+  const reduzir = useReduzir();
   return (
     <div className="space-y-6">
+      <LinhaDoTempo p={p} dias={dias} abrir={abrir} fase={fase} setFase={setFase} intervalo={intervalo} />
+      <motion.div key={fase ?? 0} className="space-y-6" initial={reduzir ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduzir ? 0 : 0.25 }}>
       {GRUPOS.map((g) => {
-        const L = p.tasks.map((t, ti) => ({ t, ti })).filter(({ t }) => g.v.includes(estadoVivo(t, p))).sort((a, b) => a.t.dia - b.t.dia || a.ti - b.ti);
+        const L = p.tasks.map((t, ti) => ({ t, ti })).filter(({ t }) => g.v.includes(estadoVivo(t, p)) && (fase == null || (t.fase ?? 1) === fase)).sort((a, b) => a.t.dia - b.t.dia || a.ti - b.ti);
         if (!L.length) return null;
         const escondido = g.k === "feitas" && !verFeitas, misto = g.v.length > 1;
         const fases = FASES_OBRA.map((f) => ({ ...f, L: L.filter(({ t }) => (t.fase ?? 1) === f.n) })).filter((f) => f.L.length);
@@ -372,6 +378,7 @@ export function Execucao({ ctx, d, abrir, dias }: { ctx: Ctx; d: Negocio; abrir:
           </section>
         );
       })}
+      </motion.div>
     </div>
   );
 }
