@@ -19,6 +19,7 @@ import { LayoutTecnicoFora } from "@/components/SoTecnicoFora";
 import { depoisDoPrincipal, useSecundariosLivres } from "@/lib/prioridadeCarga";
 import { precarregarEmIdle, usePaginaACarregar } from "@/lib/paginasLazy";
 import { PAPEL_TECNICO_FORA } from "@/emylia/equipa/acessosTecnicos";
+import { useRegistoNavegacao } from "@/lib/monitorizacao/useRegistoNavegacao";
 
 interface LayoutProps {
   children?: ReactNode;
@@ -35,6 +36,8 @@ const Layout = ({ children, fullWidth = false }: LayoutProps) => {
   const { userType: contextUserType } = useCompany();
   const [userName, setUserName] = useState<string>("");
   const [isLoading, setIsLoading] = useState(true);
+  // 14/12: a monitorização (páginas e tempo ativo), só nas empresas que a ligaram; envia em lote de minuto a minuto
+  useRegistoNavegacao();
 
   // Idle timeout — auto logout after 30 min inactivity
   // 11/12 (Rúben: a sessão caía de hora a hora): a inatividade era contada por separador e o signOut() era global. Um separador esquecido

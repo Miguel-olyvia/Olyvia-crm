@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { marcarLogin } from "@/lib/monitorizacao/useRegistoNavegacao";
 import { clientSupplierHome, fetchAccessKind, getClientSupplierSurface } from "@/hooks/useClientRole";
 import { getSessionContext } from "@/lib/auth/sessionContext";
 import { Button } from "@/components/ui/button";
@@ -278,6 +279,8 @@ const Auth = () => {
           refresh_token: loginData.refresh_token,
         });
         if (sessionError) throw sessionError;
+        // 14/12: a monitorização marca a primeira página como «entrou com a palavra-passe»
+        marcarLogin();
 
         // Reset lockout UX state on success
         setLockout(null);

@@ -1,5 +1,6 @@
 import { LucideIcon } from "lucide-react";
 import {
+  Activity,
   Brain,
   Gauge,
   Building,
@@ -438,8 +439,8 @@ export const menuSections: MenuSection[] = [
     id: "users",
     icon: UserCog,
     labelKey: "sidebar.users",
-    paths: ["/users", "/roles", "/utilizadores-perfis", "/acessos", "/export-audit"],
-    permissions: ["users.view", "roles.view"],
+    paths: ["/users", "/roles", "/utilizadores-perfis", "/acessos", "/export-audit", "/monitorizacao"],
+    permissions: ["users.view", "roles.view", "monitorizacao.view"],
     items: [
       // Um só ecrã com Utilizadores e Roles em separadores; cada separador pede a sua permissão (users.view, roles.view).
       // /users continua a existir como rota da página antiga, sem item no menu; /roles redirecciona para /utilizadores-perfis?aba=roles.
@@ -447,6 +448,9 @@ export const menuSections: MenuSection[] = [
       // 4/12 (Rúben: «uma área para super admin onde se gere acessos»): o separador Acessos de /utilizadores-perfis (links de entrada,
       // técnicos de fora, perfil e permissões de cada um). /acessos também leva lá.
       { to: "/utilizadores-perfis?aba=acessos", icon: KeyRound, labelKey: "sidebar.acessosOlyvia", permissions: ["users.view", "users.create"], requireAll: true },
+      // 14/12 (Rúben: «uma área de monitorização onde vemos todos os logins feitos e que páginas visitaram e quanto tempo»): só o
+      // super admin e o administrador da empresa (monitorizacao.view, a mesma da rota).
+      { to: "/monitorizacao", icon: Activity, labelKey: "sidebar.monitorizacao", permission: "monitorizacao.view" },
       { to: "/export-audit", icon: FileDown, labelKey: "sidebar.exportAudit", permission: "exports.audit.view" },
     ],
   },

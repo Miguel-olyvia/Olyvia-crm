@@ -84,6 +84,7 @@ const NegociosEmylia = lazyPagina(() => import("./pages/NegociosEmylia"));
 const RelatoriosOlyvia = lazyPagina(() => import("./pages/RelatoriosOlyvia"));
 // 27/11: o Cérebro da Olyvia (a base de conhecimento em grafo e os agentes a trabalhar)
 const CerebroOlyvia = lazyPagina(() => import("./pages/CerebroOlyvia"));
+const Monitorizacao = lazyPagina(() => import("./pages/Monitorizacao"));
 
 const TeamHub = lazyPagina(() => import("./pages/TeamHub"));
 const TechnicalSettings = lazyPagina(() => import("./pages/TechnicalSettings"));
@@ -202,7 +203,7 @@ registarPrecarga({
   "/catalogo": CatalogoRota, "/catalogo/servicos": CatalogoRota, "/catalogo/produtos": CatalogoProdutos,
   "/pessoas": PessoasCrm, "/pipeline": PessoasPipeline, "/controlo-gestao": ControloGestao, "/dashboard": Dashboard,
   "/atividades": Atividades, "/equipas-obra": EquipasObra, "/utilizadores-perfis": UtilizadoresPerfis,
-  "/ativos": Ativos, "/frota": Frota, "/inventory/novo": InventarioNovo,
+  "/ativos": Ativos, "/frota": Frota, "/inventory/novo": InventarioNovo, "/monitorizacao": Monitorizacao,
 });
 
 const queryClient = new QueryClient({
@@ -346,6 +347,7 @@ const App = () => (
                       {/* 27/11: o Cérebro (a base de conhecimento como grafo, os agentes ao vivo); no menu: «Cérebro» */}
                       <Route path="/cerebro" element={<ProtectedRoute permissions={["negocios.obra.planear", "negocios.obra.executar", "pessoas.view"]}><CerebroOlyvia /></ProtectedRoute>} />
                       <Route path="/controlo-gestao" element={<ProtectedRoute permission="controlo_gestao.view"><ControloGestao /></ProtectedRoute>} />
+                      <Route path="/monitorizacao" element={<ProtectedRoute permission="monitorizacao.view"><Monitorizacao /></ProtectedRoute>} />
                       {/* 4/12: as equipas de obra e os acessos dos técnicos de fora, dentro do layout (com o menu); no menu: «Equipas de obra» */}
                       <Route path="/equipas-obra" element={<ProtectedRoute permissions={["negocios.obra.planear", "users.create"]}><EquipasObra /></ProtectedRoute>} />
                       {/* 12/11: o ecrã de cada técnico, como ele o vê, para o super admin (sem entrar na conta dele); no menu: «Técnicos» */}
