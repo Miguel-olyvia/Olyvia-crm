@@ -25,7 +25,8 @@ import { cn } from "@/lib/utils";
 import { TECS } from "../motor";
 import { orgDoModoReal } from "../acessosPortal";
 import { arvoreDaEquipa, guardarEquipasObra, lerEquipasObra, useEquipasObra, type EquipaObra } from "../equipa/equipasObra";
-import { rotuloOficios, type FichaTecnico } from "../equipa/tecnicos";
+import type { FichaTecnico } from "../equipa/tecnicos";
+import { oficiosDe } from "../equipa/listaEquipas";
 import { juntarNaEquipa, procurarCandidatos, renomearEquipa, textoLivre, tirarDaEquipa, type Candidato } from "../equipa/gerirEquipa";
 import {
   cargoParaRapida, criarTecnicoNoRh, FichaDoTecnico, FuncoesDoTecnico, iniciais, nomeDaFuncao, nomeDoTecnico, type OficioEscolha,
@@ -50,14 +51,6 @@ const FOLHA = cn(
 const FICHAS = TECS as FichaTecnico[];
 const tecDe = (id: string) => FICHAS.find((x) => x.id === id || x.pessoaRhId === id);
 const nomeDe = (id: string) => tecDe(id)?.n ?? "Pessoa sem ficha de técnico";
-/** Os ofícios do técnico pelos perfis do Catálogo (há nomes com « · » dentro: «Pladurista · tetos e divisórias»); sem perfis, o rótulo. */
-function oficiosDe(t: FichaTecnico | undefined, nomes: ReadonlyMap<string, string>): string[] {
-  if (!t) return [];
-  const ks = t.perfis?.length ? t.perfis : t.perfilId ? [t.perfilId] : [];
-  const L = [...new Set(ks.map((k) => nomes.get(k)).filter((x): x is string => !!x))];
-  if (L.length) return L.sort((a, b) => a.localeCompare(b, "pt", { sensitivity: "base" }));
-  return t.oficiosRotulo ? rotuloOficios(t).split(" · ").map((x) => x.trim()).filter(Boolean) : t.sk ? [t.sk] : [];
-}
 /** Quantos ofícios se mostram antes de «+N». */
 const OFICIOS_VISIVEIS = 4;
 const primeiro = (n: string) => n.split(" ")[0];

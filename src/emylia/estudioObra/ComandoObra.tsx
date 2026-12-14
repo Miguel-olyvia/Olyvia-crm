@@ -20,7 +20,8 @@ import { COR_FASE, FASES_OBRA } from "../fasesObra";
 import { custoObra } from "../custoObra";
 import { faseDosMateriais } from "../planoObra";
 import { LINHA_DEMOLICAO } from "../entulho";
-import { dataCurta } from "../planoObra";
+import { dataCurta, isoDia } from "../planoObra";
+import { useEquipaEmFoco } from "../equipa/listaEquipas";
 import { blocosForaDaObra, obrasDosTecnicos } from "../preparacaoObra";
 import { materiaisPorFase, partesDoFeito } from "../obraOps";
 import { porEncomendarDe } from "../encomendasAjuste";
@@ -596,6 +597,10 @@ export function AgendaEquipa({ ctx, d, dias, ir }: { ctx: Ctx; d: Negocio; dias:
   const [ini, setIni] = useState(() => segundaDe(antesDoArranque(p) ? arranqueDe(p)?.dia ?? hoje : hoje));
   const semana = Array.from({ length: 5 }, (_, j) => ini + j).filter((k) => k < dias.length);
   const pessoas = [...new Set(p.tasks.map((t) => t.tec).filter((x): x is string => !!x))];
+  // 14/12: o rato numa equipa (As equipas, mais abaixo) pinta aqui os dias desta semana em que ela está ocupada
+  const foco = useEquipaEmFoco();
+  const focoDia = (k: number) => (foco && dias[k] ? foco.dia(isoDia(dias[k])) : "livre");
+  const focoPresos = foco ? semana.filter((k) => focoDia(k) !== "livre") : [];
   const [arr, setArr] = useState<number | null>(null); // a tarefa a ser arrastada
   const [alvo, setAlvo] = useState<string | null>(null);
   const largar = (tec: string, k: number) => {
@@ -624,8 +629,10 @@ export function AgendaEquipa({ ctx, d, dias, ir }: { ctx: Ctx; d: Negocio; dias:
         <div className="min-w-[640px]">
           <div className="grid grid-cols-[172px_repeat(5,1fr)] border-b border-border text-xs text-muted-foreground">
             <div className="px-3 py-2">Pessoa</div>
-            {semana.map((k) => <div key={k} className={cn("px-2 py-2 text-center", k === hoje && p.estado === "em curso" && "font-semibold text-primary")}>{SEMANA[(dias[k].getDay() + 6) % 7] ?? ""} {dias[k].getDate()}{k === hoje && p.estado === "em curso" ? " · hoje" : ""}</div>)}
+            {semana.map((k) => <div key={k} className={cn("px-2 py-2 text-center transition-colors duration-150 motion-reduce:transition-none", k === hoje && p.estado === "em curso" && "font-semibold text-primary", focoDia(k) === "toda" ? "bg-amber-200/80 text-amber-950 dark:bg-amber-900/50 dark:text-amber-50" : focoDia(k) === "parte" && "bg-amber-100 text-amber-950 dark:bg-amber-900/30 dark:text-amber-50")}>{SEMANA[(dias[k].getDay() + 6) % 7] ?? ""} {dias[k].getDate()}{k === hoje && p.estado === "em curso" ? " · hoje" : ""}</div>)}
           </div>
+          {/* 14/12 (Rúben, na 1056: a semana só com o cabeçalho): sem ninguém com tarefas, diz porquê em vez de ficar vazia */}
+          {!pessoas.length && <p className="px-3 py-4 text-sm text-muted-foreground">Ainda ninguém tem tarefas nesta obra. Traga uma equipa em «As equipas», aqui em baixo, e cada pessoa aparece com a sua semana.</p>}
           {pessoas.map((tec) => {
             const fora = blocosForaDaObra(tec, semana.map((k) => dias[k]), obras, deFerias);
             return (
@@ -660,6 +667,13 @@ export function AgendaEquipa({ ctx, d, dias, ir }: { ctx: Ctx; d: Negocio; dias:
           })}
         </div>
       </div>
+      {/* a linha da equipa em foco: sempre com o mesmo espaço, para a página não saltar ao passar o rato */}
+      <p role="status" className="hidden min-h-5 text-xs text-muted-foreground sm:block">
+        {foco ? (focoPresos.length
+          ? <><span className="font-medium text-foreground">{foco.nome}</span>: alguém ocupado em {focoPresos.map((k) => `${SEMANA[(dias[k].getDay() + 6) % 7] ?? ""} ${dias[k].getDate()}`).join(", ")} (a cor nos dias, em cima).</>
+          : <><span className="font-medium text-foreground">{foco.nome}</span>: livre nesta semana.</>)
+          : "Passe o rato numa equipa, mais abaixo, para ver aqui os dias em que está ocupada."}
+      </p>
       {arr != null && <p className="text-xs text-muted-foreground">A largar «{nomeCurtoTarefa(p.tasks[arr]?.nome ?? "")}»: azul, a pessoa está livre; vermelho, está noutra obra ou de férias.</p>}
     </section>
   );

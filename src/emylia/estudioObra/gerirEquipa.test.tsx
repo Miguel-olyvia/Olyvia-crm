@@ -238,7 +238,9 @@ describe("o cartão da equipa no separador Equipa", () => {
   });
   it("o lápis do chip abre essa pessoa na mesma janela", async () => {
     montar();
-    fireEvent.click(screen.getByRole("button", { name: "Editar o nome e as funções de Marco Antunes" }));
+    // 14/12: a linha da equipa abre-se primeiro (os membros estão dentro)
+    fireEvent.click(screen.getByRole("button", { name: /^Assimporgás, 1 pessoa\./ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Editar o nome e as funções de Marco Antunes" }));
     const j = await screen.findByRole("dialog");
     expect(within(j).getByRole("heading", { name: "Marco Antunes" })).toBeTruthy();
     expect(within(j).getByRole("button", { name: "Voltar à Assimporgás" })).toBeTruthy();
