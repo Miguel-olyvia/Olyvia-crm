@@ -243,7 +243,7 @@ export function entradasDoDiario(d: Negocio, hoje = new Date()): EntradaVista[] 
       if (f.length <= CURTO && !f.includes("\n")) titulo = f;
       else {
         // a incidência fica com o nome do tipo (o essencial vai nas etiquetas); o resto com a primeira frase (ou linha)
-        titulo = tipo === "incidencia" ? (contexto ?? "Incidência") : primeiraFrase(f.split("\n")[0], 90);
+        titulo = tipo === "incidencia" ? (contexto ?? "Incidência") : primeiraFrase(f.split("\n")[0], 160);
         // o título já é a primeira frase: o texto fica com o resto (sem repetir)
         texto = f.startsWith(titulo) && !titulo.endsWith("…") ? f.slice(titulo.length).trim() : f;
       }
