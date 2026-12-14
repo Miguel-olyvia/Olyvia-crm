@@ -137,7 +137,7 @@ function dadosDaOrganizacao() {
  * O que o calculo le de cada relatorio (sem as funcoes). Os `dias` (31 por pessoa) entram por uma impressao digital (sha256 do
  * JSON) para o snapshot ficar legivel; os totais e os estados entram por extenso.
  */
-function oQueOCalculoLe(r: Record<string, unknown>) {
+function oQueOCalculoLe(r: Record<string, unknown>): Record<string, unknown> & { diasSha256: string; numDias: number } {
   const { dias, ...resto } = Object.fromEntries(Object.entries(r).filter(([, v]) => typeof v !== "function"));
   return { ...resto, diasSha256: createHash("sha256").update(JSON.stringify(dias)).digest("hex"), numDias: (dias as unknown[]).length };
 }
