@@ -77,10 +77,12 @@ export interface CustoRhLinha {
   estimado: boolean;
   encargos: number;
   seguro: number;
+  /** A provisão de férias e Natal do mês (parte do custo mensal do RH). */
+  provisao?: number;
   avulsosMes: number;
   equipamentosMes: number;
   total: number | null;
-  /** Só se o RH já somar a comissão no total (fatia posterior do RH): a parte da comissão, para não a contar duas vezes. */
+  /** A comissão que o RH já somou ao total (`comissaoMes`): a maquete tira-a para não a contar duas vezes. */
   comissao?: number | null;
 }
 export interface CustoRh {

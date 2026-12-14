@@ -31,18 +31,19 @@ function Ponte({ mes, pessoaIds, aoChegar }: Props) {
   const linhas = useMemo<CustoRhLinha[]>(() => (recusado ? [] : r.linhas)
     .filter((l) => ids.has(l.pessoaId))
     .map((l) => {
-      const x = l as typeof l & { comissao?: number | null };
       return {
         pessoaId: l.pessoaId,
         retribuicao: l.retribuicao,
         estimado: l.estimadoPeloCargo !== undefined,
         encargos: n(l.encargos),
         seguro: n(l.seguro),
+        // a provisao de ferias e Natal faz parte do custo mensal do RH (cg_custo_mensal_pessoa tambem a conta)
+        provisao: n(l.provisaoMes),
         avulsosMes: n(l.avulsosMes),
         equipamentosMes: n(l.equipamentosMes),
         total: l.total,
-        // o RH ainda não soma a comissão; quando somar (fatia posterior), a maquete tira-a para não a contar duas vezes
-        ...(Object.prototype.hasOwnProperty.call(x, "comissao") ? { comissao: x.comissao ?? null } : {}),
+        // a comissao que o RH JA somou ao total (`comissaoMes`): a maquete tira-a para nao a contar duas vezes
+        ...(l.comissaoMes !== undefined ? { comissao: n(l.comissaoMes) } : {}),
       };
     }), [r.linhas, ids, recusado]);
 

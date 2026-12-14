@@ -442,7 +442,7 @@ const comRh = c => {
   if (!CMX || !c || c.extra) return null;
   const rh = CMM.rh.get(cmMesAtual()); if (!rh || rh.recusado || rh.aCarregar) return null;
   const L = (rh.linhas || []).find(l => String(l.pessoaId) === String(c.id)); if (!L || L.retribuicao == null) return null;
-  const v = (+L.retribuicao || 0) + (+L.encargos || 0) + (+L.seguro || 0);
+  const v = (+L.retribuicao || 0) + (+L.provisao || 0) + (+L.encargos || 0) + (+L.seguro || 0);
   return v > 0 ? { v, est: !!L.estimado } : null;
 };
 const comCusto = c => { const r = comRh(c); if (r) return r.v; return c && !c.extra && c.custo_mes > 0 ? c.custo_mes : null; };
@@ -2641,7 +2641,7 @@ function cmLinhaCom(c, d, rh) {
     // comissão confirmada é um lançamento manual do processamento, que o RH › Custos mostra nos avulsos: tira-se dos avulsos
     const temCom = Object.prototype.hasOwnProperty.call(L, "comissao");
     const noRh = temCom ? +L.comissao || 0 : 0, nosAvulsos = temCom ? 0 : conf || 0;
-    sal = L.retribuicao == null ? null : (+L.retribuicao || 0) + (+L.encargos || 0) + (+L.seguro || 0);
+    sal = L.retribuicao == null ? null : (+L.retribuicao || 0) + (+L.provisao || 0) + (+L.encargos || 0) + (+L.seguro || 0);
     eqav = (+L.equipamentosMes || 0) + (+L.avulsosMes || 0) - nosAvulsos;
     rhTot = L.total == null ? null : +L.total - noRh - nosAvulsos;
   }

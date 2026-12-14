@@ -29,7 +29,7 @@ const mes = (o: J = {}): J => ({
   sem_comercial: [120, 121],
   ...o,
 });
-const rhLinha = (o: J = {}) => ({ pessoaId: "p1", retribuicao: 1200, estimado: false, encargos: 285, seguro: 36, avulsosMes: 150, equipamentosMes: 20, total: 1691, ...o });
+const rhLinha = (o: J = {}) => ({ pessoaId: "p1", retribuicao: 1200, estimado: false, provisao: 200, encargos: 332.5, seguro: 36, avulsosMes: 150, equipamentosMes: 20, total: 1938.5, ...o });
 const custoRhCom = (linhas: J[], extra: Partial<CustoRh> = {}) => {
   const pedidos: string[] = [];
   const f = (m: string, cb: (c: CustoRh) => void) => { pedidos.push(m); setTimeout(() => cb({ mes: m, recusado: false, aCarregar: false, linhas, ...extra }), 5); return () => {}; };
@@ -51,13 +51,13 @@ describe("S4 · Mês a mês", () => {
     expect(c[2]).toMatch(eurRe("5000,00 €"));
     expect(c[3]).toMatch(eurRe("300,00 €"));
     expect(c[3]).toContain("difere do processamento");
-    expect(c[4]).toMatch(eurRe("1521,00 €")); // 1200 + 285 + 36, como no RH
+    expect(c[4]).toMatch(eurRe("1768,50 €")); // 1200 + provisão 200 + TSU 332,50 + seguro 36, como no RH
     expect(c[5]).toMatch(eurRe("450,00 €")); // renda 400 + despesas 50
     // equipamentos 20 + avulsos 150 − a comissão confirmada (100, é um lançamento manual que o RH mostra nos avulsos)
     expect(c[6]).toMatch(eurRe("70,00 €"));
     // custo = RH sem a comissão (1691 − 100) + viatura 450 + comissão 300 = 2341; margem − custo = 5000 − 2341 = 2659
-    expect(c[7]).toMatch(eurRe("2341,00 €"));
-    expect(c[8]).toMatch(eurRe("2659,00 €"));
+    expect(c[7]).toMatch(eurRe("2588,50 €"));
+    expect(c[8]).toMatch(eurRe("2411,50 €"));
     // quem saiu aparece com o distintivo, pelos negócios que fechou
     expect(linhaDe(raiz, "p9")[0]).toBe("Rui Saiu saiu");
     const card = txt(raiz.querySelector("#cmMes"));
@@ -109,7 +109,7 @@ describe("S4 · Mês a mês", () => {
     expect(t).toMatch(eurRe("16,00 €"));
     expect(t).toContain("RH › Custos");
     expect(t).toContain("Frota: AA-00-BB");
-    expect(t).toMatch(eurRe("2659,00 €"));
+    expect(t).toMatch(eurRe("2411,50 €"));
   });
 
   it("o mês escolhido fica guardado na sessão e o ‹ pede o mês anterior", async () => {
@@ -135,11 +135,11 @@ describe("S4 · Mês a mês", () => {
 
 describe("Custo do comercial = o do RH (pedido do PM)", () => {
   const celCusto = (raiz: HTMLElement) => { const tr = raiz.querySelector('#view table tbody tr[data-go="com:p1"]')!; const tds = tr.querySelectorAll("td"); return txt(tds[tds.length - 1]); };
-  it("com o RH do mês atual: o mesmo valor que a ficha (1200 + TSU 285 + seguro 36 = 1521,00 €), sem avulsos nem equipamentos, e «como no RH»", async () => {
+  it("com o RH do mês atual: o mesmo valor que a ficha (1200 + provisão 200 + TSU 332,50 + seguro 36 = 1768,50 €), sem avulsos nem equipamentos, e «como no RH»", async () => {
     const rh = custoRhCom([rhLinha()]);
     const { raiz } = await montar("#/comerciais", { respostas: { cg_comissao_regras_ler: regras(), cg_ler_comissoes: mes() }, custoRh: rh.f });
     await espera(80);
-    expect(celCusto(raiz)).toMatch(eurRe("1521,00 €"));
+    expect(celCusto(raiz)).toMatch(eurRe("1768,50 €"));
     expect(celCusto(raiz)).toContain("como no RH");
     expect(celCusto(raiz)).not.toContain("estimado pelo cargo");
   });
@@ -147,7 +147,7 @@ describe("Custo do comercial = o do RH (pedido do PM)", () => {
     const rh = custoRhCom([rhLinha({ avulsosMes: 0, equipamentosMes: 0, total: 1821, comissao: 300, estimado: true })]);
     const { raiz } = await montar("#/comerciais", { respostas: { cg_comissao_regras_ler: regras(), cg_ler_comissoes: mes() }, custoRh: rh.f });
     await espera(80);
-    expect(celCusto(raiz)).toMatch(eurRe("1521,00 €"));
+    expect(celCusto(raiz)).toMatch(eurRe("1768,50 €"));
     expect(celCusto(raiz)).toContain("estimado pelo cargo");
   });
   it("sem acesso ao RH: o valor de cg_ler_base, como antes (e «estimado pelo cargo» se a base o disser)", async () => {

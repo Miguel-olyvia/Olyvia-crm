@@ -9,7 +9,7 @@ vi.mock("@/components/rh-exemplo/custo/useCustoDaPessoa", () => ({ useCustoDaOrg
 vi.mock("@/components/rh-exemplo/processamento/useCalculoReal", () => ({ RecolhaDeAssiduidade: () => <span data-recolha="1" /> }));
 const { default: CustoRhComerciais } = await import("./comissoes/CustoRhComerciais");
 
-const linha = (id: string, o: J = {}) => ({ pessoaId: id, nome: id, retribuicao: 1200, encargos: 285, seguro: 36, avulsosMes: 10, equipamentosMes: 5, total: 1536, ...o });
+const linha = (id: string, o: J = {}) => ({ pessoaId: id, nome: id, retribuicao: 1200, provisaoMes: 200, encargos: 332.5, seguro: 36, avulsosMes: 10, equipamentosMes: 5, total: 1783.5, ...o });
 const base = (o: J = {}): J => ({
   linhas: [linha("p1"), linha("p2", { estimadoPeloCargo: { cargo: "Comercial" } }), linha("tec")],
   semPermissaoCusto: false, baseACarregar: false, gravadosACarregar: false, fechado: false, ano: 2026, mesNum: 12,
@@ -26,7 +26,7 @@ describe("CustoRhComerciais", () => {
     const ultimo = recebidos[recebidos.length - 1]!;
     expect(ultimo).toMatchObject({ mes: "2026-12", recusado: false, aCarregar: false });
     expect(ultimo.linhas.map((l) => l.pessoaId)).toEqual(["p1", "p2"]);
-    expect(ultimo.linhas[0]).toEqual({ pessoaId: "p1", retribuicao: 1200, estimado: false, encargos: 285, seguro: 36, avulsosMes: 10, equipamentosMes: 5, total: 1536 });
+    expect(ultimo.linhas[0]).toEqual({ pessoaId: "p1", retribuicao: 1200, estimado: false, encargos: 332.5, seguro: 36, provisao: 200, avulsosMes: 10, equipamentosMes: 5, total: 1783.5 });
     expect(ultimo.linhas[1]!.estimado).toBe(true);
   });
 
@@ -38,8 +38,8 @@ describe("CustoRhComerciais", () => {
     expect(container.querySelector("[data-recolha]")).toBeNull();
   });
 
-  it("a calcular enquanto há pessoas pendentes; o campo «comissao» do RH passa se existir", () => {
-    estado = base({ calculo: { retribuicoesHook: { recusado: false }, pessoasACarregar: false, aCarregar: false, pendentes: 2 }, linhas: [linha("p1", { comissao: 300 })] });
+  it("a calcular enquanto há pessoas pendentes; a comissão que o RH já somou («comissaoMes») passa como «comissao»", () => {
+    estado = base({ calculo: { retribuicoesHook: { recusado: false }, pessoasACarregar: false, aCarregar: false, pendentes: 2 }, linhas: [linha("p1", { comissaoMes: 300, comissao: { valor: 300, estado: "calculada" } })] });
     const recebidos: CustoRh[] = [];
     render(<CustoRhComerciais mes="2026-12" pessoaIds={["p1"]} aoChegar={(c) => recebidos.push(c)} />);
     expect(recebidos[recebidos.length - 1]!.aCarregar).toBe(true);
