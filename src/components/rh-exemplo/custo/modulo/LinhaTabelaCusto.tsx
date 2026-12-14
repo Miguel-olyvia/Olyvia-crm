@@ -23,6 +23,20 @@ interface Props {
   expandida: boolean;
   aoAbrir: (id: string) => void;
   aoAlternar: (id: string) => void;
+  /** A tabela mostra a coluna «Comissão» (alguém tem comissão no mês). */
+  comComissao?: boolean;
+}
+
+/** A comissão que entrou no total e, por baixo, o estado (a «não confirmada no fecho» mostra 0 € e di-lo). */
+function Comissao({ linha }: { linha: LinhaCusto }) {
+  const { t } = useTranslation();
+  if (!linha.comissao) return <>{euros(0, "—")}</>;
+  return (
+    <>
+      {euros(linha.comissaoMes ?? 0, "—")}
+      <span className="block text-xs leading-4 text-muted-foreground">{t(`rhCustos.comissao.estado.${linha.comissao.estado}`)}</span>
+    </>
+  );
 }
 
 function Equipamentos({ linha }: { linha: LinhaCusto }) {
@@ -81,7 +95,7 @@ function CelulaComposicao({ linha, expandida, idDetalhe, aoAlternar }: CelulaCom
   );
 }
 
-export function LinhaTabelaCusto({ linha, expandida, aoAbrir, aoAlternar }: Props) {
+export function LinhaTabelaCusto({ linha, expandida, aoAbrir, aoAlternar, comComissao = false }: Props) {
   const { t } = useTranslation();
   const sem = t("rhCustos.semValor");
   const eur = (v: number | null) => euros(v, sem);
@@ -102,6 +116,8 @@ export function LinhaTabelaCusto({ linha, expandida, aoAbrir, aoAlternar }: Prop
         </TableCell>
         <TableCell className={NUMERO}>{eur(linha.retribuicao === null ? null : linha.encargos)}</TableCell>
         <TableCell className={NUMERO}>{eur(linha.avulsosMes)}</TableCell>
+        {comComissao && <TableCell className={NUMERO}><Comissao linha={linha} /></TableCell>}
+        <TableCell className={NUMERO}>{eur(linha.retribuicao === null ? null : linha.provisaoMes)}</TableCell>
         <TableCell className={NUMERO}><Equipamentos linha={linha} /></TableCell>
         <TableCell className={NUMERO}>{eur(linha.retribuicao === null ? null : linha.seguro)}</TableCell>
         <TableCell className={cn(NUMERO, "font-bold text-violet-700 dark:text-violet-300")}>{eur(linha.total)}</TableCell>
@@ -110,10 +126,10 @@ export function LinhaTabelaCusto({ linha, expandida, aoAbrir, aoAlternar }: Prop
       </TableRow>
       {expandida && (
         <TableRow id={idDetalhe} className="bg-primary/[0.035] hover:bg-primary/[0.035] dark:bg-primary/10 dark:hover:bg-primary/10">
-          <TableCell colSpan={10} className="px-5 py-5">
+          <TableCell colSpan={comComissao ? 12 : 11} className="px-5 py-5">
             <p className="mb-3 text-base font-extrabold tracking-[-0.01em] text-violet-950 dark:text-violet-100">{t("rhCustos.comp.titulo", { nome: linha.nome })}</p>
             <BarraComposicao partes={linha.composicao} titulo={t("rhCustos.comp.titulo", { nome: linha.nome })} />
-            <ItensDoMes pessoaId={linha.pessoaId} />
+            <ItensDoMes pessoaId={linha.pessoaId} comissao={linha.comissao} />
           </TableCell>
         </TableRow>
       )}

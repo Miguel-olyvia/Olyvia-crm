@@ -31,6 +31,15 @@ const estado = vi.hoisted(() => ({
   periodosCargo: [] as unknown[],
   periodosErro: false,
   periodosACarregar: false,
+  // As comissoes do mes (`useComissoesDoMes`, simulado): o que a RPC devolveu e os pedidos feitos.
+  comissoes: { dados: null as unknown, aCarregar: false, indisponivel: false, erro: null as string | null },
+  pedidoComissoes: vi.fn(),
+}));
+vi.mock("./useComissoesDoMes", () => ({
+  useComissoesDoMes: (...args: unknown[]) => {
+    estado.pedidoComissoes(...args);
+    return estado.comissoes;
+  },
 }));
 
 // As regras do periodo da folha: sem regra (a base ainda sem as RPCs) o periodo e o mes de calendario.
@@ -158,6 +167,8 @@ beforeEach(() => {
   estado.periodosCargo = [];
   estado.periodosErro = false;
   estado.periodosACarregar = false;
+  estado.comissoes = { dados: null, aCarregar: false, indisponivel: false, erro: null };
+  estado.pedidoComissoes.mockClear();
 });
 
 describe("dividirMes", () => {
@@ -194,8 +205,9 @@ describe("useCustoDaPessoa: avulsos e horas da base", () => {
     expect(custo?.atual.avulsos).toBe(0);
     expect(custo?.atual.bruto).toBe(1240);
     // A TSU incide so sobre os 1200 (sem os km): 285; o custo = 1240 + 285 + seguro 0 (cargo sem seguro).
-    expect(custo?.atual.encargosTaxa).toBe(285);
-    expect(custo?.atual.total).toBe(1525);
+    // + provisao de ferias e Natal 1200 x 2/12 = 200 (na base da TSU): TSU 23,75 % x 1400 = 332,50; total 1240 + 200 + 332,50.
+    expect(custo?.atual.encargosTaxa).toBe(332.5);
+    expect(custo?.atual.total).toBe(1772.5);
     expect(custo?.atual.contas.linhas.find((l) => l.chave === "km")?.valor).toBe(40);
   });
 
@@ -273,7 +285,7 @@ describe("useCustoDaPessoa", () => {
     rerender();
     expect(result.current.custo?.taxaExcecao).toBe(10);
     expect(result.current.custo?.atual.encargosTaxa).toBeLessThan(antes);
-    expect(result.current.custo?.atual.encargosTaxa).toBeCloseTo(120, 2);
+    expect(result.current.custo?.atual.encargosTaxa).toBeCloseTo(140, 2);
   });
 
   it("pede os dados do custo so da pessoa, e so a quem pode ver; podeEditar exige ver e editar", () => {
@@ -568,7 +580,7 @@ describe("useCustoDaPessoa: mes fechado", () => {
     estado.equipamentosHook = { ...estado.equipamentosHook, equipamentos: [portatil()] };
     const { result } = renderHook(() => useCustoDaPessoa(PESSOA, MES));
     expect(result.current.custo?.atual.outrosCustos).toBeCloseTo(50, 2);
-    expect(result.current.custo?.atual.encargosTaxa).toBeCloseTo(1400 * 0.2375, 2);
+    expect(result.current.custo?.atual.encargosTaxa).toBeCloseTo((1400 + (1400 * 2) / 12) * 0.2375, 2);
   });
 
   it("pessoa sem linha gravada: aviso, sem retribuicao nem horas inventadas, nunca recalcula", () => {
@@ -952,10 +964,11 @@ describe("Custos: estimativa pelo motor do processamento (sem retribuicao, com s
     expect(linhaDe(linhas, "salarioBase")).toMatchObject({ valor: 760, estimado: true });
     expect(linhaDe(linhas, "subsidioAlimentacao")?.valor).toBe(123);
     expect(linhaDe(linhas, "iht")).toBeUndefined();
-    // TSU 23,75 % sobre 760 + 123 = 883 -> 209,71.
-    expect(custo.atual.contas.baseTsu).toBe(883);
-    expect(custo.atual.encargosTaxa).toBe(209.71);
-    expect(custo.atual.total).toBe(1092.71);
+    // Duodecimos por decidir: provisao inteira 760 x 2/12 = 126,67. TSU 23,75 % sobre 760 + 123 + 126,67 = 1 009,67 -> 239,80.
+    expect(linhaDe(linhas, "provisaoFeriasNatal")).toMatchObject({ valor: 126.67, estimado: true });
+    expect(custo.atual.contas.baseTsu).toBe(1009.67);
+    expect(custo.atual.encargosTaxa).toBe(239.8);
+    expect(custo.atual.total).toBe(1249.47);
   });
 
   it("com direito a IHT acrescenta 25 % do salario do cargo (190), fora da base da TSU", () => {
@@ -964,8 +977,8 @@ describe("Custos: estimativa pelo motor do processamento (sem retribuicao, com s
     expect(custo.retribuicaoMes).toBe(1073);
     expect(linhaDe(custo.atual.contas.linhas, "iht")).toMatchObject({ valor: 190, estimado: true });
     expect(linhaDe(custo.atual.contas.linhas, "salarioBase")?.valor).toBe(760);
-    expect(custo.atual.contas.baseTsu).toBe(883);
-    expect(custo.atual.encargosTaxa).toBe(209.71);
+    expect(custo.atual.contas.baseTsu).toBe(1009.67);
+    expect(custo.atual.encargosTaxa).toBe(239.8);
   });
 
   it("com retribuicao (caso Rui: 1200 + IHT 300) fica igual: o motor estimado nem e chamado e a TSU so incide nos 1200", () => {
@@ -980,7 +993,8 @@ describe("Custos: estimativa pelo motor do processamento (sem retribuicao, com s
     expect(linhaDe(custo.atual.contas.linhas, "salarioBase")).toMatchObject({ valor: 1200 });
     expect(linhaDe(custo.atual.contas.linhas, "salarioBase")?.estimado).toBeUndefined();
     expect(linhaDe(custo.atual.contas.linhas, "iht")?.valor).toBe(300);
-    expect(custo.atual.encargosTaxa).toBe(285);
+    // A TSU incide nos 1200 + provisao 200 (o IHT fica fora).
+    expect(custo.atual.encargosTaxa).toBe(332.5);
   });
 
   it("mes passado e sem cargo ficam como antes: sem valor, com a razao, e o motor estimado nao e chamado", () => {
@@ -1371,4 +1385,105 @@ describe("AbaCusto: dias e horas do subsidio de alimentacao e das faltas", () =>
     await renderAba();
     expect(screen.queryByText(/O detalhe de dias e horas só existe/)).not.toBeInTheDocument();
   });
+});
+
+// ---- Comissao comercial (cg_comissoes_rh): nunca as duas, os lancamentos da comissao saem dos avulsos, modulo = ficha ----
+describe("comissao comercial no custo", () => {
+  const COD = "cod-com";
+  const linhaNeg = { negocio_id: "n1", numero: 1101, evento: "fecho", base_valor: 6000, margem_eur: 6000, margem_pct: 30, escalao: { i: 1, de: 25, ate: null, taxa: 5 }, comissao_total: 300, valor: 300 };
+  const comissoesCom = (pessoas: unknown[]) => ({
+    dados: { mes: MES, codigo: { id: COD, codigo: "COM", nome: "Comissão", activo: true }, periodo: { id: "per", estado: "aberto" }, pessoas },
+    aCarregar: false, indisponivel: false, erro: null,
+  });
+  const calc = (pessoa: string, calculada: number) => ({ pessoa_id: pessoa, calculada, confirmada: null, estado: "por_confirmar", linhas: [linhaNeg] });
+
+  it("pede as comissoes do mes da pessoa (ficha) e da organizacao (modulo)", () => {
+    renderHook(() => useCustoDaPessoa(PESSOA, MES));
+    expect(estado.pedidoComissoes).toHaveBeenCalledWith(MES, "p-tiago");
+    estado.organizacao = { pessoasActivas: [], resultados: new Map(), retribuicoesHook: { recusado: false }, ...dadosDoMes() };
+    renderHook(() => useCustoDaOrganizacao(MES));
+    expect(estado.pedidoComissoes).toHaveBeenCalledWith(MES);
+  });
+
+  it("a calculada entra no total, na retribuicao e na base da TSU (o seguro nao)", () => {
+    estado.comissoes = comissoesCom([calc("p-tiago", 300)]);
+    const { result } = renderHook(() => useCustoDaPessoa(PESSOA, MES));
+    const c = result.current.custo!;
+    expect(c.comissao).toMatchObject({ estado: "calculada", valor: 300, entraNoTotal: true });
+    expect(c.atual.comissao).toBe(300);
+    expect(c.atual.bruto).toBe(1500);
+    // TSU 23,75 % sobre 1200 + 300 (comissao) + 200 (provisao) = 403,75; sem seguro no cargo.
+    expect(c.atual.encargosTaxa).toBe(403.75);
+    expect(c.atual.total).toBe(2103.75);
+    expect(c.atual.contas.linhas.find((l) => l.chave === "comissao")).toMatchObject({ valor: 300, estadoComissao: "calculada" });
+  });
+
+  it("com o lancamento da comissao confirmado: sai dos avulsos, conta so na comissao (uma vez), e a calculada fica so como diferenca", () => {
+    estado.comissoes = comissoesCom([calc("p-tiago", 300)]);
+    estado.pessoa = {
+      ...estado.pessoa,
+      resultado: calculoReal(1580, { lancamentosPontuais: 380 }),
+      dados: dadosDoMes([lancamento("c1", "p-tiago", 280, { codigo_processamento_id: COD }), lancamento("l1", "p-tiago", 100)]),
+    };
+    const { result } = renderHook(() => useCustoDaPessoa(PESSOA, MES));
+    const c = result.current.custo!;
+    expect(c.avulsos.map((a) => a.id)).toEqual(["l1"]);
+    expect(c.atual.avulsos).toBe(100);
+    expect(c.comissao).toMatchObject({ estado: "confirmada", valor: 280, calculada: 300, diferenca: -20, lancamentoIds: ["c1"] });
+    // 1200 + 100 (avulso) + 280 (comissao) = 1580, o mesmo bruto do processamento: nada contado duas vezes.
+    expect(c.atual.bruto).toBe(1580);
+  });
+
+  it("enquanto as comissoes carregam o custo diz que esta a carregar (ficha e modulo)", () => {
+    estado.comissoes = { dados: null, aCarregar: true, indisponivel: false, erro: null };
+    expect(renderHook(() => useCustoDaPessoa(PESSOA, MES)).result.current.aCarregar).toBe(true);
+    estado.organizacao = { pessoasActivas: [], resultados: new Map(), retribuicoesHook: { recusado: false }, ...dadosDoMes() };
+    expect(renderHook(() => useCustoDaOrganizacao(MES)).result.current.baseACarregar).toBe(true);
+  });
+
+  it("sem a funcao na base (indisponivel) tudo fica como antes e o lancamento com qualquer codigo continua avulso", () => {
+    estado.comissoes = { dados: null, aCarregar: false, indisponivel: true, erro: null };
+    estado.pessoa = { ...estado.pessoa, resultado: calculoReal(1300, { lancamentosPontuais: 100 }), dados: dadosDoMes([lancamento("c1", "p-tiago", 100, { codigo_processamento_id: COD })]) };
+    const { result } = renderHook(() => useCustoDaPessoa(PESSOA, MES));
+    expect(result.current.custo?.comissao).toBeUndefined();
+    expect(result.current.custo?.atual.avulsos).toBe(100);
+    expect(result.current.custo?.atual.bruto).toBe(1300);
+  });
+
+  it("o modulo e a ficha dao o mesmo custo, ao centimo, com comissao calculada e confirmada", () => {
+    estado.comissoes = comissoesCom([calc("p-tiago", 333.33), calc("p-ines", 120.5)]);
+    const lancs = [lancamento("c9", "p-ines", 99.99, { codigo_processamento_id: COD }), lancamento("l1", "p-tiago", 10)];
+    const resultados = new Map([["p-tiago", calculoReal(1210, { lancamentosPontuais: 10 })], ["p-ines", calculoReal(1199.99, { lancamentosPontuais: 99.99 })]]);
+    estado.organizacao = {
+      pessoasActivas: [{ id: "p-tiago", nome_completo: "Tiago", cargo: null, cargo_id: null, local_id: null }, { id: "p-ines", nome_completo: "Ines", cargo: null, cargo_id: null, local_id: null }],
+      resultados, retribuicoesHook: { recusado: false }, ...dadosDoMes(lancs),
+    };
+    const linhas = renderHook(() => useCustoDaOrganizacao(MES)).result.current.linhas;
+    for (const id of ["p-tiago", "p-ines"]) {
+      estado.pessoa = { ...estado.pessoa, resultado: resultados.get(id), dados: dadosDoMes(lancs) };
+      const ficha = renderHook(() => useCustoDaPessoa({ id, nome_completo: id, cargo: null, cargo_id: null, local_id: null } as never, MES)).result.current.custo!;
+      const linha = linhas.find((l) => l.pessoaId === id)!;
+      expect(Math.round(ficha.atual.total! * 100)).toBe(Math.round(linha.total! * 100));
+      expect(ficha.atual.comissao).toBe(linha.comissaoMes);
+      expect(ficha.atual.avulsos).toBe(linha.avulsosMes);
+    }
+    expect(linhas.find((l) => l.pessoaId === "p-ines")?.comissao?.estado).toBe("confirmada");
+    expect(linhas.find((l) => l.pessoaId === "p-tiago")?.comissaoMes).toBe(333.33);
+  });
+
+  it("a aba mostra a linha «Comissão» nas contas e o detalhe por negocio", async () => {
+    window.localStorage.setItem("language", "pt");
+    estado.comissoes = comissoesCom([calc("p-tiago", 300)]);
+    const { AbaCusto } = await import("./AbaCusto");
+    render(
+      <LanguageProvider>
+        <AbaCusto pessoa={PESSOA} ctx={{ nomePorPessoaId: new Map(), minhaPessoaId: null } as never} ficha={null as never} />
+      </LanguageProvider>,
+    );
+    const tabela = screen.getByRole("table", { name: /Contas do custo de/ });
+    expect(within(tabela).getByRole("rowheader", { name: /Comissão/ })).toHaveTextContent(/calculada/);
+    expect(screen.getByText("A comissão comercial entra na retribuição e também na base da TSU (não no seguro).")).toBeInTheDocument();
+    const detalhe = screen.getByRole("list", { name: "Comissão por negócio" });
+    expect(detalhe).toHaveTextContent(/Nº 1101 · margem 6000,00\s€ \(30\s%\) · escalão 5\s% → 300,00\s€/);
+  }, 20000);
 });

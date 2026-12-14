@@ -27,35 +27,36 @@ const contexto = (parcial: Partial<ContextoCusto> = {}): ContextoCusto => ({
 });
 
 describe("o custo de uma pessoa num mês", () => {
-  it("separa a TSU e o seguro do cargo sem perder um cêntimo: TSU 285 (sobre 1 200, os avulsos ficam fora) + seguro 18 (1,5 % de 1 200) = 303", () => {
+  it("separa a TSU e o seguro do cargo sem perder um cêntimo: TSU 332,50 (sobre 1 200 + provisao 200, os avulsos ficam fora) + seguro 18 (1,5 % de 1 200) = 350,50", () => {
     const r = custoDaPessoaNoMes(pessoa(), contexto());
-    expect(r.encargos).toBe(303);
+    expect(r.encargos).toBe(350.5);
     expect(r.seguro).toBe(18);
-    expect(r.encargosTaxa).toBe(285);
+    expect(r.encargosTaxa).toBe(332.5);
+    expect(r.provisao).toBe(200);
     expect(r.encargosTaxa + r.seguro).toBe(r.encargos);
   });
 
-  it("o total é retribuição + avulsos + TSU + seguro + equipamentos (1200 + 100 + 285 + 18 + 25 = 1628)", () => {
+  it("o total é retribuição + avulsos + provisão + TSU + seguro + equipamentos (1200 + 100 + 200 + 332,50 + 18 + 25 = 1875,50)", () => {
     const r = custoDaPessoaNoMes(pessoa(), contexto());
     expect(r.avulsos).toBe(100);
     expect(r.outrosCustos).toBe(25);
     expect(r.nEquipamentos).toBe(1);
-    expect(r.total).toBe(1628);
+    expect(r.total).toBe(1875.5);
   });
 
   it("só conta o que é da pessoa: avulsos e equipamentos de outra pessoa ficam de fora", () => {
     const r = custoDaPessoaNoMes(pessoa(), contexto({ avulsos: [{ ...km, pessoaId: "p2" }], equipamentos: [{ ...portatil, pessoaId: "p2" }] }));
-    expect(r).toMatchObject({ avulsos: 0, outrosCustos: 0, nEquipamentos: 0, total: 1503 });
+    expect(r).toMatchObject({ avulsos: 0, outrosCustos: 0, nEquipamentos: 0, total: 1750.5 });
   });
 
   it("a exceção de taxa da pessoa muda os encargos", () => {
     const r = custoDaPessoaNoMes(pessoa(), contexto({ excecoes: { p1: 10 } }));
-    expect(r.encargosTaxa).toBe(120);
+    expect(r.encargosTaxa).toBe(140);
   });
 
   it("cargo sem seguro: sem seguro e o custo so leva a TSU", () => {
     const r = custoDaPessoaNoMes(pessoa({ seguroPct: null }), contexto({ avulsos: [], equipamentos: [] }));
-    expect(r).toMatchObject({ seguro: 0, encargosTaxa: 285, total: 1485 });
+    expect(r).toMatchObject({ seguro: 0, encargosTaxa: 332.5, total: 1732.5 });
   });
 
   it("cargo com 5 %: o seguro e 5 % do salario base, mesmo com avulsos na retribuicao", () => {
@@ -79,14 +80,14 @@ describe("o custo de uma pessoa num mês", () => {
 describe("a linha e a composição", () => {
   it("o custo por hora é o total a dividir pelas horas previstas do mês", () => {
     const linha = montarLinhaCusto(pessoa(), contexto());
-    // Setembro de 2026 tem 22 dias úteis: 22 x 40 / 5 = 176 h; 1628 / 176 = 9,25.
-    expect(linha.porHora).toBe(9.25);
+    // Setembro de 2026 tem 22 dias úteis: 22 x 40 / 5 = 176 h; 1875,50 / 176 = 10,66.
+    expect(linha.porHora).toBe(10.66);
   });
 
   it("a composição tem uma percentagem por parte e fecha em 100 (com a tolerância de uma casa)", () => {
     const partes = montarLinhaCusto(pessoa(), contexto()).composicao;
-    expect(partes.map((p) => p.chave)).toEqual(["retribuicao", "avulsos", "encargos", "seguro", "equipamentos"]);
-    expect(partes[0]).toMatchObject({ valor: 1200, pct: 73.7 });
+    expect(partes.map((p) => p.chave)).toEqual(["retribuicao", "avulsos", "provisao", "encargos", "seguro", "equipamentos"]);
+    expect(partes[0]).toMatchObject({ valor: 1200, pct: 64 });
     expect(Math.abs(partes.reduce((s, p) => s + p.pct, 0) - 100)).toBeLessThan(0.5);
   });
 
@@ -108,13 +109,14 @@ describe("os totais da organização", () => {
     expect(t.pessoas).toBe(3);
     expect(t.retribuicao).toBe(3200);
     expect(t.semValor).toBe(1);
-    // 1628 (Inês) + 2505 (Rui: 2000 + 475 de TSU + 30 de seguro); quem não tem retribuição não soma.
-    expect(t.total).toBe(4133);
+    // 1875,50 (Inês) + 2917,50 (Rui: 2000 + 333,33 de provisão + 554,17 de TSU + 30 de seguro); quem não tem retribuição não soma.
+    expect(t.total).toBe(4793);
+    expect(t.provisao).toBe(533.33);
   });
 
   it("a soma das partes é o total (sem contar quem não tem retribuição)", () => {
     const t = totaisDaOrganizacao(linhas().slice(0, 2));
-    expect(Math.round((t.retribuicao + t.encargos + t.seguro + t.avulsos + t.equipamentos) * 100)).toBe(Math.round(t.total * 100));
+    expect(Math.round((t.retribuicao + t.encargos + t.seguro + t.avulsos + t.provisao + t.equipamentos) * 100)).toBe(Math.round(t.total * 100));
   });
 });
 

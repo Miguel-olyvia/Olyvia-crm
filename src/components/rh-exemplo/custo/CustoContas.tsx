@@ -2,6 +2,8 @@
  * «As contas do mes»: o custo da pessoa passo a passo, numa tabela (salario base, duodecimos, extras, IHT, km, ajudas, manuais,
  * a retribuicao, a TSU, o seguro do cargo, os equipamentos e o custo total), cada linha com a sua formula. Mostra o que o calculo
  * devolveu, nunca outra conta: as linhas vem de `contasDoMes` com a entrada que o proprio custo usou, por isso a soma bate.
+ * A provisao de ferias e Natal (um custo, nao um pagamento) vem logo a seguir a retribuicao e entra na base da TSU.
+ * A comissao comercial (quando entra no total) e uma linha propria, «Comissao», com o distintivo calculada/confirmada.
  * Num mes fechado so a retribuicao e as horas sao as gravadas no fecho; a TSU, o seguro e os equipamentos sao os de hoje, e o ecra di-lo.
  */
 import { Seccao } from "@/components/ficha-comum/Seccao";
@@ -12,6 +14,7 @@ import { cn } from "@/lib/utils";
 import type { CustoDaPessoa } from "./custoLido";
 import { euros, nomeDoMes } from "./formato";
 import { DiasDaConta } from "./DiasDaConta";
+import { MarcaEstadoComissao } from "./CustoComissao";
 import { useContasDoMes } from "./useContasDoMes";
 
 interface CustoContasProps {
@@ -54,6 +57,7 @@ export function CustoContas({ custo, nome, fechado }: CustoContasProps) {
                 <tr key={l.chave} className={cn("border-b border-border/60 align-baseline", eFecho(l) && "border-t font-semibold")}>
                   <th scope="row" className="py-1.5 pr-3 text-left font-normal">
                     <span className={cn(eFecho(l) && "font-semibold")}>{eFecho(l) ? "= " : ""}{t(`rhContas.linha.${l.chave}`, l.rotuloParams)}</span>
+                    {l.estadoComissao && <span className="ml-2"><MarcaEstadoComissao estado={l.estadoComissao} /></span>}
                     {l.nota && <span className="block text-xs font-normal text-muted-foreground">{t(`rhContas.nota.${l.nota}`)}</span>}
                   </th>
                   <td className="py-1.5 pr-3 text-muted-foreground tabular-nums">
@@ -73,6 +77,8 @@ export function CustoContas({ custo, nome, fechado }: CustoContasProps) {
       {contas.linhas.length > 0 && (
         <div className="mt-2 space-y-1 text-xs text-muted-foreground">
           <p>{t("rhContas.notaTsu")}</p>
+          {contas.linhas.some((l) => l.chave === "comissao") && <p>{t("rhContas.notaTsuComissao")}</p>}
+          {contas.linhas.some((l) => l.chave === "provisaoFeriasNatal") && <p>{t("rhContas.notaProvisao")}</p>}
           {estimado && <p>{t("rhContas.notaEstimado")}</p>}
           {fechado && semDetalhe && <p role="status">{t("rhContas.semDetalheFechado")}</p>}
         </div>

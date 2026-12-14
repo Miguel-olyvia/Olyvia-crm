@@ -10,6 +10,8 @@ const PONTO: Record<string, string> = {
   retribuicao: "bg-primary",
   encargos: "bg-sky-600 dark:bg-sky-400",
   avulsos: "bg-amber-500 dark:bg-amber-400",
+  comissao: "bg-violet-500 dark:bg-violet-300",
+  provisao: "bg-teal-600 dark:bg-teal-400",
   equipamentos: "bg-rose-600 dark:bg-rose-400",
   pessoas: "bg-violet-400 dark:bg-violet-300",
 };
@@ -36,6 +38,8 @@ export function CabecalhoTotais({ totais }: { totais: TotaisCusto }) {
     { chave: "retribuicao", valor: eur(totais.retribuicao), notas: incluiEstimados },
     { chave: "encargos", valor: eur(totais.encargos + totais.seguro), notas: incluiEstimados },
     { chave: "avulsos", valor: eur(totais.avulsos) },
+    ...(totais.comissao !== 0 ? [{ chave: "comissao", valor: eur(totais.comissao) }] : []),
+    { chave: "provisao", valor: eur(totais.provisao), notas: incluiEstimados },
     { chave: "equipamentos", valor: eur(totais.equipamentos), notas: [t("rhCustos.totais.equipamentosN", { n: totais.nEquipamentos })] },
     { chave: "pessoas", valor: String(totais.pessoas) },
   ];

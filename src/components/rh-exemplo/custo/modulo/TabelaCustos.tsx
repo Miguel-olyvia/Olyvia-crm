@@ -25,6 +25,8 @@ const COLUNAS: ReadonlyArray<{ coluna: ColunaCusto | null; chave: string; numeri
   { coluna: "retribuicao", chave: "retribuicao", numerica: true },
   { coluna: "encargos", chave: "encargos", numerica: true },
   { coluna: "avulsosMes", chave: "avulsos", numerica: true },
+  { coluna: "comissaoMes", chave: "comissao", numerica: true },
+  { coluna: "provisaoMes", chave: "provisao", numerica: true },
   { coluna: "equipamentosMes", chave: "equipamentos", numerica: true },
   { coluna: "seguro", chave: "seguro", numerica: true },
   { coluna: "total", chave: "total", numerica: true },
@@ -35,14 +37,18 @@ const COLUNAS: ReadonlyArray<{ coluna: ColunaCusto | null; chave: string; numeri
 interface CabecalhoProps {
   ordem: Ordem;
   aoOrdenar: (coluna: ColunaCusto) => void;
+  comComissao: boolean;
 }
 
-function Cabecalho({ ordem, aoOrdenar }: CabecalhoProps) {
+/** A coluna «Comissão» só aparece quando alguém tem comissão no mês. */
+const colunasDe = (comComissao: boolean) => (comComissao ? COLUNAS : COLUNAS.filter((c) => c.coluna !== "comissaoMes"));
+
+function Cabecalho({ ordem, aoOrdenar, comComissao }: CabecalhoProps) {
   const { t } = useTranslation();
   return (
     <TableHeader>
       <TableRow>
-        {COLUNAS.map(({ coluna, chave, numerica }) => {
+        {colunasDe(comComissao).map(({ coluna, chave, numerica }) => {
           const rotulo = t(`rhCustos.col.${chave}`);
           const ativa = coluna !== null && ordem.coluna === coluna;
           const Seta = !ativa ? ChevronsUpDown : ordem.sentido === "asc" ? ArrowUp : ArrowDown;
@@ -69,7 +75,7 @@ function Cabecalho({ ordem, aoOrdenar }: CabecalhoProps) {
   );
 }
 
-function LinhaTotais({ totais, n }: { totais: TotaisCusto; n: number }) {
+function LinhaTotais({ totais, n, comComissao }: { totais: TotaisCusto; n: number; comComissao: boolean }) {
   const { t } = useTranslation();
   const eur = (v: number) => euros(v, "—");
   const celula = "px-3 py-3 text-right text-sm font-bold tabular-nums";
@@ -80,6 +86,8 @@ function LinhaTotais({ totais, n }: { totais: TotaisCusto; n: number }) {
         <TableCell className={celula}>{eur(totais.retribuicao)}</TableCell>
         <TableCell className={celula}>{eur(totais.encargos)}</TableCell>
         <TableCell className={celula}>{eur(totais.avulsos)}</TableCell>
+        {comComissao && <TableCell className={celula}>{eur(totais.comissao)}</TableCell>}
+        <TableCell className={celula}>{eur(totais.provisao)}</TableCell>
         <TableCell className={celula}>{eur(totais.equipamentos)}</TableCell>
         <TableCell className={celula}>{eur(totais.seguro)}</TableCell>
         <TableCell className={cn(celula, "text-violet-700 dark:text-violet-300")} data-testid="rhcustos-linha-total">{eur(totais.total)}</TableCell>
@@ -109,6 +117,7 @@ export function TabelaCustos({ linhas, totais, mesTexto, ordem, aoOrdenar, aoAbr
     return novo;
   });
 
+  const comComissao = linhas.some((l) => l.comissao !== undefined);
   if (linhas.length === 0) {
     return (
       <div className="flex flex-col items-center gap-3.5 px-5 py-14 text-center">
@@ -120,11 +129,11 @@ export function TabelaCustos({ linhas, totais, mesTexto, ordem, aoOrdenar, aoAbr
   return (
     <div className={TABELA_RH}>
       <Table density="compact" aria-label={t("rhCustos.tabela", { mes: mesTexto })}>
-        <Cabecalho ordem={ordem} aoOrdenar={aoOrdenar} />
+        <Cabecalho ordem={ordem} aoOrdenar={aoOrdenar} comComissao={comComissao} />
         <TableBody>
-          {linhas.map((l) => <LinhaTabelaCusto key={l.pessoaId} linha={l} expandida={expandidas.has(l.pessoaId)} aoAbrir={aoAbrir} aoAlternar={alternar} />)}
+          {linhas.map((l) => <LinhaTabelaCusto key={l.pessoaId} linha={l} expandida={expandidas.has(l.pessoaId)} aoAbrir={aoAbrir} aoAlternar={alternar} comComissao={comComissao} />)}
         </TableBody>
-        <LinhaTotais totais={totais} n={linhas.length} />
+        <LinhaTotais totais={totais} n={linhas.length} comComissao={comComissao} />
       </Table>
     </div>
   );

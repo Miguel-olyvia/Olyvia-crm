@@ -1,4 +1,7 @@
-/** Na linha aberta do módulo «Custos»: o que conta neste mês para a pessoa, item a item, com «Como conta» e o valor do mês. */
+/**
+ * Na linha aberta do módulo «Custos»: o que conta neste mês para a pessoa, item a item, com «Como conta» e o valor do mês, e a
+ * comissão comercial com o detalhe por negócio (o mesmo da aba Custo da ficha).
+ */
 import { useMemo } from "react";
 import { useCusto } from "@/components/rh-exemplo/dados/lojaCusto";
 import { useAvulsosReais } from "@/components/rh-exemplo/custo/lancamentosCusto";
@@ -8,10 +11,12 @@ import { itensDoMes } from "@/components/rh-exemplo/lib/custoItens";
 import { useTranslation } from "@/hooks/useTranslation";
 import { euros, nomeDoMes } from "@/components/rh-exemplo/custo/formato";
 import { rotuloDoEquipamento } from "@/components/rh-exemplo/custo/rotuloConta";
+import { DetalheComissao } from "@/components/rh-exemplo/custo/CustoComissao";
+import type { ComissaoDaPessoa } from "@/components/rh-exemplo/custo/comissaoCusto";
 
 const SEM_EQUIPAMENTOS: readonly EquipamentoPessoa[] = [];
 
-export function ItensDoMes({ pessoaId }: { pessoaId: string }) {
+export function ItensDoMes({ pessoaId, comissao }: { pessoaId: string; comissao?: ComissaoDaPessoa }) {
   const { t, language } = useTranslation();
   const mes = useCusto((e) => e.mes);
   // Os equipamentos da organizacao vem da base (a mesma consulta que o modulo ja fez: nao ha segundo pedido).
@@ -41,6 +46,7 @@ export function ItensDoMes({ pessoaId }: { pessoaId: string }) {
           ))}
         </ul>
       )}
+      {comissao && <div className="mt-3 rounded-2xl border border-border bg-card px-4 py-3"><DetalheComissao comissao={comissao} /></div>}
     </div>
   );
 }

@@ -6,6 +6,17 @@
  *  - TSU = a taxa da entidade empregadora em Portugal, FIXA (`TSU_EMPREGADOR_PCT`); so a «taxa desta pessoa» a substitui
  *    (regimes de taxa reduzida). Incide SO sobre o salario base e os subsidios (duodecimos, alimentacao, ferias e Natal), menos o
  *    desconto de faltas; ficam fora horas extra, IHT, quilometros, ajudas de custo e valores manuais (decisao do utilizador).
+ *  - A COMISSAO comercial (opcional, `EntradaContas.comissao`) entra na retribuicao e, ao contrario dos outros valores manuais,
+ *    TAMBEM na base da TSU (decisao do PM). Sem comissao, tudo igual ao que era.
+ *  - PROVISAO de ferias e Natal (opcional, `EntradaContas.provisaoFeriasNatal`; so o custo a liga, nunca o processamento): um CUSTO,
+ *    nao um pagamento (fica fora da retribuicao). provisao = R × 2/12 × (1 − pct/100), com R = salario base mensal equivalente
+ *    (o `salarioBase` da decomposicao, ou a retribuicao toda na estimativa pelo cargo) e pct = a parte dos subsidios ja paga em
+ *    duodecimos (tirada do divisor: 14 → 0 %, 168/13 → 50 %, 12 → 100 %). Os duodecimos ja estao na base do mes
+ *    (R × 2 × pct/100 ÷ 12): duodecimos + provisao = R × 2/12, nunca mais. Duodecimos por decidir (divisor 14, como na estimativa
+ *    pelo cargo): o processamento nao os dilui nem paga os subsidios, por isso a provisao e a inteira (2/12). Entra na base da TSU
+ *    (os subsidios sao sujeitos a TSU); o seguro continua so sobre o salario base. Os subsidios de ferias e de Natal PAGOS no mes
+ *    (junho/dezembro) continuam na retribuicao (o pagamento nao muda), mas no custo a provisao substitui-os: a linha
+ *    «subsidiosProvisionados» tira-os do total e saem da base da TSU (igual ao espelho SQL do CG, 20270139250000).
  *  - O seguro de acidentes e uma percentagem POR CARGO e incide so sobre o SALARIO BASE mensal (sem duodecimos, IHT, km nem ajudas).
  *  - Nada se inventa: so se decompoe o que o processamento devolveu; o que ele nao explica fica em «Outras componentes».
  */
@@ -29,10 +40,13 @@ export type ChaveConta =
   | "subsidioFerias"
   | "subsidioNatal"
   | "manuais"
+  | "comissao"
   | "outras"
   | "arredondamento"
   | "limiteFaltas"
   | "retribuicao"
+  | "provisaoFeriasNatal"
+  | "subsidiosProvisionados"
   | "tsu"
   | "seguro"
   | "equipamentos"
@@ -50,6 +64,8 @@ export interface LinhaConta {
   /** O valor assenta numa estimativa pelo salario do cargo. */
   estimado?: true;
   nota?: NotaConta;
+  /** A linha da comissao: calculada pela regra ou confirmada no processamento (o ecra mostra-o num distintivo). */
+  estadoComissao?: "calculada" | "confirmada";
   /** Parametros do rotulo da linha (o ecra traduz o rotulo com eles): o limite do subsidio, em horas, vem da regra. */
   rotuloParams?: Record<string, string>;
   /** Os dias (AAAA-MM-DD, por ordem) que originaram o valor; ausente = nao se sabe (mes fechado: o detalhe nao esta gravado). */
@@ -147,6 +163,10 @@ export interface EntradaContas {
   manuais: number;
   /** O que os equipamentos custam no mes. */
   equipamentos: number;
+  /** A comissao comercial que ENTRA no total do mes (ausente = sem comissao): retribuicao e base da TSU, nunca do seguro. */
+  comissao?: { valor: number; estado: "calculada" | "confirmada" } | null;
+  /** Junta a provisao de ferias e Natal (so o custo do RH; ausente/falso = como antes). */
+  provisaoFeriasNatal?: boolean;
   /** A taxa da TSU a aplicar: `TSU_EMPREGADOR_PCT` ou a taxa desta pessoa. */
   taxaPct: number;
   taxaDaPessoa: boolean;
@@ -185,6 +205,12 @@ export interface ContasDoMes {
   /** O que o km e as ajudas valem (ficam fora da base da TSU, tal como as horas extra, o IHT e os manuais). */
   kmEAjudas: number;
   total: number | null;
+  /** A comissao que entrou (so presente quando a entrada a trouxe). */
+  comissao?: number;
+  /** A provisao de ferias e Natal do mes (so presente com `provisaoFeriasNatal`). */
+  provisao?: number;
+  /** Com a provisao: menos os subsidios de ferias e Natal pagos no mes (ja provisionados); 0 ou negativo. */
+  subsidiosProvisionados?: number;
 }
 
 const centimos = (v: number): number => Math.round((v + Number.EPSILON) * 100);
@@ -232,6 +258,7 @@ export function contasDoMes(e: EntradaContas, opcoes: OpcoesContas = {}): Contas
   const duodecimos = d ? d.duodecimos : 0;
   const kmEAjudas = d ? arredondar((d.km?.valor ?? 0) + (d.ajudas?.valor ?? 0)) : 0;
   const manuais = arredondar(e.manuais);
+  const comissao = e.comissao ? arredondar(e.comissao.valor) : 0;
   let outras = 0;
   let arredondamento = 0;
   let limiteFaltas = 0;
@@ -239,7 +266,7 @@ export function contasDoMes(e: EntradaContas, opcoes: OpcoesContas = {}): Contas
     const explicado = centimos(salarioBase) + centimos(duodecimos) + centimos(d.subsidioAlimentacao) + centimos(d.subsidioFerias ?? 0) + centimos(d.subsidioNatal ?? 0) + centimos(d.horasExtra) - centimos(d.descontoFaltas) + centimos(d.iht ?? 0) + centimos(kmEAjudas);
     const residuo = centimos(e.retribuicaoMes) - explicado;
     // As faltas acima da retribuicao: o processamento corta o bruto a 0 (nunca uma divida da pessoa), e as partes somam menos que 0.
-    const cortadoPelasFaltas = d.descontoFaltas > 0 && residuo > 0 && explicado + centimos(manuais) < 0;
+    const cortadoPelasFaltas = d.descontoFaltas > 0 && residuo > 0 && explicado + centimos(manuais) + centimos(comissao) < 0;
     if (cortadoPelasFaltas) limiteFaltas = emEuros(residuo);
     else if (residuo !== 0 && Math.abs(residuo) < TOLERANCIA_CENTIMOS) arredondamento = emEuros(residuo);
     else if (residuo !== 0) outras = emEuros(residuo);
@@ -273,6 +300,8 @@ export function contasDoMes(e: EntradaContas, opcoes: OpcoesContas = {}): Contas
   }
   // Os manuais sao lancamentos reais: nunca «estimados», mesmo numa pessoa estimada.
   if (manuais !== 0) parcelas.push(parcela("manuais", manuais, "", undefined, false));
+  // A comissao, como os manuais, e um valor real (calculado pela regra ou lancado): nunca «estimada».
+  if (e.comissao && comissao !== 0) parcelas.push({ ...parcela("comissao", comissao, "", undefined, false), estadoComissao: e.comissao.estado });
   if (outras !== 0) parcelas.push(parcela("outras", outras));
   if (arredondamento !== 0) parcelas.push(parcela("arredondamento", arredondamento));
   // Nunca negativo, como o processamento: se as partes (com os pontuais) ainda ficam abaixo de 0, a linha do limite repoe o 0.
@@ -284,11 +313,17 @@ export function contasDoMes(e: EntradaContas, opcoes: OpcoesContas = {}): Contas
   const bruto = emEuros(retribuicaoCent);
 
   // 2. TSU: base = salario base + subsidios (duodecimos, alimentacao, ferias, Natal) - faltas, nunca negativa. Fora: horas extra, IHT, km, ajudas e manuais.
-  // Sem decomposicao (estimativa pelo cargo) a retribuicao e toda salario base.
-  const baseTsuCent = d
-    ? centimos(salarioBase) + centimos(duodecimos) + centimos(d.subsidioAlimentacao) + centimos(d.subsidioFerias ?? 0) + centimos(d.subsidioNatal ?? 0) - centimos(d.descontoFaltas)
-    : centimos(e.retribuicaoMes);
-  const baseTsu = Math.max(0, emEuros(baseTsuCent));
+  // Sem decomposicao (estimativa pelo cargo) a retribuicao e toda salario base. A comissao (se houver) tambem entra.
+  const baseTsuCent =
+    (d
+      ? centimos(salarioBase) + centimos(duodecimos) + centimos(d.subsidioAlimentacao) + centimos(d.subsidioFerias ?? 0) + centimos(d.subsidioNatal ?? 0) - centimos(d.descontoFaltas)
+      : centimos(e.retribuicaoMes)) + centimos(comissao);
+  // 2b. Provisao de ferias e Natal (so no custo): R × 2/12 × (1 − parte ja paga em duodecimos). Custo, fora da retribuicao; na base da TSU.
+  const pctDuodecimos = d ? pctDosDuodecimos(d.divisor) : 0;
+  const provisao = e.provisaoFeriasNatal ? Math.max(0, arredondar((salarioBase * 2 * (1 - pctDuodecimos / 100)) / 12)) : 0;
+  // Com a provisao, os subsidios de ferias e Natal pagos no mes ja estao provisionados: saem do custo e da base da TSU.
+  const pagosNoMes = e.provisaoFeriasNatal && d ? arredondar((d.subsidioFerias ?? 0) + (d.subsidioNatal ?? 0)) : 0;
+  const baseTsu = Math.max(0, emEuros(baseTsuCent + centimos(provisao) - centimos(pagosNoMes)));
   const tsu = arredondar((baseTsu * e.taxaPct) / 100);
   // 3. Seguro do cargo, so sobre o salario base.
   const comSeguro = !e.seguroDesconhecido && e.seguroPct !== null && e.seguroPct > 0;
@@ -297,11 +332,13 @@ export function contasDoMes(e: EntradaContas, opcoes: OpcoesContas = {}): Contas
 
   const fecho: LinhaConta[] = [
     { chave: "retribuicao", tipo: "subtotal", valor: bruto, formula: "", ...marca },
+    ...(e.provisaoFeriasNatal ? [parcela("provisaoFeriasNatal", provisao, formulaProvisao(salarioBase, pctDuodecimos, provisao, eur, pct))] : []),
+    ...(pagosNoMes !== 0 ? [parcela("subsidiosProvisionados", -pagosNoMes)] : []),
     parcela("tsu", tsu, `${pct(e.taxaPct)} × ${eur(baseTsu)} = ${eur(tsu)}`, e.taxaDaPessoa ? "taxaDaPessoa" : undefined),
     parcela("seguro", seguro, comSeguro ? `${pct(e.seguroPct ?? 0)} × ${eur(salarioBase)} = ${eur(seguro)}` : "", comSeguro ? undefined : e.seguroDesconhecido ? "cargoDesconhecido" : "semSeguro"),
   ];
   if (equipamentos !== 0) fecho.push(parcela("equipamentos", equipamentos));
-  const total = emEuros(retribuicaoCent + centimos(tsu) + centimos(seguro) + centimos(equipamentos));
+  const total = emEuros(retribuicaoCent + centimos(provisao) - centimos(pagosNoMes) + centimos(tsu) + centimos(seguro) + centimos(equipamentos));
 
   return {
     linhas: [...parcelas, ...fecho, { chave: "total", tipo: "total", valor: total, formula: "", ...marca }],
@@ -312,7 +349,22 @@ export function contasDoMes(e: EntradaContas, opcoes: OpcoesContas = {}): Contas
     salarioBase,
     kmEAjudas,
     total,
+    ...(e.comissao ? { comissao } : {}),
+    ...(e.provisaoFeriasNatal ? { provisao, subsidiosProvisionados: pagosNoMes === 0 ? 0 : -pagosNoMes } : {}),
   };
+}
+
+/** A parte dos subsidios ja paga em duodecimos (0..100), tirada do divisor (168 ÷ (12 + 2 × pct/100)); 14 → 0, 12 → 100. */
+export function pctDosDuodecimos(divisor: number): number {
+  if (!(divisor > 0)) return 0;
+  const pctReal = (168 / divisor - 12) * 50;
+  const exacta = PCT_DUODECIMOS.find((p) => Math.abs(p - pctReal) < 1e-6);
+  return exacta ?? Math.min(100, Math.max(0, pctReal));
+}
+
+/** «1 200,00 € × 2/12 = 200,00 €» ou, com parte em duodecimos, «1 200,00 € × 2/12 × 50 % = 100,00 €». */
+function formulaProvisao(r: number, pctDuod: number, valor: number, eur: (v: number) => string, pct: (v: number) => string): string {
+  return pctDuod === 0 ? `${eur(r)} × 2/12 = ${eur(valor)}` : `${eur(r)} × 2/12 × ${pct(100 - pctDuod)} = ${eur(valor)}`;
 }
 
 /** As percentagens de subsidios em duodecimos que o processamento oferece (0 = pagos em Junho e Novembro, 50 %, 100 % = todos os meses). */

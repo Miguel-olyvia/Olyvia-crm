@@ -8,6 +8,7 @@ import type { DecomposicaoRetribuicao } from "./contasDoMes";
 import { custoDoMes, type AvulsoCusto, type CustoDoMes } from "./custoMes";
 import type { EquipamentoPessoa } from "./equipamentos";
 import type { EstimadoPeloCargo, RazaoSemEstimativa } from "./estimativaCusto";
+import { comissaoParaContas, type ComissaoDaPessoa } from "@/components/rh-exemplo/custo/comissaoCusto";
 
 /** Valores de exemplo (não vêm do banco de horas nem da assiduidade): JÁ NÃO se mostram ao utilizador nem entram em conta nenhuma; ficam exportados por compatibilidade. */
 export const SALDO_BANCO_HORAS_EXEMPLO = 3;
@@ -46,9 +47,11 @@ export interface ContextoCusto {
   excecoes: Readonly<Record<string, number | null>>;
   /** Horas realizadas GRAVADAS no fecho, por pessoa (mes fechado); sem a pessoa aqui, a conta de exemplo de sempre. */
   horasRealizadas?: ReadonlyMap<string, number>;
+  /** A comissao comercial do mes por pessoa (`comissaoDaPessoa`); ausente = sem comissoes (tudo como antes). */
+  comissoes?: ReadonlyMap<string, ComissaoDaPessoa>;
 }
 
-export type ChaveParte = "retribuicao" | "avulsos" | "encargos" | "seguro" | "equipamentos";
+export type ChaveParte = "retribuicao" | "avulsos" | "comissao" | "provisao" | "encargos" | "seguro" | "equipamentos";
 
 export interface ParteCusto {
   chave: ChaveParte;
@@ -64,9 +67,15 @@ export interface LinhaCusto extends PessoaParaCusto {
   seguro: number;
   equipamentosMes: number;
   nEquipamentos: number;
+  /** A provisao de ferias e Natal do mes (um custo; 0 sem retribuicao). */
+  provisaoMes: number;
   total: number | null;
   porHora: number | null;
   composicao: ParteCusto[];
+  /** A comissao que ENTROU no total do mes (so presente quando a pessoa tem comissao). */
+  comissaoMes?: number;
+  /** A comissao da pessoa, para o detalhe (tambem a «nao confirmada no fecho», que fica fora do total). */
+  comissao?: ComissaoDaPessoa;
 }
 
 /** O custo de uma pessoa num mês: o que a aba Custo da ficha e o módulo mostram. */
@@ -85,18 +94,39 @@ export function custoDaPessoaNoMes(p: PessoaParaCusto, c: ContextoCusto): CustoD
     horasSemanais: p.horasSemanais,
     // Mes fechado sem valores gravados: sem horas (nunca as de exemplo); a linha avisa.
     horasFeitas: p.semValoresGravados ? 0 : arredondar(c.horasRealizadas?.get(p.pessoaId) ?? previstas + HORAS_FEITAS_A_MAIS_EXEMPLO),
+    comissao: comissaoParaContas(c.comissoes?.get(p.pessoaId)),
   });
 }
 
+/** As partes do custo; a comissao so aparece quando existe (sem ela, as mesmas partes de sempre). */
+export type PartesDoCusto = Record<Exclude<ChaveParte, "comissao" | "provisao">, number> & { comissao?: number; provisao?: number };
+
+/** As partes do custo de um mes, pela ordem da barra; `comissao` so entra quando tem valor. */
+export function partesDoCusto(retribuicao: number, r: Pick<CustoDoMes, "avulsos" | "comissao" | "provisao" | "encargosTaxa" | "seguro" | "outrosCustos">): PartesDoCusto {
+  return {
+    retribuicao,
+    avulsos: r.avulsos,
+    ...(r.comissao ? { comissao: r.comissao } : {}),
+    ...(r.provisao ? { provisao: r.provisao } : {}),
+    encargos: r.encargosTaxa,
+    seguro: r.seguro,
+    equipamentos: r.outrosCustos,
+  };
+}
+
 /** As partes do custo total, por ordem, cada uma com a sua percentagem (vazio se o custo não tem valor). */
-export function composicaoDoCusto(partes: Record<ChaveParte, number>, total: number | null): ParteCusto[] {
+export function composicaoDoCusto(partes: PartesDoCusto, total: number | null): ParteCusto[] {
   if (total === null || total <= 0) return [];
-  return (Object.keys(partes) as ChaveParte[]).map((chave) => ({ chave, valor: partes[chave], pct: Math.round((partes[chave] / total) * 1000) / 10 }));
+  return (Object.keys(partes) as ChaveParte[]).map((chave) => {
+    const valor = partes[chave] ?? 0;
+    return { chave, valor, pct: Math.round((valor / total) * 1000) / 10 };
+  });
 }
 
 export function montarLinhaCusto(p: PessoaParaCusto, c: ContextoCusto): LinhaCusto {
   const r = custoDaPessoaNoMes(p, c);
   const retribuicao = p.retribuicaoMes;
+  const comissao = c.comissoes?.get(p.pessoaId);
   return {
     ...p,
     retribuicao,
@@ -105,12 +135,11 @@ export function montarLinhaCusto(p: PessoaParaCusto, c: ContextoCusto): LinhaCus
     seguro: r.seguro,
     equipamentosMes: r.outrosCustos,
     nEquipamentos: r.nEquipamentos,
+    provisaoMes: r.provisao,
     total: r.total,
     porHora: custoPorHora(r.total, r.horasPrevistas),
-    composicao: composicaoDoCusto(
-      { retribuicao: retribuicao ?? 0, avulsos: r.avulsos, encargos: r.encargosTaxa, seguro: r.seguro, equipamentos: r.outrosCustos },
-      r.total,
-    ),
+    composicao: composicaoDoCusto(partesDoCusto(retribuicao ?? 0, r), r.total),
+    ...(comissao ? { comissaoMes: r.comissao ?? 0, comissao } : {}),
   };
 }
 
@@ -120,6 +149,10 @@ export interface TotaisCusto {
   encargos: number;
   seguro: number;
   avulsos: number;
+  /** As comissoes que entraram no total. */
+  comissao: number;
+  /** As provisoes de ferias e Natal. */
+  provisao: number;
   equipamentos: number;
   nEquipamentos: number;
   total: number;
@@ -136,6 +169,8 @@ export function totaisDaOrganizacao(linhas: readonly LinhaCusto[]): TotaisCusto 
     encargos: somarMeses(linhas.map((l) => l.encargos)),
     seguro: somarMeses(linhas.map((l) => l.seguro)),
     avulsos: somarMeses(linhas.map((l) => l.avulsosMes)),
+    comissao: somarMeses(linhas.map((l) => l.comissaoMes ?? 0)),
+    provisao: somarMeses(linhas.map((l) => l.provisaoMes)),
     equipamentos: somarMeses(linhas.map((l) => l.equipamentosMes)),
     nEquipamentos: linhas.reduce((s, l) => s + l.nEquipamentos, 0),
     total: somarMeses(linhas.map((l) => l.total)),
@@ -144,11 +179,11 @@ export function totaisDaOrganizacao(linhas: readonly LinhaCusto[]): TotaisCusto 
   };
 }
 
-export type ColunaCusto = "nome" | "centro" | "retribuicao" | "encargos" | "avulsosMes" | "equipamentosMes" | "seguro" | "total" | "porHora";
+export type ColunaCusto = "nome" | "centro" | "retribuicao" | "encargos" | "avulsosMes" | "comissaoMes" | "provisaoMes" | "equipamentosMes" | "seguro" | "total" | "porHora";
 export type Sentido = "asc" | "desc";
 
 const valorDaColuna = (l: LinhaCusto, coluna: ColunaCusto): string | number | null =>
-  coluna === "nome" ? l.nome : coluna === "centro" ? (l.centro ?? null) : l[coluna];
+  coluna === "nome" ? l.nome : coluna === "centro" ? (l.centro ?? null) : coluna === "comissaoMes" ? (l.comissaoMes ?? null) : l[coluna];
 
 /** Ordena por uma coluna; os vazios ficam sempre no fim, e o empate desfaz-se pelo nome. */
 export function ordenarLinhas(linhas: readonly LinhaCusto[], coluna: ColunaCusto, sentido: Sentido): LinhaCusto[] {

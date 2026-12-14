@@ -4,6 +4,7 @@
  *
  * A retribuição do mês JÁ leva os quilómetros e as ajudas de custo (vêm do processamento); os avulsos são só os lançamentos
  * manuais. A TSU incide só sobre o salário base e os subsídios, e o seguro só sobre o salário base: ver `contasDoMes.ts`.
+ * O custo junta sempre a PROVISÃO de férias e Natal (`contasDoMes`, `provisaoFeriasNatal`): um custo, não um pagamento.
  * O equipamento (lista própria, `equipamentos.ts`) nunca entra no bruto: pesa só nos outros custos, conforme «como conta».
  */
 import { arredondar, horasPrevistasDoMes, somarMeses, taxaEfetiva, type MesIso } from "./custo";
@@ -64,12 +65,18 @@ export interface EntradaCustoMes {
   horasSemanais: number;
   /** Horas realmente feitas no mês. */
   horasFeitas: number;
+  /** A comissao comercial que ENTRA no total do mes (ausente/`null` = sem comissao): conta na retribuicao e na base da TSU. */
+  comissao?: { valor: number; estado: "calculada" | "confirmada" } | null;
 }
 
 export interface CustoDoMes {
   mes: MesIso;
-  /** Os lancamentos manuais do mes (a coluna «avulsos»). */
+  /** Os lancamentos manuais do mes (a coluna «avulsos»), sem os da comissao. */
   avulsos: number;
+  /** A comissao que entrou no total (so presente quando a entrada a trouxe). */
+  comissao?: number;
+  /** A provisao de ferias e Natal do mes LIQUIDA dos subsidios de ferias/Natal pagos no mes (que ja estavam provisionados); 0 sem retribuicao. */
+  provisao: number;
   bruto: number | null;
   parteSujeita: number | null;
   /** Encargos da empresa com o seguro incluído (taxa + seguro). */
@@ -111,12 +118,16 @@ export function custoDoMes(e: EntradaCustoMes): CustoDoMes {
     taxaDaPessoa: e.excecaoTaxa !== null,
     seguroPct: e.seguroPct,
     ...(e.seguroDesconhecido ? { seguroDesconhecido: true } : {}),
+    ...(e.comissao ? { comissao: e.comissao } : {}),
+    provisaoFeriasNatal: true,
   };
   const contas = contasDoMes(entradaContas);
   const horasPrevistas = horasPrevistasDoMes(e.horasSemanais, e.mes);
   return {
     mes: e.mes,
     avulsos,
+    ...(contas.comissao !== undefined ? { comissao: contas.comissao } : {}),
+    provisao: arredondar((contas.provisao ?? 0) + (contas.subsidiosProvisionados ?? 0)),
     bruto: contas.bruto,
     parteSujeita: e.salarioMes,
     encargos: arredondar(contas.tsu + contas.seguro),

@@ -7,6 +7,9 @@
  * (`useProcessamentoResultados`) e o calculo vivo desse mes nao se monta. Sem linha gravada para a pessoa (ou periodo fechado
  * antes do registo, sem permissao, com erro) o ecra avisa («Sem valores gravados no fecho») e nunca recalcula. Equipamentos,
  * taxas, excecoes e banco de horas continuam vivos. Periodo aberto ou sem periodo: tudo vivo, como sempre.
+ *
+ * COMISSAO comercial (`useComissoesDoMes`, a mesma leitura no modulo e na ficha): os lancamentos com o codigo da regra saem
+ * dos avulsos e somam-se como comissao confirmada; sem eles conta a calculada (fora do total num mes fechado). Ver `comissaoCusto.ts`.
  */
 import { useMemo } from "react";
 import { useCargos } from "@/components/rh-exemplo/hooks/useCargos";
@@ -35,6 +38,8 @@ import {
 } from "./lancamentosCusto";
 import { estimativaDaPessoa, horasContratuaisNoMes, pessoaParaCusto, SEM_CATALOGOS } from "./pessoaParaCusto";
 import { useDadosCusto } from "./useDadosCusto";
+import { comissaoDaPessoa, type ComissaoDaPessoa } from "./comissaoCusto";
+import { useComissoesDoMes } from "./useComissoesDoMes";
 
 export type { CustoDaPessoa } from "./custoLido";
 
@@ -89,6 +94,8 @@ export interface CustoLidoDaPessoa {
   fechado: boolean;
   /** Mes fechado sem valores gravados para esta pessoa: o ecra avisa e nao recalcula. */
   semValoresGravados: boolean;
+  /** As comissoes nao se leram (falha que nao e «funcao em falta» nem recusa): o custo segue sem elas e o ecra avisa. */
+  erroComissoes: string | null;
 }
 
 export function useCustoDaPessoa(pessoa: Pessoa, mes: string): CustoLidoDaPessoa {
@@ -113,17 +120,21 @@ export function useCustoDaPessoa(pessoa: Pessoa, mes: string): CustoLidoDaPessoa
   const retribuicaoRecusada = calculo.retribuicaoRecusada || base.semPermissao;
   const dadosBase = base.dados;
   const lancamentosDaPessoa = dados.lancamentosPorPessoa.get(pessoa.id);
+  const comissoes = useComissoesDoMes(mes, pessoa.id);
+  const dadosComissoes = comissoes.dados;
 
   const custo = useMemo(() => {
     if (retribuicaoRecusada || !dadosBase) return null;
-    const avulsos = avulsosDaPessoa(lancamentosDaPessoa, mes);
+    const codigoComissao = dadosComissoes?.codigo?.id ?? null;
+    const avulsos = avulsosDaPessoa(lancamentosDaPessoa, mes, codigoComissao);
+    const comissao = comissaoDaPessoa(dadosComissoes, pessoa.id, fechado, lancamentosDaPessoa ?? []);
     // O seguro e do cargo: o catalogo de cargos entra para o seguro (e a decomposicao da retribuicao) chegar a conta.
     const catalogos = { ...SEM_CATALOGOS, cargos };
     if (fechado) {
       if (gravadosACarregar) return null;
       // Sem linha gravada: sem retribuicao e sem horas (nunca recalculadas); o custo fica «sem valor» e o ecra avisa.
       const dadosDoMes = { retribuicaoMes: valores?.retribuicaoMes ?? null, planeadoMinutos: valores?.planeadoMinutos ?? 0, horasContratuais: horasContratuaisNoMes(horas.versoes, mes), decomposicao: valores?.decomposicao ?? null };
-      return custoDaPessoa(pessoaParaCusto(pessoa, catalogos, dadosDoMes, mes), mes, valores ? valores.realizadoMinutos / 60 : null, dadosBase, avulsos);
+      return custoDaPessoa(pessoaParaCusto(pessoa, catalogos, dadosDoMes, mes), mes, valores ? valores.realizadoMinutos / 60 : null, dadosBase, avulsos, comissao);
     }
     if (!resultado) return null;
     // Enquanto os periodos dos cargos carregam nao se diz nada (nem a razao).
@@ -136,12 +147,12 @@ export function useCustoDaPessoa(pessoa: Pessoa, mes: string): CustoLidoDaPessoa
       horasContratuais: horasContratuaisNoMes(horas.versoes, mes),
       decomposicao: decomposicaoDoResultado(resultado.resultado),
     };
-    return custoDaPessoa(pessoaParaCusto(pessoa, catalogos, dadosDoMes, mes), mes, resultado.totais.realizadoMinutos / 60, dadosBase, avulsos);
-  }, [pessoa, mes, fechado, gravadosACarregar, valores, resultado, calcularEstimado, retribuicaoRecusada, lancamentosDaPessoa, horas.versoes, dadosBase, cargos, periodosCargo, periodosLoading, periodosError]);
+    return custoDaPessoa(pessoaParaCusto(pessoa, catalogos, dadosDoMes, mes), mes, resultado.totais.realizadoMinutos / 60, dadosBase, avulsos, comissao);
+  }, [pessoa, mes, fechado, gravadosACarregar, valores, resultado, calcularEstimado, retribuicaoRecusada, lancamentosDaPessoa, horas.versoes, dadosBase, cargos, periodosCargo, periodosLoading, periodosError, dadosComissoes]);
 
   return {
     custo,
-    aCarregar: calculo.aCarregar || horas.loading || gravadosACarregar || (!fechado && periodosLoading) || (!retribuicaoRecusada && base.aCarregar),
+    aCarregar: calculo.aCarregar || horas.loading || gravadosACarregar || (!fechado && periodosLoading) || (!retribuicaoRecusada && (base.aCarregar || comissoes.aCarregar)),
     retribuicaoRecusada,
     erroBase: base.erro,
     podeEditar: base.podeEditar,
@@ -149,6 +160,7 @@ export function useCustoDaPessoa(pessoa: Pessoa, mes: string): CustoLidoDaPessoa
     lancamentos: acoesDosLancamentos(dados),
     fechado,
     semValoresGravados,
+    erroComissoes: comissoes.erro,
   };
 }
 
@@ -176,8 +188,22 @@ export function useCustoDaOrganizacao(mes: string) {
   const semValoresGravados = fechado && !gravadosACarregar && (gravados.estado !== "ok" || gravados.antesDoRegisto);
   const retribuicaoRecusada = calculo.retribuicoesHook.recusado || base.semPermissao;
   const { vinculos } = vinculosHook;
+  const comissoesHook = useComissoesDoMes(mes);
+  const dadosComissoes = comissoesHook.dados;
+  const codigoComissao = dadosComissoes?.codigo?.id ?? null;
 
-  const avulsosReais = useMemo(() => avulsosDosLancamentos(lancamentosPorPessoa, mes), [lancamentosPorPessoa, mes]);
+  const avulsosReais = useMemo(() => avulsosDosLancamentos(lancamentosPorPessoa, mes, codigoComissao), [lancamentosPorPessoa, mes, codigoComissao]);
+  /** A comissao de cada pessoa com comissao (a mesma conta da ficha: `comissaoDaPessoa` com os lancamentos do periodo). */
+  const comissoes = useMemo(() => {
+    const mapa = new Map<string, ComissaoDaPessoa>();
+    if (!dadosComissoes || retribuicaoRecusada) return mapa;
+    const ids = new Set<string>([...dadosComissoes.pessoas.map((p) => p.pessoa_id), ...lancamentosPorPessoa.keys()]);
+    for (const id of ids) {
+      const c = comissaoDaPessoa(dadosComissoes, id, fechado, lancamentosPorPessoa.get(id) ?? []);
+      if (c) mapa.set(id, c);
+    }
+    return mapa;
+  }, [dadosComissoes, retribuicaoRecusada, lancamentosPorPessoa, fechado]);
   const avulsosPorPessoa = useMemo(() => {
     const mapa = new Map<string, ReturnType<typeof avulsosDosLancamentos>>();
     for (const a of avulsosReais) mapa.set(a.pessoaId, [...(mapa.get(a.pessoaId) ?? []), a]);
@@ -217,7 +243,7 @@ export function useCustoDaOrganizacao(mes: string) {
         if (gravados.porPessoa.has(pessoa.id)) continue;
         pessoas.push({ ...pessoaParaCusto(pessoa, catalogos, dadosDe(pessoa.id, 0, null), mes), semValoresGravados: true });
       }
-      return linhasDaOrganizacao(mes, pessoas, dadosBase, avulsosReais, horasRealizadas);
+      return linhasDaOrganizacao(mes, pessoas, dadosBase, avulsosReais, horasRealizadas, comissoes);
     }
     const pessoas = pessoasActivas.flatMap((pessoa) => {
       const r = resultadosVivos?.get(pessoa.id);
@@ -227,13 +253,13 @@ export function useCustoDaOrganizacao(mes: string) {
       const calculoEstimado = retribuicaoRecusada ? undefined : calculoEstimadoDe(r, estimativa, pessoa.id, mes, calcularDaPessoa);
       return [pessoaParaCusto(pessoa, catalogos, dadosDe(pessoa.id, r.totais.planeadoMinutos, retribuicaoSemPontuais(r), estimativa, decomposicaoDoResultado(r.resultado), calculoEstimado), mes)];
     });
-    return linhasDaOrganizacao(mes, pessoas, dadosBase, avulsosReais);
-  }, [mes, fechado, gravadosACarregar, gravados.porPessoa, pessoasActivas, todasAsPessoas, resultadosVivos, calcularEstimado, retribuicaoRecusada, locais, filiais, cargos, periodosCargo, periodosLoading, periodosError, vinculos, avulsosReais, dadosBase]);
+    return linhasDaOrganizacao(mes, pessoas, dadosBase, avulsosReais, undefined, comissoes);
+  }, [mes, fechado, gravadosACarregar, gravados.porPessoa, pessoasActivas, todasAsPessoas, resultadosVivos, calcularEstimado, retribuicaoRecusada, locais, filiais, cargos, periodosCargo, periodosLoading, periodosError, vinculos, avulsosReais, dadosBase, comissoes]);
 
   return {
     linhas,
     /** Os dados da base ainda nao chegaram (equipamentos, taxas, excecoes), ou, num mes vivo, os periodos dos cargos (o total nao salta). */
-    baseACarregar: !base.semPermissao && (base.aCarregar || (!fechado && periodosLoading)),
+    baseACarregar: !base.semPermissao && (base.aCarregar || comissoesHook.aCarregar || (!fechado && periodosLoading)),
     /** Ha dados da base (mesmo antigos): se uma releitura falhar, mostram-se com o aviso de erro em vez de esconder tudo. */
     baseTemDados: dadosBase !== null,
     erroBase: base.erro,
@@ -255,5 +281,7 @@ export function useCustoDaOrganizacao(mes: string) {
     gravadosFalhou,
     /** Volta a ler os valores gravados (o do hook dos gravados). */
     recarregarGravados: gravados.recarregar,
+    /** As comissoes nao se leram (falha real): o custo segue sem elas e o ecra avisa. */
+    erroComissoes: comissoesHook.erro,
   };
 }

@@ -12,6 +12,7 @@ import { useCusto } from "@/components/rh-exemplo/dados/lojaCusto";
 import type { AbaProps } from "@/components/rh-exemplo/ficha/AbasPessoa";
 import { useTranslation } from "@/hooks/useTranslation";
 import { CustoAvulsos } from "./CustoAvulsos";
+import { CustoComissao } from "./CustoComissao";
 import { CustoContas } from "./CustoContas";
 import { CustoEncargos } from "./CustoEncargos";
 import { CustoEquipamentos } from "./CustoEquipamentos";
@@ -26,7 +27,7 @@ export function AbaCusto({ pessoa, ctx, aoMudarAba }: AbaProps & { aoMudarAba?: 
   const { t } = useTranslation();
   const { language } = useLanguage();
   const mes = useCusto((e) => e.mes);
-  const { custo, aCarregar, retribuicaoRecusada, erroBase, podeEditar, incompleta, lancamentos, fechado, semValoresGravados } = useCustoDaPessoa(pessoa, mes);
+  const { custo, aCarregar, retribuicaoRecusada, erroBase, podeEditar, incompleta, lancamentos, fechado, semValoresGravados, erroComissoes } = useCustoDaPessoa(pessoa, mes);
   const autor = ctx.nomePorPessoaId.get(ctx.minhaPessoaId ?? "") ?? t("rhA.custo.autorOmissao");
 
   return (
@@ -39,6 +40,7 @@ export function AbaCusto({ pessoa, ctx, aoMudarAba }: AbaProps & { aoMudarAba?: 
         </div>
       )}
       {erroBase && !retribuicaoRecusada && <p role="alert" className="text-sm text-destructive">{t("rhCustos.base.erro", { erro: erroBase })}</p>}
+      {erroComissoes && !retribuicaoRecusada && <p role="alert" className="text-sm text-destructive">{t("rhCustos.comissao.erro", { erro: erroComissoes })}</p>}
       {fechado && !retribuicaoRecusada && <p role="status" className="text-sm text-muted-foreground">{t("rhCustoFecho.nota")}</p>}
       {semValoresGravados && !retribuicaoRecusada && <p role="status" className="text-sm text-amber-800 dark:text-amber-300">{t("rhCustoFecho.semValoresPessoa")}</p>}
       {!retribuicaoRecusada && custo?.estimadoPeloCargo && (
@@ -54,6 +56,7 @@ export function AbaCusto({ pessoa, ctx, aoMudarAba }: AbaProps & { aoMudarAba?: 
           <Seccao titulo={t("rhA.custo.mesTitulo", { mes: nomeDoMes(custo.mes, language) })} marca={custo.atual.total === null && <Badge variant="outline" className="font-normal">{t("rhA.custo.semSalario")}</Badge>}>
             <CustoContas custo={custo} nome={pessoa.nome_completo} fechado={fechado} />
           </Seccao>
+          {custo.comissao && <CustoComissao comissao={custo.comissao} />}
           <CustoEquipamentos pessoaId={pessoa.id} pessoaNome={pessoa.nome_completo} mes={mes} autor={autor} equipamentos={custo.equipamentos} podeGerir={podeEditar} />
           <CustoAvulsos pessoaId={pessoa.id} avulsos={custo.avulsos} mes={mes} acoes={lancamentos} podeGerir={podeEditar} />
           <CustoEncargos pessoaId={pessoa.id} podeGerir={podeEditar} />

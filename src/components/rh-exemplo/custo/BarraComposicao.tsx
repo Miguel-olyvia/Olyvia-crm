@@ -10,6 +10,8 @@ import { euros, pct } from "./formato";
 const ESTILO: Record<ChaveParte, string> = {
   retribuicao: "bg-primary",
   avulsos: "bg-amber-500 dark:bg-amber-400",
+  comissao: "bg-violet-500 dark:bg-violet-300",
+  provisao: "bg-teal-600 dark:bg-teal-400",
   encargos: "bg-sky-600 dark:bg-sky-400",
   seguro: "bg-emerald-600 dark:bg-emerald-400",
   equipamentos: "bg-rose-600 dark:bg-rose-400",

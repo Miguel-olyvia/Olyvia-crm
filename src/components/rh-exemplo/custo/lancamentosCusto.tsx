@@ -7,6 +7,9 @@
  * Os manuais tambem estao no total bruto estimado (`totalBrutoEstimado` soma-os), por isso o custo mostra-os a parte:
  * `retribuicaoSemPontuais` tira-os da retribuicao e `lancamentoParaAvulso` poe-nos na coluna dos avulsos.
  * Assim o total do mes nunca os conta duas vezes.
+ *
+ * COMISSAO: os manuais com o codigo da regra de comissao (`codigoComissaoId`) tambem saem da retribuicao (sao manuais), mas
+ * NAO vao para os avulsos: aparecem so na linha «Comissao» (`comissaoDaPessoa`, que os soma como confirmada). Uma vez e uma so.
  */
 import { createContext, useContext, type ReactNode } from "react";
 import type { NovoLancamentoProcessamento } from "@/components/rh-exemplo/hooks/useProcessamentoLancamentos";
@@ -15,14 +18,17 @@ import { arredondar } from "@/components/rh-exemplo/lib/custo";
 import type { AvulsoCusto } from "@/components/rh-exemplo/lib/custoMes";
 import type { DadosDoCalculoReal } from "@/components/rh-exemplo/processamento/useCalculoReal";
 import type { HrProcessamentoLancamento } from "@/components/rh-exemplo/tipos";
+import { eLancamentoDeComissao } from "./comissaoCusto";
 
 /** So os lancamentos manuais: km e ajudas ja estao na retribuicao e nao sao avulsos do custo. */
 export const lancamentosManuais = (lista: readonly HrProcessamentoLancamento[]): HrProcessamentoLancamento[] =>
   lista.filter((l) => (l.tipo ?? "manual") === "manual");
 
-/** Os lancamentos de UMA pessoa como avulsos do mes (so os manuais). */
-export const avulsosDaPessoa = (lista: readonly HrProcessamentoLancamento[] | undefined, mes: string): AvulsoCusto[] =>
-  lancamentosManuais(lista ?? []).map((l) => lancamentoParaAvulso(l, mes));
+/** Os lancamentos de UMA pessoa como avulsos do mes (so os manuais, sem os da comissao: esses vao para a linha «Comissao»). */
+export const avulsosDaPessoa = (lista: readonly HrProcessamentoLancamento[] | undefined, mes: string, codigoComissaoId?: string | null): AvulsoCusto[] =>
+  lancamentosManuais(lista ?? [])
+    .filter((l) => !eLancamentoDeComissao(l, codigoComissaoId))
+    .map((l) => lancamentoParaAvulso(l, mes));
 
 /** O lancamento real visto como um valor avulso que conta de uma vez no mes do periodo. */
 export function lancamentoParaAvulso(l: HrProcessamentoLancamento, mes: string): AvulsoCusto {
@@ -45,8 +51,8 @@ export function lancamentoParaAvulso(l: HrProcessamentoLancamento, mes: string):
 }
 
 /** Os lancamentos manuais de todas as pessoas, ja como avulsos do mes. */
-export function avulsosDosLancamentos(porPessoa: ReadonlyMap<string, readonly HrProcessamentoLancamento[]>, mes: string): AvulsoCusto[] {
-  return [...porPessoa.values()].flatMap((lista) => avulsosDaPessoa(lista, mes));
+export function avulsosDosLancamentos(porPessoa: ReadonlyMap<string, readonly HrProcessamentoLancamento[]>, mes: string, codigoComissaoId?: string | null): AvulsoCusto[] {
+  return [...porPessoa.values()].flatMap((lista) => avulsosDaPessoa(lista, mes, codigoComissaoId));
 }
 
 interface ResultadoComPontuais {

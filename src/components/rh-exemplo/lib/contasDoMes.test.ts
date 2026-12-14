@@ -584,3 +584,96 @@ describe("contasDoMes: detalhe do subsidio de alimentacao e das faltas", () => {
     expect(decomposicaoDoResultado(RESULTADO)).not.toHaveProperty("faltasDetalhe");
   });
 });
+
+describe("contasDoMes: comissao comercial (opcional)", () => {
+  const sem = contasDoMes(entrada());
+  const com = contasDoMes(entrada({ comissao: { valor: 300, estado: "calculada" } }));
+
+  it("sem comissao (ausente ou null) tudo igual, ao objeto", () => {
+    expect(contasDoMes(entrada({ comissao: null }))).toEqual(sem);
+    expect(sem).not.toHaveProperty("comissao");
+    expect(sem.linhas.some((l) => l.chave === "comissao")).toBe(false);
+  });
+
+  it("e uma parcela propria depois dos manuais, com o estado, nunca «estimada»", () => {
+    const chaves = com.linhas.map((l) => l.chave);
+    expect(chaves.indexOf("comissao")).toBe(chaves.indexOf("manuais") + 1);
+    expect(linha(com, "comissao")).toMatchObject({ tipo: "parcela", valor: 300, estadoComissao: "calculada" });
+    expect(linha(com, "comissao")).not.toHaveProperty("estimado");
+    expect(contasDoMes(entrada({ estimado: true, decomposicao: null, retribuicaoMes: 1000, comissao: { valor: 50, estado: "confirmada" } })).linhas.find((l) => l.chave === "comissao")).not.toHaveProperty("estimado");
+    expect(com.comissao).toBe(300);
+  });
+
+  it("entra na retribuicao e na base da TSU (decisao do PM): 23,75 % x (1 236,67 + 300) = 364,96", () => {
+    expect(linha(com, "retribuicao")?.valor).toBe(2066.67);
+    expect(com.baseTsu).toBe(1536.67);
+    expect(com.tsu).toBe(364.96);
+    expect(normal(linha(com, "tsu")?.formula)).toBe("23,75 % × 1 536,67 € = 364,96 €");
+  });
+
+  it("o seguro continua so sobre o salario base", () => {
+    expect(com.seguro).toBe(sem.seguro);
+  });
+
+  it("a soma das linhas bate com o total", () => {
+    expect(com.total).toBe(2506.63);
+    expect(somaDasParcelas(com)).toBe(cent(com.total ?? Number.NaN));
+  });
+
+  it("estimativa pelo cargo: a base da TSU e a retribuicao mais a comissao", () => {
+    const e = contasDoMes(entrada({ estimado: true, decomposicao: null, retribuicaoMes: 1000, manuais: 0, equipamentos: 0, comissao: { valor: 200, estado: "confirmada" } }));
+    expect(e.baseTsu).toBe(1200);
+    expect(e.tsu).toBe(285);
+    expect(e.seguro).toBe(50);
+    expect(e.total).toBe(1535);
+  });
+});
+
+describe("contasDoMes: provisao de ferias e Natal (so no custo)", () => {
+  it("desligada (o processamento): tudo igual, sem linha nem campo", () => {
+    expect(contasDoMes(entrada({ provisaoFeriasNatal: false }))).toEqual(contasDoMes(entrada()));
+    expect(contasDoMes(entrada())).not.toHaveProperty("provisao");
+  });
+
+  it("exemplo do PM: cargo 1200, sem retribuicao (estimativa), seguro 3 % -> provisao 200, TSU 23,75 % x 1400 = 332,50, seguro 36, total 1768,50", () => {
+    const c = contasDoMes(entrada({ retribuicaoMes: 1200, decomposicao: null, estimado: true, manuais: 0, equipamentos: 0, seguroPct: 3, provisaoFeriasNatal: true }));
+    expect(linha(c, "salarioBase")?.valor).toBe(1200);
+    expect(linha(c, "provisaoFeriasNatal")).toMatchObject({ valor: 200, estimado: true });
+    expect(normal(linha(c, "provisaoFeriasNatal")?.formula)).toBe("1 200,00 € × 2/12 = 200,00 €");
+    expect(c.baseTsu).toBe(1400);
+    expect(c.tsu).toBe(332.5);
+    expect(c.seguro).toBe(36);
+    expect(c.bruto).toBe(1200);
+    expect(c.total).toBe(1768.5);
+    expect(somaDasParcelas(c)).toBe(cent(1768.5));
+  });
+
+  it("nunca conta o que ja esta nos duodecimos: 100 % em duodecimos -> 0; 50 % -> metade; 0 % -> 2/12", () => {
+    const comPct = (pct: 0 | 50 | 100) => {
+      const r = 1200;
+      const divisor = 168 / (12 + (2 * pct) / 100);
+      const d = decomposicaoDoResultado({ ...RESULTADO, baseMes: (r * 14) / divisor, divisorDuodecimos: divisor, linhasRegra: [], linhasAutomaticas: [], descontoFaltas: 0, subsidioAlimentacao: 0 })!;
+      return contasDoMes(entrada({ retribuicaoMes: (r * 14) / divisor, decomposicao: d, manuais: 0, equipamentos: 0, provisaoFeriasNatal: true }));
+    };
+    expect(comPct(100).provisao).toBe(0);
+    expect(comPct(50).provisao).toBe(100);
+    expect(comPct(0).provisao).toBe(200);
+    // duodecimos + provisao = R x 2/12 em todos os casos
+    for (const p of [0, 50, 100] as const) {
+      const c = comPct(p);
+      expect(cent((linha(c, "duodecimos")?.valor ?? 0) + (c.provisao ?? 0))).toBe(cent(200));
+      expect(somaDasParcelas(c)).toBe(cent(c.total ?? Number.NaN));
+    }
+    expect(normal(linha(comPct(50), "provisaoFeriasNatal")?.formula)).toBe("1 200,00 € × 2/12 × 50 % = 100,00 €");
+  });
+
+  it("e um custo, nao pagamento: fora da retribuicao, depois dela e antes da TSU; entra na base da TSU, nao no seguro", () => {
+    const sem = contasDoMes(entrada());
+    const com = contasDoMes(entrada({ provisaoFeriasNatal: true }));
+    const chaves = com.linhas.map((l) => l.chave);
+    expect(chaves.indexOf("provisaoFeriasNatal")).toBe(chaves.indexOf("retribuicao") + 1);
+    expect(com.bruto).toBe(sem.bruto);
+    expect(com.seguro).toBe(sem.seguro);
+    expect(cent(com.baseTsu)).toBe(cent(sem.baseTsu + (com.provisao ?? 0)));
+  });
+});

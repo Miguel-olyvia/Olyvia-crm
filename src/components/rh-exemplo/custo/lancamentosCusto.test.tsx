@@ -115,3 +115,15 @@ describe("km e ajudas nao se contam duas vezes (ja estao na retribuicao, via tot
     expect(r.bruto).toBe(1040);
   });
 });
+
+describe("lancamentos da comissao", () => {
+  it("os manuais com o codigo da comissao nao sao avulsos (vao para a linha «Comissao»); os outros continuam", async () => {
+    const { avulsosDaPessoa } = await import("./lancamentosCusto");
+    const lista = [lanc({ id: "c1", codigo_processamento_id: "cod-com" }), lanc({ id: "l2", codigo_processamento_id: "cod-prm" }), lanc({ id: "c2", codigo_processamento_id: "cod-com", anulado_em: "2026-09-25" })];
+    expect(avulsosDaPessoa(lista, "2026-09", "cod-com").map((a) => a.id)).toEqual(["l2"]);
+    // Sem codigo de comissao (sem regra ou funcao em falta) tudo continua avulso, como antes.
+    expect(avulsosDaPessoa(lista, "2026-09").map((a) => a.id)).toEqual(["c1", "l2", "c2"]);
+    const porPessoa = new Map([["p1", lista]]);
+    expect(avulsosDosLancamentos(porPessoa as never, "2026-09", "cod-com").map((a) => a.id)).toEqual(["l2"]);
+  });
+});

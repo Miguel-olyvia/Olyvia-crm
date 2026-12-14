@@ -9,7 +9,8 @@
  * contam de uma vez: lançamentos pontuais), o tipo de contrato e as horas por semana (vínculos), os equipamentos, as taxas
  * da organização e as exceções de taxa vêm da base. Ver o custo pede `hr.pessoas.retribuicao.view`; atribuir equipamento
  * pede também `hr.pessoas.retribuicao.edit`. Enquanto os dados da base não chegam mostra-se «a carregar», nunca valores de
- * exemplo. AINDA EM MEMÓRIA: o mês escolhido.
+ * exemplo. A comissão comercial (`cg_comissoes_rh`) tem coluna própria quando alguém a tem no mês: os lançamentos com o código
+ * da comissão saem dos avulsos e contam só aí (confirmada), ou conta a calculada pela regra. AINDA EM MEMÓRIA: o mês escolhido.
  */
 import { useState, useMemo } from "react";
 import { TriangleAlert } from "lucide-react";
@@ -53,7 +54,7 @@ export default function RhCustos() {
   const mes = useCusto((e) => e.mes);
   const {
     linhas, calculo, ano, mesNum, vinculosHook, avulsosPorPessoa, lancamentos, baseACarregar, baseTemDados, erroBase, semPermissaoCusto, podeEditar,
-    fechado, semValoresGravados, gravadosACarregar, gravadosFalhou, recarregarGravados,
+    fechado, semValoresGravados, gravadosACarregar, gravadosFalhou, recarregarGravados, erroComissoes,
   } = useCustoDaOrganizacao(mes);
   // Sem os equipamentos, as taxas e as excecoes da base (a carregar, falha sem dados ou sem permissao) nao se mostram totais nem tabela:
   // nunca valores de exemplo. Se uma releitura falha mas ha dados guardados, mostram-se com o aviso de erro.
@@ -124,6 +125,12 @@ export default function RhCustos() {
         <p role="alert" className={`flex items-start gap-2 ${ALERTA_ERRO}`}>
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           {t("rhCustos.base.erro", { erro: erroBase })}
+        </p>
+      )}
+      {erroComissoes && !semPermissaoCusto && (
+        <p role="alert" className={`flex items-start gap-2 ${ALERTA_ERRO}`}>
+          <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          {t("rhCustos.comissao.erro", { erro: erroComissoes })}
         </p>
       )}
       {vinculosHook.error && (

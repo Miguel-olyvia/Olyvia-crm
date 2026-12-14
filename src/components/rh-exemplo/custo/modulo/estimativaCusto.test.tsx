@@ -46,10 +46,11 @@ describe("LinhaTabelaCusto: estimativa pelo cargo", () => {
     const { container } = renderLinha(linha({ retribuicaoMes: null, razaoSemValor: "sem_cargo" }));
     expect(screen.getByText("Sem retribuição e sem cargo atribuído")).toBeInTheDocument();
     const celulas = Array.from(container.querySelectorAll("td")).map((c) => c.textContent ?? "");
-    // retribuicao, encargos, seguro e total: nenhum e 0,00 (os avulsos a 0 sao um zero verdadeiro, nao se mexe).
-    for (const i of [2, 3, 6, 7]) expect(celulas[i]).not.toMatch(/0,00/);
+    // retribuicao, encargos, provisao, seguro e total: nenhum e 0,00 (os avulsos a 0 sao um zero verdadeiro, nao se mexe).
+    for (const i of [2, 3, 5, 7, 8]) expect(celulas[i]).not.toMatch(/0,00/);
     expect(celulas[3]).toMatch(/Sem valor/);
-    expect(celulas[6]).toMatch(/Sem valor/);
+    expect(celulas[5]).toMatch(/Sem valor/);
+    expect(celulas[7]).toMatch(/Sem valor/);
   });
 
   it("cargo com salario que nao e mensal diz porque nao se estima", () => {

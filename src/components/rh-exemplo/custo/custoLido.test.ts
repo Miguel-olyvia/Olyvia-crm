@@ -98,10 +98,10 @@ describe("a retribuicao vem de fora e o custo bate entre o modulo e a ficha", ()
     expect(cent(totaisDaOrganizacao(linhas).total)).toBe(somaDasFichas);
   });
 
-  it("os totais fecham: retribuicao + encargos + seguro + avulsos + equipamentos = custo total", () => {
+  it("os totais fecham: retribuicao + encargos + seguro + avulsos + provisao + equipamentos = custo total", () => {
     const t = totaisDaOrganizacao(linhasDaOrganizacao(MES, PESSOAS, DADOS));
     expect(t.semValor).toBe(0);
-    expect(cent(t.retribuicao) + cent(t.encargos) + cent(t.seguro) + cent(t.avulsos) + cent(t.equipamentos)).toBe(cent(t.total));
+    expect(cent(t.retribuicao) + cent(t.encargos) + cent(t.seguro) + cent(t.avulsos) + cent(t.provisao) + cent(t.equipamentos)).toBe(cent(t.total));
     expect(t.avulsos).toBeGreaterThan(0);
     expect(t.equipamentos).toBeGreaterThan(0);
   });
@@ -133,7 +133,8 @@ describe("os equipamentos e as excecoes vem dos dados passados; o seguro vem do 
     expect(sem.taxaExcecao).toBeNull();
     expect(com.taxaExcecao).toBe(10);
     expect(com.atual.encargosTaxa).toBeLessThan(sem.atual.encargosTaxa);
-    expect(cent(com.atual.encargosTaxa)).toBe(cent(2000 * 0.1));
+    // A base da TSU leva a provisao de ferias e Natal: 2000 + 2000 x 2/12 = 2333,33.
+    expect(cent(com.atual.encargosTaxa)).toBe(cent(233.33));
   });
 
   it("o seguro e o do cargo da pessoa: sem seguro no cargo e 0, com 5 % e 5 % do salario base", () => {
@@ -173,7 +174,7 @@ describe("os totais batem mês a mês, qualquer que seja o «como conta»", () =
       const soma = linhas.reduce((s, l) => s + cent(fichaDe(l.pessoaId, mes).atual.total), 0);
       const t = totaisDaOrganizacao(linhas);
       expect(cent(t.total)).toBe(soma);
-      expect(cent(t.retribuicao) + cent(t.encargos) + cent(t.seguro) + cent(t.avulsos) + cent(t.equipamentos)).toBe(cent(t.total));
+      expect(cent(t.retribuicao) + cent(t.encargos) + cent(t.seguro) + cent(t.avulsos) + cent(t.provisao) + cent(t.equipamentos)).toBe(cent(t.total));
     }
   });
 
@@ -276,5 +277,48 @@ describe("horas realizadas gravadas no fecho (mes fechado)", () => {
 
   it("zero horas gravadas e um valor (nao cai para o exemplo)", () => {
     expect(custoDaPessoaNoMes(hugo, contexto(new Map([["p-hugo", 0]]))).horasFeitas).toBe(0);
+  });
+});
+
+describe("comissao e provisao: o modulo e a soma das fichas, ao centimo", () => {
+  const COMISSOES = new Map([
+    ["p-hugo", { valor: 333.33, estado: "calculada" as const, entraNoTotal: true, calculada: 333.33, confirmada: null, diferenca: null, linhas: [], lancamentoIds: [] }],
+    ["p-ines", { valor: 99.99, estado: "confirmada" as const, entraNoTotal: true, calculada: 120, confirmada: 99.99, diferenca: -20.01, linhas: [], lancamentoIds: ["c1"] }],
+    ["p-tiago", { valor: 50, estado: "naoConfirmadaNoFecho" as const, entraNoTotal: false, calculada: 50, confirmada: null, diferenca: null, linhas: [], lancamentoIds: [] }],
+  ]);
+
+  it("cada linha bate com a ficha e o total do modulo e a soma das fichas", () => {
+    const linhas = linhasDaOrganizacao(MES, PESSOAS, DADOS, undefined, undefined, COMISSOES);
+    let soma = 0;
+    for (const l of linhas) {
+      const p = PESSOAS.find((x) => x.pessoaId === l.pessoaId)!;
+      const ficha = custoDaPessoa(p, MES, 0, DADOS, undefined, COMISSOES.get(l.pessoaId));
+      expect(ficha.atual.total).toBe(l.total);
+      expect(ficha.atual.comissao ?? 0).toBe(l.comissaoMes ?? 0);
+      expect(ficha.atual.provisao).toBe(l.provisaoMes);
+      soma += cent(ficha.atual.total);
+    }
+    const t = totaisDaOrganizacao(linhas);
+    expect(cent(t.total)).toBe(soma);
+    expect(cent(t.retribuicao) + cent(t.encargos) + cent(t.seguro) + cent(t.avulsos) + cent(t.comissao) + cent(t.provisao) + cent(t.equipamentos)).toBe(cent(t.total));
+    // A «nao confirmada no fecho» mostra-se mas nao entra.
+    expect(linhas.find((l) => l.pessoaId === "p-tiago")).toMatchObject({ comissaoMes: 0, comissao: { estado: "naoConfirmadaNoFecho" } });
+    expect(t.comissao).toBe(433.32);
+  });
+
+  it("sem comissoes as linhas nao ganham campos de comissao", () => {
+    const l = linhasDaOrganizacao(MES, PESSOAS, DADOS)[0];
+    expect(l).not.toHaveProperty("comissao");
+    expect(l).not.toHaveProperty("comissaoMes");
+  });
+
+  it("exemplo do PM: cargo 1200 estimado, seguro 3 % -> provisao 200, TSU 332,50, seguro 36, total 1768,50", () => {
+    const p = pessoa("p-x", 1200, { seguroPct: 3, estimadoPeloCargo: { cargo: "Comercial", salario: 1200 } as never });
+    const ficha = custoDaPessoa(p, MES, 0, dadosDe([]));
+    expect(ficha.atual.provisao).toBe(200);
+    expect(ficha.atual.encargosTaxa).toBe(332.5);
+    expect(ficha.atual.seguro).toBe(36);
+    expect(ficha.atual.total).toBe(1768.5);
+    expect(linhasDaOrganizacao(MES, [p], dadosDe([]))[0].total).toBe(1768.5);
   });
 });
