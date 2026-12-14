@@ -28,6 +28,7 @@ import { comNomesDoContrato, extrasDoContrato, obraEm3D, obraEm3DComModelos, obr
 import { areasPorJuntar, semDivisao, chaveDaDivisao, comDivisao, divisaoPeloNome, divisoesDoNegocio, type DivisaoNegocio } from "../divisoesNegocio";
 import { CasaToda } from "../casa/CasaToda";
 import { FotoRealista } from "../render/FotoRealistaLazy";
+import { PlantaPelosDocumentos } from "./PlantaPelosDocumentosLazy";
 import { TirarDivisao } from "../casa/TirarDivisao";
 
 /** 28/11: no endereço (?divisao=), a casa toda (as áreas juntas, CasaToda.tsx). */
@@ -220,7 +221,14 @@ export function ProjetoEm3D({ ctx, d, dias = [], abrirTarefa }: { ctx?: Ctx; d: 
   if (!O || !M) {
     // sem projeto nem planta: a principal diz como até aqui; outra divisão abre logo a planta para desenhar
     if (div.principal || !ctx) {
-      return <div className="space-y-4">{seletor}<p className="rounded-xl bg-muted/50 px-4 py-3 text-[15px] text-muted-foreground">{divs.length > 1 ? `A ${dv.toLowerCase()} não tem` : "Este negócio não tem"} projeto do Estúdio do projeto: o 3D aparece quando a visita é feita no Estúdio.</p></div>;
+      return (
+        <div className="space-y-4">
+          {seletor}
+          <p className="rounded-xl bg-muted/50 px-4 py-3 text-[15px] text-muted-foreground">{divs.length > 1 ? `A ${dv.toLowerCase()} não tem` : "Este negócio não tem"} projeto do Estúdio do projeto: o 3D aparece quando a visita é feita no Estúdio, ou pela planta dos documentos da obra.</p>
+          {/* 14/12: a planta e o 3D lidos dos documentos da obra (PlantaPelosDocumentos.tsx) */}
+          <PlantaPelosDocumentos ctx={ctx} d={d} div={div} rotulo="Gerar a planta e o 3D pelos documentos" />
+        </div>
+      );
     }
     return (
       <div className="space-y-4">
@@ -230,6 +238,7 @@ export function ProjetoEm3D({ ctx, d, dias = [], abrirTarefa }: { ctx?: Ctx; d: 
             <h2 className="text-[15px] font-semibold">Desenhar a planta da {dv.toLowerCase()}</h2>
             <p className="text-sm text-muted-foreground">Com as paredes fechadas, a {dv.toLowerCase()} aparece em 3D, como está. O projeto do Estúdio desta divisão vem depois.</p>
           </div>
+          <PlantaPelosDocumentos ctx={ctx} d={d} div={div} rotulo="Gerar a planta e o 3D pelos documentos" />
           <PlantaDivisao key={div.prefixo} ctx={ctx} d={d} div={div} />
         </section>
       </div>
@@ -265,6 +274,7 @@ export function ProjetoEm3D({ ctx, d, dias = [], abrirTarefa }: { ctx?: Ctx; d: 
               <button type="button" aria-pressed={qual === "antes"} onClick={() => setQual("antes")} className={opcao(qual === "antes")}>Antes</button>
             </div>}
             {/* 10/12: a foto realista do antes e do depois, desenhada no computador das fotos (Blender); só com conta real */}
+            <PlantaPelosDocumentos ctx={ctx} d={d} div={div} />
             {!soPlanta && modoReal() && <FotoRealista numero={d.id} divisao={div.principal ? "" : dv} titulo={`${dv} do negócio ${d.id}`} antes={M.antes} depois={M.final} />}
             {comModelos && (
               <div role="group" aria-label="A vista" className="inline-flex rounded-full bg-muted p-1">
