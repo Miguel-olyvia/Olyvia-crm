@@ -23,13 +23,28 @@ type Pendente = { resolver: (r: Resposta) => void };
 let vistas: Record<string, Resposta | Promise<Resposta>> = {};
 let respostaDesvios: Resposta | ((args: Record<string, unknown>) => Promise<Resposta>) = { data: [], error: null };
 
+/** Os intervalos e as ordenacoes pedidos a cada vista: provam as paginas e a ordem estavel. */
+let pedidosPorVista: Record<string, Array<{ ordens: string[]; intervalo: [number, number] }>> = {};
+
 function cadeia(vista: string) {
-  const alvo = () => Promise.resolve(vistas[vista] ?? { data: [], error: null });
+  const ordens: string[] = [];
   const chain: Record<string, unknown> = {
     select: () => chain,
     eq: () => chain,
     gte: () => chain,
-    lte: () => alvo(),
+    lte: () => chain,
+    order: (coluna: string) => {
+      ordens.push(coluna);
+      return chain;
+    },
+    // `range` FATIA mesmo, como o PostgREST corta nas 1000 linhas.
+    range: (de: number, ate: number) => {
+      (pedidosPorVista[vista] ??= []).push({ ordens, intervalo: [de, ate] });
+      return Promise.resolve(vistas[vista] ?? { data: [], error: null }).then((r) => ({
+        ...r,
+        data: Array.isArray(r.data) ? r.data.slice(de, ate + 1) : r.data,
+      }));
+    },
   };
   return chain;
 }
@@ -65,11 +80,60 @@ function desvio(pessoa: string) {
 }
 
 beforeEach(() => {
+  pedidosPorVista = {};
   vistas = {};
   respostaDesvios = { data: [], error: null };
 });
 
 describe("useAssiduidadeDaOrganizacao", () => {
+  it("le todas as paginas do realizado e das faltas (mais de 1000 linhas), pela mesma ordem e forma", async () => {
+    const realizado = Array.from({ length: 1700 }, (_, i) => ({
+      id: `r-${String(i).padStart(4, "0")}`,
+      pessoa_id: `p${i % 60}`,
+      organization_id: "org-nike",
+      local_id: null,
+      planeado_id: null,
+      data: `2026-10-${String((i % 28) + 1).padStart(2, "0")}`,
+      hora_inicio: "09:00:00",
+      hora_fim: "10:00:00",
+      minutos: 60,
+      origem: "manual",
+      estado: "validado",
+      validado_por: null,
+      validado_em: null,
+    }));
+    const faltas = Array.from({ length: 1200 }, (_, i) => ({
+      id: `f-${String(i).padStart(4, "0")}`,
+      pessoa_id: `p${i % 60}`,
+      organization_id: "org-nike",
+      data: `2026-10-${String((i % 28) + 1).padStart(2, "0")}`,
+      minutos: 30,
+      justificacao_estado: i % 2 ? "justificada" : "pendente",
+    }));
+    vistas.v_hr_horario_realizado_em_vigor = { data: realizado, error: null };
+    vistas.v_hr_faltas_em_vigor = { data: faltas, error: null };
+
+    const { result } = renderHook(() => useAssiduidadeDaOrganizacao(JANELA));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.realizado).toEqual(realizado);
+    expect(result.current.faltas).toEqual(faltas);
+    expect(result.current.realizadoErro).toBe(false);
+    expect(pedidosPorVista.v_hr_horario_realizado_em_vigor.map((p) => p.intervalo)).toEqual([[0, 999], [1000, 1999]]);
+    expect(pedidosPorVista.v_hr_faltas_em_vigor.map((p) => p.intervalo)).toEqual([[0, 999], [1000, 1999]]);
+    // Ordem estavel: termina sempre no `id`.
+    expect(pedidosPorVista.v_hr_horario_realizado_em_vigor[0].ordens.at(-1)).toBe("id");
+    // As celulas contam as linhas todas: 1700 horas e 1200 faltas, nao so as primeiras mil.
+    let minutos = 0;
+    let numFaltas = 0;
+    for (const celula of result.current.celulas.values()) {
+      minutos += celula.minutosRealizados;
+      numFaltas += celula.faltas;
+    }
+    expect(minutos).toBe(1700 * 60);
+    expect(numFaltas).toBe(1200);
+  });
+
   it("recarregar nao volta a pôr loading a true (a arvore do ecra nao pode desmontar)", async () => {
     respostaDesvios = { data: [desvio("p1")], error: null };
     const vistos: boolean[] = [];

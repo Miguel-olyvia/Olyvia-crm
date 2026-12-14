@@ -27,6 +27,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCompany } from "@/contexts/CompanyContext";
 import { captureFlowError } from "@/lib/observability/captureFlowError";
 import { hrFrom, hrRpc, isPermissionError } from "@/lib/hr/hrDb";
+import { lerTodasAsPaginas } from "@/lib/hr/lerTodasAsPaginas";
 import type { Desvio, Falta } from "@/types/hrAssiduidade";
 import type { HorarioRealizado } from "@/types/hr";
 
@@ -49,12 +50,24 @@ export interface Satelite<T> {
 const vazio = <T,>(): Satelite<T> => ({ linhas: [], recusado: false, erro: false });
 const comErro = <T,>(): Satelite<T> => ({ linhas: [], recusado: false, erro: true });
 
+/**
+ * PAGINADA: sao centenas de pessoas vezes trinta e um dias e o PostgREST corta nas 1000 linhas em silencio -- um mes
+ * cortado mostrava dias sem horas nem faltas. Ordem estavel (dia, pessoa, hora de inicio e `id` a desempatar) para as
+ * paginas nao repetirem nem saltarem linhas. Uma falha em qualquer pagina e uma falha da leitura inteira.
+ */
 async function carregar<T>(
   vista: string,
   colunas: string,
   aplicar: (query: any) => any,
 ): Promise<Satelite<T>> {
-  const { data, error } = await aplicar(hrFrom(vista).select(colunas));
+  const { data, error } = await lerTodasAsPaginas<T>((de, ate) =>
+    aplicar(hrFrom(vista).select(colunas))
+      .order("data", { ascending: true })
+      .order("pessoa_id", { ascending: true })
+      .order("hora_inicio", { ascending: true })
+      .order("id", { ascending: true })
+      .range(de, ate),
+  );
   if (error) {
     if (isPermissionError(error)) return { linhas: [], recusado: true, erro: false };
     captureFlowError(error, "hr-assiduidade-load");
