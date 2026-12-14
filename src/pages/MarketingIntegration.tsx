@@ -2445,7 +2445,7 @@ if (!createResult.is_complete) {
                         {apiStatus === 0 ? "Erro" : apiStatus}
                       </Badge>
                     </div>
-                    <ScrollArea className="h-[300px] border rounded-lg">
+                    <ScrollArea className="h-[300px] cartao rounded-lg">
                       <pre className="bg-zinc-900 text-zinc-100 p-4 text-xs min-h-[300px]">
                         <code>{apiResponse}</code>
                       </pre>
@@ -2502,7 +2502,7 @@ if (!createResult.is_complete) {
 
                 {previewFormData && (
                   <div 
-                    className="border rounded-lg p-6 bg-background"
+                    className="cartao rounded-lg p-6"
                     style={{
                       fontFamily: previewFormData.branding?.font_family || 'system-ui',
                       color: previewFormData.branding?.text_color || '#1F2937',

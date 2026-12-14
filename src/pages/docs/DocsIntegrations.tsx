@@ -71,7 +71,7 @@ Headers:
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
-                  <div className="border rounded-lg p-4">
+                  <div className="cartao rounded-lg p-4">
                     <h4 className="font-medium mb-2 flex items-center gap-2">
                       <Code className="h-4 w-4" />
                       Campos Obrigatórios
@@ -81,7 +81,7 @@ Headers:
                       <li><code>last_name</code> - Último nome</li>
                     </ul>
                   </div>
-                  <div className="border rounded-lg p-4">
+                  <div className="cartao rounded-lg p-4">
                     <h4 className="font-medium mb-2 flex items-center gap-2">
                       <Link className="h-4 w-4" />
                       Campos de Tracking
@@ -165,7 +165,7 @@ Headers:
                   </pre>
                 </div>
 
-                <div className="border rounded-lg p-4">
+                <div className="cartao rounded-lg p-4">
                   <h4 className="font-medium mb-2">Query Parameters Disponíveis</h4>
                   <ul className="text-sm space-y-2 text-muted-foreground">
                     <li><code>source</code> - Nome da source (ex: "Facebook Ads")</li>
@@ -204,7 +204,7 @@ Headers:
               </ul>
             </div>
 
-            <div className="border rounded-lg p-4">
+            <div className="cartao rounded-lg p-4">
               <h4 className="font-medium mb-2">Edge Function: send-email</h4>
               <p className="text-sm text-muted-foreground">
                 Endpoint para envio de emails. Procura config SMTP na organização do contexto, subindo na hierarquia se necessário.
@@ -291,7 +291,7 @@ Headers:
               </ol>
             </div>
 
-            <div className="border rounded-lg p-4">
+            <div className="cartao rounded-lg p-4">
               <h4 className="font-medium mb-2">Links de Formulário</h4>
               <ul className="text-sm space-y-2 text-muted-foreground">
                 <li>
@@ -317,7 +317,7 @@ Headers:
             <div className="space-y-2">
               <h4 className="font-medium">Buckets disponíveis:</h4>
               <div className="grid gap-2">
-                <div className="border rounded-lg p-3">
+                <div className="cartao rounded-lg p-3">
                   <div className="flex items-center justify-between">
                     <code className="text-sm">company-logos</code>
                     <Badge variant="outline">Público</Badge>
@@ -326,7 +326,7 @@ Headers:
                     Logos das empresas
                   </p>
                 </div>
-                <div className="border rounded-lg p-3">
+                <div className="cartao rounded-lg p-3">
                   <div className="flex items-center justify-between">
                     <code className="text-sm">campaign-assets</code>
                     <Badge variant="outline">Público</Badge>

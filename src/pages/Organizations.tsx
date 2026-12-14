@@ -924,7 +924,7 @@ export default function Organizations() {
                   {SUGGESTED_TYPES.map(type => <SelectItem key={type.name} value={type.name}>{type.label}</SelectItem>)}
                 </SelectContent>
               </Select>
-              <div className="flex items-center gap-1 border rounded-lg p-1">
+              <div className="flex items-center gap-1 cartao rounded-lg p-1">
                 <Button variant={viewMode === 'tree' ? 'default' : 'ghost'} size="sm" onClick={() => setViewMode('tree')} className="gap-1">
                   <FolderTree className="h-4 w-4" />{t("organizations.treeView")}
                 </Button>

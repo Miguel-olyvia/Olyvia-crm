@@ -559,7 +559,7 @@ export default function ServiceCatalogItems() {
           </div>
         </div>
 
-        <div className="border rounded-lg">
+        <div className="cartao rounded-lg">
           <Table>
             <TableHeader>
               <TableRow>

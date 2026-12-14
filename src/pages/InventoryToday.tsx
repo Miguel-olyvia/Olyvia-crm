@@ -141,7 +141,7 @@ function Stage({
   return (
     <div
       className={cn(
-        "flex flex-col gap-2 rounded-lg border p-4",
+        "flex flex-col gap-2 rounded-lg cartao p-4",
         branch ? "border-dashed bg-background" : "bg-card shadow-sm",
         className,
       )}
@@ -921,7 +921,7 @@ const InventoryToday = () => {
           </section>
         ) : null}
 
-        <section aria-labelledby="inv-recent" className="space-y-3 rounded-lg border bg-card p-4 shadow-sm lg:max-w-3xl">
+        <section aria-labelledby="inv-recent" className="space-y-3 rounded-lg cartao p-4 lg:max-w-3xl">
           <div className="flex items-center justify-between gap-2">
             <h2 id="inv-recent" className="text-base font-semibold">Últimos movimentos</h2>
             <Button variant="outline" size="sm" asChild>

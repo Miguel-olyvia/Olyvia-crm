@@ -94,14 +94,14 @@ export default function DocsAutoScheduling() {
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="grid gap-4">
-                  <div className="p-3 border rounded-lg">
+                  <div className="p-3 cartao rounded-lg">
                     <h4 className="font-medium mb-1">Nome da Regra</h4>
                     <p className="text-sm text-muted-foreground">
                       Identificador único para a regra. Ex: "Agendamento Lisboa Norte"
                     </p>
                   </div>
                   
-                  <div className="p-3 border rounded-lg">
+                  <div className="p-3 cartao rounded-lg">
                     <h4 className="font-medium mb-1">Gatilho</h4>
                     <p className="text-sm text-muted-foreground mb-2">
                       Define quando a regra é executada:
@@ -126,7 +126,7 @@ export default function DocsAutoScheduling() {
                     </div>
                   </div>
 
-                  <div className="p-3 border rounded-lg">
+                  <div className="p-3 cartao rounded-lg">
                     <h4 className="font-medium mb-1">Estratégia de Seleção</h4>
                     <p className="text-sm text-muted-foreground mb-2">
                       Como escolher o recurso:
@@ -306,7 +306,7 @@ export default function DocsAutoScheduling() {
                 </p>
 
                 <div className="grid gap-3">
-                  <div className="flex items-start gap-3 p-3 border rounded-lg">
+                  <div className="flex items-start gap-3 p-3 cartao rounded-lg">
                     <MapPin className="h-5 w-5 text-primary mt-0.5" />
                     <div>
                       <h4 className="font-medium">Código Postal do Cliente</h4>
@@ -316,7 +316,7 @@ export default function DocsAutoScheduling() {
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3 p-3 border rounded-lg">
+                  <div className="flex items-start gap-3 p-3 cartao rounded-lg">
                     <Users className="h-5 w-5 text-primary mt-0.5" />
                     <div>
                       <h4 className="font-medium">Localização dos Recursos</h4>
@@ -326,7 +326,7 @@ export default function DocsAutoScheduling() {
                     </div>
                   </div>
 
-                  <div className="flex items-start gap-3 p-3 border rounded-lg">
+                  <div className="flex items-start gap-3 p-3 cartao rounded-lg">
                     <Clock className="h-5 w-5 text-primary mt-0.5" />
                     <div>
                       <h4 className="font-medium">Tempo de Viagem</h4>

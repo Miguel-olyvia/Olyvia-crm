@@ -598,7 +598,7 @@ const ContractTemplates = () => {
               return (
                 <div
                   key={template.id}
-                  className={`border rounded-lg p-4 transition-colors ${template.is_default ? "border-primary/40 bg-primary/5" : "hover:bg-muted/30"}`}
+                  className={`cartao rounded-lg p-4 transition-colors ${template.is_default ? "border-primary/40 bg-primary/5" : "hover:bg-muted/30"}`}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -821,7 +821,7 @@ const ContractTemplates = () => {
 
 
                   <TabsContent value="template_layout" forceMount className="flex-1 min-h-0 overflow-y-auto data-[state=inactive]:hidden">
-                    <div className="border rounded-lg bg-muted/10">
+                    <div className="cartao rounded-lg bg-muted/10">
                       <TemplateDocSettingsPanel
                         orgName={activeCompany?.name}
                         value={versoes.settings || {}}
@@ -837,14 +837,14 @@ const ContractTemplates = () => {
                     <div className="border border-amber-500/40 bg-amber-50/40 dark:bg-amber-950/20 rounded-lg p-3 mb-2 text-xs text-amber-900 dark:text-amber-200">
                       ⚠ Estas configurações aplicam-se a <strong>todos os documentos da organização</strong> que não definam um layout próprio. Para configurar apenas esta minuta, use o separador <strong>"Layout da Minuta"</strong>.
                     </div>
-                    <div className="border rounded-lg bg-muted/10">
+                    <div className="cartao rounded-lg bg-muted/10">
                       <DocumentSettingsPanel orgName={activeCompany?.name} onSettingsChange={setLiveDocSettings} />
                     </div>
                   </TabsContent>
 
                   <TabsContent value="variables" className="flex-1 min-h-0 overflow-y-auto space-y-4">
                     {/* System variables */}
-                    <div className="border rounded-lg p-4 bg-muted/20 space-y-2">
+                    <div className="cartao rounded-lg p-4 bg-muted/20 space-y-2">
                       <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-1">
                         Variáveis do Sistema (clique para inserir)
                       </p>
@@ -877,7 +877,7 @@ const ContractTemplates = () => {
                     </div>
 
                     {/* Custom variables */}
-                    <div className="border rounded-lg p-4 bg-muted/20">
+                    <div className="cartao rounded-lg p-4 bg-muted/20">
                       <CustomVariablesManager
                         onInsertVariable={(key) => editorRef.current?.insertVariable(key)}
                       />
@@ -940,7 +940,7 @@ const ContractTemplates = () => {
                 </div>
                 </div>
 
-                <aside className="hidden lg:flex flex-col min-h-0 border rounded-lg bg-muted/10 overflow-hidden">
+                <aside className="hidden lg:flex flex-col min-h-0 cartao rounded-lg bg-muted/10 overflow-hidden">
                   <header className="flex items-center justify-between px-3 py-2 border-b bg-background/60">
                     <span className="text-xs font-medium text-muted-foreground">Preview</span>
                     <Badge variant="secondary" className="text-[10px]">Dados de exemplo</Badge>

@@ -389,7 +389,7 @@ export function PainelProduto({ produtoId, fechar, aoMudarStock }: {
               ) : (
                 <ul className="space-y-2">
                   {L.map((l) => (
-                    <li key={l.id} className="rounded-2xl border border-border px-3 py-2.5" data-testid="linha-armazem">
+                    <li key={l.id} className="rounded-2xl cartao px-3 py-2.5" data-testid="linha-armazem">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold">{l.armazem}</p>
@@ -424,7 +424,7 @@ export function PainelProduto({ produtoId, fechar, aoMudarStock }: {
               ) : !movimentos.data?.length ? (
                 <p className="text-sm text-muted-foreground">Sem movimentos registados ainda.</p>
               ) : (
-                <ul className="divide-y divide-border rounded-2xl border border-border">
+                <ul className="divide-y divide-border rounded-2xl cartao">
                   {movimentos.data.map((m) => {
                     const q = signedMovementQty(m.movement_type, toNum(m.quantity));
                     return (

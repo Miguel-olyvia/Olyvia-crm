@@ -557,7 +557,7 @@ function Resumo({ c, fechar, doEstudio, voltar }: { c: Cozinha; fechar: () => vo
           {grupos.map(({ g, ls }) => (
             <section key={g} className="space-y-2">
               <h3 className="text-[15px] font-semibold">{g}</h3>
-              <ul className="divide-y divide-border rounded-xl border border-border">
+              <ul className="divide-y divide-border rounded-xl cartao">
                 {ls.map((l) => (
                   <li key={l.id} className="flex items-start justify-between gap-3 p-3 text-sm">
                     <span className="min-w-0">{l.n}<span className="block text-xs text-muted-foreground">{l.q.toLocaleString("pt-PT")} {l.un} × {eur2(l.unit)}</span></span>

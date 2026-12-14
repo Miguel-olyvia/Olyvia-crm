@@ -30,7 +30,7 @@ function ParaOndeVai({ linhas }: { linhas: Linha[] }) {
   const total = partes.reduce((s, x) => s + x.v, 0);
   if (!total) return null;
   return (
-    <section aria-label="Para onde vai o orçamento" className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-sm)]">
+    <section aria-label="Para onde vai o orçamento" className="rounded-2xl cartao p-5">
       <p className="text-sm text-muted-foreground">Para onde vai o orçamento, sem IVA</p>
       <div className="mt-3 flex h-3 gap-0.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
         {partes.map((x) => (
@@ -57,7 +57,7 @@ function ParaOndeVai({ linhas }: { linhas: Linha[] }) {
 function Miniatura({ l }: { l: Linha }) {
   const prod = produtoDaLinha(l);
   if (l.grupo === "Materiais") {
-    return <span aria-hidden="true" className="block h-12 w-12 shrink-0 rounded-xl border border-black/15 shadow-inner" style={{ background: prod?.hex ? `linear-gradient(135deg, ${prod.hex} 0 48%, rgba(255,255,255,0.35) 49% 51%, ${prod.hex} 52%)` : undefined }} />;
+    return <span aria-hidden="true" className="block h-12 w-12 shrink-0 rounded-xl cartao shadow-inner" style={{ background: prod?.hex ? `linear-gradient(135deg, ${prod.hex} 0 48%, rgba(255,255,255,0.35) 49% 51%, ${prod.hex} 52%)` : undefined }} />;
   }
   if (l.grupo === "Peças" && prod) return <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-muted/70"><Ilustracao cat={prod.cat} hex={prod.hex} tamanho={40} /></span>;
   const Icone = /^retirar|sai|demoli/i.test(l.n) ? Hammer : l.grupo === "Peças" ? Package : Wrench;
@@ -74,7 +74,7 @@ export function LinhasProposta({ linhas, setP, irParaPeca }: { linhas: Linha[]; 
         const ls = linhas.filter((l) => l.grupo === g);
         if (!ls.length) return null;
         return (
-          <section key={g} aria-label={g} className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]">
+          <section key={g} aria-label={g} className="overflow-hidden rounded-2xl cartao">
             <header className="flex items-center gap-3 border-b border-border bg-muted/30 px-5 py-3.5">
               <span aria-hidden="true" className={cn("grid h-8 w-8 place-items-center rounded-lg text-primary-foreground", cor === "bg-primary" ? "bg-primary" : "bg-primary/80")}><Icone className="h-4 w-4" /></span>
               <div className="min-w-0 flex-1">

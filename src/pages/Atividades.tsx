@@ -309,7 +309,7 @@ function DayTracksSkeleton() {
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
       {[0, 1].map((column) => (
-        <div key={column} className="overflow-hidden rounded-2xl border border-border/70 bg-card">
+        <div key={column} className="overflow-hidden rounded-2xl cartao">
           <Skeleton className="h-[3px] w-full rounded-none" />
           <div className="flex items-center gap-2.5 border-b border-border/60 bg-muted/30 px-4 py-3">
             <Skeleton className="h-8 w-8 rounded-lg" />

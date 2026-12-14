@@ -36,7 +36,7 @@ export function useContagem(valor: number): number {
 
 export function Cartao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-sm)]">
+    <section className="space-y-4 rounded-2xl cartao p-5">
       <h3 className="text-[17px] font-semibold tracking-tight">{titulo}</h3>
       {children}
     </section>
@@ -46,7 +46,7 @@ export function Seguinte({ onClick, children }: { onClick: () => void; children:
   return <Button type="button" className="min-h-12 w-full text-base" onClick={onClick}>{children}<ArrowRight className="ml-2 h-5 w-5" aria-hidden="true" /></Button>;
 }
 export function Amostra({ hex, grande = false }: { hex?: string; grande?: boolean }) {
-  return <span aria-hidden="true" className={cn("inline-block shrink-0 rounded-lg border border-black/10 shadow-inner", grande ? "h-14 w-14" : "h-8 w-8")} style={{ background: hex ?? "repeating-linear-gradient(45deg,#eee,#eee 4px,#ddd 4px,#ddd 8px)" }} />;
+  return <span aria-hidden="true" className={cn("inline-block shrink-0 rounded-lg cartao shadow-inner", grande ? "h-14 w-14" : "h-8 w-8")} style={{ background: hex ?? "repeating-linear-gradient(45deg,#eee,#eee 4px,#ddd 4px,#ddd 8px)" }} />;
 }
 export function Numero({ rotulo, un, valor, onMudar }: { rotulo: string; un: string; valor: number; onMudar: (n: number) => void }) {
   return (
@@ -89,7 +89,7 @@ export function Areas({ p }: { p: Projeto }) {
 export function Resumo({ t, porEscolher, grande = false }: { t: ReturnType<typeof totais>; porEscolher: number; grande?: boolean }) {
   const comIva = useContagem(t.comIva);
   return (
-    <section aria-label="Orçamento" className={cn("rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-sm)]", grande && "bg-foreground text-background")}>
+    <section aria-label="Orçamento" className={cn("rounded-2xl cartao p-5", grande && "bg-foreground text-background")}>
       <p className={cn("text-sm", grande ? "text-background/70" : "text-muted-foreground")}>Orçamento, com IVA</p>
       <p className={cn("font-semibold tabular-nums tracking-tight", grande ? "text-4xl" : "text-3xl")}>{eur(comIva)}</p>
       <p className={cn("text-sm", grande ? "text-background/70" : "text-muted-foreground")}>{eur(t.semIva)} sem IVA{t.taxas.length ? ` · IVA a ${t.taxas.map((x) => pct(x.taxa)).join(" e ")}` : ""}{porEscolher ? ` · ${porEscolher} por escolher` : ""}</p>

@@ -67,7 +67,7 @@ export function ProcurarProduto({ aoEscolher }: { aoEscolher: (id: string) => vo
   const mostrar = termo.length >= 2;
 
   return (
-    <section aria-label="Ver produto" className="rounded-3xl border border-border bg-card p-3 shadow-sm sm:p-4">
+    <section aria-label="Ver produto" className="rounded-3xl cartao p-3 sm:p-4">
       <label htmlFor={`${listaId}-q`} className="mb-1.5 flex items-center gap-2 text-sm font-semibold">
         <PackageSearch className="h-4 w-4 text-primary" aria-hidden="true" />Ver produto
       </label>

@@ -373,7 +373,7 @@ const LeadSources = () => {
             <OlyviaLoader size={40} />
           </div>
         ) : sources.length === 0 ? (
-          <div className="text-center py-12 bg-card rounded-lg border border-border">
+          <div className="text-center py-12 rounded-lg cartao">
             <Globe className="w-12 h-12 mx-auto text-muted-foreground mb-4" />
             <h3 className="text-lg font-medium text-foreground mb-2">
               {t('leadSources.noSources')}
@@ -389,7 +389,7 @@ const LeadSources = () => {
             </PermissionGate>
           </div>
         ) : (
-          <div className="border rounded-lg overflow-hidden">
+          <div className="cartao rounded-lg overflow-hidden">
             <Table>
               <TableHeader>
                 <TableRow>

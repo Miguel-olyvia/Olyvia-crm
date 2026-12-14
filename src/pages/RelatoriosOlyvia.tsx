@@ -25,7 +25,7 @@ function Kpis({ s }: { s: Extract<Seccao, { k: "kpis" }> }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {s.itens.map((k) => (
-        <div key={k.rot} className="relative overflow-hidden rounded-2xl border border-border bg-card p-4 shadow-sm">
+        <div key={k.rot} className="relative overflow-hidden rounded-2xl cartao p-4">
           <span aria-hidden="true" className={cn("absolute inset-y-0 left-0 w-1", k.tom === "bom" ? "bg-success" : k.tom === "atencao" ? "bg-amber-500" : "bg-primary")} />
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{k.rot}</p>
           <p className={cn("mt-1 text-2xl font-semibold tabular-nums tracking-tight", k.tom === "bom" ? "text-success" : k.tom === "atencao" ? "text-amber-700 dark:text-amber-400" : "text-foreground")}>{k.valor}</p>
@@ -40,7 +40,7 @@ function Barras({ s }: { s: Extract<Seccao, { k: "barras" }> }) {
   const parado = useReducedMotion();
   const max = Math.max(1, ...s.itens.map((x) => x.valor));
   return (
-    <section className="rounded-3xl border border-border bg-card p-5 shadow-sm">
+    <section className="rounded-3xl cartao p-5">
       <h2 className="text-[15px] font-semibold">{s.titulo}</h2>
       {s.nota && <p className="text-sm text-muted-foreground">{s.nota}</p>}
       <ul className="mt-4 space-y-2.5">
@@ -61,7 +61,7 @@ function Barras({ s }: { s: Extract<Seccao, { k: "barras" }> }) {
 
 function Tabela({ s }: { s: Extract<Seccao, { k: "tabela" }> }) {
   return (
-    <section className="rounded-3xl border border-border bg-card p-5 shadow-sm">
+    <section className="rounded-3xl cartao p-5">
       <h2 className="text-[15px] font-semibold">{s.titulo}</h2>
       {s.nota && <p className="text-sm text-muted-foreground">{s.nota}</p>}
       <div className="mt-3 overflow-x-auto">
@@ -93,7 +93,7 @@ function Tabela({ s }: { s: Extract<Seccao, { k: "tabela" }> }) {
 
 function Texto({ s }: { s: Extract<Seccao, { k: "texto" }> }) {
   return (
-    <section className="rounded-3xl border border-border bg-card p-5 shadow-sm">
+    <section className="rounded-3xl cartao p-5">
       <h2 className="text-[15px] font-semibold">{s.titulo}</h2>
       <div className="mt-2 space-y-2 text-[15px] leading-relaxed text-foreground/90">{s.paragrafos.map((p, i) => <p key={i}>{p}</p>)}</div>
     </section>
@@ -209,7 +209,7 @@ export default function RelatoriosOlyvia() {
           <label className="ml-auto flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">Contar</span>
             <select value={params.get("so") === "todos" ? "todos" : "ganhos"} onChange={(e) => { const q = new URLSearchParams({ tipo: "servicos" }); if (e.target.value === "todos") q.set("so", "todos"); setParams(q); }}
-              className="min-h-10 max-w-[18rem] rounded-xl border border-border bg-card px-3">
+              className="min-h-10 max-w-[18rem] rounded-xl cartao px-3">
               <option value="ganhos">Só os negócios ganhos</option>
               <option value="todos">Todos os negócios ativos</option>
             </select>
@@ -228,7 +228,7 @@ export default function RelatoriosOlyvia() {
           <label className="ml-auto flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">Obra</span>
             <select value={tipo === "obra" ? String((obrasL.find((x) => x.numero === numero) ?? obrasL[0]).numero) : ""} onChange={(e) => (e.target.value ? ir("obra", Number(e.target.value)) : ir("obras"))}
-              className="min-h-10 max-w-[18rem] rounded-xl border border-border bg-card px-3">
+              className="min-h-10 max-w-[18rem] rounded-xl cartao px-3">
               <option value="">Todas as obras</option>
               {obrasL.map((o) => <option key={o.numero} value={String(o.numero)}>{o.titulo.replace(/^Obra\s*/, "")}</option>)}
             </select>
@@ -238,7 +238,7 @@ export default function RelatoriosOlyvia() {
           <label className="ml-auto flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">Negócio</span>
             <select value={String((orcamentos.find((x) => x.numero === numero) ?? orcamentos[0]).numero)} onChange={(e) => ir("orcamento", Number(e.target.value))}
-              className="min-h-10 max-w-[18rem] rounded-xl border border-border bg-card px-3">
+              className="min-h-10 max-w-[18rem] rounded-xl cartao px-3">
               {orcamentos.map((o) => <option key={o.numero} value={String(o.numero)}>{o.titulo.replace(/^Orçamento\s*/, "")}</option>)}
             </select>
           </label>
@@ -251,7 +251,7 @@ export default function RelatoriosOlyvia() {
         {!org ? <p className="text-muted-foreground">Escolhe primeiro a empresa.</p>
           : erro ? <p role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/5 p-4 text-destructive">Não foi possível ler os dados: {erro}</p>
           : !linhas ? <p className="flex items-center gap-2 text-muted-foreground"><SinalAoVivo rotulo="A carregar" tamanho={14} intenso />A preparar o relatório…</p>
-          : !doc ? <p className="rounded-2xl border border-border bg-card p-5 text-muted-foreground">{tipo === "orcamento" ? (numero ? `Não encontrei o orçamento do negócio ${numero} (ou não o podes ver).` : "Ainda não há orçamentos na base de conhecimento.") : "Ainda não há dados."} A base atualiza-se de 10 em 10 minutos na página dos Negócios e de 15 em 15 no servidor.</p>
+          : !doc ? <p className="rounded-2xl cartao p-5 text-muted-foreground">{tipo === "orcamento" ? (numero ? `Não encontrei o orçamento do negócio ${numero} (ou não o podes ver).` : "Ainda não há orçamentos na base de conhecimento.") : "Ainda não há dados."} A base atualiza-se de 10 em 10 minutos na página dos Negócios e de 15 em 15 no servidor.</p>
           : <VistaRelatorio doc={doc} />}
       </main>
     </div>

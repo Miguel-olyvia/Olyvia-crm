@@ -4425,7 +4425,7 @@ export default function Receiving() {
               const waitMs = DISCARD_MIN_AGE_MS - (nowMs - sentAtMs(p));
               const tooRecent = waitMs > 0;
               return (
-                <div key={p.requestId} className="space-y-2 rounded-lg border p-3 text-sm">
+                <div key={p.requestId} className="space-y-2 rounded-lg cartao p-3 text-sm">
                   <p className="break-words font-medium">{p.label}</p>
                   <p className="text-xs text-muted-foreground">
                     Enviada às {timeFmt.format(new Date(p.createdAt))}
@@ -4849,7 +4849,7 @@ export default function Receiving() {
           </CardHeader>
           <CardContent className="space-y-2 p-4 pt-0">
             {rejectedScans.map((r) => (
-              <div key={r.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+              <div key={r.id} className="flex flex-wrap items-center gap-2 rounded-lg cartao p-3 text-sm">
                 <div className="min-w-0 flex-1">
                   <p className="break-all font-medium">«{r.value}»</p>
                   <p className="break-words text-destructive">{r.message}</p>
@@ -4894,7 +4894,7 @@ export default function Receiving() {
           </CardHeader>
           <CardContent className="space-y-2 p-4 pt-0">
             {failedScans.map((f) => (
-              <div key={f.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+              <div key={f.id} className="flex flex-wrap items-center gap-2 rounded-lg cartao p-3 text-sm">
                 <div className="min-w-0 flex-1">
                   <p className="break-all font-medium">«{f.value}»</p>
                   <p className="break-words text-muted-foreground">
@@ -4942,7 +4942,7 @@ export default function Receiving() {
               const whName = warehouses.find((w) => w.id === u.warehouseId)?.name;
               const supName = u.supplierId ? suppliers.find((s) => s.id === u.supplierId)?.name : undefined;
               return (
-                <div key={u.id} className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+                <div key={u.id} className="flex flex-wrap items-center gap-2 rounded-lg cartao p-3 text-sm">
                   <div className="min-w-0 flex-1">
                     <p className="break-words font-medium">
                       {u.name} — {fmt(u.quantity)} {unitLabel(u.uomCode, u.unitsPerUom)}
@@ -5118,7 +5118,7 @@ export default function Receiving() {
           ) : (
             <ul className="space-y-2">
               {received.map((r) => (
-                <li key={r.id} className="rounded-lg border bg-card p-3 text-sm">
+                <li key={r.id} className="rounded-lg cartao p-3 text-sm">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="break-words font-medium">{r.name}</p>

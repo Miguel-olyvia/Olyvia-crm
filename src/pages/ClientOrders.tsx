@@ -3358,7 +3358,7 @@ const ClientOrders = () => {
           onSelectReady={() => applyReadyFilter(true)}
         />
 
-        <div className="flex flex-col gap-2.5 rounded-lg border bg-card p-3 shadow-sm">
+        <div className="flex flex-col gap-2.5 rounded-lg cartao p-3">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[240px] flex-1">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -3505,7 +3505,7 @@ const ClientOrders = () => {
             acoes={(order) => renderOrderRowActions(order, true)}
           />
         ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <div className="overflow-x-auto rounded-lg cartao">
           <Table className="min-w-[1000px]">
             <TableHeader>
               <TableRow>
@@ -3689,7 +3689,7 @@ const ClientOrders = () => {
       >
         {deletedDetail ? (
           <>
-            <p className="flex items-start gap-1.5 rounded-lg border bg-muted/40 px-3 py-2 text-[13px] text-muted-foreground">
+            <p className="flex items-start gap-1.5 rounded-lg cartao bg-muted/40 px-3 py-2 text-[13px] text-muted-foreground">
               <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               <span>
                 Encomenda eliminada: as saídas foram estornadas e as reservas libertadas. As linhas já não se
@@ -3741,7 +3741,7 @@ const ClientOrders = () => {
             <ClientOrderLineStateLegend />
 
             {embebido ? renderEmbeddedDetailLines(detailData) : (
-            <div className="overflow-x-auto rounded-lg border bg-card">
+            <div className="overflow-x-auto rounded-lg cartao">
               <Table className="min-w-[900px]">
                 <TableHeader>
                   <TableRow>

@@ -62,7 +62,7 @@ export default function BookingConfirm() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <div className="w-full max-w-md rounded-2xl bg-white shadow-sm border p-8 text-center">
+      <div className="w-full max-w-md rounded-2xl cartao p-8 text-center">
         {view === "loading" ? (
           <Loader2 className="w-10 h-10 mx-auto animate-spin" style={{ color: PRIMARY }} />
         ) : view === "confirmed" ? (

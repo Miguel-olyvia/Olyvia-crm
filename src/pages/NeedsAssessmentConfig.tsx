@@ -501,7 +501,7 @@ export default function NeedsAssessmentConfig() {
                   const Icon = getTypeIcon(field.field_type);
                   return (
                     <div key={field.id} className={cn(
-                      "flex items-center justify-between p-3 rounded-lg border transition-all",
+                      "flex items-center justify-between p-3 rounded-lg cartao transition-all",
                       field.is_active ? "bg-card" : "bg-muted/30 opacity-60"
                     )}>
                       <div className="flex items-center gap-3 min-w-0">
@@ -580,7 +580,7 @@ export default function NeedsAssessmentConfig() {
                 ) : (
                   <div className="space-y-1.5">
                     {settings.measurement_fields.map((mf, idx) => (
-                      <div key={mf.id} className="flex items-center justify-between p-3 rounded-lg border bg-card">
+                      <div key={mf.id} className="flex items-center justify-between p-3 rounded-lg cartao">
                         <div className="flex items-center gap-3">
                           <Ruler className="h-4 w-4 text-primary flex-shrink-0" />
                           <div>

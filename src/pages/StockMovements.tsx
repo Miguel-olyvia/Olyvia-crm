@@ -594,7 +594,7 @@ const StockMovements = () => {
             truncadoEm={productSearch.data?.truncated ? PRODUCT_SEARCH_LIMIT : null}
           />
         ) : (
-        <div className="space-y-3 rounded-lg border bg-card p-4">
+        <div className="space-y-3 rounded-lg cartao p-4">
           <div className="flex flex-wrap items-end gap-3">
             <div className="relative w-full max-w-xs">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -726,7 +726,7 @@ const StockMovements = () => {
             }
           />
         ) : (
-          <div className="rounded-lg border">
+          <div className="rounded-lg cartao">
             <Table>
               <caption className="sr-only">Livro de movimentos</caption>
               <TableHeader>

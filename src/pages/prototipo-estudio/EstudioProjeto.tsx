@@ -385,7 +385,7 @@ function AntesDepois3D({ p, escuro = false, sozinha = false }: { p: Projeto; esc
       {motor === "simples" ? simples : !res?.ok ? (
         <p className={cn("rounded-2xl border border-dashed p-6 text-center text-[15px]", escuro ? "border-white/20 text-white/70" : "border-border text-muted-foreground")}>{res && "erro" in res ? res.erro : ""}</p>
       ) : (
-        <div className={cn("h-[62vh] min-h-[420px] overflow-hidden rounded-2xl border", escuro ? "border-white/10" : "border-border")}>
+        <div className={cn("h-[62vh] min-h-[420px] overflow-hidden rounded-2xl cartao", escuro ? "border-white/10" : "border-border")}>
           {/* 25/11: com o 3D simples de reserva, que diz porquê e volta a tentar (Visualizador3DSeguro) */}
           <Visualizador3DSeguro alternativa={simples} refazer={`${qual}|${vista}`} espaco={res.espaco} modelos={res.modelos} vista={vista} teto={false} etiquetas={false}
             descricao={qual === "antes" ? "Como está hoje" : "Como vai ficar"} selecionada={sel} onSelecionar={setSel} />
@@ -402,7 +402,7 @@ function Escolhidos({ p, escuro = false }: { p: Projeto; escuro?: boolean }) {
     ...[produto(p.revestimento), produto(p.pavimento)].filter((x): x is Produto => !!x),
   ];
   return (
-    <section aria-label="O que foi escolhido" className={cn("space-y-3 rounded-2xl border p-5", escuro ? "border-white/10 bg-white/5" : "border-border bg-card shadow-[var(--shadow-sm)]")}>
+    <section aria-label="O que foi escolhido" className={cn("space-y-3 rounded-2xl cartao p-5", escuro ? "border-white/10 bg-white/5" : "border-border bg-card shadow-[var(--shadow-sm)]")}>
       <h3 className="text-[17px] font-semibold tracking-tight">O que foi escolhido</h3>
       {lista.length === 0 ? <p className={cn("text-sm", escuro ? "text-white/60" : "text-muted-foreground")}>Ainda nada: escolha as peças no passo «Depois».</p> : (
         <ul className="space-y-2">
@@ -451,7 +451,7 @@ function MostrarAoCliente({ p, t, fechar }: { p: Projeto; t: ReturnType<typeof t
             <Escolhidos p={p} escuro />
           </div>
         </div>
-        <section aria-label="Enviar" className="mt-8 space-y-4 rounded-2xl border border-white/10 bg-white/5 p-5">
+        <section aria-label="Enviar" className="mt-8 space-y-4 rounded-2xl cartao p-5">
           <p className="flex items-start gap-3 text-[15px] text-white/80">
             <Lock className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
             O projeto é da Mudelar: mostra-se aqui e não se envia. Envia-se a proposta; o projeto vai para o portal do cliente quando a proposta for aceite.

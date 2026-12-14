@@ -546,7 +546,7 @@ export default function ServiceSubcategories() {
           </div>
         </div>
 
-        <div className="border rounded-lg">
+        <div className="cartao rounded-lg">
           <Table>
             <TableHeader>
               <TableRow>

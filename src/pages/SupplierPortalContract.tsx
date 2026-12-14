@@ -593,7 +593,7 @@ function ContractView({
 
       <CardContent className="space-y-6">
         <Section title={t("sp.contrato.condicoes")} icon={<FileText className="h-4 w-4 text-primary" aria-hidden="true" />}>
-          <dl className="divide-y rounded-lg border px-3">
+          <dl className="divide-y rounded-lg cartao px-3">
             {conditionRows.map((r) => (
               <Row key={r.label} label={r.label}>
                 <span className="whitespace-pre-wrap">{r.value}</span>
@@ -605,14 +605,14 @@ function ContractView({
         <Section title={t("sp.contrato.documento.titulo")} icon={<FileSignature className="h-4 w-4 text-primary" aria-hidden="true" />}>
           {c.document_html ? (
             <div
-              className="prose prose-sm max-h-[60vh] max-w-none overflow-y-auto rounded-lg border bg-white p-4 text-black sm:p-6 dark:prose-invert dark:bg-gray-950 dark:text-white [&_table]:w-full [&_td]:border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:bg-muted/40 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left"
+              className="prose prose-sm max-h-[60vh] max-w-none overflow-y-auto rounded-lg cartao p-4 text-black sm:p-6 dark:prose-invert dark:text-white [&_table]:w-full [&_td]:border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:bg-muted/40 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left"
               tabIndex={0}
               aria-label={t("sp.contrato.documento.aria", { ref: label })}
               // HTML congelado no envio pelo servidor (modelo validado + valores escapados); sanitizado sempre ao mostrar.
               dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(c.document_html) }}
             />
           ) : mainFile ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg cartao p-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{mainFile.file_name}</p>
                 <p className="text-xs text-muted-foreground">{t("sp.contrato.documento.pdf", { tamanho: fmtKb(mainFile.size_bytes) })}</p>
@@ -660,7 +660,7 @@ function ContractView({
           {annexes.length === 0 ? (
             <p className="text-sm text-muted-foreground">{t("sp.contrato.anexos.nenhum")}</p>
           ) : (
-            <ul className="divide-y rounded-lg border">
+            <ul className="divide-y rounded-lg cartao">
               {annexes.map((f) => (
                 <li key={f.id} className="flex items-center justify-between gap-3 px-3 py-2">
                   <div className="min-w-0">
@@ -708,7 +708,7 @@ function ContractView({
 
         {(c.supplier_signed_at || c.company_signed_at) && (
           <Section title={t("sp.contrato.assinaturas.titulo")} icon={<ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />}>
-            <dl className="divide-y rounded-lg border px-3">
+            <dl className="divide-y rounded-lg cartao px-3">
               {c.supplier_signed_at && (
                 <Row label={t("sp.contrato.assinaturas.fornecedor")}>
                   {c.supplier_signed_by_name || "—"} · {fmtDataHora(c.supplier_signed_at)}
@@ -736,7 +736,7 @@ function ContractView({
             title={refusedByCompany ? t("sp.contrato.recusa.pelaEmpresa") : t("sp.contrato.recusa.porSi")}
             icon={<XCircle className="h-4 w-4 text-destructive" aria-hidden="true" />}
           >
-            <dl className="divide-y rounded-lg border px-3">
+            <dl className="divide-y rounded-lg cartao px-3">
               <Row label={t("sp.contrato.recusa.quando")}>{fmtDataHora(c.refused_at)}</Row>
               <Row label={t("sp.contrato.recusa.motivo")}>
                 <span className="whitespace-pre-wrap">{c.refusal_reason || "—"}</span>

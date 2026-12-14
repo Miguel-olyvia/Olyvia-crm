@@ -114,7 +114,7 @@ export default function DocsGuides() {
             </p>
 
             <div className="space-y-3">
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="font-medium text-sm">Gmail / Google Workspace</div>
                 <div className="text-xs text-muted-foreground mt-1 space-y-1">
                   <div>Host: <code>smtp.gmail.com</code></div>
@@ -123,7 +123,7 @@ export default function DocsGuides() {
                 </div>
               </div>
 
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="font-medium text-sm">Microsoft 365 / Outlook</div>
                 <div className="text-xs text-muted-foreground mt-1 space-y-1">
                   <div>Host: <code>smtp.office365.com</code></div>
@@ -131,7 +131,7 @@ export default function DocsGuides() {
                 </div>
               </div>
 
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="font-medium text-sm">Servidor Próprio</div>
                 <div className="text-xs text-muted-foreground mt-1">
                   Usar dados fornecidos pelo administrador de sistemas

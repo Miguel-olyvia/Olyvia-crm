@@ -22,7 +22,7 @@ const m = (cm: number) => `${(cm / 100).toLocaleString("pt-PT")} m`;
 
 function Bloco({ titulo, children, className }: { titulo: string; children: React.ReactNode; className?: string }) {
   return (
-    <section className={cn("rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-sm)]", className)}>
+    <section className={cn("rounded-2xl cartao p-5", className)}>
       <h3 className="mb-4 text-[17px] font-semibold tracking-tight">{titulo}</h3>
       {children}
     </section>
@@ -53,7 +53,7 @@ export function FichaDaObra({ p, linhas }: { p: Projeto; linhas: Linha[] }) {
 
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[...FASES.map((f) => ({ n: f.n, v: ts.filter((x) => x.tipo === f.t).length, ponto: f.ponto })), { n: "Ficam como estão", v: ficam.length, ponto: "bg-muted-foreground/40" }].map((x) => (
-          <div key={x.n} className="rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)]">
+          <div key={x.n} className="rounded-2xl cartao p-4">
             <dt className="flex items-center gap-2 text-sm text-muted-foreground"><span aria-hidden="true" className={cn("h-2 w-2 rounded-full", x.ponto)} />{x.n}</dt>
             <dd className="mt-1 text-2xl font-semibold tabular-nums">{x.v}</dd>
           </div>
@@ -73,7 +73,7 @@ export function FichaDaObra({ p, linhas }: { p: Projeto; linhas: Linha[] }) {
                   {f.ts.map((x) => {
                     passo++;
                     return (
-                      <li key={`${x.tipo}-${passo}`} className="flex gap-3 rounded-xl border border-border bg-background p-3">
+                      <li key={`${x.tipo}-${passo}`} className="flex gap-3 rounded-xl cartao p-3">
                         <span aria-hidden="true" className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-muted/70", f.t === "retirar" && "opacity-60 grayscale")}>
                           {x.desenho ? <Ilustracao cat={x.desenho} hex={x.hex} tamanho={40} /> : <f.icone className="h-5 w-5 text-muted-foreground" />}
                         </span>
@@ -113,7 +113,7 @@ export function FichaDaObra({ p, linhas }: { p: Projeto; linhas: Linha[] }) {
                   const hex = produto(p.revestimento)?.n === l.n ? produto(p.revestimento)?.hex : produto(p.pavimento)?.n === l.n ? produto(p.pavimento)?.hex : undefined;
                   return (
                     <li key={l.id} className="flex gap-3">
-                      <span aria-hidden="true" className="block h-11 w-11 shrink-0 rounded-xl border border-black/15 shadow-inner" style={{ background: hex ?? "hsl(var(--muted))" }} />
+                      <span aria-hidden="true" className="block h-11 w-11 shrink-0 rounded-xl cartao shadow-inner" style={{ background: hex ?? "hsl(var(--muted))" }} />
                       <span className="min-w-0 text-[15px]">
                         <b className="block text-lg font-semibold tabular-nums leading-tight">{nf(l.q)} {l.un}</b>
                         <span className="block leading-snug">{l.n}</span>

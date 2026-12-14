@@ -80,7 +80,7 @@ const response = await fetch(url, {
           <CardContent className="space-y-4">
             <div className="space-y-4">
               {/* Companies */}
-              <div className="border rounded-lg p-4">
+              <div className="cartao rounded-lg p-4">
                 <div className="flex items-center gap-2 mb-2">
                   <Badge>GET</Badge>
                   <code className="text-sm">/companies</code>
@@ -89,7 +89,7 @@ const response = await fetch(url, {
               </div>
 
               {/* Contacts */}
-              <div className="border rounded-lg p-4">
+              <div className="cartao rounded-lg p-4">
                 <div className="flex items-center gap-2 mb-2">
                   <Badge>GET</Badge>
                   <code className="text-sm">/contacts</code>
@@ -98,7 +98,7 @@ const response = await fetch(url, {
               </div>
 
               {/* Quotes */}
-              <div className="border rounded-lg p-4">
+              <div className="cartao rounded-lg p-4">
                 <div className="flex items-center gap-2 mb-2">
                   <Badge>GET</Badge>
                   <code className="text-sm">/quotes</code>
@@ -107,7 +107,7 @@ const response = await fetch(url, {
               </div>
 
               {/* Products */}
-              <div className="border rounded-lg p-4">
+              <div className="cartao rounded-lg p-4">
                 <div className="flex items-center gap-2 mb-2">
                   <Badge>GET</Badge>
                   <code className="text-sm">/products</code>
@@ -116,7 +116,7 @@ const response = await fetch(url, {
               </div>
 
               {/* Employees */}
-              <div className="border rounded-lg p-4">
+              <div className="cartao rounded-lg p-4">
                 <div className="flex items-center gap-2 mb-2">
                   <Badge>GET</Badge>
                   <code className="text-sm">/employees</code>

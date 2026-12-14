@@ -824,7 +824,7 @@ export default function ProductSubcategories() {
           deletePermission="product_subcategories.delete"
         />
 
-        <div className="border rounded-lg overflow-hidden">
+        <div className="cartao rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <Table>
               <TableHeader className="sticky top-0 bg-background z-10">

@@ -1037,7 +1037,7 @@ const Warehouses = () => {
                   key={warehouse.id}
                   aria-labelledby={`wh-name-${warehouse.id}`}
                   className={cn(
-                    "flex flex-col gap-2.5 rounded-lg border bg-card p-4 shadow-sm",
+                    "flex flex-col gap-2.5 rounded-lg cartao p-4",
                     deleted && "opacity-60",
                   )}
                 >

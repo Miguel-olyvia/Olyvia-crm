@@ -766,7 +766,7 @@ export default function ProductAttributes() {
 
                 {/* Pricing/Valorization Section - only for list and number types */}
                 {(formData.value_type === 'list' || formData.value_type === 'number') && (
-                  <div className="space-y-4 border rounded-lg p-4 bg-muted/30">
+                  <div className="space-y-4 cartao rounded-lg p-4 bg-muted/30">
                     <h4 className="font-medium flex items-center gap-2">
                       💰 {t('productAttributes.pricing.title') || 'Valorização'}
                     </h4>
@@ -910,7 +910,7 @@ export default function ProductAttributes() {
           deletePermission="product_attributes.delete"
         />
 
-          <div className="border rounded-lg">
+          <div className="cartao rounded-lg">
             <Table>
               <TableHeader>
                 <TableRow>

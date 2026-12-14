@@ -294,7 +294,7 @@ export default function LeadContactResults() {
           </Button>
         </div>
 
-        <div className="rounded-lg border bg-card">
+        <div className="rounded-lg cartao">
           <Table>
             <TableHeader>
               <TableRow>
@@ -527,14 +527,14 @@ export default function LeadContactResults() {
             </div>
 
             <div className="grid grid-cols-2 gap-4">
-              <div className="flex items-center justify-between p-3 rounded-lg border">
+              <div className="flex items-center justify-between p-3 rounded-lg cartao">
                 <Label>{t('contactResults.form.positiveResult')}</Label>
                 <Switch
                   checked={formData.is_positive}
                   onCheckedChange={v => setFormData({ ...formData, is_positive: v, is_negative: v ? false : formData.is_negative })}
                 />
               </div>
-              <div className="flex items-center justify-between p-3 rounded-lg border">
+              <div className="flex items-center justify-between p-3 rounded-lg cartao">
                 <Label>{t('contactResults.form.negativeResult')}</Label>
                 <Switch
                   checked={formData.is_negative}
@@ -544,14 +544,14 @@ export default function LeadContactResults() {
             </div>
 
             <div className="grid grid-cols-2 gap-4">
-              <div className="flex items-center justify-between p-3 rounded-lg border">
+              <div className="flex items-center justify-between p-3 rounded-lg cartao">
                 <Label>{t('contactResults.form.requiresCallback')}</Label>
                 <Switch
                   checked={formData.requires_callback}
                   onCheckedChange={v => setFormData({ ...formData, requires_callback: v })}
                 />
               </div>
-              <div className="flex items-center justify-between p-3 rounded-lg border">
+              <div className="flex items-center justify-between p-3 rounded-lg cartao">
                 <Label>{t('contactResults.form.requiresVisit')}</Label>
                 <Switch
                   checked={formData.requires_visit}
@@ -560,7 +560,7 @@ export default function LeadContactResults() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between p-3 rounded-lg border">
+            <div className="flex items-center justify-between p-3 rounded-lg cartao">
               <Label>{t('contactResults.form.active')}</Label>
               <Switch
                 checked={formData.is_active}

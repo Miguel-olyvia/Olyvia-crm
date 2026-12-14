@@ -27,7 +27,7 @@ export default function DocsDatabase() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4">
-              <div className="border rounded-lg p-4">
+              <div className="cartao rounded-lg p-4">
                 <div className="flex items-center gap-2">
                   <Badge>public</Badge>
                   <span className="font-medium">Schema Principal</span>
@@ -36,7 +36,7 @@ export default function DocsDatabase() {
                   Contém todas as tabelas de negócio da aplicação
                 </p>
               </div>
-              <div className="border rounded-lg p-4">
+              <div className="cartao rounded-lg p-4">
                 <div className="flex items-center gap-2">
                   <Badge variant="secondary">auth</Badge>
                   <span className="font-medium">Autenticação (Supabase)</span>
@@ -45,7 +45,7 @@ export default function DocsDatabase() {
                   Gerido automaticamente pelo Supabase Auth
                 </p>
               </div>
-              <div className="border rounded-lg p-4">
+              <div className="cartao rounded-lg p-4">
                 <div className="flex items-center gap-2">
                   <Badge variant="secondary">storage</Badge>
                   <span className="font-medium">Ficheiros (Supabase)</span>
@@ -224,27 +224,27 @@ USING (
           </CardHeader>
           <CardContent>
             <div className="space-y-3">
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <code className="text-sm font-medium">is_system_admin(user_id)</code>
                 <p className="text-xs text-muted-foreground mt-1">Verifica se é System Admin</p>
               </div>
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <code className="text-sm font-medium">is_tenant_admin(user_id, tenant_id)</code>
                 <p className="text-xs text-muted-foreground mt-1">Verifica se é admin do tenant</p>
               </div>
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <code className="text-sm font-medium">is_company_admin(user_id, company_id)</code>
                 <p className="text-xs text-muted-foreground mt-1">Verifica se é admin da empresa</p>
               </div>
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <code className="text-sm font-medium">has_permission(user_id, permission_code)</code>
                 <p className="text-xs text-muted-foreground mt-1">Verifica permissão específica</p>
               </div>
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <code className="text-sm font-medium">get_user_company_ids(user_id)</code>
                 <p className="text-xs text-muted-foreground mt-1">Retorna IDs das empresas do utilizador</p>
               </div>
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <code className="text-sm font-medium">generate_quote_number()</code>
                 <p className="text-xs text-muted-foreground mt-1">Gera número sequencial de orçamento</p>
               </div>

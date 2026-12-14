@@ -355,7 +355,7 @@ export default function RhModelosDocumentos() {
               {mostrarPreview ? (
                 <div className="rounded-2xl bg-primary/[0.05] p-3 sm:p-4 dark:bg-primary/10">
                   <div
-                    className="min-h-[220px] overflow-y-auto rounded-lg border border-border bg-card px-6 py-5 font-serif text-sm leading-relaxed shadow-[0_6px_20px_hsl(var(--primary)/0.1)]"
+                    className="min-h-[220px] overflow-y-auto rounded-lg cartao px-6 py-5 font-serif text-sm leading-relaxed shadow-[0_6px_20px_hsl(var(--primary)/0.1)]"
                     style={{ maxHeight: "300px" }}
                     dangerouslySetInnerHTML={{ __html: preview }}
                   />

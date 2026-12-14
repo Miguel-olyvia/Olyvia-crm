@@ -26,7 +26,7 @@ import type { Projeto } from "./necessidadesEstudio";
 
 const nfq = (n: number) => n.toLocaleString("pt-PT", { maximumFractionDigits: 2 });
 const limpo = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-const CARTAO = "space-y-4 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-sm)]";
+const CARTAO = "space-y-4 rounded-2xl cartao p-5";
 
 export function PlanoDoEstudio({ p, setP, fechar, semCatalogo }: {
   p: Projeto; setP: React.Dispatch<React.SetStateAction<Projeto>>;
@@ -186,7 +186,7 @@ function LinhaServico({ s, S, acoes, qtd }: { s: ServicoDoProjeto; S: Estado; ac
   const mats = materiaisDaReceita(S, s.sid, s.q);
   const oficios = [...new Set(passos.map((x) => x.oficio))];
   return (
-    <details className="group rounded-xl border border-border p-3">
+    <details className="group rounded-xl cartao p-3">
       <summary className="flex min-h-11 cursor-pointer list-none items-start justify-between gap-3">
         <span className="min-w-0 text-[15px]">
           <b className="font-medium">{s.n}</b> · {nfq(s.q)} {s.un}{s.trocado && <span className="ml-1 rounded-full bg-primary/10 px-2 text-xs text-primary">trocado</span>}

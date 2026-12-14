@@ -144,7 +144,7 @@ const renderLoadFailure = (error: unknown) => {
 
   root.render(
     <div className="min-h-screen flex items-center justify-center bg-background p-6 text-foreground">
-      <div className="max-w-lg space-y-4 rounded-lg border border-border bg-card p-6 shadow-sm">
+      <div className="max-w-lg space-y-4 rounded-lg cartao p-6">
         <h1 className="text-xl font-semibold">
           {isStaleChunk ? "Nova versão disponível" : "Não foi possível abrir a página"}
         </h1>

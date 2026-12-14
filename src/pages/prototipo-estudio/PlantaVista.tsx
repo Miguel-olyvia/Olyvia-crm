@@ -10,7 +10,7 @@ export function PlantaVista({ planta, titulo, fantasmas = [], cor, rotulo }: {
   const pts = cantos(planta.paredes, planta.o);
   return (
     <figure className="space-y-2">
-      <svg viewBox={`${b.x - m} ${b.y - m} ${b.w + 2 * m} ${b.h + 2 * m}`} className="block h-auto w-full rounded-xl border border-border bg-card" role="img"
+      <svg viewBox={`${b.x - m} ${b.y - m} ${b.w + 2 * m} ${b.h + 2 * m}`} className="block h-auto w-full rounded-xl cartao" role="img"
         aria-label={`${titulo}: paredes de ${planta.paredes.map((w) => w.c).join(", ")} cm; ${planta.pecas.length} peças.`}>
         {/* 9/11 (Rúben: «paredes na planta diagonais»): a planta que ainda não fecha não se fecha com uma diagonal inventada */}
         {faltaFechar(planta.paredes) <= 1

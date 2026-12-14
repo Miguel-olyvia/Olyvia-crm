@@ -548,7 +548,7 @@ export default function Brands() {
         />
 
         {/* Access and loading checks are handled before this JSX via early returns above */}
-        <div className="border rounded-lg">
+        <div className="cartao rounded-lg">
             <Table>
               <TableHeader>
                 <TableRow>

@@ -52,7 +52,7 @@ export function PassoEstilo({ p, setP, t, porEscolher, seguinte }: { p: Projeto;
 
         <Cartao titulo="As cores do cliente">
           <Cores escolhidas={p.estilo.cores} onMudar={(cores) => { setCorEscolhida(cores[0]); mudarEstilo((e) => ({ ...e, cores })); }} />
-          <details className="group rounded-xl border border-border p-3">
+          <details className="group rounded-xl cartao p-3">
             <summary className="min-h-11 cursor-pointer content-center text-[15px] font-medium">Exceções por peça{Object.keys(p.estilo.porCategoria).length ? ` (${Object.keys(p.estilo.porCategoria).length})` : ""}</summary>
             <ul className="divide-y divide-border pt-2">
               {EXCECOES.map((c) => {
@@ -128,7 +128,7 @@ export function PassoEstilo({ p, setP, t, porEscolher, seguinte }: { p: Projeto;
                     const prod = produto(x.produto);
                     return (
                       <motion.li key={x.id} initial={reduzir ? false : { opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={reduzir ? undefined : { opacity: 0, x: 24 }}
-                        transition={{ duration: 0.18 }} className="flex items-center gap-3 rounded-xl border border-border bg-background p-2">
+                        transition={{ duration: 0.18 }} className="flex items-center gap-3 rounded-xl cartao p-2">
                         <Ilustracao cat={x.tipo} hex={prod?.hex} tamanho={40} />
                         <span className="min-w-0 flex-1 text-[15px]">{prod?.n ?? PECAS[x.tipo].n}
                           {Object.values(x.acompanha ?? {}).length > 0 && <span className="block text-xs text-muted-foreground">Com {Object.values(x.acompanha ?? {}).map((id) => produto(id)?.n).filter(Boolean).join(" e ")}</span>}
@@ -285,7 +285,7 @@ function Servicos({ p, setP }: { p: Projeto; setP: SetP }) {
 function LinhaSugestao({ sg, reduzir, juntar, recusar }: { sg: Sugestao; reduzir: boolean; juntar: () => void; recusar: () => void }) {
   return (
     <motion.li initial={reduzir ? false : { opacity: 0, y: 8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduzir ? undefined : { opacity: 0, x: 24 }}
-      transition={{ duration: 0.2 }} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-background p-3">
+      transition={{ duration: 0.2 }} className="flex flex-wrap items-center gap-3 rounded-xl cartao p-3">
       <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Wrench className="h-5 w-5" /></span>
       <span className="min-w-[200px] flex-1">
         <span className="block text-[15px] font-medium">{sg.sv.n} <span className="font-normal text-muted-foreground">· {nf(sg.q)} {sg.sv.un} · {eur(sg.q * sg.sv.preco)}</span></span>

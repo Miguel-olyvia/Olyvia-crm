@@ -74,7 +74,7 @@ if (error) {
               </pre>
             </div>
 
-            <div className="border rounded-lg p-4">
+            <div className="cartao rounded-lg p-4">
               <h4 className="font-medium mb-2">Após login bem-sucedido:</h4>
               <ol className="list-decimal list-inside text-sm text-muted-foreground space-y-1">
                 <li>JWT armazenado automaticamente no localStorage</li>
@@ -96,7 +96,7 @@ if (error) {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-4">
-              <div className="border rounded-lg p-4">
+              <div className="cartao rounded-lg p-4">
                 <div className="flex items-center gap-2 mb-2">
                   <Badge>Self-Registration</Badge>
                   <span className="font-medium">Auto-registo de empresa</span>
@@ -108,7 +108,7 @@ if (error) {
                 </p>
               </div>
 
-              <div className="border rounded-lg p-4">
+              <div className="cartao rounded-lg p-4">
                 <div className="flex items-center gap-2 mb-2">
                   <Badge variant="secondary">Admin Creation</Badge>
                   <span className="font-medium">Criação por admin</span>

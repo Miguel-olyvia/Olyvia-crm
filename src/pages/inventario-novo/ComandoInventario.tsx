@@ -116,7 +116,7 @@ export const ComandoInventario = forwardRef<HTMLElement>(function ComandoInventa
 
   return (
     <section ref={ref} id="inv-comando" aria-label="Comando de hoje"
-      className="relative scroll-mt-20 overflow-hidden rounded-3xl border border-border bg-card p-[18px] shadow-sm">
+      className="relative scroll-mt-20 overflow-hidden rounded-3xl cartao p-[18px]">
       <div aria-hidden="true" className="pointer-events-none absolute -top-[120px] left-[30%] h-[260px] w-[260px] rounded-full bg-primary opacity-[0.07] blur-[60px]" />
       <div className="relative grid grid-cols-1 gap-[18px] md:grid-cols-2 lg:grid-cols-3">
         <Coluna titulo="Hoje no armazém" icone={<ArrowDownToLine className="h-4 w-4 text-primary" aria-hidden="true" />}>

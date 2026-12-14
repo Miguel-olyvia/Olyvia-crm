@@ -2631,7 +2631,7 @@ export default function Products() {
             <div className="mb-2 text-sm text-muted-foreground">
               💡 {t('products.inlineEditHint')}
             </div>
-            <div className="border rounded-lg overflow-auto leads-table-scroll" style={{ maxHeight: 'calc(100vh - 320px)' }}>
+            <div className="cartao rounded-lg overflow-auto leads-table-scroll" style={{ maxHeight: 'calc(100vh - 320px)' }}>
             <Table density="compact" className="min-w-[1200px]" containerClassName="overflow-visible">
               <TableHeader>
                 <TableRow>

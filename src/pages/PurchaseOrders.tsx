@@ -3903,7 +3903,7 @@ const PurchaseOrders = () => {
                         </dl>
                       </>
                     ) : (
-                      <div className="rounded-lg border py-8 text-center text-muted-foreground">
+                      <div className="rounded-lg cartao py-8 text-center text-muted-foreground">
                         {t('purchaseOrders.form.noItems')}
                       </div>
                     )}
@@ -4098,7 +4098,7 @@ const PurchaseOrders = () => {
                       );
                       return (
                         <DocSection title="Resto anulado (não vai ser recebido)">
-                          <ul className="divide-y rounded-lg border">
+                          <ul className="divide-y rounded-lg cartao">
                             {rows.map((c, idx) => {
                               // purchase_order_item_id null = linha recriada na edição
                               // da PO: mostra-se sem nome de linha e sem Desfazer.
@@ -4483,7 +4483,7 @@ const PurchaseOrders = () => {
             
             <TabsContent value="product" className="space-y-4 max-h-[50vh] overflow-y-auto">
               {availableProductsForSupplier.map((product) => (
-                <div key={product.id} className="flex items-start gap-4 p-4 border rounded-lg">
+                <div key={product.id} className="flex items-start gap-4 p-4 cartao rounded-lg">
                   <Checkbox
                     checked={selectedCatalogItems.includes(product.id)}
                     onCheckedChange={(checked) => {
@@ -4565,7 +4565,7 @@ const PurchaseOrders = () => {
             
             <TabsContent value="service" className="space-y-4 max-h-[50vh] overflow-y-auto">
               {availableServicesForSupplier.map((service) => (
-                <div key={service.id} className="flex items-start gap-4 p-4 border rounded-lg">
+                <div key={service.id} className="flex items-start gap-4 p-4 cartao rounded-lg">
                   <Checkbox
                     checked={selectedCatalogItems.includes(service.id)}
                     onCheckedChange={(checked) => {

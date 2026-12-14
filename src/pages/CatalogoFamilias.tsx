@@ -126,7 +126,7 @@ function PaginaFamilias({ org }: { org: string }) {
         <div className="mt-6"><SeparadoresCatalogo grupo="produtos" ativo={SEPARADOR} ir={(c) => navigate(c)} painelId={painelId} /></div>
         <div id={painelId} role="tabpanel" aria-labelledby={idSeparadorCatalogo(SEPARADOR)} className="grid max-w-5xl gap-5 pt-6">
           <p className={NOTA}>Uma família junta produtos que já existem no catálogo e só mudam nos atributos (medida, cor…). Nada se escreve no catálogo: o SKU e o preço de cada variante são os do produto.</p>
-          {!podeEditar && <p role="note" className="rounded-lg border border-border bg-muted px-3 py-2 text-[15px]">{t("catFamilias.soLeitura")}</p>}
+          {!podeEditar && <p role="note" className="rounded-lg cartao bg-muted px-3 py-2 text-[15px]">{t("catFamilias.soLeitura")}</p>}
           {erroLer && <ErroLeitura texto="Não foi possível ler o Catálogo" erro={erroLer} tentar={() => setTentativa((n) => n + 1)} />}
           {!leve && !erroLer && <p role="status" className={NOTA}>A ler o Catálogo…</p>}
           {leve && semAtributos && <p role="alert" className="text-[15px] text-destructive">{leve.erroAtributos} Sem os atributos não se podem criar famílias.</p>}
@@ -150,7 +150,7 @@ function PaginaFamilias({ org }: { org: string }) {
           )}
         </div>
         <div aria-live="polite" role="status" aria-label="Avisos" className="pointer-events-none sticky bottom-4 z-10 mt-6 flex justify-center">
-          {aviso && <p key={aviso.n} className="pointer-events-auto rounded-xl border border-border bg-card px-4 py-2 text-[15px] shadow-[var(--shadow-sm)]">{aviso.msg}</p>}
+          {aviso && <p key={aviso.n} className="pointer-events-auto rounded-xl cartao px-4 py-2 text-[15px]">{aviso.msg}</p>}
         </div>
       </div>
       <AlertDialog open={aApagar !== null} onOpenChange={(aberto) => { if (!aberto) setAApagar(null); }}>

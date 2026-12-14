@@ -244,7 +244,7 @@ export default function Monitorizacao() {
         <label className="flex min-w-[180px] flex-1 flex-col gap-1 text-xs font-medium text-muted-foreground sm:max-w-[260px]">
           Pessoa
           <select value={pessoa ?? ""} onChange={(e) => mudar({ pessoa: e.target.value || null })}
-            className={cn("min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground", FOCO)}>
+            className={cn("min-h-11 w-full rounded-xl cartao px-3 text-sm text-foreground", FOCO)}>
             <option value="">Todas as pessoas</option>
             {resumo?.pessoas_lista.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
           </select>
@@ -253,7 +253,7 @@ export default function Monitorizacao() {
           <label className="flex min-w-[180px] flex-1 flex-col gap-1 text-xs font-medium text-muted-foreground sm:max-w-[260px]">
             Empresa
             <select value={empresaUrl === "todas" ? "todas" : empresa ?? ""} onChange={(e) => mudar({ empresa: e.target.value === (empresaAtiva?.id ?? "") ? null : e.target.value })}
-              className={cn("min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground", FOCO)}>
+              className={cn("min-h-11 w-full rounded-xl cartao px-3 text-sm text-foreground", FOCO)}>
               <option value="todas">Todas as empresas</option>
               {resumo?.empresas.map((e) => <option key={e.id} value={e.id}>{e.nome}{e.ligado ? "" : " (desligado)"}</option>)}
             </select>
@@ -347,7 +347,7 @@ function ListaEntradas({ l, nomePag, mostrarEmpresa }: { l: Lista<LinhaEntrada>;
   return (
     <Estado l={l} vazio="Nenhuma entrada neste período.">
       {(linhas) => (
-      <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
+      <ul className="divide-y divide-border overflow-hidden rounded-2xl cartao">
         {linhas.map((e) => {
           const on = aberta === e.entrada;
           return (
@@ -412,7 +412,7 @@ function ListaPessoas({ l, onEscolher }: { l: Lista<LinhaPessoa>; onEscolher(id:
   return (
     <Estado l={l} vazio="Ninguém usou a Olyvia neste período.">
       {(linhas) => (
-      <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
+      <ul className="divide-y divide-border overflow-hidden rounded-2xl cartao">
         {linhas.map((p) => (
           <li key={p.user_id}>
             <button type="button" onClick={() => onEscolher(p.user_id)}
@@ -443,7 +443,7 @@ function ListaPaginas({ l, nomePag }: { l: Lista<LinhaPagina>; nomePag(p: string
   return (
     <Estado l={l} vazio="Nenhuma página aberta neste período.">
       {(linhas) => (
-      <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
+      <ul className="divide-y divide-border overflow-hidden rounded-2xl cartao">
         {linhas.map((p) => (
           <li key={p.pagina} className="flex items-center gap-3 px-3 py-2.5 text-sm sm:px-4">
             <span className="min-w-0 flex-1">

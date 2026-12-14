@@ -188,7 +188,7 @@ export default function Countries() {
           </Button>
         </div>
 
-        <div className="border rounded-lg">
+        <div className="cartao rounded-lg">
           <Table>
             <TableHeader>
               <TableRow>

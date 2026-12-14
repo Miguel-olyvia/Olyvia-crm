@@ -334,7 +334,7 @@ export default function AlertSettings() {
           open={isOpen}
           onOpenChange={(val) => setOpenModules((prev) => ({ ...prev, [mod.id]: val }))}
         >
-          <div className="rounded-lg border bg-card">
+          <div className="rounded-lg cartao">
             <CollapsibleTrigger asChild>
               <button className="flex items-center justify-between w-full px-5 py-4 hover:bg-muted/50 transition-colors rounded-t-lg">
                 <div className="flex items-center gap-3">

@@ -301,7 +301,7 @@ export default function DocsTranslations() {
               </TabsList>
 
               <TabsContent value="table">
-                <div className="border rounded-lg overflow-hidden" ref={scrollContainerRef}>
+                <div className="cartao rounded-lg overflow-hidden" ref={scrollContainerRef}>
                   <div className="overflow-x-auto max-h-[600px] overflow-y-auto">
                     <Table>
                       <TableHeader>

@@ -175,11 +175,11 @@ export default function CatalogoProdutos() {
       <ProvedorPermissoesCatalogo valor={perms}>{corpo}</ProvedorPermissoesCatalogo>
       {/* a única região viva da página: o estado da gravação e os avisos das fichas */}
       <div aria-live="polite" role="status" aria-label="Avisos" className="pointer-events-none sticky bottom-4 z-10 mt-6 flex flex-col items-center gap-2 px-4">
-        {gravacao.k === "a-gravar" && <p className="rounded-xl border border-border bg-card px-4 py-2 text-[15px] text-muted-foreground">A gravar {gravacao.n === 1 ? "1 mudança" : `${gravacao.n} mudanças`}…</p>}
-        {gravacao.k === "gravado" && <p className="rounded-xl border border-border bg-card px-4 py-2 text-[15px] text-muted-foreground">Gravado</p>}
-        {gravacao.k === "gravado" && gravacao.avisos.map((a, i) => <p key={`${i}:${a}`} className="rounded-xl border border-border bg-card px-4 py-2 text-[15px] text-amber-800 dark:text-amber-300">{a}</p>)}
-        {gravacao.k === "erro" && <p className="pointer-events-auto rounded-xl border border-border bg-card px-4 py-2 text-[15px] text-destructive">Não gravou: {gravacao.t}</p>}
-        {aviso && <p key={aviso.n} className="pointer-events-auto rounded-xl border border-border bg-card px-4 py-2 text-[15px] shadow-[var(--shadow-sm)]">{aviso.msg}</p>}
+        {gravacao.k === "a-gravar" && <p className="rounded-xl cartao px-4 py-2 text-[15px] text-muted-foreground">A gravar {gravacao.n === 1 ? "1 mudança" : `${gravacao.n} mudanças`}…</p>}
+        {gravacao.k === "gravado" && <p className="rounded-xl cartao px-4 py-2 text-[15px] text-muted-foreground">Gravado</p>}
+        {gravacao.k === "gravado" && gravacao.avisos.map((a, i) => <p key={`${i}:${a}`} className="rounded-xl cartao px-4 py-2 text-[15px] text-amber-800 dark:text-amber-300">{a}</p>)}
+        {gravacao.k === "erro" && <p className="pointer-events-auto rounded-xl cartao px-4 py-2 text-[15px] text-destructive">Não gravou: {gravacao.t}</p>}
+        {aviso && <p key={aviso.n} className="pointer-events-auto rounded-xl cartao px-4 py-2 text-[15px]">{aviso.msg}</p>}
       </div>
     </div>
   );

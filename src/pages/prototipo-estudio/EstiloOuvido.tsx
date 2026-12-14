@@ -191,7 +191,7 @@ export function Combinacoes({ p, setP, cor, evitar }: { p: Projeto; setP: SetP; 
   const [anuncio, setAnuncio] = useState("");
   if (!cor || !lista.length) return null;
   return (
-    <section aria-labelledby="t-combinacoes" className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-sm)]">
+    <section aria-labelledby="t-combinacoes" className="space-y-4 rounded-2xl cartao p-5">
       <div>
         <h3 id="t-combinacoes" className="flex items-center gap-2 text-[17px] font-semibold tracking-tight"><Palette className="h-5 w-5 text-primary" aria-hidden="true" />Combinações para o {nomeCor(cor).toLowerCase()}</h3>
         <p className="text-sm text-muted-foreground">As cores são as dos produtos que o catálogo escolhe. Um toque aplica às peças a trocar, às paredes e ao chão.</p>

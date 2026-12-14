@@ -901,7 +901,7 @@ export default function Roles() {
                   ? "Acesso técnico cross-tenant — pode assinar contratos por defeito."
                   : "Acesso total às suas organizações — pode assinar contratos por defeito.";
                 return (
-                  <div className="flex items-center justify-between rounded-lg border p-3">
+                  <div className="flex items-center justify-between rounded-lg cartao p-3">
                     <div className="space-y-0.5">
                       <Label htmlFor="can_sign_contracts" className="text-sm font-medium">Pode assinar contratos pela empresa</Label>
                       <p className="text-xs text-muted-foreground">
@@ -927,7 +927,7 @@ export default function Roles() {
 
               {/* Permissions */}
               {editingRole?.is_system ? (
-                <div className="rounded-lg border border-border bg-muted/30 p-4 space-y-1">
+                <div className="rounded-lg cartao bg-muted/30 p-4 space-y-1">
                   <p className="font-medium text-sm">Role de sistema.</p>
                   <p className="text-xs text-muted-foreground">
                     As permissões e definições desta role são geridas pelo sistema e não podem ser alteradas pela interface.

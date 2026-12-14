@@ -30,7 +30,7 @@ export default function DocsUserModel() {
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="space-y-4">
-              <div className="border rounded-lg p-4 space-y-2">
+              <div className="cartao rounded-lg p-4 space-y-2">
                 <div className="flex items-center gap-2">
                   <Badge className="bg-red-500">system_admin</Badge>
                   <span className="font-medium">System Admin</span>
@@ -44,7 +44,7 @@ export default function DocsUserModel() {
                 </div>
               </div>
 
-              <div className="border rounded-lg p-4 space-y-2">
+              <div className="cartao rounded-lg p-4 space-y-2">
                 <div className="flex items-center gap-2">
                   <Badge className="bg-orange-500">tenant_admin</Badge>
                   <span className="font-medium">Tenant Admin</span>
@@ -58,7 +58,7 @@ export default function DocsUserModel() {
                 </div>
               </div>
 
-              <div className="border rounded-lg p-4 space-y-2">
+              <div className="cartao rounded-lg p-4 space-y-2">
                 <div className="flex items-center gap-2">
                   <Badge className="bg-blue-500">company_admin</Badge>
                   <span className="font-medium">Company Admin</span>
@@ -72,7 +72,7 @@ export default function DocsUserModel() {
                 </div>
               </div>
 
-              <div className="border rounded-lg p-4 space-y-2">
+              <div className="cartao rounded-lg p-4 space-y-2">
                 <div className="flex items-center gap-2">
                   <Badge className="bg-purple-500">business_unit_admin</Badge>
                   <span className="font-medium">Business Unit Admin</span>
@@ -86,7 +86,7 @@ export default function DocsUserModel() {
                 </div>
               </div>
 
-              <div className="border rounded-lg p-4 space-y-2">
+              <div className="cartao rounded-lg p-4 space-y-2">
                 <div className="flex items-center gap-2">
                   <Badge className="bg-teal-500">business_area_admin</Badge>
                   <span className="font-medium">Business Area Admin</span>
@@ -100,7 +100,7 @@ export default function DocsUserModel() {
                 </div>
               </div>
 
-              <div className="border rounded-lg p-4 space-y-2">
+              <div className="cartao rounded-lg p-4 space-y-2">
                 <div className="flex items-center gap-2">
                   <Badge variant="secondary">worker_user</Badge>
                   <span className="font-medium">Worker User</span>
@@ -190,35 +190,35 @@ export default function DocsUserModel() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-4">
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="font-medium">SystemAdmin</div>
                 <p className="text-sm text-muted-foreground">Acesso total ao sistema</p>
               </div>
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="font-medium">TenantAdmin</div>
                 <p className="text-sm text-muted-foreground">Gestão de tenant e empresas associadas</p>
               </div>
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="font-medium">CompanyAdmin</div>
                 <p className="text-sm text-muted-foreground">Gestão de empresa específica</p>
               </div>
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="font-medium">BusinessUnitAdmin</div>
                 <p className="text-sm text-muted-foreground">Gestão de Business Unit e seus dados</p>
               </div>
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="font-medium">BusinessAreaAdmin</div>
                 <p className="text-sm text-muted-foreground">Gestão de Business Area e seus dados</p>
               </div>
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="font-medium">Sales_Full</div>
                 <p className="text-sm text-muted-foreground">Acesso completo a vendas (CRM, Quotes, etc.)</p>
               </div>
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="font-medium">Sales_View</div>
                 <p className="text-sm text-muted-foreground">Visualização de vendas (apenas leitura)</p>
               </div>
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="font-medium">Viewer_Global</div>
                 <p className="text-sm text-muted-foreground">Visualização geral do sistema</p>
               </div>
@@ -343,7 +343,7 @@ export default function DocsUserModel() {
             </p>
 
             <div className="space-y-3">
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="font-medium mb-1">Companies (SELECT)</div>
                 <ul className="text-sm text-muted-foreground list-disc list-inside">
                   <li><strong>system_admin:</strong> Todas as empresas</li>
@@ -353,7 +353,7 @@ export default function DocsUserModel() {
                 </ul>
               </div>
 
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="font-medium mb-1">Employees (SELECT)</div>
                 <ul className="text-sm text-muted-foreground list-disc list-inside">
                   <li>Filtrado pela empresa ativa (activeCompany)</li>
@@ -361,7 +361,7 @@ export default function DocsUserModel() {
                 </ul>
               </div>
 
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="font-medium mb-1">Profiles (UPDATE)</div>
                 <ul className="text-sm text-muted-foreground list-disc list-inside">
                   <li>Utilizadores podem atualizar o próprio perfil</li>

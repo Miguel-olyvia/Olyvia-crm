@@ -71,7 +71,7 @@ export function PerguntasNoEstudio({ p, setP }: { p: Projeto; setP: (f: (x: Proj
   const proxima = faltam.find((q) => naLista.has(q.k))?.k;
   let n = 0;
   return (
-    <section aria-labelledby="perguntas-estudio" className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]">
+    <section aria-labelledby="perguntas-estudio" className="overflow-hidden rounded-2xl cartao">
       <header className="space-y-3 border-b border-border bg-muted/30 p-5 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h2 id="perguntas-estudio" className="text-xl font-semibold tracking-tight">Para fechar a visita</h2>
@@ -116,7 +116,7 @@ export function PerguntasNoEstudio({ p, setP }: { p: Projeto; setP: (f: (x: Proj
         ))}
 
         {dobradas.length > 0 && (
-          <div className="rounded-2xl border border-border">
+          <div className="rounded-2xl cartao">
             <button type="button" aria-expanded={verRespondidas} onClick={() => setVer((x) => !x)} className="flex min-h-12 w-full items-center justify-between gap-3 px-4 text-left text-[15px]">
               <span><b className="font-medium">{dobradas.length} já vinham respondidas</b><span className="text-muted-foreground"> · {dobradas.slice(0, 3).map((q) => q.v).join(" · ")}{dobradas.length > 3 ? "…" : ""}</span></span>
               <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform", verRespondidas && "rotate-180")} aria-hidden="true" />

@@ -234,7 +234,7 @@ export default function UnitsOfMeasure() {
           />
         </div>
 
-        <div className="border rounded-lg">
+        <div className="cartao rounded-lg">
           <Table>
             <TableHeader>
               <TableRow>

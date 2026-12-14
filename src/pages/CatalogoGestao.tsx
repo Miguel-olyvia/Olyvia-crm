@@ -57,7 +57,7 @@ export default function CatalogoGestao({ separador }: { separador: SeparadorGest
           {separador === "sku" && <GestaoSku real={real} anunciar={anunciar} irPara={(s) => navigate(CAMINHO_GESTAO[s])} />}
         </div>
         <div aria-live="polite" role="status" aria-label="Avisos" className="pointer-events-none sticky bottom-4 z-10 mt-6 flex justify-center">
-          {aviso && <p key={aviso.n} className="pointer-events-auto rounded-xl border border-border bg-card px-4 py-2 text-[15px] shadow-[var(--shadow-sm)]">{aviso.msg}</p>}
+          {aviso && <p key={aviso.n} className="pointer-events-auto rounded-xl cartao px-4 py-2 text-[15px]">{aviso.msg}</p>}
         </div>
       </div>
     </div>

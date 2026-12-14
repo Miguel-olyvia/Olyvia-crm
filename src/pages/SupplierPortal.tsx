@@ -144,7 +144,7 @@ export default function SupplierPortal() {
         )}
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {companies.map((c) => (
-            <li key={c.organization_id} className="flex items-center gap-3 rounded-lg border bg-background p-3">
+            <li key={c.organization_id} className="flex items-center gap-3 rounded-lg cartao p-3">
               {c.logo_url ? (
                 <img
                   src={c.logo_url}

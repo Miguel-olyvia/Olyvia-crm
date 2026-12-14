@@ -368,7 +368,7 @@ export default function SupplierPortalCatalog() {
       )}
 
       {!query.isLoading && !query.error && items.length === 0 && (
-        <div className="rounded-lg border bg-background p-8 text-center space-y-3">
+        <div className="rounded-lg cartao p-8 text-center space-y-3">
           <p className="text-sm text-muted-foreground">
             {search
               ? t("sp.catalogo.vazio.pesquisa")
@@ -396,7 +396,7 @@ export default function SupplierPortalCatalog() {
       {items.length > 0 && (
         <>
           {/* Desktop/tablet: tabela */}
-          <div className="hidden md:block rounded-lg border bg-background" aria-busy={query.isFetching}>
+          <div className="hidden md:block rounded-lg cartao" aria-busy={query.isFetching}>
             <Table density="compact">
               <TableHeader>
                 <TableRow>
@@ -497,7 +497,7 @@ export default function SupplierPortalCatalog() {
           {/* Telemóvel: cartões */}
           <ul className="md:hidden space-y-2" aria-busy={query.isFetching}>
             {items.map((item) => (
-              <li key={item.id} className={`rounded-lg border bg-background p-3 space-y-2 ${item.is_active ? "" : "opacity-70"}`}>
+              <li key={item.id} className={`rounded-lg cartao p-3 space-y-2 ${item.is_active ? "" : "opacity-70"}`}>
                 <div className="flex items-start gap-3">
                   {canEdit && (
                     <div className="h-11 w-6 flex items-center">

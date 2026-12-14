@@ -83,7 +83,7 @@ const PERMISSAO_VER_CUSTO_STOCK = "products.view_cost";
 const PERMISSAO_VER_FROTA = "fleet.view";
 
 const ID_PROCURAR = "ativos-procurar";
-const CARTAO = "rounded-2xl border bg-card shadow-sm";
+const CARTAO = "rounded-2xl cartao";
 const BOTAO_PRINCIPAL = cn("min-h-11 gap-2 rounded-xl px-5 font-semibold shadow-md shadow-primary/20", FOCO);
 
 interface PainelSheet {
@@ -551,7 +551,7 @@ export default function Ativos() {
             />
           )}
           <Tabs value={painelLicencas ? VALOR_SEPARADOR_LICENCAS : painelLinhas ? VALOR_SEPARADOR_LINHAS : painelCampos ? VALOR_SEPARADOR_CAMPOS : painelViaturas ? VALOR_SEPARADOR_VIATURAS : emSaidas ? VALOR_SEPARADOR_SAIDAS : grupo} onValueChange={mudarGrupo} className="space-y-4" aria-busy={leitura.aAtualizar}>
-            <TabsList aria-label={t("ativos.separadores")} className={cn("grid h-auto w-full grid-cols-2 gap-1.5 rounded-2xl border bg-muted/50 p-1.5", colunasDosSeparadores)}>
+            <TabsList aria-label={t("ativos.separadores")} className={cn("grid h-auto w-full grid-cols-2 gap-1.5 rounded-2xl cartao bg-muted/50 p-1.5", colunasDosSeparadores)}>
               {GRUPOS_ATIVO.map((g) => {
                 const Icone = ICONE_GRUPO[g];
                 return (

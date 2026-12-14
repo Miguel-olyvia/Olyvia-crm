@@ -421,7 +421,7 @@ export default function BookingManage() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="rounded-2xl bg-white shadow-sm border border-gray-100 overflow-hidden"
+              className="rounded-2xl cartao overflow-hidden"
             >
               {/* Skeleton mirroring the confirmed-booking layout */}
               <div className="p-6 sm:p-7 space-y-5">
@@ -455,7 +455,7 @@ export default function BookingManage() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
-              className="rounded-2xl bg-white shadow-sm border border-gray-100 overflow-hidden"
+              className="rounded-2xl cartao overflow-hidden"
             >
               <div className="p-6 sm:p-7 space-y-5">
                 <div>
@@ -544,7 +544,7 @@ export default function BookingManage() {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -16 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
-              className="rounded-2xl bg-white shadow-sm border border-gray-100 overflow-hidden"
+              className="rounded-2xl cartao overflow-hidden"
             >
               <div className="p-6 sm:p-7 space-y-5">
                 <button
@@ -628,7 +628,7 @@ export default function BookingManage() {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -16 }}
               transition={{ duration: 0.25, ease: "easeOut" }}
-              className="rounded-2xl bg-white shadow-sm border border-gray-100 overflow-hidden"
+              className="rounded-2xl cartao overflow-hidden"
             >
               <div className="p-6 sm:p-7 space-y-5">
                 <button
@@ -991,7 +991,7 @@ function StatusCard({
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.98 }}
       transition={{ duration: 0.25, ease: "easeOut" }}
-      className="rounded-2xl bg-white shadow-sm border border-gray-100 overflow-hidden"
+      className="rounded-2xl cartao overflow-hidden"
     >
       <div className="p-7 sm:p-8 text-center space-y-4">
         <motion.div

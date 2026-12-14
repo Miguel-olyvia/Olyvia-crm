@@ -359,7 +359,7 @@ const Home = () => {
                     {alertRows.map((row) => (
                       <li
                         key={row.id}
-                        className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-card px-3 py-2.5"
+                        className="flex items-center justify-between gap-3 rounded-xl cartao px-3 py-2.5"
                       >
                         <div className="flex min-w-0 items-center gap-2.5">
                           <span className="grid h-8 min-w-8 shrink-0 place-items-center rounded-lg bg-warning/15 px-2 font-mono text-sm font-semibold tabular-nums text-warning">
@@ -478,7 +478,7 @@ function TodaySkeleton() {
   return (
     <div className="grid items-start gap-5 lg:grid-cols-2">
       {[0, 1].map((column) => (
-        <div key={column} className="overflow-hidden rounded-2xl border border-border/70 bg-card">
+        <div key={column} className="overflow-hidden rounded-2xl cartao">
           <Skeleton className="h-[3px] w-full rounded-none" />
           <div className="flex items-center gap-2.5 border-b border-border/60 bg-muted/30 px-4 py-3">
             <Skeleton className="h-8 w-8 rounded-lg" />

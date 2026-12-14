@@ -204,7 +204,7 @@ export default function DocsInviteLinks() {
               </p>
 
               <div className="space-y-4">
-                <div className="p-3 border rounded-lg">
+                <div className="p-3 cartao rounded-lg">
                   <h4 className="font-medium mb-2 flex items-center gap-2">
                     <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-200">
                       Nível Organização
@@ -216,7 +216,7 @@ export default function DocsInviteLinks() {
                   </p>
                 </div>
 
-                <div className="p-3 border rounded-lg">
+                <div className="p-3 cartao rounded-lg">
                   <h4 className="font-medium mb-2 flex items-center gap-2">
                     <Badge variant="outline" className="bg-blue-50 text-blue-700 border-blue-200">
                       Nível Empresa
@@ -229,7 +229,7 @@ export default function DocsInviteLinks() {
                   </p>
                 </div>
 
-                <div className="p-3 border rounded-lg">
+                <div className="p-3 cartao rounded-lg">
                   <h4 className="font-medium mb-2 flex items-center gap-2">
                     <Badge variant="outline" className="bg-green-50 text-green-700 border-green-200">
                       Nível Unidade de Negócio
@@ -242,7 +242,7 @@ export default function DocsInviteLinks() {
                   </p>
                 </div>
 
-                <div className="p-3 border rounded-lg">
+                <div className="p-3 cartao rounded-lg">
                   <h4 className="font-medium mb-2 flex items-center gap-2">
                     <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200">
                       Nível Departamento
@@ -306,7 +306,7 @@ export default function DocsInviteLinks() {
                   </ul>
                 </div>
 
-                <div className="p-4 border rounded-lg bg-muted/50">
+                <div className="p-4 cartao rounded-lg bg-muted/50">
                   <h4 className="font-medium mb-2 flex items-center gap-2">
                     <Users className="h-4 w-4" />
                     Apenas Registo de Colaborador
@@ -409,19 +409,19 @@ export default function DocsInviteLinks() {
               </p>
 
               <div className="grid gap-3 md:grid-cols-2">
-                <div className="p-3 border rounded-lg">
+                <div className="p-3 cartao rounded-lg">
                   <h4 className="font-medium text-sm">Dados Pessoais</h4>
                   <p className="text-xs text-muted-foreground mt-1">Nome, email, telefone, morada</p>
                 </div>
-                <div className="p-3 border rounded-lg">
+                <div className="p-3 cartao rounded-lg">
                   <h4 className="font-medium text-sm">Dados Profissionais</h4>
                   <p className="text-xs text-muted-foreground mt-1">Posição, departamento, gestor direto</p>
                 </div>
-                <div className="p-3 border rounded-lg">
+                <div className="p-3 cartao rounded-lg">
                   <h4 className="font-medium text-sm">Dados Contratuais</h4>
                   <p className="text-xs text-muted-foreground mt-1">Salário, tipo de contrato, data de início</p>
                 </div>
-                <div className="p-3 border rounded-lg">
+                <div className="p-3 cartao rounded-lg">
                   <h4 className="font-medium text-sm">Configurações</h4>
                   <p className="text-xs text-muted-foreground mt-1">Idioma preferido, role atribuído</p>
                 </div>

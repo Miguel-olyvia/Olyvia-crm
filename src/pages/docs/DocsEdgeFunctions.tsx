@@ -49,7 +49,7 @@ export default function DocsEdgeFunctions() {
           </CardHeader>
           <CardContent className="space-y-4">
             {/* create-user */}
-            <div className="border rounded-lg p-4 space-y-2">
+            <div className="cartao rounded-lg p-4 space-y-2">
               <div className="flex items-center gap-2">
                 <Badge>POST</Badge>
                 <code className="font-medium">/create-user</code>
@@ -74,7 +74,7 @@ export default function DocsEdgeFunctions() {
             </div>
 
             {/* delete-user */}
-            <div className="border rounded-lg p-4 space-y-2">
+            <div className="cartao rounded-lg p-4 space-y-2">
               <div className="flex items-center gap-2">
                 <Badge variant="destructive">DELETE</Badge>
                 <code className="font-medium">/delete-user</code>
@@ -88,7 +88,7 @@ export default function DocsEdgeFunctions() {
             </div>
 
             {/* list-users */}
-            <div className="border rounded-lg p-4 space-y-2">
+            <div className="cartao rounded-lg p-4 space-y-2">
               <div className="flex items-center gap-2">
                 <Badge variant="secondary">GET</Badge>
                 <code className="font-medium">/list-users</code>
@@ -102,7 +102,7 @@ export default function DocsEdgeFunctions() {
             </div>
 
             {/* insert-lead */}
-            <div className="border rounded-lg p-4 space-y-2">
+            <div className="cartao rounded-lg p-4 space-y-2">
               <div className="flex items-center gap-2">
                 <Badge>POST</Badge>
                 <code className="font-medium">/insert-lead</code>
@@ -116,7 +116,7 @@ export default function DocsEdgeFunctions() {
             </div>
 
             {/* send-email */}
-            <div className="border rounded-lg p-4 space-y-2">
+            <div className="cartao rounded-lg p-4 space-y-2">
               <div className="flex items-center gap-2">
                 <Badge>POST</Badge>
                 <code className="font-medium">/send-email</code>
@@ -130,7 +130,7 @@ export default function DocsEdgeFunctions() {
             </div>
 
             {/* api-proxy */}
-            <div className="border rounded-lg p-4 space-y-2">
+            <div className="cartao rounded-lg p-4 space-y-2">
               <div className="flex items-center gap-2">
                 <Badge variant="outline">*</Badge>
                 <code className="font-medium">/api-proxy</code>
@@ -144,7 +144,7 @@ export default function DocsEdgeFunctions() {
             </div>
 
             {/* update-user-password */}
-            <div className="border rounded-lg p-4 space-y-2">
+            <div className="cartao rounded-lg p-4 space-y-2">
               <div className="flex items-center gap-2">
                 <Badge>POST</Badge>
                 <code className="font-medium">/update-user-password</code>

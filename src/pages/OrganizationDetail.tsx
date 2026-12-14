@@ -798,7 +798,7 @@ export default function OrganizationDetail() {
                       {members.map((member) => (
                         <div key={member.id}
                           className={cn(
-                            "flex items-center justify-between p-4 border rounded-lg transition-colors",
+                            "flex items-center justify-between p-4 cartao rounded-lg transition-colors",
                             podeEditarMembro && "cursor-pointer",
                             memberToEdit?.id === member.id && "ring-2 ring-primary bg-primary/5"
                           )}

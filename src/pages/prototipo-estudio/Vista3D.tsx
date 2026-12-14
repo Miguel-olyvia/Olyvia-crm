@@ -36,7 +36,7 @@ export function Vista3D({ cena, sozinha = false, escuro = false, titulo = "Vista
 
   return (
     <div className={cn("space-y-3", className)}>
-      <div className={cn("overflow-hidden rounded-2xl border", escuro ? "border-white/10 bg-gradient-to-b from-slate-800 to-slate-950" : "border-border bg-gradient-to-b from-slate-50 to-slate-200")}>
+      <div className={cn("overflow-hidden rounded-2xl cartao", escuro ? "border-white/10 bg-gradient-to-b from-slate-800 to-slate-950" : "border-border bg-gradient-to-b from-slate-50 to-slate-200")}>
         <svg viewBox={`${caixa.x - m} ${caixa.y - m} ${caixa.w + 2 * m} ${caixa.h + 2 * m}`} className="block h-auto max-h-[70vh] w-full cursor-grab touch-none select-none active:cursor-grabbing"
           role="img" aria-label={`${titulo}: arraste para rodar e inclinar.`} onPointerDown={comecar} onPointerMove={mover} onPointerUp={largar} onPointerCancel={largar}>
           {faces.map((f, i) => (

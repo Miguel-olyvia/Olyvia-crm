@@ -73,7 +73,7 @@ export default function EquipasObra() {
           const livres = tecs.filter((x) => !e.membros.includes(x.id) && !equipaDe(x.id, e.id));
           const oficios = [...new Set(e.membros.map((m) => TECS.find((x) => x.id === m)?.sk).filter(Boolean))];
           return (
-            <li key={e.id} className={cn("space-y-3 rounded-2xl border bg-card p-4 shadow-[var(--shadow-sm)]", e.ativa ? "border-border" : "border-dashed border-border opacity-70")}>
+            <li key={e.id} className={cn("space-y-3 rounded-2xl cartao p-4", e.ativa ? "border-border" : "border-dashed border-border opacity-70")}>
               <div className="flex items-center gap-2">
                 <input value={e.nome} aria-label="Nome da equipa" onChange={(ev) => mudar(e.id, (x) => ({ ...x, nome: ev.target.value }))}
                   className="h-11 min-w-0 flex-1 rounded-lg border border-input bg-background px-3 text-[15px] font-semibold" />

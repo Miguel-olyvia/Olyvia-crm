@@ -670,7 +670,7 @@ export default function OrgChart() {
         {activeTree ? (
           <div className="relative">
             {/* Zoom controls */}
-            <div className="absolute top-3 right-3 z-20 flex flex-col gap-1 bg-background/90 backdrop-blur rounded-lg border shadow-sm p-1">
+            <div className="absolute top-3 right-3 z-20 flex flex-col gap-1 backdrop-blur rounded-lg cartao p-1">
               <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleZoom(0.15)}>
                 <ZoomIn className="h-4 w-4" />
               </Button>
@@ -688,7 +688,7 @@ export default function OrgChart() {
             <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
               <div 
                 ref={containerRef}
-                className="overflow-auto rounded-xl border bg-muted/30 min-h-[500px]" 
+                className="overflow-auto rounded-xl cartao bg-muted/30 min-h-[500px]" 
                 style={{ maxHeight: 'calc(100vh - 280px)' }}
               >
                 <div 

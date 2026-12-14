@@ -279,7 +279,7 @@ export default function SupplierPortalOrders() {
           {t("sp.encomendas.aCarregar")}
         </p>
       ) : items.length === 0 && !query.error ? (
-        <div className="rounded-lg border bg-background py-12 px-4 text-center space-y-2">
+        <div className="rounded-lg cartao py-12 px-4 text-center space-y-2">
           <ClipboardList className="mx-auto h-8 w-8 text-muted-foreground" aria-hidden="true" />
           <p className="text-sm font-medium text-foreground">
             {slaOnly
@@ -348,7 +348,7 @@ export default function SupplierPortalOrders() {
           </ul>
 
           {/* Ecrã largo: tabela */}
-          <div className="hidden md:block rounded-lg border bg-background overflow-x-auto">
+          <div className="hidden md:block rounded-lg cartao overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>

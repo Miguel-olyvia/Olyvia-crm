@@ -472,7 +472,7 @@ export default function DocsPermissions() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid gap-3">
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="flex items-center gap-2">
                   <Badge className="bg-red-500">SystemAdmin</Badge>
                 </div>
@@ -480,7 +480,7 @@ export default function DocsPermissions() {
                   Acesso total - todas as {totalPermissions} permissões
                 </p>
               </div>
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="flex items-center gap-2">
                   <Badge className="bg-orange-500">TenantAdmin</Badge>
                 </div>
@@ -488,7 +488,7 @@ export default function DocsPermissions() {
                   Gestão de organização - permissões do tenant e empresas associadas
                 </p>
               </div>
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="flex items-center gap-2">
                   <Badge className="bg-amber-500">CompanyAdmin</Badge>
                 </div>
@@ -496,7 +496,7 @@ export default function DocsPermissions() {
                   Gestão de empresa - todas as permissões dentro da empresa
                 </p>
               </div>
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="flex items-center gap-2">
                   <Badge className="bg-blue-500">BusinessUnitAdmin</Badge>
                 </div>
@@ -504,7 +504,7 @@ export default function DocsPermissions() {
                   Gestão de unidade de negócio - permissões operacionais limitadas à unidade
                 </p>
               </div>
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="flex items-center gap-2">
                   <Badge className="bg-green-500">Worker</Badge>
                 </div>
@@ -512,7 +512,7 @@ export default function DocsPermissions() {
                   Trabalhador - permissões básicas de visualização e operação
                 </p>
               </div>
-              <div className="border rounded-lg p-3">
+              <div className="cartao rounded-lg p-3">
                 <div className="flex items-center gap-2">
                   <Badge className="bg-gray-500">Viewer_Global</Badge>
                 </div>

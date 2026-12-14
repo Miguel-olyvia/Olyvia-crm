@@ -1372,7 +1372,7 @@ export default function Services() {
         <div className="mb-2 text-sm text-muted-foreground">
           💡 {t("services.inlineEditHint")}
         </div>
-        <div className="border rounded-lg">
+        <div className="cartao rounded-lg">
           <Table>
             <TableHeader>
               <TableRow>
