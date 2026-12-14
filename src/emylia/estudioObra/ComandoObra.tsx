@@ -790,7 +790,7 @@ export function PontoDaSemana({ ctx, d, dias }: { ctx: Ctx; d: Negocio; dias: Da
       </div>
       <p className="text-xs text-muted-foreground">Escrito a partir da obra: o que ficou feito, o que está a decorrer e quando acaba. Reveja antes de publicar.</p>
       {/* a pré-visualização: como o cliente vê no portal */}
-      <div className="rounded-2xl cartao p-3">
+      <div className="rounded-2xl border border-input bg-card p-3 focus-within:ring-2 focus-within:ring-ring">
         <p className="mb-1 text-xs text-muted-foreground">No portal de {d.nome.split(" ")[0]}</p>
         <textarea value={texto} onChange={(e) => { setTexto(e.target.value); setFeito(false); }} rows={4} aria-label="O ponto da semana" className="w-full resize-y rounded-xl bg-transparent text-[15px] outline-none" />
         {fotos.length > 0 && <div className="mt-2"><Miniaturas fotos={fotos} tam="h-14 w-20" /></div>}
