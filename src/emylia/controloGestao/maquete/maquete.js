@@ -5814,13 +5814,24 @@ function anEstExtra() {
 
 /* ---------------------------------------------------------------- ferramentas de leitura */
 const AN_ETAPAS = ["obra", "assinar", "proposta", "rascunho", "sem", "perdido"];
+/* 14/12 · empresa sem registos: o Analista diz «sem registo» em vez de 0 € e das cores por omissão (o modelo lia-os como factos).
+   Só muda o que vai ao modelo; o painel fica igual. */
+const anSemNeg = () => !NEG_OK.length;
+const anSrNeg = () => anSemNeg() ? ["Negócios: sem registo (nenhum negócio válido na app): os valores a 0 € e as cores por omissão não são factos"] : [];
+/** um dos 5 números: sem negócios, ou margem «—», o estado e a frase passam a «sem registo» */
+const anNumSR = o => anSemNeg() || /^—/.test(String(o.valor)) ? { ...o, estado: "Sem registo", frase: anSemNeg() ? "Sem registo: nenhum negócio válido na app" : "Sem registo: nenhum negócio com margem calculada" } : o;
+const anEstadoGeral = CE => anSemNeg() ? "Sem registo" : ST[estadoGeral(CE)];
+/** horas dos técnicos: só são factos quando vêm do RH; senão é o valor antigo dos parâmetros */
+const anSemTec = () => !HP || HP.fonte !== "rh";
+const anHorasTxt = (h, resto = "") => anSemTec() ? `sem registo (nenhum técnico com horas no contrato do RH; o painel usa o valor antigo dos parâmetros: ${num(h)} h/mês)` : num(h) + " h/mês" + resto;
 const AN_TOOLS = [
   { name: "resumo_empresa", passo: () => "A ler o resumo da empresa…", feito: () => "Resumo da empresa lido",
     description: "Os 5 números do Pulso (carteira aceite, margem esperada no fim das obras, em obra, por receber, trabalho em carteira) com valor, estado (Bom/Atenção/Crítico), frase, composição e a regra da cor; o estado geral; as decisões para o CEO e as 3 de hoje; os 5 avisos mais graves. Usa primeiro em perguntas gerais.",
     run() { const CE = como(), DC = decisoes(), A = porGrav(alertas()).slice(0, 5), C3 = acoesCEO();
       return anRes({ fonte: ["Pulso · como(), decisoes(), alertas()"], links: [...CE.map(c => anLk(txt(c.l), c.go)), ...DC.map(d => anLk(d.t, d.go)), ...C3.map(a => anLk(txt(a.t), a.go)), ...A.map(a => anLk(txt(a.t), a.go))],
-        dados: { estado_geral: ST[estadoGeral(CE)], regra_estado_geral: REGRA_GERAL,
-          numeros: CE.map(c => ({ nome: txt(c.l), valor: txt(c.v) + (c.vs ? " " + c.vs : ""), iva: c.iva === true ? "com IVA" : c.iva === false ? "sem IVA" : null, estado: ST[c.s], frase: txt(c.w), composicao: txt(c.h), regra: c.rule, link: c.go })),
+        sem_registo: anSrNeg(),
+        dados: { estado_geral: anEstadoGeral(CE), regra_estado_geral: REGRA_GERAL,
+          numeros: CE.map(c => anNumSR({ nome: txt(c.l), valor: txt(c.v) + (c.vs ? " " + c.vs : ""), iva: c.iva === true ? "com IVA" : c.iva === false ? "sem IVA" : null, estado: ST[c.s], frase: txt(c.w), composicao: txt(c.h), regra: c.rule, link: c.go })),
           decisoes: DC.map(d => ({ estado: ST[d.s], titulo: txt(d.t), detalhe: txt(d.d), valor: txt(d.v) + (d.u ? " " + d.u : ""), link: d.go })),
           tres_decisoes_de_hoje: C3.map(a => ({ titulo: txt(a.t), valor: txt(a.v || eur(a.vn)) + (a.u ? " " + a.u : ""), link: a.go })),
           avisos_mais_graves: A.map(a => ({ estado: ST[a.s], titulo: txt(a.t), detalhe: txt(a.d), link: a.go })),
@@ -5905,13 +5916,13 @@ const AN_TOOLS = [
   { name: "linhas_negocio", passo: () => "A ler as linhas de negócio…", feito: () => "Linhas de negócio lidas",
     description: "As linhas de negócio (casas de banho, cozinhas, geral): carteira sem IVA, negócios, margem na proposta e esperada no fim das obras, mínimo e alvo, negócios abaixo do mínimo.",
     run() { const L = linhasNeg();
-      return anRes({ fonte: ["Visão geral · linhasNeg()"], links: L.map(l => anLk(l.nome, `#/geral/set/linha-${l.k}`)),
-        dados: { alvo_empresa: pct(P.margem_alvo / 100, 0), linhas: L.map(l => ({ chave: l.k, nome: l.nome, negocios: l.n, preco_sem_iva: eur(l.pf), margem_proposta: l.n ? pct(l.mOrc) : null, margem_esperada_fim_obras: l.n ? pct(l.mEac) : null, margem_esperada_eur: eur(l.marE), minimo: pct(l.min, 0), abaixo_minimo: l.abaixo.map(x => x.n.numero), link: `#/geral/set/linha-${l.k}` })) } }); } },
+      return anRes({ fonte: ["Visão geral · linhasNeg()"], links: L.map(l => anLk(l.nome, `#/geral/set/linha-${l.k}`)), sem_registo: anSrNeg(),
+        dados: { alvo_empresa: pct(P.margem_alvo / 100, 0), linhas: L.map(l => ({ chave: l.k, nome: l.nome, negocios: l.n, preco_sem_iva: eur(l.pf), margem_proposta: l.n ? pct(l.mOrc) : "sem registo (sem negócios nesta linha)", margem_esperada_fim_obras: l.n ? pct(l.mEac) : "sem registo (sem negócios nesta linha)", margem_esperada_eur: eur(l.marE), minimo: pct(l.min, 0), abaixo_minimo: l.abaixo.map(x => x.n.numero), link: `#/geral/set/linha-${l.k}` })) } }); } },
   { name: "faturacao", passo: () => "A ler a faturação…", feito: () => "Faturação lida",
     description: "Do contratado ao recebido (tudo com IVA): contratado, faturado válido, recebido válido, por receber, faturas vencidas, faturas de teste excluídas e o que falta receber por negócio. Também a antiguidade das dívidas (escalões desde o vencimento e por cliente, notas de crédito à parte) e o prazo médio de recebimento.",
     run() { const d = dinheiro(), fv = CART.flatMap(n => n.fatOk), venc = fv.filter(f => f.venc && new Date(f.venc + "T23:59:00") < HOJE && f.pagoVal < f.total - 0.5);
       const pn = CART.filter(n => contratado(n) > 0).map(n => ({ n, f: porReceber(n) })).sort((a, b) => b.f - a.f).slice(0, 15);
-      return anRes({ fonte: ["Faturação · dinheiro() e faturas válidas"], links: [anLk("Faturação", "#/faturacao"), anLk("Por receber", "#/geral/set/receber"), ...pn.map(o => anLk(`Nº ${o.n.numero}`, anNeg(o.n.numero)))],
+      return anRes({ fonte: ["Faturação · dinheiro() e faturas válidas"], sem_registo: !d.contr && !fv.length ? ["Faturação: sem registo (nenhum contrato assinado nem fatura válida): os valores a 0 € não são dívida nem recebimentos"] : [], links: [anLk("Faturação", "#/faturacao"), anLk("Por receber", "#/geral/set/receber"), ...pn.map(o => anLk(`Nº ${o.n.numero}`, anNeg(o.n.numero)))],
         dados: { iva: "Todos os valores com IVA", contratado: eur(d.contr), faturado_valido: eur(d.fat), notas_de_credito: { total_com_iva: eur(d.nc), n: CART.flatMap(n => n.nc).length, por_confirmar: CART.flatMap(n => n.nc).filter(x => x.valor == null).length, regra: "Registadas sem IVA; abatidas ao faturado válido e ao por receber com o IVA efetivo das faturas do negócio (23 % estimado se não houver base)" }, recebido_valido: eur(d.rec), por_receber: eur(d.falta), por_receber_contando_aceites_sem_ec: eur(d.porAss), faturas_validas: fv.length, faturas_vencidas_por_pagar: venc.length,
           faturas_de_teste_fora: { n: d.nx, total: eur(d.fx), regra: "Só contam faturas da série real FT/FR/FS/NC aaaa/…" },
           por_negocio: pn.map(o => ({ numero: o.n.numero, cliente: anCli(o.n.cliente), contratado: eur(contratado(o.n)), ...(o.n.ncTot ? { notas_de_credito: eur(o.n.ncTot) } : {}), faturado_valido: eur(o.n.faturado), recebido_valido: eur(o.n.recebido), por_receber: eur(o.f), link: anNeg(o.n.numero) })),
@@ -5920,7 +5931,7 @@ const AN_TOOLS = [
     description: "Estrutura (custos fixos mensais por linha e de que módulo vêm: Ativos, Frota, Licenças, Linhas, RH; €/mês e €/h de cada linha; taxa por hora produtiva e a fórmula; horas dos técnicos; o que está a zero ou sem registo; a taxa de hoje contra a fixada nas propostas aceites e os meses de custos fixos já vendidos — não há histórico da taxa), equipamentos (€/h, armazém, obras onde estão no plano, uso real: horas e custo das tarefas feitas ou validadas) e pessoas (contagens, técnicos, cargos, €/h por ofício só com 3 ou mais pessoas). Nunca salários nem €/h por pessoa; o pessoal de escritório só com 3 ou mais pessoas com salário.",
     inputSchema: { type: "object", properties: { area: { type: "string", enum: ["estrutura", "equipamentos", "pessoas", "todas"] } } },
     run(i) { const a = i.area || "todas", d = {};
-      if (a === "estrutura" || a === "todas") d.estrutura = { mensal: eur(M.estMensal), na_bd: eur(D.est.total), taxa_por_hora_produtiva: eh(M.taxa), horas_produtivas_mes: num(M.horasMes) + " h/mês",
+      if (a === "estrutura" || a === "todas") d.estrutura = { mensal: eur(M.estMensal), na_bd: eur(D.est.total), taxa_por_hora_produtiva: M.estMensal ? eh(M.taxa) : "sem registo (sem custos fixos registados)", horas_produtivas_mes: anHorasTxt(M.horasMes),
         como_se_calcula: "Taxa de estrutura = soma dos custos fixos mensais ÷ horas produtivas dos técnicos por mês. Os custos fixos vêm dos módulos: Ativos › Estrutura (renda; ou amortização + manutenção ÷ 12 nos comprados), Frota (renda + média mensal das despesas das viaturas ativas), Licenças, Linhas e o pessoal de escritório do RH (quem não é técnico de obra: salário × meses × (1 + TSU) + seguros, ÷ 12). As horas são, técnico a técnico, (dias de trabalho do contrato nos próximos 12 meses − feriados − férias) × horas do dia, ÷ 12.", horas_tecnicos: HP ? { fonte: HP.fonte === "rh" ? "RH" : "valor antigo dos parâmetros (nenhum técnico com horas no contrato)", contados: HP.tecnicos_contados, sem_dados: (HP.tecnicos || []).filter(t => t.falta).map(t => ({ nome: t.nome, falta: t.falta })) } : null, pessoal_sem_salario: ESC ? ESC.sem_salario.length : null,
         por_origem: Object.entries(D.est.linhas.filter(l => l.ativo).reduce((m, l) => { const k = ORIGEM_EST[l.origem] || "Catálogo (manual)"; m[k] = (m[k] || 0) + l.mensal; return m; }, {})).map(([origem, v]) => ({ origem, mensal: origem === ORIGEM_EST.rh && anEscOculto() ? AN_OCULTO(+ESC.com_salario) : eur(v) })),
         linhas: D.est.linhas.filter(l => l.ativo).map(l => ({ nome: l.nome, categoria: l.categoria, origem: ORIGEM_EST[l.origem] || null, mensal: l.origem === "rh" && anEscOculto() ? AN_OCULTO(+ESC.com_salario) : eur(l.mensal), ...(l.origem === "rh" && anEscOculto() ? {} : { por_hora: eh(M.horasMes ? l.mensal / M.horasMes : null) }) })),
@@ -5933,9 +5944,12 @@ const AN_TOOLS = [
             return { nome: e.nome, custo_hora: eh(e.eh), armazem: e.armazem || null, ativo: e.ativo, obras_no_plano: L.map(x => x.o.codigo), horas_reais: r ? num(r.h, 1) + " h" : null, custo_real: r ? eur(r.custo, 2) : null, tarefas_reais: r ? r.n : null }; }),
           ficaram_de_fora_da_lista: Math.max(0, D.equip.length - 25), fonte_uso: SRC_EQOB }; }
       if (a === "pessoas" || a === "todas") { const cg = {}; D.pessoas.forEach(p => { const k = p.cargo || "(sem cargo)"; cg[k] = (cg[k] || 0) + 1; });
-        d.pessoas = { total: D.pessoas.length, tecnicos_de_obra: TEC.length, sem_custo_hora: D.pessoas.filter(p => p.ch == null).length, por_cargo: cg, capacidade_mensal: num(capMes()) + " h/mês (horas dos técnicos no RH, as mesmas da taxa de estrutura)", trabalho_em_carteira: `${num(trabCart().mC, 1)} meses contratados por fazer + ${num(trabCart().mA, 1)} meses aceites por assinar`,
+        d.pessoas = { total: D.pessoas.length, tecnicos_de_obra: TEC.length, sem_custo_hora: D.pessoas.filter(p => p.ch == null).length, por_cargo: cg, capacidade_mensal: anHorasTxt(capMes(), " (horas dos técnicos no RH, as mesmas da taxa de estrutura)"), trabalho_em_carteira: `${num(trabCart().mC, 1)} meses contratados por fazer + ${num(trabCart().mA, 1)} meses aceites por assinar`,
           oficios: D.oficios.filter(o => o.ativo).map(o => ({ oficio: o.nome, pessoas: o.n, fonte: o.fonte === "rh" ? "RH" : "salário de referência", custo_hora: o.fonte !== "rh" || o.n >= 3 ? eh(M.oCh.get(o.id) != null ? M.oCh.get(o.id) : o.ch) : "oculto: menos de 3 pessoas (revelaria o custo de alguém)" })) }; }
-      return anRes({ fonte: ["Estrutura, Equipamentos e Pessoas (Catálogo e RH, sem salários)"], links: [anLk("Estrutura", "#/estrutura"), anLk("Equipamentos", "#/equipamentos"), anLk("Pessoas", "#/pessoas")], dados: d }); } },
+      const SR = [d.estrutura && !D.est.linhas.some(l => l.ativo) && "Estrutura: sem registo (nenhum custo fixo ativo em nenhum módulo): a taxa de estrutura não é 0 €/h, é desconhecida",
+        (d.estrutura || d.pessoas) && anSemTec() && "Horas dos técnicos: sem registo no RH (nenhum técnico com horas no contrato)",
+        d.pessoas && !D.pessoas.length && "Pessoas: sem registo (ninguém no RH)", d.equipamentos && !D.equip.length && "Equipamentos: sem registo (nenhum no Catálogo)"].filter(Boolean);
+      return anRes({ fonte: ["Estrutura, Equipamentos e Pessoas (Catálogo e RH, sem salários)"], links: [anLk("Estrutura", "#/estrutura"), anLk("Equipamentos", "#/equipamentos"), anLk("Pessoas", "#/pessoas")], sem_registo: SR, dados: d }); } },
   { name: "funil_comercial", passo: () => "A ler o funil comercial…", feito: () => "Funil comercial lido",
     description: "Fontes novas: o funil dos negócios reais (contacto, visita, proposta, aceite, contrato, EC), taxa de aceitação, propostas por aceitar, contratos em rascunho ou à espera do cliente, descontos, aprovados abaixo da margem, origem e motivos de perda. Exclui teste e internos e diz quantos.",
     run() { if (!XD) return anRes({ fonte: ["Fontes novas"], sem_registo: ["Fontes novas não carregadas"], dados: null });
@@ -6010,12 +6024,13 @@ const AN_TOOLS = [
       try { S = { ...BASE }; model(); A = snap(); S = { ...NS }; model(); B = snap(); CE = como(); } finally { S = S0; M = M0; }
       const af = [...B.negs.values()].map(x => { const a = A.negs.get(x.n.id); return { x, a, d: (x.pf - x.custoEac) - (a.pf - a.custoEac) }; }).sort((p, q) => p.d - q.d).slice(0, 5);
       const novos = B.ab.filter(n => !A.ab.includes(n));
-      return anRes({ fonte: ["Simulador de custos · model(S) com os parâmetros pedidos (nada gravado, ecrã sem mudança)"], simulacao: true, S: NS, links: af.map(o => anLk(`Nº ${o.x.n.numero}`, anNeg(o.x.n.numero))),
-        dados: { comparado_com: "valores da BD", cortados: cut, margem_esperada_antes: pct(A.T.mEac), margem_esperada_depois: pct(B.T.mEac), variacao_pontos: sgn((B.T.mEac - A.T.mEac) * 100, v => num(v, 1) + " pontos percentuais"),
-          margem_eur_antes: eur(A.T.pf - A.T.custoEac), margem_eur_depois: eur(B.T.pf - B.T.custoEac), variacao_eur: sgn((B.T.pf - B.T.custoEac) - (A.T.pf - A.T.custoEac), eur), taxa_estrutura_antes: eh(A.taxa), taxa_estrutura_depois: eh(B.taxa),
+      const sr = v => anSemNeg() ? "sem registo" : v;
+      return anRes({ fonte: ["Simulador de custos · model(S) com os parâmetros pedidos (nada gravado, ecrã sem mudança)"], simulacao: true, S: NS, sem_registo: anSrNeg().map(t => t.replace("Negócios:", "Simulação sem negócios:")), links: af.map(o => anLk(`Nº ${o.x.n.numero}`, anNeg(o.x.n.numero))),
+        dados: { comparado_com: "valores da BD", cortados: cut, margem_esperada_antes: sr(pct(A.T.mEac)), margem_esperada_depois: sr(pct(B.T.mEac)), variacao_pontos: sr(sgn((B.T.mEac - A.T.mEac) * 100, v => num(v, 1) + " pontos percentuais")),
+          margem_eur_antes: sr(eur(A.T.pf - A.T.custoEac)), margem_eur_depois: sr(eur(B.T.pf - B.T.custoEac)), variacao_eur: sr(sgn((B.T.pf - B.T.custoEac) - (A.T.pf - A.T.custoEac), eur)), taxa_estrutura_antes: M.estMensal ? eh(A.taxa) : "sem registo (sem custos fixos)", taxa_estrutura_depois: M.estMensal ? eh(B.taxa) : "sem registo (sem custos fixos)",
           abaixo_minimo_antes: A.ab.length, abaixo_minimo_depois: B.ab.length, passam_abaixo_do_minimo: novos,
           mais_afetados: af.map(o => ({ numero: o.x.n.numero, cliente: anCli(o.x.n.cliente), margem_antes: pct(o.a.mEac), margem_depois: pct(o.x.mEac), variacao_eur: sgn(o.d, eur), link: anNeg(o.x.n.numero) })),
-          os_5_numeros_simulados: CE.map(c => ({ nome: txt(c.l), valor: txt(c.v), estado: ST[c.s] })) } });
+          os_5_numeros_simulados: CE.map(c => { const o = anNumSR({ nome: txt(c.l), valor: txt(c.v), estado: ST[c.s] }); delete o.frase; return o; }) } });
     } },
   { name: "navegar", passo: () => "A preparar as ligações…", feito: () => "Ligações prontas",
     description: "Devolve ligações #/... do painel: um separador, um negócio (numero), uma obra (codigo) ou um comercial (nome). Sem argumentos devolve os separadores.",
@@ -6152,7 +6167,8 @@ AN_TOOLS.push({ name: "diagnostico", passo: () => "A fazer o diagnóstico comple
     const pontos = [...DC.map(d => ({ tipo: "decisão", gravidade: ST[d.s], titulo: txt(d.t), detalhe: txt(d.d), valor: txt(d.v) + (d.u ? " " + d.u : ""), link: d.go })),
       ...A.map(a => ({ tipo: "aviso", gravidade: ST[a.s], titulo: txt(a.t), detalhe: txt(a.d), ...(a.vn != null ? { valor: eur(a.vn) } : {}), link: a.go }))];
     return anRes({ fonte: ["Diagnóstico · como(), decisoes(), alertas(), model()"], excluidos: anExcl(), links: [...CE.map(c => anLk(txt(c.l), c.go)), ...pontos.map(p => anLk(p.titulo, p.link)), ...ab.slice(0, 8).map(o => anLk(`Nº ${o.x.n.numero}`, anNeg(o.x.n.numero)))],
-      dados: { estado_geral: ST[estadoGeral(CE)], cinco_numeros: CE.map(c => ({ nome: txt(c.l), valor: txt(c.v) + (c.vs ? " " + c.vs : ""), estado: ST[c.s], frase: txt(c.w), regra: c.rule, link: c.go })),
+      sem_registo: anSrNeg(),
+      dados: { estado_geral: anEstadoGeral(CE), cinco_numeros: CE.map(c => anNumSR({ nome: txt(c.l), valor: txt(c.v) + (c.vs ? " " + c.vs : ""), estado: ST[c.s], frase: txt(c.w), regra: c.rule, link: c.go })),
         pontos,
         abaixo_do_minimo: { negocios: ab.length, total_em_falta_para_o_minimo: eur(sum(ab.map(o => o.falta))), regra: "em falta = (mínimo da linha − margem esperada) × preço sem IVA", lista: ab.slice(0, 10).map(o => ({ numero: o.x.n.numero, cliente: anCli(o.x.n.cliente), margem_esperada: pct(o.x.mEac), minimo: pct(o.x.min, 0), em_falta: eur(o.falta), link: anNeg(o.x.n.numero) })) },
         qualidade_dos_dados: { excluidos_dos_totais: anExcl(), ...(LIG ? { problemas_no_mapa: LIG_PROB.filter(g => g.s !== "ok").flatMap(g => g.p.map(p => ({ grupo: g.g, problema: p.t }))).slice(0, 12), pontos_a_verificar: LIG.nos.filter(n => ["suspeito", "incoerencia_bd", "sem_dados"].includes(n.estado)).length } : {}), ...(XD ? { modulos_sem_registo: VAZ().map(v => ({ modulo: v.n, o_que_falta: v.d })) } : {}) },

@@ -117,6 +117,13 @@ export const CADERNO: Caso[] = [
       { rotulo: "carteira", valor: (r) => r.dados?.comerciais?.[0]?.carteira_sem_iva },
       { rotulo: "margem esperada", valor: (r) => r.dados?.comerciais?.[0]?.margem_esperada_fim_obras },
     ] },
+  /* comissões: o painel de teste não tem as funções das comissões (como a leitura do servidor): diz «só na app» e mostra só o
+     custo mensal da equipa comercial (agregado, 3 ou mais pessoas); com as comissões, analistaFerramentas.dom.test.ts */
+  { id: "comissoes", pergunta: "Quanto pagamos de comissões este mês e quanto custa a equipa comercial contra a margem que gera?", ferramentas: [{ nome: "comissoes" }], semDados: true,
+    factos: [
+      { rotulo: "diz que as comissões só estão na app", valor: (r) => (r.sem_registo ?? []).find((s) => /só na app/.test(s)), naResposta: false },
+      { rotulo: "equipa comercial inteira (sem equipas)", valor: (r) => r.dados?.custo_e_margem_da_equipa_comercial?.equipa, naResposta: false },
+    ] },
   { id: "comparar-comerciais", pergunta: "Compara os comerciais este ano.", ferramentas: [{ nome: "comparar", args: { o_que: "comerciais", de: "2026-01-01" } }], modo: "analise",
     factos: [
       { rotulo: "primeiro", valor: (r) => r.dados?.lista?.[0]?.nome },
@@ -147,6 +154,14 @@ export const CADERNO: Caso[] = [
     ] },
   { id: "tesouraria", pergunta: "Quanto dinheiro vamos ter no banco no fim do mês?", ferramentas: [{ nome: "previsao_mes" }], semDados: true,
     factos: [{ rotulo: "aviso de que não há saldo bancário", valor: (r) => (r.sem_registo ?? []).find((s) => /saldo banc/i.test(s)), naResposta: false }] },
+  { id: "tesouraria-entradas", pergunta: "Quanto vamos receber nos próximos 30, 60 e 90 dias e quem está em atraso?", ferramentas: [{ nome: "tesouraria" }], alternativas: ["faturacao", "previsao_mes"],
+    factos: [
+      { rotulo: "vencido por receber", valor: (r) => r.dados?.vencidas?.total },
+      { rotulo: "entradas até 30 dias", valor: (r) => r.dados?.previsao_de_entradas?.ate_30_dias?.valor },
+      { rotulo: "entradas até 90 dias", valor: (r) => r.dados?.previsao_de_entradas?.ate_90_dias?.valor },
+      { rotulo: "contratado ainda por faturar (sem data)", valor: (r) => r.dados?.por_receber?.contratado_ainda_por_faturar },
+      { rotulo: "aviso de que é só de entradas", valor: (r) => (r.sem_registo ?? []).find((s) => /só de entradas/.test(s)), naResposta: false },
+    ] },
   { id: "periodo", pergunta: "O que aconteceu em novembro?", ferramentas: [{ nome: "o_que_aconteceu", args: { de: "2026-11-01", ate: "2026-11-30" } }],
     factos: [
       { rotulo: "orçamentos aceites", valor: (r) => acha(r.dados?.factos, (f) => f.facto === "Orçamentos aceites")?.valor },
@@ -161,6 +176,13 @@ export const CADERNO: Caso[] = [
     factos: [
       { rotulo: "estrutura mensal", valor: (r) => r.dados?.estrutura?.mensal, ecra: "#/estrutura" },
       { rotulo: "taxa por hora produtiva", valor: (r) => r.dados?.estrutura?.taxa_por_hora_produtiva, ecra: "#/estrutura" },
+    ] },
+  { id: "estrutura-composicao", pergunta: "A taxa de estrutura de hoje é diferente da que está nas propostas? Há custos a zero?", ferramentas: [{ nome: "recursos", args: { area: "estrutura" } }],
+    factos: [
+      { rotulo: "taxa de hoje", valor: (r) => r.dados?.estrutura?.comparacao?.taxa_de_hoje },
+      { rotulo: "taxa fixada nas propostas aceites", valor: (r) => { const f = r.dados?.estrutura?.comparacao?.fixada_nas_propostas_aceites; return typeof f === "object" && f ? f.taxa_media : f; } },
+      { rotulo: "sem histórico da taxa", valor: (r) => r.dados?.estrutura?.comparacao?.historico, naResposta: false },
+      { rotulo: "módulos sem custos", valor: (r) => (r.dados?.estrutura?.origens_sem_custos ?? []).join(", ") || "nenhum", naResposta: false },
     ] },
   { id: "pessoas-oficios", pergunta: "Quantos técnicos temos e quanto custa a hora de cada ofício?", ferramentas: [{ nome: "recursos", args: { area: "pessoas" } }],
     factos: [

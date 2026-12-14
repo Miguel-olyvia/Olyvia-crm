@@ -225,10 +225,9 @@ describe("Caderno do Analista · com «Ocultar nomes»", () => {
 
 /* ================================================================== empresa sem nada: «sem registo», não zeros */
 describe("Caderno do Analista · sem dados", () => {
-  // ERRO REAL (reportado a 14/12, por corrigir na maquete): com a empresa vazia estas ferramentas respondem com zeros («0 €», «0,00 €/h»,
-  // «133 h/mês» de capacidade sem técnicos, margem «—» com estado «Bom») sem nenhum «sem_registo», e o modelo pode lê-los como factos.
-  // Quando passarem a dizê-lo, tira-as daqui; o teste falha se aparecer outra.
-  const ZEROS_SEM_AVISO_CONHECIDOS = ["diagnostico", "faturacao", "linhas_negocio", "recursos(estrutura)", "recursos(pessoas)", "resumo_empresa", "simular_custos"];
+  // 14/12 · corrigido na maquete: com a empresa vazia resumo_empresa, diagnostico, faturacao, linhas_negocio, recursos e simular_custos
+  // dizem «sem registo» (sem_registo e estado «Sem registo») em vez de 0 €, «0,00 €/h», «133 h/mês» sem técnicos e margem «—» com «Bom».
+  const ZEROS_SEM_AVISO_CONHECIDOS: string[] = [];
   /** diz em texto que não há (ex.: explicar_desvio «Em nenhum negócio válido…», equipamentos «sem registo (…)») */
   const RE_EXPLICITO = /sem registo|em nenhum|não há|sem dados/i;
   let V: Corrida;
