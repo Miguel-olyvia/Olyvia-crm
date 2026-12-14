@@ -17,6 +17,7 @@ import { captureFlowError } from "@/lib/observability/captureFlowError";
 import { getFriendlyErrorMessage } from "@/utils/friendlyError";
 import { hrFrom, hrRpc, isPermissionError } from "@/lib/hr/hrDb";
 import { chaveDoErroDeLancamento } from "@/lib/hr/regrasSalariais";
+import { lerTodasAsPaginas } from "@/lib/hr/lerTodasAsPaginas";
 import type { HrProcessamentoLancamento } from "@/types/hr";
 
 const COLUNAS =
@@ -55,10 +56,16 @@ export function useProcessamentoLancamentos(periodoId: string | undefined) {
       return;
     }
     setLoading(true);
-    const { data, error } = await hrFrom("hr_processamento_lancamentos")
-      .select(COLUNAS)
-      .eq("periodo_id", periodoId)
-      .order("created_at", { ascending: false });
+    // PAGINADA: o periodo e da organizacao inteira e o PostgREST corta nas 1000 linhas em silencio -- uma folha com
+    // lancamentos cortados calculava mal. `id` desempata `created_at` para as paginas nao repetirem nem saltarem linhas.
+    const { data, error } = await lerTodasAsPaginas<HrProcessamentoLancamento>((de, ate) =>
+      hrFrom("hr_processamento_lancamentos")
+        .select(COLUNAS)
+        .eq("periodo_id", periodoId)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(de, ate),
+    );
     if (error) {
       if (isPermissionError(error)) {
         setRecusado(true);

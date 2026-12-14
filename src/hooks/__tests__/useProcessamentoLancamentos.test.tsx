@@ -14,11 +14,34 @@ let respostaLancamentos: { data: unknown; error: unknown } = { data: [], error: 
 let chamadasRpc: Array<{ fn: string; args: unknown }> = [];
 let respostaRpc: { data: unknown; error: unknown } = { data: "novo-lancamento-id", error: null };
 
+/** As ordenacoes e os intervalos pedidos, por pedido: provam a ordem estavel e as paginas. */
+let pedidos: Array<{ ordens: string[]; intervalo: [number, number] | null }> = [];
+/** A pagina (pelo inicio do intervalo) que falha por permissao; `null` = nenhuma. */
+let falharPaginaDesde: number | null = null;
+
 function buildChain() {
+  const pedido = { ordens: [] as string[], intervalo: null as [number, number] | null };
+  pedidos.push(pedido);
   const chain: Record<string, unknown> = {
     select: () => chain,
     eq: () => chain,
-    order: () => Promise.resolve(respostaLancamentos),
+    order: (coluna: string) => {
+      pedido.ordens.push(coluna);
+      return chain;
+    },
+    // `range` FATIA mesmo, como o PostgREST: um duplo que o ignorasse deixava passar um erro de paginacao.
+    range: (de: number, ate: number) => {
+      pedido.intervalo = [de, ate];
+      return chain;
+    },
+    then: (onFulfilled: (v: unknown) => unknown, onRejected: (e: unknown) => unknown) => {
+      if (falharPaginaDesde !== null && pedido.intervalo?.[0] === falharPaginaDesde) {
+        return Promise.resolve({ data: null, error: { code: "42501", message: "insufficient_privilege" } }).then(onFulfilled, onRejected);
+      }
+      const { data, error } = respostaLancamentos;
+      const fatia = pedido.intervalo && Array.isArray(data) ? data.slice(pedido.intervalo[0], pedido.intervalo[1] + 1) : data;
+      return Promise.resolve({ data: fatia, error }).then(onFulfilled, onRejected);
+    },
   };
   return chain;
 }
@@ -53,6 +76,8 @@ const LANCAMENTO = {
 };
 
 beforeEach(() => {
+  pedidos = [];
+  falharPaginaDesde = null;
   chamadasRpc = [];
   respostaLancamentos = { data: [LANCAMENTO], error: null };
   respostaRpc = { data: "novo-lancamento-id", error: null };
@@ -64,6 +89,29 @@ describe("useProcessamentoLancamentos", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     expect(result.current.lancamentos).toEqual([LANCAMENTO]);
+  });
+
+  it("le todas as paginas (mais de 1000 lancamentos), pela mesma ordem e com a mesma forma", async () => {
+    const muitos = Array.from({ length: 1500 }, (_, i) => ({ ...LANCAMENTO, id: `lancamento-${String(i).padStart(4, "0")}` }));
+    respostaLancamentos = { data: muitos, error: null };
+    const { result } = renderHook(() => useProcessamentoLancamentos(PERIODO_ID));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.lancamentos).toEqual(muitos);
+    expect(pedidos.map((p) => p.intervalo)).toEqual([[0, 999], [1000, 1999]]);
+    // Ordem estavel: `created_at` como antes, `id` no fim a desempatar.
+    expect(pedidos[0].ordens).toEqual(["created_at", "id"]);
+  });
+
+  it("uma falha na segunda pagina nao deixa passar as primeiras 1000 por lista completa", async () => {
+    respostaLancamentos = { data: Array.from({ length: 1500 }, (_, i) => ({ ...LANCAMENTO, id: `l-${i}` })), error: null };
+    falharPaginaDesde = 1000;
+    const { result } = renderHook(() => useProcessamentoLancamentos(PERIODO_ID));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    // Igual a um pedido unico recusado: lista vazia e `recusado`.
+    expect(result.current.recusado).toBe(true);
+    expect(result.current.lancamentos).toEqual([]);
   });
 
   it("sem periodo, nao carrega nada", async () => {
