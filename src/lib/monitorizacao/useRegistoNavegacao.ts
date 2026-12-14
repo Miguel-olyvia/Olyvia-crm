@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useCompanyOpcional } from "@/contexts/CompanyContext";
-import { CHAVE_LOGIN, ENVIO_MS, Registador, dispositivoDoEcra, paginaDaRota, type Armazem, type Enviar } from "./registo";
+import { CHAVE_LOGIN, ENVIO_MS, Registador, dispositivoDoEcra, lerEstadoRegisto, paginaDaRota, type Armazem, type Enviar, type EstadoRegisto } from "./registo";
 
 const armazem: Armazem = {
   ler: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -19,7 +19,7 @@ let registador: Registador | null = null;
 let ligadoAoBrowser = false;
 
 const enviar: Enviar = async (lote, aoSair) => {
-  if (!token) return null;
+  if (!token) return { erro: "sem sessão (falta o token de acesso)" };
   const url = `${import.meta.env.VITE_SUPABASE_URL}/rest/v1/rpc/mon_registar`;
   const r = await fetch(url, {
     method: "POST",
@@ -33,9 +33,11 @@ const enviar: Enviar = async (lote, aoSair) => {
   });
   if (!r.ok) {
     // a função ainda não existe nesta base (código publicado antes do SQL): é como estar desligado; não se insiste
-    if (r.status === 404) return { ligado: false };
-    if (!aoSair) console.warn("[monitorizacao] o registo não foi aceite:", r.status);
-    return null;
+    if (r.status === 404) { console.warn("[monitorizacao] a base não tem a função mon_registar: registo desligado"); return { ligado: false }; }
+    const texto = await r.text().catch(() => "");
+    let motivo = texto;
+    try { const j = JSON.parse(texto) as { message?: string; code?: string }; motivo = [j.code, j.message].filter(Boolean).join(" ") || texto; } catch { /* texto simples */ }
+    return { erro: `HTTP ${r.status}${motivo ? `: ${motivo.slice(0, 160)}` : ""}` };
   }
   const j = (await r.json().catch(() => null)) as { ligado?: boolean } | null;
   return { ligado: j?.ligado !== false };
@@ -44,6 +46,11 @@ const enviar: Enviar = async (lote, aoSair) => {
 /** Marca que a próxima página é a primeira depois de entrar com a palavra-passe (Auth.tsx). */
 export function marcarLogin(): void {
   armazem.gravar(CHAVE_LOGIN, String(Date.now()));
+}
+
+/** Como correu o último envio deste browser (a área mostra «registo a falhar» quando é o caso). */
+export function estadoDoRegisto(): EstadoRegisto {
+  return lerEstadoRegisto(armazem);
 }
 
 /** Ligou-se o registo numa empresa: o browser volta a contar já (sem esperar a hora). */

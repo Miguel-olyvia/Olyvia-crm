@@ -34,14 +34,33 @@ export interface Armazem {
   apagar(chave: string): void;
 }
 
-export type Enviar = (lote: Visita[], aoSair: boolean) => Promise<{ ligado: boolean } | null>;
+/** A resposta do envio: {ligado} quando a base respondeu; {erro} (ou null) quando falhou, com o motivo para se ver. */
+export type Enviar = (lote: Visita[], aoSair: boolean) => Promise<{ ligado: boolean } | { erro: string } | null>;
 
 export const CHAVE_ENTRADA = "olyvia.mon.entrada";
 export const CHAVE_PENDENTES = "olyvia.mon.pendentes";
 export const CHAVE_LOGIN = "olyvia.mon.login";
 /** Empresas sem o registo ligado (org → quando se soube): não se volta a perguntar durante DESLIGADO_MS. */
 export const CHAVE_DESLIGADAS = "olyvia.mon.desligadas";
-export const DESLIGADO_MS = 60 * 60 * 1000;
+/** 14/12: era 1 h e quem tinha a app aberta quando se ligou o registo só aparecia passada essa hora (o Miguel, na Mudelar).
+ *  5 min: com a empresa desligada é um pedido curto, sem escrita, a cada ~6 min por pessoa. */
+export const DESLIGADO_MS = 5 * 60 * 1000;
+/** Como correu o último envio deste browser (para a consola e para a área de monitorização). */
+export const CHAVE_ESTADO = "olyvia.mon.estado";
+
+export interface EstadoRegisto {
+  /** último envio aceite pela base */
+  ok?: number;
+  /** a falhar desde «desde», com o último motivo */
+  erro?: { desde: number; em: number; motivo: string };
+}
+
+export function lerEstadoRegisto(armazem: Armazem): EstadoRegisto {
+  try {
+    const e = JSON.parse(armazem.ler(CHAVE_ESTADO) ?? "{}") as EstadoRegisto;
+    return e && typeof e === "object" ? e : {};
+  } catch { return {}; }
+}
 
 // ------------------------------------------------------------------ a página, sem ids
 
@@ -90,6 +109,8 @@ export class Registador {
   /** org → quando se soube que está desligada */
   private desligadas: Record<string, number> = {};
   private entradaId: string | null = null;
+  /** A página aberta, mesmo quando não conta (empresa desligada): para retomar quando o registo passar a ligado. */
+  private ultima: { pagina: string; org: string | null; dispositivo: Dispositivo } | null = null;
 
   constructor(
     private agora: () => number,
@@ -109,7 +130,7 @@ export class Registador {
     } catch { /* lixo no armazém: ignora */ }
   }
 
-  /** A empresa tem o registo desligado (sabido há menos de uma hora). */
+  /** A empresa tem o registo desligado (sabido há menos de DESLIGADO_MS). */
   desligadaEm(org: string | null): boolean {
     if (!org) return true;
     const t = this.desligadas[org];
@@ -148,6 +169,7 @@ export class Registador {
   /** Abriu-se uma página (ou mudou a empresa). Fecha a anterior. */
   pagina(pagina: string, org: string | null, dispositivo: Dispositivo): void {
     const t = this.agora();
+    this.ultima = { pagina, org, dispositivo };
     if (this.atual && this.atual.visita.pagina === pagina && this.atual.visita.org === org) return;
     this.fecharAtual(t);
     if (!org || this.desligadaEm(org)) return;
@@ -167,6 +189,13 @@ export class Registador {
     };
   }
 
+  /** A página aberta não contava (empresa desligada) e já passou a espera: volta a contar sem ser preciso mudar de página. */
+  private retomar(): void {
+    const u = this.ultima;
+    if (this.atual || !u?.org || this.desligadaEm(u.org)) return;
+    this.pagina(u.pagina, u.org, u.dispositivo);
+  }
+
   private fecharAtual(t: number): void {
     if (!this.atual) return;
     this.marcar(t);
@@ -179,6 +208,7 @@ export class Registador {
 
   /** Rato, teclado, toque ou scroll. Quem chama já limita (uma vez a cada poucos segundos chega). */
   interacao(): void {
+    this.retomar();
     const t = this.agora();
     this.marcar(t);
     this.ultimaInteracao = t;
@@ -213,6 +243,7 @@ export class Registador {
   /** Manda o lote, se houver. aoSair: a página vai esconder-se ou fechar (o envio tem de sobreviver: keepalive). */
   async enviarAgora(aoSair = false): Promise<void> {
     if (this.aEnviar) return;
+    if (!aoSair) this.retomar();
     const lote = this.lote();
     if (!lote.length) return;
     // se a página fechar antes de o envio confirmar, fica guardado para a próxima vez
@@ -220,24 +251,39 @@ export class Registador {
     this.aEnviar = true;
     try {
       const r = await this.enviar(lote, aoSair);
-      if (!r) { this.guardarPendentes(lote); return; }
+      if (!r || "erro" in r) { this.guardarPendentes(lote); this.falhou(r && "erro" in r ? r.erro : "sem resposta da base"); return; }
+      this.correu();
       const ids = new Set(lote.map((v) => v.id));
       this.fechadas = this.fechadas.filter((v) => !ids.has(v.id));
       if (this.atual) { const e = lote.find((v) => v.id === this.atual!.visita.id); if (e) this.atual.enviado = e.segundos; }
       try { this.armazem.apagar(CHAVE_PENDENTES); } catch { /* sem armazém */ }
       if (!r.ligado) this.desligar(lote.map((v) => v.org));
-    } catch {
+    } catch (e) {
       this.guardarPendentes(lote);
+      this.falhou(e instanceof Error ? e.message : String(e));
     } finally {
       this.aEnviar = false;
     }
+  }
+
+  /** O envio falhou: fica na consola e no estado que a área de monitorização mostra («registo a falhar»). */
+  private falhou(motivo: string): void {
+    const t = this.agora();
+    const antes = lerEstadoRegisto(this.armazem);
+    const estado: EstadoRegisto = { ...antes, erro: { desde: antes.erro?.desde ?? t, em: t, motivo: motivo.slice(0, 200) } };
+    try { this.armazem.gravar(CHAVE_ESTADO, JSON.stringify(estado)); } catch { /* sem armazém */ }
+    console.warn("[monitorizacao] o registo da navegação está a falhar:", motivo);
+  }
+
+  private correu(): void {
+    try { this.armazem.gravar(CHAVE_ESTADO, JSON.stringify({ ok: this.agora() } satisfies EstadoRegisto)); } catch { /* sem armazém */ }
   }
 
   private guardarPendentes(lote: Visita[]): void {
     try { this.armazem.gravar(CHAVE_PENDENTES, JSON.stringify(lote.slice(-50))); } catch { /* sem armazém */ }
   }
 
-  /** Estas empresas não têm o registo ligado: não se junta nem manda nada delas durante uma hora (em todos os separadores). */
+  /** Estas empresas não têm o registo ligado: não se junta nem manda nada delas durante DESLIGADO_MS (em todos os separadores). */
   desligar(orgs: string[]): void {
     const t = this.agora();
     for (const o of orgs) this.desligadas[o] = t;

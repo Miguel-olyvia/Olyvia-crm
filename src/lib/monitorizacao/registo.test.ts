@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  CHAVE_LOGIN, CHAVE_PENDENTES, PARADO_MS, Registador, dispositivoDoEcra, paginaDaRota, type Armazem, type Visita,
+  CHAVE_LOGIN, CHAVE_PENDENTES, DESLIGADO_MS, PARADO_MS, Registador, dispositivoDoEcra, lerEstadoRegisto, paginaDaRota,
+  type Armazem, type Visita,
 } from "./registo";
 
 function montar(inicio = 1_000_000) {
@@ -8,13 +9,14 @@ function montar(inicio = 1_000_000) {
   const mem = new Map<string, string>();
   const armazem: Armazem = { ler: (k) => mem.get(k) ?? null, gravar: (k, v) => void mem.set(k, v), apagar: (k) => void mem.delete(k) };
   const envios: { lote: Visita[]; aoSair: boolean }[] = [];
-  let resposta: { ligado: boolean } | null = { ligado: true };
+  type Resposta = { ligado: boolean } | { erro: string } | null;
+  let resposta: Resposta = { ligado: true };
   const enviar = vi.fn(async (lote: Visita[], aoSair: boolean) => { envios.push({ lote, aoSair }); return resposta; });
   const reg = new Registador(() => t, armazem, enviar);
   return {
-    reg, mem, envios, enviar,
+    reg, mem, envios, enviar, armazem,
     passa: (ms: number) => { t += ms; },
-    responder: (r: { ligado: boolean } | null) => { resposta = r; },
+    responder: (r: Resposta) => { resposta = r; },
   };
 }
 
@@ -119,6 +121,49 @@ describe("Registador", () => {
     await m.reg.enviarAgora();
     expect(m.enviar).toHaveBeenCalledTimes(2);
     expect(m.envios[1].lote[0].org).toBe("org2");
+  });
+
+  it("empresa ligada entretanto: passada a espera volta a contar sem mudar de página (o caso do Miguel, 14/12)", async () => {
+    const m = montar();
+    m.reg.pagina("/negocios", "org1", "desktop");
+    m.passa(10_000);
+    m.responder({ ligado: false });
+    await m.reg.enviarAgora();
+    expect(m.enviar).toHaveBeenCalledTimes(1);
+    expect(DESLIGADO_MS).toBeLessThanOrEqual(5 * 60 * 1000);
+    m.passa(DESLIGADO_MS + 1_000);
+    m.responder({ ligado: true });
+    m.reg.interacao();
+    m.passa(20_000);
+    await m.reg.enviarAgora();
+    expect(m.enviar).toHaveBeenCalledTimes(2);
+    expect(m.envios[1].lote).toHaveLength(1);
+    expect(m.envios[1].lote[0]).toMatchObject({ pagina: "/negocios", org: "org1", segundos: 20 });
+  });
+
+  it("um envio que falha deixa de ser silencioso: fica no estado (desde quando e porquê) e na consola", async () => {
+    const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const m = montar();
+    m.reg.pagina("/negocios", "org1", "desktop");
+    m.passa(10_000);
+    m.responder({ erro: "HTTP 401: JWT expired" });
+    await m.reg.enviarAgora();
+    const e1 = lerEstadoRegisto(m.armazem);
+    expect(e1.erro?.motivo).toContain("401");
+    expect(aviso).toHaveBeenCalled();
+    m.passa(60_000);
+    m.responder(null);
+    await m.reg.enviarAgora();
+    const e2 = lerEstadoRegisto(m.armazem);
+    expect(e2.erro?.desde).toBe(e1.erro?.desde);
+    expect(e2.erro?.motivo).toBe("sem resposta da base");
+    m.responder({ ligado: true });
+    m.passa(5_000);
+    await m.reg.enviarAgora();
+    const e3 = lerEstadoRegisto(m.armazem);
+    expect(e3.erro).toBeUndefined();
+    expect(e3.ok).toBeGreaterThan(0);
+    aviso.mockRestore();
   });
 
   it("depois do login a primeira página fica marcada e começa outra entrada", async () => {

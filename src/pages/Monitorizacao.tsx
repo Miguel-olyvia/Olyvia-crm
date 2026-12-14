@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
 import { supabase } from "@/integrations/supabase/client";
 import { useCompanyOpcional } from "@/contexts/CompanyContext";
 import { useTranslation } from "@/hooks/useTranslation";
-import { registoLigado } from "@/lib/monitorizacao/useRegistoNavegacao";
+import { estadoDoRegisto, registoLigado } from "@/lib/monitorizacao/useRegistoNavegacao";
 import {
   PERIODOS, ROTULO_PERIODO, VISTAS, intervalo, nomeDaPagina, tempo, type Periodo, type Vista,
 } from "@/emylia/monitorizacao/monitorizacao";
@@ -141,6 +141,9 @@ export default function Monitorizacao() {
   };
 
   const ligado = !!empresaInfo?.ligado;
+  // como corre o registo NESTE browser (um envio que falha deixa de ser silencioso: fica aqui e na consola)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const estadoBrowser = useMemo(() => estadoDoRegisto(), [versao, lidoEm]);
 
   return (
     <div className="mx-auto w-full max-w-[1320px] px-4 pb-24 pt-6 sm:px-6 lg:px-8">
@@ -185,6 +188,13 @@ export default function Monitorizacao() {
             </button>
           )}
         </div>
+        {estadoBrowser.erro ? (
+          <p role="status" className="mt-2 rounded-xl bg-red-500/20 px-3 py-2 text-sm text-red-100">
+            <strong>Registo a falhar neste browser</strong> desde as {hora(new Date(estadoBrowser.erro.desde))}: {estadoBrowser.erro.motivo}
+          </p>
+        ) : ligado && estadoBrowser.ok ? (
+          <p className="mt-2 text-xs text-white/70">Este browser enviou o último registo às {hora(new Date(estadoBrowser.ok))}.</p>
+        ) : null}
         {confirmar && (
           <div className="mt-3 rounded-2xl border border-white/20 bg-white/[0.07] p-3 text-sm sm:p-4">
             <p className="font-semibold">Antes de ligar, informa as pessoas da empresa.</p>
