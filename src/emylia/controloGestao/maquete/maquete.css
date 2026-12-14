@@ -357,6 +357,15 @@
 .cg-root .gr:last-child{border-bottom:0}
 .cg-root .gr.o{background:hsl(var(--primary)/.04)}
 .cg-root .gr.f{background:hsl(var(--muted)/.45)}
+/* 14/12 · obra atrasada (vermelho) ou só com tarefas paradas (âmbar): barra à esquerda e fundo suave, na etiqueta e na linha do tempo */
+.cg-root .gr.o.al-atr{background:hsl(var(--destructive)/.07);box-shadow:inset 0 1px 0 hsl(var(--destructive)/.25)}
+.cg-root .gr.o.al-par{background:hsl(var(--warning)/.09);box-shadow:inset 0 1px 0 hsl(var(--warning)/.3)}
+.cg-root .gr.o.al-atr .gxl{background:linear-gradient(hsl(var(--destructive)/.1),hsl(var(--destructive)/.1)),hsl(var(--card));box-shadow:inset 4px 0 0 hsl(var(--destructive))}
+.cg-root .gr.o.al-par .gxl{background:linear-gradient(hsl(var(--warning)/.13),hsl(var(--warning)/.13)),hsl(var(--card));box-shadow:inset 4px 0 0 hsl(var(--warning))}
+.cg-root .gxl .b.gal{font-size:11px;padding:0 6px;font-weight:650}
+.cg-root .gleg i.lal{width:4px;height:12px;border-radius:2px}
+.cg-root .gleg i.lal.atr{background:hsl(var(--destructive))}
+.cg-root .gleg i.lal.par{background:hsl(var(--warning))}
 .cg-root .gr.f .gxl{background:hsl(var(--muted))}
 .cg-root .gr.t .gxl{padding-left:22px}
 .cg-root .gtk{position:relative;flex:none}

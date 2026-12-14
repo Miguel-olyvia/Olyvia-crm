@@ -273,3 +273,77 @@ describe("montarPrazos", () => {
     expect(montarPrazos({} as never)).toBeNull();
   });
 });
+
+/* ------------------------------------------------------------------ 14/12 · Gantt: obras atrasadas/paradas destacadas como nas Operações */
+describe("Plano das obras (Gantt) · obras atrasadas e paradas", () => {
+  const gantt = (raiz: Element) => raiz.querySelector('[data-gxs="main"]')!;
+  const linhas = (raiz: Element) => [...gantt(raiz).querySelectorAll(".gr.o")].map((r) => ({ cod: txt(r.querySelector(".gxl .nm a")), cls: r.className, al: [...r.querySelectorAll(".b.gal")].map((b) => txt(b)) }));
+  // começam hoje (dia 0 do plano): nada pode estar atrasado para a torre
+  const hoje0 = (p: Plano): Plano => ({ ...p, inicio: H_TORRE });
+  const noPrazo = () => hoje0(torre([T("Demolição", 0, 2), T("Pintura", 2, 20)], "em curso", 0));
+  const comPausa = () => hoje0(torre([T("Demolição", 0, 2), T("Pintura", 2, 20, pausada)], "em curso", 0));
+  const comBloqueio = () => hoje0(torre([T("Demolição", 0, 2, { bloqueio: "imp1" }), T("Pintura", 2, 20, { bloqueio: "imp1" })], "em curso", 0));
+  const atrasada = CASOS.find((c) => c.k === "longa atrasada")!.p;
+  const montarTodas = () => montar("#/obras", baseCom([
+    { codigo: "OB-1", p: noPrazo() }, { codigo: "OB-2", p: comPausa() }, { codigo: "OB-3", p: comBloqueio() }, { codigo: "OB-4", p: atrasada() },
+  ], H_TORRE));
+
+  it("atrasada: o selo tem os mesmos dias úteis da torre (resumoDaObra); paradas por pausa e por imprevisto; no prazo sem selo", async () => {
+    relogio(H_TORRE);
+    const dias = atrasoDaTorre(atrasada(), H_TORRE, true);
+    expect(dias).toBeGreaterThan(0);
+    // as outras três estão no prazo para a torre (assim o selo «Atrasada» não aparece nelas)
+    for (const p of [noPrazo, comPausa, comBloqueio]) { relogio(H_TORRE); expect(atrasoDaTorre(p(), H_TORRE, true)).toBe(0); }
+    relogio(H_TORRE);
+    const L = Object.fromEntries(linhas(await montarTodas()).map((l) => [l.cod, l]));
+    expect(L["OB-4"].al).toEqual([`Atrasada · +${dias} d.ú.`]);
+    expect(L["OB-4"].cls).toContain("al-atr");
+    expect(L["OB-2"].al).toEqual(["Parada · 1 tarefa"]);
+    expect(L["OB-3"].al).toEqual(["Parada · 2 tarefas"]);
+    expect(L["OB-2"].cls).toContain("al-par");
+    expect(L["OB-1"].al).toEqual([]);
+    expect(L["OB-1"].cls).not.toMatch(/al-/);
+  });
+
+  it("ordem: atrasadas primeiro, depois as paradas (mais tarefas primeiro), depois as outras", async () => {
+    relogio(H_TORRE);
+    expect(linhas(await montarTodas()).map((l) => l.cod)).toEqual(["OB-4", "OB-3", "OB-2", "OB-1"]);
+  });
+
+  it("«Só paradas/atrasadas (N)»: conta as assinaladas, filtra, junta-se à procura e sobrevive aos redesenhos", async () => {
+    relogio(H_TORRE);
+    const raiz = await montarTodas();
+    const bt = () => gantt(raiz).querySelector<HTMLButtonElement>('[data-gx="so"]')!;
+    expect(txt(bt())).toBe("Só paradas/atrasadas (3)");
+    expect(bt().getAttribute("aria-pressed")).toBe("false");
+    bt().click();
+    expect(bt().getAttribute("aria-pressed")).toBe("true");
+    expect(linhas(raiz).map((l) => l.cod)).toEqual(["OB-4", "OB-3", "OB-2"]);
+    // outro botão (ligações) redesenha: o filtro mantém-se
+    gantt(raiz).querySelector<HTMLButtonElement>('[data-gx="lig"]')!.click();
+    expect(linhas(raiz).map((l) => l.cod)).toEqual(["OB-4", "OB-3", "OB-2"]);
+    // com a procura: só as assinaladas que batem; a contagem segue a procura
+    const q = raiz.querySelector<HTMLInputElement>("#obQ")!;
+    q.value = "Cliente 2"; q.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(linhas(raiz).map((l) => l.cod)).toEqual(["OB-2"]);
+    expect(txt(bt())).toBe("Só paradas/atrasadas (1)");
+    q.value = "Cliente 1"; q.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(linhas(raiz)).toEqual([]);
+    expect(txt(gantt(raiz))).toContain("Nenhuma obra parada ou atrasada");
+    expect(txt(bt())).toBe("Só paradas/atrasadas (0)");
+    bt().click();
+    expect(linhas(raiz).map((l) => l.cod)).toEqual(["OB-1"]);
+    expect(gantt(raiz).querySelector('[data-gx="so"]')).toBeNull(); // sem assinaladas e desligado: o botão não aparece
+    q.value = ""; q.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(linhas(raiz).map((l) => l.cod)).toEqual(["OB-4", "OB-3", "OB-2", "OB-1"]);
+  });
+
+  it("gaveta da obra: o mesmo selo e destaque", async () => {
+    relogio(H_TORRE);
+    const raiz = await montar("#/obras/obra/OB-1", baseCom([{ codigo: "OB-1", p: comPausa() }], H_TORRE));
+    await espera(40);
+    const r = raiz.querySelector('#dB [data-gxs="dr"] .gr.o')!;
+    expect(r.className).toContain("al-par");
+    expect(txt(r.querySelector(".b.gal"))).toBe("Parada · 1 tarefa");
+  });
+});

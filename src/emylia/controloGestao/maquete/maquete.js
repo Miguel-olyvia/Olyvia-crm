@@ -1430,7 +1430,7 @@ function eixoGantt(obras) {
 }
 
 /* ---- o desenho */
-const GX = { main: { zoom: "semana", open: null, lig: true }, dr: { zoom: "semana", open: null, lig: true, id: null } };
+const GX = { main: { zoom: "semana", open: null, lig: true, so: false }, dr: { zoom: "semana", open: null, lig: true, id: null } };
 const COLS = { dia: 38, semana: 16, mes: 6 };
 const CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>';
 const ICV = { validada: '<path d="M20 6 9 17l-5-5"/>', feita: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', parada: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', pausada: '<path d="M9 5v14M15 5v14"/>', atrasada: '<path d="M12 3 2 21h20z"/><path d="M12 10v4M12 18h.01"/>', corrigir: '<path d="M12 3 2 21h20z"/><path d="M12 10v4M12 18h.01"/>' };
@@ -1443,7 +1443,28 @@ let OBRAS_Q = "";
 const semAcento = x => String(x).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const obraBate = o => { const q = semAcento(OBRAS_Q.trim()); if (!q) return true; const n = o.neg; return semAcento(`${o.codigo} ${n ? n.numero : ""} ${n && n.cliente ? n.cliente : ""}`).includes(q); };
 const obrasContagem = () => { const t = OBRAS_OK.length, n = OBRAS_OK.filter(obraBate).length; return OBRAS_Q.trim() ? `${n} de ${t} ${t === 1 ? "obra" : "obras"}` : ""; };
-const obrasDoGantt = () => OBRAS_OK.filter(o => pv(o) && obraBate(o)).sort((a, b) => pv(a).d0 - pv(b).d0 || a.codigo.localeCompare(b.codigo));
+/* 14/12 · obras atrasadas/paradas destacadas no Gantt, com as regras das Operações (não se reimplementa nada):
+   atrasada = como o filtro «Atrasadas» da Torre de Controlo (torreObras.ts: em curso e atraso > 0) → prazoDaObra(o);
+   paradas = tarefas «parada» (imprevisto) ou «pausada», como o cabeçalho do Estúdio da obra (estadoVivo, já em pv(o).vis).
+   Fica guardado na obra, como _pv e _prz (os dados não mudam enquanto a maquete está montada). */
+function alertaObra(o) {
+  if (o._al !== undefined) return o._al;
+  const v = pv(o); if (!v) return (o._al = null);
+  const P = prazoDaObra(o), atrasada = !!P && P.grupo === "curso" && P.atraso > 0;
+  return (o._al = { atrasada, dias: atrasada ? P.atraso : 0, paradas: v.vis.filter(x => x.v === "parada" || x.v === "pausada").length });
+}
+const comAlerta = o => { const a = alertaObra(o); return !!a && (a.atrasada || a.paradas > 0); };
+// ordem no Gantt principal: atrasadas (mais dias primeiro), depois as paradas (mais tarefas primeiro), depois as outras como estavam
+const rankAlerta = o => { const a = alertaObra(o); return !a ? [2, 0] : a.atrasada ? [0, -a.dias] : a.paradas ? [1, -a.paradas] : [2, 0]; };
+const obrasDoGanttTodas = () => OBRAS_OK.filter(o => pv(o) && obraBate(o)).sort((a, b) => pv(a).d0 - pv(b).d0 || a.codigo.localeCompare(b.codigo))
+  .map((o, i) => [o, i, rankAlerta(o)]).sort((x, y) => x[2][0] - y[2][0] || x[2][1] - y[2][1] || x[1] - y[1]).map(x => x[0]);
+const obrasDoGantt = () => { const l = obrasDoGanttTodas(); return GX.main.so ? l.filter(comAlerta) : l; };
+function alertaBadges(o) {
+  const a = alertaObra(o); if (!a) return "";
+  return (a.atrasada ? ` <span class="b bad gal" data-tip="Como na Torre de Controlo das Operações: fim provável depois do fim do plano (+${a.dias} ${a.dias === 1 ? "dia útil" : "dias úteis"})">Atrasada · +${a.dias} d.ú.</span>` : "")
+    + (a.paradas ? ` <span class="b warn gal" data-tip="Tarefas paradas por imprevisto ou pausadas, como no Estúdio da obra">Parada · ${a.paradas} ${a.paradas === 1 ? "tarefa" : "tarefas"}</span>` : "");
+}
+const alertaCls = o => { const a = alertaObra(o); return !a ? "" : a.atrasada ? " al-atr" : a.paradas ? " al-par" : ""; };
 
 function gxAbertos(scope, obras) {
   const st = GX[scope];
@@ -1456,6 +1477,7 @@ function gxAbertos(scope, obras) {
 }
 
 function ganttHtml(scope, obras) {
+  if (scope === "main" && !obras.length && GX.main.so) return none(OBRAS_Q.trim() ? `Nenhuma obra parada ou atrasada com «${esc(OBRAS_Q.trim())}»` : "Nenhuma obra parada ou atrasada", "desligue «Só paradas/atrasadas» para ver todas as obras");
   if (scope === "main" && !obras.length && OBRAS_Q.trim()) return none(`Nenhuma obra com «${esc(OBRAS_Q.trim())}»`, "procure pelo código da obra, o número do negócio ou o nome do cliente");
   const st = GX[scope], COL = COLS[st.zoom], E = eixoGantt(obras);
   if (!E) return none("Sem plano com datas");
@@ -1486,8 +1508,8 @@ function ganttHtml(scope, obras) {
     const fimD = v.datas[v.fim - 1];
     const sumCol = p.estado === "em curso" ? "hsl(var(--primary))" : p.estado === "concluída" ? "hsl(var(--success))" : p.estado === "aprovado" ? "hsl(var(--info-badge))" : "transparent";
     const tipO = `${o.codigo} · ${rp} · ${dataCurta(v.datas[0])} → ${dataCurta(fimD)} · ${v.fim} dias úteis · ${v.nVal}/${p.tasks.length} tarefas validadas${v.der ? ` · ${v.der > 0 ? "+" : ""}${v.der} dias úteis face ao orçamento` : ""}`;
-    rows += `<div class="gr o" style="height:${ALT.o}px"><div class="gxl">${dr ? "" : `<button type="button" class="gtg" data-gx="t:${ko}" aria-expanded="${oo}" aria-label="${oo ? "Recolher" : "Expandir"} ${o.codigo}">${CHEV}</button>`}
-      <div class="tx"><div class="nm">${dr ? esc(o.codigo) : `<a class="lnk" href="#/obras/obra/${o.codigo}">${o.codigo}</a>`} <span class="b ${rc}" style="font-size:11px;padding:0 6px">${esc(rp)}</span></div><div class="sb">${n ? `Nº ${n.numero} · ${nm(n.cliente)}` : esc(o.titulo)}${v.der ? ` · <span class="${v.der > 0 ? "neg" : "pos"}">${v.der > 0 ? "+" : ""}${v.der} d.ú.</span>` : ""}</div></div></div>
+    rows += `<div class="gr o${alertaCls(o)}" style="height:${ALT.o}px"><div class="gxl">${dr ? "" : `<button type="button" class="gtg" data-gx="t:${ko}" aria-expanded="${oo}" aria-label="${oo ? "Recolher" : "Expandir"} ${o.codigo}">${CHEV}</button>`}
+      <div class="tx"><div class="nm">${dr ? esc(o.codigo) : `<a class="lnk" href="#/obras/obra/${o.codigo}">${o.codigo}</a>`} <span class="b ${rc}" style="font-size:11px;padding:0 6px">${esc(rp)}</span>${alertaBadges(o)}</div><div class="sb">${n ? `Nº ${n.numero} · ${nm(n.cliente)}` : esc(o.titulo)}${v.der ? ` · <span class="${v.der > 0 ? "neg" : "pos"}">${v.der > 0 ? "+" : ""}${v.der} d.ú.</span>` : ""}</div></div></div>
       <div class="gtk" style="width:${W}px">${(p.imp || []).filter(i => i.dia != null).map(i => `<span class="gimp" style="left:${(gi(o, i.dia) + 0.5) * COL}px;top:3px" data-tip="Imprevisto (${esc(i.estado)}): ${esc(i.texto)}">!</span>`).join("")}
         <button type="button" class="gsum${p.estado === "por aprovar" ? " pa" : ""}" ${dr ? "" : `data-go="obra:${o.codigo}"`} data-tip="${esc(tipO)}" aria-label="${esc(tipO)}" style="left:${a * COL + 2}px;width:${Math.max(4, (b - a) * COL - 4)}px;top:${ALT.o / 2 - 6}px;--c:${sumCol}"><span style="width:${(prog * 100).toFixed(1)}%"></span></button>
         <span class="gnm" style="left:${b * COL + 6}px;top:${ALT.o / 2 - 9}px">${dataCurta(fimD)}</span></div></div>`;
@@ -1539,9 +1561,11 @@ function ganttBloco(scope, obras) {
   const st = GX[scope];
   const ctr = `<div class="gxc"><div class="seg" role="group" aria-label="Zoom">${[["dia", "Dia"], ["semana", "Semana"], ["mes", "Mês"]].map(([k, l]) => `<button type="button" data-gx="z:${k}" aria-pressed="${st.zoom === k}">${l}</button>`).join("")}</div>
     ${scope === "main" ? `<button type="button" class="btn sm" data-gx="all">Expandir tudo</button><button type="button" class="btn sm" data-gx="none">Recolher</button>` : ""}
+    ${scope === "main" ? (() => { const n = obrasDoGanttTodas().filter(comAlerta).length; return n || st.so ? `<button type="button" class="btn sm" data-gx="so" aria-pressed="${st.so}" data-tip="Mostra só as obras atrasadas (como na Torre de Controlo das Operações) ou com tarefas paradas/pausadas (como no Estúdio)">Só paradas/atrasadas (${n})</button>` : ""; })() : ""}
     <button type="button" class="btn sm" data-gx="lig" aria-pressed="${st.lig}">${st.lig ? "Esconder ligações" : "Mostrar ligações"}</button>
     <button type="button" class="btn sm" data-gx="hoje">Ir para hoje</button></div>`;
   const leg = `<ul class="lg gleg" aria-label="Legenda">${[["Validada", "hsl(var(--success))"], ["Por validar", "#d97706"], ["Em curso", "#7c5ce0"], ["Atrasada", "hsl(var(--destructive))"], ["Parada", "#64748b"]].map(([t, c]) => `<li><i style="background:${c}"></i>${t}</li>`).join("")}
+    <li><i class="lal atr"></i>Obra atrasada</li><li><i class="lal par"></i>Obra com tarefas paradas</li>
     ${FASES_OBRA.map(f => `<li><i style="background:${COR_FASE[f.n]}"></i>${f.n} · ${f.curto}</li>`).join("")}
     <li><i class="lhj"></i>Hoje</li><li><i class="lfer"></i>Feriado</li><li><i class="lfds"></i>Fim de semana</li><li><svg width="18" height="8" aria-hidden="true"><path d="M0,4 H14" stroke="currentColor" stroke-width="1.5"/><path d="M12,1 L17,4 L12,7 z" fill="currentColor"/></svg>Ligação (tracejada: pelas datas)</li></ul>`;
   return ctr + ganttHtml(scope, obras) + leg;
@@ -1564,6 +1588,7 @@ function gxAcao(b) {
   else if (a === "all") { obrasDoGantt().forEach(o => { st.open.add("o:" + o.id); pv(o).fases.forEach(f => st.open.add(`f:${o.id}:${f.n}`)); }); gxRender(scope); }
   else if (a === "none") { st.open.clear(); gxRender(scope); }
   else if (a === "lig") { st.lig = !st.lig; gxRender(scope); }
+  else if (a === "so") { st.so = !st.so; gxRender(scope); }
   else if (a === "hoje") { gxCentrar(box); }
   const nb = box.querySelector(`[data-gx="${CSS.escape(a)}"]`); if (nb) nb.focus();
 }
