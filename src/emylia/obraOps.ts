@@ -69,6 +69,21 @@ export function progresso(p: Plano): number {
   return Math.min(1, feito / tot);
 }
 
+/** 14/12 (Rúben, captura: o anel dizia 80% com «15 de 15 terminadas»): o feito dito em duas partes, sem se contradizer. `terminado` conta
+ *  as feitas por inteiro (validadas ou à espera da validação; em curso 30%, a corrigir 60%, como no `progresso`); `validado` só as
+ *  validadas. O anel desenha as duas: cheio o validado, mais claro o que falta validar. */
+export function partesDoFeito(p: Plano): { terminado: number; validado: number } {
+  if (p.estado === "concluída") return { terminado: 1, validado: 1 };
+  const tot = p.tasks.reduce((a, t) => a + t.h, 0);
+  if (!tot) return { terminado: 0, validado: 0 };
+  let ter = 0, val = 0;
+  for (const t of p.tasks) {
+    const e = estadoDe(t);
+    if (e === "validada") { ter += t.h; val += t.h; } else if (e === "feita") ter += t.h; else if (e === "em curso") ter += t.h * 0.3; else if (e === "corrigir") ter += t.h * 0.6;
+  }
+  return { terminado: Math.min(1, ter / tot), validado: Math.min(1, val / tot) };
+}
+
 /** Fotografias de exemplo (sem câmara no computador): a divisão desenhada como está nessa fase do trabalho (21/10: demolição com o
  *  tijolo à vista, roços com os tubos, azulejo a meio, louças montadas), com o nome do trabalho em baixo. `k` varia o enquadramento. */
 export function fotoExemplo(nome: string, cor = "#7c5ce0", k = 0): string {

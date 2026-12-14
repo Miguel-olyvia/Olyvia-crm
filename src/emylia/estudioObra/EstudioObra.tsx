@@ -19,6 +19,7 @@ import { COLUNA_MAX, COLUNA_MIN, useLarguraColuna } from "./larguraColuna";
 import { BarraRolar } from "./BarraRolar";
 import { exportarExcelPlano, exportarPdfPlano } from "./exportarPlano";
 import { FitaAgentes, useRastoAgente } from "./FitaAgentes";
+import { eValidacao } from "./agentesVivos";
 import { degrauDe, modoDa, propostasDosAgentes, type Proposta } from "./agentes";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertTriangle, MessageSquareText, Hourglass, ArrowLeft, Box, FileDown, FileText, ArrowUpRight, CalendarCheck, CalendarDays, CalendarRange, Camera, Check, CheckCircle2, ChevronDown, CornerDownRight, CircleHelp, ChevronLeft, ChevronRight, Clock, Euro, FastForward, Flag, Gauge, GripVertical, HardHat, Lightbulb, Link2, ListChecks, Lock, MessageSquare, Minus, Package, Pause, Plus, Redo2, ReceiptText, Rocket, Smartphone, RotateCcw, Route, Shuffle, Sparkles, TrendingUp, Users, X, Zap } from "lucide-react";
@@ -523,7 +524,8 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
   const pedidos = precisaDeTi(ctx, d, ir);
   // 25/11 (agentes, etapa 2): o que os agentes pedem entra no «Precisa de ti» numa linha só, que leva à fita
   {
-    const pedem = planeia ? propostas.filter((x) => modoDa(x, d.obra.agentes) === "pede") : [];
+    // 14/12: sem as validações, que já estão juntas no «Validar N tarefas»
+    const pedem = planeia ? propostas.filter((x) => modoDa(x, d.obra.agentes) === "pede" && !eValidacao(x)) : [];
     if (pedem.length) pedidos.push({ k: "agentes", t: `Os agentes pedem ${pedem.length} ${pedem.length === 1 ? "decisão" : "decisões"}`, sub: pedem.slice(0, 2).map((x) => x.titulo).join(" · "),
       rot: "Ver", fn: () => rolarNoEstudio(document.querySelector('[aria-label="Os agentes da obra"]'), reduzir), nivel: pedem.some((x) => x.nivel === "critico") ? "critico" : "atencao" });
   }
@@ -616,9 +618,10 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
               {viva.prev && <Pulso d={d} S={S} dias={dias} prev={viva.prev} margem={viva.margem} precisa={pedidos.length} ir={ir} />}
               {/* 30/11 (Rúben): o supervisor de obra, atribuído pelo gestor, por baixo dos KPIs, com o botão para lhe ligar */}
               {/* 14/12 (Rúben): o gestor da obra ao lado (no computador) ou por cima (no telemóvel) */}
-              <div className="grid gap-3 empty:hidden lg:grid-cols-2">
-                <GestorDaObra ctx={ctx} d={d} />
-                <SupervisorDaObra ctx={ctx} d={d} />
+              {/* 14/12 (Rúben: «melhora esta UI»): os dois num só cartão, mais baixo, com o botão de cada um à direita */}
+              <div className="grid divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-sm empty:hidden lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+                <GestorDaObra ctx={ctx} d={d} embutido />
+                <SupervisorDaObra ctx={ctx} d={d} embutido />
               </div>
               {(vivo || p.estado === "aprovado") && <ComandoHoje ctx={ctx} d={d} dias={dias} pedidos={pedidos} ir={ir} comandoRef={comandoRef} />}
               {(vivo || p.estado === "aprovado") && <FitaAgentes ctx={ctx} d={d} propostas={propostas} agir={agir} />}

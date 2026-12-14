@@ -328,11 +328,15 @@ export function ligacoesDoNo(n: NoGrafo, g: Grafo): { negocio?: string; obra?: s
 
 // ------------------------------------------------------------------ o servidor
 
-/** O servidor (pg_cron «*\/15 * * * *») corre aos 0, 15, 30 e 45 minutos de cada hora: a próxima volta depois de `agora`. */
+/** O servidor (pg_cron «20,50 * * * *» desde 11/12; antes de 15 em 15 min) corre aos 20 e aos 50 minutos de cada hora: a próxima volta
+ *  depois de `agora`. */
 export function proximaVolta(agora: Date): Date {
   const d = new Date(agora);
   d.setSeconds(0, 0);
-  d.setMinutes(Math.floor(d.getMinutes() / 15) * 15 + 15);
+  const m = d.getMinutes();
+  if (m < 20) d.setMinutes(20);
+  else if (m < 50) d.setMinutes(50);
+  else { d.setHours(d.getHours() + 1); d.setMinutes(20); }
   return d;
 }
 /** Quem escreveu a base da última vez, e quando (pelo resumo do dia). */

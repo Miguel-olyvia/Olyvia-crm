@@ -34,7 +34,7 @@ export const telDe = (t: string | null | undefined): string | null => {
   return s.replace(/\D/g, "").length >= 9 ? s : null;
 };
 
-export function SupervisorDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
+export function SupervisorDaObra({ ctx, d, embutido = false }: { ctx: Ctx; d: Negocio; /** 14/12: dentro do cartão comum com o gestor (sem borda própria) */ embutido?: boolean }) {
   const { S, A, run } = ctx;
   const reduzir = useReduzir();
   const planeia = podeNeg(S.role, "obra.planear");
@@ -52,27 +52,30 @@ export function SupervisorDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   if (!id && !planeia) return null;
 
   return (
-    <section aria-label="Supervisor de obra" className="rounded-3xl cartao p-3 sm:p-4">
+    <section aria-label="Supervisor de obra" className={cn("min-w-0 p-3 sm:p-4", !embutido && "rounded-3xl cartao")}>
       <div className="flex flex-wrap items-center gap-3">
-        <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl", id ? "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300" : "bg-muted text-muted-foreground")} aria-hidden="true">
+        <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-2xl", id ? "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300" : "bg-muted text-muted-foreground")} aria-hidden="true">
           <HardHat className="h-5 w-5" />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-48">
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">Supervisor de obra</p>
           {id ? (
             <>
               <p className="truncate text-[15px] font-semibold">{nome}{eu && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">é você</span>}</p>
-              <p className="text-sm text-muted-foreground">Valida as tarefas, regista imprevistos e fala com o cliente</p>
+              <p className="text-sm text-muted-foreground">Valida tarefas, regista imprevistos, fala com o cliente</p>
             </>
           ) : (
-            <p className="text-sm text-muted-foreground">Ainda sem supervisor. Quem escolher valida as tarefas, regista imprevistos e fala com o cliente nesta obra.</p>
+            <>
+              <p className="text-[15px] font-semibold text-muted-foreground">Sem supervisor</p>
+              <p className="text-sm text-muted-foreground">Quem escolher valida as tarefas e regista imprevistos</p>
+            </>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {id && !eu && (tel
             ? <Button asChild className="min-h-11 rounded-full"><a href={`tel:${tel}`} aria-label={`Ligar a ${nome}, ${tel}`}><Phone className="mr-1.5 h-4 w-4" aria-hidden="true" />Ligar<span className="ml-1.5 hidden font-normal tabular-nums opacity-85 sm:inline">{tel}</span></a></Button>
             : <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled title="Sem telefone de trabalho no RH ao escolher"><Phone className="mr-1.5 h-4 w-4" aria-hidden="true" />Sem telefone</Button>)}
-          {planeia && <Button type="button" variant={id ? "ghost" : "default"} className="min-h-11 rounded-full" aria-expanded={escolher} onClick={() => setEscolher((x) => !x)}>{id ? "Mudar" : "Atribuir supervisor"}</Button>}
+          {planeia && <Button type="button" variant={id ? "ghost" : "outline"} className="min-h-11 rounded-full" aria-expanded={escolher} onClick={() => setEscolher((x) => !x)}>{id ? "Mudar" : "Atribuir supervisor"}</Button>}
         </div>
       </div>
 

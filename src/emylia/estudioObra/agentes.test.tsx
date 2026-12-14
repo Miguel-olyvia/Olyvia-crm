@@ -232,10 +232,15 @@ describe("a fita dos agentes no Estúdio", () => {
     const fita = screen.getByRole("region", { name: "Os agentes da obra" });
     // 27/11 (fita curta): no máximo 3 propostas à vista; os filtros por agente só com a fita aberta
     expect(within(fita).queryAllByRole("listitem").filter((li) => li.closest("ul")?.className.includes("grid gap-2")).length).toBeLessThanOrEqual(3);
-    expect(within(fita).queryByRole("group", { name: "Ver só um agente" })).toBeNull();
-    const verTodas = within(fita).queryByRole("button", { name: /^Ver todas/ });
+    const verTodas = within(fita).queryByRole("button", { name: /^Ver (todas|tudo)/ });
     expect(verTodas).not.toBeNull(); if (verTodas) fireEvent.click(verTodas);
-    if (verTodas) expect(within(fita).getByRole("group", { name: "Ver só um agente" }).querySelectorAll("button").length).toBe(6);
+    // 14/12 (agentes vivos): os seis agentes em cartões, cada um com o seu estado; tocar num filtra a lista
+    const seis = within(fita).getByRole("list", { name: "Os seis agentes" });
+    const cartoes = within(seis).getAllByRole("button", { name: /^Agente / });
+    expect(cartoes).toHaveLength(6);
+    fireEvent.click(within(seis).getByRole("button", { name: /^Agente Plano/ }));
+    expect(within(seis).getByRole("button", { name: /^Agente Plano/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(fita).getByText(/A ver o que o agente/)).toBeTruthy();
     fireEvent.click(within(fita).getByRole("button", { name: /Autonomia/ }));
     const plano = within(fita).getByRole("group", { name: "Autonomia do agente Plano" });
     fireEvent.click(within(plano).getByRole("button", { name: "Faz sozinho" }));

@@ -22,7 +22,7 @@ import { faseDosMateriais } from "../planoObra";
 import { LINHA_DEMOLICAO } from "../entulho";
 import { dataCurta } from "../planoObra";
 import { blocosForaDaObra, obrasDosTecnicos } from "../preparacaoObra";
-import { materiaisPorFase, progresso } from "../obraOps";
+import { materiaisPorFase, partesDoFeito } from "../obraOps";
 import { porEncomendarDe } from "../encomendasAjuste";
 import { imprevistosDe, pedidoDeAtraso, textoPedidoAtraso } from "../imprevistos";
 import { emCurso, valorContrato } from "../adendas";
@@ -31,7 +31,7 @@ import { AvatarTec, Miniaturas, nomeTec } from "../AcompanhamentoObra";
 import { FotoObra } from "../fotosDaObra";
 import { Contagem, MOLA, useReduzir } from "../movimento";
 import { podeNeg, podeVerCustos } from "../permissoes";
-import { derrapagem, estadoVivo, fimFeito, nomeCurtoTarefa, nomeNoPlano, rotuloVivo } from "./planoVivo";
+import { derrapagem, estadoVivo, fimFeito, nomeCurtoTarefa, nomeNoPlano, rotuloVivo, textoPorValidar } from "./planoVivo";
 import { CaminhoCritico, ICONE_DA_FASE } from "./CaminhoCritico";
 import { AutoRececaoDoc } from "../AutoRececao";
 import { NaFrente } from "../NaFrente";
@@ -83,7 +83,9 @@ export function Pulso({ d, S, dias, prev, margem, precisa, ir }: { d: Negocio; S
   const fimContrato = prev.fimPlano - derrapagem(p), dif = prev.fimProvavel - fimContrato;
   // 23/11 (permissões): a margem e o valor só para quem vê os custos do orçamento (quotes.view_costs, a mesma regra do servidor)
   const verCustos = podeVerCustos();
-  const antes = antesDoArranque(p), a = arranqueDe(p), feito = progresso(p);
+  const antes = antesDoArranque(p), a = arranqueDe(p), partes = partesDoFeito(p), feito = partes.terminado;
+  const faltaValidar = !antes && p.estado !== "concluída" && partes.terminado - partes.validado > 0.005;
+  const C = 2 * Math.PI * 20, f01 = (x: number) => Math.max(0, Math.min(1, x));
   const faltam = a ? Math.max(0, a.dia - (p.estado === "em curso" ? p.dia : 0)) : 0;
   const ta = a ? p.tasks[a.ti] : null;
   const desvioPp = margem ? (margem.margemViva - margem.margemOrc) * 100 : 0;
@@ -95,7 +97,7 @@ export function Pulso({ d, S, dias, prev, margem, precisa, ir }: { d: Negocio; S
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-[1.4fr_1fr_1fr]">
         {/* o número herói: a contagem até ao arranque, ou o dia da obra e o feito */}
         <motion.button type="button" onClick={() => (antes && a ? ir.tarefa(a.ti) : ir.aba("execucao"))} whileTap={reduzir ? undefined : { scale: 0.99 }}
-          aria-label={antes ? `Começa daqui a ${dd(faltam)}: abrir a primeira tarefa` : `Feito: ${Math.round(feito * 100)}%, dia ${p.dia + 1} de ${prev.fimPlano}`}
+          aria-label={antes ? `Começa daqui a ${dd(faltam)}: abrir a primeira tarefa` : `Feito: ${Math.round(feito * 100)}%${faltaValidar ? `, validado ${Math.round(partes.validado * 100)}%` : ""}, dia ${p.dia + 1} de ${prev.fimPlano}`}
           className="relative col-span-2 flex items-center gap-4 overflow-hidden rounded-3xl bg-gradient-to-br from-primary to-[#432791] p-4 text-left sm:p-5 lg:col-span-1 text-white shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
           <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
           {antes ? (
@@ -112,13 +114,16 @@ export function Pulso({ d, S, dias, prev, margem, precisa, ir }: { d: Negocio; S
               <span className="relative grid h-16 w-16 shrink-0 place-items-center">
                 <svg viewBox="0 0 48 48" className="absolute inset-0 h-16 w-16 -rotate-90" aria-hidden="true">
                   <circle cx="24" cy="24" r="20" fill="none" stroke="rgba(255,255,255,0.2)" strokeWidth="5" />
-                  <motion.circle cx="24" cy="24" r="20" fill="none" stroke="white" strokeWidth="5" strokeLinecap="round" strokeDasharray={2 * Math.PI * 20}
-                    initial={reduzir ? false : { strokeDashoffset: 2 * Math.PI * 20 }} animate={{ strokeDashoffset: 2 * Math.PI * 20 * (1 - Math.max(0, Math.min(1, feito))) }} transition={{ duration: 0.9 }} />
+                  {/* 14/12: mais claro o terminado à espera da validação; cheio o validado (antes, 15 de 15 terminadas davam 80%) */}
+                  <motion.circle cx="24" cy="24" r="20" fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="5" strokeLinecap="round" strokeDasharray={C}
+                    initial={reduzir ? false : { strokeDashoffset: C }} animate={{ strokeDashoffset: C * (1 - f01(feito)) }} transition={{ duration: 0.9 }} />
+                  {partes.validado > 0 && <motion.circle cx="24" cy="24" r="20" fill="none" stroke="white" strokeWidth="5" strokeLinecap="round" strokeDasharray={C}
+                    initial={reduzir ? false : { strokeDashoffset: C }} animate={{ strokeDashoffset: C * (1 - f01(partes.validado)) }} transition={{ duration: 0.9, delay: reduzir ? 0 : 0.2 }} />}
                 </svg>
                 <span className="text-sm font-bold tabular-nums"><Contagem valor={Math.round(feito * 100)} fmt={(n) => `${Math.round(n)}%`} de={0} /></span>
               </span>
               <span className="min-w-0">
-                <span className="block text-xs font-semibold uppercase tracking-[0.14em] text-white/75">{p.estado === "concluída" ? "Obra concluída" : "Feito"}</span>
+                <span className="block text-xs font-semibold uppercase tracking-[0.14em] text-white/75">{p.estado === "concluída" ? "Obra concluída" : faltaValidar && feito >= 0.995 ? "Feito · falta validar" : "Feito"}</span>
                 {/* 10/12: para lá do fim do plano, o dia real da obra (o plano tinha menos dias) */}
                 <span className="block text-2xl font-semibold leading-tight">{prev.alem > 0 ? `Dia ${prev.fimPlano + prev.alem} · plano de ${prev.fimPlano}` : `Dia ${Math.min(p.dia + 1, prev.fimPlano)} de ${prev.fimPlano}`}</span>
                 <span className="mt-0.5 block text-sm text-white/85">{terminadasDe(p)}</span>
@@ -242,7 +247,11 @@ export function textoRitmo(ritmo: number, confianca: "baixa" | "média" | "alta"
 }
 
 /* ================================================================== o comando de hoje */
-export interface Pedido { k: string; t: string; sub?: string; rot: string; fn: () => void; nivel: "critico" | "atencao" }
+export interface Pedido { k: string; t: string; sub?: string; rot: string; fn: () => void; nivel: "critico" | "atencao";
+  /** 14/12 (Rúben: «Validar 15 tarefas» em vez de 15 linhas iguais): os pedidos iguais juntos; `fn` faz todos, `itens` um a um */
+  itens?: Pedido[] }
+/** O primeiro nome do técnico, ou null se a tarefa não tem técnico (as obras vindas do Infraspeak). */
+const primeiroOuNada = (tec: string | null | undefined) => (tec && TECS.some((x) => x.id === tec) ? primeiro(nomeTec(tec)) : null);
 /** O que precisa do gestor, com o toque que resolve cada coisa. */
 export function precisaDeTi(ctx: Ctx, d: Negocio, ir: Ir): Pedido[] {
   const { S, A, run } = ctx;
@@ -250,7 +259,17 @@ export function precisaDeTi(ctx: Ctx, d: Negocio, ir: Ir): Pedido[] {
   // 30/11: o supervisor da obra vê só as validações (o resto é do gestor)
   const sup = !podeNeg(S.role, "obra.planear") && souSupervisorDe(d);
   if ((!podeNeg(S.role, "obra.planear") && !sup) || p.estado !== "em curso") return L;
-  p.tasks.forEach((t, ti) => { if (estadoVivo(t, p) === "feita") L.push({ k: "v" + ti, t: `Validar ${nomeNoPlano(p, t).toLowerCase()}`, sub: `${primeiro(nomeTec(t.tec))} deu-a por feita, com ${t.exec?.fotos.length ?? 0} ${t.exec?.fotos.length === 1 ? "fotografia" : "fotografias"}`, rot: "Validar", fn: () => run(() => A.validarTarefa(d.id, ti)), nivel: "atencao" }); });
+  const feitas = p.tasks.map((t, ti) => ({ t, ti })).filter(({ t }) => estadoVivo(t, p) === "feita");
+  const validarUma = ({ t, ti }: { t: Plano["tasks"][number]; ti: number }): Pedido => ({ k: "v" + ti, t: `Validar ${nomeNoPlano(p, t).toLowerCase()}`,
+    sub: textoPorValidar(primeiroOuNada(t.tec), t.exec?.fotos.length ?? 0), rot: "Validar", fn: () => run(() => A.validarTarefa(d.id, ti)), nivel: "atencao" });
+  if (feitas.length === 1) L.push(validarUma(feitas[0]));
+  else if (feitas.length > 1) {
+    const n = feitas.length, nomes = feitas.slice(0, 2).map(({ t }) => nomeNoPlano(p, t).toLowerCase());
+    const semFotos = feitas.filter(({ t }) => !t.exec?.fotos.length).length;
+    L.push({ k: "validar", t: `Validar ${n} tarefas`, nivel: "atencao", rot: "Validar todas", itens: feitas.map(validarUma),
+      sub: `${nomes.join(", ").replace(/^./, (c) => c.toUpperCase())}${n > 2 ? ` e mais ${n - 2}` : ""}${semFotos ? ` · ${semFotos === n ? "nenhuma tem" : `${semFotos} sem`} fotografias` : ""}`,
+      fn: () => run(() => A.validarVarias(d.id, feitas.map((x) => x.ti))) });
+  }
   if (sup) return L;
   for (const im of imprevistosDe(d)) {
     // 23/11: o pedido de atraso do técnico: aceitar ou recusar no imprevisto
@@ -276,6 +295,9 @@ export function ComandoHoje({ ctx, d, dias, pedidos, ir, comandoRef }: { ctx: Ct
   const reduzir = useReduzir();
   const p = d.obra.plano!, H = hojeNaObra(p), quando = quandoDe(dias);
   const [feitos, setFeitos] = useState<string[]>([]);
+  const [abertos, setAbertos] = useState<string[]>([]);
+  const [confirmar, setConfirmar] = useState<string | null>(null);
+  const [verTodos, setVerTodos] = useState(false);
   const vivo = p.estado === "em curso";
   // o que vem a seguir: as entregas de material e as tarefas de amanhã
   // 25/11: com a encomenda da base (sem ela, a obra real não tinha linhas e dizia sempre «todos garantidos»)
@@ -307,9 +329,9 @@ export function ComandoHoje({ ctx, d, dias, pedidos, ir, comandoRef }: { ctx: Ct
                   {tarefas.some(({ t }) => t.exec) && <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 flex h-3 w-3"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-success opacity-60 motion-reduce:hidden" /><span className="relative inline-flex h-3 w-3 rounded-full border-2 border-card bg-success" /></span>}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">{nomeTec(tec)}</span>
+                  <span className="block text-sm font-medium">{nomeTec(tec).replace(/^./, (c) => c.toUpperCase())}</span>
                   {tarefas.map(({ t, ti }) => (
-                    <button key={ti} type="button" onClick={() => ir.tarefa(ti)} className="mt-0.5 flex w-full items-center gap-2 text-left text-sm text-muted-foreground hover:text-foreground">
+                    <button key={ti} type="button" onClick={() => ir.tarefa(ti)} className="flex min-h-11 w-full items-center gap-2 text-left text-sm text-muted-foreground hover:text-foreground">
                       <span aria-hidden="true" className="h-2 w-2 shrink-0 rounded-full" style={{ background: COR_FASE[t.fase ?? 1] }} /><span className="truncate" title={t.nome}>{nomeNoPlano(p, t)}</span><span className="ml-auto shrink-0 text-xs">{rotuloVivo(t, p)}</span>
                     </button>
                   ))}
@@ -319,8 +341,8 @@ export function ComandoHoje({ ctx, d, dias, pedidos, ir, comandoRef }: { ctx: Ct
           </ul>
           {(H.acabaram.length > 0 || H.atrasadas.length > 0) && (
             <div className="flex flex-wrap gap-1.5 text-xs">
-              {H.acabaram.map(({ t, ti }) => <button key={"a" + ti} type="button" onClick={() => ir.tarefa(ti)} className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-1 text-success"><Check className="h-3 w-3" aria-hidden="true" /><span title={t.nome}>{nomeNoPlano(p, t)}</span></button>)}
-              {H.atrasadas.map(({ t, ti }) => <button key={"x" + ti} type="button" onClick={() => ir.tarefa(ti)} className="inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-1 text-destructive"><AlertTriangle className="h-3 w-3" aria-hidden="true" /><span title={t.nome}>{nomeNoPlano(p, t)}</span></button>)}
+              {H.acabaram.map(({ t, ti }) => <button key={"a" + ti} type="button" onClick={() => ir.tarefa(ti)} className="inline-flex min-h-11 items-center gap-1 rounded-full bg-success/10 px-3 text-success"><Check className="h-3 w-3" aria-hidden="true" /><span title={t.nome}>{nomeNoPlano(p, t)}</span></button>)}
+              {H.atrasadas.map(({ t, ti }) => <button key={"x" + ti} type="button" onClick={() => ir.tarefa(ti)} className="inline-flex min-h-11 items-center gap-1 rounded-full bg-destructive/10 px-3 text-destructive"><AlertTriangle className="h-3 w-3" aria-hidden="true" /><span title={t.nome}>{nomeNoPlano(p, t)}</span></button>)}
             </div>
           )}
           </>}
@@ -334,15 +356,42 @@ export function ComandoHoje({ ctx, d, dias, pedidos, ir, comandoRef }: { ctx: Ct
               <motion.p key="ok" initial={reduzir ? false : { opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="flex items-center gap-2 rounded-2xl bg-success/10 px-3 py-3 text-sm text-success">
                 <Sparkles className="h-4 w-4" aria-hidden="true" />Nada à espera de ti. A obra anda sozinha.
               </motion.p>
-            ) : visiveis.slice(0, 5).map((x) => (
+            ) : visiveis.slice(0, verTodos ? visiveis.length : 4).map((x, i) => (
               <motion.div key={x.k} layout={!reduzir} initial={reduzir ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 40, transition: { duration: 0.2 } }}
-                className={cn("flex items-center gap-3 rounded-2xl border px-3 py-2", x.nivel === "critico" ? "border-destructive/30 bg-destructive/[0.04]" : "border-border bg-background")}>
-                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{x.t}</span>{x.sub && <span className="block truncate text-xs text-muted-foreground">{x.sub}</span>}</span>
-                <Button type="button" size="sm" variant="outline" className="min-h-9 shrink-0 rounded-full" onClick={() => { x.fn(); if (x.k.startsWith("v") || x.k === "mat" || x.k.startsWith("p")) setFeitos((L) => [...L, x.k]); }}>{x.rot}</Button>
+                className={cn("rounded-2xl border px-3 py-2", x.nivel === "critico" ? "border-destructive/30 bg-destructive/[0.04]" : i === 0 ? "border-primary/30 bg-primary/[0.04]" : "border-border bg-background")}>
+                {/* 14/12 (Rúben: «o próximo passo à vista»): o primeiro é o próximo passo, com o botão cheio */}
+                {i === 0 && <span className="block text-xs font-semibold uppercase tracking-[0.12em] text-primary">Próximo passo</span>}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <span className="min-w-0 flex-1 basis-40"><span className="block text-sm font-medium">{x.t}</span>{x.sub && <span className="block text-xs text-muted-foreground">{x.sub}</span>}</span>
+                  {confirmar === x.k ? (
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      <Button type="button" size="sm" className="min-h-11 rounded-full" onClick={() => { setConfirmar(null); x.fn(); }}>Sim, validar {x.itens?.length}</Button>
+                      <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-full" onClick={() => setConfirmar(null)}>Não</Button>
+                    </span>
+                  ) : (
+                    <span className="flex shrink-0 items-center gap-1.5">
+                      {x.itens && <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-full" aria-expanded={abertos.includes(x.k)} onClick={() => setAbertos((L) => (L.includes(x.k) ? L.filter((k) => k !== x.k) : [...L, x.k]))}>
+                        {abertos.includes(x.k) ? "Fechar" : "Rever uma a uma"}</Button>}
+                      <Button type="button" size="sm" variant={i === 0 ? "default" : "outline"} className="min-h-11 rounded-full"
+                        onClick={() => { if (x.itens) { setConfirmar(x.k); return; } x.fn(); if (x.k.startsWith("v") || x.k === "mat" || x.k.startsWith("p")) setFeitos((L) => [...L, x.k]); }}>{x.rot}</Button>
+                    </span>
+                  )}
+                </div>
+                {confirmar === x.k && <p className="mt-1 text-xs text-muted-foreground">Ficam validadas as {x.itens?.length} tarefas, sem as abrir uma a uma.</p>}
+                {x.itens && abertos.includes(x.k) && (
+                  <ul aria-label={x.t} className="mt-2 space-y-1 border-t border-border pt-2">
+                    {x.itens.filter((y) => !feitos.includes(y.k)).map((y) => (
+                      <li key={y.k} className="flex items-center gap-2">
+                        <span className="min-w-0 flex-1"><span className="block truncate text-sm">{y.t.replace(/^Validar /, "").replace(/^./, (c) => c.toUpperCase())}</span><span className="block truncate text-xs text-muted-foreground">{y.sub}</span></span>
+                        <Button type="button" size="sm" variant="outline" className="min-h-11 shrink-0 rounded-full" onClick={() => { y.fn(); setFeitos((L) => [...L, y.k]); }}>Validar</Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </motion.div>
             ))}
           </AnimatePresence>
-          {visiveis.length > 5 && <p className="text-xs text-muted-foreground">e mais {visiveis.length - 5}</p>}
+          {visiveis.length > 4 && <button type="button" aria-expanded={verTodos} onClick={() => setVerTodos((v) => !v)} className="min-h-11 rounded-full px-3 text-sm font-medium text-primary hover:bg-primary/10">{verTodos ? "Mostrar menos" : `Ver mais ${visiveis.length - 4}`}</button>}
         </div>
         {/* a seguir */}
         <div className="relative min-w-0 space-y-3 p-4">
@@ -361,7 +410,7 @@ export function ComandoHoje({ ctx, d, dias, pedidos, ir, comandoRef }: { ctx: Ct
                 <li key={k}>
                   <p className="text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground">{k === p.dia + 1 && !antesDoArranque(p) ? "Amanhã · " : ""}{quando(k)}</p>
                   {L.map(({ t, ti }) => (
-                    <button key={ti} type="button" onClick={() => ir.tarefa(ti)} title={t.nome} className="mt-1 flex w-full items-center gap-2 rounded-xl px-1 py-0.5 text-left text-sm hover:bg-muted">
+                    <button key={ti} type="button" onClick={() => ir.tarefa(ti)} title={t.nome} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-1 text-left text-sm hover:bg-muted">
                       <AvatarTec id={t.tec} tam="h-6 w-6" /><span className="min-w-0 truncate"><b className="font-medium">{primeiro(nomeTec(t.tec))}</b> · {nomeNoPlano(p, t)}</span>
                       {t.dur > 1 && <span className="ml-auto shrink-0 text-xs text-muted-foreground">{t.dur} dias</span>}
                     </button>

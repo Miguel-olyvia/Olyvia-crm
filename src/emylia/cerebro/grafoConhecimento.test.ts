@@ -154,10 +154,11 @@ describe("os agentes no Cérebro", () => {
 });
 
 describe("o servidor e a base", () => {
-  it("a próxima volta é no quarto de hora seguinte", () => {
-    expect(proximaVolta(new Date(2026, 10, 27, 10, 7, 30)).getMinutes()).toBe(15);
-    expect(proximaVolta(new Date(2026, 10, 27, 10, 45, 0)).getHours()).toBe(11);
-    expect(proximaVolta(new Date(2026, 10, 27, 10, 59, 59)).getMinutes()).toBe(0);
+  it("a próxima volta é aos 20 ou aos 50 minutos", () => {
+    expect(proximaVolta(new Date(2026, 10, 27, 10, 7, 30)).getMinutes()).toBe(20);
+    expect(proximaVolta(new Date(2026, 10, 27, 10, 20, 0)).getMinutes()).toBe(50);
+    const d = proximaVolta(new Date(2026, 10, 27, 10, 59, 59));
+    expect([d.getHours(), d.getMinutes()]).toEqual([11, 20]);
   });
   it("sabe quem escreveu a base por último", () => {
     expect(ultimaEscrita(BASE)).toEqual({ quando: "2026-11-27T10:15:02Z", origem: "servidor" });

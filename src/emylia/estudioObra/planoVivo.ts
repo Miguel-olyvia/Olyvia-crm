@@ -401,3 +401,11 @@ export function naoCabem(p: Plano, tec: string, dias: readonly number[], dataDe:
     return false;
   });
 }
+
+/** 14/12 (Rúben, captura do resumo: «sem deu-a por feita, com 0 fotografias»): quem deu a tarefa por feita e com quantas fotografias,
+ *  dito sem contradições quando a tarefa não tem técnico (as obras vindas do Infraspeak) ou não tem fotografias. `nome` é o primeiro nome. */
+export function textoPorValidar(nome: string | null | undefined, fotos: number): string {
+  const f = fotos === 0 ? "sem fotografias" : `com ${fotos} ${fotos === 1 ? "fotografia" : "fotografias"}`;
+  if (!nome) return fotos === 0 ? "Dada por feita, sem técnico e sem fotografias" : `Dada por feita, sem técnico, ${f}`;
+  return `${nome} deu-a por feita, ${f}`;
+}

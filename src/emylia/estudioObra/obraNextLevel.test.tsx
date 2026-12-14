@@ -33,7 +33,7 @@ describe("1. o cabeçalho com um número herói", () => {
   it("em curso: o dia da obra e o feito; o fim provável contra o do contrato; a margem com o desvio", () => {
     montarObra();
     const pulso = screen.getByRole("region", { name: "O pulso da obra" });
-    expect(within(pulso).getByRole("button", { name: /^Feito: \d+%, dia 5 de \d+$/ })).toBeTruthy();
+    expect(within(pulso).getByRole("button", { name: /^Feito: \d+%(, validado \d+%)?, dia 5 de \d+$/ })).toBeTruthy();
     const fim = within(pulso).getByRole("button", { name: /Fim provável/ });
     expect(fim.textContent).toMatch(/contrato/);
     expect(within(pulso).getByRole("button", { name: /Margem ao vivo/ }).textContent).toMatch(/orçamento/i);

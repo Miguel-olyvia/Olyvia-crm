@@ -13,6 +13,7 @@ import { useReduzir } from "../movimento";
 import { podeNeg } from "../permissoes";
 import type { AcaoAlerta } from "./alertasObra";
 import { AGENTES, DEGRAUS, aAplicarAgora, agente, degrauDe, modoDa, pausaDe, prazoDoDegrau2, type AgenteId, type Degrau, type FeitoAgente, type Proposta } from "./agentes";
+import { agentesVivos, eValidacao, haQuanto, proximaVoltaServidor, type AgenteVivo } from "./agentesVivos";
 
 /* ------------------------------------------------------------------ o rasto do antes (o Gantt mostra-o uns segundos) */
 let rasto: { antes: Map<number, number>; ate: number } | null = null;
@@ -75,27 +76,62 @@ export function Avatar({ id, tam = "h-9 w-9", vivo = false }: { id: AgenteId; ta
   );
 }
 
-/** 27/11 (secção viva): o que cada agente está a ver, à vez (um de cada vez, a trocar de 3 em 3 s). Parado para quem pede menos movimento. */
-function AgentesAPensar({ reduzir }: { reduzir: boolean }) {
-  const [i, setI] = useState(0);
-  useEffect(() => {
-    if (reduzir) return;
-    const t = window.setInterval(() => setI((x) => (x + 1) % AGENTES.length), 3000);
-    return () => window.clearInterval(t);
-  }, [reduzir]);
-  const a = AGENTES[i];
+const COR_ESTADO: Record<AgenteVivo["estado"], string> = {
+  pede: "bg-primary/10 text-primary", prazo: "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200",
+  encontrou: "bg-muted text-foreground", vigia: "bg-success/10 text-success", pausa: "bg-muted text-muted-foreground", observa: "bg-muted text-muted-foreground",
+};
+
+/** 14/12 (Rúben: «não parecem agentes»): um agente a trabalhar. A cara do robô com o seu acessório, o estado ao vivo (a vigiar com o ponto a
+ *  respirar, a analisar, encontrou, pede decisão), o que encontrou numa frase, o que fez por último e o botão do que espera do gestor.
+ *  Tocar no cartão filtra a lista por baixo. Sem movimento para quem pede menos movimento. */
+function CartaoAgente({ a, analisar, filtrado, filtrar, acao, agora, reduzir, ordem }: {
+  a: AgenteVivo; analisar: boolean; filtrado: boolean; filtrar: () => void; agora: Date; reduzir: boolean; ordem: number;
+  acao: { rot: string; fn: () => void; rotulo: string } | null;
+}) {
+  const ativo = a.estado === "pede" || a.estado === "prazo";
+  const chave = a.propostas.map((x) => x.id).join("|");
   return (
-    <span className="relative inline-flex h-5 min-w-0 items-center overflow-hidden text-xs text-muted-foreground" aria-live="off">
-      <AnimatePresence mode="wait" initial={false}>
-        <motion.span key={a.id} className="inline-flex min-w-0 items-center gap-1.5 truncate"
-          initial={reduzir ? false : { y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={reduzir ? undefined : { y: -10, opacity: 0 }} transition={{ duration: 0.35 }}>
-          <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: a.cor }} />
-          <span className="truncate"><b className="font-medium" style={{ color: a.cor }}>{a.nome}</b> a ver {a.vigia}</span>
-          {!reduzir && <span aria-hidden="true" className="inline-flex gap-0.5">{[0, 1, 2].map((k) => <motion.span key={k} className="h-1 w-1 rounded-full bg-muted-foreground/60"
-            animate={{ opacity: [0.2, 1, 0.2] }} transition={{ duration: 1.2, repeat: Infinity, delay: k * 0.2 }} />)}</span>}
-        </motion.span>
-      </AnimatePresence>
-    </span>
+    <motion.li layout={!reduzir} initial={reduzir ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: reduzir ? 0 : ordem * 0.05 }}
+      className={cn("relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-2xl border bg-background/70 p-2.5 sm:p-3", filtrado ? "ring-2" : "border-border")}
+      style={filtrado ? { borderColor: a.cor, ["--tw-ring-color" as string]: `${a.cor}55` } : undefined}>
+      {/* o clarão quando chega o resultado (no fim da análise, ou quando muda o que o agente encontrou) */}
+      {!reduzir && !analisar && <motion.span key={chave} aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-2xl" style={{ background: a.cor }}
+        initial={{ opacity: 0.18 }} animate={{ opacity: 0 }} transition={{ duration: 1.2, ease: "easeOut" }} />}
+      <button type="button" aria-pressed={filtrado} onClick={filtrar}
+        aria-label={`Agente ${a.nome}: ${analisar ? "a analisar" : a.rotulo}. ${a.frase}`}
+        className="relative grid min-h-11 w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2.5 gap-y-1.5 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        <Avatar id={a.id} vivo={ativo && !analisar} />
+        <span className="block truncate text-sm font-semibold" style={{ color: a.cor }}>{a.nome}</span>
+        <span className="col-span-2 min-w-0">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span key={analisar ? "analisar" : a.rotulo} initial={reduzir ? false : { opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={reduzir ? undefined : { opacity: 0, y: -4 }} transition={{ duration: 0.25 }}
+              className={cn("inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium", analisar ? "bg-muted text-muted-foreground" : COR_ESTADO[a.estado])}>
+              {analisar ? (
+                <>A analisar{!reduzir && <span aria-hidden="true" className="inline-flex gap-0.5">{[0, 1, 2].map((k) => <motion.span key={k} className="h-1 w-1 rounded-full bg-current"
+                  animate={{ opacity: [0.2, 1, 0.2] }} transition={{ duration: 1, repeat: Infinity, delay: k * 0.15 }} />)}</span>}</>
+              ) : (
+                <>
+                  {(a.estado === "vigia" || a.estado === "observa") && <span aria-hidden="true" className="relative flex h-2 w-2 shrink-0">
+                    {!reduzir && <motion.span className="absolute inset-0 rounded-full bg-current" animate={{ scale: [1, 2.2], opacity: [0.5, 0] }} transition={{ duration: 2.4, repeat: Infinity, ease: "easeOut" }} />}
+                    <span className="relative h-2 w-2 rounded-full bg-current" />
+                  </span>}
+                  <span className="truncate">{a.rotulo}</span>
+                </>
+              )}
+            </motion.span>
+          </AnimatePresence>
+        </span>
+      </button>
+      <p className={cn("relative line-clamp-3 text-sm", a.propostas.length ? "text-foreground" : "text-muted-foreground")} title={a.frase}>{analisar ? `A ver ${a.vigia}…` : a.frase}</p>
+      {a.fez && !analisar && (
+        <p className="relative line-clamp-2 text-xs text-muted-foreground" title={a.fez.texto}>
+          <Check className="mr-1 inline h-3 w-3 text-success" aria-hidden="true" />{a.fez.auto ? "Fez sozinho" : `Aceite por ${a.fez.quem || "si"}`}: {a.fez.texto} · {haQuanto(a.fez.q, agora)}
+        </p>
+      )}
+      {acao && !analisar && (
+        <Button type="button" size="sm" className="relative mt-auto h-auto min-h-11 w-full whitespace-normal rounded-full py-2 leading-tight" aria-label={acao.rotulo} onClick={acao.fn}>{acao.rot}</Button>
+      )}
+    </motion.li>
   );
 }
 
@@ -110,6 +146,12 @@ export function FitaAgentes({ ctx, d, propostas, agir }: { ctx: Ctx; d: Negocio;
   const [autonomia, setAutonomia] = useState(false);
   const [ultimaVisita] = useState(() => lerVisto(d.id));
   const aplicados = useRef(new Set<string>());
+  // 14/12 (agentes vivos): quando a página viu a obra pela última vez (as regras dos agentes correm aqui, sobre os dados já carregados)
+  // e quem está «a analisar» (ao abrir, à vez; e quando o que um agente encontrou muda). Para quem pede menos movimento, ninguém analisa.
+  const [vistaEm, setVistaEm] = useState(() => new Date());
+  const [analisar, setAnalisar] = useState<Set<AgenteId>>(() => (reduzir ? new Set() : new Set(AGENTES.map((a) => a.id))));
+  const chavesAntes = useRef<Map<AgenteId, string> | null>(null);
+  const temporizadores = useRef<number[]>([]);
 
   // o relógio da fita (o prazo do degrau 2 e as barras que encolhem)
   useEffect(() => { const t = window.setInterval(() => setAgora(new Date()), 30000); return () => window.clearInterval(t); }, []);
@@ -143,6 +185,27 @@ export function FitaAgentes({ ctx, d, propostas, agir }: { ctx: Ctx; d: Negocio;
     return () => window.clearTimeout(t);
   }, [ids, agora]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ao abrir: cada agente acaba a sua análise à vez
+  useEffect(() => {
+    if (reduzir) { setAnalisar(new Set()); return; }
+    const T = AGENTES.map((a, i) => window.setTimeout(() => setAnalisar((S0) => { const S1 = new Set(S0); S1.delete(a.id); return S1; }), 500 + i * 220));
+    return () => T.forEach((t) => window.clearTimeout(t));
+  }, [d.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // depois: o agente cujo resultado mudou volta a analisar um instante e mostra o novo resultado
+  useEffect(() => {
+    const m = new Map(AGENTES.map((a) => [a.id, propostas.filter((x) => x.agente === a.id).map((x) => x.id).join("|")]));
+    const antes = chavesAntes.current;
+    chavesAntes.current = m;
+    if (!antes) return;
+    const mudaram = AGENTES.filter((a) => antes.get(a.id) !== m.get(a.id)).map((a) => a.id);
+    if (!mudaram.length) return;
+    setVistaEm(new Date());
+    if (reduzir) return;
+    setAnalisar((S0) => new Set([...S0, ...mudaram]));
+    temporizadores.current.push(window.setTimeout(() => setAnalisar((S0) => { const S1 = new Set(S0); mudaram.forEach((x) => S1.delete(x)); return S1; }), 900));
+  }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => temporizadores.current.forEach((t) => window.clearTimeout(t)), []);
+
   const recusar = (x: Proposta) => run(() => { A.agentesObra(d.id, { k: "recusar", pid: x.id, texto: x.titulo }); });
   const desfazer = (f: FeitoAgente) => { run(() => { A.agentesObra(d.id, { k: "desfazer", fid: f.id }); }); deixarRasto({ ...f, antes: f.antes.map((a) => ({ ...a, dia: d.obra.plano?.tasks[a.ti]?.dia ?? a.dia })) }); };
   const mudarDegrau = (id: AgenteId, n: Degrau) => run(() => { A.agentesObra(d.id, { k: "degrau", agente: id, n, texto: `${agente(id).nome} passou a «${DEGRAUS[n].nome}»` }); });
@@ -153,8 +216,10 @@ export function FitaAgentes({ ctx, d, propostas, agir }: { ctx: Ctx; d: Negocio;
   // 27/11 (Rúben: «encurta» a fita, que ocupava ecrã e meio): à vista só as 3 primeiras que pedem ou aplicam (as «para saberes» ficam
   // recolhidas); o resto, os filtros por agente e o histórico todo abrem com um clique
   const VISTA_CURTA = 3;
-  const principais = filtro ? visiveis : visiveis.filter((x) => modoDa(x, e, agora) !== "ver");
-  const mostradas = todas ? visiveis : principais.slice(0, VISTA_CURTA);
+  // 14/12: as validações já estão juntas no cartão do Plano e no «Precisa de ti» («Validar N tarefas»): na lista curta não se repetem
+  const principais = filtro ? visiveis : visiveis.filter((x) => modoDa(x, e, agora) !== "ver" && !eValidacao(x));
+  // 14/12 (agentes vivos): os cartões já dizem o que cada agente encontrou, com o botão; a lista abre ao tocar num agente ou em «Ver todas»
+  const mostradas = todas ? visiveis : filtro ? principais : [];
   const escondidas = visiveis.length - mostradas.length;
   const feitos = (e?.feitos ?? []).filter((f) => !f.desfeito);
   const novos = feitos.filter((f) => !ultimaVisita || f.q > ultimaVisita);
@@ -165,28 +230,39 @@ export function FitaAgentes({ ctx, d, propostas, agir }: { ctx: Ctx; d: Negocio;
     return c;
   }, [propostas, e]);
 
+  const vivos = useMemo(() => agentesVivos(propostas, e, agora), [propostas, e, agora]);
+  const aVigiar = vivos.filter((a) => a.estado === "vigia" || a.estado === "observa").length;
+  const resumo = propostas.length ? [conta.pede && `${conta.pede} ${conta.pede === 1 ? "pede" : "pedem"} decisão`, conta.prazo && `${conta.prazo} ${conta.prazo === 1 ? "aplica-se" : "aplicam-se"} sozinho${conta.prazo === 1 ? "" : "s"} se ninguém recusar`, conta.ver && `${conta.ver} para saberes`].filter(Boolean).join(" · ") : "nada à espera de ti";
+  /** O que o agente espera do gestor, com o botão ali mesmo: validar todas as tarefas feitas, aplicar a proposta ou a ação dela. */
+  const acaoDe = (a: AgenteVivo): { rot: string; fn: () => void; rotulo: string } | null => {
+    if (!planeia || !a.aTratar.length) return null;
+    const val = a.aTratar.filter(eValidacao);
+    if (val.length > 1 && eValidacao(a.aTratar[0])) {
+      const tis = val.map((x) => x.ti).filter((x): x is number => x != null);
+      return { rot: `Validar ${tis.length}`, rotulo: `Validar as ${tis.length} tarefas feitas`, fn: () => run(() => { A.validarVarias(d.id, tis); }) };
+    }
+    const x = a.aTratar[0];
+    if (x.auto) return { rot: modoDa(x, e, agora) === "prazo" ? "Aplicar já" : "Aplicar", rotulo: `${a.nome}: aplicar «${x.auto.texto}»`, fn: () => aplicar(x, false) };
+    const p0 = x.acoes[0];
+    return p0 ? { rot: p0.rot, rotulo: `${a.nome}: ${p0.rot} · ${x.titulo}`, fn: () => agir(p0.a) } : null;
+  };
+
   return (
     <section aria-label="Os agentes da obra" className="relative overflow-hidden rounded-3xl cartao">
       <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
-      {/* 27/11 (secção viva): uma luz a percorrer o topo, como um radar */}
-      {!reduzir && (
-        <motion.div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-0.5 overflow-hidden">
-          <motion.div className="h-full w-1/3 bg-gradient-to-r from-transparent via-primary/70 to-transparent"
-            animate={{ x: ["-100%", "300%"] }} transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut", repeatDelay: 1.5 }} />
-        </motion.div>
-      )}
-      {/* o cabeçalho: o pulso, o resumo e a autonomia */}
+      {/* o cabeçalho: o sinal ao vivo, quando viram a obra, a próxima volta do robô e a autonomia */}
       <div className="relative flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
         {/* 26/11 (Rúben: «animações assim, para mostrar mesmo que está live»): o sinal ao vivo dos agentes */}
-        <SinalAoVivo rotulo="Os agentes estão a vigiar a obra" tamanho={18} />
-        <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-semibold">Os agentes <span className="font-normal text-muted-foreground">· a vigiar a obra</span></p>
-          <AgentesAPensar reduzir={!!reduzir} />
+        <SinalAoVivo rotulo="Os agentes estão a vigiar a obra" tamanho={18} intenso={analisar.size > 0} />
+        <div className="min-w-0 flex-1 basis-48">
+          <h2 className="text-[15px] font-semibold">Os agentes da obra</h2>
           <p className="text-sm text-muted-foreground">
-            {propostas.length ? [conta.pede && `${conta.pede} ${conta.pede === 1 ? "pede" : "pedem"} decisão`, conta.prazo && `${conta.prazo} ${conta.prazo === 1 ? "aplica-se" : "aplicam-se"} sozinho${conta.prazo === 1 ? "" : "s"} se ninguém recusar`, conta.ver && `${conta.ver} a observar`].filter(Boolean).join(" · ") : "Está tudo em ordem. Nada à espera de ti."}
+            {analisar.size > 0 ? `${analisar.size === AGENTES.length ? "Os seis agentes estão" : `${analisar.size} ${analisar.size === 1 ? "agente está" : "agentes estão"}`} a analisar a obra…`
+              : [aVigiar && `${aVigiar} a vigiar`, resumo].filter(Boolean).join(" · ")}
           </p>
+          <p className="text-xs text-muted-foreground">Viram a obra às {hora(vistaEm)} · próxima volta do robô às {hora(proximaVoltaServidor(agora))}</p>
         </div>
-        <Button type="button" variant="outline" size="sm" className="min-h-9 rounded-full" aria-expanded={autonomia} onClick={() => setAutonomia((x) => !x)}>
+        <Button type="button" variant="outline" size="sm" className="min-h-11 rounded-full" aria-expanded={autonomia} onClick={() => setAutonomia((x) => !x)}>
           <Settings2 className="mr-1.5 h-4 w-4" aria-hidden="true" />Autonomia
         </Button>
       </div>
@@ -205,7 +281,7 @@ export function FitaAgentes({ ctx, d, propostas, agir }: { ctx: Ctx; d: Negocio;
                     <div role="group" aria-label={`Autonomia do agente ${a.nome}`} className="inline-flex rounded-full border border-input p-0.5">
                       {DEGRAUS.map((x) => (
                         <button key={x.n} type="button" aria-pressed={g === x.n} title={x.sub} disabled={!planeia} onClick={() => mudarDegrau(a.id, x.n)}
-                          className={cn("min-h-8 rounded-full px-2.5 text-xs font-medium transition-colors", g === x.n ? "text-white" : "text-muted-foreground hover:text-foreground")}
+                          className={cn("min-h-11 rounded-full px-2.5 text-xs font-medium transition-colors", g === x.n ? "text-white" : "text-muted-foreground hover:text-foreground")}
                           style={g === x.n ? { background: a.cor } : undefined}>{x.nome}</button>
                       ))}
                     </div>
@@ -219,6 +295,20 @@ export function FitaAgentes({ ctx, d, propostas, agir }: { ctx: Ctx; d: Negocio;
       </AnimatePresence>
 
       <div className="relative grid gap-3 p-4 sm:p-5">
+        {/* 14/12: os seis agentes, cada um a trabalhar (tocar filtra a lista por baixo) */}
+        <ul aria-label="Os seis agentes" className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-3 2xl:grid-cols-6">
+          {vivos.map((a, i) => (
+            <CartaoAgente key={a.id} a={a} ordem={i} agora={agora} reduzir={!!reduzir} analisar={analisar.has(a.id)} filtrado={filtro === a.id}
+              filtrar={() => setFiltro((f) => (f === a.id ? null : a.id))} acao={acaoDe(a)} />
+          ))}
+        </ul>
+        {filtro && (
+          <p className="flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted-foreground">A ver o que o agente <b className="font-semibold" style={{ color: agente(filtro).cor }}>{agente(filtro).nome}</b> encontrou</span>
+            <button type="button" onClick={() => setFiltro(null)} className="inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-sm font-medium text-primary hover:bg-primary/10"><X className="h-4 w-4" aria-hidden="true" />Ver todos</button>
+          </p>
+        )}
+
         {/* o que os agentes fizeram */}
         {recentes.length > 0 && (
           <div className="rounded-2xl bg-success/[0.06] p-3 ring-1 ring-success/20">
@@ -228,30 +318,16 @@ export function FitaAgentes({ ctx, d, propostas, agir }: { ctx: Ctx; d: Negocio;
                 <motion.li key={f.id} layout={!reduzir} className="flex flex-wrap items-center gap-2 text-sm">
                   <Avatar id={f.agente} tam="h-6 w-6" />
                   <span className="min-w-0 flex-1">{f.texto} <span className="text-xs text-muted-foreground">· {f.auto ? "sozinho" : `aceite por ${f.quem || "si"}`} · {quandoFeito(f.q)}</span></span>
-                  {planeia && f.antes.length > 0 && <Button type="button" size="sm" variant="ghost" className="min-h-8 rounded-full" onClick={() => desfazer(f)}><Undo2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />Desfazer</Button>}
+                  {planeia && f.antes.length > 0 && <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-full" onClick={() => desfazer(f)}><Undo2 className="mr-1 h-3.5 w-3.5" aria-hidden="true" />Desfazer</Button>}
                 </motion.li>
               ))}
             </ul>
           </div>
         )}
 
-        {/* os agentes: filtrar a fita por um (27/11: só com a fita aberta, ou com um filtro escolhido) */}
-        {(todas || filtro) && <div role="group" aria-label="Ver só um agente" className="flex flex-wrap gap-1.5">
-          {AGENTES.map((a) => {
-            const n = propostas.filter((x) => x.agente === a.id).length, on = filtro === a.id;
-            return (
-              <button key={a.id} type="button" aria-pressed={on} onClick={() => setFiltro(on ? null : a.id)}
-                className={cn("inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition-colors", on ? "border-transparent text-white" : "border-input text-muted-foreground hover:text-foreground", !n && !on && "opacity-50")}
-                style={on ? { background: a.cor } : undefined}>
-                <span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: on ? "white" : a.cor }} />{a.nome}{n > 0 && <span className="tabular-nums">{n}</span>}
-              </button>
-            );
-          })}
-        </div>}
-
         {/* a fita */}
-        {!todas && !mostradas.length && visiveis.length > 0 && <p className="rounded-2xl bg-muted/40 px-4 py-3 text-sm text-muted-foreground">Nada pede decisão agora.</p>}
-        {!visiveis.length ? <p className="rounded-2xl bg-muted/40 px-4 py-3 text-sm text-muted-foreground">{filtro ? `O agente ${agente(filtro).nome} não tem nada a dizer agora.` : "Os agentes não encontraram nada para fazer."}</p> : (
+        {filtro && !todas && !mostradas.length && visiveis.length > 0 && <p className="rounded-2xl bg-muted/40 px-4 py-3 text-sm text-muted-foreground">Nada pede decisão agora.</p>}
+        {!(filtro || todas) ? null : !visiveis.length ? <p className="rounded-2xl bg-muted/40 px-4 py-3 text-sm text-muted-foreground">{filtro ? `O agente ${agente(filtro).nome} não tem nada a dizer agora.` : "Os agentes não encontraram nada para fazer."}</p> : (
           <ul className="grid gap-2">
             <AnimatePresence initial={false}>
               {mostradas.map((x) => {
@@ -277,12 +353,12 @@ export function FitaAgentes({ ctx, d, propostas, agir }: { ctx: Ctx; d: Negocio;
                       {falta != null && <div className="h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true"><div className="h-full rounded-full bg-amber-500 transition-[width] duration-1000 ease-linear" style={{ width: `${Math.round(falta * 100)}%` }} /></div>}
                       {planeia && (m !== "ver" || x.info) && (
                         <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                          {x.auto ? <Button type="button" size="sm" className="min-h-9 rounded-full" onClick={() => aplicar(x, false)}><Check className="mr-1.5 h-4 w-4" aria-hidden="true" />{m === "prazo" ? "Aplicar já" : "Aplicar"}</Button>
-                            : principal && <Button type="button" size="sm" className="min-h-9 rounded-full" onClick={() => agir(principal.a)}>{principal.rot}</Button>}
+                          {x.auto ? <Button type="button" size="sm" className="min-h-11 rounded-full" onClick={() => aplicar(x, false)}><Check className="mr-1.5 h-4 w-4" aria-hidden="true" />{m === "prazo" ? "Aplicar já" : "Aplicar"}</Button>
+                            : principal && <Button type="button" size="sm" className="min-h-11 rounded-full" onClick={() => agir(principal.a)}>{principal.rot}</Button>}
                           {x.acoes.filter((b, i) => (x.auto ? b.a.k !== "passar" && b.a.k !== "fecharBuraco" : i > 0)).slice(0, 2).map((b) => (
-                            <Button key={b.rot} type="button" size="sm" variant="ghost" className="min-h-9 rounded-full" onClick={() => agir(b.a)}>{b.rot}</Button>
+                            <Button key={b.rot} type="button" size="sm" variant="ghost" className="min-h-11 rounded-full" onClick={() => agir(b.a)}>{b.rot}</Button>
                           ))}
-                          <Button type="button" size="sm" variant="ghost" className="min-h-9 rounded-full text-muted-foreground" onClick={() => recusar(x)} aria-label={`${x.info ? "Dispensar" : "Recusar"}: ${x.titulo}`}><X className="mr-1 h-4 w-4" aria-hidden="true" />{x.info ? "Dispensar" : "Recusar"}</Button>
+                          <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-full text-muted-foreground" onClick={() => recusar(x)} aria-label={`${x.info ? "Dispensar" : "Recusar"}: ${x.titulo}`}><X className="mr-1 h-4 w-4" aria-hidden="true" />{x.info ? "Dispensar" : "Recusar"}</Button>
                         </div>
                       )}
                     </div>
@@ -293,8 +369,8 @@ export function FitaAgentes({ ctx, d, propostas, agir }: { ctx: Ctx; d: Negocio;
           </ul>
         )}
         {(escondidas > 0 || todas) && (
-          <button type="button" aria-expanded={todas} onClick={() => setTodas((x) => !x)} className="inline-flex min-h-9 items-center gap-1 justify-self-start rounded-full px-3 text-sm font-medium text-primary hover:bg-primary/10">
-            {todas ? "Mostrar menos" : `Ver todas (${visiveis.length})${conta.ver && !filtro ? ` · ${conta.ver} para saberes` : ""}`}<ChevronDown className={cn("h-4 w-4 transition-transform", todas && "rotate-180")} aria-hidden="true" />
+          <button type="button" aria-expanded={todas} onClick={() => setTodas((x) => !x)} className="inline-flex min-h-11 items-center gap-1 justify-self-start rounded-full px-3 text-sm font-medium text-primary hover:bg-primary/10">
+            {todas ? "Mostrar menos" : filtro ? `Ver todas (${visiveis.length})` : `Ver tudo o que encontraram (${visiveis.length})`}<ChevronDown className={cn("h-4 w-4 transition-transform", todas && "rotate-180")} aria-hidden="true" />
           </button>
         )}
       </div>

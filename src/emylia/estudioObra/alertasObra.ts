@@ -7,7 +7,7 @@ import { motivoOcupado, obraQueOcupa, tecnicosDoOficio } from "../preparacaoObra
 import { materiaisPorFase } from "../obraOps";
 import type { ResumoEcNeg } from "../inventario/ponteNegocios";
 import { dataCurta } from "../planoObra";
-import { antecessoras, comecada, dataDoDia, derrapagem, diasDeAtraso, diasSemNinguem, estadoVivo, nomeNoPlano, replanear, type Replano } from "./planoVivo";
+import { antecessoras, comecada, dataDoDia, derrapagem, diasDeAtraso, diasSemNinguem, estadoVivo, nomeNoPlano, replanear, textoPorValidar, type Replano } from "./planoVivo";
 import { enviosDe } from "../trabalhoObra";
 
 export type Nivel = "critico" | "atencao" | "oportunidade";
@@ -98,7 +98,7 @@ export function alertasDaObra(d: Negocio, S: Pick<Estado, "deals">, ocup: Map<st
     if (vivo && v === "hoje" && t.dia < p.dia) {
       L.push({ id: `arranque-${ti}`, nivel: "atencao", ti, t: `${t.nome} ainda não tem registo`, sub: `Começou a ${quando(p, t.dia)} · ${quem(t.tec)} ainda não registou horas nem fotografias.`, acoes: [{ rot: "Abrir", a: { k: "tarefa", ti } }] });
     }
-    if (v === "feita") L.push({ id: `validar-${ti}`, nivel: "atencao", ti, t: `${t.nome} espera pela validação`, sub: `${quem(t.tec)} deu-a por feita, com ${t.exec?.fotos.length ?? 0} ${t.exec?.fotos.length === 1 ? "fotografia" : "fotografias"}.`,
+    if (v === "feita") L.push({ id: `validar-${ti}`, nivel: "atencao", ti, t: `${t.nome} espera pela validação`, sub: `${textoPorValidar(TECS.find((x) => x.id === t.tec)?.n.split(" ")[0], t.exec?.fotos.length ?? 0)}.`,
       acoes: [{ rot: "Validar", a: { k: "validar", ti } }, { rot: "Ver", a: { k: "tarefa", ti } }] });
     if (v === "corrigir") L.push({ id: `corrigir-${ti}`, nivel: "atencao", ti, t: `${t.nome} está a ser corrigida`, sub: t.exec?.motivo ? `Pedido: ${t.exec.motivo}` : "Voltou ao técnico.", acoes: [{ rot: "Abrir", a: { k: "tarefa", ti } }] });
     // o técnico noutra obra ou de férias nos dias que faltam
