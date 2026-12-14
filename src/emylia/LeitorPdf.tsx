@@ -110,15 +110,20 @@ export function LeitorPdf({ blob, url, nome, className }: {
   // no ecrã inteiro: Esc fecha, as setas mudam de página
   useEffect(() => {
     if (!inteiro) return;
+    // 14/12: apanha as teclas antes de toda a gente (fase de captura na window) e não as deixa seguir: o Esc fechava também o Estúdio
+    // da obra, que está por trás e também fecha com Esc
     const k = (e: KeyboardEvent) => {
       if (e.key === "Escape") setInteiro(false);
       else if (e.key === "ArrowRight" || e.key === "PageDown") irPara(pag + 1);
       else if (e.key === "ArrowLeft" || e.key === "PageUp") irPara(pag - 1);
+      else return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
     };
-    window.addEventListener("keydown", k);
+    window.addEventListener("keydown", k, true);
     const antes = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", k); document.body.style.overflow = antes; };
+    return () => { window.removeEventListener("keydown", k, true); document.body.style.overflow = antes; };
   }, [inteiro, irPara, pag]);
 
   const btn = "min-h-11 min-w-11";

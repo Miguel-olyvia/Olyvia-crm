@@ -197,10 +197,15 @@ describe("o leitor do PDF (14/12)", () => {
     expect(dlg.textContent).toContain("Página 3 de 3");
     // abre dentro da janela do Estúdio (no body ficava por baixo dela)
     expect(screen.getByRole("dialog", { name: "Estúdio da obra" }).contains(dlg)).toBe(true);
-    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    fireEvent.keyDown(document.body, { key: "ArrowLeft" });
     expect(dlg.textContent).toContain("Página 2 de 3");
-    fireEvent.keyDown(window, { key: "Escape" });
+    // o Esc fecha só o ecrã inteiro: não chega à janela do Estúdio, que também fecha com Esc
+    const estudioOuviu = vi.fn();
+    document.addEventListener("keydown", estudioOuviu);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    document.removeEventListener("keydown", estudioOuviu);
     expect(screen.queryByRole("dialog", { name: /ecrã inteiro/ })).toBeNull();
+    expect(estudioOuviu).not.toHaveBeenCalled();
   });
 });
 
