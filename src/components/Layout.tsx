@@ -244,7 +244,7 @@ const LayoutContent = memo(function LayoutContent({
 
       {/* Main Content - fixed; 4/12: o menu tem largura fixa (w-60), já não empurra o conteúdo */}
       <BarraCarregarPagina />
-      <main className="fixed top-14 right-0 bottom-0 left-0 overflow-auto bg-background md:left-60">
+      <main className="fixed top-14 right-0 bottom-0 left-0 overflow-auto bg-pagina md:left-60">
         {companyLoading && !isExemptRoute ? (
           <div className="flex items-center justify-center min-h-[60vh]">
             <OlyviaLoader size={40} />

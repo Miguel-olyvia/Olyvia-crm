@@ -1,0 +1,73 @@
+# Design da Olyvia: regras para os ecrãs
+
+Estas regras valem para todos os ecrãs novos e para qualquer mudança aos que já existem.
+A direção geral: menos ruído, acessível, fluido e bonito.
+
+## 1. Cartões, não contornos (14 de dezembro de 2026)
+
+Pedido do Rúben: «não usar mais nunca outlines nas secções, metemos cards com um pouco de sombra para facilitar a leitura».
+
+- **As secções e os cartões não têm contorno.** Nada de `border` à volta de uma secção.
+  Usa-se a classe `cartao`: fundo branco e uma sombra leve em duas camadas (`--sombra-cartao`).
+  Os cantos continuam na classe do ecrã (`rounded-xl`, `rounded-2xl`).
+- **O fundo da página é ligeiramente cinzento** (`bg-pagina`, token `--pagina`), para o cartão se destacar.
+  O `Layout` já o põe no `<main>`. Uma página com fundo próprio usa `bg-pagina`, não `bg-background`.
+- **Um cartão dentro de outro não leva sombra outra vez.** A classe `cartao` dentro de outro `cartao` passa sozinha
+  a fundo suave (`--cartao-dentro`) e sem sombra. Em alternativa, usa-se só espaço entre os blocos.
+- **O componente `Card`** (`src/components/ui/card.tsx`) já segue a regra. Não lhe voltar a pôr `border`.
+- **Escrito no ecrã ganha:** um `bg-*` ou `shadow-*` na classe do elemento sobrepõe-se ao `cartao`
+  (a regra do cartão dentro de cartão usa `:where()` para isso).
+- **Em modo escuro** não há sombra: o cartão é mais claro do que a página.
+
+```tsx
+// Sim
+<section className="cartao space-y-3 rounded-2xl p-4">…</section>
+
+// Não
+<section className="space-y-3 rounded-2xl border border-border bg-card p-4">…</section>
+```
+
+### O que mantém o contorno
+
+- **Campos de formulário** (`Input`, `Textarea`, `Select`, caixas de pesquisa): a borda `border-input` fica, por acessibilidade.
+- **O foco visível** (`focus-visible:ring-*`) fica sempre.
+- **Opções para escolher** (cartões de escolha única, com o escolhido marcado a cor): o contorno mostra o estado.
+- **Separadores entre linhas de uma lista** (`divide-y`, `border-b` numa linha de tabela) podem ficar.
+- **Zonas para largar ficheiros e estados vazios** com `border-dashed`.
+- **Janelas, menus e popovers**: ficam como estão (são camadas por cima, não secções).
+
+### Avisos com cor
+
+Os avisos com cor (âmbar, verde, vermelho) mantêm o fundo de cor. No 14 de dezembro ficaram com o contorno de cor
+enquanto o Rúben não decide a versão sem contorno: ver a secção 3.
+
+## 2. Texto secundário
+
+`--muted-foreground` ficou um pouco mais escuro (42 % de luminosidade) para passar o contraste AA
+também sobre o fundo cinzento da página.
+
+## 3. Por decidir (14 de dezembro de 2026)
+
+- **Chips das frases rápidas** (ex.: «Bom dia! A equipa já está na obra.»): proposta de fundo suave sem contorno.
+- **Botão secundário** (`variant="outline"`): proposta de fundo suave em vez de contorno.
+- **Avisos com cor**: proposta de fundo de cor um pouco mais forte, sem contorno.
+
+Mostrar sempre o antes e o depois ao Rúben antes de mudar estes três.
+
+## 4. Como aplicar a ecrãs antigos
+
+O codemod usado no 14 de dezembro troca `border` + contorno neutro + `bg-card` por `cartao` nas secções,
+e deixa de fora campos, botões, opções com estado e avisos com cor. Está em
+`scripts/design/cartoes-codemod.mjs`. É idempotente:
+
+```bash
+node scripts/design/cartoes-codemod.mjs . src/caminho/do/ecra
+```
+
+Depois de correr, ver sempre o ecrã no browser, em desktop e a 375 px.
+
+## 5. Antes de dar por feito
+
+- Ver no browser em desktop e a 375 px.
+- No telemóvel: nada sai do ecrã, sem scroll horizontal, áreas de toque com 44 px, menus e janelas abrem e fecham bem.
+- O contraste do texto continua AA.
