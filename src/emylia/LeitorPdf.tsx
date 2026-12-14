@@ -74,6 +74,10 @@ export function LeitorPdf({ blob, url, nome, className }: {
   const [inteiro, setInteiro] = useState(false);
   const [largura, setLargura] = useState(0);
   const caixa = useRef<HTMLDivElement | null>(null);
+  const raiz = useRef<HTMLDivElement | null>(null);
+  // 14/12: o ecrã inteiro abre dentro da janela onde o leitor está (o Estúdio da obra é uma janela modal numa camada z-600: no body
+  // ficava por baixo dela e sem cliques); fora de uma janela, no body
+  const [alvo, setAlvo] = useState<HTMLElement | null>(null);
   const obs = useRef<ResizeObserver | null>(null);
 
   useEffect(() => {
@@ -132,7 +136,10 @@ export function LeitorPdf({ blob, url, nome, className }: {
         <Button type="button" variant="outline" size="icon" className={btn} disabled={zoom >= ZOOMS[ZOOMS.length - 1]} onClick={() => mudarZoom(1)} aria-label="Aumentar"><ZoomIn className="h-4 w-4" aria-hidden="true" /></Button>
       </div>
       <div className="ml-auto flex flex-wrap items-center gap-1.5">
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => setInteiro((v) => !v)}>
+        <Button type="button" variant="outline" className="min-h-11" onClick={() => {
+          if (!inteiro) setAlvo((raiz.current?.closest('[role="dialog"]') as HTMLElement | null) ?? document.body);
+          setInteiro((v) => !v);
+        }}>
           {inteiro ? <Minimize2 className="mr-1.5 h-4 w-4" aria-hidden="true" /> : <Maximize2 className="mr-1.5 h-4 w-4" aria-hidden="true" />}
           {inteiro ? "Sair do ecrã inteiro" : "Ecrã inteiro"}
         </Button>
@@ -160,7 +167,7 @@ export function LeitorPdf({ blob, url, nome, className }: {
       : <Pagina doc={doc} n={pag} zoom={zoom} largura={Math.min(largura, inteiro ? LARGURA_MAX_INTEIRO : LARGURA_MAX)} nome={nome} />;
 
   const leitor = (
-    <div className={cn("flex flex-col gap-2", inteiro ? "h-full" : className)} data-leitor-pdf="">
+    <div ref={inteiro ? undefined : raiz} className={cn("flex flex-col gap-2", inteiro ? "h-full" : className)} data-leitor-pdf="">
       {barra}
       <div ref={medir} tabIndex={0} aria-label={`Contrato em PDF: ${nome}`}
         className={cn("overflow-auto rounded-xl bg-muted/60 p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
@@ -170,17 +177,17 @@ export function LeitorPdf({ blob, url, nome, className }: {
     </div>
   );
 
-  // o ecrã inteiro vai para o body: dentro do Estúdio há caixas com transform, que prendiam um «fixed»
-  if (inteiro && typeof document !== "undefined") {
+  // o ecrã inteiro sai da caixa (dentro do Estúdio há caixas com transform, que prendiam um «fixed») para a janela à volta ou o body
+  if (inteiro && alvo) {
     return (
       <>
         <p className="text-[15px] text-muted-foreground">O PDF está aberto em ecrã inteiro.</p>
         {createPortal(
           <div role="dialog" aria-modal="true" aria-label={`Contrato em ecrã inteiro: ${nome}`}
-            className="fixed inset-0 z-[100] flex flex-col bg-background p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4">
+            className="fixed inset-0 z-[700] flex flex-col bg-background p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-4">
             {leitor}
           </div>,
-          document.body,
+          alvo,
         )}
       </>
     );

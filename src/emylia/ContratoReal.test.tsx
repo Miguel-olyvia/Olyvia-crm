@@ -180,7 +180,8 @@ describe("o leitor do PDF (14/12)", () => {
   };
   it("muda de página, faz zoom e abre em ecrã inteiro (Esc fecha)", async () => {
     comPdf();
-    render(<ContratoRealSo numero={1022} />);
+    // dentro de uma janela modal (o Estúdio da obra), como no testarh
+    render(<div role="dialog" aria-label="Estúdio da obra"><ContratoRealSo numero={1022} /></div>);
     expect(await screen.findByText("Página 1 de 3")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Página anterior" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Página seguinte" }));
@@ -194,10 +195,12 @@ describe("o leitor do PDF (14/12)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ecrã inteiro" }));
     const dlg = screen.getByRole("dialog", { name: /Contrato em ecrã inteiro/ });
     expect(dlg.textContent).toContain("Página 3 de 3");
+    // abre dentro da janela do Estúdio (no body ficava por baixo dela)
+    expect(screen.getByRole("dialog", { name: "Estúdio da obra" }).contains(dlg)).toBe(true);
     fireEvent.keyDown(window, { key: "ArrowLeft" });
     expect(dlg.textContent).toContain("Página 2 de 3");
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /ecrã inteiro/ })).toBeNull();
   });
 });
 
