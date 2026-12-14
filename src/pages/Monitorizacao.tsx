@@ -6,7 +6,7 @@
 //  · Páginas: as mais usadas, com o tempo total e o médio.
 // Tudo agregado no servidor e paginado (mon_resumo, mon_entradas, mon_pessoas, mon_paginas, mon_sessao). Só se lê a vista à vista,
 // sem releituras automáticas (há «Atualizar»). Os filtros estão no endereço (o «voltar» funciona).
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ChevronDown, ChevronRight, KeyRound, Monitor, RefreshCw, Smartphone } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -29,7 +29,11 @@ const dia = (d: string | Date) => {
 };
 const POR_PAGINA = 50;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const rpc = (nome: string, args: Record<string, unknown>) => (supabase.rpc as any)(nome, args) as Promise<{ data: any; error: { message: string } | null }>;
+export type FonteMon = (nome: string, args: Record<string, unknown>) => Promise<{ data: any; error: { message: string; code?: string } | null }>;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const rpcReal: FonteMon = (nome, args) => (supabase.rpc as any)(nome, args);
+/** De onde vêm os dados: a base (por omissão) ou o exemplo do protótipo (/prototipo/monitorizacao). */
+export const FonteMonitorizacao = createContext<FonteMon>(rpcReal);
 
 interface Resumo {
   entradas: number; pessoas: number; tempo_medio: number; tempo_total: number; visitas: number; telemovel: number;
@@ -48,6 +52,7 @@ function useLista<T extends { total: number }>(nome: string, args: Record<string
   const [erro, setErro] = useState<string | null>(null);
   const [aLer, setALer] = useState(false);
   const chave = JSON.stringify(args);
+  const rpc = useContext(FonteMonitorizacao);
   const ler = useCallback(async (offset: number) => {
     if (!args) return;
     setALer(true);
@@ -56,7 +61,7 @@ function useLista<T extends { total: number }>(nome: string, args: Record<string
     if (error) { setErro(error.message); return; }
     setErro(null);
     setLinhas((l) => (offset === 0 ? (data ?? []) : [...(l ?? []), ...(data ?? [])]));
-  }, [nome, chave]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [nome, chave, rpc]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (ativo) { setLinhas(null); void ler(0); } }, [ativo, ler, versao]);
   const total = linhas?.[0]?.total ?? 0;
   return { linhas, erro, aLer, total, mais: () => ler(linhas?.length ?? 0) };
@@ -64,6 +69,7 @@ function useLista<T extends { total: number }>(nome: string, args: Record<string
 
 export default function Monitorizacao() {
   const { t } = useTranslation();
+  const rpc = useContext(FonteMonitorizacao);
   const empresaAtiva = useCompanyOpcional()?.activeCompany ?? null;
   const [params, setParams] = useSearchParams();
   const vista: Vista = (VISTAS as readonly string[]).includes(params.get("ver") ?? "") ? params.get("ver") as Vista : "entradas";
@@ -93,11 +99,11 @@ export default function Monitorizacao() {
     let vivo = true;
     void rpc("mon_resumo", { ...base, p_user: pessoa }).then(({ data, error }) => {
       if (!vivo) return;
-      if (error) { setErroResumo(error.message); return; }
+      if (error) { setErroResumo(error.code === "42501" ? "sem-permissao" : error.message); return; }
       setErroResumo(null); setResumo(data as Resumo); setLidoEm(new Date());
     });
     return () => { vivo = false; };
-  }, [base, pessoa]);
+  }, [base, pessoa, rpc]);
 
   const entradas = useLista<LinhaEntrada>("mon_entradas", { ...base, p_user: pessoa, p_agora: agora }, vista === "entradas" || (vista === "pessoas" && !!pessoa), versao);
   const pessoas = useLista<LinhaPessoa>("mon_pessoas", base, vista === "pessoas" && !pessoa, versao);
@@ -152,8 +158,18 @@ export default function Monitorizacao() {
         </button>
       </header>
 
-      {erroResumo && <p role="alert" className="mt-5 rounded-2xl border border-destructive/40 bg-destructive/5 p-4 text-destructive">Não foi possível ler a monitorização: {erroResumo}</p>}
+      {erroResumo === "sem-permissao" ? (
+        <div role="alert" className="mt-5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-950 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-100">
+          <p className="font-semibold">Não tens acesso à monitorização desta empresa.</p>
+          <p className="mt-1 text-sm">Só o administrador da empresa a vê. Escolhe outra empresa no topo{empresaUrl ? "" : ", ou vê todas as que administras"}.</p>
+          {!empresaUrl && (
+            <button type="button" onClick={() => mudar({ empresa: "todas" })}
+              className={cn("mt-2 inline-flex min-h-11 items-center rounded-xl border border-amber-400 px-3 text-sm font-semibold hover:bg-amber-100 dark:hover:bg-amber-500/20", FOCO)}>Ver todas as que administro</button>
+          )}
+        </div>
+      ) : erroResumo && <p role="alert" className="mt-5 rounded-2xl border border-destructive/40 bg-destructive/5 p-4 text-destructive">Não foi possível ler a monitorização: {erroResumo}</p>}
 
+      {erroResumo !== "sem-permissao" && (<>
       {/* a faixa: o estado do registo e os quatro números que filtram */}
       <section aria-labelledby="mon-estado" className="mt-5 overflow-hidden rounded-3xl bg-gradient-to-br from-[#241452] via-[#2d1a6b] to-[#3b1f86] p-4 text-white shadow-md sm:p-6">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
@@ -207,7 +223,7 @@ export default function Monitorizacao() {
 
       {/* os filtros */}
       <div className="mt-5 flex flex-wrap items-end gap-3">
-        <div role="group" aria-label="Período" className="flex flex-wrap gap-1 rounded-xl bg-muted p-1">
+        <div role="group" aria-label="Período" className="grid w-full grid-cols-4 gap-1 rounded-xl bg-muted p-1 sm:inline-flex sm:w-auto">
           {PERIODOS.map((p) => (
             <button key={p} type="button" aria-pressed={periodo === p} onClick={() => mudar({ periodo: p === "7d" ? null : p })}
               className={cn("min-h-11 rounded-lg px-3 text-sm font-medium transition", FOCO, periodo === p ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")}>
@@ -215,7 +231,7 @@ export default function Monitorizacao() {
             </button>
           ))}
         </div>
-        <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-muted-foreground sm:max-w-[260px]">
+        <label className="flex min-w-[180px] flex-1 flex-col gap-1 text-xs font-medium text-muted-foreground sm:max-w-[260px]">
           Pessoa
           <select value={pessoa ?? ""} onChange={(e) => mudar({ pessoa: e.target.value || null })}
             className={cn("min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground", FOCO)}>
@@ -224,7 +240,7 @@ export default function Monitorizacao() {
           </select>
         </label>
         {(resumo?.empresas.length ?? 0) > 1 && (
-          <label className="flex min-w-0 flex-1 flex-col gap-1 text-xs font-medium text-muted-foreground sm:max-w-[260px]">
+          <label className="flex min-w-[180px] flex-1 flex-col gap-1 text-xs font-medium text-muted-foreground sm:max-w-[260px]">
             Empresa
             <select value={empresaUrl === "todas" ? "todas" : empresa ?? ""} onChange={(e) => mudar({ empresa: e.target.value === (empresaAtiva?.id ?? "") ? null : e.target.value })}
               className={cn("min-h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground", FOCO)}>
@@ -274,6 +290,7 @@ export default function Monitorizacao() {
         )}
         {vista === "paginas" && <ListaPaginas l={paginas} nomePag={nomePag} />}
       </section>
+      </>)}
     </div>
   );
 }
@@ -351,6 +368,7 @@ function ListaEntradas({ l, nomePag, mostrarEmpresa }: { l: Lista<LinhaEntrada>;
 }
 
 function Sequencia({ entrada, nomePag }: { entrada: string; nomePag(p: string): string }) {
+  const rpc = useContext(FonteMonitorizacao);
   const [passos, setPassos] = useState<Passo[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   useEffect(() => {
@@ -360,7 +378,7 @@ function Sequencia({ entrada, nomePag }: { entrada: string; nomePag(p: string): 
       if (error) setErro(error.message); else setPassos((data ?? []) as Passo[]);
     });
     return () => { vivo = false; };
-  }, [entrada]);
+  }, [entrada, rpc]);
   if (erro) return <p role="alert" className="px-4 pb-3 text-sm text-destructive">Não foi possível ler a sequência: {erro}</p>;
   if (!passos) return <p className="px-4 pb-3 text-sm text-muted-foreground">A ler a sequência…</p>;
   return (

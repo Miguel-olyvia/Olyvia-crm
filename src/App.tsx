@@ -178,6 +178,7 @@ const EstudioProjeto = lazyPagina(() => import("./pages/prototipo-estudio/Estudi
 const PrototipoEstudioPlano = lazyPagina(() => import("./pages/prototipo-estudio/PrototipoEstudioPlano"));
 const PrototipoEstudioObra = lazyPagina(() => import("./pages/prototipo-estudio/PrototipoEstudioObra"));
 const PrototipoTecnico = lazyPagina(() => import("./pages/prototipo-estudio/PrototipoTecnico"));
+const PrototipoMonitorizacao = lazyPagina(() => import("./pages/prototipo-estudio/PrototipoMonitorizacao"));
 const PrototipoNegocioSimples = lazyPagina(() => import("./pages/prototipo-estudio/PrototipoNegocioSimples"));
 const EquipasObra = lazyPagina(() => import("./pages/EquipasObra"));
 const PlaneadorCozinha = lazyPagina(() => import("./pages/prototipo-estudio/cozinha/PlaneadorCozinha"));
@@ -289,6 +290,7 @@ const App = () => (
                   <Route path="/prototipo/estudio-plano" element={<PrototipoEstudioPlano />} />
                   <Route path="/prototipo/estudio-obra" element={<PrototipoEstudioObra />} />
                   <Route path="/prototipo/tecnico" element={<PrototipoTecnico />} />
+                  <Route path="/prototipo/monitorizacao" element={<PrototipoMonitorizacao />} />
                   <Route path="/prototipo/negocio-simples" element={<PrototipoNegocioSimples />} />
                   <Route path="/prototipo/cozinha" element={<PlaneadorCozinha />} />
                   {/* Portal do colaborador de exemplo (página pública, sem sessão: acesso temporário pelo link) */}
