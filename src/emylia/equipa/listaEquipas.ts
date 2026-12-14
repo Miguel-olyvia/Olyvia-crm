@@ -86,6 +86,15 @@ export function textoDosDias(dias: readonly DiaEquipa[]): string {
   return `Livre ${n - presos} de ${n} dias desta obra`;
 }
 
+/** O mesmo, curto, ao lado da barra: «Livre nos 5 dias», «Ocupada no dia que falta», «Livre 3 de 5 dias». */
+export function textoCurtoDosDias(dias: readonly DiaEquipa[]): string {
+  const n = dias.length, presos = dias.filter((x) => x !== "livre").length;
+  if (!n) return "";
+  if (!presos) return n === 1 ? "Livre no dia que falta" : `Livre nos ${n} dias`;
+  if (dias.every((x) => x === "toda")) return n === 1 ? "Ocupada no dia que falta" : `Ocupada nos ${n} dias`;
+  return `Livre ${n - presos} de ${n} dias`;
+}
+
 /* ------------------------------------------------------------------ a equipa em foco (o rato por cima de uma linha) */
 export interface EquipaEmFoco {
   nome: string;

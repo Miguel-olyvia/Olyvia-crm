@@ -25,7 +25,7 @@ import { ocupacaoDosTecnicos } from "../preparacaoObra";
 import { arvoreDaEquipa, equipaDe, guardarEquipasObra, lerEquipasObra, porNaChefia, useEquipasObra, type EquipaObra } from "../equipa/equipasObra";
 import { usarTecnicos, type FichaTecnico, funcaoNaObra } from "../equipa/tecnicos";
 import {
-  FILTRO_VAZIO, diaDaEquipa, diasDaEquipa, diasPresos, filtrarEquipas, focarEquipa, naObra, oficiosDasEquipas, oficiosDe, temFiltro, textoDosDias,
+  FILTRO_VAZIO, diaDaEquipa, diasDaEquipa, diasPresos, filtrarEquipas, focarEquipa, naObra, oficiosDasEquipas, oficiosDe, temFiltro, textoCurtoDosDias, textoDosDias,
   type DiaEquipa, type FiltroEquipas, type LinhaEquipa,
 } from "../equipa/listaEquipas";
 import { AvatarTec } from "../AcompanhamentoObra";
@@ -55,13 +55,13 @@ const DIAS_BARRA = 20;
 const SUAVE = "bg-botao-suave hover:bg-botao-suave-hover";
 const COR_DIA: Record<DiaEquipa, string> = { livre: "bg-success/70", parte: "bg-amber-400", toda: "bg-amber-600" };
 
-/** Os avatares dos membros, sobrepostos: 4 no computador, 2 no telemóvel, e «+N» para os outros. */
+/** Os avatares dos membros, sobrepostos: 4 no computador, 1 no telemóvel (para o nome caber), e «+N» para os outros. */
 function Avatares({ ids }: { ids: readonly string[] }) {
   const mais = "place-items-center rounded-full bg-muted text-[11px] font-semibold text-muted-foreground ring-2 ring-card h-8 w-8";
   return (
     <span className="flex shrink-0 -space-x-2" aria-hidden="true">
-      {ids.slice(0, 4).map((m, i) => <span key={m} className={cn("flex", i >= 2 && "max-sm:hidden")}><AvatarTec id={m} tam="h-8 w-8" /></span>)}
-      {ids.length > 2 && <span className={cn("grid sm:hidden", mais)}>+{ids.length - 2}</span>}
+      {ids.slice(0, 4).map((m, i) => <span key={m} className={cn("flex", i >= 1 && "max-sm:hidden")}><AvatarTec id={m} tam="h-8 w-8" /></span>)}
+      {ids.length > 1 && <span className={cn("grid sm:hidden", mais)}>+{ids.length - 1}</span>}
       {ids.length > 4 && <span className={cn("hidden sm:grid", mais)}>+{ids.length - 4}</span>}
     </span>
   );
@@ -250,7 +250,6 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
   /** Uma linha da lista: toca-se e abre os membros; «Trazer» (ou «Distribuir», «Dar tarefas») e o lápis ao lado. */
   const linha = (l: LinhaEquipa) => {
     const { e } = l, abertaAqui = aberta === e.id, id = `equipa-${e.id}`, presos = diasPresos(l);
-    const curto = !l.dias.length ? "" : !presos ? "Livre" : l.dias.every((x) => x === "toda") ? "Ocupada" : `Livre ${l.dias.length - presos} de ${l.dias.length}`;
     const acao = planeia && p.estado !== "concluída"
       ? l.tarefas ? { t: "Distribuir", aria: `Distribuir as tarefas pela ${e.nome}` } : l.reserva ? { t: "Dar tarefas", aria: `Dar tarefas à ${e.nome}` } : { t: "Trazer", aria: `Trazer a ${e.nome} para esta obra` }
       : null;
@@ -267,7 +266,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
             <span className="min-w-0 flex-1">
               <span className="flex min-w-0 items-baseline gap-2">
                 <span className="truncate text-[15px] font-semibold">{e.nome}</span>
-                <span className="shrink-0 text-xs text-muted-foreground">{pessoas}</span>
+                <span className="shrink-0 text-xs text-muted-foreground max-sm:hidden">{pessoas}</span>
               </span>
               <span className="mt-1 flex min-w-0 flex-wrap items-center gap-1">
                 {naObra(l)
@@ -279,7 +278,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
             {l.dias.length > 0 && (
               <span className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
                 <BarraDias dias={l.dias} />
-                <span className={cn("text-[11px] tabular-nums", presos ? "text-amber-800 dark:text-amber-300" : "text-success")}>{curto}</span>
+                <span className={cn("text-[11px] tabular-nums", presos ? "text-amber-800 dark:text-amber-300" : "text-success")}>{textoCurtoDosDias(l.dias)}</span>
               </span>
             )}
             <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none", abertaAqui && "rotate-180")} aria-hidden="true" />

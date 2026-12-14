@@ -10,7 +10,7 @@ import { TECS, acoes } from "../motor";
 import type { Ctx } from "../pecas";
 import { definirEquipasObra, type EquipaObra } from "../equipa/equipasObra";
 import {
-  FILTRO_VAZIO, diasDaEquipa, filtrarEquipas, focarEquipa, oficiosDasEquipas, textoDosDias, useEquipaEmFoco, type LinhaEquipa,
+  FILTRO_VAZIO, diasDaEquipa, filtrarEquipas, focarEquipa, oficiosDasEquipas, textoCurtoDosDias, textoDosDias, useEquipaEmFoco, type LinhaEquipa,
 } from "../equipa/listaEquipas";
 import { obraDeExemplo } from "./exemploObra";
 import { estadoVivo } from "./planoVivo";
@@ -28,6 +28,9 @@ describe("as regras da lista das equipas", () => {
     expect(textoDosDias(["toda", "toda"])).toBe("Ocupada nos 2 dias que faltam desta obra");
     expect(textoDosDias(["parte", "livre", "toda"])).toBe("Livre 1 de 3 dias desta obra");
     expect(textoDosDias([])).toBe("Esta obra já não tem dias por fazer");
+    expect(textoCurtoDosDias(["toda"])).toBe("Ocupada no dia que falta");
+    expect(textoCurtoDosDias(["livre", "livre", "livre"])).toBe("Livre nos 3 dias");
+    expect(textoCurtoDosDias(["parte", "livre"])).toBe("Livre 1 de 2 dias");
   });
   it("procura sem acentos pelo nome, ofício ou pessoa; filtra livres e por ofício; ordena as mais livres primeiro", () => {
     const L = [
