@@ -43,6 +43,7 @@ import { captureFlowError } from "@/lib/observability/captureFlowError";
 import { getFriendlyErrorMessage } from "@/utils/friendlyError";
 import { resolveCurrentBusinessUserId } from "@/lib/identity/resolveBusinessUserId";
 import { hrFrom, hrRpc, isPermissionError } from "@/lib/hr/hrDb";
+import { lerTodasAsPaginas } from "@/lib/hr/lerTodasAsPaginas";
 import { mensagemDeErroCargo } from "@/lib/hr/errosCargo";
 import { dataDeHoje, type NovaPessoaPayload } from "@/lib/hr/novaPessoa";
 import { dataDaPrimeiraRetribuicao } from "@/lib/hr/novaPessoaCargo";
@@ -182,11 +183,18 @@ export function usePessoas() {
       // Contas ligadas. Uma recusa aqui nao e um defeito: quem nao pode ler
       // `pessoas_contas` fica sem a coluna de estado do acesso, com a lista
       // toda de pe.
+      // PAGINADA como as pessoas (uma ligacao activa por pessoa): cortada nas 1000, quem ficasse de fora aparecia
+      // "sem conta". Uma falha em qualquer pagina e a falha de antes (mapa vazio), nunca um mapa parcial.
       const contasPorPessoa = new Map<string, EstadoAcesso>();
-      const { data: contas, error: erroContas } = await hrFrom("pessoas_contas")
-        .select("pessoa_id, estado")
-        .eq("organization_id", activeCompany.id)
-        .eq("estado", "activa");
+      const { data: contas, error: erroContas } = await lerTodasAsPaginas<{ pessoa_id: string }>((de, ate) =>
+        hrFrom("pessoas_contas")
+          .select("pessoa_id, estado")
+          .eq("organization_id", activeCompany.id)
+          .eq("estado", "activa")
+          .order("pessoa_id", { ascending: true })
+          .order("id", { ascending: true })
+          .range(de, ate),
+      );
 
       if (erroContas && !isPermissionError(erroContas)) {
         captureFlowError(erroContas, "hr-pessoas-load");
@@ -240,6 +248,8 @@ export function usePessoas() {
           .eq("organization_id", activeCompany.id)
           .is("deleted_at", null)
           .order("pessoa_id", { ascending: true })
+          // `id` desempata: so `pessoa_id` nao e unico (varios vinculos por pessoa) e as paginas podiam repetir ou saltar linhas.
+          .order("id", { ascending: true })
           .range(inicio, inicio + PAGINA - 1);
 
         if (error) {

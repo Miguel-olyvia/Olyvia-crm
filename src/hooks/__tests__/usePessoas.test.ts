@@ -100,7 +100,11 @@ const PESSOAS = [
 let PESSOAS_LISTA: Array<Record<string, unknown>> = [...PESSOAS];
 
 /** Só a p1 tem conta activa ligada. */
-const CONTAS = [{ pessoa_id: "p1", estado: "activa" }];
+const CONTAS_BASE = [{ pessoa_id: "p1", estado: "activa" }];
+/** Mutavel: o teste da paginacao das contas substitui-o por mais de uma pagina. */
+let CONTAS: Array<{ pessoa_id: string; estado: string }> = [...CONTAS_BASE];
+/** A pagina de `pessoas_contas` (pelo inicio do intervalo) que falha; `null` = nenhuma. */
+let falharContasDesde: number | null = null;
 
 /** Só a p2 tem vinculo vivo -- p1, p3 e p4 ficam sem nenhum, para provar que
  *  "sem_contrato" e o resultado por omissao (e nao "em_curso"). */
@@ -154,7 +158,14 @@ function buildChain(table: string) {
           const [de, ate] = intervalo;
           return { data: PESSOAS_LISTA.slice(de, ate + 1), error: null };
         }
-        if (table === "pessoas_contas") return { data: CONTAS, error: null };
+        if (table === "pessoas_contas") {
+          if (falharContasDesde !== null && intervalo?.[0] === falharContasDesde) {
+            return { data: null, error: { code: "57014", message: "statement timeout" } };
+          }
+          if (!intervalo) return { data: CONTAS, error: null };
+          const [de, ate] = intervalo;
+          return { data: CONTAS.slice(de, ate + 1), error: null };
+        }
         if (table === "pessoas_vinculos") {
           if (falharVinculos) return { data: null, error: { message: "sem permissao" } };
           if (!intervalo) return { data: VINCULOS, error: null };
@@ -240,6 +251,8 @@ describe("usePessoas", () => {
     isNulos = {};
     inserts = {};
     VINCULOS = [...VINCULOS_BASE];
+    CONTAS = [...CONTAS_BASE];
+    falharContasDesde = null;
     PESSOAS_LISTA = [...PESSOAS];
     chamadasRpc = [];
     rpcImpl = () => Promise.resolve({ data: null, error: null });
@@ -620,6 +633,37 @@ describe("usePessoas", () => {
 
     expect(result.current.pessoas).toHaveLength(1001);
     expect(result.current.pessoas.some((p) => p.id === "x1000"), "a pessoa da segunda pagina nao foi lida").toBe(true);
+  });
+
+  it("le todas as paginas das contas ligadas: quem esta depois da milesima nao aparece 'sem conta'", async () => {
+    PESSOAS_LISTA = Array.from({ length: 1200 }, (_, i) => ({
+      id: `x${String(i).padStart(4, "0")}`, nome_completo: `Pessoa ${i}`, estado_registo: "activo", data_admissao: diasAtras(200), data_saida: null,
+    }));
+    CONTAS = PESSOAS_LISTA.map((p) => ({ pessoa_id: p.id as string, estado: "activa" }));
+
+    const { result } = renderHook(() => usePessoas());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.pessoas).toHaveLength(1200);
+    expect(result.current.pessoas.every((p) => p.estadoAcesso === "ativo"), "uma conta da segunda pagina nao foi lida").toBe(true);
+    // Mesma ordem e forma de antes: a lista vem pela ordem das pessoas.
+    expect(result.current.pessoas.map((p) => p.id)).toEqual(PESSOAS_LISTA.map((p) => p.id));
+  });
+
+  it("uma falha numa pagina das contas e como a falha de antes: ninguem fica com conta a meio, a lista fica de pe", async () => {
+    PESSOAS_LISTA = Array.from({ length: 1200 }, (_, i) => ({
+      id: `x${i}`, nome_completo: `Pessoa ${i}`, estado_registo: "activo", data_admissao: diasAtras(200), data_saida: null,
+    }));
+    CONTAS = PESSOAS_LISTA.map((p) => ({ pessoa_id: p.id as string, estado: "activa" }));
+    falharContasDesde = 1000;
+
+    const { result } = renderHook(() => usePessoas());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.pessoas).toHaveLength(1200);
+    expect(result.current.pessoas.every((p) => p.estadoAcesso === "semConta")).toBe(true);
+    expect(chamadasRpc.some((c) => c.fn === "rpc_hr_pessoas_estado_acesso")).toBe(false);
   });
 
   // Fluxo 2: o valor base vem so do cargo. O nucleo leva cargo_id, e a parte
