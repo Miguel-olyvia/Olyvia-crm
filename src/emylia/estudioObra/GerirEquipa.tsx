@@ -106,7 +106,7 @@ export default function GerirEquipa({ equipaId, pessoa, fechar, oficios, diasOcu
   const presos = e.membros.filter((m) => diasOcupados(m) > 0).length;
   const subtitulo = vista.v === "pessoa"
     ? `Na ${e.nome}`
-    : vista.v === "juntar" ? "Pessoas do RH: técnicos de obra e contas da empresa."
+    : vista.v === "juntar" ? "Procure no RH e junte com um toque."
     : vista.v === "criar" ? "Fica no RH como técnico de obra."
     : `${e.membros.length} ${e.membros.length === 1 ? "técnico" : "técnicos"} · ${presos ? `${presos} com dias ocupados nesta obra` : "Livres nos dias desta obra"}`;
 
@@ -124,7 +124,7 @@ export default function GerirEquipa({ equipaId, pessoa, fechar, oficios, diasOcu
           )}
           <div className="min-w-0 flex-1">
             <DialogTitle className="truncate text-lg font-semibold leading-tight">{titulo}</DialogTitle>
-            <DialogDescription className={cn("truncate text-sm", vista.v === "equipa" && !presos ? "text-success" : "text-muted-foreground")}>{subtitulo}</DialogDescription>
+            <DialogDescription className={cn("line-clamp-2 text-sm leading-snug sm:truncate", vista.v === "equipa" && !presos ? "text-success" : "text-muted-foreground")}>{subtitulo}</DialogDescription>
           </div>
           <DialogPrimitive.Close aria-label="Fechar" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring">
             <X className="h-5 w-5" aria-hidden="true" />
@@ -471,7 +471,7 @@ function CriarNovo({ e, oficios, aoCriarOficio, completa, criado }: {
       {erro && <p role="alert" className="text-sm text-destructive">{erro}</p>}
       <div className="sticky bottom-0 -mx-6 -mb-6 flex flex-wrap items-center justify-between gap-2 border-t border-border bg-background/95 px-6 py-3 backdrop-blur">
         <Button type="button" variant="ghost" className="min-h-11 px-2" onClick={completa}><ClipboardList className="mr-1.5 h-4 w-4" aria-hidden="true" />Ficha completa do RH</Button>
-        <Button type="submit" className="min-h-11 px-5" disabled={!pronto}>
+        <Button type="submit" className="order-first min-h-11 w-full px-5 sm:order-none sm:w-auto" disabled={!pronto}>
           {aCriar ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />}Criar e juntar
         </Button>
       </div>
