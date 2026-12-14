@@ -87,7 +87,7 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
   // dentro da secção do painel (sem a linha do título), «Casa toda» vai no fim das divisões
   const botaoCasaToda = casaToda ? (
     <button type="button" onClick={() => gravar([...L, ...opcoes.filter((n) => !tem(n)).map((nome) => ({ nome }))].sort((a, b) => lugar(a.nome) - lugar(b.nome)))}
-      className="min-h-10 rounded-lg px-2 text-sm font-medium text-primary hover:bg-primary/10">Casa toda</button>
+      className="min-h-11 rounded-lg px-2 text-sm font-medium text-primary hover:bg-primary/10">Casa toda</button>
   ) : null;
   const dataDe = (k: number) => { const x = dias?.[t.dia + k]; return x ? dataCurta(x) : `dia ${k + 1}`; };
 
@@ -102,7 +102,7 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
           const on = tem(m.nome);
           return (
             <button key={m.nome} type="button" aria-pressed={on} disabled={!mexe} onClick={() => trocar(m.nome)}
-              className={cn("inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-all",
+              className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-all",
                 on ? "border-transparent text-white shadow-sm" : "border-border bg-card text-foreground hover:-translate-y-0.5 hover:border-primary/40",
                 !mexe && "hover:translate-y-0")} style={on ? { background: cor } : undefined}>
               {on && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />}{m.nome}
@@ -111,18 +111,18 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
         })}
         {L.filter((a) => !opcoes.includes(a.nome)).map((a) => (
           <button key={a.nome} type="button" aria-pressed disabled={!mexe} onClick={() => trocar(a.nome)} title="Não está nas divisões do negócio"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-dashed border-primary px-3 text-sm font-medium text-primary">{a.nome}</button>
+            className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-dashed border-primary px-3 text-sm font-medium text-primary">{a.nome}</button>
         ))}
         {mexe && (outra == null ? (
           <button type="button" onClick={() => setOutra("")}
-            className="inline-flex min-h-10 items-center gap-1 rounded-full border border-dashed border-border px-3 text-sm font-medium text-muted-foreground hover:border-primary/50 hover:text-primary">
+            className="inline-flex min-h-11 items-center gap-1 rounded-full border border-dashed border-border px-3 text-sm font-medium text-muted-foreground hover:border-primary/50 hover:text-primary">
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />Outra divisão
           </button>
         ) : (
           <form className="flex min-w-0 items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); juntarOutra(); }}>
             <input autoFocus value={outra} maxLength={40} aria-label="Nome da divisão" placeholder="Ex.: WC Suite" onChange={(e) => setOutra(e.target.value)} onBlur={juntarOutra}
               onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOutra(null); } }}
-              className="h-10 w-40 min-w-0 rounded-full border border-input bg-background px-3 text-base sm:text-sm" />
+              className="h-11 w-40 min-w-0 rounded-full border border-input bg-background px-3 text-base sm:text-sm" />
           </form>
         ))}
         {dentro && botaoCasaToda}
