@@ -124,7 +124,7 @@ export function AssistenteFamilia({ org, K, outrosIds, editar, cacheAtributos, o
           })}
         </ol>
       </div>
-      <div className="grid gap-4 rounded-2xl border border-border bg-card p-4">
+      <div className="grid gap-4 rounded-2xl cartao p-4">
         <h3 ref={tituloRef} tabIndex={-1} className="rounded-sm text-lg font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{TITULOS[passo - 1]}</h3>
         <div hidden={passo !== 1}>
           <PassoEscolherFamilia org={org} K={K} escolhidos={escolhidos} familiaAtual={idOriginal} onAlternar={alternar} onRemover={remover} onSelecionarPagina={selecionarPagina} onLimpar={limpar} />

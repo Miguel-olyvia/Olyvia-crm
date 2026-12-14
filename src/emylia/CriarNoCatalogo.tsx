@@ -35,7 +35,7 @@ import { ESTADOS_PRODUTO, type EstadoProduto, type FichaProdutoReal } from "./fi
 import type { AtributoProduto } from "./v2/catalogoModelo";
 import { opcoesArmazemEquip, type ArmazemEquip } from "./real/armazensEquipamento";
 
-const CARTAO = "rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)] sm:p-5";
+const CARTAO = "rounded-2xl cartao p-4 sm:p-5";
 const ICONE_TIPO: Record<TipoCriar, LucideIcon> = { servico: Wrench, produto: Package, equipamento: Drill, consumivel: Droplet, tecnico: HardHat };
 const COR_TIPO: Record<TipoCriar, string> = {
   servico: "bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300", produto: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",

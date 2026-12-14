@@ -58,7 +58,7 @@ function Cartao({ l, compacta, abrir }: { l: LinhaN; compacta: boolean; abrir: Q
   const n = l.negocio, exemplo = semPaginaPropria(n), valor = l.valor !== null ? `${eur(l.valor)} €` : "Sem valor";
   if (compacta) {
     return (
-      <li className="rounded-lg border border-border bg-card">
+      <li className="rounded-lg cartao">
         <button type="button" data-linha-func="" onClick={(e) => abrir(l, e.currentTarget)} className={cn("flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-[15px] hover:bg-muted/40", FOCO)}>
           <span className="min-w-0 flex-1 truncate"><span className="font-semibold">{n.nome}</span> · {n.titulo}</span>
           <span className="shrink-0 tabular-nums">{valor}</span>
@@ -68,7 +68,7 @@ function Cartao({ l, compacta, abrir }: { l: LinhaN; compacta: boolean; abrir: Q
     );
   }
   return (
-    <li className="rounded-xl border border-border bg-card">
+    <li className="rounded-xl cartao">
       <button type="button" data-linha-func="" onClick={(e) => abrir(l, e.currentTarget)} className={cn("block min-h-11 w-full rounded-xl p-4 text-left hover:bg-muted/40", FOCO)}>
         <span className="flex items-center justify-between gap-2"><span className="text-base font-semibold">{n.nome}</span>{exemplo && <span className="text-[15px] text-muted-foreground">exemplo</span>}</span>
         <span className="mt-0.5 block text-[15px] text-muted-foreground">{l.cartao?.servico ?? n.titulo}</span>

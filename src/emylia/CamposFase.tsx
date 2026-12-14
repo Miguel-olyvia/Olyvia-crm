@@ -98,7 +98,7 @@ export function Campos({ grupo, d, A, run, ro, simples, cols = 3, plano }: FxPro
                   <button type="button" onClick={() => run(() => A.confirmar(d.id, sug))} className="min-h-9 rounded-lg px-2 font-medium text-primary underline-offset-4 hover:underline">Confirmar</button>
                 </div>
               )}
-              <div className={plano ? "divide-y divide-border" : "divide-y divide-border rounded-2xl border border-border bg-card px-4 shadow-[var(--shadow-sm)] sm:px-5"}>{cs.map(campo)}</div>
+              <div className={plano ? "divide-y divide-border" : "divide-y divide-border rounded-2xl cartao px-4 sm:px-5"}>{cs.map(campo)}</div>
             </section>
           );
         })}

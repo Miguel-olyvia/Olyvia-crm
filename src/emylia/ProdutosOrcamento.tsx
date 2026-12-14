@@ -33,7 +33,7 @@ export function ProdutosOrcamento({ S, A, run, d, simples }: Pick<Ctx, "S" | "A"
           {prod.length > 0 && <span className="font-normal text-muted-foreground">· {prod.length}</span>}
         </h3>
         {prod.length || compra.length ? (
-          <ul className="mt-2 divide-y divide-border rounded-2xl border border-border bg-card px-4 shadow-[var(--shadow-sm)]">
+          <ul className="mt-2 divide-y divide-border rounded-2xl cartao px-4">
             {prod.map((p) => {
               const inst = p.svc && p.q > 0 ? S.svc[p.svc] : null;
               return (

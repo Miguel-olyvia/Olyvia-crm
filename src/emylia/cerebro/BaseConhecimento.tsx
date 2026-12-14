@@ -78,7 +78,7 @@ export function BaseConhecimento({ grafo, carregado, onAbrir }: { grafo: Grafo; 
         {pesquisa.trim() ? (lista.length ? `${lista.length.toLocaleString("pt-PT")} ${lista.length === 1 ? "nota" : "notas"} · Enter abre a primeira` : "Nada encontrado.") : `${lista.length.toLocaleString("pt-PT")} ${lista.length === 1 ? "nota" : "notas"}`}
       </p>
       {lista.length > 0 && (
-        <ul className="mt-2 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+        <ul className="mt-2 divide-y divide-border overflow-hidden rounded-2xl cartao">
           {lista.slice(0, mostrar).map((x) => (
             <li key={x.id}>
               <button type="button" onClick={() => onAbrir(x.id)} className={cn("flex min-h-14 w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-muted/60 sm:px-4", FOCO, "focus-visible:ring-inset focus-visible:ring-offset-0")}>
@@ -194,7 +194,7 @@ function ConteudoNota({ n, grafo, obras, onFechar, onAbrir }: { n: NoGrafo; graf
         {dados.length > 0 && (
           <dl className="grid grid-cols-2 gap-2">
             {dados.map((x) => (
-              <div key={x.rot} className="rounded-xl border border-border bg-muted/30 px-3 py-2">
+              <div key={x.rot} className="rounded-xl cartao bg-muted/30 px-3 py-2">
                 <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{x.rot}</dt>
                 <dd className="text-sm font-semibold tabular-nums">{x.valor}</dd>
               </div>
@@ -207,7 +207,7 @@ function ConteudoNota({ n, grafo, obras, onFechar, onAbrir }: { n: NoGrafo; graf
             {doAgente.length === 0 ? <p className="text-muted-foreground">Sem propostas nas obras agora.</p> : (
               <ul className="space-y-1.5">
                 {doAgente.slice(0, 20).map(({ o, P }) => (
-                  <li key={o.numero} className="rounded-xl border border-border p-2.5">
+                  <li key={o.numero} className="rounded-xl cartao p-2.5">
                     <button type="button" className={cn("min-h-8 text-left font-medium text-primary underline-offset-2 hover:underline", FOCO)} onClick={() => onAbrir(`obra:${o.numero}`)}>Obra {o.numero} · {o.nome}</button>
                     <p className="text-xs text-muted-foreground">{DEGRAUS.find((x) => x.n === o.degraus[n.agente!])?.nome} · {P.length} {P.length === 1 ? "proposta" : "propostas"}</p>
                   </li>

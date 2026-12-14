@@ -10,7 +10,7 @@ import {
   type ArmazemOrg, type ArmazemProduto, type FichaProdutoReal, type StockProduto,
 } from "./fichaProdutoDados";
 
-const CARTAO = "rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)] sm:p-6";
+const CARTAO = "rounded-2xl cartao p-4 sm:p-6";
 const NOTA = "text-[15px] text-muted-foreground";
 const ENTRADA = "h-11 w-full rounded-lg border border-input bg-card px-3 text-[15px] outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25 disabled:opacity-60";
 

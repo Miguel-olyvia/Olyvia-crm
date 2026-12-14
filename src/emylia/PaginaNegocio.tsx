@@ -131,7 +131,7 @@ export function PaginaNegocio(ctx: Ctx) {
       )}
 
       {/* Barra das fases */}
-      <ol className="relative grid grid-cols-6 gap-1 rounded-2xl border border-border/70 bg-card px-2 pb-3 pt-4 shadow-[var(--shadow-sm)]">
+      <ol className="relative grid grid-cols-6 gap-1 rounded-2xl cartao px-2 pb-3 pt-4">
         <span aria-hidden="true" className="absolute left-[8.33%] right-[8.33%] top-8 h-0.5 rounded-full bg-border" />
         <span aria-hidden="true" className="absolute left-[8.33%] top-8 h-0.5 rounded-full bg-gradient-to-r from-primary to-accent transition-[width] duration-700 ease-out" style={{ width: `calc(${progresso} * 83.33%)` }} />
         {FASES.map((f, i) => {
@@ -181,7 +181,7 @@ export function PaginaNegocio(ctx: Ctx) {
 
         {/* Lado direito: cliente e histórico */}
         <aside className="space-y-4 lg:sticky lg:top-4">
-          <section className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[var(--shadow-sm)]">
+          <section className="overflow-hidden rounded-2xl cartao">
             <div aria-hidden="true" className="h-[3px] w-full bg-gradient-to-r from-primary via-primary/40 to-transparent" />
             <div className="flex items-center justify-between border-b border-border/60 bg-muted/30 px-4 py-3">
               <h2 className="text-[13px] font-semibold uppercase tracking-[0.12em]">Cliente</h2>
@@ -197,7 +197,7 @@ export function PaginaNegocio(ctx: Ctx) {
               {d.f.pref && <><dt className="text-muted-foreground">Contactar</dt><dd className="text-right">{d.f.pref}{d.f.hora ? " · " + d.f.hora.toLowerCase() : ""}</dd></>}
             </dl>
           </section>
-          <section className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[var(--shadow-sm)]">
+          <section className="overflow-hidden rounded-2xl cartao">
             <div aria-hidden="true" className="h-[3px] w-full bg-gradient-to-r from-info via-info/40 to-transparent" />
             <div className="flex items-center justify-between border-b border-border/60 bg-muted/30 px-4 py-3">
               <h2 className="text-[13px] font-semibold uppercase tracking-[0.12em]">Histórico <span className="ml-1 font-mono text-sm text-info">{d.hist.length}</span></h2>
@@ -230,7 +230,7 @@ function FaseFeita({ ctx, d, i, aberta, alternar }: { ctx: Ctx; d: Negocio; i: n
   if (i === 3 && d.orc) { const T = tot(d, S); resumo = [eur(T.pf) + " € s/ IVA", podeVerCustos() ? "margem " + pct(T.m) : "", d.orc.vendaDireta ? "venda direta" : "contrato " + (d.orc.contrato || "por enviar")].filter(Boolean); }
   if (i === 4) resumo = [d.fin.fatura?.n || "", d.fin.recibo?.n || "", d.f.metodo || ""].filter(Boolean);
   return (
-    <section id={"sec-" + i} className="scroll-mt-4 overflow-hidden rounded-xl border border-border/70 bg-card animate-in fade-in-0 slide-in-from-top-2 duration-500">
+    <section id={"sec-" + i} className="scroll-mt-4 overflow-hidden rounded-xl cartao animate-in fade-in-0 slide-in-from-top-2 duration-500">
       <button type="button" onClick={alternar} aria-expanded={aberta} className="flex w-full items-center gap-3 px-4 py-2.5 text-left transition hover:bg-muted/40">
         <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-success/15 text-success"><Check className="h-4 w-4" /></span>
         <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
@@ -418,7 +418,7 @@ export function passosDaFase(ctx: Ctx, d: Negocio, simples = false, fase = d.fas
         <div className="space-y-2">
           {/* 5/11 (Rúben, a visita real): a planta da folha, no ecrã; dá os m² do chão e das paredes */}
           {comPlanta && simples && (CM.some(([k]) => k === "pav") || CM.some(([k]) => k === "par")) && (
-            <details className="group mb-6 rounded-2xl border border-border bg-card p-4" open={!!d.f.planta || undefined}>
+            <details className="group mb-6 rounded-2xl cartao p-4" open={!!d.f.planta || undefined}>
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-semibold">
                 Desenhar a planta{divisaoPrincipal(d.f) ? ` da ${divisaoPrincipal(d.f)!.toLowerCase()}` : ""}
                 <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
@@ -428,7 +428,7 @@ export function passosDaFase(ctx: Ctx, d: Negocio, simples = false, fase = d.fas
           )}
           {/* 25/11 (divisoesNegocio.ts): as outras divisões do negócio, cada uma com a sua planta */}
           {comPlanta && simples && (CM.some(([k]) => k === "pav") || CM.some(([k]) => k === "par")) && divisoesDoNegocio(d.f, d.linha).filter((x) => !x.principal).map((x) => (
-            <details key={x.nome} className="group mb-6 rounded-2xl border border-border bg-card p-4" open={!!d.f[chaveDaDivisao(x, "planta")] || undefined}>
+            <details key={x.nome} className="group mb-6 rounded-2xl cartao p-4" open={!!d.f[chaveDaDivisao(x, "planta")] || undefined}>
               <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-semibold">
                 Desenhar a planta da {x.nome.toLowerCase()}
                 <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
@@ -553,7 +553,7 @@ export function passosDaFase(ctx: Ctx, d: Negocio, simples = false, fase = d.fas
           {/* 9/11 (Rúben: «enviámos a proposta sem querer»): aceite, mas com o contrato por assinar, a proposta ainda se refaz (novaVersao);
               a versão aceite fica guardada como substituída. Aqui, e não no Contrato: na ficha do Pipeline o Contrato mostra só a minuta. */}
           {o.aceite && o.contrato !== "assinado" && !d.fin.fatura && (
-            <div className="space-y-3 rounded-2xl border border-border bg-muted/40 p-4">
+            <div className="space-y-3 rounded-2xl cartao bg-muted/40 p-4">
               <p className="text-[15px]">Precisa de mudar a proposta? Enquanto não há fatura, faz-se uma nova versão: a aceite fica guardada.</p>
               <NovaVersao ctx={ctx} d={d} texto="Refazer a proposta (nova versão)" />
             </div>
@@ -833,7 +833,7 @@ export function Orcamento({ S, A, go, run, d, podeVerCatalogo }: Ctx & { d: Nego
       <div className="withside">
         <div className="stack">
           <LinhasOrcamento ctx={{ S, A, go, run, podeVerCatalogo }} d={d} />
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-[var(--shadow-sm)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl cartao px-4 py-3">
             <label className="flex items-center gap-2 text-sm">Desconto
               <Campo id={`desc-${d.id}`} ariaLabel="Desconto em percentagem" value={nfmt(o.desconto)} readOnly={locked}
                 onCommit={(v) => run(() => { const n = numero(v); A.descontoOrc(d.id, isNaN(n) ? 0 : n); })} /> %

@@ -17,7 +17,7 @@ interface CaixaProps {
 export function CaixaGrafico({ titulo, numero, vazio, grafico, tabela, className }: CaixaProps) {
   const id = useId(), [aberta, setAberta] = useState(false);
   return (
-    <section aria-labelledby={`${id}-t`} className={cn("min-w-0 rounded-xl border border-border bg-card p-4", className)}>
+    <section aria-labelledby={`${id}-t`} className={cn("min-w-0 rounded-xl cartao p-4", className)}>
       <h3 id={`${id}-t`} className="text-[17px] font-semibold tracking-tight">{titulo}</h3>
       {numero ? <p className="mt-0.5 text-[15px] tabular-nums text-muted-foreground">{numero}</p> : null}
       <div className="mt-3">{vazio ? <p className="text-[15px] text-muted-foreground">{vazio}</p> : grafico}</div>

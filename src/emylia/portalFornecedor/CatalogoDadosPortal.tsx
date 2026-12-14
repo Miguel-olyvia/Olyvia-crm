@@ -101,7 +101,7 @@ export function CatalogoPortal({ s, avisar }: { s: Fornecedor; avisar: (t: strin
         </label>
       </div>
       {vis.length === 0 ? <p className="py-8 text-center text-[15px] text-muted-foreground" role="status">{L.length ? "Nenhum artigo com estes filtros." : "Ainda não tem artigos no catálogo: use “Novo artigo”."}</p> : (
-        <div className="overflow-x-auto rounded-lg border bg-background">
+        <div className="overflow-x-auto rounded-lg cartao">
           <Table>
             <TableHeader><TableRow><TableHead>Referência</TableHead><TableHead>Descrição</TableHead><TableHead>Embalagem</TableHead><TableHead className="text-right">Preço</TableHead><TableHead>Estado</TableHead><TableHead><span className="sr-only">Ações</span></TableHead></TableRow></TableHeader>
             <TableBody>

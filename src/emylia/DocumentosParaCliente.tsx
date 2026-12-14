@@ -112,7 +112,7 @@ export function DocumentosParaCliente({ d }: { d: Negocio }) {
     );
   }
   return (
-    <section aria-labelledby={`docs-cli-${d.id}`} className="rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)]">
+    <section aria-labelledby={`docs-cli-${d.id}`} className="rounded-2xl cartao p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id={`docs-cli-${d.id}`} className="text-[17px] font-semibold">Documentos para o cliente</h3>
         <Button type="button" variant="ghost" onClick={() => setAberto(false)}>Fechar</Button>
@@ -123,7 +123,7 @@ export function DocumentosParaCliente({ d }: { d: Negocio }) {
         : (
           <>
             {docs.length > 0 && (
-              <ul className="mt-3 divide-y divide-border rounded-xl border border-border">
+              <ul className="mt-3 divide-y divide-border rounded-xl cartao">
                 {docs.map((x) => (
                   <li key={x.id} className="flex items-center gap-3 px-3 py-2 text-[15px]">
                     <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />

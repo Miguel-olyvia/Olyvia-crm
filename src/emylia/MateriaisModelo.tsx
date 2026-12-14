@@ -10,7 +10,7 @@ import { Escolha } from "./v2/pecasCustos";
 import type { FichaProdutoReal } from "./fichaProdutoDados";
 import { aplicarLinhasModelo, linhasModeloDe, textoRegra, type LinhaModeloBase } from "./real/linhasModelo";
 
-const LISTA = "divide-y divide-border rounded-2xl border border-border bg-card px-4 shadow-[var(--shadow-sm)] sm:px-5";
+const LISTA = "divide-y divide-border rounded-2xl cartao px-4 sm:px-5";
 const NOTA = "text-[15px] text-muted-foreground";
 
 let pCliente: Promise<typeof import("@/integrations/supabase/client")["supabase"]> | null = null;

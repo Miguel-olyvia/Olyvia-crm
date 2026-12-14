@@ -179,7 +179,7 @@ export function DiaDaObra({ p, dia, modo, acoes }: { p: Plano; dia: number; modo
             const semRegisto = !cliente && tempo === "passado" && !envios.length && ex !== "validada" && diaDaTarefa(t, dia) != null;
             const fase = t.fase ? FASES_OBRA[t.fase - 1] : null;
             return (
-              <li key={ti} className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]">
+              <li key={ti} className="overflow-hidden rounded-2xl cartao">
                 <div className="flex">
                   <span className="w-1.5 shrink-0" style={{ background: corDe(t) }} aria-hidden="true" />
                   <div className="min-w-0 flex-1 p-4">

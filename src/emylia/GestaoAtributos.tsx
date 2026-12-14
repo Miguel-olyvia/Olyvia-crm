@@ -70,7 +70,7 @@ function OpcaoForm({ temHex, temFoto, temAspeto, inicial, rotulo, criar, bloquea
   // a razão de o botão estar desligado, escrita (nunca só «cinzento»)
   const razao = !nome.trim() ? (criar ? null : "Escreva o nome da opção.") : hexObrigatorio ? "A cor é obrigatória." : hexFormato ? null : !mudou ? (temAspeto ? "Altere o nome, a cor ou o aspeto para guardar." : "Altere o nome ou a cor para guardar.") : null;
   return (
-    <div className={cn("grid gap-3 rounded-xl border border-border bg-card p-3", ENTRA)}>
+    <div className={cn("grid gap-3 rounded-xl cartao p-3", ENTRA)}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Campo rot="Nome da opção">{(id) => <input id={id} value={nome} onChange={(e) => setNome(e.target.value)} className={CAMPO} autoFocus />}</Campo>
         {temHex && (
@@ -327,7 +327,7 @@ export function GestaoAtributos({ real, voltar, anunciar, embutido = false }: { 
       )}
       {!lista && !erroLeitura && <p className={NOTA} role="status"><Loader2 className="mr-1 inline h-4 w-4 animate-spin" aria-hidden="true" />A ler os atributos…</p>}
       {desatualizado && (
-        <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-muted/50 p-3 text-[15px]">
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl cartao bg-muted/50 p-3 text-[15px]">
           <span>A lista pode estar desatualizada: não foi possível relê-la depois de gravar.</span>
           <Button variant="outline" className="min-h-11 text-[15px]" disabled={aGravar} onClick={() => void reler()}>Tentar de novo</Button>
         </div>
@@ -374,7 +374,7 @@ function NovoAtributo({ aGravar, erro, aspetoDisponivel, onCriar, onCancelar }: 
 }) {
   const [nome, setNome] = useState(""), [tipo, setTipo] = useState<"lista" | "medida">("lista"), [temHex, setTemHex] = useState(false), [temFoto, setTemFoto] = useState(false), [temAspeto, setTemAspeto] = useState(false);
   return (
-    <div role="group" aria-label="Novo atributo" className={cn("grid gap-3 rounded-xl border border-border bg-card p-3", ENTRA)}>
+    <div role="group" aria-label="Novo atributo" className={cn("grid gap-3 rounded-xl cartao p-3", ENTRA)}>
       <Campo rot="Nome do atributo">{(id) => <input id={id} value={nome} onChange={(e) => setNome(e.target.value)} className={CAMPO} autoFocus />}</Campo>
       <div className="grid gap-1.5">
         <span className="text-[15px] font-medium">Tipo</span>
@@ -485,7 +485,7 @@ function Atributo({ a, podeEditar, aberta, onAlternar, aGravar, aberto, msg, pen
       {erroAtributo && <p className="mt-2 text-[15px] text-red-700 dark:text-red-400" role="alert">{erroAtributo}</p>}
 
       {aRenomear && (
-        <div className={cn("mt-3 grid gap-3 rounded-xl border border-border bg-card p-3", ENTRA)}>
+        <div className={cn("mt-3 grid gap-3 rounded-xl cartao p-3", ENTRA)}>
           <Campo rot="Nome do atributo">{(id) => <input id={id} value={nome} onChange={(e) => setNome(e.target.value)} className={CAMPO} autoFocus />}</Campo>
           {!pendAtributo && msg(`ren:${a.id}`) && <p className="text-[15px] text-red-700 dark:text-red-400" role="alert">{msg(`ren:${a.id}`)}</p>}
           <div className="flex flex-wrap gap-2">

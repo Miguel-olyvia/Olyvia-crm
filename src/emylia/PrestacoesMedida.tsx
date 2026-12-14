@@ -35,7 +35,7 @@ export function PrestacoesMedida({ ctx, d, prest }: { ctx: Pick<Ctx, "A" | "run"
     setErro(feito ? "" : "Não ficaram guardadas."); setOk(feito ? "Prestações guardadas." : "");
   };
   return (
-    <section aria-label="Prestações à medida" className="mt-4 rounded-xl border border-border p-3">
+    <section aria-label="Prestações à medida" className="mt-4 rounded-xl cartao p-3">
       <p className="text-[15px] font-medium">Prestações à medida</p>
       <ol className="mt-2 space-y-3">
         {L.map((x, i) => (

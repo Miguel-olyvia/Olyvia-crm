@@ -19,7 +19,7 @@ export function RecursosFrotaAgenda() {
     <div className="mt-6">
       <h4 className="text-base font-semibold">Veículos da Frota</h4>
       <p className="mt-1 text-[15px] text-muted-foreground">As viaturas ativas da Frota são recursos da agenda. As reservas pontuais e as manutenções marcadas bloqueiam-nas nesses dias.</p>
-      <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-card" aria-label="Veículos da Frota">
+      <ul className="mt-3 divide-y divide-border rounded-2xl cartao" aria-label="Veículos da Frota">
         {lista.map((r) => {
           const bl = bloqueiosSemana(F, r.vid, DIAS);
           // as manutenções marcadas (ou em curso) desta viatura, mesmo depois da janela: também a bloqueiam nesses dias

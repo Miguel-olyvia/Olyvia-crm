@@ -49,7 +49,7 @@ export function ViaturasObra({ obra, ec, estado, svcs }: { obra: number; ec?: st
   return (<>
     <div className="mt-3" aria-label="Viaturas da obra" role="group">
       <p className="text-sm text-muted-foreground">Viaturas</p>
-      <ul className="mt-1.5 divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
+      <ul className="mt-1.5 divide-y divide-border overflow-hidden rounded-xl cartao">
         {l.map((x) => (
           <li key={x.v.id} className="flex items-center gap-3 px-3 py-2">
             <Truck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />

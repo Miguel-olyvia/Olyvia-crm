@@ -71,7 +71,7 @@ export function CatalogoV2({ S, run }: Ctx) {
   const regiao = (
     <div aria-live="polite" role="status" aria-label="Avisos" className="pointer-events-none sticky bottom-4 z-10 mt-6 flex justify-center">
       {aviso && (
-        <p key={aviso.n} className="pointer-events-auto flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-4 py-2 text-[15px] shadow-[var(--shadow-sm)]">
+        <p key={aviso.n} className="pointer-events-auto flex flex-wrap items-center gap-3 rounded-xl cartao px-4 py-2 text-[15px]">
           <span>{aviso.msg}</span>
           {aviso.antes && <Button variant="outline" className="min-h-11 text-[15px]" onClick={anular}>Anular</Button>}
         </p>
@@ -143,7 +143,7 @@ export function CatalogoV2({ S, run }: Ctx) {
           {lista.length} de {todos.length} serviços{oficio ? ` · ${ofs.find((o) => o.id === oficio)?.n ?? ""}` : ""}{filtro ? ` · ${FILTROS.find((f) => f.id === filtro)!.t}` : ""}{q.trim() ? ` · "${q.trim()}"` : ""}
         </p>
 
-        <div className="mt-2 overflow-x-auto rounded-2xl border border-border bg-card">
+        <div className="mt-2 overflow-x-auto rounded-2xl cartao">
           <table className="w-full min-w-[880px] border-collapse">
             <caption className="sr-only">Serviços do Catálogo, com medida, custo por medida, preço, margem e alertas</caption>
             <thead>

@@ -57,7 +57,7 @@ export function VoltarVisita({ ctx, d, texto = "Voltar à visita", ...c }: P & {
       )}
       {aberto && (
         <div ref={painel} tabIndex={-1} role="alertdialog" aria-labelledby={`vv-${d.id}`}
-          className="mt-1 space-y-4 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-md)] outline-none animate-in fade-in-0 slide-in-from-top-2 duration-200">
+          className="mt-1 space-y-4 rounded-2xl cartao p-5 outline-none animate-in fade-in-0 slide-in-from-top-2 duration-200">
           <div>
             <p id={`vv-${d.id}`} className="text-lg font-semibold">Voltar à visita?</p>
             <p className="mt-1 text-[15px] text-muted-foreground">Pode mudar as medidas, as necessidades e os produtos. Quando fechar o levantamento, o orçamento refaz-se sozinho.</p>
@@ -105,7 +105,7 @@ export function NovaVersao({ ctx, d, inicio: inicio0 = "orcamento", texto = "O c
 
   return (
     <div ref={painel} tabIndex={-1} role="dialog" aria-labelledby={`nv-${d.id}`}
-      className="space-y-5 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-md)] outline-none animate-in fade-in-0 slide-in-from-top-2 duration-200 sm:p-6">
+      className="space-y-5 rounded-2xl cartao p-5 outline-none animate-in fade-in-0 slide-in-from-top-2 duration-200 sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <p id={`nv-${d.id}`} className="text-lg font-semibold">Nova versão da proposta</p>
         <span className="flex items-center gap-1.5 text-sm text-muted-foreground" aria-label={`Passo ${passo} de 2`}>
@@ -219,7 +219,7 @@ export function CaminhoOrcamento({ ctx, d }: P) {
     ? <NovaVersao ctx={ctx} d={d} aberto onFechar={() => setAberto(null)} />
     : <VoltarVisita ctx={ctx} d={d} aberto onFechar={() => setAberto(null)} />;
   return (
-    <section aria-label="Estado da proposta" className="flex flex-col gap-3 rounded-2xl border border-border bg-muted/40 p-4 sm:flex-row sm:items-center sm:justify-between">
+    <section aria-label="Estado da proposta" className="flex flex-col gap-3 rounded-2xl cartao bg-muted/40 p-4 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-[15px]">
         {o.enviada
           ? o.aceite

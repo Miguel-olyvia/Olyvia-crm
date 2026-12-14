@@ -56,7 +56,7 @@ export function ContratoAssinado({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   if (!o || o.vendaDireta || o.contrato !== "assinado") return null;
   const a = o.assinatura;
   return (
-    <div className="mt-6 rounded-xl border border-border bg-card p-4" data-testid="contrato-assinado">
+    <div className="mt-6 rounded-xl cartao p-4" data-testid="contrato-assinado">
       <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground" aria-hidden="true"><FileSignature className="h-4 w-4" /></span>
         <div className="min-w-0 flex-1">
@@ -183,7 +183,7 @@ export function CaminhoObra(ctx: Ctx & { d: Negocio }) {
   );
 
   return (
-    <section aria-labelledby={`caminho-${d.id}`} className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-sm)] sm:p-6 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
+    <section aria-labelledby={`caminho-${d.id}`} className="mt-6 rounded-2xl cartao p-5 sm:p-6 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id={`caminho-${d.id}`} className="text-xl font-semibold tracking-tight">{arrancou ? "A obra" : "Antes de arrancar"}</h2>
@@ -277,7 +277,7 @@ function DetalheEncomenda({ ctx, inv }: { ctx: Ctx & { d: Negocio }; inv: Resumo
   const tot = totaisDaEc(d, ec);
   const [nota, setNota] = useState(false);
   return (
-    <div className="mt-4 grid gap-4 rounded-xl border border-border p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200 lg:grid-cols-2">
+    <div className="mt-4 grid gap-4 rounded-xl cartao p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200 lg:grid-cols-2">
       <div>
         <h4 className="text-[15px] font-semibold">Encomenda de cliente {ec.n} <span className="font-normal text-muted-foreground">· {inv ? inv.rotulo.toLowerCase() : ec.ref ? "emitida" : "servida"}</span></h4>
         <ul className="mt-2 divide-y divide-border">
@@ -354,7 +354,7 @@ function DetalhePlano({ d, ajustar }: { d: Negocio; ajustar?: () => void }) {
   const C = new Set(conflitos(p).map((c) => c.t));
   const fases = [...new Set(p.tasks.map((t) => t.fase ?? 0))].sort();
   return (
-    <div className="mt-4 rounded-xl border border-border p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
+    <div className="mt-4 rounded-xl cartao p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h4 className="text-[15px] font-semibold">Plano da obra <span className="font-normal text-muted-foreground">· {p.estado} · {nfmt(dias)} dias úteis{p.inicio ? ` desde ${p.inicio.split("-").reverse().join("/")}` : ""}</span></h4>
         {/* 15/10: quem gere as Operações ajusta o plano (dias, início, técnico, nota) na página da obra */}

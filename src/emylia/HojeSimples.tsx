@@ -29,9 +29,9 @@ const MinhaAgenda = lazy(() => import("./equipa/MinhaAgenda"));
 // A largura do Hoje a partir da qual cabem duas e três colunas
 const DUAS = 760, TRES = 1120;
 
-const CAIXA = "divide-y divide-border rounded-2xl border border-border bg-card px-4 shadow-[var(--shadow-sm)] sm:px-5";
+const CAIXA = "divide-y divide-border rounded-2xl cartao px-4 sm:px-5";
 // 27/10: no computador cada tópico vive num cartão com uma sombra suave; as listas lá dentro ficam sem caixa própria
-const PAINEL = "rounded-3xl border border-border/60 bg-card p-6 shadow-[0_1px_2px_rgba(76,29,149,0.04),0_12px_32px_-12px_rgba(76,29,149,0.14)]";
+const PAINEL = "rounded-3xl cartao p-6 shadow-[0_1px_2px_rgba(76,29,149,0.04),0_12px_32px_-12px_rgba(76,29,149,0.14)]";
 const LISTA_PAINEL = "-mx-2 divide-y divide-border";
 const LINHA = "group flex min-h-16 w-full items-center gap-4 rounded-xl py-3 text-left transition-colors hover:bg-muted/50 sm:px-2";
 const Seta = () => <ArrowRight className="h-5 w-5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" aria-hidden="true" />;
@@ -73,7 +73,7 @@ function Bloco({ id, titulo, nota, n, children, className = PAINEL }: { id: stri
 /** Os números do topo, no computador: um número grande e o que é. */
 function Numero({ v, l, tom }: { v: string; l: string; tom?: string }) {
   return (
-    <div className="rounded-2xl border border-border bg-card px-5 py-4 shadow-[var(--shadow-sm)]">
+    <div className="rounded-2xl cartao px-5 py-4">
       <p className={cn("whitespace-nowrap text-2xl font-semibold tabular-nums text-foreground", tom)}>{v}</p>
       <p className="mt-0.5 text-[15px] text-muted-foreground">{l}</p>
     </div>

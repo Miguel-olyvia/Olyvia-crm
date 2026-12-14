@@ -38,7 +38,7 @@ export function ObraPorFases({ S, d }: { S: Estado; d: Negocio }) {
         </p>
       )}
 
-      <ol className="divide-y divide-border rounded-2xl border border-border bg-card px-4 shadow-[var(--shadow-sm)] sm:px-5" aria-label="Fases: previsto e real">
+      <ol className="divide-y divide-border rounded-2xl cartao px-4 sm:px-5" aria-label="Fases: previsto e real">
         {R.fases.filter((f) => f.prev.dias > 0 || f.real.dias > 0).map((f) => {
           const dc = f.real.custo - f.prev.custo;
           return (

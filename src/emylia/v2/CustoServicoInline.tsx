@@ -21,7 +21,7 @@ export function CustoServicoInline({ S, C, sid, s, q, pu }: { S: Estado; C: Cust
   const perfis = [...new Set(rec.mo.map((p) => p.perfil))].map((id) => C.perfis.find((p) => p.id === id)).filter((p) => !!p);
 
   return (
-    <section aria-labelledby={`custo-${sid}`} className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+    <section aria-labelledby={`custo-${sid}`} className="rounded-2xl cartao p-4 sm:p-5">
       <h3 id={`custo-${sid}`} className="text-[17px] font-semibold tracking-tight">Custo por {un}</h3>
       <dl className="mt-3 grid grid-cols-3 gap-3">
         <div><dt className="text-[15px] text-muted-foreground">Custo</dt><dd className="text-xl font-semibold tabular-nums">{eur(c.total)} €</dd></div>

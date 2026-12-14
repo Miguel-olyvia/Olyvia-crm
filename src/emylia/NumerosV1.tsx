@@ -8,7 +8,7 @@ import { PAPEIS, eur, pct, tot } from "./motor";
 import { fraseFunil, numeros } from "./numerosV1Docs";
 import type { Ctx } from "./pecas";
 
-const LISTA = "divide-y divide-border rounded-2xl border border-border bg-card px-4 shadow-[var(--shadow-sm)] sm:px-5";
+const LISTA = "divide-y divide-border rounded-2xl cartao px-4 sm:px-5";
 
 /** Uma barra horizontal: a parte (0–1) desenhada com transform (M1), o rótulo e o valor sempre em texto. */
 function Barra({ nome, valor, parte }: { nome: string; valor: string; parte: number }) {
@@ -64,7 +64,7 @@ export function NumerosV1({ S, A, go }: Ctx) {
       {/* como está o negócio: quatro números (sem gráfico: é um número que se quer saber) */}
       <section aria-labelledby="como" className="mt-10">
         <h2 id="como" className="text-xl font-semibold tracking-tight">Como está</h2>
-        <dl className="mt-3 grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]">
+        <dl className="mt-3 grid grid-cols-2 overflow-hidden rounded-2xl cartao">
           {[
             { r: "Em proposta", v: `${eur(N.emProposta)} €`, s: `${N.nProposta} ${N.nProposta === 1 ? "proposta à espera" : "propostas à espera"}` },
             { r: "Ganho", v: `${eur(N.ganho)} €`, s: `${N.nGanhos} ${N.nGanhos === 1 ? "negócio" : "negócios"}` },

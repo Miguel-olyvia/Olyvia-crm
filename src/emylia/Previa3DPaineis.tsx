@@ -65,7 +65,7 @@ export function PainelMedidas({ medida, eixos, manual, dimensoes, aoEscolher, ao
   const regra = manual ? (gravacao ? "Regra: escolhida à mão, por guardar" : "Regra: escolhida à mão (só para ver)") : guardados ? `Regra: ${ORIGEM_EIXOS[guardados]}` : "Regra: automática por tipo";
   const podeGuardar = manual && !ocupado, podeHerdar = !!gravacao?.proprio && !ocupado;
   return (
-    <section aria-labelledby={`${id}-t`} className="grid gap-3 rounded-xl border border-border bg-card p-3">
+    <section aria-labelledby={`${id}-t`} className="grid gap-3 rounded-xl cartao p-3">
       <h3 id={`${id}-t`} className="text-[15px] font-semibold">Medidas</h3>
       <p className={NOTA}>
         {!gravacao ? "Escolha que campo da Medida é a largura, a altura e a profundidade da peça: a peça muda logo. É só para ver; a gravação vem na próxima fase."
@@ -120,7 +120,7 @@ interface PropsZonas {
 export function PainelZonas({ zonas, pintadaPor, fixa, aoApontar, aoFixar }: PropsZonas) {
   const id = useId();
   return (
-    <section aria-labelledby={`${id}-t`} className="grid gap-2 rounded-xl border border-border bg-card p-3">
+    <section aria-labelledby={`${id}-t`} className="grid gap-2 rounded-xl cartao p-3">
       <h3 id={`${id}-t`} className="text-[15px] font-semibold">Zonas</h3>
       <p className={NOTA}>Aponte uma zona (rato ou Tab) para a ver realçada no 3D; clique para a manter realçada.</p>
       {/* 26/11: no telemóvel as zonas são uma faixa com scroll horizontal PRÓPRIO (a página não ganha scroll horizontal); a partir de `sm`, a grelha de sempre */}

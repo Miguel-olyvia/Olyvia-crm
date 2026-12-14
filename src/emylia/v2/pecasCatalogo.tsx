@@ -38,7 +38,7 @@ export function Combo({ rotulo, v, lista, onSet, w = "w-36", id, placeholder }: 
           else if (e.key === "Escape") { setAberto(false); setTxt(v); }
         }} />
       {aberto && itens.length > 0 && (
-        <ul id={lid} role="listbox" aria-label={rotulo} className="absolute left-0 top-full z-20 mt-1 max-h-72 min-w-full overflow-auto rounded-lg border border-border bg-card py-1 shadow-[var(--shadow-sm)]">
+        <ul id={lid} role="listbox" aria-label={rotulo} className="absolute left-0 top-full z-20 mt-1 max-h-72 min-w-full overflow-auto rounded-lg cartao py-1">
           {itens.map((i, k) => (
             <li key={i.v + i.novo} id={`${lid}-${k}`} role="option" aria-selected={k === ativo}
               onMouseDown={(e) => e.preventDefault()} onClick={() => escolher(i)}

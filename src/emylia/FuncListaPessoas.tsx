@@ -63,7 +63,7 @@ function Colunas({ colunas, setColunas, leitura }: Pick<ListaFuncProps, "colunas
 
 function BarraSelecao({ n, exportar, limpar }: { n: number; exportar: () => void; limpar: () => void }) {
   return (
-    <div role="region" aria-label="Pessoas escolhidas" className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-muted/60 px-3 py-1.5">
+    <div role="region" aria-label="Pessoas escolhidas" className="flex flex-wrap items-center gap-2 rounded-lg cartao bg-muted/60 px-3 py-1.5">
       <p className="text-[15px] font-medium tabular-nums">{n === 1 ? "1 selecionada" : `${n} selecionadas`}</p>
       <Button type="button" variant="outline" className={BOTAO} onClick={exportar}><Download className="h-4 w-4" aria-hidden="true" />Exportar selecionadas (CSV)</Button>
       <Button type="button" variant="outline" className={BOTAO} onClick={limpar}><X className="h-4 w-4" aria-hidden="true" />Limpar seleção</Button>

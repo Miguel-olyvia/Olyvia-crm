@@ -266,7 +266,7 @@ export function PainelNegocios({ ls, hoje, verNaLista, abrir }: PainelProps) {
           </div>
         </Entra>
 
-        <Entra i={1} className="rounded-2xl border border-border bg-card p-5 sm:p-6">
+        <Entra i={1} className="rounded-2xl cartao p-5 sm:p-6">
           <h3 className="text-[15px] font-semibold text-muted-foreground">Saúde do funil</h3>
           <div className="mt-3 flex flex-wrap items-center gap-5">
             <Anel valor={sd.nota} rotulo="de 100" />
@@ -378,7 +378,7 @@ export function PainelNegocios({ ls, hoje, verNaLista, abrir }: PainelProps) {
 
       {/* 6. Ao vivo e parados */}
       <div className="grid gap-5 lg:grid-cols-2">
-        <Entra as="section" i={12} aria-labelledby="ativ-t" className="rounded-xl border border-border bg-card p-4">
+        <Entra as="section" i={12} aria-labelledby="ativ-t" className="rounded-xl cartao p-4">
           <h3 id="ativ-t" className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
             <span className="relative flex h-2.5 w-2.5" aria-hidden="true"><span className="pn-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-60" /><span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary" /></span>
             O que aconteceu por último
@@ -394,7 +394,7 @@ export function PainelNegocios({ ls, hoje, verNaLista, abrir }: PainelProps) {
             ))}
           </ol>
         </Entra>
-        <Entra as="section" i={13} aria-labelledby="par-t" className="rounded-xl border border-border bg-card p-4">
+        <Entra as="section" i={13} aria-labelledby="par-t" className="rounded-xl cartao p-4">
           <h3 id="par-t" className="text-[17px] font-semibold tracking-tight">Parados há mais tempo</h3>
           <p className="mt-0.5 text-[15px] text-muted-foreground">Abertos, pelo tempo desde o último acontecimento. A barra é o tempo parado.</p>
           {parados.length ? (

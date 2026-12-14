@@ -251,7 +251,7 @@ export function NovoNome({ rotulo, rotuloCampo, inicial = "", botao = "Criar", a
   const razao = aCriar ? "A criar…" : !nome.trim() ? "Escreva o nome." : null;
   const enviar = () => { if (pode) onCriar(nome.trim()); };
   return (
-    <div role="group" aria-label={rotulo} className="grid gap-3 rounded-xl border border-border bg-card p-3 motion-safe:animate-in motion-safe:fade-in-0">
+    <div role="group" aria-label={rotulo} className="grid gap-3 rounded-xl cartao p-3 motion-safe:animate-in motion-safe:fade-in-0">
       <Campo rot={rotuloCampo ?? rotulo}>{(i) => (
         <input id={i} value={nome} aria-invalid={!!erro} onChange={(e) => setNome(e.target.value)} className={CAMPO} autoFocus
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); enviar(); } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); if (!aCriar) onCancelar(); } }} />

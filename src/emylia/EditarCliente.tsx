@@ -84,7 +84,7 @@ export function EditarCliente({ ctx, d, fechar }: { ctx: Ctx; d: Negocio; fechar
   return (
     <form role="group" aria-label="Editar os dados do cliente" onSubmit={(e) => { e.preventDefault(); gravar(); }}
       onKeyDown={(e) => { if (e.key === "Escape") fechar(); }}
-      className="mt-4 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)]">
+      className="mt-4 rounded-2xl cartao p-4">
       <h3 className="text-[17px] font-semibold">Dados do cliente</h3>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {CAMPOS.map(([k, l, tipo]) => k === "telefone" ? (

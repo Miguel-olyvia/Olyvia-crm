@@ -14,7 +14,7 @@ function ListaHoje({ ctx, titulo, id, itens, icone: I, cor }: { ctx: Ctx; titulo
   return (
     <div>
       <h3 id={id} className="text-[17px] font-semibold tracking-tight">{titulo} ({itens.length})</h3>
-      <ul aria-labelledby={id} className="mt-2 divide-y divide-border rounded-2xl border border-border bg-card px-4 sm:px-5">
+      <ul aria-labelledby={id} className="mt-2 divide-y divide-border rounded-2xl cartao px-4 sm:px-5">
         {itens.map((it) => (
           <li key={it.chave}>
             <button type="button" onClick={ctx.go(() => ctx.A.abrirPlano(it.deal))} className="group flex min-h-14 w-full items-center gap-3 py-2.5 text-left">
@@ -56,7 +56,7 @@ export function OperacoesV2(ctx: Ctx) {
 
       <section aria-labelledby="obras-t" className="mt-10">
         <h2 id="obras-t" className="text-xl font-semibold">Obras</h2>
-        <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-card px-4 sm:px-5">
+        <ul className="mt-3 divide-y divide-border rounded-2xl cartao px-4 sm:px-5">
           {obras.map((o) => {
             const p = o.obra.plano!, nc = conflitos(p).length, reg = regObra(S, o), pv = porValidar(p, reg).length;
             const extra = [nfmt(p.tasks.reduce((a, t) => a + t.h, 0)) + " h", pv ? `${pv} por validar` : "", reg.atrasos.length ? `${reg.atrasos.length} ${reg.atrasos.length === 1 ? "atraso" : "atrasos"}` : ""].filter(Boolean);

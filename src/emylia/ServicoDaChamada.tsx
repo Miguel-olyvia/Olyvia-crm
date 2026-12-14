@@ -13,7 +13,7 @@ export function ServicoDaChamada({ ctx, d, ro }: { ctx: Ctx; d: Negocio; ro?: bo
   const linhas = Object.entries(LINHAS) as [LinhaId, (typeof LINHAS)[LinhaId]][];
   const escolher = (l: LinhaId) => { if (!ro) ctx.run(() => ctx.A.servicoDaChamada(d.id, l)); };
   return (
-    <section aria-labelledby={rotulo} className="space-y-3 rounded-2xl border border-border bg-card p-5">
+    <section aria-labelledby={rotulo} className="space-y-3 rounded-2xl cartao p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 id={rotulo} className="text-[15px] font-medium text-foreground">Tipo de serviço</h3>
         <span className={cn("text-sm", validado ? "text-success" : "text-muted-foreground")}>

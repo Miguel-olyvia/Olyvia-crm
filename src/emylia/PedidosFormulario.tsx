@@ -50,7 +50,7 @@ export function PedidosFormulario({ A, run }: Pick<Ctx, "A" | "run">) {
         {L.length === 1 ? "1 pedido novo dos formulários" : `${L.length} pedidos novos dos formulários`}
       </h2>
       <p className="mt-0.5 text-sm text-muted-foreground">Chegaram pelo site e ainda não estão na Olyvia. Ao trazer, fica uma lead aqui, ligada ao pedido.</p>
-      <ul className="mt-3 divide-y divide-border rounded-xl border border-border bg-card">
+      <ul className="mt-3 divide-y divide-border rounded-xl cartao">
         {L.slice(0, 8).map((p) => (
           <li key={p.negocio} className="flex flex-wrap items-center gap-3 px-3 py-2.5 text-[15px]">
             <span className="min-w-0 flex-1">

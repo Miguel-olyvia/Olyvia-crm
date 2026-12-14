@@ -5,7 +5,7 @@ import { Minus, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { AjudaBotao, AjudaTexto, ComAjuda } from "./Ajuda";
 
-export const CARTAO = "divide-y divide-border rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]";
+export const CARTAO = "divide-y divide-border rounded-2xl cartao";
 export const LINHA = "flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-5";
 export const INP = "h-11 w-full min-w-0 rounded-lg border border-input bg-card px-3 text-[15px] outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25";
 export const BTN = "h-11 px-4 text-[15px]";

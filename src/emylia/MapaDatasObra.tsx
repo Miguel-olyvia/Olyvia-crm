@@ -101,7 +101,7 @@ export function MapaDatasObra({ P, inicio, mudarInicio, escuro = false, equipa }
               <ol className="space-y-2">
                 {ts.map((t, i) => (
                   <li key={`${t.nome}-${i}`}>
-                    <details className={cn("group rounded-xl border p-3", escuro ? "border-white/15 bg-white/5" : "border-border bg-card")}>
+                    <details className={cn("group rounded-xl cartao p-3", escuro ? "border-white/15 bg-white/5" : "border-border bg-card")}>
                       <summary className="flex min-h-11 cursor-pointer list-none flex-col gap-2">
                         <span className="flex items-start justify-between gap-3">
                           <span className="min-w-0 text-[15px]">
@@ -169,7 +169,7 @@ function Calendario({ P }: { P: PlanoDatas }) {
   return (
     <section aria-label="O calendário da obra" className="space-y-2">
       <h4 className="flex items-center gap-2 text-sm font-semibold"><CalendarDays className="h-4 w-4 text-primary" aria-hidden="true" />O calendário: {P.dias} {P.dias === 1 ? "dia útil" : "dias úteis"}, de {dataCurta(P.inicio)} a {P.fim ? dataCurta(P.fim) : ""}</h4>
-      <div className="overflow-x-auto rounded-xl border border-border">
+      <div className="overflow-x-auto rounded-xl cartao">
         <div role="table" className="grid min-w-max text-xs" style={{ gridTemplateColumns: colunas }}>
           <div role="row" className="contents">
             <div role="columnheader" className="sticky left-0 z-10 border-b border-border bg-card px-3 py-2 font-medium">Tarefa</div>

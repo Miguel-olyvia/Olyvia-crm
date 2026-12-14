@@ -31,7 +31,7 @@ export function RetificacaoMedidas({ ctx, d }: { ctx: Ctx; d: Negocio }) {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4">
+      <div className="flex items-start gap-3 rounded-2xl cartao p-4">
         <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Ruler className="h-5 w-5" /></span>
         <div className="min-w-0 text-[15px]">
           <p className="font-semibold">{aceite ? `Medidas aceites a ${aceite.split("-").reverse().join("/")}${d.f.retif_por ? `, por ${d.f.retif_por}` : ""}` : sup ? `${sup.n} mede no local` : "Medir no local"}</p>
@@ -83,7 +83,7 @@ export function RetificacaoMedidas({ ctx, d }: { ctx: Ctx; d: Negocio }) {
 
       {/* o resumo, só de leitura: as da visita e as aceites (as medidas mudam-se no Estúdio) */}
       {CM.length ? (
-        <div className="overflow-hidden rounded-2xl border border-border" role="table" aria-label="As medidas">
+        <div className="overflow-hidden rounded-2xl cartao" role="table" aria-label="As medidas">
           <div role="row" className="grid grid-cols-[minmax(0,1fr)_6rem_6rem] gap-3 bg-muted/60 px-4 py-2 text-xs font-medium text-muted-foreground">
             <span role="columnheader">Medida</span><span role="columnheader" className="text-right">Na visita</span><span role="columnheader" className="text-right">{aceite ? "Aceite" : "No local"}</span>
           </div>

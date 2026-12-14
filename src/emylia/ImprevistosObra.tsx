@@ -54,7 +54,7 @@ export function RegistarImprevisto({ ctx, d, ti, fechar, inicial }: { ctx: Ctx; 
     fechar();
   });
   return (
-    <div role="group" aria-label="Registar imprevisto" className="space-y-5 rounded-2xl border border-border bg-card p-4 animate-in fade-in-0 slide-in-from-top-1 sm:p-5">
+    <div role="group" aria-label="Registar imprevisto" className="space-y-5 rounded-2xl cartao p-4 animate-in fade-in-0 slide-in-from-top-1 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <p className="flex items-center gap-2 text-base font-semibold"><AlertTriangle className="h-5 w-5 text-warning" aria-hidden="true" />{material ? "Faltou material" : "Registar imprevisto"}</p>
         <button type="button" onClick={fechar} aria-label="Fechar" className="grid h-10 w-10 place-items-center rounded-lg text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>

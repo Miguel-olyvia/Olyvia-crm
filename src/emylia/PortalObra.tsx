@@ -20,7 +20,7 @@ export function TrabalhosDaFase({ p, ts }: { p: Plano; ts: Tarefa[] }) {
       {ts.filter((t) => t.corrige == null).map((t) => {
         const n = visiveis(t).length, f = nFotos(t), on = aberto === t.nome;
         return (
-          <li key={t.nome} className="rounded-xl border border-slate-200">
+          <li key={t.nome} className="rounded-xl cartao">
             <button type="button" disabled={!n} onClick={() => setAberto(on ? null : t.nome)} aria-expanded={on}
               className="flex min-h-12 w-full items-center justify-between gap-3 px-3 py-2 text-left disabled:cursor-default">
               <span className="min-w-0">

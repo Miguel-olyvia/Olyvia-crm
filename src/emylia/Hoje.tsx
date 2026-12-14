@@ -103,7 +103,7 @@ export function Hoje({ S, A, run, go }: Ctx) {
             ["Margem média prevista", pct(emNeg.length ? emNeg.reduce((a, d) => a + tot(d, S).m, 0) / emNeg.length : 0)],
             ["Obras em curso", String(ab.filter((d) => d.fase === 5 && d.obra.plano?.estado === "em curso").length)],
           ].map(([l, v], i) => (
-            <div key={l} className="rounded-2xl border border-border/70 bg-card p-4 shadow-[var(--shadow-sm)] animate-in fade-in-0 slide-in-from-bottom-2" style={{ animationDelay: i * 60 + "ms", animationFillMode: "both" }}>
+            <div key={l} className="rounded-2xl cartao p-4 animate-in fade-in-0 slide-in-from-bottom-2" style={{ animationDelay: i * 60 + "ms", animationFillMode: "both" }}>
               <p className="text-xs text-muted-foreground">{l}</p>
               <p className="mt-1 font-mono text-2xl font-semibold tabular-nums">{v}</p>
             </div>
@@ -149,7 +149,7 @@ export function Hoje({ S, A, run, go }: Ctx) {
             ) : (
               <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                 {al.map((a, i) => (
-                  <li key={a.id} className="flex items-center justify-between gap-3 rounded-xl border border-border/70 bg-card px-3 py-2.5 animate-in fade-in-0 slide-in-from-bottom-1" style={{ animationDelay: i * 50 + "ms", animationFillMode: "both" }}>
+                  <li key={a.id} className="flex items-center justify-between gap-3 rounded-xl cartao px-3 py-2.5 animate-in fade-in-0 slide-in-from-bottom-1" style={{ animationDelay: i * 50 + "ms", animationFillMode: "both" }}>
                     <div className="flex min-w-0 items-center gap-2.5">
                       <span className="grid h-8 min-w-8 shrink-0 place-items-center rounded-lg bg-warning/15 px-2 font-mono text-sm font-semibold tabular-nums text-warning">{a.n}</span>
                       <span className="truncate text-sm font-medium text-foreground">{a.t}</span>

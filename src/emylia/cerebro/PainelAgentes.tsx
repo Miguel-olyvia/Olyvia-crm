@@ -216,7 +216,7 @@ export function ListaObras({ obras, filtro, onFiltro }: { obras: ObraCerebro[]; 
 
       {filtro.vista === "feitas" ? (
         feitos.length === 0 ? <Vazio texto={ag ? `Hoje o agente ${ag.nome} ainda não fez nada.` : "Hoje os agentes ainda não fizeram nada."} /> : (
-          <ol className="mt-3 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+          <ol className="mt-3 divide-y divide-border overflow-hidden rounded-2xl cartao">
             {feitos.slice(0, mostrar).map((f, i) => {
               const a = f.agente ? agente(f.agente) : null;
               return (
@@ -266,7 +266,7 @@ function CartaoObra({ obra, propostas, pede, prazo, vista }: { obra: ObraCerebro
   const idLista = `cerebro-obra-${obra.numero}`;
 
   return (
-    <li className="rounded-2xl border border-border bg-card shadow-sm" style={{ borderLeftColor: borda, borderLeftWidth: 4 }}>
+    <li className="rounded-2xl cartao" style={{ borderLeftColor: borda, borderLeftWidth: 4 }}>
       <div className="flex gap-3 p-3 sm:p-4">
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-[15px] font-semibold">{obra.nome || `Obra ${obra.numero}`}</h3>

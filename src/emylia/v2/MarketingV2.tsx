@@ -46,7 +46,7 @@ function NovaCampanha({ criada, fechar }: { criada: (id: string) => void; fechar
     criada(criarCampanha(nome, canal, modelo).id);
   };
   return (
-    <form onSubmit={submeter} aria-labelledby="nova-campanha-t" className="mt-6 grid gap-5 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)] sm:p-5">
+    <form onSubmit={submeter} aria-labelledby="nova-campanha-t" className="mt-6 grid gap-5 rounded-2xl cartao p-4 sm:p-5">
       <h2 id="nova-campanha-t" className="text-xl font-semibold tracking-tight">Nova campanha</h2>
       <label className="grid gap-1.5">
         <span className="text-[15px] font-medium">Nome</span>
@@ -112,7 +112,7 @@ export function MarketingV2({ S }: Ctx) {
           className={cn("h-11 w-full rounded-lg border border-input bg-card pl-9 pr-3 text-[15px]", FOCO)} />
       </label>
 
-      <div className="mt-4 overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]">
+      <div className="mt-4 overflow-x-auto rounded-2xl cartao">
         <table className="w-full min-w-[760px] border-collapse text-[15px]">
           <caption className="sr-only">Campanhas e resultados. Escolha uma campanha para a abrir.</caption>
           <thead className="border-b border-border">

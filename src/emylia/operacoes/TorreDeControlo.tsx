@@ -86,7 +86,7 @@ export function TorreObras({ linhas, abrir, procura }: { linhas: LinhaTorre[]; a
         </label>
       </div>
 
-      <div className="mt-3 overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]">
+      <div className="mt-3 overflow-hidden rounded-2xl cartao">
         {/* o cabeçalho, com o calendário comum */}
         <div aria-hidden="true" className={cn(COLS, "border-b border-border bg-muted/60 px-5 py-2 text-sm font-semibold text-muted-foreground")}>
           <span className="self-end">Obra</span>

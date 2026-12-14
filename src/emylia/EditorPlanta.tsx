@@ -337,7 +337,7 @@ export function EditorPlanta({ planta, onMudar, divisao, paredesFixas = false, t
 
       {/* 9/11: a barra de cima, sempre no mesmo sítio: a medida da parede, fechar, desfazer */}
       {!paredesFixas && p.paredes.length > 0 && (
-        <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-3">
+        <div className="space-y-3 rounded-xl cartao bg-muted/30 p-3">
           <div className="flex flex-wrap items-end gap-2">
             {paredeEmCima !== null && p.paredes[paredeEmCima] && (
               <label className="grid w-36 gap-1 text-sm font-medium" htmlFor={`${id}-medida`}>Parede {paredeEmCima + 1}{ehDiagonal(p.paredes[paredeEmCima].r) ? " (45°)" : ""}, cm
@@ -376,7 +376,7 @@ export function EditorPlanta({ planta, onMudar, divisao, paredesFixas = false, t
         </div>
       )}
 
-      <div className="relative overflow-hidden rounded-2xl border border-border bg-card">
+      <div className="relative overflow-hidden rounded-2xl cartao">
         <svg ref={svg} viewBox={`${vista.x} ${vista.y} ${vista.w} ${vista.h}`} className="block h-auto max-h-[65vh] w-full touch-none select-none"
           role="img" aria-label={`Planta: ${p.paredes.map((x) => `${Math.round(x.c)} cm`).join(", ") || "por desenhar"}`}
           onPointerDown={tocarTela} onPointerMove={moverNaTela} onPointerUp={largarNaTela} onPointerCancel={largarNaTela}>
@@ -541,7 +541,7 @@ export function EditorPlanta({ planta, onMudar, divisao, paredesFixas = false, t
       )}
 
       {selecionada && (
-        <div className="flex flex-wrap items-end gap-3 rounded-xl border border-border bg-muted/30 p-3">
+        <div className="flex flex-wrap items-end gap-3 rounded-xl cartao bg-muted/30 p-3">
           <p className="w-full text-[15px] font-medium">{aparencia?.(selecionada).rotulo ?? PECAS[selecionada.tipo].n}</p>
           {(["w", "h"] as const).map((k) => (
             <label key={k} className="grid w-28 gap-1 text-sm font-medium">{k === "w" ? "Largura" : "Fundo"} (cm)
@@ -573,7 +573,7 @@ export function EditorPlanta({ planta, onMudar, divisao, paredesFixas = false, t
         </div>
       )}
       {!paredesFixas && (
-        <details className="rounded-xl border border-border p-3">
+        <details className="rounded-xl cartao p-3">
           <summary className="min-h-11 cursor-pointer content-center text-[15px] font-medium">Escrever as medidas em vez de desenhar</summary>
           <div className="space-y-3 pt-3">
             <div className="flex flex-wrap gap-2">

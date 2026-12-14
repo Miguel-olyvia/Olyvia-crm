@@ -237,7 +237,7 @@ export function PlanoObra({ ctx, d }: { ctx: Pick<Ctx, "S" | "A" | "run">; d: Ne
       {/* ------------------------------------------------ as fases: uma lista; o nome inteiro à esquerda, os números à direita */}
       <div className="space-y-2">
         <p className="text-[15px] font-medium">Fases</p>
-        <div role="group" aria-label="Fases da obra" className="divide-y divide-border rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]">
+        <div role="group" aria-label="Fases da obra" className="divide-y divide-border rounded-2xl cartao">
           {P.fases.map((f) => {
             const on = faseOn === f.n, dur = f.fim - f.inicio, baixa = f.preco > 0 && f.margem < S.cfg.min / 100;
             return (
@@ -302,7 +302,7 @@ export function PlanoObra({ ctx, d }: { ctx: Pick<Ctx, "S" | "A" | "run">; d: Ne
         )}
         {novaTarefa && !fechado && <AdicionarTarefa ctx={ctx} d={d} fase={novaTarefa.fase} fechar={() => setNovaTarefa(null)}
           juntada={(sid) => { if (novaTarefa.fase) mover(sid, novaTarefa.fase, novaTarefa.depois ?? null, true); }} />}
-        <div ref={caixa} className="overflow-x-auto rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]">
+        <div ref={caixa} className="overflow-x-auto rounded-2xl cartao">
           <div style={tabela ? { width: LW + PAD + gradeW + PAD } : { width: gradeW + 2 * PAD, paddingLeft: PAD, paddingRight: PAD }} className="relative">
             {/* os dias (só os úteis); em semanas, a data das segundas-feiras */}
             <div className="flex h-11 border-b border-border" aria-hidden="true">
@@ -537,7 +537,7 @@ function CurvaCusto({ P, prest, linhaW, colW, gradeW, calendario, faseOn }: {
           )}
         </svg>
         {ponto && (
-          <div className="pointer-events-none absolute top-1 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg border border-border bg-card px-2.5 py-1.5 text-sm shadow-[var(--shadow-md)]"
+          <div className="pointer-events-none absolute top-1 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg cartao px-2.5 py-1.5 text-sm"
             style={{ left: Math.min(Math.max(X(ponto.x), 80), gradeW - 80) }}>
             <span className="block text-muted-foreground">{diaTxt(ponto.x)}</span>
             <span className="block font-semibold tabular-nums">{eur(ponto.c)} € gastos</span>
@@ -565,7 +565,7 @@ function DetalheTarefa({ t, d, ctx, fechado, direcao, inicio, PD, td, mover }: {
   const mats = sid && qLinha > 0 ? materiaisDaReceita(S, sid, t.svc && sv && sv.h > 0 ? t.hOrc / sv.h : qLinha) : [];
   const dem = t.chave === TAREFA_DEMOLICAO, ver = podeVerCustos(), veCusto = ver && (!dem || direcao), poucas = t.h < t.hOrc - 1e-9;
   return (
-    <div className="grid gap-4 rounded-2xl border border-border bg-card p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200 sm:p-5" aria-live="polite">
+    <div className="grid gap-4 rounded-2xl cartao p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200 sm:p-5" aria-live="polite">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-[15px] font-semibold">{t.nome}</p>
         <p className="text-sm text-muted-foreground">Fase {t.fase} · começa {inicio}</p>
@@ -670,10 +670,10 @@ function Pagamentos({ P, d, ctx, calendario, fechado, prest, sugerido }: {
   };
   const diaTxt = (x: number) => dataCurta(calendario[Math.min(calendario.length - 1, Math.max(0, Math.floor(x)))]);
   return (
-    <section aria-labelledby={`pag-${d.id}`} className="rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)] sm:p-5">
+    <section aria-labelledby={`pag-${d.id}`} className="rounded-2xl cartao p-4 sm:p-5">
       <h4 id={`pag-${d.id}`} className="flex items-center gap-2 text-[15px] font-semibold"><Wallet className="h-4 w-4 text-muted-foreground" aria-hidden="true" />Pagamentos e tesouraria</h4>
       {/* as condições: uma lista de escolha (a opção à esquerda, se a obra fica coberta por baixo); cabe numa coluna estreita */}
-      <div role="group" aria-label="Condições de pagamento" className="mt-3 divide-y divide-border rounded-xl border border-border">
+      <div role="group" aria-label="Condições de pagamento" className="mt-3 divide-y divide-border rounded-xl cartao">
         {OPCOES_PAG.map((k) => {
           const pr = k === PAGAMENTO_FASES ? (atual === k && o.pagFases?.length ? o.pagFases : sugerido)
             : k === PAGAMENTO_MEDIDA ? (atual === k && o.pagFases?.length ? o.pagFases : prest) : prestacoes(k);
@@ -731,14 +731,14 @@ function EquipaNoOrcamento({ ctx, d, fechado, PD }: { ctx: Pick<Ctx, "S" | "A" |
   const mudar = fechado ? undefined : (e: EscolhasEquipa) => run(() => { for (const [k, v] of camposDasEscolhas(e)) A.campo(d.id, k, v); });
   if (!PD.tarefas.length) return null;
   return (
-    <section aria-label="A equipa da obra" className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
+    <section aria-label="A equipa da obra" className="space-y-4 rounded-2xl cartao p-4 sm:p-5">
       <div>
         <h3 className="text-[17px] font-semibold tracking-tight">A equipa da obra</h3>
         <p className="text-sm text-muted-foreground">Quem faz cada tarefa, nos dias do plano. A obra começa com esta equipa; as Operações ainda a podem acertar.</p>
       </div>
       <EquipaDaObra P={PD} S={S} negocio={d.id} escolhas={escolhas} mudar={mudar} calcular={(iso) => planoEmDatas(d, S, iso)}
         mudarInicio={fechado ? undefined : (iso) => run(() => A.inicioObra(d.id, iso))} />
-      <details className="group rounded-xl border border-border">
+      <details className="group rounded-xl cartao">
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium">
           Trocar o técnico de cada tarefa
           <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />

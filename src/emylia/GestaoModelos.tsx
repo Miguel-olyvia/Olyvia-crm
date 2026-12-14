@@ -299,7 +299,7 @@ function PainelModelo3D({ m, heranca, semHeranca, aGravar, erro, onGuardar, onCa
   const porque = aGravar ? "A guardar…" : modelo === m.modelo3d ? "Escolha outro modelo para guardar." : null;
   const classe = "min-h-11 text-[15px] aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
   return (
-    <div className={cn("mt-3 grid gap-3 rounded-xl border border-border bg-card p-3", ENTRA)}>
+    <div className={cn("mt-3 grid gap-3 rounded-xl cartao p-3", ENTRA)}>
       <CampoModelo3D valor={modelo} heranca={heranca} semHeranca={semHeranca} onChange={setModelo} nivel="modelo" ocupado={aGravar} erro={erro} />
       <div className="flex flex-wrap gap-2">
         <Button id={`gm3d-${m.id}`} className={classe} {...protegido(porque, `rz-gm3d-${m.id}`, () => onGuardar(modelo))}>Guardar modelo 3D</Button>

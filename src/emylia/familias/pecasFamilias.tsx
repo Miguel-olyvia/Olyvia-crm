@@ -49,7 +49,7 @@ export function ListasDeProblemas({ erros, avisos, rotuloErros, rotuloAvisos, vi
     </ul>
   );
   const ulAvisos = avisos.length > 0 && (
-    <ul aria-label={rotuloAvisos} className="grid gap-1 rounded-lg border border-border bg-muted px-3 py-2 text-[15px] text-foreground">
+    <ul aria-label={rotuloAvisos} className="grid gap-1 rounded-lg cartao bg-muted px-3 py-2 text-[15px] text-foreground">
       {avisos.map((a, i) => <li key={`${i}-${a}`}>Aviso: {a}</li>)}
     </ul>
   );

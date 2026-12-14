@@ -42,7 +42,7 @@ export function OrcamentoSimples(ctx: Ctx & { d: Negocio }) {
   // se mexe nas linhas e no plano (antes, uma coluna só: para ver a margem depois de mudar uma linha era preciso subir a página)
   const totalEl = (<>
       {/* Total e margem */}
-      <section aria-label="Total" className="rounded-2xl border border-border bg-card p-5">
+      <section aria-label="Total" className="rounded-2xl cartao p-5">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-sm text-muted-foreground">Total sem IVA</p>
@@ -116,7 +116,7 @@ export function OrcamentoSimples(ctx: Ctx & { d: Negocio }) {
               </div>
             )}
             {avisos.length > 0 && (
-              <div className="rounded-xl border border-border bg-card px-4 py-2">
+              <div className="rounded-xl cartao px-4 py-2">
                 <button type="button" onClick={() => setVerAvisos(!verAvisos)} aria-expanded={verAvisos} className="flex min-h-10 w-full items-center justify-between gap-2 text-left text-[15px] font-medium">
                   <span className="flex items-center gap-2"><AlertTriangle className="h-5 w-5 shrink-0 text-warning" aria-hidden="true" />Avisos ({avisos.length})</span>
                   <ChevronDown className={cn("h-4 w-4 transition-transform", verAvisos && "rotate-180")} aria-hidden="true" />

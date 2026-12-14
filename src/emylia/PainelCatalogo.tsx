@@ -191,7 +191,7 @@ export function ResumoProdutosFaixa({ total, semReferencia, semCategoria, semMar
 }
 
 /* ------------------------------------------------------------------ coluna 3: o desempenho */
-const CARTAO = "rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)]";
+const CARTAO = "rounded-2xl cartao p-4";
 function Cartao({ id, children, acao }: { id: PainelId; i?: number; children: ReactNode; acao?: ReactNode }) {
   const { t, I } = PAINEIS[id];
   return (

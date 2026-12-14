@@ -24,7 +24,7 @@ export function listaClientes(): void { memoria = { ...memoria, sel: null, sep: 
 /** O cliente de onde se abriu este negócio (o "voltar" da página do negócio leva de volta a ele), ou null. */
 export function clienteDeOrigem(dealId: number | null): string | null { return dealId !== null && memoria.negocio === dealId ? memoria.sel : null; }
 
-const CARTAO = "rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]";
+const CARTAO = "rounded-2xl cartao";
 const euros = (v: number) => eur(v) + " €";
 
 function Avatar({ nome, grande }: { nome: string; grande?: boolean }) {

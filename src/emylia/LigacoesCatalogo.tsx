@@ -288,7 +288,7 @@ function ListaGrupo({ g, onIr, onFechar }: { g: GrupoMapa; onIr: (r: Ref) => voi
   useEffect(() => { titulo.current?.focus(); titulo.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); }, [g.id]);
   const L = useMemo(() => { const qq = normal(q.trim()); return qq ? g.itens.filter((l) => normal(`${l.n} ${l.det}`).includes(qq)) : g.itens; }, [g, q]);
   return (
-    <section aria-labelledby="lig-lista-t" className="mt-8 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)] sm:p-6">
+    <section aria-labelledby="lig-lista-t" className="mt-8 rounded-2xl cartao p-4 sm:p-6">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 id="lig-lista-t" ref={titulo} tabIndex={-1} className="text-lg font-semibold outline-none">{g.titulo} <span className="font-normal text-muted-foreground">· {g.itens.length}</span></h3>
         <button type="button" onClick={onFechar} className="inline-flex min-h-11 items-center px-2 text-[15px] font-medium text-muted-foreground hover:text-foreground">Fechar a lista</button>
@@ -335,7 +335,7 @@ function Problemas({ P, onIr, parcial }: { P: Problema[]; onIr: (r: Ref) => void
           <section key={x.tipo} aria-label={x.t} className="mt-6">
             <h3 className="text-lg font-semibold">{x.t} <span className="font-normal text-muted-foreground">· {L.length}</span></h3>
             <p className={NOTA}>{x.d}</p>
-            <ul className="mt-2 divide-y divide-border rounded-2xl border border-border bg-card px-4 shadow-[var(--shadow-sm)]">
+            <ul className="mt-2 divide-y divide-border rounded-2xl cartao px-4">
               {L.slice(0, ver).map((p) => (
                 <li key={chaveRef(p.ref)}>
                   <button type="button" onClick={() => onIr(p.ref)} className="flex min-h-12 w-full items-center gap-3 py-2 text-left">
@@ -388,7 +388,7 @@ function EscolherCentro({ K, onIr, procurar, onProduto }: {
           className="h-11 w-full rounded-lg border border-input bg-card pl-10 pr-3 text-[15px] outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25" />
       </label>
       {q.trim() && (
-        <ul id="lig-resultados" aria-label="Resultados" className="absolute inset-x-0 top-12 z-30 max-h-96 divide-y divide-border overflow-y-auto rounded-xl border border-border bg-card shadow-lg">
+        <ul id="lig-resultados" aria-label="Resultados" className="absolute inset-x-0 top-12 z-30 max-h-96 divide-y divide-border overflow-y-auto rounded-xl cartao shadow-lg">
           {L.map((x) => (
             <li key={chaveRef(x.ref)}>
               <button type="button" onClick={() => { onIr(x.ref); setQ(""); }} className="flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left hover:bg-muted/60">

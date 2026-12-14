@@ -36,7 +36,7 @@ export function LinhaLivre({ ctx, d }: { ctx: Pick<Ctx, "A" | "run">; d: Negocio
     setDesc(""); setQ("1"); setUn("un"); setPu(""); setCusto(""); setIva(23); setErro(""); setAberto(false);
   };
   return (
-    <section aria-labelledby={`${id}-t`} className="mt-3 grid gap-3 rounded-2xl border border-border bg-card p-4 sm:grid-cols-4">
+    <section aria-labelledby={`${id}-t`} className="mt-3 grid gap-3 rounded-2xl cartao p-4 sm:grid-cols-4">
       <h3 id={`${id}-t`} className="text-[15px] font-semibold sm:col-span-4">Linha livre</h3>
       <label className="grid gap-1 sm:col-span-4">
         <span className="text-sm font-medium">Descrição</span>

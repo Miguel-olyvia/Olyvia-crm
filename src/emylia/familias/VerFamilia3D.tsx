@@ -78,7 +78,7 @@ function Vista({ familia, arvore, categoriasProduto, org }: VerFamilia3DProps) {
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] lg:items-start">
       <div className="relative min-w-0 lg:col-start-1 lg:row-span-3 lg:row-start-1">
         {arvore === null && (
-          <div className={cn("grid place-items-center rounded-xl border border-border bg-muted/50", ALTURA_3D)}>
+          <div className={cn("grid place-items-center rounded-xl cartao bg-muted/50", ALTURA_3D)}>
             <p role="status" className="text-[15px] text-muted-foreground">{t("catFamiliaVer.cena.preparar")}</p>
           </div>
         )}

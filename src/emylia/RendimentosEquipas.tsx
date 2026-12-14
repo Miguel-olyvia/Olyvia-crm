@@ -114,7 +114,7 @@ function CartaoRendimento({ def, soLer, texto, mudar, porChave, nomeDoAlvo, alvo
   const livres = opcoes.filter((o) => !pessoas.includes(o.alvo));
   const idBase = `rend-${def.tipo}`;
   return (
-    <li className="rounded-xl border border-border bg-card p-3 sm:p-4">
+    <li className="rounded-xl cartao p-3 sm:p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <h3 id={`${idBase}-t`} className="text-[15px] font-semibold">{def.nome}</h3>

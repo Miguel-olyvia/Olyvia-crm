@@ -40,7 +40,7 @@ export function InsightsConversa({ dados, tipo, compacto = false, onIrPara }: {
   const titulo = tipo === "chamada" ? (compacto ? "O que se soube na chamada" : "O que a Olyvia percebeu da chamada") : "O que a Olyvia percebeu da visita";
 
   return (
-    <section aria-label={titulo} className="rounded-xl border border-border bg-background p-4">
+    <section aria-label={titulo} className="rounded-xl cartao p-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <h3 className="flex items-center gap-2 text-[17px] font-semibold tracking-tight"><Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />{titulo}</h3>
         <span className={cn("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold", t.cor)}>
@@ -101,7 +101,7 @@ export function InsightsConversa({ dados, tipo, compacto = false, onIrPara }: {
 
       {/* 11/11: na visita, o levantamento à parte (o que vai para o orçamento e para a obra): escolhas peça a peça, medidas e valores */}
       {!compacto && (x.escolhas?.length || x.medidas?.length || x.valores?.length) ? (
-        <div className="mt-4 rounded-xl border border-border bg-card p-3">
+        <div className="mt-4 rounded-xl cartao p-3">
           <h4 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-muted-foreground"><ListChecks className="h-4 w-4" aria-hidden="true" />O levantamento</h4>
           {x.escolhas?.length ? (
             <ul className="divide-y divide-border" aria-label="Escolhas peça a peça">

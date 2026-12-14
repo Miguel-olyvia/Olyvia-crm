@@ -105,7 +105,7 @@ function NovaOpcao({ def, org, nomeInicial = "", aoCriar, fechar }: { def: Atrib
     aoCriar(r.v);
   };
   return (
-    <div className="grid gap-3 rounded-xl border border-border bg-card p-3 motion-safe:animate-in motion-safe:fade-in-0">
+    <div className="grid gap-3 rounded-xl cartao p-3 motion-safe:animate-in motion-safe:fade-in-0">
       <div className="grid gap-3 sm:grid-cols-2">
         <Campo rot="Nome da opção">{(id) => <input id={id} value={nome} onChange={(e) => setNome(e.target.value)} className={CAMPO} autoFocus />}</Campo>
         {def.temHex && (

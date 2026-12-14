@@ -14,7 +14,7 @@ import { aceitarSubmissao, mudarCampanha, rejeitarSubmissao } from "./campanhasS
 import { Chips, FOCO, ICONE_CANAL, euros } from "./pecasMarketing";
 import { Chip, numero } from "../pecas";
 
-const CAIXA = "rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]";
+const CAIXA = "rounded-2xl cartao";
 const BTN_ICONE = cn("grid h-11 w-11 shrink-0 place-items-center rounded-lg hover:bg-muted disabled:opacity-40", FOCO);
 
 function Seccao({ id, titulo, texto, children }: { id: string; titulo: string; texto?: string; children: React.ReactNode }) {

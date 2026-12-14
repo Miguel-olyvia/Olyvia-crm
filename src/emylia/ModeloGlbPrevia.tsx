@@ -19,7 +19,7 @@ class FalhaPrevia extends Component<{ aoTentarDeNovo: () => void; children: Reac
   render() {
     if (!this.state.falhou) return this.props.children;
     return (
-      <div className="grid justify-items-start gap-2 rounded-xl border border-border bg-muted/50 p-4">
+      <div className="grid justify-items-start gap-2 rounded-xl cartao bg-muted/50 p-4">
         <p role="status" className={NOTA}>Não foi possível abrir a pré-visualização 3D. Se a aplicação foi atualizada, recarregue a página.</p>
         <Button variant="outline" className="min-h-11 text-[15px]" onClick={this.props.aoTentarDeNovo}>Tentar de novo</Button>
       </div>

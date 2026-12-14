@@ -24,7 +24,7 @@ export function irParaLista(): void { memoria = { ...memoria, sel: null, nova: f
 export function pessoaDeOrigem(dealId: number | null): string | null { return dealId !== null && memoria.negocio === dealId ? memoria.sel : null; }
 const abrirDaFicha = (id: number): void => { memoria = { ...memoria, negocio: id }; };
 
-const LISTA = "divide-y divide-border rounded-2xl border border-border bg-card px-4 shadow-[var(--shadow-sm)] sm:px-5";
+const LISTA = "divide-y divide-border rounded-2xl cartao px-4 sm:px-5";
 const soDigitos = (t: string): string => t.replace(/\D/g, "");
 
 export function PessoasV1({ S, A, go, run }: Ctx) {

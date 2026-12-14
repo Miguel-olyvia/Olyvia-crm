@@ -62,7 +62,7 @@ export function ACaminho({ d }: { d: Negocio }) {
   const q = encodeURIComponent(morada);
   const BOTAO = "inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-background px-4 text-[15px] font-medium hover:border-primary/50 hover:bg-primary/[0.04]";
   return (
-    <section aria-label="A caminho da visita" className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)] sm:flex-row sm:items-center sm:justify-between">
+    <section aria-label="A caminho da visita" className="flex flex-col gap-3 rounded-2xl cartao p-4 sm:flex-row sm:items-center sm:justify-between">
       <p className="flex min-w-0 items-start gap-2 text-[15px]">
         <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
         <span className="min-w-0"><b className="font-semibold">A caminho</b>
@@ -246,7 +246,7 @@ export function EstudioNaVisita({ ctx, d, div: divDada, varias = false }: { ctx:
   return (
     <div className="space-y-4">
       {salvo ? (
-        <section aria-labelledby={`estudio-${d.id}`} className="grid gap-5 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-sm)] sm:grid-cols-[11rem_minmax(0,1fr)]">
+        <section aria-labelledby={`estudio-${d.id}`} className="grid gap-5 rounded-2xl cartao p-5 sm:grid-cols-[11rem_minmax(0,1fr)]">
           {/* a planta de como vai ficar, com as peças nas cores dos produtos */}
           {salvo.depois.paredes.length > 0 ? (
             <div className="mx-auto w-full max-w-[14rem] sm:max-w-none [&_figcaption]:sr-only">
@@ -389,7 +389,7 @@ export function FecharVisita({ ctx, d, blocos, decisao }: { ctx: Ctx; d: Negocio
         <h3 id={`conferir-${d.id}`} className="text-[17px] font-semibold tracking-tight">O que o Estúdio preencheu</h3>
         <p className="text-[15px] text-muted-foreground">Abra só o que quiser conferir ou corrigir.</p>
         {blocos.map((b) => (
-          <details key={b.id} className="group rounded-2xl border border-border bg-card p-4" open={!!b.falta || undefined}>
+          <details key={b.id} className="group rounded-2xl cartao p-4" open={!!b.falta || undefined}>
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3">
               <span className="min-w-0">
                 <span className="block text-[15px] font-semibold">{b.titulo}{b.falta ? <span className="ml-2 rounded-full bg-destructive/10 px-2 text-xs font-medium text-destructive">falta {b.falta}</span> : null}</span>
@@ -425,7 +425,7 @@ export function PlanoEstimado({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   };
   const mudarInicio = (dia: string) => { setInicio(dia); guardar(dia); };
   return (
-    <section aria-labelledby={`plano-${d.id}`} className="space-y-4 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-sm)]">
+    <section aria-labelledby={`plano-${d.id}`} className="space-y-4 rounded-2xl cartao p-5">
       <div>
         <h3 id={`plano-${d.id}`} className="flex items-center gap-2 text-[17px] font-semibold tracking-tight"><CalendarCheck className="h-5 w-5 text-primary" aria-hidden="true" />O plano da obra</h3>
         <p className="text-sm text-muted-foreground">Sai dos serviços das necessidades: as tarefas, o técnico livre de cada ofício e as datas. Ao fechar a visita, o orçamento e a obra seguem com ele.</p>

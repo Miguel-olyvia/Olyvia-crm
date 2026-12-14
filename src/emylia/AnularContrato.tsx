@@ -23,7 +23,7 @@ export function ConfirmarAnulacao({ ctx, d, fechar }: { ctx: Ctx; d: Negocio; fe
   const vd = !!d.orc?.vendaDireta, doc = vd ? `a venda VD 2026/${d.id}` : `o contrato CT 2026/${d.id}`, ec = d.obra.ec;
   if (!podeNeg(S.role, "contracts.cancel")) {
     return (
-      <div role="alertdialog" aria-label={`Anular ${oQueAnular(d)}`} className="mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4 animate-in fade-in-0">
+      <div role="alertdialog" aria-label={`Anular ${oQueAnular(d)}`} className="mt-4 flex flex-wrap items-center gap-3 rounded-xl cartao p-4 animate-in fade-in-0">
         <p className="flex-1 text-[15px]">Só a Direção anula contratos.</p>
         <Button variant="outline" onClick={fechar}>Cancelar</Button>
         <Button variant="outline" onClick={go(() => A.role("direcao"))}>Mudar para Direção</Button>

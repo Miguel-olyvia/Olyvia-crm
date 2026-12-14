@@ -445,7 +445,7 @@ export function ChamadaDireto({ ctx, d, grupos: gruposDoNegocio, modo = "chamada
   const doMais = (f: () => void) => () => { setMais(false); f(); };
 
   return (
-    <section aria-labelledby={`direto-${d.id}`} className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-sm)]">
+    <section aria-labelledby={`direto-${d.id}`} className="rounded-2xl cartao p-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 id={`direto-${d.id}`} className="flex items-center gap-2 text-lg font-semibold tracking-tight"><Mic className="h-5 w-5 text-primary" aria-hidden="true" />{T.titulo}</h2>
@@ -476,7 +476,7 @@ export function ChamadaDireto({ ctx, d, grupos: gruposDoNegocio, modo = "chamada
         </div>
       </div>
       {temMais && mais ? (
-        <div id={`direto-mais-${d.id}`} role="group" aria-label="Mais opções da gravação" className="mt-3 flex flex-wrap gap-2 rounded-xl border border-border bg-background p-2">
+        <div id={`direto-mais-${d.id}`} role="group" aria-label="Mais opções da gravação" className="mt-3 flex flex-wrap gap-2 rounded-xl cartao p-2">
           {podeVoz ? (
             <Button type="button" variant="outline" onClick={doMais(() => void registarVoz())} disabled={aGravarVoz !== null}>
               <UserRoundCheck className="h-4 w-4" aria-hidden="true" />{voz ? "Registar a minha voz outra vez" : "Registar a minha voz"}
@@ -580,7 +580,7 @@ export function ChamadaDireto({ ctx, d, grupos: gruposDoNegocio, modo = "chamada
           ) : null}
         </div>
       ) : !analiseVista && !aOuvir && !ocupado && fase !== "terminado" && (falas.length || falasGuardadas.length) ? (
-        <div className="mt-4 flex flex-col gap-3 rounded-xl border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-4 flex flex-col gap-3 rounded-xl cartao p-3 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-[15px]">A {modo === "visita" ? "visita" : "chamada"} está gravada, mas ainda não foi analisada.</p>
           <Button type="button" variant="outline" className="shrink-0" onClick={() => void analisar()}><Sparkles className="h-4 w-4" aria-hidden="true" />Analisar a conversa</Button>
         </div>
@@ -649,7 +649,7 @@ function ListaFalas({ falas, id, destaque, provisorias, seguir = false }: { fala
   }, [falas, seguir]);
   return (
     <div ref={caixa} onScroll={(e) => { const el = e.currentTarget; noFundo.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}
-      className="mt-2 max-h-72 space-y-1.5 overflow-y-auto overscroll-contain rounded-xl border border-border bg-background p-3 text-[15px]" aria-label="Transcrição">
+      className="mt-2 max-h-72 space-y-1.5 overflow-y-auto overscroll-contain rounded-xl cartao p-3 text-[15px]" aria-label="Transcrição">
       {falas.map((f, i) => {
         const provisoria = provisorias && !f.revista;
         return (

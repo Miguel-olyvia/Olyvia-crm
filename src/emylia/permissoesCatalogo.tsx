@@ -44,7 +44,7 @@ export const usePermissoesCatalogo = (): PermissoesCatalogo => useContext(Contex
 export function SoLeitura({ pode, aviso, children }: { pode: boolean; aviso: string; children: ReactNode }) {
   return (
     <>
-      {!pode && <p role="note" className="mt-4 rounded-lg border border-border bg-muted/40 px-3 py-2 text-[15px] text-muted-foreground">{aviso}</p>}
+      {!pode && <p role="note" className="mt-4 rounded-lg cartao bg-muted/40 px-3 py-2 text-[15px] text-muted-foreground">{aviso}</p>}
       <fieldset disabled={!pode} className="m-0 min-w-0 border-0 p-0">{children}</fieldset>
     </>
   );

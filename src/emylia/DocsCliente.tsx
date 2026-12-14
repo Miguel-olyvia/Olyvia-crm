@@ -123,7 +123,7 @@ export const linkPortal = (d: Negocio, _tipo: string, idBase?: string | null) =>
 /* ------------------------------------------------------------------ a folha */
 export function Folha({ titulo, numero, data: dt, children, carimbo }: { titulo: string; numero: string; data: string; children: ReactNode; carimbo?: string }) {
   return (
-    <article className="folha relative mx-auto w-full max-w-[760px] rounded-2xl border border-border bg-white p-6 text-[15px] text-slate-900 shadow-[0_8px_30px_rgb(16_24_40/0.08)] sm:p-10">
+    <article className="folha relative mx-auto w-full max-w-[760px] rounded-2xl cartao p-6 text-[15px] text-slate-900 shadow-[0_8px_30px_rgb(16_24_40/0.08)] sm:p-10">
       <header className="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200 pb-5">
         <div>
           <p className="text-xl font-semibold tracking-tight">{EMPRESA.nome}</p>
@@ -167,7 +167,7 @@ function ObraNaProposta({ S, d }: { S: Estado; d: Negocio }) {
       </div>
       <ol className="mt-3 grid gap-2 sm:grid-cols-2">
         {fases.map((f) => (
-          <li key={f.n} className="flex gap-3 rounded-xl border border-slate-200 p-3">
+          <li key={f.n} className="flex gap-3 rounded-xl cartao p-3">
             <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: COR_FASE[f.n] }} aria-hidden="true" />
             <span className="min-w-0">
               <span className="block font-medium">{f.n}. {f.nome}</span>
@@ -838,7 +838,7 @@ function AdendasDoContrato({ S, d }: { S: Estado; d: Negocio }) {
   if (!V) return null;
   const as = V.adendas;
   return (
-    <section aria-label="Adendas ao contrato" className="rounded-xl border border-slate-200 p-4">
+    <section aria-label="Adendas ao contrato" className="rounded-xl cartao p-4">
       <h3 className="font-semibold">Adendas ao contrato</h3>
       <p className="text-sm text-slate-600">Fazem parte deste contrato. O resto mantém-se.</p>
       <ul className="mt-3 divide-y divide-slate-200">
@@ -988,7 +988,7 @@ export function Partilhar({ ctx, d, tipo, children, estado, semContratoReal = fa
   };
   void ctx;
   const cartao = (
-      <div className="rounded-2xl border border-border bg-card p-4">
+      <div className="rounded-2xl cartao p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[15px] font-semibold">Partilhar {nome}</p>
           <span className="rounded-full bg-muted px-2.5 py-0.5 text-sm text-muted-foreground">{estado}</span>
@@ -1017,7 +1017,7 @@ export function Partilhar({ ctx, d, tipo, children, estado, semContratoReal = fa
           <div className="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-slate-300 bg-white/95 px-4 py-2.5 backdrop-blur">
             <p className="min-w-0 text-sm text-slate-600"><span className="font-semibold text-slate-900">{nome.replace(/^(a|o) /, "").replace(/^./, (c) => c.toUpperCase())}</span> · como {d.nome.split(" ")[0]} vê no portal · {estado}</p>
             <div className="flex items-center gap-1">
-              <div className="hidden items-center rounded-lg border border-slate-300 sm:flex" role="group" aria-label="Zoom">
+              <div className="hidden items-center rounded-lg cartao sm:flex" role="group" aria-label="Zoom">
                 <button type="button" aria-label="Diminuir" disabled={zoom <= 0.6} onClick={() => setZoom((z) => Math.max(0.6, Math.round((z - 0.1) * 10) / 10))} className="grid h-10 w-10 place-items-center rounded-l-lg text-slate-700 hover:bg-slate-100 disabled:opacity-40"><Minus className="h-4 w-4" /></button>
                 <button type="button" onClick={() => setZoom(1)} className="h-10 min-w-[4rem] px-2 text-sm tabular-nums text-slate-700 hover:bg-slate-100" aria-label="Repor o zoom">{Math.round(zoom * 100)}%</button>
                 <button type="button" aria-label="Aumentar" disabled={zoom >= 1.6} onClick={() => setZoom((z) => Math.min(1.6, Math.round((z + 0.1) * 10) / 10))} className="grid h-10 w-10 place-items-center rounded-r-lg text-slate-700 hover:bg-slate-100 disabled:opacity-40"><Plus className="h-4 w-4" /></button>

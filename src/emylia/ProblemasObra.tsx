@@ -136,7 +136,7 @@ function TratarProblema({ ctx, d, conversa, origem, inicial, fechar }: { ctx: Ct
         <legend className="text-[15px] font-medium">Que tarefas o resolvem?</legend>
         <ul className="mt-2 space-y-3">
           {T.map((x, i) => (
-            <li key={i} className="grid gap-3 rounded-xl border border-border p-3 sm:grid-cols-[1fr_7rem_14rem_auto] sm:items-end">
+            <li key={i} className="grid gap-3 rounded-xl cartao p-3 sm:grid-cols-[1fr_7rem_14rem_auto] sm:items-end">
               <label className="block space-y-1"><span className="text-sm text-muted-foreground">O trabalho</span>
                 <input value={x.n} onChange={(e) => mudar(i, { n: e.target.value })} placeholder="Ex.: refazer a junta do duche" className={ENTRADA} /></label>
               <label className="block space-y-1"><span className="text-sm text-muted-foreground">Horas</span>

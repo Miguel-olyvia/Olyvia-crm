@@ -129,7 +129,7 @@ export function ExpedirDialogo({ p, aoFechar, aoFeito }: { p: Po; aoFechar: () =
               </Button>
             )}
           </div>
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="overflow-x-auto rounded-lg cartao">
             <table className="w-full text-[15px]">
               <caption className="sr-only">Quantidades a expedir por linha (máximo = o que falta expedir)</caption>
               <thead className="bg-muted/50 text-left text-sm text-muted-foreground">
@@ -175,7 +175,7 @@ export function GuiaRemessaDialogo({ p, e, s, empresa, aoFechar }: { p: Po; e: E
           <DialogTitle>Guia de remessa {e.guia}</DialogTitle>
           <DialogDescription className="text-[15px]">Documento de demonstração do protótipo.</DialogDescription>
         </DialogHeader>
-        <article aria-label={`Guia de remessa ${e.guia}`} className="grid gap-4 rounded-lg border bg-background p-4 text-[15px]">
+        <article aria-label={`Guia de remessa ${e.guia}`} className="grid gap-4 rounded-lg cartao p-4 text-[15px]">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <p className="text-lg font-semibold">{s.name}</p>

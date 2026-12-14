@@ -11,7 +11,7 @@ interface KpiProps {
   aoClicar?: () => void;
 }
 
-const BASE = "block min-h-11 w-full rounded-xl border border-border bg-card p-4 text-left";
+const BASE = "block min-h-11 w-full rounded-xl cartao p-4 text-left";
 const FOCO = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 
 export function Kpi({ rotulo, valor, nota, acaoRotulo, aoClicar }: KpiProps) {
@@ -24,7 +24,7 @@ export function Kpi({ rotulo, valor, nota, acaoRotulo, aoClicar }: KpiProps) {
   );
   if (!aoClicar) return <div className={BASE}>{corpo}</div>;
   return (
-    <button type="button" onClick={aoClicar} className={cn(BASE, "cursor-pointer transition-colors duration-150 hover:border-foreground motion-reduce:transition-none", FOCO)}>
+    <button type="button" onClick={aoClicar} className={cn(BASE, "cursor-pointer transition-colors duration-150 hover:bg-muted/50 motion-reduce:transition-none", FOCO)}>
       {corpo}
       {acaoRotulo && <span className="sr-only">. {acaoRotulo}</span>}
     </button>

@@ -59,7 +59,7 @@ export function HistoricoNegocio({ d, inicio = HIST_INICIO, cartao }: { d: Negoc
       )}
     </section>
   );
-  return cartao ? <aside aria-label="Histórico do negócio" className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-sm)]">{corpo}</aside> : corpo;
+  return cartao ? <aside aria-label="Histórico do negócio" className="rounded-2xl cartao p-5">{corpo}</aside> : corpo;
 }
 
 export function ResumoNegocio({ d, S, passos, ver, irFase, semHistorico }: {
@@ -78,7 +78,7 @@ export function ResumoNegocio({ d, S, passos, ver, irFase, semHistorico }: {
   const iva = d.orc ? totaisIva(d, S) : null;
   const fases = fasesDoNegocio(d, passos);
   return (
-    <aside aria-label="Resumo do negócio" className="space-y-6 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-sm)]">
+    <aside aria-label="Resumo do negócio" className="space-y-6 rounded-2xl cartao p-5">
       <section aria-labelledby={`seguir-${d.id}`}>
         <h3 id={`seguir-${d.id}`} className={TITULO}>A seguir</h3>
         <p className="mt-2 text-[15px] font-medium leading-snug text-foreground">{p.done ? "Negócio fechado" : p.t}</p>

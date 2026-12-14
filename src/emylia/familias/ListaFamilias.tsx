@@ -25,7 +25,7 @@ export function ListaFamilias({ familias, podeEditar, aAbrir, onEditar, onApagar
   return (
     <ul aria-label={t("catFamilias.lista.rotulo")} className="grid gap-2">
       {familias.map((f) => (
-        <li key={f.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3">
+        <li key={f.id} className="flex flex-wrap items-center gap-3 rounded-xl cartao p-3">
           <div className="min-w-0 flex-1">
             <p className="break-words text-base font-semibold">
               <Link to={caminhoFamilia(f.id)} className="rounded-sm hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">{f.nome}</Link>

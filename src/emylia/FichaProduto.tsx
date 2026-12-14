@@ -28,7 +28,7 @@ import {
   type FichaProdutoReal, type FornecedorLigado,
 } from "./fichaProdutoDados";
 
-const CARTAO = "rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)] sm:p-6";
+const CARTAO = "rounded-2xl cartao p-4 sm:p-6";
 const NOTA = "text-[15px] text-muted-foreground";
 const ENTRADA_TXT = "h-11 w-full rounded-lg border border-input bg-card px-3 text-[15px] outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25";
 const LINK = "inline-flex min-h-11 items-center gap-1.5 text-left text-[15px] font-medium text-primary underline-offset-4 hover:underline disabled:opacity-60";
@@ -189,7 +189,7 @@ function FotosProduto({ fotos, nome }: { fotos?: string[]; nome: string }) {
   return (
     <ul className="mt-4 flex flex-wrap gap-3" aria-label={`Fotos de ${nome}`}>
       {vis.map((u, i) => (
-        <li key={u} className={cn("overflow-hidden rounded-xl border border-border bg-muted", i === 0 ? "h-32 w-32" : "h-20 w-20")}>
+        <li key={u} className={cn("overflow-hidden rounded-xl cartao bg-muted", i === 0 ? "h-32 w-32" : "h-20 w-20")}>
           <img src={u} alt={i === 0 ? `${nome} (foto principal)` : `${nome} (foto ${i + 1})`} loading="lazy" decoding="async"
             onError={() => setFalhadas((f) => [...f, u])} className="h-full w-full object-cover" />
         </li>
@@ -543,7 +543,7 @@ function Ligar({ p, real, q0, fechar, anunciar, ligado }: { p: Produto; real: Fi
             </ul>
           )}
           {escolher && (
-            <fieldset className="mt-4 rounded-xl border border-border p-3">
+            <fieldset className="mt-4 rounded-xl cartao p-3">
               <legend className="px-1 text-[15px] font-medium">Este produto tem várias ligações a {forn.name}: qual fica com o artigo {escolher.item.supplier_ref}?</legend>
               {escolher.rows.map((r) => (
                 <label key={r.id} className="flex min-h-11 items-center gap-2 text-[15px]">

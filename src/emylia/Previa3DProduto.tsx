@@ -194,7 +194,7 @@ function Corpo({ nome, sub, no, arvore, medida, cor, textura, modelo3d, medidaRe
       {/* 26/11: o 3D é um filho directo da grelha (e não do contentor das zonas e medidas): por baixo de 1280 px (uma só coluna) fica PRESO no topo do ecrã, com altura limitada, enquanto o painel «Aspeto 3D» rola por baixo (escolhe-se a cor a ver a peça).
           O ecrã que rola é o <main> do Layout (fixed, overflow-auto), por isso `top-0`. Ao lado (≥ 1280 px, xl: com o menu lateral do catálogo aberto a ficha tem ~940 px, e a 1024 px só ~625 px, o 3D ficava com 177 px) volta ao fluxo normal. Sem painel «Aspeto 3D», nada fica preso. */}
       <div className={cn("min-w-0", mostrarAspeto && "sticky top-0 z-10 bg-card pb-2 xl:static xl:z-auto xl:col-start-1 xl:row-start-1 xl:bg-transparent xl:pb-0")}>
-      <div className={cn("relative overflow-hidden rounded-xl border border-border bg-muted/50", mostrarAspeto ? "h-[min(16rem,36vh)] sm:h-[min(18rem,40vh)] xl:h-80" : alturaClasse)}>
+      <div className={cn("relative overflow-hidden rounded-xl cartao bg-muted/50", mostrarAspeto ? "h-[min(16rem,36vh)] sm:h-[min(18rem,40vh)] xl:h-80" : alturaClasse)}>
         <div ref={grupo3d} role="group" aria-label="Pré-visualização 3D do produto" aria-describedby={idAjuda} tabIndex={0} onKeyDown={aoTeclar}
           onFocus={() => setFoco(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFoco(false); }}
           onPointerEnter={() => setDentro(true)} onPointerLeave={() => setDentro(false)} onPointerDown={(e) => { setDentro(true); e.currentTarget.focus(); }}
@@ -277,7 +277,7 @@ function Corpo({ nome, sub, no, arvore, medida, cor, textura, modelo3d, medidaRe
 export function Previa3DProduto(props: Previa3DProdutoProps) {
   const [tentativa, setTentativa] = useState(0);
   const alternativa = (
-    <div className={cn("grid place-items-center content-center gap-2 rounded-xl border border-border bg-muted/50 p-4 text-center", props.alturaClasse ?? ALTURA_OMISSAO)}>
+    <div className={cn("grid place-items-center content-center gap-2 rounded-xl cartao bg-muted/50 p-4 text-center", props.alturaClasse ?? ALTURA_OMISSAO)}>
       <Estado texto={MSG_FALHA} />
       <button type="button" onClick={() => setTentativa((n) => n + 1)}
         className="inline-flex min-h-11 items-center rounded-lg border border-input bg-card px-4 text-[15px] font-medium transition-colors hover:bg-muted focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/25">

@@ -107,7 +107,7 @@ export function ProdutosDaVersao({ ctx, d, ant }: { ctx: Ctx; d: Negocio; ant: V
             <p className="text-sm font-medium text-muted-foreground">Materiais do modelo · estimativa</p>
             <p className="text-sm text-muted-foreground">Escolha um produto e a estimativa dessa parte desce sozinha</p>
           </div>
-          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card">
+          <ul className="divide-y divide-border overflow-hidden rounded-2xl cartao">
             {partes.map((pt) => (
               <LinhaParte key={pt.d} pt={pt} preco={pt.preco * escala}
                 escolher={pt.raiz ? () => setJanela({ k: "parte", parte: pt }) : undefined}

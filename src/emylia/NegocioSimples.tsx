@@ -178,7 +178,7 @@ export function NegocioSimples(ctx: Ctx & { ajustarPassos?: (passos: Passo[], d:
 
       {/* 9/11 (Rúben, telemóvel): o cabeçalho mais baixo: sem o ícone grande da fase e com o "Mais" ao lado do nome (era uma linha só para ele) */}
       {tudo && <TudoDoNegocio ctx={ctx} d={d} fechar={() => setTudo(false)} irPara={(n) => { setTudo(false, { substituir: true }); setVer(n < d.fase ? n : null); window.scrollTo({ top: 0 }); }} />}
-      <header className="mt-1 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)] sm:mt-2 sm:p-6">
+      <header className="mt-1 rounded-2xl cartao p-4 sm:mt-2 sm:p-6">
         <div className="flex items-start justify-between gap-3 sm:gap-4">
           <div className="flex min-w-0 items-center gap-4">
             <IconeFase fase={d.fase} tam="lg" className="hidden sm:grid" />
@@ -202,7 +202,7 @@ export function NegocioSimples(ctx: Ctx & { ajustarPassos?: (passos: Passo[], d:
                 <MoreHorizontal className="h-5 w-5" aria-hidden="true" />
               </button>
               {mais && (
-                <div id="mais-acoes" className="absolute right-0 z-20 mt-1 flex min-w-56 flex-col rounded-xl border border-border bg-card p-1.5 shadow-[var(--shadow-md)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150 [&>button]:justify-start [&>button]:rounded-lg [&>button]:px-3 [&>button]:text-left [&>button:hover]:bg-muted">
+                <div id="mais-acoes" className="absolute right-0 z-20 mt-1 flex min-w-56 flex-col rounded-xl cartao p-1.5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150 [&>button]:justify-start [&>button]:rounded-lg [&>button]:px-3 [&>button]:text-left [&>button:hover]:bg-muted">
                   {/* o que o cliente vê: 23/10, só para ver (antes a equipa aceitava e assinava por ele, sem rasto de quem foi) */}
                   {verCliente && (
                     <button type="button" onClick={() => { setMais(false); setPortal(true); }} className="inline-flex min-h-11 items-center gap-2 text-[15px] text-foreground">
@@ -308,7 +308,7 @@ export function NegocioSimples(ctx: Ctx & { ajustarPassos?: (passos: Passo[], d:
 
 
       {d.fase <= 1 && !d.perdido && ver === null && (
-        <div className="mt-6 flex flex-col gap-3 rounded-xl border border-border bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-6 flex flex-col gap-3 rounded-xl cartao px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <span className="text-[15px]">{naChamada
             ? "A Lead e o Contacto numa só página, com o que se sabe do cliente ao lado."
             : "A chamada deu para tudo? Preencha a Lead e o Contacto numa só página."}</span>
@@ -340,7 +340,7 @@ export function NegocioSimples(ctx: Ctx & { ajustarPassos?: (passos: Passo[], d:
                 // no portátil: os documentos por baixo dos passos (antes, o espaço por baixo da lista ficava vazio)
                 : <div className="hidden space-y-4 lg:sticky lg:top-6 lg:block">
                     <Lateral d={d} passos={passos} ativo={ativo} setAtivo={setAtivo} comFim={comFim} solto />
-                    <DocumentosDoNegocio d={d} className="rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)]" />
+                    <DocumentosDoNegocio d={d} className="rounded-2xl cartao p-4" />
                   </div>}
               antes={caminhoNoMeio && d.fase >= 5 ? caminhoEAdendas : null}
               depois={caminhoNoMeio && d.fase === 4 ? caminhoEAdendas : null}
@@ -353,7 +353,7 @@ export function NegocioSimples(ctx: Ctx & { ajustarPassos?: (passos: Passo[], d:
               <div className="mt-6 space-y-8">
                 {/* Na Visita já feita, a pergunta natural: "e se quiser mudar isto?" */}
                 {ver === 2 && d.fase === 3 && d.orc && !d.orc.aceite && (
-                  <div className="space-y-3 rounded-2xl border border-border bg-muted/40 p-4">
+                  <div className="space-y-3 rounded-2xl cartao bg-muted/40 p-4">
                     <p className="text-[15px]">{d.orc.enviada
                       ? "Precisa de mudar a visita? A proposta já está com o cliente: faz-se uma nova versão."
                       : "Precisa de mudar alguma coisa? Volte à visita: o orçamento refaz-se quando a fechar."}</p>
@@ -435,7 +435,7 @@ type Lat = (passos: Passo[], ativo: number, setAtivo: (i: number) => void, comFi
 function Lateral({ d, passos, ativo, setAtivo, comFim, solto }: { d: Negocio; passos: Passo[]; ativo: number; setAtivo: (i: number) => void; comFim: boolean; solto?: boolean }) {
   const reduzir = useReduzir();
   return (
-    <nav aria-label="Passos desta fase" className={cn("rounded-2xl border border-border bg-card p-3 shadow-[var(--shadow-sm)]", !solto && "hidden lg:sticky lg:top-6 lg:block")}>
+    <nav aria-label="Passos desta fase" className={cn("rounded-2xl cartao p-3", !solto && "hidden lg:sticky lg:top-6 lg:block")}>
       {passos.length > 0 && (
         <>
           <h2 className="px-3 text-sm font-medium text-muted-foreground">{FASES[d.fase]}</h2>
@@ -694,7 +694,7 @@ function ConfirmarPerda({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   const [obs, setObs] = useState("");
   const id = `perda-obs-${d.id}`;
   return (
-    <div role="alertdialog" aria-label="Confirmar" className="mt-4 space-y-3 rounded-xl border border-border bg-card p-4 animate-in fade-in-0">
+    <div role="alertdialog" aria-label="Confirmar" className="mt-4 space-y-3 rounded-xl cartao p-4 animate-in fade-in-0">
       <p className="text-[15px]">Marcar como perdido? Sai do quadro, mas fica no histórico.</p>
       <div className="grid gap-1.5">
         <label htmlFor={id} className="text-[15px] font-medium">Observações</label>

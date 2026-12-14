@@ -136,7 +136,7 @@ export function TrabalhosAMais(ctx: Ctx & { d: Negocio }) {
   }
 
   return (
-    <section aria-labelledby={`tam-${d.id}`} className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-sm)] sm:p-6">
+    <section aria-labelledby={`tam-${d.id}`} className="mt-6 rounded-2xl cartao p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 id={`tam-${d.id}`} className="text-xl font-semibold tracking-tight">Trabalhos a mais</h2>
@@ -151,7 +151,7 @@ export function TrabalhosAMais(ctx: Ctx & { d: Negocio }) {
             const E = estadoAdenda(a), TA = totaisAdenda(a), dd = diasAdenda(a.linhas), v = versaoAdenda(a);
             const temContrato = a.estado === "assinada" || (a.estado === "aceite" && a.contrato === "enviado");
             return (
-              <li key={a.n} className="rounded-xl border border-border p-4" aria-label={`Adenda ${a.n}`}>
+              <li key={a.n} className="rounded-xl cartao p-4" aria-label={`Adenda ${a.n}`}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[15px] font-semibold">{a.n}{v > 1 ? ` · v${v}` : ""} · {a.linhas.map((x) => x.n).join(", ")}</p>
@@ -187,7 +187,7 @@ export function TrabalhosAMais(ctx: Ctx & { d: Negocio }) {
       )}
 
       {novo && (
-        <div className="mt-4 space-y-4 rounded-xl border border-border p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200" aria-label={aEditar ? `Mudar a adenda ${aEditar.n}` : "Nova adenda"} role="group">
+        <div className="mt-4 space-y-4 rounded-xl cartao p-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200" aria-label={aEditar ? `Mudar a adenda ${aEditar.n}` : "Nova adenda"} role="group">
           {aEditar?.pedidoCliente && <p className="rounded-xl bg-warning/10 px-3 py-2 text-[15px]">A versão {versaoAdenda(aEditar) + 1} da adenda {aEditar.n}, com o que o cliente pediu: {[...aEditar.pedidoCliente.motivos, aEditar.pedidoCliente.nota ? `«${aEditar.pedidoCliente.nota}»` : ""].filter(Boolean).join(", ")}. A v{versaoAdenda(aEditar)} fica guardada.</p>}
           {!aEditar && (
             <fieldset>

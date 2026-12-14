@@ -53,7 +53,7 @@ export function InicioPortal({ s, empresa, irEncomendas, irCatalogo }: { s: Forn
       </Card>
       <section className="space-y-3" aria-labelledby="pf-empresas">
         <h2 id="pf-empresas" className="text-base font-semibold text-foreground">Empresas com acesso</h2>
-        <div className="rounded-lg border bg-background p-4">
+        <div className="rounded-lg cartao p-4">
           <p className="truncate text-[15px] font-medium text-foreground">{empresa}</p>
           <p className="text-sm text-muted-foreground">{plural(L.length, "encomenda no portal", "encomendas no portal")}</p>
         </div>
@@ -103,7 +103,7 @@ export function EncomendasPortal({ s, filtro, setFiltro, abrir }: { s: Fornecedo
               </li>
             ))}
           </ul>
-          <div className="hidden overflow-x-auto rounded-lg border bg-background md:block">
+          <div className="hidden overflow-x-auto rounded-lg cartao md:block">
             <Table>
               <TableHeader>
                 <TableRow><TableHead>Encomenda</TableHead><TableHead>Data</TableHead><TableHead>Entrega prevista</TableHead><TableHead>Estado</TableHead><TableHead className="text-right">Linhas</TableHead><TableHead className="text-right">Total</TableHead><TableHead><span className="sr-only">Abrir</span></TableHead></TableRow>

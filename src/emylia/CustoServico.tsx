@@ -11,7 +11,7 @@ import { anoPerfil, custoReceita, custosDe, horaPerfil, origemHora, perfilIdDe, 
 
 function Bloco({ icone, cor, titulo, total, children }: { icone: ReactNode; cor: string; titulo: string; total: string; children: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-border bg-card p-4">
+    <section className="rounded-2xl cartao p-4">
       <header className="flex items-center gap-3">
         <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl", cor)}>{icone}</span>
         <h3 className="flex-1 text-[15px] font-semibold">{titulo}</h3>

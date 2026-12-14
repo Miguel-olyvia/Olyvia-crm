@@ -45,7 +45,7 @@ export function RevisaoContrato({ ctx, d, a }: { ctx: Ctx; d: Negocio; a?: Adend
             O cliente pediu alterações {pedido.clausulas.length === 1 ? "a uma cláusula" : `a ${pedido.clausulas.length} cláusulas`} ({pedido.q}). Reescreva cada uma (ou mantenha o texto) e valide: a versão {versao} vai depois ao cliente pelo comercial.
           </p>
           {!juridico && (
-            <p className="mt-3 rounded-xl border border-border bg-muted/40 px-4 py-3 text-[15px]">
+            <p className="mt-3 rounded-xl cartao bg-muted/40 px-4 py-3 text-[15px]">
               Este passo é do Jurídico.{" "}
               <button type="button" onClick={() => run(() => A.role("juridico"))} className="font-medium text-primary underline-offset-4 hover:underline">Mudar para {PAPEIS.juridico.n}</button>
             </p>

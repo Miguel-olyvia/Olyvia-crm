@@ -21,7 +21,7 @@ import { catalogoParcial, orgDoCatalogoLido } from "./real/catalogoLeve";
 import { usePesquisaProdutos } from "./real/pesquisaProdutos";
 import { consumiveisConhecidos, criarTarefa, criarTarefaInterna, diaMinimo, diaMinimoAntecipado, materiaisDoServico, oficioDe, tempoDoServico, type NovaTarefa as DadosTarefaNova } from "./tarefasValidador";
 
-const CARTAO = "rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]";
+const CARTAO = "rounded-2xl cartao";
 /** As unidades de área e de comprimento: começam em 5 e andam de 5 em 5. */
 const POR_5 = /^(m²|ml|m)$/;
 const dias = (n: number) => `${nfmt(n)} ${n === 1 ? "dia" : "dias"}`;
@@ -47,7 +47,7 @@ export function EditorMateriais({ mats, mudar }: { mats: MatTarefa[]; mudar: (m:
       {mats.length > 0 ? (
         <ul className="grid gap-2 sm:grid-cols-2" aria-label="Materiais da tarefa">
           {mats.map((m, k) => (
-            <li key={m.n} className="flex items-center gap-2.5 rounded-xl border border-border bg-background p-2 pl-2.5 animate-in fade-in-0 zoom-in-95 duration-200">
+            <li key={m.n} className="flex items-center gap-2.5 rounded-xl cartao p-2 pl-2.5 animate-in fade-in-0 zoom-in-95 duration-200">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"><Package className="h-4 w-4" aria-hidden="true" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-medium leading-tight">{m.n}</span>

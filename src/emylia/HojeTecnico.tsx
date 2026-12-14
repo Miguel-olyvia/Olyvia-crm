@@ -49,7 +49,7 @@ import type { Mat } from "./obraOps";
 const MinhaAgenda = lazy(() => import("./equipa/MinhaAgenda"));
 
 const saudacao = (h: number) => (h < 12 ? "Bom dia" : h < 20 ? "Boa tarde" : "Boa noite");
-const CARTAO = "rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]";
+const CARTAO = "rounded-2xl cartao";
 const RAPIDAS = ["Correu como previsto.", "Falta acabar amanhã."];
 
 /** 03/12 (supervisor de obra): as tarefas feitas do técnico, por validar, nas obras onde quem vê pode validar (planeia a obra, ou é o
@@ -639,7 +639,7 @@ function PedidoDoCliente({ ctx, d, ti, fechar }: { ctx: Ctx; d: Negocio; ti: num
   const planeia = podeNeg(S.role, "obra.planear");
   const t = d.obra.plano!.tasks[ti];
   return (
-    <div role="group" aria-label="O cliente pediu uma alteração" className="space-y-4 rounded-2xl border border-border bg-card p-4 animate-in fade-in-0 slide-in-from-top-1 sm:p-5">
+    <div role="group" aria-label="O cliente pediu uma alteração" className="space-y-4 rounded-2xl cartao p-4 animate-in fade-in-0 slide-in-from-top-1 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <p className="flex items-center gap-2 text-base font-semibold"><MessageSquare className="h-5 w-5 text-primary" aria-hidden="true" />O cliente pediu uma alteração</p>
         <button type="button" onClick={fechar} aria-label="Fechar" className="grid h-11 w-11 place-items-center rounded-lg text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
@@ -728,7 +728,7 @@ function Preparacao({ ctx, d, ti, mats: dados }: { ctx: Ctx; d: Negocio; ti: num
       {mats.length > 0 && (
         <div>
           <p className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground"><Package className="h-4 w-4" aria-hidden="true" />Material desta fase</p>
-          <ul className="mt-1.5 divide-y divide-border rounded-xl border border-border">
+          <ul className="mt-1.5 divide-y divide-border rounded-xl cartao">
             {mats.map((m, k) => (
               <li key={`${m.n}:${k}`} className="flex items-center justify-between gap-3 px-3 py-2 text-[15px]">
                 <span className="min-w-0">{m.n}</span>
@@ -850,7 +850,7 @@ function AgoraDoTecnico({ ctx, eu }: { ctx: Ctx; eu: string }) {
   };
   return (
     <div role="region" aria-label="O próximo passo" className="sticky bottom-[4.75rem] z-20 mt-4 sm:hidden">
-      <div className="flex items-center gap-3 rounded-2xl border border-border bg-card/95 py-2 pl-4 pr-2 shadow-[var(--shadow-lg)] backdrop-blur supports-[backdrop-filter]:bg-card/85">
+      <div className="flex items-center gap-3 rounded-2xl cartao py-2 pl-4 pr-2 shadow-[var(--shadow-lg)] backdrop-blur supports-[backdrop-filter]:bg-card/85">
         <div className="min-w-0 flex-1">
           <p className="text-xs font-semibold uppercase tracking-[0.1em] text-primary">Agora{depois > 0 ? ` · depois mais ${depois}` : ""}</p>
           <p className="truncate text-[15px] font-medium leading-snug" title={t.nome}>{nomeDaTarefa(t)}</p>

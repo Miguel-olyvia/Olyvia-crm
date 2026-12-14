@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { ENTRADA } from "./PainelCatalogo";
 import { CAMPO } from "./pecasForm";
 
-export const LISTA = "divide-y divide-border rounded-2xl border border-border bg-card px-4 shadow-[var(--shadow-sm)] sm:px-5";
+export const LISTA = "divide-y divide-border rounded-2xl cartao px-4 sm:px-5";
 export const NOTA = "text-[15px] text-muted-foreground";
 // Os valores à direita da linha (preço, custo, margem). No telemóvel passam para uma linha própria por baixo do nome, lado a lado,
 // para o nome não ficar espremido numa coluna estreita; a partir de sm voltam a ser a coluna da direita.

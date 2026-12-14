@@ -85,7 +85,7 @@ export function PainelAspeto3D({ zonaFixa, zonasDoModelo, pintadaPor, atributos,
   };
 
   return (
-    <section aria-labelledby={`${id}-t`} aria-busy={ocupado} className="grid gap-3 rounded-xl border border-border bg-card p-3">
+    <section aria-labelledby={`${id}-t`} aria-busy={ocupado} className="grid gap-3 rounded-xl cartao p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id={`${id}-t`} className="text-[15px] font-semibold">Aspeto 3D</h3>
         {lig && podeEditar && (

@@ -48,7 +48,7 @@ export function PassoAtributosFamilia({ produtos, estados, itens, nomes, eixos, 
         ? <p className={NOTA}>Estes produtos não têm atributos reconhecidos: corrija-os no produto do catálogo.</p>
         : (
           <div className="grid gap-3 sm:grid-cols-2">
-            <fieldset aria-describedby={descricao} className="grid min-w-0 content-start gap-2 rounded-xl border border-border p-3">
+            <fieldset aria-describedby={descricao} className="grid min-w-0 content-start gap-2 rounded-xl cartao p-3">
               <legend className="px-1 text-[15px] font-semibold">Atributo das bolinhas de cor</legend>
               <div className="flex flex-wrap gap-2">
                 {nomes.map((n) => (
@@ -61,7 +61,7 @@ export function PassoAtributosFamilia({ produtos, estados, itens, nomes, eixos, 
                 </label>
               </div>
             </fieldset>
-            <fieldset aria-describedby={descricao} className="grid min-w-0 content-start gap-2 rounded-xl border border-border p-3">
+            <fieldset aria-describedby={descricao} className="grid min-w-0 content-start gap-2 rounded-xl cartao p-3">
               <legend className="px-1 text-[15px] font-semibold">Atributos do seletor de medida</legend>
               <div className="flex flex-wrap gap-2">
                 {nomes.filter((n) => n !== eixos.cor).map((n) => (

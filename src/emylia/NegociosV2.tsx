@@ -116,7 +116,7 @@ export function NegociosV2({ S, A, go, q, setQ: setQOpcional, seletor }: Ctx & {
     // Uma só fonte para a marca "exemplo" e para a ação: um negócio sem página própria abre o painel, os da seed abrem o negócio.
     const deExemplo = semPaginaPropria(c);
     return (
-      <li key={c.id} className={cn("cartaoq rounded-xl border border-border bg-card", `f-${c.doc}`)}>
+      <li key={c.id} className={cn("cartaoq rounded-xl cartao", `f-${c.doc}`)}>
         <button type="button" onClick={(e) => abrirCartao(c, e.currentTarget)}
           className="group block min-h-11 w-full rounded-xl p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
           <span className="mb-2 flex items-center gap-2 text-[15px] text-muted-foreground">

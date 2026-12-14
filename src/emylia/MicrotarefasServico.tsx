@@ -119,7 +119,7 @@ export function MicrotarefasServico({ sid, nome, oficio, fase, pode, S, obras, r
   const horasAntes = gravada.reduce((a, m) => a + (m.horas ?? 0), 0);
 
   return (
-    <section aria-labelledby="micro-servico" className="mt-6 rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-sm)]">
+    <section aria-labelledby="micro-servico" className="mt-6 rounded-2xl cartao p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="micro-servico" className="flex items-center gap-2 text-xl font-semibold tracking-tight"><ListChecks className="h-5 w-5 text-primary" aria-hidden="true" />Microtarefas</h2>
         {L.length > 0 && <span className="text-[16px] font-medium tabular-nums">{L.length} · {nfmt(horasTotal)} h</span>}
@@ -221,7 +221,7 @@ export function MicrotarefasServico({ sid, nome, oficio, fase, pode, S, obras, r
               <span><b className="block font-medium">Atualizar nas obras</b><span className="text-sm text-muted-foreground">As obras passam à lista nova. O que o técnico já marcou fica.</span></span>
             </button>
           </div>
-          <ul className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-border p-1.5 text-[15px]" aria-label="Obras com este serviço">
+          <ul className="max-h-48 space-y-1 overflow-y-auto rounded-xl cartao p-1.5 text-[15px]" aria-label="Obras com este serviço">
             {ordenadas(pergunta ?? []).map((o) => {
               const k = marcadasNaObra(o), fixa = o.tarefas.some((i) => o.obra.plano?.tasks[i]?.microFixa);
               return (
@@ -288,7 +288,7 @@ export function LigarMicrotarefas({ itens, horas, fase, pode }: {
       </div>
       {aberto && (
         <div className="mt-3">
-          <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <div className="overflow-x-auto rounded-xl cartao">
             <table className="w-full text-[15px]">
               <thead><tr className="border-b border-border text-left text-sm text-muted-foreground">
                 <th className="px-3 py-2 font-medium">Ligar</th><th className="px-3 py-2 font-medium">Serviço</th><th className="px-3 py-2 font-medium">Tarefas do Infraspeak</th>

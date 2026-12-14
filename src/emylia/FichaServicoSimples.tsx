@@ -39,7 +39,7 @@ import { MicrotarefasServico, useObrasComServico } from "./MicrotarefasServico";
 import { ligarProdutos, MAX_LIGAR, produtosDoRamo, type ProdutoDoRamo } from "./real/ligarCategoria";
 import { idDoServicoLido } from "./real/catalogoLeve";
 
-const CARTAO = "rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)] sm:p-6";
+const CARTAO = "rounded-2xl cartao p-4 sm:p-6";
 const ROT = "text-[15px] font-medium";
 const NOTA = "text-[15px] text-muted-foreground";
 const NOVA = "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200";

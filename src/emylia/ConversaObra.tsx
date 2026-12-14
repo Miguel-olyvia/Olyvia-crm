@@ -29,7 +29,7 @@ export function FotoMensagem({ id, fotoDe, tam = "h-24 w-32", rotulo }: { id: st
     return () => { vivo = false; };
   }, [id, direta, fotoDe]);
   if (erro || (!src && !fotoDe)) {
-    return <span className={cn("grid place-items-center rounded-lg border border-border bg-muted text-muted-foreground", tam)} role="img" aria-label={`${rotulo}: não foi possível abrir`}><ImageOff className="h-5 w-5" aria-hidden="true" /></span>;
+    return <span className={cn("grid place-items-center rounded-lg cartao bg-muted text-muted-foreground", tam)} role="img" aria-label={`${rotulo}: não foi possível abrir`}><ImageOff className="h-5 w-5" aria-hidden="true" /></span>;
   }
   if (!src) return <span className={cn("block animate-pulse rounded-lg bg-muted", tam)} role="status" aria-label={`${rotulo}: a carregar`} />;
   return (
@@ -101,7 +101,7 @@ export function Conversa({ msgs, eu, enviar, rapidas = [], vazio, fotoDe, anexar
     if (ficheiro.current) ficheiro.current.value = "";
   };
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]">
+    <div className="overflow-hidden rounded-2xl cartao">
       <div ref={caixa} className="max-h-[26rem] space-y-3 overflow-y-auto p-4" aria-live="polite">
         {!msgs.length && <p className="py-6 text-center text-[15px] text-muted-foreground">{vazio}</p>}
         {msgs.map((m, k) => {

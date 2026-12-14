@@ -96,7 +96,7 @@ function EditorVersao({ ctx, d }: { ctx: Ctx; d: Negocio }) {
           {mats.length > 0 && (
             <ul className="mt-4 space-y-2" aria-label="Linhas de materiais postas à mão">
               {mats.map(({ l, i }) => l.t === "mat" && (
-                <li key={i} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border px-3 py-2.5">
+                <li key={i} className="flex flex-wrap items-center justify-between gap-3 rounded-xl cartao px-3 py-2.5">
                   <span className="min-w-0 text-[15px] first-letter:uppercase">{l.d}<span className="block text-sm text-muted-foreground">posto à mão · custo {eur(l.custo)} €</span></span>
                   <PrecoInput valor={l.preco} mudar={(x) => run(() => A.precoLinha(d.id, i, x))} rotulo={`Preço de ${l.d}`} />
                 </li>

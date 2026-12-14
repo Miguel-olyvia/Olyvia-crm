@@ -115,7 +115,7 @@ export function AutoNoNegocio({ S, d }: { S: Estado; d: Negocio }) {
   if (!au) return null;
   const assinado = au.estado === "assinado";
   return (
-    <section aria-label="Auto de receção" className="rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)] sm:p-5">
+    <section aria-label="Auto de receção" className="rounded-2xl cartao p-4 sm:p-5">
       <div className="flex items-start gap-3">
         <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", assinado ? "bg-success/15 text-success" : "bg-muted text-muted-foreground")} aria-hidden="true"><ClipboardCheck className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1">

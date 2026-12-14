@@ -26,7 +26,7 @@ export function DadosAoLado({ d, S }: { d: Negocio; S: Pick<Estado, "svc"> }) {
   const [aberto, setAberto] = useState(aoLado);
   const resumo = [d.nome, telEmail ? "" : d.tel].filter((v) => v.trim()).join(" · ");
   return (
-    <aside aria-labelledby={`ao-lado-${d.id}`} className="rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)] sm:p-5 lg:sticky lg:top-4">
+    <aside aria-labelledby={`ao-lado-${d.id}`} className="rounded-2xl cartao p-4 sm:p-5 lg:sticky lg:top-4">
       <details open={aberto} onToggle={(e) => setAberto((e.currentTarget as HTMLDetailsElement).open)} className="group">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
         <h2 id={`ao-lado-${d.id}`} className="text-lg font-semibold tracking-tight">O cliente</h2>

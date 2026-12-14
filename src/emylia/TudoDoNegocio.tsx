@@ -351,7 +351,7 @@ export function TudoDoNegocio({ ctx, d, fechar, irPara }: { ctx: Ctx; d: Negocio
                               <div className="grid gap-3 md:grid-cols-2">
                                 {F.blocos.map((b, j) => (
                                   <motion.div key={b.id} initial={reduzir ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: reduzir ? 0 : 0.03 * j }}
-                                    className={cn("min-w-0 rounded-2xl border border-border bg-background/60 p-4", (b.largo || b.itens.length > 6) && "md:col-span-2")}>
+                                    className={cn("min-w-0 rounded-2xl cartao p-4", (b.largo || b.itens.length > 6) && "md:col-span-2")}>
                                     <p className="flex items-center gap-2 text-[15px] font-semibold"><span aria-hidden="true" className="grid h-7 w-7 place-items-center rounded-lg bg-primary/10 text-primary">{b.icone}</span><Realce t={b.titulo} q={procura} /></p>
                                     {b.resumo && <p className="mt-1 text-sm text-muted-foreground"><Realce t={b.resumo} q={procura} /></p>}
                                     {b.itens.length > 0 && (

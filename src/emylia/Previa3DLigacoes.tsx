@@ -206,7 +206,7 @@ export function RegrasDoProduto({ valor, origem, atributos, omissoes, idsSuperfi
   useEffect(() => () => aoApontar?.(null), []); // eslint-disable-line react-hooks/exhaustive-deps -- só ao desmontar
 
   return (
-    <section aria-labelledby={`${id}-t`} className="grid gap-3 rounded-xl border border-border bg-card p-3">
+    <section aria-labelledby={`${id}-t`} className="grid gap-3 rounded-xl cartao p-3">
       <div className="flex items-center justify-between gap-2">
         <h4 id={`${id}-t`} className="text-[15px] font-semibold">Regras do produto</h4>
         <button type="button" aria-expanded={aberto} aria-controls={`${id}-corpo`} onClick={() => { if (aberto) { setRato(null); setFoco(null); } setAberto((v) => !v); }} className={cn(BOTAO, "px-3")}>

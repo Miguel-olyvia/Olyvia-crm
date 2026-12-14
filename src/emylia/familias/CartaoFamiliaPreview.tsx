@@ -79,7 +79,7 @@ export function CartaoFamiliaPreview({ familia }: { familia: FamiliaCfg }) {
   const razao = valoresEmTexto ? "Esta opção não existe nesta medida." : "Esta cor não existe nesta medida.";
   const detalhe = [familia.marca, familia.categoria].filter(Boolean).join(" · ");
   return (
-    <div role="group" aria-label="Pré-visualização da família" className="grid max-w-md gap-3 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)]">
+    <div role="group" aria-label="Pré-visualização da família" className="grid max-w-md gap-3 rounded-2xl cartao p-4">
       <div>
         <h4 className="break-words text-lg font-semibold leading-tight">{familia.nome}</h4>
         {detalhe && <p className="text-[15px] text-muted-foreground">{detalhe}</p>}

@@ -167,7 +167,7 @@ function SecPlano({ ctx, d, reg, pode, mudar }: Props & { ctx: Ctx }) {
           })}
         </div>
       )}
-      <ol className="mt-5 divide-y divide-border rounded-2xl border border-border bg-card px-4 sm:px-5">
+      <ol className="mt-5 divide-y divide-border rounded-2xl cartao px-4 sm:px-5">
         {p.tasks.map((t, i) => {
           const est = TAREFA[estadoTarefa(p, reg, i)], conf = C.some((c) => c.t === t);
           const I = conf ? AlertTriangle : est.i;
@@ -211,7 +211,7 @@ function SecValidar({ d, reg, pode, mudar }: Props) {
         </p>
       )}
       {(pv.length > 0 || rej.length > 0) && (
-        <ul className="divide-y divide-border rounded-2xl border border-border bg-card px-4 sm:px-5">
+        <ul className="divide-y divide-border rounded-2xl cartao px-4 sm:px-5">
           {[...pv, ...rej].map((i) => {
             const t = p.tasks[i], est = estadoTarefa(p, reg, i), M = TAREFA[est];
             return (
@@ -282,7 +282,7 @@ function SecAtrasos({ d, reg, pode, mudar }: Props) {
       extra={aberta && !novo && <Button variant="outline" className={BOTAO} disabled={!pode} onClick={() => { setNovo({ ...ATRASO_VAZIO, tarefa: p.tasks.findIndex((_, i) => !feita(p, i)) }); setErros([]); }}>Registar um atraso</Button>}>
       {!reg.atrasos.length && !novo && <p className="text-[15px] text-muted-foreground">Sem atrasos registados.</p>}
       {reg.atrasos.length > 0 && (
-        <ul className="divide-y divide-border rounded-2xl border border-border bg-card px-4 sm:px-5">
+        <ul className="divide-y divide-border rounded-2xl cartao px-4 sm:px-5">
           {reg.atrasos.map((a) => {
             const t = p.tasks[a.tarefa];
             return (

@@ -68,7 +68,7 @@ export function FotosEtapa({ ctx, d, etapa, simples, soVer }: { ctx: Ctx; d: Neg
   );
 
   return (
-    <section aria-label={TITULO[etapa]} className="space-y-3 rounded-xl border border-border p-4">
+    <section aria-label={TITULO[etapa]} className="space-y-3 rounded-xl cartao p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 className={simples ? "text-base font-semibold" : "text-sm font-semibold"}>{TITULO[etapa]}</h3>
         {/* 27/10: a dica do que fotografar só enquanto não há fotografias */}
@@ -95,7 +95,7 @@ export function FotosEtapa({ ctx, d, etapa, simples, soVer }: { ctx: Ctx; d: Neg
             </li>
           ))}
           {aGuardar > 0 && (
-            <li className="grid h-20 w-20 place-items-center rounded-lg border border-border bg-muted/60 text-muted-foreground sm:h-24 sm:w-24">
+            <li className="grid h-20 w-20 place-items-center rounded-lg cartao bg-muted/60 text-muted-foreground sm:h-24 sm:w-24">
               <Loader2 className="h-5 w-5 motion-safe:animate-spin" aria-hidden="true" /><span className="sr-only">A guardar a fotografia</span>
             </li>
           )}

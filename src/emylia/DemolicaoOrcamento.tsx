@@ -62,14 +62,14 @@ export function DemolicaoOrcamento({ S, A, run, d }: Pick<Ctx, "S" | "A" | "run"
   );
 
   return (
-    <section aria-label="Demolição e entulho: detalhe" className="mt-3 space-y-5 rounded-2xl border border-border bg-muted/30 p-4">
+    <section aria-label="Demolição e entulho: detalhe" className="mt-3 space-y-5 rounded-2xl cartao bg-muted/30 p-4">
       <p className="text-sm text-muted-foreground">{resumoDemolicao(r)} · fator de acesso {nfmt(r.fAcesso)} ({r.origemAcesso})</p>
 
       {/* os artigos */}
       <div>
         <h4 className="text-[15px] font-semibold">Artigos de demolição</h4>
         {!dem.itens.length && <p className="mt-1 text-sm text-muted-foreground">Sem artigos: só o entulho dos serviços.</p>}
-        <ul className={cn("mt-2 divide-y divide-border rounded-xl border border-border bg-card", !dem.itens.length && "hidden")}>
+        <ul className={cn("mt-2 divide-y divide-border rounded-xl cartao", !dem.itens.length && "hidden")}>
           {dem.itens.map((it) => {
             const a = artigos.find((x) => x.codigo === it.codigo), c = r.artigos.find((x) => x.codigo === it.codigo);
             return (
@@ -104,7 +104,7 @@ export function DemolicaoOrcamento({ S, A, run, d }: Pick<Ctx, "S" | "A" | "run"
       {(r.volumes ?? []).length > 0 && (
         <div data-testid="entulho-servicos">
           <h4 className="text-[15px] font-semibold">Entulho dos serviços</h4>
-          <ul className="mt-2 divide-y divide-border rounded-xl border border-border bg-card">
+          <ul className="mt-2 divide-y divide-border rounded-xl cartao">
             {(r.volumes ?? []).map((v, k) => (
               <li key={k} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-3 py-2">
                 <span className="min-w-0 flex-1">

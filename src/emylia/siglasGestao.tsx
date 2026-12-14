@@ -28,7 +28,7 @@ export function FormSigla({ rotulo, inicial, exigeLetra, aGravar, erro, idGuarda
   // a razão só se vê quando há algo escrito que está errado; vazia ao abrir e «sem alteração» ficam só para quem ouve
   const visivel = !!porque && !aGravar && sigla !== "" && mudou;
   return (
-    <div className={cn("grid gap-3 rounded-xl border border-border bg-card p-3", ENTRA)}>
+    <div className={cn("grid gap-3 rounded-xl cartao p-3", ENTRA)}>
       <Campo rot={rotulo} dica={`A sigla só muda os SKU futuros; os que já existem ficam como estão. De 1 a ${SIGLA_MAX} letras (A a Z) ou algarismos.`}>
         {(id) => (
           <input id={id} value={sigla} maxLength={SIGLA_MAX} aria-invalid={!!erro || (visivel && !!invalida)} aria-required="true" autoCapitalize="characters" autoComplete="off" spellCheck={false} autoFocus

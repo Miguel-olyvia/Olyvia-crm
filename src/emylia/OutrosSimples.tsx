@@ -28,7 +28,7 @@ export function MarketingSimples() {
     <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-8 sm:px-8 sm:pt-12">
       <h1 className="text-3xl font-semibold tracking-tight">Marketing</h1>
       <p className="mt-2 text-lg text-muted-foreground">De onde vêm as leads e quantas viram negócio. Os formulários vivem dentro de cada campanha.</p>
-      <ul className="mt-8 divide-y divide-border rounded-2xl border border-border bg-card px-4 shadow-[var(--shadow-sm)] sm:px-5">
+      <ul className="mt-8 divide-y divide-border rounded-2xl cartao px-4 sm:px-5">
         {C.map(([n, s, l, g]) => (
           <li key={n} className="grid gap-2 py-4">
             <span className="flex items-baseline justify-between gap-3"><span className="text-base font-medium">{n}</span><span className="text-[15px] tabular-nums">{g} de {l} ganhos · {pct(g / l)}</span></span>
@@ -71,7 +71,7 @@ export function DefinicoesSimples({ S, A, go, run, repor }: Ctx) {
       </button>
 
       <h2 className="mt-10 text-xl font-semibold tracking-tight">Margens</h2>
-      <div className="mt-2 divide-y divide-border rounded-2xl border border-border bg-card px-4 shadow-[var(--shadow-sm)] sm:px-5">
+      <div className="mt-2 divide-y divide-border rounded-2xl cartao px-4 sm:px-5">
         <Contador rot="Margem mínima" v={S.cfg.min} onSet={(n) => run(() => { S.cfg.min = Math.min(n, S.cfg.alvo); })} />
         <Contador rot="Margem-alvo" v={S.cfg.alvo} onSet={(n) => run(() => { S.cfg.alvo = Math.max(n, S.cfg.min); })} />
         <Interruptor on={S.cfg.estrutura} onClick={() => run(() => { S.cfg.estrutura = !S.cfg.estrutura; })} titulo={`Somar ${eur(estruturaHora(S))} €/h de estrutura ao custo`}
@@ -91,7 +91,7 @@ export function DefinicoesSimples({ S, A, go, run, repor }: Ctx) {
       </section>
 
       <h2 className="mt-10 text-xl font-semibold tracking-tight">Aspeto</h2>
-      <div className="mt-2 divide-y divide-border rounded-2xl border border-border bg-card px-4 shadow-[var(--shadow-sm)] sm:px-5">
+      <div className="mt-2 divide-y divide-border rounded-2xl cartao px-4 sm:px-5">
         <Interruptor on={!!S.leitura} onClick={() => run(() => A.leitura(!S.leitura))} titulo="Leitura fácil" texto="Letra maior, mais espaço entre letras e linhas, fundo creme." />
         <Interruptor on={false} onClick={go(() => A.aspeto("atual"))} titulo="Ver o aspeto atual da Olyvia" texto="Para comparar com esta proposta." />
       </div>

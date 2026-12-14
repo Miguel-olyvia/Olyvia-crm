@@ -19,7 +19,7 @@ export function protegido(razao: string | null, idRazao: string, acao: () => voi
 }
 /** A razão de um botão desativado, só para quem ouve (o texto visível, se houver, leva o mesmo id). */
 export const Razao = ({ id, children }: { id: string; children?: ReactNode }) => (children ? <span id={id} className="sr-only">{children}</span> : null);
-export const CARTAO = "rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)] sm:p-5";
+export const CARTAO = "rounded-2xl cartao p-4 sm:p-5";
 export const ENTRA = "motion-safe:animate-in motion-safe:fade-in-0";
 
 export const produtos = (n: number) => `${n} produto${n === 1 ? "" : "s"}`;
@@ -74,7 +74,7 @@ export function FormNome({ rotuloNome, inicial, botao, aGravar, erro, idGuardar,
   const enviar = () => { if (pode) onEnviar(nome.trim(), site.trim()); };
   const tecla = (e: KeyboardEvent) => { if (e.key === "Enter") { e.preventDefault(); enviar(); } else if (e.key === "Escape" && !aGravar) { e.stopPropagation(); onCancelar(); } };
   return (
-    <div className={cn("grid gap-3 rounded-xl border border-border bg-card p-3", ENTRA)}>
+    <div className={cn("grid gap-3 rounded-xl cartao p-3", ENTRA)}>
       {antes}
       <div className={cn("grid gap-3", comSite && "sm:grid-cols-2")}>
         <Campo rot={rotuloNome}>{(id) => <input id={id} value={nome} aria-invalid={!!erro} onChange={(e) => setNome(e.target.value)} readOnly={!!bloqueado} aria-required="true" onKeyDown={tecla} className={cn(CAMPO, "border-foreground/40")} autoFocus={!antes} />}</Campo>
@@ -164,7 +164,7 @@ export function EstadoLeitura({ o, lido, nomes }: { o: { erroLeitura: string | n
       )}
       {!lido && !erroLeitura && <p className={NOTA} role="status"><Loader2 className="mr-1 inline h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />A ler {nomes}…</p>}
       {desatualizado && (
-        <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-muted/50 p-3 text-[15px]">
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-xl cartao bg-muted/50 p-3 text-[15px]">
           <span>A lista pode estar desatualizada: não foi possível relê-la depois de gravar.</span>
           <Button variant="outline" className="min-h-11 text-[15px]" disabled={aGravar} onClick={() => void reler()}>Tentar de novo</Button>
         </div>

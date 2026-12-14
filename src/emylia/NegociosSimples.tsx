@@ -135,7 +135,7 @@ export function NegociosSimples({ S, A, go, run, q, setQ, podeCriarNegocio, impo
 
       {/* 26/10: um filtro do "Hoje" sem negócios: diz qual é e como ver todos, em vez de seis colunas a dizer "Nenhum" */}
       {trabalho && !ds.length && (
-        <div role="status" className="mt-6 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4 text-[15px]">
+        <div role="status" className="mt-6 flex flex-wrap items-center gap-3 rounded-xl cartao p-4 text-[15px]">
           <span>Não há {trabalho.t.charAt(0).toLowerCase() + trabalho.t.slice(1)}.</span>
           <Button variant="outline" className="min-h-10" onClick={go(() => A.filtro("todos"))}>Ver todos os negócios</Button>
         </div>
@@ -198,7 +198,7 @@ function NovoSimples({ S, A, run }: Pick<Ctx, "S" | "A" | "run">) {
         )}
         {existente ? (
           escolhida ? (
-            <div className="grid min-w-0 gap-2 rounded-lg border border-border bg-muted/40 p-3">
+            <div className="grid min-w-0 gap-2 rounded-lg cartao bg-muted/40 p-3">
               <p className="min-w-0 text-[15px]"><span className="block truncate font-medium">{escolhida.nome}</span><span className="block truncate text-muted-foreground">{tel || "Sem telefone nem email na ficha"}</span></p>
               <Button type="button" variant="outline" size="sm" className="min-h-11 justify-self-start" onClick={() => { setEscolhida(null); setPesquisa(""); setNome(""); setTel(""); }}>Trocar</Button>
             </div>
@@ -206,7 +206,7 @@ function NovoSimples({ S, A, run }: Pick<Ctx, "S" | "A" | "run">) {
             <div className="grid gap-1.5">
               <label className="grid gap-1.5 text-sm font-medium">Procurar a pessoa<input autoFocus autoComplete="off" value={pesquisa} onChange={(e) => setPesquisa(e.target.value)} placeholder="Nome, email ou telefone (2 letras no mínimo)" className={inp} /></label>
               {pesquisa.trim().length >= 2 && (
-                <ul aria-label="Pessoas encontradas" className="grid max-h-56 gap-1 overflow-y-auto rounded-lg border border-border p-1">
+                <ul aria-label="Pessoas encontradas" className="grid max-h-56 gap-1 overflow-y-auto rounded-lg cartao p-1">
                   {procura.aPesquisar && <li role="status" className="px-3 py-2 text-sm text-muted-foreground">A procurar…</li>}
                   {!procura.aPesquisar && procura.erro && <li role="alert" className="px-3 py-2 text-sm text-destructive">{procura.erro}</li>}
                   {!procura.aPesquisar && !procura.erro && procura.pessoas.length === 0 && <li className="px-3 py-2 text-sm text-muted-foreground">Ninguém encontrado. Escolha «Pessoa nova» para a criar.</li>}

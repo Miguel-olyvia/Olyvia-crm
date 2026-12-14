@@ -28,7 +28,7 @@ export function resumoDasVisitas(d: Negocio): string {
 export function VisitasNoEstudio({ ctx, d, falta }: { ctx: Ctx; d: Negocio; falta: number }) {
   const crm = useContext(VisitasDoEstudioCtx);
   return (
-    <details className="group rounded-2xl border border-border bg-card p-4" open={!!falta || undefined} data-bloco="visitas">
+    <details className="group rounded-2xl cartao p-4" open={!!falta || undefined} data-bloco="visitas">
       <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3">
         <span className="flex min-w-0 items-center gap-3">
           <CalendarClock className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />

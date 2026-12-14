@@ -31,7 +31,7 @@ export function ZonasDaObra({ ctx, d }: { ctx: Pick<Ctx, "A" | "run">; d: Negoci
   );
   const guardar = () => { run(() => { A.zonasOrc(d.id, texto.split("\n")); }); setAberto(false); };
   return (
-    <section aria-labelledby={`${id}-t`} className="mb-3 grid gap-3 rounded-2xl border border-border bg-card p-4">
+    <section aria-labelledby={`${id}-t`} className="mb-3 grid gap-3 rounded-2xl cartao p-4">
       <h3 id={`${id}-t`} className="text-[15px] font-semibold">Zonas da obra</h3>
       <label className="grid gap-1">
         <span className="text-sm font-medium">Uma zona por linha, pela ordem da proposta</span>
@@ -80,7 +80,7 @@ export function ZonaDaLinha({ ctx, d, i, nome, compacto }: { ctx: Pick<Ctx, "A" 
     const soma = zonas.reduce((a, z) => { const n = numero(linhas[z]?.q ?? ""); return a + (isNaN(n) ? 0 : n); }, 0);
     const certo = Math.abs(soma - q) < 0.005;
     return (
-      <fieldset className={cn("mt-2 rounded-xl border border-border p-3", compacto ? "order-last basis-full" : "ml-[52px]")}>
+      <fieldset className={cn("mt-2 rounded-xl cartao p-3", compacto ? "order-last basis-full" : "ml-[52px]")}>
         <legend className="px-1 text-sm font-medium">{nome}: repartir {nfmt(q)} pelas zonas</legend>
         <div className={cn("grid items-center gap-x-3 gap-y-2", cols)}>
           <span className="text-xs font-medium text-muted-foreground">Zona</span>

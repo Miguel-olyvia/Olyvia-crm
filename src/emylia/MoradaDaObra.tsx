@@ -27,7 +27,7 @@ export function MoradaDaObra({ ctx, d, children }: { ctx: Ctx; d: Negocio; child
     if (editar || falta) setCampos(true);
   };
   return (
-    <section aria-labelledby={`morada-lead-${d.id}`} className="space-y-4 rounded-2xl border border-border bg-card p-5">
+    <section aria-labelledby={`morada-lead-${d.id}`} className="space-y-4 rounded-2xl cartao p-5">
       <div className="flex items-start gap-3">
         <MapPin className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
         <div className="min-w-0 space-y-1">

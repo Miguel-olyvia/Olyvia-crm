@@ -195,7 +195,7 @@ export function FinanceiroV2(ctx: Ctx & { d: Negocio; compacto?: boolean }) {
   return (
     <div className="max-w-2xl space-y-8">
       {!compacto && (
-        <section aria-label="Valor" className="rounded-2xl border border-border bg-card p-5">
+        <section aria-label="Valor" className="rounded-2xl cartao p-5">
           <p className="text-[15px] text-muted-foreground">A faturar, com IVA</p>
           <p className="text-3xl font-semibold tabular-nums">{eur(total)} €</p>
           <p className="mt-1 text-[15px] text-muted-foreground">{d.f.pagamento || "Pagamento numa só vez"} · {eur(R.faturado)} € faturado · {eur(R.pago)} € pago</p>

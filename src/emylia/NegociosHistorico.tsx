@@ -174,7 +174,7 @@ function Filtros({ todas, f, q, setQ, muda, limpar, hoje }: {
     </label>
   );
   return (
-    <section aria-label="Filtros" className="mt-6 rounded-xl border border-border bg-card p-4">
+    <section aria-label="Filtros" className="mt-6 rounded-xl cartao p-4">
       <div className="flex flex-wrap items-center gap-3">
         <label className="relative w-full sm:w-80">
           <span className="sr-only">Procurar</span>
@@ -259,7 +259,7 @@ function Lista({ ls, total, abrir }: { ls: LinhaH[]; total: number; abrir: (id: 
 
       {/* Computador: a tabela */}
       {!!ls.length && (
-        <div className="mt-3 hidden overflow-hidden rounded-xl border border-border bg-card lg:block">
+        <div className="mt-3 hidden overflow-hidden rounded-xl cartao lg:block">
           <table className="w-full text-[15px]">
             <caption className="sr-only">Negócios, um por linha. A seta abre o histórico do negócio.</caption>
             <thead className="border-b border-border bg-muted/50 text-left text-sm">
@@ -323,7 +323,7 @@ function Lista({ ls, total, abrir }: { ls: LinhaH[]; total: number; abrir: (id: 
         {vistas.map((l) => {
           const aberta = abertos.has(l.id);
           return (
-            <li key={l.id} className="rounded-xl border border-border bg-card p-4">
+            <li key={l.id} className="rounded-xl cartao p-4">
               <div className="flex items-start gap-3">
                 <IconeFase fase={l.fase} tam="sm" />
                 <div className="min-w-0 flex-1">

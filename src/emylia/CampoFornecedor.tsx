@@ -33,7 +33,7 @@ function NovoFornecedor({ inicial, aoCriar, aoCancelar }: { inicial: string; aoC
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); aoCancelar(); }
   };
   return (
-    <div role="group" aria-label="Novo fornecedor" className="grid gap-3 rounded-xl border border-border bg-card p-3 motion-safe:animate-in motion-safe:fade-in-0">
+    <div role="group" aria-label="Novo fornecedor" className="grid gap-3 rounded-xl cartao p-3 motion-safe:animate-in motion-safe:fade-in-0">
       <Campo rot="Nome do novo fornecedor">{(i) => <input id={i} value={nome} aria-invalid={!!erro} onChange={(e) => { setNome(e.target.value); setErro(null); }} onKeyDown={tecla} className={CAMPO} autoFocus />}</Campo>
       <div className="grid gap-3 sm:grid-cols-2">
         <Campo rot="NIF (opcional)">{(i) => <input id={i} value={nif} inputMode="numeric" onChange={(e) => { setNif(e.target.value); setErro(null); }} onKeyDown={tecla} className={CAMPO} />}</Campo>

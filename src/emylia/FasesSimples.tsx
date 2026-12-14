@@ -32,7 +32,7 @@ export function DocumentosSimples(ctx: Ctx & { d: Negocio }) {
   const T = d.orc ? tot(d, S) : null, TI = totais(d, S), ft = d.fin.fatura, rc = d.fin.recibo;
   return (
     <div className="max-w-2xl space-y-8">
-      <section aria-label="Valor" className="rounded-2xl border border-border bg-card p-5">
+      <section aria-label="Valor" className="rounded-2xl cartao p-5">
         {/* 26/10: o valor do contrato. 20/11: a prestação a faturar agora está na 1.ª linha de «Pagamentos» (não se repete aqui) */}
         <p className="text-[15px] text-muted-foreground">Valor do contrato, com IVA</p>
         <p className="text-3xl font-semibold tabular-nums">{T ? eur(TI.total) : "—"} €</p>
@@ -80,7 +80,7 @@ export function ObraSimples(ctx: Ctx & { d: Negocio }) {
   return (
     <div className="max-w-3xl space-y-10">
       {/* o estado da obra, num cartão: o progresso, as fases e o estado de cada tarefa */}
-      <section aria-labelledby="plano-t" className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-sm)]">
+      <section aria-labelledby="plano-t" className="rounded-2xl cartao p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h3 id="plano-t" className="text-xl font-semibold tracking-tight">{titulo}</h3>
@@ -145,7 +145,7 @@ export function ObraSimples(ctx: Ctx & { d: Negocio }) {
       {alts.length > 0 && (
         <section aria-labelledby="alt-t">
           <h3 id="alt-t" className="text-[17px] font-semibold tracking-tight">Ajustes ao plano</h3>
-          <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-card px-4 shadow-[var(--shadow-sm)] sm:px-5">
+          <ul className="mt-3 divide-y divide-border rounded-2xl cartao px-4 sm:px-5">
             {alts.map((a, k) => (
               <li key={k} className="py-3">
                 <p className="text-[15px]">{a.t} <span className="text-muted-foreground">· {a.motivo}</span></p>
@@ -163,7 +163,7 @@ export function ObraSimples(ctx: Ctx & { d: Negocio }) {
           {d.obra.aprendido
             ? <p className="mt-5 flex items-center gap-2 text-[15px]"><CheckCircle2 className="h-5 w-5 text-success" aria-hidden="true" />Receita do revestimento atualizada no Catálogo.</p>
             : (
-              <div className="mt-5 rounded-xl border border-border bg-card p-4">
+              <div className="mt-5 rounded-xl cartao p-4">
                 <p className="text-[15px]">O revestimento levou mais {Math.round((fatorReal("revest") - 1) * 100)}% do que a receita prevê.</p>
                 <p className="text-[15px] text-muted-foreground">Subir de {nfmt(S.svc.revest.h)} para {nfmt(r2(S.svc.revest.h * fatorReal("revest")))} h/m² no Catálogo? Os próximos orçamentos já ficam certos.</p>
                 <Button variant="outline" className="mt-3 min-h-11 text-[15px]" onClick={go(() => A.aprender(d.id))}>Atualizar a receita</Button>

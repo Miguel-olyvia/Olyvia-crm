@@ -100,7 +100,7 @@ export function ModelosSetor({ S, run, setores = SETORES, onAplicado, ligacoes }
       <p className="mt-1 text-[15px] text-muted-foreground">
         {S.setor === "personalizado" ? "Está a usar campos à medida." : `Está a usar o modelo ${setorAtual?.nome ?? ""}.`} Escolher um modelo substitui os ajustes feitos.
       </p>
-      <ul className="mt-3 divide-y divide-border rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]" aria-label="Modelos de setor">
+      <ul className="mt-3 divide-y divide-border rounded-2xl cartao" aria-label="Modelos de setor">
         {setores.map((x) => {
           const ativo = atual === x.id;
           return (
@@ -193,7 +193,7 @@ function EditorGrupo({ S, g, mexer, ligacoes, ligacoesProntas = true }: { S: Aju
   });
 
   return (
-    <section className={cn("rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]", a.oculto && "opacity-60")} aria-label={a.nome || g.titulo}>
+    <section className={cn("rounded-2xl cartao", a.oculto && "opacity-60")} aria-label={a.nome || g.titulo}>
       <header className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3 sm:px-5">
         <label className="min-w-0 flex-1">
           <span className="sr-only">Nome do grupo</span>

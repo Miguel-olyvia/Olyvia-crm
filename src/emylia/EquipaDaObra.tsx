@@ -118,7 +118,7 @@ export function EquipaDaObra({ P, S, negocio, escolhas, mudar, calcular, mudarIn
         </span>
       </div>
       {pessoas.length ? (
-        <ul className="divide-y divide-border rounded-xl border border-border">
+        <ul className="divide-y divide-border rounded-xl cartao">
           {pessoas.map((x) => (
             <li key={x.id} className="p-3">
               <button type="button" aria-expanded={agenda === x.id} onClick={() => setAgenda(agenda === x.id ? null : x.id)} className="flex w-full items-start justify-between gap-3 text-left">
@@ -168,7 +168,7 @@ function AgendaTecnico({ id, P, S, negocio, fechar }: { id: string; P: PlanoData
   }, [S, S.deals, id, negocio]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!tec) return null;
   return (
-    <div className="rounded-xl border border-border bg-card p-3">
+    <div className="rounded-xl cartao p-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold">A agenda de {tec.n} <span className="font-normal text-muted-foreground">· {tec.sk}</span></p>
         <Button type="button" variant="ghost" size="sm" className="min-h-9" aria-label="Fechar a agenda" onClick={fechar}><X className="h-4 w-4" aria-hidden="true" /></Button>
@@ -294,7 +294,7 @@ function Disponibilidade({ P, S, negocio, equipa }: { P: PlanoDatas; S: Estado; 
   const LETRA = ["d", "s", "t", "q", "q", "s", "s"];
   const naObra = (k: number) => k < P.dias;
   return (
-    <div className="space-y-2 rounded-xl border border-border bg-card p-3">
+    <div className="space-y-2 rounded-xl cartao p-3">
       <p className="text-sm font-semibold">As agendas, nos dias da obra <span className="font-normal text-muted-foreground">· a faixa de cima marca os dias da obra, como no Gantt</span></p>
       {/* 11/11: «relative» prende o texto para leitores de ecrã (sr-only, absoluto) aqui dentro; sem ele, alargava a página toda */}
       <div className="relative overflow-x-auto">

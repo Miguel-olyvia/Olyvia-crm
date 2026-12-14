@@ -128,7 +128,7 @@ export function FotoDaOpcao({ o, outras, org, bloqueado, erro, correr, aoAcabar 
       <p role="status" aria-live="polite" className="text-sm text-muted-foreground">{lendo ? "A preparar a foto…" : guardando ? "A guardar a foto…" : ""}</p>
       {(recusa || erro) && <p role="alert" className="text-[15px] text-red-700 dark:text-red-400">{recusa ?? erro}</p>}
       {previa && (
-        <div role="group" aria-label={`Pré-visualização da foto da opção «${o.nome}»`} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 motion-safe:animate-in motion-safe:fade-in-0">
+        <div role="group" aria-label={`Pré-visualização da foto da opção «${o.nome}»`} className="flex flex-wrap items-center gap-3 rounded-xl cartao p-3 motion-safe:animate-in motion-safe:fade-in-0">
           {previa.url && <img src={previa.url} alt="" style={{ width: 96, height: 96 }} className="shrink-0 rounded-lg border border-foreground/20 bg-muted object-cover" />}
           <div className="grid gap-2">
             <p className="text-sm text-muted-foreground">{previa.dados.largura}×{previa.dados.altura} px, {kb(previa.dados.bytes)}, WebP</p>

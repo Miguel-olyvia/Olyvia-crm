@@ -15,14 +15,14 @@ const eur = (n: number) => n.toLocaleString("pt-PT", { style: "currency", curren
 export function CartaoProdutoFamilia({ produto }: { produto: ProdutoVista | null }) {
   const { t } = useTranslation();
   const [copia, setCopia] = useState<"ok" | "erro" | null>(null);
-  if (!produto) return <p role="status" className="rounded-xl border border-border bg-card p-4 text-[15px] text-muted-foreground">{t("catFamiliaVer.cartao.semProduto")}</p>;
+  if (!produto) return <p role="status" className="rounded-xl cartao p-4 text-[15px] text-muted-foreground">{t("catFamiliaVer.cartao.semProduto")}</p>;
   const copiar = () => {
     const escrever = navigator.clipboard?.writeText(produto.sku);
     if (!escrever) { setCopia("erro"); return; }
     escrever.then(() => setCopia("ok"), () => setCopia("erro"));
   };
   return (
-    <article aria-label={t("catFamiliaVer.cartao.titulo")} className="grid gap-2 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-sm)]">
+    <article aria-label={t("catFamiliaVer.cartao.titulo")} className="grid gap-2 rounded-xl cartao p-4">
       <div className="flex flex-wrap items-start gap-2">
         <h2 className="min-w-0 flex-1 break-words text-base font-semibold">{produto.nome}</h2>
         {produto.estado === "draft" && <span className="rounded-md border border-input bg-muted px-2 py-1 text-[15px] font-medium">{t("catFamiliaVer.cartao.rascunho")}</span>}

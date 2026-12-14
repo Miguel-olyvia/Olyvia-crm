@@ -73,7 +73,7 @@ export function InventarioSimples(ctx: Ctx) {
           {ecs.map((d) => {
             const ec = d.obra.ec!, inv = resumoEcNegocio(db, ec.ref), tot = totaisDaEc(d, ec); // 30/10: a da base vem a 0 no negócio: somam-se as linhas
             return (
-              <li key={d.id} className="rounded-2xl border border-border bg-card p-5 shadow-[var(--shadow-sm)]">
+              <li key={d.id} className="rounded-2xl cartao p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="flex items-center gap-2 text-base font-semibold"><PackageCheck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />{ec.n} · {d.nome}</p>
@@ -102,7 +102,7 @@ export function InventarioSimples(ctx: Ctx) {
 
       {aba === "stock" && (
         <div className="mt-8 animate-in fade-in-0 duration-200">
-          <ul className="divide-y divide-border rounded-2xl border border-border bg-card px-4 shadow-[var(--shadow-sm)] sm:px-5">
+          <ul className="divide-y divide-border rounded-2xl cartao px-4 sm:px-5">
             {(Object.keys(S.stock) as StockKey[]).map((k) => {
               const m = NOME_STOCK[k] ?? { n: k, un: "" }, v = S.stock[k];
               return (

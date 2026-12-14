@@ -293,7 +293,7 @@ function Informacao({ info, origem, aviso, podePerder, nome, abertos, confirmar,
       )}
       {podePerder && <div className="border-t border-border pt-4">
         {confirmar ? (
-          <div role="alertdialog" aria-labelledby="lead-perda-texto" className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-4 animate-in fade-in-0">
+          <div role="alertdialog" aria-labelledby="lead-perda-texto" className="flex flex-wrap items-center gap-3 rounded-xl cartao p-4 animate-in fade-in-0">
             <p id="lead-perda-texto" className="flex-1 text-[15px]">
               Marcar {nome} como perdida? Perdem-se {negocios}. Sai das leads, mas fica no histórico.
               {abertos > 1 ? " Cada negócio tem o seu aviso com “Anular”." : ""}
@@ -315,7 +315,7 @@ function Registos({ toques }: { toques: Toque[] }) {
       {toques.map((t) => {
         const mao = t.via === "mao";
         return (
-          <li key={t.id} className="rounded-xl border border-border bg-card p-4">
+          <li key={t.id} className="rounded-xl cartao p-4">
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[15px]">
               <Chip icone={mao ? Pencil : Globe} cor={FASE_COR[mao ? 2 : 0]} className={CHIP_PEQ} />
               <span className="text-base font-semibold text-foreground">{mao ? "Registada à mão" : t.formulario}</span>

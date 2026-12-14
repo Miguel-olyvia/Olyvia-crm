@@ -43,7 +43,7 @@ export function procurarLeads(leads: readonly LeadParaObra[], q: string): LeadPa
 }
 
 type Etapa = "ficheiros" | "rever" | "feito";
-const CAIXA = "rounded-2xl border border-border bg-card p-4";
+const CAIXA = "rounded-2xl cartao p-4";
 const ROTULO = "text-sm font-medium text-muted-foreground";
 
 /** 9/12: os dados da lead valem para a pessoa (nome e contactos); a morada da obra vem dos ficheiros quando a trazem. Um nome diferente nos
@@ -188,7 +188,7 @@ export function ImportarObra({ aberto, fechar, org, servicos, criar, abrirObra, 
                       className="min-h-[44px] w-full min-w-0 rounded-lg border border-input bg-background pl-9 pr-3 text-[15px]" />
                   </label>
                   {achadas.length ? (
-                    <ul className="divide-y divide-border rounded-xl border border-border" aria-label="Leads em aberto">
+                    <ul className="divide-y divide-border rounded-xl cartao" aria-label="Leads em aberto">
                       {achadas.map((l) => (
                         <li key={l.id}>
                           <button type="button" onClick={() => setLead(l)} className="flex min-h-[44px] w-full min-w-0 flex-col items-start px-3 py-2 text-left hover:bg-muted">
@@ -424,7 +424,7 @@ function Zona({ papel, titulo, ajuda, icone, aceita, fs, juntar, tirar, desligad
   const meus = fs.filter((x) => x.papel === papel);
   const [sobre, setSobre] = useState(false);
   return (
-    <section className={cn(CAIXA, sobre && "border-primary bg-primary/5")} aria-label={titulo}
+    <section className={cn(CAIXA, sobre && "bg-primary/5 ring-2 ring-primary")} aria-label={titulo}
       onDragOver={(e) => { e.preventDefault(); setSobre(true); }} onDragLeave={() => setSobre(false)}
       onDrop={(e) => { e.preventDefault(); setSobre(false); if (!desligado) juntar(e.dataTransfer.files, papel); }}>
       <div className="flex items-start gap-3">
