@@ -16,6 +16,7 @@ import { captureFlowError } from "@/lib/observability/captureFlowError";
 import { getFriendlyErrorMessage } from "@/utils/friendlyError";
 import { resolveCurrentBusinessUserId } from "@/lib/identity/resolveBusinessUserId";
 import { hrFrom, isPermissionError } from "@/lib/hr/hrDb";
+import { lerTodasAsPaginas } from "@/lib/hr/lerTodasAsPaginas";
 import { dataDeHojeISO } from "@/lib/hr/afectacoes";
 import { planearGravacao, validoAteDeDesligar, vigentesPorPessoa } from "@/lib/hr/colocacoesOrganizacao";
 import type { PessoaColocacaoOrganograma } from "@/types/hr";
@@ -69,12 +70,19 @@ export function useColocacoesDaOrganizacao() {
     if (orgCarregadaRef.current !== organizationId) setLinhas([]);
     setLoading(true);
     const hoje = dataDeHojeISO();
-    const { data, error } = await hrFrom("pessoas_colocacao_organograma")
-      .select(COLUNAS)
-      .eq("organization_id", organizationId)
-      .is("deleted_at", null)
-      .lte("valido_de", hoje)
-      .or(`valido_ate.is.null,valido_ate.gte.${hoje}`);
+    // PAGINADA: uma linha em vigor por pessoa, da organizacao inteira; o PostgREST corta nas 1000 em silencio e quem
+    // ficasse de fora aparecia desligado do organograma. Ordem estavel (pessoa, `id`); uma pagina falhada = leitura falhada.
+    const { data, error } = await lerTodasAsPaginas<PessoaColocacaoOrganograma>((de, ate) =>
+      hrFrom("pessoas_colocacao_organograma")
+        .select(COLUNAS)
+        .eq("organization_id", organizationId)
+        .is("deleted_at", null)
+        .lte("valido_de", hoje)
+        .or(`valido_ate.is.null,valido_ate.gte.${hoje}`)
+        .order("pessoa_id", { ascending: true })
+        .order("id", { ascending: true })
+        .range(de, ate),
+    );
     if (orgAtivaRef.current !== organizationId) return;
     if (error) {
       if (isPermissionError(error)) {

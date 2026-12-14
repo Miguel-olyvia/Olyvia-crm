@@ -30,7 +30,17 @@ vi.mock("@/lib/hr/hrDb", () => ({
     }
     leitura.or = (...args: unknown[]) => {
       chamadas.push({ op: "or", args });
-      const resposta = { data: erroLeitura ? null : (linhasPorOrg[orgDaConsulta] ?? linhasDaBase), error: erroLeitura };
+      return leitura;
+    };
+    leitura.order = (...args: unknown[]) => {
+      chamadas.push({ op: "order", args });
+      return leitura;
+    };
+    // `range` FATIA mesmo, como o PostgREST corta nas 1000 linhas.
+    leitura.range = (de: number, ate: number) => {
+      chamadas.push({ op: "range", args: [de, ate] });
+      const todas = linhasPorOrg[orgDaConsulta] ?? linhasDaBase;
+      const resposta = { data: erroLeitura ? null : todas.slice(de, ate + 1), error: erroLeitura };
       return leituraPendente ? leituraPendente.then(() => resposta) : Promise.resolve(resposta);
     };
     return {
@@ -82,6 +92,18 @@ describe("useColocacoesDaOrganizacao", () => {
     expect(chamadas).toContainEqual({ op: "lte", args: ["valido_de", "2026-10-26"] });
     expect(chamadas).toContainEqual({ op: "or", args: ["valido_ate.is.null,valido_ate.gte.2026-10-26"] });
     expect(result.current.vigentes.get("p1")?.id).toBe("c1");
+  });
+
+  it("le todas as paginas (mais de 1000 pessoas ligadas): quem esta na segunda pagina continua ligado", async () => {
+    linhasDaBase = Array.from({ length: 1300 }, (_, i) => linha({ id: `c${i}`, pessoa_id: `p${String(i).padStart(4, "0")}` }));
+    const { result } = renderHook(() => useColocacoesDaOrganizacao());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.vigentes.size).toBe(1300);
+    expect(result.current.vigentes.get("p1299")).toEqual(linhasDaBase[1299]);
+    expect(chamadas.filter((c) => c.op === "range").map((c) => c.args)).toEqual([[0, 999], [1000, 1999]]);
+    // Ordem estavel: termina no `id`.
+    expect(chamadas.filter((c) => c.op === "order").at(-1)?.args[0]).toBe("id");
   });
 
   it("uma falha de leitura expoe o erro em vez de passar por lista vazia verdadeira", async () => {
