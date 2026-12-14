@@ -149,6 +149,26 @@ describe("6. o diário automático", () => {
     const pl = screen.getByRole("region", { name: "As plantas antes e depois" });
     expect(within(pl).getAllByRole("img").length).toBe(2);
   });
+  it("14/12: o diário por dias em cartões, com filtros, pesquisa e as incidências por resolver em cima", () => {
+    const x = obraDeExemplo();
+    x.d.obra.diario = [...(x.d.obra.diario ?? []),
+      { q: "9 dez 2026, 10:57", quem: "Infraspeak · Supervisor Mudelar", k: "ocorrencia", t: "Infraspeak: Incidência pós-obra: O cliente retém 25% do valor, ficando pendente o montante de 1.430,81 €. Pedido 21643793" }];
+    x.d.obra.infraspeak = { incidencias: [{ pedido: "21643793", tipo: "Incidência pós-obra", estado: "aberto" }], incidenciasAbertas: ["21643793"] };
+    montarObra(x);
+    fireEvent.click(screen.getByRole("tab", { name: /Diário/ }));
+    const diario = screen.getByRole("region", { name: "O diário da obra" });
+    const inc = within(diario).getByRole("region", { name: "Incidências por resolver" });
+    expect(inc.textContent).toMatch(/Por resolver/);
+    expect(inc.textContent).toMatch(/1430,81 € pendentes/);
+    expect(inc.textContent).toMatch(/retém o pagamento/);
+    expect(diario.textContent).not.toMatch(/Infraspeak:/);
+    expect(within(diario).getByRole("region", { name: /9 de dezembro/ })).toBeTruthy();
+    fireEvent.click(within(diario).getByRole("button", { name: /^Incidências/ }));
+    expect(within(diario).getByRole("button", { name: /^Incidências/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(diario.textContent).not.toMatch(/registo do dia/);
+    fireEvent.change(within(diario).getByRole("searchbox", { name: "Pesquisar no diário" }), { target: { value: "nada assim" } });
+    expect(diario.textContent).toMatch(/Nada no diário com esta pesquisa/);
+  });
 });
 
 describe("7. o cliente", () => {

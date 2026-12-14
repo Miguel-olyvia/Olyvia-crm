@@ -36,6 +36,7 @@ import { CaminhoCritico, ICONE_DA_FASE } from "./CaminhoCritico";
 import { AutoRececaoDoc } from "../AutoRececao";
 import { NaFrente } from "../NaFrente";
 import { diasComRegistos, resumoDoDia } from "./resumoDoDia";
+import { DiarioLista } from "./DiarioLista";
 import { PlantaVista } from "@/pages/prototipo-estudio/PlantaVista";
 import { projetoDoNegocio } from "@/pages/prototipo-estudio/daVisita";
 import { sairam } from "@/pages/prototipo-estudio/necessidadesEstudio";
@@ -43,7 +44,7 @@ import { lerInventario, useInventario } from "../inventario/loja";
 import { encomendaPorLer } from "../real/encomendaReal";
 import { modoReal } from "../acessosPortal";
 import { resumoEcNegocio } from "../inventario/ponteNegocios";
-import { antesEDepois, caminhoCritico, diarioDaObra, fotografiasDaObra, hojeNaObra, margemAoVivo, pontoDaSemana, previsao, type MargemViva, type Previsao } from "./previsaoObra";
+import { antesEDepois, caminhoCritico, fotografiasDaObra, hojeNaObra, margemAoVivo, pontoDaSemana, previsao, type MargemViva, type Previsao } from "./previsaoObra";
 
 const primeiro = (n: string) => n.split(" ")[0];
 const pct = (x: number) => `${Math.round(x * 1000) / 10}%`.replace(".", ",");
@@ -665,110 +666,97 @@ export function AgendaEquipa({ ctx, d, dias, ir }: { ctx: Ctx; d: Negocio; dias:
 }
 
 /* ================================================================== o diário */
-/** 23/11 (Rúben: «mega next-level»): o resumo do dia, montado dos registos dos técnicos (resumoDoDia.ts), com a escolha do dia. */
+/** 23/11 (Rúben: «mega next-level»): o resumo do dia, montado dos registos dos técnicos (resumoDoDia.ts), com a escolha do dia.
+ *  14/12: só aparece quando há registos (sem cartão vazio). */
 function ResumoDoDia({ d, dias }: { d: Negocio; dias: Date[] }) {
   const p = d.obra.plano!, quando = quandoDe(dias);
   const L = useMemo(() => diasComRegistos(p), [p, p.tasks]); // eslint-disable-line react-hooks/exhaustive-deps
   const [k, setK] = useState<number | null>(null);
   const dia = k ?? L[0] ?? null, R = dia != null ? resumoDoDia(p, dia) : null;
+  if (!R) return null;
   return (
-    <section aria-label="O resumo do dia" className="space-y-3 rounded-3xl border border-primary/30 bg-primary/[0.03] p-4">
+    <section aria-label="O resumo do dia" className="cartao space-y-3 rounded-2xl p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-sm font-semibold"><Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />O resumo do dia</p>
         {L.length > 1 && (
           <div role="group" aria-label="O dia" className="flex flex-wrap gap-1">
-            {L.slice(0, 6).map((x) => <button key={x} type="button" aria-pressed={x === dia} onClick={() => setK(x)} className={cn("min-h-9 rounded-full border px-3 text-xs", x === dia ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>{quando(x)}</button>)}
+            {L.slice(0, 6).map((x) => <button key={x} type="button" aria-pressed={x === dia} onClick={() => setK(x)} className={cn("min-h-11 rounded-full px-3 text-xs font-medium", x === dia ? "bg-primary text-primary-foreground" : "bg-botao-suave hover:bg-botao-suave-hover")}>{quando(x)}</button>)}
           </div>
         )}
       </div>
-      {!R ? <p className="text-sm text-muted-foreground">O resumo aparece no fim do primeiro dia de trabalho: as horas, as notas e as fotografias que os técnicos registam no Hoje.</p> : (
-        <>
-          <p className="text-[15px]"><b className="font-semibold">{quando(R.dia)}.</b> {R.frase}</p>
-          <ul className="space-y-2">
-            {R.linhas.map((x, j) => (
-              <li key={j} className="flex gap-2.5 text-sm">
-                <AvatarTec id={TECS.find((t) => t.n === x.quem)?.id ?? null} tam="h-7 w-7" />
-                <span className="min-w-0 flex-1">
-                  <span className="block">{x.t}</span>
-                  {x.nota && <span className="block text-muted-foreground">«{x.nota}»</span>}
-                  {x.fotos.length > 0 && <span className="mt-1 block"><Miniaturas fotos={x.fotos} tam="h-12 w-16" /></span>}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+      <p className="text-[15px]"><b className="font-semibold">{quando(R.dia)}.</b> {R.frase}</p>
+      <ul className="space-y-2">
+        {R.linhas.map((x, j) => (
+          <li key={j} className="flex gap-2.5 text-sm">
+            <AvatarTec id={TECS.find((t) => t.n === x.quem)?.id ?? null} tam="h-7 w-7" />
+            <span className="min-w-0 flex-1">
+              <span className="block">{x.t}</span>
+              {x.nota && <span className="block text-muted-foreground">«{x.nota}»</span>}
+              {x.fotos.length > 0 && <span className="mt-1 block"><Miniaturas fotos={x.fotos} tam="h-12 w-16" /></span>}
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
 
+/** 14/12 (Rúben: «melhora muito mais o diário»): o diário em cartões por dia, com filtros e pesquisa (DiarioLista.tsx). Ao lado, só o
+ *  que tem dados: o resumo do dia, o antes e o depois, as plantas e as fotografias. Sem nada disso, o diário ocupa a largura toda. */
 export function DiarioObra({ d, ir, dias = [] }: { d: Negocio; ir: Ir; dias?: Date[] }) {
   const reduzir = useReduzir();
-  const F = diarioDaObra(d), ad = antesEDepois(d), fotos = fotografiasDaObra(d.obra.plano);
+  const ad = antesEDepois(d), fotos = fotografiasDaObra(d.obra.plano);
   const [corte, setCorte] = useState(50);
-  const [n, setN] = useState(12);
   const pr = useMemo(() => projetoDoNegocio(d.f), [d.f.estudio]); // eslint-disable-line react-hooks/exhaustive-deps
+  const temResumo = useMemo(() => !!d.obra.plano && diasComRegistos(d.obra.plano).some((k) => !!resumoDoDia(d.obra.plano!, k)), [d.obra.plano, d.obra.plano?.tasks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const lado = temResumo || !!ad || !!pr || fotos.length > 0;
   return (
-    <div className="space-y-5">
-    {d.obra.plano && <ResumoDoDia d={d} dias={dias} />}
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_1.2fr]">
-      <div className="min-w-0 space-y-4">
-        {ad ? (
-          <section aria-label="Antes e depois" className="space-y-2 rounded-3xl cartao p-3">
-            <p className="px-1 text-sm font-semibold">Antes e depois</p>
-            <div className="relative aspect-[4/3] select-none overflow-hidden rounded-2xl bg-muted">
-              <FotoObra src={ad.antes} alt="Antes" className="absolute inset-0 h-full w-full object-cover" />
-              <div className="absolute inset-0" style={{ clipPath: `inset(0 0 0 ${corte}%)` }}><FotoObra src={ad.depois} alt="Depois" className="h-full w-full object-cover" /></div>
-              <div aria-hidden="true" className="absolute inset-y-0 w-1 -translate-x-1/2 bg-white shadow" style={{ left: `${corte}%` }}><span className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white px-2 py-1 text-[10px] font-semibold text-foreground shadow">⇆</span></div>
-              <span className="absolute left-2 top-2 rounded-full bg-black/50 px-2 py-0.5 text-xs text-white">Antes</span>
-              <span className="absolute right-2 top-2 rounded-full bg-black/50 px-2 py-0.5 text-xs text-white">Depois</span>
-            </div>
-            <input type="range" min={0} max={100} value={corte} onChange={(e) => setCorte(Number(e.target.value))} aria-label="Comparar o antes e o depois" className="w-full accent-[hsl(var(--primary))]" />
-          </section>
-        ) : <p className="rounded-2xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">O antes e o depois em fotografias aparece quando os técnicos as registarem.</p>}
-        {/* 23/11: o antes e o depois também nas plantas do Estúdio, lado a lado */}
-        {pr && (
-          <section aria-label="As plantas antes e depois" className="space-y-2 rounded-3xl cartao p-3">
-            <p className="px-1 text-sm font-semibold">As plantas: antes e depois</p>
-            <div className="grid grid-cols-2 gap-2">
-              <PlantaVista planta={pr.antes} titulo="Antes" />
-              <PlantaVista planta={pr.depois} titulo="Depois" fantasmas={sairam(pr)} />
-            </div>
-          </section>
-        )}
-        {fotos.length > 0 && (
-          <section aria-label="As fotografias" className="space-y-2 rounded-3xl cartao p-3">
-            <p className="flex items-center gap-1.5 px-1 text-sm font-semibold"><Camera className="h-4 w-4 text-primary" aria-hidden="true" />{fotos.length} {fotos.length === 1 ? "fotografia" : "fotografias"}</p>
-            <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
-              {fotos.slice(-12).reverse().map((f, k) => (
-                <motion.button key={k} type="button" onClick={() => ir.tarefa(f.ti)} title={f.t.nome} initial={reduzir ? false : { opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: reduzir ? 0 : 0.03 * k }}
-                  className="group relative aspect-square overflow-hidden rounded-xl bg-muted">
-                  <FotoObra src={f.foto} alt={f.t.nome} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
-                  <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/60 to-transparent px-1.5 py-1 text-[10px] text-white">{f.t.nome}</span>
-                </motion.button>
-              ))}
-            </div>
-          </section>
-        )}
-      </div>
-      <section aria-label="O diário da obra" className="min-w-0 space-y-2">
-        <p className="text-sm font-semibold">O diário</p>
-        {!F.length ? <p className="text-sm text-muted-foreground">Ainda nada no diário.</p> : (
-          <ol className="relative space-y-3 border-l-2 border-border pl-5">
-            {F.slice(0, n).map((e, k) => (
-              <motion.li key={k} className="relative" initial={reduzir ? false : { opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: reduzir ? 0 : Math.min(0.3, 0.03 * k) }}>
-                <span aria-hidden="true" className={cn("absolute -left-[27px] top-1.5 h-3 w-3 rounded-full ring-4 ring-background",
-                  e.k === "ocorrencia" || e.k === "correcao" ? "bg-destructive" : e.k === "validacao" ? "bg-success" : e.k === "marco" ? "bg-amber-500" : "bg-primary")} />
-                <p className="text-[15px]">{e.t}</p>
-                <p className="text-xs text-muted-foreground">{e.q} · {e.quem}</p>
-                {e.fotos.length > 0 && <div className="mt-1.5"><Miniaturas fotos={e.fotos} tam="h-14 w-20" /></div>}
-              </motion.li>
-            ))}
-          </ol>
-        )}
-        {F.length > n && <button type="button" onClick={() => setN(n + 12)} className="min-h-10 text-sm font-medium text-primary">Ver mais</button>}
+    <div className={cn("grid grid-cols-1 gap-5", lado && "lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]")}>
+      <section aria-label="O diário da obra" className="min-w-0">
+        <DiarioLista d={d} />
       </section>
-    </div>
+      {lado && (
+        <div className="min-w-0 space-y-4 lg:order-none">
+          {temResumo && <ResumoDoDia d={d} dias={dias} />}
+          {ad && (
+            <section aria-label="Antes e depois" className="space-y-2 rounded-2xl cartao p-3">
+              <p className="px-1 text-sm font-semibold">Antes e depois</p>
+              <div className="relative aspect-[4/3] select-none overflow-hidden rounded-xl bg-muted">
+                <FotoObra src={ad.antes} alt="Antes" className="absolute inset-0 h-full w-full object-cover" />
+                <div className="absolute inset-0" style={{ clipPath: `inset(0 0 0 ${corte}%)` }}><FotoObra src={ad.depois} alt="Depois" className="h-full w-full object-cover" /></div>
+                <div aria-hidden="true" className="absolute inset-y-0 w-1 -translate-x-1/2 bg-white shadow" style={{ left: `${corte}%` }}><span className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white px-2 py-1 text-[10px] font-semibold text-foreground shadow">⇆</span></div>
+                <span className="absolute left-2 top-2 rounded-full bg-black/50 px-2 py-0.5 text-xs text-white">Antes</span>
+                <span className="absolute right-2 top-2 rounded-full bg-black/50 px-2 py-0.5 text-xs text-white">Depois</span>
+              </div>
+              <input type="range" min={0} max={100} value={corte} onChange={(e) => setCorte(Number(e.target.value))} aria-label="Comparar o antes e o depois" className="h-11 w-full accent-[hsl(var(--primary))]" />
+            </section>
+          )}
+          {/* 23/11: o antes e o depois também nas plantas do Estúdio, lado a lado */}
+          {pr && (
+            <section aria-label="As plantas antes e depois" className="space-y-2 rounded-2xl cartao p-3">
+              <p className="px-1 text-sm font-semibold">As plantas: antes e depois</p>
+              <div className="grid grid-cols-2 gap-2">
+                <PlantaVista planta={pr.antes} titulo="Antes" />
+                <PlantaVista planta={pr.depois} titulo="Depois" fantasmas={sairam(pr)} />
+              </div>
+            </section>
+          )}
+          {fotos.length > 0 && (
+            <section aria-label="As fotografias" className="space-y-2 rounded-2xl cartao p-3">
+              <p className="flex items-center gap-1.5 px-1 text-sm font-semibold"><Camera className="h-4 w-4 text-primary" aria-hidden="true" />{fotos.length} {fotos.length === 1 ? "fotografia dos técnicos" : "fotografias dos técnicos"}</p>
+              <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+                {fotos.slice(-12).reverse().map((f, k) => (
+                  <motion.button key={k} type="button" onClick={() => ir.tarefa(f.ti)} title={f.t.nome} initial={reduzir ? false : { opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: reduzir ? 0 : 0.03 * k }}
+                    className="group relative aspect-square overflow-hidden rounded-xl bg-muted">
+                    <FotoObra src={f.foto} alt={f.t.nome} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                    <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/60 to-transparent px-1.5 py-1 text-[10px] text-white">{f.t.nome}</span>
+                  </motion.button>
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      )}
     </div>
   );
 }
