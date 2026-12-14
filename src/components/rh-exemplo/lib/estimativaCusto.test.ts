@@ -39,6 +39,21 @@ describe("estimativaPeloCargo", () => {
     expect(estimativaPeloCargo({ cargoId: "c1", cargoNome: "Gerente", periodos, mes: "2026-10", hoje: HOJE })).toMatchObject({ estado: "estimado" });
   });
 
+  it("primeiro periodo do cargo que comeca a meio do mes: ja estima nesse mes; o mes anterior continua sem valor", () => {
+    const periodos = [periodo({ salario_base: 760, valido_de: "2026-12-14" })];
+    const entrada = { cargoId: "c1", cargoNome: "Assistente comercial", periodos, hoje: "2026-11-20" };
+    expect(estimativaPeloCargo({ ...entrada, mes: "2026-12" })).toEqual({ estado: "estimado", cargo: "Assistente comercial", salario: 760 });
+    expect(estimativaPeloCargo({ ...entrada, mes: "2026-11" })).toEqual({ estado: "sem", razao: "sem_periodo" });
+    expect(estimativaPeloCargo({ ...entrada, mes: "2027-01" })).toMatchObject({ estado: "estimado", salario: 760 });
+  });
+
+  it("intervalo entre dois periodos do cargo continua sem estimativa (so o primeiro periodo antecipa para o inicio do mes)", () => {
+    const periodos = [periodo({ id: "a", salario_base: 1200, valido_ate: "2026-10-01" }), periodo({ id: "b", salario_base: 1500, valido_de: "2026-11-15" })];
+    expect(estimativaPeloCargo({ cargoId: "c1", cargoNome: "Gerente", periodos, mes: "2026-10", hoje: HOJE })).toEqual({ estado: "sem", razao: "sem_periodo" });
+    expect(estimativaPeloCargo({ cargoId: "c1", cargoNome: "Gerente", periodos, mes: "2026-11", hoje: HOJE })).toEqual({ estado: "sem", razao: "sem_periodo" });
+    expect(estimativaPeloCargo({ cargoId: "c1", cargoNome: "Gerente", periodos, mes: "2026-12", hoje: HOJE })).toMatchObject({ estado: "estimado", salario: 1500 });
+  });
+
   it("sem cargo: sem estimativa, razao sem_cargo", () => {
     expect(estimativaPeloCargo({ cargoId: null, cargoNome: null, periodos: [periodo()], mes: "2026-09", hoje: HOJE })).toEqual({ estado: "sem", razao: "sem_cargo" });
   });

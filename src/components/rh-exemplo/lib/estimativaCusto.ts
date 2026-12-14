@@ -4,8 +4,9 @@
  * tem retribuicao em vigor: em vez de tudo a zero, o custo parte do salario base do cargo, so se for MENSAL, e sempre marcado.
  *
  * Usa o cargo ACTUAL da pessoa, por isso so estima o mes corrente e os futuros (um mes passado ainda aberto fica sem valor: o
- * cargo e o salario podem ter sido outros). Usa `periodoDoCargoEm` (`cargosPeriodos.ts`) no primeiro dia do mes, mas em versao
- * estrita: um periodo que comeca depois desse dia nunca serve. Sem estimativa devolve a razao, para o ecra a dizer em texto.
+ * cargo e o salario podem ter sido outros). Usa `periodoDoCargoEm` (`cargosPeriodos.ts`) no primeiro dia do mes; o primeiro
+ * periodo do cargo, se comecar a meio do mes, ja conta nesse mes (salario do cargo inserido hoje aparece logo), mas nunca
+ * num mes inteiro anterior a ele. Sem estimativa devolve a razao, para o ecra a dizer em texto.
  */
 import type { Periodicidade } from "@/components/rh-exemplo/tipos";
 import { hojeEmLisboa } from "@/lib/hr/periodoFolha";
@@ -42,8 +43,10 @@ export function estimativaPeloCargo({ cargoId, cargoNome, periodos, mes, hoje = 
   if (mes < hoje.slice(0, 7)) return { estado: "sem", razao: "mes_passado" };
   const primeiroDia = `${mes}-01`;
   const periodo = periodoDoCargoEm(periodos, cargoId, primeiroDia);
-  // `periodoDoCargoEm` devolve o primeiro periodo para datas anteriores a ele: aqui isso nao serve.
-  if (!periodo || periodo.valido_de > primeiroDia || !(periodo.salario_base > 0)) return { estado: "sem", razao: "sem_periodo" };
+  // `periodoDoCargoEm` devolve o primeiro periodo para datas anteriores a ele: so serve se esse primeiro periodo comecar
+  // dentro do proprio mes (cargo novo a meio do mes conta logo nesse mes); um mes inteiro antes dele continua sem valor.
+  const comecaDepoisDoMes = periodo !== null && periodo.valido_de > primeiroDia && periodo.valido_de.slice(0, 7) !== mes;
+  if (!periodo || comecaDepoisDoMes || !(periodo.salario_base > 0)) return { estado: "sem", razao: "sem_periodo" };
   if (periodo.periodicidade !== PERIODICIDADE_ESTIMAVEL) return { estado: "sem", razao: "nao_mensal" };
   return { estado: "estimado", cargo: cargoNome ?? "", salario: periodo.salario_base };
 }
