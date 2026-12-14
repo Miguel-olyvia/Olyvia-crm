@@ -54,8 +54,8 @@ function ouvir(f: () => void): () => void {
 export const SECOES_TAREFA = ["execucao-horas", "execucao-atrasos", "indicacoes", "datas", "acoes", "quem", "ligacoes", "onde", "fase", "micro", "materiais",
   /** 14/12: no separador «Contrato» do Estúdio da obra, a tabela das linhas (por baixo do PDF assinado) */ "contrato-linhas"] as const;
 export type IdSecao = (typeof SECOES_TAREFA)[number];
-/** 14/12: as secções do resumo do Estúdio da obra que também se lembram: a Aprendizagem e o resumo de cada separador (fora do Plano). */
-export type IdSecaoLembrada = IdSecao | "aprendizagem" | `resumo-${string}`;
+/** 14/12: as secções do resumo do Estúdio da obra que também se lembram: a Aprendizagem, «O plano gerado e o validado» e o resumo de cada separador (fora do Plano). */
+export type IdSecaoLembrada = IdSecao | "aprendizagem" | "plano-gerado" | `resumo-${string}`;
 
 /** Só para os testes: esquece o que está em memória (o localStorage limpa-se à parte). */
 export function esquecerSecoes(): void { guardadas = null; avisar(); }

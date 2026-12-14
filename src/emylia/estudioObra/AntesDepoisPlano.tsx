@@ -8,33 +8,48 @@ import { TECS, type Negocio } from "../motor";
 import { ROTULO_ALTERACAO, rotuloAcao, type Alteracao } from "../historicoPlano";
 import { useAprendizagemObra, useHistoricoObra } from "../real/historicoObraReal";
 import { ROTULO_DIFERENCA, diferencasPlano, geradoDe, resumoDiferencas, retratoTarefas, type Diferenca, type RegistoPlano } from "../planoAntesDepois";
+import { SecaoTarefa } from "../estudioPlano/SecaoTarefa";
+import { nomeCurtoTarefa } from "./planoVivo";
+import { porTarefa, resumoCurto } from "./antesDepoisVista";
 
 const nomeTec = (id: string | null) => TECS.find((x) => x.id === id)?.n ?? "por atribuir";
 
-function Tabela({ l }: { l: Diferenca[] }) {
+/** 14/12 (Rúben: a tabela saía do ecrã à direita): as mudanças juntas por tarefa, com o nome curto do plano; uma linha por mudança,
+ *  sem rolar para o lado (no telemóvel e no desktop). */
+function Mudancas({ l, dentro = false }: { l: Diferenca[]; dentro?: boolean }) {
+  const [todas, setTodas] = useState(false);
   if (!l.length) return <p className="text-[15px] text-muted-foreground">Sem mudanças: o plano gerado ficou como estava.</p>;
+  const G = porTarefa(l), MAX = 8, ver = todas ? G : G.slice(0, MAX);
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[520px] border-collapse text-left text-[14px]">
-        <thead>
-          <tr className="border-b border-border text-muted-foreground">
-            <th scope="col" className="py-1.5 pr-3 font-medium">Tarefa</th>
-            <th scope="col" className="py-1.5 pr-3 font-medium">O que mudou</th>
-            <th scope="col" className="py-1.5 pr-3 font-medium">Gerado</th>
-            <th scope="col" className="py-1.5 font-medium">Validado</th>
-          </tr>
-        </thead>
-        <tbody>
-          {l.map((x, k) => (
-            <tr key={k} className="border-b border-border/60 align-top">
-              <td className="py-1.5 pr-3">{x.tarefa}</td>
-              <td className="py-1.5 pr-3">{ROTULO_DIFERENCA[x.tipo]}</td>
-              <td className="py-1.5 pr-3 text-muted-foreground">{x.antes ?? "—"}</td>
-              <td className="py-1.5 font-medium">{x.depois ?? "—"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="space-y-2">
+      <ul aria-label="As mudanças por tarefa" className="grid gap-2 lg:grid-cols-2">
+        {ver.map((g) => (
+          <li key={g.nome} className={cn("min-w-0 rounded-2xl p-3", dentro ? "bg-card" : "bg-muted/40")}>
+            <p className="flex items-baseline gap-2">
+              <span title={g.nome} className="min-w-0 flex-1 break-words text-[15px] font-medium">{g.curto}</span>
+              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{g.mudancas.length} {g.mudancas.length === 1 ? "mudança" : "mudanças"}</span>
+            </p>
+            {g.repetido && <p title={g.nome} className="truncate text-xs text-muted-foreground">{g.nome}</p>}
+            <dl className="mt-1.5 space-y-1 text-[14px]">
+              {g.mudancas.map((x, k) => (
+                <div key={k} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2">
+                  <dt className="text-muted-foreground">{ROTULO_DIFERENCA[x.tipo]}</dt>
+                  <dd className="min-w-0 break-words">
+                    {x.depois == null
+                      ? <span className="text-muted-foreground line-through">{x.antes ?? "—"}</span>
+                      : <>{x.antes != null && <><span className="text-muted-foreground">{x.antes}</span><span aria-hidden="true"> → </span><span className="sr-only"> passa a </span></>}<span className="font-medium">{x.depois}</span></>}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+      {G.length > MAX && (
+        <button type="button" onClick={() => setTodas((x) => !x)} className="min-h-11 rounded-full px-3 text-sm font-medium text-primary hover:bg-primary/10">
+          {todas ? "Ver menos" : `Ver as outras ${G.length - MAX} tarefas`}
+        </button>
+      )}
     </div>
   );
 }
@@ -51,7 +66,7 @@ function Registo({ r, aberto: a0 = false }: { r: RegistoPlano; aberto?: boolean 
         </span>
         <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", aberto && "rotate-180")} aria-hidden="true" />
       </button>
-      {aberto && <div className="border-t border-border px-3 py-2"><Tabela l={r.diferencas} /></div>}
+      {aberto && <div className="px-3 pb-3"><Mudancas l={r.diferencas} dentro /></div>}
     </li>
   );
 }
@@ -78,14 +93,14 @@ function Alteracoes({ numero, recentes: doEcra }: { numero: number; recentes: Al
         <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", aberto && "rotate-180")} aria-hidden="true" />
       </button>
       {aberto && (
-        <ol className="space-y-3 border-t border-border px-3 py-3" aria-label="Alterações ao plano, da mais recente">
+        <ol className="space-y-3 px-3 pb-3" aria-label="Alterações ao plano, da mais recente">
           {recentes.map((a, k) => (
             <li key={l.length - k} className="text-[14px]">
               <p><b className="font-medium">{rotuloAcao(a.acao)}</b> <span className="text-muted-foreground">· {quando(a.q)}{a.quem ? ` · ${a.quem}` : ""} · plano {a.estado}</span></p>
               <ul className="mt-1 space-y-0.5 pl-3">
                 {a.mudancas.map((m, j) => (
                   <li key={j} className="text-muted-foreground">
-                    <span className="text-foreground">{m.tarefa}</span> · {ROTULO_ALTERACAO[m.tipo]}
+                    <span title={m.tarefa} className="text-foreground">{nomeCurtoTarefa(m.tarefa)}</span> · {ROTULO_ALTERACAO[m.tipo]}
                     {m.detalhe ? <>: <span className="text-foreground">{m.detalhe}</span></> : (m.antes || m.depois) ? <>: {m.antes ?? "—"} → <span className="text-foreground">{m.depois ?? "—"}</span></> : null}
                   </li>
                 ))}
@@ -110,24 +125,28 @@ export function AntesDepoisPlano({ d, aoVivo = true }: { d: Negocio; aoVivo?: bo
   // 25/11: também com a obra aprovada ou em curso (o supervisor valida o plano já na gestão da obra)
   const vivo = aoVivo && p && p.estado !== "concluída" && gerado ? diferencasPlano(gerado, retratoTarefas(p), nomeTec) : null;
   if (!vivo && !regs.length && !alts.length) return null;
+  const ultimo = regs.at(-1);
+  const resumo = vivo ? resumoCurto(vivo) : ultimo ? `${ultimo.motivo === "aprovado" ? "validado" : "recomeçado"} · ${resumoCurto(ultimo.diferencas)}`
+    : `${alts.length} ${alts.length === 1 ? "alteração" : "alterações"} ao plano`;
   return (
-    <section aria-labelledby="antes-depois-t" className="space-y-3 rounded-3xl cartao p-4 sm:p-5">
-      <div>
-        <h2 id="antes-depois-t" className="flex items-center gap-2 text-[15px] font-semibold"><GraduationCap className="h-4 w-4 text-primary" aria-hidden="true" />O plano gerado e o validado</h2>
+    // 14/12 (Rúben: «também numa dropdown, tal como a Aprendizagem»): fechada por omissão, lembrada por conta; o resumo curto no título
+    <SecaoTarefa id="plano-gerado" grande preguicosa titulo="O plano gerado e o validado" icone={<GraduationCap />} resumo={resumo}
+      className="rounded-3xl cartao px-4 sm:px-5">
+      <div className="space-y-3">
         <p className="text-sm text-muted-foreground">O que o gestor de obra muda ao plano que o motor gerou do orçamento. Cada alteração fica guardada no histórico da obra, para aprender.</p>
+        {vivo && (
+          <div className="space-y-2">
+            <p className="text-[15px]"><b>Até agora:</b> {vivo.length ? resumoDiferencas(vivo) : "ainda sem mudanças ao plano gerado"}.</p>
+            {vivo.length > 0 && <Mudancas l={vivo} />}
+          </div>
+        )}
+        {alts.length > 0 && <Alteracoes numero={d.id} recentes={alts} />}
+        {regs.length > 0 && (
+          <ul className="space-y-2">
+            {[...regs].reverse().map((r, k) => <Registo key={regs.length - k} r={r} aberto={k === 0 && !vivo} />)}
+          </ul>
+        )}
       </div>
-      {vivo && (
-        <div className="space-y-2">
-          <p className="text-[15px]"><b>Até agora:</b> {vivo.length ? resumoDiferencas(vivo) : "ainda sem mudanças ao plano gerado"}.</p>
-          {vivo.length > 0 && <Tabela l={vivo} />}
-        </div>
-      )}
-      {alts.length > 0 && <Alteracoes numero={d.id} recentes={alts} />}
-      {regs.length > 0 && (
-        <ul className="space-y-2">
-          {[...regs].reverse().map((r, k) => <Registo key={regs.length - k} r={r} aberto={k === 0 && !vivo} />)}
-        </ul>
-      )}
-    </section>
+    </SecaoTarefa>
   );
 }

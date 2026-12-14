@@ -1,15 +1,16 @@
 // 25/11 (Rúben): o plano gerado pelo motor fica guardado; aprovar regista o antes e depois; «Recomeçar o plano do orçamento» (teste).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { acoes, seed, type Estado, type Negocio } from "./motor";
 import { FINANCEIRO, OBRA, emFalta, type Grupo } from "./campos";
 import { esquecerInventario } from "./inventario/loja";
 import { diferencasPlano, resumoDiferencas, retratoTarefas } from "./planoAntesDepois";
 import { tarefasDaFase } from "./ordemPlano";
 import { AntesDepoisPlano } from "./estudioObra/AntesDepoisPlano";
+import { esquecerSecoes } from "./estudioPlano/SecaoTarefa";
 
 vi.mock("./erpEticadata", async (orig) => ({ ...(await orig<typeof import("./erpEticadata")>()), lerFaturaErp: vi.fn(async () => ({ ok: false, motivo: "sem_ligacao", msg: "Sem ligação ao TOConline." })) }));
-afterEach(() => { cleanup(); localStorage.clear(); });
+afterEach(() => { cleanup(); localStorage.clear(); esquecerSecoes(); });
 beforeEach(() => { esquecerInventario(); });
 
 /** O 1027 pago, com as medidas aceites e o plano por aprovar. */
@@ -76,6 +77,11 @@ describe("o antes e depois do plano", () => {
     const { d, A, mexer } = preparar();
     mexer();
     const { unmount } = render(<AntesDepoisPlano d={d} />);
+    // 14/12: fechada por omissão, com o resumo curto no título
+    const abrir = screen.getByRole("button", { name: /^O plano gerado e o validado/ });
+    expect(abrir.getAttribute("aria-expanded")).toBe("false");
+    expect(abrir.textContent).toMatch(/\d+ mudanças? · \d+ lugar/);
+    fireEvent.click(abrir);
     expect(screen.getByRole("heading", { name: "O plano gerado e o validado" })).toBeTruthy();
     expect(screen.getByText(/Até agora:/).closest("p")!.textContent).toMatch(/mudanças? de ordem/);
     unmount();

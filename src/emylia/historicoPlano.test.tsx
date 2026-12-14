@@ -7,9 +7,10 @@ import { esquecerInventario } from "./inventario/loja";
 import { tarefasDaFase } from "./ordemPlano";
 import { MAX_ALTERACOES, detalheMicro, guardarAlteracao, type Alteracao } from "./historicoPlano";
 import { AntesDepoisPlano } from "./estudioObra/AntesDepoisPlano";
+import { esquecerSecoes } from "./estudioPlano/SecaoTarefa";
 
 vi.mock("./erpEticadata", async (orig) => ({ ...(await orig<typeof import("./erpEticadata")>()), lerFaturaErp: vi.fn(async () => ({ ok: false, motivo: "sem_ligacao", msg: "Sem ligação ao TOConline." })) }));
-afterEach(() => { cleanup(); localStorage.clear(); });
+afterEach(() => { cleanup(); localStorage.clear(); esquecerSecoes(); });
 beforeEach(() => { esquecerInventario(); });
 
 /** O 1027 pago, com as medidas aceites e o plano por aprovar (como em planoAntesDepois.test). */
@@ -79,6 +80,7 @@ describe("o histórico de todas as alterações ao plano", () => {
     A.ordemTarefaPlano(d.id, t2, 0);
     A.microtarefas(d.id, t2, { k: "juntar", n: "Proteger a base com cartão" });
     render(<AntesDepoisPlano d={d} />);
+    fireEvent.click(screen.getByRole("button", { name: /^O plano gerado e o validado/ }));
     fireEvent.click(screen.getByRole("button", { name: /Todas as alterações ao plano/ }));
     const itens = screen.getByRole("list", { name: "Alterações ao plano, da mais recente" }).children;
     expect(itens[0].textContent).toContain("Mudou as microtarefas");
