@@ -86,3 +86,32 @@ describe("Analista · privacidade e fim do pedido", () => {
     expect(sinal!.aborted).toBe(true);
   });
 });
+
+// 14/12 · comissões comerciais: a comissão por pessoa nunca vai para o modelo (AN_CUSTO_PESSOA tira comissao/comissao_mes/comissoes
+// em qualquer nível), mesmo com o cartão «Mês a mês» carregado.
+describe("Analista · comissões por pessoa", () => {
+  it("AN_CUSTO_PESSOA tem as chaves das comissões", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { resolve } = await import("node:path");
+    const src = readFileSync(resolve(__dirname, "maquete/maquete.js"), "utf8");
+    const linha = src.split("\n").find((l) => l.startsWith("const AN_CUSTO_PESSOA")) ?? "";
+    for (const k of ["comissao", "comissao_mes", "comissoes"]) expect(linha).toContain(`"${k}"`);
+  });
+
+  it("com o mês das comissões carregado, o valor de um comercial não chega ao modelo", async () => {
+    const api = {
+      podeGerir: () => false,
+      lerRegras: async () => ({ pode_gerir: false, em_vigor_id: null, versoes: [], codigos: [], pessoas: [] }),
+      lerMes: async (m: string) => ({ mes: m, ver_valores: true, comerciais: [{ pessoa_id: "p1", nome: "Ana Silva", inativo: false, fechados: [], margem_gerada: 0,
+        comissao: { calculada: 4321.99, confirmada: null, estado: "por_confirmar" }, linhas: [], viatura: [] }], totais: { margem_gerada: 0, comissao: 4321.99 }, pendentes: {}, sem_comercial: [] }),
+      emCache: () => undefined, simular: async () => null, gravarRegra: async () => "x",
+      normalizarRegra: (r: unknown) => r, normalizarEscaloes: (l: unknown) => l, validarEscaloes: () => null, errosPorLinha: () => [], mensagemEscaloes: () => "", mensagemRegra: () => "",
+    };
+    location.hash = "#/comerciais";
+    const raiz = montar({ comissoes: api });
+    await espera(80);
+    expect(raiz.querySelector("#cmMes")!.textContent).toMatch(/4321,99/);
+    await perguntar(raiz, "Quanto ganha de comissão cada comercial?");
+    expect(JSON.stringify(entradas)).not.toMatch(/4321/);
+  });
+});

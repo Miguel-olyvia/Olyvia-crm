@@ -1726,3 +1726,36 @@
 .cg-root .pz-spark .t{opacity:.9;min-width:0;overflow-wrap:anywhere}
 /* 11/12 · Antiguidade das dívidas: cores dos escalões (desde o vencimento) */
 .cg-root .c-ag-nv{background:hsl(var(--success)/.7)}.cg-root .c-ag-30{background:hsl(var(--warning)/.55)}.cg-root .c-ag-60{background:hsl(var(--warning))}.cg-root .c-ag-90{background:hsl(var(--destructive)/.6)}.cg-root .c-ag-m90{background:hsl(var(--destructive))}.cg-root .c-ag-sv{background:hsl(var(--muted-foreground)/.45)}
+
+/* 14/12 · comissões comerciais: gaveta «Regras de comissão» e cartão «Mês a mês» (Comerciais) */
+.cg-root .cm-f{display:block}
+.cg-root .cm-g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px 14px;margin:4px 0 6px}
+.cg-root .cm-l{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:600;color:hsl(var(--muted-foreground));margin:4px 0}
+.cg-root .cm-l input,.cg-root .cm-l select,.cg-root .cm-l textarea,.cg-root .cm-in{min-height:34px;border:1px solid hsl(var(--input,var(--border)));border-radius:8px;background:hsl(var(--card));color:hsl(var(--foreground));font:inherit;font-size:13px;font-weight:500;padding:4px 9px;width:100%;min-width:0}
+.cg-root .cm-l textarea{min-height:56px;resize:vertical}
+.cg-root .cm-l input:focus-visible,.cg-root .cm-l select:focus-visible,.cg-root .cm-l textarea:focus-visible,.cg-root .cm-in:focus-visible{outline:2px solid hsl(var(--primary));outline-offset:1px}
+.cg-root .cm-in[aria-invalid=true]{border-color:hsl(var(--destructive))}
+.cg-root .cm-l :disabled,.cg-root .cm-in:disabled{opacity:.7;cursor:not-allowed}
+.cg-root .cm-chk{display:flex;align-items:center;gap:8px;font-size:13px;min-height:34px;align-self:end}
+.cg-root .cm-chk input{width:18px;height:18px;accent-color:hsl(var(--primary))}
+.cg-root .cm-t td,.cg-root .cm-t th{padding:4px 6px}
+.cg-root .cm-t .cm-er-row td{padding:0 6px;border:0}
+.cg-root .cm-msg{font-size:12px;line-height:1.35;min-height:0}
+.cg-root .cm-msg:empty{display:none}
+.cg-root .cm-msg.bad{color:color-mix(in srgb,hsl(var(--destructive)) 85%,hsl(var(--foreground)))}
+.cg-root .cm-msg.warn{color:hsl(var(--warning-text))}
+.cg-root .cm-msg.ok{color:hsl(var(--success-text))}
+.cg-root .cm-esc .btn{margin-top:6px}
+.cg-root .cm-x{border:1px solid hsl(var(--border));border-radius:10px;padding:8px 10px;margin:8px 0}
+.cg-root .cm-xh{display:flex;gap:10px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+.cg-root .cm-act{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.cg-root .cm-vers{display:flex;flex-direction:column;gap:8px}
+.cg-root .cm-v{border:1px solid hsl(var(--border));border-radius:10px;padding:8px 10px}
+.cg-root .cm-v.on{border-color:hsl(var(--success));background:hsl(var(--success)/.06)}
+.cg-root .cm-vh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:2px}
+.cg-root .cm-vh .btn{margin-left:auto}
+.cg-root .cm-sim{font-size:14px;margin:6px 0}
+.cg-root .cm-mesnav{align-items:center}
+.cg-root .cm-mesnav span{padding:0 10px;font-size:12.5px;font-weight:600;min-width:120px;text-align:center}
+.cg-root .cm-mesnav button{min-width:28px;min-height:28px}
+.cg-root .cm-mesnav button:disabled{opacity:.4;cursor:not-allowed}

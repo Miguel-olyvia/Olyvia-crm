@@ -113,6 +113,13 @@ describe("permissões em uso: a lista", () => {
     expect(grupo?.rotulo).toBe("Inventário");
   });
 
+  it("14/12: controlo_gestao.comissoes.gerir está em uso, no grupo Controlo de Gestão (é verificada em ControloGestao.tsx)", () => {
+    expect(PERMISSOES_EM_USO.management_control).toContain("controlo_gestao.comissoes.gerir");
+    const grupo = agruparPorMenu(emUso).find((g) => g.permissoes.some((p) => p.codigo === "controlo_gestao.comissoes.gerir"));
+    expect(grupo?.rotulo).toBe("Controlo de Gestão");
+    expect(usosNoCodigo().some((u) => u.codigo === "controlo_gestao.comissoes.gerir")).toBe(true);
+  });
+
   it("os grupos seguem a ordem do menu, com Negócios e Frota", () => {
     const rotulos = agruparPorMenu(emUso).map((g) => g.rotulo);
     expect(rotulos).toEqual([

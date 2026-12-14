@@ -11,6 +11,8 @@ export declare function arrancarMaquete(
     manterScroll?: boolean;
     /** o motor do Analista (compatível com `window.claude`): ver analista/motorApp.ts */
     claude?: unknown;
+    /** 14/12 · comissões comerciais (Regras de comissão e Mês a mês em Comerciais): comissoes/apiComissoes.ts + custoRh da página */
+    comissoes?: import("../comissoes/apiComissoes").ApiComissoes;
     /** devolve o construtor PptxGenJS (import dinâmico do pacote; a CSP não deixa o CDN) */
     pptx?: () => Promise<unknown>;
     /** «Ocultar nomes» ao montar, e aviso quando muda (para sobreviver aos redesenhos ao vivo) */

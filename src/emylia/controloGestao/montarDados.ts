@@ -170,7 +170,7 @@ export function montarComerciais(snap: ReturnType<typeof montarSnapshot>, q3: J)
       nome: c.nome, pessoa_id: c.pessoa, anew_user_id: c.anew_user, cargo: c.cargo, tem_negocios_atribuidos: dono,
       negocios_validos: a.n, numeros: a.numeros, carteira_sem_iva: r2(a.valor), custo_previsto: r2(a.custo),
       // 04/12 (20270135200000): custo mensal para a empresa a partir da retribuição do RH; só com a permissão de ver retribuições
-      custo_visivel: !!c.custo_visivel, custo_mes: c.custo_mes ?? null,
+      custo_visivel: !!c.custo_visivel, custo_mes: c.custo_mes ?? null, pelo_cargo: !!c.pelo_cargo,
     };
   });
 }
@@ -410,7 +410,9 @@ export function montarD(base: BaseCG, extra: ExtraCG, lig: LinhagemCG | null, sa
     servicos: s.servicos_catalogo, ativos: s.ativos_count, frota: s.frota_count,
     comerciais: comerciais.map((c) => ({ id: c.pessoa_id, uid: c.anew_user_id ?? null, nome: c.nome, cargo: c.cargo, tem: !!c.tem_negocios_atribuidos, n: c.negocios_validos, numeros: A(c.numeros), carteira: c.carteira_sem_iva, custo_prev: c.custo_previsto, custo_vis: !!c.custo_visivel,
       // custo_mes por pessoa só para o ecrã (já depende da permissão); o Analista nunca o manda ao modelo (maquete: anSemCustoPessoa)
-      custo_mes: c.custo_mes ?? null })),
+      custo_mes: c.custo_mes ?? null,
+      // 14/12 · cg_ler_base pode dizer que o custo é a estimativa pelo cargo (sem retribuição em vigor), como o RH › Custos
+      pelo_cargo: !!c.pelo_cargo })),
     negocios: s.negocios.map((n: J) => ({
       id: n.id, numero: n.numero, estado: n.estado, fase: n.fase, linha: n.linha, vd: n.venda_direta, titulo: n.titulo, cliente: n.cliente, cliente_colaborador: !!n.cliente_colaborador,
       comercial: n.comercial, comercial_id: n.comercial_id ?? null, anulado: !!n.anulado_em, perdido_em: n.perdido_em ?? null, criado: n.criado, ganho_em: n.ganho_em, servico: n.servico_pedido, obra_ids: A(n.obra_ids), principal: n.orcamento_principal_id,

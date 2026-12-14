@@ -75,6 +75,10 @@ describe("garantia 2: sem ciclos", () => {
 });
 
 describe("as dependências declaradas", () => {
+  it("14/12: configurar as regras de comissão depende do painel do Controlo de Gestão", () => {
+    expect(dependenciasDe("controlo_gestao.comissoes.gerir")).toEqual(["controlo_gestao.view"]);
+  });
+
   const PARTES_RH = [
     "pessoais", "identificacao", "morada", "emergencia", "bancarios", "saude", "sindicalizacao", "laborais", "afectacoes", "colocacao",
     "vinculos", "retribuicao", "horario", "horario_realizado", "documentos",

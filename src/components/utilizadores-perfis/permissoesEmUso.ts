@@ -78,8 +78,10 @@ export const PERMISSOES_EM_USO: Readonly<Record<string, readonly string[]>> = {
     "ativos.custos.view", "ativos.edit", "ativos.view",
   ],
   // Controlo de Gestão (/controlo-gestao): painel do CEO, só leitura. A migration só a dá a super_admin e system_admin.
+  // 14/12: controlo_gestao.comissoes.gerir (20270138800000) grava versões da regra de comissão dos comerciais (Comerciais › «Regras de
+  // comissão»); sem ela a gaveta abre só em leitura. Também só para super_admin e system_admin na migration.
   management_control: [
-    "controlo_gestao.view",
+    "controlo_gestao.comissoes.gerir", "controlo_gestao.view",
   ],
   // 06/11: client_contracts.export volta (o botão Exportar de /client-contracts, que a ficha do /pessoas abre).
   client_contracts: [

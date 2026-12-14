@@ -10,13 +10,16 @@
  * - o painel troca-se de uma só vez (a raiz nunca fica vazia nem perde a altura), sem animação de entrada, no mesmo separador,
  *   com a mesma gaveta (estão no endereço), os mesmos <details> abertos e no mesmo sítio do scroll.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useDadosCG, type DadosCG } from "@/hooks/controloGestao/useDadosCG";
 import { MARKUP, arrancarMaquete } from "@/emylia/controloGestao/maquete/maquete.js";
 import { criarMotorApp } from "@/emylia/controloGestao/analista/motorApp";
+import { criarApiComissoes, type CustoRh } from "@/emylia/controloGestao/comissoes/apiComissoes";
+import CustoRhComerciais from "@/emylia/controloGestao/comissoes/CustoRhComerciais";
+import { usePermissions } from "@/contexts/PermissionsContext";
 import { CG_EVENTOS_ATIVIDADE, CG_PARADO_MS, CG_VERIFICAR_MS, capturarEstado, ocupado, reporEstado } from "@/emylia/controloGestao/aoVivo";
 import "@fontsource-variable/bricolage-grotesque";
 import "@/emylia/controloGestao/maquete/maquete.css";
@@ -48,6 +51,45 @@ export default function ControloGestao() {
   const atividade = useRef({ ultima: 0, interagiu: false, ignorarScrollAte: 0 });
   // Analista de Gestão (Gemini pela Edge Function controlo-gestao-ai): um motor por empresa; o registo do CEO dura a sessão
   const motor = useMemo(() => (org ? criarMotorApp({ org }) : null), [org]);
+  // 14/12 · comissões comerciais (S3 regras, S4 mês a mês): as RPCs cg_comissao*/cg_ler_comissoes; o servidor é quem decide (pode_gerir)
+  const { hasPermission } = usePermissions();
+  const podeComissoesRef = useRef(false);
+  podeComissoesRef.current = hasPermission("controlo_gestao.comissoes.gerir");
+  // o custo do RH dos comerciais (RH › Custos, só leitura): a maquete pede um mês e a página monta a ponte só para esses meses
+  const [mesesRh, setMesesRh] = useState<string[]>([]);
+  const ouvintesRh = useRef(new Map<string, Set<(c: CustoRh) => void>>());
+  const ultimoRh = useRef(new Map<string, CustoRh>());
+  const custoRh = useCallback((mes: string, aoChegar: (c: CustoRh) => void) => {
+    const set = ouvintesRh.current.get(mes) ?? new Set<(c: CustoRh) => void>();
+    set.add(aoChegar);
+    ouvintesRh.current.set(mes, set);
+    const ja = ultimoRh.current.get(mes);
+    if (ja) queueMicrotask(() => { if (ouvintesRh.current.get(mes)?.has(aoChegar)) aoChegar(ja); });
+    setMesesRh((m) => (m.includes(mes) ? m : [...m, mes]));
+    return () => {
+      const s = ouvintesRh.current.get(mes);
+      s?.delete(aoChegar);
+      if (s && s.size === 0) {
+        ouvintesRh.current.delete(mes);
+        setMesesRh((m) => (ouvintesRh.current.has(mes) ? m : m.filter((x) => x !== mes)));
+      }
+    };
+  }, []);
+  const aoChegarRh = useCallback((c: CustoRh) => {
+    ultimoRh.current.set(c.mes, c);
+    ouvintesRh.current.get(c.mes)?.forEach((f) => f(c));
+  }, []);
+  const comissoes = useMemo(() => {
+    ultimoRh.current.clear();
+    if (!org) return null;
+    const api = criarApiComissoes({ org, podeGerir: () => podeComissoesRef.current });
+    api.custoRh = custoRh;
+    return api;
+  }, [org, custoRh]);
+  const idsComerciais = useMemo(
+    () => ((mostrados?.D as { comerciais?: { id?: unknown }[] } | undefined)?.comerciais ?? []).map((c) => String(c.id ?? "")).filter(Boolean),
+    [mostrados],
+  );
 
   // o utilizador está a mexer na página?
   useEffect(() => {
@@ -111,6 +153,7 @@ export default function ControloGestao() {
         priv: privRef.current,
         onPriv: (v: boolean) => { privRef.current = v; },
         claude: motor ?? undefined,
+        comissoes: comissoes ?? undefined,
         // o pptxgenjs só se carrega quando se pede um PPTX (a CSP não deixa o CDN da maquete)
         pptx: () => import("pptxgenjs").then((m) => m.default),
       });
@@ -133,7 +176,7 @@ export default function ControloGestao() {
         requestAnimationFrame(() => { raiz.style.minHeight = ""; repor(); });
       });
     }
-  }, [mostrados, org, motor]);
+  }, [mostrados, org, motor, comissoes]);
 
   // ao sair ou ao trocar de organização: desliga e limpa o painel (a nova empresa começa do zero, sem o scroll da anterior)
   useEffect(() => () => {
@@ -173,6 +216,7 @@ export default function ControloGestao() {
         </div>
       )}
       <div ref={raizRef} className="cg-root" />
+      {org && mesesRh.map((m) => <CustoRhComerciais key={`${org}:${m}`} mes={m} pessoaIds={idsComerciais} aoChegar={aoChegarRh} />)}
     </>
   );
 }

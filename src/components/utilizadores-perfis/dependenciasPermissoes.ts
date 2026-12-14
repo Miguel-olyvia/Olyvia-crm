@@ -78,6 +78,8 @@ export const EXPLICITAS: Readonly<Record<string, readonly string[]>> = {
   // 30/11: ver os custos dos ativos só faz sentido com o registo (ativos.view), que é o que abre o ecrã. É também um «ver», por isso a regra
   // por omissão não lhe dá dependência.
   "ativos.custos.view": ["ativos.view"],
+  // 14/12: configurar as regras de comissão só faz sentido com o painel do Controlo de Gestão (é onde está a gaveta).
+  "controlo_gestao.comissoes.gerir": ["controlo_gestao.view"],
 };
 
 /**

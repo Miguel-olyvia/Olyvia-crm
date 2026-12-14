@@ -434,12 +434,25 @@ const COM_ID = new Map(COMS.map(c => [String(c.id), c]));
    (salário mensal × meses × (1 + TSU) + max(seguros, 5 % do salário anual)) ÷ 12. Só com a permissão de ver retribuições. */
 const COM_CV = COMS.some(c => c.custo_vis);
 const COM_RH = () => COMS.filter(c => !c.extra);
-const comCusto = c => c && !c.extra && c.custo_mes > 0 ? c.custo_mes : null;
+/* 14/12 · com opts.comissoes, o custo do mês atual vem do motor do RH (CustoRhComerciais.tsx: o mesmo número que RH › ficha › Custo,
+   ex. 1200 € + TSU + seguro); sem acesso ou sem linha no RH, o de cg_ler_base (20270139250000: a mesma conta da ficha, com pelo_cargo).
+   É o custo mensal recorrente: retribuição + encargos + seguro, sem os avulsos (lançamentos pontuais, onde cai a comissão confirmada),
+   sem equipamentos e sem a comissão — como cg_custo_mensal_pessoa. A comissão só entra no «Mês a mês». */
+const comRh = c => {
+  if (!CMX || !c || c.extra) return null;
+  const rh = CMM.rh.get(cmMesAtual()); if (!rh || rh.recusado || rh.aCarregar) return null;
+  const L = (rh.linhas || []).find(l => String(l.pessoaId) === String(c.id)); if (!L || L.retribuicao == null) return null;
+  const v = (+L.retribuicao || 0) + (+L.encargos || 0) + (+L.seguro || 0);
+  return v > 0 ? { v, est: !!L.estimado } : null;
+};
+const comCusto = c => { const r = comRh(c); if (r) return r.v; return c && !c.extra && c.custo_mes > 0 ? c.custo_mes : null; };
 const COM_SEM = () => COM_RH().filter(c => !comCusto(c));
 const COM_TOT = () => sum(COM_RH().map(c => comCusto(c) || 0));
-const comCustoCell = c => !COM_CV ? '<span class="b neu" data-tip="Precisa da permissão de ver retribuições do RH">sem acesso</span>'
+const comCustoOrig = c => { const r = comRh(c); return r ? ` <span class="b vio" data-tip="O mesmo valor do RH › ficha › Custo neste mês">como no RH</span>${r.est ? ' <span class="b warn" data-tip="Sem retribuição em vigor: o RH estima pelo salário do cargo">estimado pelo cargo</span>' : ""}`
+  : c && c.pelo_cargo && comCusto(c) ? ' <span class="b warn" data-tip="Sem retribuição em vigor: estimado pelo salário do cargo">estimado pelo cargo</span>' : ""; };
+const comCustoCell = c => !COM_CV && !comRh(c) ? '<span class="b neu" data-tip="Precisa da permissão de ver retribuições do RH">sem acesso</span>'
   : c.extra ? '<span class="b neu" data-tip="Sem o perfil Comercial na ficha do RH">sem ficha RH</span>'
-  : comCusto(c) ? `<b>${eur(c.custo_mes)}</b><span class="ts"> /mês</span>` : '<span class="b warn" data-tip="Sem retribuição em vigor no RH">sem retribuição no RH</span>';
+  : comCusto(c) ? `<b>${eur(comCusto(c), 2)}</b><span class="ts"> /mês</span>${comCustoOrig(c)}` : '<span class="b warn" data-tip="Sem retribuição em vigor no RH">sem retribuição no RH</span>';
 const isAssinado = n => n.ct.some(c => !c.adenda && (ctAss(c) || c.ec_em));
 
 /* ================================================================ modelo (re-calcula com o simulador) */
@@ -765,7 +778,7 @@ function decisoes() {
     v: sgn(sum(obs.map(o => o.desvio)), eur), vn: Math.abs(sum(obs.map(o => o.desvio))), u: "desvio na mão de obra · sem IVA", go: obs.length === 1 ? `#/geral/obra/${obs[0].codigo}` : "#/obras" });
   const sub = M.negs.filter(x => x.mEac >= x.min && x.mEac < alvo);
   if (sub.length) R.push({ s: "info", t: `${sub.length} negócio${sub.length === 1 ? "" : "s"} acima do mínimo mas abaixo do alvo (${pct(alvo, 0)})`, d: `Faltam ${eur(sum(sub.map(x => alvo * x.pf - (x.pf - x.custoEac))))} de margem para chegarem ao alvo.`, v: eur(sum(sub.map(x => x.pf))), vn: sum(sub.map(x => x.pf)), u: "sem IVA", go: "#/geral/set/alvo" });
-  if (COM_CV && COM_SEM().length) R.push({ s: "info", t: `${pl(COM_SEM().length, "comercial", "comerciais")} sem retribuição no RH`, d: `O custo do comercial vem da retribuição em vigor no RH; falta: ${COM_SEM().map(c => esc(c.nome)).join(", ")}. Comissões sem regra definida.`, v: `${COM_SEM().length} de ${COM_RH().length}`, u: "comerciais", go: "#/comerciais" });
+  if (COM_CV && COM_SEM().length) R.push({ s: "info", t: `${pl(COM_SEM().length, "comercial", "comerciais")} sem retribuição no RH`, d: `O custo do comercial vem da retribuição em vigor no RH; falta: ${COM_SEM().map(c => esc(c.nome)).join(", ")}. ${esc(cmFrase())}`, v: `${COM_SEM().length} de ${COM_RH().length}`, u: "comerciais", go: "#/comerciais" });
   const semArm = D.equip.filter(e => e.ativo && !e.warehouse_id).length;
   if (semArm) R.push({ s: "info", lo: true, t: "Equipamentos sem armazém", d: "Operacional: atribuir o armazém na ficha do equipamento no Catálogo.", v: `${semArm} / ${D.equip.length}`, u: "equipamentos", go: "#/equipamentos" });
   return R;
@@ -786,8 +799,8 @@ const CUSTO_COM = c => {
   if (!COM_CV) return none("Custo do comercial: sem acesso", "precisa da permissão de ver retribuições do RH.");
   const L = c ? [c] : COM_RH(), com = L.filter(comCusto), sem = L.filter(x => !comCusto(x)), tot = sum(com.map(comCusto));
   if (!com.length) return none(c ? "Sem retribuição no RH" : "Nenhum comercial com retribuição no RH",
-    c ? (c.extra ? "não tem ficha do RH com o perfil Comercial" : "o custo aparece quando a retribuição for registada no RH") : `${pl(sem.length, "comercial", "comerciais")} sem retribuição em vigor: o custo aparece quando forem registadas. Comissões sem regra definida.`);
-  return `<dl class="kv"><dt>Custo por mês</dt><dd><b>${eur(tot)}</b></dd><dt>Por ano (× 12)</dt><dd>${eur(tot * 12)}</dd>${c ? "" : `<dt>Com retribuição no RH</dt><dd>${com.length} de ${L.length}${sem.length ? ` · em falta: ${sem.map(x => esc(x.nome)).join(", ")}` : ""}</dd>`}<dt>Comissões</dt><dd>sem regra definida</dd></dl>
+    c ? (c.extra ? "não tem ficha do RH com o perfil Comercial" : "o custo aparece quando a retribuição for registada no RH") : `${pl(sem.length, "comercial", "comerciais")} sem retribuição em vigor: o custo aparece quando forem registadas. ${esc(cmFrase())}`);
+  return `<dl class="kv"><dt>Custo por mês</dt><dd><b>${eur(tot)}</b></dd><dt>Por ano (× 12)</dt><dd>${eur(tot * 12)}</dd>${c ? "" : `<dt>Com retribuição no RH</dt><dd>${com.length} de ${L.length}${sem.length ? ` · em falta: ${sem.map(x => esc(x.nome)).join(", ")}` : ""}</dd>`}<dt>Comissões</dt><dd data-cm-txt="kv">${cmKv()}</dd></dl>
     <p class="ts" style="margin-top:6px">Salário do RH × meses × (1 + TSU) + seguros, ÷ 12: a conta do pessoal de escritório. Já está dentro da taxa de estrutura, por isso as margens não o descontam outra vez.</p>`;
 };
 
@@ -1025,7 +1038,7 @@ function vComerciais() {
     <button class="kpi" type="button" data-go="set:assinar"><div class="l">Aceite sem EC</div><div class="v">${eur(as.pf)}${IVA0}</div><div class="h">${as.n} negócios · em obra <b>${eur(ob.pf)}</b> (${ob.n}) · sem IVA</div></button>
     <div class="kpi"><div class="l">Custo do comercial</div><div class="v">${!COM_CV ? "sem acesso" : COM_TOT() > 0 ? eur(COM_TOT()) : "—"}</div><div class="h">${!COM_CV ? "precisa de ver retribuições do RH" : `por mês · ${COM_RH().length - COM_SEM().length} de ${COM_RH().length} com retribuição no RH`}</div></div>
   </div>
-  <div class="ch" style="margin-bottom:8px"><div><h2>Por comercial</h2><p class="d">Clica num comercial para ver os negócios dele. Margem % = Σ(preço − custo) ÷ Σ preço (média ponderada pelo preço).</p></div><div class="r">${rankSeg()}</div></div>
+  <div class="ch" style="margin-bottom:8px"><div><h2>Por comercial</h2><p class="d">Clica num comercial para ver os negócios dele. Margem % = Σ(preço − custo) ÷ Σ preço (média ponderada pelo preço).</p></div><div class="r">${CMX ? '<button class="btn sm" type="button" data-go="regras:">Regras de comissão</button> ' : ""}${rankSeg()}</div></div>
   <div class="tw"><table><thead><tr><th>Comercial</th><th class="r">Negócios</th><th class="r" style="min-width:170px">Carteira</th><th class="r">Margem na proposta</th><th class="r">Margem € vendida</th><th class="r">Esperada no fim</th><th class="r">Em obra</th><th class="r">Aceite sem EC</th><th class="r">Ticket médio</th><th class="r">Custo do comercial</th></tr></thead><tbody>
   ${com.map(s => `<tr class="go" data-go="com:${esc(s.c.id)}" tabindex="0"><td class="tn">${esc(s.c.nome)}${s.abaixo.length ? ` <span class="b bad">${s.abaixo.length} abaixo do mín.</span>` : ""}${s.check === false ? ' <span class="b warn" data-tip="Difere de comerciais.json">verificar</span>' : ""}</td><td class="r">${s.n}</td>
     <td class="r"><b>${eur(s.pf)}</b><div class="trk thin" style="margin-top:4px"><span class="c-cus" style="width:${(s.cE / mx * 100).toFixed(2)}%"></span><span class="c-mar" style="width:${(Math.max(0, s.marE) / mx * 100).toFixed(2)}%"></span></div><div class="ts">${pct(s.pf / a.pf)} da carteira</div></td>
@@ -1036,6 +1049,7 @@ function vComerciais() {
   </tbody><tfoot><tr><td>Total</td><td class="r">${a.n}</td><td class="r">${eur(a.pf)}</td><td class="r">${pct(a.mOrc)}</td><td class="r">${eur(a.marO)}</td><td class="r">${pct(a.mEac)}<div class="ts">${eur(a.marE)}</div></td><td class="r">${eur(ob.pf)}</td><td class="r">${eur(as.pf)}</td><td class="r">${eur(a.n ? a.pf / a.n : null)}</td><td class="r">${COM_CV && COM_TOT() > 0 ? `<b>${eur(COM_TOT())}</b><span class="ts"> /mês</span>` : ""}</td></tr></tfoot></table></div>
   <p class="src">negocios.assigned_to → comercial · pessoas_retribuicoes (custo do comercial, com TSU e seguros) · quotes aceites (preco_final, custo fixado na proposta) · estimado no fim como no separador Negócios</p>
   ${semCom.length ? `<div class="al warn" style="margin-top:12px">${ico("warn")}<div><b>${pl(semCom.length, "negócio", "negócios")} sem comercial reconhecido</b><span>${semCom.map(x => `Nº ${x.n.numero}`).join(", ")} · ${eur(sum(semCom.map(x => x.pf)))}</span></div></div>` : ""}
+  ${cmMesCard()}
   <div class="grid g2e" style="margin-top:16px">
     <section class="card"><div class="ch"><div><h2>Ranking</h2><p class="d">${RANK === "mar" ? "Por margem esperada no fim das obras em euros" : "Por carteira aceite"}</p></div></div>${rankHtml()}
       <div class="lg" style="margin-top:10px"><span><i class="c-cus"></i>Custo estimado</span><span><i class="c-mar"></i>Margem esperada no fim das obras</span></div></section>
@@ -1043,7 +1057,7 @@ function vComerciais() {
       ${CUSTO_COM()}
       <ul class="ts" style="margin:10px 0 0;padding-left:18px">
         ${COM_CV && COM_SEM().length ? `<li>${pl(COM_SEM().length, "comercial", "comerciais")} sem retribuição em vigor no RH: o custo fica em falta até ser registada.</li>` : ""}
-        <li>Não existem tabelas nem regras de comissão (base, escalões ou momento de vencimento) — é preciso uma decisão da Direção.</li>
+        <li data-cm-txt="li">${cmLi()}</li>
         <li>A estrutura (${eur(D.est.total)}/mês) já inclui o pessoal de escritório (quem não é técnico de obra, comerciais incluídos: salário, TSU e seguros): somar o custo do comercial à parte contaria duas vezes.</li>
         <li>As margens deste módulo não descontam o custo do comercial à parte (já está na taxa de estrutura de cada proposta).</li></ul>
     </section>
@@ -2284,15 +2298,426 @@ function drCom(id) {
       <p class="src">comerciais.json: ${c.n == null ? "sem registo" : `${c.n} negócios · ${eur(c.carteira, 2)}`} ${s.check === true ? "— bate com o calculado aqui" : s.check === false ? `— difere do calculado (${eur(s.pf, 2)})` : ""}</p>`;
   } else h += none("Sem negócios válidos atribuídos", c.cargo ? `cargo ${esc(c.cargo)}` : "tem o perfil Comercial mas nenhum negócio válido");
   h += `<div class="sec">Custo do comercial</div>${CUSTO_COM(c)}`;
+  // 14/12 · comissões (S4): o mês escolhido em «Mês a mês», com cada negócio da comissão e cada custo com a origem
+  if (CMX) { cmMesCarregar(); h += `<div class="sec">Comissão e custo · <span id="cmComMesL">${cmMesTxt(CMM.mes)}</span></div><div id="cmComMes" data-pid="${esc(c.id)}">${cmComMesHtml(c.id)}</div>`; }
   if (s.testes.length) h += `<div class="sec">Negócios de teste atribuídos (fora dos totais)</div><div class="tw"><table><tbody>${s.testes.map(n => `<tr class="go xcl" data-go="neg:${n.numero}" tabindex="0"><td class="tn">${n.numero}</td><td><div class="ell" style="max-width:220px">${nm(n.titulo)}</div></td><td><span class="b neu">${esc(n.motivo)}</span></td><td class="r">${n.q ? eur(n.q.pf) : "—"}</td></tr>`).join("")}</tbody></table></div>`;
   return { e: `Comercial${c.cargo ? " · " + esc(c.cargo) : ""}`, t: esc(c.nome), s: `<span class="ts">${s.n} negócios · ${eur(s.pf)} · margem na proposta ${pct(s.mOrc)}</span>`, h };
 }
 
+/* ================================================================ comissões comerciais (14/12 · fatias S3 e S4)
+   opts.comissoes = analista/../comissoes/apiComissoes.ts: RPCs cg_comissao_regras_ler/_gravar, cg_comissoes_simular, cg_ler_comissoes
+   (já em português nos erros) + custoRh(mes, aoChegar) = os números do RH › Custos (CustoRhComerciais.tsx). Sem opts.comissoes (a Edge
+   Function da análise diária) nada disto aparece e os textos ficam como antes. Os valores por pessoa nunca vão para o Analista
+   (AN_CUSTO_PESSOA: comissao, comissao_mes, comissoes). A gaveta «regras» conta como «ocupado» (#drawer.on) para os redesenhos ao vivo. */
+const CMX = opts.comissoes || null;
+const CM = { regras: undefined, erro: null, aLer: false, form: null, msg: null, aGravar: false, sim: null, simErro: null, simA: false, simT: 0, simSeq: 0, ex: { venda: "20000", margem_pct: "30" } };
+const cmPad = n => String(n).padStart(2, "0");
+const cmMesAtual = () => { const d = new Date(); return `${d.getFullYear()}-${cmPad(d.getMonth() + 1)}`; };
+const cmMesSoma = (m, k) => { const [y, mm] = String(m).split("-").map(Number); const d = new Date(y, mm - 1 + k, 1); return `${d.getFullYear()}-${cmPad(d.getMonth() + 1)}`; };
+const cmMesTxt = m => { if (!m) return "—"; const [y, mm] = String(m).slice(0, 7).split("-").map(Number); return y && mm ? new Date(y, mm - 1, 1).toLocaleDateString("pt-PT", { month: "long", year: "numeric" }) : "—"; };
+const cmFP = new Intl.NumberFormat("pt-PT", { maximumFractionDigits: 2 });
+const cmPc = v => v == null || v === "" || isNaN(v) ? "—" : cmFP.format(+v).replace(/^-/, "−") + " %";
+const cmNum = s => { const t = String(s == null ? "" : s).trim().replace(/\s+/g, "").replace(",", ".").replace(/^−/, "-"); const n = t === "" ? NaN : Number(t); return Number.isFinite(n) ? n : null; };
+const CM_BASE = { margem: "da margem", venda: "da venda" };
+const CM_MARG = { proposta: "margem da proposta", real: "margem real (no fim da obra)" };
+const CM_MODO = { unica: "taxa única pelo escalão", progressivo: "progressivo por escalões" };
+const CM_VENC = { fecho: "vence no fecho do negócio", pagamento: "vence à medida que o cliente paga", fim_obra: "vence no fim da obra" };
+const CM_EVT = { fecho: "fecho", pagamento: "pagamento", fim_obra: "fim da obra", estorno: "estorno" };
+const CM_PEND = { sem_regra: "sem regra", sem_data_fecho: "sem data de fecho", sem_margem_real: "sem margem real" };
+const CM_MOTIVO = { sem_venda: "sem venda: sem comissão", sem_margem: "sem margem: sem comissão", abaixo_1o_escalao: "margem abaixo do 1.º escalão: sem comissão", acima_ultimo_escalao: "margem acima do último escalão: sem comissão", margem_negativa: "margem negativa: comissão 0", escaloes_invalidos: "escalões inválidos", combinacao_invalida: "combinação inválida" };
+const cmPode = () => CM.regras ? !!CM.regras.pode_gerir : !!(CMX && CMX.podeGerir && CMX.podeGerir());
+const cmEmVigor = () => CM.regras ? CM.regras.versoes.find(v => v.id === CM.regras.em_vigor_id) || null : null;
+const cmProxima = () => { const a = cmMesAtual(); return CM.regras ? [...CM.regras.versoes].filter(v => String(v.em_vigor_desde).slice(0, 7) > a).sort((x, y) => String(x.em_vigor_desde).localeCompare(String(y.em_vigor_desde)))[0] || null : null; };
+const cmTaxas = l => { const t = (l || []).map(e => +e.taxa).filter(Number.isFinite); if (!t.length) return "—"; const a = Math.min(...t), b = Math.max(...t); return a === b ? cmPc(a) : `${cmPc(a)} a ${cmPc(b)}`; };
+const cmEscLinha = l => (l || []).map(e => `${cmPc(e.de)}${e.ate == null ? " ou mais" : `–${cmPc(e.ate)}`}: ${cmPc(e.taxa)}`).join(" · ");
+function cmResumo(v) {
+  return `${cmTaxas(v.escaloes)} ${CM_BASE[v.base] || v.base} (${CM_MARG[v.margem] || v.margem}), ${pl(v.escaloes.length, "escalão", "escalões")}, ${CM_MODO[v.modo] || v.modo}, ${CM_VENC[v.vencimento] || v.vencimento}, ${v.estorno !== false ? "com estorno se o negócio for anulado" : "sem estorno"}`;
+}
+/* os textos que diziam «sem regra definida»: agora vêm da regra em vigor */
+function cmFrase() {
+  if (!CMX || CM.regras === null) return "Comissões sem regra definida.";
+  if (CM.regras === undefined) return "Comissões: a ler a regra.";
+  const v = cmEmVigor(), p = cmProxima();
+  if (v) return `Comissões: ${cmResumo(v)} (em vigor desde ${cmMesTxt(v.em_vigor_desde)}).`;
+  return p ? `Comissões sem regra em vigor; a primeira entra em ${cmMesTxt(p.em_vigor_desde)}.` : "Comissões sem regra definida.";
+}
+function cmKv() {
+  if (!CMX || CM.regras === null) return "sem regra definida";
+  if (CM.regras === undefined) return "a ler a regra…";
+  const v = cmEmVigor(), p = cmProxima();
+  if (v) return `${esc(cmTaxas(v.escaloes))} ${CM_BASE[v.base] || ""} · em vigor desde ${cmMesTxt(v.em_vigor_desde)}`;
+  return p ? `sem regra em vigor · a primeira entra em ${cmMesTxt(p.em_vigor_desde)}` : "sem regra definida";
+}
+function cmLi() {
+  if (!CMX || CM.regras === null) return "Não existem tabelas nem regras de comissão (base, escalões ou momento de vencimento) — é preciso uma decisão da Direção.";
+  if (CM.regras === undefined) return "A ler a regra de comissão…";
+  const v = cmEmVigor(), p = cmProxima();
+  if (v) return `Regra de comissão em vigor desde ${cmMesTxt(v.em_vigor_desde)}: ${esc(cmResumo(v))}. Vê o histórico e as exceções em «Regras de comissão».`;
+  return p ? `Ainda não há regra de comissão em vigor; a primeira entra em ${cmMesTxt(p.em_vigor_desde)} (ver «Regras de comissão»).` : "Ainda não há regra de comissão: define-a em «Regras de comissão» (base, escalões e momento de vencimento).";
+}
+function cmSub() {
+  const base = "Carteira, margem e etapa por comercial. O custo do comercial vem da retribuição em vigor no RH (salário, TSU e seguros)";
+  if (!CMX || CM.regras === null || CM.regras === undefined) return `${base}; as comissões ainda não têm regra.`;
+  const v = cmEmVigor();
+  return v ? `${base}; as comissões seguem a regra em vigor desde ${cmMesTxt(v.em_vigor_desde)}.` : `${base}; as comissões ainda não têm regra em vigor.`;
+}
+SUBS.comerciais = cmSub();
+const CM_TXT = { frase: cmFrase, kv: cmKv, li: cmLi };
+function cmAtualizarTextos() {
+  SUBS.comerciais = cmSub();
+  if (parseHash().tab === "comerciais") $("#phSub").textContent = SUBS.comerciais;
+  raiz.querySelectorAll("[data-cm-txt]").forEach(el => { const f = CM_TXT[el.dataset.cmTxt]; if (f) el.innerHTML = el.dataset.cmTxt === "frase" ? esc(f()) : f(); });
+}
+const cmNaGaveta = () => $("#drawer").classList.contains("on") && parseHash().type === "regras";
+function cmCarregarRegras() {
+  if (!CMX || CM.aLer) return;
+  CM.aLer = true;
+  Promise.resolve().then(() => CMX.lerRegras()).then(r => { CM.regras = r; CM.erro = null; }, e => { CM.erro = (e && e.message) || "Falhou a leitura."; })
+    .finally(() => { CM.aLer = false; if (!__vivo) return; cmAtualizarTextos(); if (cmNaGaveta()) cmRender(); });
+}
+
+/* ---- o formulário (estado em CM.form, com os números como foram escritos) */
+const cmEscForm = l => (l || []).map(e => ({ de: e.de == null ? "" : String(e.de), ate: e.ate == null ? "" : String(e.ate), taxa: e.taxa == null ? "" : String(e.taxa) }));
+function cmFormDe(v, desdeProprio) {
+  const a = cmMesAtual(), temAtual = !!CM.regras && CM.regras.versoes.some(x => String(x.em_vigor_desde).slice(0, 7) === a);
+  return { desde: desdeProprio && v ? String(v.em_vigor_desde).slice(0, 7) : temAtual ? cmMesSoma(a, 1) : a,
+    base: v ? v.base : "margem", margem: v ? v.margem : "proposta", modo: v ? v.modo : "unica", vencimento: v ? v.vencimento : "fecho", estorno: v ? v.estorno !== false : true,
+    escaloes: v ? cmEscForm(v.escaloes) : [{ de: "0", ate: "", taxa: "0" }],
+    excecoes: v ? (v.excecoes || []).map(x => ({ pessoa_id: x.pessoa_id, nome: x.nome, escaloes: cmEscForm(x.escaloes) })) : [],
+    codigo: v ? v.codigo_processamento_id || "" : "", nota: desdeProprio && v ? v.nota || "" : "" };
+}
+const cmRegraForm = () => { const f = CM.form; return { em_vigor_desde: f.desde, base: f.base, margem: f.margem, modo: f.modo, vencimento: f.vencimento, estorno: !!f.estorno,
+  escaloes: f.escaloes, excecoes: f.excecoes.map(x => ({ pessoa_id: x.pessoa_id, escaloes: x.escaloes })), codigo_processamento_id: f.codigo || null, nota: f.nota }; };
+const cmGrupo = g => g === "b" ? CM.form.escaloes : (CM.form.excecoes[+g.slice(1)] || { escaloes: [] }).escaloes;
+const cmGrupos = () => ["b", ...CM.form.excecoes.map((_, k) => "x" + k)];
+function cmValidar() {
+  const f = CM.form, grupos = {}, regra = [];
+  let ok = true;
+  cmGrupos().forEach(g => {
+    const n = CMX.normalizarEscaloes(cmGrupo(g)), primeiro = CMX.validarEscaloes(n), linhas = CMX.errosPorLinha(n);
+    grupos[g] = { n, linhas, geral: primeiro && !primeiro.includes(":") ? primeiro : null };
+    if (primeiro) ok = false;
+  });
+  const err = c => { regra.push(CMX.mensagemRegra(c)); ok = false; };
+  if (!/^\d{4}-\d{2}$/.test(f.desde || "")) err("em_vigor_desde"); else if (cmPode() && f.desde < cmMesAtual()) err("retroativa");
+  if (f.modo === "progressivo" && f.base !== "margem") err("progressivo_so_margem");
+  if (f.margem === "real" && f.vencimento !== "fim_obra") err("real_so_fim_obra");
+  const vistos = new Set();
+  f.excecoes.forEach((x, k) => { if (!x.pessoa_id) err(`excecao:${k}:pessoa`); else if (vistos.has(x.pessoa_id)) err(`excecao_duplicada:${k}`); else vistos.add(x.pessoa_id); });
+  if ((f.nota || "").length > 400) err("nota");
+  return { ok, grupos, regra };
+}
+function cmMostrarErros(er) {
+  const dB = $("#dB"); if (!dB || !CM.form) return;
+  er = er || cmValidar();
+  Object.entries(er.grupos).forEach(([g, x]) => {
+    x.linhas.forEach((c, i) => {
+      const m = dB.querySelector(`[data-cm-er="${g}:${i}"]`); if (m) m.textContent = c ? CMX.mensagemEscaloes(c, x.n) : "";
+      dB.querySelectorAll(`[data-cm-esc^="${g}:${i}:"]`).forEach(inp => inp.setAttribute("aria-invalid", c ? "true" : "false"));
+    });
+    const mg = dB.querySelector(`[data-cm-erg="${g}"]`); if (mg) mg.textContent = x.geral ? CMX.mensagemEscaloes(x.geral, x.n) : "";
+  });
+  const r = dB.querySelector("#cmErrRegra"); if (r) r.innerHTML = er.regra.map(esc).join("<br>");
+  const b = dB.querySelector("#cmGravar"); if (b) b.disabled = !er.ok || CM.aGravar;
+  return er;
+}
+function cmAvisoCodigo() {
+  const c = CM.form && CM.form.codigo ? (CM.regras.codigos || []).find(x => x.id === CM.form.codigo) : null;
+  if (!CM.form || !CM.form.codigo) return "Sem código: as comissões calculam-se, mas não se podem confirmar no processamento salarial.";
+  return c && c.activo === false ? "Código inativo — ative-o no Processamento Salarial para poder confirmar comissões." : "";
+}
+function cmEscHtml(g, rows, ro) {
+  const d = ro ? " disabled" : "";
+  return `<div class="cm-esc" data-cm-g="${g}"><div class="tw"><table class="cm-t"><thead><tr><th>Margem de (%)</th><th>até (%)</th><th>Taxa (%)</th>${ro ? "" : '<th><span class="sr">Retirar</span></th>'}</tr></thead><tbody>
+  ${rows.map((e, i) => `<tr data-cm-row="${g}:${i}"><td><input class="cm-in" inputmode="decimal" autocomplete="off" aria-label="Escalão ${i + 1}: margem de (%)" data-cm-esc="${g}:${i}:de" value="${esc(e.de)}"${d}></td>
+    <td><input class="cm-in" inputmode="decimal" autocomplete="off" placeholder="sem limite" aria-label="Escalão ${i + 1}: margem até (%), vazio = sem limite" data-cm-esc="${g}:${i}:ate" value="${esc(e.ate)}"${d}></td>
+    <td><input class="cm-in" inputmode="decimal" autocomplete="off" aria-label="Escalão ${i + 1}: taxa (%)" data-cm-esc="${g}:${i}:taxa" value="${esc(e.taxa)}"${d}></td>
+    ${ro ? "" : `<td><button type="button" class="btn sm" data-cm="rm:${g}:${i}" aria-label="Retirar o escalão ${i + 1}"${rows.length <= 1 ? " disabled" : ""}>Retirar</button></td>`}</tr>
+    <tr class="cm-er-row"><td colspan="${ro ? 3 : 4}"><div class="cm-msg bad" data-cm-er="${g}:${i}" role="alert"></div></td></tr>`).join("")}
+  </tbody></table></div>${ro ? "" : `<button type="button" class="btn sm" data-cm="add:${g}"${rows.length >= 20 ? " disabled" : ""}>+ Escalão</button>`}<div class="cm-msg bad" data-cm-erg="${g}" role="alert"></div></div>`;
+}
+const cmSel = (campo, val, ops, ro, rot) => `<label class="cm-l"><span>${rot}</span><select data-cm-f="${campo}"${ro ? " disabled" : ""}>${ops.map(([v, t]) => `<option value="${v}"${v === val ? " selected" : ""}>${t}</option>`).join("")}</select></label>`;
+function cmFormHtml(ro) {
+  const f = CM.form, R = CM.regras, d = ro ? " disabled" : "";
+  const pessoas = (R.pessoas || []).filter(p => p.perfil_comercial);
+  const opP = x => { const lista = [...pessoas]; if (x.pessoa_id && !lista.some(p => p.pessoa_id === x.pessoa_id)) lista.push({ pessoa_id: x.pessoa_id, nome: x.nome || (R.pessoas || []).find(p => p.pessoa_id === x.pessoa_id)?.nome || "pessoa sem conta ativa" });
+    return `<option value="">— escolher —</option>${lista.map(p => `<option value="${esc(p.pessoa_id)}"${p.pessoa_id === x.pessoa_id ? " selected" : ""}>${esc(p.nome)}</option>`).join("")}`; };
+  return `<form id="cmF" class="cm-f" novalidate>
+    <div class="cm-g2">
+      <label class="cm-l"><span>Em vigor desde</span><input type="month" data-cm-f="desde" min="${cmMesAtual()}" value="${esc(f.desde)}"${d}></label>
+      ${cmSel("base", f.base, [["margem", "Margem (venda − custo)"], ["venda", "Venda"]], ro, "Base da comissão")}
+      ${cmSel("margem", f.margem, [["proposta", "Da proposta (custo fixado no envio)"], ["real", "Real (custo no fim da obra)"]], ro, "Margem")}
+      ${cmSel("modo", f.modo, [["unica", "Taxa única (o escalão onde a margem cai)"], ["progressivo", "Progressivo (cada parte à sua taxa)"]], ro, "Modo")}
+      ${cmSel("vencimento", f.vencimento, [["fecho", "No fecho do negócio"], ["pagamento", "À medida que o cliente paga"], ["fim_obra", "No fim da obra"]], ro, "Vencimento")}
+      <label class="cm-chk"><input type="checkbox" data-cm-f="estorno"${f.estorno ? " checked" : ""}${d}> <span>Estorno se o negócio for anulado</span></label>
+    </div>
+    <div class="cm-msg bad" id="cmErrRegra" role="alert"></div>
+    <div class="sec">Escalões</div>
+    <p class="ts">O escalão escolhe-se pela margem % do negócio. Intervalos [de, até): o «até» de um escalão é o «de» do seguinte; só o último pode ficar sem limite.</p>
+    ${cmEscHtml("b", f.escaloes, ro)}
+    <div class="sec">Exceções por pessoa</div>
+    <p class="ts">Uma exceção troca só os escalões dessa pessoa; o resto da regra é igual.</p>
+    ${f.excecoes.map((x, k) => `<div class="cm-x"><div class="cm-xh"><label class="cm-l"><span>Pessoa (exceção ${k + 1})</span><select data-cm-xp="${k}"${d}>${opP(x)}</select></label>${ro ? "" : `<button type="button" class="btn sm" data-cm="rmx:${k}">Retirar exceção</button>`}</div>${cmEscHtml("x" + k, x.escaloes, ro)}</div>`).join("") || (ro ? '<p class="ts">Sem exceções.</p>' : "")}
+    ${ro ? "" : `<button type="button" class="btn sm" data-cm="addx"${pessoas.length ? "" : " disabled"}>+ Exceção</button>${pessoas.length ? "" : '<span class="ts"> · ninguém com o perfil Comercial</span>'}`}
+    <div class="sec">Processamento salarial</div>
+    <label class="cm-l"><span>Código de processamento</span><select data-cm-f="codigo"${d}><option value="">— sem código —</option>${(R.codigos || []).map(c => `<option value="${esc(c.id)}"${c.id === f.codigo ? " selected" : ""}>${esc(c.codigo)} · ${esc(c.nome)}${c.activo === false ? " (inativo)" : ""}</option>`).join("")}</select></label>
+    <div class="cm-msg warn" id="cmCodAviso" role="status">${esc(cmAvisoCodigo())}</div>
+    <label class="cm-l"><span>Nota</span><textarea data-cm-f="nota" maxlength="400" rows="2"${d}>${esc(f.nota)}</textarea></label>
+    ${ro ? "" : `<div class="cm-act"><button type="submit" class="btn pri" id="cmGravar">${CM.aGravar ? "A gravar…" : "Gravar nova versão"}</button><span id="cmMsg" class="cm-msg ${CM.msg && CM.msg.erro ? "bad" : "ok"}" role="status" aria-live="polite">${CM.msg ? esc(CM.msg.t) : ""}</span></div>
+      <p class="ts">As versões antigas nunca mudam. Uma versão nova só pode entrar em vigor neste mês ou num mês futuro.</p>`}
+  </form>`;
+}
+function cmSimExHtml() {
+  if (CM.simErro) return `<div class="cm-msg bad" role="alert">${esc(CM.simErro)}</div>`;
+  if (!CM.sim) return `<p class="ts">${CM.simA ? "A simular…" : "—"}</p>`;
+  const x = CM.sim.exemplo;
+  if (!x) return '<p class="ts">Indica a venda e a margem para ver um exemplo.</p>';
+  const e = x.escalao, motivo = x.motivo ? `<div class="ts">${esc(CM_MOTIVO[x.motivo] || x.motivo)}</div>` : "";
+  const partes = CM.form && CM.form.modo === "progressivo" && (x.partes || []).length
+    ? `<div class="ts">${x.partes.map(p => `${cmPc(p.de)}–${p.ate == null ? "…" : cmPc(p.ate)} a ${cmPc(p.taxa)}: ${eur(p.valor, 2)}`).join(" · ")}</div>` : "";
+  return `<div class="cm-sim" id="cmSimRes">Margem ${cmPc(x.margem_pct)} (${eur(x.margem_eur, 2)}) · <b>escalão ${e ? cmPc(e.taxa) : "—"}</b> → comissão <b>${eur(x.valor, 2)}</b></div>${partes}${motivo}`;
+}
+function cmSimMesesHtml() {
+  const ms = CM.sim && CM.sim.meses || [];
+  if (!ms.length) return "";
+  return `<div class="tw"><table><caption class="ts" style="text-align:left">Com esta regra, nos últimos ${ms.length} meses completos</caption><thead><tr><th>Mês</th><th class="r">Negócios</th><th class="r">Comissões</th></tr></thead><tbody>
+    ${ms.map(m => `<tr><td>${cmMesTxt(m.mes)}</td><td class="r">${m.n_negocios}</td><td class="r">${m.total == null ? '<span class="ts" data-tip="Sem ver retribuições, o total só aparece com 3 ou mais comerciais com comissão">—</span>' : eur(m.total, 2)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+function cmSimMostrar() { const a = $("#cmSimEx"), b = $("#cmSimMeses"); if (a) a.innerHTML = cmSimExHtml(); if (b) b.innerHTML = cmSimMesesHtml(); }
+function cmSimAgendar() { if (!CMX) return; clearTimeout(CM.simT); CM.simT = setTimeout(cmSimular, 400); }
+async function cmSimular() {
+  if (!__vivo || !CM.form || !cmNaGaveta()) return;
+  const er = cmValidar();
+  if (!er.ok) { CM.sim = null; CM.simErro = "Corrige a regra para simular."; cmSimMostrar(); return; }
+  const seq = ++CM.simSeq; CM.simA = true; CM.simErro = null; cmSimMostrar();
+  try {
+    const r = await CMX.simular(cmRegraForm(), { venda: cmNum(CM.ex.venda), margem_pct: cmNum(CM.ex.margem_pct) });
+    if (seq !== CM.simSeq) return;
+    CM.sim = r; CM.simErro = !r ? "O simulador ainda não está instalado nesta base de dados." : r.erro ? CMX.mensagemRegra(r.erro) : null;
+  } catch (e) { if (seq === CM.simSeq) { CM.sim = null; CM.simErro = (e && e.message) || "A simulação falhou."; } }
+  finally { if (seq === CM.simSeq) { CM.simA = false; if (__vivo) cmSimMostrar(); } }
+}
+
+/* ---- gaveta «Regras de comissão» */
+function drRegras() {
+  const cab = { e: "Comerciais", t: "Regras de comissão" };
+  if (!CMX) return { ...cab, s: "", h: none("Regras de comissão indisponíveis", "só na app") };
+  if (CM.erro) return { ...cab, s: "", h: `<div class="al bad" role="alert">${ico("warn")}<div><b>Não foi possível ler as regras de comissão</b><span>${esc(CM.erro)}</span></div></div><button class="btn sm" type="button" data-cm="reler" style="margin-top:10px">Tentar de novo</button>` };
+  if (CM.regras === undefined) { cmCarregarRegras(); return { ...cab, s: '<span class="ts">A ler…</span>', h: `<div class="none" role="status">${ico("clock", "sm")}<div><b>A ler as regras de comissão…</b></div></div>` }; }
+  if (CM.regras === null) return { ...cab, s: "", h: none("As comissões ainda não estão instaladas nesta base de dados") };
+  const R = CM.regras, pode = cmPode(), vig = cmEmVigor(), a = cmMesAtual();
+  if (!CM.form) CM.form = pode ? cmFormDe(vig || R.versoes[0] || null, false) : (vig || R.versoes[0]) ? cmFormDe(vig || R.versoes[0], true) : null;
+  let h = `<div class="sec">Versões</div>`;
+  h += R.versoes.length ? `<div class="cm-vers">${R.versoes.map(v => {
+    const on = v.id === R.em_vigor_id, fut = String(v.em_vigor_desde).slice(0, 7) > a;
+    const quem = [v.criado_em ? `criada a ${dt(v.criado_em, 1)}` : "", v.criado_por_nome ? `por ${esc(v.criado_por_nome)}` : ""].filter(Boolean).join(" ");
+    return `<div class="cm-v${on ? " on" : ""}" data-cm-versao="${esc(v.id)}"${on ? ' aria-current="true"' : ""}><div class="cm-vh"><b>Desde ${cmMesTxt(v.em_vigor_desde)}</b>${on ? '<span class="b ok">em vigor</span>' : fut ? '<span class="b vio">futura</span>' : '<span class="b neu">anterior</span>'}${pode ? `<button type="button" class="btn sm" data-cm="usar:${esc(v.id)}">Usar como base</button>` : ""}</div>
+      <div class="ts">${esc(cmResumo(v))}</div><div class="ts">${esc(cmEscLinha(v.escaloes))}</div>${(v.excecoes || []).length ? `<div class="ts">Exceções: ${v.excecoes.map(x => `${esc(x.nome || "—")} (${esc(cmEscLinha(x.escaloes))})`).join("; ")}</div>` : ""}${v.nota ? `<div class="ts">Nota: ${esc(v.nota)}</div>` : ""}${quem ? `<div class="ts">${quem}</div>` : ""}</div>`;
+  }).join("")}</div>` : none("Ainda não há regra de comissão", pode ? "cria a primeira versão abaixo" : "só quem tem a permissão «Controlo de Gestão: configurar regras de comissão» a pode criar");
+  if (CM.form) {
+    h += pode ? `<div class="sec">Nova versão</div>` : `<div class="sec">Regra ${vig ? "em vigor" : "mais recente"} (só leitura)</div><p class="ts" role="note">Só leitura: para mudar a regra é precisa a permissão «Controlo de Gestão: configurar regras de comissão».</p>`;
+    h += cmFormHtml(!pode);
+    h += `<div class="sec">Simulador</div><div id="cmSim"><p class="ts">Com a regra ${pode ? "do formulário" : "acima"}; nada é gravado.</p>
+      <div class="cm-g2"><label class="cm-l"><span>Venda de exemplo (€, sem IVA)</span><input class="cm-in" inputmode="decimal" autocomplete="off" data-cm-ex="venda" value="${esc(CM.ex.venda)}"></label>
+      <label class="cm-l"><span>Margem do exemplo (%)</span><input class="cm-in" inputmode="decimal" autocomplete="off" data-cm-ex="margem_pct" value="${esc(CM.ex.margem_pct)}"></label></div>
+      <div id="cmSimEx" aria-live="polite">${cmSimExHtml()}</div><div id="cmSimMeses">${cmSimMesesHtml()}</div></div>`;
+  }
+  return { ...cab, s: `<span class="ts">${pl(R.versoes.length, "versão", "versões")}${vig ? ` · em vigor desde ${cmMesTxt(vig.em_vigor_desde)}` : " · sem regra em vigor"}${pode ? "" : " · só leitura"}</span>`, h };
+}
+function cmDepoisDeAbrir() { if (CM.form && CMX) { cmMostrarErros(); cmSimAgendar(); } }
+function cmRender(foco) {
+  if (!cmNaGaveta()) return;
+  const dB = $("#dB"), st = dB.scrollTop, r = drRegras();
+  $("#dS").innerHTML = (BACK ? `<a class="lnk back" href="${esc(BACK)}">← Voltar</a> ` : "") + r.s;
+  dB.innerHTML = r.h; dB.scrollTop = st;
+  cmDepoisDeAbrir();
+  if (foco) { const el = dB.querySelector(foco); if (el) el.focus(); }
+}
+async function cmGravar() {
+  if (!CMX || CM.aGravar || !CM.form || !cmPode()) return;
+  const er = cmMostrarErros();
+  const msg = (t, erro) => { CM.msg = { t, erro }; const m = $("#cmMsg"); if (m) { m.textContent = t; m.className = `cm-msg ${erro ? "bad" : "ok"}`; } };
+  if (!er.ok) { msg("Corrige os erros assinalados antes de gravar.", true); return; }
+  CM.aGravar = true; const b = $("#cmGravar"); if (b) { b.disabled = true; b.textContent = "A gravar…"; } msg("", false);
+  const desde = CM.form.desde;
+  try {
+    await CMX.gravarRegra(cmRegraForm());
+    try { CM.regras = await CMX.lerRegras(); } catch (e) { /* a versão ficou gravada; a lista volta a ler-se ao reabrir */ }
+    CM.form = null; CM.msg = { t: `Versão gravada: entra em vigor em ${cmMesTxt(desde)}.`, erro: false };
+    CMM.dados.clear(); CMM.erro.clear();
+    if (!__vivo) return;
+    CM.aGravar = false; cmAtualizarTextos(); cmRender("#cmGravar"); cmMesRender(); if (parseHash().tab === "comerciais") cmMesCarregar();
+  } catch (e) {
+    CM.aGravar = false; if (!__vivo) return;
+    msg((e && e.message) || "Não foi possível gravar.", true); cmMostrarErros();
+    const bb = $("#cmGravar"); if (bb) bb.textContent = "Gravar nova versão";
+  } finally { CM.aGravar = false; }
+}
+function cmCampo(t) {
+  if (!CM.form || !t.closest("#cmF, #cmSim")) return;
+  let sim = true;
+  if (t.dataset.cmF) {
+    const k = t.dataset.cmF; CM.form[k] = t.type === "checkbox" ? t.checked : t.value;
+    if (k === "codigo") { const a = $("#cmCodAviso"); if (a) a.textContent = cmAvisoCodigo(); }
+    if (k === "codigo" || k === "nota" || k === "desde") sim = false;
+  } else if (t.dataset.cmEsc) {
+    const [g, i, c] = t.dataset.cmEsc.split(":"), rows = cmGrupo(g); if (rows[+i]) rows[+i][c] = t.value;
+  } else if (t.dataset.cmXp != null) {
+    const x = CM.form.excecoes[+t.dataset.cmXp]; if (x) { x.pessoa_id = t.value; x.nome = t.selectedOptions && t.selectedOptions[0] ? t.selectedOptions[0].textContent : null; }
+  } else if (t.dataset.cmEx) CM.ex[t.dataset.cmEx] = t.value;
+  else return;
+  if (CM.msg && !CM.msg.erro) CM.msg = null;
+  cmMostrarErros();
+  if (sim) cmSimAgendar();
+}
+function cmAcao(a) {
+  const [k, x, y] = a.split(":");
+  if (k === "reler") { CM.regras = undefined; CM.erro = null; CM.form = null; cmCarregarRegras(); cmRender(); return; }
+  if (k === "mes") { cmMesIr(+x); return; }
+  if (!CM.form || !cmPode()) return;
+  if (k === "add") {
+    const rows = cmGrupo(x); if (rows.length >= 20) return;
+    const u = rows[rows.length - 1];
+    if (u && String(u.ate).trim() === "") u.ate = String((cmNum(u.de) || 0) + 10);
+    rows.push({ de: u ? u.ate : "0", ate: "", taxa: "" });
+    cmRender(`[data-cm-esc="${x}:${rows.length - 1}:ate"]`);
+  } else if (k === "rm") {
+    const rows = cmGrupo(x); if (rows.length <= 1) return; rows.splice(+y, 1); cmRender(`[data-cm="add:${x}"]`);
+  } else if (k === "addx") {
+    CM.form.excecoes.push({ pessoa_id: "", nome: null, escaloes: CM.form.escaloes.map(e => ({ ...e })) });
+    cmRender(`[data-cm-xp="${CM.form.excecoes.length - 1}"]`);
+  } else if (k === "rmx") { CM.form.excecoes.splice(+x, 1); cmRender('[data-cm="addx"]'); }
+  else if (k === "usar") { const v = CM.regras.versoes.find(z => z.id === a.slice(5)); if (v) { CM.form = cmFormDe(v, false); CM.msg = null; cmRender('[data-cm-f="desde"]'); } }
+  else return;
+  cmSimAgendar();
+}
+__on(document, "input", e => { const t = e.target; if (t && t.closest && raiz.contains(t)) cmCampo(t); });
+__on(document, "change", e => { const t = e.target; if (t && t.closest && raiz.contains(t) && (t.tagName === "SELECT" || t.type === "checkbox" || t.type === "month")) cmCampo(t); });
+__on(document, "click", e => { const b = e.target && e.target.closest ? e.target.closest("[data-cm]") : null; if (!b || !raiz.contains(b) || b.disabled) return; e.preventDefault(); cmAcao(b.dataset.cm); });
+__on(document, "submit", e => { if (e.target && e.target.id === "cmF" && raiz.contains(e.target)) { e.preventDefault(); cmGravar(); } });
+
+/* ---- Mês a mês (S4): negócios fechados, margem gerada, comissão e custo de cada comercial; o RH e a Frota só se leem */
+const CM_MES_K = "cg-comissoes-mes";
+const CMM = { mes: (() => { try { const s = sessionStorage.getItem(CM_MES_K); return /^\d{4}-\d{2}$/.test(s || "") ? s : cmMesAtual(); } catch (e) { return cmMesAtual(); } })(),
+  dados: new Map(), erro: new Map(), aLer: new Set(), rh: new Map(), rhOff: null, rhMes: null, rhAtualOff: null, assinCusto: null };
+/* o custo do RH chegou para o mês atual: a coluna «Custo do comercial» passa a ser a do RH (redesenha Comerciais só se mudar) */
+function cmCustoComAtualizar() {
+  const a = COMS.map(c => comCusto(c) + (comRh(c) ? "r" : "")).join("|");
+  if (a === CMM.assinCusto) return;
+  CMM.assinCusto = a;
+  if (parseHash().tab === "comerciais") renderView();
+}
+const cmAoCustoRh = c => { if (!__vivo || !c) return; CMM.rh.set(c.mes, c); if (c.mes === CMM.mes) cmMesRender(); if (c.mes === cmMesAtual()) cmCustoComAtualizar(); };
+function cmMesCarregar() {
+  if (!CMX) return;
+  const mes = CMM.mes;
+  if (!CMM.dados.has(mes) && !CMM.aLer.has(mes)) {
+    const c = CMX.emCache ? CMX.emCache(mes) : undefined; if (c !== undefined) CMM.dados.set(mes, c);
+    CMM.aLer.add(mes);
+    Promise.resolve().then(() => CMX.lerMes(mes)).then(d => { CMM.dados.set(mes, d); CMM.erro.delete(mes); }, e => { CMM.erro.set(mes, (e && e.message) || "A leitura falhou."); })
+      .finally(() => { CMM.aLer.delete(mes); if (__vivo && mes === CMM.mes) cmMesRender(); });
+  }
+  if (CMX.custoRh && CMM.rhMes !== mes) {
+    if (CMM.rhOff) CMM.rhOff();
+    CMM.rhMes = mes;
+    CMM.rhOff = mes === cmMesAtual() ? null : CMX.custoRh(mes, cmAoCustoRh);
+  }
+  // o mês atual fica sempre pedido enquanto o painel está montado: é a fonte da coluna «Custo do comercial» (como no RH)
+  if (CMX.custoRh && !CMM.rhAtualOff) { if (CMM.assinCusto === null) CMM.assinCusto = COMS.map(c => comCusto(c) + (comRh(c) ? "r" : "")).join("|"); CMM.rhAtualOff = CMX.custoRh(cmMesAtual(), cmAoCustoRh); }
+}
+function cmMesIr(k) {
+  const novo = cmMesSoma(CMM.mes, k); if (k > 0 && novo > cmMesAtual()) return;
+  CMM.mes = novo; try { sessionStorage.setItem(CM_MES_K, novo); } catch (e) { /* sem sessionStorage: fica só nesta montagem */ }
+  cmMesRender(); cmMesCarregar();
+}
+function cmLinhaCom(c, d, rh) {
+  const com = c.comissao ? +c.comissao.calculada || 0 : null;
+  const conf = c.comissao && c.comissao.confirmada != null ? +c.comissao.confirmada : null;
+  const viat = Array.isArray(c.viatura) ? sum(c.viatura.map(v => (+v.renda_mes || 0) + (+v.despesas_mes || 0))) : null;
+  const L = rh && !rh.recusado && !rh.aCarregar ? (rh.linhas || []).find(l => l.pessoaId === c.pessoa_id) || null : null;
+  let sal = null, eqav = null, rhTot = null;
+  if (L) {
+    // 14/12 · sem contar a comissão duas vezes: se o RH já a somar no total (campo «comissao» na linha), tira-se essa parte; senão, a
+    // comissão confirmada é um lançamento manual do processamento, que o RH › Custos mostra nos avulsos: tira-se dos avulsos
+    const temCom = Object.prototype.hasOwnProperty.call(L, "comissao");
+    const noRh = temCom ? +L.comissao || 0 : 0, nosAvulsos = temCom ? 0 : conf || 0;
+    sal = L.retribuicao == null ? null : (+L.retribuicao || 0) + (+L.encargos || 0) + (+L.seguro || 0);
+    eqav = (+L.equipamentosMes || 0) + (+L.avulsosMes || 0) - nosAvulsos;
+    rhTot = L.total == null ? null : +L.total - noRh - nosAvulsos;
+  }
+  const custo = rhTot == null || com == null ? null : rhTot + (viat || 0) + com;
+  return { c, com, conf, viat, L, sal, eqav, rhTot, custo, mc: custo == null ? null : (+c.margem_gerada || 0) - custo };
+}
+const CM_ESTADO = { confirmada: ["ok", "confirmada"], diferente: ["warn", "difere do processamento"], por_confirmar: ["neu", "calculada"], sem_regra: ["neu", "sem regra"], sem_comissao: ["neu", "sem comissão"] };
+const cmBadgeCom = (x, ver) => { if (!ver || x.com == null) return '<span class="b neu" data-tip="Precisa da permissão de ver retribuições do RH">sem acesso</span>';
+  const st = CM_ESTADO[x.c.comissao.estado] || ["neu", x.c.comissao.estado]; return `<b>${eur(x.com, 2)}</b> <span class="b ${st[0]}">${st[1]}</span>${x.conf != null && x.c.comissao.estado === "diferente" ? `<div class="ts">no processamento ${eur(x.conf, 2)}</div>` : ""}`; };
+const cmRhCel = (rh, x, v, cd) => !rh || rh.aCarregar ? '<span class="ts">a calcular…</span>' : rh.recusado ? '<span class="b neu" data-tip="Precisa da permissão de ver retribuições do RH">sem acesso</span>'
+  : !x.L ? '<span class="ts" data-tip="Sem custo no RH › Custos neste mês">—</span>' : eur(v, cd);
+function cmMesHtml() {
+  const mes = CMM.mes, d = CMM.dados.get(mes), erro = CMM.erro.get(mes), rh = CMM.rh.get(mes) || null;
+  if (d === undefined) return erro ? `<div class="al bad" role="alert">${ico("warn")}<div><b>Não foi possível ler as comissões de ${cmMesTxt(mes)}</b><span>${esc(erro)}</span></div></div>` : `<div class="none" role="status">${ico("clock", "sm")}<div><b>A ler ${cmMesTxt(mes)}…</b></div></div>`;
+  if (d === null) return `<div class="tw"><table><tbody><tr><td>—</td></tr></tbody></table></div><p class="ts">As comissões ainda não estão instaladas nesta base de dados.</p>`;
+  const ver = !!d.ver_valores, xs = (d.comerciais || []).map(c => cmLinhaCom(c, d, rh));
+  const tot = (f, cd) => { if (!ver) return "—"; const v = xs.map(f).filter(z => z != null); return v.length ? eur(sum(v), cd) : "—"; };
+  const T = d.totais || {}, P0 = d.pendentes || {}, semC = d.sem_comercial || [];
+  const pend = [["sem_regra", "sem regra"], ["sem_data_fecho", "sem data de fecho"], ["sem_margem_real", "sem margem real"]].filter(([k]) => +P0[k] > 0);
+  return `<div class="tw"><table id="cmMesT"><thead><tr><th>Comercial</th><th class="r">Negócios fechados no mês</th><th class="r">Margem gerada</th><th class="r">Comissão</th><th class="r">Salário e encargos (RH)</th><th class="r">Viatura (Frota)</th><th class="r">Equipamentos e avulsos</th><th class="r">Custo total</th><th class="r">Margem − custo</th></tr></thead><tbody>
+  ${xs.length ? xs.map(x => { const c = x.c, go = COM_ID.has(String(c.pessoa_id)) ? ` class="go" data-go="com:${esc(c.pessoa_id)}" tabindex="0"` : "";
+    return `<tr${go} data-cm-pessoa="${esc(c.pessoa_id)}"><td class="tn">${esc(c.nome)}${c.inativo ? ' <span class="b neu" data-tip="A conta foi desativada em Utilizadores; aparece pelos negócios que fechou">saiu</span>' : ""}${c.excecao ? ' <span class="b vio" data-tip="Tem escalões próprios na regra em vigor">exceção</span>' : ""}</td>
+    <td class="r">${(c.fechados || []).length}</td><td class="r">${eur(c.margem_gerada, 2)}</td><td class="r">${cmBadgeCom(x, ver)}</td>
+    <td class="r">${cmRhCel(rh, x, x.sal, 2)}</td><td class="r">${!ver || x.viat == null ? '<span class="b neu" data-tip="Precisa da permissão de ver retribuições do RH">sem acesso</span>' : (c.viatura || []).length ? eur(x.viat, 2) : '<span class="ts">—</span>'}</td>
+    <td class="r">${cmRhCel(rh, x, x.eqav, 2)}</td><td class="r">${x.custo == null ? '<span class="ts">—</span>' : `<b>${eur(x.custo, 2)}</b>`}</td>
+    <td class="r">${x.mc == null ? '<span class="ts">—</span>' : `<span class="mg ${x.mc < 0 ? "bad" : "ok"}">${eur(x.mc, 2)}</span>`}</td></tr>`; }).join("") : `<tr><td colspan="9">${none(`Sem comerciais em ${cmMesTxt(mes)}`)}</td></tr>`}
+  </tbody><tfoot><tr><td>Total</td><td class="r">${sum(xs.map(x => (x.c.fechados || []).length))}</td><td class="r">${eur(T.margem_gerada, 2)}</td><td class="r">${T.comissao == null ? '<span class="ts" data-tip="Sem ver retribuições, o total só aparece com 3 ou mais comerciais com comissão">—</span>' : eur(T.comissao, 2)}</td>
+    <td class="r">${tot(x => x.sal, 2)}</td><td class="r">${tot(x => x.viat, 2)}</td><td class="r">${tot(x => x.eqav, 2)}</td><td class="r">${tot(x => x.custo, 2)}</td><td class="r">${tot(x => x.mc, 2)}</td></tr></tfoot></table></div>
+  ${pend.length ? `<div class="al warn" style="margin-top:10px" id="cmPend">${ico("warn")}<div><b>Comissões por calcular</b><span>${pend.map(([k, t]) => `${pl(+P0[k], "negócio", "negócios")} ${t}`).join(" · ")}</span></div></div>` : ""}
+  ${semC.length ? `<div class="al info" style="margin-top:10px" id="cmSemCom">${ico("info")}<div><b>${pl(semC.length, "negócio fechado", "negócios fechados")} sem comercial</b><span>${semC.map(n => `Nº ${esc(n)}`).join(", ")} · sem comercial com o perfil Comercial, por isso sem comissão</span></div></div>` : ""}
+  <p class="ts" style="margin-top:8px">Custo total = salário e encargos + equipamentos e avulsos (os do RH › Custos, sem a comissão) + viatura (renda e despesas do mês na Frota) + comissão calculada. Os salários e as viaturas já estão na Estrutura (pessoal de escritório e frota): isto é a vista de contribuição de cada comercial e não se desconta outra vez às margens.</p>
+  <p class="src">cg_ler_comissoes (negócios fechados no mês, comissão calculada e confirmada no processamento) · RH › Custos (useCustoDaOrganizacao) · fleet_assignments/fleet_expenses</p>`;
+}
+function cmMesRender() {
+  const b = $("#cmMesB"); if (b) b.innerHTML = cmMesHtml();
+  const l = $("#cmMesL"); if (l) l.textContent = cmMesTxt(CMM.mes);
+  const n = $('[data-cm="mes:1"]'); if (n) n.disabled = CMM.mes >= cmMesAtual();
+  const s = $("#cmComMes"); if (s) s.innerHTML = cmComMesHtml(s.dataset.pid);
+  const sl = $("#cmComMesL"); if (sl) sl.textContent = cmMesTxt(CMM.mes);
+}
+const cmMesCard = () => CMX ? `<section class="card" id="cmMes" style="margin-top:16px" aria-labelledby="cmMesH"><div class="ch"><div><h2 id="cmMesH">Mês a mês</h2><p class="d">Negócios fechados no mês, margem gerada, comissão e o custo de cada comercial.</p></div>
+  <div class="r"><div class="seg cm-mesnav" role="group" aria-label="Mês"><button type="button" data-cm="mes:-1" aria-label="Mês anterior">‹</button><span id="cmMesL" aria-live="polite">${cmMesTxt(CMM.mes)}</span><button type="button" data-cm="mes:1" aria-label="Mês seguinte"${CMM.mes >= cmMesAtual() ? " disabled" : ""}>›</button></div></div></div>
+  <div id="cmMesB">${cmMesHtml()}</div></section>` : "";
+/* a secção do mês na gaveta do comercial: cada negócio da comissão e cada custo com a origem */
+function cmComMesHtml(pid) {
+  const mes = CMM.mes, d = CMM.dados.get(mes), rh = CMM.rh.get(mes) || null;
+  if (d === undefined) return CMM.erro.has(mes) ? `<div class="cm-msg bad" role="alert">${esc(CMM.erro.get(mes))}</div>` : '<p class="ts">A ler…</p>';
+  if (d === null) return '<p class="ts">— · as comissões ainda não estão instaladas nesta base de dados.</p>';
+  const c = (d.comerciais || []).find(z => String(z.pessoa_id) === String(pid));
+  if (!c) return `<p class="ts">Sem negócios fechados nem comissão em ${cmMesTxt(mes)}.</p>`;
+  const x = cmLinhaCom(c, d, rh), ver = !!d.ver_valores;
+  let h = (c.fechados || []).length ? `<div class="ts" style="margin-bottom:6px">Fechados no mês: ${c.fechados.map(f => `Nº ${esc(f.numero)} (${eur(f.margem_eur, 2)} · ${cmPc(f.margem_pct)})`).join(", ")}</div>` : "";
+  if (!ver) h += '<p class="ts">Os valores da comissão e da viatura precisam da permissão de ver retribuições do RH.</p>';
+  else if ((c.linhas || []).length) h += `<div class="tw"><table><thead><tr><th>Nº</th><th>Evento</th><th class="r">Base</th><th class="r">Margem %</th><th>Escalão</th><th class="r">Taxa</th><th class="r">Fração</th><th class="r">Comissão</th></tr></thead><tbody>
+    ${c.linhas.map(l => { const e = l.escalao, prog = Array.isArray(l.partes) && l.partes.length > 1;
+      return `<tr${negGo(l.numero)}><td class="tn">${esc(l.numero)}${l.excecao ? ' <span class="b vio">exceção</span>' : ""}</td><td>${l.pendente ? `<span class="b warn">${esc(CM_PEND[l.pendente] || l.pendente)}</span>` : esc(CM_EVT[l.evento] || l.evento || "—")}</td>
+      <td class="r">${eur(l.base_valor, 2)}</td><td class="r">${cmPc(l.margem_pct)}</td><td>${e ? `${cmPc(e.de)}–${e.ate == null ? "…" : cmPc(e.ate)}` : "—"}</td><td class="r">${prog ? "progressivo" : e ? cmPc(e.taxa) : "—"}</td>
+      <td class="r">${l.fracao_ate == null ? "—" : `${pct(+l.fracao_antes || 0, 0)} → ${pct(+l.fracao_ate, 0)}`}</td><td class="r"><b>${eur(l.valor, 2)}</b>${l.comissao_total != null && Math.abs(l.comissao_total - l.valor) > 0.005 ? `<div class="ts">de ${eur(l.comissao_total, 2)}</div>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
+  else h += `<p class="ts">Sem comissão em ${cmMesTxt(mes)}.</p>`;
+  const rhTxt = (v, o) => !rh || rh.aCarregar ? "a calcular…" : rh.recusado ? "sem acesso" : !x.L ? "— (sem custo no RH neste mês)" : `${eur(v, 2)} <span class="ts">· ${o}</span>`;
+  h += `<dl class="kv" style="margin-top:10px"><dt>Salário e encargos</dt><dd>${rhTxt(x.sal, "RH › Custos (retribuição, encargos e seguro)")}</dd>
+    <dt>Equipamentos e avulsos</dt><dd>${rhTxt(x.eqav, "RH › Custos (sem a comissão confirmada)")}</dd>
+    <dt>Viatura</dt><dd>${!ver || x.viat == null ? "sem acesso" : (c.viatura || []).length ? `${eur(x.viat, 2)} <span class="ts">· Frota: ${c.viatura.map(v => esc(v.matricula)).join(", ")} (renda + despesas do mês)</span>` : "— (sem viatura atribuída)"}</dd>
+    <dt>Comissão</dt><dd>${!ver || x.com == null ? "sem acesso" : `${eur(x.com, 2)} <span class="ts">· calculada pela regra${x.conf != null ? ` · no processamento ${eur(x.conf, 2)}` : ""}</span>`}</dd>
+    <dt>Custo total</dt><dd>${x.custo == null ? "—" : `<b>${eur(x.custo, 2)}</b>`}</dd><dt>Margem gerada − custo</dt><dd>${x.mc == null ? "—" : `<b>${eur(x.mc, 2)}</b>`} <span class="ts">· margem ${eur(c.margem_gerada, 2)}</span></dd></dl>`;
+  return h;
+}
+function __cmParar() { clearTimeout(CM.simT); if (CMM.rhOff) { CMM.rhOff(); CMM.rhOff = null; } if (CMM.rhAtualOff) { CMM.rhAtualOff(); CMM.rhAtualOff = null; } }
+if (CMX) cmCarregarRegras();
+
 let lastFocus = null, BACK = null;
 function openDrawer(type, id) {
-  const r = type === "neg" ? drNeg(id) : type === "obra" ? drObra(id) : type === "pessoa" ? drPessoa(id) : type === "equip" ? drEquip(id) : type === "set" ? drSet(id) : type === "com" ? drCom(id) : type === "ocup" ? drOcup(id) : type === "alm" ? drAlm() : null;
+  const r = type === "neg" ? drNeg(id) : type === "obra" ? drObra(id) : type === "pessoa" ? drPessoa(id) : type === "equip" ? drEquip(id) : type === "set" ? drSet(id) : type === "com" ? drCom(id) : type === "ocup" ? drOcup(id) : type === "alm" ? drAlm() : type === "regras" ? drRegras() : null;
   if (!r) return;
   $("#dE").textContent = r.e; $("#dT").innerHTML = r.t; $("#dS").innerHTML = (BACK ? `<a class="lnk back" href="${esc(BACK)}">← Voltar</a> ` : "") + r.s + __linkApp(type, id); $("#dB").innerHTML = r.h; $("#dB").scrollTop = 0; gxCentrar($("#dB")); centsDecorar($("#dB"));
+  if (type === "regras") cmDepoisDeAbrir();
   const d = $("#drawer"); if (!d.classList.contains("on")) lastFocus = document.activeElement;
   d.classList.add("on"); d.setAttribute("aria-hidden", "false"); $("#scrim").classList.add("on");
   setTimeout(() => $("#dX").focus(), 30);
@@ -2360,6 +2785,7 @@ function renderView() {
   if (typeof ligDepois === "function") ligDepois(v, r);
   if (ENTRAR) { ENTRAR = false; entrada(v); }
   centsDecorar(v);
+  if (r.tab === "comerciais" && CMX) cmMesCarregar();
 }
 let ENTRAR = false;
 function route() {
@@ -2427,7 +2853,7 @@ __on(document, "keydown", e => {
   if (e.key === "Escape") { if ($("#sres").classList.contains("on")) { $("#sres").classList.remove("on"); return; } closeDrawer(); }
   if ((e.key === "Enter" || e.key === " ") && e.target.matches("[data-go][tabindex]")) { e.preventDefault(); e.target.dispatchEvent(new MouseEvent("click", { bubbles: true })); }
   if (e.key === "Tab" && $("#drawer").classList.contains("on")) { // foco preso na gaveta
-    const els = [...$("#drawer").querySelectorAll("a[href],button,[tabindex='0']")].filter(x => x.offsetParent); if (!els.length) return;
+    const els = [...$("#drawer").querySelectorAll("a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex='0']")].filter(x => x.offsetParent); if (!els.length) return;
     const a = els[0], b = els[els.length - 1];
     if (e.shiftKey && document.activeElement === a) { e.preventDefault(); b.focus(); } else if (!e.shiftKey && document.activeElement === b) { e.preventDefault(); a.focus(); }
   }
@@ -5342,7 +5768,7 @@ function anExcl() { const m = {}; NEG_X.forEach(n => { m[n.motivo] = (m[n.motivo
    os totais de um grupo de pessoas (equipa comercial, pessoal de escritório, €/h médio dos técnicos) só passam com 3 ou mais pessoas
    com custo, como o €/h dos ofícios. No ecrã fica tudo como está (já depende da permissão de ver retribuições). */
 const AN_MIN_PESSOAS = 3;
-const AN_CUSTO_PESSOA = new Set(["custo_mes", "custo_mes_pessoa", "custo_pessoa", "custo_hora_pessoa", "ch_pessoa", "salario", "salario_mes", "salario_base", "retribuicao", "remuneracao", "vencimento"]);
+const AN_CUSTO_PESSOA = new Set(["custo_mes", "custo_mes_pessoa", "custo_pessoa", "custo_hora_pessoa", "ch_pessoa", "salario", "salario_mes", "salario_base", "retribuicao", "remuneracao", "vencimento", "comissao", "comissao_mes", "comissoes"]);
 function anSemCustoPessoa(v) {
   if (Array.isArray(v)) return v.map(anSemCustoPessoa);
   if (v && typeof v === "object") { const o = {}; for (const [k, x] of Object.entries(v)) if (!AN_CUSTO_PESSOA.has(k)) o[k] = anSemCustoPessoa(x); return o; }
@@ -6896,6 +7322,7 @@ if (typeof opts.servidor === "function") opts.servidor({
 
   return () => {
     __vivo = false;
+    __cmParar(); // 14/12 · simulador das comissões e o pedido do custo do RH
     if (AN.ctl) AN.ctl.abort(); // 07/12 · um pedido ao modelo em curso não continua (nem gasta) depois de sair ou redesenhar
     for (const [alvo, ev, fn, o] of __ouvintes) alvo.removeEventListener(ev, fn, o);
     __ouvintes.length = 0;
