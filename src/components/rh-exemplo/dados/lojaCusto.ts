@@ -9,12 +9,11 @@
  * exemplo, que servem aos testes e ao protótipo.
  *
  * Cada valor avulso tem o seu «como conta» (de uma vez, repartido por N meses, todos os meses), escolhido ao registar e
- * editável depois. Um valor conta no mês da sua data e nunca noutro. O mês mostrado começa em Setembro de 2026, o mês do
- * «Cálculo do mês».
+ * editável depois. Um valor conta no mês da sua data e nunca noutro. O mês mostrado começa sempre no mês atual.
  */
 import { useSyncExternalStore } from "react";
 import { avulsosIniciais } from "@/components/rh-exemplo/dados/custoExemplo";
-import { MES_PROCESSAVEL } from "@/components/rh-exemplo/dados/assiduidadeSetembro";
+import { hojeEmLisboa } from "@/lib/hr/periodoFolha";
 import {
   anularAvulsoErro,
   validarAvulso,
@@ -49,7 +48,8 @@ export interface NovoAvulso {
 
 const estadoInicial = (): EstadoCusto => ({
   avulsos: avulsosIniciais(),
-  mes: MES_PROCESSAVEL,
+  // Abre sempre no mês atual; os anteriores escolhem-se no seletor.
+  mes: hojeEmLisboa().slice(0, 7),
 });
 
 let estado: EstadoCusto = estadoInicial();

@@ -2,6 +2,7 @@
 // avulsos de exemplo vem do store em memoria e os equipamentos e as excecoes de taxa entram por parametro
 // (`DadosCusto`, que na aplicacao vem da base). O modulo «Custos» e as abas Custo das fichas tem de bater, ao centimo.
 // A data e fixa (14/10/2026) para os dados de exemplo serem os mesmos.
+import { hojeEmLisboa } from "@/lib/hr/periodoFolha";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { definirMesCusto, lerCusto, reporCusto } from "@/components/rh-exemplo/dados/lojaCusto";
 import { contaRepartida, contaTodosMeses, contaUmaVez } from "@/components/rh-exemplo/lib/comoConta";
@@ -252,7 +253,8 @@ describe("um equipamento atribuído ou devolvido mexe no custo da pessoa e no m�
     definirMesCusto("novembro");
     expect(lerCusto().mes).toBe("2026-11");
     reporCusto();
-    expect(lerCusto().mes).toBe("2026-09");
+    // Abre sempre no mês atual (Lisboa), nunca num mês fixo do exemplo.
+    expect(lerCusto().mes).toBe(hojeEmLisboa().slice(0, 7));
   });
 });
 
