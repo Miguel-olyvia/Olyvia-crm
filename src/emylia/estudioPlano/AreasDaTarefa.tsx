@@ -83,16 +83,19 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
     if (e.key === "Enter") (e.target as HTMLInputElement).blur();
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setAEditar(null); (e.target as HTMLInputElement).blur(); }
   };
+  const casaToda = mexe && opcoes.length > 1 && opcoes.some((n) => !tem(n));
+  // dentro da secção do painel (sem a linha do título), «Casa toda» vai no fim das divisões
+  const botaoCasaToda = casaToda ? (
+    <button type="button" onClick={() => gravar([...L, ...opcoes.filter((n) => !tem(n)).map((nome) => ({ nome }))].sort((a, b) => lugar(a.nome) - lugar(b.nome)))}
+      className="min-h-10 rounded-lg px-2 text-sm font-medium text-primary hover:bg-primary/10">Casa toda</button>
+  ) : null;
   const dataDe = (k: number) => { const x = dias?.[t.dia + k]; return x ? dataCurta(x) : `dia ${k + 1}`; };
 
   return (
     <section aria-labelledby={`areas-${ti}`} className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className={cn("flex items-center justify-between gap-2", dentro && "sr-only")}>
         <h3 id={`areas-${ti}`} className={cn("flex items-center gap-1.5 text-sm font-semibold", dentro && "sr-only")}><Home className="h-4 w-4 text-primary" aria-hidden="true" />Onde se faz</h3>
-        {mexe && opcoes.length > 1 && opcoes.some((n) => !tem(n)) && (
-          <button type="button" onClick={() => gravar([...L, ...opcoes.filter((n) => !tem(n)).map((nome) => ({ nome }))].sort((a, b) => lugar(a.nome) - lugar(b.nome)))}
-            className="min-h-9 rounded-lg px-2 text-sm font-medium text-primary hover:bg-primary/10">Casa toda</button>
-        )}
+        {!dentro && botaoCasaToda}
       </div>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="As áreas da casa">
         {opcoes.filter((n) => mexe || tem(n)).map((nome) => ({ nome })).map((m) => {
@@ -122,8 +125,8 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
               className="h-10 w-40 min-w-0 rounded-full border border-input bg-background px-3 text-base sm:text-sm" />
           </form>
         ))}
+        {dentro && botaoCasaToda}
       </div>
-      {mexe && !L.length && <p className="text-xs text-muted-foreground">Toque nas divisões onde se faz esta tarefa. Sem nenhuma, é a casa toda.</p>}
 
       {L.length > 0 ? (
         <ul className="space-y-2.5">
