@@ -4,7 +4,7 @@
 import type { EstadoAcesso, PessoaListItem } from "@/components/rh-exemplo/tipos";
 
 export type FiltroAcesso = "todas" | EstadoAcesso;
-export const FILTROS: readonly FiltroAcesso[] = ["todas", "ativo", "convidado", "semConta"];
+export const FILTROS: readonly FiltroAcesso[] = ["todas", "ativo", "inativo", "convidado", "semConta"];
 
 type ParaFiltrar = Pick<PessoaListItem, "nome_completo" | "cargo" | "numero_interno" | "email_trabalho" | "estadoAcesso">;
 
@@ -30,5 +30,5 @@ export function filtrar<T extends ParaFiltrar>(pessoas: readonly T[], termo: str
 export function contagens<T extends ParaFiltrar>(pessoas: readonly T[], termo: string): Record<FiltroAcesso, number> {
   const encontradas = procurar(pessoas, termo);
   const por = (estado: EstadoAcesso) => encontradas.filter((p) => p.estadoAcesso === estado).length;
-  return { todas: encontradas.length, ativo: por("ativo"), convidado: por("convidado"), semConta: por("semConta") };
+  return { todas: encontradas.length, ativo: por("ativo"), inativo: por("inativo"), convidado: por("convidado"), semConta: por("semConta") };
 }

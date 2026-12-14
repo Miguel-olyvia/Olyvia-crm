@@ -191,6 +191,10 @@ vi.mock("@/lib/identity/resolveBusinessUserId", () => ({
 }));
 
 import { usePessoas } from "@/hooks/usePessoas";
+
+/** A leitura do estado do acesso (rpc_hr_pessoas_estado_acesso) corre em cada carga da lista, tambem depois de criar: nao e uma escrita. */
+const RPC_LEITURA_ACESSO = "rpc_hr_pessoas_estado_acesso";
+const ultimaEscritaRpc = () => chamadasRpc.filter((c) => c.fn !== RPC_LEITURA_ACESSO).at(-1);
 import type { NovaPessoaPayload } from "@/lib/hr/novaPessoa";
 import { getLocalizedFallback } from "@/utils/friendlyError";
 
@@ -278,6 +282,34 @@ describe("usePessoas", () => {
     expect(porId.p2).toBe("semConta");
     expect(porId.p3).toBe("semConta");
     expect(porId.p4).toBe("semConta");
+  });
+
+  it("conta desativada em Utilizadores (ligacao ainda activa) fica 'inativo', pela RPC da organizacao", async () => {
+    rpcImpl = (fn) =>
+      fn === "rpc_hr_pessoas_estado_acesso"
+        ? Promise.resolve({ data: [{ pessoa_id: "p1", estado: "inativo" }, { pessoa_id: "p2", estado: "inativo" }], error: null })
+        : Promise.resolve({ data: null, error: null });
+    const { result } = renderHook(() => usePessoas());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(chamadasRpc).toContainEqual({ fn: "rpc_hr_pessoas_estado_acesso", args: { p_organization_id: ORG_ACTIVA } });
+    const porId = Object.fromEntries(result.current.pessoas.map((p) => [p.id, p.estadoAcesso]));
+    expect(porId.p1).toBe("inativo");
+    // So muda quem tem ligacao activa: a RPC nunca inventa conta a quem pessoas_contas nao deu.
+    expect(porId.p2).toBe("semConta");
+  });
+
+  it("sem a RPC do estado do acesso (recusada ou por aplicar), fica o que pessoas_contas diz e a lista nao parte", async () => {
+    rpcImpl = (fn) =>
+      fn === "rpc_hr_pessoas_estado_acesso"
+        ? Promise.resolve({ data: null, error: { code: "PGRST202", message: "Could not find the function" } })
+        : Promise.resolve({ data: null, error: null });
+    const { result } = renderHook(() => usePessoas());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.error).toBeNull();
+    expect(result.current.pessoas.find((p) => p.id === "p1")?.estadoAcesso).toBe("ativo");
+    expect(captureFlowError).not.toHaveBeenCalled();
   });
 
   it("pessoa sem vinculo nenhum fica com estado_contrato_derivado 'sem_contrato'", async () => {
@@ -642,13 +674,13 @@ describe("usePessoas", () => {
         }),
       );
     });
-    expect(chamadasRpc[chamadasRpc.length - 1]?.args).toMatchObject({ p_desde: "2026-03-01" });
+    expect(ultimaEscritaRpc()?.args).toMatchObject({ p_desde: "2026-03-01" });
 
     chamadasRpc = [];
     await act(async () => {
       await result.current.criarPessoa(payloadMinimo({ retribuicao: parte }));
     });
-    expect(chamadasRpc[chamadasRpc.length - 1]?.args).toMatchObject({
+    expect(ultimaEscritaRpc()?.args).toMatchObject({
       p_desde: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
     });
   });
@@ -667,7 +699,7 @@ describe("usePessoas", () => {
     });
 
     expect(inserts.pessoas_vinculos).toHaveLength(1);
-    const escritas = ordem.filter((o) => o.startsWith("insert:") || o.startsWith("rpc:"));
+    const escritas = ordem.filter((o) => (o.startsWith("insert:") || o.startsWith("rpc:")) && o !== `rpc:${RPC_LEITURA_ACESSO}`);
     const iNucleo = escritas.indexOf("insert:pessoas");
     const iVinculo = escritas.indexOf("insert:pessoas_vinculos");
     const iRpc = escritas.indexOf("rpc:rpc_hr_retribuicao_definir_pessoal");

@@ -154,7 +154,7 @@ export const PERMISSOES_EM_USO: Readonly<Record<string, readonly string[]>> = {
     "hr.pessoas.documentos.conteudo.view", "hr.pessoas.documentos.edit", "hr.pessoas.documentos.emitir",
     "hr.pessoas.documentos.modelos.edit", "hr.pessoas.documentos.modelos.view", "hr.pessoas.documentos.ocultar",
     "hr.pessoas.documentos.repor", "hr.pessoas.documentos.view",
-    "hr.pessoas.documentos.view.own", "hr.pessoas.edit", "hr.pessoas.emergencia.edit", "hr.pessoas.emergencia.view",
+    "hr.pessoas.documentos.view.own", "hr.pessoas.edit", "hr.pessoas.eliminar", "hr.pessoas.emergencia.edit", "hr.pessoas.emergencia.view",
     "hr.pessoas.horario.corrigir", "hr.pessoas.horario.edit", "hr.pessoas.horario.view", "hr.pessoas.horario_realizado.validar",
     "hr.pessoas.horario_realizado.view", "hr.pessoas.identificacao.edit", "hr.pessoas.identificacao.reveal",
     "hr.pessoas.identificacao.view", "hr.pessoas.laborais.edit", "hr.pessoas.laborais.view", "hr.pessoas.morada.edit",

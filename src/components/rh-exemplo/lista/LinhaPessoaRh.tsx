@@ -26,7 +26,8 @@ interface LinhaPessoaRhProps {
 const CELULA = "px-4 py-2.5 align-middle text-sm";
 
 /** Só o aspeto de cada estado (o texto é o mesmo de sempre). */
-const TOM_ACESSO: Record<PessoaListItem["estadoAcesso"], TomPilula> = { ativo: "primario", convidado: "contorno", semConta: "neutro" };
+// «Inativo»: a conta foi desativada em Utilizadores (a ligação à ficha continua); o mesmo tom apagado de «Sem conta».
+const TOM_ACESSO: Record<PessoaListItem["estadoAcesso"], TomPilula> = { ativo: "primario", inativo: "neutro", convidado: "contorno", semConta: "neutro" };
 const TOM_CONTRATO: Record<NonNullable<PessoaListItem["estado_contrato_derivado"]>, TomPilula> = {
   em_curso: "sucesso", por_iniciar: "info", suspenso: "aviso", terminado: "neutro", sem_contrato: "neutro",
 };

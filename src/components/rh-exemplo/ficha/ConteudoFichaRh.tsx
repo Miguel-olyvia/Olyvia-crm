@@ -7,6 +7,7 @@ import { SheetClose, SheetDescription, SheetTitle } from "@/components/ui/sheet"
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { FaixaProgressoAdmissaoDaFicha } from "@/components/rh-exemplo/hooks/FaixaProgressoAdmissaoDaFicha";
 import { CriarAcessoDialog } from "@/components/rh-exemplo/CriarAcessoDialog";
+import { EliminarPessoaDialog } from "@/components/rh-exemplo/EliminarPessoaDialog";
 import { EnviarConviteDialog } from "@/components/rh-exemplo/EnviarConviteDialog";
 import { PessoaAdmissaoPendencias } from "@/components/rh-exemplo/PessoaAdmissaoPendencias";
 import { PessoaConviteAdmissaoEstado } from "@/components/rh-exemplo/PessoaConviteAdmissaoEstado";
@@ -14,6 +15,7 @@ import { useConviteAdmissaoResumo, type ResumoConvite } from "@/components/rh-ex
 import { useFiliaisDaArvore } from "@/components/rh-exemplo/hooks/useFiliaisDaArvore";
 import { podeConcluirAdmissao } from "@/components/rh-exemplo/hooks/estadoAdmissaoReal";
 import { useConcluirAdmissao } from "@/components/rh-exemplo/hooks/useConcluirAdmissao";
+import { useContaInativa } from "@/components/rh-exemplo/hooks/useContaInativa";
 import { usePessoa } from "@/components/rh-exemplo/hooks/usePessoa";
 import { usePessoaColocacaoOrganograma } from "@/components/rh-exemplo/hooks/usePessoaColocacaoOrganograma";
 import { usePessoaFotografia } from "@/components/rh-exemplo/hooks/usePessoaFotografia";
@@ -43,6 +45,8 @@ export interface ConteudoFichaRhProps {
   aoMudarAba: (aba: string) => void;
   /** O painel deixou de carregar (ficha, «não encontrada» ou erro): é a altura de devolver o foco ao título ou ao botão. */
   aoPronta?: () => void;
+  /** A pessoa foi eliminada (soft delete): quem abriu a ficha fecha-a e relê a lista. */
+  aoEliminada?: () => void;
 }
 
 /** Chama `aoPronta` uma vez, quando o ramo que a usa aparece (depois de o DOM existir). */
@@ -214,8 +218,9 @@ function focarTituloDaFicha() {
   window.setTimeout(() => document.querySelector<HTMLElement>("[data-titulo-ficha]")?.focus(), 150);
 }
 
-function FichaCompleta({ vizinhas, aoIr, aba, aoMudarAba, ficha, pessoa, aoPronta }: FichaCompletaProps) {
+function FichaCompleta({ vizinhas, aoIr, aba, aoMudarAba, ficha, pessoa, aoPronta, aoEliminada }: FichaCompletaProps) {
   useAvisarPronta(aoPronta);
+  const { t } = useTranslation();
   const ctx = useContextoFicha(ficha, pessoa);
   const convite = useConviteAdmissaoResumo(pessoa.id);
   const fotografiaUrl = usePessoaFotografia(pessoa.fotografia_anexo_id);
@@ -223,6 +228,8 @@ function FichaCompleta({ vizinhas, aoIr, aba, aoMudarAba, ficha, pessoa, aoPront
   const subtitulo = useSubtitulo(pessoa, ctx);
   const abaAtiva: AbaFicha = ehAbaFicha(aba) ? aba : "visaoGeral";
   const temConta = Boolean(ficha.conta);
+  const contaInativa = useContaInativa(pessoa.organization_id, pessoa.id, temConta);
+  const [eliminarAberto, setEliminarAberto] = useState(false);
   const p = ctx.pendencias;
   useReler(ficha.loading, p.recarregar, convite.recarregar);
   // Se não se sabe o que falta (sem permissão para o ver, ou a leitura falhou) o botão fica ativo: quem decide é o servidor.
@@ -245,13 +252,13 @@ function FichaCompleta({ vizinhas, aoIr, aba, aoMudarAba, ficha, pessoa, aoPront
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="space-y-4 px-5 pb-12 pt-5 sm:px-6">
           <CabecalhoFichaRh
-            pessoa={pessoa} subtitulo={subtitulo} fotografiaUrl={fotografiaUrl} temConta={temConta}
+            pessoa={pessoa} subtitulo={subtitulo} fotografiaUrl={fotografiaUrl} temConta={temConta} contaInativa={contaInativa}
             estadoContrato={ctx.estadoContratoDerivado} vizinhas={vizinhas} aoIr={aoIr}
             acoes={
               <AcoesFicha
                 temConta={temConta} pendencias={pendencias} aoCriarAcesso={() => dialogos.setAcessoAberto(true)}
                 aoEnviarConvite={() => dialogos.setConviteAberto(true)} podeEnviarConvite={podeEnviarNovoConvite(convite.resumo)}
-                aoAbrirAba={aoMudarAba}
+                aoAbrirAba={aoMudarAba} aoEliminar={aoEliminada ? () => setEliminarAberto(true) : undefined}
               />
             }
           />
@@ -280,6 +287,16 @@ function FichaCompleta({ vizinhas, aoIr, aba, aoMudarAba, ficha, pessoa, aoPront
         pessoa={pessoa} ctx={ctx} convite={convite} temConta={temConta} {...dialogos}
         aoCriadoAcesso={aoCriadoAcesso}
       />
+      {aoEliminada && (
+        <EliminarPessoaDialog
+          aberto={eliminarAberto} pessoaId={pessoa.id} nome={pessoa.nome_completo} onFechar={() => setEliminarAberto(false)}
+          onEliminada={() => {
+            setEliminarAberto(false);
+            toast.success(t("rhForm.eliminar.sucesso", { nome: pessoa.nome_completo }));
+            aoEliminada();
+          }}
+        />
+      )}
     </>
   );
 }

@@ -26,7 +26,9 @@
  * ----------------
  * Nao e uma coluna de `pessoas`: vem de `pessoas_contas`, num segundo select
  * juntado em memoria. Se esse select for recusado por falta de permissao, a
- * coluna mostra "sem conta" para todos em vez de partir a lista.
+ * coluna mostra "sem conta" para todos em vez de partir a lista. Uma conta
+ * desactivada em Utilizadores (ligacao ainda activa) passa a "inativo" pela
+ * `rpc_hr_pessoas_estado_acesso`.
  *
  * ESTADO DO CONTRATO
  * ------------------
@@ -191,6 +193,30 @@ export function usePessoas() {
       }
       for (const conta of (contas ?? []) as Array<{ pessoa_id: string }>) {
         contasPorPessoa.set(conta.pessoa_id, "ativo");
+      }
+      // A ligacao fica "activa" quando a conta e desactivada em Utilizadores (rpc_delete_user so mexe em anew_users), e
+      // quem le a lista do RH nao le anew_users: o estado da conta vem de `rpc_hr_pessoas_estado_acesso` (so pessoa_id +
+      // ativo/inativo). Recusada, ausente (antes da migracao) ou a falhar, fica o que `pessoas_contas` ja disse.
+      if (!erroContas && contasPorPessoa.size > 0) {
+        try {
+          const { data: estados, error: erroEstados } = await hrRpc("rpc_hr_pessoas_estado_acesso", {
+            p_organization_id: activeCompany.id,
+          });
+          if (erroEstados) {
+            if (!isPermissionError(erroEstados) && (erroEstados as { code?: string }).code !== "PGRST202") {
+              captureFlowError(erroEstados, "hr-pessoas-load");
+            }
+          } else {
+            for (const linha of (estados ?? []) as Array<{ pessoa_id: string; estado: string }>) {
+              if (linha.estado === "inativo" && contasPorPessoa.has(linha.pessoa_id)) {
+                contasPorPessoa.set(linha.pessoa_id, "inativo");
+              }
+            }
+          }
+        } catch (e) {
+          // Nunca parte a lista: fica o que `pessoas_contas` ja disse.
+          captureFlowError(e, "hr-pessoas-load");
+        }
       }
 
       // Estado do contrato, derivado dos vinculos vivos -- UMA consulta

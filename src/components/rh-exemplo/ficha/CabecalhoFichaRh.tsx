@@ -21,6 +21,8 @@ interface CabecalhoFichaRhProps {
   subtitulo: string;
   fotografiaUrl: string | null | undefined;
   temConta: boolean;
+  /** A conta ligada foi desativada em Utilizadores (a ligação continua): mostra «Inativo» em vez de «Ativo». */
+  contaInativa?: boolean;
   /** `null` quando quem olha não pode ver vínculos (não se inventa "Sem contrato"). */
   estadoContrato: EstadoContratoDerivado | null;
   vizinhas: Vizinhas;
@@ -40,8 +42,10 @@ function Brilho() {
   );
 }
 
-export function CabecalhoFichaRh({ pessoa, subtitulo, fotografiaUrl, temConta, estadoContrato, vizinhas, aoIr, acoes }: CabecalhoFichaRhProps) {
+export function CabecalhoFichaRh({ pessoa, subtitulo, fotografiaUrl, temConta, contaInativa = false, estadoContrato, vizinhas, aoIr, acoes }: CabecalhoFichaRhProps) {
   const { t } = useTranslation();
+  const acessoAtivo = temConta && !contaInativa;
+  const chaveAcesso = !temConta ? "hr.estadoAcesso.semConta" : contaInativa ? "hr.estadoAcesso.inativo" : "hr.estadoAcesso.ativo";
   return (
     <SheetHeader className={cn(HERO_ESCURO, "space-y-0 p-5 text-left sm:p-6")}>
       <Brilho />
@@ -62,8 +66,8 @@ export function CabecalhoFichaRh({ pessoa, subtitulo, fotografiaUrl, temConta, e
           <SheetDescription className="text-[15px] text-[#DCD0F0]">{subtitulo}</SheetDescription>
           <div className="flex flex-wrap items-center gap-2">
             <SeloExemplo naFaixa />
-            <span className={cn(PILULA_HERO, temConta ? PILULA_HERO_TONS.cheia : PILULA_HERO_TONS.vidro)}>
-              {t(temConta ? "hr.estadoAcesso.ativo" : "hr.estadoAcesso.semConta")}
+            <span className={cn(PILULA_HERO, acessoAtivo ? PILULA_HERO_TONS.cheia : PILULA_HERO_TONS.vidro)}>
+              {t(chaveAcesso)}
             </span>
             {estadoContrato && (
               <span className={cn(PILULA_HERO, estadoContrato === "em_curso" ? PILULA_HERO_TONS.cheia : PILULA_HERO_TONS.acento)}>

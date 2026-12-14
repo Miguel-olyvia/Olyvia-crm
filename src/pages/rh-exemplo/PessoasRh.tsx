@@ -141,7 +141,7 @@ export default function PessoasRh({ pessoaIdInicial }: { pessoaIdInicial?: strin
   const podeVerVinculos = hasPermission("hr.pessoas.vinculos.view");
   const podeGerirAdmissao = hasPermission("hr.admissao.obrigatorios.gerir");
   const podeGerirRegrasFimContrato = hasPermission("hr.contratos.regras.gerir");
-  const { pessoas, stats, loading, error, criarPessoa } = usePessoas();
+  const { pessoas, stats, loading, error, criarPessoa, refresh } = usePessoas();
   const podeVerAdmissoes = hasPermission("hr.pessoas.convite.enviar") || hasPermission("hr.onboarding.approve");
   // Os separadores que quem olha pode ver; um ?tab= fora deles (desconhecido, ou sem permissao) cai em «Pessoas».
   const subtabsVisiveis = SUBTABS.filter(
@@ -201,6 +201,11 @@ export default function PessoasRh({ pessoaIdInicial }: { pessoaIdInicial?: strin
     setFicha((atual) => ({ ...atual, aberta: false }));
     atualizarUrl(null, (parametros) => parametros.delete("aba"));
   }, [atualizarUrl]);
+  // Eliminada (soft delete): a ficha fecha e a lista relê-se, para a pessoa sair logo.
+  const aoEliminada = useCallback(() => {
+    fecharFicha();
+    void refresh();
+  }, [fecharFicha, refresh]);
   const mudarAbaDaFicha = useCallback(
     (aba: string) => atualizarUrl(undefined, (parametros) => parametros.set("aba", aba)),
     [atualizarUrl],
@@ -302,7 +307,7 @@ export default function PessoasRh({ pessoaIdInicial }: { pessoaIdInicial?: strin
       </Tabs>
 
       <FichaPessoaRh id={ficha.id} aberta={ficha.aberta} aoFechar={fecharFicha} idsVisiveis={idsVisiveis} aoIrPara={abrirFicha}
-        aba={abaDaFicha} aoMudarAba={mudarAbaDaFicha}
+        aba={abaDaFicha} aoMudarAba={mudarAbaDaFicha} aoEliminada={aoEliminada}
       />
 
       {podeCriar && (

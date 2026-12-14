@@ -60,7 +60,7 @@ const DINAMICAS: string[] = [
   ...comPrefixo("hr.pessoa.tabs", ABAS_FICHA),
   ...comPrefixo("rhNova.tabs", ABAS_NOVA),
   ...comPrefixo("rhForm.lista.filtro", FILTROS),
-  ...comPrefixo("hr.estadoAcesso", ["ativo", "semConta"]),
+  ...comPrefixo("hr.estadoAcesso", ["ativo", "inativo", "semConta"]),
   ...comPrefixo("hr.estadoContrato", ["em_curso", "sem_contrato", "terminado"]),
   ...comPrefixo("hr.genero", GENEROS),
   ...comPrefixo("hr.estadoCivil", ESTADOS_CIVIS),

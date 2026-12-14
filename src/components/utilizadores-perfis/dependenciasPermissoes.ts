@@ -73,6 +73,8 @@ export const EXPLICITAS: Readonly<Record<string, readonly string[]>> = {
   "hr.pessoas.conta.criar": [FICHA],
   "hr.pessoas.conta.link": [FICHA],
   "hr.pessoas.convite.enviar": [FICHA],
+  // 14/12: eliminar uma pessoa (soft delete, 20270139100000) é uma ação sobre a ficha de outra pessoa, a partir da lista.
+  "hr.pessoas.eliminar": [FICHA],
   // 10/11: configurar o canal de denúncias (ligar, designar responsáveis) só faz sentido com a gestão do canal.
   "hr.denuncias.configurar": ["hr.denuncias.gerir"],
   // 30/11: ver os custos dos ativos só faz sentido com o registo (ativos.view), que é o que abre o ecrã. É também um «ver», por isso a regra

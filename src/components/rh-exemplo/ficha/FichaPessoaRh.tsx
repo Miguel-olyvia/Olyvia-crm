@@ -25,6 +25,8 @@ interface FichaPessoaRhProps {
   aba?: string;
   /** A aba mudou. Presente: a aba é controlada por quem chama (URL); ausente: a ficha guarda-a ela própria. */
   aoMudarAba?: (aba: string) => void;
+  /** A pessoa foi eliminada (soft delete): fecha-se a ficha e relê-se a lista. Sem ela, a ficha não oferece «Eliminar pessoa». */
+  aoEliminada?: () => void;
 }
 
 const ABA_INICIAL = "visaoGeral";
@@ -37,7 +39,7 @@ function focoDeRegresso(origem: HTMLElement | null): HTMLElement | null {
   return titulo;
 }
 
-export function FichaPessoaRh({ id, aberta, aoFechar, idsVisiveis, aoIrPara, abaInicial = ABA_INICIAL, aba: abaDoExterior, aoMudarAba }: FichaPessoaRhProps) {
+export function FichaPessoaRh({ id, aberta, aoFechar, idsVisiveis, aoIrPara, abaInicial = ABA_INICIAL, aba: abaDoExterior, aoMudarAba, aoEliminada }: FichaPessoaRhProps) {
   const origem = useRef<HTMLElement | null>(null);
   const [abaLocal, setAbaLocal] = useState(abaInicial);
   // Controlada (URL) quando a página passa `aoMudarAba`; senão a ficha guarda a sua.
@@ -74,7 +76,7 @@ export function FichaPessoaRh({ id, aberta, aoFechar, idsVisiveis, aoIrPara, aba
           alvo.focus();
         }}
       >
-        {id !== null && <ConteudoFichaRh key={id} id={id} vizinhas={viz} aoIr={ir} aba={aba} aoMudarAba={setAba} aoPronta={aoPronta} />}
+        {id !== null && <ConteudoFichaRh key={id} id={id} vizinhas={viz} aoIr={ir} aba={aba} aoMudarAba={setAba} aoPronta={aoPronta} aoEliminada={aoEliminada} />}
       </SheetContent>
     </Sheet>
   );

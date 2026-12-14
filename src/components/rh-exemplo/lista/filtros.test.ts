@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { contagens, filtrar, procurar } from "./filtros";
 
-const pessoa = (nome: string, estadoAcesso: "ativo" | "convidado" | "semConta", extra: Partial<{ cargo: string | null; email: string | null; id: string | null }> = {}) => ({
+const pessoa = (nome: string, estadoAcesso: "ativo" | "inativo" | "convidado" | "semConta", extra: Partial<{ cargo: string | null; email: string | null; id: string | null }> = {}) => ({
   nome_completo: nome,
   cargo: extra.cargo ?? null,
   numero_interno: extra.id ?? null,
@@ -14,12 +14,13 @@ const GENTE = [
   pessoa("João Álvaro", "convidado", { email: "joao.alvaro@x.pt" }),
   pessoa("Rui Amaral", "semConta", { cargo: "Operador" }),
   pessoa("Beatriz Lopes", "semConta"),
+  pessoa("Armando Correia", "inativo"),
 ];
 
 describe("procurar", () => {
   it("sem termo, ou só com espaços, devolve todas (e uma cópia)", () => {
     expect(procurar(GENTE, "")).toEqual(GENTE);
-    expect(procurar(GENTE, "   ")).toHaveLength(4);
+    expect(procurar(GENTE, "   ")).toHaveLength(5);
     expect(procurar(GENTE, "")).not.toBe(GENTE);
   });
   it("não distingue maiúsculas nem acentos", () => {
@@ -39,11 +40,13 @@ describe("filtrar e contagens", () => {
     expect(filtrar(GENTE, "", "semConta")).toHaveLength(2);
     expect(filtrar(GENTE, "rui", "semConta")).toHaveLength(1);
     expect(filtrar(GENTE, "rui", "ativo")).toHaveLength(0);
-    expect(filtrar(GENTE, "", "todas")).toHaveLength(4);
+    expect(filtrar(GENTE, "", "todas")).toHaveLength(5);
+    expect(filtrar(GENTE, "", "inativo").map((p) => p.nome_completo)).toEqual(["Armando Correia"]);
+    expect(filtrar(GENTE, "armando", "ativo")).toHaveLength(0);
   });
   it("os números dos chips respeitam a pesquisa e a soma dos estados é o total", () => {
-    expect(contagens(GENTE, "")).toEqual({ todas: 4, ativo: 1, convidado: 1, semConta: 2 });
-    expect(contagens(GENTE, "r")).toMatchObject({ todas: 4 });
-    expect(contagens(GENTE, "rui")).toEqual({ todas: 1, ativo: 0, convidado: 0, semConta: 1 });
+    expect(contagens(GENTE, "")).toEqual({ todas: 5, ativo: 1, inativo: 1, convidado: 1, semConta: 2 });
+    expect(contagens(GENTE, "r")).toMatchObject({ todas: 5 });
+    expect(contagens(GENTE, "rui")).toEqual({ todas: 1, ativo: 0, inativo: 0, convidado: 0, semConta: 1 });
   });
 });

@@ -314,8 +314,10 @@ export const DIAS_SEMANA_INDICES: readonly number[] = [1, 2, 3, 4, 5, 6, 0];
  * NAO e uma coluna: e derivado da conta ligada em `pessoas_contas`. Sao dois
  * ciclos de vida independentes -- uma pessoa com contrato em curso pode nao
  * ter conta nenhuma, e uma conta revogada nao termina contrato nenhum.
+ * "inativo": a ligacao continua activa, mas a conta foi desactivada em
+ * Utilizadores (rpc_hr_pessoas_estado_acesso).
  */
-export type EstadoAcesso = "ativo" | "convidado" | "semConta";
+export type EstadoAcesso = "ativo" | "inativo" | "convidado" | "semConta";
 
 // -- Nucleo ------------------------------------------------------------------
 
