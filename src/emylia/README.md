@@ -396,6 +396,23 @@ do cartão de uma equipa e o lápis de cada pessoa abrem `estudioObra/GerirEquip
 - A ficha da pessoa é `FichaDoTecnico` embutida (a mesma de `EditarFuncoesTecnico`).
 - Grava por `guardarEquipasObra` (`neg_equipas_guardar`). As regras puras estão em `equipa/gerirEquipa.ts`. As pessoas do RH só se leem
   ao abrir «Juntar» ou «Criar» (`usePessoas`, a leitura que a criação rápida já fazia).
+
+### A lista das equipas no separador Equipa (14/12/2026)
+
+Rúben, na 1056: «temos de pôr as equipas também mais bonito e interativo, uma lista de duas colunas não funciona bem».
+`estudioObra/EquipasNaObra.tsx`:
+
+- **Nesta obra**, primeiro: as equipas com tarefas por validar ou de reserva, e quem tem tarefas sem equipa, com as horas desta obra.
+- **As outras equipas** numa lista de uma coluna. Cada linha tem os avatares, o nome, os ofícios em etiquetas, a barra dos dias que
+  faltam desta obra (verde livre, âmbar claro alguém ocupado, âmbar escuro todos) e «Trazer» com fundo suave («Distribuir» ou «Dar
+  tarefas» nas da obra). Tocar na linha abre os membros, com «Técnicos dele»; o lápis abre a janela da equipa.
+- Procurar (nome, pessoa ou ofício, sem acentos), «Livres nestes dias», o ofício e «Mais livres primeiro», com mais de 3 equipas.
+- O rato numa equipa pinta, na semana de cada pessoa (`AgendaEquipa` em `ComandoObra.tsx`), os dias em que alguém dela está ocupado
+  (`focarEquipa` e `useEquipaEmFoco` em `equipa/listaEquipas.ts`). A semana diz porquê quando ninguém tem tarefas.
+- As regras puras (ofícios, dias, filtros, ordem) estão em `equipa/listaEquipas.ts`. Nenhuma leitura nova à base: usa as equipas, os
+  técnicos e a ocupação que a página já tem.
+- **Por fazer:** o filtro «internas ou subcontratadas» precisa de um campo na equipa (hoje nada as distingue). Arrastar uma equipa para
+  uma tarefa do plano ficou para depois.
 - No telemóvel abre de baixo e ocupa o ecrã. Fecha com o X, Esc ou um toque fora.
 - Testes: `estudioObra/gerirEquipa.test.tsx`.
 
