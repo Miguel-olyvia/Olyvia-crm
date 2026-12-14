@@ -3113,48 +3113,244 @@ function ritmoTipos() {
   ].map(t => ({ ...t, ds: t.ds.filter(Boolean) }));
 }
 
-/* mapa de risco: valor × margem esperada no fim das obras; eixo até alvo + 15 pontos; faixas mínimo/alvo */
+/* mapa de risco: valor × margem esperada no fim das obras; eixo até alvo + 15 pontos; faixas mínimo/alvo
+   14/12 · redesenho só visual e de interação (dados, contas, cores das linhas e regra do mínimo iguais):
+   · eixo do preço logarítmico (marcas 1-2-5); negócios sem preço numa faixa «sem preço» à esquerda do eixo;
+   · acima do eixo ▲ no topo, abaixo do eixo ▼ em baixo, com nota; TODOS os negócios de M.negs ficam no mapa
+     (na vista ampliada os que ficam fora só se escondem, com nota, e «Repor vista» volta a mostrá-los);
+   · etiquetas «Nº · %» só dos abaixo do mínimo, sem sobreposição (à volta do ponto, depois afastadas com linha guia;
+     as que não cabem ficam só no tooltip — primeiro as de mais € em falta);
+   · clique e realce pelo ponto mais próximo (raio de 18 px) numa camada por cima; setas do teclado pelos pontos;
+   · zoom por retângulo (botão «Repor vista» e duplo clique); pastilhas filtram esbatendo (nada sai);
+   · lista «Abaixo do mínimo» pelo € em falta = (mínimo da linha − margem esperada) × preço (a conta das decisões e do Analista). */
 const COR_LINHA = { wc: "--cat-eq", coz: "--cat-mat", geral: "--cat-mo" };
 const corLinha = k => COR_LINHA[k] || "--cat-aj";
+const RISK = { z: null, f: null, pts: [], ord: [], g: null, drag: null, arr: false, cur: null, fora: 0 };
+const riskFalta = x => (x.min - x.mEac) * x.pf;
+const riskFk = x => { const f = riskFalta(x); return Number.isFinite(f) ? f : -1e15; };
+const riskK = v => { if (v < 1000) return `${num(v)} €`; const k = v / 1000, d = k >= 100 || Math.abs(k - Math.round(k)) < 0.05 ? 0 : 1; return `${num(k, d)} k €`; };
+function riskTicks(a, b) {
+  const e0 = Math.floor(Math.log10(a)), e1 = Math.ceil(Math.log10(b));
+  const em = ms => { const o = []; for (let e = e0; e <= e1; e++) for (const m of ms) { const v = m * 10 ** e; if (v >= a * 0.999 && v <= b * 1.001) o.push(v); } return o; };
+  let o = em([1, 2, 5]); if (o.length > 9) { const p = em([1]); if (p.length >= 3) return p; } if (o.length >= 3) return o;
+  o = em([1, 2, 3, 5, 7]); if (o.length >= 3) return o;
+  o = em([1, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9]); if (o.length >= 3) return o;
+  return [a, Math.sqrt(a * b), b];
+}
+const riskBate = (el, f) => !!f && (f === "abaixo" ? el.classList.contains("bx") : el.dataset.l === f);
+function riskSvg() {
+  const xs = M.negs, alvo = P.margem_alvo / 100, z = RISK.z, F1 = v => v.toFixed(1);
+  const W = 900, H = 380, L = 56, R = 196, T_ = 26, B = 42, x1 = W - R, yb = H - B;
+  const ls = linhasNeg().filter(l => l.n), mLo = Math.min(...ls.map(l => l.min));
+  const hi = alvo + 0.15, fin = xs.map(x => x.mEac).filter(Number.isFinite);
+  const lo = Math.max(-1, Math.floor((Math.min(...fin, mLo) - 0.03) * 20) / 20);
+  const sp = xs.filter(x => !(x.pf > 0)), pos = xs.filter(x => x.pf > 0), bw = sp.length ? 58 : 0, pl0 = L + 4, xa = sp.length ? pl0 + bw + 16 : L + 14;
+  let v0 = 1000, v1 = 10000;
+  if (z) { v0 = z.v0; v1 = z.v1; } else if (pos.length) {
+    const a = Math.min(...pos.map(x => x.pf)), b = Math.max(...pos.map(x => x.pf)); v0 = a / 1.3; v1 = b * 1.15;
+    if (v1 / v0 < 3) { const c = Math.sqrt(a * b); v0 = c / 2.2; v1 = c * 2.2; } }
+  const y0 = z ? z.m0 : lo, y1 = z ? z.m1 : hi, lv0 = Math.log(v0), lv1 = Math.log(v1);
+  const X = v => xa + (Math.log(v) - lv0) / (lv1 - lv0) * (x1 - xa), Y = m => T_ + (y1 - m) / (y1 - y0) * (yb - T_);
+  const Yc = m => Math.max(T_, Math.min(yb, Y(m))), inY = m => m >= y0 - 1e-9 && m <= y1 + 1e-9;
+  RISK.g = { W, H, x1, xa, pl0, T_, yb, v0, v1, y0, y1 };
+  const mut = 'style="fill:hsl(var(--muted-foreground))"';
+  let g = `<rect x="${pl0}" y="${F1(Yc(mLo))}" width="${x1 - pl0}" height="${F1(yb - Yc(mLo))}" style="fill:hsl(var(--destructive)/.07)"/>`
+    + `<rect x="${pl0}" y="${F1(Yc(alvo))}" width="${x1 - pl0}" height="${F1(Math.max(0, Yc(mLo) - Yc(alvo)))}" style="fill:hsl(var(--warning)/.07)"/>`;
+  if (bw) g += `<rect class="rk-sp" x="${pl0}" y="${T_}" width="${bw}" height="${yb - T_}" rx="8"/><text x="${pl0 + bw / 2}" y="${yb + 18}" text-anchor="middle" font-size="10.5" font-weight="650" ${mut}>sem preço</text>`;
+  const span = y1 - y0, st = [0.005, 0.01, 0.02, 0.05, 0.1, 0.25, 0.5].find(s => (z || s >= 0.05) && span / s <= 12) || 0.5; /* 14/12 · no máximo ~12 marcas (de 5 em 5 pontos, ou mais largas quando há margens muito negativas) */
+  for (let k = Math.ceil(y0 / st - 1e-9); k <= Math.floor(y1 / st + 1e-9); k++) { const m = k * st, y = F1(Y(m)); g += `<line x1="${pl0}" x2="${x1}" y1="${y}" y2="${y}" style="stroke:hsl(var(--border))"/><text x="${L - 8}" y="${F1(+y + 4)}" text-anchor="end" font-size="11" ${mut}>${num(m * 100, st < 0.01 ? 1 : 0)} %</text>`; } /* 09/12 · eixo com num() (sinal − verdadeiro) */
+  const ff = v1 / v0 < 1.5 ? eur : riskK;
+  riskTicks(v0, v1).forEach(v => { const x = F1(X(v)); g += `<line class="rk-vg" x1="${x}" x2="${x}" y1="${T_}" y2="${yb}"/><text class="rk-xt" x="${x}" y="${yb + 18}" text-anchor="middle" font-size="11" ${mut}>${ff(v)}</text>`; });
+  g += `<text x="${(xa + x1) / 2}" y="${H - 4}" text-anchor="middle" font-size="11.5" font-weight="600" ${mut}>Preço · escala logarítmica →</text>`;
+  if (inY(alvo)) g += `<line x1="${pl0}" x2="${x1}" y1="${F1(Y(alvo))}" y2="${F1(Y(alvo))}" style="stroke:hsl(var(--foreground)/.55)" stroke-width="1.6"/>`;
+  ls.forEach(l => { if (!inY(l.min)) return; const y = F1(Y(l.min)); g += `<line x1="${pl0}" x2="${x1}" y1="${y}" y2="${y}" style="stroke:hsl(var(${corLinha(l.k)}))" stroke-width="1.8" stroke-dasharray="6 5"/>`; });
+  // rótulos à direita, sem se sobreporem
+  const lab = [{ m: alvo, t: `alvo ${pct(alvo, 0)}`, c: "--foreground", d: "" }, ...ls.map(l => ({ m: l.min, t: `mín. ${l.nome} ${pct(l.min, 0)}`, c: corLinha(l.k), d: "4 3" }))].filter(a => inY(a.m)).map(a => ({ ...a, y: Y(a.m) })).sort((a, b) => a.y - b.y);
+  lab.forEach((a, i) => { a.ty = Math.max(a.y + 4, i ? lab[i - 1].ty + 16 : -1e9); });
+  lab.forEach(a => { g += `<line x1="${x1 + 6}" x2="${x1 + 20}" y1="${F1(a.ty - 4)}" y2="${F1(a.ty - 4)}" style="stroke:hsl(var(${a.c}))" stroke-width="2.2"${a.d ? ` stroke-dasharray="${a.d}"` : ""}/><text x="${x1 + 25}" y="${F1(a.ty)}" font-size="12" font-weight="650" style="fill:hsl(var(--foreground))">${esc(a.t)}</text>`; });
+  // pontos: todos os negócios; ▲/▼ encostados ao topo/fundo na vista inteira; fora da vista ampliada escondem-se
+  const f = RISK.f; let isp = 0;
+  const pts = xs.map(x => {
+    const m = x.mEac, semP = !(x.pf > 0), bx = m < x.min, mf = Number.isFinite(m);
+    const sh = z ? (mf ? "c" : "nan") : m > hi ? "up" : m < lo ? "dn" : mf ? "c" : "nan";
+    const out = !!z && (!mf || m < y0 || m > y1 || (!semP && (x.pf < v0 || x.pf > v1)));
+    const cx = semP ? pl0 + bw / 2 + ((isp++ % 3) - 1) * 13 : X(x.pf), cy = sh === "up" ? T_ : sh === "dn" ? yb : sh === "nan" ? (T_ + yb) / 2 : Y(m);
+    return { x, nr: String(x.n.numero), semP, bx, sh, out, cx, cy };
+  });
+  const dTxt = x => { const d = (x.mEac - x.min) * x.pf; return !Number.isFinite(d) ? "diferença —" : d < 0 ? `faltam ${eur(-d)} para o mínimo` : `${eur(d)} acima do mínimo`; };
+  const dese = [...pts].sort((a, b) => (a.bx - b.bx) || (b.x.pf || 0) - (a.x.pf || 0));
+  RISK.pts = pts.map(p => ({ nr: p.nr, cx: p.cx, cy: p.cy, out: p.out }));
+  RISK.ord = pts.filter(p => !p.out).sort((a, b) => a.cx - b.cx || a.cy - b.cy).map(p => p.nr);
+  RISK.fora = pts.filter(p => p.out).length;
+  let gp = "";
+  dese.forEach((p, i) => { const { x, bx, sh, cx, cy } = p;
+    const lb = `Nº ${x.n.numero} · ${nm(x.n.cliente)} · ${esc(LINHAS[x.n.linha] || x.n.linha || "sem linha")} · ${p.semP ? "sem preço" : eur(x.pf)} · margem esperada ${pct(x.mEac)} · mínimo ${pct(x.min, 0)} · ${dTxt(x)}${sh === "up" ? " · acima do eixo, encostado ao topo" : sh === "dn" ? " · abaixo do eixo, encostado ao fundo" : ""}`;
+    const fill = sh === "nan" ? "none" : `hsl(var(${corLinha(x.n.linha)})/.74)`, stroke = bx ? "hsl(var(--destructive))" : sh === "nan" ? `hsl(var(${corLinha(x.n.linha)}))` : "hsl(var(--card))";
+    const sty = `style="--i:${i};fill:${fill};stroke:${stroke}"`;
+    const mark = sh === "up" ? `<path class="mk" ${sty} stroke-width="${bx ? 2.5 : 1.5}" d="M${F1(cx)},${F1(cy - 8)} L${F1(cx + 7.5)},${F1(cy + 5)} L${F1(cx - 7.5)},${F1(cy + 5)}Z"/>`
+      : sh === "dn" ? `<path class="mk" ${sty} stroke-width="${bx ? 2.5 : 1.5}" d="M${F1(cx)},${F1(cy + 8)} L${F1(cx + 7.5)},${F1(cy - 5)} L${F1(cx - 7.5)},${F1(cy - 5)}Z"/>`
+      : `<circle class="mk" ${sty} cx="${F1(cx)}" cy="${F1(cy)}" r="${bx ? 8 : 6.5}" stroke-width="${bx ? 2.5 : 1.5}"${sh === "nan" ? ' stroke-dasharray="3 2"' : ""}/>`;
+    const on = f && (f === "abaixo" ? bx : x.n.linha === f);
+    gp += `<g class="pt${bx ? " bx" : ""}${p.out ? " out" : ""}${on ? " on" : ""}" data-l="${esc(x.n.linha)}" data-nr="${p.nr}" data-go="neg:${x.n.numero}" data-cx="${F1(cx)}" data-cy="${F1(cy)}" data-sh="${sh}" tabindex="${p.nr === RISK.ord[0] ? 0 : -1}" role="button" aria-label="${lb}" data-tip="${lb}">${mark}</g>`; });
+  // etiquetas: só os abaixo do mínimo à vista, por € em falta; nunca por cima de outra etiqueta nem de outro ponto
+  const vis = pts.filter(p => !p.out), caixas = [];
+  const dentro = b => b.x >= pl0 && b.x + b.w <= x1 && b.y >= T_ && b.y + b.h <= yb;
+  const cruza = b => caixas.some(o => b.x < o.x + o.w + 2 && o.x < b.x + b.w + 2 && b.y < o.y + o.h + 2 && o.y < b.y + b.h + 2);
+  const tapa = (b, eu) => vis.some(p => p !== eu && p.cx > b.x - 7 && p.cx < b.x + b.w + 7 && p.cy > b.y - 7 && p.cy < b.y + b.h + 7);
+  const ok = (b, p) => dentro(b) && !cruza(b) && !tapa(b, p);
+  let gl = "";
+  vis.filter(p => p.bx).sort((a, b) => riskFk(b.x) - riskFk(a.x)).forEach(p => {
+    const t = `Nº ${p.x.n.numero} · ${pct(p.x.mEac)}`, w = Math.round(t.length * 6.4 + 12), h = 18, r = 10;
+    const perto = [[r + 2, -h - 3], [r + 4, -h / 2], [r + 2, 3], [-r - 2 - w, -h - 3], [-r - 4 - w, -h / 2], [-r - 2 - w, 3], [-w / 2, -h - r - 3], [-w / 2, r + 3]].map(([dx, dy]) => ({ x: p.cx + dx, y: p.cy + dy, w, h }));
+    let b = perto.find(c => ok(c, p)), guia = false;
+    if (!b) for (const d of [36, 54, 76, 100]) { for (const a of [-40, -15, 15, 40, -140, -165, 165, 140, -90, 90, 0, 180]) {
+      const tr = a * Math.PI / 180, cx = p.cx + d * Math.cos(tr), cy = p.cy + d * Math.sin(tr), c = Math.cos(tr);
+      const k = { x: cx - (c < -0.3 ? w : c > 0.3 ? 0 : w / 2), y: cy - h / 2, w, h }; if (ok(k, p)) { b = k; guia = true; break; } } if (b) break; }
+    if (!b) return; // não cabe: fica só no tooltip
+    caixas.push(b);
+    let ld = "";
+    if (guia) { const nx = Math.max(b.x, Math.min(b.x + b.w, p.cx)), ny = Math.max(b.y, Math.min(b.y + b.h, p.cy)), dd = Math.hypot(nx - p.cx, ny - p.cy) || 1;
+      ld = `<line class="lb-ld" x1="${F1(p.cx + (nx - p.cx) / dd * 9)}" y1="${F1(p.cy + (ny - p.cy) / dd * 9)}" x2="${F1(nx)}" y2="${F1(ny)}"/>`; }
+    gl += `<g class="lb${guia ? " guia" : ""}" data-nr="${p.nr}" data-b="${F1(b.x)},${F1(b.y)},${b.w},${b.h}">${ld}<rect class="lb-bg" x="${F1(b.x)}" y="${F1(b.y)}" width="${b.w}" height="${h}" rx="6"/><text x="${F1(b.x + 6)}" y="${F1(b.y + 12.8)}" font-size="11.5" font-weight="750">${t}</text></g>`; });
+  // notas: acima/abaixo do eixo (vista inteira) ou fora da vista ampliada
+  const nUp = pts.filter(p => p.sh === "up").length, nDn = pts.filter(p => p.sh === "dn").length;
+  const nota = z ? (RISK.fora ? [`${pl(RISK.fora, "negócio fora", "negócios fora")} da vista ampliada`] : [])
+    : [nUp ? `▲ ${pl(nUp, "negócio", "negócios")} acima de ${pct(hi, 0)}` : "", nDn ? `▼ ${pl(nDn, "negócio", "negócios")} abaixo de ${pct(lo, 0)}` : ""].filter(Boolean);
+  if (nota.length) g += `<text class="rk-nt" x="${x1}" y="${T_ - 10}" text-anchor="end" font-size="11" ${mut}>${nota.join(" · ")}</text>`;
+  const clip = `<clipPath id="rkClip"><rect x="${pl0 - 2}" y="${T_ - 13}" width="${x1 - pl0 + 4}" height="${yb - T_ + 26}"/></clipPath>`;
+  return `<svg viewBox="0 0 ${W} ${H}" class="rk-svg${z ? " zoomed" : ""}" data-n="${xs.length}" role="group" aria-label="Mapa de risco: ${xs.length} negócios por preço (escala logarítmica) e margem esperada no fim das obras. Setas para percorrer os pontos, Enter abre o negócio.">${clip}${g}`
+    + `<g class="pts" clip-path="url(#rkClip)">${gp}</g><g class="lbs" aria-hidden="true">${gl}</g>`
+    + `<circle class="rk-ring" r="13" cx="-99" cy="-99" aria-hidden="true"/>`
+    + `<rect class="rk-hit" x="${pl0}" y="${T_ - 13}" width="${x1 - pl0}" height="${yb - T_ + 26}" fill="transparent" aria-hidden="true"/>`
+    + `<rect class="rk-zb" x="0" y="0" width="0" height="0" style="display:none" aria-hidden="true"/></svg>`;
+}
 function riscoHtml() {
   const xs = M.negs; if (!xs.length) return none("Sem negócios na carteira aceite");
-  const alvo = P.margem_alvo / 100, W = 900, H = 360, L = 56, R = 196, T_ = 22, B = 40, x1 = W - R;
-  const ls = linhasNeg().filter(l => l.n), mLo = Math.min(...ls.map(l => l.min));
-  const mxV = Math.max(...xs.map(x => x.pf)) * 1.06, hi = alvo + 0.15;
-  const lo = Math.max(-1, Math.floor((Math.min(...xs.map(x => x.mEac), mLo) - 0.03) * 20) / 20);
-  const X = v => L + v / mxV * (x1 - L), Y = m => T_ + (hi - Math.min(m, hi)) / (hi - lo) * (H - T_ - B);
-  let g = `<rect x="${L}" y="${Y(mLo).toFixed(1)}" width="${x1 - L}" height="${Math.max(0, H - B - Y(mLo)).toFixed(1)}" style="fill:hsl(var(--destructive)/.07)"/>`
-    + `<rect x="${L}" y="${Y(alvo).toFixed(1)}" width="${x1 - L}" height="${Math.max(0, Y(mLo) - Y(alvo)).toFixed(1)}" style="fill:hsl(var(--warning)/.07)"/>`;
-  for (let k = Math.round(lo * 20); k <= Math.round(hi * 20); k++) { const y = Y(k / 20).toFixed(1); g += `<line x1="${L}" x2="${x1}" y1="${y}" y2="${y}" style="stroke:hsl(var(--border))"/><text x="${L - 8}" y="${(+y + 4).toFixed(1)}" text-anchor="end" font-size="11" style="fill:hsl(var(--muted-foreground))">${num(k * 5)} %</text>`; } /* 09/12 · eixo com num() (sinal − verdadeiro) */
-  [0, .25, .5, .75, 1].forEach(f => { g += `<text x="${X(f * mxV).toFixed(1)}" y="${H - B + 18}" text-anchor="middle" font-size="11" style="fill:hsl(var(--muted-foreground))">${eur(f * mxV)}</text>`; });
-  g += `<text x="${(L + x1) / 2}" y="${H - 4}" text-anchor="middle" font-size="11.5" font-weight="600" style="fill:hsl(var(--muted-foreground))">Preço →</text>`;
-  g += `<line x1="${L}" x2="${x1}" y1="${Y(alvo).toFixed(1)}" y2="${Y(alvo).toFixed(1)}" style="stroke:hsl(var(--foreground)/.55)" stroke-width="1.6"/>`;
-  ls.forEach(l => { const y = Y(l.min).toFixed(1); g += `<line x1="${L}" x2="${x1}" y1="${y}" y2="${y}" style="stroke:hsl(var(${corLinha(l.k)}))" stroke-width="1.8" stroke-dasharray="6 5"/>`; });
-  // rótulos à direita, sem se sobreporem
-  const lab = [{ y: Y(alvo), t: `alvo ${pct(alvo, 0)}`, c: "--foreground", d: "" }, ...ls.map(l => ({ y: Y(l.min), t: `mín. ${l.nome} ${pct(l.min, 0)}`, c: corLinha(l.k), d: "4 3" }))].sort((a, b) => a.y - b.y);
-  lab.forEach((a, i) => { a.ty = Math.max(a.y + 4, i ? lab[i - 1].ty + 16 : -1e9); });
-  lab.forEach(a => { g += `<line x1="${x1 + 6}" x2="${x1 + 20}" y1="${(a.ty - 4).toFixed(1)}" y2="${(a.ty - 4).toFixed(1)}" style="stroke:hsl(var(${a.c}))" stroke-width="2.2"${a.d ? ` stroke-dasharray="${a.d}"` : ""}/><text x="${x1 + 25}" y="${a.ty.toFixed(1)}" font-size="12" font-weight="650" style="fill:hsl(var(--foreground))">${esc(a.t)}</text>`; });
-  const fora = xs.filter(x => x.mEac > hi).length;
-  if (fora) g += `<text x="${x1}" y="${T_ - 8}" text-anchor="end" font-size="11" style="fill:hsl(var(--muted-foreground))">▲ ${pl(fora, "negócio", "negócios")} acima de ${pct(hi, 0)}</text>`;
-  [...xs].sort((a, b) => b.pf - a.pf).forEach((x, i) => { const bx = x.mEac < x.min, up = x.mEac > hi, cx = X(x.pf), cy = Y(x.mEac);
-    const lb = `Nº ${x.n.numero} · ${nm(x.n.cliente)} · ${eur(x.pf)} · margem ${pct(x.mEac)} (mín. ${pct(x.min, 0)})${up ? " · acima do eixo, encostado ao topo" : ""}`;
-    const fill = `hsl(var(${corLinha(x.n.linha)})/.78)`, stroke = bx ? "hsl(var(--destructive))" : "hsl(var(--card))";
-    const mark = up ? `<path style="--i:${i};fill:${fill};stroke:${stroke}" stroke-width="1.5" d="M${cx.toFixed(1)},${(cy - 8).toFixed(1)} L${(cx + 7.5).toFixed(1)},${(cy + 5).toFixed(1)} L${(cx - 7.5).toFixed(1)},${(cy + 5).toFixed(1)}Z"/>`
-      : `<circle style="--i:${i};fill:${fill};stroke:${stroke}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${bx ? 8 : 6.5}" stroke-width="${bx ? 2.5 : 1.5}"/>`;
-    const dl = bx ? `<text x="${(cx + (cx > x1 - 120 ? -10 : 10)).toFixed(1)}" y="${(cy - 12).toFixed(1)}" text-anchor="${cx > x1 - 120 ? "end" : "start"}" font-size="12" font-weight="750" style="fill:hsl(var(--foreground));stroke:hsl(var(--card));stroke-width:4px;paint-order:stroke">Nº ${x.n.numero} · ${pct(x.mEac)}</text>` : "";
-    g += `<g class="pt" data-l="${esc(x.n.linha)}" data-nr="${x.n.numero}" data-go="neg:${x.n.numero}" tabindex="0" role="button" aria-label="${lb}" data-tip="${lb}">${mark}${dl}</g>`; });
-  const lg = ls.map(l => `<button type="button" class="b neu" data-risk="${esc(l.k)}" aria-pressed="false"><i style="display:inline-block;width:9px;height:9px;border-radius:99px;background:hsl(var(${corLinha(l.k)}))"></i>${esc(l.nome)} · ${l.n}</button>`).join("");
-  const low = [...xs].sort((a, b) => a.mEac - b.mEac).slice(0, 5);
-  return `<div class="risk-top"><div class="pill-row" role="group" aria-label="Destacar uma linha">${lg}<span class="b neu"><i style="display:inline-block;width:9px;height:9px;border-radius:99px;border:2px solid hsl(var(--destructive))"></i>abaixo do mínimo da linha</span></div><span class="risk-n" id="riskNote" aria-live="polite"></span></div>
-    <div class="risk" id="risk"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Mapa de risco: ${xs.length} negócios por preço e margem esperada no fim das obras">${g}</svg></div>
+  const ls = linhasNeg().filter(l => l.n);
+  if (RISK.f && RISK.f !== "abaixo" && !ls.some(l => l.k === RISK.f)) RISK.f = null;
+  const f = RISK.f, ab = xs.filter(x => x.mEac < x.min);
+  const pill = (k, html) => `<button type="button" class="b neu rk-pill" data-risk="${esc(k)}" aria-pressed="${f === k}">${html}</button>`;
+  const lg = ls.map(l => pill(l.k, `<i class="rk-dot" style="background:hsl(var(${corLinha(l.k)}))"></i>${esc(l.nome)} · ${l.n}`)).join("")
+    + pill("abaixo", `<i class="rk-dot rk-o"></i>abaixo do mínimo da linha · ${ab.length}`);
+  const lista = [...ab].sort((a, b) => riskFk(b) - riskFk(a) || a.mEac - b.mEac), mx = Math.max(1, ...lista.map(riskFalta).filter(Number.isFinite));
+  const tot = sum(lista.map(riskFalta).filter(Number.isFinite));
+  const it = x => { const fa = riskFalta(x), dim = f && f !== "abaixo" && x.n.linha !== f;
+    return `<li><button type="button" class="rk-it${dim ? " dim" : ""}" data-go="neg:${x.n.numero}" data-rnr="${x.n.numero}" data-l="${esc(x.n.linha)}">
+      <i class="rk-dot" style="background:hsl(var(${corLinha(x.n.linha)}))"></i><span class="t"><b>Nº ${x.n.numero}</b> · ${nm(x.n.cliente)}<small>${esc(LINHAS[x.n.linha] || x.n.linha || "sem linha")} · ${pct(x.mEac)} · mín. ${pct(x.min, 0)}</small></span>
+      <span class="v">${Number.isFinite(fa) ? eur(fa) : "—"}<small>em falta</small></span><span class="bar" aria-hidden="true"><i style="--w:${Number.isFinite(fa) ? Math.max(3, fa / mx * 100).toFixed(1) : 0}%"></i></span></button></li>`; };
+  const aside = `<aside class="rk-ab" aria-labelledby="rkAbT"><div class="rk-ab-h"><h3 id="rkAbT">Abaixo do mínimo</h3><span class="b ${ab.length ? "bad" : "ok"}">${ab.length}</span></div>
+    ${ab.length ? `<p class="rk-ab-s">Faltam <b>${eur(tot)}</b> de margem para chegarem ao mínimo da linha. Do maior para o menor € em falta.</p><ol class="rk-ab-l">${lista.map(it).join("")}</ol>`
+      : `<p class="rk-ab-0">${ico("ok", "sm")}Nenhum negócio abaixo do mínimo da linha.</p>`}</aside>`;
+  const low = [...xs].sort((a, b) => a.mEac - b.mEac).slice(0, 5), svg = riskSvg();
+  return `<div class="risk-top"><div class="pill-row" role="group" aria-label="Destacar no mapa (os outros ficam esbatidos)">${lg}</div><span class="risk-n" id="riskNote" aria-live="polite">${riskNotaTxt()}</span></div>
+    <div class="rk-wrap"><div class="rk-plot"><div class="rk-bar"><span class="rk-hint">${ico("info", "sm")}Arrasta para ampliar · duplo clique repõe</span><button class="btn sm" type="button" data-riskz="reset"${RISK.z ? "" : " disabled"}>Repor vista</button></div>
+    <div class="risk${f ? " hi" : ""}" id="risk">${svg}</div></div>${aside}</div>
     <div class="risk-l"><div class="sec" style="margin-top:4px">Os 5 negócios com menos margem</div>${dumbbell(low, { compact: true })}</div>`;
 }
+function riskNotaTxt() {
+  const f = RISK.f, ps = [];
+  if (f) { const n = M.negs.filter(x => f === "abaixo" ? x.mEac < x.min : x.n.linha === f).length; ps.push(`A destacar ${pl(n, "negócio", "negócios")}: ${f === "abaixo" ? "abaixo do mínimo" : LINHAS[f] || f}`); }
+  if (RISK.z) ps.push(`Vista ampliada${RISK.fora ? `: ${pl(RISK.fora, "negócio fora", "negócios fora")} da vista` : ""}`);
+  return ps.join(" · ");
+}
+function riskAplicar() {
+  const box = $("#risk"); if (!box) return; const f = RISK.f;
+  box.classList.toggle("hi", !!f);
+  const on = new Set(); box.querySelectorAll(".pt").forEach(p => { const b = riskBate(p, f); p.classList.toggle("on", b); if (b) on.add(p.dataset.nr); });
+  box.querySelectorAll(".lb").forEach(l => l.classList.toggle("on", on.has(l.dataset.nr)));
+  raiz.querySelectorAll("[data-risk]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.risk === f)));
+  raiz.querySelectorAll(".rk-it").forEach(it => it.classList.toggle("dim", !!f && f !== "abaixo" && it.dataset.l !== f));
+  const n = $("#riskNote"); if (n) n.textContent = riskNotaTxt();
+  const r = raiz.querySelector("[data-riskz]"); if (r) r.disabled = !RISK.z;
+}
+function riskRedesenhar() { const box = $("#risk"); if (!box) return; RISK.cur = null; box.innerHTML = riskSvg(); riskAplicar(); }
 function riskHi(nrs, nota) {
   const box = $("#risk"); if (!box) return; const on = !!(nrs && nrs.length);
-  document.querySelectorAll("[data-risk]").forEach(b => b.setAttribute("aria-pressed", "false"));
-  box.classList.toggle("hi", on); box.querySelectorAll(".pt").forEach(p => p.classList.toggle("on", on && nrs.includes(p.dataset.nr)));
-  const n = $("#riskNote"); if (n) n.textContent = on && nota ? nota : "";
+  if (!on) { riskAplicar(); return; }
+  box.classList.add("hi"); box.querySelectorAll(".pt").forEach(p => p.classList.toggle("on", nrs.includes(p.dataset.nr)));
+  const on2 = new Set(nrs); box.querySelectorAll(".lb").forEach(l => l.classList.toggle("on", on2.has(l.dataset.nr)));
+  const n = $("#riskNote"); if (n) n.textContent = nota || "";
 }
+/* realce do ponto (cursor, foco ou lista): anel por cima de tudo, sem mexer na ordem dos pontos */
+function riskCur(nr) {
+  if (RISK.cur === nr) return; RISK.cur = nr;
+  raiz.querySelectorAll("#risk .pt.cur, .rk-it.cur").forEach(e => e.classList.remove("cur"));
+  const svg = raiz.querySelector("#risk svg"); if (!svg) return;
+  svg.classList.toggle("near", nr != null);
+  const ring = svg.querySelector(".rk-ring"), p = nr == null ? null : RISK.pts.find(q => q.nr === String(nr) && !q.out);
+  if (ring) { ring.classList.toggle("on", !!p); if (p) { ring.setAttribute("cx", p.cx.toFixed(1)); ring.setAttribute("cy", p.cy.toFixed(1)); } }
+  if (nr == null) return;
+  const el = svg.querySelector(`.pt[data-nr="${nr}"]`); if (el) el.classList.add("cur");
+  const li = raiz.querySelector(`.rk-it[data-rnr="${nr}"]`); if (li) li.classList.add("cur");
+}
+const riskSvgEl = () => raiz.querySelector("#risk svg");
+function riskPos(e) {
+  const svg = riskSvgEl(); if (!svg || !RISK.g) return null;
+  const r = svg.getBoundingClientRect(), k = r.width ? RISK.g.W / r.width : 1, kh = r.height ? RISK.g.H / r.height : 1;
+  return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * kh, k };
+}
+function riskPerto(q) { if (!q) return null; let best = null, bd = (18 * q.k) ** 2; for (const p of RISK.pts) { if (p.out) continue; const d = (p.cx - q.x) ** 2 + (p.cy - q.y) ** 2; if (d <= bd) { bd = d; best = p; } } return best; }
+function riskTip(p, e) {
+  if (!p) { tip.classList.remove("on"); return; }
+  const el = raiz.querySelector(`#risk .pt[data-nr="${p.nr}"]`); if (!el) return;
+  tip.textContent = el.dataset.tip; tip.classList.add("on");
+  const w = tip.offsetWidth, h = tip.offsetHeight; let x = e.clientX + 14, y = e.clientY + 16;
+  if (x + w > innerWidth - 8) x = e.clientX - w - 10; if (y + h > innerHeight - 8) y = e.clientY - h - 12;
+  tip.style.left = Math.max(8, x) + "px"; tip.style.top = Math.max(8, y) + "px";
+}
+function riskZoom(d) {
+  const G = RISK.g, xa = Math.min(d.x0, d.x), xb = Math.max(d.x0, d.x), ya = Math.min(d.y0, d.y), yb = Math.max(d.y0, d.y);
+  const lx = px => Math.exp(Math.log(G.v0) + (px - G.xa) / (G.x1 - G.xa) * (Math.log(G.v1) - Math.log(G.v0)));
+  const ly = py => G.y1 - (py - G.T_) / (G.yb - G.T_) * (G.y1 - G.y0);
+  let v0 = G.v0, v1 = G.v1; const ca = Math.max(xa, G.xa);
+  if (xb - ca > 4) { v0 = lx(ca); v1 = lx(xb); if (v1 / v0 < 1.02) { const c = Math.sqrt(v0 * v1); v0 = c / 1.01; v1 = c * 1.01; } }
+  let m1 = ly(ya), m0 = ly(yb); if (m1 - m0 < 0.005) { const c = (m0 + m1) / 2; m0 = c - 0.0025; m1 = c + 0.0025; }
+  RISK.z = { v0, v1, m0, m1 }; riskRedesenhar();
+}
+const riskRepor = () => { if (!RISK.z) return; RISK.z = null; riskRedesenhar(); };
+const naHit = e => e.target && e.target.closest && e.target.closest("#risk .rk-hit");
+__on(document, "pointerdown", e => {
+  if (!naHit(e) || (e.button != null && e.button !== 0)) return;
+  const q = riskPos(e); if (!q) return; RISK.arr = false; RISK.drag = { x0: q.x, y0: q.y, x: q.x, y: q.y, k: q.k, mov: false };
+});
+__on(document, "pointermove", e => {
+  const d = RISK.drag;
+  if (d) { const q = riskPos(e), G = RISK.g, svg = riskSvgEl(); if (!q || !svg) return;
+    d.x = Math.max(G.pl0, Math.min(G.x1, q.x)); d.y = Math.max(G.T_, Math.min(G.yb, q.y));
+    if (Math.abs(d.x - d.x0) > 6 * d.k || Math.abs(d.y - d.y0) > 6 * d.k) d.mov = true;
+    const zb = svg.querySelector(".rk-zb");
+    if (d.mov && zb) { zb.setAttribute("x", Math.min(d.x, d.x0).toFixed(1)); zb.setAttribute("y", Math.min(d.y, d.y0).toFixed(1)); zb.setAttribute("width", Math.abs(d.x - d.x0).toFixed(1)); zb.setAttribute("height", Math.abs(d.y - d.y0).toFixed(1)); zb.style.display = ""; riskCur(null); riskTip(null); }
+    if (d.mov) return; }
+  if (!naHit(e)) return;
+  const p = riskPerto(riskPos(e)); riskCur(p ? p.nr : null); riskTip(p, e);
+});
+__on(document, "pointerup", () => { const d = RISK.drag; RISK.drag = null; if (!d || !d.mov) return; RISK.arr = true; riskZoom(d); });
+__on(document, "pointercancel", () => { RISK.drag = null; const svg = riskSvgEl(), zb = svg && svg.querySelector(".rk-zb"); if (zb) zb.style.display = "none"; });
+__on(document, "pointerout", e => { const h = naHit(e); if (!h || RISK.drag || (e.relatedTarget && h.contains(e.relatedTarget))) return; riskCur(null); riskTip(null); });
+__on(document, "click", e => {
+  if (naHit(e)) { if (RISK.arr) { RISK.arr = false; return; }
+    const p = riskPerto(riskPos(e)); if (!p) return;
+    const el = raiz.querySelector(`#risk .pt[data-nr="${p.nr}"]`); if (el) { riskTip(null); el.dispatchEvent(new MouseEvent("click", { bubbles: true })); } return; }
+  if (e.target.closest && e.target.closest("[data-riskz]")) riskRepor();
+});
+__on(document, "dblclick", e => { if (naHit(e)) riskRepor(); });
+/* teclado: um só ponto no Tab (o mais à esquerda); setas/Home/End percorrem os pontos à vista por preço */
+__on(document, "keydown", e => {
+  const p = e.target.closest && e.target.closest("#risk .pt"); if (!p) return;
+  const o = RISK.ord, i = o.indexOf(p.dataset.nr); if (i < 0) return;
+  const k = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; let j = null;
+  if (k) j = (i + k + o.length) % o.length; else if (e.key === "Home") j = 0; else if (e.key === "End") j = o.length - 1;
+  if (j == null) return; e.preventDefault();
+  const nx = raiz.querySelector(`#risk .pt[data-nr="${o[j]}"]`); if (!nx) return;
+  raiz.querySelectorAll("#risk .pt").forEach(q => { q.tabIndex = q === nx ? 0 : -1; }); nx.focus();
+});
+/* realce cruzado: foco num ponto, cursor/foco na lista «Abaixo do mínimo» */
+{ const alvo = e => e.target && e.target.closest && (e.target.closest("#risk .pt") || e.target.closest(".rk-it"));
+  const nrDe = el => el.dataset.nr || el.dataset.rnr;
+  __on(document, "pointerover", e => { const t = alvo(e); if (t && t.classList.contains("rk-it")) riskCur(nrDe(t)); });
+  __on(document, "pointerout", e => { const t = alvo(e); if (t && t.classList.contains("rk-it") && !(e.relatedTarget && t.contains(e.relatedTarget))) riskCur(null); });
+  __on(document, "focusin", e => { const t = alvo(e); if (t) riskCur(nrDe(t)); });
+  __on(document, "focusout", e => { const t = alvo(e); if (t) riskCur(null); }); }
 { const dec = e => e.target.closest && e.target.closest(".ceo-a[data-nrs]");
   const on = e => { const c = dec(e); if (!c || (e.relatedTarget && c.contains(e.relatedTarget))) return; const xs = c.dataset.nrs ? c.dataset.nrs.split(",") : []; riskHi(xs, xs.length ? `A acender ${pl(xs.length, "negócio", "negócios")} da decisão ${c.querySelector(".nr").textContent}` : ""); };
   const off = e => { const c = dec(e); if (!c || (e.relatedTarget && c.contains(e.relatedTarget))) return; riskHi(null); };
@@ -3441,10 +3637,7 @@ __on(document, "click", e => {
   const pz = e.target.closest("[data-pz]");
   if (pz) { const a = pz.dataset.pz; if (a === "meet") meetOpen(); else if (a === "ask") askOpen(); else if (a === "tm") tmAbrir(); return; }
   const rk = e.target.closest("[data-risk]");
-  if (rk) { const on = rk.getAttribute("aria-pressed") !== "true", box = $("#risk");
-    riskHi(null);
-    box.classList.toggle("hi", on); box.querySelectorAll(".pt").forEach(p => p.classList.toggle("on", on && p.dataset.l === rk.dataset.risk));
-    if (on) rk.setAttribute("aria-pressed", "true"); }
+  if (rk) { RISK.f = RISK.f === rk.dataset.risk ? null : rk.dataset.risk; riskAplicar(); } /* 14/12 · filtro: esbate os outros, nenhum sai do mapa */
 });
 
 /* ================================================================ Pergunta à Olyvia (⌘K / Ctrl+K)
