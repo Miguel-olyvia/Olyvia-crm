@@ -28,7 +28,7 @@ import { arvoreDaEquipa, guardarEquipasObra, lerEquipasObra, useEquipasObra, typ
 import { rotuloOficios, type FichaTecnico } from "../equipa/tecnicos";
 import { juntarNaEquipa, procurarCandidatos, renomearEquipa, textoLivre, tirarDaEquipa, type Candidato } from "../equipa/gerirEquipa";
 import {
-  cargoParaRapida, criarTecnicoNoRh, FichaDoTecnico, FuncoesDoTecnico, iniciais, nomeDoTecnico, type OficioEscolha,
+  cargoParaRapida, criarTecnicoNoRh, FichaDoTecnico, FuncoesDoTecnico, iniciais, nomeDaFuncao, nomeDoTecnico, type OficioEscolha,
 } from "./NovaPessoaNaObra";
 
 // a ficha toda do RH só carrega quando se pede (é grande)
@@ -48,7 +48,16 @@ const FOLHA = cn(
 
 const tecDe = (id: string) => TECS.find((x) => x.id === id || x.pessoaRhId === id) as FichaTecnico | undefined;
 const nomeDe = (id: string) => tecDe(id)?.n ?? "Pessoa sem ficha de técnico";
-const oficiosDe = (t: FichaTecnico | undefined): string[] => (t ? rotuloOficios(t).split(" · ").map((x) => x.trim()).filter(Boolean) : []);
+/** Os ofícios do técnico pelos perfis do Catálogo (há nomes com « · » dentro: «Pladurista · tetos e divisórias»); sem perfis, o rótulo. */
+function oficiosDe(t: FichaTecnico | undefined, nomes: ReadonlyMap<string, string>): string[] {
+  if (!t) return [];
+  const ks = t.perfis?.length ? t.perfis : t.perfilId ? [t.perfilId] : [];
+  const L = [...new Set(ks.map((k) => nomes.get(k)).filter((x): x is string => !!x))];
+  if (L.length) return L.sort((a, b) => a.localeCompare(b, "pt", { sensitivity: "base" }));
+  return t.oficiosRotulo ? rotuloOficios(t).split(" · ").map((x) => x.trim()).filter(Boolean) : t.sk ? [t.sk] : [];
+}
+/** Quantos ofícios se mostram antes de «+N». */
+const OFICIOS_VISIVEIS = 4;
 const primeiro = (n: string) => n.split(" ")[0];
 
 async function gravarEquipas(L: EquipaObra[]): Promise<string | null> {
@@ -76,6 +85,7 @@ export default function GerirEquipa({ equipaId, pessoa, fechar, oficios, diasOcu
   const [vista, setVista] = useState<Vista>(pessoa ? { v: "pessoa", id: pessoa } : { v: "equipa" });
   const [completa, setCompleta] = useState(false);
   const corpo = useRef<HTMLDivElement>(null);
+  const nomes = useMemo(() => new Map(oficios.map((o) => [o.id, o.n])), [oficios]);
   // cada vista começa no topo
   useEffect(() => { corpo.current?.scrollTo?.({ top: 0 }); }, [vista]);
   // a equipa foi desfeita (ou desapareceu noutra página): fecha
@@ -97,12 +107,14 @@ export default function GerirEquipa({ equipaId, pessoa, fechar, oficios, diasOcu
   const subtitulo = vista.v === "pessoa"
     ? `Na ${e.nome}`
     : vista.v === "juntar" ? "Pessoas do RH: técnicos de obra e contas da empresa."
-    : vista.v === "criar" ? "Fica no RH com o cargo de técnico de obra. O resto da ficha completa-se depois."
+    : vista.v === "criar" ? "Fica no RH como técnico de obra."
     : `${e.membros.length} ${e.membros.length === 1 ? "técnico" : "técnicos"} · ${presos ? `${presos} com dias ocupados nesta obra` : "Livres nos dias desta obra"}`;
 
   return (
     <Dialog open onOpenChange={(v) => { if (!v) fechar(); }}>
-      <DialogContent hideClose className={FOLHA} aria-label={titulo}>
+      {/* o foco vai para a primeira ação (ou o primeiro campo), não para o X */}
+      <DialogContent hideClose className={FOLHA} aria-label={titulo}
+        onOpenAutoFocus={(ev) => { const x = corpo.current?.querySelector<HTMLElement>("input, button"); if (x) { ev.preventDefault(); x.focus(); } }}>
         <header className="flex shrink-0 items-center gap-3 border-b border-border px-4 py-3 sm:px-6 sm:py-4">
           {vista.v === "equipa" ? (
             <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Building2 className="h-5 w-5" /></span>
@@ -120,10 +132,10 @@ export default function GerirEquipa({ equipaId, pessoa, fechar, oficios, diasOcu
         </header>
         <div ref={corpo} className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-4">
           {vista.v === "equipa" && (
-            <VistaEquipa e={e} diasOcupados={diasOcupados} abrirPessoa={(id) => setVista({ v: "pessoa", id })}
+            <VistaEquipa e={e} nomes={nomes} diasOcupados={diasOcupados} abrirPessoa={(id) => setVista({ v: "pessoa", id })}
               juntar={() => setVista({ v: "juntar" })} criar={() => setVista({ v: "criar" })} fechar={fechar} />
           )}
-          {vista.v === "juntar" && <JuntarExistentes e={e} equipas={equipas} diasOcupados={diasOcupados} />}
+          {vista.v === "juntar" && <JuntarExistentes e={e} nomes={nomes} equipas={equipas} diasOcupados={diasOcupados} />}
           {vista.v === "criar" && (
             <CriarNovo e={e} oficios={oficios} aoCriarOficio={aoCriarOficio} completa={() => setCompleta(true)}
               criado={(t) => { aoMudarTecnico(t); setVista({ v: "pessoa", id: t.id }); }} />
@@ -143,12 +155,16 @@ const Avatar = ({ nome, apagado = false }: { nome: string; apagado?: boolean }) 
   <span aria-hidden="true" className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-semibold", apagado ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary")}>{iniciais(nome)}</span>
 );
 
-const Etiquetas = ({ oficios }: { oficios: readonly string[] }) => (
-  <ul className="flex flex-wrap gap-1" aria-label="Ofícios">
-    {oficios.length ? oficios.map((o) => <li key={o} className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground/80">{o}</li>)
-      : <li className="rounded-full border border-dashed border-border px-2 py-0.5 text-xs text-muted-foreground">sem ofício</li>}
-  </ul>
-);
+const Etiquetas = ({ oficios }: { oficios: readonly string[] }) => {
+  const resto = oficios.slice(OFICIOS_VISIVEIS);
+  return (
+    <ul className="flex flex-wrap gap-1" aria-label="Ofícios">
+      {oficios.length ? oficios.slice(0, OFICIOS_VISIVEIS).map((o) => <li key={o} className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground/80">{nomeDaFuncao(o)}</li>)
+        : <li className="rounded-full bg-muted/60 px-2 py-0.5 text-xs text-muted-foreground">sem ofício</li>}
+      {resto.length > 0 && <li title={resto.map(nomeDaFuncao).join(", ")} className="rounded-full px-1.5 py-0.5 text-xs font-medium text-muted-foreground">+{resto.length}</li>}
+    </ul>
+  );
+};
 
 const Livre = ({ dias }: { dias: number }) => (
   <span className={cn("inline-flex items-center gap-1", dias > 0 ? "text-amber-800 dark:text-amber-300" : "text-success")}>
@@ -157,8 +173,8 @@ const Livre = ({ dias }: { dias: number }) => (
 );
 
 /** Quem está na equipa, as duas formas de juntar alguém e, em baixo, o nome e desfazer a equipa. */
-function VistaEquipa({ e, diasOcupados, abrirPessoa, juntar, criar, fechar }: {
-  e: EquipaObra; diasOcupados: (id: string) => number; abrirPessoa: (id: string) => void; juntar: () => void; criar: () => void; fechar: () => void;
+function VistaEquipa({ e, nomes, diasOcupados, abrirPessoa, juntar, criar, fechar }: {
+  e: EquipaObra; nomes: ReadonlyMap<string, string>; diasOcupados: (id: string) => number; abrirPessoa: (id: string) => void; juntar: () => void; criar: () => void; fechar: () => void;
 }) {
   const [aTirar, setATirar] = useState<string | null>(null);
   const [nome, setNome] = useState<string | null>(null);
@@ -213,7 +229,7 @@ function VistaEquipa({ e, diasOcupados, abrirPessoa, juntar, criar, fechar }: {
                     <Avatar nome={n} apagado={!t} />
                     <div className="min-w-0 flex-1 space-y-1">
                       <p className="text-[15px] font-medium leading-tight">{n}{chefe && <span className="text-xs font-normal text-muted-foreground"> · técnico de {primeiro(nomeDe(chefe))}</span>}</p>
-                      <Etiquetas oficios={oficiosDe(t)} />
+                      <Etiquetas oficios={oficiosDe(t, nomes)} />
                       <p className="text-xs"><Livre dias={dias} /></p>
                     </div>
                     <div className="flex shrink-0 items-center">
@@ -277,7 +293,7 @@ function VistaEquipa({ e, diasOcupados, abrirPessoa, juntar, criar, fechar }: {
 const POR_PAGINA = 25;
 
 /** Procurar nas pessoas do RH e juntar com um toque. */
-function JuntarExistentes({ e, equipas, diasOcupados }: { e: EquipaObra; equipas: readonly EquipaObra[]; diasOcupados: (id: string) => number }) {
+function JuntarExistentes({ e, nomes, equipas, diasOcupados }: { e: EquipaObra; nomes: ReadonlyMap<string, string>; equipas: readonly EquipaObra[]; diasOcupados: (id: string) => number }) {
   const { pessoas, loading, error } = usePessoas();
   const [q, setQ] = useState("");
   const [mais, setMais] = useState(1);
@@ -296,7 +312,7 @@ function JuntarExistentes({ e, equipas, diasOcupados }: { e: EquipaObra; equipas
       const p = porId.get(t.pessoaRhId ?? t.id);
       ids.add(t.pessoaRhId ?? t.id); ids.add(t.id);
       return {
-        id: t.id, nome: t.n, oficios: oficiosDe(t as FichaTecnico), tecnico: true, equipa: outra(t.id), diasOcupados: diasOcupados(t.id),
+        id: t.id, nome: t.n, oficios: oficiosDe(t as FichaTecnico, nomes), tecnico: true, equipa: outra(t.id), diasOcupados: diasOcupados(t.id),
         tel: (p?.telefone_trabalho ?? t.tel ?? "").trim() || undefined, email: (p?.email_trabalho ?? "").trim() || undefined,
         temConta: p?.estadoAcesso === "ativo", cargo: p?.cargo ?? undefined,
       };
@@ -306,7 +322,7 @@ function JuntarExistentes({ e, equipas, diasOcupados }: { e: EquipaObra; equipas
       tel: p.telefone_trabalho?.trim() || undefined, email: p.email_trabalho?.trim() || undefined, temConta: p.estadoAcesso === "ativo", cargo: p.cargo ?? undefined,
     }));
     return [...tecnicos, ...outros];
-  }, [pessoas, equipas, e.id, e.membros, diasOcupados]);
+  }, [pessoas, equipas, e.id, e.membros, diasOcupados, nomes]);
   const achados = useMemo(() => procurarCandidatos(candidatos, q), [candidatos, q]);
   const vistos = achados.slice(0, POR_PAGINA * mais);
 

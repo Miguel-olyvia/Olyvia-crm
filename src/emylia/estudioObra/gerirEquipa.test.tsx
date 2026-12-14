@@ -96,6 +96,19 @@ describe("a janela da equipa", () => {
     expect(within(janela()).getByRole("button", { name: "Criar novo" })).toBeTruthy();
   });
 
+  it("ao abrir, o foco vai para a primeira ação (não para o X)", () => {
+    abrir();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Juntar quem já existe" }));
+  });
+
+  it("os ofícios vêm dos perfis do Catálogo (nomes com « · » ficam inteiros), com maiúscula e no máximo 4 à vista", () => {
+    TECS.push({ ...TECS.find((x) => x.id === "ma")!, id: "t-muitos", n: "Gil Muitos", perfis: ["pladur", "a1", "a2", "a3", "a4"], perfilId: "pladur" });
+    definirEquipasObra([{ id: "eq-a", nome: "Assimporgás", membros: ["ma", "t-muitos"], ativa: true }], "local");
+    abrir({ oficios: [{ id: "pladur", n: "Pladurista · tetos e divisórias" }, { id: "a1", n: "técnico de som" }, { id: "a2", n: "B" }, { id: "a3", n: "C" }, { id: "a4", n: "D" }] });
+    const gil = within(screen.getByText("Gil Muitos").closest("li")!).getByRole("list", { name: "Ofícios" });
+    expect([...gil.querySelectorAll("li")].map((x) => x.textContent)).toEqual(["B", "C", "D", "Pladurista · tetos e divisórias", "+1"]);
+  });
+
   it("tirar alguém pede confirmação e só depois grava", async () => {
     abrir();
     fireEvent.click(screen.getByRole("button", { name: "Tirar Marco Antunes da equipa" }));

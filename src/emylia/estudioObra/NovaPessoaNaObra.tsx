@@ -560,7 +560,7 @@ export function FichaDoTecnico({ tecnico, oficios = [], fechar, aoGravar, aoCria
   return (
     <>
         {/* embutida, o nome é o título da janela da equipa */}
-        {embutida ? cargo && <p className="text-sm text-muted-foreground">Cargo no RH: {cargo}</p> : (
+        {embutida ? cargo && <p className="mb-3 text-sm text-muted-foreground">Cargo no RH: {cargo}</p> : (
           <DialogHeader className="space-y-1">
             <div className="flex items-center gap-3">
               <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{iniciais(tecnico.n)}</span>
