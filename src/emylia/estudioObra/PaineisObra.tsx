@@ -21,6 +21,9 @@ import { dataCurta } from "../planoObra";
 import { blocosForaDaObra, motivoOcupado, obrasDosTecnicos, ocupacaoDosTecnicos, tecnicosDoOficio } from "../preparacaoObra";
 import { ESTADOS_EQ, ESTADOS_MAT_A_MAO, ROTULO_ESTADO_MAT, equipamentosDaObra, materiaisPorFase, seguranca, type EstadoEq, type EstadoMat, type Mat } from "../obraOps";
 import { EtiquetaEstado, type OpcaoEstado } from "./EtiquetaEstado";
+import { IconeMaterial } from "./IconeMaterial";
+import { iconeDoEquipamento, iconeDoMaterial } from "./iconesMateriais";
+import { useProdutosDaObra } from "../real/produtosDaObra";
 import { RECEBIDO_DE_TESTE, ROTULO_MAT_NOVO, emFalta, equipamentosDasTarefasNovas, materiaisDasTarefasNovas, resumoFalta, type EstadoMatNovo, type MatDaTarefaNova } from "./materiaisTarefasNovas";
 import { enviosDe, TEMPOS_CORRECAO } from "../trabalhoObra";
 import { pontosEncerrar } from "../encerrarObra";
@@ -41,7 +44,7 @@ import { EscolherTarefa, ICONE_DA_FASE, iconeDaTarefa } from "./CaminhoCritico";
 import { dispersaoDaEquipa } from "./dispersaoEquipa";
 import { resumoEcNegocio } from "../inventario/ponteNegocios";
 import { encomendaPorLer } from "../real/encomendaReal";
-import { modoReal } from "../acessosPortal";
+import { modoReal, orgDoModoReal } from "../acessosPortal";
 import { useReduzir, MOLA } from "../movimento";
 import { podeNeg } from "../permissoes";
 import { ROTULO_VIVO, diasDeAtraso, estadoVivo, nomeCurtoTarefa, type EstadoVivo } from "./planoVivo";
@@ -430,6 +433,11 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
   const E = equipamentosDaObra(p), nomesNovas = new Set(p.tasks.filter((t) => t.nova).map((t) => t.nome));
   const temFalta = F.length > 0 || eqFalta.length > 0;
   const [verGarantidos, setVerGarantidos] = useState(false);
+  // 14/12 (Rúben: «faltam ícones nos materiais»): cada material com o ícone do tipo (pelo nome; senão pela categoria do Catálogo) ou a
+  // fotografia do produto, se o Catálogo a tiver; lê-se pela referência das linhas da encomenda, de uma vez
+  const skuDe = new Map((inv?.linhas ?? []).filter((l) => l.sku).map((l) => [l.n, l.sku] as const));
+  const prods = useProdutosDaObra(modoReal() ? orgDoModoReal() : null, [...skuDe.values()]);
+  const iconeMat = (n: string) => { const s = skuDe.get(n), x = s ? prods[s] : undefined; return { Icone: iconeDoMaterial(n, x?.sub, x?.cat), foto: x?.foto ?? null }; };
   // 27/11 (teste): o botão «Recebido» (RECEBIDO_DE_TESTE), para quem planeia
   const podeReceber = RECEBIDO_DE_TESTE && podeNeg(S.role, "obra.planear");
   const todos = G.flatMap((g) => g.itens), ok = todos.filter((m) => OK_MAT.has(m.estado)).length;
@@ -481,8 +489,10 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
     : m.quando ? `chega a ${m.quando}` : rotuloNovo(m) ?? ROTULO_ESTADO_MAT[m.estado] ?? m.estado;
   const precisaA = (t: Tarefa) => (dias[t.dia] ? dataCurta(dias[t.dia]) : `dia ${t.dia + 1}`);
   const quandoE = (k: number) => (dias[k] ? dataCurta(dias[k]) : `dia ${k + 1}`);
+  // 14/12 (Rúben, na 1056: a coluna da direita saía do ecrã): as duas colunas contam com a largura do separador (container-type), não com a
+  // do ecrã; com o painel da tarefa aberto ao lado, o separador estreita e as listas passam a uma coluna
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 [container-type:inline-size]">
       {(novos.length > 0 || EQ.length > 0) && (
         <section aria-label={temFalta ? "Falta para as tarefas novas" : "Tudo garantido para as tarefas novas"}
           className={cn("space-y-3 rounded-2xl border p-4", temFalta ? "border-amber-300 bg-amber-50/60 dark:border-amber-800 dark:bg-amber-950/20" : "border-success/40 bg-success/[0.06]")}>
@@ -523,7 +533,8 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
                       const l = x.estado === "garantido" ? null : link(x), tarde = !!(x.chega && dias[t.dia] && x.chega > isoDe(dias[t.dia]));
                       return (
                         <li key={k} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-2 last:border-b-0">
-                          <span className="min-w-0 flex-1 text-sm"><b className="font-medium">{x.n}</b> <span className="text-muted-foreground">· {nfmt(x.q)} {x.un}</span>
+                          <IconeMaterial {...iconeMat(x.n)} cor={cor} />
+                          <span className="min-w-[11rem] flex-1 text-sm"><b className="font-medium [overflow-wrap:anywhere]">{x.n}</b> <span className="text-muted-foreground">· {nfmt(x.q)} {x.un}</span>
                             {tarde && <span className="block text-xs font-medium text-destructive">Chega a {x.chega!.slice(8, 10)}/{x.chega!.slice(5, 7)}, depois de a tarefa começar</span>}
                           </span>
                           <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", tarde ? "bg-destructive/10 text-destructive" : TOM_NOVO[x.estado])}>
@@ -547,6 +558,7 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
                 <ul>
                   {EQ.map((e) => (
                     <li key={e.n} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-2 text-sm last:border-b-0">
+                      <IconeMaterial Icone={iconeDoEquipamento(e.n, e.origem)} />
                       <span className="min-w-0 flex-1"><b className="font-medium">{e.n}</b> <span className="text-muted-foreground">· {e.origem === "Aluguer" ? `aluguer${e.de ? ` a ${e.de}` : ""}` : "do armazém"} · {e.tarefas.map((k) => nomeCurtoTarefa(p.tasks[k].nome)).join(", ")}</span></span>
                       <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", e.recebido ? TOM_NOVO.garantido : "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200")}>
                         {e.recebido ? "recebido" : `por receber · ${quandoE(e.dia)}${e.fim - 1 > e.dia ? ` a ${quandoE(e.fim - 1)}` : ""}`}
@@ -580,11 +592,11 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
           </p>
         )}
         {/* 23/11: uma lista só (antes, «As entregas» repetia esta): por fase, com o dia em que a tarefa precisa e quando chega */}
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid gap-3 [@container(min-width:56rem)]:grid-cols-2">
           {G.map((g) => {
             const Ic = ICONE_DA_FASE[g.fase] ?? Package, cor = COR_FASE[g.fase];
             return (
-              <div key={g.fase} role="group" aria-label={`Fase ${g.fase} · ${FASES_OBRA[g.fase - 1]?.curto}`} className={cn("overflow-hidden rounded-2xl cartao", g.itens.length > 6 && "lg:col-span-2")}>
+              <div key={g.fase} role="group" aria-label={`Fase ${g.fase} · ${FASES_OBRA[g.fase - 1]?.curto}`} className={cn("min-w-0 overflow-hidden rounded-2xl cartao", g.itens.length > 6 && "[@container(min-width:56rem)]:col-span-2")}>
                 <div className="flex items-center gap-2.5 border-b border-border px-3 py-2.5">
                   <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white" style={{ background: cor }}><Ic className="h-4 w-4" /></span>
                   <div className="min-w-0">
@@ -594,13 +606,14 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
                   <p className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">{g.itens.filter((m) => OK_MAT.has(m.estado)).length} de {g.itens.length} garantidos</p>
                 </div>
                 {/* 23/11 (revisão): uma fase com muitos materiais ocupa a largura toda, em duas colunas (a grelha fica equilibrada) */}
-                <ul className={cn(g.itens.length > 6 && "lg:grid lg:grid-cols-2 lg:gap-x-6")}>
+                <ul className={cn(g.itens.length > 6 && "[@container(min-width:56rem)]:grid [@container(min-width:56rem)]:grid-cols-2 [@container(min-width:56rem)]:gap-x-6")}>
                   {g.itens.map((m, k) => {
                     const x = linhaDe(g.fase, m);
                     return (
                       <li key={k} className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-2", x.tarde && "bg-destructive/[0.05]")}>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-medium">{m.n} <span className="font-normal text-muted-foreground">· {nfmt(m.q)} {m.un}</span>{!x.contrato && <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground">modelo de obra</span>}</span>
+                        <IconeMaterial {...iconeMat(m.n)} cor={cor} />
+                        <span className="min-w-[11rem] flex-1">
+                          <span className="block text-sm font-medium [overflow-wrap:anywhere]">{m.n} <span className="font-normal text-muted-foreground">· {nfmt(m.q)} {m.un}</span>{!x.contrato && <span className="ml-1.5 inline-block whitespace-nowrap rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground">modelo de obra</span>}</span>
                           {x.t && <span className="block text-xs text-muted-foreground">Precisa a {x.precisa} · <button type="button" title={x.t.nome} onClick={() => setTi(x.ti)} className="underline-offset-2 hover:underline">{nomeCurtoTarefa(x.t.nome)}</button></span>}
                           {x.tarde && <span className="block text-xs font-medium text-destructive">Chega depois de a tarefa começar</span>}
                         </span>
@@ -609,11 +622,11 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
                         {(() => {
                           const rot = rotuloDoMat(m);
                           return (
-                            <EtiquetaEstado titulo={m.n} rotulo={rot} tom={tomMat(m, x.tarde)} opcoes={OPCOES_MAT} pode={mudaEstado}
+                            <span className="ml-auto shrink-0"><EtiquetaEstado titulo={m.n} rotulo={rot} tom={tomMat(m, x.tarde)} opcoes={OPCOES_MAT} pode={mudaEstado}
                               atual={m.estado === "reservado" ? "recebido" : m.estado} manual={!!m.manual} dataAtual={m.chega ?? null}
                               inventario={m.manual && m.doInv ? ROTULO_ESTADO_MAT[m.doInv] : null}
                               repor={m.manual ? { rot: "Como o Inventário diz", fn: () => run(() => A.estadoMaterial(d.id, [{ n: m.n, de: rot }], null)) } : null}
-                              mudar={(v, data) => run(() => A.estadoMaterial(d.id, [{ n: m.n, de: rot }], v, data))} />
+                              mudar={(v, data) => run(() => A.estadoMaterial(d.id, [{ n: m.n, de: rot }], v, data))} /></span>
                           );
                         })()}
                       </li>
@@ -634,13 +647,13 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
             <p className="text-sm font-semibold">Equipamentos</p>
             <p className="text-sm text-muted-foreground">Do armazém, alugados ou da Frota, nos dias das tarefas que os usam.</p>
           </div>
-          <ul className="grid gap-2 lg:grid-cols-2">
+          <ul className="grid gap-2 [@container(min-width:48rem)]:grid-cols-2">
             {E.map((e) => {
               const nova = e.tarefas.some((x) => nomesNovas.has(x));
               return (
-                <li key={e.n} className={cn("flex items-start gap-3 rounded-2xl border bg-card p-3", nova ? "border-primary/40" : "border-border")}>
-                  <Wrench className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                  <span className="min-w-0 flex-1">
+                <li key={e.n} className="flex flex-wrap items-center gap-3 rounded-2xl cartao p-3">
+                  <IconeMaterial Icone={iconeDoEquipamento(e.n, e.origem)} cor={nova ? "hsl(var(--primary))" : undefined} />
+                  <span className="min-w-[11rem] flex-1">
                     <span className="block text-sm font-medium">{e.n}{nova && <span className="ml-1.5 rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-medium text-primary">tarefa nova</span>}</span>
                     <span className="block text-xs text-muted-foreground">{quandoE(e.dia)}{e.fim - 1 > e.dia ? ` a ${quandoE(e.fim - 1)}` : ""} · {e.tarefas.map(nomeCurtoTarefa).join(", ")}</span>
                   </span>
@@ -650,10 +663,10 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
                     const rot = em ? em.estado : `${origem}${EQ.some((x) => x.n === e.n && x.recebido) ? " · recebido para a tarefa nova" : ""}`;
                     const tom = em ? TOM_EQ[em.estado] : EQ.some((x) => x.n === e.n && x.recebido) ? TOM_NOVO.garantido : e.origem === "Aluguer" ? "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200" : "bg-muted text-muted-foreground";
                     return (
-                      <EtiquetaEstado titulo={e.n} rotulo={rot} tom={tom} opcoes={OPCOES_EQ} pode={mudaEstado && e.origem !== "Frota"} atual={em?.estado ?? null}
+                      <span className="ml-auto shrink-0"><EtiquetaEstado titulo={e.n} rotulo={rot} tom={tom} opcoes={OPCOES_EQ} pode={mudaEstado && e.origem !== "Frota"} atual={em?.estado ?? null}
                         inventario={em ? `vem de: ${origem}` : null}
                         repor={em ? { rot: "Tirar o estado (mostra de onde vem)", fn: () => run(() => A.estadoEquipamento(d.id, e.n, em.estado, null)) } : null}
-                        mudar={(v) => run(() => A.estadoEquipamento(d.id, e.n, rot, v))} />
+                        mudar={(v) => run(() => A.estadoEquipamento(d.id, e.n, rot, v))} /></span>
                     );
                   })()}
                 </li>
