@@ -48,7 +48,7 @@ export function PainelBancada({ cfg, onMudar }: PainelBancadaProps) {
   const total = linhas.reduce((s, l) => s + (l.preco ?? 0), 0);
 
   return (
-    <section aria-label="Configurar bancada" className="w-full space-y-3 rounded-xl border border-border bg-card p-3">
+    <section aria-label="Configurar bancada" className="w-full space-y-3 rounded-xl cartao p-3">
       <Campo rotulo="Série da bancada">
         <select className={SEL} value={cfg.series} onChange={(e) => pedir(mudarChapa(cfg, "series", e.target.value))}>{Object.entries(SERIES_BANCADA).map(([k, s]) => <option key={k} value={k}>{s.label}</option>)}</select>
       </Campo>
@@ -67,7 +67,7 @@ export function PainelBancada({ cfg, onMudar }: PainelBancadaProps) {
         </div>
       )}
       {series && tone && book && (
-        <details className="rounded-lg border border-border p-2">
+        <details className="rounded-lg cartao p-2">
           <summary className="min-h-11 cursor-pointer content-center text-[15px]">Ver textura da chapa</summary>
           <img src={ficheiroDaChapa(book.file)} alt={`Chapa completa · ${series.label} · ${tone.label} · ${book.label}`} className="mt-2 max-h-72 rounded border border-border" loading="lazy" />
           <p className="pt-1 text-sm text-muted-foreground">{series.label} · {tone.label} · {book.label} · imagem original do fabricante</p>
@@ -88,7 +88,7 @@ export function PainelBancada({ cfg, onMudar }: PainelBancadaProps) {
       <Campo rotulo="Torneira"><select className={SEL} value={cfg.tap} onChange={(e) => equipamento("tap", e.target.value)}>{torneirasDaBancada().map((f) => <option key={f.id} value={f.id}>{f.marca} · {f.nome.replace(/^Torneira /, "").replace(/ \(demo\)$/, "")}</option>)}</select></Campo>
       {acabamento("tap", "tapFinish", "Acabamento da torneira", cfg.tap)}
 
-      <details open className="rounded-lg border border-border p-2">
+      <details open className="rounded-lg cartao p-2">
         <summary className="min-h-11 cursor-pointer content-center text-[15px] font-medium">Posição dos equipamentos</summary>
         <p className="pb-2 text-sm text-muted-foreground">Centros medidos a partir da extremidade esquerda.</p>
         <Grelha>{cm("sinkX", "Lava-loiça · cm", 0, 320)}{cm("hobX", "Placa · cm", 0, 320)}</Grelha>
@@ -99,7 +99,7 @@ export function PainelBancada({ cfg, onMudar }: PainelBancadaProps) {
         {sink?.reversible && <Caixa rotulo="Escorredor à esquerda" marcado={cfg.reverse} onMudar={(v) => pedir(distribuir({ ...cfg, reverse: v }))} />}
       </details>
 
-      <details className="rounded-lg border border-border p-2">
+      <details className="rounded-lg cartao p-2">
         <summary className="min-h-11 cursor-pointer content-center text-[15px] font-medium">Rodatampo e veios</summary>
         <div className="space-y-2 pt-1">
           {cm("upstand", "Altura do rodatampo · cm", 0, 20)}
@@ -120,7 +120,7 @@ export function PainelBancada({ cfg, onMudar }: PainelBancadaProps) {
       <p role="status" aria-live="polite" className={`min-h-5 text-sm ${mensagem?.erro ? "text-red-700" : "text-muted-foreground"}`}>{mensagem?.texto ?? ""}</p>
       <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => pedir({ ...BANCADA_OMISSAO }, "Composição inicial reposta.")}>Repor composição de exemplo</Button>
 
-      <div className="rounded-lg border border-border p-2">
+      <div className="rounded-lg cartao p-2">
         <p className="text-[15px] font-medium">Peças para venda (cada uma vende-se à parte)</p>
         <ul className="divide-y divide-border text-sm">
           {linhas.map((l) => <li key={l.papel} className="flex justify-between gap-3 py-1.5"><span>{l.nome}{l.sku ? <span className="text-muted-foreground"> · {l.sku}</span> : null}</span><span className="shrink-0">{l.preco !== undefined ? eur(l.preco) : "preço a definir"}</span></li>)}

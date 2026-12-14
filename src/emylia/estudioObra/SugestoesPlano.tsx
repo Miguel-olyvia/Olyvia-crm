@@ -59,7 +59,7 @@ export function SugestoesPlano({ p, juntar, preparar }: { p: Plano; juntar?: () 
         {S.map((s) => {
           const I = s.icone;
           return (
-            <li key={s.k} className="flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5">
+            <li key={s.k} className="flex flex-wrap items-center gap-3 rounded-xl cartao px-3 py-2.5">
               <I className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
               <div className="min-w-0 flex-1">
                 <p className="text-[15px] font-medium">{s.texto}</p>

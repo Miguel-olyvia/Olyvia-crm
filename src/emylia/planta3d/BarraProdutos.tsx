@@ -40,7 +40,7 @@ function CartaoFamilia({ f, escolha, onEscolha, onPegar, onMover, onLargar, onCa
   const modelo = modeloDaFamilia(f, v.medida.id, v.acabamento.id);
   const todas = variantesDe(f), desde = Math.min(...todas.map((x) => x.preco));
   return (
-    <li className="w-full max-w-sm rounded-2xl border border-border bg-card p-3 sm:w-80">
+    <li className="w-full max-w-sm rounded-2xl cartao p-3 sm:w-80">
       <p className="text-[15px] font-semibold">{f.nome}</p>
       <p className="text-sm text-muted-foreground">{f.marca} · {todas.length} {todas.length === 1 ? "variante" : "variantes"} · desde {eur(desde)}</p>
       <div role="group" aria-label={`Acabamento de ${f.nome}`} className="mt-2 flex flex-wrap gap-1">
@@ -133,7 +133,7 @@ export function BarraProdutos({ produtos: todosProdutos, espaco, onEspaco, onPeg
         </label>
       </div>
       {vazio ? (
-        <p role="status" className="rounded-xl border border-border bg-muted/30 p-3 text-[15px]">Ainda sem produtos com modelo 3D neste espaço.</p>
+        <p role="status" className="rounded-xl cartao bg-muted/30 p-3 text-[15px]">Ainda sem produtos com modelo 3D neste espaço.</p>
       ) : (
         <div role="tablist" aria-label="Grupos de produtos" className="flex flex-wrap gap-2">
           {conjuntos.length > 0 && tab("conjuntos", `Conjuntos (${conjuntos.length})`)}
@@ -146,7 +146,7 @@ export function BarraProdutos({ produtos: todosProdutos, espaco, onEspaco, onPeg
       {ehConjuntos && (
         <ul className="flex flex-wrap gap-3" aria-label="Conjuntos">
           {conjuntos.map((c) => (
-            <li key={c.id} className="w-full max-w-sm rounded-2xl border border-border bg-card p-3 sm:w-80">
+            <li key={c.id} className="w-full max-w-sm rounded-2xl cartao p-3 sm:w-80">
               <p className="text-[15px] font-semibold">{c.nome}</p>
               <p className="text-sm text-muted-foreground">{c.descricao} Cada componente também se vende à parte.</p>
               <ul className="mt-1 list-disc pl-5 text-sm">{c.componentes.map((k) => <li key={k.papel}>{k.rotulo}{k.obrigatorio ? "" : " (opcional)"}</li>)}</ul>
@@ -156,14 +156,14 @@ export function BarraProdutos({ produtos: todosProdutos, espaco, onEspaco, onPeg
         </ul>
       )}
       {ativo === "fam:tampos" && (
-        <div className="w-full max-w-md rounded-2xl border border-border bg-card p-3">
+        <div className="w-full max-w-md rounded-2xl cartao p-3">
           <p className="text-[15px] font-semibold">Bancada Coverlam Top 12 mm (composição)</p>
           <p className="text-sm text-muted-foreground">Como a aba «Bancadas» do catálogo 3D: série, tom e acabamento da chapa, comprimento e profundidade, lava-loiça (por baixo ou por cima), placa e torneira, posição dos equipamentos em cm e rodatampo. Cada parte vende-se à parte.</p>
           <button type="button" className={`${CHIP} mt-2`} onClick={onBancada} aria-label="Pôr a bancada composta na planta">Pôr a bancada na planta</button>
         </div>
       )}
       {ativo === "fam:tampos" && onComposicao && (
-        <div className="w-full max-w-md rounded-2xl border border-border bg-card p-3">
+        <div className="w-full max-w-md rounded-2xl cartao p-3">
           <p className="text-[15px] font-semibold">Composições de cozinha (módulos)</p>
           <p className="text-sm text-muted-foreground">Uma fila de módulos que se mexe como um bloco. Depois de a pôr, cada módulo muda de tipo, largura e cor; cada um vende-se à parte.</p>
           <div className="mt-2 flex flex-wrap gap-2">

@@ -136,7 +136,7 @@ function JanelaDocumentos({ ctx, d, div, fechar }: { ctx: Ctx; d: Negocio; div: 
 function Lidos({ r }: { r: Leitura }) {
   const doc = (i: number) => r.documentos.find((x) => x.indice === i);
   return (
-    <details className="rounded-xl border border-border px-4 py-2 text-sm">
+    <details className="rounded-xl cartao px-4 py-2 text-sm">
       <summary className="min-h-[44px] cursor-pointer content-center font-medium">Documentos lidos: {r.lidos.length}{r.fora.length ? ` · ${r.fora.length} ficaram de fora` : ""}</summary>
       <ul className="space-y-1 pb-2">
         {r.lidos.map((x) => (
@@ -192,7 +192,7 @@ export function Resultado({ ctx, d, r, gravado, erro, cancelar }: { ctx: Ctx; d:
         const ops = opcoes(i), atual = destinos[i];
         const confPecas = v.pecas.length ? Math.min(...v.pecas.map((p) => p.confianca)) : null;
         return (
-          <section key={i} aria-label={`Divisão lida: ${v.nome}`} className="space-y-3 rounded-2xl border border-border bg-card p-4">
+          <section key={i} aria-label={`Divisão lida: ${v.nome}`} className="space-y-3 rounded-2xl cartao p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div className="min-w-0">
                 <h3 className="text-[15px] font-semibold">{v.nome}</h3>
@@ -260,7 +260,7 @@ function Pecas({ v }: { v: Leitura["divisoes"][number] }) {
   if (!v.pecas.length) return null;
   const est = { novo: "Nova", fica: "Fica", sai: "Sai" } as const;
   return (
-    <details className="rounded-xl border border-border px-4 py-2 text-sm">
+    <details className="rounded-xl cartao px-4 py-2 text-sm">
       <summary className="min-h-[44px] cursor-pointer content-center font-medium">As peças lidas ({v.pecas.length})</summary>
       <ul className="space-y-1 pb-2">
         {v.pecas.map((p, k) => (

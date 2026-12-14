@@ -32,7 +32,7 @@ import { TorreObras } from "./operacoes/TorreDeControlo";
 const ESTADO_PLANO: Record<string, string> = {
   "por aprovar": "plano por aprovar", aprovado: "pronta a arrancar", "em curso": "em curso", "concluída": "concluída",
 };
-const CARTAO = "rounded-2xl border border-border bg-card shadow-[var(--shadow-sm)]";
+const CARTAO = "rounded-2xl cartao";
 const H2 = "text-xl font-semibold tracking-tight"; // 27/10: um degrau acima, para o título se destacar da secção
 const NOTA = "text-[15px] text-muted-foreground";
 const COR_TEC = ["#7c5ce0", "#0e7490", "#b45309", "#be185d", "#15803d", "#4338ca"];
@@ -272,7 +272,7 @@ function ConversaNaObra({ ctx, d, conversa, abrirProblema, soLer }: { ctx: Ctx; 
   // Sem conta real, como sempre.
   const semEnvio = souSupervisorDe(d) ? undefined : semEnvioNaConversa();
   return (
-    <section id="obra-chat" aria-labelledby="obra-chat-t" className={cn(CARTAO, "mt-4 scroll-mt-16 p-5", porLer > 0 && "border-warning/50")}>
+    <section id="obra-chat" aria-labelledby="obra-chat-t" className={cn(CARTAO, "mt-4 scroll-mt-16 p-5")}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h2 id="obra-chat-t" className={H2}>Conversa com o cliente <span className="font-normal text-muted-foreground">· {d.nome}</span>
           {porLer > 0 && <span className="ml-2 rounded-full bg-warning px-2 py-0.5 align-middle text-xs font-semibold text-white">{porLer} por ler</span>}</h2>

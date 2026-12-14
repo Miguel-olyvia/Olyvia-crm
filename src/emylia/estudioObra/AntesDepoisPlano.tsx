@@ -42,7 +42,7 @@ function Tabela({ l }: { l: Diferenca[] }) {
 function Registo({ r, aberto: a0 = false }: { r: RegistoPlano; aberto?: boolean }) {
   const [aberto, setAberto] = useState(a0);
   return (
-    <li className="rounded-xl border border-border">
+    <li className="rounded-xl cartao">
       <button type="button" aria-expanded={aberto} onClick={() => setAberto((x) => !x)}
         className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left">
         <span className="min-w-0 flex-1">
@@ -68,7 +68,7 @@ function Alteracoes({ numero, recentes: doEcra }: { numero: number; recentes: Al
   const total = l.reduce((n, a) => n + a.mudancas.length, 0);
   const recentes = [...l].reverse().slice(0, quantas);
   return (
-    <div className="rounded-xl border border-border">
+    <div className="rounded-xl cartao">
       <button type="button" aria-expanded={aberto} onClick={() => setAberto((x) => !x)} className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left">
         <History className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
         <span className="min-w-0 flex-1">
@@ -111,7 +111,7 @@ export function AntesDepoisPlano({ d, aoVivo = true }: { d: Negocio; aoVivo?: bo
   const vivo = aoVivo && p && p.estado !== "concluída" && gerado ? diferencasPlano(gerado, retratoTarefas(p), nomeTec) : null;
   if (!vivo && !regs.length && !alts.length) return null;
   return (
-    <section aria-labelledby="antes-depois-t" className="space-y-3 rounded-3xl border border-border bg-card p-4 sm:p-5">
+    <section aria-labelledby="antes-depois-t" className="space-y-3 rounded-3xl cartao p-4 sm:p-5">
       <div>
         <h2 id="antes-depois-t" className="flex items-center gap-2 text-[15px] font-semibold"><GraduationCap className="h-4 w-4 text-primary" aria-hidden="true" />O plano gerado e o validado</h2>
         <p className="text-sm text-muted-foreground">O que o gestor de obra muda ao plano que o motor gerou do orçamento. Cada alteração fica guardada no histórico da obra, para aprender.</p>

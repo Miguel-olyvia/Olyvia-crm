@@ -18,7 +18,7 @@ export function PainelGenerico({ modelo, opc, onGen }: PainelGenericoProps) {
   const mudar = (id: string, v: string | boolean) => onGen({ ...gen, [id]: v });
   const cor = typeof gen.cor === "string" ? gen.cor : modelo.mockup3d.cor;
   return (
-    <fieldset className="flex w-full flex-wrap items-center gap-3 rounded-xl border border-border p-3">
+    <fieldset className="flex w-full flex-wrap items-center gap-3 rounded-xl cartao p-3">
       <legend className="px-1 text-sm font-medium">Modelo genérico: {c.rotulo}</legend>
       <label className="flex min-h-11 items-center gap-2 text-[15px]">Cor
         <input type="color" className="h-11 w-14 rounded border border-input" value={cor} onChange={(e) => mudar("cor", e.target.value)} aria-label="Cor do modelo genérico" />

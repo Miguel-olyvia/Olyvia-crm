@@ -30,7 +30,7 @@ export function GestorDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   if (!g && !planeia) return null;
 
   return (
-    <section aria-label="Gestor da obra" className="rounded-3xl border border-border bg-card p-3 shadow-sm sm:p-4">
+    <section aria-label="Gestor da obra" className="rounded-3xl cartao p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-3">
         <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl", g ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground")} aria-hidden="true">
           <UserCog className="h-5 w-5" />

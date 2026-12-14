@@ -96,7 +96,7 @@ export default function AgendaEquipa({ S, irObra, irNegocio, aoAbrirPessoa, ambi
         </span>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-card" tabIndex={0} role="region" aria-label={`Agenda: ${tituloPeriodo(vista, dias)}`}>
+      <div className="overflow-x-auto rounded-xl cartao" tabIndex={0} role="region" aria-label={`Agenda: ${tituloPeriodo(vista, dias)}`}>
         <table className={cn("w-full border-collapse text-left text-sm", mes ? "min-w-[1400px]" : "min-w-[980px]")}>
           <caption className="sr-only">Agenda da equipa de {tituloPeriodo(vista, dias)}: uma linha por pessoa, uma coluna por dia</caption>
           <thead>

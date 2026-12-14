@@ -22,7 +22,7 @@ export function PainelVariante({ peca, onMudar, onMontagem, onOpcao }: PainelVar
   if (!f) return null;
   const v = resolverVariante(f, peca.med, peca.acab), acabs = acabamentosDaMedida(f, v.medida.id), subs = familiasSubstitutas(peca);
   return (
-    <div role="group" aria-label="Variante da peça" className="w-full space-y-2 rounded-xl border border-border bg-card p-3">
+    <div role="group" aria-label="Variante da peça" className="w-full space-y-2 rounded-xl cartao p-3">
       <p className="text-[15px] font-medium">{v.nome}</p>
       <p className="text-sm text-muted-foreground">SKU {v.sku} · {eur(v.preco)}{v.acabamento.delta ? ` (acabamento ${v.acabamento.delta > 0 ? "+" : ""}${eur(v.acabamento.delta)})` : ""}</p>
       <div className="flex flex-wrap items-end gap-3">
@@ -109,7 +109,7 @@ export function ListaVendavel({ planta }: { planta: Planta }) {
   const linhas = linhasVendaveis(planta);
   if (linhas.length === 0) return null;
   return (
-    <details className="rounded-xl border border-border p-3">
+    <details className="rounded-xl cartao p-3">
       <summary className="min-h-11 cursor-pointer content-center text-[15px] font-medium">Lista de peças para venda ({linhas.filter((l) => !l.retirado).length})</summary>
       <ul className="space-y-1 pt-2 text-[15px]">
         {linhas.map((l) => (

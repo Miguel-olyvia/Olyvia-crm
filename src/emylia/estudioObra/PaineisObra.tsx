@@ -117,7 +117,7 @@ export function ExecucaoTarefa({ ctx, d, ti, simular, simulado, imprevisto }: {
     : v === "em curso" || v === "hoje" || v === "atrasada" || v === "corrigir" ? { t: "Dar por feita", I: Check, fn: () => setModo("feita") }
     : null;
   return (
-    <section aria-label="A execução" className="space-y-3 rounded-2xl border border-border bg-muted/30 p-3">
+    <section aria-label="A execução" className="space-y-3 rounded-2xl cartao bg-muted/30 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-2 text-sm font-semibold"><ChipVivo t={t} p={p} /></p>
         <p className="text-sm tabular-nums text-muted-foreground">{nfmt(horas)} de {nfmt(t.h)} h</p>
@@ -324,7 +324,7 @@ export function Execucao({ ctx, d, abrir, dias }: { ctx: Ctx; d: Negocio; abrir:
                 {fases.map((f) => {
                   const Ic = ICONE_DA_FASE[f.n] ?? Package, cor = COR_FASE[f.n];
                   return (
-                    <div key={f.n} role="group" aria-label={`${g.t} · Fase ${f.n} · ${f.curto}`} className="overflow-hidden rounded-2xl border border-border bg-card">
+                    <div key={f.n} role="group" aria-label={`${g.t} · Fase ${f.n} · ${f.curto}`} className="overflow-hidden rounded-2xl cartao">
                       <div className="flex items-center gap-2.5 border-b border-border px-3 py-2.5">
                         <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white" style={{ background: cor }}><Ic className="h-4 w-4" /></span>
                         <div className="min-w-0">
@@ -584,7 +584,7 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
           {G.map((g) => {
             const Ic = ICONE_DA_FASE[g.fase] ?? Package, cor = COR_FASE[g.fase];
             return (
-              <div key={g.fase} role="group" aria-label={`Fase ${g.fase} · ${FASES_OBRA[g.fase - 1]?.curto}`} className={cn("overflow-hidden rounded-2xl border border-border bg-card", g.itens.length > 6 && "lg:col-span-2")}>
+              <div key={g.fase} role="group" aria-label={`Fase ${g.fase} · ${FASES_OBRA[g.fase - 1]?.curto}`} className={cn("overflow-hidden rounded-2xl cartao", g.itens.length > 6 && "lg:col-span-2")}>
                 <div className="flex items-center gap-2.5 border-b border-border px-3 py-2.5">
                   <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-white" style={{ background: cor }}><Ic className="h-4 w-4" /></span>
                   <div className="min-w-0">
@@ -672,7 +672,7 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
           </div>
           <ol className="space-y-2">
             {saidas.map((x) => (
-              <li key={`${x.dia}:${x.tec ?? ""}`} className="flex flex-wrap items-start gap-3 rounded-2xl border border-border bg-card p-3">
+              <li key={`${x.dia}:${x.tec ?? ""}`} className="flex flex-wrap items-start gap-3 rounded-2xl cartao p-3">
                 <span className="w-24 shrink-0 text-sm font-semibold tabular-nums">{x.quando}</span>
                 <span className="flex min-w-0 flex-1 items-start gap-2">
                   <AvatarTec id={x.tec} tam="h-7 w-7" />
@@ -700,7 +700,7 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
       )}
 
       {planeia && (
-        <section aria-label="Pedir mais ou devolver" className="space-y-3 rounded-2xl border border-border bg-card p-4">
+        <section aria-label="Pedir mais ou devolver" className="space-y-3 rounded-2xl cartao p-4">
           <div>
             <p className="text-sm font-semibold">Pedir mais ou devolver</p>
             <p className="text-sm text-muted-foreground">Escolha a tarefa e mude as quantidades. O que sobe vai ao fornecedor numa encomenda de ajuste; o que desce volta ao armazém no fim da obra.</p>
@@ -813,7 +813,7 @@ export function EquipaDaObra({ ctx, d, dias, abrirOutra, novaPara, abrir }: {
         const tx = TECS.find((x) => x.id === tec);
         const livres = porFazer.length ? tecnicosDoOficio(porFazer[0].t).filter((x) => x.id !== tec && porFazer.every(({ t }) => motivoOcupado(x.id, { dia: Math.max(t.dia, hoje), dur: t.dur, h: t.h }, p, ocup) == null)) : [];
         return (
-          <article key={tec} aria-label={nomeTec(tec)} className="rounded-2xl border border-border bg-card p-4">
+          <article key={tec} aria-label={nomeTec(tec)} className="rounded-2xl cartao p-4">
             <div className="flex flex-wrap items-center gap-3">
               <AvatarTec id={tec} tam="h-10 w-10" />
               <div className="min-w-0 flex-1">
@@ -860,7 +860,7 @@ export function ClienteDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
       {/* 19/11: a conversa com o cliente e os problemas que ele reporta vivem aqui (a página antiga da obra saiu das Operações) */}
       <ConversaDoClienteNaObra ctx={ctx} d={d} soLer={!planeia} />
       {/* 23/11 (permissões): sem negocios.obra.planear não se escreve ao cliente daqui */}
-      {planeia && <section aria-label="Avisar o cliente" className="space-y-3 rounded-2xl border border-border bg-card p-4">
+      {planeia && <section aria-label="Avisar o cliente" className="space-y-3 rounded-2xl cartao p-4">
         <p className="text-sm font-semibold">Avisar o cliente</p>
         <p className="text-sm text-muted-foreground">Aparece nas novidades da obra, no portal dele. Para mudar datas, use o plano: o aviso vai com a mudança.</p>
         <div className="flex flex-wrap gap-2">{AVISOS_RAPIDOS.map((x) => <button key={x} type="button" onClick={() => setTexto(x)} className={chip(texto === x)}>{x}</button>)}</div>
@@ -869,13 +869,13 @@ export function ClienteDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
           <Button type="button" variant="outline" className="min-h-10 rounded-full" disabled={!planeia || !texto.trim()} onClick={() => { run(() => A.avisarClienteObra(d.id, texto)); setTexto(""); }}><Send className="mr-1.5 h-4 w-4" aria-hidden="true" />Avisar no portal</Button>
         </div>
       </section>}
-      <section aria-label="As adendas" className="space-y-2 rounded-2xl border border-border bg-card p-4">
+      <section aria-label="As adendas" className="space-y-2 rounded-2xl cartao p-4">
         <p className="text-sm font-semibold">As adendas: do disparo ao pagamento</p>
         {!ads.length ? <p className="text-sm text-muted-foreground">Sem adendas. Um pedido do cliente ou um imprevisto com custo prepara uma, por disparar.</p> : (
           <AdendasDaObra ctx={ctx} d={d} todas />
         )}
       </section>
-      <section aria-label="O que o cliente já viu" className="space-y-2 rounded-2xl border border-border bg-card p-4 lg:col-span-2">
+      <section aria-label="O que o cliente já viu" className="space-y-2 rounded-2xl cartao p-4 lg:col-span-2">
         <p className="text-sm font-semibold">O que o cliente já viu no portal</p>
         {!vistos.length ? <p className="text-sm text-muted-foreground">Ainda nenhum aviso.</p> : (
           <ol className="space-y-2">{vistos.slice(0, 8).map((a, k) => (
@@ -900,7 +900,7 @@ export function FechoDaObra({ ctx, d, irPara }: { ctx: Ctx; d: Negocio; irPara: 
   const reduzir = useReduzir();
   return (
     <div className="grid gap-5 lg:grid-cols-2">
-      <section aria-label="Para fechar a obra" className="space-y-3 rounded-2xl border border-border bg-card p-4">
+      <section aria-label="Para fechar a obra" className="space-y-3 rounded-2xl cartao p-4">
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-semibold">Para fechar a obra</p>
           <span className="text-sm tabular-nums text-muted-foreground">{feitos} de {P.length}</span>
@@ -918,7 +918,7 @@ export function FechoDaObra({ ctx, d, irPara }: { ctx: Ctx; d: Negocio; irPara: 
         {feitos === P.length && <p className="rounded-xl bg-success/10 px-3 py-2 text-sm text-success">Está tudo. Encerre no botão de cima: o auto de receção vai ao portal do cliente.</p>}
       </section>
       <div className="space-y-5">
-        <section aria-label="Segurança e licenças" className="space-y-2 rounded-2xl border border-border bg-card p-4">
+        <section aria-label="Segurança e licenças" className="space-y-2 rounded-2xl cartao p-4">
           <p className="flex items-center gap-1.5 text-sm font-semibold"><ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />Segurança e licenças</p>
           <ul className="space-y-1.5">{seg.map((x) => (
             <li key={x.k} className="flex items-center gap-2.5 text-sm">
@@ -928,7 +928,7 @@ export function FechoDaObra({ ctx, d, irPara }: { ctx: Ctx; d: Negocio; irPara: 
             </li>
           ))}</ul>
         </section>
-        <section aria-label="A vistoria final" className="space-y-3 rounded-2xl border border-border bg-card p-4">
+        <section aria-label="A vistoria final" className="space-y-3 rounded-2xl cartao p-4">
           <p className="text-sm font-semibold">A vistoria final</p>
           {/* 23/11 (permissões): sem negocios.obra.planear lê-se a vistoria, a satisfação e as notas, sem as mudar */}
           {planeia ? <label className="grid gap-1 text-sm">Data da vistoria

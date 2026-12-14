@@ -213,7 +213,7 @@ export function HorasComBarra({ h, mudar, nome, min: minH = 0.25 }: { h: number;
   const por = (m: number) => mudar(Math.max(piso, Math.min(2400, Math.round(m))) / 60);
   const passoDe = (m: number) => (m < 120 ? 15 : m < 960 ? 30 : 60);
   return (
-    <div className="rounded-2xl border border-border bg-background p-3">
+    <div className="rounded-2xl cartao p-3">
       <div className="flex items-center justify-between gap-2">
         <Passo onClick={() => por(minutos - passoDe(minutos - 1))} rotulo="Menos tempo"><Minus className="h-4 w-4" aria-hidden="true" /></Passo>
         <p className="flex items-baseline gap-1 tabular-nums" aria-live="polite">

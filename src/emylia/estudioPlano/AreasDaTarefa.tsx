@@ -138,7 +138,7 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
             const editaH = aEditar?.nome === a.nome && aEditar.campo === "h", editaM = aEditar?.nome === a.nome && aEditar.campo === "m2", editaN = aEditar?.nome === a.nome && aEditar.campo === "nota";
             const passoH = (s: number) => mudarArea(a.nome, (x) => ({ ...x, h: Math.max(0, Math.round((hVal + s) * 2) / 2) }));
             return (
-              <li key={a.nome} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+              <li key={a.nome} className="overflow-hidden rounded-2xl cartao">
                 <div className="flex">
                   <span aria-hidden="true" className="w-1.5 shrink-0" style={{ background: cor }} />
                   <div className="min-w-0 flex-1 space-y-3 p-3">
@@ -159,7 +159,7 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
                     </div>
                     {/* as horas e a medida desta tarefa nesta área */}
                     <div className="grid grid-cols-2 gap-2">
-                      <div className="rounded-xl border border-border bg-background p-2">
+                      <div className="rounded-xl cartao p-2">
                         <p className="text-xs font-medium text-muted-foreground">Horas{hh?.auto && !editaH ? <span className="ml-1 rounded bg-muted px-1 text-[10px] font-normal">auto</span> : null}</p>
                         <div className="mt-1 flex items-center gap-1">
                           {mexe && <button type="button" disabled={hVal <= 0} onClick={() => passoH(-0.5)} aria-label={`Menos meia hora em ${a.nome}`} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border hover:bg-muted disabled:opacity-30"><Minus className="h-3.5 w-3.5" aria-hidden="true" /></button>}
@@ -171,7 +171,7 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
                         </div>
                         <p className="mt-0.5 text-center text-[11px] text-muted-foreground">{hVal > 0 ? `≈ ${um(hVal / 8)} ${hVal / 8 === 1 ? "dia" : "dias"} de uma pessoa` : "sem horas"}</p>
                       </div>
-                      <div className="rounded-xl border border-border bg-background p-2">
+                      <div className="rounded-xl cartao p-2">
                         <p className="text-xs font-medium text-muted-foreground">Medida{a.m2 == null && !editaM ? <span className="ml-1 rounded bg-muted px-1 text-[10px] font-normal">do chão</span> : null}</p>
                         <div className="mt-1 flex items-center gap-1">
                           <input inputMode="decimal" disabled={!mexe} aria-label={`Medida em ${a.nome} (m²)`} value={editaM ? aEditar!.v : medida != null ? um(medida) : ""} placeholder="—"
@@ -236,7 +236,7 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
                     })()}
                     {/* as microtarefas desta área (abrir e fechar) */}
                     {minhas.length > 0 && (
-                      <div className="rounded-xl border border-border">
+                      <div className="rounded-xl cartao">
                         <button type="button" aria-expanded={aberta} onClick={() => setAbertas((S) => { const n = new Set(S); if (n.has(a.nome)) n.delete(a.nome); else n.add(a.nome); return n; })}
                           className="flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-medium hover:bg-muted/50">
                           <ListChecks className="h-4 w-4 shrink-0" style={{ color: cor }} aria-hidden="true" />

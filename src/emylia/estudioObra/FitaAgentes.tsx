@@ -166,7 +166,7 @@ export function FitaAgentes({ ctx, d, propostas, agir }: { ctx: Ctx; d: Negocio;
   }, [propostas, e]);
 
   return (
-    <section aria-label="Os agentes da obra" className="relative overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+    <section aria-label="Os agentes da obra" className="relative overflow-hidden rounded-3xl cartao">
       <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
       {/* 27/11 (secção viva): uma luz a percorrer o topo, como um radar */}
       {!reduzir && (

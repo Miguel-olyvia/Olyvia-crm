@@ -840,7 +840,7 @@ function Saude({ p, der, alem = 0 }: { p: Plano; der: number; alem?: number }) {
 
 function Numero({ rotulo, icone, children, sub, tom }: { rotulo: string; icone: React.ReactNode; children: React.ReactNode; sub?: string; tom?: "bom" | "mau" }) {
   return (
-    <div className="rounded-xl border border-border bg-card px-4 py-3">
+    <div className="rounded-xl cartao px-4 py-3">
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><span aria-hidden="true" className="text-primary">{icone}</span>{rotulo}</p>
       <div className="mt-1 overflow-hidden whitespace-nowrap text-xl font-semibold tabular-nums">{children}</div>
       {sub && <p className={cn("truncate text-xs", tom === "mau" ? "font-medium text-destructive" : tom === "bom" ? "font-medium text-success" : "text-muted-foreground")}>{sub}</p>}
@@ -858,7 +858,7 @@ function CartaoAlerta({ a, agir, reduzir, soLer }: { a: Alerta; agir: (x: AcaoAl
   const N = NIVEL[a.nivel];
   return (
     <motion.div initial={reduzir ? false : { opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }}
-      role="group" aria-label={a.t} className={cn("rounded-xl border px-4 py-3", N.cx)}>
+      role="group" aria-label={a.t} className={cn("rounded-xl cartao px-4 py-3", N.cx)}>
       <div className="flex gap-3">
         <N.I className={cn("mt-0.5 h-5 w-5 shrink-0", N.ic)} aria-hidden="true" />
         <div className="min-w-0 flex-1">
@@ -1329,7 +1329,7 @@ function GanttVivo({ titulo, p, R, dias, sel, abrir, imprevistos, reduzir, vista
   const largarPuxar = (e: React.PointerEvent) => { e.stopPropagation(); puxar.current = null; setAPuxar(false); };
   const nomeCol = vista === "gantt" ? "Tarefa" : "Técnico";
   return (
-    <section aria-label="O plano vivo" className="rounded-2xl border border-border bg-card">
+    <section aria-label="O plano vivo" className="rounded-2xl cartao">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
         <div className="flex flex-wrap items-center gap-3">
           <h2 className="text-[15px] font-semibold">{titulo}</h2>

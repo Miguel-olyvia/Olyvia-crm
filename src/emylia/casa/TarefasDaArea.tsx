@@ -31,7 +31,7 @@ export function TarefasDaArea({ p, area, S }: { p: Plano; area: string; S?: Esta
   const [abertas, setAbertas] = useState<ReadonlySet<number>>(new Set());
   const trocar = (ti: number) => setAbertas((A) => { const n = new Set(A); if (n.has(ti)) n.delete(ti); else n.add(ti); return n; });
   return (
-    <section aria-label={`O que se faz em ${area}, por ordem`} className="rounded-xl border border-border bg-card p-3">
+    <section aria-label={`O que se faz em ${area}, por ordem`} className="rounded-xl cartao p-3">
       <h3 className="flex items-center gap-1.5 text-sm font-semibold"><ListOrdered className="h-4 w-4 text-primary" aria-hidden="true" />O que se faz em {area}, por ordem</h3>
       {L.length ? (
         <ol className="mt-2 space-y-1.5">

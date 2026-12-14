@@ -88,7 +88,7 @@ export default function MinhaAgenda({ S, irObra, irNegocio, tecnico, id = "minha
             <button type="button" className={BOTAO} onClick={() => setRef(moverPeriodo("semana", ref, 1))} aria-label="Semana seguinte"><span className={estreita ? "hidden" : "hidden sm:inline"}>Seguinte</span><ChevronRight className="h-4 w-4" aria-hidden="true" /></button>
             <p className={cn("w-full text-[15px] font-medium first-letter:uppercase", !estreita && "sm:ml-auto sm:w-auto")} aria-live="polite">{periodo}</p>
           </div>
-          <ol className={cn("mt-3 divide-y divide-border", plana ? "-mx-2 overflow-hidden rounded-xl" : "rounded-2xl border border-border bg-card")} aria-label={`A minha agenda: ${periodo}`}>
+          <ol className={cn("mt-3 divide-y divide-border", plana ? "-mx-2 overflow-hidden rounded-xl" : "rounded-2xl cartao")} aria-label={`A minha agenda: ${periodo}`}>
             {linha.celulas.map((c) => {
               const eHoje = c.data === hoje, total = c.horas > HORAS_DIA || c.itens.filter((x) => x.horas).length > 1;
               return (

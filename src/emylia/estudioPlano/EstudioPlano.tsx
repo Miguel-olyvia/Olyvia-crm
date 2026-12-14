@@ -355,7 +355,7 @@ export function EstudioPlano({ ctx, d, fechar, voltar = "Voltar ao negócio" }: 
           <main className="min-w-0 flex-1 overflow-y-auto">
             <div className="mx-auto max-w-[1500px] space-y-5 px-4 py-5 sm:px-6">
               {/* ------------------------------------------------------------ a obra no tempo */}
-              <section aria-label="A obra no tempo" className="relative overflow-hidden rounded-3xl border border-border bg-card p-4 sm:p-6">
+              <section aria-label="A obra no tempo" className="relative overflow-hidden rounded-3xl cartao p-4 sm:p-6">
                 <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-28 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
                 <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 left-1/3 h-64 w-64 rounded-full bg-primary/[0.06] blur-3xl" />
                 <div className="relative flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
@@ -453,7 +453,7 @@ export function EstudioPlano({ ctx, d, fechar, voltar = "Voltar ao negócio" }: 
               </AnimatePresence>
 
               {/* ------------------------------------------------------------ o calendário */}
-              <section ref={secCal} aria-label="O calendário por técnico" className="relative rounded-3xl border border-border bg-card shadow-sm">
+              <section ref={secCal} aria-label="O calendário por técnico" className="relative rounded-3xl cartao">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
                   <div className="flex flex-wrap items-center gap-3">
                     <h2 className="text-[15px] font-semibold">{vista === "tecnicos" ? "Quem faz o quê, dia a dia" : "As tarefas, pelas fases"}</h2>
@@ -767,7 +767,7 @@ function Festa({ fechar, fim, pessoas }: { fechar: () => void; fim?: Date; pesso
               transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1], delay: 0.1 }} />
           );
         })}
-        <motion.div role="status" className="relative flex flex-col items-center gap-2 rounded-3xl border border-border bg-card px-10 py-8 text-center shadow-2xl"
+        <motion.div role="status" className="relative flex flex-col items-center gap-2 rounded-3xl cartao px-10 py-8 text-center shadow-2xl"
           initial={reduzir ? false : { scale: 0.85, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} transition={MOLA}>
           <span className="relative grid h-16 w-16 place-items-center rounded-full bg-success/15 text-success"><Brilho ativo /><VistoDesenho on grande className="h-9 w-9" /></span>
           <p className="text-2xl font-semibold tracking-tight">Plano aprovado</p>
@@ -1033,7 +1033,7 @@ function PainelTarefaDentro({ ctx, d, ti, editavel, podeAgir, dias, motivo, onde
 
         {acoes.length > 0 && (
           <SecaoTarefa id="acoes" titulo="O que pode fazer" icone={<Lightbulb />} resumo={acoes.map((x) => x.t).join(", ")}>
-            <ul className="overflow-hidden rounded-2xl border border-border">
+            <ul className="overflow-hidden rounded-2xl cartao">
               {acoes.map((x) => (
                 <li key={x.k} className="border-b border-border last:border-b-0">
                   <button type="button" onClick={x.fn} className={cn("group flex min-h-12 w-full items-center gap-3 px-3 py-2 text-left transition-colors hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-none", x.perigo && "text-destructive")}>

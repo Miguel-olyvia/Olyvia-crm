@@ -33,7 +33,7 @@ export function BotoesPassos({ L, pos, anular, refazer, voltarAte }: { L: PassoB
         <History className="h-4 w-4" aria-hidden="true" />{L.length > 0 && <span>{L.length}</span>}
       </button>
       {lista && L.length > 0 && (
-        <div role="dialog" aria-label="Os passos" className="absolute right-0 top-full z-50 mt-2 w-[min(22rem,90vw)] rounded-2xl border border-border bg-card p-2 shadow-xl">
+        <div role="dialog" aria-label="Os passos" className="absolute right-0 top-full z-50 mt-2 w-[min(22rem,90vw)] rounded-2xl cartao p-2 shadow-xl">
           <p className="px-2 py-1 text-xs text-muted-foreground">Os passos desta sessão, do mais recente. Toque num para voltar até ele.</p>
           <ol className="max-h-80 space-y-0.5 overflow-y-auto">
             <li>

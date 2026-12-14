@@ -58,7 +58,7 @@ export function AreasDaCasa({ ctx, d }: { ctx: Ctx; d: Negocio }) {
           </button>
         </div>
         {juntar && (
-          <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
+          <div className="space-y-3 rounded-2xl cartao p-4">
             <div className="flex flex-wrap gap-2">
               {sugestoes.map((s) => (
                 <button key={s} type="button" onClick={() => juntarArea(s)} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-background px-4 text-[15px] hover:border-primary/50">

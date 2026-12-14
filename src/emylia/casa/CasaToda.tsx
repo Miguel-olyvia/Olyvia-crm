@@ -159,7 +159,7 @@ export function CasaToda({ ctx, d, abrirArea, soVer: soVerDado = false }: { ctx?
   if (areas.length < 2) return null;
   const semPlanta = areas.filter((a) => !(qual === "hoje" ? a.hoje : a.depois)).map((a) => a.div.nome);
   return (
-    <section aria-labelledby={`casa-${d.id}`} className="space-y-4 rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)] sm:p-5">
+    <section aria-labelledby={`casa-${d.id}`} className="space-y-4 rounded-2xl cartao p-4 sm:p-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h3 id={`casa-${d.id}`} className="text-[17px] font-semibold tracking-tight">A casa toda</h3>
@@ -181,7 +181,7 @@ export function CasaToda({ ctx, d, abrirArea, soVer: soVerDado = false }: { ctx?
 
       {modo === "2d" ? (
         <svg ref={svg} viewBox={`${vb.x - margem} ${vb.y - margem} ${vb.w + 2 * margem} ${vb.h + 2 * margem}`} role="group" aria-label="A planta da casa toda"
-          className="block h-[56vh] min-h-[320px] w-full touch-none select-none rounded-xl border border-border bg-muted/30" onPointerMove={mover} onPointerUp={soltar} onPointerCancel={() => { inicio.current = null; setMexer(null); }}>
+          className="block h-[56vh] min-h-[320px] w-full touch-none select-none rounded-xl cartao bg-muted/30" onPointerMove={mover} onPointerUp={soltar} onPointerCancel={() => { inicio.current = null; setMexer(null); }}>
           <defs>
             <pattern id={`grelha-${d.id}`} width="50" height="50" patternUnits="userSpaceOnUse"><path d="M 50 0 L 0 0 0 50" fill="none" className="stroke-border" strokeWidth={1} /></pattern>
           </defs>
@@ -217,12 +217,12 @@ export function CasaToda({ ctx, d, abrirArea, soVer: soVerDado = false }: { ctx?
           })}
         </svg>
       ) : isolada3d && isolada3d.ok ? (
-        <div className="h-[56vh] min-h-[320px] overflow-hidden rounded-xl border border-border">
+        <div className="h-[56vh] min-h-[320px] overflow-hidden rounded-xl cartao">
           <Visualizador3DSeguro alternativa={<PlantaVista planta={(qual === "hoje" ? selA!.hoje : selA!.depois) ?? selA!.para3d!.antes} titulo={selA!.div.nome} />} refazer={`${escolhida}|${qual}`}
             espaco={isolada3d.espaco} modelos={isolada3d.modelos} vista="3d" teto={false} etiquetas={false} descricao={`A ${selA!.div.nome.toLowerCase()} em 3D`} selecionada={null} onSelecionar={() => {}} />
         </div>
       ) : temWebGL() ? (
-        <div className="h-[56vh] min-h-[320px] overflow-hidden rounded-xl border border-border">
+        <div className="h-[56vh] min-h-[320px] overflow-hidden rounded-xl cartao">
           <Suspense fallback={<p role="status" className="grid h-full place-items-center text-[15px] text-muted-foreground">A abrir o 3D…</p>}>
             {espacosCasa.length && !isolar ? (
               <Falha3D key={CasaEm3D.n} alternativa={<CasaToda3D areas={areas3d} escolhida={escolhida} isolar={isolar} escolher={(k) => setEscolhida(k || null)} descricao={`A casa toda em 3D: ${casa.map((a) => a.nome).join(", ")}`} />}

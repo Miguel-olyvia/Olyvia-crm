@@ -50,7 +50,7 @@ export function ObservacoesObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
 
   return (
     <div className="space-y-4">
-      <section aria-label="Observações da obra" className="rounded-3xl border border-border bg-card p-4 sm:p-5">
+      <section aria-label="Observações da obra" className="rounded-3xl cartao p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight"><MessageSquareText className="h-5 w-5 text-primary" aria-hidden="true" />Observações</h2>
@@ -66,7 +66,7 @@ export function ObservacoesObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
         </div>
 
         {nova && (
-          <form className="mt-4 space-y-3 rounded-2xl border border-border bg-muted/30 p-3" onSubmit={(e) => { e.preventDefault(); gravar(); }}>
+          <form className="mt-4 space-y-3 rounded-2xl cartao bg-muted/30 p-3" onSubmit={(e) => { e.preventDefault(); gravar(); }}>
             <div className="grid gap-3 sm:grid-cols-[14rem_1fr]">
               <div className="space-y-1">
                 <label htmlFor={idSec} className="text-sm font-medium">Secção</label>
@@ -121,7 +121,7 @@ export function ObservacoesObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
           if (!L.length) return null;
           const I = ICONE[s.id], tudo = !!abertas[s.id] || !!filtro || !!q, vis = tudo ? L : L.slice(0, VER);
           return (
-            <section key={s.id} aria-label={s.nome} className="min-w-0 rounded-3xl border border-border bg-card">
+            <section key={s.id} aria-label={s.nome} className="min-w-0 rounded-3xl cartao">
               <header className="flex items-center gap-3 border-b border-border px-4 py-3">
                 <span className={cn("grid h-9 w-9 shrink-0 place-items-center rounded-xl", TOM[s.id])}><I className="h-[18px] w-[18px]" aria-hidden="true" /></span>
                 <div className="min-w-0 flex-1">

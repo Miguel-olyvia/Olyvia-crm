@@ -72,7 +72,7 @@ export function Planta3DPainel({ planta, tipo, nome, peDireito, produtos, arvore
     return { chave: `peca-${p.id}-${p.x.toFixed(2)}-${p.y.toFixed(2)}-${p.rotacao}-${m.produtoId}`, pos: mundo(lado * s * 0.32, base + h * 0.5 + s * 0.55, s * 1.05), alvo: mundo(0, base + h * 0.42, 0) };
   }, [res, selecionada, semFoco]);
 
-  if (!res.ok) return <p role="status" className="rounded-xl border border-border bg-muted/30 p-4 text-[15px]">{res.erro}</p>;
+  if (!res.ok) return <p role="status" className="rounded-xl cartao bg-muted/30 p-4 text-[15px]">{res.erro}</p>;
   const { espaco, modelos } = res;
   const linhas = descreverEspaco(espaco, (id) => modelos[id]?.nome ?? id);
   const descricao = `Vista 3D do espaço: ${nf(areaPavimento(espaco))} m² de chão, ${espaco.paredes.length} paredes, ${espaco.pecas.length} peças.`;
@@ -106,7 +106,7 @@ export function Planta3DPainel({ planta, tipo, nome, peDireito, produtos, arvore
             : <Button type="button" variant="outline" className="min-h-11" onClick={() => setSemFoco(null)}>Ver a peça escolhida de perto</Button>}
         </div>
       )}
-      <div className={cn("overflow-hidden rounded-2xl border border-border bg-muted", cheio ? "min-h-[60vh] flex-1" : "h-[420px]")}>
+      <div className={cn("overflow-hidden rounded-2xl cartao bg-muted", cheio ? "min-h-[60vh] flex-1" : "h-[420px]")}>
         <Suspense fallback={<p role="status" className="p-4 text-[15px] text-muted-foreground">A carregar o visualizador 3D…</p>}>
           <Visualizador3D espaco={espaco} modelos={modelos} vista={vista} teto={teto} etiquetas={etiquetas} descricao={descricao} selecionada={selecionada} onSelecionar={onSelecionar} camara={camara ?? camaraPeca} mover={mover} />
         </Suspense>
@@ -127,7 +127,7 @@ export function Planta3DPainel({ planta, tipo, nome, peDireito, produtos, arvore
         <label className="flex min-h-11 items-center gap-2 text-[15px]"><input type="checkbox" className="h-5 w-5" checked={etiquetas} onChange={(e) => setEtiquetas(e.target.checked)} />Etiquetas das peças</label>
       </div>
 
-      <details className="rounded-xl border border-border p-3" open>
+      <details className="rounded-xl cartao p-3" open>
         <summary className="min-h-11 cursor-pointer content-center text-[15px] font-medium">Lista de paredes e peças (texto)</summary>
         <p className="pt-2 text-sm text-muted-foreground">Pé-direito {nf(espaco.peDireito)} m. Chão {nf(areaPavimento(espaco))} m², paredes {nf(areaParedes(espaco))} m².</p>
         <ul className="list-disc space-y-1 pl-5 pt-2 text-[15px]">{linhas.map((l, i) => <li key={i}>{l}</li>)}</ul>

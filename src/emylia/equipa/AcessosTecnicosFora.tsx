@@ -368,7 +368,7 @@ export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem, a
           )}
 
           {grupos.entram.length > 0 && (
-            <details className="rounded-xl border border-border px-3 py-1">
+            <details className="rounded-xl cartao px-3 py-1">
               <summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-medium">{grupos.entram.length} já entram com a conta da empresa</summary>
               <ul className="divide-y divide-border pb-1" aria-label="Entram com a conta da empresa">
                 {grupos.entram.map((a) => (
@@ -387,7 +387,7 @@ export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem, a
           )}
 
           {grupos.desativadas.length > 0 && (
-            <details className="rounded-xl border border-border px-3 py-1">
+            <details className="rounded-xl cartao px-3 py-1">
               <summary className="flex min-h-11 cursor-pointer items-center text-[15px] font-medium">{grupos.desativadas.length} {grupos.desativadas.length === 1 ? "conta desativada" : "contas desativadas"}</summary>
               <ul className="divide-y divide-border pb-1" aria-label="Contas desativadas">
                 {grupos.desativadas.map((a) => (

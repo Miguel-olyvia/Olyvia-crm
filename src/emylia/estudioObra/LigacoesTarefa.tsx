@@ -49,7 +49,7 @@ export function LigacoesDaTarefa({ p, ti, dias, mexe, pedir, abrir }: {
   // as que se podem ligar (sem ciclos, sem repetir, sem mexer nas começadas)
   const possiveis = (modo: "depende" | "antes") => T.map((_, j) => j).filter((j) => j !== ti && (modo === "depende" ? porqueNaoLigar(p, ti, j) : porqueNaoLigar(p, j, ti)) == null);
   return (
-    <section aria-label="As ligações da tarefa" className={cn("space-y-3", !dentro && "rounded-2xl border border-border p-3")}>
+    <section aria-label="As ligações da tarefa" className={cn("space-y-3", !dentro && "rounded-2xl cartao p-3")}>
       <p className={cn("flex items-center gap-1.5 text-sm font-semibold", dentro && "sr-only")}><Link2 className="h-4 w-4 text-primary" aria-hidden="true" />Ligações</p>
       {/* o mini-diagrama: o que vem antes, esta, o que vem depois */}
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,7rem)_auto_minmax(0,1fr)] items-center gap-1.5" role="img" aria-label={`${nomeCurtoTarefa(t.nome)}: depende de ${depende.length}, ${antes.length} esperam por ela`}>

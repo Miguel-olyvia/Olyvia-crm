@@ -232,7 +232,7 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
                   };
                   const eq = t.tec ? equipaDe(t.tec) : null;
                   return (
-                    <div role="group" aria-label={`Quem faz «${m.n}»`} className="mb-1 ml-7 space-y-2 rounded-lg border border-border bg-card p-2">
+                    <div role="group" aria-label={`Quem faz «${m.n}»`} className="mb-1 ml-7 space-y-2 rounded-lg cartao p-2">
                       {/* 3/12 (Rúben: «este drop down tem de ser mais bonito e permitir selecionar vários»): a janela com as equipas; no topo, para não
                           fugir debaixo do dedo quando os escolhidos aparecem por baixo */}
                       <EscolherQuem tecs={escolhidos} tecTarefa={t.tec} nome={`«${m.n}»`} rotulo={`Outro técnico para «${m.n}»`} escolher={(L) => mudar({ k: "tecs", id: m.id, tecs: L })}
@@ -257,7 +257,7 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
                   );
                 })()}
                 {mexe && !editar && aMover === m.id && (
-                  <div role="group" aria-label={`Mover «${m.n}»`} className="mb-1 ml-7 space-y-2 rounded-lg border border-border bg-card p-2.5">
+                  <div role="group" aria-label={`Mover «${m.n}»`} className="mb-1 ml-7 space-y-2 rounded-lg cartao p-2.5">
                     {(t.areas?.length ?? 0) > 0 && (
                       <div className="space-y-1">
                         <p className="text-xs font-medium text-muted-foreground">Para outra divisão desta tarefa</p>
@@ -340,7 +340,7 @@ function DaLista({ ctx, ja, juntar }: { ctx: Ctx; ja: readonly { id: number; n: 
     <Button type="button" variant="ghost" className="min-h-10 px-2 text-primary" onClick={() => setAberta(true)}><Library className="mr-1.5 h-4 w-4" aria-hidden="true" />Juntar da lista de microtarefas</Button>
   );
   return (
-    <div className="space-y-2 rounded-xl border border-border p-2.5" role="group" aria-label="Lista de microtarefas">
+    <div className="space-y-2 rounded-xl cartao p-2.5" role="group" aria-label="Lista de microtarefas">
       <div className="flex items-center gap-2">
         <span className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />

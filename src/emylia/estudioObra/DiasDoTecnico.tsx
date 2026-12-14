@@ -26,7 +26,7 @@ export function DiasDoTecnico({ p, pedir }: { p: Plano; pedir: (tec: string, dia
   const igual = JSON.stringify([...dias].sort()) === JSON.stringify(atual ?? []);
   const todos = dias.length === 0 || dias.length === 5;
   return (
-    <section aria-label="Os dias de um técnico" className="rounded-2xl border border-border bg-card p-4">
+    <section aria-label="Os dias de um técnico" className="rounded-2xl cartao p-4">
       <div className="flex flex-wrap items-start gap-3">
         <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><CalendarClock className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1">

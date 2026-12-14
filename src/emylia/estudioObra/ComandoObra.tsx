@@ -291,7 +291,7 @@ export function ComandoHoje({ ctx, d, dias, pedidos, ir, comandoRef }: { ctx: Ct
   }
   const visiveis = pedidos.filter((x) => !feitos.includes(x.k));
   return (
-    <section ref={comandoRef} aria-label="Hoje na obra" className="scroll-mt-4 overflow-hidden rounded-3xl border border-border bg-card shadow-sm">
+    <section ref={comandoRef} aria-label="Hoje na obra" className="scroll-mt-4 overflow-hidden rounded-3xl cartao">
       <div className="relative grid grid-cols-1 gap-0 lg:grid-cols-[1.1fr_1.3fr_1fr]">
         <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-24 h-64 w-64 rounded-full bg-primary/10 blur-3xl" />
         {/* quem está na obra */}
@@ -484,7 +484,7 @@ export function PrevisaoViva({ d, S, dias, prev, margem: _margem, critico, ir, p
   // a previsão: do real de hoje ao total no fim provável, com a margem de datas (de … até)
   const realHoje = prev.reais[prev.reais.length - 1] ?? 0, fimK = Math.min(n - 1, prev.fimProvavel - 1);
   return (
-    <section ref={previsaoRef} aria-label="A previsão viva" className="scroll-mt-4 grid grid-cols-1 gap-4 rounded-3xl border border-border bg-card p-4 shadow-sm lg:grid-cols-[1.6fr_1fr] sm:p-5">
+    <section ref={previsaoRef} aria-label="A previsão viva" className="scroll-mt-4 grid grid-cols-1 gap-4 rounded-3xl cartao p-4 lg:grid-cols-[1.6fr_1fr] sm:p-5">
       {antes ? <CalendarioFases p={p} quando={quando} /> : (
       <div className="min-w-0 space-y-2">
         <div className="flex flex-wrap items-end justify-between gap-2">
@@ -570,7 +570,7 @@ export function AgendaEquipa({ ctx, d, dias, ir }: { ctx: Ctx; d: Negocio; dias:
           <button type="button" aria-label="Semana seguinte" disabled={ini + 5 >= dias.length} onClick={() => setIni(ini + 5)} className="grid h-10 w-10 place-items-center rounded-full border border-input hover:bg-muted disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
         </div>
       </div>
-      <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+      <div className="overflow-x-auto rounded-2xl cartao">
         <div className="min-w-[640px]">
           <div className="grid grid-cols-[172px_repeat(5,1fr)] border-b border-border text-xs text-muted-foreground">
             <div className="px-3 py-2">Pessoa</div>
@@ -665,7 +665,7 @@ export function DiarioObra({ d, ir, dias = [] }: { d: Negocio; ir: Ir; dias?: Da
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_1.2fr]">
       <div className="min-w-0 space-y-4">
         {ad ? (
-          <section aria-label="Antes e depois" className="space-y-2 rounded-3xl border border-border bg-card p-3">
+          <section aria-label="Antes e depois" className="space-y-2 rounded-3xl cartao p-3">
             <p className="px-1 text-sm font-semibold">Antes e depois</p>
             <div className="relative aspect-[4/3] select-none overflow-hidden rounded-2xl bg-muted">
               <FotoObra src={ad.antes} alt="Antes" className="absolute inset-0 h-full w-full object-cover" />
@@ -679,7 +679,7 @@ export function DiarioObra({ d, ir, dias = [] }: { d: Negocio; ir: Ir; dias?: Da
         ) : <p className="rounded-2xl bg-muted/50 px-4 py-3 text-sm text-muted-foreground">O antes e o depois em fotografias aparece quando os técnicos as registarem.</p>}
         {/* 23/11: o antes e o depois também nas plantas do Estúdio, lado a lado */}
         {pr && (
-          <section aria-label="As plantas antes e depois" className="space-y-2 rounded-3xl border border-border bg-card p-3">
+          <section aria-label="As plantas antes e depois" className="space-y-2 rounded-3xl cartao p-3">
             <p className="px-1 text-sm font-semibold">As plantas: antes e depois</p>
             <div className="grid grid-cols-2 gap-2">
               <PlantaVista planta={pr.antes} titulo="Antes" />
@@ -688,7 +688,7 @@ export function DiarioObra({ d, ir, dias = [] }: { d: Negocio; ir: Ir; dias?: Da
           </section>
         )}
         {fotos.length > 0 && (
-          <section aria-label="As fotografias" className="space-y-2 rounded-3xl border border-border bg-card p-3">
+          <section aria-label="As fotografias" className="space-y-2 rounded-3xl cartao p-3">
             <p className="flex items-center gap-1.5 px-1 text-sm font-semibold"><Camera className="h-4 w-4 text-primary" aria-hidden="true" />{fotos.length} {fotos.length === 1 ? "fotografia" : "fotografias"}</p>
             <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
               {fotos.slice(-12).reverse().map((f, k) => (
@@ -766,7 +766,7 @@ export function Entregas({ d }: { d: Negocio }) {
   const ordem = [...itens].sort((a, b) => Number(ok.has(a.estado)) - Number(ok.has(b.estado)) || (a.quando ?? "99").localeCompare(b.quando ?? "99"));
   if (!ordem.length) return null;
   return (
-    <section aria-label="As entregas" className="space-y-2 rounded-2xl border border-border bg-card p-4">
+    <section aria-label="As entregas" className="space-y-2 rounded-2xl cartao p-4">
       <p className="flex items-center gap-1.5 text-sm font-semibold"><Truck className="h-4 w-4 text-primary" aria-hidden="true" />As entregas</p>
       <ol className="relative space-y-2 border-l-2 border-border pl-5">
         {ordem.map((m, k) => (
@@ -790,7 +790,7 @@ export function FechoVivo({ d, ir }: { d: Negocio; ir: Ir }) {
   const ultimas = p.tasks.map((t, ti) => ({ t, ti, f: [...(t.exec?.envios ?? [])].reverse().find((e) => e.fotos?.length)?.fotos?.[0] ?? t.exec?.fotos?.[0] })).filter((x) => x.f);
   const auto = d.obra.auto;
   return (
-    <section aria-label="A vistoria e a garantia" className="space-y-3 rounded-2xl border border-border bg-card p-4">
+    <section aria-label="A vistoria e a garantia" className="space-y-3 rounded-2xl cartao p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-primary/[0.05] p-3">
         <div className="min-w-0">
           <p className="text-sm font-semibold">O auto de receção</p>

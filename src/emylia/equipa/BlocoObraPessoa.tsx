@@ -53,7 +53,7 @@ function FichaObra({ t, pessoaId, ctx }: { t: FichaTecnico; pessoaId: string; ct
   const C = custosDe(S), perfil = perfilDoTecnico(t), hp = perfil ? horaPerfil(C, perfil) : null;
 
   return (
-    <section aria-labelledby={`${id}-t`} data-testid="bloco-obra-pessoa" className="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 sm:p-5">
+    <section aria-labelledby={`${id}-t`} data-testid="bloco-obra-pessoa" className="flex flex-col gap-5 rounded-xl cartao p-4 sm:p-5">
       <div>
         <h3 id={`${id}-t`} className="flex items-center gap-2 text-lg font-semibold"><HardHat className="h-5 w-5 text-muted-foreground" aria-hidden="true" />Obra</h3>
         <p className="text-[15px] text-muted-foreground">Técnico de obra · {t.tel} · na empresa desde {t.desde || "—"}</p>
@@ -135,7 +135,7 @@ function FichaObra({ t, pessoaId, ctx }: { t: FichaTecnico; pessoaId: string; ct
         {obras.length ? (
           <ul className="flex flex-col gap-1.5">
             {obras.map((o) => (
-              <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-border px-3 py-2">
+              <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl cartao px-3 py-2">
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium">#{o.id} · {o.servico} · {o.nome}</span>
                   <span className="block text-sm text-muted-foreground">

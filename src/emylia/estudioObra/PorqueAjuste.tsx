@@ -113,7 +113,7 @@ export function PorqueAjuste({ ctx, d, aj, fechar, feito, imprevisto, embutido }
       </div>
 
       {escolha === "cliente" && (
-        <div className="space-y-3 rounded-2xl border border-border p-4">
+        <div className="space-y-3 rounded-2xl cartao p-4">
           {aj.k !== "nova" && (
             <div className="grid grid-cols-2 gap-3">
               <label className="space-y-1"><span className="text-sm font-medium">Horas a mais</span>
@@ -135,7 +135,7 @@ export function PorqueAjuste({ ctx, d, aj, fechar, feito, imprevisto, embutido }
         </div>
       )}
       {escolha === "empresa" && (
-        <div className="space-y-3 rounded-2xl border border-border p-4">
+        <div className="space-y-3 rounded-2xl cartao p-4">
           {aj.k !== "nova" && (
             <label className="block space-y-1"><span className="text-sm font-medium">Horas a mais</span>
               <input type="number" min={0} step={0.5} value={horas} onChange={(e) => setHorasE(Math.max(0, Number(e.target.value) || 0))} className={ENTRADA} aria-label="Horas a mais" /></label>
@@ -149,7 +149,7 @@ export function PorqueAjuste({ ctx, d, aj, fechar, feito, imprevisto, embutido }
         </div>
       )}
       {escolha === "imprevisto" && (
-        <p className="rounded-2xl border border-border p-4 text-sm">Abre o registo do imprevisto já com {aj.k === "nova" ? "as horas" : "a tarefa, os dias e as horas"}. Junte as fotografias e diga se tem custo para o cliente.</p>
+        <p className="rounded-2xl cartao p-4 text-sm">Abre o registo do imprevisto já com {aj.k === "nova" ? "as horas" : "a tarefa, os dias e as horas"}. Junte as fotografias e diga se tem custo para o cliente.</p>
       )}
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

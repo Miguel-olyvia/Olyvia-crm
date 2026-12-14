@@ -54,7 +54,7 @@ export function FasesDaBarra({ partes, dur, nome, dataDe, mexe, guardar, cor, ti
           return (
             <li key={i} className="space-y-1.5">
               {gap && <p className="flex items-center gap-2 pl-2 text-xs text-muted-foreground"><span aria-hidden="true" className="h-4 border-l-2 border-dashed" style={{ borderColor: cor }} />{diasTxt(gap.dias)} sem trabalho</p>}
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-background p-2">
+              <div className="flex flex-wrap items-center gap-2 rounded-xl cartao p-2">
                 <span aria-hidden="true" className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: cor }} />
                 <input disabled={!mexe} value={nomes[i] ?? x.nome ?? ""} placeholder={`Fase ${i + 1}`} maxLength={40} aria-label={`Nome da fase ${i + 1}`}
                   onChange={(e) => setNomes((S) => ({ ...S, [i]: e.target.value }))} onBlur={() => gravarNome(i)}

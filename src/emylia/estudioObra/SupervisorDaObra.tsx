@@ -52,7 +52,7 @@ export function SupervisorDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   if (!id && !planeia) return null;
 
   return (
-    <section aria-label="Supervisor de obra" className="rounded-3xl border border-border bg-card p-3 shadow-sm sm:p-4">
+    <section aria-label="Supervisor de obra" className="rounded-3xl cartao p-3 sm:p-4">
       <div className="flex flex-wrap items-center gap-3">
         <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-2xl", id ? "bg-amber-100 text-amber-800 dark:bg-amber-950/50 dark:text-amber-300" : "bg-muted text-muted-foreground")} aria-hidden="true">
           <HardHat className="h-5 w-5" />

@@ -233,7 +233,7 @@ export function ProjetoEm3D({ ctx, d, dias = [], abrirTarefa }: { ctx?: Ctx; d: 
     return (
       <div className="space-y-4">
         {seletor}
-        <section aria-label={`A planta da ${dv.toLowerCase()}`} className="space-y-3 rounded-2xl border border-border bg-card p-4">
+        <section aria-label={`A planta da ${dv.toLowerCase()}`} className="space-y-3 rounded-2xl cartao p-4">
           <div>
             <h2 className="text-[15px] font-semibold">Desenhar a planta da {dv.toLowerCase()}</h2>
             <p className="text-sm text-muted-foreground">Com as paredes fechadas, a {dv.toLowerCase()} aparece em 3D, como está. O projeto do Estúdio desta divisão vem depois.</p>
@@ -286,7 +286,7 @@ export function ProjetoEm3D({ ctx, d, dias = [], abrirTarefa }: { ctx?: Ctx; d: 
           </div>
         </div>
         {comModelos && res.ok ? (
-          <div className={cn("overflow-hidden rounded-2xl border border-border", qual === "obra" && plano ? "h-[48vh] min-h-[320px]" : "h-[62vh] min-h-[420px]")}>
+          <div className={cn("overflow-hidden rounded-2xl cartao", qual === "obra" && plano ? "h-[48vh] min-h-[320px]" : "h-[62vh] min-h-[420px]")}>
             {/* 25/11: o visualizador com o 3D simples de reserva, que diz porquê e volta a tentar (Visualizador3DSeguro) */}
             <Visualizador3DSeguro alternativa={simples} refazer={`${qual}|${vista}|${diaSel ?? ""}`} espaco={res.espaco} modelos={res.modelos} vista={vista}
               teto={false} etiquetas={false} descricao={titulo} selecionada={sel} onSelecionar={setSel} porFazer={porFazer} />
@@ -396,7 +396,7 @@ export function ReguaDoTempo({ plano, dias, fim, hoje, dia, setDia }: { plano: P
   const ativas = plano.tasks.map((t, ti) => ({ t, ti })).filter(({ t }) => t.dia <= k && k < t.dia + t.dur);
   const fk = faseDe(k), primeiroDia = segs[0]?.ini ?? 0;
   return (
-    <section aria-label="A obra dia a dia" className="space-y-4 rounded-2xl border border-border bg-card p-4">
+    <section aria-label="A obra dia a dia" className="space-y-4 rounded-2xl cartao p-4">
       {/* o dia escolhido, o reproduzir e voltar a hoje */}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="button" size="icon" className="h-11 w-11 shrink-0 rounded-full" aria-label={aTocar ? "Parar" : "Ver a obra a andar, dia a dia"} onClick={tocar}>
@@ -464,7 +464,7 @@ export function ReguaDoTempo({ plano, dias, fim, hoje, dia, setDia }: { plano: P
             {ativas.map(({ t, ti }) => {
               const T = iconeDaTarefa(t.nome), cor = COR_FASE[t.fase ?? 1];
               return (
-                <li key={ti} className="flex items-center gap-2.5 rounded-xl border border-border bg-background p-2.5" style={{ borderLeft: `4px solid ${cor}` }} title={t.nome}>
+                <li key={ti} className="flex items-center gap-2.5 rounded-xl cartao p-2.5" style={{ borderLeft: `4px solid ${cor}` }} title={t.nome}>
                   <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg" style={{ background: `color-mix(in srgb, ${cor} 12%, transparent)`, color: cor }}><T className="h-[18px] w-[18px]" /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium">{nomeCurtoTarefa(t.nome)}</span>

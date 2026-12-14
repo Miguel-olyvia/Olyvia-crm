@@ -31,7 +31,7 @@ export function AjudantesDaTarefa({ ctx, d, ti, mexe, ocupado }: {
   };
   const n = 1 + todos.length;
   return (
-    <fieldset className="mt-2 rounded-2xl border border-border bg-muted/25 p-3">
+    <fieldset className="mt-2 rounded-2xl cartao bg-muted/25 p-3">
       <legend className="sr-only">Os técnicos de {chefe?.n ?? "o responsável"} nesta tarefa</legend>
       <p className="flex items-center gap-1.5 text-sm font-medium" aria-hidden="true">
         <Users className="h-4 w-4 text-primary" />Com os técnicos de {primeiro}

@@ -41,7 +41,7 @@ export function IndicacoesTarefa({ ctx, d, ti, mexe }: { ctx: Ctx; d: Negocio; t
 
   if (!mexe && !t.nota && !fotos.length) return null;
   return (
-    <section aria-labelledby={`indicacoes-${ti}`} className={cn("space-y-2", !dentro && "rounded-2xl border border-border bg-muted/30 p-3")}>
+    <section aria-labelledby={`indicacoes-${ti}`} className={cn("space-y-2", !dentro && "rounded-2xl cartao bg-muted/30 p-3")}>
       <h3 id={`indicacoes-${ti}`} className={cn("flex items-center gap-1.5 text-sm font-medium", dentro && "sr-only")}><MessageSquareText className="h-4 w-4 text-primary" aria-hidden="true" />Indicações para a equipa</h3>
       {mexe ? (
         <>

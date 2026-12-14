@@ -70,7 +70,7 @@ export function AdendasDaObra({ ctx, d, todas }: { ctx: Ctx; d: Negocio; todas?:
         const T = totaisAdenda(a), dias = diasAdenda(a.linhas);
         return (
           <motion.article key={a.n} aria-label={`Adenda ${a.n}`} initial={reduzir ? false : { opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }}
-            className="space-y-3 rounded-xl border border-border bg-card p-3 sm:p-4">
+            className="space-y-3 rounded-xl cartao p-3 sm:p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-[15px] font-semibold">{deOndeVem(ctx.S, a)}</p>
@@ -218,7 +218,7 @@ function EditarAdenda({ ctx, d, a, fechar }: { ctx: Ctx; d: Negocio; a: Adenda; 
         </div>
         <ul className="space-y-3">
           {L.map((x) => (
-            <li key={x.sid} className="space-y-2 rounded-xl border border-border p-3">
+            <li key={x.sid} className="space-y-2 rounded-xl cartao p-3">
               <p className="text-[15px] font-medium">{x.n}</p>
               {x.livre ? (
                 <div className="grid grid-cols-2 gap-3">

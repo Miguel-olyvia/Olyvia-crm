@@ -10,7 +10,7 @@ const SEL = "h-11 rounded-md border border-input bg-background px-2 text-[15px]"
 export function PainelComposicao({ cfg, onMudar }: { cfg: ComposicaoCozinha; onMudar: (c: ComposicaoCozinha) => void }) {
   const preco = precoComposicao(cfg);
   return (
-    <fieldset className="w-full space-y-2 rounded-xl border border-border p-3">
+    <fieldset className="w-full space-y-2 rounded-xl cartao p-3">
       <legend className="px-1 text-sm font-medium">{cfg.nome}{cfg.ilha ? " (ilha)" : ""}</legend>
       <ol className="space-y-2" aria-label="Módulos da composição">
         {cfg.modulos.map((m, i) => (

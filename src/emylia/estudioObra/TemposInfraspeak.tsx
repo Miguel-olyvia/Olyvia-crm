@@ -37,7 +37,7 @@ export function TemposInfraspeak({ ctx, d, podeMexer, mudar }: { ctx: Ctx; d: Ne
   const porUsar = L.filter((x) => difere(x) && podeMexer(x.ti));
   const tPlano = r2(L.reduce((a, x) => a + x.plano, 0)), tInf = r2(L.reduce((a, x) => a + x.infraspeak, 0));
   return (
-    <section aria-labelledby="tempos-inf" className="rounded-2xl border border-border bg-card p-4">
+    <section aria-labelledby="tempos-inf" className="rounded-2xl cartao p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 id="tempos-inf" className="flex items-center gap-2 text-[15px] font-semibold"><Clock className="h-4 w-4 text-primary" aria-hidden="true" />Tempos pelo Infraspeak</h2>
@@ -51,7 +51,7 @@ export function TemposInfraspeak({ ctx, d, podeMexer, mudar }: { ctx: Ctx; d: Ne
         </div>
       </div>
       {aberto && (
-        <div className="mt-3 overflow-x-auto rounded-xl border border-border">
+        <div className="mt-3 overflow-x-auto rounded-xl cartao">
           <table className="w-full text-sm">
             <thead><tr className="border-b border-border text-left text-muted-foreground">
               <th className="px-3 py-2 font-medium">Tarefa</th><th className="px-3 py-2 text-right font-medium">Plano</th><th className="px-3 py-2 text-right font-medium">Infraspeak</th>

@@ -44,7 +44,7 @@ export function DiasDeTrabalho({ ctx, d, mexe, fazer }: { ctx: Ctx; d: Negocio; 
         <CalendarDays className="mr-1.5 h-4 w-4" aria-hidden="true" />Dias de trabalho<span className={cn("ml-1.5 font-normal", ativo ? "opacity-90" : "text-muted-foreground")}>· {resumoDias(p.trabalho)}</span>
       </Button>
       {aberto && (
-        <div role="dialog" aria-label="Dias de trabalho da obra" className="absolute left-0 top-full z-40 mt-2 w-[min(92vw,26rem)] space-y-3 rounded-2xl border border-border bg-card p-4 shadow-xl">
+        <div role="dialog" aria-label="Dias de trabalho da obra" className="absolute left-0 top-full z-40 mt-2 w-[min(92vw,26rem)] space-y-3 rounded-2xl cartao p-4 shadow-xl">
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-[15px] font-semibold">Dias de trabalho desta obra</p>

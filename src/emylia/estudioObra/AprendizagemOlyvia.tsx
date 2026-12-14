@@ -31,7 +31,7 @@ export function AprendizagemOlyvia({ S, d }: { S: Estado; d: Negocio }) {
   const ultimo = A.erros[A.erros.length - 1], tend = tendenciaDoErro(A.erros);
   const nObras = new Set(A.erros.map((e) => e.negocio)).size;
   return (
-    <section aria-labelledby="aprende-t" className="space-y-3 rounded-3xl border border-border bg-card p-4 sm:p-5">
+    <section aria-labelledby="aprende-t" className="space-y-3 rounded-3xl cartao p-4 sm:p-5">
       <div>
         <h2 id="aprende-t" className="flex items-center gap-2 text-[15px] font-semibold"><Brain className="h-4 w-4 text-primary" aria-hidden="true" />O que a Olyvia aprendeu</h2>
         <p className="text-[15px]">
@@ -78,7 +78,7 @@ export function AprendizagemOlyvia({ S, d }: { S: Estado; d: Negocio }) {
             {[...new Set(LP.filter((x) => x.tarefa).map((x) => x.tarefa!))].map((nome) => {
               const G = LP.filter((x) => x.tarefa === nome), valem = G.filter((x) => x.aplica).length;
               return (
-                <details key={nome} className="group rounded-xl border border-border bg-background">
+                <details key={nome} className="group rounded-xl cartao">
                   <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 px-3 text-[15px]">
                     <span className="min-w-0 flex-1 truncate font-medium">{nome}</span>
                     <span className="shrink-0 text-sm tabular-nums text-muted-foreground">{valem} de {G.length} {G.length === 1 ? "lição entra" : "lições entram"} nos planos novos</span>
@@ -97,7 +97,7 @@ export function AprendizagemOlyvia({ S, d }: { S: Estado; d: Negocio }) {
       )}
 
       {(L.length > 0 || A.catalogo.length > 0 || A.erros.length > 0) && (
-        <details className="group rounded-2xl border border-border">
+        <details className="group rounded-2xl cartao">
           <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-[15px] font-medium">
             As lições, o Catálogo e o erro do motor
             <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />

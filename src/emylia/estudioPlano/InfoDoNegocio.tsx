@@ -16,7 +16,7 @@ function respostas(g: Grupo, f: Record<string, string>): { l: string; v: string 
 
 function Bloco({ titulo, icone, resumo, aberto, children }: { titulo: string; icone: ReactNode; resumo: string; aberto?: boolean; children: ReactNode }) {
   return (
-    <details open={aberto} className="group rounded-2xl border border-border bg-card [&_summary::-webkit-details-marker]:hidden">
+    <details open={aberto} className="group rounded-2xl cartao [&_summary::-webkit-details-marker]:hidden">
       <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-2xl px-4 py-3 outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-primary">
         <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">{icone}</span>
         <span className="min-w-0 flex-1">

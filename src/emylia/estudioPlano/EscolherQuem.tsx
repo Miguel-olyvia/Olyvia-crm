@@ -88,7 +88,7 @@ export function EscolherQuem({ t, p, ocup, outras, dias, desligado, escolher }: 
       </button>
 
       {aberto && (
-        <div className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-2xl border border-border bg-card shadow-2xl motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95">
+        <div className="absolute inset-x-0 top-full z-40 mt-2 overflow-hidden rounded-2xl cartao shadow-2xl motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95">
           {!criar ? <>
             <label className="flex items-center gap-2 border-b border-border px-3">
               <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
