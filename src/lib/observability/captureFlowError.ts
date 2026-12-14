@@ -106,6 +106,9 @@ export type BusinessFlow =
   // perde o que escreveu no formulario.
   | "hr-pessoas-load"
   | "hr-pessoa-write"
+  // Eliminar pessoa (soft delete) e o estado do acesso (conta desativada em Utilizadores).
+  | "hr-pessoa-eliminar"
+  | "hr-pessoa-estado-acesso"
   // Convite de admissao: enviar (autenticado), e o preenchimento publico
   // (sem sessao) que le e submete pelo token. Uma recusa por permissao ou um
   // token invalido/expirado/usado sao respostas legitimas e nao vem para

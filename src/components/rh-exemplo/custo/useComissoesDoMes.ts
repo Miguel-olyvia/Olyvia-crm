@@ -73,7 +73,7 @@ export function useComissoesDoMes(mes: string, pessoaId?: string | null): Comiss
 
   const resposta = ativo ? consulta.data : undefined;
   return {
-    dados: resposta && !resposta.indisponivel ? resposta.dados : null,
+    dados: resposta && resposta.indisponivel === false ? resposta.dados : null,
     aCarregar: loading || (ativo && consulta.isLoading),
     indisponivel: resposta?.indisponivel === true,
     erro: ativo && consulta.error ? (consulta.error as Error).message : null,
