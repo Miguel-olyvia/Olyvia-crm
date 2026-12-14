@@ -68,7 +68,7 @@ All colors MUST be HSL.
 
     /* 14/12 (regra dos cartões, DESIGN.md): as secções são cartões brancos com uma sombra leve sobre uma
        página ligeiramente cinzenta. Sem contorno. */
-    --pagina: 260 20% 97.5%;
+    --pagina: 260 18% 96%;
     --sombra-cartao: 0 1px 2px hsl(262 30% 20% / 0.05), 0 2px 8px -2px hsl(262 30% 20% / 0.09);
     --cartao-dentro: 270 30% 97%;
   }
