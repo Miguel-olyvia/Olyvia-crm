@@ -57,7 +57,7 @@ export function AtualizarMicrotarefas({ ctx, obras, compacto }: { ctx: Ctx; obra
     <section aria-label="Microtarefas das obras" className="mt-5 rounded-xl border border-primary/25 bg-primary/[0.04] px-4 py-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <ListChecks className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-        <p role="status" className="min-w-0 flex-1 text-[15px]">
+        <p role="status" className="min-w-0 flex-1 basis-56 text-[15px]">
           {L.length ? <><span className="font-semibold">Microtarefas:</span> {L.length} {L.length === 1 ? "obra" : "obras"} e {tarefas} {tarefas === 1 ? "tarefa podem" : "tarefas podem"} passar às do Catálogo. O que o técnico marcou fica.</>
             : <>Feito: {feito!.tarefas} {feito!.tarefas === 1 ? "tarefa atualizada" : "tarefas atualizadas"} em {feito!.obras} {feito!.obras === 1 ? "obra" : "obras"}. Fica no histórico de cada uma.</>}
         </p>
