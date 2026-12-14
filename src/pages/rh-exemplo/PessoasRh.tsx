@@ -34,7 +34,6 @@ import { TabelaPessoasRh } from "@/components/rh-exemplo/lista/TabelaPessoasRh";
 import { caminhoDaFicha } from "@/components/rh-exemplo/lista/urlFicha";
 import { NovaPessoaDialogo } from "@/components/rh-exemplo/NovaPessoaDialogo";
 import { PessoasFuncoesTab } from "@/components/rh-exemplo/PessoasFuncoesTab";
-import { SeloExemplo } from "@/components/rh-exemplo/SeloExemplo";
 import { useCompany } from "@/components/rh-exemplo/hooks/useCompany";
 import { useLocaisTrabalho } from "@/components/rh-exemplo/hooks/useLocaisTrabalho";
 import { usePermissions } from "@/components/rh-exemplo/hooks/usePermissions";
@@ -79,7 +78,7 @@ function CabecalhoPessoasRh({ podeCriar, podeGerirAdmissao, podeGerirRegrasFimCo
   ].filter((c) => c.mostrar);
   return (
     <HeroRh
-      titulo={<>{t("hr.pessoas.title")}<SeloExemplo naFaixa /></>}
+      titulo={<>{t("hr.pessoas.title")}</>}
       subtitulo={t("rhForm.lista.sub")}
       resumo={resumo}
       acoes={

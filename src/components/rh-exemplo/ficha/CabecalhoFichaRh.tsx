@@ -5,7 +5,6 @@
 import type { ReactNode } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { SeloExemplo } from "@/components/rh-exemplo/SeloExemplo";
 import { iniciaisDoNome } from "@/components/rh-exemplo/lib/anexosAdmissao";
 import type { EstadoContratoDerivado } from "@/components/rh-exemplo/lib/estadoContrato";
 import type { Pessoa } from "@/components/rh-exemplo/tipos";
@@ -65,7 +64,6 @@ export function CabecalhoFichaRh({ pessoa, subtitulo, fotografiaUrl, temConta, c
           </SheetTitle>
           <SheetDescription className="text-[15px] text-[#DCD0F0]">{subtitulo}</SheetDescription>
           <div className="flex flex-wrap items-center gap-2">
-            <SeloExemplo naFaixa />
             <span className={cn(PILULA_HERO, acessoAtivo ? PILULA_HERO_TONS.cheia : PILULA_HERO_TONS.vidro)}>
               {t(chaveAcesso)}
             </span>

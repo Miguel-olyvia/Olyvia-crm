@@ -1,8 +1,7 @@
-/** O cabeçalho da página «Custos»: título, selo de exemplo, descrição e os dois botões do topo. */
+/** O cabeçalho da página «Custos»: título, descrição e os dois botões do topo. */
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FOCO } from "@/components/ficha-comum/estilosAbas";
-import { SeloExemplo } from "@/components/rh-exemplo/SeloExemplo";
 import { BOTAO_CONTORNO, BOTAO_GRADIENTE, ENTRADA, GRADIENTE } from "@/components/rh-exemplo/visual/estilos";
 import { useTranslation } from "@/hooks/useTranslation";
 import { cn } from "@/lib/utils";
@@ -20,8 +19,8 @@ export function CabecalhoPagina({ aoRegistarAvulso, aoAtribuirEquipamento, podeA
     <div className={cn("flex flex-wrap items-end justify-between gap-4", ENTRADA)}>
       <div className="space-y-2">
         <h1 className="flex flex-wrap items-center gap-3 text-4xl font-extrabold leading-none tracking-[-0.04em] sm:text-[56px]">
-          {/* O gradiente da marca no texto (só o título; o selo fica com as suas cores). */}
-          <span className={cn(GRADIENTE, "bg-clip-text pb-1 text-transparent")}>{t("rhCustos.titulo")}</span> <SeloExemplo />
+          {/* O gradiente da marca no texto (só o título). */}
+          <span className={cn(GRADIENTE, "bg-clip-text pb-1 text-transparent")}>{t("rhCustos.titulo")}</span>
         </h1>
         <p className="text-[15px] text-muted-foreground">{t("rhCustos.sub")}</p>
       </div>

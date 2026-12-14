@@ -5,7 +5,6 @@
  */
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
-import { SeloExemplo } from "@/components/rh-exemplo/SeloExemplo";
 import { FOCO } from "@/components/ficha-comum/estilosAbas";
 import { ESTADOS_CONVITE, caminhoDoConvite } from "@/components/rh-exemplo/convite/estadosConvite";
 import { HeroRh } from "@/components/rh-exemplo/visual/HeroRh";
@@ -17,7 +16,7 @@ function CabecalhoPagina() {
   const { t } = useTranslation();
   return (
     <HeroRh
-      titulo={<>{t("rhAdmIdx.titulo")}<SeloExemplo naFaixa /></>}
+      titulo={<>{t("rhAdmIdx.titulo")}</>}
       subtitulo={t("rhAdmIdx.sub")}
     />
   );
