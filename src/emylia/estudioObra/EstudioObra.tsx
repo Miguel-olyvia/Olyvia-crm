@@ -547,7 +547,8 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
     const L: string[] = [];
     if (viva.prev) {
       const pt = partesDoFeito(p);
-      L.push(`${Math.round(pt.terminado * 100)}%`, `Dia ${Math.min(p.dia + 1, viva.prev.fimPlano)} de ${viva.prev.fimPlano}`);
+      const pv = viva.prev; // o mesmo dia que o anel mostra (passado o plano: «Dia 23 · plano de 21»)
+      L.push(`${Math.round(pt.terminado * 100)}%`, pv.alem > 0 ? `Dia ${pv.fimPlano + pv.alem} · plano de ${pv.fimPlano}` : `Dia ${Math.min(p.dia + 1, pv.fimPlano)} de ${pv.fimPlano}`);
     }
     if (pedidos.length) L.push(`${pedidos.length} ${pedidos.length === 1 ? "precisa" : "precisam"} de ti`);
     const avisos = planeia ? propostas.filter((x) => !eValidacao(x) && modoDa(x, d.obra.agentes) !== "ver").length : 0;
