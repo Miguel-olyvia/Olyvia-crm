@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = vi.fn();
@@ -40,7 +41,7 @@ vi.mock("@/hooks/useRegrasSalariais", () => ({
 
 async function abrir() {
   const { default: Pagina } = await import("./RhConfiguracaoVencimento");
-  render(<Pagina />);
+  render(<MemoryRouter><Pagina /></MemoryRouter>);
 }
 
 describe("RhConfiguracaoVencimento: regras salariais (rota real)", () => {

@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 beforeAll(() => {
@@ -36,7 +37,7 @@ async function abrir() {
   const { default: Pagina } = await import("./RhConfiguracaoVencimento");
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <Pagina />
+      <MemoryRouter><Pagina /></MemoryRouter>
     </QueryClientProvider>,
   );
 }

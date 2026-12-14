@@ -14,6 +14,7 @@
  * activar/desactivar de `ConfiguracaoModelosDocumentos.tsx`.
  */
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -301,7 +302,7 @@ function SeccaoCodigosProcessamento({ podeGerir }: { podeGerir: boolean }) {
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            className="h-11 w-11"
             onClick={() => abrirEditar(codigo)}
             title={t("hr.vencimento.codigos.editar")}
             aria-label={t("hr.vencimento.codigos.editar")}
@@ -311,7 +312,7 @@ function SeccaoCodigosProcessamento({ podeGerir }: { podeGerir: boolean }) {
           <Button
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            className="h-11 w-11"
             onClick={() => alternarActivo(codigo)}
             title={
               codigo.activo
@@ -506,8 +507,19 @@ export default function RhConfiguracaoVencimento() {
   const { t } = useTranslation();
   const { activeCompany, isLoading: companyLoading } = useCompany();
   const { hasPermission, loading: permissionsLoading } = usePermissions();
-  // A aba escolhida: `null` = a de omissão. Controlada para a ligação das horas extra poder levar às regras salariais.
-  const [aba, setAba] = useState<string | null>(null);
+  // A aba escolhida fica no endereço (`?sec=`, 14/12): sem ela (ou com uma que a pessoa não vê) abre a de omissão. Controlada
+  // também para a ligação das horas extra poder levar às regras salariais.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const secPedida = searchParams.get("sec");
+  const setAba = (valor: string) =>
+    setSearchParams(
+      (anterior) => {
+        const proximos = new URLSearchParams(anterior);
+        proximos.set("sec", valor);
+        return proximos;
+      },
+      { replace: true },
+    );
 
   const podeVerCodigos = hasPermission("hr.vencimento.codigos.view");
   const podeGerirCodigos = hasPermission("hr.vencimento.codigos.gerir");
@@ -525,14 +537,15 @@ export default function RhConfiguracaoVencimento() {
   if (!podeVerCodigos && !podeVerSubsidio && !podeVerPeriodo) return <SemAcessoCard className="m-6" />;
 
   const abaOmissao = podeVerCodigos ? "codigos" : podeVerRegras ? "regras" : "periodo";
+  const secVisivel =
+    (secPedida === "codigos" && podeVerCodigos) ||
+    ((secPedida === "regras" || secPedida === "horas-extra" || secPedida === "subsidios") && podeVerRegras) ||
+    (secPedida === "periodo" && podeVerPeriodo);
+  const aba = secVisivel ? secPedida : null;
 
   return (
     <div className={cn("space-y-5", CONTEUDO_CONFIG_RH)}>
-      <div className="space-y-1">
-        <h1 className="text-2xl font-extrabold tracking-[-0.03em] text-violet-950 dark:text-violet-50">{t("hr.vencimento.tituloPagina")}</h1>
-        <p className="text-muted-foreground">{t("hr.vencimento.subtituloPagina")}</p>
-      </div>
-
+      {/* 14/12: sem o <h1> e o subtítulo repetidos (estão no herói do Processamento Salarial). */}
       <Tabs value={aba ?? abaOmissao} onValueChange={setAba} className="space-y-5">
         <TabsList className={LISTA_SEGMENTADA}>
           {podeVerCodigos && (

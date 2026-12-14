@@ -67,7 +67,8 @@ export default function RhProcessamentoSalarial() {
 
       <Tabs value={abaActiva} onValueChange={mudarAba} className="space-y-5">
         <ListaSeparadoresRh>
-          <TabsTrigger value="visao-geral" className={CLASSE_SEPARADOR_RH}>{t("hr.vencimento.abaVisaoGeral")}</TabsTrigger>
+          {/* 14/12: «Resumo» (o mesmo `?tab=visao-geral`); o fecho do período faz-se só no «Cálculo do mês». */}
+          <TabsTrigger value="visao-geral" className={CLASSE_SEPARADOR_RH}>{t("rhProc.abaResumo")}</TabsTrigger>
           <TabsTrigger value="calculo" className={CLASSE_SEPARADOR_RH}>{t("rhFluxosC.proc.aba")}</TabsTrigger>
           <TabsTrigger value="configuracao" className={CLASSE_SEPARADOR_RH}>{t("hr.vencimento.abaConfiguracao")}</TabsTrigger>
         </ListaSeparadoresRh>

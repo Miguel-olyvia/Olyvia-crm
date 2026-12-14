@@ -214,10 +214,25 @@ describe("RH de exemplo: acções que escrevem em memória", () => {
   it("abrir o período do mês no processamento salarial deixa-o aberto", async () => {
     renderEm("/rh-exemplo/processamento-salarial", "/rh-exemplo/processamento-salarial", <RhProcessamentoSalarial />);
     // Setembro ja vem aberto; Outubro (o mes corrente) ainda nao abriu.
-    expect(await screen.findByRole("button", { name: /Fechar período/ })).toBeInTheDocument();
+    // 14/12: no «Resumo» não se fecha; há uma ligação para o «Cálculo do mês», onde está o único botão de fecho.
+    expect(await screen.findByRole("button", { name: /Fechar no Cálculo do mês/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Fechar período/ })).not.toBeInTheDocument();
     fireEvent.change(document.getElementById("hr-processamento-mes") as HTMLInputElement, { target: { value: "2026-10" } });
     fireEvent.click(await screen.findByRole("button", { name: "Abrir período" }));
-    await waitFor(() => expect(screen.getByRole("button", { name: /Fechar período/ })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: /Fechar no Cálculo do mês/ })).toBeInTheDocument());
     expect(lerGestao().periodos.some((p) => p.ano === 2026 && p.mes === 10 && p.estado === "aberto")).toBe(true);
+  });
+
+  it("o separador chama-se «Resumo» (o mesmo ?tab=visao-geral) e ao lado está o «Cálculo do mês» (14/12)", () => {
+    renderEm("/rh-exemplo/processamento-salarial?tab=visao-geral", "/rh-exemplo/processamento-salarial", <RhProcessamentoSalarial />);
+    expect(screen.getByRole("tab", { name: "Resumo", selected: true })).toBeInTheDocument();
+    expect(screen.getByRole("tab", { name: "Cálculo do mês" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Visão geral" })).not.toBeInTheDocument();
+  });
+
+  it("a configuração guarda a sub-aba no endereço (?sec=) e não repete o título (14/12)", () => {
+    renderEm("/rh-exemplo/processamento-salarial?tab=configuracao&sec=periodo", "/rh-exemplo/processamento-salarial", <RhProcessamentoSalarial />);
+    expect(screen.getByRole("tab", { name: "Período da folha", selected: true })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 });

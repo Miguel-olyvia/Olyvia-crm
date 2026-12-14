@@ -14,6 +14,7 @@
  * `RelatorioAssiduidadeMensalOrganizacao.tsx`.
  */
 import { useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -99,7 +100,7 @@ import {
 import type { HrProcessamentoLancamento } from "@/components/rh-exemplo/tipos";
 import { toast } from "@/lib/toast";
 import { conferirFaltasDoFecho } from "@/components/rh-exemplo/hooks/faltasReal";
-import { Eye, Loader2, Lock, Plus, TriangleAlert } from "lucide-react";
+import { ArrowRight, Eye, Loader2, Lock, Plus, TriangleAlert } from "lucide-react";
 import {
   construirResultadosDoFecho,
   MAX_DESCRICAO_LANCAMENTO,
@@ -177,6 +178,14 @@ const FORM_LANCAMENTO_VAZIO = { descricao: "", valor: "", codigoProcessamentoId:
 
 export function ProcessamentoVisaoGeralTab() {
   const { t, language } = useTranslation();
+  // 14/12: o fecho do período faz-se só no «Cálculo do mês» (as mesmas verificações e a mesma RPC); aqui fica uma ligação para lá.
+  const [, setSearchParams] = useSearchParams();
+  const irParaOFecho = () =>
+    setSearchParams((anterior) => {
+      const proximos = new URLSearchParams(anterior);
+      proximos.set("tab", "calculo");
+      return proximos;
+    });
   const locale = localeDaLingua(language);
   const { hasPermission } = usePermissions();
   const { activeCompany } = useCompany();
@@ -560,23 +569,17 @@ export function ProcessamentoVisaoGeralTab() {
                 : t("hr.vencimento.visaoGeral.estadoAberto")}
             </PilulaRh>
             {podeGerirPeriodo && !periodoFechado && (
-              <Button
-                variant="outline" className={cn("min-h-11 aria-disabled:cursor-not-allowed aria-disabled:opacity-50", BOTAO_CONTORNO_TRAVAVEL)} aria-busy={periodoHook.saving}
-                onClick={() => { if (textoBloqueio === null && !periodoHook.saving) setConfirmarFecho(true); }}
-                aria-disabled={textoBloqueio !== null || periodoHook.saving}
-                aria-describedby={textoBloqueio ? "fecho-bloqueio" : undefined}
-              >
+              <Button variant="outline" className={cn("min-h-11", BOTAO_CONTORNO_TRAVAVEL)} onClick={irParaOFecho}>
                 <Lock className="mr-2 h-4 w-4" aria-hidden="true" />
-                {t("hr.vencimento.visaoGeral.fecharPeriodo")}
+                {t("rhProc.resumo.irParaFecho")}
+                <ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" />
               </Button>
             )}
           </div>
         )}
       </div>
 
-      {periodo && podeGerirPeriodo && !periodoFechado && textoBloqueio && (
-        <p id="fecho-bloqueio" role="status" className={NOTA_AVISO}>{textoBloqueio}</p>
-      )}
+      {/* 14/12: o motivo que impede o fecho mostra-se no «Cálculo do mês», ao lado do botão. */}
 
       {periodoHook.loading || pessoasLoading || direitosHook.isLoading ? (
         <div className="flex justify-center py-12">
