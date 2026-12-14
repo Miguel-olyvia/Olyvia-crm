@@ -1138,7 +1138,7 @@
 /* =====================================================================================
    v2 · Analista de Gestão (agente de IA da maquete). Só tokens da app, claro e escuro.
    ===================================================================================== */
-.cg-root .an{position:fixed;top:0;right:0;bottom:0;width:420px;max-width:100vw;z-index:35;display:flex;flex-direction:column;background:hsl(var(--background));color:hsl(var(--foreground));border-left:1px solid hsl(var(--border));box-shadow:var(--shadow-lg);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+.cg-root .an{position:fixed;top:var(--an-top,0px);right:0;bottom:0;width:420px;max-width:100vw;z-index:35;display:flex;flex-direction:column;background:hsl(var(--background));color:hsl(var(--foreground));border-left:1px solid hsl(var(--border));box-shadow:var(--shadow-lg);padding-right:env(safe-area-inset-right,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 /* 09/12 · os botões flutuantes da app (chat interno e assistente: fixos em baixo à direita, 48–56 px + 16–24 px de margem) tapavam a caixa de pergunta,
    o microfone e o «Enviar»: o painel deixa esse espaço livre em baixo. Os botões da app não se mexem. */
 .cg-root .an{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
@@ -1763,7 +1763,12 @@
 
 .cg-root .an-fab{position:fixed;right:var(--an-fab-r);bottom:var(--an-fab-b);z-index:34;display:flex;align-items:center;transform-origin:center;
   transition:opacity .2s,transform .3s cubic-bezier(.2,.9,.25,1),visibility 0s}
-.cg-root.an-on .an-fab{opacity:0;transform:scale(.4);visibility:hidden;pointer-events:none;transition:opacity .16s,transform .2s,visibility 0s linear .2s}
+/* 14/12 · com o painel aberto o rosto fica à vista (por cima do painel) e serve para o fechar: selo «×» */
+.cg-root.an-on .an-fab{z-index:36}
+@media (max-width:760px){.cg-root.an-on .an-fab{z-index:81}}
+.cg-root.an-on .an-btn::after{content:"×";position:absolute;top:-4px;right:-4px;width:20px;height:20px;border-radius:99px;background:hsl(var(--foreground));color:hsl(var(--background));font:700 15px/20px system-ui,sans-serif;text-align:center;box-shadow:0 0 0 2px hsl(var(--background))}
+.cg-root.an-on .an-btn .an-dot{display:none}
+.cg-root.an-on .an-bolha{display:none}
 @media print{.cg-root .an-fab{display:none}}
 
 /* o botão: só o rosto, com brilho do gradiente por trás */

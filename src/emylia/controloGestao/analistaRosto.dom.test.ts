@@ -150,6 +150,22 @@ describe("Analista · botão redondo com rosto", () => {
     expect(raiz.style.getPropertyValue("--an-fab-r")).toBe(""); // ao sair do CG não fica nada
   });
 
+  it("o painel começa por baixo da barra de topo fixa da app (o «fechar» fica à vista) e o rosto continua à vista para fechar", async () => {
+    const top = document.createElement("header"); top.style.position = "fixed"; document.body.appendChild(top);
+    const W = document.documentElement.clientWidth || window.innerWidth;
+    top.getBoundingClientRect = () => ({ left: 0, right: W, top: 0, bottom: 58, width: W, height: 58, x: 0, y: 0, toJSON() {} }) as DOMRect;
+    const raiz = montar(); await espera(10);
+    const b = $<HTMLButtonElement>(raiz, "#anBtn");
+    b.click();
+    expect(raiz.style.getPropertyValue("--an-top")).toBe("58px");
+    expect($(raiz, "#anX")).not.toBeNull();
+    expect(b.hidden).toBe(false);
+    b.click(); // o rosto fecha o painel
+    expect($(raiz, "#an").hidden).toBe(true);
+    parar?.(); parar = null;
+    expect(raiz.style.getPropertyValue("--an-top")).toBe("");
+  });
+
   it("olhos seguem o rato, exceto com movimento reduzido", async () => {
     const raiz = montar(); await espera(40);
     const f = $(raiz, "#anBtn .an-face"); f.getBoundingClientRect = caixa;

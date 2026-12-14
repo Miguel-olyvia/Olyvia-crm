@@ -6736,7 +6736,7 @@ function anView(v) {
 }
 function anOpen(pre, enviar) {
   if (!AN.ok) return;
-  if (!AN.open) { AN.last = document.activeElement; AN.open = true; $("#an").hidden = false; raiz.classList.add("an-on"); $("#anBtn").setAttribute("aria-expanded", "true"); }
+  if (!AN.open) { AN.last = document.activeElement; AN.open = true; try { anFabLugar(); } catch {} $("#an").hidden = false; raiz.classList.add("an-on"); $("#anBtn").setAttribute("aria-expanded", "true"); }
   anInert(); anTags(); anContas(); anView("chat"); if (!anChat().children.length) anVazio(); anMarcarVisto();
   const q = $("#anQ"); if (pre != null) q.value = pre; anAuto();
   setTimeout(() => q.focus(), 30);
@@ -6805,6 +6805,12 @@ function anOlhar() {
 /* o botão fica na mesma linha dos botões redondos da app (chat da equipa e Olyvia: só se leem, não se mexem), à esquerda deles,
    com o mesmo tamanho e o mesmo espaço (12 px); sem nenhum deles à vista, fica no canto */
 function anFabLugar() {
+  // 14/12 · o painel começa por baixo da barra de topo da app (fixa, fora do CG): senão o cabeçalho com o «fechar» fica tapado
+  { const W0 = document.documentElement.clientWidth || window.innerWidth;
+    const hs = [...document.querySelectorAll("header")].filter(h => !raiz.contains(h)).map(h => ({ r: h.getBoundingClientRect(), p: getComputedStyle(h).position }))
+      .filter(x => (x.p === "fixed" || x.p === "sticky") && x.r.height > 0 && x.r.top <= 1 && x.r.right >= W0 - 1);
+    const t = hs.reduce((m, x) => Math.max(m, Math.round(x.r.bottom)), 0);
+    if (t > 0 && t < 200) raiz.style.setProperty("--an-top", t + "px"); else raiz.style.removeProperty("--an-top"); }
   const st = raiz.style, rs = [...document.querySelectorAll("[data-chat-equipa],[data-olyvia] > button")].filter(b => !raiz.contains(b))
     .map(b => b.getBoundingClientRect()).filter(r => r.width > 0 && r.height > 0);
   if (!rs.length) { ["--an-fab-r", "--an-fab-b", "--an-fab-s"].forEach(k => st.removeProperty(k)); raiz.classList.add("an-fab-canto"); return; }
@@ -7625,7 +7631,7 @@ if (typeof opts.servidor === "function") opts.servidor({
   return () => {
     __vivo = false;
     __cmParar(); // 14/12 · simulador das comissões e o pedido do custo do RH
-    window.clearInterval(__anFabT); ["--an-fab-r", "--an-fab-b", "--an-fab-s"].forEach(k => raiz.style.removeProperty(k)); raiz.classList.remove("an-fab-canto"); // 14/12 · botão do Analista
+    window.clearInterval(__anFabT); ["--an-fab-r", "--an-fab-b", "--an-fab-s", "--an-top"].forEach(k => raiz.style.removeProperty(k)); raiz.classList.remove("an-fab-canto"); // 14/12 · botão do Analista
     if (AN.ctl) AN.ctl.abort(); // 07/12 · um pedido ao modelo em curso não continua (nem gasta) depois de sair ou redesenhar
     for (const [alvo, ev, fn, o] of __ouvintes) alvo.removeEventListener(ev, fn, o);
     __ouvintes.length = 0;
