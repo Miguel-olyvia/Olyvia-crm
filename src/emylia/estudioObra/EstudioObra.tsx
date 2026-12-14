@@ -542,7 +542,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
 
   return (
     <NaFrente>
-      <motion.div className="fixed inset-0 flex flex-col overflow-hidden bg-background" role="dialog" aria-modal="true" aria-labelledby="estudio-obra-titulo"
+      <motion.div className="fixed inset-0 flex flex-col overflow-hidden bg-pagina" role="dialog" aria-modal="true" aria-labelledby="estudio-obra-titulo"
         initial={reduzir ? false : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: "easeOut" }}>
         {modoReal() && <LerQuemAssina />}
         {/* ---------------------------------------------------------------- o cabeçalho */}

@@ -245,7 +245,7 @@ export function TudoDoNegocio({ ctx, d, fechar, irPara }: { ctx: Ctx; d: Negocio
 
   return (
     <NaFrente>
-      <motion.div role="dialog" aria-modal="true" aria-labelledby="tudo-titulo" className="fixed inset-0 flex flex-col bg-background"
+      <motion.div role="dialog" aria-modal="true" aria-labelledby="tudo-titulo" className="fixed inset-0 flex flex-col bg-pagina"
         initial={reduzir ? false : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
         {/* ---------------------------------------------------------------- o cabeçalho: voltar, o nome e a pesquisa */}
         <header className="border-b border-border bg-card/95 backdrop-blur">

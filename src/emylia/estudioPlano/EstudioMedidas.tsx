@@ -77,7 +77,7 @@ export function EstudioMedidas({ ctx, d, fechar }: { ctx: Ctx; d: Negocio; fecha
 
   return (
     <NaFrente>
-      <motion.div role="dialog" aria-modal="true" aria-labelledby="estudio-medidas-titulo" className="fixed inset-0 flex flex-col bg-background"
+      <motion.div role="dialog" aria-modal="true" aria-labelledby="estudio-medidas-titulo" className="fixed inset-0 flex flex-col bg-pagina"
         initial={reduzir ? false : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22 }}>
         <header className="flex items-center gap-3 border-b border-border bg-card px-4 py-3">
           <Button type="button" variant="ghost" className="min-h-11" aria-label="Voltar" onClick={fechar}><ArrowLeft className="h-5 w-5" /></Button>

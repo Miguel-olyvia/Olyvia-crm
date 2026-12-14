@@ -281,7 +281,7 @@ export function EstudioPlano({ ctx, d, fechar, voltar = "Voltar ao negócio" }: 
 
   return (
     <NaFrente>
-      <motion.div className="fixed inset-0 flex flex-col overflow-hidden bg-background" role="dialog" aria-modal="true" aria-labelledby="estudio-plano-titulo"
+      <motion.div className="fixed inset-0 flex flex-col overflow-hidden bg-pagina" role="dialog" aria-modal="true" aria-labelledby="estudio-plano-titulo"
         initial={reduzir ? false : { opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.25, ease: "easeOut" }}>
         {/* ---------------------------------------------------------------- o cabeçalho */}
         <header className="border-b border-border bg-card/95 backdrop-blur">
