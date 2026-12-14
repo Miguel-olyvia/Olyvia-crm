@@ -5,6 +5,7 @@
 // que não mudou não se volta a desenhar: a impressão digital da cena encontra o pedido que já existe.
 // 14/12 (Rúben: «ter opção para apagar o 3d realista para gerar de novo»): com o 360 pronto, quem planeia a obra (negocios.obra.planear)
 // tem «Apagar e gerar de novo» e «Apagar», com confirmação. As fotos saem do Storage e os pedidos da fila (apagarRender).
+// 14/12: no modo de teste do super admin, a partida (Partida.tsx): um vulto no reflexo do espelho, guardado à parte.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import {
@@ -16,7 +17,9 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { cn } from "@/lib/utils";
 import type { ResLegado } from "../planta3d/ligacao";
 import { impressaoDoPedido, pedidoRender, type PedidoRender } from "./cenaRender";
+import { useModoTeste } from "../real/modoTeste";
 import { Panorama360 } from "./Panorama360";
+import { Partida } from "./Partida";
 import { apagarRender, assinarRender, fotosDoPedido, lerEstadoRender, pedirRender, trabalhadorLigado, type EstadoRender, type FotosRender, type PedidoVisto } from "./renderReal";
 
 const ESPERA_MS = 4000;
@@ -64,6 +67,8 @@ function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: numbe
   const [aApagar, setAApagar] = useState<null | "so" | "deNovo">(null);
   const [apagando, setApagando] = useState(false);
   const [erroApagar, setErroApagar] = useState<string | null>(null);
+  // a partida: só com o modo de teste ligado para quem entrou (super admin); a base também só a aceita do super admin
+  const modoTeste = useModoTeste();
 
   /** Lê o estado e dá o passo que falta: pedir, entregar os links de envio ou só esperar. */
   const avancar = useCallback(async (novoPedido: boolean) => {
@@ -201,6 +206,7 @@ function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: numbe
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
+        {modoTeste && <Partida numero={numero} divisao={divisao} cena={cena} />}
         {anterior && fotosAnteriores?.id === anterior.id && (
           <section aria-label="A última vista" className="space-y-2 border-t border-border pt-4">
             <h3 className="text-[15px] font-semibold">A última vista, de {dataHora(anterior.acabou_em)}</h3>
