@@ -84,7 +84,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
   ) : <span className="inline-flex rounded-full border border-border px-2.5 py-1 text-xs">{nomeDe(m)} <span className="text-muted-foreground">· {rotuloDe(m) || "sem ofício"}</span></span>;
 
   return (
-    <section aria-label="As equipas" className="space-y-3 rounded-2xl border border-border bg-card p-4">
+    <section aria-label="As equipas" className="space-y-3 rounded-2xl bg-card p-4 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-[15px] font-semibold"><Users className="h-4 w-4 text-primary" aria-hidden="true" />As equipas</p>
@@ -104,7 +104,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
 
       {/* «Juntar uma equipa» (no cabeçalho do separador): escolher qual */}
       {pedirEquipa && !distribuir && (
-        <div className="space-y-2 rounded-xl border border-primary/30 bg-primary/[0.03] p-3">
+        <div className="space-y-2 rounded-xl bg-primary/[0.05] p-3">
           <div className="flex items-center justify-between gap-2">
             <p className="text-[15px] font-semibold">Que equipa vem para esta obra?</p>
             <button type="button" aria-label="Fechar" onClick={fecharPedido} className="grid h-10 w-10 place-items-center rounded-lg hover:bg-muted"><X className="h-4 w-4" /></button>
@@ -113,7 +113,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
             <ul className="grid gap-1.5 sm:grid-cols-2">
               {ativas.map((e) => (
                 <li key={e.id}>
-                  <button type="button" onClick={() => setDistribuir(e)} className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 text-left text-sm hover:border-primary">
+                  <button type="button" onClick={() => setDistribuir(e)} className="flex min-h-12 w-full items-center justify-between gap-2 rounded-xl bg-card px-3 text-left text-sm hover:bg-primary/[0.06]">
                     <span className="min-w-0"><span className="block font-semibold">{e.nome}</span><span className="block truncate text-xs text-muted-foreground">{e.membros.map((m) => nomeDe(m).split(" ")[0]).join(", ")}</span></span>
                     <span className="text-xs text-primary">Ver a distribuição</span>
                   </button>
@@ -133,7 +133,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
             const n = tarefasDe(e), oc = e.membros.map((m) => ({ m, dias: ocupados(m) })), presos = oc.filter((x) => x.dias > 0);
             const reserva = !n && (d.obra.equipasReserva ?? []).includes(e.id);
             return (
-              <li key={e.id} className={cn("rounded-xl border p-3", n || reserva ? "border-primary/40 bg-primary/[0.04]" : "border-border")}>
+              <li key={e.id} className={cn("rounded-xl p-3", n || reserva ? "bg-primary/[0.06]" : "bg-muted/40")}>
                 <div className="flex flex-wrap items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="text-[15px] font-semibold">{e.nome}{n > 0 && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">nesta obra · {n} {n === 1 ? "tarefa" : "tarefas"}</span>}{reserva && <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">nesta obra · reserva</span>}</p>
@@ -177,7 +177,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
                           </ul>
                         )}
                         {planeia && aberto && (
-                          <div className="ml-3 mt-1.5 space-y-2 rounded-xl border border-primary/30 bg-primary/[0.03] p-2.5">
+                          <div className="ml-3 mt-1.5 space-y-2 rounded-xl bg-card p-2.5">
                             <p className="text-xs text-muted-foreground">Os técnicos de {nomeDe(m).split(" ")[0]} aparecem por baixo dele no plano «Por técnico» e podem ficar com as microtarefas das tarefas dele.</p>
                             {livres.length > 0 && (
                               <div className="flex flex-wrap items-center gap-1.5">
@@ -248,7 +248,7 @@ function DistribuirEquipa({ ctx, d, equipa, fechar }: { ctx: Ctx; d: Negocio; eq
   const aplicar = () => { run(() => { A.associarEquipa(d.id, equipa, proposta.map((x) => ({ ti: x.ti, para: escolha[x.ti] }))); if (reserva) A.equipaReserva(d.id, equipa, false); }); fechar(); };
   const entrarReserva = () => { run(() => { A.equipaReserva(d.id, equipa, true); }); fechar(); };
   return (
-    <div aria-label={`Distribuir as tarefas pela ${equipa.nome}`} className="space-y-3 rounded-xl border border-primary/30 bg-primary/[0.03] p-3">
+    <div aria-label={`Distribuir as tarefas pela ${equipa.nome}`} className="space-y-3 rounded-xl bg-primary/[0.05] p-3">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-[15px] font-semibold">A {equipa.nome} nesta obra: a distribuição proposta</p>
@@ -268,7 +268,7 @@ function DistribuirEquipa({ ctx, d, equipa, fechar }: { ctx: Ctx; d: Negocio; eq
       {!proposta.length ? <p className="text-sm text-muted-foreground">{deOutras.n && !tirarDeOutras
         ? `O que esta equipa faz já está com ${deOutras.equipas.length ? deOutras.equipas.map((x) => `a ${x}`).join(", ") : "outras equipas"}. Pode entrar na obra como reserva, sem tarefas.`
         : `Nesta obra não há tarefas por começar do que esta equipa faz (${[...new Set(equipa.membros.map(oficioDe).filter(Boolean))].join(", ") || "sem ofícios"}). Pode entrar como reserva.`}</p> : (
-        <ul className="max-h-[50vh] divide-y divide-border overflow-y-auto rounded-xl border border-border bg-card">
+        <ul className="max-h-[50vh] divide-y divide-border overflow-y-auto rounded-xl bg-card">
           {proposta.map((x) => (
             <li key={x.ti} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
               <span className="min-w-0 flex-1">{nomeNoPlano(p, p.tasks[x.ti])}<span className="text-xs text-muted-foreground"> · {Math.round(x.h * 10) / 10} h{x.de ? ` · era ${nomeDe(x.de).split(" ")[0]}` : ""}</span>
@@ -308,7 +308,7 @@ function EditarEquipa({ equipa, fechar }: { equipa: EquipaObra | null; fechar: (
     if (e) setErro(e); else fechar();
   };
   return (
-    <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/[0.03] p-3">
+    <div className="space-y-3 rounded-xl bg-primary/[0.05] p-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[15px] font-semibold">{equipa ? `Editar a ${equipa.nome}` : "Nova equipa"}</p>
         <button type="button" aria-label="Fechar" onClick={fechar} className="grid h-10 w-10 place-items-center rounded-lg hover:bg-muted"><X className="h-4 w-4" /></button>

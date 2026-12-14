@@ -39,9 +39,9 @@ type Vista = { v: "equipa" } | { v: "juntar" } | { v: "criar" } | { v: "pessoa";
 const CAMPO = "h-11 w-full rounded-xl border border-input bg-background px-3 text-[15px] outline-none transition-shadow placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25";
 /** No telemóvel: uma folha que sobe de baixo e ocupa o ecrã; no computador, a janela ao centro. */
 const FOLHA = cn(
-  "flex max-h-[88dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl",
+  "flex max-h-[88dvh] flex-col gap-0 overflow-hidden border-0 p-0 sm:max-w-xl",
   "max-sm:bottom-0 max-sm:left-0 max-sm:top-auto max-sm:h-[96dvh] max-sm:max-h-[96dvh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0",
-  "max-sm:rounded-b-none max-sm:rounded-t-2xl max-sm:border-x-0 max-sm:border-b-0",
+  "max-sm:rounded-b-none max-sm:rounded-t-2xl",
   "max-sm:data-[state=open]:slide-in-from-bottom-full max-sm:data-[state=open]:slide-in-from-left-0 max-sm:data-[state=open]:zoom-in-100",
   "max-sm:data-[state=closed]:slide-out-to-bottom-full max-sm:data-[state=closed]:slide-out-to-left-0 max-sm:data-[state=closed]:zoom-out-100",
 );
@@ -190,12 +190,12 @@ function VistaEquipa({ e, diasOcupados, abrirPessoa, juntar, criar, fechar }: {
     <div className="space-y-5">
       <div className="grid grid-cols-2 gap-2">
         <button type="button" onClick={juntar}
-          className="flex min-h-14 items-center gap-2.5 rounded-2xl border border-primary/40 bg-primary/[0.04] px-3 text-left text-sm font-semibold hover:border-primary">
+          className="flex min-h-14 items-center gap-2.5 rounded-2xl bg-primary/[0.07] px-3 text-left text-sm font-semibold hover:bg-primary/[0.12]">
           <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Users className="h-4 w-4" /></span>
           <span className="leading-tight">Juntar quem já existe</span>
         </button>
         <button type="button" onClick={criar}
-          className="flex min-h-14 items-center gap-2.5 rounded-2xl border border-border px-3 text-left text-sm font-semibold hover:border-primary/50">
+          className="flex min-h-14 items-center gap-2.5 rounded-2xl bg-muted/50 px-3 text-left text-sm font-semibold hover:bg-muted">
           <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-muted text-foreground/70"><UserPlus className="h-4 w-4" /></span>
           <span className="leading-tight">Criar novo</span>
         </button>
@@ -208,7 +208,7 @@ function VistaEquipa({ e, diasOcupados, abrirPessoa, juntar, criar, fechar }: {
             {linhas.map(({ id, chefe }) => {
               const t = tecDe(id), n = nomeDe(id), dias = diasOcupados(id);
               return (
-                <li key={id} className={cn("rounded-2xl border border-border p-3", chefe && "ml-5 border-dashed")}>
+                <li key={id} className={cn("rounded-2xl bg-muted/40 p-3", chefe && "ml-5 bg-muted/25")}>
                   <div className="flex items-start gap-3">
                     <Avatar nome={n} apagado={!t} />
                     <div className="min-w-0 flex-1 space-y-1">
@@ -226,7 +226,7 @@ function VistaEquipa({ e, diasOcupados, abrirPessoa, juntar, criar, fechar }: {
                     </div>
                   </div>
                   {aTirar === id && (
-                    <div role="group" aria-label={`Confirmar: tirar ${n}`} className="mt-3 space-y-2 rounded-xl bg-destructive/[0.06] p-3">
+                    <div role="group" aria-label={`Confirmar: tirar ${n}`} className="mt-3 space-y-2 rounded-xl bg-card p-3">
                       <p className="text-sm">Tirar <b>{primeiro(n)}</b> da {e.nome}? As tarefas que já tem nas obras ficam com {primeiro(n)}. A ficha no RH não muda.</p>
                       <div className="flex flex-wrap justify-end gap-2">
                         <Button type="button" variant="ghost" className="min-h-11" onClick={() => setATirar(null)}>Cancelar</Button>
@@ -341,7 +341,7 @@ function JuntarExistentes({ e, equipas, diasOcupados }: { e: EquipaObra; equipas
       ) : (
         <ul className="space-y-2" aria-label="Pessoas para juntar">
           {vistos.map((c) => (
-            <li key={c.id} className={cn("rounded-2xl border p-3", aPassar === c.id ? "border-primary/40" : "border-border")}>
+            <li key={c.id} className={cn("rounded-2xl p-3", aPassar === c.id ? "bg-primary/[0.06]" : "bg-muted/40")}>
               <div className="flex items-start gap-3">
                 <Avatar nome={c.nome} apagado={!c.tecnico} />
                 <div className="min-w-0 flex-1 space-y-1">
@@ -364,7 +364,7 @@ function JuntarExistentes({ e, equipas, diasOcupados }: { e: EquipaObra; equipas
                 )}
               </div>
               {aPassar === c.id && c.equipa && (
-                <div role="group" aria-label={`Confirmar: passar ${c.nome}`} className="mt-3 space-y-2 rounded-xl bg-primary/[0.05] p-3">
+                <div role="group" aria-label={`Confirmar: passar ${c.nome}`} className="mt-3 space-y-2 rounded-xl bg-card p-3">
                   <p className="text-sm">{primeiro(c.nome)} está na <b>{c.equipa.nome}</b>. Uma pessoa só pode estar numa equipa: sai de lá e entra na {e.nome}.</p>
                   <div className="flex flex-wrap justify-end gap-2">
                     <Button type="button" variant="ghost" className="min-h-11" onClick={() => setAPassar(null)}>Cancelar</Button>
@@ -437,7 +437,7 @@ function CriarNovo({ e, oficios, aoCriarOficio, completa, criado }: {
         <input autoFocus value={nome} onChange={(ev) => setNome(ev.target.value)} maxLength={120} autoComplete="off" placeholder="Nome e apelido" className={CAMPO} />
         {nome.trim() && !nome.trim().includes(" ") && <span className="text-xs font-normal text-muted-foreground">Sem apelido, fica «{nome.trim()} {e.nome}».</span>}
       </label>
-      <div className="rounded-2xl border border-border bg-muted/30 p-3 sm:p-4">
+      <div className="rounded-2xl bg-muted/40 p-3 sm:p-4">
         <FuncoesDoTecnico n={1} lista={lista} escolhidas={faz} mudar={setFaz} criarFuncao={criarFuncao} />
       </div>
       <label className="grid gap-1.5 text-sm font-medium">

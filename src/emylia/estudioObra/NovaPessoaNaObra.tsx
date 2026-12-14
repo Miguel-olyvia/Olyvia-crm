@@ -87,13 +87,13 @@ export default function NovaPessoaNaObra({ aberto, fechar, oficios = [], aoCriar
             </DialogHeader>
             <div className="grid gap-3">
               <button type="button" onClick={() => setModo("rapida")}
-                className="flex items-start gap-3 rounded-2xl border border-primary/40 bg-primary/[0.04] p-4 text-left hover:border-primary">
+                className="flex items-start gap-3 rounded-2xl bg-primary/[0.07] p-4 text-left hover:bg-primary/[0.12]">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Zap className="h-5 w-5" aria-hidden="true" /></span>
                 <span><b className="block text-[15px] font-semibold">Criação rápida</b>
                   <span className="text-sm text-muted-foreground">A empresa subcontratada e os técnicos dela, com o que fazem. Entram logo nas equipas; o resto completa-se depois no RH.</span></span>
               </button>
               <button type="button" onClick={() => setModo("completa")}
-                className="flex items-start gap-3 rounded-2xl border border-border p-4 text-left hover:border-primary/50">
+                className="flex items-start gap-3 rounded-2xl bg-muted/50 p-4 text-left hover:bg-muted">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground"><ClipboardList className="h-5 w-5" aria-hidden="true" /></span>
                 <span><b className="block text-[15px] font-semibold">Completa</b>
                   <span className="text-sm text-muted-foreground">A ficha toda do RH: documentos, contrato, retribuição e o convite para a conta.</span></span>
@@ -281,7 +281,7 @@ function CriacaoRapida({ oficios, voltar, criarPessoa, criado, aoCriarOficio, de
         <section aria-labelledby="rapida-t-tecnicos" className="space-y-3">
           <h3 id="rapida-t-tecnicos" className="flex items-center gap-2 text-sm font-semibold"><Passo n={2} />{dentroDe ? `Técnicos de ${dentroDe.nome}` : "Técnicos da empresa"}</h3>
           {tecnicos.map((t, i) => (
-            <div key={t.chave} className="space-y-3 rounded-2xl border border-border bg-muted/30 p-3 sm:p-4">
+            <div key={t.chave} className="space-y-3 rounded-2xl bg-muted/40 p-3 sm:p-4">
               <div className="flex items-center gap-2">
                 <span aria-hidden="true" className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-semibold", t.nome.trim() ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>
                   {t.nome.trim() ? iniciais(t.nome) : i + 1}
@@ -296,7 +296,7 @@ function CriacaoRapida({ oficios, voltar, criarPessoa, criado, aoCriarOficio, de
             </div>
           ))}
           <button type="button" onClick={() => setTecnicos((L) => [...L, { chave: Math.max(...L.map((x) => x.chave)) + 1, nome: "", faz: [] }])}
-            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-border text-sm font-medium text-muted-foreground hover:border-primary/50 hover:text-foreground">
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-muted/40 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
             <UserPlus className="h-4 w-4" aria-hidden="true" />Juntar outro técnico
           </button>
         </section>
@@ -613,7 +613,7 @@ export function FichaDoTecnico({ tecnico, oficios = [], fechar, aoGravar, aoCria
                 </div>
               </div>
             )}
-            <div className="rounded-2xl border border-border bg-muted/30 p-3 sm:p-4">
+            <div className="rounded-2xl bg-muted/40 p-3 sm:p-4">
               <FuncoesDoTecnico n={1} lista={lista} escolhidas={escolhidas} fixas={fixas} mudar={setEscolhidas} criarFuncao={criarFuncao} />
             </div>
             {fixas.length > 0 && <p className="text-xs text-muted-foreground">As funções com cadeado vêm do cargo no RH: mudam-se no cargo.</p>}
