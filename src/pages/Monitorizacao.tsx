@@ -289,13 +289,14 @@ function Aviso({ children, onTirar }: { children: React.ReactNode; onTirar(): vo
 
 type Lista<T> = { linhas: T[] | null; erro: string | null; aLer: boolean; total: number; mais(): void };
 
-function Estado<T>({ l, vazio, children }: { l: Lista<T>; vazio: string; children: React.ReactNode }) {
+/** children é uma função: a lista só se monta quando há linhas (montada antes, lia null). */
+function Estado<T>({ l, vazio, children }: { l: Lista<T>; vazio: string; children: (linhas: T[]) => React.ReactNode }) {
   if (l.erro) return <p role="alert" className="rounded-2xl border border-destructive/40 bg-destructive/5 p-4 text-destructive">Não foi possível ler: {l.erro}</p>;
   if (!l.linhas) return <p className="py-10 text-center text-muted-foreground">A ler…</p>;
   if (!l.linhas.length) return <p className="rounded-2xl border border-dashed border-border py-10 text-center text-muted-foreground">{vazio}</p>;
   return (
     <>
-      {children}
+      {children(l.linhas)}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
         <span>{n(l.linhas.length)} de {n(l.total)}</span>
         {l.linhas.length < l.total && (
@@ -318,8 +319,9 @@ function ListaEntradas({ l, nomePag, mostrarEmpresa }: { l: Lista<LinhaEntrada>;
   const [aberta, setAberta] = useState<string | null>(null);
   return (
     <Estado l={l} vazio="Nenhuma entrada neste período.">
+      {(linhas) => (
       <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
-        {l.linhas!.map((e) => {
+        {linhas.map((e) => {
           const on = aberta === e.entrada;
           return (
             <li key={e.entrada}>
@@ -343,6 +345,7 @@ function ListaEntradas({ l, nomePag, mostrarEmpresa }: { l: Lista<LinhaEntrada>;
           );
         })}
       </ul>
+      )}
     </Estado>
   );
 }
@@ -380,8 +383,9 @@ function ListaPessoas({ l, onEscolher }: { l: Lista<LinhaPessoa>; onEscolher(id:
   const max = Math.max(1, ...(l.linhas ?? []).map((p) => p.segundos));
   return (
     <Estado l={l} vazio="Ninguém usou a Olyvia neste período.">
+      {(linhas) => (
       <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
-        {l.linhas!.map((p) => (
+        {linhas.map((p) => (
           <li key={p.user_id}>
             <button type="button" onClick={() => onEscolher(p.user_id)}
               className={cn("flex min-h-11 w-full items-center gap-3 px-3 py-2.5 text-left text-sm hover:bg-muted/60 sm:px-4", FOCO)}>
@@ -401,6 +405,7 @@ function ListaPessoas({ l, onEscolher }: { l: Lista<LinhaPessoa>; onEscolher(id:
           </li>
         ))}
       </ul>
+      )}
     </Estado>
   );
 }
@@ -409,8 +414,9 @@ function ListaPaginas({ l, nomePag }: { l: Lista<LinhaPagina>; nomePag(p: string
   const max = Math.max(1, ...(l.linhas ?? []).map((p) => p.segundos));
   return (
     <Estado l={l} vazio="Nenhuma página aberta neste período.">
+      {(linhas) => (
       <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border">
-        {l.linhas!.map((p) => (
+        {linhas.map((p) => (
           <li key={p.pagina} className="flex items-center gap-3 px-3 py-2.5 text-sm sm:px-4">
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium">{nomePag(p.pagina)}</span>
@@ -425,6 +431,7 @@ function ListaPaginas({ l, nomePag }: { l: Lista<LinhaPagina>; nomePag(p: string
           </li>
         ))}
       </ul>
+      )}
     </Estado>
   );
 }
