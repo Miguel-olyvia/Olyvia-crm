@@ -20,9 +20,9 @@ export function BotoesPassos({ L, pos, anular, refazer, voltarAte }: { L: PassoB
   const ant = L[pos - 1], prox = L[pos];
   const tAnular = ant ? (ant.pode ? `Anular: ${ant.texto}` : `Não se anula: ${ant.texto}`) : "Nada para anular";
   const tRefazer = prox ? `Refazer: ${prox.texto}` : "Nada para refazer";
-  const botao = "grid h-11 w-11 place-items-center rounded-xl text-foreground transition-colors hover:bg-muted disabled:opacity-35 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const botao = "grid h-11 w-11 place-items-center rounded-xl text-foreground transition-colors hover:bg-botao-suave-hover disabled:opacity-35 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
   return (
-    <div ref={caixa} className="relative inline-flex items-center rounded-xl border border-input bg-background" role="group" aria-label="Anular e refazer">
+    <div ref={caixa} className="relative inline-flex items-center rounded-xl bg-botao-suave" role="group" aria-label="Anular e refazer">
       <button type="button" className={botao} disabled={!ant} onClick={anular} aria-label={`${tAnular} (Ctrl+Z)`} title={`${tAnular} (Ctrl+Z)`}>
         {ant && !ant.pode ? <Lock className="h-4 w-4 text-amber-600" aria-hidden="true" /> : <Undo2 className="h-4 w-4" aria-hidden="true" />}
       </button>
