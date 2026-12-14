@@ -45,6 +45,12 @@ export interface DadosRetribuicaoDoMes {
   horasContratuais?: number | null;
   /** A retribuicao separada em partes (do processamento vivo ou do gravado no fecho); ausente = sem decomposicao (estimativa ou sem retribuicao). */
   decomposicao?: DecomposicaoRetribuicao | null;
+  /**
+   * So com `estimativa` «estimado»: o calculo do MESMO motor do processamento com a versao estimada pelo salario do cargo
+   * (`versaoEstimadaPeloCargo`): o total sem pontuais e as partes (IHT, subsidio de alimentacao, ...). Ausente = a estimativa
+   * e so o salario base do cargo, como antes.
+   */
+  calculoEstimado?: { retribuicaoMes: number | null; decomposicao: DecomposicaoRetribuicao | null } | null;
 }
 
 /** As horas por semana da base do custo por hora previsto: as do contrato, se as ha; senao as derivadas do planeado. */
@@ -69,6 +75,8 @@ export function pessoaParaCusto(
   // A estimativa so vale para quem NAO tem retribuicao: com ela, nada muda.
   const estimativa = dados.retribuicaoMes === null ? dados.estimativa : undefined;
   const estimado = estimativa?.estado === "estimado" ? estimativa : null;
+  // A estimativa pelo motor do processamento (salario do cargo + o resto das retribuicoes); sem ela, so o salario base.
+  const doMotor = estimado && dados.calculoEstimado && dados.calculoEstimado.retribuicaoMes !== null ? dados.calculoEstimado : null;
   return {
     pessoaId: pessoa.id,
     nome: pessoa.nome_completo,
@@ -78,12 +86,12 @@ export function pessoaParaCusto(
     filialId: filial?.id ?? null,
     filial: filial?.name ?? null,
     tipoContrato: dados.tipoContrato ?? null,
-    retribuicaoMes: estimado ? estimado.salario : dados.retribuicaoMes,
+    retribuicaoMes: doMotor ? doMotor.retribuicaoMes : estimado ? estimado.salario : dados.retribuicaoMes,
     seguroPct: cargoDoCatalogo?.seguro_acidentes_pct ?? null,
     // Num mes fechado o seguro e o do cargo de HOJE; de quem so existe no gravado nao se sabe o cargo.
     ...(pessoa.soNoGravado ? { seguroDesconhecido: true } : {}),
-    // A decomposicao so vale para uma retribuicao real: a estimativa pelo cargo e toda salario base.
-    decomposicao: estimado || dados.retribuicaoMes === null ? null : (dados.decomposicao ?? null),
+    // A decomposicao de uma retribuicao real, ou a do motor com a versao estimada; a estimativa so pelo salario e toda salario base.
+    decomposicao: doMotor ? doMotor.decomposicao : estimado || dados.retribuicaoMes === null ? null : (dados.decomposicao ?? null),
     ...(estimado ? { estimadoPeloCargo: { cargo: estimado.cargo || (cargo ?? ""), salario: estimado.salario } } : {}),
     ...(estimativa?.estado === "sem" ? { razaoSemValor: estimativa.razao } : {}),
     horasSemanais: horasSemanaisDaBase(dados.horasContratuais, dados.planeadoMinutos, mes),

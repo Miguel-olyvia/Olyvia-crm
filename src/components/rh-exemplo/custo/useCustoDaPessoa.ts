@@ -21,7 +21,9 @@ import type { HrCargoPeriodo } from "@/components/rh-exemplo/lib/cargosPeriodos"
 import type { LinhaCusto, PessoaParaCusto } from "@/components/rh-exemplo/lib/custoOrganizacao";
 import { useCalculoRealDaPessoa, useCalculoRealDoMes } from "@/components/rh-exemplo/processamento/useCalculoReal";
 import type { Pessoa } from "@/components/rh-exemplo/tipos";
-import type { EstimativaCargo } from "@/components/rh-exemplo/lib/estimativaCusto";
+import { versaoEstimadaPeloCargo, type EstimativaCargo } from "@/components/rh-exemplo/lib/estimativaCusto";
+import type { RetribuicaoVigenteLinha } from "@/components/rh-exemplo/hooks/useRetribuicoesVigentesDaOrganizacao";
+import type { ResultadoCalculoReal } from "@/components/rh-exemplo/processamento/calculoReal";
 import { custoDaPessoa, linhasDaOrganizacao, type CustoDaPessoa } from "./custoLido";
 import { pessoaDaLinhaGravada, valoresDoFecho } from "./custoFechado";
 import {
@@ -42,6 +44,26 @@ const SEM_PERIODOS: readonly HrCargoPeriodo[] = [];
 function estimativaDoMes(pessoa: Pessoa, cargos: Parameters<typeof estimativaDaPessoa>[1], periodos: readonly HrCargoPeriodo[], mes: string, periodosError: boolean): EstimativaCargo {
   return periodosError ? { estado: "sem", razao: "erro_periodos" } : estimativaDaPessoa(pessoa, cargos, periodos, mes);
 }
+
+/**
+ * Quem NAO tem nenhuma retribuicao (`valorBase === null`) e tem estimativa pelo cargo: o custo vem do MESMO motor do
+ * processamento com a versao estimada (salario do cargo + IHT, subsidio de alimentacao, ... pelas regras da organizacao).
+ * `calcular` e o `calcularEstimadoSemRetribuicao` do calculo real; ausente, ou sem resultado, fica a estimativa so pelo salario.
+ * Nunca muda o resultado real (o processamento): so o que os Custos mostram.
+ */
+function calculoEstimadoDe(
+  real: ResultadoCalculoReal,
+  estimativa: EstimativaCargo | undefined,
+  pessoaId: string,
+  mes: string,
+  calcular: ((versao: RetribuicaoVigenteLinha) => ResultadoCalculoReal | null) | undefined,
+): DadosCalculoEstimado | undefined {
+  if (real.valorBase !== null || estimativa?.estado !== "estimado" || !calcular) return undefined;
+  const r = calcular(versaoEstimadaPeloCargo(pessoaId, estimativa, mes));
+  return r ? { retribuicaoMes: retribuicaoSemPontuais(r), decomposicao: decomposicaoDoResultado(r.resultado) } : undefined;
+}
+
+type DadosCalculoEstimado = { retribuicaoMes: number | null; decomposicao: DecomposicaoRetribuicao | null };
 
 /** AAAA-MM -> [ano, mes]. */
 export const dividirMes = (mes: string): [number, number] => {
@@ -83,6 +105,8 @@ export function useCustoDaPessoa(pessoa: Pessoa, mes: string): CustoLidoDaPessoa
   const gravados = useProcessamentoResultados(periodo?.id, fechado);
   // Num mes fechado o calculo vivo nem se le: o `resultado` so existe no periodo aberto (ou sem periodo).
   const resultado = fechado ? null : calculo.resultado;
+  // So para a estimativa de quem nao tem retribuicao (mes vivo): o mesmo motor com a versao do cargo; o `resultado` real nao muda.
+  const calcularEstimado = fechado ? undefined : calculo.calcularEstimadoSemRetribuicao;
   const valores = useMemo(() => (fechado ? valoresDoFecho(gravados.porPessoa.get(pessoa.id)) : null), [fechado, gravados.porPessoa, pessoa.id]);
   const gravadosACarregar = fechado && gravados.estado === "a_carregar";
   const semValoresGravados = fechado && !gravadosACarregar && valores === null;
@@ -102,16 +126,18 @@ export function useCustoDaPessoa(pessoa: Pessoa, mes: string): CustoLidoDaPessoa
       return custoDaPessoa(pessoaParaCusto(pessoa, catalogos, dadosDoMes, mes), mes, valores ? valores.realizadoMinutos / 60 : null, dadosBase, avulsos);
     }
     if (!resultado) return null;
+    // Enquanto os periodos dos cargos carregam nao se diz nada (nem a razao).
+    const estimativa = periodosLoading ? undefined : estimativaDoMes(pessoa, cargos, periodosCargo, mes, periodosError);
     const dadosDoMes = {
       retribuicaoMes: retribuicaoSemPontuais(resultado),
-      // Enquanto os periodos dos cargos carregam nao se diz nada (nem a razao).
-      estimativa: periodosLoading ? undefined : estimativaDoMes(pessoa, cargos, periodosCargo, mes, periodosError),
+      estimativa,
+      calculoEstimado: calculoEstimadoDe(resultado, estimativa, pessoa.id, mes, calcularEstimado),
       planeadoMinutos: resultado.totais.planeadoMinutos,
       horasContratuais: horasContratuaisNoMes(horas.versoes, mes),
       decomposicao: decomposicaoDoResultado(resultado.resultado),
     };
     return custoDaPessoa(pessoaParaCusto(pessoa, catalogos, dadosDoMes, mes), mes, resultado.totais.realizadoMinutos / 60, dadosBase, avulsos);
-  }, [pessoa, mes, fechado, gravadosACarregar, valores, resultado, retribuicaoRecusada, lancamentosDaPessoa, horas.versoes, dadosBase, cargos, periodosCargo, periodosLoading, periodosError]);
+  }, [pessoa, mes, fechado, gravadosACarregar, valores, resultado, calcularEstimado, retribuicaoRecusada, lancamentosDaPessoa, horas.versoes, dadosBase, cargos, periodosCargo, periodosLoading, periodosError]);
 
   return {
     custo,
@@ -144,6 +170,8 @@ export function useCustoDaOrganizacao(mes: string) {
   const gravadosFalhou = fechado && (gravados.estado === "erro" || gravados.estado === "recusado");
   // Os resultados vivos so se leem no periodo aberto; fechado nunca se montam (e as dependencias do useMemo ficam estaticas).
   const resultadosVivos = fechado ? null : calculo.resultados;
+  // So para a estimativa de quem nao tem retribuicao: o mesmo motor com a versao do cargo; `calculo.resultados` nao muda.
+  const calcularEstimado = fechado ? undefined : calculo.calcularEstimadoSemRetribuicao;
   // Fechado, mas sem nada gravado que se possa usar (fechado antes do registo, sem permissao ou com erro): o ecra avisa.
   const semValoresGravados = fechado && !gravadosACarregar && (gravados.estado !== "ok" || gravados.antesDoRegisto);
   const retribuicaoRecusada = calculo.retribuicoesHook.recusado || base.semPermissao;
@@ -160,11 +188,12 @@ export function useCustoDaOrganizacao(mes: string) {
     // Sem os dados da base (a carregar, falha ou sem permissao) nao ha linhas: nunca se calcula com valores de exemplo.
     if (!dadosBase) return [];
     const catalogos = { locais, filiais, cargos };
-    const dadosDe = (pessoaId: string, planeadoMinutos: number, retribuicaoMes: number | null, estimativa?: EstimativaCargo, decomposicao?: DecomposicaoRetribuicao | null) => {
+    const dadosDe = (pessoaId: string, planeadoMinutos: number, retribuicaoMes: number | null, estimativa?: EstimativaCargo, decomposicao?: DecomposicaoRetribuicao | null, calculoEstimado?: DadosCalculoEstimado) => {
       const vinculo = vinculoDoMes(vinculos.get(pessoaId), mes);
       return {
         retribuicaoMes: retribuicaoRecusada ? null : retribuicaoMes,
         estimativa: retribuicaoRecusada ? undefined : estimativa,
+        calculoEstimado: retribuicaoRecusada ? undefined : calculoEstimado,
         planeadoMinutos,
         tipoContrato: vinculo?.tipoContrato ?? null,
         horasContratuais: vinculo?.horasSemanais ?? null,
@@ -194,10 +223,12 @@ export function useCustoDaOrganizacao(mes: string) {
       const r = resultadosVivos?.get(pessoa.id);
       if (!r) return [];
       const estimativa = periodosLoading ? undefined : estimativaDoMes(pessoa, cargos, periodosCargo, mes, periodosError);
-      return [pessoaParaCusto(pessoa, catalogos, dadosDe(pessoa.id, r.totais.planeadoMinutos, retribuicaoSemPontuais(r), estimativa, decomposicaoDoResultado(r.resultado)), mes)];
+      const calcularDaPessoa = calcularEstimado ? (versao: RetribuicaoVigenteLinha) => calcularEstimado(pessoa.id, versao) : undefined;
+      const calculoEstimado = retribuicaoRecusada ? undefined : calculoEstimadoDe(r, estimativa, pessoa.id, mes, calcularDaPessoa);
+      return [pessoaParaCusto(pessoa, catalogos, dadosDe(pessoa.id, r.totais.planeadoMinutos, retribuicaoSemPontuais(r), estimativa, decomposicaoDoResultado(r.resultado), calculoEstimado), mes)];
     });
     return linhasDaOrganizacao(mes, pessoas, dadosBase, avulsosReais);
-  }, [mes, fechado, gravadosACarregar, gravados.porPessoa, pessoasActivas, todasAsPessoas, resultadosVivos, retribuicaoRecusada, locais, filiais, cargos, periodosCargo, periodosLoading, periodosError, vinculos, avulsosReais, dadosBase]);
+  }, [mes, fechado, gravadosACarregar, gravados.porPessoa, pessoasActivas, todasAsPessoas, resultadosVivos, calcularEstimado, retribuicaoRecusada, locais, filiais, cargos, periodosCargo, periodosLoading, periodosError, vinculos, avulsosReais, dadosBase]);
 
   return {
     linhas,

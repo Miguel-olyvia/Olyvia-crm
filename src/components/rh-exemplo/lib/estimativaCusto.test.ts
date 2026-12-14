@@ -1,7 +1,7 @@
 // A estimativa do custo pelo salario do cargo (so nos Custos): quando ha estimativa e, quando nao ha, a razao.
 import { describe, expect, it } from "vitest";
 import type { HrCargoPeriodo } from "./cargosPeriodos";
-import { estimativaPeloCargo } from "./estimativaCusto";
+import { estimativaPeloCargo, versaoEstimadaPeloCargo } from "./estimativaCusto";
 import { totaisDaOrganizacao, montarLinhaCusto, type PessoaParaCusto, type ContextoCusto } from "./custoOrganizacao";
 
 const periodo = (extra: Partial<HrCargoPeriodo> = {}): HrCargoPeriodo => ({
@@ -96,5 +96,13 @@ describe("totaisDaOrganizacao: estimados", () => {
     expect(t.retribuicao).toBe(2500);
     expect(t.semValor).toBe(1);
     expect(linhas[1]!.estimadoPeloCargo).toEqual({ cargo: "Gerente", salario: 1500 });
+  });
+});
+
+describe("versaoEstimadaPeloCargo", () => {
+  it("o salario do cargo como versao mensal, duodecimos por decidir, em vigor desde o dia 1 do mes e sem id (nao e da base)", () => {
+    const v = versaoEstimadaPeloCargo("p-cat", { cargo: "Assistente comercial", salario: 760 }, "2026-12");
+    expect(v).toEqual({ pessoa_id: "p-cat", valor_base: 760, periodicidade: "mensal", duodecimos_pct: null, valido_de: "2026-12-01", valido_ate: null });
+    expect("id" in v).toBe(false);
   });
 });

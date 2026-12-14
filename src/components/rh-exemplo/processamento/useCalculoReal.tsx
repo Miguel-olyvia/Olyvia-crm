@@ -28,7 +28,8 @@ import {
 import { useRetribuicoesVigentesDaOrganizacao } from "@/components/rh-exemplo/hooks/useRetribuicoesVigentesDaOrganizacao";
 import { intervaloEfectivo, usePeriodoFolhaRegras } from "@/components/rh-exemplo/hooks/periodoFolha";
 import type { HrProcessamentoLancamento } from "@/components/rh-exemplo/tipos";
-import { calcularResultadoReal, type ResultadoCalculoReal } from "./calculoReal";
+import type { RetribuicaoVigenteLinha } from "@/components/rh-exemplo/hooks/useRetribuicoesVigentesDaOrganizacao";
+import { calcularResultadoReal, type EntradaCalculoReal, type ResultadoCalculoReal } from "./calculoReal";
 import { useSubsidiosDoPeriodo } from "./useSubsidiosDoPeriodo";
 
 const SEM_FAIXAS: readonly { hora_inicio: string; hora_fim: string }[] = [];
@@ -135,28 +136,44 @@ export function useCalculoRealDoMes(ano: number, mes: number) {
 
   const { retribuicoesHook, ultimoDia, lancamentosPorPessoa, codigosActivos, regra, direitosHook, subsidiosDaPessoa } = dados;
   const direitosPorPessoa = direitosHook.porPessoa;
+  // A entrada do calculo de uma pessoa com as versoes dadas: a mesma para os `resultados` (versoes reais) e para a estimativa dos Custos.
+  const entradaDe = useCallback(
+    (pessoaId: string, recolha: RecolhaAssiduidade, versoes: readonly RetribuicaoVigenteLinha[]): EntradaCalculoReal => ({
+      totais: recolha.totais,
+      dias: recolha.dias,
+      versoes,
+      ultimoDia,
+      lancamentos: lancamentosPorPessoa.get(pessoaId) ?? [],
+      codigosActivos,
+      regra,
+      direitoIht: direitosDaPessoa(direitosPorPessoa, pessoaId).iht,
+      subsidios: subsidiosDaPessoa(pessoaId),
+    }),
+    [ultimoDia, lancamentosPorPessoa, codigosActivos, regra, direitosPorPessoa, subsidiosDaPessoa],
+  );
+  // Os resultados do processamento: SEMPRE so com as retribuicoes reais (quem nao tem nenhuma fica sem valor).
   const resultados = useMemo(() => {
     const mapa = new Map<string, ResultadoCalculoReal>();
     for (const pessoa of pessoasActivas) {
       const recolha = recolhas[`${chave}:${pessoa.id}`];
       if (!recolha) continue;
-      mapa.set(
-        pessoa.id,
-        calcularResultadoReal({
-          totais: recolha.totais,
-          dias: recolha.dias,
-          versoes: retribuicoesHook.porPessoa.get(pessoa.id) ?? [],
-          ultimoDia,
-          lancamentos: lancamentosPorPessoa.get(pessoa.id) ?? [],
-          codigosActivos,
-          regra,
-          direitoIht: direitosDaPessoa(direitosPorPessoa, pessoa.id).iht,
-          subsidios: subsidiosDaPessoa(pessoa.id),
-        }),
-      );
+      mapa.set(pessoa.id, calcularResultadoReal(entradaDe(pessoa.id, recolha, retribuicoesHook.porPessoa.get(pessoa.id) ?? [])));
     }
     return mapa;
-  }, [pessoasActivas, recolhas, chave, retribuicoesHook.porPessoa, ultimoDia, lancamentosPorPessoa, codigosActivos, regra, direitosPorPessoa, subsidiosDaPessoa]);
+  }, [pessoasActivas, recolhas, chave, retribuicoesHook.porPessoa, entradaDe]);
+  /**
+   * SO PARA OS CUSTOS: o mesmo calculo de uma pessoa SEM nenhuma retribuicao, com a versao estimada pelo salario do cargo
+   * (`versaoEstimadaPeloCargo`). Nao toca em `resultados` (o processamento, o fecho e o que grava continuam a exigir uma
+   * retribuicao real). `null` se a assiduidade ainda nao chegou ou se a pessoa TEM retribuicao (essa manda sempre).
+   */
+  const calcularEstimadoSemRetribuicao = useCallback(
+    (pessoaId: string, versao: RetribuicaoVigenteLinha): ResultadoCalculoReal | null => {
+      const recolha = recolhas[`${chave}:${pessoaId}`];
+      if (!recolha || (retribuicoesHook.porPessoa.get(pessoaId)?.length ?? 0) > 0) return null;
+      return calcularResultadoReal(entradaDe(pessoaId, recolha, [versao]));
+    },
+    [recolhas, chave, retribuicoesHook.porPessoa, entradaDe],
+  );
 
   const pendentes = pessoasActivas.filter((p) => !recolhas[`${chave}:${p.id}`]).length;
   const incompletas = pessoasActivas.filter((p) => recolhas[`${chave}:${p.id}`]?.incompleta).length;
@@ -232,6 +249,7 @@ export function useCalculoRealDoMes(ano: number, mes: number) {
     pessoasACarregar,
     pessoasErro,
     resultados,
+    calcularEstimadoSemRetribuicao,
     registar,
     /** Pessoas cuja assiduidade ainda nao chegou. */
     pendentes,
@@ -329,23 +347,40 @@ export function useCalculoRealDaPessoa(pessoaId: string | undefined, ano: number
   // Congelado: nada vivo por esperar (o que ainda carrega e o periodo, os lancamentos, etc., pelos `dados`).
   const aCarregar = (!congelado && relatorio.loading) || dados.aCarregar;
 
-  const resultado = useMemo<ResultadoCalculoReal | null>(() => {
-    if (!pessoaVivaId || aCarregar) return null;
-    return calcularResultadoReal({
+  // A entrada do calculo desta pessoa com as versoes dadas: a mesma para o `resultado` (versoes reais) e para a estimativa dos Custos.
+  const entradaCom = useCallback(
+    (id: string, versoes: readonly RetribuicaoVigenteLinha[]): EntradaCalculoReal => ({
       totais: relatorio.totais,
       dias: relatorio.dias,
-      versoes: retribuicoesHook.porPessoa.get(pessoaVivaId) ?? [],
+      versoes,
       ultimoDia,
-      lancamentos: lancamentosPorPessoa.get(pessoaVivaId) ?? [],
+      lancamentos: lancamentosPorPessoa.get(id) ?? [],
       codigosActivos,
       regra,
       direitoIht,
-      subsidios: subsidiosDaPessoa(pessoaVivaId),
-    });
-  }, [pessoaVivaId, aCarregar, relatorio.totais, relatorio.dias, retribuicoesHook.porPessoa, ultimoDia, lancamentosPorPessoa, codigosActivos, regra, direitoIht, subsidiosDaPessoa]);
+      subsidios: subsidiosDaPessoa(id),
+    }),
+    [relatorio.totais, relatorio.dias, ultimoDia, lancamentosPorPessoa, codigosActivos, regra, direitoIht, subsidiosDaPessoa],
+  );
+
+  // O resultado do processamento: SEMPRE so com as retribuicoes reais.
+  const resultado = useMemo<ResultadoCalculoReal | null>(() => {
+    if (!pessoaVivaId || aCarregar) return null;
+    return calcularResultadoReal(entradaCom(pessoaVivaId, retribuicoesHook.porPessoa.get(pessoaVivaId) ?? []));
+  }, [pessoaVivaId, aCarregar, retribuicoesHook.porPessoa, entradaCom]);
+
+  /** SO PARA OS CUSTOS: ver `calcularEstimadoSemRetribuicao` em `useCalculoRealDoMes` (mesmas regras; nunca muda o `resultado`). */
+  const calcularEstimadoSemRetribuicao = useCallback(
+    (versao: RetribuicaoVigenteLinha): ResultadoCalculoReal | null => {
+      if (!pessoaVivaId || aCarregar || (retribuicoesHook.porPessoa.get(pessoaVivaId)?.length ?? 0) > 0) return null;
+      return calcularResultadoReal(entradaCom(pessoaVivaId, [versao]));
+    },
+    [pessoaVivaId, aCarregar, retribuicoesHook.porPessoa, entradaCom],
+  );
 
   return {
     resultado,
+    calcularEstimadoSemRetribuicao,
     aCarregar,
     /** Os dados partilhados do mes (periodo, lancamentos, codigos): o custo regista e anula lancamentos por aqui. */
     dados,

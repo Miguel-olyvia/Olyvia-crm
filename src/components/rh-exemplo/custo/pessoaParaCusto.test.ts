@@ -102,6 +102,21 @@ describe("pessoaParaCusto", () => {
     const estimada = pessoaParaCusto(PESSOA, CATALOGOS, { ...DADOS, retribuicaoMes: null, decomposicao, estimativa }, "2026-09");
     expect(estimada).toMatchObject({ retribuicaoMes: 1200, decomposicao: null });
   });
+
+  it("com o calculo do motor pela versao do cargo usa o total e as partes dele, marcado como estimado; sem estimativa ignora-o", () => {
+    const partes = { salarioBase: 760, divisor: 14, duodecimos: 0, subsidioAlimentacao: 123, horasExtra: 0, descontoFaltas: 0, iht: 190, km: null, ajudas: null };
+    const estimativa = { estado: "estimado" as const, cargo: "Assistente comercial", salario: 760 };
+    const calculoEstimado = { retribuicaoMes: 1073, decomposicao: partes };
+    const p = pessoaParaCusto(PESSOA, CATALOGOS, { ...DADOS, retribuicaoMes: null, estimativa, calculoEstimado }, "2026-09");
+    expect(p).toMatchObject({ retribuicaoMes: 1073, decomposicao: partes, estimadoPeloCargo: { cargo: "Assistente comercial", salario: 760 } });
+    // Com retribuicao real o calculo estimado nunca conta.
+    const real = pessoaParaCusto(PESSOA, CATALOGOS, { ...DADOS, estimativa, calculoEstimado }, "2026-09");
+    expect(real).toMatchObject({ retribuicaoMes: 1234.5 });
+    expect(real.estimadoPeloCargo).toBeUndefined();
+    // Sem estimativa (mes passado) tambem nao: fica sem valor com a razao.
+    const passado = pessoaParaCusto(PESSOA, CATALOGOS, { ...DADOS, retribuicaoMes: null, estimativa: { estado: "sem", razao: "mes_passado" }, calculoEstimado }, "2026-09");
+    expect(passado).toMatchObject({ retribuicaoMes: null, decomposicao: null, razaoSemValor: "mes_passado" });
+  });
 });
 
 describe("horasSemanaisDaBase", () => {

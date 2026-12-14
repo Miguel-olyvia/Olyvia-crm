@@ -89,6 +89,7 @@ vi.mock("@/components/rh-exemplo/hooks/useCustoExcecoes", () => ({
 
 import { definirMesCusto, reporCusto } from "@/components/rh-exemplo/dados/lojaCusto";
 import { useCustoDaOrganizacao, useCustoDaPessoa, dividirMes } from "./useCustoDaPessoa";
+import { calcularProcessamentoPessoa, type RegraParaCalculo } from "@/components/rh-exemplo/lib/processamentoTotais";
 
 const MES = "2026-09";
 const PESSOA = { id: "p-tiago", nome_completo: "Tiago Pinheiro", cargo: null, cargo_id: null, local_id: null } as never;
@@ -892,6 +893,157 @@ describe("useCustoDaOrganizacao: estimativa pelo cargo", () => {
   });
 });
 
+// ---- Estimativa pelo MOTOR do processamento: sem retribuicao, a versao do cargo passa pela mesma conta (IHT, subsidio, ...) ----
+
+/** A regra de exemplo: subsidio 6,15/dia a partir de 5 h, IHT 25 %. */
+const REGRA_ESTIMATIVA: RegraParaCalculo = {
+  subsidio_limite_min: 300, subsidio_valor_hora: 0.76, subsidio_valor_dia: 6.15, he_pct_dia_util: 50, he_pct_feriado: 75, he_pct_descanso: 100, iht_pct: 25, noturnas: [],
+};
+type VersaoTeste = { pessoa_id: string; valor_base: number; periodicidade: string; duodecimos_pct: 0 | 50 | 100 | null; valido_de: string; valido_ate: string | null; id?: string };
+/**
+ * O `calcularEstimadoSemRetribuicao` do calculo real, simulado com a conta REAL (`calcularProcessamentoPessoa`): 160 h planeadas,
+ * 20 dias de 8 h (subsidio de alimentacao 20 x 6,15 = 123,00), a versao recebida como retribuicao e o direito a IHT dado.
+ */
+const motorEstimado = (direitoIht: boolean, versoesRecebidas: VersaoTeste[] = []) => (versao: VersaoTeste) => {
+  versoesRecebidas.push(versao);
+  const totais = { planeadoMinutos: 9600, realizadoMinutos: 9600 };
+  return {
+    resultado: calcularProcessamentoPessoa({
+      totais: { ...totais, minutosExtraNormal: 0, minutosFeriadoTrabalhado: 0, minutosDescansoTrabalhado: 0, horasExtraNoturnasMinutos: 0, minutosAusenciaRemunerada: 0, faltas: [], diasFeriadoTrabalhados: 0, diasDescansoTrabalhado: 0 },
+      minutosPorDia: Array.from({ length: 20 }, () => 480),
+      minutosNoturnosPorFaixa: [],
+      regra: REGRA_ESTIMATIVA,
+      direitoIht,
+      retribuicao: { valorBase: versao.valor_base, periodicidade: versao.periodicidade as "mensal", duodecimosPct: versao.duodecimos_pct },
+      codigos: [],
+      lancamentos: [],
+    }),
+    valorBase: versao.valor_base,
+    periodicidade: versao.periodicidade,
+    mudouAMeioDoMes: false,
+    totais,
+  };
+};
+/** O resultado real de quem nao tem NENHUMA retribuicao (o processamento fica sem valor). */
+const semRetribuicao = () => ({ ...calculoReal(null), valorBase: null });
+
+describe("Custos: estimativa pelo motor do processamento (sem retribuicao, com salario do cargo)", () => {
+  // Catarina: cargo «Assistente comercial» a 760 euros, inserido a meio do mes (10/09), sem retribuicao.
+  const CATARINA = { id: "p-cat", nome_completo: "Catarina Ferreira", cargo: null, cargo_id: "c2", local_id: "l1" } as never;
+  const periodoAssistente = { id: "cp2", cargo_id: "c2", salario_base: 760, periodicidade: "mensal", valido_de: "2026-09-10", valido_ate: null, motivo: null };
+  const linhaDe = (linhas: { chave: string; valor: number; estimado?: true }[], chave: string) => linhas.find((l) => l.chave === chave);
+
+  beforeEach(() => {
+    fixarHoje();
+    estado.cargos = [{ id: "c1", nome: "Gerente" }, { id: "c2", nome: "Assistente comercial" }];
+    estado.periodosCargo = [periodoAssistente];
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("sem retribuicao e cargo a 760: salario base 760 + subsidio de alimentacao pelo motor, TSU sobre base e subsidio, tudo estimado", () => {
+    const versoes: VersaoTeste[] = [];
+    estado.pessoa = { ...estado.pessoa, resultado: semRetribuicao(), calcularEstimadoSemRetribuicao: motorEstimado(false, versoes) } as typeof estado.pessoa;
+    const custo = renderHook(() => useCustoDaPessoa(CATARINA, MES)).result.current.custo!;
+    // A versao ficticia: o salario do cargo, mensal, duodecimos por decidir (14 pagamentos), sem id (nao e uma linha da base).
+    expect(versoes).toEqual([{ pessoa_id: "p-cat", valor_base: 760, periodicidade: "mensal", duodecimos_pct: null, valido_de: "2026-09-01", valido_ate: null }]);
+    expect(custo.estimadoPeloCargo).toEqual({ cargo: "Assistente comercial", salario: 760 });
+    expect(custo.retribuicaoMes).toBe(883);
+    const linhas = custo.atual.contas.linhas;
+    expect(linhaDe(linhas, "salarioBase")).toMatchObject({ valor: 760, estimado: true });
+    expect(linhaDe(linhas, "subsidioAlimentacao")?.valor).toBe(123);
+    expect(linhaDe(linhas, "iht")).toBeUndefined();
+    // TSU 23,75 % sobre 760 + 123 = 883 -> 209,71.
+    expect(custo.atual.contas.baseTsu).toBe(883);
+    expect(custo.atual.encargosTaxa).toBe(209.71);
+    expect(custo.atual.total).toBe(1092.71);
+  });
+
+  it("com direito a IHT acrescenta 25 % do salario do cargo (190), fora da base da TSU", () => {
+    estado.pessoa = { ...estado.pessoa, resultado: semRetribuicao(), calcularEstimadoSemRetribuicao: motorEstimado(true) } as typeof estado.pessoa;
+    const custo = renderHook(() => useCustoDaPessoa(CATARINA, MES)).result.current.custo!;
+    expect(custo.retribuicaoMes).toBe(1073);
+    expect(linhaDe(custo.atual.contas.linhas, "iht")).toMatchObject({ valor: 190, estimado: true });
+    expect(linhaDe(custo.atual.contas.linhas, "salarioBase")?.valor).toBe(760);
+    expect(custo.atual.contas.baseTsu).toBe(883);
+    expect(custo.atual.encargosTaxa).toBe(209.71);
+  });
+
+  it("com retribuicao (caso Rui: 1200 + IHT 300) fica igual: o motor estimado nem e chamado e a TSU so incide nos 1200", () => {
+    const motor = vi.fn(motorEstimado(true));
+    const rui = { ...calculoReal(1500, { linhasRegra: [{ tipo: "iht", faixa: null, quantidade: null, valor: 300 }] }), valorBase: 1200 };
+    estado.periodosCargo = [{ ...periodoAssistente, cargo_id: "c1", salario_base: 1200, valido_de: "2026-01-01" }];
+    estado.pessoa = { ...estado.pessoa, resultado: rui, calcularEstimadoSemRetribuicao: motor } as typeof estado.pessoa;
+    const custo = renderHook(() => useCustoDaPessoa(PESSOA_C1, MES)).result.current.custo!;
+    expect(motor).not.toHaveBeenCalled();
+    expect(custo.estimadoPeloCargo).toBeUndefined();
+    expect(custo.retribuicaoMes).toBe(1500);
+    expect(linhaDe(custo.atual.contas.linhas, "salarioBase")).toMatchObject({ valor: 1200 });
+    expect(linhaDe(custo.atual.contas.linhas, "salarioBase")?.estimado).toBeUndefined();
+    expect(linhaDe(custo.atual.contas.linhas, "iht")?.valor).toBe(300);
+    expect(custo.atual.encargosTaxa).toBe(285);
+  });
+
+  it("mes passado e sem cargo ficam como antes: sem valor, com a razao, e o motor estimado nao e chamado", () => {
+    const motor = vi.fn(motorEstimado(false));
+    estado.pessoa = { ...estado.pessoa, resultado: semRetribuicao(), calcularEstimadoSemRetribuicao: motor } as typeof estado.pessoa;
+    const passado = renderHook(() => useCustoDaPessoa(CATARINA, "2026-08")).result.current.custo!;
+    expect(passado).toMatchObject({ retribuicaoMes: null, razaoSemValor: "mes_passado" });
+    expect(passado.atual.total).toBeNull();
+    const semCargo = renderHook(() => useCustoDaPessoa(PESSOA, MES)).result.current.custo!;
+    expect(semCargo).toMatchObject({ retribuicaoMes: null, razaoSemValor: "sem_cargo" });
+    expect(motor).not.toHaveBeenCalled();
+  });
+
+  it("o motor estimado sem resultado (ex.: a pessoa afinal tem retribuicao) volta a estimativa so pelo salario", () => {
+    estado.pessoa = { ...estado.pessoa, resultado: semRetribuicao(), calcularEstimadoSemRetribuicao: () => null } as typeof estado.pessoa;
+    const custo = renderHook(() => useCustoDaPessoa(CATARINA, MES)).result.current.custo!;
+    expect(custo.retribuicaoMes).toBe(760);
+    expect(custo.estimadoPeloCargo).toEqual({ cargo: "Assistente comercial", salario: 760 });
+  });
+
+  it("modulo e aba batem ao centimo; os resultados do processamento nao mudam (a versao ficticia nao entra neles)", () => {
+    const real = semRetribuicao();
+    const resultados = new Map<string, unknown>([["p-cat", real]]);
+    const versoes: [string, VersaoTeste][] = [];
+    const motor = motorEstimado(true);
+    estado.organizacao = {
+      pessoasActivas: [{ id: "p-cat", nome_completo: "Catarina Ferreira", cargo: null, cargo_id: "c2", local_id: "l1" }],
+      resultados,
+      calcularEstimadoSemRetribuicao: (pessoaId: string, versao: VersaoTeste) => { versoes.push([pessoaId, versao]); return motor(versao); },
+      retribuicoesHook: { recusado: false },
+      ...dadosDoMes(),
+    };
+    estado.pessoa = { ...estado.pessoa, resultado: real, calcularEstimadoSemRetribuicao: motor } as typeof estado.pessoa;
+    const org = renderHook(() => useCustoDaOrganizacao(MES)).result.current;
+    const linha = org.linhas.find((l) => l.pessoaId === "p-cat")!;
+    const aba = renderHook(() => useCustoDaPessoa(CATARINA, MES)).result.current.custo!;
+    expect(linha.estimadoPeloCargo).toEqual({ cargo: "Assistente comercial", salario: 760 });
+    expect(linha.retribuicao).toBe(1073);
+    expect(linha.total).toBe(aba.atual.total);
+    expect(linha.encargos).toBe(aba.atual.encargos);
+    expect(versoes.map(([id]) => id)).toEqual(["p-cat"]);
+    // O processamento continua sem valor para ela: o mapa e o resultado sao os mesmos, intocados.
+    expect(org.calculo.resultados).toBe(resultados);
+    expect((resultados.get("p-cat") as typeof real).resultado.totalBrutoEstimado).toBeNull();
+    expect(real.valorBase).toBeNull();
+  });
+
+  it("sem permissao para ver retribuicoes nao ha estimativa nenhuma (nem pelo motor)", () => {
+    const motor = vi.fn(motorEstimado(true));
+    estado.organizacao = {
+      pessoasActivas: [{ id: "p-cat", nome_completo: "Catarina Ferreira", cargo: null, cargo_id: "c2", local_id: "l1" }],
+      resultados: new Map([["p-cat", semRetribuicao()]]),
+      calcularEstimadoSemRetribuicao: motor,
+      retribuicoesHook: { recusado: true },
+      ...dadosDoMes(),
+    };
+    const linha = renderHook(() => useCustoDaOrganizacao(MES)).result.current.linhas.find((l) => l.pessoaId === "p-cat")!;
+    expect(motor).not.toHaveBeenCalled();
+    expect(linha.retribuicao).toBeNull();
+    expect(linha.estimadoPeloCargo).toBeUndefined();
+  });
+});
+
 describe("AbaCusto: estimativa pelo cargo", () => {
   const renderAba = async (aoMudarAba = vi.fn(), pessoa: never = PESSOA_C1) => {
     const { AbaCusto } = await import("./AbaCusto");
@@ -942,7 +1094,7 @@ describe("AbaCusto: estimativa pelo cargo", () => {
 
   it("mostra a nota (role status, em texto) e o botao «Definir retribuição» leva a aba dos contratos", async () => {
     const aoMudarAba = await renderAba();
-    const nota = screen.getByText(/Estimativa pelo salário do cargo \(Gerente: .*1500,00.*\)\. Esta pessoa ainda não tem retribuição definida; sem duodécimos nem subsídios\./);
+    const nota = screen.getByText(/Estimativa pelo salário do cargo \(Gerente: .*1500,00.*\) com as regras do processamento salarial \(IHT, subsídio de alimentação…\)\. Esta pessoa ainda não tem retribuição definida\./);
     expect(nota.closest("[role='status']")).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Definir retribuição" }));
     expect(aoMudarAba).toHaveBeenCalledWith("contratos");
