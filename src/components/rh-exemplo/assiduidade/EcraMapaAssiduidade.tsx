@@ -159,7 +159,8 @@ export function EcraMapaAssiduidade({ titulo, permissoes }: EcraMapaAssiduidadeP
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-extrabold tracking-[-0.03em] text-violet-950 dark:text-violet-100">{titulo}</h1>
+      {/* 14/12: sem o <h1> repetido (o herói de «Assiduidade e Ausências» já o tem); h2 só para leitores de ecrã. */}
+      <h2 className="sr-only">{titulo}</h2>
 
       {organizacao.recusado ? (
         <SemAcessoCard />

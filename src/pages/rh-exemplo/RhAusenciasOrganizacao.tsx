@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CartaoRh } from "@/components/rh-exemplo/visual/CartaoRh";
 import {
-  ALERTA_ERRO, BOTAO_CONTORNO, CAMPO_RH, FOCO_RH, LISTA_SEGMENTADA, MOLDURA_MAPA, SEGMENTO, segmentoAlternar,
+  ALERTA_ERRO, BOTAO_CONTORNO, CAMPO_RH, FOCO_RH, LISTA_SEGMENTADA, MOLDURA_MAPA, SEGMENTO,
 } from "@/components/rh-exemplo/visual/estilos";
 import { cn } from "@/lib/utils";
 import { OlyviaLoader } from "@/components/ui/olyvia-loader";
@@ -206,33 +206,19 @@ export function OrganizacaoConteudo({ tabParam = "tab" }: OrganizacaoConteudoPro
 
               <TabsContent value="mapa" className="mt-0 space-y-4">
                 <div className="flex flex-wrap items-end gap-4 [&_button[role=combobox]]:rounded-xl">
-                  <fieldset className="space-y-1.5">
-                    <legend className="text-sm font-medium">
-                      {t("hr.ausencias.organizacao.modo")}
-                    </legend>
-                    <div className="flex gap-1 rounded-xl bg-primary/[0.07] p-1 dark:bg-primary/15">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className={segmentoAlternar(modoMapa === "mes")}
-                        aria-pressed={modoMapa === "mes"}
-                        onClick={() => setModoMapa("mes")}
-                      >
-                        {t("hr.ausencias.organizacao.modoMes")}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="ghost"
-                        className={segmentoAlternar(modoMapa === "ano")}
-                        aria-pressed={modoMapa === "ano"}
-                        onClick={() => setModoMapa("ano")}
-                      >
-                        {t("hr.ausencias.organizacao.modoAno")}
-                      </Button>
-                    </div>
-                  </fieldset>
+                  {/* 14/12: Mês/Ano é um seletor ao lado dos filtros, e não mais um nível de botões-separador. */}
+                  <div className="w-40">
+                    <CampoSelect
+                      id="hr-ausencias-org-modo"
+                      label={t("hr.ausencias.organizacao.modo")}
+                      valor={modoMapa}
+                      onChange={(valor) => setModoMapa(valor === "ano" ? "ano" : "mes")}
+                      opcoes={[
+                        { value: "mes", label: t("hr.ausencias.organizacao.modoMes") },
+                        { value: "ano", label: t("hr.ausencias.organizacao.modoAno") },
+                      ]}
+                    />
+                  </div>
 
                   <div className="w-48">
                     <CampoSelect

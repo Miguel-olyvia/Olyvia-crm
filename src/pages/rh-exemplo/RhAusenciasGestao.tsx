@@ -70,8 +70,9 @@ export default function RhAusenciasGestao() {
 
   return (
     <div className="space-y-5">
+      {/* 14/12: sem o <h1> repetido (o título da página está no herói de «Assiduidade e Ausências»); fica um h2 só para leitores de ecrã. */}
       <div className="space-y-1">
-        <h1 className="text-2xl font-extrabold tracking-[-0.03em] text-violet-950 dark:text-violet-100">{t("hr.ausencias.gestao.titulo")}</h1>
+        <h2 className="sr-only">{t("hr.ausencias.gestao.titulo")}</h2>
         <p className="text-sm text-muted-foreground">{t("hr.ausencias.gestao.descricao")}</p>
       </div>
 

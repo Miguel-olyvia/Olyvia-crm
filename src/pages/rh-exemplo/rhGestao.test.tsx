@@ -77,6 +77,17 @@ describe("RH de exemplo: assiduidade e ausências (gestão)", () => {
   });
 });
 
+describe("RH de exemplo: assiduidade e ausências, dois níveis (14/12)", () => {
+  it("sem <h1> repetido por dentro, «Toda a equipa» em vez de «Organização», e Mês/Ano é um seletor", async () => {
+    renderEm("/rh-exemplo/assiduidade-e-ausencias?tab=organizacao&subtab=mapa", "/rh-exemplo/assiduidade-e-ausencias", <RhAssiduidadeEAusencias />);
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("tab", { name: "Toda a equipa", selected: true })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Organização" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("combobox", { name: "Ver por" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ano", pressed: false })).not.toBeInTheDocument();
+  });
+});
+
 describe("RH de exemplo: a minha área", () => {
   it("as minhas ausências abrem na ficha da Sofia, com o botão de pedir", async () => {
     renderEm("/rh-exemplo/ausencias", "/rh-exemplo/ausencias", <RhMinhasAusencias />);
