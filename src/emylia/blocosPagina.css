@@ -24,7 +24,8 @@
 .pg-root .abas-inv [role=tab][data-state=active]{background:none;color:var(--g-primary);border-bottom-color:var(--g-primary)}
 /* Chips de filtro: o ativo enche com a cor primária, como no Inventário. */
 .pg-root [role=group] button[aria-pressed=true].rounded-full{background:var(--g-primary);border-color:var(--g-primary);color:var(--g-primary-fg)}
-.pg-root [role=group] button[aria-pressed=false].rounded-full{background:var(--g-card)}
+.pg-root [role=group] button[aria-pressed=false].rounded-full{background:hsl(var(--botao-suave));border-color:transparent}
+.pg-root [role=group] button[aria-pressed=false].rounded-full:hover{background:hsl(var(--botao-suave-hover))}
 /* Tabela e quadro: cartão com borda, sombra e cabeçalho em cinzento. */
 .pg-root .tw{position:relative;overflow-x:auto;border-radius:var(--g-radius);background:var(--g-card);box-shadow:var(--g-shadow);max-width:100%}
 .pg-root .tw thead th{background:var(--g-muted);color:var(--g-muted-fg);font-size:12px;font-weight:650;border-bottom:1px solid var(--g-border);white-space:nowrap}
