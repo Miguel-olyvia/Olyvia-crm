@@ -191,7 +191,7 @@ describe("ContractTemplates: leitura", () => {
 
   it("um cartão sem versões não mostra chips de idioma", async () => {
     montar();
-    const cartao = (await screen.findByText("Minuta A")).closest("div.border") as HTMLElement;
+    const cartao = (await screen.findByText("Minuta A")).closest("div.cartao") as HTMLElement;
     expect(within(cartao).queryByText(/PT ·/)).toBeNull();
     expect(within(cartao).queryByText(/incompleto/)).toBeNull();
   });

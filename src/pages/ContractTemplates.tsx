@@ -598,7 +598,7 @@ const ContractTemplates = () => {
               return (
                 <div
                   key={template.id}
-                  className={`cartao rounded-lg p-4 transition-colors ${template.is_default ? "border-primary/40 bg-primary/5" : "hover:bg-muted/30"}`}
+                  className={`cartao rounded-lg p-4 transition-colors ${template.is_default ? "border border-primary/40 bg-primary/5" : "hover:bg-muted/30"}`}
                 >
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">

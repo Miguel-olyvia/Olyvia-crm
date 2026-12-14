@@ -120,7 +120,7 @@ describe("ConfiguracaoModelosDocumentos", () => {
     // Liga a pre-visualizacao.
     fireEvent.click(screen.getByText("Pré-visualizar"));
 
-    const preview = document.querySelector(".rounded-lg.border.bg-background.p-4");
+    const preview = document.querySelector(".rounded-lg.cartao.p-4");
     expect(preview).toBeTruthy();
     // O nome de exemplo (DADOS_EXEMPLO_RH) foi substituido normalmente.
     expect(preview?.innerHTML).toContain("Ana Sofia Ferreira");
