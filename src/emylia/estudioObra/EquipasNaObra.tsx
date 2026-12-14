@@ -95,7 +95,7 @@ function BarraDias({ dias }: { dias: readonly DiaEquipa[] }) {
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick}
-      className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full px-3.5 text-sm transition-colors motion-reduce:transition-none", on ? "bg-primary/15 font-medium text-primary" : SUAVE)}>
+      className={cn("inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-sm transition-colors motion-reduce:transition-none", on ? "bg-primary/15 font-medium text-primary" : SUAVE)}>
       {on && <Check className="h-3.5 w-3.5" aria-hidden="true" />}{children}
     </button>
   );
@@ -399,12 +399,12 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
                 <input type="search" value={filtro.q} onChange={(ev) => setFiltro((f) => ({ ...f, q: ev.target.value }))} placeholder="Procurar equipa, pessoa ou ofício"
                   className="h-11 w-full rounded-full border border-input bg-background pl-10 pr-3 text-[15px] outline-none transition-shadow placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25" />
               </label>
-              <div role="group" aria-label="Filtrar e ordenar as equipas" className="flex flex-wrap items-center gap-1.5">
+              <div role="group" aria-label="Filtrar e ordenar as equipas" className="flex items-center gap-1.5 sm:flex-wrap max-sm:-mx-1 max-sm:w-[calc(100%+0.5rem)] max-sm:overflow-x-auto max-sm:px-1 max-sm:pb-1">
                 <Chip on={filtro.livres} onClick={() => setFiltro((f) => ({ ...f, livres: !f.livres }))}>Livres nestes dias</Chip>
                 <Chip on={filtro.ordem === "livres"} onClick={() => setFiltro((f) => ({ ...f, ordem: f.ordem === "livres" ? "equipas" : "livres" }))}>Mais livres primeiro</Chip>
                 {oficiosFiltro.length > 1 && (
                   <select aria-label="Ofício" value={filtro.oficio ?? ""} onChange={(ev) => setFiltro((f) => ({ ...f, oficio: ev.target.value || null }))}
-                    className={cn("h-11 max-w-[13rem] rounded-full border border-input px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25", filtro.oficio ? "bg-primary/10 font-medium text-primary" : "bg-background")}>
+                    className={cn("h-11 max-w-[13rem] shrink-0 rounded-full border border-input px-3 text-sm outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25", filtro.oficio ? "bg-primary/10 font-medium text-primary" : "bg-background")}>
                     <option value="">Todos os ofícios</option>
                     {oficiosFiltro.map((o) => <option key={o} value={o}>{maiuscula(o)}</option>)}
                   </select>
