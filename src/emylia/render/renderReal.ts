@@ -42,17 +42,9 @@ async function chamar<T>(fn: string, args: Record<string, unknown>): Promise<T> 
 export const lerEstadoRender = (numero: number, divisao: string, impressao: string): Promise<EstadoRender> =>
   chamar<EstadoRender>("render_estado", { p_org: org(), p_numero: numero, p_divisao: divisao, p_impressao: impressao });
 
-export const pedirRender = (numero: number, divisao: string, impressao: string, cena: PedidoRender): Promise<PedidoVisto> =>
-  chamar<PedidoVisto>("render_pedir", { p_org: org(), p_numero: numero, p_divisao: divisao, p_impressao: impressao, p_cena: cena });
-
-/** 14/12 (a partida: «um fantasma no reflexo do espelho»). Sempre um pedido novo, só para o super admin; a base guarda-o à parte
- * (render_estado não o vê, nem o portal do cliente). O trabalhador põe o vulto no espelho; sem espelho, sai normal. */
-export const pedirPartida = (numero: number, divisao: string, impressao: string, cena: PedidoRender): Promise<PedidoVisto> =>
-  chamar<PedidoVisto>("render_pedir_partida", { p_org: org(), p_numero: numero, p_divisao: divisao, p_impressao: impressao, p_cena: cena });
-
-/** A última partida da divisão (pedido null se não houver). Só super admin. */
-export const lerEstadoPartida = (numero: number, divisao: string): Promise<EstadoRender> =>
-  chamar<EstadoRender>("render_estado_partida", { p_org: org(), p_numero: numero, p_divisao: divisao });
+/** `partida`: o Ctrl+clique (nota interna em FotoRealista.tsx). A base só a liga para o super admin; para os outros é ignorada. */
+export const pedirRender = (numero: number, divisao: string, impressao: string, cena: PedidoRender, partida = false): Promise<PedidoVisto> =>
+  chamar<PedidoVisto>("render_pedir", { p_org: org(), p_numero: numero, p_divisao: divisao, p_impressao: impressao, p_cena: cena, p_partida: partida });
 
 /** Cria os dois links de envio e entrega-os à fila: o pedido fica na_fila. */
 export async function assinarRender(p: PedidoVisto): Promise<PedidoVisto> {

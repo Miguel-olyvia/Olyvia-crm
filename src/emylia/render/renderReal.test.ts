@@ -9,7 +9,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: h.rpc, storage: { from: h.from } } }));
 vi.mock("../acessosPortal", () => ({ orgDoModoReal: () => "org-1" }));
 
-import { apagarRender, BUCKET_RENDERS, lerEstadoPartida, pedirPartida } from "./renderReal";
+import { apagarRender, BUCKET_RENDERS, pedirRender } from "./renderReal";
 import type { PedidoRender } from "./cenaRender";
 
 const CAMINHOS = ["org-1/p1/antes.webp", "org-1/p1/depois.webp"];
@@ -60,19 +60,13 @@ describe("apagarRender", () => {
   });
 });
 
-// 14/12: a partida (o vulto no espelho) vai por funções próprias, que a base só aceita do super admin
+// 14/12: a partida vai no próprio pedido (Ctrl+clique); a base só a liga para o super admin
 describe("partida", () => {
-  it("pede por render_pedir_partida e lê por render_estado_partida, nunca pelas do 360 normal", async () => {
+  it("o pedido normal manda p_partida false; o do Ctrl+clique manda true, pela mesma função", async () => {
     h.rpc.mockResolvedValue({ data: { id: "p1" }, error: null });
     const cena = { versao: 2 } as unknown as PedidoRender;
-    await pedirPartida(1034, "", "a".repeat(64), cena);
-    await lerEstadoPartida(1034, "");
-    expect(h.rpc.mock.calls.map((c) => c[0])).toEqual(["render_pedir_partida", "render_estado_partida"]);
-    expect(h.rpc).toHaveBeenCalledWith("render_pedir_partida", { p_org: "org-1", p_numero: 1034, p_divisao: "", p_impressao: "a".repeat(64), p_cena: cena });
-  });
-
-  it("quem não é super admin recebe a recusa da base", async () => {
-    h.rpc.mockResolvedValue({ data: null, error: { message: "A partida do 3D realista é só para o super admin.", code: "RD006" } });
-    await expect(lerEstadoPartida(1034, "")).rejects.toThrow(/super admin/);
+    await pedirRender(1034, "", "a".repeat(64), cena);
+    await pedirRender(1034, "", "a".repeat(64), cena, true);
+    expect(h.rpc.mock.calls.map((c) => [c[0], (c[1] as { p_partida: boolean }).p_partida])).toEqual([["render_pedir", false], ["render_pedir", true]]);
   });
 });

@@ -5,7 +5,15 @@
 // que não mudou não se volta a desenhar: a impressão digital da cena encontra o pedido que já existe.
 // 14/12 (Rúben: «ter opção para apagar o 3d realista para gerar de novo»): com o 360 pronto, quem planeia a obra (negocios.obra.planear)
 // tem «Apagar e gerar de novo» e «Apagar», com confirmação. As fotos saem do Storage e os pedidos da fila (apagarRender).
-// 14/12: no modo de teste do super admin, a partida (Partida.tsx): um vulto no reflexo do espelho, guardado à parte.
+//
+// NOTA INTERNA (14/12, a partida do Rúben; não aparece em lado nenhum do ecrã):
+//   Ctrl+clique (Cmd no Mac) em «Gerar 3D realista», «Apagar e gerar de novo» (no botão ou na confirmação), no «Gerar 3D realista»
+//   depois de apagar, em «Pedir de novo» ou «Tentar de novo» pede o render com partida: o Blender põe um vulto com olhos no sítio de
+//   quem vê, que só aparece no reflexo do espelho. A janela, os textos e os ficheiros ficam iguais: parece que saiu assim sozinho.
+//   Só vale para o super admin (a base, render_pedir com p_partida, migração 20270138930000); para os outros sai normal, sem aviso.
+//   Se a divisão já tem um 360 para o projeto atual, o Ctrl+clique em «Gerar 3D realista» só o abre: usar o Ctrl+clique em
+//   «Apagar e gerar de novo». Para voltar ao render limpo: «Apagar e gerar de novo» com clique normal. Sem espelho, sai normal.
+//   O portal do cliente não tem o 3D realista. O vulto está no Blender: D:\Olyvia\olyvia-render\partida.py.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 import {
@@ -17,25 +25,26 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { cn } from "@/lib/utils";
 import type { ResLegado } from "../planta3d/ligacao";
 import { impressaoDoPedido, pedidoRender, type PedidoRender } from "./cenaRender";
-import { useModoTeste } from "../real/modoTeste";
 import { Panorama360 } from "./Panorama360";
-import { Partida } from "./Partida";
 import { apagarRender, assinarRender, fotosDoPedido, lerEstadoRender, pedirRender, trabalhadorLigado, type EstadoRender, type FotosRender, type PedidoVisto } from "./renderReal";
 
 const ESPERA_MS = 4000;
+/** Ctrl (ou Cmd no Mac) carregado no clique: a partida (ver a nota no topo). */
+const comCtrl = (e: { ctrlKey: boolean; metaKey: boolean }): boolean => e.ctrlKey || e.metaKey;
 const dataHora = (iso: string | null): string => (iso ? new Date(iso).toLocaleString("pt-PT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "");
 
 /** O botão e a janela. `antes` e `depois` são os do Visualizador3D (obraEm3DComModelos); sem os dois, o botão não aparece. */
 export function FotoRealista({ numero, divisao, titulo, antes, depois }: { numero: number; divisao: string; titulo: string; antes: ResLegado; depois: ResLegado }) {
   const [aberto, setAberto] = useState(false);
+  const [partida, setPartida] = useState(false);
   if (!antes.ok || !depois.ok) return null;
   return (
     <>
-      <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => setAberto(true)}>
+      <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={(e) => { setPartida(comCtrl(e)); setAberto(true); }}>
         <Sparkles className="mr-1.5 h-4 w-4" aria-hidden="true" />Gerar 3D realista
       </Button>
       {aberto && (
-        <JanelaFoto numero={numero} divisao={divisao} titulo={titulo} fechar={() => setAberto(false)}
+        <JanelaFoto numero={numero} divisao={divisao} titulo={titulo} partida={partida} fechar={() => setAberto(false)}
           pedido={() => pedidoRender(titulo, { espaco: antes.espaco, modelos: antes.modelos }, { espaco: depois.espaco, modelos: depois.modelos })} />
       )}
     </>
@@ -48,7 +57,7 @@ type Fase =
   | { k: "falhou"; erro: string }
   | { k: "apagado"; aviso: string | null };
 
-function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: number; divisao: string; titulo: string; pedido: () => PedidoRender; fechar: () => void }) {
+function JanelaFoto({ numero, divisao, titulo, partida, pedido, fechar }: { numero: number; divisao: string; titulo: string; partida: boolean; pedido: () => PedidoRender; fechar: () => void }) {
   const [fase, setFase] = useState<Fase>({ k: "a_preparar" });
   const faseRef = useRef(fase);
   faseRef.current = fase;
@@ -67,24 +76,24 @@ function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: numbe
   const [aApagar, setAApagar] = useState<null | "so" | "deNovo">(null);
   const [apagando, setApagando] = useState(false);
   const [erroApagar, setErroApagar] = useState<string | null>(null);
-  // a partida: só com o modo de teste ligado para quem entrou (super admin); a base também só a aceita do super admin
-  const modoTeste = useModoTeste();
+  // a partida do Ctrl+clique em «Apagar e gerar de novo» (o botão abre a confirmação; o valor segue para o pedido)
+  const partidaApagar = useRef(false);
 
   /** Lê o estado e dá o passo que falta: pedir, entregar os links de envio ou só esperar. */
-  const avancar = useCallback(async (novoPedido: boolean) => {
+  const avancar = useCallback(async (novoPedido: boolean, comPartida: boolean) => {
     const pan = [...cena.panorama.posicao, ...cena.panorama.alvo];
     if (!pan.every(Number.isFinite)) throw new Error("Esta divisão não tem um ponto para a vista 360: confirme a planta.");
     const imp = await impressaoDoPedido(cena);
     let e = await lerEstadoRender(numero, divisao, imp);
     let p: PedidoVisto | null = e.pedido;
-    if (!p || (novoPedido && p.estado === "erro")) { p = await pedirRender(numero, divisao, imp, cena); e = { ...e, pedido: p }; }
+    if (!p || (novoPedido && p.estado === "erro")) { p = await pedirRender(numero, divisao, imp, cena, comPartida); e = { ...e, pedido: p }; }
     if (p.precisa_assinar) { p = await assinarRender(p); e = { ...e, pedido: p }; }
     return e;
   }, [cena, numero, divisao]);
 
-  const passo = useCallback(async (novoPedido = false, prefixoErro = "") => {
+  const passo = useCallback(async (novoPedido = false, prefixoErro = "", comPartida = false) => {
     try {
-      const e = await avancar(novoPedido);
+      const e = await avancar(novoPedido, comPartida);
       falhasSeguidas.current = 0;
       if (vivo.current) { setRede(false); setFase({ k: "pedido", estado: e }); }
     } catch (err) {
@@ -101,7 +110,7 @@ function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: numbe
   }, [avancar]);
 
   // ao abrir, pede; depois, de 4 em 4 segundos, enquanto não está pronto nem falhou
-  useEffect(() => { void passo(); }, [passo]);
+  useEffect(() => { void passo(false, "", partida); }, [passo]); // eslint-disable-line react-hooks/exhaustive-deps -- a partida é a do clique que abriu
   const estadoAtual = fase.k === "pedido" ? fase.estado.pedido?.estado : undefined;
   useEffect(() => {
     if (fase.k !== "pedido" || estadoAtual === "pronto" || estadoAtual === "erro") return;
@@ -109,13 +118,13 @@ function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: numbe
     return () => window.clearTimeout(t);
   }, [fase, estadoAtual, passo, tique]);
 
-  const apagar = useCallback(async (deNovo: boolean) => {
+  const apagar = useCallback(async (deNovo: boolean, comPartida = false) => {
     setApagando(true); setErroApagar(null);
     try {
       const r = await apagarRender(numero, divisao);
       if (!vivo.current) return;
       setFotos(null); setFotosAnteriores(null);
-      if (deNovo) { setFase({ k: "a_preparar" }); await passo(true, "O 3D antigo foi apagado, mas o pedido novo falhou: "); }
+      if (deNovo) { setFase({ k: "a_preparar" }); await passo(true, "O 3D antigo foi apagado, mas o pedido novo falhou: ", comPartida); }
       else setFase({ k: "apagado", aviso: r.a_desenhar ? "Há uma vista desta divisão ainda na fila ou a ser desenhada: essa acaba e fica." : null });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -155,7 +164,7 @@ function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: numbe
         {fase.k === "falhou" && (
           <div className="space-y-3">
             <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-[15px] text-destructive">{fase.erro}</p>
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => { setFase({ k: "a_preparar" }); void passo(); }}><RefreshCw className="mr-1.5 h-4 w-4" aria-hidden="true" />Tentar de novo</Button>
+            <Button type="button" variant="outline" className="min-h-11" onClick={(ev) => { setFase({ k: "a_preparar" }); void passo(false, "", comCtrl(ev)); }}><RefreshCw className="mr-1.5 h-4 w-4" aria-hidden="true" />Tentar de novo</Button>
           </div>
         )}
         {fase.k === "pedido" && fase.estado.pedido && (
@@ -163,15 +172,15 @@ function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: numbe
             {rede && <p role="status" className="text-sm text-muted-foreground">A ligação falhou há pouco; a tentar de novo…</p>}
             <EstadoDoPedido e={fase.estado} p={fase.estado.pedido} fotos={fotos?.id === fase.estado.pedido.id ? fotos.f : null}
               erroFotos={erroFotos?.id === fase.estado.pedido.id ? erroFotos.msg : null} abrirDeNovo={() => setTentarFotos((t) => t + 1)}
-              deNovo={() => { setFase({ k: "a_preparar" }); void passo(true); }} />
+              deNovo={(ev) => { setFase({ k: "a_preparar" }); void passo(true, "", comCtrl(ev)); }} />
             {podeApagar && pronto && (
               <div className="space-y-2">
                 {erroApagar && <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-[15px] text-destructive">{erroApagar}</p>}
                 <div className="flex flex-wrap gap-2">
-                  <Button type="button" variant="outline" className="min-h-11" disabled={apagando} onClick={() => setAApagar("deNovo")}>
+                  <Button type="button" variant="outline" className="min-h-11" disabled={apagando} onClick={(ev) => { partidaApagar.current = comCtrl(ev); setAApagar("deNovo"); }}>
                     {apagando ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden="true" />}Apagar e gerar de novo
                   </Button>
-                  <Button type="button" variant="ghost" className="min-h-11 text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={apagando} onClick={() => setAApagar("so")}>
+                  <Button type="button" variant="ghost" className="min-h-11 text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={apagando} onClick={() => { partidaApagar.current = false; setAApagar("so"); }}>
                     <Trash2 className="mr-1.5 h-4 w-4" aria-hidden="true" />Apagar
                   </Button>
                 </div>
@@ -183,7 +192,7 @@ function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: numbe
           <div className="space-y-3">
             <Aviso>O 3D realista desta divisão foi apagado.</Aviso>
             {fase.aviso && <p className="text-sm text-muted-foreground">{fase.aviso}</p>}
-            <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => { setFase({ k: "a_preparar" }); void passo(true); }}>
+            <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={(ev) => { setFase({ k: "a_preparar" }); void passo(true, "", comCtrl(ev)); }}>
               <Sparkles className="mr-1.5 h-4 w-4" aria-hidden="true" />Gerar 3D realista
             </Button>
           </div>
@@ -200,13 +209,15 @@ function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: numbe
             <AlertDialogFooter>
               <AlertDialogCancel className="min-h-11">Cancelar</AlertDialogCancel>
               <AlertDialogAction className={cn(buttonVariants({ variant: "destructive" }), "min-h-11")}
-                onClick={() => { const deNovo = aApagar === "deNovo"; setAApagar(null); void apagar(deNovo); }}>
+                onClick={(ev) => {
+                  const deNovo = aApagar === "deNovo", comPartida = deNovo && (partidaApagar.current || comCtrl(ev));
+                  partidaApagar.current = false; setAApagar(null); void apagar(deNovo, comPartida);
+                }}>
                 {aApagar === "deNovo" ? "Apagar e gerar de novo" : "Apagar"}
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
         </AlertDialog>
-        {modoTeste && <Partida numero={numero} divisao={divisao} cena={cena} />}
         {anterior && fotosAnteriores?.id === anterior.id && (
           <section aria-label="A última vista" className="space-y-2 border-t border-border pt-4">
             <h3 className="text-[15px] font-semibold">A última vista, de {dataHora(anterior.acabou_em)}</h3>
@@ -227,7 +238,7 @@ function Aviso({ icone, children }: { icone?: "roda"; children: React.ReactNode 
   );
 }
 
-function EstadoDoPedido({ e, p, fotos, erroFotos, deNovo, abrirDeNovo }: { e: EstadoRender; p: PedidoVisto; fotos: FotosRender | null; erroFotos: string | null; deNovo: () => void; abrirDeNovo: () => void }) {
+function EstadoDoPedido({ e, p, fotos, erroFotos, deNovo, abrirDeNovo }: { e: EstadoRender; p: PedidoVisto; fotos: FotosRender | null; erroFotos: string | null; deNovo: (ev: React.MouseEvent) => void; abrirDeNovo: () => void }) {
   const ligado = trabalhadorLigado(e.trabalhador_visto_em);
   if (p.estado === "pronto") {
     if (erroFotos) {
