@@ -23,6 +23,7 @@ import { usePermissions } from "@/contexts/PermissionsContext";
 import { CG_EVENTOS_ATIVIDADE, CG_PARADO_MS, CG_VERIFICAR_MS, capturarEstado, ocupado, reporEstado } from "@/emylia/controloGestao/aoVivo";
 import "@fontsource-variable/bricolage-grotesque";
 import "@/emylia/controloGestao/maquete/maquete.css";
+import "@/emylia/controloGestao/maquete/cartoes.css";
 
 function Aviso({ titulo, texto, acao }: { titulo: string; texto: string; acao?: { rotulo: string; fazer: () => void } }) {
   return (

@@ -115,7 +115,7 @@ export function HojeSimples({ S, A, run, go, podeVerInventario }: Ctx) {
   );
 
   const comecar = primeiro && (
-    <section aria-labelledby="comecar" className={cn("rounded-2xl border border-primary/25 bg-card p-6 shadow-[var(--shadow-md)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200", cols === 1 && "mt-10")}>
+    <section aria-labelledby="comecar" className={cn("cartao rounded-2xl p-6 shadow-[0_1px_2px_hsl(262_30%_20%/0.05),0_6px_20px_-6px_hsl(262_60%_40%/0.18)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200", cols === 1 && "mt-10")}>
       <div className="flex items-center justify-between gap-4">
         <h2 id="comecar" className="text-sm font-medium text-primary">Comece por aqui</h2>
         <Progresso fase={primeiro.d.fase} className="w-28" />

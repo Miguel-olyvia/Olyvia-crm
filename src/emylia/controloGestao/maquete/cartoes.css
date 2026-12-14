@@ -1,0 +1,34 @@
+/* Cartões com sombra, sem contornos (regra em DESIGN.md, 14/12).
+   maquete.css é gerada a partir do template congelado: as mudanças ficam aqui,
+   carregadas depois dela, com a mesma especificidade. Os estados (hover, .on, .urg, .stop)
+   têm mais especificidade e continuam a ganhar. */
+
+/* fundo da página ligeiramente cinzento, para os cartões brancos se lerem */
+.cg-root{background:hsl(var(--pagina))}
+
+/* secções: cartão branco com sombra suave; o contorno fica transparente para o hover continuar a funcionar */
+.cg-root .card,
+.cg-root .kpi,
+.cg-root .hl,
+.cg-root .tw,
+.cg-root .gx,
+.cg-root .ceo-a,
+.cg-root .pz-sc,
+.cg-root .sl-ag,
+.cg-root .an-tb{border-color:transparent;box-shadow:var(--sombra-cartao)}
+.cg-root .cg,
+.cg-root .sl-cg,
+.cg-root .sl-kc,
+.cg-root .ag,
+.cg-root .an-brf{border-color:transparent;box-shadow:var(--sombra-cartao)}
+
+/* dentro de um cartão: sem segunda sombra nem contorno, só um fundo suave */
+.cg-root .mini>div,
+.cg-root .bk-s,
+.cg-root .xr,
+.cg-root .sl-row,
+.cg-root .sl-kv>div,
+.cg-root .cgl-g,
+.cg-root .an-it,
+.cg-root .cm-x,
+.cg-root .cm-v{border-color:transparent;background:hsl(var(--cartao-dentro))}
