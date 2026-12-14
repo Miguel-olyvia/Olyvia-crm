@@ -148,7 +148,7 @@ export default function CatalogoCustos({ rota }: { rota?: RotaCatalogo } = {}) {
   if (isLoading || (!org && !erroLer)) return <OlyviaLoader text="A carregar…" className="min-h-[50vh] p-6" />;
   if (!org) return <div className="p-6">Escolha uma organização para ver o Catálogo e custos.</div>;
   return (
-    <div className="pn calma pg-root min-h-full bg-background">
+    <div className="pn calma pg-root min-h-full bg-pagina">
       <div className="flex min-h-10 items-center justify-end gap-2 px-4 pt-2 text-[15px]" role="status" aria-live="polite">
         {gravacao.k === "a-gravar" && <span className="text-muted-foreground">A gravar {gravacao.n === 1 ? "1 mudança" : `${gravacao.n} mudanças`}…</span>}
         {gravacao.k === "gravado" && <span className="text-muted-foreground">Gravado</span>}

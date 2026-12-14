@@ -171,7 +171,7 @@ export default function CatalogoProdutos() {
   }
 
   return (
-    <div className="pn calma pg-root min-h-full bg-background">
+    <div className="pn calma pg-root min-h-full bg-pagina">
       <ProvedorPermissoesCatalogo valor={perms}>{corpo}</ProvedorPermissoesCatalogo>
       {/* a única região viva da página: o estado da gravação e os avisos das fichas */}
       <div aria-live="polite" role="status" aria-label="Avisos" className="pointer-events-none sticky bottom-4 z-10 mt-6 flex flex-col items-center gap-2 px-4">

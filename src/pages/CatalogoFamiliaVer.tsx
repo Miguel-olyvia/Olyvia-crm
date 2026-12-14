@@ -62,7 +62,7 @@ function PaginaVer({ org, id, K, focarAoAbrir }: PaginaVerProps) {
   useEffect(() => { if (estado.k === "erro" && focar) alerta.current?.focus(); }, [estado.k, focar]);
   const tentarDeNovo = () => { setFocar(true); tentar(); };
   return (
-    <div className="pn calma pg-root min-h-full bg-background">
+    <div className="pn calma pg-root min-h-full bg-pagina">
       <div className="mx-auto w-full max-w-[90rem] px-4 pb-24 pt-6 sm:px-8 sm:pt-10">
         {estado.k === "a-ler" && (
           <div aria-busy="true" className="grid gap-5">

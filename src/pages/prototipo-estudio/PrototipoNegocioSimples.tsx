@@ -89,7 +89,7 @@ function Demo({ vez }: { vez: number }) {
 export default function PrototipoNegocioSimples() {
   const [vez, setVez] = useState(0);
   return (
-    <main className="pn calma pg-root min-h-screen bg-background">
+    <main className="pn calma pg-root min-h-screen bg-pagina">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-8">
         <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Protótipo · do aceite à obra · dados de exemplo</p>
         <button type="button" onClick={() => setVez((x) => x + 1)} className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-input px-4 text-sm">

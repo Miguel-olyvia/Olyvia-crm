@@ -54,7 +54,7 @@ export default function PrototipoEstudioPlano() {
   const d = S.deals.find((x) => x.id === 1027)!;
   const [aberto, setAberto] = useState<"plano" | "medidas" | null>(null);
   return (
-    <main className="pn calma pg-root min-h-screen bg-background px-4 py-10">
+    <main className="pn calma pg-root min-h-screen bg-pagina px-4 py-10">
       <div className="mx-auto max-w-2xl space-y-6">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Protótipo · dados de exemplo</p>

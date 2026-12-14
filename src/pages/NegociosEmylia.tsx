@@ -1277,7 +1277,7 @@ export default function NegociosEmylia({ vistaInicial: vistaDaRota, enderecoNoUr
     <PermPortalNegocios>
     {/* 12/11: o passo, a fase que se lê e os Estúdios abertos também vão para o endereço (?passo=, ?fase=, ?estudio=) */}
     <EnderecoAtivo.Provider value={enderecoNoUrl ? "pesquisa" : false}>
-    <div className="pn calma pg-root min-h-full bg-background" data-vista={S.view}>
+    <div className="pn calma pg-root min-h-full bg-pagina" data-vista={S.view}>
       {/* 25/11 (plano «Obra Viva», etapa 3a): os agentes vigiam todas as obras enquanto a Olyvia está aberta (não desenha nada) */}
       {pronto && !verTecnicos && !soOMeuDia && <VigiaAgentes ctx={ctx} />}
       {ctx.importarObra && (

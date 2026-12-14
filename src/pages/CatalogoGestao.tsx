@@ -43,7 +43,7 @@ export default function CatalogoGestao({ separador }: { separador: SeparadorGest
   if (isLoading) return <OlyviaLoader text="A carregar…" className="min-h-[50vh] p-6" />;
   if (!real) return <div className="p-6">Escolha uma organização para ver o Catálogo e custos.</div>;
   return (
-    <div className="pn calma pg-root min-h-full bg-background">
+    <div className="pn calma pg-root min-h-full bg-pagina">
       <div className="mx-auto w-full max-w-[90rem] px-4 pb-24 pt-8 sm:px-8 sm:pt-12">
         <h1 className="text-3xl font-semibold tracking-tight">Catálogo e custos</h1>
         <div className="mt-6"><SeparadoresCatalogo grupo="produtos" ativo={separador} ir={(c) => navigate(c)} painelId={`painel-${separador}`} /></div>

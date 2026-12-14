@@ -91,7 +91,7 @@ const fonte: FonteMon = async (nomeRpc, a) => {
 
 export default function PrototipoMonitorizacao() {
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-pagina text-foreground">
       <p className="bg-amber-100 px-4 py-2 text-center text-sm text-amber-950">Protótipo com dados de exemplo: nada aqui vem da base nem é gravado.</p>
       <FonteMonitorizacao.Provider value={fonte}>
         <Monitorizacao />

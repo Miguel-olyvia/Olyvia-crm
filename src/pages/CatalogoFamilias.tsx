@@ -120,7 +120,7 @@ function PaginaFamilias({ org }: { org: string }) {
 
   const painelId = `painel-${SEPARADOR}`, semAtributos = !!leve?.erroAtributos;
   return (
-    <div className="pn calma pg-root min-h-full bg-background">
+    <div className="pn calma pg-root min-h-full bg-pagina">
       <div className="mx-auto w-full max-w-[90rem] px-4 pb-24 pt-8 sm:px-8 sm:pt-12">
         <h1 className="text-3xl font-semibold tracking-tight">Catálogo e custos</h1>
         <div className="mt-6"><SeparadoresCatalogo grupo="produtos" ativo={SEPARADOR} ir={(c) => navigate(c)} painelId={painelId} /></div>

@@ -21,7 +21,7 @@ export default function PrototipoTecnico() {
   const A = useMemo(() => acoes(S, (a) => setAviso(`${a.msg}${a.sub ? " · " + a.sub : ""}`), run), [S]); // eslint-disable-line react-hooks/exhaustive-deps
   const ctx = { S, A, run, go: (fn: () => void) => () => run(fn), q: "" } as unknown as Ctx;
   return (
-    <main className="pn calma pg-root min-h-screen bg-background">
+    <main className="pn calma pg-root min-h-screen bg-pagina">
       <p className="mx-auto max-w-2xl px-4 pt-4 text-xs font-semibold uppercase tracking-[0.16em] text-primary sm:px-8">Protótipo · dados de exemplo</p>
       <HojeTecnico {...ctx} />
       <p role="status" className="sr-only">{aviso}</p>

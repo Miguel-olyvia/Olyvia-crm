@@ -25,7 +25,7 @@ export default function PrototipoEstudioObra() {
   const ctx = { S, A, run, go: (fn: () => void) => () => run(fn), q: "" } as unknown as Ctx;
   const [aberto, setAberto] = useState(true);
   return (
-    <main className="pn calma pg-root min-h-screen bg-background px-4 py-10">
+    <main className="pn calma pg-root min-h-screen bg-pagina px-4 py-10">
       <div className="mx-auto max-w-2xl space-y-6">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Protótipo · dados de exemplo</p>

@@ -9,7 +9,7 @@
   --g-bad:color-mix(in srgb,hsl(var(--destructive)) 70%,hsl(var(--foreground)));
   --g-info:color-mix(in srgb,hsl(214 85% 50%) 60%,hsl(var(--foreground)));
   --g-vio:color-mix(in srgb,hsl(var(--primary)) 70%,hsl(var(--foreground)));
-  --g-shadow:0 1px 2px rgb(0 0 0/.06),0 6px 20px rgb(0 0 0/.08);
+  --g-shadow:var(--sombra-cartao); /* 14/12: a mesma sombra leve dos cartões da app (DESIGN.md) */
 }
 .pg-root .ph{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin:4px 0 8px}
 .pg-root .ph h1{font-size:18px;font-weight:700;line-height:1.25;letter-spacing:0}
@@ -26,12 +26,12 @@
 .pg-root [role=group] button[aria-pressed=true].rounded-full{background:var(--g-primary);border-color:var(--g-primary);color:var(--g-primary-fg)}
 .pg-root [role=group] button[aria-pressed=false].rounded-full{background:var(--g-card)}
 /* Tabela e quadro: cartão com borda, sombra e cabeçalho em cinzento. */
-.pg-root .tw{position:relative;overflow-x:auto;border:1px solid var(--g-border);border-radius:var(--g-radius);background:var(--g-card);box-shadow:var(--g-shadow);max-width:100%}
+.pg-root .tw{position:relative;overflow-x:auto;border-radius:var(--g-radius);background:var(--g-card);box-shadow:var(--g-shadow);max-width:100%}
 .pg-root .tw thead th{background:var(--g-muted);color:var(--g-muted-fg);font-size:12px;font-weight:650;border-bottom:1px solid var(--g-border);white-space:nowrap}
 .pg-root .tw tbody tr:last-child td{border-bottom:0}
 .pg-root .tw tbody tr:hover td{background:var(--g-muted)}
 .pg-root .tw ul{border:0}
-.pg-root .colq{background:var(--g-card);border:1px solid var(--g-border);border-radius:var(--g-radius);box-shadow:var(--g-shadow);padding:12px}
+.pg-root .colq{background:var(--g-card);border-radius:var(--g-radius);box-shadow:var(--g-shadow);padding:12px}
 .pg-root .cartaoq{border-left-width:4px;box-shadow:var(--g-shadow)}
 .pg-root .cartaoq:hover{border-color:var(--g-primary)}
 .pg-root .cartaoq.f-orcamento{border-left-color:hsl(214 80% 55%)}
