@@ -4,9 +4,11 @@
 // funciona a 375 px. O pdf.js só se carrega quando há um PDF para ver (import dinâmico, fora do pacote principal).
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronLeft, ChevronRight, Download, ExternalLink, Loader2, Maximize2, Minimize2, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, ExternalLink, Loader2, Maximize2, Minimize2, RefreshCw, ZoomIn, ZoomOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { isModuleLoadError } from "@/lib/sentry/scrub";
+import { forceReload } from "@/lib/recargaDeploy";
 
 /** O mínimo do pdf.js que se usa (assim os testes trocam-no por um falso). */
 interface PaginaPdf {
@@ -22,6 +24,8 @@ async function abrirDoc(b: Blob): Promise<DocPdf> {
 }
 
 const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3] as const;
+/** 14/12: «ajustar à largura» não passa disto (num ecrã largo a página A4 ficava enorme); o zoom aumenta a partir daqui. */
+const LARGURA_MAX = 880, LARGURA_MAX_INTEIRO = 1100;
 const pct = (z: number) => `${Math.round(z * 100)}%`;
 
 /** A página atual, à largura da caixa vezes o zoom. */
@@ -62,7 +66,9 @@ export function LeitorPdf({ blob, url, nome, className }: {
   /** o PDF (já lido) */ blob: Blob; /** o mesmo, por blob:, para abrir e descarregar */ url: string; nome: string; className?: string;
 }) {
   const [doc, setDoc] = useState<DocPdf | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
+  // 14/12: com um deploy do testarh pelo meio, o pdf.js da versão antiga deixa de existir (o import falha até recarregar a página):
+  // diz-se isso e dá-se o botão, em vez de um erro técnico. Não recarrega sozinho: pode haver trabalho por gravar noutro separador.
+  const [erro, setErro] = useState<{ t: string; versao: boolean } | null>(null);
   const [pag, setPag] = useState(1);
   const [zoom, setZoom] = useState(1);
   const [inteiro, setInteiro] = useState(false);
@@ -75,7 +81,7 @@ export function LeitorPdf({ blob, url, nome, className }: {
     setDoc(null); setErro(null); setPag(1);
     abrirDoc(blob)
       .then((d) => { aberto = d; if (vivo) setDoc(d); else void d.destroy(); })
-      .catch((e) => { if (vivo) setErro(e instanceof Error ? e.message : "Não foi possível ler o PDF."); });
+      .catch((e) => { if (vivo) setErro({ t: e instanceof Error ? e.message : "Não foi possível ler o PDF.", versao: isModuleLoadError(e) }); });
     return () => { vivo = false; if (aberto) void aberto.destroy(); };
   }, [blob]);
 
@@ -140,11 +146,18 @@ export function LeitorPdf({ blob, url, nome, className }: {
     </div>
   );
 
-  const folha = erro
-    ? <p role="alert" className="p-4 text-[15px] text-destructive">Não foi possível mostrar o PDF aqui: {erro}. Use «Abrir» ou «Descarregar».</p>
+  const folha = erro?.versao
+    ? (
+      <div role="alert" className="space-y-2 p-4">
+        <p className="text-[15px]">Saiu uma versão nova da Olyvia. Recarregue a página para ver o PDF aqui, ou use «Abrir» ou «Descarregar».</p>
+        <Button type="button" variant="outline" className="min-h-11" onClick={forceReload}><RefreshCw className="mr-1.5 h-4 w-4" aria-hidden="true" />Recarregar a página</Button>
+      </div>
+    )
+    : erro
+    ? <p role="alert" className="p-4 text-[15px] text-destructive">Não foi possível mostrar o PDF aqui: {erro.t}. Use «Abrir» ou «Descarregar».</p>
     : !doc
       ? <p className="flex items-center gap-2 p-4 text-[15px] text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />A abrir o PDF…</p>
-      : <Pagina doc={doc} n={pag} zoom={zoom} largura={largura} nome={nome} />;
+      : <Pagina doc={doc} n={pag} zoom={zoom} largura={Math.min(largura, inteiro ? LARGURA_MAX_INTEIRO : LARGURA_MAX)} nome={nome} />;
 
   const leitor = (
     <div className={cn("flex flex-col gap-2", inteiro ? "h-full" : className)} data-leitor-pdf="">

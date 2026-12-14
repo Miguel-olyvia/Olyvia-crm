@@ -17,9 +17,10 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 // 14/12: o leitor usa o pdf.js; aqui um PDF falso de 3 páginas (o jsdom não desenha canvas)
 const destruir = vi.fn();
+const falhaPdfjs = { e: null as Error | null };
 vi.mock("pdfjs-dist", () => ({
   GlobalWorkerOptions: { workerSrc: "x" },
-  getDocument: () => ({ promise: Promise.resolve({
+  getDocument: () => ({ promise: falhaPdfjs.e ? Promise.reject(falhaPdfjs.e) : Promise.resolve({
     numPages: 3, destroy: destruir,
     getPage: async () => ({ getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }), render: () => ({ promise: Promise.resolve(), cancel: () => undefined }) }),
   }) }),
@@ -197,6 +198,20 @@ describe("o leitor do PDF (14/12)", () => {
     expect(dlg.textContent).toContain("Página 2 de 3");
     fireEvent.keyDown(window, { key: "Escape" });
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("o leitor com um deploy pelo meio (14/12)", () => {
+  afterEach(() => { cleanup(); definirModoReal(null); sbFrom.mockReset(); download.mockReset(); falhaPdfjs.e = null; });
+  it("o pdf.js da versão antiga já não existe: pede para recarregar e deixa abrir e descarregar", async () => {
+    base([{ id: "d1", file_name: "Contrato CC-2026-0284 (MD 1577).pdf", file_url: "org-1/proposal/prop-1/z.pdf", file_size: 2_000_000, created_at: "2026-11-27T09:00:00Z" }]);
+    download.mockResolvedValue({ data: new Blob(["%PDF"], { type: "application/pdf" }), error: null });
+    falhaPdfjs.e = new TypeError("Failed to fetch dynamically imported module: https://x/assets/pdf-Bp_RgA4b.js");
+    definirModoReal("org-1", "Mudelar");
+    render(<ContratoRealSo numero={1031} />);
+    expect(await screen.findByText(/Saiu uma versão nova da Olyvia/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Recarregar a página" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Descarregar/ }).getAttribute("href")).toBe("blob:contrato");
   });
 });
 
