@@ -66,6 +66,18 @@ node scripts/design/cartoes-codemod.mjs . src/caminho/do/ecra
 
 Depois de correr, ver sempre o ecrã no browser, em desktop e a 375 px.
 
+Atenção a três coisas depois do codemod:
+
+- Uma cor de estado num ternário (`ativo ? "border-primary" : ""`) precisa de `border` junto, senão o contorno desaparece.
+- Uma caixa que faz de campo (um `textarea` sem contorno lá dentro) não é um cartão: fica com `border border-input` e anel ao focar.
+- Os testes que procuram `.border` passam a procurar `.cartao`.
+
+Folhas de CSS próprias também seguem a regra:
+
+- `src/emylia/prototipo.css` e `src/emylia/blocosPagina.css` usam `var(--sombra-cartao)`.
+- O Controlo de Gestão: `maquete/maquete.css` é gerada do template congelado e não se edita à mão.
+  A regra está em `maquete/cartoes.css`, carregada depois dela.
+
 ## 5. Antes de dar por feito
 
 - Ver no browser em desktop e a 375 px.
