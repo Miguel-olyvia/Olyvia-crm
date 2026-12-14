@@ -1,10 +1,11 @@
 // O contrato real (o PDF assinado) na janela do contrato (27/11/2026). Ver contratoRealDados.ts.
 // Fica por cima da minuta que a app gera: o que conta é o assinado. Sem PDF, deixa anexá-lo. Só numa organização real.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Download, ExternalLink, FileCheck2, FileUp, Loader2 } from "lucide-react";
+import { FileCheck2, FileUp, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { anexarContratoReal, lerContratoReal, pdfDoContrato, tamanhoLegivel, type ContratoReal as Contrato } from "./contratoRealDados";
 import { modoReal, orgDoModoReal } from "./acessosPortal";
+import { LeitorPdf } from "./LeitorPdf";
 
 type Estado = { k: "a-ler" } | { k: "sem" } | { k: "com"; c: Contrato } | { k: "erro"; t: string };
 
@@ -25,10 +26,12 @@ export function useContratoReal(numero: number) {
   return org ? { org, estado, setEstado } : null;
 }
 
-export function ContratoRealBloco({ numero, cr, semMinuta = false }: { numero: number; cr: NonNullable<ReturnType<typeof useContratoReal>>;
-  /** 27/11: sem minuta gerada pela app (a janela só tem o PDF) */ semMinuta?: boolean }) {
+export function ContratoRealBloco({ numero, cr, semMinuta = false, podeAnexar = true, naObra = false }: { numero: number; cr: NonNullable<ReturnType<typeof useContratoReal>>;
+  /** 27/11: sem minuta gerada pela app (a janela só tem o PDF) */ semMinuta?: boolean;
+  /** 14/12: só quem gere o contrato ou a obra carrega o PDF (os outros só o veem) */ podeAnexar?: boolean;
+  /** 14/12: no separador «Contrato» do Estúdio da obra (os textos de lá) */ naObra?: boolean }) {
   const { org, estado, setEstado } = cr;
-  const [url, setUrl] = useState<string | null>(null);
+  const [pdf, setPdf] = useState<{ blob: Blob; url: string } | null>(null);
   const [erroPdf, setErroPdf] = useState<string | null>(null);
   const [aEnviar, setAEnviar] = useState(false);
   const [msg, setMsg] = useState<{ t: string; erro?: boolean } | null>(null);
@@ -39,9 +42,9 @@ export function ContratoRealBloco({ numero, cr, semMinuta = false }: { numero: n
   useEffect(() => {
     if (!caminho) return;
     let vivo = true, criado: string | null = null;
-    setUrl(null); setErroPdf(null);
+    setPdf(null); setErroPdf(null);
     pdfDoContrato(caminho)
-      .then((b) => { if (!vivo) return; criado = URL.createObjectURL(b); setUrl(criado); })
+      .then((b) => { if (!vivo) return; criado = URL.createObjectURL(b); setPdf({ blob: b, url: criado }); })
       .catch((e) => { if (vivo) setErroPdf(e instanceof Error ? e.message : "Não foi possível abrir o PDF."); });
     return () => { vivo = false; if (criado) URL.revokeObjectURL(criado); };
   }, [caminho]);
@@ -74,45 +77,45 @@ export function ContratoRealBloco({ numero, cr, semMinuta = false }: { numero: n
   }
   if (estado.k === "sem") {
     return (
-      <section aria-label="Contrato assinado" className="space-y-2 rounded-2xl border border-dashed border-border bg-card p-4">
-        <p className="text-[15px] font-semibold">Ainda não há o contrato assinado em PDF</p>
-        <p className="text-[15px] text-muted-foreground">{semMinuta ? "" : "Abaixo está a minuta que a app gerou. "}Anexe o contrato que o cliente assinou, para ficar aqui guardado. Só PDF, até 20 MB.</p>
-        {escolher}
-        <Button type="button" variant="outline" disabled={aEnviar} onClick={() => ficheiro.current?.click()}>
-          {aEnviar ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : <FileUp className="mr-1.5 h-4 w-4" aria-hidden="true" />}
-          {aEnviar ? "A anexar…" : "Anexar o contrato assinado (PDF)"}
-        </Button>
+      <section aria-label="Contrato assinado" className="space-y-2 rounded-2xl bg-card p-4 shadow-[var(--sombra-cartao,0_1px_2px_hsl(262_30%_20%/0.05),0_2px_8px_-2px_hsl(262_30%_20%/0.09))]">
+        <p className="text-[15px] font-semibold">{naObra ? "Ainda não há contrato assinado em PDF" : "Ainda não há o contrato assinado em PDF"}</p>
+        <p className="text-[15px] text-muted-foreground">
+          {naObra ? "Abaixo estão as linhas do orçamento aceite. " : semMinuta ? "" : "Abaixo está a minuta que a app gerou. "}
+          {podeAnexar ? "Carregue o contrato que o cliente assinou, para ficar aqui guardado. Só PDF, até 20 MB." : "Quem gere o contrato ou a obra pode carregá-lo aqui."}
+        </p>
+        {podeAnexar && <>
+          {escolher}
+          <Button type="button" variant="outline" className="min-h-11" disabled={aEnviar} onClick={() => ficheiro.current?.click()}>
+            {aEnviar ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : <FileUp className="mr-1.5 h-4 w-4" aria-hidden="true" />}
+            {aEnviar ? "A carregar…" : naObra ? "Carregar o contrato" : "Anexar o contrato assinado (PDF)"}
+          </Button>
+        </>}
         {aviso}
       </section>
     );
   }
   const c = estado.c;
   return (
-    <section aria-label="Contrato assinado" className="space-y-3 rounded-2xl border-2 border-emerald-600/40 bg-card p-4">
+    <section aria-label="Contrato assinado" className="space-y-3 rounded-2xl bg-card p-4 shadow-[var(--sombra-cartao,0_1px_2px_hsl(262_30%_20%/0.05),0_2px_8px_-2px_hsl(262_30%_20%/0.09))]">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-[17px] font-semibold"><FileCheck2 className="h-5 w-5 shrink-0 text-emerald-700" aria-hidden="true" />Contrato assinado pelo cliente</p>
           <p className="mt-0.5 break-all text-[15px] text-muted-foreground">{c.nome}{c.tamanho ? ` · ${tamanhoLegivel(c.tamanho)}` : ""} · guardado a {c.quando}</p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline" disabled={!url}>
-            <a href={url ?? undefined} target="_blank" rel="noopener noreferrer" aria-disabled={!url}><ExternalLink className="mr-1.5 h-4 w-4" aria-hidden="true" />Abrir</a>
-          </Button>
-          <Button asChild disabled={!url}>
-            <a href={url ?? undefined} download={c.nome} aria-disabled={!url}><Download className="mr-1.5 h-4 w-4" aria-hidden="true" />Descarregar</a>
-          </Button>
-        </div>
       </div>
+      {/* 14/12: o leitor (pdf.js) em vez da moldura, que no telemóvel não mostrava nada; abrir e descarregar estão na barra dele */}
       {erroPdf ? <p role="alert" className="text-[15px] text-destructive">Não foi possível abrir o PDF: {erroPdf}</p>
-        : url ? <iframe title={`Contrato assinado: ${c.nome}`} src={url} className="hidden h-[75vh] w-full rounded-xl border border-border bg-white sm:block" />
+        : pdf ? <LeitorPdf blob={pdf.blob} url={pdf.url} nome={c.nome} />
         : <p className="flex items-center gap-2 text-[15px] text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />A abrir o PDF…</p>}
-      <div className="flex flex-wrap items-center gap-2">
-        {escolher}
-        <Button type="button" variant="ghost" size="sm" disabled={aEnviar} onClick={() => ficheiro.current?.click()}>
-          {aEnviar ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : <FileUp className="mr-1.5 h-4 w-4" aria-hidden="true" />}Trocar o PDF
-        </Button>
-        {aviso}
-      </div>
+      {podeAnexar && (
+        <div className="flex flex-wrap items-center gap-2">
+          {escolher}
+          <Button type="button" variant="ghost" size="sm" className="min-h-11" disabled={aEnviar} onClick={() => ficheiro.current?.click()}>
+            {aEnviar ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : <FileUp className="mr-1.5 h-4 w-4" aria-hidden="true" />}Trocar o PDF
+          </Button>
+          {aviso}
+        </div>
+      )}
     </section>
   );
 }

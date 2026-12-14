@@ -6,23 +6,43 @@ import { eur, type Negocio } from "../motor";
 import type { Ctx } from "../pecas";
 import { contratoDaObra } from "./contratoDaObra";
 import { useSkus } from "@/pages/prototipo-estudio/produtosDoProjeto";
+import { ContratoRealBloco, useContratoReal } from "../ContratoReal";
+import { podeNeg } from "../permissoes";
+import { SecaoTarefa } from "../estudioPlano/SecaoTarefa";
 
 const qtd = (q: number) => String(Math.round(q * 100) / 100).replace(".", ",");
 
+// 14/12 (Rúben: «devia ter o contrato real em pdf reader»): no topo, o contrato que o cliente assinou (o PDF dos documentos do negócio,
+// document_type contrato_assinado, ver contratoRealDados.ts), num leitor com páginas, zoom, ecrã inteiro e descarregar. Só se lê quando
+// este separador abre (o Estúdio só desenha o separador aberto). A tabela das linhas fica por baixo, numa secção fechada por omissão.
+// 14/12 (Rúben: «não usar mais nunca outlines nas secções»): cartões brancos com sombra leve, sem contorno; dentro do cartão, sem sombra.
 export function ContratoDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
+  const cr = useContratoReal(d.id);
+  const podeAnexar = podeNeg(ctx.S.role, "contrato.editar") || podeNeg(ctx.S.role, "obra.planear");
+  return (
+    <div className="space-y-4">
+      {cr && <ContratoRealBloco numero={d.id} cr={cr} podeAnexar={podeAnexar} naObra />}
+      <LinhasDoContrato ctx={ctx} d={d} recolher={!!cr} />
+    </div>
+  );
+}
+
+/** As linhas do orçamento aceite. Numa organização real, por baixo do PDF e recolhidas; no protótipo (sem PDFs), à vista como antes. */
+function LinhasDoContrato({ ctx, d, recolher }: { ctx: Ctx; d: Negocio; recolher: boolean }) {
   // as referências dos produtos do contrato (sem o Catálogo carregado, pela pesquisa do catálogo)
   const prods = useMemo(() => (d.visita.prod ?? []).filter((x) => !x.cliente).map((x) => ({ id: x.id, n: x.n })), [d.visita.prod]);
   const v = useSkus(prods);
   const C = useMemo(() => contratoDaObra(d, ctx.S), [d, d.orc, ctx.S, v]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!C || !C.grupos.length) return <p className="rounded-xl bg-muted/50 px-4 py-3 text-[15px] text-muted-foreground">Este negócio ainda não tem orçamento aceite.</p>;
   const num = "px-3 py-2 text-right tabular-nums whitespace-nowrap";
-  return (
+  const nLinhas = C.grupos.reduce((s, g) => s + g.linhas.length, 0);
+  const corpo = (
     <section aria-label="As linhas do contrato" className="space-y-3">
       <div>
-        <h2 className="text-[15px] font-semibold">O contrato, linha a linha</h2>
+        {!recolher && <h2 className="text-[15px] font-semibold">O contrato, linha a linha</h2>}
         <p className="text-sm text-muted-foreground">O orçamento aceite: em cada linha, o serviço e o produto que ele instala.{C.desconto ? ` Os preços já levam o desconto de ${String(C.desconto).replace(".", ",")}%.` : ""} Só para ver.</p>
       </div>
-      <div className="overflow-x-auto rounded-2xl border border-border bg-card">
+      <div className={cn("overflow-x-auto rounded-2xl bg-card", !recolher && "shadow-[var(--sombra-cartao,0_1px_2px_hsl(262_30%_20%/0.05),0_2px_8px_-2px_hsl(262_30%_20%/0.09))]")}>
         <table className="w-full min-w-[720px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-border text-left text-xs text-muted-foreground">
@@ -60,5 +80,11 @@ export function ContratoDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
         </table>
       </div>
     </section>
+  );
+  if (!recolher) return corpo;
+  return (
+    <div className="rounded-2xl bg-card px-4 shadow-[var(--sombra-cartao,0_1px_2px_hsl(262_30%_20%/0.05),0_2px_8px_-2px_hsl(262_30%_20%/0.09))]">
+      <SecaoTarefa id="contrato-linhas" titulo="O contrato, linha a linha" resumo={`${nLinhas} ${nLinhas === 1 ? "linha" : "linhas"} · ${eur(C.total)} € com IVA`}>{corpo}</SecaoTarefa>
+    </div>
   );
 }

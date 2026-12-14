@@ -15,7 +15,17 @@ vi.mock("@/integrations/supabase/client", () => ({
     auth: { getUser: async () => ({ data: { user: null } }) },
   },
 }));
+// 14/12: o leitor usa o pdf.js; aqui um PDF falso de 3 páginas (o jsdom não desenha canvas)
+const destruir = vi.fn();
+vi.mock("pdfjs-dist", () => ({
+  GlobalWorkerOptions: { workerSrc: "x" },
+  getDocument: () => ({ promise: Promise.resolve({
+    numPages: 3, destroy: destruir,
+    getPage: async () => ({ getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }), render: () => ({ promise: Promise.resolve(), cancel: () => undefined }) }),
+  }) }),
+}));
 import { ContratoRealEMinuta, ContratoRealSo } from "./ContratoReal";
+import { ContratoDaObra } from "./estudioObra/ContratoObra";
 import { DOC_CONTRATO_ASSINADO, porqueRecusarPdf, tamanhoLegivel } from "./contratoRealDados";
 import { definirModoReal } from "./acessosPortal";
 
@@ -73,7 +83,10 @@ describe("ContratoRealEMinuta", () => {
     const descarregar = await screen.findByRole("link", { name: /Descarregar/ });
     expect(descarregar.getAttribute("href")).toBe("blob:contrato");
     expect(descarregar.getAttribute("download")).toBe("Contrato CC-2026-0411 (MD 1598).pdf");
-    expect(screen.getByTitle("Contrato assinado: Contrato CC-2026-0411 (MD 1598).pdf").getAttribute("src")).toBe("blob:contrato");
+    expect(screen.getByRole("link", { name: /Abrir/ }).getAttribute("target")).toBe("_blank");
+    // 14/12: o leitor (pdf.js), e já não a moldura que no telemóvel não mostrava nada
+    expect(await screen.findByText("Página 1 de 3")).toBeTruthy();
+    expect(document.querySelector("iframe")).toBeNull();
     expect(download).toHaveBeenCalledWith("org-1/proposal/prop-1/x.pdf");
     // procura só os contratos assinados da organização, ligados ao contrato ou à proposta do negócio
     expect(log).toContainEqual(["eq", ["document_type", DOC_CONTRATO_ASSINADO]]);
@@ -154,5 +167,67 @@ describe("ContratoRealSo e o documento em «Tudo do negócio» (sem minuta gerad
     expect(comMinuta.some((x) => x.k === "contratoReal")).toBe(false);
     expect(comMinuta.some((x) => x.k === "contrato")).toBe(true);
     expect(documentosDoNegocio(n({ enviada: "24/11" })).some((x) => x.k === "contratoReal")).toBe(false);
+  });
+});
+
+describe("o leitor do PDF (14/12)", () => {
+  afterEach(() => { cleanup(); definirModoReal(null); sbFrom.mockReset(); download.mockReset(); });
+  const comPdf = () => {
+    base([{ id: "d1", file_name: "Contrato CC-2026-0411 (MD 1598).pdf", file_url: "org-1/proposal/prop-1/x.pdf", file_size: 3_620_000, created_at: "2026-11-27T09:00:00Z" }]);
+    download.mockResolvedValue({ data: new Blob(["%PDF-1.4"], { type: "application/pdf" }), error: null });
+    definirModoReal("org-1", "Mudelar");
+  };
+  it("muda de página, faz zoom e abre em ecrã inteiro (Esc fecha)", async () => {
+    comPdf();
+    render(<ContratoRealSo numero={1022} />);
+    expect(await screen.findByText("Página 1 de 3")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Página anterior" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Página seguinte" }));
+    fireEvent.click(screen.getByRole("button", { name: "Página seguinte" }));
+    expect(screen.getByText("Página 3 de 3")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Página seguinte" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Aumentar" }));
+    expect(screen.getByRole("button", { name: /Zoom 125%/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Zoom 125%/ }));
+    expect(screen.getByRole("button", { name: /Zoom 100%/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Ecrã inteiro" }));
+    const dlg = screen.getByRole("dialog", { name: /Contrato em ecrã inteiro/ });
+    expect(dlg.textContent).toContain("Página 3 de 3");
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(dlg.textContent).toContain("Página 2 de 3");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("o separador «Contrato» do Estúdio da obra (14/12)", () => {
+  afterEach(() => { cleanup(); definirModoReal(null); sbFrom.mockReset(); download.mockReset(); });
+  const d = { id: 1031, visita: { prod: [] }, orc: undefined } as unknown as Parameters<typeof ContratoDaObra>[0]["d"];
+  const ctx = (role: string) => ({ S: { role, svc: {} } }) as unknown as Parameters<typeof ContratoDaObra>[0]["ctx"];
+  it("com o PDF, mostra o leitor no topo", async () => {
+    base([{ id: "d1", file_name: "Contrato CC-2026-0284 (MD 1577).pdf", file_url: "org-1/proposal/prop-1/z.pdf", file_size: 2_000_000, created_at: "2026-11-27T09:00:00Z" }]);
+    download.mockResolvedValue({ data: new Blob(["%PDF"], { type: "application/pdf" }), error: null });
+    definirModoReal("org-1", "Mudelar");
+    render(<ContratoDaObra ctx={ctx("direcao")} d={d} />);
+    expect(await screen.findByText("Contrato assinado pelo cliente")).toBeTruthy();
+    expect(await screen.findByText("Página 1 de 3")).toBeTruthy();
+    expect(screen.getByText("Este negócio ainda não tem orçamento aceite.")).toBeTruthy();
+  });
+  it("sem PDF: diz-o e deixa carregar a quem gere; a quem não gere, não", async () => {
+    base([]);
+    definirModoReal("org-1", "Mudelar");
+    render(<ContratoDaObra ctx={ctx("direcao")} d={d} />);
+    expect(await screen.findByText("Ainda não há contrato assinado em PDF")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Carregar o contrato" })).toBeTruthy();
+    cleanup();
+    render(<ContratoDaObra ctx={ctx("tecnico")} d={d} />);
+    expect(await screen.findByText("Ainda não há contrato assinado em PDF")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Carregar o contrato" })).toBeNull();
+    expect(screen.queryByLabelText("Contrato assinado (PDF)")).toBeNull();
+  });
+  it("fora de uma organização real fica só a tabela, como antes, sem ir à base", () => {
+    render(<ContratoDaObra ctx={ctx("direcao")} d={d} />);
+    expect(screen.getByText("Este negócio ainda não tem orçamento aceite.")).toBeTruthy();
+    expect(sbFrom).not.toHaveBeenCalled();
   });
 });

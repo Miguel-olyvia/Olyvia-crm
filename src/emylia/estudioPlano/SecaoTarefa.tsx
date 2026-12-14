@@ -51,7 +51,8 @@ function ouvir(f: () => void): () => void {
 }
 
 /** As secções do painel da tarefa (o que se lembra). */
-export const SECOES_TAREFA = ["execucao-horas", "execucao-atrasos", "indicacoes", "datas", "acoes", "quem", "ligacoes", "onde", "fase", "micro", "materiais"] as const;
+export const SECOES_TAREFA = ["execucao-horas", "execucao-atrasos", "indicacoes", "datas", "acoes", "quem", "ligacoes", "onde", "fase", "micro", "materiais",
+  /** 14/12: no separador «Contrato» do Estúdio da obra, a tabela das linhas (por baixo do PDF assinado) */ "contrato-linhas"] as const;
 export type IdSecao = (typeof SECOES_TAREFA)[number];
 
 /** Só para os testes: esquece o que está em memória (o localStorage limpa-se à parte). */
