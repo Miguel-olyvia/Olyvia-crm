@@ -180,7 +180,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
     const h = horasDe.get(m), conteudo = <>{nomeDe(m)} <span className="text-muted-foreground">· {rotuloDe(m) || "sem ofício"}{h ? ` · ${horas(h)}` : ""}</span></>;
     return planeia ? (
       <button type="button" onClick={() => setGerir({ equipa: e.id, pessoa: m })} aria-label={`Editar o nome e as funções de ${nomeDe(m)}`}
-        className="group inline-flex min-h-9 items-center gap-1 rounded-full bg-card px-2.5 py-1 text-xs hover:bg-botao-suave-hover">
+        className="group inline-flex min-h-11 items-center gap-1 rounded-full bg-card px-3 py-1 text-xs hover:bg-botao-suave-hover sm:min-h-9 sm:px-2.5">
         {conteudo}
         <Pencil className="h-3 w-3 text-muted-foreground opacity-60 group-hover:opacity-100" aria-hidden="true" />
       </button>
@@ -203,7 +203,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
               {planeia && (
                 <button type="button" aria-expanded={aberto} onClick={() => { setErroChefia(null); setAChefia(aberto ? null : { equipa: e.id, chefe: m }); }}
                   aria-label={`Técnicos de ${nomeDe(m)}${tecnicos.length ? ` (${tecnicos.length})` : ""}: juntar ou tirar`} title={`Os técnicos de ${primeiro(nomeDe(m))}`}
-                  className={cn("inline-flex min-h-9 items-center gap-1 rounded-full px-2 text-xs font-medium text-primary hover:bg-primary/10", aberto && "bg-primary/10")}>
+                  className={cn("inline-flex min-h-11 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-primary hover:bg-primary/10 sm:min-h-9 sm:px-2", aberto && "bg-primary/10")}>
                   <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />{tecnicos.length ? "Técnicos" : "Técnicos dele"}
                 </button>
               )}
@@ -216,7 +216,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
                     {chipMembro(x, e)}
                     {planeia && aberto && (
                       <button type="button" aria-label={`Tirar ${nomeDe(x)} dos técnicos de ${nomeDe(m)}`} onClick={() => void gravarChefia(e, x, null)}
-                        className="grid h-9 w-9 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-destructive"><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
+                        className="grid h-11 w-11 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-destructive sm:h-9 sm:w-9"><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
                     )}
                   </li>
                 ))}
@@ -230,13 +230,13 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
                     <span className="text-xs font-medium">Da equipa:</span>
                     {livres.map((x) => (
                       <button key={x} type="button" onClick={() => void gravarChefia(e, x, m)} aria-label={`Pôr ${nomeDe(x)} nos técnicos de ${nomeDe(m)}`}
-                        className={cn("inline-flex min-h-9 items-center gap-1 rounded-full px-2.5 text-xs hover:text-primary", SUAVE)}><Plus className="h-3 w-3" aria-hidden="true" />{nomeDe(x)}</button>
+                        className={cn("inline-flex min-h-11 items-center gap-1 rounded-full px-3 text-xs hover:text-primary sm:min-h-9 sm:px-2.5", SUAVE)}><Plus className="h-3 w-3" aria-hidden="true" />{nomeDe(x)}</button>
                     ))}
                   </div>
                 )}
                 <div className="flex flex-wrap gap-2">
-                  <Button type="button" size="sm" variant="ghost" className={cn("min-h-9 rounded-full", SUAVE)} onClick={() => setNovaPessoa({ empresa: e.id, chefe: m })}><UserPlus className="mr-1.5 h-4 w-4" aria-hidden="true" />Criar técnico de {primeiro(nomeDe(m))}</Button>
-                  <Button type="button" size="sm" variant="ghost" className="min-h-9 rounded-full" onClick={() => setAChefia(null)}>Feito</Button>
+                  <Button type="button" size="sm" variant="ghost" className={cn("min-h-11 rounded-full sm:min-h-9", SUAVE)} onClick={() => setNovaPessoa({ empresa: e.id, chefe: m })}><UserPlus className="mr-1.5 h-4 w-4" aria-hidden="true" />Criar técnico de {primeiro(nomeDe(m))}</Button>
+                  <Button type="button" size="sm" variant="ghost" className="min-h-11 rounded-full sm:min-h-9" onClick={() => setAChefia(null)}>Feito</Button>
                 </div>
                 {erroChefia && <p role="alert" className="text-xs font-medium text-destructive">{erroChefia}</p>}
               </div>
@@ -327,10 +327,10 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
           <p className="text-sm text-muted-foreground">Quem vai sempre junto. Toque numa equipa para ver quem está.</p>
         </div>
         {planeia && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5 sm:gap-2">
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", SUAVE)} onClick={() => setNovaPessoa(true)}><UserPlus className="mr-1.5 h-4 w-4" aria-hidden="true" />Subcontratados</Button>
             {/* 4/12 (Rúben: «porque não temos a tab de equipas pronta a criar acessos à plataforma»): os acessos vivem em Equipas de obra */}
-            <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", SUAVE)} onClick={() => irPara("/equipas-obra#acessos")}><KeyRound className="mr-1.5 h-4 w-4" aria-hidden="true" />Acessos à Olyvia</Button>
+            <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", SUAVE)} aria-label="Acessos à Olyvia" onClick={() => irPara("/equipas-obra#acessos")}><KeyRound className="mr-1.5 h-4 w-4" aria-hidden="true" />Acessos<span className="max-sm:hidden">&nbsp;à Olyvia</span></Button>
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full text-primary hover:text-primary", SUAVE)} onClick={() => setEditar("nova")}><Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />Nova equipa</Button>
           </div>
         )}
@@ -364,7 +364,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
       {/* primeiro, quem já está nesta obra */}
       {nestaObra.length > 0 || soltos.length > 0 ? (
         <div className="space-y-2">
-          <p className="text-sm font-semibold">Nesta obra <span className="font-normal text-muted-foreground">· {naObraPessoas.size} {naObraPessoas.size === 1 ? "pessoa" : "pessoas"} · {horas(naObraHoras)}</span></p>
+          <p className="text-sm font-semibold">Nesta obra <span className="font-normal text-muted-foreground">· {naObraPessoas.size} {naObraPessoas.size === 1 ? "pessoa" : "pessoas"}{naObraHoras > 0 ? ` · ${horas(naObraHoras)}` : ""}</span></p>
           <ul className="space-y-1.5" aria-label="As equipas nesta obra">
             {nestaObra.map(linha)}
             {soltos.length > 0 && (
