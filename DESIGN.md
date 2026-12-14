@@ -46,13 +46,15 @@ enquanto o Rúben não decide a versão sem contorno: ver a secção 3.
 `--muted-foreground` ficou um pouco mais escuro (42 % de luminosidade) para passar o contraste AA
 também sobre o fundo cinzento da página.
 
-## 3. Por decidir (14 de dezembro de 2026)
+## 3. Botões secundários e chips (aprovado pelo Rúben a 14 de dezembro de 2026)
 
-- **Chips das frases rápidas** (ex.: «Bom dia! A equipa já está na obra.»): proposta de fundo suave sem contorno.
-- **Botão secundário** (`variant="outline"`): proposta de fundo suave em vez de contorno.
-- **Avisos com cor**: proposta de fundo de cor um pouco mais forte, sem contorno.
+- **Botão secundário** (`variant="outline"`): fundo suave (`bg-botao-suave`), sem contorno; no hover `bg-botao-suave-hover`.
+- **Chips neutros** (frases rápidas, filtros por escolher, opções): o mesmo fundo suave, sem contorno.
+- **Chip escolhido**: continua com a cor (`border-primary`, `bg-primary` ou `bg-primary/10`).
+- Os tokens `--botao-suave` e `--botao-suave-hover` estão em `src/index.css`, em claro e em escuro.
+- Num chip novo: `rounded-full border border-transparent bg-botao-suave hover:bg-botao-suave-hover`, e a cor só no escolhido.
 
-Mostrar sempre o antes e o depois ao Rúben antes de mudar estes três.
+**Ainda por decidir**: avisos com cor (proposta: fundo de cor um pouco mais forte, sem contorno) e mosaicos clicáveis com contorno (os números das Operações, o funil dos Negócios). Mostrar o antes e o depois ao Rúben antes de mudar.
 
 ## 4. Como aplicar a ecrãs antigos
 
@@ -62,6 +64,12 @@ e deixa de fora campos, botões, opções com estado e avisos com cor. Está em
 
 ```bash
 node scripts/design/cartoes-codemod.mjs . src/caminho/do/ecra
+```
+
+Para os chips há outro codemod, também idempotente. Com `--seco` só mostra o que mudaria:
+
+```bash
+node scripts/design/chips-codemod.mjs --seco . src/caminho/do/ecra
 ```
 
 Depois de correr, ver sempre o ecrã no browser, em desktop e a 375 px.
