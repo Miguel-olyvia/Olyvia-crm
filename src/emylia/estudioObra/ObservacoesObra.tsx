@@ -97,14 +97,14 @@ export function ObservacoesObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
             </div>
             <div role="group" aria-label="Mostrar a secção" className="mt-3 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]">
               <button type="button" aria-pressed={!filtro} onClick={() => setFiltro(null)}
-                className={cn("min-h-11 shrink-0 rounded-full border px-3.5 text-sm font-medium", !filtro ? "border-foreground bg-foreground text-background" : "border-border hover:bg-muted")}>
+                className={cn("min-h-11 shrink-0 rounded-full border px-3.5 text-sm font-medium", !filtro ? "border-foreground bg-foreground text-background" : "border-transparent hover:bg-botao-suave-hover bg-botao-suave")}>
                 Todas
               </button>
               {SECOES_OBS.filter((s) => n[s.id] > 0).map((s) => {
                 const I = ICONE[s.id], on = filtro === s.id;
                 return (
                   <button key={s.id} type="button" aria-pressed={on} onClick={() => setFiltro(on ? null : s.id)}
-                    className={cn("inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium", on ? "border-foreground bg-foreground text-background" : "border-border hover:bg-muted")}>
+                    className={cn("inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium", on ? "border-foreground bg-foreground text-background" : "border-transparent hover:bg-botao-suave-hover bg-botao-suave")}>
                     <I className="h-4 w-4" aria-hidden="true" />{s.nome}<span className={cn("tabular-nums", on ? "opacity-80" : "text-muted-foreground")}>{n[s.id]}</span>
                   </button>
                 );

@@ -895,7 +895,7 @@ function CartaoAlerta({ a, agir, reduzir, soLer }: { a: Alerta; agir: (x: AcaoAl
           {!soLer && <div className="mt-2 flex flex-wrap gap-2">
             {a.acoes.map((x, k) => (
               <button key={k} type="button" onClick={() => agir(x.a)}
-                className={cn("min-h-9 rounded-full px-3 text-sm font-medium", k === 0 ? "bg-foreground text-background hover:bg-foreground/90" : "border border-input bg-card hover:bg-muted")}>
+                className={cn("min-h-9 rounded-full px-3 text-sm font-medium", k === 0 ? "bg-foreground text-background hover:bg-foreground/90" : "border border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>
                 {x.a.k === "passar" && <Lightbulb className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />}{x.a.k === "outra" && <ArrowUpRight className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />}{x.rot}
               </button>
             ))}
@@ -923,7 +923,7 @@ function Exportar({ exportar }: { exportar: { pdf: () => Promise<unknown>; excel
     <div role="group" aria-label="Exportar o plano" className="inline-flex items-center gap-1">
       {([["pdf", "PDF"], ["excel", "Excel"]] as const).map(([k, l]) => (
         <button key={k} type="button" onClick={() => ir(k)} disabled={!!aFazer} aria-label={k === "pdf" ? "Exportar o plano para PDF (horizontal)" : "Exportar o plano para Excel (fase, tarefa, microtarefa e tempo)"}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-input px-3 text-sm font-medium text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground disabled:opacity-60">
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-transparent px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-60 bg-botao-suave hover:bg-botao-suave-hover">
           <FileDown className="h-4 w-4" aria-hidden="true" />{aFazer === k ? "A gerar…" : l}
         </button>
       ))}
@@ -1818,7 +1818,7 @@ function PreviaPlano({ ctx, d, previa, setPrevia, R, fora, dias, abrirOutra, ocu
           <div>
             <p className="text-sm font-medium">Porquê?</p>
             <div className="mt-1.5 flex flex-wrap gap-2">
-              {MOTIVOS_AJUSTE.map((m) => <button key={m} type="button" aria-pressed={motivo === m} onClick={() => setMotivo(m)} className={cn("min-h-10 rounded-full border px-3 text-sm", motivo === m ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:border-foreground/40")}>{m}</button>)}
+              {MOTIVOS_AJUSTE.map((m) => <button key={m} type="button" aria-pressed={motivo === m} onClick={() => setMotivo(m)} className={cn("min-h-10 rounded-full border px-3 text-sm", motivo === m ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>{m}</button>)}
             </div>
           </div>
           <label className="flex min-h-10 cursor-pointer items-center gap-2 text-[15px]"><input type="checkbox" checked={cliente} onChange={(e) => setCliente(e.target.checked)} className="h-4 w-4 accent-[hsl(var(--primary))]" />Avisar o cliente no portal</label>
@@ -1850,7 +1850,7 @@ function PreviaPlano({ ctx, d, previa, setPrevia, R, fora, dias, abrirOutra, ocu
 
 /* ================================================================== o imprevisto: o que se encontrou, o impacto e a proposta */
 const OFICIOS = ["Canalização", "Eletricidade", "Revestimentos", "Carpintaria", "Pintura", "Demolições"];
-const chip = (on: boolean) => cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-[15px] transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:border-foreground/40");
+const chip = (on: boolean) => cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-[15px] transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover");
 const ENTRADA = "h-12 w-full rounded-xl border border-input bg-background px-3 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function NovoImprevisto({ ctx, d, ti, inicial, ocup: _ocup, fechar, mostrar }: { ctx: Ctx; d: Negocio; ti?: number; inicial?: ImprevistoInicial; ocup: Map<string, Set<string>>; fechar: () => void; mostrar: (c: Plano | null) => void }) {

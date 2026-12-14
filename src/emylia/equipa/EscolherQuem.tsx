@@ -110,7 +110,7 @@ export function EscolherQuem({ tecs, tecTarefa, nome, escolher, abrir, gatilho, 
                   {comGrupo && (
                     <button type="button" aria-pressed={tudo} onClick={() => trocarGrupo(g.todos)}
                       className={cn("inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-medium",
-                        tudo ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground hover:border-primary/50 hover:bg-primary/[0.05]")}>
+                        tudo ? "border-primary bg-primary text-primary-foreground" : "border-transparent text-foreground hover:bg-botao-suave-hover bg-botao-suave")}>
                       <Users className="h-3.5 w-3.5" aria-hidden="true" />{tudo ? "Toda a equipa" : `Toda (${g.todos.length})`}
                     </button>
                   )}

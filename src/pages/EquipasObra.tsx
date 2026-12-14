@@ -111,7 +111,7 @@ export default function EquipasObra() {
           {isolados.map((x) => (
             <li key={x.id}>
               <button type="button" aria-label={`Editar ${x.n}`} onClick={() => setEditar(x.id)}
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-sm hover:bg-muted">
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-transparent bg-botao-suave px-3 text-sm hover:bg-botao-suave-hover">
                 <b className="font-medium">{x.n}</b> <span className="text-muted-foreground">· {x.sk}</span><Pencil className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
               </button>
             </li>

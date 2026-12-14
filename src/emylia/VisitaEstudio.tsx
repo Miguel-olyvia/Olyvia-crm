@@ -60,7 +60,7 @@ export function ACaminho({ d }: { d: Negocio }) {
   const tel = d.tel.includes("@") ? "" : d.tel.replace(/[^\d+]/g, "");
   if (!morada && !tel) return null;
   const q = encodeURIComponent(morada);
-  const BOTAO = "inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-background px-4 text-[15px] font-medium hover:border-primary/50 hover:bg-primary/[0.04]";
+  const BOTAO = "inline-flex min-h-11 items-center gap-2 rounded-full border border-transparent bg-botao-suave px-4 text-[15px] font-medium hover:bg-botao-suave-hover";
   return (
     <section aria-label="A caminho da visita" className="flex flex-col gap-3 rounded-2xl cartao p-4 sm:flex-row sm:items-center sm:justify-between">
       <p className="flex min-w-0 items-start gap-2 text-[15px]">

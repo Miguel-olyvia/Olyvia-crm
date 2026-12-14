@@ -87,7 +87,7 @@ function Barra({ pos, mudar, rotulo, valorTxt, marcas, setas }: {
 function Passo({ onClick, rotulo, children }: { onClick: () => void; rotulo: string; children: ReactNode }) {
   return (
     <button type="button" onClick={onClick} aria-label={rotulo}
-      className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 hover:text-primary">
+      className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-transparent text-muted-foreground transition-colors hover:bg-botao-suave-hover hover:text-primary bg-botao-suave">
       {children}
     </button>
   );
@@ -135,7 +135,7 @@ export function BotaoDuracao({ h, hBase, nome, gravar, compacto, extra }: {
           {ATALHOS.map((a) => (
             <button key={a} type="button" onClick={() => por(a)} aria-pressed={min === a}
               className={cn("h-8 rounded-full border px-2.5 text-xs font-medium tabular-nums transition-colors",
-                min === a ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary/50 hover:bg-primary/5")}>
+                min === a ? "border-primary bg-primary text-primary-foreground" : "border-transparent hover:bg-botao-suave-hover bg-botao-suave")}>
               {textoDuracao(a / 60)}
             </button>
           ))}
@@ -191,7 +191,7 @@ export function BotaoEspera({ dias, nome, gravar, compacto }: { dias: number | n
           {ATALHOS_ESPERA.map((a) => (
             <button key={a} type="button" onClick={() => por(a)} aria-pressed={n === a}
               className={cn("h-8 rounded-full border px-2.5 text-xs font-medium tabular-nums transition-colors",
-                n === a ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary/50 hover:bg-primary/5")}>
+                n === a ? "border-primary bg-primary text-primary-foreground" : "border-transparent hover:bg-botao-suave-hover bg-botao-suave")}>
               {a ? diasTxt(a) : "sem espera"}
             </button>
           ))}
@@ -229,7 +229,7 @@ export function HorasComBarra({ h, mudar, nome, min: minH = 0.25 }: { h: number;
         {ATALHOS_LONGOS.map((a) => (
           <button key={a} type="button" onClick={() => por(a)} aria-pressed={minutos === a}
             className={cn("h-8 rounded-full border px-2.5 text-xs font-medium tabular-nums transition-colors",
-              minutos === a ? "border-primary bg-primary text-primary-foreground" : "border-border hover:border-primary/50 hover:bg-primary/5")}>
+              minutos === a ? "border-primary bg-primary text-primary-foreground" : "border-transparent hover:bg-botao-suave-hover bg-botao-suave")}>
             {textoDuracao(a / 60)}
           </button>
         ))}

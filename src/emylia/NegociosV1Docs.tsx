@@ -71,7 +71,7 @@ export function NegociosV1Docs({ S, A, go, q, setQ }: Ctx) {
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Mostrar">
           {FILTROS.map(([k, l]) => (
             <button key={k} type="button" aria-pressed={f === k} onClick={go(() => A.filtro(k))}
-              className={cn("min-h-11 shrink-0 rounded-full border px-4 text-[15px] transition-colors", f === k ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:border-foreground/40")}>
+              className={cn("min-h-11 shrink-0 rounded-full border px-4 text-[15px] transition-colors", f === k ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>
               {l}
             </button>
           ))}

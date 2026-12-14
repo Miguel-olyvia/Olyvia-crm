@@ -151,7 +151,7 @@ function Servicos({ p, setP, S, L }: { p: Projeto; setP: React.Dispatch<React.Se
       )}
       {L.tirados.length > 0 && (
         <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">Tirados:
-          {L.tirados.map((x) => <button key={x.chave} type="button" className="inline-flex min-h-9 items-center gap-1 rounded-full border border-input px-3 hover:bg-muted" onClick={() => setP((y) => reporServico(y, x.chave))}><Undo2 className="h-3.5 w-3.5" aria-hidden="true" />{x.n}</button>)}
+          {L.tirados.map((x) => <button key={x.chave} type="button" className="inline-flex min-h-9 items-center gap-1 rounded-full border border-transparent px-3 hover:bg-botao-suave-hover bg-botao-suave" onClick={() => setP((y) => reporServico(y, x.chave))}><Undo2 className="h-3.5 w-3.5" aria-hidden="true" />{x.n}</button>)}
         </p>
       )}
       {L.semPar.length > 0 && <p className="text-sm text-amber-800 dark:text-amber-300">Sem par no Catálogo (junte um serviço abaixo, se for preciso): {L.semPar.join("; ")}.</p>}

@@ -439,7 +439,7 @@ function CondicoesDoContrato({ c, nomeMinuta = "" }: { c: ContextoDosTemplates; 
               return (
                 <button key={v} type="button" aria-pressed={on} disabled={!c.podeEditar}
                   onClick={() => ctx.run(() => ctx.A.campo(d.id, x.k, v))}
-                  className={cn("min-h-11 rounded-full border px-4 text-[15px] transition-colors disabled:opacity-50", on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:border-foreground/40")}>{v}</button>
+                  className={cn("min-h-11 rounded-full border px-4 text-[15px] transition-colors disabled:opacity-50", on ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>{v}</button>
               );
             })}
           </div>

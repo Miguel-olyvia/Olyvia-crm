@@ -22,7 +22,7 @@ const chip = (ativo: boolean): string =>
   cn(
     "inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full border px-4 text-sm motion-reduce:transition-none",
     FOCO,
-    ativo ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-foreground hover:border-foreground/40",
+    ativo ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave text-foreground hover:bg-botao-suave-hover",
   );
 
 export function BarraListaRh({ pesquisa, aoPesquisar, filtro, aoFiltrar, contagens, total }: BarraListaRhProps) {

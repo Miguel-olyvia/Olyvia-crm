@@ -162,7 +162,7 @@ export interface EcBarraProps {
 }
 
 const CHIP =
-  "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[13.5px] font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background";
+  "inline-flex min-h-9 items-center gap-1.5 rounded-full border border-transparent bg-botao-suave px-3 text-[13.5px] font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background hover:bg-botao-suave-hover";
 
 function Chip({ label, count, pressed, onClick, title }: { label: string; count: number | null; pressed: boolean; onClick: () => void; title?: string }) {
   return (

@@ -125,7 +125,7 @@ export function DemolicaoOrcamento({ S, A, run, d }: Pick<Ctx, "S" | "A" | "run"
           <span className="min-w-36 text-[15px]">Meio</span>
           {(["bigbag", "contentor", "nenhum"] as Meio[]).filter((m) => m !== "contentor" || P.contentor.ativo || r.meio === "contentor").map((m) => (
             <button key={m} type="button" disabled={fechado} aria-pressed={r.meio === m} onClick={() => ajustar("meio", m)}
-              className={cn("min-h-10 rounded-full border px-3 text-sm transition-colors disabled:opacity-60", r.meio === m ? "border-primary bg-primary/10 font-medium text-primary" : "border-input hover:border-foreground/40")}>
+              className={cn("min-h-10 rounded-full border px-3 text-sm transition-colors disabled:opacity-60", r.meio === m ? "border-primary bg-primary/10 font-medium text-primary" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>
               {m === "bigbag" ? "Big bags" : m === "contentor" ? "Contentor" : "Nenhum (o cliente tem)"}
             </button>
           ))}

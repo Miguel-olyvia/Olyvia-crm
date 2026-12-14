@@ -68,7 +68,7 @@ export function Chip({
       className={cn(
         "inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-[13.5px] font-semibold transition-colors",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-        pressionado ? "border-foreground bg-foreground text-background" : "border-border bg-card text-muted-foreground hover:bg-muted",
+        pressionado ? "border-foreground bg-foreground text-background" : "border-transparent bg-botao-suave text-muted-foreground hover:bg-botao-suave-hover",
       )}
     >
       {children}

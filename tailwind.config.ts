@@ -19,6 +19,7 @@ export default {
         ring: "hsl(var(--ring))",
         background: "hsl(var(--background))",
         pagina: "hsl(var(--pagina))",
+        "botao-suave": { DEFAULT: "hsl(var(--botao-suave))", hover: "hsl(var(--botao-suave-hover))" },
         foreground: "hsl(var(--foreground))",
         primary: {
           DEFAULT: "hsl(var(--primary))",

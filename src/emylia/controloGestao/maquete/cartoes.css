@@ -39,3 +39,7 @@
 .cg-root :where(.card) .kpi,
 .cg-root :where(.card) .hl{box-shadow:none;background:hsl(var(--cartao-dentro))}
 .cg-root :where(.card) .tw{box-shadow:none}
+
+/* botão secundário: fundo suave, sem contorno (o .pri e os estados têm mais especificidade e ganham) */
+.cg-root .btn{border-color:transparent;background:hsl(var(--botao-suave))}
+.cg-root .btn:not(.pri):hover{border-color:transparent;background:hsl(var(--botao-suave-hover))}

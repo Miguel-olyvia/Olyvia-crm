@@ -395,7 +395,7 @@ export function SubLinhasGantt({ p, ti, col: COL, nDias, rotulo, largura, fundo,
                   className="inline-flex min-h-8 items-center rounded-full bg-primary px-2.5 text-[12px] font-semibold text-primary-foreground hover:opacity-90">{a.nome}</button>
               ))}
               <button type="button" onClick={() => { setASeparar(false); separarMicros(ti, soltas.map((m) => m.id), null); }}
-                className="inline-flex min-h-8 items-center rounded-full border border-border px-2.5 text-[12px] font-medium hover:bg-muted">Sem divisão</button>
+                className="inline-flex min-h-8 items-center rounded-full border border-transparent px-2.5 text-[12px] font-medium hover:bg-botao-suave-hover bg-botao-suave">Sem divisão</button>
               <button type="button" aria-label="Cancelar" onClick={() => setASeparar(false)} className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
             </span>
           ) : (

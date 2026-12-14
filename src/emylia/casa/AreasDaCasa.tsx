@@ -33,7 +33,7 @@ export function AreasDaCasa({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   const sugestoes = areasPorJuntar(d.f, d.linha);
   const feito = (x: DivisaoNegocio) => !!projetoDoNegocio(fDaDivisao(d.f, x));
   const CHIP = (on: boolean) => cn("inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[15px] font-medium transition-colors",
-    on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:border-primary/50");
+    on ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover");
 
   return (
     <div className="space-y-4">
@@ -61,7 +61,7 @@ export function AreasDaCasa({ ctx, d }: { ctx: Ctx; d: Negocio }) {
           <div className="space-y-3 rounded-2xl cartao p-4">
             <div className="flex flex-wrap gap-2">
               {sugestoes.map((s) => (
-                <button key={s} type="button" onClick={() => juntarArea(s)} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-background px-4 text-[15px] hover:border-primary/50">
+                <button key={s} type="button" onClick={() => juntarArea(s)} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-transparent bg-botao-suave px-4 text-[15px] hover:bg-botao-suave-hover">
                   <Plus className="h-4 w-4 text-primary" aria-hidden="true" />{s}
                 </button>
               ))}

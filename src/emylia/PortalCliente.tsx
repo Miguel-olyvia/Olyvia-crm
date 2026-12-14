@@ -136,7 +136,7 @@ function Chips({ opcoes, on, mudar, rotulo, nome = (x: string) => x }: { opcoes:
         return (
           <button key={m} type="button" aria-pressed={ligado} onClick={() => mudar(ligado ? on.filter((x) => x !== m) : [...on, m])}
             className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-[15px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2",
-              ligado ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white hover:border-slate-500")}>
+              ligado ? "border-slate-900 bg-slate-900 text-white" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>
             {ligado && <Check className="h-4 w-4" aria-hidden="true" />}{nome(m)}
           </button>
         );

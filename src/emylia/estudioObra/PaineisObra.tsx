@@ -51,7 +51,7 @@ import { SecaoTarefa, SecoesTarefa } from "../estudioPlano/SecaoTarefa";
 const primeiro = (n: string) => n.split(" ")[0];
 const dd = (n: number) => `${n} ${Math.abs(n) === 1 ? "dia" : "dias"}`;
 const CHIP = "inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors";
-const chip = (on: boolean) => cn(CHIP, on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:border-foreground/40");
+const chip = (on: boolean) => cn(CHIP, on ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover");
 const TOM: Record<EstadoVivo, string> = {
   validada: "bg-success/15 text-success", feita: "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-200", corrigir: "bg-destructive/10 text-destructive",
   parada: "bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200", pausada: "bg-slate-200 text-slate-800 dark:bg-slate-800 dark:text-slate-200",
@@ -532,7 +532,7 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
                           {l && <button type="button" onClick={l.fn} className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full px-2 text-xs font-medium text-primary hover:bg-primary/[0.08]">{l.rot}<ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" /></button>}
                           {podeReceber && x.estado !== "garantido" && (
                             <button type="button" aria-label={`Recebido: ${x.n}`} title="Teste: dá o material como recebido (fica garantido)" onClick={() => run(() => A.recebidoTeste(d.id, i, x.n, x.ec))}
-                              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-input bg-card px-3 text-xs font-medium hover:border-success hover:text-success"><Check className="h-3.5 w-3.5" aria-hidden="true" />Recebido</button>
+                              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-transparent bg-botao-suave px-3 text-xs font-medium hover:text-success hover:bg-botao-suave-hover"><Check className="h-3.5 w-3.5" aria-hidden="true" />Recebido</button>
                           )}
                         </li>
                       );
@@ -553,7 +553,7 @@ export function MateriaisDaObra({ ctx, d, dias = [], abrir, irAba, realce }: { c
                       </span>
                       {podeReceber && !e.recebido && (
                         <button type="button" aria-label={`Recebido: ${e.n}`} title="Teste: dá o equipamento como recebido na obra" onClick={() => run(() => e.tarefas.forEach((k) => A.recebidoTeste(d.id, k, e.n)))}
-                          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-input bg-card px-3 text-xs font-medium hover:border-success hover:text-success"><Check className="h-3.5 w-3.5" aria-hidden="true" />Recebido</button>
+                          className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-transparent bg-botao-suave px-3 text-xs font-medium hover:text-success hover:bg-botao-suave-hover"><Check className="h-3.5 w-3.5" aria-hidden="true" />Recebido</button>
                       )}
                     </li>
                   ))}
@@ -823,7 +823,7 @@ export function EquipaDaObra({ ctx, d, dias, abrirOutra, novaPara, abrir }: {
               {planeia && porFazer.length > 0 && <Button type="button" size="sm" variant="ghost" className="min-h-9 rounded-full" onClick={() => setPassar(passar === tec ? null : tec)}><Users className="mr-1 h-4 w-4" aria-hidden="true" />Passar as tarefas</Button>}
             </div>
             <ul className="mt-2 flex flex-wrap gap-1.5">
-              {ts.map(({ t, ti }) => <li key={ti}><button type="button" onClick={() => abrir(ti)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 text-sm hover:bg-muted"><span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: COR_FASE[t.fase ?? 1] }} /><span title={t.nome}>{nomeCurtoTarefa(t.nome)}</span>{estadoVivo(t, p) !== "por começar" && <ChipVivo t={t} p={p} />}</button></li>)}
+              {ts.map(({ t, ti }) => <li key={ti}><button type="button" onClick={() => abrir(ti)} className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-transparent px-3 text-sm hover:bg-botao-suave-hover bg-botao-suave"><span aria-hidden="true" className="h-2 w-2 rounded-full" style={{ background: COR_FASE[t.fase ?? 1] }} /><span title={t.nome}>{nomeCurtoTarefa(t.nome)}</span>{estadoVivo(t, p) !== "por começar" && <ChipVivo t={t} p={p} />}</button></li>)}
             </ul>
             <AnimatePresence>
               {passar === tec && (

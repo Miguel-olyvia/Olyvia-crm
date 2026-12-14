@@ -331,7 +331,7 @@ function Lixo({ anunciar }: { anunciar: (m: string) => void }) {
           const n = D.lixo.filter((x) => !t || x.tipo === t).length;
           return (
             <button key={t || "todos"} type="button" aria-pressed={tipo === t} onClick={() => setTipo(t)}
-              className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-[15px]", tipo === t ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:bg-muted")}>
+              className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-[15px]", tipo === t ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>
               {t || "Todos"} <span className="tabular-nums opacity-80">{n}</span>
             </button>
           );

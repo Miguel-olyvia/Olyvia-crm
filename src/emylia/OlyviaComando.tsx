@@ -876,7 +876,7 @@ export function OlyviaComando() {
           {pendente ? null : aviso ? (
             <p role="status" className={cn("text-sm", aviso.ok ? "text-primary" : "text-muted-foreground")}>{aviso.msg}</p>
           ) : (
-            <p className="text-sm text-muted-foreground">Tenta: {EXEMPLOS.map((x) => <button key={x} type="button" onClick={() => executar(x)} className="mb-1 mr-1 rounded-full border border-border bg-background px-2 py-0.5 text-xs hover:bg-muted">{x}</button>)}</p>
+            <p className="text-sm text-muted-foreground">Tenta: {EXEMPLOS.map((x) => <button key={x} type="button" onClick={() => executar(x)} className="mb-1 mr-1 rounded-full border border-transparent bg-botao-suave px-2 py-0.5 text-xs hover:bg-botao-suave-hover">{x}</button>)}</p>
           )}
           <label className="flex items-center justify-between gap-2 rounded-xl border border-border bg-background px-3 py-2">
             <span className="flex items-center gap-2 text-sm"><Volume2 className="h-4 w-4 text-primary" aria-hidden="true" />Responder em voz alta</span>

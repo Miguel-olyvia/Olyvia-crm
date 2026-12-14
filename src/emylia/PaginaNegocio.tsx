@@ -112,7 +112,7 @@ export function PaginaNegocio(ctx: Ctx) {
         <div className="flex flex-wrap items-center gap-2">
           {T && <span key={eur(T.pf)} className="inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-sm text-primary animate-in fade-in-0 zoom-in-95"><span className="font-mono font-semibold tabular-nums">{eur(T.pf)} € s/ IVA</span>{/* 11/11 (F4): a margem só com «Ver custos do orçamento» (sem ela os custos vêm a null e dava 100%) */}{podeVerCustos() && <>· margem {pct(T.m)}</>}</span>}
           {/* 23/10 (2.0): reenviar o acesso ao portal sem um documento novo, como na proposta simples */}
-          <BotaoAcessoPortal ctx={ctx} d={d} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-sm font-medium hover:bg-muted" />
+          <BotaoAcessoPortal ctx={ctx} d={d} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-transparent bg-botao-suave px-3 text-sm font-medium hover:bg-botao-suave-hover" />
           {d.fase < 4 && !d.perdido && <Button variant="outline" size="sm" onClick={go(() => A.perder(d.id))}>Marcar perdido</Button>}
           {/* 19/10: com contrato, a Direção anula o contrato (a encomenda no Inventário vai com ele) */}
           {podeAnular(d) && <Button variant="outline" size="sm" aria-expanded={anular} onClick={() => setAnular(!anular)}>Anular {oQueAnular(d)}</Button>}

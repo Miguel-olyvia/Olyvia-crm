@@ -304,7 +304,7 @@ function JanelaCatalogo({ K, alvo, janela, fechar, escolher, jaTem }: {
   const sub = !janela ? "" : janela.k === "trocar" ? "Toque no produto que fica no lugar dele: a quantidade mantém-se."
     : janela.k === "parte" ? "O produto escolhido entra na proposta e a estimativa desta parte desce." : "Procure ou escolha a categoria.";
   const chip = (on: boolean) => cn("inline-flex min-h-10 shrink-0 items-center rounded-full border px-3.5 text-sm transition-colors",
-    on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-foreground hover:border-foreground/40");
+    on ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave text-foreground hover:bg-botao-suave-hover");
 
   return (
     <Dialog open={!!janela} onOpenChange={(a) => { if (!a) fechar(); }}>

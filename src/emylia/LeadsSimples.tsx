@@ -32,7 +32,7 @@ const ICONE_TIPO: Record<string, { i: LucideIcon; cor: string }> = {
 };
 export const CHIP_PEQ = "h-7 w-7 rounded-lg [&_svg]:h-4 [&_svg]:w-4";
 export const CHIP_FILTRO = (ativo: boolean): string =>
-  cn("min-h-11 shrink-0 rounded-full border px-4 text-[15px] transition-colors", ativo ? "border-foreground bg-foreground text-background" : "border-input bg-card hover:border-foreground/40");
+  cn("min-h-11 shrink-0 rounded-full border px-4 text-[15px] transition-colors", ativo ? "border-foreground bg-foreground text-background" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover");
 const LINK = "inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-[15px] text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
 const soDigitos = (t: string): string => t.replace(/\D/g, "");
 

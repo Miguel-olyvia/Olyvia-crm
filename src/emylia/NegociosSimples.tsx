@@ -113,7 +113,7 @@ export function NegociosSimples({ S, A, go, run, q, setQ, podeCriarNegocio, impo
           )}
           {FILTROS.map(([k, l]) => (
             <button key={k} type="button" aria-pressed={f === k} onClick={go(() => A.filtro(k))}
-              className={cn("min-h-10 shrink-0 rounded-full border px-4 text-[15px] transition-colors", f === k ? "border-primary bg-primary/10 font-medium text-primary" : "border-input bg-card hover:border-foreground/40")}>
+              className={cn("min-h-10 shrink-0 rounded-full border px-4 text-[15px] transition-colors", f === k ? "border-primary bg-primary/10 font-medium text-primary" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>
               {l}
             </button>
           ))}

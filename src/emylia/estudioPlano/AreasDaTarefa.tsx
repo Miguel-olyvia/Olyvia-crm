@@ -103,7 +103,7 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
           return (
             <button key={m.nome} type="button" aria-pressed={on} disabled={!mexe} onClick={() => trocar(m.nome)}
               className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-all",
-                on ? "border-transparent text-white shadow-sm" : "border-border bg-card text-foreground hover:-translate-y-0.5 hover:border-primary/40",
+                on ? "border-transparent text-white shadow-sm" : "border-transparent bg-botao-suave text-foreground hover:-translate-y-0.5 hover:bg-botao-suave-hover",
                 !mexe && "hover:translate-y-0")} style={on ? { background: cor } : undefined}>
               {on && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-hidden="true" />}{m.nome}
             </button>
@@ -115,7 +115,7 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
         ))}
         {mexe && (outra == null ? (
           <button type="button" onClick={() => setOutra("")}
-            className="inline-flex min-h-11 items-center gap-1 rounded-full border border-dashed border-border px-3 text-sm font-medium text-muted-foreground hover:border-primary/50 hover:text-primary">
+            className="inline-flex min-h-11 items-center gap-1 rounded-full border border-dashed border-transparent px-3 text-sm font-medium text-muted-foreground hover:text-primary bg-botao-suave hover:bg-botao-suave-hover">
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />Outra divisão
           </button>
         ) : (
@@ -162,12 +162,12 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
                       <div className="rounded-xl cartao p-2">
                         <p className="text-xs font-medium text-muted-foreground">Horas{hh?.auto && !editaH ? <span className="ml-1 rounded bg-muted px-1 text-[10px] font-normal">auto</span> : null}</p>
                         <div className="mt-1 flex items-center gap-1">
-                          {mexe && <button type="button" disabled={hVal <= 0} onClick={() => passoH(-0.5)} aria-label={`Menos meia hora em ${a.nome}`} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border hover:bg-muted disabled:opacity-30"><Minus className="h-3.5 w-3.5" aria-hidden="true" /></button>}
+                          {mexe && <button type="button" disabled={hVal <= 0} onClick={() => passoH(-0.5)} aria-label={`Menos meia hora em ${a.nome}`} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-transparent hover:bg-botao-suave-hover disabled:opacity-30 bg-botao-suave"><Minus className="h-3.5 w-3.5" aria-hidden="true" /></button>}
                           <input inputMode="decimal" disabled={!mexe} aria-label={`Horas em ${a.nome}`} value={editaH ? aEditar!.v : um(hVal)}
                             onFocus={(e) => { setAEditar({ nome: a.nome, campo: "h", v: um(hVal) }); e.target.select(); }}
                             onChange={(e) => setAEditar({ nome: a.nome, campo: "h", v: e.target.value })} onBlur={fechar} onKeyDown={tecla}
                             className="h-8 w-full min-w-0 rounded-lg bg-transparent text-center text-lg font-semibold tabular-nums text-foreground outline-none focus:bg-muted/60" />
-                          {mexe && <button type="button" onClick={() => passoH(0.5)} aria-label={`Mais meia hora em ${a.nome}`} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border hover:bg-muted"><Plus className="h-3.5 w-3.5" aria-hidden="true" /></button>}
+                          {mexe && <button type="button" onClick={() => passoH(0.5)} aria-label={`Mais meia hora em ${a.nome}`} className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-transparent hover:bg-botao-suave-hover bg-botao-suave"><Plus className="h-3.5 w-3.5" aria-hidden="true" /></button>}
                         </div>
                         <p className="mt-0.5 text-center text-[11px] text-muted-foreground">{hVal > 0 ? `≈ ${um(hVal / 8)} ${hVal / 8 === 1 ? "dia" : "dias"} de uma pessoa` : "sem horas"}</p>
                       </div>
@@ -227,7 +227,7 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
                           {L.length > 1 && (
                             <button type="button" disabled={!!nao} title={nao ?? "A divisão sai desta tarefa e fica numa tarefa só dela, com as horas, os dias e as microtarefas"}
                               onClick={() => ctx.run(() => { ctx.A.separarDivisaoPlano(d.id, ti, a.nome); })}
-                              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border px-3 text-sm font-medium hover:border-primary/50 hover:bg-primary/5 disabled:opacity-40">
+                              className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-transparent px-3 text-sm font-medium hover:bg-botao-suave-hover disabled:opacity-40 bg-botao-suave">
                               <Scissors className="h-4 w-4" aria-hidden="true" />Tarefa própria
                             </button>
                           )}

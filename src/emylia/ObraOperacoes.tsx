@@ -143,7 +143,7 @@ export function ListaObras(ctx: Ctx) {
           {([["minhas", `As minhas obras · ${minhas.length}`], ["todas", `Todas · ${todas.length}`]] as const).map(([v, t]) => (
             <button key={v} type="button" aria-pressed={(v === "minhas") === soMinhas} onClick={() => setVista(v)}
               className={cn("inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[15px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-                (v === "minhas") === soMinhas ? "border-primary bg-primary/[0.08] text-primary" : "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground")}>
+                (v === "minhas") === soMinhas ? "border-primary bg-primary/[0.08] text-primary" : "border-transparent bg-botao-suave text-muted-foreground hover:text-foreground hover:bg-botao-suave-hover")}>
               {v === "minhas" && <UserCog className="h-4 w-4" aria-hidden="true" />}{t}
             </button>
           ))}

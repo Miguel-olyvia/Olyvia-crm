@@ -41,7 +41,7 @@ export function Escolhas({ rot, op, v, onSet }: { rot: string; op: string[]; v: 
       <span className="flex flex-1 flex-wrap gap-2">
         {op.map((o) => (
           <button key={o} type="button" aria-pressed={v === o} onClick={() => v !== o && onSet(o)}
-            className={cn("inline-flex min-h-11 items-center rounded-full border px-4 text-[15px]", v === o ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:bg-muted")}>{o}</button>
+            className={cn("inline-flex min-h-11 items-center rounded-full border px-4 text-[15px]", v === o ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>{o}</button>
         ))}
       </span>
     </div>
@@ -75,6 +75,6 @@ export function Interruptor({ on, onClick, titulo, texto }: { on: boolean; onCli
 export function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick}
-      className={cn("inline-flex min-h-11 items-center rounded-full border px-4 text-[15px]", on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:bg-muted")}>{children}</button>
+      className={cn("inline-flex min-h-11 items-center rounded-full border px-4 text-[15px]", on ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>{children}</button>
   );
 }

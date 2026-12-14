@@ -358,7 +358,7 @@ export function HojeTecnico(ctx: Ctx) {
           const n = trabalhoDoTecnico(S.deals, x.id).length;
           return (
             <button key={x.id} type="button" aria-pressed={eu === x.id} onClick={() => run(() => A.souTec(x.id))}
-              className={cn("flex min-h-11 items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-3 text-sm transition-colors", eu === x.id ? "border-primary bg-primary/[0.06] font-medium" : "border-input bg-card hover:border-foreground/40", !n && eu !== x.id && "opacity-60")}>
+              className={cn("flex min-h-11 items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-3 text-sm transition-colors", eu === x.id ? "border-primary bg-primary/[0.06] font-medium" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover", !n && eu !== x.id && "opacity-60")}>
               <AvatarTec id={x.id} tam="h-7 w-7" />{x.n.split(" ")[0]}{n > 0 && <span className="rounded-full bg-primary px-1.5 text-xs font-semibold text-primary-foreground">{n}</span>}
             </button>
           );
@@ -927,7 +927,7 @@ function RegistoDoDia({ ctx, d, ti, podeTerminar, cor, enviado, faltouMaterial, 
         <div role="group" aria-label="Horas num toque" className="mt-2 flex flex-wrap gap-1.5">
           {horasRapidas(horasPorDia(t)).map((h) => (
             <button key={h} type="button" aria-pressed={horas === h} onClick={() => setHoras(h)}
-              className={cn("min-h-11 min-w-14 rounded-full border px-3 text-[15px] tabular-nums transition-colors", horas === h ? "border-primary bg-primary/[0.08] font-semibold text-primary" : "border-input hover:border-foreground/40")}>
+              className={cn("min-h-11 min-w-14 rounded-full border px-3 text-[15px] tabular-nums transition-colors", horas === h ? "border-primary bg-primary/[0.08] font-semibold text-primary" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>
               {nfmt(h)} h
             </button>
           ))}
@@ -952,7 +952,7 @@ function RegistoDoDia({ ctx, d, ti, podeTerminar, cor, enviado, faltouMaterial, 
       <div>
         <label htmlFor={`nota-${d.id}-${ti}`} className="text-sm font-medium text-muted-foreground">O que fez hoje</label>
         <div className="mt-1.5 flex flex-wrap gap-1.5">
-          {RAPIDAS.map((r) => <button key={r} type="button" onClick={() => setNota((n) => (n.trim() ? n.trim() + " " : "") + r)} className="min-h-11 rounded-full border border-input px-3 text-sm hover:border-foreground/40">{r}</button>)}
+          {RAPIDAS.map((r) => <button key={r} type="button" onClick={() => setNota((n) => (n.trim() ? n.trim() + " " : "") + r)} className="min-h-11 rounded-full border border-transparent px-3 text-sm bg-botao-suave hover:bg-botao-suave-hover">{r}</button>)}
           {/* 19/11 (auditoria): eram só texto na nota; agora avisam quem trata (o gestor da obra) */}
           <button type="button" onClick={() => { setNota((n) => (n.trim() ? n.trim() + " " : "") + "Faltou material."); faltouMaterial(); }} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-warning/50 bg-warning/[0.08] px-3 text-sm hover:border-warning"><PackageX className="h-3.5 w-3.5" aria-hidden="true" />Faltou material</button>
           <button type="button" onClick={() => { setNota((n) => (n.trim() ? n.trim() + " " : "") + "O cliente pediu uma alteração."); pedidoCliente(); }} className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-primary/40 bg-primary/[0.06] px-3 text-sm hover:border-primary"><MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />O cliente pediu uma alteração</button>

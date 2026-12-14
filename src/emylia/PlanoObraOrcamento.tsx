@@ -182,7 +182,7 @@ export function PlanoObra({ ctx, d }: { ctx: Pick<Ctx, "S" | "A" | "run">; d: Ne
             return (
               <button key={r.k} type="button" aria-pressed={on} onClick={() => { setOutra(false); run(() => A.inicioObra(d.id, r.k === "seg" ? null : isoDia(r.data))); }}
                 className={cn("min-h-11 whitespace-nowrap rounded-full border px-4 text-[15px] outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
-                  on ? "border-primary bg-primary/10 font-medium text-primary" : "border-input bg-card hover:border-foreground/40")}>
+                  on ? "border-primary bg-primary/10 font-medium text-primary" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>
                 {r.nome}<span className={cn("ml-1.5 text-sm font-normal", on ? "text-primary/80" : "text-muted-foreground")}>{r.data.getDate()} {nomeMes(r.data)}</span>
               </button>
             );
@@ -573,8 +573,8 @@ function DetalheTarefa({ t, d, ctx, fechado, direcao, inicio, PD, td, mover }: {
       {mover && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted-foreground">Mover:</span>
-          <button type="button" className="min-h-9 rounded-full border border-input px-3 hover:bg-muted" onClick={() => mover("subir")}>↑ Antes</button>
-          <button type="button" className="min-h-9 rounded-full border border-input px-3 hover:bg-muted" onClick={() => mover("descer")}>↓ Depois</button>
+          <button type="button" className="min-h-9 rounded-full border border-transparent px-3 hover:bg-botao-suave-hover bg-botao-suave" onClick={() => mover("subir")}>↑ Antes</button>
+          <button type="button" className="min-h-9 rounded-full border border-transparent px-3 hover:bg-botao-suave-hover bg-botao-suave" onClick={() => mover("descer")}>↓ Depois</button>
           <label className="inline-flex items-center gap-2">Fase
             <select value={t.fase} onChange={(e) => mover(Number(e.target.value))} className="h-9 rounded-lg border border-input bg-background px-2">
               {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}

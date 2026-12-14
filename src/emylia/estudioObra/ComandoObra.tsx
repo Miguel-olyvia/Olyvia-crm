@@ -227,7 +227,7 @@ function Arranque({ ctx, d, dias, ir }: { ctx: Ctx; d: Negocio; dias: Date[]; ir
               </div>
               {planeia && !x.ok && x.escolhas && (
                 <div className="mt-1.5 flex flex-wrap gap-1.5 pl-7">
-                  {x.escolhas.op.map((o) => <button key={o} type="button" onClick={() => x.escolhas!.fn(o)} className="min-h-9 rounded-full border border-input bg-card px-3 text-sm hover:border-primary/50">{o}</button>)}
+                  {x.escolhas.op.map((o) => <button key={o} type="button" onClick={() => x.escolhas!.fn(o)} className="min-h-9 rounded-full border border-transparent bg-botao-suave px-3 text-sm hover:bg-botao-suave-hover">{o}</button>)}
                 </div>
               )}
             </li>
@@ -614,9 +614,9 @@ export function AgendaEquipa({ ctx, d, dias, ir }: { ctx: Ctx; d: Negocio; dias:
           <p className="text-xs text-muted-foreground">{planeia ? "Arraste uma tarefa desta obra para outra pessoa ou outro dia. " : ""}Os blocos cinzentos são outras obras (abrem o Estúdio delas).</p>
         </div>
         <div className="flex items-center gap-1">
-          <button type="button" aria-label="Semana anterior" disabled={ini <= 0} onClick={() => setIni(Math.max(0, ini - 5))} className="grid h-10 w-10 place-items-center rounded-full border border-input hover:bg-muted disabled:opacity-40"><ChevronLeft className="h-4 w-4" /></button>
+          <button type="button" aria-label="Semana anterior" disabled={ini <= 0} onClick={() => setIni(Math.max(0, ini - 5))} className="grid h-10 w-10 place-items-center rounded-full border border-transparent hover:bg-botao-suave-hover disabled:opacity-40 bg-botao-suave"><ChevronLeft className="h-4 w-4" /></button>
           <span className="min-w-[9rem] text-center text-sm tabular-nums">{semana.length ? `${dataCurta(dias[semana[0]])} a ${dataCurta(dias[semana[semana.length - 1]])}` : ""}</span>
-          <button type="button" aria-label="Semana seguinte" disabled={ini + 5 >= dias.length} onClick={() => setIni(ini + 5)} className="grid h-10 w-10 place-items-center rounded-full border border-input hover:bg-muted disabled:opacity-40"><ChevronRight className="h-4 w-4" /></button>
+          <button type="button" aria-label="Semana seguinte" disabled={ini + 5 >= dias.length} onClick={() => setIni(ini + 5)} className="grid h-10 w-10 place-items-center rounded-full border border-transparent hover:bg-botao-suave-hover disabled:opacity-40 bg-botao-suave"><ChevronRight className="h-4 w-4" /></button>
         </div>
       </div>
       <div className="overflow-x-auto rounded-2xl cartao">
@@ -677,7 +677,7 @@ function ResumoDoDia({ d, dias }: { d: Negocio; dias: Date[] }) {
         <p className="flex items-center gap-1.5 text-sm font-semibold"><Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />O resumo do dia</p>
         {L.length > 1 && (
           <div role="group" aria-label="O dia" className="flex flex-wrap gap-1">
-            {L.slice(0, 6).map((x) => <button key={x} type="button" aria-pressed={x === dia} onClick={() => setK(x)} className={cn("min-h-9 rounded-full border px-3 text-xs", x === dia ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:border-foreground/40")}>{quando(x)}</button>)}
+            {L.slice(0, 6).map((x) => <button key={x} type="button" aria-pressed={x === dia} onClick={() => setK(x)} className={cn("min-h-9 rounded-full border px-3 text-xs", x === dia ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>{quando(x)}</button>)}
           </div>
         )}
       </div>

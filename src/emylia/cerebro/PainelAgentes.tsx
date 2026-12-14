@@ -196,7 +196,7 @@ export function ListaObras({ obras, filtro, onFiltro }: { obras: ObraCerebro[]; 
         <div className="flex flex-wrap items-center gap-2" aria-label="Filtros ativos">
           <span className="inline-flex min-h-9 items-center rounded-full bg-primary/10 px-3 text-[13px] font-semibold text-primary">{NOME_VISTA[filtro.vista]}</span>
           {ag && (
-            <button type="button" onClick={() => onFiltro({ agente: null })} className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-[13px] font-medium hover:bg-muted", FOCO)}>
+            <button type="button" onClick={() => onFiltro({ agente: null })} className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-full border border-transparent bg-botao-suave px-3 text-[13px] font-medium hover:bg-botao-suave-hover", FOCO)}>
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: ag.cor }} aria-hidden="true" />
               Agente {ag.nome}<X className="h-3.5 w-3.5" aria-hidden="true" /><span className="sr-only">: tirar o filtro</span>
             </button>

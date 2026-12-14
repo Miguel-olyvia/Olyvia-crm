@@ -374,7 +374,7 @@ export function FuncoesDoTecnico({ n, lista, escolhidas, mudar, criarFuncao, fix
       <div role="group" aria-label={`Funções para escolher, técnico ${n}`} className="flex flex-wrap gap-1.5">
         {mostrar.map((o) => (
           <button key={o.id} type="button" onClick={() => { mudar([...escolhidas, o.id]); if (q) setQ(""); }}
-            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-border bg-card px-3 text-sm hover:border-primary/60 hover:bg-primary/[0.04]">
+            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-transparent bg-botao-suave px-3 text-sm hover:bg-botao-suave-hover">
             <Plus className="h-3.5 w-3.5 text-primary" aria-hidden="true" />{nomeDaFuncao(o.n)}
           </button>
         ))}

@@ -124,7 +124,7 @@ export function Conversa({ msgs, eu, enviar, rapidas = [], vazio, fotoDe, anexar
       </div>
       {!soLer && rapidas.length > 0 && (
         <div className="flex gap-1.5 overflow-x-auto border-t border-border px-3 pt-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          {rapidas.map((r) => <button key={r} type="button" disabled={aMandar || !!semEnvio} onClick={() => void mandar(r, [])} className="min-h-9 shrink-0 rounded-full border border-input px-3 text-sm hover:border-foreground/40">{r}</button>)}
+          {rapidas.map((r) => <button key={r} type="button" disabled={aMandar || !!semEnvio} onClick={() => void mandar(r, [])} className="min-h-9 shrink-0 rounded-full border border-transparent px-3 text-sm bg-botao-suave hover:bg-botao-suave-hover">{r}</button>)}
         </div>
       )}
       {!soLer && anexar && fotos.length > 0 && (
@@ -133,7 +133,7 @@ export function Conversa({ msgs, eu, enviar, rapidas = [], vazio, fotoDe, anexar
             <li key={k} className="relative">
               {previas[k] ? <img src={previas[k]} alt={`Fotografia ${k + 1} a enviar`} className="h-16 w-20 rounded-lg object-cover" /> : <span className="grid h-16 w-20 place-items-center rounded-lg bg-muted text-xs text-muted-foreground">{f.name}</span>}
               <button type="button" onClick={() => setFotos((F) => F.filter((_, j) => j !== k))} aria-label={`Tirar a fotografia ${k + 1}`}
-                className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full border border-border bg-card shadow-sm hover:bg-muted"><X className="h-3.5 w-3.5" /></button>
+                className="absolute -right-2 -top-2 grid h-7 w-7 place-items-center rounded-full border border-transparent bg-botao-suave shadow-sm hover:bg-botao-suave-hover"><X className="h-3.5 w-3.5" /></button>
             </li>
           ))}
         </ul>
@@ -142,7 +142,7 @@ export function Conversa({ msgs, eu, enviar, rapidas = [], vazio, fotoDe, anexar
         {anexar && <>
           <input ref={ficheiro} type="file" accept="image/*" multiple className="sr-only" aria-label="Escolher fotografias" onChange={(e) => juntar(e.target.files)} />
           <button type="button" disabled={aMandar || fotos.length >= MAX_FOTOS || !!semEnvio} onClick={() => ficheiro.current?.click()} aria-label={`Juntar fotografias (até ${MAX_FOTOS})`} title="Juntar fotografias"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-input text-muted-foreground transition-colors hover:border-foreground/40 hover:text-foreground disabled:opacity-40"><Camera className="h-4 w-4" aria-hidden="true" /></button>
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-transparent text-muted-foreground transition-colors hover:text-foreground disabled:opacity-40 bg-botao-suave hover:bg-botao-suave-hover"><Camera className="h-4 w-4" aria-hidden="true" /></button>
         </>}
         <input value={texto} onChange={(e) => setTexto(e.target.value)} disabled={!!semEnvio} aria-describedby={semEnvio ? "conversa-sem-envio" : undefined} aria-label="Escrever uma mensagem" placeholder={anexar && fotos.length ? "Explique o que se vê (opcional)" : "Escrever uma mensagem"} maxLength={2000}
           className="h-11 min-w-0 flex-1 rounded-full border border-input bg-background px-4 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring" />

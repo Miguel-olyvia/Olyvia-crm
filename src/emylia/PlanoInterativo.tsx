@@ -25,7 +25,7 @@ const CARTAO = "rounded-2xl cartao";
 /** As unidades de área e de comprimento: começam em 5 e andam de 5 em 5. */
 const POR_5 = /^(m²|ml|m)$/;
 const dias = (n: number) => `${nfmt(n)} ${n === 1 ? "dia" : "dias"}`;
-const chip = (on: boolean) => cn("inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[15px] transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:border-foreground/40");
+const chip = (on: boolean) => cn("inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[15px] transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover");
 
 /* ================================================================== os materiais de uma tarefa (editáveis) */
 export function EditorMateriais({ mats, mudar }: { mats: MatTarefa[]; mudar: (m: MatTarefa[]) => void }) {
@@ -77,7 +77,7 @@ export function EditorMateriais({ mats, mudar }: { mats: MatTarefa[]; mudar: (m:
           <div className="mt-2 flex flex-wrap gap-2">
             {opcoes.map((c) => (
               <button key={c.n} type="button" onClick={() => { mudar([...mats, c]); setQ(""); }}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-input bg-card px-3 text-sm hover:border-primary hover:text-primary">
+                className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-transparent bg-botao-suave px-3 text-sm hover:text-primary hover:bg-botao-suave-hover">
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />{c.n}
               </button>
             ))}

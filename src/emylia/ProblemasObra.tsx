@@ -20,7 +20,7 @@ import {
 } from "./problemasCliente";
 
 const ENTRADA = "h-12 w-full rounded-xl border border-input bg-background px-3 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring";
-const chip = (on: boolean) => cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-[15px] transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:border-foreground/40");
+const chip = (on: boolean) => cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-[15px] transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover");
 const num = (v: string) => Math.max(0, Number(v.replace(",", ".")) || 0);
 
 /** A conversa da obra, como a página a tem (a base ou o protótipo): as mensagens, ler cada fotografia e escrever ao cliente. */

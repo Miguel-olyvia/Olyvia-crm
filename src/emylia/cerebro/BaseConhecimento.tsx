@@ -65,7 +65,7 @@ export function BaseConhecimento({ grafo, carregado, onAbrir }: { grafo: Grafo; 
             return (
               <button key={t} type="button" aria-pressed={on} onClick={() => setTipo(t)}
                 className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition", FOCO,
-                  on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-muted")}>
+                  on ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>
                 {t !== "todas" && <span className="h-2.5 w-2.5 rounded-full ring-1 ring-black/10" style={{ background: corDoTipo(t) }} aria-hidden="true" />}
                 {t === "todas" ? "Todas" : NOMES_TIPO[t].varios}
                 <span className={cn("tabular-nums", on ? "text-primary-foreground/80" : "text-muted-foreground")}>{(t === "todas" ? notas.length : contagem.get(t) ?? 0).toLocaleString("pt-PT")}</span>
@@ -237,7 +237,7 @@ function ConteudoNota({ n, grafo, obras, onFechar, onAbrir }: { n: NoGrafo; graf
             <ul className="flex flex-wrap gap-1.5">
               {viz.slice(0, 40).map((v) => (
                 <li key={v.id}>
-                  <button type="button" onClick={() => onAbrir(v.id)} className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-xs font-medium transition hover:border-primary/40 hover:bg-muted", FOCO)}>
+                  <button type="button" onClick={() => onAbrir(v.id)} className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border border-transparent bg-botao-suave px-3 text-xs font-medium transition hover:bg-botao-suave-hover", FOCO)}>
                     <span className="h-2 w-2 rounded-full ring-1 ring-black/10" style={{ background: corDoTipo(v.tipo) }} aria-hidden="true" />{v.rotulo}
                   </button>
                 </li>

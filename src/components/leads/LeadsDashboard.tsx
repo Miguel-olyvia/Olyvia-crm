@@ -871,7 +871,7 @@ export function LeadsDashboard(props: LeadsDashboardProps) {
                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                   activeStatusFilter === ALL_STATUS_FILTER
                     ? "border-transparent bg-primary text-primary-foreground"
-                    : "border-input bg-background text-muted-foreground hover:bg-muted"
+                    : "border-transparent bg-botao-suave text-muted-foreground hover:bg-botao-suave-hover"
                 }`}
               >
                 Todos
@@ -893,7 +893,7 @@ export function LeadsDashboard(props: LeadsDashboardProps) {
                     className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
                       isActive
                         ? "border-transparent text-white"
-                        : "border-input bg-background text-muted-foreground hover:bg-muted"
+                        : "border-transparent bg-botao-suave text-muted-foreground hover:bg-botao-suave-hover"
                     }`}
                     style={isActive ? { backgroundColor: pill.color } : undefined}
                   >

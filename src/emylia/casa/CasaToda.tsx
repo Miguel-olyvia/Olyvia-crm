@@ -258,7 +258,7 @@ export function CasaToda({ ctx, d, abrirArea, soVer: soVerDado = false }: { ctx?
       ) : (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Destacar uma área">
           {casa.map((a) => (
-            <button key={a.chave} type="button" onClick={() => setEscolhida(a.chave)} className="inline-flex min-h-9 items-center rounded-full border border-border bg-background px-3 text-sm font-medium hover:border-primary/50">{a.nome}</button>
+            <button key={a.chave} type="button" onClick={() => setEscolhida(a.chave)} className="inline-flex min-h-9 items-center rounded-full border border-transparent bg-botao-suave px-3 text-sm font-medium hover:bg-botao-suave-hover">{a.nome}</button>
           ))}
         </div>
       )}

@@ -133,7 +133,7 @@ export function FicheirosDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   const chip = (f: Filtro, rot: string, n: number) => (
     <button key={f} type="button" aria-pressed={filtro === f} onClick={() => { setFiltro(f); setMostrar(POR_PAGINA); }}
       className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
-        filtro === f ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:border-foreground/30")}>
+        filtro === f ? "border-foreground bg-foreground text-background" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>
       {rot}<span className="tabular-nums opacity-70">{n}</span>
     </button>
   );

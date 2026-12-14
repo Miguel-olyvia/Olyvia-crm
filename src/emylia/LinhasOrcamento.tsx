@@ -133,7 +133,7 @@ export function LinhasOrcamento({ ctx, d, simples }: { ctx: Pick<Ctx, "S" | "A" 
             return (
               <button key={f.k} type="button" aria-pressed={on} onClick={() => setFiltro(on && f.k !== "todas" ? "todas" : f.k)}
                 className={cn("min-h-9 whitespace-nowrap rounded-full border px-3 text-sm transition-colors",
-                  on ? "border-primary bg-primary/10 font-medium text-primary" : "border-input bg-card hover:border-foreground/40",
+                  on ? "border-primary bg-primary/10 font-medium text-primary" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover",
                   f.k === "margem" && !on && "text-destructive")}>
                 {f.t} <span className="tabular-nums text-muted-foreground">{n}</span>
               </button>

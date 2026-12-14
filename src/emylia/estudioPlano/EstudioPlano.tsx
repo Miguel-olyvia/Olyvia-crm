@@ -417,7 +417,7 @@ export function EstudioPlano({ ctx, d, fechar, voltar = "Voltar ao negócio" }: 
                       const on = foco?.k === "fase" && foco.n === f.n;
                       return (
                         <button key={f.n} type="button" aria-pressed={on} onClick={() => alternarFoco({ k: "fase", n: f.n })}
-                          className={cn("inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-all hover:-translate-y-px", on ? "border-transparent text-white shadow-md" : "border-border bg-background hover:border-foreground/20")}
+                          className={cn("inline-flex min-h-9 items-center gap-2 rounded-full border px-3 text-sm font-medium transition-all hover:-translate-y-px", on ? "border-transparent text-white shadow-md" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}
                           style={on ? { background: COR_FASE[f.n] } : undefined}>
                           <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: on ? "white" : COR_FASE[f.n] }} />
                           {f.n} · {f.curto}
@@ -629,7 +629,7 @@ export function EstudioPlano({ ctx, d, fechar, voltar = "Voltar ao negócio" }: 
                             : `${nomeTec(t.tec)} está ${m}.`}
                         </span>
                         {podeAgir && !acabada && livres.map((x) => <button key={x.id} type="button" className="min-h-9 rounded-full border border-primary/40 bg-card px-3 text-primary transition-transform hover:-translate-y-px hover:bg-primary/[0.06]" onClick={() => mudar(ti, () => A.trocarTec(d.id, ti, x.id))}><Lightbulb className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />Passar para {primeiro(x.n)}</button>)}
-                        {podeAgir && !acabada && t.tec && m !== "noutra tarefa desta obra" && <button type="button" className="min-h-9 rounded-full border border-input bg-card px-3 transition-transform hover:-translate-y-px hover:bg-muted" onClick={() => mudar(ti, () => A.adiar(d.id, ti))}>Adiar até estar livre</button>}
+                        {podeAgir && !acabada && t.tec && m !== "noutra tarefa desta obra" && <button type="button" className="min-h-9 rounded-full border border-transparent bg-botao-suave px-3 transition-transform hover:-translate-y-px hover:bg-botao-suave-hover" onClick={() => mudar(ti, () => A.adiar(d.id, ti))}>Adiar até estar livre</button>}
                         <button type="button" className="min-h-9 rounded-full px-3 text-muted-foreground hover:bg-muted" onClick={() => setSel(ti)}>Abrir</button>
                       </motion.div>
                     );
@@ -708,7 +708,7 @@ function DataGrande({ rotulo, data, antes, depois }: { rotulo: string; data?: Da
     <div>
       <p className="text-xs font-medium text-muted-foreground">{rotulo}</p>
       <div className="flex items-center gap-1">
-        {antes && <button type="button" aria-label={`${rotulo}: um dia útil antes`} onClick={antes} className="grid h-9 w-9 place-items-center rounded-full border border-border hover:bg-muted"><ChevronLeft className="h-4 w-4" /></button>}
+        {antes && <button type="button" aria-label={`${rotulo}: um dia útil antes`} onClick={antes} className="grid h-9 w-9 place-items-center rounded-full border border-transparent hover:bg-botao-suave-hover bg-botao-suave"><ChevronLeft className="h-4 w-4" /></button>}
         <span className="relative inline-grid min-w-[6.5rem] overflow-hidden text-2xl font-semibold tracking-tight sm:min-w-[7.5rem] sm:text-3xl">
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.span key={iso} className="col-start-1 row-start-1 whitespace-nowrap tabular-nums" initial={reduzir ? false : { y: 18, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -18, opacity: 0 }} transition={reduzir ? { duration: 0 } : MOLA}>
@@ -716,7 +716,7 @@ function DataGrande({ rotulo, data, antes, depois }: { rotulo: string; data?: Da
             </motion.span>
           </AnimatePresence>
         </span>
-        {depois && <button type="button" aria-label={`${rotulo}: um dia útil depois`} onClick={depois} className="grid h-9 w-9 place-items-center rounded-full border border-border hover:bg-muted"><ChevronRight className="h-4 w-4" /></button>}
+        {depois && <button type="button" aria-label={`${rotulo}: um dia útil depois`} onClick={depois} className="grid h-9 w-9 place-items-center rounded-full border border-transparent hover:bg-botao-suave-hover bg-botao-suave"><ChevronRight className="h-4 w-4" /></button>}
       </div>
     </div>
   );

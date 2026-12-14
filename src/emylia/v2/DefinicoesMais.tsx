@@ -139,7 +139,7 @@ function DiasChips({ rot, dias, onAlternar }: { rot: string; dias: readonly bool
     <span role="group" aria-label={rot} className="flex flex-wrap gap-1.5">
       {DIAS.map((d, i) => (
         <button key={d} type="button" aria-pressed={dias[i]} aria-label={DIAS_NOME[i]} title={DIAS_NOME[i]} onClick={() => onAlternar(i)}
-          className={cn("inline-grid min-h-11 min-w-11 place-items-center rounded-full border px-2 text-[15px]", dias[i] ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:bg-muted")}>
+          className={cn("inline-grid min-h-11 min-w-11 place-items-center rounded-full border px-2 text-[15px]", dias[i] ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>
           {d}
         </button>
       ))}

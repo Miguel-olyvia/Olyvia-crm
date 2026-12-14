@@ -20,7 +20,7 @@ export function FasesDaBarra({ partes, dur, nome, dataDe, mexe, guardar, cor, ti
     if (!mexe || dur < 1) return null;
     return (
       <button type="button" onClick={() => guardar(dividirEmDuas(Math.max(2, dur), nome))}
-        className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-border px-3 text-sm font-medium hover:border-primary/50 hover:bg-primary/5"
+        className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-transparent px-3 text-sm font-medium hover:bg-botao-suave-hover bg-botao-suave"
         title="Para quando o trabalho para e volta mais tarde, na mesma linha do Gantt (ex.: a demolição agora, a remoção daqui a uns dias)">
         <Split className="h-4 w-4" aria-hidden="true" />Dividir em fases
       </button>
@@ -40,7 +40,7 @@ export function FasesDaBarra({ partes, dur, nome, dataDe, mexe, guardar, cor, ti
     setNomes((S) => { const n = { ...S }; delete n[i]; return n; });
     if (v != null && v.trim() !== (P[i].nome ?? "")) mudar(i, { nome: v.trim() });
   };
-  const botao = "grid h-8 w-8 shrink-0 place-items-center rounded-full border border-border hover:bg-muted disabled:opacity-30";
+  const botao = "grid h-8 w-8 shrink-0 place-items-center rounded-full border border-transparent hover:bg-botao-suave-hover disabled:opacity-30 bg-botao-suave";
   return (
     <section aria-label={titulo} className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">

@@ -195,7 +195,7 @@ export function TrabalhosAMais(ctx: Ctx & { d: Negocio }) {
               <div className="mt-2 flex flex-wrap gap-2">
                 {MOTIVOS_ADENDA.map((m) => (
                   <button key={m} type="button" aria-pressed={motivo === m} onClick={() => setMotivo(m)}
-                    className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-[15px] transition-colors", motivo === m ? "border-primary bg-primary/10 font-medium text-primary" : "border-input hover:border-foreground/40")}>
+                    className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-[15px] transition-colors", motivo === m ? "border-primary bg-primary/10 font-medium text-primary" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>
                     {motivo === m && <Check className="h-4 w-4" aria-hidden="true" />}{m}
                   </button>
                 ))}

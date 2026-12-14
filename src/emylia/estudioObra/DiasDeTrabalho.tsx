@@ -35,7 +35,7 @@ export function DiasDeTrabalho({ ctx, d, mexe, fazer }: { ctx: Ctx; d: Negocio; 
   };
   const tirar = (k: "extra" | "fora", iso: string) => gravar({ ...r, [k]: (r[k] ?? []).filter((x) => x !== iso) });
   const chip = (on: boolean) => cn("inline-flex min-h-10 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium transition-colors",
-    on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:border-foreground/40", !mexe && "pointer-events-none opacity-70");
+    on ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover", !mexe && "pointer-events-none opacity-70");
   const ativo = temRegraDias(p.trabalho);
 
   return (

@@ -86,7 +86,7 @@ function ServicosDoCatalogo({ ctx, d, ro }: { ctx: Ctx; d: Negocio; ro?: boolean
             <div role="group" aria-label="Juntar serviços do Catálogo" className="flex flex-wrap gap-2">
               {sugestoes.map((x) => (
                 <button key={x.id} type="button" onClick={() => { mudar([...ids, x.id]); setQ(""); }}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-input bg-card px-4 text-[15px] hover:border-foreground/40">
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-transparent bg-botao-suave px-4 text-[15px] hover:bg-botao-suave-hover">
                   <Plus className="h-4 w-4 text-primary" aria-hidden="true" />{x.n}
                 </button>
               ))}

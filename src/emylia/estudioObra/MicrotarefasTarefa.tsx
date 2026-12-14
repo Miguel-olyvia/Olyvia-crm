@@ -223,7 +223,7 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
                     return (
                       <li key={x}>
                         <button type="button" aria-pressed={sim} onClick={() => mudar({ k: "tecs", id: m.id, tecs: sim ? escolhidos.filter((y) => y !== x) : [...escolhidos, x] })}
-                          className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors", sim ? "border-primary bg-primary/10 font-medium text-primary" : "border-border hover:border-primary/50")}>
+                          className={cn("inline-flex min-h-9 items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors", sim ? "border-primary bg-primary/10 font-medium text-primary" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>
                           {sim && <Check className="h-3.5 w-3.5" aria-hidden="true" />}{nomeT(x)}
                           <span className={cn("font-normal", sim ? "opacity-80" : "text-muted-foreground")}>{x === t.tec ? "· responsável" : funcaoNaObra(tx) ? `· ${funcaoNaObra(tx)}` : ""}</span>
                         </button>
@@ -264,7 +264,7 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
                         <div className="flex flex-wrap gap-1.5">
                           {[...t.areas!.map((x) => x.nome), null].filter((x) => x !== (m.area ?? null)).map((x) => (
                             <button key={x ?? "-"} type="button" onClick={() => { setAMover(null); mudar({ k: "area", id: m.id, area: x }); }}
-                              className="inline-flex min-h-9 items-center rounded-full border border-border px-3 text-xs font-medium hover:border-primary/50 hover:bg-primary/5">{x ?? "Nenhuma (outras)"}</button>
+                              className="inline-flex min-h-9 items-center rounded-full border border-transparent px-3 text-xs font-medium hover:bg-botao-suave-hover bg-botao-suave">{x ?? "Nenhuma (outras)"}</button>
                           ))}
                         </div>
                       </div>
@@ -277,7 +277,7 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
                           <option value="" disabled>Escolher a tarefa…</option>
                           {destinos.map((k2) => <option key={k2} value={k2}>{nomeCurtoTarefa(p.tasks[k2].nomeObra || p.tasks[k2].nome)} · fase {p.tasks[k2].fase ?? 1}</option>)}
                         </select>
-                        <button type="button" onClick={() => passar(m.id, "nova")} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border px-3 text-xs font-medium hover:border-primary/50 hover:bg-primary/5">
+                        <button type="button" onClick={() => passar(m.id, "nova")} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-transparent px-3 text-xs font-medium hover:bg-botao-suave-hover bg-botao-suave">
                           <Plus className="h-3.5 w-3.5" aria-hidden="true" />Uma tarefa só para ela
                         </button>
                       </div>

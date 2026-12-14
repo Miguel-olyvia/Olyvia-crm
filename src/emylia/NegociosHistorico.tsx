@@ -188,7 +188,7 @@ function Filtros({ todas, f, q, setQ, muda, limpar, hoje }: {
             return (
               <button key={e} type="button" aria-pressed={f.estado === e} onClick={() => muda({ estado: e })}
                 className={cn("inline-flex min-h-10 items-center gap-2 rounded-full border px-4 text-[15px] transition-colors", FOCO,
-                  f.estado === e ? "border-primary bg-primary/10 font-medium text-primary" : "border-input bg-background hover:border-foreground/40")}>
+                  f.estado === e ? "border-primary bg-primary/10 font-medium text-primary" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>
                 {e === "todos" ? "Todos" : NOME_ESTADO[e]}<span className="tabular-nums opacity-75">{n}</span>
               </button>
             );

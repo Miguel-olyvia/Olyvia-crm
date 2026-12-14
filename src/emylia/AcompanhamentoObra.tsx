@@ -94,7 +94,7 @@ export function FitaDias({ p, sel, setSel, rotulo = "Dias da obra" }: { p: Plano
   return (
     <div className="flex items-center gap-1.5">
       <button type="button" onClick={() => setSel(Math.max(0, sel - 1))} disabled={sel <= 0} aria-label="Dia anterior"
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-input bg-card transition-colors hover:border-foreground/40 disabled:opacity-30"><ChevronLeft className="h-5 w-5" /></button>
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-transparent bg-botao-suave transition-colors disabled:opacity-30 hover:bg-botao-suave-hover"><ChevronLeft className="h-5 w-5" /></button>
       <div ref={caixa} role="tablist" aria-label={rotulo} className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-0.5 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {Array.from({ length: nd }, (_, k) => {
           const ts = p.tasks.filter((t) => diaDaTarefa(t, k) != null);
@@ -119,7 +119,7 @@ export function FitaDias({ p, sel, setSel, rotulo = "Dias da obra" }: { p: Plano
         })}
       </div>
       <button type="button" onClick={() => setSel(Math.min(nd - 1, sel + 1))} disabled={sel >= nd - 1} aria-label="Dia seguinte"
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-input bg-card transition-colors hover:border-foreground/40 disabled:opacity-30"><ChevronRight className="h-5 w-5" /></button>
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-transparent bg-botao-suave transition-colors disabled:opacity-30 hover:bg-botao-suave-hover"><ChevronRight className="h-5 w-5" /></button>
     </div>
   );
 }
@@ -151,7 +151,7 @@ function PassosFeitos({ passos }: { passos: string[] }) {
   return (
     <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Passos feitos">
       {V.map((x) => <li key={x} className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-sm"><Check className="h-3 w-3 text-success" aria-hidden="true" />{x}</li>)}
-      {V.length < passos.length && <li><button type="button" onClick={() => setTodos(true)} className="rounded-full border border-border px-2 py-0.5 text-sm font-medium text-primary hover:bg-muted">+{passos.length - V.length} passos</button></li>}
+      {V.length < passos.length && <li><button type="button" onClick={() => setTodos(true)} className="rounded-full border border-transparent px-2 py-0.5 text-sm font-medium text-primary hover:bg-botao-suave-hover bg-botao-suave">+{passos.length - V.length} passos</button></li>}
     </ul>
   );
 }

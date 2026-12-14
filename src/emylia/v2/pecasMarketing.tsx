@@ -27,7 +27,7 @@ export function Chips<T extends string>({ rotulo, opcoes, valor, escolher }: { r
         {opcoes.map((o) => (
           <button key={o.id} type="button" role="radio" aria-checked={valor === o.id} onClick={() => escolher(o.id)}
             className={cn("min-h-11 rounded-full border px-4 text-[15px]", FOCO,
-              valor === o.id ? "border-foreground bg-muted font-semibold" : "border-input bg-card hover:bg-muted")}>
+              valor === o.id ? "border-foreground bg-muted font-semibold" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>
             {o.nome}
           </button>
         ))}

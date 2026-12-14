@@ -85,7 +85,7 @@ export function FotosEtapa({ ctx, d, etapa, simples, soVer }: { ctx: Ctx; d: Neg
               </button>
               {!v.fechada && !soVer && (
                 <button type="button" aria-label={`Apagar a fotografia ${k + 1}`} onClick={m.apagar}
-                  className="absolute -right-2 -top-2 grid h-8 w-8 place-items-center rounded-full border border-border bg-card shadow-sm hover:bg-muted"><X className="h-4 w-4" aria-hidden="true" /></button>
+                  className="absolute -right-2 -top-2 grid h-8 w-8 place-items-center rounded-full border border-transparent bg-botao-suave shadow-sm hover:bg-botao-suave-hover"><X className="h-4 w-4" aria-hidden="true" /></button>
               )}
             </li>
           ))}

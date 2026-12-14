@@ -259,7 +259,7 @@ export function FiltrosFila({ opcoes, ativo, onMudar, rotulo, prefixo, todos = "
   if (opcoes.length < 2 && !prefixo) return null;
   // o filtro ativo: o fundo do acento desliza de um filtro para o outro (layoutId), o texto muda de cor por baixo
   const b = (on: boolean) => cn("relative inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-full border px-4 text-[15px] transition-colors duration-200 outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-    on ? "border-primary font-medium text-primary-foreground" : "border-input bg-card text-foreground hover:border-foreground/40");
+    on ? "border-primary font-medium text-primary-foreground" : "border-transparent bg-botao-suave text-foreground hover:bg-botao-suave-hover");
   const fundo = (on: boolean) => on && (
     <motion.span layoutId={idFila} aria-hidden="true" className="absolute -inset-px rounded-full bg-primary" transition={reduzir ? { duration: 0 } : MOLA} />
   );

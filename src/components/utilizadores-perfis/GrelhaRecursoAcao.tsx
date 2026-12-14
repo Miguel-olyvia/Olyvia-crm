@@ -98,7 +98,7 @@ function ControloPermissao({ permissao: p, rotulo, acao, concedida, edicao, tipo
       className={cn(
         // 18/11: o nome quebra de linha (em mobile cortava-se a meio, ilegível); max-w-full para não sair da célula.
         "inline-flex min-h-8 max-w-full items-center gap-1 rounded-full border px-2.5 py-1 text-left text-xs font-medium leading-tight transition-colors motion-reduce:transition-none",
-        concedida ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-foreground hover:border-foreground/40",
+        concedida ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave text-foreground hover:bg-botao-suave-hover",
         (bloqueada || edicao.desativada) && "cursor-not-allowed opacity-50",
         FOCO,
       )}

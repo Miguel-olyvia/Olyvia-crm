@@ -111,7 +111,7 @@ function EditorVersao({ ctx, d }: { ctx: Ctx; d: Negocio }) {
             <span className="w-full text-[15px] text-muted-foreground sm:w-40">Desconto</span>
             {[0, 3, 5, 8, 10].map((x) => (
               <button key={x} type="button" aria-pressed={o.desconto === x} onClick={() => run(() => A.descontoOrc(d.id, x))}
-                className={cn("min-h-10 rounded-full border px-3.5 text-[15px] transition-colors", o.desconto === x ? "border-primary bg-primary text-primary-foreground" : "border-input hover:border-foreground/40")}>{x}%</button>
+                className={cn("min-h-10 rounded-full border px-3.5 text-[15px] transition-colors", o.desconto === x ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>{x}%</button>
             ))}
           </div>
           <div className="mt-5 flex flex-wrap items-center gap-2.5">
@@ -121,7 +121,7 @@ function EditorVersao({ ctx, d }: { ctx: Ctx; d: Negocio }) {
                 // o desconto que deixa o total com IVA em (v anterior − x), sobre o preço sem desconto
                 const alvoPf = Math.max(0, (antIva - x) / razao), semDesc = T.preco || 1;
                 A.descontoOrc(d.id, Math.max(0, Math.min(30, Math.round((1 - alvoPf / semDesc) * 1000) / 10)));
-              })} className="min-h-10 rounded-full border border-input px-3.5 text-[15px] hover:border-foreground/40">{x} €</button>
+              })} className="min-h-10 rounded-full border border-transparent px-3.5 text-[15px] bg-botao-suave hover:bg-botao-suave-hover">{x} €</button>
             ))}
           </div>
           <p className={cn("mt-4 text-sm", baixo ? "text-destructive" : "text-muted-foreground")}>Margem {pct(T.m)}{baixo ? ` · abaixo do mínimo de ${S.cfg.min}%: precisa da aprovação da Direção` : ` · mínimo ${S.cfg.min}%`}</p>
@@ -154,7 +154,7 @@ function EditorVersao({ ctx, d }: { ctx: Ctx; d: Negocio }) {
             <div key={c.k}>
               <p className="text-[15px] font-medium">{c.l}</p>
               {c.op ? (
-                <div className="mt-1.5 flex flex-wrap gap-2">{c.op.map((x) => <button key={x} type="button" onClick={() => run(() => A.campo(d.id, c.k, x))} className="min-h-10 rounded-full border border-input px-3.5 text-[15px] hover:border-foreground/40">{x}</button>)}</div>
+                <div className="mt-1.5 flex flex-wrap gap-2">{c.op.map((x) => <button key={x} type="button" onClick={() => run(() => A.campo(d.id, c.k, x))} className="min-h-10 rounded-full border border-transparent px-3.5 text-[15px] bg-botao-suave hover:bg-botao-suave-hover">{x}</button>)}</div>
               ) : (
                 <TextoCampo rotulo={c.l} guardar={(t) => run(() => A.campo(d.id, c.k, t))} sugestao={c.k === "notas_cliente" ? `Olá, ${nome}. Esta é a versão ${v}, com o que nos pediu: ${pedidos.join(", ").toLowerCase() || "as alterações"}.` : ""} />
               )}
@@ -206,7 +206,7 @@ function DatasPagamento({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   const prazo = Number(d.f.prazo_exec || 0) || 0, pag = d.f.pagamento || "";
   const mais = (dias: number) => { const b = new Date(base0); b.setDate(b.getDate() + dias); return isoDia(proximoUtil(b)); };
   const rot = dataCurta(base0);
-  const chip = (on: boolean) => cn("min-h-10 rounded-full border px-3.5 text-[15px] transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-input hover:border-foreground/40");
+  const chip = (on: boolean) => cn("min-h-10 rounded-full border px-3.5 text-[15px] transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover");
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2.5">

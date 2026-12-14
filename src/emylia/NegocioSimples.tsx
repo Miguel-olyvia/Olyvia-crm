@@ -188,7 +188,7 @@ export function NegocioSimples(ctx: Ctx & { ajustarPassos?: (passos: Passo[], d:
               <ContactosCliente d={d} />
               {/* 11/11 (Rúben: «ver toda a informação do negócio, de todas as fases, num sítio só»): por baixo do nome */}
               <button type="button" onClick={() => setTudo(true)}
-                className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-input px-3 text-sm font-medium text-foreground/80 transition-colors hover:border-primary/40 hover:text-primary">
+                className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-full border border-transparent px-3 text-sm font-medium text-foreground/80 transition-colors hover:text-primary bg-botao-suave hover:bg-botao-suave-hover">
                 <Layers className="h-4 w-4" aria-hidden="true" />Ver tudo do negócio
               </button>
             </div>

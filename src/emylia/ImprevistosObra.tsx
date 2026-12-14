@@ -21,7 +21,7 @@ import { diasAdenda, estadoAdenda, faturasAdenda, nomeParcela, precoSugeridoLivr
 import { AcoesAdenda } from "./TrabalhosAMais";
 import { DECISOES, gravidadesPara, imprevistosDe, paradasPor, pedidoDeAtraso, tarefasAfetaveis, tarefasAfetaveisDe, type Gravidade, type Imprevisto, type LinhaLivre } from "./imprevistos";
 
-const chip = (on: boolean) => cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-[15px] transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:border-foreground/40");
+const chip = (on: boolean) => cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-[15px] transition-colors", on ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover");
 const ENTRADA = "h-12 w-full rounded-xl border border-input bg-background px-3 text-[15px] outline-none focus-visible:ring-2 focus-visible:ring-ring";
 const OFICIOS = ["Canalização", "Eletricidade", "Revestimentos", "Carpintaria", "Pintura", "Demolições"];
 

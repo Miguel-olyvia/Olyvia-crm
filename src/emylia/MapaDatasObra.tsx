@@ -15,7 +15,7 @@ import type { FaseObra } from "./fasesObra";
 const dataLonga = (d: Date) => d.toLocaleDateString("pt-PT", { weekday: "long", day: "numeric", month: "long" });
 const nfq = (n: number) => n.toLocaleString("pt-PT", { maximumFractionDigits: 2 });
 const chip = (on: boolean) => cn("inline-flex min-h-11 items-center rounded-full border px-4 text-[15px] transition-colors",
-  on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:border-foreground/40");
+  on ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover");
 
 /** 9/11: com `equipa`, a equipa é editável (trocar técnicos, ver a agenda, criar equipas, alertas e sugestões: EquipaDaObra.tsx). */
 export function MapaDatasObra({ P, inicio, mudarInicio, escuro = false, equipa }: {

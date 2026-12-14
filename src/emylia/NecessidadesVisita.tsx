@@ -316,7 +316,7 @@ function OutrosProdutos({ ctx, K }: { ctx: P; K: Catalogo }) {
     void produtoParaTocar(orgPesquisa, p, prodPorId.has(p.id)).then((x) => { if (x.ok) tocarLido(x.v); else setErroTocar(x.erro); }).finally(() => { lendo.current = false; setALer(false); });
   };
   const chip = (on: boolean) => cn("inline-flex min-h-11 shrink-0 items-center rounded-full border px-4 text-[15px] transition-colors",
-    on ? "border-primary bg-primary/[0.08] font-medium text-foreground ring-1 ring-primary" : "border-input bg-card text-foreground hover:border-foreground/40");
+    on ? "border-primary bg-primary/[0.08] font-medium text-foreground ring-1 ring-primary" : "border-transparent bg-botao-suave text-foreground hover:bg-botao-suave-hover");
 
   if (!aberto) return (
     <button type="button" aria-expanded={false} aria-controls={`${uid}-g`} onClick={() => setAberto(true)}

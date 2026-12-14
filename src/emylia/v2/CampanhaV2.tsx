@@ -162,7 +162,7 @@ function OndeAnuncia({ c }: { c: Campanha }) {
         <p className="text-[15px] font-medium" id={`${c.id}-novo-an`}>Juntar anúncio em</p>
         <div className="mt-2 flex flex-wrap gap-2" role="group" aria-labelledby={`${c.id}-novo-an`}>
           {ONDE_ANUNCIAR.map((o) => (
-            <button key={o} type="button" className={cn("min-h-11 rounded-full border border-input bg-card px-4 text-[15px] hover:bg-muted", FOCO)}
+            <button key={o} type="button" className={cn("min-h-11 rounded-full border border-transparent bg-botao-suave px-4 text-[15px] hover:bg-botao-suave-hover", FOCO)}
               onClick={() => mudar([...c.anuncios, { id: `${c.id}-an${Date.now().toString(36)}${c.anuncios.length}`, onde: o, nome: `Anúncio ${c.anuncios.filter((x) => x.onde === o).length + 1}`, investimento: 0 }])}>
               {o}
             </button>

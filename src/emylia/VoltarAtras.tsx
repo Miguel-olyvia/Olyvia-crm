@@ -124,7 +124,7 @@ export function NovaVersao({ ctx, d, inicio: inicio0 = "orcamento", texto = "O c
                 return (
                   <button key={m} type="button" aria-pressed={on} onClick={() => alternar(m)}
                     className={cn("inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-[15px] transition-colors duration-150",
-                      on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:border-foreground/40")}>
+                      on ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>
                     {on && <Check className="h-4 w-4" aria-hidden="true" />}{m}
                   </button>
                 );

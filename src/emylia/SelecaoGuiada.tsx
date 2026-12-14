@@ -443,7 +443,7 @@ function PassoServicos({ ctx, K, tiles, avisar }: { ctx: P; K: Catalogo; tiles: 
           return (
             <motion.button key={m.id} type="button" aria-pressed={on} onClick={() => usarModelo(m)} title={m.desc} whileTap={{ scale: 0.96 }} transition={MOLA_CARTAO}
               className={cn("relative inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[15px] font-medium outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                on ? "border-primary bg-primary/[0.08] text-foreground ring-1 ring-primary" : "border-input bg-card text-foreground hover:border-foreground/30")}>
+                on ? "border-primary bg-primary/[0.08] text-foreground ring-1 ring-primary" : "border-transparent bg-botao-suave text-foreground hover:bg-botao-suave-hover")}>
               {on && <Check className="-ml-1 h-4 w-4 text-primary" strokeWidth={3} aria-hidden="true" />}
               {m.nome}
             </motion.button>

@@ -77,7 +77,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
   /** Um membro: o nome e a função; quem planeia toca e abre a pessoa na janela da equipa. */
   const chipMembro = (m: string, e: EquipaObra) => planeia ? (
     <button type="button" onClick={() => setGerir({ equipa: e.id, pessoa: m })} aria-label={`Editar o nome e as funções de ${nomeDe(m)}`}
-      className="group inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs hover:border-primary/50 hover:bg-primary/[0.04]">
+      className="group inline-flex items-center gap-1 rounded-full border border-transparent px-2.5 py-1 text-xs hover:bg-botao-suave-hover bg-botao-suave">
       {nomeDe(m)} <span className="text-muted-foreground">· {rotuloDe(m) || "sem ofício"}</span>
       <Pencil className="h-3 w-3 text-muted-foreground opacity-60 group-hover:opacity-100" aria-hidden="true" />
     </button>
@@ -184,7 +184,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
                                 <span className="text-xs font-medium">Da equipa:</span>
                                 {livres.map((x) => (
                                   <button key={x} type="button" onClick={() => void gravarChefia(e, x, m)} aria-label={`Pôr ${nomeDe(x)} nos técnicos de ${nomeDe(m)}`}
-                                    className="inline-flex min-h-8 items-center gap-1 rounded-full border border-dashed border-border px-2.5 text-xs hover:border-primary hover:text-primary"><Plus className="h-3 w-3" aria-hidden="true" />{nomeDe(x)}</button>
+                                    className="inline-flex min-h-8 items-center gap-1 rounded-full border border-dashed border-transparent px-2.5 text-xs hover:text-primary bg-botao-suave hover:bg-botao-suave-hover"><Plus className="h-3 w-3" aria-hidden="true" />{nomeDe(x)}</button>
                                 ))}
                               </div>
                             )}

@@ -74,7 +74,7 @@ export function BarraFiltrosN({ S, A, go, q, setQ, linhas, f, setF, total, vista
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Mostrar">
           {RAPIDOS.map(([k, l]) => (
             <button key={k} type="button" aria-pressed={rapido === k} onClick={go(() => A.filtro(k))}
-              className={cn("min-h-11 shrink-0 rounded-full border px-4 text-[15px] transition-colors", rapido === k ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card hover:border-foreground/40")}>
+              className={cn("min-h-11 shrink-0 rounded-full border px-4 text-[15px] transition-colors", rapido === k ? "border-primary bg-primary text-primary-foreground" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>
               {l}
             </button>
           ))}

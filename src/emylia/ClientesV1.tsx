@@ -338,7 +338,7 @@ function GrupoDados({ g, ficha, gravar }: { g: GrupoCliente; ficha: Record<strin
                   <span className="flex flex-wrap gap-2" role="group" aria-label={f.l}>
                     {f.op!.map((o) => (
                       <button key={o} type="button" aria-pressed={ficha[f.k] === o} onClick={() => gravar(f.k, o)}
-                        className={cn("min-h-11 rounded-full border px-4 transition-colors", ficha[f.k] === o ? "border-foreground bg-foreground text-background" : "border-input bg-card hover:border-foreground/40")}>{o}</button>
+                        className={cn("min-h-11 rounded-full border px-4 transition-colors", ficha[f.k] === o ? "border-foreground bg-foreground text-background" : "border-transparent bg-botao-suave hover:bg-botao-suave-hover")}>{o}</button>
                     ))}
                   </span>
                 ) : f.t === "longo" ? (
