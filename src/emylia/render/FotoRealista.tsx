@@ -77,7 +77,7 @@ function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: numbe
     return e;
   }, [cena, numero, divisao]);
 
-  const passo = useCallback(async (novoPedido = false) => {
+  const passo = useCallback(async (novoPedido = false, prefixoErro = "") => {
     try {
       const e = await avancar(novoPedido);
       falhasSeguidas.current = 0;
@@ -91,7 +91,7 @@ function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: numbe
         setRede(true); setTique((t) => t + 1);
         return;
       }
-      setFase({ k: "falhou", erro: msg });
+      setFase({ k: "falhou", erro: prefixoErro + msg });
     }
   }, [avancar]);
 
@@ -110,10 +110,14 @@ function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: numbe
       const r = await apagarRender(numero, divisao);
       if (!vivo.current) return;
       setFotos(null); setFotosAnteriores(null);
-      if (deNovo) { setFase({ k: "a_preparar" }); await passo(true); }
-      else setFase({ k: "apagado", aviso: r.a_desenhar ? "O Blender ainda está a desenhar uma vista desta divisão: essa acaba e fica." : null });
+      if (deNovo) { setFase({ k: "a_preparar" }); await passo(true, "O 3D antigo foi apagado, mas o pedido novo falhou: "); }
+      else setFase({ k: "apagado", aviso: r.a_desenhar ? "Há uma vista desta divisão ainda na fila ou a ser desenhada: essa acaba e fica." : null });
     } catch (err) {
-      if (vivo.current) setErroApagar(err instanceof Error ? err.message : String(err));
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!vivo.current) { console.warn("3D realista: apagar falhou depois de fechar a janela", msg); return; }
+      setErroApagar(msg);
+      setFotos(null); // links novos: as fotos que já saíram passam a dar erro em vez de imagem partida
+      void passo(); // o apagar pode ter ficado a meio: volta a ler o que ficou (e os links das fotos)
     } finally {
       if (vivo.current) setApagando(false);
     }
@@ -136,7 +140,7 @@ function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: numbe
   }, [anterior, fotosAnteriores?.id]);
 
   return (
-    <Dialog open onOpenChange={(v) => { if (!v) fechar(); }}>
+    <Dialog open onOpenChange={(v) => { if (!v && !apagando) fechar(); }}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl">
         <DialogHeader>
           <DialogTitle>3D realista: antes e depois</DialogTitle>
@@ -155,7 +159,7 @@ function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: numbe
             <EstadoDoPedido e={fase.estado} p={fase.estado.pedido} fotos={fotos?.id === fase.estado.pedido.id ? fotos.f : null}
               erroFotos={erroFotos?.id === fase.estado.pedido.id ? erroFotos.msg : null} abrirDeNovo={() => setTentarFotos((t) => t + 1)}
               deNovo={() => { setFase({ k: "a_preparar" }); void passo(true); }} />
-            {podeApagar && pronto && fotos?.id === pronto.id && (
+            {podeApagar && pronto && (
               <div className="space-y-2">
                 {erroApagar && <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-[15px] text-destructive">{erroApagar}</p>}
                 <div className="flex flex-wrap gap-2">

@@ -7,7 +7,8 @@
 -- o «Gerar 3D realista» volta a pedir uma vista nova (a impressão digital já não encontra o pedido antigo).
 --
 -- Quem: quem vê o negócio (fn_render_ve, 20270137100000) E tem negocios.obra.planear (o Gestor de obra, a Direção).
--- O pedido que o Blender está a desenhar (a_fazer) nunca se apaga: acaba primeiro.
+-- Só se apagam pedidos acabados (pronto ou erro). O que está na fila ou a ser desenhado fica: assim não há corrida com um pedido
+-- novo da mesma divisão (revisão de segurança de 14/12).
 --
 -- Como (o Storage só apaga ficheiros pela API, nunca por SQL; senão o ficheiro ficava no disco sem linha):
 --   1. render_apagar_caminhos(org, número, divisão): os caminhos das fotos da divisão.
@@ -42,7 +43,7 @@ DECLARE r render_pedidos%ROWTYPE;
 BEGIN
   IF p_nome IS NULL OR p_nome !~ '^[0-9a-f-]{36}/[0-9a-f-]{36}/(antes|depois)\.webp$' THEN RETURN false; END IF;
   SELECT * INTO r FROM render_pedidos WHERE caminho_antes = p_nome OR caminho_depois = p_nome LIMIT 1;
-  IF r.id IS NULL OR r.estado = 'a_fazer' THEN RETURN false; END IF;
+  IF r.id IS NULL OR r.estado NOT IN ('pronto', 'erro') THEN RETURN false; END IF;
   RETURN public.fn_render_pode_apagar(r.organization_id, r.negocio_id);
 END $f$;
 REVOKE ALL ON FUNCTION public.fn_render_caminho_apagar(text) FROM PUBLIC, anon;
@@ -75,8 +76,8 @@ BEGIN
   v_neg := public.fn_render_negocio_apagar(p_org, p_numero);
   RETURN jsonb_build_object(
     'caminhos', coalesce((SELECT jsonb_agg(c ORDER BY c) FROM render_pedidos r, LATERAL (VALUES (r.caminho_antes), (r.caminho_depois)) v(c)
-                          WHERE r.negocio_id = v_neg AND r.divisao = coalesce(p_divisao, '') AND r.estado <> 'a_fazer'), '[]'::jsonb),
-    'a_desenhar', (SELECT count(*) FROM render_pedidos WHERE negocio_id = v_neg AND divisao = coalesce(p_divisao, '') AND estado = 'a_fazer'));
+                          WHERE r.negocio_id = v_neg AND r.divisao = coalesce(p_divisao, '') AND r.estado IN ('pronto', 'erro')), '[]'::jsonb),
+    'a_desenhar', (SELECT count(*) FROM render_pedidos WHERE negocio_id = v_neg AND divisao = coalesce(p_divisao, '') AND estado NOT IN ('pronto', 'erro')));
 END $f$;
 REVOKE ALL ON FUNCTION public.render_apagar_caminhos(uuid, integer, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.render_apagar_caminhos(uuid, integer, text) TO authenticated, service_role;
@@ -88,10 +89,10 @@ DECLARE v_neg uuid; v_apagados int; v_com_fotos int; v_a_desenhar int;
 BEGIN
   v_neg := public.fn_render_negocio_apagar(p_org, p_numero);
   DELETE FROM render_pedidos r
-   WHERE r.negocio_id = v_neg AND r.divisao = coalesce(p_divisao, '') AND r.estado <> 'a_fazer'
+   WHERE r.negocio_id = v_neg AND r.divisao = coalesce(p_divisao, '') AND r.estado IN ('pronto', 'erro')
      AND NOT EXISTS (SELECT 1 FROM storage.objects o WHERE o.bucket_id = 'olyvia-renders' AND o.name IN (r.caminho_antes, r.caminho_depois));
   GET DIAGNOSTICS v_apagados = ROW_COUNT;
-  SELECT count(*) FILTER (WHERE estado <> 'a_fazer'), count(*) FILTER (WHERE estado = 'a_fazer') INTO v_com_fotos, v_a_desenhar
+  SELECT count(*) FILTER (WHERE estado IN ('pronto', 'erro')), count(*) FILTER (WHERE estado NOT IN ('pronto', 'erro')) INTO v_com_fotos, v_a_desenhar
     FROM render_pedidos WHERE negocio_id = v_neg AND divisao = coalesce(p_divisao, '');
   RETURN jsonb_build_object('apagados', v_apagados, 'com_fotos', v_com_fotos, 'a_desenhar', v_a_desenhar);
 END $f$;
