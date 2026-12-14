@@ -46,6 +46,7 @@ import { useReduzir, MOLA } from "../movimento";
 import { podeNeg } from "../permissoes";
 import { ROTULO_VIVO, diasDeAtraso, estadoVivo, nomeCurtoTarefa, type EstadoVivo } from "./planoVivo";
 import { ritmoDaTarefa } from "./alertasObra";
+import { SecaoTarefa, SecoesTarefa } from "../estudioPlano/SecaoTarefa";
 
 const primeiro = (n: string) => n.split(" ")[0];
 const dd = (n: number) => `${n} ${Math.abs(n) === 1 ? "dia" : "dias"}`;
@@ -193,9 +194,14 @@ export function ExecucaoTarefa({ ctx, d, ti, simular, simulado, imprevisto }: {
         )}
       </AnimatePresence>
 
+      {/* 14/12 (Rúben: «muito longo em scroll»): o estado e o toque principal ficam à vista; as horas, os registos, os atrasos e os
+          imprevistos vão em secções que se abrem (fechadas por omissão; o browser lembra as que se abriram) */}
+      <SecoesTarefa className="border-t border-border">
+      <SecaoTarefa id="execucao-horas" titulo="Horas e registos" icone={<Clock />}
+        resumo={`${nfmt(horas)} h, ${E.length ? `${E.length} ${E.length === 1 ? "registo" : "registos"}` : "sem registos"}`}>
       {/* as horas, à mão (corrigir o que o técnico registou) */}
       {planeia && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm">Horas registadas</span>
           <span role="group" aria-label="Horas registadas" className="inline-flex items-center rounded-full border border-input bg-card">
             <button type="button" aria-label="Menos meia hora" disabled={horas <= 0} onClick={() => run(() => A.corrigirHoras(d.id, ti, horas - 0.5))} className="grid h-10 w-10 place-items-center rounded-full hover:bg-muted disabled:opacity-40"><Minus className="h-4 w-4" /></button>
@@ -205,9 +211,33 @@ export function ExecucaoTarefa({ ctx, d, ti, simular, simulado, imprevisto }: {
         </div>
       )}
 
+      {/* os registos do técnico, com as fotografias e as notas
+          27/11 (menos ruído no painel): só o último à vista; os outros abrem-se (antes eram até 6 cartões antes do «Quando» e do «Quem faz») */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-medium">Registos {E.length > 0 && <span className="text-muted-foreground">· {E.length}</span>}</p>
+          {E.length > 1 && <button type="button" aria-expanded={todosReg} onClick={() => setTodosReg((x) => !x)} className="min-h-9 rounded-full px-2 text-sm font-medium text-primary hover:underline">{todosReg ? "Só o último" : `Ver os ${Math.min(E.length, 6)}`}</button>}
+        </div>
+        {!E.length ? <p className="text-sm text-muted-foreground">{t.dia > p.dia ? "Ainda não começou." : "Ainda sem registos do técnico."}</p> : (
+          <ol className="space-y-2">
+            {[...E].reverse().slice(0, todosReg ? 6 : 1).map((e, k) => (
+              <li key={k} className="rounded-xl bg-card p-2.5 ring-1 ring-border">
+                <p className="text-sm"><span className="font-medium">{e.k === "validada" ? "Validada" : e.k === "correcao" ? "Correção" : e.k === "feita" ? "Dada por feita" : "Registo do dia"}</span> · {primeiro(e.quem)} · {e.q}{e.horas ? ` · ${nfmt(e.horas)} h` : ""}</p>
+                {e.nota && <p className="text-sm text-muted-foreground">{e.nota}</p>}
+                {e.fotos?.length ? <div className="mt-1.5"><Miniaturas fotos={e.fotos} tam="h-14 w-20" /></div> : null}
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+      </SecaoTarefa>
+
       {/* E se atrasar? · dividir · imprevisto */}
-      {planeia && !acabou && (
-        <div className="space-y-2 border-t border-border pt-3">
+      {(planeia || sup) && !acabou && (
+      <SecaoTarefa id="execucao-atrasos" titulo="Atrasos e imprevistos" icone={<AlertTriangle />}
+        resumo={simulado ? `a ver mais ${dd(simulado)} no plano` : planeia ? "simular, dividir, imprevisto" : "registar um imprevisto"}>
+      {planeia && (
+        <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-sm"><TrendingUp className="h-4 w-4 text-primary" aria-hidden="true" />E se atrasar?</span>
             <span className="flex items-center gap-2">
@@ -236,31 +266,15 @@ export function ExecucaoTarefa({ ctx, d, ti, simular, simulado, imprevisto }: {
           </button>
         </div>
       )}
-      {sup && !acabou && (
-        <button type="button" onClick={imprevisto} className="flex min-h-10 w-full items-center gap-1.5 rounded-xl border-t border-border px-1 pt-3 text-left text-sm text-amber-800 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/30">
+      {sup && (
+        <button type="button" onClick={imprevisto} className="flex min-h-10 w-full items-center gap-1.5 rounded-xl px-1 text-left text-sm text-amber-800 hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-950/30">
           <AlertTriangle className="h-4 w-4" aria-hidden="true" />Registar um imprevisto nesta tarefa<ChevronRight className="ml-auto h-4 w-4" aria-hidden="true" />
         </button>
       )}
 
-      {/* os registos do técnico, com as fotografias e as notas
-          27/11 (menos ruído no painel): só o último à vista; os outros abrem-se (antes eram até 6 cartões antes do «Quando» e do «Quem faz») */}
-      <div className="space-y-2 border-t border-border pt-3">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-sm font-medium">Registos {E.length > 0 && <span className="text-muted-foreground">· {E.length}</span>}</p>
-          {E.length > 1 && <button type="button" aria-expanded={todosReg} onClick={() => setTodosReg((x) => !x)} className="min-h-9 rounded-full px-2 text-sm font-medium text-primary hover:underline">{todosReg ? "Só o último" : `Ver os ${Math.min(E.length, 6)}`}</button>}
-        </div>
-        {!E.length ? <p className="text-sm text-muted-foreground">{t.dia > p.dia ? "Ainda não começou." : "Ainda sem registos do técnico."}</p> : (
-          <ol className="space-y-2">
-            {[...E].reverse().slice(0, todosReg ? 6 : 1).map((e, k) => (
-              <li key={k} className="rounded-xl bg-card p-2.5 ring-1 ring-border">
-                <p className="text-sm"><span className="font-medium">{e.k === "validada" ? "Validada" : e.k === "correcao" ? "Correção" : e.k === "feita" ? "Dada por feita" : "Registo do dia"}</span> · {primeiro(e.quem)} · {e.q}{e.horas ? ` · ${nfmt(e.horas)} h` : ""}</p>
-                {e.nota && <p className="text-sm text-muted-foreground">{e.nota}</p>}
-                {e.fotos?.length ? <div className="mt-1.5"><Miniaturas fotos={e.fotos} tam="h-14 w-20" /></div> : null}
-              </li>
-            ))}
-          </ol>
-        )}
-      </div>
+      </SecaoTarefa>
+      )}
+      </SecoesTarefa>
     </section>
   );
 }

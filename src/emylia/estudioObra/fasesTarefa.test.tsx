@@ -1,6 +1,7 @@
 // 3/12 (Rúben): fases numa tarefa e numa divisão (a mesma linha do Gantt, com dias sem trabalho), arrastar sobre os dias para escolher o
 // tempo, e ligações que não mexem nas datas («as dependências não devem alterar o plano, eu tenho de ser flexível»).
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { abrirSecoes } from "../estudioPlano/SecaoTarefa";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { acoes } from "../motor";
 import type { Ctx } from "../pecas";
@@ -11,6 +12,8 @@ import { horasPorDia } from "../preparacaoObra";
 import { diasDasAreas } from "../casa/areasDaTarefa";
 
 afterEach(cleanup);
+// 14/12: o painel da tarefa tem secções fechadas por omissão; estes testes são do que está dentro delas
+beforeEach(() => abrirSecoes());
 
 function obra() {
   const x = obraDeExemplo(), p = x.d.obra.plano!, A = acoes(x.S, () => {}, (fn) => fn());

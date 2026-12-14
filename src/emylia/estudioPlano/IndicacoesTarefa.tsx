@@ -11,9 +11,12 @@ import type { Ctx } from "../pecas";
 import { MAX_FOTOS_NOTA, type Negocio } from "../motor";
 import { EstadoFotos, FotoObra, useFotosAJuntar } from "../fotosDaObra";
 import { Miniaturas } from "../AcompanhamentoObra";
+import { useDentroDeSecao } from "./SecaoTarefa";
 
 export function IndicacoesTarefa({ ctx, d, ti, mexe }: { ctx: Ctx; d: Negocio; ti: number; mexe: boolean }) {
   const { A, run } = ctx;
+  // 14/12: dentro da secção do painel (SecaoTarefa), sem a caixa nem o título, que a secção já tem
+  const dentro = useDentroDeSecao();
   const t = d.obra.plano?.tasks[ti];
   const fotos = t?.fotosNota ?? [];
   const [nota, setNota] = useState(t?.nota ?? "");
@@ -38,8 +41,8 @@ export function IndicacoesTarefa({ ctx, d, ti, mexe }: { ctx: Ctx; d: Negocio; t
 
   if (!mexe && !t.nota && !fotos.length) return null;
   return (
-    <section aria-labelledby={`indicacoes-${ti}`} className="space-y-2 rounded-2xl border border-border bg-muted/30 p-3">
-      <h3 id={`indicacoes-${ti}`} className="flex items-center gap-1.5 text-sm font-medium"><MessageSquareText className="h-4 w-4 text-primary" aria-hidden="true" />Indicações para a equipa</h3>
+    <section aria-labelledby={`indicacoes-${ti}`} className={cn("space-y-2", !dentro && "rounded-2xl border border-border bg-muted/30 p-3")}>
+      <h3 id={`indicacoes-${ti}`} className={cn("flex items-center gap-1.5 text-sm font-medium", dentro && "sr-only")}><MessageSquareText className="h-4 w-4 text-primary" aria-hidden="true" />Indicações para a equipa</h3>
       {mexe ? (
         <>
           <textarea value={nota} rows={4} maxLength={2000} aria-label="Nota para a equipa"

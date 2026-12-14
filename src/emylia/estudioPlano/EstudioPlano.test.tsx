@@ -1,6 +1,7 @@
 // 10/11 (Rúben, no Estúdio do plano): o alerta «noutra obra» diz qual, com a ligação ao Estúdio dela; a tarefa aberta tem a lista do que se
 // pode fazer; «Nova tarefa»; a vista em Gantt; e «A obra» (as fotografias e o que se respondeu antes, em blocos que abrem e fecham).
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { abrirSecoes } from "./SecaoTarefa";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { TECS, acoes, seed, type Estado, type Negocio } from "../motor";
 import type { Ctx } from "../pecas";
@@ -11,6 +12,8 @@ const rolados = vi.hoisted(() => [] as unknown[]);
 vi.mock("../rolarNoPainel", () => ({ rolarNoPainel: (el: unknown) => { rolados.push(el); }, reporEscondidos: () => {} }));
 
 afterEach(cleanup);
+// 14/12: o painel da tarefa tem secções fechadas por omissão; estes testes são do que está dentro delas
+beforeEach(() => abrirSecoes());
 
 function montar(antes?: (d: Negocio) => void) {
   const S: Estado = seed();
@@ -107,7 +110,7 @@ describe("Estúdio do plano mais vivo (11/11)", () => {
   it("na tarefa aberta, o início e os dias mudam-se à mão", () => {
     const { d2 } = montar();
     fireEvent.click(within(screen.getByRole("region", { name: "Alertas e sugestões" })).getByRole("button", { name: "Abrir" }));
-    const quando = screen.getByRole("region", { name: "Quando" });
+    const quando = screen.getByRole("region", { name: "Datas" });
     fireEvent.click(within(quando).getByRole("button", { name: "Dura: mais" }));
     expect(d2.obra.plano!.tasks[0].dur).toBe(2);
     fireEvent.click(within(quando).getByRole("button", { name: "Começa: mais" }));

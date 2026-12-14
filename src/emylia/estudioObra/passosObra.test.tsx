@@ -1,5 +1,6 @@
 // 23/11 (Rúben: «adicionar também botões de undo e voltar para a frente para todas as alterações feitas»).
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { abrirSecoes } from "../estudioPlano/SecaoTarefa";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { acoes } from "../motor";
 import type { Ctx } from "../pecas";
@@ -8,6 +9,8 @@ import { obraDeExemplo } from "./exemploObra";
 import { passoEntre, retratoDe } from "./passosObra";
 
 afterEach(cleanup);
+// 14/12: o painel da tarefa tem secções fechadas por omissão; estes testes são do que está dentro delas
+beforeEach(() => abrirSecoes());
 const quando = (k: number) => `dia ${k + 1}`;
 
 /** A obra de exemplo com a montagem a começar ao mesmo tempo que o revestimento (há uma ligação para pôr). */

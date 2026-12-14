@@ -1,5 +1,6 @@
 // 11/11: o Estúdio da obra no ecrã, com a obra de exemplo: os alertas, «E se…?» (replanear e um atraso) e o imprevisto com custo.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { abrirSecoes } from "../estudioPlano/SecaoTarefa";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { acoes } from "../motor";
 import type { Ctx } from "../pecas";
@@ -7,6 +8,8 @@ import { EstudioObra } from "./EstudioObra";
 import { obraDeExemplo } from "./exemploObra";
 
 afterEach(cleanup);
+// 14/12: o painel da tarefa tem secções fechadas por omissão; estes testes são do que está dentro delas
+beforeEach(() => abrirSecoes());
 
 function montar() {
   const { S, d } = obraDeExemplo();

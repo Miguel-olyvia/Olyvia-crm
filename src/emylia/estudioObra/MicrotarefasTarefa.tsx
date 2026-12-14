@@ -16,6 +16,7 @@ import { funcaoNaObra } from "../equipa/tecnicos";
 import { dataCurta } from "../planoObra";
 import { destinosDaMicro } from "../separarPlano";
 import { nomeCurtoTarefa } from "./planoVivo";
+import { useDentroDeSecao } from "../estudioPlano/SecaoTarefa";
 
 const ORIGEM = {
   obra: "Lista desta obra. A ficha do serviço no Catálogo não muda.",
@@ -30,6 +31,8 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
   /** 2/12 (Rúben: «cada uma das áreas fica com as microtarefas»): só as de uma divisão (null: as que não são de nenhuma) */ area?: string | null;
   /** 2/12: dentro do cartão da divisão (sem o título nem as notas de origem) */ compacto?: boolean }) {
   const { S, A, run } = ctx;
+  // 14/12: dentro da secção «Microtarefas» do painel, o título é o da secção
+  const naSecao = useDentroDeSecao();
   const p = d.obra.plano!, t = p.tasks[ti];
   const { L: Lt, origem } = microtarefasDe(t, S, p);
   const L = area === undefined ? Lt : Lt.filter((m) => (m.area ?? null) === area);
@@ -86,7 +89,7 @@ export function MicrotarefasTarefa({ ctx, d, ti, mexe, cor, dias, area, compacto
   return (
     <section aria-labelledby={`micro-${ti}${area ? `-${area}` : ""}`} className="space-y-2">
       <div className="flex items-baseline justify-between gap-3">
-        <h3 id={`micro-${ti}${area ? `-${area}` : ""}`} className={cn("flex items-center gap-1.5 text-sm font-medium", compacto && "sr-only")}><ListChecks className="h-4 w-4 text-primary" aria-hidden="true" />{area === null ? "Outras microtarefas" : area ? `Microtarefas de ${area}` : "Microtarefas"}</h3>
+        <h3 id={`micro-${ti}${area ? `-${area}` : ""}`} className={cn("flex items-center gap-1.5 text-sm font-medium", (compacto || naSecao) && "sr-only")}><ListChecks className="h-4 w-4 text-primary" aria-hidden="true" />{area === null ? "Outras microtarefas" : area ? `Microtarefas de ${area}` : "Microtarefas"}</h3>
         <span className="flex items-center gap-2">
           {mexe && nDias > 1 && L.length > 0 && (
             <button type="button" aria-pressed={ajustar} onClick={() => setAjustar((x) => !x)}

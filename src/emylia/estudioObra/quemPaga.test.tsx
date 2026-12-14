@@ -1,6 +1,7 @@
 // 12/11 (Rúben: «quem paga?»): com a obra em curso, juntar, prolongar ou atrasar pergunta porquê. Um teste por resposta, e o Estúdio
 // a desviar as mudanças para o «Porquê?».
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { abrirSecoes } from "../estudioPlano/SecaoTarefa";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { acoes } from "../motor";
 import type { Ctx } from "../pecas";
@@ -12,6 +13,8 @@ import { custoDosNossos, impactoAjuste, pedePorque, percursoAdenda } from "./que
 import { ocupacaoDosTecnicos } from "../preparacaoObra";
 
 afterEach(cleanup);
+// 14/12: o painel da tarefa tem secções fechadas por omissão; estes testes são do que está dentro delas
+beforeEach(() => abrirSecoes());
 
 function obra() {
   const { S, d } = obraDeExemplo();

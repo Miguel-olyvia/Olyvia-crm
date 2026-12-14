@@ -1,6 +1,7 @@
 // 11/11 (Rúben: «na gestão da obra a decorrer… o gestor tem de ter a capacidade de gerir tudo por completo, mais ainda do que na fase de
 // aprovação»): o motor com a obra em curso (as tarefas que ainda não começaram mexem-se; a execução pelo gestor) e os separadores do Estúdio.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { abrirSecoes } from "../estudioPlano/SecaoTarefa";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { acoes, porqueNaoMexe } from "../motor";
 import type { Ctx } from "../pecas";
@@ -8,6 +9,8 @@ import { EstudioObra } from "./EstudioObra";
 import { obraDeExemplo } from "./exemploObra";
 
 afterEach(cleanup);
+// 14/12: o painel da tarefa tem secções fechadas por omissão; estes testes são do que está dentro delas
+beforeEach(() => abrirSecoes());
 
 function obra() {
   const { S, d } = obraDeExemplo();
@@ -82,7 +85,7 @@ describe("o Estúdio da obra: gerir tudo", () => {
     montar();
     fireEvent.click(screen.getByRole("button", { name: /^Montagem de móveis: por começar/ }));
     const painel = screen.getByRole("complementary", { name: "A tarefa" });
-    expect(within(painel).getByRole("region", { name: "Quando" })).toBeTruthy();
+    expect(within(painel).getByRole("region", { name: "Datas" })).toBeTruthy();
     expect(within(painel).getByRole("region", { name: "A execução" })).toBeTruthy();
     expect(within(painel).getByText("Quem faz")).toBeTruthy();
     // ainda não começou: muda-se o dia ali mesmo

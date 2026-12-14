@@ -23,7 +23,7 @@ import { createRoot } from "react-dom/client";
 import { Merge, Pencil,
   AlertTriangle, ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, CalendarRange, Check, ChevronLeft, ChevronRight, Equal, FolderOpen,
   Lightbulb, Minus, Package, Plus, RotateCcw, Ruler, Sparkles, Trash2, TrendingDown, TrendingUp, Users, X, ZoomIn, ZoomOut,
-  ShieldCheck,
+  ShieldCheck, Home, Layers, Link2, ListChecks, MessageSquareText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -47,7 +47,9 @@ import { eDemolicao, preparacaoForaDoSitio, temPreparacao } from "../preparacaoD
 import { ImpactoNoOrcamento, linhasDoImpacto, textoEur, type LinhaImpacto } from "./ImpactoNoOrcamento";
 import { materiaisDaTarefa, podeTirar } from "../tarefasValidador";
 import { origemDaContinuacao } from "../separarPlano";
-import { nomeCurtoTarefa } from "../estudioObra/planoVivo";
+import { ligacoesDaTarefa, nomeCurtoTarefa } from "../estudioObra/planoVivo";
+import { SecaoTarefa, SecoesTarefa } from "./SecaoTarefa";
+import { ajudantesDaLista, microFeitas, microtarefasDe } from "../microtarefas";
 import { diferencas } from "../ajustesPlano";
 import { MicrotarefasTarefa } from "../estudioObra/MicrotarefasTarefa";
 import { useMicrotarefasAutomaticas } from "../estudioObra/AtualizarMicrotarefas";
@@ -873,10 +875,23 @@ function PainelTarefaDentro({ ctx, d, ti, editavel, podeAgir, dias, motivo, onde
   // 3/12: dias que cheguem para arrastar (pelo menos 10 à volta da tarefa)
   const de = Math.max(0, t.dia - 2), ate = Math.min(dias.length, Math.max(t.dia + t.dur + 3, de + 10));
   const [arr, setArr] = useState<{ a: number; b: number; mexeu: boolean } | null>(null);
+  // 14/12 (Rúben: «muito longo em scroll»): cada bloco é uma secção recolhível (SecaoTarefa); fechada, mostra este resumo
+  const nFotos = t.fotosNota?.length ?? 0;
+  const rIndicacoes = [t.nota?.trim() ? "1 nota" : "", nFotos ? `${nFotos} ${nFotos === 1 ? "fotografia" : "fotografias"}` : ""].filter(Boolean).join(", ") || "Nenhuma";
+  const rDatas = `${dataCurta(dias[t.dia])}, ${diasTxt(t.dur)}${(t.partes?.length ?? 0) > 1 ? `, ${t.partes!.length} fases` : ""}`;
+  const microL = microtarefasDe(t, S, p).L;
+  const rQuem = t.tec ? [t.tec, ...ajudantesDaLista(microL, t.tec).todos].map((x) => primeiro(nomeTec(x))).filter(Boolean).join(", ") : "Por atribuir";
+  const nMicroFeitas = t.exec?.estado === "validada" ? microL.length : microFeitas(t, microL).size;
+  const rMicro = microL.length ? `${nMicroFeitas} de ${microL.length}` : "Nenhuma";
+  const lig = ligacoesDaTarefa(p.tasks, ti);
+  const rLigacoes = !lig.depende.length && !lig.antes.length ? "Nenhuma"
+    : [lig.depende.length ? `depende de ${lig.depende.length}` : "", lig.antes.length ? `${lig.antes.length} ${lig.antes.length === 1 ? "espera" : "esperam"} por ela` : ""].filter(Boolean).join(", ");
+  const rOnde = t.areas?.length ? t.areas.map((a) => a.nome).join(", ") : "Casa toda";
   return (
     <div>
       <motion.div aria-hidden="true" className="h-1.5" style={{ background: cor }} initial={reduzir ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.35 }} />
-      <div className="space-y-5 p-5">
+      {/* 14/12: espaço em baixo para os botões flutuantes (a voz e o chat) não taparem a última secção */}
+      <div className="space-y-5 p-5 pb-24">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="flex items-center gap-2 text-xs font-medium text-muted-foreground"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-full" style={{ background: cor }} />Fase {t.fase ?? 1} · {FASES_OBRA[(t.fase ?? 1) - 1]?.curto}</p>
@@ -908,11 +923,40 @@ function PainelTarefaDentro({ ctx, d, ti, editavel, podeAgir, dias, motivo, onde
         {motivo && <p className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/30 dark:text-amber-200"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>{nomeTec(t.tec)} {onde ? <>está na obra <LigacaoObra o={onde} abrir={() => abrirOutra(onde)} /> nestes dias.</> : `está ${motivo} nestes dias.`}</span></p>}
         {extra}
-        {/* 4/12 (Rúben, em obra): a nota e as fotografias para a equipa (ex.: onde retificar), à vista no topo; antes, a nota era duas linhas no fim */}
-        <IndicacoesTarefa ctx={ctx} d={d} ti={ti} mexe={(editavel || !!notaLivre) && p.estado !== "concluída"} />
+        {/* 2/12 (Rúben: «as demolições só acontecem quando existe o serviço de preparação»): a preparação antes da demolição.
+            14/12: os avisos que pedem ação ficam à vista, por cima das secções */}
+        {eDemolicao(t) && !temPreparacao(p, ti) && podeAgir && p.estado !== "concluída" && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2.5 text-sm dark:border-amber-500/40 dark:bg-amber-500/10">
+            <ShieldCheck className="h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+            <p className="min-w-0 flex-1"><b className="font-semibold">Falta a preparação.</b> A demolição só começa depois de delimitar a zona e proteger o chão, as paredes e as instalações.</p>
+            <button type="button" onClick={() => ctx.run(() => { ctx.A.prepararDemolicao(d.id, ti); })}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-semibold text-background hover:opacity-90">
+              <Plus className="h-4 w-4" aria-hidden="true" />Juntar a preparação antes
+            </button>
+          </div>
+        )}
+        {eDemolicao(t) && preparacaoForaDoSitio(p, ti) != null && podeAgir && p.estado !== "concluída" && (
+          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2.5 text-sm dark:border-amber-500/40 dark:bg-amber-500/10">
+            <ShieldCheck className="h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
+            <p className="min-w-0 flex-1"><b className="font-semibold">A preparação está depois da demolição.</b> A demolição já começou, por isso a preparação fez-se com ela.</p>
+            <button type="button" onClick={() => ctx.run(() => { ctx.A.prepararDemolicao(d.id, ti); })}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-semibold text-background hover:opacity-90">
+              Pôr no início da demolição
+            </button>
+          </div>
+        )}
+        <LicoesDaTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && p.estado !== "concluída"} />
+
+        {/* 14/12 (Rúben: «dropdowns todas fechadas por default, cada uma com uma secção; tem de memorizar»): o resto em secções */}
+        <SecoesTarefa className="border-y border-border">
+        {/* 4/12 (Rúben, em obra): a nota e as fotografias para a equipa (ex.: onde retificar); antes, a nota era duas linhas no fim */}
+        <SecaoTarefa id="indicacoes" titulo="Indicações para a equipa" icone={<MessageSquareText />} resumo={rIndicacoes}>
+          <IndicacoesTarefa ctx={ctx} d={d} ti={ti} mexe={(editavel || !!notaLivre) && p.estado !== "concluída"} />
+        </SecaoTarefa>
 
         {/* 11/11: quando, à mão (o início e os dias), e a semana em quadrados */}
-        <section aria-label="Quando" className="space-y-2">
+        <SecaoTarefa id="datas" titulo="Datas" icone={<CalendarDays />} resumo={rDatas}>
+        <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <Passador rotulo="Começa" setas chave={String(t.dia)} valor={dataCurta(dias[t.dia])}
               menos={editavel && t.dia > minDia ? () => mudar(ti, () => A.ajustarTarefa(d.id, ti, { dia: t.dia - 1 })) : undefined}
@@ -984,11 +1028,11 @@ function PainelTarefaDentro({ ctx, d, ti, editavel, podeAgir, dias, motivo, onde
             if (!editavel && durViva) { const f = Math.max(hi, t.dia + durViva.min - 1); return `Acaba a ${dataCurta(dias[f])} · ${diasTxt(f - t.dia + 1)}`; }
             const a = Math.max(minDia, lo); return `${dataCurta(dias[a])} a ${dataCurta(dias[hi])} · ${diasTxt(hi - a + 1)}`;
           })()}</p>}
-        </section>
+        </div>
+        </SecaoTarefa>
 
         {acoes.length > 0 && (
-          <section aria-labelledby="acoes-tarefa" className="space-y-1.5">
-            <h3 id="acoes-tarefa" className="text-sm font-medium">O que pode fazer</h3>
+          <SecaoTarefa id="acoes" titulo="O que pode fazer" icone={<Lightbulb />} resumo={acoes.map((x) => x.t).join(", ")}>
             <ul className="overflow-hidden rounded-2xl border border-border">
               {acoes.map((x) => (
                 <li key={x.k} className="border-b border-border last:border-b-0">
@@ -1000,46 +1044,25 @@ function PainelTarefaDentro({ ctx, d, ti, editavel, podeAgir, dias, motivo, onde
                 </li>
               ))}
             </ul>
-          </section>
+          </SecaoTarefa>
         )}
 
-        <div className="space-y-1.5">
-          <p className="text-sm font-medium">Quem faz</p>
+        <SecaoTarefa id="quem" titulo="Quem faz" icone={<Users />} resumo={rQuem}>
           {/* 11/11 (Rúben: «as dropdowns devem ser muito mais bonitas, com pesquisa e sugestão de disponibilidade; e equipas») */}
           <EscolherQuem t={t} p={p} ocup={ocup} outras={outras} dias={dias} desligado={!podeAgir || acabada} escolher={(tec) => mudar(ti, () => A.trocarTec(d.id, ti, tec))} />
           {/* 2/12 (Rúben: «caso tenha técnicos dentro do técnico, a checkbox bonita para selecionar um ou vários»): os técnicos dele */}
           <AjudantesDaTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && !acabada} ocupado={(tec) => motivoOcupado(tec, t, p, ocup, outras)} />
-        </div>
+        </SecaoTarefa>
         {/* 27/11 (Rúben: «melhora a UX de gestão da obra»): as ligações vêm depois do quando e do quem (o que se mexe mais vem primeiro) */}
-        {ligacoes}
+        {ligacoes && <SecaoTarefa id="ligacoes" titulo="Ligações" icone={<Link2 />} resumo={rLigacoes}>{ligacoes}</SecaoTarefa>}
         {/* 2/12 (Rúben, 1050): as divisões da casa onde a tarefa se faz, com a duração e a medida de cada uma */}
-        {/* 2/12 (Rúben: «as demolições só acontecem quando existe o serviço de preparação»): a preparação antes da demolição */}
-        {eDemolicao(t) && !temPreparacao(p, ti) && podeAgir && p.estado !== "concluída" && (
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2.5 text-sm dark:border-amber-500/40 dark:bg-amber-500/10">
-            <ShieldCheck className="h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
-            <p className="min-w-0 flex-1"><b className="font-semibold">Falta a preparação.</b> A demolição só começa depois de delimitar a zona e proteger o chão, as paredes e as instalações.</p>
-            <button type="button" onClick={() => ctx.run(() => { ctx.A.prepararDemolicao(d.id, ti); })}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-semibold text-background hover:opacity-90">
-              <Plus className="h-4 w-4" aria-hidden="true" />Juntar a preparação antes
-            </button>
-          </div>
-        )}
-        {eDemolicao(t) && preparacaoForaDoSitio(p, ti) != null && podeAgir && p.estado !== "concluída" && (
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-amber-300/70 bg-amber-50 px-3 py-2.5 text-sm dark:border-amber-500/40 dark:bg-amber-500/10">
-            <ShieldCheck className="h-5 w-5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
-            <p className="min-w-0 flex-1"><b className="font-semibold">A preparação está depois da demolição.</b> A demolição já começou, por isso a preparação fez-se com ela.</p>
-            <button type="button" onClick={() => ctx.run(() => { ctx.A.prepararDemolicao(d.id, ti); })}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-foreground px-4 text-sm font-semibold text-background hover:opacity-90">
-              Pôr no início da demolição
-            </button>
-          </div>
-        )}
-        <LicoesDaTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && p.estado !== "concluída"} />
-        <AreasDaTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && p.estado !== "concluída"} cor={cor} dias={dias} />
+        <SecaoTarefa id="onde" titulo="Onde se faz" icone={<Home />} resumo={rOnde}>
+          <AreasDaTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && p.estado !== "concluída"} cor={cor} dias={dias} />
+        </SecaoTarefa>
 
         {editavel && (
+          <SecaoTarefa id="fase" titulo="Fase" icone={<Layers />} resumo={`${t.fase ?? 1} · ${FASES_OBRA[(t.fase ?? 1) - 1]?.curto ?? ""}`}>
           <div className="space-y-1.5">
-            <p className="text-sm font-medium">Fase</p>
             <div className="relative flex gap-1 rounded-xl bg-muted/60 p-1">
               {FASES_OBRA.map((f) => {
                 const on = (t.fase ?? 1) === f.n;
@@ -1054,21 +1077,23 @@ function PainelTarefaDentro({ ctx, d, ti, editavel, podeAgir, dias, motivo, onde
             </div>
             <p className="text-xs text-muted-foreground">{FASES_OBRA[(t.fase ?? 1) - 1]?.nome}</p>
           </div>
+          </SecaoTarefa>
         )}
 
         {/* 24/11: «O que se faz» passou a microtarefas (os passos do Catálogo), que o gestor muda só nesta obra e o técnico marca */}
         {/* 2/12 (Rúben: «caso estejam selecionadas divisões, as microtarefas como secção desaparecem e cada uma das áreas fica com as
             microtarefas»): com a lista repartida pelas áreas, cada área mostra as suas (AreasDaTarefa); aqui só as que não são de nenhuma */}
+        <SecaoTarefa id="micro" titulo="Microtarefas" icone={<ListChecks />} resumo={rMicro}>
         {(t.areas?.length ?? 0) > 0 && (t.micro ?? []).some((m) => m.area)
           ? (t.micro ?? []).some((m) => !m.area) && <MicrotarefasTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && !acabada} cor={cor} dias={dias} area={null} />
           : <MicrotarefasTarefa ctx={ctx} d={d} ti={ti} mexe={podeAgir && !acabada} cor={cor} dias={dias} />}
+        </SecaoTarefa>
         {mats.length > 0 && (
-          <div className="space-y-1.5">
-            <p className="flex items-center gap-1.5 text-sm font-medium"><Package className="h-4 w-4 text-primary" aria-hidden="true" />Materiais</p>
+          <SecaoTarefa id="materiais" titulo="Materiais" icone={<Package />} resumo={`${mats.length} ${mats.length === 1 ? "material" : "materiais"}`}>
             <ul className="space-y-1 text-sm">{mats.map((m) => <li key={m.n} className="flex justify-between gap-3 rounded-lg bg-muted/50 px-3 py-1.5"><span className="min-w-0 truncate">{m.n}</span><span className="shrink-0 tabular-nums text-muted-foreground">{nfmt(m.q)} {m.un}</span></li>)}</ul>
-          </div>
+          </SecaoTarefa>
         )}
-
+        </SecoesTarefa>
 
         <AnimatePresence>
           {tirar > 0 && (

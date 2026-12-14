@@ -1,5 +1,6 @@
 // 23/11 (Rúben: «falta permitir criar dependências com click and drag, e nos detalhes laterais também, e ter isso visual»).
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { abrirSecoes } from "../estudioPlano/SecaoTarefa";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { acoes } from "../motor";
 import type { Ctx } from "../pecas";
@@ -10,6 +11,8 @@ import { antecessoras, comLigacao, ligacoesDaTarefa, ligacoesDoPlano, porqueNaoL
 import { caminhoCritico } from "./previsaoObra";
 
 afterEach(cleanup);
+// 14/12: o painel da tarefa tem secções fechadas por omissão; estes testes são do que está dentro delas
+beforeEach(() => abrirSecoes());
 
 /** Duas tarefas por começar: a primeira (pelo dia) e uma que começa antes de a outra acabar. */
 function par() {

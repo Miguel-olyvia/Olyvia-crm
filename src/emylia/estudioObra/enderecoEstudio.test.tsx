@@ -1,6 +1,7 @@
 // 12/11 (o «voltar» do browser): no Estúdio da obra, o separador (?aba=) e o painel aberto (?painel=) vivem no endereço; recarregar volta
 // ao mesmo sítio; «Voltar ao negócio» tira-os do endereço.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { abrirSecoes } from "../estudioPlano/SecaoTarefa";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { acoes } from "../motor";
 import type { Ctx } from "../pecas";
@@ -9,6 +10,8 @@ import { EstudioObra } from "./EstudioObra";
 import { obraDeExemplo } from "./exemploObra";
 
 afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); });
+// 14/12: o painel da tarefa tem secções fechadas por omissão; estes testes são do que está dentro delas
+beforeEach(() => abrirSecoes());
 
 function montar(fechar: (mexeu?: boolean) => void = () => {}) {
   const { S, d } = obraDeExemplo();

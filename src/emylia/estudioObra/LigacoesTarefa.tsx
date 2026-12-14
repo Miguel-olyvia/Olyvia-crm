@@ -11,6 +11,7 @@ import { dataCurta } from "../planoObra";
 import { nomeTec } from "../AcompanhamentoObra";
 import { EscolherTarefa, ICONE_DA_FASE } from "./CaminhoCritico";
 import { ligacoesDaTarefa, nomeCurtoTarefa, porqueNaoLigar, type Ligacao } from "./planoVivo";
+import { useDentroDeSecao } from "../estudioPlano/SecaoTarefa";
 
 export function LigacoesDaTarefa({ p, ti, dias, mexe, pedir, abrir }: {
   p: Plano; ti: number; dias: Date[]; mexe: boolean;
@@ -18,6 +19,8 @@ export function LigacoesDaTarefa({ p, ti, dias, mexe, pedir, abrir }: {
   abrir: (ti: number) => void;
 }) {
   const [juntar, setJuntar] = useState<null | "depende" | "antes">(null);
+  // 14/12: dentro da secção «Ligações» do painel, sem a caixa nem o título
+  const dentro = useDentroDeSecao();
   const T = p.tasks, t = T[ti];
   const { depende, antes } = ligacoesDaTarefa(T, ti);
   const quando = (k: number) => (dias[k] ? dataCurta(dias[k]) : `dia ${k + 1}`);
@@ -46,8 +49,8 @@ export function LigacoesDaTarefa({ p, ti, dias, mexe, pedir, abrir }: {
   // as que se podem ligar (sem ciclos, sem repetir, sem mexer nas começadas)
   const possiveis = (modo: "depende" | "antes") => T.map((_, j) => j).filter((j) => j !== ti && (modo === "depende" ? porqueNaoLigar(p, ti, j) : porqueNaoLigar(p, j, ti)) == null);
   return (
-    <section aria-label="As ligações da tarefa" className="space-y-3 rounded-2xl border border-border p-3">
-      <p className="flex items-center gap-1.5 text-sm font-semibold"><Link2 className="h-4 w-4 text-primary" aria-hidden="true" />Ligações</p>
+    <section aria-label="As ligações da tarefa" className={cn("space-y-3", !dentro && "rounded-2xl border border-border p-3")}>
+      <p className={cn("flex items-center gap-1.5 text-sm font-semibold", dentro && "sr-only")}><Link2 className="h-4 w-4 text-primary" aria-hidden="true" />Ligações</p>
       {/* o mini-diagrama: o que vem antes, esta, o que vem depois */}
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,7rem)_auto_minmax(0,1fr)] items-center gap-1.5" role="img" aria-label={`${nomeCurtoTarefa(t.nome)}: depende de ${depende.length}, ${antes.length} esperam por ela`}>
         <div className="flex min-w-0 flex-col items-end gap-1 overflow-hidden">{depende.length ? depende.map((l) => <Chip key={l.de} j={l.de} />) : <span className="text-xs text-muted-foreground">nada antes</span>}</div>

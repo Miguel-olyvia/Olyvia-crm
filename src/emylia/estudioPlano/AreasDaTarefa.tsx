@@ -16,6 +16,7 @@ import { dataCurta } from "../planoObra";
 import { diasDasAreas, horasNasAreas, medidasDasAreas } from "../casa/areasDaTarefa";
 import { diasSemTrabalho, extensaoDasPartes } from "../partesBarra";
 import { FasesDaBarra } from "./FasesDaBarra";
+import { useDentroDeSecao } from "./SecaoTarefa";
 import { MicrotarefasTarefa } from "../estudioObra/MicrotarefasTarefa";
 import { listaMicro, porRepartir } from "../microtarefas";
 
@@ -26,6 +27,8 @@ const um = (x: number) => nfmt(Math.round(x * 10) / 10);
 export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Negocio; ti: number; mexe: boolean; cor: string; dias?: Date[] }) {
   const p = d.obra.plano, t = p?.tasks[ti];
   const medidas = useMemo(() => medidasDasAreas(d), [d.f, d.linha]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 14/12: dentro da secção «Onde se faz» do painel, o título é o da secção
+  const dentro = useDentroDeSecao();
   const [aEditar, setAEditar] = useState<{ nome: string; campo: "h" | "m2" | "nota"; v: string } | null>(null);
   const [abertas, setAbertas] = useState<ReadonlySet<string>>(new Set());
   const [comNota, setComNota] = useState<ReadonlySet<string>>(new Set());
@@ -72,7 +75,7 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
   return (
     <section aria-labelledby={`areas-${ti}`} className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h3 id={`areas-${ti}`} className="flex items-center gap-1.5 text-sm font-semibold"><Home className="h-4 w-4 text-primary" aria-hidden="true" />Onde se faz</h3>
+        <h3 id={`areas-${ti}`} className={cn("flex items-center gap-1.5 text-sm font-semibold", dentro && "sr-only")}><Home className="h-4 w-4 text-primary" aria-hidden="true" />Onde se faz</h3>
         {mexe && medidas.length > 1 && L.length < medidas.length && (
           <button type="button" onClick={() => gravar([...L, ...medidas.filter((m) => !tem(m.nome)).map((m) => ({ nome: m.nome }))])}
             className="min-h-9 rounded-lg px-2 text-sm font-medium text-primary hover:bg-primary/10">Casa toda</button>
