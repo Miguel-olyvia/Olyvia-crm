@@ -62,5 +62,23 @@ export async function fotosDoPedido(p: PedidoVisto): Promise<FotosRender> {
   return { antes, depois };
 }
 
+export interface ResultadoApagar { apagados: number; com_fotos: number; a_desenhar: number }
+
+/** 14/12 (Rúben: «ter opção para apagar o 3d realista para gerar de novo»; migração 20270138910000). Apaga o 3D realista da divisão:
+ * pede os caminhos das fotos, apaga-as do Storage (a política render_fotos_apagar: negocios.obra.planear) e depois os pedidos cujas
+ * fotos já saíram. O que o Blender está a desenhar fica. A base recusa quem não planeia a obra. */
+export async function apagarRender(numero: number, divisao: string): Promise<ResultadoApagar> {
+  const o = org();
+  const { caminhos } = await chamar<{ caminhos: string[]; a_desenhar: number }>("render_apagar_caminhos", { p_org: o, p_numero: numero, p_divisao: divisao });
+  if (caminhos.length) {
+    const { error } = await supabase.storage.from(BUCKET_RENDERS).remove(caminhos);
+    if (error) throw new Error(`Não deu para apagar as fotos: ${error.message}.`);
+  }
+  const r = await chamar<ResultadoApagar>("render_apagar", { p_org: o, p_numero: numero, p_divisao: divisao });
+  // o Storage não dá erro num caminho que a política recusa: só não o apaga. Então o pedido fica e diz-se.
+  if (r.com_fotos > 0) throw new Error("Algumas fotos não saíram do Storage, por isso o 3D realista ficou. Tente de novo.");
+  return r;
+}
+
 /** O computador das fotos está ligado: falou com a base nos últimos 2 minutos (pergunta pela fila de 8 em 8 s e, a desenhar, avisa de 30 em 30 s). */
 export const trabalhadorLigado = (visto: string | null, agora = Date.now()): boolean => !!visto && agora - Date.parse(visto) < 120_000;

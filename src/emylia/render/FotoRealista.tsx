@@ -3,14 +3,21 @@
 // «Gerar 3D realista» no 3D da gestão da obra abre uma janela que pede ao computador das fotos (o Blender do PC, com a placa gráfica)
 // uma vista 360 do antes e outra do depois, mostra a fila e o desenho a andar, e no fim abre as duas no visualizador 360. Um projeto
 // que não mudou não se volta a desenhar: a impressão digital da cena encontra o pedido que já existe.
+// 14/12 (Rúben: «ter opção para apagar o 3d realista para gerar de novo»): com o 360 pronto, quem planeia a obra (negocios.obra.planear)
+// tem «Apagar e gerar de novo» e «Apagar», com confirmação. As fotos saem do Storage e os pedidos da fila (apagarRender).
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, RefreshCw, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Loader2, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { usePermissions } from "@/hooks/usePermissions";
+import { cn } from "@/lib/utils";
 import type { ResLegado } from "../planta3d/ligacao";
 import { impressaoDoPedido, pedidoRender, type PedidoRender } from "./cenaRender";
 import { Panorama360 } from "./Panorama360";
-import { assinarRender, fotosDoPedido, lerEstadoRender, pedirRender, trabalhadorLigado, type EstadoRender, type FotosRender, type PedidoVisto } from "./renderReal";
+import { apagarRender, assinarRender, fotosDoPedido, lerEstadoRender, pedirRender, trabalhadorLigado, type EstadoRender, type FotosRender, type PedidoVisto } from "./renderReal";
 
 const ESPERA_MS = 4000;
 const dataHora = (iso: string | null): string => (iso ? new Date(iso).toLocaleString("pt-PT", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "");
@@ -35,7 +42,8 @@ export function FotoRealista({ numero, divisao, titulo, antes, depois }: { numer
 type Fase =
   | { k: "a_preparar" }
   | { k: "pedido"; estado: EstadoRender }
-  | { k: "falhou"; erro: string };
+  | { k: "falhou"; erro: string }
+  | { k: "apagado"; aviso: string | null };
 
 function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: number; divisao: string; titulo: string; pedido: () => PedidoRender; fechar: () => void }) {
   const [fase, setFase] = useState<Fase>({ k: "a_preparar" });
@@ -50,6 +58,12 @@ function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: numbe
   const falhasSeguidas = useRef(0);
   const [rede, setRede] = useState(false);
   const [tique, setTique] = useState(0);
+  // apagar (14/12): só quem planeia a obra vê os botões; a base recusa na mesma os outros
+  const { hasPermission } = usePermissions();
+  const podeApagar = hasPermission("negocios.obra.planear");
+  const [aApagar, setAApagar] = useState<null | "so" | "deNovo">(null);
+  const [apagando, setApagando] = useState(false);
+  const [erroApagar, setErroApagar] = useState<string | null>(null);
 
   /** Lê o estado e dá o passo que falta: pedir, entregar os links de envio ou só esperar. */
   const avancar = useCallback(async (novoPedido: boolean) => {
@@ -90,6 +104,21 @@ function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: numbe
     return () => window.clearTimeout(t);
   }, [fase, estadoAtual, passo, tique]);
 
+  const apagar = useCallback(async (deNovo: boolean) => {
+    setApagando(true); setErroApagar(null);
+    try {
+      const r = await apagarRender(numero, divisao);
+      if (!vivo.current) return;
+      setFotos(null); setFotosAnteriores(null);
+      if (deNovo) { setFase({ k: "a_preparar" }); await passo(true); }
+      else setFase({ k: "apagado", aviso: r.a_desenhar ? "O Blender ainda está a desenhar uma vista desta divisão: essa acaba e fica." : null });
+    } catch (err) {
+      if (vivo.current) setErroApagar(err instanceof Error ? err.message : String(err));
+    } finally {
+      if (vivo.current) setApagando(false);
+    }
+  }, [numero, divisao, passo]);
+
   // as fotos: links de leitura quando o pedido (ou a foto anterior) está pronto
   const pronto = fase.k === "pedido" && fase.estado.pedido?.estado === "pronto" ? fase.estado.pedido : null;
   const anterior = fase.k === "pedido" && !pronto ? fase.estado.anterior : null;
@@ -126,8 +155,48 @@ function JanelaFoto({ numero, divisao, titulo, pedido, fechar }: { numero: numbe
             <EstadoDoPedido e={fase.estado} p={fase.estado.pedido} fotos={fotos?.id === fase.estado.pedido.id ? fotos.f : null}
               erroFotos={erroFotos?.id === fase.estado.pedido.id ? erroFotos.msg : null} abrirDeNovo={() => setTentarFotos((t) => t + 1)}
               deNovo={() => { setFase({ k: "a_preparar" }); void passo(true); }} />
+            {podeApagar && pronto && fotos?.id === pronto.id && (
+              <div className="space-y-2">
+                {erroApagar && <p role="alert" className="rounded-xl bg-destructive/10 px-4 py-3 text-[15px] text-destructive">{erroApagar}</p>}
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" className="min-h-11" disabled={apagando} onClick={() => setAApagar("deNovo")}>
+                    {apagando ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="mr-1.5 h-4 w-4" aria-hidden="true" />}Apagar e gerar de novo
+                  </Button>
+                  <Button type="button" variant="ghost" className="min-h-11 text-destructive hover:bg-destructive/10 hover:text-destructive" disabled={apagando} onClick={() => setAApagar("so")}>
+                    <Trash2 className="mr-1.5 h-4 w-4" aria-hidden="true" />Apagar
+                  </Button>
+                </div>
+              </div>
+            )}
           </>
         )}
+        {fase.k === "apagado" && (
+          <div className="space-y-3">
+            <Aviso>O 3D realista desta divisão foi apagado.</Aviso>
+            {fase.aviso && <p className="text-sm text-muted-foreground">{fase.aviso}</p>}
+            <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => { setFase({ k: "a_preparar" }); void passo(true); }}>
+              <Sparkles className="mr-1.5 h-4 w-4" aria-hidden="true" />Gerar 3D realista
+            </Button>
+          </div>
+        )}
+        <AlertDialog open={aApagar != null} onOpenChange={(o) => { if (!o) setAApagar(null); }}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>{aApagar === "deNovo" ? "Apagar o 3D realista e gerar de novo?" : "Apagar o 3D realista desta divisão?"}</AlertDialogTitle>
+              <AlertDialogDescription>
+                As vistas 360 do antes e do depois ({titulo}) saem da Olyvia e não se recuperam.
+                {aApagar === "deNovo" ? " Logo a seguir entra um pedido novo na fila do Blender." : ""}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel className="min-h-11">Cancelar</AlertDialogCancel>
+              <AlertDialogAction className={cn(buttonVariants({ variant: "destructive" }), "min-h-11")}
+                onClick={() => { const deNovo = aApagar === "deNovo"; setAApagar(null); void apagar(deNovo); }}>
+                {aApagar === "deNovo" ? "Apagar e gerar de novo" : "Apagar"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         {anterior && fotosAnteriores?.id === anterior.id && (
           <section aria-label="A última vista" className="space-y-2 border-t border-border pt-4">
             <h3 className="text-[15px] font-semibold">A última vista, de {dataHora(anterior.acabou_em)}</h3>
