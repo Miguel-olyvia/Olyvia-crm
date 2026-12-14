@@ -74,7 +74,9 @@ const UTILIZADORES = [
   },
 ];
 
-const LIGACOES_ACTIVAS = [{ anew_user_id: "u-ja-ligado" }];
+const LIGACOES_BASE = [{ anew_user_id: "u-ja-ligado" }];
+/** Mutavel: o teste da paginacao poe a ligacao depois da milesima linha. */
+let LIGACOES_ACTIVAS: Array<{ anew_user_id: string }> = [...LIGACOES_BASE];
 
 let idsPedidosAUtilizadores: string[] = [];
 let filtrosMemberships: Array<[string, unknown]> = [];
@@ -127,13 +129,14 @@ vi.mock("@/lib/observability/captureFlowError", () => ({
 vi.mock("@/lib/hr/hrDb", () => ({
   hrFrom: (table: string) => {
     if (table === "pessoas_contas") {
-      return {
-        select: () => ({
-          eq: () => ({
-            eq: () => Promise.resolve({ data: LIGACOES_ACTIVAS, error: null }),
-          }),
-        }),
+      // `range` FATIA mesmo, como o PostgREST corta nas 1000 linhas.
+      const cadeia: any = {
+        select: () => cadeia,
+        eq: () => cadeia,
+        order: () => cadeia,
+        range: (de: number, ate: number) => Promise.resolve({ data: LIGACOES_ACTIVAS.slice(de, ate + 1), error: null }),
       };
+      return cadeia;
     }
     return { select: () => ({ eq: () => Promise.resolve({ data: [], error: null }) }) };
   },
@@ -144,6 +147,7 @@ import { useContasLigaveis } from "@/hooks/useContasLigaveis";
 
 describe("useContasLigaveis", () => {
   beforeEach(() => {
+    LIGACOES_ACTIVAS = [...LIGACOES_BASE];
     idsPedidosAUtilizadores = [];
     filtrosMemberships = [];
   });
@@ -168,6 +172,15 @@ describe("useContasLigaveis", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
 
     expect(result.current.contas.some((c) => c.id === "u-inactivo")).toBe(false);
+  });
+
+  it("le todas as paginas das ligacoes: uma conta ligada depois da milesima continua excluida", async () => {
+    LIGACOES_ACTIVAS = [...Array.from({ length: 1000 }, (_, i) => ({ anew_user_id: `outro-${i}` })), { anew_user_id: "u-ja-ligado" }];
+    const { result } = renderHook(() => useContasLigaveis());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    expect(result.current.contas.some((c) => c.id === "u-ja-ligado")).toBe(false);
+    expect(result.current.contas.some((c) => c.id === "u-hibrido")).toBe(true);
   });
 
   it("exclui conta ja ligada activamente a outra ficha desta organizacao", async () => {

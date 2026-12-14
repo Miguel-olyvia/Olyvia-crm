@@ -41,6 +41,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useCompany } from "@/contexts/CompanyContext";
 import { supabase } from "@/integrations/supabase/client";
 import { hrFrom, isPermissionError } from "@/lib/hr/hrDb";
+import { lerTodasAsPaginas } from "@/lib/hr/lerTodasAsPaginas";
 import { eInterno } from "@/lib/auth/papelInterno";
 import { captureFlowError } from "@/lib/observability/captureFlowError";
 
@@ -157,10 +158,15 @@ export function useContasLigaveis() {
 
       // 4. Contas ja ligadas a alguma ficha ACTIVA nesta organizacao: excluidas
       // por cortesia (a garantia real vive no indice unico e na RPC).
-      const { data: ligadas, error: erroLigadas } = await hrFrom("pessoas_contas")
-        .select("anew_user_id")
-        .eq("organization_id", activeCompany.id)
-        .eq("estado", "activa");
+      // PAGINADA (uma por pessoa ligada): cortada nas 1000, uma conta ja ligada voltava a aparecer como ligavel.
+      const { data: ligadas, error: erroLigadas } = await lerTodasAsPaginas<{ anew_user_id: string }>((de, ate) =>
+        hrFrom("pessoas_contas")
+          .select("anew_user_id")
+          .eq("organization_id", activeCompany.id)
+          .eq("estado", "activa")
+          .order("id", { ascending: true })
+          .range(de, ate),
+      );
       if (erroLigadas && !isPermissionError(erroLigadas)) throw erroLigadas;
 
       const jaLigados = new Set(
