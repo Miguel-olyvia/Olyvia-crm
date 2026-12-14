@@ -63,6 +63,8 @@ export function usePessoasVinculosVigentes(enabled = true) {
           .is("deleted_at", null)
           .order("pessoa_id", { ascending: true })
           .order("data_inicio", { ascending: true })
+          // `id` desempata (dois vinculos da mesma pessoa no mesmo dia): sem ele as paginas podiam repetir ou saltar linhas.
+          .order("id", { ascending: true })
           .range(inicio, inicio + PAGINA - 1);
         if (erro) throw erro;
         const pagina = (data ?? []) as unknown as LinhaVinculo[];

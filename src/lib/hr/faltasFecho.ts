@@ -136,7 +136,10 @@ export function pessoasComFaltasMudadas(
 
 export type ConferenciaDeFaltas = { ok: true } | { ok: false; motivo: "mudaram"; mudou: number } | { ok: false; motivo: "erro" };
 
-/** Le uma tabela da organizacao no periodo, por paginas; `null` se a leitura falhou (erro ou recusa de permissao). */
+/**
+ * Le uma tabela da organizacao no periodo, por paginas; `null` se a leitura falhou (erro ou recusa de permissao). `id` no fim
+ * da ordem: `pessoa_id` + `data` nao e unico (varias linhas no mesmo dia) e as paginas podiam repetir ou saltar linhas.
+ */
 async function lerPaginas<T>(
   tabela: string,
   colunas: string,
@@ -151,7 +154,7 @@ async function lerPaginas<T>(
       .gte("data", args.de)
       .lte("data", args.ate);
     if (filtrar) query = filtrar(query);
-    const { data, error } = await query.order("pessoa_id", { ascending: true }).order("data", { ascending: true }).range(desde, desde + TAMANHO_PAGINA - 1);
+    const { data, error } = await query.order("pessoa_id", { ascending: true }).order("data", { ascending: true }).order("id", { ascending: true }).range(desde, desde + TAMANHO_PAGINA - 1);
     if (error) return null;
     const pagina = (data ?? []) as unknown as T[];
     linhas.push(...pagina);
