@@ -139,7 +139,7 @@ function Planeamento({ dados, t, idioma }: { dados: PropostaObra; t: T; idioma: 
       </div>
       <ol className="grid gap-2 sm:grid-cols-2">
         {P.fases.map((f) => (
-          <li key={f.n} className="flex gap-3 rounded-lg border p-3">
+          <li key={f.n} className="flex gap-3 rounded-lg cartao p-3">
             <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: COR_FASE[f.n] }} aria-hidden="true" />
             <span className="min-w-0">
               <span className="block font-medium">{f.n}. {nomeDaFase(t, f.n)}</span>

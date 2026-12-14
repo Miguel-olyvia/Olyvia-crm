@@ -232,7 +232,7 @@ function PagarFatura({ numero, montante, vence, refMb, refTeste = true, alvo, ti
       </div>
       {/* 19/11 (auditoria): só com o prestador de pagamentos configurado (metodosDe → mbDisponivel); sem ele, a opção nem aparece */}
       {metodo === "Referência MB" && <>
-        <div className="rounded-xl border border-slate-200 px-4 py-1">
+        <div className="rounded-xl cartao px-4 py-1">
           <p className="pt-2 text-sm font-semibold">{t("pc.negocioPag.pagar.multibanco")}</p>
           <dl className="divide-y divide-slate-100">
             <Copiar L={L} rotulo={t("pc.negocioPag.pagar.rotEntidade")} valor={empresa?.mbEntidade ?? ""} />
@@ -244,7 +244,7 @@ function PagarFatura({ numero, montante, vence, refMb, refTeste = true, alvo, ti
         {jaPaguei}
       </>}
       {metodo === "MB Way" && <>
-        <div className="rounded-xl border border-slate-200 px-4 py-1">
+        <div className="rounded-xl cartao px-4 py-1">
           <p className="pt-2 text-sm font-semibold">{t("pc.negocioPag.pagar.mbWay")}</p>
           <p className="text-sm text-slate-600">{t("pc.negocioPag.pagar.mbWayAjuda")}</p>
           <dl className="divide-y divide-slate-100">
@@ -257,7 +257,7 @@ function PagarFatura({ numero, montante, vence, refMb, refTeste = true, alvo, ti
         {jaPaguei}
       </>}
       {metodo === "Transferência" && (empresa?.iban ? <>
-        <div className="rounded-xl border border-slate-200 px-4 py-1">
+        <div className="rounded-xl cartao px-4 py-1">
           <p className="pt-2 text-sm font-semibold">{t("pc.negocioPag.pagar.transferencia")}</p>
           <dl className="divide-y divide-slate-100">
             <Copiar L={L} rotulo={t("pc.negocioPag.pagar.rotIban")} valor={empresa.iban.replace(/\s/g, "")} mostrar={ibanAVista(empresa.iban)} />
@@ -275,7 +275,7 @@ function PagarFatura({ numero, montante, vence, refMb, refTeste = true, alvo, ti
         </>
       ))}
       {metodo === "Débito direto" && (
-        <div className="space-y-3 rounded-xl border border-slate-200 p-4">
+        <div className="space-y-3 rounded-xl cartao p-4">
           <p className="text-sm font-semibold">{t("pc.negocioPag.pagar.debito")}</p>
           <p className="text-sm text-slate-600">{t("pc.negocioPag.pagar.debitoTexto", { montante, vence })}</p>
           <label className="block space-y-1">
@@ -812,7 +812,9 @@ export function PortalCliente({ ctx, d: d0, fechar, previa, outrosPedidos, real,
           </header>
 
           {/* o percurso: onde está e o que vem a seguir */}
-          <ol className="grid grid-cols-5 gap-1.5" aria-label={L.t("pc.negocioPag.percurso")}>
+          {/* 14/12: o nome curto ou o completo pela largura do percurso (container query), não do ecrã: na pré-visualização do
+              Estúdio da obra o portal é estreito num ecrã largo e os nomes completos sobrepunham-se. */}
+          <ol className="grid grid-cols-5 gap-1.5 [container-type:inline-size]" aria-label={L.t("pc.negocioPag.percurso")}>
             {(ad ? CHAVES_PASSOS_ADENDA : CHAVES_PASSOS).map((chave, i) => {
               const t = L.t(chave);
               const feito = i < P.i || (P.estado === "relatorio" && i === 4);
@@ -820,9 +822,9 @@ export function PortalCliente({ ctx, d: d0, fechar, previa, outrosPedidos, real,
               return (
                 <li key={chave} aria-current={aqui ? "step" : undefined}>
                   <span className={cn("block h-1.5 rounded-full transition-colors duration-500", feito ? "bg-slate-900" : aqui ? "bg-[#5a36bf]" : "bg-slate-300")} aria-hidden="true" />
-                  <span className={cn("mt-1.5 flex items-center gap-1 text-xs sm:text-sm", aqui ? "font-semibold text-slate-900" : feito ? "text-slate-700" : "text-slate-500")}>
-                    {feito && <Check className="hidden h-3.5 w-3.5 shrink-0 sm:block" aria-hidden="true" />}
-                    <span className="sm:hidden" aria-hidden="true">{L.t((ad ? CHAVES_CURTO_ADENDA : CHAVES_CURTO)[i])}</span><span className="sr-only sm:not-sr-only">{t}</span>
+                  <span className={cn("mt-1.5 flex min-w-0 items-center gap-1 break-words text-xs [@container(min-width:36rem)]:text-sm", aqui ? "font-semibold text-slate-900" : feito ? "text-slate-700" : "text-slate-500")}>
+                    {feito && <Check className="hidden h-3.5 w-3.5 shrink-0 [@container(min-width:36rem)]:block" aria-hidden="true" />}
+                    <span className="min-w-0 [@container(min-width:36rem)]:hidden" aria-hidden="true">{L.t((ad ? CHAVES_CURTO_ADENDA : CHAVES_CURTO)[i])}</span><span className="sr-only [@container(min-width:36rem)]:not-sr-only">{t}</span>
                     {feito && <span className="sr-only"> {L.t("pc.negocioPag.feito")}</span>}
                   </span>
                 </li>

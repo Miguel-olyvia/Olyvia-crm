@@ -39,7 +39,7 @@ export function ClausulasObra({ dados, idioma = "pt" }: ClausulasObraProps) {
           );
         })}
         {A && (
-          <section aria-labelledby="doc-obra-adendas" className="rounded-lg border p-4">
+          <section aria-labelledby="doc-obra-adendas" className="rounded-lg cartao p-4">
             <h3 id="doc-obra-adendas" className="font-semibold">{t("pc.docObra.ad.titulo")}</h3>
             <p className="text-sm text-muted-foreground">{t("pc.docObra.ad.texto")}</p>
             <ul className="mt-3 divide-y">

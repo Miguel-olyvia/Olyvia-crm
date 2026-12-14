@@ -54,7 +54,7 @@ export function PassosDoNegocio({ passo, titulo, subtitulo, total, prazo }: Pass
           );
         })}
       </ol>
-      <div className="space-y-3 rounded-xl border border-border bg-card p-5">
+      <div className="space-y-3 rounded-xl cartao p-5">
         <div className="space-y-1">
           <p className="text-xs text-muted-foreground">{t("pc.negocios.passos.passoDe", { passo, total: PASSOS_PORTAL.length })}</p>
           <h3 className="text-lg font-semibold text-foreground">{t(atual.titulo)}</h3>
