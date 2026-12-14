@@ -381,6 +381,24 @@ No separador **Equipa** do Estúdio da obra, o botão **Subcontratados** (`estud
 - **Completa:** a ficha toda do RH (`NovaPessoaDialogo`), como antes.
 - Testes: `estudioObra/novaPessoaRapida.test.ts`.
 
+### A janela da equipa (14/12/2026)
+
+Rúben: «ao clicar no pencil na equipa devia aparecer para criar novos users ou adicionar já existentes, mas num popup bonito». O lápis
+do cartão de uma equipa e o lápis de cada pessoa abrem `estudioObra/GerirEquipa.tsx` (o da pessoa abre já na ficha dela):
+
+- **A equipa:** quem está (ofícios em etiquetas, livre ou ocupado nos dias desta obra), o lápis para a ficha da pessoa e «Tirar»,
+  com confirmação. Em baixo, «Mudar o nome» e «Desfazer a equipa».
+- **Juntar quem já existe:** os técnicos de obra (sem equipa e livres primeiro) e, quando se escreve, as outras pessoas do RH. Procura
+  pelo nome, ofício, telefone ou e-mail. Diz quem está noutra equipa (passa para esta depois de confirmar), quem está livre e quem tem
+  conta. Quem não é técnico de obra não se junta: «Abrir no RH» (só técnicos têm ofícios, `rh_guardar_oficios_pessoa`).
+- **Criar novo:** nome, ofícios em chips e telefone. Cria como a criação rápida (`criarTecnicoNoRh` em `NovaPessoaNaObra.tsx`), junta à
+  equipa e abre a ficha, onde se põe o e-mail e se dá acesso («Acesso à Olyvia»). «Ficha completa do RH» abre `NovaPessoaDialogo`.
+- A ficha da pessoa é `FichaDoTecnico` embutida (a mesma de `EditarFuncoesTecnico`).
+- Grava por `guardarEquipasObra` (`neg_equipas_guardar`). As regras puras estão em `equipa/gerirEquipa.ts`. As pessoas do RH só se leem
+  ao abrir «Juntar» ou «Criar» (`usePessoas`, a leitura que a criação rápida já fazia).
+- No telemóvel abre de baixo e ocupa o ecrã. Fecha com o X, Esc ou um toque fora.
+- Testes: `estudioObra/gerirEquipa.test.tsx`.
+
 ### Por fazer (subcontratados)
 
 - **Cargo «Subempreiteiro» no RH** (Rúben, 28/11: «fazes depois»): criar no RH um cargo marcado como técnico de obra e **sem ofícios**. `cargoParaRapida` escolhe-o sozinho pelo nome (subempreit, subcontrat, extern). Hoje, sem ele, os técnicos da criação rápida ficam com o cargo técnico com menos ofícios herdados (no testarh, «Oficial Principal»).

@@ -4,7 +4,7 @@
 // em cada uma e se está livre nos dias desta obra; «Trazer para esta obra» passa as tarefas por começar para os membros do ofício certo
 // (A.associarEquipa, um só «anular»); criar e editar equipas aqui mesmo; e «Nova pessoa (subcontratado)» abre a ficha do RH, que cria a
 // pessoa e, com «Criar e enviar convite», a conta dela.
-import { lazy, Suspense, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import { Check, CornerDownRight, KeyRound, Pencil, Plus, UserPlus, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,9 @@ import type { Ctx } from "../pecas";
 
 // a ficha do RH só carrega quando se abre (é grande)
 const NovaPessoaRh = lazy(() => import("./NovaPessoaNaObra"));
-const EditarFuncoes = lazy(() => import("./NovaPessoaNaObra").then((m) => ({ default: m.EditarFuncoesTecnico })));
+// 14/12 (Rúben: «ao clicar no pencil na equipa devia aparecer para criar novos users ou adicionar já existentes, mas num popup bonito»):
+// o lápis da equipa e o lápis de cada pessoa abrem a janela da equipa (quem está, juntar quem já existe, criar novo, a ficha da pessoa)
+const GerirEquipa = lazy(() => import("./GerirEquipa"));
 
 const nomeDe = (id: string) => TECS.find((x) => x.id === id)?.n ?? id;
 const oficioDe = (id: string) => TECS.find((x) => x.id === id)?.sk ?? "";
@@ -47,8 +49,8 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
     const erro = await guardarEquipasObra(org ? supabase : null, org, lerEquipasObra().map((x) => (x.id === e.id ? porNaChefia(x, tec, chefe) : x)));
     if (erro) setErroChefia(erro);
   };
-  // 29/11 (Rúben: «poder editar novamente os técnicos (a ficha de skills)»): o técnico tocado numa equipa
-  const [editarTec, setEditarTec] = useState<string | null>(null);
+  // 29/11 (Rúben: «poder editar novamente os técnicos (a ficha de skills)»); 14/12: a janela da equipa, aberta na equipa ou já na pessoa
+  const [gerir, setGerir] = useState<{ equipa: string; pessoa?: string } | null>(null);
   // 28/11: a pessoa da criação rápida entra logo na lista dos técnicos (sem recarregar); a próxima leitura do Catálogo já a traz do RH
   const [, setNovos] = useState(0);
   const oficiosDoCatalogo = useMemo(() => (S.custos?.perfis ?? []).map((x) => ({ id: x.id, n: x.n })), [S.custos?.perfis]);
@@ -58,6 +60,8 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
     usarTecnicos(lista);
     setNovos((n) => n + 1);
   };
+  const fecharGerir = useCallback(() => setGerir(null), []);
+  const criarOficio = (o: { id: string; n: string }) => { if (S.custos && !S.custos.perfis.some((x) => x.id === o.id)) S.custos.perfis.push({ id: o.id, n: o.n, salario: null }); };
   // a equipa escolhida para vir: mostra-se a proposta de distribuição antes de aplicar
   const [distribuir, setDistribuir] = useState<EquipaObra | null>(null);
   // os dias que faltam desta obra (de hoje ao fim), para dizer se a equipa está livre
@@ -70,9 +74,9 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
   const ocup = useMemo(() => ocupacaoDosTecnicos(S, d.id), [S, d.id, S.deals]); // eslint-disable-line react-hooks/exhaustive-deps
   const ocupados = (id: string) => diasObra.filter((iso) => ocup.get(id)?.has(iso) || TECS.find((x) => x.id === id)?.feriasDatas?.includes(iso)).length;
   const tarefasDe = (e: EquipaObra) => p.tasks.filter((t) => t.tec && e.membros.includes(t.tec) && estadoVivo(t, p) !== "validada").length;
-  /** Um membro: o nome e a função; quem planeia toca para editar as funções. */
-  const chipMembro = (m: string) => planeia ? (
-    <button type="button" onClick={() => setEditarTec(m)} aria-label={`Editar o nome e as funções de ${nomeDe(m)}`}
+  /** Um membro: o nome e a função; quem planeia toca e abre a pessoa na janela da equipa. */
+  const chipMembro = (m: string, e: EquipaObra) => planeia ? (
+    <button type="button" onClick={() => setGerir({ equipa: e.id, pessoa: m })} aria-label={`Editar o nome e as funções de ${nomeDe(m)}`}
       className="group inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-xs hover:border-primary/50 hover:bg-primary/[0.04]">
       {nomeDe(m)} <span className="text-muted-foreground">· {rotuloDe(m) || "sem ofício"}</span>
       <Pencil className="h-3 w-3 text-muted-foreground opacity-60 group-hover:opacity-100" aria-hidden="true" />
@@ -137,7 +141,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
                       {presos.length ? presos.map((x) => `${nomeDe(x.m).split(" ")[0]} ocupado ${x.dias} ${x.dias === 1 ? "dia" : "dias"}`).join(", ") + " nos dias desta obra" : "Livres nos dias desta obra"}
                     </p>
                   </div>
-                  {planeia && <Button type="button" size="sm" variant="ghost" className="min-h-9 rounded-full" aria-label={`Editar a ${e.nome}`} onClick={() => setEditar(e)}><Pencil className="h-4 w-4" aria-hidden="true" /></Button>}
+                  {planeia && <Button type="button" size="sm" variant="ghost" className="min-h-11 min-w-11 rounded-full" aria-label={`Gerir a ${e.nome}: quem está, juntar ou criar`} onClick={() => setGerir({ equipa: e.id })}><Pencil className="h-4 w-4" aria-hidden="true" /></Button>}
                 </div>
                 {/* 30/11 (Rúben: «a empresa, lá dentro a equipa, lá dentro o Rafael, e dentro do Rafael os técnicos dele»): os membros pela
                     hierarquia: cada responsável com os técnicos que lhe estão alocados por baixo */}
@@ -149,7 +153,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
                     return (
                       <li key={m}>
                         <div className="flex flex-wrap items-center gap-1.5">
-                          {chipMembro(m)}
+                          {chipMembro(m, e)}
                           {planeia && (
                             <button type="button" aria-expanded={aberto} onClick={() => { setErroChefia(null); setAChefia(aberto ? null : { equipa: e.id, chefe: m }); }}
                               aria-label={`Técnicos de ${nomeDe(m)}${tecnicos.length ? ` (${tecnicos.length})` : ""}: juntar ou tirar`} title={`Os técnicos de ${nomeDe(m).split(" ")[0]}`}
@@ -163,7 +167,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
                             <li aria-hidden="true" className="text-muted-foreground"><CornerDownRight className="h-3.5 w-3.5" /></li>
                             {tecnicos.map((x) => (
                               <li key={x} className="inline-flex items-center">
-                                {chipMembro(x)}
+                                {chipMembro(x, e)}
                                 {planeia && aberto && (
                                   <button type="button" aria-label={`Tirar ${nomeDe(x)} dos técnicos de ${nomeDe(m)}`} onClick={() => void gravarChefia(e, x, null)}
                                     className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-destructive"><X className="h-3.5 w-3.5" aria-hidden="true" /></button>
@@ -206,10 +210,10 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
           })}
         </ul>
       )}
-      {editarTec && TECS.some((x) => x.id === editarTec) && (
+      {gerir && (
         <Suspense fallback={null}>
-          <EditarFuncoes tecnico={TECS.find((x) => x.id === editarTec) as FichaTecnico} oficios={oficiosDoCatalogo} fechar={() => setEditarTec(null)} aoGravar={juntarTecnico}
-            aoCriarOficio={(o) => { if (S.custos && !S.custos.perfis.some((x) => x.id === o.id)) S.custos.perfis.push({ id: o.id, n: o.n, salario: null }); }} />
+          <GerirEquipa key={`${gerir.equipa}:${gerir.pessoa ?? ""}`} equipaId={gerir.equipa} pessoa={gerir.pessoa} fechar={fecharGerir} oficios={oficiosDoCatalogo}
+            diasOcupados={ocupados} aoMudarTecnico={juntarTecnico} aoCriarOficio={criarOficio} />
         </Suspense>
       )}
       {novaPessoa && (

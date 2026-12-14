@@ -50,8 +50,10 @@ export function cargoParaRapida(cargos: readonly { id: string; nome: string; act
   return [...tecnicos].sort((a, b) => n(a.id) - n(b.id) || a.nome.localeCompare(b.nome, "pt"))[0];
 }
 
-export default function NovaPessoaNaObra({ aberto, fechar, oficios = [], aoCriarTecnico, aoCriarOficio, dentroDe }: {
+export default function NovaPessoaNaObra({ aberto, fechar, oficios = [], aoCriarTecnico, aoCriarOficio, dentroDe, modoInicial }: {
   aberto: boolean; fechar: () => void;
+  /** 14/12: abrir já num dos modos (a janela da equipa abre a «Completa» direta). */
+  modoInicial?: "rapida" | "completa";
   /** 30/11 (Rúben: «criar dentro do Rafael outros membros da sua equipa»): os técnicos criados entram na empresa (a equipa) e ficam por
    *  baixo deste responsável; abre logo na criação rápida. */
   dentroDe?: { empresa: string; chefe: string; nome: string };
@@ -62,7 +64,7 @@ export default function NovaPessoaNaObra({ aberto, fechar, oficios = [], aoCriar
   /** A função nova (criada no Catálogo), para entrar logo na lista dos ofícios desta página. */
   aoCriarOficio?: (o: OficioEscolha) => void;
 }) {
-  const [modo, setModo] = useState<"escolher" | "rapida" | "completa">(dentroDe ? "rapida" : "escolher");
+  const [modo, setModo] = useState<"escolher" | "rapida" | "completa">(modoInicial ?? (dentroDe ? "rapida" : "escolher"));
   const { pessoas, criarPessoa } = usePessoas();
   const colegas = useMemo(() => pessoas.map((p) => ({ id: p.id, nome_completo: p.nome_completo })), [pessoas]);
   if (modo === "completa") {
@@ -122,7 +124,7 @@ export function nomeDoTecnico(nome: string, empresa: string): { primeiro: string
   return so && empresa.trim() ? { primeiro: so, apelido: empresa.trim() } : null;
 }
 
-const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+export const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 /** O nome de uma função para mostrar: com maiúscula no início («tecnico de eletricidade» → «Tecnico de eletricidade»). */
 export const nomeDaFuncao = (n: string) => (n ? n.charAt(0).toLocaleUpperCase("pt-PT") + n.slice(1) : n);
 /** As funções que batem com a pesquisa (sem acentos nem maiúsculas; todas as palavras têm de estar). */
@@ -132,7 +134,40 @@ export function funcoesQueBatem(lista: readonly OficioEscolha[], q: string): Ofi
 }
 /** Se a pesquisa já é o nome de uma função (para não oferecer criar uma repetida). */
 export const funcaoExiste = (lista: readonly OficioEscolha[], q: string) => lista.some((o) => semAcento(o.n) === semAcento(q));
-const iniciais = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((p) => p.charAt(0).toLocaleUpperCase("pt-PT")).join("");
+export const iniciais = (n: string) => n.trim().split(/\s+/).slice(0, 2).map((p) => p.charAt(0).toLocaleUpperCase("pt-PT")).join("");
+
+
+/** 14/12: cria um técnico no RH só com o núcleo (o cargo técnico de obra, sem convite nem conta) e grava as funções escolhidas (pelo nome:
+ *  os perfis do Catálogo são os ofícios do RH). Devolve a ficha, para entrar logo nas equipas desta página, e o que faltou (as funções).
+ *  Lança se a pessoa não ficou criada. Usam-no a criação rápida dos subcontratados e a janela da equipa. */
+export async function criarTecnicoNoRh({ org, criarPessoa, cargo, nome, faz, lista, tel }: {
+  org: string; criarPessoa: ReturnType<typeof usePessoas>["criarPessoa"]; cargo: { id: string; nome: string };
+  nome: { primeiro: string; apelido: string }; faz: readonly string[]; lista: readonly OficioEscolha[]; tel: string;
+}): Promise<{ ficha: FichaTecnico; falha?: string }> {
+  const payload: NovaPessoaPayload = {
+    nucleo: {
+      primeiro_nome: nome.primeiro, apelido: nome.apelido, email_trabalho: null, email_pessoal: null,
+      telefone_trabalho: tel.trim() || null, numero_interno: null, cargo: cargo.nome, cargo_id: cargo.id, local_id: null,
+      reporta_a_pessoa_id: null, data_admissao: null, data_antiguidade: null,
+    },
+    dadosPessoais: null, identificacao: null, niss: null, morada: null, conta: null, bicSozinho: null, fardamento: null, emergencia: null,
+    vinculo: null, horasVinculo: null, retribuicao: null, horario: null,
+    acesso: { role_id: null, enviar_convite: false, email_convite: null }, contaALigar: null,
+  };
+  const { id } = await criarPessoa(payload);
+  const nomes = new Set(faz.map((k) => semAcento(lista.find((o) => o.id === k)?.n ?? "")).filter(Boolean));
+  const { data } = await hrRpc("rh_ler_oficios_pessoa", { p_org: org, p_pessoa: id });
+  const todos = (data as { oficios?: { id: string; nome: string }[] } | null)?.oficios ?? [];
+  const skills = todos.filter((o) => nomes.has(semAcento(o.nome))).map((o) => o.id);
+  const { error } = await hrRpc("rh_guardar_oficios_pessoa", { p_org: org, p_pessoa: id, p_skills: skills });
+  const nomesFaz = faz.map((k) => lista.find((o) => o.id === k)?.n ?? "").filter(Boolean);
+  const ficha: FichaTecnico = {
+    id, pessoaRhId: id, n: `${nome.primeiro} ${nome.apelido}`, sk: nomesFaz[0] ?? "", perfilId: faz[0], perfis: [...faz],
+    ...(nomesFaz.length > 1 ? { oficiosRotulo: [...nomesFaz].sort((a, b) => a.localeCompare(b, "pt")).join(" · ") } : {}),
+    ferias: [], custoHora: 0, semCustoRh: true, tel: tel.trim(), desde: "",
+  };
+  return error ? { ficha, falha: `as funções de ${nome.primeiro} (junte-as na ficha do RH)` } : { ficha };
+}
 
 // 28/11 (cliente, pelo Rúben: «porque eles são subcontratos, precisamos do seguinte: 1 empresa subcontratada, 2 técnicos da empresa»;
 // «permitir "criar empresa" na dropdown, um campo simples de choice»). A empresa é uma equipa de obra (as pessoas que vêm juntas): escolhe-se
@@ -187,30 +222,10 @@ function CriacaoRapida({ oficios, voltar, criarPessoa, criado, aoCriarOficio, de
     for (const t of escritos) {
       const partes = nomeDoTecnico(t.nome, empresa)!;
       try {
-        const payload: NovaPessoaPayload = {
-          nucleo: {
-            primeiro_nome: partes.primeiro, apelido: partes.apelido, email_trabalho: null, email_pessoal: null,
-            telefone_trabalho: tel.trim() || null, numero_interno: null, cargo: cargo.nome, cargo_id: cargo.id, local_id: null,
-            reporta_a_pessoa_id: null, data_admissao: null, data_antiguidade: null,
-          },
-          dadosPessoais: null, identificacao: null, niss: null, morada: null, conta: null, bicSozinho: null, fardamento: null, emergencia: null,
-          vinculo: null, horasVinculo: null, retribuicao: null, horario: null,
-          acesso: { role_id: null, enviar_convite: false, email_convite: null }, contaALigar: null,
-        };
-        const { id } = await criarPessoa(payload);
-        // as funções escolhidas (pelo nome: os perfis do Catálogo são os ofícios do RH)
-        const nomes = new Set(t.faz.map((k) => semAcento(lista.find((o) => o.id === k)?.n ?? "")).filter(Boolean));
-        const { data } = await hrRpc("rh_ler_oficios_pessoa", { p_org: activeCompany.id, p_pessoa: id });
-        const todos = (data as { oficios?: { id: string; nome: string }[] } | null)?.oficios ?? [];
-        const skills = todos.filter((o) => nomes.has(semAcento(o.nome))).map((o) => o.id);
-        const { error } = await hrRpc("rh_guardar_oficios_pessoa", { p_org: activeCompany.id, p_pessoa: id, p_skills: skills });
-        if (error) falhas.push(`as funções de ${partes.primeiro} (junte-as na ficha do RH)`);
-        const nomesFaz = t.faz.map((k) => lista.find((o) => o.id === k)?.n ?? "").filter(Boolean);
-        criado({
-          id, pessoaRhId: id, n: `${partes.primeiro} ${partes.apelido}`, sk: nomesFaz[0] ?? "", perfilId: t.faz[0], perfis: [...t.faz],
-          ...(nomesFaz.length > 1 ? { oficiosRotulo: [...nomesFaz].sort((a, b) => a.localeCompare(b, "pt")).join(" · ") } : {}),
-          ferias: [], custoHora: 0, semCustoRh: true, tel: tel.trim(), desde: "",
-        });
+        const r = await criarTecnicoNoRh({ org: activeCompany.id, criarPessoa, cargo, nome: partes, faz: t.faz, lista, tel });
+        if (r.falha) falhas.push(r.falha);
+        criado(r.ficha);
+        const id = r.ficha.id;
         criados.push(id);
       } catch (e) {
         falhas.push(`${t.nome.trim()}: ${e instanceof Error ? e.message : "não foi possível criar"}`);
@@ -316,7 +331,7 @@ const Passo = ({ n }: { n: number }) => (
 );
 
 /** As funções de um técnico: as escolhidas à vista (um toque tira), a pesquisa e as sugestões; sem resultado, criar a função. */
-function FuncoesDoTecnico({ n, lista, escolhidas, mudar, criarFuncao, fixas = [] }: {
+export function FuncoesDoTecnico({ n, lista, escolhidas, mudar, criarFuncao, fixas = [] }: {
   n: number; lista: readonly OficioEscolha[]; escolhidas: string[]; mudar: (faz: string[]) => void;
   /** As que não se tiram (vêm do cargo no RH). */
   fixas?: readonly string[];
@@ -386,10 +401,24 @@ function FuncoesDoTecnico({ n, lista, escolhidas, mudar, criarFuncao, fixas = []
 // nesta página. «Abrir a ficha no RH» para o resto.
 interface OficioDaPessoa { id: string; nome: string; herdado?: boolean; extra?: boolean; ligado?: boolean }
 
-export function EditarFuncoesTecnico({ tecnico, oficios = [], fechar, aoGravar, aoCriarOficio }: {
+type PropsFicha = {
   tecnico: FichaTecnico; oficios?: readonly OficioEscolha[]; fechar: () => void;
   aoGravar?: (t: FichaTecnico) => void; aoCriarOficio?: (o: OficioEscolha) => void;
-}) {
+};
+
+export function EditarFuncoesTecnico(props: PropsFicha) {
+  return (
+    <Dialog open onOpenChange={(v) => { if (!v) props.fechar(); }}>
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
+        <FichaDoTecnico {...props} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** 14/12: a ficha do técnico (nome, contacto, funções e o acesso à Olyvia). Sozinha num diálogo (EditarFuncoesTecnico) ou `embutida` na
+ *  janela da equipa (GerirEquipa): aí o título não é o do diálogo e o nome recebe o foco. */
+export function FichaDoTecnico({ tecnico, oficios = [], fechar, aoGravar, aoCriarOficio, embutida = false }: PropsFicha & { embutida?: boolean }) {
   const { activeCompany } = useCompany();
   const pessoa = tecnico.pessoaRhId ?? tecnico.id;
   const [lidos, setLidos] = useState<OficioDaPessoa[] | null>(null);
@@ -529,17 +558,19 @@ export function EditarFuncoesTecnico({ tecnico, oficios = [], fechar, aoGravar, 
   };
 
   return (
-    <Dialog open onOpenChange={(v) => { if (!v) fechar(); }}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader className="space-y-1">
-          <div className="flex items-center gap-3">
-            <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{iniciais(tecnico.n)}</span>
-            <div className="min-w-0 text-left">
-              <DialogTitle className="truncate">{tecnico.n}</DialogTitle>
-              <DialogDescription>{cargo ? `Cargo no RH: ${cargo}` : "As funções deste técnico"}</DialogDescription>
+    <>
+        {/* embutida, o nome é o título da janela da equipa */}
+        {embutida ? cargo && <p className="text-sm text-muted-foreground">Cargo no RH: {cargo}</p> : (
+          <DialogHeader className="space-y-1">
+            <div className="flex items-center gap-3">
+              <span aria-hidden="true" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">{iniciais(tecnico.n)}</span>
+              <div className="min-w-0 text-left">
+                <DialogTitle className="truncate">{tecnico.n}</DialogTitle>
+                <DialogDescription>{cargo ? `Cargo no RH: ${cargo}` : "As funções deste técnico"}</DialogDescription>
+              </div>
             </div>
-          </div>
-        </DialogHeader>
+          </DialogHeader>
+        )}
         {lidos === null ? (
           <>
             <p role="status" className="flex items-center gap-2 py-6 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />A ler as funções…</p>
@@ -550,7 +581,7 @@ export function EditarFuncoesTecnico({ tecnico, oficios = [], fechar, aoGravar, 
             {nome0 && (
               <div className="grid gap-2 sm:grid-cols-2">
                 <label className="grid gap-1 text-sm font-medium">Nome
-                  <input value={nomeP} onChange={(e) => setNomeP(e.target.value)} autoComplete="off" maxLength={80} className="h-11 rounded-lg border border-input bg-background px-3 text-[15px] font-normal" />
+                  <input value={nomeP} onChange={(e) => setNomeP(e.target.value)} autoComplete="off" maxLength={80} autoFocus={embutida} className="h-11 rounded-lg border border-input bg-background px-3 text-[15px] font-normal" />
                 </label>
                 <label className="grid gap-1 text-sm font-medium">Apelido
                   <input value={apelido} onChange={(e) => setApelido(e.target.value)} autoComplete="off" maxLength={120} className="h-11 rounded-lg border border-input bg-background px-3 text-[15px] font-normal" />
@@ -600,7 +631,6 @@ export function EditarFuncoesTecnico({ tecnico, oficios = [], fechar, aoGravar, 
             </div>
           </form>
         )}
-      </DialogContent>
-    </Dialog>
+    </>
   );
 }
