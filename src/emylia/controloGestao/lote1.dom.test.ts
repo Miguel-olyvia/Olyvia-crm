@@ -143,7 +143,7 @@ describe("A6 · adendas: no contratado e à parte nos custos", () => {
     // POs: a da adenda (80 €) fica à parte; materiais do principal 300 € contra 300 € orçamentados → nada acima
     expect(d.compras.do_orcamento_principal).toMatch(e(300));
     expect(d.compras.das_adendas).toMatch(e(80));
-    expect(d.esperado_no_fim.materiais_acima_do_orcado).toMatch(/^0\s?€$/);
+    expect(d.esperado_no_fim.materiais_acima_do_orcamentado).toMatch(/^0\s?€$/);
     expect(d.adendas_a_parte.receita_sem_iva).toMatch(e(200));
     expect(d.adendas_a_parte.custo_registado).toMatch(e(180)); // 5 h × 20 €/h + 80 € de compras
   });

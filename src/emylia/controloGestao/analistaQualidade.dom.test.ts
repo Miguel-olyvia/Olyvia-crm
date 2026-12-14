@@ -152,14 +152,23 @@ describe("Caderno do Analista · «orçamentado», nunca «orçado»", () => {
     expect(achados).toEqual([]);
   });
 
-  // ERRO REAL (reportado a 14/12, por corrigir na maquete): estas CHAVES dos resultados vão ao modelo com «orcado» e convidam-no a
-  // escrever «orçado». Quando forem renomeadas para «orcamentado», tira-as daqui; o teste falha se aparecer uma chave NOVA.
-  const CHAVES_ORCADO_CONHECIDAS = ["detalhe_negocio.custo_orcado_sem_iva", "detalhe_negocio.materiais_acima_do_orcado", "explicar_desvio.orcado", "explicar_desvio.orcadas"];
-  it("chaves com «orcado» nos resultados: só as já conhecidas", () => {
-    const vistas = new Set<string>();
-    for (const ex of C.execs.values()) for (const ch of ex.chamadas) percorrer(ch.resultado, (k) => { if (k && /(^|_)orcad[oa]s?($|_)/.test(k)) vistas.add(`${ch.nome}.${k}`); });
-    const novas = [...vistas].filter((k) => !CHAVES_ORCADO_CONHECIDAS.includes(k));
-    expect(novas, "chave nova com «orcado»: usar «orcamentado»").toEqual([]);
+  // 14/12 · corrigido na maquete: as chaves dos resultados também dizem «orcamentado» (custo_orcamentado_sem_iva,
+  // materiais_acima_do_orcamentado, orcamentado, orcamentadas). Varre o JSON serializado de TODAS as ferramentas (chaves e valores),
+  // as descrições, o passo/feito e o código-fonte da maquete e do prompt da Edge.
+  const RE_ORCADO_TUDO = /or[cç]ad(o|a|os|as)(?![a-zà-ú])/i;
+  it("nada do que vai ao modelo tem «orçado»/«orcado» (chaves e valores de todas as ferramentas e descrições)", () => {
+    const achados: string[] = [];
+    const ver = (onde: string, s: string) => { const m = RE_ORCADO_TUDO.exec(s); if (m) achados.push(`${onde}: «…${s.slice(Math.max(0, m.index - 30), m.index + 20)}…»`); };
+    for (const ex of C.execs.values()) for (const ch of ex.chamadas) ver(`resultado de ${ch.nome}`, JSON.stringify(ch.resultado));
+    for (const t of C.painel.reg.declaradas) ver(`ferramenta ${t.name}`, JSON.stringify(t));
+    for (const p of C.edge.pedidos) ver("pedido à Edge", JSON.stringify(p));
+    expect(achados).toEqual([]);
+  });
+  it("nem o código da maquete (passo/feito, manual, chaves) nem o prompt da Edge dizem «orçado»", () => {
+    const fontes = ["maquete/maquete.js", "../../../supabase/functions/controlo-gestao-ai/prompt.ts"];
+    const achados = fontes.flatMap((f) => readFileSync(resolve(__dirname, f), "utf8").split("\n").map((l, n) => [f, n + 1, l] as const))
+      .filter(([, , l]) => RE_ORCADO_TUDO.test(l)).map(([f, n, l]) => `${f}:${n}: ${l.trim().slice(0, 120)}`);
+    expect(achados).toEqual([]);
   });
 });
 
