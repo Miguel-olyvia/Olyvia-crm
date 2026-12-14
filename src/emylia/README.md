@@ -388,6 +388,15 @@ No separador **Equipa** do Estúdio da obra, o botão **Subcontratados** (`estud
 - **Acesso das equipas externas ao «Hoje»** (adiado a 28/11): o testarh está atrás da proteção do Vercel. Quando voltar: um 2.º projeto no Vercel com produção = `feature/rh-pessoas`, a base do testarh e um domínio próprio (o domínio também nos redirects do Supabase); antes, confirmar que a conta de um técnico externo só vê o «Hoje».
 ---
 
+## Gestor da obra (14/12/2026)
+
+Rúben: «divide as obras por dois gestores, a Adriana para obras do norte e o Mário para obras de Lisboa». O gestor é o «Responsável de
+obra» que já existia em «Preparar a obra» (`d.f.responsavel`, o nome; os avisos dos agentes, `olyvia_avisar_gestores`, procuram a conta
+por esse nome). Escolhido no Estúdio da obra (cartão `estudioObra/GestorDaObra.tsx`, ao lado do supervisor) fica também a pessoa do RH
+(`responsavel_id`) e o telefone (`responsavel_tel`); escrever o nome à mão em «Preparar a obra» esquece-os. `gestorObra.ts`: `gestorDaObra`,
+`souGestorDe` (pela pessoa da conta; sem id na obra, pelo nome). As Operações têm «As minhas obras» (`?gestor=minhas`), que abre sozinho a
+quem gere alguma obra. Mudar pede negocios.obra.planear no ecrã; no servidor é uma resposta como as outras (sem SQL novo).
+
 ## Supervisor de obra (30/11/2026)
 
 O gestor da obra (negocios.obra.planear) atribui o supervisor de obra no Estúdio da obra, no cartão por baixo dos KPIs

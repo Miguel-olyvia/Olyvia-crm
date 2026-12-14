@@ -27,6 +27,7 @@ import { cn } from "@/lib/utils";
 import { comRelogioReal, eur, nfmt, type AreaTarefa, type AvisoTec, type Negocio, type Plano, type Tarefa } from "../motor";
 import { souSupervisorDe } from "../supervisorObra";
 import { SupervisorDaObra } from "./SupervisorDaObra";
+import { GestorDaObra } from "./GestorDaObra";
 import { DiasDeTrabalho } from "./DiasDeTrabalho";
 import type { Ctx } from "../pecas";
 import { NaFrente } from "../NaFrente";
@@ -614,7 +615,11 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
               {(vivo || acabou) && <AdendasDaObra ctx={ctx} d={d} />}
               {viva.prev && <Pulso d={d} S={S} dias={dias} prev={viva.prev} margem={viva.margem} precisa={pedidos.length} ir={ir} />}
               {/* 30/11 (Rúben): o supervisor de obra, atribuído pelo gestor, por baixo dos KPIs, com o botão para lhe ligar */}
-              <SupervisorDaObra ctx={ctx} d={d} />
+              {/* 14/12 (Rúben): o gestor da obra ao lado (no computador) ou por cima (no telemóvel) */}
+              <div className="grid gap-3 empty:hidden lg:grid-cols-2">
+                <GestorDaObra ctx={ctx} d={d} />
+                <SupervisorDaObra ctx={ctx} d={d} />
+              </div>
               {(vivo || p.estado === "aprovado") && <ComandoHoje ctx={ctx} d={d} dias={dias} pedidos={pedidos} ir={ir} comandoRef={comandoRef} />}
               {(vivo || p.estado === "aprovado") && <FitaAgentes ctx={ctx} d={d} propostas={propostas} agir={agir} />}
 

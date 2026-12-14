@@ -5,10 +5,10 @@
 // (OperacoesSimples.tsx, estudioObra/); a conversa com o cliente ficou aqui porque o Estúdio a usa.
 import { AtualizarMicrotarefas } from "./estudioObra/AtualizarMicrotarefas";
 import { SinalAoVivo } from "./SinalAoVivo";
-import { useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { AlertTriangle, ArrowRight, CheckCircle2, ChevronRight, FileWarning, MapPin, Search, Truck, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronRight, FileWarning, MapPin, Search, Truck, UserCog, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { TECS, aberto, conflitos, medidasEPlanoAbertos, type Negocio } from "./motor";
+import { TECS, aberto, conflitos, lerPessoaLigada, medidasEPlanoAbertos, type Negocio } from "./motor";
 import { COR_FASE } from "./planoObra";
 import { FASES_OBRA } from "./fasesObra";
 import { cargasSemCadaObra, faltaParaArrancar, ocupacaoDosTecnicos, rotuloDia, type CargaTecnicos } from "./preparacaoObra";
@@ -17,6 +17,8 @@ import { equipaDaObra, iniciais } from "./obraOps";
 import type { Ctx } from "./pecas";
 import { semEnvioNaConversa } from "./permissoes";
 import { souSupervisorDe } from "./supervisorObra";
+import { souGestorDe } from "./gestorObra";
+import { lerParamUrl, useParamUrl } from "./usarParamUrl";
 import { useInventario } from "./inventario/loja";
 import { resumoEcNegocio } from "./inventario/ponteNegocios";
 import { Conversa } from "./ConversaObra";
@@ -75,7 +77,20 @@ export function ListaObras(ctx: Ctx) {
   // 16/10: a obra aparece com o contrato assinado (o plano, por aprovar depois do pagamento)
   const todas = aberto(S).filter((x) => x.obra.plano && x.fase >= 4);
   const [q, setQ] = useState("");
-  const obras = q.trim() ? todas.filter((o) => obraBate(o, q)) : todas;
+  // 14/12 (Rúben: a Adriana as obras do norte, o Mário as de Lisboa): «As minhas obras», as que têm a pessoa da conta como gestor. Quem
+  // gere alguma abre já nelas (uma vez, se o endereço não disser outra coisa); tocar outra vez mostra todas.
+  const eu = lerPessoaLigada();
+  const minhas = eu ? todas.filter((o) => souGestorDe(o, eu)) : [];
+  const [vista, setVista] = useParamUrl<"todas" | "minhas">("gestor", "todas", ["todas", "minhas"]);
+  const abriuMinhas = useRef(false);
+  useEffect(() => {
+    if (abriuMinhas.current || !minhas.length) return;
+    abriuMinhas.current = true;
+    if (lerParamUrl("gestor") == null && lerParamUrl("gestor", "pesquisa") == null) setVista("minhas", { substituir: true });
+  }, [minhas.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const soMinhas = vista === "minhas" && minhas.length > 0;
+  const base = soMinhas ? minhas : todas;
+  const obras = q.trim() ? base.filter((o) => obraBate(o, q)) : base;
   // 11/12 (desempenho): a carga dos técnicos de todas as obras faz-se uma vez por desenho, e só se alguma obra não tem as contas guardadas
   let cargas: ((id: number) => CargaTecnicos) | undefined;
   const semObra = (id: number) => (cargas ??= cargasSemCadaObra(S))(id);
@@ -123,6 +138,17 @@ export function ListaObras(ctx: Ctx) {
           </div>
         )}
       </div>
+      {minhas.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Que obras ver">
+          {([["minhas", `As minhas obras · ${minhas.length}`], ["todas", `Todas · ${todas.length}`]] as const).map(([v, t]) => (
+            <button key={v} type="button" aria-pressed={(v === "minhas") === soMinhas} onClick={() => setVista(v)}
+              className={cn("inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-[15px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                (v === "minhas") === soMinhas ? "border-primary bg-primary/[0.08] text-primary" : "border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground")}>
+              {v === "minhas" && <UserCog className="h-4 w-4" aria-hidden="true" />}{t}
+            </button>
+          ))}
+        </div>
+      )}
       {q.trim() && <p className={cn(NOTA, "mt-2 lg:hidden")} role="status">{obras.length ? `${obras.length} ${obras.length === 1 ? "obra" : "obras"} com «${q.trim()}»` : `Nenhuma obra com «${q.trim()}».`}</p>}
       {/* 25/11: as microtarefas das obras passam às do Catálogo (só nomes e as novas); 9/12: numa linha */}
       <AtualizarMicrotarefas ctx={ctx} obras={todas} compacto />

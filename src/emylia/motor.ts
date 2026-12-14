@@ -55,6 +55,7 @@ import { anularEcNoInventario, emitirNoInventario, idEcNegocio, pedidoDoNegocio,
 import { CHAVE_CONTACTO_CONCLUIDO, CODIGO_GRAVAR_NEGOCIO, SEM_PERM, comPermissoesReais, contactoConcluido, ehGestorObra, passoDe, podeNeg, soAteAoContacto, temCodigoReal, type PermNeg } from "./permissoes";
 import { lerVersao } from "./versaoPrototipo";
 import { CHAVE_SUPERVISOR_OBRA, definirPessoaDaConta, souSupervisorDe } from "./supervisorObra";
+import { CHAVE_GESTOR_ID, CHAVE_GESTOR_OBRA, CHAVE_GESTOR_TEL } from "./gestorObra";
 import { lembrarErp, lerFaturaErp, resumoErp, type InfoErp } from "./erpEticadata";
 import { lerInventario, pedirAbrirEcInv, pedirRececaoClienteInv } from "./inventario/loja";
 import { origemAtual, pedirRota } from "./navegacao";
@@ -3723,6 +3724,16 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       if (pessoa) { d.f[CHAVE_SUPERVISOR_OBRA] = pessoa.id; d.f[`${CHAVE_SUPERVISOR_OBRA}_nome`] = pessoa.nome; if (pessoa.tel?.trim()) d.f[`${CHAVE_SUPERVISOR_OBRA}_tel`] = pessoa.tel.trim(); log(d, `Obra: ${pessoa.nome} é o supervisor de obra`); avisar({ msg: `${pessoa.nome} é o supervisor da obra`, sub: "Valida as tarefas, regista imprevistos e fala com o cliente", kind: "ok" }); }
       else { delete d.f[CHAVE_SUPERVISOR_OBRA]; log(d, "Obra: sem supervisor de obra"); avisar({ msg: "A obra ficou sem supervisor", kind: "" }); }
     },
+    /** 14/12 (Rúben): o gestor da obra (o «Responsável de obra»), escolhido no Estúdio da obra: o nome (os avisos dos agentes), a pessoa do
+     *  RH e o telefone (gestorObra.ts); null tira-o. Pede negocios.obra.planear, como o supervisor. */
+    gestorObra(id: number, pessoa: { id: string; nome: string; tel?: string | null } | null) {
+      if (!exigePerm("obra.planear")) return;
+      const d = deal(id);
+      if ((pessoa?.id ?? null) === (d.f[CHAVE_GESTOR_ID] || null) && (pessoa?.nome ?? "") === (d.f[CHAVE_GESTOR_OBRA] ?? "")) return;
+      delete d.f[CHAVE_GESTOR_ID]; delete d.f[CHAVE_GESTOR_TEL];
+      if (pessoa) { d.f[CHAVE_GESTOR_OBRA] = pessoa.nome; d.f[CHAVE_GESTOR_ID] = pessoa.id; if (pessoa.tel?.trim()) d.f[CHAVE_GESTOR_TEL] = pessoa.tel.trim(); log(d, `Obra: ${pessoa.nome} é o gestor da obra`); avisar({ msg: `${pessoa.nome} é o gestor da obra`, sub: "Recebe os avisos dos agentes e vê a obra em «As minhas obras»", kind: "ok" }); }
+      else { delete d.f[CHAVE_GESTOR_OBRA]; log(d, "Obra: sem gestor"); avisar({ msg: "A obra ficou sem gestor", kind: "" }); }
+    },
     abrirRetificacao(id: number) { S.view = "negocio"; S.deal = id; S.op = null; },
     /** Volta a emitir a encomenda de cliente no Inventário (se não chegou lá ao validar o pagamento). */
     emitirEc(id: number) {
@@ -6267,6 +6278,8 @@ export function acoes(S: Estado, avisar: Avisar, run: (fn: () => void) => void, 
       const fat = DA_LEAD.find(([, lead]) => lead === k)?.[0];
       if (fat && !d.fin.pago && (!d.f[fat]?.trim() || d.f[fat] === d.f[k])) d.f[fat] = v.trim();
       d.f[k] = v;
+      // 14/12: o «Responsável de obra» escrito à mão (só o nome): a pessoa e o telefone do gestor escolhido antes já não são dele
+      if (k === CHAVE_GESTOR_OBRA) { delete d.f[CHAVE_GESTOR_ID]; delete d.f[CHAVE_GESTOR_TEL]; }
       // 19/11 (auditoria): o resultado da chamada escrito na Lead («Tudo na chamada», ou o que a análise da chamada preencheu) regista-a:
       // o negócio passa a Contacto, como no «Registar chamada»
       if (k === "resultado" && v.trim() && d.fase === 0 && !d.perdido && !d.anulado) {

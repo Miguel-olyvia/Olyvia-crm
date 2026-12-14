@@ -9,6 +9,7 @@ import { CODIGO_APROVAR_PO, CODIGO_BASE, CODIGO_VER_PLANO, PERMS_DIRECAO_EXTRA, 
 import { RESPONSAVEL_OBRA, definirViaturaObra } from "../obraOps";
 import { definirResponsaveisObra } from "../campos";
 import { definirSupervisoresMedidas } from "../supervisoresMedidas";
+import { definirGestoresDaOrg } from "../gestorObra";
 
 // 10/12 (desempenho): MeusPapeis e papeisDoLido vivem em papeisLidos.ts, sem o motor: o guarda da rota /negocios (useTemPapelNegocio)
 // usa-os em todas as páginas e trazia o motor, o catálogo e os dados da Mudelar para o arranque.
@@ -139,6 +140,8 @@ export function aplicarGestoresObra(L: readonly GestorObra[]): void {
   definirResponsaveisObra(L.map((g) => g.nome));
   // 23/11 (M7): quem mede/retifica é o supervisor de obra: os mesmos (perfil com negocios.obra.planear) entram em «Quem vai medir»
   definirSupervisoresMedidas(L.flatMap((g) => (g.id ? [{ id: g.id, n: g.nome }] : [])));
+  // 14/12: os mesmos vêm primeiro ao escolher o gestor da obra (GestorDaObra.tsx)
+  definirGestoresDaOrg(L.flatMap((g) => (g.id ? [g.id] : [])));
 }
 
 const DIRECAO_V1 = PERMS_PAPEL.direcao;
@@ -159,5 +162,6 @@ export function reporNomesPapeis(): void {
   definirResponsavelObra(null);
   definirResponsaveisObra(null);
   definirSupervisoresMedidas(null);
+  definirGestoresDaOrg(null);
   definirViaturaObra(undefined);
 }

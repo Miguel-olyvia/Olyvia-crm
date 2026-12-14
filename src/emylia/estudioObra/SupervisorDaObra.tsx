@@ -79,7 +79,7 @@ export function SupervisorDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
       <AnimatePresence initial={false}>
         {planeia && escolher && (
           <motion.div initial={reduzir ? false : { opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-            <EscolherSupervisor atual={id} escolher={escolherPessoa} fechar={() => setEscolher(false)} />
+            <EscolherPessoaRh atual={id} escolher={escolherPessoa} fechar={() => setEscolher(false)} />
           </motion.div>
         )}
       </AnimatePresence>
@@ -87,8 +87,11 @@ export function SupervisorDaObra({ ctx, d }: { ctx: Ctx; d: Negocio }) {
   );
 }
 
-/** A escolha da pessoa do RH (só montada ao abrir: lê o RH, usePessoas). */
-function EscolherSupervisor({ atual, escolher, fechar }: { atual: string | null; escolher: (x: CandidatoSupervisor | null) => void; fechar: () => void }) {
+/** 14/12: o que muda entre a escolha do supervisor e a do gestor da obra (GestorDaObra.tsx). */
+export interface OpcoesEscolha { primeiro?: (x: CandidatoSupervisor) => boolean; tituloPrimeiro?: string; tirar?: string; nota?: string }
+
+/** A escolha da pessoa do RH (só montada ao abrir: lê o RH, usePessoas). Por omissão, a do supervisor de obra. */
+export function EscolherPessoaRh({ atual, escolher, fechar, opcoes = {} }: { atual: string | null; escolher: (x: CandidatoSupervisor | null) => void; fechar: () => void; opcoes?: OpcoesEscolha }) {
   const { pessoas, loading } = usePessoas();
   const [q, setQ] = useState("");
   const hoje = new Date().toISOString().slice(0, 10);
@@ -96,7 +99,10 @@ function EscolherSupervisor({ atual, escolher, fechar }: { atual: string | null;
     .filter((p) => !p.data_saida || p.data_saida >= hoje)
     .map((p) => ({ id: p.id, nome: (p.nome_completo || `${p.primeiro_nome ?? ""} ${p.apelido ?? ""}`).trim(), cargo: p.cargo ?? null, tel: p.telefone_trabalho ?? null }))
     .filter((p) => !!p.nome), [pessoas, hoje]);
-  const { supervisao, outras } = candidatosSupervisor(todos.filter((x) => x.id !== atual), q);
+  const grupos0 = candidatosSupervisor(todos.filter((x) => x.id !== atual), q);
+  const { supervisao, outras } = opcoes.primeiro
+    ? { supervisao: [...grupos0.supervisao, ...grupos0.outras].filter(opcoes.primeiro).sort((a, b) => a.nome.localeCompare(b.nome, "pt")), outras: [...grupos0.supervisao, ...grupos0.outras].filter((x) => !opcoes.primeiro!(x)).sort((a, b) => a.nome.localeCompare(b.nome, "pt")) }
+    : grupos0;
   const id = atual;
   const escolherPessoa = escolher;
   return (
@@ -108,7 +114,7 @@ function EscolherSupervisor({ atual, escolher, fechar }: { atual: string | null;
           className="h-11 w-full rounded-xl border border-input bg-background pl-9 pr-3 text-[15px] outline-none focus:border-primary focus:ring-2 focus:ring-primary/20" />
       </label>
       <div className="max-h-72 space-y-3 overflow-y-auto pr-1">
-        {[{ t: "Supervisores e encarregados", L: supervisao }, { t: supervisao.length ? "Outras pessoas" : "Pessoas do RH", L: outras }].filter((g) => g.L.length).map((g) => (
+        {[{ t: opcoes.tituloPrimeiro ?? "Supervisores e encarregados", L: supervisao }, { t: supervisao.length ? "Outras pessoas" : "Pessoas do RH", L: outras }].filter((g) => g.L.length).map((g) => (
           <div key={g.t}>
             <p className="px-1 pb-1 text-xs font-semibold uppercase tracking-[0.12em] text-muted-foreground">{g.t}</p>
             <ul className="space-y-1">
@@ -129,10 +135,10 @@ function EscolherSupervisor({ atual, escolher, fechar }: { atual: string | null;
         {!supervisao.length && !outras.length && <p className="px-1 text-sm text-muted-foreground">{loading ? "A carregar as pessoas do RH…" : todos.length ? "Ninguém com esse nome ou cargo." : "Sem pessoas no RH (ou sem acesso ao RH)."}</p>}
       </div>
       <div className="flex flex-wrap justify-between gap-2">
-        {id ? <Button type="button" variant="ghost" className="min-h-10 rounded-full text-destructive" onClick={() => escolherPessoa(null)}><X className="mr-1 h-4 w-4" aria-hidden="true" />Tirar o supervisor</Button> : <span />}
+        {id ? <Button type="button" variant="ghost" className="min-h-10 rounded-full text-destructive" onClick={() => escolherPessoa(null)}><X className="mr-1 h-4 w-4" aria-hidden="true" />{opcoes.tirar ?? "Tirar o supervisor"}</Button> : <span />}
         <Button type="button" variant="ghost" className="min-h-10 rounded-full" onClick={fechar}>Fechar</Button>
       </div>
-      <p className="text-xs text-muted-foreground">A conta da pessoa precisa de entrar nas Operações (perfil com negocios.obra.executar) para validar e registar.</p>
+      <p className="text-xs text-muted-foreground">{opcoes.nota ?? "A conta da pessoa precisa de entrar nas Operações (perfil com negocios.obra.executar) para validar e registar."}</p>
     </div>
   );
 }
