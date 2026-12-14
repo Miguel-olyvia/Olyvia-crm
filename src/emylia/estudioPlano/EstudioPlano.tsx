@@ -639,7 +639,7 @@ export function EstudioPlano({ ctx, d, fechar, voltar = "Voltar ao negócio" }: 
               {/* 25/11: o que o gestor mudou ao plano gerado (ao vivo) e os registos de cada validação */}
               {/* 26/11 (etapa 5): o que a Olyvia aprendeu (e o que mudou neste plano por isso) */}
               <AprendizagemOlyvia S={ctx.S} d={d} />
-              <AntesDepoisPlano d={d} />
+              <AntesDepoisPlano d={d} S={ctx.S} />
             </div>
           </main>
 

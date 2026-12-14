@@ -755,7 +755,7 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
               {/* 25/11: o plano gerado e o validado (os registos de cada validação, para aprender) */}
               {/* 26/11 (etapa 5): o que a Olyvia aprendeu com as obras da empresa */}
               <AprendizagemOlyvia S={ctx.S} d={d} />
-              <AntesDepoisPlano d={d} />
+              <AntesDepoisPlano d={d} S={ctx.S} />
                   </>}
                   {aba === "execucao" && <Execucao ctx={ctx} d={d} dias={dias} abrir={(ti) => setPainel({ k: "tarefa", ti })} />}
                   {aba === "diario" && <DiarioObra d={d} ir={ir} dias={dias} />}

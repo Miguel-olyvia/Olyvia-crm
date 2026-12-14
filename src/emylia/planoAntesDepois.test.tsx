@@ -83,7 +83,8 @@ describe("o antes e depois do plano", () => {
     expect(abrir.textContent).toMatch(/\d+ mudanças? · \d+ lugar/);
     fireEvent.click(abrir);
     expect(screen.getByRole("heading", { name: "O plano gerado e o validado" })).toBeTruthy();
-    expect(screen.getByText(/Até agora:/).closest("p")!.textContent).toMatch(/mudanças? de ordem/);
+    // os números em cartões: o total e a mudança de lugar
+    expect(screen.getByRole("list", { name: "As mudanças em números" }).textContent).toMatch(/\d+mudanças?.*\d+lugar/);
     unmount();
     A.aprovarPlano(d.id);
     render(<AntesDepoisPlano d={d} />);

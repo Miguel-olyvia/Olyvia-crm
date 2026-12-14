@@ -1,22 +1,78 @@
 // 25/11 (Rúben: «queremos ter um gestor de obra a validar realmente este plano, e depois registar o histórico do antes e depois para
 // aprendermos»). O que o gestor mudou ao plano que o motor gerou do orçamento: ao vivo, enquanto valida (o plano por aprovar), e os registos
 // de cada validação, guardados no negócio (planoAntesDepois.ts).
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronDown, GraduationCap, History } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { TECS, type Negocio } from "../motor";
+import { TECS, type Estado, type Negocio, type Plano } from "../motor";
 import { ROTULO_ALTERACAO, rotuloAcao, type Alteracao } from "../historicoPlano";
 import { useAprendizagemObra, useHistoricoObra } from "../real/historicoObraReal";
 import { ROTULO_DIFERENCA, diferencasPlano, geradoDe, resumoDiferencas, retratoTarefas, type Diferenca, type RegistoPlano } from "../planoAntesDepois";
 import { SecaoTarefa } from "../estudioPlano/SecaoTarefa";
-import { nomeCurtoTarefa } from "./planoVivo";
-import { porTarefa, resumoCurto } from "./antesDepoisVista";
+import { dataDoDia, nomeCurtoTarefa } from "./planoVivo";
+import { dataCurta } from "../planoObra";
+import { listaDoCatalogo } from "../aprendizagemPlano";
+import { difMicro, linhaDe, microVazia, numerosDe, porTarefa, ptNum, resumoCurto, resumoMicro, type DifMicro } from "./antesDepoisVista";
 
 const nomeTec = (id: string | null) => TECS.find((x) => x.id === id)?.n ?? "por atribuir";
+/** O dia do plano (0 = o primeiro) por extenso: «qui, 10 dez». Sem o início do plano, fica «dia N». */
+const dataPor = (p: Plano) => (k: number): string | null => { const t = dataDoDia(p, k); return t ? dataCurta(t) : null; };
+
+/** 14/12: os números no topo, em cartões pequenos (como na Aprendizagem). */
+function Numeros({ l }: { l: Diferenca[] }) {
+  return (
+    <ul aria-label="As mudanças em números" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+      {numerosDe(l).map((n) => (
+        <li key={n.rot} className="rounded-2xl bg-muted/40 p-3">
+          <span className="block text-2xl font-semibold tabular-nums">{n.v}</span>
+          <span className="block text-xs text-muted-foreground">{n.rot}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Uma mudança: a etiqueta do tipo, o gerado → o validado e a diferença à vista. Nas microtarefas, quantas se acrescentaram, tiraram ou
+ *  mudaram, e o detalhe ao abrir. */
+function Linha({ x, data, micro }: { x: Diferenca; data?: (k: number) => string | null; micro?: DifMicro | null }) {
+  const L = linhaDe(x, data);
+  const etiqueta = <span className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">{ROTULO_DIFERENCA[x.tipo]}</span>;
+  if (x.tipo === "microtarefas" && micro) {
+    return (
+      <li className="min-w-0">
+        <details className="group">
+          <summary className="flex min-h-11 cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 py-1">
+            {etiqueta}
+            <span className="min-w-0 flex-1 font-medium">{resumoMicro(micro)}</span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+          </summary>
+          <ul className="space-y-0.5 pb-1 pl-1 text-[14px]">
+            {micro.juntadas.map((n, k) => <li key={`j${k}`} className="flex gap-2"><span aria-hidden="true" className="w-3 shrink-0 font-semibold text-success">+</span><span className="sr-only">Acrescentada: </span><span className="min-w-0 break-words">{n}</span></li>)}
+            {micro.tiradas.map((n, k) => <li key={`t${k}`} className="flex gap-2"><span aria-hidden="true" className="w-3 shrink-0 font-semibold text-destructive">−</span><span className="sr-only">Tirada: </span><span className="min-w-0 break-words text-muted-foreground line-through">{n}</span></li>)}
+            {micro.mudadas.map((n, k) => <li key={`m${k}`} className="flex gap-2"><span aria-hidden="true" className="w-3 shrink-0 font-semibold text-primary">~</span><span className="sr-only">Mudada: </span><span className="min-w-0 break-words">{n}</span></li>)}
+          </ul>
+        </details>
+      </li>
+    );
+  }
+  const catalogo = x.tipo === "microtarefas" && L.antes === "as do Catálogo";
+  return (
+    <li className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 py-1">
+      {etiqueta}
+      <span className="min-w-0 break-words">
+        {L.depois == null
+          ? <span className="text-muted-foreground line-through">{L.antes ?? "—"}</span>
+          : <>{L.antes != null && <><span className="text-muted-foreground">{catalogo ? "as do Catálogo" : L.antes}</span><span aria-hidden="true"> → </span><span className="sr-only"> passa a </span></>}
+            <span className="font-medium">{catalogo ? `${L.depois} próprias da obra` : L.depois}</span></>}
+      </span>
+      {L.dif && <span className={cn("rounded-md px-1.5 text-xs font-medium tabular-nums", L.tom === "sobe" ? "bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200" : "bg-success/10 text-success")}>{L.dif}</span>}
+    </li>
+  );
+}
 
 /** 14/12 (Rúben: a tabela saía do ecrã à direita): as mudanças juntas por tarefa, com o nome curto do plano; uma linha por mudança,
  *  sem rolar para o lado (no telemóvel e no desktop). */
-function Mudancas({ l, dentro = false }: { l: Diferenca[]; dentro?: boolean }) {
+function Mudancas({ l, dentro = false, data, micro }: { l: Diferenca[]; dentro?: boolean; data?: (k: number) => string | null; micro?: (tarefa: string) => DifMicro | null }) {
   const [todas, setTodas] = useState(false);
   if (!l.length) return <p className="text-[15px] text-muted-foreground">Sem mudanças: o plano gerado ficou como estava.</p>;
   const G = porTarefa(l), MAX = 8, ver = todas ? G : G.slice(0, MAX);
@@ -26,22 +82,13 @@ function Mudancas({ l, dentro = false }: { l: Diferenca[]; dentro?: boolean }) {
         {ver.map((g) => (
           <li key={g.nome} className={cn("min-w-0 rounded-2xl p-3", dentro ? "bg-card" : "bg-muted/40")}>
             <p className="flex items-baseline gap-2">
-              <span title={g.nome} className="min-w-0 flex-1 break-words text-[15px] font-medium">{g.curto}</span>
+              <span title={g.nome} className="min-w-0 flex-1 break-words text-[15px] font-semibold">{g.curto}</span>
               <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{g.mudancas.length} {g.mudancas.length === 1 ? "mudança" : "mudanças"}</span>
             </p>
             {g.repetido && <p title={g.nome} className="truncate text-xs text-muted-foreground">{g.nome}</p>}
-            <dl className="mt-1.5 space-y-1 text-[14px]">
-              {g.mudancas.map((x, k) => (
-                <div key={k} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-2">
-                  <dt className="text-muted-foreground">{ROTULO_DIFERENCA[x.tipo]}</dt>
-                  <dd className="min-w-0 break-words">
-                    {x.depois == null
-                      ? <span className="text-muted-foreground line-through">{x.antes ?? "—"}</span>
-                      : <>{x.antes != null && <><span className="text-muted-foreground">{x.antes}</span><span aria-hidden="true"> → </span><span className="sr-only"> passa a </span></>}<span className="font-medium">{x.depois}</span></>}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <ul className="mt-1 text-[14px]">
+              {g.mudancas.map((x, k) => <Linha key={k} x={x} data={data} micro={x.tipo === "microtarefas" ? micro?.(x.tarefa) : null} />)}
+            </ul>
           </li>
         ))}
       </ul>
@@ -66,7 +113,7 @@ function Registo({ r, aberto: a0 = false }: { r: RegistoPlano; aberto?: boolean 
         </span>
         <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", aberto && "rotate-180")} aria-hidden="true" />
       </button>
-      {aberto && <div className="px-3 pb-3"><Mudancas l={r.diferencas} dentro /></div>}
+      {aberto && <div className="px-3 pb-3"><Mudancas l={r.diferencas} dentro data={r.inicio ? dataPor({ inicio: r.inicio } as Plano) : undefined} /></div>}
     </li>
   );
 }
@@ -101,14 +148,14 @@ function Alteracoes({ numero, recentes: doEcra }: { numero: number; recentes: Al
                 {a.mudancas.map((m, j) => (
                   <li key={j} className="text-muted-foreground">
                     <span title={m.tarefa} className="text-foreground">{nomeCurtoTarefa(m.tarefa)}</span> · {ROTULO_ALTERACAO[m.tipo]}
-                    {m.detalhe ? <>: <span className="text-foreground">{m.detalhe}</span></> : (m.antes || m.depois) ? <>: {m.antes ?? "—"} → <span className="text-foreground">{m.depois ?? "—"}</span></> : null}
+                    {m.detalhe ? <>: <span className="text-foreground">{ptNum(m.detalhe)}</span></> : (m.antes || m.depois) ? <>: {ptNum(m.antes ?? "—")} → <span className="text-foreground">{ptNum(m.depois ?? "—")}</span></> : null}
                   </li>
                 ))}
               </ul>
             </li>
           ))}
           {l.length > quantas && (
-            <li><button type="button" onClick={() => setQuantas((n) => n + 50)} className="min-h-9 rounded-full px-3 text-sm font-medium text-primary hover:bg-primary/10">Ver mais {Math.min(50, l.length - quantas)}</button></li>
+            <li><button type="button" onClick={() => setQuantas((n) => n + 50)} className="min-h-11 rounded-full px-3 text-sm font-medium text-primary hover:bg-primary/10">Ver mais {Math.min(50, l.length - quantas)}</button></li>
           )}
         </ol>
       )}
@@ -116,14 +163,32 @@ function Alteracoes({ numero, recentes: doEcra }: { numero: number; recentes: Al
   );
 }
 
-/** As mudanças face ao plano gerado (ao vivo, com o plano por aprovar) e os registos das validações. */
-export function AntesDepoisPlano({ d, aoVivo = true }: { d: Negocio; aoVivo?: boolean }) {
+/** As mudanças face ao plano gerado (ao vivo, com o plano por aprovar) e os registos das validações. `S` (o Catálogo) para dizer o que
+ *  mudou nas microtarefas: sem ele, só quantas eram e quantas são. */
+export function AntesDepoisPlano({ d, S, aoVivo = true }: { d: Negocio; S?: Estado | null; aoVivo?: boolean }) {
   const p = d.obra.plano, alts = d.obra.mudancasPlano ?? [];
   // 11/12 (20270138500000): na obra leve da lista vem só o último «aprovado»: os registos todos leem-se da base
   const regs = useAprendizagemObra(d.id, !!d.obra._leve, d.obra.aprendizagem ?? []);
-  const gerado = p ? geradoDe(p) : null;
-  // 25/11: também com a obra aprovada ou em curso (o supervisor valida o plano já na gestão da obra)
-  const vivo = aoVivo && p && p.estado !== "concluída" && gerado ? diferencasPlano(gerado, retratoTarefas(p), nomeTec) : null;
+  // 14/12 (Rúben: «as do C… não diz nada»): nas tarefas que tinham as microtarefas do Catálogo, o que o gestor acrescentou, tirou ou mudou.
+  // A lista só fixada na obra (sem nada mudado) não é uma mudança ao plano gerado.
+  // a chave do que conta (o plano muda no lugar: a referência não chega)
+  const chave = p ? `${p.estado}|${p.inicio ?? ""}|` + p.tasks.map((t) => `${t.nome}|${t.tec}|${t.dia}|${t.dur}|${t.h}|${t.fase}|${t.ordem}|${t.corrige}|`
+    + (t.micro ? t.micro.map((m) => `${m.id}:${m.n}:${m.h}:${m.hBase}:${m.dias}:${m.det?.join("/")}`).join(",") : "-")).join(";") : "";
+  const { vivo, micro } = useMemo(() => {
+    const gerado = p ? geradoDe(p) : null;
+    // 25/11: também com a obra aprovada ou em curso (o supervisor valida o plano já na gestão da obra)
+    const todas = aoVivo && p && p.estado !== "concluída" && gerado ? diferencasPlano(gerado, retratoTarefas(p), nomeTec) : null;
+    const M = new Map<string, DifMicro>();
+    if (todas && p && S) {
+      for (const x of todas) {
+        if (x.tipo !== "microtarefas" || x.antes !== "as do Catálogo" || M.has(x.tarefa)) continue;
+        const t = p.tasks.find((y) => y.nome === x.tarefa && y.corrige == null && y.micro);
+        if (!t?.micro) continue;
+        try { M.set(x.tarefa, difMicro(listaDoCatalogo(t, S, p), t.micro)); } catch { /* sem o Catálogo desta tarefa: fica o número */ }
+      }
+    }
+    return { vivo: todas?.filter((x) => !(x.tipo === "microtarefas" && M.has(x.tarefa) && microVazia(M.get(x.tarefa)!))) ?? null, micro: M };
+  }, [chave, S, aoVivo]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!vivo && !regs.length && !alts.length) return null;
   const ultimo = regs.at(-1);
   const resumo = vivo ? resumoCurto(vivo) : ultimo ? `${ultimo.motivo === "aprovado" ? "validado" : "recomeçado"} · ${resumoCurto(ultimo.diferencas)}`
@@ -132,14 +197,12 @@ export function AntesDepoisPlano({ d, aoVivo = true }: { d: Negocio; aoVivo?: bo
     // 14/12 (Rúben: «também numa dropdown, tal como a Aprendizagem»): fechada por omissão, lembrada por conta; o resumo curto no título
     <SecaoTarefa id="plano-gerado" grande preguicosa titulo="O plano gerado e o validado" icone={<GraduationCap />} resumo={resumo}
       className="rounded-3xl cartao px-4 sm:px-5">
-      <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">O que o gestor de obra muda ao plano que o motor gerou do orçamento. Cada alteração fica guardada no histórico da obra, para aprender.</p>
-        {vivo && (
-          <div className="space-y-2">
-            <p className="text-[15px]"><b>Até agora:</b> {vivo.length ? resumoDiferencas(vivo) : "ainda sem mudanças ao plano gerado"}.</p>
-            {vivo.length > 0 && <Mudancas l={vivo} />}
-          </div>
-        )}
+      <div className="space-y-4">
+        {vivo && vivo.length > 0 && <Numeros l={vivo} />}
+        <p className="text-sm text-muted-foreground">
+          {vivo && !vivo.length ? "Ainda sem mudanças ao plano gerado. " : ""}O que o gestor de obra muda ao plano que o motor gerou do orçamento. Cada alteração fica guardada no histórico da obra, para aprender.
+        </p>
+        {vivo && vivo.length > 0 && <Mudancas l={vivo} data={p ? dataPor(p) : undefined} micro={(n) => micro.get(n) ?? null} />}
         {alts.length > 0 && <Alteracoes numero={d.id} recentes={alts} />}
         {regs.length > 0 && (
           <ul className="space-y-2">

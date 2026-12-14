@@ -73,7 +73,7 @@ export function tiposDaTarefa(t: Tarefa, p?: Plano): string[] {
 const H_MIN = 0.25;
 
 /** A lista do Catálogo para a tarefa (sem o que se mudou nesta obra). A preparação vem da lista de sempre (preparacaoDemolicao.ts). */
-function listaDoCatalogo(t: Tarefa, S: Estado, p: Plano): Micro[] {
+export function listaDoCatalogo(t: Tarefa, S: Estado, p: Plano): Micro[] {
   if (ePreparacao(t)) return PREPARACAO_PADRAO.map((n, id) => ({ id, n }));
   const limpa: Tarefa = { ...t, micro: undefined, microMao: undefined, microFixa: undefined, microBase: undefined, areas: undefined, exec: undefined, nomeObra: undefined };
   try { return listaMicro(limpa, S, p); } catch { return []; }
