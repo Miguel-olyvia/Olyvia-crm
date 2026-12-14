@@ -46,7 +46,6 @@ describe("menu do RH: permissões hr.*", () => {
       "/rh-exemplo/processamento-salarial": PERMISSOES_RH.processamento,
       "/rh-exemplo/custos": PERMISSOES_RH.custos,
       "/rh-exemplo/denuncias": PERMISSOES_RH.denuncias,
-      "/rh-exemplo/admissao": PERMISSOES_RH.admissao,
       "/rh-exemplo/documentos": PERMISSOES_RH_EU.documentos,
       "/rh-exemplo/ausencias": PERMISSOES_RH_EU.ausencias,
       "/rh-exemplo/assiduidade": PERMISSOES_RH_EU.assiduidade,
@@ -126,9 +125,9 @@ describe("visibilidade por perfil", () => {
     expect(visiveis("rh-exemplo", tem)).toEqual(["/rh-exemplo/assiduidade-e-ausencias"]);
   });
 
-  it("quem gere denúncias vê a gestão; quem envia convites vê «Ver como a pessoa»", () => {
+  it("quem gere denúncias vê a gestão; «Ver o Portal do colaborador» já não está no menu (14/12)", () => {
     expect(visiveis("rh-exemplo", new Set(["hr.denuncias.gerir"]))).toEqual(["/rh-exemplo/denuncias"]);
-    expect(visiveis("rh-exemplo", new Set(["hr.onboarding.approve"]))).toEqual(["/rh-exemplo/admissao"]);
+    expect(visiveis("rh-exemplo", new Set(["hr.onboarding.approve"]))).toEqual([]);
   });
 });
 

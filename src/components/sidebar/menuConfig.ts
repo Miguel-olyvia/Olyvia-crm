@@ -49,7 +49,6 @@ import {
   Waypoints,
   CarFront,
   History as HistoryIcon,
-  Eye,
   HardHat,
   Boxes,
 } from "lucide-react";
@@ -400,7 +399,8 @@ export const menuSections: MenuSection[] = [
       "/rh-exemplo/contratos",
       "/rh-exemplo/denuncias",
     ],
-    permissions: [...new Set(Object.values(PERMISSOES_RH).flat())],
+    // Sem as de `admissao`: a entrada do índice saiu do menu (14/12) e o grupo não deve aparecer vazio só com elas.
+    permissions: [...new Set(Object.entries(PERMISSOES_RH).filter(([k]) => k !== "admissao").flatMap(([, v]) => v))],
     items: [
       { to: "/rh-exemplo/pessoas", icon: Users, labelKey: "sidebar.rhExemploPessoas", permissions: PERMISSOES_RH.pessoas },
       { to: "/rh-exemplo/organizacao", icon: Network, labelKey: "sidebar.rhExemploOrganizacao", permissions: PERMISSOES_RH.organizacao },
@@ -411,8 +411,7 @@ export const menuSections: MenuSection[] = [
       { to: "/rh-exemplo/custos", icon: Coins, labelKey: "rhCustos.menu", permissions: PERMISSOES_RH.custos },
       // A gestão do canal de denúncias da organização ativa (anónimas e identificadas), com o contador «N por confirmar».
       { to: "/rh-exemplo/denuncias", icon: ShieldAlert, labelKey: "sidebar.rhExemploDenuncias", permissions: PERMISSOES_RH.denuncias, textCounter: "rhDenunciasPorConfirmar" },
-      // Índice dos oito estados da página pública do convite; `exact` para não realçar em `/admissao/configuracao`.
-      { to: "/rh-exemplo/admissao", icon: Eye, labelKey: "sidebar.rhExemploVerComoPessoa", permissions: PERMISSOES_RH.admissao, exact: true },
+      // O índice «Ver o Portal do colaborador» (/rh-exemplo/admissao) saiu do menu (14/12); a rota continua a abrir por endereço.
       // «Campos de admissão» e «Regras de fim de contrato» não têm entrada no menu: abrem por dois botões no cabeçalho da
       // lista de Pessoas, como no ramo de RH real. Os caminhos continuam em `paths` para o grupo se manter aberto nesses ecrãs.
     ],

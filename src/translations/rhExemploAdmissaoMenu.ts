@@ -2,8 +2,8 @@
 // do portal (`rhAdmIdx.*`) e da faixa de pré-visualização no topo do portal. Apenas en/pt.
 export const rhExemploAdmissaoMenuTranslations: Record<"en" | "pt", Record<string, string>> = {
   en: {
-    "sidebar.rhExemploVerComoPessoa": "See the Employee portal (example)",
-    "rhAdmIdx.titulo": "See the Employee portal (example)",
+    "sidebar.rhExemploVerComoPessoa": "See the Employee portal",
+    "rhAdmIdx.titulo": "See the Employee portal",
     "rhAdmIdx.sub": "The eight states of the portal the person opens from the link, each with an example person. Open one to see exactly what they see.",
     "rhAdmIdx.lista": "States of the Employee portal",
     "rhAdmIdx.passo": "State {n} of {total}",
@@ -34,8 +34,8 @@ export const rhExemploAdmissaoMenuTranslations: Record<"en" | "pt", Record<strin
     "rhAdmIdx.e.revogada.ve": "The old link, replaced when HR resent the invitation: the access screen, with a notice to use the latest email.",
   },
   pt: {
-    "sidebar.rhExemploVerComoPessoa": "Ver o Portal do colaborador (exemplo)",
-    "rhAdmIdx.titulo": "Ver o Portal do colaborador (exemplo)",
+    "sidebar.rhExemploVerComoPessoa": "Ver o Portal do colaborador",
+    "rhAdmIdx.titulo": "Ver o Portal do colaborador",
     "rhAdmIdx.sub": "Os oito estados do portal que a pessoa abre pelo link, cada um com uma pessoa de exemplo. Abre um para ver exatamente o que ela vê.",
     "rhAdmIdx.lista": "Estados do Portal do colaborador",
     "rhAdmIdx.passo": "Estado {n} de {total}",

@@ -62,19 +62,17 @@ beforeEach(() => {
 });
 
 describe("o menu de RH de exemplo", () => {
-  it("não tem «Admissões»: Pessoas, Organização e as restantes entradas, com «Ver o Portal do colaborador (exemplo)» no fim", () => {
+  it("não tem «Admissões» nem «Ver o Portal do colaborador» (14/12): Pessoas, Organização e as restantes entradas", () => {
     const destinos = grupo().items.map((i) => i.to);
     expect(destinos).toEqual([
       "/rh-exemplo/pessoas", "/rh-exemplo/organizacao", "/rh-exemplo/assiduidade-e-ausencias", "/rh-exemplo/centros",
-      "/rh-exemplo/documentos/modelos", "/rh-exemplo/processamento-salarial", "/rh-exemplo/custos", "/rh-exemplo/denuncias", "/rh-exemplo/admissao",
+      "/rh-exemplo/documentos/modelos", "/rh-exemplo/processamento-salarial", "/rh-exemplo/custos", "/rh-exemplo/denuncias",
     ]);
     expect(destinos.some((d) => d.includes("tab=admissoes"))).toBe(false);
     expect(grupo().items.some((i) => i.labelKey === "sidebar.rhExemploAdmissoes")).toBe(false);
     expect(grupo().items.some((i) => (i.textCounter as string | undefined) === "rhAdmissoesPorAprovar")).toBe(false);
     expect(entrada("/rh-exemplo/denuncias").textCounter).toBe("rhDenunciasPorConfirmar");
-    expect(entrada("/rh-exemplo/admissao").labelKey).toBe("sidebar.rhExemploVerComoPessoa");
-    // 03/11: «Ver como a pessoa» com a regra de podeVerAdmissoes (PessoasRh), e já nada com users.view.
-    expect(entrada("/rh-exemplo/admissao").permissions).toEqual(["hr.pessoas.convite.enviar", "hr.onboarding.approve"]);
+    expect(grupo().items.some((i) => i.labelKey === "sidebar.rhExemploVerComoPessoa")).toBe(false);
     expect(grupo().items.some((i) => i.permission === "users.view" || i.permissions?.includes("users.view"))).toBe(false);
   });
 
@@ -115,12 +113,6 @@ describe("o menu de RH de exemplo", () => {
     }
   });
 
-  it("«Ver o Portal do colaborador» só realça no índice, não no ecrã de configuração da admissão", () => {
-    const indice = entrada("/rh-exemplo/admissao");
-    expect(itemAtivo(indice, "/rh-exemplo/admissao")).toBe(true);
-    expect(itemAtivo(indice, "/rh-exemplo/admissao/configuracao")).toBe(false);
-  });
-
   it("as outras entradas realçam como antes (caminho igual ou a começar por ele)", () => {
     const centros = entrada("/rh-exemplo/centros");
     expect(itemAtivo(centros, "/rh-exemplo/centros")).toBe(true);
@@ -142,10 +134,10 @@ describe("o menu de RH de exemplo", () => {
   });
 });
 
-describe("o índice «Ver o Portal do colaborador (exemplo)»", () => {
+describe("o índice «Ver o Portal do colaborador» (fora do menu; a rota fica)", () => {
   it("lista os 8 estados, cada um com pessoa de exemplo, o que a pessoa vê e «Abrir» para o portal do token certo", () => {
     renderEm("/rh-exemplo/admissao");
-    expect(screen.getByRole("heading", { level: 1, name: /Ver o Portal do colaborador \(exemplo\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: /^Ver o Portal do colaborador$/ })).toBeInTheDocument();
     const cartoes = within(screen.getByRole("list", { name: "Estados do Portal do colaborador" })).getAllByRole("listitem");
     expect(cartoes).toHaveLength(8);
     expect(ESTADOS_CONVITE.map((e) => e.token)).toEqual(["lara", "exemplo", "devolvida", "submetida", "contrato", "assinado", "expirada", "revogada"]);

@@ -74,7 +74,7 @@ describe("o menu do canal de denúncias", () => {
     expect(entrada.permissions).toBeUndefined();
     expect(entrada.icon).toBe(Megaphone);
     mostrar("rh-exemplo-eu");
-    expect(screen.getByText("A minha área (exemplo)")).toBeInTheDocument();
+    expect(screen.getByText("A minha área")).toBeInTheDocument();
     expect(botao("Denúncias")).toBeInTheDocument();
     expect(screen.queryByText("Denunciar")).not.toBeInTheDocument();
     expect(screen.queryByText("As minhas denúncias")).not.toBeInTheDocument();

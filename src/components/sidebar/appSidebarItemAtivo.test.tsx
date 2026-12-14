@@ -62,7 +62,8 @@ describe("o item realçado do menu lateral acompanha o endereço", () => {
     );
     expect(screen.queryAllByText("Admissões")).toHaveLength(0);
     expect(screen.queryAllByText(/por aprovar/)).toHaveLength(0);
-    expect(screen.getAllByText("Ver o Portal do colaborador (exemplo)").length).toBeGreaterThan(0);
+    // 14/12: «Ver o Portal do colaborador» saiu do menu lateral (a rota fica).
+    expect(screen.queryAllByText(/Ver o Portal do colaborador/)).toHaveLength(0);
     expect(screen.getAllByText("Organização").length).toBeGreaterThan(0);
   });
 

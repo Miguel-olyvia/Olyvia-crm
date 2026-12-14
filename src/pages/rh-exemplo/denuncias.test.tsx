@@ -99,7 +99,7 @@ describe("A minha área > Denúncias: a página", () => {
     expect(screen.getByText("Organização: Olyvia Retail (exemplo)")).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^As minhas \(identificadas\)/, selected: true })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: /^Anónimas \(acompanhar com código\)/ })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "A minha área (exemplo)" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "A minha área" })).toBeInTheDocument();
     const primarios = screen.getAllByRole("button").filter((b) => b.className.includes("bg-primary"));
     expect(primarios).toHaveLength(1);
     expect(primarios[0]).toHaveAccessibleName("Nova denúncia");
