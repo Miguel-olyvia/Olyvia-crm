@@ -18,6 +18,7 @@ import { useCompany } from "@/contexts/CompanyContext";
 import { captureFlowError } from "@/lib/observability/captureFlowError";
 import { getFriendlyErrorMessage } from "@/utils/friendlyError";
 import { hrFrom, hrRpc, isPermissionError } from "@/lib/hr/hrDb";
+import { lerTodasAsPaginas } from "@/lib/hr/lerTodasAsPaginas";
 import type { AusenciaDecisao, AusenciaDia, AusenciaPedido } from "@/types/hrAusencias";
 
 // SEM `motivo`: a coluna fica sem SELECT directo para authenticated (migration
@@ -142,25 +143,38 @@ export function useAusenciasDaOrganizacao(opcoes: OpcoesOrganizacao = {}) {
       setPendentesRecusado(lidos.recusado);
       setPendentesErro(lidos.erro);
 
-      const { data: linhasDecisao, error: erroDecisao } = await hrFrom(
-        "pessoas_ausencias_pedido_decisoes",
-      )
-        .select(COLUNAS_DECISAO)
-        .eq("organization_id", orgId)
-        .order("decidido_em", { ascending: true })
-        .limit(2000);
+      // PAGINADA ate ao mesmo tecto de 2000: o `.limit(2000)` sozinho parava nas 1000 do PostgREST, em silencio.
+      // `id` desempata `decidido_em` para as paginas nao repetirem nem saltarem linhas.
+      const { data: linhasDecisao, error: erroDecisao } = await lerTodasAsPaginas<AusenciaDecisao>(
+        (de, ate) =>
+          hrFrom("pessoas_ausencias_pedido_decisoes")
+            .select(COLUNAS_DECISAO)
+            .eq("organization_id", orgId)
+            .order("decidido_em", { ascending: true })
+            .order("id", { ascending: true })
+            .range(de, ate),
+        2000,
+      );
       if (erroDecisao && !isPermissionError(erroDecisao)) {
         captureFlowError(erroDecisao, "hr-ausencias-load");
       }
       setDecisoes((linhasDecisao ?? []) as AusenciaDecisao[]);
 
       if (ano) {
-        const { data: linhasDia, error: erroDia } = await hrFrom("pessoas_ausencias_dias")
-          .select(COLUNAS_DIA)
-          .eq("organization_id", orgId)
-          .gte("data", `${ano}-01-01`)
-          .lte("data", `${ano}-12-31`)
-          .limit(20000);
+        // PAGINADA ate ao mesmo tecto de 20000: o `.limit(20000)` sozinho parava nas 1000 do PostgREST (um ano de ferias
+        // de uma organizacao media ja passa) e o mapa anual ficava sem dias, em silencio. Ordem estavel (data, `id`).
+        const { data: linhasDia, error: erroDia } = await lerTodasAsPaginas<AusenciaDia>(
+          (de, ate) =>
+            hrFrom("pessoas_ausencias_dias")
+              .select(COLUNAS_DIA)
+              .eq("organization_id", orgId)
+              .gte("data", `${ano}-01-01`)
+              .lte("data", `${ano}-12-31`)
+              .order("data", { ascending: true })
+              .order("id", { ascending: true })
+              .range(de, ate),
+          20000,
+        );
         if (erroDia && !isPermissionError(erroDia)) captureFlowError(erroDia, "hr-ausencias-load");
         setDias((linhasDia ?? []) as AusenciaDia[]);
       } else {
