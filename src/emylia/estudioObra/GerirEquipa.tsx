@@ -46,7 +46,9 @@ const FOLHA = cn(
   "max-sm:data-[state=closed]:slide-out-to-bottom-full max-sm:data-[state=closed]:slide-out-to-left-0 max-sm:data-[state=closed]:zoom-out-100",
 );
 
-const tecDe = (id: string) => TECS.find((x) => x.id === id || x.pessoaRhId === id) as FichaTecnico | undefined;
+/** O registo vivo dos técnicos (TECS) com o tipo das fichas: é o mesmo array (equipa/tecnicos.ts: TECNICOS). */
+const FICHAS = TECS as FichaTecnico[];
+const tecDe = (id: string) => FICHAS.find((x) => x.id === id || x.pessoaRhId === id);
 const nomeDe = (id: string) => tecDe(id)?.n ?? "Pessoa sem ficha de técnico";
 /** Os ofícios do técnico pelos perfis do Catálogo (há nomes com « · » dentro: «Pladurista · tetos e divisórias»); sem perfis, o rótulo. */
 function oficiosDe(t: FichaTecnico | undefined, nomes: ReadonlyMap<string, string>): string[] {
@@ -308,11 +310,11 @@ function JuntarExistentes({ e, nomes, equipas, diasOcupados }: { e: EquipaObra; 
       return x ? { id: x.id, nome: x.nome } : null;
     };
     const ids = new Set<string>();
-    const tecnicos = TECS.filter((t) => !e.membros.includes(t.id)).map((t): Candidato => {
+    const tecnicos = FICHAS.filter((t) => !e.membros.includes(t.id)).map((t): Candidato => {
       const p = porId.get(t.pessoaRhId ?? t.id);
       ids.add(t.pessoaRhId ?? t.id); ids.add(t.id);
       return {
-        id: t.id, nome: t.n, oficios: oficiosDe(t as FichaTecnico, nomes), tecnico: true, equipa: outra(t.id), diasOcupados: diasOcupados(t.id),
+        id: t.id, nome: t.n, oficios: oficiosDe(t, nomes), tecnico: true, equipa: outra(t.id), diasOcupados: diasOcupados(t.id),
         tel: (p?.telefone_trabalho ?? t.tel ?? "").trim() || undefined, email: (p?.email_trabalho ?? "").trim() || undefined,
         temConta: p?.estadoAcesso === "ativo", cargo: p?.cargo ?? undefined,
       };

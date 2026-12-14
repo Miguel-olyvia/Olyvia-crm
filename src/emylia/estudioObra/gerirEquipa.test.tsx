@@ -102,7 +102,8 @@ describe("a janela da equipa", () => {
   });
 
   it("os ofícios vêm dos perfis do Catálogo (nomes com « · » ficam inteiros), com maiúscula e no máximo 4 à vista", () => {
-    TECS.push({ ...TECS.find((x) => x.id === "ma")!, id: "t-muitos", n: "Gil Muitos", perfis: ["pladur", "a1", "a2", "a3", "a4"], perfilId: "pladur" });
+    const fichas = TECS as FichaTecnico[];
+    fichas.push({ ...fichas.find((x) => x.id === "ma")!, id: "t-muitos", n: "Gil Muitos", perfis: ["pladur", "a1", "a2", "a3", "a4"], perfilId: "pladur" });
     definirEquipasObra([{ id: "eq-a", nome: "Assimporgás", membros: ["ma", "t-muitos"], ativa: true }], "local");
     abrir({ oficios: [{ id: "pladur", n: "Pladurista · tetos e divisórias" }, { id: "a1", n: "técnico de som" }, { id: "a2", n: "B" }, { id: "a3", n: "C" }, { id: "a4", n: "D" }] });
     const gil = within(screen.getByText("Gil Muitos").closest("li")!).getByRole("list", { name: "Ofícios" });
