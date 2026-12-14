@@ -109,3 +109,35 @@ describe("Visao geral: cartoes removidos", () => {
     expect(screen.queryByText("hr.visaoGeral.cards.despesas")).toBeNull();
   });
 });
+
+describe("Visao geral: textos dos cartoes (14/12)", () => {
+  it("Ponto e Folha de horas sem permissao dizem «Sem acesso», como Ausencias, e nunca «Em construcao»", () => {
+    render(
+      <PessoaVisaoGeralTab
+        pessoa={PESSOA} reportaANome={null} entidadeLegalNome={null} vinculos={[]} horarioRealizado={[]} retribuicao={null}
+        podeVerRealizado={false} podeVerAusencias={false} podeVerRetribuicao onAbrirSeparador={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: /^hr\.visaoGeral\.cards\.ponto/ }).textContent).toContain("hr.semAcesso");
+    expect(screen.getByRole("button", { name: /^hr\.visaoGeral\.cards\.folhaHoras/ }).textContent).toContain("hr.semAcesso");
+    expect(screen.queryByText("hr.emConstrucao.title")).toBeNull();
+  });
+
+  it("o cartao da retribuicao mostra o valor em euros, formatado", () => {
+    const retribuicao = { valor_base: 1250.5, moeda: "EUR" } as never;
+    render(
+      <PessoaVisaoGeralTab
+        pessoa={PESSOA} reportaANome={null} entidadeLegalNome={null} vinculos={[]} horarioRealizado={[]} retribuicao={retribuicao}
+        podeVerRealizado podeVerAusencias={false} podeVerRetribuicao onAbrirSeparador={vi.fn()}
+      />,
+    );
+    const texto = (screen.getByRole("button", { name: "hr.visaoGeral.cards.compensacoes" }).textContent ?? "").replace(/\s/g, " ");
+    expect(texto).toContain("1250,50 €".replace(/\s/g, " "));
+    expect(texto).not.toContain("EUR");
+  });
+
+  it("o cartao Ativos diz «Ver em Custo»", () => {
+    montar();
+    expect(screen.getByRole("button", { name: /hr\.visaoGeral\.cards\.activos/ }).textContent).toContain("hr.visaoGeral.verEmCusto");
+  });
+});

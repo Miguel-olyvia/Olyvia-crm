@@ -31,6 +31,7 @@ import { useTranslation } from "@/hooks/useTranslation";
 import { useAusenciasDaPessoa } from "@/components/rh-exemplo/hooks/useAusenciasDaPessoa";
 import { useEquipamentosCusto } from "@/components/rh-exemplo/hooks/useEquipamentosCusto";
 import { formatarDuracao, hojeIso, minutosPrevistosNoMes } from "@/components/rh-exemplo/lib/assiduidade";
+import { euros } from "@/components/rh-exemplo/custo/formato";
 import type { DiaSemana, HorarioRealizado, Pessoa, PessoaRetribuicao, PessoaVinculo } from "@/components/rh-exemplo/tipos";
 
 interface PessoaVisaoGeralTabProps {
@@ -119,12 +120,15 @@ function CartaoComDados({
   valor,
   ariaLabel,
   onAbrir,
+  acao,
 }: {
   labelKey: string;
   icon: typeof Clock;
   valor: string;
   ariaLabel: string;
   onAbrir: () => void;
+  /** Texto curto do destino (ex.: «Ver em Custo»), por baixo do valor. */
+  acao?: string;
 }) {
   const { t } = useTranslation();
   return (
@@ -145,6 +149,7 @@ function CartaoComDados({
       </CardHeader>
       <CardContent className="px-[18px] pb-[18px]">
         <p className="text-[15px] font-semibold leading-snug tabular-nums">{valor}</p>
+        {acao && <p className="mt-1.5 text-[13px] font-semibold text-primary">{acao} <span aria-hidden="true">→</span></p>}
       </CardContent>
     </button>
   );
@@ -254,7 +259,14 @@ export function PessoaVisaoGeralTab({
             onAbrir={() => onAbrirSeparador("planeamento")}
           />
         ) : (
-          <CartaoVazio labelKey="hr.visaoGeral.cards.ponto" icon={Clock} />
+          // 14/12: sem permissão diz «Sem acesso», como o cartão Ausências (antes dizia «Em construção»).
+          <CartaoComDados
+            labelKey="hr.visaoGeral.cards.ponto"
+            icon={Clock}
+            valor={t("hr.semAcesso")}
+            ariaLabel={`${t("hr.visaoGeral.cards.ponto")}: ${t("hr.semAcesso")}`}
+            onAbrir={() => onAbrirSeparador("planeamento")}
+          />
         )}
 
         <CartaoComDados
@@ -291,15 +303,22 @@ export function PessoaVisaoGeralTab({
             onAbrir={() => onAbrirSeparador("planeamento")}
           />
         ) : (
-          <CartaoVazio labelKey="hr.visaoGeral.cards.folhaHoras" icon={ListChecks} />
+          <CartaoComDados
+            labelKey="hr.visaoGeral.cards.folhaHoras"
+            icon={ListChecks}
+            valor={t("hr.semAcesso")}
+            ariaLabel={`${t("hr.visaoGeral.cards.folhaHoras")}: ${t("hr.semAcesso")}`}
+            onAbrir={() => onAbrirSeparador("planeamento")}
+          />
         )}
 
         <CartaoComDados
           labelKey="hr.visaoGeral.cards.activos"
           icon={Laptop}
           valor={valorActivos}
-          ariaLabel={`${t("hr.visaoGeral.cards.activos")}: ${valorActivos}`}
+          ariaLabel={`${t("hr.visaoGeral.cards.activos")}: ${valorActivos}. ${t("hr.visaoGeral.verEmCusto")}`}
           onAbrir={() => onAbrirSeparador("custo")}
+          acao={t("hr.visaoGeral.verEmCusto")}
         />
 
         <CartaoComDados
@@ -309,7 +328,9 @@ export function PessoaVisaoGeralTab({
             !podeVerRetribuicao
               ? t("hr.semAcesso")
               : retribuicao
-                ? `${retribuicao.valor_base} ${retribuicao.moeda}`
+                ? retribuicao.moeda === "EUR"
+                  ? euros(Number(retribuicao.valor_base), "—")
+                  : `${retribuicao.valor_base} ${retribuicao.moeda}`
                 : t("hr.visaoGeral.semRetribuicao")
           }
           ariaLabel={t("hr.visaoGeral.cards.compensacoes")}

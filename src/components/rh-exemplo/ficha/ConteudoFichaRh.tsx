@@ -262,10 +262,13 @@ function FichaCompleta({ vizinhas, aoIr, aba, aoMudarAba, ficha, pessoa, aoPront
               />
             }
           />
-          <FaixaProgressoAdmissaoDaFicha resumo={convite.resumo} />
           <Tabs value={abaAtiva} onValueChange={aoMudarAba} className="flex flex-col gap-2">
             <ListaAbasFicha contadores={contadoresDaFicha(ficha)} abaAtiva={abaAtiva} />
             <div className={cn("space-y-4 pt-2", CONTEUDO_FICHA_RH)}>
+              {/* 14/12: a admissão (faixa de progresso, estado do convite, passo do acesso e pendências) só na Visão geral.
+                  A faixa é esta; o cartão «Admissão» da Visão geral já não traz a sua. */}
+              {abaAtiva === "visaoGeral" && (<>
+              <FaixaProgressoAdmissaoDaFicha resumo={convite.resumo} />
               <PessoaConviteAdmissaoEstado
                 pessoaId={pessoa.id} estado={convite} podeEnviar={ctx.hasPermission("hr.pessoas.convite.enviar") && !temConta}
                 podeAprovar={podeAprovar}
@@ -276,6 +279,7 @@ function FichaCompleta({ vizinhas, aoIr, aba, aoMudarAba, ficha, pessoa, aoPront
                 aoConcluir={() => void conclusao.concluirAgora(false)} aConcluir={conclusao.aConcluir} erro={conclusao.erro} emailNaoSaiu={conclusao.emailNaoSaiu}
               />
               <PessoaAdmissaoPendencias pessoaId={pessoa.id} estado={p} />
+              </>)}
               <ConteudoAba
                 ficha={ficha} pessoa={pessoa} ctx={ctx} aoMudarAba={aoMudarAba} aoMudarCargo={aoMudarCargo} resumoConvite={convite.resumo}
               />

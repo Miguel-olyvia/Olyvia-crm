@@ -28,9 +28,11 @@ interface CartaoAdmissaoProps {
   aoRever: (item: ItemPipeline) => void;
   aoAbrirFicha: (pessoaId: string) => void;
   aspeto?: "linha" | "cartao";
+  /** `false` esconde a faixa de progresso (a ficha de /rh-exemplo já mostra a sua por cima do cartão). Por omissão aparece. */
+  comFaixa?: boolean;
 }
 
-export function CartaoAdmissao({ item, podeRever, aoRever, aoAbrirFicha, aspeto = "linha" }: CartaoAdmissaoProps) {
+export function CartaoAdmissao({ item, podeRever, aoRever, aoAbrirFicha, aspeto = "linha", comFaixa = true }: CartaoAdmissaoProps) {
   const { t } = useTranslation();
   const terminado = item.estado === "terminado";
   const frase = fraseDoPortal(t, item.estadoPortal, item.validUntil, item.estado);
@@ -101,7 +103,7 @@ export function CartaoAdmissao({ item, podeRever, aoRever, aoAbrirFicha, aspeto 
         {terminado && <p className="text-muted-foreground">{t("rhAdm.cartao.restrito")}</p>}
       </div>
 
-      <FaixaProgressoAdmissao estado={item.estado} />
+      {comFaixa && <FaixaProgressoAdmissao estado={item.estado} />}
     </li>
   );
 }
