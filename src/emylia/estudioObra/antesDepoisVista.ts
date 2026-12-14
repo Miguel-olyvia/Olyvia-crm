@@ -73,7 +73,9 @@ export function linhaDe(x: Diferenca, data?: (k: number) => string | null): Linh
   if (x.tipo === "duracao") return { ...base, dif: `${comSinal(d)} ${Math.abs(d) === 1 ? "dia" : "dias"}`, tom };
   if (x.tipo === "inicio") {
     const em = (k: number) => data?.(k - 1) ?? `dia ${k}`;
-    return { ...base, antes: em(a), depois: em(b), dif: `${diasTxt(Math.abs(d))} ${d > 0 ? "mais tarde" : "mais cedo"}`, tom };
+    // os dias do plano são de trabalho: com as datas à vista (e um feriado ou um fim de semana pelo meio), diz-se «útil»
+    const n = Math.abs(d), uteis = data ? ` ${n === 1 ? "útil" : "úteis"}` : "";
+    return { ...base, antes: em(a), depois: em(b), dif: `${fmt(n)} ${n === 1 ? "dia" : "dias"}${uteis} ${d > 0 ? "mais tarde" : "mais cedo"}`, tom };
   }
   if (x.tipo === "microtarefas") return { ...base, dif: comSinal(d), tom };
   return base;

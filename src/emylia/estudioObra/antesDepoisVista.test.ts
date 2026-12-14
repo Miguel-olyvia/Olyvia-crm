@@ -45,7 +45,7 @@ describe("O plano gerado e o validado: a vista", () => {
     expect(linhaDe({ tipo: "duracao", tarefa: "x", antes: "3 dias", depois: "1 dia" })).toMatchObject({ dif: "−2 dias", tom: "desce" });
     // o início em data por extenso, com quantos dias andou
     const data = (k: number) => ["seg, 7 dez", "ter, 8 dez", "qua, 9 dez"][k] ?? null;
-    expect(linhaDe({ tipo: "inicio", tarefa: "x", antes: "dia 3", depois: "dia 1" }, data)).toMatchObject({ antes: "qua, 9 dez", depois: "seg, 7 dez", dif: "2 dias mais cedo" });
+    expect(linhaDe({ tipo: "inicio", tarefa: "x", antes: "dia 3", depois: "dia 1" }, data)).toMatchObject({ antes: "qua, 9 dez", depois: "seg, 7 dez", dif: "2 dias úteis mais cedo" });
     expect(linhaDe({ tipo: "inicio", tarefa: "x", antes: "dia 20", depois: "dia 21" })).toMatchObject({ antes: "dia 20", depois: "dia 21", dif: "1 dia mais tarde" });
     expect(linhaDe({ tipo: "tecnico", tarefa: "x", antes: "Paulo", depois: "Sérgio" })).toEqual({ tipo: "tecnico", antes: "Paulo", depois: "Sérgio" });
   });

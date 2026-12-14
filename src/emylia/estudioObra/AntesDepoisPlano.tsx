@@ -108,7 +108,7 @@ function Registo({ r, aberto: a0 = false }: { r: RegistoPlano; aberto?: boolean 
       <button type="button" aria-expanded={aberto} onClick={() => setAberto((x) => !x)}
         className="flex min-h-11 w-full items-center gap-3 px-3 py-2 text-left">
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-medium">{r.motivo === "aprovado" ? "Validado" : "Recomeçado (teste)"} · {resumoDiferencas(r.diferencas)}</span>
+          <span className="block text-[15px] font-medium">{r.motivo === "aprovado" ? "Validado" : "Recomeçado (teste)"} · {r.diferencas.length ? resumoDiferencas(r.diferencas) : "sem mudanças ao plano gerado"}</span>
           <span className="block text-sm text-muted-foreground">{r.q}{r.quem ? ` · ${r.quem}` : ""} · {r.gerado.length} tarefas geradas, {r.final.length} no fim</span>
         </span>
         <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", aberto && "rotate-180")} aria-hidden="true" />
