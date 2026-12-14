@@ -82,26 +82,34 @@ export function NovaPessoaDialogo({ open, onOpenChange, colegas, onCriar, onCria
     else pedirFecho();
   };
 
-  /** Sucesso, secções que não ficaram gravadas, e o que o formulário recolheu mas não tem onde gravar. */
+  /**
+   * Sucesso, secções que não ficaram gravadas, e o que o formulário recolheu mas não tem onde gravar. 14/12: UM só aviso no fim
+   * (a mesma informação de antes): o título diz se a ficha ficou toda gravada; as notas (acesso por concluir, contrato não
+   * gravado, antiguidade perdida, o que não tem onde gravar, convite sem e-mail) vão na descrição desse aviso.
+   */
   const anunciarResultado = (
     falhas: ResultadoCriacao["falhas"], falhasAnexos: ReadonlyArray<{ seccao: string }>, naoGravado: NaoGravado[],
-    antiguidadeEscrita: boolean,
+    antiguidadeEscrita: boolean, conviteSemEmail: boolean,
   ) => {
     const pendenciaDeAcesso = falhas.some((f) => f.seccao === "acesso");
     const reais = [...falhas.filter((f) => f.seccao !== "acesso"), ...falhasAnexos];
-    // Não há falha silenciosa: diz-se quais as secções que não ficaram gravadas, e a ficha fica criada e editável.
-    if (reais.length === 0) toast.success(t("hr.sucesso.criada"));
-    else toast.error(`${t("hr.form.criadaComFalhas")} ${reais.map((f) => t(`hr.form.seccoes.${f.seccao}`)).join(", ")}`);
+    const notas: string[] = [];
     // O acesso pedido não se cria aqui: conclui-se na ficha («Criar acesso»), com as pendências à vista.
-    if (pendenciaDeAcesso) toast.warning(t("hr.acesso.convitePendente"));
+    if (pendenciaDeAcesso) notas.push(t("hr.acesso.convitePendente"));
     // Sem contrato a contratacao fica provisoria; a antiguidade escrita vivia no contrato e perdeu-se com ele.
     if (falhas.some((f) => f.seccao === "vinculo")) {
-      toast.warning(t("rhNova.falhaContrato"));
-      if (antiguidadeEscrita) toast.warning(t("rhNova.falhaContrato.antiguidade"));
+      notas.push(t("rhNova.falhaContrato"));
+      if (antiguidadeEscrita) notas.push(t("rhNova.falhaContrato.antiguidade"));
     }
     if (naoGravado.length > 0) {
-      toast.warning(`${t("rhNova.naoGravado")} ${naoGravado.map((c) => t(`rhNova.naoGravado.${c}`)).join(", ")}`);
+      notas.push(`${t("rhNova.naoGravado")} ${naoGravado.map((c) => t(`rhNova.naoGravado.${c}`)).join(", ")}`);
     }
+    if (conviteSemEmail) notas.push(t("hr.form.conviteNaoAberto.semEmail"));
+    const extra = notas.length > 0 ? [{ description: notas.join(" ") }] as const : ([] as const);
+    // Não há falha silenciosa: diz-se quais as secções que não ficaram gravadas, e a ficha fica criada e editável.
+    if (reais.length > 0) toast.error(`${t("hr.form.criadaComFalhas")} ${reais.map((f) => t(`hr.form.seccoes.${f.seccao}`)).join(", ")}`, ...extra);
+    else if (notas.length > 0) toast.warning(t("hr.sucesso.criada"), ...extra);
+    else toast.success(t("hr.sucesso.criada"));
   };
 
   const criar = async ({ dados, comConvite }: DadosParaCriar) => {
@@ -112,10 +120,8 @@ export function NovaPessoaDialogo({ open, onOpenChange, colegas, onCriar, onCria
       const { id, falhas, naoGravado } = await onCriar(dados);
       // Os ficheiros seguem depois de a ficha existir; nunca a desfazem.
       const falhasAnexos = await anexos.enviar(id);
-      anunciarResultado(falhas, falhasAnexos, naoGravado, Boolean(dados.payload.vinculo?.data_antiguidade));
-
       const email = dados.payload.nucleo.email_pessoal;
-      if (comConvite && email === null) toast.warning(t("hr.form.conviteNaoAberto.semEmail"));
+      anunciarResultado(falhas, falhasAnexos, naoGravado, Boolean(dados.payload.vinculo?.data_antiguidade), comConvite && email === null);
       criou.current = true;
       anexos.limpar();
       onOpenChange(false);

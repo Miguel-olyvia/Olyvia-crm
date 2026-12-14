@@ -107,15 +107,19 @@ describe("NovaPessoaDialogo (rh-exemplo): a falha aparece ao utilizador", () => 
   it("o contrato nao ficou gravado: diz que a contratacao e provisoria e que falta o contrato", async () => {
     const { onCriada } = montar(async () => ({ id: "p1", falhas: [{ seccao: "vinculo", mensagem: "x" }], naoGravado: [] }));
     await waitFor(() => expect(onCriada).toHaveBeenCalledWith("p1"));
-    expect(toast.error).toHaveBeenCalledWith("hr.form.criadaComFalhas hr.form.seccoes.vinculo");
-    expect(toast.warning).toHaveBeenCalledWith("rhNova.falhaContrato");
-    expect(toast.warning).not.toHaveBeenCalledWith("rhNova.falhaContrato.antiguidade");
+    // 14/12: um só aviso; as notas vão na descrição.
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(toast.error).toHaveBeenCalledWith("hr.form.criadaComFalhas hr.form.seccoes.vinculo", { description: "rhNova.falhaContrato" });
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 
   it("o contrato nao ficou gravado e a antiguidade estava escrita: diz que se perdeu e que se preenche no contrato", async () => {
     const { onCriada } = montar(async () => ({ id: "p1", falhas: [{ seccao: "vinculo", mensagem: "x" }], naoGravado: [] }), "criar-com-antiguidade");
     await waitFor(() => expect(onCriada).toHaveBeenCalledWith("p1"));
-    expect(toast.warning).toHaveBeenCalledWith("rhNova.falhaContrato.antiguidade");
+    expect(toast.error).toHaveBeenCalledWith(
+      "hr.form.criadaComFalhas hr.form.seccoes.vinculo",
+      { description: "rhNova.falhaContrato rhNova.falhaContrato.antiguidade" },
+    );
   });
 
   it("sem falha do contrato, nenhum desses avisos", async () => {
@@ -127,14 +131,18 @@ describe("NovaPessoaDialogo (rh-exemplo): a falha aparece ao utilizador", () => 
   it("o que nao tem onde gravar e dito num aviso, mesmo sem falhas", async () => {
     const { onCriada } = montar(async () => ({ id: "p1", falhas: [], naoGravado: ["nome_tratamento"] }));
     await waitFor(() => expect(onCriada).toHaveBeenCalledWith("p1"));
-    expect(toast.warning).toHaveBeenCalledWith("rhNova.naoGravado rhNova.naoGravado.nome_tratamento");
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(toast.warning).toHaveBeenCalledWith("hr.sucesso.criada", { description: "rhNova.naoGravado rhNova.naoGravado.nome_tratamento" });
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("o acesso pedido nao e falha: avisa que se conclui na ficha e conta como sucesso", async () => {
+  it("o acesso pedido nao e falha: avisa que se conclui na ficha, num so aviso", async () => {
     const { onCriada } = montar(async () => ({ id: "p1", falhas: [{ seccao: "acesso", mensagem: "x" }], naoGravado: [] }));
     await waitFor(() => expect(onCriada).toHaveBeenCalledWith("p1"));
-    expect(toast.success).toHaveBeenCalledWith("hr.sucesso.criada");
-    expect(toast.warning).toHaveBeenCalledWith("hr.acesso.convitePendente");
+    // A ficha ficou toda gravada: o aviso diz «criada» e a nota do acesso vai na descrição (um só aviso).
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(toast.warning).toHaveBeenCalledWith("hr.sucesso.criada", { description: "hr.acesso.convitePendente" });
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });
 
@@ -220,7 +228,7 @@ describe("NovaPessoaDialogo (rh-exemplo): criar e enviar convite", () => {
   it("sem e-mail pessoal nao ha para quem enviar: avisa e segue logo para a ficha", async () => {
     const { onCriada } = montar(SEM_FALHAS, "criar-convite-sem-email");
     await waitFor(() => expect(onCriada).toHaveBeenCalledWith("p1"));
-    expect(toast.warning).toHaveBeenCalledWith("hr.form.conviteNaoAberto.semEmail");
+    expect(toast.warning).toHaveBeenCalledWith("hr.sucesso.criada", { description: "hr.form.conviteNaoAberto.semEmail" });
     expect(screen.queryByRole("dialog", { name: "convite" })).toBeNull();
   });
 });

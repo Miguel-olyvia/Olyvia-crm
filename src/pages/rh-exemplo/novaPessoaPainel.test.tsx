@@ -105,7 +105,7 @@ async function preencherCargoEContrato() {
   await escolher(/^Tipo de contrato/, /Sem termo/);
   escrever("hr-novo-data-inicio", "2026-10-01");
   irParaAba(/Retribuição e bancário/);
-  await escolher(/^Subsidios em duodecimos/, /^50 %/);
+  await escolher(/^Subsídios em duodécimos/, /^50 %/);
 }
 
 /** O que a admissão gravou por tabela (só os inserts) e as RPCs chamadas. */
@@ -161,10 +161,10 @@ describe("RH de exemplo: Nova pessoa em painel lateral", () => {
     await waitFor(() => expect(within(nova).getAllByText("só do RH").length).toBeGreaterThanOrEqual(3));
   });
 
-  it("todos os campos de cada aba estão no ecrã, sem esconder nenhum", () => {
+  it("todos os campos de cada aba estão no ecrã (o «Nome de tratamento», que nunca se gravava, saiu a 14/12)", () => {
     const nova = abrirNovaPessoa();
     const abas: Array<[RegExp, string[]]> = [
-      [/Dados pessoais/, ["hr-novo-nome-tratamento", "hr-novo-genero", "hr-novo-nacionalidade", "hr-novo-estado-civil", "hr-novo-dependentes", "hr-novo-data-nascimento", "hr-novo-naturalidade-concelho", "hr-novo-tipo-documento", "hr-novo-nif", "hr-novo-niss", "hr-novo-carta-numero", "hr-novo-conta"]],
+      [/Dados pessoais/, ["hr-novo-genero", "hr-novo-nacionalidade", "hr-novo-estado-civil", "hr-novo-dependentes", "hr-novo-data-nascimento", "hr-novo-naturalidade-concelho", "hr-novo-tipo-documento", "hr-novo-nif", "hr-novo-niss", "hr-novo-carta-numero", "hr-novo-conta"]],
       [/Contacto e morada/, ["hr-novo-email-pessoal", "hr-novo-telefone-pessoal", "hr-novo-morada-linha2", "hr-novo-morada-distrito", "hr-novo-morada-pais", "hr-novo-emergencia-nome", "hr-novo-emergencia-telefone-alt"]],
       [/Contrato e local/, ["hr-novo-local", "hr-novo-reporta-a", "hr-novo-cargo", "hr-novo-tipo-contrato", "hr-novo-data-inicio", "hr-novo-data-antiguidade", "hr-novo-regime", "hr-novo-tipo-trabalho", "hr-novo-horas-trabalho", "hr-novo-politica-feriados"]],
       [/Retribuição e bancário/, ["hr-novo-duodecimos", "hr-novo-conta-numero", "hr-novo-conta-agencia", "hr-novo-conta-bic"]],
@@ -235,7 +235,6 @@ describe("RH de exemplo: Nova pessoa em painel lateral", () => {
     preencherMinimo();
     await preencherCargoEContrato();
     irParaAba(/Dados pessoais/);
-    escrever("hr-novo-nome-tratamento", "Teté");
     escrever("hr-novo-nif", "123456789");
     // A base devolve a ficha criada: o insert responde com o id e a lista e a ficha voltam a lê-la.
     rhTeste.respostas["pessoas"] = [{
@@ -247,8 +246,9 @@ describe("RH de exemplo: Nova pessoa em painel lateral", () => {
     fireEvent.click(within(nova).getByRole("button", { name: "Criar e enviar convite" }));
     // Criada a ficha, abre o envio do convite (o diálogo tem os seus testes); fechá-lo segue para a ficha.
     expect(await screen.findByText("convite:pessoa-teresa:teresa@exemplo.pt")).toBeInTheDocument();
-    // O nome de tratamento ainda não tem coluna onde gravar: o ecrã di-lo por escrito em vez de o perder em silêncio.
-    expect(toastes.warning).toHaveBeenCalledWith(expect.stringContaining("nome de tratamento"));
+    // 14/12: o «Nome de tratamento» já não está no formulário (não tinha onde gravar): nenhum aviso sobre ele.
+    expect(document.getElementById("hr-novo-nome-tratamento")).toBeNull();
+    expect(toastes.warning).not.toHaveBeenCalledWith(expect.stringContaining("nome de tratamento"), expect.anything());
     expect(toastes.error).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "fechar-convite", hidden: true }));
     const titulo = await screen.findByRole("heading", { level: 1, name: "Teresa Nogueira" });
@@ -318,7 +318,7 @@ describe("RH de exemplo: Nova pessoa em painel lateral", () => {
     await escolher(/^Tipo de contrato/, /Sem termo/);
     escrever("hr-novo-data-inicio", "2026-10-01");
     irParaAba(/Retribuição e bancário/);
-    await escolher(/^Subsidios em duodecimos/, /^50 %/);
+    await escolher(/^Subsídios em duodécimos/, /^50 %/);
     expect(document.getElementById("hr-novo-duodecimos")).toHaveTextContent("50 %");
     irParaAba(/Contrato e local/);
     await escolher(/^Cargo/, /Ainda sem cargo/);

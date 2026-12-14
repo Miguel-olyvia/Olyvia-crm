@@ -41,7 +41,7 @@ function Identificacao() {
             ajuda={t("rhNova.h.nomeCompleto")}
           />
         </LinhaCampo>
-        <CampoT g="extra" k="nome_tratamento" id="hr-novo-nome-tratamento" rotulo={t("rhNova.f.nomeTratamento")} ajuda={t("rhNova.h.nomeTratamento")} />
+        {/* 14/12: «Nome de tratamento» escondido -- não tem coluna e nunca era gravado (paraStore: naoGravado). */}
         <CampoS
           g="pessoais" k="genero" id="hr-novo-genero" codigo="genero" rotulo={t("hr.campos.genero")}
           opcoes={opcoes(t, "hr.genero", GENEROS)} vazio={t("rhNova.semIndicacao")}
