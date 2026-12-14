@@ -30,7 +30,8 @@
  * (`rpc_hr_obra_horas_registar` / `rpc_hr_obra_horas_anular`): a tabela nao
  * da INSERT/UPDATE/DELETE directo a authenticated.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { QueryClientContext, type QueryClient } from "@tanstack/react-query";
 import { useCompany } from "@/contexts/CompanyContext";
 import { captureFlowError } from "@/lib/observability/captureFlowError";
 import { getFriendlyErrorMessage } from "@/utils/friendlyError";
@@ -467,6 +468,60 @@ async function carregar<T>(
 }
 
 /**
+ * LEITURAS DA ORGANIZACAO, PARTILHADAS ENTRE PESSOAS
+ * --------------------------------------------------
+ * `hr_ausencias_tipos`, `schedule_holidays` e `schedule_settings` sao iguais para todas as pessoas. A recolha do
+ * Processamento/Custos/CG monta um relatorio POR PESSOA ao mesmo tempo, e cada um lia as tres: 3 x N pedidos iguais.
+ * Passam pela cache do react-query (chave por organizacao): os relatorios montados juntos partilham o MESMO pedido e,
+ * durante `VALIDADE_LEITURAS_ORG_MS`, a mesma resposta. As leituras por pessoa nao mudam.
+ *
+ * O resultado e o comportamento ficam exactamente os de `carregar`:
+ * - `fetchQuery` dentro do MESMO `Promise.all` de sempre: o relatorio so fica pronto quando tudo chegou (nunca ha um estado
+ *   intermedio com os tipos ou os feriados ainda vazios, que daria outro calculo);
+ * - so uma resposta BOA fica guardada: um erro ou uma recusa lanca dentro da query (nada fica em cache) e e traduzido aqui no
+ *   mesmo `Satelite` de antes (`recusado` / `erro`, com o mesmo `captureFlowError`); a proxima leitura volta a pedir;
+ * - `retry: false` e `networkMode: "always"` explicitos: a app tem `retry: 1` por omissao e o modo `online` suspende o pedido
+ *   sem rede -- os dois mudariam quando o relatorio fica pronto;
+ * - sem `QueryClientProvider` (testes antigos, ecras fora da app) le-se directamente, como antes.
+ */
+const VALIDADE_LEITURAS_ORG_MS = 30 * 1000;
+
+/** A resposta da base trazia `error`: lancado dentro da query para nao ficar em cache, e traduzido fora. */
+class RespostaComErro {
+  constructor(readonly error: unknown) {}
+}
+
+async function carregarDaOrganizacao<T>(
+  queryClient: QueryClient | undefined,
+  orgId: string,
+  tabela: string,
+  colunas: string,
+  aplicar: (query: any) => any,
+): Promise<Satelite<T>> {
+  if (!queryClient) return carregar<T>(tabela, colunas, aplicar);
+  try {
+    const linhas = await queryClient.fetchQuery({
+      queryKey: ["hr-relatorio-assiduidade-org", orgId, tabela, colunas],
+      queryFn: async (): Promise<T[]> => {
+        const { data, error } = await aplicar(hrFrom(tabela).select(colunas));
+        if (error) throw new RespostaComErro(error);
+        return (data ?? []) as T[];
+      },
+      staleTime: VALIDADE_LEITURAS_ORG_MS,
+      retry: false,
+      networkMode: "always",
+    });
+    return { linhas, recusado: false };
+  } catch (e) {
+    // Uma excepcao que nao veio no `error` da resposta segue como antes (cai no `catch` geral do carregamento).
+    if (!(e instanceof RespostaComErro)) throw e;
+    if (isPermissionError(e.error)) return { linhas: [], recusado: true };
+    captureFlowError(e.error, "hr-relatorio-assiduidade-mensal-load");
+    return { linhas: [], recusado: false, erro: true };
+  }
+}
+
+/**
  * Hoje, em ISO -- para "sem_registo" nunca apanhar hoje nem o futuro.
  *
  * Usa o `timezone` da organizacao (`schedule_settings`, o mesmo que
@@ -545,6 +600,8 @@ export function useRelatorioAssiduidadeMensal(
 ) {
   const { activeCompany } = useCompany();
   const orgId = activeCompany?.id ?? null;
+  // `undefined` sem provider: as leituras da organizacao fazem-se directamente, como antes.
+  const queryClient = useContext(QueryClientContext);
 
   const [realizado, setRealizado] = useState<Satelite<RealizadoComCorreccao>>(
     vazio<RealizadoComCorreccao>(),
@@ -630,7 +687,7 @@ export function useRelatorioAssiduidadeMensal(
             .gte("data", de)
             .lte("data", ate),
         ),
-        carregar<AusenciaTipo>("hr_ausencias_tipos", COLUNAS_AUSENCIA_TIPO, (q) =>
+        carregarDaOrganizacao<AusenciaTipo>(queryClient, orgId, "hr_ausencias_tipos", COLUNAS_AUSENCIA_TIPO, (q) =>
           q.eq("organization_id", orgId),
         ),
         carregar<ObraHoras>("hr_obras_horas", COLUNAS_OBRA, (q) =>
@@ -640,10 +697,10 @@ export function useRelatorioAssiduidadeMensal(
             .lte("data", ate)
             .order("data", { ascending: true }),
         ),
-        carregar<FeriadoOrg>("schedule_holidays", "holiday_date, is_recurring", (q) =>
+        carregarDaOrganizacao<FeriadoOrg>(queryClient, orgId, "schedule_holidays", "holiday_date, is_recurring", (q) =>
           q.eq("organization_id", orgId),
         ),
-        carregar<ScheduleSettingsTimezone>("schedule_settings", COLUNAS_SCHEDULE_SETTINGS, (q) =>
+        carregarDaOrganizacao<ScheduleSettingsTimezone>(queryClient, orgId, "schedule_settings", COLUNAS_SCHEDULE_SETTINGS, (q) =>
           q.eq("organization_id", orgId),
         ),
         carregarDesvios(orgId, pessoaId, de, ate),
@@ -674,7 +731,7 @@ export function useRelatorioAssiduidadeMensal(
     } finally {
       if (pedido === ultimoPedido.current) setLoading(false);
     }
-  }, [pessoaId, orgId, de, ate]);
+  }, [pessoaId, orgId, de, ate, queryClient]);
 
   useEffect(() => {
     void load();
