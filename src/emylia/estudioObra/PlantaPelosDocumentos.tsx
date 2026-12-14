@@ -1,5 +1,5 @@
 // 14/12 (Rúben: «ter um botão para gerar a planta e o 3d do studio a partir dos documentos»). «Gerar pelos documentos» no 3D da gestão
-// da obra: a Olyvia (Claude, na função obra-planta-docs) procura nos Documentos da obra a planta ou o layout, lê as divisões, as
+// da obra: a Olyvia (Gemini, na função obra-planta-docs) procura nos Documentos da obra a planta ou o layout, lê as divisões, as
 // paredes, as portas e as janelas, e põe as peças com os produtos da obra. Antes de gravar mostra o que leu, com a confiança de cada
 // parte; o gestor escolhe para que divisão vai cada uma (ou não grava) e confirma. O que a divisão tinha fica guardado e volta com
 // «Repor a versão anterior». Nada corre sozinho: só com o botão.
