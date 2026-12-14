@@ -83,7 +83,7 @@ export function RecebidasList({ items, loading, error, noPermission, canOpenPo, 
         />
       ) : (
         <>
-          <div className="overflow-x-auto rounded-lg border">
+          <div className="overflow-x-auto rounded-lg cartao">
             <Table aria-label="Receções feitas" className="min-w-[1000px]">
               <TableHeader>
                 <TableRow>

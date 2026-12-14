@@ -398,7 +398,7 @@ export function GenerateFromTemplateDialog({
                 way to scroll. Every other working ScrollArea in this codebase
                 uses a definite height for the same reason. */}
             <ScrollArea className="h-[55vh]">
-              <div className="mx-auto bg-white dark:bg-gray-950 shadow-lg border rounded-lg" style={{ maxWidth: "210mm", padding: "20mm 25mm" }}>
+              <div className="mx-auto shadow-lg cartao rounded-lg" style={{ maxWidth: "210mm", padding: "20mm 25mm" }}>
                 {corpo && corpo.previewVersoes.length === 1 && corpo.previewVersoes[0].codigo === IDIOMA_BASE ? (
                   <div
                     className="prose prose-sm dark:prose-invert max-w-none"

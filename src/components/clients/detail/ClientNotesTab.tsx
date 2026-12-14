@@ -142,7 +142,7 @@ export function ClientNotesTab({ entityId, organizationId }: ClientNotesTabProps
             const typeCfg = TYPE_ICON[note.interaction_type || "note"] || TYPE_ICON.note;
             const TypeIcon = typeCfg.icon;
             return (
-            <div key={note.id} className="border rounded-lg px-4 py-3">
+            <div key={note.id} className="cartao rounded-lg px-4 py-3">
               <div className="flex items-center gap-1.5 mb-1">
                 <TypeIcon className="h-3.5 w-3.5 text-muted-foreground" />
                 <span className="text-[10px] font-medium text-muted-foreground uppercase">{typeCfg.label}</span>

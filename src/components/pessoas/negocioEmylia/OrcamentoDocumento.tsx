@@ -38,7 +38,7 @@ export function OrcamentoDocumento({ d, S, tpl, nome, logoOrg }: { d: Negocio; S
   const primaria = cor(tpl?.primary_color) ?? "#24204a";
   const titulos = fonte(tpl?.heading_font_family);
   const linhas = orc?.linhas ?? [];
-  const classe = "overflow-hidden rounded-xl border border-border text-[15px]" + (tpl?.background_color ? "" : " bg-card text-card-foreground");
+  const classe = "overflow-hidden rounded-xl cartao text-[15px]" + (tpl?.background_color ? "" : " bg-card text-card-foreground");
 
   const k = 1 - (orc?.desconto || 0) / 100;
   const cab = (

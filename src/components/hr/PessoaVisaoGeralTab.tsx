@@ -112,7 +112,7 @@ function CartaoComDados({
       onClick={onAbrir}
       aria-label={ariaLabel}
       className={cn(
-        "w-full rounded-lg border bg-card text-left text-card-foreground shadow-sm transition-all duration-200",
+        "w-full rounded-lg cartao text-left text-card-foreground transition-all duration-200",
         "hover:shadow-md hover:bg-muted/50",
         "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
       )}

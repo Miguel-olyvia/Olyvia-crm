@@ -40,7 +40,7 @@ export function FormularioAcesso({ onAcesso, organizacaoId, slugPublico, codigoI
     <form
       onSubmit={(e) => { e.preventDefault(); entrar(); }}
       aria-label={t("cd.acomp.formulario")}
-      className="space-y-4 rounded-lg border bg-card p-5"
+      className="space-y-4 rounded-lg cartao p-5"
     >
       <div>
         <h2 className="text-xl font-semibold">{t("cd.acomp.titulo")}</h2>

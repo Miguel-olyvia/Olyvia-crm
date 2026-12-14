@@ -266,7 +266,7 @@ export function SupplierContractDetail({ contract, supplierHasOpenContract, onSe
   const canNewVersion = canManage && !isOpenStatus(c.status) && !supplierHasOpenContract;
 
   return (
-    <div className="space-y-5 rounded-lg border p-4">
+    <div className="space-y-5 rounded-lg cartao p-4">
       {/* Cabeçalho */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
@@ -389,7 +389,7 @@ export function SupplierContractDetail({ contract, supplierHasOpenContract, onSe
 
       {/* O que o fornecedor propôs (fica igual mesmo depois de a empresa editar o rascunho) */}
       {fromPortal && !isProposed && c.proposal_snapshot && (
-        <details className="rounded-lg border p-3">
+        <details className="rounded-lg cartao p-3">
           <summary className="cursor-pointer text-sm font-semibold">O que o fornecedor propôs</summary>
           <dl className="mt-2 divide-y">
             <Row label="Título">{c.proposal_snapshot.title}</Row>
@@ -486,7 +486,7 @@ export function SupplierContractDetail({ contract, supplierHasOpenContract, onSe
 
       {/* Cancelamento */}
       {c.status === "cancelled" && (
-        <section aria-label="Cancelamento" className="rounded-lg border p-3">
+        <section aria-label="Cancelamento" className="rounded-lg cartao p-3">
           <h4 className="mb-1 text-sm font-semibold">
             {c.proposal_state === "withdrawn" ? "Proposta retirada pelo fornecedor" : "Cancelado pela empresa"}
           </h4>
@@ -505,7 +505,7 @@ export function SupplierContractDetail({ contract, supplierHasOpenContract, onSe
       {c.files.length > 0 && (
         <section aria-label="Ficheiros">
           <h4 className="mb-1 text-sm font-semibold">Ficheiros</h4>
-          <ul className="divide-y rounded-lg border">
+          <ul className="divide-y rounded-lg cartao">
             {c.files.map((f) => (
               <li key={f.id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
                 <div className="min-w-0">
@@ -565,7 +565,7 @@ export function SupplierContractDetail({ contract, supplierHasOpenContract, onSe
             </p>
           ) : previewQuery.data?.html ? (
             <div
-              className="prose prose-sm max-w-none rounded-lg border bg-white p-6 text-black dark:prose-invert dark:bg-gray-950 dark:text-white [&_table]:w-full [&_td]:border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:bg-muted/40 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left"
+              className="prose prose-sm max-w-none rounded-lg cartao p-6 text-black dark:prose-invert dark:text-white [&_table]:w-full [&_td]:border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:bg-muted/40 [&_th]:px-2 [&_th]:py-1 [&_th]:text-left"
               // O HTML vem do servidor (modelo validado + valores escapados), mas é sempre sanitizado ao mostrar.
               dangerouslySetInnerHTML={{ __html: sanitizeRichHtml(previewQuery.data.html) }}
             />

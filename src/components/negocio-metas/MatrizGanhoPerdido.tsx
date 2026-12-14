@@ -38,7 +38,7 @@ function CelulaMatriz<T extends string>({ celula, linha, coluna, valor, opcoes, 
 function ContratoGanhoFixo() {
   const { t } = useTranslation();
   return (
-    <div className="space-y-2 rounded-lg border border-border p-4">
+    <div className="space-y-2 rounded-lg cartao p-4">
       <h5 className="text-sm font-semibold text-foreground">
         {t("businessGoals.workflow.matriz.celula", {
           linha: t("businessGoals.workflow.no.contrato"), coluna: t("businessGoals.workflow.matriz.ganho"),
@@ -74,7 +74,7 @@ export function MatrizGanhoPerdido({ config, aoMudar }: MatrizGanhoPerdidoProps)
   const admitidas = opcoesAdmitidas(config);
   const id = useId();
   return (
-    <section aria-labelledby={`${id}-titulo`} className="space-y-3 rounded-lg border border-border p-4">
+    <section aria-labelledby={`${id}-titulo`} className="space-y-3 rounded-lg cartao p-4">
       <h4 id={`${id}-titulo`} className="text-sm font-semibold text-foreground">{t("businessGoals.workflow.matriz.title")}</h4>
       <p className="text-sm text-muted-foreground">{t("businessGoals.workflow.matriz.help")}</p>
       <div className="grid gap-3 md:grid-cols-2">

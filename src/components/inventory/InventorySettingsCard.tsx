@@ -157,7 +157,7 @@ function SettingsBody({ organizationId }: { organizationId: string }) {
   const warehouses = warehousesQuery.data ?? [];
 
   return (
-    <section aria-labelledby="inv-settings-title" className="mb-3.5 flex flex-col gap-3 rounded-lg border bg-card p-4 shadow-sm">
+    <section aria-labelledby="inv-settings-title" className="mb-3.5 flex flex-col gap-3 rounded-lg cartao p-4">
       <h2 id="inv-settings-title" className="text-[15px] font-semibold">
         Definições de inventário
       </h2>

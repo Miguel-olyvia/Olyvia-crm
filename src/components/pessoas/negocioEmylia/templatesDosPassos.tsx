@@ -86,7 +86,7 @@ const ecraLargo = () => typeof window === "undefined" || typeof window.matchMedi
 function DocumentoPdfRecolhido(props: Parameters<typeof OrcamentoPdf>[0]) {
   const [aberto, setAberto] = useState(ecraLargo);
   return (
-    <details className="rounded-2xl border border-border bg-card p-4 text-[15px]" open={aberto} onToggle={(e) => setAberto((e.currentTarget as HTMLDetailsElement).open)}>
+    <details className="rounded-2xl cartao p-4 text-[15px]" open={aberto} onToggle={(e) => setAberto((e.currentTarget as HTMLDetailsElement).open)}>
       <summary className={cn("min-h-11 cursor-pointer py-2 font-medium", FOCO)}>Ver o documento do orçamento (PDF)</summary>
       {aberto && <div className="mt-2"><OrcamentoPdf {...props} /></div>}
     </details>
@@ -102,7 +102,7 @@ function TemplateDoOrcamento({ c, children }: { c: ContextoDosTemplates; childre
   const omissao = lista.data?.find((x) => x.is_default) ?? null;
   return (
     <div className="space-y-6">
-      <section aria-label="Template do orçamento" className="space-y-3 rounded-2xl border border-border bg-card p-4">
+      <section aria-label="Template do orçamento" className="space-y-3 rounded-2xl cartao p-4">
         <SeletorDeTemplate
           rotulo="Template do orçamento" valor={neg.dados.template_orcamento_id} opcoes={opcoesDe(lista.data)}
           ajuda={omissao && !neg.dados.template_orcamento_id ? `O da organização por omissão é «${omissao.name}».` : "Define o aspeto do documento do orçamento (cores, logótipo, textos)."}
@@ -128,7 +128,7 @@ function TextosDoTemplate({ tpl }: { tpl: TemplateDeAspeto }) {
   const com = itens.filter((x): x is [string, string] => !!x[1]);
   if (com.length === 0) return null;
   return (
-    <section aria-label="Textos do template" className="space-y-2 rounded-2xl border border-border bg-card p-4 text-[15px]">
+    <section aria-label="Textos do template" className="space-y-2 rounded-2xl cartao p-4 text-[15px]">
       <p className="font-semibold">Textos do template «{tpl.name}»</p>
       <dl className="space-y-2">{com.map(([t, v]) => <div key={t}><dt className="text-sm text-muted-foreground">{t}</dt><dd className="whitespace-pre-line">{v}</dd></div>)}</dl>
     </section>
@@ -160,7 +160,7 @@ function TemplateDaProposta({ c, children }: { c: ContextoDosTemplates; children
   ));
   return (
     <div className="space-y-6">
-      <section aria-label="Template da proposta" className="space-y-3 rounded-2xl border border-border bg-card p-4">
+      <section aria-label="Template da proposta" className="space-y-3 rounded-2xl cartao p-4">
         <SeletorDeTemplate
           rotulo="Template da proposta" valor={neg.dados.template_proposta_id} opcoes={opcoesDe(lista.data)}
           ajuda={omissao && !neg.dados.template_proposta_id ?`O da organização por omissão é «${omissao.name}».` : "A proposta em baixo é o documento deste template, como o cliente o vê no portal: os textos do template mandam; onde ele não escreve, entram os dados do negócio."}
@@ -239,7 +239,7 @@ function MinutaDoContrato({ minuta, valores, aoEscrever, aoGuardar, desativado }
     <div className="space-y-4">
       {perguntas.error instanceof Error && <p role="alert" className="text-[15px] text-destructive">Não foi possível ler as perguntas da minuta: {perguntas.error.message}</p>}
       {chaves.length > 0 && (
-        <fieldset disabled={desativado} className="space-y-3 rounded-xl border border-border p-3">
+        <fieldset disabled={desativado} className="space-y-3 rounded-xl cartao p-3">
           <legend className="px-1 text-[15px] font-semibold">Perguntas da minuta</legend>
           {chaves.map((k) => {
             const p = rotulo.get(k);
@@ -275,7 +275,7 @@ function AssinaturaDaMinuta({ minuta }: { minuta: MinutaDeContrato }) {
   if (nome.isLoading) return <p role="status" className="text-sm text-muted-foreground">A ver quem assina pela empresa…</p>;
   if (nome.isError) return <p role="alert" className="text-[15px] text-destructive">Não foi possível ler o signatário da minuta: {nome.error instanceof Error ? nome.error.message : "erro desconhecido"}.</p>;
   return (
-    <p role="status" className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-[15px]">
+    <p role="status" className="rounded-lg cartao bg-muted/40 px-3 py-2 text-[15px]">
       O contrato nasce assinado pela empresa por <strong>{nome.data ?? "o signatário da minuta"}</strong>, o signatário desta minuta.
     </p>
   );
@@ -342,7 +342,7 @@ function MinutaDoNegocio({ c, children, bloqueado, soEscolher = false }: { c: Co
   const falta = oQueFaltaNoContrato({ c, minuta, valores, nMinutas: lista.data?.length ?? 0, aLer: lista.isLoading });
   return (
     <div className="space-y-6">
-      <section aria-label="Minuta do contrato" className="space-y-3 rounded-2xl border border-border bg-card p-4">
+      <section aria-label="Minuta do contrato" className="space-y-3 rounded-2xl cartao p-4">
         <SeletorDeTemplate
           rotulo="Minuta do contrato" valor={neg.dados.minuta_id} opcoes={opcoesDe(lista.data)}
           ajuda={omissao && !neg.dados.minuta_id ?`A minuta por omissão é «${omissao.name}».` : "O corpo do contrato; as cláusulas do negócio (prestações, adendas) seguem no fim."}
@@ -422,7 +422,7 @@ function CondicoesDoContrato({ c, nomeMinuta = "" }: { c: ContextoDosTemplates; 
   const respondidos = todos.filter((x) => !falta.has(x.k) && d.f[x.k]);
   const opcoes = (x: (typeof todos)[number]) => (x.t === "sim_nao" ? ["Sim", "Não"] : x.op ?? []);
   return (
-    <section aria-label="Condições do contrato" className="space-y-3 rounded-xl border border-border bg-card p-4">
+    <section aria-label="Condições do contrato" className="space-y-3 rounded-xl cartao p-4">
       <h4 className="text-sm font-semibold">Condições do contrato</h4>
       {!mudar && respondidos.length > 0 && (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px]">

@@ -1631,7 +1631,7 @@ export function DealNeedsSection({ dealId, organizationId, readOnly = false }: D
                       </Label>
                       <div className="space-y-2">
                         {formChecklist.map((item, idx) => (
-                          <div key={idx} className="space-y-1.5 p-3 rounded-lg border bg-card">
+                          <div key={idx} className="space-y-1.5 p-3 rounded-lg cartao">
                             <div className="flex items-center justify-between">
                               <div className="flex items-center gap-2">
                                 <Checkbox
@@ -1690,7 +1690,7 @@ export function DealNeedsSection({ dealId, organizationId, readOnly = false }: D
               {/* ─── Tab: Custom Fields ─── */}
               {showCustomFields && (
                 <TabsContent value="custom" className="space-y-4 mt-0">
-                  <div className="rounded-lg border bg-muted/20 p-3 mb-4">
+                  <div className="rounded-lg cartao bg-muted/20 p-3 mb-4">
                     <p className="text-xs text-muted-foreground flex items-center gap-1.5">
                       <Settings2 className="h-3.5 w-3.5" />
                       Campos configurados pela sua empresa.
@@ -1720,7 +1720,7 @@ export function DealNeedsSection({ dealId, organizationId, readOnly = false }: D
               {/* ─── Tab: Measurements ─── */}
               {showMeasurements && (
                 <TabsContent value="measurements" className="space-y-4 mt-0">
-                  <div className="rounded-lg border bg-muted/20 p-3 mb-4">
+                  <div className="rounded-lg cartao bg-muted/20 p-3 mb-4">
                     <p className="text-xs text-muted-foreground flex items-center gap-1.5">
                       <Ruler className="h-3.5 w-3.5" />
                       Preencha as medições relevantes para esta necessidade.
@@ -1737,7 +1737,7 @@ export function DealNeedsSection({ dealId, organizationId, readOnly = false }: D
                   ) : (
                     <div className="grid grid-cols-2 gap-3">
                       {orgSettings.measurement_fields.map(mf => (
-                        <div key={mf.id} className="space-y-1.5 p-3 rounded-lg border bg-card">
+                        <div key={mf.id} className="space-y-1.5 p-3 rounded-lg cartao">
                           <Label className="flex items-center gap-1.5 text-sm font-medium">
                             <Ruler className="h-3.5 w-3.5 text-primary" />
                             {mf.name}
@@ -1887,14 +1887,14 @@ export function DealNeedsSection({ dealId, organizationId, readOnly = false }: D
               <TabsContent value="tabs" className="space-y-3 mt-0">
                 <p className="text-xs text-muted-foreground mb-3">Controle quais separadores aparecem no formulário.</p>
                 <div className="space-y-2">
-                  <div className="flex items-center justify-between p-3 rounded-lg border bg-card">
+                  <div className="flex items-center justify-between p-3 rounded-lg cartao">
                     <div className="flex items-center gap-2.5">
                       <FileText className="h-4 w-4 text-primary" />
                       <div><p className="text-sm font-medium">Detalhes</p><p className="text-[10px] text-muted-foreground">Título, descrição, prioridade, estado</p></div>
                     </div>
                     <Badge variant="secondary" className="text-[10px]">Sempre activo</Badge>
                   </div>
-                  <div className="flex items-center justify-between p-3 rounded-lg border bg-card">
+                  <div className="flex items-center justify-between p-3 rounded-lg cartao">
                     <div className="flex items-center gap-2.5">
                       <Settings2 className="h-4 w-4 text-primary" />
                       <div><p className="text-sm font-medium">Campos Custom</p><p className="text-[10px] text-muted-foreground">{companyFields.length > 0 ? `${companyFields.length} campos — visível` : "Sem campos — escondida"}</p></div>
@@ -1935,7 +1935,7 @@ export function DealNeedsSection({ dealId, organizationId, readOnly = false }: D
                     {companyFields.map(field => {
                       const Icon = FIELD_TYPE_ICONS[field.field_type] || Type;
                       return (
-                        <div key={field.id} className="flex items-center justify-between p-3 rounded-lg border bg-card">
+                        <div key={field.id} className="flex items-center justify-between p-3 rounded-lg cartao">
                           <div className="flex items-center gap-2.5 min-w-0">
                             <Icon className="h-4 w-4 text-primary flex-shrink-0" />
                             <div className="min-w-0">

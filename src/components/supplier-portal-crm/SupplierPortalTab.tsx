@@ -366,7 +366,7 @@ export default function SupplierPortalTab({
       {status.users.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center py-4">Nenhum utilizador convidado por esta empresa.</p>
       ) : (
-        <div className="border rounded-lg overflow-x-auto">
+        <div className="cartao rounded-lg overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>

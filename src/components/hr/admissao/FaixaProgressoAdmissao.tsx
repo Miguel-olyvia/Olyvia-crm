@@ -16,7 +16,7 @@ export function FaixaProgressoAdmissao({ estado }: { estado: EstadoAdmissao }) {
   const passo = passoDaFaixa(estado);
   if (!passo) return null;
   return (
-    <ol aria-label={t("rhAdm.faixa.rotulo")} className="flex flex-wrap gap-x-4 gap-y-1 rounded-lg border bg-muted/30 px-3 py-2">
+    <ol aria-label={t("rhAdm.faixa.rotulo")} className="flex flex-wrap gap-x-4 gap-y-1 rounded-lg cartao bg-muted/30 px-3 py-2">
       {PASSOS_FAIXA.map((nome, i) => {
         const feito = i < passo.atual;
         const eAtual = i === passo.atual;

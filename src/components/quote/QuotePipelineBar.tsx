@@ -16,7 +16,7 @@ export function QuotePipelineBar({ hasDeal }: QuotePipelineBarProps) {
   const activeStep = 1; // Quote step is always active in this context
 
   return (
-    <div className="flex items-center gap-1 py-3 px-4 bg-muted/30 rounded-lg border overflow-x-auto">
+    <div className="flex items-center gap-1 py-3 px-4 bg-muted/30 rounded-lg cartao overflow-x-auto">
       {steps.map((step, index) => {
         const isCompleted = index < activeStep && (index === 0 ? hasDeal : false);
         const isActive = index === activeStep;

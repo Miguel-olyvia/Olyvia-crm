@@ -731,7 +731,7 @@ export default function LineAttributesDialog({
                     const totalAttrAddon = rangeAddon + optionAddon;
 
                     return (
-                      <div key={attributeId} className="flex gap-3 items-start p-3 border rounded-lg">
+                      <div key={attributeId} className="flex gap-3 items-start p-3 cartao rounded-lg">
                         <div className="flex-1 space-y-2">
                           <div className="flex items-center justify-between gap-2">
                             <div className="flex items-center gap-2 flex-wrap">
@@ -761,7 +761,7 @@ export default function LineAttributesDialog({
 
               {/* Show price addon preview */}
               {calculateAttributePriceAddon() > 0 && (
-                <div className="p-3 bg-muted/50 rounded-lg border">
+                <div className="p-3 bg-muted/50 rounded-lg cartao">
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium">Adicional de atributos:</span>
                     <span className="text-sm font-bold text-primary">+€{calculateAttributePriceAddon().toFixed(2)}</span>

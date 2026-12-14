@@ -597,7 +597,7 @@ export const CampaignFormWizard = ({
                 )}
                 
                 {formData.selected_district_ids.length > 0 && (
-                  <div className="flex items-center justify-between rounded-lg border p-4 mt-4">
+                  <div className="flex items-center justify-between rounded-lg cartao p-4 mt-4">
                     <div className="space-y-0.5">
                       <Label htmlFor="location_required" className="cursor-pointer font-medium">
                         Localização Obrigatória
@@ -672,7 +672,7 @@ export const CampaignFormWizard = ({
             </div>
 
             {/* Scheduling */}
-            <div className="flex items-center justify-between rounded-lg border p-4">
+            <div className="flex items-center justify-between rounded-lg cartao p-4">
               <div className="space-y-0.5">
                 <Label htmlFor="has_scheduling" className="cursor-pointer font-medium">
                   <CalendarDays className="w-4 h-4 inline mr-2" />
@@ -730,7 +730,7 @@ export const CampaignFormWizard = ({
             )}
 
             {/* iFrame embed */}
-            <div className="flex items-center justify-between rounded-lg border p-4">
+            <div className="flex items-center justify-between rounded-lg cartao p-4">
               <div className="space-y-0.5">
                 <Label htmlFor="iframe_enabled" className="cursor-pointer font-medium">
                   <Link2 className="w-4 h-4 inline mr-2" />
@@ -749,7 +749,7 @@ export const CampaignFormWizard = ({
 
             {/* Campaign ID display for editing */}
             {isEditing && campaignId && (
-              <div className="rounded-lg border p-4 bg-muted/30">
+              <div className="rounded-lg cartao p-4 bg-muted/30">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-xs text-muted-foreground">Campaign ID</p>

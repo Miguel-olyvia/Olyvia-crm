@@ -410,7 +410,7 @@ export default function RangeScalesTab({ attributeId }: RangeScalesTabProps) {
   return (
     <div className="flex flex-col gap-3 p-4">
       {/* Context Selector */}
-      <div className="space-y-2 p-3 border rounded-lg bg-muted/30">
+      <div className="space-y-2 p-3 cartao rounded-lg bg-muted/30">
         <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Aplicar escalões a:</Label>
         <div className="flex gap-1.5 flex-wrap">
           {(['global', 'category', 'subcategory', 'product'] as ContextType[]).map((ctx) => {
@@ -454,7 +454,7 @@ export default function RangeScalesTab({ attributeId }: RangeScalesTabProps) {
       </div>
 
       {/* Range Mode Toggle */}
-      <div className="flex items-center gap-3 p-2.5 border rounded-lg bg-muted/30">
+      <div className="flex items-center gap-3 p-2.5 cartao rounded-lg bg-muted/30">
         <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide whitespace-nowrap">Modo:</Label>
         <div className="flex gap-1.5 flex-wrap">
           <Button variant={rangeMode === 'linear' ? 'default' : 'outline'} size="sm" className="h-7 text-xs px-3" onClick={() => setRangeMode('linear')}>
@@ -488,7 +488,7 @@ export default function RangeScalesTab({ attributeId }: RangeScalesTabProps) {
       </div>
 
       {/* Scrollable list with explicit max height */}
-      <div className="overflow-y-auto rounded-lg border p-2" style={{ maxHeight: 'calc(100vh - 520px)', minHeight: '120px' }}>
+      <div className="overflow-y-auto rounded-lg cartao p-2" style={{ maxHeight: 'calc(100vh - 520px)', minHeight: '120px' }}>
         <div className={`space-y-1.5 ${isInherited ? 'opacity-60' : ''}`}>
           {priceRanges.length === 0 ? (
             <p className="text-xs text-muted-foreground italic text-center py-6">

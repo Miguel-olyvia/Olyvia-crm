@@ -266,7 +266,7 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
             </p>
           )}
 
-          <div className="space-y-5 rounded-2xl border bg-muted/30 p-4 sm:p-6">
+          <div className="space-y-5 rounded-2xl cartao bg-muted/30 p-4 sm:p-6">
             {!podeVerCustos ? <SemCustos /> : alugado ? <TopoAlugado a={a} /> : <TopoComprado a={a} mes={mes} />}
             {temLinhaDeVida && <LinhaDeVida a={a} mes={mes} resumo={resumo} pago={pago?.valor ?? null} />}
             {podeVerCustos && resumo && <AmortizacaoAtivo resumo={resumo} desativado={desativado} />}
@@ -335,7 +335,7 @@ function DetalheDoAtivo({ a, mes, hoje, centrosCusto, rhOculto, podeEditar, pode
           )}
 
           {a.notas && (
-            <section className="rounded-2xl border bg-card p-4 sm:p-5">
+            <section className="rounded-2xl cartao p-4 sm:p-5">
               <h3 className={TITULO_SECCAO}>{t("ativos.campo.notas")}</h3>
               <p className="mt-2 whitespace-pre-line text-sm">{a.notas}</p>
             </section>

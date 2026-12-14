@@ -327,7 +327,7 @@ export function SpContractProposeDialog({ open, onOpenChange, targets, onPropose
                 aria-describedby={errors.main_file ? `${uid}-main-err` : undefined}
               />
               {mainFile ? (
-                <div className="flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm">
+                <div className="flex items-center justify-between gap-2 rounded-lg cartao px-3 py-2 text-sm">
                   <span className="min-w-0 truncate">
                     {mainFile.name} <span className="text-xs text-muted-foreground">· {fmtKb(mainFile.size)}</span>
                   </span>
@@ -423,7 +423,7 @@ export function SpContractProposeDialog({ open, onOpenChange, targets, onPropose
               disabled={busy}
             />
             {annexes.length > 0 && (
-              <ul className="divide-y rounded-lg border">
+              <ul className="divide-y rounded-lg cartao">
                 {annexes.map((f, i) => (
                   <li key={`${f.name}-${i}`} className="flex items-center justify-between gap-2 px-3 py-1 text-sm">
                     <span className="min-w-0 truncate">

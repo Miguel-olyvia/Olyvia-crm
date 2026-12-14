@@ -15,7 +15,7 @@ import type { TotaisAtivos } from "./lib/resumoAtivo";
 import type { GrupoAtivo } from "./lib/tipos";
 
 const ROTULO = "text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground";
-const CARTAO = "rounded-2xl border bg-card shadow-sm";
+const CARTAO = "rounded-2xl cartao";
 
 /** Um indicador: rótulo, valor em grande e uma legenda curta. */
 function Indicador({ rotulo, valor, legenda, id }: { rotulo: string; valor: string; legenda?: string; id?: string }) {

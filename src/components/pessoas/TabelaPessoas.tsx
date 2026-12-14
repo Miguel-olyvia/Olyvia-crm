@@ -62,7 +62,7 @@ export function TabelaPessoas({ resumos, pendentes, hoje, abertas, aoAlternar, a
   const itens = useMemo(() => new Map(resumos.map((r) => [r.pessoa.id, itensDaPessoa(r, hoje, extras)])), [resumos, hoje, extras]);
   if (resumos.length === 0) return <EstadoVazioPessoas aoLimpar={aoLimpar} />;
   return (
-    <div className="rounded-xl border border-border/70 bg-card">
+    <div className="rounded-xl cartao">
       <Table className="min-w-[1100px] table-fixed text-sm" containerClassName="max-h-[70vh] scroll-pt-10 rounded-xl">
         <colgroup>
           {COLUNAS.map((c) => <col key={c.id} style={{ width: `${c.largura}%` }} />)}

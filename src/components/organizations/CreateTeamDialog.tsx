@@ -206,7 +206,7 @@ export function CreateTeamDialog({
             {/* Member selection */}
             <div className="space-y-2">
               <Label>Seleccionar membros</Label>
-              <div className="border rounded-lg max-h-[200px] overflow-y-auto">
+              <div className="cartao rounded-lg max-h-[200px] overflow-y-auto">
                 {members.map(m => {
                   const isLeader = m.userId === leaderId;
                   const otherTeamName = memberTeamMap.get(m.userId);

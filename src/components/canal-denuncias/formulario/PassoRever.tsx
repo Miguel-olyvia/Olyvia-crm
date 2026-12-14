@@ -38,7 +38,7 @@ export function PassoRever({ dados, erros, onChange, onIrPara }: PassoReverProps
   const contacto = dados.anonima === false ? [dados.nome, dados.email, dados.telefone].filter(Boolean).join(" · ") : "";
   return (
     <div className="space-y-4">
-      <dl className="divide-y rounded-lg border bg-card">
+      <dl className="divide-y rounded-lg cartao">
         <LinhaResumo rotulo={t("cd.rever.modo")} valor={contacto ? `${modo} — ${contacto}` : modo} passo={0} onIrPara={onIrPara} />
         <LinhaResumo rotulo={t("cd.campo.tipo")} valor={dados.tipo ? t(`cd.tipo.${dados.tipo}`) : ""} passo={1} onIrPara={onIrPara} />
         <LinhaResumo rotulo={t("cd.campo.descricao")} valor={dados.descricao.trim()} passo={1} onIrPara={onIrPara} />
@@ -47,7 +47,7 @@ export function PassoRever({ dados, erros, onChange, onIrPara }: PassoReverProps
         <LinhaResumo rotulo={t("cd.campo.envolvidos")} valor={dados.envolvidos.trim()} passo={2} onIrPara={onIrPara} />
         <LinhaResumo rotulo={t("cd.rever.provas")} valor={dados.anexos.map((a) => a.nome).join(", ")} passo={3} onIrPara={onIrPara} />
       </dl>
-      <div role="note" className="flex items-start gap-2 rounded-lg border border-border bg-muted p-3 text-sm">
+      <div role="note" className="flex items-start gap-2 rounded-lg cartao bg-muted p-3 text-sm">
         <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <p>{t("cd.rever.aviso")}</p>
       </div>

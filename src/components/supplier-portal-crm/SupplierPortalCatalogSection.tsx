@@ -759,7 +759,7 @@ export default function SupplierPortalCatalogSection({
           {search ? "Nenhum resultado." : filter === "unlinked" ? "Não há artigos por ligar." : "Nenhum artigo."}
         </p>
       ) : (
-        <div className="border rounded-lg overflow-x-auto">
+        <div className="cartao rounded-lg overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>

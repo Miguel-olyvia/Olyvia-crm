@@ -479,7 +479,7 @@ export function OrgChartTemplatePicker({ open, onOpenChange, rootOrgId, rootOrgN
                 </div>
               </div>
 
-              <div className="border rounded-lg p-4 max-h-[45vh] overflow-y-auto bg-background">
+              <div className="cartao rounded-lg p-4 max-h-[45vh] overflow-y-auto">
                 {renderPreviewTree(selectedTemplate.structure)}
               </div>
 

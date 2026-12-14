@@ -200,7 +200,7 @@ export function TemplateFieldsConfig({
           <Label className="text-sm font-medium">Campos Standard</Label>
           <Badge variant="secondary" className="text-xs">{fields.filter(f => f.isVisible).length} visíveis</Badge>
         </div>
-        <ScrollArea className="max-h-64 border rounded-lg">
+        <ScrollArea className="max-h-64 cartao rounded-lg">
           <div className="divide-y">
             {sortedFields.map((field, index) => {
               const locked = isLockedField(field.key);
@@ -269,7 +269,7 @@ export function TemplateFieldsConfig({
               Nenhum campo personalizado
             </p>
           ) : (
-            <div className="space-y-1 border rounded-lg divide-y">
+            <div className="space-y-1 cartao rounded-lg divide-y">
               {customAttributes.map(attr => (
                 <div key={attr.key} className="flex items-center gap-2 px-3 py-2 group">
                   <div className="flex-1 min-w-0">

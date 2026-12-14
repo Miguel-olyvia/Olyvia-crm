@@ -19,7 +19,7 @@ const CABECALHO = "px-3 text-xs font-medium text-muted-foreground";
 export function TabelaPessoasRh({ pessoas, nomeDoLocal, comContrato, abertaId, aoAbrir }: TabelaPessoasRhProps) {
   const { t } = useTranslation();
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-card">
+    <div className="overflow-hidden rounded-xl cartao">
       <Table density="compact">
         <caption className="sr-only">{t("rhForm.lista.cabecalho")}</caption>
         <TableHeader>

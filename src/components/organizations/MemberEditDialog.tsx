@@ -569,7 +569,7 @@ export function MemberEditDialog({
                 )}
 
                 {/* Fiscal Data */}
-                <div className="space-y-3 p-4 rounded-lg border bg-muted/30">
+                <div className="space-y-3 p-4 rounded-lg cartao bg-muted/30">
                   <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-2">
                     <FileText className="w-4 h-4" />
                     {t("users.fiscal")}
@@ -618,14 +618,14 @@ export function MemberEditDialog({
                   </div>
 
                   {addresses.length === 0 ? (
-                    <div className="text-center py-4 border rounded-lg bg-muted/30">
+                    <div className="text-center py-4 cartao rounded-lg bg-muted/30">
                       <MapPin className="w-6 h-6 mx-auto text-muted-foreground/50 mb-2" />
                       <p className="text-sm text-muted-foreground">{t("users.noAddresses")}</p>
                     </div>
                   ) : (
                     <div className="space-y-3">
                       {addresses.map((address, index) => (
-                        <div key={index} className="p-3 border rounded-lg bg-card space-y-3">
+                        <div key={index} className="p-3 cartao rounded-lg space-y-3">
                           <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                               <Select
@@ -729,7 +729,7 @@ export function MemberEditDialog({
               </TabsContent>
 
               <TabsContent value="membership" className="space-y-4 mt-4">
-                <div className="p-4 rounded-lg border bg-muted/30 space-y-4">
+                <div className="p-4 rounded-lg cartao bg-muted/30 space-y-4">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Building2 className="w-4 h-4" />
                     <span>{t("organizations.memberOf")}:</span>

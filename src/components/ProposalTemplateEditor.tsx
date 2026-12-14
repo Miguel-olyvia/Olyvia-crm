@@ -342,7 +342,7 @@ function SortableSection({ section, onUpdate, onRemove }: {
     <div 
       ref={setNodeRef} 
       style={style} 
-      className={`p-3 bg-background border rounded-lg ${isDragging ? 'shadow-lg' : ''}`}
+      className={`p-3 cartao rounded-lg ${isDragging ? 'shadow-lg' : ''}`}
     >
       <div className="flex items-center gap-2">
         <button {...attributes} {...listeners} className="cursor-grab hover:bg-muted p-1 rounded">
@@ -1140,7 +1140,7 @@ export function ProposalTemplateEditor({ templateId, onClose, initialTemplateTyp
           </div>
           <div className="flex items-center gap-2">
             {!lockTemplateType && (
-              <div className="flex items-center overflow-hidden rounded-lg border bg-background">
+              <div className="flex items-center overflow-hidden rounded-lg cartao">
                 <Button
                   type="button"
                   variant={config.template_type === "proposal" ? "secondary" : "ghost"}
@@ -1161,7 +1161,7 @@ export function ProposalTemplateEditor({ templateId, onClose, initialTemplateTyp
                 </Button>
               </div>
             )}
-            <div className="flex border rounded-lg overflow-hidden">
+            <div className="flex cartao rounded-lg overflow-hidden">
               {(['desktop', 'tablet', 'mobile'] as const).map(mode => (
                 <Button
                   key={mode}
@@ -1626,7 +1626,7 @@ export function ProposalTemplateEditor({ templateId, onClose, initialTemplateTyp
                       <Separator />
                       
                       {/* Accept/Verification Options */}
-                      <div className="space-y-3 p-3 border rounded-lg bg-muted/30">
+                      <div className="space-y-3 p-3 cartao rounded-lg bg-muted/30">
                         <Label className="text-xs font-medium">Opções de Aceitação</Label>
                         
                         <div className="flex items-center justify-between">

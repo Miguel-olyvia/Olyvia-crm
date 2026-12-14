@@ -69,7 +69,7 @@ function Circulo({ estado, numero }: { estado: EstadoDoPasso; numero: number }) 
 function ColunaDosPassos({ faseRotuloChave, passos, assistente, feitas, aoVerFase, fasePassada }: Pick<AssistenteDoGuiaProps, "faseRotuloChave" | "passos" | "assistente" | "feitas" | "aoVerFase" | "fasePassada">) {
   const { t } = useTranslation();
   return (
-    <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
+    <div className="rounded-xl cartao p-4">
       <nav aria-label={t(`${P}guia.passos`)}>
         <p className="mb-2 text-sm text-muted-foreground">{t(faseRotuloChave)}</p>
         <ol className="flex list-none flex-wrap gap-2 p-0 md:block md:space-y-1">

@@ -234,7 +234,7 @@ export default function SupplierPriceChangesSection({ supplierId, focus = false,
   const to = offset + items.length;
 
   return (
-    <section ref={sectionRef} className="space-y-3 rounded-lg border p-3" aria-label="Preços por aprovar" id="supplier-price-changes">
+    <section ref={sectionRef} className="space-y-3 rounded-lg cartao p-3" aria-label="Preços por aprovar" id="supplier-price-changes">
       {header}
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Preços do fornecedor">
@@ -304,7 +304,7 @@ export default function SupplierPriceChangesSection({ supplierId, focus = false,
           {view === "pending" ? "Não há preços por aprovar." : "Ainda não há decisões."}
         </p>
       ) : (
-        <div className="border rounded-lg overflow-x-auto">
+        <div className="cartao rounded-lg overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>

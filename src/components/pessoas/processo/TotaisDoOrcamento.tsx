@@ -24,7 +24,7 @@ export function TotaisDoOrcamento({ totais }: { totais: TotaisOrcamento }) {
   const { t } = useTranslation();
   const anuncio = useTextoQuieto(t(`${P}announce`, { total: eur(totais.total), margin: pct(totais.margem) }));
   return (
-    <div role="group" aria-label={t(`${P}label`)} className="rounded-lg border border-border p-3">
+    <div role="group" aria-label={t(`${P}label`)} className="rounded-lg cartao p-3">
       <p role="status" className="sr-only">{anuncio}</p>
       <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm text-foreground">
         <dt>{t(`${P}net`)}</dt>

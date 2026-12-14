@@ -132,7 +132,7 @@ export function FaseDaEmylia({ ctx, d, soLeitura, topo, fasesFeitas, depois, ext
   return (
     <>
       <div className={cn("md:self-start", LATERAL_FIXA)}>
-        <div className="rounded-xl border border-border bg-card p-3 shadow-sm">
+        <div className="rounded-xl cartao p-3">
           <nav aria-label={t(`${N}passos`)}>
             <ul className="m-0 list-none space-y-0.5 p-0">
               {passos.map((x, i) => {
@@ -185,7 +185,7 @@ export function FaseDaEmylia({ ctx, d, soLeitura, topo, fasesFeitas, depois, ext
                   <div id="passo-corpo" key={ativo}>
                     {orcSoLeitura ? (
                       <>
-                        <p role="note" className="mb-4 rounded-lg border border-border bg-muted/40 p-3 text-[15px]">
+                        <p role="note" className="mb-4 rounded-lg cartao bg-muted/40 p-3 text-[15px]">
                           <span className="font-medium">{SEM_PERM["orcamento.editar"].msg}.</span> {SEM_PERM["orcamento.editar"].sub}
                         </p>
                         <SoParaLer ativo><GuiaPassoCtx.Provider value={guia}>{atual.corpo}</GuiaPassoCtx.Provider></SoParaLer>

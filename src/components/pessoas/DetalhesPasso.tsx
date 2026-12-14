@@ -40,7 +40,7 @@ export function DetalhesPasso({ campos, erros, moradaLead, erroMorada, hoje, aoM
   if (visita && agendaReal) {
     const { form } = agendaReal;
     return (
-      <div role="group" aria-labelledby={`${id}-titulo`} className="space-y-3 rounded-lg border border-border bg-muted/40 p-3">
+      <div role="group" aria-labelledby={`${id}-titulo`} className="space-y-3 rounded-lg cartao bg-muted/40 p-3">
         <p id={`${id}-titulo`} className="text-sm font-semibold text-foreground">{t(`${C}whenVisit`)}</p>
         <CamposAgendaVisita
           id={id} hoje={hoje} agenda={form.agenda} valor={form.valor} aoMudar={form.mudar} erro={agendaReal.erro} conflito={form.conflito}
@@ -51,7 +51,7 @@ export function DetalhesPasso({ campos, erros, moradaLead, erroMorada, hoje, aoM
     );
   }
   return (
-    <div role="group" aria-labelledby={`${id}-titulo`} className="space-y-3 rounded-lg border border-border bg-muted/40 p-3">
+    <div role="group" aria-labelledby={`${id}-titulo`} className="space-y-3 rounded-lg cartao bg-muted/40 p-3">
       <p id={`${id}-titulo`} className="text-sm font-semibold text-foreground">{t(visita ? `${C}whenVisit` : `${C}whenCall`)}</p>
       <CamposDataHora
         id={id} data={campos.data} hora={campos.hora} hoje={hoje} rotuloData={t(`${C}date`)} rotuloHora={t(`${C}time`)}

@@ -1444,7 +1444,7 @@ export function FormBuilder({
                 </SelectContent>
               </Select>
             )}
-            <div className="flex border rounded-lg overflow-hidden">
+            <div className="flex cartao rounded-lg overflow-hidden">
               <Button variant={previewMode === 'desktop' ? "secondary" : "ghost"} size="sm" onClick={() => setPreviewMode('desktop')} className="rounded-none">
                 <Monitor className="h-4 w-4" />
               </Button>
@@ -1473,7 +1473,7 @@ export function FormBuilder({
                   Passo
                 </Button>
                 {showStepTypeMenu && (
-                  <div className="absolute right-0 top-full mt-1 z-50 bg-background border rounded-lg shadow-lg overflow-hidden w-48">
+                  <div className="absolute right-0 top-full mt-1 z-50 cartao rounded-lg shadow-lg overflow-hidden w-48">
                     <button
                       className="w-full text-left px-3 py-2 text-sm hover:bg-muted flex items-center gap-2"
                       onClick={() => handleAddStep('fields')}
@@ -2080,7 +2080,7 @@ export function FormBuilder({
                   </div>
 
                   {isOptionBasedField(selectedField.field_type) && (
-                    <div className="space-y-3 rounded-lg border bg-muted/30 p-3">
+                    <div className="space-y-3 rounded-lg cartao bg-muted/30 p-3">
                       <div className="space-y-1">
                         <Label className="text-xs">Opções visíveis no formulário</Label>
                         <p className="text-[11px] text-muted-foreground">

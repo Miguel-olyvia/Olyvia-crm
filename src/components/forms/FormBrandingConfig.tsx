@@ -698,7 +698,7 @@ export function FormBrandingConfig({ open, onOpenChange, formId, formName }: For
 
 
 
-                  <div className="flex items-center justify-between rounded-lg border p-3 col-span-2">
+                  <div className="flex items-center justify-between rounded-lg cartao p-3 col-span-2">
                     <div>
                       <Label>Modo sem moldura (flush)</Label>
                       <p className="text-xs text-muted-foreground">Remove padding externo, borda, cantos arredondados e sombra do container principal. Aplica-se em qualquer integração (link público ou iframe).</p>
@@ -709,7 +709,7 @@ export function FormBrandingConfig({ open, onOpenChange, formId, formName }: For
                     />
                   </div>
 
-                  <div className="col-span-2 grid grid-cols-2 gap-3 rounded-lg border p-3">
+                  <div className="col-span-2 grid grid-cols-2 gap-3 rounded-lg cartao p-3">
                     <div className="col-span-2">
                       <Label>Espaçamento externo do container</Label>
                       <p className="text-xs text-muted-foreground">Padding aplicado em volta do formulário. Deixe vazio para usar o padrão (ou 0 quando o modo sem moldura está ativo). Aceita qualquer unidade CSS (ex: 16px, 1rem, 2vh).</p>
@@ -734,7 +734,7 @@ export function FormBrandingConfig({ open, onOpenChange, formId, formName }: For
                 </div>
 
                 {/* Layout e espaçamentos (novo, JSON layout_config) */}
-                <div className="col-span-2 grid grid-cols-2 gap-3 rounded-lg border p-3">
+                <div className="col-span-2 grid grid-cols-2 gap-3 rounded-lg cartao p-3">
                   <div className="col-span-2">
                     <Label className="text-base">Layout e espaçamentos</Label>
                     <p className="text-xs text-muted-foreground">Controla densidade global, modo embebido em iframe e (opcionalmente) paddings/gaps personalizados. Não afeta formulários antigos quando deixado por preencher.</p>

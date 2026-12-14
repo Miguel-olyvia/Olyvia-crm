@@ -276,7 +276,7 @@ export function StepInfoBlocksConfig({ campaignId, formSteps }: StepInfoBlocksCo
           {newBlock.title && newBlock.content && (
             <div className="mt-4">
               <Label className="text-xs text-muted-foreground">Pré-visualização:</Label>
-              <div className={`flex items-start gap-3 p-4 border rounded-lg mt-2 ${getBlockBgColor(newBlock.icon_type)}`}>
+              <div className={`flex items-start gap-3 p-4 cartao rounded-lg mt-2 ${getBlockBgColor(newBlock.icon_type)}`}>
                 <span className={`mt-0.5 flex-shrink-0 ${getIconColor(newBlock.icon_type)}`}>
                   {getIconComponent(newBlock.icon_type)}
                 </span>

@@ -22,7 +22,7 @@ export function DocumentosFrota() {
   return (
     <div className="space-y-6">
       <Cabecalho titulo="Documentos" texto="Seguro, inspeção periódica, IUC e contratos de renting ou leasing. Os ficheiros (DUA, apólice, certificado de inspeção) ficam na ficha de cada viatura." />
-      <div className="rounded-lg border bg-card p-3 shadow-sm">
+      <div className="rounded-lg cartao p-3">
         <FilterPills ariaLabel="Vistas" value={vista} onChange={setVista}
           options={([["todas", "Todos"], ["vencidos", "Vencidos"], ["30d", "Próximos 30 dias"], ["90d", "Próximos 90 dias"]] as const).map(([value, label]) => ({ value, label, count: all.filter((x) => cumpre(x, value)).length }))} />
       </div>

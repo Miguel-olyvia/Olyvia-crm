@@ -43,7 +43,7 @@ export function DayTrack({ id, icon: Icon, title, hint, count, tone, action, chi
   return (
     <section
       aria-labelledby={`${id}-title`}
-      className="relative overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[var(--shadow-sm)]"
+      className="relative overflow-hidden rounded-2xl cartao"
     >
       {/* Filete de cor no topo: identifica a pista sem gastar uma etiqueta. */}
       <div aria-hidden="true" className={`h-[3px] w-full ${classes.rule}`} />

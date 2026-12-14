@@ -59,7 +59,7 @@ function LinhaDoAnexo({ anexo, podeEditar, ocupado, aoAbrir, aoRemover }: {
     if (!(await aoRemover(anexo))) setPedidoFoco("remover");
   };
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-background px-3 py-2">
+    <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg cartao px-3 py-2">
       <div className="min-w-0">
         <span className="block text-sm font-medium">{t(`ativos.anexos.tipo.${anexo.tipo}`)}</span>
         <span className="block break-words text-xs text-muted-foreground">{detalhe}</span>
@@ -128,7 +128,7 @@ function AnexosDoAlvo({ alvo, alvoId, anexos, podeEditar, podeVerCustos }: Props
   };
 
   return (
-    <section aria-labelledby={`${idBase}-titulo`} className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+    <section aria-labelledby={`${idBase}-titulo`} className="space-y-3 rounded-2xl cartao p-4 sm:p-5">
       <h3 ref={titulo} id={`${idBase}-titulo`} tabIndex={-1} className={TITULO_SECCAO}>{t("ativos.anexos.titulo")}</h3>
       {anexos.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("ativos.anexos.vazio")}</p>

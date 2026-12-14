@@ -30,7 +30,7 @@ function Seta({ lado, rotulo, aoClicar }: SetaProps) {
     <button
       type="button" aria-label={rotulo} onClick={aoClicar} tabIndex={-1} data-testid={`rh-abas-seta-${lado}`}
       className={cn(
-        "absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-[0_4px_14px_hsl(var(--primary)/0.15)]",
+        "absolute top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-xl cartao text-foreground shadow-[0_4px_14px_hsl(var(--primary)/0.15)]",
         anterior ? "left-5 sm:left-6" : "right-5 sm:right-6", FOCO,
       )}
     >

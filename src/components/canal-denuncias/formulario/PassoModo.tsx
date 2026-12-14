@@ -56,7 +56,7 @@ function CartaoModo({ anonima, escolhido, onEscolher, descritoPor }: CartaoModoP
 function CamposIdentificado({ dados, erros, onChange }: PassoProps) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-4 rounded-lg border bg-card p-4">
+    <div className="space-y-4 rounded-lg cartao p-4">
       <Campo id="den-nome" rotulo={t("cd.campo.nome")} ajuda={t("cd.ajuda.opcional")}>
         {(a) => <Input {...a} autoComplete="name" value={dados.nome} onChange={(e) => onChange({ nome: e.target.value })} />}
       </Campo>

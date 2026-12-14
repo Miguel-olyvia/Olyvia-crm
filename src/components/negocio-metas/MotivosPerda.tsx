@@ -50,7 +50,7 @@ export function MotivosPerda({ motivos, aoMudar }: MotivosPerdaProps) {
   };
 
   return (
-    <fieldset className="space-y-3 rounded-lg border border-border p-4">
+    <fieldset className="space-y-3 rounded-lg cartao p-4">
       <legend className="px-1">
         <h4 className="text-sm font-semibold text-foreground">{t("businessGoals.workflow.motivos.legend")}</h4>
       </legend>

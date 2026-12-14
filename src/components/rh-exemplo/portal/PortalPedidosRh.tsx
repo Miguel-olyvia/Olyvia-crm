@@ -41,7 +41,7 @@ function ItemPorTratar({ token, pedido }: { token: string | undefined; pedido: P
   const atrasado = pedidoRhAtrasado(pedido, HOJE_EXEMPLO_RH);
   const titulo = tituloPedidoRh(t, pedido);
   return (
-    <li data-testid={`pedido-rh-${pedido.id}`} className="space-y-3 rounded-lg border bg-card p-4">
+    <li data-testid={`pedido-rh-${pedido.id}`} className="space-y-3 rounded-lg cartao p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <h3 className="font-medium">{titulo}</h3>
@@ -82,7 +82,7 @@ function Historico({ enviados }: { enviados: PedidoRh[] }) {
       <h3 id="portal-enviados-titulo" className="text-base font-semibold">{t("rhPortal.pedidosRh.enviadosPorMim")}</h3>
       <ul className="space-y-2">
         {enviados.map((p) => (
-          <li key={p.id} data-testid={`enviado-${p.id}`} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border bg-card p-3">
+          <li key={p.id} data-testid={`enviado-${p.id}`} className="flex flex-wrap items-start justify-between gap-2 rounded-lg cartao p-3">
             <div className="min-w-0 space-y-0.5">
               <p className="font-medium">{tituloPedidoRh(t, p)}</p>
               <p className="text-xs text-muted-foreground">

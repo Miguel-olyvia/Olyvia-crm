@@ -801,7 +801,7 @@ export function CampaignFormBuilder({
           </div>
           <div className="flex items-center gap-2">
             {/* Preview Mode Toggle */}
-            <div className="flex border rounded-lg overflow-hidden">
+            <div className="flex cartao rounded-lg overflow-hidden">
               <Button
                 variant={previewMode === 'desktop' ? "secondary" : "ghost"}
                 size="sm"

@@ -272,7 +272,7 @@ export function GuiaDoPasso({
     <RodapeGuiaContext.Provider value={null}>
     <section aria-label={t(`${P}guia.regiao`)} className={cn("space-y-4", RESTO_EM_COLUNA)}>
       {/* O cartão do topo: o cabeçalho, a faixa fina de alertas (só quando existem) e a barra de fases. Fixo: em ecrã largo não rola. */}
-      <div className={cn("space-y-4 rounded-xl border border-border bg-card p-4 shadow-sm md:p-5", FIXO_NO_TOPO)}>
+      <div className={cn("space-y-4 rounded-xl cartao p-4 md:p-5", FIXO_NO_TOPO)}>
         <CabecalhoDoGuia
           cabecalho={cabecalho} acaoPerder={acaoPerder} nomeEl={nomeEl} descricaoEl={descricaoEl} selos={selos} aviso={aviso}
           navegacao={navegacao} acoesSecundarias={acoesSecundarias} tituloRef={tituloRef}

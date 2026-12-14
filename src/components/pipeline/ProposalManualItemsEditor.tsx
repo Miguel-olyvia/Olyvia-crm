@@ -64,7 +64,7 @@ export function ProposalManualItemsEditor({ proposalId, readOnly = false, onTota
           )}
         </div>
       </div>
-      <div className="border rounded-lg overflow-hidden">
+      <div className="cartao rounded-lg overflow-hidden">
         <Table>
           <TableHeader><TableRow><TableHead className="w-8"></TableHead><TableHead className="min-w-[250px]">Descrição</TableHead><TableHead className="w-[100px]">Qtd.</TableHead><TableHead className="w-[120px]">Preço Unit. (€)</TableHead><TableHead className="w-[120px] text-right">Total (€)</TableHead>{!readOnly && <TableHead className="w-[50px]"></TableHead>}</TableRow></TableHeader>
           <TableBody>

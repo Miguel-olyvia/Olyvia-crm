@@ -74,7 +74,7 @@ export function Confirmacao({
   };
 
   return (
-    <section aria-labelledby="den-conf-titulo" className="space-y-5 rounded-lg border bg-card p-5">
+    <section aria-labelledby="den-conf-titulo" className="space-y-5 rounded-lg cartao p-5">
       <div className="flex items-start gap-2">
         <CircleCheck className="mt-1 h-5 w-5 shrink-0 text-primary dark:text-violet-300" aria-hidden="true" />
         <div>

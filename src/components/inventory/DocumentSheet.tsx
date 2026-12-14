@@ -175,7 +175,7 @@ export const DOC_LABEL_CLASS = "mb-0.5 block text-[11.5px] font-semibold upperca
  * horizontal e cabeçalho com fundo muted em letra pequena.
  */
 export const DOC_TABLE_WRAP_CLASS =
-  "overflow-x-auto rounded-lg border bg-card [&_thead_th]:h-9 [&_thead_th]:whitespace-nowrap [&_thead_th]:bg-muted [&_thead_th]:text-xs [&_thead_th]:font-semibold [&_thead_th]:text-muted-foreground";
+  "overflow-x-auto rounded-lg cartao [&_thead_th]:h-9 [&_thead_th]:whitespace-nowrap [&_thead_th]:bg-muted [&_thead_th]:text-xs [&_thead_th]:font-semibold [&_thead_th]:text-muted-foreground";
 
 /** Título de secção dentro do corpo da folha (h3 do protótipo). */
 export function DocSection({ title, actions, children, className }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {

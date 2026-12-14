@@ -2,7 +2,7 @@
 import { cn } from "@/lib/utils";
 
 const CARTAO = [
-  "flex min-h-11 w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors motion-reduce:transition-none",
+  "flex min-h-11 w-full items-center gap-3 rounded-lg cartao px-3 py-2.5 text-left text-sm transition-colors motion-reduce:transition-none",
   "peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-background",
 ].join(" ");
 

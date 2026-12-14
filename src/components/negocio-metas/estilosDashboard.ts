@@ -1,7 +1,7 @@
 import type { EstadoMeta } from "./estadoMeta";
 
 /** Superfície de bloco: um só raio e uma só borda para todo o Dashboard. */
-export const CARTAO = "rounded-lg border border-border/70 bg-card";
+export const CARTAO = "rounded-lg cartao";
 
 /** Transições só de cor, opacidade e transform, curtas e desligadas com movimento reduzido. */
 export const TRANSICAO = "transition-colors duration-200 motion-reduce:transition-none";

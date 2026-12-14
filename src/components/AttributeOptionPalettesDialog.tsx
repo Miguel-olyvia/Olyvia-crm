@@ -663,7 +663,7 @@ export default function AttributeOptionPalettesDialog({
                   </Card>
                 )}
 
-                <ScrollArea className="flex-1 border rounded-lg">
+                <ScrollArea className="flex-1 cartao rounded-lg">
                   <div className="p-2 space-y-1">
                     {groups.length === 0 ? (
                       <p className="text-sm text-muted-foreground text-center py-4">
@@ -782,7 +782,7 @@ export default function AttributeOptionPalettesDialog({
                       </CardContent>
                     </Card>
 
-                    <ScrollArea className="flex-1 min-h-0 border rounded-lg">
+                    <ScrollArea className="flex-1 min-h-0 cartao rounded-lg">
                       <div className="p-3 flex flex-wrap gap-2">
                         {(groupValues[selectedGroupId] || []).length === 0 ? (
                           <p className="text-sm text-muted-foreground w-full text-center py-4">

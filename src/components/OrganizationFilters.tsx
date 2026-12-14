@@ -221,7 +221,7 @@ export function OrganizationFilters({
       </div>
 
       {showFilters && (
-        <div className="flex flex-wrap gap-4 p-4 border rounded-lg bg-muted/30">
+        <div className="flex flex-wrap gap-4 p-4 cartao rounded-lg bg-muted/30">
           {isAdmin && rootOrgs.length > 0 && (
             <div className="min-w-[200px]">
               <label className="text-sm font-medium mb-1 block">

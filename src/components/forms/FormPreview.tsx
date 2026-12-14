@@ -34,7 +34,7 @@ export function FormPreview({ open, onOpenChange, formId, formName, formSlug }: 
               Pré-visualização - {formName}
             </DialogTitle>
             <div className="flex items-center gap-2 flex-wrap">
-              <div className="flex items-center gap-1 border rounded-lg p-1">
+              <div className="flex items-center gap-1 cartao rounded-lg p-1">
                 <Button
                   variant={device === "desktop" ? "secondary" : "ghost"}
                   size="sm"

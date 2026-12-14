@@ -25,7 +25,7 @@ import { formatarNumero, normalizarNumero, type LinhaLida, type LinhaLista } fro
 const LIMITE_DA_BASE = 500;
 const ID_PROCURAR = "linhas-procurar";
 const ID_CANCELADAS = "linhas-canceladas";
-const CARTAO = "rounded-2xl border bg-card shadow-sm";
+const CARTAO = "rounded-2xl cartao";
 
 interface Props {
   organizationId: string;

@@ -41,7 +41,7 @@ export function QuadroNegocios({ negocios, fases, aoLimpar, ...resto }: QuadroNe
           <section
             key={fase}
             aria-labelledby={`coluna-${fase}`}
-            className="flex min-w-[85%] flex-1 snap-start flex-col overflow-hidden rounded-lg border bg-muted/30 sm:min-w-[260px]"
+            className="flex min-w-[85%] flex-1 snap-start flex-col overflow-hidden rounded-lg cartao bg-muted/30 sm:min-w-[260px]"
           >
             <div aria-hidden="true" className={cn("h-1", COR_FASE[fase])} />
             <div className="flex items-center justify-between gap-2 border-b px-3 py-2.5">

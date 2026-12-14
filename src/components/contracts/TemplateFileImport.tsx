@@ -239,7 +239,7 @@ export function TemplateFileImport({ onImport }: TemplateFileImportProps) {
                 <FileText className="h-4 w-4" /> {preview.fileName}
               </div>
               <div
-                className="flex-1 overflow-y-auto border rounded-lg p-4 prose prose-sm dark:prose-invert max-w-none bg-white dark:bg-gray-950"
+                className="flex-1 overflow-y-auto cartao rounded-lg p-4 prose prose-sm dark:prose-invert max-w-none"
                 dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(preview.html) }}
               />
             </div>

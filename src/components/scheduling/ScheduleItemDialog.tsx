@@ -659,7 +659,7 @@ export function ScheduleItemDialog({
 
             {/* Lead info card - shown when item is linked to a lead */}
             {leadInfo && (
-              <div className="col-span-2 p-3 rounded-lg border bg-muted/30 space-y-2">
+              <div className="col-span-2 p-3 rounded-lg cartao bg-muted/30 space-y-2">
                 <Label className="text-sm font-semibold flex items-center gap-1.5">
                   <User className="h-4 w-4" />
                   Lead

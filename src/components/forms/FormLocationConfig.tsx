@@ -229,7 +229,7 @@ export function FormLocationConfig({
                     <MapPin className="h-4 w-4" />
                     Distritos
                   </Label>
-                  <ScrollArea className="h-64 border rounded-lg p-3">
+                  <ScrollArea className="h-64 cartao rounded-lg p-3">
                     <div className="space-y-2">
                       {districts.map((district) => (
                         <div key={district.id} className="flex items-center gap-2">
@@ -256,7 +256,7 @@ export function FormLocationConfig({
                 </div>
 
                 {selectedDistricts.length > 0 && (
-                  <div className="flex items-center justify-between rounded-lg border p-3 bg-muted/30">
+                  <div className="flex items-center justify-between rounded-lg cartao p-3 bg-muted/30">
                     <div className="space-y-0.5">
                       <Label htmlFor="location_required" className="cursor-pointer text-sm font-medium">
                         Localização Obrigatória

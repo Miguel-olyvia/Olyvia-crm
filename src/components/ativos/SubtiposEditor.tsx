@@ -68,7 +68,7 @@ export function SubtiposEditor({ grupo, tipo, subtipos, aoGuardar }: Props) {
   };
 
   return (
-    <section aria-labelledby="subtipos-titulo" className="space-y-3 rounded-2xl border bg-card p-4">
+    <section aria-labelledby="subtipos-titulo" className="space-y-3 rounded-2xl cartao p-4">
       <div>
         <h3 id="subtipos-titulo" className="text-sm font-semibold">{t("ativos.campos.sub.titulo")}</h3>
         <p className="text-xs text-muted-foreground">{t("ativos.campos.sub.ajuda")}</p>
@@ -102,7 +102,7 @@ export function SubtiposEditor({ grupo, tipo, subtipos, aoGuardar }: Props) {
       {editar === null ? (
         <Button type="button" variant="outline" className={cn("min-h-11 rounded-xl", FOCO)} onClick={() => abrir("novo")}>{t("ativos.campos.sub.novo")}</Button>
       ) : (
-        <form onSubmit={guardar} noValidate className="space-y-3 rounded-xl border p-3">
+        <form onSubmit={guardar} noValidate className="space-y-3 rounded-xl cartao p-3">
           <CampoTexto id="subtipo-nome" label={t("ativos.campos.sub.rotulo")} valor={nome} onChange={setNome} obrigatorio erro={erro} />
           <CampoTexto id="subtipo-nome-en" label={t("ativos.campos.sub.rotuloEn")} valor={nomeEn} onChange={setNomeEn} />
           <div className="flex flex-wrap gap-2">

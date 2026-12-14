@@ -90,7 +90,7 @@ export function ContactJourneyTab({ sourceLead, contact, convertedAt, isClient, 
       </div>
 
       {/* Details */}
-      <div className="space-y-3 border rounded-lg p-4">
+      <div className="space-y-3 cartao rounded-lg p-4">
         {sourceLead && (
           <div className="flex items-center gap-2 text-sm">
             <span className="text-muted-foreground">🚀 Origem:</span>

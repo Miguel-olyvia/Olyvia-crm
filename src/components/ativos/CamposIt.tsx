@@ -16,7 +16,7 @@ interface Props {
 export function CamposIt({ detalhes, mudar, erro }: Props) {
   const { t } = useTranslation();
   return (
-    <fieldset className="space-y-4 rounded-xl border p-3.5">
+    <fieldset className="space-y-4 rounded-xl cartao p-3.5">
       <legend className="px-1 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">{t("ativos.ficha.it")}</legend>
       <div className="grid gap-4 sm:grid-cols-2">
         <CampoTexto

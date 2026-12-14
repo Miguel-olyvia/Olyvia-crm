@@ -23,7 +23,7 @@ function CartaoPos({ cartao, aoAbrir }: { cartao: CartaoPosContrato; aoAbrir: Qu
   const { t } = useTranslation();
   const nome = cartao.nome || t("pessoasPagina.real.noName");
   return (
-    <li className="space-y-2 rounded-lg border border-border bg-card p-3 text-sm">
+    <li className="space-y-2 rounded-lg cartao p-3 text-sm">
       <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
         <button
           type="button" {...{ [LINHA_PESSOA]: cartao.pessoaId, [ATRIBUTO_NEGOCIO]: cartao.id }} aria-label={t("pessoasPagina.board.open", { name: nome })}
@@ -87,7 +87,7 @@ function Coluna(props: QuadroPosContratoProps & { def: DefColunaPosContrato }) {
   return (
     <section
       aria-labelledby={`quadro-pessoas-${def.id}`} aria-busy={estado.isLoading}
-      className="flex flex-col overflow-hidden rounded-lg border border-border bg-muted/30 lg:min-w-[240px] lg:flex-1"
+      className="flex flex-col overflow-hidden rounded-lg cartao bg-muted/30 lg:min-w-[240px] lg:flex-1"
     >
       <div aria-hidden="true" className={cn("h-1", def.cor)} />
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">

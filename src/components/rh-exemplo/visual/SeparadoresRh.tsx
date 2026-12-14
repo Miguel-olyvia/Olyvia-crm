@@ -13,7 +13,7 @@ export function ListaSeparadoresRh({ className, ...props }: ComponentPropsWithou
   return (
     <TabsList
       className={cn(
-        "flex h-auto w-full max-w-full flex-nowrap justify-start gap-1 overflow-x-auto rounded-2xl border border-border bg-card p-[5px] text-foreground/80 shadow-[0_1px_2px_hsl(var(--primary)/0.06)] sm:w-fit",
+        "flex h-auto w-full max-w-full flex-nowrap justify-start gap-1 overflow-x-auto rounded-2xl cartao p-[5px] text-foreground/80 shadow-[0_1px_2px_hsl(var(--primary)/0.06)] sm:w-fit",
         className,
       )}
       {...props}

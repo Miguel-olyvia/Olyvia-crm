@@ -537,7 +537,7 @@ echo 'Lead created: ' . $data['lead_id'];`;
                   {activeLocales.map((locale) => {
                     const iframeByLocale = `<iframe src="${formPathUrl(locale)}" width="100%" height="700" frameborder="0" style="border: none; border-radius: 8px;" allow="geolocation" title="${formName}"></iframe>`;
                     return (
-                      <div key={locale} className="space-y-2 rounded-lg border p-3">
+                      <div key={locale} className="space-y-2 rounded-lg cartao p-3">
                         <div className="flex items-center justify-between gap-2">
                           <Badge variant={locale === defaultLocale ? "default" : "secondary"}>{localeLabel(locale)}</Badge>
                           <CopyButton text={iframeByLocale} id={`iframe-${locale}`} />
@@ -740,7 +740,7 @@ echo 'Lead created: ' . $data['lead_id'];`;
                 </CardHeader>
                 <CardContent className="space-y-4">
                   {activeLocales.map((locale) => (
-                    <div key={locale} className="space-y-2 rounded-lg border p-3">
+                    <div key={locale} className="space-y-2 rounded-lg cartao p-3">
                       <Badge variant={locale === defaultLocale ? "default" : "secondary"}>{localeLabel(locale)}</Badge>
                       <div className="flex items-center gap-2">
                         <Input readOnly value={formPathUrl(locale)} className="font-mono text-xs" />

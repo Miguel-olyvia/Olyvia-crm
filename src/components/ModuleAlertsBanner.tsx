@@ -51,7 +51,7 @@ export function ModuleAlertsBanner({ alerts, onDismiss, onAction, onAlertClick, 
           <div
             key={alert.id}
             className={cn(
-              "flex items-center gap-3 px-4 py-3 rounded-lg border",
+              "flex items-center gap-3 px-4 py-3 rounded-lg cartao",
               (onAlertClick || onAction) && "cursor-pointer hover:shadow-sm transition-shadow",
               priorityStyles[alert.priority] || priorityStyles.low
             )}

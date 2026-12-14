@@ -1476,7 +1476,7 @@ function MemberDetailPanel({
 
 function PerfCard({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
-    <div className="rounded-lg border p-2.5 text-center">
+    <div className="rounded-lg cartao p-2.5 text-center">
       <div className={cn("text-lg font-bold", color)}>{value}</div>
       <div className="text-[10px] text-muted-foreground leading-tight">{label}</div>
     </div>

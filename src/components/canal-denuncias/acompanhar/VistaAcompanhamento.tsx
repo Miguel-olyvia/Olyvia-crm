@@ -103,7 +103,7 @@ export function VistaAcompanhamento({ id, onSair, semCabecalho = false }: VistaA
     return <AvisoLeitura estado={leitura.estado} onTentar={leitura.recarregar} />;
   }
   return (
-    <section aria-label={t("cd.acomp.denuncia", { codigo: d.codigo })} className="space-y-5 rounded-lg border bg-card p-5">
+    <section aria-label={t("cd.acomp.denuncia", { codigo: d.codigo })} className="space-y-5 rounded-lg cartao p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           {!semCabecalho && <h2 className="text-xl font-semibold">{t("cd.acomp.denuncia", { codigo: d.codigo })}</h2>}

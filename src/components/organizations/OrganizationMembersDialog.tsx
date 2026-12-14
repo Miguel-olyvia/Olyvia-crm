@@ -492,7 +492,7 @@ export function OrganizationMembersDialog({
                 {t("organizations.addMember")}
               </Button>
             ) : (
-              <div className="p-4 border rounded-lg space-y-4 bg-muted/50">
+              <div className="p-4 cartao rounded-lg space-y-4 bg-muted/50">
                 {/* Show parent organization context */}
                 <div className="flex items-center gap-2 text-sm text-muted-foreground pb-2 border-b">
                   <span>{t("organizations.addingMemberTo")}:</span>
@@ -598,7 +598,7 @@ export function OrganizationMembersDialog({
                     </div>
 
                     {/* Fiscal Data */}
-                    <div className="space-y-3 p-3 rounded-lg border bg-muted/30">
+                    <div className="space-y-3 p-3 rounded-lg cartao bg-muted/30">
                       <h4 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-2">
                         <FileText className="w-4 h-4" />
                         {t("users.fiscal")}
@@ -647,7 +647,7 @@ export function OrganizationMembersDialog({
                       </div>
 
                       {newUserAddresses.length === 0 ? (
-                        <div className="text-center py-4 border rounded-lg bg-muted/30">
+                        <div className="text-center py-4 cartao rounded-lg bg-muted/30">
                           <MapPin className="w-6 h-6 mx-auto text-muted-foreground/50 mb-1" />
                           <p className="text-xs text-muted-foreground">
                             {t("users.noAddresses")}
@@ -656,7 +656,7 @@ export function OrganizationMembersDialog({
                       ) : (
                         <div className="space-y-3">
                           {newUserAddresses.map((address, index) => (
-                            <div key={index} className="p-3 border rounded-lg bg-card space-y-2">
+                            <div key={index} className="p-3 cartao rounded-lg space-y-2">
                               <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
                                   <Select
@@ -773,7 +773,7 @@ export function OrganizationMembersDialog({
             )}
 
             {/* Members Table */}
-            <div className="border rounded-lg">
+            <div className="cartao rounded-lg">
               <Table>
                 <TableHeader>
                   <TableRow>

@@ -287,7 +287,7 @@ export function ContractsDocumentsView({ contracts }: ContractsDocumentsViewProp
     <div className="space-y-4">
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="border rounded-lg p-3">
+        <div className="cartao rounded-lg p-3">
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Total Documentos</p>
           <p className="text-2xl font-bold">{totalDocs}</p>
           <p className="text-xs text-muted-foreground">Em {contractsWithDocs} contratos</p>
@@ -297,12 +297,12 @@ export function ContractsDocumentsView({ contracts }: ContractsDocumentsViewProp
           <p className="text-2xl font-bold text-green-600">{contractsWithDocs}</p>
           <p className="text-xs text-muted-foreground">de {contracts.length} contratos</p>
         </div>
-        <div className={`border rounded-lg p-3 ${contractsWithoutDocs > 0 ? "border-orange-200 dark:border-orange-900" : ""}`}>
+        <div className={`cartao rounded-lg p-3 ${contractsWithoutDocs > 0 ? "border-orange-200 dark:border-orange-900" : ""}`}>
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Contratos s/ Docs</p>
           <p className={`text-2xl font-bold ${contractsWithoutDocs > 0 ? "text-orange-500" : "text-muted-foreground"}`}>{contractsWithoutDocs}</p>
           {contractsWithoutDocs > 0 && <p className="text-xs text-orange-500">⚠ Sem scan anexado</p>}
         </div>
-        <div className="border rounded-lg p-3">
+        <div className="cartao rounded-lg p-3">
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Tipos</p>
           <p className="text-2xl font-bold">{typeCount}</p>
           <p className="text-xs text-muted-foreground">Categorias</p>
@@ -354,7 +354,7 @@ export function ContractsDocumentsView({ contracts }: ContractsDocumentsViewProp
           <p className="text-xs mt-1">Anexe documentos aos contratos</p>
         </div>
       ) : (
-        <div className="border rounded-lg overflow-x-auto">
+        <div className="cartao rounded-lg overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -529,7 +529,7 @@ export function ContractsDocumentsView({ contracts }: ContractsDocumentsViewProp
                 rows={2}
               />
             </div>
-            <div className="flex items-start gap-3 rounded-lg border p-3">
+            <div className="flex items-start gap-3 rounded-lg cartao p-3">
               <Checkbox
                 id="contract-doc-visible-to-client"
                 className="mt-0.5"

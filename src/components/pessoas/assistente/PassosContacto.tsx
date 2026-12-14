@@ -43,7 +43,7 @@ function Ajuda({ children }: { children: ReactNode }) {
 export function SemNegocio({ aoCriar }: { aoCriar?: () => void }) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-3 rounded-lg border border-border bg-muted/40 p-4">
+    <div className="space-y-3 rounded-lg cartao bg-muted/40 p-4">
       <p className="text-base text-foreground">{t(`${A}semNegocio`)}</p>
       {aoCriar && (
         <Button type="button" className={cn("min-h-11", FOCO)} onClick={aoCriar}>{t("pessoasPagina.todo.step.criarNegocio")}</Button>
@@ -60,7 +60,7 @@ export function SoLeitura({ ativo, aviso, children }: { ativo: boolean; aviso: s
   if (!ativo) return <>{children}</>;
   return (
     <div className="space-y-4">
-      <p role="note" className="rounded-lg border border-border bg-muted/40 p-3 text-base text-foreground">{aviso}</p>
+      <p role="note" className="rounded-lg cartao bg-muted/40 p-3 text-base text-foreground">{aviso}</p>
       <fieldset disabled className="m-0 min-w-0 space-y-4 border-0 p-0 [&_:disabled]:!cursor-default [&_:disabled]:!opacity-100">{children}</fieldset>
     </div>
   );
@@ -90,7 +90,7 @@ export function CorpoChamada({ chamadas, form, aoMudar, podeEditar, erroCampo, a
   return (
     <div className="space-y-5">
       <Ajuda>{t(`${A}chamada.ajuda`)}</Ajuda>
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-3">
+      <div className="flex flex-wrap items-center gap-3 rounded-lg cartao bg-muted/40 p-3">
         <Phone className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         <p className="flex-1 text-base text-foreground">{estado}</p>
         {podeRegistar && (
@@ -364,7 +364,7 @@ export function CorpoMarcar({ preparar, marcada, aoMarcar, podeMarcar, razaoBloq
   return (
     <div className="space-y-4">
       <Ajuda>{t(`${A}marcar.ajuda`)}</Ajuda>
-      <p className="rounded-lg border border-border bg-muted/40 p-3 text-base text-foreground">
+      <p className="rounded-lg cartao bg-muted/40 p-3 text-base text-foreground">
         {partes.length > 0 ? t(`${A}marcar.preparada`, { dados: partes.join(" · ") }) : t(`${A}marcar.semPreparar`)}
       </p>
       {marcada && <p className="text-base font-medium text-foreground">{t(`${A}marcar.jaMarcada`)}</p>}

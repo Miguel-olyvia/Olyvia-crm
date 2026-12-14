@@ -57,7 +57,7 @@ export function GrupoQuemPede({ form, tipoAtual, aoMudarForm, nif, aoMudarNif, n
   const ajudaNif = nifUltimos3 ? t(`${A}nifTem`, { n: nifUltimos3 }) : nifRegistado ? t(`${A}nifTemSemDigitos`) : t(`${A}nifSem`);
   const invalido = (campo: CampoQuemPede) => (erroCampo === campo ? true : undefined);
   return (
-    <fieldset className="space-y-3 rounded-lg border border-border p-3">
+    <fieldset className="space-y-3 rounded-lg cartao p-3">
       <legend className="px-1 text-sm font-semibold text-foreground">{t(`${A}titulo`)}</legend>
       <RadioGroup
         value={tipoAtual === null ? "" : form.tipo} onValueChange={(v) => aoMudarForm({ tipo: v as TipoIdentidade })} aria-label={t(`${A}tipo`)}

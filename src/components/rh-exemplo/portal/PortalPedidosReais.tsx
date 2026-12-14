@@ -153,7 +153,7 @@ function ItemPorTratar({ pedido, docs }: { pedido: PedidoRhPortal; docs: Documen
   const atrasado = pedidoRhAtrasadoReal(pedido, hojeIso());
   const titulo = tituloRh(t, pedido);
   return (
-    <li data-testid={`pedido-rh-${pedido.id}`} className="space-y-3 rounded-lg border bg-card p-4">
+    <li data-testid={`pedido-rh-${pedido.id}`} className="space-y-3 rounded-lg cartao p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <h3 className="font-medium">{titulo}</h3>
@@ -192,7 +192,7 @@ function Historico({ enviados }: { enviados: PedidoRhPortal[] }) {
       <h3 id="portal-enviados-titulo" className="text-base font-semibold">{t("rhPortal.pedidosRh.enviadosPorMim")}</h3>
       <ul className="space-y-2">
         {enviados.map((p) => (
-          <li key={p.id} data-testid={`enviado-${p.id}`} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border bg-card p-3">
+          <li key={p.id} data-testid={`enviado-${p.id}`} className="flex flex-wrap items-start justify-between gap-2 rounded-lg cartao p-3">
             <div className="min-w-0 space-y-0.5">
               <p className="font-medium">{tituloRh(t, p)}</p>
               <p className="text-xs text-muted-foreground">{p.ficheiros.map((f) => f.nome).join(", ")}</p>
@@ -315,7 +315,7 @@ function ItemPedido({ pedido, envio, docs }: { pedido: PedidoPessoaPortal; envio
     if (!r.ok) setErro(mensagemErroPortal(t, r.codigo));
   };
   return (
-    <li data-testid={`meu-pedido-${pedido.id}`} className="space-y-2 rounded-lg border bg-card p-4">
+    <li data-testid={`meu-pedido-${pedido.id}`} className="space-y-2 rounded-lg cartao p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <h3 className="font-medium">{titulo}</h3>

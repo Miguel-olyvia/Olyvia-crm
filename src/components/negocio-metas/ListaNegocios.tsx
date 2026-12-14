@@ -137,7 +137,7 @@ export function ListaNegocios({ negocios, ocultarComercial, ...p }: ListaNegocio
           {t("businessGoals.list.expandAll")}
         </Button>
       </div>
-      <div className="rounded-xl border border-border/70 bg-card">
+      <div className="rounded-xl cartao">
         <Table className="min-w-[1100px] text-sm" containerClassName="max-h-[70vh] scroll-pt-14 rounded-xl">
           <TableCaption className="sr-only">{t("businessGoals.list.caption")}</TableCaption>
           <CabecalhoLista colunas={colunas} ordem={p.ordem} aoMudarOrdem={p.aoMudarOrdem} />

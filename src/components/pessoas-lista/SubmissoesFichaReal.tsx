@@ -147,7 +147,7 @@ export function SubmissoesFichaReal({ submissoes, estado, desatualizado = false,
   }
   // O aviso de leitura falhada vale com lista ou sem ela: uma lista vazia e desatualizada não pode dizer só «Sem submissões».
   const aviso = desatualizado && (
-    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-3 text-sm">
+    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg cartao bg-muted/40 p-3 text-sm">
       <p role="status">{t(`${S}stale`)}</p>
       <Button type="button" variant="outline" className={cn("min-h-11", FOCO)} onClick={aoTentarDeNovo}>{t("pessoasPagina.real.retry")}</Button>
     </div>

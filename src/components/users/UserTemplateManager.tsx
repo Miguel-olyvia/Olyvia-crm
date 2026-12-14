@@ -501,7 +501,7 @@ export function UserTemplateManager({
                   <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
                 </div>
               ) : templates.length === 0 ? (
-                <div className="text-center py-12 border rounded-lg bg-muted/30">
+                <div className="text-center py-12 cartao rounded-lg bg-muted/30">
                   <FileText className="w-10 h-10 mx-auto text-muted-foreground/50 mb-3" />
                   <p className="text-sm text-muted-foreground mb-2">
                     {t("templates.noTemplates")}

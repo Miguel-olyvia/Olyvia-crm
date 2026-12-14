@@ -225,7 +225,7 @@ export function NewSupplierDialog({
   // 09/12 · só o aspeto: janela mais larga (deixa de cortar a coluna da direita e de ter barra horizontal), campos em 3 blocos
   // e rodapé que cabe. Campos, validações, permissões e o que cada botão faz ficam iguais.
   const secao = (Icone: typeof Building2, titulo: string, corpo: React.ReactNode, colunas = "sm:grid-cols-2") => (
-    <section className="space-y-3 rounded-xl border bg-muted/30 p-4" aria-label={titulo}>
+    <section className="space-y-3 rounded-xl cartao bg-muted/30 p-4" aria-label={titulo}>
       <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
         <Icone className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         {titulo}

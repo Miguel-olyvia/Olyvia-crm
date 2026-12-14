@@ -116,7 +116,7 @@ export function StockCountsTable({ rows, loading, allCategoriesLabel, uncountedW
   }
 
   return (
-    <div className="overflow-x-auto rounded-lg border">
+    <div className="overflow-x-auto rounded-lg cartao">
       <Table className="min-w-[900px]">
         <TableHeader>
           <TableRow>

@@ -119,7 +119,7 @@ function Formulario({ inicial, aoGuardar, explicar, aoFechar }: FormProps) {
       {linhas.length === 0
         ? <p className="text-sm text-muted-foreground">{t(`${P}empty`)}</p>
         : (
-          <ul role="list" aria-label={t(`${P}lines.label`)} className="divide-y divide-border rounded-lg border border-border px-3">
+          <ul role="list" aria-label={t(`${P}lines.label`)} className="divide-y divide-border rounded-lg cartao px-3">
             {linhas.map((l) => (
               <LinhaDoOrcamento
                 key={l.id} id={id} linha={l} erros={tentou ? errosDaLinha(l) : { quantidade: false, preco: false }}

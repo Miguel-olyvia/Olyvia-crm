@@ -39,7 +39,7 @@ function FasesEmUso({ config }: { config: ConfigWorkflow }) {
   const { mudar } = useWorkflowExemplo();
   const semProposta: Texto | null = opcoesAdmitidas(config).contratoLigavel;
   return (
-    <fieldset className="space-y-2 rounded-lg border border-border p-4">
+    <fieldset className="space-y-2 rounded-lg cartao p-4">
       <legend className="px-1"><h4 className="text-sm font-semibold text-foreground">{t("businessGoals.workflow.cfg.c.legend")}</h4></legend>
       <p className="text-sm text-muted-foreground">{t("businessGoals.workflow.cfg.c.help")}</p>
       <FaseLigavel nome={t("businessGoals.workflow.no.orcamento")} marcada bloqueio={t("businessGoals.workflow.cfg.c.always")} />
@@ -81,7 +81,7 @@ export function OpcoesWorkflow() {
   const { config, avisos, mudar } = useWorkflowExemplo();
   const id = useId();
   return (
-    <section aria-labelledby={`${id}-titulo`} className="space-y-4 rounded-lg border border-border bg-card p-4 sm:p-5">
+    <section aria-labelledby={`${id}-titulo`} className="space-y-4 rounded-lg cartao p-4 sm:p-5">
       <h3 id={`${id}-titulo`} className="text-base font-semibold text-foreground">{t("businessGoals.workflow.cfg.title")}</h3>
       <Avisos avisos={avisos} />
       <MatrizGanhoPerdido config={config} aoMudar={mudar} />

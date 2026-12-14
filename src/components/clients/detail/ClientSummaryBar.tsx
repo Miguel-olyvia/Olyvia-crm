@@ -25,7 +25,7 @@ export function ClientSummaryBar({
     : "Nunca";
 
   return (
-    <div className="grid grid-cols-6 gap-2 rounded-lg border bg-muted/30 px-3 py-2.5 text-center text-xs">
+    <div className="grid grid-cols-6 gap-2 rounded-lg cartao bg-muted/30 px-3 py-2.5 text-center text-xs">
       <div>
         <p className="text-muted-foreground uppercase tracking-wider text-[10px] font-medium">Cliente Desde</p>
         <p className="font-semibold mt-0.5">

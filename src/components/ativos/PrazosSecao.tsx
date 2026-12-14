@@ -156,7 +156,7 @@ export function PrazosSecao({ ativo, podeEditar, hoje, fornecedores, aoGuardar }
     return p ? [p] : [];
   });
   return (
-    <section aria-labelledby="ativo-prazos-titulo" className="rounded-2xl border bg-card p-4 sm:p-5" data-testid="detalhe-prazos">
+    <section aria-labelledby="ativo-prazos-titulo" className="rounded-2xl cartao p-4 sm:p-5" data-testid="detalhe-prazos">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="ativo-prazos-titulo" className={TITULO_SECCAO}>{t("ativos.prazos.titulo")}</h3>
         {podeEditar && !aberto && (

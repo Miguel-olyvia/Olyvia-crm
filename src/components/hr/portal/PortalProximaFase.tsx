@@ -10,7 +10,7 @@ import { BotaoProximaFase } from "./BotaoProximaFase";
 export function PortalProximaFase() {
   const { t } = useTranslation();
   return (
-    <section aria-labelledby="portal-proxima-titulo" className="space-y-3 rounded-lg border bg-background p-5">
+    <section aria-labelledby="portal-proxima-titulo" className="space-y-3 rounded-lg cartao p-5">
       <h2 id="portal-proxima-titulo" className="text-base font-semibold">
         {t("portal.proxima.titulo")}
       </h2>

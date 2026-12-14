@@ -70,7 +70,7 @@ export function PedidosLista({
       <p aria-live="polite" className="sr-only">
         {t("hr.ausencias.lista.contagem", { total: pedidos.length })}
       </p>
-      <div className={cn("overflow-x-auto rounded-2xl border border-border", TABELA_RH)}>
+      <div className={cn("overflow-x-auto rounded-2xl cartao", TABELA_RH)}>
         <Table>
           <TableHeader>
             <TableRow>

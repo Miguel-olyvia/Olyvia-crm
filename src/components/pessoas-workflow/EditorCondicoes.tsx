@@ -35,7 +35,7 @@ export function EditorCondicoes({ tom, idBase, titulo, descricao, valor, aoMudar
   const { t } = useTranslation();
   const idDescricao = `${idBase}-descricao`;
   return (
-    <fieldset disabled={desativado} aria-describedby={idDescricao} className={cn("m-0 min-w-0 space-y-3 rounded-lg border p-4", TONS[tom].caixa)}>
+    <fieldset disabled={desativado} aria-describedby={idDescricao} className={cn("m-0 min-w-0 space-y-3 rounded-lg cartao p-4", TONS[tom].caixa)}>
       <legend className={cn("px-1 text-sm font-medium", TONS[tom].titulo)}>{titulo}</legend>
       <p id={idDescricao} className="text-xs text-muted-foreground">{descricao}</p>
       <div className="flex flex-col gap-3 md:flex-row">

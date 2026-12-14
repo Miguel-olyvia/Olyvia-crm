@@ -48,7 +48,7 @@ export function AtividadeFrota() {
   return (
     <div className="space-y-6">
       <Cabecalho titulo="Atividade" texto="O histórico de tudo o que se registou na Frota: quando, quem, a viatura e o quê (as últimas 300 entradas)." />
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2 rounded-lg cartao p-3">
         <History className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         <div className="w-56"><NativeSelect aria-label="Filtrar por viatura" value={vid} onValueChange={setVid}
           options={[{ value: "", label: "Todas as viaturas" }, ...F.viaturas.map((v) => ({ value: v.id, label: `${v.plate} · ${v.make} ${v.model.split(" ")[0]}` }))]} /></div>

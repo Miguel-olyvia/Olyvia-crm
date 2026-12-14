@@ -59,7 +59,7 @@ export function FasesFeitasNav({ feitas, faseVista, aoVerFase }: Pick<ColunaProp
 export function ColunaDoGuia({ faseRotuloChave, itens, escolhido, aoEscolherPasso, feitas, faseVista, aoVerFase, id }: ColunaProps) {
   const { t } = useTranslation();
   return (
-    <div id={id} className="rounded-xl border border-border bg-card p-4 shadow-sm">
+    <div id={id} className="rounded-xl cartao p-4">
       <nav aria-label={t(`${P}guia.passos`)}>
         <ChecklistDoPasso itens={itens} rotulo={t(faseRotuloChave)} cartao={false} selecionado={escolhido} aoSelecionar={aoEscolherPasso} />
       </nav>
@@ -76,7 +76,7 @@ export function ColunaDoGuia({ faseRotuloChave, itens, escolhido, aoEscolherPass
 export function RegistoDoItem({ item, comTitulo = true }: { item: ItemChecklist | null; comTitulo?: boolean }) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-1 rounded-lg border border-border/60 bg-muted/40 p-3">
+    <div className="space-y-1 rounded-lg cartao bg-muted/40 p-3">
       {item && comTitulo && <p className="text-sm text-muted-foreground">{t(item.rotuloChave)}</p>}
       <p className={cn("break-words text-base", item?.detalhe ? "font-medium text-foreground" : "text-muted-foreground")}>{item?.detalhe ?? t(`${P}guia.semRegisto`)}</p>
       {item && <p className="text-sm text-muted-foreground">{t(`${P}guia.registo.${item.feito ? "feita" : "porFazer"}`)}</p>}

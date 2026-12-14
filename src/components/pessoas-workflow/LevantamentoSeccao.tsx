@@ -28,7 +28,7 @@ export function LevantamentoSeccao({ seccao, indice, total, ctx }: LevantamentoS
     anuncio: t(`${W}lev.moved`, { nome, pos: indice + 1 + delta, total }),
   });
   return (
-    <section aria-labelledby={`lev-${k}-nome`} className="space-y-3 rounded-lg border p-4">
+    <section aria-labelledby={`lev-${k}-nome`} className="space-y-3 rounded-lg cartao p-4">
       <div className="flex flex-wrap items-center gap-2">
         <h3 id={`lev-${k}-nome`} className="min-w-0 flex-1 truncate text-base font-semibold">{nome}</h3>
         <BotaoIcone id={`lev-${k}-subir`} icone={ChevronUp} rotulo={t(`${W}lev.section.up`, { nome })} inativo={ctx.desativado || indice === 0} aoClicar={() => mover(-1)} />

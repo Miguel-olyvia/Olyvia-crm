@@ -761,7 +761,7 @@ export function CampaignBrandingConfig({ open, onOpenChange, campaignId, campaig
                   <div className="space-y-2">
                     <h3 className="font-medium">Pré-visualização</h3>
                     <div 
-                      className="p-6 rounded-lg border"
+                      className="p-6 rounded-lg cartao"
                       style={{ backgroundColor: branding.background_color, color: branding.text_color }}
                     >
                       <h4 className="text-lg font-semibold mb-2">Título do Formulário</h4>
@@ -793,7 +793,7 @@ export function CampaignBrandingConfig({ open, onOpenChange, campaignId, campaig
 
                 <TabsContent value="elements" className="space-y-6 mt-0">
                   {/* Inputs Section */}
-                  <div className="bg-card rounded-lg border p-4 space-y-4">
+                  <div className="rounded-lg cartao p-4 space-y-4">
                     <h3 className="font-medium text-sm">Campos de Entrada (Inputs)</h3>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       <div className="space-y-4">
@@ -847,7 +847,7 @@ export function CampaignBrandingConfig({ open, onOpenChange, campaignId, campaig
                   </div>
 
                   {/* Cards Section */}
-                  <div className="bg-card rounded-lg border p-4 space-y-4">
+                  <div className="rounded-lg cartao p-4 space-y-4">
                     <h3 className="font-medium text-sm">Cards de Opções</h3>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       <div className="space-y-4">
@@ -917,7 +917,7 @@ export function CampaignBrandingConfig({ open, onOpenChange, campaignId, campaig
                   </div>
 
                   {/* Radio Buttons Section */}
-                  <div className="bg-card rounded-lg border p-4 space-y-4">
+                  <div className="rounded-lg cartao p-4 space-y-4">
                     <h3 className="font-medium text-sm">Radio Buttons</h3>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       <div className="space-y-4">
@@ -973,7 +973,7 @@ export function CampaignBrandingConfig({ open, onOpenChange, campaignId, campaig
                   </div>
 
                   {/* Checkboxes Section */}
-                  <div className="bg-card rounded-lg border p-4 space-y-4">
+                  <div className="rounded-lg cartao p-4 space-y-4">
                     <h3 className="font-medium text-sm">Checkboxes</h3>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       <div className="space-y-4">
@@ -1018,7 +1018,7 @@ export function CampaignBrandingConfig({ open, onOpenChange, campaignId, campaig
                   </div>
 
                   {/* Button Options Section */}
-                  <div className="bg-card rounded-lg border p-4 space-y-4">
+                  <div className="rounded-lg cartao p-4 space-y-4">
                     <h3 className="font-medium text-sm">Botões de Opção</h3>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       <div className="space-y-4">
@@ -1054,7 +1054,7 @@ export function CampaignBrandingConfig({ open, onOpenChange, campaignId, campaig
                   </div>
 
                   {/* Navigation Buttons Section */}
-                  <div className="bg-card rounded-lg border p-4 space-y-4">
+                  <div className="rounded-lg cartao p-4 space-y-4">
                     <h3 className="font-medium text-sm">Botões de Navegação</h3>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       <div className="space-y-4">
@@ -1090,7 +1090,7 @@ export function CampaignBrandingConfig({ open, onOpenChange, campaignId, campaig
                   </div>
 
                   {/* Step Container Section */}
-                  <div className="bg-card rounded-lg border p-4 space-y-4">
+                  <div className="rounded-lg cartao p-4 space-y-4">
                     <h3 className="font-medium text-sm">Container do Passo</h3>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       <div className="space-y-4">
@@ -1133,7 +1133,7 @@ export function CampaignBrandingConfig({ open, onOpenChange, campaignId, campaig
                   </div>
 
                   {/* Info Block Section */}
-                  <div className="bg-card rounded-lg border p-4 space-y-4">
+                  <div className="rounded-lg cartao p-4 space-y-4">
                     <h3 className="font-medium text-sm">Blocos de Informação</h3>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       <div className="space-y-4">
@@ -1170,7 +1170,7 @@ export function CampaignBrandingConfig({ open, onOpenChange, campaignId, campaig
                   </div>
 
                   {/* Progress Bar Section */}
-                  <div className="bg-card rounded-lg border p-4 space-y-4">
+                  <div className="rounded-lg cartao p-4 space-y-4">
                     <h3 className="font-medium text-sm">Barra de Progresso</h3>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       <div className="space-y-4">
@@ -1211,7 +1211,7 @@ export function CampaignBrandingConfig({ open, onOpenChange, campaignId, campaig
                   </div>
 
                   {/* Dropdowns/Selects Section */}
-                  <div className="bg-card rounded-lg border p-4 space-y-4">
+                  <div className="rounded-lg cartao p-4 space-y-4">
                     <h3 className="font-medium text-sm">Dropdowns/Selects</h3>
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                       <div className="space-y-4">
@@ -1457,7 +1457,7 @@ export function CampaignBrandingConfig({ open, onOpenChange, campaignId, campaig
                       Configure os textos e URLs para os links de política de privacidade e termos de uso que aparecerão no rodapé do formulário.
                     </p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-4 p-4 rounded-lg border bg-muted/30">
+                      <div className="space-y-4 p-4 rounded-lg cartao bg-muted/30">
                         <h4 className="font-medium text-sm">Política de Privacidade</h4>
                         <div className="space-y-2">
                           <Label className="text-xs text-muted-foreground">Texto do Link</Label>
@@ -1477,7 +1477,7 @@ export function CampaignBrandingConfig({ open, onOpenChange, campaignId, campaig
                           />
                         </div>
                       </div>
-                      <div className="space-y-4 p-4 rounded-lg border bg-muted/30">
+                      <div className="space-y-4 p-4 rounded-lg cartao bg-muted/30">
                         <h4 className="font-medium text-sm">Termos de Uso</h4>
                         <div className="space-y-2">
                           <Label className="text-xs text-muted-foreground">Texto do Link</Label>
@@ -1500,7 +1500,7 @@ export function CampaignBrandingConfig({ open, onOpenChange, campaignId, campaig
                     </div>
                     
                     {/* Preview */}
-                    <div className="p-4 rounded-lg border bg-muted/30">
+                    <div className="p-4 rounded-lg cartao bg-muted/30">
                       <Label className="text-xs text-muted-foreground mb-2 block">Preview do Rodapé</Label>
                       <div className="flex items-center justify-center gap-4 py-3">
                         {branding.privacy_policy_url ? (

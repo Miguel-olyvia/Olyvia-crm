@@ -160,7 +160,7 @@ export function DetalheNegocioFicha({ negocio: negocioDaFicha, hoje, aoVoltar, i
       )}
       {/* O estado do negócio, num só bloco: o que é, em que fase está e o que fazer agora. Com o guia (a ficha real) o cabeçalho do guia é o único: o serviço
           é a linha, o valor e o comercial vão no passo e a fase já está na barra; só o tipo de fecho continua à vista. */}
-      <div className={cn("space-y-4", comGuia ? RESTO_EM_COLUNA : "rounded-xl border border-border bg-card p-4")}>
+      <div className={cn("space-y-4", comGuia ? RESTO_EM_COLUNA : "rounded-xl cartao p-4")}>
         {!comGuia && (
           <div className="space-y-3">
             <h3 ref={titulo} tabIndex={-1} className="text-lg font-semibold text-foreground outline-none">{negocio.servico}</h3>

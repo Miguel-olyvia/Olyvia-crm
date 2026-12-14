@@ -176,7 +176,7 @@ export function PipelineAdmissoes({ aoAbrirFicha, vista = "lista" }: { aoAbrirFi
       )}
 
       {itens.length > 0 && !emColunas && (
-        <ul aria-label={t("rhAdm.pipeline.lista")} className="divide-y overflow-hidden rounded-xl border border-border bg-card">
+        <ul aria-label={t("rhAdm.pipeline.lista")} className="divide-y overflow-hidden rounded-xl cartao">
           {itens.map((item) => (
             <CartaoAdmissao key={item.conviteId} item={item} podeRever={podeRever} aoRever={setEmRevisao} aoAbrirFicha={aoAbrirFicha} />
           ))}

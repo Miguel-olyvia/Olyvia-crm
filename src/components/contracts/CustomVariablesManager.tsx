@@ -365,7 +365,7 @@ export function CustomVariablesManager({ onInsertVariable }: Props) {
 
       {/* Add/Edit form */}
       {(isAdding || editingId) && (
-        <div className="border rounded-lg p-3 bg-muted/20 space-y-2">
+        <div className="cartao rounded-lg p-3 bg-muted/20 space-y-2">
           {/* Tipo */}
           <div className="space-y-1">
             <Label className="text-[11px]">Tipo</Label>

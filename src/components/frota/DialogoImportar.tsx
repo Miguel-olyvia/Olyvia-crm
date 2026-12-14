@@ -145,7 +145,7 @@ export function DialogoImportar({ aoFechar }: { aoFechar: () => void }) {
             </Campo>
           </div>
           {linhas.length ? (
-            <div className="space-y-2 rounded-lg border bg-muted/40 p-3">
+            <div className="space-y-2 rounded-lg cartao bg-muted/40 p-3">
               <div className="flex flex-wrap items-center justify-between gap-2"><b className="flex items-center gap-1.5"><FileSpreadsheet className="h-4 w-4" aria-hidden="true" />{ficheiro?.nome}</b><span className="text-sm text-muted-foreground">{linhas.length} linhas</span></div>
               <Tabela className="shadow-none">
                 <Table>

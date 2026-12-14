@@ -12,7 +12,7 @@ interface AvisoLeituraProps {
 export function AvisoLeitura({ estado, onTentar }: AvisoLeituraProps) {
   const { t } = useTranslation();
   if (estado === "a_carregar") {
-    return <p role="status" className="rounded-lg border bg-card p-6 text-center text-sm text-muted-foreground">{t("cd.leitura.carregando")}</p>;
+    return <p role="status" className="rounded-lg cartao p-6 text-center text-sm text-muted-foreground">{t("cd.leitura.carregando")}</p>;
   }
   return (
     <div role="alert" className="space-y-3 rounded-lg border border-destructive/40 bg-card p-6 text-center">

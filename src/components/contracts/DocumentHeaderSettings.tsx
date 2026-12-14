@@ -152,7 +152,7 @@ export function DocumentHeaderSettings({ settings, onChange, orgName, versao }: 
           onChange={handleLogoUpload}
         />
         {settings.logo_url ? (
-          <div className="flex items-center gap-3 p-2 border rounded-lg bg-muted/20">
+          <div className="flex items-center gap-3 p-2 cartao rounded-lg bg-muted/20">
             <img src={settings.logo_url} alt="Logo" className="h-12 object-contain rounded border p-1 bg-background" />
             <div className="flex-1 min-w-0">
               <p className="text-xs text-muted-foreground truncate">Logo carregado</p>

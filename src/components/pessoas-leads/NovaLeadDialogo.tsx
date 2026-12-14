@@ -301,7 +301,7 @@ function Resumo({ p, passos, irPara }: { p: NovaLeadDialogoProps; passos: readon
         const k = passos.findIndex((x) => x.id === g.id);
         const nome = t(`${N}step.${g.id}`);
         return (
-          <section key={g.id} aria-labelledby={`nl-resumo-${g.id}`} className="rounded-xl border border-border">
+          <section key={g.id} aria-labelledby={`nl-resumo-${g.id}`} className="rounded-xl cartao">
             <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2">
               <h4 id={`nl-resumo-${g.id}`} className="text-sm font-semibold">{nome}</h4>
               <Button type="button" variant="ghost" size="sm" className={`min-h-11 ${FOCO}`} onClick={() => irPara(k)} aria-label={t(`${N}summary.editAria`, { passo: nome })}>

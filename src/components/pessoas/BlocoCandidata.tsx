@@ -43,7 +43,7 @@ export function BlocoCandidata({ titulo, pessoa, emailIgual, telefoneIgual, aoEs
   const { t } = useTranslation();
   const idTitulo = useId();
   return (
-    <div role="group" aria-labelledby={idTitulo} className="space-y-1.5 rounded-lg border border-border bg-muted/40 p-3">
+    <div role="group" aria-labelledby={idTitulo} className="space-y-1.5 rounded-lg cartao bg-muted/40 p-3">
       <h3 id={idTitulo} className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{titulo}</h3>
       <button
         type="button" onClick={() => aoAbrirFicha(pessoa.id)} aria-label={t("pessoasPagina.match.openFile", { name: pessoa.nome })}

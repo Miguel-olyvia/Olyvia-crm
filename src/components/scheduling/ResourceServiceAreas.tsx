@@ -134,7 +134,7 @@ export function ResourceServiceAreas({ resourceId, disabled }: ResourceServiceAr
       )}
 
       {!loading && !loadingDistricts && (
-        <ScrollArea className="h-48 border rounded-lg p-2">
+        <ScrollArea className="h-48 cartao rounded-lg p-2">
           <div className="space-y-1.5">
             {districts.map(district => {
               const selected = coverage.get(district.id);

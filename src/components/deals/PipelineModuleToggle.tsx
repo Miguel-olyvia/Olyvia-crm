@@ -57,7 +57,7 @@ function SortableModuleRow({ module, onToggle, onUpdateLabel }: {
       ref={setNodeRef}
       style={style}
       className={cn(
-        "flex items-center gap-3 p-2.5 rounded-lg border bg-background transition-all",
+        "flex items-center gap-3 p-2.5 rounded-lg cartao transition-all",
         isDragging && "opacity-50 ring-2 ring-primary/40",
         !module.enabled && "opacity-60"
       )}

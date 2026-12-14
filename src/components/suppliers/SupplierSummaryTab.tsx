@@ -50,7 +50,7 @@ const todayIso = (): string => {
 function PoTable({ rows, caption }: { rows: SupplierPoRow[]; caption: string }) {
   const today = todayIso();
   return (
-    <div className="overflow-x-auto rounded-lg border">
+    <div className="overflow-x-auto rounded-lg cartao">
       <Table className="min-w-[560px]">
         <caption className="sr-only">{caption}</caption>
         <TableHeader>

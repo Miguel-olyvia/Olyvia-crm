@@ -16,7 +16,7 @@ import { PedirDocumentoSheet } from "./PedirDocumentoSheet";
 function ItemPedido({ pedido, documento }: { pedido: PedidoPessoa; documento: DocRecebido | undefined }) {
   const { t } = useTranslation();
   return (
-    <li data-testid={`meu-pedido-${pedido.id}`} className="space-y-2 rounded-lg border bg-card p-4">
+    <li data-testid={`meu-pedido-${pedido.id}`} className="space-y-2 rounded-lg cartao p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-0.5">
           <h3 className="font-medium">{tituloPedidoPessoa(t, pedido)}</h3>

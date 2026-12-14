@@ -253,7 +253,7 @@ export function PipelineBreadcrumb({ entityType, entityId }: PipelineBreadcrumbP
   if (!hasAnyData) return null;
 
   return (
-    <div className="flex items-center gap-1 p-2 px-3 rounded-lg bg-muted/50 border border-border/50 mb-4 overflow-x-auto">
+    <div className="flex items-center gap-1 p-2 px-3 rounded-lg bg-muted/50 cartao mb-4 overflow-x-auto">
       {dynamicSteps.map((step, index) => {
         const Icon = step.icon;
         const isCurrent = step.key === entityType;

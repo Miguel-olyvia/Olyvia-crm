@@ -93,7 +93,7 @@ export function ViaturasFrota() {
           <KpiTile label="Com alertas" value={at.filter((v) => alertas(F, v).length).length} hint="vencimentos, revisões, stock" tone="bad" onClick={() => setVista("alertas")} active={vista === "alertas"} actionLabel="Filtrar as que têm alertas" />
           {verCustos ? <KpiTile label="Custo por km" value={kmMedio != null ? fEur(kmMedio) : "—"} hint="média da frota (custos variáveis)" /> : null}
         </KpiGrid>
-        <div className="space-y-3 rounded-lg border bg-card p-3 shadow-sm">
+        <div className="space-y-3 rounded-lg cartao p-3">
           <FilterPills ariaLabel="Vistas" value={vista} onChange={setVista}
             options={VISTAS.map(([value, label]) => ({ value, label, count: filtrarViaturas(F, value, fx).length }))} />
           <div className="flex flex-wrap gap-2">

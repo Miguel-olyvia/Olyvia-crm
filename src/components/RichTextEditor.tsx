@@ -172,7 +172,7 @@ export const RichTextEditor = forwardRef<RichTextEditorHandle, RichTextEditorPro
   };
 
   return (
-    <div ref={containerRef} className={`relative border rounded-lg overflow-hidden bg-background ${className}`}>
+    <div ref={containerRef} className={`relative cartao rounded-lg overflow-hidden ${className}`}>
       {/* Toolbar */}
       <div className="flex items-center gap-1 p-2 border-b bg-muted/30 flex-wrap">
         <Button

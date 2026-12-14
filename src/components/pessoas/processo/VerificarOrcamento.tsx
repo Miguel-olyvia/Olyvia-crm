@@ -97,7 +97,7 @@ function Conteudo({ orcamento, aoAjustar, aoPedirDirecao, aoVerificar, aoEditar,
   return (
     <div className="space-y-4">
       <p ref={resumoRef} role="status" tabIndex={-1} className={cn("text-sm font-medium text-foreground", FOCO)}>{resumo}</p>
-      <ul role="list" aria-label={t(`${P}list.label`)} className="divide-y divide-border rounded-lg border border-border px-3">
+      <ul role="list" aria-label={t(`${P}list.label`)} className="divide-y divide-border rounded-lg cartao px-3">
         {bloqueios.map((b) => (
           <ItemDaLista key={b.tipo === "abaixoDoCusto" ? b.linha : b.tipo} icone={icone(AlertCircle, "text-destructive")} tipo={t(`${P}kind.block`)} texto={textoDoBloqueio(b)}>
             {(b.tipo === "abaixoDoCusto" || b.tipo === "vendaAbaixoDoCusto") && (

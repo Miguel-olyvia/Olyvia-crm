@@ -22,7 +22,7 @@ export function RodapeListaReal({ lista, botaoMaisRef, repetirRef, aoPedirMais }
   if (lista.erroSemDados || lista.aMostrarAnterior || lista.linhas.length === 0) return null;
   if (lista.erroAoCarregarMais) {
     return (
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-3 text-sm">
+      <div className="flex flex-wrap items-center gap-3 rounded-lg cartao bg-muted/40 p-3 text-sm">
         <p>{t(`${R}loadMoreError`)}</p>
         <Button
           ref={repetirRef} type="button" variant="outline" className={`min-h-11 ${FOCO}`}

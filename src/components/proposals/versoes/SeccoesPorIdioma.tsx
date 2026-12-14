@@ -68,7 +68,7 @@ export function SeccoesPorIdioma({ codigo, seccoes, valorDaSeccao, onEscrever, r
       </div>
 
       {seccoes.map((seccao) => (
-        <fieldset key={seccao.id} className="space-y-2 rounded-lg border bg-background p-3">
+        <fieldset key={seccao.id} className="space-y-2 rounded-lg cartao p-3">
           <legend className="px-1 text-xs font-semibold">
             {seccao.label}
             {!seccao.visible && <span className="ml-1 font-normal text-muted-foreground">({t("proposalTemplateEditor.versions.sections.hidden")})</span>}

@@ -391,7 +391,7 @@ export function ContractDetailDialog({
 
             {!isNew && contract && (
               <TabsContent value="info" className="mt-4">
-                <div className="rounded-lg border bg-muted/30 p-4 space-y-1">
+                <div className="rounded-lg cartao bg-muted/30 p-4 space-y-1">
                   <InfoRow icon={<Hash className="h-4 w-4" />} label="Nº Contrato" value={contract.contract_number} />
                   <Separator />
                   <InfoRow icon={<User className="h-4 w-4" />} label="Cliente / Entidade" value={contract._clientName} />

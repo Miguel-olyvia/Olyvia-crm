@@ -180,7 +180,7 @@ export function Seccao({ titulo, icone: I, acoes, children, className }: { titul
 
 /** Um cartão simples (fundo do cartão, borda, sombra). */
 export const Cartao = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <div className={cn("rounded-lg border bg-card p-4 shadow-sm", className)}>{children}</div>
+  <div className={cn("rounded-lg cartao p-4", className)}>{children}</div>
 );
 
 /**

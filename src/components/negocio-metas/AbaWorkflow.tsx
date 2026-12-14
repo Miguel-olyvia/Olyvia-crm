@@ -39,7 +39,7 @@ export function AbaWorkflow({ emDialogo = false }: { emDialogo?: boolean }) {
     <div className="space-y-5">
       {/* No diálogo, o título e a descrição dele já dizem isto. */}
       {!emDialogo && <h2 className="text-lg font-semibold text-foreground">{t("businessGoals.workflow.title")}</h2>}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg cartao bg-muted/40 px-4 py-3">
         {!emDialogo && <p className="min-w-0 flex-1 text-sm text-foreground">{t("businessGoals.workflow.banner")}</p>}
         <div className="ml-auto flex flex-wrap items-center gap-3">
           <div role="status" className="text-sm font-medium text-foreground">

@@ -180,7 +180,7 @@ export function ProposalFlowchart({ stages, companyId }: Props) {
           </Button>
         </div>
       </div>
-      <div className="h-[400px] border rounded-lg overflow-hidden bg-muted/20">
+      <div className="h-[400px] cartao rounded-lg overflow-hidden bg-muted/20">
         <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange}
           onEdgesChange={(changes) => {
             if (changes.some((c) => c.type === "remove")) {

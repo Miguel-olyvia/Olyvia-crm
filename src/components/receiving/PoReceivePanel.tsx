@@ -666,7 +666,7 @@ function PanelBody({
           ) : null
         ) : (
           <div className="space-y-2">
-            <div className="overflow-x-auto rounded-lg border">
+            <div className="overflow-x-auto rounded-lg cartao">
               <table className="w-full min-w-[520px] text-sm">
                 <caption className="sr-only">Conferir linha a linha: o que veio de cada linha (máximo = o que falta).</caption>
                 <thead className="bg-muted/50 text-xs text-muted-foreground">
@@ -901,7 +901,7 @@ function PanelBody({
 /** O progresso da receção pelo cesto: a pré-visualização de cada linha e os avisos da guia por confirmar. */
 function RunProgress({ run, onAck, onRecalc }: { run: PoRunView; onAck: (entryId: string, v: boolean) => void; onRecalc: () => void }) {
   return (
-    <div className="space-y-2 rounded-lg border p-3 text-sm" aria-live="polite">
+    <div className="space-y-2 rounded-lg cartao p-3 text-sm" aria-live="polite">
       <p className="font-medium">
         {run.phase === "submitting"
           ? "A receber…"

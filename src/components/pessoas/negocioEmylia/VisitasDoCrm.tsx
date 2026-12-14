@@ -62,7 +62,7 @@ function ComFonteReal({ children }: { children: ReactNode }) {
 
 function CartaoDaVisita({ n, tipo, estado, dia, hora, quem, aoLado }: { n: number; tipo: string; estado: keyof typeof COR_ESTADO; dia: string; hora: string; quem: string; aoLado?: ReactNode }) {
   return (
-    <section className="rounded-2xl border border-border bg-card p-4 shadow-[var(--shadow-sm)] sm:p-5">
+    <section className="rounded-2xl cartao p-4 sm:p-5">
       <div className="flex items-center gap-4">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-teal-100 text-teal-700" aria-hidden="true"><CalendarClock className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1">
@@ -187,7 +187,7 @@ function Corpo({ c, modo }: { c: ContextoDasVisitas; modo: Modo }) {
   // a visita vai por omissão para a OBRA; só sem morada de obra, para a do cliente (a da ficha da entidade)
   const moradaDaVisita = moradaPorOmissaoDaVisita(d);
   const formulario = (visita?: VisitaDoNegocio): ReactNode => (
-    <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
+    <div className="rounded-2xl cartao p-4 sm:p-5">
       <MarcarVisitaNegocio
         key={visita ? visita.id : `${d.f.visita_dia ?? ""}|${d.f.visita_hora ?? ""}`}
         marcarSozinha={!visita && marcarSozinha} aoDesistirSozinha={() => esquecerMarcacao(d.id)}

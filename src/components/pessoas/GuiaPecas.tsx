@@ -72,7 +72,7 @@ export function ChecklistDoPasso({ itens, rotulo, id, className, cartao = true, 
 }) {
   const { t } = useTranslation();
   return (
-    <div id={id} className={cn(cartao && "rounded-xl border border-border bg-card p-4 shadow-sm", className)}>
+    <div id={id} className={cn(cartao && "rounded-xl cartao p-4", className)}>
       <p className="mb-2 text-sm text-muted-foreground">{rotulo}</p>
       <ul className="list-none space-y-1 p-0">
         {itens.map((c) => {
@@ -158,7 +158,7 @@ export function CartaoClienteGuia({ cliente, acontecimentos, comLinha, nivel = "
   const id = useId();
   const l = ligacoes({ telefone: cliente.telefone, email: cliente.email });
   return (
-    <aside aria-label={t(`${P}guia.cliente`)} className="space-y-4 rounded-xl border border-border bg-card p-4 shadow-sm md:p-5">
+    <aside aria-label={t(`${P}guia.cliente`)} className="space-y-4 rounded-xl cartao p-4 md:p-5">
       <section aria-labelledby={`${id}-cliente`} className="space-y-3">
         <Titulo id={`${id}-cliente`} className="text-base font-semibold text-foreground">{t(`${P}guia.cliente`)}</Titulo>
         {/* Larga: duas colunas; no ecrã de três colunas (o cartão fica à direita) uma só. */}

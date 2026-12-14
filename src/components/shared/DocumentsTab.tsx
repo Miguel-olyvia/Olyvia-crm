@@ -477,7 +477,7 @@ export function DocumentsTab({ entityId, entityType, organizationId, readOnly }:
               />
             </div>
             {canShareWithClient && (
-              <div className="flex items-start gap-3 rounded-lg border p-3">
+              <div className="flex items-start gap-3 rounded-lg cartao p-3">
                 <Checkbox
                   id="documents-tab-visible-to-client"
                   className="mt-0.5"

@@ -1174,7 +1174,7 @@ export function UserFormEnhanced({
 
             {/* Password */}
             {mostrarPalavraPasse && (
-              <div className="space-y-2 p-4 rounded-lg border bg-muted/30">
+              <div className="space-y-2 p-4 rounded-lg cartao bg-muted/30">
                 <Label htmlFor="password" className="flex items-center gap-2">
                   <KeyRound className="w-4 h-4 text-muted-foreground" />
                   {t("users.password")} {!isEdit && "*"}
@@ -1232,7 +1232,7 @@ export function UserFormEnhanced({
 
             {/* Custom Attributes Section - Social links based on template + custom attrs */}
             {(isFieldVisible('linkedin') || isFieldVisible('facebook') || templateCustomAttrs.length > 0) && (
-              <div className="space-y-3 p-4 rounded-lg border bg-muted/30">
+              <div className="space-y-3 p-4 rounded-lg cartao bg-muted/30">
                 <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-2">
                   <Sparkles className="w-4 h-4" />
                   {t("users.customAttributes")}
@@ -1448,7 +1448,7 @@ export function UserFormEnhanced({
 
             {/* Fiscal Data */}
             {isFieldVisible('nif') && (
-              <div className="space-y-3 p-4 rounded-lg border bg-muted/30">
+              <div className="space-y-3 p-4 rounded-lg cartao bg-muted/30">
                 <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide flex items-center gap-2">
                   <FileText className="w-4 h-4" />
                   {t("users.fiscal")}
@@ -1504,7 +1504,7 @@ export function UserFormEnhanced({
               </div>
 
               {addresses.length === 0 ? (
-                <div className="text-center py-6 border rounded-lg bg-muted/30">
+                <div className="text-center py-6 cartao rounded-lg bg-muted/30">
                   <MapPin className="w-8 h-8 mx-auto text-muted-foreground/50 mb-2" />
                   <p className="text-sm text-muted-foreground">
                     {t("users.noAddresses")}
@@ -1529,7 +1529,7 @@ export function UserFormEnhanced({
                     return (
                       <div 
                         key={index} 
-                        className="p-4 border rounded-lg bg-card space-y-3"
+                        className="p-4 cartao rounded-lg space-y-3"
                         onClick={() => setExpandedAddressIndex(index)}
                       >
                         <div className="flex items-center justify-between">
@@ -1781,7 +1781,7 @@ export function UserFormEnhanced({
                   {memberships.map((membership, index) => {
                     const org = organizations.find(o => o.id === membership.organization_id);
                     return (
-                      <div key={membership.id || index} className="p-3 rounded-lg border bg-card space-y-3">
+                      <div key={membership.id || index} className="p-3 rounded-lg cartao space-y-3">
                         <div className="flex items-start gap-3">
                           <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
                             <Building2 className="w-5 h-5 text-primary" />

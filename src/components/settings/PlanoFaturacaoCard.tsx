@@ -246,7 +246,7 @@ const PlanoFaturacaoCard = ({ organizationId }: PlanoFaturacaoCardProps) => {
       </CardHeader>
       <CardContent className="space-y-6">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="border rounded-lg p-4">
+          <div className="cartao rounded-lg p-4">
             <p className="text-sm text-muted-foreground">{t('settingsPage.billing.currentPlan')}</p>
             <p className="text-lg font-semibold">
               {loading && !subscription ? (
@@ -268,7 +268,7 @@ const PlanoFaturacaoCard = ({ organizationId }: PlanoFaturacaoCardProps) => {
               </p>
             )}
           </div>
-          <div className="border rounded-lg p-4">
+          <div className="cartao rounded-lg p-4">
             <p className="text-sm text-muted-foreground">{t('settingsPage.billing.creditsBalance')}</p>
             <p className="text-lg font-semibold">
               {loading && creditsBalance === null ? (

@@ -21,7 +21,7 @@ export function IndicacaoDoResponsavel({ vinculoId, dataFim, indicacoes }: Indic
   const quando = indicacao ? new Date(indicacao.indicada_em).toLocaleString() : "";
 
   return (
-    <section aria-label={t("rhA.fimContrato.indicacaoTitulo")} className="space-y-1.5 rounded-lg border bg-muted/30 p-3">
+    <section aria-label={t("rhA.fimContrato.indicacaoTitulo")} className="space-y-1.5 rounded-lg cartao bg-muted/30 p-3">
       <h4 className="text-sm font-medium">{t("rhA.fimContrato.indicacaoTitulo")}</h4>
       {indicacao ? (
         <p className="flex flex-wrap items-center gap-2 text-sm">

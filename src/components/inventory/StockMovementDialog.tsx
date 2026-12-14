@@ -979,7 +979,7 @@ export default function StockMovementDialog({
                   ? reservation
                   : null;
                 return (
-                  <div key={line.key} className="space-y-1.5 rounded-lg border bg-card p-2.5">
+                  <div key={line.key} className="space-y-1.5 rounded-lg cartao p-2.5">
                     <div className="flex flex-wrap items-end gap-1.5">
                       <div className="min-w-[200px] flex-1 space-y-1">
                         <Label htmlFor={`smd-p${index}`} className="text-xs">Produto</Label>

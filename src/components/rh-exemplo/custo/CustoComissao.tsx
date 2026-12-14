@@ -62,7 +62,7 @@ export function DetalheComissao({ comissao }: { comissao: ComissaoDaPessoa }) {
         </p>
       )}
       {comissao.linhas.length > 0 && (
-        <ul aria-label={titulo} className="divide-y divide-border/70 overflow-hidden rounded-xl border border-border bg-card">
+        <ul aria-label={titulo} className="divide-y divide-border/70 overflow-hidden rounded-xl cartao">
           {comissao.linhas.map((l, i) => (
             <li key={`${l.negocio_id}-${l.evento ?? l.pendente ?? ""}-${i}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-3 py-2">
               <span className="min-w-0">{textoDaLinha(l, t)}</span>

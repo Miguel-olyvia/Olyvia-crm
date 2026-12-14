@@ -55,7 +55,7 @@ export function ListaDeVerificacao({ codigo, campos, seccoes, desatualizado, onM
   };
 
   return (
-    <section className="space-y-2 rounded-lg border bg-background p-3" aria-label={t("proposalTemplateEditor.versions.checklist.title")}>
+    <section className="space-y-2 rounded-lg cartao p-3" aria-label={t("proposalTemplateEditor.versions.checklist.title")}>
       {desatualizado && (
         <Alert>
           <AlertTriangle className="h-4 w-4" aria-hidden="true" />

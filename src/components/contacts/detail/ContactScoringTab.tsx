@@ -121,7 +121,7 @@ export function ContactScoringTab({
 
       {/* Improvement tip */}
       {tips.length > 0 && (
-        <div className="rounded-lg border bg-muted/30 px-4 py-3 flex items-start gap-2">
+        <div className="rounded-lg cartao bg-muted/30 px-4 py-3 flex items-start gap-2">
           <Lightbulb className="h-4 w-4 text-yellow-500 shrink-0 mt-0.5" />
           <p className="text-sm text-muted-foreground">
             Para subir para {targetScore}: {tips.join(" e ")}

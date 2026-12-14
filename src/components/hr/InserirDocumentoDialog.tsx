@@ -225,7 +225,7 @@ export function InserirDocumentoDialog({
           {mostrarPreview && (
             <>
               <div
-                className="rounded-lg border bg-background p-4 text-sm min-h-[120px] overflow-y-auto"
+                className="rounded-lg cartao p-4 text-sm min-h-[120px] overflow-y-auto"
                 style={{ maxHeight: "300px" }}
                 dangerouslySetInnerHTML={{ __html: preview }}
               />

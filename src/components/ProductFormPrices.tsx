@@ -96,7 +96,7 @@ export default function ProductFormPrices({ prices, onChange }: ProductFormPrice
   }, []);
 
   return (
-    <div className="space-y-4 border rounded-lg p-4">
+    <div className="space-y-4 cartao rounded-lg p-4">
       <div className="flex items-center justify-between">
         <h3 className="font-medium flex items-center gap-2">
           <DollarSign className="w-4 h-4" />

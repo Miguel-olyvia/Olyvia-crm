@@ -38,7 +38,7 @@ export function ListaDeVerificacaoDaVersao({ linhas, base, onIrPara, naoEncontra
   const tudoFeito = linhas.every((l) => l.estado === "traduzido");
 
   return (
-    <section aria-labelledby={titulo} className="space-y-2 rounded-lg border bg-muted/20 p-3">
+    <section aria-labelledby={titulo} className="space-y-2 rounded-lg cartao bg-muted/20 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 id={titulo} className="text-sm font-semibold">{t("contractTemplates.versoes.checklist.titulo")}</h4>
         <Button

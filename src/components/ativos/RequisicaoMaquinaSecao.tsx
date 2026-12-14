@@ -57,7 +57,7 @@ export function RequisicaoMaquinaSecao({ ativo, requisicoes, aCarregar, indispon
   const visiveis = todas ? historico : historico.slice(0, ULTIMAS);
 
   return (
-    <section aria-labelledby="detalhe-requisicao-titulo" className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+    <section aria-labelledby="detalhe-requisicao-titulo" className="space-y-3 rounded-2xl cartao p-4 sm:p-5">
       <h3 id="detalhe-requisicao-titulo" className={TITULO_SECCAO}>{t("ativos.requisicao.detalhe.titulo")}</h3>
       {aberta && (
         <div data-testid="detalhe-requisicao-aberta" className="space-y-1.5 text-sm font-semibold">

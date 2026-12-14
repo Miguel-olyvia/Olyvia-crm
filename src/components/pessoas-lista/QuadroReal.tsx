@@ -121,7 +121,7 @@ export function QuadroReal({ quadro, temFiltros, aoAbrir, aoLimpar, posContrato 
     <div ref={raiz} onKeyDown={aoTeclar} className="space-y-3">
       {regiaoViva}
       {quadro.isError && (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg cartao bg-muted/40 p-3 text-sm">
           <p>{t(`${R}board.refreshWarn`)}</p>
           <BotaoRepetir aoRepetir={quadro.recarregar} />
         </div>

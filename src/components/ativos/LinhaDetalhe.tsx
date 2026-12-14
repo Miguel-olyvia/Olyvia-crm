@@ -90,7 +90,7 @@ function MudarAparelho({ l, aoFechar, aoGuardado }: { l: LinhaLida; aoFechar: ()
   };
   const atual = l.aparelhoId ? { id: l.aparelhoId, codigo: l.aparelhoCodigo, nome: l.aparelhoNome ?? l.aparelhoId } : null;
   return (
-    <form ref={formulario} noValidate onSubmit={(e) => { e.preventDefault(); void guardar(); }} className="mt-3 space-y-3 rounded-xl border p-4">
+    <form ref={formulario} noValidate onSubmit={(e) => { e.preventDefault(); void guardar(); }} className="mt-3 space-y-3 rounded-xl cartao p-4">
       <SeletorAparelho
         id="lin-det-aparelho" valor={valor} aoMudar={(v) => { setValor(v); setErro(null); }} aparelhos={opcoes?.aparelhos ?? []} atual={atual} erro={erro}
         estado={aCarregar ? "carregar" : falhou ? "falhou" : "ok"}
@@ -198,7 +198,7 @@ function DetalheDaLinha({ l, hoje, aoEditar }: DetalheProps) {
             {l.notas && <Linha rotulo={t("ativos.lin.campo.notas")} id="lin-det-notas">{l.notas}</Linha>}
           </Seccao>
 
-          <section aria-labelledby="lin-det-utilizador-titulo" className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+          <section aria-labelledby="lin-det-utilizador-titulo" className="space-y-3 rounded-2xl cartao p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 id="lin-det-utilizador-titulo" className={TITULO_SECCAO}>{t("ativos.lin.detalhe.utilizador")}</h3>
               {podeAgir && !l.atribuida && (
@@ -230,7 +230,7 @@ function DetalheDaLinha({ l, hoje, aoEditar }: DetalheProps) {
             )}
           </section>
 
-          <section aria-labelledby="lin-det-aparelho-titulo" className="rounded-2xl border bg-card p-4 sm:p-5">
+          <section aria-labelledby="lin-det-aparelho-titulo" className="rounded-2xl cartao p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 id="lin-det-aparelho-titulo" className={TITULO_SECCAO}>{t("ativos.lin.sec.aparelho")}</h3>
               {podeAgir && l.podeVerAparelhos && !aMudarAparelho && (
@@ -252,7 +252,7 @@ function DetalheDaLinha({ l, hoje, aoEditar }: DetalheProps) {
           {l.anexos && <AnexosPatrimonioSecao alvo="linha" alvoId={l.id} anexos={l.anexos} podeEditar={podeAgir} podeVerCustos={l.podeVerCustos} />}
 
           {l.eventos.length > 0 && (
-            <section aria-labelledby="lin-det-eventos-titulo" className="rounded-2xl border bg-card p-4 sm:p-5">
+            <section aria-labelledby="lin-det-eventos-titulo" className="rounded-2xl cartao p-4 sm:p-5">
               <h3 id="lin-det-eventos-titulo" className={TITULO_SECCAO}>{t("ativos.lin.detalhe.alteracoes")}</h3>
               <ul aria-label={t("ativos.lin.detalhe.alteracoesLista")} className="mt-2 space-y-2">
                 {l.eventos.map((e) => (

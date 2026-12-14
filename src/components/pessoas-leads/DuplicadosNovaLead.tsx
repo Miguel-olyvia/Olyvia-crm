@@ -61,7 +61,7 @@ function CartaoPessoa({
   const campos = pessoa.campos.map((c: CampoForte) => t(`${N}matchField.${c}`)).join(", ");
   const papel = pessoa.papel === "cliente" ? t(`${N}role.client`) : pessoa.papel === "lead" ? t(`${N}role.lead`) : t(`${N}role.none`);
   return (
-    <section aria-labelledby={`nl-dup-${pessoa.entityId}`} className="space-y-3 rounded-xl border border-border p-4">
+    <section aria-labelledby={`nl-dup-${pessoa.entityId}`} className="space-y-3 rounded-xl cartao p-4">
       <div className="space-y-1">
         <h3 id={`nl-dup-${pessoa.entityId}`} className="flex flex-wrap items-center gap-2 text-base font-semibold">
           {pessoa.nome}
@@ -157,7 +157,7 @@ export function DuplicadosNovaLead(p: DuplicadosProps) {
             {pessoas.map((pessoa) => (
               <CartaoPessoa key={pessoa.entityId} pessoa={pessoa} varias={pessoas.length > 1} aoAbrir={p.aoAbrir} aoAtualizar={p.aoAtualizar} formatar={formatar} />
             ))}
-            {decisao?.semAcesso && <p className="rounded-lg border border-border bg-muted/40 p-3 text-sm">{t(`${N}noAccess`)}</p>}
+            {decisao?.semAcesso && <p className="rounded-lg cartao bg-muted/40 p-3 text-sm">{t(`${N}noAccess`)}</p>}
             {decisao?.grupo.map((g) => (
               // Só informação: sem botões nem acesso à outra empresa.
               <p key={g.organizacaoId ?? g.nome} className="text-xs text-muted-foreground">{t(`${N}groupAlso`, { org: g.nome })}</p>

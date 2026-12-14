@@ -73,7 +73,7 @@ function ItemRecebido({ envio, docs, telemovel }: { envio: EnvioPortal; docs: Do
 
   const estado = envio.situacao === "assinado" ? "assinado" : envio.vistoEm ? "visto" : "novo";
   return (
-    <li data-testid={`recebido-${envio.id}`} className="space-y-3 rounded-lg border bg-card p-4">
+    <li data-testid={`recebido-${envio.id}`} className="space-y-3 rounded-lg cartao p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 font-medium">

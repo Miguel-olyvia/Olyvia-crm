@@ -61,7 +61,7 @@ export function SimuladorWorkflow({ eventos, negocios, negocioId, aoMudarNegocio
   const simulacao = eventos.find((e) => e.evento === evento)?.simulacao ?? null;
   if (!negocio) return null; // sem negócios de exemplo não há o que simular
   return (
-    <section aria-labelledby={`${id}-titulo`} className="space-y-4 rounded-lg border border-border bg-card p-4 sm:p-5">
+    <section aria-labelledby={`${id}-titulo`} className="space-y-4 rounded-lg cartao p-4 sm:p-5">
       <div className="space-y-1">
         <h3 id={`${id}-titulo`} className="text-base font-semibold text-foreground">{t("businessGoals.workflow.sim.title")}</h3>
         <p className="text-sm text-muted-foreground">{t("businessGoals.workflow.sim.help")}</p>

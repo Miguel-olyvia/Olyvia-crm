@@ -53,7 +53,7 @@ function PainelAdicionar({ base, faltam, onAdicionar, onCancelar }: {
   useEffect(() => { tituloRef.current?.focus(); }, []);
 
   return (
-    <div id={ID_PAINEL_ADICIONAR} role="group" aria-labelledby={titulo} className="space-y-3 rounded-lg border bg-muted/30 p-3">
+    <div id={ID_PAINEL_ADICIONAR} role="group" aria-labelledby={titulo} className="space-y-3 rounded-lg cartao bg-muted/30 p-3">
       <p id={titulo} ref={tituloRef} tabIndex={-1} className="text-sm font-medium outline-none">{t("contractTemplates.versoes.adicionar.titulo")}</p>
       {faltam.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("contractTemplates.versoes.adicionar.semIdiomas")}</p>
@@ -126,7 +126,7 @@ function Separadores({ codigos, props }: { codigos: string[]; props: BarraDeIdio
   };
 
   return (
-    <div role="tablist" aria-label={t("contractTemplates.versoes.barra.rotulo")} className="flex flex-wrap gap-1 rounded-lg border bg-muted p-1">
+    <div role="tablist" aria-label={t("contractTemplates.versoes.barra.rotulo")} className="flex flex-wrap gap-1 rounded-lg cartao bg-muted p-1">
       {codigos.map((codigo, i) => {
         const selecionada = codigo === props.ativo;
         const resumo = props.completudes[codigo];

@@ -908,15 +908,15 @@ export function CampaignFieldsConfig({
                       )}
                     </div>
                     {loadingEntities ? (
-                      <div className="flex items-center justify-center py-4 border rounded-lg">
+                      <div className="flex items-center justify-center py-4 cartao rounded-lg">
                         <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
                       </div>
                     ) : systemEntities.length === 0 ? (
-                      <div className="text-center py-4 text-muted-foreground border rounded-lg text-sm">
+                      <div className="text-center py-4 text-muted-foreground cartao rounded-lg text-sm">
                         Nenhum item encontrado. {newField.field_type.includes('district') ? 'Selecione primeiro o país.' : 'Verifique se existem registos no sistema.'}
                       </div>
                     ) : (
-                      <ScrollArea className="h-40 border rounded-lg p-2">
+                      <ScrollArea className="h-40 cartao rounded-lg p-2">
                         <div className="space-y-2">
                           {systemEntities.map((entity) => (
                             <div key={entity.id} className="flex items-center space-x-2">
@@ -950,7 +950,7 @@ export function CampaignFieldsConfig({
 
                 {/* Display Style for select-type fields */}
                 {(getSystemEntityType(newField.field_type) || newField.field_type === 'select') && !isMultiSelectType(newField.field_type) && (
-                  <div className="space-y-3 border rounded-lg p-4 bg-muted/30">
+                  <div className="space-y-3 cartao rounded-lg p-4 bg-muted/30">
                     <div className="flex items-center gap-2">
                       <CircleDot className="w-4 h-4 text-primary" />
                       <Label className="font-medium">Estilo de Apresentação</Label>
@@ -1005,7 +1005,7 @@ export function CampaignFieldsConfig({
                 {/* Free-text options for select/radio/checkbox fields NOT bound to a
                     system entity — the only way to define what the user can pick. */}
                 {needsFreeTextOptions(newField.field_type) && (
-                  <div className="space-y-2 border rounded-lg p-4 bg-muted/30">
+                  <div className="space-y-2 cartao rounded-lg p-4 bg-muted/30">
                     <div className="flex items-center gap-2">
                       <ListChecks className="w-4 h-4 text-primary" />
                       <Label className="font-medium">Opções (uma por linha)</Label>
@@ -1024,7 +1024,7 @@ export function CampaignFieldsConfig({
 
                 {/* Multi-select option for select-type fields */}
                 {(newField.field_type === 'select' || newField.field_type === 'checkbox') && (
-                  <div className="flex items-center gap-2 border rounded-lg p-3 bg-muted/30">
+                  <div className="flex items-center gap-2 cartao rounded-lg p-3 bg-muted/30">
                     <CheckSquare className="w-4 h-4 text-primary" />
                     <Switch
                       checked={newField.is_multi_select}
@@ -1035,7 +1035,7 @@ export function CampaignFieldsConfig({
                 )}
 
                 {/* Validation Rules Section */}
-                <div className="space-y-3 border rounded-lg p-4 bg-muted/30">
+                <div className="space-y-3 cartao rounded-lg p-4 bg-muted/30">
                   <div className="flex items-center gap-2">
                     <ListChecks className="w-4 h-4 text-primary" />
                     <Label className="font-medium">Regras de Validação</Label>

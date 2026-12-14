@@ -73,7 +73,7 @@ interface NegocioEmyliaDoGuiaProps {
 function PonteDaAbordagem({ d, abordagem }: { d: Negocio | undefined; abordagem: FactosDaAbordagem }) {
   const { t } = useTranslation();
   return (
-    <details className="rounded-xl border border-border bg-card p-3 text-[15px]">
+    <details className="rounded-xl cartao p-3 text-[15px]">
       <summary className="cursor-pointer font-medium text-foreground">{t(`${N}ponte.titulo`)}</summary>
       <ul className="mt-2 space-y-1">
         {linhasDaPonte(d, abordagem).map((l) => (
@@ -286,7 +286,7 @@ export function NegocioEmyliaDoGuia({ fase, atual, e, org, podeEditar, feitas, f
   return (
     <>
       <div className={cn("md:self-start", LATERAL_FIXA)}>
-        <div className="rounded-xl border border-border bg-card p-4 shadow-sm">
+        <div className="rounded-xl cartao p-4">
           <p className="text-sm font-medium text-muted-foreground">{t(chaveDaFase(verFeita ? fase : atual))}</p>
           {fasesFeitas}
         </div>

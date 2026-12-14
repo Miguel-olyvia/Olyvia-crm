@@ -159,7 +159,7 @@ export function FormularioDenuncia({ organizacaoId, pessoa, slugPublico, acompan
     <form
       noValidate
       onSubmit={(e) => e.preventDefault()}
-      className={painel ? "flex min-h-0 flex-1 flex-col" : "space-y-5 rounded-lg border bg-card p-5"}
+      className={painel ? "flex min-h-0 flex-1 flex-col" : "space-y-5 rounded-lg cartao p-5"}
       aria-label={t("cd.formulario")}
     >
       <div className={painel ? "flex-1 space-y-5 overflow-y-auto p-6" : "space-y-5"}>

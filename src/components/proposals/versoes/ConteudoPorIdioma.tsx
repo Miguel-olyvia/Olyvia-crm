@@ -104,7 +104,7 @@ export function ConteudoPorIdioma({ codigo, base, valorDoTexto, onEscrever, regi
     <div className="space-y-4">
       {mostrarCabecalho && bloco([{ campo: "header_text", tipo: "caixa", linhas: 2 }])}
 
-      <section aria-label={t("proposalTemplateEditor.versions.field.emailHeading")} className="space-y-3 rounded-lg border bg-muted/30 p-3">
+      <section aria-label={t("proposalTemplateEditor.versions.field.emailHeading")} className="space-y-3 rounded-lg cartao bg-muted/30 p-3">
         <h3 className="text-xs font-medium">{t("proposalTemplateEditor.versions.field.emailHeading")}</h3>
         {bloco([{ campo: "email_subject", tipo: "linha" }, { campo: "email_body", tipo: "html" }])}
       </section>
@@ -118,7 +118,7 @@ export function ConteudoPorIdioma({ codigo, base, valorDoTexto, onEscrever, regi
       ])}
 
       {comVerificacao && (
-        <section aria-label={t("proposalTemplateEditor.versions.field.verificationHeading")} className="space-y-3 rounded-lg border bg-muted/30 p-3">
+        <section aria-label={t("proposalTemplateEditor.versions.field.verificationHeading")} className="space-y-3 rounded-lg cartao bg-muted/30 p-3">
           <h3 className="text-xs font-medium">{t("proposalTemplateEditor.versions.field.verificationHeading")}</h3>
           {bloco([{ campo: "verification_email_subject", tipo: "linha" }, { campo: "verification_email_body", tipo: "html" }])}
         </section>

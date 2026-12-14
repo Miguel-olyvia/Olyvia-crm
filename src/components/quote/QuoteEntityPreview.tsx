@@ -57,7 +57,7 @@ export function QuoteEntityPreview({ entityId, quoteId }: { entityId: string | n
   const initials = info.name.split(" ").map(w => w[0]).join("").substring(0, 2).toUpperCase();
 
   return (
-    <div className="border rounded-lg p-4 bg-background">
+    <div className="cartao rounded-lg p-4">
       <p className="text-xs text-muted-foreground mb-2">Os dados preencheram automaticamente os campos abaixo</p>
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm shrink-0">

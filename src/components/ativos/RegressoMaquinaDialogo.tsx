@@ -129,7 +129,7 @@ function Formulario({ requisicao, aoFechar, aoRegistado }: { requisicao: Requisi
 
   return (
     <form className="space-y-4" noValidate onSubmit={(e) => { e.preventDefault(); void confirmar(); }}>
-      <p data-testid="regresso-saida" className="rounded-xl border bg-muted/30 p-3 text-sm">{resumoSaida}</p>
+      <p data-testid="regresso-saida" className="rounded-xl cartao bg-muted/30 p-3 text-sm">{resumoSaida}</p>
       {aCarregar && <p role="status" className="text-sm text-muted-foreground">{t("ativos.requisicao.aCarregar")}</p>}
       {erroOpcoes && <AvisoAtivo tom="erro">{erroOpcoes}</AvisoAtivo>}
 

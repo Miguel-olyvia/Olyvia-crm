@@ -58,7 +58,7 @@ export function ArmazemCasaSecao({ ativo, podeEditar }: Props) {
 
   if (!podeEditar) {
     return (
-      <section aria-labelledby={tituloId} data-testid="detalhe-armazem-casa" className="rounded-2xl border bg-card p-4 sm:p-5">
+      <section aria-labelledby={tituloId} data-testid="detalhe-armazem-casa" className="rounded-2xl cartao p-4 sm:p-5">
         <h3 id={tituloId} className={TITULO_SECCAO}>{t("ativos.maquina.armazemCasa")}</h3>
         <p className="mt-2 flex flex-wrap items-center gap-2 text-sm font-semibold">
           {nomeAtual ?? <span className="font-normal text-muted-foreground">{t("ativos.maquina.semArmazem")}</span>}
@@ -81,7 +81,7 @@ export function ArmazemCasaSecao({ ativo, podeEditar }: Props) {
   const textoAjuda = doCatalogo ? t("ativos.maquina.doCatalogo") : t("ativos.maquina.ajuda");
 
   return (
-    <section aria-labelledby={tituloId} data-testid="detalhe-armazem-casa" className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+    <section aria-labelledby={tituloId} data-testid="detalhe-armazem-casa" className="space-y-3 rounded-2xl cartao p-4 sm:p-5">
       <h3 id={tituloId} className={TITULO_SECCAO}>{t("ativos.maquina.armazemCasa")}</h3>
       {atual?.apagado && <p className="text-sm font-semibold text-red-700 dark:text-red-400">{t("ativos.maquina.apagadoAviso")}</p>}
       <div className="space-y-1.5">

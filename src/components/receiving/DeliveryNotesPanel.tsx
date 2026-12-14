@@ -361,7 +361,7 @@ export function DeliveryNotesPanel({ orgId, filter, onFilterChange, onOpen, curr
           description={all.length > 0 ? "Nenhuma guia neste filtro." : undefined}
         />
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card">
+        <div className="overflow-x-auto rounded-lg cartao">
           <Table className="min-w-[640px]">
             <caption className="sr-only">Guias do fornecedor</caption>
             <TableHeader>

@@ -767,7 +767,7 @@ function Corpo({ tipo, x, e, muda, refs, ficheiro }: {
       const s = quemConduzia(F, o.vehicle_id, o.occurred_at);
       return (
         <>
-          <dl className="grid gap-3 rounded-lg border bg-card p-3 text-sm sm:grid-cols-2">
+          <dl className="grid gap-3 rounded-lg cartao p-3 text-sm sm:grid-cols-2">
             <div><dt className="text-xs font-semibold uppercase text-muted-foreground">Viatura</dt><dd><Placa mat={w.plate} /></dd></div>
             <div><dt className="text-xs font-semibold uppercase text-muted-foreground">Quando</dt><dd>{fData(diaDe(o.occurred_at))}</dd></div>
             <div><dt className="text-xs font-semibold uppercase text-muted-foreground">Infração</dt><dd>{o.description}</dd></div>

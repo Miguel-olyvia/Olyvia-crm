@@ -100,7 +100,7 @@ export function SupplierItemsTab({ supplierId, organizationId, onOpenPortalTab, 
             description="Nenhum produto ou serviço associado a este fornecedor. Ligue artigos do catálogo do portal abaixo."
           />
         ) : (
-          <div className="rounded-lg border">
+          <div className="rounded-lg cartao">
             <div className="overflow-x-auto">
               <Table className="min-w-[760px]">
                 <caption className="sr-only">Produtos e serviços associados a este fornecedor</caption>

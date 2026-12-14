@@ -91,7 +91,7 @@ export function PerguntasConfiguraveis({ seccao, todas, d, ctx }: { seccao: Secc
         return (
           <section key={b.id} aria-label={b.titulo?.[0]}>
             {b.titulo && <h3 className="mb-1 text-base font-semibold text-foreground">{b.titulo[0]}</h3>}
-            <div className="divide-y divide-border rounded-2xl border border-border bg-card px-4 shadow-[var(--shadow-sm)] sm:px-5">
+            <div className="divide-y divide-border rounded-2xl cartao px-4 sm:px-5">
               {perguntas.map((p) => <PerguntaConfigurada key={p.id} pergunta={p} d={d} ctx={ctx} />)}
             </div>
           </section>

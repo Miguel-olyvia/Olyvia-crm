@@ -25,7 +25,7 @@ import type { LicencaLida, LicencaLista } from "./lib/licencas";
 const LIMITE_DA_BASE = 500;
 const ID_PROCURAR = "licencas-procurar";
 const ID_CANCELADAS = "licencas-canceladas";
-const CARTAO = "rounded-2xl border bg-card shadow-sm";
+const CARTAO = "rounded-2xl cartao";
 
 interface Props {
   organizationId: string;

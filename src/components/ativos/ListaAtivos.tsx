@@ -171,7 +171,7 @@ export function ListaAtivos({ grupo, ativos, mes, rhOculto, aoAbrir, agoraMs, po
             <li
               key={a.id}
               className={cn(
-                "group relative grid grid-cols-1 items-center gap-x-4 gap-y-3 rounded-xl border bg-card p-4",
+                "group relative grid grid-cols-1 items-center gap-x-4 gap-y-3 rounded-xl cartao p-4",
                 "transition-colors duration-150 hover:bg-muted/50 motion-reduce:transition-none",
                 "focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring",
                 "md:min-h-[4.5rem] md:gap-5 md:rounded-none md:border-0 md:border-b md:px-5 md:py-3 md:last:border-b-0",

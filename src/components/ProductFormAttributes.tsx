@@ -398,7 +398,7 @@ export default function ProductFormAttributes({ attributes, onChange, productId,
   }
 
   return (
-    <div className="space-y-4 border rounded-lg p-4">
+    <div className="space-y-4 cartao rounded-lg p-4">
       <h3 className="font-medium flex items-center gap-2">
         <Tag className="w-4 h-4" />
         {t('productAttributesDialog.productAttributes')}

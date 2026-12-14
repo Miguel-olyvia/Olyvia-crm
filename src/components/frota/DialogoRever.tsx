@@ -84,7 +84,7 @@ export function DialogoRever({ imp, vid, aoFechar }: { imp?: string; vid?: strin
               const plate = viatura(F, c.vehicle_id)?.plate ?? "";
               const rotulo = `${fData(c.spent_on)} da ${plate}`;
               return (
-                <li key={c.id} className="space-y-3 rounded-lg border bg-card p-3" aria-label={`Linha de ${rotulo}`}>
+                <li key={c.id} className="space-y-3 rounded-lg cartao p-3" aria-label={`Linha de ${rotulo}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                     <span className="flex flex-wrap items-center gap-1.5"><b>{fData(c.spent_on)}</b><Placa mat={plate} />{CATEGORIAS_CUSTO[c.category]}{c.supplier_label ? ` · ${c.supplier_label}` : ""}</span>
                     <Selo tom="warn">{c.review_reason ?? "Rever km"}</Selo>
@@ -126,7 +126,7 @@ export function DialogoRever({ imp, vid, aoFechar }: { imp?: string; vid?: strin
             })}
           </ul>
         ) : (
-          <p className="rounded-lg border bg-muted/40 p-4 text-sm" role="status">Não há linhas para rever{importacao ? " nesta importação" : ""}.</p>
+          <p className="rounded-lg cartao bg-muted/40 p-4 text-sm" role="status">Não há linhas para rever{importacao ? " nesta importação" : ""}.</p>
         )}
         <DialogFooter>
           <Button type="button" variant="outline" onClick={aoFechar}>Fechar</Button>

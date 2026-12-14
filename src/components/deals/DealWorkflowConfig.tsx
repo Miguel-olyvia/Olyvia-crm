@@ -307,7 +307,7 @@ export function DealWorkflowConfig({ open, onOpenChange, companyId }: Props) {
         </DialogHeader>
 
         {/* Visual Pipeline Flow */}
-        <div className="rounded-lg border bg-muted/30 p-4 mt-2">
+        <div className="rounded-lg cartao bg-muted/30 p-4 mt-2">
           <p className="text-xs font-medium text-muted-foreground mb-3">
             Fluxo Automático <span className="text-muted-foreground/60 ml-1">(arraste para reordenar)</span>
           </p>

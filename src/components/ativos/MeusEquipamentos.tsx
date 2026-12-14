@@ -18,7 +18,7 @@ import { totalDeItens, type MeuAtivo, type TermoDoItem } from "./lib/meusEquipam
 import { TIPOS_ATIVO_PESSOA } from "./lib/tipos";
 
 const TITULO_SECCAO = "text-base font-semibold";
-const CARTAO = "rounded-2xl border bg-card p-4 sm:p-5";
+const CARTAO = "rounded-2xl cartao p-4 sm:p-5";
 
 /** O ícone num quadrado suave: decorativo (o texto ao lado diz tudo). */
 function Icone({ icone: Ico }: { icone: LucideIcon }) {

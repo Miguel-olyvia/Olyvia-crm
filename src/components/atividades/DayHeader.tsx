@@ -56,7 +56,7 @@ export function DayHeader({
   const shortLabel = format(day, "dd/MM/yyyy");
 
   return (
-    <header className="relative overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[var(--shadow-sm)]">
+    <header className="relative overflow-hidden rounded-2xl cartao">
       {/* Atmosfera: um halo da cor da marca no canto, atrás do conteúdo. Dá
           profundidade ao cabeçalho sem lhe acrescentar mais uma caixa. */}
       <div

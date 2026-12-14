@@ -36,7 +36,7 @@ export function OcorrenciasFrota() {
     <div className="space-y-6">
       <Cabecalho titulo="Ocorrências" texto="Multas, sinistros e avarias. Numa multa, o condutor é sugerido a partir da atribuição em vigor no dia da infração."
         acoes={<BotaoFrota variant="default" requer="gerirOuSelf" icone={Plus} aoClicar={() => dlg("ocorrencia")}>Registar ocorrência</BotaoFrota>} />
-      <div className="rounded-lg border bg-card p-3 shadow-sm">
+      <div className="rounded-lg cartao p-3">
         <FilterPills ariaLabel="Vistas" value={vista} onChange={setVista} options={[
           { value: "todas", label: "Todas", count: base.length },
           { value: "pend", label: "Multas por identificar", count: base.filter(pend).length },

@@ -310,16 +310,16 @@ export function QuoteBuilderSidebar({
 
           {/* Mini Stats */}
           <div className={`grid ${hasInlineQuotes ? "grid-cols-3" : "grid-cols-2"} gap-2`}>
-            <div className="text-center p-2 border rounded-lg">
+            <div className="text-center p-2 cartao rounded-lg">
               <p className="text-lg font-bold">{totalAllItems}</p>
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Itens</p>
             </div>
-            <div className="text-center p-2 border rounded-lg">
+            <div className="text-center p-2 cartao rounded-lg">
               <p className="text-lg font-bold">{sectionSummaries.length}</p>
               <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Secções</p>
             </div>
             {hasInlineQuotes && (
-              <div className="text-center p-2 border rounded-lg">
+              <div className="text-center p-2 cartao rounded-lg">
                 <p className="text-lg font-bold">{totalQuoteCount}</p>
                 <p className="text-[10px] text-muted-foreground uppercase tracking-wider">Orçamentos</p>
               </div>
@@ -327,7 +327,7 @@ export function QuoteBuilderSidebar({
           </div>
           {/* Margin Card - only for who may view costs, and only when cost data exists */}
           {canViewCosts && hasCostData && (
-            <div className={`rounded-lg p-4 text-center border ${globalMargin > 30 ? "bg-green-50 border-green-200" : globalMargin >= 15 ? "bg-yellow-50 border-yellow-200" : "bg-red-50 border-red-200"}`}>
+            <div className={`rounded-lg p-4 text-center cartao ${globalMargin > 30 ? "bg-green-50 border-green-200" : globalMargin >= 15 ? "bg-yellow-50 border-yellow-200" : "bg-red-50 border-red-200"}`}>
               <p className="text-xs font-semibold uppercase text-muted-foreground tracking-wider">Margem Global</p>
               <p className={`text-3xl font-bold ${globalMargin > 30 ? "text-green-600" : globalMargin >= 15 ? "text-yellow-600" : "text-red-600"}`}>
                 {globalMargin.toFixed(1)}%

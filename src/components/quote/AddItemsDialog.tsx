@@ -1939,7 +1939,7 @@ export function AddItemsDialog({ open, onOpenChange, onAddItems, products: initi
                     })()}
 
                     {/* View toggle */}
-                    <div className="flex border rounded-lg overflow-hidden">
+                    <div className="flex cartao rounded-lg overflow-hidden">
                       <Button
                         variant={viewMode === "grid" ? "secondary" : "ghost"}
                         size="icon"
@@ -2266,7 +2266,7 @@ export function AddItemsDialog({ open, onOpenChange, onAddItems, products: initi
                 ) : (
                   /* List view with table */
                   <>
-                    <div className="border rounded-lg overflow-hidden">
+                    <div className="cartao rounded-lg overflow-hidden">
                       <table className="w-full">
                         <thead className="bg-muted/50 border-b">
                           <tr>
@@ -2472,7 +2472,7 @@ export function AddItemsDialog({ open, onOpenChange, onAddItems, products: initi
                             return (
                             <div 
                               key={item.id} 
-                              className="flex items-start gap-3 p-3 rounded-lg bg-background border"
+                              className="flex items-start gap-3 p-3 rounded-lg cartao"
                             >
                               <div className="flex-1 min-w-0">
                                 <h4 className="font-medium text-sm break-words" title={item.name}>{item.name}</h4>

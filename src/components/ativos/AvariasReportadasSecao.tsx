@@ -17,7 +17,7 @@ const TITULO_ID = "detalhe-avarias-titulo";
 export function AvariasReportadasSecao({ avarias }: Props) {
   const { t } = useTranslation();
   return (
-    <section data-testid="detalhe-avarias" aria-labelledby={TITULO_ID} className="rounded-2xl border bg-card p-4 sm:p-5">
+    <section data-testid="detalhe-avarias" aria-labelledby={TITULO_ID} className="rounded-2xl cartao p-4 sm:p-5">
       <h3 id={TITULO_ID} className={TITULO_SECCAO}>{t("ativos.detalhe.avarias.titulo")}</h3>
       <p className="mt-1 text-xs text-muted-foreground">{t("ativos.detalhe.avarias.ajuda")}</p>
       {avarias.length === 0 ? (

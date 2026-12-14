@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 const HORIZONTES = [30, 60, 90, 180] as const;
 const HORIZONTE_OMISSAO = 90;
 const ID_HORIZONTE = "ativos-saidas-horizonte";
-const CARTAO = "rounded-2xl border bg-card shadow-sm";
+const CARTAO = "rounded-2xl cartao";
 
 interface Props {
   organizationId: string;

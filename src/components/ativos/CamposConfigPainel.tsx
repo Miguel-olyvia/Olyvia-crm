@@ -174,11 +174,11 @@ export function CamposConfigPainel() {
           {/* A chave pelo tipo: o formulário (novo ou em edição) começado num tipo não sobrevive à mudança de tipo (senão gravava no tipo errado). */}
           <SubtiposEditor key={chaveDoTipo(escopo.grupo, escopo.tipo)} grupo={escopo.grupo} tipo={escopo.tipo} subtipos={dados.subtipos} aoGuardar={setAviso} />
 
-          <section aria-labelledby="campos-fixos" className="space-y-2 rounded-2xl border bg-card p-4">
+          <section aria-labelledby="campos-fixos" className="space-y-2 rounded-2xl cartao p-4">
             <h4 id="campos-fixos" className="text-sm font-semibold">{t("ativos.campos.cfg.fixos")}</h4>
             <ul className="flex flex-wrap gap-2" data-testid="campos-fixos">
               {fixos.map((k) => (
-                <li key={k} className="flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm">
+                <li key={k} className="flex items-center gap-2 rounded-lg cartao px-2.5 py-1.5 text-sm">
                   {t(`ativos.campos.fixo.${k}`)}
                   <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">{t("ativos.campos.cfg.fixo")}</span>
                 </li>
@@ -186,7 +186,7 @@ export function CamposConfigPainel() {
             </ul>
           </section>
 
-          <section aria-labelledby="campos-config" className="space-y-3 rounded-2xl border bg-card p-4">
+          <section aria-labelledby="campos-config" className="space-y-3 rounded-2xl cartao p-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h4 id="campos-config" className="text-sm font-semibold">{t("ativos.campos.cfg.configuraveis")}</h4>
               <Button type="button" className={cn("min-h-11 rounded-xl", FOCO)} onClick={() => setAlvo({ grupo: escopo.grupo, tipo: escopo.tipo, def: null })}>

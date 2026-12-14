@@ -107,7 +107,7 @@ export function EfeitosCamposSeccao({ config, rascunho, aoMudar }: { config: Cam
           const ops = opcoesDoCampo(campo);
           const escolhidas = opcoesRegra(cfg, r.id);
           return (
-            <li key={r.id} className={cn("space-y-3 rounded-lg border p-3", !ligada && "bg-muted/40")}>
+            <li key={r.id} className={cn("space-y-3 rounded-lg cartao p-3", !ligada && "bg-muted/40")}>
               <div className="flex flex-wrap items-start gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">{r.nome}</p>

@@ -44,7 +44,7 @@ export function CustosFrota() {
         <KpiTile label="Combustível e energia" value={fEur(comb)} hint={`${fNum(soma(todos.filter((c) => c.unit === "L"), (c) => c.quantity), 0)} L · ${fNum(soma(todos.filter((c) => c.unit === "kWh"), (c) => c.quantity), 0)} kWh`} />
         <KpiTile label="Para rever" value={rever.length} hint="linhas de extrato com km abaixo da última leitura" tone={rever.length ? "warn" : undefined} />
       </KpiGrid> : null}
-      <div className="flex flex-wrap gap-2 rounded-lg border bg-card p-3 shadow-sm">
+      <div className="flex flex-wrap gap-2 rounded-lg cartao p-3">
         <div className="relative min-w-[220px] flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input type="search" aria-label="Fornecedor, centro de custo, nota" placeholder="Fornecedor, centro de custo, nota" className="pl-9" value={q} onChange={(e) => setQ(e.target.value)} />

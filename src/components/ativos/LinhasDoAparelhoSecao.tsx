@@ -28,7 +28,7 @@ interface Props {
 export function LinhasDoAparelhoSecao({ linhas, podeAbrir = true }: Props) {
   const { t } = useTranslation();
   return (
-    <section aria-labelledby="ativo-linhas-titulo" className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5" data-testid="ativo-linhas">
+    <section aria-labelledby="ativo-linhas-titulo" className="space-y-3 rounded-2xl cartao p-4 sm:p-5" data-testid="ativo-linhas">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="ativo-linhas-titulo" className={TITULO_SECCAO}>{t("ativos.lin.aparelhoSecao.titulo")}</h3>
         {podeAbrir && (

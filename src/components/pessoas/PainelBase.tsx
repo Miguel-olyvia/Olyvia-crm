@@ -60,7 +60,7 @@ export function MolduraPainel({ id, titulo, ativo, children }: { id: string; tit
     if (ativo) seccao.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
   }, [ativo]);
   return (
-    <section ref={seccao} id={id} hidden={!ativo} aria-labelledby={idTitulo} className="mx-6 mb-4 space-y-3 rounded-xl border border-border bg-card p-4">
+    <section ref={seccao} id={id} hidden={!ativo} aria-labelledby={idTitulo} className="mx-6 mb-4 space-y-3 rounded-xl cartao p-4">
       <h3 id={idTitulo} className="text-sm font-semibold text-foreground">{titulo}</h3>
       {children}
     </section>

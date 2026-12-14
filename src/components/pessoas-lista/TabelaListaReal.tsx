@@ -47,7 +47,7 @@ export const TabelaListaReal = memo(forwardRef<HTMLDivElement, TabelaListaRealPr
       <div
         ref={ref} role="region" aria-label={t("pessoasPagina.real.regionLabel")} aria-busy={ocupada} tabIndex={0}
         // scroll-pt-10 (2,5 rem) > altura do cabeçalho fixo (h-9): ao focar uma linha por teclado o cabeçalho não a tapa.
-        className={cn("max-h-[max(70vh,24rem)] scroll-pt-10 overflow-auto rounded-xl border border-border/70 bg-card", FOCO)}
+        className={cn("max-h-[max(70vh,24rem)] scroll-pt-10 overflow-auto rounded-xl cartao", FOCO)}
       >
         <Table
           className="table-fixed text-sm" containerClassName="overflow-visible"

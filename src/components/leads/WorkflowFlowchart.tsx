@@ -389,7 +389,7 @@ export function WorkflowFlowchart({ stages, companyId }: Props) {
           </div>
         </div>
       </div>
-      <div className="h-[400px] border rounded-lg overflow-hidden bg-muted/20">
+      <div className="h-[400px] cartao rounded-lg overflow-hidden bg-muted/20">
         {settingsReady ? (
           <ReactFlow nodes={nodes} edges={edges} onNodesChange={handleNodesChange}
             onEdgesChange={(changes) => {

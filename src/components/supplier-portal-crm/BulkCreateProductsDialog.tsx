@@ -269,7 +269,7 @@ export default function BulkCreateProductsDialog({
                 )}
               </div>
             )}
-            <div className="border rounded-lg overflow-x-auto">
+            <div className="cartao rounded-lg overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>

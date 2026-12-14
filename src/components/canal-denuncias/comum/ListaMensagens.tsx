@@ -22,7 +22,7 @@ export function ListaMensagens({ mensagens, perspetiva }: ListaMensagensProps) {
         const autor = m.autor === "responsavel" ? t("cd.conversa.responsavel") : perspetiva === "denunciante" ? t("cd.conversa.tu") : t("cd.conversa.denunciante");
         return (
           <li key={m.id} className={cn("flex", minha ? "justify-end" : "justify-start")}>
-            <div className={cn("max-w-[85%] space-y-1 rounded-lg border px-3 py-2 text-sm", minha ? "bg-primary/10" : "bg-card")}>
+            <div className={cn("max-w-[85%] space-y-1 rounded-lg cartao px-3 py-2 text-sm", minha ? "bg-primary/10" : "bg-card")}>
               <p className="text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">{autor}</span> · {dataHora(m.em)}
               </p>

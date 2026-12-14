@@ -40,7 +40,7 @@ export function PortalReal({ token }: { token: string | undefined }) {
 function DocumentosEmConsulta({ convite, aoConfirmarIdentidade }: { convite: ConvitePublico; aoConfirmarIdentidade: () => void }) {
   const { t } = useTranslation();
   return (
-    <section aria-labelledby="portal-docs-consulta-titulo" className="space-y-3 rounded-lg border bg-background p-5">
+    <section aria-labelledby="portal-docs-consulta-titulo" className="space-y-3 rounded-lg cartao p-5">
       <h1 id="portal-docs-consulta-titulo" className="flex items-center gap-2 text-base font-semibold">
         <ShieldCheck className="h-4 w-4" aria-hidden="true" />
         {t("rhPortalReal.docs.consulta.titulo")}

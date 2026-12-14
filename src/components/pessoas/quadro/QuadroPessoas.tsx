@@ -153,7 +153,7 @@ function Coluna(props: FaseProps) {
   const contagem = totais ? totais.total : cartoes.length;
   return (
     <section
-      aria-labelledby={`quadro-pessoas-${def.id}`} className="flex flex-col overflow-hidden rounded-lg border border-border bg-muted/30 lg:min-w-[240px] lg:flex-1"
+      aria-labelledby={`quadro-pessoas-${def.id}`} className="flex flex-col overflow-hidden rounded-lg cartao bg-muted/30 lg:min-w-[240px] lg:flex-1"
     >
       <div aria-hidden="true" className={cn("h-1", COR_COLUNA[def.id])} />
       <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-2.5">
@@ -202,7 +202,7 @@ function ColunaNegocios({ cartoes, totais, aCarregarMais, carregarMaisDesativado
   const rotulo = t("pessoasPagina.board.col.negocios");
   return (
     <section
-      aria-labelledby="quadro-pessoas-negocios" className="flex flex-col overflow-hidden rounded-lg border border-border bg-muted/30 lg:min-w-[300px] lg:flex-[1.5]"
+      aria-labelledby="quadro-pessoas-negocios" className="flex flex-col overflow-hidden rounded-lg cartao bg-muted/30 lg:min-w-[300px] lg:flex-[1.5]"
     >
       <div aria-hidden="true" className="flex h-1">
         {COLUNAS_NEGOCIO.map((def) => <div key={def.id} className={cn("flex-1", COR_COLUNA[def.id])} />)}

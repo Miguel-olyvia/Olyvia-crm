@@ -97,7 +97,7 @@ export function CartaoSubmissao(props: CartaoSubmissaoProps) {
     <article
       tabIndex={-1} data-submissao-id={s.id} data-foco-cartao
       aria-labelledby={conflito ? `${idConflito} ${idTipo} ${idTitulo}` : `${idTipo} ${idTitulo}`}
-      className={cn("space-y-3 rounded-xl border border-border bg-card p-4", FOCO)}
+      className={cn("space-y-3 rounded-xl cartao p-4", FOCO)}
     >
       <header className="space-y-1">
         <div className="flex flex-wrap items-center gap-1.5">

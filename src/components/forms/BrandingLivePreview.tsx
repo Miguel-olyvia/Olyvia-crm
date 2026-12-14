@@ -93,7 +93,7 @@ export function BrandingLivePreview({
   return (
     <div className={`flex flex-col min-h-0 bg-muted/40 ${className ?? ""}`}>
       <div className="flex items-center justify-between gap-2 border-b bg-background px-3 py-2">
-        <div className="flex border rounded-lg overflow-hidden">
+        <div className="flex cartao rounded-lg overflow-hidden">
           <Button
             variant={device === "desktop" ? "secondary" : "ghost"}
             size="sm"

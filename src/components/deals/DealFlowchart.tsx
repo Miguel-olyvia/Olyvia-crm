@@ -153,7 +153,7 @@ export function DealFlowchart({ stages, companyId }: Props) {
           <Button size="sm" onClick={handleSave} disabled={!hasChanges || saving}><Save className="w-3.5 h-3.5 mr-1" /> Guardar</Button>
         </div>
       </div>
-      <div className="h-[350px] border rounded-lg bg-muted/20">
+      <div className="h-[350px] cartao rounded-lg bg-muted/20">
         <ReactFlow nodes={nodes} edges={edges} onNodesChange={onNodesChange}
           onEdgesChange={(changes) => {
             if (changes.some(c => c.type === "remove")) {

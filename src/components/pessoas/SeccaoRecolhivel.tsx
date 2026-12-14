@@ -19,7 +19,7 @@ interface SeccaoRecolhivelProps {
 export function SeccaoRecolhivel({ titulo, resumo, aberta = false, children }: SeccaoRecolhivelProps) {
   const [aberto, setAberto] = useState(aberta);
   return (
-    <Collapsible open={aberto} onOpenChange={setAberto} className="rounded-lg border border-border bg-card">
+    <Collapsible open={aberto} onOpenChange={setAberto} className="rounded-lg cartao">
       <h4 className="m-0 text-base font-semibold text-foreground">
         <CollapsibleTrigger className={cn("flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-4 py-3 text-left", FOCO)}>
           <span className="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-3">

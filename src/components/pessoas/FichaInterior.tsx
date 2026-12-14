@@ -221,7 +221,7 @@ export function FichaInterior(p: FichaInteriorProps) {
     aoAbrirDetalhesNegocio: negocioDoTopo ? abrirDetalhes : undefined, faixa,
   });
   const aviso = p.avisoAtualizacao && (
-    <div role="alert" className="mx-6 mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-3 text-sm">
+    <div role="alert" className="mx-6 mb-3 flex flex-wrap items-center gap-3 rounded-lg cartao bg-muted/40 p-3 text-sm">
       <p>{t("pessoasPagina.real.ficha.staleWarn")}</p>
       <Button type="button" variant="outline" className={cn("min-h-11", FOCO)} onClick={p.avisoAtualizacao.aoRepetir}>
         {t("pessoasPagina.real.retry")}

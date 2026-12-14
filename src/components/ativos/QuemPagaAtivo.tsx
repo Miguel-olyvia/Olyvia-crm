@@ -66,7 +66,7 @@ export function QuemPagaAtivo({ conta, grupo, ocupacoes, mes, hoje, rhOculto, no
   const segmentos = semNada ? [] : segmentosDePosse(conta, paraConta, mes, hoje);
   const nomeDoSegmento = (dono: number): string => (dono < 0 ? t("ativos.grupo.estrutura") : nomeDe(ocupacoes[dono]));
   return (
-    <section aria-labelledby="ativo-quem-paga" className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5" data-testid="detalhe-quem-paga">
+    <section aria-labelledby="ativo-quem-paga" className="space-y-3 rounded-2xl cartao p-4 sm:p-5" data-testid="detalhe-quem-paga">
       <h3 id="ativo-quem-paga" className={TITULO_SECCAO}>{t("ativos.detalhe.seccaoQuemPaga")}</h3>
       <p className="text-xs text-muted-foreground">{t(soEstrutura ? "ativos.quem.regraEstrutura" : "ativos.quem.regra")}</p>
       {nomes === "falhou" && !rhOculto && ocupacoes.some((o) => !o.pessoaNome) && (

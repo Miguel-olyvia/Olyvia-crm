@@ -54,7 +54,7 @@ function LinhaDaPeca({
   if (ligada && !candidatos.some((a) => a.id === peca.pecaAtivoId)) opcoes.push({ value: peca.pecaAtivoId, label: ligadaA?.texto ?? peca.pecaAtivoId });
   const erroLigacao = msg(erro?.ligacao);
   return (
-    <li className="space-y-3 rounded-xl border p-3" data-testid={`kit-linha-${n}`}>
+    <li className="space-y-3 rounded-xl cartao p-3" data-testid={`kit-linha-${n}`}>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
         <Envolvente id={`${idBase}-desc`} label={t("ativos.kit.pecaDescricao", { n })} erro={msg(erro?.descricao)}>
           <input
@@ -198,7 +198,7 @@ export function KitPecasSecao({ ativo, podeEditar, podeVerCustos, valorCorte, ca
   };
 
   return (
-    <section aria-labelledby="ativo-kit-titulo" className="rounded-2xl border bg-card p-4 sm:p-5" data-testid="detalhe-kit">
+    <section aria-labelledby="ativo-kit-titulo" className="rounded-2xl cartao p-4 sm:p-5" data-testid="detalhe-kit">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="ativo-kit-titulo" className={TITULO_SECCAO}>{t("ativos.kit.titulo")}</h3>
         {podeMexer && !editando && (

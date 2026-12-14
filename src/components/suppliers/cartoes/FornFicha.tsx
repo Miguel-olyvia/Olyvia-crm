@@ -56,9 +56,9 @@ export const ptabsBotao = (on: boolean): string =>
  * Os outros separadores (formulário, catálogo, preços, portal, contrato) ficam com o seu conteúdo tal como está.
  */
 export const RESUMO_EMBEBIDO = [
-  // quadrados do SLA (KpiTile: "rounded-lg border bg-card p-4 shadow-sm")
+  // quadrados do SLA (KpiTile: "rounded-lg cartao p-4")
   "[&_.bg-card.shadow-sm]:rounded-2xl [&_.bg-card.shadow-sm]:border-0 [&_.bg-card.shadow-sm]:bg-muted [&_.bg-card.shadow-sm]:px-3 [&_.bg-card.shadow-sm]:py-2.5 [&_.bg-card.shadow-sm]:shadow-none",
-  // listas de POs (o contorno da tabela: "overflow-x-auto rounded-lg border")
+  // listas de POs (o contorno da tabela: "overflow-x-auto rounded-lg cartao")
   "[&_.overflow-x-auto.rounded-lg.border]:rounded-2xl [&_.overflow-x-auto.rounded-lg.border]:border-0 [&_.overflow-x-auto.rounded-lg.border]:bg-muted",
   "[&_h3]:text-[12.5px] [&_h3]:font-bold [&_h3]:uppercase [&_h3]:tracking-[0.12em] [&_h3]:text-muted-foreground",
 ].join(" ");

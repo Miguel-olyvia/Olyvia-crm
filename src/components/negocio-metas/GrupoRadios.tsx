@@ -34,7 +34,7 @@ export function GrupoRadios<T extends string>({
   const { t } = useTranslation();
   const id = useId();
   return (
-    <fieldset className="space-y-2 rounded-lg border border-border p-4">
+    <fieldset className="space-y-2 rounded-lg cartao p-4">
       <legend className="px-1"><Titulo id={`${id}-legenda`} className="text-sm font-semibold text-foreground">{legenda}</Titulo></legend>
       {ajuda && <p id={`${id}-ajuda`} className="text-sm text-muted-foreground">{ajuda}</p>}
       {exemplo && <p id={`${id}-exemplo`} className="text-sm text-muted-foreground">{exemplo}</p>}

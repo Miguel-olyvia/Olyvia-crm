@@ -26,7 +26,7 @@ export function EnviarParaPortal({ negocioId, tipo, podeEditar, aoEnviar, antesD
   const nome = NOME[tipo];
   const pode = podeEditar && p.podePermissao;
   return (
-    <section aria-label={`Portal do cliente: ${nome}`} className="space-y-2 rounded-2xl border border-border bg-card p-4">
+    <section aria-label={`Portal do cliente: ${nome}`} className="space-y-2 rounded-2xl cartao p-4">
       <p className="text-[15px] font-semibold">Portal do cliente</p>
       {p.aLer && <p role="status" className="text-[15px] text-muted-foreground">A ver se já existe {nome === "proposta" ? "a proposta" : "o contrato"} deste negócio…</p>}
       {p.erro && (

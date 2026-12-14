@@ -841,7 +841,7 @@ export function ClientsRetentionView({
                   return (
                     <div
                       key={action.id}
-                      className={`flex items-center gap-3 p-3 rounded-lg border ${style.bg} ${style.border}`}
+                      className={`flex items-center gap-3 p-3 rounded-lg cartao ${style.bg} ${style.border}`}
                     >
                       <div className={`h-9 w-9 rounded-full flex items-center justify-center shrink-0 ${
                         action.priority === "urgent" ? "bg-red-100 dark:bg-red-900/30" :

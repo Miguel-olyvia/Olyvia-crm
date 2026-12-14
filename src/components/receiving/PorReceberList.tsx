@@ -253,7 +253,7 @@ export function PorReceberList({
 
   const tabela = (L: ReceivablePo[], titulo: string, grupos: boolean) => (
     <>
-      <div className="hidden overflow-x-auto rounded-lg border md:block">
+      <div className="hidden overflow-x-auto rounded-lg cartao md:block">
         <Table aria-label={titulo}>
           <TableHeader>
             <TableRow>
@@ -336,7 +336,7 @@ export function PorReceberList({
     corpo = tabela(lista, "Encomendas por receber, por ordem de chegada", true);
   } else {
     corpo = blocosRec(lista, today).map((b) => (
-      <section key={b.chave || "sem"} aria-label={b.titulo} className="space-y-2 rounded-lg border p-3">
+      <section key={b.chave || "sem"} aria-label={b.titulo} className="space-y-2 rounded-lg cartao p-3">
         <h3 className="flex flex-wrap items-center gap-2 text-sm font-semibold">
           {b.titulo} — falta {fmtUn(b.falta)} un · {b.pos.length} {b.pos.length === 1 ? "encomenda" : "encomendas"}
           {b.atrasada ? (

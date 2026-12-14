@@ -848,7 +848,7 @@ export function MemberFormPanel({
                   {/* Addresses Tab */}
                   <TabsContent value="addresses" className="space-y-4 mt-4">
                     {editUserAddresses.map((addr, index) => (
-                      <div key={index} className="border rounded-lg p-3 space-y-3">
+                      <div key={index} className="cartao rounded-lg p-3 space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <MapPin className="h-4 w-4 text-muted-foreground" />

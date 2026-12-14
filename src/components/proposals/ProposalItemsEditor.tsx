@@ -180,7 +180,7 @@ export default function ProposalItemsEditor({
       <CardContent className="space-y-4">
         {/* Catalog picker */}
         {showCatalog && (
-          <div className="relative space-y-2 border rounded-lg p-3 bg-muted/20">
+          <div className="relative space-y-2 cartao rounded-lg p-3 bg-muted/20">
             <Tabs value={catalogTab} onValueChange={(v) => { setCatalogTab(v as "product" | "service"); setCatalogResults([]); setCatalogSearch(""); }}>
               <TabsList className="w-full">
                 <TabsTrigger value="product" className="flex-1 gap-1">

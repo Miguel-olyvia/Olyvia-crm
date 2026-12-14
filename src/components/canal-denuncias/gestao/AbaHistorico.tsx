@@ -18,7 +18,7 @@ export function AbaHistorico({ d }: { d: Denuncia }) {
   const quem = (q: string): string => (q === QUEM_DENUNCIANTE ? t("cd.conversa.denunciante") : q === QUEM_SISTEMA ? t("cd.historico.sistema") : q);
   const eventos = [...d.historico].reverse();
   return (
-    <ol aria-label={t("cd.historico.titulo")} className="space-y-0 divide-y rounded-lg border bg-card">
+    <ol aria-label={t("cd.historico.titulo")} className="space-y-0 divide-y rounded-lg cartao">
       {eventos.map((e) => {
         const detalhe = textoDoDetalhe(e, t);
         return (

@@ -269,7 +269,7 @@ export function UserSchedulePreview({
           <OlyviaLoader size={24} />
         </div>
       ) : (
-        <div className="border rounded-lg overflow-hidden">
+        <div className="cartao rounded-lg overflow-hidden">
           {/* Header row with days */}
           <div className="grid grid-cols-8 border-b bg-muted/50">
             {/* Empty cell for time column */}

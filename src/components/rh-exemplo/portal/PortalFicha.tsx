@@ -26,7 +26,7 @@ export function PassosDoPortal({ passos }: { passos: Array<{ passo: PassoPortal;
   const { t } = useTranslation();
   return (
     <nav aria-label={t("rhPortal.passos.aria")}>
-      <ol className="grid gap-2 rounded-lg border bg-card p-3 sm:grid-cols-4">
+      <ol className="grid gap-2 rounded-lg cartao p-3 sm:grid-cols-4">
         {passos.map(({ passo, situacao }) => {
           const Icone = ICONE[situacao];
           return (

@@ -149,7 +149,7 @@ export function DuplicateEntityDialog({
               return (
                 <div
                   key={`group-${match.entityId}`}
-                  className="border rounded-lg p-3 space-y-2 bg-muted/30"
+                  className="cartao rounded-lg p-3 space-y-2 bg-muted/30"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -201,7 +201,7 @@ export function DuplicateEntityDialog({
             return (
               <div
                 key={`${match.type}-${match.id}`}
-                className={`border rounded-lg p-3 space-y-2 ${isNif ? "bg-red-50 border-red-200" : "bg-muted/30"}`}
+                className={`cartao rounded-lg p-3 space-y-2 ${isNif ? "bg-red-50 border-red-200" : "bg-muted/30"}`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">

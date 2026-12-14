@@ -17,7 +17,7 @@ export function CondutoresFrota() {
     <div className="space-y-6">
       <Cabecalho titulo="Condutores" texto="Quem conduz as viaturas, com ou sem conta no CRM. Com conta, o condutor vê a sua viatura e recebe os avisos (multas, carta a caducar)."
         acoes={<BotaoFrota variant="default" requer="gerir" icone={UserPlus} aoClicar={() => dlg("condutor")}>Novo condutor</BotaoFrota>} />
-      <div className="rounded-lg border bg-card p-3 shadow-sm">
+      <div className="rounded-lg cartao p-3">
         <FilterPills ariaLabel="Vistas" value={vista} onChange={setVista} options={[
           { value: "todas", label: "Ativos", count: F.condutores.filter((p) => p.is_active).length },
           { value: "carta", label: "Carta a caducar ou em falta", count: F.condutores.filter(aCaducar).length },

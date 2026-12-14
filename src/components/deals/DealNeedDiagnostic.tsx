@@ -278,7 +278,7 @@ export function DealNeedDiagnostic({
 
   return (
     <div className="space-y-5">
-      <div className="rounded-lg border bg-muted/20 p-3">
+      <div className="rounded-lg cartao bg-muted/20 p-3">
         <p className="text-xs text-muted-foreground flex items-center gap-1.5">
           <Stethoscope className="h-3.5 w-3.5" />
           Diagnóstico técnico desta necessidade. Cada necessidade corresponde a uma área.
@@ -348,7 +348,7 @@ export function DealNeedDiagnostic({
         ) : (
           <div className="space-y-2">
             {services.map(svc => (
-              <div key={svc.key} className="flex items-center gap-2.5 p-2.5 rounded-lg border bg-card">
+              <div key={svc.key} className="flex items-center gap-2.5 p-2.5 rounded-lg cartao">
                 <div className="h-8 w-8 rounded-md bg-accent/50 flex items-center justify-center flex-shrink-0">
                   <Wrench className="h-4 w-4 text-accent-foreground" />
                 </div>

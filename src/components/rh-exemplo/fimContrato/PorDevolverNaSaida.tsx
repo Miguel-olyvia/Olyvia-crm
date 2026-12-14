@@ -63,7 +63,7 @@ export function PorDevolverNaSaida({ organizationId, pessoaId = null, dias, enab
   }
 
   return (
-    <section aria-label={t("ativos.porDevolver.titulo")} className="overflow-hidden rounded-xl border">
+    <section aria-label={t("ativos.porDevolver.titulo")} className="overflow-hidden rounded-xl cartao">
       <h3 className="border-b bg-muted/30 px-4 py-3 text-sm font-semibold">{t("ativos.porDevolver.titulo")}</h3>
       <ListaPorDevolver dados={dados} ligacaoFrota={ligacaoFrota} podeGerirLicencas={podeGerirLicencas} podeGerirLinhas={podeGerirLinhas} />
     </section>

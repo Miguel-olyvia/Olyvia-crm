@@ -42,7 +42,7 @@ export function CartaoPessoaQuadro({ cartao, hoje, item, aoAbrir }: CartaoPessoa
   const prazo = textoPrazoPasso(t, cartao.prazo, hoje);
   const trabalho = trabalhoDoItem(t, cartao);
   return (
-    <li className="space-y-2 rounded-lg border border-border bg-card p-3 text-sm">
+    <li className="space-y-2 rounded-lg cartao p-3 text-sm">
       <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
         <button
           type="button" {...{ [LINHA_PESSOA]: cartao.pessoaId, ...(negocioId ? { [ATRIBUTO_NEGOCIO]: negocioId } : {}) }} aria-label={t("pessoasPagina.board.open", { name: cartao.nome })} onClick={() => aoAbrir(cartao.pessoaId, negocioId)}

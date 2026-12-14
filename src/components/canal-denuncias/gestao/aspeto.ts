@@ -30,7 +30,7 @@ export const CARTAO = "rounded-[20px] border border-border bg-card text-card-for
 
 /** Os separadores em pílula do RH por cima das abas sublinhadas (só classes; o Radix trata das setas e do estado). */
 export const LISTA_PILULA =
-  "w-full max-w-full gap-1 rounded-2xl border border-border bg-card p-[5px] text-foreground/80 shadow-[0_1px_2px_hsl(var(--primary)/0.06)] sm:w-fit";
+  "w-full max-w-full gap-1 rounded-2xl cartao p-[5px] text-foreground/80 shadow-[0_1px_2px_hsl(var(--primary)/0.06)] sm:w-fit";
 export const ABA_PILULA = cn(
   "min-h-[42px] rounded-xl border-0 px-[18px] font-semibold text-foreground/75 hover:bg-muted hover:text-foreground",
   "focus-visible:ring-0 focus-visible:outline-primary focus-visible:outline-offset-2 dark:focus-visible:outline-violet-300",

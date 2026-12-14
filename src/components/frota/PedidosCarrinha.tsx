@@ -91,7 +91,7 @@ export function PedidosCarrinhasPainel({ organizationId, aoMudar }: { organizati
   const cancelar = (id: string) => correr("cancelar", async () => { await rpcFrota("rpc_fleet_cancel_restock", { p_request_id: id }); return "Pedido de reposição cancelado."; });
 
   return (
-    <section aria-labelledby="pedidos-carrinhas" className="space-y-2 rounded-lg border bg-card p-4 shadow-sm" data-testid="pedidos-carrinhas">
+    <section aria-labelledby="pedidos-carrinhas" className="space-y-2 rounded-lg cartao p-4" data-testid="pedidos-carrinhas">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="pedidos-carrinhas" className="flex items-center gap-2 text-base font-semibold"><Truck className="h-4 w-4 text-muted-foreground" aria-hidden="true" />Pedidos das carrinhas ({linhas.length})</h2>
         <Button type="button" size="sm" className="gap-1.5" disabled={!!aCorrer} onClick={() => void transferir(linhas.map((l) => l.id), "todos")}>

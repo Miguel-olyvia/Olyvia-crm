@@ -141,7 +141,7 @@ export function SignatoryOtpDialog({ open, onOpenChange, signatory, templateId, 
 
         {step === "send" ? (
           <div className="space-y-4 py-4">
-            <div className="border rounded-lg p-4 bg-muted/20 space-y-2">
+            <div className="cartao rounded-lg p-4 bg-muted/20 space-y-2">
               <p className="text-sm font-medium">{signatory?.userName}</p>
               <p className="text-xs text-muted-foreground">{signatory?.roleName}</p>
             </div>

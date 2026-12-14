@@ -36,7 +36,7 @@ export function SeccaoIdentidade({ d }: { d: Denuncia }) {
   };
 
   return (
-    <section aria-labelledby="den-identidade" className="space-y-2 rounded-lg border bg-card p-4">
+    <section aria-labelledby="den-identidade" className="space-y-2 rounded-lg cartao p-4">
       <h3 id="den-identidade" className="flex items-center gap-2 text-sm font-semibold">
         {estado === "desconhecida" ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <ShieldCheck className="h-4 w-4" aria-hidden="true" />}
         {t(`cd.identidade.${estado}`)}

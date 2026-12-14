@@ -73,7 +73,7 @@ function CartaoDeVisita({ visita, numero, aberta, aoAlternar, aoMarcarFeita, aoC
     ...(visita.nota ? [[t(`${A}visitas.nota`), visita.nota] as [string, string]] : []),
   ];
   return (
-    <li className="rounded-lg border border-border bg-card">
+    <li className="rounded-lg cartao">
       <button
         type="button" aria-expanded={aberta} aria-controls={`${id}-detalhe`} onClick={aoAlternar}
         className={cn("flex min-h-14 w-full items-center gap-3 rounded-lg px-4 py-2 text-left", FOCO)}

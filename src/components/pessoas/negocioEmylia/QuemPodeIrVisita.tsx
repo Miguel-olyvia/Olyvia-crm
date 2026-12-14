@@ -427,7 +427,7 @@ function AgendaDosComerciais({ quem, hoje, dia, escolhidos, hora, base, escolher
       )}
 
       {/* a grelha: um comercial por linha, os dias em colunas; manhã (barra de cima) e tarde (de baixo) em cada dia */}
-      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+      <div className="overflow-x-auto rounded-xl cartao">
         <table className="w-full border-collapse text-sm">
           <caption className="sr-only">Horas livres de cada comercial nos próximos dias, de manhã e à tarde</caption>
           <thead>

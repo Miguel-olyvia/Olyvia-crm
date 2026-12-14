@@ -168,7 +168,7 @@ function Cancelamento({ licenca, hoje, aoCancelado }: { licenca: LicencaLida; ho
     );
   }
   return (
-    <form ref={formulario} noValidate onSubmit={(e) => { void confirmar(e); }} className="space-y-3 rounded-xl border p-4">
+    <form ref={formulario} noValidate onSubmit={(e) => { void confirmar(e); }} className="space-y-3 rounded-xl cartao p-4">
       <p className="text-sm text-muted-foreground">{t("ativos.lic.cancelar.ajuda")}</p>
       <CampoTexto id="lic-cancelar-data" label={t("ativos.lic.cancelar.data")} tipo="date" valor={data} max={hoje} erro={erroData} onChange={(v) => { setData(v); setErroData(null); }} />
       {erro && <AvisoAtivo tom="erro" role="alert">{erro}</AvisoAtivo>}
@@ -279,7 +279,7 @@ function DetalheDaLicenca({ l, hoje, aoEditar }: DetalheProps) {
           </Seccao>
 
           {porLugar && (
-            <section aria-labelledby="lic-det-lugares-titulo" className="space-y-3 rounded-2xl border bg-card p-4 sm:p-5">
+            <section aria-labelledby="lic-det-lugares-titulo" className="space-y-3 rounded-2xl cartao p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 ref={tituloLugares} id="lic-det-lugares-titulo" tabIndex={-1} className={cn(TITULO_SECCAO, "outline-none", FOCO)}>{t("ativos.lic.detalhe.lugaresTitulo")}</h3>
                 {podeAgir && (
@@ -309,7 +309,7 @@ function DetalheDaLicenca({ l, hoje, aoEditar }: DetalheProps) {
             </section>
           )}
 
-          <section aria-labelledby="lic-det-refat-titulo" className="rounded-2xl border bg-card p-4 sm:p-5">
+          <section aria-labelledby="lic-det-refat-titulo" className="rounded-2xl cartao p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 id="lic-det-refat-titulo" className={TITULO_SECCAO}>{t("ativos.lic.refaturacao.titulo")}</h3>
               {podeAgir && l.podeVerCustos && !aEditarRefaturacao && (
@@ -324,7 +324,7 @@ function DetalheDaLicenca({ l, hoje, aoEditar }: DetalheProps) {
           {l.anexos && <AnexosPatrimonioSecao alvo="licenca" alvoId={l.id} anexos={l.anexos} podeEditar={podeAgir} podeVerCustos={l.podeVerCustos} />}
 
           {l.eventos.length > 0 && (
-            <section aria-labelledby="lic-det-eventos-titulo" className="rounded-2xl border bg-card p-4 sm:p-5">
+            <section aria-labelledby="lic-det-eventos-titulo" className="rounded-2xl cartao p-4 sm:p-5">
               <h3 id="lic-det-eventos-titulo" className={TITULO_SECCAO}>{t("ativos.lic.detalhe.alteracoes")}</h3>
               <ul aria-label={t("ativos.lic.detalhe.alteracoesLista")} className="mt-2 space-y-2">
                 {l.eventos.map((e) => (

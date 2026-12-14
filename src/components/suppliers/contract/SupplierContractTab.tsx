@@ -95,7 +95,7 @@ export function SupplierContractTab({ supplierId, supplierName, organizationId, 
   return (
     <div className="space-y-5">
       {/* Condições em vigor */}
-      <section className="rounded-lg border p-4" aria-labelledby="sc-vigentes">
+      <section className="rounded-lg cartao p-4" aria-labelledby="sc-vigentes">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <h3 id="sc-vigentes" className="text-sm font-semibold">
             Condições em vigor
@@ -186,7 +186,7 @@ export function SupplierContractTab({ supplierId, supplierName, organizationId, 
               : " Só quem gere contratos de fornecedor os pode criar."}
           </p>
         ) : (
-          <ul className="divide-y rounded-lg border" aria-label="Versões do contrato">
+          <ul className="divide-y rounded-lg cartao" aria-label="Versões do contrato">
             {contracts.map((c) => {
               const on = c.id === selectedId;
               return (

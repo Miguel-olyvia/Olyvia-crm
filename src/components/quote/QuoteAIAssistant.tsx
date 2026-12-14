@@ -281,7 +281,7 @@ export function QuoteAIAssistant({ onAddSuggestion }: Props) {
 
         {/* Messages area */}
         {messages.length > 0 && (
-          <div className="h-32 mb-3 rounded-lg border bg-background/50 p-3 overflow-y-auto" ref={scrollRef}>
+          <div className="h-32 mb-3 rounded-lg cartao p-3 overflow-y-auto" ref={scrollRef}>
             <div className="space-y-2">
               {messages.map((msg, idx) => (
                 <div

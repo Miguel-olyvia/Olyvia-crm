@@ -87,7 +87,7 @@ export function DiagramaWorkflow({ config, destino }: DiagramaWorkflowProps) {
   const comDecisao = fluxo.setas.some((s) => s.de === "proposta" && s.tipo === "ganho" && config.propostaGanho === "perguntarContrato");
   const seta = (de: string, tipo: SetaFluxo["tipo"]) => fluxo.setas.find((s) => s.de === de && s.tipo === tipo);
   return (
-    <section aria-labelledby={`${id}-titulo`} className="space-y-3 rounded-lg border border-border bg-card p-4 sm:p-5">
+    <section aria-labelledby={`${id}-titulo`} className="space-y-3 rounded-lg cartao p-4 sm:p-5">
       <h3 id={`${id}-titulo`} className="text-base font-semibold text-foreground">{t("businessGoals.workflow.diagram.title")}</h3>
       <div>
         <h4 className="sr-only">{t("businessGoals.workflow.diagram.text")}</h4>

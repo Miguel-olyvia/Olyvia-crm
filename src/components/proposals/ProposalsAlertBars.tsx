@@ -134,7 +134,7 @@ export function ProposalsAlertBars({
 
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <div className={cn("rounded-lg border", toneStyles[tone])}>
+      <div className={cn("rounded-lg cartao", toneStyles[tone])}>
         <CollapsibleTrigger asChild>
           <button
             type="button"

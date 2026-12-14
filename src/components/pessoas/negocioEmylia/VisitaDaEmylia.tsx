@@ -102,7 +102,7 @@ export function VisitaDaEmylia({ e, org, podeEditar, faseRotuloChave, feitas, ao
     return (
       <>
         <div className={cn("md:self-start", LATERAL_FIXA)}>
-          <div className="rounded-xl border border-border bg-card p-3 shadow-sm">{fasesFeitas}</div>
+          <div className="rounded-xl cartao p-3">{fasesFeitas}</div>
         </div>
         <div role="region" aria-label={t("pessoasPagina.guia.centro")} tabIndex={0} data-guia-centro="" className={cn(CENTRO_QUE_ROLA, FOCO)}>
           <div className="pn pg-root space-y-4 py-1 md:px-2">
@@ -119,7 +119,7 @@ export function VisitaDaEmylia({ e, org, podeEditar, faseRotuloChave, feitas, ao
     return (
       <>
         <div className={cn("md:self-start", LATERAL_FIXA)}>
-          <div className="rounded-xl border border-border bg-card p-3 shadow-sm">{fasesFeitas}</div>
+          <div className="rounded-xl cartao p-3">{fasesFeitas}</div>
         </div>
         <div role="region" aria-label={t("pessoasPagina.guia.centro")} tabIndex={0} data-guia-centro="" className={cn(CENTRO_QUE_ROLA, FOCO)}>
           <div className="pn pg-root space-y-4 py-1 md:px-2">

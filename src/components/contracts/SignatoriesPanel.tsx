@@ -108,7 +108,7 @@ export function SignatoriesPanel({ companyId, selectedSignatoryId, onSelectSigna
 
   if (signatories.length === 0) {
     return (
-      <div className="border rounded-lg p-6 bg-muted/10 text-center space-y-2">
+      <div className="cartao rounded-lg p-6 bg-muted/10 text-center space-y-2">
         <PenTool className="h-8 w-8 mx-auto text-muted-foreground/50" />
         <p className="text-sm text-muted-foreground">
           Nenhum signatário disponível.
@@ -131,7 +131,7 @@ export function SignatoriesPanel({ companyId, selectedSignatoryId, onSelectSigna
 
   return (
     <div className="space-y-4">
-      <div className="border rounded-lg p-4 bg-muted/10 space-y-3">
+      <div className="cartao rounded-lg p-4 bg-muted/10 space-y-3">
         <div className="flex items-center gap-2 mb-2">
           <PenTool className="h-4 w-4 text-primary" />
           <p className="text-sm font-semibold">

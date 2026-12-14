@@ -83,7 +83,7 @@ export function QuoteDealCard({ deal, onUnlink }: QuoteDealCardProps) {
   return (
     <div className="space-y-3">
       {/* Deal Card */}
-      <div className="border rounded-lg p-4 bg-muted/20">
+      <div className="cartao rounded-lg p-4 bg-muted/20">
         <div className="flex items-start gap-3">
           <div className="p-2 bg-primary/10 rounded-lg shrink-0">
             <FileText className="h-5 w-5 text-primary" />
@@ -103,7 +103,7 @@ export function QuoteDealCard({ deal, onUnlink }: QuoteDealCardProps) {
 
       {/* Entity Preview */}
       {entityInfo && entityInfo.name && (
-        <div className="border rounded-lg p-4 bg-background">
+        <div className="cartao rounded-lg p-4">
           <p className="text-xs text-muted-foreground mb-2">Os dados do pedido preencheram automaticamente os campos abaixo</p>
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-sm shrink-0">

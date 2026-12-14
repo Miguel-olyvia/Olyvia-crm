@@ -30,7 +30,7 @@ export function Dado({ rotulo, id, children }: { rotulo: string; id: string; chi
 
 export function Seccao({ titulo, children, id, className }: { titulo: string; children: ReactNode; id?: string; className?: string }) {
   return (
-    <section className={cn("rounded-2xl border bg-card p-4 sm:p-5", className)} aria-labelledby={id}>
+    <section className={cn("rounded-2xl cartao p-4 sm:p-5", className)} aria-labelledby={id}>
       <h3 id={id} className={TITULO_SECCAO}>{titulo}</h3>
       <dl className="mt-2">{children}</dl>
     </section>

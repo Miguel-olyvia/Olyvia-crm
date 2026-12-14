@@ -193,7 +193,7 @@ function DraggableTreeNode({ node, level, onEdit, onRemove, onAddChild, onSelect
             setDropRef(el);
           }}
           className={cn(
-            "flex items-center justify-between p-3 rounded-lg transition-all border group",
+            "flex items-center justify-between p-3 rounded-lg transition-all cartao group",
             colors.bg,
             colors.border,
             isOver && "ring-2 ring-primary ring-offset-2"
@@ -319,7 +319,7 @@ function DroppableParentItem({ item, parentOrg, colors, onEdit, onRemove, onSele
     <div
       ref={setNodeRef}
       className={cn(
-        "flex items-center justify-between p-4 rounded-lg transition-all border",
+        "flex items-center justify-between p-4 rounded-lg transition-all cartao",
         colors.bg,
         colors.border,
         isOver && "ring-2 ring-primary ring-offset-2"
@@ -435,7 +435,7 @@ function DragOverlayContent({ org }: { org: Organization }) {
   return (
     <div
       className={cn(
-        "flex items-center gap-2 p-3 rounded-lg border shadow-lg",
+        "flex items-center gap-2 p-3 rounded-lg cartao shadow-lg",
         colors.bg,
         colors.border
       )}
@@ -726,7 +726,7 @@ export function ChildOrganizationsTree({
 
   if (loading) {
     return (
-      <div className="text-muted-foreground text-center py-4 border rounded-lg">
+      <div className="text-muted-foreground text-center py-4 cartao rounded-lg">
         {t('common.loading')}...
       </div>
     );
@@ -738,7 +738,7 @@ export function ChildOrganizationsTree({
   // If no parents, no children, and no rootOrg, show empty state
   if (!hasParents && !hasChildren && !rootOrg) {
     return (
-      <p className="text-muted-foreground text-center py-4 border rounded-lg">
+      <p className="text-muted-foreground text-center py-4 cartao rounded-lg">
         {t('organizations.noHierarchy')}
       </p>
     );
@@ -825,7 +825,7 @@ export function ChildOrganizationsTree({
                 ))}
               </div>
             ) : (
-              <p className="text-muted-foreground text-center py-4 border rounded-lg">
+              <p className="text-muted-foreground text-center py-4 cartao rounded-lg">
                 {t('organizations.noChildren')}
               </p>
             )}

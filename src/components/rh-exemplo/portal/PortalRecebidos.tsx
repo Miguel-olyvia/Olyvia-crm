@@ -67,7 +67,7 @@ function ItemRecebido({ token, doc, vistos, admissao }: ItemProps) {
   };
 
   return (
-    <li data-testid={`recebido-${doc.id}`} className="space-y-3 rounded-lg border bg-card p-4">
+    <li data-testid={`recebido-${doc.id}`} className="space-y-3 rounded-lg cartao p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 font-medium"><FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />{doc.titulo}</h3>

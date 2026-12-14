@@ -171,7 +171,7 @@ export function SupplierContractTemplatesDialog({ open, onOpenChange, organizati
               ) : templates.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Ainda não há modelos nesta empresa.</p>
               ) : (
-                <ul className="divide-y rounded-lg border">
+                <ul className="divide-y rounded-lg cartao">
                   {templates.map((t) => (
                     <li key={t.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
                       <div className="min-w-0">
@@ -268,7 +268,7 @@ export function SupplierContractTemplatesDialog({ open, onOpenChange, organizati
                   variables={editorVariables}
                   minHeight="360px"
                 />
-                <div className="rounded-lg border bg-muted/20 p-3">
+                <div className="rounded-lg cartao bg-muted/20 p-3">
                   <p className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Variáveis (clique para inserir)
                   </p>

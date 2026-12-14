@@ -14,7 +14,7 @@ export function ConviteFaixaPrazo({ admissao, comRascunho = false }: { admissao:
   const visivel = estadoVisivel(admissao, agora);
   const termina = dataEHora(admissao.login.expiraEm);
   return (
-    <div className="space-y-1 rounded-lg border bg-muted/30 px-4 py-3 text-sm" data-testid="convite-faixa-prazo">
+    <div className="space-y-1 rounded-lg cartao bg-muted/30 px-4 py-3 text-sm" data-testid="convite-faixa-prazo">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="flex items-center gap-2 font-medium">
           <Clock3 className="h-4 w-4 text-muted-foreground" aria-hidden="true" />

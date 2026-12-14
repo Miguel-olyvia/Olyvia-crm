@@ -77,7 +77,7 @@ function Corpo({ lista, filtros, tabelaRef, aoLimpar, aoAbrir, colunas, comDados
   return (
     <div className="space-y-3">
       {lista.isError && (
-        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/40 p-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg cartao bg-muted/40 p-3 text-sm">
           <p>{t(`${R}refreshWarn`)}</p>
           <BotaoRepetir aoRepetir={lista.recarregar} />
         </div>

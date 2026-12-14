@@ -34,7 +34,7 @@ export default function ServiceFormPrices({ prices, onChange }: ServiceFormPrice
   const marginInfo = formatMarginBadge(margin);
 
   return (
-    <div className="space-y-4 border rounded-lg p-4">
+    <div className="space-y-4 cartao rounded-lg p-4">
       <h3 className="font-medium flex items-center gap-2">
         <DollarSign className="w-4 h-4" />
         {t('services.form.prices') || 'Preços'}

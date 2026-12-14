@@ -30,7 +30,7 @@ const LIMITE_DA_BASE = 500;
 const ID_PROCURAR = "viaturas-procurar";
 /** O endereço da Frota onde as viaturas se editam. */
 export const ROTA_VIATURAS_FROTA = "/frota/viaturas";
-const CARTAO = "rounded-2xl border bg-card shadow-sm";
+const CARTAO = "rounded-2xl cartao";
 
 interface Props {
   organizationId: string;

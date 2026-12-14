@@ -3565,7 +3565,7 @@ export function QuoteBuilder({ quoteId, onClose, initialProposalId = null, initi
     if (categoryItems.length === 0) return null;
 
     return (
-      <div className="border rounded-lg overflow-hidden">
+      <div className="cartao rounded-lg overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
@@ -3971,7 +3971,7 @@ export function QuoteBuilder({ quoteId, onClose, initialProposalId = null, initi
                   <Label>Lead ou Cliente</Label>
                   {selectedSource ? (
                   <div className="space-y-3">
-                    <div className="border rounded-lg p-4 bg-muted/20 flex items-start gap-3">
+                    <div className="cartao rounded-lg p-4 bg-muted/20 flex items-start gap-3">
                       <div className="p-2 bg-primary/10 rounded-lg shrink-0">
                         <FileText className="h-5 w-5 text-primary" />
                       </div>
@@ -4039,7 +4039,7 @@ export function QuoteBuilder({ quoteId, onClose, initialProposalId = null, initi
                   a de entrega escolhe-se das moradas de entrega do cliente
                   (a 1.ª por defeito) e grava-se no orçamento. */}
               {moradaEntityId && (
-                <div className="space-y-4 rounded-lg border p-4">
+                <div className="space-y-4 rounded-lg cartao p-4">
                   <QuoteMoradaFiscal
                     entityId={moradaEntityId}
                     quoteId={effectiveQuoteId || null}
@@ -4296,7 +4296,7 @@ export function QuoteBuilder({ quoteId, onClose, initialProposalId = null, initi
                 const marginColor = sectionMargin > 30 ? "bg-green-100 text-green-700" : sectionMargin >= 15 ? "bg-yellow-100 text-yellow-700" : "bg-red-100 text-red-700";
 
                 return (
-                  <div key={`section-${sectionIdx}`} className="mb-6 border rounded-lg overflow-hidden">
+                  <div key={`section-${sectionIdx}`} className="mb-6 cartao rounded-lg overflow-hidden">
                     {/* Section Header */}
                     <div className="flex items-center justify-between px-4 py-3 bg-muted/30 border-b group">
                       <div className="flex items-center gap-3">

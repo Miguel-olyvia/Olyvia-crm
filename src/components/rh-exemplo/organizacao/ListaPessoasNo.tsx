@@ -84,7 +84,7 @@ function LinhaPessoa({ p, lig, pessoa }: { p: ListaPessoasProps; lig: Ligacao; p
   const nome = pessoa?.nome ?? lig.pessoaId;
   const difere = centroDifere(p.est, lig);
   return (
-    <li className="space-y-2.5 rounded-2xl border border-border bg-card p-4 shadow-[0_1px_2px_hsl(var(--primary)/0.06)]">
+    <li className="space-y-2.5 rounded-2xl cartao p-4 shadow-[0_1px_2px_hsl(var(--primary)/0.06)]">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-sm font-semibold">{nome}</p>

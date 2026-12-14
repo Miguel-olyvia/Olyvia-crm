@@ -78,7 +78,7 @@ export function PortalConsulta({ convite, aviso, aoConfirmarIdentidade, tituloRe
         <SeloPrazo validUntil={convite.valid_until} />
       </div>
       <PortalProgresso estado={convite.estado} />
-      <section aria-labelledby="portal-consulta-titulo" className="space-y-3 rounded-lg border bg-background p-5">
+      <section aria-labelledby="portal-consulta-titulo" className="space-y-3 rounded-lg cartao p-5">
         <h2 id="portal-consulta-titulo" className="flex items-center gap-2 text-base font-semibold">
           <ShieldCheck className="h-4 w-4" aria-hidden="true" />
           {t("portal.consulta.titulo")}

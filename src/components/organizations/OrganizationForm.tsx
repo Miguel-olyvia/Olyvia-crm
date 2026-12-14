@@ -445,7 +445,7 @@ export function OrganizationForm({
                 onChange={handleLogoUpload}
               />
               {formData.logo_url ? (
-                <div className="flex items-center gap-3 p-2 border rounded-lg bg-muted/20">
+                <div className="flex items-center gap-3 p-2 cartao rounded-lg bg-muted/20">
                   <img src={formData.logo_url} alt="Ícone da organização" className="h-12 w-12 object-contain rounded border p-1 bg-background" />
                   <div className="flex-1 min-w-0">
                     <p className="text-xs text-muted-foreground truncate">Ícone carregado</p>
@@ -727,7 +727,7 @@ export function OrganizationForm({
           </TabsContent>
 
           <TabsContent value="fiscal" className="space-y-4 mt-4">
-            <div className="flex items-center justify-between p-4 border rounded-lg">
+            <div className="flex items-center justify-between p-4 cartao rounded-lg">
               <div className="space-y-0.5">
                 <Label>{t("organizations.isFiscal")}</Label>
                 <p className="text-xs text-muted-foreground">{t("organizations.isFiscalHint")}</p>
@@ -740,7 +740,7 @@ export function OrganizationForm({
 
             {formData.isFiscal && (
               <>
-                <div className="space-y-4 p-4 border rounded-lg">
+                <div className="space-y-4 p-4 cartao rounded-lg">
                   <h4 className="font-medium text-sm">{t("organizations.fiscalData")}</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div className="space-y-2">
@@ -766,7 +766,7 @@ export function OrganizationForm({
                   </div>
                 </div>
 
-                <div className="space-y-4 p-4 border rounded-lg">
+                <div className="space-y-4 p-4 cartao rounded-lg">
                   <h4 className="font-medium text-sm">{t("organizations.fiscalAddress")}</h4>
                   <RadioGroup
                     value={formData.fiscalAddressOption}
@@ -789,7 +789,7 @@ export function OrganizationForm({
                 </div>
 
                 {formData.fiscalAddressOption === 'new' && (
-                  <div className="space-y-4 p-4 border rounded-lg bg-muted/30">
+                  <div className="space-y-4 p-4 cartao rounded-lg bg-muted/30">
                     <h4 className="font-medium text-sm">{t("organizations.fiscalAddressDetails")}</h4>
                     
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

@@ -940,7 +940,7 @@ export function CampaignFormPreview({
                                 : Info;
                               
                               return (
-                                <div key={block.id} className={`flex items-start gap-3 p-4 border rounded-xl ${styles.bg}`}>
+                                <div key={block.id} className={`flex items-start gap-3 p-4 cartao rounded-xl ${styles.bg}`}>
                                   <IconComponent className={`h-5 w-5 mt-0.5 flex-shrink-0 ${styles.icon}`} />
                                   <div>
                                     <h4 className={`font-semibold text-sm ${styles.text}`}>{block.title}</h4>

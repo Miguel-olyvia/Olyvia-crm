@@ -198,7 +198,7 @@ export function QuickLinks({ canSee }: QuickLinksProps) {
 
   return (
     <Collapsible open={open} onOpenChange={handleOpenChange}>
-      <section className="overflow-hidden rounded-2xl border border-border/70 bg-card shadow-[var(--shadow-sm)]">
+      <section className="overflow-hidden rounded-2xl cartao">
         <CollapsibleTrigger asChild>
           <button
             type="button"
@@ -227,7 +227,7 @@ export function QuickLinks({ canSee }: QuickLinksProps) {
                 {groups.map((group) => {
                   const GroupIcon = group.icon;
                   return (
-                    <div key={group.id} className="rounded-xl border border-border/60 p-3">
+                    <div key={group.id} className="rounded-xl cartao p-3">
                       <div className="mb-2 flex items-center gap-2.5">
                         <span className={cn("grid h-8 w-8 shrink-0 place-items-center rounded-lg", group.color)}>
                           <GroupIcon className="h-4 w-4" aria-hidden="true" />

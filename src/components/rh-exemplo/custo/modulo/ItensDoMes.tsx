@@ -33,7 +33,7 @@ export function ItensDoMes({ pessoaId, comissao }: { pessoaId: string; comissao?
       {itens.length === 0 ? (
         <p className="text-sm text-muted-foreground">{t("rhCustos.itens.vazio")}</p>
       ) : (
-        <ul aria-label={titulo} className="divide-y divide-border/70 overflow-hidden rounded-2xl border border-border bg-card text-sm">
+        <ul aria-label={titulo} className="divide-y divide-border/70 overflow-hidden rounded-2xl cartao text-sm">
           {itens.map((i) => (
             <li key={i.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 px-4 py-2.5">
               <span className="min-w-0">
@@ -46,7 +46,7 @@ export function ItensDoMes({ pessoaId, comissao }: { pessoaId: string; comissao?
           ))}
         </ul>
       )}
-      {comissao && <div className="mt-3 rounded-2xl border border-border bg-card px-4 py-3"><DetalheComissao comissao={comissao} /></div>}
+      {comissao && <div className="mt-3 rounded-2xl cartao px-4 py-3"><DetalheComissao comissao={comissao} /></div>}
     </div>
   );
 }

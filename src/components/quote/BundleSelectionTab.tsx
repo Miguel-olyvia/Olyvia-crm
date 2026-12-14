@@ -920,7 +920,7 @@ export function BundleSelectionTab({ selectedBundles, onSelectionChange, viewMod
         </div>
 
         {/* View toggle */}
-        <div className="flex border rounded-lg overflow-hidden">
+        <div className="flex cartao rounded-lg overflow-hidden">
           <Button
             variant={viewMode === "grid" ? "secondary" : "ghost"}
             size="icon"
@@ -1133,7 +1133,7 @@ export function BundleSelectionTab({ selectedBundles, onSelectionChange, viewMod
                                 })();
 
                                 return (
-                                  <div key={group.id} className="space-y-2 rounded-lg border p-2">
+                                  <div key={group.id} className="space-y-2 rounded-lg cartao p-2">
                                     <div className="flex items-center justify-between">
                                       <span className="text-xs font-medium">{group.name}</span>
                                       {group.is_required && <Badge variant="outline" className="text-xs">Obrigatório</Badge>}

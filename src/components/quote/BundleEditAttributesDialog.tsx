@@ -144,7 +144,7 @@ export function BundleEditAttributesDialog({
               const currentSourceId = c.source_id || c.product_id;
 
               return (
-                <div key={idx} className="p-3 rounded-lg border space-y-2">
+                <div key={idx} className="p-3 rounded-lg cartao space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       <p className="font-medium text-sm truncate">{c.product_name || c.name || "Componente"}</p>

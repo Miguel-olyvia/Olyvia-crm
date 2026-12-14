@@ -28,7 +28,7 @@ export function PatrimonioSemAtivos({ organizationId, hoje, podeVerLicencas, pod
   if (!podeVerLinhas) return <LicencasPainel organizationId={organizationId} hoje={hoje} />;
   return (
     <Tabs value={aba} onValueChange={setAba} className="space-y-4">
-      <TabsList aria-label={t("ativos.separadores")} className="grid h-auto w-full grid-cols-2 gap-1.5 rounded-2xl border bg-muted/50 p-1.5">
+      <TabsList aria-label={t("ativos.separadores")} className="grid h-auto w-full grid-cols-2 gap-1.5 rounded-2xl cartao bg-muted/50 p-1.5">
         <SeparadorLicencas />
         <SeparadorLinhas />
       </TabsList>

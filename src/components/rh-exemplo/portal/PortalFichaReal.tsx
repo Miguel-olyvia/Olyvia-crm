@@ -74,7 +74,7 @@ function FaixaAcessoReal({ convite, sessaoAtiva }: FaixaAcessoProps) {
   const valida = convite.valid_until !== null && !Number.isNaN(Date.parse(convite.valid_until));
   const termina = valida && convite.valid_until ? dataEHora(convite.valid_until) : null;
   return (
-    <div className="space-y-1 rounded-lg border bg-muted/30 px-4 py-3 text-sm" data-testid="convite-faixa-prazo">
+    <div className="space-y-1 rounded-lg cartao bg-muted/30 px-4 py-3 text-sm" data-testid="convite-faixa-prazo">
       <div className="flex flex-wrap items-center justify-between gap-2">
         {termina && (
           <p className="flex items-center gap-2 font-medium">
@@ -150,7 +150,7 @@ function FichaEmConsulta({ convite, dados, tituloRef, aoConfirmarIdentidade }: P
   return (
     <>
       <Saudacao convite={convite} dados={dados} tituloRef={tituloRef} />
-      <section aria-labelledby="portal-consulta-titulo" className="space-y-3 rounded-lg border bg-background p-5">
+      <section aria-labelledby="portal-consulta-titulo" className="space-y-3 rounded-lg cartao p-5">
         <h2 id="portal-consulta-titulo" className="flex items-center gap-2 text-base font-semibold">
           <ShieldCheck className="h-4 w-4" aria-hidden="true" />
           {t("portal.consulta.titulo")}

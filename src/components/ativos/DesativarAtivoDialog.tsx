@@ -113,7 +113,7 @@ function Formulario({ ativo, aoFechar, aoDesativar }: { ativo: Ativo; aoFechar: 
       <p role="status" className={estado ? "text-sm text-muted-foreground" : "sr-only"}>{estado}</p>
       {perdido && atribuido && <AvisoAtivo tom="aviso" role="note" data-testid="desativar-atribuido">{t("ativos.desativar.perdidoAtribuido")}</AvisoAtivo>}
       {faltaParticipacao && (
-        <div className="space-y-2 rounded-lg border bg-muted/20 p-3" data-testid="desativar-participacao">
+        <div className="space-y-2 rounded-lg cartao bg-muted/20 p-3" data-testid="desativar-participacao">
           <p id="ativo-des-participacao-ajuda" className="text-sm">{t("ativos.erro.ATV80")}</p>
           <EnviarAnexoPatrimonio
             alvo="ativo" alvoId={ativo.id} tipo="participacao" idCampo="ativo-des-participacao" aoMensagem={setMensagemEnvio}

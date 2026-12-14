@@ -52,7 +52,7 @@ export function SeccaoResponsavel({ d }: { d: Denuncia }) {
   if (leitura.estado !== "ok") return <AvisoLeitura estado={leitura.estado} onTentar={leitura.recarregar} />;
 
   return (
-    <section aria-labelledby="den-responsavel" className="space-y-3 rounded-lg border bg-card p-4">
+    <section aria-labelledby="den-responsavel" className="space-y-3 rounded-lg cartao p-4">
       <h3 id="den-responsavel" className="text-sm font-semibold">{t("cd.responsavel.titulo")}</h3>
       <p className="text-sm">{nomeDoResponsavel(d.responsavelId) ?? <span className="text-muted-foreground">{t("cd.semResponsavel")}</span>}</p>
       <div className="flex flex-wrap items-center gap-2">

@@ -108,7 +108,7 @@ const StatCard = ({
 }) => {
   if (loading) {
     return (
-      <div className="bg-card rounded-xl border p-3.5 min-w-[120px] flex-1">
+      <div className="rounded-xl cartao p-3.5 min-w-[120px] flex-1">
         <div className="space-y-2">
           <Skeleton className="h-3 w-20" />
           <Skeleton className="h-7 w-12" />

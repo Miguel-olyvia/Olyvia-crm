@@ -407,7 +407,7 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, opcoesPatrimonio, aCarre
 
               <section data-passo="4" className={SECCAO} aria-labelledby="ativo-passo-4">
                 <h3 id="ativo-passo-4" className={TITULO}><span aria-hidden="true" className={NUMERO}>4</span>{PASSOS[3]}</h3>
-                <Collapsible open={avancadoAberto} onOpenChange={setAvancadoAberto} className="rounded-xl border">
+                <Collapsible open={avancadoAberto} onOpenChange={setAvancadoAberto} className="rounded-xl cartao">
                   <CollapsibleTrigger className={cn("flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3.5 py-2 text-left text-sm font-medium hover:bg-muted", FOCO)}>
                     {t("ativos.maisDetalhes")}
                     <ChevronDown aria-hidden="true" className={cn("h-4 w-4 transition-transform motion-reduce:transition-none", avancadoAberto && "rotate-180")} />
@@ -438,7 +438,7 @@ function Formulario({ grupo, ativo, opcoes, erroOpcoes, opcoesPatrimonio, aCarre
 
             {/* A pré-visualização: o que está escrito, como vai aparecer, e quanto custa por mês. */}
             <aside className="lg:sticky lg:top-0 lg:self-start">
-              <div className="flex flex-col gap-3 rounded-2xl border bg-muted/30 p-4 sm:p-5">
+              <div className="flex flex-col gap-3 rounded-2xl cartao bg-muted/30 p-4 sm:p-5">
                 <div className="flex items-center gap-3">
                   <span aria-hidden="true" className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", TOM_GRUPO[g])}>
                     <IconeDoAtivo className="h-5 w-5" />
