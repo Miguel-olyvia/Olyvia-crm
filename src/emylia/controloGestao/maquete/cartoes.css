@@ -32,3 +32,10 @@
 .cg-root .an-it,
 .cg-root .cm-x,
 .cg-root .cm-v{border-color:transparent;background:hsl(var(--cartao-dentro))}
+
+/* cartão dentro de cartão: sem segunda sombra (o hover continua a dar destaque) */
+.cg-root :where(.card) .ceo-a,
+.cg-root :where(.card) .pz-sc,
+.cg-root :where(.card) .kpi,
+.cg-root :where(.card) .hl{box-shadow:none;background:hsl(var(--cartao-dentro))}
+.cg-root :where(.card) .tw{box-shadow:none}
