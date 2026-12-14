@@ -54,6 +54,8 @@ function ouvir(f: () => void): () => void {
 export const SECOES_TAREFA = ["execucao-horas", "execucao-atrasos", "indicacoes", "datas", "acoes", "quem", "ligacoes", "onde", "fase", "micro", "materiais",
   /** 14/12: no separador «Contrato» do Estúdio da obra, a tabela das linhas (por baixo do PDF assinado) */ "contrato-linhas"] as const;
 export type IdSecao = (typeof SECOES_TAREFA)[number];
+/** 14/12: as secções do resumo do Estúdio da obra que também se lembram: a Aprendizagem e o resumo de cada separador (fora do Plano). */
+export type IdSecaoLembrada = IdSecao | "aprendizagem" | `resumo-${string}`;
 
 /** Só para os testes: esquece o que está em memória (o localStorage limpa-se à parte). */
 export function esquecerSecoes(): void { guardadas = null; avisar(); }
@@ -61,7 +63,7 @@ export function esquecerSecoes(): void { guardadas = null; avisar(); }
 export function abrirSecoes(ids: readonly IdSecao[] = SECOES_TAREFA): void { ids.forEach((id) => marcar(id, true)); }
 
 /** Se a secção está aberta (lembrada no browser) e como a abrir ou fechar. */
-export function useSecaoAberta(id: IdSecao): [boolean, (aberta: boolean) => void] {
+export function useSecaoAberta(id: IdSecaoLembrada): [boolean, (aberta: boolean) => void] {
   const aberta = useSyncExternalStore(ouvir, () => abertas().has(id), () => false);
   return [aberta, (v: boolean) => marcar(id, v)];
 }
@@ -70,9 +72,11 @@ export function useSecaoAberta(id: IdSecao): [boolean, (aberta: boolean) => void
 const DentroDeSecao = createContext(false);
 export const useDentroDeSecao = (): boolean => useContext(DentroDeSecao);
 
-export function SecaoTarefa({ id, titulo, icone, resumo, children }: {
-  /** o que se lembra (o mesmo em todas as tarefas) */ id: IdSecao; titulo: string; icone?: ReactNode;
+export function SecaoTarefa({ id, titulo, icone, resumo, children, preguicosa = false, grande = false, className }: {
+  /** o que se lembra (o mesmo em todas as tarefas) */ id: IdSecaoLembrada; titulo: string; icone?: ReactNode;
   /** o resumo, à vista com a secção fechada */ resumo?: ReactNode; children: ReactNode;
+  /** 14/12: o conteúdo só se desenha aberta (o que é pesado, como o resumo da obra fora do Plano) */ preguicosa?: boolean;
+  /** 14/12: título de secção da página (h2, maior), em vez de uma secção do painel da tarefa */ grande?: boolean; className?: string;
 }) {
   const [aberta, setAberta] = useSecaoAberta(id);
   const uid = useId();
@@ -80,28 +84,33 @@ export function SecaoTarefa({ id, titulo, icone, resumo, children }: {
   const [vazia, setVazia] = useState(false);
   // sem nada lá dentro, a secção não aparece (antes de pintar: não pisca)
   useLayoutEffect(() => {
-    const v = !!corpo.current && corpo.current.childElementCount === 0;
+    const v = !preguicosa && !!corpo.current && corpo.current.childElementCount === 0;
     if (v !== vazia) setVazia(v);
   });
   return (
-    <section aria-labelledby={`${uid}-b`} hidden={vazia} data-secao={id}>
-      <h3>
+    <section aria-labelledby={`${uid}-b`} hidden={vazia} data-secao={id} className={className}>
+      <Titulo grande={grande}>
         <button type="button" id={`${uid}-b`} aria-expanded={aberta} aria-controls={`${uid}-c`} onClick={() => setAberta(!aberta)}
           className="flex min-h-12 w-full items-center gap-2.5 rounded-lg py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
           {icone && <span aria-hidden="true" className="grid h-5 w-5 shrink-0 place-items-center text-primary [&>svg]:h-4 [&>svg]:w-4">{icone}</span>}
-          <span className="min-w-0 flex-1 truncate text-[15px]">
-            <span className="font-medium">{titulo}</span>
-            {!aberta && resumo != null && resumo !== "" && <span className="text-muted-foreground"> · {resumo}</span>}
+          <span className={cn("min-w-0 flex-1", grande ? "text-base" : "truncate text-[15px]")}>
+            <span className={grande ? "font-semibold" : "font-medium"}>{titulo}</span>
+            {/* grande: no telemóvel o resumo desce para a linha de baixo, em vez de cortar a meio */}
+            {!aberta && resumo != null && resumo !== "" && (grande
+              ? <span className="block text-sm text-muted-foreground sm:inline sm:text-base"><span aria-hidden="true" className="hidden sm:inline"> · </span>{resumo}</span>
+              : <span className="text-muted-foreground"> · {resumo}</span>)}
           </span>
           <ChevronDown aria-hidden="true" className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", aberta && "rotate-180")} />
         </button>
-      </h3>
+      </Titulo>
       <div id={`${uid}-c`} ref={corpo} hidden={!aberta} className="pb-4">
-        <DentroDeSecao.Provider value={true}>{children}</DentroDeSecao.Provider>
+        {(!preguicosa || aberta) && <DentroDeSecao.Provider value={true}>{children}</DentroDeSecao.Provider>}
       </div>
     </section>
   );
 }
+
+const Titulo = ({ grande, children }: { grande: boolean; children: ReactNode }) => (grande ? <h2>{children}</h2> : <h3>{children}</h3>);
 
 /** As secções juntas, separadas por uma linha. */
 export function SecoesTarefa({ children, className }: { children: ReactNode; className?: string }) {

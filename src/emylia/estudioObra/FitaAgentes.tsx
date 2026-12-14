@@ -92,8 +92,8 @@ function CartaoAgente({ a, analisar, filtrado, filtrar, acao, agora, reduzir, or
   const chave = a.propostas.map((x) => x.id).join("|");
   return (
     <motion.li layout={!reduzir} initial={reduzir ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, delay: reduzir ? 0 : ordem * 0.05 }}
-      className={cn("relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-2xl border bg-background/70 p-2.5 sm:p-3", filtrado ? "ring-2" : "border-border")}
-      style={filtrado ? { borderColor: a.cor, ["--tw-ring-color" as string]: `${a.cor}55` } : undefined}>
+      className="relative flex min-w-0 flex-col gap-2 overflow-hidden rounded-2xl bg-muted/40 p-2.5 sm:p-3"
+      style={filtrado ? { background: `${a.cor}1f` } : undefined}>
       {/* o clarão quando chega o resultado (no fim da análise, ou quando muda o que o agente encontrou) */}
       {!reduzir && !analisar && <motion.span key={chave} aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-2xl" style={{ background: a.cor }}
         initial={{ opacity: 0.18 }} animate={{ opacity: 0 }} transition={{ duration: 1.2, ease: "easeOut" }} />}
@@ -275,7 +275,7 @@ export function FitaAgentes({ ctx, d, propostas, agir }: { ctx: Ctx; d: Negocio;
               {AGENTES.map((a) => {
                 const g = degrauDe(e, a.id);
                 return (
-                  <div key={a.id} className="flex min-w-0 flex-wrap items-center gap-3 rounded-2xl bg-card p-3 ring-1 ring-border">
+                  <div key={a.id} className="flex min-w-0 flex-wrap items-center gap-3 rounded-2xl bg-card p-3">
                     <Avatar id={a.id} />
                     <div className="min-w-0 flex-1 basis-40"><p className="text-sm font-semibold">{a.nome}</p><p className="truncate text-xs text-muted-foreground">Vigia {a.vigia}</p></div>
                     <div role="group" aria-label={`Autonomia do agente ${a.nome}`} className="inline-flex rounded-full border border-input p-0.5">
@@ -311,7 +311,7 @@ export function FitaAgentes({ ctx, d, propostas, agir }: { ctx: Ctx; d: Negocio;
 
         {/* o que os agentes fizeram */}
         {recentes.length > 0 && (
-          <div className="rounded-2xl bg-success/[0.06] p-3 ring-1 ring-success/20">
+          <div className="rounded-2xl bg-success/[0.07] p-3">
             <p className="mb-2 text-sm font-semibold">{novos.length ? "Desde a última visita" : "O que os agentes fizeram"}</p>
             <ul className="space-y-1.5">
               {recentes.map((f) => (
@@ -337,7 +337,7 @@ export function FitaAgentes({ ctx, d, propostas, agir }: { ctx: Ctx; d: Negocio;
                 const principal = x.acoes[0];
                 return (
                   <motion.li key={x.id} layout={!reduzir} initial={reduzir ? false : { opacity: 0, y: 14, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={reduzir ? undefined : { opacity: 0, x: 40 }}
-                    whileHover={reduzir ? undefined : { y: -2 }} transition={{ duration: 0.35, delay: reduzir ? 0 : Math.min(mostradas.indexOf(x), 6) * 0.06 }} className={cn("grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-2xl border bg-background/60 p-3", x.nivel === "critico" ? "border-destructive/30" : "border-border", m === "ver" && "opacity-80")}>
+                    whileHover={reduzir ? undefined : { y: -2 }} transition={{ duration: 0.35, delay: reduzir ? 0 : Math.min(mostradas.indexOf(x), 6) * 0.06 }} className={cn("grid grid-cols-[auto_minmax(0,1fr)] gap-3 rounded-2xl p-3", x.nivel === "critico" ? "bg-destructive/[0.06]" : "bg-muted/40", m === "ver" && "opacity-80")}>
                     <Avatar id={x.agente} vivo={m === "pede" || m === "prazo"} />
                     <div className="min-w-0 space-y-1.5">
                       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] leading-snug">

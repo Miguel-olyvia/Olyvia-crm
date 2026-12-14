@@ -20,9 +20,10 @@ import { BarraRolar } from "./BarraRolar";
 import { exportarExcelPlano, exportarPdfPlano } from "./exportarPlano";
 import { FitaAgentes, useRastoAgente } from "./FitaAgentes";
 import { eValidacao } from "./agentesVivos";
+import { SecaoTarefa } from "../estudioPlano/SecaoTarefa";
 import { degrauDe, modoDa, propostasDosAgentes, type Proposta } from "./agentes";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertTriangle, MessageSquareText, Hourglass, ArrowLeft, Box, FileDown, FileText, ArrowUpRight, CalendarCheck, CalendarDays, CalendarRange, Camera, Check, CheckCircle2, ChevronDown, CornerDownRight, CircleHelp, ChevronLeft, ChevronRight, Clock, Euro, FastForward, Flag, Gauge, GripVertical, HardHat, Lightbulb, Link2, ListChecks, Lock, MessageSquare, Minus, Package, Pause, Plus, Redo2, ReceiptText, Rocket, Smartphone, RotateCcw, Route, Shuffle, Sparkles, TrendingUp, Users, X, Zap } from "lucide-react";
+import { Activity, AlertTriangle, MessageSquareText, Hourglass, ArrowLeft, Box, FileDown, FileText, ArrowUpRight, CalendarCheck, CalendarDays, CalendarRange, Camera, Check, CheckCircle2, ChevronDown, CornerDownRight, CircleHelp, ChevronLeft, ChevronRight, Clock, Euro, FastForward, Flag, Gauge, GripVertical, HardHat, Lightbulb, Link2, ListChecks, Lock, MessageSquare, Minus, Package, Pause, Plus, Redo2, ReceiptText, Rocket, Smartphone, RotateCcw, Route, Shuffle, Sparkles, TrendingUp, Users, X, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { comRelogioReal, eur, nfmt, type AreaTarefa, type AvisoTec, type Negocio, type Plano, type Tarefa } from "../motor";
@@ -35,7 +36,7 @@ import { NaFrente } from "../NaFrente";
 import { COR_FASE, FASES_OBRA } from "../fasesObra";
 import { dataCurta, diasDaObra, isoDia } from "../planoObra";
 import { oficioDaTarefa, diasQuePode, blocosForaDaObra, faltaParaArrancar, inicioDoPlano, motivoOcupado, obraQueOcupa, obrasDosTecnicos, ocupacaoDosTecnicos, tecnicosDoOficio } from "../preparacaoObra";
-import { materiaisPorFase, porValidar, progresso } from "../obraOps";
+import { materiaisPorFase, partesDoFeito, porValidar, progresso } from "../obraOps";
 import { duracaoMinima, enviosDe, MOTIVOS_AJUSTE, podeAjustar } from "../trabalhoObra";
 import { fimDe } from "../ajustesPlano";
 import { faltaParaEncerrar } from "../encerrarObra";
@@ -527,8 +528,32 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
     // 14/12: sem as validações, que já estão juntas no «Validar N tarefas»
     const pedem = planeia ? propostas.filter((x) => modoDa(x, d.obra.agentes) === "pede" && !eValidacao(x)) : [];
     if (pedem.length) pedidos.push({ k: "agentes", t: `Os agentes pedem ${pedem.length} ${pedem.length === 1 ? "decisão" : "decisões"}`, sub: pedem.slice(0, 2).map((x) => x.titulo).join(" · "),
-      rot: "Ver", fn: () => rolarNoEstudio(document.querySelector('[aria-label="Os agentes da obra"]'), reduzir), nivel: pedem.some((x) => x.nivel === "critico") ? "critico" : "atencao" });
+      rot: "Ver", fn: () => { setAbaSo("plano"); window.setTimeout(() => rolarNoEstudio(document.querySelector('[aria-label="Os agentes da obra"]'), reduzir), 80); }, nivel: pedem.some((x) => x.nivel === "critico") ? "critico" : "atencao" });
   }
+  // 14/12: o resumo da obra (pulso, gestor e supervisor, hoje, agentes) e a linha que o diz fechado, fora do separador Plano
+  const resumoDaObra = (<>
+    {viva.prev && <Pulso d={d} S={S} dias={dias} prev={viva.prev} margem={viva.margem} precisa={pedidos.length} ir={ir} />}
+    {/* 30/11 (Rúben): o supervisor de obra, atribuído pelo gestor, por baixo dos KPIs, com o botão para lhe ligar */}
+    {/* 14/12 (Rúben): o gestor da obra ao lado (no computador) ou por cima (no telemóvel) */}
+    {/* 14/12 (Rúben: «melhora esta UI»): os dois num só cartão, mais baixo, com o botão de cada um à direita */}
+    <div className="grid divide-y divide-border overflow-hidden rounded-3xl cartao empty:hidden lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+      <GestorDaObra ctx={ctx} d={d} embutido />
+      <SupervisorDaObra ctx={ctx} d={d} embutido />
+    </div>
+    {(vivo || p.estado === "aprovado") && <ComandoHoje ctx={ctx} d={d} dias={dias} pedidos={pedidos} ir={ir} comandoRef={comandoRef} />}
+    {(vivo || p.estado === "aprovado") && <FitaAgentes ctx={ctx} d={d} propostas={propostas} agir={agir} />}
+  </>);
+  const linhaDoResumo = (() => {
+    const L: string[] = [];
+    if (viva.prev) {
+      const pt = partesDoFeito(p);
+      L.push(`${Math.round(pt.terminado * 100)}%`, `Dia ${Math.min(p.dia + 1, viva.prev.fimPlano)} de ${viva.prev.fimPlano}`);
+    }
+    if (pedidos.length) L.push(`${pedidos.length} ${pedidos.length === 1 ? "precisa" : "precisam"} de ti`);
+    const avisos = planeia ? propostas.filter((x) => !eValidacao(x) && modoDa(x, d.obra.agentes) !== "ver").length : 0;
+    if (vivo || p.estado === "aprovado") L.push(avisos ? `Agentes: ${avisos} ${avisos === 1 ? "aviso" : "avisos"}` : "Agentes: tudo em ordem");
+    return L.join(" · ");
+  })();
   // o botão principal: um só, pelo momento da obra
   // 20/11 (Rúben): no 50-25-25, a parcela do arranque está no Financeiro desde o contrato assinado; a obra arranca com ela paga
   const parcelaArranque = p.estado === "aprovado" ? parcelaDoArranquePorPagar(S, d) : null;
@@ -615,16 +640,15 @@ export function EstudioObra({ ctx: ctx0, d, fechar, endereco = true, voltar = "V
               {/* ------------------------------------------------------------ 12/11: o pulso (os números, que se tocam) e o comando de hoje */}
               {/* 12/11 (Rúben): as adendas por disparar e o percurso das que andam, em cima, sem sair do Estúdio */}
               {(vivo || acabou) && <AdendasDaObra ctx={ctx} d={d} />}
-              {viva.prev && <Pulso d={d} S={S} dias={dias} prev={viva.prev} margem={viva.margem} precisa={pedidos.length} ir={ir} />}
-              {/* 30/11 (Rúben): o supervisor de obra, atribuído pelo gestor, por baixo dos KPIs, com o botão para lhe ligar */}
-              {/* 14/12 (Rúben): o gestor da obra ao lado (no computador) ou por cima (no telemóvel) */}
-              {/* 14/12 (Rúben: «melhora esta UI»): os dois num só cartão, mais baixo, com o botão de cada um à direita */}
-              <div className="grid divide-y divide-border overflow-hidden rounded-3xl border border-border bg-card shadow-sm empty:hidden lg:grid-cols-2 lg:divide-x lg:divide-y-0">
-                <GestorDaObra ctx={ctx} d={d} embutido />
-                <SupervisorDaObra ctx={ctx} d={d} embutido />
-              </div>
-              {(vivo || p.estado === "aprovado") && <ComandoHoje ctx={ctx} d={d} dias={dias} pedidos={pedidos} ir={ir} comandoRef={comandoRef} />}
-              {(vivo || p.estado === "aprovado") && <FitaAgentes ctx={ctx} d={d} propostas={propostas} agir={agir} />}
+              {/* 14/12 (Rúben: «ao entrar numa tab que não seja a de plano, a parte dos agentes e overview devem estar numa dropdown fechada
+                  porque não é o foco da tab»): no Plano, tudo aberto; nos outros separadores, recolhido numa secção com o essencial numa
+                  linha, lembrada por separador neste browser. Fechada, não se desenha (nem os agentes). */}
+              {aba === "plano" ? resumoDaObra : (
+                <SecaoTarefa key={`resumo-${aba}`} id={`resumo-${aba}`} grande preguicosa titulo="Resumo da obra" icone={<Activity />} resumo={linhaDoResumo}
+                  className="rounded-3xl cartao px-4 sm:px-5">
+                  <div className="space-y-6">{resumoDaObra}</div>
+                </SecaoTarefa>
+              )}
 
               {/* ------------------------------------------------------------ «E se…?»: a pré-visualização, antes de aplicar */}
               <AnimatePresence>

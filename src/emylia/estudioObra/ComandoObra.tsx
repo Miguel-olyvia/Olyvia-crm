@@ -89,7 +89,7 @@ export function Pulso({ d, S, dias, prev, margem, precisa, ir }: { d: Negocio; S
   const faltam = a ? Math.max(0, a.dia - (p.estado === "em curso" ? p.dia : 0)) : 0;
   const ta = a ? p.tasks[a.ti] : null;
   const desvioPp = margem ? (margem.margemViva - margem.margemOrc) * 100 : 0;
-  const secundario = "inline-flex min-h-10 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-sm transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+  const secundario = "inline-flex min-h-11 items-center gap-1.5 rounded-full cartao px-3 text-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
   return (
     <section aria-label="O pulso da obra" className="space-y-3">
       {/* 27/11 (Rúben: «melhora a UX de gestão da obra»): no telemóvel, o fim e a margem lado a lado (antes eram três cartões em coluna e o
@@ -133,7 +133,7 @@ export function Pulso({ d, S, dias, prev, margem, precisa, ir }: { d: Negocio; S
         </motion.button>
         {/* o fim provável contra o do contrato */}
         <button type="button" onClick={ir.previsao} aria-label={`Fim provável: ${quando(prev.fimProvavel - 1)}`}
-          className={cn("group min-w-0 rounded-3xl border border-border bg-card p-3 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:p-4", !verCustos && "col-span-2 lg:col-span-1")}>
+          className={cn("group min-w-0 rounded-3xl cartao p-3 text-left transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:p-4", !verCustos && "col-span-2 lg:col-span-1")}>
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><CalendarCheck className="h-4 w-4 text-primary" aria-hidden="true" />Fim provável<ChevronRight className="ml-auto h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" /></span>
           <span className="mt-1 block text-lg font-semibold tabular-nums sm:text-xl">{quando(prev.fimProvavel - 1)}</span>
           <span className={cn("mt-0.5 block text-sm", dif > 0 ? "font-medium text-destructive" : dif < 0 ? "font-medium text-success" : "text-muted-foreground")}>
@@ -144,7 +144,7 @@ export function Pulso({ d, S, dias, prev, margem, precisa, ir }: { d: Negocio; S
         {/* a margem com o desvio */}
         {verCustos ? (
           <button type="button" onClick={ir.previsao} aria-label={`Margem ao vivo: ${margem ? pct(margem.margemViva) : "sem orçamento"}`}
-            className="group min-w-0 rounded-3xl border border-border bg-card p-3 text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:p-4">
+            className="group min-w-0 rounded-3xl cartao p-3 text-left transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:p-4">
             <span className="flex items-center gap-1.5 text-xs text-muted-foreground"><Euro className="h-4 w-4 text-primary" aria-hidden="true" />Margem ao vivo<ChevronRight className="ml-auto h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" /></span>
             <span className="mt-1 block text-lg font-semibold tabular-nums sm:text-xl">{margem ? pct(margem.margemViva) : "—"}</span>
             {margem && <span className={cn("mt-0.5 block text-sm", desvioPp < -0.05 ? "font-medium text-destructive" : desvioPp > 0.05 ? "font-medium text-success" : "text-muted-foreground")}>
@@ -160,7 +160,7 @@ export function Pulso({ d, S, dias, prev, margem, precisa, ir }: { d: Negocio; S
       </div>
       {/* o resto, secundário e sem cortes */}
       <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => ir.imprevisto()} className={cn(secundario, abertos.length && "border-amber-300 bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200")}>
+        <button type="button" onClick={() => ir.imprevisto()} className={cn(secundario, abertos.length && "bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200")}>
           <AlertTriangle className="h-4 w-4" aria-hidden="true" />Imprevistos: <b className="font-semibold tabular-nums">{abertos.length ? `${abertos.length} em aberto` : ims.length ? `${ims.length} tratados` : "nenhum"}</b>
         </button>
         {verCustos && val && (
@@ -216,7 +216,7 @@ function Arranque({ ctx, d, dias, ir }: { ctx: Ctx; d: Negocio; dias: Date[]; ir
         <p className="text-xs font-medium text-muted-foreground">Pronto a arrancar: {feitos} de {L.length}</p>
         <ul className="space-y-1">
           {L.map((x) => (
-            <li key={x.k} className={cn("rounded-xl px-2.5 py-2", x === proximo ? "bg-amber-50 ring-1 ring-amber-300 dark:bg-amber-950/30 dark:ring-amber-700" : "")}>
+            <li key={x.k} className={cn("rounded-xl px-2.5 py-2", x === proximo ? "bg-amber-50 dark:bg-amber-950/30" : "")}>
               <div className="flex items-start gap-2">
                 <span aria-hidden="true" className={cn("mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full", x.ok ? "bg-success text-white" : "border-2 border-muted-foreground/40")}>{x.ok && <Check className="h-3 w-3" />}</span>
                 <span className="min-w-0 flex-1">
@@ -358,7 +358,7 @@ export function ComandoHoje({ ctx, d, dias, pedidos, ir, comandoRef }: { ctx: Ct
               </motion.p>
             ) : visiveis.slice(0, verTodos ? visiveis.length : 4).map((x, i) => (
               <motion.div key={x.k} layout={!reduzir} initial={reduzir ? false : { opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 40, transition: { duration: 0.2 } }}
-                className={cn("rounded-2xl border px-3 py-2", x.nivel === "critico" ? "border-destructive/30 bg-destructive/[0.04]" : i === 0 ? "border-primary/30 bg-primary/[0.04]" : "border-border bg-background")}>
+                className={cn("rounded-2xl px-3 py-2", x.nivel === "critico" ? "bg-destructive/[0.06]" : i === 0 ? "bg-primary/[0.06]" : "bg-muted/40")}>
                 {/* 14/12 (Rúben: «o próximo passo à vista»): o primeiro é o próximo passo, com o botão cheio */}
                 {i === 0 && <span className="block text-xs font-semibold uppercase tracking-[0.12em] text-primary">Próximo passo</span>}
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -379,7 +379,7 @@ export function ComandoHoje({ ctx, d, dias, pedidos, ir, comandoRef }: { ctx: Ct
                 </div>
                 {confirmar === x.k && <p className="mt-1 text-xs text-muted-foreground">Ficam validadas as {x.itens?.length} tarefas, sem as abrir uma a uma.</p>}
                 {x.itens && abertos.includes(x.k) && (
-                  <ul aria-label={x.t} className="mt-2 space-y-1 border-t border-border pt-2">
+                  <ul aria-label={x.t} className="mt-2 space-y-1 border-t border-border/60 pt-2">
                     {x.itens.filter((y) => !feitos.includes(y.k)).map((y) => (
                       <li key={y.k} className="flex items-center gap-2">
                         <span className="min-w-0 flex-1"><span className="block truncate text-sm">{y.t.replace(/^Validar /, "").replace(/^./, (c) => c.toUpperCase())}</span><span className="block truncate text-xs text-muted-foreground">{y.sub}</span></span>
@@ -790,7 +790,7 @@ export function PontoDaSemana({ ctx, d, dias }: { ctx: Ctx; d: Negocio; dias: Da
       </div>
       <p className="text-xs text-muted-foreground">Escrito a partir da obra: o que ficou feito, o que está a decorrer e quando acaba. Reveja antes de publicar.</p>
       {/* a pré-visualização: como o cliente vê no portal */}
-      <div className="rounded-2xl bg-card p-3 shadow-sm ring-1 ring-border">
+      <div className="rounded-2xl cartao p-3">
         <p className="mb-1 text-xs text-muted-foreground">No portal de {d.nome.split(" ")[0]}</p>
         <textarea value={texto} onChange={(e) => { setTexto(e.target.value); setFeito(false); }} rows={4} aria-label="O ponto da semana" className="w-full resize-y rounded-xl bg-transparent text-[15px] outline-none" />
         {fotos.length > 0 && <div className="mt-2"><Miniaturas fotos={fotos} tam="h-14 w-20" /></div>}
