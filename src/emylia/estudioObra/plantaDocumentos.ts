@@ -69,10 +69,14 @@ export async function pedirLeitura(org: string, d: Pick<Negocio, "id" | "f" | "l
   };
   const { data, error } = await supabase.functions.invoke("obra-planta-docs", { body: corpo });
   if (error) {
-    const ctx = (error as { context?: { json?: () => Promise<{ error?: string }> } }).context;
-    let msg: string | undefined;
-    try { msg = ctx?.json ? (await ctx.json())?.error : undefined; } catch { /* sem corpo JSON */ }
-    throw new Error(msg || "Não foi possível ler os documentos. Tente outra vez.");
+    const ctx = (error as { context?: { status?: number; json?: () => Promise<{ error?: string; fora?: { nome: string; porque: string }[] }> } }).context;
+    let corpo: { error?: string; fora?: { nome: string; porque: string }[] } | undefined;
+    try { corpo = ctx?.json ? await ctx.json() : undefined; } catch (e) { console.warn("[obra-planta-docs] resposta sem JSON", ctx?.status, e); }
+    // 422 sem documentos que se leiam: diz quais ficaram de fora e porquê
+    const fora = corpo?.fora?.length ? ` ${corpo.fora.slice(0, 6).map((x) => `«${x.nome}»: ${x.porque}`).join(" ")}` : "";
+    if (corpo?.error) throw new Error(corpo.error + fora);
+    if (ctx?.status === 504 || ctx?.status === 546) throw new Error("A leitura demorou demais. Tente outra vez com menos documentos.");
+    throw new Error(`Não foi possível ler os documentos${ctx?.status ? ` (erro ${ctx.status})` : ""}. Tente outra vez.`);
   }
   const r = data as Partial<Leitura> | null;
   if (!r || !Array.isArray(r.divisoes) || !Array.isArray(r.lidos)) throw new Error("A leitura veio num formato inesperado. Tente outra vez.");
@@ -147,6 +151,8 @@ export interface ProjetoLido {
   falta: number;
   /** a confiança geral (a menor de paredes, peças e produtos) */
   confianca: number;
+  /** false quando não há paredes que cheguem para uma planta (não se grava) */
+  valida: boolean;
   avisos: string[];
 }
 
@@ -154,6 +160,8 @@ export interface ProjetoLido {
 export function projetoDaLeitura(v: DivisaoLida, d: Pick<Negocio, "id" | "nome" | "f">, dest: Destino, agora = Date.now()): ProjetoLido {
   const avisos: string[] = [];
   const { paredes, falta } = paredesFechadas(v.paredes);
+  const valida = paredes.length >= 3 && Number.isFinite(falta);
+  if (!valida) avisos.push("Não há paredes que cheguem para uma planta (são precisas pelo menos três). Esta divisão não se grava.");
   if (falta > 0 && Number.isFinite(falta)) avisos.push(`As paredes não fechavam: faltavam ${Math.round(falta)} cm. Fechou-se com uma parede; confirme as medidas.`);
   const planta0: Planta = { o: { x: 0, y: 0 }, paredes, pecas: [] };
   const pts = cantos(paredes);
@@ -176,7 +184,10 @@ export function projetoDaLeitura(v: DivisaoLida, d: Pick<Negocio, "id" | "nome" 
     if (PECAS[x.tipo].abertura || x.estado !== "novo") antes.push(pc);
     if (PECAS[x.tipo].abertura || x.estado !== "sai") depois.push(pc);
   }
-  const semProduto = depois.filter((p) => !PECAS[p.tipo].abertura && !escolhas[p.id]).map((p) => PECAS[p.tipo].n.toLowerCase());
+  // ligada a um produto da obra sem ficha no Catálogo: o nome fica, o 3D é genérico
+  const semFicha = v.pecas.filter((x) => x.estado !== "sai" && !x.produto && x.produtoNome).map((x) => x.produtoNome!);
+  if (semFicha.length) avisos.push(`Sem ficha no Catálogo: ${[...new Set(semFicha)].join(", ")}. Ficam genéricas no 3D.`);
+  const semProduto = v.pecas.filter((x) => x.tipo in PECAS && x.estado !== "sai" && !PECAS[x.tipo].abertura && !x.produto && !x.produtoNome).map((x) => PECAS[x.tipo].n.toLowerCase());
   if (semProduto.length) avisos.push(`Sem produto da obra: ${[...new Set(semProduto)].join(", ")}. Ficam genéricas no 3D.`);
   const peDoCampo = (() => { const m = (d.f.diag_pe_direito_m ?? "").replace(",", ".").match(/(\d+(?:\.\d+)?)/); return m ? Math.round(Number(m[1]) * 100) : null; })();
   const pe = v.pe_direito_cm ?? peDoCampo ?? 250;
@@ -198,7 +209,7 @@ export function projetoDaLeitura(v: DivisaoLida, d: Pick<Negocio, "id" | "nome" 
   };
   const confPecas = v.pecas.length ? Math.min(...v.pecas.map((p) => p.confianca)) : 1;
   const confianca = Math.round(Math.min(v.confianca_paredes, confPecas, v.confianca_produtos) * 100) / 100;
-  return { lida: v, projeto, falta: Number.isFinite(falta) ? falta : 0, confianca, avisos };
+  return { lida: v, projeto, falta: Number.isFinite(falta) ? falta : 0, confianca, valida, avisos };
 }
 
 /** Para onde vai cada divisão lida: a do negócio que a IA disse; senão a do negócio com o mesmo nome; senão a primeira do negócio do
@@ -249,16 +260,21 @@ const gravarVersoes = (vs: VersaoEstudio[]): string => {
 };
 export const chaveVersoes = (prefixo: string) => prefixo + CHAVE_VERSOES;
 export function lerVersoes(f: Record<string, string | undefined>, prefixo: string): VersaoEstudio[] {
+  if (!f[chaveVersoes(prefixo)]) return [];
   try {
     const v = JSON.parse(f[chaveVersoes(prefixo)] || "[]") as VersaoEstudio[];
     return Array.isArray(v) ? v.filter((x) => x && typeof x.em === "number" && typeof x.estudio === "string" && typeof x.planta === "string") : [];
-  } catch { return []; }
+  } catch (e) {
+    console.error("[planta pelos documentos] versões guardadas ilegíveis em", chaveVersoes(prefixo), e);
+    return [];
+  }
 }
 
 /** As escritas (chave → valor) que gravam as divisões confirmadas: as divisões novas no negócio, e por divisão a versão anterior guardada,
  *  o projeto e a planta (a do antes). Puro: a página passa-as a ctx.A.campo dentro de um ctx.run. */
-export function escritasDaGravacao(d: Pick<Negocio, "f" | "linha">, lidos: readonly { destino: Destino; projeto: Projeto }[], agora = Date.now()): [string, string][] {
+export function escritasDaGravacao(d: Pick<Negocio, "f" | "linha">, lidos: readonly { destino: Destino; projeto: Projeto }[], agora = Date.now()): { escritas: [string, string][]; gravadas: string[]; falhadas: string[] } {
   const out: [string, string][] = [];
+  const gravadas: string[] = [], falhadas: string[] = [];
   let f: Record<string, string> = { ...d.f };
   for (const x of lidos) {
     if (!x.destino.nova) continue;
@@ -268,7 +284,8 @@ export function escritasDaGravacao(d: Pick<Negocio, "f" | "linha">, lidos: reado
   const divs = divisoesDoNegocio(f, d.linha);
   for (const x of lidos) {
     const div: DivisaoNegocio | undefined = divs.find((y) => norm(y.nome) === norm(x.destino.nome));
-    if (!div) continue;
+    if (!div) { falhadas.push(x.destino.nome); continue; }
+    gravadas.push(div.nome);
     const kE = chaveDaDivisao(div, "estudio"), kP = chaveDaDivisao(div, "planta");
     const anteriores = lerVersoes(f, div.prefixo);
     if (f[kE] || f[kP]) {
@@ -279,7 +296,7 @@ export function escritasDaGravacao(d: Pick<Negocio, "f" | "linha">, lidos: reado
     out.push([kE, JSON.stringify(projeto)]);
     out.push([kP, gravarPlanta(projeto.antes)]);
   }
-  return out;
+  return { escritas: out, gravadas, falhadas };
 }
 
 /** As escritas que repõem a última versão guardada de uma divisão; a atual passa a ser a guardada (dá para voltar). Null sem versões. */

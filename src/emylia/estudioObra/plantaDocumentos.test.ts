@@ -97,6 +97,18 @@ describe("projetoDaLeitura", () => {
     const s = projetoDaLeitura(lida({ pecas: [peca({ tipo: "movel" })] }), neg(), { nome: "X", prefixo: "", nova: false });
     expect(s.avisos.join(" ")).toMatch(/Sem produto da obra: móvel/);
   });
+  it("com menos de três paredes não é válida e diz porquê", () => {
+    const s2 = projetoDaLeitura(lida({ paredes: [{ c: 200, r: "E" }, { c: 100, r: "S" }] }), neg(), { nome: "X", prefixo: "", nova: false });
+    expect(s2.valida).toBe(false);
+    expect(s2.avisos.join(" ")).toMatch(/pelo menos três/);
+    expect(r.valida).toBe(true);
+  });
+  it("um produto da obra sem ficha no Catálogo fica com o nome e diz que é genérico", () => {
+    const s3 = projetoDaLeitura(lida({ pecas: [peca({ tipo: "movel", produtoNome: "Móvel Coimbra 120" })] }), neg(), { nome: "X", prefixo: "", nova: false });
+    expect(s3.projeto.depois.pecas[0].nome).toBe("Móvel Coimbra 120");
+    expect(s3.avisos.join(" ")).toMatch(/Sem ficha no Catálogo: Móvel Coimbra 120/);
+    expect(s3.avisos.join(" ")).not.toMatch(/Sem produto da obra/);
+  });
   it("a cozinha fica cozinha", () => {
     expect(projetoDaLeitura(lida({ tipo: "Cozinha" }), neg(), { nome: "Cozinha", prefixo: "div_coz_", nova: false }).projeto.divisao).toBe("Cozinha");
   });
@@ -134,7 +146,7 @@ describe("gravar e repor", () => {
   const proj = projetoDaLeitura(lida(), neg(), { nome: "Casa de banho", prefixo: "", nova: false }, 5).projeto;
   it("guarda o que havia como versão e grava o projeto e a planta", () => {
     const f = { estudio: '{"velho":1}', planta: '{"o":{"x":0,"y":0},"paredes":[],"pecas":[]}' };
-    const w = Object.fromEntries(escritasDaGravacao(neg(f), [{ destino: { nome: "Casa de banho", prefixo: "", nova: false }, projeto: proj }], 99));
+    const w = Object.fromEntries(escritasDaGravacao(neg(f), [{ destino: { nome: "Casa de banho", prefixo: "", nova: false }, projeto: proj }], 99).escritas);
     expect(JSON.parse(w.estudio).origem).toBe("documentos");
     expect(lerPlanta(w.planta)?.paredes).toHaveLength(4);
     const vs = lerVersoes(w, "");
@@ -142,20 +154,25 @@ describe("gravar e repor", () => {
     expect(vs[0]).toMatchObject({ em: 99, estudio: f.estudio, planta: f.planta });
   });
   it("sem nada antes, não guarda versão vazia", () => {
-    const w = Object.fromEntries(escritasDaGravacao(neg({}), [{ destino: { nome: "Casa de banho", prefixo: "", nova: false }, projeto: proj }]));
+    const w = Object.fromEntries(escritasDaGravacao(neg({}), [{ destino: { nome: "Casa de banho", prefixo: "", nova: false }, projeto: proj }]).escritas);
     expect(w.estudio_versoes).toBeUndefined();
   });
   it("uma divisão nova entra no negócio e grava com o prefixo dela", () => {
-    const w = escritasDaGravacao(neg({ diag_tipo_area: "Casa de banho" }), [{ destino: { nome: "Casa de banho suite", prefixo: "", nova: true }, projeto: proj }]);
+    const w = escritasDaGravacao(neg({ diag_tipo_area: "Casa de banho" }), [{ destino: { nome: "Casa de banho suite", prefixo: "", nova: true }, projeto: proj }]).escritas;
     expect(w[0]).toEqual(["diag_tipo_area", "Casa de banho, Casa de banho suite"]);
     const chaves = w.map(([k]) => k);
     expect(chaves.some((k) => /^div_[a-z0-9]+_estudio$/.test(k))).toBe(true);
     const e = JSON.parse(w.find(([k]) => /_estudio$/.test(k))![1]);
     expect(e.area.prefixo).toMatch(/^div_/);
   });
+  it("diz que divisões gravou", () => {
+    const r = escritasDaGravacao(neg({ diag_tipo_area: "Casa de banho" }), [{ destino: { nome: "Casa de banho suite", prefixo: "", nova: true }, projeto: proj }]);
+    expect(r.gravadas).toEqual(["Casa de banho suite"]);
+    expect(r.falhadas).toEqual([]);
+  });
   it("guarda só as 3 últimas versões", () => {
     let f: Record<string, string> = { estudio: "a", planta: "a" };
-    for (let i = 0; i < 5; i++) f = { ...f, ...Object.fromEntries(escritasDaGravacao(neg(f), [{ destino: { nome: "Casa de banho", prefixo: "", nova: false }, projeto: proj }], i)) };
+    for (let i = 0; i < 5; i++) f = { ...f, ...Object.fromEntries(escritasDaGravacao(neg(f), [{ destino: { nome: "Casa de banho", prefixo: "", nova: false }, projeto: proj }], i).escritas) };
     expect(lerVersoes(f, "")).toHaveLength(3);
   });
   it("repor troca a atual pela guardada (e dá para voltar)", () => {
