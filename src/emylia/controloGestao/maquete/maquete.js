@@ -5792,6 +5792,26 @@ function anRes(o) {
     nomes_ocultos: PRIV, custos_visiveis: true, ...(o.excluidos ? { excluidos: o.excluidos } : {}), links: (o.links || []).filter(l => l && l.href).slice(0, 30), sem_registo: o.sem_registo || [], dados: o.dados };
 }
 
+/* 14/12 · estrutura (ferramenta recursos, área estrutura): o que está a zero ou sem registo e a única comparação que o painel tem.
+   A app não guarda o histórico da taxa de estrutura: compara-se a de hoje com a fixada em cada proposta aceite (custo fixo da proposta
+   ÷ horas da proposta, como a gaveta «Custos fixos já vendidos»). Só contagens de pessoas, nunca salários. */
+function anEstExtra() {
+  const L = D.est.linhas, at = L.filter(l => l.ativo), T = M.T, tx = x => x.orc.est / x.c.horas;
+  const xs = M.negs.filter(x => x.c && x.c.horas > 0 && x.orc.est > 0), txs = [...new Set(xs.map(x => tx(x).toFixed(2)))].map(Number).sort((a, b) => a - b);
+  const med = xs.length && T.horas ? T.orc_est / T.horas : null;
+  return {
+    origens_sem_custos: Object.keys(ORIGEM_EST).filter(o => !at.some(l => l.origem === o && +l.mensal > 0.005)).map(o => ORIGEM_EST[o]),
+    linhas_a_zero: at.filter(l => !(+l.mensal > 0.005)).map(l => l.nome).slice(0, 20), linhas_inativas: L.filter(l => !l.ativo).length,
+    nota_zeros: "Um módulo sem registo conta 0 € nos custos fixos: a taxa fica mais baixa do que devia.",
+    pessoal_de_escritorio: ESC ? { com_salario: +ESC.com_salario || 0, sem_salario_no_rh: (ESC.sem_salario || []).length } : "sem registo",
+    comparacao: { historico: "A app não guarda o histórico da taxa de estrutura nem dos custos fixos por mês: não há o valor do mês passado para comparar.",
+      taxa_de_hoje: eh(M.taxa0), ...(isBase() ? {} : { taxa_simulada: eh(M.taxa) }),
+      fixada_nas_propostas_aceites: xs.length ? { propostas: xs.length, horas_vendidas: num(T.horas) + " h", custos_fixos_ja_vendidos: eur(T.orc_est), taxa_media: eh(med), taxas_diferentes: txs.slice(0, 8).map(v => eh(v)),
+        diferenca_hoje_contra_a_media: med == null ? null : sgn(M.taxa0 - med, v => eh(v)) } : "sem propostas aceites com horas",
+      meses_de_custos_fixos_ja_vendidos: D.est.total ? num(T.orc_est / D.est.total, 1) : "sem custos fixos registados",
+      regra: "Taxa fixada = custo fixo da proposta ÷ horas da proposta, no envio; muda nas propostas seguintes quando mudam os custos fixos ou as horas dos técnicos." } };
+}
+
 /* ---------------------------------------------------------------- ferramentas de leitura */
 const AN_ETAPAS = ["obra", "assinar", "proposta", "rascunho", "sem", "perdido"];
 const AN_TOOLS = [
@@ -5870,14 +5890,14 @@ const AN_TOOLS = [
             ...(i.codigo ? { lista_tarefas: o.tar.slice(0, 40).map(t => ({ tarefa: String(t.nome).slice(0, 110), fase: t.fase, oficio: t.oficio || null, estado: t.exec || t.estado || null, fim_planeado: t.fim ? dt(t.fim, 1) : null, horas_previstas: num(t.hPrev, 1), horas_reais: t.hReal != null ? num(t.hReal, 1) : null, atrasada: !!lateT(t) })) } : {}) }; }) } });
     } },
   { name: "comerciais", passo: () => "A ler os comerciais…", feito: () => "Comerciais lidos",
-    description: "Os comerciais: carteira sem IVA, negócios, margem na proposta e esperada (em % e €), em obra, aceite sem EC, ticket médio, negócios abaixo do mínimo, ligação. Com «nome» traz os negócios dele. Custo da equipa comercial por mês (só o total, a partir da retribuição em vigor no RH, e só com 3 ou mais comerciais com custo); nunca o custo de cada comercial. Comissões sem regra.",
+    description: "Os comerciais: carteira sem IVA, negócios, margem na proposta e esperada (em % e €), em obra, aceite sem EC, ticket médio, negócios abaixo do mínimo, ligação. Com «nome» traz os negócios dele. Custo da equipa comercial por mês (só o total, a partir da retribuição em vigor no RH, e só com 3 ou mais comerciais com custo); nunca o custo de cada comercial. As comissões e o custo da equipa contra a margem que gera: ferramenta comissoes.",
     inputSchema: { type: "object", properties: { nome: { type: "string" }, ordenar: { type: "string", enum: ["carteira", "margem"] } } },
     run(i) {
       let cs = comList(); const q = i.nome ? norm(String(i.nome)) : null;
       cs = q ? cs.filter(s => norm(s.c.nome).includes(q) || norm(s.c.nome).split(/\s+/).some(w => w.length >= 3 && q.includes(w))) : cs.filter(s => s.n > 0);
       cs.sort(i.ordenar === "margem" ? (a, b) => b.marE - a.marE : (a, b) => b.pf - a.pf);
       const lk = s => `#/comerciais/com/${encodeURIComponent(s.c.id)}`;
-      return anRes({ fonte: ["Comerciais · comStats() sobre a carteira aceite"], links: cs.map(s => anLk(s.c.nome, lk(s))), sem_registo: [cs.length ? null : "Nenhum comercial encontrado", !COM_CV ? "Custo do comercial: sem permissão para ver retribuições" : null, "Custo por comercial: nunca vai ao Analista (só o total da equipa)", "Comissões: sem regra definida"].filter(Boolean),
+      return anRes({ fonte: ["Comerciais · comStats() sobre a carteira aceite"], links: cs.map(s => anLk(s.c.nome, lk(s))), sem_registo: [cs.length ? null : "Nenhum comercial encontrado", !COM_CV ? "Custo do comercial: sem permissão para ver retribuições" : null, "Custo por comercial: nunca vai ao Analista (só o total da equipa)", cmFrase()].filter(Boolean),
         dados: { sem_negocios: COMS.filter(c => !c.tem).length, custo_equipa_comercial: anCustoEquipaCom(), comerciais: cs.slice(0, 15).map(s => ({ nome: s.c.nome, cargo: s.c.cargo || null, negocios: s.n, carteira_sem_iva: eur(s.pf), margem_proposta: pct(s.mOrc), margem_proposta_eur: eur(s.marO), margem_esperada_fim_obras: pct(s.mEac), margem_esperada_eur: eur(s.marE),
           em_obra_sem_iva: eur(s.obra.pf), aceite_sem_ec_sem_iva: eur(s.assinar.pf), ticket_medio: s.ticket != null ? eur(s.ticket) : null, abaixo_minimo: s.abaixo.map(x => x.n.numero), negocios_de_teste_fora: s.testes.length, link: lk(s),
           ...(q ? { lista_negocios: [...s.xs].sort((a, b) => b.pf - a.pf).slice(0, 15).map(x => ({ numero: x.n.numero, cliente: anCli(x.n.cliente), linha: LINHAS[x.n.linha] || x.n.linha, etapa: ETAPA[x.n.etapa][0], preco_sem_iva: eur(x.pf), margem_esperada_fim_obras: pct(x.mEac), link: anNeg(x.n.numero) })) } : {}) })) } });
@@ -5897,13 +5917,14 @@ const AN_TOOLS = [
           por_negocio: pn.map(o => ({ numero: o.n.numero, cliente: anCli(o.n.cliente), contratado: eur(contratado(o.n)), ...(o.n.ncTot ? { notas_de_credito: eur(o.n.ncTot) } : {}), faturado_valido: eur(o.n.faturado), recebido_valido: eur(o.n.recebido), por_receber: eur(o.f), link: anNeg(o.n.numero) })),
           ...anAntig() } }); } },
   { name: "recursos", passo: i => `A ler ${({ estrutura: "a estrutura", equipamentos: "os equipamentos", pessoas: "as pessoas e os ofícios" })[i.area] || "estrutura, equipamentos e pessoas"}…`, feito: () => "Recursos lidos",
-    description: "Estrutura (custos fixos mensais por linha e de que módulo vêm: Ativos, Frota, Licenças, Linhas, RH; taxa por hora produtiva e a fórmula), equipamentos (€/h, armazém, obras onde estão no plano, uso real: horas e custo das tarefas feitas ou validadas) e pessoas (contagens, técnicos, cargos, €/h por ofício só com 3 ou mais pessoas). Nunca salários nem €/h por pessoa; o pessoal de escritório só com 3 ou mais pessoas com salário.",
+    description: "Estrutura (custos fixos mensais por linha e de que módulo vêm: Ativos, Frota, Licenças, Linhas, RH; €/mês e €/h de cada linha; taxa por hora produtiva e a fórmula; horas dos técnicos; o que está a zero ou sem registo; a taxa de hoje contra a fixada nas propostas aceites e os meses de custos fixos já vendidos — não há histórico da taxa), equipamentos (€/h, armazém, obras onde estão no plano, uso real: horas e custo das tarefas feitas ou validadas) e pessoas (contagens, técnicos, cargos, €/h por ofício só com 3 ou mais pessoas). Nunca salários nem €/h por pessoa; o pessoal de escritório só com 3 ou mais pessoas com salário.",
     inputSchema: { type: "object", properties: { area: { type: "string", enum: ["estrutura", "equipamentos", "pessoas", "todas"] } } },
     run(i) { const a = i.area || "todas", d = {};
       if (a === "estrutura" || a === "todas") d.estrutura = { mensal: eur(M.estMensal), na_bd: eur(D.est.total), taxa_por_hora_produtiva: eh(M.taxa), horas_produtivas_mes: num(M.horasMes) + " h/mês",
         como_se_calcula: "Taxa de estrutura = soma dos custos fixos mensais ÷ horas produtivas dos técnicos por mês. Os custos fixos vêm dos módulos: Ativos › Estrutura (renda; ou amortização + manutenção ÷ 12 nos comprados), Frota (renda + média mensal das despesas das viaturas ativas), Licenças, Linhas e o pessoal de escritório do RH (quem não é técnico de obra: salário × meses × (1 + TSU) + seguros, ÷ 12). As horas são, técnico a técnico, (dias de trabalho do contrato nos próximos 12 meses − feriados − férias) × horas do dia, ÷ 12.", horas_tecnicos: HP ? { fonte: HP.fonte === "rh" ? "RH" : "valor antigo dos parâmetros (nenhum técnico com horas no contrato)", contados: HP.tecnicos_contados, sem_dados: (HP.tecnicos || []).filter(t => t.falta).map(t => ({ nome: t.nome, falta: t.falta })) } : null, pessoal_sem_salario: ESC ? ESC.sem_salario.length : null,
         por_origem: Object.entries(D.est.linhas.filter(l => l.ativo).reduce((m, l) => { const k = ORIGEM_EST[l.origem] || "Catálogo (manual)"; m[k] = (m[k] || 0) + l.mensal; return m; }, {})).map(([origem, v]) => ({ origem, mensal: origem === ORIGEM_EST.rh && anEscOculto() ? AN_OCULTO(+ESC.com_salario) : eur(v) })),
-        linhas: D.est.linhas.filter(l => l.ativo).map(l => ({ nome: l.nome, categoria: l.categoria, origem: ORIGEM_EST[l.origem] || null, mensal: l.origem === "rh" && anEscOculto() ? AN_OCULTO(+ESC.com_salario) : eur(l.mensal) })) };
+        linhas: D.est.linhas.filter(l => l.ativo).map(l => ({ nome: l.nome, categoria: l.categoria, origem: ORIGEM_EST[l.origem] || null, mensal: l.origem === "rh" && anEscOculto() ? AN_OCULTO(+ESC.com_salario) : eur(l.mensal), ...(l.origem === "rh" && anEscOculto() ? {} : { por_hora: eh(M.horasMes ? l.mensal / M.horasMes : null) }) })),
+        ...anEstExtra() };
       if (a === "equipamentos" || a === "todas") { const X = eqob(), R = X && X.realEq ? [...X.realEq.values()] : null, usa = R ? R.filter(r => r.n > 0) : [];
         d.equipamentos = { total: D.equip.length, ativos: D.equip.filter(e => e.ativo).length, sem_armazem: D.equip.filter(e => e.ativo && !e.warehouse_id).map(e => e.nome).slice(0, 20),
           uso_real: R ? { horas_reais: num(sum(usa.map(r => r.h)), 1) + " h", custo_real: eur(sum(usa.map(r => r.custo)), 2), maquinas_com_uso_real: `${usa.length} de ${D.equip.length}`, regra: "Horas reais = horas das tarefas do plano dadas como feitas ou validadas que usam a máquina (cada tarefa uma vez por máquina). Custo real = horas reais × €/h do Catálogo. Tarefas em curso não contam.", inclui_obras_de_teste: usa.some(r => r.ts.some(x => !(x.o.ob && x.o.ob.ok))) } : "sem registo (leitura do uso real não disponível)",
@@ -6039,6 +6060,9 @@ const AN_TABQ = q => { const s = norm(String(q || "")).replace(/^separador\s+/, 
 const anCorta = (s, n) => { s = s == null ? null : String(s); return s && s.length > n ? s.slice(0, n - 1) + "…" : s; };
 const AN_EXTRA_TAB = {
   equipamentos: () => ({ uso_real_e_obras: SRC_EQOB, nota: "O desgaste vendido não é guardado por máquina: a proposta fixa só o total de equipamento de cada linha." }),
+  // 14/12 · as ferramentas do Analista que leem estes separadores a fundo
+  faturacao: () => ({ analista: "O Analista lê a tesouraria com a ferramenta tesouraria: por receber, vencidas por antiguidade, atraso por cliente, entradas previstas a 30, 60 e 90 dias pelas datas de vencimento das faturas (só entradas; as parcelas por faturar não têm data)." }),
+  comerciais: () => ({ analista: "O Analista lê as comissões com a ferramenta comissoes (regra em vigor, versões, o mês e a simulação de escalões nos 6 meses completos anteriores, sem gravar) e, na mesma ferramenta, o custo da equipa comercial contra a margem gerada (só totais da equipa, com 3 ou mais comerciais)." }),
   estrutura: () => ({ nota_do_mapa: "O mapa de Ligações é de 30/11: desde 02/12 os custos fixos já não vêm de linhas do Catálogo, mas dos módulos (ver como_se_calcula e a ferramenta recursos).", como_se_calcula: "Taxa de estrutura = soma dos custos fixos mensais ÷ horas produtivas dos técnicos por mês (" + num(M.horasMes) + " h/mês hoje, do RH). Os custos fixos vêm dos módulos Ativos › Estrutura, Frota, Licenças, Linhas e do pessoal de escritório no RH; sem registo, o valor é 0." })
 };
 AN_TOOLS.push({ name: "manual_do_painel", passo: i => i.separador ? `A ler o manual de «${anStr(i.separador, 40)}»…` : "A ler o manual do Controlo de Gestão…", feito: r => r.dados && r.dados.separador ? `Manual de «${r.dados.separador}» lido` : "Manual do módulo lido",
@@ -6279,6 +6303,179 @@ function anObrasMedia(rs) {
     tarefas_atrasadas: sum(rs.map(r => r.o.atrasadas || 0)), duracao_media_dias: d.length ? num(sum(d.map(r => r.dias)) / d.length, 0) : "sem registo" };
 }
 
+/* ---------------------------------------------------------------- 14/12 · comissões, custo dos comerciais e tesouraria
+   Só leem o que o painel já lê: as RPCs das comissões (opts.comissoes: cg_comissao_regras_ler, cg_ler_comissoes, cg_comissoes_simular,
+   as mesmas de «Regras de comissão» e «Mês a mês»), o RH › Custos (custoRh, o mesmo motor da ficha) e as faturas e pagamentos válidos
+   de cg_ler_base (antig(), o cartão «Antiguidade das dívidas»). Nada é gravado: a simulação de escalões usa o simulador do servidor.
+   Sem opts.comissoes (a Edge da análise diária) as comissões e o «Mês a mês» dizem «sem registo».
+   Privacidade: valores de comissão e de custo só em totais da equipa comercial, e só com 3 ou mais comerciais com valor
+   (AN_MIN_PESSOAS, a mesma regra do «Mês a mês» sem ver retribuições); nunca o de cada pessoa, nem quem tem escalões próprios.
+   Atenção às chaves: anSemCustoPessoa tira «comissao», «comissoes», «vencimento»… (AN_CUSTO_PESSOA); aqui usam-se outros nomes. */
+const AN_CM_SO_APP = "Comissões e «Mês a mês»: só na app (esta leitura não tem as funções das comissões)";
+const anMesOk = s => /^\d{4}-(0[1-9]|1[0-2])$/.test(String(s || "")) ? String(s) : null;
+const anOcultoCom = n => `oculto ao Analista: ${n == null ? `menos de ${AN_MIN_PESSOAS} comerciais com comissão` : n ? `só ${n} ${n === 1 ? "comercial" : "comerciais"} com comissão` : "nenhum comercial com comissão"} (com menos de ${AN_MIN_PESSOAS} revelaria a comissão de alguém)`;
+/** total de um grupo de pessoas: só passa com 3 ou mais pessoas com valor (≠ 0 nas comissões; não nulo nos custos) */
+function anTot3(vs, soNaoZero) {
+  const v = vs.filter(x => x != null && Number.isFinite(+x) && (!soNaoZero || Math.abs(+x) > 0.005)).map(Number);
+  return v.length >= AN_MIN_PESSOAS ? { ok: true, total: sum(v), n: v.length } : { ok: false, n: v.length };
+}
+const anCmVersao = (v, R, a) => ({ em_vigor_desde: cmMesTxt(v.em_vigor_desde),
+  estado: v.id === R.em_vigor_id ? "em vigor" : String(v.em_vigor_desde).slice(0, 7) > a ? "futura" : "anterior", resumo: cmResumo(v),
+  base: CM_BASE[v.base] || v.base, margem: CM_MARG[v.margem] || v.margem, modo: CM_MODO[v.modo] || v.modo, quando_vence: CM_VENC[v.vencimento] || v.vencimento,
+  estorno: v.estorno !== false ? "sim, se o negócio for anulado" : "não",
+  escaloes: (v.escaloes || []).map((e, k) => ({ escalao: k + 1, margem_de: cmPc(e.de), margem_ate: e.ate == null ? "sem limite" : cmPc(e.ate), taxa: cmPc(e.taxa) })),
+  pessoas_com_escaloes_proprios: (v.excecoes || []).length,
+  codigo_de_processamento: v.codigo_processamento_id ? "definido (as comissões confirmam-se no processamento salarial)" : "sem código: calculam-se, mas não se confirmam no processamento salarial" });
+/** a versão como o simulador a recebe (a mesma forma do formulário «Regras de comissão») */
+const anCmRegra = v => ({ em_vigor_desde: String(v.em_vigor_desde).slice(0, 7), base: v.base, margem: v.margem, modo: v.modo, vencimento: v.vencimento, estorno: v.estorno !== false,
+  escaloes: (v.escaloes || []).map(e => ({ de: e.de, ate: e.ate, taxa: e.taxa })), excecoes: (v.excecoes || []).map(x => ({ pessoa_id: x.pessoa_id, escaloes: (x.escaloes || []).map(e => ({ de: e.de, ate: e.ate, taxa: e.taxa })) })),
+  codigo_processamento_id: v.codigo_processamento_id || null, nota: null });
+/** o custo do RH dos comerciais num mês (o mesmo de RH › Custos): o que o painel já tem ou um pedido novo, à espera até ms */
+function anRhMes(mes, ms = 8000) {
+  if (!CMX || !CMX.custoRh) return Promise.resolve(null);
+  const c0 = CMM.rh.get(mes); if (c0 && !c0.aCarregar) return Promise.resolve(c0);
+  return new Promise(ok => {
+    let off = null, fim = false;
+    const acaba = c => { if (fim) return; fim = true; clearTimeout(t); if (off) { try { off(); } catch { /* já não ouvia */ } } ok(c && !c.aCarregar ? c : null); };
+    const t = setTimeout(() => acaba(CMM.rh.get(mes) || null), ms);
+    off = CMX.custoRh(mes, c => { cmAoCustoRh(c); if (c && !c.aCarregar) acaba(c); });
+    if (fim && off) { try { off(); } catch { /* já não ouvia */ } }
+  });
+}
+async function anCmLerMes(mes) { return CMM.dados.has(mes) ? CMM.dados.get(mes) : CMX.lerMes(mes); }
+
+AN_TOOLS.push({ name: "comissoes", passo: i => i.acao === "simular" ? "A simular os escalões de comissão (nada é gravado)…" : "A ler as comissões…", feito: (r, i) => i.acao === "simular" ? "Simulação das comissões feita" : "Comissões lidas",
+  description: "Comissões dos comerciais. acao «ler» (por omissão): a regra em vigor e as versões (base, margem, modo, quando vence, estorno, escalões com as taxas, quantas pessoas têm escalões próprios) e o mês (AAAA-MM, por omissão o atual): negócios fechados, margem gerada, total das comissões calculadas e confirmadas no processamento (só o total da equipa e só com 3 ou mais comerciais com comissão), estados, negócios por calcular (sem regra, sem data de fecho, sem margem real) e sem comercial; e o custo e a margem da equipa comercial nesse mês, como o cartão «Mês a mês»: salário e encargos como no RH (com a provisão de férias e Natal), equipamentos e avulsos, viaturas, comissão, custo total e margem gerada − custo (só totais da equipa inteira, com 3 ou mais comerciais com custo; por comercial só os negócios fechados e a margem gerada). acao «simular»: «e se…» os escalões, a taxa do escalão de cima, a base, o modo, a margem ou quando vence mudassem — compara com a regra em vigor nos 6 meses completos anteriores (mês a mês, soma, média mensal e o equivalente a 12 meses a esse ritmo) e, com venda_exemplo e margem_exemplo_pct, um negócio de exemplo. Nada é gravado; nunca o valor de cada comercial.",
+  inputSchema: { type: "object", properties: { acao: { type: "string", enum: ["ler", "simular"] }, mes: { type: "string", description: "AAAA-MM (ler)" },
+    taxa_escalao_de_cima: { type: "number", description: "simular: a nova taxa em % do escalão mais alto (ex.: 6)" },
+    escaloes: { type: "array", maxItems: 20, description: "simular: a lista nova de escalões inteira (substitui a em vigor)", items: { type: "object", properties: { de: { type: "number", description: "margem de (%)" }, ate: { type: "number", description: "margem até (%); omite no último escalão = sem limite" }, taxa: { type: "number", description: "taxa (%)" } } } },
+    base: { type: "string", enum: ["margem", "venda"] }, modo: { type: "string", enum: ["unica", "progressivo"] }, margem: { type: "string", enum: ["proposta", "real"] }, quando_vence: { type: "string", enum: ["fecho", "pagamento", "fim_obra"] },
+    venda_exemplo: { type: "number", description: "simular: venda de um negócio de exemplo (€, sem IVA)" }, margem_exemplo_pct: { type: "number", description: "simular: margem do exemplo (%)" } } },
+  async run(i) {
+    const fonte = ["Comissões · cg_comissao_regras_ler, cg_ler_comissoes e cg_comissoes_simular (os mesmos de «Regras de comissão» e «Mês a mês» em Comerciais)"], links = [anLk("Comerciais", "#/comerciais")];
+    if (!CMX) return anRes({ fonte: [...fonte, "Comerciais · custo do comercial (cg_ler_base: a mesma conta da ficha do RH)"], links, sem_registo: [AN_CM_SO_APP],
+      dados: { custo_e_margem_da_equipa_comercial: { equipa: AN_EQUIPA_COM, custo_mensal_recorrente_da_equipa: anCustoEquipaCom(), margem_gerada_menos_custo: "sem registo nesta leitura (só na app)" } } });
+    let R;
+    try { R = CM.regras && !CM.erro ? CM.regras : await CMX.lerRegras(); } catch (e) { return anRes({ fonte, links, sem_registo: [`Não foi possível ler as regras de comissão: ${(e && e.message) || "erro"}`], dados: null }); }
+    if (!R) return anRes({ fonte, links, sem_registo: ["As comissões ainda não estão instaladas nesta base de dados"], dados: null });
+    const a = cmMesAtual(), vig = R.versoes.find(v => v.id === R.em_vigor_id) || null, fut = cmProxima();
+    const regras = { em_vigor: vig ? anCmVersao(vig, R, a) : fut ? `sem regra em vigor; a primeira entra em ${cmMesTxt(fut.em_vigor_desde)}` : "sem regra de comissão definida", versoes: R.versoes.length, outras_versoes: R.versoes.filter(v => v !== vig).slice(0, 6).map(v => anCmVersao(v, R, a)) };
+    if (i.acao === "simular") return anCmSimular(i, vig, regras, fonte, links);
+    const mes = anMesOk(i.mes) || a;
+    if (mes > a) return anRes({ fonte, links, sem_registo: [`${cmMesTxt(mes)} ainda não começou: sem registo`], dados: { regras } });
+    let d; try { d = await anCmLerMes(mes); } catch (e) { return anRes({ fonte, links, sem_registo: [`Não foi possível ler as comissões de ${cmMesTxt(mes)}: ${(e && e.message) || "erro"}`], dados: { regras } }); }
+    if (!d) return anRes({ fonte, links, sem_registo: ["As comissões ainda não estão instaladas nesta base de dados"], dados: { regras } });
+    const ver = !!d.ver_valores, cs = d.comerciais || [], T = d.totais || {}, P0 = d.pendentes || {}, semC = d.sem_comercial || [];
+    const calc = anTot3(cs.map(c => c.comissao ? c.comissao.calculada : null), true), conf = anTot3(cs.map(c => c.comissao ? c.comissao.confirmada : null), true);
+    const est = {}; if (ver) cs.forEach(c => { const k = c.comissao && c.comissao.estado; if (k) { const n = (CM_ESTADO[k] || [null, k])[1]; est[n] = (est[n] || 0) + 1; } });
+    const CE = await anCustoEquipaMes(mes, d);
+    const SR = [!ver && "Sem a permissão de ver retribuições do RH: só o total, e só com 3 ou mais comerciais com comissão", !vig && "Sem regra de comissão em vigor: os negócios fechados ficam por calcular (sem regra)", ...CE.sr].filter(Boolean);
+    return anRes({ fonte: [...fonte, "Custo da equipa comercial · «Mês a mês»: RH › Custos (useCustoDaOrganizacao, o mesmo da ficha) + viaturas da Frota"], links, sem_registo: SR,
+      dados: { regras, mes: cmMesTxt(mes),
+        negocios_fechados: sum(cs.map(c => (c.fechados || []).length)), margem_gerada_sem_iva: eur(T.margem_gerada, 2), comerciais: cs.length,
+        total_calculado: ver ? (calc.ok ? eur(calc.total, 2) : anOcultoCom(calc.n)) : T.comissao != null ? eur(T.comissao, 2) : anOcultoCom(null),
+        total_confirmado_no_processamento: ver ? (conf.ok ? eur(conf.total, 2) : conf.n ? anOcultoCom(conf.n) : "nada confirmado no processamento salarial") : "sem acesso",
+        comerciais_por_estado: ver ? est : "sem acesso",
+        por_calcular: { sem_regra: +P0.sem_regra || 0, sem_data_de_fecho: +P0.sem_data_fecho || 0, sem_margem_real: +P0.sem_margem_real || 0, unidade: "negócios" },
+        fechados_sem_comercial: { negocios: semC.length, numeros: semC.slice(0, 20), nota: "sem comercial com o perfil Comercial: sem comissão" },
+        custo_e_margem_da_equipa_comercial: CE.d,
+        regra: "Margem gerada = venda − custo dos negócios fechados no mês. A comissão calcula-se pela regra em vigor no mês (escalão pela margem % do negócio); a confirmada é a lançada no processamento salarial com o código da regra. Valores sem IVA." } });
+  } });
+async function anCmSimular(i, vig, regras, fonte, links) {
+  const mud = {}, atual = vig ? anCmRegra(vig) : null;
+  const nova = atual ? JSON.parse(JSON.stringify(atual)) : { em_vigor_desde: cmMesAtual(), base: "margem", margem: "proposta", modo: "unica", vencimento: "fecho", estorno: true, escaloes: [], excecoes: [], codigo_processamento_id: null, nota: null };
+  const escTxt = l => l.map(e => `${cmPc(e.de)}${e.ate == null ? " ou mais" : `–${cmPc(e.ate)}`}: ${cmPc(e.taxa)}`).join(" · ");
+  if (Array.isArray(i.escaloes) && i.escaloes.length) {
+    nova.escaloes = i.escaloes.slice(0, 20).map(e => ({ de: e && e.de, ate: e && e.ate != null && e.ate !== "" ? e.ate : null, taxa: e && e.taxa }));
+    mud.escaloes = `${atual ? escTxt(atual.escaloes) : "sem regra"} → ${escTxt(nova.escaloes)}`;
+  }
+  if (i.taxa_escalao_de_cima != null && Number.isFinite(+i.taxa_escalao_de_cima)) {
+    const top = [...nova.escaloes].sort((p, q) => (+p.de || 0) - (+q.de || 0)).pop();
+    if (top) { mud.taxa_escalao_de_cima = `${cmPc(top.taxa)} → ${cmPc(+i.taxa_escalao_de_cima)} (margem de ${cmPc(top.de)}${top.ate == null ? " ou mais" : ` até ${cmPc(top.ate)}`})`; top.taxa = +i.taxa_escalao_de_cima; }
+  }
+  [["base", "base", ["margem", "venda"], CM_BASE], ["modo", "modo", ["unica", "progressivo"], CM_MODO], ["margem", "margem", ["proposta", "real"], CM_MARG], ["quando_vence", "vencimento", ["fecho", "pagamento", "fim_obra"], CM_VENC]]
+    .forEach(([k, campo, ok, txt]) => { if (ok.includes(i[k]) && i[k] !== nova[campo]) { mud[k] = `${txt[nova[campo]] || nova[campo]} → ${txt[i[k]]}`; nova[campo] = i[k]; } });
+  const par = Object.keys(mud).length ? mud : { nada: "sem mudança pedida" };
+  if (!Object.keys(mud).length) return anRes({ fonte, links, simulacao: true, parSim: par, sem_registo: [atual ? "Diz o que mudar: a taxa do escalão de cima (taxa_escalao_de_cima), os escalões (escaloes), a base, o modo, a margem ou quando vence" : "Não há regra em vigor: indica os escalões a simular (escaloes)"], dados: { regras } });
+  const nE = CMX.normalizarEscaloes(nova.escaloes), eE = CMX.validarEscaloes(nE);
+  if (eE) return anRes({ fonte, links, simulacao: true, parSim: par, sem_registo: [`A regra simulada não é válida: ${CMX.mensagemEscaloes(eE, nE)}`], dados: { regras } });
+  const temEx = i.venda_exemplo != null && i.margem_exemplo_pct != null && Number.isFinite(+i.venda_exemplo) && Number.isFinite(+i.margem_exemplo_pct);
+  const ex = temEx ? { venda: +i.venda_exemplo, margem_pct: +i.margem_exemplo_pct } : { venda: NaN, margem_pct: NaN };
+  let A = null, B = null;
+  try { [A, B] = await Promise.all([atual ? CMX.simular(atual, ex) : null, CMX.simular(nova, ex)]); } catch (e) { return anRes({ fonte, links, simulacao: true, parSim: par, sem_registo: [(e && e.message) || "A simulação falhou."], dados: { regras } }); }
+  if (!B) return anRes({ fonte, links, simulacao: true, parSim: par, sem_registo: ["O simulador das comissões ainda não está instalado nesta base de dados"], dados: { regras } });
+  if (B.erro) return anRes({ fonte, links, simulacao: true, parSim: par, sem_registo: [`A regra simulada não é válida: ${CMX.mensagemRegra(B.erro)}`], dados: { regras } });
+  // um mês só passa com 3 ou mais comerciais com comissão (com ver retribuições conta-se em por_comercial; sem, o servidor já devolve null)
+  const vis = m => !!m && (Array.isArray(m.por_comercial) ? m.por_comercial.filter(p => Math.abs(+p.valor) > 0.005).length >= AN_MIN_PESSOAS : m.total != null);
+  const OC = anOcultoCom(null);
+  const L = (B.meses || []).map(m => { const a = A ? (A.meses || []).find(x => x.mes === m.mes) || null : null, vb = vis(m), va = !atual || vis(a);
+    const ta = atual ? (va ? +a.total || 0 : null) : 0, tb = vb ? +m.total || 0 : null;
+    return { m, ta, tb, d: ta != null && tb != null ? tb - ta : null }; });
+  const ok = L.filter(x => x.d != null), sa = sum(ok.map(x => x.ta)), sb = sum(ok.map(x => x.tb)), md = ok.length ? (sb - sa) / ok.length : null;
+  const exF = x => x ? { venda: eur(x.venda, 2), margem: `${cmPc(x.margem_pct)} (${eur(x.margem_eur, 2)})`, escalao: x.escalao ? `${cmPc(x.escalao.de)}${x.escalao.ate == null ? " ou mais" : `–${cmPc(x.escalao.ate)}`} a ${cmPc(x.escalao.taxa)}` : "nenhum", valor_da_comissao: eur(x.valor, 2), ...(x.motivo ? { motivo: CM_MOTIVO[x.motivo] || x.motivo } : {}) } : null;
+  return anRes({ fonte: [...fonte, "Simulador das comissões: a regra simulada aplicada aos negócios dos 6 meses completos anteriores (nada é gravado)"], links, simulacao: true, parSim: par,
+    sem_registo: [L.some(x => x.d == null) && `${L.filter(x => x.d == null).length} ${L.filter(x => x.d == null).length === 1 ? "mês ficou" : "meses ficaram"} fora da soma (menos de 3 comerciais com comissão: revelaria a comissão de alguém)`,
+      !atual && "Sem regra em vigor: hoje não há comissões calculadas, por isso a diferença é o total simulado"].filter(Boolean),
+    dados: { regra_em_vigor: regras.em_vigor, mudancas: par, periodo: L.length ? `${cmMesTxt(L[0].m.mes)} a ${cmMesTxt(L[L.length - 1].m.mes)} (meses completos)` : "sem meses",
+      por_mes: L.map(x => ({ mes: cmMesTxt(x.m.mes), negocios_com_comissao: x.m.n_negocios, com_a_regra_em_vigor: x.ta == null ? OC : eur(x.ta, 2), com_a_regra_simulada: x.tb == null ? OC : eur(x.tb, 2), diferenca: x.d == null ? "—" : sgn(x.d, v => eur(v, 2)) })),
+      soma_dos_meses_comparaveis: ok.length ? { meses: ok.length, regra_em_vigor: eur(sa, 2), regra_simulada: eur(sb, 2), diferenca: sgn(sb - sa, v => eur(v, 2)), variacao: sa ? sgn((sb - sa) / sa * 100, v => num(v, 1) + " %") : "sem base (0 € com a regra em vigor)" } : "sem meses comparáveis",
+      media_mensal_da_diferenca: md == null ? "sem meses comparáveis" : sgn(md, v => eur(v, 2)),
+      equivalente_a_12_meses: md == null ? "sem meses comparáveis" : { diferenca: sgn(md * 12, v => eur(v, 2)), conta: `média mensal dos ${ok.length} ${ok.length === 1 ? "mês comparável" : "meses comparáveis"} × 12: supõe que os próximos 12 meses fecham como estes (é um ritmo, não uma previsão)` },
+      ...(temEx ? { exemplo: { regra_em_vigor: exF(A && A.exemplo), regra_simulada: exF(B.exemplo) } } : {}),
+      nota: "Valores sem IVA. Só o total da equipa comercial; nunca a comissão de cada comercial. As exceções por pessoa da regra em vigor mantêm-se na simulação." } });
+}
+
+/* custo e margem da equipa comercial num mês (secção da ferramenta comissoes; o cartão «Mês a mês» em totais da equipa):
+   o custo do RH (como em RH › Custos, com a provisão de férias e Natal), equipamentos e avulsos, viatura e comissão; margem − custo.
+   Devolve { d: secção, sr: o que falta }. Só totais com 3 ou mais comerciais com valor. */
+const AN_EQUIPA_COM = "A app não tem equipas de comerciais: os totais são da equipa comercial inteira (quem tem o perfil Comercial e quem saiu mas fechou negócios no mês).";
+async function anCustoEquipaMes(mes, d) {
+  const rh = await anRhMes(mes), ver = !!d.ver_valores, xs = (d.comerciais || []).map(c => cmLinhaCom(c, d, rh));
+  const t3 = f => anTot3(xs.map(f)), fmt = r => r.ok ? eur(r.total, 2) : AN_OCULTO(r.n);
+  // viatura e comissão: só contam quem tem valor (um total 0 € de 3 ou mais pessoas diria que cada uma tem 0 €)
+  const sal = t3(x => x.sal), eqav = t3(x => x.eqav), viat = anTot3(xs.map(x => x.viat), true), com = anTot3(xs.map(x => x.com), true), custo = t3(x => x.custo), mc = t3(x => x.mc);
+  const sr = [!CMX.custoRh ? "Custo do RH › Custos: só na app" : !rh ? "Custo do RH deste mês: não chegou a tempo (pergunta outra vez)" : rh.recusado ? "Custo do RH: sem acesso (precisa da permissão de ver retribuições)" : null,
+    rh && !rh.recusado && xs.some(x => !x.L) ? `${xs.filter(x => !x.L).length} ${xs.filter(x => !x.L).length === 1 ? "comercial sem custo" : "comerciais sem custo"} no RH › Custos neste mês: ficam fora do custo total` : null].filter(Boolean);
+  return { sr, d: { equipa: AN_EQUIPA_COM, comerciais_com_custo_completo: custo.n,
+    custo_da_equipa: { salario_e_encargos_como_no_rh: fmt(sal), equipamentos_e_avulsos: fmt(eqav), viaturas_frota: !ver ? "sem acesso" : viat.ok ? eur(viat.total, 2) : AN_OCULTO(viat.n).replace("com custo", "com viatura"), comissao_calculada: !ver ? "sem acesso" : com.ok ? eur(com.total, 2) : anOcultoCom(com.n), custo_total: fmt(custo) },
+    margem_gerada_menos_custo: fmt(mc),
+    regra: "Custo total = salário e encargos (retribuição + provisão de férias e Natal + TSU + seguro, como no RH › Custos) + equipamentos e avulsos (sem a comissão) + viatura (renda e despesas do mês na Frota) + comissão calculada; margem gerada − custo só dos comerciais com o custo completo. Os salários e as viaturas já estão na Estrutura: é a vista de contribuição da equipa e não se desconta outra vez às margens. Valores sem IVA.",
+    margem_por_comercial: xs.map(x => ({ nome: x.c.nome, negocios_fechados: (x.c.fechados || []).length, margem_gerada: eur(x.c.margem_gerada, 2), ...(x.c.inativo ? { saiu: true } : {}) })),
+    custo_mensal_recorrente_da_equipa: anCustoEquipaCom(), nota: "Nunca o custo nem a comissão de cada comercial: só os totais da equipa, com 3 ou mais comerciais com valor." } };
+}
+
+
+AN_TOOLS.push({ name: "tesouraria", passo: () => "A ler a tesouraria e as cobranças…", feito: () => "Tesouraria lida",
+  description: "Tesouraria e cobranças (tudo com IVA): o que está por receber (faturado por receber, contratado ainda por faturar, notas de crédito), as faturas vencidas por antiguidade (0-30, 31-60, 61-90, > 90 dias desde o vencimento) e a atraso por cliente (vencido, faturas, dias da mais antiga), as que ainda não venceram por prazo (0-30, 31-60, 61-90, > 90 dias) e a previsão de entradas a 30, 60 e 90 dias pelas datas de vencimento das faturas emitidas, o que não tem data (sem vencimento ou ainda por faturar, com o plano de pagamento do negócio) e o prazo médio de recebimento. Só entradas: a app não tem saídas previstas (fornecedores, salários) nem saldo bancário.",
+  run() {
+    const A = antig(), d0 = new Date(HOJE0.getFullYear(), HOJE0.getMonth(), HOJE0.getDate());
+    const ate = s => Math.round((new Date(String(s).slice(0, 10) + "T00:00:00") - d0) / 864e5);
+    const nv = A.fs.filter(o => o.k === "nv").map(o => ({ ...o, dd: ate(o.f.venc) })), vd = A.fs.filter(o => AG_VENC.includes(o.k));
+    const JAN = [["0-30 dias", 0, 30], ["31-60 dias", 31, 60], ["61-90 dias", 61, 90], ["> 90 dias", 91, Infinity]];
+    const em = xs => ({ faturas: xs.length, valor: eur(sum(xs.map(o => o.v)), 2) });
+    const G = new Map(); vd.forEach(o => { const c = String(o.n.cliente || "(sem cliente)"), g = G.get(c) || { c, v: 0, nf: 0, ns: new Set(), dias: 0 }; g.v += o.v; g.nf++; g.ns.add(o.n.numero); g.dias = Math.max(g.dias, -ate(o.f.venc)); G.set(c, g); });
+    const cli = [...G.values()].sort((p, q) => q.v - p.v || q.dias - p.dias);
+    const pf = CART.map(n => ({ n, f: contratado(n) - n.faturadoBruto })).filter(o => o.f > 0.5).sort((p, q) => q.f - p.f);
+    const links = [anLk("Faturação", "#/faturacao"), anLk("Por receber", "#/geral/set/receber"), ...cli.slice(0, 8).map(g => anLk(`Nº ${[...g.ns][0]}`, anNeg([...g.ns][0]))), ...pf.slice(0, 6).map(o => anLk(`Nº ${o.n.numero}`, anNeg(o.n.numero)))];
+    const SR = ["Saídas previstas: sem registo (a app não tem datas de pagamento a fornecedores nem de salários, e as POs por receber não têm data prevista) e sem saldo bancário: a previsão é só de entradas.",
+      "As parcelas do plano de pagamento não têm data na app (quote_prestacoes: rótulo, % e marco): só as faturas emitidas têm data de vencimento. O contratado ainda por faturar entra quando a parcela for faturada (sem data)."];
+    if (!A.nFat) SR.push("Sem faturas válidas emitidas: nada com data de vencimento.");
+    if (A.tot.sv > 0.5) SR.push(`${pl(A.nEsc.sv, "fatura por pagar sem data de vencimento ficou", "faturas por pagar sem data de vencimento ficaram")} fora da previsão (${eur(A.tot.sv, 2)}).`);
+    return anRes({ fonte: ["Tesouraria · faturas e pagamentos válidos (cg_ler_base: faturas.total, vencimento, pagamentos validados), contratos e adendas assinados e notas de crédito: as mesmas contas de «Antiguidade das dívidas» em Faturação"], links, sem_registo: SR,
+      dados: { iva: "Todos os valores com IVA", hoje: dt(isoDia(HOJE0), 1),
+        por_receber: { total_contratado: eur(A.porRec, 2), faturado_por_receber: eur(A.fatPorRec, 2), em_divida_nas_faturas: eur(A.divida, 2), notas_de_credito: eur(A.nc, 2), contratado_ainda_por_faturar: eur(A.porFat, 2), ...(Math.abs(A.acerto) >= 0.005 ? { acertos: eur(A.acerto, 2) } : {}),
+          regra: "Por receber = faturado por receber (em dívida nas faturas − notas de crédito) + contratado ainda por faturar + acertos" },
+        vencidas: { total: eur(A.vencido, 2), faturas: A.nVenc, por_antiguidade: AG_VENC.map(k => ({ dias_desde_o_vencimento: AG_ESC.find(e => e.k === k).n, faturas: A.nEsc[k], valor: eur(A.tot[k], 2) })), regra: "Vencida = data de vencimento antes de hoje e mais de 0,5 € por pagar (total − pagamentos validados)" },
+        atraso_por_cliente: cli.slice(0, 12).map(g => ({ cliente: anCli(g.c), negocios: [...g.ns], faturas_vencidas: g.nf, vencido: eur(g.v, 2), dias_de_atraso_da_mais_antiga: g.dias, link: anNeg([...g.ns][0]) })), clientes_com_atraso: cli.length,
+        por_vencer: { total: eur(A.tot.nv, 2), faturas: A.nEsc.nv, por_prazo: JAN.map(([n, a, b]) => ({ vence_dentro_de: n, ...em(nv.filter(o => o.dd >= a && o.dd <= b)) })) },
+        previsao_de_entradas: { ate_30_dias: em(nv.filter(o => o.dd <= 30)), ate_60_dias: em(nv.filter(o => o.dd <= 60)), ate_90_dias: em(nv.filter(o => o.dd <= 90)),
+          regra: "Faturas válidas por pagar que vencem de hoje até daqui a 30, 60 ou 90 dias (acumulado), pelo valor em dívida. Não entram: as já vencidas (à parte, em «vencidas»), as sem data de vencimento e o contratado ainda por faturar.",
+          sem_data: { faturas_sem_vencimento: { faturas: A.nEsc.sv, valor: eur(A.tot.sv, 2) }, contratado_ainda_por_faturar: eur(A.porFat, 2) } },
+        ainda_por_faturar_por_negocio: pf.slice(0, 10).map(o => ({ numero: o.n.numero, cliente: anCli(o.n.cliente), contratado: eur(contratado(o.n), 2), faturado: eur(o.n.faturadoBruto, 2), por_faturar: eur(o.f, 2),
+          plano_de_pagamento: o.n.q && o.n.q.parcelas.length ? o.n.q.parcelas.map(p => `${p.rotulo} ${pct(p.pct, 0)}`).join(" · ") : "sem parcelas na proposta", link: anNeg(o.n.numero) })),
+        prazo_medio_recebimento_dias: { ultimos_12_meses: A.pm12 ? Math.round(A.pm12.dias) : "sem pagamentos validados nos últimos 12 meses", todo_o_periodo: A.pmTot ? Math.round(A.pmTot.dias) : "sem registo" } } });
+  } });
+
 /* ---------------------------------------------------------------- ferramentas de ação e de documentos (só mostram; o CEO decide) */
 // 07/12 · bloco 3 «Agir»: o Analista NÃO executa nada (decisão do utilizador). Diz o que fazer, quem, porquê e onde se faz na app
 // (a etapa do processo, do mapa de Ligações: módulo, descrição e permissão vêm de lá, não do modelo); o CEO faz ou manda fazer;
@@ -6412,7 +6609,7 @@ function anRegras(modo) {
     "- Honesto sobre os limites: o que não está registado diz-se «sem registo», com o que falta registar na app para passar a existir.",
     "", `MODO DESTA PERGUNTA: ${modo === "analise" ? "ANÁLISE" : modo === "quick" ? "RÁPIDO" : "NORMAL"}.`,
     modo === "analise"
-      ? "- Análise: resposta completa e estruturada (até 30 linhas), em secções curtas com o título sozinho numa linha em negrito, por exemplo **Resposta**, **Porquê**, **Riscos**, **Recomendações**, **O que decidir**. Para perguntas gerais, prioridades ou sugestões usa diagnostico; para o porquê de uma margem usa explicar_desvio; para comparar períodos usa o_que_aconteceu com comparar_de e comparar_ate; para comparar comerciais, obras ou linhas entre si (ou um trimestre com o do ano passado) usa comparar; para «como fecha o mês» usa previsao_mes; para «e se contratar…» ou «e se subir os preços…» usa simular_decisao (os parâmetros de custos são com simular_custos); para explicar como algo funciona usa manual_do_painel (e ligacoes_de para um indicador concreto)."
+      ? "- Análise: resposta completa e estruturada (até 30 linhas), em secções curtas com o título sozinho numa linha em negrito, por exemplo **Resposta**, **Porquê**, **Riscos**, **Recomendações**, **O que decidir**. Para perguntas gerais, prioridades ou sugestões usa diagnostico; para o porquê de uma margem usa explicar_desvio; para comparar períodos usa o_que_aconteceu com comparar_de e comparar_ate; para comparar comerciais, obras ou linhas entre si (ou um trimestre com o do ano passado) usa comparar; para «como fecha o mês» usa previsao_mes; para «e se contratar…» ou «e se subir os preços…» usa simular_decisao (os parâmetros de custos são com simular_custos); para as comissões (regra, mês e «e se os escalões mudassem») usa comissoes (também o custo da equipa comercial contra a margem que gera); para cobranças, atrasos por cliente e entradas previstas a 30, 60 e 90 dias usa tesouraria; para a composição da taxa de estrutura usa recursos (área estrutura); para explicar como algo funciona usa manual_do_painel (e ligacoes_de para um indicador concreto)."
       : "- Curto: até 8 linhas. Listas só para enumerar (no máximo 8; diz quantos ficaram de fora). Se a pergunta pedir mais fundo, responde ao essencial e oferece a análise completa.",
     "- Números em formato português, copiados tal como as ferramentas os devolvem: 393 776 €, 38,1 %, 4,2 meses. Diz sempre se um valor é com IVA ou sem IVA.",
     "- Formatação: só **negrito**, listas com «- » ou «1. », títulos curtos em negrito numa linha sozinhos, e ligações [texto](#/...). Sem tabelas nem código.",
@@ -6703,12 +6900,14 @@ function anLimpa(r) {
   return o;
 }
 function anTools(ctx) {
-  const ord = ["resumo_empresa", "diagnostico", "manual_do_painel", "explicar_desvio", "listar_negocios", "detalhe_negocio", "o_que_aconteceu", "previsao_mes", "comparar", "propor_acao", "propor_apresentacao", "simular_custos", "simular_decisao", "obras", "comerciais", "linhas_negocio", "faturacao", "funil_comercial", "operacao", "cerebro_agentes", "recursos", "ligacoes_de", "navegar", "lembrar", "acompanhamento"];
+  // 14/12 · + comissoes (com o custo da equipa comercial) e tesouraria: 27 ferramentas; o motor da app e a Edge aceitam 28 (MAX_FERRAMENTAS)
+  const ord = ["resumo_empresa", "diagnostico", "manual_do_painel", "explicar_desvio", "listar_negocios", "detalhe_negocio", "o_que_aconteceu", "previsao_mes", "comparar", "propor_acao", "propor_apresentacao", "simular_custos", "simular_decisao", "obras", "comerciais", "comissoes", "linhas_negocio", "faturacao", "tesouraria", "funil_comercial", "operacao", "cerebro_agentes", "recursos", "ligacoes_de", "navegar", "lembrar", "acompanhamento"];
   return [...AN_TOOLS, ...AN_UI_TOOLS].sort((a, b) => ord.indexOf(a.name) - ord.indexOf(b.name)).slice(0, AN.toolsMax).map(t => ({ name: t.name, description: t.description, inputSchema: t.inputSchema || { type: "object", properties: {} },
     execute: async (input, c) => {
       const i = input && typeof input === "object" ? input : {}, st = anStep(ctx, t.passo(i));
       try { if (c && c.signal && c.signal.aborted) throw new Error("Parado.");
-        let r = t.run(i, ctx); if (!t.ui) { r = anLimpa(r); ctx.res.push({ tool: t.name, r }); AN.fontes.push(r); (r.links || []).forEach(l => AN.links.add(l.href)); }
+        // 14/12 · await: comissoes lê as RPCs das comissões (assíncronas)
+        let r = await t.run(i, ctx); if (!t.ui) { r = anLimpa(r); ctx.res.push({ tool: t.name, r }); AN.fontes.push(r); (r.links || []).forEach(l => AN.links.add(l.href)); }
         anStepOk(st, t.feito ? t.feito(r, i) : null); return r;
       } catch (e) { anStepOk(st, `${t.passo(i).replace(/…$/, "")}: erro`, true); throw new Error(e && e.message || "Erro na ferramenta."); }
     } }));
