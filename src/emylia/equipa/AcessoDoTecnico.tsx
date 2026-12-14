@@ -70,7 +70,7 @@ export function AcessoDoTecnico({ fonte, nome, emailFicha, emailPorGravar = fals
   const fora = a.tipo === "fora";
 
   return (
-    <section aria-labelledby="t-acesso-tecnico" className="space-y-3 rounded-2xl border border-border p-3 sm:p-4">
+    <section aria-labelledby="t-acesso-tecnico" className="space-y-3 rounded-2xl bg-muted/40 p-3 sm:p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 id="t-acesso-tecnico" className="flex items-center gap-2 text-[15px] font-semibold"><KeyRound className="h-4 w-4 text-primary" aria-hidden="true" />Acesso à Olyvia</h3>
         {!fonte.aLer && (
