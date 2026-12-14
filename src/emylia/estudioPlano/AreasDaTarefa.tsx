@@ -32,6 +32,8 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
   const [aEditar, setAEditar] = useState<{ nome: string; campo: "h" | "m2" | "nota"; v: string } | null>(null);
   const [abertas, setAbertas] = useState<ReadonlySet<string>>(new Set());
   const [comNota, setComNota] = useState<ReadonlySet<string>>(new Set());
+  // 14/12 (Rúben: «agora falta escolher divisões»): juntar uma divisão que não está no negócio (escrita à mão)
+  const [outra, setOutra] = useState<string | null>(null);
   // as áreas escolhidas antes de as microtarefas irem para dentro delas: repartem-se ao abrir (uma vez)
   // (a lista que se mostra: numa tarefa começada pode ainda não estar fixada na obra)
   const porDividir = mexe && !!t && !!p && porRepartir(t, listaMicro(t, ctx.S, p));
@@ -40,12 +42,23 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
   }, [porDividir, ti]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!p || !t) return null;
   const L = t.areas ?? [];
-  // só numa casa com mais de uma área (com uma, é essa). 2/12 (Rúben, 1050: «nestas tarefas não consigo escolher onde vai ser a área»):
-  // em todas as fases (antes, só na fase 1 ou nas que já tinham áreas)
-  if (medidas.length < 2 && !L.length) return null;
+  // 14/12 (Rúben: «agora falta escolher divisões»): quem planeia escolhe sempre, mesmo numa casa com uma divisão só ou nenhuma no
+  // negócio (antes, só numa casa com mais de uma). As escolhas: as divisões do negócio e as que já estão noutras tarefas do plano
+  // (ex.: as zonas do Infraspeak), e «Outra divisão» para escrever uma nova. Quem só lê vê as escolhidas, se houver.
+  if (!mexe && !L.length) return null;
+  const opcoes = opcoesDeDivisao(medidas.map((m) => m.nome), p.tasks.filter((_, i) => i !== ti).flatMap((x) => (x.areas ?? []).map((a) => a.nome)));
   const tem = (n: string) => L.some((a) => a.nome === n);
   const gravar = (novas: AreaTarefa[]) => ctx.run(() => { ctx.A.areasDaTarefa(d.id, ti, novas); });
-  const trocar = (n: string) => gravar(tem(n) ? L.filter((a) => a.nome !== n) : [...L, { nome: n }].sort((a, b) => medidas.findIndex((m) => m.nome === a.nome) - medidas.findIndex((m) => m.nome === b.nome)));
+  const lugar = (n: string) => { const i = opcoes.indexOf(n); return i < 0 ? opcoes.length : i; };
+  const trocar = (n: string) => gravar(tem(n) ? L.filter((a) => a.nome !== n) : [...L, { nome: n }].sort((a, b) => lugar(a.nome) - lugar(b.nome)));
+  const juntarOutra = () => {
+    const n = (outra ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+    setOutra(null);
+    if (!n) return;
+    const ja = [...opcoes, ...L.map((a) => a.nome)].find((x) => x.toLocaleLowerCase("pt-PT") === n.toLocaleLowerCase("pt-PT"));
+    if (ja && tem(ja)) return;
+    trocar(ja ?? n);
+  };
   const horas = horasNasAreas(t, medidas), noPlano = diasDasAreas(t, medidas);
   const somaMao = L.reduce((a, x) => a + (x.h ?? 0), 0);
   const micro = t.micro ?? [];
@@ -76,13 +89,13 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
     <section aria-labelledby={`areas-${ti}`} className="space-y-3">
       <div className="flex items-center justify-between gap-2">
         <h3 id={`areas-${ti}`} className={cn("flex items-center gap-1.5 text-sm font-semibold", dentro && "sr-only")}><Home className="h-4 w-4 text-primary" aria-hidden="true" />Onde se faz</h3>
-        {mexe && medidas.length > 1 && L.length < medidas.length && (
-          <button type="button" onClick={() => gravar([...L, ...medidas.filter((m) => !tem(m.nome)).map((m) => ({ nome: m.nome }))])}
+        {mexe && opcoes.length > 1 && opcoes.some((n) => !tem(n)) && (
+          <button type="button" onClick={() => gravar([...L, ...opcoes.filter((n) => !tem(n)).map((nome) => ({ nome }))].sort((a, b) => lugar(a.nome) - lugar(b.nome)))}
             className="min-h-9 rounded-lg px-2 text-sm font-medium text-primary hover:bg-primary/10">Casa toda</button>
         )}
       </div>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="As áreas da casa">
-        {medidas.map((m) => {
+        {opcoes.filter((n) => mexe || tem(n)).map((nome) => ({ nome })).map((m) => {
           const on = tem(m.nome);
           return (
             <button key={m.nome} type="button" aria-pressed={on} disabled={!mexe} onClick={() => trocar(m.nome)}
@@ -93,11 +106,24 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
             </button>
           );
         })}
-        {L.filter((a) => !medidas.some((m) => m.nome === a.nome)).map((a) => (
-          <button key={a.nome} type="button" aria-pressed disabled={!mexe} onClick={() => trocar(a.nome)} title="Esta área já não está no negócio"
+        {L.filter((a) => !opcoes.includes(a.nome)).map((a) => (
+          <button key={a.nome} type="button" aria-pressed disabled={!mexe} onClick={() => trocar(a.nome)} title="Não está nas divisões do negócio"
             className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-dashed border-primary px-3 text-sm font-medium text-primary">{a.nome}</button>
         ))}
+        {mexe && (outra == null ? (
+          <button type="button" onClick={() => setOutra("")}
+            className="inline-flex min-h-10 items-center gap-1 rounded-full border border-dashed border-border px-3 text-sm font-medium text-muted-foreground hover:border-primary/50 hover:text-primary">
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />Outra divisão
+          </button>
+        ) : (
+          <form className="flex min-w-0 items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); juntarOutra(); }}>
+            <input autoFocus value={outra} maxLength={40} aria-label="Nome da divisão" placeholder="Ex.: WC Suite" onChange={(e) => setOutra(e.target.value)} onBlur={juntarOutra}
+              onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOutra(null); } }}
+              className="h-10 w-40 min-w-0 rounded-full border border-input bg-background px-3 text-base sm:text-sm" />
+          </form>
+        ))}
       </div>
+      {mexe && !L.length && <p className="text-xs text-muted-foreground">Toque nas divisões onde se faz esta tarefa. Sem nenhuma, é a casa toda.</p>}
 
       {L.length > 0 ? (
         <ul className="space-y-2.5">
@@ -232,4 +258,17 @@ export function AreasDaTarefa({ ctx, d, ti, mexe, cor, dias }: { ctx: Ctx; d: Ne
       )}
     </section>
   );
+}
+
+/** 14/12: as divisões que se podem escolher numa tarefa: as do negócio e, a seguir, as que já estão noutras tarefas do plano (sem repetir,
+ *  sem olhar a maiúsculas). */
+export function opcoesDeDivisao(doNegocio: readonly string[], doPlano: readonly string[]): string[] {
+  const vistos = new Set<string>(), L: string[] = [];
+  for (const n of [...doNegocio, ...doPlano]) {
+    const k = n.trim().toLocaleLowerCase("pt-PT");
+    if (!k || vistos.has(k)) continue;
+    vistos.add(k);
+    L.push(n.trim());
+  }
+  return L;
 }

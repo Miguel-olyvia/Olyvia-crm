@@ -7,12 +7,14 @@ import type { Ctx } from "../pecas";
 import { EstudioObra } from "../estudioObra/EstudioObra";
 import { obraDeExemplo } from "../estudioObra/exemploObra";
 import { chaveSecoes, esquecerSecoes } from "./SecaoTarefa";
+import { opcoesDeDivisao } from "./AreasDaTarefa";
 
 beforeEach(() => { window.localStorage.clear(); esquecerSecoes(); });
 afterEach(() => { cleanup(); definirPessoaLigada(null); window.localStorage.clear(); esquecerSecoes(); });
 
-function montar() {
+function montar(prep?: (d: ReturnType<typeof obraDeExemplo>["d"]) => void) {
   const { S, d } = obraDeExemplo();
+  prep?.(d);
   const A = acoes(S, () => {}, (fn) => fn());
   const ctx = { S, A, run: (fn: () => void) => { fn(); r.rerender(<EstudioObra ctx={ctx} d={d} fechar={() => {}} />); }, go: (fn: () => void) => () => fn(), q: "" } as unknown as Ctx;
   const r = render(<EstudioObra ctx={ctx} d={d} fechar={() => {}} />);
@@ -97,5 +99,44 @@ describe("o painel da tarefa em secções", () => {
     expect(corpo?.hidden).toBe(true);
     fireEvent.click(b);
     expect(corpo?.hidden).toBe(false);
+  });
+});
+
+// 14/12 (Rúben: «agora falta escolher divisões»): «Onde se faz» aparece sempre a quem planeia, mesmo numa casa com uma divisão só
+describe("escolher as divisões da tarefa", () => {
+  it("as opções: as do negócio e as das outras tarefas, sem repetir", () => {
+    expect(opcoesDeDivisao(["WC Social"], ["Suite", "wc social", " Suite ", "Cozinha"])).toEqual(["WC Social", "Suite", "Cozinha"]);
+    expect(opcoesDeDivisao([], [])).toEqual([]);
+  });
+
+  it("sem nenhuma escolhida, a secção está lá («Por escolher»); escolher e escrever outra grava e fica no resumo", () => {
+    const { d } = montar();
+    abrirTarefa(/^Montagem de móveis: por começar/);
+    const ti = d.obra.plano!.tasks.findIndex((t) => t.nome === "Montagem de móveis");
+    expect(d.obra.plano!.tasks[ti].areas ?? []).toHaveLength(0);
+    expect(secao(/^Onde se faz/).textContent).toMatch(/Por escolher/);
+    fireEvent.click(secao(/^Onde se faz/));
+    const grupo = within(painel()).getByRole("group", { name: "As áreas da casa" });
+    const primeira = within(grupo).getAllByRole("button", { pressed: false })[0];
+    const nome = primeira.textContent!.trim();
+    fireEvent.click(primeira);
+    expect(d.obra.plano!.tasks[ti].areas?.map((a) => a.nome)).toEqual([nome]);
+    // outra, escrita à mão
+    fireEvent.click(within(painel()).getByRole("button", { name: /Outra divisão/ }));
+    const campo = within(painel()).getByRole("textbox", { name: "Nome da divisão" });
+    fireEvent.change(campo, { target: { value: "WC Suite" } });
+    fireEvent.submit(campo.closest("form")!);
+    expect(d.obra.plano!.tasks[ti].areas?.map((a) => a.nome)).toEqual([nome, "WC Suite"]);
+    // fechar a secção: o resumo diz as divisões
+    fireEvent.click(secao(/^Onde se faz/));
+    expect(secao(/^Onde se faz/).textContent).toContain(`${nome}, WC Suite`);
+  });
+
+  it("a divisão que está noutra tarefa do plano aparece como opção (ex.: as zonas do Infraspeak)", () => {
+    montar((d) => { const c = d.obra.plano!.tasks.find((t) => t.nome === "Canalização")!; c.areas = [{ nome: "Marquise", k: 0 }]; });
+    abrirTarefa(/^Montagem de móveis: por começar/);
+    fireEvent.click(secao(/^Onde se faz/));
+    const grupo = within(painel()).getByRole("group", { name: "As áreas da casa" });
+    expect(within(grupo).getByRole("button", { name: "Marquise", pressed: false })).toBeTruthy();
   });
 });

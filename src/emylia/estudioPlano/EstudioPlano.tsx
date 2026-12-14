@@ -886,7 +886,7 @@ function PainelTarefaDentro({ ctx, d, ti, editavel, podeAgir, dias, motivo, onde
   const lig = ligacoesDaTarefa(p.tasks, ti);
   const rLigacoes = !lig.depende.length && !lig.antes.length ? "Nenhuma"
     : [lig.depende.length ? `depende de ${lig.depende.length}` : "", lig.antes.length ? `${lig.antes.length} ${lig.antes.length === 1 ? "espera" : "esperam"} por ela` : ""].filter(Boolean).join(", ");
-  const rOnde = t.areas?.length ? t.areas.map((a) => a.nome).join(", ") : "Casa toda";
+  const rOnde = t.areas?.length ? t.areas.map((a) => a.nome).join(", ") : "Por escolher";
   return (
     <div>
       <motion.div aria-hidden="true" className="h-1.5" style={{ background: cor }} initial={reduzir ? false : { scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 0.35 }} />
