@@ -38,6 +38,7 @@ import { rhExemploAdmissaoMenuTranslations } from "@/translations/rhExemploAdmis
 import { rhExemploPortalTranslations } from "@/translations/rhExemploPortal";
 import { rhPortalRealTranslations } from "@/translations/rhPortalReal";
 import { rhExemploOrganizacaoTranslations } from "@/translations/rhExemploOrganizacao";
+import { rhExemploAssistenteTranslations } from "@/translations/rhExemploAssistente";
 import { rhExemploJustificacoesTranslations } from "@/translations/rhExemploJustificacoes";
 import { canalDenunciasTranslations } from "@/translations/canalDenuncias";
 import { canalDenunciasMinhaAreaTranslations } from "@/translations/canalDenunciasMinhaArea";
@@ -160,6 +161,11 @@ Object.keys(rhPortalRealTranslations).forEach((lang) => {
 // Página «Organização» do RH de exemplo: grupo, empresas, filiais, centros e a ligação das pessoas (`rhOrg.*`).
 Object.keys(rhExemploOrganizacaoTranslations).forEach((lang) => {
   tabelaFundida[lang] = { ...tabelaFundida[lang], ...rhExemploOrganizacaoTranslations[lang as keyof typeof rhExemploOrganizacaoTranslations] };
+});
+
+// Assistente do RH: botão com rosto e painel de conversa nas páginas de gestão do RH (`rhAssist.*`).
+Object.keys(rhExemploAssistenteTranslations).forEach((lang) => {
+  tabelaFundida[lang] = { ...tabelaFundida[lang], ...rhExemploAssistenteTranslations[lang as keyof typeof rhExemploAssistenteTranslations] };
 });
 
 // Justificar um dia com falta sugerida ou atraso: a pessoa envia, o RH decide (`rhJust.*`).
