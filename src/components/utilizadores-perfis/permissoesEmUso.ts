@@ -304,7 +304,7 @@ export const PERMISSOES_EM_USO: Readonly<Record<string, readonly string[]>> = {
 export const PERMISSOES_BMG: Readonly<Record<string, readonly string[]>> = {
   bmg: [
     "bmg.custos.ver", "bmg.edificios.editar", "bmg.edificios.ver", "bmg.manutencao.editar", "bmg.manutencao.ver",
-    "bmg.ocorrencias.aprovar_estimativa", "bmg.ocorrencias.criar", "bmg.ocorrencias.editar", "bmg.ocorrencias.ver",
+    "bmg.ocorrencias.aprovar_estimativa", "bmg.ocorrencias.criar", "bmg.ocorrencias.editar", "bmg.ocorrencias.executar", "bmg.ocorrencias.ver",
     "bmg.ocorrencias.ver_grupo_edificio",
   ],
 };

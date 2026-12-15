@@ -19,7 +19,7 @@ export const SO_EXECUCAO = "Pode executar a ocorrência (estado, material e nota
 
 type Oc = Pick<OcorrenciaResumo, "tipo" | "estado" | "pode_editar" | "pode_aprovar" | "estimativa" | "pode_executar">;
 
-/** Pode executar (estado, material, notas)? O técnico tem só isto; sem o campo no servidor, vale o pode_editar. */
+/** Pode executar (avançar o estado, material, notas)? O técnico tem só isto. */
 export const podeExecutarOc = (o: Pick<OcorrenciaResumo, "pode_editar" | "pode_executar">): boolean => o.pode_executar ?? o.pode_editar;
 /** Nem editar nem executar: ocorrência de outra empresa. */
 export const soLeitura = (o: Pick<OcorrenciaResumo, "pode_editar" | "pode_executar">): boolean => !o.pode_editar && !podeExecutarOc(o);
@@ -36,10 +36,15 @@ export function portaCorretiva(o: Oc): Porta {
   return nao("O cliente recusou a estimativa: crie uma nova versão e envie-a. Uma corretiva só arranca com a estimativa aprovada.");
 }
 
-/** Pode passar ao estado `para`? */
+const ORDEM_ESTADO: Record<EstadoOcorrencia, number> = { aberta: 0, em_curso: 1, resolvida: 2 };
+/** Recuar no fluxo (resolvida → em curso/aberta, em curso → aberta): reabrir. */
+export const recua = (de: EstadoOcorrencia, para: EstadoOcorrencia): boolean => ORDEM_ESTADO[para] < ORDEM_ESTADO[de];
+
+/** Pode passar ao estado `para`? Avançar: executar ou editar. Recuar/reabrir: só editar (BMG002 no servidor). */
 export function podeMudarPara(o: Oc, para: EstadoOcorrencia): Porta {
   if (!podeExecutarOc(o)) return nao(SO_LEITURA);
   if (o.estado === para) return nao("A ocorrência já está neste estado.");
+  if (recua(o.estado, para)) return o.pode_editar ? sim : nao("Só o responsável reabre ou recua o estado da ocorrência.");
   if (para === "em_curso" || para === "resolvida") return portaCorretiva(o);
   return sim;
 }
@@ -63,6 +68,9 @@ export function podeDecidirEstimativa(o: Oc): Porta {
   if (!o.pode_aprovar) return nao("Sem permissão para registar a aprovação do cliente.");
   return sim;
 }
+
+/** Acrescentar uma nota à linha do tempo (bmg_nota_ocorrencia). */
+export const podeNota = (o: Oc): Porta => (podeExecutarOc(o) ? sim : nao(SO_LEITURA));
 
 /** Registar material usado. */
 export function podeRegistarMaterial(o: Oc): Porta {

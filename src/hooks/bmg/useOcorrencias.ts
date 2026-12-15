@@ -122,6 +122,11 @@ export const useMudarEstadoOcorrencia = () =>
     ok: (_r, v) => (v.estado === "resolvida" ? "Ocorrência resolvida." : v.estado === "em_curso" ? "Ocorrência em curso." : "Ocorrência reaberta."),
   });
 
+export const useNotaOcorrencia = () =>
+  useEscritaBmg((v: { id: string; texto: string }) => rpcBmg<void>("bmg_nota_ocorrencia", { p_id: v.id, p_texto: v.texto }), {
+    ok: "Nota acrescentada à linha do tempo.",
+  });
+
 export const useGuardarEstimativa = () =>
   useEscritaBmg((d: { id?: string; ocorrencia_id?: string; valor: number; descricao?: string | null; enviar?: boolean }) =>
     rpcBmg<string>("bmg_guardar_estimativa", { p_dados: d }), {

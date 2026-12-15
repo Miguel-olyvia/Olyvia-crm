@@ -137,11 +137,8 @@ export interface OcorrenciaResumo {
   estimativa: EstimativaResumo | null;
   material_n: number;
   pode_editar: boolean;
-  /**
-   * Executar (mudar o estado, registar material e notas) sem editar os outros campos: o técnico. Vem quando o servidor tiver
-   * bmg.ocorrencias.executar; até lá vale o pode_editar.
-   */
-  pode_executar?: boolean;
+  /** Executar: avançar o estado, registar material e notas (bmg.ocorrencias.executar ou editar). O técnico só tem este. */
+  pode_executar: boolean;
   pode_aprovar: boolean;
 }
 
@@ -153,6 +150,8 @@ export interface PermissoesEdificio {
   orgs_criar_ocorrencia: string[];
   editar_manutencao: boolean;
   orgs_editar_manutencao: string[];
+  /** As empresas ligadas onde o utilizador executa ocorrências (executar ou editar). */
+  orgs_executar_ocorrencia?: string[];
   aprovar_estimativa: boolean;
   ver_custos: boolean;
 }

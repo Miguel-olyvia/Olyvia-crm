@@ -326,6 +326,9 @@ function verificadosIndiretamente(): Set<string> {
  * verificada no código (aí sai daqui).
  */
 const SO_NO_SERVIDOR_POR_DECIDIR: readonly string[] = [
+  // BMG fase 1: o técnico. As RPCs bmg_* verificam-na e devolvem pode_executar em cada ocorrência; o ecrã usa a flag (como
+  // ativos.custos.view), não pergunta a permissão no cliente.
+  "bmg.ocorrencias.executar",
   // 30/11: só a base a verifica (rpc_ativos_listar/opções devolvem os valores e rpc_ativo_criar/alterar exigem-na); o ecrã de Ativos lê a
   // flag `pode_ver_custos` que a lista traz e não pergunta a permissão no cliente (migration 20270132100000).
   "ativos.custos.view",

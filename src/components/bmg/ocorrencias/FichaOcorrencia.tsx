@@ -1,7 +1,7 @@
 // BMG-Services (fase 1): o detalhe de uma ocorrência numa folha lateral (DocumentSheet do Inventário real, como a ficha da viatura):
 // dados, estado (Iniciar / Resolver / Reabrir com o porquê quando não pode), o fluxo da corretiva, o material e a linha do tempo.
 // Ocorrências de outras empresas abrem só para leitura (sem pode_editar nem pode_executar), com o selo «só leitura». O técnico
-// (pode_executar sem pode_editar) só executa: Iniciar / Concluir / Reabrir com nota e o material; os outros dados ficam só de leitura.
+// (pode_executar sem pode_editar) só executa: Iniciar / Concluir, notas e material; reabrir, editar e estimativas são do responsável.
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { CircleCheck, Pencil, Play, RotateCcw } from "lucide-react";
@@ -9,25 +9,25 @@ import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { DocInfoGrid, DocSection, DocumentSheetContent } from "@/components/inventory/DocumentSheet";
-import { useMudarEstadoOcorrencia, useOcorrencia } from "@/hooks/bmg/useOcorrencias";
+import { useMudarEstadoOcorrencia, useNotaOcorrencia, useOcorrencia } from "@/hooks/bmg/useOcorrencias";
 import { ROTULO_ORIGEM, ROTULO_TIPO_OCORRENCIA, type EstadoOcorrencia, type OcorrenciaResumo } from "@/hooks/bmg/tipos";
 import { Carregando, ChipEmpresa, EmPreparacao, ErroLeitura, SeloEstadoOcorrencia, SeloPrioridade, SeloSoLeitura, fDataHora, fEur } from "../pecas";
 import { AnelSla } from "./AnelSla";
 import { BotaoPorta, EstimativaCorretiva } from "./EstimativaCorretiva";
 import { FormOcorrencia } from "./FormOcorrencia";
 import { MaterialOcorrencia } from "./MaterialOcorrencia";
-import { SO_EXECUCAO, podeExecutarOc, podeMudarPara, soLeitura } from "./regras";
+import { SO_EXECUCAO, podeExecutarOc, podeMudarPara, podeNota, soLeitura } from "./regras";
 
 const TIPO_EVENTO: Record<string, string> = {
   criada: "Registada", editada: "Alterada", estado: "Estado", estimativa: "Estimativa", aprovacao: "Decisão do cliente", material: "Material", nota: "Nota",
 };
 
-/** Os botões de estado (a execução: Iniciar / Concluir / Reabrir), com a porta da corretiva e a nota que fica na linha do tempo. */
-export function AcoesEstado({ o, nota, aoMudar }: { o: OcorrenciaResumo; nota?: string; aoMudar?: () => void }) {
+/** Os botões de estado: avançar (Iniciar / Concluir) com pode_executar; Reabrir só com pode_editar (o técnico não o vê). */
+export function AcoesEstado({ o }: { o: OcorrenciaResumo }) {
   const mudar = useMudarEstadoOcorrencia();
-  const ir = (estado: EstadoOcorrencia) => mudar.mutate({ id: o.id, estado, nota: nota?.trim() || null }, { onSuccess: () => aoMudar?.() });
+  const ir = (estado: EstadoOcorrencia) => mudar.mutate({ id: o.id, estado });
   if (o.estado === "resolvida") {
-    return <BotaoPorta porta={podeMudarPara(o, "aberta")} icone={RotateCcw} aoClicar={() => ir("aberta")}>Reabrir</BotaoPorta>;
+    return o.pode_editar ? <BotaoPorta porta={podeMudarPara(o, "aberta")} icone={RotateCcw} aoClicar={() => ir("aberta")}>Reabrir</BotaoPorta> : null;
   }
   return (
     <>
@@ -41,6 +41,7 @@ export function FichaOcorrencia({ id, verCustos, aoFechar }: { id: string; verCu
   const { detalhe, carregando, emPreparacao, erro } = useOcorrencia(id);
   const [editar, setEditar] = useState(false);
   const [nota, setNota] = useState("");
+  const acrescentarNota = useNotaOcorrencia();
   const idNota = useId();
   const o = detalhe?.ocorrencia;
   return (
@@ -58,7 +59,7 @@ export function FichaOcorrencia({ id, verCustos, aoFechar }: { id: string; verCu
           onClose={aoFechar}
           footer={o ? {
             left: <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => setEditar(true)}><Pencil className="h-4 w-4" aria-hidden="true" />{o.pode_editar ? "Editar" : "Ver dados"}</Button>,
-            right: <AcoesEstado o={o} nota={nota} aoMudar={() => setNota("")} />,
+            right: <AcoesEstado o={o} />,
           } : null}
         >
           {emPreparacao ? <EmPreparacao /> : erro ? <ErroLeitura erro={erro} /> : carregando || !o || !detalhe ? <Carregando texto="A carregar a ocorrência…" /> : (
@@ -76,12 +77,19 @@ export function FichaOcorrencia({ id, verCustos, aoFechar }: { id: string; verCu
                 o.descricao ? { label: "Descrição", value: <span className="whitespace-pre-line">{o.descricao}</span>, wide: true } : null,
               ]} />
               {!o.pode_editar && podeExecutarOc(o) ? <p className="rounded-md border bg-muted/50 px-3 py-2 text-sm">{SO_EXECUCAO}</p> : null}
-              {podeExecutarOc(o) ? (
-                <div className="space-y-1.5">
-                  <label htmlFor={idNota} className="text-sm font-medium">Nota (opcional)</label>
+              {podeNota(o).ok ? (
+                <form className="space-y-1.5" onSubmit={(e) => {
+                  e.preventDefault();
+                  const t = nota.trim();
+                  if (t) acrescentarNota.mutate({ id: o.id, texto: t }, { onSuccess: () => setNota("") });
+                }}>
+                  <label htmlFor={idNota} className="text-sm font-medium">Nota</label>
                   <Textarea id={idNota} rows={2} maxLength={2000} value={nota} onChange={(e) => setNota(e.target.value)}
-                    placeholder="O que foi feito ou porque muda de estado. Fica na linha do tempo ao Iniciar, Concluir ou Reabrir." />
-                </div>
+                    placeholder="O que foi feito, o que falta, o que se encontrou. Fica na linha do tempo." />
+                  <Button type="submit" size="sm" variant="outline" disabled={!nota.trim() || acrescentarNota.isPending}>
+                    {acrescentarNota.isPending ? "A gravar…" : "Acrescentar nota"}
+                  </Button>
+                </form>
               ) : null}
               {o.tipo === "corretiva" ? (
                 <DocSection title="Corretiva: estimativa, aprovação e execução">

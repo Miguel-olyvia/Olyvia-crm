@@ -3,12 +3,12 @@
 import { describe, expect, it } from "vitest";
 import type { EstimativaResumo, OcorrenciaResumo } from "@/hooks/bmg/tipos";
 import {
-  SO_LEITURA, estadoSla, passoCorretiva, podeDecidirEstimativa, podeEstimar, podeIniciar, podeMudarPara, podeRegistarMaterial, portaCorretiva,
+  SO_LEITURA, estadoSla, passoCorretiva, podeDecidirEstimativa, podeEstimar, podeNota, podeIniciar, podeMudarPara, podeRegistarMaterial, portaCorretiva,
 } from "./regras";
 
 type Oc = Pick<OcorrenciaResumo, "tipo" | "estado" | "pode_editar" | "pode_aprovar" | "estimativa" | "pode_executar">;
 const est = (estado: EstimativaResumo["estado"]): EstimativaResumo => ({ id: "e1", versao: 1, valor: 120, estado, enviada_em: null, decidida_em: null });
-const oc = (o: Partial<Oc> = {}): Oc => ({ tipo: "corretiva", estado: "aberta", pode_editar: true, pode_aprovar: false, estimativa: null, ...o });
+const oc = (o: Partial<Oc> = {}): Oc => ({ tipo: "corretiva", estado: "aberta", pode_editar: true, pode_executar: true, pode_aprovar: false, estimativa: null, ...o });
 
 describe("porta da corretiva", () => {
   it("sem estimativa não inicia nem resolve, e diz porquê", () => {
@@ -49,7 +49,7 @@ describe("porta da corretiva", () => {
 });
 
 describe("só leitura (ocorrências de outras empresas)", () => {
-  const alheia = oc({ tipo: "pedido", pode_editar: false });
+  const alheia = oc({ tipo: "pedido", pode_editar: false, pode_executar: false });
   it("não muda o estado, não estima e não regista material", () => {
     expect(podeIniciar(alheia)).toEqual({ ok: false, porque: SO_LEITURA });
     expect(podeEstimar({ ...alheia, tipo: "corretiva" }).porque).toBe(SO_LEITURA);
@@ -68,9 +68,14 @@ describe("técnico: executa, não edita (bmg.ocorrencias.executar)", () => {
   it("a porta da corretiva vale também para o técnico", () => {
     expect(podeIniciar({ ...tecnico, tipo: "corretiva" }).ok).toBe(false);
   });
-  it("sem o campo no servidor, executar segue o pode_editar", () => {
-    expect(podeIniciar(oc({ tipo: "pedido", pode_editar: true })).ok).toBe(true);
-    expect(podeIniciar(oc({ tipo: "pedido", pode_editar: false, pode_executar: false })).porque).toBe(SO_LEITURA);
+  it("não reabre nem recua o estado (só o responsável, BMG002 no servidor)", () => {
+    expect(podeMudarPara({ ...tecnico, estado: "resolvida" }, "aberta").ok).toBe(false);
+    expect(podeMudarPara({ ...tecnico, estado: "em_curso" }, "aberta").porque).toMatch(/Só o responsável/);
+    expect(podeMudarPara(oc({ tipo: "pedido", estado: "resolvida" }), "em_curso").ok).toBe(true);
+  });
+  it("acrescenta notas; quem não executa não", () => {
+    expect(podeNota(tecnico).ok).toBe(true);
+    expect(podeNota(oc({ pode_editar: false, pode_executar: false })).porque).toBe(SO_LEITURA);
   });
 });
 
