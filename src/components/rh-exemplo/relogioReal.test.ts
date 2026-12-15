@@ -43,6 +43,8 @@ describe("ficheiros ligados a dados reais não usam o relógio de exemplo", () =
     "novaPessoa/FormularioNovaPessoa.tsx",
     "novaPessoa/AbaRetribuicao.tsx",
     "../../pages/rh-exemplo/RhAusenciasOrganizacao.tsx",
+    "ausencias/mapaAnual/MapaFeriasAnual.tsx",
+    "ausencias/mapaAnual/sobreposicoes.ts",
     "fluxosC/DetetarHorasExtraDialog.tsx",
     "fluxosC/RegistarTempoAMaisDialog.tsx",
     "fluxosC/HorasExtraDaPessoa.tsx",

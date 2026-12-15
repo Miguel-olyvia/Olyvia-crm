@@ -6,9 +6,9 @@
  * grelha com uma linha por pessoa (ou so a pessoa escolhida, se houver uma);
  * no modo Ano, com uma pessoa escolhida, ve-se o calendario anual dela
  * (reaproveita `CalendarioAnual`, o mesmo componente da ficha individual), e
- * com "Todos" ve-se `MapaMensal` repetido doze vezes, uma por mes do ano --
- * `CalendarioAnual` e feito para uma pessoa so, e nao ha vista equivalente
- * para toda a gente. Um filtro por tipo de ausencia, comum aos dois modos,
+ * com "Todos" ve-se o mapa de ferias anual da equipa (`MapaFeriasAnual`): uma
+ * linha por pessoa, o ano inteiro, agrupado por centro, com as sobreposicoes
+ * destacadas. Um filtro por tipo de ausencia, comum aos dois modos,
  * filtra os `dias` antes de chegarem a qualquer um dos dois componentes. De
  * qualquer um se abre o detalhe do pedido, e dai se salta para a ficha da
  * pessoa.
@@ -20,8 +20,6 @@
 import { hojeIso } from "@/components/rh-exemplo/lib/assiduidade";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { format } from "date-fns";
-import { de, enUS, es, fr, pt } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { CartaoRh } from "@/components/rh-exemplo/visual/CartaoRh";
@@ -35,6 +33,7 @@ import { SemAcessoCard } from "@/components/rh-exemplo/SemAcessoCard";
 import { CalendarioAnual } from "@/components/rh-exemplo/ausencias/CalendarioAnual";
 import { LegendaMapaAusencias } from "@/components/rh-exemplo/ausencias/LegendaMapaAusencias";
 import { MapaMensal } from "@/components/rh-exemplo/ausencias/MapaMensal";
+import { MapaFeriasAnualDaEquipa } from "@/components/rh-exemplo/ausencias/mapaAnual/MapaFeriasAnual";
 import { PedidoDetalheSheet } from "@/components/rh-exemplo/ausencias/PedidoDetalheSheet";
 import { PedidosLista } from "@/components/rh-exemplo/ausencias/PedidosLista";
 import { CampoSelect } from "@/components/rh-exemplo/form/Campos";
@@ -48,9 +47,6 @@ import { usePessoas } from "@/components/rh-exemplo/hooks/usePessoas";
 import { useTranslation } from "@/hooks/useTranslation";
 import { nomeTipoAusencia } from "@/components/rh-exemplo/lib/ausencias";
 import type { EstadoPedido } from "@/components/rh-exemplo/tiposAusencias";
-
-const LOCALES: Record<string, Locale> = { en: enUS, pt, es, fr, de };
-type Locale = typeof enUS;
 
 const ESTADOS: EstadoPedido[] = [
   "pendente_chefia",
@@ -80,8 +76,7 @@ interface OrganizacaoConteudoProps {
  * tambem dentro de `AusenciasGestao.tsx`, que fornece o proprio titulo.
  */
 export function OrganizacaoConteudo({ tabParam = "tab" }: OrganizacaoConteudoProps) {
-  const { t, language } = useTranslation();
-  const locale = LOCALES[language] ?? enUS;
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get(tabParam) || "mapa";
@@ -149,18 +144,6 @@ export function OrganizacaoConteudo({ tabParam = "tab" }: OrganizacaoConteudoPro
     [pessoaAnoId, diasDaPessoaAno, diasDoMapaPorTipo],
   );
 
-  /**
-   * No modo Ano com "Todos", `CalendarioAnual` nao serve -- e feito para UMA
-   * pessoa. Em vez disso repete-se `MapaMensal` (a mesma grelha do modo Mes,
-   * todas as pessoas em linhas) doze vezes, uma por mes do ano escolhido; o
-   * proprio `MapaMensal` ja filtra os `dias` ao mes que recebe.
-   */
-  const mesesDoAno = useMemo(
-    () =>
-      Array.from({ length: 12 }, (_, indice) => `${anoCalendario}-${String(indice + 1).padStart(2, "0")}-01`),
-    [anoCalendario],
-  );
-
   const filtrados = useMemo(
     () =>
       dados.pedidos.filter(
@@ -171,10 +154,50 @@ export function OrganizacaoConteudo({ tabParam = "tab" }: OrganizacaoConteudoPro
     [dados.pedidos, filtroEstado, filtroTipo],
   );
 
+  /**
+   * O pedido aberto procura-se no historico carregado (os 500 mais recentes) e, se nao estiver la, nos pendentes (a
+   * consulta propria, sem esse limite): um pendente antigo continua a abrir-se. O hook fica como esta.
+   */
+  const procurarPedido = (id: string) =>
+    dados.pedidos.find((pedido) => pedido.id === id) ?? dados.pendentes.find((pedido) => pedido.id === id) ?? null;
+
   const pedidoSeleccionado = useMemo(
-    () => dados.pedidos.find((pedido) => pedido.id === pedidoAberto) ?? null,
-    [dados.pedidos, pedidoAberto],
+    () =>
+      pedidoAberto
+        ? (dados.pedidos.find((pedido) => pedido.id === pedidoAberto) ??
+          dados.pendentes.find((pedido) => pedido.id === pedidoAberto) ??
+          null)
+        : null,
+    [dados.pedidos, dados.pendentes, pedidoAberto],
   );
+
+  /**
+   * Os pedidos que o detalhe usa para resolver o original de uma alteracao (`pedidoOriginal`, so para mostrar as datas
+   * antigas). Quando o pedido aberto nao esta no historico (um pendente antigo, aberto a partir do mapa anual), juntam-se
+   * os pendentes que la nao estao. Com um pedido do historico fica tudo como sempre, e as accoes nunca mudam: um pedido
+   * por decidir nao pode receber alteracao, por isso `temAlteracaoPendente` nao conta para ele.
+   */
+  const pedidosDoDetalhe = useMemo(() => {
+    if (!pedidoAberto || dados.pedidos.some((pedido) => pedido.id === pedidoAberto)) return dados.pedidos;
+    const noHistorico = new Set(dados.pedidos.map((pedido) => pedido.id));
+    return [...dados.pedidos, ...dados.pendentes.filter((pedido) => !noHistorico.has(pedido.id))];
+  }, [dados.pedidos, dados.pendentes, pedidoAberto]);
+
+  /** No mapa anual: abre o pedido se estiver carregado; senao o mapa diz para o abrir na lista de Pedidos. */
+  const abrirDoMapaAnual = (pedidoId: string): boolean => {
+    if (!procurarPedido(pedidoId)) return false;
+    setPedidoAberto(pedidoId);
+    return true;
+  };
+
+  const tipoDoFiltroMapa = filtroTipoMapa ? (tipos.porId.get(filtroTipoMapa) ?? null) : null;
+  const nomeTipoMapa = tipoDoFiltroMapa ? nomeTipoAusencia(tipoDoFiltroMapa, t) : t("hr.ausencias.tipoDesconhecido");
+
+  const ligacaoPedidos = (() => {
+    const proximos = new URLSearchParams(searchParams);
+    proximos.set(tabParam, "pedidos");
+    return `?${proximos.toString()}`;
+  })();
 
   if (companyLoading || permissionsLoading) return <OlyviaLoader />;
   if (!activeCompany) return <NoOrganizationState />;
@@ -321,23 +344,17 @@ export function OrganizacaoConteudo({ tabParam = "tab" }: OrganizacaoConteudoPro
                     onAbrirPedido={setPedidoAberto}
                   />
                 ) : (
-                  <div className="space-y-4">
-                    {mesesDoAno.map((mesDoAno) => (
-                      <div key={mesDoAno} className={cn("space-y-2", MOLDURA_MAPA)}>
-                        <p className="text-sm font-bold capitalize text-violet-700 dark:text-violet-300">
-                          {format(new Date(`${mesDoAno}T12:00:00Z`), "LLLL yyyy", { locale })}
-                        </p>
-                        <MapaMensal
-                          mes={mesDoAno}
-                          dias={diasDoMapaPorTipo}
-                          tiposPorId={tipos.porId}
-                          nomePorPessoaId={nomePorPessoaId}
-                          feriados={feriados}
-                          onAbrirPedido={setPedidoAberto}
-                        />
-                      </div>
-                    ))}
-                  </div>
+                  <MapaFeriasAnualDaEquipa
+                    ano={anoCalendario}
+                    hoje={hojeIso()}
+                    pessoas={pessoas}
+                    dias={diasDoMapaPorTipo}
+                    tiposPorId={tipos.porId}
+                    feriados={feriados}
+                    tipoFiltrado={filtroTipoMapa ? nomeTipoMapa : null}
+                    onAbrirPedido={abrirDoMapaAnual}
+                    ligacaoPedidos={ligacaoPedidos}
+                  />
                 )}
               </TabsContent>
 
@@ -384,7 +401,7 @@ export function OrganizacaoConteudo({ tabParam = "tab" }: OrganizacaoConteudoPro
             nomePorPessoaId={nomePorPessoaId}
             souOAutor={minha.pessoaId === pedidoSeleccionado.pessoa_id}
             saving={dados.saving}
-            pedidos={dados.pedidos}
+            pedidos={pedidosDoDetalhe}
             permissoes={{
               aprovarChefia: hasPermission("hr.ausencias.aprovar.chefia"),
               aprovarRh: hasPermission("hr.ausencias.aprovar.rh"),
