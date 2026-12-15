@@ -188,7 +188,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
   /** Um membro: o nome, a função e as horas desta obra; quem planeia toca e abre a pessoa na janela da equipa. */
   const chipMembro = (m: string, e: EquipaObra) => {
     const t = V.de(m);
-    const h = horasDe.get(m), conteudo = <>{t && <MarcaVinculo tipo={t} curta />}{nomeDe(m)} <span className="text-muted-foreground">· {rotuloDe(m) || "sem ofício"}{h ? ` · ${horas(h)}` : ""}</span></>;
+    const h = horasDe.get(m), conteudo = <>{t && <MarcaVinculo tipo={t} curta />}<span className="min-w-0 text-left">{nomeDe(m)} <span className="text-muted-foreground">· {rotuloDe(m) || "sem ofício"}{h ? ` · ${horas(h)}` : ""}</span></span></>;
     return planeia ? (
       <button type="button" onClick={() => setGerir({ equipa: e.id, pessoa: m })} aria-label={`Editar o nome e as funções de ${nomeDe(m)}`}
         className="group inline-flex min-h-11 items-center gap-1 rounded-full bg-card px-3 py-1 text-xs hover:bg-botao-suave-hover sm:min-h-9 sm:px-2.5">
