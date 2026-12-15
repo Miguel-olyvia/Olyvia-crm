@@ -1,0 +1,17 @@
+# BASELINE Mudelar intacta — Fase 0 BMG (antes de qualquer migração 2027016*)
+# Gerado por supabase/rascunhos/TESTE-bmg-mudelar-intacta.sql via rhq.ps1 (base RH uetjghdkwbywbftedtth), 15/12/2026.
+# Última migração aplicada no ramo RH: 20270139250000 (1266 versões em schema_migrations). Corrido 2x: resultado idêntico.
+
+fn_n=2412
+fn_md5=bc0586b5965d2c0a61ca1fd83d5d4318
+pol_n=1477
+pol_md5=65559b36d9dfc80ef3a6239d4017484c
+user 38519017-6ac9-4712-a80a-300a70e9d4e8 (Mudelar/comercial): ctx_md5=3bffc5bde5abf60423dab4e9580c3100 ctx_n_perm=97
+  contagens={"anew_leads": 0, "fleet_vehicles": 0, "negocios": 23, "pessoas": 46, "products": 32431, "purchase_orders": 0, "stock_movements": 0, "stocks": 0, "suppliers": 0, "warehouses": 0}
+user eb32a180-a155-40cb-bb68-a60840a9d24d (Mudelar/supervisor_de_obra): ctx_md5=74c001f4531c7cc333041b68775b88af ctx_n_perm=46
+  contagens={"anew_leads": 0, "fleet_vehicles": 0, "negocios": 0, "pessoas": 46, "products": 32431, "purchase_orders": 293, "stock_movements": 485, "stocks": 190, "suppliers": 95, "warehouses": 3}
+user 7e50ab74-b226-4839-b23c-8ea87d003241 (Mudelar/tecnico_de_obra): ctx_md5=2ebf34655c832f34f7824404dcdb3c7e ctx_n_perm=3
+  contagens={"anew_leads": 0, "fleet_vehicles": 0, "negocios": 0, "pessoas": 0, "products": 32431, "purchase_orders": 0, "stock_movements": 0, "stocks": 0, "suppliers": 0, "warehouses": 0}
+
+# JSON bruto:
+{"fn_n": 2412, "fn_md5": "bc0586b5965d2c0a61ca1fd83d5d4318", "pol_n": 1477, "pol_md5": "65559b36d9dfc80ef3a6239d4017484c", "utilizadores": [{"uid": "38519017-6ac9-4712-a80a-300a70e9d4e8", "papel": "Mudelar/comercial", "ctx_md5": "3bffc5bde5abf60423dab4e9580c3100", "contagens": {"stocks": 0, "pessoas": 46, "negocios": 23, "products": 32431, "suppliers": 0, "anew_leads": 0, "warehouses": 0, "fleet_vehicles": 0, "purchase_orders": 0, "stock_movements": 0}, "ctx_n_perm": 97}, {"uid": "eb32a180-a155-40cb-bb68-a60840a9d24d", "papel": "Mudelar/supervisor_de_obra", "ctx_md5": "74c001f4531c7cc333041b68775b88af", "contagens": {"stocks": 190, "pessoas": 46, "negocios": 0, "products": 32431, "suppliers": 95, "anew_leads": 0, "warehouses": 3, "fleet_vehicles": 0, "purchase_orders": 293, "stock_movements": 485}, "ctx_n_perm": 46}, {"uid": "7e50ab74-b226-4839-b23c-8ea87d003241", "papel": "Mudelar/tecnico_de_obra", "ctx_md5": "2ebf34655c832f34f7824404dcdb3c7e", "contagens": {"stocks": 0, "pessoas": 0, "negocios": 0, "products": 32431, "suppliers": 0, "anew_leads": 0, "warehouses": 0, "fleet_vehicles": 0, "purchase_orders": 0, "stock_movements": 0}, "ctx_n_perm": 3}]}
