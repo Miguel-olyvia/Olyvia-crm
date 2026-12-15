@@ -48,10 +48,14 @@ function mapa(topo: string[], grupos: string[], bmg: string[] = ["bmg_edificios"
   return m;
 }
 
+/** As chaves por item do funil de obra da Mudelar (menuConfig + ROTAS_COM_MODULO), que a semente BMG desliga. */
+const OBRA_MUDELAR = ["negocios", "orcamentos", "propostas", "venda-direta", "contratos-cliente", "encomendas-cliente", "modelos-contrato", "modelos-orcamento", "modelos-proposta"];
+const semObra = (m: MapaModulos): MapaModulos => ({ ...m, ...Object.fromEntries(OBRA_MUDELAR.map((k) => [k, false])) });
+
 // Os MODS do protótipo (j13.js), com as chaves do menuConfig.
-const BMGEST = mapa(["home", "dashboard", "atividades", "cerebro", "controlo-gestao"], ["catalogo", "crm", "marketing", "inventory", "rh-exemplo", "users", "settings"]);
-const BMCLEAN = mapa(["home", "atividades"], ["inventory", "rh-exemplo", "rh-exemplo-eu"]);
-const BM24 = mapa(["home", "atividades"], ["inventory", "frota", "rh-exemplo", "rh-exemplo-eu"]);
+const BMGEST = semObra(mapa(["home", "dashboard", "atividades", "cerebro", "controlo-gestao"], ["catalogo", "crm", "marketing", "inventory", "rh-exemplo", "users", "settings"]));
+const BMCLEAN = semObra(mapa(["home", "atividades"], ["inventory", "rh-exemplo", "rh-exemplo-eu"]));
+const BM24 = semObra(mapa(["home", "atividades"], ["inventory", "frota", "rh-exemplo", "rh-exemplo-eu"]));
 
 function menuVisivel(): { topo: string[]; grupos: string[] } {
   const nav = document.querySelector("[data-app-sidebar] nav");
@@ -114,6 +118,15 @@ describe("menu por empresa (administrador)", () => {
     });
   });
 
+  it("BMGest: o CRM fica sem Negócios e as Definições sem os modelos do funil de obra", () => {
+    window.localStorage.setItem("olyvia-menu-grupos-abertos", JSON.stringify(["crm", "settings"]));
+    montar(BMGEST);
+    const rotas = Array.from(document.querySelectorAll("[data-app-sidebar] nav [data-rota]")).map((b) => b.getAttribute("data-rota"));
+    expect(rotas).toContain("/pessoas");
+    expect(rotas).toContain("/settings");
+    for (const r of ["/negocios", "/contract-templates", "/quote-templates", "/proposal-templates", "/quote-models"]) expect(rotas).not.toContain(r);
+  });
+
   it("um mapa só com bmg_* não esconde nada do que já existe", () => {
     const tudo = montar({ bmg_edificios: true });
     cleanup();
@@ -156,8 +169,24 @@ describe("rotaBloqueada (guarda das rotas)", () => {
     expect(rotaBloqueada("/rh-exemplo/documentos/modelos", soEu)).toBe("sidebar.rhExemploModulo");
   });
 
-  it("/negocios é do CRM e das Operações: basta um ligado", () => {
-    expect(rotaBloqueada("/negocios", BMGEST)).toBeNull();
-    expect(rotaBloqueada("/negocios", BMCLEAN)).not.toBeNull();
+  it("/negocios é do CRM (módulo negocios) e das Operações: basta um ligado", () => {
+    expect(rotaBloqueada("/negocios", {})).toBeNull();
+    expect(rotaBloqueada("/negocios", { negocios: false })).toBeNull(); // as Operações continuam ligadas
+    expect(rotaBloqueada("/negocios", { negocios: false, operacao: false })).toBe("sidebar.negociosEmylia");
+    expect(rotaBloqueada("/negocios", BMGEST)).not.toBeNull();
+  });
+
+  it("funil de obra da Mudelar desligado nas BMG, o resto do CRM e do Inventário não", () => {
+    expect(rotaBloqueada("/pessoas", BMGEST)).toBeNull();
+    expect(rotaBloqueada("/quotes", BMGEST)).toBe("sidebar.quotes");
+    expect(rotaBloqueada("/proposals/1", BMGEST)).toBe("sidebar.proposals");
+    expect(rotaBloqueada("/direct-sales", BMGEST)).toBe("sidebar.directSales");
+    expect(rotaBloqueada("/client-contracts", BMGEST)).toBe("sidebar.contracts");
+    expect(rotaBloqueada("/client-orders", BMCLEAN)).toBe("sidebar.inventoryClientOrders");
+    expect(rotaBloqueada("/contract-templates", BMGEST)).toBe("sidebar.contractTemplates");
+    expect(rotaBloqueada("/settings", BMGEST)).toBeNull();
+    expect(rotaBloqueada("/stocks", BMCLEAN)).toBeNull();
+    // Mudelar (mapa vazio): tudo abre
+    for (const r of ["/quotes", "/proposals", "/client-contracts", "/client-orders", "/pipeline", "/contract-templates"]) expect(rotaBloqueada(r, {})).toBeNull();
   });
 });

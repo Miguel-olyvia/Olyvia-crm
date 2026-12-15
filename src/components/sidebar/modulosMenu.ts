@@ -16,7 +16,22 @@ interface CaminhoMenu {
   prefixo: string;
   chaves: string[];
   labelKey: string;
+  /** Um caminho da lista `paths` da secção (só decide se nenhuma entrada mais concreta tiver o mesmo prefixo). */
+  daSeccao?: boolean;
 }
+
+/**
+ * Rotas do funil de obra da Mudelar que não têm entrada no menu mas abrem por endereço ou pela ficha do /pessoas, com o módulo
+ * próprio (visível por omissão; a semente BMG desliga-o). /client-orders é o endereço clássico da entrada do Inventário.
+ */
+export const ROTAS_COM_MODULO: readonly { prefixo: string; modulo: string; labelKey: string }[] = [
+  { prefixo: "/pipeline", modulo: "negocios", labelKey: "sidebar.pipeline" },
+  { prefixo: "/quotes", modulo: "orcamentos", labelKey: "sidebar.quotes" },
+  { prefixo: "/proposals", modulo: "propostas", labelKey: "sidebar.proposals" },
+  { prefixo: "/direct-sales", modulo: "venda-direta", labelKey: "sidebar.directSales" },
+  { prefixo: "/client-contracts", modulo: "contratos-cliente", labelKey: "sidebar.contracts" },
+  { prefixo: "/client-orders", modulo: "encomendas-cliente", labelKey: "sidebar.inventoryClientOrders" },
+];
 
 const semPesquisa = (to: string): string => to.split("?")[0]!.split("#")[0]!;
 
@@ -25,7 +40,7 @@ function caminhosDoMenu(): CaminhoMenu[] {
   for (const t of topLevelItems) lista.push({ prefixo: semPesquisa(t.to), chaves: [chaveTopo(t)], labelKey: t.labelKey });
   for (const s of menuSections) {
     const chave = chaveSeccao(s);
-    for (const p of s.paths) lista.push({ prefixo: p, chaves: [chave], labelKey: s.labelKey });
+    for (const p of s.paths) lista.push({ prefixo: p, chaves: [chave], labelKey: s.labelKey, daSeccao: true });
     if (s.abreDireto) lista.push({ prefixo: semPesquisa(s.abreDireto), chaves: [chave], labelKey: s.labelKey });
     const itens = [...s.items, ...(s.subSections ?? []).flatMap((x) => x.items)];
     for (const i of itens) {
@@ -36,8 +51,12 @@ function caminhosDoMenu(): CaminhoMenu[] {
       });
     }
   }
+  for (const r of ROTAS_COM_MODULO) lista.push({ prefixo: r.prefixo, chaves: [r.modulo], labelKey: r.labelKey });
   return lista;
 }
+
+let cache: CaminhoMenu[] | null = null;
+const caminhos = (): CaminhoMenu[] => (cache ??= caminhosDoMenu());
 
 const cabe = (pathname: string, prefixo: string): boolean =>
   prefixo !== "/" && (pathname === prefixo || pathname.startsWith(prefixo.endsWith("/") ? prefixo : `${prefixo}/`));
@@ -52,7 +71,7 @@ export function rotaBloqueada(pathname: string, mapa: MapaModulos): string | nul
   if (caminho === "/home" || caminho === "/") return null;
   let melhor = -1;
   let candidatos: CaminhoMenu[] = [];
-  for (const c of caminhosDoMenu()) {
+  for (const c of caminhos()) {
     if (!cabe(caminho, c.prefixo)) continue;
     if (c.prefixo.length > melhor) {
       melhor = c.prefixo.length;
@@ -60,6 +79,11 @@ export function rotaBloqueada(pathname: string, mapa: MapaModulos): string | nul
     } else if (c.prefixo.length === melhor) candidatos.push(c);
   }
   if (candidatos.length === 0) return null;
+  // Com o mesmo prefixo, a entrada concreta (item, topo, rota com módulo) decide, não a lista de caminhos da secção.
+  const concretos = candidatos.filter((c) => !c.daSeccao);
+  if (concretos.length > 0) candidatos = concretos;
   const ligado = candidatos.some((c) => c.chaves.every((k) => moduloVisivel(k, mapa)));
-  return ligado ? null : candidatos[0]!.labelKey;
+  if (ligado) return null;
+  // O nome do aviso: o da entrada mais concreta (a que tem módulo próprio, ex. «Negócios» e não «Operações»).
+  return candidatos.reduce((a, b) => (b.chaves.length > a.chaves.length ? b : a)).labelKey;
 }

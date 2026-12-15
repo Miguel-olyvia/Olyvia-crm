@@ -294,7 +294,7 @@ export const menuSections: MenuSection[] = [
     items: [
       { to: "/pessoas", icon: UsersRound, labelKey: "sidebar.people", permission: "pessoas.view", requiresNegociosAtivos: true },
       // Emylia (decisão 11, 27/10): os Negócios da Emylia desde a lead. 28/10 (noite, Rúben): o Pipeline sai do menu; /pipeline fica pelo endereço
-      { to: "/negocios", icon: Target, labelKey: "sidebar.negociosEmylia", permission: "pessoas.view", requiresNegociosAtivos: true },
+      { to: "/negocios", icon: Target, labelKey: "sidebar.negociosEmylia", permission: "pessoas.view", requiresNegociosAtivos: true, modulo: "negocios" },
       { to: "/leads/pending-submissions", icon: FileText, labelKey: "sidebar.pendingSubmissions", permission: "platform.pending_submissions.view" },
     ],
   },
@@ -349,7 +349,7 @@ export const menuSections: MenuSection[] = [
           // Permissão própria (client_orders.view): quem trabalha no armazém vê as
           // encomendas de cliente sem precisar de acesso aos contratos. Os RPCs das
           // encomendas verificam a mesma permissão.
-          { to: inv("/client-orders"), icon: ClipboardCheck, labelKey: "sidebar.inventoryClientOrders", permission: "client_orders.view", counterKey: "clientOrders" },
+          { to: inv("/client-orders"), icon: ClipboardCheck, labelKey: "sidebar.inventoryClientOrders", permission: "client_orders.view", counterKey: "clientOrders", modulo: "encomendas-cliente" },
           // Receção por código: mesma regra da rota (permissão própria receiving.view).
           { to: inv("/receiving"), icon: ScanBarcode, labelKey: "sidebar.inventoryReceiving", permission: "receiving.view", counterKey: "receiving" },
           // Fase 5.4: acesso ao ecrã só exige inventory.view — inventory.count/
@@ -475,10 +475,10 @@ export const menuSections: MenuSection[] = [
       { to: "/settings", icon: Settings, labelKey: "sidebar.settings", permission: "settings.update" },
       { to: "/smtp-management", icon: Mail, labelKey: "sidebar.smtpManagement", permission: "smtp.view" },
       { to: "/email-templates", icon: Mail, labelKey: "sidebar.emailTemplates", permission: "email_templates.view" },
-      { to: "/contract-templates", icon: BookOpen, labelKey: "sidebar.contractTemplates", permissions: ["client_contracts.view", "client_contracts.manage_templates"] },
-      { to: "/quote-templates", icon: FileCheck, labelKey: "today.quick.quotePdfTemplates", permission: "quotes.manage" },
-      { to: "/proposal-templates", icon: FileText, labelKey: "sidebar.proposalTemplates", permission: "proposals.manage" },
-      { to: "/quote-models", icon: FileCheck, labelKey: "today.quick.quoteModels", permission: "quote_templates.view" },
+      { to: "/contract-templates", icon: BookOpen, labelKey: "sidebar.contractTemplates", permissions: ["client_contracts.view", "client_contracts.manage_templates"], modulo: "modelos-contrato" },
+      { to: "/quote-templates", icon: FileCheck, labelKey: "today.quick.quotePdfTemplates", permission: "quotes.manage", modulo: "modelos-orcamento" },
+      { to: "/proposal-templates", icon: FileText, labelKey: "sidebar.proposalTemplates", permission: "proposals.manage", modulo: "modelos-proposta" },
+      { to: "/quote-models", icon: FileCheck, labelKey: "today.quick.quoteModels", permission: "quote_templates.view", modulo: "modelos-orcamento" },
       { to: "/send-failures", icon: AlertTriangle, labelKey: "sidebar.sendFailures", permission: "smtp.view" },
       { to: "/trash", icon: Trash2, labelKey: "sidebar.trash", permission: "trash.view" },
     ],
