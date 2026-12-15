@@ -285,7 +285,7 @@ export function AcessosTecnicosFora({ sb, org, empresa, tecs, equipas, origem, a
                   : "Vê só o seu dia nas obras e a sua agenda. Recebe um link e escolhe a password."}</p>}
                 {quem && erroDe(quem)}
               </div>
-            ) : <p className="text-sm text-muted-foreground">Todos os técnicos já têm conta ou acesso. Os técnicos novos criam-se no Estúdio da obra (Equipa › Subcontratados) ou no RH.</p>}
+            ) : <p className="text-sm text-muted-foreground">Todos os técnicos já têm conta ou acesso. Os técnicos novos criam-se no Estúdio da obra (Equipa › Novo subcontratado) ou no RH.</p>}
           </form>
           {aviso && <p role="status" className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-900 dark:text-amber-200">{aviso}</p>}
 

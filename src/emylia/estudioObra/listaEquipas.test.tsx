@@ -12,6 +12,7 @@ import { definirEquipasObra, type EquipaObra } from "../equipa/equipasObra";
 import {
   FILTRO_VAZIO, diasDaEquipa, filtrarEquipas, focarEquipa, oficiosDasEquipas, textoCurtoDosDias, textoDosDias, useEquipaEmFoco, type LinhaEquipa,
 } from "../equipa/listaEquipas";
+import { contagemVinculo, contratoDeHoje, definirVinculos, resumoVinculo, textoVinculo, tipoDoVinculo } from "../equipa/vinculoTecnicos";
 import { obraDeExemplo } from "./exemploObra";
 import { estadoVivo } from "./planoVivo";
 import { EquipasNaObra } from "./EquipasNaObra";
@@ -50,6 +51,44 @@ describe("as regras da lista das equipas", () => {
   });
 });
 
+describe("interno, subcontratado ou por definir (15/12)", () => {
+  const c = (tipo_contrato: string, data_inicio: string, data_fim: string | null = null, estado = "activo") => ({ tipo_contrato, estado, data_inicio, data_fim });
+  it("pelo cargo, pela entidade legal ou pelo contrato; sem nada disto, por definir", () => {
+    const hoje = "2026-12-15", mudelar = { cargo: "Oficial Principal", entidade_legal_org_id: "org-mudelar" }, so = { cargo: "Oficial Principal" };
+    expect(tipoDoVinculo({ cargo: "Subempreiteiro" }, [], hoje)).toBe("sub");
+    expect(tipoDoVinculo({ cargo: "Técnico externo", entidade_legal_org_id: "x" }, [c("sem_termo", "2020-01-01")], hoje)).toBe("sub");
+    expect(tipoDoVinculo(so, [c("prestacao_servicos", "2026-01-01")], hoje)).toBe("sub");
+    expect(tipoDoVinculo(mudelar, [], hoje)).toBe("interno");
+    expect(tipoDoVinculo(so, [c("sem_termo", "2020-01-01")], hoje)).toBe("interno");
+    // o contrato a termo que passou a data sem renovação registada (como na Mudelar) continua a dizer interno
+    expect(tipoDoVinculo(so, [c("termo_certo", "2024-01-01", "2025-01-01")], hoje)).toBe("interno");
+    expect(tipoDoVinculo(so, [c("sem_termo", "2020-01-01", null, "terminado")], hoje)).toBe("indefinido");
+    expect(tipoDoVinculo(so, [], hoje)).toBe("indefinido");
+    // dois em vigor: o mais recente
+    expect(contratoDeHoje([c("prestacao_servicos", "2025-01-01"), c("sem_termo", "2026-06-01")], hoje)?.tipo_contrato).toBe("sem_termo");
+  });
+  it("a equipa: de todos, mista ou por definir; os textos", () => {
+    const de = (id: string) => ({ a: "interno", b: "sub", c: null } as const)[id as "a" | "b" | "c"];
+    expect(resumoVinculo(["a", "b", "c"], de)).toEqual({ tipo: "mista", interno: 1, sub: 1, indefinido: 1 });
+    expect(resumoVinculo(["b", "c"], de).tipo).toBe("sub");
+    expect(resumoVinculo(["c"], de).tipo).toBe("indefinido");
+    expect(textoVinculo("sub", "Assimporgás")).toBe("Subcontratado · Assimporgás");
+    expect(textoVinculo("interno")).toBe("Interno");
+    expect(textoVinculo("indefinido")).toBe("Por definir");
+    expect(contagemVinculo({ interno: 2, sub: 1, indefinido: 0 })).toBe("2 internos · 1 subcontratado");
+  });
+  it("o filtro: internos ou subcontratados", () => {
+    const L = [
+      { ...linhaX(eqx("1", "Assimporgás", ["a"]), [], []), vinc: resumoVinculo(["a"], () => "sub") },
+      { ...linhaX(eqx("2", "BM24", ["b"]), [], []), vinc: resumoVinculo(["b"], () => "interno") },
+    ];
+    const ids = (vinculo: typeof FILTRO_VAZIO.vinculo) => filtrarEquipas(L, { ...FILTRO_VAZIO, vinculo }, (x) => x).map((l) => l.e.id);
+    expect(ids("sub")).toEqual(["1"]);
+    expect(ids("interno")).toEqual(["2"]);
+    expect(ids("todos")).toEqual(["1", "2"]);
+  });
+});
+
 describe("a lista das equipas no separador Equipa", () => {
   function montar() {
     const { S, d } = obraDeExemplo();
@@ -70,7 +109,40 @@ describe("a lista das equipas no separador Equipa", () => {
     return { naObraTec };
   }
   beforeEach(() => window.localStorage.clear());
-  afterEach(() => { cleanup(); focarEquipa(null); });
+  afterEach(() => { cleanup(); focarEquipa(null); definirVinculos(null); });
+
+  it("15/12: a marca em cada equipa e pessoa, quantos de cada nesta obra, e o filtro Todos, Internos, Subcontratados", () => {
+    const { S, d } = obraDeExemplo();
+    const p = d.obra.plano!;
+    const naObraTec = p.tasks.find((t) => t.tec && estadoVivo(t, p) !== "validada")!.tec!;
+    const comTarefas = new Set(p.tasks.map((t) => t.tec));
+    const livres = TECS.filter((x) => !comTarefas.has(x.id)).map((x) => x.id);
+    expect(livres.length).toBeGreaterThan(1);
+    definirVinculos({ [naObraTec]: "interno", [livres[0]]: "sub" });
+    const A = acoes(S, () => {}, (fn) => fn());
+    A.role("operacoes");
+    const ctx = { S, A, run: (fn: () => void) => fn(), go: (fn: () => void) => () => fn(), q: "" } as unknown as Ctx;
+    definirEquipasObra([
+      eqx("eq-obra", "Equipa da Obra", [naObraTec]),
+      eqx("eq-sub", "Assimporgás", [livres[0]]),
+      ...["BMClean", "Habitar", "Equipa 9"].map((n, i) => eqx(`eq-${i}`, n, [livres[1 + (i % (livres.length - 1))]])),
+    ], "local");
+    render(<EquipasNaObra ctx={ctx} d={d} />);
+    const cabeca = screen.getByText(/^Nesta obra/).textContent ?? "";
+    expect(cabeca).toMatch(/· 1 interno( · \d+ por definir)?$/);
+    const nesta = screen.getByRole("list", { name: "As equipas nesta obra" });
+    expect(within(nesta).getAllByTitle("Interno").length).toBeGreaterThan(0);
+    const outras = () => screen.getByRole("list", { name: "As outras equipas" });
+    expect(within(outras()).getAllByTitle("Subcontratado").length).toBeGreaterThan(0);
+    expect(within(outras()).getAllByTitle("Por definir").length).toBeGreaterThan(0);
+    // não depende só da cor: o texto está lá (no title e para o leitor de ecrã)
+    expect(screen.getByRole("button", { name: /^Assimporgás, 1 pessoa \(1 subcontratado\)\./ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Subcontratados" }));
+    expect(within(outras()).getByText("Assimporgás")).toBeTruthy();
+    expect(within(outras()).queryByText("BMClean")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Todos" }));
+    expect(within(outras()).getByText("BMClean")).toBeTruthy();
+  });
 
   it("primeiro quem está nesta obra; as outras numa lista de uma coluna, com «Trazer» por equipa", () => {
     montar();

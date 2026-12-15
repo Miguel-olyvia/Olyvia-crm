@@ -22,6 +22,9 @@ import { faseDosMateriais } from "../planoObra";
 import { LINHA_DEMOLICAO } from "../entulho";
 import { dataCurta, isoDia } from "../planoObra";
 import { useEquipaEmFoco } from "../equipa/listaEquipas";
+import { equipaDe } from "../equipa/equipasObra";
+import { useVinculos } from "../equipa/vinculoTecnicos";
+import { MarcaVinculo } from "../equipa/MarcaVinculo";
 import { blocosForaDaObra, obrasDosTecnicos } from "../preparacaoObra";
 import { materiaisPorFase, partesDoFeito } from "../obraOps";
 import { porEncomendarDe } from "../encomendasAjuste";
@@ -597,6 +600,8 @@ export function AgendaEquipa({ ctx, d, dias, ir }: { ctx: Ctx; d: Negocio; dias:
   const [ini, setIni] = useState(() => segundaDe(antesDoArranque(p) ? arranqueDe(p)?.dia ?? hoje : hoje));
   const semana = Array.from({ length: 5 }, (_, j) => ini + j).filter((k) => k < dias.length);
   const pessoas = [...new Set(p.tasks.map((t) => t.tec).filter((x): x is string => !!x))];
+  // 15/12: Interno, Subcontratado ou Por definir, ao lado do nome (a empresa do subcontratado é a equipa dele)
+  const V = useVinculos(pessoas);
   // 14/12: o rato numa equipa (As equipas, mais abaixo) pinta aqui os dias desta semana em que ela está ocupada
   const foco = useEquipaEmFoco();
   const focoDia = (k: number) => (foco && dias[k] ? foco.dia(isoDia(dias[k])) : "livre");
@@ -637,7 +642,7 @@ export function AgendaEquipa({ ctx, d, dias, ir }: { ctx: Ctx; d: Negocio; dias:
             const fora = blocosForaDaObra(tec, semana.map((k) => dias[k]), obras, deFerias);
             return (
               <div key={tec} className="grid grid-cols-[172px_repeat(5,1fr)] border-b border-border last:border-b-0">
-                <div className="flex items-center gap-2 px-3 py-2"><AvatarTec id={tec} tam="h-8 w-8" /><span className="min-w-0"><span className="block truncate text-sm font-medium">{primeiro(nomeTec(tec))}</span><span className="block truncate text-xs text-muted-foreground" title={rotuloOficios(TECS.find((x) => x.id === tec) ?? { sk: "" })}>{funcaoNaObra(TECS.find((x) => x.id === tec))}</span></span></div>
+                <div className="flex items-center gap-2 px-3 py-2"><AvatarTec id={tec} tam="h-8 w-8" /><span className="min-w-0"><span className="flex min-w-0 items-center gap-1"><span className="truncate text-sm font-medium">{primeiro(nomeTec(tec))}</span>{V.de(tec) && <MarcaVinculo tipo={V.de(tec)!} empresa={equipaDe(tec)?.nome} curta />}</span><span className="block truncate text-xs text-muted-foreground" title={rotuloOficios(TECS.find((x) => x.id === tec) ?? { sk: "" })}>{funcaoNaObra(TECS.find((x) => x.id === tec))}</span></span></div>
                 {semana.map((k, j) => {
                   // 25/11 (revisão, 1048): a acabada só ocupa até ao dia em que acabou (os dias que sobraram ficam livres)
                   const aqui = p.tasks.map((t, ti) => ({ t, ti })).filter(({ t }) => { const v = estadoVivo(t, p), fim = v === "validada" || v === "feita" ? Math.min(t.dia + t.dur, Math.max(t.dia + 1, fimFeito(t))) : t.dia + t.dur; return t.tec === tec && k >= t.dia && k < fim; });

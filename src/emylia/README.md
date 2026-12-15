@@ -371,7 +371,7 @@ Duas abas novas no grupo **Recursos Humanos** (Gestão): **Técnicos** e **Agend
 
 ## Subcontratados no Estúdio da obra (28/11/2026)
 
-No separador **Equipa** do Estúdio da obra, o botão **Subcontratados** (`estudioObra/NovaPessoaNaObra.tsx`) pergunta primeiro como criar:
+No separador **Equipa** do Estúdio da obra, o botão **Novo subcontratado** (até 15/12 «Subcontratados»; `estudioObra/NovaPessoaNaObra.tsx`) pergunta primeiro como criar:
 
 - **Criação rápida** (o pedido do cliente: «1 empresa subcontratada, 2 técnicos da empresa»):
   - **Empresa:** uma lista com as equipas de obra que já existem e, no fim, «+ Criar empresa…» (campo com o nome). A empresa é uma equipa de obra (`equipa/equipasObra.ts`, `neg_equipas_guardar`).
@@ -411,8 +411,18 @@ Rúben, na 1056: «temos de pôr as equipas também mais bonito e interativo, um
   (`focarEquipa` e `useEquipaEmFoco` em `equipa/listaEquipas.ts`). A semana diz porquê quando ninguém tem tarefas.
 - As regras puras (ofícios, dias, filtros, ordem) estão em `equipa/listaEquipas.ts`. Nenhuma leitura nova à base: usa as equipas, os
   técnicos e a ocupação que a página já tem.
-- **Por fazer:** o filtro «internas ou subcontratadas» precisa de um campo na equipa (hoje nada as distingue). Arrastar uma equipa para
-  uma tarefa do plano ficou para depois.
+- **Interno ou subcontratado (15/12).** Rúben: «precisamos identificar quem é externo de quem é interno, ou seja contratados e sub».
+  Cada equipa e cada pessoa tem a marca **Interno** (crachá, azul), **Subcontratado · empresa** (aperto de mão, laranja) ou **Por
+  definir** (interrogação, cinzento); o texto está sempre lá (ou no title e para o leitor de ecrã, na forma curta). A regra está em
+  `equipa/vinculoTecnicos.ts`: subcontratado pelo cargo (subempreiteiro, subcontratado, externo, prestador) ou pelo contrato de prestação
+  de serviços em vigor; interno pela entidade legal preenchida no RH ou por um contrato de trabalho; o resto, por definir. A empresa do
+  subcontratado é a equipa dele. Lê-se só o cargo, a entidade legal e os contratos dos técnicos (uma vez, partilhado pela lista, a janela
+  da equipa e a semana de cada pessoa); sem permissão para os contratos, não aparece marca nem filtro. «Nesta obra» diz quantos de cada;
+  os chips «Todos», «Internos» e «Subcontratados» filtram as outras equipas. O botão que cria subcontratados passou a «Novo subcontratado».
+  Na Mudelar do testarh (15/12): 8 internos e 11 por definir dos 19 técnicos; os 11 entraram pela criação rápida (só o núcleo, cargo
+  «Oficial Principal»). Para ficarem «Subcontratado»: criar no RH o cargo «Subempreiteiro» (já previsto em «Subcontratados no Estúdio da
+  obra») e pô-lo nessas pessoas; a criação rápida passa a usá-lo sozinha.
+- **Por fazer:** arrastar uma equipa para uma tarefa do plano ficou para depois.
 - No telemóvel abre de baixo e ocupa o ecrã. Fecha com o X, Esc ou um toque fora.
 - Testes: `estudioObra/gerirEquipa.test.tsx`.
 

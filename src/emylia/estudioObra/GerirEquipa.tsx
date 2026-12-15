@@ -27,6 +27,8 @@ import { orgDoModoReal } from "../acessosPortal";
 import { arvoreDaEquipa, guardarEquipasObra, lerEquipasObra, useEquipasObra, type EquipaObra } from "../equipa/equipasObra";
 import type { FichaTecnico } from "../equipa/tecnicos";
 import { oficiosDe } from "../equipa/listaEquipas";
+import { useVinculos } from "../equipa/vinculoTecnicos";
+import { MarcaVinculo } from "../equipa/MarcaVinculo";
 import { juntarNaEquipa, procurarCandidatos, renomearEquipa, textoLivre, tirarDaEquipa, type Candidato } from "../equipa/gerirEquipa";
 import {
   cargoParaRapida, criarTecnicoNoRh, FichaDoTecnico, FuncoesDoTecnico, iniciais, nomeDaFuncao, nomeDoTecnico, type OficioEscolha,
@@ -177,6 +179,8 @@ function VistaEquipa({ e, nomes, diasOcupados, abrirPessoa, juntar, criar, fecha
   const [aGravar, setAGravar] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const linhas = arvoreDaEquipa(e).flatMap(({ id, tecnicos }) => [{ id, chefe: null as string | null }, ...tecnicos.map((t) => ({ id: t, chefe: id }))]);
+  // 15/12: Interno, Subcontratado (a empresa é esta equipa) ou Por definir
+  const V = useVinculos(linhas.map((x) => tecDe(x.id)?.id ?? x.id));
   const gravar = async (L: EquipaObra[], ok: string) => {
     setAGravar(true); setErro(null);
     const r = await gravarEquipas(L);
@@ -224,6 +228,7 @@ function VistaEquipa({ e, nomes, diasOcupados, abrirPessoa, juntar, criar, fecha
                     <Avatar nome={n} apagado={!t} />
                     <div className="min-w-0 flex-1 space-y-1">
                       <p className="text-[15px] font-medium leading-tight">{n}{chefe && <span className="text-xs font-normal text-muted-foreground"> · técnico de {primeiro(nomeDe(chefe))}</span>}</p>
+                      {V.de(t?.id ?? id) && <MarcaVinculo tipo={V.de(t?.id ?? id)!} empresa={e.nome} />}
                       <Etiquetas oficios={oficiosDe(t, nomes)} />
                       <p className="text-xs"><Livre dias={dias} /></p>
                     </div>
@@ -320,6 +325,7 @@ function JuntarExistentes({ e, nomes, equipas, diasOcupados }: { e: EquipaObra; 
   }, [pessoas, equipas, e.id, e.membros, diasOcupados, nomes]);
   const achados = useMemo(() => procurarCandidatos(candidatos, q), [candidatos, q]);
   const vistos = achados.slice(0, POR_PAGINA * mais);
+  const V = useVinculos(vistos.map((c) => c.id));
 
   const juntar = async (c: Candidato) => {
     setAGravar(c.id); setErro(null);
@@ -357,6 +363,7 @@ function JuntarExistentes({ e, nomes, equipas, diasOcupados }: { e: EquipaObra; 
                 <Avatar nome={c.nome} apagado={!c.tecnico} />
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="text-[15px] font-medium leading-tight">{c.nome}</p>
+                  {V.de(c.id) && <MarcaVinculo tipo={V.de(c.id)!} empresa={c.equipa?.nome} />}
                   {c.tecnico ? <Etiquetas oficios={c.oficios} /> : <p className="text-xs text-muted-foreground">{c.cargo ? `${c.cargo} · ` : ""}não é técnico de obra</p>}
                   <p className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
                     {c.tecnico && <Livre dias={c.diasOcupados} />}

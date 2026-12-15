@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from "react";
 import { rotuloOficios, type FichaTecnico } from "./tecnicos";
 import type { EquipaObra } from "./equipasObra";
+import type { ResumoVinculo } from "./vinculoTecnicos";
 
 /** Os ofícios do técnico pelos perfis do Catálogo (há nomes com « · » dentro: «Pladurista · tetos e divisórias»); sem perfis, o rótulo. */
 export function oficiosDe(t: FichaTecnico | undefined, nomes: ReadonlyMap<string, string>): string[] {
@@ -37,6 +38,8 @@ export interface LinhaEquipa {
   horas: number;
   /** Entrou na obra como reserva (sem tarefas). */
   reserva: boolean;
+  /** 15/12: quantos internos, subcontratados e por definir (sem ele, ainda não se sabe). */
+  vinc?: ResumoVinculo;
 }
 
 export const naObra = (l: LinhaEquipa) => l.tarefas > 0 || l.reserva;
@@ -50,9 +53,11 @@ export interface FiltroEquipas {
   oficio: string | null;
   /** «livres»: as mais livres primeiro; senão, a ordem das equipas. */
   ordem: "equipas" | "livres";
+  /** 15/12: só as equipas com internos, ou com subcontratados. */
+  vinculo: "todos" | "interno" | "sub";
 }
-export const FILTRO_VAZIO: FiltroEquipas = { q: "", livres: false, oficio: null, ordem: "equipas" };
-export const temFiltro = (f: FiltroEquipas) => !!f.q.trim() || f.livres || !!f.oficio;
+export const FILTRO_VAZIO: FiltroEquipas = { q: "", livres: false, oficio: null, ordem: "equipas", vinculo: "todos" };
+export const temFiltro = (f: FiltroEquipas) => !!f.q.trim() || f.livres || !!f.oficio || f.vinculo !== "todos";
 
 export const semAcento = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
@@ -62,6 +67,7 @@ export function filtrarEquipas(L: readonly LinhaEquipa[], f: FiltroEquipas, nome
   const out = L.filter((l) => {
     if (f.livres && (diasPresos(l) > 0 || !l.dias.length)) return false;
     if (f.oficio && !l.oficios.includes(f.oficio)) return false;
+    if (f.vinculo !== "todos" && !l.vinc?.[f.vinculo]) return false;
     if (!palavras.length) return true;
     const texto = semAcento([l.e.nome, ...l.oficios, ...l.e.membros.map(nomeDe)].join(" "));
     return palavras.every((p) => texto.includes(p));

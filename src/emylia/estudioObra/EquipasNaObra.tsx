@@ -11,6 +11,9 @@
 //  · Procurar, «Livres nestes dias», o ofício e «Mais livres primeiro». O rato numa equipa pinta, na semana de cada pessoa (em cima), os dias
 //    em que ela está ocupada (listaEquipas.ts: focarEquipa).
 //  · Tudo do que a página já tem (as equipas, os técnicos, a ocupação das outras obras): nenhuma leitura nova à base.
+// 15/12 (Rúben: «precisamos identificar quem é externo de quem é interno, ou seja contratados e sub»): a marca Interno, Subcontratado ou
+//  Por definir em cada equipa e pessoa, quantos de cada em «Nesta obra» e o filtro «Todos», «Internos», «Subcontratados»
+//  (equipa/vinculoTecnicos.ts: o cargo e o contrato do RH, uma leitura leve só dos técnicos).
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, ChevronDown, CornerDownRight, KeyRound, Pencil, Plus, Search, UserPlus, Users, X } from "lucide-react";
@@ -29,6 +32,8 @@ import {
   type DiaEquipa, type FiltroEquipas, type LinhaEquipa,
 } from "../equipa/listaEquipas";
 import { AvatarTec } from "../AcompanhamentoObra";
+import { contagemVinculo, resumoVinculo, useVinculos } from "../equipa/vinculoTecnicos";
+import { MarcaVinculo } from "../equipa/MarcaVinculo";
 import { useReduzir } from "../movimento";
 import { dataDoDia, estadoVivo, nomeNoPlano } from "./planoVivo";
 import { isoDia } from "../planoObra";
@@ -152,6 +157,11 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
     for (const t of p.tasks) if (t.tec) h.set(t.tec, (h.get(t.tec) ?? 0) + (t.h || t.dur * 8));
     return h;
   }, [p, p.tasks]); // eslint-disable-line react-hooks/exhaustive-deps
+  const emEquipa = new Set(ativas.flatMap((e) => e.membros));
+  const soltos = [...new Set(p.tasks.map((t) => t.tec).filter((x): x is string => !!x))].filter((m) => !emEquipa.has(m));
+  const V = useVinculos([...emEquipa, ...soltos]);
+  /** A empresa do subcontratado: a equipa onde está. */
+  const empresaDe = (m: string) => ativas.find((e) => e.membros.includes(m))?.nome ?? null;
   const tarefasDe = (e: EquipaObra) => p.tasks.filter((t) => t.tec && e.membros.includes(t.tec) && estadoVivo(t, p) !== "validada").length;
   const linhas: LinhaEquipa[] = ativas.map((e) => ({
     e,
@@ -160,13 +170,13 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
     tarefas: tarefasDe(e),
     horas: e.membros.reduce((a, m) => a + (horasDe.get(m) ?? 0), 0),
     reserva: (d.obra.equipasReserva ?? []).includes(e.id),
+    ...(V.pronto ? { vinc: resumoVinculo(e.membros, V.de) } : {}),
   }));
   const nestaObra = linhas.filter(naObra);
   const outras = linhas.filter((l) => !naObra(l));
-  const emEquipa = new Set(ativas.flatMap((e) => e.membros));
-  const soltos = [...new Set(p.tasks.map((t) => t.tec).filter((x): x is string => !!x))].filter((m) => !emEquipa.has(m));
   const naObraPessoas = new Set([...nestaObra.flatMap((l) => l.e.membros), ...soltos]);
   const naObraHoras = [...naObraPessoas].reduce((a, m) => a + (horasDe.get(m) ?? 0), 0);
+  const naObraVinculo = V.pronto ? contagemVinculo(resumoVinculo([...naObraPessoas], V.de)) : "";
   const [filtro, setFiltro] = useState<FiltroEquipas>(FILTRO_VAZIO);
   const mostradas = filtrarEquipas(outras, filtro, nomeDe);
   const oficiosFiltro = oficiosDasEquipas(outras);
@@ -177,7 +187,8 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
 
   /** Um membro: o nome, a função e as horas desta obra; quem planeia toca e abre a pessoa na janela da equipa. */
   const chipMembro = (m: string, e: EquipaObra) => {
-    const h = horasDe.get(m), conteudo = <>{nomeDe(m)} <span className="text-muted-foreground">· {rotuloDe(m) || "sem ofício"}{h ? ` · ${horas(h)}` : ""}</span></>;
+    const t = V.de(m);
+    const h = horasDe.get(m), conteudo = <>{t && <MarcaVinculo tipo={t} curta />}{nomeDe(m)} <span className="text-muted-foreground">· {rotuloDe(m) || "sem ofício"}{h ? ` · ${horas(h)}` : ""}</span></>;
     return planeia ? (
       <button type="button" onClick={() => setGerir({ equipa: e.id, pessoa: m })} aria-label={`Editar o nome e as funções de ${nomeDe(m)}`}
         className="group inline-flex min-h-11 items-center gap-1 rounded-full bg-card px-3 py-1 text-xs hover:bg-botao-suave-hover sm:min-h-9 sm:px-2.5">
@@ -260,13 +271,14 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
         className={cn("rounded-xl transition-colors duration-150 motion-reduce:transition-none", naObra(l) ? "bg-primary/[0.06] hover:bg-primary/[0.09]" : "bg-muted/40 hover:bg-muted/70")}>
         <div className="flex items-center gap-1 p-1.5 sm:gap-2">
           <button type="button" aria-expanded={abertaAqui} aria-controls={id} onClick={() => setAberta(abertaAqui ? null : e.id)} onFocus={() => foco(l)} onBlur={() => foco(null)}
-            aria-label={`${e.nome}, ${pessoas}. ${textoDosDias(l.dias)}`}
+            aria-label={`${e.nome}, ${pessoas}${l.vinc ? ` (${contagemVinculo(l.vinc)})` : ""}. ${textoDosDias(l.dias)}`}
             className="flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-1.5 py-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:gap-3">
             <Avatares ids={e.membros} />
             <span className="min-w-0 flex-1">
               <span className="flex min-w-0 items-baseline gap-2">
                 <span className="truncate text-[15px] font-semibold">{e.nome}</span>
                 <span className="shrink-0 text-xs text-muted-foreground max-sm:hidden">{pessoas}</span>
+                {l.vinc && <><MarcaVinculo tipo={l.vinc.tipo} className="max-sm:hidden" /><MarcaVinculo tipo={l.vinc.tipo} curta className="sm:hidden" /></>}
               </span>
               <span className="mt-1 flex min-w-0 flex-wrap items-center gap-1">
                 {naObra(l)
@@ -328,7 +340,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
         </div>
         {planeia && (
           <div className="flex flex-wrap gap-1.5 sm:gap-2">
-            <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", SUAVE)} onClick={() => setNovaPessoa(true)}><UserPlus className="mr-1.5 h-4 w-4" aria-hidden="true" />Subcontratados</Button>
+            <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", SUAVE)} onClick={() => setNovaPessoa(true)}><UserPlus className="mr-1.5 h-4 w-4" aria-hidden="true" />Novo subcontratado</Button>
             {/* 4/12 (Rúben: «porque não temos a tab de equipas pronta a criar acessos à plataforma»): os acessos vivem em Equipas de obra */}
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", SUAVE)} aria-label="Acessos à Olyvia" onClick={() => irPara("/equipas-obra#acessos")}><KeyRound className="mr-1.5 h-4 w-4" aria-hidden="true" />Acessos<span className="max-sm:hidden">&nbsp;à Olyvia</span></Button>
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full text-primary hover:text-primary", SUAVE)} onClick={() => setEditar("nova")}><Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />Nova equipa</Button>
@@ -364,7 +376,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
       {/* primeiro, quem já está nesta obra */}
       {nestaObra.length > 0 || soltos.length > 0 ? (
         <div className="space-y-2">
-          <p className="text-sm font-semibold">Nesta obra <span className="font-normal text-muted-foreground">· {naObraPessoas.size} {naObraPessoas.size === 1 ? "pessoa" : "pessoas"}{naObraHoras > 0 ? ` · ${horas(naObraHoras)}` : ""}</span></p>
+          <p className="text-sm font-semibold">Nesta obra <span className="font-normal text-muted-foreground">· {naObraPessoas.size} {naObraPessoas.size === 1 ? "pessoa" : "pessoas"}{naObraHoras > 0 ? ` · ${horas(naObraHoras)}` : ""}{naObraVinculo ? ` · ${naObraVinculo}` : ""}</span></p>
           <ul className="space-y-1.5" aria-label="As equipas nesta obra">
             {nestaObra.map(linha)}
             {soltos.length > 0 && (
@@ -375,6 +387,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
                     <li key={m} className="inline-flex min-h-9 items-center gap-2 rounded-full bg-card py-1 pl-1 pr-3 text-xs">
                       <AvatarTec id={m} tam="h-7 w-7" />
                       <span><span className="font-medium">{nomeDe(m)}</span> <span className="text-muted-foreground">· {rotuloDe(m) || "sem ofício"} · {horas(horasDe.get(m) ?? 0)}</span></span>
+                      {V.de(m) && <MarcaVinculo tipo={V.de(m)!} empresa={empresaDe(m)} />}
                     </li>
                   ))}
                 </ul>
@@ -400,6 +413,9 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
                   className="h-11 w-full rounded-full border border-input bg-background pl-10 pr-3 text-[15px] outline-none transition-shadow placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25" />
               </label>
               <div role="group" aria-label="Filtrar e ordenar as equipas" className="flex items-center gap-1.5 sm:flex-wrap max-sm:-mx-1 max-sm:w-[calc(100%+0.5rem)] max-sm:overflow-x-auto max-sm:px-1 max-sm:pb-1">
+                {V.pronto && (["todos", "interno", "sub"] as const).map((k) => (
+                  <Chip key={k} on={filtro.vinculo === k} onClick={() => setFiltro((f) => ({ ...f, vinculo: k }))}>{{ todos: "Todos", interno: "Internos", sub: "Subcontratados" }[k]}</Chip>
+                ))}
                 <Chip on={filtro.livres} onClick={() => setFiltro((f) => ({ ...f, livres: !f.livres }))}>Livres nestes dias</Chip>
                 <Chip on={filtro.ordem === "livres"} onClick={() => setFiltro((f) => ({ ...f, ordem: f.ordem === "livres" ? "equipas" : "livres" }))}>Mais livres primeiro</Chip>
                 {oficiosFiltro.length > 1 && (

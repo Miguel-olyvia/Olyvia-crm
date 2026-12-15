@@ -13,7 +13,7 @@ const PESSOAS = [
 ];
 vi.mock("@/hooks/usePessoas", () => ({ usePessoas: () => ({ pessoas: PESSOAS, loading: false, error: null, criarPessoa }) }));
 vi.mock("@/hooks/useCargos", () => ({ useCargos: () => ({ cargos: [{ id: "c-sub", nome: "Subempreiteiro", activo: true, tecnico_obra: true }], oficios: [], isLoading: false }) }));
-vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: "org-1" } }) }));
+vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: "org-1" } }), useCompanyOpcional: () => ({ activeCompany: { id: "org-1" } }) }));
 vi.mock("@/lib/hr/hrDb", () => {
   const consulta = { select: () => consulta, eq: () => consulta, update: () => consulta, maybeSingle: async () => ({ data: null, error: null }) };
   return { hrRpc: (n: string, a: unknown) => hrRpc(n, a), hrFrom: () => consulta, exigirLinhasGravadas: (r: unknown) => r };
