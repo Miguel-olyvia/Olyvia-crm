@@ -4,9 +4,15 @@ export const bmgNavTranslations: Record<string, Record<string, string>> = {
   en: {
     'bmg.moduloInexistente': '"{modulo}" is not available in {empresa}',
     'bmg.estaEmpresa': 'this company',
+    'sidebar.edificios': 'Buildings',
+    'sidebar.edificiosCarteira': 'Portfolio',
+    'sidebar.edificiosOcorrencias': 'Incidents',
   },
   pt: {
     'bmg.moduloInexistente': '«{modulo}» não existe em {empresa}',
     'bmg.estaEmpresa': 'esta empresa',
+    'sidebar.edificios': 'Edifícios',
+    'sidebar.edificiosCarteira': 'Carteira',
+    'sidebar.edificiosOcorrencias': 'Ocorrências',
   },
 };

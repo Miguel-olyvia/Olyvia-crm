@@ -14,6 +14,7 @@ import { FornecedorFonteDenunciasReal } from "@/components/canal-denuncias/hooks
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { NaoAoTecnicoFora, SoTecnicoFora } from "@/components/SoTecnicoFora";
+import { GuardaModuloBmg } from "@/components/bmg/GuardaModuloBmg";
 // O interruptor do novo Inventário (VITE_INVENTARIO_CLASSICO=1 desliga-o): ligado, as 9 rotas clássicas levam ao separador.
 import { INVENTARIO_NOVO_ATIVO } from "./pages/inventario-novo/separadores";
 import { RedirecionarParaSeparador } from "./pages/inventario-novo/RedirecionarParaSeparador";
@@ -69,6 +70,7 @@ const InventarioNovo = lazyPagina(() => import("./pages/inventario-novo/Inventar
 const StockMovements = lazyPagina(() => import("./pages/StockMovements"));
 const Warehouses = lazyPagina(() => import("./pages/Warehouses"));
 const Frota = lazyPagina(() => import("./pages/frota/Frota"));
+const Edificios = lazyPagina(() => import("./pages/edificios/Edificios"));
 const PurchaseOrders = lazyPagina(() => import("./pages/PurchaseOrders"));
 const Receiving = lazyPagina(() => import("./pages/Receiving"));
 const ClientOrders = lazyPagina(() => import("./pages/ClientOrders"));
@@ -207,6 +209,7 @@ registarPrecarga({
   "/pessoas": PessoasCrm, "/pipeline": PessoasPipeline, "/controlo-gestao": ControloGestao, "/dashboard": Dashboard,
   "/atividades": Atividades, "/equipas-obra": EquipasObra, "/utilizadores-perfis": UtilizadoresPerfis,
   "/ativos": Ativos, "/frota": Frota, "/inventory/novo": InventarioNovo, "/monitorizacao": Monitorizacao,
+  "/edificios": Edificios,
 });
 
 const queryClient = new QueryClient({
@@ -439,6 +442,13 @@ const App = () => (
                       <Route path="/frota/relatorios" element={<ProtectedRoute permissions={["fleet.view", "fleet.self"]}><Frota key="relatorios" ecra="relatorios" /></ProtectedRoute>} />
                       <Route path="/frota/atividade" element={<ProtectedRoute permissions={["fleet.view", "fleet.self"]}><Frota key="atividade" ecra="atividade" /></ProtectedRoute>} />
                       <Route path="/frota/ligacoes" element={<ProtectedRoute permissions={["fleet.view", "fleet.self"]}><Frota key="ligacoes" ecra="ligacoes" /></ProtectedRoute>} />
+                      {/* BMG-Services (fase 1): Edifícios. Só abre com o módulo bmg_edificios ligado na empresa (GuardaModuloBmg: na Mudelar volta a /home). */}
+                      <Route element={<GuardaModuloBmg modulo="bmg_edificios"><Outlet /></GuardaModuloBmg>}>
+                        <Route path="/edificios" element={<Navigate to="/edificios/carteira" replace />} />
+                        <Route path="/edificios/carteira" element={<ProtectedRoute permission="bmg.edificios.ver"><Edificios key="carteira" ecra="carteira" /></ProtectedRoute>} />
+                        <Route path="/edificios/ocorrencias" element={<ProtectedRoute permission="bmg.ocorrencias.ver"><Edificios key="ocorrencias" ecra="ocorrencias" /></ProtectedRoute>} />
+                        <Route path="/edificios/:id" element={<ProtectedRoute permission="bmg.edificios.ver"><Edificios key="ficha" ecra="ficha" /></ProtectedRoute>} />
+                      </Route>
                       <Route path="/purchase-orders" element={INVENTARIO_NOVO_ATIVO ? <RedirecionarParaSeparador /> : <ProtectedRoute permission="purchase_orders.view"><PurchaseOrders /></ProtectedRoute>} />
                       {/* Receção por código (Fase 2): permissão própria receiving.view (categoria 'receiving'). O servidor exige ainda purchase_orders.view OU .receive para consultar (rpc_receiving_lookup) e receiving.receive + purchase_orders.receive + inventory.edit para receber (can_receive / rpc_receive_by_code); sem isso o ecrã fica em modo consulta. */}
                       <Route path="/receiving" element={INVENTARIO_NOVO_ATIVO ? <RedirecionarParaSeparador /> : <ProtectedRoute permission="receiving.view"><Receiving /></ProtectedRoute>} />

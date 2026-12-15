@@ -92,21 +92,21 @@ describe("menu por empresa (administrador)", () => {
   it("BMGest: o topo e os grupos da sede", () => {
     expect(montar(BMGEST)).toEqual({
       topo: ["/home", "/dashboard", "/atividades", "/cerebro", "/controlo-gestao"],
-      grupos: ["Catálogo e custos", "CRM", "Marketing", "Inventário", "Recursos Humanos", "Utilizadores", "Definições"],
+      grupos: ["Catálogo e custos", "CRM", "Marketing", "Inventário", "Edifícios", "Recursos Humanos", "Utilizadores", "Definições"],
     });
   });
 
   it("BMClean: Hoje, Atividades, Inventário e RH", () => {
     expect(montar(BMCLEAN)).toEqual({
       topo: ["/home", "/atividades"],
-      grupos: ["Inventário", "Recursos Humanos", "A minha área"],
+      grupos: ["Inventário", "Edifícios", "Recursos Humanos", "A minha área"],
     });
   });
 
   it("BM24: como a BMClean, com a Frota", () => {
     expect(montar(BM24)).toEqual({
       topo: ["/home", "/atividades"],
-      grupos: ["Inventário", "Frota", "Recursos Humanos", "A minha área"],
+      grupos: ["Inventário", "Frota", "Edifícios", "Recursos Humanos", "A minha área"],
     });
   });
 
@@ -127,10 +127,11 @@ describe("menu por empresa (administrador)", () => {
     for (const r of ["/negocios", "/contract-templates", "/quote-templates", "/proposal-templates", "/quote-models"]) expect(rotas).not.toContain(r);
   });
 
-  it("um mapa só com bmg_* não esconde nada do que já existe", () => {
+  it("um mapa só com bmg_* não esconde nada do que já existe (fase 1: só acrescenta Edifícios)", () => {
     const tudo = montar({ bmg_edificios: true });
     cleanup();
-    expect(montar({})).toEqual(tudo);
+    expect(montar({})).toEqual({ ...tudo, grupos: tudo.grupos.filter((g) => g !== "Edifícios") });
+    expect(tudo.grupos).toContain("Edifícios");
   });
 });
 

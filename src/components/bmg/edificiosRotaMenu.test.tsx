@@ -1,0 +1,113 @@
+// BMG-Services (fase 1): o módulo Edifícios por empresa. O grupo do menu só aparece com bmg_edificios ligado; as rotas /edificios/*
+// só abrem com o módulo ligado (na Mudelar, mapa vazio, voltam a /home sem montar a página); e as permissões bmg.* só entram no
+// editor de Perfis nas empresas com módulos bmg_*.
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { MemoryRouter, Outlet, Route, Routes } from "react-router-dom";
+import { CONTEXTO_VAZIO, type OrgContexto } from "@/hooks/useOrgContexto";
+import { menuSections } from "@/components/sidebar/menuConfig";
+import { itemNoMapa, rotaBloqueada, seccaoNoMapa } from "@/components/sidebar/modulosMenu";
+import { permissoesDoMenu } from "@/components/utilizadores-perfis/rolesReais";
+import { GuardaModuloBmg, decidirGuardaBmg } from "./GuardaModuloBmg";
+
+const estado = vi.hoisted(() => ({
+  empresa: { activeCompany: { id: "org-1", name: "Mudelar" } as { id: string; name: string } | null, isLoading: false },
+  contexto: { contexto: null as unknown, carregado: true },
+}));
+
+vi.mock("@/contexts/CompanyContext", async (orig) => ({
+  ...(await orig<typeof import("@/contexts/CompanyContext")>()),
+  useCompany: () => estado.empresa,
+}));
+vi.mock("@/hooks/useOrgContexto", async (orig) => {
+  const real = await orig<typeof import("@/hooks/useOrgContexto")>();
+  return { ...real, useOrgContextoEstado: () => ({ contexto: (estado.contexto.contexto as OrgContexto | null) ?? real.CONTEXTO_VAZIO, carregado: estado.contexto.carregado }) };
+});
+
+afterEach(cleanup);
+
+const edificios = menuSections.find((s) => s.id === "edificios")!;
+
+describe("menu: o grupo Edifícios", () => {
+  it("existe, depois da Frota e antes do RH, com o módulo bmg_edificios em todas as entradas", () => {
+    const ids = menuSections.map((s) => s.id);
+    expect(ids.indexOf("edificios")).toBe(ids.indexOf("frota") + 1);
+    expect(edificios.modulo).toBe("bmg_edificios");
+    expect(edificios.items.map((i) => i.to)).toEqual(["/edificios/carteira", "/edificios/ocorrencias"]);
+    expect(edificios.items.every((i) => i.modulo === "bmg_edificios")).toBe(true);
+  });
+
+  it("só aparece com o módulo ligado: escondido na Mudelar (mapa vazio) e nas empresas sem ele", () => {
+    expect(seccaoNoMapa(edificios, {})).toBe(false);
+    expect(seccaoNoMapa(edificios, { frota: true, inventory: true })).toBe(false);
+    expect(seccaoNoMapa(edificios, { bmg_edificios: false })).toBe(false);
+    expect(seccaoNoMapa(edificios, { bmg_edificios: true })).toBe(true);
+    expect(edificios.items.every((i) => itemNoMapa(i, { bmg_edificios: true }))).toBe(true);
+    expect(edificios.items.some((i) => itemNoMapa(i, {}))).toBe(false);
+  });
+
+  it("rotaBloqueada: /edificios/* recusada numa empresa com mapa sem o módulo", () => {
+    expect(rotaBloqueada("/edificios/carteira", { frota: true })).toBe("sidebar.edificiosCarteira");
+    expect(rotaBloqueada("/edificios/0b6f-uuid", { frota: true })).toBe("sidebar.edificios");
+    expect(rotaBloqueada("/edificios/ocorrencias", { bmg_edificios: true })).toBeNull();
+  });
+});
+
+describe("guarda das rotas /edificios/*", () => {
+  const base = { aCarregarEmpresas: false, temEmpresa: true };
+  it("decide: ligado abre, a carregar espera, mapa vazio ou desligado sai", () => {
+    expect(decidirGuardaBmg("bmg_edificios", { ...base, modulos: { bmg_edificios: true }, carregado: true })).toBe("abrir");
+    expect(decidirGuardaBmg("bmg_edificios", { ...base, modulos: {}, carregado: false })).toBe("esperar");
+    expect(decidirGuardaBmg("bmg_edificios", { ...base, modulos: {}, carregado: false, aCarregarEmpresas: true })).toBe("esperar");
+    expect(decidirGuardaBmg("bmg_edificios", { ...base, modulos: {}, carregado: true })).toBe("sair");
+    expect(decidirGuardaBmg("bmg_edificios", { ...base, modulos: { frota: true }, carregado: true })).toBe("sair");
+    expect(decidirGuardaBmg("bmg_edificios", { modulos: {}, carregado: false, aCarregarEmpresas: false, temEmpresa: false })).toBe("sair");
+  });
+
+  const montar = () => render(
+    <MemoryRouter initialEntries={["/edificios/carteira"]}>
+      <Routes>
+        <Route path="/home" element={<p>Página Hoje</p>} />
+        <Route element={<GuardaModuloBmg modulo="bmg_edificios"><Outlet /></GuardaModuloBmg>}>
+          <Route path="/edificios/carteira" element={<p>Carteira de edifícios</p>} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+
+  it("Mudelar (mapa vazio, contexto já lido): volta a /home e a página não monta", () => {
+    estado.contexto = { contexto: CONTEXTO_VAZIO, carregado: true };
+    montar();
+    expect(screen.getByText("Página Hoje")).toBeTruthy();
+    expect(screen.queryByText("Carteira de edifícios")).toBeNull();
+  });
+
+  it("enquanto o contexto chega, espera (não manda embora)", () => {
+    estado.contexto = { contexto: CONTEXTO_VAZIO, carregado: false };
+    montar();
+    expect(screen.getByRole("status")).toBeTruthy();
+    expect(screen.queryByText("Página Hoje")).toBeNull();
+  });
+
+  it("com o módulo ligado abre a página", () => {
+    estado.contexto = { contexto: { ...CONTEXTO_VAZIO, modulos: { bmg_edificios: true } }, carregado: true };
+    montar();
+    expect(screen.getByText("Carteira de edifícios")).toBeTruthy();
+  });
+});
+
+describe("editor de Perfis: as permissões bmg.*", () => {
+  const linhas = [
+    { id: "1", code: "fleet.view", name: "Ver frota", category: "fleet", description: null },
+    { id: "2", code: "bmg.edificios.ver", name: "Ver edifícios", category: "bmg", description: null },
+    { id: "3", code: "bmg.limpeza.ver", name: "Ver limpeza", category: "bmg", description: null },
+  ];
+  it("sem módulos bmg_* (Mudelar) ficam fora; com eles entram só as que o módulo já verifica", () => {
+    const semBmg = permissoesDoMenu(linhas as never).map((p) => p.codigo);
+    expect(semBmg).toContain("fleet.view");
+    expect(semBmg.some((c) => c.startsWith("bmg."))).toBe(false);
+    const comBmg = permissoesDoMenu(linhas as never, { comBmg: true }).map((p) => p.codigo);
+    expect(comBmg).toContain("bmg.edificios.ver");
+    expect(comBmg).not.toContain("bmg.limpeza.ver");
+  });
+});

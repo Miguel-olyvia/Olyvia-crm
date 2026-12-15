@@ -31,6 +31,7 @@ export const ROTAS_COM_MODULO: readonly { prefixo: string; modulo: string; label
   { prefixo: "/direct-sales", modulo: "venda-direta", labelKey: "sidebar.directSales" },
   { prefixo: "/client-contracts", modulo: "contratos-cliente", labelKey: "sidebar.contracts" },
   { prefixo: "/client-orders", modulo: "encomendas-cliente", labelKey: "sidebar.inventoryClientOrders" },
+  { prefixo: "/edificios", modulo: "bmg_edificios", labelKey: "sidebar.edificios" },
 ];
 
 const semPesquisa = (to: string): string => to.split("?")[0]!.split("#")[0]!;

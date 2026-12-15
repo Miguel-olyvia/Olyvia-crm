@@ -48,7 +48,15 @@ async function lerContexto(orgId: string): Promise<OrgContexto> {
 
 /** O contexto da empresa ativa. Sem organização, a carregar ou com erro: CONTEXTO_VAZIO. */
 export function useOrgContexto(orgId: string | null | undefined): OrgContexto {
-  const { data } = useQuery({
+  return useOrgContextoEstado(orgId).contexto;
+}
+
+/**
+ * O contexto e se já chegou (fase 1: a guarda das rotas /edificios/* espera pela resposta antes de decidir, para não mandar embora
+ * quem tem o módulo enquanto o contexto carrega). Mesma chave de cache que o useOrgContexto: não faz outro pedido.
+ */
+export function useOrgContextoEstado(orgId: string | null | undefined): { contexto: OrgContexto; carregado: boolean } {
+  const { data, isFetched } = useQuery({
     queryKey: ["org-contexto", orgId],
     queryFn: () => lerContexto(orgId as string),
     enabled: !!orgId,
@@ -56,7 +64,7 @@ export function useOrgContexto(orgId: string | null | undefined): OrgContexto {
     // lerContexto nunca falha (o erro já é o contexto vazio): nada a repetir
     retry: false,
   });
-  return orgId && data ? data : CONTEXTO_VAZIO;
+  return { contexto: orgId && data ? data : CONTEXTO_VAZIO, carregado: !!orgId && isFetched };
 }
 
 /**

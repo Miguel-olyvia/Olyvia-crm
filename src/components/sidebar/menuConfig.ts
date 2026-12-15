@@ -51,6 +51,7 @@ import {
   History as HistoryIcon,
   HardHat,
   Boxes,
+  Building2,
 } from "lucide-react";
 import type { InventoryCounterKey } from "@/hooks/useInventoryToday";
 import { BASE_NOVO, INVENTARIO_NOVO_ATIVO } from "@/pages/inventario-novo/separadores";
@@ -383,6 +384,20 @@ export const menuSections: MenuSection[] = [
       { to: "/frota/relatorios", icon: BarChart3, labelKey: "sidebar.frotaRelatorios", permissions: ["fleet.view", "fleet.self"] },
       { to: "/frota/atividade", icon: HistoryIcon, labelKey: "sidebar.frotaAtividade", permissions: ["fleet.view", "fleet.self"] },
       { to: "/frota/ligacoes", icon: Waypoints, labelKey: "sidebar.frotaLigacoes", permissions: ["fleet.view", "fleet.self"] },
+    ],
+  },
+  {
+    // BMG-Services (fase 1): Edifícios (tabelas bmg_*, RPCs bmg_*). Só aparece nas empresas com o módulo bmg_edificios ligado
+    // (lib/modulosOrg.ts): na Mudelar, sem linhas em org_modulos, fica escondido e as rotas /edificios/* não abrem.
+    id: "edificios",
+    modulo: "bmg_edificios",
+    icon: Building2,
+    labelKey: "sidebar.edificios",
+    paths: ["/edificios"],
+    permissions: ["bmg.edificios.ver", "bmg.ocorrencias.ver"],
+    items: [
+      { to: "/edificios/carteira", icon: Building2, labelKey: "sidebar.edificiosCarteira", permission: "bmg.edificios.ver", modulo: "bmg_edificios" },
+      { to: "/edificios/ocorrencias", icon: TriangleAlert, labelKey: "sidebar.edificiosOcorrencias", permission: "bmg.ocorrencias.ver", modulo: "bmg_edificios" },
     ],
   },
   {
