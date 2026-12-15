@@ -13,6 +13,10 @@
 --                   pessoas, fleet_vehicles, anew_leads, negocios (tabela inexistente = ignorada) e md5 de get_user_context().
 -- Comparar com BASELINE-mudelar-fase0.txt: tudo igual = Mudelar intacta. Nota: o ramo RH é partilhado com outras sessões;
 -- uma diferença em fn_md5/pol_md5 pode vir de outra migração aplicada entretanto (ver supabase_migrations.schema_migrations).
+-- Fase 1 (20270160100000/110000/120000): todas as funções novas chamam-se bmg_* e todas as tabelas novas bmg_*, por isso
+-- já ficam fora pelos padrões acima (sem org_* novas). TESTE-bmg-fase1.sql repete esta mesma medição antes/depois dentro
+-- da sua transação. Valores no ramo RH a 15/12/2026, antes da Fase 1: fn_n=2412, pol_n=1477,
+-- fn_md5=bc0586b5965d2c0a61ca1fd83d5d4318, pol_md5=65559b36d9dfc80ef3a6239d4017484c.
 -- =============================================================================
 BEGIN;
 
