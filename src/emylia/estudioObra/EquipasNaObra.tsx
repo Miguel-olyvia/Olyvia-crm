@@ -430,7 +430,11 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
           )}
           {mostradas.length ? <ul className="space-y-1.5" aria-label="As outras equipas">{mostradas.map(linha)}</ul> : (
             <p className="flex flex-wrap items-center gap-2 rounded-xl bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-              Nenhuma equipa com estes filtros.
+              {filtro.vinculo !== "todos" && !outras.some((l) => l.vinc?.[filtro.vinculo as "interno" | "sub"])
+                ? filtro.vinculo === "sub"
+                  ? "Ainda ninguém está marcado como subcontratado no RH. Fica assim quem tem um cargo de subempreiteiro ou um contrato de prestação de serviços."
+                  : "Ainda ninguém está marcado como interno no RH. Fica assim quem tem a entidade legal ou um contrato de trabalho."
+                : "Nenhuma equipa com estes filtros."}
               {temFiltro(filtro) && <button type="button" className="min-h-11 rounded-full px-3 font-medium text-primary hover:bg-primary/10" onClick={() => setFiltro(FILTRO_VAZIO)}>Limpar os filtros</button>}
             </p>
           )}
