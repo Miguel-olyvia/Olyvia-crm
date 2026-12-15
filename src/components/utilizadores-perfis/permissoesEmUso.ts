@@ -295,6 +295,20 @@ export const PERMISSOES_EM_USO: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
+/**
+ * BMG-Services (fase 1): as permissões bmg.* (migração 20270160010000) que o módulo Edifícios já verifica (rotas, menu, ecrãs e as
+ * RPCs bmg_*). Ficam à parte de PERMISSOES_EM_USO porque o editor só as mostra quando a empresa ativa tem um módulo bmg_* ligado
+ * (permissoesDoMenu com `comBmg`): na Mudelar o editor de Perfis fica igual. As outras bmg.* (limpeza, concierge, comercial…) entram
+ * quando os ecrãs delas existirem.
+ */
+export const PERMISSOES_BMG: Readonly<Record<string, readonly string[]>> = {
+  bmg: [
+    "bmg.custos.ver", "bmg.edificios.editar", "bmg.edificios.ver", "bmg.manutencao.editar", "bmg.manutencao.ver",
+    "bmg.ocorrencias.aprovar_estimativa", "bmg.ocorrencias.criar", "bmg.ocorrencias.editar", "bmg.ocorrencias.ver",
+    "bmg.ocorrencias.ver_grupo_edificio",
+  ],
+};
+
 /** As que existem em anew_permissions mas nada verifica: não aparecem no editor (ficam na base e nos papéis que já as têm). */
 export const PERMISSOES_ESCONDIDAS: Readonly<Record<string, readonly string[]>> = {
   activities: [
@@ -514,8 +528,11 @@ export const ESCONDIDAS_COM_GUARDA: Readonly<Record<string, readonly string[]>> 
 
 const todas = (r: Readonly<Record<string, readonly string[]>>): string[] => Object.values(r).flat();
 
-/** Os códigos das permissões em uso (o que o editor mostra). */
-export const CODIGOS_EM_USO: ReadonlySet<string> = new Set(todas(PERMISSOES_EM_USO));
+/** Os códigos das permissões bmg.* em uso (só no editor das empresas com módulos bmg_*). */
+export const CODIGOS_BMG: ReadonlySet<string> = new Set(todas(PERMISSOES_BMG));
+
+/** Os códigos das permissões em uso (o que o editor mostra; as bmg.* só nas empresas BMG). */
+export const CODIGOS_EM_USO: ReadonlySet<string> = new Set([...todas(PERMISSOES_EM_USO), ...todas(PERMISSOES_BMG)]);
 
 /** Os códigos escondidos do editor. */
 export const CODIGOS_ESCONDIDOS: ReadonlySet<string> = new Set(todas(PERMISSOES_ESCONDIDAS));

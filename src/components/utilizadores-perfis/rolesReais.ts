@@ -4,7 +4,7 @@
 import { roleFormSchema } from "@/lib/validations";
 import { gerarCodigo } from "./validacoes";
 import { normalizar, type Editor } from "./logica";
-import { CODIGOS_EM_USO } from "./permissoesEmUso";
+import { CODIGOS_BMG, CODIGOS_EM_USO } from "./permissoesEmUso";
 import type { Ambito, DadosRole, Permissao, Role } from "./tipos";
 
 export interface LinhaRole {
@@ -153,8 +153,8 @@ export function permissaoDaBase(l: LinhaPermissao): Permissao {
  * O catálogo que o editor mostra: só as permissões em uso (permissoesEmUso.ts). As escondidas continuam na base e nos papéis que já
  * as têm; ao gravar, o FormRole volta a juntá-las (`fundirPermissoes`), por isso escondê-las não as remove.
  */
-export const permissoesDoMenu = (linhas: readonly LinhaPermissao[]): Permissao[] =>
-  linhas.filter((l) => CODIGOS_EM_USO.has(l.code)).map(permissaoDaBase);
+export const permissoesDoMenu = (linhas: readonly LinhaPermissao[], opcoes: { comBmg?: boolean } = {}): Permissao[] =>
+  linhas.filter((l) => CODIGOS_EM_USO.has(l.code) && (opcoes.comBmg || !CODIGOS_BMG.has(l.code))).map(permissaoDaBase);
 
 /** Quem não é administrador de sistema só pode dar permissões que ele próprio tem (modelos de role). */
 export const tiraPermissoesDoEditor = (codigos: readonly string[], editor: Editor): string[] =>

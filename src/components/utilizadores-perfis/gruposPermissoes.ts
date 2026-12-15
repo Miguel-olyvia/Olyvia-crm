@@ -18,7 +18,7 @@ export const ROTULOS_CATEGORIA: Record<string, string> = {
   operations: "Operação", catalog_items: "Itens de Catálogo", service_catalog: "Catálogo de Serviços",
   pessoas: "Pessoas", negocios: "Etapas do Negócio", fleet: "Frota", security: "Auditoria de Exportações",
   api_keys: "API Keys", technical_settings: "Configurações Técnicas", trash: "Lixo", portal: "Portal de Clientes",
-  platform: "Plataforma", assets: "Ativos", management_control: "Controlo de Gestão",
+  platform: "Plataforma", assets: "Ativos", management_control: "Controlo de Gestão", bmg: "Edifícios (BMG)",
 };
 
 interface DefinicaoGrupo {
@@ -108,6 +108,8 @@ export const GRUPOS_MENU: DefinicaoGrupo[] = [
   },
   { rotulo: "Inventário", categorias: ["suppliers", "warehouses", "purchase_orders", "receiving", "stocks", "inventory", "client_orders"] },
   { rotulo: "Frota", categorias: ["fleet"] },
+  // BMG-Services (fase 1): só aparece nas empresas com módulos bmg_* (PERMISSOES_BMG, permissoesDoMenu com comBmg).
+  { rotulo: "Edifícios (BMG)", categorias: ["bmg"] },
   // Roles.tsx aceita a categoria hr no filtro mas não a põe em nenhum grupo, e as permissões hr.* não se viam. Aqui ganham grupo.
   // 03/11: partido em subgrupos pelo prefixo do código (categoriaRh); um hr.* não mapeado cai em «Pessoas: ficha».
   {
