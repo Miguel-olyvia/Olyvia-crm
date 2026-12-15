@@ -342,7 +342,7 @@ export function EquipasNaObra({ ctx, d, pedirEquipa = false, fecharPedido }: { c
           <div className="flex flex-wrap gap-1.5 sm:gap-2">
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", SUAVE)} onClick={() => setNovaPessoa(true)}><UserPlus className="mr-1.5 h-4 w-4" aria-hidden="true" />Novo subcontratado</Button>
             {/* 4/12 (Rúben: «porque não temos a tab de equipas pronta a criar acessos à plataforma»): os acessos vivem em Equipas de obra */}
-            <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", SUAVE)} aria-label="Acessos à Olyvia" onClick={() => irPara("/equipas-obra#acessos")}><KeyRound className="mr-1.5 h-4 w-4" aria-hidden="true" />Acessos<span className="max-sm:hidden">&nbsp;à Olyvia</span></Button>
+            <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", SUAVE)} aria-label="Acessos à Olyvia" onClick={() => irPara("/equipas-obra#acessos")}><KeyRound className="mr-1.5 h-4 w-4" aria-hidden="true" /><span>Acessos<span className="max-sm:hidden"> à Olyvia</span></span></Button>
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full text-primary hover:text-primary", SUAVE)} onClick={() => setEditar("nova")}><Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />Nova equipa</Button>
           </div>
         )}
