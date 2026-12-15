@@ -56,6 +56,10 @@ export function usePaginaOrganizacao() {
     visivel: filtrarArvore(arvore, termo),
     noAberto: procurar(arvore, seleccionado),
     abertos: pesquisando ? new Set(todos) : new Set(todos.filter((id) => !fechados.has(id))),
+    /** A árvore inteira, sem filtro (a vista «Organograma» destaca em vez de filtrar). */
+    arvore,
+    /** Os abertos sem contar com a pesquisa (a vista «Organograma» abre só o caminho até ao que se procura). */
+    abertosSemPesquisa: new Set(todos.filter((id) => !fechados.has(id))),
     pessoaADesligar: aDesligar ? { id: aDesligar, nome: nomeDe(aDesligar) } : null,
     alternar, guardar, desligar,
     expandirTudo: () => setFechados(new Set<string>()),
