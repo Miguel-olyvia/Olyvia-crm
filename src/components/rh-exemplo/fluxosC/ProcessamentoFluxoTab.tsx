@@ -13,6 +13,7 @@ import {
   resultadoDeLinhaGravada,
   usePessoasObrigatoriasDoFecho,
   useProcessamentoResultados,
+  type ArgsBloqueioDoFecho,
 } from "@/components/rh-exemplo/hooks/useProcessamentoResultados";
 import { conferirFaltasDoFecho } from "@/components/rh-exemplo/hooks/faltasReal";
 import { BannerFechoGravado } from "@/components/rh-exemplo/hooks/BannerFechoGravado";
@@ -32,11 +33,11 @@ import { argsDoFechoDeHorasExtra, assinaturaDeHorasExtraDoCalculo } from "@/comp
 import type { HrProcessamentoLancamento } from "@/components/rh-exemplo/tipos";
 import { useTranslation } from "@/hooks/useTranslation";
 import { euros, dataCurta, nomeDoMes } from "./formatosC";
-import { FecharReabrirMes } from "./FecharReabrirMes";
 import { KmAjudasDialog } from "./KmAjudasDialog";
 import { AnularLancamentoDialog, PontualDialog } from "./PontualDialog";
 import { direitosDaPessoa } from "@/components/rh-exemplo/hooks/useDireitosSalariaisDaOrganizacao";
 import { ProcessamentoDetalheDialog } from "./ProcessamentoDetalheDialog";
+import { FechoGuiado } from "./fecho/FechoGuiado";
 
 const COLUNAS_NUMERICAS = ["base", "codigos", "faltas", "subsidios", "regras", "pontuais", "total"] as const;
 const CHAVE_COLUNA: Record<(typeof COLUNAS_NUMERICAS)[number], string> = {
@@ -98,6 +99,11 @@ export function ProcessamentoFluxoTab() {
   const resultadosMostrados: ReadonlyMap<string, LinhaMostrada> = fechado ? gravados : resultados;
   const total = useMemo(() => totalDoMes(resultadosMostrados.values()), [resultadosMostrados]);
   const pendentes = fechado ? 0 : calculo.pendentes;
+  // Mês aberto: quem ainda não tem cálculo (na tabela, o mesmo «a carregar» da linha); fechado não há cálculo a correr.
+  const aCalcularIds = useMemo(
+    () => (fechado ? new Set<string>() : new Set(pessoasActivas.filter((p) => !resultados.has(p.id)).map((p) => p.id))),
+    [fechado, pessoasActivas, resultados],
+  );
   const incompletas = fechado ? 0 : calculo.incompletas;
   const semValoresGravados = fechado && (leitura.estado !== "ok" || leitura.antesDoRegisto);
   const pessoasDaTabela = useMemo(() => {
@@ -108,7 +114,8 @@ export function ProcessamentoFluxoTab() {
       .sort((a, b) => a.nome_completo.localeCompare(b.nome_completo));
   }, [fechado, pessoasActivas, calculo.todasAsPessoas, gravados, t]);
 
-  const motivoBloqueio = motivoDeBloqueioDoFecho({
+  // Os mesmos argumentos seguem para o «Fecho do mês guiado», que so os mostra passo a passo (nao decide nada).
+  const argsBloqueio: ArgsBloqueioDoFecho = {
     direitosLidos: calculo.direitosLidos,
     // O fecho grava para sempre: so avanca com as retribuicoes, os codigos e a assiduidade lidos por inteiro.
     retribuicoes: retribuicoesHook.estado,
@@ -125,7 +132,8 @@ export function ProcessamentoFluxoTab() {
     // Horas extra aprovadas: por ler, ou pendentes por decidir (so em dias com o interruptor ligado): o mesmo bloqueio com motivo escrito.
     horasExtraNaoLidas: (id) => calculo.horasExtraNaoLidas?.(id) === true,
     horasExtraPendentes: (id) => calculo.horasExtraPendentes?.(id) ?? 0,
-  });
+  };
+  const motivoBloqueio = motivoDeBloqueioDoFecho(argsBloqueio);
   // Durante a releitura dos subsidios (depois de um fecho recusado) os dados antigos ainda parecem lidos: espera-se, senao um segundo clique reenviava a assinatura velha.
   const textoBloqueio = motivoBloqueio
     ? t(`rhProcReal.fecho.bloqueio.${motivoBloqueio.codigo}`, "n" in motivoBloqueio ? { n: motivoBloqueio.n } : undefined)
@@ -226,13 +234,6 @@ export function ProcessamentoFluxoTab() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <SeletorPeriodoFolha ano={ano} mes={mesNum} de={calculo.intervalo.de} ate={calculo.intervalo.ate} onMudar={escolher} />
-        {!aCarregar && (
-          <FecharReabrirMes
-            mes={mes} periodo={periodo} podeGerir={podeGerirPeriodo} aGravar={periodoHook.saving}
-            aoAbrir={depoisDeGravar(periodoHook.abrir)} aoFechar={depoisDeGravar(fecharComResultados)}
-            motivoBloqueio={textoBloqueio}
-          />
-        )}
       </div>
 
       {calculo.pessoasErro && (
@@ -265,6 +266,41 @@ export function ProcessamentoFluxoTab() {
           de={calculo.intervalo.de}
           ate={calculo.intervalo.ate}
           aoDetetar={calculo.recalcular}
+        />
+      )}
+
+      {/* O fecho guiado: o botao de abrir/fechar e o FecharReabrirMes de sempre, com as mesmas props (barra de accao fixa do cartao, visivel em todos os passos). */}
+      {!aCarregar && (
+        <FechoGuiado
+          key={mes}
+          fecho={{
+            mes, periodo, podeGerir: podeGerirPeriodo, aGravar: periodoHook.saving,
+            aoAbrir: depoisDeGravar(periodoHook.abrir), aoFechar: depoisDeGravar(fecharComResultados),
+            motivoBloqueio: textoBloqueio,
+          }}
+          entrada={{
+            argsBloqueio,
+            periodo,
+            subsidiosAReler: calculo.subsidiosAReler === true,
+            avisos: {
+              diasPorValidar: calculo.diasPorValidar ?? 0,
+              assiduidadeIncompleta: incompletas,
+              excessoPorDetetar: calculo.totalExcessoPorDetetar ?? 0,
+              horasExtraSemPermissao: calculo.semPermissaoHorasExtra ?? 0,
+              horasExtraEmAusenciaMin: calculo.totalHorasExtraNaoContadas ?? 0,
+              pessoasSemValor: !semRetribuicoes && pendentes === 0 ? total.semValor : 0,
+            },
+          }}
+          ano={ano}
+          mes={mesNum}
+          periodoId={periodo?.id ?? null}
+          resultadosMostrados={resultadosMostrados}
+          semRetribuicoes={semRetribuicoes}
+          semValoresGravados={semValoresGravados}
+          pendentes={pendentes}
+          aCalcularIds={aCalcularIds}
+          pessoas={calculo.todasAsPessoas ?? pessoasActivas}
+          aoTentarDeNovo={calculo.recalcular}
         />
       )}
 
