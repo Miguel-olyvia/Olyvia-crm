@@ -10,6 +10,7 @@ import { directSalesTranslations } from "@/translations/directSales";
 import { todayTranslations } from "@/translations/today";
 import { inventoryNavTranslations } from "@/translations/inventoryNav";
 import { frotaNavTranslations } from "@/translations/frotaNav";
+import { bmgNavTranslations } from "@/translations/bmgNav";
 import { negocioMetasTranslations } from "@/translations/negocioMetas";
 import { pessoasPaginaTranslations } from "@/translations/pessoasPagina";
 import { utilizadoresPerfisTranslations } from "@/translations/utilizadoresPerfis";
@@ -317,4 +318,8 @@ Object.keys(ativosAlertasTranslations).forEach((lang) => {
 // Ativos, «Os meus equipamentos» e reportar uma avaria (P9): ficheiro à parte, mesmo padrão.
 Object.keys(ativosMinhaAreaTranslations).forEach((lang) => {
   tabelaFundida[lang] = { ...tabelaFundida[lang], ...ativosMinhaAreaTranslations[lang as keyof typeof ativosMinhaAreaTranslations] };
+});
+// BMG-Services (menu e guarda das rotas por empresa): ficheiro à parte, mesmo padrão.
+Object.keys(bmgNavTranslations).forEach((lang) => {
+  tabelaFundida[lang] = { ...tabelaFundida[lang], ...bmgNavTranslations[lang as keyof typeof bmgNavTranslations] };
 });

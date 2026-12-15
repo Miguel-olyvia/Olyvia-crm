@@ -20,6 +20,9 @@ import { depoisDoPrincipal, useSecundariosLivres } from "@/lib/prioridadeCarga";
 import { precarregarEmIdle, usePaginaACarregar } from "@/lib/paginasLazy";
 import { PAPEL_TECNICO_FORA } from "@/emylia/equipa/acessosTecnicos";
 import { useRegistoNavegacao } from "@/lib/monitorizacao/useRegistoNavegacao";
+import { OrgContextoContext, useOrgContexto } from "@/hooks/useOrgContexto";
+import { useTemaEmpresa } from "@/hooks/useTemaEmpresa";
+import { GuardaModuloRota } from "@/components/bmg/GuardaModuloRota";
 
 interface LayoutProps {
   children?: ReactNode;
@@ -147,7 +150,7 @@ const Layout = ({ children, fullWidth = false }: LayoutProps) => {
       <LayoutContent userName={userName} displayRole={displayRole} fullWidth={fullWidth}>
         {/* 11/12 (Rúben: «o ecrã todo fica branco»): o código da página carrega-se aqui dentro. O menu, o cabeçalho e a barra
             ficam; da primeira vez aparece o esqueleto do conteúdo, depois fica a página anterior com a barra fina (App: v7_startTransition) */}
-        <Suspense fallback={<PaginaACarregar />}>{children ?? <Outlet />}</Suspense>
+        <Suspense fallback={<PaginaACarregar />}><GuardaModuloRota>{children ?? <Outlet />}</GuardaModuloRota></Suspense>
       </LayoutContent>
     </SidebarProvider>
   );
@@ -201,6 +204,9 @@ const LayoutContent = memo(function LayoutContent({
 }) {
   const { activeCompany, isLoading: companyLoading } = useCompany();
   const location = useLocation();
+  // BMG (fase 0): o perfil e os módulos da empresa ativa (rpc_org_contexto). Vazio (a Mudelar, ou a RPC em falta) = tudo como hoje.
+  const orgContexto = useOrgContexto(activeCompany?.id);
+  useTemaEmpresa(orgContexto);
   // 4/12: a gaveta do menu no telemóvel fecha-se ao mudar de página (antes ficava aberta por cima do ecrã novo)
   const [menuAberto, setMenuAberto] = useState(false);
   useEffect(() => { setMenuAberto(false); }, [location.pathname, location.search]);
@@ -222,6 +228,7 @@ const LayoutContent = memo(function LayoutContent({
   const showNoOrgState = !companyLoading && !activeCompany && !isExemptRoute;
 
   return (
+    <OrgContextoContext.Provider value={orgContexto}>
     <div className="min-h-screen w-full flex flex-col">
       {/* Break-glass support access banner — only visible to sysadmin with active access */}
       <SupportAccessBanner />
@@ -278,6 +285,7 @@ const LayoutContent = memo(function LayoutContent({
       {/* 11/12 (desempenho): o chat abre depois de a página pesada mostrar os dados (prioridadeCarga) */}
       {chatLivre && <InternalChatWidget />}
     </div>
+    </OrgContextoContext.Provider>
   );
 });
 

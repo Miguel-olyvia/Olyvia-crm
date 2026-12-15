@@ -1,0 +1,132 @@
+/* =========================================================================================================================
+   Tema por empresa «BMG-Services» (fase 0). Só se ativa com a classe `tema-bmg` no <html>, posta por useTemaEmpresa quando
+   rpc_org_contexto devolve tema='bmg'. A Mudelar, e qualquer outra organização, nunca recebe a classe: fica no :root de index.css.
+   Só muda as VARIÁVEIS (cores HSL, cantos, sombras) e a letra; os componentes e os ecrãs existentes não têm regras próprias aqui.
+   Identidade BMG (protótipo v2): osso #f5f0e8, tinta, azul #4462ff, alerta #c4224a, Jost (títulos) + Mulish (texto).
+   A cor de acento da empresa (BM24, BMClean) chega por --bmg-acento / --bmg-acento-hsl, postas pelo hook a partir de cor_acento.
+   ========================================================================================================================= */
+
+html.tema-bmg {
+  --bmg-azul: #4462ff;
+  --bmg-alerta: #c4224a;
+
+  --background: 36 39% 94%;
+  --foreground: 240 15% 5%;
+
+  --card: 0 0% 100%;
+  --card-foreground: 240 15% 5%;
+
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 15% 5%;
+
+  --primary: 230 100% 63%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 36 39% 94%;
+  --secondary-foreground: 240 15% 5%;
+
+  --muted: 36 33% 92%;
+  --muted-foreground: 0 0% 38%;
+
+  --accent: 36 39% 90%;
+  --accent-foreground: 240 15% 5%;
+
+  --destructive: 345 70% 45%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 36 16% 87%;
+  --input: 36 12% 82%;
+  --ring: 230 100% 63%;
+
+  /* cantos suaves, como o protótipo v2 (cartões 18 px, botões e campos 12–16 px) */
+  --radius: 1.125rem;
+
+  --success: 152 60% 36%;
+  --success-foreground: 0 0% 100%;
+  --warning: 36 90% 48%;
+  --warning-foreground: 0 0% 100%;
+  --warning-text: 32 90% 30%;
+  --info: 230 100% 63%;
+  --info-foreground: 0 0% 100%;
+
+  /* barra lateral quase preta; o realce da empresa vem do acento (azul BMG por omissão) */
+  --sidebar-background: 240 15% 5%;
+  --sidebar-foreground: 240 11% 96%;
+  --sidebar-primary: var(--bmg-acento-hsl, 230 100% 63%);
+  --sidebar-primary-foreground: 0 0% 100%;
+  --sidebar-accent: 240 13% 10%;
+  --sidebar-accent-foreground: 240 11% 96%;
+  --sidebar-border: 240 8% 11%;
+  --sidebar-ring: var(--bmg-acento-hsl, 230 100% 77%);
+
+  --gradient-primary: linear-gradient(135deg, #4462ff 0%, #5b77ff 100%);
+  --gradient-accent: linear-gradient(135deg, #5b77ff 0%, #4462ff 100%);
+
+  /* profundidade em camadas */
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px -8px rgba(0, 0, 0, 0.1);
+  --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.04), 0 18px 40px -12px rgba(0, 0, 0, 0.16);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.05), 0 32px 70px -20px rgba(0, 0, 0, 0.24);
+
+  --pagina: 36 39% 94%;
+  --sombra-cartao: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px -8px rgba(0, 0, 0, 0.1);
+  --cartao-dentro: 36 39% 97%;
+  --botao-suave: 36 30% 91%;
+  --botao-suave-hover: 36 30% 86%;
+
+  --bmg-fonte: "Mulish", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --bmg-fonte-titulos: "Jost", "Mulish", ui-sans-serif, system-ui, sans-serif;
+}
+
+html.tema-bmg.dark {
+  --background: 240 15% 5%;
+  --foreground: 240 11% 96%;
+
+  --card: 240 13% 9%;
+  --card-foreground: 240 11% 96%;
+
+  --popover: 240 13% 9%;
+  --popover-foreground: 240 11% 96%;
+
+  --primary: 230 100% 63%;
+  --primary-foreground: 0 0% 100%;
+
+  --secondary: 240 13% 12%;
+  --secondary-foreground: 240 11% 96%;
+
+  --muted: 240 13% 12%;
+  --muted-foreground: 240 5% 68%;
+
+  --accent: 240 13% 15%;
+  --accent-foreground: 0 0% 100%;
+
+  --destructive: 346 78% 61%;
+  --destructive-foreground: 0 0% 100%;
+
+  --border: 240 8% 14%;
+  --input: 240 6% 19%;
+  --ring: 230 100% 77%;
+
+  --warning-text: 38 92% 60%;
+
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px -8px rgba(0, 0, 0, 0.55);
+  --shadow-md: 0 2px 4px rgba(0, 0, 0, 0.4), 0 18px 40px -12px rgba(0, 0, 0, 0.7);
+  --shadow-lg: 0 4px 8px rgba(0, 0, 0, 0.45), 0 32px 70px -20px rgba(0, 0, 0, 0.8);
+
+  --pagina: 240 15% 5%;
+  --sombra-cartao: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px -8px rgba(0, 0, 0, 0.55);
+  --cartao-dentro: 240 13% 12%;
+  --botao-suave: 240 13% 14%;
+  --botao-suave-hover: 240 12% 18%;
+}
+
+/* Letra: Mulish no texto, Jost nos títulos (carregadas por useTemaEmpresa só com o tema BMG). */
+html.tema-bmg body {
+  font-family: var(--bmg-fonte);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html.tema-bmg :is(h1, h2, h3, h4) {
+  font-family: var(--bmg-fonte-titulos);
+  letter-spacing: -0.02em;
+}
