@@ -35,7 +35,11 @@ function montar(p: Partial<IndicadoresCabecalhoProps> = {}) {
   );
 }
 
-const TIPOS = new Map([["tf", { id: "tf", codigo: "ferias" }], ["tx", { id: "tx", codigo: "outro" }]]);
+// Como a semente grava: código em maiúsculas; as férias reconhecem-se pela categoria.
+const TIPOS = new Map([
+  ["tf", { id: "tf", codigo: "FERIAS", categoria: "ferias" }],
+  ["tx", { id: "tx", codigo: "OUTRO", categoria: "outro" }],
+]);
 const SALDO_FERIAS = { tipo_id: "tf", periodo_inicio: "2026-01-01", adquiridos: 25, ajustes: 0, utilizados: 18, pendentes: 3, disponiveis: 4 };
 
 beforeEach(() => {
@@ -128,5 +132,25 @@ describe("saldoDeFerias", () => {
     const saldos = [{ ...SALDO_FERIAS, periodo_inicio: "2025-01-01", disponiveis: 1 }, SALDO_FERIAS];
     const direitos = [{ periodo_inicio: "2026-01-01", periodo_fim: "2026-12-31" }];
     expect(saldoDeFerias({ saldos, direitos, tiposPorId: TIPOS } as never, "2026-12-15")?.disponiveis).toBe(4);
+  });
+
+  it("regressão: o código real é «FERIAS» (maiúsculas) e o tipo reconhece-se pela categoria", () => {
+    const tipos = new Map([["tf", { id: "tf", codigo: "FERIAS", categoria: "ferias" }]]);
+    expect(saldoDeFerias({ saldos: [SALDO_FERIAS], direitos: [], tiposPorId: tipos } as never, "2026-12-15")?.disponiveis).toBe(4);
+  });
+
+  it("um tipo com código «ferias» mas de outra categoria não conta como férias", () => {
+    const tipos = new Map([["tf", { id: "tf", codigo: "ferias", categoria: "outro" }]]);
+    expect(saldoDeFerias({ saldos: [SALDO_FERIAS], direitos: [], tiposPorId: tipos } as never, "2026-12-15")).toBeNull();
+  });
+
+  it("sem direito em vigor: o período mais recente já começado, seja qual for a ordem da vista", () => {
+    const saldos = [
+      { ...SALDO_FERIAS, periodo_inicio: "2027-01-01", disponiveis: 7 },
+      { ...SALDO_FERIAS, periodo_inicio: "2025-01-01", disponiveis: 1 },
+      { ...SALDO_FERIAS, periodo_inicio: "2026-01-01", disponiveis: 4 },
+    ];
+    expect(saldoDeFerias({ saldos, direitos: [], tiposPorId: TIPOS } as never, "2026-12-15")?.disponiveis).toBe(4);
+    expect(saldoDeFerias({ saldos: [saldos[0]], direitos: [], tiposPorId: TIPOS } as never, "2026-12-15")?.disponiveis).toBe(7);
   });
 });

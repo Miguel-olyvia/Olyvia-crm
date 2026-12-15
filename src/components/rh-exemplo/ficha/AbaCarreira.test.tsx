@@ -51,7 +51,7 @@ vi.mock("./carreira/GraficoRetribuicao", () => ({ GraficoRetribuicao: () => <div
 
 import { AbaCarreira } from "./AbaCarreira";
 
-const TIPO_FERIAS = { id: "tf", codigo: "ferias", nome: "Férias" };
+const TIPO_FERIAS = { id: "tf", codigo: "FERIAS", nome: "Férias", categoria: "ferias" };
 const AUSENCIAS = {
   pedidos: [{ id: "q1", tipo_id: "tf", data_inicio: "2026-08-03", data_fim: "2026-08-14", dias_solicitados: 10, estado: "aprovado" }],
   saldos: [], direitos: [], saldosRecusados: false, loading: false, tiposPorId: new Map([["tf", TIPO_FERIAS]]), tiposLoading: false,
@@ -102,7 +102,8 @@ describe("AbaCarreira: permissões por tipo", () => {
     expect(texto).toContain("rhCarreira.ev.alteracao|");
     expect(texto).toContain("Técnica de Manutenção de 1.ª");
     expect(texto).toContain("rhCarreira.ev.retribuicaoMudou|");
-    expect(texto).toContain("Férias");
+    // Código real da semente: o nome sai da tradução do código fixo («FERIAS»), não do `nome` gravado.
+    expect(texto).toContain("hr.ausencias.tipoNome.FERIAS");
     expect(texto).toContain("Portátil");
     expect(texto).toContain("Contrato a termo");
     expect(texto).toContain("rhCarreira.ev.anexosGuardados");
