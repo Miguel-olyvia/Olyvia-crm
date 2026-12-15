@@ -49,26 +49,34 @@ function Cabecalho(props: Omit<CabecalhoPortalProps, "organizacao">) {
   return <CabecalhoPortal {...props} organizacao={activeCompany.name} />;
 }
 
-/** O cabeçalho sem hooks de empresa: a organização vem de fora (no portal real, do convite). */
+/**
+ * O cabeçalho sem hooks de empresa: a organização vem de fora (no portal real, do convite).
+ *
+ * Telemóvel (< md): compacto, em duas linhas de grelha -- em cima a organização e «Portal do colaborador» numa só linha
+ * (truncada) com «Sair» à direita; em baixo o nome (inteiro, parte-se se for comprido) e o selo do prazo. O bloco da direita passa a `contents` para
+ * os filhos irem para a grelha; a partir de md volta tudo ao que era (flex com quebra).
+ */
 export function CabecalhoPortal({ organizacao, nome, selo, aoSair }: CabecalhoPortalProps) {
   const { t } = useTranslation();
   return (
     <header className="border-b bg-background">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-        <div className="min-w-0">
+      <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-2 md:flex md:flex-wrap md:justify-between md:gap-3 md:py-3">
+        <div className="col-start-1 row-start-1 flex min-w-0 items-baseline gap-2 md:block">
           {organizacao && <p className="truncate text-sm font-semibold">{organizacao}</p>}
-          <p className="text-xs text-muted-foreground">{t("rhPortal.titulo")}</p>
+          <p className="shrink-0 text-xs text-muted-foreground">{t("rhPortal.titulo")}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="contents md:flex md:flex-wrap md:items-center md:gap-2">
           {nome && (
-            <p className="text-sm font-medium">
+            <p className="col-start-1 row-start-2 min-w-0 break-words text-sm font-medium">
               <span className="sr-only">{t("rhPortal.pessoa")}: </span>
               {nome}
             </p>
           )}
-          {selo}
+          {selo && (
+            <div className="col-start-2 row-start-2 flex min-w-0 max-w-[55vw] justify-end empty:hidden md:max-w-none">{selo}</div>
+          )}
           {aoSair && (
-            <Button type="button" variant="outline" className={cn("min-h-11 gap-2", FOCO)} onClick={aoSair}>
+            <Button type="button" variant="outline" className={cn("col-start-2 row-start-1 min-h-11 gap-2 justify-self-end", FOCO)} onClick={aoSair}>
               <LogOut className="h-4 w-4" aria-hidden="true" />
               {t("rhPortal.sair")}
             </Button>
@@ -93,7 +101,7 @@ export function PortalMoldura({ nome, admissao, navegacao, aoSair, children }: P
       <Cabecalho nome={nome} selo={<PortalSelo admissao={admissao} />} aoSair={aoSair} />
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 md:flex-row md:items-start">
         {navegacao}
-        <main id="portal-conteudo" className="min-w-0 flex-1 pb-24 md:pb-0">{children}</main>
+        <main id="portal-conteudo" className="min-w-0 flex-1 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0">{children}</main>
       </div>
     </div>
   );
@@ -116,7 +124,7 @@ export function PortalMolduraReal({ organizacao, nome, selo, navegacao, aoSair, 
       <CabecalhoPortal organizacao={organizacao} nome={nome} selo={selo} aoSair={aoSair} />
       <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 md:flex-row md:items-start">
         {navegacao}
-        <main id="portal-conteudo" className="min-w-0 flex-1 space-y-4 pb-24 md:pb-0">{children}</main>
+        <main id="portal-conteudo" className="min-w-0 flex-1 space-y-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0">{children}</main>
       </div>
     </div>
   );

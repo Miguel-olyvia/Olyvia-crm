@@ -37,6 +37,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertTriangle, Loader2, Send } from "lucide-react";
 import { CampoInterruptor, CampoTexto, CamposTocadosProvider } from "@/components/rh-exemplo/form/Campos";
 import { useTranslation } from "@/hooks/useTranslation";
+import { BARRA_ACOES_FOLHA, CORPO_COM_BARRA, FOLHA_COM_BARRA } from "@/components/rh-exemplo/visual/estilos";
+import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import {
   calcularPedido,
@@ -192,7 +194,7 @@ export function PedirAlteracaoSheet({
 
   return (
     <Sheet open={aberto} onOpenChange={(estado) => !estado && onFechar()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+      <SheetContent className={cn("w-full overflow-y-auto sm:max-w-lg", FOLHA_COM_BARRA)}>
         <SheetHeader>
           <SheetTitle>{t("hr.ausencias.alteracao.titulo")}</SheetTitle>
           <SheetDescription>
@@ -201,7 +203,7 @@ export function PedirAlteracaoSheet({
         </SheetHeader>
 
         <CamposTocadosProvider onTocar={() => {}}>
-          <div className="space-y-4 py-4">
+          <div className={cn("space-y-4 py-4", CORPO_COM_BARRA)}>
             <Alert>
               <AlertDescription>{t("hr.ausencias.alteracao.aviso")}</AlertDescription>
             </Alert>
@@ -306,7 +308,7 @@ export function PedirAlteracaoSheet({
               />
             </div>
 
-            <div className="flex gap-2 pt-2">
+            <div className={BARRA_ACOES_FOLHA}>
               <Button onClick={submeter} disabled={saving}>
                 {saving ? (
                   <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />

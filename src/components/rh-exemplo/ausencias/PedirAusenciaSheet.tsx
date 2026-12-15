@@ -44,6 +44,8 @@ import {
   CamposTocadosProvider,
 } from "@/components/rh-exemplo/form/Campos";
 import { useTranslation } from "@/hooks/useTranslation";
+import { BARRA_ACOES_FOLHA, CORPO_COM_BARRA, FOLHA_COM_BARRA } from "@/components/rh-exemplo/visual/estilos";
+import { cn } from "@/lib/utils";
 import { toast } from "@/lib/toast";
 import {
   calcularPedido,
@@ -268,7 +270,7 @@ export function PedirAusenciaSheet({
 
   return (
     <Sheet open={aberto} onOpenChange={(estado) => !estado && onFechar()}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+      <SheetContent className={cn("w-full overflow-y-auto sm:max-w-lg", FOLHA_COM_BARRA)}>
         <SheetHeader>
           <SheetTitle>{t("hr.ausencias.pedir.titulo")}</SheetTitle>
           <SheetDescription>
@@ -284,7 +286,7 @@ export function PedirAusenciaSheet({
           </div>
         ) : (
           <CamposTocadosProvider onTocar={tocar}>
-            <div className="space-y-4 py-4">
+            <div className={cn("space-y-4 py-4", CORPO_COM_BARRA)}>
               <div className="rounded-md border bg-muted/40 px-3 py-2 text-sm">
                 <span className="text-muted-foreground">{t("hr.ausencias.pedir.para")}: </span>
                 <span className="font-medium">{pessoaNome}</span>
@@ -462,7 +464,7 @@ export function PedirAusenciaSheet({
                   : ""}
               </p>
 
-              <div className="flex gap-2 pt-2">
+              <div className={BARRA_ACOES_FOLHA}>
                 <Button onClick={submeter} disabled={saving}>
                   {saving ? (
                     <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />

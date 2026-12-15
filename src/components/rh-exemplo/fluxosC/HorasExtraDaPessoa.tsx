@@ -3,6 +3,7 @@ import { useMemo } from "react";
 import { TriangleAlert } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTranslation } from "@/hooks/useTranslation";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { EstadoHoraExtraBadge } from "./EstadoHoraExtraBadge";
 import { dataCurta, minutosEmHoras } from "./formatosC";
 import { estadoVisivel } from "./horasExtraRegras";
@@ -13,6 +14,8 @@ const saldoAno = (hoje: string): number => Number(hoje.slice(0, 4));
 
 export function HorasExtraDaPessoa({ pessoaId }: { pessoaId: string }) {
   const { t } = useTranslation();
+  // Telemovel (< 768 px): cartoes em vez da tabela de 4 colunas (os mesmos dados).
+  const movel = useIsMobile();
   const { permissoes } = usePermissoesAssiduidade();
   const podeLer = permissoes.view || permissoes.viewOwn;
   // O saldo pede o ano corrente de Lisboa a propria base (ano = null); `ano` so serve para o titulo enquanto carrega.
@@ -64,6 +67,36 @@ export function HorasExtraDaPessoa({ pessoaId }: { pessoaId: string }) {
 
       <Card>
         <CardHeader className="pb-3"><CardTitle className="text-base">{t("rhFluxosC.pessoa.listaTitulo")}</CardTitle></CardHeader>
+        {movel ? (
+        <CardContent className="px-4 pb-4 pt-0">
+          {lista.erro ? (
+            <p role="alert" className="py-8 text-center text-sm text-destructive">{t("rhHeReal.listaErro", { erro: lista.erro })}</p>
+          ) : minhas.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">{lista.aCarregar ? t("rhHeReal.aCarregar") : t("rhFluxosC.pessoa.vazio")}</p>
+          ) : (
+            <ul className="space-y-2.5" aria-label={t("rhFluxosC.pessoa.listaTitulo")}>
+              {minhas.map((h) => (
+                <li key={h.id} className="space-y-1.5 rounded-xl border p-3 text-sm" data-testid={`hora-extra-cartao-${h.id}`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-medium tabular-nums"><span className="sr-only">{t("rhFluxosC.he.coluna.dia")}: </span>{dataCurta(h.data)}</p>
+                      <p className="text-lg font-semibold tabular-nums"><span className="sr-only">{t("rhFluxosC.he.coluna.tempo")}: </span>{minutosEmHoras(h.minutos)}</p>
+                    </div>
+                    <span><span className="sr-only">{t("rhFluxosC.he.coluna.estado")}: </span><EstadoHoraExtraBadge estado={estadoVisivel(h)} /></span>
+                  </div>
+                  <div>
+                    <span className="sr-only">{t("rhFluxosC.he.coluna.origem")}: </span>{t(`rhFluxosC.he.origem.${h.origem}`)}
+                    {h.horaInicio && h.horaFim && <span className="block text-xs text-muted-foreground">{t("rhHeReal.tramo", { de: h.horaInicio, ate: h.horaFim })}</span>}
+                    {h.motivoOrigem && <span className="block text-xs text-muted-foreground">{h.motivoOrigem}</span>}
+                    {h.motivoDecisao && <span className="block text-xs text-muted-foreground">{t("rhFluxosC.he.motivoDecisao").replace("{m}", h.motivoDecisao)}</span>}
+                  </div>
+                  {h.semAutorizacao === true && <p className="text-xs text-destructive">{t("rhHeReal.semAutorizacao")}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+        ) : (
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full text-sm">
             <caption className="sr-only">{t("rhFluxosC.pessoa.listaTitulo")}</caption>
@@ -95,6 +128,7 @@ export function HorasExtraDaPessoa({ pessoaId }: { pessoaId: string }) {
             </tbody>
           </table>
         </CardContent>
+        )}
       </Card>
     </div>
   );

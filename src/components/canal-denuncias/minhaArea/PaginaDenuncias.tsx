@@ -90,7 +90,7 @@ export function PaginaDenuncias({ organizacaoId, organizacaoNome, pessoa }: Pagi
   const abrirPainel = (): void => setPainelAberto(true);
 
   return (
-    <div className="space-y-5 p-4 sm:p-6">
+    <div className="space-y-5 py-4 sm:p-6">
       <div className={HEROI}>
         <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={GRELHA} />
         <CabecalhoPagina

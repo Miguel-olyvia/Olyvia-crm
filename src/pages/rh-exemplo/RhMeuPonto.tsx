@@ -41,7 +41,7 @@ export default function RhMeuPonto() {
 
   if (minha.semFicha || !minha.pessoaId) {
     return (
-      <div className={cn("space-y-5 p-4 sm:p-6", ENTRADA)}>
+      <div className={cn("space-y-5 py-4 sm:p-6", ENTRADA)}>
         <h1 className={TITULO_PAGINA_RH}>{t("hr.assiduidade.meuPonto.titulo")}</h1>
         <div className={VAZIO_RH}>{t("hr.assiduidade.meuPonto.semFicha")}</div>
       </div>
@@ -51,7 +51,7 @@ export default function RhMeuPonto() {
   // Aspeto (lote 4): título grande sem herói (o gradiente é o cartão de picar), abas em pílula e os cartões das abas com o
   // aspeto da ficha. Só esta camada anima a entrada.
   return (
-    <div className={cn("space-y-5 p-4 sm:p-6", ENTRADA, CONTEUDO_MINHA_AREA)}>
+    <div className={cn("space-y-5 py-4 sm:p-6", ENTRADA, CONTEUDO_MINHA_AREA)}>
       <h1 className={TITULO_PAGINA_RH}>{t("hr.assiduidade.meuPonto.titulo")}</h1>
       <PessoaAssiduidadeTab
         abasEmPilula

@@ -38,6 +38,8 @@ import { CalendarClock, CalendarOff, Check, Eye, Loader2, Undo2, X } from "lucid
 import { MotivoDialog, type ResultadoMotivo } from "@/components/rh-exemplo/ausencias/MotivoDialog";
 import { TipoEtiqueta } from "@/components/rh-exemplo/ausencias/TipoEtiqueta";
 import { useTranslation } from "@/hooks/useTranslation";
+import { cn } from "@/lib/utils";
+import { CORPO_COM_BARRA, FOLHA_COM_BARRA } from "@/components/rh-exemplo/visual/estilos";
 import { toast } from "@/lib/toast";
 import { captureFlowError } from "@/components/rh-exemplo/lib/semRelatorio";
 import { isPermissionError } from "@/components/rh-exemplo/lib/errosDeBase";
@@ -241,6 +243,18 @@ export function PedidoDetalheSheet(props: PedidoDetalheSheetProps) {
 
   if (!pedido || !leitura || !accoes) return null;
 
+  // So ha barra fixa (telemovel) quando ha pelo menos um botao para la por; senao ficava uma barra vazia no fundo.
+  const temBarraDeAccoes =
+    accoes.aprovarChefia ||
+    accoes.recusarChefia ||
+    accoes.ajustarChefia ||
+    accoes.aprovarRh ||
+    accoes.recusarRh ||
+    accoes.devolverAChefia ||
+    Boolean(accoes.pedirAlteracao && props.onIniciarAlteracao);
+  // Sem zona destrutiva a barra e o ultimo elemento: tira-se o padding de baixo (telemovel) para ela encostar ao fundo.
+  const barraEncostaAoFundo = temBarraDeAccoes && !(accoes.cancelar || accoes.corrigirAprovado);
+
   const nomeDe = (pessoaId: string | null) =>
     pessoaId ? (props.nomePorPessoaId?.get(pessoaId) ?? null) : null;
 
@@ -364,7 +378,7 @@ export function PedidoDetalheSheet(props: PedidoDetalheSheetProps) {
   return (
     <>
       <Sheet open onOpenChange={(estado) => !estado && props.onFechar()}>
-        <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+        <SheetContent className={cn("w-full overflow-y-auto sm:max-w-xl", barraEncostaAoFundo && FOLHA_COM_BARRA)}>
           <SheetHeader>
             <SheetTitle className="flex items-center gap-2">
               <TipoEtiqueta tipo={tipo} nomeAlternativo={t("hr.ausencias.tipoDesconhecido")} />
@@ -379,7 +393,7 @@ export function PedidoDetalheSheet(props: PedidoDetalheSheetProps) {
             </SheetDescription>
           </SheetHeader>
 
-          <div className="space-y-4 py-4">
+          <div className={cn("space-y-4 py-4", barraEncostaAoFundo && CORPO_COM_BARRA)}>
             <div className="flex items-center gap-2">
               <Badge variant="outline">{t(`hr.ausencias.estado.${pedido.estado}`)}</Badge>
               {props.onIrParaFicha && (
@@ -550,7 +564,20 @@ export function PedidoDetalheSheet(props: PedidoDetalheSheetProps) {
 
             <Separator />
 
-            <div className="flex flex-wrap gap-2">
+            {/* Telemovel: as decisoes e «Pedir alteracao» ficam numa barra fixa no fundo da folha, com botoes de 44 px; a zona
+                destrutiva fica no corpo, fora da barra. A partir de sm o embrulho nao muda nada (space-y-4, como o pai). */}
+            <div
+              className={
+                temBarraDeAccoes
+                  ? cn(
+                      "sticky bottom-0 z-10 -mx-6 space-y-2 border-t bg-background px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+                      "[&_button]:min-h-11 [&_button]:flex-auto",
+                      "sm:static sm:z-auto sm:mx-0 sm:space-y-4 sm:border-t-0 sm:bg-transparent sm:p-0 sm:[&_button]:min-h-0 sm:[&_button]:flex-initial",
+                    )
+                  : "space-y-4"
+              }
+            >
+            <div className="flex flex-wrap gap-2 max-sm:empty:hidden">
               {accoes.aprovarChefia && (
                 <Button
                   size="sm"
@@ -647,6 +674,7 @@ export function PedidoDetalheSheet(props: PedidoDetalheSheetProps) {
                 </Button>
               </div>
             )}
+            </div>
 
             {(accoes.cancelar || accoes.corrigirAprovado) && (
               <div className="space-y-2 rounded-md border border-destructive/40 p-3">

@@ -29,6 +29,7 @@ import { BOTAO_CONTORNO, TABELA_RH } from "@/components/rh-exemplo/visual/estilo
 import { PilulaRh, type TomPilula } from "@/components/rh-exemplo/visual/PilulaRh";
 import { cn } from "@/lib/utils";
 import { useTranslation } from "@/hooks/useTranslation";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { formatarDias } from "@/components/rh-exemplo/lib/ausencias";
 import type { AusenciaPedido, AusenciaTipo, EstadoPedido } from "@/components/rh-exemplo/tiposAusencias";
 
@@ -58,6 +59,8 @@ export function PedidosLista({
   onAbrir,
 }: PedidosListaProps) {
   const { t } = useTranslation();
+  // Telemovel (< 768 px): um cartao por pedido em vez da tabela. Os mesmos dados e o mesmo «Abrir».
+  const movel = useIsMobile();
 
   if (pedidos.length === 0) {
     return (
@@ -70,6 +73,63 @@ export function PedidosLista({
       <p aria-live="polite" className="sr-only">
         {t("hr.ausencias.lista.contagem", { total: pedidos.length })}
       </p>
+      {movel ? (
+        <ul className="space-y-2.5">
+          {pedidos.map((pedido) => (
+            <li key={pedido.id} className="space-y-2.5 rounded-2xl cartao p-4" data-testid={`pedido-cartao-${pedido.id}`}>
+              {nomePorPessoaId && (
+                <p className="flex items-center gap-2.5 font-semibold">
+                  <AvatarRh
+                    id={pedido.pessoa_id}
+                    iniciais={iniciaisDoNome(nomePorPessoaId.get(pedido.pessoa_id) ?? "—")}
+                    className="size-8 rounded-full text-[11px]"
+                  />
+                  <span className="min-w-0 break-words">{nomePorPessoaId.get(pedido.pessoa_id) ?? "—"}</span>
+                </p>
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div id={`pedido-cartao-${pedido.id}-tipo`} className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <TipoEtiqueta
+                    tipo={tiposPorId.get(pedido.tipo_id) ?? null}
+                    nomeAlternativo={t("hr.ausencias.tipoDesconhecido")}
+                  />
+                  {pedido.substitui_pedido_id && (
+                    <PilulaRh tom="contorno">
+                      {t("hr.ausencias.lista.etiquetaAlteracao")}
+                    </PilulaRh>
+                  )}
+                </div>
+                <PilulaRh tom={TOM[pedido.estado]}>
+                  {t(`hr.ausencias.estado.${pedido.estado}`)}
+                </PilulaRh>
+              </div>
+              <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 text-sm">
+                <div className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">{t("hr.ausencias.lista.datas")}</dt>
+                  <dd id={`pedido-cartao-${pedido.id}-datas`} className="text-[13px] tabular-nums">
+                    {pedido.data_inicio === pedido.data_fim
+                      ? pedido.data_inicio
+                      : `${pedido.data_inicio} → ${pedido.data_fim}`}
+                  </dd>
+                </div>
+                <div className="text-right">
+                  <dt className="text-xs text-muted-foreground">{t("hr.ausencias.lista.dias")}</dt>
+                  <dd className="font-semibold tabular-nums">{formatarDias(Number(pedido.dias_solicitados))}</dd>
+                </div>
+              </dl>
+              <Button
+                variant="outline"
+                className={cn("min-h-11 w-full", BOTAO_CONTORNO)}
+                // Varios «Abrir» na lista: o leitor de ecra ouve tambem o tipo e as datas deste cartao.
+                aria-describedby={`pedido-cartao-${pedido.id}-tipo pedido-cartao-${pedido.id}-datas`}
+                onClick={() => onAbrir(pedido.id)}
+              >
+                {t("hr.ausencias.lista.abrir")}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : (
       <div className={cn("overflow-x-auto rounded-2xl cartao", TABELA_RH)}>
         <Table>
           <TableHeader>
@@ -136,6 +196,7 @@ export function PedidosLista({
           </TableBody>
         </Table>
       </div>
+      )}
     </>
   );
 }

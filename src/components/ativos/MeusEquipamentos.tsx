@@ -182,7 +182,7 @@ export function MeusEquipamentos() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-5 p-4 sm:p-6">
+    <div className="mx-auto w-full max-w-3xl space-y-5 py-4 sm:p-6">
       <header className="space-y-1">
         <h1 className="text-xl font-semibold">{t("ativos.meus.titulo")}</h1>
         <p className="text-sm text-muted-foreground">{t("ativos.meus.sub")}</p>

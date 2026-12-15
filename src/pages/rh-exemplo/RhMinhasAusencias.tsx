@@ -48,7 +48,7 @@ export default function RhMinhasAusencias() {
 
   if (minha.semFicha || !minha.pessoaId) {
     return (
-      <div className="space-y-5 p-4 sm:p-6">
+      <div className="space-y-5 py-4 sm:p-6">
         <HeroRh titulo={t("hr.ausencias.minhas.titulo")} className={HERO_COMPACTO} />
         <div className={VAZIO_RH}>{t("hr.ausencias.minhas.semFicha")}</div>
       </div>
@@ -58,7 +58,7 @@ export default function RhMinhasAusencias() {
   // Aspeto (lote 4): o herói do RH com o título (só ele anima a entrada) e o conteúdo, que é o mesmo separador da ficha,
   // com o aspeto novo por herança de classes.
   return (
-    <div className="space-y-5 p-4 sm:p-6">
+    <div className="space-y-5 py-4 sm:p-6">
       <HeroRh titulo={t("hr.ausencias.minhas.titulo")} className={HERO_COMPACTO} />
       <div className={cn(CONTEUDO_MINHA_AREA, SEPARADORES_SEGMENTADOS_HERANCA, NUMEROS_EM_DESTAQUE)}>
         <PessoaAusenciasTab

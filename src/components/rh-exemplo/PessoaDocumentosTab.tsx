@@ -122,6 +122,7 @@ import {
   PenLine,
 } from "lucide-react";
 import { useTranslation } from "@/hooks/useTranslation";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { toast } from "@/lib/toast";
 import { usePessoaDocumentos } from "@/components/rh-exemplo/hooks/usePessoaDocumentos";
 import { InserirDocumentoDialog } from "@/components/rh-exemplo/InserirDocumentoDialog";
@@ -194,6 +195,8 @@ export function PessoaDocumentosTab({
   vinculosOpcoes = [],
 }: PessoaDocumentosTabProps) {
   const { t } = useTranslation();
+  // Telemovel (< 768 px): cartoes em vez da tabela de 7 colunas e o dialogo de conteudo em ecra inteiro. So aspeto.
+  const movel = useIsMobile();
   const podeVer = permissoes.view || (souAPessoa && permissoes.viewOwn);
   const podeEmitir = permissoes.emitir && permissoes.modelosView;
   // O caminho de upload usa a MESMA permissao de emitir -- "criar um
@@ -341,6 +344,209 @@ export function PessoaDocumentosTab({
     document.getElementById(ID_BOTAO_OCULTADOS) ||
     document.getElementById(ID_TITULO_DOCUMENTOS);
 
+  // O que cada documento deixa fazer. Uma so fonte para a tabela (computador) e para os cartoes (telemovel).
+  const regrasDe = (documento: PessoaDocumento) => {
+    const podeVerConteudoDeste =
+      permissoes.conteudoView || (souAPessoa && documento.pessoa_id === pessoaId);
+    const podeAssinarEste =
+      souAPessoa && documento.estado === "a_aguardar_assinatura";
+    // Mesma ordem que a base impoe (rpc_hr_documento_anexar_ficheiro,
+    // 20261130065000): so se anexa antes de assinar, nunca depois.
+    const podeAnexarEste =
+      permissoes.edit && documento.estado === "a_aguardar_assinatura";
+    // Confirmar assinatura externa: a MESMA permissao que
+    // cria o documento por upload, e so depois de o
+    // ficheiro JA estar anexado -- a mesma ordem que
+    // rpc_hr_documento_registar_assinatura_externa impoe.
+    const podeConfirmarExternaEste =
+      podeCriarPorUpload &&
+      documento.estado === "a_aguardar_assinatura" &&
+      documento.ficheiro_caminho !== null;
+    const aAbrirEste = documentoAAbrirId === documento.id;
+    // Alargado ao dominio de rh-exemplo (que conhece «entregue»; o tipo do hook, partilhado, ainda nao).
+    const estado: EstadoDocumentoRH = documento.estado;
+    const anulado = estado === "anulado";
+    const podeAnularEste = permissoes.anular && ESTADOS_ANULAVEIS.includes(estado);
+    const podeOcultarEste = permissoes.ocultar === true && ESTADOS_OCULTAVEIS.includes(estado);
+    // Por assinar, sem ficheiro e sem modelo: nao tem texto real (o texto fixo do upload nao conta), e a base
+    // recusa assina-lo (HRA62). Sem corpo_html na lista, "sem modelo" e o que se sabe daqui.
+    const semConteudo =
+      ESTADOS_ANULAVEIS.includes(estado) && !documento.ficheiro_caminho && !documento.modelo_id;
+    const esbatido = anulado ? "opacity-60" : undefined;
+    const temAccoes =
+      podeVerConteudoDeste || podeAnexarEste || podeConfirmarExternaEste || podeAssinarEste || podeAnularEste || podeOcultarEste;
+    return {
+      podeVerConteudoDeste, podeAssinarEste, podeAnexarEste, podeConfirmarExternaEste, aAbrirEste,
+      estado, anulado, podeAnularEste, podeOcultarEste, semConteudo, esbatido, temAccoes,
+    };
+  };
+  type RegrasDocumento = ReturnType<typeof regrasDe>;
+
+  const notasDoTitulo = (documento: PessoaDocumento, { anulado, semConteudo }: RegrasDocumento) => (
+    <>
+      {anulado && (
+        <p className="mt-0.5 text-xs font-normal text-muted-foreground">
+          {t("hr.documentos.anuladoEm", {
+            data: formatarData(documento.anulado_em),
+            motivo: documento.anulado_motivo ?? "—",
+          })}
+        </p>
+      )}
+      {semConteudo && (
+        <p className="mt-0.5 flex items-start gap-1.5 text-xs font-normal text-amber-700 dark:text-amber-400">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{t("hr.documentos.semFicheiroAviso")}</span>
+        </p>
+      )}
+    </>
+  );
+
+  const estadoDe = (documento: PessoaDocumento, { estado }: RegrasDocumento) => (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <Badge
+        variant={VARIANTE_ESTADO[estado]}
+        className="font-normal"
+      >
+        {t(`hr.estadoDocumentoRH.${estado}`)}
+      </Badge>
+      {/* So faz sentido distinguir a origem depois de
+          assinado -- antes disso nao ha assinatura
+          nenhuma para atribuir a um caminho ou ao
+          outro. */}
+      {documento.estado === "assinado" && documento.assinatura_origem && (
+        <Badge variant="outline" className="font-normal text-muted-foreground">
+          {t(
+            documento.assinatura_origem === "interna"
+              ? "hr.documentos.origemInterna"
+              : "hr.documentos.origemExterna",
+          )}
+        </Badge>
+      )}
+    </div>
+  );
+
+  const ficheiroDe = (documento: PessoaDocumento) =>
+    documento.ficheiro_caminho ? (
+      <span
+        className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+        title={
+          documento.ficheiro_hash_sha256
+            ? t("hr.documentos.resumoGuardado")
+            : undefined
+        }
+      >
+        <FileCheck className="h-3.5 w-3.5 text-emerald-600" />
+        {documento.ficheiro_hash_sha256
+          ? t("hr.documentos.resumoGuardado")
+          : t("hr.documentos.ficheiroAnexado")}
+      </span>
+    ) : (
+      <span className="text-xs text-muted-foreground">
+        {t("hr.documentos.semFicheiro")}
+      </span>
+    );
+
+  // Os botoes de cada documento: os mesmos na tabela e no cartao; no telemovel so ganham altura de toque (44 px).
+  const accoesDe = (documento: PessoaDocumento, regras: RegrasDocumento, movel: boolean) => {
+    const toque = movel ? "min-h-11" : undefined;
+    return (
+      <>
+        {regras.podeVerConteudoDeste && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className={toque}
+            onClick={() => abrirConteudo(documento)}
+          >
+            {t("hr.documentos.verConteudo")}
+          </Button>
+        )}
+        {regras.podeVerConteudoDeste && documento.ficheiro_caminho && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className={toque}
+            disabled={regras.aAbrirEste}
+            onClick={() => abrirFicheiro(documento)}
+          >
+            {regras.aAbrirEste ? (
+              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
+            )}
+            {t("hr.documentos.abrirFicheiro")}
+          </Button>
+        )}
+        {regras.podeAnexarEste && (
+          <Button
+            variant="outline"
+            size="sm"
+            className={toque}
+            onClick={() => setDocumentoAAnexar(documento)}
+          >
+            <Paperclip className="mr-1.5 h-3.5 w-3.5" />
+            {t("hr.documentos.anexarFicheiro")}
+          </Button>
+        )}
+        {regras.podeConfirmarExternaEste && (
+          <Button
+            variant="secondary"
+            size="sm"
+            className={toque}
+            onClick={() => setDocumentoAConfirmarExterna(documento)}
+          >
+            <FileSignature className="mr-1.5 h-3.5 w-3.5" />
+            {t("hr.documentos.confirmarAssinaturaExterna")}
+          </Button>
+        )}
+        {regras.podeAssinarEste && (
+          <Button
+            variant="secondary"
+            size="sm"
+            className={toque}
+            onClick={() => setDocumentoAAssinar(documento)}
+          >
+            <PenLine className="mr-1.5 h-3.5 w-3.5" />
+            {t("hr.documentos.assinar")}
+          </Button>
+        )}
+        {(regras.podeAnularEste || regras.podeOcultarEste) && (
+          <DropdownMenu modal={false}>
+            <DropdownMenuTrigger asChild>
+              <Button
+                id={idMaisAccoes(documento.id)}
+                variant="ghost"
+                size="icon"
+                className={movel ? "ml-auto h-11 w-11" : "h-11 w-11"}
+                aria-label={t("hr.documentos.maisAccoesDe", { titulo: documento.titulo })}
+              >
+                <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {regras.podeAnularEste && (
+                <DropdownMenuItem
+                  className="min-h-11"
+                  onSelect={() => abrirMotivo("anular", documento)}
+                >
+                  {t("hr.documentos.anularDocumento")}
+                </DropdownMenuItem>
+              )}
+              {regras.podeOcultarEste && (
+                <DropdownMenuItem
+                  className="min-h-11"
+                  onSelect={() => abrirMotivo("ocultar", documento)}
+                >
+                  {t("hr.documentos.ocultarDocumento")}
+                </DropdownMenuItem>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </>
+    );
+  };
+
   return (
     <div className="space-y-4">
       {aCarregarLista ? (
@@ -372,6 +578,47 @@ export function PessoaDocumentosTab({
             <p className="py-8 text-center text-sm text-muted-foreground">
               {t("hr.documentos.semDocumentos")}
             </p>
+          ) : movel ? (
+            // Telemovel: um cartao por documento, com os MESMOS botoes e handlers da tabela (so muda a disposicao).
+            <ul className="space-y-3" aria-labelledby={ID_TITULO_DOCUMENTOS}>
+              {dados.documentos.map((documento) => {
+                const regras = regrasDe(documento);
+                return (
+                  <li key={documento.id} className="space-y-3 rounded-2xl border bg-card p-4" data-testid={`documento-cartao-${documento.id}`}>
+                    <div className={`space-y-2 ${regras.esbatido ?? ""}`.trim()}>
+                      <div className="font-medium">
+                        <p className="break-words">{documento.titulo}</p>
+                        {notasDoTitulo(documento, regras)}
+                      </div>
+                      {estadoDe(documento, regras)}
+                      <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-xs">
+                        <div className="min-w-0">
+                          <dt className="text-muted-foreground">{t("hr.documentos.coluna.tipo")}</dt>
+                          <dd className="text-sm">{t(`hr.tipoDocumentoRH.${documento.tipo}`)}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-muted-foreground">{t("hr.documentos.coluna.emitidoEm")}</dt>
+                          <dd className="text-sm tabular-nums">{formatarData(documento.emitido_em)}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-muted-foreground">{t("hr.documentos.coluna.ficheiro")}</dt>
+                          <dd>{ficheiroDe(documento)}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-muted-foreground">{t("hr.documentos.coluna.assinadoEm")}</dt>
+                          <dd className="text-sm tabular-nums">{formatarData(documento.assinado_em)}</dd>
+                        </div>
+                      </dl>
+                    </div>
+                    {regras.temAccoes && (
+                      <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+                        {accoesDe(documento, regras, true)}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           ) : (
             <div className="overflow-x-auto">
               <Table>
@@ -390,188 +637,22 @@ export function PessoaDocumentosTab({
                 </TableHeader>
                 <TableBody>
                   {dados.documentos.map((documento) => {
-                    const podeVerConteudoDeste =
-                      permissoes.conteudoView || (souAPessoa && documento.pessoa_id === pessoaId);
-                    const podeAssinarEste =
-                      souAPessoa && documento.estado === "a_aguardar_assinatura";
-                    // Mesma ordem que a base impoe (rpc_hr_documento_anexar_ficheiro,
-                    // 20261130065000): so se anexa antes de assinar, nunca depois.
-                    const podeAnexarEste =
-                      permissoes.edit && documento.estado === "a_aguardar_assinatura";
-                    // Confirmar assinatura externa: a MESMA permissao que
-                    // cria o documento por upload, e so depois de o
-                    // ficheiro JA estar anexado -- a mesma ordem que
-                    // rpc_hr_documento_registar_assinatura_externa impoe.
-                    const podeConfirmarExternaEste =
-                      podeCriarPorUpload &&
-                      documento.estado === "a_aguardar_assinatura" &&
-                      documento.ficheiro_caminho !== null;
-                    const aAbrirEste = documentoAAbrirId === documento.id;
-                    // Alargado ao dominio de rh-exemplo (que conhece «entregue»; o tipo do hook, partilhado, ainda nao).
-                    const estado: EstadoDocumentoRH = documento.estado;
-                    const anulado = estado === "anulado";
-                    const podeAnularEste = permissoes.anular && ESTADOS_ANULAVEIS.includes(estado);
-                    const podeOcultarEste = permissoes.ocultar === true && ESTADOS_OCULTAVEIS.includes(estado);
-                    // Por assinar, sem ficheiro e sem modelo: nao tem texto real (o texto fixo do upload nao conta), e a base
-                    // recusa assina-lo (HRA62). Sem corpo_html na lista, "sem modelo" e o que se sabe daqui.
-                    const semConteudo =
-                      ESTADOS_ANULAVEIS.includes(estado) && !documento.ficheiro_caminho && !documento.modelo_id;
-                    const esbatido = anulado ? "opacity-60" : undefined;
+                    const regras = regrasDe(documento);
+                    const { esbatido } = regras;
                     return (
                       <TableRow key={documento.id}>
                         <TableCell className={`font-medium ${esbatido ?? ""}`.trim()}>
                           {documento.titulo}
-                          {anulado && (
-                            <p className="mt-0.5 text-xs font-normal text-muted-foreground">
-                              {t("hr.documentos.anuladoEm", {
-                                data: formatarData(documento.anulado_em),
-                                motivo: documento.anulado_motivo ?? "—",
-                              })}
-                            </p>
-                          )}
-                          {semConteudo && (
-                            <p className="mt-0.5 flex items-start gap-1.5 text-xs font-normal text-amber-700 dark:text-amber-400">
-                              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                              <span>{t("hr.documentos.semFicheiroAviso")}</span>
-                            </p>
-                          )}
+                          {notasDoTitulo(documento, regras)}
                         </TableCell>
                         <TableCell className={esbatido}>{t(`hr.tipoDocumentoRH.${documento.tipo}`)}</TableCell>
-                        <TableCell className={esbatido}>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <Badge
-                              variant={VARIANTE_ESTADO[estado]}
-                              className="font-normal"
-                            >
-                              {t(`hr.estadoDocumentoRH.${estado}`)}
-                            </Badge>
-                            {/* So faz sentido distinguir a origem depois de
-                                assinado -- antes disso nao ha assinatura
-                                nenhuma para atribuir a um caminho ou ao
-                                outro. */}
-                            {documento.estado === "assinado" && documento.assinatura_origem && (
-                              <Badge variant="outline" className="font-normal text-muted-foreground">
-                                {t(
-                                  documento.assinatura_origem === "interna"
-                                    ? "hr.documentos.origemInterna"
-                                    : "hr.documentos.origemExterna",
-                                )}
-                              </Badge>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell className={esbatido}>
-                          {documento.ficheiro_caminho ? (
-                            <span
-                              className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
-                              title={
-                                documento.ficheiro_hash_sha256
-                                  ? t("hr.documentos.resumoGuardado")
-                                  : undefined
-                              }
-                            >
-                              <FileCheck className="h-3.5 w-3.5 text-emerald-600" />
-                              {documento.ficheiro_hash_sha256
-                                ? t("hr.documentos.resumoGuardado")
-                                : t("hr.documentos.ficheiroAnexado")}
-                            </span>
-                          ) : (
-                            <span className="text-xs text-muted-foreground">
-                              {t("hr.documentos.semFicheiro")}
-                            </span>
-                          )}
-                        </TableCell>
+                        <TableCell className={esbatido}>{estadoDe(documento, regras)}</TableCell>
+                        <TableCell className={esbatido}>{ficheiroDe(documento)}</TableCell>
                         <TableCell className={esbatido}>{formatarData(documento.emitido_em)}</TableCell>
                         <TableCell className={esbatido}>{formatarData(documento.assinado_em)}</TableCell>
                         <TableCell className="text-right">
                           <div className="flex flex-wrap justify-end gap-2">
-                            {podeVerConteudoDeste && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => abrirConteudo(documento)}
-                              >
-                                {t("hr.documentos.verConteudo")}
-                              </Button>
-                            )}
-                            {podeVerConteudoDeste && documento.ficheiro_caminho && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                disabled={aAbrirEste}
-                                onClick={() => abrirFicheiro(documento)}
-                              >
-                                {aAbrirEste ? (
-                                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <ExternalLink className="mr-1.5 h-3.5 w-3.5" />
-                                )}
-                                {t("hr.documentos.abrirFicheiro")}
-                              </Button>
-                            )}
-                            {podeAnexarEste && (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setDocumentoAAnexar(documento)}
-                              >
-                                <Paperclip className="mr-1.5 h-3.5 w-3.5" />
-                                {t("hr.documentos.anexarFicheiro")}
-                              </Button>
-                            )}
-                            {podeConfirmarExternaEste && (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => setDocumentoAConfirmarExterna(documento)}
-                              >
-                                <FileSignature className="mr-1.5 h-3.5 w-3.5" />
-                                {t("hr.documentos.confirmarAssinaturaExterna")}
-                              </Button>
-                            )}
-                            {podeAssinarEste && (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => setDocumentoAAssinar(documento)}
-                              >
-                                <PenLine className="mr-1.5 h-3.5 w-3.5" />
-                                {t("hr.documentos.assinar")}
-                              </Button>
-                            )}
-                            {(podeAnularEste || podeOcultarEste) && (
-                              <DropdownMenu modal={false}>
-                                <DropdownMenuTrigger asChild>
-                                  <Button
-                                    id={idMaisAccoes(documento.id)}
-                                    variant="ghost"
-                                    size="icon"
-                                    className="h-11 w-11"
-                                    aria-label={t("hr.documentos.maisAccoesDe", { titulo: documento.titulo })}
-                                  >
-                                    <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
-                                  </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                  {podeAnularEste && (
-                                    <DropdownMenuItem
-                                      className="min-h-11"
-                                      onSelect={() => abrirMotivo("anular", documento)}
-                                    >
-                                      {t("hr.documentos.anularDocumento")}
-                                    </DropdownMenuItem>
-                                  )}
-                                  {podeOcultarEste && (
-                                    <DropdownMenuItem
-                                      className="min-h-11"
-                                      onSelect={() => abrirMotivo("ocultar", documento)}
-                                    >
-                                      {t("hr.documentos.ocultarDocumento")}
-                                    </DropdownMenuItem>
-                                  )}
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            )}
+                            {accoesDe(documento, regras, false)}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -627,7 +708,13 @@ export function PessoaDocumentosTab({
       />
 
       <Dialog open={documentoAVer !== null} onOpenChange={(aberto) => !aberto && fecharConteudo()}>
-        <DialogContent className="max-h-[80vh] max-w-2xl overflow-y-auto">
+        <DialogContent
+          className={
+            movel
+              ? "h-[100dvh] max-h-[100dvh] w-full max-w-full content-start overflow-y-auto rounded-none border-0 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:rounded-none"
+              : "max-h-[80vh] max-w-2xl overflow-y-auto"
+          }
+        >
           <DialogHeader>
             <DialogTitle>{documentoAVer?.titulo}</DialogTitle>
           </DialogHeader>
@@ -660,10 +747,10 @@ export function PessoaDocumentosTab({
             })}
           </p>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDocumentoAAssinar(null)}>
+            <Button variant="outline" className="min-h-11 sm:min-h-0" onClick={() => setDocumentoAAssinar(null)}>
               {t("common.cancel")}
             </Button>
-            <Button disabled={dados.saving} onClick={confirmarAssinatura}>
+            <Button className="min-h-11 sm:min-h-0" disabled={dados.saving} onClick={confirmarAssinatura}>
               {dados.saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {t("hr.documentos.confirmarAssinatura")}
             </Button>

@@ -140,7 +140,7 @@ export function AusenciasContador({
 
               <Barra saldo={saldo} cor={corDoTipo(tipo)} />
 
-              <dl className="grid grid-cols-4 gap-2">
+              <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <div>
                   <dt className="text-xs text-muted-foreground">
                     {t("hr.ausencias.contador.adquiridos")}
@@ -152,7 +152,8 @@ export function AusenciasContador({
                         type="button"
                         variant="ghost"
                         size="icon"
-                        className="h-5 w-5"
+                        // Telemovel: area de toque de 44 px (margens negativas para nao alargar a linha); a partir de sm, 20 px como antes.
+                        className="-my-3 h-11 w-11 sm:my-0 sm:h-5 sm:w-5"
                         aria-label={t("hr.ausencias.contador.verAjustes")}
                         title={t("hr.ausencias.contador.verAjustes")}
                         onClick={() => onVerAjustes(saldo.tipo_id)}

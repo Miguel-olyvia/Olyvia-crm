@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { hojeIso } from "@/components/rh-exemplo/dados/datas";
 import { useFichaRh } from "@/components/rh-exemplo/dados/loja";
 import { useTranslation } from "@/hooks/useTranslation";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { creditosComRestante, formatarMinutos, saldoDoBanco, valorEmEuros } from "./bancoHorasRegras";
 import { MovimentoBancoDialog } from "./MovimentoBancoDialog";
 import { dataCurta, euros } from "./formatosC";
@@ -23,6 +24,8 @@ interface Props {
 
 export function CartaoBancoHoras({ pessoaId, podeAjustar = true }: Props) {
   const { t } = useTranslation();
+  // Telemovel (< 768 px): os movimentos em cartoes em vez da tabela de 4 colunas (os mesmos dados).
+  const movel = useIsMobile();
   const c = useFluxosC((e) => e);
   const ficha = useFichaRh(pessoaId);
   const [dialogo, setDialogo] = useState<"credito" | "debito" | null>(null);
@@ -79,6 +82,24 @@ export function CartaoBancoHoras({ pessoaId, podeAjustar = true }: Props) {
           </ul>
         )}
 
+        {movel ? (
+          movs.length === 0 ? (
+            <p className="py-6 text-center text-sm text-muted-foreground">{t("rhFluxosC.banco.vazio")}</p>
+          ) : (
+            <ul className="space-y-2" aria-label={t("rhFluxosC.banco.movimentos")}>
+              {movs.map((m) => (
+                <li key={m.id} className="rounded-xl border p-3 text-sm" data-testid={`banco-cartao-${m.id}`}>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="tabular-nums text-muted-foreground"><span className="sr-only">{t("rhFluxosC.he.coluna.dia")}: </span>{dataCurta(m.data)}</span>
+                    <span className="text-base font-semibold tabular-nums"><span className="sr-only">{t("rhFluxosC.banco.movimento")}: </span>{formatarMinutos(m.minutos)}</span>
+                  </div>
+                  {m.motivo && <p className="mt-1 break-words"><span className="sr-only">{t("rhFluxosC.banco.motivo")}: </span>{m.motivo}</p>}
+                  <p className="mt-0.5 text-xs text-muted-foreground"><span className="sr-only">{t("rhFluxosC.banco.origem")}: </span>{t(`rhFluxosC.banco.origem.${m.origem}`)}</p>
+                </li>
+              ))}
+            </ul>
+          )
+        ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">{t("rhFluxosC.banco.movimentos")}</caption>
@@ -104,6 +125,7 @@ export function CartaoBancoHoras({ pessoaId, podeAjustar = true }: Props) {
             </tbody>
           </table>
         </div>
+        )}
         <p className="text-xs text-muted-foreground">{t("rhFluxosC.banco.regraValidade")}</p>
       </CardContent>
       <MovimentoBancoDialog pessoaId={pessoaId} tipo={dialogo} aoFechar={() => setDialogo(null)} />

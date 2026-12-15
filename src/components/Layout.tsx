@@ -27,6 +27,16 @@ interface LayoutProps {
 }
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+
+// 15/12: «A minha área» do RH no telemóvel: os botões flutuantes (chat e Olyvia, em baixo à direita) tapavam o último
+// conteúdo destas páginas. Só nestas rotas e só abaixo de md o conteúdo ganha espaço em baixo; no computador fica igual.
+const ROTAS_MINHA_AREA_RH = [
+  "/rh-exemplo/ausencias",
+  "/rh-exemplo/assiduidade",
+  "/rh-exemplo/documentos",
+  "/rh-exemplo/meus-equipamentos",
+  "/rh-exemplo/minhas-denuncias",
+];
 /** A última atividade em qualquer separador deste browser (Date.now()). */
 const CHAVE_ATIVIDADE = "olyvia.ultimaAtividade";
 
@@ -258,7 +268,7 @@ const LayoutContent = memo(function LayoutContent({
             <div className="h-full flex flex-col px-4 sm:px-6 md:px-11">{children}</div>
           )
         ) : (
-          <div className="container mx-auto px-4 py-5 sm:p-6 md:p-8">
+          <div className={`container mx-auto px-4 py-5 sm:p-6 md:p-8${ROTAS_MINHA_AREA_RH.includes(location.pathname.replace(/\/$/, "")) ? " pb-24 sm:pb-24 md:pb-8" : ""}`}>
             {showNoOrgState ? <NoOrganizationState /> : children}
           </div>
         )}

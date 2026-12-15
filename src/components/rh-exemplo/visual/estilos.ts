@@ -269,3 +269,20 @@ export const BOTAO_CONTORNO_TRAVAVEL = cn(
 
 /** O cartão de um formulário de configuração dentro do conteúdo (`ui/card`, que não se altera), por herança. */
 export const CONTEUDO_CONFIG_RH = cn(CONTEUDO_FICHA_RH, TABELA_RH, "[&_button[role=combobox]]:rounded-xl");
+
+/* ---- Telemóvel: «A minha área» ---- */
+
+/**
+ * A barra de ações de uma folha (Sheet) no telemóvel: fixa no fundo da folha enquanto se desliza (sticky), por cima da zona
+ * segura do iPhone, com botões de 44 px que dividem a largura. A partir de `sm` volta a ser a fila simples de antes
+ * (`flex gap-2 pt-2`). Só aspeto: os botões e as confirmações são os mesmos.
+ */
+export const BARRA_ACOES_FOLHA = cn(
+  "sticky bottom-0 z-10 -mx-6 flex gap-2 border-t bg-background px-6 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+  "[&>button]:min-h-11 [&>button]:flex-1",
+  "sm:static sm:z-auto sm:mx-0 sm:border-t-0 sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-2 sm:[&>button]:min-h-0 sm:[&>button]:flex-none",
+);
+
+/** O fundo de uma folha com `BARRA_ACOES_FOLHA` no fim: no telemóvel a barra encosta ao fundo (sem o padding de baixo). */
+export const FOLHA_COM_BARRA = "max-sm:pb-0";
+export const CORPO_COM_BARRA = "max-sm:pb-0";

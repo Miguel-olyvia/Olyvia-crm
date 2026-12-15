@@ -22,6 +22,14 @@
  * Uma paragem de tabulacao POR MES, nao 365. Dentro do mes, as setas andam dia
  * a dia e atravessam a fronteira do mes; cima e baixo andam uma semana; Home e
  * End vao ao principio e ao fim da semana; PageUp e PageDown mudam de mes.
+ *
+ * TELEMOVEL (< 768 px)
+ * --------------------
+ * So aspeto: um mes de cada vez, com setas de 44 px para o anterior e o
+ * seguinte (dentro do mesmo ano -- o ano muda-se nos botoes de quem usa o
+ * calendario), e dias de 40 px. Os mesmos dias, as mesmas marcas e o mesmo
+ * clique (`onAbrirPedido` / `onEscolherDiaLivre`). O teclado continua a
+ * atravessar meses: o mes visivel acompanha o dia focado.
  */
 import { useCallback, useMemo, useRef, useState } from "react";
 import {
@@ -36,6 +44,8 @@ import {
 } from "date-fns";
 import { de, enUS, es, fr, pt } from "date-fns/locale";
 import { useTranslation } from "@/hooks/useTranslation";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { corDoTipo } from "@/components/rh-exemplo/ausencias/TipoEtiqueta";
 import { eFeriado, eFimDeSemana, nomeTipoAusencia, type IndiceFeriados } from "@/components/rh-exemplo/lib/ausencias";
@@ -59,6 +69,19 @@ function iso(data: Date): string {
   return format(data, "yyyy-MM-dd");
 }
 
+/** As setas de mes do telemovel (44 px); desativadas por aria-disabled, com o mesmo aspeto esbatido. */
+const SETA_MES = cn(
+  "inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border bg-card text-foreground hover:bg-muted",
+  "aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:hover:bg-card",
+  "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+);
+
+/** O mes que o telemovel mostra primeiro: o de hoje no ano corrente, senao janeiro. */
+function mesInicial(ano: number): number {
+  const hoje = new Date();
+  return hoje.getFullYear() === ano ? hoje.getMonth() : 0;
+}
+
 export function CalendarioAnual({
   ano,
   dias,
@@ -71,6 +94,14 @@ export function CalendarioAnual({
   const locale = LOCALES[language] ?? enUS;
   const contentor = useRef<HTMLDivElement>(null);
   const [foco, setFoco] = useState<string>(`${ano}-01-01`);
+  const movel = useIsMobile();
+  // Telemovel: o mes visivel (0-11). Volta ao mes inicial quando o ano muda.
+  const [mesVisivel, setMesVisivel] = useState(() => mesInicial(ano));
+  const [anoDoMes, setAnoDoMes] = useState(ano);
+  if (anoDoMes !== ano) {
+    setAnoDoMes(ano);
+    setMesVisivel(mesInicial(ano));
+  }
 
   /** Um dia so pode ter uma marca visivel: fica com a que conta -- a aprovada. */
   const porData = useMemo(() => {
@@ -98,6 +129,8 @@ export function CalendarioAnual({
       const alvo = iso(addDays(new Date(`${deIso}T12:00:00Z`), passo));
       if (alvo.slice(0, 4) !== String(ano)) return;
       setFoco(alvo);
+      // No telemovel o dia pode estar noutro mes: esse mes passa a ser o visivel antes de focar.
+      setMesVisivel(Number(alvo.slice(5, 7)) - 1);
       requestAnimationFrame(() => {
         const elemento = contentor.current?.querySelector<HTMLElement>(`[data-iso="${alvo}"]`);
         elemento?.focus();
@@ -140,6 +173,15 @@ export function CalendarioAnual({
     [ano],
   );
 
+  // Telemovel: as iniciais dos dias da semana, pela ordem e lingua da locale (a semana comeca onde a locale diz).
+  const iniciaisDaSemana = useMemo(() => {
+    const inicio = startOfWeek(new Date(Date.UTC(ano, 0, 1, 12)), { locale });
+    return Array.from({ length: 7 }, (_, i) => {
+      const dia = addDays(inicio, i);
+      return { chave: format(dia, "i"), texto: format(dia, "EEEEE", { locale }) };
+    });
+  }, [ano, locale]);
+
   const focoNoMes = (mes: Date) =>
     foco.startsWith(format(mes, "yyyy-MM")) ? foco : iso(startOfMonth(mes));
 
@@ -177,8 +219,39 @@ export function CalendarioAnual({
         </li>
       </ul>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {meses.map((mes) => {
+      {movel && (
+        <div className="flex items-center justify-between gap-2">
+          {/* aria-disabled (e nao disabled nativo): quem chega a janeiro com o foco na seta nao o perde. */}
+          <button
+            type="button"
+            aria-label={t("hr.ausencias.calendario.mesAnterior")}
+            aria-disabled={mesVisivel === 0}
+            onClick={() => {
+              if (mesVisivel > 0) setMesVisivel(mesVisivel - 1);
+            }}
+            className={SETA_MES}
+          >
+            <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+          </button>
+          <p aria-live="polite" className="text-sm font-semibold capitalize">
+            {format(meses[mesVisivel] ?? new Date(Date.UTC(ano, 0, 1, 12)), "LLLL yyyy", { locale })}
+          </p>
+          <button
+            type="button"
+            aria-label={t("hr.ausencias.calendario.mesSeguinte")}
+            aria-disabled={mesVisivel === 11}
+            onClick={() => {
+              if (mesVisivel < 11) setMesVisivel(mesVisivel + 1);
+            }}
+            className={SETA_MES}
+          >
+            <ChevronRight className="h-5 w-5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
+
+      <div className={movel ? "space-y-2" : "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"}>
+        {(movel ? meses.slice(mesVisivel, mesVisivel + 1) : meses).map((mes) => {
           const grelha = eachDayOfInterval({
             start: startOfWeek(startOfMonth(mes), { locale }),
             end: endOfWeek(endOfMonth(mes), { locale }),
@@ -187,18 +260,28 @@ export function CalendarioAnual({
 
           return (
             <div key={format(mes, "yyyy-MM")} className="rounded-md border p-2">
-              <p className="mb-1 text-xs font-medium capitalize">
-                {format(mes, "LLLL", { locale })}
-              </p>
+              {!movel && (
+                <p className="mb-1 text-xs font-medium capitalize">
+                  {format(mes, "LLLL", { locale })}
+                </p>
+              )}
+              {movel && (
+                // So para a vista: cada dia ja diz a data inteira na aria-label.
+                <div aria-hidden="true" className="mb-1 grid grid-cols-7 gap-1 text-center text-xs font-medium uppercase text-muted-foreground">
+                  {iniciaisDaSemana.map((dia) => (
+                    <span key={dia.chave}>{dia.texto}</span>
+                  ))}
+                </div>
+              )}
               <div
                 role="grid"
                 aria-label={format(mes, "LLLL yyyy", { locale })}
-                className="grid grid-cols-7 gap-0.5"
+                className={movel ? "grid grid-cols-7 gap-1" : "grid grid-cols-7 gap-0.5"}
               >
                 {grelha.map((data) => {
                   const isoData = iso(data);
                   if (!isSameMonth(data, mes)) {
-                    return <span key={isoData} aria-hidden="true" className="h-6 w-6" />;
+                    return <span key={isoData} aria-hidden="true" className={movel ? "h-10" : "h-6 w-6"} />;
                   }
 
                   const marca = porData.get(isoData);
@@ -237,7 +320,9 @@ export function CalendarioAnual({
                         else onEscolherDiaLivre?.(isoData);
                       }}
                       className={cn(
-                        "flex h-6 w-6 items-center justify-center rounded-[3px] text-[10px] tabular-nums",
+                        movel
+                          ? "flex h-10 w-full items-center justify-center rounded-md text-sm tabular-nums"
+                          : "flex h-6 w-6 items-center justify-center rounded-[3px] text-[10px] tabular-nums",
                         "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
                         naoUtil && "bg-muted text-muted-foreground",
                         !naoUtil && !pintar && "text-foreground/80 hover:bg-muted",

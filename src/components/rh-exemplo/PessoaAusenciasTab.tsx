@@ -121,11 +121,14 @@ export function PessoaAusenciasTab({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-base font-medium">{t("hr.ausencias.ficha.titulo")}</h2>
-        <div className="flex gap-2">
+        {/* Telemovel: os botoes passam a linha propria, com 44 px; «Pedir ausencia» ocupa a largura que sobra. */}
+        {(permissoes.ajustar || podePedir) && (
+        <div className="flex w-full gap-2 sm:w-auto">
           {permissoes.ajustar && (
             <Button
               size="sm"
               variant="outline"
+              className="h-11 sm:h-9"
               onClick={() => {
                 setTipoDoAjuste(null);
                 setAAjustar(true);
@@ -138,6 +141,7 @@ export function PessoaAusenciasTab({
           {podePedir && (
             <Button
               size="sm"
+              className="h-11 flex-1 sm:h-9 sm:flex-none"
               onClick={() => {
                 setDataInicial(null);
                 setAPedir(true);
@@ -148,6 +152,7 @@ export function PessoaAusenciasTab({
             </Button>
           )}
         </div>
+        )}
       </div>
 
       <AusenciasContador

@@ -34,7 +34,7 @@ export function PortalNavegacao({ seccao, etiqueta, pendentes, comDocumentos = t
   return (
     <nav
       aria-label={t("rhPortal.nav.aria")}
-      className="fixed inset-x-0 bottom-0 z-20 border-t bg-background md:static md:z-auto md:w-64 md:shrink-0 md:self-start md:rounded-lg md:border"
+      className="fixed inset-x-0 bottom-0 z-20 border-t bg-background pb-[env(safe-area-inset-bottom)] md:static md:pb-0 md:z-auto md:w-64 md:shrink-0 md:self-start md:rounded-lg md:border"
     >
       <ul className="flex md:flex-col md:p-2">
         {entradas.map(({ seccao: s, Icone, rotulo, estado }) => {
