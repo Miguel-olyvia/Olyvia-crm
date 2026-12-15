@@ -137,6 +137,11 @@ export interface OcorrenciaResumo {
   estimativa: EstimativaResumo | null;
   material_n: number;
   pode_editar: boolean;
+  /**
+   * Executar (mudar o estado, registar material e notas) sem editar os outros campos: o técnico. Vem quando o servidor tiver
+   * bmg.ocorrencias.executar; até lá vale o pode_editar.
+   */
+  pode_executar?: boolean;
   pode_aprovar: boolean;
 }
 
