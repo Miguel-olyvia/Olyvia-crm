@@ -16,7 +16,7 @@ import { useCompany } from "@/contexts/CompanyContext";
 import { COBERTURAS, ESTILOS } from "@/components/bmg/maquete/geometria";
 import { useDesligarEmpresa, useGuardarEdificio, useLigarEmpresa } from "@/hooks/bmg/useEdificios";
 import { usePessoasResumo } from "@/hooks/bmg/useOcorrencias";
-import { ROTULO_ESTADO_EDIFICIO, ROTULO_PAPEL, type EstadoEdificio, type FichaEdificio } from "@/hooks/bmg/tipos";
+import { ROTULO_ESTADO_EDIFICIO, ROTULO_PAPEL, type EstadoEdificio, type FichaEdificio, type Nivel } from "@/hooks/bmg/tipos";
 import { ChipEmpresa, ChipServico, Seccao, Selo, Tabela, fData } from "../pecas";
 import { useConfirmar } from "./Confirmar";
 
@@ -173,7 +173,7 @@ function FormDados({ ficha, aoFechar }: { ficha: FichaEdificio; aoFechar: () => 
             {texto("morada", "Morada", { largo: true })}
             {texto("zona", "Zona")}
             {texto("tipo", "Tipo")}
-            <Campo rotulo="Nível">{(p) => <NativeSelect {...p} value={f.nivel} onValueChange={(v) => m("nivel", v)} options={NIVEIS.map((v) => ({ value: v, label: v }))} />}</Campo>
+            <Campo rotulo="Nível">{(p) => <NativeSelect {...p} value={f.nivel} onValueChange={(v) => m("nivel", v as Nivel)} options={NIVEIS.map((v) => ({ value: v, label: v }))} />}</Campo>
             <Campo rotulo="Estado">{(p) => <NativeSelect {...p} value={f.estado} onValueChange={(v) => m("estado", v as EstadoEdificio)} options={(Object.entries(ROTULO_ESTADO_EDIFICIO) as [EstadoEdificio, string][]).map(([value, label]) => ({ value, label }))} />}</Campo>
             {texto("admin_nome", "Administração do condomínio")}
             {texto("contacto_nome", "Contacto")}

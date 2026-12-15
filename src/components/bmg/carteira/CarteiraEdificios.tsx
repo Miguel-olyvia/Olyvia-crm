@@ -83,7 +83,7 @@ export function CarteiraEdificios() {
           </KpiGrid>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-3">
-              <FilterPills ariaLabel="Serviço" value={servico} onChange={setServico} options={[
+              <FilterPills ariaLabel="Serviço" value={servico} onChange={(v) => setServico(v as FiltroServico)} options={[
                 { value: "todos", label: "Todos os serviços" }, { value: "manutencao", label: "BM24 · Manutenção" },
                 { value: "limpeza", label: "BMClean · Limpeza" }, { value: "concierge", label: "Concierge" },
               ]} />
