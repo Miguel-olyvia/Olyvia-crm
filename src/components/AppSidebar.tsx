@@ -22,6 +22,8 @@ import olyviaMascot from "@/assets/olyvia-mascot.png";
 import { cn } from "@/lib/utils";
 import { topLevelItems, menuSections, MenuItem, TopLevelItem, MenuSection } from "./sidebar/menuConfig";
 import { SidebarSkeleton } from "./sidebar/SidebarSkeleton";
+import { useOrgContextoAtivo } from "@/hooks/useOrgContexto";
+import { itemNoMapa, seccaoNoMapa, topoNoMapa } from "./sidebar/modulosMenu";
 
 interface AppSidebarProps {
   userName: string;
@@ -68,6 +70,8 @@ export const AppSidebar = memo(function AppSidebar({ movel = false }: AppSidebar
   // Pessoas e Negócios estão em todas as organizações: `ativo` é só «há organização ativa» (a configuração do fecho
   // só se lê para quem já tem as permissões carregadas e pode ver Pessoas).
   const negocios = useNegociosAtivos({ habilitado: !permissionsLoading && hasPermission("pessoas.view") });
+  // BMG (fase 0): os módulos da empresa ativa (Layout). Mapa vazio (a Mudelar) = tudo como hoje; ver lib/modulosOrg.ts.
+  const { modulos } = useOrgContextoAtivo();
 
   const [showSkeleton, setShowSkeleton] = useState(true);
 
@@ -77,6 +81,7 @@ export const AppSidebar = memo(function AppSidebar({ movel = false }: AppSidebar
 
   const canViewItem = useCallback(
     (item: MenuItem): boolean => {
+      if (!itemNoMapa(item, modulos)) return false;
       // Sem organização ativa (ou sem pessoas.view: o hook fica desabilitado) o item não aparece, antes do atalho das permissões.
       if (item.requiresNegociosAtivos && !negocios.ativo) return false;
       if (permissionsLoading) return true;
@@ -91,20 +96,22 @@ export const AppSidebar = memo(function AppSidebar({ movel = false }: AppSidebar
       if (item.permission) return hasPermission(item.permission);
       return true;
     },
-    [permissionsLoading, hasPermission, hasAnyPermission, anewRoleCode, negocios.ativo],
+    [permissionsLoading, hasPermission, hasAnyPermission, anewRoleCode, negocios.ativo, modulos],
   );
 
   const canViewTopLevel = useCallback(
     (item: TopLevelItem): boolean => {
+      if (!topoNoMapa(item, modulos)) return false;
       if (permissionsLoading) return true;
       if (item.permissions.length === 0) return true;
       return item.requireAll ? item.permissions.every((p) => hasPermission(p)) : hasAnyPermission(item.permissions);
     },
-    [permissionsLoading, hasAnyPermission, hasPermission],
+    [permissionsLoading, hasAnyPermission, hasPermission, modulos],
   );
 
   const canViewSection = useCallback(
     (section: MenuSection): boolean => {
+      if (!seccaoNoMapa(section, modulos)) return false;
       if (permissionsLoading) return true;
       // Uma secção aparece se pelo menos UM item (ou item de uma subsecção) aparece
       if (section.items.some((item) => canViewItem(item))) return true;
@@ -112,7 +119,7 @@ export const AppSidebar = memo(function AppSidebar({ movel = false }: AppSidebar
       if (section.permissions.length === 0) return true;
       return hasAnyPermission(section.permissions);
     },
-    [permissionsLoading, hasAnyPermission, canViewItem],
+    [permissionsLoading, hasAnyPermission, canViewItem, modulos],
   );
 
   const visibleTopLevel = useMemo(() => topLevelItems.filter(canViewTopLevel), [canViewTopLevel]);

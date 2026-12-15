@@ -80,6 +80,8 @@ export interface MenuItem {
   exact?: boolean;
   /** Contador de texto (p.ex. «1 por aprovar»), alimentado por uma memória de exemplo e não pelo Inventário. */
   textCounter?: "rhDenunciasPorConfirmar";
+  /** Módulo da empresa (org_modulos) desta entrada; sem ele, o da secção. Ver lib/modulosOrg.ts. */
+  modulo?: string;
 }
 
 export interface MenuSubSection {
@@ -104,6 +106,8 @@ export interface MenuSection {
    * (canViewSection) e servem quando o campo está vazio.
    */
   abreDireto?: string;
+  /** Módulo da empresa (org_modulos) da secção; sem ele, o `id`. Ver lib/modulosOrg.ts. */
+  modulo?: string;
 }
 
 export interface TopLevelItem {
@@ -126,6 +130,8 @@ export interface TopLevelItem {
    * isto, o item aparecia a todos e só bloqueava ao clicar.
    */
   adminOnly?: boolean;
+  /** Módulo da empresa (org_modulos) da entrada; sem ele, o `id`. Ver lib/modulosOrg.ts. */
+  modulo?: string;
 }
 
 /**
