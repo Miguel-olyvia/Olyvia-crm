@@ -26,6 +26,11 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { CONTEUDO_FICHA_RH, ENTRADA } from "@/components/rh-exemplo/visual/estilos";
 import { AbaCusto } from "@/components/rh-exemplo/custo/AbaCusto";
+import { dataDeHojeISO } from "@/components/rh-exemplo/lib/afectacoes";
+import { AbaCarreira } from "./AbaCarreira";
+import { calcularAntiguidade, dataDaAntiguidade, formatarAntiguidade } from "./antiguidade";
+import { AusenciasDaFichaProvider } from "./ausenciasDaFicha";
+import { IndicadoresCabecalho, type IndicadoresCabecalhoProps } from "./IndicadoresCabecalho";
 import { AbaAusencias, AbaContratos, AbaDocumentos, AbaPlaneamento } from "./AbasTempo";
 import { AbaLaborais, AbaPessoais, AbaVisaoGeral, type AbaProps } from "./AbasPessoa";
 import { AcoesFicha } from "./AcoesFicha";
@@ -137,6 +142,28 @@ function useSubtitulo(pessoa: Pessoa, ctx: ContextoFicha): string {
 }
 
 /**
+ * Os mosaicos do cabeçalho (ficha 360°), a partir do que a ficha já leu: a antiguidade (`data_antiguidade`, ou a admissão) e o
+ * contrato em vigor. A `data_antiguidade` só se vê hoje na aba Contratos: sem `hr.pessoas.vinculos.view` conta-se só da admissão.
+ * O contrato em vigor (`ctx.vinculoActivoId` + `ctx.horasContratadasSemanais`, ambos só com `hr.pessoas.vinculos.view`). O saldo
+ * de férias e o custo leem-se dentro dos próprios mosaicos (o custo só depois do clique).
+ */
+function useIndicadoresCabecalho(pessoa: Pessoa, ficha: AbaProps["ficha"], ctx: ContextoFicha): Omit<IndicadoresCabecalhoProps, "pessoa"> {
+  const { t } = useTranslation();
+  const podeVerVinculos = ctx.hasPermission("hr.pessoas.vinculos.view");
+  const desde = dataDaAntiguidade(pessoa, podeVerVinculos);
+  const tempo = calcularAntiguidade(desde, dataDeHojeISO());
+  const antiguidade = tempo && desde ? { texto: formatarAntiguidade(tempo, t), desde: desde.slice(0, 10) } : null;
+  const vinculo = podeVerVinculos && ctx.vinculoActivoId ? ficha.vinculos.find((v) => v.id === ctx.vinculoActivoId) : undefined;
+  const contrato = vinculo
+    ? { tipo: t(`hr.tipoContrato.${vinculo.tipo_contrato}`), desde: vinculo.data_inicio, horasSemanais: ctx.horasContratadasSemanais ?? null }
+    : null;
+  return {
+    antiguidade, contrato, podeVerFerias: ctx.podeVerAusenciasResumo === true,
+    podeVerCusto: ctx.hasPermission("hr.pessoas.retribuicao.view"),
+  };
+}
+
+/**
  * Gravar num separador recarrega a ficha (`loading` desce de novo): é o sinal para reler o que falta e o estado do convite,
  * senão o cartão ficava a dizer o que já se preencheu. A primeira carga já foi lida pelos próprios hooks.
  */
@@ -226,6 +253,7 @@ function FichaCompleta({ vizinhas, aoIr, aba, aoMudarAba, ficha, pessoa, aoPront
   const fotografiaUrl = usePessoaFotografia(pessoa.fotografia_anexo_id);
   const dialogos = useDialogosFicha();
   const subtitulo = useSubtitulo(pessoa, ctx);
+  const indicadores = useIndicadoresCabecalho(pessoa, ficha, ctx);
   const abaAtiva: AbaFicha = ehAbaFicha(aba) ? aba : "visaoGeral";
   const temConta = Boolean(ficha.conta);
   const contaInativa = useContaInativa(pessoa.organization_id, pessoa.id, temConta);
@@ -249,11 +277,17 @@ function FichaCompleta({ vizinhas, aoIr, aba, aoMudarAba, ficha, pessoa, aoPront
   // ao topo; os cartões dos separadores ganham o aspeto novo por herança (`CONTEUDO_FICHA_RH`).
   return (
     <>
+      <AusenciasDaFichaProvider pessoaId={pessoa.id} ativo={ctx.podeVerAusenciasResumo === true}>
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="space-y-4 px-5 pb-12 pt-5 sm:px-6">
           <CabecalhoFichaRh
             pessoa={pessoa} subtitulo={subtitulo} fotografiaUrl={fotografiaUrl} temConta={temConta} contaInativa={contaInativa}
             estadoContrato={ctx.estadoContratoDerivado} vizinhas={vizinhas} aoIr={aoIr}
+            indicadores={
+              indicadores.antiguidade || indicadores.contrato || indicadores.podeVerFerias || indicadores.podeVerCusto
+                ? <IndicadoresCabecalho pessoa={pessoa} {...indicadores} />
+                : undefined
+            }
             acoes={
               <AcoesFicha
                 temConta={temConta} pendencias={pendencias} aoCriarAcesso={() => dialogos.setAcessoAberto(true)}
@@ -287,6 +321,7 @@ function FichaCompleta({ vizinhas, aoIr, aba, aoMudarAba, ficha, pessoa, aoPront
           </Tabs>
         </div>
       </div>
+      </AusenciasDaFichaProvider>
       <Dialogos
         pessoa={pessoa} ctx={ctx} convite={convite} temConta={temConta} {...dialogos}
         aoCriadoAcesso={aoCriadoAcesso}
@@ -319,6 +354,7 @@ function ConteudoAba(p: AbaProps & { aoMudarAba: (aba: string) => void; aoMudarC
       <TabsContent value="ausencias" className={PAINEL}><AbaAusencias {...p} /></TabsContent>
       <TabsContent value="documentos" className={PAINEL}><AbaDocumentos {...p} /></TabsContent>
       <TabsContent value="custo" className={PAINEL}><AbaCusto {...p} /></TabsContent>
+      <TabsContent value="carreira" className={PAINEL}><AbaCarreira {...p} /></TabsContent>
     </>
   );
 }

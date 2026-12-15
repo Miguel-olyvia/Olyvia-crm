@@ -11,7 +11,9 @@ vi.mock("@/hooks/useTranslation", () => ({
     t: (chave: string, params?: Record<string, unknown>) => (params ? `${chave}:${JSON.stringify(params)}` : chave),
   }),
 }));
-vi.mock("@/components/rh-exemplo/hooks/useAusenciasDaPessoa", () => ({ useAusenciasDaPessoa: () => ({ pedidos: [] }) }));
+// O cartao Ausencias le a leitura partilhada da ficha (sem consulta propria): se o hook fosse chamado, o teste falhava.
+const ausenciasDaPessoa = vi.hoisted(() => vi.fn(() => { throw new Error("a Visao geral nao le ausencias por si"); }));
+vi.mock("@/components/rh-exemplo/hooks/useAusenciasDaPessoa", () => ({ useAusenciasDaPessoa: ausenciasDaPessoa }));
 
 const estado = vi.hoisted(() => ({
   hook: { equipamentos: null as unknown, aCarregar: false, erro: null as string | null },
@@ -25,6 +27,7 @@ vi.mock("@/components/rh-exemplo/hooks/useEquipamentosCusto", () => ({
 }));
 
 import { PessoaVisaoGeralTab } from "@/components/rh-exemplo/PessoaVisaoGeralTab";
+import { ContextoAusenciasDaFicha, type AusenciasDaFicha } from "@/components/rh-exemplo/ficha/ausenciasDaFichaContexto";
 import type { Pessoa } from "@/components/rh-exemplo/tipos";
 
 const PESSOA = { id: "p1", email_trabalho: null, data_admissao: null } as unknown as Pessoa;
@@ -139,5 +142,40 @@ describe("Visao geral: textos dos cartoes (14/12)", () => {
   it("o cartao Ativos diz «Ver em Custo»", () => {
     montar();
     expect(screen.getByRole("button", { name: /hr\.visaoGeral\.cards\.activos/ }).textContent).toContain("hr.visaoGeral.verEmCusto");
+  });
+});
+
+describe("Visao geral: cartao Ausencias (leitura partilhada da ficha)", () => {
+  const partilhada = (o: Partial<AusenciasDaFicha>): AusenciasDaFicha => ({
+    pedidos: [], saldos: [], direitos: [], saldosRecusados: false, loading: false, tiposPorId: new Map(), tiposLoading: false, ...o,
+  });
+  function comAusencias(valor: AusenciasDaFicha | null, podeVerAusencias = true) {
+    render(
+      <ContextoAusenciasDaFicha.Provider value={valor}>
+        <PessoaVisaoGeralTab
+          pessoa={PESSOA} reportaANome={null} entidadeLegalNome={null} vinculos={[]} horarioRealizado={[]} retribuicao={null}
+          podeVerRealizado podeVerAusencias={podeVerAusencias} podeVerRetribuicao onAbrirSeparador={vi.fn()}
+        />
+      </ContextoAusenciasDaFicha.Provider>,
+    );
+    return screen.getByRole("button", { name: "hr.pessoa.tabs.ausencias" }).textContent ?? "";
+  }
+
+  it("conta os pendentes da leitura partilhada, sem pedir nada", () => {
+    const pedidos = [{ estado: "pendente_rh" }, { estado: "pendente_chefia" }, { estado: "aprovado" }] as AusenciasDaFicha["pedidos"];
+    expect(comAusencias(partilhada({ pedidos }))).toContain('hr.visaoGeral.ausenciasPendentes:{"contagem":2}');
+    expect(ausenciasDaPessoa).not.toHaveBeenCalled();
+  });
+
+  it("enquanto a leitura nao chegou nunca diz «sem pedidos»", () => {
+    expect(comAusencias(null)).not.toContain("hr.visaoGeral.semPedidosPendentes");
+  });
+
+  it("enquanto a leitura carrega nunca diz «sem pedidos»", () => {
+    expect(comAusencias(partilhada({ loading: true }))).not.toContain("hr.visaoGeral.semPedidosPendentes");
+  });
+
+  it("sem permissao diz «Sem acesso», mesmo com dados no contexto", () => {
+    expect(comAusencias(partilhada({ pedidos: [{ estado: "pendente_rh" }] as AusenciasDaFicha["pedidos"] }), false)).toContain("hr.semAcesso");
   });
 });

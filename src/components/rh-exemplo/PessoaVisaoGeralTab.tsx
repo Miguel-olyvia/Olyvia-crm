@@ -3,7 +3,7 @@
  *
  * QUATRO cartoes ja tem modulo real por tras -- Estado do ponto e Folha de
  * horas (`pessoas_horario_realizado`, ja trazido pela ficha), Ausencias
- * (pedidos pendentes, unica consulta nova desta ronda) e Compensacoes
+ * (pedidos pendentes, da leitura partilhada da ficha) e Compensacoes
  * (`pessoas_retribuicoes`, ja trazido pela ficha). Marca-los como "Em
  * construcao" quando ja respondem e pior do que nao ter o cartao: manda quem
  * usa a ficha para um separador vazio quando o separador ao lado ja tinha a
@@ -28,7 +28,7 @@ import {
   ListChecks,
 } from "lucide-react";
 import { useTranslation } from "@/hooks/useTranslation";
-import { useAusenciasDaPessoa } from "@/components/rh-exemplo/hooks/useAusenciasDaPessoa";
+import { useAusenciasDaFicha } from "@/components/rh-exemplo/ficha/ausenciasDaFichaContexto";
 import { useEquipamentosCusto } from "@/components/rh-exemplo/hooks/useEquipamentosCusto";
 import { formatarDuracao, hojeIso, minutosPrevistosNoMes } from "@/components/rh-exemplo/lib/assiduidade";
 import { euros } from "@/components/rh-exemplo/custo/formato";
@@ -204,13 +204,15 @@ export function PessoaVisaoGeralTab({
     : null;
 
   /**
-   * Unica consulta nova desta ronda: pedidos de ausencia pendentes. So corre
-   * quando ha permissao para ver, e o resto da ficha (assiduidade,
-   * compensacoes) continua a vir so da ficha ja carregada.
+   * Pedidos de ausencia pendentes: da leitura partilhada da ficha 360°
+   * (`AusenciasDaFichaProvider`, a mesma pessoa e a mesma regra
+   * `ctx.podeVerAusenciasResumo` que `podeVerAusencias`), sem consulta
+   * propria. Sem permissao o fornecedor nao le nada; enquanto le, o cartao
+   * diz "…" e nunca "sem pedidos".
    */
-  const { pedidos } = useAusenciasDaPessoa(pessoa.id);
-  const ausenciasPendentes = podeVerAusencias
-    ? pedidos.filter((pedido) => ESTADOS_PEDIDO_PENDENTE.includes(pedido.estado)).length
+  const ausencias = useAusenciasDaFicha();
+  const ausenciasPendentes = podeVerAusencias && ausencias && !ausencias.loading
+    ? ausencias.pedidos.filter((pedido) => ESTADOS_PEDIDO_PENDENTE.includes(pedido.estado)).length
     : null;
 
   /**

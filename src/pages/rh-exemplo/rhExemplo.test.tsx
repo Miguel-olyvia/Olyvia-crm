@@ -103,15 +103,16 @@ describe("RH de exemplo: lista de pessoas", () => {
 });
 
 describe("RH de exemplo: ficha da pessoa (painel lateral)", () => {
-  it("a ligação direta abre a lista com a ficha em painel, com o nome, a linha Filial · Cargo e as oito abas (a última é o Custo)", async () => {
+  it("a ligação direta abre a lista com a ficha em painel, com o nome, a linha Filial · Cargo e as nove abas (o Custo e, por fim, a Carreira)", async () => {
     renderEm("/rh-exemplo/pessoas/p-rui");
     const ficha = await screen.findByRole("dialog");
     expect(await within(ficha).findByRole("heading", { level: 1, name: /Rui Amaral/ })).toBeInTheDocument();
     // O cargo vem do catálogo da base; a filial, do centro de trabalho (esta pessoa não tem).
     expect(within(ficha).getByText(/^.+ · Gerente de Loja$/)).toBeInTheDocument();
     const abas = within(ficha).getAllByRole("tab");
-    expect(abas).toHaveLength(8);
+    expect(abas).toHaveLength(9);
     expect(abas[7]).toHaveTextContent("Custo");
+    expect(abas[8]).toHaveTextContent("Carreira");
     expect(abas[0]).toHaveAttribute("aria-selected", "true");
   });
 

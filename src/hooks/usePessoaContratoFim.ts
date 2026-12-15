@@ -68,6 +68,8 @@ export function usePessoaContratoFim(
   const [indicacoes, setIndicacoes] = useState<IndicacaoContrato[]>([]);
   const [loading, setLoading] = useState(true);
   const [erroLeitura, setErroLeitura] = useState(false);
+  /** A leitura das renovacoes foi recusada (permissao): a lista vazia nao quer dizer "zero renovacoes". */
+  const [renovacoesRecusadas, setRenovacoesRecusadas] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -76,6 +78,7 @@ export function usePessoaContratoFim(
       setRenovacoes([]);
       setAvisos([]);
       setIndicacoes([]);
+      setRenovacoesRecusadas(false);
       setLoading(false);
       return;
     }
@@ -106,6 +109,7 @@ export function usePessoaContratoFim(
 
     setRegra(tratar(regraRes) ? ((regraRes.data ?? [])[0] ?? null) : null);
     setRenovacoes(tratar(renovRes) ? ((renovRes.data ?? []) as RenovacaoContrato[]) : []);
+    setRenovacoesRecusadas(Boolean(renovRes.error) && isPermissionError(renovRes.error));
     setAvisos(tratar(avisosRes) ? ((avisosRes.data ?? []) as AvisoContrato[]) : []);
     setIndicacoes(tratar(indicRes) ? ((indicRes.data ?? []) as IndicacaoContrato[]) : []);
     setErroLeitura(falhou);
@@ -173,6 +177,7 @@ export function usePessoaContratoFim(
     indicacoes,
     loading,
     erroLeitura,
+    renovacoesRecusadas,
     saving,
     guardarExcepcao,
     renovar,

@@ -234,10 +234,14 @@ describe("a ficha: o separador Custo está sempre alcançável", () => {
     const custo = within(ficha).getByRole("tab", { name: "Custo" });
     custo.focus();
     expect(document.activeElement).toBe(custo);
-    // Pelo teclado: «End» na primeira aba leva ao Custo, que fica ativo e com o foco.
+    // Pelo teclado: «End» na primeira aba leva à última (Carreira, da ficha 360°) e a seta para a esquerda ao Custo, que fica
+    // ativo e com o foco.
     const primeira = within(ficha).getAllByRole("tab")[0];
     primeira.focus();
     fireEvent.keyDown(primeira, { key: "End" });
+    const carreira = within(ficha).getByRole("tab", { name: "Carreira" });
+    await waitFor(() => expect(document.activeElement).toBe(carreira));
+    fireEvent.keyDown(carreira, { key: "ArrowLeft" });
     await waitFor(() => expect(document.activeElement).toBe(custo));
     expect(custo).toHaveAttribute("aria-selected", "true");
     fireEvent.mouseDown(custo, { button: 0 });

@@ -253,7 +253,7 @@ describe("RH de exemplo: Nova pessoa em painel lateral", () => {
     fireEvent.click(screen.getByRole("button", { name: "fechar-convite", hidden: true }));
     const titulo = await screen.findByRole("heading", { level: 1, name: "Teresa Nogueira" });
     const ficha = titulo.closest<HTMLElement>('[role="dialog"]') as HTMLElement;
-    expect(within(ficha).getAllByRole("tab")).toHaveLength(8);
+    expect(within(ficha).getAllByRole("tab")).toHaveLength(9);
     expect(await within(ficha).findByText(/^Vendedor( · .+)?$/)).toBeInTheDocument();
     fireEvent.mouseDown(within(ficha).getByRole("tab", { name: /Detalhes pessoais/ }), { button: 0 });
     expect(await within(ficha).findByDisplayValue("teresa@exemplo.pt")).toBeInTheDocument();

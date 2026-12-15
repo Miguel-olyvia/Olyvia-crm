@@ -1,5 +1,5 @@
 // O cabeçalho da ficha de RH, no padrão da ficha de Pessoas: avatar (fotografia ou iniciais), nome, a linha "Cargo · Filial",
-// os estados (acesso e contrato, sempre em texto), a navegação "n de N" e Fechar, e por baixo as ações.
+// os estados (acesso e contrato, sempre em texto), a navegação "n de N" e Fechar, os mosaicos da ficha 360° e por baixo as ações.
 // Aspeto novo (lote 2): um herói escuro com o brilho da marca, o avatar grande em gradiente e as pílulas por cima. A ordem no
 // documento é a mesma de antes (avatar, título, descrição, estados, navegação, ações).
 import type { ReactNode } from "react";
@@ -28,6 +28,8 @@ interface CabecalhoFichaRhProps {
   aoIr: (id: string, qual: TeclaNavegacao) => void;
   /** As ações da ficha (`AcoesFicha`), que ficam no fundo do herói. */
   acoes?: ReactNode;
+  /** Ficha 360°: os mosaicos (antiguidade, contrato, custo, férias) por baixo do nome, já preparados por quem chama. */
+  indicadores?: ReactNode;
 }
 
 /** O brilho rosa no canto do herói (decorativo). */
@@ -41,7 +43,7 @@ function Brilho() {
   );
 }
 
-export function CabecalhoFichaRh({ pessoa, subtitulo, fotografiaUrl, temConta, contaInativa = false, estadoContrato, vizinhas, aoIr, acoes }: CabecalhoFichaRhProps) {
+export function CabecalhoFichaRh({ pessoa, subtitulo, fotografiaUrl, temConta, contaInativa = false, estadoContrato, vizinhas, aoIr, acoes, indicadores }: CabecalhoFichaRhProps) {
   const { t } = useTranslation();
   const acessoAtivo = temConta && !contaInativa;
   const chaveAcesso = !temConta ? "hr.estadoAcesso.semConta" : contaInativa ? "hr.estadoAcesso.inativo" : "hr.estadoAcesso.ativo";
@@ -79,6 +81,7 @@ export function CabecalhoFichaRh({ pessoa, subtitulo, fotografiaUrl, temConta, c
         </div>
         <BotoesNavegacao vizinhas={vizinhas} aoIr={aoIr} />
       </div>
+      {indicadores && <div className="relative z-[1] mt-5">{indicadores}</div>}
       {acoes && <div className="relative z-[1] mt-5">{acoes}</div>}
     </SheetHeader>
   );
