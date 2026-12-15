@@ -43,3 +43,17 @@
 /* botão secundário: fundo suave, sem contorno (o .pri e o Analista ficam com a cor deles) */
 .cg-root .btn:not(.pri):not(.an-btn){border-color:transparent;background:hsl(var(--botao-suave))}
 .cg-root .btn:not(.pri):not(.an-btn):hover{border-color:transparent;background:hsl(var(--botao-suave-hover))}
+
+/* 15/12 · Rede em ecrã inteiro: botão «Ecrã inteiro» ao lado do «Ver tudo» (44 px, sem contorno, fundo suave com sombra).
+   Com a classe .rd-fs na raiz, o painel da Rede ocupa o ecrã todo (100vw × 100dvh); serve o ecrã inteiro do browser e o modo só em CSS. */
+.cg-root .rd-zm .rd-fsb{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:44px;min-height:44px;padding:0 14px;border-color:transparent;background:hsl(var(--rd-bg)/.88);box-shadow:var(--shadow-kpi)}
+.cg-root .rd-zm .rd-fsb:hover{border-color:transparent;background:hsl(var(--primary)/.14)}
+.cg-root .rd-zm .rd-fsb:focus-visible{outline:2px solid hsl(var(--primary));outline-offset:2px}
+.cg-root .rd-zm .rd-fsb .ico{flex:none}
+@media (max-width:520px){.cg-root .rd-zm .rd-fsb{padding:0}.cg-root .rd-zm .rd-fsb span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+.cg-root.rd-fs .lg-net{position:fixed;inset:0;z-index:36;display:flex;flex-direction:column;width:100vw;height:100vh;height:100dvh;box-sizing:border-box;background:hsl(var(--background));padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);overscroll-behavior:contain}
+.cg-root.rd-fs .lg-net .rvp{flex:1 1 auto;min-height:0;height:auto;border:0;border-radius:0}
+.cg-root.rd-fs .rd-zm button{min-width:44px;min-height:44px}
+@media (max-width:1179px){.cg-root.rd-fs .lg-net .lg-pn{flex:none;max-height:45%;overflow:auto;margin:0;border:0;border-radius:16px 16px 0 0;box-shadow:var(--shadow-lg);position:relative;z-index:4}}
+/* a animação de entrada (.anim) deixa um transform nos antepassados, que prenderia o painel fixo: desliga-se em ecrã inteiro */
+.cg-root.rd-fs :has(.lg-net){animation:none!important;transform:none!important;filter:none!important;contain:none!important}

@@ -124,6 +124,8 @@ const IC = {
   ok: '<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/>',
   x: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
   pin: '<path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>',
+  maxi: '<path d="M15 3h6v6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/><path d="M9 21H3v-6"/>',
+  mini: '<path d="m14 10 7-7"/><path d="M20 10h-6V4"/><path d="m3 21 7-7"/><path d="M4 14h6v6"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>',
   moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
   clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
@@ -2779,6 +2781,7 @@ function renderView() {
     html = `<div class="none" role="alert">${ico("warn", "sm")}<div><b>Não foi possível mostrar este separador.</b>${msg ? ` — ${esc(msg)}` : ""}</div></div>`;
   }
   v.innerHTML = html;
+  if (typeof RFS !== "undefined" && RFS && RFS.on && !$("#lgVp")) rfsSai();
   const pf = $("#pfoot"); if (pf) pf.innerHTML = typeof retratosHtml === "function" ? retratosHtml() : "";
   if (falhou) { ENTRAR = false; return; }
   wireFlow(); gxCentrar(v);
@@ -5456,7 +5459,7 @@ function ligRedeHtml() {
     : `<span><i class="lg-dt" style="background:hsl(var(--lg-proc))"></i>Processo · quem escreve</span><span class="ls-ok"><i class="lg-dt" style="background:hsl(var(--rd-pt))"></i>Dados a correr</span><span class="ls-suspeito"><i class="lg-dt"></i>Suspeito</span><span class="ls-incoerencia_bd"><i class="lg-dt"></i>Incoerência · coágulo</span>`;
   return `<div class="lg-net"><div class="rvp mode-${LS.modo}" id="lgVp">${rdHtml(E)}
       <div class="rd-top rd-ui"><div id="lgMd">${ligModoChip()}</div></div>
-      <div class="rd-bot rd-ui">${rdZm().replace('<div class="rd-zm rd-ui">', '<div class="rd-zm">')}<span id="lgZc"${LS.sel ? "" : " hidden"}><button type="button" class="rd-b" data-lg="limpar">Limpar</button></span><div class="rd-leg" aria-hidden="true">${leg}</div></div>
+      <div class="rd-bot rd-ui">${rdZm().replace('<div class="rd-zm rd-ui">', '<div class="rd-zm">').replace(/<\/div>$/, rfsBtnHtml() + "</div>")}<span id="lgZc"${LS.sel ? "" : " hidden"}><button type="button" class="rd-b" data-lg="limpar">Limpar</button></span><div class="rd-leg" aria-hidden="true">${leg}</div></div>
     </div><aside class="lg-pn" id="lgPn" aria-label="Detalhe do ponto escolhido">${LS.sel ? ligPainel(LS.sel) : LS.modo === "saude" ? ligSaudePainel() : ""}</aside></div>`;
 }
 /* ================================================================ v2k · Ligações · Análise de gestão
@@ -5870,11 +5873,58 @@ function ligMontar() {
   main.querySelectorAll("[data-lgs]").forEach(b => b.addEventListener("click", () => { const k = b.dataset.lgs; LS.sort = { k, d: LS.sort.k === k ? -LS.sort.d : 1 }; renderView(); const nb = $(`[data-lgs="${k}"]`); if (nb) nb.focus(); }));
   main.addEventListener("click", e => { const p = e.target.closest("[data-lgp]"); if (p) { const v = p.dataset.lgp; ligPasso(v === "prev" ? LS.passo - 1 : v === "next" ? LS.passo + 1 : +v); return; }
     const b = e.target.closest("[data-lg]"); if (!b) return; const a = b.dataset.lg;
-    if (a === "limpar") ligIr(null); else if (a === "prob") { e.preventDefault(); const t = $("#lgPT"); if (t) { t.scrollIntoView({ behavior: REDUZ() ? "auto" : "smooth", block: "start" }); } } });
+    if (a === "limpar") ligIr(null); else if (a === "fs") { if (RFS.on) rfsSai(); else rfsEntra(); } else if (a === "prob") { e.preventDefault(); const t = $("#lgPT"); if (t) { t.scrollIntoView({ behavior: REDUZ() ? "auto" : "smooth", block: "start" }); } } });
   const pn = $("#lgPn"); if (pn) pn.addEventListener("keydown", e => { if (e.key === "Escape" && LS.sel) { e.preventDefault(); ligIr(null); const g = $("#lgS .rn[tabindex='0']"); if (g) g.focus({ preventScroll: true }); } });
   if ($("#lgVp")) { const E = ligMotor(); E.st.k = null; E.rotL = null; E.lado = ligLado() ? 372 : 0; rdLigar(E); rdTudo(E, 0); rdLoop(E); }
   ligAplica(false);
+  if (RFS.on) { if ($("#lgVp")) rfsObs(); else rfsSai(); }
 }
+
+/* ---- 15/12 · Rede em ecrã inteiro. A raiz (.cg-root) vai para ecrã inteiro e o painel da Rede (grafo, chips, legenda, zoom e
+   detalhe) ocupa-o; a gaveta, a dica e a Pergunta à Olyvia ficam dentro da raiz e continuam a abrir por cima.
+   Sem Fullscreen API (iPhone Safari) ou se o browser recusar: o mesmo modo só em CSS (painel fixo a 100vw × 100dvh).
+   Esc ou o mesmo botão voltam ao normal; o grafo volta a enquadrar-se sempre que o tamanho muda. */
+var RFS = { on: false, nat: false, ro: null, pos: [], esc: false };
+function rfsBtnHtml() {
+  const t = RFS.on ? "Sair do ecrã inteiro" : "Ecrã inteiro";
+  return `<button type="button" class="rd-fsb" id="lgFs" data-lg="fs" aria-pressed="${RFS.on}" aria-label="${RFS.on ? "Sair do ecrã inteiro (Esc)" : "Ecrã inteiro"}">${ico(RFS.on ? "mini" : "maxi", "sm")}<span>${t}</span></button>`;
+}
+function rfsBtn() { const b = $("#lgFs"); if (!b) return; const t = document.createElement("div"); t.innerHTML = rfsBtnHtml(); const n = t.firstElementChild; // no lugar, para o foco ficar no botão
+  ["aria-pressed", "aria-label"].forEach(k => b.setAttribute(k, n.getAttribute(k))); b.innerHTML = n.innerHTML; }
+function rfsAjusta(ms) { const E = LIG && LIG.E; if (!E || !$("#lgVp")) return; E.lado = ligLado() ? 372 : 0; if (LS.sel) rdTopo(E, LS.sel, ms); else rdTudo(E, ms); }
+function rfsObs() {
+  if (RFS.ro) { RFS.ro.disconnect(); RFS.ro = null; }
+  const vp = $("#lgVp"); if (!vp) return;
+  if (typeof ResizeObserver === "undefined") { requestAnimationFrame(() => rfsAjusta(0)); return; }
+  let w = 0, h = 0;
+  RFS.ro = new ResizeObserver(([en]) => { const r = en.contentRect; if (Math.abs(r.width - w) < 1 && Math.abs(r.height - h) < 1) return;
+    const pri = !w; w = r.width; h = r.height; rfsAjusta(pri ? 0 : 300); });
+  RFS.ro.observe(vp);
+}
+function rfsEntra() {
+  if (RFS.on || !$("#lgVp")) return;
+  // a página pode rolar na janela ou num contentor da app: guarda as posições para as repor à saída
+  RFS.pos = [[window, window.scrollY]]; for (let el = raiz.parentElement; el; el = el.parentElement) if (el.scrollTop) RFS.pos.push([el, el.scrollTop]);
+  raiz._rfsPos = RFS.pos;
+  RFS.on = true; RFS.nat = false; raiz.classList.add("rd-fs"); document.body.style.overflow = "hidden";
+  rfsBtn(); rfsObs(); const b = $("#lgFs"); if (b) b.focus({ preventScroll: true });
+  if (raiz.requestFullscreen && document.fullscreenEnabled !== false && !document.fullscreenElement)
+    raiz.requestFullscreen({ navigationUI: "hide" }).then(() => { if (RFS.on) RFS.nat = true; else if (document.fullscreenElement === raiz) document.exitFullscreen().catch(() => {}); }).catch(() => {}); // recusado: fica o modo CSS
+}
+function rfsSai() {
+  if (!RFS.on) return; RFS.on = false; const nat = RFS.nat || document.fullscreenElement === raiz; RFS.nat = false;
+  if (RFS.ro) { RFS.ro.disconnect(); RFS.ro = null; }
+  raiz.classList.remove("rd-fs"); document.body.style.overflow = ""; rfsBtn();
+  const fim = () => requestAnimationFrame(() => { RFS.pos.forEach(([el, y]) => { if (el === window) window.scrollTo(window.scrollX, y); else el.scrollTop = y; }); RFS.pos = []; raiz._rfsPos = null; rfsAjusta(0); });
+  if (nat && document.fullscreenElement === raiz) document.exitFullscreen().then(fim, fim); else fim();
+}
+// o pedido pode chegar tarde: se já se saiu entretanto, o browser sai também do ecrã inteiro
+__on(document, "fullscreenchange", () => { if (document.fullscreenElement === raiz) { if (RFS.on) RFS.nat = true; else document.exitFullscreen().catch(() => {}); return; } if (RFS.on && RFS.nat) rfsSai(); });
+// Esc no modo CSS (no ecrã inteiro do browser é ele que sai): só quando nada mais está aberto e o Esc não fechou outra coisa
+__on(window, "keydown", e => { RFS.esc = RFS.on && e.key === "Escape" && !ASK.open && !MEET.open && !$("#drawer").classList.contains("on") && !$("#sres").classList.contains("on"); }, true);
+__on(document, "keydown", e => { if (!RFS.esc || e.key !== "Escape" || e.defaultPrevented) return; RFS.esc = false; e.preventDefault(); rfsSai(); const b = $("#lgFs"); if (b) b.focus({ preventScroll: true }); });
+// redesenho ao vivo: a página volta a montar a maquete na mesma raiz; se estava em ecrã inteiro, continua (a classe fica na raiz)
+if (raiz.classList.contains("rd-fs")) { RFS.on = true; RFS.nat = document.fullscreenElement === raiz; RFS.pos = raiz._rfsPos || []; document.body.style.overflow = "hidden"; }
 
 /* ---- «Ver ligações» nos cartões dos 5 números (Pulso e Visão geral) */
 const LIG_TOPO = { carteira: "i.topo.carteira", margem: "i.topo.margem", obra: "i.topo.obra", receber: "i.topo.receber", cap: "i.topo.cap" };
@@ -8005,6 +8055,7 @@ if (typeof opts.servidor === "function") opts.servidor({
 
   return () => {
     __vivo = false;
+    if (RFS.ro) { RFS.ro.disconnect(); RFS.ro = null; } // 15/12 · Rede em ecrã inteiro: a classe .rd-fs fica na raiz para o redesenho seguinte
     __cmParar(); // 14/12 · simulador das comissões e o pedido do custo do RH
     window.clearInterval(__anFabT); ["--an-fab-r", "--an-fab-b", "--an-fab-s", "--an-top"].forEach(k => raiz.style.removeProperty(k)); raiz.classList.remove("an-fab-canto"); // 14/12 · botão do Analista
     if (AN.ctl) AN.ctl.abort(); // 07/12 · um pedido ao modelo em curso não continua (nem gasta) depois de sair ou redesenhar
