@@ -1,5 +1,5 @@
 -- ==============================================================================
--- 20270166000000 — BMLar Beta: a estrutura da especificação «Grupo BMG 4 empresas» (v1.6, 16/12/2026)
+-- 20270166100000 — BMLar Beta: a estrutura da especificação «Grupo BMG 4 empresas» (v1.6, 16/12/2026)
 -- ==============================================================================
 -- Só para as empresas do grupo BMLar Beta (anew_organizations.metadata.beta = true), criadas à mão no testarh a 16/12.
 -- Não toca no Grupo BMLar do Rafael (BMGest, BM24, BMClean, BMConcierge) nem na Mudelar: as tabelas são novas (bms_*), os

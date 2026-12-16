@@ -1,4 +1,4 @@
-// BMLar Beta (16/12/2026): leituras e escritas das tabelas bms_* (migração 20270166000000). A RLS decide quem lê e quem escreve:
+// BMLar Beta (16/12/2026): leituras e escritas das tabelas bms_* (migração 20270166100000). A RLS decide quem lê e quem escreve:
 // a BMG Services (gestao_fm, módulo bmg_crm) lê e escreve; as subempresas leem só os edifícios e os ativos de que são responsáveis.
 // As tabelas ainda não estão nos tipos gerados da base: o cliente vai por `as any`, com os tipos de lib/bms/tipos.ts à saída.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

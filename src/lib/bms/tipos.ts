@@ -1,5 +1,5 @@
 // BMLar Beta (16/12/2026): os tipos e os nomes da estrutura da especificação «Grupo BMG 4 empresas» (v1.6), secções 3 e 5.
-// Tabelas bms_* (migração 20270166000000): Cliente › Edifícios e lugares › Ativos, e o Pipeline da venda.
+// Tabelas bms_* (migração 20270166100000): Cliente › Edifícios e lugares › Ativos, e o Pipeline da venda.
 
 export type FaseNegocio = "lead" | "qualificacao" | "orcamento" | "proposta" | "contrato" | "levantamento" | "em_servico" | "perdido";
 
