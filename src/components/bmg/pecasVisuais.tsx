@@ -14,7 +14,7 @@ import { estadoSla } from "./ocorrencias/regras";
 
 export type TomEmpresa = "gest" | "m24" | "clean" | "conc" | "outra";
 
-/** O tom de uma empresa pelo nome curto: BMGest preto, BM24 azul, BMClean azul-claro, Concierge areia. */
+/** O tom de uma empresa pelo nome curto: BMGest preto, BM24 azul, BMClean azul-claro, BMConcierge azul-índigo (#5B6CF0). */
 export function tomEmpresa(nome: string | null | undefined): TomEmpresa {
   const n = (nome ?? "").toLocaleLowerCase("pt").replace(/[\s·.-]/g, "");
   if (!n) return "outra";
@@ -25,15 +25,15 @@ export function tomEmpresa(nome: string | null | undefined): TomEmpresa {
   return "outra";
 }
 
-/** O tom do serviço contratado (a empresa que o faz): limpeza = BMClean, manutenção = BM24, concierge = Concierge. */
+/** O tom do serviço contratado (a empresa que o faz): limpeza = BMClean, manutenção = BM24, concierge = BMConcierge. */
 export const TOM_SERVICO: Record<Servico, TomEmpresa> = { limpeza: "clean", manutencao: "m24", concierge: "conc" };
 
-/** O chip de uma empresa (BMGest, BM24, BMClean, Concierge), no tom da empresa. */
+/** O chip de uma empresa (BMGest, BM24, BMClean, BMConcierge), no tom da empresa. */
 export const ChipEmpresa = ({ nome, className }: { nome: string | null | undefined; className?: string }) => (
   <span className={cn("bmg-chip", `e-${tomEmpresa(nome)}`, className)}>{nome || "—"}</span>
 );
 
-/** O chip de um serviço contratado, com o nome da empresa que o faz (BMClean, BM24, Concierge). */
+/** O chip de um serviço contratado, no tom da empresa que o faz (BMClean, BM24, BMConcierge); o texto é o do serviço. */
 export const ChipServico = ({ s, className }: { s: Servico; className?: string }) => (
   <span className={cn("bmg-chip", `e-${TOM_SERVICO[s] ?? "outra"}`, className)}>{ROTULO_SERVICO[s] ?? s}</span>
 );
@@ -140,7 +140,7 @@ export function Barras({ valores, largura = 96, altura = 36, className }: { valo
   );
 }
 
-const COR_PILHA: Record<TomEmpresa, string> = { gest: "hsl(var(--foreground))", m24: "#4462ff", clean: "#8c9dff", conc: "#c99a4a", outra: "hsl(var(--muted-foreground))" };
+const COR_PILHA: Record<TomEmpresa, string> = { gest: "hsl(var(--foreground))", m24: "#4462ff", clean: "#8c9dff", conc: "#5b6cf0", outra: "hsl(var(--muted-foreground))" };
 
 /** A pilha horizontal por empresa/serviço (KPI). Cada parte tem título; o resumo em texto deve estar na sub-linha do KPI. */
 export function Pilha({ partes, className }: { partes: readonly { rotulo: string; valor: number; tom: TomEmpresa }[]; className?: string }) {

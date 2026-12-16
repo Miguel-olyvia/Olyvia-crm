@@ -15,6 +15,7 @@ describe("tomEmpresa e chips", () => {
     expect(tomEmpresa("BM24")).toBe("m24");
     expect(tomEmpresa("BMClean")).toBe("clean");
     expect(tomEmpresa("Concierge")).toBe("conc");
+    expect(tomEmpresa("BMConcierge")).toBe("conc");
     expect(tomEmpresa("Outra Lda")).toBe("outra");
     expect(tomEmpresa(null)).toBe("outra");
   });

@@ -441,8 +441,8 @@ html.tema-bmg :is(h1, h2, h3, h4) {
 .bmg-chip.e-m24 { background: #4462ff; color: #fff; }
 .bmg-chip.e-clean { background: #e3e8ff; color: #1d2a8f; }
 .dark .bmg-chip.e-clean { background: rgba(140, 157, 255, 0.2); color: #c3cbff; }
-.bmg-chip.e-conc { background: #f3e3c3; color: #5e3b00; }
-.dark .bmg-chip.e-conc { background: rgba(230, 190, 120, 0.16); color: #f0cf95; }
+.bmg-chip.e-conc { background: #eceefe; color: #2f3aa8; box-shadow: inset 0 0 0 1px #5b6cf0; }
+.dark .bmg-chip.e-conc { background: rgba(91, 108, 240, 0.22); color: #c9cfff; }
 .bmg-chip.e-outra { background: hsl(var(--muted)); color: hsl(var(--foreground)); border: 1px solid hsl(var(--border)); }
 .bmg-chip.n-standard { background: #fff; color: hsl(var(--foreground)); border: 1px solid hsl(var(--foreground)); padding: 1px 9px; }
 .dark .bmg-chip.n-standard { background: transparent; }
@@ -469,7 +469,7 @@ html.tema-bmg :is(h1, h2, h3, h4) {
 .bmg-av.e-gest { background: #000; }
 .bmg-av.e-m24 { background: #4462ff; }
 .bmg-av.e-clean { background: #2a3a9e; }
-.bmg-av.e-conc { background: #8a5a12; }
+.bmg-av.e-conc { background: #4b5ae4; }
 
 /* ---------- segmento Grelha/Lista ---------- */
 .bmg-seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: 12px; background: hsl(var(--muted)); border: 1px solid hsl(var(--border)); }

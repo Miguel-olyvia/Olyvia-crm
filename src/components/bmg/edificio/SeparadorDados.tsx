@@ -17,7 +17,7 @@ import { useCompany } from "@/contexts/CompanyContext";
 import { COBERTURAS, ESTILOS } from "@/components/bmg/maquete/geometria";
 import { useDesligarEmpresa, useGuardarEdificio, useLigarEmpresa } from "@/hooks/bmg/useEdificios";
 import { usePessoasResumo } from "@/hooks/bmg/useOcorrencias";
-import { ROTULO_ESTADO_EDIFICIO, ROTULO_PAPEL, type EstadoEdificio, type FichaEdificio, type Nivel } from "@/hooks/bmg/tipos";
+import { ROTULO_ESTADO_EDIFICIO, ROTULO_PAPEL, type EstadoEdificio, type FichaEdificio, type Nivel, type PapelEmpresa } from "@/hooks/bmg/tipos";
 import { ChipEmpresa, ChipServico, Seccao, Selo, Tabela, fData } from "../pecas";
 import { useConfirmar } from "./Confirmar";
 import { SeparadorEspacos } from "./SeparadorEspacos";
@@ -85,12 +85,14 @@ export function SeparadorDados({ ficha, aoVerNaMaquete }: { ficha: FichaEdificio
   );
 }
 
+type PapelLigar = Exclude<PapelEmpresa, "gestor">;
+
 function LigarEmpresa({ ficha, aoFechar }: { ficha: FichaEdificio; aoFechar: () => void }) {
   const { companies } = useCompany();
   const ligadas = new Set((ficha.empresas ?? []).filter((e) => e.ativa !== false).map((e) => e.org_id));
   const opcoes = companies.filter((c) => !ligadas.has(c.id)).map((c) => ({ value: c.id, label: c.name }));
   const [org, setOrg] = useState("");
-  const [papel, setPapel] = useState<"manutencao" | "limpeza">("manutencao");
+  const [papel, setPapel] = useState<PapelLigar>("manutencao");
   const [erro, setErro] = useState("");
   const ligar = useLigarEmpresa();
   const submeter = async (ev: FormEvent) => {
@@ -105,8 +107,8 @@ function LigarEmpresa({ ficha, aoFechar }: { ficha: FichaEdificio; aoFechar: () 
           <DialogHeader><DialogTitle>Ligar empresa</DialogTitle><DialogDescription>A empresa passa a ver o edifício na carteira e a tratar as suas ocorrências.</DialogDescription></DialogHeader>
           <div className="my-4 grid gap-4">
             <Campo rotulo="Empresa" erro={erro}>{(p) => <NativeSelect {...p} value={org} onValueChange={setOrg} placeholder={opcoes.length ? "Escolha a empresa" : "Sem empresas por ligar"} options={opcoes} />}</Campo>
-            <Campo rotulo="Papel" ajuda="Manutenção = BM24; Limpeza = BMClean. O papel tem de condizer com a empresa.">
-              {(p) => <NativeSelect {...p} value={papel} onValueChange={(v) => setPapel(v as "manutencao" | "limpeza")} options={[{ value: "manutencao", label: "Manutenção" }, { value: "limpeza", label: "Limpeza" }]} />}
+            <Campo rotulo="Papel" ajuda="Manutenção = BM24; Limpeza = BMClean; Concierge = BMConcierge. O papel tem de condizer com a empresa.">
+              {(p) => <NativeSelect {...p} value={papel} onValueChange={(v) => setPapel(v as PapelLigar)} options={[{ value: "manutencao", label: "Manutenção" }, { value: "limpeza", label: "Limpeza" }, { value: "concierge", label: "Concierge" }]} />}
             </Campo>
           </div>
           <DialogFooter>
@@ -184,7 +186,7 @@ function FormDados({ ficha, aoFechar }: { ficha: FichaEdificio; aoFechar: () => 
             <Campo rotulo="Gestor de cliente" ajuda="Pessoa ativa do RH da BMGest.">{(p) => <NativeSelect {...p} value={f.gestor_pessoa_id} onValueChange={(v) => m("gestor_pessoa_id", v)} placeholder="Nenhum" options={[{ value: "", label: "Nenhum" }, ...pessoas.map((x) => ({ value: x.id, label: x.nome }))]} />}</Campo>
             <div className="flex items-center gap-2 self-end pb-2">
               <Checkbox id="ed-concierge" checked={f.concierge} onCheckedChange={(v) => m("concierge", v === true)} />
-              <label htmlFor="ed-concierge" className="text-sm">Com portaria (Concierge da BMGest)</label>
+              <label htmlFor="ed-concierge" className="text-sm">Com portaria (BMConcierge)</label>
             </div>
             {texto("foto_url", "Fotografia (endereço)", { largo: true, ajuda: "Sem fotografia, o cartão mostra a fachada da maquete." })}
             {texto("lat", "Latitude", { ajuda: "Para o sol da maquete." })}

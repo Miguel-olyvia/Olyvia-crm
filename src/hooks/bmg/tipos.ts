@@ -2,7 +2,7 @@
 
 export type Nivel = "Standard" | "Premium" | "Luxury";
 export type EstadoEdificio = "ativo" | "em_arranque" | "terminado";
-export type PapelEmpresa = "gestor" | "manutencao" | "limpeza";
+export type PapelEmpresa = "gestor" | "manutencao" | "limpeza" | "concierge";
 export type Servico = "limpeza" | "manutencao" | "concierge";
 export type TipoEspaco = "cave" | "rc" | "piso" | "cobertura" | "maquinas" | "elevador" | "outro";
 export type TipoEquipamento = "elevador" | "bomba_agua" | "portao_garagem" | "quadro_eletrico" | "avac" | "extintores" | "grupo_gerador" | "videoporteiro" | "outro";
@@ -269,8 +269,8 @@ export interface StockArmazem {
 
 // ——— rótulos ———
 export const ROTULO_ESTADO_EDIFICIO: Record<EstadoEdificio, string> = { ativo: "Ativo", em_arranque: "Em arranque", terminado: "Terminado" };
-export const ROTULO_PAPEL: Record<PapelEmpresa, string> = { gestor: "Gestão", manutencao: "Manutenção", limpeza: "Limpeza" };
-export const ROTULO_SERVICO: Record<Servico, string> = { limpeza: "BMClean", manutencao: "BM24", concierge: "Concierge" };
+export const ROTULO_PAPEL: Record<PapelEmpresa, string> = { gestor: "Gestão", manutencao: "Manutenção", limpeza: "Limpeza", concierge: "Concierge" };
+export const ROTULO_SERVICO: Record<Servico, string> = { limpeza: "BMClean", manutencao: "BM24", concierge: "BMConcierge" };
 export const ROTULO_TIPO_ESPACO: Record<TipoEspaco, string> = {
   cave: "Cave", rc: "Rés-do-chão", piso: "Piso", cobertura: "Cobertura", maquinas: "Casa das máquinas", elevador: "Caixa do elevador", outro: "Outro",
 };

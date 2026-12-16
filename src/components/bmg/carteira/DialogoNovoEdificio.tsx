@@ -65,7 +65,7 @@ export function DialogoNovoEdificio({ org, aoFechar, aoCriar }: { org: string; a
             <Campo rotulo="Cor da fachada">{(p) => <Input {...p} type="color" className="h-10 w-20 p-1" value={f.cor} onChange={(e) => m("cor", e.target.value)} />}</Campo>
             <div className="flex items-center gap-2 self-end pb-2">
               <Checkbox id="novo-ed-concierge" checked={f.concierge} onCheckedChange={(v) => m("concierge", v === true)} />
-              <label htmlFor="novo-ed-concierge" className="text-sm">Com portaria (Concierge da BMGest)</label>
+              <label htmlFor="novo-ed-concierge" className="text-sm">Com portaria (BMConcierge)</label>
             </div>
           </div>
           <DialogFooter>
