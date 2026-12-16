@@ -2,6 +2,8 @@
 // dados, estado (Iniciar / Resolver / Reabrir com o porquê quando não pode), o fluxo da corretiva, o material e a linha do tempo.
 // Ocorrências de outras empresas abrem só para leitura (sem pode_editar nem pode_executar), com o selo «só leitura». O técnico
 // (pode_executar sem pode_editar) só executa: Iniciar / Concluir, notas e material; reabrir, editar e estimativas são do responsável.
+// Visual do tema v2 (protótipo): selos de estado, prioridade, empresa e SLA; o cartão do SLA com o anel; o responsável com avatar;
+// a linha do tempo com pontos e as iniciais de quem registou.
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { CircleCheck, Pencil, Play, RotateCcw } from "lucide-react";
@@ -11,8 +13,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { DocInfoGrid, DocSection, DocumentSheetContent } from "@/components/inventory/DocumentSheet";
 import { useMudarEstadoOcorrencia, useNotaOcorrencia, useOcorrencia } from "@/hooks/bmg/useOcorrencias";
 import { ROTULO_ORIGEM, ROTULO_TIPO_OCORRENCIA, type EstadoOcorrencia, type OcorrenciaResumo } from "@/hooks/bmg/tipos";
-import { Carregando, ChipEmpresa, EmPreparacao, ErroLeitura, SeloEstadoOcorrencia, SeloPrioridade, SeloSoLeitura, fDataHora, fEur } from "../pecas";
+import { Avatar, Carregando, ChipEmpresa, EmPreparacao, ErroLeitura, SeloPrioridade, SeloSla, SeloSoLeitura, fDataHora, fEur } from "../pecas";
 import { AnelSla } from "./AnelSla";
+import { SeloEstadoOc } from "./EstadoEmLinha";
 import { BotaoPorta, EstimativaCorretiva } from "./EstimativaCorretiva";
 import { FormOcorrencia } from "./FormOcorrencia";
 import { MaterialOcorrencia } from "./MaterialOcorrencia";
@@ -21,6 +24,29 @@ import { SO_EXECUCAO, podeExecutarOc, podeMudarPara, podeNota, soLeitura } from 
 const TIPO_EVENTO: Record<string, string> = {
   criada: "Registada", editada: "Alterada", estado: "Estado", estimativa: "Estimativa", aprovacao: "Decisão do cliente", material: "Material", nota: "Nota",
 };
+/** A cor do ponto de cada evento na linha do tempo (decorativa: o tipo está escrito ao lado). */
+const COR_EVENTO: Record<string, string> = {
+  criada: "bg-[#4462ff]", estado: "bg-[hsl(152_60%_36%)]", estimativa: "bg-[#c99a4a]", aprovacao: "bg-[#c99a4a]", material: "bg-[#8c9dff]",
+};
+
+/** O cartão do SLA (o anel da linha do tempo do protótipo): anel, selo e o prazo do contrato. */
+function CartaoSla({ o }: { o: OcorrenciaResumo }) {
+  return (
+    <div className="flex flex-wrap items-center gap-4 rounded-2xl border bg-card px-4 py-3 shadow-sm">
+      <AnelSla o={o} tamanho={54} comTexto={false} />
+      <div className="min-w-0 space-y-1">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Prazo de resposta</p>
+        <SeloSla o={o} />
+        <p className="text-xs text-muted-foreground">
+          {o.sla_horas && o.sla_limite
+            ? `SLA de ${o.sla_horas} h do contrato · ${o.estado === "resolvida" ? "limite era" : "limite"} ${fDataHora(o.sla_limite)}`
+            : "Sem SLA no contrato desta empresa."}
+          {o.estado === "resolvida" && o.resolvida_em ? ` · resolvida ${fDataHora(o.resolvida_em)}` : ""}
+        </p>
+      </div>
+    </div>
+  );
+}
 
 /** Os botões de estado: avançar (Iniciar / Concluir) com pode_executar; Reabrir só com pode_editar (o técnico não o vê). */
 export function AcoesEstado({ o }: { o: OcorrenciaResumo }) {
@@ -52,7 +78,7 @@ export function FichaOcorrencia({ id, verCustos, aoFechar }: { id: string; verCu
           title={o ? `${o.numero ? `${o.numero} · ` : ""}${o.titulo}` : "Ocorrência"}
           badges={o ? (
             <>
-              <SeloEstadoOcorrencia e={o.estado} /><SeloPrioridade p={o.prioridade} /><ChipEmpresa nome={o.empresa} />
+              <SeloEstadoOc e={o.estado} /><SeloPrioridade p={o.prioridade} /><ChipEmpresa nome={o.empresa} /><SeloSla o={o} />
               {soLeitura(o) ? <SeloSoLeitura empresa={o.empresa} /> : null}
             </>
           ) : null}
@@ -64,15 +90,17 @@ export function FichaOcorrencia({ id, verCustos, aoFechar }: { id: string; verCu
         >
           {emPreparacao ? <EmPreparacao /> : erro ? <ErroLeitura erro={erro} /> : carregando || !o || !detalhe ? <Carregando texto="A carregar a ocorrência…" /> : (
             <>
+              <CartaoSla o={o} />
               <DocInfoGrid className="my-0" items={[
                 { label: "Edifício", value: <Link to={`/edificios/${o.edificio_id}`} className="text-primary underline-offset-2 hover:underline">{o.edificio_nome}</Link> },
                 { label: "Espaço", value: o.espaco_nome ?? "Sem espaço" },
                 { label: "Equipamento", value: o.equipamento_nome ?? "—" },
                 { label: "Tipo", value: ROTULO_TIPO_OCORRENCIA[o.tipo] ?? o.tipo },
-                { label: "Responsável", value: o.responsavel_nome ?? "Por atribuir" },
+                { label: "Responsável", value: o.responsavel_nome
+                  ? <span className="inline-flex items-center gap-2"><Avatar nome={o.responsavel_nome} empresa={o.empresa} tamanho={26} />{o.responsavel_nome}</span>
+                  : "Por atribuir" },
                 { label: "Origem", value: o.origem ? ROTULO_ORIGEM[o.origem] : "—" },
                 { label: "Registada", value: fDataHora(o.criada_em) },
-                { label: "SLA", value: <AnelSla o={o} tamanho={28} /> },
                 o.fora_contrato ? { label: "Extra fora do contrato", value: o.orcamento_extra ? fEur(o.orcamento_extra) : "Por orçamentar" } : null,
                 o.descricao ? { label: "Descrição", value: <span className="whitespace-pre-line">{o.descricao}</span>, wide: true } : null,
               ]} />
@@ -101,12 +129,18 @@ export function FichaOcorrencia({ id, verCustos, aoFechar }: { id: string; verCu
               </DocSection>
               <DocSection title="Linha do tempo">
                 {detalhe.eventos?.length ? (
-                  <ol className="space-y-2 border-l pl-4">
+                  <ol className="relative space-y-3 pl-6 before:absolute before:bottom-2 before:left-[7px] before:top-2 before:w-0.5 before:rounded before:bg-gradient-to-b before:from-border before:to-transparent">
                     {detalhe.eventos.map((e) => (
-                      <li key={e.id} className="text-sm">
-                        <span className="font-medium">{TIPO_EVENTO[e.tipo] ?? e.tipo}</span>
-                        {e.texto ? <span className="text-muted-foreground"> · {e.texto}</span> : null}
-                        <span className="block text-xs text-muted-foreground">{fDataHora(e.em)}{e.por_nome ? ` · ${e.por_nome}` : ""}</span>
+                      <li key={e.id} className="relative text-sm">
+                        <span aria-hidden="true" className={`absolute -left-6 top-3 h-4 w-4 rounded-full border-[3px] border-card ring-2 ring-border ${COR_EVENTO[e.tipo] ?? "bg-muted-foreground"}`} />
+                        <div className="flex items-start gap-3 rounded-xl border bg-card px-3 py-2 shadow-sm">
+                          <div className="min-w-0 flex-1">
+                            <span className="font-semibold">{TIPO_EVENTO[e.tipo] ?? e.tipo}</span>
+                            {e.texto ? <span className="whitespace-pre-line text-muted-foreground"> · {e.texto}</span> : null}
+                            <span className="block text-xs text-muted-foreground">{fDataHora(e.em)}{e.por_nome ? ` · ${e.por_nome}` : ""}</span>
+                          </div>
+                          {e.por_nome ? <Avatar nome={e.por_nome} tamanho={26} /> : null}
+                        </div>
                       </li>
                     ))}
                   </ol>

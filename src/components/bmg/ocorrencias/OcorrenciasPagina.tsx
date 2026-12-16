@@ -1,23 +1,30 @@
-// BMG-Services (fase 1): a página Ocorrências (/edificios/ocorrencias) da empresa ativa: KPIs (abertas, SLA ultrapassado, em risco,
-// extras por faturar) que filtram, pílulas de estado e prioridade, pesquisa, páginas de 50 e «Nova ocorrência». Ordem do servidor:
-// o SLA mais apertado primeiro. ?ocorrencia=<id> abre logo a ocorrência (ligação da maquete, de um aviso…).
-import { useEffect, useState } from "react";
+// BMG-Services (fase 1): a página Ocorrências (/edificios/ocorrencias), no visual do protótipo (vOcorrencias): «Todas as
+// empresas» ou a empresa, título, texto de apoio e «Nova ocorrência» (bmg.ocorrencias.criar); os 4 KPI (abertas, SLA
+// ultrapassado, em risco, extras por faturar) com tom de alerta; Por resolver / Todas / Resolvidas (e, por resolver, só abertas
+// ou só em curso), prioridade, pesquisa, páginas de 50; a tabela com o estado em linha. Ordem do servidor: o SLA mais apertado
+// primeiro. ?ocorrencia=<id> abre logo a ocorrência (ligação da maquete, de um aviso…).
+import { useEffect, useState, type CSSProperties } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Search } from "lucide-react";
+import { AlarmClock, Hourglass, Plus, ReceiptText, Search, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { FilterPills, KpiGrid, KpiTile } from "@/components/frota/inventarioUi";
+import { FilterPills } from "@/components/frota/inventarioUi";
+import { useCompany } from "@/contexts/CompanyContext";
 import { POR_PAGINA, useOcorrencias, type FiltrosOcorrencias } from "@/hooks/bmg/useOcorrencias";
 import type { Prioridade } from "@/hooks/bmg/tipos";
-import { Cabecalho, Carregando, EmPreparacao, ErroLeitura, PERM_BMG, useTemBmg } from "../pecas";
+import { Cabecalho, Carregando, EmPreparacao, ErroLeitura, KpiRico, PERM_BMG, Segmento, useTemBmg } from "../pecas";
 import { FichaOcorrencia } from "./FichaOcorrencia";
 import { FormOcorrencia } from "./FormOcorrencia";
 import { ListaOcorrencias } from "./ListaOcorrencias";
 
 type FiltroEstado = NonNullable<FiltrosOcorrencias["estado"]>;
+type Vista = "resolver" | "todas" | "resolvidas";
+
+const vistaDe = (e: FiltroEstado): Vista => (e === "todas" ? "todas" : e === "resolvida" ? "resolvidas" : "resolver");
+const ESTADO_DA_VISTA: Record<Vista, FiltroEstado> = { resolver: "abertas", todas: "todas", resolvidas: "resolvida" };
 
 export function OcorrenciasPagina() {
   const tem = useTemBmg();
+  const { activeCompany } = useCompany();
   const [params, setParams] = useSearchParams();
   const [estado, setEstado] = useState<FiltroEstado>("abertas");
   const [prioridade, setPrioridade] = useState<Prioridade | "todas">("todas");
@@ -41,42 +48,59 @@ export function OcorrenciasPagina() {
   const mudarEstado = (e: FiltroEstado) => { setEstado(e); setPagina(0); };
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
   const podeCriar = tem(PERM_BMG.ocorrenciasCriar);
+  const grupo = tem(PERM_BMG.verGrupoEdificio);
+  const vista = vistaDe(estado);
 
   useEffect(() => { const antes = document.title; document.title = "Olyvia · Ocorrências"; return () => { document.title = antes; }; }, []);
 
+  const abertas = kpis?.abertas ?? 0, ultrapassado = kpis?.sla_ultrapassado ?? 0, risco = kpis?.sla_em_risco ?? 0;
+  const v = (n: number | undefined) => (kpis ? n ?? 0 : "—");
+
   return (
-    <div className="space-y-5" data-testid="bmg-ocorrencias">
+    <div className="space-y-6" data-testid="bmg-ocorrencias">
       <Cabecalho
+        migalha={grupo ? "Todas as empresas" : activeCompany?.name ?? "Edifícios"}
         titulo="Ocorrências"
-        texto={tem(PERM_BMG.verGrupoEdificio)
-          ? "Ordenadas pelo prazo de resposta (SLA). Inclui as ocorrências das outras empresas nos edifícios em comum, só para leitura."
-          : "Ordenadas pelo prazo de resposta (SLA). O prazo conta desde o registo."}
-        acoes={podeCriar && !emPreparacao ? <Button type="button" className="gap-1.5" onClick={() => setNova(true)}><Plus className="h-4 w-4" aria-hidden="true" />Nova ocorrência</Button> : null}
+        texto={grupo
+          ? "Ordenadas pelo prazo de resposta do contrato de cada edifício. O SLA conta desde o registo. As ocorrências das outras empresas nos edifícios em comum aparecem só para leitura."
+          : "Ordenadas pelo prazo de resposta do contrato de cada edifício. O SLA conta desde o registo."}
+        acoes={podeCriar && !emPreparacao
+          ? <Button type="button" size="lg" className="gap-1.5" onClick={() => setNova(true)}><Plus className="h-4 w-4" aria-hidden="true" />Nova ocorrência</Button>
+          : null}
       />
       {emPreparacao ? <EmPreparacao /> : (
         <>
           {erro ? <ErroLeitura erro={erro} aoTentar={() => recarregar()} /> : null}
-          <KpiGrid>
-            <KpiTile label="Abertas" value={kpis?.abertas ?? "—"} hint="aberta ou em curso" tone={kpis?.abertas ? "bad" : undefined}
-              onClick={() => mudarEstado("abertas")} active={estado === "abertas"} actionLabel="Mostrar só as por resolver" />
-            <KpiTile label="SLA ultrapassado" value={kpis?.sla_ultrapassado ?? "—"} hint="prazo de resposta passado" tone={kpis?.sla_ultrapassado ? "bad" : undefined} />
-            <KpiTile label="SLA em risco" value={kpis?.sla_em_risco ?? "—"} hint="menos de 30 % do prazo" tone={kpis?.sla_em_risco ? "warn" : undefined} />
-            <KpiTile label="Extras por faturar" value={kpis?.extras_por_faturar ?? "—"} hint="fora do contrato, com valor" />
-          </KpiGrid>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-3">
-              <FilterPills ariaLabel="Estado" value={estado} onChange={mudarEstado} options={[
-                { value: "abertas", label: "Por resolver" }, { value: "aberta", label: "Abertas" }, { value: "em_curso", label: "Em curso" },
-                { value: "resolvida", label: "Resolvidas" }, { value: "todas", label: "Todas" },
+          <div className="bmg-kpis">
+            <KpiRico rotulo="Abertas" valor={v(kpis?.abertas)} icone={TriangleAlert} tom={abertas ? "alerta" : undefined} style={{ "--i": 0 } as CSSProperties}
+              sub="aberta ou em curso" aoClicar={() => mudarEstado("abertas")} ativo={estado === "abertas"} rotuloAcao="Mostrar só as por resolver" />
+            <KpiRico rotulo="SLA ultrapassado" valor={v(kpis?.sla_ultrapassado)} icone={AlarmClock} tom={ultrapassado ? "alerta" : undefined}
+              sub="prazo de resposta passado" subQuente={ultrapassado > 0} style={{ "--i": 1 } as CSSProperties} />
+            <KpiRico rotulo="SLA em risco" valor={v(kpis?.sla_em_risco)} icone={Hourglass} tom={risco ? "alerta" : undefined}
+              sub="menos de 30 % do prazo" style={{ "--i": 2 } as CSSProperties} />
+            <KpiRico rotulo="Extras por faturar" valor={v(kpis?.extras_por_faturar)} icone={ReceiptText}
+              sub="fora do contrato, com valor" style={{ "--i": 3 } as CSSProperties} />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Segmento rotulo="Filtrar por estado" valor={vista} aoMudar={(x) => mudarEstado(ESTADO_DA_VISTA[x])} opcoes={[
+              { valor: "resolver", rotulo: "Por resolver" }, { valor: "todas", rotulo: "Todas" }, { valor: "resolvidas", rotulo: "Resolvidas" },
+            ]} />
+            <label className="bmg-pesq" role="search">
+              <Search className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span className="sr-only">Procurar ocorrências</span>
+              <input type="search" placeholder="Título, número ou edifício" value={texto} onChange={(e) => setTexto(e.target.value)} />
+            </label>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            {vista === "resolver" ? (
+              <FilterPills ariaLabel="Por resolver" value={estado} onChange={mudarEstado} options={[
+                { value: "abertas", label: "Abertas e em curso" }, { value: "aberta", label: "Só abertas" }, { value: "em_curso", label: "Só em curso" },
               ]} />
-              <FilterPills ariaLabel="Prioridade" value={prioridade} onChange={(v) => { setPrioridade(v); setPagina(0); }} options={[
-                { value: "todas", label: "Todas as prioridades" }, { value: "alta", label: "Alta" }, { value: "media", label: "Média" }, { value: "baixa", label: "Baixa" },
-              ]} />
-            </div>
-            <div className="relative w-full max-w-xs" role="search">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input type="search" aria-label="Procurar ocorrências" placeholder="Título, número ou edifício" className="pl-9" value={texto} onChange={(e) => setTexto(e.target.value)} />
-            </div>
+            ) : null}
+            <FilterPills ariaLabel="Prioridade" value={prioridade} onChange={(p) => { setPrioridade(p); setPagina(0); }} options={[
+              { value: "todas", label: "Todas as prioridades" }, { value: "alta", label: "Alta" }, { value: "media", label: "Média" }, { value: "baixa", label: "Baixa" },
+            ]} />
           </div>
           {edificio ? (
             <p className="flex flex-wrap items-center gap-2 text-sm">
@@ -85,7 +109,7 @@ export function OcorrenciasPagina() {
             </p>
           ) : null}
           {carregando ? <Carregando texto="A carregar as ocorrências…" /> : (
-            <ListaOcorrencias itens={itens} aoAbrir={abrir} />
+            <ListaOcorrencias itens={itens} aoAbrir={abrir} estadoEmLinha />
           )}
           {total > POR_PAGINA ? (
             <nav aria-label="Páginas" className="flex items-center justify-end gap-2 text-sm">

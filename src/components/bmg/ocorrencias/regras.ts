@@ -121,3 +121,13 @@ export function estadoSla(o: Pick<OcorrenciaResumo, "estado" | "sla_horas" | "sl
   if (falta < 0) return { tom: "mau", texto: `SLA ultrapassado há ${duracao(-falta)}`, gasto };
   return { tom: falta < total * 0.3 ? "medio" : "info", texto: `Faltam ${duracao(falta)}`, gasto };
 }
+
+/** Os estados pela ordem do fluxo (para o seletor do estado em linha). */
+export const ESTADOS_OCORRENCIA: readonly EstadoOcorrencia[] = ["aberta", "em_curso", "resolvida"];
+
+/**
+ * As passagens permitidas a partir do estado atual (o seletor do estado em linha mostra só estas), pelas mesmas regras de
+ * podeMudarPara: o técnico (só executar) avança; o responsável (editar) também recua; a corretiva sem estimativa aprovada não
+ * passa a «Em curso» nem a «Resolvida»; ocorrências de outras empresas não mudam.
+ */
+export const passagensPermitidas = (o: Oc): EstadoOcorrencia[] => ESTADOS_OCORRENCIA.filter((e) => podeMudarPara(o, e).ok);
