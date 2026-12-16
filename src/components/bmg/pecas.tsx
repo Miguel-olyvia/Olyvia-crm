@@ -1,17 +1,23 @@
 // BMG-Services (fase 1): as peças comuns dos ecrãs de Edifícios, no padrão da Frota (components/frota/pecas.tsx) e com as peças do
-// Inventário real (KpiTile, FilterPills, InventoryStatusBadge, InventoryEmptyState). As cores BMG vêm das variáveis do tema
-// (html.tema-bmg), não daqui.
+// Inventário real (InventoryStatusBadge, InventoryEmptyState). As peças visuais do «tema v2» (chips, selos, anéis, KPI rico, herói,
+// vazio ilustrado, segmento, avatar) estão em pecasVisuais.tsx e a fachada em FachadaEdificio.tsx; reexportadas daqui.
 import { useId, type ReactNode } from "react";
-import { Building2, Construction, Loader2, Lock, RefreshCw, TriangleAlert, type LucideIcon } from "lucide-react";
+import { Construction, Loader2, Lock, RefreshCw, TriangleAlert, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePermissions } from "@/hooks/usePermissions";
 import { InventoryEmptyState, InventoryStatusBadge, type InventoryTone } from "@/components/frota/inventarioUi";
 import { DOC_TABLE_WRAP_CLASS } from "@/components/inventory/DocumentSheet";
 import { cn } from "@/lib/utils";
 import { mensagemBmg } from "@/hooks/bmg/rpcBmg";
-import {
-  ROTULO_ESTADO_OCORRENCIA, ROTULO_PRIORIDADE, ROTULO_SERVICO, type EstadoOcorrencia, type Prioridade, type Servico,
-} from "@/hooks/bmg/tipos";
+import { ROTULO_ESTADO_OCORRENCIA, type EstadoOcorrencia } from "@/hooks/bmg/tipos";
+import { VazioIlustrado } from "./pecasVisuais";
+
+export {
+  Anel, AnelPrioridade, Avatar, Barras, BandaHeroi, ChipEmpresa, ChipNivel, ChipServico, IlustracaoVazio, KpiRico, LinhaHoje, Pilha,
+  Segmento, SeloPrioridade, SeloSla, TOM_SERVICO, VazioIlustrado, hojeExtenso, iniciais, tomEmpresa,
+  type BandaHeroiProps, type ContagemPrioridade, type KpiRicoProps, type TomEmpresa,
+} from "./pecasVisuais";
+export { FachadaEdificio, type FachadaEdificioProps } from "./FachadaEdificio";
 
 /** As permissões bmg.* (as mesmas de anew_permissions, migração 20270160010000). */
 export const PERM_BMG = {
@@ -58,8 +64,9 @@ export function EmPreparacao({ texto }: { texto?: string }) {
   );
 }
 
-export const Vazio = ({ titulo, texto, icone = Building2, children }: { titulo: string; texto?: string; icone?: LucideIcon; children?: ReactNode }) => (
-  <InventoryEmptyState title={titulo} description={texto} icon={icone}>{children}</InventoryEmptyState>
+/** O estado vazio do módulo, com a ilustração do protótipo (prédio e lupa). `icone` fica por compatibilidade (já não se desenha). */
+export const Vazio = ({ titulo, texto, children }: { titulo: string; texto?: string; icone?: LucideIcon; children?: ReactNode }) => (
+  <VazioIlustrado titulo={titulo} texto={texto}>{children}</VazioIlustrado>
 );
 
 export const Carregando = ({ texto = "A carregar…" }: { texto?: string }) => (
@@ -79,9 +86,6 @@ export const Selo = ({ tom, children, className }: { tom: InventoryTone; childre
   <InventoryStatusBadge tone={tom} className={className}>{children}</InventoryStatusBadge>
 );
 
-const TOM_PRIORIDADE: Record<Prioridade, InventoryTone> = { alta: "bad", media: "warn", baixa: "info" };
-export const SeloPrioridade = ({ p }: { p: Prioridade }) => <Selo tom={TOM_PRIORIDADE[p] ?? "neutral"}>{ROTULO_PRIORIDADE[p] ?? p}</Selo>;
-
 const TOM_ESTADO: Record<EstadoOcorrencia, InventoryTone> = { aberta: "bad", em_curso: "info", resolvida: "ok" };
 export const SeloEstadoOcorrencia = ({ e }: { e: EstadoOcorrencia }) => <Selo tom={TOM_ESTADO[e] ?? "neutral"}>{ROTULO_ESTADO_OCORRENCIA[e] ?? e}</Selo>;
 
@@ -92,17 +96,8 @@ export const SeloSoLeitura = ({ empresa }: { empresa?: string | null }) => (
   </span>
 );
 
-/** O chip curto de uma empresa (BMGest, BM24, BMClean). */
-export const ChipEmpresa = ({ nome }: { nome: string | null | undefined }) => (
-  <span className="inline-flex items-center rounded-full border bg-card px-2 py-0.5 text-[11.5px] font-semibold">{nome || "—"}</span>
-);
-
-export const ChipServico = ({ s }: { s: Servico }) => (
-  <span className="inline-flex items-center rounded-full bg-primary/10 px-2 py-0.5 text-[11.5px] font-semibold text-primary">{ROTULO_SERVICO[s] ?? s}</span>
-);
-
 export const Tabela = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <div className={cn(DOC_TABLE_WRAP_CLASS, "shadow-sm", className)}>{children}</div>
+  <div className={cn(DOC_TABLE_WRAP_CLASS, "bmg-tabela", className)}>{children}</div>
 );
 
 export function Seccao({ titulo, texto, acoes, children, className }: { titulo: string; texto?: ReactNode; acoes?: ReactNode; children: ReactNode; className?: string }) {
