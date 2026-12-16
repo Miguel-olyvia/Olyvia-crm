@@ -11,7 +11,10 @@
 -- Remoção: APAGAR-demo-fase1.sql (secção F3, apaga primeiro estes dados) ou só a F3 com APAGAR-demo-f3.sql.
 --
 -- O que cria (datas pensadas para «hoje» = 16/12/2026):
---  13 contratos  BMGest 5 (S1 FM ×3, S4 Concierge ×2) · BM24 4 (S2) · BMClean 4 (S3)
+--  13 contratos  BMGest 3 (S1 FM) · BMConcierge 2 (S4 Concierge) · BM24 4 (S2) · BMClean 4 (S3)
+--      (16/12: a BMConcierge é empresa, 20270162500000/510000; antes os 2 S4 eram da BMGest. Demonstração que já existia:
+--       MOVER-demo-bmconcierge.sql. Antes dos contratos, a BMConcierge é ligada (bmg_ligar_empresa, papel 'concierge') aos
+--       edifícios com portaria, caso DADOS-demo-fase1.sql seja anterior a 16/12.)
 --      ativos 10 (4 a renovar nos próximos 60 dias), 1 denunciado (Castilho S2), 1 terminado (São Bento S1), 1 proposta (Roma S4)
 --      1 sem renovação automática (Castilho S3), 1 trimestral (Torre S2)
 --  1 atualização anual  Torre Oriente S1: IPC INE +2,40 % a 01/03/2026 (2400,00 → 2457,60)
@@ -26,7 +29,7 @@ SET LOCAL lock_timeout = '5s';
 
 DO $demo$
 DECLARE
-  v_bmgest uuid; v_bm24 uuid; v_bmclean uuid;
+  v_bmgest uuid; v_bm24 uuid; v_bmclean uuid; v_conc uuid;
   v_rep uuid; v_cas uuid; v_tor uuid; v_sb uuid; v_roma uuid;
   v_actor uuid;
   v_oc uuid;
@@ -49,6 +52,7 @@ BEGIN
   SELECT id INTO STRICT v_bmgest  FROM public.anew_organizations WHERE name ILIKE 'BMGest,%'  AND deleted_at IS NULL;
   SELECT id INTO STRICT v_bm24    FROM public.anew_organizations WHERE name ILIKE 'BM24,%'    AND deleted_at IS NULL;
   SELECT id INTO STRICT v_bmclean FROM public.anew_organizations WHERE name ILIKE 'BMClean,%' AND deleted_at IS NULL;
+  SELECT organization_id INTO STRICT v_conc FROM public.org_perfil WHERE tipo_negocio = 'concierge';
   SELECT id INTO STRICT v_rep  FROM public.bmg_edificios WHERE demo AND nome = 'Edifício República 50'     AND organization_id = v_bmgest;
   SELECT id INTO STRICT v_cas  FROM public.bmg_edificios WHERE demo AND nome = 'Edifício Castilho 39'      AND organization_id = v_bmgest;
   SELECT id INTO STRICT v_tor  FROM public.bmg_edificios WHERE demo AND nome = 'Torre Oriente D. João II'  AND organization_id = v_bmgest;
@@ -66,6 +70,10 @@ BEGIN
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_actor, 'role', 'authenticated')::text, true);
   EXECUTE 'SET LOCAL ROLE authenticated';
 
+  -- ---------------------------------------------------------------- 0. BMConcierge ligada aos edifícios com portaria (idempotente)
+  PERFORM public.bmg_ligar_empresa(e.id, v_conc, 'concierge')
+     FROM public.bmg_edificios e WHERE e.demo AND e.concierge AND e.organization_id = v_bmgest AND e.deleted_at IS NULL;
+
   -- ---------------------------------------------------------------- 1. contratos
   -- BMGest
   k := k || jsonb_build_object('rep_s1', public.bmg_guardar_contrato(jsonb_build_object(
@@ -78,12 +86,13 @@ BEGIN
          'inicio', '2025-03-01', 'renovacao', '2027-03-01', 'estado', 'ativo', 'sla_urgente_h', 2, 'sla_normal_h', 24,
          'atualizacao_indice', 'ipc_ine', 'atualizacao_pct_prevista', 2.4,
          'notas', '[DEMO] Contrato de 2025, já renovado uma vez; atualizado pelo IPC em março de 2026.')));
+  -- BMConcierge
   k := k || jsonb_build_object('tor_s4', public.bmg_guardar_contrato(jsonb_build_object(
-         'edificio_id', v_tor, 'organization_id', v_bmgest, 'servico_codigo', 'S4', 'valor_mensal_inicial', 3200,
+         'edificio_id', v_tor, 'organization_id', v_conc, 'servico_codigo', 'S4', 'valor_mensal_inicial', 3200,
          'inicio', '2026-06-01', 'estado', 'ativo', 'atualizacao_indice', 'cct',
          'notas', '[DEMO] Receção 24 h (concierge).')));
   k := k || jsonb_build_object('roma_s4', public.bmg_guardar_contrato(jsonb_build_object(
-         'edificio_id', v_roma, 'organization_id', v_bmgest, 'servico_codigo', 'S4', 'valor_mensal_inicial', 2100,
+         'edificio_id', v_roma, 'organization_id', v_conc, 'servico_codigo', 'S4', 'valor_mensal_inicial', 2100,
          'inicio', '2027-01-01', 'estado', 'proposta', 'atualizacao_indice', 'cct',
          'notas', '[DEMO] Proposta de concierge enviada à administração; à espera de assinatura.')));
   k := k || jsonb_build_object('sb_s1', public.bmg_guardar_contrato(jsonb_build_object(
@@ -217,6 +226,6 @@ SELECT jsonb_object_agg(x.empresa, x.r ORDER BY x.empresa) AS demo_f3
           'cobrancas', (SELECT count(*) FROM public.bmg_cobrancas WHERE demo AND organization_id = o.id),
           'extras_faturados', (SELECT count(*) FROM public.bmg_fatura_extras WHERE demo AND organization_id = o.id AND estado = 'faturado')) AS r
           FROM public.anew_organizations o
-         WHERE o.id IN (SELECT organization_id FROM public.org_perfil WHERE tipo_negocio IN ('gestao_fm', 'manutencao', 'limpeza'))) x;
+         WHERE o.id IN (SELECT organization_id FROM public.org_perfil WHERE tipo_negocio IN ('gestao_fm', 'manutencao', 'limpeza', 'concierge'))) x;
 
 COMMIT;

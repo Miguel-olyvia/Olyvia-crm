@@ -5,8 +5,10 @@
 -- Remoção: APAGAR-demo-fase1.sql (apaga exatamente isto e o que os testes manuais criarem em cima disto).
 --
 -- O que cria (tudo marcado):
---  · bmg_* (coluna demo = true): os 5 edifícios de Lisboa do protótipo (dona BMGest), ligações BM24/BMClean, espaços
---    (garantirEspacos + os extra do protótipo), equipamentos e inspeções (BM24), ocorrências das três empresas em todos os
+--  · bmg_* (coluna demo = true): os 5 edifícios de Lisboa do protótipo (dona BMGest), ligações BM24/BMClean/BMConcierge
+--    (16/12: a BMConcierge, empresa desde 20270162500000, liga-se com papel 'concierge' aos edifícios com portaria), espaços
+--    (garantirEspacos + os extra do protótipo), equipamentos e inspeções (BM24), ocorrências das três empresas que operam
+--    (BM24, BMClean e BMConcierge; as da portaria eram da BMGest até 16/12) em todos os
 --    estados (com 2 corretivas: uma com estimativa ENVIADA por aprovar, outra APROVADA e em curso), estimativas e eventos,
 --    e 2 arrecadações (BMClean).
 --  · tabelas partilhadas do inventário (cada linha registada em bmg_demo_registos): a unidade «un» da BM24 e da BMClean (só
@@ -25,7 +27,7 @@ SET LOCAL lock_timeout = '5s';
 
 DO $demo$
 DECLARE
-  v_grupo uuid; v_bmgest uuid; v_bm24 uuid; v_bmclean uuid; v_mudelar uuid; v_arvore uuid[];
+  v_grupo uuid; v_bmgest uuid; v_bm24 uuid; v_bmclean uuid; v_conc uuid; v_mudelar uuid; v_arvore uuid[];
   v_actor uuid;
   v_ano integer := extract(year FROM (now() AT TIME ZONE 'Europe/Lisbon'))::integer;
   v_ed jsonb; v_id uuid; v_ids jsonb := '{}'::jsonb;
@@ -48,13 +50,16 @@ BEGIN
    WHERE h.parent_org_id = v_bmgest AND o.name ILIKE 'BM24,%' AND o.deleted_at IS NULL;
   SELECT o.id INTO STRICT v_bmclean FROM public.anew_hierarchy h JOIN public.anew_organizations o ON o.id = h.child_org_id
    WHERE h.parent_org_id = v_bmgest AND o.name ILIKE 'BMClean,%' AND o.deleted_at IS NULL;
+  SELECT o.id INTO STRICT v_conc FROM public.anew_hierarchy h JOIN public.anew_organizations o ON o.id = h.child_org_id
+    JOIN public.org_perfil op ON op.organization_id = o.id AND op.tipo_negocio = 'concierge'
+   WHERE h.parent_org_id = v_bmgest AND o.deleted_at IS NULL;
   WITH RECURSIVE arv AS (SELECT v_grupo AS id UNION SELECT h.child_org_id FROM public.anew_hierarchy h JOIN arv a ON a.id = h.parent_org_id)
   SELECT array_agg(id) INTO v_arvore FROM arv;
   SELECT o.id INTO STRICT v_mudelar FROM public.anew_organizations o WHERE o.name = 'Mudelar';
   IF v_mudelar = ANY (v_arvore) THEN RAISE EXCEPTION 'D3: a Mudelar está na árvore do Grupo BMLar.'; END IF;
   IF NOT (public.org_modulo_ativo(v_bmgest, 'bmg_edificios') AND public.org_modulo_ativo(v_bm24, 'bmg_edificios')
-          AND public.org_modulo_ativo(v_bmclean, 'bmg_edificios')) THEN
-    RAISE EXCEPTION 'D4: o módulo bmg_edificios tem de estar ativo nas 3 empresas.';
+          AND public.org_modulo_ativo(v_bmclean, 'bmg_edificios') AND public.org_modulo_ativo(v_conc, 'bmg_edificios')) THEN
+    RAISE EXCEPTION 'D4: o módulo bmg_edificios tem de estar ativo nas 4 empresas.';
   END IF;
   -- autor dos registos partilhados (created_by é obrigatório em warehouses/products/stock_movements): o administrador de
   -- sistema mais antigo com associação ativa na BMGest.
@@ -88,6 +93,9 @@ BEGIN
     END IF;
     IF (v_ed -> 's') ? 'limpeza' THEN
       INSERT INTO public.bmg_edificio_orgs (edificio_id, edificio_org_id, organization_id, papel, demo) VALUES (v_id, v_bmgest, v_bmclean, 'limpeza', true);
+    END IF;
+    IF (v_ed ->> 'concierge')::boolean THEN
+      INSERT INTO public.bmg_edificio_orgs (edificio_id, edificio_org_id, organization_id, papel, demo) VALUES (v_id, v_bmgest, v_conc, 'concierge', true);
     END IF;
     PERFORM public.bmg_garantir_espacos(v_id);
   END LOOP;
@@ -151,7 +159,7 @@ BEGIN
     ) AS x(k, tipo, eq, ent, u, v);
 
   -- ---------------------------------------------------------------- 3. ocorrências (OC do protótipo, 3 empresas, todos os estados)
-  -- empresa: g = BMGest (concierge), m = BM24, c = BMClean. SLA = urgente/normal dos contratos do protótipo por empresa.
+  -- empresa: g = BMConcierge (portaria; era a BMGest até 16/12), m = BM24, c = BMClean. SLA = urgente/normal dos contratos do protótipo por empresa.
   -- est: NULL = sem estimativa; 'enviada' = corretiva à espera do cliente; 'aprovada' = aprovada (pode estar em curso).
   FOR v_r IN SELECT * FROM (VALUES
     ('e1','elevador',NULL::int,NULL::text,'Elevador parado entre o 3.º e o 4.º piso','m','alta','aberta',2.5,'Moradora ficou presa 10 minutos; já libertada. Elevador fora de serviço.','concierge','corretiva','enviada',480,false,0),
@@ -174,7 +182,7 @@ BEGIN
     ('e5','rc',0,NULL,'Porteiro em falta no turno da noite','g','alta','em_curso',14,'Turno coberto por substituição a partir das 02:00.','equipa','pedido',NULL,NULL,false,0),
     ('e5','rc',0,NULL,'Chão do hall manchado','c','baixa','aberta',30,NULL,'concierge','pedido',NULL,NULL,false,0)
   ) AS x(k, t, n, esp_nome, titulo, emp, prio, estado, horas, descr, origem, tipo, est, valor, fora, extra) LOOP
-    v_org := CASE v_r.emp WHEN 'g' THEN v_bmgest WHEN 'm' THEN v_bm24 ELSE v_bmclean END;
+    v_org := CASE v_r.emp WHEN 'g' THEN v_conc WHEN 'm' THEN v_bm24 ELSE v_bmclean END;
     IF v_r.t = 'nome' THEN
       SELECT s.id INTO v_sp FROM public.bmg_espacos s WHERE s.edificio_id = (v_ids ->> v_r.k)::uuid AND s.nome = v_r.esp_nome LIMIT 1;
     ELSE

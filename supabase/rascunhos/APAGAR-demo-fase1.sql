@@ -16,6 +16,9 @@
 --    demo = true ou dos edifícios de demonstração (DEMO-f3.sql e o que se testou em cima), e acerta os contadores CT. Tem de
 --    vir antes das ocorrências e dos edifícios (bmg_fatura_extras → bmg_ocorrencias; bmg_contratos/bmg_faturas →
 --    bmg_edificio_orgs, sem cascata). Para apagar só a F3: f3/APAGAR-demo-f3.sql.
+--  · BMConcierge (16/12, empresa desde 20270162500000): as suas ligações 'concierge', ocorrências e contratos S4 de
+--    demonstração saem pelas mesmas regras (edifício de demonstração / demo = true) e os contadores OC/CT dela são acertados
+--    como os das outras. A empresa, os papéis e os módulos NÃO são apagados (são migração, não demonstração).
 -- O que NÃO apaga: nada fora disto. Os registos de auditoria (entity_audit_log) das linhas apagadas ficam, como em qualquer
 -- remoção na app.
 --

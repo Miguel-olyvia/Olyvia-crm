@@ -6,6 +6,8 @@
 -- utilizadores a testar), as notas «Extra faturado» / «Registo da fatura … anulado» que o registo de faturas deixou nas
 -- ocorrências, e acerta os contadores CT. Os edifícios e as ocorrências da Fase 1 ficam.
 -- Para apagar TUDO (Fase 1 + Fase 3): APAGAR-demo-fase1.sql, que já trata a F3 primeiro (secção «F3»).
+-- 16/12: inclui os contratos S4 da BMConcierge (empresa desde 20270162500000; a árvore do Grupo já a apanha) e acerta o
+-- contador CT dela; as ligações 'concierge' aos edifícios ficam (são da Fase 1, como as da BM24/BMClean).
 -- Guarda: aborta sem apagar se alguma linha a apagar for de uma organização fora do Grupo BMLar (a Mudelar incluída).
 -- Ordem (chaves estrangeiras): cobranças → extras faturados → avenças → faturas → contratos (atualizações e eventos em cascata).
 -- ==============================================================================
