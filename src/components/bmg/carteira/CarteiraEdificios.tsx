@@ -11,9 +11,10 @@
 // Fase 4 / F3 (cartões do protótipo): «Limpezas em atraso» (bmg_ler_operacao_carteira, só a quem vê a limpeza; senão fica «Alta
 // prioridade») e «Próxima renovação» (a renovação mais próxima dos contratos ativos, bmg_ler_prazos_contratos, só a quem vê
 // contratos ou o FM; senão ficam as «Frações»). O herói conta também os edifícios com limpezas em atraso.
+// Fase 5: a ação rápida «Relatório do mês» do cartão (só a quem tem bmg.relatorio.ver ou .publicar) abre o separador do relatório.
 import { useMemo, useState, type CSSProperties } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Building2, Handshake, LayoutGrid, List, MapPin, Plus, Search, TriangleAlert, Users } from "lucide-react";
+import { Building2, FileText, Handshake, LayoutGrid, List, MapPin, Plus, Search, TriangleAlert, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FilterPills } from "@/components/frota/inventarioUi";
 import { useCompany } from "@/contexts/CompanyContext";
@@ -68,6 +69,7 @@ export function CarteiraEdificios() {
   const { edificios, carregando, emPreparacao, erro, recarregar } = useCarteira();
   const verLimpeza = tem(PERM_BMG.limpezaVer);
   const verRenovacao = tem(PERM_BMG.contratosVer) || tem(PERM_BMG.faturacaoVerGrupo) || tem(PERM_BMG.fmVer);
+  const verRelatorio = tem(PERM_BMG.relatorioVer) || tem(PERM_BMG.relatorioPublicar);
   const operacao = useOperacaoCarteira(org, verLimpeza && !emPreparacao).dados;
   const { prazos } = usePrazosContratos({ ativo: verRenovacao && !emPreparacao });
   const atrasoLimpeza = useMemo(() => {
@@ -198,7 +200,7 @@ export function CarteiraEdificios() {
               {lista.map((b, k) => (
                 <li key={b.id} className="flex">
                   <CartaoEdificio b={b} i={k} limpezasAtraso={verLimpeza && operacao ? atrasoLimpeza.get(b.id) ?? 0 : null}
-                    renovacao={verRenovacao ? proximaRenovacao.get(b.id) ?? "" : null} />
+                    renovacao={verRenovacao ? proximaRenovacao.get(b.id) ?? "" : null} relatorio={verRelatorio} />
                 </li>
               ))}
             </ul>
@@ -224,13 +226,15 @@ export function proximasRenovacoes(prazos: readonly { edificio_id: string; estad
   return m;
 }
 
-function CartaoEdificio({ b, i, limpezasAtraso, renovacao }: {
+function CartaoEdificio({ b, i, limpezasAtraso, renovacao, relatorio }: {
   b: EdificioCarteira;
   i: number;
   /** null = a sessão não vê a limpeza (fica «Alta prioridade»). */
   limpezasAtraso: number | null;
   /** null = a sessão não vê contratos (ficam as «Frações»); "" = sem contrato ativo. */
   renovacao: string | null;
+  /** A sessão vê o relatório mensal: a ação rápida «Relatório do mês». */
+  relatorio?: boolean;
 }) {
   const ab = abertas(b);
   const al = altas(b);
@@ -249,9 +253,10 @@ function CartaoEdificio({ b, i, limpezasAtraso, renovacao }: {
           <span className="sr-only">{resumoOc}</span>
         </span>
       </div>
-      {mapa ? (
+      {mapa || relatorio ? (
         <div className="bmg-ed-rapido">
-          <a href={mapa} target="_blank" rel="noopener noreferrer"><MapPin className="h-4 w-4" aria-hidden="true" />Mapa<span className="sr-only"> de {b.nome} (abre noutra janela)</span></a>
+          {relatorio ? <Link to={`/edificios/${b.id}?separador=relatorio`} aria-label={`Relatório do mês de ${b.nome}`}><FileText className="h-4 w-4" aria-hidden="true" />Relatório do mês</Link> : null}
+          {mapa ? <a href={mapa} target="_blank" rel="noopener noreferrer"><MapPin className="h-4 w-4" aria-hidden="true" />Mapa<span className="sr-only"> de {b.nome} (abre noutra janela)</span></a> : null}
         </div>
       ) : null}
       <div className="bmg-ed-info">

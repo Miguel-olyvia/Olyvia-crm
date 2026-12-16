@@ -1,13 +1,11 @@
-// BMG-Services (16/12): Agenda e Equipas (ligadas à fase 4: bmg_ler_agenda, bmg_ler_equipas) e o Portal, que chega antes das tabelas
-// (fase 5). Regra única do Portal: as ações que precisam da base de dados aparecem desativadas com «Disponível na fase N» e não
-// fazem nada; nenhum dado inventado. Contratos e Faturação já têm
+// BMG-Services (16/12): Agenda e Equipas (ligadas à fase 4: bmg_ler_agenda, bmg_ler_equipas). O Portal do cliente já tem base de
+// dados (fase 5): os testes dele estão em ../portal/PortalPagina.test.tsx e ../portal/PortalCliente.test.tsx. Contratos e Faturação já têm
 // base de dados (fase 3): os testes deles estão em ContratosPagina.test.tsx e ../faturacao/FaturacaoPagina.test.tsx.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AgendaPagina } from "../agenda/AgendaPagina";
 import { EquipasPagina } from "../equipas/EquipasPagina";
-import { PortalPagina } from "../portal/PortalPagina";
 
 const estado = vi.hoisted(() => ({
   perms: [] as string[],
@@ -54,7 +52,6 @@ beforeEach(() => { estado.perms = []; estado.tipo = "gestao_fm"; estado.edificio
 afterEach(cleanup);
 
 /** Os botões desativados pela regra «Disponível na fase N». */
-const botoesFase = () => Array.from(document.querySelectorAll("button[data-fase]")) as HTMLButtonElement[];
 
 describe("Agenda operacional (fase 4)", () => {
   it("sem pessoas: estado vazio, sem a nota «fase 4»", () => {
@@ -121,38 +118,3 @@ describe("Equipas (fase 4)", () => {
   });
 });
 
-describe("Portal do cliente", () => {
-  it("sem edifícios: estado vazio; com um edifício: marca BMG-Services e ações desativadas (fase 5)", () => {
-    desenhar(<PortalPagina />);
-    expect(screen.getByText("Sem edifícios para pré-visualizar.")).toBeTruthy();
-    cleanup();
-    estado.edificios = [{ id: "e1", nome: "Edifício A", morada: "Rua 1", empresas: [], servicos: [], maquete: null, ocorrencias_abertas: { total: 0, urgente: 0, alta: 0 } }];
-    desenhar(<PortalPagina />);
-    expect(screen.getAllByText("BMG-Services").length).toBeGreaterThan(0);
-    expect(screen.getByText("Área de cliente")).toBeTruthy();
-    expect(screen.getByRole("heading", { level: 2, name: "Edifício A" })).toBeTruthy();
-    for (const n of [/Enviar pedido/, /Relatório mensal/]) {
-      const b = screen.getByRole("button", { name: n });
-      expect(b.getAttribute("aria-disabled")).toBe("true");
-      expect(b.getAttribute("title")).toBe("Disponível na fase 5");
-    }
-    expect(screen.getByLabelText(/O que se passa/).matches(":disabled")).toBe(true);
-    expect(screen.getByText("Ainda sem contratos registados.")).toBeTruthy();
-  });
-});
-
-describe("a regra dos botões sem base de dados é a mesma nos ecrãs", () => {
-  it("todos aria-disabled, com título «Disponível na fase N»", () => {
-    estado.edificios = [{ id: "e1", nome: "Edifício A", morada: null, empresas: [], servicos: [], maquete: null, ocorrencias_abertas: { total: 0, urgente: 0, alta: 0 } }];
-    for (const el of [<PortalPagina key="p" />]) {
-      desenhar(el);
-      const l = botoesFase();
-      expect(l.length).toBeGreaterThan(0);
-      for (const b of l) {
-        expect(b.getAttribute("aria-disabled")).toBe("true");
-        expect(b.getAttribute("title")).toMatch(/^Disponível na fase [45]$/);
-      }
-      cleanup();
-    }
-  });
-});

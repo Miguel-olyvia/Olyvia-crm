@@ -1,6 +1,7 @@
 // BMG-Services (fase 1): a ficha do edifício (/edificios/:id), fiel ao protótipo aprovado (vault/olyvia-edificios, vEdificio):
 // a banda de herói, os separadores com contador (Maquete 3D, Corte, Ocorrências, FM, Limpeza, Consumíveis, Manutenção, Concierge,
-// Contratos e Dados; os da fase 4 e Contratos só a quem tem a permissão de ver a área) e, na Maquete
+// Contratos, Relatório mensal (fase 5), Fotografias 360° (fase 5) e Dados; os da fase 4, Contratos e Relatório só a quem tem a
+// permissão de ver a área) e, na Maquete
 // e no Corte, o painel «O que se passa hoje», o painel do espaço escolhido e os «Espaços do edifício». O separador fica no endereço
 // (?separador=, «espacos» antigo leva a Dados), a ocorrência aberta também (?ocorrencia=). O 3D só se carrega no separador Maquete.
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -32,10 +33,13 @@ import { SeparadorConsumiveis } from "./SeparadorConsumiveis";
 import { SeparadorContratos } from "./SeparadorContratos";
 import { SeparadorFm } from "./SeparadorFm";
 import { SeparadorLimpeza } from "./SeparadorLimpeza";
+import { SeparadorRelatorio } from "../relatorio/SeparadorRelatorio";
+import { SeparadorFotos } from "../fotos/SeparadorFotos";
+import { BotaoFotografarFachadas, DialogoFachadas } from "../fotos/FacesFachada";
 import "./ficha.css";
 
-type Sep = "maquete" | "corte" | "ocorrencias" | "fm" | "limpeza" | "consumiveis" | "manutencao" | "concierge" | "contratos" | "dados";
-const SEPARADORES: readonly Sep[] = ["maquete", "corte", "ocorrencias", "fm", "limpeza", "consumiveis", "manutencao", "concierge", "contratos", "dados"];
+type Sep = "maquete" | "corte" | "ocorrencias" | "fm" | "limpeza" | "consumiveis" | "manutencao" | "concierge" | "contratos" | "relatorio" | "fotos" | "dados";
+const SEPARADORES: readonly Sep[] = ["maquete", "corte", "ocorrencias", "fm", "limpeza", "consumiveis", "manutencao", "concierge", "contratos", "relatorio", "fotos", "dados"];
 const ID_BASE = "bmg-edificio";
 
 /** O separador do endereço; «espacos» (antes um separador próprio) abre Dados, onde os espaços estão agora. */
@@ -71,18 +75,20 @@ export function FichaEdificio() {
   const [nova, setNova] = useState<{ espaco: string | null } | null>(null);
   const [formEspaco, setFormEspaco] = useState<Partial<Espaco> | null>(null);
   const [formEq, setFormEq] = useState<Partial<Equipamento> | null>(null);
+  const [fachadas, setFachadas] = useState(false);
   // fase 4 e contratos: só se lê a área que a sessão pode ver (o servidor volta a decidir e devolve `ver`)
   const verLimpeza = tem(PERM_BMG.limpezaVer);
   const verConcierge = tem(PERM_BMG.conciergeVer);
   const verFm = tem(PERM_BMG.fmVer);
   const verContratos = tem(PERM_BMG.contratosVer) || tem(PERM_BMG.faturacaoVerGrupo) || verFm;
+  const verRelatorio = tem(PERM_BMG.relatorioVer) || tem(PERM_BMG.relatorioPublicar);
   const limpeza = useLimpeza(id, verLimpeza).dados;
   const consumiveis = useConsumiveis(id, verLimpeza).dados;
   const concierge = useConcierge(id, verConcierge).dados;
   const contratos = useContratos({ edificio_id: id }, verContratos);
   const feita = useLimpezaFeita();
   /** Um separador escondido (sem permissão) no endereço abre a Maquete. */
-  const escondidoF4: Partial<Record<Sep, boolean>> = { fm: !verFm, limpeza: !verLimpeza, consumiveis: !verLimpeza, concierge: !verConcierge, contratos: !verContratos };
+  const escondidoF4: Partial<Record<Sep, boolean>> = { fm: !verFm, limpeza: !verLimpeza, consumiveis: !verLimpeza, concierge: !verConcierge, contratos: !verContratos, relatorio: !verRelatorio };
   const sep: Sep = escondidoF4[sepEndereco] ? "maquete" : sepEndereco;
 
   const mudar = (chaves: Record<string, string | null>) => {
@@ -146,11 +152,14 @@ export function FichaEdificio() {
         { id: "manutencao", rotulo: "Manutenção", contador: contadores.manutencao ?? null, escondido: !verManutencao && !temManut },
         { id: "concierge", rotulo: "Concierge", contador: contOp.concierge ?? null, escondido: !verConcierge },
         { id: "contratos", rotulo: "Contratos", contador: contOp.contratos ?? null, escondido: !verContratos },
+        { id: "relatorio", rotulo: "Relatório mensal", escondido: !verRelatorio },
+        { id: "fotos", rotulo: "Fotografias 360°" },
         { id: "dados", rotulo: "Dados" },
       ]} />
       <div role="tabpanel" id={docTabPanelId(ID_BASE, sep)} aria-labelledby={docTabId(ID_BASE, sep)} tabIndex={-1} className="bmg-entra focus:outline-none" key={sep}>
         {sep === "maquete" ? (
           <div className="space-y-5">
+            {tem(PERM_BMG.edificiosEditar) ? <div className="flex justify-end"><BotaoFotografarFachadas aoClicar={() => setFachadas(true)} /></div> : null}
             <div>
               <MaqueteSegura
                 alternativa={<div className="space-y-3">{corte}</div>}
@@ -185,6 +194,10 @@ export function FichaEdificio() {
           <SeparadorConcierge ficha={ficha} />
         ) : sep === "contratos" && verContratos ? (
           <SeparadorContratos ficha={ficha} verPrazos={verFm || tem(PERM_BMG.faturacaoVerGrupo)} />
+        ) : sep === "relatorio" && verRelatorio ? (
+          <SeparadorRelatorio edificioId={b.id} mesInicial={params.get("mes")} />
+        ) : sep === "fotos" ? (
+          <SeparadorFotos ficha={ficha} />
         ) : (
           <SeparadorDados ficha={ficha} aoVerNaMaquete={(s) => { setEspacoSel(s); irSep("maquete"); }} />
         )}
@@ -208,6 +221,7 @@ export function FichaEdificio() {
       {ocorrencia ? <FichaOcorrencia key={ocorrencia} id={ocorrencia} verCustos={tem(PERM_BMG.custosVer)} aoFechar={() => abrirOc(null)} /> : null}
       {nova ? <FormOcorrencia edificioId={b.id} espacoId={nova.espaco} aoFechar={() => setNova(null)} aoGravar={(o) => abrirOc(o)} /> : null}
       {formEspaco ? <FormEspaco edificioId={b.id} inicial={formEspaco} aoFechar={() => setFormEspaco(null)} /> : null}
+      {fachadas ? <DialogoFachadas edificioId={b.id} nome={b.nome} aoFechar={() => setFachadas(false)} /> : null}
       {formEq ? <FormEquipamento ficha={ficha} inicial={formEq} custos={tem(PERM_BMG.custosVer) && !!perm?.ver_custos} aoFechar={() => setFormEq(null)} /> : null}
     </div>
   );

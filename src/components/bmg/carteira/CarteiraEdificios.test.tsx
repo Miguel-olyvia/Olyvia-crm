@@ -116,4 +116,17 @@ describe("CarteiraEdificios", () => {
     expect(screen.getByText(/2 limpezas em atraso/)).toBeTruthy();
     expect(screen.getByText(/2 edifícios precisam de atenção hoje/)).toBeTruthy();
   });
+  it("«Relatório do mês» (fase 5): atalho no cartão para a ficha, só com bmg.relatorio.ver ou bmg.relatorio.publicar", () => {
+    desenhar();
+    expect(screen.queryByRole("link", { name: /Relatório do mês/ })).toBeNull();
+    cleanup();
+    for (const p of ["bmg.relatorio.ver", "bmg.relatorio.publicar"]) {
+      estado.perms = [p];
+      desenhar();
+      const cartoes = screen.getAllByRole("article");
+      expect(within(cartoes[0]!).getByRole("link", { name: "Relatório do mês de Alfa" }).getAttribute("href")).toBe("/edificios/a?separador=relatorio");
+      expect(within(cartoes[1]!).getByRole("link", { name: "Relatório do mês de Beta" }).getAttribute("href")).toBe("/edificios/b?separador=relatorio");
+      cleanup();
+    }
+  });
 });

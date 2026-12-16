@@ -44,6 +44,10 @@ export const PERM_BMG = {
   fmEditar: "bmg.fm.editar",
   equipasVer: "bmg.equipas.ver",
   equipasEditar: "bmg.equipas.editar",
+  // fase 5 (20270165000000…020000)
+  relatorioVer: "bmg.relatorio.ver",
+  relatorioPublicar: "bmg.relatorio.publicar",
+  portalGerir: "bmg.portal.gerir",
 } as const;
 
 /** Tem a permissão (falso enquanto as permissões carregam). */

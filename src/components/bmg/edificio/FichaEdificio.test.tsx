@@ -104,9 +104,21 @@ describe("FichaEdificio", () => {
   it("separadores da fase 1 com contador e «espacos» antigo leva a Dados", () => {
     desenhar();
     const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
-    expect(tabs).toEqual(["Maquete 3D", "Corte", "Ocorrências2(2 por resolver)", "Manutenção2(2, com revisões em atraso)", "Dados"]);
+    // fase 5: «Fotografias 360°» sempre (o servidor decide quem altera); «Relatório mensal» só com bmg.relatorio.ver/publicar.
+    expect(tabs).toEqual(["Maquete 3D", "Corte", "Ocorrências2(2 por resolver)", "Manutenção2(2, com revisões em atraso)", "Fotografias 360°", "Dados"]);
     expect(separadorDoEndereco("espacos")).toBe("dados");
     expect(separadorDoEndereco("xyz")).toBe("maquete");
+  });
+
+  it("«Relatório mensal» aparece com bmg.relatorio.ver ou bmg.relatorio.publicar", () => {
+    for (const p of ["bmg.relatorio.ver", "bmg.relatorio.publicar"]) {
+      estado.perms = ["bmg.manutencao.ver", p];
+      desenhar();
+      expect(screen.getByRole("tab", { name: "Relatório mensal" })).toBeTruthy();
+      cleanup();
+    }
+    expect(separadorDoEndereco("relatorio")).toBe("relatorio");
+    expect(separadorDoEndereco("fotos")).toBe("fotos");
   });
 
   it("«O que se passa hoje» e o painel do espaço com as ações e «Hoje neste espaço»", () => {
