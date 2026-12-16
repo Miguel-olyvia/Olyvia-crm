@@ -1,11 +1,9 @@
-// BMG-Services (16/12): os 5 ecrãs que chegam antes das tabelas (Agenda, Equipas, Portal, Contratos, Faturação). Regra única: as
-// ações que precisam da base de dados aparecem desativadas com «Disponível na fase N» e não fazem nada; nenhum dado inventado;
-// faturação só controlo interno (nunca «Emitir fatura»); contratos só leitura fora da gestora.
+// BMG-Services (16/12): os ecrãs que chegam antes das tabelas (Agenda, Equipas, Portal). Regra única: as ações que precisam da base
+// de dados aparecem desativadas com «Disponível na fase N» e não fazem nada; nenhum dado inventado. Contratos e Faturação já têm
+// base de dados (fase 3): os testes deles estão em ContratosPagina.test.tsx e ../faturacao/FaturacaoPagina.test.tsx.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { ContratosPagina } from "./ContratosPagina";
-import { FaturacaoPagina } from "../faturacao/FaturacaoPagina";
 import { AgendaPagina } from "../agenda/AgendaPagina";
 import { EquipasPagina } from "../equipas/EquipasPagina";
 import { PortalPagina } from "../portal/PortalPagina";
@@ -36,12 +34,6 @@ vi.mock("@/hooks/bmg/useOcorrencias", () => ({
   },
   usePessoasResumo: () => ({ pessoas: estado.pessoas, carregando: false }),
 }));
-vi.mock("../faturacao/useExtrasFaturacao", () => ({
-  useExtrasFaturacao: (ativo: boolean) => {
-    if (ativo) estado.pedidosOc += 1;
-    return { kpi: ativo ? 4 : null, extras: [], incompleta: false, carregando: false, emPreparacao: false, erro: null, recarregar: vi.fn() };
-  },
-}));
 vi.mock("../agenda/useOcorrenciasPorResolver", () => ({
   MAXIMO_AGENDA: 1000,
   useOcorrenciasPorResolver: () => ({ ocorrencias: estado.ocorrencias, total: estado.ocorrencias.length, carregando: false, emPreparacao: false, erro: null, recarregar: vi.fn() }),
@@ -53,59 +45,6 @@ afterEach(cleanup);
 
 /** Os botões desativados pela regra «Disponível na fase N». */
 const botoesFase = () => Array.from(document.querySelectorAll("button[data-fase]")) as HTMLButtonElement[];
-
-describe("Contratos (avenças)", () => {
-  it("estrutura do protótipo, KPI a «—», tabela só com cabeçalhos e o estado vazio honesto", () => {
-    desenhar(<ContratosPagina />);
-    expect(screen.getByRole("heading", { level: 1, name: /Contratos \(avenças\)/ })).toBeTruthy();
-    expect(screen.getByText(/Um contrato por serviço e por edifício/)).toBeTruthy();
-    for (const k of ["Contratos ativos", "Valor mensal", "Renovações em 60 dias", "Valor anual"]) expect(screen.getAllByText(k).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("columnheader").map((c) => c.textContent)).toContain("SLA (urgente / normal)");
-    expect(screen.getByText("Ainda sem contratos registados.")).toBeTruthy();
-    expect(screen.getByRole("combobox")).toBeTruthy();
-  });
-
-  it("na gestora: «Novo contrato» desativado com a dica da fase 3, e o clique não faz nada", () => {
-    desenhar(<ContratosPagina />);
-    const b = screen.getByRole("button", { name: /Novo contrato/ });
-    expect(b.getAttribute("aria-disabled")).toBe("true");
-    expect(b.getAttribute("title")).toBe("Disponível na fase 3");
-    expect(screen.getByText("Disponível na fase 3")).toBeTruthy();
-    fireEvent.click(b);
-  });
-
-  it("na BM24/BMClean: só leitura, sem «Novo contrato»", () => {
-    estado.tipo = "manutencao";
-    desenhar(<ContratosPagina />);
-    expect(screen.queryByRole("button", { name: /Novo contrato/ })).toBeNull();
-    expect(screen.getByText("só leitura")).toBeTruthy();
-  });
-});
-
-describe("Faturação", () => {
-  it("só controlo interno: nada de «Emitir», «Marcar como faturado» desativado (fase 3), tabelas vazias", () => {
-    desenhar(<FaturacaoPagina />);
-    expect(screen.getByRole("heading", { level: 1, name: "Faturação" })).toBeTruthy();
-    expect(screen.queryByText(/Emitir/)).toBeNull();
-    expect(screen.getByText(/software de faturação certificado/)).toBeTruthy();
-    const b = screen.getByRole("button", { name: /Marcar como faturado/ });
-    expect(b.getAttribute("aria-disabled")).toBe("true");
-    expect(b.getAttribute("title")).toBe("Disponível na fase 3");
-    expect(screen.getByText("Sem avenças a faturar este mês.")).toBeTruthy();
-    expect(screen.getAllByText("Ainda sem faturas registadas.").length).toBe(2);
-  });
-
-  it("«Extras por faturar» do servidor só para quem vê ocorrências (sem ver, nem pede)", () => {
-    desenhar(<FaturacaoPagina />);
-    expect(estado.pedidosOc).toBe(0);
-    expect(screen.getByText("Extras por faturar").closest(".bmg-kpi")?.textContent).toContain("—");
-    cleanup();
-    estado.perms = ["bmg.ocorrencias.ver"];
-    desenhar(<FaturacaoPagina />);
-    expect(estado.pedidosOc).toBeGreaterThan(0);
-    expect(screen.getByText("Extras por faturar").closest(".bmg-kpi")?.textContent).toContain("4");
-  });
-});
 
 describe("Agenda operacional", () => {
   it("sem pessoas nem ocorrências: estado vazio e a nota da fase 4", () => {
@@ -169,13 +108,13 @@ describe("Portal do cliente", () => {
 describe("a regra dos botões sem base de dados é a mesma nos ecrãs", () => {
   it("todos aria-disabled, com título «Disponível na fase N»", () => {
     estado.edificios = [{ id: "e1", nome: "Edifício A", morada: null, empresas: [], servicos: [], maquete: null, ocorrencias_abertas: { total: 0, urgente: 0, alta: 0 } }];
-    for (const el of [<ContratosPagina key="c" />, <FaturacaoPagina key="f" />, <PortalPagina key="p" />]) {
+    for (const el of [<PortalPagina key="p" />]) {
       desenhar(el);
       const l = botoesFase();
       expect(l.length).toBeGreaterThan(0);
       for (const b of l) {
         expect(b.getAttribute("aria-disabled")).toBe("true");
-        expect(b.getAttribute("title")).toMatch(/^Disponível na fase [345]$/);
+        expect(b.getAttribute("title")).toMatch(/^Disponível na fase [45]$/);
       }
       cleanup();
     }
