@@ -55,6 +55,8 @@ import {
   CalendarClock,
   Smartphone,
   SlidersHorizontal,
+  Eye,
+  Briefcase,
 } from "lucide-react";
 import type { InventoryCounterKey } from "@/hooks/useInventoryToday";
 import { BASE_NOVO, INVENTARIO_NOVO_ATIVO } from "@/pages/inventario-novo/separadores";
@@ -242,9 +244,77 @@ export const topLevelItems: TopLevelItem[] = [
     permissions: ["negocios.tecnicos.ver"],
     adminOnly: true,
   },
+  // BMLar Beta (16/12, especificação «Grupo BMG 4 empresas», secções 4.2 e 4.3): só nas empresas com os módulos bmg_* novos ligados
+  // (bmg_* fica desligado por omissão: a Mudelar e o Grupo BMLar não veem nada disto).
+  {
+    // Técnicos: na BMG Services os das três subempresas (só leitura); numa subempresa os seus.
+    id: "bmg-tecnicos",
+    modulo: "bmg_tecnicos",
+    to: "/bmg/tecnicos",
+    icon: HardHat,
+    labelKey: "sidebar.bmgTecnicos",
+    permissions: [],
+  },
+  {
+    // Overview: o ecrã de cada técnico, tal como ele o vê (o mesmo ecrã de /tecnicos, com o nome da especificação).
+    id: "bmg-overview",
+    modulo: "bmg_overview",
+    to: "/tecnicos",
+    icon: Eye,
+    labelKey: "sidebar.bmgOverview",
+    permissions: ["negocios.tecnicos.ver"],
+    adminOnly: true,
+  },
+  {
+    // Edifícios onde trabalham (subempresas): só os edifícios com ativos de que a empresa é responsável. Só leitura.
+    id: "bmg-edificios",
+    modulo: "bmg_edificios_trabalho",
+    to: "/bmg/edificios",
+    icon: Building2,
+    labelKey: "sidebar.bmgEdificios",
+    permissions: [],
+  },
 ];
 
 export const menuSections: MenuSection[] = [
+  // BMLar Beta (16/12): CRM, Catálogo e RH da especificação (secções 4.2, 6 e 12), só com os módulos bmg_crm, bmg_catalogo e bmg_rh.
+  {
+    id: "bmg-crm",
+    modulo: "bmg_crm",
+    icon: Briefcase,
+    labelKey: "sidebar.crm",
+    paths: ["/bmg/pipeline", "/bmg/clientes", "/bmg/edificios"],
+    permissions: [],
+    items: [
+      { to: "/bmg/pipeline", icon: Target, labelKey: "sidebar.bmgPipeline" },
+      { to: "/bmg/clientes", icon: Building2, labelKey: "sidebar.bmgClientes" },
+    ],
+  },
+  {
+    id: "bmg-catalogo",
+    modulo: "bmg_catalogo",
+    icon: Package,
+    labelKey: "sidebar.catalogoCustos",
+    paths: ["/catalogo/servicos"],
+    permissions: ["services.view"],
+    items: [
+      { to: "/catalogo/servicos", icon: Wrench, labelKey: "sidebar.catalogoServicos", permission: "services.view" },
+    ],
+  },
+  {
+    id: "bmg-rh",
+    modulo: "bmg_rh",
+    icon: IdCard,
+    labelKey: "sidebar.rhExemploModulo",
+    paths: ["/rh-exemplo/pessoas", "/rh-exemplo/assiduidade-e-ausencias", "/rh-exemplo/custos", "/equipas-obra"],
+    permissions: [],
+    items: [
+      { to: "/rh-exemplo/pessoas", icon: Users, labelKey: "sidebar.rhExemploPessoas", permissions: PERMISSOES_RH.pessoas },
+      { to: "/equipas-obra", icon: UsersRound, labelKey: "sidebar.bmgEquipas", permissions: ["negocios.obra.planear", "users.create"] },
+      { to: "/rh-exemplo/assiduidade-e-ausencias", icon: CalendarRange, labelKey: "sidebar.bmgHorariosAusencias", permissions: PERMISSOES_RH.assiduidadeEAusencias },
+      { to: "/rh-exemplo/custos", icon: Coins, labelKey: "sidebar.bmgCustosHora", permissions: PERMISSOES_RH.custos },
+    ],
+  },
   {
     id: "organizations",
     icon: Building,
