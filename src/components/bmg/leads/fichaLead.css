@@ -3,34 +3,41 @@
    e o painel «Para avançar falta». Movimento só com prefers-reduced-motion: no-preference (o tema já desliga tudo no reduce). */
 
 /* ---------- grelha da página: painel lateral fixo em ecrã largo, barra no topo em ecrã estreito ---------- */
+/* A raiz da ficha: um só contentor (o da página), tudo com a mesma largura. Nunca usar a classe `bmg-fl` sozinha: é do
+   edificio/ficha.css (botões da maquete) e põe display:grid/place-items:center e nowrap em tudo. */
+.bmg-mod .bmg-lead-ficha { display: block; width: 100%; max-width: 1400px; margin-inline: auto; }
+.bmg-mod .bmg-lead-ficha > * { width: 100%; }
+.bmg-mod .bmg-lead-ficha > a:first-child { width: auto; }
+.bmg-mod .bmg-lead-ficha .bmg-heroi-txt { max-width: none; }
+.bmg-mod .bmg-lead-ficha .bmg-heroi-acoes { align-items: center; }
+.bmg-mod .bmg-fl-dica { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 650; }
+.bmg-mod .bmg-fl-dica.falta { background: hsla(38, 95%, 55%, 0.16); color: var(--bmg-warn); }
+.bmg-mod .bmg-fl-dica.pronto { background: hsla(152, 60%, 36%, 0.14); color: var(--bmg-ok); }
+
 .bmg-mod .bmg-fl-grelha { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.bmg-mod .bmg-fl-grelha > * { min-width: 0; }
 @media (min-width: 1024px) {
-  .bmg-mod .bmg-fl-grelha { grid-template-columns: minmax(0, 1fr) 300px; }
-  .bmg-mod .bmg-fl-lado { grid-column: 2; grid-row: 1; position: sticky; top: 132px; }
+  .bmg-mod .bmg-fl-grelha { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
+  .bmg-mod .bmg-fl-lado { grid-column: 2; grid-row: 1; position: sticky; top: 118px; }
   .bmg-mod .bmg-fl-grelha > [role="tabpanel"] { grid-column: 1; grid-row: 1; }
 }
 
 /* ---------- barra fixa ---------- */
 .bmg-mod .bmg-fl-topo {
-  position: sticky; top: 0; z-index: 30; margin: 0 -4px; padding: 10px 14px 0; border-radius: 0 0 var(--bmg-r-card) var(--bmg-r-card);
+  position: sticky; top: 0; z-index: 30; padding: 10px 18px 0; border-radius: 0 0 var(--bmg-r-card) var(--bmg-r-card);
   background: var(--bmg-glass); border: 1px solid var(--bmg-glass-b); border-top: 0; box-shadow: var(--bmg-sh-1);
   -webkit-backdrop-filter: blur(14px) saturate(1.5); backdrop-filter: blur(14px) saturate(1.5);
 }
-.bmg-mod .bmg-fl-jorn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.bmg-mod .bmg-fl-jorn { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; }
 .bmg-mod .bmg-fl-jorn-t { flex: none; font-size: 13px; }
-.bmg-mod .bmg-fl-passos { position: relative; flex: 1 1 420px; display: flex; justify-content: space-between; gap: 2px; min-width: 0; padding: 4px 0; }
+.bmg-mod .bmg-fl-passos { position: relative; flex: 1 1 320px; display: flex; justify-content: space-between; gap: 2px; min-width: 0; padding: 4px 0; }
 .bmg-mod .bmg-fl-passos::before, .bmg-mod .bmg-fl-passos::after { content: ""; position: absolute; left: 6px; right: 6px; top: 10px; height: 2px; border-radius: 2px; background: hsl(var(--muted)); }
 .bmg-mod .bmg-fl-passos::after { right: auto; width: calc((100% - 12px) * var(--f, 0)); background: linear-gradient(90deg, var(--bmg-ok), #4462ff); transition: width 0.5s var(--bmg-ease); }
-.bmg-mod .bmg-fl-passos li { position: relative; z-index: 1; display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; align-items: center; gap: 3px; }
+.bmg-mod .bmg-fl-passos li { position: relative; z-index: 1; display: flex; flex: 1 1 0; min-width: 0; justify-content: center; }
 .bmg-mod .bmg-fl-ponto { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; background: hsl(var(--card)); border: 2px solid hsl(var(--border)); color: #fff; }
 .bmg-mod .bmg-fl-passos li.feito .bmg-fl-ponto { background: var(--bmg-ok); border-color: var(--bmg-ok); }
 .bmg-mod .bmg-fl-passos li.atual .bmg-fl-ponto { background: #4462ff; border-color: #4462ff; box-shadow: 0 0 0 4px rgba(68, 98, 255, 0.2); }
-.bmg-mod .bmg-fl-passo-l { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10.5px; color: hsl(var(--muted-foreground)); }
-.bmg-mod .bmg-fl-passos li.atual .bmg-fl-passo-l { color: hsl(var(--foreground)); font-weight: 700; }
-@media (max-width: 760px) {
-  .bmg-mod .bmg-fl-passo-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .bmg-mod .bmg-fl-passos { flex-basis: 100%; }
-}
+@media (max-width: 760px) { .bmg-mod .bmg-fl-passos { flex-basis: 100%; } }
 
 .bmg-mod .bmg-fl-sepl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .bmg-mod .bmg-fl-tabs { position: relative; display: flex; flex: 1 1 auto; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
@@ -47,7 +54,8 @@
   transition: transform 0.32s var(--bmg-ease), width 0.32s var(--bmg-ease); }
 
 /* ---------- indicador de gravação ---------- */
-.bmg-mod .bmg-fl-grav { display: inline-flex; align-items: center; gap: 8px; padding: 6px 0 8px; font-size: 12.5px; font-weight: 600; color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-fl-grav { display: inline-flex; flex: none; align-items: center; gap: 8px; margin-left: auto; font-size: 12.5px; font-weight: 600; color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-fl-grav-ponto { width: 7px; height: 7px; border-radius: 50%; background: var(--bmg-ok); box-shadow: 0 0 0 3px hsla(152, 60%, 36%, 0.15); }
 .bmg-mod .bmg-fl-grav[data-fase="guardado"] { color: var(--bmg-ok); }
 .bmg-mod .bmg-fl-grav[data-fase="a-guardar"] { color: var(--bmg-a-t); }
 .bmg-mod .bmg-fl-grav[data-fase="erro"] { color: var(--bmg-bad); }
@@ -57,7 +65,7 @@
 .bmg-mod .bmg-fl-kbd { display: inline-block; padding: 0 5px; border-radius: 5px; border: 1px solid hsl(var(--border)); background: hsl(var(--muted)); font: 600 11px ui-monospace, monospace; }
 
 /* ---------- painel «Para avançar falta» ---------- */
-.bmg-mod .bmg-fl-cond { display: grid; gap: 10px; padding: 16px; border-radius: var(--bmg-r-card); border: 1px solid hsla(38, 92%, 50%, 0.35);
+.bmg-mod .bmg-fl-cond { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow: hidden; overflow-wrap: anywhere; gap: 10px; padding: 16px; border-radius: var(--bmg-r-card); border: 1px solid hsla(38, 92%, 50%, 0.35);
   background: linear-gradient(180deg, hsla(38, 95%, 55%, 0.1), hsl(var(--card)) 70%); box-shadow: var(--bmg-sh-1); transition: border-color 0.3s, background 0.3s; }
 .bmg-mod .bmg-fl-cond.pronto { border-color: hsla(152, 60%, 36%, 0.4); background: linear-gradient(180deg, hsla(152, 60%, 45%, 0.12), hsl(var(--card)) 70%); }
 .bmg-mod .bmg-fl-cond-t { font-weight: 650; font-size: 14px; line-height: 1.3; }
@@ -67,7 +75,7 @@
 .bmg-mod .bmg-fl-cond-barra i, .bmg-mod .bmg-fl-prog i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #4462ff, #8c9dff); transition: width 0.5s var(--bmg-ease); }
 .bmg-mod .bmg-fl-cond.pronto .bmg-fl-cond-barra i, .bmg-mod .bmg-fl-prog i.ok { background: var(--bmg-ok); }
 .bmg-mod .bmg-fl-cond-i { display: flex; width: 100%; align-items: flex-start; gap: 10px; min-height: 40px; padding: 7px 8px; border: 0; border-radius: 10px; background: none;
-  text-align: left; font-size: 13px; color: hsl(var(--foreground)); cursor: pointer; }
+  text-align: left; font-size: 13px; white-space: normal; overflow-wrap: anywhere; color: hsl(var(--foreground)); cursor: pointer; }
 .bmg-mod .bmg-fl-cond-i:hover:not(:disabled) { background: rgba(68, 98, 255, 0.06); }
 .bmg-mod .bmg-fl-cond-i.ok b { font-weight: 600; color: hsl(var(--muted-foreground)); }
 .bmg-mod .bmg-fl-cond-m { display: grid; place-items: center; flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; color: var(--bmg-warn); background: hsla(38, 92%, 55%, 0.16); }
@@ -75,11 +83,12 @@
 @keyframes bmg-fl-acende { 0% { transform: scale(0.4); } 60% { transform: scale(1.18); } 100% { transform: none; } }
 
 /* ---------- campos: texto que fica editável ao focar ---------- */
-.bmg-mod .bmg-fl-grade { display: grid; gap: 14px 22px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); }
-.bmg-mod .bmg-fl-grade.quatro { grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr)); }
+.bmg-mod .bmg-fl-grade { display: grid; gap: 16px 24px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .bmg-mod .bmg-fl-grade, .bmg-mod .bmg-fl-grade.quatro { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1600px) { .bmg-mod .bmg-fl-grade.quatro { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .bmg-mod .bmg-fl-largo { grid-column: 1 / -1; }
 .bmg-mod .bmg-fl-campo { display: flex; min-width: 0; flex-direction: column; gap: 4px; border-radius: 12px; }
-.bmg-mod .bmg-fl-rot { font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-fl-rot { font-size: 13px; font-weight: 600; line-height: 1.3; color: hsl(var(--muted-foreground)); }
 .bmg-mod .bmg-fl-ler { min-height: 24px; font-size: 15px; overflow-wrap: anywhere; white-space: pre-wrap; }
 .bmg-mod .bmg-fl-ed { position: relative; }
 .bmg-mod .bmg-fl-in { display: flex; align-items: center; width: calc(100% + 20px); min-height: 42px; margin: 0 -10px; padding: 8px 34px 8px 10px; border: 1px solid transparent;
@@ -89,7 +98,7 @@
 .bmg-mod .bmg-fl-in:hover { background: hsl(var(--muted) / 0.7); }
 .bmg-mod .bmg-fl-in:focus, .bmg-mod .bmg-fl-in[aria-expanded="true"] { outline: none; background: hsl(var(--background)); border-color: var(--bmg-a); box-shadow: var(--bmg-halo); }
 .bmg-mod .bmg-fl-in[aria-invalid="true"] { border-color: var(--bmg-bad); }
-.bmg-mod .bmg-fl-area { min-height: 64px; resize: vertical; }
+.bmg-mod .bmg-fl-area { min-height: 64px; resize: none; field-sizing: content; max-height: 320px; }
 .bmg-mod .bmg-fl-caixa { width: 100%; margin: 0; padding-right: 10px; border-color: hsl(var(--input)); background: hsl(var(--background)); }
 .bmg-mod .bmg-fl-combo { justify-content: space-between; gap: 8px; cursor: pointer; padding-right: 10px; }
 .bmg-mod .bmg-fl-lapis { position: absolute; right: 2px; top: 13px; width: 15px; height: 15px; color: hsl(var(--muted-foreground)); opacity: 0; transition: opacity 0.18s; pointer-events: none; }
@@ -113,7 +122,7 @@
 .bmg-mod .bmg-fl-sn.grande .bmg-fl-sn-b { min-width: 88px; min-height: 44px; font-size: 14px; }
 
 /* stepper */
-.bmg-mod .bmg-fl-step { display: inline-flex; align-items: stretch; max-width: 220px; border-radius: var(--bmg-r-in); border: 1px solid hsl(var(--input)); background: hsl(var(--background)); overflow: hidden; }
+.bmg-mod .bmg-fl-step { display: flex; width: 100%; align-items: stretch; max-width: none; border-radius: var(--bmg-r-in); border: 1px solid hsl(var(--input)); background: hsl(var(--background)); overflow: hidden; }
 .bmg-mod .bmg-fl-step:focus-within { border-color: var(--bmg-a); box-shadow: var(--bmg-halo); }
 .bmg-mod .bmg-fl-step.invalido { border-color: var(--bmg-bad); }
 .bmg-mod .bmg-fl-step button { display: grid; place-items: center; flex: none; width: 42px; min-height: 42px; border: 0; background: hsl(var(--muted) / 0.6); color: hsl(var(--foreground)); cursor: pointer; }
@@ -143,7 +152,7 @@
 .bmg-mod .bmg-fl-cartao { position: relative; display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: 14px; border: 1px solid hsl(var(--border));
   background: hsl(var(--card)); transition: border-color 0.25s, box-shadow 0.25s, background 0.25s; }
 .bmg-mod .bmg-fl-cartao > .bmg-fl-campo { flex: 1; }
-.bmg-mod .bmg-fl-cartao .bmg-fl-campo > .bmg-fl-rot { font-size: 14.5px; font-weight: 600; letter-spacing: 0; text-transform: none; color: hsl(var(--foreground)); }
+.bmg-mod .bmg-fl-cartao .bmg-fl-campo > .bmg-fl-rot { font-size: 14.5px; font-weight: 600; color: hsl(var(--foreground)); }
 .bmg-mod .bmg-fl-cartao.atual { border-color: #4462ff; box-shadow: 0 0 0 3px rgba(68, 98, 255, 0.14), var(--bmg-sh-1); }
 .bmg-mod .bmg-fl-cartao.sim { border-color: hsla(152, 60%, 36%, 0.35); }
 .bmg-mod .bmg-fl-cartao.nao { border-color: rgba(196, 34, 74, 0.35); }
@@ -209,8 +218,7 @@
 
 /* ---------- ecrã estreito (visita no telemóvel): coluna única e alvos grandes ---------- */
 @media (max-width: 640px) {
-  .bmg-mod .bmg-fl-topo { margin: 0 -12px; padding: 8px 12px 0; border-radius: 0; }
-  .bmg-mod .bmg-fl-grade, .bmg-mod .bmg-fl-grade.quatro { grid-template-columns: minmax(0, 1fr); }
+  .bmg-mod .bmg-fl-topo { padding: 8px 12px 0; }
   .bmg-mod .bmg-fl-in { min-height: 46px; font-size: 16px; }
   .bmg-mod .bmg-fl-chip { min-height: 44px; padding: 0 16px; font-size: 14px; }
   .bmg-mod .bmg-fl-sn-b { min-height: 44px; min-width: 76px; }

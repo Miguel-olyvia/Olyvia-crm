@@ -149,7 +149,7 @@ export function IndicadorGravacao() {
         {g.fase === "a-guardar" ? <><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />A guardar…</>
           : g.fase === "guardado" && g.em ? <><Check className="h-3.5 w-3.5" aria-hidden="true" />Guardado · {haQuanto(g.em, agora)}</>
             : g.fase === "erro" ? <><AlertCircle className="h-3.5 w-3.5" aria-hidden="true" />Erro{g.rotulo ? ` em «${g.rotulo}»` : ""}</>
-              : <span className="text-muted-foreground">Gravação automática</span>}
+              : <><span className="bmg-fl-grav-ponto" aria-hidden="true" />Gravação automática</>}
       </span>
       {g.fase === "erro" && g.tentar ? (
         <button type="button" className="bmg-fl-grav-b" onClick={g.tentar}><RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />Tentar de novo</button>
@@ -196,11 +196,12 @@ export function BarraFicha({ d, sep, aoMudar, idBase }: { d: DetalheLead; sep: S
             return (
               <li key={e} aria-current={atual ? "step" : undefined} className={cn(feito && "feito", atual && "atual")} title={e}>
                 <span className="bmg-fl-ponto" aria-hidden="true">{feito ? <Check className="h-2.5 w-2.5" /> : null}</span>
-                <span className="bmg-fl-passo-l">{e}{feito ? <span className="sr-only"> (feito)</span> : null}</span>
+                <span className="sr-only">{e}{feito ? " (feito)" : ""}</span>
               </li>
             );
           })}
         </ol>
+        <IndicadorGravacao />
       </div>
       <div className="bmg-fl-sepl">
         <div ref={lista} role="tablist" aria-label="Secções da lead" className="bmg-fl-tabs">
@@ -231,7 +232,6 @@ export function BarraFicha({ d, sep, aoMudar, idBase }: { d: DetalheLead; sep: S
           })}
           {ind ? <span className="bmg-fl-tabs-ind" aria-hidden="true" style={{ width: ind.w, transform: `translateX(${ind.x}px)` }} /> : null}
         </div>
-        <IndicadorGravacao />
       </div>
     </div>
   );

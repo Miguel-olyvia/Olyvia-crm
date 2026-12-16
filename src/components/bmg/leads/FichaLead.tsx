@@ -5,7 +5,8 @@
 // (autoGravar). «Avançar» só fica ativo com tudo verde. Atalhos: ←/→ entre separadores, Ctrl+Enter avança, Ctrl+Z desfaz.
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, ChevronLeft, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronLeft, CircleDashed, TriangleAlert } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { docTabId, docTabPanelId } from "@/components/inventory/DocumentSheet";
 import { useLead } from "@/hooks/bmg/useLeads";
@@ -123,7 +124,7 @@ function Ficha({ d, voltar }: { d: DetalheLead; voltar: JSX.Element }) {
   }, []);
 
   return (
-    <div className="bmg-fl space-y-5" data-testid="bmg-lead-ficha" data-lead={l.id}>
+    <div className="bmg-lead-ficha space-y-5" data-testid="bmg-lead-ficha" data-lead={l.id}>
       {voltar}
       <BandaHeroi
         etiqueta={[l.nicho, l.direcao === "outbound" ? "Outbound" : "Inbound", l.origem, l.numero].filter(Boolean).join(" · ")}
@@ -143,8 +144,9 @@ function Ficha({ d, voltar }: { d: DetalheLead; voltar: JSX.Element }) {
               </Button>
             ) : null}
             {proxima ? (
-              <span id="bmg-lead-avancar-dica" className="self-center text-xs text-muted-foreground">
-                {pronto ? <>Pronta · <kbd className="bmg-fl-kbd">Ctrl</kbd>+<kbd className="bmg-fl-kbd">Enter</kbd></> : `Falta ${falta.length} ${falta.length === 1 ? "condição" : "condições"}`}
+              <span id="bmg-lead-avancar-dica" className={cn("bmg-fl-dica", pronto ? "pronto" : "falta")}>
+                {pronto ? <><Check className="h-3.5 w-3.5" aria-hidden="true" />Pronta · <kbd className="bmg-fl-kbd">Ctrl</kbd>+<kbd className="bmg-fl-kbd">Enter</kbd></>
+                  : <><CircleDashed className="h-3.5 w-3.5" aria-hidden="true" />{`Falta ${falta.length} ${falta.length === 1 ? "condição" : "condições"}`}</>}
               </span>
             ) : null}
           </>
