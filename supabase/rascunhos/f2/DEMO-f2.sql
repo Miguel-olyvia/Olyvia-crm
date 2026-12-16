@@ -8,6 +8,8 @@
 -- Nenhuma associação, papel ou permissão é criada. Só a coluna demo = true é marcada à parte (sem RPC, de propósito).
 -- Nomes e notas com «[DEMO]». Os valores do Método são CLARAMENTE DE TESTE (os do protótipo, que eram «de exemplo»).
 -- Remoção: APAGAR-demo-f2.sql.
+-- F2b (perguntas configuráveis, 20270163100000–120000): as mesmas RPC passam a gravar no questionário da versão 1 validada
+-- (bmg_op_respostas); o rascunho [DEMO] do questionário (versão 2) cria-se depois com f2b/DEMO-f2b.sql.
 --
 -- O que cria (datas relativas a «hoje»):
 --  Método BMG  v1 «[DEMO]» validada (21 valores de teste, composição automática) · v2 «[DEMO]» em rascunho (margem-alvo 36 %,
@@ -241,6 +243,12 @@ BEGIN
   PERFORM set_config('request.jwt.claims', '', true);
   UPDATE public.bmg_op_historico SET demo = true WHERE oportunidade_id IN (SELECT id FROM public.bmg_oportunidades WHERE demo) AND NOT demo;
   UPDATE public.bmg_op_checklist SET demo = true WHERE oportunidade_id IN (SELECT id FROM public.bmg_oportunidades WHERE demo) AND NOT demo;
+  -- F2b (perguntas configuráveis): versão presa, linhas e respostas de cada lead (nascem já demo; isto é só a garantia)
+  IF to_regclass('public.bmg_op_respostas') IS NOT NULL THEN
+    EXECUTE 'UPDATE public.bmg_op_questionario SET demo = true WHERE oportunidade_id IN (SELECT id FROM public.bmg_oportunidades WHERE demo) AND NOT demo';
+    EXECUTE 'UPDATE public.bmg_op_linhas SET demo = true WHERE oportunidade_id IN (SELECT id FROM public.bmg_oportunidades WHERE demo) AND NOT demo';
+    EXECUTE 'UPDATE public.bmg_op_respostas SET demo = true WHERE oportunidade_id IN (SELECT id FROM public.bmg_oportunidades WHERE demo) AND NOT demo';
+  END IF;
 
   -- ---------------------------------------------------------------- verificação
   SELECT count(*) INTO v_n FROM public.bmg_oportunidades WHERE demo;

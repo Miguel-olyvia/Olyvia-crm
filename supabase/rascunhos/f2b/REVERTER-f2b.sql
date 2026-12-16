@@ -1,0 +1,1131 @@
+-- ==============================================================================
+-- REVERTER-f2b.sql — desfaz a Fase 2b (perguntas configuráveis): 20270163100000, 20270163110000, 20270163120000.
+-- ==============================================================================
+-- Base: só RH (uetjghdkwbywbftedtth), via rhq.ps1. NUNCA a principal.
+-- 1. Recusa se alguma lead estiver presa a uma versão do questionário que não a 1 (as respostas a perguntas novas não cabem
+--    nas tabelas antigas: decidir à mão antes de reverter).
+-- 2. Devolve as respostas (a verdade desde a F2b) às tabelas antigas: bmg_op_checklist, bmg_levantamentos, bmg_lev_zonas,
+--    bmg_lev_fm_tarefas, bmg_lev_sistemas, bmg_lev_fotos e diag_* da lead (os ids das linhas mantêm-se).
+-- 3. Repõe as 9 funções tal como estavam vivas a 16/12/2026 (pg_get_functiondef antes da F2b) e confirma que dão os mesmos
+--    resultados para todas as leads que as funções da F2b davam.
+-- 4. Apaga as funções bmg_quest_* e as 8 tabelas novas, repõe os comentários e retira as 3 versões de schema_migrations.
+-- ==============================================================================
+BEGIN;
+SET LOCAL lock_timeout = '5s';
+
+DO $guardas$
+BEGIN
+  IF to_regclass('public.bmg_op_respostas') IS NULL THEN RAISE EXCEPTION 'R1: a F2b não está aplicada.'; END IF;
+  IF EXISTS (SELECT 1 FROM public.bmg_op_questionario q JOIN public.bmg_quest_versoes v ON v.id = q.versao_id WHERE v.versao <> 1) THEN
+    RAISE EXCEPTION 'R2: há leads presas a versões do questionário que não a 1: as respostas às perguntas novas perdiam-se. Decidir à mão.';
+  END IF;
+END;
+$guardas$;
+
+-- ==============================================================================
+-- 1. Fotografia com as funções da F2b
+-- ==============================================================================
+CREATE TEMP TABLE t_rev_antes (oportunidade_id uuid PRIMARY KEY, r jsonb) ON COMMIT DROP;
+INSERT INTO t_rev_antes
+SELECT o.id, jsonb_build_object(
+  'ficha', public.bmg_op_ficha_itens(o.id),
+  'icp', public.bmg_op_checklist_estado(o.id, 'icp'), 'sql', public.bmg_op_checklist_estado(o.id, 'sql'),
+  'bloqueios', (SELECT jsonb_agg(public.bmg_op_bloqueios(o.id, k) ORDER BY k) FROM generate_series(0, 10) k),
+  'calculo', public.bmg_op_calcular(o.id),
+  'cartao', public.bmg_op_card_json(o.id))
+  FROM public.bmg_oportunidades o;
+
+-- ==============================================================================
+-- 2. Devolver as respostas às tabelas antigas (as respostas novas são a verdade desde a F2b)
+-- ==============================================================================
+CREATE TEMP TABLE t_rev_var ON COMMIT DROP AS
+SELECT r.oportunidade_id, r.organization_id, q.variavel, r.linha_chave, r.linha_id, r.valor, r.respondida_em, r.por, r.demo
+  FROM public.bmg_op_respostas r JOIN public.bmg_quest_perguntas q ON q.id = r.pergunta_id
+ WHERE q.variavel IS NOT NULL;
+
+DELETE FROM public.bmg_op_checklist;
+DELETE FROM public.bmg_lev_zonas;
+DELETE FROM public.bmg_lev_fm_tarefas;
+DELETE FROM public.bmg_lev_sistemas;
+DELETE FROM public.bmg_lev_fotos;
+DELETE FROM public.bmg_levantamentos;
+
+-- ICP e SQL (pela chave da pergunta: as da v1 são as de bmg_checklist_def)
+INSERT INTO public.bmg_op_checklist (oportunidade_id, organization_id, tipo, chave, resposta, respondida_em, por, demo)
+SELECT r.oportunidade_id, r.organization_id, s.questionario, q.chave, CASE WHEN r.valor = 'true'::jsonb THEN 'sim' ELSE 'nao' END,
+       r.respondida_em, r.por, r.demo
+  FROM public.bmg_op_respostas r JOIN public.bmg_quest_perguntas q ON q.id = r.pergunta_id
+  JOIN public.bmg_quest_seccoes s ON s.id = q.seccao_id
+ WHERE s.questionario IN ('icp', 'sql') AND EXISTS (SELECT 1 FROM public.bmg_checklist_def d WHERE d.tipo = s.questionario AND d.chave = q.chave);
+
+-- ficha (campos simples): uma linha por lead com alguma resposta ou linha do levantamento
+INSERT INTO public.bmg_levantamentos (oportunidade_id, organization_id, utilizadores, dias_operacao, wc, cestos, contentores, garagem_m2,
+       alcatifa_m2, distancia_km, fm_reporting, conc_postos, conc_horas_dia, conc_dias_semana, conc_seguranca_noturna, nivel, janelas,
+       fronteira, demo, updated_by)
+SELECT o.id, o.organization_id,
+       (SELECT (valor #>> '{}')::numeric::integer FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'oper.utilizadores'),
+       (SELECT (valor #>> '{}')::numeric::smallint FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'oper.dias'),
+       (SELECT (valor #>> '{}')::numeric::integer FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'oper.wc'),
+       (SELECT (valor #>> '{}')::numeric::integer FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'oper.cestos'),
+       (SELECT (valor #>> '{}')::numeric::integer FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'oper.contentores'),
+       (SELECT (valor #>> '{}')::numeric FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'oper.garagem_m2'),
+       (SELECT (valor #>> '{}')::numeric FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'oper.alcatifa_m2'),
+       (SELECT (valor #>> '{}')::numeric FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'oper.distancia_km'),
+       (SELECT left(valor #>> '{}', 2000) FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'fm_reporting'),
+       (SELECT (valor #>> '{}')::numeric::smallint FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'conc.postos'),
+       (SELECT (valor #>> '{}')::numeric FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'conc.horas_dia'),
+       (SELECT (valor #>> '{}')::numeric::smallint FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'conc.dias_semana'),
+       (SELECT (valor #>> '{}')::boolean FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'conc.seguranca_noturna'),
+       (SELECT valor #>> '{}' FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'trans.nivel'),
+       (SELECT left(valor #>> '{}', 1000) FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'trans.janelas'),
+       (SELECT left(valor #>> '{}', 2000) FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'trans.fronteira'),
+       o.demo,
+       (SELECT v.por FROM t_rev_var v JOIN public.bmg_quest_variaveis x ON x.chave = v.variavel
+         WHERE v.oportunidade_id = o.id AND x.questionario = 'levantamento' ORDER BY v.respondida_em DESC LIMIT 1)
+  FROM public.bmg_oportunidades o
+ WHERE EXISTS (SELECT 1 FROM t_rev_var v JOIN public.bmg_quest_variaveis x ON x.chave = v.variavel
+                WHERE v.oportunidade_id = o.id AND x.questionario = 'levantamento')
+    OR EXISTS (SELECT 1 FROM public.bmg_op_linhas l WHERE l.oportunidade_id = o.id);
+
+-- linhas repetíveis (mesmo id e ordem)
+INSERT INTO public.bmg_lev_zonas (id, oportunidade_id, organization_id, ordem, zona, area_m2, cenario, vezes_semana, demo)
+SELECT l.id, l.oportunidade_id, l.organization_id, l.ordem,
+       (SELECT valor #>> '{}' FROM t_rev_var v WHERE v.linha_id = l.id AND v.variavel = 'zonas.zona'),
+       (SELECT (valor #>> '{}')::numeric FROM t_rev_var v WHERE v.linha_id = l.id AND v.variavel = 'zonas.area_m2'),
+       (SELECT (valor #>> '{}')::numeric::smallint FROM t_rev_var v WHERE v.linha_id = l.id AND v.variavel = 'zonas.cenario'),
+       (SELECT (valor #>> '{}')::numeric FROM t_rev_var v WHERE v.linha_id = l.id AND v.variavel = 'zonas.vezes_semana'), l.demo
+  FROM public.bmg_op_linhas l
+ WHERE EXISTS (SELECT 1 FROM public.bmg_quest_perguntas q WHERE q.seccao_id = l.seccao_id AND q.variavel LIKE 'zonas.%');
+INSERT INTO public.bmg_lev_fm_tarefas (id, oportunidade_id, organization_id, ordem, tarefa, vezes_ano, horas, demo)
+SELECT l.id, l.oportunidade_id, l.organization_id, l.ordem,
+       (SELECT valor #>> '{}' FROM t_rev_var v WHERE v.linha_id = l.id AND v.variavel = 'fm_tarefas.tarefa'),
+       (SELECT (valor #>> '{}')::numeric FROM t_rev_var v WHERE v.linha_id = l.id AND v.variavel = 'fm_tarefas.vezes_ano'),
+       (SELECT (valor #>> '{}')::numeric FROM t_rev_var v WHERE v.linha_id = l.id AND v.variavel = 'fm_tarefas.horas'), l.demo
+  FROM public.bmg_op_linhas l
+ WHERE EXISTS (SELECT 1 FROM public.bmg_quest_perguntas q WHERE q.seccao_id = l.seccao_id AND q.variavel LIKE 'fm_tarefas.%');
+INSERT INTO public.bmg_lev_fotos (id, oportunidade_id, organization_id, ordem, caminho, legenda, demo)
+SELECT l.id, l.oportunidade_id, l.organization_id, l.ordem, v.valor ->> 'caminho', v.valor ->> 'legenda', l.demo
+  FROM public.bmg_op_linhas l JOIN t_rev_var v ON v.linha_id = l.id AND v.variavel = 'fotos.foto';
+
+-- sistemas (só os da lista antiga e com «existe» respondido)
+INSERT INTO public.bmg_lev_sistemas (oportunidade_id, organization_id, sistema, existe, unidades, executa, visitas_ano, horas_visita,
+                                     euro_visita, demo)
+SELECT e.oportunidade_id, e.organization_id, e.linha_chave, CASE WHEN e.valor = 'true'::jsonb THEN 'sim' ELSE 'nao' END,
+       (SELECT (valor #>> '{}')::numeric::integer FROM t_rev_var v WHERE v.oportunidade_id = e.oportunidade_id AND v.linha_chave = e.linha_chave AND v.variavel = 'sistemas.unidades'),
+       (SELECT valor #>> '{}' FROM t_rev_var v WHERE v.oportunidade_id = e.oportunidade_id AND v.linha_chave = e.linha_chave AND v.variavel = 'sistemas.executa'),
+       (SELECT (valor #>> '{}')::numeric::smallint FROM t_rev_var v WHERE v.oportunidade_id = e.oportunidade_id AND v.linha_chave = e.linha_chave AND v.variavel = 'sistemas.visitas_ano'),
+       (SELECT (valor #>> '{}')::numeric FROM t_rev_var v WHERE v.oportunidade_id = e.oportunidade_id AND v.linha_chave = e.linha_chave AND v.variavel = 'sistemas.horas_visita'),
+       (SELECT (valor #>> '{}')::numeric FROM t_rev_var v WHERE v.oportunidade_id = e.oportunidade_id AND v.linha_chave = e.linha_chave AND v.variavel = 'sistemas.euro_visita'),
+       e.demo
+  FROM t_rev_var e
+ WHERE e.variavel = 'sistemas.existe' AND EXISTS (SELECT 1 FROM public.bmg_lev_sistema_def d WHERE d.chave = e.linha_chave);
+
+-- diagnóstico
+UPDATE public.bmg_oportunidades o SET
+  diag_problemas = (SELECT valor #>> '{}' FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'diag.problemas'),
+  diag_solucao   = (SELECT valor #>> '{}' FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'diag.solucao'),
+  diag_resultado = (SELECT valor #>> '{}' FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'diag.resultado')
+ WHERE (o.diag_problemas, o.diag_solucao, o.diag_resultado) IS DISTINCT FROM (
+       (SELECT valor #>> '{}' FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'diag.problemas'),
+       (SELECT valor #>> '{}' FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'diag.solucao'),
+       (SELECT valor #>> '{}' FROM t_rev_var v WHERE v.oportunidade_id = o.id AND v.variavel = 'diag.resultado'));
+
+-- ==============================================================================
+-- 3. As 9 funções como estavam (pg_get_functiondef de 16/12/2026, antes da F2b)
+-- ==============================================================================
+CREATE OR REPLACE FUNCTION public.bmg_op_checklist_estado(p_op uuid, p_tipo text)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  SELECT CASE
+    WHEN EXISTS (SELECT 1 FROM public.bmg_op_checklist c WHERE c.oportunidade_id = p_op AND c.tipo = p_tipo AND c.resposta = 'nao') THEN 'falha'
+    WHEN (SELECT count(*) FROM public.bmg_op_checklist c WHERE c.oportunidade_id = p_op AND c.tipo = p_tipo AND c.resposta = 'sim')
+         = (SELECT count(*) FROM public.bmg_checklist_def d WHERE d.tipo = p_tipo) THEN 'ok'
+    ELSE 'por' END
+$function$;
+
+CREATE OR REPLACE FUNCTION public.bmg_op_ficha_itens(p_op uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  v_serv text[];
+  lv public.bmg_levantamentos%ROWTYPE;
+  it jsonb := '[]'::jsonb;
+  d record;
+  v_ok boolean;
+  v_n integer;
+  v_k integer;
+BEGIN
+  SELECT servicos INTO v_serv FROM public.bmg_oportunidades WHERE id = p_op;
+  SELECT * INTO lv FROM public.bmg_levantamentos WHERE oportunidade_id = p_op;
+  IF 'S3' = ANY (v_serv) THEN
+    v_ok := EXISTS (SELECT 1 FROM public.bmg_lev_zonas z WHERE z.oportunidade_id = p_op)
+            AND NOT EXISTS (SELECT 1 FROM public.bmg_lev_zonas z WHERE z.oportunidade_id = p_op
+                             AND (coalesce(z.area_m2, 0) <= 0 OR z.cenario IS NULL OR coalesce(z.vezes_semana, 0) <= 0));
+    it := it || jsonb_build_object('item', 'Zonas de limpeza com área e cenário', 'ok', v_ok, 'separador', 'limpeza');
+    it := it || jsonb_build_array(
+      jsonb_build_object('item', 'N.º de utilizadores', 'ok', lv.utilizadores IS NOT NULL, 'separador', 'limpeza'),
+      jsonb_build_object('item', 'Dias de operação por semana', 'ok', lv.dias_operacao IS NOT NULL, 'separador', 'limpeza'),
+      jsonb_build_object('item', 'N.º de WC', 'ok', lv.wc IS NOT NULL, 'separador', 'limpeza'),
+      jsonb_build_object('item', 'Cestos', 'ok', lv.cestos IS NOT NULL, 'separador', 'limpeza'),
+      jsonb_build_object('item', 'Contentores', 'ok', lv.contentores IS NOT NULL, 'separador', 'limpeza'),
+      jsonb_build_object('item', 'Garagem lavável (m²)', 'ok', lv.garagem_m2 IS NOT NULL, 'separador', 'limpeza'),
+      jsonb_build_object('item', 'Alcatifa (m²)', 'ok', lv.alcatifa_m2 IS NOT NULL, 'separador', 'limpeza'),
+      jsonb_build_object('item', 'Distância (km)', 'ok', lv.distancia_km IS NOT NULL, 'separador', 'limpeza'));
+  END IF;
+  v_ok := EXISTS (SELECT 1 FROM public.bmg_lev_fm_tarefas t WHERE t.oportunidade_id = p_op)
+          AND NOT EXISTS (SELECT 1 FROM public.bmg_lev_fm_tarefas t WHERE t.oportunidade_id = p_op
+                           AND (nullif(btrim(t.tarefa), '') IS NULL OR coalesce(t.vezes_ano, 0) <= 0));
+  it := it || jsonb_build_array(
+    jsonb_build_object('item', 'Tarefas de gestão FM', 'ok', v_ok, 'separador', 'fm'),
+    jsonb_build_object('item', 'Requisitos de reporting', 'ok', nullif(btrim(lv.fm_reporting), '') IS NOT NULL, 'separador', 'fm'));
+  IF 'S2' = ANY (v_serv) THEN
+    FOR d IN SELECT sd.chave, sd.rotulo, s.existe, s.unidades, s.executa, s.visitas_ano, s.horas_visita, s.euro_visita
+               FROM public.bmg_lev_sistema_def sd
+               LEFT JOIN public.bmg_lev_sistemas s ON s.oportunidade_id = p_op AND s.sistema = sd.chave
+              ORDER BY sd.area_ordem, sd.ordem LOOP
+      v_ok := d.existe = 'nao'
+              OR (d.existe = 'sim' AND coalesce(d.unidades, 0) > 0 AND coalesce(d.visitas_ano, 0) > 0
+                  AND CASE WHEN d.executa = 'subcontrato' THEN coalesce(d.euro_visita, 0) > 0 ELSE coalesce(d.horas_visita, 0) > 0 END);
+      it := it || jsonb_build_object('item', 'Manutenção · ' || d.rotulo, 'ok', coalesce(v_ok, false), 'separador', 'manutencao');
+    END LOOP;
+  END IF;
+  IF 'S4' = ANY (v_serv) THEN
+    it := it || jsonb_build_array(
+      jsonb_build_object('item', 'Concierge · Postos simultâneos', 'ok', lv.conc_postos IS NOT NULL, 'separador', 'concierge'),
+      jsonb_build_object('item', 'Concierge · Horas por dia', 'ok', lv.conc_horas_dia IS NOT NULL, 'separador', 'concierge'),
+      jsonb_build_object('item', 'Concierge · Dias por semana', 'ok', lv.conc_dias_semana IS NOT NULL, 'separador', 'concierge'),
+      jsonb_build_object('item', 'Concierge · Segurança noturna', 'ok', lv.conc_seguranca_noturna IS NOT NULL, 'separador', 'concierge'));
+  END IF;
+  it := it || jsonb_build_array(
+    jsonb_build_object('item', 'Nível do edifício', 'ok', lv.nivel IS NOT NULL, 'separador', 'transversal'),
+    jsonb_build_object('item', 'Janelas de intervenção', 'ok', nullif(btrim(lv.janelas), '') IS NOT NULL, 'separador', 'transversal'),
+    jsonb_build_object('item', 'Fronteira de responsabilidade com o senhorio', 'ok', nullif(btrim(lv.fronteira), '') IS NOT NULL,
+                       'separador', 'transversal'),
+    jsonb_build_object('item', 'Fotografias legendadas', 'ok', EXISTS (SELECT 1 FROM public.bmg_lev_fotos f WHERE f.oportunidade_id = p_op),
+                       'separador', 'fotos'));
+  v_n := jsonb_array_length(it);
+  SELECT count(*) INTO v_k FROM jsonb_array_elements(it) x WHERE (x ->> 'ok')::boolean;
+  RETURN jsonb_build_object('itens', it, 'pct', CASE WHEN v_n = 0 THEN 0 ELSE round(v_k * 100.0 / v_n)::integer END,
+                            'em_falta', (SELECT coalesce(jsonb_agg(x -> 'item'), '[]'::jsonb) FROM jsonb_array_elements(it) x
+                                          WHERE NOT (x ->> 'ok')::boolean));
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.bmg_op_calcular(p_op uuid, p_versao uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  o public.bmg_oportunidades%ROWTYPE;
+  lv public.bmg_levantamentos%ROWTYPE;
+  vv public.bmg_metodo_versoes%ROWTYPE;
+  c jsonb;
+  v_versao uuid;
+  v_nivel text;
+  v_up numeric;
+  h_sem numeric; limp_p numeric;
+  mp numeric := 0; ms numeric := 0; hv numeric := 0;
+  hfm numeric; fm_p numeric;
+  hc numeric; conc_p numeric; conc_s numeric := 0;
+  sp jsonb; ss_s jsonb;      -- custo próprio e subcontratos por serviço
+  ints text[];
+  v_ajuste jsonb;
+  d public.bmg_pacote_def%ROWTYPE;
+  n text;
+  ss text[];
+  v_p numeric; v_s numeric; v_m numeric; v_base numeric; v_desc numeric; v_preco numeric; v_ef numeric; v_cor text;
+  v_aut public.bmg_op_autorizacoes%ROWTYPE;
+  v_autorizado boolean; v_verde boolean;
+  pacotes jsonb := '[]'::jsonb;
+  v_esc jsonb;
+  v_tot numeric; v_soma numeric; v_val numeric;
+  previstos jsonb := '[]'::jsonb;
+  e text;
+  r record;
+  k_sla constant jsonb := '{"S1": [8, 48], "S2": [4, 48], "S3": [24, 72], "S4": [2, 24]}'::jsonb;
+  k_nome constant jsonb := '{"S1": "Facility Management", "S2": "Manutenção", "S3": "Limpeza", "S4": "Concierge"}'::jsonb;
+  servicos_out jsonb := '[]'::jsonb;
+  v_org_s uuid;
+BEGIN
+  SELECT * INTO o FROM public.bmg_oportunidades WHERE id = p_op;
+  IF NOT FOUND THEN RETURN jsonb_build_object('disponivel', false, 'motivo', 'sem_lead'); END IF;
+  IF o.visita_em IS NULL OR o.visita_em > public.bmg_hoje() THEN
+    RETURN jsonb_build_object('disponivel', false, 'motivo', 'sem_visita', 'visita_em', o.visita_em);
+  END IF;
+  v_versao := coalesce(p_versao, public.bmg_metodo_em_vigor(o.organization_id));
+  IF v_versao IS NULL THEN RETURN jsonb_build_object('disponivel', false, 'motivo', 'sem_metodo'); END IF;
+  SELECT * INTO vv FROM public.bmg_metodo_versoes WHERE id = v_versao AND organization_id = o.organization_id;
+  IF NOT FOUND THEN RETURN jsonb_build_object('disponivel', false, 'motivo', 'sem_metodo'); END IF;
+  c := public.bmg_metodo_valores(v_versao);
+  IF (SELECT count(*) FROM public.bmg_metodo_param_def x WHERE NOT (c ? x.chave)) > 0 THEN
+    RETURN jsonb_build_object('disponivel', false, 'motivo', 'metodo_incompleto',
+                              'metodo', jsonb_build_object('versao_id', vv.id, 'versao', vv.versao, 'estado', vv.estado));
+  END IF;
+  SELECT * INTO lv FROM public.bmg_levantamentos WHERE oportunidade_id = p_op;
+
+  v_nivel := coalesce(lv.nivel, o.nivel);
+  v_up := CASE v_nivel WHEN 'Luxury' THEN (c ->> 'upLuxury')::numeric / 100 WHEN 'Premium' THEN (c ->> 'upPremium')::numeric / 100 ELSE 0 END;
+
+  -- S3 Limpeza: Σ área ÷ rácio do cenário × vezes por semana
+  SELECT coalesce(sum(coalesce(z.area_m2, 0)
+                      / coalesce(nullif(CASE coalesce(z.cenario, 1) WHEN 2 THEN (c ->> 'racio2')::numeric
+                                                                    WHEN 3 THEN (c ->> 'racio3')::numeric
+                                                                    ELSE (c ->> 'racio1')::numeric END, 0), 250)
+                      * coalesce(z.vezes_semana, 0)), 0)
+    INTO h_sem FROM public.bmg_lev_zonas z WHERE z.oportunidade_id = p_op;
+  limp_p := h_sem * (c ->> 'semanasMes')::numeric * (c ->> 'eurHoraLimpeza')::numeric * (1 + v_up)
+            * (1 + (c ->> 'supervisao')::numeric / 100);
+
+  -- S2 Manutenção: BM24 (horas × €/h técnico) ou subcontrato (€ por visita)
+  FOR r IN SELECT * FROM public.bmg_lev_sistemas s WHERE s.oportunidade_id = p_op AND s.existe = 'sim' LOOP
+    IF r.executa = 'subcontrato' THEN
+      ms := ms + coalesce(r.unidades, 0) * coalesce(r.visitas_ano, 0) * coalesce(r.euro_visita, 0) / 12;
+    ELSE
+      mp := mp + coalesce(r.unidades, 0) * coalesce(r.visitas_ano, 0) * coalesce(r.horas_visita, 0)
+                 * (c ->> 'taxaTecnico')::numeric * (1 + v_up) / 12;
+      hv := hv + coalesce(r.unidades, 0) * coalesce(r.visitas_ano, 0) * coalesce(r.horas_visita, 0);
+    END IF;
+  END LOOP;
+
+  -- S1 FM: Σ vezes por ano × horas × €/h gestor ÷ 12
+  SELECT coalesce(sum(coalesce(t.vezes_ano, 0) * coalesce(t.horas, 0)), 0) INTO hfm
+    FROM public.bmg_lev_fm_tarefas t WHERE t.oportunidade_id = p_op;
+  fm_p := hfm * (c ->> 'taxaGestor')::numeric * (1 + v_up) / 12;
+
+  -- S4 Concierge: postos × h/dia × dias × semanas × (1 + folgas) × €/h; segurança noturna subcontratada
+  hc := coalesce(lv.conc_postos, 0) * coalesce(lv.conc_horas_dia, 0) * coalesce(lv.conc_dias_semana, 0)
+        * (c ->> 'semanasMes')::numeric * (1 + (c ->> 'coberturaFolgas')::numeric / 100);
+  conc_p := hc * (c ->> 'taxaConcierge')::numeric * (1 + v_up);
+  IF lv.conc_seguranca_noturna IS TRUE THEN conc_s := (c ->> 'segNoturnaMes')::numeric; END IF;
+
+  sp := jsonb_build_object('S1', fm_p, 'S2', mp, 'S3', limp_p, 'S4', conc_p);
+  ss_s := jsonb_build_object('S1', 0, 'S2', ms, 'S3', 0, 'S4', conc_s);
+
+  FOREACH e IN ARRAY ARRAY['S1', 'S3', 'S2', 'S4'] LOOP
+    IF e = 'S1' OR e = ANY (o.servicos) THEN
+      servicos_out := servicos_out || jsonb_build_object(
+        'codigo', e, 'nome', k_nome ->> e,
+        'base', CASE e WHEN 'S1' THEN round(hfm)::text || ' h/ano de gestão'
+                       WHEN 'S3' THEN replace(round(h_sem, 1)::text, '.', ',') || ' h/semana'
+                       WHEN 'S2' THEN round(hv)::text || ' h/ano BM24'
+                       ELSE round(hc)::text || ' h/mês com cobertura' END,
+        'custo_proprio', round((sp ->> e)::numeric, 2), 'subcontratos', round((ss_s ->> e)::numeric, 2));
+    END IF;
+  END LOOP;
+
+  -- serviços pedidos pela lead, pela ordem do protótipo (PK_SERV = Limpeza, Manutenção, Concierge)
+  ints := ARRAY(SELECT x FROM unnest(ARRAY['S3', 'S2', 'S4']) WITH ORDINALITY AS t(x, ord) WHERE x = ANY (o.servicos) ORDER BY ord);
+
+  FOREACH n IN ARRAY ARRAY['Good', 'Better', 'Best'] LOOP
+    v_ajuste := o.pacotes_ajuste -> n;
+    SELECT * INTO d FROM public.bmg_pacote_def WHERE versao_id = v_versao AND nivel = n;
+    IF v_ajuste IS NOT NULL AND jsonb_typeof(v_ajuste) = 'array' THEN
+      ss := ARRAY(SELECT x FROM unnest(ARRAY['S3', 'S2', 'S4']) WITH ORDINALITY AS t(x, ord)
+                   WHERE v_ajuste ? x ORDER BY ord);
+    ELSIF d.modo = 'escolhida' THEN
+      ss := ARRAY(SELECT x FROM unnest(ints) WITH ORDINALITY AS t(x, ord) WHERE x = ANY (d.servicos) ORDER BY ord);
+    ELSE
+      ss := ints[1:CASE n WHEN 'Good' THEN 1 WHEN 'Better' THEN 2 ELSE 99 END];
+    END IF;
+    ss := ARRAY['S1'] || coalesce(ss, '{}'::text[]);
+
+    SELECT coalesce(sum((sp ->> x)::numeric), 0), coalesce(sum((ss_s ->> x)::numeric), 0) INTO v_p, v_s FROM unnest(ss) x;
+    v_m := least(greatest(CASE n WHEN 'Good' THEN o.margem_good WHEN 'Better' THEN o.margem_better ELSE o.margem_best END, 0), 80) / 100;
+    v_base := (CASE WHEN v_m < 1 THEN v_p / (1 - v_m) ELSE v_p END) + v_s / (1 - (c ->> 'margemSub')::numeric / 100);
+    v_desc := CASE WHEN cardinality(ss) >= 3 THEN (c ->> 'desc3')::numeric / 100
+                   WHEN cardinality(ss) = 2 THEN (c ->> 'desc2')::numeric / 100 ELSE 0 END;
+    v_preco := v_base * (1 - v_desc);
+    v_ef := CASE WHEN v_preco > 0 THEN (v_preco - v_p - v_s) / v_preco ELSE 0 END;
+    v_cor := CASE WHEN v_preco <= 0 THEN 'neutro'
+                  WHEN v_ef >= (c ->> 'margemAlvo')::numeric / 100 THEN 'verde'
+                  WHEN v_ef >= (c ->> 'piso')::numeric / 100 THEN 'amarelo'
+                  ELSE 'vermelho' END;
+    SELECT * INTO v_aut FROM public.bmg_op_autorizacoes a
+     WHERE a.oportunidade_id = p_op AND a.nivel = n
+       AND a.margem_pct = CASE n WHEN 'Good' THEN o.margem_good WHEN 'Better' THEN o.margem_better ELSE o.margem_best END;
+    v_autorizado := v_cor <> 'verde' AND v_aut.oportunidade_id IS NOT NULL AND v_preco > 0;
+    v_verde := v_preco > 0 AND (v_cor = 'verde' OR v_autorizado);
+
+    pacotes := pacotes || jsonb_build_object(
+      'nivel', n, 'nome', coalesce(d.nome, n), 'descricao', d.descricao, 'modo', coalesce(d.modo, 'automatica'),
+      'ajustado', v_ajuste IS NOT NULL AND jsonb_typeof(v_ajuste) = 'array',
+      'servicos', to_jsonb(ss),
+      'custo_proprio', round(v_p, 2), 'subcontratos', round(v_s, 2),
+      'margem_pct', CASE n WHEN 'Good' THEN o.margem_good WHEN 'Better' THEN o.margem_better ELSE o.margem_best END,
+      'desconto_pct', round(v_desc * 100, 2),
+      'preco_mensal', round(v_preco, 2), 'preco_anual', round(v_preco * 12, 2),
+      'margem_efetiva', round(v_ef, 4), 'cor', v_cor,
+      'autorizado', v_autorizado,
+      'autorizacao', CASE WHEN v_aut.oportunidade_id IS NULL THEN NULL
+                          ELSE jsonb_build_object('por_nome', v_aut.autorizado_por_nome, 'em', v_aut.autorizado_em,
+                                                  'margem_pct', v_aut.margem_pct) END,
+      'precisa_autorizacao', v_preco > 0 AND v_cor IN ('amarelo', 'vermelho'),
+      'abaixo_piso', v_cor = 'vermelho',
+      'verde', v_verde);
+  END LOOP;
+
+  -- contratos previstos: o preço do pacote escolhido repartido pelo peso de cada serviço (o resto dos cêntimos vai para o FM)
+  SELECT x INTO v_esc FROM jsonb_array_elements(pacotes) x WHERE x ->> 'nivel' = o.pacote_escolhido;
+  SELECT coalesce(sum((sp ->> s)::numeric + (ss_s ->> s)::numeric), 0) INTO v_tot
+    FROM jsonb_array_elements_text(v_esc -> 'servicos') s;
+  IF v_tot > 0 AND (v_esc ->> 'preco_mensal')::numeric > 0 THEN
+    v_soma := 0;
+    FOR e IN SELECT s FROM jsonb_array_elements_text(v_esc -> 'servicos') s LOOP
+      v_val := round((v_esc ->> 'preco_mensal')::numeric * ((sp ->> e)::numeric + (ss_s ->> e)::numeric) / v_tot, 2);
+      v_soma := v_soma + v_val;
+      v_org_s := public.bmg_op_org_servico(o.organization_id, e);
+      previstos := previstos || jsonb_build_object(
+        'servico_codigo', e, 'servico_nome', k_nome ->> e, 'organization_id', v_org_s, 'empresa', public.bmg_nome_curto(v_org_s),
+        'valor_mensal', v_val, 'sla_urgente_h', (k_sla -> e ->> 0)::integer, 'sla_normal_h', (k_sla -> e ->> 1)::integer);
+    END LOOP;
+    -- acerto dos cêntimos no S1
+    previstos := (SELECT jsonb_agg(CASE WHEN x ->> 'servico_codigo' = 'S1'
+                                        THEN jsonb_set(x, '{valor_mensal}', to_jsonb((x ->> 'valor_mensal')::numeric
+                                                                                     + (v_esc ->> 'preco_mensal')::numeric - v_soma))
+                                        ELSE x END ORDER BY ord)
+                    FROM jsonb_array_elements(previstos) WITH ORDINALITY AS t(x, ord));
+  END IF;
+
+  RETURN jsonb_build_object(
+    'disponivel', true, 'motivo', NULL,
+    'metodo', jsonb_build_object('versao_id', vv.id, 'versao', vv.versao, 'estado', vv.estado, 'validada', vv.estado = 'validada',
+                                 'demo', vv.demo),
+    'aviso_valores_exemplo', vv.estado <> 'validada',
+    'nivel', v_nivel, 'uplift_pct', round(v_up * 100, 2),
+    'parametros', jsonb_build_object('margemAlvo', c -> 'margemAlvo', 'piso', c -> 'piso', 'margemSub', c -> 'margemSub',
+                                     'racio1', c -> 'racio1', 'racio2', c -> 'racio2', 'racio3', c -> 'racio3',
+                                     'eurHoraLimpeza', c -> 'eurHoraLimpeza', 'supervisao', c -> 'supervisao',
+                                     'semanasMes', c -> 'semanasMes', 'coberturaFolgas', c -> 'coberturaFolgas'),
+    'servicos', servicos_out,
+    'pacotes', pacotes,
+    'escolhido', o.pacote_escolhido,
+    'preco_escolhido', v_esc -> 'preco_mensal',
+    'controlo_verde', coalesce((v_esc ->> 'verde')::boolean, false),
+    'contratos_previstos', previstos,
+    'calculado_em', now());
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.bmg_op_bloqueios(p_op uuid, p_alvo integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  o public.bmg_oportunidades%ROWTYPE;
+  b jsonb := '[]'::jsonb;
+  v_icp text; v_sql text;
+  v_ficha jsonb;
+  v_calc jsonb;
+  v_pr public.bmg_op_propostas%ROWTYPE;
+  v_falta text;
+BEGIN
+  SELECT * INTO o FROM public.bmg_oportunidades WHERE id = p_op;
+  v_icp := public.bmg_op_checklist_estado(p_op, 'icp');
+  v_sql := public.bmg_op_checklist_estado(p_op, 'sql');
+  IF p_alvo >= 1 AND v_icp <> 'ok' THEN
+    b := b || jsonb_build_object('codigo', 'icp', 'titulo', 'Filtro ICP', 'separador', 'qualificacao',
+      'texto', 'As cinco perguntas do filtro ICP têm de ser «sim» para a lead passar a MQL.'
+               || CASE WHEN v_icp = 'falha' THEN ' Há respostas «não»: classifique como Não qualificada, com motivo, e dê sempre resposta à lead.' ELSE '' END);
+  END IF;
+  IF p_alvo >= 3 AND v_sql <> 'ok' THEN
+    SELECT string_agg(lower(d.texto), '; ' ORDER BY d.ordem) INTO v_falta FROM public.bmg_checklist_def d
+     WHERE d.tipo = 'sql' AND NOT EXISTS (SELECT 1 FROM public.bmg_op_checklist c WHERE c.oportunidade_id = p_op AND c.tipo = 'sql'
+                                                                                    AND c.chave = d.chave AND c.resposta = 'sim');
+    b := b || jsonb_build_object('codigo', 'sql', 'titulo', 'Critérios SQL na R1', 'separador', 'qualificacao',
+      'texto', 'Faltam critérios SQL (' || coalesce(v_falta, '') || '). Sem os cinco, a lead fica MQL em nutrição.');
+  END IF;
+  IF p_alvo >= 4 AND coalesce(o.classificacao, '') <> 'sql' THEN
+    b := b || jsonb_build_object('codigo', 'classificacao', 'titulo', 'Visita de levantamento', 'separador', 'qualificacao',
+      'texto', 'A visita de levantamento só se agenda com a lead classificada como SQL.');
+  END IF;
+  IF p_alvo >= 5 THEN
+    IF o.visita_em IS NULL OR o.visita_em > public.bmg_hoje() THEN
+      b := b || jsonb_build_object('codigo', 'visita', 'titulo', 'Visita de levantamento por fazer', 'separador', 'qualificacao',
+        'texto', CASE WHEN o.visita_em IS NULL THEN 'Agende e faça a visita de levantamento: a ficha preenche-se na visita.'
+                      ELSE 'A visita está marcada para ' || to_char(o.visita_em, 'DD/MM/YYYY') || ': só depois se passa ao diagnóstico.' END);
+    END IF;
+    v_ficha := public.bmg_op_ficha_itens(p_op);
+    IF (v_ficha ->> 'pct')::integer < 100 THEN
+      b := b || jsonb_build_object('codigo', 'ficha', 'titulo', 'Ficha de levantamento', 'separador', 'levantamento',
+        'texto', 'A ficha está a ' || (v_ficha ->> 'pct') || ' %. Se faltar um elemento, é preferível voltar do que estimar.');
+    END IF;
+  END IF;
+  IF p_alvo >= 6 AND (nullif(btrim(o.diag_problemas), '') IS NULL OR nullif(btrim(o.diag_solucao), '') IS NULL
+                      OR nullif(btrim(o.diag_resultado), '') IS NULL) THEN
+    b := b || jsonb_build_object('codigo', 'diagnostico', 'titulo', 'Diagnóstico', 'separador', 'diagnostico',
+      'texto', 'Preencha problemas, solução e resultado: alimentam o diapositivo 04 da proposta.');
+  END IF;
+  IF p_alvo >= 7 THEN
+    v_calc := public.bmg_op_calcular(p_op);
+    IF NOT coalesce((v_calc ->> 'disponivel')::boolean, false) THEN
+      b := b || jsonb_build_object('codigo', 'orcamento', 'titulo', 'Orçamento por calcular', 'separador', 'orcamento',
+        'texto', CASE v_calc ->> 'motivo' WHEN 'sem_visita' THEN 'O orçamento só se calcula depois da visita de levantamento.'
+                                          WHEN 'sem_metodo' THEN 'Ainda não há parâmetros do Método BMG.'
+                                          ELSE 'Os parâmetros do Método BMG estão incompletos.' END);
+    ELSE
+      IF NOT coalesce((v_calc -> 'metodo' ->> 'validada')::boolean, false) THEN
+        b := b || jsonb_build_object('codigo', 'metodo', 'titulo', 'Método BMG por validar', 'separador', 'orcamento',
+          'texto', 'Os parâmetros do Método BMG ainda são valores de exemplo: a Direção tem de validar uma versão antes de a proposta sair.');
+      END IF;
+      IF NOT coalesce((v_calc ->> 'controlo_verde')::boolean, false) THEN
+        b := b || jsonb_build_object('codigo', 'controlo', 'titulo', 'Folha CONTROLO', 'separador', 'orcamento',
+          'texto', 'O pacote escolhido (' || o.pacote_escolhido || ') não está verde. Suba a margem ou registe a autorização da Direção.');
+      END IF;
+    END IF;
+  END IF;
+  IF p_alvo >= 8 THEN
+    v_pr := public.bmg_op_proposta_atual(p_op);
+    IF v_pr.r2_em IS NULL THEN
+      b := b || jsonb_build_object('codigo', 'r2', 'titulo', 'R2 por agendar', 'separador', 'proposta',
+        'texto', 'Agende a R2 antes de a proposta sair. A proposta apresenta-se na R2, nunca por email.');
+    END IF;
+    IF p_alvo >= 9 AND (v_pr.estado IS DISTINCT FROM 'apresentada') THEN
+      b := b || jsonb_build_object('codigo', 'apresentada', 'titulo', 'Proposta por apresentar', 'separador', 'proposta',
+        'texto', 'Registe a apresentação da proposta na R2 para começar o follow-up.');
+    END IF;
+  END IF;
+  RETURN b;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.bmg_guardar_lead(p_dados jsonb)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  p jsonb := coalesce(p_dados, '{}'::jsonb);
+  v_id uuid := nullif(p ->> 'id', '')::uuid;
+  v_org uuid;
+  o public.bmg_oportunidades%ROWTYPE;
+  v_ano integer := extract(year FROM public.bmg_hoje())::integer;
+  v_serv text[];
+  v_c text;
+  k text;
+  v_livres constant text[] := ARRAY['notas', 'proxima_acao', 'responsavel_pessoa_id'];
+  v_orc constant text[] := ARRAY['servicos', 'nivel'];
+BEGIN
+  IF jsonb_typeof(p) <> 'object' THEN RAISE EXCEPTION 'BMG005: p_dados tem de ser um objeto.' USING ERRCODE = '22023'; END IF;
+  FOREACH k IN ARRAY ARRAY['etapa', 'classificacao', 'resultado', 'numero', 'organization_id_novo', 'edificio_id', 'fechada_em', 'demo'] LOOP
+    IF p ? k AND NOT (k = 'organization_id_novo') THEN
+      RAISE EXCEPTION 'BMG005: % não se altera aqui (só pelas ações da jornada).', k USING ERRCODE = '22023';
+    END IF;
+  END LOOP;
+
+  IF v_id IS NULL THEN
+    v_org := nullif(p ->> 'organization_id', '')::uuid;
+    PERFORM public.bmg_exigir('bmg.comercial.editar', v_org, 'criar leads');
+    IF NOT public.org_modulo_ativo(v_org, 'bmg_comercial')
+       OR NOT EXISTS (SELECT 1 FROM public.org_perfil op WHERE op.organization_id = v_org AND op.tipo_negocio = 'gestao_fm') THEN
+      RAISE EXCEPTION 'BMG003: As leads de edifícios são da BMGest (módulo Comercial).' USING ERRCODE = '42501';
+    END IF;
+    IF nullif(btrim(p ->> 'nome'), '') IS NULL THEN RAISE EXCEPTION 'BMG005: nome (empresa ou edifício) é obrigatório.' USING ERRCODE = '22023'; END IF;
+    IF nullif(btrim(p ->> 'contacto_nome'), '') IS NULL THEN RAISE EXCEPTION 'BMG005: contacto_nome é obrigatório.' USING ERRCODE = '22023'; END IF;
+    INSERT INTO public.bmg_oportunidades (organization_id, numero, nome, contacto_nome, proxima_acao, created_by, updated_by)
+    VALUES (v_org, 'LD-' || v_ano || '-' || lpad(public.bmg_proximo_numero(v_org, 'LD', v_ano)::text, 4, '0'),
+            btrim(p ->> 'nome'), btrim(p ->> 'contacto_nome'), public.bmg_hoje() + 1, auth.uid(), auth.uid())
+    RETURNING * INTO o;
+    v_id := o.id;
+    PERFORM public.bmg_op_hist(v_id, 'criada', 'Lead criada. Responda-lhe sempre, mesmo que não avance.', NULL, 'entrada');
+  ELSE
+    o := public.bmg_op_obter(v_id, 'bmg.comercial.editar', 'alterar leads');
+    IF o.resultado IS NOT NULL THEN
+      FOR k IN SELECT jsonb_object_keys(p) LOOP
+        IF k <> 'id' AND NOT (k = ANY (v_livres)) THEN
+          RAISE EXCEPTION 'BMG054: A lead está fechada (%): só se alteram notas, próxima ação e responsável.', o.resultado USING ERRCODE = '23514';
+        END IF;
+      END LOOP;
+    END IF;
+    IF (p ? 'servicos' OR p ? 'nivel') THEN PERFORM public.bmg_op_exigir_aberta(o, true); END IF;
+    IF p ? 'nome' AND nullif(btrim(p ->> 'nome'), '') IS NULL THEN RAISE EXCEPTION 'BMG005: nome é obrigatório.' USING ERRCODE = '22023'; END IF;
+    IF p ? 'contacto_nome' AND nullif(btrim(p ->> 'contacto_nome'), '') IS NULL THEN
+      RAISE EXCEPTION 'BMG005: contacto_nome é obrigatório.' USING ERRCODE = '22023';
+    END IF;
+  END IF;
+
+  IF p ? 'responsavel_pessoa_id' AND nullif(p ->> 'responsavel_pessoa_id', '') IS NOT NULL
+     AND NOT public.bmg_pessoa_ativa((p ->> 'responsavel_pessoa_id')::uuid, o.organization_id) THEN
+    RAISE EXCEPTION 'BMG014: O comercial responsável tem de ser uma pessoa ativa da empresa.' USING ERRCODE = '23514';
+  END IF;
+  IF p ? 'servicos' THEN
+    IF jsonb_typeof(p -> 'servicos') <> 'array' THEN RAISE EXCEPTION 'BMG005: servicos tem de ser uma lista.' USING ERRCODE = '22023'; END IF;
+    v_serv := ARRAY(SELECT DISTINCT x FROM jsonb_array_elements_text(p -> 'servicos') x WHERE x <> 'S1' ORDER BY x);
+    IF NOT (v_serv <@ ARRAY['S2', 'S3', 'S4']::text[]) THEN
+      RAISE EXCEPTION 'BMG005: serviços: só S2, S3 e S4 (o S1 Facility Management está sempre incluído).' USING ERRCODE = '22023';
+    END IF;
+  END IF;
+  IF p ? 'visita_em' AND nullif(p ->> 'visita_em', '') IS NOT NULL
+     AND (p ->> 'visita_em')::date IS DISTINCT FROM o.visita_em
+     AND public.bmg_op_checklist_estado(v_id, 'sql') <> 'ok' THEN
+    RAISE EXCEPTION 'BMG058: A visita de levantamento só se agenda com os cinco critérios SQL a «sim».' USING ERRCODE = '23514';
+  END IF;
+  IF p ? 'visita_em' AND nullif(p ->> 'visita_em', '') IS NULL AND o.visita_em IS NOT NULL THEN
+    PERFORM public.bmg_op_exigir_aberta(o, true);
+  END IF;
+
+  UPDATE public.bmg_oportunidades x SET
+    nome              = CASE WHEN p ? 'nome'              THEN btrim(p ->> 'nome') ELSE x.nome END,
+    contacto_nome     = CASE WHEN p ? 'contacto_nome'     THEN btrim(p ->> 'contacto_nome') ELSE x.contacto_nome END,
+    contacto_funcao   = CASE WHEN p ? 'contacto_funcao'   THEN nullif(btrim(p ->> 'contacto_funcao'), '') ELSE x.contacto_funcao END,
+    telefone          = CASE WHEN p ? 'telefone'          THEN nullif(btrim(p ->> 'telefone'), '') ELSE x.telefone END,
+    email             = CASE WHEN p ? 'email'             THEN nullif(btrim(p ->> 'email'), '') ELSE x.email END,
+    origem            = CASE WHEN p ? 'origem'            THEN nullif(btrim(p ->> 'origem'), '') ELSE x.origem END,
+    direcao           = CASE WHEN p ? 'direcao'           THEN coalesce(lower(nullif(p ->> 'direcao', '')), 'inbound') ELSE x.direcao END,
+    decisor_cargo     = CASE WHEN p ? 'decisor_cargo'     THEN nullif(btrim(p ->> 'decisor_cargo'), '') ELSE x.decisor_cargo END,
+    nicho             = CASE WHEN p ? 'nicho'             THEN nullif(btrim(p ->> 'nicho'), '') ELSE x.nicho END,
+    modelo            = CASE WHEN p ? 'modelo'            THEN coalesce(nullif(p ->> 'modelo', ''), 'corporate') ELSE x.modelo END,
+    localizacao       = CASE WHEN p ? 'localizacao'       THEN nullif(btrim(p ->> 'localizacao'), '') ELSE x.localizacao END,
+    zona              = CASE WHEN p ? 'zona'              THEN nullif(btrim(p ->> 'zona'), '') ELSE x.zona END,
+    lat               = CASE WHEN p ? 'lat'               THEN nullif(p ->> 'lat', '')::numeric ELSE x.lat END,
+    lng               = CASE WHEN p ? 'lng'               THEN nullif(p ->> 'lng', '')::numeric ELSE x.lng END,
+    pisos             = CASE WHEN p ? 'pisos'             THEN coalesce(nullif(p ->> 'pisos', '')::smallint, 0) ELSE x.pisos END,
+    caves             = CASE WHEN p ? 'caves'             THEN coalesce(nullif(p ->> 'caves', '')::smallint, 0) ELSE x.caves END,
+    fracoes_por_piso  = CASE WHEN p ? 'fracoes_por_piso'  THEN coalesce(nullif(p ->> 'fracoes_por_piso', '')::smallint, 2) ELSE x.fracoes_por_piso END,
+    estilo            = CASE WHEN p ? 'estilo'            THEN coalesce(nullif(p ->> 'estilo', ''), 'moderno') ELSE x.estilo END,
+    nivel             = CASE WHEN p ? 'nivel'             THEN coalesce(nullif(p ->> 'nivel', ''), 'Standard') ELSE x.nivel END,
+    servicos          = CASE WHEN p ? 'servicos'          THEN v_serv ELSE x.servicos END,
+    responsavel_pessoa_id = CASE WHEN p ? 'responsavel_pessoa_id' THEN nullif(p ->> 'responsavel_pessoa_id', '')::uuid ELSE x.responsavel_pessoa_id END,
+    proxima_acao      = CASE WHEN p ? 'proxima_acao'      THEN nullif(p ->> 'proxima_acao', '')::date ELSE x.proxima_acao END,
+    r1_em             = CASE WHEN p ? 'r1_em'             THEN nullif(p ->> 'r1_em', '')::date ELSE x.r1_em END,
+    visita_em         = CASE WHEN p ? 'visita_em'         THEN nullif(p ->> 'visita_em', '')::date ELSE x.visita_em END,
+    motivo_classificacao = CASE WHEN p ? 'motivo_classificacao' THEN nullif(btrim(p ->> 'motivo_classificacao'), '') ELSE x.motivo_classificacao END,
+    diag_problemas    = CASE WHEN p ? 'diag_problemas'    THEN nullif(btrim(p ->> 'diag_problemas'), '') ELSE x.diag_problemas END,
+    diag_solucao      = CASE WHEN p ? 'diag_solucao'      THEN nullif(btrim(p ->> 'diag_solucao'), '') ELSE x.diag_solucao END,
+    diag_resultado    = CASE WHEN p ? 'diag_resultado'    THEN nullif(btrim(p ->> 'diag_resultado'), '') ELSE x.diag_resultado END,
+    notas             = CASE WHEN p ? 'notas'             THEN nullif(p ->> 'notas', '') ELSE x.notas END,
+    updated_by        = auth.uid()
+  WHERE x.id = v_id;
+  RETURN v_id;
+EXCEPTION WHEN OTHERS THEN
+  GET STACKED DIAGNOSTICS v_c = CONSTRAINT_NAME;
+  IF SQLERRM LIKE 'BMG%' OR SQLSTATE NOT IN ('23514', '23502', '22P02', '22003', '22007', '22008', '22001', '23503', '23505') THEN RAISE; END IF;
+  PERFORM public.bmg_traduzir_erro(SQLSTATE, v_c, SQLERRM);
+  RETURN NULL;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.bmg_responder_checklist(p_id uuid, p_tipo text, p_respostas jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  o public.bmg_oportunidades%ROWTYPE;
+  r record;
+BEGIN
+  o := public.bmg_op_obter(p_id, 'bmg.comercial.editar', 'qualificar leads');
+  PERFORM public.bmg_op_exigir_aberta(o, false);
+  IF p_tipo IS NULL OR p_tipo NOT IN ('icp', 'sql') THEN RAISE EXCEPTION 'BMG005: p_tipo inválido (icp ou sql).' USING ERRCODE = '22023'; END IF;
+  IF p_respostas IS NULL OR jsonb_typeof(p_respostas) <> 'object' THEN
+    RAISE EXCEPTION 'BMG005: p_respostas tem de ser um objeto {chave: sim|nao|null}.' USING ERRCODE = '22023';
+  END IF;
+  FOR r IN SELECT * FROM jsonb_each(p_respostas) LOOP
+    IF NOT EXISTS (SELECT 1 FROM public.bmg_checklist_def d WHERE d.tipo = p_tipo AND d.chave = r.key) THEN
+      RAISE EXCEPTION 'BMG005: pergunta desconhecida: %.', r.key USING ERRCODE = '22023';
+    END IF;
+    IF jsonb_typeof(r.value) = 'null' OR r.value #>> '{}' = '' THEN
+      DELETE FROM public.bmg_op_checklist WHERE oportunidade_id = o.id AND tipo = p_tipo AND chave = r.key;
+    ELSIF r.value #>> '{}' IN ('sim', 'nao') THEN
+      INSERT INTO public.bmg_op_checklist AS c (oportunidade_id, organization_id, tipo, chave, resposta, por, demo)
+      VALUES (o.id, o.organization_id, p_tipo, r.key, r.value #>> '{}', auth.uid(), o.demo)
+      ON CONFLICT (oportunidade_id, tipo, chave) DO UPDATE SET resposta = EXCLUDED.resposta, respondida_em = now(), por = EXCLUDED.por;
+    ELSE
+      RAISE EXCEPTION 'BMG005: resposta inválida (sim, nao ou null).' USING ERRCODE = '22023';
+    END IF;
+  END LOOP;
+  PERFORM public.bmg_op_hist(o.id, 'checklist', CASE p_tipo WHEN 'icp' THEN 'Filtro ICP' ELSE 'Critérios SQL' END || ' atualizado');
+  RETURN jsonb_build_object('icp', public.bmg_op_checklist_estado(o.id, 'icp'), 'sql', public.bmg_op_checklist_estado(o.id, 'sql'));
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.bmg_guardar_levantamento(p_id uuid, p_ficha jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  o public.bmg_oportunidades%ROWTYPE;
+  f jsonb := coalesce(p_ficha, '{}'::jsonb);
+  op jsonb; cc jsonb; tr jsonb;
+  e jsonb;
+  v_k integer;
+  v_c text;
+BEGIN
+  o := public.bmg_op_obter(p_id, 'bmg.comercial.editar', 'preencher a ficha de levantamento');
+  PERFORM public.bmg_op_exigir_aberta(o, true);
+  IF jsonb_typeof(f) <> 'object' THEN RAISE EXCEPTION 'BMG005: p_ficha tem de ser um objeto.' USING ERRCODE = '22023'; END IF;
+
+  INSERT INTO public.bmg_levantamentos (oportunidade_id, organization_id, demo, updated_by)
+  VALUES (o.id, o.organization_id, o.demo, auth.uid()) ON CONFLICT (oportunidade_id) DO NOTHING;
+
+  op := coalesce(f -> 'oper', '{}'::jsonb);
+  cc := coalesce(f -> 'conc', '{}'::jsonb);
+  tr := coalesce(f -> 'trans', '{}'::jsonb);
+  UPDATE public.bmg_levantamentos l SET
+    utilizadores   = CASE WHEN op ? 'utilizadores' THEN nullif(op ->> 'utilizadores', '')::numeric::integer ELSE l.utilizadores END,
+    dias_operacao  = CASE WHEN op ? 'dias'         THEN nullif(op ->> 'dias', '')::numeric::smallint ELSE l.dias_operacao END,
+    wc             = CASE WHEN op ? 'wc'           THEN nullif(op ->> 'wc', '')::numeric::integer ELSE l.wc END,
+    cestos         = CASE WHEN op ? 'cestos'       THEN nullif(op ->> 'cestos', '')::numeric::integer ELSE l.cestos END,
+    contentores    = CASE WHEN op ? 'contentores'  THEN nullif(op ->> 'contentores', '')::numeric::integer ELSE l.contentores END,
+    garagem_m2     = CASE WHEN op ? 'garagem_m2'   THEN nullif(op ->> 'garagem_m2', '')::numeric ELSE l.garagem_m2 END,
+    alcatifa_m2    = CASE WHEN op ? 'alcatifa_m2'  THEN nullif(op ->> 'alcatifa_m2', '')::numeric ELSE l.alcatifa_m2 END,
+    distancia_km   = CASE WHEN op ? 'distancia_km' THEN nullif(op ->> 'distancia_km', '')::numeric ELSE l.distancia_km END,
+    fm_reporting   = CASE WHEN f ? 'fm_reporting'  THEN nullif(btrim(f ->> 'fm_reporting'), '') ELSE l.fm_reporting END,
+    conc_postos    = CASE WHEN cc ? 'postos'       THEN nullif(cc ->> 'postos', '')::numeric::smallint ELSE l.conc_postos END,
+    conc_horas_dia = CASE WHEN cc ? 'horas_dia'    THEN nullif(cc ->> 'horas_dia', '')::numeric ELSE l.conc_horas_dia END,
+    conc_dias_semana = CASE WHEN cc ? 'dias_semana' THEN nullif(cc ->> 'dias_semana', '')::numeric::smallint ELSE l.conc_dias_semana END,
+    conc_seguranca_noturna = CASE WHEN cc ? 'seguranca_noturna' THEN nullif(cc ->> 'seguranca_noturna', '')::boolean ELSE l.conc_seguranca_noturna END,
+    nivel          = CASE WHEN tr ? 'nivel'        THEN nullif(tr ->> 'nivel', '') ELSE l.nivel END,
+    janelas        = CASE WHEN tr ? 'janelas'      THEN nullif(btrim(tr ->> 'janelas'), '') ELSE l.janelas END,
+    fronteira      = CASE WHEN tr ? 'fronteira'    THEN nullif(btrim(tr ->> 'fronteira'), '') ELSE l.fronteira END,
+    updated_by     = auth.uid()
+  WHERE l.oportunidade_id = o.id;
+
+  IF f ? 'zonas' THEN
+    IF jsonb_typeof(f -> 'zonas') <> 'array' THEN RAISE EXCEPTION 'BMG005: zonas tem de ser uma lista.' USING ERRCODE = '22023'; END IF;
+    DELETE FROM public.bmg_lev_zonas WHERE oportunidade_id = o.id;
+    v_k := 0;
+    FOR e IN SELECT * FROM jsonb_array_elements(f -> 'zonas') LOOP
+      v_k := v_k + 1;
+      INSERT INTO public.bmg_lev_zonas (oportunidade_id, organization_id, ordem, zona, area_m2, cenario, vezes_semana, demo)
+      VALUES (o.id, o.organization_id, v_k, nullif(btrim(e ->> 'zona'), ''), nullif(e ->> 'area_m2', '')::numeric,
+              nullif(e ->> 'cenario', '')::numeric::smallint, nullif(e ->> 'vezes_semana', '')::numeric, o.demo);
+    END LOOP;
+  END IF;
+  IF f ? 'fm_tarefas' THEN
+    IF jsonb_typeof(f -> 'fm_tarefas') <> 'array' THEN RAISE EXCEPTION 'BMG005: fm_tarefas tem de ser uma lista.' USING ERRCODE = '22023'; END IF;
+    DELETE FROM public.bmg_lev_fm_tarefas WHERE oportunidade_id = o.id;
+    v_k := 0;
+    FOR e IN SELECT * FROM jsonb_array_elements(f -> 'fm_tarefas') LOOP
+      v_k := v_k + 1;
+      INSERT INTO public.bmg_lev_fm_tarefas (oportunidade_id, organization_id, ordem, tarefa, vezes_ano, horas, demo)
+      VALUES (o.id, o.organization_id, v_k, nullif(btrim(e ->> 'tarefa'), ''), nullif(e ->> 'vezes_ano', '')::numeric,
+              nullif(e ->> 'horas', '')::numeric, o.demo);
+    END LOOP;
+  END IF;
+  IF f ? 'sistemas' THEN
+    IF jsonb_typeof(f -> 'sistemas') <> 'array' THEN RAISE EXCEPTION 'BMG005: sistemas tem de ser uma lista.' USING ERRCODE = '22023'; END IF;
+    DELETE FROM public.bmg_lev_sistemas WHERE oportunidade_id = o.id;
+    FOR e IN SELECT * FROM jsonb_array_elements(f -> 'sistemas') LOOP
+      IF nullif(e ->> 'existe', '') IS NULL THEN CONTINUE; END IF;   -- por responder = sem linha
+      INSERT INTO public.bmg_lev_sistemas (oportunidade_id, organization_id, sistema, existe, unidades, executa, visitas_ano,
+                                           horas_visita, euro_visita, demo)
+      VALUES (o.id, o.organization_id, e ->> 'sistema', lower(e ->> 'existe'), nullif(e ->> 'unidades', '')::numeric::integer,
+              nullif(lower(e ->> 'executa'), ''), nullif(e ->> 'visitas_ano', '')::numeric::smallint,
+              nullif(e ->> 'horas_visita', '')::numeric, nullif(e ->> 'euro_visita', '')::numeric, o.demo);
+    END LOOP;
+  END IF;
+  IF f ? 'fotos' THEN
+    IF jsonb_typeof(f -> 'fotos') <> 'array' THEN RAISE EXCEPTION 'BMG005: fotos tem de ser uma lista.' USING ERRCODE = '22023'; END IF;
+    DELETE FROM public.bmg_lev_fotos WHERE oportunidade_id = o.id;
+    v_k := 0;
+    FOR e IN SELECT * FROM jsonb_array_elements(f -> 'fotos') LOOP
+      v_k := v_k + 1;
+      IF nullif(btrim(e ->> 'legenda'), '') IS NULL THEN
+        RAISE EXCEPTION 'BMG005: cada fotografia precisa de legenda.' USING ERRCODE = '22023';
+      END IF;
+      INSERT INTO public.bmg_lev_fotos (oportunidade_id, organization_id, ordem, caminho, legenda, demo)
+      VALUES (o.id, o.organization_id, v_k, nullif(btrim(e ->> 'caminho'), ''), btrim(e ->> 'legenda'), o.demo);
+    END LOOP;
+  END IF;
+  PERFORM public.bmg_op_hist(o.id, 'levantamento', 'Ficha de levantamento atualizada');
+  RETURN public.bmg_op_ficha_itens(o.id);
+EXCEPTION WHEN OTHERS THEN
+  GET STACKED DIAGNOSTICS v_c = CONSTRAINT_NAME;
+  IF SQLERRM LIKE 'BMG%' OR SQLSTATE NOT IN ('23514', '23502', '22P02', '22003', '22007', '22008', '22001', '23503', '23505') THEN RAISE; END IF;
+  PERFORM public.bmg_traduzir_erro(SQLSTATE, v_c, SQLERRM);
+  RETURN NULL;
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.bmg_fechar_lead(p_id uuid, p_resultado text, p_dados jsonb DEFAULT '{}'::jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  o public.bmg_oportunidades%ROWTYPE;
+  p jsonb := coalesce(p_dados, '{}'::jsonb);
+  v_data date := coalesce(nullif(p ->> 'data', '')::date, public.bmg_hoje());
+  v_pr public.bmg_op_propostas%ROWTYPE;
+  v_orc public.bmg_op_orcamentos%ROWTYPE;
+  b jsonb := '[]'::jsonb;
+  v_motivo text; v_fase text; v_conc text;
+  v_ed uuid;
+  v_esc jsonb;
+  v_ss text[];
+  v_org uuid;
+  v_inicio date := public.bmg_hoje() + 15;
+  v_ct uuid;
+  v_cts jsonb := '[]'::jsonb;
+  v_eq integer := 0;
+  v_lev public.bmg_levantamentos%ROWTYPE;
+  r record;
+  x jsonb;
+  v_esp uuid;
+  v_vis integer;
+BEGIN
+  o := public.bmg_op_obter(p_id, 'bmg.comercial.editar', 'fechar leads');
+  IF p_resultado IS NULL OR p_resultado NOT IN ('ganha', 'perdida', 'reativavel') THEN
+    RAISE EXCEPTION 'BMG005: p_resultado inválido (ganha, perdida ou reativavel).' USING ERRCODE = '22023';
+  END IF;
+  IF o.resultado IN ('ganha', 'perdida') THEN
+    RAISE EXCEPTION 'BMG054: A lead já está fechada (%).', o.resultado USING ERRCODE = '23514';
+  END IF;
+  IF o.resultado = 'reativavel' AND p_resultado = 'reativavel' THEN
+    RAISE EXCEPTION 'BMG054: A lead já está reativável.' USING ERRCODE = '23514';
+  END IF;
+  IF v_data > public.bmg_hoje() THEN RAISE EXCEPTION 'BMG005: a data do fecho não pode ser futura.' USING ERRCODE = '22023'; END IF;
+
+  -- ---------------------------------------------------------------- perdida
+  IF p_resultado = 'perdida' THEN
+    v_motivo := nullif(btrim(p ->> 'motivo'), '');
+    v_fase := coalesce(nullif(p ->> 'fase', ''), o.etapa);
+    v_conc := nullif(btrim(p ->> 'concorrente'), '');
+    IF v_motivo IS NULL OR lower(regexp_replace(v_motivo, '[^[:alpha:]]', '', 'g')) IN ('preco', 'preço', 'price', 'caro') THEN
+      RAISE EXCEPTION 'BMG063: Indique o motivo real da perda (não basta «preço»).' USING ERRCODE = '22023';
+    END IF;
+    IF v_conc IS NULL THEN RAISE EXCEPTION 'BMG063: Indique o concorrente.' USING ERRCODE = '22023'; END IF;
+    IF public.bmg_op_idx(v_fase) IS NULL THEN RAISE EXCEPTION 'BMG005: fase inválida.' USING ERRCODE = '22023'; END IF;
+    UPDATE public.bmg_oportunidades SET resultado = 'perdida', classificacao = 'perdida', fechada_em = v_data,
+           fecho_motivo = left(v_motivo, 2000), fecho_fase = v_fase, fecho_concorrente = left(v_conc, 200),
+           motivo_classificacao = left(v_motivo, 2000), updated_by = auth.uid()
+     WHERE id = o.id;
+    PERFORM public.bmg_op_hist(o.id, 'fecho', 'Lead perdida em «' || v_fase || '»: ' || v_motivo || ' (concorrente: ' || v_conc || ')');
+    RETURN jsonb_build_object('ok', true, 'resultado', 'perdida', 'bloqueios', '[]'::jsonb);
+  END IF;
+
+  -- ---------------------------------------------------------------- reativável
+  IF p_resultado = 'reativavel' THEN
+    UPDATE public.bmg_oportunidades SET resultado = 'reativavel', classificacao = 'reativavel', fechada_em = v_data,
+           fecho_motivo = nullif(left(btrim(p ->> 'motivo'), 2000), ''),
+           motivo_classificacao = coalesce(nullif(left(btrim(p ->> 'motivo'), 2000), ''), motivo_classificacao),
+           updated_by = auth.uid()
+     WHERE id = o.id;
+    INSERT INTO public.bmg_op_reativacoes AS r (oportunidade_id, organization_id, meses, data, demo)
+    SELECT o.id, o.organization_id, m, (v_data + make_interval(months => m))::date, o.demo FROM unnest(ARRAY[3, 6, 12]) m
+    ON CONFLICT (oportunidade_id, meses) DO UPDATE SET data = EXCLUDED.data, feita_em = NULL, resultado = NULL;
+    PERFORM public.bmg_op_hist(o.id, 'fecho', 'Lead reativável: reativações aos 3, 6 e 12 meses criadas');
+    RETURN jsonb_build_object('ok', true, 'resultado', 'reativavel', 'bloqueios', '[]'::jsonb,
+      'reativacoes', (SELECT jsonb_agg(jsonb_build_object('id', id, 'meses', meses, 'data', data) ORDER BY meses)
+                        FROM public.bmg_op_reativacoes WHERE oportunidade_id = o.id));
+  END IF;
+
+  -- ---------------------------------------------------------------- ganha
+  IF o.resultado IS NOT NULL THEN
+    RAISE EXCEPTION 'BMG054: Reabra a lead antes de a marcar como ganha.' USING ERRCODE = '23514';
+  END IF;
+  v_pr := public.bmg_op_proposta_atual(o.id);
+  IF o.etapa <> 'fecho' THEN
+    b := b || jsonb_build_object('codigo', 'etapa', 'titulo', 'Etapa Fecho', 'separador', 'fecho',
+      'texto', 'A jornada avança passo a passo: leve a lead até «Fecho» antes de a marcar como ganha.');
+  END IF;
+  IF v_pr.estado IS DISTINCT FROM 'apresentada' THEN
+    b := b || jsonb_build_object('codigo', 'apresentada', 'titulo', 'Proposta por apresentar', 'separador', 'proposta',
+      'texto', 'Só se ganha uma lead com a proposta apresentada na R2.');
+  ELSE
+    SELECT * INTO v_orc FROM public.bmg_op_orcamentos WHERE id = v_pr.orcamento_id;
+    IF NOT coalesce((v_orc.calculo ->> 'controlo_verde')::boolean, false) THEN
+      b := b || jsonb_build_object('codigo', 'controlo', 'titulo', 'Folha CONTROLO', 'separador', 'orcamento',
+        'texto', 'O pacote escolhido tem de estar verde.');
+    END IF;
+  END IF;
+  IF nullif(btrim(o.localizacao), '') IS NULL THEN
+    b := b || jsonb_build_object('codigo', 'morada', 'titulo', 'Localização', 'separador', 'resumo',
+      'texto', 'Preencha a localização (morada): é a morada do edifício que vai ser criado.');
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.bmg_edificios e WHERE e.organization_id = o.organization_id AND e.deleted_at IS NULL
+              AND lower(btrim(e.nome)) = lower(btrim(o.nome))) THEN
+    b := b || jsonb_build_object('codigo', 'nome', 'titulo', 'Nome do edifício', 'separador', 'resumo',
+      'texto', 'Já existe um edifício «' || o.nome || '» na carteira: mude o nome da lead antes de a ganhar.');
+  END IF;
+  IF jsonb_array_length(b) > 0 THEN
+    RETURN jsonb_build_object('ok', false, 'resultado', NULL, 'bloqueios', b);
+  END IF;
+
+  v_esc := (SELECT pk FROM jsonb_array_elements(v_orc.calculo -> 'pacotes') pk WHERE pk ->> 'nivel' = v_orc.pacote_escolhido);
+  v_ss := ARRAY(SELECT s FROM jsonb_array_elements_text(v_esc -> 'servicos') s);
+  SELECT * INTO v_lev FROM public.bmg_levantamentos WHERE oportunidade_id = o.id;
+
+  -- 1. edifício (dono = a BMGest da lead), «em arranque»
+  INSERT INTO public.bmg_edificios (organization_id, nome, morada, zona, lat, lng, tipo, nivel, modelo, estado, concierge,
+                                    admin_nome, contacto_nome, telefone, gestor_pessoa_id, notas, pisos, caves, fracoes_por_piso,
+                                    estilo, cobertura, demo, created_by, updated_by)
+  VALUES (o.organization_id, btrim(o.nome), btrim(o.localizacao), o.zona, o.lat, o.lng, o.nicho, coalesce(v_lev.nivel, o.nivel),
+          o.modelo, 'em_arranque', 'S4' = ANY (v_ss), o.nome,
+          btrim(o.contacto_nome || coalesce(' · ' || nullif(btrim(o.contacto_funcao), ''), '')), o.telefone,
+          o.responsavel_pessoa_id, 'Criado a partir da lead ganha ' || o.numero || '.',
+          o.pisos, o.caves, o.fracoes_por_piso, o.estilo, CASE WHEN o.estilo = 'azulejo' THEN 'telhado' ELSE 'plana' END,
+          o.demo, auth.uid(), auth.uid())
+  RETURNING id INTO v_ed;
+  INSERT INTO public.bmg_edificio_orgs (edificio_id, edificio_org_id, organization_id, papel, created_by, demo)
+  VALUES (v_ed, o.organization_id, o.organization_id, 'gestor', auth.uid(), o.demo);
+  -- 2. empresas que prestam S2/S3/S4 (BM24, BMClean, BMConcierge), ligadas com o papel = tipo de negócio da empresa
+  FOREACH x IN ARRAY ARRAY[jsonb_build_object('c', 'S2'), jsonb_build_object('c', 'S3'), jsonb_build_object('c', 'S4')] LOOP
+    IF (x ->> 'c') = ANY (v_ss) THEN
+      v_org := public.bmg_op_org_servico(o.organization_id, x ->> 'c');
+      IF v_org IS NULL OR NOT public.org_modulo_ativo(v_org, 'bmg_edificios') THEN
+        RAISE EXCEPTION 'BMG064: Não há empresa ativa para o serviço % (BM24/BMClean/BMConcierge).', x ->> 'c' USING ERRCODE = '23514';
+      END IF;
+      IF v_org <> o.organization_id THEN
+        INSERT INTO public.bmg_edificio_orgs (edificio_id, edificio_org_id, organization_id, papel, created_by, demo)
+        VALUES (v_ed, o.organization_id, v_org,
+                (SELECT op.tipo_negocio FROM public.org_perfil op WHERE op.organization_id = v_org), auth.uid(), o.demo)
+        ON CONFLICT (edificio_id, organization_id) DO NOTHING;
+      END IF;
+    END IF;
+  END LOOP;
+  -- 3. espaços base
+  PERFORM public.bmg_garantir_espacos(v_ed);
+  -- 4. equipamentos do levantamento (com S2 no pacote): um por sistema que existe
+  IF 'S2' = ANY (v_ss) THEN
+    v_org := public.bmg_op_org_servico(o.organization_id, 'S2');
+    FOR r IN SELECT s.*, d.rotulo, d.equipamento_tipo, d.espaco_tipo FROM public.bmg_lev_sistemas s
+               JOIN public.bmg_lev_sistema_def d ON d.chave = s.sistema
+              WHERE s.oportunidade_id = o.id AND s.existe = 'sim' ORDER BY d.area_ordem, d.ordem LOOP
+      v_vis := greatest(1, coalesce(r.visitas_ano, 1));
+      SELECT id INTO v_esp FROM public.bmg_espacos WHERE edificio_id = v_ed AND tipo = r.espaco_tipo ORDER BY nivel DESC LIMIT 1;
+      INSERT INTO public.bmg_equipamentos (organization_id, edificio_id, espaco_id, nome, tipo, proxima_revisao, estado, visitas_ano,
+                                           subcontratado, custo_visita, notas, demo, created_by, updated_by)
+      VALUES (v_org, v_ed, CASE WHEN r.espaco_tipo IS NULL THEN NULL ELSE v_esp END,
+              left(r.rotulo || CASE WHEN coalesce(r.unidades, 0) > 1 THEN ' (' || r.unidades || ')' ELSE '' END, 150),
+              r.equipamento_tipo, v_inicio + round(365.0 / v_vis)::integer, 'operacional', least(v_vis, 365),
+              r.executa = 'subcontrato', CASE WHEN r.executa = 'subcontrato' THEN r.euro_visita END,
+              'Do levantamento (' || o.numero || ') · executa ' || CASE WHEN r.executa = 'subcontrato' THEN 'subcontrato' ELSE 'BM24' END
+                || ' · ' || v_vis || ' visitas por ano', o.demo, auth.uid(), auth.uid());
+      v_eq := v_eq + 1;
+      v_esp := NULL;
+    END LOOP;
+  END IF;
+  -- 5. um contrato por serviço do pacote, pelo gancho da F3 (ativo, início a +15 dias, 12 meses, renovação automática)
+  FOR x IN SELECT * FROM jsonb_array_elements(v_orc.calculo -> 'contratos_previstos') LOOP
+    v_ct := public.bmg_contrato_criar(jsonb_build_object(
+              'edificio_id', v_ed, 'organization_id', x ->> 'organization_id', 'servico_codigo', x ->> 'servico_codigo',
+              'valor_mensal_inicial', (x ->> 'valor_mensal')::numeric, 'inicio', v_inicio, 'duracao_meses', 12,
+              'renovacao_automatica', true, 'aviso_denuncia_dias', 60, 'estado', 'ativo',
+              'sla_urgente_h', (x ->> 'sla_urgente_h')::integer, 'sla_normal_h', (x ->> 'sla_normal_h')::integer,
+              'atualizacao_indice', 'ipc_ine', 'atualizacao_pct_prevista', 2.5,
+              'notas', 'Pacote ' || v_orc.pacote_escolhido || ' da proposta da lead ' || o.numero
+                       || CASE WHEN o.demo THEN ' [DEMO]' ELSE '' END || '.'),
+            'lead_ganha', o.id);
+    v_cts := v_cts || jsonb_build_object('id', v_ct, 'servico_codigo', x ->> 'servico_codigo', 'valor_mensal', x -> 'valor_mensal',
+                                         'numero', (SELECT numero FROM public.bmg_contratos WHERE id = v_ct));
+  END LOOP;
+  -- 6. a lead
+  UPDATE public.bmg_oportunidades SET resultado = 'ganha', fechada_em = v_data, edificio_id = v_ed,
+         arranque_em = public.bmg_hoje() + 7, avaliacao_em = public.bmg_hoje() + 90,
+         fecho_motivo = nullif(left(btrim(p ->> 'motivo'), 2000), ''), updated_by = auth.uid()
+   WHERE id = o.id;
+  PERFORM public.bmg_op_hist(o.id, 'fecho', 'Lead ganha: edifício, ' || jsonb_array_length(v_cts) || ' contratos'
+    || CASE WHEN v_eq > 0 THEN ', ' || v_eq || ' equipamentos' ELSE '' END
+    || ', reunião de arranque a ' || to_char(public.bmg_hoje() + 7, 'DD/MM/YYYY') || ' e avaliação aos 3 meses criados');
+  RETURN jsonb_build_object('ok', true, 'resultado', 'ganha', 'bloqueios', '[]'::jsonb, 'edificio_id', v_ed,
+                            'contratos', v_cts, 'equipamentos', v_eq,
+                            'arranque_em', public.bmg_hoje() + 7, 'avaliacao_em', public.bmg_hoje() + 90);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.bmg_ler_lead(p_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  o public.bmg_oportunidades%ROWTYPE;
+  lv public.bmg_levantamentos%ROWTYPE;
+  v_pr public.bmg_op_propostas%ROWTYPE;
+  v_orc public.bmg_op_orcamentos%ROWTYPE;
+  v_idx integer;
+  v_ve boolean;
+  v_calc jsonb;
+  v_dn integer;
+BEGIN
+  o := public.bmg_op_obter(p_id, 'bmg.comercial.ver', 'ver leads', false);
+  v_idx := public.bmg_op_idx(o.etapa);
+  v_ve := public.bmg_pode('bmg.custos.ver', o.organization_id) OR public.bmg_pode('bmg.metodo.ver', o.organization_id);
+  SELECT * INTO lv FROM public.bmg_levantamentos WHERE oportunidade_id = o.id;
+  v_pr := public.bmg_op_proposta_atual(o.id);
+  IF v_pr.orcamento_id IS NOT NULL THEN SELECT * INTO v_orc FROM public.bmg_op_orcamentos WHERE id = v_pr.orcamento_id; END IF;
+  v_calc := CASE WHEN v_orc.id IS NOT NULL THEN v_orc.calculo ELSE public.bmg_op_calcular(o.id) END;
+  IF v_pr.estado = 'apresentada' THEN v_dn := public.bmg_hoje() - v_pr.apresentada_em; END IF;
+
+  RETURN jsonb_build_object(
+    'lead', jsonb_build_object(
+      'id', o.id, 'numero', o.numero, 'organization_id', o.organization_id, 'nome', o.nome,
+      'contacto_nome', o.contacto_nome, 'contacto_funcao', o.contacto_funcao, 'telefone', o.telefone, 'email', o.email,
+      'origem', o.origem, 'direcao', o.direcao, 'decisor_cargo', o.decisor_cargo, 'nicho', o.nicho, 'modelo', o.modelo,
+      'localizacao', o.localizacao, 'zona', o.zona, 'lat', o.lat, 'lng', o.lng, 'pisos', o.pisos, 'caves', o.caves,
+      'fracoes_por_piso', o.fracoes_por_piso, 'estilo', o.estilo, 'nivel', o.nivel, 'servicos', to_jsonb(o.servicos),
+      'etapa', o.etapa, 'etapa_idx', v_idx, 'etapa_desde', o.etapa_desde, 'coluna', coalesce(o.resultado, o.etapa),
+      'classificacao', o.classificacao, 'motivo_classificacao', o.motivo_classificacao, 'resultado', o.resultado,
+      'responsavel_pessoa_id', o.responsavel_pessoa_id,
+      'responsavel_nome', (SELECT coalesce(nullif(btrim(p.nome_completo), ''), p.primeiro_nome) FROM public.pessoas p WHERE p.id = o.responsavel_pessoa_id),
+      'proxima_acao', o.proxima_acao, 'r1_em', o.r1_em, 'visita_em', o.visita_em, 'notas', o.notas, 'demo', o.demo,
+      'created_at', o.created_at, 'updated_at', o.updated_at),
+    'qualificacao', jsonb_build_object(
+      'icp', (SELECT jsonb_agg(jsonb_build_object('chave', d.chave, 'texto', d.texto, 'resposta', c.resposta) ORDER BY d.ordem)
+                FROM public.bmg_checklist_def d LEFT JOIN public.bmg_op_checklist c ON c.oportunidade_id = o.id AND c.tipo = d.tipo AND c.chave = d.chave
+               WHERE d.tipo = 'icp'),
+      'sql', (SELECT jsonb_agg(jsonb_build_object('chave', d.chave, 'texto', d.texto, 'resposta', c.resposta) ORDER BY d.ordem)
+                FROM public.bmg_checklist_def d LEFT JOIN public.bmg_op_checklist c ON c.oportunidade_id = o.id AND c.tipo = d.tipo AND c.chave = d.chave
+               WHERE d.tipo = 'sql'),
+      'icp_estado', public.bmg_op_checklist_estado(o.id, 'icp'), 'sql_estado', public.bmg_op_checklist_estado(o.id, 'sql'),
+      'pode_agendar_visita', public.bmg_op_checklist_estado(o.id, 'sql') = 'ok'),
+    'levantamento', jsonb_build_object(
+      'oper', jsonb_build_object('utilizadores', lv.utilizadores, 'dias', lv.dias_operacao, 'wc', lv.wc, 'cestos', lv.cestos,
+                                 'contentores', lv.contentores, 'garagem_m2', lv.garagem_m2, 'alcatifa_m2', lv.alcatifa_m2,
+                                 'distancia_km', lv.distancia_km),
+      'fm_reporting', lv.fm_reporting,
+      'conc', jsonb_build_object('postos', lv.conc_postos, 'horas_dia', lv.conc_horas_dia, 'dias_semana', lv.conc_dias_semana,
+                                 'seguranca_noturna', lv.conc_seguranca_noturna),
+      'trans', jsonb_build_object('nivel', lv.nivel, 'janelas', lv.janelas, 'fronteira', lv.fronteira),
+      'zonas', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', z.id, 'zona', z.zona, 'area_m2', z.area_m2, 'cenario', z.cenario,
+                                                             'vezes_semana', z.vezes_semana) ORDER BY z.ordem), '[]'::jsonb)
+                  FROM public.bmg_lev_zonas z WHERE z.oportunidade_id = o.id),
+      'fm_tarefas', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'tarefa', t.tarefa, 'vezes_ano', t.vezes_ano,
+                                                                  'horas', t.horas) ORDER BY t.ordem), '[]'::jsonb)
+                       FROM public.bmg_lev_fm_tarefas t WHERE t.oportunidade_id = o.id),
+      'sistemas', (SELECT jsonb_agg(jsonb_build_object('sistema', d.chave, 'area', d.area, 'rotulo', d.rotulo, 'existe', s.existe,
+                                                       'unidades', s.unidades, 'executa', s.executa, 'visitas_ano', s.visitas_ano,
+                                                       'horas_visita', s.horas_visita,
+                                                       'euro_visita', CASE WHEN v_ve THEN s.euro_visita END)
+                                    ORDER BY d.area_ordem, d.ordem)
+                     FROM public.bmg_lev_sistema_def d LEFT JOIN public.bmg_lev_sistemas s ON s.oportunidade_id = o.id AND s.sistema = d.chave),
+      'fotos', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', ph.id, 'caminho', ph.caminho, 'legenda', ph.legenda) ORDER BY ph.ordem), '[]'::jsonb)
+                  FROM public.bmg_lev_fotos ph WHERE ph.oportunidade_id = o.id),
+      'completude', public.bmg_op_ficha_itens(o.id)),
+    'diagnostico', jsonb_build_object('problemas', o.diag_problemas, 'solucao', o.diag_solucao, 'resultado', o.diag_resultado,
+      'ok', nullif(btrim(o.diag_problemas), '') IS NOT NULL AND nullif(btrim(o.diag_solucao), '') IS NOT NULL
+            AND nullif(btrim(o.diag_resultado), '') IS NOT NULL),
+    'orcamento', jsonb_build_object(
+      'margens', jsonb_build_object('Good', o.margem_good, 'Better', o.margem_better, 'Best', o.margem_best),
+      'pacote_escolhido', o.pacote_escolhido, 'pacotes_ajuste', o.pacotes_ajuste,
+      'congelado', v_orc.id IS NOT NULL, 'congelado_em', v_orc.criado_em,
+      'calculo', public.bmg_op_calc_publico(v_calc, v_ve)),
+    'proposta', CASE WHEN v_pr.id IS NULL THEN NULL ELSE jsonb_build_object(
+      'id', v_pr.id, 'versao', v_pr.versao, 'estado', v_pr.estado, 'slides', to_jsonb(v_pr.slides),
+      'slides_prontos', (SELECT count(*) FROM unnest(v_pr.slides) s WHERE s),
+      'r2_em', v_pr.r2_em, 'apresentada_em', v_pr.apresentada_em, 'valida_ate', v_pr.valida_ate,
+      'd_mais', v_dn, 'alerta_d30', v_dn IS NOT NULL AND v_dn >= 30 AND o.resultado IS NULL,
+      'preco_mensal', v_orc.preco_mensal, 'pacote', v_orc.pacote_escolhido,
+      'followups', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', fu.id, 'dia', fu.dia, 'canal', fu.canal, 'previsto', fu.previsto,
+                                                                 'feito_em', fu.feito_em, 'notas', fu.notas,
+                                                                 'atrasado', fu.feito_em IS NULL AND fu.previsto < public.bmg_hoje())
+                                              ORDER BY fu.dia), '[]'::jsonb)
+                      FROM public.bmg_op_followups fu WHERE fu.proposta_id = v_pr.id),
+      'versoes_anteriores', (SELECT count(*) FROM public.bmg_op_propostas WHERE oportunidade_id = o.id AND estado = 'substituida')) END,
+    'fecho', jsonb_build_object(
+      'resultado', o.resultado, 'fechada_em', o.fechada_em, 'motivo', o.fecho_motivo, 'fase', o.fecho_fase,
+      'concorrente', o.fecho_concorrente, 'edificio_id', o.edificio_id,
+      'edificio_nome', (SELECT e.nome FROM public.bmg_edificios e WHERE e.id = o.edificio_id),
+      'arranque_em', o.arranque_em, 'avaliacao_em', o.avaliacao_em,
+      'contratos', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', k.id, 'numero', k.numero, 'servico_codigo', k.servico_codigo,
+                                                                 'servico_nome', k.servico_nome, 'empresa', public.bmg_nome_curto(k.organization_id),
+                                                                 'valor_mensal_inicial', k.valor_mensal_inicial, 'estado', k.estado,
+                                                                 'inicio', k.inicio, 'renovacao', k.renovacao)
+                                              ORDER BY k.servico_codigo), '[]'::jsonb)
+                      FROM public.bmg_contratos k WHERE k.oportunidade_id = o.id)),
+    'reativacoes', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'meses', r.meses, 'data', r.data, 'feita_em', r.feita_em,
+                                                                 'resultado', r.resultado) ORDER BY r.meses), '[]'::jsonb)
+                      FROM public.bmg_op_reativacoes r WHERE r.oportunidade_id = o.id),
+    'bloqueios_avancar', CASE WHEN o.resultado IS NULL AND v_idx < 10 THEN public.bmg_op_bloqueios(o.id, v_idx + 1) ELSE '[]'::jsonb END,
+    'proxima_etapa', CASE WHEN o.resultado IS NULL AND v_idx < 10 THEN (public.bmg_op_etapas())[v_idx + 2] END,
+    'historico', (SELECT coalesce(jsonb_agg(jsonb_build_object('tipo', h.tipo, 'texto', h.texto, 'etapa_de', h.etapa_de,
+                                                               'etapa_para', h.etapa_para, 'em', h.em, 'por_nome', h.por_nome)
+                                            ORDER BY h.em DESC), '[]'::jsonb)
+                    FROM (SELECT * FROM public.bmg_op_historico WHERE oportunidade_id = o.id ORDER BY em DESC LIMIT 100) h),
+    'permissoes', jsonb_build_object(
+      'pode_editar', public.bmg_pode('bmg.comercial.editar', o.organization_id),
+      'pode_autorizar', public.bmg_pode('bmg.comercial.autorizar_margem', o.organization_id),
+      've_custos', v_ve,
+      'orcamento_bloqueado', o.resultado IS NOT NULL OR coalesce(v_pr.estado = 'apresentada', false)));
+END;
+$function$;
+
+CREATE TEMP TABLE t_rev_depois (oportunidade_id uuid PRIMARY KEY, r jsonb) ON COMMIT DROP;
+INSERT INTO t_rev_depois
+SELECT o.id, jsonb_build_object(
+  'ficha', public.bmg_op_ficha_itens(o.id),
+  'icp', public.bmg_op_checklist_estado(o.id, 'icp'), 'sql', public.bmg_op_checklist_estado(o.id, 'sql'),
+  'bloqueios', (SELECT jsonb_agg(public.bmg_op_bloqueios(o.id, k) ORDER BY k) FROM generate_series(0, 10) k),
+  'calculo', public.bmg_op_calcular(o.id),
+  'cartao', public.bmg_op_card_json(o.id))
+  FROM public.bmg_oportunidades o;
+DO $comparar$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN SELECT a.oportunidade_id, k.key FROM t_rev_antes a JOIN t_rev_depois d USING (oportunidade_id)
+             CROSS JOIN LATERAL jsonb_each(a.r) k WHERE (d.r -> k.key) IS DISTINCT FROM k.value LOOP
+    RAISE EXCEPTION 'R3: a lead % dá um resultado diferente em «%» depois de reverter. Nada foi revertido.', r.oportunidade_id, r.key;
+  END LOOP;
+  IF (SELECT count(*) FROM t_rev_antes) <> (SELECT count(*) FROM t_rev_depois) THEN RAISE EXCEPTION 'R3: contagens.'; END IF;
+END;
+$comparar$;
+
+-- ==============================================================================
+-- 4. Apagar o que a F2b criou
+-- ==============================================================================
+DO $apagar$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN SELECT p.oid::regprocedure AS f FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'public' AND p.proname LIKE 'bmg\_quest\_%' AND p.proname <> 'bmg_quest_trg_imutavel' LOOP
+    EXECUTE format('DROP FUNCTION %s', r.f);
+  END LOOP;
+END;
+$apagar$;
+DROP TABLE public.bmg_op_respostas;
+DROP TABLE public.bmg_op_linhas;
+DROP TABLE public.bmg_op_questionario;
+DROP TABLE public.bmg_quest_perguntas;
+DROP TABLE public.bmg_quest_linhas;
+DROP TABLE public.bmg_quest_seccoes;
+DROP TABLE public.bmg_quest_versoes;
+DROP TABLE public.bmg_quest_variaveis;
+DROP FUNCTION public.bmg_quest_trg_imutavel();
+
+COMMENT ON TABLE public.bmg_checklist_def IS 'BMG Fase 2: perguntas do filtro ICP e critérios SQL (manual). Mudar o texto não precisa de migração.';
+COMMENT ON TABLE public.bmg_lev_fm_tarefas IS NULL;
+COMMENT ON TABLE public.bmg_lev_fotos IS NULL;
+COMMENT ON TABLE public.bmg_lev_sistema_def IS 'BMG Fase 2: os 18 sistemas das 6 áreas de manutenção da ficha de levantamento, com o tipo de equipamento e o espaço que a lead ganha cria (LEV_TIPO_EQ/LEV_ESP_EQ do protótipo).';
+COMMENT ON TABLE public.bmg_lev_sistemas IS NULL;
+COMMENT ON TABLE public.bmg_lev_zonas IS NULL;
+COMMENT ON TABLE public.bmg_levantamentos IS NULL;
+COMMENT ON TABLE public.bmg_op_checklist IS NULL;
+COMMENT ON COLUMN public.bmg_oportunidades.diag_problemas IS NULL;
+COMMENT ON COLUMN public.bmg_oportunidades.diag_resultado IS NULL;
+COMMENT ON COLUMN public.bmg_oportunidades.diag_solucao IS NULL;
+
+DELETE FROM supabase_migrations.schema_migrations WHERE version IN ('20270163100000', '20270163110000', '20270163120000');
+
+DO $verificar$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname LIKE 'bmg\_quest\_%')
+     OR to_regclass('public.bmg_op_respostas') IS NOT NULL THEN
+    RAISE EXCEPTION 'R4: ficaram objetos da F2b.';
+  END IF;
+  IF has_function_privilege('authenticated', 'public.bmg_op_calcular(uuid, uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('authenticated', 'public.bmg_ler_lead(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'R4: privilégios das funções repostas mudaram.';
+  END IF;
+END;
+$verificar$;
+
+COMMIT;
