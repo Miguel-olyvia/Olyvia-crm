@@ -1,83 +1,124 @@
-// BMG-Services (16/12): Leads de edifícios sem base de dados (fase 2). Estrutura do protótipo (herói, KPI, funil com as 11 etapas e os
-// 3 resultados, ficha com 7 separadores), estado vazio honesto, ações desativadas «Disponível na fase 2», e a regra do Orçamento:
-// só calcula depois da visita, com o botão (desativado) para agendar a visita.
-import { afterEach, describe, expect, it } from "vitest";
+// BMG-Services (fase 2): Leads de edifícios ligadas a bmg_ler_leads. Funil com cartões (coluna certa, D+n, selos ICP/SQL/Ficha,
+// alerta do dia 30, valor por coluna), as setas movem UM passo (avançar chama o servidor com a lead; recuar com a proposta
+// apresentada pede confirmação) e os botões por permissão (sem bmg.comercial.editar: sem «Nova lead» nem setas).
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { LeadsPagina } from "./LeadsPagina";
-import { COLUNAS_FUNIL, ETAPAS } from "./regrasLeads";
+import { COLUNAS_FUNIL } from "./regrasLeads";
+import type { CartaoLead, LeadsLidas } from "@/hooks/bmg/tiposF2";
 
-afterEach(cleanup);
+const est = vi.hoisted(() => ({ dados: null as unknown, avancar: vi.fn(), recuar: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: "o1", name: "BMGest" } }) }));
+vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ loading: false, hasPermission: () => true }) }));
+vi.mock("@/hooks/bmg/useLeads", () => ({
+  useLeads: () => ({ dados: est.dados, carregando: false, emPreparacao: false, erro: null, recarregar: vi.fn() }),
+  useAvancarLead: () => ({ mutate: est.avancar, isPending: false }),
+  useRecuarLead: () => ({ mutate: est.recuar, isPending: false }),
+  useGuardarLead: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useFecharLead: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useGuardarOrcamentoLead: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+
+const cartao = (x: Partial<CartaoLead>): CartaoLead => ({
+  id: "l1", numero: "LD-2026-0001", nome: "Lead", organization_id: "o1", nicho: "Banca", direcao: "inbound", origem: "Site", contacto_nome: "Ana",
+  decisor_cargo: "COO", zona: "Lisboa", localizacao: null, servicos: ["S1", "S3"], etapa: "entrada", etapa_idx: 0, coluna: "entrada",
+  etapa_desde: "2026-12-01", classificacao: null, resultado: null, fechada_em: null, responsavel_pessoa_id: null, responsavel_nome: null,
+  proxima_acao: null, gates: { icp: "por", sql: "por", ficha: false }, ficha_pct: 0, preco_mensal: null, proposta_apresentada_em: null,
+  d_mais: null, valida_ate: null, alerta_d30: false, reativacoes: [], fecho_fase: null, fecho_concorrente: null, edificio_id: null, demo: true, ...x,
+});
+
+const leads: CartaoLead[] = [
+  cartao({ id: "a", nome: "Torre Alfa", gates: { icp: "falha", sql: "por", ficha: false } }),
+  cartao({ id: "b", nome: "Edifício Beta", etapa: "orcamento", etapa_idx: 6, coluna: "orcamento", classificacao: "sql", ficha_pct: 100,
+    gates: { icp: "ok", sql: "ok", ficha: true }, preco_mensal: 4200 }),
+  cartao({ id: "c", nome: "Centro Gama", etapa: "r2", etapa_idx: 8, coluna: "r2", classificacao: "sql", d_mais: 31, valida_ate: "2026-12-15",
+    alerta_d30: true, preco_mensal: 5000, ficha_pct: 100, gates: { icp: "ok", sql: "ok", ficha: true } }),
+  cartao({ id: "d", nome: "Parque Delta", etapa: "fecho", etapa_idx: 10, coluna: "ganha", resultado: "ganha", edificio_id: "e1" }),
+];
+const dados = (pode: boolean): LeadsLidas => ({
+  leads, pode_editar: pode,
+  kpis: { em_curso: 3, mql_sql: 2, em_proposta: 1, valor_mensal_proposta: 5000, ganhas: 1, fechadas: 1, sem_estado_d30: 1 },
+  funil: [{ etapa: "entrada", n: 1 }, { etapa: "orcamento", n: 1 }, { etapa: "r2", n: 1 }],
+});
+
 const desenhar = () => render(<MemoryRouter><LeadsPagina /></MemoryRouter>);
+beforeEach(() => { est.dados = dados(true); est.avancar.mockReset(); est.recuar.mockReset(); });
+afterEach(cleanup);
 
-describe("Leads de edifícios (sem dados)", () => {
-  it("herói, KPI a zero, estado vazio honesto e nenhuma lead inventada", () => {
+describe("Leads de edifícios", () => {
+  it("funil com as 14 colunas e cada cartão na sua coluna (resultado à frente da etapa)", () => {
     desenhar();
-    expect(screen.getByRole("heading", { level: 1, name: "Leads de edifícios" })).toBeTruthy();
-    expect(screen.getByText("0 em curso · 0 em proposta ou depois")).toBeTruthy();
-    for (const k of ["Em curso", "MQL e SQL", "Valor mensal em proposta", "Ganhas"]) expect(screen.getAllByText(k).length).toBeGreaterThan(0);
-    expect(screen.getByText("Ainda sem leads de edifícios.")).toBeTruthy();
-    expect(screen.getByText("As leads chegam na fase 2.")).toBeTruthy();
-    expect(document.querySelectorAll("article[data-lead]").length).toBe(0);
-  });
-
-  it("o funil tem as 11 etapas pela ordem do manual e as colunas Ganha, Perdida e Reativável, todas vazias", () => {
-    desenhar();
-    expect(ETAPAS).toHaveLength(11);
     const funil = screen.getByRole("list", { name: "Funil das leads de edifícios" });
     const colunas = within(funil).getAllByRole("listitem");
     expect(colunas.map((c) => c.getAttribute("data-etapa"))).toEqual([...COLUNAS_FUNIL]);
-    expect(COLUNAS_FUNIL.slice(-3)).toEqual(["Ganha", "Perdida", "Reativável"]);
-    for (const c of colunas) expect(within(c).getByText("Sem leads.")).toBeTruthy();
+    const col = (n: string) => colunas.find((c) => c.getAttribute("data-etapa") === n)!;
+    expect(col("Entrada").querySelector("article[data-lead='a']")).toBeTruthy();
+    expect(col("Orçamento").querySelector("article[data-lead='b']")).toBeTruthy();
+    expect(col("R2").querySelector("article[data-lead='c']")).toBeTruthy();
+    expect(col("Ganha").querySelector("article[data-lead='d']")).toBeTruthy();
+    expect(col("Fecho").querySelector("article")).toBeNull();
+    expect(col("Orçamento").querySelector("[data-valor-coluna]")?.textContent).toMatch(/4200,00\s?€\/mês|4\.200,00\s?€\/mês/);
   });
 
-  it("«Nova lead» desativada com a dica da fase 2; os botões de fase não fazem nada", () => {
+  it("cartão: selos ICP/SQL/Ficha, D+n e o aviso «sem estado ao dia 30»", () => {
     desenhar();
-    const b = screen.getByRole("button", { name: /Nova lead/ });
-    expect(b.getAttribute("aria-disabled")).toBe("true");
-    expect(b.getAttribute("title")).toBe("Disponível na fase 2");
-    fireEvent.click(b);
-    const fase = Array.from(document.querySelectorAll("button[data-fase]"));
-    expect(fase.length).toBeGreaterThan(0);
-    expect(fase.every((x) => x.getAttribute("data-fase") === "2" && x.getAttribute("aria-disabled") === "true")).toBe(true);
+    const a = document.querySelector("article[data-lead='a']")!;
+    expect(a.querySelector("[data-gate='ICP']")?.getAttribute("data-estado")).toBe("falha");
+    expect(a.querySelector("[data-gate='SQL']")?.getAttribute("data-estado")).toBe("por");
+    const c = document.querySelector("article[data-lead='c']") as HTMLElement;
+    expect(within(c).getByText("D+31", { selector: "[data-dmais]" })).toBeTruthy();
+    expect(within(c).getByText(/sem estado!/)).toBeTruthy();
+    expect(within(screen.getByRole("alert")).getByText("Centro Gama")).toBeTruthy();
+    expect(screen.getByText(/1 sem estado ao dia 30/)).toBeTruthy();
+    expect(within(document.querySelector("article[data-lead='d']") as HTMLElement).getByRole("link", { name: /Edifício/ }).getAttribute("href")).toBe("/edificios/e1");
   });
 
-  it("KPI clicáveis como filtro (aria-pressed) e «Mostrar todas» volta atrás", () => {
+  it("as setas movem só UM passo: avançar pede ao servidor a lead (a etapa seguinte decide-a o servidor)", () => {
     desenhar();
-    const mql = screen.getByRole("button", { name: /Mostrar só as leads MQL e SQL/ });
-    fireEvent.click(mql);
-    expect(mql.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Mostrar todas" }));
-    expect(mql.getAttribute("aria-pressed")).toBe("false");
-  });
-
-  it("a ficha da lead: jornada em 11 passos e os 7 separadores do protótipo", () => {
-    desenhar();
-    expect(within(screen.getByRole("list", { name: "Jornada comercial" })).getAllByRole("listitem")).toHaveLength(11);
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
-      "Resumo", "Qualificação", "Ficha de levantamento", "Diagnóstico", "Orçamento · Método BMG", "Proposta", "Fecho",
+    const b = document.querySelector("article[data-lead='b']") as HTMLElement;
+    const av = within(b).getByRole("button", { name: "Avançar Edifício Beta para Proposta" });
+    fireEvent.click(av);
+    expect(est.avancar).toHaveBeenCalledTimes(1);
+    expect(est.avancar).toHaveBeenCalledWith({ id: "b" });
+    // não há forma de saltar etapas: só setas para a etapa anterior e a seguinte
+    expect(within(b).getAllByRole("button").map((x) => x.getAttribute("aria-label"))).toEqual([
+      "Recuar Edifício Beta para Diagnóstico", "Avançar Edifício Beta para Proposta",
     ]);
-    expect(screen.getByText("Os 5 campos obrigatórios")).toBeTruthy();
+    fireEvent.click(within(b).getByRole("button", { name: /Recuar Edifício Beta/ }));
+    expect(est.recuar).toHaveBeenCalledWith({ id: "b" });
   });
 
-  it("Orçamento: só calcula depois da visita; antes mensagem e «Agendar a visita» desativado; pacotes Good/Better/Best sem dados", () => {
+  it("recuar abaixo da R2 com a proposta apresentada pede confirmação", () => {
     desenhar();
-    fireEvent.click(screen.getByRole("tab", { name: "Orçamento · Método BMG" }));
-    const antes = screen.getByTestId("bmg-lead-orcamento-antes-visita");
-    expect(within(antes).getByText(/só se calcula depois da visita de levantamento/)).toBeTruthy();
-    const agendar = within(antes).getByRole("button", { name: /Agendar a visita de levantamento/ });
-    expect(agendar.getAttribute("aria-disabled")).toBe("true");
-    for (const p of ["Good", "Better", "Best"]) expect(screen.getByRole("heading", { name: p })).toBeTruthy();
-    expect(screen.getAllByText("Sem dados").length).toBe(3);
-    expect(screen.queryByText(/€\/mês/)).toBeNull();
+    const c = document.querySelector("article[data-lead='c']") as HTMLElement;
+    fireEvent.click(within(c).getByRole("button", { name: /Recuar Centro Gama para Proposta/ }));
+    expect(est.recuar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Recuar e substituir a proposta" }));
+    expect(est.recuar).toHaveBeenCalledWith({ id: "c" });
   });
 
-  it("Fecho com reativações aos 3, 6 e 12 meses; Proposta nunca por email", () => {
+  it("sem permissão de editar: sem «Nova lead» e sem setas; lead fechada nunca tem setas", () => {
+    est.dados = dados(false);
     desenhar();
-    fireEvent.click(screen.getByRole("tab", { name: "Fecho" }));
-    for (const m of ["3", "6", "12"]) expect(screen.getByText(m, { selector: "b" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("tab", { name: "Proposta" }));
-    expect(screen.getByText("Nunca se envia uma proposta por email: apresenta-se na R2.")).toBeTruthy();
-    expect((screen.getByRole("button", { name: /Enviar por email/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByRole("button", { name: /Nova lead/ })).toBeNull();
+    expect(screen.queryAllByRole("button", { name: /^(Avançar|Recuar) / })).toHaveLength(0);
+    cleanup();
+    est.dados = dados(true);
+    desenhar();
+    expect(screen.getByRole("button", { name: /Nova lead/ })).toBeTruthy();
+    expect(within(document.querySelector("article[data-lead='d']") as HTMLElement).queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("KPI como filtro: esbate os cartões que não contam e «Mostrar todas» volta atrás", () => {
+    desenhar();
+    const g = screen.getByRole("button", { name: /Mostrar só as leads ganhas/ });
+    fireEvent.click(g);
+    expect(g.getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector("article[data-lead='a']")?.className).toContain("opacity-45");
+    expect(document.querySelector("article[data-lead='d']")?.className).not.toContain("opacity-45");
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar todas" }));
+    expect(g.getAttribute("aria-pressed")).toBe("false");
   });
 });

@@ -1,55 +1,177 @@
-// BMG-Services (16/12): Parâmetros do Método BMG (/edificios/parametros, no menu Catálogo e custos), com a estrutura do protótipo
-// (vParametros): cabeçalho «Orçamento · Método BMG», o aviso, os 7 grupos de parâmetros (margens, rácios de limpeza, €/h por
-// perfil, uplift por nível, cobertura e calendário, descontos de integração, piquete e deslocação), a composição dos pacotes
-// Good/Better/Best e a validação pela Direção; mais a lista de versões do modelo de dados (bmg_metodo_versoes).
-// SEM base de dados: os valores ficam a «—» (os do protótipo eram de exemplo; os reais ainda estão por decidir) e as ações
-// (nova versão, editar pacotes, validar) desativadas com «Disponível na fase 2». Nada de dados de exemplo.
-import { useEffect, useId, type CSSProperties } from "react";
-import { CopyPlus, Pencil, ShieldCheck, TriangleAlert } from "lucide-react";
-import { Cabecalho, ChipEmpresa, Seccao } from "../pecas";
-import { BotaoFase, NotaApoio, TabelaVazia } from "../contratos/pecasSemDados";
+// BMG-Services (fase 2): Parâmetros do Método BMG (/edificios/parametros, no menu Catálogo e custos), ligados a bmg_ler_metodo
+// (vParametros do protótipo): a versão em vigor (validada; senão o rascunho, com o aviso de valores de exemplo), os grupos de
+// parâmetros com os valores reais, a composição dos pacotes Good/Better/Best, a validação pela Direção e a lista de versões.
+// Rascunho → validada → substituída: só o rascunho se edita (bmg.metodo.editar), só a Direção valida (bmg.metodo.validar), uma
+// versão validada não se altera (nova versão = cópia da validada). O servidor decide; erros no toast.
+import { useEffect, useId, useMemo, useState, type CSSProperties } from "react";
+import { CopyPlus, Eye, Pencil, Save, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { cn } from "@/lib/utils";
+import { Cabecalho, Carregando, ChipEmpresa, EmPreparacao, ErroLeitura, Seccao, Tabela, fData, fDataHora } from "../pecas";
+import { NotaApoio } from "../contratos/pecasSemDados";
+import { Estado, num, useConfirmarLead } from "../leads/pecasLead";
 import {
-  COLUNAS_VERSOES, FASE_PARAMETROS, GRUPOS_PARAMETROS, PACOTES_METODO, SERVICOS_PACOTE, type ParametroDef,
+  useApagarVersaoMetodo, useCriarVersaoMetodo, useGuardarPacotesDef, useGuardarParametros, useMetodo, useValidarMetodo,
+} from "@/hooks/bmg/useMetodo";
+import type { PacoteDef, ParametroMetodo, VersaoMetodo } from "@/hooks/bmg/tiposF2";
+import {
+  COLUNAS_VERSOES, DESCRICAO_AUTOMATICA, PACOTES_METODO, ROTULO_ESTADO_VERSAO, SERVICOS_PACOTE, TOM_ESTADO_VERSAO, valorCampo,
 } from "./regrasParametros";
 
-const CAMPO = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-70";
+const CAMPO = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-70 read-only:bg-muted/40";
 
-/** Um parâmetro: o rótulo, o campo vazio e desativado («—») e a unidade. */
-function CampoParametro({ p }: { p: ParametroDef }) {
+function CampoParametro({ p, valor, aoMudar, editavel }: { p: ParametroMetodo; valor: string; aoMudar: (v: string) => void; editavel: boolean }) {
   const id = useId();
+  const n = num(valor);
+  const fora = valor.trim() !== "" && (n == null || n < p.minimo || n > p.maximo);
   return (
     <div className="flex flex-col gap-1" data-parametro={p.chave}>
       <label htmlFor={id} className="text-sm font-medium">{p.rotulo}</label>
       <div className="flex items-center gap-2">
-        <input id={id} type="text" inputMode="decimal" disabled placeholder="—" value="" readOnly className={CAMPO}
-          aria-describedby={p.unidade ? `${id}-un` : undefined} />
-        {p.unidade ? <span id={`${id}-un`} className="min-w-[3.5rem] text-sm text-muted-foreground">{p.unidade}</span> : null}
+        <input id={id} type="text" inputMode="decimal" readOnly={!editavel} placeholder="—" value={valor} onChange={(e) => aoMudar(e.target.value)}
+          aria-invalid={fora || undefined} aria-describedby={`${id}-un`} className={cn(CAMPO, fora && "border-destructive")} />
+        <span id={`${id}-un`} className="min-w-[3.5rem] text-sm text-muted-foreground">
+          {p.unidade}<span className="sr-only">{` (entre ${p.minimo} e ${p.maximo})`}</span>
+        </span>
       </div>
+      {fora ? <p className="text-xs font-medium text-destructive">Entre {p.minimo} e {p.maximo}.</p> : null}
     </div>
   );
 }
 
-/** Um campo da validação, vazio e desativado. */
-function CampoValidacao({ rotulo, tipo }: { rotulo: string; tipo: "text" | "date" }) {
-  const id = useId();
+function DialogoPacotes({ versao, aoFechar }: { versao: VersaoMetodo; aoFechar: () => void }) {
+  const inicial = PACOTES_METODO.map((n) => versao.pacotes.find((p) => p.nivel === n) ?? { nivel: n, nome: n, modo: "automatica" as const, servicos: [], descricao: null });
+  const [pk, setPk] = useState<PacoteDef[]>(inicial);
+  const guardar = useGuardarPacotesDef();
+  const mudar = (k: number, x: Partial<PacoteDef>) => setPk((a) => a.map((p, i) => (i === k ? { ...p, ...x } : p)));
   return (
-    <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">{rotulo}</label>
-      <input id={id} type={tipo} disabled value="" readOnly className={CAMPO} />
-    </div>
+    <Dialog open onOpenChange={(a) => { if (!a) aoFechar(); }}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); try { await guardar.mutateAsync({ versao: versao.id, pacotes: pk }); aoFechar(); } catch { /* toast */ } }}>
+          <DialogHeader>
+            <DialogTitle>Editar pacotes · versão {versao.versao}</DialogTitle>
+            <DialogDescription>O FM entra sempre. «Automática»: Good leva o 1.º serviço pedido, Better os dois primeiros, Best todos. «Escolhida»: os serviços marcados que a lead pedir.</DialogDescription>
+          </DialogHeader>
+          {pk.map((p, k) => (
+            <fieldset key={p.nivel} className="space-y-3 rounded-xl border p-3">
+              <legend className="px-1 text-sm font-semibold">{p.nivel}</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex flex-col gap-1 text-sm font-medium">Nome
+                  <input className={CAMPO} maxLength={60} value={p.nome} onChange={(e) => mudar(k, { nome: e.target.value })} /></label>
+                <label className="flex flex-col gap-1 text-sm font-medium">Composição
+                  <select className={CAMPO} value={p.modo} onChange={(e) => mudar(k, { modo: e.target.value as PacoteDef["modo"] })}>
+                    <option value="automatica">Automática ({DESCRICAO_AUTOMATICA[p.nivel]})</option>
+                    <option value="escolhida">Escolhida</option>
+                  </select></label>
+              </div>
+              {p.modo === "escolhida" ? (
+                <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm" role="group" aria-label={`Serviços do pacote ${p.nivel} além do FM`}>
+                  {SERVICOS_PACOTE.map((s) => (
+                    <label key={s.codigo} className="flex min-h-6 items-center gap-2">
+                      <input type="checkbox" className="h-4 w-4" checked={p.servicos.includes(s.codigo)}
+                        onChange={() => mudar(k, { servicos: p.servicos.includes(s.codigo) ? p.servicos.filter((x) => x !== s.codigo) : [...p.servicos, s.codigo] })} />
+                      {s.codigo} {s.nome}
+                    </label>
+                  ))}
+                </div>
+              ) : null}
+              <label className="flex flex-col gap-1 text-sm font-medium">Descrição
+                <textarea rows={2} className={cn(CAMPO, "h-auto py-2")} maxLength={1000} value={p.descricao ?? ""} onChange={(e) => mudar(k, { descricao: e.target.value || null })} /></label>
+            </fieldset>
+          ))}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={aoFechar}>Cancelar</Button>
+            <Button type="submit" disabled={guardar.isPending}>Guardar pacotes</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-const DESCRICAO_AUTOMATICA: Record<(typeof PACOTES_METODO)[number], string> = {
-  Good: "1.º serviço pedido",
-  Better: "2 primeiros serviços pedidos",
-  Best: "todos os serviços pedidos",
-};
+function DialogoValidar({ versao, aoFechar }: { versao: VersaoMetodo; aoFechar: () => void }) {
+  const [nota, setNota] = useState(versao.nota ?? "");
+  const validar = useValidarMetodo();
+  return (
+    <Dialog open onOpenChange={(a) => { if (!a) aoFechar(); }}>
+      <DialogContent className="sm:max-w-lg">
+        <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); try { await validar.mutateAsync({ versao: versao.id, nota: nota.trim() || null }); aoFechar(); } catch { /* toast */ } }}>
+          <DialogHeader>
+            <DialogTitle>Validar a versão {versao.versao}?</DialogTitle>
+            <DialogDescription>
+              Passa a ser a versão usada em todos os orçamentos e propostas. A versão validada anterior fica substituída. Uma versão validada já não se altera:
+              para mudar valores, cria-se uma versão nova.
+            </DialogDescription>
+          </DialogHeader>
+          <label className="flex flex-col gap-1 text-sm font-medium">Nota (opcional)
+            <textarea rows={3} className={cn(CAMPO, "h-auto py-2")} maxLength={2000} value={nota} onChange={(e) => setNota(e.target.value)} /></label>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={aoFechar}>Cancelar</Button>
+            <Button type="submit" className="gap-1.5" disabled={validar.isPending}><ShieldCheck className="h-4 w-4" aria-hidden="true" />Validar esta versão</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Os grupos de parâmetros da versão, editáveis no rascunho. */
+function Grupos({ versao, editavel }: { versao: VersaoMetodo; editavel: boolean }) {
+  const base = useMemo(() => Object.fromEntries(versao.parametros.map((p) => [p.chave, valorCampo(p.valor)])), [versao]);
+  const [v, setV] = useState<Record<string, string>>(base);
+  const guardar = useGuardarParametros();
+  const grupos = useMemo(() => {
+    const m = new Map<string, ParametroMetodo[]>();
+    for (const p of versao.parametros) m.set(p.grupo, [...(m.get(p.grupo) ?? []), p]);
+    return [...m.entries()];
+  }, [versao]);
+  const mudados = Object.keys(v).filter((k) => v[k] !== base[k]);
+  const invalido = versao.parametros.some((p) => { const t = v[p.chave] ?? ""; const n = num(t); return t.trim() !== "" && (n == null || n < p.minimo || n > p.maximo); });
+
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="bmg-parametros-grupos">
+        {grupos.map(([g, ps], i) => (
+          <section key={g} aria-label={g} className="bmg-cartao bmg-cascata space-y-3 p-5" style={{ "--i": i } as CSSProperties}>
+            <h2 className="text-base font-semibold">{g}</h2>
+            <div className="grid gap-3">
+              {ps.map((p) => <CampoParametro key={p.chave} p={p} valor={v[p.chave] ?? ""} editavel={editavel} aoMudar={(x) => setV((a) => ({ ...a, [p.chave]: x }))} />)}
+            </div>
+          </section>
+        ))}
+      </div>
+      {editavel ? (
+        <div className="sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-3">
+          {mudados.length ? <span className="rounded-md bg-background/90 px-2 text-sm text-muted-foreground">{mudados.length} por guardar</span> : null}
+          <Button type="button" size="lg" className="gap-1.5 shadow-lg" disabled={!mudados.length || invalido || guardar.isPending}
+            onClick={() => guardar.mutate({ versao: versao.id, valores: Object.fromEntries(mudados.map((k) => [k, num(v[k] ?? "")])) })}>
+            <Save className="h-4 w-4" aria-hidden="true" />Guardar parâmetros
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 export function ParametrosPagina() {
-  const idValidado = useId();
+  const [escolhida, setEscolhida] = useState<string | null>(null);
+  const { dados, carregando, emPreparacao, erro, recarregar } = useMetodo(escolhida);
+  const [pacotes, setPacotes] = useState(false);
+  const [validar, setValidar] = useState(false);
+  const criar = useCriarVersaoMetodo();
+  const apagar = useApagarVersaoMetodo();
+  const { confirmar, dialogo } = useConfirmarLead();
 
   useEffect(() => { const antes = document.title; document.title = "Olyvia · Parâmetros do Método BMG"; return () => { document.title = antes; }; }, []);
+
+  if (emPreparacao) return <div data-testid="bmg-parametros"><EmPreparacao texto="O Método BMG ainda não está ligado à base de dados desta empresa." /></div>;
+
+  const v = dados?.versao ?? null;
+  const rascunho = dados?.versoes.find((x) => x.estado === "rascunho") ?? null;
+  const editavel = !!v && v.estado === "rascunho" && !!dados?.pode_editar;
+  const podeValidar = !!v && v.estado === "rascunho" && !!dados?.pode_validar;
 
   return (
     <div className="space-y-6" data-testid="bmg-parametros">
@@ -57,69 +179,128 @@ export function ParametrosPagina() {
         migalha="Orçamento · Método BMG"
         titulo="Parâmetros do Método BMG"
         texto="O orçamento de todas as leads lê só estes valores. Alterar aqui recalcula logo os pacotes e a folha CONTROLO."
-        acoes={<BotaoFase fase={FASE_PARAMETROS} icone={CopyPlus} className="bmg-btn-pri">Nova versão</BotaoFase>}
+        acoes={dados?.pode_editar && !rascunho ? (
+          <Button type="button" size="lg" className="bmg-btn-pri gap-1.5" disabled={criar.isPending}
+            onClick={() => criar.mutate({}, { onSuccess: (id) => { if (id) setEscolhida(id); } })}>
+            <CopyPlus className="h-4 w-4" aria-hidden="true" />Nova versão
+          </Button>
+        ) : dados?.pode_editar && rascunho && v?.id !== rascunho.id ? (
+          <Button type="button" size="lg" variant="outline" className="gap-1.5" onClick={() => setEscolhida(rascunho.id)}>
+            <Pencil className="h-4 w-4" aria-hidden="true" />Abrir o rascunho (v{rascunho.versao})
+          </Button>
+        ) : null}
       />
 
-      <NotaApoio icone={TriangleAlert}>
-        <b className="font-semibold text-foreground">Ainda sem parâmetros.</b> Os parâmetros chegam na fase {FASE_PARAMETROS}. Depois, a Direção
-        valida cada versão no fim desta página; enquanto não houver uma versão validada, os orçamentos mostram o aviso.
-      </NotaApoio>
+      {erro ? <ErroLeitura erro={erro} aoTentar={() => recarregar()} /> : null}
+      {carregando ? <Carregando texto="A carregar o Método BMG…" /> : null}
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="bmg-parametros-grupos">
-        {GRUPOS_PARAMETROS.map((g, i) => (
-          <section key={g.titulo} aria-label={g.titulo} className="bmg-cartao bmg-cascata space-y-3 p-5" style={{ "--i": i } as CSSProperties}>
-            <h2 className="text-base font-semibold">{g.titulo}</h2>
-            <div className="grid gap-3">
-              {g.parametros.map((p) => <CampoParametro key={p.chave} p={p} />)}
+      {dados && !dados.validada ? (
+        <NotaApoio icone={TriangleAlert}>
+          <b className="font-semibold text-foreground">Ainda não há uma versão validada pela Direção.</b> Os orçamentos usam o rascunho e mostram
+          «valores de exemplo»; nenhuma proposta sai assim.
+        </NotaApoio>
+      ) : null}
+
+      {dados && !v ? (
+        <NotaApoio icone={TriangleAlert}>
+          <b className="font-semibold text-foreground">Ainda sem versões.</b> {dados.pode_editar ? "Crie a primeira com «Nova versão»." : "Quem gere o Método BMG cria a primeira versão."}
+        </NotaApoio>
+      ) : null}
+
+      {v ? (
+        <>
+          <div className="flex flex-wrap items-center gap-2 text-sm" aria-live="polite">
+            <span>A ver a <b>versão {v.versao}</b></span>
+            <Estado tom={TOM_ESTADO_VERSAO[v.estado]}>{ROTULO_ESTADO_VERSAO[v.estado]}</Estado>
+            {v.id === dados?.em_vigor ? <Estado tom="info">Em vigor nos orçamentos</Estado> : null}
+            {v.demo ? <Estado tom="sem">Demonstração</Estado> : null}
+            {v.em_falta > 0 ? <Estado tom="mau">{v.em_falta} por preencher</Estado> : null}
+            {escolhida ? <button type="button" className="font-semibold text-primary underline underline-offset-2" onClick={() => setEscolhida(null)}>Ver a versão em vigor</button> : null}
+          </div>
+          {v.estado !== "rascunho" ? <p className="text-sm text-muted-foreground">Uma versão {ROTULO_ESTADO_VERSAO[v.estado].toLowerCase()} não se altera: para mudar valores, crie uma versão nova (copia a validada).</p> : null}
+
+          <Grupos key={`${v.id}-${v.parametros.map((p) => p.valor).join("|")}`} versao={v} editavel={editavel} />
+
+          <Seccao titulo="Composição dos pacotes"
+            texto="O FM entra sempre. «Automática»: Good leva o 1.º serviço pedido pela lead, Better os dois primeiros, Best todos. Cada lead pode ainda ajustar os seus pacotes."
+            acoes={editavel ? <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => setPacotes(true)}><Pencil className="h-4 w-4" aria-hidden="true" />Editar pacotes</Button> : null}>
+            <div className="grid gap-3 md:grid-cols-3" role="list" aria-label="Composição dos pacotes">
+              {PACOTES_METODO.map((n) => {
+                const p = v.pacotes.find((x) => x.nivel === n);
+                return (
+                  <article key={n} role="listitem" data-pacote={n} className="bmg-cartao space-y-2 p-4">
+                    <h3 className="font-semibold">{p?.nome ?? n}{p && p.nome !== n ? <span className="text-sm font-normal text-muted-foreground"> ({n})</span> : null}</h3>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="bmg-chip e-gest">Facility Management</span>
+                      {!p ? <span className="text-sm text-muted-foreground">Ainda sem composição definida.</span>
+                        : p.modo === "automatica" ? <span className="text-sm text-muted-foreground">+ {DESCRICAO_AUTOMATICA[n]}</span>
+                          : p.servicos.length ? SERVICOS_PACOTE.filter((s) => p.servicos.includes(s.codigo)).map((s) => <ChipEmpresa key={s.codigo} nome={s.empresa} />)
+                            : <span className="text-sm text-muted-foreground">Só FM</span>}
+                    </div>
+                    <p className="text-sm text-muted-foreground">{p?.descricao || "—"}</p>
+                  </article>
+                );
+              })}
             </div>
-          </section>
-        ))}
-      </div>
+          </Seccao>
 
-      <Seccao titulo="Composição dos pacotes"
-        texto="O FM entra sempre. «Automática»: Good leva o 1.º serviço pedido pela lead, Better os dois primeiros, Best todos. Cada lead pode ainda ajustar os seus pacotes."
-        acoes={<BotaoFase fase={FASE_PARAMETROS} icone={Pencil} tamanho="sm" variante="outline">Editar pacotes</BotaoFase>}>
-        <div className="grid gap-3 md:grid-cols-3" role="list" aria-label="Composição dos pacotes">
-          {PACOTES_METODO.map((n) => (
-            <article key={n} role="listitem" data-pacote={n} className="bmg-cartao space-y-2 p-4">
-              <h3 className="font-semibold">{n}</h3>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="bmg-chip e-gest">Facility Management</span>
-                <span className="text-sm text-muted-foreground">+ {DESCRICAO_AUTOMATICA[n]}</span>
-              </div>
-              <p className="text-sm text-muted-foreground">Ainda sem composição definida.</p>
-            </article>
-          ))}
-        </div>
-        <p className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-          <span>Serviços que um pacote pode levar além do FM:</span>
-          {SERVICOS_PACOTE.map((s) => <ChipEmpresa key={s.codigo} nome={s.empresa} className="whitespace-nowrap" />)}
-          <span className="sr-only">({SERVICOS_PACOTE.map((s) => `${s.codigo} ${s.nome}`).join(", ")})</span>
-        </p>
-      </Seccao>
+          <Seccao titulo="Validação" texto="Enquanto não houver uma versão validada, os ecrãs de orçamento mostram o aviso. Só a Direção valida."
+            acoes={(
+              <>
+                {podeValidar ? <Button type="button" size="sm" className="gap-1.5" onClick={() => setValidar(true)}><ShieldCheck className="h-4 w-4" aria-hidden="true" />Validar esta versão</Button> : null}
+                {editavel ? (
+                  <Button type="button" size="sm" variant="outline" className="gap-1.5 text-destructive" disabled={apagar.isPending}
+                    onClick={() => confirmar({
+                      titulo: `Apagar o rascunho v${v.versao}?`, texto: "Os valores e a composição deste rascunho perdem-se. As versões validadas ficam iguais.",
+                      acao: "Apagar rascunho", perigo: true, aoConfirmar: () => apagar.mutate({ versao: v.id }, { onSuccess: () => setEscolhida(null) }),
+                    })}>
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />Apagar rascunho
+                  </Button>
+                ) : null}
+              </>
+            )}>
+            <div className="bmg-cartao grid gap-3 p-5 sm:grid-cols-3">
+              <div><p className="text-sm font-medium">Estado</p><p><Estado tom={TOM_ESTADO_VERSAO[v.estado]}>{v.estado === "rascunho" ? "Por validar" : ROTULO_ESTADO_VERSAO[v.estado]}</Estado></p></div>
+              <div><p className="text-sm font-medium">Validado por</p><p className="text-sm">{v.validado_por_nome ?? "—"}</p></div>
+              <div><p className="text-sm font-medium">Data</p><p className="text-sm">{fDataHora(v.validado_em)}</p></div>
+              {v.nota ? <p className="text-sm text-muted-foreground sm:col-span-3">Nota: {v.nota}</p> : null}
+              {v.estado === "rascunho" && !dados?.pode_validar ? <p className="text-sm text-muted-foreground sm:col-span-3">Só a Direção valida uma versão.</p> : null}
+            </div>
+          </Seccao>
+        </>
+      ) : null}
 
-      <Seccao titulo="Validação" texto="Enquanto não estiver marcado, os ecrãs de orçamento mostram o aviso. Só a Direção valida; uma versão validada já não se altera (muda-se com uma nova versão)."
-        acoes={<BotaoFase fase={FASE_PARAMETROS} icone={ShieldCheck} tamanho="sm" variante="outline">Validar esta versão</BotaoFase>}>
-        <div className="bmg-cartao space-y-3 p-5">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <CampoValidacao rotulo="Validado por" tipo="text" />
-            <CampoValidacao rotulo="Data" tipo="date" />
-          </div>
-          <div className="flex items-center gap-2">
-            <input id={idValidado} type="checkbox" disabled checked={false} readOnly className="h-4 w-4 cursor-not-allowed" />
-            <label htmlFor={idValidado} className="text-sm font-medium text-muted-foreground">Valores validados pela Direção</label>
-          </div>
-        </div>
-      </Seccao>
+      {dados?.versoes.length ? (
+        <Seccao titulo="Versões" texto="Cada versão nasce em rascunho e fica em vigor quando a Direção a valida; a anterior passa a substituída. Cada orçamento guarda a versão com que foi calculado.">
+          <Tabela>
+            <Table aria-label="Versões dos parâmetros do Método BMG">
+              <TableHeader><TableRow>{COLUNAS_VERSOES.map((c, k) => <TableHead key={k}>{c || <span className="sr-only">Ações</span>}</TableHead>)}</TableRow></TableHeader>
+              <TableBody>
+                {dados.versoes.map((x) => (
+                  <TableRow key={x.id} data-versao={x.versao} className={cn(x.id === v?.id && "bg-muted/50")}>
+                    <TableCell className="bmg-num font-semibold">v{x.versao}{x.demo ? <span className="ml-1 text-xs font-normal text-muted-foreground">(demonstração)</span> : null}</TableCell>
+                    <TableCell><Estado tom={TOM_ESTADO_VERSAO[x.estado]}>{ROTULO_ESTADO_VERSAO[x.estado]}</Estado></TableCell>
+                    <TableCell>{x.validado_por_nome ?? "—"}</TableCell>
+                    <TableCell>{fData(x.validado_em)}</TableCell>
+                    <TableCell className="max-w-[280px] truncate" title={x.nota ?? undefined}>{x.nota ?? "—"}</TableCell>
+                    <TableCell>
+                      {x.id !== v?.id ? (
+                        <Button type="button" size="sm" variant="outline" className="gap-1.5" aria-label={`Ver a versão ${x.versao}`} onClick={() => setEscolhida(x.id)}>
+                          <Eye className="h-4 w-4" aria-hidden="true" />Ver
+                        </Button>
+                      ) : <span className="text-xs text-muted-foreground">A ver</span>}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </Tabela>
+        </Seccao>
+      ) : null}
 
-      <Seccao titulo="Versões" texto="Cada versão nasce em rascunho e fica em vigor quando a Direção a valida; a anterior passa a substituída. Cada orçamento guarda a versão com que foi calculado.">
-        <TabelaVazia
-          rotulo="Versões dos parâmetros do Método BMG"
-          colunas={COLUNAS_VERSOES}
-          titulo="Ainda sem versões dos parâmetros."
-          texto={`As versões chegam na fase ${FASE_PARAMETROS}.`}
-        />
-      </Seccao>
+      {pacotes && v ? <DialogoPacotes versao={v} aoFechar={() => setPacotes(false)} /> : null}
+      {validar && v ? <DialogoValidar versao={v} aoFechar={() => setValidar(false)} /> : null}
+      {dialogo}
     </div>
   );
 }

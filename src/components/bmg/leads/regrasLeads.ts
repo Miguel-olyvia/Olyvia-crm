@@ -1,20 +1,40 @@
 // BMG-Services (16/12): as regras e os textos fixos da jornada comercial das Leads de edifícios, tirados do protótipo aprovado
-// (vault/olyvia-edificios/index.html: ETAPAS, RESULTADOS, LEAD_TABS, ICP_Q, SQL_Q, AREAS_MAN, SLIDES). Só estrutura e regras do
-// manual: nenhum dado de exemplo. As leads (tabelas, etapas, ficha de levantamento, orçamento) chegam na fase 2.
+// (vault/olyvia-edificios/index.html: ETAPAS, RESULTADOS, LEAD_TABS, SLIDES) e das chaves do servidor (fase 2,
+// 20270163010000_bmg_leads.sql). Aqui só rótulos e contas de apresentação: quem decide se a lead avança, se ganha ou se o
+// orçamento se calcula é o servidor.
+import type {
+  ClassificacaoLead, CodigoServico, CorSemaforo, EstadoChecklist, EtapaLead, ResultadoLead,
+} from "@/hooks/bmg/tiposF2";
 
-/** A fase em que as leads de edifícios chegam (plano-implementacao-rh-pessoas.md). */
-export const FASE_LEADS = 2;
-
-/** As 11 etapas da jornada, pela ordem do manual. */
+/** As 11 etapas da jornada, pela ordem do manual (chave do servidor e rótulo). */
+export const CHAVES_ETAPAS: readonly EtapaLead[] = [
+  "entrada", "mql", "r1", "sql", "visita_levantamento", "diagnostico", "orcamento", "proposta", "r2", "followup_r3", "fecho",
+];
 export const ETAPAS = [
   "Entrada", "MQL", "R1", "SQL", "Visita de levantamento", "Diagnóstico", "Orçamento", "Proposta", "R2", "Follow-up / R3", "Fecho",
 ] as const;
+export const ROTULO_ETAPA = Object.fromEntries(CHAVES_ETAPAS.map((k, i) => [k, ETAPAS[i]])) as Record<EtapaLead, string>;
+export const rotuloEtapa = (e: string | null | undefined): string => (e ? ROTULO_ETAPA[e as EtapaLead] ?? e : "—");
 
 /** Os resultados do fecho (colunas no fim do funil). */
+export const CHAVES_RESULTADOS: readonly ResultadoLead[] = ["ganha", "perdida", "reativavel"];
 export const RESULTADOS = ["Ganha", "Perdida", "Reativável"] as const;
+export const ROTULO_RESULTADO: Record<ResultadoLead, string> = { ganha: "Ganha", perdida: "Perdida", reativavel: "Reativável" };
 
 /** As colunas do funil: as 11 etapas e os 3 resultados. */
 export const COLUNAS_FUNIL = [...ETAPAS, ...RESULTADOS] as const;
+export const CHAVES_COLUNAS: readonly (EtapaLead | ResultadoLead)[] = [...CHAVES_ETAPAS, ...CHAVES_RESULTADOS];
+
+/** O índice da etapa a partir do qual a coluna mostra o valor mensal (Orçamento em diante, como no protótipo). */
+export const IDX_ORCAMENTO = 6;
+/** O índice da etapa a partir do qual a lead conta como «em proposta ou depois». */
+export const IDX_PROPOSTA = 7;
+export const IDX_R2 = 8;
+export const IDX_FECHO = 10;
+
+export const ROTULO_CLASSIFICACAO: Record<ClassificacaoLead, string> = {
+  nao_qualificada: "Não qualificada", mql: "MQL", sql: "SQL", perdida: "Perdida", reativavel: "Reativável",
+};
 
 /** Os separadores da ficha da lead. */
 export const SEPARADORES_LEAD = [
@@ -27,51 +47,28 @@ export const SEPARADORES_LEAD = [
   { id: "fecho", rotulo: "Fecho" },
 ] as const;
 export type SeparadorLead = (typeof SEPARADORES_LEAD)[number]["id"];
-
-/** O filtro ICP: todas «sim» → MQL; alguma «não» → Não qualificada, com motivo. */
-export const PERGUNTAS_ICP = [
-  "O nicho está no ICP da BMG-Services?",
-  "Dimensão e capacidade financeira compatíveis?",
-  "A necessidade é compatível com os nossos serviços?",
-  "Localização dentro da área de operação (Lisboa ou Porto)?",
-  "O contacto é relevante (decide ou influencia)?",
-] as const;
-
-/** Os critérios SQL na R1: os cinco têm de ser «sim»; só com SQL se agenda a visita de levantamento. */
-export const CRITERIOS_SQL = [
-  "Decisão prevista em 30 a 90 dias",
-  "Há urgência real",
-  "O decisor está envolvido",
-  "Abertura a receber proposta",
-  "Próximo passo definido",
-] as const;
+export const eSeparador = (s: string): s is SeparadorLead => SEPARADORES_LEAD.some((x) => x.id === s);
 
 export const ORIGENS = ["Site", "LinkedIn", "Recomendação", "Parceiro", "Evento", "Prospeção ativa"] as const;
-export const CLASSIFICACOES = ["Não qualificada", "MQL", "SQL", "Perdida", "Reativável"] as const;
 export const DECISORES = ["COO", "CEO", "Facility Manager", "Procurement", "Board"] as const;
 export const NICHOS = [
   "Corporate", "Banca", "Seguradoras", "Hotelaria", "Logística", "Indústria", "Residências estudantes/sénior", "Promotores imobiliários",
   "Parques empresariais", "Embaixadas", "Congressos e feiras", "Stands automóveis",
 ] as const;
 export const NIVEIS = ["Standard", "Premium", "Luxury"] as const;
+export const ESTILOS = [
+  { v: "azulejo", l: "Azulejo" }, { v: "pombalino", l: "Pombalino" }, { v: "moderno", l: "Moderno" }, { v: "vidro", l: "Vidro" },
+] as const;
 
-/** Os serviços (S1 Facility Management está sempre incluído). */
+/** Os serviços (S1 Facility Management está sempre incluído). A empresa que presta cada um quando a lead é ganha. */
 export const SERVICOS_LEAD = [
   { cod: "S1", nome: "Facility Management", empresa: "BMGest", sempre: true },
   { cod: "S2", nome: "Manutenção", empresa: "BM24", nota: "BM24 ou subcontrato" },
   { cod: "S3", nome: "Limpeza", empresa: "BMClean" },
-  { cod: "S4", nome: "Concierge", empresa: "Concierge" },
+  { cod: "S4", nome: "Concierge", empresa: "BMConcierge" },
 ] as const;
-
-/** As 6 áreas de manutenção da ficha de levantamento, com os sistemas de cada uma. */
-export const AREAS_MANUTENCAO: readonly (readonly [string, readonly string[]])[] = [
-  ["Deteção e combate a incêndio", ["Extintores", "Rede de incêndio armada", "Deteção automática (SADI)"]],
-  ["Climatização", ["Chillers / bombas de calor", "Unidades de tratamento de ar", "Split / VRV"]],
-  ["Acessos", ["Elevadores", "Portões e barreiras", "Controlo de acessos"]],
-  ["Elétrica e energia", ["Quadros elétricos", "Posto de transformação", "Grupo gerador", "UPS"]],
-  ["Águas", ["Grupos hidropressores", "Bombas de esgoto", "Tratamento de água / legionela"]],
-  ["Gás", ["Rede de gás", "Caldeiras"]],
-];
+export const NOME_SERVICO: Record<CodigoServico, string> = { S1: "Facility Management", S2: "Manutenção", S3: "Limpeza", S4: "Concierge" };
+export const EMPRESA_SERVICO: Record<CodigoServico, string> = { S1: "BMGest", S2: "BM24", S3: "BMClean", S4: "BMConcierge" };
 
 /** A proposta em 13 diapositivos. */
 export const DIAPOSITIVOS = [
@@ -83,16 +80,28 @@ export const DIAPOSITIVOS = [
 /** Os três pacotes do orçamento. */
 export const PACOTES = ["Good", "Better", "Best"] as const;
 
-/** A cadência de follow-up depois de a proposta ser apresentada na R2 (validade de 30 dias). */
-export const CADENCIA_FOLLOW_UP = [
-  { dias: 3, texto: "Email de follow-up" },
-  { dias: 6, texto: "Chamada ou WhatsApp" },
-  { dias: 9, texto: "Email de follow-up" },
-] as const;
 export const VALIDADE_PROPOSTA_DIAS = 30;
-
-/** As reativações de uma lead Reativável. */
-export const REATIVACOES_MESES = [3, 6, 12] as const;
 
 /** «Visita de levantamento» → «Visita» (a legenda curta das barras do funil). */
 export const rotuloCurto = (etapa: string): string => etapa.split(" ")[0] ?? etapa;
+
+/** O tom do selo de um estado (classes bmg-chip sla-*). */
+export type TomEstado = "bom" | "mau" | "medio" | "info" | "sem";
+
+export const TOM_GATE: Record<EstadoChecklist, TomEstado> = { ok: "bom", falha: "mau", por: "sem" };
+export const TEXTO_GATE: Record<EstadoChecklist, string> = { ok: "cumprido", falha: "falhou", por: "por responder" };
+
+export const SEMAFORO: Record<CorSemaforo, { tom: TomEstado; texto: string }> = {
+  verde: { tom: "bom", texto: "Verde" },
+  amarelo: { tom: "medio", texto: "Amarelo · abaixo do alvo" },
+  vermelho: { tom: "mau", texto: "Vermelho · abaixo do piso" },
+  neutro: { tom: "sem", texto: "Sem dados" },
+};
+
+/** «38,5 %» (pt-PT). */
+export const fPct = (v: number | null | undefined, casas = 1): string =>
+  v == null || !Number.isFinite(Number(v)) ? "—" : `${Number(v).toLocaleString("pt-PT", { maximumFractionDigits: casas })} %`;
+
+/** O texto do pedido de motivo da perda: «preço» sozinho não chega (o servidor recusa com BMG063). */
+export const motivoSoPreco = (m: string): boolean =>
+  ["preco", "preço", "price", "caro"].includes(m.toLocaleLowerCase("pt").replace(/[^\p{L}]/gu, ""));

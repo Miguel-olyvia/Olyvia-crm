@@ -456,6 +456,8 @@ const App = () => (
                         <Route path="/edificios/faturacao" element={<ProtectedRoute permission="bmg.faturacao.ver"><EdificiosGestao key="faturacao" ecra="faturacao" /></ProtectedRoute>} />
                         {/* 16/12: Leads de edifícios (entrada no menu CRM), sem base de dados ainda (fase 2). */}
                         <Route path="/edificios/leads" element={<ProtectedRoute permission="bmg.comercial.ver"><EdificiosGestao key="leads" ecra="leads" /></ProtectedRoute>} />
+                        {/* 16/12 (fase 2): a ficha de cada lead de edifício, antes de /edificios/:id. */}
+                        <Route path="/edificios/leads/:id" element={<ProtectedRoute permission="bmg.comercial.ver"><EdificiosGestao key="lead" ecra="lead" /></ProtectedRoute>} />
                         {/* 16/12: Parâmetros do Método BMG, no menu Catálogo e custos (sem base de dados ainda, fase 2). */}
                         <Route path="/edificios/parametros" element={<ProtectedRoute permission="bmg.metodo.ver"><EdificiosGestao key="parametros" ecra="parametros" /></ProtectedRoute>} />
                         <Route path="/edificios/:id" element={<ProtectedRoute permission="bmg.edificios.ver"><Edificios key="ficha" ecra="ficha" /></ProtectedRoute>} />
