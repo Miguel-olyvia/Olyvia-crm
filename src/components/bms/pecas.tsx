@@ -1,4 +1,4 @@
-// BMLar Beta: as peças visuais comuns dos ecrãs bms_*, na estética do site da BMG (especificação, secção 19): cantos retos, linhas de
+// BMLar Beta: as peças visuais comuns dos ecrãs do BMLar Beta (tabelas bmg_beta_*), na estética do site da BMG (especificação, secção 19): cantos retos, linhas de
 // 1 px, sem sombras, etiquetas em maiúsculas espaçadas, títulos em Jost, botão principal azul com seta. O tema (cores, letras, raio 0)
 // vem de styles/tema-bmg.css com a classe `tema-bmg-site` no <html>.
 import type { ReactNode } from "react";

@@ -473,7 +473,7 @@ const App = () => (
                         <Route path="/edificios/:id" element={<ProtectedRoute permission="bmg.edificios.ver"><Edificios key="ficha" ecra="ficha" /></ProtectedRoute>} />
                       </Route>
                       {/* BMLar Beta (16/12): CRM (Pipeline, Clientes › Edifícios › Ativos), Técnicos e Edifícios onde trabalham. Cada grupo só abre com o seu módulo
-                          bmg_* ligado (GuardaModuloBmg: na Mudelar e no Grupo BMLar volta a /home). Quem lê e quem escreve decide-o a RLS das tabelas bms_*. */}
+                          bmg_* ligado (GuardaModuloBmg: na Mudelar e no Grupo BMLar volta a /home). Quem lê e quem escreve decide-o a RLS das tabelas bmg_beta_*. */}
                       <Route element={<GuardaModuloBmg modulo="bmg_crm"><Outlet /></GuardaModuloBmg>}>
                         <Route path="/bmg/pipeline" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="pipeline" ecra="pipeline" /></ProtectedRoute>} />
                         <Route path="/bmg/clientes" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="clientes" ecra="clientes" /></ProtectedRoute>} />
