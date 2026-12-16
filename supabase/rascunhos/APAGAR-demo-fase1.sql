@@ -12,6 +12,10 @@
 --    manuais), e as linhas de stock desses armazéns/produtos.
 --  · Contadores OC: volta a pôr cada contador no maior número que sobrar (ou apaga-o se não sobrar nenhum).
 --  · bmg_demo_registos fica vazio.
+--  · F3 (16/12, se a Fase 3 estiver aplicada): PRIMEIRO os contratos, avenças, faturas, extras faturados e cobranças com
+--    demo = true ou dos edifícios de demonstração (DEMO-f3.sql e o que se testou em cima), e acerta os contadores CT. Tem de
+--    vir antes das ocorrências e dos edifícios (bmg_fatura_extras → bmg_ocorrencias; bmg_contratos/bmg_faturas →
+--    bmg_edificio_orgs, sem cascata). Para apagar só a F3: f3/APAGAR-demo-f3.sql.
 -- O que NÃO apaga: nada fora disto. Os registos de auditoria (entity_audit_log) das linhas apagadas ficam, como em qualquer
 -- remoção na app.
 --
@@ -37,6 +41,7 @@ DECLARE
   v_grupo uuid; v_arvore uuid[];
   v_eds uuid[]; v_ocs uuid[]; v_whs uuid[]; v_prods uuid[]; v_uoms uuid[]; v_pos uuid[]; v_movs uuid[]; v_stocks uuid[];
   v_fk record; v_n bigint; v_falhas text := '';
+  v_cts uuid[] := '{}'; v_fts uuid[] := '{}';   -- F3
 BEGIN
   IF to_regclass('public.bmg_ocorrencias') IS NULL THEN RAISE EXCEPTION 'A0: faltam as migrações da Fase 1.'; END IF;
   SELECT o.id INTO STRICT v_grupo FROM public.anew_organizations o
@@ -122,6 +127,30 @@ BEGIN
   END IF;
 
   -- ---------------------------------------------------------------- apagar (ordem das FK)
+  -- F3 primeiro: cobranças → extras faturados → avenças → faturas → contratos (atualizações e eventos em cascata)
+  IF to_regclass('public.bmg_contratos') IS NOT NULL THEN
+    v_cts := ARRAY(SELECT id FROM public.bmg_contratos WHERE demo OR edificio_id = ANY (v_eds));
+    v_fts := ARRAY(SELECT id FROM public.bmg_faturas WHERE demo OR edificio_id = ANY (v_eds));
+    IF EXISTS (SELECT 1 FROM public.bmg_contratos WHERE id = ANY (v_cts) AND NOT (organization_id = ANY (v_arvore)))
+       OR EXISTS (SELECT 1 FROM public.bmg_faturas WHERE id = ANY (v_fts) AND NOT (organization_id = ANY (v_arvore))) THEN
+      RAISE EXCEPTION 'A1: há contratos/faturas a apagar fora do Grupo BMLar. Nada foi apagado.';
+    END IF;
+    DELETE FROM public.bmg_cobrancas WHERE fatura_id = ANY (v_fts) OR demo;
+    DELETE FROM public.bmg_fatura_extras WHERE fatura_id = ANY (v_fts) OR ocorrencia_id = ANY (v_ocs) OR demo;
+    DELETE FROM public.bmg_avencas WHERE contrato_id = ANY (v_cts) OR fatura_id = ANY (v_fts) OR demo;
+    DELETE FROM public.bmg_faturas WHERE id = ANY (v_fts);
+    DELETE FROM public.bmg_contratos WHERE id = ANY (v_cts);
+    DELETE FROM public.bmg_contrato_atualizacoes WHERE demo;
+    DELETE FROM public.bmg_contrato_eventos WHERE demo;
+    UPDATE public.bmg_contadores c SET ultimo = coalesce((SELECT max(split_part(k.numero, '-', 3)::integer) FROM public.bmg_contratos k
+                                                           WHERE k.organization_id = c.organization_id AND split_part(k.numero, '-', 2)::integer = c.ano), 0)
+     WHERE c.serie = 'CT';
+    DELETE FROM public.bmg_contadores WHERE serie = 'CT' AND ultimo = 0;
+    IF EXISTS (SELECT 1 FROM public.bmg_contratos WHERE demo) OR EXISTS (SELECT 1 FROM public.bmg_faturas WHERE demo) THEN
+      RAISE EXCEPTION 'V1: ficaram contratos/faturas de demonstração.';
+    END IF;
+  END IF;
+
   DELETE FROM public.bmg_ocorrencia_material WHERE ocorrencia_id = ANY (v_ocs) OR demo;
   DELETE FROM public.stock_movements WHERE id = ANY (v_movs);
   DELETE FROM public.stocks WHERE id = ANY (v_stocks);
