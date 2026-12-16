@@ -36,6 +36,12 @@ vi.mock("@/hooks/bmg/useOcorrencias", () => ({
   },
   usePessoasResumo: () => ({ pessoas: estado.pessoas, carregando: false }),
 }));
+vi.mock("../faturacao/useExtrasFaturacao", () => ({
+  useExtrasFaturacao: (ativo: boolean) => {
+    if (ativo) estado.pedidosOc += 1;
+    return { kpi: ativo ? 4 : null, extras: [], incompleta: false, carregando: false, emPreparacao: false, erro: null, recarregar: vi.fn() };
+  },
+}));
 vi.mock("../agenda/useOcorrenciasPorResolver", () => ({
   MAXIMO_AGENDA: 1000,
   useOcorrenciasPorResolver: () => ({ ocorrencias: estado.ocorrencias, total: estado.ocorrencias.length, carregando: false, emPreparacao: false, erro: null, recarregar: vi.fn() }),

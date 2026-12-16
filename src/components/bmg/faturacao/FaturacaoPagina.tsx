@@ -1,16 +1,18 @@
 // BMG-Services (16/12): Faturação (/edificios/faturacao), com a estrutura do protótipo (vFaturacao): cabeçalho, os 4 KPI, as avenças
 // do mês, os extras fora de contrato, a cobrança por condomínio e as faturas registadas. Decisão: a faturação é SÓ controlo interno
 // — a fatura é emitida no software certificado; aqui marca-se o que já foi faturado (nunca «Emitir fatura»). As tabelas chegam na
-// fase 3: até lá, KPI a «—» e as tabelas com os cabeçalhos e o estado vazio. Única exceção: «Extras por faturar» já vem do servidor
-// (os KPI das ocorrências, bmg_ler_ocorrencias), só para quem vê as ocorrências.
+// fase 3: até lá, KPI a «—» e as tabelas com os cabeçalhos e o estado vazio. Exceção: «Extras por faturar» e a tabela «Extras fora
+// de contrato» já vêm do servidor (bmg_ler_ocorrencias, uma só leitura: o KPI e as linhas com a mesma regra), só para quem vê as
+// ocorrências; «Faturado» fica «Por faturar» até ao registo da fase 3.
 import { useEffect, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { AlarmClock, CalendarDays, CheckCheck, Info, ReceiptText, Wallet } from "lucide-react";
 import { useCompany } from "@/contexts/CompanyContext";
 import { useOrgContextoAtivo } from "@/hooks/useOrgContexto";
-import { useOcorrencias } from "@/hooks/bmg/useOcorrencias";
-import { Cabecalho, KpiRico, PERM_BMG, Seccao, useTemBmg } from "../pecas";
+import { Cabecalho, Carregando, EmPreparacao, ErroLeitura, KpiRico, PERM_BMG, Seccao, useTemBmg } from "../pecas";
 import { BotaoFase, FASE, NotaApoio, TabelaVazia } from "../contratos/pecasSemDados";
+import { COLUNAS_EXTRAS, TabelaExtras } from "./TabelaExtras";
+import { useExtrasFaturacao } from "./useExtrasFaturacao";
 
 const MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
@@ -22,12 +24,6 @@ export function mesCorrente(d: Date = new Date()): { curto: string; longo: strin
 
 const KPI_EXTRAS = { rotulo: "Extras por faturar", icone: ReceiptText, sub: "fora do contrato, com valor", style: { "--i": 2 } as CSSProperties };
 
-/** «Extras por faturar» dos KPI das ocorrências (o mesmo pedido da página Ocorrências). Só se monta para quem vê as ocorrências. */
-function KpiExtrasLido() {
-  const { kpis } = useOcorrencias({ estado: "abertas" }, 0);
-  const n = kpis ? kpis.extras_por_faturar ?? 0 : null;
-  return <KpiRico {...KPI_EXTRAS} valor={n ?? "—"} tom={n ? "alerta" : undefined} />;
-}
 
 export function FaturacaoPagina() {
   const tem = useTemBmg();
@@ -36,6 +32,11 @@ export function FaturacaoPagina() {
   const grupo = tipoNegocio === "gestao_fm";
   const verOcorrencias = tem(PERM_BMG.ocorrenciasVer);
   const mes = mesCorrente();
+  const extras = useExtrasFaturacao(verOcorrencias);
+  const nExtras = verOcorrencias ? extras.kpi : null;
+  const ligOcorrencias = verOcorrencias
+    ? <Link to="/edificios/ocorrencias" className="font-medium underline underline-offset-2">Ocorrências</Link>
+    : "Ocorrências";
 
   useEffect(() => { const antes = document.title; document.title = "Olyvia · Faturação"; return () => { document.title = antes; }; }, []);
 
@@ -53,7 +54,7 @@ export function FaturacaoPagina() {
       <div className="bmg-kpis">
         <KpiRico rotulo={`A faturar em ${mes.curto}`} valor="—" icone={Wallet} sub="avenças do mês" style={{ "--i": 0 } as CSSProperties} />
         <KpiRico rotulo="Por faturar" valor="—" icone={CalendarDays} sub="avenças do mês por marcar" style={{ "--i": 1 } as CSSProperties} />
-        {verOcorrencias ? <KpiExtrasLido /> : <KpiRico {...KPI_EXTRAS} valor="—" />}
+        <KpiRico {...KPI_EXTRAS} valor={nExtras ?? "—"} tom={nExtras ? "alerta" : undefined} />
         <KpiRico rotulo="Em atraso" valor="—" icone={AlarmClock} sub="cobrança vencida" style={{ "--i": 3 } as CSSProperties} />
       </div>
 
@@ -65,10 +66,23 @@ export function FaturacaoPagina() {
       </Seccao>
 
       <Seccao titulo="Extras fora de contrato" texto="Ocorrências marcadas como fora da avença, com orçamento">
-        <TabelaVazia rotulo="Extras fora de contrato" colunas={["Ocorrência", "Edifício", "Empresa", "Estado", "Orçamento", "Faturado"]}
-          titulo="Ainda sem registo de extras faturados."
-          texto={<>Marcar um extra como faturado chega na fase {FASE.faturacao}. Os extras fora de contrato já estão nas{" "}
-            {verOcorrencias ? <Link to="/edificios/ocorrencias" className="font-medium underline underline-offset-2">Ocorrências</Link> : "Ocorrências"}.</>} />
+        {!verOcorrencias ? (
+          <TabelaVazia rotulo="Extras fora de contrato" colunas={COLUNAS_EXTRAS}
+            titulo="Sem acesso às ocorrências."
+            texto="Os extras fora de contrato são ocorrências: aparecem aqui a quem as pode ver." />
+        ) : extras.emPreparacao ? <EmPreparacao />
+          : extras.erro ? <ErroLeitura erro={extras.erro} aoTentar={() => void extras.recarregar()} />
+          : extras.carregando ? <Carregando texto="A ler os extras…" />
+          : (
+            <>
+              <TabelaExtras extras={extras.extras}
+                vazio={{ titulo: "Sem extras por faturar.", texto: <>Os extras são as ocorrências fora do contrato com orçamento, nas {ligOcorrencias}.</> }} />
+              {extras.incompleta ? (
+                <p className="text-xs text-muted-foreground">Há demasiadas ocorrências para ler de uma vez: a lista pode não ter todos os extras do indicador.</p>
+              ) : null}
+              <p className="text-xs text-muted-foreground">Marcar um extra como faturado chega na fase {FASE.faturacao}.</p>
+            </>
+          )}
       </Seccao>
 
       <Seccao titulo="Cobrança por condomínio" texto="Pago ou em atraso, por edifício">
