@@ -45,9 +45,9 @@ export function Tecnicos() {
                     {!ehMae ? <Link to="/rh-exemplo/pessoas" className="font-semibold text-primary underline underline-offset-4">Juntar em Pessoas</Link> : null}
                   </p>
                 ) : (
-                  <ul className="grid gap-px border border-border bg-border sm:grid-cols-2 xl:grid-cols-3">
+                  <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {lista.map((p) => (
-                      <li key={p.id} className="bg-background p-4">
+                      <li key={p.id} className="border border-border bg-card p-4">
                         <p className="break-words font-semibold">{p.nome_completo}</p>
                         <p className="text-sm text-muted-foreground">{[p.cargo, p.local_trabalho].filter(Boolean).join(" · ") || "Sem função definida"}</p>
                         <div className="mt-2 flex flex-wrap gap-x-4 text-sm">

@@ -57,7 +57,7 @@ export function ListaClientes() {
           <ul className="border-t border-border">
             {filtrados.map((c) => (
               <li key={c.id} className="border-b border-border">
-                <Link to={`/bmg/clientes/${c.id}`} className="flex min-h-16 items-center gap-4 py-4 transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-2">
+                <Link to={`/bmg/clientes/${c.id}`} className="flex min-h-16 items-center gap-4 py-4 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-2">
                   <div className="min-w-0 flex-1">
                     <p className="break-words text-lg font-semibold">{c.nome}</p>
                     <p className="text-sm text-muted-foreground">
@@ -128,12 +128,12 @@ export function FichaCliente() {
           {(edificios ?? []).length === 0 ? (
             <p className="text-sm text-muted-foreground">Ainda não há edifícios. Junta a sede, os armazéns e cada morada onde a BMG presta serviço.</p>
           ) : (
-            <ul className="grid gap-px border border-border bg-border sm:grid-cols-2 xl:grid-cols-3">
+            <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {(edificios ?? []).map((e) => {
                 const c = contagem.data?.get(e.id);
                 return (
-                  <li key={e.id} className="bg-background">
-                    <Link to={`/bmg/edificios/${e.id}`} className="flex h-full min-h-11 flex-col gap-2 p-5 transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <li key={e.id} className="border border-border bg-card">
+                    <Link to={`/bmg/edificios/${e.id}`} className="flex h-full min-h-11 flex-col gap-2 p-5 transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       <div className="flex items-start justify-between gap-3">
                         <Building2 className="h-5 w-5 text-primary" aria-hidden="true" />
                         <Chip>{e.sigla}</Chip>

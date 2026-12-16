@@ -4,6 +4,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useCompany } from "@/contexts/CompanyContext";
+import { useOrgContextoEstado } from "@/hooks/useOrgContexto";
 import { toast } from "@/hooks/use-toast";
 import type { Ativo, Cliente, Edificio, Negocio } from "@/lib/bms/tipos";
 
@@ -12,6 +13,25 @@ const db = supabase as any;
 const CHAVE = "bms";
 
 export const useOrgAtivaBms = (): string | null => useCompany().activeCompany?.id ?? null;
+
+/**
+ * O que a empresa ativa vê. A RLS deixa ler tudo o que a pessoa pode ver em QUALQUER das suas empresas (um super admin é membro
+ * das cinco); o ecrã mostra só o da empresa ativa: a mãe (gestao_fm) os seus clientes, edifícios e ativos; uma subempresa só os
+ * ativos de que é responsável e os edifícios onde os tem.
+ */
+function useEscopoBms(): { org: string | null; ehMae: boolean; pronto: boolean } {
+  const org = useOrgAtivaBms();
+  const { contexto, carregado } = useOrgContextoEstado(org);
+  return { org, ehMae: contexto.tipoNegocio === "gestao_fm", pronto: !!org && carregado };
+}
+
+/** Os ids dos edifícios onde a subempresa é responsável por pelo menos um ativo. */
+async function edificiosDaSubempresa(org: string): Promise<string[]> {
+  const linhas = await ler<{ edificio_id: string }[]>(
+    db.from("bms_ativos").select("edificio_id").eq("empresa_responsavel_id", org).is("deleted_at", null),
+  );
+  return [...new Set(linhas.map((l) => l.edificio_id))];
+}
 
 /** Mensagem curta para o utilizador a partir de um erro do PostgREST. */
 export function mensagemErro(e: unknown): string {
@@ -46,18 +66,25 @@ export function useCliente(id: string | undefined) {
   return useQuery({
     queryKey: [CHAVE, org, "cliente", id],
     enabled: !!org && !!id,
-    queryFn: () => ler<Cliente | null>(db.from("bms_clientes").select("*").eq("id", id).is("deleted_at", null).maybeSingle()),
+    queryFn: () =>
+      ler<Cliente | null>(db.from("bms_clientes").select("*").eq("id", id).eq("organization_id", org).is("deleted_at", null).maybeSingle()),
   });
 }
 
 /** Os edifícios de um cliente; sem cliente, todos os que a empresa ativa pode ver. */
 export function useEdificios(clienteId?: string) {
-  const org = useOrgAtivaBms();
+  const { org, ehMae, pronto } = useEscopoBms();
   return useQuery({
-    queryKey: [CHAVE, org, "edificios", clienteId ?? "todos"],
-    enabled: !!org,
-    queryFn: () => {
+    queryKey: [CHAVE, org, ehMae, "edificios", clienteId ?? "todos"],
+    enabled: pronto,
+    queryFn: async () => {
       let q = db.from("bms_edificios").select("*").is("deleted_at", null).order("nome");
+      if (ehMae) q = q.eq("organization_id", org);
+      else {
+        const ids = await edificiosDaSubempresa(org!);
+        if (ids.length === 0) return [] as Edificio[];
+        q = q.in("id", ids);
+      }
       if (clienteId) q = q.eq("cliente_id", clienteId);
       return ler<Edificio[]>(q);
     },
@@ -65,23 +92,29 @@ export function useEdificios(clienteId?: string) {
 }
 
 export function useEdificio(id: string | undefined) {
-  const org = useOrgAtivaBms();
+  const { org, ehMae, pronto } = useEscopoBms();
   return useQuery({
-    queryKey: [CHAVE, org, "edificio", id],
-    enabled: !!org && !!id,
-    queryFn: () => ler<Edificio | null>(db.from("bms_edificios").select("*").eq("id", id).is("deleted_at", null).maybeSingle()),
+    queryKey: [CHAVE, org, ehMae, "edificio", id],
+    enabled: pronto && !!id,
+    queryFn: async () => {
+      if (!ehMae && !(await edificiosDaSubempresa(org!)).includes(id!)) return null;
+      let q = db.from("bms_edificios").select("*").eq("id", id).is("deleted_at", null);
+      if (ehMae) q = q.eq("organization_id", org);
+      return ler<Edificio | null>(q.maybeSingle());
+    },
   });
 }
 
 /** Contagem de ativos por edifício (para as listas). */
 export function useContagemAtivos(edificioIds: string[]) {
-  const org = useOrgAtivaBms();
+  const { org, ehMae, pronto } = useEscopoBms();
   return useQuery({
-    queryKey: [CHAVE, org, "contagem-ativos", [...edificioIds].sort().join(",")],
-    enabled: !!org && edificioIds.length > 0,
+    queryKey: [CHAVE, org, ehMae, "contagem-ativos", [...edificioIds].sort().join(",")],
+    enabled: pronto && edificioIds.length > 0,
     queryFn: async () => {
       const linhas = await ler<{ edificio_id: string; estado: string }[]>(
-        db.from("bms_ativos").select("edificio_id, estado").in("edificio_id", edificioIds).is("deleted_at", null),
+        db.from("bms_ativos").select("edificio_id, estado").in("edificio_id", edificioIds).is("deleted_at", null)
+          .eq(ehMae ? "organization_id" : "empresa_responsavel_id", org),
       );
       const mapa = new Map<string, { total: number; comProblema: number }>();
       for (const l of linhas) {
@@ -96,13 +129,15 @@ export function useContagemAtivos(edificioIds: string[]) {
 }
 
 export function useAtivos(edificioId: string | undefined) {
-  const org = useOrgAtivaBms();
+  const { org, ehMae, pronto } = useEscopoBms();
   return useQuery({
-    queryKey: [CHAVE, org, "ativos", edificioId],
-    enabled: !!org && !!edificioId,
+    queryKey: [CHAVE, org, ehMae, "ativos", edificioId],
+    enabled: pronto && !!edificioId,
     queryFn: () =>
       ler<Ativo[]>(
-        db.from("bms_ativos").select("*").eq("edificio_id", edificioId).is("deleted_at", null).order("piso", { nullsFirst: true }).order("codigo"),
+        db.from("bms_ativos").select("*").eq("edificio_id", edificioId).is("deleted_at", null)
+          .eq(ehMae ? "organization_id" : "empresa_responsavel_id", org)
+          .order("piso", { nullsFirst: true }).order("codigo"),
       ),
   });
 }

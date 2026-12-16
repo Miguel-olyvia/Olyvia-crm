@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { useOrgContexto } from "@/hooks/useOrgContexto";
-import { useAtivos, useEdificio, useGravarAtivo, useOrgAtivaBms, useRetirarAtivo, useSubempresas, type EmpresaGrupo } from "@/hooks/bms/useBms";
+import { useAtivos, useCliente, useEdificio, useGravarAtivo, useOrgAtivaBms, useRetirarAtivo, useSubempresas, type EmpresaGrupo } from "@/hooks/bms/useBms";
 import {
   CRITICIDADES, ESTADOS_ATIVO, NOME_ESTADO, NOME_TIPO, TIPOS_ATIVO, TIPOS_CHAO, USOS_ESPACO, empresaSugerida,
   numeroOuNulo, ouNulo, type Ativo, type Criticidade, type EstadoAtivo, type TipoAtivo,
@@ -27,6 +27,7 @@ export function FichaEdificio() {
   const ehMae = useOrgContexto(org).tipoNegocio === "gestao_fm";
   const { data: edificio, isLoading, error } = useEdificio(id);
   const { data: ativos, isLoading: aCarregarAtivos } = useAtivos(id);
+  const { data: cliente } = useCliente(edificio?.cliente_id);
   const { data: empresas } = useSubempresas();
   const [filtro, setFiltro] = useState<TipoAtivo | "todos">("todos");
   const [aberto, setAberto] = useState<Ativo | "novo" | null>(null);
@@ -50,7 +51,7 @@ export function FichaEdificio() {
         <nav aria-label="Caminho" className="flex flex-wrap items-center text-sm text-muted-foreground">
           <Link to="/bmg/clientes" className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">Clientes</Link>
           <span aria-hidden="true" className="px-1">/</span>
-          <Link to={`/bmg/clientes/${edificio.cliente_id}`} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">Cliente</Link>
+          <Link to={`/bmg/clientes/${edificio.cliente_id}`} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">{cliente?.nome ?? "Cliente"}</Link>
           <span aria-hidden="true" className="px-1">/</span>
           <span className="text-foreground">{edificio.nome}</span>
         </nav>
