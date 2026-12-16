@@ -9,7 +9,8 @@ const item = (to: string) => crm.items.find((i) => i.to === to)!;
 describe("menuConfig: o grupo CRM (Pessoas e Negócios)", () => {
   // 28/10 (noite, Rúben): o Pipeline sai do menu; /pipeline fica pelo endereço
   it("tem Pessoas, Negócios e a fila de submissões, e já não tem Pipeline, Leads nem Clientes", () => {
-    expect(crm.items.map((i) => i.to)).toEqual(["/pessoas", "/negocios", "/leads/pending-submissions"]);
+    // 16/12: «Leads de edifícios» (BMG) depois de Pessoas, só com o módulo bmg_edificios (escondida na Mudelar).
+    expect(crm.items.map((i) => i.to)).toEqual(["/pessoas", "/edificios/leads", "/negocios", "/leads/pending-submissions"]);
   });
 
   it("Pessoas e Negócios pedem pessoas.view e o interruptor da organização", () => {

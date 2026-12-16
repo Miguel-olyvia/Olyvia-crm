@@ -292,10 +292,12 @@ export const menuSections: MenuSection[] = [
     id: "crm",
     icon: UsersRound,
     labelKey: "sidebar.crm",
-    paths: ["/pessoas", "/negocios", "/leads/pending-submissions"],
-    permissions: ["pessoas.view", "platform.pending_submissions.view"],
+    paths: ["/pessoas", "/negocios", "/leads/pending-submissions", "/edificios/leads"],
+    permissions: ["pessoas.view", "platform.pending_submissions.view", "bmg.comercial.ver"],
     items: [
       { to: "/pessoas", icon: UsersRound, labelKey: "sidebar.people", permission: "pessoas.view", requiresNegociosAtivos: true },
+      // BMG-Services (16/12): Leads de edifícios, só com o módulo bmg_edificios (a Mudelar não vê); como no protótipo, depois de Pessoas.
+      { to: "/edificios/leads", icon: Building2, labelKey: "sidebar.edificiosLeads", permission: "bmg.comercial.ver", modulo: "bmg_edificios" },
       // Emylia (decisão 11, 27/10): os Negócios da Emylia desde a lead. 28/10 (noite, Rúben): o Pipeline sai do menu; /pipeline fica pelo endereço
       { to: "/negocios", icon: Target, labelKey: "sidebar.negociosEmylia", permission: "pessoas.view", requiresNegociosAtivos: true, modulo: "negocios" },
       { to: "/leads/pending-submissions", icon: FileText, labelKey: "sidebar.pendingSubmissions", permission: "platform.pending_submissions.view" },

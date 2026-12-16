@@ -72,6 +72,22 @@ describe("menu: o grupo Edifícios", () => {
     expect(sub.items.some((i) => itemNoMapa(i, {}))).toBe(false);
   });
 
+  it("CRM: «Leads de edifícios» entre Pessoas e Submissões Pendentes, com bmg.comercial.ver e só com o módulo", () => {
+    const crm = menuSections.find((s) => s.id === "crm")!;
+    const rotas = crm.items.map((i) => i.to);
+    expect(rotas.indexOf("/edificios/leads")).toBe(rotas.indexOf("/pessoas") + 1);
+    expect(rotas.indexOf("/edificios/leads")).toBeLessThan(rotas.indexOf("/leads/pending-submissions"));
+    const leads = crm.items.find((i) => i.to === "/edificios/leads")!;
+    expect(leads).toMatchObject({ labelKey: "sidebar.edificiosLeads", permission: "bmg.comercial.ver", modulo: "bmg_edificios" });
+    expect(crm.permissions).toContain("bmg.comercial.ver");
+    expect(crm.paths).toContain("/edificios/leads");
+    expect(itemNoMapa(leads, {})).toBe(false);
+    expect(itemNoMapa(leads, { frota: true })).toBe(false);
+    expect(itemNoMapa(leads, { bmg_edificios: true })).toBe(true);
+    expect(rotaBloqueada("/edificios/leads", { frota: true })).toBe("sidebar.edificiosLeads");
+    expect(rotaBloqueada("/edificios/leads", { bmg_edificios: true })).toBeNull();
+  });
+
   it("rotaBloqueada: /edificios/* recusada numa empresa com mapa sem o módulo", () => {
     expect(rotaBloqueada("/edificios/carteira", { frota: true })).toBe("sidebar.edificiosCarteira");
     expect(rotaBloqueada("/edificios/0b6f-uuid", { frota: true })).toBe("sidebar.edificios");
