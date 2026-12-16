@@ -1,6 +1,7 @@
 // BMG-Services (fase 1): o separador Dados da ficha: os dados do edifício (alterar só a dona, permissoes.editar_edificio) e as
 // empresas ligadas com o papel, «desde» e «até» (ligar/desligar só a dona, permissoes.gerir_empresas). Ligar escolhe entre as
-// empresas do utilizador; o servidor confirma que o papel condiz com a empresa (BMG007) e que tem o módulo ligado.
+// empresas do utilizador; o servidor confirma que o papel condiz com a empresa (BMG007) e que tem o módulo ligado. Por fim, os Espaços
+// com os «registos ligados» (no protótipo vivem dentro de Dados).
 import { useState, type FormEvent } from "react";
 import { Link2, Pencil, Unlink } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,8 +20,9 @@ import { usePessoasResumo } from "@/hooks/bmg/useOcorrencias";
 import { ROTULO_ESTADO_EDIFICIO, ROTULO_PAPEL, type EstadoEdificio, type FichaEdificio, type Nivel } from "@/hooks/bmg/tipos";
 import { ChipEmpresa, ChipServico, Seccao, Selo, Tabela, fData } from "../pecas";
 import { useConfirmar } from "./Confirmar";
+import { SeparadorEspacos } from "./SeparadorEspacos";
 
-export function SeparadorDados({ ficha }: { ficha: FichaEdificio }) {
+export function SeparadorDados({ ficha, aoVerNaMaquete }: { ficha: FichaEdificio; aoVerNaMaquete: (espaco: string) => void }) {
   const b = ficha.edificio;
   const mq = b.maquete;
   const [editar, setEditar] = useState(false);
@@ -28,8 +30,8 @@ export function SeparadorDados({ ficha }: { ficha: FichaEdificio }) {
   const desligar = useDesligarEmpresa();
   const { confirmar, dialogo } = useConfirmar();
   return (
-    <div className="space-y-6">
-      <Seccao titulo="Dados do edifício"
+    <div className="space-y-8">
+      <Seccao titulo="Dados do edifício" texto="Pisos, caves, frações, dimensões e estilo redesenham a maquete e o corte."
         acoes={ficha.permissoes?.editar_edificio ? <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => setEditar(true)}><Pencil className="h-4 w-4" aria-hidden="true" />Alterar</Button> : null}>
         <DocInfoGrid className="my-0" items={[
           { label: "Morada", value: b.morada ?? "—" },
@@ -75,6 +77,7 @@ export function SeparadorDados({ ficha }: { ficha: FichaEdificio }) {
           </Table>
         </Tabela>
       </Seccao>
+      <SeparadorEspacos ficha={ficha} aoVerNaMaquete={aoVerNaMaquete} />
       {editar ? <FormDados ficha={ficha} aoFechar={() => setEditar(false)} /> : null}
       {ligar ? <LigarEmpresa ficha={ficha} aoFechar={() => setLigar(false)} /> : null}
       {dialogo}

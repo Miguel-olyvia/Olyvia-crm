@@ -1,7 +1,8 @@
 // BMG-Services (fase 1): o separador Manutenção da ficha: equipamentos (revisões) e inspeções obrigatórias. Cada registo é de uma
 // empresa (BM24, BMClean…): só essa o altera (pode_editar); os outros ficam «só leitura». O custo por visita só aparece com
-// bmg.custos.ver (o servidor já o devolve a null sem a permissão).
-import { useState, type FormEvent } from "react";
+// bmg.custos.ver (o servidor já o devolve a null sem a permissão). Por cima da tabela, a grelha de saúde dos equipamentos (grelhaSaude
+// do protótipo: barra até à revisão e estado) e, nas inspeções, o estado legal pela validade: Em dia, A marcar (≤ 45 dias), Fora de prazo.
+import { useState, type CSSProperties, type FormEvent } from "react";
 import { CalendarClock, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -22,6 +23,43 @@ import {
 } from "@/hooks/bmg/tipos";
 import { ChipEmpresa, Seccao, Selo, SeloSoLeitura, Tabela, Vazio, fData, fEur } from "../pecas";
 import { useConfirmar } from "./Confirmar";
+import { ROTULO_ESTADO_LEGAL, estadoLegalInspecao, revisaoEmAtraso, saudeEquipamento, type EstadoLegal } from "./regrasFicha";
+import "./ficha.css";
+
+const TOM_LEGAL: Record<EstadoLegal, "ok" | "warn" | "bad"> = { em_dia: "ok", a_marcar: "warn", fora_prazo: "bad" };
+
+/** A grelha de saúde: um cartão por equipamento com a barra até à próxima revisão e o estado (abre o equipamento a quem o altera). */
+export function GrelhaSaude({ equipamentos, aoAbrir }: { equipamentos: readonly Equipamento[]; aoAbrir?: (q: Equipamento) => void }) {
+  if (!equipamentos.length) return null;
+  const lista = [...equipamentos].sort((a, b) => String(a.proxima_revisao ?? "9999").localeCompare(String(b.proxima_revisao ?? "9999")));
+  return (
+    <ul className="bmg-saude" aria-label="Saúde dos equipamentos">
+      {lista.map((q, i) => {
+        const sd = saudeEquipamento(q);
+        const atraso = revisaoEmAtraso(q);
+        const corpo = (
+          <>
+            <span className="bmg-se-top"><span className="bmg-se-dot" aria-hidden="true" />{q.tipo ? ROTULO_TIPO_EQUIPAMENTO[q.tipo] : "Equipamento"}</span>
+            <strong>{q.nome}</strong>
+            <span className="sub">{q.espaco_nome ?? "Sem espaço"}</span>
+            <span className="bmg-se-barra" aria-hidden="true"><i style={{ width: `${sd.pct.toFixed(0)}%` }} /></span>
+            <span className="bmg-se-rod">
+              {q.estado ? <Selo tom={TOM_EQ[q.estado]}>{ROTULO_ESTADO_EQUIPAMENTO[q.estado]}</Selo> : <span />}
+              <span className={atraso ? "bmg-txt-alerta" : "text-muted-foreground"}>Revisão {sd.dias === null ? "sem data" : relativoDias(sd.dias)}</span>
+            </span>
+          </>
+        );
+        return (
+          <li key={q.id} className="bmg-cascata" style={{ "--i": i } as CSSProperties}>
+            {aoAbrir && q.pode_editar ? (
+              <button type="button" className={`bmg-se se-${sd.tom} w-full text-left`} onClick={() => aoAbrir(q)} aria-label={`Alterar ${q.nome}`}>{corpo}</button>
+            ) : <div className={`bmg-se se-${sd.tom}`}>{corpo}</div>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
 
 const TOM_EQ: Record<EstadoEquipamento, "ok" | "info" | "bad" | "neutral"> = { operacional: "ok", revisao_agendada: "info", avariado: "bad", fora_servico: "neutral" };
 
@@ -47,11 +85,13 @@ export function SeparadorManutencao({ ficha, verCustos }: { ficha: FichaEdificio
   const apagarInsp = useApagarInspecao();
   const { confirmar, dialogo } = useConfirmar();
   const equipamentos = ficha.equipamentos ?? [];
-  const inspecoes = ficha.inspecoes ?? [];
+  const inspecoes = [...(ficha.inspecoes ?? [])].sort((a, b) => String(a.validade ?? "9999").localeCompare(String(b.validade ?? "9999")));
+  const emAtraso = equipamentos.filter((q) => revisaoEmAtraso(q)).length;
   return (
-    <div className="space-y-6">
-      <Seccao titulo="Equipamentos" texto="Elevadores, bombas, portões, quadros… com a última e a próxima revisão."
+    <div className="space-y-8">
+      <Seccao titulo="Manutenção preventiva" texto={`${equipamentos.length} ${equipamentos.length === 1 ? "equipamento" : "equipamentos"} · ${emAtraso ? `${emAtraso} com revisão em atraso` : "revisões em dia"}`}
         acoes={pode ? <Button type="button" size="sm" className="gap-1.5" onClick={() => setEq({})}><Plus className="h-4 w-4" aria-hidden="true" />Novo equipamento</Button> : null}>
+        <GrelhaSaude equipamentos={equipamentos} aoAbrir={pode ? (q) => setEq(q) : undefined} />
         {!equipamentos.length ? <Vazio titulo="Sem equipamentos registados" icone={CalendarClock} /> : (
           <Tabela>
             <Table>
@@ -89,14 +129,14 @@ export function SeparadorManutencao({ ficha, verCustos }: { ficha: FichaEdificio
           </Tabela>
         )}
       </Seccao>
-      <Seccao titulo="Inspeções obrigatórias" texto="IPO dos elevadores, extintores, gás, eletricidade… com a validade."
+      <Seccao titulo="Inspeções obrigatórias" texto="Elevadores, extintores, gás, eletricidade e AVAC, com a data-limite legal."
         acoes={pode ? <Button type="button" size="sm" className="gap-1.5" onClick={() => setInsp({})}><Plus className="h-4 w-4" aria-hidden="true" />Nova inspeção</Button> : null}>
         {!inspecoes.length ? <Vazio titulo="Sem inspeções registadas" icone={CalendarClock} /> : (
           <Tabela>
             <Table>
               <TableHeader><TableRow>
                 <TableHead>Inspeção</TableHead><TableHead>Equipamento</TableHead><TableHead>Empresa</TableHead><TableHead>Entidade</TableHead>
-                <TableHead>Última</TableHead><TableHead>Validade</TableHead><TableHead><span className="sr-only">Ações</span></TableHead>
+                <TableHead>Última</TableHead><TableHead>Válida até</TableHead><TableHead>Estado</TableHead><TableHead><span className="sr-only">Ações</span></TableHead>
               </TableRow></TableHeader>
               <TableBody>
                 {inspecoes.map((i) => (
@@ -107,6 +147,7 @@ export function SeparadorManutencao({ ficha, verCustos }: { ficha: FichaEdificio
                     <TableCell>{i.entidade_inspetora ?? "—"}</TableCell>
                     <TableCell>{fData(i.ultima)}</TableCell>
                     <TableCell><Prazo data={i.validade} /></TableCell>
+                    <TableCell>{(() => { const e = estadoLegalInspecao(i); return e ? <Selo tom={TOM_LEGAL[e]}>{ROTULO_ESTADO_LEGAL[e]}</Selo> : "—"; })()}</TableCell>
                     <TableCell className="whitespace-nowrap text-right">
                       {i.pode_editar ? (
                         <>
@@ -134,7 +175,7 @@ export function SeparadorManutencao({ ficha, verCustos }: { ficha: FichaEdificio
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
 
-function FormEquipamento({ ficha, inicial, custos, aoFechar }: { ficha: FichaEdificio; inicial: Partial<Equipamento>; custos: boolean; aoFechar: () => void }) {
+export function FormEquipamento({ ficha, inicial, custos, aoFechar }: { ficha: FichaEdificio; inicial: Partial<Equipamento>; custos: boolean; aoFechar: () => void }) {
   const empresas = opcoesEmpresas(ficha);
   const [f, setF] = useState({
     organization_id: inicial.organization_id ?? (empresas.length === 1 ? empresas[0]!.value : ""),

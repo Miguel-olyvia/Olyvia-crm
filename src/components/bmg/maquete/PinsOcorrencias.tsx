@@ -1,20 +1,13 @@
 // BMG-Services (fase 1): os pinos das ocorrências abertas na maquete (atualizarPins/posicionarPins do protótipo), com o <Html> do drei:
-// um botão por ocorrência, no espaço dela, com a cor da prioridade e o texto da prioridade (nunca só cor). Vários no mesmo espaço
+// um botão por ocorrência (pin3d: ponto com pulso), no espaço dela, com a cor da prioridade e a prioridade no rótulo (nunca só cor). Vários no mesmo espaço
 // afastam-se uns dos outros. Seguem o afastamento dos pisos e escondem-se com o corte. Clicar abre a ocorrência.
 import { useRef } from "react";
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import type * as THREE from "three";
-import { TriangleAlert } from "lucide-react";
-import { cn } from "@/lib/utils";
 import { afastamento, pinoVisivel, pinsOrdenados, type Ancora, type Dimensoes, type PinMaquete, type Prioridade } from "./geometria";
 
 export const ROTULO_PRIORIDADE: Record<Prioridade, string> = { alta: "Alta", media: "Média", baixa: "Baixa" };
-const COR: Record<Prioridade, string> = {
-  alta: "bg-destructive text-destructive-foreground",
-  media: "bg-amber-500 text-black",
-  baixa: "bg-sky-600 text-white",
-};
 
 interface Props {
   d: Dimensoes;
@@ -43,14 +36,9 @@ function Pino({ p, a, d, corte, expRef, nome, aoAbrir }: { p: PinMaquete & { k: 
           aria-label={rotulo}
           title={`${p.titulo} · ${nome}`}
           onClick={(e) => { e.stopPropagation(); aoAbrir(p.id); }}
-          className={cn(
-            "grid h-7 w-7 place-items-center rounded-full border-2 border-white shadow-md transition-transform hover:scale-110",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-            COR[p.prioridade],
-          )}
+          className={`bmg-pin3d p-${p.prioridade}`}
         >
-          <TriangleAlert className="h-3.5 w-3.5" aria-hidden="true" />
-          <span className="sr-only">{ROTULO_PRIORIDADE[p.prioridade]}</span>
+          <i aria-hidden="true" />
         </button>
       </Html>
     </group>

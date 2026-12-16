@@ -12,7 +12,7 @@ export function MaqueteSegura({ alternativa, ...props }: MaqueteEdificioProps & 
   if (!temWebGL()) {
     return (
       <div className="space-y-3">
-        <p role="status" className="rounded-md border bg-card px-3 py-2 text-sm">Este navegador não desenha 3D (WebGL). Mostramos os níveis do edifício em lista.</p>
+        <p role="status" className="rounded-xl border bg-card px-3 py-2 text-sm">Não foi possível carregar o motor 3D neste navegador. Mostramos a vista em corte.</p>
         {alternativa}
       </div>
     );
@@ -20,7 +20,7 @@ export function MaqueteSegura({ alternativa, ...props }: MaqueteEdificioProps & 
   const { Maquete } = m;
   return (
     <Falha3D key={m.n} alternativa={alternativa} tentarDeNovo={() => setM((x) => ({ Maquete: novaMaquete(), n: x.n + 1 }))}>
-      <Suspense fallback={<p role="status" className="grid h-[360px] place-items-center rounded-lg border bg-muted text-[15px] text-muted-foreground">A construir a maquete…</p>}>
+      <Suspense fallback={<p role="status" className="bmg-m3d-carregar"><span className="bmg-esq-3d" aria-hidden="true" />A construir a maquete…</p>}>
         <Maquete {...props} />
       </Suspense>
     </Falha3D>

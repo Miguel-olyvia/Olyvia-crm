@@ -1,8 +1,7 @@
-// BMG-Services (fase 1): o corte por níveis e o afastamento dos pisos da maquete (definirCorte e o botão «Explodir pisos» do
-// protótipo). Controlo nativo (input range) com o valor dito em texto: «Tudo», «R/C», «Cave 1», «Piso 3». Fica fora do Canvas.
+// BMG-Services (fase 1): «Explodir pisos» e «Cortar pisos» da barra de vidro da maquete (definirCorte e o botão do protótipo).
+// Controlo nativo (input range) com o valor dito em texto: «Tudo», «R/C», «Cave 1», «Piso 3». Fica fora do Canvas.
 import { useId } from "react";
 import { Layers } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { normalizarCorte, rotuloCorte, valorDoCorte, type Dimensoes } from "./geometria";
 
 export function CorteNiveis({ d, corte, aoCortar, explodir, aoExplodir }: {
@@ -15,12 +14,12 @@ export function CorteNiveis({ d, corte, aoCortar, explodir, aoExplodir }: {
   const id = useId();
   const texto = rotuloCorte(d, corte);
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <Button type="button" size="sm" variant={explodir ? "default" : "outline"} aria-pressed={explodir} className="gap-1.5" onClick={() => aoExplodir(!explodir)}>
+    <div className="bmg-m3d-grupo">
+      <button type="button" className="bmg-m3d-b" aria-pressed={explodir} onClick={() => aoExplodir(!explodir)}>
         <Layers className="h-4 w-4" aria-hidden="true" />Explodir pisos
-      </Button>
-      <div className="flex items-center gap-2 text-sm">
-        <label htmlFor={id} className="whitespace-nowrap text-muted-foreground">Cortar pisos</label>
+      </button>
+      <span className="bmg-m3d-campo">
+        <label htmlFor={id}>Cortar pisos</label>
         <input
           id={id}
           type="range"
@@ -30,10 +29,9 @@ export function CorteNiveis({ d, corte, aoCortar, explodir, aoExplodir }: {
           value={valorDoCorte(d, corte)}
           aria-valuetext={texto}
           onChange={(e) => aoCortar(normalizarCorte(d, Number(e.target.value)))}
-          className="h-6 w-36 cursor-pointer accent-[hsl(var(--primary))]"
         />
-        <output htmlFor={id} className="min-w-[4.5rem] font-medium tabular-nums">{texto}</output>
-      </div>
+        <output htmlFor={id}>{texto}</output>
+      </span>
     </div>
   );
 }

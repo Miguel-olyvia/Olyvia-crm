@@ -1,5 +1,6 @@
-// BMG-Services (fase 1): o separador Espaços da ficha: a lista (pela ordem da maquete), criar/alterar (nome, tipo, nível, notas) e
-// apagar com confirmação. Só a dona (permissoes.editar_espacos). Apagar deixa as ocorrências/equipamentos «Sem espaço».
+// BMG-Services (fase 1): os Espaços da ficha (dentro do separador Dados, como no protótipo): a lista pela ordem da maquete com os
+// «registos ligados» (ocorrências e equipamentos do espaço), criar/alterar (nome, tipo, nível, notas) e apagar com confirmação.
+// Só a dona (permissoes.editar_espacos). Apagar deixa as ocorrências/equipamentos «Sem espaço».
 import { useState, type FormEvent } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,24 +21,25 @@ export function SeparadorEspacos({ ficha, aoVerNaMaquete }: { ficha: FichaEdific
   const apagar = useApagarEspaco();
   const { confirmar, dialogo } = useConfirmar();
   const lista = espacosOrdenados(ficha.espacos ?? []);
-  const nOc = (id: string) => (ficha.ocorrencias ?? []).filter((o) => o.espaco_id === id && o.estado !== "resolvida").length;
+  const nLig = (id: string) => (ficha.ocorrencias ?? []).filter((o) => o.espaco_id === id).length + (ficha.equipamentos ?? []).filter((q) => q.espaco_id === id).length;
   return (
-    <Seccao titulo="Espaços" texto="Os pisos, as caves e as zonas técnicas do edifício. Cada ocorrência e cada equipamento ficam num espaço."
+    <Seccao titulo="Espaços" texto="Caves, pisos, cobertura e zonas técnicas que aparecem na maquete e no corte."
       acoes={pode ? <Button type="button" size="sm" className="gap-1.5" onClick={() => setForm({})}><Plus className="h-4 w-4" aria-hidden="true" />Novo espaço</Button> : null}>
       {!lista.length ? <Vazio titulo="Sem espaços" /> : (
         <Tabela>
           <Table>
             <TableHeader><TableRow>
-              <TableHead>Espaço</TableHead><TableHead>Tipo</TableHead><TableHead className="text-right">Nível</TableHead>
-              <TableHead className="text-right">Ocorrências abertas</TableHead><TableHead><span className="sr-only">Ações</span></TableHead>
+              <TableHead>Nome</TableHead><TableHead>Tipo</TableHead><TableHead className="text-right">Nível</TableHead>
+              <TableHead className="text-right">Registos ligados</TableHead><TableHead>Notas</TableHead><TableHead><span className="sr-only">Ações</span></TableHead>
             </TableRow></TableHeader>
             <TableBody>
               {lista.map((s) => (
                 <TableRow key={s.id}>
-                  <TableCell><b className="font-semibold">{s.nome}</b>{s.notas ? <span className="block text-xs text-muted-foreground">{s.notas}</span> : null}</TableCell>
+                  <TableCell><b className="font-semibold">{s.nome}</b></TableCell>
                   <TableCell>{ROTULO_TIPO_ESPACO[s.tipo] ?? s.tipo}</TableCell>
                   <TableCell className="text-right tabular-nums">{s.nivel ?? "—"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{nOc(s.id) || "—"}</TableCell>
+                  <TableCell className="text-right tabular-nums">{nLig(s.id)}</TableCell>
+                  <TableCell className="max-w-[260px] truncate text-muted-foreground" title={s.notas ?? undefined}>{s.notas || "—"}</TableCell>
                   <TableCell className="whitespace-nowrap text-right">
                     <Button type="button" size="sm" variant="ghost" onClick={() => aoVerNaMaquete(s.id)}>Ver na maquete</Button>
                     {pode ? (
@@ -62,7 +64,7 @@ export function SeparadorEspacos({ ficha, aoVerNaMaquete }: { ficha: FichaEdific
   );
 }
 
-function FormEspaco({ edificioId, inicial, aoFechar }: { edificioId: string; inicial: Partial<Espaco>; aoFechar: () => void }) {
+export function FormEspaco({ edificioId, inicial, aoFechar }: { edificioId: string; inicial: Partial<Espaco>; aoFechar: () => void }) {
   const [f, setF] = useState({ nome: inicial.nome ?? "", tipo: (inicial.tipo ?? "outro") as TipoEspaco, nivel: inicial.nivel != null ? String(inicial.nivel) : "", notas: inicial.notas ?? "" });
   const [erros, setErros] = useState<Record<string, string>>({});
   const guardar = useGuardarEspaco();

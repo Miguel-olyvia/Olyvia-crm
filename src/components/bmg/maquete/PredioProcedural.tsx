@@ -19,6 +19,8 @@ export interface PredioProps {
   expRef: React.MutableRefObject<number>;
   aoEscolherEspaco?: (id: string) => void;
   aoPassar?: (id: string | null) => void;
+  /** Na qualidade Baixa o vidro deixa de usar transmissão (poupa uma passagem de render; vidroQ do protótipo). */
+  qualidade?: "alta" | "media" | "baixa";
 }
 
 const visivelReal = (o: THREE.Object3D | null): boolean => {
@@ -35,7 +37,7 @@ export function assinaturaMaquete(b: EdificioMaquete, espacos: readonly EspacoMa
     espacos.map((s) => [s.id, s.nome, s.tipo, s.nivel])]);
 }
 
-export function PredioProcedural({ edificio, espacos, corte, explodir, raioX, noite, expRef, aoEscolherEspaco, aoPassar }: PredioProps) {
+export function PredioProcedural({ edificio, espacos, corte, explodir, raioX, noite, expRef, aoEscolherEspaco, aoPassar, qualidade = "alta" }: PredioProps) {
   const gl = useThree((s) => s.gl);
   const invalidate = useThree((s) => s.invalidate);
   const assinatura = assinaturaMaquete(edificio, espacos);
@@ -57,6 +59,12 @@ export function PredioProcedural({ edificio, espacos, corte, explodir, raioX, no
 
   useEffect(() => { invalidate(); }, [corte, explodir, raioX, invalidate]);
 
+  useEffect(() => {
+    const m = predio.matVidro, b = qualidade === "baixa";
+    m.transmission = b ? 0 : 0.92; m.transparent = b; m.opacity = b ? 0.38 : 1; m.depthWrite = !b; m.needsUpdate = true;
+    invalidate();
+  }, [predio, qualidade, invalidate]);
+
   useFrame((_, dt) => {
     const alvo = explodir ? 1 : 0;
     const atual = expRef.current;
@@ -74,6 +82,7 @@ export function PredioProcedural({ edificio, espacos, corte, explodir, raioX, no
       n.grupo.visible = nivelVisivel(n.L, corte);
       // o nível do corte fica sem fachada, para se ver a planta
       n.casca.visible = !(corte !== null && n.L === corte);
+      if (n.detalhes) n.detalhes.visible = n.casca.visible && !fantasma;
     }
     predio.cobertura.grupo.position.y = afastamento(d, predio.cobertura.idx, exp);
     predio.cobertura.grupo.visible = corte === null;

@@ -45,7 +45,11 @@ export interface FachadaDesenhada {
   luz: HTMLCanvasElement;
   /** O centro (m, a partir do meio da fachada) de cada varanda da frente. */
   varandas: number[];
+  /** As janelas desenhadas (m: x do centro a partir da esquerda da face, y do peitoril, largura, altura, tipo) para a caixilharia em relevo. */
+  jan: JanelaDesenhada[];
 }
+
+export interface JanelaDesenhada { x: number; y: number; w: number; h: number; t: "pedra" | "alum" }
 
 /** A fachada de uma face do edifício (largura `w` m, altura Hf), no estilo do edifício. */
 export function fachadaCanvas(d: Dimensoes, face: Face, w: number, semente: number): FachadaDesenhada {
@@ -61,6 +65,7 @@ export function fachadaCanvas(d: Dimensoes, face: Face, w: number, semente: numb
   const cor = d.cor;
   const frente = face === "frente", lado = face === "lado";
   const varandas: number[] = [];
+  const jan: JanelaDesenhada[] = [];
   const faixa = (y0: number, hm: number, fill: string) => { x.fillStyle = fill; x.fillRect(0, Y(y0 + hm), cw, hm * k); };
   if (est === "vidro") { x.fillStyle = "#26384a"; x.fillRect(0, 0, cw, ch); }
   else {
@@ -114,6 +119,7 @@ export function fachadaCanvas(d: Dimensoes, face: Face, w: number, semente: numb
   };
   const janela = (cxm: number, fy: number, ww: number, wh: number, sill: number, tipo: "pedra" | "alum") => {
     const x0 = (cxm - ww / 2) * k, y0 = Y(fy + sill + wh), W = ww * k, Hh = wh * k;
+    jan.push({ x: cxm, y: fy + sill, w: ww, h: wh, t: tipo });
     if (tipo === "pedra") {
       const f = 0.17 * k;
       x.fillStyle = "#efe6d3"; x.fillRect(x0 - f, y0 - f * 1.4, W + 2 * f, Hh + f * 1.4);
@@ -192,7 +198,7 @@ export function fachadaCanvas(d: Dimensoes, face: Face, w: number, semente: numb
   const gg = x.createLinearGradient(0, ch * 0.75, 0, ch);
   gg.addColorStop(0, "rgba(40,30,20,0)"); gg.addColorStop(1, "rgba(40,30,20,.16)");
   x.fillStyle = gg; x.fillRect(0, ch * 0.75, cw, ch * 0.25);
-  return { cor: c, luz: e, varandas };
+  return { cor: c, luz: e, varandas, jan };
 }
 
 /** A planta de um nível: frações com soalho, átrio em xadrez, garagem com lugares, arrecadações; elevador e escadas. */
@@ -254,9 +260,30 @@ export function plantaCanvas(o: { W: number; D: number; zonas: readonly Zona[]; 
   return c;
 }
 
-/** Texturas simples que se repetem: calçada, asfalto, telha, ardósia, cascalho. */
-export function simplesCanvas(tipo: "calcada" | "asfalto" | "telha" | "ardosia" | "cascalho", seed: number): HTMLCanvasElement {
+/** Texturas simples que se repetem: calçada, asfalto, telha, ardósia, cascalho; as janelas dos vizinhos e do elétrico (e as acesas). */
+export function simplesCanvas(
+  tipo: "calcada" | "asfalto" | "telha" | "ardosia" | "cascalho" | "vizinho" | "vizinho-e" | "bonde" | "bonde-e",
+  seed: number,
+): HTMLCanvasElement {
   const r = rng(seed);
+  if (tipo === "vizinho" || tipo === "vizinho-e") {
+    const s = 256, c = cv(s, s), x = c.getContext("2d")!, em = tipo === "vizinho-e";
+    x.fillStyle = em ? "#000" : "#ffffff"; x.fillRect(0, 0, s, s);
+    for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+      const lit = r() < 0.35;
+      if (em) { if (lit) { x.fillStyle = "rgba(255,205,140,.9)"; x.fillRect(i * 64 + 20, j * 64 + 18, 24, 30); } continue; }
+      x.fillStyle = "#6f8199"; x.fillRect(i * 64 + 20, j * 64 + 18, 24, 30);
+      x.fillStyle = "rgba(0,0,0,.12)"; x.fillRect(i * 64 + 18, j * 64 + 48, 28, 3);
+    }
+    return c;
+  }
+  if (tipo === "bonde" || tipo === "bonde-e") {
+    const c = cv(512, 64), x = c.getContext("2d")!, em = tipo === "bonde-e";
+    x.fillStyle = em ? "#000" : "#f4efe1"; x.fillRect(0, 0, 512, 64);
+    for (let i = 0; i < 10; i++) { x.fillStyle = em ? "rgba(255,214,150,.95)" : "#2d3a48"; x.fillRect(18 + i * 49, 10, 38, 40); }
+    if (!em) { x.fillStyle = "#ffc21a"; x.fillRect(0, 56, 512, 8); }
+    return c;
+  }
   if (tipo === "calcada") {
     const s = 512, c = cv(s, s), x = c.getContext("2d")!;
     x.fillStyle = "#d8d2c6"; x.fillRect(0, 0, s, s);
@@ -294,5 +321,37 @@ export function simplesCanvas(tipo: "calcada" | "asfalto" | "telha" | "ardosia" 
   const s = 256, c = cv(s, s), x = c.getContext("2d")!;
   x.fillStyle = "#b9b6ae"; x.fillRect(0, 0, s, s);
   for (let i = 0; i < 4000; i++) { x.fillStyle = misturar("#d8d4ca", "#8d8a83", r()); x.fillRect(r() * s, r() * s, 2 + r() * 2, 2 + r() * 2); }
+  return c;
+}
+
+/** O mapa de normais a partir da luminância de um canvas (Sobel; normalDe do protótipo): o relevo das janelas, frisos e calçada. */
+export function normalDe(src: HTMLCanvasElement, forca: number, max = 1024): HTMLCanvasElement {
+  const esc = Math.min(1, max / Math.max(src.width, src.height));
+  const w = Math.max(2, Math.round(src.width * esc)), h = Math.max(2, Math.round(src.height * esc));
+  const a = cv(w, h), ax = a.getContext("2d", { willReadFrequently: true })!;
+  ax.filter = `blur(${esc < 0.75 ? 0.6 : 1.1}px)`; ax.drawImage(src, 0, 0, w, h); ax.filter = "none";
+  const d = ax.getImageData(0, 0, w, h).data, L = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) L[i] = (d[i * 4]! * 0.299 + d[i * 4 + 1]! * 0.587 + d[i * 4 + 2]! * 0.114) / 255;
+  const lim = (v: number, z: number) => Math.max(0, Math.min(z, v));
+  const at = (x: number, y: number) => L[lim(y, h - 1) * w + lim(x, w - 1)]!;
+  const o = ax.createImageData(w, h), od = o.data;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const dx = (at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1)) - (at(x - 1, y - 1) + 2 * at(x - 1, y) + at(x - 1, y + 1));
+    const dy = (at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1)) - (at(x - 1, y - 1) + 2 * at(x, y - 1) + at(x + 1, y - 1));
+    let nx = -dx * forca, ny = dy * forca, nz = 1;
+    const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l;
+    const i = (y * w + x) * 4;
+    od[i] = (nx * 0.5 + 0.5) * 255; od[i + 1] = (ny * 0.5 + 0.5) * 255; od[i + 2] = (nz * 0.5 + 0.5) * 255; od[i + 3] = 255;
+  }
+  ax.putImageData(o, 0, 0);
+  return a;
+}
+
+/** A sombra de contacto do prédio no chão (um retângulo desfocado; sombraContacto do protótipo). */
+export function sombraContacto(W: number, D: number): HTMLCanvasElement {
+  const pxm = 16, m = 5, w = Math.round((W + 2 * m) * pxm), h = Math.round((D + 2 * m) * pxm), c = cv(w, h), x = c.getContext("2d")!;
+  x.filter = `blur(${Math.round(pxm * 1.4)}px)`;
+  x.fillStyle = "rgba(0,0,0,.55)";
+  x.fillRect(m * pxm - pxm * 0.6, m * pxm - pxm * 0.6, W * pxm + pxm * 1.2, D * pxm + pxm * 1.2);
   return c;
 }
