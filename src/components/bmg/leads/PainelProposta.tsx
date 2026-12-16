@@ -2,12 +2,17 @@
 // «Registar apresentação na R2» (congela o orçamento, validade de 30 dias, follow-up D+3/D+6/D+9; confirmação antes), a validade,
 // o contador D+n e o follow-up. Nunca por email. Fecho: Ganha só na etapa Fecho (confirmação; cria edifício e contratos), Perdida
 // e Reativável em qualquer etapa, reabrir uma reativável, as reativações aos 3, 6 e 12 meses.
-import { useState } from "react";
+// F2d (16/12): o cartão «Portal do cliente» (publicar depois da R2, estado, revogar) e, no Fecho, o «Ganha» pré-preenche o pacote
+// (bmg_ler_proposta_portal.pacote_para_fecho: o aceite no portal, senão o congelado) e mostra o selo «Aceite pelo cliente no portal».
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Building2, Check, CircleDashed, Mail, RotateCcw, ThumbsDown, Trophy, Hourglass, FileText, Presentation, ArrowUpRight } from "lucide-react";
+import { BadgeCheck, Building2, Check, CircleDashed, Mail, RotateCcw, ThumbsDown, Trophy, Hourglass, FileText, Presentation, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { fData, fEur } from "../pecas";
+import { fData, fDataHora, fEur } from "../pecas";
+import { usePropostaPortal } from "@/hooks/bmg/usePropostaPortal";
+import type { NivelPacote } from "@/hooks/bmg/tiposF2";
+import { CartaoPortalProposta } from "./CartaoPortalProposta";
 import { useApresentarProposta, useFecharLead, useMarcarFollowup, useMarcarReativacao, useReabrirLead } from "@/hooks/bmg/useLeads";
 import { rpcProposta, useGravacao, useOtimista } from "./autoGravar";
 import { TextoAuto } from "./camposAuto";
@@ -145,6 +150,7 @@ export function PainelProposta({ d, irPara }: PropsPainel) {
           </>
         ) : <p className="text-sm text-muted-foreground">A validade de 30 dias e a cadência D+3, D+6 e D+9 começam quando a proposta é apresentada.</p>}
       </Bloco>
+      <CartaoPortalProposta d={d} />
       {dialogo}
     </div>
   );
@@ -162,18 +168,31 @@ export function PainelFecho({ d, irPara }: PropsPainel) {
   const noFecho = l.etapa_idx === IDX_FECHO;
   const aberta = !l.resultado;
   const previstos = d.orcamento.calculo?.contratos_previstos ?? [];
+  // F2d: o pacote do ganho (pré-preenchido com o aceite no portal, senão o congelado). Um pacote diferente do congelado tem de
+  // estar verde (ou autorizado) no orçamento congelado: a base confirma.
+  const portal = usePropostaPortal(aberta ? l.id : null);
+  const pbAceite = portal.dados?.publicacao?.estado === "aceite" ? portal.dados.publicacao : null;
+  const sugerido: NivelPacote = portal.dados?.pacote_para_fecho ?? d.orcamento.pacote_escolhido;
+  const [pacote, setPacote] = useState<NivelPacote>(sugerido);
+  const [tocado, setTocado] = useState(false);
+  useEffect(() => { if (!tocado) setPacote(sugerido); }, [sugerido, tocado]);
+  const pacotesFecho = (d.orcamento.calculo?.pacotes ?? []).filter((p) => p.verde || p.autorizado || p.nivel === d.orcamento.pacote_escolhido || p.nivel === sugerido);
+  const pkFecho = d.orcamento.calculo?.pacotes?.find((p) => p.nivel === pacote);
 
   const pedirGanha = () => confirmar({
     titulo: `Marcar «${l.nome}» como ganha?`,
     texto: (
       <>
+        <p>Pacote <b>{pacote}</b>{pkFecho ? ` (${fEur(pkFecho.preco_mensal)}/mês)` : ""}{pbAceite && pbAceite.pacote_aceite === pacote ? ", aceite pelo cliente no portal" : ""}.</p>
         <p>Numa só operação cria-se o edifício (BMGest, em arranque), os espaços base, os equipamentos do levantamento e um contrato por serviço, ativo com início a +15 dias e 12 meses:</p>
-        {previstos.length ? <ul className="list-disc pl-5">{previstos.map((k) => <li key={k.servico_codigo}>{k.servico_codigo} {NOME_SERVICO[k.servico_codigo]} · {k.empresa ?? "—"} · {fEur(k.valor_mensal)}/mês</li>)}</ul> : null}
+        {pacote === d.orcamento.pacote_escolhido && previstos.length
+          ? <ul className="list-disc pl-5">{previstos.map((k) => <li key={k.servico_codigo}>{k.servico_codigo} {NOME_SERVICO[k.servico_codigo]} · {k.empresa ?? "—"} · {fEur(k.valor_mensal)}/mês</li>)}</ul>
+          : <p>Os contratos repartem o preço do pacote {pacote} pelos seus serviços.</p>}
         <p>Fica marcada a reunião de arranque (+7 dias) e a avaliação aos 3 meses. Uma lead ganha não se reabre nem se apaga.</p>
       </>
     ),
     acao: "Marcar como ganha",
-    aoConfirmar: () => fechar.mutate({ id: l.id, resultado: "ganha" }),
+    aoConfirmar: () => fechar.mutate({ id: l.id, resultado: "ganha", dados: { pacote } }),
   });
 
   return (
@@ -208,11 +227,29 @@ export function PainelFecho({ d, irPara }: PropsPainel) {
         {pode && (aberta || l.resultado === "reativavel") ? (
           <div className="grid gap-3 sm:grid-cols-3" data-alvo="fecho" tabIndex={-1}>
             {aberta ? (
-              <div className={cn("bmg-fl-fecho ganha", !noFecho && "parado")}>
+              <div className={cn("bmg-fl-fecho ganha min-w-0", !noFecho && "parado")}>
                 <Trophy className="h-6 w-6" aria-hidden="true" />
                 <p className="text-sm text-muted-foreground" id="bmg-ganha-dica">
                   {noFecho ? "Precisa da proposta apresentada, CONTROLO verde e a morada." : `Só se ganha na etapa Fecho (a lead está em «${rotuloEtapa(l.etapa)}»).`}
                 </p>
+                {pbAceite ? (
+                  <p className="bmg-chip sla-bom flex w-fit max-w-full items-start gap-1 !whitespace-normal !rounded-xl" data-testid="bmg-selo-aceite-portal">
+                    <BadgeCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />Aceite pelo cliente no portal a {fDataHora(pbAceite.decidida_em)}
+                  </p>
+                ) : null}
+                {pacotesFecho.length ? (
+                  <label className="flex w-full min-w-0 flex-col gap-1 text-sm">
+                    <span className="font-medium">Pacote do contrato</span>
+                    <select className="h-10 w-full max-w-full rounded-lg border border-input bg-background px-3 text-sm" value={pacote} disabled={!noFecho || fechar.isPending}
+                      onChange={(e) => { setTocado(true); setPacote(e.target.value as NivelPacote); }}>
+                      {pacotesFecho.map((p) => (
+                        <option key={p.nivel} value={p.nivel}>
+                          {p.nome !== p.nivel ? `${p.nivel} · ${p.nome}` : p.nivel} · {fEur(p.preco_mensal)}/mês{pbAceite?.pacote_aceite === p.nivel ? " (aceite pelo cliente)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
                 <Button type="button" className="bmg-btn-pri w-full gap-1.5" disabled={!noFecho || fechar.isPending} aria-describedby="bmg-ganha-dica" onClick={pedirGanha}>
                   <Check className="h-4 w-4" aria-hidden="true" />Ganha
                 </Button>

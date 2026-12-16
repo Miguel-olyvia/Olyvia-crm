@@ -16,9 +16,10 @@ import { CHAVES_ETAPAS } from "./regrasLeads";
 const m = () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false });
 const est = vi.hoisted(() => ({ d: null as unknown, q: null as unknown, h: {} as Record<string, { mutate: ReturnType<typeof vi.fn>; mutateAsync: ReturnType<typeof vi.fn>; isPending: boolean }> }));
 type Fn = Mock<(...a: unknown[]) => unknown>;
-const rpc = vi.hoisted(() => ({ fn: null as unknown as Fn, toast: null as unknown as Fn }));
+const rpc = vi.hoisted(() => ({ fn: null as unknown as Fn, toast: null as unknown as Fn, edge: null as unknown as Fn }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/hooks/bmg/rpcBmg", async (original) => ({ ...(await original<typeof import("@/hooks/bmg/rpcBmg")>()), rpcBmg: (...a: unknown[]) => rpc.fn(...a) }));
+vi.mock("@/hooks/bmg/edgeBmgPortal", async (original) => ({ ...(await original<typeof import("@/hooks/bmg/edgeBmgPortal")>()), invocarBmgPortal: (...a: unknown[]) => rpc.edge(...a) }));
 vi.mock("@/hooks/use-toast", () => ({ toast: (...a: unknown[]) => rpc.toast(...a), useToast: () => ({ toasts: [] }) }));
 vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: "o1", name: "BMGest" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ loading: false, hasPermission: () => true }) }));
@@ -132,6 +133,7 @@ beforeEach(() => {
   est.q = quest();
   rpc.fn = vi.fn<(...a: unknown[]) => unknown>().mockResolvedValue(null);
   rpc.toast = vi.fn<(...a: unknown[]) => unknown>();
+  rpc.edge = vi.fn<(...a: unknown[]) => unknown>().mockResolvedValue({ success: true, message: "Proposta publicada e convite enviado para ana@x.pt." });
 });
 afterEach(cleanup);
 
@@ -169,7 +171,8 @@ describe("Ficha da lead", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Ganha/ }));
     expect(est.h.fechar!.mutate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Marcar como ganha" }));
-    expect(est.h.fechar!.mutate).toHaveBeenCalledWith({ id: "l1", resultado: "ganha" });
+    // F2d: sem aceitação no portal, o pacote do ganho é o congelado (o escolhido no orçamento)
+    expect(est.h.fechar!.mutate).toHaveBeenCalledWith({ id: "l1", resultado: "ganha", dados: { pacote: "Better" } });
   });
 
   it("orçamento bloqueado antes da visita: mensagem, atalho para a visita e nenhum preço", () => {
@@ -393,5 +396,110 @@ describe("Ficha da lead", () => {
     fireEvent.click(screen.getByRole("button", { name: /S4 Concierge/ }));
     expect(screen.getByRole("heading", { name: "Concierge" })).toBeTruthy();
     await waitFor(() => expect(rpc.fn).toHaveBeenCalledWith("bmg_guardar_lead", { p_dados: { id: "l1", servicos: ["S3", "S4"] } }));
+  });
+
+  /* ---------------------------------------------------------------- F2d: portal do cliente e fecho ---------------------------------------------------------------- */
+  const portal = (x: Record<string, unknown> = {}) => ({
+    pode_publicar: false, motivo_nao_publicar: "sem_r2", pode_despublicar: false, congelado: false, valida_ate: null, pacote_para_fecho: "Better",
+    publicacao: null, acesso: null, pode_passar_a_cliente: false, anteriores: 0, ...x,
+  });
+  const responder = (r: Record<string, unknown>) => { rpc.fn.mockImplementation((nome: unknown) => Promise.resolve(r[nome as string] ?? null)); };
+  const apresentada = (d: DetalheLead): DetalheLead => ({
+    ...d, lead: { ...d.lead, email: "ana@x.pt", telefone: "+351 912 345 678" },
+    proposta: { id: "p1", versao: 1, estado: "apresentada", slides: Array(13).fill(true), slides_prontos: 13, r2_em: "2026-12-18", apresentada_em: "2026-12-18",
+      valida_ate: "2027-01-17", d_mais: 1, alerta_d30: false, preco_mensal: 1001, pacote: "Better", followups: [], versoes_anteriores: 0 },
+  });
+
+  it("Publicar no portal: desativado antes da R2, com o motivo (mesmo sem resposta da base)", async () => {
+    est.d = detalhe("proposta", { calc: calcOk });
+    responder({ bmg_ler_proposta_portal: portal() });
+    desenhar();
+    aba("Proposta");
+    const b = await screen.findByTestId("bmg-publicar-portal");
+    expect((b as HTMLButtonElement).disabled).toBe(true);
+    expect(await screen.findByText(/Só se publica depois de registar a apresentação na R2/)).toBeTruthy();
+    await waitFor(() => expect(rpc.fn).toHaveBeenCalledWith("bmg_ler_proposta_portal", { p_id: "l1" }));
+    cleanup();
+    // sem resposta da base: a regra local (R2) também desativa
+    responder({});
+    desenhar();
+    aba("Proposta");
+    expect(((await screen.findByTestId("bmg-publicar-portal")) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Só se publica depois de registar a apresentação na R2/)).toBeTruthy();
+    expect(rpc.edge).not.toHaveBeenCalled();
+  });
+
+  it("Publicar no portal: sem telemóvel mostra o motivo; depois da R2 com telemóvel publica pela Edge Function", async () => {
+    est.d = apresentada(detalhe("followup_r3", { calc: calcOk }));
+    responder({ bmg_ler_proposta_portal: portal({ motivo_nao_publicar: "sem_telemovel" }) });
+    desenhar();
+    aba("Proposta");
+    expect(await screen.findByText(/Falta um telemóvel válido/)).toBeTruthy();
+    expect(((await screen.findByTestId("bmg-publicar-portal")) as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
+    responder({ bmg_ler_proposta_portal: portal({ pode_publicar: true, motivo_nao_publicar: null, valida_ate: "2027-01-17" }) });
+    desenhar();
+    aba("Proposta");
+    await waitFor(() => expect((screen.getByTestId("bmg-publicar-portal") as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByTestId("bmg-publicar-portal"));
+    expect(rpc.edge).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: "Publicar" }));
+    await waitFor(() => expect(rpc.edge).toHaveBeenCalledWith(expect.objectContaining({ action: "publicar_proposta", oportunidade_id: "l1" })));
+  });
+
+  it("Edge Function por publicar: toast claro e o botão continua lá", async () => {
+    est.d = apresentada(detalhe("followup_r3", { calc: calcOk }));
+    responder({ bmg_ler_proposta_portal: portal({ pode_publicar: true, motivo_nao_publicar: null }) });
+    rpc.edge.mockRejectedValue(new Error("O serviço do portal (bmg-portal) ainda não está publicado neste ambiente. Tente mais tarde ou contacte o suporte."));
+    desenhar();
+    aba("Proposta");
+    await waitFor(() => expect((screen.getByTestId("bmg-publicar-portal") as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(screen.getByTestId("bmg-publicar-portal"));
+    fireEvent.click(await screen.findByRole("button", { name: "Publicar" }));
+    await waitFor(() => expect(rpc.toast).toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive", description: expect.stringMatching(/O serviço do portal .*ainda não está publicado/) })));
+    expect(screen.getByTestId("bmg-publicar-portal")).toBeTruthy();
+  });
+
+  it("estado no portal: aceite (pacote, data), validade e «Revogar acesso» com confirmação", async () => {
+    est.d = apresentada(detalhe("followup_r3", { calc: calcOk }));
+    responder({
+      bmg_ler_proposta_portal: portal({ motivo_nao_publicar: "ja_publicada", pode_despublicar: true, valida_ate: "2027-01-17", pacote_para_fecho: "Best",
+        acesso: { utilizador_id: "u1", nome: "Ana", email: "ana@x.pt", estado: "ativo", tem_conta: true, prospect: true, edificios: 0 },
+        publicacao: { id: "pub1", proposta_id: "p1", proposta_atual: true, estado: "aceite", estado_gravado: "aceite", publicada_em: "2026-12-19T10:00:00Z", publicada_por_nome: "Miguel",
+          vista_em: "2026-12-19T12:00:00Z", vistas: 3, expira_em: "2027-01-17", decidida_em: "2026-12-20T09:30:00Z", pacote_aceite: "Best", preco_aceite: 1002, prova: "OTP_SMS_VERIFIED",
+          motivo_recusa: null, revogada_em: null, revogada_motivo: null } }),
+      bmg_despublicar_proposta_portal: { publicacao_id: "pub1", estado: "revogada", acesso_revogado: true },
+    });
+    desenhar();
+    aba("Proposta");
+    const cartao = await screen.findByTestId("bmg-portal-estado");
+    expect(within(cartao).getByText("Aceite pelo cliente")).toBeTruthy();
+    expect(cartao.textContent).toMatch(/pacote Best/);
+    expect(cartao.textContent).toMatch(/17\/01\/2027/);
+    expect(cartao.textContent).toMatch(/3 vezes/);
+    fireEvent.click(screen.getByRole("button", { name: /Revogar acesso/ }));
+    expect(rpc.fn).not.toHaveBeenCalledWith("bmg_despublicar_proposta_portal", expect.anything());
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Revogar acesso" }));
+    await waitFor(() => expect(rpc.fn).toHaveBeenCalledWith("bmg_despublicar_proposta_portal", { p_id: "l1", p_motivo: null }));
+  });
+
+  it("Fecho: «Ganha» pré-preenche o pacote aceite no portal e mostra o selo", async () => {
+    est.d = apresentada(detalhe("fecho", { calc: calcOk }));
+    responder({
+      bmg_ler_proposta_portal: portal({ motivo_nao_publicar: "ja_publicada", pacote_para_fecho: "Best",
+        publicacao: { id: "pub1", proposta_id: "p1", proposta_atual: true, estado: "aceite", publicada_em: "2026-12-19T10:00:00Z", vistas: 1, expira_em: "2027-01-17",
+          decidida_em: "2026-12-20T09:30:00Z", pacote_aceite: "Best", preco_aceite: 1002, prova: "OTP_SMS_VERIFIED" } }),
+    });
+    desenhar();
+    aba("Fecho");
+    expect((await screen.findByTestId("bmg-selo-aceite-portal")).textContent).toMatch(/Aceite pelo cliente no portal a 20\/12\/2026/);
+    const sel = screen.getByLabelText("Pacote do contrato") as HTMLSelectElement;
+    await waitFor(() => expect(sel.value).toBe("Best"));
+    // o Good não estava verde: não aparece
+    expect(Array.from(sel.options).map((o) => o.value)).toEqual(["Better", "Best"]);
+    fireEvent.click(screen.getByRole("button", { name: /^Ganha/ }));
+    expect(within(await screen.findByRole("alertdialog")).getByText(/aceite pelo cliente no portal/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Marcar como ganha" }));
+    expect(est.h.fechar!.mutate).toHaveBeenCalledWith({ id: "l1", resultado: "ganha", dados: { pacote: "Best" } });
   });
 });

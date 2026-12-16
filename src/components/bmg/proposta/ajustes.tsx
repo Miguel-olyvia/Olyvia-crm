@@ -1,61 +1,127 @@
-// BMG-Services (16/12): os ajustes do comercial aos textos gerados da proposta e o campo editável dos diapositivos.
-// A base (bmg_guardar_proposta) só guarda {slides[13], r2_em}: não há onde gravar textos. Por isso os ajustes ficam NESTE
-// computador (localStorage, por lead: «bmg-proposta:<lead>»), com gravação automática a cada campo. Um ajuste igual ao texto
-// gerado apaga-se (volta a seguir os dados da ficha). Quando existir a coluna na base, só muda useAjustesProposta.
+// BMG-Services (16/12; F2d): os ajustes do comercial aos textos gerados da proposta e o campo editável dos diapositivos.
+// Os ajustes ficam NA BASE, por lead (bmg_ler_proposta_textos / bmg_guardar_proposta_textos), com gravação automática: cada campo
+// alterado entra numa fila que se envia ~0,6 s depois (só as chaves mudadas; null apaga), junto com os textos gerados nesse momento
+// (p_gerados: o conteúdo congelado na R2 guarda exatamente o que foi apresentado). Um ajuste igual ao texto gerado apaga-se (volta a
+// seguir os dados da ficha). Depois da R2 a base bloqueia os textos (bloqueado / BMG055).
+// Migração única e silenciosa do localStorage antigo («bmg-proposta:<lead>»): se a base estiver vazia para a lead e se puder editar,
+// os ajustes deste computador vão para a base e o localStorage limpa-se.
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { guardarTextosProposta, useTextosProposta } from "@/hooks/bmg/usePropostaPortal";
 import type { PropostaGerada } from "./gerarProposta";
 
 export const chaveAjustes = (leadId: string) => `bmg-proposta:${leadId}`;
+export const ATRASO_GRAVAR_MS = 600;
 
-interface Guardado { v: 1; textos: Record<string, string>; em: string | null }
-
-function ler(leadId: string): Guardado {
+/** Os ajustes antigos deste computador (antes da F2d), ou null. */
+export function lerAjustesLocais(leadId: string): Record<string, string> | null {
   try {
     const raw = typeof localStorage === "undefined" ? null : localStorage.getItem(chaveAjustes(leadId));
-    const j = raw ? (JSON.parse(raw) as Partial<Guardado>) : null;
+    const j = raw ? (JSON.parse(raw) as { textos?: unknown }) : null;
     if (j && j.textos && typeof j.textos === "object") {
-      const textos = Object.fromEntries(Object.entries(j.textos).filter(([, v]) => typeof v === "string")) as Record<string, string>;
-      return { v: 1, textos, em: typeof j.em === "string" ? j.em : null };
+      const textos = Object.fromEntries(Object.entries(j.textos as Record<string, unknown>)
+        .filter(([k, v]) => typeof v === "string" && /^s(0[1-9]|1[0-3])\.[A-Za-z0-9_]+$/.test(k))) as Record<string, string>;
+      return Object.keys(textos).length ? textos : null;
     }
-  } catch { /* sem localStorage ou JSON estragado: começa limpo */ }
-  return { v: 1, textos: {}, em: null };
+  } catch { /* sem localStorage ou JSON estragado */ }
+  return null;
 }
 
+const limparLocal = (leadId: string) => { try { localStorage.removeItem(chaveAjustes(leadId)); } catch { /* sem localStorage */ } };
+
 export function useAjustesProposta(leadId: string, gerados: Record<string, string | null>) {
-  const [g, setG] = useState<Guardado>(() => ler(leadId));
+  const q = useTextosProposta(leadId);
+  const [textos, setTextos] = useState<Record<string, string>>({});
+  const [carregado, setCarregado] = useState(false);
+  const [guardado, setGuardado] = useState<{ em: string | null; por: string | null }>({ em: null, por: null });
+  const [aGravar, setAGravar] = useState(false);
   const [erro, setErro] = useState(false);
-  // (a página monta-se com key = lead: outra lead = outro estado)
-  const primeira = useRef(true);
-  useEffect(() => {
-    if (primeira.current) { primeira.current = false; return; }
+  const fila = useRef<Record<string, string | null>>({});
+  const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const geradosRef = useRef(gerados);
+  geradosRef.current = gerados;
+  const textosRef = useRef(textos);
+  textosRef.current = textos;
+
+  const enviar = useCallback(async () => {
+    if (temporizador.current) { clearTimeout(temporizador.current); temporizador.current = null; }
+    const lote = fila.current;
+    if (!Object.keys(lote).length) return;
+    fila.current = {};
+    setAGravar(true);
     try {
-      if (Object.keys(g.textos).length) localStorage.setItem(chaveAjustes(leadId), JSON.stringify(g));
-      else localStorage.removeItem(chaveAjustes(leadId));
+      const r = await guardarTextosProposta(leadId, lote, { gerados: geradosRef.current });
+      setGuardado({ em: r?.guardado_em ?? new Date().toISOString(), por: null });
       setErro(false);
-    } catch { setErro(true); }
-  }, [g, leadId]);
+    } catch {
+      // volta para a fila (a próxima alteração volta a tentar), sem perder o que entretanto mudou
+      fila.current = { ...lote, ...fila.current };
+      setErro(true);
+    } finally {
+      setAGravar(false);
+    }
+  }, [leadId]);
+
+  // 1.ª leitura: o que está na base; migração única do localStorage antigo
+  useEffect(() => {
+    if (carregado || !q.data) return;
+    const base = q.data.textos ?? {};
+    setGuardado({ em: q.data.guardado_em, por: q.data.guardado_por_nome });
+    const locais = lerAjustesLocais(leadId);
+    if (locais && !Object.keys(base).length && q.data.pode_editar) {
+      setTextos(locais);
+      guardarTextosProposta(leadId, locais, { substituir: true, gerados: geradosRef.current })
+        .then((r) => { limparLocal(leadId); setGuardado({ em: r?.guardado_em ?? null, por: null }); })
+        .catch(() => { /* silenciosa: fica no localStorage e tenta na próxima abertura */ });
+    } else {
+      setTextos(base);
+    }
+    setCarregado(true);
+  }, [q.data, carregado, leadId]);
+
+  // ao sair da página: envia o que ficou na fila
+  useEffect(() => () => { if (Object.keys(fila.current).length) void enviar(); }, [enviar]);
+
+  const agendar = useCallback((mudou: Record<string, string | null>) => {
+    if (!Object.keys(mudou).length) return;
+    fila.current = { ...fila.current, ...mudou };
+    if (temporizador.current) clearTimeout(temporizador.current);
+    temporizador.current = setTimeout(() => { void enviar(); }, ATRASO_GRAVAR_MS);
+  }, [enviar]);
 
   const definir = useCallback((k: string, v: string) => {
-    setG((ant) => {
-      const textos = { ...ant.textos };
-      const limpo = v.replace(/\u00a0/g, " ").replace(/[ \t]+\n/g, "\n").trim();
-      if (limpo === (gerados[k] ?? "").trim()) delete textos[k];
-      else textos[k] = limpo;
-      if (ant.textos[k] === textos[k]) return ant;
-      return { v: 1, textos, em: new Date().toISOString() };
-    });
-  }, [gerados]);
+    const ant = textosRef.current;
+    const limpo = v.replace(/\u00a0/g, " ").replace(/[ \t]+\n/g, "\n").trim();
+    const igualGerado = limpo === (geradosRef.current[k] ?? "").trim();
+    const novo = { ...ant };
+    if (igualGerado) delete novo[k]; else novo[k] = limpo;
+    if (ant[k] === novo[k]) return;
+    setTextos(novo);
+    agendar({ [k]: igualGerado ? null : limpo });
+  }, [agendar]);
 
   /** Repõe os textos gerados (todos, ou os de um diapositivo: prefixo «s04.»). */
   const repor = useCallback((prefixo?: string) => {
-    setG((ant) => {
-      const textos = prefixo ? Object.fromEntries(Object.entries(ant.textos).filter(([k]) => !k.startsWith(prefixo))) : {};
-      return { v: 1, textos, em: new Date().toISOString() };
-    });
-  }, []);
+    const ant = textosRef.current;
+    const sair = Object.keys(ant).filter((k) => !prefixo || k.startsWith(prefixo));
+    if (!sair.length) return;
+    setTextos(Object.fromEntries(Object.entries(ant).filter(([k]) => !sair.includes(k))));
+    agendar(Object.fromEntries(sair.map((k) => [k, null])));
+  }, [agendar]);
 
-  return { ajustes: g.textos, guardadoEm: g.em, erro, definir, repor };
+  return {
+    ajustes: textos,
+    guardadoEm: guardado.em,
+    guardadoPor: guardado.por,
+    aGravar,
+    erro,
+    carregando: !carregado && !q.isError,
+    erroLeitura: q.isError ? q.error : null,
+    bloqueado: q.data?.bloqueado ?? false,
+    podeEditar: carregado && !!q.data?.pode_editar,
+    definir,
+    repor,
+  };
 }
 
 /* ------------------------------------------------------------------ contexto dos diapositivos ------------------------------------------------------------------ */

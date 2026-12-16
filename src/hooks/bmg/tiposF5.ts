@@ -2,6 +2,7 @@
 // escritos à mão a partir das migrações 20270165000000 (relatório), …010000 (portal) e …020000 (fotos). Datas «YYYY-MM-DD»,
 // instantes em ISO. O que o cliente recebe vem já filtrado pelo servidor (sem custos internos, responsáveis, notas nem outras empresas).
 
+import type { PropostaPortalEu } from "./tiposF2d";
 /* ------------------------------------------------------------------ relatório mensal ------------------------------------------------------------------ */
 
 export type EstadoRelatorio = "sem_rascunho" | "rascunho" | "enviado";
@@ -196,13 +197,17 @@ export interface RespostaConvite {
 
 export interface PortalEu {
   acesso: boolean;
-  estado?: EstadoAcessoPortal | null;
+  /** F2d: «sem_proposta» = acesso só de prospect sem nenhuma proposta visível. */
+  estado?: EstadoAcessoPortal | "sem_proposta" | null;
   marca?: string;
   utilizador?: {
     id: string; nome: string; email: string; telefone: string | null; entidade: string | null; cargo: string | null;
     pode_aprovar: boolean; privacidade_em: string | null;
   };
   edificios?: { id: string; nome: string; morada: string | null }[];
+  /** F2d: cliente de edifício, prospect (só propostas) ou os dois. */
+  tipo?: "cliente" | "prospect" | "cliente_e_prospect";
+  propostas?: PropostaPortalEu[];
 }
 
 export type EstadoEstimativaPortal = "enviada" | "aprovada" | "recusada";

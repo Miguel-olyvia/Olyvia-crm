@@ -1,9 +1,14 @@
 // BMG-Services (16/12): a proposta gerada. Os 13 diapositivos desenham-se com dados simulados; o 11 mostra os três preços e o
 // recomendado, nunca custos nem margens; o modo apresentação navega (setas, espaço, End) e sai com Esc no diapositivo onde ficou;
-// com a ficha vazia nada rebenta e aparecem os marcadores «A preencher»; um ajuste de texto grava sozinho neste computador.
+// com a ficha vazia nada rebenta e aparecem os marcadores «A preencher»; F2d: um ajuste de texto grava sozinho NA BASE
+// (bmg_guardar_proposta_textos, com os textos gerados), o localStorage antigo migra uma vez e, depois da R2, a página mostra o
+// conteúdo congelado (bmg_portal_ler_proposta) com os textos bloqueados.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { PropostaNoPortal, TextosProposta } from "@/hooks/bmg/tiposF2d";
+import { leituraCongelada } from "@/test/propostaBmgFalso";
 import type { CalculoOrcamento, DetalheLead } from "@/hooks/bmg/tiposF2";
 import { gerarProposta } from "./gerarProposta";
 import { ProvedorProposta, chaveAjustes } from "./ajustes";
@@ -11,8 +16,14 @@ import { Diapositivo, TOTAL } from "./Diapositivos";
 import { PropostaPagina } from "./PropostaPagina";
 import { DIAPOSITIVOS } from "../leads/regrasLeads";
 
-const est = vi.hoisted(() => ({ d: null as unknown }));
+const est = vi.hoisted(() => ({ d: null as unknown, rpc: null as unknown as ReturnType<typeof vi.fn>, respostas: {} as Record<string, unknown> }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+vi.mock("@/hooks/bmg/rpcBmg", async (original) => ({
+  ...(await original<typeof import("@/hooks/bmg/rpcBmg")>()),
+  rpcBmg: (nome: string, params: unknown) => { est.rpc(nome, params); return Promise.resolve(est.respostas[nome] ?? null); },
+}));
+vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn(), useToast: () => ({ toasts: [] }) }));
+vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: "o1", name: "BMGest" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ loading: false, hasPermission: () => true }) }));
 vi.mock("@/hooks/bmg/useLeads", () => ({
   useLead: () => ({ detalhe: est.d, carregando: false, emPreparacao: false, erro: null, recarregar: vi.fn() }),
@@ -78,12 +89,22 @@ function umDiapositivo(d: DetalheLead, i: number) {
 }
 
 const pagina = (url = "/edificios/leads/l1/proposta") => render(
-  <MemoryRouter initialEntries={[url]}>
-    <div className="bmg-mod"><Routes><Route path="/edificios/leads/:id/proposta" element={<PropostaPagina />} /></Routes></div>
-  </MemoryRouter>,
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter initialEntries={[url]}>
+      <div className="bmg-mod"><Routes><Route path="/edificios/leads/:id/proposta" element={<PropostaPagina />} /></Routes></div>
+    </MemoryRouter>
+  </QueryClientProvider>,
 );
 
-beforeEach(() => { localStorage.clear(); est.d = detalhe(); });
+const textosBase = (x: Partial<TextosProposta> = {}): TextosProposta => ({
+  textos: {}, revisao: 0, guardado_em: null, guardado_por_nome: null, bloqueado: false, pode_editar: true, ...x,
+});
+const chamadas = (nome: string) => est.rpc.mock.calls.filter((c) => c[0] === nome).map((c) => c[1] as Record<string, unknown>);
+
+beforeEach(() => {
+  localStorage.clear(); est.d = detalhe(); est.rpc = vi.fn();
+  est.respostas = { bmg_ler_proposta_textos: textosBase(), bmg_guardar_proposta_textos: { revisao: 1, guardado_em: "2026-12-16T10:00:00Z", n: 1 } };
+});
 afterEach(cleanup);
 
 describe("Proposta gerada", () => {
@@ -184,28 +205,82 @@ describe("Proposta gerada", () => {
     expect(within(screen.getByTestId("bmg-prop-apresentacao")).getByTestId("bmg-prop-contador").textContent).toMatch(/^11 \/ 13/);
   });
 
-  it("um texto ajustado grava sozinho neste computador e pode repor-se", () => {
+  it("um texto ajustado grava sozinho na base (RPC, com os textos gerados) e pode repor-se", async () => {
     pagina("/edificios/leads/l1/proposta?d=1");
     const palco = screen.getByTestId("bmg-prop-palco");
-    fireEvent.click(within(palco).getByRole("button", { name: "Preparada para Rita Sousa, Facility Manager" }));
+    const botao = await within(palco).findByRole("button", { name: "Preparada para Rita Sousa, Facility Manager" });
+    expect(chamadas("bmg_ler_proposta_textos")).toEqual([{ p_id: "l1" }]);
+    fireEvent.click(botao);
     const campo = within(palco).getByRole("textbox", { name: "Contacto do cliente" });
     act(() => { (campo as HTMLElement & { innerText: string }).innerText = "Preparada para a Administração"; });
     fireEvent.blur(campo);
     expect(within(palco).getByText("Preparada para a Administração")).toBeTruthy();
-    const guardado = JSON.parse(localStorage.getItem(chaveAjustes("l1")) ?? "{}");
-    expect(guardado.textos["s01.para"]).toBe("Preparada para a Administração");
+    await waitFor(() => expect(chamadas("bmg_guardar_proposta_textos")).toHaveLength(1), { timeout: 2000 });
+    const [g] = chamadas("bmg_guardar_proposta_textos");
+    expect(g).toMatchObject({ p_id: "l1", p_textos: { "s01.para": "Preparada para a Administração" }, p_substituir: false });
+    expect((g!.p_gerados as Record<string, unknown>)["s01.para"]).toBe("Preparada para Rita Sousa, Facility Manager");
+    // nada fica neste computador
+    expect(localStorage.getItem(chaveAjustes("l1"))).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Repor textos gerados/ }));
     expect(within(palco).getByText("Preparada para Rita Sousa, Facility Manager")).toBeTruthy();
-    expect(localStorage.getItem(chaveAjustes("l1"))).toBeNull();
+    await waitFor(() => expect(chamadas("bmg_guardar_proposta_textos")).toHaveLength(2), { timeout: 2000 });
+    expect(chamadas("bmg_guardar_proposta_textos")[1]).toMatchObject({ p_textos: { "s01.para": null } });
   });
 
-  it("proposta apresentada: textos bloqueados", () => {
+  it("os ajustes guardados na base aparecem no diapositivo", async () => {
+    est.respostas.bmg_ler_proposta_textos = textosBase({ textos: { "s01.para": "Para o Conselho de Administração" }, guardado_em: "2026-12-15T09:00:00Z", guardado_por_nome: "Miguel Costa" });
+    pagina("/edificios/leads/l1/proposta?d=1");
+    expect(await within(screen.getByTestId("bmg-prop-palco")).findByText("Para o Conselho de Administração")).toBeTruthy();
+    expect(screen.getByText(/1 texto ajustado · guardado a .* por Miguel Costa/)).toBeTruthy();
+  });
+
+  it("migração única: os ajustes antigos do localStorage vão para a base vazia e o localStorage limpa-se", async () => {
+    localStorage.setItem(chaveAjustes("l1"), JSON.stringify({ v: 1, textos: { "s03.citacao": "Frase antiga", "lixo": "x" }, em: "2026-12-10T10:00:00Z" }));
+    pagina("/edificios/leads/l1/proposta?d=3");
+    await waitFor(() => expect(chamadas("bmg_guardar_proposta_textos")).toHaveLength(1));
+    expect(chamadas("bmg_guardar_proposta_textos")[0]).toMatchObject({ p_id: "l1", p_textos: { "s03.citacao": "Frase antiga" }, p_substituir: true });
+    await waitFor(() => expect(localStorage.getItem(chaveAjustes("l1"))).toBeNull());
+    expect(within(screen.getByTestId("bmg-prop-palco")).getByText("Frase antiga")).toBeTruthy();
+  });
+
+  it("migração: com a base já preenchida, não envia nada do localStorage", async () => {
+    localStorage.setItem(chaveAjustes("l1"), JSON.stringify({ v: 1, textos: { "s03.citacao": "Frase antiga" }, em: null }));
+    est.respostas.bmg_ler_proposta_textos = textosBase({ textos: { "s03.citacao": "Frase da base" } });
+    pagina("/edificios/leads/l1/proposta?d=3");
+    expect(await within(screen.getByTestId("bmg-prop-palco")).findByText("Frase da base")).toBeTruthy();
+    expect(chamadas("bmg_guardar_proposta_textos")).toHaveLength(0);
+  });
+
+  it("proposta apresentada: textos bloqueados", async () => {
     const d = detalhe();
     d.proposta = { ...d.proposta!, estado: "apresentada", apresentada_em: "2026-12-18", valida_ate: "2027-01-17" };
     est.d = d;
+    est.respostas.bmg_ler_proposta_textos = textosBase({ bloqueado: true, pode_editar: false });
     pagina("/edificios/leads/l1/proposta?d=1");
+    await screen.findByText("Textos gerados da ficha.");
     expect(within(screen.getByTestId("bmg-prop-palco")).queryAllByRole("button")).toHaveLength(0);
     expect(screen.getByText(/os textos ficam como foram apresentados/)).toBeTruthy();
     expect(within(screen.getByTestId("bmg-prop-palco")).getByText(/válida até 17\/01\/2027/)).toBeTruthy();
   });
+
+  it("proposta apresentada e publicada: mostra o conteúdo CONGELADO da base (pré-visualização)", async () => {
+    const d = detalhe();
+    d.proposta = { ...d.proposta!, estado: "apresentada", apresentada_em: "2026-12-18", valida_ate: "2027-01-17" };
+    // a ficha mudou depois da R2 (não devia, mas o congelado manda)
+    d.lead = { ...d.lead, nome: "Nome mudado depois" };
+    est.d = d;
+    est.respostas.bmg_ler_proposta_textos = textosBase({ bloqueado: true, pode_editar: false });
+    est.respostas.bmg_ler_proposta_portal = { pode_publicar: false, motivo_nao_publicar: "ja_publicada", pode_despublicar: true, congelado: true,
+      valida_ate: "2027-01-17", pacote_para_fecho: "Better", acesso: null, pode_passar_a_cliente: false, anteriores: 0,
+      publicacao: { id: "pub1", proposta_atual: true, estado: "publicada" } } as unknown as PropostaNoPortal;
+    est.respostas.bmg_portal_ler_proposta = leituraCongelada();
+    pagina("/edificios/leads/l1/proposta?d=1");
+    const palco = screen.getByTestId("bmg-prop-palco");
+    expect(await within(palco).findByRole("heading", { level: 1, name: "Armazém Sacavém" })).toBeTruthy();
+    expect(within(palco).getByText("Preparada para quem decide")).toBeTruthy();
+    expect(chamadas("bmg_portal_ler_proposta")).toEqual([{ p_publicacao: "pub1" }]);
+    expect(screen.getByText(/conteúdo congelado na base/)).toBeTruthy();
+    expect(within(palco).queryAllByRole("button")).toHaveLength(0);
+  });
 });
+

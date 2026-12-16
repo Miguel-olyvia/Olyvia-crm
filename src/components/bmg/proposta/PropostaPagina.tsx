@@ -1,22 +1,26 @@
 // BMG-Services (16/12): a proposta gerada da lead (/edificios/leads/:id/proposta). Monta os 13 diapositivos a partir da ficha
 // (bmg_ler_lead) e abre em modo edição: miniaturas à esquerda, o diapositivo grande à direita, os textos ajustáveis no próprio
-// diapositivo (gravação automática neste computador: ver ajustes.tsx). «Apresentar» = modo R2 em ecrã inteiro; «Exportar PDF» =
+// diapositivo (gravação automática na base: ver ajustes.tsx). F2d: depois da R2 mostra o conteúdo CONGELADO (o que vai para o
+// portal: bmg_portal_ler_proposta em pré-visualização, quando a proposta está publicada) e os textos ficam bloqueados. «Apresentar» = modo R2 em ecrã inteiro; «Exportar PDF» =
 // imprimir (um diapositivo por página, paisagem). Nunca por email: a proposta apresenta-se na R2 (o botão fica desativado).
 // ?d=4 abre no diapositivo 4; ?apresentar=1 abre logo em apresentação.
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, FileDown, HardDrive, Mail, Presentation, RotateCcw, TriangleAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, Cloud, FileDown, Mail, Presentation, RotateCcw, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useLead } from "@/hooks/bmg/useLeads";
 import type { DetalheLead } from "@/hooks/bmg/tiposF2";
 import { Carregando, EmPreparacao, ErroLeitura, fDataHora } from "../pecas";
 import { DIAPOSITIVOS } from "../leads/regrasLeads";
+import { usePreVisualizacaoProposta, usePropostaPortal } from "@/hooks/bmg/usePropostaPortal";
 import { gerarProposta } from "./gerarProposta";
+import { propostaDoConteudo } from "./conteudoCongelado";
 import { ProvedorProposta, useAjustesProposta } from "./ajustes";
 import { Diapositivo, TOTAL } from "./Diapositivos";
 import { Apresentacao, FolhaImpressao, Tela } from "./Palco";
 import "./proposta.css";
+import "../edificio/ficha.css";
 
 const n2 = (i: number) => String(i).padStart(2, "0");
 const limitar = (i: number) => Math.max(0, Math.min(TOTAL - 1, Number.isFinite(i) ? i : 0));
@@ -49,9 +53,17 @@ function Editor({ d, voltar }: { d: DetalheLead; voltar: ReactNode }) {
   const [i, setI] = useState(() => limitar(parseInt(sp.get("d") ?? "1", 10) - 1));
   const [apres, setApres] = useState(() => sp.get("apresentar") === "1");
   const [imprimir, setImprimir] = useState(false);
-  const p = useMemo(() => gerarProposta(d), [d]);
-  const { ajustes, guardadoEm, erro: erroGravar, definir, repor } = useAjustesProposta(d.lead.id, p.textos);
-  const podeEditar = d.permissoes.pode_editar && !p.apresentada && !d.lead.resultado;
+  const gerada = useMemo(() => gerarProposta(d), [d]);
+  const aj = useAjustesProposta(d.lead.id, gerada.textos);
+  const { guardadoEm, guardadoPor, aGravar, erro: erroGravar, definir, repor } = aj;
+  // depois da R2: o conteúdo congelado na base (o que o cliente vê no portal), quando a proposta atual está publicada
+  const portal = usePropostaPortal(gerada.apresentada ? d.lead.id : null);
+  const pub = portal.dados?.publicacao?.proposta_atual ? portal.dados.publicacao.id : null;
+  const prev = usePreVisualizacaoProposta(pub);
+  const congelada = useMemo(() => (prev.data?.conteudo ? propostaDoConteudo(prev.data.conteudo) : null), [prev.data]);
+  const p = congelada?.p ?? gerada;
+  const ajustes = congelada?.ajustes ?? aj.ajustes;
+  const podeEditar = d.permissoes.pode_editar && !gerada.apresentada && !d.lead.resultado && aj.podeEditar && !aj.bloqueado;
 
   useEffect(() => {
     const antes = document.title;
@@ -103,10 +115,13 @@ function Editor({ d, voltar }: { d: DetalheLead; voltar: ReactNode }) {
           <p className="bmg-prop-topo-k">Proposta em 13 diapositivos · pacote recomendado {p.recomendado}{p.versao > 1 ? ` · versão ${p.versao}` : ""}</p>
           <h1 className="bmg-prop-topo-t">{p.nome || "Lead sem nome"}</h1>
           <p className="bmg-prop-topo-s" aria-live="polite">
-            <HardDrive className="h-3.5 w-3.5" aria-hidden="true" />
-            {erroGravar ? "Não foi possível guardar os ajustes neste computador."
-              : ajustados ? `${ajustados} ${ajustados === 1 ? "texto ajustado" : "textos ajustados"} · guardado neste computador${guardadoEm ? ` (${fDataHora(guardadoEm)})` : ""}`
-                : podeEditar ? "Textos gerados da ficha. Clique num texto do diapositivo para o ajustar." : "Textos gerados da ficha."}
+            <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+            {aj.carregando ? "A ler os textos guardados…"
+              : erroGravar ? "Não foi possível guardar os ajustes. Tentamos de novo na próxima alteração."
+              : aGravar ? "A guardar…"
+              : congelada ? `Conteúdo congelado na R2${ajustados ? ` · ${ajustados} ${ajustados === 1 ? "texto ajustado" : "textos ajustados"}` : ""} · é o que o cliente vê no portal`
+              : ajustados ? `${ajustados} ${ajustados === 1 ? "texto ajustado" : "textos ajustados"} · guardado${guardadoEm ? ` a ${fDataHora(guardadoEm)}` : ""}${guardadoPor ? ` por ${guardadoPor}` : ""}`
+                : podeEditar ? "Textos gerados da ficha. Clique num texto do diapositivo para o ajustar (grava sozinho)." : "Textos gerados da ficha."}
             {faltam ? <span className="bmg-prop-topo-falta">{faltam} {faltam === 1 ? "campo" : "campos"} a preencher</span> : null}
           </p>
         </div>
@@ -127,7 +142,7 @@ function Editor({ d, voltar }: { d: DetalheLead; voltar: ReactNode }) {
         <p className="bmg-prop-aviso"><TriangleAlert className="h-4 w-4" aria-hidden="true" />O Método BMG ainda não foi validado pela Direção: os valores do diapositivo 11 são de exemplo e a proposta não pode ser apresentada.</p>
       ) : null}
       {p.apresentada ? (
-        <p className="bmg-prop-aviso info"><TriangleAlert className="h-4 w-4" aria-hidden="true" />Proposta apresentada na R2: os textos ficam como foram apresentados.</p>
+        <p className="bmg-prop-aviso info"><TriangleAlert className="h-4 w-4" aria-hidden="true" />Proposta apresentada na R2: os textos ficam como foram apresentados{congelada ? " (conteúdo congelado na base)" : ""}.</p>
       ) : null}
 
       <div className="bmg-prop-editor">

@@ -6,6 +6,7 @@ import { toast } from "@/hooks/use-toast";
 import { codigoBmg, emPreparacao, mensagemBmg, rpcBmg } from "./rpcBmg";
 import { invocarBmgPortal } from "./edgeBmgPortal";
 import type { DadosPedidoPortal, LeituraPortal, PortalEu, RelatorioPortal, RespostaPedidoPortal } from "./tiposF5";
+import type { LeituraPropostaPortal, NivelPacoteProposta } from "./tiposF2d";
 
 const RAIZ = "bmg-portal-cliente";
 const opcoes = {
@@ -81,3 +82,35 @@ export const useDecidirEstimativaPortal = () =>
   useEscritaCliente((v: { estimativa: string; aprovada: boolean; nota: string | null }) =>
     rpcBmg<{ estimativa_id: string; estado: string }>("bmg_portal_decidir_estimativa", { p_estimativa: v.estimativa, p_aprovada: v.aprovada, p_nota: v.nota }),
   (_r, v) => (v.aprovada ? "Estimativa aprovada. A equipa avança com a intervenção." : "Estimativa recusada."));
+
+/* ------------------------------------------------------------------ F2d: a proposta do prospect ------------------------------------------------------------------ */
+// Ler (regista a 1.ª visualização), aceitar com código SMS (enviar_codigo_proposta → verificar_codigo_proposta →
+// bmg_portal_aceitar_proposta, que consome o código nos 10 minutos seguintes) e recusar com motivo opcional.
+
+export function usePortalProposta(publicacao: string | null | undefined) {
+  return useQuery({
+    queryKey: [RAIZ, "proposta", publicacao ?? null],
+    enabled: !!publicacao,
+    ...opcoes,
+    queryFn: () => rpcBmg<LeituraPropostaPortal>("bmg_portal_ler_proposta", { p_publicacao: publicacao }),
+  });
+}
+
+export const useEnviarCodigoProposta = () =>
+  useEscritaCliente((publicacao: string) =>
+    invocarBmgPortal<{ success: true; telefone_mascarado?: string }>({ action: "enviar_codigo_proposta", publicacao_id: publicacao }), (r) =>
+    `Enviámos um código por SMS${r.telefone_mascarado ? ` para ${r.telefone_mascarado}` : ""}.`);
+
+export const useVerificarCodigoProposta = () =>
+  useEscritaCliente((v: { publicacao: string; codigo: string }) =>
+    invocarBmgPortal<{ success: true; verified: true; valido_ate: string }>({ action: "verificar_codigo_proposta", publicacao_id: v.publicacao, codigo: v.codigo }));
+
+export const useAceitarProposta = () =>
+  useEscritaCliente((v: { publicacao: string; pacote: NivelPacoteProposta }) =>
+    rpcBmg<{ publicacao_id: string; estado: "aceite"; pacote: string; decidida_em: string }>("bmg_portal_aceitar_proposta", { p_publicacao: v.publicacao, p_pacote: v.pacote }),
+  (r) => `Proposta aceite (pacote ${r.pacote}). O seu comercial entra em contacto para confirmar o arranque.`);
+
+export const useRecusarProposta = () =>
+  useEscritaCliente((v: { publicacao: string; motivo: string | null }) =>
+    rpcBmg<{ publicacao_id: string; estado: "recusada"; decidida_em: string }>("bmg_portal_recusar_proposta", { p_publicacao: v.publicacao, p_motivo: v.motivo }),
+  () => "Registámos a sua decisão. Enquanto a proposta for válida ainda a pode aceitar.");

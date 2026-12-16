@@ -131,7 +131,7 @@ export const useMarcarFollowup = () =>
   });
 
 export const useFecharLead = () =>
-  useEscritaBmg((v: { id: string; resultado: "ganha" | "perdida" | "reativavel"; dados?: { data?: string | null; motivo?: string | null; fase?: string | null; concorrente?: string | null } }) =>
+  useEscritaBmg((v: { id: string; resultado: "ganha" | "perdida" | "reativavel"; dados?: { data?: string | null; motivo?: string | null; fase?: string | null; concorrente?: string | null; pacote?: NivelPacote | null } }) =>
     rpcBmg<ResultadoFecho>("bmg_fechar_lead", { p_id: v.id, p_resultado: v.resultado, p_dados: v.dados ?? {} }), {
     ok: (r) => (!r?.ok ? `A lead não foi ganha. Falta: ${textoBloqueios(r?.bloqueios ?? [])}.`
       : r.resultado === "ganha" ? `Lead ganha: edifício criado com ${r.contratos?.length ?? 0} contratos.`

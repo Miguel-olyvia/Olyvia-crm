@@ -6,7 +6,11 @@ import { supabase } from "@/integrations/supabase/client";
 export type AcaoBmgPortal =
   | { action: "convidar"; utilizador_id: string; login_url?: string; nova_password?: boolean }
   | { action: "enviar_codigo"; estimativa_id: string }
-  | { action: "verificar_codigo"; estimativa_id: string; codigo: string };
+  | { action: "verificar_codigo"; estimativa_id: string; codigo: string }
+  // F2d: a proposta da lead no portal do prospect
+  | { action: "publicar_proposta"; oportunidade_id: string; login_url?: string }
+  | { action: "enviar_codigo_proposta"; publicacao_id: string }
+  | { action: "verificar_codigo_proposta"; publicacao_id: string; codigo: string };
 
 export const MSG_FUNCAO_NAO_PUBLICADA = "O serviço do portal (bmg-portal) ainda não está publicado neste ambiente. Tente mais tarde ou contacte o suporte.";
 

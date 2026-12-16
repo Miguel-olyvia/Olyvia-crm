@@ -5,6 +5,9 @@
 //  - o seu edifício (escolha, se tiver mais de um), fiel ao protótipo: ocorrências, contratos, faturas, relatórios enviados e
 //    «Fazer pedido»; aprovar/recusar estimativas com código SMS.
 // O tema é o da BMG (classe tema-bmg no <html> enquanto a página está aberta). O ecrã só mostra o que o servidor manda.
+// F2d (16/12): bmg_portal_eu() devolve `tipo` e `propostas`. Um prospect (sem edifícios) vê só as suas propostas (PropostaCliente:
+// apresentação, escolher o pacote, aceitar com SMS ou recusar); um cliente que também tenha propostas vê as duas coisas; um
+// prospect sem nenhuma proposta visível (estado «sem_proposta») vê uma mensagem clara.
 import { useEffect, useState, type ReactNode } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { LogOut, ShieldCheck } from "lucide-react";
@@ -19,6 +22,7 @@ import type { EstimativaPortal, PortalEu } from "@/hooks/bmg/tiposF5";
 import { Carregando, ErroLeitura } from "../pecas";
 import { DocumentoRelatorio, MarcaBmg } from "../relatorio/DocumentoRelatorio";
 import { DialogoDecidirEstimativa } from "./DialogoDecidirEstimativa";
+import { PropostasDoCliente } from "./PropostaCliente";
 import { VistaPortal } from "./VistaPortal";
 import "../documento.css";
 
@@ -62,13 +66,14 @@ function Cartao({ children }: { children: ReactNode }) {
 }
 
 function SemAcesso({ eu, aoSair }: { eu: PortalEu; aoSair: () => void }) {
-  const texto = eu.estado === "suspenso" ? "O seu acesso ao portal está suspenso. Fale com o seu gestor de Facility Management."
+  const texto = eu.estado === "sem_proposta" ? "A proposta que lhe enviámos já não está disponível no portal: foi retirada, expirou ou já foi tratada. Se precisar dela, fale com o seu comercial."
+    : eu.estado === "suspenso" ? "O seu acesso ao portal está suspenso. Fale com o seu gestor de Facility Management."
     : eu.estado === "revogado" ? "O seu acesso ao portal terminou. Se precisar de voltar a entrar, peça ao seu gestor de Facility Management."
     : eu.estado === "convidado" ? "O seu acesso ainda não está ativo. Use o convite que recebeu por email ou fale com o seu gestor."
     : "Esta conta não tem acesso ao portal do cliente BMG-Services.";
   return (
     <Cartao>
-      <h1 className="text-xl font-bold">Sem acesso ao portal</h1>
+      <h1 className="text-xl font-bold">{eu.estado === "sem_proposta" ? "Sem propostas disponíveis" : "Sem acesso ao portal"}</h1>
       <p>{texto}</p>
       <div><Button type="button" variant="outline" className="gap-1.5" onClick={aoSair}><LogOut className="h-4 w-4" aria-hidden="true" />Sair</Button></div>
     </Cartao>
@@ -82,7 +87,7 @@ function AvisoPrivacidade({ eu, aoSair }: { eu: PortalEu; aoSair: () => void }) 
       <h1 className="flex items-center gap-2 text-xl font-bold"><ShieldCheck className="h-5 w-5" aria-hidden="true" />Antes de entrar: privacidade</h1>
       <p>Olá{eu.utilizador?.nome ? `, ${eu.utilizador.nome}` : ""}. Para lhe dar acesso ao portal tratamos apenas o seu nome, email, telemóvel e cargo{eu.utilizador?.entidade ? ` na ${eu.utilizador.entidade}` : ""}.</p>
       <ul className="list-disc space-y-1 ps-5 text-sm">
-        <li>O telemóvel serve só para o código SMS de confirmar decisões sobre estimativas.</li>
+        <li>O telemóvel serve só para o código SMS de confirmar decisões (estimativas ou a aceitação de uma proposta).</li>
         <li>Os registos de acesso são guardados 24 meses.</li>
         <li>Se o acesso terminar, os seus dados são anonimizados ao fim de 12 meses.</li>
         <li>Pode pedir ao seu gestor de Facility Management a remoção do acesso a qualquer momento.</li>
@@ -104,6 +109,16 @@ function AreaCliente({ eu, aoSair }: { eu: PortalEu; aoSair: () => void }) {
   const [decidir, setDecidir] = useState<{ x: EstimativaPortal; aprovar: boolean; titulo: string } | null>(null);
   const [relatorio, setRelatorio] = useState<{ mes: string | null } | null>(null);
 
+  const propostas = eu.propostas ?? [];
+  const topo = (
+    <span className="flex flex-wrap items-center gap-3">
+      <span className="text-sm">{eu.utilizador?.nome}</span>
+      <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={aoSair}><LogOut className="h-4 w-4" aria-hidden="true" />Sair</Button>
+    </span>
+  );
+  // F2d: as propostas (prospect, ou cliente que também tem propostas) aparecem primeiro
+  const blocoPropostas = propostas.length ? <PropostasDoCliente propostas={propostas} topo={eds.length ? undefined : topo} /> : null;
+  if (!eds.length && blocoPropostas) return blocoPropostas;
   if (!eds.length) {
     return (
       <Cartao>
@@ -113,14 +128,9 @@ function AreaCliente({ eu, aoSair }: { eu: PortalEu; aoSair: () => void }) {
       </Cartao>
     );
   }
-  const topo = (
-    <span className="flex flex-wrap items-center gap-3">
-      <span className="text-sm">{eu.utilizador?.nome}</span>
-      <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={aoSair}><LogOut className="h-4 w-4" aria-hidden="true" />Sair</Button>
-    </span>
-  );
   return (
     <>
+      {blocoPropostas}
       {eds.length > 1 ? (
         <label className="flex max-w-sm flex-col gap-1 text-sm">
           <span className="font-semibold">Edifício</span>

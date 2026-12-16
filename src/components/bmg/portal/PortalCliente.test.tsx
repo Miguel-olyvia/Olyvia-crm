@@ -8,6 +8,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import appSource from "@/App.tsx?raw";
 import { prepararRadixNoJsdom } from "@/test/radixJsdomTeste";
 import type { LeituraPortal, PortalEu } from "@/hooks/bmg/tiposF5";
+import type { LeituraPropostaPortal } from "@/hooks/bmg/tiposF2d";
+import { leituraCongelada } from "@/test/propostaBmgFalso";
 import { CLASSE_TEMA_BMG } from "@/hooks/useTemaEmpresa";
 import { PortalCliente } from "./PortalCliente";
 
@@ -185,5 +187,119 @@ describe("/portal-edificio: o seu edifício", () => {
     await screen.findByText("Bomba de água");
     expect(screen.queryByRole("button", { name: "Aprovar" })).toBeNull();
     expect(screen.getByText("Aguarda a sua decisão")).toBeTruthy();
+  });
+});
+
+describe("/portal-edificio: a proposta do prospect (F2d)", () => {
+  const prospect = (p: Partial<PortalEu> = {}): PortalEu => eu({
+    tipo: "prospect", edificios: [],
+    propostas: [{ publicacao_id: "pub1", nome: "Armazém Sacavém", morada: "Rua do Porto 3, Sacavém", estado: "publicada", publicada_em: "2026-12-19T10:00:00Z", valida_ate: "2027-01-17", pacote_aceite: null, decidida_em: null }],
+    ...p,
+  });
+  const lida = (x: Partial<LeituraPropostaPortal> = {}) => leituraCongelada({ modo: "cliente", pre_visualizacao: false, pode_aceitar: true, pode_recusar: true, ...x });
+  beforeEach(() => {
+    estado.respostas = { bmg_portal_eu: prospect(), bmg_portal_ler_proposta: lida() };
+  });
+
+  it("o prospect vê a proposta congelada em diapositivos, sem custos, e a validade", async () => {
+    desenhar();
+    const palco = await screen.findByTestId("bmg-prop-palco");
+    expect(within(palco).getByRole("heading", { level: 1, name: "Armazém Sacavém" })).toBeTruthy();
+    expect(within(palco).getByText("Preparada para quem decide")).toBeTruthy();
+    expect(estado.rpc).toHaveBeenCalledWith("bmg_portal_ler_proposta", { p_publicacao: "pub1" });
+    expect(estado.rpc).not.toHaveBeenCalledWith("bmg_portal_ler", expect.anything());
+    expect(screen.getByText(/Válida até 17\/01\/2027/)).toBeTruthy();
+    // percorre os 13 diapositivos: nunca custos, margens, semáforo nem autorizações
+    const seguinte = screen.getByRole("button", { name: "Diapositivo seguinte" });
+    for (let k = 0; k < 13; k++) {
+      const t = screen.getByTestId("bmg-prop-palco").textContent ?? "";
+      expect(t.length).toBeGreaterThan(20);
+      for (const proibido of [/margem/i, /custo/i, /semáforo/i, /autoriza/i]) expect(t).not.toMatch(proibido);
+      if (k < 12) fireEvent.click(seguinte);
+    }
+    expect(within(screen.getByTestId("bmg-prop-palco")).getByRole("heading", { level: 2, name: "Próximos passos" })).toBeTruthy();
+    // pacotes: Better (recomendado) escolhido; Good não estava verde → não se pode escolher
+    expect(screen.getByRole("radio", { name: /Better/ }).getAttribute("aria-checked")).toBe("true");
+    expect((screen.getByRole("radio", { name: /Good/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Aceitar o pacote Better" })).toBeTruthy();
+  });
+
+  it("aceitar sem código não chama a RPC; com o código verificado aceita o pacote escolhido", async () => {
+    estado.invoke.mockImplementation((_n: string, o: { body: { action: string } }) =>
+      Promise.resolve({ data: o.body.action === "enviar_codigo_proposta" ? { success: true, telefone_mascarado: "*****0000" } : { success: true, verified: true }, error: null }));
+    estado.respostas.bmg_portal_aceitar_proposta = { publicacao_id: "pub1", estado: "aceite", pacote: "Best", decidida_em: "2026-12-20T10:00:00Z" };
+    desenhar();
+    fireEvent.click(await screen.findByRole("radio", { name: /Best/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Aceitar o pacote Best" }));
+    const dlg = await screen.findByRole("dialog");
+    fireEvent.click(within(dlg).getByRole("button", { name: "Enviar código por SMS" }));
+    await waitFor(() => expect(estado.invoke).toHaveBeenCalledWith("bmg-portal", { body: { action: "enviar_codigo_proposta", publicacao_id: "pub1" } }));
+    fireEvent.click(await within(dlg).findByRole("button", { name: "Confirmar aceitação" }));
+    expect(await within(dlg).findByRole("alert")).toBeTruthy();
+    expect(estado.rpc).not.toHaveBeenCalledWith("bmg_portal_aceitar_proposta", expect.anything());
+    expect(estado.invoke).not.toHaveBeenCalledWith("bmg-portal", expect.objectContaining({ body: expect.objectContaining({ action: "verificar_codigo_proposta" }) }));
+    fireEvent.change(within(dlg).getByLabelText(/Código recebido/), { target: { value: "123456" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Confirmar aceitação" }));
+    await waitFor(() => expect(estado.invoke).toHaveBeenCalledWith("bmg-portal", { body: { action: "verificar_codigo_proposta", publicacao_id: "pub1", codigo: "123456" } }));
+    await waitFor(() => expect(estado.rpc).toHaveBeenCalledWith("bmg_portal_aceitar_proposta", { p_publicacao: "pub1", p_pacote: "Best" }));
+  });
+
+  it("código errado: a verificação falha e a RPC de aceitar não é chamada", async () => {
+    estado.invoke.mockImplementation((_n: string, o: { body: { action: string } }) =>
+      Promise.resolve(o.body.action === "enviar_codigo_proposta" ? { data: { success: true }, error: null }
+        : { data: { error: "invalid_code", message: "Código incorreto. Restam 2 tentativas." }, error: null }));
+    desenhar();
+    fireEvent.click(await screen.findByRole("button", { name: "Aceitar o pacote Better" }));
+    const dlg = await screen.findByRole("dialog");
+    fireEvent.click(within(dlg).getByRole("button", { name: "Enviar código por SMS" }));
+    fireEvent.change(await within(dlg).findByLabelText(/Código recebido/), { target: { value: "000000" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Confirmar aceitação" }));
+    await waitFor(() => expect(estado.toast).toHaveBeenCalledWith(expect.objectContaining({ variant: "destructive", description: "Código incorreto. Restam 2 tentativas." })));
+    expect(estado.rpc).not.toHaveBeenCalledWith("bmg_portal_aceitar_proposta", expect.anything());
+  });
+
+  it("recusar com motivo opcional chama bmg_portal_recusar_proposta", async () => {
+    estado.respostas.bmg_portal_recusar_proposta = { publicacao_id: "pub1", estado: "recusada", decidida_em: "2026-12-20T10:00:00Z" };
+    desenhar();
+    fireEvent.click(await screen.findByRole("button", { name: "Recusar" }));
+    const dlg = await screen.findByRole("dialog");
+    fireEvent.change(within(dlg).getByLabelText(/Motivo/), { target: { value: "  Fica para o próximo ano  " } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Recusar a proposta" }));
+    await waitFor(() => expect(estado.rpc).toHaveBeenCalledWith("bmg_portal_recusar_proposta", { p_publicacao: "pub1", p_motivo: "Fica para o próximo ano" }));
+  });
+
+  it("depois de recusar: mostra a decisão e ainda deixa aceitar dentro da validade", async () => {
+    estado.respostas.bmg_portal_ler_proposta = lida({ estado: "recusada", decidida_em: "2026-12-20T10:00:00Z", motivo_recusa: "Caro", pode_recusar: false });
+    desenhar();
+    expect(await screen.findByText(/Recusou esta proposta/)).toBeTruthy();
+    expect(screen.getByText(/ainda a pode aceitar até 17\/01\/2027/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Aceitar o pacote Better" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Recusar" })).toBeNull();
+  });
+
+  it("aceite: mostra o pacote aceite e já não há ações", async () => {
+    estado.respostas.bmg_portal_ler_proposta = lida({ estado: "aceite", pacote_aceite: "Best", decidida_em: "2026-12-20T10:00:00Z", pode_aceitar: false, pode_recusar: false });
+    desenhar();
+    expect(await screen.findByText(/Aceitou o pacote/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Aceitar/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Recusar" })).toBeNull();
+  });
+
+  it("prospect sem proposta visível (sem_proposta): mensagem clara, sem erro", async () => {
+    estado.respostas.bmg_portal_eu = { acesso: false, estado: "sem_proposta" };
+    desenhar();
+    expect(await screen.findByRole("heading", { name: "Sem propostas disponíveis" })).toBeTruthy();
+    expect(screen.getByText(/já não está disponível no portal/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Sair/ })).toBeTruthy();
+  });
+
+  it("cliente de edifício que também tem propostas vê as duas coisas", async () => {
+    estado.respostas.bmg_portal_eu = prospect({ tipo: "cliente_e_prospect", edificios: [{ id: "e1", nome: "República 50", morada: "Av. da República 50" }] });
+    estado.respostas.bmg_portal_ler = leitura();
+    desenhar();
+    expect(await screen.findByRole("heading", { level: 2, name: "República 50" })).toBeTruthy();
+    expect(await screen.findByTestId("bmg-portal-proposta")).toBeTruthy();
+    expect(estado.rpc).toHaveBeenCalledWith("bmg_portal_ler", { p_edificio: "e1" });
+    expect(estado.rpc).toHaveBeenCalledWith("bmg_portal_ler_proposta", { p_publicacao: "pub1" });
   });
 });
