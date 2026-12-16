@@ -2,14 +2,17 @@
 // (vParametros do protótipo): a versão em vigor (validada; senão o rascunho, com o aviso de valores de exemplo), os grupos de
 // parâmetros com os valores reais, a composição dos pacotes Good/Better/Best, a validação pela Direção e a lista de versões.
 // Rascunho → validada → substituída: só o rascunho se edita (bmg.metodo.editar), só a Direção valida (bmg.metodo.validar), uma
-// versão validada não se altera (nova versão = cópia da validada). O servidor decide; erros no toast.
+// versão validada não se altera (nova versão = cópia da validada). O servidor decide; erros no toast. F2b (16/12): o separador
+// «Perguntas da lead» abre o editor do questionário das leads (EditorPerguntas).
 import { useEffect, useId, useMemo, useState, type CSSProperties } from "react";
-import { CopyPlus, Eye, Pencil, Save, ShieldCheck, Trash2, TriangleAlert } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { CopyPlus, Eye, ListChecks, Pencil, Save, ShieldCheck, SlidersHorizontal, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { Cabecalho, Carregando, ChipEmpresa, EmPreparacao, ErroLeitura, Seccao, Tabela, fData, fDataHora } from "../pecas";
+import { Cabecalho, Carregando, ChipEmpresa, EmPreparacao, ErroLeitura, Seccao, Segmento, Tabela, fData, fDataHora } from "../pecas";
+import { EditorPerguntas } from "./EditorPerguntas";
 import { NotaApoio } from "../contratos/pecasSemDados";
 import { Estado, num, useConfirmarLead } from "../leads/pecasLead";
 import {
@@ -155,7 +158,32 @@ function Grupos({ versao, editavel }: { versao: VersaoMetodo; editavel: boolean 
   );
 }
 
+/**
+ * A página: dois separadores, «Método BMG» (os parâmetros do orçamento) e «Perguntas da lead» (o questionário configurável, F2b).
+ * O separador fica no endereço (?sep=perguntas) para se poder ligar diretamente.
+ */
 export function ParametrosPagina() {
+  const [params, setParams] = useSearchParams();
+  const sep = params.get("sep") === "perguntas" ? "perguntas" : "metodo";
+  useEffect(() => { const antes = document.title; document.title = "Olyvia · Parâmetros do Método BMG"; return () => { document.title = antes; }; }, []);
+  const separadores = (
+    <Segmento rotulo="Parâmetros" valor={sep} aoMudar={(v) => setParams(v === "perguntas" ? { sep: v } : {}, { replace: true })}
+      opcoes={[{ valor: "metodo", rotulo: "Método BMG", icone: SlidersHorizontal }, { valor: "perguntas", rotulo: "Perguntas da lead", icone: ListChecks }]} />
+  );
+  if (sep === "perguntas") {
+    return (
+      <div className="space-y-6" data-testid="bmg-parametros-perguntas">
+        <Cabecalho migalha="Orçamento · Método BMG" titulo="Perguntas da lead"
+          texto="O ICP, os critérios SQL, a ficha de levantamento e o diagnóstico que o comercial responde. A Direção valida cada versão; as leads ficam na versão com que começaram."
+          acoes={separadores} />
+        <EditorPerguntas />
+      </div>
+    );
+  }
+  return <ParametrosMetodo separadores={separadores} />;
+}
+
+function ParametrosMetodo({ separadores }: { separadores: JSX.Element }) {
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const { dados, carregando, emPreparacao, erro, recarregar } = useMetodo(escolhida);
   const [pacotes, setPacotes] = useState(false);
@@ -164,9 +192,7 @@ export function ParametrosPagina() {
   const apagar = useApagarVersaoMetodo();
   const { confirmar, dialogo } = useConfirmarLead();
 
-  useEffect(() => { const antes = document.title; document.title = "Olyvia · Parâmetros do Método BMG"; return () => { document.title = antes; }; }, []);
-
-  if (emPreparacao) return <div data-testid="bmg-parametros"><EmPreparacao texto="O Método BMG ainda não está ligado à base de dados desta empresa." /></div>;
+  if (emPreparacao) return <div data-testid="bmg-parametros">{separadores}<EmPreparacao texto="O Método BMG ainda não está ligado à base de dados desta empresa." /></div>;
 
   const v = dados?.versao ?? null;
   const rascunho = dados?.versoes.find((x) => x.estado === "rascunho") ?? null;
@@ -179,7 +205,7 @@ export function ParametrosPagina() {
         migalha="Orçamento · Método BMG"
         titulo="Parâmetros do Método BMG"
         texto="O orçamento de todas as leads lê só estes valores. Alterar aqui recalcula logo os pacotes e a folha CONTROLO."
-        acoes={dados?.pode_editar && !rascunho ? (
+        acoes={<>{separadores}{dados?.pode_editar && !rascunho ? (
           <Button type="button" size="lg" className="bmg-btn-pri gap-1.5" disabled={criar.isPending}
             onClick={() => criar.mutate({}, { onSuccess: (id) => { if (id) setEscolhida(id); } })}>
             <CopyPlus className="h-4 w-4" aria-hidden="true" />Nova versão
@@ -188,7 +214,7 @@ export function ParametrosPagina() {
           <Button type="button" size="lg" variant="outline" className="gap-1.5" onClick={() => setEscolhida(rascunho.id)}>
             <Pencil className="h-4 w-4" aria-hidden="true" />Abrir o rascunho (v{rascunho.versao})
           </Button>
-        ) : null}
+        ) : null}</>}
       />
 
       {erro ? <ErroLeitura erro={erro} aoTentar={() => recarregar()} /> : null}

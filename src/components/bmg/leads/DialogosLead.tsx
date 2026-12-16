@@ -1,6 +1,7 @@
 // BMG-Services (fase 2): os diálogos das Leads de edifícios: «Nova lead» (empresa/edifício e contacto, depois abre a ficha), o fecho
 // como Perdida (motivo real, fase e concorrente) ou Reativável (motivo opcional), «Ajustar pacotes desta proposta» (serviços além do
-// FM por pacote) e o mover UM passo (avançar/recuar), com confirmação quando recuar substitui a proposta já apresentada.
+// FM por pacote) e o mover UM passo (avançar/recuar), com confirmação quando recuar substitui a proposta já apresentada e quando se
+// avança com condições em falta («Avançar mesmo assim», 16/12: o que falta é um aviso, não um bloqueio).
 import { useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -161,13 +162,30 @@ export function DialogoAjustarPacotes({ id, atuais, aoFechar }: {
   );
 }
 
-/** Avançar e recuar UM passo. Recuar para antes da R2 com a proposta apresentada pede confirmação (a proposta passa a substituída). */
+/** Avançar e recuar UM passo. Avançar com condições em falta pede confirmação com a lista. Recuar para antes da R2 com a proposta apresentada pede confirmação (a proposta passa a substituída). */
 export function useMoverLead() {
   const avancar = useAvancarLead(rotuloEtapa);
   const recuar = useRecuarLead(rotuloEtapa);
   const { confirmar, dialogo } = useConfirmarLead();
-  const mover = (l: { id: string; nome: string; etapa_idx: number }, dir: 1 | -1, propostaApresentada: boolean) => {
-    if (dir === 1) { avancar.mutate({ id: l.id }); return; }
+  const mover = (l: { id: string; nome: string; etapa_idx: number }, dir: 1 | -1, propostaApresentada: boolean, falta: readonly { titulo: string; texto: string | null }[] = []) => {
+    if (dir === 1) {
+      if (!falta.length) { avancar.mutate({ id: l.id }); return; }
+      // O que falta é um aviso: confirma-se com a lista e avança-se mesmo assim (fica no histórico).
+      confirmar({
+        titulo: `Avançar «${l.nome}» para ${rotuloEtapa(CHAVES_ETAPAS[l.etapa_idx + 1])} com ${falta.length} ${falta.length === 1 ? "condição" : "condições"} em falta?`,
+        texto: (
+          <>
+            <ul className="space-y-1" data-testid="bmg-lead-avancar-falta">
+              {falta.map((f) => <li key={f.titulo} className="flex gap-2"><span aria-hidden="true">·</span><span><b className="font-semibold text-foreground">{f.titulo}</b>{f.texto ? ` — ${f.texto}` : ""}</span></li>)}
+            </ul>
+            <p>Pode preencher mais tarde. O avanço com condições em falta fica registado no histórico da lead.</p>
+          </>
+        ),
+        acao: "Avançar mesmo assim",
+        aoConfirmar: () => avancar.mutate({ id: l.id, mesmoAssim: true }),
+      });
+      return;
+    }
     const alvo = CHAVES_ETAPAS[l.etapa_idx - 1];
     if (propostaApresentada && l.etapa_idx - 1 < IDX_R2) {
       confirmar({

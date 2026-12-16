@@ -1,0 +1,123 @@
+/* BMG-Services (F2b, 16/12): o editor das perguntas da lead (Parâmetros › Perguntas da lead), tema v2 dentro de .bmg-mod.
+   Prefixo próprio `bmg-qe-` (nunca reutilizar nomes de edificio/ficha.css nem de leads/fichaLead.css). Grelha 2/3 + 1/3: a lista
+   de secções e perguntas à esquerda, a validação e a pré-visualização (fixa ao fazer scroll) à direita. */
+
+.bmg-mod .bmg-qe { width: 100%; }
+
+/* ---------- topo: versões e ações ---------- */
+.bmg-mod .bmg-qe-topo { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 20px; }
+.bmg-mod .bmg-qe-versoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.bmg-mod .bmg-qe-versao { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid hsl(var(--border));
+  background: hsl(var(--card)); color: hsl(var(--foreground)); font-size: 13px; cursor: pointer; transition: border-color 0.18s, background 0.18s, box-shadow 0.18s; }
+.bmg-mod .bmg-qe-versao:hover { border-color: var(--bmg-a); }
+.bmg-mod .bmg-qe-versao[aria-pressed="true"] { border-color: #4462ff; background: linear-gradient(160deg, rgba(68, 98, 255, 0.12), hsl(var(--card)) 70%); box-shadow: 0 0 0 3px rgba(68, 98, 255, 0.14); }
+.bmg-mod .bmg-qe-versao:focus-visible, .bmg-mod .bmg-qe-tab:focus-visible, .bmg-mod .bmg-qe-perg-t:focus-visible, .bmg-mod .bmg-qe-pega:focus-visible,
+.bmg-mod .bmg-qe-setas button:focus-visible, .bmg-mod .bmg-qe-x:focus-visible, .bmg-mod .bmg-qe-int-b:focus-visible { outline: 2px solid #4462ff; outline-offset: 2px; }
+
+/* ---------- separadores dos questionários ---------- */
+.bmg-mod .bmg-qe-tabs { display: flex; gap: 4px; overflow-x: auto; padding: 4px; border-radius: 14px; background: hsl(var(--muted)); border: 1px solid hsl(var(--border)); scrollbar-width: none; }
+.bmg-mod .bmg-qe-tab { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 10px;
+  background: none; color: hsl(var(--muted-foreground)); font-size: 13.5px; font-weight: 650; white-space: nowrap; cursor: pointer; }
+.bmg-mod .bmg-qe-tab[aria-selected="true"] { background: hsl(var(--background)); color: hsl(var(--foreground)); box-shadow: var(--bmg-sh-1); }
+.bmg-mod .bmg-qe-tab-n { display: inline-grid; place-items: center; min-width: 22px; height: 18px; padding: 0 5px; border-radius: 999px; font-size: 10.5px; background: rgba(68, 98, 255, 0.1); color: var(--bmg-a-t); }
+
+/* ---------- grelha 2/3 + 1/3 ---------- */
+.bmg-mod .bmg-qe-grelha { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.bmg-mod .bmg-qe-grelha > * { min-width: 0; }
+@media (min-width: 1024px) {
+  .bmg-mod .bmg-qe-grelha { grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); }
+  .bmg-mod .bmg-qe-lado { position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow-y: auto; }
+}
+.bmg-mod .bmg-qe-lado { display: grid; gap: 14px; align-content: start; overscroll-behavior: contain; }
+
+/* ---------- secções e perguntas ---------- */
+.bmg-mod .bmg-qe-sec { display: grid; gap: 10px; padding: 16px; border-radius: var(--bmg-r-card); border: 1px solid hsl(var(--border)); background: hsl(var(--card)); box-shadow: var(--bmg-sh-1); }
+.bmg-mod .bmg-qe-sec.arrasta, .bmg-mod .bmg-qe-perg.arrasta { position: relative; z-index: 5; box-shadow: var(--bmg-sh-3); opacity: 0.95; }
+.bmg-mod .bmg-qe-sec-cab { display: flex; align-items: flex-start; gap: 8px; }
+.bmg-mod .bmg-qe-sec-t { font: 650 15.5px var(--bmg-fonte-titulos, inherit); line-height: 1.3; }
+.bmg-mod .bmg-qe-pergs { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
+/* sem isto, o texto comprido (truncate) alarga a grelha e a página no telemóvel */
+.bmg-mod .bmg-qe-sec { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.bmg-mod .bmg-qe-sec > *, .bmg-mod .bmg-qe-perg, .bmg-mod .bmg-qe-tabs { min-width: 0; }
+.bmg-mod .bmg-qe-perg { border-radius: 14px; border: 1px solid hsl(var(--border)); background: hsl(var(--background)); transition: border-color 0.2s, box-shadow 0.2s; }
+.bmg-mod .bmg-qe-perg:hover { border-color: rgba(68, 98, 255, 0.4); }
+.bmg-mod .bmg-qe-perg.aberta { border-color: #4462ff; box-shadow: 0 0 0 3px rgba(68, 98, 255, 0.12); }
+.bmg-mod .bmg-qe-perg-l { display: flex; align-items: center; gap: 6px; min-height: 52px; padding: 4px 6px; }
+.bmg-mod .bmg-qe-perg-t { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; min-height: 44px; padding: 4px 6px; border: 0; border-radius: 10px; background: none;
+  color: hsl(var(--foreground)); text-align: left; font-size: 14px; cursor: pointer; }
+.bmg-mod .bmg-qe-n { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 8px; background: hsl(var(--muted)); font-size: 11.5px; font-weight: 700; }
+.bmg-mod .bmg-qe-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.bmg-mod .bmg-qe-chip { display: inline-flex; align-items: center; max-width: 100%; padding: 1px 8px; border-radius: 999px; background: hsl(var(--muted)); color: hsl(var(--muted-foreground));
+  font-size: 11px; font-weight: 600; line-height: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bmg-mod .bmg-qe-chip.gate { background: rgba(68, 98, 255, 0.1); color: var(--bmg-a-t); }
+.bmg-mod .bmg-qe-chip.cond { background: hsla(38, 95%, 55%, 0.14); color: var(--bmg-warn); }
+.bmg-mod .bmg-qe-var { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid hsl(var(--border));
+  background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); font-size: 11px; font-weight: 700; }
+.bmg-mod .bmg-qe-var.calc { border-color: hsla(152, 60%, 36%, 0.35); background: hsla(152, 60%, 45%, 0.1); color: var(--bmg-ok); }
+
+/* pega, setas, apagar (alvos de pelo menos 32×32) */
+.bmg-mod .bmg-qe-pega { display: grid; place-items: center; flex: none; width: 32px; height: 40px; border: 0; border-radius: 8px; background: none; color: hsl(var(--muted-foreground)); cursor: grab; touch-action: none; }
+.bmg-mod .bmg-qe-pega:hover { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+.bmg-mod .bmg-qe-setas { display: inline-flex; flex: none; gap: 2px; }
+.bmg-mod .bmg-qe-setas button { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); color: hsl(var(--foreground)); }
+.bmg-mod .bmg-qe-setas button:hover:not(:disabled) { border-color: var(--bmg-a); color: var(--bmg-a-t); }
+.bmg-mod .bmg-qe-setas button:disabled { opacity: 0.35; }
+.bmg-mod .bmg-qe-x { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--card)); color: hsl(var(--muted-foreground)); }
+.bmg-mod button.bmg-qe-x:hover { border-color: var(--bmg-bad); color: var(--bmg-bad); }
+.bmg-mod .bmg-qe-x.fixo { border-style: dashed; opacity: 0.7; }
+.bmg-mod .bmg-qe-mais { min-height: 44px; border-style: dashed; }
+
+/* ---------- editar uma pergunta / secção ---------- */
+.bmg-mod .bmg-qe-ed { display: grid; gap: 12px; padding: 14px 14px 16px; border-top: 1px solid hsl(var(--border)); }
+.bmg-mod .bmg-qe-sec > .bmg-qe-ed { border: 1px solid hsl(var(--border)); border-radius: 14px; background: hsl(var(--muted) / 0.35); }
+.bmg-mod .bmg-qe-grade { display: grid; gap: 12px 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .bmg-mod .bmg-qe-grade { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.bmg-mod .bmg-qe-campo { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.bmg-mod .bmg-qe-campo.largo, .bmg-mod .bmg-qe-opcoes.largo { grid-column: 1 / -1; }
+.bmg-mod .bmg-qe-rot { font-size: 12.5px; font-weight: 650; color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-qe-fixo { display: flex; align-items: center; gap: 6px; min-height: 40px; font-size: 13px; overflow-wrap: anywhere; }
+.bmg-mod .bmg-qe-aviso { display: flex; align-items: flex-start; gap: 6px; padding: 8px 10px; border-radius: 10px; background: hsla(152, 60%, 45%, 0.08); color: hsl(var(--foreground)); font-size: 12.5px; }
+.bmg-mod .bmg-qe-aviso svg { margin-top: 2px; color: var(--bmg-ok); }
+.bmg-mod .bmg-qe-int { display: flex; align-items: flex-start; gap: 10px; min-height: 40px; }
+.bmg-mod .bmg-qe-int-b { position: relative; flex: none; width: 40px; height: 24px; margin-top: 1px; border: 0; border-radius: 999px; background: hsl(var(--muted-foreground) / 0.35); cursor: pointer; transition: background 0.2s; }
+.bmg-mod .bmg-qe-int-b span { position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); transition: transform 0.2s var(--bmg-ease); }
+.bmg-mod .bmg-qe-int-b[aria-checked="true"] { background: #4462ff; }
+.bmg-mod .bmg-qe-int-b[aria-checked="true"] span { transform: translateX(16px); }
+.bmg-mod .bmg-qe-int-b:disabled { cursor: not-allowed; opacity: 0.6; }
+.bmg-mod .bmg-qe-opcoes, .bmg-mod .bmg-qe-cond { display: grid; gap: 8px; min-width: 0; }
+.bmg-mod .bmg-qe-opcao { display: flex; align-items: center; gap: 6px; }
+.bmg-mod .bmg-qe-opcao > input:first-of-type { flex: 2 1 0; min-width: 0; }
+.bmg-mod .bmg-qe-opcao-v { flex: 1 1 0; min-width: 0; font-family: ui-monospace, monospace; font-size: 12.5px; }
+.bmg-mod .bmg-qe-cond-l { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 640px) { .bmg-mod .bmg-qe-cond-l { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.bmg-mod .bmg-qe-resumo { display: grid; gap: 6px; padding: 12px 14px 14px; border-top: 1px solid hsl(var(--border)); font-size: 13px; }
+.bmg-mod .bmg-qe-resumo > div { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px; }
+.bmg-mod .bmg-qe-resumo dt { color: hsl(var(--muted-foreground)); font-weight: 600; }
+.bmg-mod .bmg-qe-resumo dd { overflow-wrap: anywhere; }
+
+/* linhas fixas */
+.bmg-mod .bmg-qe-linhas { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px dashed hsl(var(--border)); }
+.bmg-mod .bmg-qe-linhas summary { display: flex; align-items: center; gap: 6px; min-height: 32px; font-size: 13px; font-weight: 650; cursor: pointer; }
+.bmg-mod .bmg-qe-linhas[open] summary { margin-bottom: 6px; }
+.bmg-mod .bmg-qe-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.bmg-mod .bmg-qe-linha > input, .bmg-mod .bmg-qe-linha > select { flex: 1 1 140px; min-width: 0; }
+
+/* ---------- lado: validação e pré-visualização ---------- */
+.bmg-mod .bmg-qe-estado { display: grid; gap: 6px; padding: 14px; border-radius: var(--bmg-r-card); border: 1px solid hsl(var(--border)); background: hsl(var(--card)); overflow-wrap: anywhere; }
+.bmg-mod .bmg-qe-estado.falta { border-color: hsla(38, 92%, 50%, 0.35); background: linear-gradient(180deg, hsla(38, 95%, 55%, 0.1), hsl(var(--card)) 70%); }
+.bmg-mod .bmg-qe-estado.ok { border-color: hsla(152, 60%, 36%, 0.4); background: linear-gradient(180deg, hsla(152, 60%, 45%, 0.1), hsl(var(--card)) 70%); }
+.bmg-mod .bmg-qe-previa { display: grid; gap: 10px; min-width: 0; padding: 14px; border-radius: var(--bmg-r-card); border: 1px solid hsl(var(--border));
+  background: linear-gradient(180deg, rgba(68, 98, 255, 0.05), hsl(var(--card)) 120px); box-shadow: var(--bmg-sh-1); }
+.bmg-mod .bmg-qe-previa-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bmg-mod .bmg-qe-previa-sec { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid hsl(var(--border)); }
+/* a pré-visualização é estreita: os campos ficam numa coluna */
+.bmg-mod .bmg-qe-previa .bmg-fl-grade, .bmg-mod .bmg-qe-previa .bmg-fl-grade.quatro { grid-template-columns: minmax(0, 1fr); }
+.bmg-mod .bmg-qe-previa .bmg-fl-linha-c { flex-direction: column; align-items: stretch; }
+.bmg-mod .bmg-qe-previa .bmg-fl-sist-n { flex-basis: 100%; padding-top: 0; }
+
+@media (max-width: 640px) {
+  .bmg-mod .bmg-qe-perg-l { flex-wrap: wrap; }
+  .bmg-mod .bmg-qe-perg-t { flex-basis: calc(100% - 70px); }
+  .bmg-mod .bmg-qe-setas button { width: 40px; height: 40px; }
+  .bmg-mod .bmg-qe-x { width: 40px; height: 40px; }
+}

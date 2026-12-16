@@ -19,7 +19,12 @@ export interface Bloqueio {
   texto: string;
   /** O separador da ficha onde se resolve (resumo, qualificacao, levantamento, diagnostico, orcamento, proposta, fecho). */
   separador: string;
+  /** 16/12 (20270163200000): true = bloqueia sempre; false = aviso (pode avançar mesmo assim). Ausente = duro (como o servidor). */
+  duro?: boolean;
 }
+
+/** A condição bloqueia mesmo (o espelho de coalesce(duro, true) do servidor). */
+export const condicaoDura = (b: Pick<Bloqueio, "duro">): boolean => b.duro !== false;
 
 export interface ReativacaoLead {
   id: string;
@@ -330,7 +335,13 @@ export interface FichaParaGuardar {
   fotos?: Omit<FotoLevantamento, "id">[];
 }
 
-export interface ResultadoAvancar { ok: boolean; etapa: EtapaLead; alvo: EtapaLead; bloqueios: Bloqueio[] }
+export interface ResultadoAvancar {
+  ok: boolean; etapa: EtapaLead; alvo: EtapaLead; bloqueios: Bloqueio[];
+  /** 16/12 (20270163200000): só há avisos (nenhuma condição dura) → pode avançar com p_mesmo_assim. */
+  pode_avancar_mesmo_assim?: boolean;
+  /** Com p_mesmo_assim: as condições em falta que ficaram registadas no histórico. */
+  avisos?: Bloqueio[];
+}
 export interface ResultadoFecho {
   ok: boolean;
   resultado: ResultadoLead | null;

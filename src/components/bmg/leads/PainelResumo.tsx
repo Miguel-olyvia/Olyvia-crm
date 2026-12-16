@@ -1,22 +1,23 @@
 // BMG-Services (fase 2; redesenho 16/12): os separadores Resumo, Qualificação e Diagnóstico da ficha da lead (lResumo, lQualif,
 // lDiag do protótipo), com edição direta e gravação automática (só o campo que mudou, por bmg_guardar_lead).
 // Resumo: os 5 campos obrigatórios, o perfil (escolhas em chips/combobox, pisos e caves em stepper), os serviços de interesse em
-// cartões (S1 sempre), as notas, o histórico e «Apagar lead». Qualificação: ICP e SQL em cartões respondidos com um clique
-// (bmg_responder_checklist), «Não qualificada» com motivo, a data da R1 e a visita (só se agenda com SQL). Diagnóstico: checklist
-// com progresso de problemas, solução e resultado (diapositivo 04).
+// cartões (S1 sempre), as notas, o histórico e «Apagar lead». Qualificação e Diagnóstico: as perguntas do questionário configurável
+// pela Direção (F2b, bmg_quest_ler_lead, na versão da lead), em cartões, respondidas uma a uma por bmg_quest_responder, com as
+// condições de visibilidade ao vivo; «Não qualificada» com motivo, a data da R1 e a visita (só se agenda com SQL).
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { fDataHora } from "../pecas";
+import { Carregando, ErroLeitura, fDataHora } from "../pecas";
 import { usePessoasResumo } from "@/hooks/bmg/useOcorrencias";
 import { useApagarLead, useNaoQualificar, type DadosGuardarLead } from "@/hooks/bmg/useLeads";
 import type { DetalheLead, EstadoChecklist } from "@/hooks/bmg/tiposF2";
 import { Bloco, Campo, Estado, Regra, nulo, num, txt, useConfirmarLead } from "./pecasLead";
-import { rpcChecklist, rpcLead, useGravacao } from "./autoGravar";
+import { rpcLead, useGravacao } from "./autoGravar";
 import { ChipsAuto, ComboAuto, NumeroAuto, TextoAuto, type Gravar } from "./camposAuto";
-import { CampoPergunta, DEF_DIAGNOSTICO, definicoesChecklist, type DefPergunta } from "./perguntas";
+import { CartoesPerguntas } from "./perguntas";
+import { useQuestFicha } from "./contextoQuest";
+import type { QuestionarioLead } from "@/hooks/bmg/tiposQuest";
 import { CartoesServicos } from "./contextoFicha";
 import {
   DECISORES, ESTILOS, NICHOS, ORIGENS, ROTULO_CLASSIFICACAO, ROTULO_RESULTADO, rotuloEtapa, type SeparadorLead,
@@ -59,7 +60,8 @@ export function PainelResumo({ d }: PropsPainel) {
     aoConfirmar: () => apagar.mutate({ id: l.id }, { onSuccess: () => navegar("/edificios/leads") }),
   });
 
-  const estadoIcp = d.qualificacao.icp_estado;
+  const { q } = useQuestFicha();
+  const estadoIcp = q?.estados.icp ?? d.qualificacao.icp_estado;
   const responsaveis = [
     ...pessoas.map((p) => ({ v: p.id, l: p.nome })),
     ...(l.responsavel_pessoa_id && !pessoas.some((p) => p.id === l.responsavel_pessoa_id) ? [{ v: l.responsavel_pessoa_id, l: l.responsavel_nome ?? "Responsável atual" }] : []),
@@ -76,7 +78,7 @@ export function PainelResumo({ d }: PropsPainel) {
           <TextoAuto rotulo="Email" tipo="email" pode={ed("email")} servidor={txt(l.email)} gravar={gl("email", "Email")} />
           <div className="bmg-fl-campo">
             <span className="bmg-fl-rot">Filtro ICP</span>
-            <span>{estadoIcp === "ok" ? <Estado tom="bom">Sim · cumpre os 5 critérios</Estado> : estadoIcp === "falha" ? <Estado tom="mau">Não</Estado> : <Estado tom="sem">Por responder</Estado>}</span>
+            <span>{estadoIcp === "ok" ? <Estado tom="bom">Sim · cumpre os critérios</Estado> : estadoIcp === "falha" ? <Estado tom="mau">Não</Estado> : <Estado tom="sem">Por responder</Estado>}</span>
           </div>
           <ChipsAuto rotulo="Origem" obrigatorio limpavel className="bmg-fl-largo" pode={ed("origem")} servidor={txt(l.origem)} opcoes={ORIGENS} gravar={gl("origem", "Origem")} />
           <div className="bmg-fl-campo">
@@ -131,55 +133,65 @@ export function PainelResumo({ d }: PropsPainel) {
   );
 }
 
-/** As perguntas ICP/SQL em cartões, uma a uma: a primeira por responder fica em destaque; responde-se com um clique. */
-function CartoesPerguntas({ id, tipo, defs, respostas, pode, alvo }: {
-  id: string; tipo: "icp" | "sql"; defs: DefPergunta[]; respostas: Record<string, string>; pode: boolean; alvo: string;
-}) {
-  const g = useGravacao();
-  const respondidas = defs.filter((p) => respostas[p.chave]).length;
-  const atual = defs.findIndex((p) => !respostas[p.chave]);
-  const nome = tipo === "icp" ? "ICP" : "SQL";
+/** Enquanto o questionário da lead não chega (ou se a leitura falhar). */
+export function SemQuest({ carregando, erro }: { carregando: boolean; erro: unknown }) {
+  if (erro) return <ErroLeitura erro={erro} />;
+  return carregando ? <Carregando texto="A carregar as perguntas…" /> : <p className="text-sm text-muted-foreground">Sem questionário validado pela Direção.</p>;
+}
+
+/** As secções visíveis de um questionário em cartões (ICP, SQL, diagnóstico). Com mais de uma secção, cada uma com o seu título. */
+function QuestionarioEmCartoes({ qn, alvo, testid }: { qn: QuestionarioLead; alvo: string; testid?: string }) {
+  const { fonte, seccaoVisivel, perguntasVisiveis } = useQuestFicha();
+  const f = fonte(qn);
+  const seccoes = qn.seccoes.filter(seccaoVisivel);
+  if (!seccoes.length) return <p className="text-sm text-muted-foreground">Sem perguntas nesta versão do questionário.</p>;
   return (
-    <div className="space-y-2">
-      <div className="bmg-fl-prog" aria-hidden="true"><i style={{ width: `${defs.length ? (respondidas / defs.length) * 100 : 0}%` }} /></div>
-      <p className="text-xs text-muted-foreground"><span className="bmg-num">{respondidas} de {defs.length}</span> respondidas</p>
-      <ol className="bmg-fl-perg">
-        {defs.map((p, n) => (
-          <li key={p.chave} className={cn("bmg-fl-cartao", n === atual && "atual", respostas[p.chave] === "sim" && "sim", respostas[p.chave] === "nao" && "nao")}
-            style={{ ["--i" as string]: n }}>
-            <span className="bmg-fl-perg-n bmg-num" aria-hidden="true">{respostas[p.chave] ? <Check className="h-3.5 w-3.5" /> : n + 1}</span>
-            <CampoPergunta def={p} pode={pode} alvo={n === (atual < 0 ? 0 : atual) ? alvo : undefined}
-              servidor={respostas[p.chave] ?? ""}
-              gravar={(novo, ant) => g.executar({
-                rotulo: `${nome} ${n + 1}`,
-                chamar: () => rpcChecklist(id, tipo, { [p.chave]: (novo || null) as "sim" | "nao" | null }),
-                desfazer: () => rpcChecklist(id, tipo, { [p.chave]: (ant || null) as "sim" | "nao" | null }),
-              })} />
-          </li>
-        ))}
-      </ol>
+    <div className="space-y-4">
+      {seccoes.map((s, k) => (
+        <div key={s.id} className="space-y-2" data-seccao={s.chave}>
+          {seccoes.length > 1 || k > 0 ? <h4 className="text-sm font-semibold">{s.titulo}{s.ajuda ? <span className="block text-xs font-normal text-muted-foreground">{s.ajuda}</span> : null}</h4> : null}
+          <CartoesPerguntas perguntas={perguntasVisiveis(s, null)} fonte={f} alvo={k === 0 ? alvo : undefined} testid={testid} />
+        </div>
+      ))}
     </div>
   );
 }
 
 const SELO_ICP: Record<EstadoChecklist, [string, "bom" | "mau" | "sem"]> = { ok: ["MQL possível", "bom"], falha: ["Não qualificada", "mau"], por: ["Por responder", "sem"] };
-const mapaRespostas = (itens: { chave: string; resposta: string | null }[]) => Object.fromEntries(itens.map((p) => [p.chave, p.resposta ?? ""]));
+
+/** A versão do questionário a que a lead está presa (e o aviso se já houver outra em vigor). */
+function VersaoQuestLead() {
+  const { q } = useQuestFicha();
+  if (!q?.versao) return null;
+  return (
+    <p className="text-xs text-muted-foreground" data-testid="bmg-lead-quest-versao">
+      Questionário v{q.versao.versao}{q.versao.fixada ? "" : " (em vigor)"}
+      {q.desatualizada ? " · esta lead ficou na versão com que começou a ser respondida; as novas usam a versão em vigor." : ""}
+    </p>
+  );
+}
 
 export function PainelQualificacao({ d }: PropsPainel) {
   const l = d.lead;
-  const q = d.qualificacao;
+  const qd = d.qualificacao;
+  const { q, carregando, erro, questionario } = useQuestFicha();
+  const icp = questionario("icp");
+  const sql = questionario("sql");
+  const estIcp = q?.estados.icp ?? qd.icp_estado;
+  const estSql = q?.estados.sql ?? qd.sql_estado;
   const pode = d.permissoes.pode_editar && !l.resultado;
   const naoQual = useNaoQualificar();
   const gl = useGravarLead(l.id);
   const [motivo, setMotivo] = useState(l.motivo_classificacao ?? "");
-  const podeVisita = pode && (q.pode_agendar_visita || !!l.visita_em) && !d.permissoes.orcamento_bloqueado;
+  const podeVisita = pode && (qd.pode_agendar_visita || !!l.visita_em) && !d.permissoes.orcamento_bloqueado;
 
   return (
     <div className="space-y-4">
-      <Bloco titulo="Filtro ICP" texto="Todas «sim» → MQL. Alguma «não» → Não qualificada, com motivo."
-        acoes={<Estado tom={SELO_ICP[q.icp_estado][1]}>{SELO_ICP[q.icp_estado][0]}</Estado>}>
-        <CartoesPerguntas id={l.id} tipo="icp" defs={definicoesChecklist(q.icp, "icp")} respostas={mapaRespostas(q.icp)} pode={pode} alvo="icp" />
-        {q.icp_estado === "falha" ? (
+      <VersaoQuestLead />
+      <Bloco titulo={icp?.titulo ?? "Filtro ICP"} texto="Todas «sim» → MQL. Alguma «não» → Não qualificada, com motivo."
+        acoes={<Estado tom={SELO_ICP[estIcp][1]}>{SELO_ICP[estIcp][0]}</Estado>}>
+        {icp ? <QuestionarioEmCartoes qn={icp} alvo="icp" /> : <SemQuest carregando={carregando} erro={erro} />}
+        {estIcp === "falha" ? (
           <div className="space-y-3">
             <Regra tom="erro"><b>Não qualificada.</b> O motivo é obrigatório. Dá sempre resposta à lead, mesmo quando não avança.</Regra>
             <Campo rotulo="Motivo da classificação" tipo="area" obrigatorio largo valor={motivo} aoMudar={setMotivo} desativado={!pode} />
@@ -190,15 +202,15 @@ export function PainelQualificacao({ d }: PropsPainel) {
           </div>
         ) : <p className="text-sm text-muted-foreground">Dá sempre resposta à lead, mesmo quando não avança.</p>}
       </Bloco>
-      <Bloco titulo="Critérios SQL na R1" texto="Os cinco critérios têm de ser «sim». A visita de levantamento só se agenda com SQL."
-        acoes={q.sql_estado === "ok" ? <Estado tom="bom">SQL</Estado> : <Estado tom="medio">MQL em nutrição</Estado>}>
+      <Bloco titulo={sql?.titulo ?? "Critérios SQL na R1"} texto="Todos os critérios têm de ser «sim». A visita de levantamento só se agenda com SQL."
+        acoes={estSql === "ok" ? <Estado tom="bom">SQL</Estado> : <Estado tom="medio">MQL em nutrição</Estado>}>
         <div className="bmg-fl-grade">
           <TextoAuto rotulo="Data da R1" tipo="data" pode={pode} servidor={txt(l.r1_em)} gravar={gl("r1_em", "Data da R1", (v) => v || null)} />
           <TextoAuto rotulo="Visita de levantamento" tipo="data" alvo="visita" pode={podeVisita} servidor={txt(l.visita_em)} gravar={gl("visita_em", "Visita de levantamento", (v) => v || null)}
-            ajuda={q.pode_agendar_visita ? "O orçamento só se calcula a partir do dia da visita." : "Só se agenda com os cinco critérios SQL a «sim»."} />
+            ajuda={qd.pode_agendar_visita ? "O orçamento só se calcula a partir do dia da visita." : "Só se agenda com todos os critérios SQL a «sim»."} />
         </div>
-        <CartoesPerguntas id={l.id} tipo="sql" defs={definicoesChecklist(q.sql, "sql")} respostas={mapaRespostas(q.sql)} pode={pode} alvo="sql" />
-        {q.sql_estado !== "ok" ? <p className="text-sm text-muted-foreground">Se algum critério falhar, a lead fica MQL em nutrição e não se agenda a visita.</p> : null}
+        {sql ? <QuestionarioEmCartoes qn={sql} alvo="sql" /> : <SemQuest carregando={carregando} erro={erro} />}
+        {estSql !== "ok" ? <p className="text-sm text-muted-foreground">Se algum critério falhar, a lead fica MQL em nutrição e não se agenda a visita.</p> : null}
       </Bloco>
     </div>
   );
@@ -206,33 +218,20 @@ export function PainelQualificacao({ d }: PropsPainel) {
 
 export function PainelDiagnostico({ d }: PropsPainel) {
   const l = d.lead;
-  const pode = d.permissoes.pode_editar && !l.resultado;
-  const gl = useGravarLead(l.id);
-  const valores: Record<string, string> = {
-    diag_problemas: txt(d.diagnostico.problemas), diag_solucao: txt(d.diagnostico.solucao), diag_resultado: txt(d.diagnostico.resultado),
-  };
-  const feitos = DEF_DIAGNOSTICO.filter((p) => valores[p.chave]!.trim()).length;
-  const primeiroVazio = DEF_DIAGNOSTICO.find((p) => !valores[p.chave]!.trim())?.chave ?? DEF_DIAGNOSTICO[0]!.chave;
+  const { q, carregando, erro, questionario, fonte, seccaoVisivel, perguntasVisiveis } = useQuestFicha();
+  const qn = questionario("diagnostico");
+  const ok = q ? q.estados.diagnostico === "ok" : d.diagnostico.ok;
+  const gate = qn ? qn.seccoes.filter(seccaoVisivel).flatMap((s) => perguntasVisiveis(s, null)).filter((p) => p.papel_gate) : [];
+  const f = qn ? fonte(qn) : null;
+  const feitos = f ? gate.filter((p) => f.texto(p, null).trim()).length : 0;
   return (
-    <Bloco titulo="Diagnóstico" texto="O que ouvimos e vimos no levantamento. Alimenta o diapositivo 04 da proposta: Problemas → Solução → Resultado."
-      acoes={d.diagnostico.ok ? <Estado tom="bom">Completo</Estado> : <Estado tom="sem">Por completar</Estado>}>
-      <div className="bmg-fl-prog" role="progressbar" aria-label="Diagnóstico preenchido" aria-valuenow={feitos} aria-valuemin={0} aria-valuemax={3}>
-        <i style={{ width: `${(feitos / 3) * 100}%` }} />
-      </div>
-      <p className="text-xs text-muted-foreground"><span className="bmg-num">{feitos} de 3</span> preenchidos</p>
-      <ol className="bmg-fl-perg">
-        {DEF_DIAGNOSTICO.map((p, n) => {
-          const ok = !!valores[p.chave]!.trim();
-          return (
-            <li key={p.chave} className={cn("bmg-fl-cartao", ok && "sim")} data-testid={`bmg-lead-diag-${p.chave}`} data-ok={ok}>
-              <span className="bmg-fl-perg-n bmg-num" aria-hidden="true">{ok ? <Check className="h-3.5 w-3.5" /> : n + 1}</span>
-              <CampoPergunta def={p} pode={pode} alvo={p.chave === primeiroVazio ? "diagnostico" : undefined} servidor={valores[p.chave]!}
-                gravar={gl(p.chave as keyof DadosGuardarLead & `diag_${string}`, p.rotulo)} />
-            </li>
-          );
-        })}
-      </ol>
-      <p className="text-xs text-muted-foreground">Etapa atual: {rotuloEtapa(l.etapa)}. Para chegar a Orçamento, os três campos têm de estar preenchidos.</p>
+    <Bloco titulo={qn?.titulo ?? "Diagnóstico"} texto="O que ouvimos e vimos no levantamento. Alimenta o diapositivo 04 da proposta: Problemas → Solução → Resultado."
+      acoes={ok ? <Estado tom="bom">Completo</Estado> : <Estado tom="sem">Por completar</Estado>}>
+      <VersaoQuestLead />
+      {qn ? <QuestionarioEmCartoes qn={qn} alvo="diagnostico" testid="bmg-lead-diag" /> : <SemQuest carregando={carregando} erro={erro} />}
+      <p className="text-xs text-muted-foreground">
+        Etapa atual: {rotuloEtapa(l.etapa)}. {gate.length ? <>Para chegar a Orçamento, as {gate.length} perguntas obrigatórias têm de estar preenchidas (<span className="bmg-num">{feitos} de {gate.length}</span>).</> : null}
+      </p>
     </Bloco>
   );
 }

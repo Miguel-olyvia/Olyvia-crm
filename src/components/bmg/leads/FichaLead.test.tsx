@@ -1,17 +1,20 @@
 // BMG-Services (fase 2; redesenho 16/12): a ficha da lead ligada a bmg_ler_lead. Avançar/recuar UM passo (Avançar só com as
 // condições cumpridas), ganhar só no Fecho (com confirmação), orçamento bloqueado antes da visita, levantamento só com as secções
 // dos serviços pedidos, botões por permissão (editar, autorizar margem, ver custos) e a gravação automática (só o campo alterado,
-// o erro repõe o valor, Ctrl+Z desfaz, quem só vê não edita).
+// o erro repõe o valor, Ctrl+Z desfaz, quem só vê não edita). F2b: as perguntas vêm de bmg_quest_ler_lead (condições ao vivo,
+// responder grava SÓ essa pergunta por bmg_quest_responder). 16/12: o que falta é aviso («Avançar mesmo assim»); as condições
+// duras continuam a bloquear.
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { FichaLead } from "./FichaLead";
-import type { CalculoOrcamento, DetalheLead, EtapaLead } from "@/hooks/bmg/tiposF2";
+import type { Bloqueio, CalculoOrcamento, DetalheLead, EtapaLead } from "@/hooks/bmg/tiposF2";
+import type { PerguntaLead, QuestLead, SeccaoLead } from "@/hooks/bmg/tiposQuest";
 import { CHAVES_ETAPAS } from "./regrasLeads";
 
 const m = () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false });
-const est = vi.hoisted(() => ({ d: null as unknown, h: {} as Record<string, { mutate: ReturnType<typeof vi.fn>; mutateAsync: ReturnType<typeof vi.fn>; isPending: boolean }> }));
+const est = vi.hoisted(() => ({ d: null as unknown, q: null as unknown, h: {} as Record<string, { mutate: ReturnType<typeof vi.fn>; mutateAsync: ReturnType<typeof vi.fn>; isPending: boolean }> }));
 type Fn = Mock<(...a: unknown[]) => unknown>;
 const rpc = vi.hoisted(() => ({ fn: null as unknown as Fn, toast: null as unknown as Fn }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
@@ -19,6 +22,9 @@ vi.mock("@/hooks/bmg/rpcBmg", async (original) => ({ ...(await original<typeof i
 vi.mock("@/hooks/use-toast", () => ({ toast: (...a: unknown[]) => rpc.toast(...a), useToast: () => ({ toasts: [] }) }));
 vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: "o1", name: "BMGest" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ loading: false, hasPermission: () => true }) }));
+vi.mock("@/hooks/bmg/useQuestionario", () => ({
+  useQuestLead: () => ({ dados: est.q, carregando: false, emPreparacao: false, erro: null, recarregar: vi.fn() }),
+}));
 vi.mock("@/hooks/bmg/useOcorrencias", () => ({ usePessoasResumo: () => ({ pessoas: [], carregando: false }) }));
 vi.mock("@/hooks/bmg/useLeads", () => {
   const h = (n: string) => () => est.h[n];
@@ -44,7 +50,50 @@ const calcOk: CalculoOrcamento = {
   contratos_previstos: [{ servico_codigo: "S1", servico_nome: "Facility Management", organization_id: "o1", empresa: "BMGest", valor_mensal: 1001, sla_urgente_h: 8, sla_normal_h: 48 }],
 };
 
-function detalhe(etapa: EtapaLead, x: { calc?: CalculoOrcamento; pode?: boolean; autorizar?: boolean; custos?: boolean; servicos?: ("S2" | "S3" | "S4")[]; pronta?: boolean } = {}): DetalheLead {
+const P = (x: Partial<PerguntaLead> & Pick<PerguntaLead, "id" | "chave" | "rotulo" | "tipo">): PerguntaLead => ({
+  rotulo_item: null, ajuda: null, papel_gate: null, papel_texto: null, exige_positivo: false, unidade: null, minimo: null, maximo: null, decimais: null,
+  opcoes: null, so_custos: false, variavel: null, variavel_calculo: false, visivel_se: null, ordem: 1, visivel: true, resposta: null, oculta: false, ok: false, ...x,
+});
+const S = (x: Partial<SeccaoLead> & Pick<SeccaoLead, "id" | "chave" | "titulo">): SeccaoLead => ({
+  ajuda: null, ordem: 1, modo: "simples", separador: null, rotulo_item: null, visivel_se: null, visivel: true, perguntas: [], linhas: [], ...x,
+});
+/** O questionário da lead como o devolve bmg_quest_ler_lead (versão 2 com uma pergunta ICP condicional). */
+function quest(x: { pode?: boolean } = {}): QuestLead {
+  const pode = x.pode ?? true;
+  return {
+    lead_id: "l1", versao: { id: "qv2", versao: 2, estado: "validada", validado_em: "2026-12-16", fixada: true, fixada_em: "2026-12-16" },
+    versao_em_vigor: "qv2", desatualizada: false, servicos: ["S1", "S3"],
+    estados: { icp: "por", sql: "por", diagnostico: "por", ficha: { itens: [], pct: 40, em_falta: ["Cestos"] } },
+    permissoes: { pode_editar: pode, ve_custos: true, fechada: false, proposta_apresentada: false },
+    questionarios: [
+      { chave: "icp", titulo: "Filtro ICP", papel: "", papel_gate: "icp", separador: "qualificacao", estado: "por", pode_responder: pode, seccoes: [S({ id: "s-icp", chave: "icp", titulo: "Filtro ICP", perguntas: [
+        P({ id: "q-nicho", chave: "nicho", rotulo: "O nicho está no ICP?", tipo: "sim_nao", papel_gate: "icp" }),
+        P({ id: "q-pisos", chave: "pisos_icp", rotulo: "Tem mais de cinco pisos?", tipo: "sim_nao", papel_gate: "icp", visivel_se: { pergunta: "nicho", op: "igual", valor: true }, visivel: false }),
+        P({ id: "q-canal", chave: "canal", rotulo: "Por onde chegou?", tipo: "escolha_multipla", opcoes: [{ valor: "site", rotulo: "Site" }, { valor: "telefone", rotulo: "Telefone" }] }),
+      ] })] },
+      { chave: "sql", titulo: "Critérios SQL na R1", papel: "", papel_gate: "sql", separador: "qualificacao", estado: "por", pode_responder: pode, seccoes: [S({ id: "s-sql", chave: "sql", titulo: "SQL", perguntas: [
+        P({ id: "q-orc", chave: "orcamento_sql", rotulo: "Tem orçamento aprovado?", tipo: "sim_nao", papel_gate: "sql" }),
+      ] })] },
+      { chave: "levantamento", titulo: "Ficha de levantamento", papel: "", papel_gate: "ficha", separador: "levantamento", estado: "por", pode_responder: pode, seccoes: [
+        S({ id: "s-zonas", chave: "limpeza_zonas", titulo: "Limpeza · zonas", modo: "repetivel", visivel_se: { servico: "S3" }, perguntas: [
+          P({ id: "q-zona", chave: "zona_nome", rotulo: "Zona", tipo: "texto" }),
+          P({ id: "q-area", chave: "zona_area", rotulo: "Área", tipo: "numero", unidade: "m²", papel_gate: "ficha", variavel: "zonas.area_m2", variavel_calculo: true }),
+        ], linhas: [{ id: "lz1", chave: null, rotulo: null, grupo: null, meta: null, ordem: 1, respostas: { zona_nome: { valor: "Átrio", oculta: false, visivel: true, ok: true }, zona_area: { valor: 120.5, oculta: false, visivel: true, ok: true } } }] }),
+        S({ id: "s-fm", chave: "fm_tarefas", titulo: "Facility Management · tarefas", modo: "repetivel", perguntas: [P({ id: "q-tarefa", chave: "fm_tarefa", rotulo: "Tarefa de gestão", tipo: "texto" })] }),
+        S({ id: "s-man", chave: "manutencao", titulo: "Manutenção · 6 áreas", modo: "linhas", visivel_se: { servico: "S2" }, perguntas: [
+          P({ id: "q-existe", chave: "sist_existe", rotulo: "Existe", tipo: "sim_nao", papel_gate: "ficha" }),
+          P({ id: "q-unid", chave: "sist_unidades", rotulo: "Unidades", tipo: "numero", visivel_se: { pergunta: "sist_existe", op: "igual", valor: true } }),
+        ], linhas: [{ id: null, chave: "elevadores", rotulo: "Elevadores", grupo: "Acessos", meta: {}, ordem: 1, respostas: { sist_existe: { valor: null, oculta: false, visivel: true, ok: false }, sist_unidades: { valor: null, oculta: false, visivel: false, ok: false } } }] }),
+        S({ id: "s-conc", chave: "concierge", titulo: "Concierge", visivel_se: { servico: "S4" }, perguntas: [P({ id: "q-postos", chave: "conc_postos", rotulo: "Postos simultâneos", tipo: "numero" })] }),
+      ] },
+      { chave: "diagnostico", titulo: "Diagnóstico", papel: "", papel_gate: "diagnostico", separador: "diagnostico", estado: "por", pode_responder: pode, seccoes: [S({ id: "s-diag", chave: "diagnostico", titulo: "Diagnóstico", perguntas: [
+        P({ id: "q-prob", chave: "diag_problemas", rotulo: "Problemas", tipo: "texto_longo", papel_gate: "diagnostico" }),
+      ] })] },
+    ],
+  };
+}
+
+function detalhe(etapa: EtapaLead, x: { calc?: CalculoOrcamento; pode?: boolean; autorizar?: boolean; custos?: boolean; servicos?: ("S2" | "S3" | "S4")[]; pronta?: boolean; bloqueios?: Bloqueio[] } = {}): DetalheLead {
   const idx = CHAVES_ETAPAS.indexOf(etapa);
   return {
     lead: {
@@ -67,7 +116,7 @@ function detalhe(etapa: EtapaLead, x: { calc?: CalculoOrcamento; pode?: boolean;
     proposta: null,
     fecho: { resultado: null, fechada_em: null, motivo: null, fase: null, concorrente: null, edificio_id: null, edificio_nome: null, arranque_em: null, avaliacao_em: null, contratos: [] },
     reativacoes: [],
-    bloqueios_avancar: idx < 10 && !x.pronta ? [{ codigo: "icp", titulo: "Filtro ICP", texto: "As cinco perguntas têm de ser «sim».", separador: "qualificacao" }] : [],
+    bloqueios_avancar: x.bloqueios ?? (idx < 10 && !x.pronta ? [{ codigo: "icp", titulo: "Filtro ICP", texto: "As cinco perguntas têm de ser «sim».", separador: "qualificacao", duro: false }] : []),
     proxima_etapa: idx < 10 ? CHAVES_ETAPAS[idx + 1]! : null,
     historico: [],
     permissoes: { pode_editar: x.pode ?? true, pode_autorizar: !!x.autorizar, ve_custos: x.custos ?? true, orcamento_bloqueado: false },
@@ -80,6 +129,7 @@ const aba = (n: string) => fireEvent.click(screen.getByRole("tab", { name: new R
 beforeEach(() => {
   for (const k of ["avancar", "recuar", "guardar", "apagar", "responder", "naoQual", "lev", "orc", "aut", "prop", "apres", "fu", "fechar", "reabrir", "reat"]) est.h[k] = m();
   est.d = detalhe("entrada");
+  est.q = quest();
   rpc.fn = vi.fn<(...a: unknown[]) => unknown>().mockResolvedValue(null);
   rpc.toast = vi.fn<(...a: unknown[]) => unknown>();
 });
@@ -158,7 +208,7 @@ describe("Ficha da lead", () => {
     expect(screen.getByRole("heading", { name: "Limpeza · zonas" })).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "Manutenção · 6 áreas" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Concierge" })).toBeNull();
-    expect(screen.getByRole("heading", { name: "Facility Management" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Facility Management · tarefas" })).toBeTruthy();
     cleanup();
     est.d = detalhe("visita_levantamento", { servicos: ["S2", "S4"] });
     desenhar();
@@ -170,6 +220,7 @@ describe("Ficha da lead", () => {
 
   it("sem permissão de editar: texto sem affordance de edição, sem avançar, apagar nem fecho", () => {
     est.d = detalhe("fecho", { calc: calcOk, pode: false });
+    est.q = quest({ pode: false });
     desenhar();
     expect(screen.queryByRole("button", { name: /Avançar|Recuar/ })).toBeNull();
     expect(screen.queryByRole("textbox", { name: /Empresa ou edifício/ })).toBeNull();
@@ -230,21 +281,91 @@ describe("Ficha da lead", () => {
     await waitFor(() => expect(rpc.fn).toHaveBeenLastCalledWith("bmg_guardar_lead", { p_dados: { id: "l1", zona: null } }));
   });
 
-  it("ICP em cartões: responde-se com um clique (bmg_responder_checklist, só essa pergunta)", async () => {
+  it("as perguntas vêm da RPC (versão da lead): ICP, SQL e uma escolha múltipla extra", () => {
+    desenhar();
+    aba("Qualificação");
+    expect(screen.getByRole("group", { name: "O nicho está no ICP?" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Tem orçamento aprovado?" })).toBeTruthy();
+    expect(within(screen.getByRole("group", { name: "Por onde chegou?" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Site", "Telefone"]);
+    expect(screen.getByTestId("bmg-lead-quest-versao").textContent).toMatch(/Questionário v2/);
+    aba("Diagnóstico");
+    expect(screen.getByTestId("bmg-lead-diag-diag_problemas")).toBeTruthy();
+  });
+
+  it("responder chama bmg_quest_responder só com aquela pergunta (e o valor do servidor: true/false, lista)", async () => {
     desenhar();
     aba("Qualificação");
     fireEvent.click(within(screen.getByRole("group", { name: "O nicho está no ICP?" })).getByRole("button", { name: "Sim" }));
-    await waitFor(() => expect(rpc.fn).toHaveBeenCalledWith("bmg_responder_checklist", { p_id: "l1", p_tipo: "icp", p_respostas: { nicho: "sim" } }));
+    await waitFor(() => expect(rpc.fn).toHaveBeenCalledWith("bmg_quest_responder", { p_id: "l1", p_pergunta: "q-nicho", p_valor: true, p_linha: null }));
+    expect(rpc.fn).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Telefone" }));
+    await waitFor(() => expect(rpc.fn).toHaveBeenLastCalledWith("bmg_quest_responder", { p_id: "l1", p_pergunta: "q-canal", p_valor: ["telefone"], p_linha: null }));
   });
 
-  it("«Para avançar falta»: o item acende quando o servidor o dá por cumprido; Avançar só fica ativo com tudo verde", async () => {
+  it("condição de visibilidade ao vivo: «sim» mostra a pergunta dependente, «não» esconde-a", async () => {
+    desenhar();
+    aba("Qualificação");
+    expect(screen.queryByRole("group", { name: "Tem mais de cinco pisos?" })).toBeNull();
+    const nicho = screen.getByRole("group", { name: "O nicho está no ICP?" });
+    fireEvent.click(within(nicho).getByRole("button", { name: "Sim" }));
+    await waitFor(() => expect(screen.getByRole("group", { name: "Tem mais de cinco pisos?" })).toBeTruthy());
+    fireEvent.click(within(nicho).getByRole("button", { name: "Não" }));
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Tem mais de cinco pisos?" })).toBeNull());
+  });
+
+  it("levantamento: linhas fixas com condição na mesma linha e linhas repetíveis gravam por linha", async () => {
+    est.d = detalhe("visita_levantamento", { servicos: ["S2", "S3"] });
+    desenhar();
+    aba("Ficha de levantamento");
+    expect(screen.queryByRole("button", { name: /Mais: Elevadores: unidades/ })).toBeNull();
+    fireEvent.click(within(screen.getByRole("group", { name: "Elevadores: existe" })).getByRole("button", { name: "Sim" }));
+    await waitFor(() => expect(rpc.fn).toHaveBeenCalledWith("bmg_quest_responder", { p_id: "l1", p_pergunta: "q-existe", p_valor: true, p_linha: "elevadores" }));
+    expect(await screen.findByRole("button", { name: "Mais: Elevadores: unidades" })).toBeTruthy();
+    const area = screen.getByRole("textbox", { name: "Zona 1: área" }) as HTMLInputElement;
+    expect(area.value).toBe("120,5");
+    fireEvent.change(area, { target: { value: "130" } });
+    fireEvent.blur(area);
+    await waitFor(() => expect(rpc.fn).toHaveBeenCalledWith("bmg_quest_responder", { p_id: "l1", p_pergunta: "q-area", p_valor: 130, p_linha: "lz1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar zona" }));
+    await waitFor(() => expect(rpc.fn).toHaveBeenCalledWith("bmg_quest_linha_adicionar", { p_id: "l1", p_seccao: "s-zonas" }));
+  });
+
+  it("avançar sem nada em falta avança logo (sem diálogo)", async () => {
+    est.d = detalhe("entrada", { pronta: true });
+    desenhar();
+    fireEvent.click(screen.getByRole("button", { name: /Avançar para MQL/ }));
+    await waitFor(() => expect(est.h.avancar!.mutate).toHaveBeenCalledWith({ id: "l1" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("avançar com avisos em falta: diálogo com a lista e «Avançar mesmo assim» (p_mesmo_assim)", async () => {
+    desenhar();
+    const avancar = screen.getByRole("button", { name: /Avançar para MQL/ }) as HTMLButtonElement;
+    expect(avancar.disabled).toBe(false);
+    expect(screen.getByText(/Falta 1 condição/)).toBeTruthy();
+    fireEvent.click(avancar);
+    const dlg = await screen.findByRole("alertdialog");
+    expect(within(within(dlg).getByTestId("bmg-lead-avancar-falta")).getByText("Filtro ICP")).toBeTruthy();
+    expect(est.h.avancar!.mutate).not.toHaveBeenCalled();
+    fireEvent.click(within(dlg).getByRole("button", { name: "Avançar mesmo assim" }));
+    expect(est.h.avancar!.mutate).toHaveBeenCalledWith({ id: "l1", mesmoAssim: true });
+  });
+
+  it("condição dura (p.ex. orçamento por calcular): «Avançar» desativado e diz qual é", () => {
+    est.d = detalhe("diagnostico", { bloqueios: [{ codigo: "orcamento", titulo: "Orçamento calculado", texto: "Calcule o orçamento.", separador: "orcamento", duro: true }] });
+    desenhar();
+    expect((screen.getByRole("button", { name: /Avançar para Orçamento/ }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Bloqueia: Orçamento calculado/)).toBeTruthy();
+    const item = screen.getByTestId("bmg-lead-bloqueios").querySelector<HTMLElement>('[data-codigo="orcamento"]')!;
+    expect(within(item).getByText("Bloqueia")).toBeTruthy();
+  });
+
+  it("«Para avançar falta»: o item acende quando o servidor o dá por cumprido; com tudo verde Ctrl+Enter avança logo", async () => {
     const r = desenhar();
     const item = () => screen.getByTestId("bmg-lead-bloqueios").querySelector<HTMLElement>('[data-codigo="icp"]')!;
     expect(item().getAttribute("data-ok")).toBe("false");
+    expect(within(item()).getByText("Aviso")).toBeTruthy();
     const avancar = () => screen.getByRole("button", { name: /Avançar para MQL/ }) as HTMLButtonElement;
-    expect(avancar().disabled).toBe(true);
-    fireEvent.keyDown(document.body, { key: "Enter", ctrlKey: true });
-    expect(est.h.avancar!.mutate).not.toHaveBeenCalled();
     // clicar no item leva ao separador certo
     fireEvent.click(within(item()).getByRole("button"));
     expect(screen.getByRole("tab", { name: /^Qualificação/ }).getAttribute("aria-selected")).toBe("true");

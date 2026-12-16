@@ -2,14 +2,18 @@
 // «Voltar», a banda de herói (nicho · direção · origem, nome, morada, classificação, etapa, serviços), «Avançar para …» e «Recuar
 // para …» (UM passo; o servidor decide), o alerta «sem estado ao dia 30», a barra fixa (jornada compacta, 7 separadores com % e o
 // indicador de gravação) e o painel «Para avançar falta» com a checklist das condições da etapa seguinte. Os campos gravam sozinhos
-// (autoGravar). «Avançar» só fica ativo com tudo verde. Atalhos: ←/→ entre separadores, Ctrl+Enter avança, Ctrl+Z desfaz.
+// (autoGravar); as perguntas vêm do questionário configurável (bmg_quest_ler_lead, contextoQuest). «Avançar» está sempre ativo para
+// quem pode editar: com condições em falta pede confirmação («Avançar mesmo assim», 16/12). Atalhos: ←/→ entre separadores,
+// Ctrl+Enter avança, Ctrl+Z desfaz.
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, ChevronLeft, CircleDashed, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronLeft, CircleDashed, Lock, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { docTabId, docTabPanelId } from "@/components/inventory/DocumentSheet";
 import { useLead } from "@/hooks/bmg/useLeads";
+import { useQuestLead } from "@/hooks/bmg/useQuestionario";
+import type { QuestLead } from "@/hooks/bmg/tiposQuest";
 import type { DetalheLead } from "@/hooks/bmg/tiposF2";
 import { BandaHeroi, Carregando, ChipEmpresa, EmPreparacao, ErroLeitura } from "../pecas";
 import { useMoverLead } from "./DialogosLead";
@@ -19,6 +23,7 @@ import { PainelOrcamento } from "./PainelOrcamento";
 import { PainelFecho, PainelProposta } from "./PainelProposta";
 import { GravacaoProvider, useGravacao } from "./autoGravar";
 import { FichaProvider } from "./contextoFicha";
+import { QuestProvider } from "./contextoQuest";
 import { focarAlvo } from "./camposAuto";
 import { ALVO_CONDICAO, BarraFicha, PainelCondicoes, condicoesAvancar, type ItemCondicao } from "./jornadaLead";
 import {
@@ -45,6 +50,7 @@ export function FichaLead({ id: idProp }: { id?: string } = {}) {
   const params = useParams<{ id: string }>();
   const id = idProp ?? params.id ?? null;
   const { detalhe: d, carregando, emPreparacao, erro, recarregar } = useLead(id);
+  const quest = useQuestLead(id);
 
   useEffect(() => {
     if (!d) return;
@@ -65,13 +71,15 @@ export function FichaLead({ id: idProp }: { id?: string } = {}) {
   return (
     <GravacaoProvider>
       <FichaProvider d={d}>
-        <Ficha d={d} voltar={voltar} />
+        <QuestProvider id={d.lead.id} q={quest.dados} carregando={quest.carregando} erro={quest.erro}>
+          <Ficha d={d} q={quest.dados} voltar={voltar} />
+        </QuestProvider>
       </FichaProvider>
     </GravacaoProvider>
   );
 }
 
-function Ficha({ d, voltar }: { d: DetalheLead; voltar: JSX.Element }) {
+function Ficha({ d, q, voltar }: { d: DetalheLead; q: QuestLead | null; voltar: JSX.Element }) {
   const [sep, setSep] = useState<SeparadorLead>("resumo");
   const { mover, ocupado, dialogo } = useMoverLead();
   const g = useGravacao();
@@ -82,14 +90,18 @@ function Ficha({ d, voltar }: { d: DetalheLead; voltar: JSX.Element }) {
   const apresentada = d.proposta?.estado === "apresentada";
   const Painel = PAINEIS[sep];
   const itens = condicoesAvancar(d);
-  const pronto = !fim && i < IDX_FECHO && !!d.proxima_etapa && d.bloqueios_avancar.length === 0;
-  const proxima = i < IDX_FECHO ? CHAVES_ETAPAS[i + 1] : null;
+  const podeAvancar = !fim && i < IDX_FECHO && !!d.proxima_etapa;
   const falta = itens.filter((x) => !x.ok);
+  const pronto = podeAvancar && d.bloqueios_avancar.length === 0 && falta.length === 0;
+  // Condições duras (visita, orçamento, Método/CONTROLO, R2, apresentação): o botão fica desativado e diz qual é.
+  const duras = falta.filter((x) => x.duro);
+  const proxima = i < IDX_FECHO ? CHAVES_ETAPAS[i + 1] : null;
 
+  // O que falta é um aviso: sem nada em falta avança logo; com falta, o diálogo mostra a lista e «Avançar mesmo assim».
   const avancar = async () => {
-    if (!pronto || ocupado) return;
+    if (!pode || !podeAvancar || duras.length || ocupado) return;
     await g.esvaziar();
-    mover(l, 1, apresentada);
+    mover(l, 1, apresentada, falta.map((x) => ({ titulo: x.titulo, texto: x.texto })));
   };
   const irPara = (s: SeparadorLead, alvo?: string) => {
     setSep(s);
@@ -138,15 +150,16 @@ function Ficha({ d, voltar }: { d: DetalheLead; voltar: JSX.Element }) {
               </Button>
             ) : null}
             {proxima ? (
-              <Button type="button" size="lg" className="bmg-btn-pri gap-1.5" disabled={ocupado || !pronto} aria-describedby="bmg-lead-avancar-dica"
+              <Button type="button" size="lg" className="bmg-btn-pri gap-1.5" disabled={ocupado || !podeAvancar || duras.length > 0} aria-describedby="bmg-lead-avancar-dica"
                 aria-keyshortcuts="Control+Enter" onClick={() => void avancar()}>
                 Avançar para {rotuloEtapa(proxima)}<ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             ) : null}
             {proxima ? (
-              <span id="bmg-lead-avancar-dica" className={cn("bmg-fl-dica", pronto ? "pronto" : "falta")}>
+              <span id="bmg-lead-avancar-dica" className={cn("bmg-fl-dica", pronto ? "pronto" : duras.length ? "duro" : "falta")}>
                 {pronto ? <><Check className="h-3.5 w-3.5" aria-hidden="true" />Pronta · <kbd className="bmg-fl-kbd">Ctrl</kbd>+<kbd className="bmg-fl-kbd">Enter</kbd></>
-                  : <><CircleDashed className="h-3.5 w-3.5" aria-hidden="true" />{`Falta ${falta.length} ${falta.length === 1 ? "condição" : "condições"}`}</>}
+                  : duras.length ? <><Lock className="h-3.5 w-3.5" aria-hidden="true" />{`Bloqueia: ${duras.map((x) => x.titulo).join(" · ")}`}</>
+                    : <><CircleDashed className="h-3.5 w-3.5" aria-hidden="true" />{`Falta ${falta.length} ${falta.length === 1 ? "condição" : "condições"}`}</>}
               </span>
             ) : null}
           </>
@@ -168,7 +181,7 @@ function Ficha({ d, voltar }: { d: DetalheLead; voltar: JSX.Element }) {
         </div>
       ) : null}
 
-      <BarraFicha d={d} sep={sep} aoMudar={setSep} idBase={ID_BASE} />
+      <BarraFicha d={d} q={q} sep={sep} aoMudar={setSep} idBase={ID_BASE} />
 
       <div className="bmg-fl-grelha">
         <div className="bmg-fl-lado">

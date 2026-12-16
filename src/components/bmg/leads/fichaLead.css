@@ -12,6 +12,7 @@
 .bmg-mod .bmg-lead-ficha .bmg-heroi-acoes { align-items: center; }
 .bmg-mod .bmg-fl-dica { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 650; }
 .bmg-mod .bmg-fl-dica.falta { background: hsla(38, 95%, 55%, 0.16); color: var(--bmg-warn); }
+.bmg-mod .bmg-fl-dica.duro { max-width: 100%; background: rgba(196, 34, 74, 0.1); color: var(--bmg-bad); white-space: normal; }
 .bmg-mod .bmg-fl-dica.pronto { background: hsla(152, 60%, 36%, 0.14); color: var(--bmg-ok); }
 
 .bmg-mod .bmg-fl-grelha { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }
@@ -67,6 +68,7 @@
 /* ---------- painel «Para avançar falta» ---------- */
 .bmg-mod .bmg-fl-cond { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; overflow: hidden; overflow-wrap: anywhere; gap: 10px; padding: 16px; border-radius: var(--bmg-r-card); border: 1px solid hsla(38, 92%, 50%, 0.35);
   background: linear-gradient(180deg, hsla(38, 95%, 55%, 0.1), hsl(var(--card)) 70%); box-shadow: var(--bmg-sh-1); transition: border-color 0.3s, background 0.3s; }
+.bmg-mod .bmg-fl-cond.aviso { border-color: hsla(38, 92%, 50%, 0.25); background: linear-gradient(180deg, hsla(38, 95%, 55%, 0.06), hsl(var(--card)) 70%); }
 .bmg-mod .bmg-fl-cond.pronto { border-color: hsla(152, 60%, 36%, 0.4); background: linear-gradient(180deg, hsla(152, 60%, 45%, 0.12), hsl(var(--card)) 70%); }
 .bmg-mod .bmg-fl-cond-t { font-weight: 650; font-size: 14px; line-height: 1.3; }
 @media (min-width: 1024px) { .bmg-mod .bmg-fl-cond .bmg-fl-cond-abrir { display: none; } }
@@ -79,6 +81,10 @@
 .bmg-mod .bmg-fl-cond-i:hover:not(:disabled) { background: rgba(68, 98, 255, 0.06); }
 .bmg-mod .bmg-fl-cond-i.ok b { font-weight: 600; color: hsl(var(--muted-foreground)); }
 .bmg-mod .bmg-fl-cond-m { display: grid; place-items: center; flex: none; width: 20px; height: 20px; margin-top: 1px; border-radius: 50%; color: var(--bmg-warn); background: hsla(38, 92%, 55%, 0.16); }
+.bmg-mod .bmg-fl-cond-i.duro .bmg-fl-cond-m { color: var(--bmg-bad); background: rgba(196, 34, 74, 0.12); }
+.bmg-mod .bmg-lq-tipo-cond { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 10.5px; font-weight: 700; line-height: 16px; vertical-align: 1px;
+  background: hsla(38, 95%, 55%, 0.16); color: var(--bmg-warn); }
+.bmg-mod .bmg-lq-tipo-cond.duro { background: rgba(196, 34, 74, 0.1); color: var(--bmg-bad); }
 .bmg-mod .bmg-fl-cond-i.ok .bmg-fl-cond-m { color: #fff; background: var(--bmg-ok); animation: bmg-fl-acende 0.45s var(--bmg-ease) both; }
 @keyframes bmg-fl-acende { 0% { transform: scale(0.4); } 60% { transform: scale(1.18); } 100% { transform: none; } }
 
@@ -160,6 +166,10 @@
 .bmg-mod .bmg-fl-cartao.sim .bmg-fl-perg-n { background: var(--bmg-ok); color: #fff; }
 .bmg-mod .bmg-fl-cartao.nao .bmg-fl-perg-n { background: var(--bmg-bad); color: #fff; }
 .bmg-mod .bmg-fl-cartao.atual .bmg-fl-perg-n { background: #4462ff; color: #fff; }
+
+/* perguntas configuráveis (F2b): a pergunta informativa (não conta para o gate) */
+.bmg-mod .bmg-lq-cartao { flex-wrap: wrap; }
+.bmg-mod .bmg-lq-info { align-self: flex-start; flex: none; padding: 1px 8px; border-radius: 999px; background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); font-size: 11px; font-weight: 650; }
 
 /* linhas das listas (zonas, tarefas, fotografias) e sistemas da manutenção */
 .bmg-mod .bmg-fl-linha, .bmg-mod .bmg-fl-sist { display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: 14px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); }

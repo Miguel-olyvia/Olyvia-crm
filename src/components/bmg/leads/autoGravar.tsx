@@ -1,6 +1,6 @@
 // BMG-Services (16/12): a gravação automática da ficha da lead. Cada campo guarda sozinho (debounce ~600 ms ou ao sair do campo) e
-// manda SÓ o que mudou pelas mesmas RPC de sempre (bmg_guardar_lead, bmg_guardar_levantamento, bmg_guardar_orcamento_lead,
-// bmg_guardar_proposta, bmg_responder_checklist), sem toast em cada gravação: o estado aparece no indicador «A guardar… /
+// manda SÓ o que mudou (bmg_guardar_lead, bmg_guardar_orcamento_lead, bmg_guardar_proposta e, nas perguntas configuráveis,
+// bmg_quest_responder com UMA pergunta de cada vez), sem toast em cada gravação: o estado aparece no indicador «A guardar… /
 // Guardado · há 3 s / Erro: tentar de novo». Se o servidor recusar, o campo volta ao valor anterior e o toast mostra a mensagem do
 // servidor. Cada gravação fica numa pilha para «Desfazer» (Ctrl+Z), que reenvia o valor anterior pela mesma RPC.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -9,17 +9,20 @@ import { toast } from "@/hooks/use-toast";
 import { invalidarBmg, mensagemBmg, rpcBmg } from "@/hooks/bmg/rpcBmg";
 import { useOrgAtiva } from "@/hooks/bmg/escritaBmg";
 import type { DadosGuardarLead } from "@/hooks/bmg/useLeads";
-import type { FichaParaGuardar, NivelPacote, ServicoPedido } from "@/hooks/bmg/tiposF2";
+import type { NivelPacote, ServicoPedido } from "@/hooks/bmg/tiposF2";
+import type { RespostaQuest, ValorQuest } from "@/hooks/bmg/tiposQuest";
 
 /* ------------------------------------------------------------------ as RPC (iguais às dos hooks, sem toast de sucesso) ------------------------------------------------------------------ */
 
 export const rpcLead = (id: string, dados: Omit<DadosGuardarLead, "id">) => rpcBmg<string>("bmg_guardar_lead", { p_dados: { id, ...dados } });
-export const rpcLevantamento = (id: string, ficha: FichaParaGuardar) => rpcBmg<unknown>("bmg_guardar_levantamento", { p_id: id, p_ficha: ficha });
 export const rpcOrcamento = (id: string, dados: { margens?: Partial<Record<NivelPacote, number>>; pacotes_ajuste?: Partial<Record<NivelPacote, ServicoPedido[]>> | null }) =>
   rpcBmg<unknown>("bmg_guardar_orcamento_lead", { p_id: id, p_dados: dados });
 export const rpcProposta = (id: string, dados: { slides?: boolean[]; r2_em?: string | null }) => rpcBmg<unknown>("bmg_guardar_proposta", { p_id: id, p_dados: dados });
-export const rpcChecklist = (id: string, tipo: "icp" | "sql", respostas: Record<string, "sim" | "nao" | null>) =>
-  rpcBmg<unknown>("bmg_responder_checklist", { p_id: id, p_tipo: tipo, p_respostas: respostas });
+/** Responder a UMA pergunta do questionário (linha: chave da linha fixa ou id da linha repetível; null = secção simples). */
+export const rpcResponder = (id: string, pergunta: string, valor: ValorQuest, linha: string | null) =>
+  rpcBmg<RespostaQuest>("bmg_quest_responder", { p_id: id, p_pergunta: pergunta, p_valor: valor, p_linha: linha });
+export const rpcLinhaAdicionar = (id: string, seccao: string) => rpcBmg<{ id: string; ordem: number }>("bmg_quest_linha_adicionar", { p_id: id, p_seccao: seccao });
+export const rpcLinhaRemover = (id: string, linha: string) => rpcBmg<unknown>("bmg_quest_linha_remover", { p_id: id, p_linha: linha });
 
 /* ------------------------------------------------------------------ o contexto da gravação ------------------------------------------------------------------ */
 

@@ -76,9 +76,15 @@ export const useNaoQualificar = () =>
     ok: "Lead classificada como Não qualificada. Dê-lhe sempre resposta.",
   });
 
+/**
+ * Avançar UM passo. Desde 16/12 o que falta é um aviso: com `mesmoAssim` a lead avança na mesma e o servidor regista-o no
+ * histórico (bmg_avancar_lead(p_id, p_mesmo_assim), 20270163200000). Condições duras (duro = true) recusam sempre.
+ */
 export const useAvancarLead = (rotulo: (e: EtapaLead) => string) =>
-  useEscritaBmg((v: { id: string }) => rpcBmg<ResultadoAvancar>("bmg_avancar_lead", { p_id: v.id }), {
-    ok: (r) => (r?.ok ? `Lead em «${rotulo(r.etapa)}».` : `A lead não avançou para «${rotulo(r.alvo)}». Falta: ${textoBloqueios(r.bloqueios)}.`),
+  useEscritaBmg((v: { id: string; mesmoAssim?: boolean }) =>
+    rpcBmg<ResultadoAvancar>("bmg_avancar_lead", { p_id: v.id, p_mesmo_assim: !!v.mesmoAssim }), {
+    ok: (r, v) => (r?.ok ? `Lead em «${rotulo(r.etapa)}»${v.mesmoAssim ? " (avançou com condições em falta: fica no histórico)" : ""}.`
+      : `A lead não avançou para «${rotulo(r.alvo)}». Falta: ${textoBloqueios(r.bloqueios)}.`),
   });
 
 export const useRecuarLead = (rotulo: (e: EtapaLead) => string) =>
