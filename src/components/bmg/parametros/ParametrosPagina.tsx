@@ -3,16 +3,18 @@
 // parâmetros com os valores reais, a composição dos pacotes Good/Better/Best, a validação pela Direção e a lista de versões.
 // Rascunho → validada → substituída: só o rascunho se edita (bmg.metodo.editar), só a Direção valida (bmg.metodo.validar), uma
 // versão validada não se altera (nova versão = cópia da validada). O servidor decide; erros no toast. F2b (16/12): o separador
-// «Perguntas da lead» abre o editor do questionário das leads (EditorPerguntas).
+// «Perguntas da lead» abre o editor do questionário das leads (EditorPerguntas). F2e (16/12): «Problemas típicos» abre a biblioteca
+// do diagnóstico (BibliotecaProblemas).
 import { useEffect, useId, useMemo, useState, type CSSProperties } from "react";
 import { useSearchParams } from "react-router-dom";
-import { CopyPlus, Eye, ListChecks, Pencil, Save, ShieldCheck, SlidersHorizontal, Trash2, TriangleAlert } from "lucide-react";
+import { CopyPlus, Eye, ListChecks, Pencil, Stethoscope, Save, ShieldCheck, SlidersHorizontal, Trash2, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { Cabecalho, Carregando, ChipEmpresa, EmPreparacao, ErroLeitura, Seccao, Segmento, Tabela, fData, fDataHora } from "../pecas";
 import { EditorPerguntas } from "./EditorPerguntas";
+import { BibliotecaProblemas } from "./BibliotecaProblemas";
 import { NotaApoio } from "../contratos/pecasSemDados";
 import { Estado, num, useConfirmarLead } from "../leads/pecasLead";
 import {
@@ -164,17 +166,29 @@ function Grupos({ versao, editavel }: { versao: VersaoMetodo; editavel: boolean 
  */
 export function ParametrosPagina() {
   const [params, setParams] = useSearchParams();
-  const sep = params.get("sep") === "perguntas" ? "perguntas" : "metodo";
+  const sp = params.get("sep");
+  const sep = sp === "perguntas" || sp === "problemas" ? sp : "metodo";
   useEffect(() => { const antes = document.title; document.title = "Olyvia · Parâmetros do Método BMG"; return () => { document.title = antes; }; }, []);
   const separadores = (
-    <Segmento rotulo="Parâmetros" valor={sep} aoMudar={(v) => setParams(v === "perguntas" ? { sep: v } : {}, { replace: true })}
-      opcoes={[{ valor: "metodo", rotulo: "Método BMG", icone: SlidersHorizontal }, { valor: "perguntas", rotulo: "Perguntas da lead", icone: ListChecks }]} />
+    <Segmento rotulo="Parâmetros" valor={sep} aoMudar={(v) => setParams(v === "metodo" ? {} : { sep: v }, { replace: true })}
+      opcoes={[{ valor: "metodo", rotulo: "Método BMG", icone: SlidersHorizontal }, { valor: "perguntas", rotulo: "Perguntas da lead", icone: ListChecks },
+        { valor: "problemas", rotulo: "Problemas típicos", icone: Stethoscope }]} />
   );
+  if (sep === "problemas") {
+    return (
+      <div className="space-y-6" data-testid="bmg-parametros-problemas">
+        <Cabecalho migalha="Orçamento · Método BMG" titulo="Problemas típicos"
+          texto="A biblioteca de problemas que o diagnóstico sugere a cada lead, com o serviço que os resolve, a solução e o resultado. A Direção valida cada versão; as sugestões usam sempre a versão em vigor."
+          acoes={separadores} />
+        <BibliotecaProblemas />
+      </div>
+    );
+  }
   if (sep === "perguntas") {
     return (
       <div className="space-y-6" data-testid="bmg-parametros-perguntas">
         <Cabecalho migalha="Orçamento · Método BMG" titulo="Perguntas da lead"
-          texto="O ICP, os critérios SQL, a ficha de levantamento e o diagnóstico que o comercial responde. A Direção valida cada versão; as leads ficam na versão com que começaram."
+          texto="O ICP, os critérios SQL e a ficha de levantamento que o comercial responde. A Direção valida cada versão; as leads ficam na versão com que começaram."
           acoes={separadores} />
         <EditorPerguntas />
       </div>

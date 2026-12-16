@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { docTabId, docTabPanelId } from "@/components/inventory/DocumentSheet";
 import { condicaoDura, type Bloqueio, type DetalheLead } from "@/hooks/bmg/tiposF2";
 import type { QuestLead } from "@/hooks/bmg/tiposQuest";
+import type { DiagnosticoLeadF2e } from "@/hooks/bmg/tiposDiag";
 import { useGravacao } from "./autoGravar";
 import { ETAPAS, ROTULO_RESULTADO, SEPARADORES_LEAD, eSeparador, rotuloEtapa, type SeparadorLead } from "./regrasLeads";
 
@@ -21,7 +22,7 @@ const CONDICOES: readonly { codigo: string; min: number; rotulo: string; separad
   { codigo: "classificacao", min: 4, rotulo: "Lead classificada como SQL", separador: "qualificacao" },
   { codigo: "visita", min: 5, rotulo: "Visita de levantamento feita", separador: "qualificacao" },
   { codigo: "ficha", min: 5, rotulo: "Ficha de levantamento a 100 %", separador: "levantamento" },
-  { codigo: "diagnostico", min: 6, rotulo: "Diagnóstico preenchido", separador: "diagnostico" },
+  { codigo: "diagnostico", min: 6, rotulo: "Diagnóstico com um problema completo", separador: "diagnostico" },
   { codigo: "orcamento", min: 7, rotulo: "Orçamento calculado", separador: "orcamento" },
   { codigo: "metodo", min: 7, rotulo: "Método BMG validado", separador: "orcamento" },
   { codigo: "controlo", min: 7, rotulo: "Folha CONTROLO verde", separador: "orcamento" },
@@ -127,6 +128,7 @@ export function pctSeparadores(d: DetalheLead, q?: QuestLead | null): Partial<Re
     l.modelo, l.localizacao, l.zona, l.responsavel_pessoa_id, l.proxima_acao, l.pisos, l.caves, l.estilo];
   const perguntas = [...d.qualificacao.icp, ...d.qualificacao.sql];
   const diag = [d.diagnostico.problemas, d.diagnostico.solucao, d.diagnostico.resultado];
+  const diagEstado = (d.diagnostico as DiagnosticoLeadF2e).estado ?? null;
   const c = d.orcamento.calculo;
   const orc = [!!c?.disponivel, !!c?.disponivel && !c.aviso_valores_exemplo, !!c?.controlo_verde];
   const slides = d.proposta?.slides ?? [];
@@ -135,7 +137,8 @@ export function pctSeparadores(d: DetalheLead, q?: QuestLead | null): Partial<Re
     resumo: pctDe(resumo.filter(cheio).length, resumo.length),
     qualificacao: q ? pctDe(...gateQuest(q, ["icp", "sql"], (p) => p.resposta != null)) : pctDe(perguntas.filter((p) => p.resposta).length, perguntas.length),
     levantamento: q ? q.estados.ficha.pct : d.levantamento.completude.pct,
-    diagnostico: q ? pctDe(...gateQuest(q, ["diagnostico"], (p) => !!p.ok)) : pctDe(diag.filter(cheio).length, 3),
+    // F2e: a parte de problemas completos (bmg_diag_estado, em bmg_ler_lead.diagnostico.estado); o questionário já não tem diagnóstico.
+    diagnostico: diagEstado ? diagEstado.pct : q ? pctDe(...gateQuest(q, ["diagnostico"], (p) => !!p.ok)) : pctDe(diag.filter(cheio).length, 3),
     orcamento: pctDe(orc.filter(Boolean).length, 3),
     proposta: pctDe(prop.filter(Boolean).length, 15),
   };

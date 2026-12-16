@@ -291,8 +291,10 @@ describe("Ficha da lead", () => {
     expect(screen.getByRole("group", { name: "Tem orçamento aprovado?" })).toBeTruthy();
     expect(within(screen.getByRole("group", { name: "Por onde chegou?" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["Site", "Telefone"]);
     expect(screen.getByTestId("bmg-lead-quest-versao").textContent).toMatch(/Questionário v2/);
+    // F2e: o diagnóstico já não vem do questionário (bmg_diag_ler, testado em PainelDiagnostico.test).
     aba("Diagnóstico");
-    expect(screen.getByTestId("bmg-lead-diag-diag_problemas")).toBeTruthy();
+    expect(screen.queryByTestId("bmg-lead-diag-diag_problemas")).toBeNull();
+    expect(rpc.fn).toHaveBeenCalledWith("bmg_diag_ler", { p_id: "l1" });
   });
 
   it("responder chama bmg_quest_responder só com aquela pergunta (e o valor do servidor: true/false, lista)", async () => {

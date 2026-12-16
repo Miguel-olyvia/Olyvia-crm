@@ -1,0 +1,197 @@
+/* BMG-Services (F2e, 16/12): o diagnóstico estruturado (separador Diagnóstico da ficha da lead e a biblioteca de problemas típicos
+   nos Parâmetros), tema v2 dentro de .bmg-mod. Prefixo próprio `bmg-diag-` (nunca reutilizar nomes de edificio/ficha.css).
+   Cores das empresas: BMGest preto, BM24 azul #4462ff, BMClean azul-claro, BMConcierge índigo #5B6CF0. */
+
+.bmg-mod .bmg-diag { display: grid; gap: 16px; min-width: 0; container-type: inline-size; }
+.bmg-mod .bmg-diag > * { min-width: 0; }
+.bmg-mod .bmg-diag-bloco { display: grid; gap: 12px; padding: 20px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.bmg-mod .bmg-diag-bloco > * { min-width: 0; }
+
+/* ---------- cabeçalho que explica ---------- */
+.bmg-mod .bmg-diag-cab { display: grid; gap: 14px; padding: 20px; background: radial-gradient(70% 120% at 100% 0%, rgba(68, 98, 255, 0.08), transparent 60%), hsl(var(--card)); }
+.bmg-mod .bmg-diag-fluxo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0; padding: 0; list-style: none; }
+.bmg-mod .bmg-diag-fluxo > li:not(.bmg-diag-fluxo-s) { display: flex; flex: 1 1 170px; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border-radius: 14px;
+  border: 1px solid hsl(var(--border)); background: hsl(var(--background)); }
+.bmg-mod .bmg-diag-fluxo b { display: block; font-size: 13.5px; line-height: 1.25; }
+.bmg-mod .bmg-diag-fluxo small { display: block; font-size: 12px; color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-diag-fluxo-s { flex: none; color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-diag-fluxo-i { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 10px; color: #fff; }
+.bmg-mod .bmg-diag-fluxo-i.p { background: var(--bmg-bad); }
+.bmg-mod .bmg-diag-fluxo-i.s { background: #4462ff; }
+.bmg-mod .bmg-diag-fluxo-i.r { background: var(--bmg-ok); }
+.bmg-mod .bmg-diag-prog { display: grid; gap: 8px; }
+.bmg-mod .bmg-diag-falta { display: grid; gap: 3px; font-size: 12.5px; }
+.bmg-mod .bmg-diag-falta li { display: flex; align-items: flex-start; gap: 6px; overflow-wrap: anywhere; }
+.bmg-mod .bmg-diag-falta svg { margin-top: 2px; color: var(--bmg-warn); }
+
+/* ---------- serviço, gravidade, área (selos) ---------- */
+.bmg-mod .bmg-diag-serv { display: inline-flex; align-items: center; gap: 4px; padding: 1px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 650; line-height: 18px; white-space: nowrap; }
+.bmg-mod .bmg-diag-serv b { font-weight: 800; }
+.bmg-mod .bmg-diag-serv.t-gest { background: #000; color: #fff; }
+.dark .bmg-mod .bmg-diag-serv.t-gest, .bmg-mod.dark .bmg-diag-serv.t-gest { background: #fff; color: #000; }
+.bmg-mod .bmg-diag-serv.t-m24 { background: #4462ff; color: #fff; }
+.bmg-mod .bmg-diag-serv.t-clean { background: #e3e8ff; color: #1d2a8f; }
+.bmg-mod .bmg-diag-serv.t-conc { background: #eceefe; color: #2f3aa8; box-shadow: inset 0 0 0 1px #5b6cf0; }
+.bmg-mod .bmg-diag-serv.sem { background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); border: 1px dashed hsl(var(--border)); }
+.bmg-mod .bmg-diag-grav { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700; }
+.bmg-mod .bmg-diag-grav i { width: 8px; height: 8px; border-radius: 50%; background: var(--bmg-warn); }
+.bmg-mod .bmg-diag-grav.g-alta { color: var(--bmg-bad); }
+.bmg-mod .bmg-diag-grav.g-alta i { background: var(--bmg-bad); }
+.bmg-mod .bmg-diag-grav.g-media { color: var(--bmg-warn); }
+.bmg-mod .bmg-diag-grav.g-baixa { color: var(--bmg-ok); }
+.bmg-mod .bmg-diag-grav.g-baixa i { background: var(--bmg-ok); }
+.bmg-mod .bmg-diag-area { padding: 0 7px; border-radius: 999px; background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); font-size: 11px; font-weight: 650; line-height: 18px; white-space: nowrap; }
+.bmg-mod .bmg-diag-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 3px; }
+.bmg-mod .bmg-diag-ok { display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; font-weight: 700; color: var(--bmg-ok); }
+.bmg-mod .bmg-diag-faltam { font-size: 11.5px; font-weight: 650; color: var(--bmg-warn); }
+
+/* chips que gravam (área, gravidade, serviço) */
+.bmg-mod .bmg-diag-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.bmg-mod .bmg-diag-chip { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 13px; border-radius: 999px; border: 1px solid hsl(var(--border));
+  background: hsl(var(--card)); color: hsl(var(--foreground)); font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.18s, border-color 0.18s, color 0.18s, box-shadow 0.18s; }
+.bmg-mod .bmg-diag-chip:hover { border-color: var(--bmg-a); }
+.bmg-mod .bmg-diag-chip:focus-visible, .bmg-mod .bmg-diag-pega:focus-visible, .bmg-mod .bmg-diag-setas button:focus-visible, .bmg-mod .bmg-diag-x:focus-visible,
+.bmg-mod .bmg-diag-prop:focus-visible, .bmg-mod .bmg-diag-prob-t:focus-visible, .bmg-mod .bmg-diag-pacote:focus-visible, .bmg-mod .bmg-diag-legado summary:focus-visible {
+  outline: 2px solid #4462ff; outline-offset: 2px; }
+.bmg-mod .bmg-diag-chip[aria-pressed="true"] { background: #4462ff; border-color: #4462ff; color: #fff; box-shadow: var(--bmg-glow); }
+.bmg-mod .bmg-diag-chip.g-alta[aria-pressed="true"] { background: var(--bmg-bad); border-color: var(--bmg-bad); box-shadow: none; }
+.bmg-mod .bmg-diag-chip.g-media[aria-pressed="true"] { background: hsl(36 92% 46%); border-color: hsl(36 92% 46%); box-shadow: none; }
+.bmg-mod .bmg-diag-chip.g-baixa[aria-pressed="true"] { background: var(--bmg-ok); border-color: var(--bmg-ok); box-shadow: none; }
+.bmg-mod .bmg-diag-chip.t-gest { border-color: #14161f; }
+.bmg-mod .bmg-diag-chip.t-m24 { border-color: #4462ff; }
+.bmg-mod .bmg-diag-chip.t-clean { border-color: #8c9dff; }
+.bmg-mod .bmg-diag-chip.t-conc { border-color: #5b6cf0; }
+.bmg-mod .bmg-diag-chip.t-gest[aria-pressed="true"] { background: #000; border-color: #000; color: #fff; box-shadow: none; }
+.bmg-mod .bmg-diag-chip.t-m24[aria-pressed="true"] { background: #4462ff; border-color: #4462ff; color: #fff; }
+.bmg-mod .bmg-diag-chip.t-clean[aria-pressed="true"] { background: #e3e8ff; border-color: #8c9dff; color: #1d2a8f; box-shadow: 0 0 0 2px #8c9dff; }
+.bmg-mod .bmg-diag-chip.t-conc[aria-pressed="true"] { background: #5b6cf0; border-color: #5b6cf0; color: #fff; box-shadow: 0 6px 18px -8px rgba(91, 108, 240, 0.8); }
+
+/* ---------- cartões de problema ---------- */
+.bmg-mod .bmg-diag-lista { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 0; list-style: none; }
+.bmg-mod .bmg-diag-prob { position: relative; min-width: 0; border-radius: 16px; border: 1px solid hsl(var(--border)); border-left-width: 4px; background: hsl(var(--background));
+  transition: border-color 0.2s, box-shadow 0.2s; }
+.bmg-mod .bmg-diag-prob.g-alta { border-left-color: var(--bmg-bad); }
+.bmg-mod .bmg-diag-prob.g-media { border-left-color: hsl(36 92% 50%); }
+.bmg-mod .bmg-diag-prob.g-baixa { border-left-color: var(--bmg-ok); }
+.bmg-mod .bmg-diag-prob:hover { box-shadow: var(--bmg-sh-1); }
+.bmg-mod .bmg-diag-prob.proposta { box-shadow: inset 0 0 0 1px rgba(68, 98, 255, 0.35); }
+.bmg-mod .bmg-diag-prob.arrasta { z-index: 5; box-shadow: var(--bmg-sh-3); opacity: 0.96; }
+.bmg-mod .bmg-diag-prob-cab { display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 6px 8px 6px 4px; }
+.bmg-mod .bmg-diag-n { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 8px; background: hsl(var(--muted)); font-size: 12px; font-weight: 750; }
+.bmg-mod .bmg-diag-prob.proposta .bmg-diag-n { background: #4462ff; color: #fff; }
+.bmg-mod .bmg-diag-prob-t { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; min-height: 44px; padding: 4px 6px; border: 0; border-radius: 10px; background: none;
+  color: hsl(var(--foreground)); text-align: left; font-size: 14.5px; cursor: pointer; }
+.bmg-mod .bmg-diag-prob-t:hover { background: hsl(var(--muted) / 0.5); }
+.bmg-mod .bmg-diag-prop { display: inline-flex; flex: none; align-items: center; gap: 5px; min-height: 32px; padding: 0 11px; border-radius: 999px; border: 1px dashed hsl(var(--border));
+  background: hsl(var(--card)); color: hsl(var(--muted-foreground)); font-size: 12px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: all 0.18s; }
+.bmg-mod button.bmg-diag-prop:hover { border-color: #4462ff; color: var(--bmg-a-t); }
+.bmg-mod .bmg-diag-prop[aria-pressed="true"] { border-style: solid; border-color: #4462ff; background: rgba(68, 98, 255, 0.1); color: var(--bmg-a-t); }
+.bmg-mod .bmg-diag-pega { display: grid; place-items: center; flex: none; width: 28px; height: 40px; border: 0; border-radius: 8px; background: none; color: hsl(var(--muted-foreground)); cursor: grab; touch-action: none; }
+.bmg-mod .bmg-diag-pega:hover { background: hsl(var(--muted)); color: hsl(var(--foreground)); }
+.bmg-mod .bmg-diag-setas { display: inline-flex; flex: none; gap: 2px; }
+.bmg-mod .bmg-diag-setas button { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid hsl(var(--border)); border-radius: 8px; background: hsl(var(--card)); color: hsl(var(--foreground)); }
+.bmg-mod .bmg-diag-setas button:hover:not(:disabled) { border-color: var(--bmg-a); color: var(--bmg-a-t); }
+.bmg-mod .bmg-diag-setas button:disabled { opacity: 0.35; }
+.bmg-mod .bmg-diag-x { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 1px solid hsl(var(--border)); border-radius: 10px; background: hsl(var(--card)); color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-diag-x:hover { border-color: var(--bmg-bad); color: var(--bmg-bad); }
+.bmg-mod .bmg-diag-prob-corpo { padding: 14px 18px 18px; border-top: 1px solid hsl(var(--border)); }
+.bmg-mod .bmg-diag-espaco { display: grid; gap: 10px; min-width: 0; }
+.bmg-mod .bmg-diag-prova { display: grid; gap: 8px; padding: 12px 14px; border-radius: 14px; background: hsl(var(--muted) / 0.45); }
+.bmg-mod .bmg-diag-prova-t { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-diag-vazio { display: grid; gap: 2px; padding: 18px; border-radius: 14px; border: 1.5px dashed hsl(var(--border)); text-align: center; }
+.bmg-mod .bmg-diag-novo { display: flex; gap: 8px; align-items: center; }
+.bmg-mod .bmg-diag-novo .bmg-fl-in { flex: 1; min-width: 0; }
+
+/* ---------- sugestões ---------- */
+.bmg-mod .bmg-diag-sugs { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); margin: 0; padding: 0; list-style: none; }
+.bmg-mod .bmg-diag-sug { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 12px 14px; border-radius: 14px; border: 1px solid hsl(var(--border));
+  background: linear-gradient(170deg, rgba(68, 98, 255, 0.05), hsl(var(--background)) 55%); font-size: 13.5px; overflow-wrap: anywhere; }
+.bmg-mod .bmg-diag-sug-sr { display: grid; gap: 3px; font-size: 12.5px; color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-diag-sug-sr span { display: flex; gap: 5px; }
+.bmg-mod .bmg-diag-sug-sr svg { flex: none; margin-top: 2px; }
+
+/* ---------- cobertura + pré-visualização (lado a lado quando há largura) ---------- */
+.bmg-mod .bmg-diag-duas { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@container (min-width: 860px) { .bmg-mod .bmg-diag-duas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.bmg-mod .bmg-diag-pacotes { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: hsl(var(--muted)); border: 1px solid hsl(var(--border)); }
+.bmg-mod .bmg-diag-pacote { display: inline-flex; flex: 1 1 0; min-width: 0; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 10px; border: 0; border-radius: 10px;
+  background: none; color: hsl(var(--muted-foreground)); font-size: 13.5px; font-weight: 700; cursor: pointer; }
+.bmg-mod .bmg-diag-pacote small { font-weight: 600; }
+.bmg-mod .bmg-diag-pacote[aria-selected="true"] { background: hsl(var(--background)); color: hsl(var(--foreground)); box-shadow: var(--bmg-sh-1); }
+.bmg-mod .bmg-diag-pacote-b { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; font-size: 11px; font-weight: 800;
+  background: hsla(38, 95%, 55%, 0.18); color: var(--bmg-warn); }
+.bmg-mod .bmg-diag-pacote-b.ok { background: var(--bmg-ok); color: #fff; }
+.bmg-mod .bmg-diag-cob-serv { display: grid; gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0; padding: 0; list-style: none; }
+.bmg-mod .bmg-diag-cob-s { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 10px; border-radius: 12px; border: 1.5px solid hsl(var(--border)); background: hsl(var(--background)); font-size: 13px; }
+.bmg-mod .bmg-diag-cob-s small { display: block; font-size: 11.5px; font-weight: 650; }
+.bmg-mod .bmg-diag-cob-s.ok { border-color: hsla(152, 60%, 36%, 0.45); background: hsla(152, 60%, 45%, 0.07); }
+.bmg-mod .bmg-diag-cob-s.ok small { color: var(--bmg-ok); }
+.bmg-mod .bmg-diag-cob-s.aviso { border-color: hsla(38, 92%, 50%, 0.55); border-style: dashed; background: hsla(38, 95%, 55%, 0.08); }
+.bmg-mod .bmg-diag-cob-s.aviso small { color: var(--bmg-warn); }
+.bmg-mod .bmg-diag-cob-s.fora { border-color: rgba(196, 34, 74, 0.4); background: rgba(196, 34, 74, 0.05); }
+.bmg-mod .bmg-diag-cob-s.fora small { color: var(--bmg-bad); }
+.bmg-mod .bmg-diag-cob-s.neutro { opacity: 0.6; }
+.bmg-mod .bmg-diag-cob-s.neutro small { color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-diag-cob-msg { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; overflow-wrap: anywhere; }
+.bmg-mod .bmg-diag-cob-msg svg { margin-top: 2px; }
+.bmg-mod .bmg-diag-cob-msg ul { margin-top: 4px; display: grid; gap: 2px; padding-left: 16px; list-style: disc; }
+.bmg-mod .bmg-diag-cob-msg.aviso { background: hsla(38, 95%, 55%, 0.12); }
+.bmg-mod .bmg-diag-cob-msg.aviso svg { color: var(--bmg-warn); }
+.bmg-mod .bmg-diag-cob-msg.fora { background: rgba(196, 34, 74, 0.07); }
+.bmg-mod .bmg-diag-cob-msg.fora svg { color: var(--bmg-bad); }
+.bmg-mod .bmg-diag-cob-msg.ok { background: hsla(152, 60%, 45%, 0.1); }
+.bmg-mod .bmg-diag-cob-msg.ok svg { color: var(--bmg-ok); }
+.bmg-mod .bmg-diag-previa { min-width: 0; overflow: hidden; padding: 10px; border-radius: 14px; background: radial-gradient(60% 80% at 80% 0%, rgba(68, 98, 255, 0.1), transparent 70%), hsl(var(--muted) / 0.55);
+  border: 1px solid hsl(var(--border)); }
+.bmg-mod .bmg-diag-previa .bmg-prop-tela { box-shadow: 0 16px 34px -18px rgba(15, 20, 60, 0.4); }
+
+/* ---------- respostas antigas ---------- */
+.bmg-mod .bmg-diag-legado { display: grid; gap: 8px; padding: 14px 20px; }
+.bmg-mod .bmg-diag-legado summary { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: 14px; font-weight: 650; cursor: pointer; list-style: none; }
+.bmg-mod .bmg-diag-legado summary::-webkit-details-marker { display: none; }
+.bmg-mod .bmg-diag-legado-m { margin-left: auto; transition: transform 0.2s; }
+.bmg-mod .bmg-diag-legado[open] .bmg-diag-legado-m { transform: rotate(180deg); }
+.bmg-mod .bmg-diag-legado dl { display: grid; gap: 8px; }
+.bmg-mod .bmg-diag-legado dl > div { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: hsl(var(--muted) / 0.5); }
+.bmg-mod .bmg-diag-legado dt { font-size: 12px; font-weight: 700; color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-diag-legado dd { font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---------- biblioteca (Parâmetros › Problemas típicos) ---------- */
+.bmg-mod .bmg-diag-bib { display: grid; gap: 16px; min-width: 0; }
+.bmg-mod .bmg-diag-bib-topo { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px 20px; }
+.bmg-mod .bmg-diag-versoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.bmg-mod .bmg-diag-versao { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid hsl(var(--border));
+  background: hsl(var(--card)); color: hsl(var(--foreground)); font-size: 13px; cursor: pointer; }
+.bmg-mod .bmg-diag-versao:hover { border-color: var(--bmg-a); }
+.bmg-mod .bmg-diag-versao:focus-visible { outline: 2px solid #4462ff; outline-offset: 2px; }
+.bmg-mod .bmg-diag-versao[aria-pressed="true"] { border-color: #4462ff; background: linear-gradient(160deg, rgba(68, 98, 255, 0.12), hsl(var(--card)) 70%); box-shadow: 0 0 0 3px rgba(68, 98, 255, 0.14); }
+.bmg-mod .bmg-diag-bib-grelha { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+.bmg-mod .bmg-diag-bib-grelha > * { min-width: 0; }
+@media (min-width: 1024px) {
+  .bmg-mod .bmg-diag-bib-grelha { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
+  .bmg-mod .bmg-diag-bib-lado { position: sticky; top: 16px; }
+}
+.bmg-mod .bmg-diag-bib-lado { display: grid; gap: 14px; align-content: start; }
+.bmg-mod .bmg-diag-estado { display: grid; gap: 6px; padding: 14px; border-radius: var(--bmg-r-card); border: 1px solid hsl(var(--border)); background: hsl(var(--card)); overflow-wrap: anywhere; }
+.bmg-mod .bmg-diag-estado.falta { border-color: hsla(38, 92%, 50%, 0.35); background: linear-gradient(180deg, hsla(38, 95%, 55%, 0.1), hsl(var(--card)) 70%); }
+.bmg-mod .bmg-diag-estado.ok { border-color: hsla(152, 60%, 36%, 0.4); background: linear-gradient(180deg, hsla(152, 60%, 45%, 0.1), hsl(var(--card)) 70%); }
+.bmg-mod .bmg-diag-regra { display: grid; gap: 8px; padding: 12px; border-radius: 12px; border: 1px dashed hsl(var(--border)); }
+.bmg-mod .bmg-diag-cond { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bmg-mod .bmg-diag-cond > input, .bmg-mod .bmg-diag-cond > select { flex: 1 1 130px; min-width: 0; }
+.bmg-mod .bmg-diag-campo { height: 40px; width: 100%; border-radius: 10px; border: 1px solid hsl(var(--input)); background: hsl(var(--background)); padding: 0 10px; font-size: 13.5px; }
+.bmg-mod .bmg-diag-campo:focus-visible { outline: 2px solid #4462ff; outline-offset: 1px; }
+
+/* ---------- telemóvel ---------- */
+@media (max-width: 640px) {
+  .bmg-mod .bmg-diag-cab, .bmg-mod .bmg-diag-bloco { padding: 14px; }
+  .bmg-mod .bmg-diag-fluxo-s { display: none; }
+  .bmg-mod .bmg-diag-fluxo > li:not(.bmg-diag-fluxo-s) { flex-basis: 100%; }
+  .bmg-mod .bmg-diag-prob-cab { flex-wrap: wrap; }
+  .bmg-mod .bmg-diag-prob-t { flex-basis: calc(100% - 70px); }
+  .bmg-mod .bmg-diag-prob-corpo { padding: 12px; }
+  .bmg-mod .bmg-diag-chip { min-height: 44px; padding: 0 15px; font-size: 14px; }
+  .bmg-mod .bmg-diag-setas button, .bmg-mod .bmg-diag-x { width: 40px; height: 40px; }
+  .bmg-mod .bmg-diag-prop { min-height: 40px; }
+  .bmg-mod .bmg-diag-cob-serv { grid-template-columns: minmax(0, 1fr); }
+  .bmg-mod .bmg-diag-novo { flex-direction: column; align-items: stretch; }
+}

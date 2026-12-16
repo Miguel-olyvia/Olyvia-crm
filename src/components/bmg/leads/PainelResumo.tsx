@@ -1,5 +1,5 @@
 // BMG-Services (fase 2; redesenho 16/12): os separadores Resumo, Qualificação e Diagnóstico da ficha da lead (lResumo, lQualif,
-// lDiag do protótipo), com edição direta e gravação automática (só o campo que mudou, por bmg_guardar_lead).
+// lDiag do protótipo; o Diagnóstico passou para PainelDiagnostico na F2e), com edição direta e gravação automática (só o campo que mudou, por bmg_guardar_lead).
 // Resumo: os 5 campos obrigatórios, o perfil (escolhas em chips/combobox, pisos e caves em stepper), os serviços de interesse em
 // cartões (S1 sempre), as notas, o histórico e «Apagar lead». Qualificação e Diagnóstico: as perguntas do questionário configurável
 // pela Direção (F2b, bmg_quest_ler_lead, na versão da lead), em cartões, respondidas uma a uma por bmg_quest_responder, com as
@@ -20,7 +20,7 @@ import { useQuestFicha } from "./contextoQuest";
 import type { QuestionarioLead } from "@/hooks/bmg/tiposQuest";
 import { CartoesServicos } from "./contextoFicha";
 import {
-  DECISORES, ESTILOS, NICHOS, ORIGENS, ROTULO_CLASSIFICACAO, ROTULO_RESULTADO, rotuloEtapa, type SeparadorLead,
+  DECISORES, ESTILOS, NICHOS, ORIGENS, ROTULO_CLASSIFICACAO, ROTULO_RESULTADO, type SeparadorLead,
 } from "./regrasLeads";
 
 export interface PropsPainel { d: DetalheLead; irPara: (s: SeparadorLead, alvo?: string) => void }
@@ -213,25 +213,5 @@ export function PainelQualificacao({ d }: PropsPainel) {
         {estSql !== "ok" ? <p className="text-sm text-muted-foreground">Se algum critério falhar, a lead fica MQL em nutrição e não se agenda a visita.</p> : null}
       </Bloco>
     </div>
-  );
-}
-
-export function PainelDiagnostico({ d }: PropsPainel) {
-  const l = d.lead;
-  const { q, carregando, erro, questionario, fonte, seccaoVisivel, perguntasVisiveis } = useQuestFicha();
-  const qn = questionario("diagnostico");
-  const ok = q ? q.estados.diagnostico === "ok" : d.diagnostico.ok;
-  const gate = qn ? qn.seccoes.filter(seccaoVisivel).flatMap((s) => perguntasVisiveis(s, null)).filter((p) => p.papel_gate) : [];
-  const f = qn ? fonte(qn) : null;
-  const feitos = f ? gate.filter((p) => f.texto(p, null).trim()).length : 0;
-  return (
-    <Bloco titulo={qn?.titulo ?? "Diagnóstico"} texto="O que ouvimos e vimos no levantamento. Alimenta o diapositivo 04 da proposta: Problemas → Solução → Resultado."
-      acoes={ok ? <Estado tom="bom">Completo</Estado> : <Estado tom="sem">Por completar</Estado>}>
-      <VersaoQuestLead />
-      {qn ? <QuestionarioEmCartoes qn={qn} alvo="diagnostico" testid="bmg-lead-diag" /> : <SemQuest carregando={carregando} erro={erro} />}
-      <p className="text-xs text-muted-foreground">
-        Etapa atual: {rotuloEtapa(l.etapa)}. {gate.length ? <>Para chegar a Orçamento, as {gate.length} perguntas obrigatórias têm de estar preenchidas (<span className="bmg-num">{feitos} de {gate.length}</span>).</> : null}
-      </p>
-    </Bloco>
   );
 }
