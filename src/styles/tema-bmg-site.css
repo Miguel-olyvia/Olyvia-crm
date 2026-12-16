@@ -35,8 +35,9 @@ html.tema-bmg.tema-bmg-site {
   --sidebar-accent-foreground: 0 0% 100%;
   --sidebar-border: 0 0% 18%;
   --sidebar-ring: 231 100% 77%; /* azul claro #8C9DFF */
-  --gradient-primary: #4462ff;
-  --gradient-accent: #4462ff;
+  /* têm de ser imagens (as páginas usam bg-[image:var(--gradient-primary)]): um gradiente liso, da mesma cor */
+  --gradient-primary: linear-gradient(#4462ff, #4462ff);
+  --gradient-accent: linear-gradient(#4462ff, #4462ff);
   --shadow-sm: none;
   --shadow-md: none;
   --shadow-lg: none;
