@@ -1,4 +1,4 @@
-// BMLar Beta (16/12/2026): leituras e escritas das tabelas bms_* (migração 20270166100000). A RLS decide quem lê e quem escreve:
+// BMLar Beta (16/12/2026): leituras e escritas das tabelas bmg_beta_* (migrações 20270166100000 e 20270166200000). A RLS decide quem lê e quem escreve:
 // a BMG Services (gestao_fm, módulo bmg_crm) lê e escreve; as subempresas leem só os edifícios e os ativos de que são responsáveis.
 // As tabelas ainda não estão nos tipos gerados da base: o cliente vai por `as any`, com os tipos de lib/bms/tipos.ts à saída.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,7 +28,7 @@ function useEscopoBms(): { org: string | null; ehMae: boolean; pronto: boolean }
 /** Os ids dos edifícios onde a subempresa é responsável por pelo menos um ativo. */
 async function edificiosDaSubempresa(org: string): Promise<string[]> {
   const linhas = await ler<{ edificio_id: string }[]>(
-    db.from("bms_ativos").select("edificio_id").eq("empresa_responsavel_id", org).is("deleted_at", null),
+    db.from("bmg_beta_ativos").select("edificio_id").eq("empresa_responsavel_id", org).is("deleted_at", null),
   );
   return [...new Set(linhas.map((l) => l.edificio_id))];
 }
@@ -57,7 +57,7 @@ export function useClientes() {
     queryKey: [CHAVE, org, "clientes"],
     enabled: !!org,
     queryFn: () =>
-      ler<Cliente[]>(db.from("bms_clientes").select("*").eq("organization_id", org).is("deleted_at", null).order("nome")),
+      ler<Cliente[]>(db.from("bmg_beta_clientes").select("*").eq("organization_id", org).is("deleted_at", null).order("nome")),
   });
 }
 
@@ -67,7 +67,7 @@ export function useCliente(id: string | undefined) {
     queryKey: [CHAVE, org, "cliente", id],
     enabled: !!org && !!id,
     queryFn: () =>
-      ler<Cliente | null>(db.from("bms_clientes").select("*").eq("id", id).eq("organization_id", org).is("deleted_at", null).maybeSingle()),
+      ler<Cliente | null>(db.from("bmg_beta_clientes").select("*").eq("id", id).eq("organization_id", org).is("deleted_at", null).maybeSingle()),
   });
 }
 
@@ -78,7 +78,7 @@ export function useEdificios(clienteId?: string) {
     queryKey: [CHAVE, org, ehMae, "edificios", clienteId ?? "todos"],
     enabled: pronto,
     queryFn: async () => {
-      let q = db.from("bms_edificios").select("*").is("deleted_at", null).order("nome");
+      let q = db.from("bmg_beta_edificios").select("*").is("deleted_at", null).order("nome");
       if (ehMae) q = q.eq("organization_id", org);
       else {
         const ids = await edificiosDaSubempresa(org!);
@@ -98,7 +98,7 @@ export function useEdificio(id: string | undefined) {
     enabled: pronto && !!id,
     queryFn: async () => {
       if (!ehMae && !(await edificiosDaSubempresa(org!)).includes(id!)) return null;
-      let q = db.from("bms_edificios").select("*").eq("id", id).is("deleted_at", null);
+      let q = db.from("bmg_beta_edificios").select("*").eq("id", id).is("deleted_at", null);
       if (ehMae) q = q.eq("organization_id", org);
       return ler<Edificio | null>(q.maybeSingle());
     },
@@ -113,7 +113,7 @@ export function useContagemAtivos(edificioIds: string[]) {
     enabled: pronto && edificioIds.length > 0,
     queryFn: async () => {
       const linhas = await ler<{ edificio_id: string; estado: string }[]>(
-        db.from("bms_ativos").select("edificio_id, estado").in("edificio_id", edificioIds).is("deleted_at", null)
+        db.from("bmg_beta_ativos").select("edificio_id, estado").in("edificio_id", edificioIds).is("deleted_at", null)
           .eq(ehMae ? "organization_id" : "empresa_responsavel_id", org),
       );
       const mapa = new Map<string, { total: number; comProblema: number }>();
@@ -135,7 +135,7 @@ export function useAtivos(edificioId: string | undefined) {
     enabled: pronto && !!edificioId,
     queryFn: () =>
       ler<Ativo[]>(
-        db.from("bms_ativos").select("*").eq("edificio_id", edificioId).is("deleted_at", null)
+        db.from("bmg_beta_ativos").select("*").eq("edificio_id", edificioId).is("deleted_at", null)
           .eq(ehMae ? "organization_id" : "empresa_responsavel_id", org)
           .order("piso", { nullsFirst: true }).order("codigo"),
       ),
@@ -148,7 +148,7 @@ export function useNegocios(clienteId?: string) {
     queryKey: [CHAVE, org, "negocios", clienteId ?? "todos"],
     enabled: !!org,
     queryFn: () => {
-      let q = db.from("bms_negocios").select("*").eq("organization_id", org).is("deleted_at", null).order("updated_at", { ascending: false });
+      let q = db.from("bmg_beta_negocios").select("*").eq("organization_id", org).is("deleted_at", null).order("updated_at", { ascending: false });
       if (clienteId) q = q.eq("cliente_id", clienteId);
       return ler<Negocio[]>(q);
     },
@@ -235,8 +235,8 @@ type SemSistema<T> = Omit<T, "id" | "organization_id" | "created_at" | "updated_
 export function useGravarCliente() {
   return useGravar<{ id?: string; dados: Partial<SemSistema<Cliente>> }, Cliente>(async ({ id, dados }, org) => {
     const q = id
-      ? db.from("bms_clientes").update(dados).eq("id", id).select("*").single()
-      : db.from("bms_clientes").insert({ ...dados, organization_id: org }).select("*").single();
+      ? db.from("bmg_beta_clientes").update(dados).eq("id", id).select("*").single()
+      : db.from("bmg_beta_clientes").insert({ ...dados, organization_id: org }).select("*").single();
     return ler<Cliente>(q);
   }, (_r, v) => (v.id ? "Cliente atualizado" : "Cliente criado"));
 }
@@ -244,8 +244,8 @@ export function useGravarCliente() {
 export function useGravarEdificio() {
   return useGravar<{ id?: string; dados: Partial<SemSistema<Edificio>> }, Edificio>(async ({ id, dados }, org) => {
     const q = id
-      ? db.from("bms_edificios").update(dados).eq("id", id).select("*").single()
-      : db.from("bms_edificios").insert({ ...dados, organization_id: org }).select("*").single();
+      ? db.from("bmg_beta_edificios").update(dados).eq("id", id).select("*").single()
+      : db.from("bmg_beta_edificios").insert({ ...dados, organization_id: org }).select("*").single();
     return ler<Edificio>(q);
   }, (_r, v) => (v.id ? "Edifício atualizado" : "Edifício criado"));
 }
@@ -253,8 +253,8 @@ export function useGravarEdificio() {
 export function useGravarAtivo() {
   return useGravar<{ id?: string; dados: Partial<SemSistema<Ativo>> }, Ativo>(async ({ id, dados }, org) => {
     const q = id
-      ? db.from("bms_ativos").update(dados).eq("id", id).select("*").single()
-      : db.from("bms_ativos").insert({ ...dados, organization_id: org }).select("*").single();
+      ? db.from("bmg_beta_ativos").update(dados).eq("id", id).select("*").single()
+      : db.from("bmg_beta_ativos").insert({ ...dados, organization_id: org }).select("*").single();
     return ler<Ativo>(q);
   }, (r, v) => (v.id ? "Ativo atualizado" : `Ativo ${r.codigo ?? ""} criado`.trim()));
 }
@@ -262,15 +262,15 @@ export function useGravarAtivo() {
 /** Tira um ativo da lista (fica na base com deleted_at). */
 export function useRetirarAtivo() {
   return useGravar<{ id: string }, void>(async ({ id }) => {
-    await ler(db.from("bms_ativos").update({ deleted_at: new Date().toISOString() }).eq("id", id).select("id").single());
+    await ler(db.from("bmg_beta_ativos").update({ deleted_at: new Date().toISOString() }).eq("id", id).select("id").single());
   }, "Ativo retirado");
 }
 
 export function useGravarNegocio() {
   return useGravar<{ id?: string; dados: Partial<SemSistema<Negocio>> }, Negocio>(async ({ id, dados }, org) => {
     const q = id
-      ? db.from("bms_negocios").update(dados).eq("id", id).select("*").single()
-      : db.from("bms_negocios").insert({ ...dados, organization_id: org }).select("*").single();
+      ? db.from("bmg_beta_negocios").update(dados).eq("id", id).select("*").single()
+      : db.from("bmg_beta_negocios").insert({ ...dados, organization_id: org }).select("*").single();
     return ler<Negocio>(q);
   }, (_r, v) => (v.id ? "Negócio atualizado" : "Negócio criado"));
 }
