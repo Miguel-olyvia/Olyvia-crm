@@ -71,6 +71,7 @@ const StockMovements = lazyPagina(() => import("./pages/StockMovements"));
 const Warehouses = lazyPagina(() => import("./pages/Warehouses"));
 const Frota = lazyPagina(() => import("./pages/frota/Frota"));
 const Edificios = lazyPagina(() => import("./pages/edificios/Edificios"));
+const EdificiosGestao = lazyPagina(() => import("./pages/edificios/EdificiosGestao"));
 const PurchaseOrders = lazyPagina(() => import("./pages/PurchaseOrders"));
 const Receiving = lazyPagina(() => import("./pages/Receiving"));
 const ClientOrders = lazyPagina(() => import("./pages/ClientOrders"));
@@ -447,6 +448,12 @@ const App = () => (
                         <Route path="/edificios" element={<Navigate to="/edificios/carteira" replace />} />
                         <Route path="/edificios/carteira" element={<ProtectedRoute permission="bmg.edificios.ver"><Edificios key="carteira" ecra="carteira" /></ProtectedRoute>} />
                         <Route path="/edificios/ocorrencias" element={<ProtectedRoute permission="bmg.ocorrencias.ver"><Edificios key="ocorrencias" ecra="ocorrencias" /></ProtectedRoute>} />
+                        {/* 16/12: ecrãs das fases 3–5 sem base de dados ainda (estado vazio honesto, ações desativadas «Disponível na fase N»). */}
+                        <Route path="/edificios/agenda" element={<ProtectedRoute permission="bmg.ocorrencias.ver"><EdificiosGestao key="agenda" ecra="agenda" /></ProtectedRoute>} />
+                        <Route path="/edificios/equipas" element={<ProtectedRoute permission="bmg.edificios.ver"><EdificiosGestao key="equipas" ecra="equipas" /></ProtectedRoute>} />
+                        <Route path="/edificios/portal" element={<ProtectedRoute permission="bmg.portal.gerir"><EdificiosGestao key="portal" ecra="portal" /></ProtectedRoute>} />
+                        <Route path="/edificios/contratos" element={<ProtectedRoute permission="bmg.contratos.ver"><EdificiosGestao key="contratos" ecra="contratos" /></ProtectedRoute>} />
+                        <Route path="/edificios/faturacao" element={<ProtectedRoute permission="bmg.faturacao.ver"><EdificiosGestao key="faturacao" ecra="faturacao" /></ProtectedRoute>} />
                         <Route path="/edificios/:id" element={<ProtectedRoute permission="bmg.edificios.ver"><Edificios key="ficha" ecra="ficha" /></ProtectedRoute>} />
                       </Route>
                       <Route path="/purchase-orders" element={INVENTARIO_NOVO_ATIVO ? <RedirecionarParaSeparador /> : <ProtectedRoute permission="purchase_orders.view"><PurchaseOrders /></ProtectedRoute>} />

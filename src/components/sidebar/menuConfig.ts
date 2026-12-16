@@ -52,6 +52,8 @@ import {
   HardHat,
   Boxes,
   Building2,
+  CalendarClock,
+  Smartphone,
 } from "lucide-react";
 import type { InventoryCounterKey } from "@/hooks/useInventoryToday";
 import { BASE_NOVO, INVENTARIO_NOVO_ATIVO } from "@/pages/inventario-novo/separadores";
@@ -394,10 +396,25 @@ export const menuSections: MenuSection[] = [
     icon: Building2,
     labelKey: "sidebar.edificios",
     paths: ["/edificios"],
-    permissions: ["bmg.edificios.ver", "bmg.ocorrencias.ver"],
+    permissions: ["bmg.edificios.ver", "bmg.ocorrencias.ver", "bmg.portal.gerir", "bmg.contratos.ver", "bmg.faturacao.ver"],
     items: [
       { to: "/edificios/carteira", icon: Building2, labelKey: "sidebar.edificiosCarteira", permission: "bmg.edificios.ver", modulo: "bmg_edificios" },
       { to: "/edificios/ocorrencias", icon: TriangleAlert, labelKey: "sidebar.edificiosOcorrencias", permission: "bmg.ocorrencias.ver", modulo: "bmg_edificios" },
+      // 16/12: ecrãs das fases 3–5 (sem base de dados ainda), na ordem do protótipo.
+      { to: "/edificios/agenda", icon: CalendarClock, labelKey: "sidebar.edificiosAgenda", permission: "bmg.ocorrencias.ver", modulo: "bmg_edificios" },
+      { to: "/edificios/equipas", icon: HardHat, labelKey: "sidebar.edificiosEquipas", permission: "bmg.edificios.ver", modulo: "bmg_edificios" },
+      { to: "/edificios/portal", icon: Smartphone, labelKey: "sidebar.edificiosPortal", permission: "bmg.portal.gerir", modulo: "bmg_edificios" },
+    ],
+    subSections: [
+      {
+        key: "edificios-contratos",
+        labelKey: "sidebar.edificiosContratosFaturacao",
+        defaultExpanded: true,
+        items: [
+          { to: "/edificios/contratos", icon: BookOpen, labelKey: "sidebar.edificiosContratos", permission: "bmg.contratos.ver", modulo: "bmg_edificios" },
+          { to: "/edificios/faturacao", icon: Receipt, labelKey: "sidebar.edificiosFaturacao", permission: "bmg.faturacao.ver", modulo: "bmg_edificios" },
+        ],
+      },
     ],
   },
   {

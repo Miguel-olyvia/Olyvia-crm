@@ -306,6 +306,8 @@ export const PERMISSOES_BMG: Readonly<Record<string, readonly string[]>> = {
     "bmg.custos.ver", "bmg.edificios.editar", "bmg.edificios.ver", "bmg.manutencao.editar", "bmg.manutencao.ver",
     "bmg.ocorrencias.aprovar_estimativa", "bmg.ocorrencias.criar", "bmg.ocorrencias.editar", "bmg.ocorrencias.executar", "bmg.ocorrencias.ver",
     "bmg.ocorrencias.ver_grupo_edificio",
+    // 16/12: as rotas e o menu de Contratos (avenças), Faturação e Portal do cliente (ecrãs sem base de dados ainda).
+    "bmg.contratos.ver", "bmg.faturacao.ver", "bmg.portal.gerir",
   ],
 };
 

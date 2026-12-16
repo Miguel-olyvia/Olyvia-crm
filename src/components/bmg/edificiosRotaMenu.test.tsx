@@ -33,8 +33,31 @@ describe("menu: o grupo Edifícios", () => {
     const ids = menuSections.map((s) => s.id);
     expect(ids.indexOf("edificios")).toBe(ids.indexOf("frota") + 1);
     expect(edificios.modulo).toBe("bmg_edificios");
-    expect(edificios.items.map((i) => i.to)).toEqual(["/edificios/carteira", "/edificios/ocorrencias"]);
+    expect(edificios.items.map((i) => i.to)).toEqual([
+      "/edificios/carteira", "/edificios/ocorrencias", "/edificios/agenda", "/edificios/equipas", "/edificios/portal",
+    ]);
     expect(edificios.items.every((i) => i.modulo === "bmg_edificios")).toBe(true);
+  });
+
+  it("o grupo recolhível «Contratos e faturação» vem no fim, com Contratos (avenças) e Faturação, como no protótipo", () => {
+    expect(edificios.subSections?.map((x) => x.labelKey)).toEqual(["sidebar.edificiosContratosFaturacao"]);
+    const sub = edificios.subSections![0]!;
+    expect(sub.defaultExpanded).toBe(true);
+    expect(sub.items.map((i) => i.to)).toEqual(["/edificios/contratos", "/edificios/faturacao"]);
+    expect(sub.items.every((i) => i.modulo === "bmg_edificios")).toBe(true);
+  });
+
+  it("cada entrada pede a permissão bmg.* do seu ecrã (sem permissões novas)", () => {
+    const todas = [...edificios.items, ...(edificios.subSections ?? []).flatMap((x) => x.items)];
+    expect(Object.fromEntries(todas.map((i) => [i.to, i.permission]))).toEqual({
+      "/edificios/carteira": "bmg.edificios.ver",
+      "/edificios/ocorrencias": "bmg.ocorrencias.ver",
+      "/edificios/agenda": "bmg.ocorrencias.ver",
+      "/edificios/equipas": "bmg.edificios.ver",
+      "/edificios/portal": "bmg.portal.gerir",
+      "/edificios/contratos": "bmg.contratos.ver",
+      "/edificios/faturacao": "bmg.faturacao.ver",
+    });
   });
 
   it("só aparece com o módulo ligado: escondido na Mudelar (mapa vazio) e nas empresas sem ele", () => {
@@ -44,12 +67,19 @@ describe("menu: o grupo Edifícios", () => {
     expect(seccaoNoMapa(edificios, { bmg_edificios: true })).toBe(true);
     expect(edificios.items.every((i) => itemNoMapa(i, { bmg_edificios: true }))).toBe(true);
     expect(edificios.items.some((i) => itemNoMapa(i, {}))).toBe(false);
+    const sub = edificios.subSections![0]!;
+    expect(sub.items.every((i) => itemNoMapa(i, { bmg_edificios: true }))).toBe(true);
+    expect(sub.items.some((i) => itemNoMapa(i, {}))).toBe(false);
   });
 
   it("rotaBloqueada: /edificios/* recusada numa empresa com mapa sem o módulo", () => {
     expect(rotaBloqueada("/edificios/carteira", { frota: true })).toBe("sidebar.edificiosCarteira");
     expect(rotaBloqueada("/edificios/0b6f-uuid", { frota: true })).toBe("sidebar.edificios");
     expect(rotaBloqueada("/edificios/ocorrencias", { bmg_edificios: true })).toBeNull();
+    for (const r of ["agenda", "equipas", "portal", "contratos", "faturacao"]) {
+      expect(rotaBloqueada(`/edificios/${r}`, { frota: true })).not.toBeNull();
+      expect(rotaBloqueada(`/edificios/${r}`, { bmg_edificios: true })).toBeNull();
+    }
   });
 });
 
