@@ -69,7 +69,7 @@ function limparAdenda(a: Adenda): Adenda {
 
 const limparEnvio = ({ horas: _h, ch: _c, ...e }: Envio): Envio => e;
 
-/** 16/12: as chaves da obra que são só da equipa e do servidor (a base tira as mesmas em neg_vista_cliente_guardar, SQL 20270166100000). */
+/** 16/12: as chaves da obra que são só da equipa e do servidor (a base tira as mesmas em neg_vista_cliente_guardar, SQL 20270166000000). */
 export const OBRA_INTERNA = ["agentes", "aprendizagem", "mudancasPlano", "equipasReserva", "copiaAntesDeJuntar", "copiasAntesDeJuntar", "_leve"] as const;
 
 function limparTarefa(t: Tarefa): Tarefa {
