@@ -4,7 +4,7 @@
 // e Reativável em qualquer etapa, reabrir uma reativável, as reativações aos 3, 6 e 12 meses.
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Building2, Check, CircleDashed, Mail, RotateCcw, ThumbsDown, Trophy, Hourglass } from "lucide-react";
+import { Building2, Check, CircleDashed, Mail, RotateCcw, ThumbsDown, Trophy, Hourglass, FileText, Presentation, ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { fData, fEur } from "../pecas";
@@ -64,8 +64,14 @@ export function PainelProposta({ d, irPara }: PropsPainel) {
     <div className="space-y-4">
       <Bloco titulo="Proposta em 13 diapositivos"
         texto={<>{prontos} de 13 prontos · pacote {d.orcamento.pacote_escolhido} {verde ? <Estado tom="bom">CONTROLO verde</Estado> : <Estado tom="mau">CONTROLO por fechar</Estado>}{pr && pr.versao > 1 ? ` · versão ${pr.versao}` : ""}</>}
-        acoes={<button type="button" disabled title="Regra do manual" className="inline-flex h-9 cursor-not-allowed items-center gap-1.5 rounded-md border px-3 text-sm opacity-55">
-          <Mail className="h-4 w-4" aria-hidden="true" />Enviar por email</button>}>
+        acoes={<>
+          {/* 16/12: a proposta gerada (components/bmg/proposta) */}
+          <Link to={`/edificios/leads/${l.id}/proposta`} className="inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium hover:bg-muted">
+            <FileText className="h-4 w-4" aria-hidden="true" />Abrir proposta</Link>
+          <Link to={`/edificios/leads/${l.id}/proposta?apresentar=1`} className="bmg-btn-pri inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-sm font-medium">
+            <Presentation className="h-4 w-4" aria-hidden="true" />Apresentar</Link>
+          <button type="button" disabled title="Regra do manual" className="inline-flex h-9 cursor-not-allowed items-center gap-1.5 rounded-md border px-3 text-sm opacity-55">
+          <Mail className="h-4 w-4" aria-hidden="true" />Enviar por email</button></>}>
         <Regra>Nunca se envia uma proposta por email: apresenta-se na R2.</Regra>
         <div className="flex items-center gap-3">
           <Anel pct={Math.round((prontos / 13) * 100)} tamanho={48} espessura={5} texto={prontos} />
@@ -87,12 +93,15 @@ export function PainelProposta({ d, irPara }: PropsPainel) {
               </>
             );
             return (
-              <li key={s}>
+              <li key={s} className="flex gap-1.5">
                 {podeMudar ? (
                   <button type="button" className={cn("bmg-fl-slide", on && "on")} aria-pressed={on} onClick={() => alternarSlide(k)}>
                     {corpo}<span className="sr-only">: pronto</span>
                   </button>
                 ) : <div className={cn("bmg-fl-slide", on && "on")}>{corpo}<span className="sr-only">{on ? ": pronto" : ": por preparar"}</span></div>}
+                <Link to={`/edificios/leads/${l.id}/proposta?d=${k + 1}`} title={`Abrir o diapositivo ${k + 1} na proposta`}
+                  className="grid w-9 flex-none place-items-center rounded-[14px] border text-muted-foreground hover:border-[#4462ff] hover:text-foreground">
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" /><span className="sr-only">Abrir o diapositivo {k + 1} ({s}) na proposta</span></Link>
               </li>
             );
           })}
