@@ -4,12 +4,15 @@
 // e Reativável em qualquer etapa, reabrir uma reativável, as reativações aos 3, 6 e 12 meses.
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Building2, Check, Mail, RotateCcw, Save } from "lucide-react";
+import { Building2, Check, CircleDashed, Mail, RotateCcw, ThumbsDown, Trophy, Hourglass } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { fData, fEur } from "../pecas";
-import { useApresentarProposta, useFecharLead, useGuardarProposta, useMarcarFollowup, useMarcarReativacao, useReabrirLead } from "@/hooks/bmg/useLeads";
-import { Bloco, Campo, Estado, Regra, txt, useConfirmarLead } from "./pecasLead";
+import { useApresentarProposta, useFecharLead, useMarcarFollowup, useMarcarReativacao, useReabrirLead } from "@/hooks/bmg/useLeads";
+import { rpcProposta, useGravacao, useOtimista } from "./autoGravar";
+import { TextoAuto } from "./camposAuto";
+import { Anel } from "../pecas";
+import { Bloco, Estado, Regra, txt, useConfirmarLead } from "./pecasLead";
 import { DialogoFecho } from "./DialogosLead";
 import { DIAPOSITIVOS, IDX_FECHO, IDX_PROPOSTA, NOME_SERVICO, ROTULO_RESULTADO, VALIDADE_PROPOSTA_DIAS, rotuloEtapa } from "./regrasLeads";
 import type { PropsPainel } from "./PainelResumo";
@@ -21,12 +24,20 @@ export function PainelProposta({ d, irPara }: PropsPainel) {
   const apresentada = pr?.estado === "apresentada";
   const pode = d.permissoes.pode_editar && !l.resultado;
   const podeMudar = pode && !apresentada;
-  const slides = pr?.slides ?? Array<boolean>(13).fill(false);
-  const guardar = useGuardarProposta();
+  const g = useGravacao();
+  const [slides, aplicarSlides] = useOtimista<boolean[]>((pr?.slides ?? Array<boolean>(13).fill(false)).map(Boolean));
   const apresentar = useApresentarProposta();
   const followup = useMarcarFollowup();
   const { confirmar, dialogo } = useConfirmarLead();
-  const [r2, setR2] = useState(txt(pr?.r2_em));
+  const alternarSlide = (k: number) => {
+    const ant = slides;
+    const novo = slides.map((x, i) => (i === k ? !x : x));
+    aplicarSlides(novo, () => g.executar({
+      rotulo: `Diapositivo ${String(k + 1).padStart(2, "0")}`,
+      chamar: () => rpcProposta(l.id, { slides: novo }),
+      desfazer: () => rpcProposta(l.id, { slides: ant }),
+    }));
+  };
   const verde = !!c?.controlo_verde;
   const prontos = slides.filter(Boolean).length;
   const pk = c?.pacotes?.find((p) => p.nivel === d.orcamento.pacote_escolhido);
@@ -56,40 +67,47 @@ export function PainelProposta({ d, irPara }: PropsPainel) {
         acoes={<button type="button" disabled title="Regra do manual" className="inline-flex h-9 cursor-not-allowed items-center gap-1.5 rounded-md border px-3 text-sm opacity-55">
           <Mail className="h-4 w-4" aria-hidden="true" />Enviar por email</button>}>
         <Regra>Nunca se envia uma proposta por email: apresenta-se na R2.</Regra>
+        <div className="flex items-center gap-3">
+          <Anel pct={Math.round((prontos / 13) * 100)} tamanho={48} espessura={5} texto={prontos} />
+          <div className="bmg-fl-prog flex-1" aria-hidden="true"><i className={cn(prontos === 13 && "ok")} style={{ width: `${(prontos / 13) * 100}%` }} /></div>
+        </div>
         <ol className="grid gap-2 sm:grid-cols-2">
-          {DIAPOSITIVOS.map((s, k) => (
-            <li key={s} className={cn("flex items-start gap-3 rounded-xl border px-3 py-2 text-sm", slides[k] && "border-emerald-600/40 bg-emerald-600/5")}>
-              <span className="bmg-num w-6 font-semibold text-muted-foreground">{String(k + 1).padStart(2, "0")}</span>
-              <div className="min-w-0 flex-1">
-                <b>{s}</b>
-                {k === 3 ? <p className="text-xs text-muted-foreground">{d.diagnostico.problemas || "Por preencher no diagnóstico"} → {d.diagnostico.solucao || "—"} → {d.diagnostico.resultado || "—"}</p> : null}
-                {k === 10 && c?.pacotes ? <p className="text-xs text-muted-foreground">{c.pacotes.map((p) => `${p.nivel} ${fEur(p.preco_mensal)}/mês`).join(" · ")}</p> : null}
-                {k === 11 ? <p className="text-xs text-muted-foreground">12 meses, renovação automática, denúncia por escrito com 60 dias.</p> : null}
-              </div>
-              <label className="flex min-h-6 items-center gap-1.5 text-xs">
-                <input type="checkbox" className="h-4 w-4" checked={!!slides[k]} disabled={!podeMudar || guardar.isPending}
-                  onChange={() => guardar.mutate({ id: l.id, dados: { slides: slides.map((x, i) => (i === k ? !x : !!x)) } })} />
-                Pronto<span className="sr-only">: {s}</span>
-              </label>
-            </li>
-          ))}
+          {DIAPOSITIVOS.map((s, k) => {
+            const on = !!slides[k];
+            const corpo = (
+              <>
+                <span className="bmg-num w-6 font-semibold text-muted-foreground">{String(k + 1).padStart(2, "0")}</span>
+                <span className="min-w-0 flex-1 text-left">
+                  <b>{s}</b>
+                  {k === 3 ? <span className="block text-xs text-muted-foreground">{d.diagnostico.problemas || "Por preencher no diagnóstico"} → {d.diagnostico.solucao || "—"} → {d.diagnostico.resultado || "—"}</span> : null}
+                  {k === 10 && c?.pacotes ? <span className="block text-xs text-muted-foreground">{c.pacotes.map((p) => `${p.nivel} ${fEur(p.preco_mensal)}/mês`).join(" · ")}</span> : null}
+                  {k === 11 ? <span className="block text-xs text-muted-foreground">12 meses, renovação automática, denúncia por escrito com 60 dias.</span> : null}
+                </span>
+                <span className={cn("bmg-fl-slide-m", on && "on")} aria-hidden="true">{on ? <Check className="h-3.5 w-3.5" /> : <CircleDashed className="h-3.5 w-3.5" />}</span>
+              </>
+            );
+            return (
+              <li key={s}>
+                {podeMudar ? (
+                  <button type="button" className={cn("bmg-fl-slide", on && "on")} aria-pressed={on} onClick={() => alternarSlide(k)}>
+                    {corpo}<span className="sr-only">: pronto</span>
+                  </button>
+                ) : <div className={cn("bmg-fl-slide", on && "on")}>{corpo}<span className="sr-only">{on ? ": pronto" : ": por preparar"}</span></div>}
+              </li>
+            );
+          })}
         </ol>
       </Bloco>
       <Bloco titulo="R2, validade e follow-up">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Campo rotulo="R2 agendada para" tipo="data" valor={r2} aoMudar={setR2} desativado={!podeMudar} />
-          {podeMudar ? (
-            <div className="flex items-end">
-              <Button type="button" variant="outline" className="gap-1.5" disabled={r2 === txt(pr?.r2_em) || guardar.isPending}
-                onClick={() => guardar.mutate({ id: l.id, dados: { r2_em: r2 || null } })}><Save className="h-4 w-4" aria-hidden="true" />Guardar R2</Button>
-            </div>
-          ) : null}
+          <TextoAuto rotulo="R2 agendada para" tipo="data" alvo="r2" pode={podeMudar} servidor={txt(pr?.r2_em)}
+            gravar={(novo, ant) => g.executar({ rotulo: "R2", chamar: () => rpcProposta(l.id, { r2_em: novo || null }), desfazer: () => rpcProposta(l.id, { r2_em: ant || null }) })} />
           <div className="flex flex-col gap-1">
             <span className="text-sm font-medium">Proposta apresentada</span>
             {apresentada ? <span className="text-sm">Apresentada na R2 a {fData(pr?.apresentada_em)}</span> : pode ? (
               <>
-                <Button type="button" size="sm" disabled={!!motivoNao || apresentar.isPending} onClick={pedirApresentar}>Registar apresentação na R2</Button>
-                {motivoNao ? <span className="text-xs text-muted-foreground">{motivoNao}{!verde && c?.disponivel ? <> <button type="button" className="underline" onClick={() => irPara("orcamento")}>Abrir o orçamento</button></> : null}</span> : null}
+                <Button type="button" size="sm" data-alvo="apresentada" disabled={!!motivoNao || apresentar.isPending} onClick={pedirApresentar}>Registar apresentação na R2</Button>
+                {motivoNao ? <span className="text-xs text-muted-foreground">{motivoNao}{!verde && c?.disponivel ? <> <button type="button" className="underline" onClick={() => irPara("orcamento", "controlo")}>Abrir o orçamento</button></> : null}</span> : null}
               </>
             ) : <span className="text-sm text-muted-foreground">Por apresentar</span>}
           </div>
@@ -104,9 +122,9 @@ export function PainelProposta({ d, irPara }: PropsPainel) {
             <h4 className="text-sm font-semibold">Cadência de follow-up</h4>
             <ul className="space-y-2">
               {pr.followups.map((f) => (
-                <li key={f.id} className="flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2 text-sm">
-                  <label className="flex min-h-6 items-center gap-2">
-                    <input type="checkbox" className="h-4 w-4" checked={!!f.feito_em} disabled={!pode || followup.isPending}
+                <li key={f.id} className={cn("flex flex-wrap items-center gap-3 rounded-xl border px-3 py-2 text-sm", f.feito_em && "border-emerald-600/40 bg-emerald-600/5")}>
+                  <label className="flex min-h-11 items-center gap-2">
+                    <input type="checkbox" className="h-5 w-5 accent-[#4462ff]" checked={!!f.feito_em} disabled={!pode || followup.isPending}
                       onChange={() => followup.mutate({ id: f.id, feito: !f.feito_em })} />
                     <b className="bmg-num">D+{f.dia}</b> · {f.canal}
                   </label>
@@ -179,23 +197,38 @@ export function PainelFecho({ d, irPara }: PropsPainel) {
           </div>
         ) : null}
         {pode && (aberta || l.resultado === "reativavel") ? (
-          <div className="flex flex-wrap items-start gap-2">
+          <div className="grid gap-3 sm:grid-cols-3" data-alvo="fecho" tabIndex={-1}>
             {aberta ? (
-              <div className="flex flex-col gap-1">
-                <Button type="button" className="gap-1.5" disabled={!noFecho || fechar.isPending} aria-describedby="bmg-ganha-dica" onClick={pedirGanha}>
+              <div className={cn("bmg-fl-fecho ganha", !noFecho && "parado")}>
+                <Trophy className="h-6 w-6" aria-hidden="true" />
+                <p className="text-sm text-muted-foreground" id="bmg-ganha-dica">
+                  {noFecho ? "Precisa da proposta apresentada, CONTROLO verde e a morada." : `Só se ganha na etapa Fecho (a lead está em «${rotuloEtapa(l.etapa)}»).`}
+                </p>
+                <Button type="button" className="bmg-btn-pri w-full gap-1.5" disabled={!noFecho || fechar.isPending} aria-describedby="bmg-ganha-dica" onClick={pedirGanha}>
                   <Check className="h-4 w-4" aria-hidden="true" />Ganha
                 </Button>
-                <span id="bmg-ganha-dica" className="max-w-[260px] text-xs text-muted-foreground">
-                  {noFecho ? "Precisa da proposta apresentada, CONTROLO verde e a morada." : `Só se ganha na etapa Fecho (a lead está em «${rotuloEtapa(l.etapa)}»).`}
-                </span>
               </div>
             ) : null}
-            <Button type="button" variant="outline" className="border-destructive/50 text-destructive hover:bg-destructive/10" onClick={() => setDlg("perdida")}>Perdida</Button>
-            {aberta ? <Button type="button" variant="outline" onClick={() => setDlg("reativavel")}>Reativável</Button> : null}
+            <div className="bmg-fl-fecho perdida">
+              <ThumbsDown className="h-6 w-6" aria-hidden="true" />
+              <p className="text-sm text-muted-foreground">Motivo real, fase e concorrente.</p>
+              <Button type="button" variant="outline" className="w-full border-destructive/50 text-destructive hover:bg-destructive/10" onClick={() => setDlg("perdida")}>Perdida</Button>
+            </div>
+            {aberta ? (
+              <div className="bmg-fl-fecho reativavel">
+                <Hourglass className="h-6 w-6" aria-hidden="true" />
+                <p className="text-sm text-muted-foreground">Reativações aos 3, 6 e 12 meses.</p>
+                <Button type="button" variant="outline" className="w-full" onClick={() => setDlg("reativavel")}>Reativável</Button>
+              </div>
+            ) : null}
             {l.resultado === "reativavel" ? (
-              <Button type="button" variant="outline" className="gap-1.5" disabled={reabrir.isPending} onClick={() => reabrir.mutate({ id: l.id })}>
-                <RotateCcw className="h-4 w-4" aria-hidden="true" />Reabrir lead em «{rotuloEtapa(l.etapa)}»
-              </Button>
+              <div className="bmg-fl-fecho">
+                <RotateCcw className="h-6 w-6" aria-hidden="true" />
+                <p className="text-sm text-muted-foreground">Volta à jornada na etapa em que estava.</p>
+                <Button type="button" variant="outline" className="w-full gap-1.5" disabled={reabrir.isPending} onClick={() => reabrir.mutate({ id: l.id })}>
+                  <RotateCcw className="h-4 w-4" aria-hidden="true" />Reabrir lead em «{rotuloEtapa(l.etapa)}»
+                </Button>
+              </div>
             ) : null}
           </div>
         ) : null}
@@ -208,8 +241,8 @@ export function PainelFecho({ d, irPara }: PropsPainel) {
           <ul className="grid gap-2 sm:grid-cols-3">
             {d.reativacoes.map((r) => (
               <li key={r.id} className="rounded-xl border px-3 py-2 text-sm">
-                <label className="flex min-h-6 items-center gap-2">
-                  <input type="checkbox" className="h-4 w-4" checked={!!r.feita_em} disabled={!pode || reat.isPending}
+                <label className="flex min-h-11 items-center gap-2">
+                  <input type="checkbox" className="h-5 w-5 accent-[#4462ff]" checked={!!r.feita_em} disabled={!pode || reat.isPending}
                     onChange={() => reat.mutate({ id: r.id, feita: !r.feita_em })} />
                   Aos <b className="bmg-num">{r.meses}</b> meses · {fData(r.data)}
                 </label>

@@ -2,7 +2,7 @@
 // com o Método em vigor (rascunho = «valores de exemplo», a proposta não sai); congelado quando a proposta é apresentada na R2.
 // Pacotes Good/Better/Best com semáforo, margem aplicada, margem efetiva e escala piso/alvo (só a quem vê custos), autorização da
 // Direção (bmg.comercial.autorizar_margem), «Escolher este pacote», «Ajustar pacotes desta proposta» e os contratos previstos.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarCheck, Check, Lock, Pencil, RotateCcw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +12,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useAutorizarMargem, useGuardarOrcamentoLead } from "@/hooks/bmg/useLeads";
 import type { NivelPacote, PacoteCalculo, ServicoPedido } from "@/hooks/bmg/tiposF2";
 import { Bloco, Estado, Regra, num } from "./pecasLead";
+import { rpcOrcamento, useCampoAuto, useGravacao } from "./autoGravar";
+import { Stepper, useNumeroAnimado } from "./camposAuto";
 import { DialogoAjustarPacotes } from "./DialogosLead";
 import { EMPRESA_SERVICO, NOME_SERVICO, PACOTES, SEMAFORO, fPct } from "./regrasLeads";
 import type { PropsPainel } from "./PainelResumo";
@@ -28,20 +30,46 @@ function EscalaMargem({ ef, piso, alvo, cor }: { ef: number; piso: number; alvo:
   );
 }
 
-function CampoMargem({ nivel, atual, desativado, aoGuardar }: { nivel: NivelPacote; atual: number; desativado: boolean; aoGuardar: (v: number) => void }) {
-  const [v, setV] = useState(String(atual).replace(".", ","));
-  const n = num(v);
-  const valido = n != null && n >= 0 && n <= 80;
-  const gravar = () => { if (valido && n !== atual) aoGuardar(n); };
+/** A margem aplicada em stepper (0–80 %), com gravação automática (bmg_guardar_orcamento_lead, só esta margem). */
+function CampoMargem({ id, nivel, atual, pode, alvo }: { id: string; nivel: NivelPacote; atual: number; pode: boolean; alvo?: string }) {
+  const g = useGravacao();
+  const rotulo = `Margem aplicada no pacote ${nivel} (%)`;
+  const c = useCampoAuto<string>({
+    servidor: String(atual).replace(".", ","),
+    valido: (v) => { const n = num(v); return n != null && n >= 0 && n <= 80; },
+    gravar: (novo, ant) => g.executar({
+      rotulo: `Pacote ${nivel}: margem`,
+      chamar: () => rpcOrcamento(id, { margens: { [nivel]: num(novo)! } }),
+      desfazer: () => rpcOrcamento(id, { margens: { [nivel]: num(ant)! } }),
+    }),
+  });
+  if (!pode) return <p className="text-sm">Margem aplicada <b className="bmg-num">{fPct(atual)}</b></p>;
   return (
-    <label className="flex flex-col gap-1 text-sm font-medium">
-      Margem aplicada (%)
-      <input type="text" inputMode="decimal" value={v} disabled={desativado} aria-label={`Margem aplicada no pacote ${nivel} (%)`}
-        aria-invalid={!valido || undefined} onChange={(e) => setV(e.target.value)} onBlur={gravar}
-        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); gravar(); } }}
-        className={cn("h-10 w-full rounded-lg border border-input bg-background px-3 text-sm disabled:opacity-60", !valido && "border-destructive")} />
-      {!valido ? <span className="text-xs text-destructive">Entre 0 e 80.</span> : null}
-    </label>
+    <div className="bmg-fl-campo">
+      <span className="bmg-fl-rot" aria-hidden="true">Margem aplicada (%)</span>
+      <Stepper rotulo={rotulo} valor={c.valor} aoMudar={(v) => c.mudar(v)} aoSair={c.sair} min={0} max={80} passo={0.5} sufixo="%" alvo={alvo} invalido={c.invalido} />
+      {c.invalido ? <span className="text-xs text-destructive">Entre 0 e 80.</span> : null}
+    </div>
+  );
+}
+
+/** O preço que anima até ao valor novo e mostra a diferença durante uns segundos. */
+function PrecoVivo({ valor }: { valor: number }) {
+  const v = useNumeroAnimado(valor);
+  const ant = useRef(valor);
+  const [delta, setDelta] = useState<number | null>(null);
+  useEffect(() => {
+    if (ant.current === valor) return;
+    setDelta(valor - ant.current);
+    ant.current = valor;
+    const t = setTimeout(() => setDelta(null), 3500);
+    return () => clearTimeout(t);
+  }, [valor]);
+  return (
+    <p className="flex flex-wrap items-baseline gap-2">
+      <span className="text-2xl font-bold bmg-num">{fEur(Math.round(v * 100) / 100)}<small className="text-sm font-normal text-muted-foreground">/mês</small></span>
+      {delta ? <span className={cn("bmg-fl-delta", delta > 0 ? "sobe" : "desce")}>{delta > 0 ? "▲" : "▼"} {fEur(Math.abs(delta))}</span> : null}
+    </p>
   );
 }
 
@@ -58,7 +86,7 @@ export function PainelOrcamento({ d, irPara }: PropsPainel) {
 
   if (!c?.disponivel) {
     return (
-      <div className="space-y-4" data-testid="bmg-lead-orcamento">
+      <div className="space-y-4 focus:outline-none" data-testid="bmg-lead-orcamento" data-alvo="orcamento" tabIndex={-1}>
         {c?.motivo === "sem_visita" || !c ? (
           <div className="bmg-painel flex flex-wrap items-center gap-4 p-5" role="status" data-testid="bmg-lead-orcamento-antes-visita">
             <CalendarCheck className="h-8 w-8 shrink-0 text-[color:var(--bmg-a-t)]" aria-hidden="true" />
@@ -69,7 +97,7 @@ export function PainelOrcamento({ d, irPara }: PropsPainel) {
                   : "Os pacotes e a folha CONTROLO partem da ficha de levantamento. Agende primeiro a visita, que só se marca com a lead em SQL."}
               </p>
             </div>
-            <Button type="button" variant="outline" className="gap-1.5" onClick={() => irPara("qualificacao")}>
+            <Button type="button" variant="outline" className="gap-1.5" onClick={() => irPara("qualificacao", "visita")}>
               <CalendarCheck className="h-4 w-4" aria-hidden="true" />{l.visita_em ? "Ver a visita" : "Agendar a visita de levantamento"}
             </Button>
           </div>
@@ -93,7 +121,7 @@ export function PainelOrcamento({ d, irPara }: PropsPainel) {
     const esc = o.pacote_escolhido === p.nivel;
     const sem = SEMAFORO[p.verde && p.autorizado ? "verde" : p.cor];
     return (
-      <article key={p.nivel} data-pacote={p.nivel} data-cor={p.cor} className={cn("space-y-3 rounded-xl border p-4", esc && "border-[#4462ff] ring-2 ring-[#4462ff]/30")}>
+      <article key={p.nivel} data-pacote={p.nivel} data-cor={p.cor} className={cn("bmg-fl-pacote space-y-3 rounded-xl border p-4", `cor-${p.verde && p.autorizado ? "verde" : p.cor}`, esc && "escolhido")}>
         <header className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="font-semibold">{p.nome}{p.nome !== p.nivel ? <span className="text-sm font-normal text-muted-foreground"> ({p.nivel})</span> : null}</h4>
           <Estado tom={sem.tom}>{p.autorizado ? "Autorizado" : sem.texto}</Estado>
@@ -103,12 +131,11 @@ export function PainelOrcamento({ d, irPara }: PropsPainel) {
         {p.ajustado ? <p className="text-xs text-muted-foreground">Composição ajustada nesta lead.</p> : null}
         {p.preco_mensal > 0 ? (
           <>
-            <p className="text-2xl font-bold bmg-num">{fEur(p.preco_mensal)}<small className="text-sm font-normal text-muted-foreground">/mês</small></p>
+            <PrecoVivo valor={p.preco_mensal} />
             <p className="text-sm text-muted-foreground">{fEur(p.preco_anual)} por ano{p.desconto_pct ? ` · desconto de integração ${fPct(p.desconto_pct, 0)}` : ""}</p>
           </>
         ) : <p className="text-sm text-muted-foreground">Os serviços deste pacote ainda não têm dados na ficha de levantamento.</p>}
-        <CampoMargem key={`${p.nivel}-${p.margem_pct}`} nivel={p.nivel} atual={p.margem_pct} desativado={!pode || guardar.isPending}
-          aoGuardar={(v) => guardar.mutate({ id: l.id, dados: { margens: { [p.nivel]: v } } })} />
+        <CampoMargem id={l.id} nivel={p.nivel} atual={p.margem_pct} pode={pode} alvo={esc ? "controlo" : undefined} />
         {veCustos && p.margem_efetiva != null ? (
           <div className="space-y-1.5">
             <p className="text-sm">Margem efetiva <b className="bmg-num">{fPct(p.margem_efetiva * 100)}</b></p>
@@ -138,7 +165,7 @@ export function PainelOrcamento({ d, irPara }: PropsPainel) {
   };
 
   return (
-    <div className="space-y-4" data-testid="bmg-lead-orcamento">
+    <div className="space-y-4 focus:outline-none" data-testid="bmg-lead-orcamento" data-alvo="orcamento" tabIndex={-1}>
       {c.aviso_valores_exemplo ? (
         <Regra tom="erro"><b>Valores de exemplo.</b> O Método BMG (versão {c.metodo?.versao}) ainda não foi validado pela Direção: a proposta não pode sair.</Regra>
       ) : null}
@@ -183,7 +210,7 @@ export function PainelOrcamento({ d, irPara }: PropsPainel) {
         {todosSemPreco ? (
           <p className="rounded-xl border border-dashed p-4 text-sm"><b>Sem dados: preencha a ficha de levantamento ({d.levantamento.completude.pct} % completa).</b> A folha CONTROLO fica neutra até lá.</p>
         ) : null}
-        <div className="grid gap-3 md:grid-cols-3">{pacotes.map(cartao)}</div>
+        <div className="grid gap-3 md:grid-cols-3" aria-live="polite">{pacotes.map(cartao)}</div>
         <p className="text-sm text-muted-foreground">
           {veCustos && par.margemAlvo != null
             ? `Verde ≥ ${fPct(par.margemAlvo)} · amarelo ${fPct(par.piso)}–${fPct(par.margemAlvo)} · vermelho < ${fPct(par.piso)}.`

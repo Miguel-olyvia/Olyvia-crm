@@ -1,8 +1,10 @@
-// BMG-Services (fase 2): a ficha da lead ligada a bmg_ler_lead. Avançar/recuar UM passo, ganhar só no Fecho (com confirmação),
-// orçamento bloqueado antes da visita, levantamento só com as secções dos serviços pedidos, botões por permissão (editar,
-// autorizar margem, ver custos) e a edição do Resumo (só o que mudou).
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+// BMG-Services (fase 2; redesenho 16/12): a ficha da lead ligada a bmg_ler_lead. Avançar/recuar UM passo (Avançar só com as
+// condições cumpridas), ganhar só no Fecho (com confirmação), orçamento bloqueado antes da visita, levantamento só com as secções
+// dos serviços pedidos, botões por permissão (editar, autorizar margem, ver custos) e a gravação automática (só o campo alterado,
+// o erro repõe o valor, Ctrl+Z desfaz, quem só vê não edita).
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { FichaLead } from "./FichaLead";
 import type { CalculoOrcamento, DetalheLead, EtapaLead } from "@/hooks/bmg/tiposF2";
@@ -10,7 +12,11 @@ import { CHAVES_ETAPAS } from "./regrasLeads";
 
 const m = () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false });
 const est = vi.hoisted(() => ({ d: null as unknown, h: {} as Record<string, { mutate: ReturnType<typeof vi.fn>; mutateAsync: ReturnType<typeof vi.fn>; isPending: boolean }> }));
+type Fn = Mock<(...a: unknown[]) => unknown>;
+const rpc = vi.hoisted(() => ({ fn: null as unknown as Fn, toast: null as unknown as Fn }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
+vi.mock("@/hooks/bmg/rpcBmg", async (original) => ({ ...(await original<typeof import("@/hooks/bmg/rpcBmg")>()), rpcBmg: (...a: unknown[]) => rpc.fn(...a) }));
+vi.mock("@/hooks/use-toast", () => ({ toast: (...a: unknown[]) => rpc.toast(...a), useToast: () => ({ toasts: [] }) }));
 vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: "o1", name: "BMGest" } }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ loading: false, hasPermission: () => true }) }));
 vi.mock("@/hooks/bmg/useOcorrencias", () => ({ usePessoasResumo: () => ({ pessoas: [], carregando: false }) }));
@@ -38,7 +44,7 @@ const calcOk: CalculoOrcamento = {
   contratos_previstos: [{ servico_codigo: "S1", servico_nome: "Facility Management", organization_id: "o1", empresa: "BMGest", valor_mensal: 1001, sla_urgente_h: 8, sla_normal_h: 48 }],
 };
 
-function detalhe(etapa: EtapaLead, x: { calc?: CalculoOrcamento; pode?: boolean; autorizar?: boolean; custos?: boolean; servicos?: ("S2" | "S3" | "S4")[] } = {}): DetalheLead {
+function detalhe(etapa: EtapaLead, x: { calc?: CalculoOrcamento; pode?: boolean; autorizar?: boolean; custos?: boolean; servicos?: ("S2" | "S3" | "S4")[]; pronta?: boolean } = {}): DetalheLead {
   const idx = CHAVES_ETAPAS.indexOf(etapa);
   return {
     lead: {
@@ -61,18 +67,21 @@ function detalhe(etapa: EtapaLead, x: { calc?: CalculoOrcamento; pode?: boolean;
     proposta: null,
     fecho: { resultado: null, fechada_em: null, motivo: null, fase: null, concorrente: null, edificio_id: null, edificio_nome: null, arranque_em: null, avaliacao_em: null, contratos: [] },
     reativacoes: [],
-    bloqueios_avancar: idx < 10 ? [{ codigo: "icp", titulo: "Filtro ICP", texto: "As cinco perguntas têm de ser «sim».", separador: "qualificacao" }] : [],
+    bloqueios_avancar: idx < 10 && !x.pronta ? [{ codigo: "icp", titulo: "Filtro ICP", texto: "As cinco perguntas têm de ser «sim».", separador: "qualificacao" }] : [],
     proxima_etapa: idx < 10 ? CHAVES_ETAPAS[idx + 1]! : null,
     historico: [],
     permissoes: { pode_editar: x.pode ?? true, pode_autorizar: !!x.autorizar, ve_custos: x.custos ?? true, orcamento_bloqueado: false },
   };
 }
 
-const desenhar = () => render(<MemoryRouter><FichaLead id="l1" /></MemoryRouter>);
+const arvore = () => <QueryClientProvider client={new QueryClient()}><MemoryRouter><div className="bmg-mod"><FichaLead id="l1" /></div></MemoryRouter></QueryClientProvider>;
+const desenhar = () => render(arvore());
 const aba = (n: string) => fireEvent.click(screen.getByRole("tab", { name: new RegExp(`^${n}`) }));
 beforeEach(() => {
   for (const k of ["avancar", "recuar", "guardar", "apagar", "responder", "naoQual", "lev", "orc", "aut", "prop", "apres", "fu", "fechar", "reabrir", "reat"]) est.h[k] = m();
   est.d = detalhe("entrada");
+  rpc.fn = vi.fn<(...a: unknown[]) => unknown>().mockResolvedValue(null);
+  rpc.toast = vi.fn<(...a: unknown[]) => unknown>();
 });
 afterEach(cleanup);
 
@@ -82,15 +91,15 @@ describe("Ficha da lead", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Torre Alfa" })).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "Jornada comercial" })).getAllByRole("listitem")).toHaveLength(11);
     expect(screen.getAllByRole("tab")).toHaveLength(7);
-    expect(within(screen.getByTestId("bmg-lead-bloqueios")).getByText("Filtro ICP.")).toBeTruthy();
+    expect(within(screen.getByTestId("bmg-lead-bloqueios")).getByText("Filtro ICP")).toBeTruthy();
   });
 
-  it("avançar e recuar UM passo de cada vez (o servidor decide)", () => {
-    est.d = detalhe("sql");
+  it("avançar e recuar UM passo de cada vez (o servidor decide)", async () => {
+    est.d = detalhe("sql", { pronta: true });
     desenhar();
     expect(screen.queryByRole("button", { name: /Avançar para Diagnóstico/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Avançar para Visita de levantamento/ }));
-    expect(est.h.avancar!.mutate).toHaveBeenCalledWith({ id: "l1" });
+    await waitFor(() => expect(est.h.avancar!.mutate).toHaveBeenCalledWith({ id: "l1" }));
     fireEvent.click(screen.getByRole("button", { name: /Recuar para R1/ }));
     expect(est.h.recuar!.mutate).toHaveBeenCalledWith({ id: "l1" });
   });
@@ -121,7 +130,7 @@ describe("Ficha da lead", () => {
     expect(within(antes).getByText(/só se calcula depois da visita de levantamento/)).toBeTruthy();
     expect(screen.queryByText(/€\/mês|\/mês/)).toBeNull();
     fireEvent.click(within(antes).getByRole("button", { name: /Agendar a visita/ }));
-    expect(screen.getByRole("tab", { name: "Qualificação" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: /^Qualificação/ }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("orçamento por permissão: autorizar só com a permissão da Direção; margem efetiva só com custos", () => {
@@ -159,22 +168,109 @@ describe("Ficha da lead", () => {
     expect(screen.getByRole("heading", { name: "Concierge" })).toBeTruthy();
   });
 
-  it("sem permissão de editar: campos só de leitura, sem avançar, guardar nem fecho", () => {
+  it("sem permissão de editar: texto sem affordance de edição, sem avançar, apagar nem fecho", () => {
     est.d = detalhe("fecho", { calc: calcOk, pode: false });
     desenhar();
     expect(screen.queryByRole("button", { name: /Avançar|Recuar/ })).toBeNull();
-    expect((screen.getByLabelText(/Empresa ou edifício/) as HTMLInputElement).disabled).toBe(true);
-    expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: /Empresa ou edifício/ })).toBeNull();
+    expect(screen.getByLabelText(/Empresa ou edifício/).tagName).toBe("P");
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Inbound" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Mais: Pisos/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Apagar lead/ })).toBeNull();
+    aba("Qualificação");
+    expect(screen.queryByRole("button", { name: "Sim" })).toBeNull();
     aba("Fecho");
     expect(screen.queryByRole("button", { name: /^Ganha/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Perdida" })).toBeNull();
   });
 
-  it("Resumo guarda só o que mudou", () => {
+  it("gravação automática: ao sair do campo chama a RPC só com o campo alterado, sem botão Guardar", async () => {
     desenhar();
-    fireEvent.change(screen.getByLabelText(/Zona/), { target: { value: "Avenidas Novas" } });
-    fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
-    expect(est.h.guardar!.mutate).toHaveBeenCalledWith({ id: "l1", zona: "Avenidas Novas" });
+    expect(screen.queryByRole("button", { name: /^Guardar/ })).toBeNull();
+    const zona = screen.getByRole("textbox", { name: "Zona" });
+    fireEvent.focus(zona);
+    fireEvent.change(zona, { target: { value: "Avenidas Novas" } });
+    fireEvent.blur(zona);
+    await waitFor(() => expect(rpc.fn).toHaveBeenCalledWith("bmg_guardar_lead", { p_dados: { id: "l1", zona: "Avenidas Novas" } }));
+    expect(rpc.fn).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByTestId("bmg-lead-gravacao").textContent).toMatch(/Guardado/));
+  });
+
+  it("gravação automática com debounce (sem sair do campo) e chips gravam com um clique", async () => {
+    desenhar();
+    fireEvent.change(screen.getByRole("textbox", { name: "Função" }), { target: { value: "COO" } });
+    expect(rpc.fn).not.toHaveBeenCalled();
+    await waitFor(() => expect(rpc.fn).toHaveBeenCalledWith("bmg_guardar_lead", { p_dados: { id: "l1", contacto_funcao: "COO" } }), { timeout: 2000 });
+    fireEvent.click(screen.getByRole("button", { name: "LinkedIn" }));
+    await waitFor(() => expect(rpc.fn).toHaveBeenCalledWith("bmg_guardar_lead", { p_dados: { id: "l1", origem: "LinkedIn" } }));
+    fireEvent.click(screen.getByRole("button", { name: "Mais: Pisos" }));
+    await waitFor(() => expect(rpc.fn).toHaveBeenCalledWith("bmg_guardar_lead", { p_dados: { id: "l1", pisos: 6 } }), { timeout: 2000 });
+  });
+
+  it("se o servidor recusar, o campo volta ao valor anterior e o toast mostra a mensagem do servidor", async () => {
+    rpc.fn.mockRejectedValueOnce(new Error("BMG054: A lead está fechada."));
+    desenhar();
+    const zona = screen.getByRole("textbox", { name: "Zona" }) as HTMLInputElement;
+    fireEvent.change(zona, { target: { value: "Avenidas Novas" } });
+    fireEvent.blur(zona);
+    await waitFor(() => expect(zona.value).toBe(""));
+    expect(rpc.toast).toHaveBeenCalledWith(expect.objectContaining({ description: "A lead está fechada.", variant: "destructive" }));
+    expect(screen.getByTestId("bmg-lead-gravacao").textContent).toMatch(/Erro/);
+    expect(screen.getByRole("button", { name: /Tentar de novo/ })).toBeTruthy();
+  });
+
+  it("Ctrl+Z desfaz a última alteração pela mesma RPC", async () => {
+    desenhar();
+    const zona = screen.getByRole("textbox", { name: "Zona" });
+    fireEvent.change(zona, { target: { value: "Avenidas Novas" } });
+    fireEvent.blur(zona);
+    await waitFor(() => expect(screen.getByRole("button", { name: /Desfazer: Zona/ })).toBeTruthy());
+    await act(async () => { fireEvent.keyDown(document.body, { key: "z", ctrlKey: true }); });
+    await waitFor(() => expect(rpc.fn).toHaveBeenLastCalledWith("bmg_guardar_lead", { p_dados: { id: "l1", zona: null } }));
+  });
+
+  it("ICP em cartões: responde-se com um clique (bmg_responder_checklist, só essa pergunta)", async () => {
+    desenhar();
+    aba("Qualificação");
+    fireEvent.click(within(screen.getByRole("group", { name: "O nicho está no ICP?" })).getByRole("button", { name: "Sim" }));
+    await waitFor(() => expect(rpc.fn).toHaveBeenCalledWith("bmg_responder_checklist", { p_id: "l1", p_tipo: "icp", p_respostas: { nicho: "sim" } }));
+  });
+
+  it("«Para avançar falta»: o item acende quando o servidor o dá por cumprido; Avançar só fica ativo com tudo verde", async () => {
+    const r = desenhar();
+    const item = () => screen.getByTestId("bmg-lead-bloqueios").querySelector<HTMLElement>('[data-codigo="icp"]')!;
+    expect(item().getAttribute("data-ok")).toBe("false");
+    const avancar = () => screen.getByRole("button", { name: /Avançar para MQL/ }) as HTMLButtonElement;
+    expect(avancar().disabled).toBe(true);
+    fireEvent.keyDown(document.body, { key: "Enter", ctrlKey: true });
+    expect(est.h.avancar!.mutate).not.toHaveBeenCalled();
+    // clicar no item leva ao separador certo
+    fireEvent.click(within(item()).getByRole("button"));
+    expect(screen.getByRole("tab", { name: /^Qualificação/ }).getAttribute("aria-selected")).toBe("true");
+    est.d = detalhe("entrada", { pronta: true });
+    r.rerender(arvore());
+    expect(item().getAttribute("data-ok")).toBe("true");
+    expect(avancar().disabled).toBe(false);
+    await act(async () => { fireEvent.keyDown(document.body, { key: "Enter", ctrlKey: true }); });
+    await waitFor(() => expect(est.h.avancar!.mutate).toHaveBeenCalledWith({ id: "l1" }));
+  });
+
+  it("setas ←/→ mudam de separador fora dos campos", () => {
+    desenhar();
+    fireEvent.keyDown(document.body, { key: "ArrowRight" });
+    expect(screen.getByRole("tab", { name: /^Qualificação/ }).getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(document.body, { key: "ArrowLeft" });
+    expect(screen.getByRole("tab", { name: /^Resumo/ }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("levantamento: ligar um serviço abre a secção ao vivo e grava os serviços", async () => {
+    est.d = detalhe("visita_levantamento", { servicos: ["S3"] });
+    desenhar();
+    aba("Ficha de levantamento");
+    expect(screen.queryByRole("heading", { name: "Concierge" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /S4 Concierge/ }));
+    expect(screen.getByRole("heading", { name: "Concierge" })).toBeTruthy();
+    await waitFor(() => expect(rpc.fn).toHaveBeenCalledWith("bmg_guardar_lead", { p_dados: { id: "l1", servicos: ["S3", "S4"] } }));
   });
 });

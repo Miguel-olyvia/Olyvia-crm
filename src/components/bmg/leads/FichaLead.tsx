@@ -1,25 +1,29 @@
-// BMG-Services (fase 2): a ficha da lead (/edificios/leads/:id; vLead do protótipo), ligada a bmg_ler_lead: «voltar», a banda de
-// herói (nicho · direção · origem, nome, morada, classificação, etapa, serviços), «Avançar para …» e «Recuar para …» (UM passo; o
-// servidor decide), o alerta «sem estado ao dia 30», o que falta para avançar (com atalho para o separador), a jornada em 11 passos
-// e os 7 separadores. Os painéis voltam ao estado do servidor depois de cada gravação (key = updated_at).
-import { useEffect, useState } from "react";
+// BMG-Services (fase 2; redesenho 16/12): a ficha da lead (/edificios/leads/:id; vLead do protótipo), ligada a bmg_ler_lead.
+// «Voltar», a banda de herói (nicho · direção · origem, nome, morada, classificação, etapa, serviços), «Avançar para …» e «Recuar
+// para …» (UM passo; o servidor decide), o alerta «sem estado ao dia 30», a barra fixa (jornada compacta, 7 separadores com % e o
+// indicador de gravação) e o painel «Para avançar falta» com a checklist das condições da etapa seguinte. Os campos gravam sozinhos
+// (autoGravar). «Avançar» só fica ativo com tudo verde. Atalhos: ←/→ entre separadores, Ctrl+Enter avança, Ctrl+Z desfaz.
+import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, ChevronLeft, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronLeft, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { docTabId, docTabPanelId } from "@/components/inventory/DocumentSheet";
 import { useLead } from "@/hooks/bmg/useLeads";
+import type { DetalheLead } from "@/hooks/bmg/tiposF2";
 import { BandaHeroi, Carregando, ChipEmpresa, EmPreparacao, ErroLeitura } from "../pecas";
-import { Separadores } from "../edificio/Separadores";
 import { useMoverLead } from "./DialogosLead";
 import { PainelDiagnostico, PainelQualificacao, PainelResumo, type PropsPainel } from "./PainelResumo";
 import { PainelLevantamento } from "./PainelLevantamento";
 import { PainelOrcamento } from "./PainelOrcamento";
 import { PainelFecho, PainelProposta } from "./PainelProposta";
+import { GravacaoProvider, useGravacao } from "./autoGravar";
+import { FichaProvider } from "./contextoFicha";
+import { focarAlvo } from "./camposAuto";
+import { ALVO_CONDICAO, BarraFicha, PainelCondicoes, condicoesAvancar, type ItemCondicao } from "./jornadaLead";
 import {
-  CHAVES_ETAPAS, EMPRESA_SERVICO, ETAPAS, IDX_FECHO, ROTULO_CLASSIFICACAO, ROTULO_RESULTADO, SEPARADORES_LEAD, eSeparador, rotuloEtapa,
-  type SeparadorLead,
+  CHAVES_ETAPAS, EMPRESA_SERVICO, IDX_FECHO, ROTULO_CLASSIFICACAO, ROTULO_RESULTADO, SEPARADORES_LEAD, rotuloEtapa, type SeparadorLead,
 } from "./regrasLeads";
+import "./fichaLead.css";
 
 const ID_BASE = "bmg-lead";
 const PAINEIS: Record<SeparadorLead, (p: PropsPainel) => JSX.Element> = {
@@ -27,12 +31,19 @@ const PAINEIS: Record<SeparadorLead, (p: PropsPainel) => JSX.Element> = {
   orcamento: PainelOrcamento, proposta: PainelProposta, fecho: PainelFecho,
 };
 
+/** Um alvo onde as setas e o Ctrl+Z pertencem ao próprio campo. */
+function editavel(t: EventTarget | null): boolean {
+  if (!(t instanceof HTMLElement)) return false;
+  if (t.isContentEditable) return true;
+  if (t.closest("[role=dialog],[role=alertdialog],[role=listbox],[cmdk-root]")) return true;
+  const tag = t.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+}
+
 export function FichaLead({ id: idProp }: { id?: string } = {}) {
   const params = useParams<{ id: string }>();
   const id = idProp ?? params.id ?? null;
   const { detalhe: d, carregando, emPreparacao, erro, recarregar } = useLead(id);
-  const [sep, setSep] = useState<SeparadorLead>("resumo");
-  const { mover, ocupado, dialogo } = useMoverLead();
 
   useEffect(() => {
     if (!d) return;
@@ -50,17 +61,69 @@ export function FichaLead({ id: idProp }: { id?: string } = {}) {
   if (carregando) return <div className="space-y-4">{voltar}<Carregando texto="A carregar a lead…" /></div>;
   if (erro || !d) return <div className="space-y-4">{voltar}<ErroLeitura erro={erro ?? new Error("Lead não encontrada.")} aoTentar={() => recarregar()} /></div>;
 
+  return (
+    <GravacaoProvider>
+      <FichaProvider d={d}>
+        <Ficha d={d} voltar={voltar} />
+      </FichaProvider>
+    </GravacaoProvider>
+  );
+}
+
+function Ficha({ d, voltar }: { d: DetalheLead; voltar: JSX.Element }) {
+  const [sep, setSep] = useState<SeparadorLead>("resumo");
+  const { mover, ocupado, dialogo } = useMoverLead();
+  const g = useGravacao();
   const l = d.lead;
   const i = l.etapa_idx;
   const fim = !!l.resultado;
   const pode = d.permissoes.pode_editar;
   const apresentada = d.proposta?.estado === "apresentada";
-  const prog = fim ? 100 : Math.round((i / 10) * 100);
   const Painel = PAINEIS[sep];
-  const irPara = (s: SeparadorLead) => setSep(s);
+  const itens = condicoesAvancar(d);
+  const pronto = !fim && i < IDX_FECHO && !!d.proxima_etapa && d.bloqueios_avancar.length === 0;
+  const proxima = i < IDX_FECHO ? CHAVES_ETAPAS[i + 1] : null;
+  const falta = itens.filter((x) => !x.ok);
+
+  const avancar = async () => {
+    if (!pronto || ocupado) return;
+    await g.esvaziar();
+    mover(l, 1, apresentada);
+  };
+  const irPara = (s: SeparadorLead, alvo?: string) => {
+    setSep(s);
+    if (alvo) requestAnimationFrame(() => focarAlvo(alvo));
+  };
+  const irCondicao = (c: ItemCondicao) => { if (c.separador) irPara(c.separador, ALVO_CONDICAO[c.codigo] ?? c.codigo); };
+
+  // Os atalhos de teclado (lidos por ref para não religar o ouvinte a cada gravação).
+  const atalhos = useRef({ avancar, sep, desfazer: g.desfazer });
+  atalhos.current = { avancar, sep, desfazer: g.desfazer };
+  useEffect(() => {
+    const ouvir = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key === "Enter") { e.preventDefault(); void atalhos.current.avancar(); return; }
+      if (mod && !e.shiftKey && (e.key === "z" || e.key === "Z")) {
+        if (editavel(e.target)) return;
+        e.preventDefault();
+        void atalhos.current.desfazer();
+        return;
+      }
+      if (mod || e.altKey || e.shiftKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+      if (editavel(e.target) || (e.target instanceof HTMLElement && e.target.closest("[role=tab],[role=group],[role=slider]"))) return;
+      const ids = SEPARADORES_LEAD.map((s) => s.id);
+      const k = ids.indexOf(atalhos.current.sep);
+      const j = e.key === "ArrowRight" ? Math.min(ids.length - 1, k + 1) : Math.max(0, k - 1);
+      if (j === k) return;
+      e.preventDefault();
+      setSep(ids[j]!);
+    };
+    window.addEventListener("keydown", ouvir);
+    return () => window.removeEventListener("keydown", ouvir);
+  }, []);
 
   return (
-    <div className="space-y-5" data-testid="bmg-lead-ficha" data-lead={l.id}>
+    <div className="bmg-fl space-y-5" data-testid="bmg-lead-ficha" data-lead={l.id}>
       {voltar}
       <BandaHeroi
         etiqueta={[l.nicho, l.direcao === "outbound" ? "Outbound" : "Inbound", l.origem, l.numero].filter(Boolean).join(" · ")}
@@ -73,10 +136,16 @@ export function FichaLead({ id: idProp }: { id?: string } = {}) {
                 <ArrowLeft className="h-4 w-4" aria-hidden="true" />Recuar para {rotuloEtapa(CHAVES_ETAPAS[i - 1])}
               </Button>
             ) : null}
-            {i < IDX_FECHO ? (
-              <Button type="button" size="lg" className="bmg-btn-pri gap-1.5" disabled={ocupado} onClick={() => mover(l, 1, apresentada)}>
-                Avançar para {rotuloEtapa(CHAVES_ETAPAS[i + 1])}<ArrowRight className="h-4 w-4" aria-hidden="true" />
+            {proxima ? (
+              <Button type="button" size="lg" className="bmg-btn-pri gap-1.5" disabled={ocupado || !pronto} aria-describedby="bmg-lead-avancar-dica"
+                aria-keyshortcuts="Control+Enter" onClick={() => void avancar()}>
+                Avançar para {rotuloEtapa(proxima)}<ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
+            ) : null}
+            {proxima ? (
+              <span id="bmg-lead-avancar-dica" className="self-center text-xs text-muted-foreground">
+                {pronto ? <>Pronta · <kbd className="bmg-fl-kbd">Ctrl</kbd>+<kbd className="bmg-fl-kbd">Enter</kbd></> : `Falta ${falta.length} ${falta.length === 1 ? "condição" : "condições"}`}
+              </span>
             ) : null}
           </>
         ) : null}
@@ -97,49 +166,15 @@ export function FichaLead({ id: idProp }: { id?: string } = {}) {
         </div>
       ) : null}
 
-      <div className="bmg-cartao p-5">
-        <div className="mb-3 flex items-center justify-between text-sm">
-          <b>{fim ? `Jornada concluída · ${ROTULO_RESULTADO[l.resultado!]}` : `Passo ${i + 1} de 11 · ${rotuloEtapa(l.etapa)}`}</b>
-          <span className="bmg-num text-muted-foreground">{prog} %</span>
+      <BarraFicha d={d} sep={sep} aoMudar={setSep} idBase={ID_BASE} />
+
+      <div className="bmg-fl-grelha">
+        <div className="bmg-fl-lado">
+          <PainelCondicoes d={d} itens={itens} aoIr={irCondicao} pronto={pronto} />
         </div>
-        <ol aria-label="Jornada comercial" className="flex gap-2 overflow-x-auto pb-1">
-          {ETAPAS.map((e, k) => {
-            const feito = fim || k < i;
-            const atual = !fim && k === i;
-            return (
-              <li key={e} aria-current={atual ? "step" : undefined} className="flex min-w-[92px] flex-1 flex-col items-center gap-1.5 text-center">
-                <span aria-hidden="true" className={cn("bmg-num grid h-7 w-7 place-items-center rounded-full border text-xs font-semibold",
-                  feito ? "border-emerald-600 bg-emerald-600 text-white" : atual ? "border-[#4462ff] bg-[#4462ff] text-white" : "text-muted-foreground")}>
-                  {feito ? <Check className="h-3.5 w-3.5" /> : k + 1}
-                </span>
-                <span className={cn("text-xs leading-tight", atual && "font-semibold")}>{e}{feito ? <span className="sr-only"> (feito)</span> : null}</span>
-              </li>
-            );
-          })}
-        </ol>
-      </div>
-
-      {!fim && d.proxima_etapa && d.bloqueios_avancar.length ? (
-        <section aria-label="O que falta para avançar" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm">
-          <p className="mb-2 font-semibold">Para avançar para «{rotuloEtapa(d.proxima_etapa)}» falta:</p>
-          <ul className="space-y-1.5" data-testid="bmg-lead-bloqueios">
-            {d.bloqueios_avancar.map((b) => (
-              <li key={b.codigo} className="flex flex-wrap gap-x-2">
-                <b>{b.titulo}.</b><span>{b.texto}</span>
-                {eSeparador(b.separador) ? <button type="button" className="font-semibold text-primary underline underline-offset-2" onClick={() => setSep(b.separador as SeparadorLead)}>Resolver</button> : null}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      <Separadores<SeparadorLead> rotulo="Secções da lead" idBase={ID_BASE} valor={sep} aoMudar={setSep}
-        itens={SEPARADORES_LEAD.map((s) => ({
-          id: s.id,
-          rotulo: s.id === "levantamento" ? `${s.rotulo} · ${d.levantamento.completude.pct} %` : s.rotulo,
-        }))} />
-      <div role="tabpanel" id={docTabPanelId(ID_BASE, sep)} aria-labelledby={docTabId(ID_BASE, sep)} tabIndex={-1} className="bmg-entra focus:outline-none">
-        <Painel key={`${sep}-${l.updated_at}`} d={d} irPara={irPara} />
+        <div role="tabpanel" id={docTabPanelId(ID_BASE, sep)} aria-labelledby={docTabId(ID_BASE, sep)} tabIndex={-1} className="bmg-entra min-w-0 focus:outline-none">
+          <Painel key={sep} d={d} irPara={irPara} />
+        </div>
       </div>
       {dialogo}
     </div>
