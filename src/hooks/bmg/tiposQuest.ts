@@ -125,7 +125,11 @@ export interface EstadosQuest {
   icp: EstadoGate;
   sql: EstadoGate;
   diagnostico: EstadoGate;
-  ficha: { itens: { item: string; ok: boolean; separador: string | null }[]; pct: number; em_falta: string[] };
+  ficha: {
+    itens: { item: string; ok: boolean; separador: string | null }[]; pct: number; em_falta: string[];
+    /** F2f: só quando há sistemas «a verificar na visita» (avisos, não falta). */
+    avisos?: string[]; por_verificar?: string[];
+  };
 }
 
 /** Uma pergunta de uma secção simples, com a resposta da lead. */
@@ -147,10 +151,15 @@ export interface LinhaLead {
   meta: Record<string, unknown> | null;
   ordem: number;
   respostas: Record<string, CelulaLead>;
+  /** F2f: um «outro sistema» acrescentado na lead (responde-se pelo `id`; `chave` null). */
+  outro?: boolean;
 }
 
 export interface SeccaoLead extends Omit<SeccaoQuest, "perguntas" | "linhas"> {
   visivel: boolean;
+  /** F2f: só na secção dos sistemas — aceita «+ Outro sistema» e diz quais estão «a verificar na visita». */
+  aceita_outros?: boolean;
+  por_verificar?: string[];
   perguntas: PerguntaLead[];
   linhas: LinhaLead[];
 }

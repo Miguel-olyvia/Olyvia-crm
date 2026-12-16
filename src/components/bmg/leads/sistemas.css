@@ -1,0 +1,104 @@
+/* BMG-Services (F2f, 16/12): os sistemas da manutenção na ficha da lead e no editor da Direção (dentro de .bmg-mod, tema v2).
+   Prefixo próprio bmg-sis-: nunca usar classes do edificio/ficha.css. Um só contentor; os sistemas em grelha de 2 colunas em
+   ecrã largo; «a verificar» em âmbar; a sugestão («provável») em azul tracejado, porque não é resposta. */
+
+.bmg-mod .bmg-sis { display: grid; gap: 16px; min-width: 0; }
+
+/* explicação + contador */
+.bmg-mod .bmg-sis-intro { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 14px;
+  border-radius: 14px; border: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.45); }
+.bmg-mod .bmg-sis-intro > p { flex: 1 1 320px; min-width: 0; max-width: 78ch; font-size: 13.5px; line-height: 1.45; color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-sis-cont { display: flex; flex-wrap: wrap; gap: 6px; }
+.bmg-mod .bmg-sis-n { display: inline-flex; align-items: baseline; gap: 4px; padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 650; white-space: nowrap;
+  background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-sis-n b { font-size: 14px; }
+.bmg-mod .bmg-sis-n.sim { background: hsla(152, 60%, 36%, 0.13); color: var(--bmg-ok); }
+.bmg-mod .bmg-sis-n.nao { background: rgba(196, 34, 74, 0.09); color: var(--bmg-bad); }
+.bmg-mod .bmg-sis-n.verificar { background: hsla(38, 95%, 55%, 0.16); color: var(--bmg-warn); }
+
+.bmg-mod .bmg-sis-aviso { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 12px; font-size: 13px;
+  border: 1px solid hsla(38, 92%, 50%, 0.35); background: hsla(38, 95%, 55%, 0.08); color: hsl(var(--foreground)); }
+.bmg-mod .bmg-sis-aviso svg { margin-top: 2px; color: var(--bmg-warn); }
+.bmg-mod .bmg-sis-sugbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 10px 12px; border-radius: 12px;
+  border: 1px dashed rgba(68, 98, 255, 0.45); background: rgba(68, 98, 255, 0.05); }
+
+/* áreas e grelha */
+.bmg-mod .bmg-sis-area { display: grid; gap: 8px; min-width: 0; }
+.bmg-mod .bmg-sis-area-t { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 650; }
+.bmg-mod .bmg-sis-area-t > span { font-size: 12px; font-weight: 500; color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-sis-lista { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+@media (min-width: 1180px) { .bmg-mod .bmg-sis-lista { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* um sistema */
+.bmg-mod .bmg-sis-item { position: relative; display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid hsl(var(--border)); background: hsl(var(--card)); transition: border-color 0.2s, background 0.2s, opacity 0.2s; }
+.bmg-mod .bmg-sis-item.sim { border-color: hsla(152, 60%, 36%, 0.38); box-shadow: inset 3px 0 0 var(--bmg-ok); }
+.bmg-mod .bmg-sis-item.nao { opacity: 0.72; }
+.bmg-mod .bmg-sis-item.verificar { border-color: hsla(38, 92%, 50%, 0.45); background: linear-gradient(170deg, hsla(38, 95%, 55%, 0.08), hsl(var(--card)) 65%);
+  box-shadow: inset 3px 0 0 var(--bmg-warn); }
+.bmg-mod .bmg-sis-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
+.bmg-mod .bmg-sis-nome { flex: 1 1 auto; min-width: 0; font-size: 14px; overflow-wrap: anywhere; }
+.bmg-mod .bmg-sis-selo { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 650; line-height: 18px; }
+.bmg-mod .bmg-sis-selo.verificar { background: hsla(38, 95%, 55%, 0.18); color: var(--bmg-warn); }
+.bmg-mod .bmg-sis-selo.provavel { background: rgba(68, 98, 255, 0.09); color: var(--bmg-a-t); box-shadow: inset 0 0 0 1px rgba(68, 98, 255, 0.35); }
+.bmg-mod .bmg-sis-selo.fixo { background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-sis-x { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); }
+.bmg-mod .bmg-sis-x:hover { border-color: var(--bmg-bad); color: var(--bmg-bad); }
+.bmg-mod .bmg-sis-x:focus-visible, .bmg-mod .bmg-sis-tres-b:focus-visible, .bmg-mod .bmg-sis-acao:focus-visible { outline: 2px solid var(--bmg-a); outline-offset: 2px; }
+
+/* Sim / Não / A verificar */
+.bmg-mod .bmg-sis-tres { align-self: flex-start; display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 3px; border-radius: 12px; background: hsl(var(--muted)); border: 1px solid hsl(var(--border)); }
+.bmg-mod .bmg-sis-tres-b { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 60px; min-height: 34px; padding: 0 12px; border: 0;
+  border-radius: 9px; background: none; color: hsl(var(--muted-foreground)); font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background 0.18s, color 0.18s; }
+.bmg-mod .bmg-sis-tres-b:hover { color: hsl(var(--foreground)); }
+.bmg-mod .bmg-sis-tres-b.s[aria-pressed="true"] { background: var(--bmg-ok); color: #fff; }
+.bmg-mod .bmg-sis-tres-b.n[aria-pressed="true"] { background: var(--bmg-bad); color: #fff; }
+.bmg-mod .bmg-sis-tres-b.v[aria-pressed="true"] { background: hsl(38 92% 50%); color: #1f1400; }
+.bmg-mod .bmg-sis-ler { font-size: 14px; font-weight: 650; }
+.bmg-mod .bmg-sis-ler.sim { color: var(--bmg-ok); }
+.bmg-mod .bmg-sis-ler.nao { color: var(--bmg-bad); }
+.bmg-mod .bmg-sis-ler.verificar { color: var(--bmg-warn); }
+
+/* sugestão: ações rápidas (só gravam ao carregar) */
+.bmg-mod .bmg-sis-sug { display: flex; flex-wrap: wrap; gap: 6px; }
+.bmg-mod .bmg-sis-acao { display: inline-flex; align-items: center; min-height: 30px; padding: 0 10px; border-radius: 999px; border: 1px dashed rgba(68, 98, 255, 0.5);
+  background: rgba(68, 98, 255, 0.04); color: var(--bmg-a-t); font-size: 12.5px; font-weight: 650; cursor: pointer; transition: background 0.18s, border-color 0.18s; }
+.bmg-mod .bmg-sis-acao:hover { background: rgba(68, 98, 255, 0.1); border-style: solid; }
+.bmg-mod .bmg-sis-acao.v { border-color: hsla(38, 92%, 50%, 0.6); color: var(--bmg-warn); background: hsla(38, 95%, 55%, 0.06); }
+.bmg-mod .bmg-sis-acao.n { border-color: hsl(var(--border)); color: hsl(var(--muted-foreground)); background: none; }
+
+/* colunas do sistema (quando existe) */
+.bmg-mod .bmg-sis-det { display: grid; gap: 10px 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); padding-top: 10px; border-top: 1px dashed hsl(var(--border)); }
+.bmg-mod .bmg-sis-campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.bmg-mod .bmg-sis-campo.largo { grid-column: 1 / -1; }
+
+/* outro sistema */
+.bmg-mod .bmg-sis-outro-meta { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 480px) { .bmg-mod .bmg-sis-outro-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bmg-mod .bmg-sis-outro-meta > :first-child { grid-column: 1 / -1; } }
+.bmg-mod .bmg-sis-outro-meta .bmg-fl-in, .bmg-mod .bmg-sis-novo .bmg-fl-in { min-height: 38px; font-size: 14px; }
+.bmg-mod .bmg-sis-novo { display: grid; gap: 10px; padding: 14px; border-radius: 14px; border: 1px dashed rgba(68, 98, 255, 0.45); background: rgba(68, 98, 255, 0.03); }
+.bmg-mod .bmg-sis-novo-g { display: grid; gap: 10px 14px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .bmg-mod .bmg-sis-novo-g { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); } .bmg-mod .bmg-sis-novo-g > :last-child { grid-column: 1 / -1; } }
+
+/* editor da Direção: a lista de sistemas */
+.bmg-mod .bmg-sis-ed { display: grid; gap: 12px; padding: 12px; border-radius: 14px; border: 1px solid hsl(var(--border)); background: hsl(var(--muted) / 0.3); }
+.bmg-mod .bmg-sis-ed-cols { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; }
+.bmg-mod .bmg-sis-ed-col { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); font-weight: 600; }
+.bmg-mod .bmg-sis-ed-col.prot { background: rgba(68, 98, 255, 0.07); border-color: rgba(68, 98, 255, 0.3); color: var(--bmg-a-t); }
+.bmg-mod .bmg-sis-ed-linha { display: grid; gap: 8px; padding: 10px; border-radius: 12px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); }
+.bmg-mod .bmg-sis-ed-l { display: grid; gap: 8px; align-items: center; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .bmg-mod .bmg-sis-ed-l { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto; } }
+.bmg-mod .bmg-sis-ed-acoes { display: flex; align-items: center; gap: 4px; }
+.bmg-mod .bmg-sis-ed-regra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12.5px; color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-sis-ed-regra button { font-weight: 650; color: var(--bmg-a-t); text-decoration: underline; text-underline-offset: 2px; }
+.bmg-mod .bmg-sis-ed-reg { display: grid; gap: 8px; padding: 10px; border-radius: 10px; border: 1px dashed rgba(68, 98, 255, 0.4); background: rgba(68, 98, 255, 0.03); }
+.bmg-mod .bmg-sis-ed-cond { display: grid; gap: 6px; align-items: center; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 760px) { .bmg-mod .bmg-sis-ed-cond { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.2fr) auto; } }
+.bmg-mod .bmg-sis-ed-novo { display: grid; gap: 8px; padding: 12px; border-radius: 12px; border: 1px dashed rgba(68, 98, 255, 0.45); background: rgba(68, 98, 255, 0.03); }
+@media (min-width: 760px) { .bmg-mod .bmg-sis-ed-novo-g { display: grid; gap: 8px; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); } }
+
+@media (max-width: 640px) {
+  .bmg-mod .bmg-sis-tres { display: flex; align-self: stretch; }
+  .bmg-mod .bmg-sis-tres-b { flex: 1; min-height: 44px; }
+  .bmg-mod .bmg-sis-acao { min-height: 40px; }
+}

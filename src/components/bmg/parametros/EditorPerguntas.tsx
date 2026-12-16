@@ -35,6 +35,8 @@ import { IndicadorGravacao } from "../leads/jornadaLead";
 import { CartoesPerguntas, GrelhaPerguntas, LinhasPerguntas, SeloVariavel, textoDe, valorDe, type FontePerguntas } from "../leads/perguntas";
 import { indexar, perguntaVisivel, seccaoVisivel, textoCondicao, type CtxVisibilidade } from "../leads/visibilidadeQuest";
 import { ROTULO_ESTADO_VERSAO, TOM_ESTADO_VERSAO } from "./regrasParametros";
+import { EditorSistemas } from "./EditorSistemas";
+import { ehSeccaoSistemas } from "../leads/sistemas";
 import "../leads/fichaLead.css";
 import "./editorPerguntas.css";
 
@@ -617,7 +619,9 @@ function CartaoSeccao({ s, q, ctx, k, n, aoMover, indice }: {
           </ol>
         </SortableContext>
       </DndContext>
-      {s.modo === "linhas" ? <LinhasFixas s={s} ctx={ctx} /> : null}
+      {s.modo === "linhas" ? (ehSeccaoSistemas(s)
+        ? <EditorSistemas s={s} versao={ctx.versao} editavel={ctx.editavel} pedirConfirmacao={ctx.pedirConfirmacao} />
+        : <LinhasFixas s={s} ctx={ctx} />) : null}
       {ctx.editavel ? (
         <Button type="button" variant="outline" className="bmg-qe-mais gap-1.5" onClick={acrescentar}>
           <Plus className="h-4 w-4" aria-hidden="true" />Acrescentar pergunta<span className="sr-only"> em «{s.titulo}»</span>

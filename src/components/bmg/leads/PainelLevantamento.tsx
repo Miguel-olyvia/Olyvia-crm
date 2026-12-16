@@ -12,6 +12,8 @@ import { CartoesServicos } from "./contextoFicha";
 import { useQuestFicha } from "./contextoQuest";
 import { GrelhaPerguntas, LinhasPerguntas, caminhoFoto } from "./perguntas";
 import { SemQuest, type PropsPainel } from "./PainelResumo";
+import { SistemasManutencao } from "./SistemasManutencao";
+import { ehSeccaoSistemas } from "./sistemas";
 import type { QuestionarioLead, SeccaoLead } from "@/hooks/bmg/tiposQuest";
 
 function SeccaoLevantamento({ qn, s }: { qn: QuestionarioLead; s: SeccaoLead }) {
@@ -26,6 +28,8 @@ function SeccaoLevantamento({ qn, s }: { qn: QuestionarioLead; s: SeccaoLead }) 
         {custos ? <Regra>Os valores de custo (p.ex. € por visita dos subcontratos) só se veem e preenchem com a permissão de custos.</Regra> : null}
         {s.modo === "simples" ? (
           <GrelhaPerguntas perguntas={perguntasVisiveis(s, null)} fonte={f} />
+        ) : ehSeccaoSistemas(s) ? (
+          <SistemasManutencao qn={qn} s={s} />
         ) : (
           <LinhasPerguntas modo={s.modo} titulo={s.titulo} nome={nome} fonte={f} podeLinhas={qn.pode_responder}
             linhas={s.linhas.map((l) => ({ ref: (s.modo === "linhas" ? l.chave : l.id) ?? "", rotulo: l.rotulo, grupo: l.grupo }))}

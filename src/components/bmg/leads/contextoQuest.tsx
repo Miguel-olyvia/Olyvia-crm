@@ -44,7 +44,8 @@ export function QuestProvider({ id, q, carregando, erro, children }: {
         if (s.modo === "simples") for (const p of s.perguntas) m.set(chaveResp(p.id, null), { v: p.resposta ?? null, oculta: !!p.oculta });
         else {
           for (const l of s.linhas) {
-            const ref = s.modo === "linhas" ? l.chave : l.id;
+            // F2f: os «outros sistemas» (secção de linhas fixas) respondem-se pelo id
+            const ref = s.modo === "linhas" ? l.chave ?? l.id : l.id;
             for (const p of s.perguntas) {
               const c = l.respostas?.[p.chave];
               m.set(chaveResp(p.id, ref), { v: c?.valor ?? null, oculta: !!c?.oculta });
