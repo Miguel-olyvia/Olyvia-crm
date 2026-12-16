@@ -32,6 +32,8 @@ export const ROTAS_COM_MODULO: readonly { prefixo: string; modulo: string; label
   { prefixo: "/client-contracts", modulo: "contratos-cliente", labelKey: "sidebar.contracts" },
   { prefixo: "/client-orders", modulo: "encomendas-cliente", labelKey: "sidebar.inventoryClientOrders" },
   { prefixo: "/edificios", modulo: "bmg_edificios", labelKey: "sidebar.edificios" },
+  // BMLar Beta: a ficha /bmg/edificios/:id abre também pelo CRM da BMG Services (bmg_crm), não só pelos «Edifícios onde trabalham».
+  { prefixo: "/bmg/edificios", modulo: "bmg_crm", labelKey: "sidebar.bmgClientes" },
 ];
 
 const semPesquisa = (to: string): string => to.split("?")[0]!.split("#")[0]!;

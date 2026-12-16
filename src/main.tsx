@@ -6,6 +6,7 @@ import * as Sentry from "@sentry/react";
 import "./index.css";
 // BMG-Services: o tema por empresa, todo dentro de html.tema-bmg (sem a classe, nada muda).
 import "./styles/tema-bmg.css";
+import "./styles/tema-bmg-site.css";
 import { LanguageProvider } from "./contexts/LanguageContext";
 import { carregarLingua } from "./translations/carregarTraducoes";
 import { initAnalytics } from "./lib/analytics/posthog";

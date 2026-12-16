@@ -74,6 +74,35 @@ describe("vista do cliente: o que sai do CRM", () => {
     expect(d.obra.plano!.tasks[0].exec!.horas).toBe(7);
   });
 
+  it("16/12: os agentes, a aprendizagem, o histórico do plano e as cópias da obra não vão (e ficam no CRM)", () => {
+    const { S, d } = comObra();
+    const ob = d.obra as unknown as Record<string, unknown>;
+    ob.agentes = { feitos: [{ q: "2026-12-14T18:05:26.850Z", texto: "Passar Rebocos para Ruben", agente: "equipa" }], vistos: { "sem-0": "2026-12-11T12:15:12.419Z" } };
+    ob.aprendizagem = [{ chave: "x" }];
+    ob.mudancasPlano = [{ q: "hoje", t: "mudou" }];
+    ob.equipasReserva = ["e1"];
+    ob.copiaAntesDeJuntar = { tasks: [] };
+    ob.copiasAntesDeJuntar = [{ tasks: [] }];
+    ob._leve = true;
+    const c = vistaDoCliente(d, S).d.obra as unknown as Record<string, unknown>;
+    for (const k of ["agentes", "aprendizagem", "mudancasPlano", "equipasReserva", "copiaAntesDeJuntar", "copiasAntesDeJuntar", "_leve"]) expect(c[k]).toBeUndefined();
+    expect(c.plano).toBeTruthy();
+    expect(JSON.stringify(c)).not.toMatch(/Passar Rebocos para Ruben/);
+    // no CRM fica tudo
+    expect(ob.agentes).toBeTruthy();
+    expect(ob._leve).toBe(true);
+  });
+
+  it("16/12: a vista não muda quando só mudam os agentes ou a obra foi lida leve", () => {
+    const { S, d } = comObra();
+    const antes = JSON.stringify(vistaDoCliente(d, S));
+    const ob = d.obra as unknown as Record<string, unknown>;
+    ob.agentes = { vistos: { "sem-0": new Date().toISOString() } };
+    ob._leve = true;
+    ob.mudancasPlano = [{ q: "hoje", t: "mudou", _leve: true }];
+    expect(JSON.stringify(vistaDoCliente(d, S))).toBe(antes);
+  });
+
   it("os preços que o cliente vê são os mesmos depois de limpos", () => {
     const { S, d } = comObra();
     const v = lerVista({ vista: JSON.parse(JSON.stringify(vistaDoCliente(d, S))) })!;

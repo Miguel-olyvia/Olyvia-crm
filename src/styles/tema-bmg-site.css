@@ -1,0 +1,91 @@
+/* =========================================================================================================================
+   BMLar Beta (16/12/2026): a estética do site oficial da BMG (https://bmg-services.pt/pt/), igual nas quatro empresas
+   (especificação «Grupo BMG 4 empresas», secção 19). Só com a classe `tema-bmg-site` no <html>, posta por useTemaEmpresa quando a
+   empresa ativa tem o módulo bmg_estetica ligado (hoje só as empresas do BMLar Beta). Assenta no tema-bmg.css e muda:
+   - cantos retos em todo o lado (raio 0), exceto o que é redondo de propósito (avatares, pontos: .rounded-full);
+   - sem sombras nem vidro desfocado;
+   - linhas de 1 px #D9D9D9 em fundo claro;
+   - cores do site: tinta #000, osso #F5F0E8, papel #FFF, azul #4462FF, azul claro #8C9DFF;
+   - títulos em Jost 600 com espaçamento ligeiramente negativo; texto em Mulish 400.
+   ========================================================================================================================= */
+
+html.tema-bmg.tema-bmg-site {
+  --background: 38 45% 94%; /* osso #F5F0E8 */
+  --foreground: 0 0% 0%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 0%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 0%;
+  --primary: 230 100% 63%; /* azul BMG #4462FF */
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 0%;
+  --secondary-foreground: 0 0% 100%;
+  --muted: 38 30% 90%;
+  --muted-foreground: 0 0% 30%;
+  --accent: 38 35% 90%;
+  --accent-foreground: 0 0% 0%;
+  --border: 0 0% 85%; /* #D9D9D9 */
+  --input: 0 0% 78%;
+  --ring: 230 100% 63%;
+  --radius: 0rem;
+  --sidebar-background: 0 0% 0%;
+  --sidebar-foreground: 0 0% 100%;
+  --sidebar-primary: 230 100% 63%;
+  --sidebar-accent: 0 0% 10%;
+  --sidebar-accent-foreground: 0 0% 100%;
+  --sidebar-border: 0 0% 18%;
+  --sidebar-ring: 231 100% 77%; /* azul claro #8C9DFF */
+  --gradient-primary: #4462ff;
+  --gradient-accent: #4462ff;
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+  --sombra-cartao: none;
+  --pagina: 38 45% 94%;
+  --cartao-dentro: 0 0% 100%;
+  --botao-suave: 38 30% 90%;
+  --botao-suave-hover: 38 30% 85%;
+}
+
+/* Cantos retos e sem sombras: tudo, menos o que é redondo de propósito. */
+html.tema-bmg-site *:not(.rounded-full):not(.rounded-full *) {
+  border-radius: 0 !important;
+}
+html.tema-bmg-site *,
+html.tema-bmg-site *::before,
+html.tema-bmg-site *::after {
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+/* O anel de foco continua visível (acessibilidade): contorno azul em vez da sombra. */
+html.tema-bmg-site :focus-visible {
+  outline: 2px solid #4462ff !important;
+  outline-offset: 2px;
+}
+
+/* Letras do site */
+html.tema-bmg-site body {
+  font-family: "Mulish", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-weight: 400;
+}
+html.tema-bmg-site :is(h1, h2, h3, h4, .bms-titulo) {
+  font-family: "Jost", "Mulish", ui-sans-serif, system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.bms-titulo {
+  font-family: "Jost", "Mulish", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Botão principal liso (sem gradiente nem brilho) */
+html.tema-bmg-site :is(button, a).bg-primary {
+  background: #4462ff;
+  background-image: none;
+}
+html.tema-bmg-site :is(button, a).bg-primary:hover {
+  background: #2f4be0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.tema-bmg-site .bms-pagina * { transition: none !important; }
+}

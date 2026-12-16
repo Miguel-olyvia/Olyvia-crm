@@ -15,6 +15,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { NaoAoTecnicoFora, SoTecnicoFora } from "@/components/SoTecnicoFora";
 import { GuardaModuloBmg } from "@/components/bmg/GuardaModuloBmg";
+import { GuardaModuloBmgAlgum } from "@/components/bms/GuardaModuloBmgAlgum";
 // O interruptor do novo Inventário (VITE_INVENTARIO_CLASSICO=1 desliga-o): ligado, as 9 rotas clássicas levam ao separador.
 import { INVENTARIO_NOVO_ATIVO } from "./pages/inventario-novo/separadores";
 import { RedirecionarParaSeparador } from "./pages/inventario-novo/RedirecionarParaSeparador";
@@ -72,6 +73,8 @@ const Warehouses = lazyPagina(() => import("./pages/Warehouses"));
 const Frota = lazyPagina(() => import("./pages/frota/Frota"));
 const Edificios = lazyPagina(() => import("./pages/edificios/Edificios"));
 const EdificiosGestao = lazyPagina(() => import("./pages/edificios/EdificiosGestao"));
+// BMLar Beta (16/12): a estrutura da especificação «Grupo BMG 4 empresas» (/bmg/*), só nas empresas com os módulos bmg_* novos.
+const Bms = lazyPagina(() => import("./pages/bms/Bms"));
 // BMG-Services (fase 5): a área do cliente do portal de edifícios (conta sem anew_users; o /auth encaminha-a quando bmg_portal_eu().acesso).
 const PortalEdificio = lazyPagina(() => import("./pages/PortalEdificio"));
 const PurchaseOrders = lazyPagina(() => import("./pages/PurchaseOrders"));
@@ -466,6 +469,20 @@ const App = () => (
                         {/* 16/12: Parâmetros do Método BMG, no menu Catálogo e custos (sem base de dados ainda, fase 2). */}
                         <Route path="/edificios/parametros" element={<ProtectedRoute permission="bmg.metodo.ver"><EdificiosGestao key="parametros" ecra="parametros" /></ProtectedRoute>} />
                         <Route path="/edificios/:id" element={<ProtectedRoute permission="bmg.edificios.ver"><Edificios key="ficha" ecra="ficha" /></ProtectedRoute>} />
+                      </Route>
+                      {/* BMLar Beta (16/12): CRM (Pipeline, Clientes › Edifícios › Ativos), Técnicos e Edifícios onde trabalham. Cada grupo só abre com o seu módulo
+                          bmg_* ligado (GuardaModuloBmg: na Mudelar e no Grupo BMLar volta a /home). Quem lê e quem escreve decide-o a RLS das tabelas bms_*. */}
+                      <Route element={<GuardaModuloBmg modulo="bmg_crm"><Outlet /></GuardaModuloBmg>}>
+                        <Route path="/bmg/pipeline" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="pipeline" ecra="pipeline" /></ProtectedRoute>} />
+                        <Route path="/bmg/clientes" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="clientes" ecra="clientes" /></ProtectedRoute>} />
+                        <Route path="/bmg/clientes/:id" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="cliente" ecra="cliente" /></ProtectedRoute>} />
+                      </Route>
+                      <Route path="/bmg/edificios/:id" element={<GuardaModuloBmgAlgum modulos={["bmg_crm", "bmg_edificios_trabalho"]}><ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]}><Bms key="edificio" ecra="edificio" /></ProtectedRoute></GuardaModuloBmgAlgum>} />
+                      <Route element={<GuardaModuloBmg modulo="bmg_edificios_trabalho"><Outlet /></GuardaModuloBmg>}>
+                        <Route path="/bmg/edificios" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]}><Bms key="edificios" ecra="edificios" /></ProtectedRoute>} />
+                      </Route>
+                      <Route element={<GuardaModuloBmg modulo="bmg_tecnicos"><Outlet /></GuardaModuloBmg>}>
+                        <Route path="/bmg/tecnicos" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]}><Bms key="tecnicos" ecra="tecnicos" /></ProtectedRoute>} />
                       </Route>
                       <Route path="/purchase-orders" element={INVENTARIO_NOVO_ATIVO ? <RedirecionarParaSeparador /> : <ProtectedRoute permission="purchase_orders.view"><PurchaseOrders /></ProtectedRoute>} />
                       {/* Receção por código (Fase 2): permissão própria receiving.view (categoria 'receiving'). O servidor exige ainda purchase_orders.view OU .receive para consultar (rpc_receiving_lookup) e receiving.receive + purchase_orders.receive + inventory.edit para receber (can_receive / rpc_receive_by_code); sem isso o ecrã fica em modo consulta. */}

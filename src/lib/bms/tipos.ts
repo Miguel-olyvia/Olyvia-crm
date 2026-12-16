@@ -1,0 +1,174 @@
+// BMLar Beta (16/12/2026): os tipos e os nomes da estrutura da especificação «Grupo BMG 4 empresas» (v1.6), secções 3 e 5.
+// Tabelas bms_* (migração 20270166100000): Cliente › Edifícios e lugares › Ativos, e o Pipeline da venda.
+
+export type FaseNegocio = "lead" | "qualificacao" | "orcamento" | "proposta" | "contrato" | "levantamento" | "em_servico" | "perdido";
+
+/** As fases pela ordem do fluxo (secção 3). «Perdido» fica fora do quadro. */
+export const FASES: readonly { id: Exclude<FaseNegocio, "perdido">; nome: string; depoisDoContrato: boolean }[] = [
+  { id: "lead", nome: "Lead", depoisDoContrato: false },
+  { id: "qualificacao", nome: "Qualificação", depoisDoContrato: false },
+  { id: "orcamento", nome: "Orçamento", depoisDoContrato: false },
+  { id: "proposta", nome: "Proposta enviada", depoisDoContrato: false },
+  { id: "contrato", nome: "Contrato", depoisDoContrato: false },
+  { id: "levantamento", nome: "Visita e levantamento", depoisDoContrato: true },
+  { id: "em_servico", nome: "Em serviço", depoisDoContrato: true },
+];
+
+export const NOME_FASE: Record<FaseNegocio, string> = {
+  ...(Object.fromEntries(FASES.map((f) => [f.id, f.nome])) as Record<Exclude<FaseNegocio, "perdido">, string>),
+  perdido: "Perdido",
+};
+
+export type Servico = "limpeza" | "manutencao" | "concierge";
+export const SERVICOS: readonly { id: Servico; nome: string; empresa: string }[] = [
+  { id: "limpeza", nome: "Limpeza", empresa: "BMClean" },
+  { id: "manutencao", nome: "Manutenção", empresa: "BM24" },
+  { id: "concierge", nome: "Front desk", empresa: "BMConcierge" },
+];
+
+export type TipoAtivo = "equipamento" | "espaco" | "posto";
+export const TIPOS_ATIVO: readonly { id: TipoAtivo; nome: string; servico: Servico }[] = [
+  { id: "equipamento", nome: "Equipamento", servico: "manutencao" },
+  { id: "espaco", nome: "Espaço", servico: "limpeza" },
+  { id: "posto", nome: "Posto", servico: "concierge" },
+];
+export const NOME_TIPO: Record<TipoAtivo, string> = { equipamento: "Equipamento", espaco: "Espaço", posto: "Posto" };
+
+/** O tipo de negócio (org_perfil) de cada subempresa pelo serviço: a empresa responsável sugerida para cada tipo de ativo. */
+export const TIPO_NEGOCIO_DO_SERVICO: Record<Servico, string> = { limpeza: "limpeza", manutencao: "manutencao", concierge: "concierge" };
+
+/** A empresa responsável sugerida para um tipo de ativo: a subempresa do serviço desse tipo (pelo tipo de negócio do org_perfil). */
+export function empresaSugerida(tipo: TipoAtivo, empresas: readonly { id: string; tipoNegocio: string | null }[]): string {
+  const servico = TIPOS_ATIVO.find((t) => t.id === tipo)?.servico;
+  const alvo = servico ? TIPO_NEGOCIO_DO_SERVICO[servico] : null;
+  return empresas.find((e) => e.tipoNegocio === alvo)?.id ?? "";
+}
+
+export type Criticidade = "alta" | "media" | "baixa";
+export const CRITICIDADES: readonly { id: Criticidade; nome: string }[] = [
+  { id: "alta", nome: "Alta" },
+  { id: "media", nome: "Média" },
+  { id: "baixa", nome: "Baixa" },
+];
+
+export type EstadoAtivo = "ok" | "avaria" | "reparacao" | "fora_servico";
+export const ESTADOS_ATIVO: readonly { id: EstadoAtivo; nome: string }[] = [
+  { id: "ok", nome: "Ok" },
+  { id: "avaria", nome: "Com avaria" },
+  { id: "reparacao", nome: "Em reparação" },
+  { id: "fora_servico", nome: "Fora de serviço" },
+];
+export const NOME_ESTADO: Record<EstadoAtivo, string> = Object.fromEntries(ESTADOS_ATIVO.map((e) => [e.id, e.nome])) as Record<EstadoAtivo, string>;
+
+export const USOS_ESPACO = ["Escritório", "Casa de banho", "Copa", "Corredor", "Escada", "Receção", "Sala de reuniões", "Armazém"] as const;
+export const TIPOS_CHAO = ["Vinílico", "Mosaico", "Alcatifa", "Madeira", "Betão", "Pedra"] as const;
+
+export interface Cliente {
+  id: string;
+  organization_id: string;
+  nome: string;
+  nif: string | null;
+  morada_faturacao: string | null;
+  contacto_nome: string | null;
+  contacto_email: string | null;
+  contacto_telefone: string | null;
+  tem_avenca: boolean;
+  notas: string | null;
+  created_at: string;
+}
+
+export interface Edificio {
+  id: string;
+  organization_id: string;
+  cliente_id: string;
+  nome: string;
+  sigla: string;
+  morada: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  notas: string | null;
+  created_at: string;
+}
+
+export interface Ativo {
+  id: string;
+  organization_id: string;
+  edificio_id: string;
+  codigo: string | null;
+  nome: string;
+  tipo: TipoAtivo;
+  categoria: string | null;
+  subcategoria: string | null;
+  piso: string | null;
+  espaco_id: string | null;
+  pos_x: number | null;
+  pos_y: number | null;
+  pos_z: number | null;
+  empresa_responsavel_id: string | null;
+  incluido_contrato: boolean;
+  criticidade: Criticidade;
+  estado: EstadoAtivo;
+  tem_qr: boolean;
+  marca: string | null;
+  modelo: string | null;
+  numero_serie: string | null;
+  ano_instalacao: number | null;
+  fim_garantia: string | null;
+  caracteristicas: string | null;
+  inspecao_obrigatoria: string | null;
+  proxima_inspecao: string | null;
+  consumiveis: string | null;
+  uso: string | null;
+  area_m2: number | null;
+  tipo_chao: string | null;
+  ocupacao: number | null;
+  notas_acesso: string | null;
+  tipo_posto: "rececao" | "portaria" | null;
+  horario: string | null;
+  pessoas_por_turno: number | null;
+  tarefas_posto: string | null;
+  notas: string | null;
+}
+
+export interface Negocio {
+  id: string;
+  organization_id: string;
+  cliente_id: string | null;
+  titulo: string;
+  contacto_nome: string | null;
+  contacto_email: string | null;
+  contacto_telefone: string | null;
+  servicos: Servico[];
+  fase: FaseNegocio;
+  valor_mensal: number | null;
+  notas: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** A sigla do edifício a partir do nome curto: «Sede Lisboa» → «SEDE». Só letras e números, até 8, em maiúsculas. */
+export function siglaDoNome(nome: string): string {
+  const limpo = nome
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toUpperCase();
+  const primeira = limpo.split(/[^A-Z0-9]+/).find((p) => p.length > 0) ?? "";
+  return primeira.slice(0, 8);
+}
+
+/** Texto vazio → null (os campos opcionais da base). */
+export const ouNulo = (v: string | null | undefined): string | null => {
+  const t = (v ?? "").trim();
+  return t === "" ? null : t;
+};
+
+/** «12,5» ou «12.5» → 12.5; vazio ou inválido → null. */
+export function numeroOuNulo(v: string | null | undefined): number | null {
+  const t = (v ?? "").trim().replace(",", ".");
+  if (t === "") return null;
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+export const euros = (n: number | null | undefined): string =>
+  n == null ? "" : new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", maximumFractionDigits: 2 }).format(n);

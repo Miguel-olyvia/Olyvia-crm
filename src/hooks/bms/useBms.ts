@@ -1,0 +1,241 @@
+// BMLar Beta (16/12/2026): leituras e escritas das tabelas bms_* (migração 20270166100000). A RLS decide quem lê e quem escreve:
+// a BMG Services (gestao_fm, módulo bmg_crm) lê e escreve; as subempresas leem só os edifícios e os ativos de que são responsáveis.
+// As tabelas ainda não estão nos tipos gerados da base: o cliente vai por `as any`, com os tipos de lib/bms/tipos.ts à saída.
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useCompany } from "@/contexts/CompanyContext";
+import { toast } from "@/hooks/use-toast";
+import type { Ativo, Cliente, Edificio, Negocio } from "@/lib/bms/tipos";
+
+const db = supabase as any;
+
+const CHAVE = "bms";
+
+export const useOrgAtivaBms = (): string | null => useCompany().activeCompany?.id ?? null;
+
+/** Mensagem curta para o utilizador a partir de um erro do PostgREST. */
+export function mensagemErro(e: unknown): string {
+  const m = (e as { message?: string; code?: string } | null) ?? null;
+  if (m?.message && /^BMS\d{3}: /.test(m.message)) return m.message.replace(/^BMS\d{3}: /, "");
+  if (m?.code === "42501" || /row-level security/i.test(m?.message ?? "")) return "Sem permissão para fazer isto nesta empresa.";
+  if (m?.code === "23505") return "Já existe um registo igual.";
+  if (m?.code === "23514" || m?.code === "22P02") return "Há um campo com um valor que não é aceite.";
+  return m?.message ? `Erro: ${m.message}` : "Erro desconhecido.";
+}
+
+async function ler<T>(consulta: PromiseLike<{ data: T | null; error: unknown }>): Promise<T> {
+  const { data, error } = await consulta;
+  if (error) throw error;
+  return data as T;
+}
+
+// ---------- leituras ----------
+
+export function useClientes() {
+  const org = useOrgAtivaBms();
+  return useQuery({
+    queryKey: [CHAVE, org, "clientes"],
+    enabled: !!org,
+    queryFn: () =>
+      ler<Cliente[]>(db.from("bms_clientes").select("*").eq("organization_id", org).is("deleted_at", null).order("nome")),
+  });
+}
+
+export function useCliente(id: string | undefined) {
+  const org = useOrgAtivaBms();
+  return useQuery({
+    queryKey: [CHAVE, org, "cliente", id],
+    enabled: !!org && !!id,
+    queryFn: () => ler<Cliente | null>(db.from("bms_clientes").select("*").eq("id", id).is("deleted_at", null).maybeSingle()),
+  });
+}
+
+/** Os edifícios de um cliente; sem cliente, todos os que a empresa ativa pode ver. */
+export function useEdificios(clienteId?: string) {
+  const org = useOrgAtivaBms();
+  return useQuery({
+    queryKey: [CHAVE, org, "edificios", clienteId ?? "todos"],
+    enabled: !!org,
+    queryFn: () => {
+      let q = db.from("bms_edificios").select("*").is("deleted_at", null).order("nome");
+      if (clienteId) q = q.eq("cliente_id", clienteId);
+      return ler<Edificio[]>(q);
+    },
+  });
+}
+
+export function useEdificio(id: string | undefined) {
+  const org = useOrgAtivaBms();
+  return useQuery({
+    queryKey: [CHAVE, org, "edificio", id],
+    enabled: !!org && !!id,
+    queryFn: () => ler<Edificio | null>(db.from("bms_edificios").select("*").eq("id", id).is("deleted_at", null).maybeSingle()),
+  });
+}
+
+/** Contagem de ativos por edifício (para as listas). */
+export function useContagemAtivos(edificioIds: string[]) {
+  const org = useOrgAtivaBms();
+  return useQuery({
+    queryKey: [CHAVE, org, "contagem-ativos", [...edificioIds].sort().join(",")],
+    enabled: !!org && edificioIds.length > 0,
+    queryFn: async () => {
+      const linhas = await ler<{ edificio_id: string; estado: string }[]>(
+        db.from("bms_ativos").select("edificio_id, estado").in("edificio_id", edificioIds).is("deleted_at", null),
+      );
+      const mapa = new Map<string, { total: number; comProblema: number }>();
+      for (const l of linhas) {
+        const c = mapa.get(l.edificio_id) ?? { total: 0, comProblema: 0 };
+        c.total += 1;
+        if (l.estado !== "ok") c.comProblema += 1;
+        mapa.set(l.edificio_id, c);
+      }
+      return mapa;
+    },
+  });
+}
+
+export function useAtivos(edificioId: string | undefined) {
+  const org = useOrgAtivaBms();
+  return useQuery({
+    queryKey: [CHAVE, org, "ativos", edificioId],
+    enabled: !!org && !!edificioId,
+    queryFn: () =>
+      ler<Ativo[]>(
+        db.from("bms_ativos").select("*").eq("edificio_id", edificioId).is("deleted_at", null).order("piso", { nullsFirst: true }).order("codigo"),
+      ),
+  });
+}
+
+export function useNegocios(clienteId?: string) {
+  const org = useOrgAtivaBms();
+  return useQuery({
+    queryKey: [CHAVE, org, "negocios", clienteId ?? "todos"],
+    enabled: !!org,
+    queryFn: () => {
+      let q = db.from("bms_negocios").select("*").eq("organization_id", org).is("deleted_at", null).order("updated_at", { ascending: false });
+      if (clienteId) q = q.eq("cliente_id", clienteId);
+      return ler<Negocio[]>(q);
+    },
+  });
+}
+
+export interface EmpresaGrupo {
+  id: string;
+  nome: string;
+  tipoNegocio: string | null;
+}
+
+/** As subempresas da empresa ativa (as filhas na hierarquia), com o tipo de negócio. Numa subempresa: só ela própria. */
+export function useSubempresas() {
+  const { activeCompany, companies } = useCompany();
+  const org = activeCompany?.id ?? null;
+  const filhas = companies.filter((c) => c.parent_id === org);
+  const ids = filhas.length > 0 ? filhas.map((c) => c.id) : org ? [org] : [];
+  return useQuery({
+    queryKey: [CHAVE, org, "subempresas", ids.join(",")],
+    enabled: !!org,
+    queryFn: async (): Promise<EmpresaGrupo[]> => {
+      const perfis = await ler<{ organization_id: string; tipo_negocio: string | null }[]>(
+        db.from("org_perfil").select("organization_id, tipo_negocio").in("organization_id", ids),
+      );
+      const tipo = new Map(perfis.map((p) => [p.organization_id, p.tipo_negocio]));
+      const nomes = new Map(companies.map((c) => [c.id, c.name]));
+      return ids.map((id) => ({ id, nome: nomes.get(id) ?? "Empresa", tipoNegocio: tipo.get(id) ?? null }));
+    },
+  });
+}
+
+export interface PessoaTecnico {
+  id: string;
+  organization_id: string;
+  nome_completo: string;
+  cargo: string | null;
+  email_trabalho: string | null;
+  telefone_trabalho: string | null;
+  local_trabalho: string | null;
+}
+
+/** As pessoas ativas de um conjunto de empresas (RH): os técnicos das subempresas. A RLS de `pessoas` decide o que se vê. */
+export function usePessoasDe(orgIds: string[]) {
+  return useQuery({
+    queryKey: [CHAVE, "pessoas", [...orgIds].sort().join(",")],
+    enabled: orgIds.length > 0,
+    queryFn: () =>
+      ler<PessoaTecnico[]>(
+        db
+          .from("pessoas")
+          .select("id, organization_id, nome_completo, cargo, email_trabalho, telefone_trabalho, local_trabalho")
+          .in("organization_id", orgIds)
+          .is("deleted_at", null)
+          .eq("estado_registo", "activo")
+          .order("nome_completo")
+          .limit(1000),
+      ),
+  });
+}
+
+// ---------- escritas ----------
+
+function useGravar<V, R>(fazer: (v: V, org: string) => Promise<R>, ok: string | ((r: R, v: V) => string)) {
+  const qc = useQueryClient();
+  const org = useOrgAtivaBms();
+  return useMutation<R, unknown, V>({
+    mutationFn: (v) => {
+      if (!org) throw new Error("Sem empresa ativa.");
+      return fazer(v, org);
+    },
+    onSuccess: async (r, v) => {
+      await qc.invalidateQueries({ queryKey: [CHAVE, org] });
+      toast({ title: typeof ok === "function" ? ok(r, v) : ok });
+    },
+    onError: (e) => {
+      toast({ title: "Não foi possível gravar", description: mensagemErro(e), variant: "destructive" });
+    },
+  });
+}
+
+type SemSistema<T> = Omit<T, "id" | "organization_id" | "created_at" | "updated_at">;
+
+export function useGravarCliente() {
+  return useGravar<{ id?: string; dados: Partial<SemSistema<Cliente>> }, Cliente>(async ({ id, dados }, org) => {
+    const q = id
+      ? db.from("bms_clientes").update(dados).eq("id", id).select("*").single()
+      : db.from("bms_clientes").insert({ ...dados, organization_id: org }).select("*").single();
+    return ler<Cliente>(q);
+  }, (_r, v) => (v.id ? "Cliente atualizado" : "Cliente criado"));
+}
+
+export function useGravarEdificio() {
+  return useGravar<{ id?: string; dados: Partial<SemSistema<Edificio>> }, Edificio>(async ({ id, dados }, org) => {
+    const q = id
+      ? db.from("bms_edificios").update(dados).eq("id", id).select("*").single()
+      : db.from("bms_edificios").insert({ ...dados, organization_id: org }).select("*").single();
+    return ler<Edificio>(q);
+  }, (_r, v) => (v.id ? "Edifício atualizado" : "Edifício criado"));
+}
+
+export function useGravarAtivo() {
+  return useGravar<{ id?: string; dados: Partial<SemSistema<Ativo>> }, Ativo>(async ({ id, dados }, org) => {
+    const q = id
+      ? db.from("bms_ativos").update(dados).eq("id", id).select("*").single()
+      : db.from("bms_ativos").insert({ ...dados, organization_id: org }).select("*").single();
+    return ler<Ativo>(q);
+  }, (r, v) => (v.id ? "Ativo atualizado" : `Ativo ${r.codigo ?? ""} criado`.trim()));
+}
+
+/** Tira um ativo da lista (fica na base com deleted_at). */
+export function useRetirarAtivo() {
+  return useGravar<{ id: string }, void>(async ({ id }) => {
+    await ler(db.from("bms_ativos").update({ deleted_at: new Date().toISOString() }).eq("id", id).select("id").single());
+  }, "Ativo retirado");
+}
+
+export function useGravarNegocio() {
+  return useGravar<{ id?: string; dados: Partial<SemSistema<Negocio>> }, Negocio>(async ({ id, dados }, org) => {
+    const q = id
+      ? db.from("bms_negocios").update(dados).eq("id", id).select("*").single()
+      : db.from("bms_negocios").insert({ ...dados, organization_id: org }).select("*").single();
+    return ler<Negocio>(q);
+  }, (_r, v) => (v.id ? "Negócio atualizado" : "Negócio criado"));
+}

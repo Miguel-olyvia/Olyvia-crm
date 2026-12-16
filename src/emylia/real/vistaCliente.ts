@@ -69,6 +69,9 @@ function limparAdenda(a: Adenda): Adenda {
 
 const limparEnvio = ({ horas: _h, ch: _c, ...e }: Envio): Envio => e;
 
+/** 16/12: as chaves da obra que são só da equipa e do servidor (a base tira as mesmas em neg_vista_cliente_guardar, SQL 20270166000000). */
+export const OBRA_INTERNA = ["agentes", "aprendizagem", "mudancasPlano", "equipasReserva", "copiaAntesDeJuntar", "copiasAntesDeJuntar", "_leve"] as const;
+
 function limparTarefa(t: Tarefa): Tarefa {
   const { nota: _n, mats, encomendado, exec, ...r } = t;
   return {
@@ -117,6 +120,11 @@ export function negocioParaCliente(d0: Negocio, hoje = new Date()): Negocio {
   }
   // a conversa real está na base (negocio_mensagens): a do protótipo não vai
   delete ob.chat;
+  // 16/12 (peso da Mudelar na base): o que é só da equipa e do servidor também não vai. Os agentes (propostas, vistos e o que fizeram,
+  // com nomes de técnicos), a aprendizagem, o histórico do plano, as equipas reservadas, as cópias de antes de juntar e a marca das obras
+  // leves. O portal não usa nada disto (ObraNoPortal e obraCliente leem o plano, as tarefas e os ajustes com aviso). Eram cerca de 20 % do
+  // texto das vistas (1,5 de 7,5 MB na Mudelar), e a aprendizagem e o histórico do plano mudam conforme a obra foi lida leve ou inteira.
+  for (const k of OBRA_INTERNA) delete (ob as unknown as Record<string, unknown>)[k];
   return d;
 }
 

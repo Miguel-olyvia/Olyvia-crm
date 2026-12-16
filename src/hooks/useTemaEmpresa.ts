@@ -5,6 +5,8 @@ import { useEffect } from "react";
 import type { OrgContexto } from "@/hooks/useOrgContexto";
 
 export const CLASSE_TEMA_BMG = "tema-bmg";
+/** BMLar Beta (16/12): a estética do site oficial da BMG (especificação, secção 19), só com o módulo bmg_estetica ligado. */
+export const CLASSE_TEMA_BMG_SITE = "tema-bmg-site";
 const ID_LETRAS = "bmg-letras";
 // O @fontsource-variable/jost e o /mulish não estão instalados: as letras vêm do Google Fonts (a CSP de vercel.json já permite
 // fonts.googleapis.com e fonts.gstatic.com), só quando uma empresa BMG está ativa.
@@ -41,12 +43,14 @@ function carregarLetras(): void {
   document.head.appendChild(link);
 }
 
-export function useTemaEmpresa(contexto: Pick<OrgContexto, "tema" | "corAcento">): void {
+export function useTemaEmpresa(contexto: Pick<OrgContexto, "tema" | "corAcento"> & { modulos?: OrgContexto["modulos"] }): void {
   const { tema, corAcento } = contexto;
+  const site = contexto.modulos?.bmg_estetica === true;
   useEffect(() => {
     if (tema !== "bmg") return;
     const raiz = document.documentElement;
     raiz.classList.add(CLASSE_TEMA_BMG);
+    if (site) raiz.classList.add(CLASSE_TEMA_BMG_SITE);
     const hsl = corAcento ? hexParaHsl(corAcento) : null;
     if (corAcento && hsl) {
       raiz.style.setProperty("--bmg-acento", corAcento);
@@ -55,8 +59,9 @@ export function useTemaEmpresa(contexto: Pick<OrgContexto, "tema" | "corAcento">
     carregarLetras();
     return () => {
       raiz.classList.remove(CLASSE_TEMA_BMG);
+      raiz.classList.remove(CLASSE_TEMA_BMG_SITE);
       raiz.style.removeProperty("--bmg-acento");
       raiz.style.removeProperty("--bmg-acento-hsl");
     };
-  }, [tema, corAcento]);
+  }, [tema, corAcento, site]);
 }
