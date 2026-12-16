@@ -23,6 +23,20 @@
 //      Marca o código como verificado (no máximo 3 tentativas). Depois o ecrã chama a RPC
 //      bmg_portal_decidir_estimativa(estimativa, aprovada, nota) nos 10 minutos seguintes; a RPC consome o código.
 //
+//  · publicar_proposta { action, oportunidade_id, login_url? }                — quem publica: comercial com bmg.comercial.editar
+//      (F2d) 1. bmg_publicar_proposta_portal (JWT de quem chama): só com a proposta apresentada na R2 e válida; cria ou
+//      reutiliza (pelo email da lead) o acesso de PROSPECT e a publicação. Idempotente: repetir = reenviar o convite.
+//      2. bmg_portal_preparar_convite_prospect → 3. conta: a mesma lógica de «convidar» (procura pelo email; se não existir,
+//      cria com password temporária e admin_created) → 4. bmg_portal_ligar_conta_prospect → 5. email «a sua proposta está
+//      no portal». Uma conta que já existia (p. ex. cliente de outro edifício) entra com a password que já tem. Nunca devolve
+//      a password na resposta.
+//
+//  · enviar_codigo_proposta    { action, publicacao_id }                     — o prospect (F2d)
+//  · verificar_codigo_proposta { action, publicacao_id, codigo }             — o prospect (F2d)
+//      Iguais a enviar_codigo/verificar_codigo, com bmg_portal_proposta_otp_alvo e sms_otp_codes reference_type
+//      'bmg_proposta' / purpose 'bmg_proposta_aceitar' / reference_id = publicação. Depois o ecrã chama
+//      bmg_portal_aceitar_proposta(publicacao, pacote) nos 10 minutos seguintes; a RPC consome o código.
+//
 // Login do cliente: o mesmo da Mudelar (portal-login, email + password). Segredos usados: SUPABASE_URL,
 // SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, SMSAPI_TOKEN, SITE_URL, ENVIOS_SO_PARA (opcional).
 //
@@ -42,12 +56,17 @@ initSentry();
 
 const OTP_PURPOSE = "bmg_estimativa_decisao";
 const OTP_REF_TYPE = "bmg_estimativa";
+const OTP_PURPOSE_PROPOSTA = "bmg_proposta_aceitar";
+const OTP_REF_TYPE_PROPOSTA = "bmg_proposta";
 
 const uuid = z.string().uuid();
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("convidar"), utilizador_id: uuid, login_url: z.string().url().max(300).optional(), nova_password: z.boolean().optional() }),
   z.object({ action: z.literal("enviar_codigo"), estimativa_id: uuid }),
   z.object({ action: z.literal("verificar_codigo"), estimativa_id: uuid, codigo: z.string().regex(/^\s*\d{6}\s*$/) }),
+  z.object({ action: z.literal("publicar_proposta"), oportunidade_id: uuid, login_url: z.string().url().max(300).optional() }),
+  z.object({ action: z.literal("enviar_codigo_proposta"), publicacao_id: uuid }),
+  z.object({ action: z.literal("verificar_codigo_proposta"), publicacao_id: uuid, codigo: z.string().regex(/^\s*\d{6}\s*$/) }),
 ]);
 
 function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
@@ -203,15 +222,98 @@ serve(async (req) => {
       return json(200, resp);
     }
 
+    // ------------------------------------------------------------------------------------------ publicar a proposta (F2d)
+    if (body.action === "publicar_proposta") {
+      const { data: pub, error: pubErr } = await caller.rpc("bmg_publicar_proposta_portal", { p_id: body.oportunidade_id });
+      if (pubErr) { const e = erroBd(pubErr); return json(e.status, e.body); }
+      const publicacaoId = String(pub.publicacao_id);
+      const { data: conv, error: convErr } = await caller.rpc("bmg_portal_preparar_convite_prospect", { p_publicacao: publicacaoId });
+      if (convErr) { const e = erroBd(convErr); return json(e.status, e.body); }
+      const email = String(conv.email).toLowerCase();
+      const nome = String(conv.nome || "");
+      const empresa = String(conv.empresa || "BMG-Services");
+
+      let authUserId: string | null = conv.auth_user_id ?? null;
+      if (authUserId) {
+        const { data: u } = await admin.auth.admin.getUserById(authUserId);
+        if (!u?.user) authUserId = null;
+      }
+      if (!authUserId) {
+        const { data: porEmail } = await admin.rpc("get_auth_user_id_by_email", { p_email: email });
+        authUserId = porEmail ? String(porEmail) : null;
+      }
+      let password: string | null = null;
+      let contaNova = false;
+      if (!authUserId) {
+        password = gerarPassword();
+        const { data: novo, error: criarErr } = await admin.auth.admin.createUser({
+          email,
+          password,
+          email_confirm: true,
+          // admin_created: o gatilho handle_new_user não cria anew_users/ficha (o prospect não é do CRM)
+          user_metadata: { admin_created: "true", full_name: nome, bmg_portal: true },
+        });
+        if (criarErr || !novo?.user) {
+          console.error("[bmg-portal] createUser (prospect):", criarErr?.message);
+          return json(500, { error: "criar_conta", message: "Não foi possível criar a conta do portal.", publicacao_id: publicacaoId });
+        }
+        authUserId = novo.user.id;
+        contaNova = true;
+      }
+      const { error: ligErr } = await caller.rpc("bmg_portal_ligar_conta_prospect", { p_publicacao: publicacaoId, p_auth_user: authUserId });
+      if (ligErr) {
+        if (contaNova) { try { await admin.auth.admin.deleteUser(authUserId!); } catch { /* limpeza best-effort */ } }
+        const e = erroBd(ligErr); return json(e.status, { ...e.body, publicacao_id: publicacaoId });
+      }
+
+      const site = Deno.env.get("SITE_URL")?.replace(/\/$/, "") || "https://www.olyvia-ai.com";
+      const loginUrl = body.login_url || `${site}/auth`;
+      const base = { success: true, publicacao_id: publicacaoId, ja_publicada: !!pub.ja_publicada, conta_nova: contaNova, email, login_url: loginUrl };
+      const smtp = await resolveSmtpForAuthenticatedUser(admin, { authUserId: user.id, organizationId: conv.organization_id });
+      if (!smtp) {
+        return json(200, { ...base, smtp_status: "not_found", smtp_warning: true, message: `Proposta publicada para ${email}. ${smtpNotFoundMessage()}` });
+      }
+      const validade = conv.valida_ate ? new Date(conv.valida_ate + "T00:00:00").toLocaleDateString("pt-PT") : "";
+      const html = `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+          <h2 style="color:#333;">Ol&aacute;, ${escapeHtml(nome)}!</h2>
+          <p>A <strong>${escapeHtml(empresa)}</strong> deixou no portal do cliente a proposta que lhe apresent&aacute;mos para
+             <strong>${escapeHtml(String(conv.lead_nome || ""))}</strong>${validade ? `, v&aacute;lida at&eacute; <strong>${escapeHtml(validade)}</strong>` : ""}.</p>
+          <p>No portal pode rever a proposta, escolher o pacote e aceit&aacute;-la com um c&oacute;digo enviado por SMS.</p>
+          <div style="background:#f5f5f5;border-radius:8px;padding:16px;margin:20px 0;">
+            <p style="margin:0 0 4px;"><a href="${escapeHtml(loginUrl)}" style="color:#2563eb;">${escapeHtml(loginUrl)}</a></p>
+            <p style="margin:0 0 4px;"><strong>Email:</strong> ${escapeHtml(email)}</p>
+            ${password ? `<p style="margin:0;"><strong>Password tempor&aacute;ria:</strong> ${escapeHtml(password)}</p>`
+                       : `<p style="margin:0;">Entre com a password que j&aacute; usa nesta conta.</p>`}
+          </div>
+          ${password ? `<p style="color:#666;font-size:14px;">Recomendamos que altere a password no primeiro acesso.</p>` : ""}
+          <p style="color:#999;font-size:12px;">Tratamos apenas o nome, email e telefone para lhe dar acesso &agrave; proposta. O acesso termina quando a proposta deixa de ser v&aacute;lida ou a pedido.</p>
+        </div>`;
+      try {
+        await sendEmailViaSMTP(smtp.smtp, { to: email, subject: `A sua proposta ${escapeHtml(empresa)} está no portal do cliente`, html });
+      } catch (err) {
+        return json(200, { ...base, smtp_status: "send_failed", smtp_warning: true, smtp_error_safe: sanitizeSmtpError(err),
+          message: `Proposta publicada para ${email}, mas o email não foi enviado.` });
+      }
+      return json(200, { ...base, smtp_status: "sent", message: `Proposta publicada e convite enviado para ${email}.` });
+    }
+
     // ------------------------------------------------------------------------------------------ código SMS
-    const { data: alvo, error: alvoErr } = await caller.rpc("bmg_portal_otp_alvo", { p_estimativa: body.estimativa_id });
+    // estimativa (F5) ou proposta (F2d): muda só a RPC de alvo, a referência e o texto do SMS
+    const daProposta = body.action === "enviar_codigo_proposta" || body.action === "verificar_codigo_proposta";
+    const refId: string = daProposta ? (body as any).publicacao_id : (body as any).estimativa_id;
+    const refType = daProposta ? OTP_REF_TYPE_PROPOSTA : OTP_REF_TYPE;
+    const purpose = daProposta ? OTP_PURPOSE_PROPOSTA : OTP_PURPOSE;
+    const { data: alvo, error: alvoErr } = daProposta
+      ? await caller.rpc("bmg_portal_proposta_otp_alvo", { p_publicacao: refId })
+      : await caller.rpc("bmg_portal_otp_alvo", { p_estimativa: refId });
     if (alvoErr) { const e = erroBd(alvoErr); return json(e.status, e.body); }
 
-    if (body.action === "enviar_codigo") {
+    if (body.action === "enviar_codigo" || body.action === "enviar_codigo_proposta") {
       const tel = telefoneSms(alvo.telefone);
       const dezMin = new Date(Date.now() - 10 * 60 * 1000).toISOString();
       const { count } = await admin.from("sms_otp_codes").select("id", { count: "exact", head: true })
-        .eq("reference_id", body.estimativa_id).eq("reference_type", OTP_REF_TYPE).eq("purpose", OTP_PURPOSE).gte("created_at", dezMin);
+        .eq("reference_id", refId).eq("reference_type", refType).eq("purpose", purpose).gte("created_at", dezMin);
       if ((count || 0) >= 3) return json(429, { error: "rate_limit", message: "Demasiados pedidos. Aguarde alguns minutos." });
       if (!telefonePermitido("+" + tel, lerListaEnvios(Deno.env.get("ENVIOS_SO_PARA")))) {
         return json(200, { error: "sms_bloqueado_teste", message: MENSAGEM_BLOQUEIO });
@@ -223,17 +325,20 @@ serve(async (req) => {
       crypto.getRandomValues(a);
       const codigo = String(a[0] % 900000 + 100000);
       const { error: insErr } = await admin.from("sms_otp_codes").insert({
-        phone_number: "+" + tel, code: codigo, purpose: OTP_PURPOSE, reference_id: body.estimativa_id, reference_type: OTP_REF_TYPE,
+        phone_number: "+" + tel, code: codigo, purpose, reference_id: refId, reference_type: refType,
         auth_user_id: user.id, expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
         ip_address: detectClientIp(req), user_agent: detectUserAgent(req),
       });
       if (insErr) return json(500, { error: "otp", message: "Não foi possível gerar o código." });
 
       const valor = Number(alvo.valor || 0).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const mensagem = daProposta
+        ? `Código para aceitar a proposta BMG-Services: ${codigo}. Válido 5 minutos.`
+        : `Código para decidir a estimativa de ${valor} EUR: ${codigo}. Válido 5 minutos.`;
       const smsRes = await fetch("https://api.smsapi.com/sms.do", {
         method: "POST",
         headers: { Authorization: `Bearer ${smsToken}`, "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({ to: tel, message: `Código para decidir a estimativa de ${valor} EUR: ${codigo}. Válido 5 minutos.`,
+        body: new URLSearchParams({ to: tel, message: mensagem,
           format: "json", encoding: "utf-8" }),
       });
       const r = await smsRes.json().catch(() => ({ error: true }));
@@ -244,9 +349,10 @@ serve(async (req) => {
       return json(200, { success: true, telefone_mascarado: "*".repeat(Math.max(tel.length - 4, 0)) + tel.slice(-4) });
     }
 
-    // verificar_codigo
+    // verificar_codigo / verificar_codigo_proposta
+    const codigoDigitado = String((body as any).codigo);
     const { data: otp } = await admin.from("sms_otp_codes").select("id, code, attempts, max_attempts")
-      .eq("reference_id", body.estimativa_id).eq("reference_type", OTP_REF_TYPE).eq("purpose", OTP_PURPOSE)
+      .eq("reference_id", refId).eq("reference_type", refType).eq("purpose", purpose)
       .eq("auth_user_id", user.id).is("verified_at", null).is("consumed_at", null).gte("expires_at", new Date().toISOString())
       .order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (!otp) return json(400, { error: "expired", message: "Código expirado ou inválido. Peça um novo código." });
@@ -255,7 +361,7 @@ serve(async (req) => {
     const { data: inc } = await admin.from("sms_otp_codes").update({ attempts: otp.attempts + 1 })
       .eq("id", otp.id).eq("attempts", otp.attempts).select("id").maybeSingle();
     if (!inc) return json(409, { error: "tente_novamente", message: "Tente novamente." });
-    if (otp.code !== body.codigo.trim()) {
+    if (otp.code !== codigoDigitado.trim()) {
       const resto = otp.max_attempts - otp.attempts - 1;
       return json(400, { error: "invalid_code", message: resto > 0 ? `Código incorreto. Restam ${resto} tentativas.` : "Código incorreto. Peça um novo código." });
     }
