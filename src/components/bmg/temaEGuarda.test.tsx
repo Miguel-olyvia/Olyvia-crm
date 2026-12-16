@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, renderHook, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { CONTEXTO_VAZIO, OrgContextoContext, normalizarContexto, type OrgContexto } from "@/hooks/useOrgContexto";
-import { CLASSE_TEMA_BMG, hexParaHsl, useTemaEmpresa } from "@/hooks/useTemaEmpresa";
+import { CLASSE_TEMA_BMG, CLASSE_TEMA_BMG_SITE, hexParaHsl, useTemaEmpresa } from "@/hooks/useTemaEmpresa";
 import { GuardaModuloRota } from "./GuardaModuloRota";
 
 const estado = vi.hoisted(() => ({ toasts: [] as unknown[] }));
@@ -65,6 +65,19 @@ describe("useTemaEmpresa", () => {
     expect(raiz.classList.contains(CLASSE_TEMA_BMG)).toBe(false);
     expect(raiz.style.getPropertyValue("--bmg-acento")).toBe("");
     expect(raiz.style.getPropertyValue("--bmg-acento-hsl")).toBe("");
+  });
+
+  it("dois Layouts montados (o do ProtectedRoute a carregar): quando o de dentro sai, o tema fica", () => {
+    const bmg = { ...CONTEXTO_VAZIO, tema: "bmg", corAcento: null, modulos: { bmg_estetica: true } } as OrgContexto;
+    const fora = renderHook(() => useTemaEmpresa(bmg));
+    const dentro = renderHook(() => useTemaEmpresa(bmg));
+    const raiz = document.documentElement;
+    dentro.unmount();
+    expect(raiz.classList.contains(CLASSE_TEMA_BMG)).toBe(true);
+    expect(raiz.classList.contains(CLASSE_TEMA_BMG_SITE)).toBe(true);
+    fora.unmount();
+    expect(raiz.classList.contains(CLASSE_TEMA_BMG)).toBe(false);
+    expect(raiz.classList.contains(CLASSE_TEMA_BMG_SITE)).toBe(false);
   });
 
   it("hexParaHsl: o azul BMG é 230 100% 63%", () => {

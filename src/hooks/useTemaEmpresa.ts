@@ -43,14 +43,24 @@ function carregarLetras(): void {
   document.head.appendChild(link);
 }
 
+// 16/12: o Layout pode estar montado duas vezes (o ProtectedRoute mostra um Layout por dentro enquanto lê as permissões). Quando o de
+// dentro saía, tirava o tema à página toda e o de fora não o voltava a pôr (as dependências não mudavam): o RH e o Overview ficavam
+// roxos. Agora cada instância conta: a classe só sai quando a última instância com tema BMG sai.
+let instanciasBmg = 0;
+let instanciasSite = 0;
+
 export function useTemaEmpresa(contexto: Pick<OrgContexto, "tema" | "corAcento"> & { modulos?: OrgContexto["modulos"] }): void {
   const { tema, corAcento } = contexto;
   const site = contexto.modulos?.bmg_estetica === true;
   useEffect(() => {
     if (tema !== "bmg") return;
     const raiz = document.documentElement;
+    instanciasBmg += 1;
     raiz.classList.add(CLASSE_TEMA_BMG);
-    if (site) raiz.classList.add(CLASSE_TEMA_BMG_SITE);
+    if (site) {
+      instanciasSite += 1;
+      raiz.classList.add(CLASSE_TEMA_BMG_SITE);
+    }
     const hsl = corAcento ? hexParaHsl(corAcento) : null;
     if (corAcento && hsl) {
       raiz.style.setProperty("--bmg-acento", corAcento);
@@ -58,10 +68,14 @@ export function useTemaEmpresa(contexto: Pick<OrgContexto, "tema" | "corAcento">
     }
     carregarLetras();
     return () => {
-      raiz.classList.remove(CLASSE_TEMA_BMG);
-      raiz.classList.remove(CLASSE_TEMA_BMG_SITE);
-      raiz.style.removeProperty("--bmg-acento");
-      raiz.style.removeProperty("--bmg-acento-hsl");
+      instanciasBmg = Math.max(0, instanciasBmg - 1);
+      if (site) instanciasSite = Math.max(0, instanciasSite - 1);
+      if (instanciasSite === 0) raiz.classList.remove(CLASSE_TEMA_BMG_SITE);
+      if (instanciasBmg === 0) {
+        raiz.classList.remove(CLASSE_TEMA_BMG);
+        raiz.style.removeProperty("--bmg-acento");
+        raiz.style.removeProperty("--bmg-acento-hsl");
+      }
     };
   }, [tema, corAcento, site]);
 }
