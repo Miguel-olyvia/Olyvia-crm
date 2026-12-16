@@ -4,6 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { marcarLogin } from "@/lib/monitorizacao/useRegistoNavegacao";
 import { clientSupplierHome, fetchAccessKind, getClientSupplierSurface } from "@/hooks/useClientRole";
 import { getSessionContext } from "@/lib/auth/sessionContext";
+import { destinoDoLogin } from "@/lib/auth/destinoLogin";
+import { temAcessoPortalBmg } from "@/lib/auth/portalBmg";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -84,31 +86,16 @@ const Auth = () => {
 
   // Auth listener BEFORE getSession — prevents race conditions
   useEffect(() => {
+    // A decisão (fornecedor, cliente, cliente+fornecedor, híbrido, CRM) está em lib/auth/destinoLogin.ts, igual à de antes; o
+    // único caso novo é a conta sem perfil que é cliente do portal BMG (bmg_portal_eu) → /portal-edificio.
     const redirectByRole = async (userId: string) => {
-      const kind = await fetchAccessKind(userId);
-      if (kind === "supplier_only") {
-        // Conta do portal do fornecedor (sem anew_users): nunca vai para o CRM.
-        navigate("/supplier-portal");
-        return;
-      }
-      if (kind === "client_only") {
-        navigate("/client-portal");
-        return;
-      }
-      if (kind === "client_supplier") {
-        // Cliente que é também fornecedor: escolha guardada ou ecrã de escolha.
-        // Nunca vai para o CRM.
-        navigate(clientSupplierHome(getClientSupplierSurface(userId)));
-        return;
-      }
-      if (kind === "hybrid") {
-        // Account holds both CRM and client memberships: honour a prior choice,
-        // otherwise send them to the context picker.
-        const ctx = getSessionContext(userId);
-        navigate(ctx === "portal" ? "/client-portal" : ctx === "crm" ? "/home" : "/escolher-acesso");
-        return;
-      }
-      navigate("/home");
+      navigate(await destinoDoLogin(userId, {
+        tipo: fetchAccessKind,
+        contextoGuardado: getSessionContext,
+        superficieGuardada: getClientSupplierSurface,
+        inicioClienteFornecedor: clientSupplierHome,
+        portalBmg: temAcessoPortalBmg,
+      }));
     };
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {

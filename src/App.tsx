@@ -72,6 +72,8 @@ const Warehouses = lazyPagina(() => import("./pages/Warehouses"));
 const Frota = lazyPagina(() => import("./pages/frota/Frota"));
 const Edificios = lazyPagina(() => import("./pages/edificios/Edificios"));
 const EdificiosGestao = lazyPagina(() => import("./pages/edificios/EdificiosGestao"));
+// BMG-Services (fase 5): a área do cliente do portal de edifícios (conta sem anew_users; o /auth encaminha-a quando bmg_portal_eu().acesso).
+const PortalEdificio = lazyPagina(() => import("./pages/PortalEdificio"));
 const PurchaseOrders = lazyPagina(() => import("./pages/PurchaseOrders"));
 const Receiving = lazyPagina(() => import("./pages/Receiving"));
 const ClientOrders = lazyPagina(() => import("./pages/ClientOrders"));
@@ -320,6 +322,9 @@ const App = () => (
                       <Route path="/client-portal/documents" element={<ClientPortalDocuments />} />
                     </Route>
                   </Route>
+
+                  {/* Portal do cliente BMG-Services (edifícios): conta sem anew_users; a página exige sessão e bmg_portal_eu().acesso */}
+                  <Route path="/portal-edificio" element={<PortalEdificio />} />
 
                   {/* Portal do Fornecedor — só contas supplier_only (sem anew_users); só RPCs sp_* */}
                   <Route element={<SupplierRouteGuard />}>
