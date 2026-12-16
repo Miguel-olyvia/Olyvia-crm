@@ -14,6 +14,7 @@ export const bmgNavTranslations: Record<string, Record<string, string>> = {
     'sidebar.edificiosContratos': 'Contracts (retainers)',
     'sidebar.edificiosFaturacao': 'Billing',
     'sidebar.edificiosLeads': 'Building leads',
+    'sidebar.edificiosParametros': 'BMG Method parameters',
   },
   pt: {
     'bmg.moduloInexistente': '«{modulo}» não existe em {empresa}',
@@ -28,5 +29,6 @@ export const bmgNavTranslations: Record<string, Record<string, string>> = {
     'sidebar.edificiosContratos': 'Contratos (avenças)',
     'sidebar.edificiosFaturacao': 'Faturação',
     'sidebar.edificiosLeads': 'Leads de edifícios',
+    'sidebar.edificiosParametros': 'Parâmetros do Método BMG',
   },
 };

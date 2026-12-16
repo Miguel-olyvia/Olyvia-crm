@@ -41,7 +41,8 @@ describe("catálogo antigo: redireciona para /catalogo-custos (que encaminha par
 
   it("cada item do menu do Catálogo tem a mesma permissão da sua rota", () => {
     const secao = menuSections.find((s) => s.id === "catalogo")!;
-    expect(secao.items).toHaveLength(2);
+    // 16/12: + Parâmetros do Método BMG (só com o módulo bmg_edificios; rota com bmg.metodo.ver).
+    expect(secao.items).toHaveLength(3);
     for (const i of [...secao.items, ...(secao.subSections ?? []).flatMap((x) => x.items)]) {
       expect(linhaDe(i.to), i.to).toContain(`<ProtectedRoute permission="${i.permission}">`);
     }

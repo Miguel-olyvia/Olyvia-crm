@@ -88,6 +88,22 @@ describe("menu: o grupo Edifícios", () => {
     expect(rotaBloqueada("/edificios/leads", { bmg_edificios: true })).toBeNull();
   });
 
+  it("Catálogo e custos: «Parâmetros do Método BMG» no fim, com bmg.metodo.ver e só com o módulo", () => {
+    const cat = menuSections.find((s) => s.id === "catalogo")!;
+    expect(cat.items.map((i) => i.to)).toEqual(["/catalogo/produtos", "/catalogo/servicos", "/edificios/parametros"]);
+    const par = cat.items.find((i) => i.to === "/edificios/parametros")!;
+    expect(par).toMatchObject({ labelKey: "sidebar.edificiosParametros", permission: "bmg.metodo.ver", modulo: "bmg_edificios" });
+    expect(cat.paths).toContain("/edificios/parametros");
+    // As permissões do grupo ficam iguais (services.view): na Mudelar o Catálogo não muda.
+    expect(cat.permissions).toEqual(["services.view"]);
+    expect(itemNoMapa(par, {})).toBe(false);
+    expect(itemNoMapa(par, { frota: true })).toBe(false);
+    expect(itemNoMapa(par, { bmg_edificios: true })).toBe(true);
+    expect(cat.items.filter((i) => itemNoMapa(i, {})).map((i) => i.to)).toEqual(["/catalogo/produtos", "/catalogo/servicos"]);
+    expect(rotaBloqueada("/edificios/parametros", { frota: true })).toBe("sidebar.edificiosParametros");
+    expect(rotaBloqueada("/edificios/parametros", { bmg_edificios: true })).toBeNull();
+  });
+
   it("rotaBloqueada: /edificios/* recusada numa empresa com mapa sem o módulo", () => {
     expect(rotaBloqueada("/edificios/carteira", { frota: true })).toBe("sidebar.edificiosCarteira");
     expect(rotaBloqueada("/edificios/0b6f-uuid", { frota: true })).toBe("sidebar.edificios");
@@ -154,6 +170,8 @@ describe("editor de Perfis: as permissões bmg.*", () => {
     expect(semBmg.some((c) => c.startsWith("bmg."))).toBe(false);
     const comBmg = permissoesDoMenu(linhas as never, { comBmg: true }).map((p) => p.codigo);
     expect(comBmg).toContain("bmg.edificios.ver");
+    const comMetodo = permissoesDoMenu([...linhas, { id: "4", code: "bmg.metodo.ver", name: "Ver Método BMG", category: "bmg", description: null }] as never, { comBmg: true }).map((p) => p.codigo);
+    expect(comMetodo).toContain("bmg.metodo.ver");
     expect(comBmg).not.toContain("bmg.limpeza.ver");
   });
 });

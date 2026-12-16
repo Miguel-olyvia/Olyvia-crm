@@ -54,6 +54,7 @@ import {
   Building2,
   CalendarClock,
   Smartphone,
+  SlidersHorizontal,
 } from "lucide-react";
 import type { InventoryCounterKey } from "@/hooks/useInventoryToday";
 import { BASE_NOVO, INVENTARIO_NOVO_ATIVO } from "@/pages/inventario-novo/separadores";
@@ -266,11 +267,14 @@ export const menuSections: MenuSection[] = [
     id: "catalogo",
     icon: Package,
     labelKey: "sidebar.catalogoCustos",
-    paths: ["/catalogo"],
+    // 16/12 (BMG-Services): + /edificios/parametros, para o grupo abrir no ecrã dos Parâmetros do Método BMG.
+    paths: ["/catalogo", "/edificios/parametros"],
     permissions: ["services.view"],
     items: [
       { to: "/catalogo/produtos", icon: Package, labelKey: "sidebar.catalogoProdutos", permission: "services.view" },
       { to: "/catalogo/servicos", icon: Wrench, labelKey: "sidebar.catalogoServicos", permission: "services.view" },
+      // BMG-Services (16/12): Parâmetros do Método BMG, só com o módulo bmg_edificios (a Mudelar não vê); como no protótipo, no fim.
+      { to: "/edificios/parametros", icon: SlidersHorizontal, labelKey: "sidebar.edificiosParametros", permission: "bmg.metodo.ver", modulo: "bmg_edificios" },
     ],
   },
   {
