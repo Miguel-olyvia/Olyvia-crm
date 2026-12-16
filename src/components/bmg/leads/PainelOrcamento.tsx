@@ -2,6 +2,7 @@
 // com o Método em vigor (rascunho = «valores de exemplo», a proposta não sai); congelado quando a proposta é apresentada na R2.
 // Pacotes Good/Better/Best com semáforo, margem aplicada, margem efetiva e escala piso/alvo (só a quem vê custos), autorização da
 // Direção (bmg.comercial.autorizar_margem), «Escolher este pacote», «Ajustar pacotes desta proposta» e os contratos previstos.
+// F2g (16/12): o nível de serviço único da lead (editável aqui) e os indicadores de controlo por serviço (só aviso; ControloOrcamento).
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { CalendarCheck, Check, Lock, Pencil, RotateCcw, ShieldCheck } from "lucide-react";
@@ -17,6 +18,7 @@ import { Stepper, useNumeroAnimado } from "./camposAuto";
 import { DialogoAjustarPacotes } from "./DialogosLead";
 import { EMPRESA_SERVICO, NOME_SERVICO, PACOTES, SEMAFORO, fPct } from "./regrasLeads";
 import type { PropsPainel } from "./PainelResumo";
+import { ALVO_INDICADORES, CampoNivelLead, IndicadoresServico, NotaIntervalosReferencia, ResumoControlo } from "./ControloOrcamento";
 
 /** A escala da margem (0–50 %): onde está a margem efetiva face ao piso e ao alvo. Decorativa: os números estão escritos ao lado. */
 function EscalaMargem({ ef, piso, alvo, cor }: { ef: number; piso: number; alvo: number; cor: string }) {
@@ -87,6 +89,7 @@ export function PainelOrcamento({ d, irPara }: PropsPainel) {
   if (!c?.disponivel) {
     return (
       <div className="space-y-4 focus:outline-none" data-testid="bmg-lead-orcamento" data-alvo="orcamento" tabIndex={-1}>
+        <div className="bmg-cartao p-5" data-testid="bmg-orc-nivel"><CampoNivelLead d={d} /></div>
         {c?.motivo === "sem_visita" || !c ? (
           <div className="bmg-painel flex flex-wrap items-center gap-4 p-5" role="status" data-testid="bmg-lead-orcamento-antes-visita">
             <CalendarCheck className="h-8 w-8 shrink-0 text-[color:var(--bmg-a-t)]" aria-hidden="true" />
@@ -116,6 +119,9 @@ export function PainelOrcamento({ d, irPara }: PropsPainel) {
   const veCustos = perm.ve_custos && !c.custos_ocultos;
   const atuais = Object.fromEntries(PACOTES.map((n) => [n, (pacotes.find((p) => p.nivel === n)?.servicos ?? []).filter((s) => s !== "S1")])) as Record<NivelPacote, ServicoPedido[]>;
   const todosSemPreco = pacotes.every((p) => !(p.preco_mensal > 0));
+  // F2g: os indicadores de controlo (ausentes nos orçamentos congelados antes de 16/12). O custo/m² só vem a quem vê custos.
+  const ctl = c.controlo && Array.isArray(c.controlo.servicos) ? c.controlo : null;
+  const ctlDe = (codigo: string) => ctl?.servicos.find((s) => s.codigo === codigo);
 
   const cartao = (p: PacoteCalculo) => {
     const esc = o.pacote_escolhido === p.nivel;
@@ -172,6 +178,7 @@ export function PainelOrcamento({ d, irPara }: PropsPainel) {
       {o.congelado ? (
         <Regra><Lock className="mr-1 inline h-3.5 w-3.5" aria-hidden="true" />Orçamento congelado na apresentação da proposta{o.congelado_em ? ` (${fDataHora(o.congelado_em)})` : ""}. Para o mudar, recue a lead para «Proposta».</Regra>
       ) : null}
+      {ctl ? <ResumoControlo c={ctl} /> : null}
       {d.levantamento.completude.pct < 100 ? <Regra>A ficha de levantamento está a {d.levantamento.completude.pct} %. O orçamento usa o que lá está; se faltar um elemento, é preferível voltar do que estimar.</Regra> : null}
 
       <Bloco titulo="Método BMG"
@@ -179,20 +186,26 @@ export function PainelOrcamento({ d, irPara }: PropsPainel) {
           ? `Preço = custos próprios ÷ (1 − margem) + subcontratos ÷ (1 − ${fPct(par.margemSub)}). Margem-alvo ${fPct(par.margemAlvo)}, piso ${fPct(par.piso)}. Nível ${c.nivel}: +${fPct(c.uplift_pct, 0)} nos salários. Versão ${c.metodo?.versao} do Método.`
           : `Preço = custos próprios ÷ (1 − margem) + subcontratos ÷ (1 − margem de subcontratos). Nível ${c.nivel}. Versão ${c.metodo?.versao} do Método.`}
         acoes={tem("bmg.metodo.ver") ? <Link to="/edificios/parametros" className="inline-flex h-9 items-center rounded-md border px-3 text-sm font-medium hover:bg-muted">Parâmetros do Método BMG</Link> : null}>
+        <CampoNivelLead d={d} />
+        <div data-alvo={ALVO_INDICADORES} tabIndex={-1} className="rounded-xl focus:outline-none">
         <Tabela>
           <Table aria-label="Custos por serviço">
-            <TableHeader><TableRow><TableHead>Serviço</TableHead><TableHead>Base de cálculo</TableHead>{veCustos ? <><TableHead>Custo próprio / mês</TableHead><TableHead>Subcontratos / mês</TableHead></> : null}</TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Serviço</TableHead><TableHead>Base de cálculo</TableHead>{veCustos ? <><TableHead>Custo próprio / mês</TableHead><TableHead>Subcontratos / mês</TableHead></> : null}{ctl ? <TableHead>Indicadores de controlo</TableHead> : null}</TableRow></TableHeader>
             <TableBody>
               {(c.servicos ?? []).map((s) => (
                 <TableRow key={s.codigo}>
                   <TableCell className="font-semibold">{s.codigo} {s.nome}</TableCell>
                   <TableCell>{s.base}</TableCell>
                   {veCustos ? <><TableCell className="bmg-num">{fEur(s.custo_proprio)}</TableCell><TableCell className="bmg-num">{s.subcontratos ? fEur(s.subcontratos) : "—"}</TableCell></> : null}
+                  {ctl ? <TableCell className="min-w-[240px] align-top" data-controlo={s.codigo}><IndicadoresServico s={ctlDe(s.codigo)} /></TableCell> : null}
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         </Tabela>
+        </div>
+        {ctl ? <p className="text-xs text-muted-foreground">Os indicadores de controlo são só um aviso: não mudam o preço, as cores dos pacotes nem o avanço da lead.</p> : null}
+        {ctl ? <NotaIntervalosReferencia c={ctl} veMetodo={tem("bmg.metodo.ver")} /> : null}
         {!veCustos ? <p className="text-xs text-muted-foreground">Os custos e a margem efetiva só se veem com a permissão de custos.</p> : null}
       </Bloco>
 

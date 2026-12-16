@@ -143,6 +143,42 @@ export interface ContratoPrevisto {
 
 export type MotivoSemOrcamento = "sem_visita" | "sem_metodo" | "metodo_incompleto" | "sem_lead";
 
+/** F2g (20270163610000): o estado de um indicador de controlo face ao intervalo normal do Método. Só aviso. */
+export type EstadoIndicador = "dentro" | "abaixo" | "acima" | "sem_dados";
+
+/** Um indicador de controlo do orçamento (bmg_op_ctl_indicador). `custo` = indicador de custo (só a quem vê custos). */
+export interface IndicadorControlo {
+  chave: string;
+  rotulo: string;
+  valor: number | null;
+  unidade: string;
+  min: number | null;
+  max: number | null;
+  estado: EstadoIndicador;
+  custo: boolean;
+}
+
+export interface ServicoControlo {
+  codigo: "S1" | "S3" | "S4";
+  nome: string;
+  pacote: NivelPacote | null;
+  /** S1 e S3: a soma das zonas da ficha. */
+  area_m2?: number | null;
+  /** S4: horas de presença no posto (sem a cobertura de folgas). */
+  horas_posto_mes?: number | null;
+  /** S4: o subcontrato de segurança noturna, fora do €/h. */
+  seguranca_noturna_mes?: number | null;
+  indicadores: IndicadorControlo[];
+}
+
+/** Os indicadores de controlo do cálculo (chave `controlo`). Os orçamentos congelados antes da F2g não a têm. */
+export interface ControloOrcamento {
+  horas_eti: number | null;
+  /** true = a versão do Método não tem os intervalos e usam-se os de referência. */
+  intervalos_por_omissao: boolean;
+  servicos: ServicoControlo[];
+}
+
 export interface CalculoOrcamento {
   disponivel: boolean;
   motivo: MotivoSemOrcamento | null;
@@ -162,6 +198,8 @@ export interface CalculoOrcamento {
   calculado_em?: string;
   custos_ocultos?: boolean;
   congelado?: boolean;
+  /** F2g: indicadores de controlo (só aviso: não mudam preço, cores nem gates). */
+  controlo?: ControloOrcamento;
 }
 
 /* ------------------------------------------------------------------ a ficha (bmg_ler_lead) ------------------------------------------------------------------ */
@@ -366,6 +404,12 @@ export interface ParametroMetodo {
   minimo: number;
   maximo: number;
   valor: number | null;
+  /** F2g: o valor de referência do catálogo (intervalos de controlo); null nos parâmetros sem referência. */
+  omissao?: number | null;
+  /** F2g: valor ?? omissao (o que o cálculo usa). */
+  valor_efetivo?: number | null;
+  /** F2g: a versão não tem valor e o cálculo usa o de referência. */
+  por_omissao?: boolean;
 }
 
 export interface PacoteDef {

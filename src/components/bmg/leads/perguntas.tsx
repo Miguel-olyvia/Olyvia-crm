@@ -40,6 +40,9 @@ const TIPO: Record<TipoQuest, TipoPergunta> = {
   sim_nao: "sim_nao", numero: "numero", texto: "texto", texto_longo: "area", escolha_unica: "escolha", escolha_multipla: "multipla", data: "data", foto: "foto",
 };
 
+/** A ajuda da pergunta «Nível do edifício» da ficha (F2g: um só nível, o da lead). */
+export const AJUDA_NIVEL_LEAD = "Igual ao nível da lead.";
+
 /** PerguntaQuest (servidor) → DefPergunta (desenho). */
 export function defDe(p: PerguntaQuest): DefPergunta {
   const tipo = TIPO[p.tipo] ?? "texto";
@@ -48,7 +51,8 @@ export function defDe(p: PerguntaQuest): DefPergunta {
     chave: p.chave,
     tipo,
     rotulo: p.rotulo,
-    ajuda: p.ajuda ?? undefined,
+    // F2g: «Nível do edifício» (trans.nivel) é o nível da lead, sincronizado pelo servidor nos dois sentidos.
+    ajuda: [p.ajuda, p.variavel === "trans.nivel" ? AJUDA_NIVEL_LEAD : null].filter(Boolean).join(" ") || undefined,
     obrigatoria: !!p.papel_gate,
     opcoes: tipo === "escolha" || tipo === "multipla" ? opcoes : undefined,
     sugestoes: tipo === "texto" && opcoes.length ? opcoes.map((o) => o.l) : undefined,

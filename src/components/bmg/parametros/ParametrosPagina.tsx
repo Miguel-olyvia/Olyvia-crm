@@ -4,7 +4,8 @@
 // Rascunho → validada → substituída: só o rascunho se edita (bmg.metodo.editar), só a Direção valida (bmg.metodo.validar), uma
 // versão validada não se altera (nova versão = cópia da validada). O servidor decide; erros no toast. F2b (16/12): o separador
 // «Perguntas da lead» abre o editor do questionário das leads (EditorPerguntas). F2e (16/12): «Problemas típicos» abre a biblioteca
-// do diagnóstico (BibliotecaProblemas).
+// do diagnóstico (BibliotecaProblemas). F2g (16/12): o grupo «Intervalos de controlo» (ctl*) com mínimo e máximo lado a lado e o
+// valor de referência quando a versão não tem valor (por_omissao).
 import { useEffect, useId, useMemo, useState, type CSSProperties } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CopyPlus, Eye, ListChecks, Pencil, Stethoscope, Save, ShieldCheck, SlidersHorizontal, Trash2, TriangleAlert } from "lucide-react";
@@ -25,6 +26,15 @@ import {
   COLUNAS_VERSOES, DESCRICAO_AUTOMATICA, PACOTES_METODO, ROTULO_ESTADO_VERSAO, SERVICOS_PACOTE, TOM_ESTADO_VERSAO, valorCampo,
 } from "./regrasParametros";
 
+/** F2g: o grupo dos intervalos de controlo do orçamento (chaves ctl*Min/ctl*Max lado a lado). */
+const GRUPO_INTERVALOS = "Intervalos de controlo";
+/** Pares mínimo > máximo nos intervalos de controlo (o servidor recusa com BMG053). */
+const paresInvertidos = (ps: readonly ParametroMetodo[], v: Record<string, string>): string[] =>
+  ps.filter((p) => /^ctl.+Min$/.test(p.chave)).flatMap((p) => {
+    const a = num(v[p.chave] ?? ""); const b = num(v[p.chave.replace(/Min$/, "Max")] ?? "");
+    return a != null && b != null && a > b ? [p.chave] : [];
+  });
+
 const CAMPO = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm disabled:cursor-not-allowed disabled:opacity-70 read-only:bg-muted/40";
 
 function CampoParametro({ p, valor, aoMudar, editavel }: { p: ParametroMetodo; valor: string; aoMudar: (v: string) => void; editavel: boolean }) {
@@ -35,13 +45,14 @@ function CampoParametro({ p, valor, aoMudar, editavel }: { p: ParametroMetodo; v
     <div className="flex flex-col gap-1" data-parametro={p.chave}>
       <label htmlFor={id} className="text-sm font-medium">{p.rotulo}</label>
       <div className="flex items-center gap-2">
-        <input id={id} type="text" inputMode="decimal" readOnly={!editavel} placeholder="—" value={valor} onChange={(e) => aoMudar(e.target.value)}
+        <input id={id} type="text" inputMode="decimal" readOnly={!editavel} placeholder={p.omissao != null ? valorCampo(p.omissao) : "—"} value={valor} onChange={(e) => aoMudar(e.target.value)}
           aria-invalid={fora || undefined} aria-describedby={`${id}-un`} className={cn(CAMPO, fora && "border-destructive")} />
         <span id={`${id}-un`} className="min-w-[3.5rem] text-sm text-muted-foreground">
           {p.unidade}<span className="sr-only">{` (entre ${p.minimo} e ${p.maximo})`}</span>
         </span>
       </div>
       {fora ? <p className="text-xs font-medium text-destructive">Entre {p.minimo} e {p.maximo}.</p> : null}
+      {p.por_omissao && valor.trim() === "" ? <p className="text-xs text-muted-foreground">Valor de referência: {valorCampo(p.omissao)} {p.unidade}</p> : null}
     </div>
   );
 }
@@ -133,16 +144,28 @@ function Grupos({ versao, editavel }: { versao: VersaoMetodo; editavel: boolean 
     return [...m.entries()];
   }, [versao]);
   const mudados = Object.keys(v).filter((k) => v[k] !== base[k]);
-  const invalido = versao.parametros.some((p) => { const t = v[p.chave] ?? ""; const n = num(t); return t.trim() !== "" && (n == null || n < p.minimo || n > p.maximo); });
+  const invertidos = paresInvertidos(versao.parametros, v);
+  const invalido = invertidos.length > 0 || versao.parametros.some((p) => { const t = v[p.chave] ?? ""; const n = num(t); return t.trim() !== "" && (n == null || n < p.minimo || n > p.maximo); });
 
   return (
     <div className="space-y-3">
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="bmg-parametros-grupos">
         {grupos.map(([g, ps], i) => (
-          <section key={g} aria-label={g} className="bmg-cartao bmg-cascata space-y-3 p-5" style={{ "--i": i } as CSSProperties}>
+          <section key={g} aria-label={g} className={cn("bmg-cartao bmg-cascata space-y-3 p-5", g === GRUPO_INTERVALOS && "md:col-span-2 xl:col-span-3")} style={{ "--i": i } as CSSProperties}>
             <h2 className="text-base font-semibold">{g}</h2>
-            <div className="grid gap-3">
-              {ps.map((p) => <CampoParametro key={p.chave} p={p} valor={v[p.chave] ?? ""} editavel={editavel} aoMudar={(x) => setV((a) => ({ ...a, [p.chave]: x }))} />)}
+            {g === GRUPO_INTERVALOS ? (
+              <p className="text-sm text-muted-foreground">
+                O intervalo normal de cada indicador de controlo do orçamento (só aviso: não muda preços nem o avanço das leads).
+                {ps.some((p) => p.por_omissao) ? " Os campos vazios usam o valor de referência." : ""}
+              </p>
+            ) : null}
+            <div className={cn("grid gap-3", g === GRUPO_INTERVALOS && "sm:grid-cols-2 xl:grid-cols-4")} data-grupo={g === GRUPO_INTERVALOS ? "intervalos" : undefined}>
+              {ps.map((p) => (
+                <div key={p.chave} className={cn(g === GRUPO_INTERVALOS && !/(Min|Max)$/.test(p.chave) && "sm:col-span-2 xl:col-span-4")}>
+                  <CampoParametro p={p} valor={v[p.chave] ?? ""} editavel={editavel} aoMudar={(x) => setV((a) => ({ ...a, [p.chave]: x }))} />
+                  {invertidos.includes(p.chave) ? <p className="mt-1 text-xs font-medium text-destructive" role="alert">O mínimo não pode passar o máximo.</p> : null}
+                </div>
+              ))}
             </div>
           </section>
         ))}
