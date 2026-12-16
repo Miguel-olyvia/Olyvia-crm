@@ -10,7 +10,8 @@ import "./ficha.css";
 export interface Separador<T extends string> {
   id: T;
   rotulo: string;
-  contador?: { n: number; tom: TomContador } | null;
+  /** `rotulo` = o texto para leitores de ecrã (por omissão, o do tom). */
+  contador?: { n: number; tom: TomContador; rotulo?: string } | null;
   escondido?: boolean;
 }
 
@@ -75,7 +76,7 @@ export function Separadores<T extends string>({ rotulo, idBase, itens, valor, ao
             {t.contador ? (
               <span className={cn("bmg-tab-n", t.contador.tom)}>
                 <span aria-hidden="true">{t.contador.n}</span>
-                <span className="sr-only">({TEXTO_CONTADOR[t.contador.tom](t.contador.n)})</span>
+                <span className="sr-only">({t.contador.rotulo ?? TEXTO_CONTADOR[t.contador.tom](t.contador.n)})</span>
               </span>
             ) : null}
           </button>

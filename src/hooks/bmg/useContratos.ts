@@ -19,12 +19,12 @@ const KPIS_VAZIOS: KpisContratos = { ativos: 0, valor_mensal: 0, valor_anual: 0,
  * Todos os contratos que a sessão vê (estado «todos»): o filtro de estado e a pesquisa fazem-se no ecrã, para a lista e os
  * prazos das outras empresas se compararem com a lista completa. KPI e renovações vêm do servidor (não dependem do filtro).
  */
-export function useContratos(filtros: { edificio_id?: string } = {}) {
+export function useContratos(filtros: { edificio_id?: string } = {}, ativo = true) {
   const org = useOrgAtiva();
   const f = { estado: "todos", ...(filtros.edificio_id ? { edificio_id: filtros.edificio_id } : {}) };
   const q = useQuery({
     queryKey: chaveBmg(org, "contratos", f),
-    enabled: !!org,
+    enabled: !!org && ativo,
     ...opcoesLeitura,
     queryFn: async () => {
       const { primeira, itens, total } = await lerTodas<Contrato, PaginaContratos>((limite, offset) =>
@@ -46,7 +46,7 @@ export function useContratos(filtros: { edificio_id?: string } = {}) {
     podeCriar: q.data?.podeCriar ?? false,
     /** Há mais contratos do que MAXIMO_CONTRATOS. */
     incompleta: !!q.data && q.data.itens.length < q.data.total,
-    carregando: q.isLoading,
+    carregando: ativo && q.isLoading,
     emPreparacao: q.isError && emPreparacao(q.error),
     erro: q.isError && !emPreparacao(q.error) ? q.error : null,
     recarregar: q.refetch,

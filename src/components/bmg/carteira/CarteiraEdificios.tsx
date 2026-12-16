@@ -8,6 +8,9 @@
 // - Cartão: fachada sobre céu, anel de ocorrências (✓ sem nenhuma), «Mapa» ao passar o rato (com coordenadas), título que leva à
 //   ficha, tipo · morada, chips de nível e serviços, números. A Lista é o mesmo cartão deitado.
 // «Novo edifício» só na BMGest (tipo_negocio gestao_fm) e com bmg.edificios.editar (BMG007 no servidor).
+// Fase 4 / F3 (cartões do protótipo): «Limpezas em atraso» (bmg_ler_operacao_carteira, só a quem vê a limpeza; senão fica «Alta
+// prioridade») e «Próxima renovação» (a renovação mais próxima dos contratos ativos, bmg_ler_prazos_contratos, só a quem vê
+// contratos ou o FM; senão ficam as «Frações»). O herói conta também os edifícios com limpezas em atraso.
 import { useMemo, useState, type CSSProperties } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Building2, Handshake, LayoutGrid, List, MapPin, Plus, Search, TriangleAlert, Users } from "lucide-react";
@@ -16,12 +19,14 @@ import { FilterPills } from "@/components/frota/inventarioUi";
 import { useCompany } from "@/contexts/CompanyContext";
 import { useOrgContextoAtivo } from "@/hooks/useOrgContexto";
 import { useCarteira } from "@/hooks/bmg/useEdificios";
+import { usePrazosContratos } from "@/hooks/bmg/useContratos";
+import { useOperacaoCarteira } from "@/hooks/bmg/useEquipas";
 import { useOrgAtiva } from "@/hooks/bmg/escritaBmg";
 import { ROTULO_ESTADO_EDIFICIO, type EdificioCarteira, type Servico } from "@/hooks/bmg/tipos";
 import { cn } from "@/lib/utils";
 import {
   AnelPrioridade, BandaHeroi, Barras, Carregando, ChipNivel, ChipServico, EmPreparacao, ErroLeitura, FachadaEdificio, KpiRico, PERM_BMG,
-  Pilha, Segmento, Selo, Vazio, hojeExtenso, useTemBmg,
+  Pilha, Segmento, Selo, Vazio, fData, hojeExtenso, useTemBmg,
 } from "../pecas";
 import { DialogoNovoEdificio } from "./DialogoNovoEdificio";
 
@@ -61,6 +66,16 @@ export function CarteiraEdificios() {
   const { activeCompany } = useCompany();
   const { tipoNegocio } = useOrgContextoAtivo();
   const { edificios, carregando, emPreparacao, erro, recarregar } = useCarteira();
+  const verLimpeza = tem(PERM_BMG.limpezaVer);
+  const verRenovacao = tem(PERM_BMG.contratosVer) || tem(PERM_BMG.faturacaoVerGrupo) || tem(PERM_BMG.fmVer);
+  const operacao = useOperacaoCarteira(org, verLimpeza && !emPreparacao).dados;
+  const { prazos } = usePrazosContratos({ ativo: verRenovacao && !emPreparacao });
+  const atrasoLimpeza = useMemo(() => {
+    const m = new Map<string, number>();
+    if (verLimpeza) for (const x of operacao?.edificios ?? []) if (x.limpeza) m.set(x.edificio_id, Number(x.limpeza.atraso) || 0);
+    return m;
+  }, [operacao, verLimpeza]);
+  const proximaRenovacao = useMemo(() => proximasRenovacoes(prazos), [prazos]);
   const [kpi, setKpi] = useState<Kpi>("todos");
   const [servico, setServico] = useState<FiltroServico>("todos");
   const [empresa, setEmpresa] = useState("todas");
@@ -88,7 +103,8 @@ export function CarteiraEdificios() {
   const totAbertas = edificios.reduce((a, b) => a + abertas(b), 0);
   const totAltas = edificios.reduce((a, b) => a + altas(b), 0);
   const totForaSla = edificios.reduce((a, b) => a + (b.ocorrencias_abertas?.urgente ?? 0), 0);
-  const atencao = edificios.filter((b) => altas(b) > 0).length;
+  const atencao = edificios.filter((b) => altas(b) > 0 || (atrasoLimpeza.get(b.id) ?? 0) > 0).length;
+  const totLimpAtraso = edificios.reduce((a, b) => a + (atrasoLimpeza.get(b.id) ?? 0), 0);
   const porServico = SERVICOS.map((s) => ({ s, n: edificios.filter((b) => b.servicos?.includes(s)).length }));
   const totServicos = porServico.reduce((a, x) => a + x.n, 0);
   const filtrado = kpi !== "todos" || servico !== "todos" || empresa !== "todas" || !!texto.trim();
@@ -96,7 +112,7 @@ export function CarteiraEdificios() {
   const hoje = emPreparacao ? undefined : {
     texto: carregando ? hojeExtenso() : `${hojeExtenso()} · ${atencao
       ? `${plural(atencao, "edifício precisa", "edifícios precisam")} de atenção hoje`
-      : "tudo em ordem nos edifícios"}`,
+      : "tudo em ordem nos edifícios"}${totLimpAtraso ? ` · ${plural(totLimpAtraso, "limpeza em atraso", "limpezas em atraso")}` : ""}`,
     quente: atencao > 0,
   };
 
@@ -154,7 +170,7 @@ export function CarteiraEdificios() {
           <div className="flex flex-wrap gap-3">
             <FilterPills ariaLabel="Serviço" value={servico} onChange={(v) => setServico(v as FiltroServico)} options={[
               { value: "todos", label: "Todos os serviços" }, { value: "manutencao", label: "BM24 · Manutenção" },
-              { value: "limpeza", label: "BMClean · Limpeza" }, { value: "concierge", label: "Concierge" },
+              { value: "limpeza", label: "BMClean · Limpeza" }, { value: "concierge", label: "BMConcierge · Concierge" },
             ]} />
             {empresas.length > 1 ? (
               <FilterPills ariaLabel="Empresa" value={empresa} onChange={setEmpresa} options={[{ value: "todas", label: "Todas as empresas" }, ...empresas]} />
@@ -179,7 +195,12 @@ export function CarteiraEdificios() {
             <Vazio titulo="Nenhum edifício corresponde à pesquisa"><Button type="button" variant="outline" size="sm" onClick={limpar}>Limpar filtros</Button></Vazio>
           ) : (
             <ul className={cn("bmg-grade", vista === "lista" && "lista")} aria-label="Edifícios">
-              {lista.map((b, k) => <li key={b.id} className="flex"><CartaoEdificio b={b} i={k} /></li>)}
+              {lista.map((b, k) => (
+                <li key={b.id} className="flex">
+                  <CartaoEdificio b={b} i={k} limpezasAtraso={verLimpeza && operacao ? atrasoLimpeza.get(b.id) ?? 0 : null}
+                    renovacao={verRenovacao ? proximaRenovacao.get(b.id) ?? "" : null} />
+                </li>
+              ))}
             </ul>
           )}
         </>
@@ -189,10 +210,28 @@ export function CarteiraEdificios() {
   );
 }
 
-const ROTULO_SERVICO_CURTO: Record<Servico, string> = { limpeza: "BMClean", manutencao: "BM24", concierge: "Concierge" };
+const ROTULO_SERVICO_CURTO: Record<Servico, string> = { limpeza: "BMClean", manutencao: "BM24", concierge: "BMConcierge" };
 const TOM = { limpeza: "clean", manutencao: "m24", concierge: "conc" } as const;
 
-function CartaoEdificio({ b, i }: { b: EdificioCarteira; i: number }) {
+/** A renovação mais próxima de cada edifício, entre os contratos ativos (os denunciados terminam, não renovam). */
+export function proximasRenovacoes(prazos: readonly { edificio_id: string; estado: string; renovacao: string | null }[]): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const p of prazos) {
+    if (p.estado !== "ativo" || !p.renovacao) continue;
+    const atual = m.get(p.edificio_id);
+    if (!atual || p.renovacao < atual) m.set(p.edificio_id, p.renovacao);
+  }
+  return m;
+}
+
+function CartaoEdificio({ b, i, limpezasAtraso, renovacao }: {
+  b: EdificioCarteira;
+  i: number;
+  /** null = a sessão não vê a limpeza (fica «Alta prioridade»). */
+  limpezasAtraso: number | null;
+  /** null = a sessão não vê contratos (ficam as «Frações»); "" = sem contrato ativo. */
+  renovacao: string | null;
+}) {
   const ab = abertas(b);
   const al = altas(b);
   const fr = fracoes(b);
@@ -225,8 +264,12 @@ function CartaoEdificio({ b, i }: { b: EdificioCarteira; i: number }) {
         </div>
         <dl className="bmg-ed-num">
           <div className={ab ? "quente" : undefined}><dt>Ocorrências abertas</dt><dd className="bmg-num">{ab}</dd></div>
-          <div className={al ? "mau" : undefined}><dt>Alta prioridade</dt><dd className="bmg-num">{al}</dd></div>
-          <div><dt>Frações</dt><dd className="bmg-num">{fr ?? "—"}</dd></div>
+          {limpezasAtraso != null
+            ? <div className={limpezasAtraso ? "quente" : undefined}><dt>Limpezas em atraso</dt><dd className="bmg-num">{limpezasAtraso}</dd></div>
+            : <div className={al ? "mau" : undefined}><dt>Alta prioridade</dt><dd className="bmg-num">{al}</dd></div>}
+          {renovacao != null
+            ? <div><dt>Próxima renovação</dt><dd className="bmg-num text-[15px]">{renovacao ? fData(renovacao) : "—"}</dd></div>
+            : <div><dt>Frações</dt><dd className="bmg-num">{fr ?? "—"}</dd></div>}
         </dl>
       </div>
     </article>

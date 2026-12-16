@@ -1,6 +1,6 @@
-// BMG-Services (16/12): as regras da Agenda operacional (puras, para os testes). A semana começa à segunda-feira. Por agora a agenda
-// só tem as ocorrências por resolver com responsável (fase 1); turnos, limpezas, revisões e inspeções chegam na fase 4. Regra do
-// protótipo (blocosSemana): o bloco vai para o dia em que a ocorrência foi registada; se foi registada antes desta semana e a
+// BMG-Services (16/12): as regras da Agenda operacional (puras, para os testes). A semana começa à segunda-feira. Desde a fase 4 os
+// blocos vêm do servidor (bmg_ler_agenda); daqui usam-se os dias da semana e os cabeçalhos. blocosDaSemana/pessoasDaAgenda ficam
+// como referência da regra da fase 1 (protótipo, blocosSemana): o bloco vai para o dia em que a ocorrência foi registada; se foi registada antes desta semana e a
 // semana mostrada é a de hoje, vai para hoje (ainda está por fazer). «Em atraso» = prazo de resposta (sla_limite) já passado.
 import type { OcorrenciaResumo } from "@/hooks/bmg/tipos";
 

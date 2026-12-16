@@ -3,6 +3,7 @@
 // «Hoje neste espaço» (pessoasHoje) e a ordem das ocorrências (ordemOc). Só lê o que a ficha (bmg_ler_edificio) já traz.
 import { diasAte } from "@/hooks/bmg/useEquipamentos";
 import type { Equipamento, FichaEdificio, Inspecao, OcorrenciaResumo, Prioridade } from "@/hooks/bmg/tipos";
+import type { DeServicoHoje, LeituraConcierge, LeituraConsumiveis, LeituraLimpeza, TarefaLimpeza } from "@/hooks/bmg/tiposF4";
 
 const PESO_PRIO: Record<Prioridade, number> = { alta: 0, media: 1, baixa: 2 };
 
@@ -60,12 +61,58 @@ export function contadoresSeparadores(f: Pick<FichaEdificio, "ocorrencias" | "eq
 
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
-/** A linha «Hoje» do herói: ocorrências abertas e (com manutenção) revisões em atraso. */
-export function textoHoje(f: Pick<FichaEdificio, "ocorrencias" | "equipamentos">, hoje?: Date): { texto: string; quente: boolean } {
+/** O que a fase 4 acrescenta à linha «Hoje»: limpezas em atraso (BMClean) e encomendas na portaria (BMConcierge). */
+export interface HojeOperacao { limpezasAtraso?: number | null; encomendas?: number | null }
+
+/** A linha «Hoje» do herói: ocorrências abertas, revisões em atraso, limpezas em atraso e encomendas na portaria. */
+export function textoHoje(f: Pick<FichaEdificio, "ocorrencias" | "equipamentos">, hoje?: Date, extra: HojeOperacao = {}): { texto: string; quente: boolean } {
   const ab = (f.ocorrencias ?? []).filter((o) => o.estado !== "resolvida").length;
   const at = (f.equipamentos ?? []).filter((e) => revisaoEmAtraso(e, hoje)).length;
-  const partes = [ab ? plural(ab, "ocorrência aberta", "ocorrências abertas") : "sem ocorrências abertas", at ? plural(at, "revisão em atraso", "revisões em atraso") : ""];
-  return { texto: partes.filter(Boolean).join(" · "), quente: ab > 0 || at > 0 };
+  const la = Math.max(0, Number(extra.limpezasAtraso) || 0);
+  const en = Math.max(0, Number(extra.encomendas) || 0);
+  const partes = [
+    ab ? plural(ab, "ocorrência aberta", "ocorrências abertas") : "sem ocorrências abertas",
+    at ? plural(at, "revisão em atraso", "revisões em atraso") : "",
+    la ? plural(la, "limpeza em atraso", "limpezas em atraso") : "",
+    en ? plural(en, "encomenda na portaria", "encomendas na portaria") : "",
+  ];
+  return { texto: partes.filter(Boolean).join(" · "), quente: ab > 0 || at > 0 || la > 0 };
+}
+
+/** Os contadores dos separadores da fase 4 e da F3 (vEdificio do protótipo): Limpeza (em atraso, âmbar; senão o total),
+ *  Consumíveis (abaixo do mínimo, âmbar), Concierge (encomendas por entregar) e Contratos (quantos). Sem acesso: sem contador. */
+export type SeparadorOperacao = "limpeza" | "consumiveis" | "concierge" | "contratos";
+export function contadoresOperacao(x: {
+  limpeza?: Pick<LeituraLimpeza, "ver" | "resumo"> | null;
+  consumiveis?: Pick<LeituraConsumiveis, "ver" | "n_abaixo"> | null;
+  concierge?: Pick<LeituraConcierge, "ver" | "encomendas"> | null;
+  contratos?: number | null;
+}): Partial<Record<SeparadorOperacao, { n: number; tom: TomContador; rotulo: string }>> {
+  const r: Partial<Record<SeparadorOperacao, { n: number; tom: TomContador; rotulo: string }>> = {};
+  if (x.limpeza?.ver) {
+    const at = Number(x.limpeza.resumo?.atraso) || 0, tot = Number(x.limpeza.resumo?.total) || 0;
+    r.limpeza = at ? { n: at, tom: "quente", rotulo: plural(at, "limpeza em atraso", "limpezas em atraso") } : { n: tot, tom: "suave", rotulo: plural(tot, "tarefa", "tarefas") };
+  }
+  const bx = x.consumiveis?.ver ? Number(x.consumiveis.n_abaixo) || 0 : 0;
+  if (bx) r.consumiveis = { n: bx, tom: "quente", rotulo: plural(bx, "artigo abaixo do mínimo", "artigos abaixo do mínimo") };
+  const en = x.concierge?.ver ? x.concierge.encomendas?.por_entregar?.length ?? 0 : 0;
+  if (en) r.concierge = { n: en, tom: "suave", rotulo: plural(en, "encomenda por entregar", "encomendas por entregar") };
+  if (x.contratos != null) r.contratos = { n: x.contratos, tom: "suave", rotulo: plural(x.contratos, "contrato", "contratos") };
+  return r;
+}
+
+/** «Joaquim, Marta»: o primeiro nome de quem está de serviço hoje na portaria (sem repetir; turnos sem pessoa ficam de fora). */
+export function nomesDeServico(l: readonly Pick<DeServicoHoje, "pessoa_id" | "nome" | "primeiro_nome">[] | null | undefined): string {
+  const vistos = new Set<string>();
+  const nomes: string[] = [];
+  for (const t of l ?? []) {
+    const n = (t.primeiro_nome?.trim() || t.nome?.trim().split(/\s+/)[0] || "").trim();
+    const chave = t.pessoa_id ?? n;
+    if (!n || vistos.has(chave)) continue;
+    vistos.add(chave);
+    nomes.push(n);
+  }
+  return nomes.join(", ");
 }
 
 export interface PessoaHoje {
@@ -75,11 +122,19 @@ export interface PessoaHoje {
   tarefas: string[];
 }
 
+/** O que a fase 4 acrescenta a «Hoje neste espaço»: as limpezas do espaço e (no rés-do-chão) quem está de serviço na portaria. */
+export interface ExtraPessoasHoje {
+  limpezas?: readonly TarefaLimpeza[];
+  deServico?: readonly DeServicoHoje[];
+  empresaPortaria?: string | null;
+  espacoTipo?: string | null;
+}
+
 /**
- * «Hoje neste espaço» (pessoasHoje do protótipo, sem limpezas nem turnos da portaria, que são da fase 4): os responsáveis das
- * ocorrências abertas do espaço e os técnicos com revisão nos próximos 7 dias (ou já em atraso).
+ * «Hoje neste espaço» (pessoasHoje do protótipo): os responsáveis das limpezas do espaço para hoje ou em atraso, das ocorrências
+ * abertas do espaço, os técnicos com revisão nos próximos 7 dias (ou já em atraso) e, no rés-do-chão, a portaria de hoje.
  */
-export function pessoasHoje(espacoId: string, f: Pick<FichaEdificio, "ocorrencias" | "equipamentos">, hoje?: Date): PessoaHoje[] {
+export function pessoasHoje(espacoId: string, f: Pick<FichaEdificio, "ocorrencias" | "equipamentos">, hoje?: Date, extra: ExtraPessoasHoje = {}): PessoaHoje[] {
   const m = new Map<string, PessoaHoje>();
   const add = (id: string | null, nome: string | null, empresa: string | null, tarefa: string) => {
     if (!nome) return;
@@ -88,12 +143,18 @@ export function pessoasHoje(espacoId: string, f: Pick<FichaEdificio, "ocorrencia
     p.tarefas.push(tarefa);
     m.set(chave, p);
   };
+  for (const l of extra.limpezas ?? []) {
+    if (l.espaco_id === espacoId && l.estado !== "em_dia") add(l.responsavel_pessoa_id, l.responsavel_nome, l.empresa, l.tarefa);
+  }
   for (const o of ordemOcorrencias(f.ocorrencias ?? [])) {
     if (o.espaco_id === espacoId && o.estado !== "resolvida") add(o.responsavel_pessoa_id, o.responsavel_nome, o.empresa, `Ocorrência: ${o.titulo}`);
   }
   for (const e of f.equipamentos ?? []) {
     const d = diasAte(e.proxima_revisao, hoje);
     if (e.espaco_id === espacoId && d !== null && d <= 7) add(e.tecnico_pessoa_id, e.tecnico_nome, e.empresa, `Revisão: ${e.nome}`);
+  }
+  if (extra.espacoTipo === "rc") {
+    for (const t of extra.deServico ?? []) add(t.pessoa_id, t.nome, extra.empresaPortaria ?? "BMConcierge", `Portaria ${t.hora_inicio}–${t.hora_fim}`);
   }
   return [...m.values()];
 }

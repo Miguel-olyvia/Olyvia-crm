@@ -1,12 +1,12 @@
 // BMG-Services (fase 1): a banda de herói da ficha do edifício (hero-ed do protótipo): «tipo · zona · construído em …», nome e
 // morada; chips de nível, modelo, empresa gestora e serviços; «Ver na rua (Street View)» e «Ver no mapa» (em cima, à direita) só com
 // coordenadas;
-// a linha «Hoje: …» e os números em vidro (Pisos, Caves, Frações, Cliente, Gestor FM); a fachada SVG à direita.
+// a linha «Hoje: …» (ocorrências, revisões, limpezas em atraso e encomendas na portaria, estas só a quem vê a área) e os números em vidro (Pisos, Caves, Frações, Cliente, Gestor FM); a fachada SVG à direita.
 // «Material debitado» fica de fora: a ficha (bmg_ler_edificio) ainda não traz a soma do custo do material.
 import { Footprints, MapPinned } from "lucide-react";
 import { ROTULO_ESTADO_EDIFICIO, type FichaEdificio } from "@/hooks/bmg/tipos";
 import { ChipEmpresa, ChipNivel, ChipServico, FachadaEdificio, LinhaHoje, Selo } from "../pecas";
-import { enderecosMapa, textoHoje } from "./regrasFicha";
+import { enderecosMapa, textoHoje, type HojeOperacao } from "./regrasFicha";
 import "./ficha.css";
 
 const inteiro = (v: unknown): number => { const n = parseInt(String(v ?? ""), 10); return Number.isFinite(n) ? n : 0; };
@@ -26,13 +26,13 @@ export function numerosHeroi(f: FichaEdificio): { rotulo: string; valor: string 
   ];
 }
 
-export function HeroiEdificio({ ficha }: { ficha: FichaEdificio }) {
+export function HeroiEdificio({ ficha, hojeOperacao }: { ficha: FichaEdificio; hojeOperacao?: HojeOperacao }) {
   const b = ficha.edificio;
   const ano = b.maquete?.ano;
   const sobre = [b.tipo, b.zona || "Lisboa"].filter(Boolean).join(" · ") + (ano ? ` · construído em ${ano}` : "");
   const gestora = b.dono_nome_curto ?? (ficha.empresas ?? []).find((e) => e.papel === "gestor")?.nome_curto ?? null;
   const mapa = enderecosMapa(b.lat, b.lng);
-  const hoje = textoHoje(ficha);
+  const hoje = textoHoje(ficha, undefined, hojeOperacao);
   return (
     <section className="bmg-heroi bmg-heroi-ed bmg-entra" aria-labelledby="bmg-ed-titulo">
       <div className="bmg-heroi-malha" aria-hidden="true" />

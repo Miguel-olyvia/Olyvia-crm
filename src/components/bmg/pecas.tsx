@@ -31,6 +31,19 @@ export const PERM_BMG = {
   manutencaoVer: "bmg.manutencao.ver",
   manutencaoEditar: "bmg.manutencao.editar",
   custosVer: "bmg.custos.ver",
+  // fase 3 e fase 4 (20270162000000, 20270164000000)
+  contratosVer: "bmg.contratos.ver",
+  faturacaoVerGrupo: "bmg.faturacao.ver_grupo",
+  limpezaVer: "bmg.limpeza.ver",
+  limpezaEditar: "bmg.limpeza.editar",
+  limpezaRegistar: "bmg.limpeza.registar",
+  conciergeVer: "bmg.concierge.ver",
+  conciergeEditar: "bmg.concierge.editar",
+  conciergeRegistar: "bmg.concierge.registar",
+  fmVer: "bmg.fm.ver",
+  fmEditar: "bmg.fm.editar",
+  equipasVer: "bmg.equipas.ver",
+  equipasEditar: "bmg.equipas.editar",
 } as const;
 
 /** Tem a permissão (falso enquanto as permissões carregam). */

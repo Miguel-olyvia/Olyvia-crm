@@ -1,5 +1,6 @@
 // BMG-Services (fase 1): a ficha do edifício (/edificios/:id), fiel ao protótipo aprovado (vault/olyvia-edificios, vEdificio):
-// a banda de herói, os separadores com contador (Maquete 3D, Corte, Ocorrências, Manutenção, Dados — os da fase 1) e, na Maquete
+// a banda de herói, os separadores com contador (Maquete 3D, Corte, Ocorrências, FM, Limpeza, Consumíveis, Manutenção, Concierge,
+// Contratos e Dados; os da fase 4 e Contratos só a quem tem a permissão de ver a área) e, na Maquete
 // e no Corte, o painel «O que se passa hoje», o painel do espaço escolhido e os «Espaços do edifício». O separador fica no endereço
 // (?separador=, «espacos» antigo leva a Dados), a ocorrência aberta também (?ocorrencia=). O 3D só se carrega no separador Maquete.
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -7,6 +8,9 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { docTabId, docTabPanelId } from "@/components/inventory/DocumentSheet";
 import { useEdificio } from "@/hooks/bmg/useEdificios";
+import { useContratos } from "@/hooks/bmg/useContratos";
+import { useConcierge } from "@/hooks/bmg/useConcierge";
+import { useConsumiveis, useLimpeza, useLimpezaFeita } from "@/hooks/bmg/useLimpeza";
 import { espacosOrdenados } from "@/hooks/bmg/useEspacos";
 import type { Equipamento, Espaco, FichaEdificio as Ficha } from "@/hooks/bmg/tipos";
 import { MaqueteSegura } from "@/components/bmg/maquete/MaqueteSegura";
@@ -17,16 +21,21 @@ import { FormOcorrencia } from "../ocorrencias/FormOcorrencia";
 import { FiguraCorte } from "./CorteEdificio";
 import { HeroiEdificio } from "./HeroiEdificio";
 import { ListaEspacosBotoes, PainelEspaco, PainelResumo } from "./PaineisEdificio";
-import { contadoresSeparadores } from "./regrasFicha";
+import { contadoresOperacao, contadoresSeparadores } from "./regrasFicha";
 import { Separadores } from "./Separadores";
 import { SeparadorDados } from "./SeparadorDados";
 import { FormEspaco } from "./SeparadorEspacos";
 import { FormEquipamento, SeparadorManutencao } from "./SeparadorManutencao";
 import { SeparadorOcorrencias } from "./SeparadorOcorrencias";
+import { SeparadorConcierge } from "./SeparadorConcierge";
+import { SeparadorConsumiveis } from "./SeparadorConsumiveis";
+import { SeparadorContratos } from "./SeparadorContratos";
+import { SeparadorFm } from "./SeparadorFm";
+import { SeparadorLimpeza } from "./SeparadorLimpeza";
 import "./ficha.css";
 
-type Sep = "maquete" | "corte" | "ocorrencias" | "manutencao" | "dados";
-const SEPARADORES: readonly Sep[] = ["maquete", "corte", "ocorrencias", "manutencao", "dados"];
+type Sep = "maquete" | "corte" | "ocorrencias" | "fm" | "limpeza" | "consumiveis" | "manutencao" | "concierge" | "contratos" | "dados";
+const SEPARADORES: readonly Sep[] = ["maquete", "corte", "ocorrencias", "fm", "limpeza", "consumiveis", "manutencao", "concierge", "contratos", "dados"];
 const ID_BASE = "bmg-edificio";
 
 /** O separador do endereço; «espacos» (antes um separador próprio) abre Dados, onde os espaços estão agora. */
@@ -56,12 +65,25 @@ export function FichaEdificio() {
   const [params, setParams] = useSearchParams();
   const tem = useTemBmg();
   const { ficha, carregando, emPreparacao, erro, recarregar } = useEdificio(id);
-  const sep = separadorDoEndereco(params.get("separador"));
+  const sepEndereco = separadorDoEndereco(params.get("separador"));
   const ocorrencia = params.get("ocorrencia");
   const [espacoSel, setEspacoSel] = useState<string | null>(null);
   const [nova, setNova] = useState<{ espaco: string | null } | null>(null);
   const [formEspaco, setFormEspaco] = useState<Partial<Espaco> | null>(null);
   const [formEq, setFormEq] = useState<Partial<Equipamento> | null>(null);
+  // fase 4 e contratos: só se lê a área que a sessão pode ver (o servidor volta a decidir e devolve `ver`)
+  const verLimpeza = tem(PERM_BMG.limpezaVer);
+  const verConcierge = tem(PERM_BMG.conciergeVer);
+  const verFm = tem(PERM_BMG.fmVer);
+  const verContratos = tem(PERM_BMG.contratosVer) || tem(PERM_BMG.faturacaoVerGrupo) || verFm;
+  const limpeza = useLimpeza(id, verLimpeza).dados;
+  const consumiveis = useConsumiveis(id, verLimpeza).dados;
+  const concierge = useConcierge(id, verConcierge).dados;
+  const contratos = useContratos({ edificio_id: id }, verContratos);
+  const feita = useLimpezaFeita();
+  /** Um separador escondido (sem permissão) no endereço abre a Maquete. */
+  const escondidoF4: Partial<Record<Sep, boolean>> = { fm: !verFm, limpeza: !verLimpeza, consumiveis: !verLimpeza, concierge: !verConcierge, contratos: !verContratos };
+  const sep: Sep = escondidoF4[sepEndereco] ? "maquete" : sepEndereco;
 
   const mudar = (chaves: Record<string, string | null>) => {
     const n = new URLSearchParams(params);
@@ -91,6 +113,11 @@ export function FichaEdificio() {
   const verManutencao = tem(PERM_BMG.manutencaoVer);
   const temManut = !!(ficha.equipamentos?.length || ficha.inspecoes?.length);
   const contadores = contadoresSeparadores(ficha);
+  const contOp = contadoresOperacao({
+    limpeza, consumiveis, concierge,
+    contratos: verContratos && !contratos.carregando && !contratos.emPreparacao ? contratos.contratos.filter((c) => c.edificio_id === b.id).length : null,
+  });
+  const hojeOp = { limpezasAtraso: limpeza?.ver ? limpeza.resumo?.atraso ?? 0 : null, encomendas: concierge?.ver ? concierge.encomendas?.por_entregar?.length ?? 0 : null };
   const espacoEscolhido = espacoSel ? espacos.find((s) => s.id === espacoSel) ?? null : null;
   const escolher = (s: string) => setEspacoSel((x) => (x === s ? null : s));
   const podeEquip = !!perm?.editar_manutencao && (perm?.orgs_editar_manutencao?.length ?? 0) > 0;
@@ -102,18 +129,23 @@ export function FichaEdificio() {
   const listaEspacos = <ListaEspacosBotoes espacos={espacos} ficha={ficha} selecionado={espacoSel} aoEscolher={escolher} />;
   const resumo = (sobre3d: boolean) => (
     <PainelResumo ficha={ficha} espacos={espacos} verManutencao={verManutencao || temManut} sobre3d={sobre3d}
-      aoEscolherEspaco={(s) => setEspacoSel(s)} aoAbrirOcorrencia={(o) => abrirOc(o)} />
+      aoEscolherEspaco={(s) => setEspacoSel(s)} aoAbrirOcorrencia={(o) => abrirOc(o)} limpeza={limpeza} concierge={concierge} />
   );
 
   return (
     <div className="space-y-0" data-testid="bmg-ficha-edificio">
       <div className="mb-3"><Voltar /></div>
-      <HeroiEdificio ficha={ficha} />
+      <HeroiEdificio ficha={ficha} hojeOperacao={hojeOp} />
       <Separadores<Sep> rotulo="Secções do edifício" idBase={ID_BASE} valor={sep} aoMudar={irSep} itens={[
         { id: "maquete", rotulo: "Maquete 3D" },
         { id: "corte", rotulo: "Corte" },
         { id: "ocorrencias", rotulo: "Ocorrências", contador: contadores.ocorrencias ?? null },
+        { id: "fm", rotulo: "FM", escondido: !verFm },
+        { id: "limpeza", rotulo: "Limpeza", contador: contOp.limpeza ?? null, escondido: !verLimpeza },
+        { id: "consumiveis", rotulo: "Consumíveis", contador: contOp.consumiveis ?? null, escondido: !verLimpeza },
         { id: "manutencao", rotulo: "Manutenção", contador: contadores.manutencao ?? null, escondido: !verManutencao && !temManut },
+        { id: "concierge", rotulo: "Concierge", contador: contOp.concierge ?? null, escondido: !verConcierge },
+        { id: "contratos", rotulo: "Contratos", contador: contOp.contratos ?? null, escondido: !verContratos },
         { id: "dados", rotulo: "Dados" },
       ]} />
       <div role="tabpanel" id={docTabPanelId(ID_BASE, sep)} aria-labelledby={docTabId(ID_BASE, sep)} tabIndex={-1} className="bmg-entra focus:outline-none" key={sep}>
@@ -143,6 +175,16 @@ export function FichaEdificio() {
           <SeparadorOcorrencias ficha={ficha} aoAbrir={(o) => abrirOc(o)} aoNova={perm?.criar_ocorrencia ? () => setNova({ espaco: null }) : undefined} />
         ) : sep === "manutencao" ? (
           <SeparadorManutencao ficha={ficha} verCustos={tem(PERM_BMG.custosVer)} />
+        ) : sep === "fm" && verFm ? (
+          <SeparadorFm ficha={ficha} />
+        ) : sep === "limpeza" && verLimpeza ? (
+          <SeparadorLimpeza ficha={ficha} />
+        ) : sep === "consumiveis" && verLimpeza ? (
+          <SeparadorConsumiveis ficha={ficha} />
+        ) : sep === "concierge" && verConcierge ? (
+          <SeparadorConcierge ficha={ficha} />
+        ) : sep === "contratos" && verContratos ? (
+          <SeparadorContratos ficha={ficha} verPrazos={verFm || tem(PERM_BMG.faturacaoVerGrupo)} />
         ) : (
           <SeparadorDados ficha={ficha} aoVerNaMaquete={(s) => { setEspacoSel(s); irSep("maquete"); }} />
         )}
@@ -158,6 +200,9 @@ export function FichaEdificio() {
           aoNovoEquipamento={podeEquip ? () => setFormEq({ espaco_id: espacoEscolhido.id }) : undefined}
           aoEditarEspaco={perm?.editar_espacos ? () => setFormEspaco(espacoEscolhido) : undefined}
           aoAbrirEquipamento={podeEquip ? (q) => setFormEq((ficha.equipamentos ?? []).find((x) => x.id === q) ?? null) : undefined}
+          limpeza={limpeza}
+          concierge={concierge}
+          aoLimpezaFeita={(t) => feita.mutate({ tarefa: t })}
         />
       ) : null}
       {ocorrencia ? <FichaOcorrencia key={ocorrencia} id={ocorrencia} verCustos={tem(PERM_BMG.custosVer)} aoFechar={() => abrirOc(null)} /> : null}

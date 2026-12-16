@@ -6,7 +6,10 @@ import { MemoryRouter } from "react-router-dom";
 import type { EdificioCarteira } from "@/hooks/bmg/tipos";
 import { CarteiraEdificios } from "./CarteiraEdificios";
 
-const estado = vi.hoisted(() => ({ edificios: [] as unknown[], tipo: "gestao_fm" as string | null, perms: ["bmg.edificios.editar"] }));
+const estado = vi.hoisted(() => ({
+  edificios: [] as unknown[], tipo: "gestao_fm" as string | null, perms: ["bmg.edificios.editar"],
+  operacao: null as unknown, prazos: [] as unknown[],
+}));
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: "o1", name: "BMGest, Lda" } }) }));
@@ -15,6 +18,12 @@ vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ loading: fal
 vi.mock("@/hooks/bmg/useEdificios", () => ({
   useCarteira: () => ({ edificios: estado.edificios, total: estado.edificios.length, carregando: false, emPreparacao: false, erro: null, recarregar: vi.fn() }),
   useGuardarEdificio: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock("@/hooks/bmg/useEquipas", () => ({
+  useOperacaoCarteira: (_o: unknown, ativo = true) => ({ dados: ativo ? estado.operacao : undefined, carregando: false, emPreparacao: false, erro: null, recarregar: vi.fn() }),
+}));
+vi.mock("@/hooks/bmg/useContratos", () => ({
+  usePrazosContratos: ({ ativo = true }: { ativo?: boolean }) => ({ prazos: ativo ? estado.prazos : [], carregando: false, emPreparacao: false, erro: null }),
 }));
 
 const ed = (p: Partial<EdificioCarteira>): EdificioCarteira => ({
@@ -31,6 +40,8 @@ beforeEach(() => {
   localStorage.clear();
   estado.tipo = "gestao_fm";
   estado.perms = ["bmg.edificios.editar"];
+  estado.operacao = null;
+  estado.prazos = [];
   estado.edificios = [
     ed({ id: "a", nome: "Alfa", ocorrencias_abertas: { total: 3, urgente: 1, alta: 2 } }),
     ed({ id: "b", nome: "Beta", zona: "Alvalade", lat: null, lng: null, servicos: ["manutencao"], nivel: "Luxury" }),
@@ -83,5 +94,26 @@ describe("CarteiraEdificios", () => {
     expect(screen.getByText("BM24 · edifícios onde trabalhamos")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Novo edifício/ })).toBeNull();
     expect(screen.getByText(/tudo em ordem nos edifícios/)).toBeTruthy();
+  });
+
+  it("fase 4 / F3: «Limpezas em atraso» e «Próxima renovação» nos cartões e no herói, só com permissão", () => {
+    estado.operacao = { edificios: [{ edificio_id: "b", nome: "Beta", concierge: false, gestor_nome: null, limpeza: { atraso: 2, hoje: 1, total: 5 }, consumiveis_abaixo: 0, encomendas_por_entregar: 0, backlog_aberto: 0, prazos_alerta: 0 }] };
+    estado.prazos = [
+      { edificio_id: "a", estado: "ativo", renovacao: "2027-03-01" },
+      { edificio_id: "a", estado: "ativo", renovacao: "2027-01-15" },
+      { edificio_id: "a", estado: "denunciado", renovacao: "2026-12-20" },
+    ];
+    desenhar();
+    expect(screen.queryByText("Limpezas em atraso")).toBeNull();
+    expect(screen.queryByText("Próxima renovação")).toBeNull();
+    cleanup();
+    estado.perms = ["bmg.edificios.editar", "bmg.limpeza.ver", "bmg.contratos.ver"];
+    desenhar();
+    const cartoes = screen.getAllByRole("article");
+    expect(within(cartoes[0]!).getByText("15/01/2027")).toBeTruthy();
+    expect(within(cartoes[1]!).getByText("Limpezas em atraso").nextSibling?.textContent).toBe("2");
+    expect(within(cartoes[1]!).getByText("Próxima renovação").nextSibling?.textContent).toBe("—");
+    expect(screen.getByText(/2 limpezas em atraso/)).toBeTruthy();
+    expect(screen.getByText(/2 edifícios precisam de atenção hoje/)).toBeTruthy();
   });
 });

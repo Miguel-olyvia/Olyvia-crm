@@ -248,3 +248,45 @@
 .bmg-mod .bmg-pin3d.p-alta { color: #c4224a; } .bmg-mod .bmg-pin3d.p-media { color: #e3a008; } .bmg-mod .bmg-pin3d.p-baixa { color: #4462ff; }
 .bmg-mod .bmg-pin3d:focus-visible { outline: 0; box-shadow: 0 0 0 3px #fff, 0 0 0 6px #4462ff; }
 @media (prefers-reduced-motion: reduce) { .bmg-mod .bmg-pin3d::before { animation: none; opacity: 0.3; transform: scale(1.6); } }
+
+/* ---------- fase 4: faixa de calor da limpeza, mini-KPI, semana de turnos, carga (faixaLimpeza, kpi-mini, semana do protótipo) ---------- */
+.bmg-mod .bmg-faixa { display: grid; grid-template-columns: 1.4fr repeat(14, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 10px; list-style: none; border-radius: var(--bmg-r-dlg, 18px); background: hsl(var(--card)); border: 1px solid hsl(var(--border)); box-shadow: var(--bmg-sh-1); }
+.bmg-mod .bmg-fl { display: grid; place-items: center; gap: 2px; padding: 8px 2px; border-radius: 10px; min-width: 0; transition: transform 0.15s; }
+.bmg-mod .bmg-fl:hover { transform: translateY(-2px); }
+.bmg-mod .bmg-fl b { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.bmg-mod .bmg-fl span { max-width: 100%; overflow: hidden; font-size: 10.5px; white-space: nowrap; text-overflow: ellipsis; opacity: 0.85; }
+.bmg-mod .bmg-fl.nv-0 { background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-fl.nv-1 { background: hsla(150, 65%, 45%, 0.16); color: hsl(152 60% 26%); }
+.bmg-mod .bmg-fl.nv-2 { background: hsla(150, 65%, 42%, 0.32); color: hsl(152 65% 22%); }
+.bmg-mod .bmg-fl.nv-3 { background: hsla(150, 60%, 40%, 0.55); color: hsl(150 70% 14%); }
+.bmg-mod .bmg-fl.nv-4 { background: hsl(150 62% 30%); color: #fff; }
+.dark .bmg-mod .bmg-fl:is(.nv-1, .nv-2) { color: hsl(150 55% 70%); }
+.dark .bmg-mod .bmg-fl.nv-3 { color: #fff; }
+.bmg-mod .bmg-fl.at.nv-4 { background: linear-gradient(135deg, hsl(350 75% 42%), hsl(15 80% 42%)); color: #fff; }
+.bmg-mod .bmg-fl.hoje { box-shadow: inset 0 0 0 2px #4462ff; }
+@media (max-width: 900px) { .bmg-mod .bmg-faixa { grid-template-columns: repeat(7, minmax(0, 1fr)); } .bmg-mod .bmg-fl.at { grid-column: 1 / -1; } }
+
+.bmg-mod .bmg-kpi-mini { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin: 0; }
+.bmg-mod .bmg-kpi-mini > div { display: grid; gap: 4px; padding: 12px; border-radius: 14px; background: hsl(var(--muted)); }
+.bmg-mod .bmg-kpi-mini dt { font-size: 13px; color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-kpi-mini dd { margin: 0; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bmg-mod .bmg-kpi-mini .ok dd { color: hsl(152 60% 30%); }
+.bmg-mod .bmg-kpi-mini .mal dd { color: var(--bmg-bad, #c4224a); }
+.dark .bmg-mod .bmg-kpi-mini .ok dd { color: hsl(150 55% 62%); }
+
+.bmg-mod .bmg-semana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+@media (max-width: 1100px) { .bmg-mod .bmg-semana { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
+.bmg-mod .bmg-dia { display: grid; align-content: start; gap: 6px; padding: 10px; border-radius: 16px; background: hsl(var(--muted)); }
+.bmg-mod .bmg-dia.hoje { box-shadow: inset 0 0 0 2px #4462ff; }
+.bmg-mod .bmg-dia h3 { font-size: 15px; font-weight: 600; }
+.bmg-mod .bmg-turno { display: grid; gap: 2px; width: 100%; min-height: 44px; padding: 8px 10px; border-radius: 10px; background: hsl(var(--card)); border: 1px solid hsl(var(--border)); font-size: 14px; text-align: left; }
+.bmg-mod button.bmg-turno { cursor: pointer; }
+.bmg-mod button.bmg-turno:hover { border-color: rgba(68, 98, 255, 0.35); }
+.bmg-mod .bmg-turno span { color: hsl(var(--muted-foreground)); }
+
+.bmg-mod .bmg-carga { display: grid; gap: 4px; }
+.bmg-mod .bmg-carga > span { font-size: 14px; color: hsl(var(--muted-foreground)); }
+.bmg-mod .bmg-carga-barra { height: 10px; overflow: hidden; border-radius: 999px; background: hsl(var(--muted)); }
+.bmg-mod .bmg-carga-barra i { display: block; height: 100%; border-radius: 999px; background: #4462ff; transition: width 0.6s ease; }
+.bmg-mod .bmg-carga-barra i.alto { background: hsl(38 92% 50%); }
+.bmg-mod .bmg-riscado { text-decoration: line-through; opacity: 0.7; }
