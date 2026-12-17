@@ -6,12 +6,14 @@
 //  - o equipamento é do mesmo edifício e da mesma empresa;
 //  - editar não muda o edifício, a empresa nem o estado (o estado muda-se nos botões da ocorrência);
 //  - título obrigatório ≤ 200; SLA inteiro 1–720 (vazio = sem SLA); extra ≥ 0, com vírgula decimal.
-// As peças de secção/campo (form/SecaoForm) deixam acrescentar na fase 2, na secção certa, quem reportou, a data de deteção, a
-// categoria, o impacto, o acesso e as fotografias.
+// 20270166300000: na secção 1 a categoria, o impacto, a data/hora de deteção e quem reportou; na 2 o acesso ao local; a secção 4
+// tem as fotografias (criar: ficam em fila e carregam depois do registo, com o id devolvido; editar: carregam já). Criar envia só os
+// campos de detalhe preenchidos; editar envia só os que mudaram (form/detalhe.ts). Carregar fotografias = executar ou editar na
+// empresa executora — o técnico (só executar) vê o formulário só para leitura, mas carrega fotografias.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  CalendarCheck2, CircleArrowDown, ConciergeBell, Euro, FileText, Globe, Lock, MapPin, MessageSquarePlus, Phone, Siren, TriangleAlert,
-  UsersRound, Wrench, type LucideIcon,
+  CalendarCheck2, Camera, CircleArrowDown, ConciergeBell, Euro, FileText, Globe, Lock, MapPin, MessageSquarePlus, Phone, Siren, TriangleAlert,
+  UserRound, UsersRound, Wrench, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -22,13 +24,21 @@ import { Textarea } from "@/components/ui/textarea";
 import { Alerta } from "@/components/frota/campos";
 import { cn } from "@/lib/utils";
 import { useCarteira, useEdificio } from "@/hooks/bmg/useEdificios";
-import { useCriarOcorrencia, useEditarOcorrencia, usePessoasResumo, type DadosOcorrencia } from "@/hooks/bmg/useOcorrencias";
+import {
+  useCarregarFotosOcorrencia, useCriarOcorrencia, useEditarOcorrencia, useOcorrencia, usePessoasResumo, type DadosOcorrencia,
+} from "@/hooks/bmg/useOcorrencias";
 import { espacosOrdenados } from "@/hooks/bmg/useEspacos";
 import {
   ROTULO_ORIGEM, ROTULO_PRIORIDADE, ROTULO_TIPO_OCORRENCIA, type OcorrenciaResumo, type OrigemOcorrencia, type Prioridade, type TipoOcorrencia,
 } from "@/hooks/bmg/tipos";
 import { tomEmpresa, type TomEmpresa } from "../pecas";
-import { PASSOS_CORRETIVA, SO_LEITURA, soLeitura as soLeituraOc } from "./regras";
+import { PASSOS_CORRETIVA, SO_LEITURA, podeExecutarOc, soLeitura as soLeituraOc } from "./regras";
+import { FotosOcorrencia, filaValida, libertarFila, type FotoEmFila } from "./FotosOcorrencia";
+import { InterruptoresImpacto, OPCOES_ACESSO, OPCOES_CATEGORIA } from "./form/CamposDetalhe";
+import {
+  MAX_ACESSO_NOTAS, MAX_REP_CONTACTO, MAX_REP_FRACAO, MAX_REP_NOME, camposDetalhe, dadosDetalheCriar, dadosDetalheEditar, paraLocal,
+  validarDetalhe, type CamposDetalhe,
+} from "./form/detalhe";
 import { CampoSla } from "./form/CampoSla";
 import { AvisoPorResolver, CartaoEdificio, CartaoEquipamento, SelectAgrupado } from "./form/LocalOcorrencia";
 import { gruposEquipamentos, gruposEspacos, porResolverEm } from "./form/local";
@@ -97,7 +107,18 @@ const PASSOS_CABECA = [
   { n: 1, rotulo: "O que se passa", ancora: "foc-s1" },
   { n: 2, rotulo: "Onde", ancora: "foc-s2" },
   { n: 3, rotulo: "Quem trata e prazos", ancora: "foc-s3" },
+  { n: 4, rotulo: "Fotografias", ancora: "foc-s4" },
 ] as const;
+
+/** «Limpar» ao lado do rótulo de uma escolha opcional (categoria, acesso). */
+function BotaoLimpar({ aoLimpar, rotulo, desativado }: { aoLimpar: () => void; rotulo: string; desativado?: boolean }) {
+  return (
+    <button type="button" onClick={aoLimpar} disabled={desativado} aria-label={rotulo}
+      className="text-xs font-semibold text-[#2f4be0] underline-offset-2 hover:underline disabled:opacity-50 dark:text-[#b3beff]">
+      Limpar
+    </button>
+  );
+}
 
 const diaLocal = (ms: number) => {
   const d = new Date(ms);
@@ -123,6 +144,11 @@ export function FormOcorrencia({ ocorrencia, edificioId, espacoId, aoFechar, aoG
     fora_contrato: ocorrencia?.fora_contrato ?? false,
     orcamento_extra: ocorrencia?.orcamento_extra ? String(ocorrencia.orcamento_extra) : "",
   }));
+  // 20270166300000: os campos de detalhe e o que veio do servidor (editar envia só o que mudou)
+  const [detInicial] = useState<CamposDetalhe>(() => camposDetalhe(ocorrencia));
+  const [det, setDet] = useState<CamposDetalhe>(detInicial);
+  const mudarDet = <K extends keyof CamposDetalhe>(k: K, v: CamposDetalhe[K]) => setDet((x) => ({ ...x, [k]: v }));
+  const [fila, setFila] = useState<FotoEmFila[]>([]);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [tentativa, setTentativa] = useState(0);
   const mudar = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
@@ -152,8 +178,22 @@ export function FormOcorrencia({ ocorrencia, edificioId, espacoId, aoFechar, aoG
 
   const criar = useCriarOcorrencia();
   const guardar = useEditarOcorrencia();
-  const aGravar = criar.isPending || guardar.isPending;
+  const carregarFotos = useCarregarFotosOcorrencia();
+  const aGravar = criar.isPending || guardar.isPending || carregarFotos.isPending;
   const soLeitura = editar && !ocorrencia!.pode_editar;
+
+  // fotografias: editar mostra as guardadas (bmg_ler_ocorrencia; a ficha já as leu) e carrega já; criar deixa-as em fila.
+  // Carregar = executar ou editar na executora (ao criar: orgs_executar_ocorrencia da ficha do edifício, quando o servidor a manda).
+  const { detalhe } = useOcorrencia(editar ? ocorrencia!.id : null);
+  const orgsExecutar = ficha?.permissoes?.orgs_executar_ocorrencia;
+  const podeFotosNaEmpresa = (org: string) => !!org && (orgsExecutar ? orgsExecutar.includes(org) : true);
+  const podeCarregarFotos = editar ? podeExecutarOc(ocorrencia!) : podeFotosNaEmpresa(f.organization_id);
+  const porqueSemFotos = editar
+    ? "Só quem executa ou edita ocorrências na empresa responsável acrescenta fotografias."
+    : !f.organization_id ? "Escolha primeiro a empresa responsável (secção 3)."
+      : "Só quem executa ocorrências na empresa responsável acrescenta fotografias: podem ser acrescentadas depois, na ficha.";
+  const agoraMax = paraLocal(new Date(agora).toISOString());
+  const contactoEscondido = editar && !podeExecutarOc(ocorrencia!);
 
   const validar = (): boolean => {
     const e: Record<string, string> = {};
@@ -165,6 +205,9 @@ export function FormOcorrencia({ ocorrencia, edificioId, espacoId, aoFechar, aoG
     if (sla !== null && (!Number.isInteger(sla) || sla < 1 || sla > 720)) e.sla_horas = "Entre 1 e 720 horas.";
     const extra = lerExtra(f.orcamento_extra);
     if (extra !== null && (!Number.isFinite(extra) || extra < 0)) e.orcamento_extra = "Um valor igual ou maior que zero.";
+    const agoraMs = Date.now();
+    Object.assign(e, validarDetalhe(det, editar ? new Date(ocorrencia!.criada_em).getTime() : agoraMs, agoraMs));
+    if (!filaValida(fila)) e.fotos = "Há legendas com mais de 300 caracteres.";
     setErros(e);
     return Object.keys(e).length === 0;
   };
@@ -188,14 +231,19 @@ export function FormOcorrencia({ ocorrencia, edificioId, espacoId, aoFechar, aoG
       sla_horas: f.sla_horas.trim() ? Number(f.sla_horas) : null, fora_contrato: f.fora_contrato,
       orcamento_extra: f.orcamento_extra.trim() ? Number(f.orcamento_extra.replace(",", ".")) : 0,
     };
+    const fotos = podeCarregarFotos ? fila.map((x) => ({ ficheiro: x.ficheiro, legenda: x.legenda })) : [];
     try {
       if (editar) {
-        await guardar.mutateAsync({ id: ocorrencia!.id, dados });
+        await guardar.mutateAsync({ id: ocorrencia!.id, dados: { ...dados, ...dadosDetalheEditar(detInicial, det) } });
+        if (fotos.length) await carregarFotos.mutateAsync({ ocorrencia: ocorrencia!.id, fotos, prefixo: detalhe?.fotos_prefixo }).catch(() => undefined);
         aoGravar?.(ocorrencia!.id);
       } else {
-        const id = await criar.mutateAsync({ ...dados, edificio_id: edificio, organization_id: f.organization_id });
+        const id = await criar.mutateAsync({ ...dados, ...dadosDetalheCriar(det), edificio_id: edificio, organization_id: f.organization_id });
+        // a ocorrência ficou registada: as fotografias da fila carregam agora (se falharem, o toast diz e acrescentam-se na ficha)
+        if (id && fotos.length) await carregarFotos.mutateAsync({ ocorrencia: id, fotos }).catch(() => undefined);
         aoGravar?.(id);
       }
+      libertarFila(fila);
       aoFechar();
     } catch { /* o toast já disse porquê; o formulário fica aberto */ }
   };
@@ -245,6 +293,9 @@ export function FormOcorrencia({ ocorrencia, edificioId, espacoId, aoFechar, aoG
     limiteTexto: horas ? textoLimite(limiteSla(inicioSla, horas), agora) : null,
     foraContrato: f.fora_contrato,
     extra: f.fora_contrato && extraValor !== null && Number.isFinite(extraValor) && extraValor > 0 ? extraValor : null,
+    categoria: det.categoria || null,
+    impacto: { afeta_residentes: det.afeta_residentes, risco_seguranca: det.risco_seguranca, edificio_parado: det.edificio_parado },
+    fotos: (editar ? detalhe?.fotos?.length ?? ocorrencia!.fotos_n ?? 0 : 0) + fila.length,
   };
   const nErros = Object.keys(erros).length;
 
@@ -326,7 +377,60 @@ export function FormOcorrencia({ ocorrencia, edificioId, espacoId, aoFechar, aoG
                         placeholder={"O que se vê ou ouve (sintomas), desde quando acontece e o que já se tentou fazer.\nEx.: Faz um ruído forte ao parar desde segunda-feira; já se reiniciou o quadro, sem efeito."} />
                     )}
                   </CampoForm>
-                  {/* fase 2: quem reportou, data de deteção, categoria e impacto entram aqui (CampoForm) */}
+
+                  <div>
+                    <RotuloGrupo id="foc-rot-categoria"
+                      extra={det.categoria && !soLeitura ? <BotaoLimpar rotulo="Limpar a categoria" aoLimpar={() => mudarDet("categoria", "")} /> : null}>
+                      Categoria
+                    </RotuloGrupo>
+                    <SeletorCartoes variante="botao" rotuloId="foc-rot-categoria" valor={det.categoria} opcoes={OPCOES_CATEGORIA} desativado={soLeitura}
+                      aoMudar={(v) => mudarDet("categoria", v)} />
+                  </div>
+
+                  <div>
+                    <RotuloGrupo id="foc-rot-impacto">Impacto</RotuloGrupo>
+                    <InterruptoresImpacto rotuloId="foc-rot-impacto" desativado={soLeitura}
+                      valor={{ afeta_residentes: det.afeta_residentes, risco_seguranca: det.risco_seguranca, edificio_parado: det.edificio_parado }}
+                      aoMudar={(k, v) => mudarDet(k, v)} />
+                  </div>
+
+                  <CampoForm rotulo="Detetada em" erro={erros.detetada_em} className="max-w-xs"
+                    ajuda={editar ? "Quando o problema foi notado: até ao registo da ocorrência, no máximo um ano antes." : "Quando o problema foi notado (vazio = no registo). No máximo um ano antes."}>
+                    {(p) => (
+                      <Input {...p} type="datetime-local" value={det.detetada_em} max={agoraMax} disabled={soLeitura}
+                        onChange={(e) => mudarDet("detetada_em", e.target.value)} className="h-11 rounded-xl tabular-nums" />
+                    )}
+                  </CampoForm>
+
+                  <fieldset className="rounded-2xl border bg-muted/20 p-4" aria-describedby="foc-reportou-ajuda">
+                    <legend className="flex items-center gap-1.5 px-1 text-[13px] font-semibold">
+                      <UserRound className="h-4 w-4 text-[#4462ff]" aria-hidden="true" />Quem reportou
+                    </legend>
+                    <p id="foc-reportou-ajuda" className="mb-3 text-xs text-muted-foreground">Condómino, porteiro ou quem deu o alerta. Tudo opcional.</p>
+                    <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_140px]">
+                      <CampoForm rotulo="Nome" erro={erros.reportado_por_nome} contador={{ n: det.reportado_por_nome.length, max: MAX_REP_NOME }}>
+                        {(p) => (
+                          <Input {...p} value={det.reportado_por_nome} maxLength={MAX_REP_NOME} disabled={soLeitura} placeholder="Ex.: Maria Silva"
+                            onChange={(e) => mudarDet("reportado_por_nome", e.target.value)} className="h-11 rounded-xl" />
+                        )}
+                      </CampoForm>
+                      <CampoForm rotulo="Fração" erro={erros.reportado_por_fracao} contador={{ n: det.reportado_por_fracao.length, max: MAX_REP_FRACAO }}>
+                        {(p) => (
+                          <Input {...p} value={det.reportado_por_fracao} maxLength={MAX_REP_FRACAO} disabled={soLeitura} placeholder="Ex.: 3.º Esq."
+                            onChange={(e) => mudarDet("reportado_por_fracao", e.target.value)} className="h-11 rounded-xl" />
+                        )}
+                      </CampoForm>
+                    </div>
+                    <CampoForm rotulo="Contacto" erro={erros.reportado_por_contacto} className="mt-4"
+                      contador={contactoEscondido ? undefined : { n: det.reportado_por_contacto.length, max: MAX_REP_CONTACTO }}
+                      ajuda={contactoEscondido ? "O contacto só é visível para quem executa ou edita a ocorrência." : "Telefone ou email. Só quem executa ou edita a ocorrência o vê."}>
+                      {(p) => (
+                        <Input {...p} value={det.reportado_por_contacto} maxLength={MAX_REP_CONTACTO} disabled={soLeitura || contactoEscondido}
+                          placeholder={contactoEscondido ? "Reservado" : "Ex.: 912 345 678"} autoComplete="off"
+                          onChange={(e) => mudarDet("reportado_por_contacto", e.target.value)} className="h-11 rounded-xl" />
+                      )}
+                    </CampoForm>
+                  </fieldset>
                 </SecaoForm>
 
                 {/* 2 · Onde */}
@@ -367,7 +471,22 @@ export function FormOcorrencia({ ocorrencia, edificioId, espacoId, aoFechar, aoG
                     </div>
                   </div>
                   {equipEscolhido ? <CartaoEquipamento q={equipEscolhido} hoje={diaLocal(agora)} /> : null}
-                  {/* fase 2: o acesso (chaves, horário, contacto no local) entra aqui */}
+
+                  <div>
+                    <RotuloGrupo id="foc-rot-acesso"
+                      extra={det.acesso && !soLeitura ? <BotaoLimpar rotulo="Limpar o acesso" aoLimpar={() => mudarDet("acesso", "")} /> : null}>
+                      Acesso ao local
+                    </RotuloGrupo>
+                    <SeletorCartoes variante="botao" rotuloId="foc-rot-acesso" valor={det.acesso} opcoes={OPCOES_ACESSO} desativado={soLeitura}
+                      aoMudar={(v) => mudarDet("acesso", v)} />
+                  </div>
+                  <CampoForm rotulo="Notas de acesso" erro={erros.acesso_notas} contador={{ n: det.acesso_notas.length, max: MAX_ACESSO_NOTAS }}>
+                    {(p) => (
+                      <Textarea {...p} rows={2} maxLength={MAX_ACESSO_NOTAS} value={det.acesso_notas} disabled={soLeitura}
+                        onChange={(e) => mudarDet("acesso_notas", e.target.value)} className="rounded-xl"
+                        placeholder="Ex.: chave n.º 4 na portaria, das 8h às 20h; tocar ao 3.º Esq. antes de subir." />
+                    )}
+                  </CampoForm>
                 </SecaoForm>
 
                 {/* 3 · Quem trata e prazos */}
@@ -379,7 +498,10 @@ export function FormOcorrencia({ ocorrencia, edificioId, espacoId, aoFechar, aoG
                         <SeletorCartoes variante="botao" rotuloId="foc-rot-empresa" valor={f.organization_id}
                           opcoes={empresas.map((e) => ({ valor: e.value, rotulo: e.label, inicio: <span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", COR_EMPRESA[tomEmpresa(e.label)])} aria-hidden="true" /> }))}
                           desativado={!ficha} invalido={!!erros.organization_id} descritoPor={erros.organization_id ? "foc-empresa-erro foc-empresa-ajuda" : "foc-empresa-ajuda"}
-                          aoMudar={(v) => { mudar("organization_id", v); mudar("responsavel_pessoa_id", ""); mudar("equipamento_id", ""); }} />
+                          aoMudar={(v) => {
+                            mudar("organization_id", v); mudar("responsavel_pessoa_id", ""); mudar("equipamento_id", "");
+                            if (fila.length && !podeFotosNaEmpresa(v)) { libertarFila(fila); setFila([]); }
+                          }} />
                       ) : (
                         <p className="rounded-xl border border-dashed px-3.5 py-2.5 text-sm text-muted-foreground" aria-invalid={erros.organization_id ? true : undefined} tabIndex={erros.organization_id ? -1 : undefined}>
                           {!edificio ? "Escolha primeiro o edifício." : carregando ? "A carregar…" : "Nenhuma empresa disponível."}
@@ -434,7 +556,14 @@ export function FormOcorrencia({ ocorrencia, edificioId, espacoId, aoFechar, aoG
                       </CampoForm>
                     ) : null}
                   </div>
-                  {/* fase 2: as fotografias entram numa secção própria (SecaoForm numero={4}) depois desta */}
+                </SecaoForm>
+
+                {/* 4 · Fotografias */}
+                <SecaoForm numero={4} ancora="foc-s4" titulo="Fotografias" icone={Camera}
+                  texto={editar ? "As fotografias carregam já, sem esperar pelo «Guardar»." : "Escolha as fotografias: carregam depois de a ocorrência ser registada."}>
+                  <FotosOcorrencia fotos={editar ? detalhe?.fotos ?? [] : []} fila={fila} aoMudarFila={setFila} podeCarregar={podeCarregarFotos}
+                    porqueNao={porqueSemFotos} ocorrenciaId={editar ? ocorrencia!.id : null} prefixo={detalhe?.fotos_prefixo} desativado={aGravar} />
+                  {erros.fotos ? <p role="alert" className="text-[13px] font-medium text-destructive">{erros.fotos}</p> : null}
                 </SecaoForm>
               </div>
 

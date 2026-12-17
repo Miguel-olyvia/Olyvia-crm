@@ -30,7 +30,9 @@ const oc = (p: Partial<OcorrenciaResumo>): OcorrenciaResumo => ({
   equipamento_id: null, equipamento_nome: null, titulo: "Elevador parado", descricao: null, tipo: "corretiva", prioridade: "alta", estado: "aberta", origem: "equipa",
   responsavel_pessoa_id: "pp1", responsavel_nome: "Rui Costa", criada_em: new Date(Date.now() - 3600e3).toISOString(), resolvida_em: null, sla_horas: 4,
   sla_limite: new Date(Date.now() + 3 * 3600e3).toISOString(), fora_contrato: false, orcamento_extra: null, estimativa: null, material_n: 0,
-  pode_editar: true, pode_executar: true, pode_aprovar: false, ...p,
+  pode_editar: true, pode_executar: true, pode_aprovar: false,
+  reportado_por_nome: null, reportado_por_fracao: null, reportado_por_contacto: null, detetada_em: null, categoria: null,
+  afeta_residentes: false, risco_seguranca: false, edificio_parado: false, acesso: null, acesso_notas: null, fotos_n: 0, ...p,
 });
 
 const fichaBase = (): Ficha => ({

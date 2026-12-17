@@ -4,6 +4,8 @@
 // (pode_executar sem pode_editar) só executa: Iniciar / Concluir, notas e material; reabrir, editar e estimativas são do responsável.
 // Visual do tema v2 (protótipo): selos de estado, prioridade, empresa e SLA; o cartão do SLA com o anel; o responsável com avatar;
 // a linha do tempo com pontos e as iniciais de quem registou.
+// 20270166300000: categoria, impacto, deteção, quem reportou (o contacto só quando o servidor o manda: executar/editar), acesso e
+// a galeria das fotografias (URL assinado; ver em grande; remover com pode_apagar; carregar com pode_executar).
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { CircleCheck, Pencil, Play, RotateCcw } from "lucide-react";
@@ -12,12 +14,16 @@ import { Sheet } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { DocInfoGrid, DocSection, DocumentSheetContent } from "@/components/inventory/DocumentSheet";
 import { useMudarEstadoOcorrencia, useNotaOcorrencia, useOcorrencia } from "@/hooks/bmg/useOcorrencias";
-import { ROTULO_ORIGEM, ROTULO_TIPO_OCORRENCIA, type EstadoOcorrencia, type OcorrenciaResumo } from "@/hooks/bmg/tipos";
+import {
+  ROTULO_ACESSO, ROTULO_CATEGORIA, ROTULO_ORIGEM, ROTULO_TIPO_OCORRENCIA, type EstadoOcorrencia, type OcorrenciaResumo,
+} from "@/hooks/bmg/tipos";
 import { Avatar, Carregando, ChipEmpresa, EmPreparacao, ErroLeitura, SeloPrioridade, SeloSla, SeloSoLeitura, fDataHora, fEur } from "../pecas";
 import { AnelSla } from "./AnelSla";
 import { SeloEstadoOc } from "./EstadoEmLinha";
 import { BotaoPorta, EstimativaCorretiva } from "./EstimativaCorretiva";
 import { FormOcorrencia } from "./FormOcorrencia";
+import { FotosOcorrencia, type FotoEmFila } from "./FotosOcorrencia";
+import { SelosImpacto } from "./form/CamposDetalhe";
 import { MaterialOcorrencia } from "./MaterialOcorrencia";
 import { SO_EXECUCAO, podeExecutarOc, podeMudarPara, podeNota, soLeitura } from "./regras";
 
@@ -69,7 +75,10 @@ export function FichaOcorrencia({ id, verCustos, aoFechar }: { id: string; verCu
   const [nota, setNota] = useState("");
   const acrescentarNota = useNotaOcorrencia();
   const idNota = useId();
+  const [fila, setFila] = useState<FotoEmFila[]>([]);
   const o = detalhe?.ocorrencia;
+  const fotos = detalhe?.fotos ?? [];
+  const reportou = o ? [o.reportado_por_nome, o.reportado_por_fracao].filter(Boolean).join(" · ") : "";
   return (
     <>
       <Sheet open onOpenChange={(a) => { if (!a) aoFechar(); }}>
@@ -96,11 +105,20 @@ export function FichaOcorrencia({ id, verCustos, aoFechar }: { id: string; verCu
                 { label: "Espaço", value: o.espaco_nome ?? "Sem espaço" },
                 { label: "Equipamento", value: o.equipamento_nome ?? "—" },
                 { label: "Tipo", value: ROTULO_TIPO_OCORRENCIA[o.tipo] ?? o.tipo },
+                { label: "Categoria", value: o.categoria ? ROTULO_CATEGORIA[o.categoria] ?? o.categoria : "—" },
                 { label: "Responsável", value: o.responsavel_nome
                   ? <span className="inline-flex items-center gap-2"><Avatar nome={o.responsavel_nome} empresa={o.empresa} tamanho={26} />{o.responsavel_nome}</span>
                   : "Por atribuir" },
                 { label: "Origem", value: o.origem ? ROTULO_ORIGEM[o.origem] : "—" },
                 { label: "Registada", value: fDataHora(o.criada_em) },
+                o.detetada_em ? { label: "Detetada", value: fDataHora(o.detetada_em) } : null,
+                { label: "Impacto", value: <SelosImpacto i={o} vazio="Sem impacto assinalado" /> },
+                reportou ? { label: "Reportado por", value: reportou } : null,
+                o.reportado_por_contacto ? { label: "Contacto de quem reportou", value: o.reportado_por_contacto } : null,
+                o.acesso || o.acesso_notas ? {
+                  label: "Acesso ao local", wide: !!o.acesso_notas,
+                  value: <>{o.acesso ? ROTULO_ACESSO[o.acesso] ?? o.acesso : null}{o.acesso && o.acesso_notas ? " · " : null}{o.acesso_notas ? <span className="whitespace-pre-line">{o.acesso_notas}</span> : null}</>,
+                } : null,
                 o.fora_contrato ? { label: "Extra fora do contrato", value: o.orcamento_extra ? fEur(o.orcamento_extra) : "Por orçamentar" } : null,
                 o.descricao ? { label: "Descrição", value: <span className="whitespace-pre-line">{o.descricao}</span>, wide: true } : null,
               ]} />
@@ -124,6 +142,10 @@ export function FichaOcorrencia({ id, verCustos, aoFechar }: { id: string; verCu
                   <EstimativaCorretiva o={o} estimativas={detalhe.estimativas ?? []} />
                 </DocSection>
               ) : null}
+              <DocSection title={fotos.length ? `Fotografias (${fotos.length})` : "Fotografias"}>
+                <FotosOcorrencia fotos={fotos} fila={fila} aoMudarFila={setFila} podeCarregar={podeExecutarOc(o)} ocorrenciaId={o.id}
+                  prefixo={detalhe.fotos_prefixo} />
+              </DocSection>
               <DocSection title="Material">
                 <MaterialOcorrencia o={o} material={detalhe.material ?? []} verCustos={verCustos} />
               </DocSection>

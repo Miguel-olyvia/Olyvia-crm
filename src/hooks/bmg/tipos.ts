@@ -12,6 +12,10 @@ export type Prioridade = "alta" | "media" | "baixa";
 export type EstadoOcorrencia = "aberta" | "em_curso" | "resolvida";
 export type OrigemOcorrencia = "equipa" | "concierge" | "portal" | "telefone";
 export type EstadoEstimativa = "rascunho" | "enviada" | "aprovada" | "recusada" | "substituida";
+/** Especialidade da ocorrência (CHECK bmg_ocorrencias_categoria_check, 20270166300000). */
+export type CategoriaOcorrencia = "canalizacao" | "eletrica" | "elevador" | "avac" | "serralharia" | "limpeza" | "seguranca" | "outro";
+/** Acesso ao local (CHECK bmg_ocorrencias_acesso_check, 20270166300000). */
+export type AcessoOcorrencia = "chave_portaria" | "marcar_condomino" | "livre";
 
 export interface Maquete {
   pisos: number | null;
@@ -140,6 +144,36 @@ export interface OcorrenciaResumo {
   /** Executar: avançar o estado, registar material e notas (bmg.ocorrencias.executar ou editar). O técnico só tem este. */
   pode_executar: boolean;
   pode_aprovar: boolean;
+  // 20270166300000: detalhe da ocorrência
+  /** Quem reportou (≤ 120). */
+  reportado_por_nome: string | null;
+  /** Fração/condómino de quem reportou (≤ 40). */
+  reportado_por_fracao: string | null;
+  /** Contacto de quem reportou (≤ 120). Vem null também para quem não pode executar/editar na executora (privacidade). */
+  reportado_por_contacto: string | null;
+  /** Quando foi detetada (ISO): não futura, nunca depois do registo e no máximo 1 ano antes. */
+  detetada_em: string | null;
+  categoria: CategoriaOcorrencia | null;
+  afeta_residentes: boolean;
+  risco_seguranca: boolean;
+  edificio_parado: boolean;
+  acesso: AcessoOcorrencia | null;
+  /** Notas de acesso (≤ 500). */
+  acesso_notas: string | null;
+  fotos_n: number;
+}
+
+/** Fotografia da ocorrência no bucket privado bmg-fotos (oc/{ocorrencia}/{uuid}.ext): mostra-se com URL assinado. */
+export interface FotoOcorrencia {
+  id: string;
+  caminho: string;
+  bytes: number | null;
+  mime: "image/jpeg" | "image/png" | "image/webp" | null;
+  legenda: string | null;
+  criada_em: string;
+  criada_por_nome: string | null;
+  /** Editar na executora, ou executar e foi o próprio a carregar. */
+  pode_apagar: boolean;
 }
 
 export interface PermissoesEdificio {
@@ -234,6 +268,10 @@ export interface DetalheOcorrencia {
   estimativas: Estimativa[];
   material: MaterialAplicado[];
   eventos: EventoOcorrencia[];
+  /** 20270166300000: as fotografias, o bucket e o prefixo onde se carregam («oc/{ocorrencia}/»). */
+  fotos?: FotoOcorrencia[];
+  fotos_bucket?: string;
+  fotos_prefixo?: string;
 }
 
 export interface KpisOcorrencias {
@@ -287,6 +325,13 @@ export const ROTULO_ESTADO_OCORRENCIA: Record<EstadoOcorrencia, string> = { aber
 export const ROTULO_ORIGEM: Record<OrigemOcorrencia, string> = { equipa: "Equipa", concierge: "Concierge", portal: "Portal", telefone: "Telefone" };
 export const ROTULO_ESTADO_ESTIMATIVA: Record<EstadoEstimativa, string> = {
   rascunho: "Rascunho", enviada: "Enviada ao cliente", aprovada: "Aprovada", recusada: "Recusada", substituida: "Substituída",
+};
+export const ROTULO_CATEGORIA: Record<CategoriaOcorrencia, string> = {
+  canalizacao: "Canalização", eletrica: "Elétrica", elevador: "Elevador", avac: "AVAC", serralharia: "Serralharia", limpeza: "Limpeza",
+  seguranca: "Segurança", outro: "Outro",
+};
+export const ROTULO_ACESSO: Record<AcessoOcorrencia, string> = {
+  chave_portaria: "Chave na portaria", marcar_condomino: "Marcar com o condómino", livre: "Acesso livre",
 };
 export const TIPOS_INSPECAO = ["Elevadores (IPO)", "Extintores", "Instalação de gás", "Instalação elétrica", "AVAC / qualidade do ar", "Para-raios", "Rede de incêndio"];
 

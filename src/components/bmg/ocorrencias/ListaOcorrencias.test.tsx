@@ -18,7 +18,9 @@ const oc = (p: Partial<OcorrenciaResumo> = {}): OcorrenciaResumo => ({
   espaco_id: "s1", espaco_nome: "Garagem -1", equipamento_id: null, equipamento_nome: null, titulo: "Fuga de água", descricao: null,
   tipo: "pedido", prioridade: "alta", estado: "aberta", origem: "concierge", responsavel_pessoa_id: "p1", responsavel_nome: "Ana Marta Silva",
   criada_em: "2026-12-15T09:00:00Z", resolvida_em: null, sla_horas: 4, sla_limite: "2026-12-15T13:00:00Z", fora_contrato: false,
-  orcamento_extra: null, estimativa: null, material_n: 0, pode_editar: true, pode_executar: true, pode_aprovar: false, ...p,
+  orcamento_extra: null, estimativa: null, material_n: 0, pode_editar: true, pode_executar: true, pode_aprovar: false,
+  reportado_por_nome: null, reportado_por_fracao: null, reportado_por_contacto: null, detetada_em: null, categoria: null,
+  afeta_residentes: false, risco_seguranca: false, edificio_parado: false, acesso: null, acesso_notas: null, fotos_n: 0, ...p,
 });
 
 const desenhar = (itens: OcorrenciaResumo[], aoAbrir = vi.fn(), comEdificio = true) =>

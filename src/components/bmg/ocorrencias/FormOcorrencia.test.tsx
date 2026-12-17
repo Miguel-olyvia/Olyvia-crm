@@ -2,6 +2,8 @@
 // orgs_criar_ocorrencia (escolhida sozinha quando há uma), responsável e equipamento mudam com a empresa, título obrigatório ≤ 200,
 // SLA inteiro 1–720 (atalhos calculam o limite desde o registo), extra ≥ 0 com vírgula, editar não muda edifício/empresa e a
 // ocorrência de outra empresa abre só para leitura.
+// 20270166300000: categoria/impacto/deteção/quem reportou/acesso (criar envia só o preenchido; editar só o que mudou — o contacto não
+// alterado nunca vai), validações iguais aos CHECKs e a fila de fotografias que carrega depois do registo.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { FichaEdificio as Ficha, OcorrenciaResumo } from "@/hooks/bmg/tipos";
@@ -12,6 +14,8 @@ const estado = vi.hoisted(() => ({
   ficha: null as unknown,
   criar: vi.fn(async () => "nova-id"),
   editar: vi.fn(async (_v: { id: string; dados: Record<string, unknown> }) => undefined),
+  carregar: vi.fn(async (_v: { ocorrencia: string; fotos: { ficheiro: File; legenda?: string | null }[]; prefixo?: string }) => ({ carregadas: 1, falhas: [], falhadas: [] })),
+  ordem: [] as string[],
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
@@ -20,7 +24,12 @@ vi.mock("@/hooks/bmg/useEdificios", () => ({
   useCarteira: () => ({ edificios: [{ id: "e1", nome: "República 50" }], total: 1, carregando: false, emPreparacao: false, erro: null, recarregar: vi.fn() }),
   useEdificio: (id: string | null) => ({ ficha: id ? estado.ficha : null, carregando: false, emPreparacao: false, erro: null, recarregar: vi.fn() }),
 }));
-vi.mock("@/hooks/bmg/useOcorrencias", () => ({
+vi.mock("@/hooks/bmg/useFotos", async (original) => ({ ...(await original<object>()), useUrlsAssinados: () => ({}) }));
+vi.mock("@/hooks/bmg/useOcorrencias", async (original) => ({
+  ...(await original<object>()),
+  useOcorrencia: () => ({ detalhe: null, carregando: false, emPreparacao: false, erro: null }),
+  useCarregarFotosOcorrencia: () => ({ mutateAsync: estado.carregar, isPending: false }),
+  useApagarFotoOcorrencia: () => ({ mutate: vi.fn(), isPending: false }),
   usePessoasResumo: (org: string | null) => ({
     pessoas: org === "o2" ? [{ id: "pp1", nome: "Rui Costa", cargo: "Técnico de manutenção" }, { id: "pp2", nome: "Ana Lopes", cargo: null }]
       : org === "o3" ? [{ id: "pp9", nome: "Marta Dias", cargo: "Chefe de equipa" }] : [],
@@ -42,7 +51,9 @@ const oc = (p: Partial<OcorrenciaResumo> = {}): OcorrenciaResumo => ({
   equipamento_id: null, equipamento_nome: null, titulo: "Elevador parado", descricao: null, tipo: "corretiva", prioridade: "alta", estado: "aberta", origem: "equipa",
   responsavel_pessoa_id: "pp1", responsavel_nome: "Rui Costa", criada_em: new Date(2026, 11, 17, 8, 0).toISOString(), resolvida_em: null, sla_horas: 4,
   sla_limite: new Date(2026, 11, 17, 12, 0).toISOString(), fora_contrato: false, orcamento_extra: null, estimativa: null, material_n: 0,
-  pode_editar: true, pode_executar: true, pode_aprovar: false, ...p,
+  pode_editar: true, pode_executar: true, pode_aprovar: false,
+  reportado_por_nome: null, reportado_por_fracao: null, reportado_por_contacto: null, detetada_em: null, categoria: null,
+  afeta_residentes: false, risco_seguranca: false, edificio_parado: false, acesso: null, acesso_notas: null, fotos_n: 0, ...p,
 });
 
 const fichaBase = (orgs: string[] = ["o2"]): Ficha => ({
@@ -83,6 +94,10 @@ beforeEach(() => {
   estado.ficha = fichaBase();
   estado.criar.mockClear();
   estado.editar.mockClear();
+  estado.carregar.mockClear();
+  estado.ordem = [];
+  estado.criar.mockImplementation(async () => { estado.ordem.push("criar"); return "nova-id"; });
+  estado.carregar.mockImplementation(async (v) => { estado.ordem.push("carregar"); return { carregadas: v.fotos.length, falhas: [], falhadas: [] }; });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 afterAll(() => vi.useRealTimers());
@@ -282,5 +297,137 @@ describe("FormOcorrencia · editar", () => {
     render(<FormOcorrencia ocorrencia={oc({ pode_editar: false, pode_executar: true })} aoFechar={vi.fn()} />);
     expect(within(dialogo()).getByText(/A execução \(iniciar, concluir, material e notas\) faz-se na ficha da ocorrência\./)).toBeTruthy();
     expect(within(dialogo()).queryByRole("button", { name: "Guardar" })).toBeNull();
+  });
+});
+
+const foto = (nome: string, tipo = "image/png") => new File([new Uint8Array([1, 2, 3])], nome, { type: tipo });
+
+describe("FormOcorrencia · detalhe e fotografias (20270166300000)", () => {
+  it("criar: categoria, impacto, deteção, quem reportou e acesso; fotografias em fila carregam depois do registo", async () => {
+    const aoGravar = vi.fn(), aoFechar = vi.fn();
+    render(<FormOcorrencia edificioId="e1" aoFechar={aoFechar} aoGravar={aoGravar} />);
+    expect(within(dialogo()).getByRole("region", { name: /Fotografias/ })).toBeTruthy();
+    await waitFor(() => expect(radio("Empresa responsável", "BM24").getAttribute("aria-checked")).toBe("true"));
+    fireEvent.change(within(dialogo()).getByLabelText("Título"), { target: { value: "Fuga no 3.º" } });
+
+    fireEvent.click(radio("Categoria", "Canalização"));
+    const resumo = within(dialogo()).getByRole("complementary", { name: "Resumo da ocorrência" });
+    expect(screen.getByTestId("oc-resumo-categoria")).toHaveTextContent("Canalização");
+    const risco = screen.getByTestId("oc-impacto-risco_seguranca");
+    expect(risco.getAttribute("aria-pressed")).toBe("false");
+    fireEvent.click(risco);
+    expect(risco.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("oc-resumo-impacto")).toHaveTextContent("Risco de segurança");
+
+    const detetada = within(dialogo()).getByLabelText("Detetada em") as HTMLInputElement;
+    expect(detetada.value).toBe("");
+    expect(detetada.max).toBe("2026-12-17T10:00");
+    fireEvent.change(detetada, { target: { value: "2026-12-17T07:30" } });
+    fireEvent.change(within(dialogo()).getByLabelText("Nome"), { target: { value: " Maria Silva " } });
+    fireEvent.change(within(dialogo()).getByLabelText("Fração"), { target: { value: "3.º Esq." } });
+    fireEvent.change(within(dialogo()).getByLabelText("Contacto"), { target: { value: "912345678" } });
+    fireEvent.click(radio("Acesso ao local", "Chave na portaria"));
+    fireEvent.change(within(dialogo()).getByLabelText("Notas de acesso"), { target: { value: "Chave n.º 4" } });
+
+    // fotografias: ficam em fila (um ficheiro recusado pelo tipo não entra)
+    fireEvent.change(screen.getByTestId("oc-fotos-input"), { target: { files: [foto("a.png"), foto("b.jpg", "image/jpeg"), foto("c.gif", "image/gif")] } });
+    const fila = within(dialogo()).getByRole("list", { name: "Fotografias por carregar" });
+    expect(within(fila).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(dialogo()).getByText("Carregam depois de a ocorrência ser registada.")).toBeTruthy();
+    expect(screen.getByTestId("oc-resumo-fotos")).toHaveTextContent("2 fotografias");
+    fireEvent.change(within(dialogo()).getByLabelText("Legenda da fotografia 1 por carregar"), { target: { value: "Teto do hall" } });
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Tirar b.jpg da lista" }));
+    expect(screen.getByTestId("oc-resumo-fotos")).toHaveTextContent("1 fotografia");
+    expect(estado.carregar).not.toHaveBeenCalled();
+    expect(resumo).toBeTruthy();
+
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Registar ocorrência" }));
+    await waitFor(() => expect(estado.carregar).toHaveBeenCalledTimes(1));
+    expect(estado.criar).toHaveBeenCalledWith(expect.objectContaining({
+      categoria: "canalizacao", risco_seguranca: true, detetada_em: new Date(2026, 11, 17, 7, 30).toISOString(),
+      reportado_por_nome: "Maria Silva", reportado_por_fracao: "3.º Esq.", reportado_por_contacto: "912345678",
+      acesso: "chave_portaria", acesso_notas: "Chave n.º 4",
+    }));
+    const dados = (estado.criar.mock.calls[0] as unknown as [Record<string, unknown>])[0];
+    expect(dados).not.toHaveProperty("afeta_residentes");
+    expect(dados).not.toHaveProperty("edificio_parado");
+    // só depois do registo, com o id devolvido
+    expect(estado.ordem).toEqual(["criar", "carregar"]);
+    const arg = estado.carregar.mock.calls[0]![0];
+    expect(arg.ocorrencia).toBe("nova-id");
+    expect(arg.fotos.map((x) => [x.ficheiro.name, x.legenda])).toEqual([["a.png", "Teto do hall"]]);
+    await waitFor(() => expect(aoGravar).toHaveBeenCalledWith("nova-id"));
+    expect(aoFechar).toHaveBeenCalled();
+  }, LONGO);
+
+  it("validações iguais aos CHECKs: comprimentos e data de deteção (futuro, mais de um ano)", async () => {
+    render(<FormOcorrencia edificioId="e1" aoFechar={vi.fn()} />);
+    fireEvent.change(within(dialogo()).getByLabelText("Título"), { target: { value: "Ruído" } });
+    fireEvent.change(within(dialogo()).getByLabelText("Nome"), { target: { value: "x".repeat(121) } });
+    fireEvent.change(within(dialogo()).getByLabelText("Fração"), { target: { value: "y".repeat(41) } });
+    fireEvent.change(within(dialogo()).getByLabelText("Contacto"), { target: { value: "9".repeat(121) } });
+    fireEvent.change(within(dialogo()).getByLabelText("Notas de acesso"), { target: { value: "n".repeat(501) } });
+    const detetada = within(dialogo()).getByLabelText("Detetada em");
+    fireEvent.change(detetada, { target: { value: "2026-12-18T09:00" } });
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Registar ocorrência" }));
+    expect(await within(dialogo()).findByText("Não pode ser no futuro.")).toBeTruthy();
+    expect(within(dialogo()).getByText("No máximo 40 caracteres.")).toBeTruthy();
+    expect(within(dialogo()).getAllByText("No máximo 120 caracteres.")).toHaveLength(2);
+    expect(within(dialogo()).getByText("No máximo 500 caracteres.")).toBeTruthy();
+    expect(within(dialogo()).getByText("Há 5 campos por corrigir.")).toBeTruthy();
+    expect(estado.criar).not.toHaveBeenCalled();
+
+    fireEvent.change(detetada, { target: { value: "2025-12-17T09:59" } });
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Registar ocorrência" }));
+    expect(await within(dialogo()).findByText("No máximo um ano antes do registo da ocorrência.")).toBeTruthy();
+    expect(estado.criar).not.toHaveBeenCalled();
+  }, LONGO);
+
+  it("editar: só envia os campos de detalhe que mudaram — o contacto não alterado não vai", async () => {
+    const o = oc({
+      categoria: "elevador", reportado_por_nome: "Porteiro", reportado_por_contacto: "213000000", afeta_residentes: true,
+      detetada_em: new Date(2026, 11, 17, 7, 15, 42).toISOString(), acesso: "livre",
+    });
+    render(<FormOcorrencia ocorrencia={o} aoFechar={vi.fn()} />);
+    expect((within(dialogo()).getByLabelText("Contacto") as HTMLInputElement).value).toBe("213000000");
+    expect((within(dialogo()).getByLabelText("Detetada em") as HTMLInputElement).value).toBe("2026-12-17T07:15");
+    expect(radio("Categoria", "Elevador").getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(radio("Categoria", "Elétrica"));
+    fireEvent.click(screen.getByTestId("oc-impacto-afeta_residentes"));
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Limpar o acesso" }));
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(estado.editar).toHaveBeenCalledTimes(1));
+    const { dados } = estado.editar.mock.calls[0]![0];
+    expect(dados).toMatchObject({ categoria: "eletrica", afeta_residentes: false, acesso: null });
+    for (const k of ["reportado_por_contacto", "reportado_por_nome", "reportado_por_fracao", "detetada_em", "risco_seguranca", "edificio_parado", "acesso_notas"]) {
+      expect(dados).not.toHaveProperty(k);
+    }
+    expect(estado.carregar).not.toHaveBeenCalled();
+  }, LONGO);
+
+  it("editar: apagar o contacto envia null; o técnico (só executar) não grava mas carrega fotografias já", async () => {
+    render(<FormOcorrencia ocorrencia={oc({ reportado_por_contacto: "213000000" })} aoFechar={vi.fn()} />);
+    fireEvent.change(within(dialogo()).getByLabelText("Contacto"), { target: { value: "  " } });
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Guardar" }));
+    await waitFor(() => expect(estado.editar).toHaveBeenCalledTimes(1));
+    expect(estado.editar.mock.calls[0]![0].dados).toMatchObject({ reportado_por_contacto: null });
+    cleanup();
+
+    render(<FormOcorrencia ocorrencia={oc({ pode_editar: false, pode_executar: true })} aoFechar={vi.fn()} />);
+    expect(within(dialogo()).queryByRole("button", { name: "Guardar" })).toBeNull();
+    fireEvent.change(screen.getByTestId("oc-fotos-input"), { target: { files: [foto("d.webp", "image/webp")] } });
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Carregar 1 fotografia" }));
+    await waitFor(() => expect(estado.carregar).toHaveBeenCalledTimes(1));
+    expect(estado.carregar.mock.calls[0]![0].ocorrencia).toBe("oc1");
+    await waitFor(() => expect(within(dialogo()).queryByRole("list", { name: "Fotografias por carregar" })).toBeNull());
+  }, LONGO);
+
+  it("ocorrência de outra empresa: o contacto fica reservado e não há escolha de fotografias", () => {
+    render(<FormOcorrencia ocorrencia={oc({ pode_editar: false, pode_executar: false })} aoFechar={vi.fn()} />);
+    const contacto = within(dialogo()).getByLabelText("Contacto") as HTMLInputElement;
+    expect(contacto.disabled).toBe(true);
+    expect(within(dialogo()).getByText("O contacto só é visível para quem executa ou edita a ocorrência.")).toBeTruthy();
+    expect(screen.queryByTestId("oc-fotos-input")).toBeNull();
+    expect(within(dialogo()).queryByRole("button", { name: "Escolher fotografias" })).toBeNull();
   });
 });

@@ -1,16 +1,18 @@
 // BMG-Services (fase 1): o resumo ao vivo do formulário da ocorrência (à direita em ecrãs largos, em baixo nos estreitos). Só mostra
 // o que está escrito no formulário: número (editar) ou «Nova», título, selos de tipo/prioridade/origem/empresa, onde, responsável e o
 // SLA com o anel (criar: registo agora + horas; editar: o registo original + horas, como o servidor).
+// 20270166300000: a categoria (selo com ícone), os selos do impacto e o número de fotografias (guardadas + por carregar).
 import type { ReactNode } from "react";
-import { Building2, CalendarClock, MapPin, Receipt, Wrench } from "lucide-react";
+import { Building2, CalendarClock, Camera, MapPin, Receipt, Wrench } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  ROTULO_ORIGEM, ROTULO_TIPO_OCORRENCIA, type EstadoOcorrencia, type OcorrenciaResumo, type OrigemOcorrencia, type Prioridade,
+  ROTULO_CATEGORIA, ROTULO_ORIGEM, ROTULO_TIPO_OCORRENCIA, type CategoriaOcorrencia, type EstadoOcorrencia, type OcorrenciaResumo, type OrigemOcorrencia, type Prioridade,
   type TipoOcorrencia,
 } from "@/hooks/bmg/tipos";
 import { Avatar, ChipEmpresa, SeloPrioridade, SeloSla, fEur } from "../../pecas";
 import { AnelSla } from "../AnelSla";
 import { SeloEstadoOc } from "../EstadoEmLinha";
+import { ICONE_CATEGORIA, SelosImpacto, type Impacto } from "./CamposDetalhe";
 
 export interface DadosResumo {
   numero: string | null;
@@ -29,6 +31,10 @@ export interface DadosResumo {
   limiteTexto: string | null;
   foraContrato: boolean;
   extra: number | null;
+  categoria?: CategoriaOcorrencia | null;
+  impacto?: Impacto;
+  /** Fotografias guardadas + por carregar. */
+  fotos?: number;
 }
 
 function Linha({ icone: I, rotulo, children }: { icone: typeof MapPin; rotulo: string; children: ReactNode }) {
@@ -45,6 +51,7 @@ function Linha({ icone: I, rotulo, children }: { icone: typeof MapPin; rotulo: s
 
 export function ResumoOcorrencia({ d, agora, className }: { d: DadosResumo; agora: number; className?: string }) {
   const onde = [d.espaco, d.equipamento].filter(Boolean).join(" · ");
+  const IconeCat = d.categoria ? ICONE_CATEGORIA[d.categoria] : null;
   return (
     <aside aria-label="Resumo da ocorrência" className={cn("foc-resumo", className)}>
       <div className="foc-resumo-topo">
@@ -60,7 +67,13 @@ export function ResumoOcorrencia({ d, agora, className }: { d: DadosResumo; agor
           <SeloPrioridade p={d.prioridade} />
           <span className="bmg-chip sla-sem">{ROTULO_ORIGEM[d.origem]}</span>
           {d.empresa ? <ChipEmpresa nome={d.empresa} /> : null}
+          {d.categoria && IconeCat ? (
+            <span className="bmg-chip e-outra inline-flex items-center gap-1" data-testid="oc-resumo-categoria">
+              <IconeCat className="h-3 w-3" aria-hidden="true" />{ROTULO_CATEGORIA[d.categoria]}
+            </span>
+          ) : null}
         </div>
+        {d.impacto ? <div className="mt-2" data-testid="oc-resumo-impacto"><SelosImpacto i={d.impacto} /></div> : null}
       </div>
 
       <div className="foc-resumo-sla">
@@ -91,6 +104,11 @@ export function ResumoOcorrencia({ d, agora, className }: { d: DadosResumo; agor
         <Linha icone={d.foraContrato ? Receipt : CalendarClock} rotulo="Contrato">
           {d.foraContrato ? <>Fora do contrato{d.extra ? <> · extra de <strong>{fEur(d.extra)}</strong></> : null}</> : "Dentro do contrato"}
         </Linha>
+        {d.fotos !== undefined ? (
+          <Linha icone={Camera} rotulo="Fotografias">
+            <span data-testid="oc-resumo-fotos">{d.fotos === 0 ? "Sem fotografias" : d.fotos === 1 ? "1 fotografia" : `${d.fotos} fotografias`}</span>
+          </Linha>
+        ) : null}
       </dl>
     </aside>
   );
