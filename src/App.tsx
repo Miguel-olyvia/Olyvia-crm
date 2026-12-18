@@ -15,6 +15,7 @@ import ErrorBoundary from "@/components/ErrorBoundary";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { NaoAoTecnicoFora, SoTecnicoFora } from "@/components/SoTecnicoFora";
 import { GuardaModuloBmg } from "@/components/bmg/GuardaModuloBmg";
+import { EntradaEdificios } from "@/components/bmg/tecnico/EntradaEdificios";
 import { GuardaModuloBmgAlgum } from "@/components/bms/GuardaModuloBmgAlgum";
 // O interruptor do novo Inventário (VITE_INVENTARIO_CLASSICO=1 desliga-o): ligado, as 9 rotas clássicas levam ao separador.
 import { INVENTARIO_NOVO_ATIVO } from "./pages/inventario-novo/separadores";
@@ -73,6 +74,7 @@ const Warehouses = lazyPagina(() => import("./pages/Warehouses"));
 const Frota = lazyPagina(() => import("./pages/frota/Frota"));
 const Edificios = lazyPagina(() => import("./pages/edificios/Edificios"));
 const EdificiosGestao = lazyPagina(() => import("./pages/edificios/EdificiosGestao"));
+const EdificiosHoje = lazyPagina(() => import("./pages/edificios/EdificiosHoje"));
 // BMLar Beta (16/12): a estrutura da especificação «Grupo BMG 4 empresas» (/bmg/*), só nas empresas com os módulos bmg_* novos.
 const Bms = lazyPagina(() => import("./pages/bms/Bms"));
 // BMG-Services (fase 5): a área do cliente do portal de edifícios (conta sem anew_users; o /auth encaminha-a quando bmg_portal_eu().acesso).
@@ -453,7 +455,9 @@ const App = () => (
                       <Route path="/frota/ligacoes" element={<ProtectedRoute permissions={["fleet.view", "fleet.self"]}><Frota key="ligacoes" ecra="ligacoes" /></ProtectedRoute>} />
                       {/* BMG-Services (fase 1): Edifícios. Só abre com o módulo bmg_edificios ligado na empresa (GuardaModuloBmg: na Mudelar volta a /home). */}
                       <Route element={<GuardaModuloBmg modulo="bmg_edificios"><Outlet /></GuardaModuloBmg>}>
-                        <Route path="/edificios" element={<Navigate to="/edificios/carteira" replace />} />
+                        {/* 18/12: os técnicos (área do técnico sem a carteira) entram no seu dia; os outros na carteira (EntradaEdificios). */}
+                        <Route path="/edificios" element={<ProtectedRoute permissions={["bmg.edificios.ver", "bmg.tecnico.area"]}><EntradaEdificios /></ProtectedRoute>} />
+                        <Route path="/edificios/hoje" element={<ProtectedRoute permission="bmg.tecnico.area"><EdificiosHoje /></ProtectedRoute>} />
                         <Route path="/edificios/carteira" element={<ProtectedRoute permission="bmg.edificios.ver"><Edificios key="carteira" ecra="carteira" /></ProtectedRoute>} />
                         <Route path="/edificios/ocorrencias" element={<ProtectedRoute permission="bmg.ocorrencias.ver"><Edificios key="ocorrencias" ecra="ocorrencias" /></ProtectedRoute>} />
                         {/* 16/12: ecrãs das fases 3–5 sem base de dados ainda (estado vazio honesto, ações desativadas «Disponível na fase N»). */}

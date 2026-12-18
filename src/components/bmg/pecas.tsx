@@ -48,6 +48,9 @@ export const PERM_BMG = {
   relatorioVer: "bmg.relatorio.ver",
   relatorioPublicar: "bmg.relatorio.publicar",
   portalGerir: "bmg.portal.gerir",
+  // 18/12: a área do técnico (/edificios/hoje) e o registo de revisões e inspeções feitas (bmg_registar_manutencao_feita)
+  tecnicoArea: "bmg.tecnico.area",
+  manutencaoRegistar: "bmg.manutencao.registar",
 } as const;
 
 /** Tem a permissão (falso enquanto as permissões carregam). */

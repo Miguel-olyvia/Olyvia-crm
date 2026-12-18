@@ -33,8 +33,9 @@ describe("menu: o grupo Edifícios", () => {
     const ids = menuSections.map((s) => s.id);
     expect(ids.indexOf("edificios")).toBe(ids.indexOf("frota") + 1);
     expect(edificios.modulo).toBe("bmg_edificios");
+    // 18/12: «Hoje» (a área do técnico) à cabeça
     expect(edificios.items.map((i) => i.to)).toEqual([
-      "/edificios/carteira", "/edificios/ocorrencias", "/edificios/agenda", "/edificios/equipas", "/edificios/portal",
+      "/edificios/hoje", "/edificios/carteira", "/edificios/ocorrencias", "/edificios/agenda", "/edificios/equipas", "/edificios/portal",
     ]);
     expect(edificios.items.every((i) => i.modulo === "bmg_edificios")).toBe(true);
   });
@@ -47,9 +48,10 @@ describe("menu: o grupo Edifícios", () => {
     expect(sub.items.every((i) => i.modulo === "bmg_edificios")).toBe(true);
   });
 
-  it("cada entrada pede a permissão bmg.* do seu ecrã (sem permissões novas)", () => {
+  it("cada entrada pede a permissão bmg.* do seu ecrã (18/12: + bmg.tecnico.area na área do técnico)", () => {
     const todas = [...edificios.items, ...(edificios.subSections ?? []).flatMap((x) => x.items)];
     expect(Object.fromEntries(todas.map((i) => [i.to, i.permission]))).toEqual({
+      "/edificios/hoje": "bmg.tecnico.area",
       "/edificios/carteira": "bmg.edificios.ver",
       "/edificios/ocorrencias": "bmg.ocorrencias.ver",
       "/edificios/agenda": "bmg.ocorrencias.ver",

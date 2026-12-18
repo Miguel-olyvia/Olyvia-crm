@@ -278,7 +278,7 @@ function FormTurno({ edificioId, leitura, inicial, aoFechar }: { edificioId: str
   );
 }
 
-function FormEncomenda({ edificioId, aoFechar }: { edificioId: string; aoFechar: () => void }) {
+export function FormEncomenda({ edificioId, aoFechar }: { edificioId: string; aoFechar: () => void }) {
   const registar = useRegistarEncomenda();
   const [f, setF] = useState({ destinatario: "", transportadora: "", referencia: "", notas: "" });
   const [erro, setErro] = useState<string>();
@@ -310,7 +310,7 @@ function DialogoEntregar({ e, aoFechar }: { e: EncomendaPorEntregar; aoFechar: (
   );
 }
 
-function FormVisita({ edificioId, aoFechar }: { edificioId: string; aoFechar: () => void }) {
+export function FormVisita({ edificioId, aoFechar }: { edificioId: string; aoFechar: () => void }) {
   const registar = useRegistarVisita();
   const hoje = new Date();
   const iso = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;

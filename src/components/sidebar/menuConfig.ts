@@ -472,8 +472,10 @@ export const menuSections: MenuSection[] = [
     icon: Building2,
     labelKey: "sidebar.edificios",
     paths: ["/edificios"],
-    permissions: ["bmg.edificios.ver", "bmg.ocorrencias.ver", "bmg.portal.gerir", "bmg.contratos.ver", "bmg.faturacao.ver"],
+    permissions: ["bmg.edificios.ver", "bmg.ocorrencias.ver", "bmg.portal.gerir", "bmg.contratos.ver", "bmg.faturacao.ver", "bmg.tecnico.area"],
     items: [
+      // 18/12: a área do técnico (o dia de quem está no terreno: turnos, limpezas, ocorrências, revisões e inspeções).
+      { to: "/edificios/hoje", icon: Sun, labelKey: "sidebar.edificiosHoje", permission: "bmg.tecnico.area", modulo: "bmg_edificios" },
       { to: "/edificios/carteira", icon: Building2, labelKey: "sidebar.edificiosCarteira", permission: "bmg.edificios.ver", modulo: "bmg_edificios" },
       { to: "/edificios/ocorrencias", icon: TriangleAlert, labelKey: "sidebar.edificiosOcorrencias", permission: "bmg.ocorrencias.ver", modulo: "bmg_edificios" },
       // 16/12: ecrãs das fases 3–5 (sem base de dados ainda), na ordem do protótipo.

@@ -312,6 +312,8 @@ export const PERMISSOES_BMG: Readonly<Record<string, readonly string[]>> = {
     "bmg.comercial.ver",
     // 16/12: a rota e o menu dos Parâmetros do Método BMG (Catálogo e custos; ecrã sem base de dados ainda).
     "bmg.metodo.ver",
+    // 18/12: a área do técnico (rota /edificios/hoje e o menu «Hoje») e o registo de revisões e inspeções feitas nessa área.
+    "bmg.tecnico.area", "bmg.manutencao.registar",
   ],
 };
 
