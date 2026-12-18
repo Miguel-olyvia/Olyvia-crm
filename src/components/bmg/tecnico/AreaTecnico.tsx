@@ -4,7 +4,7 @@
 // pela hora, depois o resto), a barra «Agora» fixa em baixo, «Terminadas hoje» (com anular), «A seguir» e a mini-semana. Navega-se
 // entre dias (ontem/amanhã): marca-se hoje e até 30 dias atrás; o futuro é só leitura. Tudo vem de bmg_ler_meu_dia; o servidor decide.
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Eye, HardHat, Loader2, Sparkles, Undo2 } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ChevronLeft, ChevronRight, Eye, HardHat, Loader2, RotateCcw, Sparkles, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useEstadoOcorrenciaTecnico, useMeuDia } from "@/hooks/bmg/useAreaTecnico";
@@ -14,6 +14,7 @@ import { FormEncomenda, FormVisita } from "../edificio/SeparadorConcierge";
 import { CartaoTarefa, ICONE_TIPO, idCartao } from "./CartaoTarefa";
 import { FolhaAnular, FolhaConcluirOcorrencia, FolhaFeita } from "./FolhasTarefa";
 import { PontoDoDia, usePonto } from "./PontoDoTurno";
+import { SeloValidacao } from "../validacao/SeloValidacao";
 import {
   COR_TIPO_TAREFA, ROTULO_TIPO_TAREFA, acoesDaTarefa, agruparTarefas, diaCurto, diasEntre, navegacaoDia, podeMarcarNoDia, resumoDoDia,
   rotuloDia, saudacao, tarefaAgora, type AcaoPrincipal,
@@ -147,6 +148,16 @@ function Corpo({ d, aAtualizar, irPara, setFolha }: { d: MeuDia; aAtualizar: boo
         </p>
       ) : null}
 
+      {/* 18/12: as devolvidas por quem valida, à cabeça (vermelho, com o motivo em cada cartão) */}
+      {g.corrigir.length > 0 && (
+        <section aria-labelledby="at-corrigir" className="mt-6 rounded-3xl border border-[#c4224a]/40 bg-[#c4224a]/[0.05] p-3 dark:border-[#c4224a]/50 dark:bg-[#c4224a]/10">
+          <h2 id="at-corrigir" className="flex items-center gap-1.5 px-1 text-[15px] font-semibold text-[#a51c3e] dark:text-[hsl(346_78%_72%)]">
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />A corrigir <span className="font-normal">· {g.corrigir.length}</span>
+          </h2>
+          <ul className="mt-2 space-y-4">{g.corrigir.map(cartao)}</ul>
+        </section>
+      )}
+
       {/* os atrasos, em cima */}
       {g.atrasadas.length > 0 && (
         <section aria-labelledby="at-atraso" className="mt-6 rounded-3xl border border-amber-300 bg-amber-50/70 p-3 dark:border-amber-500/40 dark:bg-amber-500/10">
@@ -161,7 +172,7 @@ function Corpo({ d, aAtualizar, irPara, setFolha }: { d: MeuDia; aAtualizar: boo
         </section>
       )}
 
-      {!g.atrasadas.length && !g.doDia.length && !g.feitas.length && (
+      {!g.corrigir.length && !g.atrasadas.length && !g.doDia.length && !g.feitas.length && (
         <div className={cn(CARTAO, "mt-6 p-6 text-center")}>
           <Sparkles className="mx-auto h-8 w-8 text-primary" aria-hidden="true" />
           <p className="mt-2 text-[15px]">Sem tarefas para si {ehHoje ? "hoje" : "neste dia"}.</p>
@@ -186,6 +197,7 @@ function Corpo({ d, aAtualizar, irPara, setFolha }: { d: MeuDia; aAtualizar: boo
                       {[ROTULO_TIPO_TAREFA[t.tipo], t.edificio_nome, t.feita_em ? `às ${new Date(t.feita_em).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}` : null].filter(Boolean).join(" · ")}
                     </span>
                   </span>
+                  <SeloValidacao v={t.validacao} curto className="mt-0.5 shrink-0" />
                   {ac.anular ? (
                     <button type="button" onClick={() => setFolha({ tipo: "anular", t })} aria-label={`Anular ${t.titulo}`}
                       className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-full px-2 text-sm font-medium text-muted-foreground hover:text-foreground">
@@ -271,8 +283,8 @@ function BarraAgora({ g }: { g: ReturnType<typeof agruparTarefas> }) {
       <div className="flex items-center gap-3 rounded-2xl cartao py-2 pl-3 pr-2 shadow-[var(--shadow-lg)] backdrop-blur supports-[backdrop-filter]:bg-card/85">
         <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-xl", COR_TIPO_TAREFA[t.tipo].suave, COR_TIPO_TAREFA[t.tipo].texto)}><Icone className="h-5 w-5" aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">
-          <p className={cn("text-xs font-semibold uppercase tracking-[0.1em]", t.atraso ? "text-amber-700 dark:text-amber-300" : "text-primary")}>
-            {t.atraso ? "Em atraso" : "Agora"}{depois > 0 ? ` · depois mais ${depois}` : ""}
+          <p className={cn("text-xs font-semibold uppercase tracking-[0.1em]", t.estado === "corrigir" ? "text-[#c4224a]" : t.atraso ? "text-amber-700 dark:text-amber-300" : "text-primary")}>
+            {t.estado === "corrigir" ? "A corrigir" : t.atraso ? "Em atraso" : "Agora"}{depois > 0 ? ` · depois mais ${depois}` : ""}
           </p>
           <p className="truncate text-[15px] font-medium leading-snug">{t.titulo}</p>
           <p className="truncate text-sm leading-snug text-muted-foreground">{[t.edificio_nome, t.espaco].filter(Boolean).join(" · ")}</p>

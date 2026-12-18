@@ -105,6 +105,26 @@ describe("Agenda operacional (fase 4)", () => {
     expect(origem(/OC-1/)).toBe("/edificios/ocorrencias?ocorrencia=oc1");
   });
 
+  it("18/12: o bloco feito mostra a validação (✓ / ⏳ / ↺) no ícone, no texto do bloco e no painel", () => {
+    const hoje = new Date();
+    const d = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+    estado.agenda = {
+      inicio: "x", fim: "x", hoje: d, dias: [], so_proprio: false,
+      pessoas: [{ pessoa_id: "p1", nome: "Joaquim Lopes", primeiro_nome: "Joaquim", cargo: "Porteiro", organization_id: "oc", empresa: "BMClean", n_blocos: 2, carga_pct: 15 }],
+      blocos: [
+        { dia: d, pessoa_id: "p1", tipo: "limpeza", ref_id: "l1", edificio_id: "e1", edificio_nome: "República 50", titulo: "Hall", detalhe: null, atraso: false, ordem: "07", validacao: "por_validar" },
+        { dia: d, pessoa_id: "p1", tipo: "limpeza", ref_id: "l2", edificio_id: "e1", edificio_nome: "República 50", titulo: "Escadas", detalhe: null, atraso: false, ordem: "08", validacao: "corrigir" },
+      ],
+    };
+    desenhar(<AgendaPagina />);
+    const hall = screen.getByRole("button", { name: /Hall/ });
+    expect(hall.getAttribute("aria-label")).toMatch(/feita, por validar/);
+    expect(hall.querySelector('[data-validacao="por_validar"]')).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Escadas/ }).querySelector('[data-validacao="correcao"]')).toBeTruthy();
+    fireEvent.click(hall);
+    expect(screen.getByRole("dialog").textContent).toContain("Por validar");
+  });
+
   it("vista Dia, filtros e contadores", () => {
     const hoje = new Date();
     const d = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;

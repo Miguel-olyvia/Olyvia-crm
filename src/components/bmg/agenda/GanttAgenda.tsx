@@ -32,6 +32,8 @@ import { cn } from "@/lib/utils";
 import { Avatar, ChipEmpresa, tomEmpresa, type TomEmpresa } from "../pecas";
 import { ROTULO_TIPO_BLOCO, destinoBloco } from "../equipas/regrasEquipas";
 import { cabecalhoDia, diaCurto } from "./regrasAgenda";
+import { IconeValidacao, SeloValidacao } from "../validacao/SeloValidacao";
+import { normalizarValidacao, ROTULO_VALIDACAO } from "@/hooks/bmg/tiposValidacao";
 import {
   MIN_DIA, PASSO_MIN, TEXTO_RECUSA, aplicarArrasto, arrastavel, atribuirFaixas, cargaPorPessoaDia, chaveBloco, criarMovimento, duracaoTexto,
   edicaoBloco, eixoHoras, intervaloBloco, intervaloParaHoras, minParaHhmm, minParaPct, podeFicarVago, pxParaMin, segmentosNoDia, snap, sobreposicoes, temHora,
@@ -336,6 +338,7 @@ function descricao(b: BlocoAgendaF4, sobreposto: boolean): string {
   return [
     b.titulo, h && !b.titulo.includes(h) ? h : null, b.pessoa_id === null ? "vago, sem pessoa" : null, b.edificio_nome, b.detalhe && b.detalhe !== "em atraso" ? b.detalhe : null, ROTULO_TIPO_BLOCO[b.tipo],
     b.atraso ? "em atraso" : null, sobreposto ? "sobreposto a outro turno" : null, b.ajustado ? "ajustado só neste dia" : null,
+    (() => { const v = normalizarValidacao(b.validacao); return v ? `feita, ${ROTULO_VALIDACAO[v].toLowerCase()}` : null; })(),
     arrastavel(b) ? null : "fixo",
   ].filter(Boolean).join(" · ");
 }
@@ -377,7 +380,7 @@ function ChipBloco({ b, cor, sobreposto, flutuante, fantasma, className }: {
         <b className="line-clamp-2 font-semibold">{b.titulo}</b>
         <span className="block truncate text-[10.5px] text-muted-foreground">{sub}{b.atraso ? " · em atraso" : ""}</span>
       </span>
-      {b.atraso ? <i className="mt-1 h-1.5 w-1.5 flex-none rounded-full" style={{ background: COR.atraso }} aria-hidden="true" /> : null}
+      {b.validacao ? <IconeValidacao v={b.validacao} tamanho={15} className="mt-px" /> : b.atraso ? <i className="mt-1 h-1.5 w-1.5 flex-none rounded-full" style={{ background: COR.atraso }} aria-hidden="true" /> : null}
     </span>
   );
 }
@@ -801,6 +804,7 @@ function BarraTurno({ ctx, s, faixa }: { ctx: Contexto; s: Segmento<BlocoAgendaF
             </span>
           </span>
           {b.ajustado ? <i className="h-1.5 w-1.5 flex-none rounded-full bg-white" title="Ajustado só neste dia" aria-hidden="true" /> : null}
+          {b.validacao ? <IconeValidacao v={b.validacao} tamanho={15} /> : null}
         </span>
       </BotaoBloco>
       {!s.deOntem ? <><Pega b={b} modo="inicio" />{!s.continua ? <Pega b={b} modo="fim" /> : null}</> : null}
@@ -853,6 +857,7 @@ function ConteudoPainel({ b, pessoas, sobreposto, aoGuardar }: {
           {b.atraso ? <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: "var(--bmg-quente-f)", color: "var(--bmg-warn)" }}>Em atraso</span> : null}
           {sobreposto ? <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-[color:var(--bmg-bad)] ring-1 ring-[color:var(--bmg-bad)]"><AlertTriangle className="h-3 w-3" aria-hidden="true" />Sobrepõe-se a outro turno</span> : null}
           {b.ajustado ? <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">Ajustado só neste dia</span> : null}
+          <SeloValidacao v={b.validacao} />
         </div>
       </SheetHeader>
 

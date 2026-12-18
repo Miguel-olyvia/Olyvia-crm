@@ -460,6 +460,8 @@ const App = () => (
                         {/* 18/12: os técnicos (área do técnico sem a carteira) entram no seu dia; os outros na carteira (EntradaEdificios). */}
                         <Route path="/edificios" element={<ProtectedRoute permissions={["bmg.edificios.ver", "bmg.tecnico.area"]}><EntradaEdificios /></ProtectedRoute>} />
                         <Route path="/edificios/hoje" element={<ProtectedRoute permission="bmg.tecnico.area"><EdificiosHoje /></ProtectedRoute>} />
+                        {/* 18/12: a validação das tarefas dos técnicos (antes de /edificios/:id). */}
+                        <Route path="/edificios/por-validar" element={<ProtectedRoute permission="bmg.tarefas.validar"><EdificiosGestao key="por-validar" ecra="por-validar" /></ProtectedRoute>} />
                         <Route path="/edificios/carteira" element={<ProtectedRoute permission="bmg.edificios.ver"><Edificios key="carteira" ecra="carteira" /></ProtectedRoute>} />
                         <Route path="/edificios/ocorrencias" element={<ProtectedRoute permission="bmg.ocorrencias.ver"><Edificios key="ocorrencias" ecra="ocorrencias" /></ProtectedRoute>} />
                         {/* 16/12: ecrãs das fases 3–5 sem base de dados ainda (estado vazio honesto, ações desativadas «Disponível na fase N»). */}

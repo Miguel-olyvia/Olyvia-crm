@@ -24,6 +24,7 @@ import { ROTULO_ESTADO_LIMPEZA, type EstadoLimpeza, type LeituraLimpeza, type Re
 import { Carregando, ChipEmpresa, EmPreparacao, ErroLeitura, Seccao, Selo, SeloSoLeitura, Tabela, Vazio, fData, fDataHora } from "../pecas";
 import { DialogoAcao } from "../contratos/DialogoAcao";
 import { useConfirmar } from "./Confirmar";
+import { PainelRegisto, UltimoRegistoBotao, type AlvoPainelRegisto } from "../validacao/PainelRegisto";
 import "./ficha.css";
 
 const TOM_ESTADO: Record<EstadoLimpeza, "bad" | "warn" | "ok"> = { atraso: "bad", hoje: "warn", em_dia: "ok" };
@@ -84,6 +85,7 @@ export function SeparadorLimpeza({ ficha }: { ficha: FichaEdificio }) {
   const { confirmar, dialogo } = useConfirmar();
   const [form, setForm] = useState<Partial<TarefaLimpeza> | null>(null);
   const [anular, setAnular] = useState<{ id: string; tarefa: string } | null>(null);
+  const [registo, setRegisto] = useState<AlvoPainelRegisto | null>(null);
 
   if (emPreparacao) return <EmPreparacao />;
   if (erro) return <ErroLeitura erro={erro} aoTentar={() => recarregar()} />;
@@ -116,7 +118,8 @@ export function SeparadorLimpeza({ ficha }: { ficha: FichaEdificio }) {
                     <TableCell><b className="font-semibold">{t.tarefa}</b>{t.notas ? <span className="block text-xs text-muted-foreground">{t.notas}</span> : null}</TableCell>
                     <TableCell>{t.espaco_nome ?? "Edifício"}</TableCell>
                     <TableCell>{textoFrequencia(t.frequencia_dias)}</TableCell>
-                    <TableCell>{fData(t.ultima_em)}</TableCell>
+                    <TableCell>{fData(t.ultima_em)}<UltimoRegistoBotao u={t.ultimo_registo} className="block"
+                      aoAbrir={() => setRegisto({ tipo: "limpeza", ref: t.id, titulo: t.tarefa, subtitulo: [ficha.edificio.nome, t.espaco_nome ?? "Edifício"].join(" · "), ultimo: t.ultimo_registo })} /></TableCell>
                     <TableCell>{fData(t.proxima_em)}{t.estado === "atraso" ? <span className="block text-xs text-red-700 dark:text-red-400">há {t.dias_atraso} {t.dias_atraso === 1 ? "dia" : "dias"}</span> : null}</TableCell>
                     <TableCell><Selo tom={TOM_ESTADO[t.estado] ?? "neutral"}>{t.feita_hoje ? "Feita hoje" : ROTULO_ESTADO_LIMPEZA[t.estado] ?? t.estado}</Selo></TableCell>
                     <TableCell>{t.responsavel_nome ?? "Por atribuir"}</TableCell>
@@ -160,6 +163,7 @@ export function SeparadorLimpeza({ ficha }: { ficha: FichaEdificio }) {
 
       {form ? <FormTarefa ficha={ficha} leitura={dados} inicial={form} aoFechar={() => setForm(null)} /> : null}
       {anular ? <DialogoAnularLimpeza alvo={anular} aoFechar={() => setAnular(null)} /> : null}
+      {registo ? <PainelRegisto alvo={registo} aoFechar={() => setRegisto(null)} /> : null}
       {dialogo}
     </div>
   );

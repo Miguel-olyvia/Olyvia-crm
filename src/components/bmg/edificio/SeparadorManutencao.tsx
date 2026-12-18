@@ -23,13 +23,15 @@ import {
 } from "@/hooks/bmg/tipos";
 import { ChipEmpresa, Seccao, Selo, SeloSoLeitura, Tabela, Vazio, fData, fEur } from "../pecas";
 import { useConfirmar } from "./Confirmar";
+import { PainelRegisto, UltimoRegistoBotao, type AlvoPainelRegisto } from "../validacao/PainelRegisto";
 import { ROTULO_ESTADO_LEGAL, estadoLegalInspecao, revisaoEmAtraso, saudeEquipamento, type EstadoLegal } from "./regrasFicha";
 import "./ficha.css";
 
 const TOM_LEGAL: Record<EstadoLegal, "ok" | "warn" | "bad"> = { em_dia: "ok", a_marcar: "warn", fora_prazo: "bad" };
 
 /** A grelha de saúde: um cartão por equipamento com a barra até à próxima revisão e o estado (abre o equipamento a quem o altera). */
-export function GrelhaSaude({ equipamentos, aoAbrir }: { equipamentos: readonly Equipamento[]; aoAbrir?: (q: Equipamento) => void }) {
+/** `aoVerRegisto`: o último registo feito (18/12) por baixo do cartão, que abre o painel do registo e do histórico. */
+export function GrelhaSaude({ equipamentos, aoAbrir, aoVerRegisto }: { equipamentos: readonly Equipamento[]; aoAbrir?: (q: Equipamento) => void; aoVerRegisto?: (q: Equipamento) => void }) {
   if (!equipamentos.length) return null;
   const lista = [...equipamentos].sort((a, b) => String(a.proxima_revisao ?? "9999").localeCompare(String(b.proxima_revisao ?? "9999")));
   return (
@@ -54,6 +56,7 @@ export function GrelhaSaude({ equipamentos, aoAbrir }: { equipamentos: readonly 
             {aoAbrir && q.pode_editar ? (
               <button type="button" className={`bmg-se se-${sd.tom} w-full text-left`} onClick={() => aoAbrir(q)} aria-label={`Alterar ${q.nome}`}>{corpo}</button>
             ) : <div className={`bmg-se se-${sd.tom}`}>{corpo}</div>}
+            {aoVerRegisto && q.ultimo_registo ? <UltimoRegistoBotao u={q.ultimo_registo} aoAbrir={() => aoVerRegisto(q)} className="ml-1" /> : null}
           </li>
         );
       })}
@@ -84,6 +87,9 @@ export function SeparadorManutencao({ ficha, verCustos }: { ficha: FichaEdificio
   const apagarEq = useApagarEquipamento();
   const apagarInsp = useApagarInspecao();
   const { confirmar, dialogo } = useConfirmar();
+  const [registo, setRegisto] = useState<AlvoPainelRegisto | null>(null);
+  const verEq = (q: Equipamento) => setRegisto({ tipo: "equipamento", ref: q.id, titulo: q.nome, subtitulo: [ficha.edificio.nome, q.espaco_nome].filter(Boolean).join(" · "), ultimo: q.ultimo_registo });
+  const verInsp = (i: Inspecao) => setRegisto({ tipo: "inspecao", ref: i.id, titulo: i.tipo, subtitulo: [ficha.edificio.nome, i.equipamento_nome].filter(Boolean).join(" · "), ultimo: i.ultimo_registo });
   const equipamentos = ficha.equipamentos ?? [];
   const inspecoes = [...(ficha.inspecoes ?? [])].sort((a, b) => String(a.validade ?? "9999").localeCompare(String(b.validade ?? "9999")));
   const emAtraso = equipamentos.filter((q) => revisaoEmAtraso(q)).length;
@@ -91,7 +97,7 @@ export function SeparadorManutencao({ ficha, verCustos }: { ficha: FichaEdificio
     <div className="space-y-8">
       <Seccao titulo="Manutenção preventiva" texto={`${equipamentos.length} ${equipamentos.length === 1 ? "equipamento" : "equipamentos"} · ${emAtraso ? `${emAtraso} com revisão em atraso` : "revisões em dia"}`}
         acoes={pode ? <Button type="button" size="sm" className="gap-1.5" onClick={() => setEq({})}><Plus className="h-4 w-4" aria-hidden="true" />Novo equipamento</Button> : null}>
-        <GrelhaSaude equipamentos={equipamentos} aoAbrir={pode ? (q) => setEq(q) : undefined} />
+        <GrelhaSaude equipamentos={equipamentos} aoAbrir={pode ? (q) => setEq(q) : undefined} aoVerRegisto={verEq} />
         {!equipamentos.length ? <Vazio titulo="Sem equipamentos registados" icone={CalendarClock} /> : (
           <Tabela>
             <Table>
@@ -107,7 +113,7 @@ export function SeparadorManutencao({ ficha, verCustos }: { ficha: FichaEdificio
                     <TableCell>{q.espaco_nome ?? "Sem espaço"}</TableCell>
                     <TableCell><span className="flex flex-wrap items-center gap-1"><ChipEmpresa nome={q.empresa} />{!q.pode_editar ? <SeloSoLeitura empresa={q.empresa} /> : null}</span></TableCell>
                     <TableCell>{q.estado ? <Selo tom={TOM_EQ[q.estado]}>{ROTULO_ESTADO_EQUIPAMENTO[q.estado]}</Selo> : "—"}</TableCell>
-                    <TableCell>{fData(q.ultima_revisao)}</TableCell>
+                    <TableCell>{fData(q.ultima_revisao)}<UltimoRegistoBotao u={q.ultimo_registo} aoAbrir={() => verEq(q)} className="block" /></TableCell>
                     <TableCell><Prazo data={q.proxima_revisao} /></TableCell>
                     <TableCell>{q.tecnico_nome ?? "—"}{q.subcontratado ? <span className="block text-xs text-muted-foreground">subcontratado</span> : null}</TableCell>
                     {custos ? <TableCell className="text-right tabular-nums">{fEur(q.custo_visita)}{q.visitas_ano ? <span className="block text-xs text-muted-foreground">{q.visitas_ano} visitas/ano</span> : null}</TableCell> : null}
@@ -145,7 +151,7 @@ export function SeparadorManutencao({ ficha, verCustos }: { ficha: FichaEdificio
                     <TableCell>{i.equipamento_nome ?? "—"}</TableCell>
                     <TableCell><span className="flex flex-wrap items-center gap-1"><ChipEmpresa nome={i.empresa} />{!i.pode_editar ? <SeloSoLeitura empresa={i.empresa} /> : null}</span></TableCell>
                     <TableCell>{i.entidade_inspetora ?? "—"}</TableCell>
-                    <TableCell>{fData(i.ultima)}</TableCell>
+                    <TableCell>{fData(i.ultima)}<UltimoRegistoBotao u={i.ultimo_registo} aoAbrir={() => verInsp(i)} className="block" /></TableCell>
                     <TableCell><Prazo data={i.validade} /></TableCell>
                     <TableCell>{(() => { const e = estadoLegalInspecao(i); return e ? <Selo tom={TOM_LEGAL[e]}>{ROTULO_ESTADO_LEGAL[e]}</Selo> : "—"; })()}</TableCell>
                     <TableCell className="whitespace-nowrap text-right">
@@ -168,6 +174,7 @@ export function SeparadorManutencao({ ficha, verCustos }: { ficha: FichaEdificio
       </Seccao>
       {eq ? <FormEquipamento ficha={ficha} inicial={eq} custos={custos} aoFechar={() => setEq(null)} /> : null}
       {insp ? <FormInspecao ficha={ficha} inicial={insp} aoFechar={() => setInsp(null)} /> : null}
+      {registo ? <PainelRegisto alvo={registo} aoFechar={() => setRegisto(null)} /> : null}
       {dialogo}
     </div>
   );

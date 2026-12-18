@@ -2,6 +2,8 @@
 // à mão a partir das migrações 20270164010000…040000 (bmg_ler_limpeza, bmg_ler_consumiveis, bmg_ler_concierge, bmg_ler_fm,
 // bmg_ler_equipas, bmg_ler_agenda, bmg_ler_operacao_carteira). Datas «YYYY-MM-DD», instantes em ISO, horas «HH:MM».
 
+import type { EstadoValidacao, UltimoRegisto } from "./tiposValidacao";
+
 /* ------------------------------------------------------------------ limpeza ------------------------------------------------------------------ */
 
 export type EstadoLimpeza = "atraso" | "hoje" | "em_dia";
@@ -27,6 +29,8 @@ export interface TarefaLimpeza {
   registo_hoje_id: string | null;
   pode_editar: boolean;
   pode_registar: boolean;
+  /** 18/12 (validação): o último registo feito (opcional: o servidor antigo não o manda). */
+  ultimo_registo?: UltimoRegisto | null;
 }
 
 export interface RegistoLimpeza {
@@ -380,6 +384,8 @@ export interface BlocoAgendaF4 {
   /** O tipo permite e a sessão tem permissão para mudar o dia / a pessoa. */
   pode_dia?: boolean;
   pode_pessoa?: boolean;
+  /** 18/12 (validação, opcional): o bloco feito está por validar, validado ou devolvido para correção. */
+  validacao?: EstadoValidacao | "corrigir" | null;
 }
 
 export interface PessoaAgendaF4 {

@@ -26,10 +26,10 @@ import { codigoBmg, mensagemBmg } from "@/hooks/bmg/rpcBmg";
 import { Anel, Avatar, Carregando, ChipEmpresa, ErroLeitura } from "../pecas";
 import { destinoBloco } from "./regrasEquipas";
 import {
-  TEXTO_DESTINO, agruparPorEdificio, alertasPessoa, chaveServico, filtrarServicos, inversoAtribuicao, resumoSemana, textoAtribuicao, validarDestino,
+  TEXTO_DESTINO, agruparPorEdificio, alertasPessoa, chaveServico, filtrarServicos, inversoAtribuicao, resumoSemana, textoAtribuicao, validacoesPessoa, validarDestino,
   type DestinoServico, type EmpresaEquipa, type Feita,
 } from "./regrasDistribuicao";
-import { CorpoServico, MiniSemana, descreverServico } from "./pecasServico";
+import { CorpoServico, MiniSemana, ResumoValidacao, descreverServico } from "./pecasServico";
 
 const MAX_HISTORICO = 20;
 const editavel = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
@@ -398,6 +398,7 @@ function ColunaPessoa({ p, indice, empresa, editar, servicos, todos, blocos, dia
   const { setNodeRef, isOver } = useDroppable({ id: `p|${p.pessoa_id}`, data: destino, disabled: !valida });
   const grupos = useMemo(() => agruparPorEdificio(servicos), [servicos]);
   const resumo = useMemo(() => resumoSemana(blocos, p.pessoa_id, dias), [blocos, p.pessoa_id, dias]);
+  const validacoes = useMemo(() => validacoesPessoa(blocos, p.pessoa_id), [blocos, p.pessoa_id]);
   const alertas = useMemo(() => alertasPessoa(p.horario, todos), [p.horario, todos]);
   const pct = Math.max(0, Math.min(100, Math.round(Number(p.carga_pct) || 0)));
   const minutos = resumo.reduce((a, d) => a + d.minutos, 0);
@@ -430,6 +431,7 @@ function ColunaPessoa({ p, indice, empresa, editar, servicos, todos, blocos, dia
           ) : null}
         </div>
         <MiniSemana resumo={resumo} hoje={hoje} compacta />
+        <ResumoValidacao v={validacoes} />
       </div>
       <div className="min-h-[96px] flex-1 space-y-2.5 p-2.5">
         {isOver && valida && !origem ? (

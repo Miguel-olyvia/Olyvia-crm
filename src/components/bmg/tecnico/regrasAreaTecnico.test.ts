@@ -22,6 +22,37 @@ const NADA: PermissoesAreaTecnico = { limpeza_registar: false, manutencao_regist
 const HOJE = "2026-12-18";
 const marcar = podeMarcarNoDia(HOJE, HOJE);
 
+describe("18/12: tarefas devolvidas para correção", () => {
+  it("ficam à parte («A corrigir»), à cabeça da barra «Agora», e voltam a poder ser marcadas feitas", () => {
+    const L = [
+      t({ chave: "a", titulo: "A" }),
+      t({ chave: "b", titulo: "B", atraso: true }),
+      t({ chave: "c", titulo: "C", estado: "corrigir", motivo_correcao: "Falta a fotografia", validacao: "correcao" }),
+      t({ chave: "d", titulo: "D", estado: "feita", validacao: "por_validar" }),
+    ];
+    const g = agruparTarefas(L);
+    expect(g.corrigir.map((x) => x.chave)).toEqual(["c"]);
+    expect(g.atrasadas.map((x) => x.chave)).toEqual(["b"]);
+    expect(g.doDia.map((x) => x.chave)).toEqual(["a"]);
+    expect(g.feitas.map((x) => x.chave)).toEqual(["d"]);
+    expect(tarefaAgora(g)).toEqual({ t: g.corrigir[0], depois: 2 });
+    expect(resumoDoDia(L, true)).toBe("Hoje tem 3 tarefas em 1 edifício.");
+    expect(acoesDaTarefa(t({ estado: "corrigir" }), TUDO, marcar, true).principal).toBe("feita");
+    expect(acoesDaTarefa(t({ tipo: "revisao", estado: "corrigir" }), TUDO, marcar, true).principal).toBe("feita");
+    // a ocorrência devolvida volta a poder ser concluída, mesmo que o servidor ainda a dê como resolvida
+    const oc = { numero: "OC-1", estado: "resolvida" as const, prioridade: null, tipo: null, sla_limite: null, descricao: null };
+    expect(acoesDaTarefa(t({ tipo: "ocorrencia", estado: "corrigir", ocorrencia: oc }), TUDO, marcar, true).principal).toBe("concluir");
+    expect(acoesDaTarefa(t({ tipo: "ocorrencia", estado: "feita", ocorrencia: oc }), TUDO, marcar, true).principal).toBeNull();
+    // sem permissão de registar, continua sem botão
+    expect(acoesDaTarefa(t({ estado: "corrigir" }), NADA, marcar, true).principal).toBeNull();
+  });
+
+  it("na ordem, as devolvidas vêm antes das em curso", () => {
+    const L = [t({ chave: "x", estado: "em_curso" }), t({ chave: "y", estado: "corrigir" }), t({ chave: "z" })];
+    expect([...L].sort(compararTarefas).map((x) => x.chave)).toEqual(["y", "x", "z"]);
+  });
+});
+
 describe("ordenação e agrupamento", () => {
   it("turnos primeiro, pela hora; depois o resto com as em curso primeiro, pela hora e pelo tipo", () => {
     const L = [

@@ -7,7 +7,8 @@ import { ROTULO_TIPO_SERVICO, type ServicoEquipa, type TipoServico } from "@/hoo
 import { cn } from "@/lib/utils";
 import { cabecalhoDia } from "../agenda/regrasAgenda";
 import { ROTULO_TIPO_BLOCO } from "./regrasEquipas";
-import { textoQuando, type BlocoPrevisao, type DiaMiniSemana } from "./regrasDistribuicao";
+import { textoQuando, type BlocoPrevisao, type DiaMiniSemana, type ValidacoesPessoa } from "./regrasDistribuicao";
+import { IconeValidacao } from "../validacao/SeloValidacao";
 
 export const ICONE_TIPO: Record<TipoBlocoAgenda, LucideIcon> = {
   turno: DoorOpen, limpeza: Sparkles, revisao: Wrench, inspecao: ClipboardCheck, ocorrencia: Siren, backlog: ListTodo, prazo_fm: CalendarClock, contrato: FileText,
@@ -46,6 +47,20 @@ export function MiniSemana({ resumo, hoje, compacta = false, className }: { resu
         );
       })}
     </ol>
+  );
+}
+
+/** 18/12: os blocos feitos da semana por estado de validação (✓ validadas, ⏳ por validar, ↺ a corrigir). Sem nenhum, nada. */
+export function ResumoValidacao({ v, className }: { v: ValidacoesPessoa; className?: string }) {
+  const partes = ([["validada", v.validada], ["por_validar", v.por_validar], ["correcao", v.correcao]] as const).filter(([, n]) => n > 0);
+  if (!partes.length) return null;
+  const texto = partes.map(([e, n]) => `${n} ${e === "validada" ? (n === 1 ? "validada" : "validadas") : e === "por_validar" ? "por validar" : "a corrigir"}`).join(", ");
+  return (
+    <p className={cn("flex flex-wrap items-center gap-2 text-[11.5px] font-semibold tabular-nums", className)} aria-label={`Tarefas feitas esta semana: ${texto}`} data-testid="bmg-resumo-validacao">
+      {partes.map(([e, n]) => (
+        <span key={e} className="inline-flex items-center gap-1" aria-hidden="true"><IconeValidacao v={e} tamanho={14} />{n}</span>
+      ))}
+    </p>
   );
 }
 

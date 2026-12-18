@@ -12,6 +12,7 @@ import { ROTULO_ORIGEM, ROTULO_TIPO_OCORRENCIA, type OcorrenciaResumo } from "@/
 import { Avatar, ChipEmpresa, SeloPrioridade, SeloSla, SeloSoLeitura, Tabela, Vazio, fDataHora, fEur } from "../pecas";
 import { EstadoEmLinha, SeloEstadoOc } from "./EstadoEmLinha";
 import { soLeitura } from "./regras";
+import { SeloEmVerificacao, emVerificacao } from "../validacao/SeloValidacao";
 
 const extra = (o: OcorrenciaResumo) => (o.fora_contrato ? `extra ${o.orcamento_extra ? fEur(o.orcamento_extra) : "por orçamentar"}` : null);
 
@@ -41,7 +42,9 @@ function Abrir({ o, aoAbrir }: { o: OcorrenciaResumo; aoAbrir: (id: string) => v
 }
 
 function Estado({ o, emLinha }: { o: OcorrenciaResumo; emLinha: boolean }) {
-  return emLinha ? <EstadoEmLinha o={o} /> : <SeloEstadoOc e={o.estado} />;
+  const estado = emLinha ? <EstadoEmLinha o={o} /> : <SeloEstadoOc e={o.estado} />;
+  // 18/12: resolvida pelo técnico e à espera de validação
+  return emVerificacao(o) ? <span className="flex flex-wrap items-center gap-1.5">{estado}<SeloEmVerificacao /></span> : estado;
 }
 
 export function ListaOcorrencias({ itens, comEdificio = true, aoAbrir, vazio, estadoEmLinha = false }: {

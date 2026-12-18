@@ -33,9 +33,9 @@ describe("menu: o grupo Edifícios", () => {
     const ids = menuSections.map((s) => s.id);
     expect(ids.indexOf("edificios")).toBe(ids.indexOf("frota") + 1);
     expect(edificios.modulo).toBe("bmg_edificios");
-    // 18/12: «Hoje» (a área do técnico) à cabeça
+    // 18/12: «Hoje» (a área do técnico) à cabeça e, logo a seguir, «Por validar» (a validação das tarefas dos técnicos)
     expect(edificios.items.map((i) => i.to)).toEqual([
-      "/edificios/hoje", "/edificios/carteira", "/edificios/ocorrencias", "/edificios/agenda", "/edificios/equipas", "/edificios/portal",
+      "/edificios/hoje", "/edificios/por-validar", "/edificios/carteira", "/edificios/ocorrencias", "/edificios/agenda", "/edificios/equipas", "/edificios/portal",
     ]);
     expect(edificios.items.every((i) => i.modulo === "bmg_edificios")).toBe(true);
   });
@@ -48,10 +48,11 @@ describe("menu: o grupo Edifícios", () => {
     expect(sub.items.every((i) => i.modulo === "bmg_edificios")).toBe(true);
   });
 
-  it("cada entrada pede a permissão bmg.* do seu ecrã (18/12: + bmg.tecnico.area na área do técnico)", () => {
+  it("cada entrada pede a permissão bmg.* do seu ecrã (18/12: + bmg.tecnico.area na área do técnico e bmg.tarefas.validar em «Por validar»)", () => {
     const todas = [...edificios.items, ...(edificios.subSections ?? []).flatMap((x) => x.items)];
     expect(Object.fromEntries(todas.map((i) => [i.to, i.permission]))).toEqual({
       "/edificios/hoje": "bmg.tecnico.area",
+      "/edificios/por-validar": "bmg.tarefas.validar",
       "/edificios/carteira": "bmg.edificios.ver",
       "/edificios/ocorrencias": "bmg.ocorrencias.ver",
       "/edificios/agenda": "bmg.ocorrencias.ver",
@@ -175,5 +176,11 @@ describe("editor de Perfis: as permissões bmg.*", () => {
     const comMetodo = permissoesDoMenu([...linhas, { id: "4", code: "bmg.metodo.ver", name: "Ver Método BMG", category: "bmg", description: null }] as never, { comBmg: true }).map((p) => p.codigo);
     expect(comMetodo).toContain("bmg.metodo.ver");
     expect(comBmg).not.toContain("bmg.limpeza.ver");
+  });
+
+  it("18/12: «Validar tarefas dos técnicos» (bmg.tarefas.validar) entra no editor só nas empresas BMG", () => {
+    const com = [...linhas, { id: "5", code: "bmg.tarefas.validar", name: "bmg.tarefas.validar", category: "bmg", description: null }];
+    expect(permissoesDoMenu(com as never).map((p) => p.codigo)).not.toContain("bmg.tarefas.validar");
+    expect(permissoesDoMenu(com as never, { comBmg: true }).map((p) => p.codigo)).toContain("bmg.tarefas.validar");
   });
 });

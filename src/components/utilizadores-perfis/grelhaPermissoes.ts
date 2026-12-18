@@ -191,6 +191,8 @@ const ROTULOS_CHIP: Record<string, string> = {
   // 03/12 (supervisor de obra): dois «Ver» na linha da Obra; cada um diz o quê
   "negocios.obra.ver": "Ver o plano de obra (sem editar)",
   "negocios.tecnicos.ver": "Ver o ecrã dos técnicos",
+  // 18/12 (BMG): validar ou devolver para correção o que os técnicos marcaram feito.
+  "bmg.tarefas.validar": "Validar tarefas dos técnicos",
 };
 
 function montarLinha(chave: string, rotulo: string, permissoes: Permissao[], soAcoes: boolean): LinhaGrelha {

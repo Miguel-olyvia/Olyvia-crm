@@ -9,13 +9,14 @@ import { FichaLead } from "@/components/bmg/leads/FichaLead";
 import { LeadsPagina } from "@/components/bmg/leads/LeadsPagina";
 import { ParametrosPagina } from "@/components/bmg/parametros/ParametrosPagina";
 import { PortalPagina } from "@/components/bmg/portal/PortalPagina";
+import { PorValidarPagina } from "@/components/bmg/validacao/PorValidarPagina";
 import { PropostaPagina } from "@/components/bmg/proposta/PropostaPagina";
 
-export type EcraGestao = "agenda" | "equipas" | "portal" | "contratos" | "faturacao" | "leads" | "lead" | "proposta" | "parametros";
+export type EcraGestao = "agenda" | "equipas" | "portal" | "contratos" | "faturacao" | "leads" | "lead" | "proposta" | "parametros" | "por-validar";
 
 const ECRAS: Record<EcraGestao, () => JSX.Element> = {
   agenda: AgendaPagina, equipas: EquipasPagina, portal: PortalPagina, contratos: ContratosPagina, faturacao: FaturacaoPagina, leads: LeadsPagina, lead: FichaLead, proposta: PropostaPagina,
-  parametros: ParametrosPagina,
+  parametros: ParametrosPagina, "por-validar": PorValidarPagina,
 };
 
 export default function EdificiosGestao({ ecra }: { ecra: EcraGestao }) {

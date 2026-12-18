@@ -2,7 +2,7 @@
 //  - limpeza feita (bmg_limpeza_feita) e anular (bmg_anular_limpeza);
 //  - revisão/inspeção feita (bmg_registar_manutencao_feita) e anular (bmg_anular_registo_manutencao);
 //  - ocorrência: iniciar / concluir (bmg_mudar_estado_ocorrencia), nota (bmg_nota_ocorrencia) e fotografias (as da ficha da ocorrência).
-// Feita = concluída (sem validação). Cada escrita é otimista: o cartão muda já e volta atrás se o servidor recusar (toast com o porquê).
+// Feita = concluída; 18/12: fica «por validar» até quem tem bmg.tarefas.validar a validar (ou a devolver: estado «corrigir»). Cada escrita é otimista: o cartão muda já e volta atrás se o servidor recusar (toast com o porquê).
 // As fotografias da limpeza e da manutenção vão para o mesmo bucket das ocorrências (bmg-fotos), em
 // area-tecnico/{organization_id}/{pessoa_id}/{uuid}.{ext}; a RPC recebe os caminhos. Se a RPC falhar, os ficheiros saem do bucket.
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
@@ -84,7 +84,7 @@ async function comFotos<R>(pessoa: Pick<PessoaAreaTecnico, "organization_id" | "
 
 /* ------------------------------------------------------------------ escrita otimista ------------------------------------------------------------------ */
 
-type Mudanca = Partial<Pick<TarefaTecnico, "estado" | "registo_id" | "feita_em" | "pode_anular" | "atraso">> & {
+type Mudanca = Partial<Pick<TarefaTecnico, "estado" | "registo_id" | "feita_em" | "pode_anular" | "atraso" | "validacao" | "motivo_correcao">> & {
   ocorrenciaEstado?: "aberta" | "em_curso" | "resolvida";
 };
 
@@ -145,7 +145,7 @@ export const useLimpezaFeitaTecnico = () =>
     rpcBmg<{ registo_id: string }>("bmg_limpeza_feita", {
       p_tarefa: v.tarefa.ref_id, p_dia: v.dia, p_pessoa: null, p_nota: v.nota?.trim() || null, p_fotos: fotos,
     })), {
-    mudanca: () => ({ estado: "feita", feita_em: agoraIso(), atraso: false }),
+    mudanca: () => ({ estado: "feita", feita_em: agoraIso(), atraso: false, validacao: "por_validar", motivo_correcao: null }),
     ok: (_r, v) => `Limpeza feita: ${v.tarefa.titulo}.`,
   });
 
@@ -172,7 +172,7 @@ export const useManutencaoFeitaTecnico = () =>
       p_validade: v.tarefa.tipo === "inspecao" ? v.validade || null : null,
       p_anomalia_titulo: v.resultado === "anomalia" ? v.anomaliaTitulo?.trim() || null : null,
     })), {
-    mudanca: () => ({ estado: "feita", feita_em: agoraIso(), atraso: false }),
+    mudanca: () => ({ estado: "feita", feita_em: agoraIso(), atraso: false, validacao: "por_validar", motivo_correcao: null }),
     ok: (r, v) => {
       const o = v.tarefa.tipo === "inspecao" ? "Inspeção registada" : "Revisão registada";
       const anomalia = r?.ocorrencia_id ? ": a anomalia abriu uma ocorrência" : "";
@@ -193,7 +193,7 @@ export const useAnularTarefaTecnico = () =>
       ? rpcBmg<unknown>("bmg_anular_limpeza", { p_registo: v.tarefa.registo_id, p_motivo: v.motivo.trim() })
       : rpcBmg<unknown>("bmg_anular_registo_manutencao", { p_registo: v.tarefa.registo_id, p_motivo: v.motivo.trim() });
   }, {
-    mudanca: () => ({ estado: "por_fazer", feita_em: null, registo_id: null, pode_anular: false }),
+    mudanca: () => ({ estado: "por_fazer", feita_em: null, registo_id: null, pode_anular: false, validacao: null }),
     ok: (_r, v) => `Registo anulado: ${v.tarefa.titulo} volta a estar por fazer.`,
   });
 
@@ -220,7 +220,7 @@ export const useEstadoOcorrenciaTecnico = () =>
     await juntarFotosOcorrencia(v.tarefa.ref_id, v.ficheiros);
     return rpcBmg<void>("bmg_mudar_estado_ocorrencia", { p_id: v.tarefa.ref_id, p_estado: v.estado, p_nota: v.nota?.trim() || null });
   }, {
-    mudanca: (v) => ({ estado: ESTADO_TAREFA_OC[v.estado], ocorrenciaEstado: v.estado, ...(v.estado === "resolvida" ? { feita_em: agoraIso(), atraso: false } : {}) }),
+    mudanca: (v) => ({ estado: ESTADO_TAREFA_OC[v.estado], ocorrenciaEstado: v.estado, ...(v.estado === "resolvida" ? { feita_em: agoraIso(), atraso: false, validacao: "por_validar" as const, motivo_correcao: null } : {}) }),
     ok: (_r, v) => (v.estado === "resolvida" ? `Ocorrência concluída: ${v.tarefa.titulo}.` : `Ocorrência iniciada: ${v.tarefa.titulo}.`),
   });
 

@@ -155,6 +155,30 @@ describe("Área do técnico", () => {
     expect(await within(screen.getByRole("article", { name: /Luz da garagem/ })).findByRole("button", { name: /Concluir/ })).toBeTruthy();
   });
 
+  it("18/12: a tarefa devolvida aparece em «A corrigir» com o motivo e volta a ter «Feita»; as terminadas dizem se já foram validadas", async () => {
+    respostas.bmg_ler_meu_dia = (p) => {
+      const d = dia((p.p_dia as string | null) ?? hojeIso());
+      d.tarefas = [
+        ...d.tarefas.filter((x) => x.chave !== "f1"),
+        tarefa({ chave: "c1", ref_id: "lp5", titulo: "Contentores", estado: "corrigir", validacao: "correcao", motivo_correcao: "Falta a fotografia dos contentores lavados." }),
+        tarefa({ chave: "f1", ref_id: "lp9", titulo: "Vidros da entrada", estado: "feita", feita_em: new Date().toISOString(), registo_id: "g9", pode_anular: true, validacao: "validada" }),
+        tarefa({ chave: "f2", ref_id: "lp8", titulo: "Elevador limpo", estado: "feita", feita_em: new Date().toISOString(), registo_id: "g8", validacao: "por_validar" }),
+      ];
+      return d;
+    };
+    desenhar();
+    const corrigir = await screen.findByRole("region", { name: /A corrigir/ });
+    const c = within(corrigir).getByRole("article", { name: /Contentores/ });
+    expect(within(c).getByTestId("motivo-correcao").textContent).toContain("Falta a fotografia dos contentores lavados.");
+    expect(within(c).getByText("A corrigir")).toBeTruthy();
+    expect(within(c).getByRole("button", { name: "Feita" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Agora" }).textContent).toMatch(/A corrigir/);
+    const feitas = screen.getByRole("heading", { name: /Terminadas hoje/ }).closest("section")!;
+    const linhas = within(feitas).getAllByRole("listitem");
+    expect(linhas.find((l) => l.textContent?.includes("Vidros da entrada"))?.textContent).toContain("Validada");
+    expect(linhas.find((l) => l.textContent?.includes("Elevador limpo"))?.textContent).toContain("Por validar");
+  });
+
   it("amanhã: lê o dia seguinte e fica só para ler", async () => {
     desenhar();
     fireEvent.click(await screen.findByRole("button", { name: "Dia seguinte" }));

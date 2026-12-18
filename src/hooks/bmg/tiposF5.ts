@@ -232,7 +232,8 @@ export interface OcorrenciaPortal {
   criada_em: string;
   resolvida_em: string | null;
   origem_portal: boolean;
-  estado: "aberta" | "em_curso" | "resolvida";
+  /** 18/12: «em_verificacao» = resolvida pelo técnico, ainda por validar pela equipa (o cliente vê «Em verificação»). */
+  estado: "aberta" | "em_curso" | "em_verificacao" | "resolvida";
   estado_cliente: string;
   resposta_ate: string | null;
   estimativa: EstimativaPortal | null;

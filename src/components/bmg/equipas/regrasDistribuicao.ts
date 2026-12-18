@@ -290,6 +290,19 @@ export function resumoSemana(blocos: readonly BlocoAgendaF4[], pessoa: string, d
   return dias.map((d) => m.get(d)!);
 }
 
+/** 18/12: quantos blocos feitos da pessoa na semana estão por validar, validados ou a corrigir (os que trazem `validacao`). */
+export interface ValidacoesPessoa { por_validar: number; validada: number; correcao: number }
+
+export function validacoesPessoa(blocos: readonly Pick<BlocoAgendaF4, "pessoa_id" | "validacao">[], pessoa: string): ValidacoesPessoa {
+  const r: ValidacoesPessoa = { por_validar: 0, validada: 0, correcao: 0 };
+  for (const b of blocos) {
+    if (b.pessoa_id !== pessoa || !b.validacao) continue;
+    const v = b.validacao === "corrigir" ? "correcao" : b.validacao;
+    if (v in r) r[v] += 1;
+  }
+  return r;
+}
+
 /** Os tipos que se podem criar de novo para a empresa no edifício: limpeza (empresa de limpeza), turno (concierge), backlog (a dona). */
 export function tiposNovos(
   edificio: { organization_id: string; empresas?: readonly { org_id: string; papel: string; ativa?: boolean }[] | null },

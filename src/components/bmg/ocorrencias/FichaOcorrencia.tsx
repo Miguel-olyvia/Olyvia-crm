@@ -25,6 +25,8 @@ import { FormOcorrencia } from "./FormOcorrencia";
 import { FotosOcorrencia, type FotoEmFila } from "./FotosOcorrencia";
 import { SelosImpacto } from "./form/CamposDetalhe";
 import { MaterialOcorrencia } from "./MaterialOcorrencia";
+import { AcoesValidacaoOcorrencia } from "../validacao/AcoesValidacaoOcorrencia";
+import { SeloEmVerificacao, emVerificacao } from "../validacao/SeloValidacao";
 import { SO_EXECUCAO, podeExecutarOc, podeMudarPara, podeNota, soLeitura } from "./regras";
 
 const TIPO_EVENTO: Record<string, string> = {
@@ -87,14 +89,14 @@ export function FichaOcorrencia({ id, verCustos, aoFechar }: { id: string; verCu
           title={o ? `${o.numero ? `${o.numero} · ` : ""}${o.titulo}` : "Ocorrência"}
           badges={o ? (
             <>
-              <SeloEstadoOc e={o.estado} /><SeloPrioridade p={o.prioridade} /><ChipEmpresa nome={o.empresa} /><SeloSla o={o} />
+              <SeloEstadoOc e={o.estado} />{emVerificacao(o) ? <SeloEmVerificacao /> : null}<SeloPrioridade p={o.prioridade} /><ChipEmpresa nome={o.empresa} /><SeloSla o={o} />
               {soLeitura(o) ? <SeloSoLeitura empresa={o.empresa} /> : null}
             </>
           ) : null}
           onClose={aoFechar}
           footer={o ? {
             left: <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => setEditar(true)}><Pencil className="h-4 w-4" aria-hidden="true" />{o.pode_editar ? "Editar" : "Ver dados"}</Button>,
-            right: <AcoesEstado o={o} />,
+            right: <><AcoesValidacaoOcorrencia o={o} /><AcoesEstado o={o} /></>,
           } : null}
         >
           {emPreparacao ? <EmPreparacao /> : erro ? <ErroLeitura erro={erro} /> : carregando || !o || !detalhe ? <Carregando texto="A carregar a ocorrência…" /> : (

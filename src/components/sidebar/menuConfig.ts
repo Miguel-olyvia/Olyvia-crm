@@ -86,7 +86,7 @@ export interface MenuItem {
   /** Só o caminho exato realça a entrada (um ecrã filho com outra entrada, ou sem entrada, não a realça). */
   exact?: boolean;
   /** Contador de texto (p.ex. «1 por aprovar»), alimentado por uma memória de exemplo e não pelo Inventário. */
-  textCounter?: "rhDenunciasPorConfirmar";
+  textCounter?: "rhDenunciasPorConfirmar" | "bmgPorValidar";
   /** Módulo da empresa (org_modulos) desta entrada; sem ele, o da secção. Ver lib/modulosOrg.ts. */
   modulo?: string;
 }
@@ -508,10 +508,12 @@ export const menuSections: MenuSection[] = [
     icon: Building2,
     labelKey: "sidebar.edificios",
     paths: ["/edificios"],
-    permissions: ["bmg.edificios.ver", "bmg.ocorrencias.ver", "bmg.portal.gerir", "bmg.contratos.ver", "bmg.faturacao.ver", "bmg.tecnico.area"],
+    permissions: ["bmg.edificios.ver", "bmg.ocorrencias.ver", "bmg.portal.gerir", "bmg.contratos.ver", "bmg.faturacao.ver", "bmg.tecnico.area", "bmg.tarefas.validar"],
     items: [
       // 18/12: a área do técnico (o dia de quem está no terreno: turnos, limpezas, ocorrências, revisões e inspeções).
       { to: "/edificios/hoje", icon: Sun, labelKey: "sidebar.edificiosHoje", permission: "bmg.tecnico.area", modulo: "bmg_edificios" },
+      // 18/12: o que os técnicos marcaram feito, à espera de validação (contador bmg_contar_por_validar).
+      { to: "/edificios/por-validar", icon: ListChecks, labelKey: "sidebar.edificiosPorValidar", permission: "bmg.tarefas.validar", modulo: "bmg_edificios", textCounter: "bmgPorValidar" },
       { to: "/edificios/carteira", icon: Building2, labelKey: "sidebar.edificiosCarteira", permission: "bmg.edificios.ver", modulo: "bmg_edificios" },
       { to: "/edificios/ocorrencias", icon: TriangleAlert, labelKey: "sidebar.edificiosOcorrencias", permission: "bmg.ocorrencias.ver", modulo: "bmg_edificios" },
       // 16/12: ecrãs das fases 3–5 (sem base de dados ainda), na ordem do protótipo.

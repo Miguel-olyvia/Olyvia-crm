@@ -16,7 +16,10 @@ import {
 import { MarcaBmg } from "../relatorio/DocumentoRelatorio";
 import "../documento.css";
 
-const TOM_OC: Record<OcorrenciaPortal["estado"], string> = { aberta: "mau", em_curso: "medio", resolvida: "bom" };
+const TOM_OC: Record<OcorrenciaPortal["estado"], string> = { aberta: "mau", em_curso: "medio", em_verificacao: "info", resolvida: "bom" };
+/** O texto do estado para o cliente: «Em verificação» na resolvida ainda por validar (18/12); senão o do servidor. */
+export const textoEstadoPortal = (o: Pick<OcorrenciaPortal, "estado" | "estado_cliente">): string =>
+  o.estado === "em_verificacao" ? "Em verificação" : o.estado_cliente;
 const COBRANCA: Record<string, [string, string]> = {
   pago: ["Paga", "bom"], em_atraso: ["Por pagar (vencida)", "mau"], parcial: ["Paga em parte", "medio"], por_vencer: ["Por pagar", "info"],
 };
@@ -183,7 +186,7 @@ export function VistaPortal({ p, aoPedir, pedindo, aoDecidir, aoAbrirRelatorio, 
               })}
               {(p.ocorrencias ?? []).map((o) => (
                 <li key={o.id} className="pc-it">
-                  <span className={`pc-est ${TOM_OC[o.estado] ?? ""}`}>{o.estado_cliente}</span>
+                  <span className={`pc-est ${TOM_OC[o.estado] ?? ""}`}>{textoEstadoPortal(o)}</span>
                   <span className="min-w-0 flex-1">
                     <strong className="block">{o.titulo}</strong>
                     <span className="doc-sub text-sm">

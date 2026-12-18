@@ -1,9 +1,11 @@
 // BMG-Services (18/12): a «Área do técnico» (técnicos e auxiliares da BMClean, BM24 e BMConcierge). Contrato de bmg_ler_meu_dia:
 // o dia da pessoa ligada à conta, com as tarefas (turnos, limpezas, ocorrências, revisões e inspeções), a mini-semana e o que a pessoa
 // pode registar. Sem conta ligada a uma pessoa do RH: { sem_conta: true }.
+import type { EstadoValidacao } from "./tiposValidacao";
 
 export type TipoTarefaTecnico = "turno" | "limpeza" | "ocorrencia" | "revisao" | "inspecao";
-export type EstadoTarefaTecnico = "por_fazer" | "em_curso" | "feita";
+/** 18/12: «corrigir» = quem valida devolveu o registo com um motivo; volta a poder ser marcada feita. */
+export type EstadoTarefaTecnico = "por_fazer" | "em_curso" | "feita" | "corrigir";
 
 export interface ContactoTarefa {
   papel: string | null;
@@ -51,6 +53,9 @@ export interface TarefaTecnico {
   contactos: ContactoTarefa[];
   ocorrencia: OcorrenciaDaTarefa | null;
   equipamento: EquipamentoDaTarefa | null;
+  /** 18/12 (validação, opcionais): o estado da validação do registo feito e, se devolvido, o motivo. */
+  validacao?: EstadoValidacao | "corrigir" | null;
+  motivo_correcao?: string | null;
 }
 
 export interface PessoaAreaTecnico {

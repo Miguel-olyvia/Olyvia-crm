@@ -14,6 +14,7 @@ import { useCompany } from "@/contexts/CompanyContext";
 import { useNegociosAtivos } from "@/hooks/pessoas/useNegociosAtivos";
 import { CounterPill } from "@/components/inventory/ui/CounterPill";
 import { ContadorDenuncias } from "./sidebar/ContadorDenuncias";
+import { ContadorPorValidar } from "./sidebar/ContadorPorValidar";
 import { itemAtivo, type ItemAtivavel } from "./sidebar/itemAtivo";
 import { useInventoryCounters } from "@/components/inventory/ui/useInventoryCounters";
 import { precarregarRota } from "@/lib/paginasLazy";
@@ -414,6 +415,7 @@ function ConteudoGrupo({ id, section, t, canViewItem, isItemActive, onItemClick 
           <span className="min-w-0 flex-1 truncate">{t(item.labelKey)}</span>
           <CounterPill value={counterFor(item)} {...pillProps(item)} />
           {item.textCounter === "rhDenunciasPorConfirmar" && <ContadorDenuncias />}
+          {item.textCounter === "bmgPorValidar" && <ContadorPorValidar />}
         </button>
       </li>
     );

@@ -1,4 +1,5 @@
 // BMG-Services (fase 1): os tipos do JSON das RPC bmg_* (supabase/rascunhos/CONTRATO-fase1.md) e os rótulos dos valores fechados.
+import type { EstadoValidacao, UltimoRegisto } from "./tiposValidacao";
 
 export type Nivel = "Standard" | "Premium" | "Luxury";
 export type EstadoEdificio = "ativo" | "em_arranque" | "terminado";
@@ -86,6 +87,8 @@ export interface Equipamento {
   custo_visita: number | null;
   notas: string | null;
   pode_editar: boolean;
+  /** 18/12 (validação): a última revisão feita (opcional). */
+  ultimo_registo?: UltimoRegisto | null;
 }
 
 export interface Inspecao {
@@ -102,6 +105,8 @@ export interface Inspecao {
   tecnico_nome: string | null;
   notas: string | null;
   pode_editar: boolean;
+  /** 18/12 (validação): a última inspeção feita (opcional). */
+  ultimo_registo?: UltimoRegisto | null;
 }
 
 export interface EstimativaResumo {
@@ -161,6 +166,8 @@ export interface OcorrenciaResumo {
   /** Notas de acesso (≤ 500). */
   acesso_notas: string | null;
   fotos_n: number;
+  /** 18/12 (validação): resolvida pelo técnico e à espera de validação = «por_validar» (opcional). */
+  validacao?: EstadoValidacao | "corrigir" | null;
 }
 
 /** Fotografia da ocorrência no bucket privado bmg-fotos (oc/{ocorrencia}/{uuid}.ext): mostra-se com URL assinado. */

@@ -51,6 +51,8 @@ export const PERM_BMG = {
   // 18/12: a área do técnico (/edificios/hoje) e o registo de revisões e inspeções feitas (bmg_registar_manutencao_feita)
   tecnicoArea: "bmg.tecnico.area",
   manutencaoRegistar: "bmg.manutencao.registar",
+  // 18/12: validar (ou devolver para correção) o que os técnicos marcaram feito (/edificios/por-validar e as fichas)
+  tarefasValidar: "bmg.tarefas.validar",
 } as const;
 
 /** Tem a permissão (falso enquanto as permissões carregam). */

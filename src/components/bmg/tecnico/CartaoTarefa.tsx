@@ -2,7 +2,7 @@
 // (ícone, horas, estado, atraso), o edifício e o espaço, as pílulas Mapa (Google Maps com a morada) e Ligar (os contactos), os
 // detalhes (ocorrência: número, prioridade, SLA e descrição; equipamento) e um só botão principal (o que o tipo permite).
 import {
-  AlertTriangle, ArrowRight, Building2, Camera, Check, ClipboardCheck, DoorOpen, LogIn, LogOut, MapPin, Package, Phone, Play, Sparkles,
+  AlertTriangle, ArrowRight, Building2, Camera, Check, ClipboardCheck, DoorOpen, LogIn, LogOut, MapPin, Package, Phone, Play, RotateCcw, Sparkles,
   TriangleAlert, UserRound, Wrench, type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,15 +11,16 @@ import { ROTULO_PRIORIDADE, ROTULO_TIPO_OCORRENCIA } from "@/hooks/bmg/tipos";
 import type { EstadoTarefaTecnico, TarefaTecnico, TipoTarefaTecnico } from "@/hooks/bmg/tiposAreaTecnico";
 import { SeloEstadoOc } from "../ocorrencias/EstadoEmLinha";
 import { EstadoDoPonto, type EstadoPonto } from "./PontoDoTurno";
+import { SeloValidacao } from "../validacao/SeloValidacao";
 import { COR_TIPO_TAREFA, ROTULO_TIPO_TAREFA, horasDaTarefa, tituloComNumero, textoSla, urlMapa, urlTelefone, type AcaoPrincipal, type AcoesTarefa } from "./regrasAreaTecnico";
 
 export const ICONE_TIPO: Record<TipoTarefaTecnico, LucideIcon> = {
   turno: DoorOpen, limpeza: Sparkles, ocorrencia: TriangleAlert, revisao: Wrench, inspecao: ClipboardCheck,
 };
 
-const ROTULO_ESTADO: Record<EstadoTarefaTecnico, string> = { por_fazer: "Por fazer", em_curso: "Em curso", feita: "Feita" };
+const ROTULO_ESTADO: Record<EstadoTarefaTecnico, string> = { por_fazer: "Por fazer", em_curso: "Em curso", feita: "Feita", corrigir: "A corrigir" };
 const TOM_ESTADO: Record<EstadoTarefaTecnico, string> = {
-  por_fazer: "bg-white text-neutral-800", em_curso: "bg-white text-[#2f4be0]", feita: "bg-white text-success",
+  por_fazer: "bg-white text-neutral-800", em_curso: "bg-white text-[#2f4be0]", feita: "bg-white text-success", corrigir: "bg-white text-[#c4224a]",
 };
 const TOM_SLA = { bom: "text-success", medio: "text-amber-700 dark:text-amber-300", mau: "text-destructive" } as const;
 const PILULA = "inline-flex min-h-11 items-center gap-1.5 rounded-full bg-white/15 px-3 text-sm text-white hover:bg-white/25 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
@@ -69,7 +70,7 @@ export function CartaoTarefa({ t, acoes, ponto, aoAcao, aoPortaria, ocupado }: P
   // na ocorrência o detalhe do servidor é a prioridade, que já vai no selo
   const detalhe = oc ? null : t.detalhe;
   return (
-    <article id={idCartao(t.chave)} data-tarefa={t.chave} className="scroll-mt-20 overflow-hidden rounded-2xl cartao"
+    <article id={idCartao(t.chave)} data-tarefa={t.chave} className={cn("scroll-mt-20 overflow-hidden rounded-2xl cartao", t.estado === "corrigir" && "ring-2 ring-[#c4224a]/60")}
       aria-label={`${ROTULO_TIPO_TAREFA[t.tipo]} · ${t.titulo}${onde ? ` · ${onde}` : ""}`}>
       <header className="relative p-4 pb-3.5 text-white" style={{ background: `linear-gradient(135deg, ${cor.faixa}, #1f1446)` }}>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -98,6 +99,12 @@ export function CartaoTarefa({ t, acoes, ponto, aoAcao, aoPortaria, ocupado }: P
       </header>
 
       <div className="space-y-3 p-4">
+        {t.estado === "corrigir" ? (
+          <div role="note" className="flex items-start gap-2.5 rounded-xl border border-[#c4224a]/35 bg-[#c4224a]/[0.07] px-3 py-2.5 text-[15px]" data-testid="motivo-correcao">
+            <RotateCcw className="mt-0.5 h-5 w-5 shrink-0 text-[#c4224a]" aria-hidden="true" />
+            <span><b className="block font-semibold text-[#a51c3e] dark:text-[hsl(346_78%_72%)]">Pedido de correção</b>{t.motivo_correcao || "Quem valida pediu para refazer esta tarefa."}</span>
+          </div>
+        ) : null}
         {detalhe ? <p className="whitespace-pre-line text-[15px]">{detalhe}</p> : null}
 
         {oc ? (
@@ -128,6 +135,7 @@ export function CartaoTarefa({ t, acoes, ponto, aoAcao, aoPortaria, ocupado }: P
           <p className="flex items-center gap-2 rounded-xl bg-success/[0.08] px-3 py-2.5 text-[15px] text-success">
             <Check className="h-5 w-5 shrink-0" aria-hidden="true" />Feita{t.feita_em ? ` às ${new Date(t.feita_em).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}` : ""}
             {t.fotos.length ? <span className="ml-auto inline-flex items-center gap-1 text-sm text-muted-foreground"><Camera className="h-3.5 w-3.5" aria-hidden="true" />{t.fotos.length}</span> : null}
+            <SeloValidacao v={t.validacao} className={t.fotos.length ? undefined : "ml-auto"} />
           </p>
         ) : null}
 

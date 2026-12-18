@@ -34,8 +34,8 @@ import { NotaApoio } from "../contratos/pecasSemDados";
 import { useOcorrenciasPorResolver } from "../agenda/useOcorrenciasPorResolver";
 import { diaLocal, diasDaSemana } from "../agenda/regrasAgenda";
 import { segundaDaSemana, textoHorario } from "./regrasEquipas";
-import { agruparPorEdificio, alertasPessoa, chaveServico, resumoSemana, textoQuando, type EmpresaEquipa } from "./regrasDistribuicao";
-import { IconeTipo, MiniSemana } from "./pecasServico";
+import { agruparPorEdificio, alertasPessoa, chaveServico, resumoSemana, textoQuando, validacoesPessoa, type EmpresaEquipa } from "./regrasDistribuicao";
+import { IconeTipo, MiniSemana, ResumoValidacao } from "./pecasServico";
 import { QuadroDistribuicao } from "./QuadroDistribuicao";
 import { AssistenteServico } from "./AssistenteServico";
 import "../edificio/ficha.css";
@@ -137,6 +137,7 @@ function CartaoPessoa({ p, i, empresa, ativa, editar, podeAbrirRh, abertas: n, s
   const cert = p.certificacao;
   const resumo = useMemo(() => resumoSemana(partilhado.blocos, p.pessoa_id, partilhado.dias), [partilhado.blocos, partilhado.dias, p.pessoa_id]);
   const minutos = resumo.reduce((a, d) => a + d.minutos, 0);
+  const validacoes = useMemo(() => validacoesPessoa(partilhado.blocos, p.pessoa_id), [partilhado.blocos, p.pessoa_id]);
   const alertas = useMemo(() => alertasPessoa(p.horario, servicos), [p.horario, servicos]);
   const grupos = useMemo(() => agruparPorEdificio(servicos), [servicos]);
   return (
@@ -153,6 +154,7 @@ function CartaoPessoa({ p, i, empresa, ativa, editar, podeAbrirRh, abertas: n, s
       {p.oficios?.length ? <div className="flex flex-wrap gap-1">{p.oficios.map((o) => <span key={o} className="bmg-chip e-gest">{o}</span>)}</div> : null}
       <div className="space-y-2 rounded-xl border p-2.5" style={{ borderColor: "var(--bmg-line)" }}>
         <MiniSemana resumo={resumo} hoje={partilhado.hoje} />
+        <ResumoValidacao v={validacoes} />
         <div className="bmg-carga">
           <span>{p.blocos_semana} {p.blocos_semana === 1 ? "tarefa" : "tarefas"} esta semana{minutos ? ` · ${Math.round(minutos / 60)} h de turnos` : ""}{n ? ` · ${n} ${n === 1 ? "ocorrência aberta" : "ocorrências abertas"}` : ""}</span>
           <div className="bmg-carga-barra" role="img" aria-label={`Carga semanal ${pct} %`}><i className={pct > 80 ? "alto" : undefined} style={{ width: `${pct}%` }} /></div>

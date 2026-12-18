@@ -52,7 +52,9 @@ export function compararTarefas(a: TarefaTecnico, b: TarefaTecnico): number {
   const ta = a.tipo === "turno" ? 0 : 1, tb = b.tipo === "turno" ? 0 : 1;
   if (ta !== tb) return ta - tb;
   if (ta === 0) return chaveHora(a).localeCompare(chaveHora(b)) || a.titulo.localeCompare(b.titulo, "pt");
-  const ca = a.estado === "em_curso" ? 0 : 1, cb = b.estado === "em_curso" ? 0 : 1;
+  // 18/12: as devolvidas para correção à cabeça, depois as em curso
+  const rank = (t: TarefaTecnico) => (t.estado === "corrigir" ? -1 : t.estado === "em_curso" ? 0 : 1);
+  const ca = rank(a), cb = rank(b);
   return ca - cb
     || chaveHora(a).localeCompare(chaveHora(b))
     || ORDEM_TIPO[a.tipo] - ORDEM_TIPO[b.tipo]
@@ -61,6 +63,8 @@ export function compararTarefas(a: TarefaTecnico, b: TarefaTecnico): number {
 }
 
 export interface GruposTarefas {
+  /** 18/12: devolvidas por quem valida, com o motivo (vermelho, à cabeça). */
+  corrigir: TarefaTecnico[];
   /** Por fazer ou em curso, em atraso (âmbar, em cima). */
   atrasadas: TarefaTecnico[];
   /** Por fazer ou em curso, do dia. */
@@ -73,14 +77,16 @@ export function agruparTarefas(tarefas: readonly TarefaTecnico[]): GruposTarefas
   const abertas = tarefas.filter((t) => t.estado !== "feita").sort(compararTarefas);
   const feitas = tarefas.filter((t) => t.estado === "feita")
     .sort((a, b) => (b.feita_em ?? "").localeCompare(a.feita_em ?? "") || compararTarefas(a, b));
-  return { atrasadas: abertas.filter((t) => t.atraso), doDia: abertas.filter((t) => !t.atraso), feitas };
+  const corrigir = abertas.filter((t) => t.estado === "corrigir");
+  const resto = abertas.filter((t) => t.estado !== "corrigir");
+  return { corrigir, atrasadas: resto.filter((t) => t.atraso), doDia: resto.filter((t) => !t.atraso), feitas };
 }
 
-/** A tarefa da barra «Agora»: a primeira em atraso, senão a que está em curso, senão a próxima por fazer. */
+/** A tarefa da barra «Agora»: a primeira a corrigir, senão a primeira em atraso, senão a que está em curso, senão a próxima por fazer. */
 export function tarefaAgora(g: GruposTarefas): { t: TarefaTecnico; depois: number } | null {
-  const fila = [...g.atrasadas, ...g.doDia];
+  const fila = [...(g.corrigir ?? []), ...g.atrasadas, ...g.doDia];
   if (!fila.length) return null;
-  const t = g.atrasadas[0] ?? fila.find((x) => x.estado === "em_curso") ?? fila[0]!;
+  const t = g.corrigir?.[0] ?? g.atrasadas[0] ?? fila.find((x) => x.estado === "em_curso") ?? fila[0]!;
   return { t, depois: fila.length - 1 };
 }
 
@@ -188,6 +194,8 @@ export function acoesDaTarefa(t: Pick<TarefaTecnico, "tipo" | "estado" | "pode_a
   // ocorrência
   if (!perm.ocorrencias_executar) return nada("Sem permissão para executar ocorrências.");
   const e = t.ocorrencia?.estado ?? (t.estado === "em_curso" ? "em_curso" : "aberta");
+  // 18/12: a ocorrência devolvida para correção volta a poder ser concluída
+  if (t.estado === "corrigir") return { principal: "concluir", porque: "", anular: false, portaria: false };
   if (e === "resolvida") return nada("A ocorrência já está resolvida.");
   return { principal: e === "em_curso" ? "concluir" : "iniciar", porque: "", anular: false, portaria: false };
 }
