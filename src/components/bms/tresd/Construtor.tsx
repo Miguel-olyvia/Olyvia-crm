@@ -384,8 +384,10 @@ export function Construtor({ nomeEdificio, ativos, inicial, aviso, aGravar, semG
   const nCima = nivelNovo(c, "cima"), nBaixo = nivelNovo(c, "baixo");
   const rotulo = `Construir ${nomeEdificio}, ${nomeDoNivel(nivel)}: ${piso.salas.length} salas, ${piso.objetos.length} objetos e ${ativosNoPiso.length} equipamentos. Ferramenta: ${FERRAMENTAS.find((f) => f.id === ferramenta)!.nome}.`;
 
+  // z-[620]: por cima do menu, da barra de cima e dos botões flutuantes da aplicação (até 605) e dos painéis (610);
+  // por baixo das confirmações (650) e dos avisos, que têm de se ver com o Construir aberto.
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={`Construir ${nomeEdificio}`} className="fixed inset-0 z-[70] flex flex-col bg-background text-foreground">
+    <div role="dialog" aria-modal="true" aria-label={`Construir ${nomeEdificio}`} className="fixed inset-0 z-[620] flex flex-col bg-background text-foreground">
       {/* cabeçalho */}
       <header className="flex items-center gap-2 border-b border-border px-2 py-2 sm:px-4">
         <Button variant="ghost" className={botaoIcone} aria-label="Sair do Construir" onClick={pedirSair}><X className="h-5 w-5" aria-hidden="true" /></Button>
@@ -408,10 +410,10 @@ export function Construtor({ nomeEdificio, ativos, inicial, aviso, aGravar, semG
             {nomeDoNivel(p.nivel)}
           </button>
         ))}
-        <button type="button" className={chip(false)} disabled={nCima == null} onClick={() => juntarPiso("cima")}>
+        <button type="button" className={chip(false)} disabled={nCima == null} aria-label={nCima != null ? `Juntar ${nomeDoNivel(nCima)}` : "Não cabem mais andares"} onClick={() => juntarPiso("cima")}>
           <span className="inline-flex items-center gap-1"><Plus className="h-3.5 w-3.5" aria-hidden="true" />{nCima != null ? nomeDoNivel(nCima) : "Andar"}</span>
         </button>
-        <button type="button" className={chip(false)} disabled={nBaixo == null} onClick={() => juntarPiso("baixo")}>
+        <button type="button" className={chip(false)} disabled={nBaixo == null} aria-label={nBaixo != null ? `Juntar ${nomeDoNivel(nBaixo)}` : "Não cabem mais caves"} onClick={() => juntarPiso("baixo")}>
           <span className="inline-flex items-center gap-1"><Plus className="h-3.5 w-3.5" aria-hidden="true" />{nBaixo != null ? nomeDoNivel(nBaixo) : "Cave"}</span>
         </button>
         <span className="mx-1 h-6 w-px shrink-0 bg-border" aria-hidden="true" />
