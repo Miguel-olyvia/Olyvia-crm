@@ -307,7 +307,7 @@ export function FormOcorrencia({ ocorrencia, edificioId, espacoId, aoFechar, aoG
       >
         <form ref={formRef} onSubmit={submeter} noValidate className="flex min-h-0 flex-1 flex-col">
           {/* ---------- cabeçalho ---------- */}
-          <DialogHeader className="foc-cabeca space-y-0 text-left">
+          <DialogHeader className="foc-cabeca shrink-0 space-y-0 text-left">
             <p className="foc-etiqueta w-fit">{editar ? (soLeitura ? "Consultar ocorrência" : "Editar ocorrência") : "Registo de ocorrência"}</p>
             <DialogTitle className="mt-3 text-[22px] font-semibold leading-tight tracking-tight sm:text-[26px]">
               {editar ? `Ocorrência ${ocorrencia!.numero ?? ""}`.trim() : "Nova ocorrência"}
