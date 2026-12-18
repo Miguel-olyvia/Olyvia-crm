@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Alerta, Campo } from "@/components/frota/campos";
 import { espacosOrdenados } from "@/hooks/bmg/useEspacos";
+import { usePessoasResumo } from "@/hooks/bmg/useOcorrencias";
 import { useApagarBacklog, useApagarPrazo, useDecidirPrazo, useFm, useGuardarBacklog, useGuardarPrazo, type DadosBacklog, type DadosPrazo } from "@/hooks/bmg/useFm";
 import { relativoDias } from "@/hooks/bmg/useEquipamentos";
 import { ROTULO_PRIORIDADE, type FichaEdificio, type Prioridade } from "@/hooks/bmg/tipos";
@@ -159,7 +160,14 @@ function FormBacklog({ ficha, inicial, aoFechar }: { ficha: FichaEdificio; inici
     intervencao: inicial.intervencao ?? "", espaco: inicial.espaco_id ?? "", prioridade: (inicial.prioridade ?? "media") as Prioridade,
     horizonte: (inicial.horizonte ?? "30_dias") as HorizonteBacklog, estado: (inicial.estado ?? "planeada") as EstadoBacklog,
     estimativa: inicial.estimativa != null ? String(inicial.estimativa) : "", prevista: inicial.data_prevista ?? "", notas: inicial.notas ?? "",
+    responsavel: inicial.responsavel_pessoa_id ?? "",
   });
+  // O backlog é da dona do edifício (BMGest): o responsável é uma pessoa ativa do RH dela; vazio = por atribuir (fica com o gestor FM).
+  const { pessoas } = usePessoasResumo(ficha.edificio.organization_id || null);
+  const opPessoas = [{ value: "", label: "Por atribuir (gestor FM)" }, ...pessoas.map((p) => ({ value: p.id, label: p.cargo ? `${p.nome} · ${p.cargo}` : p.nome }))];
+  if (inicial.responsavel_pessoa_id && !pessoas.some((p) => p.id === inicial.responsavel_pessoa_id)) {
+    opPessoas.push({ value: inicial.responsavel_pessoa_id, label: inicial.responsavel_nome ?? "Responsável atual" });
+  }
   const [erros, setErros] = useState<Record<string, string>>({});
   const m = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   const espacos = espacosOrdenados(ficha.espacos ?? []);
@@ -175,7 +183,7 @@ function FormBacklog({ ficha, inicial, aoFechar }: { ficha: FichaEdificio; inici
         if (Object.keys(e).length) throw new Error("validação");
         const d: DadosBacklog = {
           intervencao: f.intervencao.trim(), espaco_id: f.espaco || null, prioridade: f.prioridade, horizonte: f.horizonte, estado: f.estado,
-          data_prevista: f.prevista || null, notas: f.notas.trim() || null, estimativa: est,
+          data_prevista: f.prevista || null, notas: f.notas.trim() || null, estimativa: est, responsavel_pessoa_id: f.responsavel || null,
         };
         return guardar.mutateAsync(nova ? { ...d, edificio_id: ficha.edificio.id } : { ...d, id: inicial.id });
       }}>
@@ -185,6 +193,9 @@ function FormBacklog({ ficha, inicial, aoFechar }: { ficha: FichaEdificio; inici
       <Campo rotulo="Horizonte">{(p) => <NativeSelect {...p} value={f.horizonte} onValueChange={(v) => m("horizonte", v as HorizonteBacklog)} options={opcoes(ROTULO_HORIZONTE)} />}</Campo>
       <Campo rotulo="Estado">{(p) => <NativeSelect {...p} value={f.estado} onValueChange={(v) => m("estado", v as EstadoBacklog)} options={opcoes(ROTULO_ESTADO_BACKLOG)} />}</Campo>
       <Campo rotulo="Data prevista">{(p) => <Input {...p} type="date" value={f.prevista} onChange={(e) => m("prevista", e.target.value)} />}</Campo>
+      <Campo rotulo="Responsável" ajuda={pessoas.length ? "Aparece na agenda desta pessoa na data prevista." : "Sem lista de pessoas disponível: fica com o gestor FM."}>
+        {(p) => <NativeSelect {...p} value={f.responsavel} onValueChange={(v) => m("responsavel", v)} options={opPessoas} />}
+      </Campo>
       <Campo rotulo="Estimativa (€)" erro={erros.estimativa}>{(p) => <Input {...p} inputMode="decimal" value={f.estimativa} onChange={(e) => m("estimativa", e.target.value)} />}</Campo>
       <Campo rotulo="Notas" largo>{(p) => <Textarea {...p} rows={2} maxLength={2000} value={f.notas} onChange={(e) => m("notas", e.target.value)} />}</Campo>
     </DialogoAcao>

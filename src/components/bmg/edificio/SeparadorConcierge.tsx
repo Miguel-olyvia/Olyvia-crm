@@ -235,7 +235,7 @@ function FormTurno({ edificioId, leitura, inicial, aoFechar }: { edificioId: str
   });
   const [erros, setErros] = useState<Record<string, string>>({});
   const m = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
-  const opPessoas = [{ value: "", label: "Sem pessoa (por atribuir)" }, ...pessoas.map((p) => ({ value: p.id, label: p.nome }))];
+  const opPessoas = [{ value: "", label: "Vago — atribuir depois" }, ...pessoas.map((p) => ({ value: p.id, label: p.nome }))];
   if (inicial.pessoa_id && !pessoas.some((p) => p.id === inicial.pessoa_id)) opPessoas.push({ value: inicial.pessoa_id, label: inicial.pessoa_nome ?? "Pessoa atual" });
   return (
     <>
@@ -255,7 +255,8 @@ function FormTurno({ edificioId, leitura, inicial, aoFechar }: { edificioId: str
           return guardar.mutateAsync(novo ? { ...d, edificio_id: edificioId, ...(org ? { organization_id: org } : {}) } : { ...d, id: inicial.id });
         }}>
         <Campo rotulo="Dia">{(p) => <NativeSelect {...p} value={f.dia} onValueChange={(v) => m("dia", v)} options={DIAS_SEMANA.map((d, i) => ({ value: String(i + 1), label: d }))} />}</Campo>
-        <Campo rotulo="Pessoa" ajuda={pessoas.length ? "Pessoa ativa do RH da BMConcierge." : "Sem lista de pessoas disponível: o turno fica por atribuir."}>
+        <Campo rotulo="Pessoa" ajuda={f.pessoa ? "Pessoa ativa do RH da BMConcierge."
+          : "Sem pessoa o turno fica vago: aparece em Equipas › Por atribuir e na Agenda (linha «Turnos vagos»), para atribuir depois."}>
           {(p) => <NativeSelect {...p} value={f.pessoa} onValueChange={(v) => m("pessoa", v)} options={opPessoas} />}
         </Campo>
         <Campo rotulo="Início" erro={erros.ini}>{(p) => <Input {...p} type="time" value={f.ini} onChange={(e) => m("ini", e.target.value)} />}</Campo>

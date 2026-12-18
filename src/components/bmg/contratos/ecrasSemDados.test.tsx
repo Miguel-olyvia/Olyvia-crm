@@ -2,7 +2,7 @@
 // dados (fase 5): os testes dele estão em ../portal/PortalPagina.test.tsx e ../portal/PortalCliente.test.tsx. Contratos e Faturação já têm
 // base de dados (fase 3): os testes deles estão em ContratosPagina.test.tsx e ../faturacao/FaturacaoPagina.test.tsx.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AgendaPagina } from "../agenda/AgendaPagina";
 import { EquipasPagina } from "../equipas/EquipasPagina";
@@ -16,6 +16,8 @@ const estado = vi.hoisted(() => ({
   pedidosOc: 0,
   agenda: null as unknown,
   equipas: null as unknown,
+  servicos: null as unknown,
+  atribuir: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: "o1", name: "BMGest" } }) }));
@@ -43,13 +45,21 @@ vi.mock("@/hooks/bmg/useEquipas", () => ({
   useTerminarAtribuicao: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useGuardarCertificacao: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+vi.mock("@/hooks/bmg/useServicos", () => ({
+  useOrgEquipas: () => null,
+  useServicos: () => ({ dados: estado.servicos, carregando: false, emPreparacao: estado.servicos === null, erro: null, recarregar: vi.fn() }),
+  useAtribuirServico: () => ({ mutate: estado.atribuir, mutateAsync: estado.atribuir, isPending: false }),
+}));
+vi.mock("@/hooks/bmg/useLimpeza", () => ({ useGuardarTarefaLimpeza: () => ({ mutateAsync: vi.fn(), isPending: false }) }));
+vi.mock("@/hooks/bmg/useConcierge", () => ({ useGuardarTurno: () => ({ mutateAsync: vi.fn(), isPending: false }) }));
+vi.mock("@/hooks/bmg/useFm", () => ({ useGuardarBacklog: () => ({ mutateAsync: vi.fn(), isPending: false }) }));
 vi.mock("../agenda/useOcorrenciasPorResolver", () => ({
   MAXIMO_AGENDA: 1000,
   useOcorrenciasPorResolver: () => ({ ocorrencias: estado.ocorrencias, total: estado.ocorrencias.length, carregando: false, emPreparacao: false, erro: null, recarregar: vi.fn() }),
 }));
 
 const desenhar = (el: JSX.Element) => render(<MemoryRouter>{el}</MemoryRouter>);
-beforeEach(() => { estado.perms = []; estado.tipo = "gestao_fm"; estado.edificios = []; estado.pessoas = []; estado.ocorrencias = []; estado.pedidosOc = 0; estado.agenda = null; estado.equipas = null; });
+beforeEach(() => { estado.perms = []; estado.tipo = "gestao_fm"; estado.edificios = []; estado.pessoas = []; estado.ocorrencias = []; estado.pedidosOc = 0; estado.agenda = null; estado.equipas = null; estado.servicos = null; estado.atribuir.mockReset(); estado.atribuir.mockResolvedValue({ ok: true }); localStorage.clear(); });
 afterEach(cleanup);
 
 /** Os botões desativados pela regra «Disponível na fase N». */
@@ -123,6 +133,42 @@ describe("Agenda operacional (fase 4)", () => {
   });
 });
 
+describe("Agenda: turnos vagos e ?pessoa=", () => {
+  const hoje = new Date();
+  const d = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+  const agenda = () => ({
+    inicio: "x", fim: "x", hoje: d, dias: [], so_proprio: false, vagos_n: 1,
+    pessoas: [
+      { pessoa_id: "p1", nome: "Joaquim Lopes", primeiro_nome: "Joaquim", cargo: "Porteiro", organization_id: "oc", empresa: "BMConcierge", n_blocos: 1, carga_pct: 10 },
+      { pessoa_id: "p2", nome: "Ana Sá", primeiro_nome: "Ana", cargo: "Porteira", organization_id: "oc", empresa: "BMConcierge", n_blocos: 0, carga_pct: 0 },
+    ],
+    blocos: [
+      { dia: d, pessoa_id: null, tipo: "turno", ref_id: "tv", edificio_id: "e1", edificio_nome: "República 50", titulo: "Portaria noite", detalhe: null, atraso: false, ordem: "2000",
+        hora_inicio: "20:00", hora_fim: "08:00", dia_original: d, serie: true, ajustado: false, pode_dia: true, pode_pessoa: true },
+      { dia: d, pessoa_id: "p1", tipo: "turno", ref_id: "t1", edificio_id: "e1", edificio_nome: "República 50", titulo: "Portaria manhã", detalhe: null, atraso: false, ordem: "0800",
+        hora_inicio: "08:00", hora_fim: "16:00", dia_original: d, serie: true, ajustado: false, pode_dia: true, pode_pessoa: true },
+    ],
+  });
+  it("linha «Turnos vagos» no topo com contador; o vago não conta nos blocos; painel com «Deixar vago»", () => {
+    estado.agenda = agenda();
+    desenhar(<AgendaPagina />);
+    expect(screen.getByTestId("agenda-linha-vagos")).toBeTruthy();
+    expect(screen.getByLabelText("1 turno vago")).toBeTruthy();
+    expect(screen.getByText("vago")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /Portaria noite/ })[0]!.getAttribute("aria-label")).toMatch(/vago, sem pessoa/);
+    fireEvent.click(screen.getByRole("button", { name: /Portaria manhã/ }));
+    expect(screen.getByRole("option", { name: "Deixar vago" })).toBeTruthy();
+  });
+  it("?pessoa= mostra só essa pessoa, com distintivo para ver todas", () => {
+    estado.agenda = agenda();
+    render(<MemoryRouter initialEntries={["/edificios/agenda?pessoa=p2"]}><AgendaPagina /></MemoryRouter>);
+    expect(screen.getByText("Só Ana Sá")).toBeTruthy();
+    expect(screen.queryByText("Joaquim Lopes")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ver todas as pessoas" }));
+    expect(screen.getByText("Joaquim Lopes")).toBeTruthy();
+  });
+});
+
 describe("Equipas (fase 4)", () => {
   const pessoa = {
     pessoa_id: "p1", nome: "Ana Silva", primeiro_nome: "Ana", cargo: "Técnica", telefone: "912 000 000", email: null,
@@ -134,6 +180,7 @@ describe("Equipas (fase 4)", () => {
   it("horário do RH, edifícios, telefone e carga; sem editar não há ações", () => {
     estado.equipas = { organization_id: "o1", empresa: "BMGest", hoje: "x", semana_inicio: "x", pessoas: [pessoa], permissoes: { editar: false } };
     desenhar(<EquipasPagina />);
+    fireEvent.click(screen.getByRole("button", { name: "Cartões" }));
     expect(screen.getByText(/Fichas geridas no módulo RH da Olyvia/)).toBeTruthy();
     expect(screen.getByText("Ana Silva")).toBeTruthy();
     expect(screen.getByText("1 pessoa")).toBeTruthy();
@@ -141,7 +188,9 @@ describe("Equipas (fase 4)", () => {
     expect(screen.getByRole("link", { name: "República 50" }).getAttribute("href")).toBe("/edificios/e1");
     expect(screen.getByText("912 000 000")).toBeTruthy();
     expect(screen.getByRole("img", { name: "Carga semanal 25 %" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Atribuir a edifício/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Atribuir serviço/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Papel no edifício/ })).toBeNull();
+    expect(screen.getByRole("link", { name: "Ver Ana Silva na agenda" }).getAttribute("href")).toBe("/edificios/agenda?pessoa=p1");
     expect(screen.queryByRole("button", { name: /Terminar a função/ })).toBeNull();
     expect(screen.queryByRole("link", { name: "Abrir ficha no RH" })).toBeNull();
   });
@@ -149,10 +198,69 @@ describe("Equipas (fase 4)", () => {
     estado.perms = ["hr.pessoas.view"];
     estado.equipas = { organization_id: "o1", empresa: "BMGest", hoje: "x", semana_inicio: "x", pessoas: [pessoa], permissoes: { editar: true } };
     desenhar(<EquipasPagina />);
-    expect(screen.getByRole("button", { name: /Atribuir a edifício/ })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cartões" }));
+    expect(screen.getByRole("button", { name: /Atribuir serviço/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Papel no edifício/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Terminar a função Afeta em República 50" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Certificação/ })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Abrir ficha no RH" }).getAttribute("href")).toBe("/rh-exemplo/pessoas/p1");
   });
 });
 
+describe("Equipas: quadro de distribuição e «Atribuir serviço»", () => {
+  const pessoa = {
+    pessoa_id: "p1", nome: "Ana Silva", primeiro_nome: "Ana", cargo: "Auxiliar", telefone: null, email: null,
+    horario: [1, 2, 3, 4, 5].map((d) => ({ dia_semana: d, hora_inicio: "08:00", hora_fim: "17:00", nao_trabalha: false })),
+    horas_semanais: 40, oficios: [], blocos_semana: 1, carga_pct: 10, edificios: [], certificacao: null,
+  };
+  const servico = (o: Record<string, unknown>) => ({
+    tipo: "limpeza", ref_id: "l1", edificio_id: "e1", edificio_nome: "República 50", organization_id: "o1", empresa_nome: "BMGest", titulo: "Hall",
+    detalhe: null, pessoa_id: null, pessoa_nome: null, frequencia_dias: 7, dia_semana: null, hora_inicio: null, hora_fim: null, proxima: "2026-12-16",
+    atraso: false, pode_atribuir: true, ...o,
+  });
+  beforeEach(() => {
+    estado.equipas = { organization_id: "o1", empresa: "BMGest", hoje: "x", semana_inicio: "x", pessoas: [pessoa], permissoes: { editar: true } };
+    estado.edificios = [{ id: "e1", nome: "República 50", morada: null, zona: "Lisboa", organization_id: "o1", empresas: [{ org_id: "o1", nome_curto: "BMGest", papel: "limpeza" }] }];
+  });
+
+  it("sem bmg_ler_servicos: o quadro fica «em preparação» e os cartões continuam", () => {
+    desenhar(<EquipasPagina />);
+    expect(screen.getByText("Módulo em preparação")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cartões" }));
+    expect(screen.getByText("Ana Silva")).toBeTruthy();
+  });
+
+  it("«Por atribuir» por edifício (turno sem pessoa = vago) e a coluna da pessoa com os serviços dela", () => {
+    estado.servicos = {
+      servicos: [
+        servico({}), servico({ tipo: "turno", ref_id: "t1", titulo: "Portaria", dia_semana: 2, hora_inicio: "08:00", hora_fim: "16:00" }),
+        servico({ ref_id: "l2", titulo: "Escadas", pessoa_id: "p1", pessoa_nome: "Ana Silva" }),
+      ],
+      afetacoes: [],
+    };
+    desenhar(<EquipasPagina />);
+    const livres = screen.getByTestId("bmg-por-atribuir");
+    expect(within(livres).getByText("1 turno vago", { exact: false })).toBeTruthy();
+    expect(within(livres).getAllByTestId("bmg-servico")).toHaveLength(2);
+    const coluna = screen.getByTestId("bmg-coluna-pessoa");
+    expect(within(coluna).getByText("Ana Silva")).toBeTruthy();
+    expect(within(coluna).getAllByTestId("bmg-servico")).toHaveLength(1);
+    expect(within(coluna).getByRole("button", { name: /Atribuir serviço/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Desfazer/ }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("assistente: edifício → serviço por atribuir → confirmar grava com bmg_atribuir_servico", async () => {
+    estado.servicos = { servicos: [servico({})], afetacoes: [] };
+    desenhar(<EquipasPagina />);
+    fireEvent.click(within(screen.getByTestId("bmg-coluna-pessoa")).getByRole("button", { name: /Atribuir serviço/ }));
+    const painel = screen.getByTestId("bmg-assistente-servico");
+    fireEvent.click(within(painel).getByRole("radio", { name: /República 50/ }));
+    fireEvent.click(within(painel).getByRole("button", { name: /Seguinte/ }));
+    fireEvent.click(within(painel).getByRole("radio", { name: /^Limpeza$/ }));
+    fireEvent.click(within(painel).getByRole("radio", { name: /Hall/ }));
+    fireEvent.click(within(painel).getByRole("button", { name: /Rever/ }));
+    expect(within(painel).getByTestId("bmg-previsao-semana")).toBeTruthy();
+    fireEvent.click(within(painel).getByRole("button", { name: /^Atribuir$/ }));
+    await waitFor(() => expect(estado.atribuir).toHaveBeenCalledWith({ tipo: "limpeza", ref: "l1", pessoa: "p1", pessoaNome: "Ana Silva" }));
+  });
+});

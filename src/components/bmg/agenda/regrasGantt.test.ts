@@ -178,3 +178,44 @@ describe("movimentos: otimista e desfazer", () => {
     expect(paramsMovimento(inversoMovimento(m))).toMatchObject({ p_dia: "2026-12-19", p_novo_dia: "2026-12-16" });
   });
 });
+
+describe("turnos vagos (pessoa_id null)", () => {
+  it("só o turno pode ficar vago; um vago vai para uma pessoa se o servidor deixar mudar a pessoa", () => {
+    expect(validarLargada(bl(), { pessoa_id: null, dia: "2026-12-16" })).toEqual({ ok: true });
+    expect(validarLargada(bl({ tipo: "limpeza", hora_inicio: null, hora_fim: null }), { pessoa_id: null, dia: "2026-12-16" })).toEqual({ ok: false, motivo: "vago" });
+    expect(validarLargada(bl({ pessoa_id: null }), { pessoa_id: "p2", dia: "2026-12-16" })).toEqual({ ok: true });
+    expect(validarLargada(bl({ pessoa_id: null, pode_pessoa: false }), { pessoa_id: "p2", dia: "2026-12-16" })).toEqual({ ok: false, motivo: "pessoa" });
+  });
+  it("não contam na carga nem nas sobreposições", () => {
+    const v1 = bl({ pessoa_id: null, ref_id: "v1" }), v2 = bl({ pessoa_id: null, ref_id: "v2", hora_inicio: "10:00", hora_fim: "12:00" });
+    expect(sobreposicoes([v1, v2]).size).toBe(0);
+    expect(cargaPorPessoaDia([v1, v2, bl()]).size).toBe(1);
+  });
+  it("vagar: p_vagar=true (série), otimista tira a pessoa e o desfazer volta a atribuir", () => {
+    const b = bl();
+    const m = criarMovimento(b, { pessoa: null, vagar: true }, "serie")!;
+    expect(m).toMatchObject({ pessoa: "p1", novaPessoa: null, vagar: true, ambito: "serie" });
+    expect(paramsMovimento(m)).toMatchObject({ p_nova_pessoa: null, p_vagar: true, p_ambito: "serie" });
+    const depois = aplicarMovimento([b, bl({ dia: "2026-12-17", dia_original: "2026-12-17" })], m);
+    expect(depois.every((x) => x.pessoa_id === null)).toBe(true);
+    const inv = inversoMovimento(m);
+    expect(inv).toMatchObject({ pessoa: null, novaPessoa: "p1" });
+    expect(inv.vagar).toBeUndefined();
+    expect(paramsMovimento(inv)).not.toHaveProperty("p_vagar");
+    expect(aplicarMovimento(depois, inv).every((x) => x.pessoa_id === "p1")).toBe(true);
+  });
+  it("atribuir um vago: p_nova_pessoa, e o desfazer volta a vagar (só este dia)", () => {
+    const v = bl({ pessoa_id: null });
+    const m = criarMovimento(v, { pessoa: "p2" }, "dia")!;
+    expect(paramsMovimento(m)).toMatchObject({ p_nova_pessoa: "p2", p_ambito: "dia" });
+    expect(paramsMovimento(m)).not.toHaveProperty("p_vagar");
+    expect(aplicarMovimento([v], m)[0]).toMatchObject({ pessoa_id: "p2", ajustado: true });
+    const inv = inversoMovimento(m);
+    expect(inv).toMatchObject({ pessoa: "p2", novaPessoa: null, vagar: true, ambito: "dia" });
+    expect(paramsMovimento(inv)).toMatchObject({ p_vagar: true, p_nova_pessoa: null });
+  });
+  it("vagar um vago ou um bloco que não é turno não faz nada", () => {
+    expect(criarMovimento(bl({ pessoa_id: null }), { vagar: true }, "dia")).toBeNull();
+    expect(criarMovimento(bl({ tipo: "limpeza" }), { vagar: true }, "dia")).toBeNull();
+  });
+});

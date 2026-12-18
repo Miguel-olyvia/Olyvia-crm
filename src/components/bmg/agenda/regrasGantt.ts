@@ -5,6 +5,8 @@
 //    muda de pessoa (no mesmo dia), o prazo FM e o contrato são fixos. Campos ausentes (servidor antigo) = não editável.
 //  - Turno e limpeza são séries (serie=true): ao largar pergunta-se «Só este dia» / «Toda a série».
 //  - Snap de 15 minutos; sobreposições = dois turnos da mesma pessoa com horas que se cruzam (contando os que passam a meia-noite).
+//  - Turnos vagos (pessoa_id null, 18/12): linha própria no topo; não contam na carga nem nas sobreposições. Só o turno pode ficar
+//    vago (p_vagar de bmg_mover_bloco); atribuir um vago = p_nova_pessoa.
 import type { BlocoAgendaF4, TipoBlocoAgenda } from "@/hooks/bmg/tiposF4";
 
 export const MIN_DIA = 1440;
@@ -115,7 +117,7 @@ export function sobreposicoes(blocos: readonly BlocoAgendaF4[]): Set<string> {
   const porPessoa = new Map<string, { k: string; a: number; z: number }[]>();
   for (const b of blocos) {
     const i = intervaloBloco(b);
-    if (!i) continue;
+    if (!i || b.pessoa_id === null) continue;
     const base = diaUtc(b.dia) / 60_000;
     const l = porPessoa.get(b.pessoa_id) ?? [];
     l.push({ k: chaveBloco(b), a: base + i.ini, z: base + i.fim });
@@ -155,14 +157,18 @@ export function edicaoBloco(b: BlocoAgendaF4): Edicao {
 
 export const arrastavel = (b: BlocoAgendaF4): boolean => { const e = edicaoBloco(b); return e.dia || e.pessoa || e.horas; };
 
-export type MotivoRecusa = "fixo" | "dia" | "pessoa";
+export type MotivoRecusa = "fixo" | "dia" | "pessoa" | "vago";
 
-/** Pode largar o bloco em (pessoa, dia)? Largar no próprio sítio é válido (não muda nada). */
-export function validarLargada(b: BlocoAgendaF4, destino: { pessoa_id: string; dia: string }): { ok: true } | { ok: false; motivo: MotivoRecusa } {
+/** Só o turno pode ficar sem pessoa. */
+export const podeFicarVago = (b: Pick<BlocoAgendaF4, "tipo">): boolean => b.tipo === "turno";
+
+/** Pode largar o bloco em (pessoa, dia)? `pessoa_id` null = a linha «Turnos vagos». Largar no próprio sítio é válido (não muda nada). */
+export function validarLargada(b: BlocoAgendaF4, destino: { pessoa_id: string | null; dia: string }): { ok: true } | { ok: false; motivo: MotivoRecusa } {
   const e = edicaoBloco(b);
   const mudaDia = destino.dia !== b.dia, mudaPessoa = destino.pessoa_id !== b.pessoa_id;
   if (!mudaDia && !mudaPessoa) return { ok: true };
   if (!e.dia && !e.pessoa && !e.horas) return { ok: false, motivo: "fixo" };
+  if (mudaPessoa && destino.pessoa_id === null && !podeFicarVago(b)) return { ok: false, motivo: "vago" };
   if (mudaDia && !e.dia) return { ok: false, motivo: "dia" };
   if (mudaPessoa && !e.pessoa) return { ok: false, motivo: "pessoa" };
   return { ok: true };
@@ -172,6 +178,7 @@ export const TEXTO_RECUSA: Record<MotivoRecusa, string> = {
   fixo: "Este bloco é fixo na agenda: muda-se na origem.",
   dia: "Este bloco não pode mudar de dia.",
   pessoa: "Este bloco não pode mudar de pessoa.",
+  vago: "Só os turnos podem ficar vagos.",
 };
 
 /** O novo intervalo depois de arrastar `delta` minutos: mover (mantém a duração) ou esticar uma ponta (mínimo 15 min, máximo 24h). */
@@ -207,6 +214,7 @@ export interface Carga { blocos: number; minutos: number; atraso: number }
 export function cargaPorPessoaDia(blocos: readonly BlocoAgendaF4[]): Map<string, Carga> {
   const m = new Map<string, Carga>();
   for (const b of blocos) {
+    if (b.pessoa_id === null) continue; // vagos não pesam em ninguém
     const k = `${b.pessoa_id}|${b.dia}`;
     const c = m.get(k) ?? { blocos: 0, minutos: 0, atraso: 0 };
     c.blocos += 1;
@@ -226,8 +234,8 @@ export type Ambito = "dia" | "serie";
 export interface Movimento {
   tipo: TipoBlocoAgenda;
   ref: string;
-  /** A pessoa e o dia atuais da instância arrastada (para a encontrar na cache). */
-  pessoa: string;
+  /** A pessoa e o dia atuais da instância arrastada (para a encontrar na cache). null = turno vago. */
+  pessoa: string | null;
   diaAtual: string;
   /** p_dia: o dia do plano (dia_original). */
   diaOriginal: string;
@@ -235,30 +243,34 @@ export interface Movimento {
   ambito: Ambito;
   novoDia: string | null;
   novaPessoa: string | null;
+  /** Tirar a pessoa (o turno fica vago): p_vagar de bmg_mover_bloco. */
+  vagar?: boolean;
   horaInicio: string | null;
   horaFim: string | null;
   antes: { horaInicio: string | null; horaFim: string | null };
 }
 
-/** Os parâmetros de bmg_mover_bloco. */
-export const paramsMovimento = (m: Movimento) => ({
-  p_tipo: m.tipo, p_ref: m.ref, p_dia: m.diaOriginal, p_novo_dia: m.novoDia, p_nova_pessoa: m.novaPessoa, p_ambito: m.ambito,
+/** Os parâmetros de bmg_mover_bloco. p_vagar só vai quando é true (o servidor antigo não o conhece). */
+export const paramsMovimento = (m: Movimento): Record<string, unknown> => ({
+  p_tipo: m.tipo, p_ref: m.ref, p_dia: m.diaOriginal, p_novo_dia: m.novoDia, p_nova_pessoa: m.vagar ? null : m.novaPessoa, p_ambito: m.ambito,
   p_hora_inicio: m.horaInicio, p_hora_fim: m.horaFim,
+  ...(m.vagar ? { p_vagar: true } : {}),
 });
 
 /** Monta o movimento de um bloco (nulls = não mudar; o que é igual ao atual passa a null). */
 export function criarMovimento(
   b: BlocoAgendaF4,
-  alt: { dia?: string | null; pessoa?: string | null; horaInicio?: string | null; horaFim?: string | null },
+  alt: { dia?: string | null; pessoa?: string | null; vagar?: boolean; horaInicio?: string | null; horaFim?: string | null },
   ambito: Ambito,
 ): Movimento | null {
   const novoDia = alt.dia && alt.dia !== b.dia ? alt.dia : null;
-  const novaPessoa = alt.pessoa && alt.pessoa !== b.pessoa_id ? alt.pessoa : null;
+  const vagar = alt.vagar === true && b.pessoa_id !== null && podeFicarVago(b);
+  const novaPessoa = !vagar && alt.pessoa && alt.pessoa !== b.pessoa_id ? alt.pessoa : null;
   const mudaHoras = (alt.horaInicio != null && alt.horaInicio !== (b.hora_inicio ?? null)) || (alt.horaFim != null && alt.horaFim !== (b.hora_fim ?? null));
-  if (!novoDia && !novaPessoa && !mudaHoras) return null;
+  if (!novoDia && !novaPessoa && !vagar && !mudaHoras) return null;
   return {
     tipo: b.tipo, ref: b.ref_id, pessoa: b.pessoa_id, diaAtual: b.dia, diaOriginal: b.dia_original ?? b.dia, serie: b.serie === true,
-    ambito: b.serie === true ? ambito : "dia", novoDia, novaPessoa,
+    ambito: b.serie === true ? ambito : "dia", novoDia, novaPessoa, ...(vagar ? { vagar: true } : {}),
     horaInicio: mudaHoras ? alt.horaInicio ?? b.hora_inicio ?? null : null,
     horaFim: mudaHoras ? alt.horaFim ?? b.hora_fim ?? null : null,
     antes: { horaInicio: b.hora_inicio ?? null, horaFim: b.hora_fim ?? null },
@@ -280,7 +292,8 @@ export function aplicarMovimento<B extends BlocoAgendaF4>(blocos: readonly B[], 
     const daInstancia = b.dia === m.diaAtual && (b.dia_original ?? b.dia) === m.diaOriginal;
     if (m.ambito === "dia" && !daInstancia) return b;
     const n: B = { ...b };
-    if (m.novaPessoa) n.pessoa_id = m.novaPessoa;
+    if (m.vagar) n.pessoa_id = null;
+    else if (m.novaPessoa) n.pessoa_id = m.novaPessoa;
     if (m.horaInicio != null) n.hora_inicio = m.horaInicio;
     if (m.horaFim != null) n.hora_fim = m.horaFim;
     if (m.ambito === "serie" && m.serie) {
@@ -296,16 +309,20 @@ export function aplicarMovimento<B extends BlocoAgendaF4>(blocos: readonly B[], 
   });
 }
 
-/** O movimento que desfaz `m` (mesmo âmbito, a partir de onde o bloco ficou). */
+/** O movimento que desfaz `m` (mesmo âmbito, a partir de onde o bloco ficou). Vagar desfaz-se a atribuir e atribuir um vago a vagar. */
 export function inversoMovimento(m: Movimento): Movimento {
   const mudaHoras = m.horaInicio != null || m.horaFim != null;
+  const pessoaDepois = m.vagar ? null : m.novaPessoa ?? m.pessoa;
+  const mudouPessoa = !!m.vagar || !!m.novaPessoa;
+  const voltaVago = mudouPessoa && m.pessoa === null;
   return {
     tipo: m.tipo, ref: m.ref, serie: m.serie, ambito: m.ambito,
-    pessoa: m.novaPessoa ?? m.pessoa,
+    pessoa: pessoaDepois,
     diaAtual: m.novoDia ?? m.diaAtual,
     diaOriginal: diaOriginalDepois(m),
     novoDia: m.novoDia ? m.diaAtual : null,
-    novaPessoa: m.novaPessoa ? m.pessoa : null,
+    novaPessoa: mudouPessoa && !voltaVago ? m.pessoa : null,
+    ...(voltaVago ? { vagar: true } : {}),
     horaInicio: mudaHoras ? m.antes.horaInicio : null,
     horaFim: mudaHoras ? m.antes.horaFim : null,
     antes: { horaInicio: m.horaInicio ?? m.antes.horaInicio, horaFim: m.horaFim ?? m.antes.horaFim },

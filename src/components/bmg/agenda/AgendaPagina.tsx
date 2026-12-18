@@ -5,8 +5,11 @@
 // edifício) e prazos de denúncia dos contratos. Em atraso = âmbar. Clique num bloco = painel com o detalhe e «Abrir origem».
 // Arrastar grava com bmg_mover_bloco (otimista, reposto se o servidor recusar); «Desfazer» (Ctrl+Z) faz o movimento inverso.
 // Pessoas: as das empresas onde a sessão tem bmg.equipas.ver (na BMGest, todas as empresas); sem ela, só a própria (so_proprio).
+// Turnos vagos (pessoa_id null): linha fixa no topo, com contador; não contam na carga nem nas sobreposições.
+// ?pessoa=<id> (vindo de Equipas › «Ver na agenda») mostra só essa pessoa, com um distintivo para voltar a ver todas.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Info, Layers, Search, TriangleAlert, Undo2, X } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import { AlertTriangle, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Info, Layers, Search, TriangleAlert, Undo2, UserX, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ToastAction } from "@/components/ui/toast";
@@ -21,7 +24,7 @@ import { NotaApoio } from "../contratos/pecasSemDados";
 import { ROTULO_TIPO_BLOCO, segundaDaSemana } from "../equipas/regrasEquipas";
 import { cabecalhoDia, diaCurto, diaLocal, diasDaSemana } from "./regrasAgenda";
 import { chaveBloco, inversoMovimento, somarDias, sobreposicoes, type Movimento } from "./regrasGantt";
-import { GanttAgenda, LEGENDA, descreverAlteracao } from "./GanttAgenda";
+import { COR_VAGO, GanttAgenda, LEGENDA, descreverAlteracao } from "./GanttAgenda";
 
 type Vista = "semana" | "dia";
 const VISTAS = [
@@ -53,6 +56,9 @@ export function AgendaPagina() {
   const [tipo, setTipo] = useState("");
   const [edificio, setEdificio] = useState("");
   const [pesquisa, setPesquisa] = useState("");
+  const [params, setParams] = useSearchParams();
+  const soPessoa = params.get("pessoa") ?? "";
+  const limparSoPessoa = () => setParams((p) => { const n = new URLSearchParams(p); n.delete("pessoa"); return n; }, { replace: true });
 
   useEffect(() => { const antes = document.title; document.title = "Olyvia · Agenda operacional"; return () => { document.title = antes; }; }, []);
 
@@ -73,21 +79,24 @@ export function AgendaPagina() {
   }, [todos]);
   const pessoasVisiveis = useMemo(() => {
     const q = normalizar(pesquisa.trim());
-    return pessoas.filter((p) => (!empresa || p.empresa === empresa) && (!q || normalizar(p.nome).includes(q)));
-  }, [pessoas, empresa, pesquisa]);
+    return pessoas.filter((p) => (!soPessoa || p.pessoa_id === soPessoa) && (!empresa || p.empresa === empresa) && (!q || normalizar(p.nome).includes(q)));
+  }, [pessoas, empresa, pesquisa, soPessoa]);
+  const mostrarVagos = !dados?.so_proprio;
   const blocosVisiveis = useMemo(() => {
     const ids = new Set(pessoasVisiveis.map((p) => p.pessoa_id));
-    return todos.filter((b) => ids.has(b.pessoa_id) && (!tipo || b.tipo === tipo) && (!edificio || b.edificio_id === edificio));
-  }, [todos, pessoasVisiveis, tipo, edificio]);
+    return todos.filter((b) => (b.pessoa_id === null ? mostrarVagos : ids.has(b.pessoa_id)) && (!tipo || b.tipo === tipo) && (!edificio || b.edificio_id === edificio));
+  }, [todos, pessoasVisiveis, tipo, edificio, mostrarVagos]);
+  const nomeSoPessoa = soPessoa ? pessoas.find((p) => p.pessoa_id === soPessoa)?.nome ?? null : null;
   const sobrepostos = useMemo(() => sobreposicoes(todos), [todos]);
   const noAlcance: BlocoAgendaF4[] = vista === "dia" ? blocosVisiveis.filter((b) => b.dia === ancora) : blocosVisiveis;
   const contagem = {
-    blocos: noAlcance.length,
-    atraso: noAlcance.filter((b) => b.atraso).length,
+    blocos: noAlcance.filter((b) => b.pessoa_id !== null).length,
+    vagos: noAlcance.filter((b) => b.pessoa_id === null).length,
+    atraso: noAlcance.filter((b) => b.atraso && b.pessoa_id !== null).length,
     sobrepostos: noAlcance.filter((b) => sobrepostos.has(chaveBloco(b))).length,
   };
-  const filtrosAtivos = !!(empresa || tipo || edificio || pesquisa);
-  const limparFiltros = () => { setEmpresa(""); setTipo(""); setEdificio(""); setPesquisa(""); };
+  const filtrosAtivos = !!(empresa || tipo || edificio || pesquisa || soPessoa);
+  const limparFiltros = () => { setEmpresa(""); setTipo(""); setEdificio(""); setPesquisa(""); if (soPessoa) limparSoPessoa(); };
 
   // Movimentos e desfazer (pilha dos últimos; Ctrl+Z desfaz o mais recente).
   const [historico, setHistorico] = useState<Movimento[]>([]);
@@ -103,12 +112,12 @@ export function AgendaPagina() {
   }
   function aoMover(m: Movimento) {
     const b = todos.find((x) => x.tipo === m.tipo && x.ref_id === m.ref && x.pessoa_id === m.pessoa && x.dia === m.diaAtual);
-    const texto = b ? descreverAlteracao(b, { dia: m.novoDia, pessoa: m.novaPessoa, horaInicio: m.horaInicio, horaFim: m.horaFim }, nomeDe) : "";
+    const texto = b ? descreverAlteracao(b, { dia: m.novoDia, pessoa: m.novaPessoa, vagar: m.vagar, horaInicio: m.horaInicio, horaFim: m.horaFim }, nomeDe) : "";
     mover.mutate(m, {
       onSuccess: () => {
         setHistorico((h) => [...h, m].slice(-MAX_HISTORICO));
         toast({
-          title: m.ambito === "serie" && m.serie ? "Série atualizada" : "Bloco movido",
+          title: m.vagar ? "Turno vago" : m.pessoa === null && m.novaPessoa ? "Turno atribuído" : m.ambito === "serie" && m.serie ? "Série atualizada" : "Bloco movido",
           description: `${b ? `«${b.titulo}». ` : ""}${texto}`.trim() || undefined,
           action: <ToastAction altText="Desfazer o movimento" onClick={() => desfazer(m)}>Desfazer</ToastAction>,
         });
@@ -177,9 +186,18 @@ export function AgendaPagina() {
             options={[{ value: "", label: "Todos os tipos" }, ...TIPOS.map((t) => ({ value: t, label: ROTULO_TIPO_BLOCO[t].replace(/^./, (c) => c.toUpperCase()) }))]} /></div>
           <div className="w-[190px]"><NativeSelect aria-label="Edifício" value={edificio} onValueChange={setEdificio}
             options={[{ value: "", label: "Todos os edifícios" }, ...edificios.map(([id, nome]) => ({ value: id, label: nome }))]} /></div>
+          {soPessoa ? (
+            <span className="inline-flex h-8 items-center gap-1.5 rounded-full border bg-[color:var(--bmg-linha-hover)] pl-3 pr-1 text-xs font-semibold" style={{ borderColor: "var(--bmg-a)" }}>
+              Só {nomeSoPessoa ?? "uma pessoa"}
+              <button type="button" onClick={limparSoPessoa} aria-label="Ver todas as pessoas" className="rounded-full p-1 hover:bg-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--bmg-a)]">
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </span>
+          ) : null}
           {filtrosAtivos ? <Button type="button" variant="ghost" size="sm" onClick={limparFiltros}>Limpar</Button> : null}
           <span className="ml-auto flex flex-wrap items-center gap-1.5" aria-live="polite">
             <Contador icone={Layers} valor={contagem.blocos} rotulo={contagem.blocos === 1 ? "bloco" : "blocos"} />
+            {mostrarVagos ? <Contador icone={UserX} valor={contagem.vagos} rotulo={contagem.vagos === 1 ? "vago" : "vagos"} tom={contagem.vagos ? COR_VAGO : undefined} /> : null}
             <Contador icone={TriangleAlert} valor={contagem.atraso} rotulo="em atraso" tom={contagem.atraso ? "var(--bmg-warn)" : undefined} />
             <Contador icone={AlertTriangle} valor={contagem.sobrepostos} rotulo={contagem.sobrepostos === 1 ? "sobreposição" : "sobreposições"} tom={contagem.sobrepostos ? "var(--bmg-bad)" : undefined} />
             <Button type="button" variant="outline" size="sm" className="ml-1" onClick={() => desfazer()} disabled={!historico.length || mover.isPending}
@@ -195,6 +213,7 @@ export function AgendaPagina() {
           <li key={n} className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-sm" style={{ background: c }} aria-hidden="true" />{n}</li>
         ))}
         <li className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-sm ring-2 ring-[color:var(--bmg-bad)]" aria-hidden="true" />Sobreposição</li>
+        {mostrarVagos ? <li className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-sm border-2 border-dashed" style={{ borderColor: COR_VAGO }} aria-hidden="true" />Turno vago</li> : null}
       </ul>
 
       {emPreparacao ? <EmPreparacao /> : erro ? <ErroLeitura erro={erro} aoTentar={() => recarregar()} /> : carregando && !dados ? <Carregando /> : pessoas.length === 0 ? (
@@ -206,7 +225,7 @@ export function AgendaPagina() {
       ) : (
         <div className={cn("transition-opacity", carregando && "opacity-70")} aria-busy={carregando || undefined}>
           <GanttAgenda vista={vista} dias={dias} dia={ancora} hoje={hoje} pessoas={pessoasVisiveis} blocos={blocosVisiveis} todos={todos}
-            sobrepostos={sobrepostos} aoMover={aoMover} />
+            sobrepostos={sobrepostos} aoMover={aoMover} mostrarVagos={mostrarVagos} />
         </div>
       )}
     </div>

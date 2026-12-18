@@ -5,6 +5,8 @@
 //  - Arrastar com @dnd-kit (rato e teclado: Espaço pega, setas movem, Espaço larga, Escape cancela). Os destinos inválidos ficam
 //    esbatidos; as sobreposições a vermelho. Turno e limpeza (série) perguntam «Só este dia» / «Toda a série».
 //  - Clique num bloco = painel lateral com o detalhe, campos para mudar dia/pessoa/horas e «Abrir origem».
+//  - Turnos vagos (pessoa_id null): linha fixa no topo (âmbar, tracejada, com contador). Arrastar de lá para uma pessoa atribui;
+//    arrastar um turno de uma pessoa para lá vaga-o (ambos perguntam «Só este dia» / «Toda a série»). No painel: «Deixar vago».
 // As regras puras estão em regrasGantt.ts; a gravação (otimista, com desfazer) é do ecrã (AgendaPagina).
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -13,7 +15,7 @@ import {
   type Announcements, type CollisionDetection, type DragEndEvent, type DragMoveEvent, type DragStartEvent, type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
 import {
-  AlertTriangle, CalendarClock, ClipboardCheck, Clock3, DoorOpen, ExternalLink, FileText, ListTodo, Lock, Repeat, Siren, Sparkles, Sun, Wrench,
+  AlertTriangle, CalendarClock, ClipboardCheck, Clock3, DoorOpen, ExternalLink, FileText, ListTodo, Lock, Repeat, Siren, Sparkles, Sun, UserX, Wrench,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -32,7 +34,7 @@ import { ROTULO_TIPO_BLOCO, destinoBloco } from "../equipas/regrasEquipas";
 import { cabecalhoDia, diaCurto } from "./regrasAgenda";
 import {
   MIN_DIA, PASSO_MIN, TEXTO_RECUSA, aplicarArrasto, arrastavel, atribuirFaixas, cargaPorPessoaDia, chaveBloco, criarMovimento, duracaoTexto,
-  edicaoBloco, eixoHoras, intervaloBloco, intervaloParaHoras, minParaHhmm, minParaPct, pxParaMin, segmentosNoDia, snap, sobreposicoes, temHora,
+  edicaoBloco, eixoHoras, intervaloBloco, intervaloParaHoras, minParaHhmm, minParaPct, podeFicarVago, pxParaMin, segmentosNoDia, snap, sobreposicoes, temHora,
   validarLargada, type Ambito, type Intervalo, type Movimento, type Segmento,
 } from "./regrasGantt";
 
@@ -49,6 +51,8 @@ const ICONE: Record<TipoBlocoAgenda, LucideIcon> = {
   turno: DoorOpen, limpeza: Sparkles, revisao: Wrench, inspecao: ClipboardCheck, ocorrencia: Siren, backlog: ListTodo, prazo_fm: CalendarClock, contrato: FileText,
 };
 const COR_SOBREPOSTO = "var(--bmg-bad)";
+/** O âmbar dos turnos vagos (tracejado, para não se confundir com «em atraso»). */
+export const COR_VAGO = "hsl(38 95% 50%)";
 
 const ordemBloco = (a: BlocoAgendaF4, b: BlocoAgendaF4) => String(a.ordem).localeCompare(String(b.ordem)) || a.titulo.localeCompare(b.titulo, "pt");
 const horasTexto = (b: BlocoAgendaF4): string | null => {
@@ -67,7 +71,8 @@ function useAgora(): Date {
 
 type Modo = "mover" | "inicio" | "fim";
 interface DadosArrasto { bloco: BlocoAgendaF4; modo: Modo; chave: string }
-interface DadosDestino { pessoa: string; dia: string; rotulo: string }
+/** `pessoa` null = a linha «Turnos vagos». */
+interface DadosDestino { pessoa: string | null; dia: string; rotulo: string }
 interface Arrasto extends DadosArrasto { dx: number; sobre: DadosDestino | null }
 
 /** Rato primeiro; no teclado (sem ponteiro) conta a área do bloco. */
@@ -125,11 +130,13 @@ export interface GanttAgendaProps {
   sobrepostos: ReadonlySet<string>;
   /** Grava o movimento (otimista, com desfazer). */
   aoMover: (m: Movimento) => void;
+  /** Mostra a linha «Turnos vagos» no topo (os blocos com pessoa_id null vêm em `blocos`). */
+  mostrarVagos?: boolean;
 }
 
-interface Alteracao { dia?: string | null; pessoa?: string | null; horaInicio?: string | null; horaFim?: string | null }
+interface Alteracao { dia?: string | null; pessoa?: string | null; vagar?: boolean; horaInicio?: string | null; horaFim?: string | null }
 
-export function GanttAgenda({ vista, dias, dia, hoje, pessoas, blocos, todos, sobrepostos, aoMover }: GanttAgendaProps) {
+export function GanttAgenda({ vista, dias, dia, hoje, pessoas, blocos, todos, sobrepostos, aoMover, mostrarVagos = false }: GanttAgendaProps) {
   const agora = useAgora();
   const agoraMin = agora.getHours() * 60 + agora.getMinutes();
   const empresaDe = useMemo(() => new Map(pessoas.map((p) => [p.pessoa_id, p.empresa])), [pessoas]);
@@ -189,14 +196,14 @@ export function GanttAgenda({ vista, dias, dia, hoje, pessoas, blocos, todos, so
     const i = intervaloBloco(b);
     if (vista === "semana") {
       if (!a.sobre) return null;
-      return { alt: { dia: a.sobre.dia, pessoa: a.sobre.pessoa }, intervalo: i };
+      return { alt: { dia: a.sobre.dia, pessoa: a.sobre.pessoa, vagar: a.sobre.pessoa === null }, intervalo: i };
     }
     const delta = pxParaMin(a.dx, largura, eixo.ini, eixo.fim);
     const novo = i && e.horas ? aplicarArrasto(i, a.modo, delta) : i;
     const h = novo && novo !== i ? intervaloParaHoras(novo) : null;
     if (a.modo !== "mover") return { alt: { horaInicio: h?.hora_inicio ?? null, horaFim: h?.hora_fim ?? null }, intervalo: novo };
     if (!a.sobre) return null;
-    return { alt: { pessoa: a.sobre.pessoa, horaInicio: h?.hora_inicio ?? null, horaFim: h?.hora_fim ?? null }, intervalo: novo };
+    return { alt: { pessoa: a.sobre.pessoa, vagar: a.sobre.pessoa === null, horaInicio: h?.hora_inicio ?? null, horaFim: h?.hora_fim ?? null }, intervalo: novo };
   }
 
   const previa = arrasto ? alteracaoDe(arrasto) : null;
@@ -205,7 +212,7 @@ export function GanttAgenda({ vista, dias, dia, hoje, pessoas, blocos, todos, so
     if (!arrasto || !previa?.intervalo) return false;
     const b = arrasto.bloco;
     const fantasma: BlocoAgendaF4 = {
-      ...b, pessoa_id: previa.alt.pessoa ?? b.pessoa_id, dia: previa.alt.dia ?? b.dia,
+      ...b, pessoa_id: previa.alt.vagar ? null : previa.alt.pessoa ?? b.pessoa_id, dia: previa.alt.dia ?? b.dia,
       hora_inicio: minParaHhmm(previa.intervalo.ini), hora_fim: minParaHhmm(previa.intervalo.fim), ref_id: `${b.ref_id}~fantasma`,
     };
     const outros = todos.filter((x) => chaveBloco(x) !== arrasto.chave);
@@ -235,7 +242,7 @@ export function GanttAgenda({ vista, dias, dia, hoje, pessoas, blocos, todos, so
     if (!d) return;
     const r = alteracaoDe({ ...d, dx: ev.delta.x, sobre });
     if (!r) return;
-    const destino = { pessoa_id: r.alt.pessoa ?? d.bloco.pessoa_id, dia: r.alt.dia ?? d.bloco.dia };
+    const destino = { pessoa_id: r.alt.vagar ? null : r.alt.pessoa !== undefined ? r.alt.pessoa : d.bloco.pessoa_id, dia: r.alt.dia ?? d.bloco.dia };
     const v = validarLargada(d.bloco, destino);
     if ("motivo" in v) { toast({ title: "Não é possível largar aqui", description: TEXTO_RECUSA[v.motivo] }); return; }
     pedir(d.bloco, r.alt);
@@ -262,9 +269,9 @@ export function GanttAgenda({ vista, dias, dia, hoje, pessoas, blocos, todos, so
         screenReaderInstructions: { draggable: "Para mover um bloco: Espaço pega, as setas movem, Espaço larga e Escape cancela. Enter abre o detalhe." },
       }}>
       {vista === "semana" ? (
-        <VistaSemana ctx={contexto} dias={dias} pessoas={pessoas} blocos={blocos} carga={carga} />
+        <VistaSemana ctx={contexto} dias={dias} pessoas={pessoas} blocos={blocos} carga={carga} mostrarVagos={mostrarVagos} />
       ) : (
-        <VistaDia ctx={contexto} dia={dia} pessoas={pessoas} blocos={blocos} segs={segsDia} eixoRef={eixoRef} carga={carga} />
+        <VistaDia ctx={contexto} dia={dia} pessoas={pessoas} blocos={blocos} segs={segsDia} eixoRef={eixoRef} carga={carga} mostrarVagos={mostrarVagos} />
       )}
       {vista === "semana" ? (
         <DragOverlay dropAnimation={null}>
@@ -298,7 +305,8 @@ export function GanttAgenda({ vista, dias, dia, hoje, pessoas, blocos, todos, so
 export function descreverAlteracao(b: BlocoAgendaF4, alt: Alteracao, nomeDe: ReadonlyMap<string, string>): string {
   const partes: string[] = [];
   if (alt.dia && alt.dia !== b.dia) partes.push(`de ${cabecalhoDia(b.dia)} para ${cabecalhoDia(alt.dia)}`);
-  if (alt.pessoa && alt.pessoa !== b.pessoa_id) partes.push(`para ${nomeDe.get(alt.pessoa) ?? "outra pessoa"}`);
+  if (alt.vagar && b.pessoa_id !== null) partes.push("sem pessoa (fica vago)");
+  else if (alt.pessoa && alt.pessoa !== b.pessoa_id) partes.push(`para ${nomeDe.get(alt.pessoa) ?? "outra pessoa"}`);
   if ((alt.horaInicio && alt.horaInicio !== b.hora_inicio) || (alt.horaFim && alt.horaFim !== b.hora_fim)) {
     partes.push(`das ${alt.horaInicio ?? b.hora_inicio ?? "?"} às ${alt.horaFim ?? b.hora_fim ?? "?"}`);
   }
@@ -320,13 +328,13 @@ interface Contexto {
   abrir: (b: BlocoAgendaF4) => void;
 }
 
-const corDe = (b: BlocoAgendaF4, empresaDe: ReadonlyMap<string, string | null>) => COR[tomEmpresa(empresaDe.get(b.pessoa_id))];
+const corDe = (b: BlocoAgendaF4, empresaDe: ReadonlyMap<string, string | null>) => (b.pessoa_id === null ? COR_VAGO : COR[tomEmpresa(empresaDe.get(b.pessoa_id))]);
 
 /** O texto completo do bloco (leitores de ecrã e title). */
 function descricao(b: BlocoAgendaF4, sobreposto: boolean): string {
   const h = horasTexto(b);
   return [
-    b.titulo, h && !b.titulo.includes(h) ? h : null, b.edificio_nome, b.detalhe && b.detalhe !== "em atraso" ? b.detalhe : null, ROTULO_TIPO_BLOCO[b.tipo],
+    b.titulo, h && !b.titulo.includes(h) ? h : null, b.pessoa_id === null ? "vago, sem pessoa" : null, b.edificio_nome, b.detalhe && b.detalhe !== "em atraso" ? b.detalhe : null, ROTULO_TIPO_BLOCO[b.tipo],
     b.atraso ? "em atraso" : null, sobreposto ? "sobreposto a outro turno" : null, b.ajustado ? "ajustado só neste dia" : null,
     arrastavel(b) ? null : "fixo",
   ].filter(Boolean).join(" · ");
@@ -355,9 +363,13 @@ function ChipBloco({ b, cor, sobreposto, flutuante, fantasma, className }: {
         flutuante && "w-[220px] rotate-[-1.5deg] scale-[1.03] shadow-[var(--bmg-sh-3)] ring-2 ring-[color:var(--bmg-a)]",
         fantasma && "border-dashed bg-[color:var(--bmg-linha-hover)] opacity-90",
         sobreposto && "ring-1 ring-[color:var(--bmg-bad)]",
+        b.pessoa_id === null && "border-dashed",
         className,
       )}
-      style={{ borderColor: "var(--bmg-line2)", background: fantasma ? undefined : `color-mix(in srgb, ${cor} 7%, hsl(var(--card)))` }}
+      style={{
+        borderColor: b.pessoa_id === null ? COR_VAGO : "var(--bmg-line2)",
+        background: fantasma ? undefined : `color-mix(in srgb, ${cor} ${b.pessoa_id === null ? 10 : 7}%, hsl(var(--card)))`,
+      }}
     >
       <i className="absolute inset-y-0 left-0 w-[3px]" style={{ background: b.atraso ? COR.atraso : cor }} aria-hidden="true" />
       <Icone className="mt-[1px] h-3.5 w-3.5 flex-none opacity-70" aria-hidden="true" />
@@ -445,8 +457,31 @@ const grelhaHoras = (eixo: Intervalo, forte = false): CSSProperties => {
 
 /* ------------------------------------------------------------------ vista Semana ------------------------------------------------------------------ */
 
-function VistaSemana({ ctx, dias, pessoas, blocos, carga }: {
+/** O cabeçalho da linha «Turnos vagos». */
+function CabecalhoVagos({ n }: { n: number }) {
+  return (
+    <div className="flex min-w-0 items-start gap-2.5">
+      <span className="mt-0.5 grid h-[34px] w-[34px] flex-none place-items-center rounded-full border-2 border-dashed" style={{ borderColor: COR_VAGO, color: COR_VAGO }}>
+        <UserX className="h-4 w-4" aria-hidden="true" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <b className="flex items-center gap-1.5 text-sm leading-tight">
+          Turnos vagos
+          <span className="bmg-num rounded-full px-1.5 py-px text-[11px] font-bold tabular-nums text-white" style={{ background: n ? COR_VAGO : "hsl(var(--muted-foreground))" }}
+            aria-label={`${n} ${n === 1 ? "turno vago" : "turnos vagos"}`}>{n}</span>
+        </b>
+        <small className="block text-[11px] leading-snug text-muted-foreground">{n ? "Arraste para uma pessoa para atribuir." : "Sem turnos por atribuir. Largue aqui um turno para o deixar vago."}</small>
+      </span>
+    </div>
+  );
+}
+
+const LINHA_VAGOS = { pessoa_id: null, nome: "Turnos vagos" } as const;
+const fundoVagos = `repeating-linear-gradient(135deg, color-mix(in srgb, ${COR_VAGO} 7%, transparent) 0 8px, transparent 8px 16px)`;
+
+function VistaSemana({ ctx, dias, pessoas, blocos, carga, mostrarVagos }: {
   ctx: Contexto; dias: readonly string[]; pessoas: readonly PessoaAgendaF4[]; blocos: readonly BlocoAgendaF4[]; carga: Map<string, { blocos: number; minutos: number }>;
+  mostrarVagos: boolean;
 }) {
   const porCelula = useMemo(() => {
     const m = new Map<string, BlocoAgendaF4[]>();
@@ -455,7 +490,8 @@ function VistaSemana({ ctx, dias, pessoas, blocos, carga }: {
     return m;
   }, [blocos]);
   const segsPorDia = useMemo(() => new Map(dias.map((d) => [d, segmentosNoDia(blocos, d)])), [dias, blocos]);
-  const totalDia = (d: string) => blocos.filter((b) => b.dia === d).length;
+  const totalDia = (d: string) => blocos.filter((b) => b.dia === d && b.pessoa_id !== null).length;
+  const nVagos = blocos.filter((b) => b.pessoa_id === null).length;
 
   return (
     <div className="bmg-painel overflow-hidden">
@@ -480,6 +516,17 @@ function VistaSemana({ ctx, dias, pessoas, blocos, carga }: {
               );
             })}
           </div>
+          {mostrarVagos ? (
+            <div role="row" className="contents" data-testid="agenda-linha-vagos">
+              <div role="rowheader" className="sticky left-0 z-10 border-b-2 bg-card px-4 py-3" style={{ borderColor: COR_VAGO, backgroundImage: fundoVagos }}>
+                <CabecalhoVagos n={nVagos} />
+              </div>
+              {dias.map((d) => (
+                <CelulaSemana key={d} ctx={ctx} pessoa={LINHA_VAGOS} dia={d} blocos={porCelula.get(`null|${d}`) ?? []}
+                  segs={(segsPorDia.get(d) ?? []).filter((s) => s.bloco.pessoa_id === null)} vagos />
+              ))}
+            </div>
+          ) : null}
           {pessoas.map((p, i) => (
             <div key={p.pessoa_id} role="row" className="contents">
               <div role="rowheader" className="bmg-cascata sticky left-0 z-10 border-b bg-card px-4 py-3" style={{ borderColor: "var(--bmg-line)", ["--i" as string]: Math.min(i, 12) }}>
@@ -497,15 +544,16 @@ function VistaSemana({ ctx, dias, pessoas, blocos, carga }: {
   );
 }
 
-function CelulaSemana({ ctx, pessoa, dia, blocos, segs }: {
-  ctx: Contexto; pessoa: PessoaAgendaF4; dia: string; blocos: readonly BlocoAgendaF4[]; segs: readonly Segmento<BlocoAgendaF4>[];
+function CelulaSemana({ ctx, pessoa, dia, blocos, segs, vagos = false }: {
+  ctx: Contexto; pessoa: { pessoa_id: string | null; nome: string }; dia: string; blocos: readonly BlocoAgendaF4[]; segs: readonly Segmento<BlocoAgendaF4>[];
+  vagos?: boolean;
 }) {
   const [aberta, setAberta] = useState(false);
   const a = ctx.arrasto;
   const valida = !a || validarLargada(a.bloco, { pessoa_id: pessoa.pessoa_id, dia }).ok;
   const origem = !!a && a.bloco.pessoa_id === pessoa.pessoa_id && a.bloco.dia === dia;
   const { setNodeRef, isOver } = useDroppable({
-    id: `c|${pessoa.pessoa_id}|${dia}`,
+    id: `c|${pessoa.pessoa_id ?? "vago"}|${dia}`,
     data: { pessoa: pessoa.pessoa_id, dia, rotulo: `${pessoa.nome}, ${cabecalhoDia(dia)}` } satisfies DadosDestino,
     disabled: !valida,
   });
@@ -526,8 +574,9 @@ function CelulaSemana({ ctx, pessoa, dia, blocos, segs }: {
         a && valida && !origem && "bg-[repeating-linear-gradient(135deg,transparent_0_6px,var(--bmg-linha-hover)_6px_12px)]",
         isOver && valida && !origem && "z-[1] bg-[color:var(--bmg-linha-hover)] shadow-[inset_0_0_0_2px_var(--bmg-a)]",
         temSobreposto && "shadow-[inset_3px_0_0_var(--bmg-bad)]",
+        vagos && "border-b-2",
       )}
-      style={{ borderColor: "var(--bmg-line)" }}>
+      style={{ borderColor: vagos ? COR_VAGO : "var(--bmg-line)", ...(vagos && !(isOver && valida) ? { backgroundImage: fundoVagos } : {}) }}>
       {visiveis.map((b) => (
         <BotaoBloco key={chaveBloco(b)} b={b} ctx={ctx}>
           <ChipBloco b={b} cor={corDe(b, ctx.empresaDe)} sobreposto={false} />
@@ -577,9 +626,9 @@ function CelulaSemana({ ctx, pessoa, dia, blocos, segs }: {
 
 const ALTURA_FAIXA = 38;
 
-function VistaDia({ ctx, dia, pessoas, blocos, segs, eixoRef, carga }: {
+function VistaDia({ ctx, dia, pessoas, blocos, segs, eixoRef, carga, mostrarVagos }: {
   ctx: Contexto; dia: string; pessoas: readonly PessoaAgendaF4[]; blocos: readonly BlocoAgendaF4[]; segs: readonly Segmento<BlocoAgendaF4>[];
-  eixoRef: MutableRefObject<HTMLDivElement | null>; carga: Map<string, { blocos: number; minutos: number }>;
+  eixoRef: MutableRefObject<HTMLDivElement | null>; carga: Map<string, { blocos: number; minutos: number }>; mostrarVagos: boolean;
 }) {
   const horas: number[] = [];
   for (let m = ctx.eixo.ini; m <= ctx.eixo.fim; m += 60) horas.push(m);
@@ -611,8 +660,14 @@ function VistaDia({ ctx, dia, pessoas, blocos, segs, eixoRef, carga }: {
               </div>
             </div>
           </div>
+          {mostrarVagos ? (
+            <LinhaDia ctx={ctx} pessoa={LINHA_VAGOS} dia={dia} colunas={colunas} indice={0} vagos
+              cabecalho={<CabecalhoVagos n={blocos.filter((b) => b.pessoa_id === null && b.dia === dia).length} />}
+              semHora={semHora.filter((b) => b.pessoa_id === null)} segs={segs.filter((s) => s.bloco.pessoa_id === null)} agoraVisivel={agoraVisivel} />
+          ) : null}
           {pessoas.map((p, i) => (
-            <LinhaDia key={p.pessoa_id} ctx={ctx} pessoa={p} dia={dia} colunas={colunas} indice={i} carga={carga.get(`${p.pessoa_id}|${dia}`) ?? { blocos: 0, minutos: 0 }}
+            <LinhaDia key={p.pessoa_id} ctx={ctx} pessoa={p} dia={dia} colunas={colunas} indice={i}
+              cabecalho={<CabecalhoPessoa p={p} carga={carga.get(`${p.pessoa_id}|${dia}`) ?? { blocos: 0, minutos: 0 }} />}
               semHora={semHora.filter((b) => b.pessoa_id === p.pessoa_id)} segs={segs.filter((s) => s.bloco.pessoa_id === p.pessoa_id)} agoraVisivel={agoraVisivel} />
           ))}
         </div>
@@ -621,14 +676,14 @@ function VistaDia({ ctx, dia, pessoas, blocos, segs, eixoRef, carga }: {
   );
 }
 
-function LinhaDia({ ctx, pessoa, dia, colunas, indice, carga, semHora, segs, agoraVisivel }: {
-  ctx: Contexto; pessoa: PessoaAgendaF4; dia: string; colunas: string; indice: number; carga: { blocos: number; minutos: number };
-  semHora: readonly BlocoAgendaF4[]; segs: readonly Segmento<BlocoAgendaF4>[]; agoraVisivel: boolean;
+function LinhaDia({ ctx, pessoa, dia, colunas, indice, cabecalho, semHora, segs, agoraVisivel, vagos = false }: {
+  ctx: Contexto; pessoa: { pessoa_id: string | null; nome: string }; dia: string; colunas: string; indice: number; cabecalho: ReactNode;
+  semHora: readonly BlocoAgendaF4[]; segs: readonly Segmento<BlocoAgendaF4>[]; agoraVisivel: boolean; vagos?: boolean;
 }) {
   const a = ctx.arrasto;
   const valida = !a || validarLargada(a.bloco, { pessoa_id: pessoa.pessoa_id, dia: a.bloco.dia }).ok;
   const { setNodeRef, isOver } = useDroppable({
-    id: `l|${pessoa.pessoa_id}`,
+    id: `l|${pessoa.pessoa_id ?? "vago"}`,
     data: { pessoa: pessoa.pessoa_id, dia, rotulo: pessoa.nome } satisfies DadosDestino,
     disabled: !valida,
   });
@@ -650,9 +705,14 @@ function LinhaDia({ ctx, pessoa, dia, colunas, indice, carga, semHora, segs, ago
         "bmg-cascata grid border-b transition-[background-color,opacity,box-shadow] duration-150",
         a && !valida && "opacity-35 saturate-50",
         isOver && valida && "bg-[color:var(--bmg-linha-hover)] shadow-[inset_0_0_0_2px_var(--bmg-a)]",
+        vagos && "border-b-2",
       )}
-      style={{ gridTemplateColumns: colunas, borderColor: "var(--bmg-line)", ["--i" as string]: Math.min(indice, 12) }}>
-      <div role="rowheader" className="px-4 py-3"><CabecalhoPessoa p={pessoa} carga={carga} /></div>
+      style={{
+        gridTemplateColumns: colunas, borderColor: vagos ? COR_VAGO : "var(--bmg-line)", ["--i" as string]: Math.min(indice, 12),
+        ...(vagos && !(isOver && valida) ? { backgroundImage: fundoVagos } : {}),
+      }}
+      data-testid={vagos ? "agenda-linha-vagos" : undefined}>
+      <div role="rowheader" className="px-4 py-3">{cabecalho}</div>
       <div role="cell" className="flex flex-col gap-1.5 border-l p-2" style={{ borderColor: "var(--bmg-line)" }} aria-label={`Durante o dia, ${pessoa.nome}`}>
         {semHora.map((b) => (
           <BotaoBloco key={chaveBloco(b)} b={b} ctx={ctx}><ChipBloco b={b} cor={corDe(b, ctx.empresaDe)} sobreposto={false} /></BotaoBloco>
@@ -725,7 +785,8 @@ function BarraTurno({ ctx, s, faixa }: { ctx: Contexto; s: Segmento<BlocoAgendaF
       style={{ left: `${esq}%`, width: `max(${dir - esq}%, 22px)`, top: faixa * ALTURA_FAIXA, height: ALTURA_FAIXA - 6 }}>
       <BotaoBloco b={b} ctx={ctx} desligado={s.deOntem} className="h-full">
         <span className={cn("flex h-full items-center gap-1.5 overflow-hidden rounded-[10px] px-2 text-white shadow-[var(--bmg-sh-1)]",
-          sob && "ring-2 ring-[color:var(--bmg-bad)] ring-offset-2 ring-offset-card", s.deOntem && "opacity-65")}
+          sob && "ring-2 ring-[color:var(--bmg-bad)] ring-offset-2 ring-offset-card", s.deOntem && "opacity-65",
+          b.pessoa_id === null && "outline-dashed outline-2 outline-offset-[-3px] outline-white/80")}
           style={{
             background: `linear-gradient(180deg, color-mix(in srgb, ${b.atraso ? COR.atraso : cor} 88%, white), ${b.atraso ? COR.atraso : cor})`,
             borderTopLeftRadius: s.deOntem ? 2 : undefined, borderBottomLeftRadius: s.deOntem ? 2 : undefined,
@@ -766,14 +827,15 @@ function ConteudoPainel({ b, pessoas, sobreposto, aoGuardar }: {
 }) {
   const e = edicaoBloco(b);
   const [dia, setDia] = useState(b.dia);
-  const [pessoa, setPessoa] = useState(b.pessoa_id);
+  const [pessoa, setPessoa] = useState(b.pessoa_id ?? "");
   const [hi, setHi] = useState(b.hora_inicio ?? "");
   const [hf, setHf] = useState(b.hora_fim ?? "");
   const i = intervaloBloco(b);
   const p = pessoas.find((x) => x.pessoa_id === b.pessoa_id);
   const destino = destinoBloco(b);
   const Icone = ICONE[b.tipo];
-  const alt: Alteracao = { dia, pessoa, horaInicio: e.horas && hi ? hi.slice(0, 5) : null, horaFim: e.horas && hf ? hf.slice(0, 5) : null };
+  const vagar = pessoa === "" && b.pessoa_id !== null;
+  const alt: Alteracao = { dia, pessoa: pessoa || null, vagar, horaInicio: e.horas && hi ? hi.slice(0, 5) : null, horaFim: e.horas && hf ? hf.slice(0, 5) : null };
   const mudou = !!criarMovimento(b, alt, "dia");
   const fixoTipo = b.tipo === "prazo_fm" || b.tipo === "contrato";
 
@@ -796,7 +858,11 @@ function ConteudoPainel({ b, pessoas, sobreposto, aoGuardar }: {
 
       <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-2.5 rounded-[var(--bmg-r-card)] border p-4 text-sm" style={{ borderColor: "var(--bmg-line)" }}>
         <dt className="text-muted-foreground">Pessoa</dt>
-        <dd className="flex min-w-0 items-center gap-2">{p ? <><Avatar nome={p.nome} empresa={p.empresa} tamanho={22} /><span className="truncate">{p.nome}</span><ChipEmpresa nome={p.empresa} className="ml-auto" /></> : "—"}</dd>
+        <dd className="flex min-w-0 items-center gap-2">
+          {p ? <><Avatar nome={p.nome} empresa={p.empresa} tamanho={22} /><span className="truncate">{p.nome}</span><ChipEmpresa nome={p.empresa} className="ml-auto" /></>
+            : b.pessoa_id === null ? <span className="inline-flex items-center gap-1.5 rounded-full border border-dashed px-2 py-0.5 text-xs font-semibold" style={{ borderColor: COR_VAGO, color: COR_VAGO }}><UserX className="h-3.5 w-3.5" aria-hidden="true" />Vago, por atribuir</span>
+            : "—"}
+        </dd>
         <dt className="text-muted-foreground">Dia</dt>
         <dd>{cabecalhoDia(b.dia)}, {diaCurto(b.dia)}{b.ajustado && b.dia_original && b.dia_original !== b.dia ? <small className="block text-muted-foreground">No plano: {cabecalhoDia(b.dia_original)}, {diaCurto(b.dia_original)}</small> : null}</dd>
         <dt className="text-muted-foreground">Horas</dt>
@@ -821,7 +887,11 @@ function ConteudoPainel({ b, pessoas, sobreposto, aoGuardar }: {
           <div className="grid gap-1.5">
             <Label htmlFor="bloco-pessoa">Pessoa</Label>
             <NativeSelect id="bloco-pessoa" value={pessoa} onValueChange={setPessoa} disabled={!e.pessoa}
-              options={pessoas.map((x) => ({ value: x.pessoa_id, label: [x.nome, x.empresa].filter(Boolean).join(" · ") }))} />
+              options={[
+                ...(podeFicarVago(b) || b.pessoa_id === null ? [{ value: "", label: b.pessoa_id === null ? "Vago (sem pessoa)" : "Deixar vago" }] : []),
+                ...pessoas.map((x) => ({ value: x.pessoa_id, label: [x.nome, x.empresa].filter(Boolean).join(" · ") })),
+              ]} />
+            {vagar ? <p className="text-xs text-muted-foreground">O turno fica sem pessoa: aparece em «Turnos vagos» e em Equipas › Por atribuir.</p> : null}
           </div>
           {temHora(b) ? (
             <div className="grid grid-cols-2 gap-3">

@@ -4,7 +4,7 @@
 //  - «Nova tarefa», alterar e apagar (bmg.limpeza.editar; apagar uma tarefa com registos arquiva-a);
 //  - os registos recentes: um «feito» não se apaga, anula-se com motivo (quem regista, os próprios nas 24 h; quem edita, todos).
 // As permissões vêm do servidor (pode_editar / pode_registar / pode_anular por linha); o ecrã só esconde o que não se pode fazer.
-import { useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Check, Pencil, Plus, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -14,6 +14,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Campo } from "@/components/frota/campos";
 import { espacosOrdenados } from "@/hooks/bmg/useEspacos";
 import { usePessoasResumo } from "@/hooks/bmg/useOcorrencias";
+import { useOrgEquipas, useServicos } from "@/hooks/bmg/useServicos";
+import { afetaDoEdificio } from "../equipas/regrasDistribuicao";
 import {
   useAnularLimpeza, useApagarTarefaLimpeza, useGuardarTarefaLimpeza, useLimpeza, useLimpezaFeita, type DadosTarefaLimpeza,
 } from "@/hooks/bmg/useLimpeza";
@@ -206,9 +208,17 @@ function FormTarefa({ ficha, leitura, inicial, aoFechar }: { ficha: FichaEdifici
     ultima_em: inicial.ultima_em ?? "", responsavel: inicial.responsavel_pessoa_id ?? "", notas: inicial.notas ?? "",
   });
   const [erros, setErros] = useState<Record<string, string>>({});
-  const m = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
+  const mexeuResponsavel = useRef(false);
+  const m = (k: keyof typeof f, v: string) => { if (k === "responsavel") mexeuResponsavel.current = true; setF((x) => ({ ...x, [k]: v })); };
   const espacos = espacosOrdenados(ficha.espacos ?? []);
-  const opPessoas = [{ value: "", label: "Por atribuir" }, ...pessoas.map((p) => ({ value: p.id, label: p.nome }))];
+  // Tarefa nova: o responsável vem com a afeta do edifício nessa empresa (Equipas › papel «Afeta»), enquanto não for mudado à mão.
+  const { dados: distribuicao } = useServicos(useOrgEquipas(), nova);
+  const afeta = nova && org ? afetaDoEdificio(distribuicao?.afetacoes, ficha.edificio.id, org) : null;
+  useEffect(() => {
+    if (!nova || mexeuResponsavel.current) return;
+    setF((x) => ({ ...x, responsavel: afeta ?? "" }));
+  }, [nova, afeta]);
+  const opPessoas = [{ value: "", label: "Por atribuir" }, ...pessoas.map((p) => ({ value: p.id, label: p.id === afeta ? `${p.nome} (afeta do edifício)` : p.nome }))];
   if (inicial.responsavel_pessoa_id && !pessoas.some((p) => p.id === inicial.responsavel_pessoa_id)) {
     opPessoas.push({ value: inicial.responsavel_pessoa_id, label: inicial.responsavel_nome ?? "Responsável atual" });
   }
@@ -241,7 +251,9 @@ function FormTarefa({ ficha, leitura, inicial, aoFechar }: { ficha: FichaEdifici
         {(p) => <Input {...p} type="number" inputMode="numeric" min={1} max={365} value={f.frequencia} onChange={(e) => m("frequencia", e.target.value)} />}
       </Campo>
       <Campo rotulo="Última vez">{(p) => <Input {...p} type="date" value={f.ultima_em} onChange={(e) => m("ultima_em", e.target.value)} />}</Campo>
-      <Campo rotulo="Responsável" ajuda={pessoas.length ? "Pessoa ativa do RH da empresa de limpeza." : "Sem lista de pessoas disponível para esta empresa."}>
+      <Campo rotulo="Responsável" ajuda={!pessoas.length ? "Sem lista de pessoas disponível para esta empresa."
+        : afeta && f.responsavel === afeta ? "A afeta do edifício, por omissão. Pode escolher outra pessoa ativa do RH da empresa de limpeza."
+        : "Pessoa ativa do RH da empresa de limpeza."}>
         {(p) => <NativeSelect {...p} value={f.responsavel} onValueChange={(v) => m("responsavel", v)} options={opPessoas} />}
       </Campo>
       <Campo rotulo="Notas" largo>{(p) => <Textarea {...p} rows={2} maxLength={2000} value={f.notas} onChange={(e) => m("notas", e.target.value)} />}</Campo>

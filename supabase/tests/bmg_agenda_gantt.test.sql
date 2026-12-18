@@ -163,9 +163,9 @@ BEGIN
   PERFORM pg_temp.ver('6d contrato → BMG130', 'ERRO|BMG130%',
     pg_temp.como(v_u, format('SELECT public.bmg_mover_bloco(''contrato'', %L, ''2026-12-21'', NULL, %L)::text', gen_random_uuid(), v_pa)));
   PERFORM pg_temp.ver('6e anon não executa bmg_mover_bloco', 'false',
-    has_function_privilege('anon', 'public.bmg_mover_bloco(text, uuid, date, date, uuid, text, time, time)', 'EXECUTE')::text);
+    has_function_privilege('anon', 'public.bmg_mover_bloco(text, uuid, date, date, uuid, text, time, time, boolean)', 'EXECUTE')::text);
   PERFORM pg_temp.ver('6f authenticated não executa bmg_agenda_blocos (interna)', 'false',
-    has_function_privilege('authenticated', 'public.bmg_agenda_blocos(date, uuid[])', 'EXECUTE')::text);
+    has_function_privilege('authenticated', 'public.bmg_agenda_blocos(date, uuid[], boolean)', 'EXECUTE')::text);
 END;
 $t$;
 

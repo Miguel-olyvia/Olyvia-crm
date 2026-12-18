@@ -1,13 +1,16 @@
-// BMG-Services (fase 4): Equipas (/edificios/equipas), com a estrutura do protótipo (vEquipas): cabeçalho, a nota «fichas geridas no
-// RH», e uma secção por empresa com o cartão de cada pessoa (bmg_ler_equipas): ofícios, carga da semana (blocos da agenda ÷ 20),
-// horário vindo do RH, edifícios atribuídos (afetações e o que já lhe está atribuído nas limpezas, revisões, turnos e gestão),
-// telefone e certificação. Ações com bmg.equipas.editar (permissoes.editar do servidor): atribuir a um edifício, terminar uma
-// afetação e a certificação. As regras (empresa ligada ao edifício, uma afeta e uma substituta por empresa) são do servidor.
+// BMG-Services (fase 4; distribuição de serviços a 18/12): Equipas (/edificios/equipas). Duas vistas (a escolha fica guardada):
+//  - «Quadro» (QuadroDistribuicao): «Por atribuir» à esquerda e as pessoas à direita; arrastar atribui/troca/tira a pessoa de um
+//    serviço (bmg_atribuir_servico), e o que se atribui aparece logo na agenda;
+//  - «Cartões»: uma secção por empresa com o cartão de cada pessoa (bmg_ler_equipas): ofícios, mini-agenda da semana (bmg_ler_agenda),
+//    carga, avisos (turno fora do horário do RH, turnos sobrepostos), horário do RH, edifícios com os papéis (afeta/substituta…)
+//    e «terminar», os serviços por edifício (bmg_ler_servicos), telefone e certificação.
+// Ações com bmg.equipas.editar (permissoes.editar do servidor): «Atribuir serviço» (assistente em 3 passos), «Papel no edifício»
+// (a afetação, bmg_atribuir_pessoa: não cria serviços), terminar uma afetação e a certificação. As regras são do servidor.
 // Empresas: na gestora (BMGest) a própria e as ligadas aos edifícios da carteira; nas outras só a própria.
 // «Abrir ficha no RH» só nas pessoas da empresa ativa e com hr.pessoas.view (a ficha do RH abre na empresa ativa).
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { GraduationCap, Plus, Users, X } from "lucide-react";
+import { AlertTriangle, Building2, CalendarRange, GraduationCap, KanbanSquare, LayoutGrid, Plus, UserCog, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -18,19 +21,24 @@ import { useCompany } from "@/contexts/CompanyContext";
 import { useOrgContextoAtivo } from "@/hooks/useOrgContexto";
 import { useCarteira } from "@/hooks/bmg/useEdificios";
 import { codigoBmg, mensagemBmg } from "@/hooks/bmg/rpcBmg";
-import { useAtribuirPessoa, useEquipas, useGuardarCertificacao, useTerminarAtribuicao } from "@/hooks/bmg/useEquipas";
+import { useAgenda, useAtribuirPessoa, useEquipas, useGuardarCertificacao, useTerminarAtribuicao } from "@/hooks/bmg/useEquipas";
+import { useServicos } from "@/hooks/bmg/useServicos";
 import type { EdificioCarteira, OcorrenciaResumo } from "@/hooks/bmg/tipos";
 import {
-  ROTULO_FASE_CERT, ROTULO_FUNCAO, type AtribuicaoEdificio, type Certificacao, type FuncaoAtribuicao, type PessoaEquipa,
+  ROTULO_FASE_CERT, ROTULO_FUNCAO, type AtribuicaoEdificio, type BlocoAgendaF4, type Certificacao, type FuncaoAtribuicao, type PessoaEquipa,
 } from "@/hooks/bmg/tiposF4";
-import { Avatar, Carregando, Cabecalho, ChipEmpresa, ErroLeitura, PERM_BMG, Selo, VazioIlustrado, fData, useTemBmg } from "../pecas";
+import type { AfetacaoServico, ServicoEquipa } from "@/hooks/bmg/tiposServicos";
+import { Avatar, Carregando, Cabecalho, ChipEmpresa, EmPreparacao, ErroLeitura, PERM_BMG, Segmento, Selo, VazioIlustrado, fData, useTemBmg } from "../pecas";
 import { DialogoAcao } from "../contratos/DialogoAcao";
 import { NotaApoio } from "../contratos/pecasSemDados";
 import { useOcorrenciasPorResolver } from "../agenda/useOcorrenciasPorResolver";
-import { textoHorario } from "./regrasEquipas";
+import { diaLocal, diasDaSemana } from "../agenda/regrasAgenda";
+import { segundaDaSemana, textoHorario } from "./regrasEquipas";
+import { agruparPorEdificio, alertasPessoa, chaveServico, resumoSemana, textoQuando, type EmpresaEquipa } from "./regrasDistribuicao";
+import { IconeTipo, MiniSemana } from "./pecasServico";
+import { QuadroDistribuicao } from "./QuadroDistribuicao";
+import { AssistenteServico } from "./AssistenteServico";
 import "../edificio/ficha.css";
-
-interface EmpresaEquipa { id: string; nome: string }
 
 /** As empresas a mostrar: a ativa primeiro; na gestora, também as ligadas aos edifícios (sem repetir). */
 export function empresasDasEquipas(ativa: EmpresaEquipa | null, gestora: boolean, ligadas: readonly { org_id: string; nome_curto: string }[]): EmpresaEquipa[] {
@@ -40,8 +48,23 @@ export function empresasDasEquipas(ativa: EmpresaEquipa | null, gestora: boolean
   return [...m.values()];
 }
 
+/** Os edifícios da carteira com a empresa ligada (ativa). */
+export const edificiosDaEmpresa = (edificios: readonly EdificioCarteira[], org: string): EdificioCarteira[] =>
+  edificios.filter((b) => (b.empresas ?? []).some((e) => e.org_id === org && e.ativa !== false));
+
 const FUNCOES_ATRIBUIR: FuncaoAtribuicao[] = ["afeta", "substituta", "tecnico", "concierge", "supervisor", "outro"];
 const TOM_FASE = { em_formacao: "neutral", formado: "info", acompanhado: "warn", autonomo: "ok" } as const;
+const TOM_PAPEL: Partial<Record<string, "info" | "warn">> = { afeta: "info", substituta: "warn" };
+
+type Vista = "quadro" | "cartoes";
+const VISTAS = [
+  { valor: "quadro", rotulo: "Quadro", icone: KanbanSquare },
+  { valor: "cartoes", rotulo: "Cartões", icone: LayoutGrid },
+] as const;
+const CHAVE_VISTA = "bmg.equipas.vista";
+function vistaGuardada(): Vista {
+  try { return localStorage.getItem(CHAVE_VISTA) === "cartoes" ? "cartoes" : "quadro"; } catch { return "quadro"; }
+}
 
 function Kv({ rotulo, children }: { rotulo: string; children: ReactNode }) {
   return <div className="flex justify-between gap-3 text-sm"><b className="shrink-0 font-medium text-muted-foreground">{rotulo}</b><span className="min-w-0 text-right">{children}</span></div>;
@@ -52,20 +75,36 @@ type Dialogo =
   | { tipo: "terminar"; p: PessoaEquipa; a: AtribuicaoEdificio; edificio: string }
   | { tipo: "certificar"; p: PessoaEquipa };
 
-function SeccaoEmpresa({ empresa, ativa, abertasDe, verOcorrencias, podeAbrirRh, edificios }: {
+/** O que as secções e o quadro partilham (lido uma vez na página). */
+interface Partilhado {
+  servicos: readonly ServicoEquipa[];
+  servicosOk: boolean;
+  blocos: readonly BlocoAgendaF4[];
+  dias: readonly string[];
+  hoje: string;
+  aoAtribuirServico: (p: PessoaEquipa, empresa: EmpresaEquipa) => void;
+}
+
+function SeccaoEmpresa({ empresa, ativa, abertasDe, verOcorrencias, podeAbrirRh, edificios, partilhado }: {
   empresa: EmpresaEquipa;
   ativa: boolean;
   abertasDe: (pessoa: string) => number;
   verOcorrencias: boolean;
   podeAbrirRh: boolean;
   edificios: readonly EdificioCarteira[];
+  partilhado: Partilhado;
 }) {
   const { dados, carregando, erro, recarregar } = useEquipas(empresa.id);
   const [dlg, setDlg] = useState<Dialogo | null>(null);
   const pessoas = dados?.pessoas ?? [];
   const editar = !!dados?.permissoes?.editar;
-  const ligados = edificios.filter((b) => (b.empresas ?? []).some((e) => e.org_id === empresa.id && e.ativa !== false));
+  const ligados = edificiosDaEmpresa(edificios, empresa.id);
   const semAcesso = !!erro && codigoBmg(erro) === "BMG002";
+  const porPessoa = useMemo(() => {
+    const m = new Map<string, ServicoEquipa[]>();
+    for (const s of partilhado.servicos) if (s.pessoa_id) { const l = m.get(s.pessoa_id) ?? []; l.push(s); m.set(s.pessoa_id, l); }
+    return m;
+  }, [partilhado.servicos]);
   return (
     <section aria-label={`Equipa ${empresa.nome}`} className="space-y-3">
       <h2 className="flex items-center gap-2 text-lg font-semibold"><ChipEmpresa nome={empresa.nome} /> {carregando || erro ? "" : `${pessoas.length} ${pessoas.length === 1 ? "pessoa" : "pessoas"}`}</h2>
@@ -74,60 +113,112 @@ function SeccaoEmpresa({ empresa, ativa, abertasDe, verOcorrencias, podeAbrirRh,
         : carregando ? <Carregando /> : pessoas.length === 0 ? (
           <VazioIlustrado titulo="Sem pessoas ativas no RH desta empresa." />
         ) : (
-          <div className="bmg-grade grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))]">
-            {pessoas.map((p, i) => {
-              const n = abertasDe(p.pessoa_id);
-              const pct = Math.max(0, Math.min(100, Number(p.carga_pct) || 0));
-              const horario = textoHorario(p.horario);
-              const cert = p.certificacao;
-              return (
-                <article key={p.pessoa_id} className="bmg-cartao bmg-cascata flex flex-col gap-3 p-4" style={{ "--i": Math.min(i, 12) } as CSSProperties} data-testid="bmg-pessoa-equipa">
-                  <div className="flex items-center gap-3">
-                    <Avatar nome={p.nome} empresa={empresa.nome} tamanho={44} />
-                    <div className="min-w-0"><h3 className="truncate font-semibold">{p.nome}</h3><p className="truncate text-sm text-muted-foreground">{p.cargo ?? "—"}</p></div>
-                  </div>
-                  {p.oficios?.length ? <div className="flex flex-wrap gap-1">{p.oficios.map((o) => <span key={o} className="bmg-chip e-gest">{o}</span>)}</div> : null}
-                  <div className="bmg-carga">
-                    <span>{p.blocos_semana} {p.blocos_semana === 1 ? "tarefa" : "tarefas"} esta semana{verOcorrencias && n ? ` · ${n} ${n === 1 ? "ocorrência aberta" : "ocorrências abertas"}` : ""}</span>
-                    <div className="bmg-carga-barra" role="img" aria-label={`Carga semanal ${pct} %`}><i className={pct > 80 ? "alto" : undefined} style={{ width: `${pct}%` }} /></div>
-                  </div>
-                  <div className="space-y-1">
-                    <Kv rotulo="Horário">{horario || "—"}{p.horas_semanais ? <span className="block text-xs text-muted-foreground">{p.horas_semanais} h por semana</span> : null}</Kv>
-                    <Kv rotulo="Edifícios atribuídos">
-                      {p.edificios?.length ? (
-                        <ul className="space-y-0.5">
-                          {p.edificios.map((e) => (
-                            <li key={e.edificio_id}>
-                              <Link className="font-medium underline-offset-2 hover:underline" to={`/edificios/${encodeURIComponent(e.edificio_id)}`}>{e.nome}</Link>
-                              <span className="text-xs text-muted-foreground"> · {(e.funcoes ?? []).map((f) => ROTULO_FUNCAO[f] ?? f).join(", ")}</span>
-                              {editar ? (e.atribuicoes ?? []).map((a) => (
-                                <Button key={a.id} type="button" size="icon" variant="ghost" className="ml-0.5 h-6 w-6 align-middle"
-                                  aria-label={`Terminar a função ${ROTULO_FUNCAO[a.funcao] ?? a.funcao} em ${e.nome}`} onClick={() => setDlg({ tipo: "terminar", p, a, edificio: e.nome })}>
-                                  <X className="h-3.5 w-3.5" aria-hidden="true" />
-                                </Button>
-                              )) : null}
-                            </li>
-                          ))}
-                        </ul>
-                      ) : "—"}
-                    </Kv>
-                    <Kv rotulo="Telefone">{p.telefone ? <a className="underline-offset-2 hover:underline" href={`tel:${p.telefone.replace(/\s+/g, "")}`}>{p.telefone}</a> : "—"}</Kv>
-                  </div>
-                  {cert ? <BlocoCertificacao c={cert} /> : null}
-                  <div className="mt-auto flex flex-wrap gap-2">
-                    {editar ? <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => setDlg({ tipo: "atribuir", p })}><Plus className="h-4 w-4" aria-hidden="true" />Atribuir a edifício</Button> : null}
-                    {editar ? <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => setDlg({ tipo: "certificar", p })}><GraduationCap className="h-4 w-4" aria-hidden="true" />Certificação</Button> : null}
-                    {ativa && podeAbrirRh ? <Button asChild variant="outline" size="sm"><Link to={`/rh-exemplo/pessoas/${encodeURIComponent(p.pessoa_id)}`}>Abrir ficha no RH</Link></Button> : null}
-                  </div>
-                </article>
-              );
-            })}
+          <div className="bmg-grade grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))]">
+            {pessoas.map((p, i) => (
+              <CartaoPessoa key={p.pessoa_id} p={p} i={i} empresa={empresa} ativa={ativa} editar={editar} podeAbrirRh={podeAbrirRh}
+                abertas={verOcorrencias ? abertasDe(p.pessoa_id) : 0} servicos={porPessoa.get(p.pessoa_id) ?? []} partilhado={partilhado}
+                aoDialogo={setDlg} />
+            ))}
           </div>
         )}
       {dlg?.tipo === "atribuir" ? <DialogoAtribuir p={dlg.p} edificios={ligados} aoFechar={() => setDlg(null)} /> : null}
       {dlg?.tipo === "terminar" ? <DialogoTerminar p={dlg.p} a={dlg.a} edificio={dlg.edificio} aoFechar={() => setDlg(null)} /> : null}
       {dlg?.tipo === "certificar" ? <DialogoCertificacao p={dlg.p} aoFechar={() => setDlg(null)} /> : null}
     </section>
+  );
+}
+
+function CartaoPessoa({ p, i, empresa, ativa, editar, podeAbrirRh, abertas: n, servicos, partilhado, aoDialogo }: {
+  p: PessoaEquipa; i: number; empresa: EmpresaEquipa; ativa: boolean; editar: boolean; podeAbrirRh: boolean; abertas: number;
+  servicos: readonly ServicoEquipa[]; partilhado: Partilhado; aoDialogo: (d: Dialogo) => void;
+}) {
+  const pct = Math.max(0, Math.min(100, Number(p.carga_pct) || 0));
+  const horario = textoHorario(p.horario);
+  const cert = p.certificacao;
+  const resumo = useMemo(() => resumoSemana(partilhado.blocos, p.pessoa_id, partilhado.dias), [partilhado.blocos, partilhado.dias, p.pessoa_id]);
+  const minutos = resumo.reduce((a, d) => a + d.minutos, 0);
+  const alertas = useMemo(() => alertasPessoa(p.horario, servicos), [p.horario, servicos]);
+  const grupos = useMemo(() => agruparPorEdificio(servicos), [servicos]);
+  return (
+    <article className="bmg-cartao bmg-cascata flex flex-col gap-3 p-4" style={{ "--i": Math.min(i, 12) } as CSSProperties} data-testid="bmg-pessoa-equipa">
+      <div className="flex items-center gap-3">
+        <Avatar nome={p.nome} empresa={empresa.nome} tamanho={44} />
+        <div className="min-w-0 flex-1"><h3 className="truncate font-semibold">{p.nome}</h3><p className="truncate text-sm text-muted-foreground">{p.cargo ?? "—"}</p></div>
+        <Button asChild size="icon" variant="ghost" className="h-9 w-9 flex-none">
+          <Link to={`/edificios/agenda?pessoa=${encodeURIComponent(p.pessoa_id)}`} aria-label={`Ver ${p.nome} na agenda`} title="Ver na agenda">
+            <CalendarRange className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </Button>
+      </div>
+      {p.oficios?.length ? <div className="flex flex-wrap gap-1">{p.oficios.map((o) => <span key={o} className="bmg-chip e-gest">{o}</span>)}</div> : null}
+      <div className="space-y-2 rounded-xl border p-2.5" style={{ borderColor: "var(--bmg-line)" }}>
+        <MiniSemana resumo={resumo} hoje={partilhado.hoje} />
+        <div className="bmg-carga">
+          <span>{p.blocos_semana} {p.blocos_semana === 1 ? "tarefa" : "tarefas"} esta semana{minutos ? ` · ${Math.round(minutos / 60)} h de turnos` : ""}{n ? ` · ${n} ${n === 1 ? "ocorrência aberta" : "ocorrências abertas"}` : ""}</span>
+          <div className="bmg-carga-barra" role="img" aria-label={`Carga semanal ${pct} %`}><i className={pct > 80 ? "alto" : undefined} style={{ width: `${pct}%` }} /></div>
+        </div>
+      </div>
+      {alertas.length ? (
+        <ul className="space-y-1" aria-label="Avisos">
+          {alertas.map((a, k) => (
+            <li key={k} className="flex items-start gap-1.5 rounded-lg px-2 py-1.5 text-xs" style={{ background: "var(--bmg-quente-f)", color: "var(--bmg-warn)" }}>
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 flex-none" aria-hidden="true" />{a.texto}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="space-y-1">
+        <Kv rotulo="Horário">{horario || "—"}{p.horas_semanais ? <span className="block text-xs text-muted-foreground">{p.horas_semanais} h por semana</span> : null}</Kv>
+        <Kv rotulo="Edifícios atribuídos">
+          {p.edificios?.length ? (
+            <ul className="space-y-1">
+              {p.edificios.map((e) => (
+                <li key={e.edificio_id} className="flex flex-wrap items-center justify-end gap-1">
+                  <Link className="font-medium underline-offset-2 hover:underline" to={`/edificios/${encodeURIComponent(e.edificio_id)}`}>{e.nome}</Link>
+                  {(e.funcoes ?? []).map((f) => (TOM_PAPEL[f]
+                    ? <Selo key={f} tom={TOM_PAPEL[f]!} className="text-[10.5px]">{ROTULO_FUNCAO[f] ?? f}</Selo>
+                    : <span key={f} className="text-xs text-muted-foreground">· {ROTULO_FUNCAO[f] ?? f}</span>))}
+                  {editar ? (e.atribuicoes ?? []).map((a) => (
+                    <Button key={a.id} type="button" size="icon" variant="ghost" className="h-6 w-6 align-middle"
+                      aria-label={`Terminar a função ${ROTULO_FUNCAO[a.funcao] ?? a.funcao} em ${e.nome}`} onClick={() => aoDialogo({ tipo: "terminar", p, a, edificio: e.nome })}>
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Button>
+                  )) : null}
+                </li>
+              ))}
+            </ul>
+          ) : "—"}
+        </Kv>
+        <Kv rotulo="Telefone">{p.telefone ? <a className="underline-offset-2 hover:underline" href={`tel:${p.telefone.replace(/\s+/g, "")}`}>{p.telefone}</a> : "—"}</Kv>
+      </div>
+      {partilhado.servicosOk ? (
+        <div className="space-y-1.5" data-testid="bmg-servicos-pessoa">
+          <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Serviços <span className="tabular-nums">({servicos.length})</span></p>
+          {grupos.length ? grupos.map((g) => (
+            <div key={g.edificio_id}>
+              <p className="flex items-center gap-1 text-xs font-semibold"><Building2 className="h-3 w-3 text-muted-foreground" aria-hidden="true" />{g.edificio_nome}</p>
+              <ul className="mt-0.5 space-y-0.5">
+                {g.servicos.map((s) => (
+                  <li key={chaveServico(s)} className="flex items-center gap-2 text-[12.5px]">
+                    <IconeTipo tipo={s.tipo} tamanho={20} />
+                    <span className="min-w-0 flex-1 truncate">{s.titulo}</span>
+                    <span className="flex-none text-[11px] text-muted-foreground">{textoQuando(s)}</span>
+                    {s.atraso ? <i className="h-1.5 w-1.5 flex-none rounded-full bg-[color:var(--bmg-warn)]" title="em atraso" aria-label="em atraso" /> : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )) : <p className="text-xs text-muted-foreground">Ainda sem serviços atribuídos.</p>}
+        </div>
+      ) : null}
+      {cert ? <BlocoCertificacao c={cert} /> : null}
+      <div className="mt-auto flex flex-wrap gap-2">
+        {editar ? <Button type="button" size="sm" className="gap-1.5" onClick={() => partilhado.aoAtribuirServico(p, empresa)}><Plus className="h-4 w-4" aria-hidden="true" />Atribuir serviço</Button> : null}
+        {editar ? <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => aoDialogo({ tipo: "atribuir", p })}><UserCog className="h-4 w-4" aria-hidden="true" />Papel no edifício</Button> : null}
+        {editar ? <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={() => aoDialogo({ tipo: "certificar", p })}><GraduationCap className="h-4 w-4" aria-hidden="true" />Certificação</Button> : null}
+        {ativa && podeAbrirRh ? <Button asChild variant="outline" size="sm"><Link to={`/rh-exemplo/pessoas/${encodeURIComponent(p.pessoa_id)}`}>Abrir ficha no RH</Link></Button> : null}
+      </div>
+    </article>
   );
 }
 
@@ -151,8 +242,8 @@ function DialogoAtribuir({ p, edificios, aoFechar }: { p: PessoaEquipa; edificio
   const [erro, setErro] = useState<string>();
   const m = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   return (
-    <DialogoAcao titulo={`Atribuir ${p.nome} a um edifício`} acao="Atribuir" ocupado={atribuir.isPending} aoFechar={aoFechar}
-      descricao="A empresa da pessoa tem de estar ligada ao edifício. Cada empresa tem no máximo uma afeta e uma substituta por edifício, e não podem ser a mesma pessoa."
+    <DialogoAcao titulo={`Papel de ${p.nome} num edifício`} acao="Guardar papel" ocupado={atribuir.isPending} aoFechar={aoFechar}
+      descricao="O papel (afeta, substituta, técnico…) diz quem é de cada edifício; não cria serviços na agenda — para isso use «Atribuir serviço». A empresa da pessoa tem de estar ligada ao edifício. Cada empresa tem no máximo uma afeta e uma substituta por edifício, e não podem ser a mesma pessoa."
       aoConfirmar={() => {
         if (!f.edificio) { setErro("Escolha o edifício."); throw new Error("validação"); }
         setErro(undefined);
@@ -242,9 +333,16 @@ export function EquipasPagina() {
   const { activeCompany } = useCompany();
   const { tipoNegocio } = useOrgContextoAtivo();
   const gestora = tipoNegocio === "gestao_fm";
+  const orgEquipas = gestora ? null : activeCompany?.id ?? null;
   const verOcorrencias = tem(PERM_BMG.ocorrenciasVer);
   const { edificios, carregando } = useCarteira();
   const { ocorrencias } = useOcorrenciasPorResolver(verOcorrencias);
+  const serv = useServicos(orgEquipas);
+  const segunda = segundaDaSemana(0);
+  const agenda = useAgenda(orgEquipas, segunda);
+  const [vista, setVistaEstado] = useState<Vista>(vistaGuardada);
+  const setVista = (v: Vista) => { setVistaEstado(v); try { localStorage.setItem(CHAVE_VISTA, v); } catch { /* sem armazenamento */ } };
+  const [assistente, setAssistente] = useState<{ p: PessoaEquipa; empresa: EmpresaEquipa } | null>(null);
 
   useEffect(() => { const antes = document.title; document.title = "Olyvia · Equipas"; return () => { document.title = antes; }; }, []);
 
@@ -257,22 +355,44 @@ export function EquipasPagina() {
     return m;
   }, [ocorrencias]);
 
+  const dias = useMemo(() => (agenda.dados?.dias?.length === 7 ? agenda.dados.dias : diasDaSemana(0)), [agenda.dados]);
+  const hoje = agenda.dados?.hoje ?? diaLocal(new Date());
+  const servicos = serv.dados?.servicos ?? [];
+  const afetacoes: AfetacaoServico[] = serv.dados?.afetacoes ?? [];
+  const partilhado: Partilhado = {
+    servicos, servicosOk: !!serv.dados, blocos: agenda.dados?.blocos ?? [], dias, hoje,
+    aoAtribuirServico: (p, empresa) => setAssistente({ p, empresa }),
+  };
+  const porAtribuir = servicos.filter((s) => !s.pessoa_id).length;
+
   return (
     <div className="space-y-6" data-testid="bmg-equipas">
       <Cabecalho
         migalha="Pessoas do RH da Olyvia"
         titulo="Equipas"
-        texto="Quem trabalha em cada empresa, em que edifícios e com que carga esta semana."
+        texto="Quem trabalha em cada empresa, em que edifícios, com que serviços e com que carga esta semana."
+        acoes={<Segmento<Vista> rotulo="Mostrar equipas em" valor={vista} opcoes={VISTAS} aoMudar={setVista} />}
       />
       <NotaApoio icone={Users}>
-        Fichas geridas no módulo RH da Olyvia: o horário e o telefone vêm de lá. Aqui atribuem-se as pessoas aos edifícios; as tarefas do dia
-        fazem-se nas ocorrências, limpezas, turnos e revisões.
+        Fichas geridas no módulo RH da Olyvia: o horário e o telefone vêm de lá. Aqui distribuem-se os serviços (limpezas, turnos, revisões,
+        inspeções, backlog e ocorrências) pelas pessoas: o que atribuir aparece logo na agenda.{porAtribuir ? ` ${porAtribuir} por atribuir.` : ""}
       </NotaApoio>
       {gestora && carregando ? <Carregando /> : null}
-      {empresas.length === 0 ? <VazioIlustrado titulo="Sem empresa ativa." /> : empresas.map((e) => (
+      {empresas.length === 0 ? <VazioIlustrado titulo="Sem empresa ativa." /> : vista === "quadro" ? (
+        serv.emPreparacao ? <EmPreparacao texto="A distribuição de serviços ainda não está ligada à base de dados. Entretanto, use a vista Cartões." />
+          : serv.erro ? <ErroLeitura erro={serv.erro} aoTentar={() => serv.recarregar()} />
+          : serv.carregando && !serv.dados ? <Carregando texto="A carregar os serviços…" />
+          : <QuadroDistribuicao empresas={empresas} servicos={servicos} orgEquipas={orgEquipas} blocos={partilhado.blocos} dias={dias} hoje={hoje}
+              aoAtribuirServico={partilhado.aoAtribuirServico} />
+      ) : empresas.map((e) => (
         <SeccaoEmpresa key={e.id} empresa={e} ativa={e.id === activeCompany?.id} abertasDe={(id) => abertas.get(id) ?? 0}
-          verOcorrencias={verOcorrencias} podeAbrirRh={tem("hr.pessoas.view")} edificios={edificios} />
+          verOcorrencias={verOcorrencias} podeAbrirRh={tem("hr.pessoas.view")} edificios={edificios} partilhado={partilhado} />
       ))}
+      {assistente ? (
+        <AssistenteServico pessoa={assistente.p} empresa={assistente.empresa} edificios={edificiosDaEmpresa(edificios, assistente.empresa.id)}
+          servicos={servicos} afetacoes={afetacoes} servicosDisponiveis={!!serv.dados} orgEquipas={orgEquipas} blocos={partilhado.blocos}
+          dias={dias} hoje={hoje} aoFechar={() => setAssistente(null)} />
+      ) : null}
     </div>
   );
 }

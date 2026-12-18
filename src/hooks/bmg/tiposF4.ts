@@ -357,7 +357,8 @@ export type TipoBlocoAgenda = "turno" | "limpeza" | "revisao" | "inspecao" | "oc
 
 export interface BlocoAgendaF4 {
   dia: string;
-  pessoa_id: string;
+  /** null = turno vago (sem pessoa; aparece na linha «Turnos vagos» e em Equipas › Por atribuir). */
+  pessoa_id: string | null;
   tipo: TipoBlocoAgenda;
   ref_id: string;
   edificio_id: string | null;
@@ -400,6 +401,8 @@ export interface LeituraAgenda {
   so_proprio: boolean;
   pessoas: PessoaAgendaF4[];
   blocos: BlocoAgendaF4[];
+  /** Turnos vagos na semana (opcional: o servidor antigo não o manda). */
+  vagos_n?: number;
 }
 
 /** bmg_ler_operacao_carteira: um valor null = o utilizador não tem acesso a essa área. */
