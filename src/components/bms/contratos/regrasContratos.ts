@@ -52,6 +52,25 @@ const ehDiasUteis = (dias: readonly number[]) => dias.length === 5 && DIAS_UTEIS
 /** «HH:MM:SS» ou «HH:MM» → «HH:MM». */
 export const horaCurta = (h: string | null | undefined): string => (h ?? "").slice(0, 5);
 
+/** Minutos em texto curto: 720 → «12 h», 90 → «1 h 30 min», 45 → «45 min». */
+export function descreverDuracao(min: number): string {
+  const total = Math.round(min);
+  if (!(total > 0)) return "";
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  if (h === 0) return `${m} min`;
+  return m === 0 ? `${h} h` : `${h} h ${m} min`;
+}
+
+/** Sem maiúsculas nem acentos, para comparar nomes. */
+const simples = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+
+/** A especialidade da rotina, ou nada quando repete o nome do serviço («Limpeza» no serviço Limpeza). */
+export function especialidadeUtil(especialidade: string | null | undefined, nomeServico: string): string {
+  const e = (especialidade ?? "").trim();
+  return e && simples(e) !== simples(nomeServico) ? e : "";
+}
+
 /** «Todas as semanas, seg e qui, às 08:00, 90 min». Na frequência diária, os dias só aparecem se não forem de segunda a sexta. */
 export function descreverFrequencia(r: Pick<Rotina, "frequencia" | "dias_semana" | "hora_inicio" | "duracao_min">): string {
   const nome = FREQUENCIAS.find((f) => f.id === r.frequencia)?.nome ?? r.frequencia;
@@ -60,7 +79,7 @@ export function descreverFrequencia(r: Pick<Rotina, "frequencia" | "dias_semana"
   if (usaDiasDaSemana(r.frequencia) && dias.length > 0 && !(r.frequencia === "diaria" && ehDiasUteis(dias))) partes.push(descreverDias(dias));
   const hora = horaCurta(r.hora_inicio);
   if (hora) partes.push(`às ${hora}`);
-  if (r.duracao_min > 0) partes.push(`${r.duracao_min} min`);
+  if (r.duracao_min > 0) partes.push(descreverDuracao(r.duracao_min));
   return partes.join(", ");
 }
 

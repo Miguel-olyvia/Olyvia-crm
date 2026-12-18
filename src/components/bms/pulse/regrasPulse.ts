@@ -111,9 +111,12 @@ export function cedoParaCheckin(t: Pick<Tarefa, "inicio_previsto">, agora: Date)
   return `Pode fazer o check-in a partir das ${hora} de ${dataPorExtenso(desde)}.`;
 }
 
-/** Atrasada: atribuída e marcada para um dia anterior a hoje (ainda sem check-in). */
-export function atrasada(t: Pick<Tarefa, "estado" | "inicio_previsto">, agora: Date): boolean {
-  return t.estado === "atribuida" && ms(t.inicio_previsto) < ms(intervaloDias(agora).de);
+/** Tolerância antes de uma tarefa atribuída contar como atrasada. */
+export const TOLERANCIA_ATRASO_MS = 15 * 60_000;
+
+/** Atrasada: atribuída, sem check-in, com a hora de início passada há mais de 15 minutos (de hoje ou de dias anteriores). */
+export function atrasada(t: Pick<Tarefa, "estado" | "inicio_previsto" | "checkin_em">, agora: Date): boolean {
+  return t.estado === "atribuida" && !t.checkin_em && ms(t.inicio_previsto) + TOLERANCIA_ATRASO_MS < agora.getTime();
 }
 
 // ---------------------------------------------------------------------------------------------------------------- localização e check-in
@@ -262,18 +265,19 @@ export function dimensoesReduzidas(largura: number, altura: number, max = 1600):
 
 export type Agora =
   | { tipo: "em_curso"; tarefa: Tarefa }
+  | { tipo: "atrasada"; tarefa: Tarefa }
   | { tipo: "proxima"; tarefa: Tarefa }
   | { tipo: "nada" };
 
-/** O que o técnico está a fazer agora: a tarefa em curso; senão a próxima atribuída de hoje que ainda não acabou; senão nada. */
+/** O que o técnico está a fazer agora: a tarefa em curso; senão a atrasada mais antiga; senão a próxima atribuída de hoje; senão nada. */
 export function oQueEstaAFazer(tarefas: readonly Tarefa[], agora: Date): Agora {
   const emCurso = tarefas.filter((t) => t.estado === "em_curso").sort((a, b) => ms(b.checkin_em ?? new Date(0)) - ms(a.checkin_em ?? new Date(0)));
   if (emCurso[0]) return { tipo: "em_curso", tarefa: emCurso[0] };
+  const atrasadas = tarefas.filter((t) => atrasada(t, agora)).sort((a, b) => ms(a.inicio_previsto) - ms(b.inicio_previsto));
+  if (atrasadas[0]) return { tipo: "atrasada", tarefa: atrasadas[0] };
   const { de, ate } = intervaloDias(agora);
-  const agoraMs = agora.getTime();
   const proxima = tarefas
-    .filter((t) => t.estado === "atribuida" && ms(t.inicio_previsto) >= ms(de) && ms(t.inicio_previsto) < ms(ate))
-    .filter((t) => new Date(t.inicio_previsto).getTime() + t.duracao_min * 60_000 > agoraMs)
+    .filter((t) => t.estado === "atribuida" && !atrasada(t, agora) && ms(t.inicio_previsto) >= ms(de) && ms(t.inicio_previsto) < ms(ate))
     .sort((a, b) => ms(a.inicio_previsto) - ms(b.inicio_previsto))[0];
   return proxima ? { tipo: "proxima", tarefa: proxima } : { tipo: "nada" };
 }

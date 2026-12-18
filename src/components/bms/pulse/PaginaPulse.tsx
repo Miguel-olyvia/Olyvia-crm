@@ -37,7 +37,7 @@ export function PaginaPulse() {
         {/* aqui (com ?tec=) tudo funciona, para testes: a mãe com edição pode fazer check-in e check-out em nome do técnico */}
         {outro ? (
           <p role="note" className="mx-auto max-w-md border-y border-primary/40 bg-primary/5 px-4 py-2.5 text-sm text-primary">
-            Está a ver o ecrã de {tecnicos?.find((t) => t.pessoa_id === tec)?.nome ?? "este técnico"}, tal como ele o vê. O que fizer aqui fica registado em nome dele.
+            Está a ver o ecrã de {tecnicos?.find((t) => t.pessoa_id === tec)?.nome ?? "este técnico"}, tal como aparece no telemóvel. O que fizer aqui fica registado em nome de {tecnicos?.find((t) => t.pessoa_id === tec)?.nome ?? "este técnico"}.
           </p>
         ) : null}
         <Pulse pessoaId={pessoaId} />

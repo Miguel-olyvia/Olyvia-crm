@@ -10,7 +10,7 @@ import { TIPOS_PEDIDO, type Pedido } from "@/lib/bms/tiposOperacao";
 import { BotaoPrincipal, BotaoSecundario, Campo, Chip, Dados } from "../pecas";
 import { CaminhoPedido } from "./pecasPedidos";
 import {
-  acoesDoEstado, inicioIso, lerValorEuros, sugestaoEmAnalise, validarMotivo, validarTarefa, validarValor, type AcaoPedido,
+  acoesDoEstado, inicioIso, lerValorEuros, sugestaoEmAnalise, sugestaoInicio, validarMotivo, validarTarefa, validarValor, type AcaoPedido,
 } from "./regrasPedidos";
 
 export interface ContextoPedido {
@@ -25,8 +25,8 @@ export function FichaPedido({ pedido, contexto }: { pedido: Pedido; contexto: Co
   const [motivo, setMotivo] = useState("");
   const [valor, setValor] = useState(pedido.valor_proposto != null ? String(pedido.valor_proposto).replace(".", ",") : "");
   const [destino, setDestino] = useState<"avenca" | "fatura" | "">("");
-  const [dia, setDia] = useState("");
-  const [hora, setHora] = useState("09:00");
+  const [dia, setDia] = useState(() => sugestaoInicio(pedido.tipo, new Date()).dia);
+  const [hora, setHora] = useState(() => sugestaoInicio(pedido.tipo, new Date()).hora);
   const [duracao, setDuracao] = useState("60");
   const [erro, setErro] = useState<string | null>(null);
   const { data: urls, isError: fotosComErro } = useEnderecosAssinados(pedido.fotos ?? []);
@@ -92,7 +92,7 @@ export function FichaPedido({ pedido, contexto }: { pedido: Pedido; contexto: Co
           { rotulo: "Origem", valor: pedido.origem === "portal" ? "Portal do cliente" : "Registado pela equipa" },
           { rotulo: "Valor proposto", valor: pedido.valor_proposto != null ? euros(pedido.valor_proposto) : null },
           ...(pedido.destino ? [{ rotulo: "Depois de aceite", valor: pedido.destino === "avenca" ? "Entra na avença" : "Fatura-se" }] : []),
-        ]}
+        ].filter((l) => !!l.valor)}
       />
       {pedido.descricao ? <p className="whitespace-pre-line break-words text-[15px] leading-relaxed">{pedido.descricao}</p> : null}
 

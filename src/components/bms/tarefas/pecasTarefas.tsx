@@ -36,6 +36,9 @@ export function AvisoLeitura({ erro, texto }: { erro: unknown; texto: string }) 
   );
 }
 
+/** Sem maiúsculas nem acentos, para comparar nomes. */
+const semAcentos = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+
 /** O cartão de uma tarefa na lista (um botão que abre o detalhe). */
 export function CartaoTarefa({ tarefa: t, nomes, abrir }: { tarefa: Tarefa; nomes: NomesTarefas; abrir: () => void }) {
   const ativo = t.ativo_id ? nomes.ativo.get(t.ativo_id) : null;
@@ -59,7 +62,7 @@ export function CartaoTarefa({ tarefa: t, nomes, abrir }: { tarefa: Tarefa; nome
         <span className="mt-2 flex flex-wrap items-center gap-1">
           <Chip>{nomeServico(t.servico)}</Chip>
           <ChipOrigem origem={t.origem} />
-          {t.especialidade ? <Chip>{t.especialidade}</Chip> : null}
+          {t.especialidade && semAcentos(t.especialidade) !== semAcentos(nomeServico(t.servico)) ? <Chip>{t.especialidade}</Chip> : null}
           <span className="sm:hidden"><ChipEstado estado={t.estado} /></span>
         </span>
       </span>
@@ -103,7 +106,7 @@ export function DadosTarefa({ tarefa: t, nomes }: { tarefa: Tarefa; nomes: Nomes
           ...(t.checkin_em ? [{ rotulo: "Entrada", valor: `${horaLisboa(t.checkin_em)}, ${diaPorExtenso(diaLisboa(t.checkin_em))}` }] : []),
           ...(t.checkout_em ? [{ rotulo: "Saída", valor: `${horaLisboa(t.checkout_em)}, ${diaPorExtenso(diaLisboa(t.checkout_em))}` }] : []),
           ...(t.notas_fecho ? [{ rotulo: "Notas do técnico", valor: t.notas_fecho }] : []),
-        ]}
+        ].filter((l) => !!l.valor)}
       />
     </div>
   );

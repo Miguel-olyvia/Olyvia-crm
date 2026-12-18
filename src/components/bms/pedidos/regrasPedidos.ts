@@ -204,6 +204,36 @@ export function inicioIso(dia: string, hora: string): string | null {
   return candidatos.length ? new Date(candidatos[0]).toISOString() : null;
 }
 
+const fmtDiaLisboa = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Lisbon", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" });
+const doisDigitos = (n: number) => String(n).padStart(2, "0");
+const diaIso = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/**
+ * O início sugerido para a tarefa de um pedido, em hora de Lisboa.
+ * Avaria: a próxima hora certa de hoje, se ainda for antes das 19:00; senão o dia seguinte às 09:00.
+ * Os outros tipos: o dia útil seguinte às 09:00.
+ */
+export function sugestaoInicio(tipo: TipoPedido, agora: Date): { dia: string; hora: string } {
+  const p: Record<string, number> = {};
+  for (const x of fmtDiaLisboa.formatToParts(agora)) if (x.type !== "literal") p[x.type] = Number(x.value);
+  const hoje = Date.UTC(p.year!, p.month! - 1, p.day!);
+  const DIA = 86_400_000;
+  if (tipo === "avaria") {
+    const h = (p.hour ?? 0) % 24;
+    if (h < 19) {
+      let proxima = h + 1;
+      const dia = diaIso(hoje);
+      // Na mudança de hora a hora certa pode não existir em Lisboa: avança uma hora.
+      while (proxima < 24 && !inicioIso(dia, `${doisDigitos(proxima)}:00`)) proxima += 1;
+      if (proxima < 24) return { dia, hora: `${doisDigitos(proxima)}:00` };
+    }
+    return { dia: diaIso(hoje + DIA), hora: "09:00" };
+  }
+  let seguinte = hoje + DIA;
+  while ([0, 6].includes(new Date(seguinte).getUTCDay())) seguinte += DIA;
+  return { dia: diaIso(seguinte), hora: "09:00" };
+}
+
 export function validarTarefa(dia: string, hora: string, duracaoMin: string): string | null {
   if (!inicioIso(dia, hora)) return "Escolhe o dia e a hora da tarefa.";
   const n = Number(duracaoMin);

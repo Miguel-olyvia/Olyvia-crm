@@ -3,7 +3,9 @@
 //  - seletor de piso («Todos» ou um piso), tocar num ativo no 3D ou na lista da ficha (os dois sentidos), alertas com texto;
 //  - «Mover ativos» (só quem edita): escolher um ativo, tocar no chão do piso, «Guardar posição» (pos_x, pos_y, pos_z);
 //  - o boneco do técnico de cada tarefa em curso (refaz-se de 30 em 30 segundos; quando a tarefa conclui, sai);
-//  - por baixo, o levantamento (vídeo, fotos e o modelo .glb).
+//  - por baixo, o levantamento (vídeo, fotos e o modelo .glb);
+//  - abre no piso dos técnicos em serviço, se estiverem todos no mesmo piso e ninguém tiver escolhido piso nem ativo.
+// Vista3DEdificio é o mesmo 3D só de leitura (portal do cliente): sem «Mover ativos», sem levantamento, sem edição.
 import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Move } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,7 +21,7 @@ import { BotaoPrincipal, Carregando, Chip, ErroLeitura, Etiqueta } from "../peca
 import { novaCena, temWebGL } from "./carregarCena";
 import type { InfoAtivo3D } from "./Cena3D";
 import { LevantamentoEdificio } from "./Levantamento";
-import { bonecosDasTarefas, gerarPlanta, tabelaEmFalta, temAlerta } from "./regrasPlanta";
+import { bonecosDasTarefas, gerarPlanta, pisoInicialComTecnicos, tabelaEmFalta, temAlerta } from "./regrasPlanta";
 
 export interface Edificio3DProps {
   edificioId: string;
@@ -63,9 +65,45 @@ export function Edificio3D({ edificioId, podeEditar, ativoSelecionadoId, aoSelec
   );
 }
 
-function Vista3D({ edificioId, podeEditar, ativoSelecionadoId, aoSelecionarAtivo }: Edificio3DProps) {
+export interface Vista3DEdificioProps {
+  edificioId: string;
+  /** Seleção controlada de fora (a lista de ativos). */
+  ativoSelecionadoId?: string | null;
+  /** Tocar num ativo no 3D (ou no vazio: null). */
+  aoSelecionarAtivo?: (id: string | null) => void;
+  /** Botão no cartão do ativo selecionado, por exemplo «Reportar avaria». */
+  acaoAtivo?: { rotulo: string; aoClicar: (ativoId: string) => void };
+  /** Mostrar os bonecos dos técnicos em serviço. Por omissão true. */
+  mostrarTecnicos?: boolean;
+}
+
+/** O 3D do edifício só de leitura (portal do cliente): o mesmo do Edificio3D, sem «Mover ativos», sem levantamento e sem edição. */
+export function Vista3DEdificio({ edificioId, ativoSelecionadoId, aoSelecionarAtivo, acaoAtivo, mostrarTecnicos = true }: Vista3DEdificioProps) {
+  return (
+    <Vista3D
+      edificioId={edificioId}
+      podeEditar={false}
+      leitura
+      ativoSelecionadoId={ativoSelecionadoId}
+      aoSelecionarAtivo={aoSelecionarAtivo}
+      acaoAtivo={acaoAtivo}
+      mostrarTecnicos={mostrarTecnicos}
+    />
+  );
+}
+
+interface Vista3DProps extends Edificio3DProps {
+  /** Só de leitura (portal): nada de edição e os textos não falam da «ficha». */
+  leitura?: boolean;
+  acaoAtivo?: Vista3DEdificioProps["acaoAtivo"];
+  mostrarTecnicos?: boolean;
+}
+
+function Vista3D({ edificioId, podeEditar: podeEditarPedido, ativoSelecionadoId, aoSelecionarAtivo, leitura = false, acaoAtivo, mostrarTecnicos = true }: Vista3DProps) {
+  const podeEditar = podeEditarPedido && !leitura;
+  const ondeLista = leitura ? "na lista de ativos" : "na lista da ficha";
   const { data: ativos, isLoading, error } = useAtivos(edificioId);
-  const tarefas = useTarefas({ edificioId, estados: EM_CURSO }, { refazerMs: 30_000 });
+  const tarefas = useTarefas({ edificioId, estados: EM_CURSO }, { refazerMs: 30_000, ativo: mostrarTecnicos });
   const modelo = useModeloEdificio(edificioId);
   const gravar = useGravarAtivo();
   const [cena, setCena] = useState(() => ({ Cena: novaCena(), n: 0 }));
@@ -76,6 +114,8 @@ function Vista3D({ edificioId, podeEditar, ativoSelecionadoId, aoSelecionarAtivo
   const [selInterna, setSelInterna] = useState<string | null>(null);
   const sel = controlada ? (ativoSelecionadoId ?? null) : selInterna;
   const tratada = useRef<string | null>(null); // a última seleção já tratada (a que veio do 3D não volta a mexer na câmara)
+  /** Já se decidiu o piso de abertura (pelo técnico em serviço) ou a pessoa já escolheu piso ou ativo: não se muda mais sozinho. */
+  const aberturaDecidida = useRef(false);
 
   const [piso, setPiso] = useState<string | null>(null); // null = todos
   const [enquadrar, setEnquadrar] = useState<{ n: number; alvo: "piso" | "ativo" }>({ n: 0, alvo: "piso" });
@@ -106,12 +146,13 @@ function Vista3D({ edificioId, podeEditar, ativoSelecionadoId, aoSelecionarAtivo
     for (const a of lista) m[a.id] = { nome: a.nome, codigo: a.codigo, estado: a.estado };
     return m;
   }, [lista]);
-  const bonecos = useMemo(() => bonecosDasTarefas(tarefas.data ?? [], planta), [tarefas.data, planta]);
+  const bonecos = useMemo(() => (mostrarTecnicos ? bonecosDasTarefas(tarefas.data ?? [], planta) : []), [mostrarTecnicos, tarefas.data, planta]);
   const ativoSel = sel ? lista.find((a) => a.id === sel) : undefined;
   const colSel = sel ? planta.porAtivo[sel] : undefined;
   const modeloUrl = modelo.modelo && modeloFalhou !== modelo.modelo.id ? modelo.url : null;
 
   function escolher(id: string | null) {
+    if (id) aberturaDecidida.current = true;
     tratada.current = id;
     if (!controlada) setSelInterna(id);
     if (mover && provisoria && provisoria.id !== id) setProvisoria(null);
@@ -125,10 +166,25 @@ function Vista3D({ edificioId, podeEditar, ativoSelecionadoId, aoSelecionarAtivo
     const c = planta.porAtivo[sel];
     if (!c) return; // os ativos ainda não chegaram: trata-se quando chegarem
     tratada.current = sel;
+    aberturaDecidida.current = true;
     setPiso(c.piso);
     setEnquadrar((e) => ({ n: e.n + 1, alvo: "ativo" }));
     if (provisoria && provisoria.id !== sel) setProvisoria(null);
   }, [sel, planta, provisoria]);
+
+  // ao abrir: com técnicos em serviço todos no mesmo piso, e sem piso nem ativo escolhidos, abre nesse piso (uma vez só: a
+  // releitura de 30 em 30 segundos não volta a mudar a vista)
+  const tarefasLidas = !mostrarTecnicos || tarefas.data !== undefined || !!tarefas.error;
+  useEffect(() => {
+    if (aberturaDecidida.current || ativos === undefined || !tarefasLidas) return;
+    aberturaDecidida.current = true;
+    if (sel || piso !== null) return;
+    const inicial = pisoInicialComTecnicos(bonecos, planta.pisos);
+    if (inicial) {
+      setPiso(inicial);
+      setEnquadrar((e) => ({ n: e.n + 1, alvo: "piso" }));
+    }
+  }, [ativos, tarefasLidas, sel, piso, bonecos, planta]);
 
   // no modo «Mover ativos», mostra-se só o piso do ativo escolhido (o toque no chão é nesse piso)
   useEffect(() => {
@@ -142,12 +198,13 @@ function Vista3D({ edificioId, podeEditar, ativoSelecionadoId, aoSelecionarAtivo
   if (error) {
     return (
       <p role="status" className="border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
-        Não foi possível ler os ativos para o 3D. A lista da ficha mostra o porquê.
+        Não foi possível ler os ativos para o 3D. {leitura ? "Tente de novo daqui a pouco." : "A lista da ficha mostra o porquê."}
       </p>
     );
   }
 
   const escolherPiso = (k: string | null) => {
+    aberturaDecidida.current = true;
     setPiso(k);
     setEnquadrar((e) => ({ n: e.n + 1, alvo: "piso" }));
   };
@@ -156,7 +213,7 @@ function Vista3D({ edificioId, podeEditar, ativoSelecionadoId, aoSelecionarAtivo
     `3D do edifício com ${planta.pisos.length} ${planta.pisos.length === 1 ? "piso" : "pisos"} e ${lista.length} ativos`,
     nAlertas ? `${nAlertas} com problema` : "",
     bonecos.length ? `${bonecos.length} ${bonecos.length === 1 ? "técnico" : "técnicos"} em serviço` : "",
-  ].filter(Boolean).join(", ") + ". Os mesmos ativos estão na lista da ficha.";
+  ].filter(Boolean).join(", ") + `. Os mesmos ativos estão ${ondeLista}.`;
   const aColocar = mover && !!colSel;
   const semNada = lista.length === 0 && !modeloUrl;
 
@@ -211,7 +268,7 @@ function Vista3D({ edificioId, podeEditar, ativoSelecionadoId, aoSelecionarAtivo
         </p>
       ) : !webgl ? (
         <p role="status" className="border border-border bg-card px-4 py-3 text-sm">
-          Este navegador não consegue mostrar o 3D. A lista de ativos da ficha continua a funcionar.
+          Este navegador não consegue mostrar o 3D. {leitura ? "A lista de ativos continua a funcionar." : "A lista de ativos da ficha continua a funcionar."}
         </p>
       ) : contextoPerdido ? (
         <div role="status" className="flex h-[40vh] min-h-[240px] w-full flex-col items-start justify-center gap-3 border border-border p-6 text-sm">
@@ -260,7 +317,12 @@ function Vista3D({ edificioId, podeEditar, ativoSelecionadoId, aoSelecionarAtivo
             {ativoSel.codigo ? <span className="text-muted-foreground">{ativoSel.codigo}</span> : null}
             <span className="text-muted-foreground">{NOME_TIPO[ativoSel.tipo]}</span>
             {ativoSel.estado !== "ok" ? <Chip tom={ativoSel.estado === "avaria" ? "alerta" : "aviso"}>{NOME_ESTADO[ativoSel.estado]}</Chip> : null}
-            {colSel && !colSel.automatica ? <span className="text-muted-foreground">· posição gravada</span> : null}
+            {colSel && !colSel.automatica && !leitura ? <span className="text-muted-foreground">· posição gravada</span> : null}
+            {acaoAtivo ? (
+              <Button variant="outline" className="min-h-11 rounded-none" onClick={() => acaoAtivo.aoClicar(ativoSel.id)}>
+                {acaoAtivo.rotulo}
+              </Button>
+            ) : null}
           </p>
         ) : mover ? (
           <p className="text-muted-foreground">Escolha o ativo a mover: toque nele no 3D ou na lista.</p>

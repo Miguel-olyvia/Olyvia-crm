@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  contratoParaBase, dataPorExtenso, descreverAvenca, descreverDias, descreverFrequencia, descreverPeriodo, rotinaMudouAgenda, rotinaParaBase,
+  contratoParaBase, dataPorExtenso, descreverAvenca, descreverDias, descreverDuracao, especialidadeUtil, descreverFrequencia, descreverPeriodo, rotinaMudouAgenda, rotinaParaBase,
   validarContrato, validarRotina, type FormContrato, type FormRotina,
 } from "./regrasContratos";
 
@@ -34,9 +34,9 @@ describe("frequência", () => {
     expect(descreverDias([2])).toBe("ter");
   });
   it("descreve a rotina", () => {
-    expect(descreverFrequencia({ frequencia: "semanal", dias_semana: [1, 4], hora_inicio: "08:00:00", duracao_min: 90 })).toBe("Todas as semanas, seg e qui, às 08:00, 90 min");
-    expect(descreverFrequencia({ frequencia: "diaria", dias_semana: [1, 2, 3, 4, 5], hora_inicio: "07:30:00", duracao_min: 60 })).toBe("Todos os dias úteis, às 07:30, 60 min");
-    expect(descreverFrequencia({ frequencia: "mensal", dias_semana: [], hora_inicio: "09:00:00", duracao_min: 120 })).toBe("Todos os meses, às 09:00, 120 min");
+    expect(descreverFrequencia({ frequencia: "semanal", dias_semana: [1, 4], hora_inicio: "08:00:00", duracao_min: 90 })).toBe("Todas as semanas, seg e qui, às 08:00, 1 h 30 min");
+    expect(descreverFrequencia({ frequencia: "diaria", dias_semana: [1, 2, 3, 4, 5], hora_inicio: "07:30:00", duracao_min: 60 })).toBe("Todos os dias úteis, às 07:30, 1 h");
+    expect(descreverFrequencia({ frequencia: "mensal", dias_semana: [], hora_inicio: "09:00:00", duracao_min: 120 })).toBe("Todos os meses, às 09:00, 2 h");
   });
   it("deteta mudanças que refazem as tarefas", () => {
     const base = {
@@ -95,6 +95,20 @@ describe("avisos e confirmações", () => {
     expect(contratoMudouDatas(a, a)).toBe(false);
     expect(contratoMudouDatas({ ...a, estado: "rascunho" }, { ...a, data_fim: "2027-12-31" })).toBe(false);
     expect(hoje()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+  it("duração em horas e minutos", () => {
+    expect(descreverDuracao(720)).toBe("12 h");
+    expect(descreverDuracao(120)).toBe("2 h");
+    expect(descreverDuracao(90)).toBe("1 h 30 min");
+    expect(descreverDuracao(45)).toBe("45 min");
+    expect(descreverDuracao(60)).toBe("1 h");
+    expect(descreverDuracao(0)).toBe("");
+  });
+  it("especialidade igual ao serviço não se repete", () => {
+    expect(especialidadeUtil("Limpeza", "Limpeza")).toBe("");
+    expect(especialidadeUtil(" manutenção ", "Manutenção")).toBe("");
+    expect(especialidadeUtil("Eletricidade", "Manutenção")).toBe("Eletricidade");
+    expect(especialidadeUtil(null, "Limpeza")).toBe("");
   });
   it("a rotina refaz quando muda o edifício, o nome ou a empresa", () => {
     const base = { frequencia: "semanal" as const, dias_semana: [1], hora_inicio: "08:00:00", duracao_min: 60, data_inicio: "2027-01-04", data_fim: null, ativa: true, edificio_id: "e1", ativo_id: null, servico: "limpeza" as const, nome: "A", descricao: null, especialidade: null, empresa_responsavel_id: null };

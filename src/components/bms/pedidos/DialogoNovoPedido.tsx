@@ -50,7 +50,7 @@ export function DialogoNovoPedido({ clienteId, fechar }: { clienteId?: string; f
 
   return (
     <Dialog open onOpenChange={(o) => !o && fechar()}>
-      <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto rounded-none">
+      <DialogContent className="max-h-[92vh] max-w-lg overflow-y-auto rounded-none [&>button]:h-11 [&>button]:w-11">
         <form onSubmit={submeter} className="space-y-5">
           <DialogHeader>
             <Etiqueta>Pedidos</Etiqueta>

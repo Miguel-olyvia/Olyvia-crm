@@ -414,7 +414,6 @@ function BlocoCheckin({ tarefa, edificio, edificioPronto, localizacao, ligada, a
               {avaliacao.motivo === "a_procurar" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <MapPin className="h-4 w-4" aria-hidden="true" />}
               {avaliacao.texto}
             </p>
-            {avaliacao.motivo === "longe" ? <p className="text-sm text-muted-foreground">{TEXTO_LONGE}</p> : null}
             {precisao != null && precisao > RAIO_CHECKIN_M ? (
               <p className="text-sm text-muted-foreground">O sinal do GPS está fraco (cerca de {Math.round(precisao)} m). Vá para a rua, junto à entrada.</p>
             ) : null}
@@ -430,12 +429,12 @@ function BlocoCheckin({ tarefa, edificio, edificioPronto, localizacao, ligada, a
         </button>
       </section>
       <BarraAcao>
-        <BotaoPrincipal type="button" className="h-12 w-full" disabled={!pode} onClick={fazer}>
+        <BotaoPrincipal type="button" className="h-12 w-full" disabled={!pode} onClick={fazer} aria-describedby={!pode && !checkin.isPending ? `checkin-ajuda-${tarefa.id}` : undefined}>
           {checkin.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
           Fazer check-in
         </BotaoPrincipal>
         {!pode && !checkin.isPending ? (
-          <p className="text-center text-xs text-muted-foreground">
+          <p id={`checkin-ajuda-${tarefa.id}`} className="text-center text-xs text-muted-foreground">
             {avaliacao.motivo === "longe" ? TEXTO_LONGE : avaliacao.motivo === "desatualizada" ? avaliacao.texto : erro && !localizacao.posicao ? "Sem localização não é possível fazer o check-in." : "À espera da sua localização."}
           </p>
         ) : null}

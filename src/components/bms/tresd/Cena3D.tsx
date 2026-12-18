@@ -3,13 +3,18 @@
 // pós-processamento, sem rua nem ciclo do sol. Desenha-se só quando algo muda (frameloop="demand").
 //  - com modelo (.glb do levantamento): o modelo, e por cima os ativos e os bonecos; sem modelo: o interior inventado (regrasPlanta.ts);
 //  - tocar num ativo escolhe-o; no modo «Mover ativos», com um ativo escolhido, tocar no chão do piso põe-no lá (posição provisória);
-//  - os alvos de toque são volumes invisíveis maiores do que os objetos pequenos (um extintor tem 30 cm; o alvo tem 1,2 m).
+//  - os alvos de toque são volumes invisíveis maiores do que os objetos pequenos (um extintor tem 30 cm; o alvo tem 1,2 m);
+//  - na vista «Todos», os pisos que têm outro por baixo ficam de vidro (laje, chão e paredes translúcidos, sem escrever
+//    profundidade) para se ver o que está em cada piso; um toque atravessa o vidro (regrasPlanta.ts: escolherToque).
 import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Html, OrbitControls, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { NOME_ESTADO, type EstadoAtivo } from "@/lib/bms/tipos";
-import { ALTURA_PISO, OLHAR_PISO, alturaDoPiso, distanciaParaCaber, distanciaParaPiso, type BonecoPlanta, type ColocacaoAtivo, type Planta } from "./regrasPlanta";
+import {
+  OLHAR_PISO, OLHAR_TODOS, VIDRO, alturaDoPiso, distanciaParaPiso, enquadrarTodos, escolherToque, opacidadesDoPiso,
+  type AlvoToque, type BonecoPlanta, type ColocacaoAtivo, type Planta,
+} from "./regrasPlanta";
 
 export interface InfoAtivo3D {
   nome: string;
@@ -48,12 +53,19 @@ const ARRASTO_PX = 8; // um toque que se mexeu mais do que isto foi rodar a câm
 function useRecursos() {
   const r = useMemo(() => {
     const std = (cor: string, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: 0.85, metalness: 0, ...extra });
+    // vidro: translúcido e sem escrever profundidade (não tapa o piso de baixo nem se tapa a si próprio)
+    const vidro = (cor: string, opacity: number) => std(cor, { transparent: true, opacity, depthWrite: false });
     const mat = {
       laje: std("#FFFFFF"),
       lajeInvisivel: new THREE.MeshBasicMaterial({ visible: false }),
       chao: std("#FBF8F3"),
       chaoSel: std("#DCE2FF"),
       parede: std("#E9E4DB"),
+      lajeVidro: vidro("#FFFFFF", VIDRO.laje),
+      chaoVidro: vidro("#FBF8F3", VIDRO.chao),
+      chaoSelVidro: vidro("#DCE2FF", Math.min(1, VIDRO.chao * 2)),
+      paredeVidro: vidro("#E9E4DB", VIDRO.paredes),
+      azulVidro: vidro(AZUL, Math.min(1, VIDRO.paredes * 1.5)),
       equip: std("#5B616C"),
       equipClaro: std("#C9CDD3"),
       grelha: std("#2A2D33"),
@@ -148,29 +160,39 @@ interface Contexto {
 const mundoX = (p: Planta, x: number) => x - p.largura / 2;
 const mundoZ = (p: Planta, z: number) => z - p.profundidade / 2;
 
-function tocar(ctx: Contexto, id: string | null, e: ThreeEvent<MouseEvent>) {
+/** O que cada objeto tocável diz de si (userData.toque), para o toque decidir com o raio todo. */
+const alvo = (ativoId: string | null, tipo: AlvoToque["tipo"], opaco: boolean) => ({ toque: { ativoId, tipo, opaco } satisfies AlvoToque });
+
+/**
+ * O primeiro objeto tocado decide pelo raio todo (e.intersections, do mais perto para o mais longe) e pára a propagação: assim um
+ * toque atravessa a laje de vidro dos pisos de cima e escolhe o equipamento que se vê por baixo.
+ */
+function tocar(ctx: Contexto, e: ThreeEvent<MouseEvent>) {
   if (e.delta > ARRASTO_PX) return;
   e.stopPropagation();
-  if (ctx.aColocar) ctx.aoTocarChao(e.point.x + ctx.planta.largura / 2, e.point.z + ctx.planta.profundidade / 2);
-  else if (id) ctx.aoTocarAtivo(id);
+  if (ctx.aColocar) { ctx.aoTocarChao(e.point.x + ctx.planta.largura / 2, e.point.z + ctx.planta.profundidade / 2); return; }
+  const id = escolherToque(e.intersections.map((i) => (i.object.userData as { toque?: AlvoToque }).toque));
+  if (id) ctx.aoTocarAtivo(id);
   else ctx.aoTocarVazio();
 }
 
-function Espaco({ ctx, c, y }: { ctx: Contexto; c: ColocacaoAtivo; y: number }) {
+function Espaco({ ctx, c, y, vidro }: { ctx: Contexto; c: ColocacaoAtivo; y: number; vidro: boolean }) {
   const { r, planta } = ctx;
   const sel = ctx.selecionadoId === c.id;
   const x0 = mundoX(planta, c.x - c.larg / 2), z0 = mundoZ(planta, c.z - c.prof / 2), x1 = x0 + c.larg, z1 = z0 + c.prof;
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const alt = 1.0, esp = 0.08, porta = Math.min(0.9, c.larg / 3);
-  const parede = sel ? r.mat.azul : r.mat.parede;
+  const parede = vidro ? (sel ? r.mat.azulVidro : r.mat.paredeVidro) : sel ? r.mat.azul : r.mat.parede;
+  const chao = ctx.modelo ? (sel ? r.mat.chaoSel : r.mat.modeloEspaco) : vidro ? (sel ? r.mat.chaoSelVidro : r.mat.chaoVidro) : sel ? r.mat.chaoSel : r.mat.chao;
   return (
     <group>
       <mesh
         geometry={r.geo.caixa}
-        material={ctx.modelo ? (sel ? r.mat.chaoSel : r.mat.modeloEspaco) : sel ? r.mat.chaoSel : r.mat.chao}
+        material={chao}
         position={[cx, y, cz]}
         scale={[c.larg, 0.03, c.prof]}
-        onClick={(e) => tocar(ctx, c.id, e)}
+        userData={alvo(c.id, "espaco", !vidro && !ctx.modelo)}
+        onClick={(e) => tocar(ctx, e)}
       />
       {ctx.modelo ? null : (
         <>
@@ -195,7 +217,7 @@ function Equipamento({ ctx, c, y }: { ctx: Contexto; c: ColocacaoAtivo; y: numbe
   const x = mundoX(planta, c.x), z = mundoZ(planta, c.z), b = y + c.y;
   const corpo = sel ? r.mat.azul : c.forma === "extintor" ? r.mat.extintor : c.forma === "elevador" || c.forma === "balcao" ? r.mat.equipClaro : r.mat.equip;
   // o alvo de toque: pelo menos 1,2 m de lado e 1,6 m de altura (dedo num telemóvel, de longe)
-  const alvo = { l: Math.max(1.2, c.larg + 0.4), a: Math.max(1.6, c.alt + 0.3), p: Math.max(1.2, c.prof + 0.4) };
+  const toque = { l: Math.max(1.2, c.larg + 0.4), a: Math.max(1.6, c.alt + 0.3), p: Math.max(1.2, c.prof + 0.4) };
   return (
     <group>
       {c.forma === "extintor" ? (
@@ -211,8 +233,9 @@ function Equipamento({ ctx, c, y }: { ctx: Contexto; c: ColocacaoAtivo; y: numbe
         geometry={r.geo.caixa}
         material={r.mat.invisivel}
         position={[x, b, c.forma === "balcao" ? z - 0.3 : z]}
-        scale={[alvo.l, alvo.a, c.forma === "balcao" ? alvo.p + 0.6 : alvo.p]}
-        onClick={(e) => tocar(ctx, c.id, e)}
+        scale={[toque.l, toque.a, c.forma === "balcao" ? toque.p + 0.6 : toque.p]}
+        userData={alvo(c.id, "equipamento", false)}
+        onClick={(e) => tocar(ctx, e)}
       />
     </group>
   );
@@ -289,8 +312,6 @@ function Camara({ planta, pisoVisivel, selecionadoId, enquadrar, separar }: Pick
     const p = plantaRef.current;
     const R = Math.max(p.largura, p.profundidade, 8);
     const aspeto = tamanhoRef.current.height > 0 ? tamanhoRef.current.width / tamanhoRef.current.height : 1;
-    // a distância a que o que se mostra cabe inteiro, com 6% de folga (antes cortava a laje em baixo e nos ecrãs ao alto)
-    const caber = (raio: number) => distanciaParaCaber(raio, camera.fov, aspeto) * 1.06;
     let longe = 0;
     const todos = pisoVisivel == null;
     const piso = p.pisos.find((q) => q.chave === pisoVisivel);
@@ -308,11 +329,11 @@ function Camara({ planta, pisoVisivel, selecionadoId, enquadrar, separar }: Pick
       longe = distanciaParaPiso(p.largura, p.profundidade, camera.fov, aspeto) * 1.1;
       pos = alvo.clone().add(new THREE.Vector3(0, OLHAR_PISO.cima, OLHAR_PISO.frente).normalize().multiplyScalar(longe));
     } else {
-      const n = Math.max(1, p.pisos.length);
-      const H = alturaDoPiso(n - 1, separar) + ALTURA_PISO;
-      alvo = new THREE.Vector3(0, H / 2, 0);
-      longe = caber(Math.hypot(p.largura, H, p.profundidade) / 2);
-      pos = alvo.clone().add(new THREE.Vector3(0.62, 0.62, 0.78).normalize().multiplyScalar(longe));
+      // o edifício todo (regrasPlanta.ts: enquadrarTodos, a menor de duas distâncias que garantem que tudo cabe)
+      const e = enquadrarTodos(p.largura, p.profundidade, p.pisos.length, separar, camera.fov, aspeto);
+      alvo = new THREE.Vector3(0, e.alvoY, 0);
+      longe = e.distancia;
+      pos = alvo.clone().add(new THREE.Vector3(OLHAR_TODOS.x, OLHAR_TODOS.y, OLHAR_TODOS.z).normalize().multiplyScalar(longe));
     }
     camera.far = Math.max(400, R * 12, longe * 4);
     camera.updateProjectionMatrix();
@@ -357,11 +378,17 @@ function Conteudo(props: Cena3DProps) {
 
       {pisos.map((p) => {
         const y = alturaDoPiso(p.indice, separar);
+        const vidro = opacidadesDoPiso(p.indice, todos, !!modeloUrl).laje < 1;
         return (
           <group key={p.chave}>
-            {/* a laje: com modelo, só serve para o toque do «Mover ativos» */}
+            {/* a laje: com modelo, só serve para o toque do «Mover ativos»; nos pisos de cima da vista «Todos», de vidro */}
             <group position={[0, y - 0.2, 0]} scale={[planta.largura, 0.2, planta.profundidade]}>
-              <mesh geometry={r.geo.caixa} material={modeloUrl ? r.mat.lajeInvisivel : r.mat.laje} onClick={(e) => tocar(ctx, null, e)} />
+              <mesh
+                geometry={r.geo.caixa}
+                material={modeloUrl ? r.mat.lajeInvisivel : vidro ? r.mat.lajeVidro : r.mat.laje}
+                userData={alvo(null, "laje", !vidro && !modeloUrl)}
+                onClick={(e) => tocar(ctx, e)}
+              />
               {modeloUrl ? null : <lineSegments geometry={r.geo.arestas} material={r.mat.linha} />}
             </group>
             {todos && !modeloUrl ? (
@@ -375,7 +402,7 @@ function Conteudo(props: Cena3DProps) {
               const i = info[id];
               return (
                 <group key={id}>
-                  {c.tipo === "espaco" ? <Espaco ctx={ctx} c={c} y={y} /> : <Equipamento ctx={ctx} c={c} y={y} />}
+                  {c.tipo === "espaco" ? <Espaco ctx={ctx} c={c} y={y} vidro={vidro} /> : <Equipamento ctx={ctx} c={c} y={y} />}
                   {c.alerta && i ? <Alerta r={r} c={c} planta={planta} y={y} estado={i.estado} /> : null}
                   {mostrarNomes && c.tipo === "espaco" && i && id !== selecionadoId ? (
                     <Etiqueta x={mundoX(planta, c.x)} y={y + 1.25} z={mundoZ(planta, c.z)}>{i.nome}</Etiqueta>

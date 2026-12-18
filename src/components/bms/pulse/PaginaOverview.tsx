@@ -11,9 +11,13 @@ import type { EstadoTarefa, Tarefa, TecnicoBeta } from "@/lib/bms/tiposOperacao"
 import { cn } from "@/lib/utils";
 import { Cabecalho, Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "../pecas";
 import { Pulse } from "./Pulse";
-import { chaveDia, horaLisboa, intervaloDias, noIntervalo, oQueEstaAFazer, textoDistanciaCheckin, ultimoCheckin } from "./regrasPulse";
+import { FUSO, chaveDia, horaLisboa, intervaloDias, noIntervalo, oQueEstaAFazer, textoDistanciaCheckin, ultimoCheckin } from "./regrasPulse";
+
+/** «17 de dezembro» (Lisboa). */
+const dataSemDiaSemana = (iso: string) => new Intl.DateTimeFormat("pt-PT", { timeZone: FUSO, day: "numeric", month: "long" }).format(new Date(iso));
 
 const ESTADOS_EM_CURSO: readonly EstadoTarefa[] = ["em_curso"];
+const ESTADOS_ATRASADAS: readonly EstadoTarefa[] = ["atribuida"];
 const REFAZER_MS = 30_000;
 
 export function PaginaOverview() {
@@ -27,14 +31,16 @@ export function PaginaOverview() {
   const tecnicos = useTecnicosBeta();
   const qHoje = useTarefas({ de: hoje.de, ate: hoje.ate }, { refazerMs: REFAZER_MS });
   const qAbertas = useTarefas({ estados: ESTADOS_EM_CURSO }, { refazerMs: REFAZER_MS });
+  // as atribuídas de dias anteriores que ficaram sem check-in: sem elas o técnico aparecia como «sem tarefas» (igual ao Pulse)
+  const qAtrasadas = useTarefas({ ate: hoje.de, estados: ESTADOS_ATRASADAS }, { refazerMs: REFAZER_MS });
 
   const porTecnico = useMemo(() => {
     const unicas = new Map<string, Tarefa>();
-    for (const t of [...(qHoje.data ?? []), ...(qAbertas.data ?? [])]) if (t.tecnico_pessoa_id) unicas.set(t.id, t);
+    for (const t of [...(qHoje.data ?? []), ...(qAbertas.data ?? []), ...(qAtrasadas.data ?? [])]) if (t.tecnico_pessoa_id) unicas.set(t.id, t);
     const mapa = new Map<string, Tarefa[]>();
     for (const t of unicas.values()) mapa.set(t.tecnico_pessoa_id!, [...(mapa.get(t.tecnico_pessoa_id!) ?? []), t]);
     return mapa;
-  }, [qHoje.data, qAbertas.data]);
+  }, [qHoje.data, qAbertas.data, qAtrasadas.data]);
   const edificios = useEdificiosPorId([...porTecnico.values()].flat().map((t) => t.edificio_id));
 
   const grupos = useMemo(() => {
@@ -53,7 +59,7 @@ export function PaginaOverview() {
   };
 
   const nomeEdificio = (id: string) => edificios.data?.get(id)?.nome ?? "Edifício";
-  const erro = tecnicos.error ?? qHoje.error ?? qAbertas.error;
+  const erro = tecnicos.error ?? qHoje.error ?? qAbertas.error ?? qAtrasadas.error;
 
   return (
     <div className="lg:flex lg:items-start lg:gap-6">
@@ -61,9 +67,9 @@ export function PaginaOverview() {
         <Cabecalho
           etiqueta="Overview · técnicos"
           titulo="Overview"
-          descricao="O que cada técnico está a fazer agora e onde fez check-in. Atualiza sozinho de 30 em 30 segundos. Escolha um técnico para ver o ecrã dele."
+          descricao="O que cada técnico está a fazer agora e onde fez check-in. Atualiza sozinho de 30 em 30 segundos. Escolha um técnico para ver o ecrã desse técnico."
         />
-        {tecnicos.isLoading || qHoje.isLoading || qAbertas.isLoading ? <Carregando /> : erro ? <ErroLeitura erro={erro} /> : grupos.length === 0 ? (
+        {tecnicos.isLoading || qHoje.isLoading || qAbertas.isLoading || qAtrasadas.isLoading ? <Carregando /> : erro ? <ErroLeitura erro={erro} /> : grupos.length === 0 ? (
           <Vazio titulo="Sem técnicos." texto="Não há técnicos com a função de técnico nas empresas que esta conta vê." />
         ) : (
           grupos.map(([empresa, lista]) => (
@@ -106,6 +112,14 @@ export function PaginaOverview() {
                                 {nomeEdificio(ag.tarefa.edificio_id)}
                                 {ag.tarefa.checkin_em ? `, desde as ${horaLisboa(ag.tarefa.checkin_em)}` : ""}
                               </span>
+                            </>
+                          ) : ag.tipo === "atrasada" ? (
+                            <>
+                              <Chip tom="alerta">
+                                {chaveDia(ag.tarefa.inicio_previsto) === dia ? `Atrasada desde as ${horaLisboa(ag.tarefa.inicio_previsto)}` : `Atrasada desde ${dataSemDiaSemana(ag.tarefa.inicio_previsto)}`}
+                              </Chip>{" "}
+                              <span className="break-words font-medium">{ag.tarefa.titulo}</span>
+                              <span className="block break-words text-muted-foreground">{nomeEdificio(ag.tarefa.edificio_id)}</span>
                             </>
                           ) : ag.tipo === "proxima" ? (
                             <>

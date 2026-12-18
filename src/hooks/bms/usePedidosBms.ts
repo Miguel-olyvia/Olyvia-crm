@@ -1,6 +1,6 @@
 // BMLar Beta (18/12/2026): leituras e escritas dos Pedidos do cliente (tabela bmg_beta_pedidos, secção 9 da especificação).
 // Só a mãe (BMG Services) vê e trata pedidos. Contrato de dados: lib/bms/tiposOperacao.ts.
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEscopoBms } from "@/hooks/bms/useBms";
 import { CHAVE_BMS, dbBms, lerBms, useEscreverBms } from "@/hooks/bms/useOperacao";
 import type { Ativo } from "@/lib/bms/tipos";
@@ -73,16 +73,37 @@ export interface MudarEstadoPedido {
   destino?: "avenca" | "fatura";
   /** Ao recusar. */
   motivo_recusa?: string;
+  /** Só muda se o pedido ainda estiver neste estado (a resposta do cliente a uma proposta que pode ter mudado entretanto). */
+  seEstado?: EstadoPedido;
+  /** Só muda se o valor proposto ainda for este. */
+  seValor?: number | null;
 }
 
+/** O aviso quando o pedido mudou entre o que se viu e o clique. */
+export const TEXTO_PEDIDO_MUDOU = "Este pedido mudou entretanto. A lista foi atualizada: veja o estado e o valor antes de responder.";
+
 export function useMudarEstadoPedido() {
-  return useEscreverBms<MudarEstadoPedido, void>(async ({ pedidoId, estado, valor_proposto, destino, motivo_recusa }, org) => {
+  const qc = useQueryClient();
+  return useEscreverBms<MudarEstadoPedido, void>(async ({ pedidoId, estado, valor_proposto, destino, motivo_recusa, seEstado, seValor }, org) => {
     const campos: Record<string, unknown> = { estado };
     if (valor_proposto !== undefined) campos.valor_proposto = valor_proposto;
     if (destino !== undefined) campos.destino = destino;
     if (motivo_recusa !== undefined) campos.motivo_recusa = motivo_recusa;
-    const { error } = await dbBms.from("bmg_beta_pedidos").update(campos).eq("id", pedidoId).eq("organization_id", org).select("id").single();
-    if (error) throw error; // sem .single() a RLS filtraria a linha sem erro e o aviso seria falso
+    if (seEstado === undefined && seValor === undefined) {
+      const { error } = await dbBms.from("bmg_beta_pedidos").update(campos).eq("id", pedidoId).eq("organization_id", org).select("id").single();
+      if (error) throw error; // sem .single() a RLS filtraria a linha sem erro e o aviso seria falso
+      return;
+    }
+    // Com condição: zero linhas quer dizer que o pedido já não está como foi visto (ou que a conta não o pode mudar). Não se grava por cima.
+    let q = dbBms.from("bmg_beta_pedidos").update(campos).eq("id", pedidoId).eq("organization_id", org);
+    if (seEstado !== undefined) q = q.eq("estado", seEstado);
+    if (seValor !== undefined) q = seValor === null ? q.is("valor_proposto", null) : q.eq("valor_proposto", seValor);
+    const { data, error } = await q.select("id").maybeSingle();
+    if (error) throw error;
+    if (!data) {
+      await qc.invalidateQueries({ queryKey: [CHAVE_BMS, org] });
+      throw new Error(TEXTO_PEDIDO_MUDOU);
+    }
   }, "Pedido atualizado.");
 }
 

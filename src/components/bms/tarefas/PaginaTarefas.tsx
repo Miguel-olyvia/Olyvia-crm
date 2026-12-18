@@ -69,6 +69,8 @@ function TarefasDaMae() {
     [tarefas, hoje, filtro.periodo, filtro.servico, filtro.edificioId, filtro.estado],
   );
 
+  const tudoAtribuidoNoPeriodo = filtro.estado === "por_atribuir" && filtro.periodo !== "28dias" && numeros.porAtribuir > 0;
+
   const mudar = (chave: string, valor: string) =>
     setParams((p) => {
       const n = new URLSearchParams(p);
@@ -143,13 +145,17 @@ function TarefasDaMae() {
 
       {isLoading ? <Carregando texto="A carregar as tarefas…" /> : error ? <ErroLeitura erro={error} /> : total === 0 ? (
         <Vazio
-          titulo={filtro.estado === "por_atribuir" ? "Não há tarefas por atribuir." : "Não há tarefas com estes filtros."}
+          titulo={tudoAtribuidoNoPeriodo ? "Neste período está tudo atribuído." : filtro.estado === "por_atribuir" ? "Não há tarefas por atribuir." : "Não há tarefas com estes filtros."}
           texto={
-            (tarefas ?? []).length === 0
+            tudoAtribuidoNoPeriodo
+              ? `Há ${numeros.porAtribuir} por atribuir nos próximos 28 dias.`
+              : (tarefas ?? []).length === 0
               ? "As tarefas nascem das rotinas dos contratos, dos pedidos aceites e das avarias. Se já há rotinas ativas, gera as tarefas em falta."
               : "Muda o período ou o estado para ver outras tarefas."
           }
-          acao={(tarefas ?? []).length === 0 ? (
+          acao={tudoAtribuidoNoPeriodo ? (
+            <BotaoSecundario type="button" onClick={() => mudar("periodo", "28dias")}>Ver as {numeros.porAtribuir} por atribuir</BotaoSecundario>
+          ) : (tarefas ?? []).length === 0 ? (
             <BotaoSecundario type="button" onClick={() => gerar.mutate()} disabled={gerar.isPending}>Gerar as tarefas das rotinas</BotaoSecundario>
           ) : undefined}
         />

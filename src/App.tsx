@@ -17,6 +17,7 @@ import { NaoAoTecnicoFora, SoTecnicoFora } from "@/components/SoTecnicoFora";
 import { GuardaModuloBmg } from "@/components/bmg/GuardaModuloBmg";
 import { EntradaEdificios } from "@/components/bmg/tecnico/EntradaEdificios";
 import { GuardaModuloBmgAlgum } from "@/components/bms/GuardaModuloBmgAlgum";
+import { InicioBeta } from "@/components/bms/InicioBeta";
 // O interruptor do novo Inventário (VITE_INVENTARIO_CLASSICO=1 desliga-o): ligado, as 9 rotas clássicas levam ao separador.
 import { INVENTARIO_NOVO_ATIVO } from "./pages/inventario-novo/separadores";
 import { RedirecionarParaSeparador } from "./pages/inventario-novo/RedirecionarParaSeparador";
@@ -346,7 +347,8 @@ const App = () => (
                   {/* CRM routes — guard + Layout mount once; pages render via Outlet */}
                   <Route element={<CrmRouteGuard />}>
                     <Route element={<LayoutRoute />}>
-                      <Route path="/home" element={<HojeInicio />} />
+                      {/* BMLar Beta (18/12): numa empresa Beta o /home abre os Pedidos (mãe) ou a Agenda (subempresa); nas outras, o «Hoje» de sempre */}
+                      <Route path="/home" element={<InicioBeta><HojeInicio /></InicioBeta>} />
                       <Route path="/dashboard" element={<ProtectedRoute permission="dashboard.view" allowWithoutCompany><Dashboard /></ProtectedRoute>} />
                       <Route path="/anew-clients" element={<RedirectPreservandoPesquisa />} />
                       <Route path="/company-groups" element={<Navigate to="/organizations" replace />} />
@@ -482,6 +484,8 @@ const App = () => (
                         <Route path="/bmg/pipeline" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="pipeline" ecra="pipeline" /></ProtectedRoute>} />
                         <Route path="/bmg/clientes" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="clientes" ecra="clientes" /></ProtectedRoute>} />
                         <Route path="/bmg/clientes/:id" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="cliente" ecra="cliente" /></ProtectedRoute>} />
+                        {/* 18/12: o portal do cliente em pré-visualização (secção 13), aberto pela equipa a partir da ficha do cliente. */}
+                        <Route path="/bmg/portal/:clienteId" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="portal" ecra="portal" /></ProtectedRoute>} />
                         {/* 18/12: Pedidos (secção 9) e Tarefas com «Atribuir técnico» (secção 10): só a BMG Services. */}
                         <Route path="/bmg/pedidos" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="pedidos" ecra="pedidos" /></ProtectedRoute>} />
                         <Route path="/bmg/tarefas" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="tarefas" ecra="tarefas" /></ProtectedRoute>} />

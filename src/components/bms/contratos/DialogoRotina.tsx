@@ -143,7 +143,6 @@ export function DialogoRotina({
           id="r-ativo"
           value={f.ativo_id}
           onValueChange={(v) => mudar({ ativo_id: v })}
-          placeholder="Sem ativo, o edifício todo"
           disabled={!f.edificio_id}
           options={[{ value: "", label: "Sem ativo, o edifício todo" }, ...ativosDoTipo.map((a) => ({ value: a.id, label: `${a.codigo ? `${a.codigo} · ` : ""}${a.nome}` }))]}
           className="h-11 rounded-none"
@@ -219,7 +218,6 @@ export function DialogoRotina({
             setEmpresaManual(true);
             mudar({ empresa_responsavel_id: v });
           }}
-          placeholder="Escolhe a empresa"
           options={[{ value: "", label: "Sem empresa" }, ...(empresas.data ?? []).map((e) => ({ value: e.id, label: e.nome }))]}
           className="h-11 rounded-none"
         />

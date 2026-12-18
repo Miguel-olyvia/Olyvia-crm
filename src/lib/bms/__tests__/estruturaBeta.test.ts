@@ -7,7 +7,7 @@ import { rotaBloqueada, seccaoNoMapa, topoNoMapa } from "@/components/sidebar/mo
 const MAE = {
   crm: false, catalogo: false, "rh-exemplo": false, "equipas-obra": false, tecnicos: false,
   bmg_crm: true, bmg_catalogo: true, bmg_rh: true, bmg_tecnicos: true, bmg_overview: true, bmg_edificios_trabalho: false, bmg_estetica: true,
-  dashboard: false, cerebro: false, inventory: false, home: true,
+  dashboard: false, cerebro: false, inventory: false, home: false,
 };
 const FILHA = { ...MAE, bmg_crm: false, bmg_catalogo: false, bmg_edificios_trabalho: true };
 const MUDELAR = {};
@@ -53,7 +53,9 @@ describe("menu das empresas Beta", () => {
     expect(s).not.toContain("crm");
     expect(s).not.toContain("catalogo");
     expect(s).not.toContain("rh-exemplo");
-    expect(topo(MAE)).toEqual(expect.arrayContaining(["home", "bmg-tecnicos", "bmg-overview"]));
+    expect(topo(MAE)).toEqual(expect.arrayContaining(["bmg-tecnicos", "bmg-overview"]));
+    // 18/12: o «Hoje» da Mudelar sai do menu das empresas Beta (home desligado); o /home abre os Pedidos ou a Agenda (InicioBeta)
+    expect(topo(MAE)).not.toContain("home");
     expect(topo(MAE)).not.toContain("bmg-edificios");
     expect(topo(MAE)).not.toContain("equipas-obra");
   });

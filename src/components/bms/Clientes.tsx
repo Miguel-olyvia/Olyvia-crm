@@ -117,7 +117,14 @@ export function FichaCliente() {
         etiqueta={cliente.tem_avenca ? "Cliente · com avença" : "Cliente"}
         titulo={cliente.nome}
         descricao={[cliente.nif ? `NIF ${cliente.nif}` : null, cliente.morada_faturacao].filter(Boolean).join(" · ") || undefined}
-        acoes={podeEditar ? <BotaoSecundario onClick={() => setEditar(true)}>Editar</BotaoSecundario> : null}
+        acoes={podeEditar ? (
+          <div className="flex flex-wrap gap-2">
+            <Link to={`/bmg/portal/${cliente.id}`} className="inline-flex min-h-11 items-center border border-border px-4 text-sm font-semibold uppercase tracking-[0.12em] hover:border-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              Ver como o cliente
+            </Link>
+            <BotaoSecundario onClick={() => setEditar(true)}>Editar</BotaoSecundario>
+          </div>
+        ) : null}
       />
 
       <Tabs value={separador} onValueChange={mudarSeparador}>

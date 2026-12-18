@@ -10,7 +10,7 @@ import { BotaoPrincipal, Carregando, Chip, ErroLeitura, Vazio } from "../pecas";
 import { ConfirmarRefazer } from "./ConfirmarRefazer";
 import { DialogoContrato } from "./DialogoContrato";
 import { DialogoRotina } from "./DialogoRotina";
-import { textoConfirmarAtribuidas, descreverAvenca, descreverFrequencia, descreverPeriodo } from "./regrasContratos";
+import { textoConfirmarAtribuidas, descreverAvenca, descreverFrequencia, especialidadeUtil, descreverPeriodo } from "./regrasContratos";
 
 const TOM_ESTADO: Record<EstadoContrato, "neutro" | "ok" | "aviso" | "alerta"> = { rascunho: "neutro", ativo: "ok", suspenso: "aviso", terminado: "alerta" };
 const nomeEstado = (e: EstadoContrato) => ESTADOS_CONTRATO.find((x) => x.id === e)?.nome ?? e;
@@ -145,7 +145,7 @@ function LinhaRotina({ rotina: r, edificios, podeEditar, editar }: { rotina: Rot
         </p>
         <p className="text-sm">{descreverFrequencia(r)}</p>
         <p className="text-sm text-muted-foreground">
-          {[r.especialidade, empresa].filter(Boolean).join(" · ") || "Sem especialidade nem empresa"}
+          {[especialidadeUtil(r.especialidade, servico), empresa].filter(Boolean).join(" · ") || "Sem especialidade nem empresa"}
         </p>
       </div>
       {podeEditar ? (

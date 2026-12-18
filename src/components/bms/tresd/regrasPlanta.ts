@@ -417,6 +417,108 @@ export function distanciaParaPiso(larg: number, prof: number, fovGraus: number, 
 /** A altura (y do mundo) do chão de um piso: na vista «Todos» os pisos afastam-se um pouco. */
 export const alturaDoPiso = (indice: number, todos: boolean) => indice * (ALTURA_PISO + (todos ? AFASTAMENTO_TODOS : 0));
 
+// ---------------------------------------------------------------------------------------------------------------- vista «Todos»
+
+/** A opacidade das superfícies de um piso translúcido (a laje, o chão das divisões e as paredes). 1 = opaco. */
+export const VIDRO = { laje: 0.16, chao: 0.24, paredes: 0.4 } as const;
+const OPACO = { laje: 1, chao: 1, paredes: 1 } as const;
+
+/**
+ * A opacidade das superfícies de um piso. Na vista «Todos» do interior inventado, a laje de cada piso fica por cima do piso de
+ * baixo e escondia-o (o técnico na caldeira da cave ficava debaixo da laje do RC). Por isso todos os pisos que têm outro por baixo
+ * (índice > 0) ficam de vidro: laje, chão das divisões e paredes translúcidos, sem escrever profundidade; os equipamentos, os
+ * bonecos e as linhas de 1 px ficam opacos. O piso de baixo fica opaco (não tapa nada). Um piso sozinho fica sempre opaco; com o
+ * modelo do levantamento as lajes já são invisíveis.
+ */
+export function opacidadesDoPiso(indice: number, todos: boolean, comModelo: boolean): { laje: number; chao: number; paredes: number } {
+  return todos && !comModelo && indice > 0 ? VIDRO : OPACO;
+}
+
+/**
+ * O piso em que o 3D abre quando ninguém escolheu ainda piso nem ativo: o dos técnicos em serviço, se estiverem todos no mesmo
+ * piso. Técnicos em mais do que um piso, nenhum técnico ou um edifício só com um piso: null (fica «Todos»).
+ */
+export function pisoInicialComTecnicos(bonecos: readonly Pick<BonecoPlanta, "piso">[], pisos: readonly Pick<PisoPlanta, "chave">[]): string | null {
+  if (pisos.length < 2) return null;
+  const onde = new Set(bonecos.map((b) => b.piso).filter((k) => pisos.some((p) => p.chave === k)));
+  return onde.size === 1 ? [...onde][0]! : null;
+}
+
+/** A direção de onde se olha para o edifício todo (de cima, de lado e de frente; cerca de 32 graus acima do chão). */
+export const OLHAR_TODOS = { x: 0.62, y: 0.62, z: 0.78 } as const;
+
+/**
+ * A distância a que uma caixa (meias medidas `meia`, centrada no alvo) cabe inteira no ecrã, olhada da direção `dir` (do alvo
+ * para a câmara), com a câmara direita (o «cima» é o y do mundo). Exata: projeta os 8 cantos e garante que cada um fica dentro
+ * do ângulo vertical e do horizontal; como a caixa é convexa, se os cantos cabem cabe tudo. Muito mais justa do que a esfera
+ * envolvente (que num edifício baixo e largo deixava metade do quadro vazio) e nunca corta a laje, nem num ecrã ao alto.
+ */
+export function distanciaParaCaixa(
+  meia: { x: number; y: number; z: number },
+  dir: { x: number; y: number; z: number },
+  fovGraus: number,
+  aspeto: number,
+): number {
+  const tanV = Math.tan((Math.max(1, Math.min(170, fovGraus)) * Math.PI) / 360);
+  const tanH = tanV * Math.max(0.1, aspeto);
+  const nd = Math.hypot(dir.x, dir.y, dir.z) || 1;
+  const d = { x: dir.x / nd, y: dir.y / nd, z: dir.z / nd };
+  // eixos da câmara: f = −d (para onde olha); direita = f × cima(0,1,0); cima da câmara = direita × f
+  const nr = Math.hypot(d.z, d.x) || 1;
+  const dirt = { x: d.z / nr, y: 0, z: -d.x / nr };
+  const cima = { x: -d.x * d.y / nr, y: (d.x * d.x + d.z * d.z) / nr, z: -d.z * d.y / nr };
+  let dist = 0;
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+    const c = { x: sx * meia.x, y: sy * meia.y, z: sz * meia.z };
+    const frente = c.x * d.x + c.y * d.y + c.z * d.z; // quanto o canto está mais perto da câmara do que o alvo
+    const h = Math.abs(c.x * dirt.x + c.z * dirt.z);
+    const v = Math.abs(c.x * cima.x + c.y * cima.y + c.z * cima.z);
+    dist = Math.max(dist, frente + h / tanH, frente + v / tanV);
+  }
+  return dist;
+}
+
+/**
+ * O enquadramento da vista «Todos»: a câmara (direção OLHAR_TODOS) e o alvo (centro da caixa). A caixa vai da laje de baixo
+ * (y = −0,2) ao teto do piso de cima, com folga para as etiquetas (nomes dos pisos à esquerda da laje, avisos por cima de um
+ * elevador). A distância é a menor de duas que garantem que tudo cabe: a da caixa exata e a da esfera envolvente de antes (com
+ * 6% de folga). Num ecrã ao alto (341 por 486) o limite é a largura e as duas dão quase o mesmo: o edifício largo e baixo deixa
+ * espaço por cima e por baixo, e aproximar mais cortava a laje dos lados. Ganha-se com muitos pisos e em ecrãs ao baixo.
+ */
+export function enquadrarTodos(larg: number, prof: number, nPisos: number, separar: boolean, fovGraus: number, aspeto: number): { alvoY: number; distancia: number } {
+  const base = -0.2;
+  const tetoSemFolga = alturaDoPiso(Math.max(1, nPisos) - 1, separar) + ALTURA_PISO;
+  const topo = tetoSemFolga + 0.8;
+  const meia = { x: larg / 2 + 0.8, y: (topo - base) / 2, z: prof / 2 + 0.3 };
+  const caixa = distanciaParaCaixa(meia, OLHAR_TODOS, fovGraus, aspeto) * 1.06;
+  // a esfera de antes, à volta do edifício (centrada no mesmo alvo para continuar a caber)
+  const esfera = distanciaParaCaber(Math.hypot(meia.x * 2, meia.y * 2, meia.z * 2) / 2, fovGraus, aspeto) * 1.06;
+  return { alvoY: (base + topo) / 2, distancia: Math.min(caixa, esfera) };
+}
+
+/** Um objeto do 3D que se pode tocar: o ativo (ou nenhum, na laje), o que é, e se tapa o que está atrás. */
+export interface AlvoToque {
+  ativoId: string | null;
+  tipo: "equipamento" | "espaco" | "laje";
+  opaco: boolean;
+}
+
+/**
+ * O que um toque escolhe, dados os objetos atravessados pelo raio, do mais perto para o mais longe. Uma superfície opaca tapa o
+ * que está atrás; uma de vidro (pisos de cima na vista «Todos») não: o equipamento que se vê através da laje do RC é o que se
+ * toca. Ganha o primeiro equipamento ou posto; se não houver, a primeira divisão; senão nada (toque no vazio).
+ */
+export function escolherToque(alvos: readonly (AlvoToque | null | undefined)[]): string | null {
+  let espaco: string | null = null;
+  for (const a of alvos) {
+    if (!a) continue;
+    if (a.tipo === "equipamento" && a.ativoId) return a.ativoId;
+    if (a.tipo === "espaco" && a.ativoId && espaco == null) espaco = a.ativoId;
+    if (a.opaco) break;
+  }
+  return espaco;
+}
+
 // ---------------------------------------------------------------------------------------------------------------- boneco do técnico
 
 export interface BonecoPlanta {

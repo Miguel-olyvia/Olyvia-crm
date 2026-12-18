@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PASSAGENS_PEDIDO, type EstadoPedido } from "@/lib/bms/tiposOperacao";
 import {
-  acoesDoEstado, caminhoDoPedido, contagensPedidos, filtrarPedidos, haQuantoTempo, inicioIso, lerValorEuros, sugestaoEmAnalise,
+  acoesDoEstado, caminhoDoPedido, contagensPedidos, filtrarPedidos, haQuantoTempo, inicioIso, lerValorEuros, sugestaoEmAnalise, sugestaoInicio,
   validarMotivo, validarNovoPedido, validarTarefa, validarValor,
 } from "./regrasPedidos";
 
@@ -94,6 +94,42 @@ describe("validações", () => {
     expect(validarTarefa("2026-12-21", "09:30", "60")).toBeNull();
     expect(validarTarefa("2026-12-21", "09:30", "0")).not.toBeNull();
     expect(validarTarefa("", "09:30", "60")).not.toBeNull();
+  });
+});
+
+describe("sugestaoInicio", () => {
+  it("avaria de manhã: a próxima hora certa", () => {
+    expect(sugestaoInicio("avaria", new Date("2026-12-18T10:20:00Z"))).toEqual({ dia: "2026-12-18", hora: "11:00" });
+    expect(sugestaoInicio("avaria", new Date("2026-12-18T10:00:00Z"))).toEqual({ dia: "2026-12-18", hora: "11:00" });
+  });
+  it("avaria usa a hora de Lisboa no verão", () => {
+    expect(sugestaoInicio("avaria", new Date("2026-07-15T09:20:00Z"))).toEqual({ dia: "2026-07-15", hora: "11:00" });
+  });
+  it("avaria até às 19:00 ainda é hoje, depois passa para amanhã às 09:00", () => {
+    expect(sugestaoInicio("avaria", new Date("2026-12-18T18:30:00Z"))).toEqual({ dia: "2026-12-18", hora: "19:00" });
+    expect(sugestaoInicio("avaria", new Date("2026-12-18T19:00:00Z"))).toEqual({ dia: "2026-12-19", hora: "09:00" });
+    expect(sugestaoInicio("avaria", new Date("2026-12-18T23:50:00Z"))).toEqual({ dia: "2026-12-19", hora: "09:00" });
+  });
+  it("avaria perto da meia-noite", () => {
+    // 23:30 em Lisboa no verão é 22:30 UTC: já passou das 19:00, vai para o dia seguinte.
+    expect(sugestaoInicio("avaria", new Date("2026-07-15T22:30:00Z"))).toEqual({ dia: "2026-07-16", hora: "09:00" });
+    // 00:10 de dia 16 em Lisboa (23:10 UTC de dia 15 no verão): é cedo, hoje (dia 16) à 01:00.
+    expect(sugestaoInicio("avaria", new Date("2026-07-15T23:10:00Z"))).toEqual({ dia: "2026-07-16", hora: "01:00" });
+  });
+  it("avaria na mudança de hora salta a hora que não existe", () => {
+    // 29 de março de 2026: à 01:00 locais saltam para as 02:00. Às 00:30 a próxima hora certa seria a 01:00, que não existe.
+    expect(sugestaoInicio("avaria", new Date("2026-03-29T00:30:00Z"))).toEqual({ dia: "2026-03-29", hora: "02:00" });
+    // 25 de outubro de 2026: a hora repetida vale a primeira.
+    expect(sugestaoInicio("avaria", new Date("2026-10-24T23:30:00Z"))).toEqual({ dia: "2026-10-25", hora: "01:00" });
+  });
+  it("outros tipos: o dia útil seguinte às 09:00", () => {
+    expect(sugestaoInicio("servico_pontual", new Date("2026-12-17T10:00:00Z"))).toEqual({ dia: "2026-12-18", hora: "09:00" });
+    expect(sugestaoInicio("rotina_nova", new Date("2026-12-18T10:00:00Z"))).toEqual({ dia: "2026-12-21", hora: "09:00" });
+    expect(sugestaoInicio("servico_pontual", new Date("2026-12-19T10:00:00Z"))).toEqual({ dia: "2026-12-21", hora: "09:00" });
+    // 23:30 de sexta em Lisboa no verão (22:30 UTC) ainda é sexta: segunda.
+    expect(sugestaoInicio("servico_pontual", new Date("2026-07-17T22:30:00Z"))).toEqual({ dia: "2026-07-20", hora: "09:00" });
+    // 00:30 de sábado em Lisboa no verão (23:30 UTC de sexta): segunda.
+    expect(sugestaoInicio("servico_pontual", new Date("2026-07-17T23:30:00Z"))).toEqual({ dia: "2026-07-20", hora: "09:00" });
   });
 });
 

@@ -23,7 +23,7 @@ export function PainelTarefa({ id, fechar }: { id: string; fechar: () => void })
   const { data: tarefa, isLoading, error } = useTarefa(id);
   return (
     <Sheet open onOpenChange={(o) => { if (!o) fechar(); }}>
-      <SheetContent side="right" className="w-full overflow-y-auto rounded-none p-5 sm:max-w-2xl sm:p-8">
+      <SheetContent side="right" className="w-full overflow-y-auto rounded-none p-5 sm:max-w-2xl sm:p-8 [&>button]:right-1 [&>button]:top-1 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
         {isLoading ? (
           <>
             <SheetHeader><SheetTitle>Tarefa</SheetTitle><SheetDescription className="sr-only">A carregar a tarefa.</SheetDescription></SheetHeader>
@@ -59,7 +59,7 @@ function Detalhe({ tarefa, fechar }: { tarefa: Tarefa; fechar: () => void }) {
   const escritas: Escritas = { atribuir, cancelar, ocupado: atribuir.isPending || cancelar.isPending };
   return (
     <div className="space-y-8">
-      <SheetHeader className="space-y-2 pr-10 text-left">
+      <SheetHeader className="space-y-2 pr-12 text-left">
         <Etiqueta>Tarefa</Etiqueta>
         <SheetTitle className="break-words text-2xl font-semibold leading-tight">{tarefa.titulo}</SheetTitle>
         <SheetDescription className="sr-only">O detalhe da tarefa e a escolha do técnico.</SheetDescription>

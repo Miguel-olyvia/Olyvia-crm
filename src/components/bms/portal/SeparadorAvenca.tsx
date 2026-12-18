@@ -1,0 +1,83 @@
+// Portal do cliente: os contratos com o valor da sua própria avença e a periodicidade, e as rotinas ativas (o quê, onde,
+// frequência, hora). Sem custos, margens nem preços por hora (secção 13).
+import { useMemo } from "react";
+import { ESTADOS_CONTRATO } from "@/lib/bms/tiposOperacao";
+import { Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "../pecas";
+import { descreverAvenca, descreverFrequencia, descreverPeriodo } from "../contratos/regrasContratos";
+import { nomeServicoPortal, type AtivoPortal, type ContratoPortal, type EdificioPortal, type RotinaPortal } from "./regrasPortal";
+
+interface Leitura<T> {
+  data?: T;
+  isLoading: boolean;
+  error: unknown;
+}
+
+const TOM = { rascunho: "neutro", ativo: "ok", suspenso: "aviso", terminado: "neutro" } as const;
+
+export function SeparadorAvenca({
+  contratos, rotinas, edificios, ativos,
+}: {
+  contratos: Leitura<ContratoPortal[]>;
+  rotinas: Leitura<RotinaPortal[]>;
+  edificios: Leitura<EdificioPortal[]>;
+  ativos: Leitura<AtivoPortal[]>;
+}) {
+  const nomeEdificio = useMemo(() => new Map((edificios.data ?? []).map((e) => [e.id, e.nome])), [edificios.data]);
+  const nomeAtivo = useMemo(() => new Map((ativos.data ?? []).map((a) => [a.id, a.nome])), [ativos.data]);
+
+  if (contratos.isLoading) return <Carregando texto="A carregar os contratos…" />;
+  if (contratos.error) return <ErroLeitura erro={contratos.error} />;
+  const lista = contratos.data ?? [];
+  if (lista.length === 0) return <Vazio titulo="Ainda não há contratos." texto="Quando o contrato com a BMG Services estiver em vigor, aparece aqui com as rotinas." />;
+
+  return (
+    <div className="space-y-6">
+      {edificios.error || ativos.error ? (
+        <p role="alert" className="border border-warning/60 p-3 text-sm">
+          Não foi possível ler {edificios.error ? "os edifícios" : "os ativos"}: alguns nomes podem faltar.
+        </p>
+      ) : null}
+      {lista.map((c) => {
+        const suas = (rotinas.data ?? []).filter((r) => r.contrato_id === c.id);
+        return (
+          <article key={c.id} className="border border-border bg-card" aria-labelledby={`portal-contrato-${c.id}`}>
+            <div className="space-y-2 border-b border-border p-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 id={`portal-contrato-${c.id}`} className="break-words text-lg font-semibold">{c.titulo}</h2>
+                <Chip tom={TOM[c.estado]}>{ESTADOS_CONTRATO.find((e) => e.id === c.estado)?.nome ?? c.estado}</Chip>
+              </div>
+              <p className="text-sm text-muted-foreground">{descreverPeriodo(c)}</p>
+              <p className="text-[15px] font-semibold">{descreverAvenca(c)}</p>
+            </div>
+            <div className="space-y-2 p-4">
+              <Etiqueta>Rotinas ativas</Etiqueta>
+              {rotinas.isLoading ? (
+                <Carregando texto="A carregar as rotinas…" />
+              ) : rotinas.error ? (
+                <ErroLeitura erro={rotinas.error} />
+              ) : suas.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Este contrato ainda não tem rotinas ativas.</p>
+              ) : (
+                <ul className="border-t border-border">
+                  {suas.map((r) => {
+                    const onde = [nomeEdificio.get(r.edificio_id), r.ativo_id ? nomeAtivo.get(r.ativo_id) : null].filter(Boolean).join(" · ");
+                    return (
+                      <li key={r.id} className="space-y-1 border-b border-border py-3">
+                        <p className="flex flex-wrap items-center gap-2">
+                          <span className="min-w-0 break-words font-semibold">{r.nome}</span>
+                          {nomeServicoPortal(r.servico) ? <Chip>{nomeServicoPortal(r.servico)}</Chip> : null}
+                        </p>
+                        {onde ? <p className="break-words text-sm text-muted-foreground">{onde}</p> : null}
+                        <p className="text-sm">{descreverFrequencia(r)}</p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}

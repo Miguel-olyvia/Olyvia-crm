@@ -1,0 +1,214 @@
+// Portal do cliente: os edifícios do cliente; ao abrir um, o 3D e a lista de ativos (só leitura). Tocar num ativo no 3D ou na lista
+// seleciona-o nos dois sentidos. O cartão do ativo selecionado tem «Reportar avaria» (secção 9.2).
+import { useEffect, useMemo, useState } from "react";
+import { ArrowLeft, Building2, ChevronRight, MapPin, Search, TriangleAlert } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { NOME_ESTADO, NOME_TIPO } from "@/lib/bms/tipos";
+import { cn } from "@/lib/utils";
+import { BotaoPrincipal, Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "../pecas";
+import { Vista3DEdificio } from "../tresd";
+import { filtrarAtivos, linhasComValor, type AtivoPortal, type EdificioPortal } from "./regrasPortal";
+import type { useEnderecoPortal } from "./useEnderecoPortal";
+
+interface Leitura<T> {
+  data?: T;
+  isLoading: boolean;
+  error: unknown;
+}
+
+export function SeparadorEdificios({
+  edificios, ativos, endereco,
+}: {
+  edificios: Leitura<EdificioPortal[]>;
+  ativos: Leitura<AtivoPortal[]>;
+  endereco: ReturnType<typeof useEnderecoPortal>;
+}) {
+  const { edificioId, abrirEdificio } = endereco;
+
+  if (edificios.isLoading) return <Carregando texto="A carregar os edifícios…" />;
+  if (edificios.error) return <ErroLeitura erro={edificios.error} />;
+  const lista = edificios.data ?? [];
+
+  if (edificioId) {
+    const ed = lista.find((e) => e.id === edificioId);
+    if (!ed) {
+      return (
+        <Vazio
+          titulo="Este edifício não está na sua lista."
+          acao={<BotaoPrincipal type="button" seta={false} onClick={() => abrirEdificio(null)}>Ver os seus edifícios</BotaoPrincipal>}
+        />
+      );
+    }
+    return <VistaEdificio edificio={ed} ativos={ativos} endereco={endereco} />;
+  }
+
+  if (lista.length === 0) return <Vazio titulo="Ainda não há edifícios." texto="Quando a BMG Services registar os seus edifícios, aparecem aqui." />;
+
+  const contagem = new Map<string, { total: number; comProblema: number }>();
+  for (const a of ativos.data ?? []) {
+    const c = contagem.get(a.edificio_id) ?? { total: 0, comProblema: 0 };
+    c.total += 1;
+    if (a.estado !== "ok") c.comProblema += 1;
+    contagem.set(a.edificio_id, c);
+  }
+
+  return (
+    <div className="space-y-4">
+      {ativos.error ? <ErroLeitura erro={ativos.error} /> : null}
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {lista.map((e) => {
+          const c = contagem.get(e.id);
+          return (
+            <li key={e.id} className="border border-border bg-card">
+              <button
+                type="button"
+                onClick={() => abrirEdificio(e.id)}
+                className="flex h-full min-h-11 w-full flex-col gap-2 p-5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="flex w-full items-start justify-between gap-3">
+                  <Building2 className="h-5 w-5 text-primary" aria-hidden="true" />
+                  <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
+                </span>
+                <span className="bms-titulo block break-words text-xl font-semibold">{e.nome}</span>
+                {e.morada ? (
+                  <span className="flex items-start gap-1 text-sm text-muted-foreground">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    <span className="min-w-0 break-words">{e.morada}</span>
+                  </span>
+                ) : null}
+                {ativos.isLoading ? (
+                  <span className="mt-auto pt-2 text-sm text-muted-foreground">A contar os equipamentos…</span>
+                ) : !ativos.error ? (
+                  <span className="mt-auto pt-2 text-sm">
+                    {`${c?.total ?? 0} ${(c?.total ?? 0) === 1 ? "ativo" : "ativos"}`}
+                    {c?.comProblema ? <span className="text-destructive"> · {c.comProblema} com problema</span> : null}
+                  </span>
+                ) : null}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+function VistaEdificio({ edificio, ativos, endereco }: { edificio: EdificioPortal; ativos: Leitura<AtivoPortal[]>; endereco: ReturnType<typeof useEnderecoPortal> }) {
+  const { ativoId, selecionarAtivo, abrirEdificio, abrirJanela } = endereco;
+  const [pesquisa, setPesquisa] = useState("");
+  const doEdificio = useMemo(() => (ativos.data ?? []).filter((a) => a.edificio_id === edificio.id), [ativos.data, edificio.id]);
+  const filtrados = useMemo(() => filtrarAtivos(doEdificio, pesquisa), [doEdificio, pesquisa]);
+  // Só se seleciona um ativo deste edifício (o endereço pode trazer outro).
+  const selecionado = doEdificio.find((a) => a.id === ativoId) ?? null;
+
+  // Selecionado no 3D: a lista mostra-o.
+  useEffect(() => {
+    if (!selecionado) return;
+    document.getElementById(`portal-ativo-${selecionado.id}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [selecionado]);
+
+  const reportar = (id: string) => abrirJanela("avaria", { ed: edificio.id, ativo: id });
+
+  return (
+    <div className="space-y-6">
+      <button type="button" onClick={() => abrirEdificio(null)} className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-primary">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Todos os edifícios
+      </button>
+      <div className="space-y-1">
+        <h2 className="bms-titulo break-words text-2xl font-semibold">{edificio.nome}</h2>
+        {edificio.morada ? <p className="break-words text-sm text-muted-foreground">{edificio.morada}</p> : null}
+      </div>
+
+      <section aria-label="O edifício em 3D" className="min-w-0">
+        <Vista3DEdificio
+          edificioId={edificio.id}
+          ativoSelecionadoId={selecionado?.id ?? null}
+          aoSelecionarAtivo={(id) => selecionarAtivo(id && doEdificio.some((a) => a.id === id) ? id : null)}
+          acaoAtivo={{ rotulo: "Reportar avaria", aoClicar: (id) => { if (doEdificio.some((a) => a.id === id)) reportar(id); } }}
+          mostrarTecnicos={false}
+        />
+      </section>
+
+      <section aria-labelledby="portal-titulo-ativos" className="space-y-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <Etiqueta>Ativos</Etiqueta>
+            <h3 id="portal-titulo-ativos" className="text-lg font-semibold">Equipamentos, espaços e postos</h3>
+          </div>
+        </div>
+        {ativos.isLoading ? (
+          <Carregando texto="A carregar os ativos…" />
+        ) : ativos.error ? (
+          <ErroLeitura erro={ativos.error} />
+        ) : doEdificio.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Este edifício ainda não tem ativos registados.</p>
+        ) : (
+          <>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <Input
+                aria-label="Pesquisar ativos"
+                placeholder="Pesquisar por nome, código ou piso"
+                value={pesquisa}
+                onChange={(e) => setPesquisa(e.target.value)}
+                className="h-11 rounded-none pl-9"
+              />
+            </div>
+            <ul className="border-t border-border">
+              {filtrados.map((a) => {
+                const ativo = a.id === selecionado?.id;
+                const detalhe = linhasComValor([
+                  { rotulo: "Tipo", valor: NOME_TIPO[a.tipo] },
+                  { rotulo: "Categoria", valor: a.categoria },
+                  { rotulo: "Piso", valor: a.piso },
+                  { rotulo: "Marca", valor: a.marca },
+                  { rotulo: "Modelo", valor: a.modelo },
+                  { rotulo: "Estado", valor: NOME_ESTADO[a.estado] },
+                  { rotulo: "Contrato", valor: a.incluido_contrato ? "Incluído no contrato" : null },
+                ]);
+                return (
+                  <li key={a.id} id={`portal-ativo-${a.id}`} className={cn("border-b border-border", ativo && "bg-accent/40")}>
+                    <button
+                      type="button"
+                      aria-pressed={ativo}
+                      onClick={() => selecionarAtivo(ativo ? null : a.id)}
+                      className="flex min-h-11 w-full items-center gap-3 px-1 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-2"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words font-semibold">{a.nome}</span>
+                        {[a.codigo, a.piso].filter(Boolean).length ? (
+                          <span className="block break-words text-sm text-muted-foreground">{[a.codigo, a.piso].filter(Boolean).join(" · ")}</span>
+                        ) : null}
+                      </span>
+                      {a.estado !== "ok" ? (
+                        <Chip tom="alerta">
+                          <TriangleAlert className="mr-1 h-3 w-3" aria-hidden="true" />
+                          {NOME_ESTADO[a.estado]}
+                        </Chip>
+                      ) : null}
+                    </button>
+                    {ativo ? (
+                      <div className="space-y-4 px-1 pb-4 sm:px-2">
+                        <dl className="grid grid-cols-1 gap-x-4 border-t border-border sm:grid-cols-2">
+                          {detalhe.map((l) => (
+                            <div key={l.rotulo} className="border-b border-border py-2">
+                              <dt className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{l.rotulo}</dt>
+                              <dd className="break-words text-[15px]">{l.valor}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                        <BotaoPrincipal type="button" className="w-full sm:w-auto" onClick={() => reportar(a.id)}>Reportar avaria</BotaoPrincipal>
+                      </div>
+                    ) : null}
+                  </li>
+                );
+              })}
+              {filtrados.length === 0 ? <li className="py-3 text-sm text-muted-foreground">Nenhum ativo com «{pesquisa}».</li> : null}
+            </ul>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

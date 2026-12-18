@@ -73,11 +73,12 @@ describe("dias e horas em Lisboa", () => {
     expect(cedoParaCheckin({ inicio_previsto: "2026-12-20T09:00:00Z" }, agora)).toBe("Pode fazer o check-in a partir das 06:00 de domingo, 20 de dezembro.");
     expect(cedoParaCheckin({ inicio_previsto: "2026-12-10T09:00:00Z" }, agora)).toBeNull();
   });
-  it("atrasada: atribuída de um dia anterior", () => {
+  it("atrasada: atribuída com início há mais de 15 minutos (hoje ou dia anterior)", () => {
     const agora = new Date("2026-12-18T08:00:00Z");
-    expect(atrasada({ estado: "atribuida", inicio_previsto: "2026-12-17T09:00:00+00:00" }, agora)).toBe(true);
-    expect(atrasada({ estado: "atribuida", inicio_previsto: "2026-12-18T07:00:00+00:00" }, agora)).toBe(false);
-    expect(atrasada({ estado: "em_curso", inicio_previsto: "2026-12-17T09:00:00+00:00" }, agora)).toBe(false);
+    expect(atrasada({ estado: "atribuida", checkin_em: null, inicio_previsto: "2026-12-17T09:00:00+00:00" }, agora)).toBe(true);
+    expect(atrasada({ estado: "atribuida", checkin_em: null, inicio_previsto: "2026-12-18T07:00:00+00:00" }, agora)).toBe(true);
+    expect(atrasada({ estado: "atribuida", checkin_em: null, inicio_previsto: "2026-12-18T07:50:00+00:00" }, agora)).toBe(false);
+    expect(atrasada({ estado: "em_curso", checkin_em: "2026-12-17T09:01:00+00:00", inicio_previsto: "2026-12-17T09:00:00+00:00" }, agora)).toBe(false);
   });
   it("as datas comparam-se por instante, não como texto (a base dá «+00:00»)", () => {
     expect(noIntervalo({ inicio_previsto: "2026-12-18T00:00:00+00:00" }, "2026-12-18T00:00:00.000Z", "2026-12-19T00:00:00.000Z")).toBe(true);
@@ -204,14 +205,35 @@ describe("Overview", () => {
     const r = oQueEstaAFazer([tarefa({ id: "a", inicio_previsto: "2026-12-18T11:00:00Z" }), tarefa({ id: "b", estado: "em_curso", checkin_em: "2026-12-18T10:12:00Z" })], agora);
     expect(r).toMatchObject({ tipo: "em_curso", tarefa: { id: "b" } });
   });
-  it("senão a próxima de hoje que ainda não acabou", () => {
+  it("senão a próxima de hoje (início daqui para a frente ou dentro da tolerância de 15 minutos)", () => {
     const r = oQueEstaAFazer([
-      tarefa({ id: "passou", inicio_previsto: "2026-12-18T08:00:00Z", duracao_min: 60 }),
       tarefa({ id: "depois", inicio_previsto: "2026-12-18T14:00:00Z" }),
-      tarefa({ id: "agora", inicio_previsto: "2026-12-18T10:00:00Z", duracao_min: 60 }),
+      tarefa({ id: "tolerancia", inicio_previsto: "2026-12-18T10:20:00Z", duracao_min: 60 }),
       tarefa({ id: "amanha", inicio_previsto: "2026-12-19T08:00:00Z" }),
     ], agora);
-    expect(r).toMatchObject({ tipo: "proxima", tarefa: { id: "agora" } });
+    expect(r).toMatchObject({ tipo: "proxima", tarefa: { id: "tolerancia" } });
+  });
+  it("atrasada: atribuída, sem check-in, início há mais de 15 minutos, mesmo com a janela ainda aberta", () => {
+    const r = oQueEstaAFazer([
+      tarefa({ id: "depois", inicio_previsto: "2026-12-18T14:00:00Z" }),
+      tarefa({ id: "atrasada", inicio_previsto: "2026-12-18T10:00:00Z", duracao_min: 240 }),
+    ], agora);
+    expect(r).toMatchObject({ tipo: "atrasada", tarefa: { id: "atrasada" } });
+  });
+  it("atrasada: a mais antiga primeiro, incluindo dias anteriores; a em curso tem prioridade", () => {
+    const lista = [
+      tarefa({ id: "hoje", inicio_previsto: "2026-12-18T08:00:00Z", duracao_min: 30 }),
+      tarefa({ id: "ontem", inicio_previsto: "2026-12-17T08:00:00Z", duracao_min: 30 }),
+    ];
+    expect(oQueEstaAFazer(lista, agora)).toMatchObject({ tipo: "atrasada", tarefa: { id: "ontem" } });
+    expect(oQueEstaAFazer([...lista, tarefa({ id: "c", estado: "em_curso", checkin_em: "2026-12-18T10:00:00Z" })], agora)).toMatchObject({ tipo: "em_curso" });
+  });
+  it("atrasada: 15 minutos exatos ainda não contam; com check-in ou de outro estado nunca", () => {
+    const t = tarefa({ id: "x", inicio_previsto: "2026-12-18T10:15:00Z" });
+    expect(atrasada(t, agora)).toBe(false);
+    expect(atrasada(t, new Date("2026-12-18T10:30:01Z"))).toBe(true);
+    expect(atrasada({ ...t, checkin_em: "2026-12-18T10:20:00Z" }, agora)).toBe(false);
+    expect(atrasada({ ...t, estado: "concluida" }, agora)).toBe(false);
   });
   it("senão nada", () => {
     expect(oQueEstaAFazer([tarefa({ id: "f", estado: "concluida" })], agora)).toEqual({ tipo: "nada" });

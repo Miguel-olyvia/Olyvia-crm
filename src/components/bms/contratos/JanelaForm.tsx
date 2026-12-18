@@ -18,7 +18,7 @@ export function JanelaForm({
 }) {
   return (
     <Dialog open onOpenChange={(o) => !o && fechar()}>
-      <DialogContent className="flex h-[100dvh] max-h-[100dvh] w-full max-w-full flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-auto sm:max-h-[92dvh] sm:max-w-xl sm:rounded-none">
+      <DialogContent className="flex h-[100dvh] max-h-[100dvh] w-full max-w-full flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-auto sm:max-h-[92dvh] sm:max-w-xl sm:rounded-none [&>button]:h-11 [&>button]:w-11">
         <form
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
