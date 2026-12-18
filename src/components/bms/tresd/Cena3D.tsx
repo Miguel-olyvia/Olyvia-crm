@@ -9,7 +9,7 @@ import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Html, OrbitControls, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { NOME_ESTADO, type EstadoAtivo } from "@/lib/bms/tipos";
-import { ALTURA_PISO, alturaDoPiso, distanciaParaCaber, type BonecoPlanta, type ColocacaoAtivo, type Planta } from "./regrasPlanta";
+import { ALTURA_PISO, OLHAR_PISO, alturaDoPiso, distanciaParaCaber, distanciaParaPiso, type BonecoPlanta, type ColocacaoAtivo, type Planta } from "./regrasPlanta";
 
 export interface InfoAtivo3D {
   nome: string;
@@ -305,8 +305,8 @@ function Camara({ planta, pisoVisivel, selecionadoId, enquadrar, separar }: Pick
     } else if (!todos && piso) {
       const y = alturaDoPiso(piso.indice, false);
       alvo = new THREE.Vector3(0, y, 0);
-      longe = caber(Math.hypot(p.largura, p.profundidade) / 2 + 0.5);
-      pos = alvo.clone().add(new THREE.Vector3(0, 1.05, 0.72).normalize().multiplyScalar(longe));
+      longe = distanciaParaPiso(p.largura, p.profundidade, camera.fov, aspeto) * 1.1;
+      pos = alvo.clone().add(new THREE.Vector3(0, OLHAR_PISO.cima, OLHAR_PISO.frente).normalize().multiplyScalar(longe));
     } else {
       const n = Math.max(1, p.pisos.length);
       const H = alturaDoPiso(n - 1, separar) + ALTURA_PISO;

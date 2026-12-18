@@ -1,7 +1,7 @@
 // BMLar Beta: as regras do 3D do edifício (planta inventada a partir dos ativos, posições, boneco do técnico, levantamento).
 import { describe, expect, it } from "vitest";
 import {
-  ALTURA_PISO, CHAVE_SEM_PISO, LIMITE_AVISO_BYTES, MEDIDAS, bonecosDasTarefas, caminhoLevantamento, chaveDoPiso, dataPorExtenso, distanciaParaCaber, formaDoAtivo,
+  ALTURA_PISO, CHAVE_SEM_PISO, LIMITE_AVISO_BYTES, MEDIDAS, bonecosDasTarefas, caminhoLevantamento, chaveDoPiso, dataPorExtenso, distanciaParaCaber, distanciaParaPiso, formaDoAtivo,
   gerarPlanta, horaLisboa, mimeDoFicheiro, modeloMaisRecente, nivelDoPiso, ordenarPisos, posicaoGravada, tabelaEmFalta, tamanhoLegivel, tipoLevantamentoDoFicheiro,
   type AtivoPlanta,
 } from "../regrasPlanta";
@@ -292,6 +292,18 @@ describe("câmara", () => {
     const meioH = Math.atan(Math.tan((20 * Math.PI) / 180) * (375 / 420));
     expect(Math.asin(10 / alto)).toBeCloseTo(meioH, 5);
     expect(distanciaParaCaber(0, 40, 1)).toBe(0);
+  });
+
+  it("um piso sozinho: mais perto do que a esfera, e a aresta da frente cabe", () => {
+    for (const aspeto of [1242 / 678, 341 / 486]) {
+      const d = distanciaParaPiso(29, 26, 40, aspeto);
+      expect(d).toBeLessThan(distanciaParaCaber(Math.hypot(29, 26) / 2, 40, aspeto));
+      // a aresta da frente está a d − (prof/2)·cos; a meia largura da laje tem de caber no meio ângulo horizontal
+      const cos = 0.72 / Math.hypot(1.05, 0.72);
+      const meioH = Math.atan(Math.tan((20 * Math.PI) / 180) * aspeto);
+      expect(Math.atan(14.5 / (d - 13 * cos))).toBeLessThanOrEqual(meioH + 1e-9);
+    }
+    expect(distanciaParaPiso(29, 26, 40, 341 / 486)).toBeGreaterThan(distanciaParaPiso(29, 26, 40, 1242 / 678));
   });
 });
 

@@ -397,6 +397,23 @@ export function gerarPlanta(ativos: readonly AtivoPlanta[], opcoes: OpcoesPlanta
   return { pisos, largura, profundidade, terreo: terreo?.chave ?? null, porAtivo };
 }
 
+/** A direção de onde se olha para um piso sozinho: de cima e um pouco de frente (cerca de 56 graus acima do chão). */
+export const OLHAR_PISO = { cima: 1.05, frente: 0.72 } as const;
+
+/**
+ * A distância a que um piso sozinho (laje `larg` por `prof`, com paredes) cabe inteiro, visto da direção OLHAR_PISO. Mais justa
+ * do que a da esfera: a laje vista de cima é mais larga do que alta, e num ecrã ao baixo sobrava metade do quadro.
+ */
+export function distanciaParaPiso(larg: number, prof: number, fovGraus: number, aspeto: number): number {
+  const meioV = (Math.max(1, Math.min(170, fovGraus)) * Math.PI) / 360;
+  const meioH = Math.atan(Math.tan(meioV) * Math.max(0.1, aspeto));
+  const n = Math.hypot(OLHAR_PISO.cima, OLHAR_PISO.frente);
+  const sen = OLHAR_PISO.cima / n, cos = OLHAR_PISO.frente / n;
+  const alto = (prof * sen + ALTURA_PISO * cos) / 2; // meia altura do que se vê: a laje inclinada mais as paredes do fundo
+  // a aresta da frente fica mais perto da câmara (prof/2 · cos): é ela que tem de caber
+  return Math.max(alto / Math.tan(meioV), larg / 2 / Math.tan(meioH)) + (prof / 2) * cos;
+}
+
 /** A altura (y do mundo) do chão de um piso: na vista «Todos» os pisos afastam-se um pouco. */
 export const alturaDoPiso = (indice: number, todos: boolean) => indice * (ALTURA_PISO + (todos ? AFASTAMENTO_TODOS : 0));
 
