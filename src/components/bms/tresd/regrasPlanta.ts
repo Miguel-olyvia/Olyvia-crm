@@ -19,6 +19,19 @@ const AREA_MIN = 4;
 const AREA_MAX = 400;
 const MARGEM = 1;
 const CORREDOR = 1.2;
+/** A laje nunca passa disto, mesmo com uma posição gravada absurda (essa fica encostada à parede). */
+const LADO_MAX = 200;
+const entre = (v: number, min: number, max: number) => Math.min(Math.max(v, min), Math.max(min, max));
+
+/**
+ * A distância a que a câmara tem de ficar para uma esfera de raio `raio` caber inteira no ecrã, no ângulo mais apertado dos dois
+ * (num ecrã ao alto, o horizontal). `fovGraus` é o ângulo vertical da câmara; `aspeto` = largura / altura.
+ */
+export function distanciaParaCaber(raio: number, fovGraus: number, aspeto: number): number {
+  const meioV = (Math.max(1, Math.min(170, fovGraus)) * Math.PI) / 360;
+  const meioH = Math.atan(Math.tan(meioV) * Math.max(0.1, aspeto));
+  return Math.max(0, raio) / Math.sin(Math.min(meioV, meioH));
+}
 /** O limite de tamanho do bucket bmg-beta (file_size_limit): acima disto o ficheiro não se carrega. */
 export const LIMITE_AVISO_BYTES = 200 * 1024 * 1024;
 
@@ -305,8 +318,18 @@ export function gerarPlanta(ativos: readonly AtivoPlanta[], opcoes: OpcoesPlanta
       profundidade = Math.max(profundidade, lado * 0.7);
     }
   }
-  largura = Math.round(largura * 10) / 10;
-  profundidade = Math.round(profundidade * 10) / 10;
+  // posições gravadas fora da laje (dados antigos, ou escritas à mão na ficha): a laje cresce para as apanhar, até um limite
+  const dimDoEspaco = new Map<string, Retangulo>();
+  for (const rets of arrumados.values()) for (const r of rets) dimDoEspaco.set(r.id, r);
+  for (const a of ordemTodos) {
+    const p = posFinal(a);
+    if (!p) continue;
+    const r = a.tipo === "espaco" ? dimDoEspaco.get(a.id) : undefined;
+    largura = Math.max(largura, p.x + (r ? r.larg / 2 : 0.5) + MARGEM);
+    profundidade = Math.max(profundidade, p.z + (r ? r.prof / 2 : 0.5) + MARGEM);
+  }
+  largura = Math.min(LADO_MAX, Math.round(largura * 10) / 10);
+  profundidade = Math.min(LADO_MAX, Math.round(profundidade * 10) / 10);
   // centra a arrumação de cada piso na laje comum
   for (const rets of arrumados.values()) {
     const mx = Math.max(...rets.map((r) => r.x0 + r.larg)) + MARGEM, mz = Math.max(...rets.map((r) => r.z0 + r.prof)) + MARGEM;
@@ -319,7 +342,7 @@ export function gerarPlanta(ativos: readonly AtivoPlanta[], opcoes: OpcoesPlanta
   for (const rets of arrumados.values()) for (const r of rets) {
     const a = porId.get(r.id)!;
     const p = posFinal(a);
-    const ret = p ? { ...r, x0: p.x - r.larg / 2, z0: p.z - r.prof / 2 } : r;
+    const ret = p ? { ...r, x0: entre(p.x - r.larg / 2, 0, largura - r.larg), z0: entre(p.z - r.prof / 2, 0, profundidade - r.prof) } : r;
     retPorEspaco.set(r.id, ret);
     porAtivo[r.id] = {
       id: r.id, piso: pisoDe.get(r.id)!, tipo: "espaco", forma: "espaco",
@@ -346,7 +369,9 @@ export function gerarPlanta(ativos: readonly AtivoPlanta[], opcoes: OpcoesPlanta
     const p = posFinal(a);
     porAtivo[a.id] = {
       id: a.id, piso: pisoDe.get(a.id)!, tipo: a.tipo, forma,
-      x: p ? p.x : auto.x, z: p ? p.z : auto.z, y: p ? p.y : 0, larg: m.larg, prof: m.prof, alt: m.alt,
+      // a posição gravada fica sempre dentro do piso: na laje, e entre o chão e o teto desse piso
+      x: p ? entre(p.x, 0.3, largura - 0.3) : auto.x, z: p ? entre(p.z, 0.3, profundidade - 0.3) : auto.z,
+      y: p ? entre(p.y, 0, ALTURA_PISO - m.alt) : 0, larg: m.larg, prof: m.prof, alt: m.alt,
       automatica: !p, alerta: temAlerta(a.estado),
     };
   };

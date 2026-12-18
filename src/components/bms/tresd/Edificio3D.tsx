@@ -164,7 +164,6 @@ function Vista3D({ edificioId, podeEditar, ativoSelecionadoId, aoSelecionarAtivo
     <section aria-label="3D do edifício" className="space-y-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 space-y-1">
-          <Etiqueta>3D do edifício</Etiqueta>
           <p className="text-sm text-muted-foreground">
             {modeloUrl ? "Modelo do levantamento." : "Feito a partir dos ativos, até haver o modelo do levantamento."} Toque num ativo para o ver.
           </p>

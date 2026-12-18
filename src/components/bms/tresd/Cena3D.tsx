@@ -9,7 +9,7 @@ import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
 import { Html, OrbitControls, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { NOME_ESTADO, type EstadoAtivo } from "@/lib/bms/tipos";
-import { ALTURA_PISO, alturaDoPiso, type BonecoPlanta, type ColocacaoAtivo, type Planta } from "./regrasPlanta";
+import { ALTURA_PISO, alturaDoPiso, distanciaParaCaber, type BonecoPlanta, type ColocacaoAtivo, type Planta } from "./regrasPlanta";
 
 export interface InfoAtivo3D {
   nome: string;
@@ -276,6 +276,10 @@ function Camara({ planta, pisoVisivel, selecionadoId, enquadrar, separar }: Pick
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const controls = useThree((s) => s.controls) as unknown as { target: THREE.Vector3; update: () => void; maxDistance: number } | null;
   const invalidate = useThree((s) => s.invalidate);
+  // o tamanho do ecrã só conta no momento de enquadrar (rodar o telemóvel não desfaz a vista que a pessoa escolheu)
+  const tamanho = useThree((s) => s.size);
+  const tamanhoRef = useRef(tamanho);
+  tamanhoRef.current = tamanho;
   const plantaRef = useRef(planta);
   plantaRef.current = planta;
   const selRef = useRef(selecionadoId);
@@ -284,6 +288,10 @@ function Camara({ planta, pisoVisivel, selecionadoId, enquadrar, separar }: Pick
     if (!controls) return;
     const p = plantaRef.current;
     const R = Math.max(p.largura, p.profundidade, 8);
+    const aspeto = tamanhoRef.current.height > 0 ? tamanhoRef.current.width / tamanhoRef.current.height : 1;
+    // a distância a que o que se mostra cabe inteiro, com 6% de folga (antes cortava a laje em baixo e nos ecrãs ao alto)
+    const caber = (raio: number) => distanciaParaCaber(raio, camera.fov, aspeto) * 1.06;
+    let longe = 0;
     const todos = pisoVisivel == null;
     const piso = p.pisos.find((q) => q.chave === pisoVisivel);
     let alvo: THREE.Vector3, pos: THREE.Vector3;
@@ -297,19 +305,20 @@ function Camara({ planta, pisoVisivel, selecionadoId, enquadrar, separar }: Pick
     } else if (!todos && piso) {
       const y = alturaDoPiso(piso.indice, false);
       alvo = new THREE.Vector3(0, y, 0);
-      pos = new THREE.Vector3(0, y + R * 1.05, R * 0.72);
+      longe = caber(Math.hypot(p.largura, p.profundidade) / 2 + 0.5);
+      pos = alvo.clone().add(new THREE.Vector3(0, 1.05, 0.72).normalize().multiplyScalar(longe));
     } else {
       const n = Math.max(1, p.pisos.length);
       const H = alturaDoPiso(n - 1, separar) + ALTURA_PISO;
-      const d = Math.max(R, H) * 1.35;
-      alvo = new THREE.Vector3(0, H * 0.4, 0);
-      pos = new THREE.Vector3(d * 0.62, H * 0.4 + d * 0.62, d * 0.78);
+      alvo = new THREE.Vector3(0, H / 2, 0);
+      longe = caber(Math.hypot(p.largura, H, p.profundidade) / 2);
+      pos = alvo.clone().add(new THREE.Vector3(0.62, 0.62, 0.78).normalize().multiplyScalar(longe));
     }
-    camera.far = Math.max(400, R * 12);
+    camera.far = Math.max(400, R * 12, longe * 4);
     camera.updateProjectionMatrix();
     camera.position.copy(pos);
     controls.target.copy(alvo);
-    controls.maxDistance = Math.max(60, R * 5);
+    controls.maxDistance = Math.max(60, R * 5, longe * 2);
     controls.update();
     invalidate();
   }, [enquadrar.n, enquadrar.alvo, pisoVisivel, separar, controls, camera, invalidate]);

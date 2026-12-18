@@ -1,7 +1,7 @@
 // BMLar Beta: as regras do 3D do edifício (planta inventada a partir dos ativos, posições, boneco do técnico, levantamento).
 import { describe, expect, it } from "vitest";
 import {
-  CHAVE_SEM_PISO, LIMITE_AVISO_BYTES, MEDIDAS, bonecosDasTarefas, caminhoLevantamento, chaveDoPiso, dataPorExtenso, formaDoAtivo,
+  ALTURA_PISO, CHAVE_SEM_PISO, LIMITE_AVISO_BYTES, MEDIDAS, bonecosDasTarefas, caminhoLevantamento, chaveDoPiso, dataPorExtenso, distanciaParaCaber, formaDoAtivo,
   gerarPlanta, horaLisboa, mimeDoFicheiro, modeloMaisRecente, nivelDoPiso, ordenarPisos, posicaoGravada, tabelaEmFalta, tamanhoLegivel, tipoLevantamentoDoFicheiro,
   type AtivoPlanta,
 } from "../regrasPlanta";
@@ -244,6 +244,54 @@ describe("levantamento", () => {
     expect(tamanhoLegivel(1.5 * 1024 ** 3)).toBe("1,5 GB");
     expect(dataPorExtenso("2026-12-18T10:12:00Z")).toBe("18 de dezembro de 2026, 10:12");
     expect(caminhoLevantamento("org", "ed", "u", "volta.mp4")).toBe("org/edificios/ed/levantamento/u-volta.mp4");
+  });
+});
+
+describe("posições gravadas fora do sítio (dados antigos)", () => {
+  it("o equipamento fica entre o chão e o teto do piso, e dentro da laje", () => {
+    const sala = ativo({ tipo: "espaco", piso: "1", area_m2: 40 });
+    const alto = ativo({ tipo: "equipamento", piso: "1", categoria: "AVAC", pos_x: 18, pos_y: 21, pos_z: 4 });
+    const fora = ativo({ tipo: "equipamento", piso: "1", pos_x: -30, pos_y: -3.5, pos_z: 9000 });
+    const p = gerarPlanta([sala, alto, fora]);
+    const a = p.porAtivo[alto.id]!, f = p.porAtivo[fora.id]!;
+    expect(a.y).toBeGreaterThanOrEqual(0);
+    expect(a.y + a.alt).toBeLessThanOrEqual(ALTURA_PISO);
+    expect(f.y).toBe(0);
+    for (const c of [a, f]) {
+      expect(c.x).toBeGreaterThanOrEqual(0);
+      expect(c.x).toBeLessThanOrEqual(p.largura);
+      expect(c.z).toBeGreaterThanOrEqual(0);
+      expect(c.z).toBeLessThanOrEqual(p.profundidade);
+    }
+    expect(p.profundidade).toBeLessThanOrEqual(200);
+  });
+
+  it("a laje cresce para apanhar uma sala posta longe, e a sala nunca sai dela", () => {
+    const grande = ativo({ tipo: "espaco", piso: "1", area_m2: 420, pos_x: 10, pos_y: 3.5, pos_z: 8 });
+    const longe = ativo({ tipo: "espaco", piso: "1", area_m2: 28, pos_x: 60, pos_y: 3.5, pos_z: 12 });
+    const p = gerarPlanta([grande, longe]);
+    for (const id of [grande.id, longe.id]) {
+      const c = p.porAtivo[id]!;
+      expect(c.x - c.larg / 2).toBeGreaterThanOrEqual(0);
+      expect(c.x + c.larg / 2).toBeLessThanOrEqual(p.largura + 1e-6);
+      expect(c.z - c.prof / 2).toBeGreaterThanOrEqual(0);
+      expect(c.z + c.prof / 2).toBeLessThanOrEqual(p.profundidade + 1e-6);
+      expect(c.y).toBe(0);
+    }
+    expect(p.largura).toBeGreaterThan(60);
+  });
+});
+
+describe("câmara", () => {
+  it("afasta-se mais num ecrã ao alto do que num ecrã ao baixo", () => {
+    const baixo = distanciaParaCaber(10, 40, 2.25);
+    const alto = distanciaParaCaber(10, 40, 375 / 420);
+    expect(baixo).toBeCloseTo(10 / Math.sin((20 * Math.PI) / 180), 5);
+    expect(alto).toBeGreaterThan(baixo);
+    // a esfera cabe: o raio visto a essa distância não passa o meio ângulo mais apertado
+    const meioH = Math.atan(Math.tan((20 * Math.PI) / 180) * (375 / 420));
+    expect(Math.asin(10 / alto)).toBeCloseTo(meioH, 5);
+    expect(distanciaParaCaber(0, 40, 1)).toBe(0);
   });
 });
 
