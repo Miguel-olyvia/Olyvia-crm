@@ -6,13 +6,16 @@
 //  - os alvos de toque são volumes invisíveis maiores do que os objetos pequenos (um extintor tem 30 cm; o alvo tem 1,2 m);
 //  - na vista «Todos», os pisos que têm outro por baixo ficam de vidro (laje, chão e paredes translúcidos, sem escrever
 //    profundidade) para se ver o que está em cada piso; um toque atravessa o vidro (regrasPlanta.ts: escolherToque).
+//  - um piso construído à mão (modo «Construir») desenha-se pela construção (pecas3d.tsx: PisoConstruido): salas, paredes, portas,
+//    janelas e objetos; os ativos continuam por cima, e a sala de um ativo «espaço» escolhe-se com um toque.
 import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
-import { Html, OrbitControls, useGLTF } from "@react-three/drei";
+import { OrbitControls, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { NOME_ESTADO, type EstadoAtivo } from "@/lib/bms/tipos";
+import { Caixa, Etiqueta, Figura, FormaEquipamento, OSSO, PisoConstruido, useRecursos, type Recursos } from "./pecas3d";
 import {
-  OLHAR_PISO, OLHAR_TODOS, VIDRO, alturaDoPiso, distanciaParaPiso, encostarEtiqueta, enquadrarTodos, escolherToque, meiaLarguraEtiqueta, opacidadesDoPiso,
+  OLHAR_PISO, OLHAR_TODOS, alturaDoPiso, distanciaParaPiso, enquadrarTodos, escolherToque, meiaLarguraEtiqueta, opacidadesDoPiso,
   type AlvoToque, type BonecoPlanta, type ColocacaoAtivo, type Planta,
 } from "./regrasPlanta";
 
@@ -44,120 +47,7 @@ export interface Cena3DProps {
   rotulo: string;
 }
 
-const AZUL = "#4462FF";
-const OSSO = "#F5F0E8";
-const TINTA = "#1B1D22";
 const ARRASTO_PX = 8; // um toque que se mexeu mais do que isto foi rodar a câmara, não escolher
-
-/** Materiais e geometrias partilhados por toda a cena (um de cada; libertam-se ao desmontar). */
-function useRecursos() {
-  const r = useMemo(() => {
-    const std = (cor: string, extra: THREE.MeshStandardMaterialParameters = {}) => new THREE.MeshStandardMaterial({ color: cor, roughness: 0.85, metalness: 0, ...extra });
-    // vidro: translúcido e sem escrever profundidade (não tapa o piso de baixo nem se tapa a si próprio)
-    const vidro = (cor: string, opacity: number) => std(cor, { transparent: true, opacity, depthWrite: false });
-    const mat = {
-      laje: std("#FFFFFF"),
-      lajeInvisivel: new THREE.MeshBasicMaterial({ visible: false }),
-      chao: std("#FBF8F3"),
-      chaoSel: std("#DCE2FF"),
-      parede: std("#E9E4DB"),
-      lajeVidro: vidro("#FFFFFF", VIDRO.laje),
-      chaoVidro: vidro("#FBF8F3", VIDRO.chao),
-      chaoSelVidro: vidro("#DCE2FF", Math.min(1, VIDRO.chao * 2)),
-      paredeVidro: vidro("#E9E4DB", VIDRO.paredes),
-      azulVidro: vidro(AZUL, Math.min(1, VIDRO.paredes * 1.5)),
-      equip: std("#5B616C"),
-      equipClaro: std("#C9CDD3"),
-      grelha: std("#2A2D33"),
-      extintor: std("#C8102E"),
-      balcao: std("#FFFFFF"),
-      azul: std(AZUL),
-      alerta: std("#C62828", { emissive: "#7A0E0E", emissiveIntensity: 0.4 }),
-      pele: std("#D9B08C"),
-      roupa: std("#3A3F4A"),
-      colete: std("#F08A24"),
-      capacete: std("#FFD503"),
-      calca: std("#2B2E35"),
-      invisivel: new THREE.MeshBasicMaterial({ visible: false }),
-      modeloEspaco: new THREE.MeshBasicMaterial({ color: AZUL, transparent: true, opacity: 0.12, depthWrite: false }),
-      linha: new THREE.LineBasicMaterial({ color: TINTA }),
-      linhaSel: new THREE.LineBasicMaterial({ color: AZUL }),
-    };
-    const caixa = new THREE.BoxGeometry(1, 1, 1);
-    caixa.translate(0, 0.5, 0); // a base no chão: escala em y = altura
-    const geo = {
-      caixa,
-      arestas: new THREE.EdgesGeometry(caixa),
-      cil: new THREE.CylinderGeometry(1, 1, 1, 18).translate(0, 0.5, 0),
-      tronco: new THREE.CapsuleGeometry(0.17, 0.42, 4, 10),
-      cabeca: new THREE.SphereGeometry(0.12, 14, 10),
-      capacete: new THREE.SphereGeometry(0.135, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2),
-      perna: new THREE.BoxGeometry(0.11, 0.8, 0.13),
-      sinal: new THREE.OctahedronGeometry(0.22),
-    };
-    return { mat, geo };
-  }, []);
-  useEffect(() => () => {
-    Object.values(r.mat).forEach((m) => m.dispose());
-    Object.values(r.geo).forEach((g) => g.dispose());
-  }, [r]);
-  return r;
-}
-type Recursos = ReturnType<typeof useRecursos>;
-
-/** Uma caixa com a base em (x, y, z) e as arestas finas por cima. */
-function Caixa({ r, mat, x, y, z, l, a, p, arestas = true, sel = false }: { r: Recursos; mat: THREE.Material; x: number; y: number; z: number; l: number; a: number; p: number; arestas?: boolean; sel?: boolean }) {
-  return (
-    <group position={[x, y, z]} scale={[l, a, p]}>
-      <mesh geometry={r.geo.caixa} material={mat} />
-      {arestas ? <lineSegments geometry={r.geo.arestas} material={sel ? r.mat.linhaSel : r.mat.linha} /> : null}
-    </group>
-  );
-}
-
-/** A figura de uma pessoa (técnico com colete e capacete; posto com roupa escura). */
-function Figura({ r, x, y, z, tecnico }: { r: Recursos; x: number; y: number; z: number; tecnico: boolean }) {
-  return (
-    <group position={[x, y, z]}>
-      <mesh geometry={r.geo.perna} material={r.mat.calca} position={[-0.08, 0.4, 0]} />
-      <mesh geometry={r.geo.perna} material={r.mat.calca} position={[0.08, 0.4, 0]} />
-      <mesh geometry={r.geo.tronco} material={tecnico ? r.mat.colete : r.mat.roupa} position={[0, 1.1, 0]} />
-      <mesh geometry={r.geo.cabeca} material={r.mat.pele} position={[0, 1.6, 0]} />
-      {tecnico ? <mesh geometry={r.geo.capacete} material={r.mat.capacete} position={[0, 1.64, 0]} /> : null}
-    </group>
-  );
-}
-
-/** Etiqueta em HTML por cima de um ponto do 3D (não apanha toques: a câmara continua a rodar por baixo). */
-const PONTO_ETIQUETA = new THREE.Vector3();
-
-function Etiqueta({ x, y, z, children, destaque = false, meiaLargura }: {
-  x: number; y: number; z: number; children: ReactNode; destaque?: boolean;
-  /** Com a meia largura (px), a etiqueta fica inteira dentro da moldura quando o ponto está junto a uma borda. */
-  meiaLargura?: number;
-}) {
-  // calculatePosition do drei (Html): o ponto projetado no ecrã; aqui encosta-se para dentro da moldura
-  const calcular = useMemo(
-    () => meiaLargura == null ? undefined : (el: THREE.Object3D, camera: THREE.Camera, size: { width: number; height: number }) => {
-      const p = PONTO_ETIQUETA.setFromMatrixPosition(el.matrixWorld).project(camera);
-      return encostarEtiqueta(p.x * (size.width / 2) + size.width / 2, -(p.y * (size.height / 2)) + size.height / 2, size.width, size.height, meiaLargura, destaque ? 24 : 12);
-    },
-    [meiaLargura, destaque],
-  );
-  return (
-    <Html position={[x, y, z]} center zIndexRange={[20, 0]} pointerEvents="none" calculatePosition={calcular}>
-      <div
-        className={
-          destaque
-            ? "pointer-events-none max-w-[220px] whitespace-normal border border-primary bg-background px-2 py-1 text-xs leading-snug text-foreground"
-            : "pointer-events-none max-w-[200px] whitespace-nowrap border border-border bg-background/95 px-1.5 py-0.5 text-[11px] leading-snug text-foreground"
-        }
-      >
-        {children}
-      </div>
-    </Html>
-  );
-}
 
 interface Contexto {
   r: Recursos;
@@ -196,6 +86,12 @@ function Espaco({ ctx, c, y, vidro }: { ctx: Contexto; c: ColocacaoAtivo; y: num
   const x0 = mundoX(planta, c.x - c.larg / 2), z0 = mundoZ(planta, c.z - c.prof / 2), x1 = x0 + c.larg, z1 = z0 + c.prof;
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const alt = 1.0, esp = 0.08, porta = Math.min(0.9, c.larg / 3);
+  if (c.construida) {
+    // a sala desenha-se pela construção; aqui fica só o alvo do toque (o chão da sala escolhe o ativo «espaço»)
+    return (
+      <mesh geometry={r.geo.caixa} material={r.mat.invisivel} position={[cx, y, cz]} scale={[c.larg, 0.05, c.prof]} userData={alvo(c.id, "espaco", !vidro && !ctx.modelo)} onClick={(e) => tocar(ctx, e)} />
+    );
+  }
   const parede = vidro ? (sel ? r.mat.azulVidro : r.mat.paredeVidro) : sel ? r.mat.azul : r.mat.parede;
   const chao = ctx.modelo ? (sel ? r.mat.chaoSel : r.mat.modeloEspaco) : vidro ? (sel ? r.mat.chaoSelVidro : r.mat.chaoVidro) : sel ? r.mat.chaoSel : r.mat.chao;
   return (
@@ -229,20 +125,11 @@ function Equipamento({ ctx, c, y }: { ctx: Contexto; c: ColocacaoAtivo; y: numbe
   const { r, planta } = ctx;
   const sel = ctx.selecionadoId === c.id;
   const x = mundoX(planta, c.x), z = mundoZ(planta, c.z), b = y + c.y;
-  const corpo = sel ? r.mat.azul : c.forma === "extintor" ? r.mat.extintor : c.forma === "elevador" || c.forma === "balcao" ? r.mat.equipClaro : r.mat.equip;
   // o alvo de toque: pelo menos 1,2 m de lado e 1,6 m de altura (dedo num telemóvel, de longe)
   const toque = { l: Math.max(1.2, c.larg + 0.4), a: Math.max(1.6, c.alt + 0.3), p: Math.max(1.2, c.prof + 0.4) };
   return (
     <group>
-      {c.forma === "extintor" ? (
-        <mesh geometry={r.geo.cil} material={corpo} position={[x, b, z]} scale={[c.larg / 2, c.alt, c.larg / 2]} />
-      ) : (
-        <Caixa r={r} mat={c.forma === "balcao" && !sel ? r.mat.balcao : corpo} x={x} y={b} z={z} l={c.larg} a={c.alt} p={c.prof} sel={sel} />
-      )}
-      {c.forma === "avac"
-        ? [-0.3, 0, 0.3].map((d) => <Caixa key={d} r={r} mat={r.mat.grelha} x={x + d * c.larg} y={b + c.alt} z={z} l={0.06} a={0.03} p={c.prof * 0.8} arestas={false} />)
-        : null}
-      {c.forma === "balcao" ? <Figura r={r} x={x} y={b} z={z - c.prof / 2 - 0.45} tecnico={false} /> : null}
+      <FormaEquipamento r={r} c={c} x={x} b={b} z={z} sel={sel} />
       <mesh
         geometry={r.geo.caixa}
         material={r.mat.invisivel}
@@ -393,17 +280,28 @@ function Conteudo(props: Cena3DProps) {
       {pisos.map((p) => {
         const y = alturaDoPiso(p.indice, separar);
         const vidro = opacidadesDoPiso(p.indice, todos, !!modeloUrl).laje < 1;
+        // um piso construído à mão não tem laje inteira: cada sala traz a sua (a laje invisível fica para o toque do «Mover ativos»)
+        const construido = modeloUrl ? null : p.construido;
+        const salaSel = construido && selecionadoId ? construido.salas.find((s) => s.ativoId === selecionadoId)?.id ?? null : null;
         return (
           <group key={p.chave}>
+            {construido ? (
+              <group position={[-planta.largura / 2 - planta.origemX, 0, -planta.profundidade / 2 - planta.origemZ]}>
+                <PisoConstruido r={r} piso={construido} y={y} vidro={vidro} salaSel={salaSel} />
+                {mostrarNomes ? construido.salas.filter((s) => !s.ativoId || !planta.porAtivo[s.ativoId]).map((s) => (
+                  <Etiqueta key={s.id} x={s.x + s.larg / 2} y={y + 1.6} z={s.z + s.prof / 2}>{s.nome}</Etiqueta>
+                )) : null}
+              </group>
+            ) : null}
             {/* a laje: com modelo, só serve para o toque do «Mover ativos»; nos pisos de cima da vista «Todos», de vidro */}
             <group position={[0, y - 0.2, 0]} scale={[planta.largura, 0.2, planta.profundidade]}>
               <mesh
                 geometry={r.geo.caixa}
-                material={modeloUrl ? r.mat.lajeInvisivel : vidro ? r.mat.lajeVidro : r.mat.laje}
-                userData={alvo(null, "laje", !vidro && !modeloUrl)}
+                material={modeloUrl || construido ? r.mat.lajeInvisivel : vidro ? r.mat.lajeVidro : r.mat.laje}
+                userData={alvo(null, "laje", !vidro && !modeloUrl && !construido)}
                 onClick={(e) => tocar(ctx, e)}
               />
-              {modeloUrl ? null : <lineSegments geometry={r.geo.arestas} material={r.mat.linha} />}
+              {modeloUrl || construido ? null : <lineSegments geometry={r.geo.arestas} material={r.mat.linha} />}
             </group>
             {todos && !modeloUrl ? (
               <Etiqueta x={-planta.largura / 2 - 0.4} y={y + 0.3} z={planta.profundidade / 2}>
@@ -419,7 +317,7 @@ function Conteudo(props: Cena3DProps) {
                   {c.tipo === "espaco" ? <Espaco ctx={ctx} c={c} y={y} vidro={vidro} /> : <Equipamento ctx={ctx} c={c} y={y} />}
                   {c.alerta && i ? <Alerta r={r} c={c} planta={planta} y={y} estado={i.estado} /> : null}
                   {mostrarNomes && c.tipo === "espaco" && i && id !== selecionadoId ? (
-                    <Etiqueta x={mundoX(planta, c.x)} y={y + 1.25} z={mundoZ(planta, c.z)}>{i.nome}</Etiqueta>
+                    <Etiqueta x={mundoX(planta, c.x)} y={y + (c.construida ? 1.6 : 1.25)} z={mundoZ(planta, c.z)}>{i.nome}</Etiqueta>
                   ) : null}
                 </group>
               );

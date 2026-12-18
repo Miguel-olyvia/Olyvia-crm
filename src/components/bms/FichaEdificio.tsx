@@ -93,7 +93,7 @@ export function FichaEdificio() {
 
       <section ref={zona3d} className="scroll-mt-20 space-y-4" aria-labelledby="titulo-3d">
         <h2 id="titulo-3d" className="text-2xl font-semibold">3D do edifício</h2>
-        <Edificio3D edificioId={edificio.id} podeEditar={podeEditar} ativoSelecionadoId={no3d} aoSelecionarAtivo={setNo3d} />
+        <Edificio3D edificioId={edificio.id} nomeEdificio={edificio.nome} podeEditar={podeEditar} ativoSelecionadoId={no3d} aoSelecionarAtivo={setNo3d} />
       </section>
 
       <section className="space-y-4" aria-labelledby="titulo-ativos">

@@ -3,14 +3,17 @@
 //  - seletor de piso («Todos» ou um piso), tocar num ativo no 3D ou na lista da ficha (os dois sentidos), alertas com texto;
 //  - «Mover ativos» (só quem edita): escolher um ativo, tocar no chão do piso, «Guardar posição» (pos_x, pos_y, pos_z);
 //  - o boneco do técnico de cada tarefa em curso (refaz-se de 30 em 30 segundos; quando a tarefa conclui, sai);
+//  - «Construir» (só quem edita): fazer o edifício à mão (salas, paredes, portas, janelas, objetos, andares e caves); o que se
+//    constrói passa a ser o 3D deste edifício, com os ativos por cima (Construtor.tsx, bmg_beta_plantas);
 //  - por baixo, o levantamento (vídeo, fotos e o modelo .glb);
 //  - abre no piso dos técnicos em serviço, se estiverem todos no mesmo piso e ninguém tiver escolhido piso nem ativo.
 // Vista3DEdificio é o mesmo 3D só de leitura (portal do cliente): sem «Mover ativos», sem levantamento, sem edição.
-import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Move } from "lucide-react";
+import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Hammer, Move } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { mensagemErro, useAtivos, useGravarAtivo } from "@/hooks/bms/useBms";
 import { useTarefas } from "@/hooks/bms/useOperacao";
+import { usePlantaEdificio } from "@/hooks/bms/usePlantaBms";
 import { useModeloEdificio } from "@/hooks/bms/useTresDBms";
 import { forceReload } from "@/lib/recargaDeploy";
 import { isModuleLoadError } from "@/lib/sentry/scrub";
@@ -23,8 +26,12 @@ import type { InfoAtivo3D } from "./Cena3D";
 import { LevantamentoEdificio } from "./Levantamento";
 import { bonecosDasTarefas, gerarPlanta, pisoInicialComTecnicos, tabelaEmFalta, temAlerta } from "./regrasPlanta";
 
+const ConstruirEdificio = lazy(() => import("./ConstruirEdificio"));
+
 export interface Edificio3DProps {
   edificioId: string;
+  /** O nome do edifício (título do modo «Construir»). */
+  nomeEdificio?: string;
   podeEditar: boolean;
   /** O ativo escolhido fora do 3D (a lista da ficha): realça-o, muda para o piso dele e enquadra a câmara. */
   ativoSelecionadoId?: string | null;
@@ -56,10 +63,10 @@ class Falha3DBms extends Component<{ tentarDeNovo: () => void; children: ReactNo
   }
 }
 
-export function Edificio3D({ edificioId, podeEditar, ativoSelecionadoId, aoSelecionarAtivo }: Edificio3DProps) {
+export function Edificio3D({ edificioId, nomeEdificio, podeEditar, ativoSelecionadoId, aoSelecionarAtivo }: Edificio3DProps) {
   return (
     <div className="space-y-8">
-      <Vista3D edificioId={edificioId} podeEditar={podeEditar} ativoSelecionadoId={ativoSelecionadoId} aoSelecionarAtivo={aoSelecionarAtivo} />
+      <Vista3D edificioId={edificioId} nomeEdificio={nomeEdificio} podeEditar={podeEditar} ativoSelecionadoId={ativoSelecionadoId} aoSelecionarAtivo={aoSelecionarAtivo} />
       <LevantamentoEdificio edificioId={edificioId} podeEditar={podeEditar} />
     </div>
   );
@@ -99,13 +106,15 @@ interface Vista3DProps extends Edificio3DProps {
   mostrarTecnicos?: boolean;
 }
 
-function Vista3D({ edificioId, podeEditar: podeEditarPedido, ativoSelecionadoId, aoSelecionarAtivo, leitura = false, acaoAtivo, mostrarTecnicos = true }: Vista3DProps) {
+function Vista3D({ edificioId, nomeEdificio, podeEditar: podeEditarPedido, ativoSelecionadoId, aoSelecionarAtivo, leitura = false, acaoAtivo, mostrarTecnicos = true }: Vista3DProps) {
   const podeEditar = podeEditarPedido && !leitura;
   const ondeLista = leitura ? "na lista de ativos" : "na lista da ficha";
   const { data: ativos, isLoading, error } = useAtivos(edificioId);
   const tarefas = useTarefas({ edificioId, estados: EM_CURSO }, { refazerMs: 30_000, ativo: mostrarTecnicos });
   const modelo = useModeloEdificio(edificioId);
   const gravar = useGravarAtivo();
+  const plantaGravada = usePlantaEdificio(edificioId);
+  const [aConstruir, setAConstruir] = useState(false);
   const [cena, setCena] = useState(() => ({ Cena: novaCena(), n: 0 }));
   const [webgl] = useState(() => temWebGL());
 
@@ -137,10 +146,14 @@ function Vista3D({ edificioId, podeEditar: podeEditarPedido, ativoSelecionadoId,
   const novaCenaLimpa = () => { setContextoPerdido(false); setCena((c) => ({ Cena: novaCena(), n: c.n + 1 })); };
 
   const lista = useMemo(() => ativos ?? [], [ativos]);
+  const modeloUrl = modelo.modelo && modeloFalhou !== modelo.modelo.id ? modelo.url : null;
+  // o que foi construído à mão; com o modelo do levantamento à vista, manda o modelo
+  const construcao = modeloUrl ? null : plantaGravada.data?.construcao ?? null;
   const planta = useMemo(
-    () => gerarPlanta(lista, provisoria ? { provisorias: { [provisoria.id]: { x: provisoria.x, z: provisoria.z, y: provisoria.y } } } : {}),
-    [lista, provisoria],
+    () => gerarPlanta(lista, { construcao, ...(provisoria ? { provisorias: { [provisoria.id]: { x: provisoria.x, z: provisoria.z, y: provisoria.y } } } : {}) }),
+    [lista, provisoria, construcao],
   );
+  const construido = planta.pisos.some((p) => p.construido);
   const info = useMemo(() => {
     const m: Record<string, InfoAtivo3D> = {};
     for (const a of lista) m[a.id] = { nome: a.nome, codigo: a.codigo, estado: a.estado };
@@ -149,7 +162,6 @@ function Vista3D({ edificioId, podeEditar: podeEditarPedido, ativoSelecionadoId,
   const bonecos = useMemo(() => (mostrarTecnicos ? bonecosDasTarefas(tarefas.data ?? [], planta) : []), [mostrarTecnicos, tarefas.data, planta]);
   const ativoSel = sel ? lista.find((a) => a.id === sel) : undefined;
   const colSel = sel ? planta.porAtivo[sel] : undefined;
-  const modeloUrl = modelo.modelo && modeloFalhou !== modelo.modelo.id ? modelo.url : null;
 
   function escolher(id: string | null) {
     if (id) aberturaDecidida.current = true;
@@ -215,28 +227,60 @@ function Vista3D({ edificioId, podeEditar: podeEditarPedido, ativoSelecionadoId,
     bonecos.length ? `${bonecos.length} ${bonecos.length === 1 ? "técnico" : "técnicos"} em serviço` : "",
   ].filter(Boolean).join(", ") + `. Os mesmos ativos estão ${ondeLista}.`;
   const aColocar = mover && !!colSel;
-  const semNada = lista.length === 0 && !modeloUrl;
+  const semNada = lista.length === 0 && !modeloUrl && !construido;
+  // só depois de lida a planta gravada: construir por cima de uma leitura falhada apagava a que lá está
+  const podeConstruir = podeEditar && webgl && plantaGravada.isSuccess;
 
   return (
     <section aria-label="3D do edifício" className="space-y-3">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 space-y-1">
           <p className="text-sm text-muted-foreground">
-            {modeloUrl ? "Modelo do levantamento." : "Feito a partir dos ativos, até haver o modelo do levantamento."} Toque num ativo para o ver.
+            {modeloUrl ? "Modelo do levantamento." : construido ? "Construído à mão no modo Construir." : "Feito a partir dos ativos, até haver o modelo do levantamento."} Toque num ativo para o ver.
           </p>
         </div>
-        {podeEditar && webgl && !semNada ? (
-          <Button
-            variant={mover ? "default" : "outline"}
-            aria-pressed={mover}
-            className="min-h-11 gap-2 rounded-none text-xs font-semibold uppercase tracking-[0.14em]"
-            onClick={() => { setMover((m) => !m); setProvisoria(null); }}
-          >
-            <Move className="h-4 w-4" aria-hidden="true" />
-            {mover ? "Sair de mover" : "Mover ativos"}
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap gap-2">
+          {podeConstruir ? (
+            <Button
+              variant="outline"
+              className="min-h-11 gap-2 rounded-none text-xs font-semibold uppercase tracking-[0.14em]"
+              onClick={() => { setMover(false); setProvisoria(null); setAConstruir(true); }}
+            >
+              <Hammer className="h-4 w-4" aria-hidden="true" />
+              Construir
+            </Button>
+          ) : null}
+          {podeEditar && webgl && !semNada ? (
+            <Button
+              variant={mover ? "default" : "outline"}
+              aria-pressed={mover}
+              className="min-h-11 gap-2 rounded-none text-xs font-semibold uppercase tracking-[0.14em]"
+              onClick={() => { setMover((m) => !m); setProvisoria(null); }}
+            >
+              <Move className="h-4 w-4" aria-hidden="true" />
+              {mover ? "Sair de mover" : "Mover ativos"}
+            </Button>
+          ) : null}
+        </div>
       </div>
+      {aConstruir && plantaGravada.data ? (
+        <Falha3DBms tentarDeNovo={() => setAConstruir(false)}>
+          <Suspense fallback={null}>
+            <ConstruirEdificio
+              edificioId={edificioId}
+              nomeEdificio={nomeEdificio ?? "Edifício"}
+              ativos={lista}
+              gravada={plantaGravada.data}
+              aoSair={() => setAConstruir(false)}
+            />
+          </Suspense>
+        </Falha3DBms>
+      ) : null}
+      {plantaGravada.error && !leitura ? (
+        <p role="status" className="border border-warning/60 bg-card px-4 py-3 text-sm">
+          Não foi possível ler a planta construída ({mensagemErro(plantaGravada.error)}). Mostramos o 3D feito a partir dos ativos.
+        </p>
+      ) : null}
 
       {planta.pisos.length > 1 ? (
         <div role="group" aria-label="Piso a mostrar" className="flex flex-wrap gap-2">
@@ -265,6 +309,7 @@ function Vista3D({ edificioId, podeEditar: podeEditarPedido, ativoSelecionadoId,
       {semNada ? (
         <p className="border border-dashed border-border bg-card px-4 py-6 text-sm text-muted-foreground">
           Ainda não há ativos neste edifício. O 3D aparece quando houver espaços, equipamentos ou postos, ou quando chegar o modelo do levantamento.
+          {podeConstruir ? " Também o pode fazer à mão: carregue em «Construir»." : ""}
         </p>
       ) : !webgl ? (
         <p role="status" className="border border-border bg-card px-4 py-3 text-sm">
@@ -293,7 +338,8 @@ function Vista3D({ edificioId, podeEditar: podeEditarPedido, ativoSelecionadoId,
                 aoTocarChao={(x, z) => {
                   if (!sel || !colSel) return;
                   const cx = Math.min(planta.largura, Math.max(0, x)), cz = Math.min(planta.profundidade, Math.max(0, z));
-                  setProvisoria({ id: sel, x: arred(cx), z: arred(cz), y: ativoSel?.pos_y ?? 0 });
+                  // a posição grava-se em metros absolutos (com construção, a laje não começa no zero)
+                  setProvisoria({ id: sel, x: arred(cx + planta.origemX), z: arred(cz + planta.origemZ), y: ativoSel?.pos_y ?? 0 });
                 }}
                 aoFalharModelo={() => setModeloFalhou(modelo.modelo?.id ?? null)}
                 aoPerderContexto={() => setContextoPerdido(true)}

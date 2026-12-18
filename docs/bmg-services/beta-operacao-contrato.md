@@ -34,6 +34,17 @@ tem contas de cliente: abre-o a equipa («Ver como o cliente»). Para não se co
 postos pelo gatilho `bmg_beta_pedidos_resposta` na passagem «Proposta enviada» → «Aceite» ou «Recusado»; o ecrã não os escreve.
 Bucket privado `bmg-beta` (ver `BUCKET_BETA` e os caminhos em `tiposOperacao.ts`).
 
+**Modo «Construir» do 3D (migração `20270168200000_bmg_beta_plantas.sql`).** Pedido do Rúben a 18/12 (ainda não está na
+especificação): no 3D do edifício, quem edita pode fazer o edifício à mão (salas, paredes, portas, janelas, objetos de um catálogo
+de modelos genéricos, andares e caves). Guarda-se em `bmg_beta_plantas`, uma linha por edifício: `dados` é o JSON
+`{ v: 1, pisos: [{ nivel, salas, paredes, aberturas, objetos }] }` (medidas em metros, na mesma origem de `pos_x` e `pos_z` dos
+ativos; pode haver coordenadas negativas) e `versao` sobe 1 a cada gravação (gatilho `bmg_beta_plantas_versao`); o ecrã grava com
+a versão que leu, para duas pessoas não se apagarem uma à outra. Uma sala pode ficar ligada a um ativo «espaço» (`ativoId`): no 3D,
+tocar nessa sala escolhe o ativo. Num piso construído, os espaços sem sala não se desenham e os equipamentos ficam gravados onde
+se veem (`pos_x`, `pos_z`). Com o modelo `.glb` do levantamento à vista, manda o modelo. RLS igual à dos levantamentos: a mãe lê e
+escreve, a subempresa só lê a dos edifícios que vê. Código: `src/components/bms/tresd/` (`regrasConstrucao.ts`, `Construtor.tsx`,
+`CenaConstruir.tsx`, `pecas3d.tsx`) e `src/hooks/bms/usePlantaBms.ts`.
+
 ### Quem lê e quem escreve (RLS)
 - **Mãe** (`bmg_beta_membro(organization_id)`): lê tudo. Escreve com `bmg_beta_pode_editar(organization_id)`.
 - **Subempresa:** lê as **tarefas** e as **rotinas** em que `empresa_responsavel_id` é ela; lê os levantamentos dos edifícios onde

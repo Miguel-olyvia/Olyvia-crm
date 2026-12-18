@@ -9,6 +9,7 @@
 //  - num espaço, a posição é o centro da divisão. Sem pos_x ou sem pos_z, a posição é a automática (esta planta).
 import type { Ativo, EstadoAtivo, TipoAtivo } from "@/lib/bms/tipos";
 import type { Levantamento, Tarefa, TipoLevantamento } from "@/lib/bms/tiposOperacao";
+import { limitesDaConstrucao, limitesDoPiso, nomeDoNivel, temConteudo, type Construcao, type Limites, type PisoC, type SalaC } from "./regrasConstrucao";
 
 /** Altura de um piso (laje a laje) e o afastamento extra entre pisos na vista «Todos». */
 export const ALTURA_PISO = 3.2;
@@ -105,9 +106,13 @@ export function ordenarPisos(valores: readonly (string | null | undefined)[]): P
     const nome = [...m.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))[0]![0];
     return { chave, nome, nivel: chave.startsWith("n:") ? Number(chave.slice(2)) : null };
   });
-  const peso = (p: PisoOrdenado) => (p.chave === CHAVE_SEM_PISO ? 2 : p.nivel == null ? 1 : 0);
-  return pisos.sort((a, b) => peso(a) - peso(b) || (a.nivel ?? 0) - (b.nivel ?? 0) || a.nome.localeCompare(b.nome, "pt", { numeric: true }));
+  return pisos.sort(ordemDosPisos);
 }
+
+const pesoDoPiso = (p: PisoOrdenado) => (p.chave === CHAVE_SEM_PISO ? 2 : p.nivel == null ? 1 : 0);
+/** De baixo para cima: por nível, depois os de texto (por ordem alfabética), e «Sem piso» no fim. */
+export const ordemDosPisos = (a: PisoOrdenado, b: PisoOrdenado) =>
+  pesoDoPiso(a) - pesoDoPiso(b) || (a.nivel ?? 0) - (b.nivel ?? 0) || a.nome.localeCompare(b.nome, "pt", { numeric: true });
 
 // ---------------------------------------------------------------------------------------------------------------- formas
 
@@ -172,6 +177,8 @@ export interface ColocacaoAtivo {
   automatica: boolean;
   /** Estado que pede marcador de alerta (com texto). */
   alerta: boolean;
+  /** Um espaço que é uma sala construída à mão: as paredes e o chão desenham-se pela construção, não por aqui. */
+  construida?: boolean;
 }
 
 export interface PisoPlanta extends PisoOrdenado {
@@ -179,6 +186,8 @@ export interface PisoPlanta extends PisoOrdenado {
   /** A entrada do piso (meio da parede da frente, um metro para dentro). */
   entrada: { x: number; z: number };
   ids: string[];
+  /** O que foi construído à mão neste piso (modo «Construir»), em coordenadas absolutas. null = piso inventado pelos ativos. */
+  construido: PisoC | null;
 }
 
 export interface Planta {
@@ -189,7 +198,14 @@ export interface Planta {
   profundidade: number;
   /** O piso térreo (nível 0; senão o mais baixo com nível ≥ 0; senão o primeiro). */
   terreo: string | null;
+  /** As colocações, a contar do canto da laje (x e z entre 0 e a largura e a profundidade). */
   porAtivo: Record<string, ColocacaoAtivo>;
+  /**
+   * Onde fica o canto da laje nas coordenadas absolutas (as de pos_x e pos_z e as da construção): absoluta = da laje + origem.
+   * Sem nada construído é 0 (as duas coincidem, como sempre foi).
+   */
+  origemX: number;
+  origemZ: number;
 }
 
 export const ESTADOS_ALERTA: readonly EstadoAtivo[] = ["avaria", "reparacao", "fora_servico"];
@@ -271,6 +287,11 @@ function lugaresNaGrelha(r: Retangulo, n: number): { x: number; z: number }[] {
 export interface OpcoesPlanta {
   /** Posições ainda não gravadas (modo «Mover ativos»): sobrepõem-se à gravada e à automática. */
   provisorias?: Readonly<Record<string, { x: number; z: number; y?: number } | null>>;
+  /**
+   * O que foi construído à mão (modo «Construir»). Num piso construído, as divisões são as salas da construção: um ativo «espaço»
+   * só aparece se estiver ligado a uma sala; os equipamentos sem posição arrumam-se à volta do que está construído.
+   */
+  construcao?: Construcao | null;
 }
 
 /**
@@ -281,27 +302,58 @@ export function gerarPlanta(ativos: readonly AtivoPlanta[], opcoes: OpcoesPlanta
   const provisorias = opcoes.provisorias ?? {};
   const porId = new Map(ativos.map((a) => [a.id, a]));
   const pisoDe = new Map(ativos.map((a) => [a.id, chaveDoPiso(pisoEfetivo(a, porId))]));
-  const ordenados = ordenarPisos(ativos.map((a) => pisoEfetivo(a, porId)));
   const ordemTodos = [...ativos].sort(ordemEstavel);
 
-  const posFinal = (a: AtivoPlanta): { x: number; y: number; z: number } | null => {
+  // 0. o que foi construído à mão: os pisos com alguma coisa, e a sala de cada espaço ligado (do mesmo piso)
+  const construidos = new Map<string, PisoC>();
+  for (const pc of opcoes.construcao?.pisos ?? []) if (temConteudo(pc)) construidos.set(`n:${pc.nivel}`, pc);
+  const ordenados = ordenarPisos(ativos.map((a) => pisoEfetivo(a, porId)));
+  for (const [chave, pc] of construidos) if (!ordenados.some((p) => p.chave === chave)) ordenados.push({ chave, nome: nomeDoNivel(pc.nivel), nivel: pc.nivel });
+  ordenados.sort(ordemDosPisos);
+  const salaDoEspaco = new Map<string, SalaC>();
+  for (const [chave, pc] of construidos) for (const s of pc.salas) {
+    const a = s.ativoId ? porId.get(s.ativoId) : undefined;
+    if (a && a.tipo === "espaco" && pisoDe.get(a.id) === chave && !salaDoEspaco.has(a.id)) salaDoEspaco.set(a.id, s);
+  }
+
+  const posAbsoluta = (a: AtivoPlanta): { x: number; y: number; z: number } | null => {
     if (Object.prototype.hasOwnProperty.call(provisorias, a.id)) {
       const p = provisorias[a.id];
       return p ? { x: p.x, z: p.z, y: p.y ?? 0 } : null;
     }
     return posicaoGravada(a);
   };
+  /** Num piso construído, um espaço não tem posição própria: ou é uma sala, ou não aparece. */
+  const semPosicaoPropria = (a: AtivoPlanta) => a.tipo === "espaco" && construidos.has(pisoDe.get(a.id)!);
 
-  // 1. os espaços de cada piso, arrumados; a laje é a maior de todas (o edifício tem a mesma planta em todos os pisos)
+  // a origem: sem nada construído é 0 (como sempre); com construção, o canto do que está construído (e das posições gravadas)
+  let limC: Limites | null = construidos.size ? limitesDaConstrucao({ v: 1, pisos: [...construidos.values()] }) : null;
+  if (limC) for (const a of ordemTodos) {
+    const p = semPosicaoPropria(a) ? null : posAbsoluta(a);
+    if (p) limC = { minX: Math.min(limC.minX, p.x - 0.5), minZ: Math.min(limC.minZ, p.z - 0.5), maxX: Math.max(limC.maxX, p.x + 0.5), maxZ: Math.max(limC.maxZ, p.z + 0.5) };
+  }
+  const LADO_MIN_CONSTRUIDO = 8;
+  const folgaX = limC ? Math.max(0, LADO_MIN_CONSTRUIDO - (limC.maxX - limC.minX) - 2 * MARGEM) / 2 : 0;
+  const folgaZ = limC ? Math.max(0, LADO_MIN_CONSTRUIDO - (limC.maxZ - limC.minZ) - 2 * MARGEM) / 2 : 0;
+  const origemX = limC ? Math.round((limC.minX - MARGEM - folgaX) * 100) / 100 : 0;
+  const origemZ = limC ? Math.round((limC.minZ - MARGEM - folgaZ) * 100) / 100 : 0;
+  /** A posição final do ativo a contar do canto da laje (a provisória ganha à gravada). */
+  const posFinal = (a: AtivoPlanta): { x: number; y: number; z: number } | null => {
+    const p = semPosicaoPropria(a) ? null : posAbsoluta(a);
+    return p ? { x: p.x - origemX, y: p.y, z: p.z - origemZ } : null;
+  };
+
+  // 1. os espaços de cada piso inventado, arrumados; a laje é a maior de todas (o edifício tem a mesma planta em todos os pisos)
   const espacosPorPiso = new Map<string, AtivoPlanta[]>();
   for (const a of ordemTodos) if (a.tipo === "espaco") {
     const k = pisoDe.get(a.id)!;
+    if (construidos.has(k)) continue;
     espacosPorPiso.set(k, [...(espacosPorPiso.get(k) ?? []), a]);
   }
   const areaMax = Math.max(0, ...[...espacosPorPiso.values()].map((l) => l.reduce((s, e) => s + Math.min(AREA_MAX, Math.max(AREA_MIN, Number(e.area_m2) > 0 ? Number(e.area_m2) : AREA_POR_OMISSAO)), 0)));
   const larguraAlvo = Math.max(12, Math.sqrt(areaMax) * 1.35);
   const arrumados = new Map<string, Retangulo[]>();
-  let largura = 14, profundidade = 10;
+  let largura = limC ? limC.maxX - origemX + MARGEM + folgaX : 14, profundidade = limC ? limC.maxZ - origemZ + MARGEM + folgaZ : 10;
   for (const [k, lista] of espacosPorPiso) {
     const r = arrumarEspacos(lista, larguraAlvo);
     arrumados.set(k, r.rets);
@@ -310,6 +362,7 @@ export function gerarPlanta(ativos: readonly AtivoPlanta[], opcoes: OpcoesPlanta
   }
   // pisos só com equipamentos: a laje cresce para caberem junto às paredes (um lugar a cada 1,4 m)
   for (const p of ordenados) {
+    if (construidos.has(p.chave)) continue;
     const n = ordemTodos.filter((a) => a.tipo !== "espaco" && pisoDe.get(a.id) === p.chave).length;
     const perimetro = 2 * (largura + profundidade - 2.4);
     if (n * 1.4 > perimetro * 1.5) {
@@ -351,6 +404,22 @@ export function gerarPlanta(ativos: readonly AtivoPlanta[], opcoes: OpcoesPlanta
     };
   }
 
+  // as salas construídas que são um espaço: o ativo fica com o retângulo da sala (paredes e chão desenham-se pela construção)
+  for (const [id, s] of salaDoEspaco) {
+    const a = porId.get(id)!;
+    const ret: Retangulo = { id, x0: s.x - origemX, z0: s.z - origemZ, larg: s.larg, prof: s.prof };
+    retPorEspaco.set(id, ret);
+    porAtivo[id] = {
+      id, piso: pisoDe.get(id)!, tipo: "espaco", forma: "espaco", x: ret.x0 + ret.larg / 2, z: ret.z0 + ret.prof / 2, y: 0, larg: ret.larg, prof: ret.prof, alt: 0,
+      automatica: false, alerta: temAlerta(a.estado), construida: true,
+    };
+  }
+  /** O retângulo (a contar do canto da laje) do que está construído num piso; num piso inventado, a laje toda. */
+  const zonaDoPiso = (chave: string): { x0: number; z0: number; larg: number; prof: number } => {
+    const l = construidos.has(chave) ? limitesDoPiso(construidos.get(chave)!) : null;
+    return l ? { x0: l.minX - origemX, z0: l.minZ - origemZ, larg: l.maxX - l.minX, prof: l.maxZ - l.minZ } : { x0: 0, z0: 0, larg: largura, prof: profundidade };
+  };
+
   // 2. equipamentos e postos: no seu espaço (se for do mesmo piso), senão junto às paredes (postos: perto da entrada)
   const dentro = new Map<string, AtivoPlanta[]>();
   const naParede = new Map<string, AtivoPlanta[]>();
@@ -380,21 +449,27 @@ export function gerarPlanta(ativos: readonly AtivoPlanta[], opcoes: OpcoesPlanta
     const inner: Retangulo = { id: espacoId, x0: r.x0 + 0.5, z0: r.z0 + 0.5, larg: Math.max(0.4, r.larg - 1), prof: Math.max(0.4, r.prof - 1) };
     lugaresNaGrelha(inner, lista.length).forEach((l, i) => colocar(lista[i]!, l));
   }
-  for (const lista of naParede.values()) {
-    lugaresNoPerimetro(0, 0, largura, profundidade, lista.length, 0.6, 1.4).forEach((l, i) => colocar(lista[i]!, l));
+  for (const [k, lista] of naParede) {
+    const zn = zonaDoPiso(k);
+    lugaresNoPerimetro(zn.x0, zn.z0, zn.larg, zn.prof, lista.length, 0.6, 1.4).forEach((l, i) => colocar(lista[i]!, l));
   }
-  for (const [, lista] of naEntrada) {
+  for (const [k, lista] of naEntrada) {
     // à frente, ao meio, dois metros para dentro; vários lado a lado
-    lista.forEach((a, i) => colocar(a, { x: largura / 2 + (i - (lista.length - 1) / 2) * 2.4, z: profundidade - 2 }));
+    const zn = zonaDoPiso(k);
+    lista.forEach((a, i) => colocar(a, { x: zn.x0 + zn.larg / 2 + (i - (lista.length - 1) / 2) * 2.4, z: zn.z0 + zn.prof - Math.min(2, zn.prof / 2) }));
   }
 
-  const pisos: PisoPlanta[] = ordenados.map((p, indice) => ({
-    ...p, indice,
-    entrada: { x: largura / 2, z: profundidade - 1 },
-    ids: ordemTodos.filter((a) => pisoDe.get(a.id) === p.chave).map((a) => a.id),
-  }));
+  const pisos: PisoPlanta[] = ordenados.map((p, indice) => {
+    const zn = zonaDoPiso(p.chave);
+    return {
+      ...p, indice,
+      entrada: { x: zn.x0 + zn.larg / 2, z: zn.z0 + zn.prof - Math.min(1, zn.prof / 2) },
+      ids: ordemTodos.filter((a) => pisoDe.get(a.id) === p.chave).map((a) => a.id),
+      construido: construidos.get(p.chave) ?? null,
+    };
+  });
   const terreo = pisos.find((p) => p.nivel === 0) ?? pisos.find((p) => p.nivel != null && p.nivel >= 0) ?? pisos[0] ?? null;
-  return { pisos, largura, profundidade, terreo: terreo?.chave ?? null, porAtivo };
+  return { pisos, largura, profundidade, terreo: terreo?.chave ?? null, porAtivo, origemX, origemZ };
 }
 
 /** A direção de onde se olha para um piso sozinho: de cima e um pouco de frente (cerca de 56 graus acima do chão). */
