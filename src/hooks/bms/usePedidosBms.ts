@@ -1,0 +1,96 @@
+// BMLar Beta (18/12/2026): leituras e escritas dos Pedidos do cliente (tabela bmg_beta_pedidos, secção 9 da especificação).
+// Só a mãe (BMG Services) vê e trata pedidos. Contrato de dados: lib/bms/tiposOperacao.ts.
+import { useQuery } from "@tanstack/react-query";
+import { useEscopoBms } from "@/hooks/bms/useBms";
+import { CHAVE_BMS, dbBms, lerBms, useEscreverBms } from "@/hooks/bms/useOperacao";
+import type { Ativo } from "@/lib/bms/tipos";
+import type { EstadoPedido, Pedido, TipoPedido } from "@/lib/bms/tiposOperacao";
+import type { Servico } from "@/lib/bms/tipos";
+
+export interface FiltroPedidos {
+  clienteId?: string;
+  /** Só os que ainda não estão fechados (nem recusados nem com tarefa criada). */
+  abertos?: boolean;
+}
+
+/** O máximo de pedidos que a consulta traz. */
+export const LIMITE_PEDIDOS = 1000;
+
+export function usePedidos({ clienteId, abertos }: FiltroPedidos = {}) {
+  const { org, ehMae, pronto } = useEscopoBms();
+  return useQuery({
+    queryKey: [CHAVE_BMS, org, "pedidos", clienteId ?? null, abertos ?? false],
+    enabled: pronto && ehMae,
+    queryFn: () => {
+      let q = dbBms.from("bmg_beta_pedidos").select("*").is("deleted_at", null).eq("organization_id", org);
+      if (clienteId) q = q.eq("cliente_id", clienteId);
+      if (abertos) q = q.not("estado", "in", "(recusado,tarefa_criada)");
+      return lerBms<Pedido[]>(q.order("created_at", { ascending: false }).limit(LIMITE_PEDIDOS));
+    },
+  });
+}
+
+/** Os ativos (nome, código, se está incluído no contrato) a que os pedidos se referem. */
+export function useAtivosDosPedidos(ids: readonly string[]) {
+  const { org, ehMae, pronto } = useEscopoBms();
+  const chave = [...new Set(ids)].sort();
+  return useQuery({
+    queryKey: [CHAVE_BMS, org, "pedidos-ativos", chave.join(",")],
+    enabled: pronto && ehMae && chave.length > 0,
+    queryFn: async () => {
+      const linhas = await lerBms<Pick<Ativo, "id" | "nome" | "codigo" | "incluido_contrato">[]>(
+        dbBms.from("bmg_beta_ativos").select("id, nome, codigo, incluido_contrato").in("id", chave).eq("organization_id", org),
+      );
+      return new Map(linhas.map((a) => [a.id, a]));
+    },
+  });
+}
+
+export interface NovoPedido {
+  cliente_id: string;
+  edificio_id: string;
+  ativo_id: string | null;
+  tipo: TipoPedido;
+  servico: Servico;
+  titulo: string;
+  descricao: string | null;
+}
+
+/** Um pedido registado pela equipa (chegou por telefone): origem «interno», estado «recebido». */
+export function useCriarPedido() {
+  return useEscreverBms<NovoPedido, void>(async (v, org) => {
+    const { error } = await dbBms.from("bmg_beta_pedidos").insert({ ...v, organization_id: org, origem: "interno", estado: "recebido", fotos: [] });
+    if (error) throw error;
+  }, "Pedido registado.");
+}
+
+export interface MudarEstadoPedido {
+  pedidoId: string;
+  estado: EstadoPedido;
+  /** Ao enviar a proposta. */
+  valor_proposto?: number;
+  /** Ao aceitar: entra na avença ou fatura-se. */
+  destino?: "avenca" | "fatura";
+  /** Ao recusar. */
+  motivo_recusa?: string;
+}
+
+export function useMudarEstadoPedido() {
+  return useEscreverBms<MudarEstadoPedido, void>(async ({ pedidoId, estado, valor_proposto, destino, motivo_recusa }, org) => {
+    const campos: Record<string, unknown> = { estado };
+    if (valor_proposto !== undefined) campos.valor_proposto = valor_proposto;
+    if (destino !== undefined) campos.destino = destino;
+    if (motivo_recusa !== undefined) campos.motivo_recusa = motivo_recusa;
+    const { error } = await dbBms.from("bmg_beta_pedidos").update(campos).eq("id", pedidoId).eq("organization_id", org).select("id").single();
+    if (error) throw error; // sem .single() a RLS filtraria a linha sem erro e o aviso seria falso
+  }, "Pedido atualizado.");
+}
+
+/** Cria a tarefa do pedido (RPC): o pedido passa a «tarefa criada». Devolve o id da tarefa. */
+export function useCriarTarefaDoPedido() {
+  return useEscreverBms<{ pedidoId: string; inicio: string; duracaoMin: number }, string>(async ({ pedidoId, inicio, duracaoMin }) => {
+    const { data, error } = await dbBms.rpc("bmg_beta_pedido_criar_tarefa", { p_pedido: pedidoId, p_inicio: inicio, p_duracao_min: duracaoMin });
+    if (error) throw error;
+    return data as string;
+  }, "Tarefa criada.");
+}

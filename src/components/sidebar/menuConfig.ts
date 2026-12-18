@@ -57,6 +57,7 @@ import {
   SlidersHorizontal,
   Eye,
   Briefcase,
+  Inbox,
 } from "lucide-react";
 import type { InventoryCounterKey } from "@/hooks/useInventoryToday";
 import { BASE_NOVO, INVENTARIO_NOVO_ATIVO } from "@/pages/inventario-novo/separadores";
@@ -256,14 +257,49 @@ export const topLevelItems: TopLevelItem[] = [
     permissions: [],
   },
   {
-    // Overview: o ecrã de cada técnico, tal como ele o vê (o mesmo ecrã de /tecnicos, com o nome da especificação).
+    // Pedidos (BMG Services, secção 9): os pedidos e as avarias dos clientes; cada um trata-se no separador Pedidos do cliente.
+    id: "bmg-pedidos",
+    modulo: "bmg_crm",
+    to: "/bmg/pedidos",
+    icon: Inbox,
+    labelKey: "sidebar.bmgPedidos",
+    permissions: [],
+  },
+  {
+    // Tarefas (BMG Services, secção 10): as tarefas das rotinas e dos pedidos, e o ecrã «Atribuir técnico». Só a mãe atribui.
+    id: "bmg-tarefas",
+    modulo: "bmg_crm",
+    to: "/bmg/tarefas",
+    icon: ListChecks,
+    labelKey: "sidebar.bmgTarefas",
+    permissions: [],
+  },
+  {
+    // Agenda (secções 4.3 e 11.1): as tarefas por técnico e por dia. As subempresas só veem.
+    id: "bmg-agenda",
+    modulo: "bmg_tecnicos",
+    to: "/bmg/agenda",
+    icon: CalendarDays,
+    labelKey: "sidebar.bmgAgenda",
+    permissions: [],
+  },
+  {
+    // Pulse (secção 11.2): o ecrã do técnico, com check-in pela localização. Os técnicos são das subempresas.
+    id: "bmg-pulse",
+    modulo: "bmg_edificios_trabalho",
+    to: "/bmg/pulse",
+    icon: Smartphone,
+    labelKey: "sidebar.bmgPulse",
+    permissions: [],
+  },
+  {
+    // Overview (secção 11.4): o ecrã de cada técnico, o que está a fazer agora e onde fez check-in.
     id: "bmg-overview",
     modulo: "bmg_overview",
-    to: "/tecnicos",
+    to: "/bmg/overview",
     icon: Eye,
     labelKey: "sidebar.bmgOverview",
-    permissions: ["negocios.tecnicos.ver"],
-    adminOnly: true,
+    permissions: [],
   },
   {
     // Edifícios onde trabalham (subempresas): só os edifícios com ativos de que a empresa é responsável. Só leitura.

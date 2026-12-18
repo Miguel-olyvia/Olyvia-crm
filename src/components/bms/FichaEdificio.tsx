@@ -1,9 +1,10 @@
 // BMLar Beta: a ficha do edifício ou lugar (especificação, secções 5.3 e 5.4). Os ativos do edifício, dos três tipos (Equipamento,
 // Espaço, Posto), com os campos comuns e os de cada tipo. Na BMG Services edita-se; nas subempresas é só leitura e só aparecem os
-// ativos de que a empresa é a responsável (a RLS decide). O 3D e os técnicos com check-in chegam nas fases seguintes.
-import { useMemo, useState } from "react";
+// ativos de que a empresa é a responsável (a RLS decide). 18/12: o 3D do edifício (secção 7) por cima da lista; tocar num ativo
+// da lista mostra-o no 3D, e vice-versa. O boneco do técnico com check-in aparece junto ao ativo da tarefa em curso.
+import { useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { MapPin } from "lucide-react";
+import { Box, MapPin } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -13,11 +14,12 @@ import { useOrgContexto } from "@/hooks/useOrgContexto";
 import { useAtivos, useCliente, useEdificio, useGravarAtivo, useOrgAtivaBms, useRetirarAtivo, useSubempresas, type EmpresaGrupo } from "@/hooks/bms/useBms";
 import {
   CRITICIDADES, ESTADOS_ATIVO, NOME_ESTADO, NOME_TIPO, TIPOS_ATIVO, TIPOS_CHAO, USOS_ESPACO, empresaSugerida,
-  numeroOuNulo, ouNulo, type Ativo, type Criticidade, type EstadoAtivo, type TipoAtivo,
+  numeroInvalido, numeroOuNulo, ouNulo, type Ativo, type Criticidade, type EstadoAtivo, type TipoAtivo,
 } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { DialogoEdificio } from "./Clientes";
 import { BotaoPrincipal, BotaoSecundario, Cabecalho, Campo, Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "./pecas";
+import { Edificio3D } from "./tresd";
 
 const TOM_ESTADO: Record<EstadoAtivo, "ok" | "alerta" | "aviso" | "neutro"> = { ok: "ok", avaria: "alerta", reparacao: "aviso", fora_servico: "neutro" };
 
@@ -26,12 +28,19 @@ export function FichaEdificio() {
   const org = useOrgAtivaBms();
   const ehMae = useOrgContexto(org).tipoNegocio === "gestao_fm";
   const { data: edificio, isLoading, error } = useEdificio(id);
-  const { data: ativos, isLoading: aCarregarAtivos } = useAtivos(id);
+  const { data: ativos, isLoading: aCarregarAtivos, error: erroAtivos } = useAtivos(id);
   const { data: cliente } = useCliente(edificio?.cliente_id);
   const { data: empresas } = useSubempresas();
   const [filtro, setFiltro] = useState<TipoAtivo | "todos">("todos");
   const [aberto, setAberto] = useState<Ativo | "novo" | null>(null);
   const [editarEdificio, setEditarEdificio] = useState(false);
+  // O ativo escolhido no 3D (ou na lista, com «Ver no 3D»): os dois lados mostram o mesmo.
+  const [no3d, setNo3d] = useState<string | null>(null);
+  const zona3d = useRef<HTMLElement>(null);
+  const verNo3d = (id: string) => {
+    setNo3d(id);
+    zona3d.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const nomeEmpresa = useMemo(() => new Map((empresas ?? []).map((e) => [e.id, e.nome.replace(/\s*Beta$/, "")])), [empresas]);
   const visiveis = (ativos ?? []).filter((a) => filtro === "todos" || a.tipo === filtro);
@@ -82,6 +91,11 @@ export function FichaEdificio() {
         ))}
       </div>
 
+      <section ref={zona3d} className="scroll-mt-20 space-y-4" aria-labelledby="titulo-3d">
+        <h2 id="titulo-3d" className="text-2xl font-semibold">3D do edifício</h2>
+        <Edificio3D edificioId={edificio.id} podeEditar={podeEditar} ativoSelecionadoId={no3d} aoSelecionarAtivo={setNo3d} />
+      </section>
+
       <section className="space-y-4" aria-labelledby="titulo-ativos">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id="titulo-ativos" className="text-2xl font-semibold">Ativos</h2>
@@ -103,7 +117,7 @@ export function FichaEdificio() {
           </div>
         </div>
 
-        {aCarregarAtivos ? <Carregando /> : visiveis.length === 0 ? (
+        {aCarregarAtivos ? <Carregando /> : erroAtivos ? <ErroLeitura erro={erroAtivos} /> : visiveis.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {(ativos ?? []).length === 0 ? "Ainda não há ativos. Registam-se na visita de levantamento, depois do contrato." : "Nenhum ativo deste tipo."}
           </p>
@@ -114,14 +128,14 @@ export function FichaEdificio() {
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-border bg-card">
                   <tr>
-                    {["Código", "Nome", "Tipo", "Onde", "Responsável", "Contrato", "Criticidade", "Estado"].map((h) => (
+                    {["Código", "Nome", "Tipo", "Onde", "Responsável", "Contrato", "Criticidade", "Estado", "3D"].map((h) => (
                       <th key={h} scope="col" className="px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{h}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
                   {visiveis.map((a) => (
-                    <tr key={a.id} className="border-b border-border last:border-b-0 hover:bg-card">
+                    <tr key={a.id} aria-selected={no3d === a.id} className={cn("border-b border-border last:border-b-0 hover:bg-card", no3d === a.id && "bg-primary/10")}>
                       <td className="px-3 py-3 font-mono text-xs">{a.codigo}</td>
                       <td className="px-3 py-3">
                         <button type="button" onClick={() => setAberto(a)} className="min-h-11 text-left font-semibold underline-offset-4 hover:underline">
@@ -135,6 +149,17 @@ export function FichaEdificio() {
                       <td className="px-3 py-3">{a.incluido_contrato ? "Incluído" : "Fora"}</td>
                       <td className="px-3 py-3">{CRITICIDADES.find((c) => c.id === a.criticidade)?.nome}</td>
                       <td className="px-3 py-3"><Chip tom={TOM_ESTADO[a.estado]}>{NOME_ESTADO[a.estado]}</Chip></td>
+                      <td className="px-1 py-1">
+                        <button
+                          type="button"
+                          onClick={() => verNo3d(a.id)}
+                          aria-label={`Ver ${a.nome} no 3D`}
+                          aria-pressed={no3d === a.id}
+                          className={cn("inline-flex h-11 w-11 items-center justify-center transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary", no3d === a.id && "text-primary")}
+                        >
+                          <Box className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -143,8 +168,8 @@ export function FichaEdificio() {
             {/* Telemóvel: cartões */}
             <ul className="space-y-2 md:hidden">
               {visiveis.map((a) => (
-                <li key={a.id}>
-                  <button type="button" onClick={() => setAberto(a)} className="block min-h-11 w-full border border-border bg-card p-4 text-left">
+                <li key={a.id} className={cn("border border-border bg-card", no3d === a.id && "border-primary")}>
+                  <button type="button" onClick={() => setAberto(a)} className="block min-h-11 w-full p-4 text-left">
                     <span className="flex items-start justify-between gap-2">
                       <span className="min-w-0 break-words font-semibold">{a.nome}</span>
                       <Chip tom={TOM_ESTADO[a.estado]}>{NOME_ESTADO[a.estado]}</Chip>
@@ -153,6 +178,15 @@ export function FichaEdificio() {
                     <span className="mt-1 block text-xs text-muted-foreground">
                       {[NOME_TIPO[a.tipo], a.piso, a.empresa_responsavel_id ? nomeEmpresa.get(a.empresa_responsavel_id) : null, a.incluido_contrato ? "no contrato" : "fora do contrato"].filter(Boolean).join(" · ")}
                     </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => verNo3d(a.id)}
+                    aria-pressed={no3d === a.id}
+                    className="flex min-h-11 w-full items-center gap-2 border-t border-border px-4 text-xs font-semibold uppercase tracking-[0.14em] text-primary"
+                  >
+                    <Box className="h-4 w-4" aria-hidden="true" />
+                    {no3d === a.id ? "Está no 3D" : "Ver no 3D"}
                   </button>
                 </li>
               ))}
@@ -226,6 +260,14 @@ function DialogoAtivo({ ativo, edificioId, espacos, empresas, podeEditar, fechar
     e.preventDefault();
     setErro(null);
     if (!str("nome").trim()) return setErro("Escreve o nome do ativo.");
+    // Um número mal escrito não se grava como vazio em silêncio (apagaria o valor que lá estava).
+    const numericos: [string, string, boolean][] = [
+      ["pos_x", "posição X", true], ["pos_y", "posição Y", true], ["pos_z", "posição Z", true],
+      ["ano_instalacao", "ano de instalação", t === "equipamento"], ["area_m2", "área", t === "espaco"],
+      ["ocupacao", "ocupação", t === "espaco"], ["pessoas_por_turno", "pessoas por turno", t === "posto"],
+    ];
+    const mal = numericos.find(([k, , usa]) => usa && numeroInvalido(str(k)));
+    if (mal) return setErro(`O campo «${mal[1]}» leva só números.`);
     const ano = numeroOuNulo(str("ano_instalacao"));
     if (ano != null && (!Number.isInteger(ano) || ano < 1900 || ano > 2100)) return setErro("O ano de instalação não é válido.");
     const n = (k: string) => numeroOuNulo(str(k));

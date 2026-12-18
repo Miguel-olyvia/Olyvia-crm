@@ -1,0 +1,127 @@
+// BMLar Beta (18/12/2026): o que os ecrãs da operação partilham (tarefas, técnicos, ficheiros e a escrita com aviso).
+// Contrato de dados em lib/bms/tiposOperacao.ts e docs/bmg-services/beta-operacao-contrato.md.
+// Todas as chaves de leitura começam por ["bms", org, …]: uma escrita com useEscreverBms refaz todas as leituras da empresa ativa.
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { toast } from "@/hooks/use-toast";
+import { mensagemErro, useEscopoBms, useOrgAtivaBms } from "@/hooks/bms/useBms";
+import { BUCKET_BETA, type EstadoTarefa, type Tarefa, type TecnicoBeta } from "@/lib/bms/tiposOperacao";
+
+// As tabelas bmg_beta_* não estão nos tipos gerados da base.
+export const dbBms = supabase as any;
+export const CHAVE_BMS = "bms";
+
+/** Espera a consulta e lança o erro do PostgREST (para o react-query e o mensagemErro). */
+export async function lerBms<T>(consulta: PromiseLike<{ data: T | null; error: unknown }>): Promise<T> {
+  const { data, error } = await consulta;
+  if (error) throw error;
+  return data as T;
+}
+
+export interface FiltroTarefas {
+  edificioId?: string;
+  clienteId?: string;
+  tecnicoPessoaId?: string;
+  estados?: readonly EstadoTarefa[];
+  /** ISO (timestamptz): inicio_previsto >= de e < ate. */
+  de?: string;
+  ate?: string;
+}
+
+/**
+ * As tarefas que a empresa ativa vê: a mãe as da sua organização; uma subempresa as que lhe estão entregues
+ * (empresa_responsavel_id). Ordenadas pela hora prevista.
+ */
+export function useTarefas(filtro: FiltroTarefas = {}, opcoes: { ativo?: boolean; refazerMs?: number } = {}) {
+  const { org, ehMae, pronto } = useEscopoBms();
+  const { edificioId, clienteId, tecnicoPessoaId, estados, de, ate } = filtro;
+  return useQuery({
+    queryKey: [CHAVE_BMS, org, "tarefas", ehMae, edificioId ?? null, clienteId ?? null, tecnicoPessoaId ?? null, estados?.join(",") ?? null, de ?? null, ate ?? null],
+    enabled: pronto && (opcoes.ativo ?? true),
+    refetchInterval: opcoes.refazerMs,
+    queryFn: () => {
+      let q = dbBms.from("bmg_beta_tarefas").select("*").is("deleted_at", null).eq(ehMae ? "organization_id" : "empresa_responsavel_id", org);
+      if (edificioId) q = q.eq("edificio_id", edificioId);
+      if (clienteId) q = q.eq("cliente_id", clienteId);
+      if (tecnicoPessoaId) q = q.eq("tecnico_pessoa_id", tecnicoPessoaId);
+      if (estados?.length) q = q.in("estado", estados as string[]);
+      if (de) q = q.gte("inicio_previsto", de);
+      if (ate) q = q.lt("inicio_previsto", ate);
+      return lerBms<Tarefa[]>(q.order("inicio_previsto").limit(2000));
+    },
+  });
+}
+
+/** Os técnicos pela RPC bmg_beta_tecnicos: para a mãe os das três subempresas, para uma subempresa os seus. */
+export function useTecnicosBeta() {
+  const { org, pronto } = useEscopoBms();
+  return useQuery({
+    queryKey: [CHAVE_BMS, org, "tecnicos-beta"],
+    enabled: pronto,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const linhas = await lerBms<TecnicoBeta[] | null>(dbBms.rpc("bmg_beta_tecnicos", { p_org: org }));
+      return (linhas ?? []).slice().sort((a, b) => a.empresa_nome.localeCompare(b.empresa_nome, "pt") || a.nome.localeCompare(b.nome, "pt"));
+    },
+  });
+}
+
+/**
+ * Uma escrita (insert, update ou RPC) com aviso no fim e as leituras da empresa ativa refeitas.
+ * `ok` é o texto do aviso (ou uma função do resultado); com `null` não avisa.
+ */
+export function useEscreverBms<V, R>(fazer: (v: V, org: string) => Promise<R>, ok: string | null | ((r: R, v: V) => string)) {
+  const qc = useQueryClient();
+  const org = useOrgAtivaBms();
+  return useMutation<R, unknown, V>({
+    mutationFn: (v) => {
+      if (!org) throw new Error("Sem empresa ativa.");
+      return fazer(v, org);
+    },
+    onSuccess: async (r, v) => {
+      await qc.invalidateQueries({ queryKey: [CHAVE_BMS, org] });
+      if (ok) toast({ title: typeof ok === "function" ? ok(r, v) : ok });
+    },
+    onError: (e) => {
+      toast({ title: "Não foi possível gravar", description: mensagemErro(e), variant: "destructive" });
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------- ficheiros (bucket bmg-beta)
+
+/** Nome de ficheiro seguro para o caminho: sem acentos nem espaços, até 80 caracteres. */
+export function nomeSeguro(nome: string): string {
+  const limpo = nome.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "");
+  return (limpo || "ficheiro").slice(-80);
+}
+
+/** Carrega um ficheiro para o bucket privado do Beta e devolve o caminho gravado. */
+export async function carregarFicheiroBms(caminho: string, ficheiro: File | Blob, tipo?: string): Promise<string> {
+  const { error } = await supabase.storage.from(BUCKET_BETA).upload(caminho, ficheiro, { contentType: tipo ?? (ficheiro as File).type ?? undefined, upsert: false });
+  if (error) throw error;
+  return caminho;
+}
+
+/** Endereços temporários (1 hora) para mostrar ficheiros do bucket privado. Caminhos que falhem ficam de fora. */
+export async function enderecosAssinadosBms(caminhos: readonly string[]): Promise<Record<string, string>> {
+  if (!caminhos.length) return {};
+  const { data, error } = await supabase.storage.from(BUCKET_BETA).createSignedUrls(caminhos as string[], 3600);
+  if (error) throw error;
+  const mapa: Record<string, string> = {};
+  for (const linha of data ?? []) if (linha.path && linha.signedUrl) mapa[linha.path] = linha.signedUrl;
+  return mapa;
+}
+
+export function useEnderecosAssinados(caminhos: readonly string[]) {
+  const org = useOrgAtivaBms();
+  const chave = [...caminhos].sort().join("|");
+  return useQuery({
+    queryKey: [CHAVE_BMS, org, "ficheiros", chave],
+    enabled: !!org && caminhos.length > 0,
+    // Os endereços duram 1 hora: refazem-se aos 45 minutos, para uma ficha aberta muito tempo não ficar com fotos mortas.
+    staleTime: 40 * 60_000,
+    refetchInterval: 45 * 60_000,
+    queryFn: () => enderecosAssinadosBms(caminhos),
+  });
+}

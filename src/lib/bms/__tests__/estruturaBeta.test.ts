@@ -76,7 +76,18 @@ describe("menu das empresas Beta", () => {
     expect(rotaBloqueada("/catalogo/servicos", MAE)).toBeNull();
     expect(rotaBloqueada("/catalogo/produtos", MAE)).not.toBeNull();
     expect(rotaBloqueada("/equipas-obra", MAE)).toBeNull();
-    expect(rotaBloqueada("/tecnicos", FILHA)).toBeNull();
+    // 18/12: o Overview do Beta é /bmg/overview (o ecrã «Técnicos» da Mudelar, /tecnicos, fica fechado nas empresas Beta).
+    expect(rotaBloqueada("/bmg/overview", FILHA)).toBeNull();
+    expect(rotaBloqueada("/tecnicos", FILHA)).not.toBeNull();
+    // A operação: Pedidos e Tarefas só na mãe; Agenda nas quatro; Pulse nas subempresas (os técnicos são delas).
+    expect(rotaBloqueada("/bmg/pedidos", MAE)).toBeNull();
+    expect(rotaBloqueada("/bmg/tarefas", MAE)).toBeNull();
+    expect(rotaBloqueada("/bmg/pedidos", FILHA)).not.toBeNull();
+    expect(rotaBloqueada("/bmg/tarefas", FILHA)).not.toBeNull();
+    expect(rotaBloqueada("/bmg/agenda", MAE)).toBeNull();
+    expect(rotaBloqueada("/bmg/agenda", FILHA)).toBeNull();
+    expect(rotaBloqueada("/bmg/pulse", FILHA)).toBeNull();
+    expect(rotaBloqueada("/bmg/pulse", MAE)).not.toBeNull();
     expect(rotaBloqueada("/cerebro", MAE)).not.toBeNull();
   });
 });

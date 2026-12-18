@@ -1,0 +1,496 @@
+// BMLar Beta (18/12/2026): as regras do 3D do edifício (especificação, secções 7.3, 9.2 e 11.2). Puras e testadas; não importam three.
+// Sem modelo (.glb) do levantamento, «inventamos» o interior a partir dos ativos: um piso por nível, as divisões (ativos «espaço»)
+// numa grelha determinística pela área, os equipamentos e os postos dentro do seu espaço ou junto às paredes do piso.
+//
+// CONVENÇÃO DAS POSIÇÕES (colunas pos_x, pos_y, pos_z de bmg_beta_ativos), em metros:
+//  - x e z no plano do piso, a contar do canto da laje (x = 0, z = 0): x para a direita, z para a frente (para quem entra);
+//  - y = altura acima do chão desse piso (0 = pousado no chão);
+//  - o piso é o da coluna `piso` do ativo (a posição não muda o piso);
+//  - num espaço, a posição é o centro da divisão. Sem pos_x ou sem pos_z, a posição é a automática (esta planta).
+import type { Ativo, EstadoAtivo, TipoAtivo } from "@/lib/bms/tipos";
+import type { Levantamento, Tarefa, TipoLevantamento } from "@/lib/bms/tiposOperacao";
+
+/** Altura de um piso (laje a laje) e o afastamento extra entre pisos na vista «Todos». */
+export const ALTURA_PISO = 3.2;
+export const AFASTAMENTO_TODOS = 1.6;
+/** A área de um espaço sem área indicada, e os limites (para uma área absurda não estragar a planta). */
+export const AREA_POR_OMISSAO = 16;
+const AREA_MIN = 4;
+const AREA_MAX = 400;
+const MARGEM = 1;
+const CORREDOR = 1.2;
+/** O limite de tamanho do bucket bmg-beta (file_size_limit): acima disto o ficheiro não se carrega. */
+export const LIMITE_AVISO_BYTES = 200 * 1024 * 1024;
+
+export type AtivoPlanta = Pick<
+  Ativo,
+  "id" | "codigo" | "nome" | "tipo" | "categoria" | "subcategoria" | "piso" | "espaco_id" | "pos_x" | "pos_y" | "pos_z" | "area_m2" | "estado"
+> & { tipo_posto?: Ativo["tipo_posto"] };
+
+export type Forma = "espaco" | "avac" | "elevador" | "quadro" | "extintor" | "ups" | "caixa" | "balcao";
+
+// ---------------------------------------------------------------------------------------------------------------- pisos
+
+const semAcentos = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+const ORDINAIS: Record<string, number> = {
+  primeiro: 1, segundo: 2, terceiro: 3, quarto: 4, quinto: 5, sexto: 6, setimo: 7, oitavo: 8, nono: 9, decimo: 10,
+};
+
+/**
+ * O nível de um piso escrito à mão: «RC», «r/c», «Rés-do-chão», «0» → 0; «Cave» → -1; «Cave 2», «-2» → -2; «1.º andar», «Piso 1»,
+ * «primeiro» → 1; «Sobreloja», «Mezanino» → 0,5; «Sótão» → 98; «Cobertura», «Terraço» → 99. Texto que não se percebe → null.
+ */
+export function nivelDoPiso(texto: string | null | undefined): number | null {
+  if (texto == null) return null;
+  const t = semAcentos(texto);
+  if (t === "") return null;
+  const cave = /\b(cave|subcave|garagem|parque|subsolo|sub-solo)\b/.test(t) || /^c\s*-?\d+$/.test(t);
+  const num = t.match(/-?\d+(?:[.,]\d+)?/);
+  if (num) {
+    const n = Number(num[0].replace(",", "."));
+    if (Number.isFinite(n)) return cave && n > 0 ? -n : n;
+  }
+  if (/\bsubcave\b/.test(t)) return -2;
+  if (cave) return -1;
+  if (/^r\s*[/.\-]?\s*c\b|^rc$|\bres[\s-]*do[\s-]*chao\b|\bterreo\b|\bentrada\b|\bpiso terreo\b/.test(t)) return 0;
+  if (/\b(sobreloja|mezanino|mezzanine)\b/.test(t)) return 0.5;
+  if (/\b(sotao|aguas furtadas)\b/.test(t)) return 98;
+  if (/\b(cobertura|terraco|telhado|rooftop)\b/.test(t)) return 99;
+  for (const [palavra, n] of Object.entries(ORDINAIS)) if (new RegExp(`\\b${palavra}\\b`).test(t)) return n;
+  return null;
+}
+
+export const CHAVE_SEM_PISO = "sem-piso";
+
+/** A chave do piso: o mesmo nível junta-se («RC» e «0»); texto desconhecido junta-se por texto normalizado; vazio → sem piso. */
+export function chaveDoPiso(texto: string | null | undefined): string {
+  const n = nivelDoPiso(texto);
+  if (n != null) return `n:${n}`;
+  const t = semAcentos(texto ?? "").replace(/\s+/g, " ");
+  return t === "" ? CHAVE_SEM_PISO : `t:${t}`;
+}
+
+export interface PisoOrdenado {
+  chave: string;
+  nome: string;
+  nivel: number | null;
+}
+
+/** Os pisos distintos, de baixo para cima: os de nível conhecido por nível, depois os de texto (por ordem alfabética), e «Sem piso» no fim. */
+export function ordenarPisos(valores: readonly (string | null | undefined)[]): PisoOrdenado[] {
+  const nomes = new Map<string, Map<string, number>>();
+  for (const v of valores) {
+    const chave = chaveDoPiso(v);
+    const nome = (v ?? "").trim() || "Sem piso";
+    const m = nomes.get(chave) ?? new Map<string, number>();
+    m.set(nome, (m.get(nome) ?? 0) + 1);
+    nomes.set(chave, m);
+  }
+  const pisos: PisoOrdenado[] = [...nomes.entries()].map(([chave, m]) => {
+    // o nome mais usado; empate: o primeiro pela ordem dos caracteres («RC» antes de «rc»; determinístico)
+    const nome = [...m.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))[0]![0];
+    return { chave, nome, nivel: chave.startsWith("n:") ? Number(chave.slice(2)) : null };
+  });
+  const peso = (p: PisoOrdenado) => (p.chave === CHAVE_SEM_PISO ? 2 : p.nivel == null ? 1 : 0);
+  return pisos.sort((a, b) => peso(a) - peso(b) || (a.nivel ?? 0) - (b.nivel ?? 0) || a.nome.localeCompare(b.nome, "pt", { numeric: true }));
+}
+
+// ---------------------------------------------------------------------------------------------------------------- formas
+
+/** A forma de um equipamento pela categoria (e subcategoria e nome, se a categoria não disser). */
+export function formaDoAtivo(a: Pick<AtivoPlanta, "tipo" | "categoria" | "subcategoria" | "nome">): Forma {
+  if (a.tipo === "espaco") return "espaco";
+  if (a.tipo === "posto") return "balcao";
+  const t = semAcentos([a.categoria, a.subcategoria, a.nome].filter(Boolean).join(" "));
+  if (/elevador|ascensor|monta[\s-]?cargas|escada rolante/.test(t)) return "elevador";
+  if (/avac|ar condicionado|climatiz|chiller|\buta\b|\bvrv\b|\bvrf\b|bomba de calor|ventila|split|fan[\s-]?coil|caldeira/.test(t)) return "avac";
+  if (/extint|incendio|carretel|\bria\b|boca de inc|sprinkler/.test(t)) return "extintor";
+  if (/\bups\b|gerador|bateria|no[\s-]?break/.test(t)) return "ups";
+  if (/quadro|eletric|\bqe\b|\bqgbt\b|disjunt|contador/.test(t)) return "quadro";
+  return "caixa";
+}
+
+/** Largura (x), profundidade (z) e altura (y) de cada forma, em metros. */
+export const MEDIDAS: Record<Exclude<Forma, "espaco">, { larg: number; prof: number; alt: number }> = {
+  avac: { larg: 1.2, prof: 0.8, alt: 1.0 },
+  elevador: { larg: 1.6, prof: 1.6, alt: 2.7 },
+  quadro: { larg: 0.8, prof: 0.25, alt: 1.8 },
+  extintor: { larg: 0.3, prof: 0.3, alt: 0.6 },
+  ups: { larg: 0.6, prof: 0.8, alt: 1.2 },
+  caixa: { larg: 0.6, prof: 0.6, alt: 0.9 },
+  balcao: { larg: 1.8, prof: 0.6, alt: 1.05 },
+};
+
+// ---------------------------------------------------------------------------------------------------------------- semente
+
+/** Hash FNV-1a de 32 bits: a mesma semente dá sempre o mesmo número (nada de Math.random). */
+export function hashTexto(t: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < t.length; i++) {
+    h ^= t.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+/** Um número entre 0 e 1 fixo para a semente. */
+const fracao = (semente: string) => hashTexto(semente) / 0xffffffff;
+
+const ordemEstavel = (a: AtivoPlanta, b: AtivoPlanta) =>
+  (a.codigo ?? "").localeCompare(b.codigo ?? "", "pt", { numeric: true }) || a.nome.localeCompare(b.nome, "pt", { numeric: true }) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+
+// ---------------------------------------------------------------------------------------------------------------- planta
+
+export interface ColocacaoAtivo {
+  id: string;
+  piso: string; // chave do piso
+  tipo: TipoAtivo;
+  forma: Forma;
+  /** Centro no plano do piso (convenção no topo do ficheiro). */
+  x: number;
+  z: number;
+  /** Altura da base acima do chão do piso. */
+  y: number;
+  larg: number;
+  prof: number;
+  alt: number;
+  /** true = posição calculada aqui; false = a gravada no ativo (pos_x, pos_z). */
+  automatica: boolean;
+  /** Estado que pede marcador de alerta (com texto). */
+  alerta: boolean;
+}
+
+export interface PisoPlanta extends PisoOrdenado {
+  indice: number;
+  /** A entrada do piso (meio da parede da frente, um metro para dentro). */
+  entrada: { x: number; z: number };
+  ids: string[];
+}
+
+export interface Planta {
+  /** De baixo para cima. */
+  pisos: PisoPlanta[];
+  /** A laje (igual em todos os pisos), em metros. */
+  largura: number;
+  profundidade: number;
+  /** O piso térreo (nível 0; senão o mais baixo com nível ≥ 0; senão o primeiro). */
+  terreo: string | null;
+  porAtivo: Record<string, ColocacaoAtivo>;
+}
+
+export const ESTADOS_ALERTA: readonly EstadoAtivo[] = ["avaria", "reparacao", "fora_servico"];
+export const temAlerta = (estado: EstadoAtivo | null | undefined) => !!estado && ESTADOS_ALERTA.includes(estado);
+
+/** A posição gravada do ativo, se tiver x e z (y vazio = no chão). */
+export function posicaoGravada(a: Pick<AtivoPlanta, "pos_x" | "pos_y" | "pos_z">): { x: number; y: number; z: number } | null {
+  if (a.pos_x == null || a.pos_z == null || !Number.isFinite(Number(a.pos_x)) || !Number.isFinite(Number(a.pos_z))) return null;
+  const y = a.pos_y == null || !Number.isFinite(Number(a.pos_y)) ? 0 : Number(a.pos_y);
+  return { x: Number(a.pos_x), y, z: Number(a.pos_z) };
+}
+
+/** O piso efetivo: o do ativo; sem piso, o do espaço onde está. */
+function pisoEfetivo(a: AtivoPlanta, porId: Map<string, AtivoPlanta>): string | null {
+  if ((a.piso ?? "").trim() !== "") return a.piso;
+  const e = a.espaco_id ? porId.get(a.espaco_id) : undefined;
+  return e && (e.piso ?? "").trim() !== "" ? e.piso : a.piso;
+}
+
+interface Retangulo { id: string; x0: number; z0: number; larg: number; prof: number }
+
+/** Arruma os espaços de um piso em prateleiras (linhas), da esquerda para a direita, com corredores entre eles. */
+function arrumarEspacos(espacos: AtivoPlanta[], larguraAlvo: number): { rets: Retangulo[]; larg: number; prof: number } {
+  const rets: Retangulo[] = [];
+  let x = MARGEM, z = MARGEM, fundoLinha = 0, maxX = 0;
+  for (const e of espacos) {
+    const area = Math.min(AREA_MAX, Math.max(AREA_MIN, Number(e.area_m2) > 0 ? Number(e.area_m2) : AREA_POR_OMISSAO));
+    const proporcao = 1 + fracao(`${e.codigo ?? ""}|${e.id}`) * 0.6; // 1 a 1,6: divisões um pouco diferentes, sempre as mesmas
+    const larg = Math.round(Math.sqrt(area * proporcao) * 10) / 10;
+    const prof = Math.round((area / larg) * 10) / 10;
+    if (x > MARGEM && x + larg > larguraAlvo + MARGEM) { x = MARGEM; z += fundoLinha + CORREDOR; fundoLinha = 0; }
+    rets.push({ id: e.id, x0: x, z0: z, larg, prof });
+    x += larg + CORREDOR;
+    maxX = Math.max(maxX, x - CORREDOR);
+    fundoLinha = Math.max(fundoLinha, prof);
+  }
+  return { rets, larg: rets.length ? maxX + MARGEM : 0, prof: rets.length ? z + fundoLinha + MARGEM : 0 };
+}
+
+/** Lugares ao longo das paredes de um retângulo (por dentro), a partir da parede do fundo, no sentido dos ponteiros do relógio. */
+function lugaresNoPerimetro(x0: number, z0: number, larg: number, prof: number, n: number, recuo: number, passo: number): { x: number; z: number }[] {
+  const out: { x: number; z: number }[] = [];
+  let r = recuo;
+  while (out.length < n) {
+    const a = x0 + r, b = z0 + r, c = x0 + larg - r, d = z0 + prof - r;
+    if (c - a < 0.5 || d - b < 0.5) {
+      // não cabe mais: empilha no centro, em espiral apertada (raro; só com muitos equipamentos num piso pequeno)
+      const k = out.length;
+      out.push({ x: x0 + larg / 2 + (k % 5) * 0.7 - 1.4, z: z0 + prof / 2 + Math.floor(k / 5) * 0.7 });
+      continue;
+    }
+    const lados: [number, number, number, number][] = [[a, b, c, b], [c, b, c, d], [c, d, a, d], [a, d, a, b]];
+    for (const [xa, za, xb, zb] of lados) {
+      const comp = Math.hypot(xb - xa, zb - za);
+      const quantos = Math.max(1, Math.floor(comp / passo));
+      for (let i = 0; i < quantos && out.length < n; i++) {
+        const t = (i + 0.5) / quantos;
+        out.push({ x: xa + (xb - xa) * t, z: za + (zb - za) * t });
+      }
+      if (out.length >= n) break;
+    }
+    r += passo;
+  }
+  return out;
+}
+
+/** Lugares numa grelha dentro de um retângulo (para os equipamentos e postos de um espaço). */
+function lugaresNaGrelha(r: Retangulo, n: number): { x: number; z: number }[] {
+  const cols = Math.max(1, Math.ceil(Math.sqrt(n * (r.larg / Math.max(0.1, r.prof)))));
+  const linhas = Math.max(1, Math.ceil(n / cols));
+  const out: { x: number; z: number }[] = [];
+  for (let i = 0; i < n; i++) {
+    const c = i % cols, l = Math.floor(i / cols);
+    out.push({ x: r.x0 + (r.larg * (c + 0.5)) / cols, z: r.z0 + (r.prof * (l + 0.5)) / linhas });
+  }
+  return out;
+}
+
+export interface OpcoesPlanta {
+  /** Posições ainda não gravadas (modo «Mover ativos»): sobrepõem-se à gravada e à automática. */
+  provisorias?: Readonly<Record<string, { x: number; z: number; y?: number } | null>>;
+}
+
+/**
+ * A planta determinística: o mesmo conjunto de ativos dá sempre a mesma planta (ordem pelo código, nome e id; proporções pela
+ * semente do id). Posições gravadas ganham à automática; a provisória ganha a ambas (`null` provisório = repor a automática).
+ */
+export function gerarPlanta(ativos: readonly AtivoPlanta[], opcoes: OpcoesPlanta = {}): Planta {
+  const provisorias = opcoes.provisorias ?? {};
+  const porId = new Map(ativos.map((a) => [a.id, a]));
+  const pisoDe = new Map(ativos.map((a) => [a.id, chaveDoPiso(pisoEfetivo(a, porId))]));
+  const ordenados = ordenarPisos(ativos.map((a) => pisoEfetivo(a, porId)));
+  const ordemTodos = [...ativos].sort(ordemEstavel);
+
+  const posFinal = (a: AtivoPlanta): { x: number; y: number; z: number } | null => {
+    if (Object.prototype.hasOwnProperty.call(provisorias, a.id)) {
+      const p = provisorias[a.id];
+      return p ? { x: p.x, z: p.z, y: p.y ?? 0 } : null;
+    }
+    return posicaoGravada(a);
+  };
+
+  // 1. os espaços de cada piso, arrumados; a laje é a maior de todas (o edifício tem a mesma planta em todos os pisos)
+  const espacosPorPiso = new Map<string, AtivoPlanta[]>();
+  for (const a of ordemTodos) if (a.tipo === "espaco") {
+    const k = pisoDe.get(a.id)!;
+    espacosPorPiso.set(k, [...(espacosPorPiso.get(k) ?? []), a]);
+  }
+  const areaMax = Math.max(0, ...[...espacosPorPiso.values()].map((l) => l.reduce((s, e) => s + Math.min(AREA_MAX, Math.max(AREA_MIN, Number(e.area_m2) > 0 ? Number(e.area_m2) : AREA_POR_OMISSAO)), 0)));
+  const larguraAlvo = Math.max(12, Math.sqrt(areaMax) * 1.35);
+  const arrumados = new Map<string, Retangulo[]>();
+  let largura = 14, profundidade = 10;
+  for (const [k, lista] of espacosPorPiso) {
+    const r = arrumarEspacos(lista, larguraAlvo);
+    arrumados.set(k, r.rets);
+    largura = Math.max(largura, r.larg);
+    profundidade = Math.max(profundidade, r.prof);
+  }
+  // pisos só com equipamentos: a laje cresce para caberem junto às paredes (um lugar a cada 1,4 m)
+  for (const p of ordenados) {
+    const n = ordemTodos.filter((a) => a.tipo !== "espaco" && pisoDe.get(a.id) === p.chave).length;
+    const perimetro = 2 * (largura + profundidade - 2.4);
+    if (n * 1.4 > perimetro * 1.5) {
+      const lado = Math.sqrt(n) * 1.6 + 4;
+      largura = Math.max(largura, lado);
+      profundidade = Math.max(profundidade, lado * 0.7);
+    }
+  }
+  largura = Math.round(largura * 10) / 10;
+  profundidade = Math.round(profundidade * 10) / 10;
+  // centra a arrumação de cada piso na laje comum
+  for (const rets of arrumados.values()) {
+    const mx = Math.max(...rets.map((r) => r.x0 + r.larg)) + MARGEM, mz = Math.max(...rets.map((r) => r.z0 + r.prof)) + MARGEM;
+    const dx = Math.max(0, (largura - mx) / 2), dz = Math.max(0, (profundidade - mz) / 2);
+    for (const r of rets) { r.x0 += dx; r.z0 += dz; }
+  }
+
+  const porAtivo: Record<string, ColocacaoAtivo> = {};
+  const retPorEspaco = new Map<string, Retangulo>();
+  for (const rets of arrumados.values()) for (const r of rets) {
+    const a = porId.get(r.id)!;
+    const p = posFinal(a);
+    const ret = p ? { ...r, x0: p.x - r.larg / 2, z0: p.z - r.prof / 2 } : r;
+    retPorEspaco.set(r.id, ret);
+    porAtivo[r.id] = {
+      id: r.id, piso: pisoDe.get(r.id)!, tipo: "espaco", forma: "espaco",
+      x: ret.x0 + ret.larg / 2, z: ret.z0 + ret.prof / 2, y: 0, larg: ret.larg, prof: ret.prof, alt: 0,
+      automatica: !p, alerta: temAlerta(a.estado),
+    };
+  }
+
+  // 2. equipamentos e postos: no seu espaço (se for do mesmo piso), senão junto às paredes (postos: perto da entrada)
+  const dentro = new Map<string, AtivoPlanta[]>();
+  const naParede = new Map<string, AtivoPlanta[]>();
+  const naEntrada = new Map<string, AtivoPlanta[]>();
+  for (const a of ordemTodos) {
+    if (a.tipo === "espaco") continue;
+    const k = pisoDe.get(a.id)!;
+    const e = a.espaco_id ? porId.get(a.espaco_id) : undefined;
+    if (e && e.tipo === "espaco" && pisoDe.get(e.id) === k && retPorEspaco.has(e.id)) dentro.set(e.id, [...(dentro.get(e.id) ?? []), a]);
+    else if (a.tipo === "posto") naEntrada.set(k, [...(naEntrada.get(k) ?? []), a]);
+    else naParede.set(k, [...(naParede.get(k) ?? []), a]);
+  }
+  const colocar = (a: AtivoPlanta, auto: { x: number; z: number }) => {
+    const forma = formaDoAtivo(a);
+    const m = MEDIDAS[forma as Exclude<Forma, "espaco">];
+    const p = posFinal(a);
+    porAtivo[a.id] = {
+      id: a.id, piso: pisoDe.get(a.id)!, tipo: a.tipo, forma,
+      x: p ? p.x : auto.x, z: p ? p.z : auto.z, y: p ? p.y : 0, larg: m.larg, prof: m.prof, alt: m.alt,
+      automatica: !p, alerta: temAlerta(a.estado),
+    };
+  };
+  for (const [espacoId, lista] of dentro) {
+    const r = retPorEspaco.get(espacoId)!;
+    const inner: Retangulo = { id: espacoId, x0: r.x0 + 0.5, z0: r.z0 + 0.5, larg: Math.max(0.4, r.larg - 1), prof: Math.max(0.4, r.prof - 1) };
+    lugaresNaGrelha(inner, lista.length).forEach((l, i) => colocar(lista[i]!, l));
+  }
+  for (const lista of naParede.values()) {
+    lugaresNoPerimetro(0, 0, largura, profundidade, lista.length, 0.6, 1.4).forEach((l, i) => colocar(lista[i]!, l));
+  }
+  for (const [, lista] of naEntrada) {
+    // à frente, ao meio, dois metros para dentro; vários lado a lado
+    lista.forEach((a, i) => colocar(a, { x: largura / 2 + (i - (lista.length - 1) / 2) * 2.4, z: profundidade - 2 }));
+  }
+
+  const pisos: PisoPlanta[] = ordenados.map((p, indice) => ({
+    ...p, indice,
+    entrada: { x: largura / 2, z: profundidade - 1 },
+    ids: ordemTodos.filter((a) => pisoDe.get(a.id) === p.chave).map((a) => a.id),
+  }));
+  const terreo = pisos.find((p) => p.nivel === 0) ?? pisos.find((p) => p.nivel != null && p.nivel >= 0) ?? pisos[0] ?? null;
+  return { pisos, largura, profundidade, terreo: terreo?.chave ?? null, porAtivo };
+}
+
+/** A altura (y do mundo) do chão de um piso: na vista «Todos» os pisos afastam-se um pouco. */
+export const alturaDoPiso = (indice: number, todos: boolean) => indice * (ALTURA_PISO + (todos ? AFASTAMENTO_TODOS : 0));
+
+// ---------------------------------------------------------------------------------------------------------------- boneco do técnico
+
+export interface BonecoPlanta {
+  tarefaId: string;
+  piso: string;
+  x: number;
+  z: number;
+  etiqueta: string;
+}
+
+/** «10:12» na hora de Lisboa. */
+export function horaLisboa(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("pt-PT", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Europe/Lisbon" }).format(d);
+}
+
+/**
+ * Onde fica o boneco de cada tarefa em curso (secção 11.2, ponto 5; não se segue a posição real): junto ao ativo da tarefa
+ * (num espaço, dentro dele; num equipamento ou posto, à frente dele); sem ativo (ou ativo que não está na planta), à entrada do
+ * piso térreo. Vários no mesmo sítio ficam lado a lado.
+ */
+export function bonecosDasTarefas(tarefas: readonly Pick<Tarefa, "id" | "ativo_id" | "estado" | "tecnico_nome" | "checkin_em" | "inicio_previsto">[], planta: Planta): BonecoPlanta[] {
+  const out: BonecoPlanta[] = [];
+  const ocupados = new Map<string, number>();
+  const ordem = [...tarefas].filter((t) => t.estado === "em_curso").sort((a, b) => (a.id < b.id ? -1 : 1));
+  for (const t of ordem) {
+    const c = t.ativo_id ? planta.porAtivo[t.ativo_id] : undefined;
+    let piso: string, x: number, z: number;
+    if (c) {
+      piso = c.piso;
+      if (c.tipo === "espaco") { x = c.x - c.larg / 4; z = c.z + c.prof / 4; }
+      else { x = c.x; z = Math.min(planta.profundidade - 0.3, c.z + c.prof / 2 + 0.5); }
+    } else {
+      const p = planta.pisos.find((q) => q.chave === planta.terreo);
+      if (!p) continue;
+      piso = p.chave; x = p.entrada.x; z = p.entrada.z;
+    }
+    const sitio = `${piso}|${x.toFixed(1)}|${z.toFixed(1)}`;
+    const k = ocupados.get(sitio) ?? 0;
+    ocupados.set(sitio, k + 1);
+    const desde = horaLisboa(t.checkin_em ?? t.inicio_previsto);
+    out.push({
+      tarefaId: t.id, piso, x: x + (k % 2 === 0 ? 1 : -1) * Math.ceil(k / 2) * 0.7, z,
+      etiqueta: `${(t.tecnico_nome ?? "").trim() || "Técnico"}${desde ? ` · desde as ${desde}` : ""}`,
+    });
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------- levantamento
+
+/** O que o bucket bmg-beta aceita (migração 20270168000000: allowed_mime_types), pela extensão. */
+const MIME_POR_EXTENSAO: Record<string, string> = {
+  glb: "model/gltf-binary",
+  mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", qt: "video/quicktime", webm: "video/webm",
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", heic: "image/heic", heif: "image/heif",
+};
+const MIMES_ACEITES = new Set(Object.values(MIME_POR_EXTENSAO));
+/** Para dizer à pessoa o que se aceita. */
+export const FORMATOS_ACEITES = "vídeo MP4, MOV ou WebM; fotos JPG, PNG, WebP ou HEIC; modelo 3D .glb";
+/** O atributo `accept` do campo de ficheiro. */
+export const ACCEPT_LEVANTAMENTO = [...Object.keys(MIME_POR_EXTENSAO).map((e) => `.${e}`), ...MIMES_ACEITES].join(",");
+
+/**
+ * O tipo de conteúdo a mandar ao bucket, ou null se o bucket o recusa. O .glb vai sempre como model/gltf-binary (o browser dá-lhe
+ * tipo vazio); sem tipo do browser, vale a extensão.
+ */
+export function mimeDoFicheiro(nome: string, mime: string | null | undefined): string | null {
+  const ext = (nome.match(/\.([a-z0-9]+)$/i)?.[1] ?? "").toLowerCase();
+  if (ext === "glb") return "model/gltf-binary";
+  const m = (mime ?? "").toLowerCase();
+  if (MIMES_ACEITES.has(m)) return m;
+  if (m === "" || m === "application/octet-stream") return MIME_POR_EXTENSAO[ext] ?? null;
+  return null;
+}
+
+/** O tipo do levantamento pelo ficheiro: .glb → modelo; vídeo → video; imagem → foto; o que o bucket não aceita → null. */
+export function tipoLevantamentoDoFicheiro(nome: string, mime: string | null | undefined): TipoLevantamento | null {
+  const m = mimeDoFicheiro(nome, mime);
+  if (!m) return null;
+  if (m === "model/gltf-binary") return "modelo";
+  return m.startsWith("video/") ? "video" : "foto";
+}
+
+/** O modelo 3D em uso: o levantamento «modelo» mais recente. */
+export function modeloMaisRecente<T extends Pick<Levantamento, "tipo" | "created_at">>(lista: readonly T[] | null | undefined): T | null {
+  let melhor: T | null = null;
+  for (const l of lista ?? []) if (l.tipo === "modelo" && (!melhor || l.created_at > melhor.created_at)) melhor = l;
+  return melhor;
+}
+
+/** «350 MB», «1,2 GB», «830 kB». */
+export function tamanhoLegivel(bytes: number | null | undefined): string {
+  if (bytes == null || !Number.isFinite(bytes)) return "";
+  const f = (n: number, casas: number) => n.toLocaleString("pt-PT", { maximumFractionDigits: casas });
+  if (bytes >= 1024 ** 3) return `${f(bytes / 1024 ** 3, 1)} GB`;
+  if (bytes >= 1024 ** 2) return `${f(bytes / 1024 ** 2, bytes >= 100 * 1024 ** 2 ? 0 : 1)} MB`;
+  if (bytes >= 1024) return `${f(bytes / 1024, 0)} kB`;
+  return `${bytes} B`;
+}
+
+/** «18 de dezembro de 2026, 10:12» (hora de Lisboa). */
+export function dataPorExtenso(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const dia = new Intl.DateTimeFormat("pt-PT", { day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Lisbon" }).format(d);
+  return `${dia}, ${horaLisboa(iso)}`;
+}
+
+/** O caminho no bucket de um ficheiro do levantamento (contrato: `{org}/edificios/{edificio}/levantamento/{uuid}-{nome}`). */
+export const caminhoLevantamento = (org: string, edificioId: string, uuid: string, nomeSeguroFicheiro: string) =>
+  `${org}/edificios/${edificioId}/levantamento/${uuid}-${nomeSeguroFicheiro}`;
+
+/** A leitura falhou porque a tabela ainda não existe na base (migração por aplicar): 42P01 (Postgres) ou PGRST205 (PostgREST). */
+export function tabelaEmFalta(e: unknown): boolean {
+  const code = (e as { code?: string } | null)?.code;
+  return code === "42P01" || code === "PGRST205";
+}

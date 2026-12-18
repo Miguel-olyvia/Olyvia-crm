@@ -482,13 +482,24 @@ const App = () => (
                         <Route path="/bmg/pipeline" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="pipeline" ecra="pipeline" /></ProtectedRoute>} />
                         <Route path="/bmg/clientes" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="clientes" ecra="clientes" /></ProtectedRoute>} />
                         <Route path="/bmg/clientes/:id" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="cliente" ecra="cliente" /></ProtectedRoute>} />
+                        {/* 18/12: Pedidos (secção 9) e Tarefas com «Atribuir técnico» (secção 10): só a BMG Services. */}
+                        <Route path="/bmg/pedidos" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="pedidos" ecra="pedidos" /></ProtectedRoute>} />
+                        <Route path="/bmg/tarefas" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="tarefas" ecra="tarefas" /></ProtectedRoute>} />
                       </Route>
                       <Route path="/bmg/edificios/:id" element={<GuardaModuloBmgAlgum modulos={["bmg_crm", "bmg_edificios_trabalho"]}><ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]}><Bms key="edificio" ecra="edificio" /></ProtectedRoute></GuardaModuloBmgAlgum>} />
                       <Route element={<GuardaModuloBmg modulo="bmg_edificios_trabalho"><Outlet /></GuardaModuloBmg>}>
                         <Route path="/bmg/edificios" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]}><Bms key="edificios" ecra="edificios" /></ProtectedRoute>} />
+                        {/* 18/12: Pulse (secção 11.2), o ecrã do técnico com check-in pela localização. Os técnicos são das subempresas. */}
+                        <Route path="/bmg/pulse" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]}><Bms key="pulse" ecra="pulse" /></ProtectedRoute>} />
                       </Route>
                       <Route element={<GuardaModuloBmg modulo="bmg_tecnicos"><Outlet /></GuardaModuloBmg>}>
                         <Route path="/bmg/tecnicos" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]}><Bms key="tecnicos" ecra="tecnicos" /></ProtectedRoute>} />
+                        {/* 18/12: Agenda por técnico e por dia (secções 4.3 e 11.1); as subempresas só veem. */}
+                        <Route path="/bmg/agenda" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]}><Bms key="agenda" ecra="agenda" /></ProtectedRoute>} />
+                      </Route>
+                      <Route element={<GuardaModuloBmg modulo="bmg_overview"><Outlet /></GuardaModuloBmg>}>
+                        {/* 18/12: Overview (secção 11.4): o ecrã de cada técnico, o que faz agora e onde fez check-in. */}
+                        <Route path="/bmg/overview" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]}><Bms key="overview" ecra="overview" /></ProtectedRoute>} />
                       </Route>
                       <Route path="/purchase-orders" element={INVENTARIO_NOVO_ATIVO ? <RedirecionarParaSeparador /> : <ProtectedRoute permission="purchase_orders.view"><PurchaseOrders /></ProtectedRoute>} />
                       {/* Receção por código (Fase 2): permissão própria receiving.view (categoria 'receiving'). O servidor exige ainda purchase_orders.view OU .receive para consultar (rpc_receiving_lookup) e receiving.receive + purchase_orders.receive + inventory.edit para receber (can_receive / rpc_receive_by_code); sem isso o ecrã fica em modo consulta. */}

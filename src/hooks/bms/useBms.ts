@@ -19,18 +19,36 @@ export const useOrgAtivaBms = (): string | null => useCompany().activeCompany?.i
  * das cinco); o ecrã mostra só o da empresa ativa: a mãe (gestao_fm) os seus clientes, edifícios e ativos; uma subempresa só os
  * ativos de que é responsável e os edifícios onde os tem.
  */
-function useEscopoBms(): { org: string | null; ehMae: boolean; pronto: boolean } {
+export function useEscopoBms(): { org: string | null; ehMae: boolean; pronto: boolean } {
   const org = useOrgAtivaBms();
   const { contexto, carregado } = useOrgContextoEstado(org);
-  return { org, ehMae: contexto.tipoNegocio === "gestao_fm", pronto: !!org && carregado };
+  // Sem tipo de negócio (o contexto falhou ou ainda não chegou) não se decide o âmbito: tratar a mãe como subempresa mostraria
+  // listas vazias e esconderia os botões sem aviso. As empresas Beta têm sempre tipo de negócio.
+  return { org, ehMae: contexto.tipoNegocio === "gestao_fm", pronto: !!org && carregado && contexto.tipoNegocio !== null };
 }
 
-/** Os ids dos edifícios onde a subempresa é responsável por pelo menos um ativo. */
+/** A tabela ainda não existe na base (a migração da operação, 20270168000000, por correr): lê-se como vazia. Outro erro qualquer sobe. */
+const tabelaEmFalta = (e: unknown): boolean => ["42P01", "PGRST205"].includes((e as { code?: string } | null)?.code ?? "");
+
+/**
+ * Os ids dos edifícios onde a subempresa trabalha (secção 4.3): onde é responsável por pelo menos um ativo, ou onde tem
+ * tarefas ou rotinas entregues (uma tarefa pode não ter ativo).
+ */
 async function edificiosDaSubempresa(org: string): Promise<string[]> {
-  const linhas = await ler<{ edificio_id: string }[]>(
-    db.from("bmg_beta_ativos").select("edificio_id").eq("empresa_responsavel_id", org).is("deleted_at", null),
-  );
-  return [...new Set(linhas.map((l) => l.edificio_id))];
+  // As tarefas das rotinas ficam todas no edifício da rotina: basta ler as rotinas (poucas) e as tarefas SEM rotina (dos pedidos e
+  // das avarias). Ler todas as tarefas bateria no limite de linhas com as rotinas diárias.
+  const daTabela = async (tabela: string): Promise<{ edificio_id: string }[]> => {
+    let q = db.from(tabela).select("edificio_id").eq("empresa_responsavel_id", org).is("deleted_at", null);
+    if (tabela === "bmg_beta_tarefas") q = q.is("rotina_id", null);
+    const { data, error } = await q.limit(5000);
+    if (error) {
+      if (tabela !== "bmg_beta_ativos" && tabelaEmFalta(error)) return [];
+      throw error;
+    }
+    return (data ?? []) as { edificio_id: string }[];
+  };
+  const [ativos, tarefas, rotinas] = await Promise.all([daTabela("bmg_beta_ativos"), daTabela("bmg_beta_tarefas"), daTabela("bmg_beta_rotinas")]);
+  return [...new Set([...ativos, ...tarefas, ...rotinas].map((l) => l.edificio_id))];
 }
 
 /** Mensagem curta para o utilizador a partir de um erro do PostgREST. */
@@ -193,8 +211,9 @@ export interface PessoaTecnico {
 
 /** As pessoas ativas de um conjunto de empresas (RH): os técnicos das subempresas. A RLS de `pessoas` decide o que se vê. */
 export function usePessoasDe(orgIds: string[]) {
+  const org = useOrgAtivaBms();
   return useQuery({
-    queryKey: [CHAVE, "pessoas", [...orgIds].sort().join(",")],
+    queryKey: [CHAVE, org, "pessoas", [...orgIds].sort().join(",")],
     enabled: orgIds.length > 0,
     queryFn: () =>
       ler<PessoaTecnico[]>(

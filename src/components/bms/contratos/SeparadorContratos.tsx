@@ -1,0 +1,169 @@
+// BMLar Beta: o separador «Contratos» da ficha do cliente (secção 8). Contratos em cartões e, em cada um, as rotinas que geram as tarefas.
+import { useState } from "react";
+import { Pencil, Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useAtivos, useEdificios, useEscopoBms, useSubempresas } from "@/hooks/bms/useBms";
+import { contarTarefasAtribuidas, useContratos, useDesativarRotina, useRotinas } from "@/hooks/bms/useContratosBms";
+import { SERVICOS, type Edificio } from "@/lib/bms/tipos";
+import { ESTADOS_CONTRATO, type Contrato, type EstadoContrato, type Rotina } from "@/lib/bms/tiposOperacao";
+import { BotaoPrincipal, Carregando, Chip, ErroLeitura, Vazio } from "../pecas";
+import { ConfirmarRefazer } from "./ConfirmarRefazer";
+import { DialogoContrato } from "./DialogoContrato";
+import { DialogoRotina } from "./DialogoRotina";
+import { textoConfirmarAtribuidas, descreverAvenca, descreverFrequencia, descreverPeriodo } from "./regrasContratos";
+
+const TOM_ESTADO: Record<EstadoContrato, "neutro" | "ok" | "aviso" | "alerta"> = { rascunho: "neutro", ativo: "ok", suspenso: "aviso", terminado: "alerta" };
+const nomeEstado = (e: EstadoContrato) => ESTADOS_CONTRATO.find((x) => x.id === e)?.nome ?? e;
+
+export function SeparadorContratos({ clienteId }: { clienteId: string }) {
+  const { ehMae } = useEscopoBms();
+  const contratos = useContratos(clienteId);
+  const edificios = useEdificios(clienteId);
+  const [aEditar, setAEditar] = useState<Contrato | "novo" | null>(null);
+
+  return (
+    <section className="space-y-4" aria-label="Contratos">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">
+          As rotinas geram as tarefas sozinhas. Mudar a frequência muda as tarefas futuras, não as passadas.
+        </p>
+        {ehMae ? (
+          <BotaoPrincipal type="button" seta={false} onClick={() => setAEditar("novo")} className="gap-2 self-start">
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Novo contrato
+          </BotaoPrincipal>
+        ) : null}
+      </div>
+
+      {contratos.isLoading ? <Carregando texto="A carregar os contratos…" /> : null}
+      {contratos.error ? <ErroLeitura erro={contratos.error} /> : null}
+      {contratos.data && contratos.data.length === 0 ? (
+        <Vazio titulo="Ainda sem contratos" texto="Cria o contrato deste cliente e junta-lhe as rotinas de limpeza, manutenção e front desk." />
+      ) : null}
+      <div className="space-y-4">
+        {(contratos.data ?? []).map((c) => (
+          <CartaoContrato key={c.id} contrato={c} edificiosQ={edificios} podeEditar={ehMae} editar={() => setAEditar(c)} />
+        ))}
+      </div>
+
+      {aEditar ? <DialogoContrato contrato={aEditar === "novo" ? null : aEditar} clienteId={clienteId} fechar={() => setAEditar(null)} /> : null}
+    </section>
+  );
+}
+
+function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contrato: Contrato; edificiosQ: { data?: Edificio[]; isLoading: boolean; error: unknown }; podeEditar: boolean; editar: () => void }) {
+  const edificios = edificiosQ.data ?? [];
+  const rotinas = useRotinas(c.id);
+  const [rotinaAberta, setRotinaAberta] = useState<Rotina | "nova" | null>(null);
+  const ativas = (rotinas.data ?? []).filter((r) => r.ativa).length;
+
+  return (
+    <article className="border border-border bg-card">
+      <div className="flex items-start justify-between gap-3 p-4">
+        <div className="min-w-0 space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="break-words text-lg font-semibold">{c.titulo}</h3>
+            <Chip tom={TOM_ESTADO[c.estado]}>{nomeEstado(c.estado)}</Chip>
+          </div>
+          <p className="text-sm text-muted-foreground">{descreverPeriodo(c)}</p>
+          <p className="text-sm">{descreverAvenca(c)}</p>
+          <p className="text-sm text-muted-foreground">
+            {rotinas.isLoading ? "A contar as rotinas…" : `${ativas} ${ativas === 1 ? "rotina ativa" : "rotinas ativas"}`}
+          </p>
+          {c.notas ? <p className="whitespace-pre-line text-sm text-muted-foreground">{c.notas}</p> : null}
+        </div>
+        {podeEditar ? (
+          <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0 rounded-none" onClick={editar} aria-label={`Editar o contrato ${c.titulo}`}>
+            <Pencil className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        ) : null}
+      </div>
+
+      <div className="space-y-3 border-t border-border p-4">
+        <div className="flex items-center justify-between gap-3">
+          <h4 className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Rotinas</h4>
+          {podeEditar ? (
+            <Button type="button" variant="outline" className="h-11 gap-2 rounded-none text-xs font-semibold uppercase tracking-[0.14em]" onClick={() => setRotinaAberta("nova")} disabled={edificiosQ.isLoading || !!edificiosQ.error || edificios.length === 0}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Nova rotina
+            </Button>
+          ) : null}
+        </div>
+        {podeEditar && edificiosQ.isLoading ? <Carregando texto="A carregar os edifícios…" /> : null}
+        {podeEditar && edificiosQ.error ? <ErroLeitura erro={edificiosQ.error} /> : null}
+        {podeEditar && edificiosQ.data && edificios.length === 0 ? <p className="text-sm text-muted-foreground">Cria primeiro um edifício deste cliente para lhe juntar rotinas.</p> : null}
+        {rotinas.isLoading ? <Carregando texto="A carregar as rotinas…" /> : null}
+        {rotinas.error ? <ErroLeitura erro={rotinas.error} /> : null}
+        {rotinas.data && rotinas.data.length === 0 ? <p className="text-sm text-muted-foreground">Este contrato ainda não tem rotinas.</p> : null}
+        <ul className="divide-y divide-border border-y border-border">
+          {(rotinas.data ?? []).map((r) => (
+            <LinhaRotina key={r.id} rotina={r} edificios={edificios} podeEditar={podeEditar} editar={() => setRotinaAberta(r)} />
+          ))}
+        </ul>
+      </div>
+
+      {rotinaAberta ? (
+        <DialogoRotina rotina={rotinaAberta === "nova" ? null : rotinaAberta} contratoId={c.id} edificios={edificios} fechar={() => setRotinaAberta(null)} />
+      ) : null}
+    </article>
+  );
+}
+
+function LinhaRotina({ rotina: r, edificios, podeEditar, editar }: { rotina: Rotina; edificios: Edificio[]; podeEditar: boolean; editar: () => void }) {
+  const empresas = useSubempresas();
+  const ativos = useAtivos(r.edificio_id);
+  const parar = useDesativarRotina();
+  const [confirmar, setConfirmar] = useState<string | null>(null);
+  const [aContar, setAContar] = useState(false);
+  const [erroContar, setErroContar] = useState<string | null>(null);
+  async function pedirParar() {
+    setAContar(true);
+    setErroContar(null);
+    try {
+      const atrib = textoConfirmarAtribuidas(await contarTarefasAtribuidas(r.id));
+      setConfirmar(`As tarefas futuras desta rotina deixam de existir.${atrib ? ` ${atrib.replace(/ e (voltam|volta) a Por atribuir\./, " e ficam sem tarefa.")}` : ""}`);
+    } catch (e) {
+      setErroContar(`Não foi possível verificar as tarefas. ${(e as { message?: string })?.message ?? ""}`.trim());
+    } finally {
+      setAContar(false);
+    }
+  }
+  const edificio = edificios.find((e) => e.id === r.edificio_id)?.nome ?? "Edifício";
+  const ativo = r.ativo_id ? ativos.data?.find((a) => a.id === r.ativo_id)?.nome : null;
+  const empresa = empresas.data?.find((e) => e.id === r.empresa_responsavel_id)?.nome;
+  const servico = SERVICOS.find((s) => s.id === r.servico)?.nome ?? r.servico;
+
+  return (
+    <li className="flex flex-wrap items-start justify-between gap-3 py-3">
+      <div className="min-w-0 space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="break-words font-medium">{r.nome}</p>
+          <Chip tom={r.ativa ? "ok" : "neutro"}>{r.ativa ? "Ativa" : "Parada"}</Chip>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          {[servico, edificio, ativo].filter(Boolean).join(" · ")}
+        </p>
+        <p className="text-sm">{descreverFrequencia(r)}</p>
+        <p className="text-sm text-muted-foreground">
+          {[r.especialidade, empresa].filter(Boolean).join(" · ") || "Sem especialidade nem empresa"}
+        </p>
+      </div>
+      {podeEditar ? (
+        <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
+          <Button type="button" variant="outline" size="icon" className="h-11 w-11 rounded-none" onClick={editar} aria-label={`Editar a rotina ${r.nome}`}>
+            <Pencil className="h-4 w-4" aria-hidden="true" />
+          </Button>
+          {r.ativa ? (
+            <Button type="button" variant="outline" className="h-11 rounded-none px-3 text-xs font-semibold uppercase tracking-[0.12em]" disabled={parar.isPending || aContar} onClick={pedirParar} aria-label={`Parar a rotina ${r.nome}`}>
+              Parar
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {erroContar ? <p role="alert" className="basis-full text-sm text-destructive">{erroContar}</p> : null}
+      {confirmar ? (
+        <ConfirmarRefazer titulo="Parar a rotina?" texto={confirmar} aGravar={parar.isPending} voltar={() => setConfirmar(null)} continuar={() => parar.mutate({ id: r.id }, { onSuccess: () => setConfirmar(null) })} />
+      ) : null}
+    </li>
+  );
+}

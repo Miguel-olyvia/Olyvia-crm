@@ -1,7 +1,7 @@
 // BMLar Beta: Clientes (especificação, secção 5). A lista dos clientes da BMG Services e a ficha de cada um, com os separadores
 // Edifícios e lugares, Negócios e Dados. Dos edifícios chega-se aos ativos (não há menu Ativos à parte, secção 5.1).
 import { useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Building2, ChevronRight, MapPin, Search } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -12,8 +12,10 @@ import { useOrgContexto } from "@/hooks/useOrgContexto";
 import {
   useCliente, useClientes, useContagemAtivos, useEdificios, useGravarCliente, useGravarEdificio, useNegocios, useOrgAtivaBms,
 } from "@/hooks/bms/useBms";
-import { NOME_FASE, SERVICOS, euros, numeroOuNulo, ouNulo, siglaDoNome, type Cliente, type Edificio } from "@/lib/bms/tipos";
+import { NOME_FASE, SERVICOS, euros, numeroInvalido, numeroOuNulo, ouNulo, siglaDoNome, type Cliente, type Edificio } from "@/lib/bms/tipos";
 import { BotaoPrincipal, BotaoSecundario, Cabecalho, Campo, Carregando, Chip, Dados, ErroLeitura, Etiqueta, Vazio } from "./pecas";
+import { SeparadorContratos } from "./contratos/SeparadorContratos";
+import { SeparadorPedidos } from "./pedidos";
 
 const usePodeEditar = () => useOrgContexto(useOrgAtivaBms()).tipoNegocio === "gestao_fm";
 
@@ -78,15 +80,27 @@ export function ListaClientes() {
   );
 }
 
+const SEPARADORES_CLIENTE = ["edificios", "contratos", "pedidos", "negocios", "dados"] as const;
+type SeparadorCliente = (typeof SEPARADORES_CLIENTE)[number];
+
 export function FichaCliente() {
   const { id } = useParams<{ id: string }>();
   const podeEditar = usePodeEditar();
   const { data: cliente, isLoading, error } = useCliente(id);
-  const { data: edificios } = useEdificios(id);
-  const { data: negocios } = useNegocios(id);
+  const { data: edificios, isLoading: aCarregarEdificios, error: erroEdificios } = useEdificios(id);
+  const { data: negocios, isLoading: aCarregarNegocios, error: erroNegocios } = useNegocios(id);
   const contagem = useContagemAtivos((edificios ?? []).map((e) => e.id));
   const [editar, setEditar] = useState(false);
   const [novoEdificio, setNovoEdificio] = useState(false);
+  // O separador aberto vai no endereço (?sep=): a área Pedidos e as ligações de fora abrem logo o separador certo.
+  const [parametros, setParametros] = useSearchParams();
+  const separador = SEPARADORES_CLIENTE.includes(parametros.get("sep") as SeparadorCliente) ? (parametros.get("sep") as SeparadorCliente) : "edificios";
+  const mudarSeparador = (v: string) => {
+    const novos = new URLSearchParams(parametros);
+    if (v === "edificios") novos.delete("sep"); else novos.set("sep", v);
+    if (v !== "pedidos") novos.delete("pedido");
+    setParametros(novos, { replace: true });
+  };
 
   if (isLoading) return <Carregando />;
   if (error) return <ErroLeitura erro={error} />;
@@ -106,10 +120,11 @@ export function FichaCliente() {
         acoes={podeEditar ? <BotaoSecundario onClick={() => setEditar(true)}>Editar</BotaoSecundario> : null}
       />
 
-      <Tabs defaultValue="edificios">
+      <Tabs value={separador} onValueChange={mudarSeparador}>
         <TabsList className="h-auto w-full justify-start gap-0 overflow-x-auto rounded-none border-b border-border bg-transparent p-0">
           {[
             { v: "edificios", t: `Edifícios e lugares (${edificios?.length ?? 0})` },
+            ...(podeEditar ? [{ v: "contratos", t: "Contratos e rotinas" }, { v: "pedidos", t: "Pedidos" }] : []),
             { v: "negocios", t: `Negócios (${negocios?.length ?? 0})` },
             { v: "dados", t: "Dados" },
           ].map((x) => (
@@ -125,7 +140,7 @@ export function FichaCliente() {
 
         <TabsContent value="edificios" className="mt-6 space-y-4">
           {podeEditar ? <BotaoPrincipal onClick={() => setNovoEdificio(true)}>Novo edifício ou lugar</BotaoPrincipal> : null}
-          {(edificios ?? []).length === 0 ? (
+          {aCarregarEdificios ? <Carregando /> : erroEdificios ? <ErroLeitura erro={erroEdificios} /> : (edificios ?? []).length === 0 ? (
             <p className="text-sm text-muted-foreground">Ainda não há edifícios. Junta a sede, os armazéns e cada morada onde a BMG presta serviço.</p>
           ) : (
             <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -141,7 +156,7 @@ export function FichaCliente() {
                       <p className="bms-titulo text-xl font-semibold">{e.nome}</p>
                       {e.morada ? <p className="flex items-start gap-1 text-sm text-muted-foreground"><MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{e.morada}</p> : null}
                       <p className="mt-auto pt-2 text-sm">
-                        {c?.total ?? 0} ativo{(c?.total ?? 0) === 1 ? "" : "s"}
+                        {contagem.error ? "Não foi possível contar os ativos" : contagem.isLoading ? "A contar os ativos…" : `${c?.total ?? 0} ativo${(c?.total ?? 0) === 1 ? "" : "s"}`}
                         {c?.comProblema ? <span className="text-destructive"> · {c.comProblema} com problema</span> : null}
                       </p>
                     </Link>
@@ -152,8 +167,19 @@ export function FichaCliente() {
           )}
         </TabsContent>
 
+        {podeEditar ? (
+          <>
+            <TabsContent value="contratos" className="mt-6">
+              <SeparadorContratos clienteId={cliente.id} />
+            </TabsContent>
+            <TabsContent value="pedidos" className="mt-6">
+              <SeparadorPedidos clienteId={cliente.id} />
+            </TabsContent>
+          </>
+        ) : null}
+
         <TabsContent value="negocios" className="mt-6">
-          {(negocios ?? []).length === 0 ? (
+          {aCarregarNegocios ? <Carregando /> : erroNegocios ? <ErroLeitura erro={erroNegocios} /> : (negocios ?? []).length === 0 ? (
             <p className="text-sm text-muted-foreground">Sem negócios ligados a este cliente.</p>
           ) : (
             <ul className="border-t border-border">
@@ -302,8 +328,11 @@ export function DialogoEdificio({ edificio, clienteId, fechar }: { edificio: Edi
     const s = sigla.toUpperCase();
     if (!f.nome.trim()) return setErro("Escreve o nome curto do edifício.");
     if (!/^[A-Z0-9]{1,8}$/.test(s)) return setErro("A sigla leva só letras e números, até 8.");
+    // Sem coordenadas o check-in do técnico aceita qualquer distância: um valor mal escrito não pode gravar-se como vazio.
+    if (numeroInvalido(f.latitude) || numeroInvalido(f.longitude)) return setErro("As coordenadas levam só números, por exemplo 38,7223 e -9,1393.");
     const lat = numeroOuNulo(f.latitude);
     const lng = numeroOuNulo(f.longitude);
+    if ((lat == null) !== (lng == null)) return setErro("Escreve a latitude e a longitude, ou deixa as duas vazias.");
     if ((lat != null && (lat < -90 || lat > 90)) || (lng != null && (lng < -180 || lng > 180))) return setErro("As coordenadas não são válidas.");
     gravar.mutate(
       { id: edificio?.id, dados: { cliente_id: clienteId, nome: f.nome.trim(), sigla: s, morada: ouNulo(f.morada), latitude: lat, longitude: lng, notas: ouNulo(f.notas) } },

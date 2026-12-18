@@ -170,5 +170,8 @@ export function numeroOuNulo(v: string | null | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** O campo tem texto, mas não é um número: não se grava como vazio em silêncio (apagaria o valor anterior). */
+export const numeroInvalido = (v: string | null | undefined): boolean => (v ?? "").trim() !== "" && numeroOuNulo(v) === null;
+
 export const euros = (n: number | null | undefined): string =>
   n == null ? "" : new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR", maximumFractionDigits: 2 }).format(n);
