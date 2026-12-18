@@ -123,6 +123,13 @@ export interface Pedido {
   motivo_recusa: string | null;
   fotos: string[]; // caminhos no bucket bmg-beta
   tarefa_id: string | null;
+  /** O pedido foi criado pela equipa na pré-visualização do portal, não pelo cliente (só com origem «portal»). */
+  pre_visualizacao: boolean;
+  /** A proposta foi aceite ou recusada pela equipa na pré-visualização do portal, não pelo cliente. */
+  resposta_pre_visualizacao: boolean;
+  /** Quem respondeu à proposta e quando: posto pela base (gatilho), não pelo ecrã. */
+  respondido_por: string | null;
+  respondido_em: string | null;
   created_at: string;
   updated_at: string;
 }

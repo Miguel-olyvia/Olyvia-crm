@@ -10,7 +10,8 @@ import { TIPOS_PEDIDO, type Pedido } from "@/lib/bms/tiposOperacao";
 import { BotaoPrincipal, BotaoSecundario, Campo, Chip, Dados } from "../pecas";
 import { CaminhoPedido } from "./pecasPedidos";
 import {
-  acoesDoEstado, inicioIso, lerValorEuros, sugestaoEmAnalise, sugestaoInicio, validarMotivo, validarTarefa, validarValor, type AcaoPedido,
+  acoesDoEstado, inicioIso, lerValorEuros, sugestaoEmAnalise, sugestaoInicio, textoOrigemPedido, textoRespostaProposta, validarMotivo, validarTarefa, validarValor,
+  type AcaoPedido,
 } from "./regrasPedidos";
 
 export interface ContextoPedido {
@@ -89,9 +90,10 @@ export function FichaPedido({ pedido, contexto }: { pedido: Pedido; contexto: Co
           { rotulo: "Serviço", valor: servico },
           { rotulo: "Edifício", valor: contexto.edificio },
           { rotulo: "Ativo", valor: contexto.ativo ? `${contexto.ativo.nome}${contexto.ativo.codigo ? ` · ${contexto.ativo.codigo}` : ""}` : null },
-          { rotulo: "Origem", valor: pedido.origem === "portal" ? "Portal do cliente" : "Registado pela equipa" },
+          { rotulo: "Origem", valor: textoOrigemPedido(pedido) },
           { rotulo: "Valor proposto", valor: pedido.valor_proposto != null ? euros(pedido.valor_proposto) : null },
           ...(pedido.destino ? [{ rotulo: "Depois de aceite", valor: pedido.destino === "avenca" ? "Entra na avença" : "Fatura-se" }] : []),
+          { rotulo: "Resposta à proposta", valor: textoRespostaProposta(pedido) },
         ].filter((l) => !!l.valor)}
       />
       {pedido.descricao ? <p className="whitespace-pre-line break-words text-[15px] leading-relaxed">{pedido.descricao}</p> : null}

@@ -162,7 +162,8 @@ export function useCriarPedidoPortal() {
   return useEscreverBms<NovoPedidoPortal, PedidoEnviado>(
     async ({ fotos, ...v }, org) => {
       const { id } = await lerBms<{ id: string }>(
-        dbBms.from("bmg_beta_pedidos").insert({ ...v, organization_id: org, origem: "portal", estado: "recebido", fotos: [] }).select("id").single(),
+        // pre_visualizacao: sem contas de cliente, quem cria aqui é a equipa «como o cliente»; o funil mostra a marca
+        dbBms.from("bmg_beta_pedidos").insert({ ...v, organization_id: org, origem: "portal", pre_visualizacao: true, estado: "recebido", fotos: [] }).select("id").single(),
       );
       if (!fotos?.length) return { id, avisoFotos: null, porEnviar: [], caminhos: [], porLigar: false };
       return enviarFotosPedido(org, id, fotos, []);

@@ -1,5 +1,5 @@
 // BMLar Beta: o portal do cliente BMG em pré-visualização (especificação, secção 13). A equipa da BMG Services abre-o «como o cliente»
-// a partir da ficha do cliente; o que fizer aqui fica registado como pedido do cliente (origem «portal»).
+// a partir da ficha do cliente; o que fizer aqui fica gravado com origem «portal» e marcado como pré-visualização (não conta como ação do cliente).
 // Só o crítico: Edifícios (3D e ativos), Avença e rotinas, Pedidos (novo pedido, avaria, resposta à proposta) e os dados do cliente.
 // Ficam de fora nesta versão: documentos, faturas, chat com a IA e relatório mensal.
 import { Link } from "react-router-dom";
@@ -25,7 +25,7 @@ export function PaginaPortalCliente({ clienteId }: { clienteId: string }) {
       <div role="note" className="border-b sm:sticky sm:top-0 sm:z-30 border-primary/40 bg-background">
         <div className="mx-auto flex max-w-5xl flex-col gap-1 bg-primary/5 px-4 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <p className="text-sm text-primary">
-            Está a ver o portal como o cliente {nome} o vê. O que fizer aqui fica registado como pedido do cliente.
+            Está a ver o portal como o cliente {nome} o vê. O que fizer aqui fica gravado e marcado como pré-visualização.
           </p>
           <Link to={`/bmg/clientes/${clienteId}`} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />

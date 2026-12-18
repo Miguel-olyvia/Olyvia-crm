@@ -3,6 +3,23 @@ import { ESTADOS_PEDIDO, PASSAGENS_PEDIDO, type EstadoPedido, type Pedido, type 
 import { numeroOuNulo } from "@/lib/bms/tipos";
 
 export const nomeEstadoPedido = (e: EstadoPedido): string => ESTADOS_PEDIDO.find((x) => x.id === e)?.nome ?? e;
+/** De onde veio o pedido, para a equipa: o que a equipa criou «como o cliente» não se confunde com um pedido do cliente. */
+export function textoOrigemPedido(p: Pick<Pedido, "origem" | "pre_visualizacao">, curto = false): string {
+  if (p.origem !== "portal") return "Registado pela equipa";
+  if (p.pre_visualizacao) return curto ? "Portal · pré-visualização" : "Portal do cliente, em pré-visualização (criado pela equipa)";
+  return curto ? "Portal" : "Portal do cliente";
+}
+
+/** Quem respondeu à proposta e quando, ou null se ainda não houve resposta registada. */
+export function textoRespostaProposta(p: Pick<Pedido, "respondido_em" | "resposta_pre_visualizacao">): string | null {
+  if (!p.respondido_em) return null;
+  const d = new Date(p.respondido_em);
+  if (Number.isNaN(d.getTime())) return null;
+  const dia = new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", day: "numeric", month: "long", year: "numeric" }).format(d);
+  const hora = new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(d);
+  return `${dia}, às ${hora} · ${p.resposta_pre_visualizacao ? "pela equipa, na pré-visualização do portal" : "registada pela equipa"}`;
+}
+
 export const estaFechado = (e: EstadoPedido): boolean => ESTADOS_PEDIDO.find((x) => x.id === e)?.fechado ?? false;
 
 // ---------------------------------------------------------------------------------------------------------------- ações por estado

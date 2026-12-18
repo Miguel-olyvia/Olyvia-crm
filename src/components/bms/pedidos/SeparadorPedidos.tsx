@@ -10,7 +10,7 @@ import { TIPOS_PEDIDO } from "@/lib/bms/tiposOperacao";
 import { Carregando, Chip, ErroLeitura, Vazio } from "../pecas";
 import { FichaPedido } from "./FichaPedido";
 import { ChipEstadoPedido } from "./pecasPedidos";
-import { estaFechado, haQuantoTempo } from "./regrasPedidos";
+import { estaFechado, haQuantoTempo, textoOrigemPedido } from "./regrasPedidos";
 
 export function SeparadorPedidos({ clienteId }: { clienteId: string }) {
   const { ehMae, pronto } = useEscopoBms();
@@ -62,7 +62,7 @@ export function SeparadorPedidos({ clienteId }: { clienteId: string }) {
                       {[TIPOS_PEDIDO.find((t) => t.id === p.tipo)?.nome, p.edificio_id ? nomeEdificio.get(p.edificio_id) : null, haQuantoTempo(p.created_at)].filter(Boolean).join(" · ")}
                     </span>
                   </span>
-                  {p.origem === "portal" ? <Chip>Portal</Chip> : null}
+                  {p.origem === "portal" ? <Chip tom={p.pre_visualizacao ? "aviso" : "neutro"}>{textoOrigemPedido(p, true)}</Chip> : null}
                   <ChipEstadoPedido estado={p.estado} />
                   <ChevronDown className={cn("h-5 w-5 shrink-0 text-muted-foreground transition-transform", expandido && "rotate-180")} aria-hidden="true" />
                 </button>

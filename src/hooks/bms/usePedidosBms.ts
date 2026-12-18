@@ -73,6 +73,8 @@ export interface MudarEstadoPedido {
   destino?: "avenca" | "fatura";
   /** Ao recusar. */
   motivo_recusa?: string;
+  /** A resposta à proposta foi dada pela equipa na pré-visualização do portal (fica marcada no pedido). */
+  resposta_pre_visualizacao?: boolean;
   /** Só muda se o pedido ainda estiver neste estado (a resposta do cliente a uma proposta que pode ter mudado entretanto). */
   seEstado?: EstadoPedido;
   /** Só muda se o valor proposto ainda for este. */
@@ -84,11 +86,12 @@ export const TEXTO_PEDIDO_MUDOU = "Este pedido mudou entretanto. A lista foi atu
 
 export function useMudarEstadoPedido() {
   const qc = useQueryClient();
-  return useEscreverBms<MudarEstadoPedido, void>(async ({ pedidoId, estado, valor_proposto, destino, motivo_recusa, seEstado, seValor }, org) => {
+  return useEscreverBms<MudarEstadoPedido, void>(async ({ pedidoId, estado, valor_proposto, destino, motivo_recusa, resposta_pre_visualizacao, seEstado, seValor }, org) => {
     const campos: Record<string, unknown> = { estado };
     if (valor_proposto !== undefined) campos.valor_proposto = valor_proposto;
     if (destino !== undefined) campos.destino = destino;
     if (motivo_recusa !== undefined) campos.motivo_recusa = motivo_recusa;
+    if (resposta_pre_visualizacao !== undefined) campos.resposta_pre_visualizacao = resposta_pre_visualizacao;
     if (seEstado === undefined && seValor === undefined) {
       const { error } = await dbBms.from("bmg_beta_pedidos").update(campos).eq("id", pedidoId).eq("organization_id", org).select("id").single();
       if (error) throw error; // sem .single() a RLS filtraria a linha sem erro e o aviso seria falso

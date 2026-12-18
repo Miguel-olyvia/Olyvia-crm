@@ -120,7 +120,7 @@ function CartaoPedido({ pedido: p, onde, contratos }: { pedido: PedidoPortal; on
     setErro(null);
     mudar.mutate(
       // só aceita a proposta que está no ecrã: se a equipa a retirou ou mudou o valor entretanto, nada se grava e a lista atualiza
-      { pedidoId: p.id, estado: ESTADO_DA_ACAO.aceitar, destino: destinoAoAceitar(p.tipo, contratos.data ?? []), seEstado: p.estado, seValor: p.valor_proposto ?? null },
+      { pedidoId: p.id, estado: ESTADO_DA_ACAO.aceitar, destino: destinoAoAceitar(p.tipo, contratos.data ?? []), resposta_pre_visualizacao: true, seEstado: p.estado, seValor: p.valor_proposto ?? null },
       { onSuccess: () => setModo("nada"), onError: () => setModo("nada") },
     );
   }
@@ -130,7 +130,7 @@ function CartaoPedido({ pedido: p, onde, contratos }: { pedido: PedidoPortal; on
     setErro(problema);
     if (problema) return;
     mudar.mutate(
-      { pedidoId: p.id, estado: ESTADO_DA_ACAO.recusar, motivo_recusa: motivo.trim(), seEstado: p.estado, seValor: p.valor_proposto ?? null },
+      { pedidoId: p.id, estado: ESTADO_DA_ACAO.recusar, motivo_recusa: motivo.trim(), resposta_pre_visualizacao: true, seEstado: p.estado, seValor: p.valor_proposto ?? null },
       { onSuccess: () => setModo("nada") },
     );
   }

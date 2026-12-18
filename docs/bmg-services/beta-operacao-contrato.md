@@ -26,6 +26,12 @@ Fonte de verdade dos dados: `src/lib/bms/tiposOperacao.ts` (colunas = campos das
 | `bmg_beta_levantamentos` | `Levantamento` | vídeo, fotos e o modelo 3D (.glb) de um edifício |
 
 Todas com `id uuid`, `organization_id`, `created_at`, `updated_at`, `created_by`, `deleted_at` (apagar = `deleted_at`).
+
+**Pré-visualização do portal (migração `20270168100000_bmg_beta_pedidos_pre_visualizacao.sql`).** O portal do cliente ainda não
+tem contas de cliente: abre-o a equipa («Ver como o cliente»). Para não se confundir com uma ação do cliente:
+`pre_visualizacao` marca o pedido criado pela equipa no portal (só com `origem = 'portal'`, não muda depois de criado) e
+`resposta_pre_visualizacao` marca a proposta aceite ou recusada no portal pela equipa. `respondido_por` e `respondido_em` são
+postos pelo gatilho `bmg_beta_pedidos_resposta` na passagem «Proposta enviada» → «Aceite» ou «Recusado»; o ecrã não os escreve.
 Bucket privado `bmg-beta` (ver `BUCKET_BETA` e os caminhos em `tiposOperacao.ts`).
 
 ### Quem lê e quem escreve (RLS)

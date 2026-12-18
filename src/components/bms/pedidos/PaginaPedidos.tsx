@@ -10,7 +10,7 @@ import { ESTADOS_PEDIDO, TIPOS_PEDIDO, type TipoPedido } from "@/lib/bms/tiposOp
 import { BotaoPrincipal, Cabecalho, Carregando, Chip, ErroLeitura, Vazio } from "../pecas";
 import { DialogoNovoPedido } from "./DialogoNovoPedido";
 import { ChipEstadoPedido } from "./pecasPedidos";
-import { contagensPedidos, filtrarPedidos, haQuantoTempo, type FiltroEstadoPedido } from "./regrasPedidos";
+import { contagensPedidos, filtrarPedidos, haQuantoTempo, textoOrigemPedido, type FiltroEstadoPedido } from "./regrasPedidos";
 
 export function PaginaPedidos() {
   const { ehMae, pronto } = useEscopoBms();
@@ -118,7 +118,7 @@ export function PaginaPedidos() {
                             <span className="mt-2 flex flex-wrap items-center gap-2">
                               <Chip>{TIPOS_PEDIDO.find((t) => t.id === p.tipo)?.nome ?? p.tipo}</Chip>
                               <ChipEstadoPedido estado={p.estado} />
-                              <span className="text-xs text-muted-foreground">{haQuantoTempo(p.created_at)} · {p.origem === "portal" ? "Portal" : "Registado pela equipa"}</span>
+                              <span className="text-xs text-muted-foreground">{haQuantoTempo(p.created_at)} · {textoOrigemPedido(p, true)}</span>
                             </span>
                           </span>
                           <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden="true" />

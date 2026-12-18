@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PASSAGENS_PEDIDO, type EstadoPedido } from "@/lib/bms/tiposOperacao";
 import {
+  textoOrigemPedido, textoRespostaProposta,
   acoesDoEstado, caminhoDoPedido, contagensPedidos, filtrarPedidos, haQuantoTempo, inicioIso, lerValorEuros, sugestaoEmAnalise, sugestaoInicio,
   validarMotivo, validarNovoPedido, validarTarefa, validarValor,
 } from "./regrasPedidos";
@@ -149,5 +150,30 @@ describe("inicioIso em Lisboa", () => {
   it("datas e horas impossíveis", () => {
     expect(inicioIso("2026-02-30", "09:00")).toBeNull();
     expect(inicioIso("2026-12-21", "25:00")).toBeNull();
+  });
+});
+
+describe("marca de pré-visualização", () => {
+  it("um pedido registado pela equipa", () => {
+    expect(textoOrigemPedido({ origem: "interno", pre_visualizacao: false })).toBe("Registado pela equipa");
+    expect(textoOrigemPedido({ origem: "interno", pre_visualizacao: false }, true)).toBe("Registado pela equipa");
+  });
+  it("um pedido do cliente pelo portal não leva marca", () => {
+    expect(textoOrigemPedido({ origem: "portal", pre_visualizacao: false })).toBe("Portal do cliente");
+    expect(textoOrigemPedido({ origem: "portal", pre_visualizacao: false }, true)).toBe("Portal");
+  });
+  it("um pedido criado pela equipa «como o cliente» diz que é pré-visualização", () => {
+    expect(textoOrigemPedido({ origem: "portal", pre_visualizacao: true })).toBe("Portal do cliente, em pré-visualização (criado pela equipa)");
+    expect(textoOrigemPedido({ origem: "portal", pre_visualizacao: true }, true)).toBe("Portal · pré-visualização");
+  });
+  it("sem resposta registada não há linha", () => {
+    expect(textoRespostaProposta({ respondido_em: null, resposta_pre_visualizacao: false })).toBeNull();
+    expect(textoRespostaProposta({ respondido_em: "isto não é uma data", resposta_pre_visualizacao: false })).toBeNull();
+  });
+  it("a resposta diz o dia, a hora de Lisboa e por onde veio", () => {
+    expect(textoRespostaProposta({ respondido_em: "2026-12-18T15:40:00+00:00", resposta_pre_visualizacao: true }))
+      .toBe("18 de dezembro de 2026, às 15:40 · pela equipa, na pré-visualização do portal");
+    expect(textoRespostaProposta({ respondido_em: "2026-07-01T09:05:00+00:00", resposta_pre_visualizacao: false }))
+      .toBe("1 de julho de 2026, às 10:05 · registada pela equipa");
   });
 });
