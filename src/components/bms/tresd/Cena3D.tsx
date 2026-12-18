@@ -12,7 +12,7 @@ import { Html, OrbitControls, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { NOME_ESTADO, type EstadoAtivo } from "@/lib/bms/tipos";
 import {
-  OLHAR_PISO, OLHAR_TODOS, VIDRO, alturaDoPiso, distanciaParaPiso, enquadrarTodos, escolherToque, opacidadesDoPiso,
+  OLHAR_PISO, OLHAR_TODOS, VIDRO, alturaDoPiso, distanciaParaPiso, encostarEtiqueta, enquadrarTodos, escolherToque, meiaLarguraEtiqueta, opacidadesDoPiso,
   type AlvoToque, type BonecoPlanta, type ColocacaoAtivo, type Planta,
 } from "./regrasPlanta";
 
@@ -129,9 +129,23 @@ function Figura({ r, x, y, z, tecnico }: { r: Recursos; x: number; y: number; z:
 }
 
 /** Etiqueta em HTML por cima de um ponto do 3D (não apanha toques: a câmara continua a rodar por baixo). */
-function Etiqueta({ x, y, z, children, destaque = false }: { x: number; y: number; z: number; children: ReactNode; destaque?: boolean }) {
+const PONTO_ETIQUETA = new THREE.Vector3();
+
+function Etiqueta({ x, y, z, children, destaque = false, meiaLargura }: {
+  x: number; y: number; z: number; children: ReactNode; destaque?: boolean;
+  /** Com a meia largura (px), a etiqueta fica inteira dentro da moldura quando o ponto está junto a uma borda. */
+  meiaLargura?: number;
+}) {
+  // calculatePosition do drei (Html): o ponto projetado no ecrã; aqui encosta-se para dentro da moldura
+  const calcular = useMemo(
+    () => meiaLargura == null ? undefined : (el: THREE.Object3D, camera: THREE.Camera, size: { width: number; height: number }) => {
+      const p = PONTO_ETIQUETA.setFromMatrixPosition(el.matrixWorld).project(camera);
+      return encostarEtiqueta(p.x * (size.width / 2) + size.width / 2, -(p.y * (size.height / 2)) + size.height / 2, size.width, size.height, meiaLargura, destaque ? 24 : 12);
+    },
+    [meiaLargura, destaque],
+  );
   return (
-    <Html position={[x, y, z]} center zIndexRange={[20, 0]} pointerEvents="none">
+    <Html position={[x, y, z]} center zIndexRange={[20, 0]} pointerEvents="none" calculatePosition={calcular}>
       <div
         className={
           destaque
@@ -421,13 +435,13 @@ function Conteudo(props: Cena3DProps) {
         return (
           <group key={b.tarefaId}>
             <Figura r={r} x={x} y={y} z={z} tecnico />
-            <Etiqueta x={x} y={y + 2.2} z={z}>{b.etiqueta}</Etiqueta>
+            <Etiqueta x={x} y={y + 2.2} z={z} meiaLargura={meiaLarguraEtiqueta(b.etiqueta)}>{b.etiqueta}</Etiqueta>
           </group>
         );
       })}
 
       {sel && selPiso && (todos || selPiso.chave === pisoVisivel) && info[sel.id] ? (
-        <Etiqueta destaque x={mundoX(planta, sel.x)} y={alturaDoPiso(selPiso.indice, separar) + sel.y + (sel.tipo === "espaco" ? 1.9 : sel.alt + 1.3)} z={mundoZ(planta, sel.z)}>
+        <Etiqueta destaque meiaLargura={meiaLarguraEtiqueta([info[sel.id]!.codigo, NOME_ESTADO[info[sel.id]!.estado]].filter(Boolean).join(" · ").length > info[sel.id]!.nome.length ? [info[sel.id]!.codigo, NOME_ESTADO[info[sel.id]!.estado]].filter(Boolean).join(" · ") : info[sel.id]!.nome, 208) + 6} x={mundoX(planta, sel.x)} y={alturaDoPiso(selPiso.indice, separar) + sel.y + (sel.tipo === "espaco" ? 1.9 : sel.alt + 1.3)} z={mundoZ(planta, sel.z)}>
           <span className="block font-semibold">{info[sel.id]!.nome}</span>
           <span className="block text-muted-foreground">
             {[info[sel.id]!.codigo, NOME_ESTADO[info[sel.id]!.estado]].filter(Boolean).join(" · ")}

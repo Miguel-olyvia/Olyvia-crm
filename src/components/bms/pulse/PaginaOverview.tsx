@@ -11,10 +11,9 @@ import type { EstadoTarefa, Tarefa, TecnicoBeta } from "@/lib/bms/tiposOperacao"
 import { cn } from "@/lib/utils";
 import { Cabecalho, Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "../pecas";
 import { Pulse } from "./Pulse";
-import { FUSO, chaveDia, horaLisboa, intervaloDias, noIntervalo, oQueEstaAFazer, textoDistanciaCheckin, ultimoCheckin } from "./regrasPulse";
+import { chaveDia, horaLisboa, intervaloDias, noIntervalo, oQueEstaAFazer, textoAtraso, textoDistanciaCheckin, ultimoCheckin } from "./regrasPulse";
 
 /** «17 de dezembro» (Lisboa). */
-const dataSemDiaSemana = (iso: string) => new Intl.DateTimeFormat("pt-PT", { timeZone: FUSO, day: "numeric", month: "long" }).format(new Date(iso));
 
 const ESTADOS_EM_CURSO: readonly EstadoTarefa[] = ["em_curso"];
 const ESTADOS_ATRASADAS: readonly EstadoTarefa[] = ["atribuida"];
@@ -116,7 +115,7 @@ export function PaginaOverview() {
                           ) : ag.tipo === "atrasada" ? (
                             <>
                               <Chip tom="alerta">
-                                {chaveDia(ag.tarefa.inicio_previsto) === dia ? `Atrasada desde as ${horaLisboa(ag.tarefa.inicio_previsto)}` : `Atrasada desde ${dataSemDiaSemana(ag.tarefa.inicio_previsto)}`}
+                                {textoAtraso(ag.tarefa.inicio_previsto, agora)}
                               </Chip>{" "}
                               <span className="break-words font-medium">{ag.tarefa.titulo}</span>
                               <span className="block break-words text-muted-foreground">{nomeEdificio(ag.tarefa.edificio_id)}</span>

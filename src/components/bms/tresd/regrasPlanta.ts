@@ -453,6 +453,22 @@ export const OLHAR_TODOS = { x: 0.62, y: 0.62, z: 0.78 } as const;
  * do ângulo vertical e do horizontal; como a caixa é convexa, se os cantos cabem cabe tudo. Muito mais justa do que a esfera
  * envolvente (que num edifício baixo e largo deixava metade do quadro vazio) e nunca corta a laje, nem num ecrã ao alto.
  */
+/**
+ * Mantém uma etiqueta inteira dentro da moldura do 3D quando o ponto dela está à vista (um técnico junto a uma parede ficava com o
+ * nome cortado). Com o ponto fora da moldura não se mexe: sai com o resto da cena, em vez de ficar colada à borda.
+ */
+export function encostarEtiqueta(x: number, y: number, largura: number, altura: number, meiaLargura: number, meiaAltura = 12): [number, number] {
+  if (!(x >= 0 && x <= largura && y >= 0 && y <= altura)) return [x, y];
+  const mx = Math.min(meiaLargura, largura / 2);
+  const my = Math.min(meiaAltura, altura / 2);
+  return [Math.min(Math.max(x, mx), largura - mx), Math.min(Math.max(y, my), altura - my)];
+}
+
+/** Meia largura (px) de uma etiqueta de uma linha, pelo texto (letra de 11 px; até à largura máxima da etiqueta). */
+export function meiaLarguraEtiqueta(texto: string, maxLargura = 200): number {
+  return Math.min(maxLargura, Math.ceil(texto.length * 6.2) + 16) / 2;
+}
+
 export function distanciaParaCaixa(
   meia: { x: number; y: number; z: number },
   dir: { x: number; y: number; z: number },

@@ -38,6 +38,7 @@ import {
   MAX_FOTOS_CHECKOUT,
   MAX_LETRAS_NOTAS,
   atrasada,
+  textoAtraso,
   cedoParaCheckin,
   ms,
   posicaoValida,
@@ -235,7 +236,7 @@ function LinhaTarefa({ tarefa: t, edificio, aoAbrir, compacta, agora }: { tarefa
           <span className="mt-1.5 flex flex-wrap gap-1.5">
             <Chip tom={TOM_ESTADO[t.estado]}>{NOME_ESTADO_TAREFA[t.estado]}</Chip>
             {porFechar ? <Chip tom="aviso">Por fechar desde {dataPorExtenso(t.inicio_previsto)}</Chip> : null}
-            {emAtraso ? <Chip tom="alerta">Atrasada desde {dataPorExtenso(t.inicio_previsto)}</Chip> : null}
+            {emAtraso && agora ? <Chip tom="alerta">{textoAtraso(t.inicio_previsto, agora)}</Chip> : null}
           </span>
         ) : null}
       </span>

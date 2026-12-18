@@ -119,6 +119,12 @@ export function atrasada(t: Pick<Tarefa, "estado" | "inicio_previsto" | "checkin
   return t.estado === "atribuida" && !t.checkin_em && ms(t.inicio_previsto) + TOLERANCIA_ATRASO_MS < agora.getTime();
 }
 
+/** «Atrasada desde as 07:00» (de hoje) ou «Atrasada desde 17 de dezembro» (de um dia anterior). */
+export function textoAtraso(inicioIso: string, agora: Date): string {
+  if (chaveDia(inicioIso) === chaveDia(agora)) return `Atrasada desde as ${horaLisboa(inicioIso)}`;
+  return `Atrasada desde ${new Intl.DateTimeFormat("pt-PT", { timeZone: "Europe/Lisbon", day: "numeric", month: "long" }).format(new Date(inicioIso))}`;
+}
+
 // ---------------------------------------------------------------------------------------------------------------- localização e check-in
 
 /**

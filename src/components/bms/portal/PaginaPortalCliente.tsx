@@ -22,7 +22,7 @@ export function PaginaPortalCliente({ clienteId }: { clienteId: string }) {
 
   return (
     <div className="min-h-[100dvh] bg-background">
-      <div role="note" className="sticky top-0 z-30 border-b border-primary/40 bg-background">
+      <div role="note" className="border-b sm:sticky sm:top-0 sm:z-30 border-primary/40 bg-background">
         <div className="mx-auto flex max-w-5xl flex-col gap-1 bg-primary/5 px-4 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <p className="text-sm text-primary">
             Está a ver o portal como o cliente {nome} o vê. O que fizer aqui fica registado como pedido do cliente.

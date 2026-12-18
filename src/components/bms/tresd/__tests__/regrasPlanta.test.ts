@@ -2,8 +2,8 @@
 import { describe, expect, it } from "vitest";
 import {
   AFASTAMENTO_TODOS, ALTURA_PISO, CHAVE_SEM_PISO, LIMITE_AVISO_BYTES, MEDIDAS, OLHAR_TODOS, VIDRO, alturaDoPiso, bonecosDasTarefas, caminhoLevantamento, chaveDoPiso, dataPorExtenso,
-  distanciaParaCaber, distanciaParaCaixa, distanciaParaPiso, enquadrarTodos, escolherToque, formaDoAtivo, gerarPlanta, horaLisboa, mimeDoFicheiro, modeloMaisRecente, nivelDoPiso, opacidadesDoPiso,
-  ordenarPisos, pisoInicialComTecnicos, posicaoGravada, tabelaEmFalta, tamanhoLegivel, tipoLevantamentoDoFicheiro,
+  distanciaParaCaber, distanciaParaCaixa, distanciaParaPiso, encostarEtiqueta, enquadrarTodos, escolherToque, formaDoAtivo, gerarPlanta, horaLisboa, mimeDoFicheiro, modeloMaisRecente, nivelDoPiso, opacidadesDoPiso,
+  meiaLarguraEtiqueta, ordenarPisos, pisoInicialComTecnicos, posicaoGravada, tabelaEmFalta, tamanhoLegivel, tipoLevantamentoDoFicheiro,
   type AtivoPlanta,
 } from "../regrasPlanta";
 
@@ -434,5 +434,28 @@ describe("erros de leitura", () => {
     expect(tabelaEmFalta({ code: "42501" })).toBe(false);
     expect(tabelaEmFalta(new Error("rede"))).toBe(false);
     expect(tabelaEmFalta(null)).toBe(false);
+  });
+});
+
+describe("etiquetas dentro da moldura", () => {
+  it("um ponto junto à borda esquerda puxa a etiqueta para dentro", () => {
+    expect(encostarEtiqueta(20, 200, 309, 485, 90)).toEqual([90, 200]);
+  });
+  it("junto à borda direita e ao topo também", () => {
+    expect(encostarEtiqueta(300, 4, 309, 485, 90)).toEqual([219, 12]);
+  });
+  it("um ponto a meio não se mexe", () => {
+    expect(encostarEtiqueta(150, 200, 309, 485, 90)).toEqual([150, 200]);
+  });
+  it("um ponto fora da moldura não fica colado à borda", () => {
+    expect(encostarEtiqueta(-40, 200, 309, 485, 90)).toEqual([-40, 200]);
+    expect(encostarEtiqueta(150, 600, 309, 485, 90)).toEqual([150, 600]);
+  });
+  it("uma etiqueta mais larga do que a moldura fica ao centro", () => {
+    expect(encostarEtiqueta(10, 100, 160, 300, 100)).toEqual([80, 100]);
+  });
+  it("a meia largura cresce com o texto e pára na largura máxima", () => {
+    expect(meiaLarguraEtiqueta("RC")).toBeLessThan(20);
+    expect(meiaLarguraEtiqueta("André Exemplo Pinto · desde as 14:31")).toBe(100);
   });
 });

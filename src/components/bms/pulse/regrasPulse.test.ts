@@ -11,6 +11,7 @@ import {
   duracaoTexto,
   TEXTO_DESATUALIZADA,
   atrasada,
+  textoAtraso,
   cedoParaCheckin,
   noIntervalo,
   erroDoCodigo,
@@ -246,5 +247,15 @@ describe("Overview", () => {
       tarefa({ id: "c" }),
     ])?.id).toBe("b");
     expect(ultimoCheckin([tarefa({ id: "c" })])).toBeNull();
+  });
+});
+
+describe("textoAtraso", () => {
+  const agora = new Date("2026-12-18T15:00:00Z");
+  it("de hoje: diz a hora", () => {
+    expect(textoAtraso("2026-12-18T07:00:00+00:00", agora)).toBe("Atrasada desde as 07:00");
+  });
+  it("de um dia anterior: diz o dia, sem o dia da semana", () => {
+    expect(textoAtraso("2026-12-17T09:00:00+00:00", agora)).toBe("Atrasada desde 17 de dezembro");
   });
 });
