@@ -366,6 +366,19 @@ export interface BlocoAgendaF4 {
   detalhe: string | null;
   atraso: boolean;
   ordem: string;
+  // Gantt editável (18/12). Opcionais: o servidor antigo não os manda (ausente = sem hora / não editável).
+  /** 'HH:MM' (só turnos); hora_fim <= hora_inicio = termina no dia seguinte. */
+  hora_inicio?: string | null;
+  hora_fim?: string | null;
+  /** O dia do plano antes de ajuste (em não-série = dia). É o p_dia de bmg_mover_bloco. */
+  dia_original?: string;
+  /** Turno e limpeza: a instância vem de um plano que se repete. */
+  serie?: boolean;
+  /** A instância foi movida só neste dia. */
+  ajustado?: boolean;
+  /** O tipo permite e a sessão tem permissão para mudar o dia / a pessoa. */
+  pode_dia?: boolean;
+  pode_pessoa?: boolean;
 }
 
 export interface PessoaAgendaF4 {

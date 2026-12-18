@@ -37,6 +37,7 @@ vi.mock("@/hooks/bmg/useOcorrencias", () => ({
 }));
 vi.mock("@/hooks/bmg/useEquipas", () => ({
   useAgenda: () => ({ dados: estado.agenda, carregando: false, emPreparacao: false, erro: null, recarregar: vi.fn() }),
+  useMoverBloco: () => ({ mutate: vi.fn(), isPending: false }),
   useEquipas: () => ({ dados: estado.equipas, carregando: false, emPreparacao: false, erro: null, recarregar: vi.fn() }),
   useAtribuirPessoa: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useTerminarAtribuicao: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -78,10 +79,47 @@ describe("Agenda operacional (fase 4)", () => {
     };
     desenhar(<AgendaPagina />);
     expect(screen.getByText("Joaquim Lopes")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /08:00–16:00/ }).getAttribute("href")).toBe("/edificios/e1?separador=concierge");
-    expect(screen.getByRole("link", { name: /Hall/ }).getAttribute("href")).toBe("/edificios/e1?separador=limpeza");
-    expect(screen.getByRole("link", { name: /Hall/ }).textContent).toMatch(/em atraso/);
-    expect(screen.getByRole("link", { name: /OC-1/ }).getAttribute("href")).toBe("/edificios/ocorrencias?ocorrencia=oc1");
+    // Gantt (18/12): o clique abre o painel lateral, com «Abrir origem» para o destino do bloco.
+    const origem = (nome: RegExp) => {
+      fireEvent.click(screen.getByRole("button", { name: nome }));
+      const href = screen.getByRole("link", { name: /Abrir origem/ }).getAttribute("href");
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+      cleanup();
+      desenhar(<AgendaPagina />);
+      return href;
+    };
+    expect(screen.getByRole("button", { name: /Hall/ }).textContent).toMatch(/em atraso/);
+    expect(screen.getByRole("button", { name: /Hall/ }).getAttribute("aria-label")).toMatch(/fixo/); // servidor antigo: sem pode_dia/pode_pessoa
+    expect(origem(/08:00–16:00/)).toBe("/edificios/e1?separador=concierge");
+    expect(origem(/Hall/)).toBe("/edificios/e1?separador=limpeza");
+    expect(origem(/OC-1/)).toBe("/edificios/ocorrencias?ocorrencia=oc1");
+  });
+
+  it("vista Dia, filtros e contadores", () => {
+    const hoje = new Date();
+    const d = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, "0")}-${String(hoje.getDate()).padStart(2, "0")}`;
+    estado.agenda = {
+      inicio: "x", fim: "x", hoje: d, dias: [], so_proprio: false,
+      pessoas: [
+        { pessoa_id: "p1", nome: "Joaquim Lopes", primeiro_nome: "Joaquim", cargo: "Porteiro", organization_id: "oc", empresa: "BMConcierge", n_blocos: 2, carga_pct: 40 },
+        { pessoa_id: "p2", nome: "Ana Sá", primeiro_nome: "Ana", cargo: "Técnica", organization_id: "o24", empresa: "BM24", n_blocos: 0, carga_pct: 0 },
+      ],
+      blocos: [
+        { dia: d, pessoa_id: "p1", tipo: "turno", ref_id: "t1", edificio_id: "e1", edificio_nome: "República 50", titulo: "Portaria manhã", detalhe: null, atraso: false, ordem: "0800",
+          hora_inicio: "08:00", hora_fim: "16:00", dia_original: d, serie: true, ajustado: false, pode_dia: true, pode_pessoa: true },
+        { dia: d, pessoa_id: "p1", tipo: "turno", ref_id: "t2", edificio_id: "e1", edificio_nome: "República 50", titulo: "Portaria reforço", detalhe: null, atraso: true, ordem: "1200",
+          hora_inicio: "12:00", hora_fim: "18:00", dia_original: d, serie: true, ajustado: false, pode_dia: true, pode_pessoa: true },
+      ],
+    };
+    desenhar(<AgendaPagina />);
+    expect(screen.getByText("sobreposições")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Portaria manhã/ }).getAttribute("aria-label")).toMatch(/sobreposto/);
+    fireEvent.click(screen.getByRole("button", { name: "Dia" }));
+    expect(screen.getByRole("button", { name: "Dia anterior" })).toBeTruthy();
+    expect(screen.getAllByText("Durante o dia").length).toBeGreaterThan(0);
+    fireEvent.change(screen.getByPlaceholderText("Procurar pessoa…"), { target: { value: "ana" } });
+    expect(screen.queryByText("Joaquim Lopes")).toBeNull();
+    expect(screen.getByText("Ana Sá")).toBeTruthy();
   });
 });
 

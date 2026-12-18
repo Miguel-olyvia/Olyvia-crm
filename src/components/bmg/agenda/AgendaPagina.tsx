@@ -1,131 +1,225 @@
-// BMG-Services (fase 4): Agenda operacional (/edificios/agenda), com a estrutura do protótipo (vAgenda): cabeçalho, navegação por
-// semana (anterior, seguinte, «Esta semana»), a legenda das empresas e a grelha pessoa × dia. Os blocos vêm de bmg_ler_agenda
-// (calculados na leitura, nada guardado): turnos da portaria, limpezas, revisões e inspeções (do técnico), ocorrências abertas,
-// backlog e prazos FM sem decisão (do gestor do edifício) e prazos de denúncia dos contratos. Em atraso = âmbar. Clique num bloco =
-// abre o que lhe deu origem (a ocorrência, o contrato ou o separador certo da ficha do edifício).
+// BMG-Services (fase 4; Gantt editável a 18/12): Agenda operacional (/edificios/agenda). Cabeçalho, navegação (Semana: anterior,
+// seguinte, «Esta semana»; Dia: anterior, seguinte, «Hoje»), filtros (empresa, tipo de bloco, edifício, pessoa), contadores (blocos, em
+// atraso, sobreposições), a legenda das empresas e o Gantt (GanttAgenda). Os blocos vêm de bmg_ler_agenda (calculados na leitura):
+// turnos da portaria, limpezas, revisões e inspeções (do técnico), ocorrências abertas, backlog e prazos FM sem decisão (do gestor do
+// edifício) e prazos de denúncia dos contratos. Em atraso = âmbar. Clique num bloco = painel com o detalhe e «Abrir origem».
+// Arrastar grava com bmg_mover_bloco (otimista, reposto se o servidor recusar); «Desfazer» (Ctrl+Z) faz o movimento inverso.
 // Pessoas: as das empresas onde a sessão tem bmg.equipas.ver (na BMGest, todas as empresas); sem ela, só a própria (so_proprio).
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Info } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Info, Layers, Search, TriangleAlert, Undo2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { NativeSelect } from "@/components/ui/native-select";
+import { ToastAction } from "@/components/ui/toast";
+import { toast } from "@/hooks/use-toast";
 import { useCompany } from "@/contexts/CompanyContext";
 import { useOrgContextoAtivo } from "@/hooks/useOrgContexto";
-import { useAgenda } from "@/hooks/bmg/useEquipas";
-import type { BlocoAgendaF4 } from "@/hooks/bmg/tiposF4";
+import { useAgenda, useMoverBloco } from "@/hooks/bmg/useEquipas";
+import type { BlocoAgendaF4, TipoBlocoAgenda } from "@/hooks/bmg/tiposF4";
 import { cn } from "@/lib/utils";
-import { Avatar, Cabecalho, Carregando, EmPreparacao, ErroLeitura, VazioIlustrado, tomEmpresa, type TomEmpresa } from "../pecas";
+import { Cabecalho, Carregando, EmPreparacao, ErroLeitura, Segmento, VazioIlustrado } from "../pecas";
 import { NotaApoio } from "../contratos/pecasSemDados";
-import { ROTULO_TIPO_BLOCO, destinoBloco, segundaDaSemana } from "../equipas/regrasEquipas";
+import { ROTULO_TIPO_BLOCO, segundaDaSemana } from "../equipas/regrasEquipas";
 import { cabecalhoDia, diaCurto, diaLocal, diasDaSemana } from "./regrasAgenda";
+import { chaveBloco, inversoMovimento, somarDias, sobreposicoes, type Movimento } from "./regrasGantt";
+import { GanttAgenda, LEGENDA, descreverAlteracao } from "./GanttAgenda";
 
-/** As cores da legenda (as mesmas dos chips das empresas). */
-const COR: Record<TomEmpresa | "atraso", string> = {
-  clean: "var(--bmg-ok)", m24: "#4462ff", conc: "#5b6cf0", gest: "hsl(var(--muted-foreground))", outra: "hsl(var(--border))", atraso: "hsl(38 95% 50%)",
-};
-const LEGENDA: readonly [string, string][] = [
-  ["BMClean", COR.clean], ["BM24", COR.m24], ["BMConcierge", COR.conc], ["BMGest", COR.gest], ["Em atraso", COR.atraso],
-];
+type Vista = "semana" | "dia";
+const VISTAS = [
+  { valor: "semana", rotulo: "Semana", icone: CalendarRange },
+  { valor: "dia", rotulo: "Dia", icone: CalendarDays },
+] as const;
+const TIPOS = Object.keys(ROTULO_TIPO_BLOCO) as TipoBlocoAgenda[];
 
-const ordemBloco = (a: BlocoAgendaF4, b: BlocoAgendaF4) => String(a.ordem).localeCompare(String(b.ordem)) || a.titulo.localeCompare(b.titulo, "pt");
+const paraData = (dia: string): Date => { const [a, m, d] = dia.split("-").map(Number); return new Date(a ?? 1970, (m ?? 1) - 1, d ?? 1); };
+const normalizar = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt");
+const editavel = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+const MAX_HISTORICO = 20;
 
 export function AgendaPagina() {
   const { activeCompany } = useCompany();
   const { tipoNegocio } = useOrgContextoAtivo();
   const gestora = tipoNegocio === "gestao_fm";
-  const [semana, setSemana] = useState(0);
-  const inicioPedido = useMemo(() => segundaDaSemana(semana), [semana]);
-  const { dados, carregando, emPreparacao, erro, recarregar } = useAgenda(gestora ? null : activeCompany?.id ?? null, inicioPedido);
+  const orgEmpresa = gestora ? null : activeCompany?.id ?? null;
+
+  const hojeLocal = diaLocal(new Date());
+  const [vista, setVista] = useState<Vista>("semana");
+  const [ancora, setAncora] = useState(hojeLocal);
+  const dataAncora = useMemo(() => paraData(ancora), [ancora]);
+  const inicioPedido = useMemo(() => segundaDaSemana(0, dataAncora), [dataAncora]);
+  const { dados, carregando, emPreparacao, erro, recarregar } = useAgenda(orgEmpresa, inicioPedido);
+  const mover = useMoverBloco(orgEmpresa, inicioPedido);
+
+  const [empresa, setEmpresa] = useState("");
+  const [tipo, setTipo] = useState("");
+  const [edificio, setEdificio] = useState("");
+  const [pesquisa, setPesquisa] = useState("");
 
   useEffect(() => { const antes = document.title; document.title = "Olyvia · Agenda operacional"; return () => { document.title = antes; }; }, []);
 
-  const diasLocais = useMemo(() => diasDaSemana(semana), [semana]);
+  const diasLocais = useMemo(() => diasDaSemana(0, dataAncora), [dataAncora]);
   const dias = dados?.dias?.length === 7 && dados.inicio === inicioPedido ? dados.dias : diasLocais;
-  const hoje = dados?.hoje ?? diaLocal(new Date());
+  const hoje = dados?.hoje ?? hojeLocal;
   const inicio = dias[0] ?? hoje, fim = dias[6] ?? hoje;
-  const pessoas = dados?.pessoas ?? [];
-  const empresaDe = useMemo(() => new Map(pessoas.map((p) => [p.pessoa_id, p.empresa])), [pessoas]);
-  const porCelula = useMemo(() => {
-    const m = new Map<string, BlocoAgendaF4[]>();
-    for (const b of dados?.blocos ?? []) {
-      const k = `${b.pessoa_id}|${b.dia}`;
-      const l = m.get(k) ?? [];
-      l.push(b);
-      m.set(k, l);
-    }
-    for (const l of m.values()) l.sort(ordemBloco);
-    return m;
-  }, [dados]);
+  const naSemanaDeHoje = segundaDaSemana(0, paraData(hoje)) === inicioPedido;
+  const pessoas = useMemo(() => dados?.pessoas ?? [], [dados]);
+  const todos = useMemo(() => dados?.blocos ?? [], [dados]);
+
+  // Filtros: empresa e pesquisa escolhem as pessoas (linhas); tipo e edifício escolhem os blocos.
+  const empresas = useMemo(() => [...new Set(pessoas.map((p) => p.empresa).filter((e): e is string => !!e))].sort((a, b) => a.localeCompare(b, "pt")), [pessoas]);
+  const edificios = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const b of todos) if (b.edificio_id) m.set(b.edificio_id, b.edificio_nome ?? "Sem nome");
+    return [...m].sort((a, b) => a[1].localeCompare(b[1], "pt"));
+  }, [todos]);
+  const pessoasVisiveis = useMemo(() => {
+    const q = normalizar(pesquisa.trim());
+    return pessoas.filter((p) => (!empresa || p.empresa === empresa) && (!q || normalizar(p.nome).includes(q)));
+  }, [pessoas, empresa, pesquisa]);
+  const blocosVisiveis = useMemo(() => {
+    const ids = new Set(pessoasVisiveis.map((p) => p.pessoa_id));
+    return todos.filter((b) => ids.has(b.pessoa_id) && (!tipo || b.tipo === tipo) && (!edificio || b.edificio_id === edificio));
+  }, [todos, pessoasVisiveis, tipo, edificio]);
+  const sobrepostos = useMemo(() => sobreposicoes(todos), [todos]);
+  const noAlcance: BlocoAgendaF4[] = vista === "dia" ? blocosVisiveis.filter((b) => b.dia === ancora) : blocosVisiveis;
+  const contagem = {
+    blocos: noAlcance.length,
+    atraso: noAlcance.filter((b) => b.atraso).length,
+    sobrepostos: noAlcance.filter((b) => sobrepostos.has(chaveBloco(b))).length,
+  };
+  const filtrosAtivos = !!(empresa || tipo || edificio || pesquisa);
+  const limparFiltros = () => { setEmpresa(""); setTipo(""); setEdificio(""); setPesquisa(""); };
+
+  // Movimentos e desfazer (pilha dos últimos; Ctrl+Z desfaz o mais recente).
+  const [historico, setHistorico] = useState<Movimento[]>([]);
+  const historicoRef = useRef(historico);
+  historicoRef.current = historico;
+  const nomeDe = useMemo(() => new Map(pessoas.map((p) => [p.pessoa_id, p.nome])), [pessoas]);
+
+  function desfazer(m?: Movimento) {
+    const alvo = m ?? historicoRef.current[historicoRef.current.length - 1];
+    if (!alvo || mover.isPending) return;
+    setHistorico((h) => h.filter((x) => x !== alvo));
+    mover.mutate(inversoMovimento(alvo), { onSuccess: () => toast({ title: "Agenda", description: "Movimento desfeito." }) });
+  }
+  function aoMover(m: Movimento) {
+    const b = todos.find((x) => x.tipo === m.tipo && x.ref_id === m.ref && x.pessoa_id === m.pessoa && x.dia === m.diaAtual);
+    const texto = b ? descreverAlteracao(b, { dia: m.novoDia, pessoa: m.novaPessoa, horaInicio: m.horaInicio, horaFim: m.horaFim }, nomeDe) : "";
+    mover.mutate(m, {
+      onSuccess: () => {
+        setHistorico((h) => [...h, m].slice(-MAX_HISTORICO));
+        toast({
+          title: m.ambito === "serie" && m.serie ? "Série atualizada" : "Bloco movido",
+          description: `${b ? `«${b.titulo}». ` : ""}${texto}`.trim() || undefined,
+          action: <ToastAction altText="Desfazer o movimento" onClick={() => desfazer(m)}>Desfazer</ToastAction>,
+        });
+      },
+    });
+  }
+  const desfazerRef = useRef(desfazer);
+  desfazerRef.current = desfazer;
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "z" || editavel(e.target)) return;
+      if (!historicoRef.current.length) return;
+      e.preventDefault();
+      desfazerRef.current();
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, []);
+
+  const passo = vista === "semana" ? 7 : 1;
+  const navegacao = (
+    <div className="flex items-center gap-2" role="group" aria-label={vista === "semana" ? "Semana" : "Dia"}>
+      <Button type="button" variant="outline" size="icon" onClick={() => setAncora((a) => somarDias(a, -passo))} aria-label={vista === "semana" ? "Semana anterior" : "Dia anterior"}>
+        <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+      </Button>
+      <span className="bmg-num min-w-[11.5rem] text-center font-semibold" aria-live="polite">
+        {vista === "semana" ? `${diaCurto(inicio)} – ${diaCurto(fim)}` : <><span className="capitalize">{cabecalhoDia(ancora)}</span> · {diaCurto(ancora)}</>}
+      </span>
+      <Button type="button" variant="outline" size="icon" onClick={() => setAncora((a) => somarDias(a, passo))} aria-label={vista === "semana" ? "Semana seguinte" : "Dia seguinte"}>
+        <ChevronRight className="h-4 w-4" aria-hidden="true" />
+      </Button>
+      {vista === "semana" && !naSemanaDeHoje ? <Button type="button" variant="outline" size="sm" onClick={() => setAncora(hoje)}>Esta semana</Button> : null}
+      {vista === "dia" && ancora !== hoje ? <Button type="button" variant="outline" size="sm" onClick={() => setAncora(hoje)}>Hoje</Button> : null}
+    </div>
+  );
+
+  const temGrelha = !emPreparacao && !erro && !(carregando && !dados) && pessoas.length > 0;
 
   return (
-    <div className="space-y-6" data-testid="bmg-agenda">
+    <div className="space-y-5" data-testid="bmg-agenda">
       <Cabecalho
         migalha={`${gestora ? "Todas as empresas" : activeCompany?.name ?? "Edifícios"} · pessoas do RH da Olyvia`}
         titulo="Agenda operacional"
-        texto="Turnos, limpezas, revisões, inspeções e ocorrências atribuídas, por pessoa e por dia. Clique num bloco para o abrir."
+        texto="Turnos, limpezas, revisões, inspeções e ocorrências atribuídas, por pessoa e por dia. Clique num bloco para o abrir; arraste para o mudar de dia, de pessoa ou de horas."
         acoes={(
-          <div className="flex items-center gap-2" role="group" aria-label="Semana">
-            <Button type="button" variant="outline" size="icon" onClick={() => setSemana((s) => s - 1)} aria-label="Semana anterior"><ChevronLeft className="h-4 w-4" aria-hidden="true" /></Button>
-            <span className="bmg-num font-semibold" aria-live="polite">{diaCurto(inicio)} – {diaCurto(fim)}</span>
-            <Button type="button" variant="outline" size="icon" onClick={() => setSemana((s) => s + 1)} aria-label="Semana seguinte"><ChevronRight className="h-4 w-4" aria-hidden="true" /></Button>
-            {semana !== 0 ? <Button type="button" variant="outline" size="sm" onClick={() => setSemana(0)}>Esta semana</Button> : null}
+          <div className="flex flex-wrap items-center gap-3">
+            <Segmento<Vista> rotulo="Vista da agenda" valor={vista} opcoes={VISTAS} aoMudar={(v) => setVista(v)} />
+            {navegacao}
           </div>
         )}
       />
 
       {dados?.so_proprio ? <NotaApoio icone={Info}>Mostra só a sua agenda: ver a das equipas pede a permissão «Equipas».</NotaApoio> : null}
 
+      {temGrelha ? (
+        <div className="bmg-painel flex flex-wrap items-center gap-2.5 p-2.5" role="toolbar" aria-label="Filtros da agenda">
+          <label className="flex h-10 min-w-[200px] flex-1 items-center gap-2 rounded-lg border border-input bg-background px-3 focus-within:border-[color:var(--bmg-a)] focus-within:shadow-[var(--bmg-halo)]" role="search">
+            <Search className="h-4 w-4 flex-none text-muted-foreground" aria-hidden="true" />
+            <span className="sr-only">Procurar pessoa</span>
+            <input value={pesquisa} onChange={(e) => setPesquisa(e.target.value)} placeholder="Procurar pessoa…" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none" />
+            {pesquisa ? <button type="button" onClick={() => setPesquisa("")} aria-label="Limpar pesquisa" className="rounded p-0.5 text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" aria-hidden="true" /></button> : null}
+          </label>
+          <div className="w-[170px]"><NativeSelect aria-label="Empresa" value={empresa} onValueChange={setEmpresa}
+            options={[{ value: "", label: "Todas as empresas" }, ...empresas.map((e) => ({ value: e, label: e }))]} /></div>
+          <div className="w-[170px]"><NativeSelect aria-label="Tipo de bloco" value={tipo} onValueChange={setTipo}
+            options={[{ value: "", label: "Todos os tipos" }, ...TIPOS.map((t) => ({ value: t, label: ROTULO_TIPO_BLOCO[t].replace(/^./, (c) => c.toUpperCase()) }))]} /></div>
+          <div className="w-[190px]"><NativeSelect aria-label="Edifício" value={edificio} onValueChange={setEdificio}
+            options={[{ value: "", label: "Todos os edifícios" }, ...edificios.map(([id, nome]) => ({ value: id, label: nome }))]} /></div>
+          {filtrosAtivos ? <Button type="button" variant="ghost" size="sm" onClick={limparFiltros}>Limpar</Button> : null}
+          <span className="ml-auto flex flex-wrap items-center gap-1.5" aria-live="polite">
+            <Contador icone={Layers} valor={contagem.blocos} rotulo={contagem.blocos === 1 ? "bloco" : "blocos"} />
+            <Contador icone={TriangleAlert} valor={contagem.atraso} rotulo="em atraso" tom={contagem.atraso ? "var(--bmg-warn)" : undefined} />
+            <Contador icone={AlertTriangle} valor={contagem.sobrepostos} rotulo={contagem.sobrepostos === 1 ? "sobreposição" : "sobreposições"} tom={contagem.sobrepostos ? "var(--bmg-bad)" : undefined} />
+            <Button type="button" variant="outline" size="sm" className="ml-1" onClick={() => desfazer()} disabled={!historico.length || mover.isPending}
+              aria-keyshortcuts="Control+Z" title="Desfazer o último movimento (Ctrl+Z)">
+              <Undo2 className="mr-1.5 h-4 w-4" aria-hidden="true" />Desfazer
+            </Button>
+          </span>
+        </div>
+      ) : null}
+
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground" aria-label="Legenda">
         {LEGENDA.map(([n, c]) => (
           <li key={n} className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-sm" style={{ background: c }} aria-hidden="true" />{n}</li>
         ))}
+        <li className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-sm ring-2 ring-[color:var(--bmg-bad)]" aria-hidden="true" />Sobreposição</li>
       </ul>
 
       {emPreparacao ? <EmPreparacao /> : erro ? <ErroLeitura erro={erro} aoTentar={() => recarregar()} /> : carregando && !dados ? <Carregando /> : pessoas.length === 0 ? (
         <VazioIlustrado titulo="Sem pessoas para mostrar." texto="As pessoas vêm do RH da Olyvia: aparecem as das empresas cujas equipas pode ver." />
+      ) : pessoasVisiveis.length === 0 ? (
+        <VazioIlustrado titulo="Ninguém corresponde aos filtros." texto="Mude a empresa ou a pesquisa para voltar a ver pessoas.">
+          <Button type="button" variant="outline" size="sm" onClick={limparFiltros}>Limpar filtros</Button>
+        </VazioIlustrado>
       ) : (
-        <div className="bmg-painel overflow-x-auto">
-          <div role="table" aria-label={`Agenda de ${diaCurto(inicio)} a ${diaCurto(fim)}`} className="grid min-w-[1080px]"
-            style={{ gridTemplateColumns: "minmax(200px, 1.3fr) repeat(7, minmax(120px, 1fr))" }}>
-            <div role="row" className="contents">
-              <div role="columnheader" className="border-b px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Pessoa</div>
-              {dias.map((d) => (
-                <div key={d} role="columnheader" className={cn("border-b border-l px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground", d === hoje && "bg-[color:var(--bmg-linha-hover)] text-foreground")}>
-                  {cabecalhoDia(d)}{d === hoje ? " · hoje" : ""}
-                </div>
-              ))}
-            </div>
-            {pessoas.map((p) => (
-              <div key={p.pessoa_id} role="row" className="contents">
-                <div role="rowheader" className="flex items-center gap-2.5 border-b px-3 py-2">
-                  <Avatar nome={p.nome} empresa={p.empresa} tamanho={32} />
-                  <span className="min-w-0"><b className="block truncate text-sm">{p.nome}</b><small className="block truncate text-muted-foreground">{[p.cargo, p.empresa].filter(Boolean).join(" · ")}</small></span>
-                </div>
-                {dias.map((d) => (
-                  <div key={d} role="cell" className={cn("flex min-h-[64px] flex-col gap-1.5 border-b border-l p-1.5", d === hoje && "bg-[color:var(--bmg-linha-hover)]")}>
-                    {(porCelula.get(`${p.pessoa_id}|${d}`) ?? []).map((x, i) => {
-                      const para = destinoBloco(x);
-                      const estilo = { borderLeft: `4px solid ${x.atraso ? COR.atraso : COR[tomEmpresa(empresaDe.get(x.pessoa_id))]}` } as CSSProperties;
-                      const sub = [x.edificio_nome, x.detalhe && x.detalhe !== "em atraso" ? x.detalhe : null, ROTULO_TIPO_BLOCO[x.tipo]].filter(Boolean).join(" · ");
-                      const corpo = (
-                        <>
-                          <b className="line-clamp-2">{x.titulo}</b>
-                          <span className="block truncate text-muted-foreground">{sub}{x.atraso ? " · em atraso" : ""}</span>
-                        </>
-                      );
-                      const cls = "block rounded-md border bg-card px-2 py-1 text-left text-xs leading-snug shadow-sm";
-                      return para ? (
-                        <Link key={`${x.tipo}-${x.ref_id}-${i}`} to={para} style={estilo} title={`${x.titulo}${x.atraso ? " · em atraso" : ""}`}
-                          className={cn(cls, "transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}>{corpo}</Link>
-                      ) : <div key={`${x.tipo}-${x.ref_id}-${i}`} className={cls} style={estilo}>{corpo}</div>;
-                    })}
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
+        <div className={cn("transition-opacity", carregando && "opacity-70")} aria-busy={carregando || undefined}>
+          <GanttAgenda vista={vista} dias={dias} dia={ancora} hoje={hoje} pessoas={pessoasVisiveis} blocos={blocosVisiveis} todos={todos}
+            sobrepostos={sobrepostos} aoMover={aoMover} />
         </div>
       )}
     </div>
+  );
+}
+
+function Contador({ icone: Icone, valor, rotulo, tom }: { icone: typeof Layers; valor: number; rotulo: string; tom?: string }) {
+  return (
+    <span className="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold" style={{ borderColor: tom ?? "var(--bmg-line2)", color: tom }}>
+      <Icone className="h-3.5 w-3.5" aria-hidden="true" />
+      <b className="bmg-num tabular-nums">{valor}</b>
+      <span className={tom ? undefined : "text-muted-foreground"}>{rotulo}</span>
+    </span>
   );
 }
 

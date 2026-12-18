@@ -1,8 +1,10 @@
 // BMG-Services (fase 4): Equipas (bmg_ler_equipas: pessoas do RH com horário, edifícios, carga e certificação), a Agenda
 // operacional (bmg_ler_agenda: blocos calculados na leitura) e o painel operacional da Carteira (bmg_ler_operacao_carteira).
 // Escritas com bmg.equipas.editar na empresa da pessoa ou na dona do edifício (o servidor decide).
-import { useQuery } from "@tanstack/react-query";
-import { chaveBmg, opcoesLeitura, rpcBmg } from "./rpcBmg";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "@/hooks/use-toast";
+import { aplicarMovimento, paramsMovimento, type Movimento } from "@/components/bmg/agenda/regrasGantt";
+import { chaveBmg, mensagemBmg, opcoesLeitura, rpcBmg } from "./rpcBmg";
 import { useEscritaBmg, useOrgAtiva } from "./escritaBmg";
 import { estadoLeitura } from "./useLimpeza";
 import type { FuncaoAtribuicao, LeituraAgenda, LeituraEquipas, LeituraOperacaoCarteira } from "./tiposF4";
@@ -31,6 +33,36 @@ export function useAgenda(orgEmpresa: string | null, inicio: string, ativo = tru
     queryFn: () => rpcBmg<LeituraAgenda>("bmg_ler_agenda", { p_org: orgEmpresa, p_inicio: inicio }),
   });
   return estadoLeitura(q, on);
+}
+
+/**
+ * Mover um bloco da agenda (bmg_mover_bloco): muda o dia, a pessoa e/ou as horas, só nesta instância ou em toda a série.
+ * Atualização otimista na cache de useAgenda(orgEmpresa, inicio), reposta se o servidor recusar (o erro vai para um toast);
+ * no fim a agenda e as equipas (carga) voltam a ler. O aviso de sucesso (com «Desfazer») fica para o ecrã.
+ */
+export function useMoverBloco(orgEmpresa: string | null, inicio: string) {
+  const qc = useQueryClient();
+  const org = useOrgAtiva();
+  const chave = chaveBmg(org, "agenda", orgEmpresa, inicio);
+  return useMutation<unknown, unknown, Movimento, { antes: LeituraAgenda | undefined }>({
+    mutationFn: (m) => rpcBmg<unknown>("bmg_mover_bloco", paramsMovimento(m)),
+    onMutate: async (m) => {
+      await qc.cancelQueries({ queryKey: chave });
+      const antes = qc.getQueryData<LeituraAgenda>(chave);
+      if (antes) qc.setQueryData<LeituraAgenda>(chave, { ...antes, blocos: aplicarMovimento(antes.blocos, m) });
+      return { antes };
+    },
+    onError: (e, _m, ctx) => {
+      if (ctx?.antes) qc.setQueryData(chave, ctx.antes);
+      toast({ title: "Não foi possível mover o bloco", description: mensagemBmg(e), variant: "destructive" });
+    },
+    onSettled: async () => {
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: chaveBmg(org, "agenda") }),
+        qc.invalidateQueries({ queryKey: chaveBmg(org, "equipas") }),
+      ]);
+    },
+  });
 }
 
 /** Os números do dia por edifício (limpezas, consumíveis, encomendas, FM). `orgEmpresa` = a empresa ativa. */
