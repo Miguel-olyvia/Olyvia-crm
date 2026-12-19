@@ -9,7 +9,9 @@
 //  - num espaço, a posição é o centro da divisão. Sem pos_x ou sem pos_z, a posição é a automática (esta planta).
 import type { Ativo, EstadoAtivo, TipoAtivo } from "@/lib/bms/tipos";
 import type { Levantamento, Tarefa, TipoLevantamento } from "@/lib/bms/tiposOperacao";
-import { limitesDaConstrucao, limitesDoPiso, nomeDoNivel, temConteudo, type Construcao, type Limites, type PisoC, type SalaC } from "./regrasConstrucao";
+import { modeloPorId } from "./catalogo";
+import { idModeloDoAtivo } from "./modeloDoAtivo";
+import { limitesDaConstrucao, limitesDoPiso, nomeDoNivel, rotDoAtivo, temConteudo, type Construcao, type Limites, type PisoC, type Rot, type SalaC } from "./regrasConstrucao";
 
 /** Altura de um piso (laje a laje) e o afastamento extra entre pisos na vista «Todos». */
 export const ALTURA_PISO = 3.2;
@@ -179,6 +181,16 @@ export interface ColocacaoAtivo {
   alerta: boolean;
   /** Um espaço que é uma sala construída à mão: as paredes e o chão desenham-se pela construção, não por aqui. */
   construida?: boolean;
+  /**
+   * O modelo do catálogo que desenha este equipamento, quando a ficha diz o que ele é (um chiller, um gerador, uma câmara:
+   * modeloDoAtivo.ts). Com ele, `larg`, `prof` e `alt` são as medidas desse modelo. Sem ele, desenha-se pela `forma`.
+   */
+  modelo?: string;
+  /**
+   * A rotação do ativo à volta do eixo vertical (Construcao.rotacoes; 0 por omissão). ATENÇÃO: com 90 ou 270, `larg` e `prof` NÃO
+   * trocam: são sempre as medidas do ativo virado para a frente, e quem desenha (ou mede a pegada no chão) é que roda.
+   */
+  rot: Rot;
 }
 
 export interface PisoPlanta extends PisoOrdenado {
@@ -400,7 +412,7 @@ export function gerarPlanta(ativos: readonly AtivoPlanta[], opcoes: OpcoesPlanta
     porAtivo[r.id] = {
       id: r.id, piso: pisoDe.get(r.id)!, tipo: "espaco", forma: "espaco",
       x: ret.x0 + ret.larg / 2, z: ret.z0 + ret.prof / 2, y: 0, larg: ret.larg, prof: ret.prof, alt: 0,
-      automatica: !p, alerta: temAlerta(a.estado),
+      automatica: !p, alerta: temAlerta(a.estado), rot: rotDoAtivo(opcoes.construcao, r.id),
     };
   }
 
@@ -411,7 +423,7 @@ export function gerarPlanta(ativos: readonly AtivoPlanta[], opcoes: OpcoesPlanta
     retPorEspaco.set(id, ret);
     porAtivo[id] = {
       id, piso: pisoDe.get(id)!, tipo: "espaco", forma: "espaco", x: ret.x0 + ret.larg / 2, z: ret.z0 + ret.prof / 2, y: 0, larg: ret.larg, prof: ret.prof, alt: 0,
-      automatica: false, alerta: temAlerta(a.estado), construida: true,
+      automatica: false, alerta: temAlerta(a.estado), construida: true, rot: rotDoAtivo(opcoes.construcao, id),
     };
   }
   /** O retângulo (a contar do canto da laje) do que está construído num piso; num piso inventado, a laje toda. */
@@ -434,14 +446,20 @@ export function gerarPlanta(ativos: readonly AtivoPlanta[], opcoes: OpcoesPlanta
   }
   const colocar = (a: AtivoPlanta, auto: { x: number; z: number }) => {
     const forma = formaDoAtivo(a);
-    const m = MEDIDAS[forma as Exclude<Forma, "espaco">];
+    const idFino = idModeloDoAtivo(a);
+    const fino = idFino ? modeloPorId(idFino) : undefined;
+    const m = fino ?? MEDIDAS[forma as Exclude<Forma, "espaco">];
     const p = posFinal(a);
+    // o lugar calculado fica com o equipamento todo dentro da laje, mesmo os grandes (um chiller junto à parede não a atravessa)
+    const meio = Math.max(m.larg, m.prof) / 2 + 0.15;
+    const dentroDe = (v: number, total: number) => (total > 2 * meio ? entre(v, meio, total - meio) : total / 2);
     porAtivo[a.id] = {
       id: a.id, piso: pisoDe.get(a.id)!, tipo: a.tipo, forma,
       // a posição gravada fica sempre dentro do piso: na laje, e entre o chão e o teto desse piso
-      x: p ? entre(p.x, 0.3, largura - 0.3) : auto.x, z: p ? entre(p.z, 0.3, profundidade - 0.3) : auto.z,
-      y: p ? entre(p.y, 0, ALTURA_PISO - m.alt) : 0, larg: m.larg, prof: m.prof, alt: m.alt,
-      automatica: !p, alerta: temAlerta(a.estado),
+      x: p ? entre(p.x, 0.3, largura - 0.3) : dentroDe(auto.x, largura), z: p ? entre(p.z, 0.3, profundidade - 0.3) : dentroDe(auto.z, profundidade),
+      y: p ? entre(p.y, 0, Math.max(0, ALTURA_PISO - m.alt)) : 0, larg: m.larg, prof: m.prof, alt: m.alt,
+      automatica: !p, alerta: temAlerta(a.estado), rot: rotDoAtivo(opcoes.construcao, a.id),
+      ...(fino ? { modelo: fino.id } : {}),
     };
   };
   for (const [espacoId, lista] of dentro) {

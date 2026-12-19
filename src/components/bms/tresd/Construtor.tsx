@@ -1,28 +1,50 @@
-// BMLar Beta: o modo «Construir» do 3D do edifício. A pessoa faz o edifício à mão, numa grelha: arrasta para desenhar salas e paredes,
-// toca para pôr portas, janelas e objetos de um catálogo de modelos genéricos, junta andares e caves, e guarda.
+// BMLar Beta: o modo «Construir» do 3D do edifício, com «mão de jogo». A pessoa faz o edifício numa grelha: arrasta para desenhar
+// salas e paredes, toca para pôr portas e janelas, escolhe objetos num catálogo e pousa-os (o fantasma segue o dedo ou o rato, roda-se
+// antes de pousar, fica verde se cabe e vermelho se não), liga os pisos com escadas e elevadores, e guarda.
 // Este ficheiro é leve (não importa three): a cena (CenaConstruir.tsx) carrega-se à parte. Não lê nem escreve na base: recebe os
 // ativos e a planta de partida e devolve o que se construiu (ConstruirEdificio.tsx liga-o à base).
-//  - a barra de baixo tem as ferramentas; por cima dela, o painel do que está escolhido ou o catálogo;
-//  - «Desfazer» e «Refazer» (também Ctrl+Z e Ctrl+Y), «Apagar» (Delete), «Rodar» (R), Esc volta à mão;
-//  - os equipamentos e postos do edifício (os ativos) aparecem no seu piso e arrastam-se para o sítio certo;
+//  - dois papéis (especificação 20.2): a equipa da BMG constrói tudo; o cliente decora e arruma (objetos e equipamentos), não mexe
+//    na estrutura, e juntar ou tirar um equipamento é um pedido que a BMG valida;
+//  - a barra de baixo tem as ferramentas; por cima dela, a barra do que está na mão ou escolhido; o catálogo fica ao lado no
+//    computador e no tablet deitado, e em gaveta no telemóvel (construtorCatalogo.tsx, construtorPaineis.tsx);
+//  - tudo se anula e refaz (Ctrl+Z, Ctrl+Shift+Z): objetos, salas, escadas, tinta, rotações e sítios dos equipamentos;
+//  - os equipamentos e postos do edifício (os ativos) aparecem no seu piso, arrastam-se e rodam-se;
 //  - uma sala pode ser ligada a um ativo «espaço»: é assim que a avaria, a tarefa e o técnico sabem onde é.
-import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  AppWindow, Armchair, BrickWall, Copy, DoorOpen, Eye, Hammer, Hand, Layers, Minus, Plus, Redo2, RotateCw, Square, Trash2, Undo2, X,
+  AppWindow, Armchair, Ban, BrickWall, CircleHelp, Copy, DoorOpen, Eye, Hammer, Hand, Hourglass, Layers, PackagePlus, Plus, Redo2, Rotate3d, RotateCw, Scan, Square,
+  Trash2, TriangleAlert, Undo2, Volume2, VolumeX, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { AtivoNoPiso, Ferramenta } from "./CenaConstruir";
+import type { DadosJuntar } from "../jogo/regrasAlteracoes";
+import { tocar, useSom } from "../jogo/som";
+import type { AtivoNoPiso, EquipamentoAEspera } from "./CenaConstruir";
+import { Catalogo } from "./construtorCatalogo";
+import { Barra, BarraDaMao, BotaoRodar, IconeEscada, NomeNaBarra, NovoEquipamento, PainelSala, type EquipamentoNovo } from "./construtorPaineis";
+import { botaoAcao, botaoIcone, chip, filaQueRola, foco, useLadoALado } from "./construtorEstilos";
+import { focar, focoPerdido, guardarAtalhos, lerAtalhos, prenderTab } from "./construtorFoco";
+import { Ajuda, IconeParedes } from "./construtorPecas";
 import {
-  CATEGORIAS, CHAOS, GRELHA, MODELOS, adicionarPiso, apagarItem, copiarPiso, duplicarObjeto, limitesDaConstrucao, medidasDaSala, modeloPorId, moverItem,
-  mudarPiso, mudarSala, nivelNovo, nomeDoNivel, novaAbertura, novaParede, novaSala, novoObjeto, pisoDaConstrucao, redimensionarSala, removerPiso, rodar, rodarObjeto,
-  temConteudo,
-  type Construcao, type IdCategoria, type ItemRef, type Limites, type ModeloC, type PisoC, type Rot,
+  GRELHA, GRELHA_FINA, adicionarPiso, apagarItem, buracosDoPiso, cabeNoPiso, copiarPiso, limitesDaConstrucao, medidasDaSala, modeloDoAtivo, modeloPorId, moverItem, mudarPiso, nivelNovo, nomeDoNivel,
+  novaAbertura, novaLigacao, novaParede, novaSala, pisoDaConstrucao, removerPiso, rodar, rodarAtivo, rodarLigacao, rodarObjeto, temConteudo,
+  type Construcao, type ItemRef, type Limites, type ModoParedes, type PisoC, type Rot, type TipoLigacao,
 } from "./regrasConstrucao";
+import {
+  FERRAMENTAS_DO_PAPEL, NOME_LIGACAO, NOME_PAREDES, SO_A_EQUIPA, avisoDePisosSoltos, cabeOAtivo, contadores, dicaDoMomento, itemCabe, juntarRecente, lerModoParedes,
+  modelosDeEquipamento, moverObjeto, nivelAceitaEquipamento, objetoPousado, ocupantesDoPiso, ondePousa, pegadaDoAtivo, podeMexer, seguinteModoParedes, sitioLivrePerto, soMudouOPermitido,
+  type Ferramenta, type NaMao, type Papel,
+} from "./regrasConstrutor";
 import { gerarPlanta, type AtivoPlanta } from "./regrasPlanta";
 
 const CenaConstruir = lazy(() => import("./CenaConstruir"));
+
+/** Os pedidos do cliente que ainda esperam pela BMG: os equipamentos a juntar (desenham-se marcados) e os ativos a tirar. */
+export interface PedidosPendentes {
+  juntar: readonly (DadosJuntar & { pedidoId: string })[];
+  sair: ReadonlySet<string>;
+}
 
 export interface ConstrutorProps {
   nomeEdificio: string;
@@ -37,37 +59,34 @@ export interface ConstrutorProps {
   /** Guarda. Devolve true se ficou guardado. */
   aoGuardar: (c: Construcao, movidos: Readonly<Record<string, { x: number; z: number }>>) => Promise<boolean>;
   aoSair: () => void;
+  /** Quem usa o editor: a equipa da BMG (por omissão) ou o cliente, que só decora e arruma. */
+  papel?: Papel;
+  /** Os pedidos de equipamentos à espera da BMG (marcam-se no 3D). */
+  pedidosPendentes?: PedidosPendentes | null;
+  /** Cliente: pedir um equipamento novo. Sem isto, o botão não aparece. Devolve true se o pedido ficou feito. */
+  aoPedirEquipamento?: (d: DadosJuntar) => Promise<boolean>;
+  /** Cliente: pedir para tirar um equipamento. Sem isto, o botão não aparece. */
+  aoPedirTirar?: (ativoId: string) => Promise<boolean>;
+  /** Equipa: criar logo o equipamento. Devolve o id do ativo criado (ou true), ou false se falhou. Sem isto, o botão não aparece. */
+  aoCriarAtivo?: (d: DadosJuntar) => Promise<boolean | string>;
 }
 
 interface Estado { c: Construcao; mov: Record<string, { x: number; z: number }> }
 const MAX_HISTORIA = 80;
+const CHAVE_PAREDES = "bmg-construir-paredes";
 const arred2 = (v: number) => Math.round(v * 100) / 100;
+const SEM_PEDIDOS: PedidosPendentes = { juntar: [], sair: new Set() };
 
-const FERRAMENTAS: readonly { id: Ferramenta; nome: string; icone: typeof Hand; dica: string }[] = [
-  { id: "mao", nome: "Mão", icone: Hand, dica: "Toque para escolher. Arraste o que está escolhido para o mudar de sítio." },
-  { id: "sala", nome: "Sala", icone: Square, dica: "Arraste no chão para desenhar uma sala." },
-  { id: "parede", nome: "Parede", icone: BrickWall, dica: "Arraste no chão para fazer uma parede." },
-  { id: "porta", nome: "Porta", icone: DoorOpen, dica: "Toque numa parede para pôr uma porta." },
-  { id: "janela", nome: "Janela", icone: AppWindow, dica: "Toque numa parede para pôr uma janela." },
-  { id: "objeto", nome: "Objetos", icone: Armchair, dica: "Escolha um objeto e toque no chão para o pousar." },
-  { id: "apagar", nome: "Apagar", icone: Hammer, dica: "Toque no que quer tirar." },
-];
-
-/** A miniatura de um modelo do catálogo, visto de cima (as próprias peças, pela ordem das alturas). */
-export function MiniaturaModelo({ modelo, tamanho = 52 }: { modelo: ModeloC; tamanho?: number }) {
-  const escala = (tamanho - 6) / Math.max(modelo.larg, modelo.prof);
-  const pecas = [...modelo.pecas].sort((a, b) => a.y + a.a - (b.y + b.a));
-  const c = tamanho / 2;
-  return (
-    <svg width={tamanho} height={tamanho} viewBox={`0 0 ${tamanho} ${tamanho}`} aria-hidden="true" className="shrink-0">
-      {pecas.map((p, i) => (p.f === "cil" ? (
-        <ellipse key={i} cx={c + p.x * escala} cy={c + p.z * escala} rx={(p.l / 2) * escala} ry={(p.p / 2) * escala} fill={p.cor} stroke="#1B1D22" strokeWidth={0.6} />
-      ) : (
-        <rect key={i} x={c + (p.x - p.l / 2) * escala} y={c + (p.z - p.p / 2) * escala} width={Math.max(1, p.l * escala)} height={Math.max(1, p.p * escala)} fill={p.cor} stroke="#1B1D22" strokeWidth={0.6} />
-      )))}
-    </svg>
-  );
-}
+const FERRAMENTAS: Record<Ferramenta, { nome: string; icone: ComponentType<{ className?: string }> }> = {
+  mao: { nome: "Mão", icone: Hand },
+  sala: { nome: "Sala", icone: Square },
+  parede: { nome: "Parede", icone: BrickWall },
+  porta: { nome: "Porta", icone: DoorOpen },
+  janela: { nome: "Janela", icone: AppWindow },
+  objeto: { nome: "Objetos", icone: Armchair },
+  escadas: { nome: "Escadas", icone: IconeEscada },
+  apagar: { nome: "Apagar", icone: Hammer },
+};
 
 /** Se a cena falhar, o editor continua de pé: diz o que se passou e deixa tentar de novo ou sair. */
 class FalhaCena extends Component<{ aoTentar: () => void; children: ReactNode }, { falhou: boolean }> {
@@ -87,15 +106,46 @@ class FalhaCena extends Component<{ aoTentar: () => void; children: ReactNode },
   }
 }
 
-const botaoIcone = "h-11 w-11 shrink-0 rounded-none p-0";
-/** Uma fila que rola de lado com o dedo, sem a barra de rolar à vista. */
-const filaQueRola = "overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
-const chip = (ativo: boolean) => cn(
-  "min-h-11 shrink-0 border px-3 text-xs font-semibold uppercase tracking-[0.12em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
-  ativo ? "border-foreground bg-foreground text-background" : "border-border bg-background text-foreground hover:border-foreground",
-);
+/**
+ * Com mudanças por guardar, o «Guardar» fica com um anel parado e pulsa três vezes (quem pediu menos movimento só vê o anel). Com o
+ * foco do teclado em cima, o pulso para: o anel do foco tem de se ver.
+ */
+const ESTILO = `
+@keyframes construtor-pulso { 0%, 100% { box-shadow: 0 0 0 0 hsl(var(--primary) / 0); } 50% { box-shadow: 0 0 0 5px hsl(var(--primary) / 0.32); } }
+.construtor-pulso { outline: 2px solid hsl(var(--primary) / 0.55); outline-offset: 2px; animation: construtor-pulso 1.8s ease-in-out 3; }
+.construtor-pulso:focus-visible { animation: none; }
+@keyframes construtor-entra { from { transform: translateY(10px); opacity: 0; } to { transform: none; opacity: 1; } }
+.construtor-entra { animation: construtor-entra 160ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .construtor-pulso, .construtor-entra { animation: none; } }
+`;
 
-export function Construtor({ nomeEdificio, ativos, inicial, aviso, aGravar, semGuardar = false, aoGuardar, aoSair }: ConstrutorProps) {
+const botaoDaVista = cn("grid h-11 w-11 place-items-center border border-border bg-background/95 text-foreground hover:border-foreground", foco);
+/** O aspeto de um botão desligado que continua a receber o foco (aria-disabled): esbatido e sem reagir ao rato. */
+const DESLIGADO = "pointer-events-none opacity-50";
+/**
+ * As confirmações do que antes só dava um som (pousou, rodou, apagou, criou): vão sempre para a zona que o leitor de ecrã lê;
+ * com `true` aparecem também à vista, por cima do 3D.
+ */
+const CONFIRMACOES_A_VISTA = false;
+/** Um recado por cima do 3D. `discreto`: só para o leitor de ecrã. `n` conta os recados (o mesmo texto duas vezes volta a ler-se). */
+interface Recado { texto: string; tom: "info" | "erro"; discreto: boolean; n: number }
+/** As setas: para onde levam (x, z) e como se diz. Com a vista por omissão, é o que se vê no ecrã. */
+const SETAS: Readonly<Record<string, readonly [number, number, string]>> = {
+  ArrowLeft: [-1, 0, "para a esquerda"], ArrowRight: [1, 0, "para a direita"], ArrowUp: [0, -1, "para trás"], ArrowDown: [0, 1, "para a frente"],
+};
+/** O nome de uma peça do piso, para dizer o que se apagou. */
+function nomeDoItem(p: PisoC, item: ItemRef): string {
+  if (item.tipo === "sala") return p.salas.find((s) => s.id === item.id)?.nome || "Sala";
+  if (item.tipo === "parede") return "Parede";
+  if (item.tipo === "abertura") return p.aberturas.find((a) => a.id === item.id)?.tipo === "janela" ? "Janela" : "Porta";
+  if (item.tipo === "ligacao") { const l = (p.ligacoes ?? []).find((i) => i.id === item.id); return l ? NOME_LIGACAO[l.tipo] : "Escada"; }
+  if (item.tipo === "objeto") { const o = p.objetos.find((i) => i.id === item.id); return (o ? modeloPorId(o.modelo)?.nome : undefined) ?? "Objeto"; }
+  return "Equipamento";
+}
+
+export function Construtor({
+  nomeEdificio, ativos, inicial, aviso, aGravar, semGuardar = false, aoGuardar, aoSair, papel = "equipa", pedidosPendentes, aoPedirEquipamento, aoPedirTirar, aoCriarAtivo,
+}: ConstrutorProps) {
   const [estado, setEstado] = useState<Estado>(() => ({ c: inicial, mov: {} }));
   const passado = useRef<Estado[]>([]);
   const futuro = useRef<Estado[]>([]);
@@ -103,36 +153,63 @@ export function Construtor({ nomeEdificio, ativos, inicial, aviso, aGravar, semG
   const guardado = useRef<Estado>(estado);
   const [nivelPedido, setNivel] = useState(() => (pisoDaConstrucao(inicial, 0) ? 0 : inicial.pisos[0]?.nivel ?? 0));
   const [ferramenta, setFerramenta] = useState<Ferramenta>("mao");
-  const [categoria, setCategoria] = useState<IdCategoria>("escritorio");
-  const [modelo, setModelo] = useState<string>("secretaria");
+  /** O que está na mão, pronto a pousar. */
+  const [mao, setMao] = useState<NaMao | null>(null);
+  /** O equipamento novo que está na mão (o nome e a forma que o formulário recolheu). */
+  const [equipamento, setEquipamento] = useState<EquipamentoNovo | null>(null);
+  const [qualLigacao, setQualLigacao] = useState<TipoLigacao>("escada");
   const [rot, setRot] = useState<Rot>(0);
   const [sel, setSel] = useState<ItemRef | null>(null);
+  const [arrasto, setArrasto] = useState<{ item: ItemRef; cabe: boolean } | null>(null);
+  const [nasceu, setNasceu] = useState<string | null>(null);
+  const [recentes, setRecentes] = useState<string[]>([]);
+  const [gaveta, setGaveta] = useState(true);
+  const [novoEq, setNovoEq] = useState(false);
+  const [aTratar, setATratar] = useState(false);
+  const [aConfirmarTirar, setAConfirmarTirar] = useState<string | null>(null);
   const [vista, setVista] = useState<"3d" | "cima">("3d");
   const [enquadrar, setEnquadrar] = useState(0);
-  const [recado, setRecado] = useState<string | null>(null);
+  const [girar, setGirar] = useState(0);
+  const [paredes, setParedes] = useState<ModoParedes>(() => { try { return lerModoParedes(window.localStorage.getItem(CHAVE_PAREDES)); } catch { return "meio"; } });
+  const [recado, setRecadoAgora] = useState<Recado | null>(null);
+  const nRecado = useRef(0);
+  /** Os atalhos de uma só tecla (R, «?», 1 a 8) estão ligados (preferência guardada neste aparelho). */
+  const [atalhos, setAtalhos] = useState(lerAtalhos);
   const [aSair, setASair] = useState(false);
   const [menuPiso, setMenuPiso] = useState(false);
+  const [ajuda, setAjuda] = useState(false);
   const [cena, setCena] = useState(0);
+  const [somLigado, mudarSom] = useSom();
+  const lateral = useLadoALado();
+  const pedidos = pedidosPendentes ?? SEM_PEDIDOS;
+  const ferramentas = FERRAMENTAS_DO_PAPEL[papel];
 
   // o estado mais recente, para as mudanças não dependerem de quando o React volta a desenhar
   const atual = useRef(estado);
   atual.current = estado;
   const { c, mov } = estado;
-  // o piso à vista existe sempre: se «Desfazer» tirou o piso onde se estava, passa-se para o RC (ou para o primeiro que houver)
+  // o piso à vista existe sempre: se «Anular» tirou o piso onde se estava, passa-se para o RC (ou para o primeiro que houver)
   const nivel = pisoDaConstrucao(c, nivelPedido) ? nivelPedido : pisoDaConstrucao(c, 0) ? 0 : c.pisos[0]!.nivel;
   const piso = pisoDaConstrucao(c, nivel)!;
   const antesDoArrasto = useRef<Estado | null>(null);
   const aGuardarAgora = useRef(false);
   const sujo = estado !== guardado.current;
 
-  // um recado curto por cima do 3D (some sozinho)
+  // um recado curto por cima do 3D (some sozinho: fica pelo menos 5 segundos, e mais se o texto for comprido)
   useEffect(() => {
     if (!recado) return;
-    const t = setTimeout(() => setRecado(null), 3500);
+    const t = setTimeout(() => setRecadoAgora(null), Math.max(5000, 70 * recado.texto.length));
     return () => clearTimeout(t);
   }, [recado]);
+  const avisar = useCallback((texto: string, tom: Recado["tom"] = "info", discreto = false) => {
+    nRecado.current += 1;
+    setRecadoAgora({ texto, tom, discreto, n: nRecado.current });
+  }, []);
+  /** Diz em texto o que antes só dava um som (para quem não ouve ou usa leitor de ecrã). */
+  const confirmar = useCallback((texto: string) => avisar(texto, "info", !CONFIRMACOES_A_VISTA), [avisar]);
+  const erro = useCallback((texto: string) => { tocar("erro"); avisar(texto, "erro"); }, [avisar]);
 
-  /** Uma mudança que fica na história (desfazer volta atrás). */
+  /** Uma mudança que fica na história (anular volta atrás). */
   const mudar = useCallback((fn: (e: Estado) => Estado) => {
     const antes = atual.current, depois = fn(antes);
     if (depois === antes) return;
@@ -146,7 +223,7 @@ export function Construtor({ nomeEdificio, ativos, inicial, aviso, aGravar, semG
     return novo.pisos.every((p, i) => p === e.c.pisos[i]) ? e : { ...e, c: novo };
   }), [mudar, nivel]);
   const desfazer = useCallback(() => {
-    if (antesDoArrasto.current) return; // a meio de um arrasto não se desfaz
+    if (antesDoArrasto.current) return; // a meio de um arrasto não se anula
     const antes = passado.current.pop();
     if (!antes) return;
     futuro.current.push(atual.current);
@@ -187,7 +264,7 @@ export function Construtor({ nomeEdificio, ativos, inicial, aviso, aGravar, semG
     }
     return out;
   }, [ativos, espacosLigados]);
-  // a planta com o que está construído agora: diz onde fica cada equipamento e posto
+  // a planta com o que está construído agora: diz onde fica cada equipamento e posto (e a rotação de cada um)
   const planta = useMemo(() => gerarPlanta(ativos, { construcao: c, provisorias: { ...seguros, ...mov } }), [ativos, c, mov, seguros]);
   const chave = `n:${nivel}`;
   const idsDoPiso = useMemo(() => planta.pisos.find((p) => p.chave === chave)?.ids ?? [], [planta, chave]);
@@ -195,10 +272,26 @@ export function Construtor({ nomeEdificio, ativos, inicial, aviso, aGravar, semG
     const col = planta.porAtivo[id];
     const a = ativos.find((x) => x.id === id);
     if (!col || !a || col.tipo === "espaco") return [];
-    return [{ id, nome: a.nome, x: arred2(col.x + planta.origemX), z: arred2(col.z + planta.origemZ), c: col }];
-  }), [idsDoPiso, planta, ativos]);
+    return [{ id, nome: a.nome, x: arred2(col.x + planta.origemX), z: arred2(col.z + planta.origemZ), c: col, rot: col.rot ?? 0, aSair: pedidos.sair.has(id) }];
+  }), [idsDoPiso, planta, ativos, pedidos.sair]);
   const espacosDoPiso = useMemo(() => idsDoPiso.map((id) => ativos.find((a) => a.id === id)).filter((a): a is AtivoPlanta => !!a && a.tipo === "espaco"), [idsDoPiso, ativos]);
   const espacosPorLigar = espacosDoPiso.filter((a) => !espacosLigados.has(a.id));
+  /** Os equipamentos pedidos para este piso, à espera da BMG. */
+  const aEspera = useMemo<EquipamentoAEspera[]>(
+    () => pedidos.juntar.filter((j) => j.nivel === nivel).map((j) => ({ id: j.pedidoId, nome: j.nome, modelo: j.modelo, forma: j.forma, x: j.x, z: j.z, rot: j.rot })),
+    [pedidos.juntar, nivel],
+  );
+
+  const pisoDeBaixo = useMemo(() => [...c.pisos].filter((p) => p.nivel < nivel).sort((a, b) => b.nivel - a.nivel)[0] ?? null, [c, nivel]);
+  const pisoDeCima = useMemo(() => [...c.pisos].filter((p) => p.nivel > nivel).sort((a, b) => a.nivel - b.nivel)[0] ?? null, [c, nivel]);
+  /** O que ocupa lugar neste piso além da construção: os ativos, os pedidos à espera e os buracos das ligações do piso de baixo. */
+  const ocupantes = useMemo(() => ocupantesDoPiso([
+    ...ativosNoPiso.map((a) => ({ id: a.id, x: a.x, z: a.z, forma: a.c.forma, larg: a.c.larg, prof: a.c.prof, rot: a.rot, modelo: a.c.modelo })),
+    ...aEspera.map((e) => {
+      const m = (e.modelo ? modeloPorId(e.modelo) : undefined) ?? modeloDoAtivo(e.forma);
+      return { id: `espera:${e.id}`, x: e.x, z: e.z, forma: e.forma, larg: m?.larg ?? 0.6, prof: m?.prof ?? 0.6, rot: e.rot };
+    }),
+  ], buracosDoPiso(c, nivel)), [ativosNoPiso, aEspera, c, nivel]);
 
   // o que há (construído e ativos); a grelha é isso com muita folga, e a câmara enquadra isso com pouca
   const { area, areaCamara } = useMemo<{ area: Limites; areaCamara: Limites }>(() => {
@@ -218,110 +311,368 @@ export function Construtor({ nomeEdificio, ativos, inicial, aviso, aGravar, semG
     };
   }, [c, planta]);
 
+  // ------------------------------------------------------------------------------------------------ ferramentas e mão
   const escolherFerramenta = (f: Ferramenta) => {
+    if (!ferramentas.includes(f)) return;
     setFerramenta(f);
     if (f !== "mao") setSel(null);
     setMenuPiso(false);
+    setNovoEq(false);
+    setEquipamento(null);
+    setAConfirmarTirar(null);
+    setMao(f === "escadas" ? { tipo: "ligacao", qual: qualLigacao } : null);
+    if (f === "objeto") setGaveta(true);
+    tocar("escolher");
+  };
+  /** Larga o que está na mão e volta à Mão. */
+  const largar = () => { setMao(null); setEquipamento(null); setNovoEq(false); setFerramenta("mao"); };
+  const escolherModelo = (id: string) => {
+    if (!modeloPorId(id)) return;
+    setMao({ tipo: "objeto", modelo: id });
+    setEquipamento(null);
+    setRecentes((l) => juntarRecente(l, id));
+    setGaveta(false);
+    tocar("escolher");
+  };
+  const trocarLigacao = (q: TipoLigacao) => { setQualLigacao(q); setMao({ tipo: "ligacao", qual: q }); tocar("escolher"); };
+  const podeEquipamento = (papel === "cliente" ? !!aoPedirEquipamento : !!aoCriarAtivo) && modelosDeEquipamento().length > 0;
+  const abrirNovoEquipamento = () => {
+    if (!nivelAceitaEquipamento(nivel)) { erro(`No piso «${nomeDoNivel(nivel)}» não se juntam equipamentos aqui: junte-o na ficha do edifício.`); return; }
+    setMao(null);
+    setEquipamento(null);
+    setNovoEq(true);
+    setGaveta(true);
+  };
+  const equipamentoPronto = (e: EquipamentoNovo) => {
+    setEquipamento(e);
+    setMao({ tipo: "equipamento", modelo: e.modelo });
+    setNovoEq(false);
+    setGaveta(false);
+    tocar("escolher");
   };
 
   // ------------------------------------------------------------------------------------------------ o que a cena pede
   const aoCriarSala = (ax: number, az: number, bx: number, bz: number) => {
+    if (!podeMexer(papel, "sala", "criar")) return;
     const s = novaSala(piso, ax, az, bx, bz);
-    if (!s) { setRecado("A sala tem de ter pelo menos 1 m de lado."); return; }
+    if (!s) { erro("A sala tem de ter pelo menos 1 m de lado."); return; }
     mudarOPiso((p) => ({ ...p, salas: [...p.salas, s] }));
     setSel({ tipo: "sala", id: s.id });
+    tocar("desenhar");
+    confirmar(`Sala criada: ${medidasDaSala(s.larg, s.prof)}.`);
   };
   const aoCriarParede = (ax: number, az: number, bx: number, bz: number) => {
+    if (!podeMexer(papel, "parede", "criar")) return;
     const w = novaParede(piso, ax, az, bx, bz);
-    if (!w) { setRecado("A parede tem de ter pelo menos meio metro."); return; }
+    if (!w) { erro("A parede tem de ter pelo menos meio metro."); return; }
     mudarOPiso((p) => ({ ...p, paredes: [...p.paredes, w] }));
+    tocar("desenhar");
+    confirmar("Parede criada.");
+  };
+  const pousarEquipamento = async (onde: { x: number; z: number; rot: Rot }) => {
+    const eq = equipamento;
+    if (!eq || aTratar) return;
+    const d: DadosJuntar = { nome: eq.nome, forma: eq.forma, modelo: eq.modelo, nivel, x: onde.x, z: onde.z, rot: onde.rot };
+    setATratar(true);
+    try {
+      let ok = false;
+      if (papel === "cliente") ok = (await aoPedirEquipamento?.(d)) ?? false;
+      else {
+        const r = (await aoCriarAtivo?.(d)) ?? false;
+        ok = !!r;
+        // o ativo novo nasce virado para a frente: a rotação com que foi pousado fica na planta (grava-se com ela)
+        if (typeof r === "string" && onde.rot) mudar((e) => ({ ...e, c: { ...e.c, rotacoes: { ...(e.c.rotacoes ?? {}), [r]: onde.rot } } }));
+      }
+      // o aviso de sucesso ou de erro já sai de quem grava: aqui só o som e a mão
+      if (ok) { tocar("pousar"); largar(); } else tocar("erro");
+    } catch (e) {
+      console.warn("[Construir] o equipamento não ficou pedido nem criado:", e);
+      tocar("erro");
+    } finally {
+      setATratar(false);
+    }
+  };
+  /** Pousa o que está na mão neste ponto. Devolve o que nasceu (um objeto ou uma ligação), «equipamento» se seguiu o pedido ou a criação, ou null se não deu. */
+  const pousarEm = (ponto: { x: number; z: number }): ItemRef | "equipamento" | null => {
+    if (!mao || aTratar) return null;
+    const onde = ondePousa(piso, mao, ponto.x, ponto.z, rot, ocupantes);
+    if (!onde.cabe) { erro("Não cabe aqui."); return null; }
+    if (mao.tipo === "equipamento") { void pousarEquipamento(onde); return "equipamento"; }
+    if (mao.tipo === "ligacao") {
+      if (!podeMexer(papel, "ligacao", "criar")) return null;
+      const l = novaLigacao(piso, mao.qual, onde.x, onde.z, onde.rot);
+      if (!l) { erro("Não cabe aqui."); return null; }
+      mudarOPiso((p) => ({ ...p, ligacoes: [...(p.ligacoes ?? []), l] }));
+      tocar("pousar");
+      if (pisoDeCima) avisar(`${NOME_LIGACAO[mao.qual]} pousada: sobe para ${nomeDoNivel(pisoDeCima.nivel)}.`.replace("Elevador pousada", "Elevador pousado"));
+      else confirmar(`Pousou: ${NOME_LIGACAO[mao.qual]}.`);
+      return { tipo: "ligacao", id: l.id };
+    }
+    const o = objetoPousado(piso, mao.modelo, onde);
+    if (!o) { erro("Este piso já não leva mais objetos."); return null; }
+    mudarOPiso((p) => ({ ...p, objetos: [...p.objetos, o] }));
+    setNasceu(o.id);
+    tocar("pousar");
+    confirmar(`Pousou: ${modeloPorId(mao.modelo)?.nome ?? "Objeto"}.`);
+    return { tipo: "objeto", id: o.id };
+  };
+  const aoPousar = (ponto: { x: number; z: number }) => { pousarEm(ponto); };
+  /**
+   * «Pousar ao centro»: pousa o que está na mão a meio do piso (do que lá está construído; num piso vazio, a meio do que a câmara
+   * enquadra), pelas mesmas regras de um toque no chão. O objeto ou a ligação ficam escolhidos, para as setas os levarem ao sítio.
+   */
+  const pousarAoCentro = () => {
+    if (!mao || aTratar) return;
+    const l = limitesDaConstrucao({ ...c, pisos: [piso] }) ?? areaCamara;
+    // o centro costuma estar ocupado (uma parede, um móvel): pousa no sítio livre mais perto dele
+    const centro = { x: (l.minX + l.maxX) / 2, z: (l.minZ + l.maxZ) / 2 };
+    const feito = pousarEm(sitioLivrePerto(piso, mao, centro.x, centro.z, rot, ocupantes) ?? centro);
+    if (feito && feito !== "equipamento") { largar(); setSel(feito); }
   };
   const aoTocar = (ponto: { x: number; z: number }, item: ItemRef | null) => {
-    if (ferramenta === "mao" || ferramenta === "sala" || ferramenta === "parede") { setSel(item); return; }
+    setAConfirmarTirar(null);
     if (ferramenta === "porta" || ferramenta === "janela") {
+      if (!podeMexer(papel, "abertura", "criar")) return;
       const a = novaAbertura(piso, ferramenta, ponto.x, ponto.z);
-      if (!a) { setRecado(`Toque em cima de uma parede com espaço para a ${ferramenta}.`); return; }
+      if (!a) { erro(`Toque em cima de uma parede com espaço para a ${ferramenta}.`); return; }
       mudarOPiso((p) => ({ ...p, aberturas: [...p.aberturas, a] }));
-      return;
-    }
-    if (ferramenta === "objeto") {
-      const o = novoObjeto(piso, modelo, ponto.x, ponto.z, rot);
-      if (!o) { setRecado("Não foi possível pousar o objeto aqui."); return; }
-      mudarOPiso((p) => ({ ...p, objetos: [...p.objetos, o] }));
+      tocar("pousar");
+      confirmar(ferramenta === "porta" ? "Porta posta." : "Janela posta.");
       return;
     }
     if (ferramenta === "apagar") {
       if (!item) return;
-      if (item.tipo === "ativo") { setRecado("Os ativos do edifício tiram-se na lista de ativos, não aqui."); return; }
+      if (item.tipo === "ativo") {
+        if (papel === "cliente" && aoPedirTirar) { setFerramenta("mao"); setSel(item); avisar("Um equipamento só sai depois de a BMG validar: peça para o tirar."); } else avisar("Os equipamentos tiram-se na ficha, não aqui.");
+        return;
+      }
+      if (!podeMexer(papel, item, "apagar")) { erro(SO_A_EQUIPA); return; }
+      const nome = nomeDoItem(piso, item);
       mudarOPiso((p) => apagarItem(p, item));
+      tocar("apagar");
+      confirmar(`Apagou: ${nome}.`);
+      return;
     }
+    if (ferramenta === "objeto" || ferramenta === "escadas") return; // sem nada na mão: escolhe-se primeiro no catálogo
+    if (!item) { setSel(null); return; }
+    if (!podeMexer(papel, item, "escolher")) {
+      setSel(null);
+      // tocar no chão de uma sala é o gesto de largar o que estava escolhido: só as peças avisam
+      if (item.tipo !== "sala") avisar(SO_A_EQUIPA);
+      return;
+    }
+    setSel(item);
   };
   const aoArrastar = (fase: "inicio" | "meio" | "fim" | "cancelar", item: ItemRef, x: number, z: number) => {
     if (fase === "inicio") {
       // a história guarda o estado de antes do arrasto uma vez só (os passos do meio não contam)
       antesDoArrasto.current = atual.current;
+      setSel(item);
+      setArrasto({ item, cabe: true });
+      setAConfirmarTirar(null);
       return;
     }
     const antes = antesDoArrasto.current;
     if (!antes) return;
+    const repor = () => { atual.current = antes; setEstado(antes); };
     if (fase === "cancelar") {
-      atual.current = antes;
-      setEstado(antes);
+      repor();
       antesDoArrasto.current = null;
+      setArrasto(null);
       return;
     }
     const e = atual.current;
     let depois = e;
+    let ondeAtivo: { x: number; z: number } | null = null;
     if (item.tipo === "ativo") {
       const nx = arred2(Math.round(x / 0.25) * 0.25), nz = arred2(Math.round(z / 0.25) * 0.25);
+      ondeAtivo = { x: nx, z: nz };
       const m = e.mov[item.id];
       if (!m || m.x !== nx || m.z !== nz) depois = { ...e, mov: { ...e.mov, [item.id]: { x: nx, z: nz } } };
     } else {
-      const novo = mudarPiso(e.c, nivel, (p) => moverItem(p, item, x, z));
+      const novo = mudarPiso(e.c, nivel, (p) => (item.tipo === "objeto" ? moverObjeto(p, item.id, x, z) : moverItem(p, item, x, z)));
       if (!novo.pisos.every((p, i) => p === e.c.pisos[i])) depois = { ...e, c: novo };
     }
     if (depois !== e) { atual.current = depois; setEstado(depois); }
-    if (fase === "fim") {
-      // a história guarda o estado de antes do arrasto, uma vez só (os passos do meio não contam)
-      if (atual.current !== antes) { passado.current = [...passado.current.slice(-MAX_HISTORIA + 1), antes]; futuro.current = []; redesenhar((n) => n + 1); }
-      antesDoArrasto.current = null;
+    // cabe onde está agora? (os outros ocupantes são os do último desenho; o próprio ativo vai com o sítio novo)
+    const pisoAgora = pisoDaConstrucao(atual.current.c, nivel) ?? piso;
+    const cabe = itemCabe(pisoAgora, item, ondeAtivo ? ocupantes.map((o) => (o.id === item.id ? { ...o, ...ondeAtivo } : o)) : ocupantes);
+    if (fase === "meio") {
+      setArrasto((a) => (a && a.cabe === cabe && a.item.id === item.id ? a : { item, cabe }));
+      return;
     }
+    // fim: num sítio onde não cabe, volta ao sítio de origem
+    if (!cabe) { repor(); erro("Não cabe aí. Voltou ao sítio."); }
+    else if (atual.current !== antes) {
+      passado.current = [...passado.current.slice(-MAX_HISTORIA + 1), antes];
+      futuro.current = [];
+      redesenhar((n) => n + 1);
+      tocar("pousar");
+    }
+    antesDoArrasto.current = null;
+    setArrasto(null);
   };
 
   // ------------------------------------------------------------------------------------------------ o que está escolhido
   const salaSel = sel?.tipo === "sala" ? piso.salas.find((s) => s.id === sel.id) : undefined;
   const objSel = sel?.tipo === "objeto" ? piso.objetos.find((o) => o.id === sel.id) : undefined;
   const ativoSel = sel?.tipo === "ativo" ? ativosNoPiso.find((a) => a.id === sel.id) : undefined;
+  const ligSel = sel?.tipo === "ligacao" ? (piso.ligacoes ?? []).find((l) => l.id === sel.id) : undefined;
   const outroSel = sel && (sel.tipo === "parede" || sel.tipo === "abertura") ? sel : null;
-  const apagarSel = useCallback(() => {
-    if (!sel || sel.tipo === "ativo") return;
+  const apagarSel = () => {
+    if (!sel) return;
+    if (!podeMexer(papel, sel, "apagar")) { if (sel.tipo !== "ativo") erro(SO_A_EQUIPA); return; }
+    const nome = nomeDoItem(piso, sel);
     mudarOPiso((p) => apagarItem(p, sel));
     setSel(null);
-  }, [sel, mudarOPiso]);
-  const rodarSel = useCallback(() => {
-    if (sel?.tipo === "objeto") mudarOPiso((p) => rodarObjeto(p, sel.id));
-    else setRot((r) => rodar(r));
-  }, [sel, mudarOPiso]);
+    tocar("apagar");
+    confirmar(`Apagou: ${nome}.`);
+  };
+  /** Rodar: o que está na mão; senão, o que está escolhido (se rodado deixar de caber onde está, não roda). */
+  const rodarAgora = () => {
+    if (mao) { setRot((r) => rodar(r)); tocar("rodar"); confirmar(`Rodou para ${rodar(rot)} graus.`); return; }
+    if (!sel || !podeMexer(papel, sel, "rodar")) return;
+    const naoCabe = () => erro("Rodado não cabe aqui. Mude-o primeiro de sítio.");
+    if (objSel) {
+      const opcoes = { ignorar: objSel.id, ocupantes };
+      const cabia = cabeNoPiso(piso, objSel.modelo, objSel.x, objSel.z, objSel.rot, opcoes), cabe = cabeNoPiso(piso, objSel.modelo, objSel.x, objSel.z, rodar(objSel.rot), opcoes);
+      if (!cabe && cabia) { naoCabe(); return; }
+      mudarOPiso((p) => rodarObjeto(p, objSel.id));
+    } else if (ligSel) {
+      const rodado = rodarLigacao(piso, ligSel.id);
+      if (rodado === piso || (!itemCabe(rodado, sel, ocupantes) && itemCabe(piso, sel, ocupantes))) { naoCabe(); return; }
+      mudarOPiso((p) => rodarLigacao(p, ligSel.id));
+    } else if (ativoSel) {
+      const de = (r: Rot) => ({ id: ativoSel.id, x: ativoSel.x, z: ativoSel.z, ...pegadaDoAtivo(ativoSel.c.forma, ativoSel.c.larg, ativoSel.c.prof, r, ativoSel.c.modelo) });
+      const agora = ativoSel.rot ?? 0;
+      if (!cabeOAtivo(piso, de(rodar(agora)), ocupantes) && cabeOAtivo(piso, de(agora), ocupantes)) { naoCabe(); return; }
+      mudar((e) => ({ ...e, c: rodarAtivo(e.c, ativoSel.id) }));
+    } else return;
+    tocar("rodar");
+    // o ângulo com que ficou (um objeto encostado a uma parede pode não ter rodado os 90 graus)
+    const pisoAgora = pisoDaConstrucao(atual.current.c, nivel);
+    const ficou = objSel ? pisoAgora?.objetos.find((o) => o.id === objSel.id)?.rot
+      : ligSel ? (pisoAgora?.ligacoes ?? []).find((l) => l.id === ligSel.id)?.rot
+        : ativoSel ? atual.current.c.rotacoes?.[ativoSel.id] ?? 0 : undefined;
+    if (ficou != null) confirmar(`Rodou para ${ficou} graus.`);
+  };
+  /**
+   * As setas mudam de sítio o que está escolhido (um objeto, um equipamento, uma escada ou um elevador): o mesmo que arrastar,
+   * pelas mesmas regras e na mesma história. Devolve true se a tecla foi tratada. Uma tecla que fica carregada conta como um só
+   * passo para o «Anular».
+   */
+  const ultimoPasso = useRef<{ id: string; estado: Estado } | null>(null);
+  const moverComSetas = (tecla: string, grande: boolean, repetida: boolean): boolean => {
+    const seta = SETAS[tecla];
+    if (!seta || !sel || mao || antesDoArrasto.current) return false;
+    if (sel.tipo !== "objeto" && sel.tipo !== "ativo" && sel.tipo !== "ligacao") return false;
+    const onde = objSel ?? ligSel ?? ativoSel;
+    if (!onde) return false;
+    if (!podeMexer(papel, sel, "mover")) { erro(SO_A_EQUIPA); return true; }
+    // objetos e equipamentos andam de 25 em 25 cm; escadas e elevadores, de meio em meio metro (a grelha deles); com Shift, 1 m
+    const passo = grande ? 1 : sel.tipo === "ligacao" ? GRELHA : GRELHA_FINA;
+    const x = onde.x + seta[0] * passo, z = onde.z + seta[1] * passo;
+    const e = atual.current;
+    let depois = e;
+    let ondeAtivo: { x: number; z: number } | null = null;
+    if (sel.tipo === "ativo") {
+      ondeAtivo = { x: arred2(Math.round(x / 0.25) * 0.25), z: arred2(Math.round(z / 0.25) * 0.25) };
+      depois = { ...e, mov: { ...e.mov, [sel.id]: ondeAtivo } };
+    } else {
+      const novo = mudarPiso(e.c, nivel, (p) => (sel.tipo === "objeto" ? moverObjeto(p, sel.id, x, z) : moverItem(p, sel, x, z)));
+      if (!novo.pisos.every((p, i) => p === e.c.pisos[i])) depois = { ...e, c: novo };
+    }
+    if (depois === e) {
+      erro(objSel && modeloPorId(objSel.modelo)?.encosto ? "Ficou encostado à parede. Com Shift e a seta anda 1 m." : "Não cabe aqui.");
+      return true;
+    }
+    // cabe no sítio novo? (as mesmas contas do fim de um arrasto)
+    const pisoDepois = pisoDaConstrucao(depois.c, nivel) ?? piso;
+    const sitio = ondeAtivo;
+    if (!itemCabe(pisoDepois, sel, sitio ? ocupantes.map((o) => (o.id === sel.id ? { ...o, ...sitio } : o)) : ocupantes)) { erro("Não cabe aqui."); return true; }
+    if (repetida && ultimoPasso.current?.id === sel.id && ultimoPasso.current.estado === e) {
+      futuro.current = [];
+      atual.current = depois;
+      setEstado(depois);
+    } else {
+      mudar(() => depois);
+      tocar("pousar");
+    }
+    ultimoPasso.current = { id: sel.id, estado: depois };
+    const nome = objSel ? modeloPorId(objSel.modelo)?.nome ?? "Objeto" : ligSel ? NOME_LIGACAO[ligSel.tipo] : ativoSel?.nome ?? "Equipamento";
+    confirmar(`${nome}: ${passo === 1 ? "1 m" : passo === GRELHA ? "50 cm" : "25 cm"} ${seta[2]}.`);
+    return true;
+  };
+  /** Duplicar: a cópia fica na mão, com a mesma rotação, para se pousar onde se quiser. */
+  const duplicarSel = () => {
+    if (!objSel || !podeMexer(papel, "objeto", "duplicar")) return;
+    setFerramenta("objeto");
+    setMao({ tipo: "objeto", modelo: objSel.modelo });
+    setRot(objSel.rot);
+    setRecentes((l) => juntarRecente(l, objSel.modelo));
+    setSel(null);
+    setGaveta(false);
+    avisar("A cópia está na mão: toque onde a quer pousar.");
+    tocar("escolher");
+  };
+  const pedirTirar = async (id: string) => {
+    if (!aoPedirTirar || aTratar) return;
+    if (aConfirmarTirar !== id) { setAConfirmarTirar(id); return; }
+    setAConfirmarTirar(null);
+    setATratar(true);
+    try {
+      const ok = await aoPedirTirar(id);
+      tocar(ok ? "guardar" : "erro");
+    } catch (e) {
+      console.warn("[Construir] o pedido para tirar o equipamento não ficou feito:", e);
+      tocar("erro");
+    } finally {
+      setATratar(false);
+    }
+  };
 
   // ------------------------------------------------------------------------------------------------ pisos
+  const irParaPiso = (n: number) => { if (n !== nivel) tocar("piso"); setNivel(n); setSel(null); setMenuPiso(false); setAConfirmarTirar(null); };
   const juntarPiso = (para: "cima" | "baixo") => {
+    if (!podeMexer(papel, "piso", "criar")) return;
     const r = adicionarPiso(c, para);
-    if (!r) { setRecado(para === "cima" ? "Não dá para juntar mais andares." : "Não dá para juntar mais caves."); return; }
+    if (!r) { erro(para === "cima" ? "Não dá para juntar mais andares." : "Não dá para juntar mais caves."); return; }
     mudar((e) => ({ ...e, c: r.c }));
     setNivel(r.nivel);
     setSel(null);
     setEnquadrar((n) => n + 1);
+    tocar("piso");
+    confirmar(`Juntou o piso ${nomeDoNivel(r.nivel)}.`);
   };
-  const pisoDeBaixo = [...c.pisos].filter((p) => p.nivel < nivel).sort((a, b) => b.nivel - a.nivel)[0] ?? null;
-  const pisoDeCima = [...c.pisos].filter((p) => p.nivel > nivel).sort((a, b) => a.nivel - b.nivel)[0] ?? null;
-  const copiarDe = (origem: PisoC) => { mudar((e) => ({ ...e, c: copiarPiso(e.c, origem.nivel, nivel) })); setMenuPiso(false); setSel(null); };
+  const copiarDe = (origem: PisoC) => { if (!podeMexer(papel, "piso", "mudar")) return; mudar((e) => ({ ...e, c: copiarPiso(e.c, origem.nivel, nivel) })); setMenuPiso(false); setSel(null); };
   const tirarPiso = () => {
     const resto = c.pisos.filter((p) => p.nivel !== nivel);
-    if (!resto.length) return;
+    if (!resto.length || !podeMexer(papel, "piso", "apagar")) return;
     mudar((e) => ({ ...e, c: removerPiso(e.c, nivel) }));
     setNivel((pisoDeBaixo ?? pisoDeCima ?? resto[0]!).nivel);
     setMenuPiso(false);
     setSel(null);
+    tocar("apagar");
+    confirmar(`Tirou o piso ${nomeDoNivel(nivel)}.`);
+  };
+  const nCima = nivelNovo(c, "cima"), nBaixo = nivelNovo(c, "baixo");
+  const soltos = useMemo(() => (papel === "equipa" ? avisoDePisosSoltos(c) : null), [c, papel]);
+  const irLigarPisos = () => {
+    if (!soltos) return;
+    setNivel(soltos.irPara);
+    setFerramenta("escadas");
+    setSel(null);
+    setMao({ tipo: "ligacao", qual: qualLigacao });
+    avisar(soltos.irPara === soltos.nivel ? "Ponha aqui a escada ou o elevador: sobe para o piso de cima." : `Ponha aqui a escada ou o elevador que sobe para ${nomeDoNivel(soltos.nivel)}.`);
+    tocar("piso");
+  };
+  // uma ligação no último piso sobe para um piso que ainda não existe: oferece-se criá-lo
+  const faltaOPisoDeCima = papel === "equipa" && !pisoDeCima && nCima != null && (piso.ligacoes ?? []).length > 0 && (ferramenta === "escadas" || !!ligSel);
+  const mudarParedes = () => {
+    const s = seguinteModoParedes(paredes);
+    setParedes(s);
+    try { window.localStorage.setItem(CHAVE_PAREDES, s); } catch { /* sem memória: fica só nesta sessão */ }
+    avisar(`Paredes ${NOME_PAREDES[s]}.`);
   };
 
   // ------------------------------------------------------------------------------------------------ guardar e sair
@@ -336,6 +687,12 @@ export function Construtor({ nomeEdificio, ativos, inicial, aviso, aGravar, semG
   };
   const guardarAgora = async (): Promise<boolean> => {
     const agora = atual.current;
+    // o cliente só grava o que pode mudar: a estrutura tem de estar igual à de partida
+    if (papel === "cliente" && !soMudouOPermitido(inicial, agora.c)) {
+      console.warn("[Construir] a planta do cliente mudou a estrutura: não se guarda");
+      erro("A estrutura do edifício mudou e não pode: nada foi guardado.");
+      return false;
+    }
     // com o que foi arrastado vão os equipamentos seguros dos pisos construídos: ficam gravados onde se veem
     const fixar: Record<string, { x: number; z: number }> = {};
     for (const [id, p] of Object.entries(seguros)) {
@@ -343,27 +700,92 @@ export function Construtor({ nomeEdificio, ativos, inicial, aviso, aGravar, semG
       if (chavePiso && planta.pisos.some((x) => x.chave === chavePiso && x.construido)) fixar[id] = p;
     }
     const ok = await aoGuardar(agora.c, { ...fixar, ...agora.mov });
-    // As posições dos ativos já estão na base. «Desfazer» não as traria de volta, por isso a história recomeça aqui.
-    if (ok) { guardado.current = agora; passado.current = []; futuro.current = []; redesenhar((n) => n + 1); }
+    // As posições dos ativos já estão na base. «Anular» não as traria de volta, por isso a história recomeça aqui.
+    if (ok) { guardado.current = agora; passado.current = []; futuro.current = []; redesenhar((n) => n + 1); tocar("guardar"); }
     return ok;
   };
   const pedirSair = () => { if (sujo) setASair(true); else aoSair(); };
 
-  // teclado: desfazer, refazer, apagar, rodar, Esc
+  // teclado: anular, refazer, apagar, rodar, duplicar, as ferramentas e Esc (lê sempre o estado de agora)
+  const aoTeclar = useRef<(ev: KeyboardEvent) => void>(() => {});
+  aoTeclar.current = (ev: KeyboardEvent) => {
+    // o Tab não sai do editor (nem da ajuda ou da confirmação de saída, enquanto estão abertas)
+    if (ev.key === "Tab") {
+      const r = raiz.current, agora = document.activeElement;
+      if (r && (!agora || agora === document.body || r.contains(agora))) {
+        const presos = r.querySelectorAll<HTMLElement>("[data-prende-foco]");
+        prenderTab(ev, presos[presos.length - 1] ?? r);
+      }
+      return;
+    }
+    const alvo = ev.target as HTMLElement | null;
+    const emCampo = !!alvo && (alvo.tagName === "INPUT" || alvo.tagName === "TEXTAREA" || alvo.tagName === "SELECT" || alvo.isContentEditable);
+    // num campo de texto as teclas são do campo; só o Esc passa (e só nos campos do editor, não nos de uma janela por cima)
+    if (emCampo && !(ev.key === "Escape" && raiz.current?.contains(alvo))) return;
+    const ctrl = ev.ctrlKey || ev.metaKey;
+    const tecla = ev.key.toLowerCase();
+    if (ev.key === "Escape") {
+      if (ajuda) setAjuda(false);
+      else if (aSair) setASair(false);
+      else if (mao || novoEq || ferramenta !== "mao") largar();
+      else if (sel) setSel(null);
+      return;
+    }
+    if (aSair) return;
+    if (ctrl && tecla === "z") { ev.preventDefault(); if (ev.shiftKey) refazer(); else desfazer(); }
+    else if (ctrl && tecla === "y") { ev.preventDefault(); refazer(); }
+    else if (ctrl && tecla === "d") { ev.preventDefault(); duplicarSel(); }
+    else if (ctrl || ev.altKey) return;
+    else if (ev.key === "Delete" || ev.key === "Backspace") { if (sel) { ev.preventDefault(); apagarSel(); } }
+    else if (ev.key in SETAS) { if (!ajuda && moverComSetas(ev.key, ev.shiftKey, ev.repeat)) ev.preventDefault(); }
+    // os atalhos de uma só tecla: desligam-se na ajuda, e uma tecla que fica carregada não os repete
+    else if (!atalhos || ev.repeat) return;
+    else if (tecla === "r") rodarAgora();
+    else if (ev.key === "?") setAjuda((a) => !a);
+    else if (/^[1-8]$/.test(ev.key)) { const f = ferramentas[Number(ev.key) - 1]; if (f) escolherFerramenta(f); }
+  };
   useEffect(() => {
-    const tecla = (ev: KeyboardEvent) => {
-      const alvo = ev.target as HTMLElement | null;
-      if (alvo && (alvo.tagName === "INPUT" || alvo.tagName === "TEXTAREA" || alvo.tagName === "SELECT" || alvo.isContentEditable)) return;
-      const ctrl = ev.ctrlKey || ev.metaKey;
-      if (ctrl && ev.key.toLowerCase() === "z") { ev.preventDefault(); if (ev.shiftKey) refazer(); else desfazer(); }
-      else if (ctrl && ev.key.toLowerCase() === "y") { ev.preventDefault(); refazer(); }
-      else if (ev.key === "Delete" || ev.key === "Backspace") { if (sel) { ev.preventDefault(); apagarSel(); } }
-      else if (ev.key.toLowerCase() === "r" && !ctrl) rodarSel();
-      else if (ev.key === "Escape") { if (sel) setSel(null); else if (ferramenta !== "mao") setFerramenta("mao"); }
-    };
+    const tecla = (ev: KeyboardEvent) => aoTeclar.current(ev);
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [desfazer, refazer, apagarSel, rodarSel, sel, ferramenta]);
+  }, []);
+
+  // O foco do teclado. Ao abrir, vem para o editor; ao sair, volta para onde estava (o botão que o abriu).
+  const raiz = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const antes = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    focar(raiz.current);
+    return () => { if (antes?.isConnected) focar(antes); };
+  }, []);
+  // a ajuda: ao fechar, o foco volta ao botão «?» que se vê (no cabeçalho, ou no fim da barra dos pisos no telemóvel)
+  const ajudaNoCabecalho = useRef<HTMLButtonElement>(null);
+  const ajudaNosPisos = useRef<HTMLButtonElement>(null);
+  const haviaAjuda = useRef(false);
+  useEffect(() => {
+    if (!ajuda && haviaAjuda.current) focar([ajudaNoCabecalho.current, ajudaNosPisos.current].find((b) => b && b.getClientRects().length > 0) ?? ajudaNoCabecalho.current);
+    haviaAjuda.current = ajuda;
+  }, [ajuda]);
+  // «Sair sem guardar»: ao abrir, o foco vai para o botão principal; ao fechar sem sair, volta ao «X»
+  const idSair = useId();
+  const botaoSair = useRef<HTMLButtonElement>(null);
+  const botaoGuardarESair = useRef<HTMLButtonElement>(null);
+  const botaoContinuar = useRef<HTMLButtonElement>(null);
+  const estavaASair = useRef(false);
+  useEffect(() => {
+    if (aSair) focar(botaoGuardarESair.current ?? botaoContinuar.current);
+    else if (estavaASair.current) focar(botaoSair.current);
+    estavaASair.current = aSair;
+  }, [aSair]);
+  // Quando o que tinha o foco sai do ecrã (o catálogo recolhe depois de se escolher um modelo, uma barra fecha, um botão desliga-se),
+  // o foco não fica perdido: vai para o «Rodar» da barra que estiver à vista; sem barra, para a ferramenta (para «Objetos», se
+  // estava no catálogo). Fica por último: os efeitos de cima já puseram o foco onde deve estar.
+  const ultimoFoco = useRef<{ el: HTMLElement; noPainel: boolean } | null>(null);
+  useEffect(() => {
+    const r = raiz.current, u = ultimoFoco.current;
+    if (!r || !u || (u.el.isConnected && !u.el.matches(":disabled")) || !focoPerdido()) return;
+    ultimoFoco.current = null;
+    focar(r.querySelector<HTMLElement>("[data-construtor-rodar]") ?? r.querySelector<HTMLElement>(`[data-ferramenta="${u.noPainel ? "objeto" : ferramenta}"]`) ?? r);
+  });
 
   // a página por baixo não rola enquanto se constrói
   useEffect(() => {
@@ -374,240 +796,280 @@ export function Construtor({ nomeEdificio, ativos, inicial, aviso, aGravar, semG
   // fechar o separador com alterações por guardar: o navegador pergunta
   useEffect(() => {
     if (!sujo) return;
-    const aviso = (ev: BeforeUnloadEvent) => { ev.preventDefault(); };
-    window.addEventListener("beforeunload", aviso);
-    return () => window.removeEventListener("beforeunload", aviso);
+    const avisar = (ev: BeforeUnloadEvent) => { ev.preventDefault(); };
+    window.addEventListener("beforeunload", avisar);
+    return () => window.removeEventListener("beforeunload", avisar);
   }, [sujo]);
 
-  const dica = FERRAMENTAS.find((f) => f.id === ferramenta)!.dica;
-  const modelosDaCategoria = MODELOS.filter((m) => m.categoria === categoria);
-  const nCima = nivelNovo(c, "cima"), nBaixo = nivelNovo(c, "baixo");
-  const rotulo = `Construir ${nomeEdificio}, ${nomeDoNivel(nivel)}: ${piso.salas.length} salas, ${piso.objetos.length} objetos e ${ativosNoPiso.length} equipamentos. Ferramenta: ${FERRAMENTAS.find((f) => f.id === ferramenta)!.nome}.`;
+  const titulo = papel === "cliente" ? "Decorar e arrumar" : "Construir";
+  const dica = novoEq ? "Escolha o tipo e dê um nome ao equipamento. Depois pousa-se no piso." : dicaDoMomento({ ferramenta, papel, naMao: mao?.tipo ?? null, sel: sel?.tipo ?? null });
+  const rotulo = `${titulo} ${nomeEdificio}, ${nomeDoNivel(nivel)}: ${contadores(piso, ativosNoPiso.length)}. Ferramenta: ${FERRAMENTAS[ferramenta].nome}.`;
+  const modeloNaMao = mao && mao.tipo !== "ligacao" ? modeloPorId(mao.modelo) : undefined;
+  const catalogoAVista = ferramenta === "objeto" && (lateral || gaveta || !mao);
+  const botaoNovoEquipamento = podeEquipamento ? (
+    <button type="button" className={cn(botaoAcao(), "w-full")} onClick={abrirNovoEquipamento}><PackagePlus className="h-4 w-4" aria-hidden="true" />Novo equipamento</button>
+  ) : null;
+  const painelDoCatalogo = novoEq
+    ? <NovoEquipamento papel={papel} lateral={lateral} aoCancelar={() => setNovoEq(false)} aoPronto={equipamentoPronto} />
+    // com alguma coisa já na mão e o catálogo ao lado (duplicar, equipamento pronto a pousar), o foco fica na barra da mão
+    : <Catalogo naMao={mao?.tipo === "objeto" ? mao.modelo : null} recentes={recentes} aoEscolher={escolherModelo} lateral={lateral} aoRecolher={!lateral && mao ? () => setGaveta(false) : undefined} topo={botaoNovoEquipamento} focarAoAbrir={!(lateral && mao)} />;
+  const podeGuardar = sujo && !aGravar && !semGuardar;
+  const botaoDaAjuda = (ref: typeof ajudaNoCabecalho, classe: string) => (
+    <Button ref={ref} variant="ghost" className={cn(botaoIcone, classe)} aria-label="Ajuda e atalhos" aria-expanded={ajuda} onClick={() => setAjuda((a) => !a)}><CircleHelp className="h-5 w-5" aria-hidden="true" /></Button>
+  );
 
   // z-[620]: por cima do menu, da barra de cima e dos botões flutuantes da aplicação (até 605) e dos painéis (610);
   // por baixo das confirmações (650) e dos avisos, que têm de se ver com o Construir aberto.
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={`Construir ${nomeEdificio}`} className="fixed inset-0 z-[620] flex flex-col bg-background text-foreground">
+    <div
+      ref={raiz} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${titulo} ${nomeEdificio}`}
+      className="fixed inset-0 z-[620] flex select-none flex-col overflow-hidden bg-background text-foreground focus:outline-none [&_input]:select-text"
+      onFocusCapture={(ev) => { const el = ev.target as HTMLElement; ultimoFoco.current = { el, noPainel: !!el.closest("[data-construtor-painel]") }; }}
+    >
+      <style>{ESTILO}</style>
       {/* cabeçalho */}
-      <header className="flex items-center gap-2 border-b border-border px-2 py-2 sm:px-4">
-        <Button variant="ghost" className={botaoIcone} aria-label="Sair do Construir" onClick={pedirSair}><X className="h-5 w-5" aria-hidden="true" /></Button>
+      <div className="flex items-center gap-1 border-b border-border px-1 py-2 sm:gap-2 sm:px-4">
+        <Button ref={botaoSair} variant="ghost" className={botaoIcone} aria-label={`Sair de ${titulo}`} onClick={pedirSair}><X className="h-5 w-5" aria-hidden="true" /></Button>
         <div className="min-w-0 flex-1">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">Construir</p>
+          <h2 className="truncate text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{titulo}</h2>
           <p className="truncate text-sm font-semibold sm:text-base">{nomeEdificio}</p>
         </div>
-        <Button variant="outline" className={botaoIcone} aria-label="Desfazer" disabled={!passado.current.length} onClick={desfazer}><Undo2 className="h-4 w-4" aria-hidden="true" /></Button>
-        <Button variant="outline" className={botaoIcone} aria-label="Refazer" disabled={!futuro.current.length} onClick={refazer}><Redo2 className="h-4 w-4" aria-hidden="true" /></Button>
-        <Button className="h-11 rounded-none px-4 text-xs font-semibold uppercase tracking-[0.16em]" disabled={!sujo || aGravar || semGuardar} onClick={() => void guardar()}>
+        <Button variant="ghost" className={botaoIcone} aria-label="Som" aria-pressed={somLigado} title={somLigado ? "Som ligado" : "Som desligado"} onClick={() => { mudarSom(!somLigado); if (!somLigado) setTimeout(() => tocar("escolher"), 0); }}>
+          {somLigado ? <Volume2 className="h-5 w-5" aria-hidden="true" /> : <VolumeX className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
+        </Button>
+        {botaoDaAjuda(ajudaNoCabecalho, "hidden sm:inline-flex")}
+        {/* desligados continuam a receber o foco (aria-disabled): quem anula com o teclado não perde o sítio quando a história acaba */}
+        <Button variant="outline" className={cn(botaoIcone, !passado.current.length && DESLIGADO)} aria-label="Anular" title="Anular (Ctrl+Z)" aria-keyshortcuts="Control+Z" aria-disabled={!passado.current.length || undefined} onClick={desfazer}><Undo2 className="h-4 w-4" aria-hidden="true" /></Button>
+        <Button variant="outline" className={cn(botaoIcone, !futuro.current.length && DESLIGADO)} aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)" aria-keyshortcuts="Control+Shift+Z" aria-disabled={!futuro.current.length || undefined} onClick={refazer}><Redo2 className="h-4 w-4" aria-hidden="true" /></Button>
+        <Button
+          className={cn("h-11 rounded-none px-3 text-xs font-semibold uppercase tracking-[0.14em] sm:px-4", podeGuardar ? "construtor-pulso" : DESLIGADO)}
+          aria-disabled={!podeGuardar || undefined} onClick={() => { if (podeGuardar) void guardar(); }}
+        >
           {aGravar ? "A guardar…" : sujo ? "Guardar" : "Guardado"}
         </Button>
-      </header>
-
-      {/* pisos */}
-      <div className={cn("flex items-center gap-2 border-b border-border px-2 py-2 sm:px-4", filaQueRola)} role="group" aria-label="Piso a construir">
-        <Layers className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        {c.pisos.map((p) => (
-          <button key={p.nivel} type="button" aria-pressed={p.nivel === nivel} className={chip(p.nivel === nivel)} onClick={() => { setNivel(p.nivel); setSel(null); setMenuPiso(false); }}>
-            {nomeDoNivel(p.nivel)}
-          </button>
-        ))}
-        <button type="button" className={chip(false)} disabled={nCima == null} aria-label={nCima != null ? `Juntar ${nomeDoNivel(nCima)}` : "Não cabem mais andares"} onClick={() => juntarPiso("cima")}>
-          <span className="inline-flex items-center gap-1"><Plus className="h-3.5 w-3.5" aria-hidden="true" />{nCima != null ? nomeDoNivel(nCima) : "Andar"}</span>
-        </button>
-        <button type="button" className={chip(false)} disabled={nBaixo == null} aria-label={nBaixo != null ? `Juntar ${nomeDoNivel(nBaixo)}` : "Não cabem mais caves"} onClick={() => juntarPiso("baixo")}>
-          <span className="inline-flex items-center gap-1"><Plus className="h-3.5 w-3.5" aria-hidden="true" />{nBaixo != null ? nomeDoNivel(nBaixo) : "Cave"}</span>
-        </button>
-        <span className="mx-1 h-6 w-px shrink-0 bg-border" aria-hidden="true" />
-        <button type="button" aria-expanded={menuPiso} className={chip(menuPiso)} onClick={() => setMenuPiso((m) => !m)}>Este piso</button>
-        <button type="button" aria-pressed={vista === "cima"} className={chip(vista === "cima")} onClick={() => setVista((v) => (v === "cima" ? "3d" : "cima"))}>
-          <span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5" aria-hidden="true" />{vista === "cima" ? "Ver em 3D" : "Ver de cima"}</span>
-        </button>
-        <button type="button" className={chip(false)} onClick={() => setEnquadrar((n) => n + 1)}>Centrar</button>
       </div>
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        {menuPiso ? (
-          <div className="absolute inset-x-0 top-0 z-40 flex flex-wrap items-center gap-2 border-b border-border bg-card px-2 py-2 text-sm sm:px-4">
-            <span className="font-semibold">{nomeDoNivel(nivel)}</span>
-            {pisoDeBaixo && temConteudo(pisoDeBaixo) ? <Button variant="outline" className="min-h-11 rounded-none" onClick={() => copiarDe(pisoDeBaixo)}>Copiar de {nomeDoNivel(pisoDeBaixo.nivel)}</Button> : null}
-            {pisoDeCima && temConteudo(pisoDeCima) ? <Button variant="outline" className="min-h-11 rounded-none" onClick={() => copiarDe(pisoDeCima)}>Copiar de {nomeDoNivel(pisoDeCima.nivel)}</Button> : null}
-            {c.pisos.length > 1 ? <Button variant="outline" className="min-h-11 rounded-none text-destructive" onClick={tirarPiso}>Tirar este piso</Button> : null}
-            <span className="text-xs text-muted-foreground">Copiar substitui o que está neste piso. Dá para desfazer.</span>
-          </div>
-        ) : null}
-        {/* a cena */}
-      <div className="relative min-h-0 flex-1">
-        <FalhaCena key={cena} aoTentar={() => setCena((n) => n + 1)}>
-          <Suspense fallback={<p role="status" className="grid h-full place-items-center text-sm text-muted-foreground">A abrir o 3D…</p>}>
-            <CenaConstruir
-              piso={piso}
-              pisoAbaixo={nivel < 0 ? pisoDeCima : pisoDeBaixo}
-              ativos={ativosNoPiso}
-              ferramenta={ferramenta}
-              modelo={ferramenta === "objeto" ? modelo : null}
-              rot={rot}
-              sel={sel}
-              area={area}
-              enquadramento={areaCamara}
-              vista={vista}
-              enquadrar={enquadrar}
-              aoCriarSala={aoCriarSala}
-              aoCriarParede={aoCriarParede}
-              aoTocar={aoTocar}
-              aoArrastar={aoArrastar}
-              aoPerderContexto={() => setCena((n) => n + 1)}
-              rotulo={rotulo}
-            />
-          </Suspense>
-        </FalhaCena>
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex flex-col items-start gap-1 p-2">
-          <p className="max-w-full border border-border bg-background/95 px-2 py-1 text-xs">{dica}</p>
-          {aviso ? <p role="status" className="max-w-full border border-warning/60 bg-background/95 px-2 py-1 text-xs">{aviso}</p> : null}
-          {espacosPorLigar.length && ferramenta === "mao" && !sel ? (
-            <p className="max-w-full border border-border bg-background/95 px-2 py-1 text-xs">
-              {espacosPorLigar.length === 1 ? "1 espaço deste piso ainda não tem sala" : `${espacosPorLigar.length} espaços deste piso ainda não têm sala`}: escolha uma sala e ligue-a.
-            </p>
+
+      {/* pisos (a fila rola de lado); no telemóvel, a ajuda fica no fim, sempre à vista */}
+      <div className="flex items-center border-b border-border">
+        <div className={cn("flex min-w-0 flex-1 items-center gap-2 px-2 py-2 sm:px-4", filaQueRola)} role="group" aria-label="Piso à vista">
+          <Layers className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          {c.pisos.map((p) => (
+            <button key={p.nivel} type="button" aria-pressed={p.nivel === nivel} aria-label={nomeDoNivel(p.nivel) === "RC" ? "RC, rés-do-chão" : undefined} className={chip(p.nivel === nivel)} onClick={() => irParaPiso(p.nivel)}>
+              {nomeDoNivel(p.nivel)}
+            </button>
+          ))}
+          {papel === "equipa" ? (
+            <>
+              <button type="button" className={chip(false)} disabled={nCima == null} aria-label={nCima != null ? `Juntar ${nomeDoNivel(nCima)}` : "Não cabem mais andares"} onClick={() => juntarPiso("cima")}>
+                <span className="inline-flex items-center gap-1"><Plus className="h-3.5 w-3.5" aria-hidden="true" />{nCima != null ? nomeDoNivel(nCima) : "Andar"}</span>
+              </button>
+              <button type="button" className={chip(false)} disabled={nBaixo == null} aria-label={nBaixo != null ? `Juntar ${nomeDoNivel(nBaixo)}` : "Não cabem mais caves"} onClick={() => juntarPiso("baixo")}>
+                <span className="inline-flex items-center gap-1"><Plus className="h-3.5 w-3.5" aria-hidden="true" />{nBaixo != null ? nomeDoNivel(nBaixo) : "Cave"}</span>
+              </button>
+              <span className="mx-1 h-6 w-px shrink-0 bg-border" aria-hidden="true" />
+              <button type="button" aria-expanded={menuPiso} className={chip(menuPiso)} onClick={() => setMenuPiso((m) => !m)}>Este piso</button>
+            </>
           ) : null}
-          {recado ? <p role="status" aria-live="polite" className="max-w-full border border-primary bg-background px-2 py-1 text-xs font-semibold">{recado}</p> : null}
         </div>
+        {botaoDaAjuda(ajudaNosPisos, "mr-1 sm:hidden")}
       </div>
 
-        {/* o que está escolhido e o catálogo ficam por cima da cena (a cena não muda de tamanho, por isso nada salta):
-            em baixo no telemóvel; o que está escolhido passa a um cartão ao lado no computador */}
-        {sel && (salaSel || objSel || ativoSel || outroSel) ? (
-          <div className="absolute inset-x-0 bottom-0 z-30 max-h-[55%] overflow-y-auto border-t border-border bg-card sm:inset-x-auto sm:bottom-auto sm:right-3 sm:top-3 sm:max-h-[calc(100%-1.5rem)] sm:w-80 sm:border">
-        {salaSel ? (
-          <div className="space-y-3 p-3 sm:px-4">
-            <div className="flex flex-wrap items-end gap-3">
-              <label className="min-w-0 flex-1 basis-48 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                Nome da sala
-                <input
-                  className="mt-1 block h-11 w-full border border-border bg-background px-3 text-sm font-normal normal-case tracking-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  value={salaSel.nome}
-                  maxLength={60}
-                  onChange={(ev) => mudarOPiso((p) => mudarSala(p, salaSel.id, { nome: ev.target.value }))}
+      <div className="relative flex min-h-0 flex-1">
+        {/* o catálogo ao lado (computador e tablet deitado) */}
+        {lateral && ferramenta === "objeto" ? <aside data-construtor-painel="" className="construtor-entra w-80 shrink-0 border-r border-border">{painelDoCatalogo}</aside> : null}
+
+        <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          {menuPiso && papel === "equipa" ? (
+            <div className="absolute inset-x-0 top-0 z-40 flex flex-wrap items-center gap-2 border-b border-border bg-card px-2 py-2 text-sm sm:px-4">
+              <span className="font-semibold">{nomeDoNivel(nivel)}</span>
+              {pisoDeBaixo && temConteudo(pisoDeBaixo) ? <Button variant="outline" className="min-h-11 rounded-none" onClick={() => copiarDe(pisoDeBaixo)}>Copiar de {nomeDoNivel(pisoDeBaixo.nivel)}</Button> : null}
+              {pisoDeCima && temConteudo(pisoDeCima) ? <Button variant="outline" className="min-h-11 rounded-none" onClick={() => copiarDe(pisoDeCima)}>Copiar de {nomeDoNivel(pisoDeCima.nivel)}</Button> : null}
+              {c.pisos.length > 1 ? <Button variant="outline" className="min-h-11 rounded-none text-destructive" onClick={tirarPiso}>Tirar este piso</Button> : null}
+              <span className="text-xs text-muted-foreground">Copiar substitui o que está neste piso. Dá para anular.</span>
+            </div>
+          ) : null}
+
+          {/* a cena */}
+          <div className="relative min-h-0 flex-1">
+            <FalhaCena key={cena} aoTentar={() => setCena((n) => n + 1)}>
+              <Suspense fallback={<p role="status" className="grid h-full place-items-center text-sm text-muted-foreground">A abrir o 3D…</p>}>
+                <CenaConstruir
+                  piso={piso}
+                  pisoAbaixo={nivel < 0 ? pisoDeCima : pisoDeBaixo}
+                  deBaixo={pisoDeBaixo}
+                  ativos={ativosNoPiso}
+                  aEspera={aEspera}
+                  ferramenta={ferramenta}
+                  mao={mao}
+                  rot={rot}
+                  sel={sel}
+                  arrasto={arrasto}
+                  nasceu={nasceu}
+                  ocupantes={ocupantes}
+                  paredes={paredes}
+                  area={area}
+                  enquadramento={areaCamara}
+                  vista={vista}
+                  enquadrar={enquadrar}
+                  girar={girar}
+                  podeArrastar={(item) => podeMexer(papel, item, "mover")}
+                  aoCriarSala={aoCriarSala}
+                  aoCriarParede={aoCriarParede}
+                  aoTocar={aoTocar}
+                  aoPousar={aoPousar}
+                  aoRodar={rodarAgora}
+                  aoArrastar={aoArrastar}
+                  aoPerderContexto={() => setCena((n) => n + 1)}
+                  rotulo={rotulo}
                 />
-              </label>
-              <label className="min-w-0 flex-1 basis-48 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                É o espaço
-                <select
-                  className="mt-1 block h-11 w-full border border-border bg-background px-2 text-sm font-normal normal-case tracking-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  value={salaSel.ativoId ?? ""}
-                  onChange={(ev) => {
-                    const id = ev.target.value || null;
-                    const a = id ? espacosDoPiso.find((x) => x.id === id) : undefined;
-                    mudarOPiso((p) => mudarSala(p, salaSel.id, { ativoId: id, ...(a && /^Sala \d+$/.test(salaSel.nome) ? { nome: a.nome } : {}) }));
-                  }}
-                >
-                  <option value="">Nenhum (só desenho)</option>
-                  {espacosDoPiso.map((a) => <option key={a.id} value={a.id}>{a.nome}{espacosLigados.has(a.id) && a.id !== salaSel.ativoId ? " (já noutra sala)" : ""}</option>)}
-                </select>
-              </label>
-            </div>
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              {([["Largura", "larg"], ["Profundidade", "prof"]] as const).map(([nome, campo]) => (
-                <div key={campo} className="flex items-center gap-2">
-                  <span className="w-24 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">{nome}</span>
-                  <Button variant="outline" className={botaoIcone} aria-label={`Menos ${nome.toLowerCase()}`} onClick={() => mudarOPiso((p) => redimensionarSala(p, salaSel.id, salaSel.larg - (campo === "larg" ? GRELHA : 0), salaSel.prof - (campo === "prof" ? GRELHA : 0)))}><Minus className="h-4 w-4" aria-hidden="true" /></Button>
-                  <span className="w-14 text-center text-sm tabular-nums">{salaSel[campo].toLocaleString("pt-PT")} m</span>
-                  <Button variant="outline" className={botaoIcone} aria-label={`Mais ${nome.toLowerCase()}`} onClick={() => mudarOPiso((p) => redimensionarSala(p, salaSel.id, salaSel.larg + (campo === "larg" ? GRELHA : 0), salaSel.prof + (campo === "prof" ? GRELHA : 0)))}><Plus className="h-4 w-4" aria-hidden="true" /></Button>
-                </div>
-              ))}
-              <span className="text-sm text-muted-foreground">{medidasDaSala(salaSel.larg, salaSel.prof)}</span>
-            </div>
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Chão da sala">
-              {CHAOS.map((ch) => (
-                <button key={ch.id} type="button" aria-pressed={salaSel.chao === ch.id} className={cn(chip(salaSel.chao === ch.id), "inline-flex items-center gap-2")} onClick={() => mudarOPiso((p) => mudarSala(p, salaSel.id, { chao: ch.id }))}>
-                  <span className="h-4 w-4 border border-foreground/40" style={{ background: ch.cor }} aria-hidden="true" />{ch.nome}
-                </button>
-              ))}
-              <Button variant="outline" className="ml-auto min-h-11 gap-2 rounded-none text-destructive" onClick={apagarSel}><Trash2 className="h-4 w-4" aria-hidden="true" />Apagar a sala</Button>
-            </div>
-          </div>
-        ) : objSel ? (
-          <div className="flex flex-wrap items-center gap-2 p-3 sm:px-4">
-            {modeloPorId(objSel.modelo) ? <MiniaturaModelo modelo={modeloPorId(objSel.modelo)!} tamanho={44} /> : null}
-            <span className="mr-auto text-sm font-semibold">{modeloPorId(objSel.modelo)?.nome ?? "Objeto"}</span>
-            <Button variant="outline" className="min-h-11 gap-2 rounded-none" onClick={rodarSel}><RotateCw className="h-4 w-4" aria-hidden="true" />Rodar</Button>
-            <Button variant="outline" className="min-h-11 gap-2 rounded-none" onClick={() => { const r = duplicarObjeto(piso, objSel.id); if (r) { mudarOPiso(() => r.p); setSel({ tipo: "objeto", id: r.id }); } }}><Copy className="h-4 w-4" aria-hidden="true" />Duplicar</Button>
-            <Button variant="outline" className="min-h-11 gap-2 rounded-none text-destructive" onClick={apagarSel}><Trash2 className="h-4 w-4" aria-hidden="true" />Apagar</Button>
-          </div>
-        ) : ativoSel ? (
-          <div className="flex flex-wrap items-center gap-2 p-3 text-sm sm:px-4">
-            <span className="font-semibold">{ativoSel.nome}</span>
-            <span className="text-muted-foreground">Ativo do edifício. Arraste-o para o sítio certo.</span>
-            {mov[ativoSel.id] ? <span className="text-muted-foreground">· sítio novo por guardar</span> : null}
-          </div>
-        ) : outroSel ? (
-          <div className="flex flex-wrap items-center gap-2 p-3 sm:px-4">
-            <span className="mr-auto text-sm font-semibold">{outroSel.tipo === "parede" ? "Parede" : piso.aberturas.find((a) => a.id === outroSel.id)?.tipo === "janela" ? "Janela" : "Porta"}</span>
-            <Button variant="outline" className="min-h-11 gap-2 rounded-none text-destructive" onClick={apagarSel}><Trash2 className="h-4 w-4" aria-hidden="true" />Apagar</Button>
-          </div>
-        ) : null}
-          </div>
-        ) : ferramenta === "objeto" ? (
-          <div className="absolute inset-x-0 bottom-0 z-30 border-t border-border bg-card">
-          <div className="space-y-2 p-2 sm:px-4">
-            <div className="flex items-center gap-2">
-              <div className={cn("flex min-w-0 flex-1 items-center gap-2", filaQueRola)} role="group" aria-label="Categoria de objetos">
-                {CATEGORIAS.map((cat) => <button key={cat.id} type="button" aria-pressed={categoria === cat.id} className={chip(categoria === cat.id)} onClick={() => { setCategoria(cat.id); const primeiro = MODELOS.find((m) => m.categoria === cat.id); if (primeiro) setModelo(primeiro.id); }}>{cat.nome}</button>)}
+              </Suspense>
+            </FalhaCena>
+
+            {/* a dica do momento, os contadores e os avisos */}
+            <div className="pointer-events-none absolute left-0 top-0 z-30 flex max-w-[calc(100%-3.75rem)] flex-col items-start gap-1 p-2">
+              <div className="max-w-full border border-border bg-background/95 px-2 py-1">
+                <p role="status" className="text-xs font-medium">{dica}</p>
+                <p className="text-[11px] tabular-nums text-muted-foreground">{nomeDoNivel(nivel)} · {contadores(piso, ativosNoPiso.length)}</p>
               </div>
-              <Button variant="outline" className="min-h-11 shrink-0 gap-2 rounded-none px-3" aria-label={`Rodar o objeto (está a ${rot} graus)`} onClick={() => setRot((r) => rodar(r))}><RotateCw className="h-4 w-4" aria-hidden="true" />{rot}°</Button>
-            </div>
-            <div className={cn("flex gap-2 pb-1", filaQueRola)} role="group" aria-label="Objeto a pousar">
-              {modelosDaCategoria.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  aria-pressed={modelo === m.id}
-                  onClick={() => setModelo(m.id)}
-                  className={cn(
-                    "flex w-28 shrink-0 flex-col items-center gap-1 border bg-background p-2 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    modelo === m.id ? "border-primary ring-1 ring-primary" : "border-border hover:border-foreground",
-                  )}
-                >
-                  <MiniaturaModelo modelo={m} />
-                  <span className="text-xs font-semibold leading-tight">{m.nome}</span>
-                  <span className="text-[10px] text-muted-foreground">{m.larg.toLocaleString("pt-PT")} × {m.prof.toLocaleString("pt-PT")} m</span>
+              {aviso ? <p role="status" className="max-w-full border border-warning/60 bg-background/95 px-2 py-1 text-xs">{aviso}</p> : null}
+              {papel === "equipa" && espacosPorLigar.length && ferramenta === "mao" && !sel ? (
+                <p className="max-w-full border border-border bg-background/95 px-2 py-1 text-xs">
+                  {espacosPorLigar.length === 1 ? "1 espaço deste piso ainda não tem sala" : `${espacosPorLigar.length} espaços deste piso ainda não têm sala`}: escolha uma sala e ligue-a.
+                </p>
+              ) : null}
+              {soltos && !faltaOPisoDeCima ? (
+                <button type="button" onClick={irLigarPisos} className={cn("pointer-events-auto inline-flex min-h-11 max-w-full items-center gap-2 border border-warning/70 bg-background/95 px-2 py-1 text-left text-xs font-medium hover:border-foreground", foco)}>
+                  <IconeEscada className="h-4 w-4 shrink-0 text-warning-text" />
+                  <span>{soltos.texto}. <span className="underline">Ligar</span></span>
                 </button>
-              ))}
+              ) : null}
+              {faltaOPisoDeCima && nCima != null ? (
+                <button type="button" onClick={() => juntarPiso("cima")} className={cn("pointer-events-auto inline-flex min-h-11 max-w-full items-center gap-2 border border-primary bg-background px-2 py-1 text-left text-xs font-medium hover:bg-muted", foco)}>
+                  <Plus className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                  <span>Sobe para um piso que ainda não existe. <span className="font-semibold underline">Criar {nomeDoNivel(nCima)}</span></span>
+                </button>
+              ) : null}
+              {arrasto && !arrasto.cabe ? (
+                <p className="flex max-w-full items-center gap-1.5 border-2 border-destructive bg-background px-2 py-1 text-xs font-semibold">
+                  <Ban className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />Não cabe aí
+                </p>
+              ) : null}
+              {/* os recados: uma zona sempre montada (o leitor de ecrã só lê o que muda numa zona que já lá estava); vazia ou discreta, não se vê */}
+              <p
+                role="status" aria-live="polite" aria-atomic="true"
+                className={recado && !recado.discreto
+                  ? cn("construtor-entra flex max-w-full items-start gap-1.5 bg-background px-2 py-1 text-xs font-semibold", recado.tom === "erro" ? "border-2 border-destructive" : "border border-primary")
+                  : "sr-only"}
+              >
+                {recado?.tom === "erro" ? <TriangleAlert className="mt-px h-4 w-4 shrink-0 text-destructive" aria-hidden="true" /> : null}
+                {recado ? <span>{recado.tom === "erro" ? <span className="sr-only">Atenção: </span> : null}{recado.texto}{recado.n % 2 ? "\u00A0" : ""}</span> : null}
+              </p>
+            </div>
+
+            {/* a vista: paredes em cima, a meio ou em baixo; de cima ou em 3D; centrar; dar a volta */}
+            <div className="absolute right-2 top-2 z-30 flex flex-col gap-1.5" role="group" aria-label="Vista">
+              <button type="button" className={botaoDaVista} aria-label={`Paredes ${NOME_PAREDES[paredes]}. Mudar a altura das paredes.`} title={`Paredes ${NOME_PAREDES[paredes]}`} onClick={mudarParedes}><IconeParedes modo={paredes} /></button>
+              <button type="button" className={cn(botaoDaVista, vista === "cima" && "border-foreground bg-foreground text-background")} aria-label="Ver de cima" aria-pressed={vista === "cima"} title="Ver de cima" onClick={() => setVista((v) => (v === "cima" ? "3d" : "cima"))}><Eye className="h-5 w-5" aria-hidden="true" /></button>
+              <button type="button" className={botaoDaVista} aria-label="Centrar a vista" title="Centrar" onClick={() => setEnquadrar((n) => n + 1)}><Scan className="h-5 w-5" aria-hidden="true" /></button>
+              <button type="button" className={botaoDaVista} aria-label="Dar a volta ao edifício" title="Dar a volta" onClick={() => setGirar((n) => n + 1)}><Rotate3d className="h-5 w-5" aria-hidden="true" /></button>
             </div>
           </div>
-          </div>
-        ) : null}
+
+          {/* por cima da cena (a cena não muda de tamanho, por isso nada salta): o catálogo em gaveta, a barra da mão, ou o que está
+              escolhido (a sala num painel: em baixo no telemóvel, num cartão ao lado no computador) */}
+          {!lateral && catalogoAVista ? (
+            <div data-construtor-painel="" className="construtor-entra absolute inset-x-0 bottom-0 z-30 border-t border-border">{painelDoCatalogo}</div>
+          ) : mao ? (
+            <BarraDaMao
+              modelo={mao.tipo === "ligacao" ? null : mao.modelo}
+              ligacao={mao.tipo === "ligacao" ? mao.qual : null}
+              titulo={mao.tipo === "equipamento" ? equipamento?.nome ?? "Equipamento" : modeloNaMao?.nome ?? "Objeto"}
+              sub={mao.tipo === "equipamento" ? (aTratar ? "A enviar…" : papel === "cliente" ? "Pedido à BMG" : "Equipamento novo") : modeloNaMao?.encosto ? "Encosta-se à parede" : modeloNaMao?.tapete ? "Fica por baixo de tudo" : "Na mão"}
+              rot={rot}
+              encosta={!!modeloNaMao?.encosto}
+              ocupado={aTratar}
+              aoRodar={rodarAgora}
+              aoFeito={largar}
+              aoCatalogo={!lateral && mao.tipo === "objeto" ? () => setGaveta(true) : undefined}
+              aoTrocarLigacao={mao.tipo === "ligacao" ? trocarLigacao : undefined}
+              aoPousarAoCentro={pousarAoCentro}
+              atalhos={atalhos}
+            />
+          ) : salaSel && podeMexer(papel, "sala", "mudar") ? (
+            <div className="absolute inset-x-0 bottom-0 z-30 max-h-[40%] overflow-y-auto overscroll-contain border-t border-border bg-card sm:inset-x-auto sm:bottom-auto sm:right-16 sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-80 sm:border">
+              <PainelSala sala={salaSel} espacos={espacosDoPiso} ligados={espacosLigados} aoMudar={mudarOPiso} aoApagar={apagarSel} />
+            </div>
+          ) : objSel ? (
+            <Barra rotuloDaBarra="Objeto escolhido">
+              <NomeNaBarra titulo={modeloPorId(objSel.modelo)?.nome ?? "Objeto"} sub="Arraste-o para o mudar de sítio" />
+              <button type="button" className={cn(botaoAcao("perigo"), "w-12 px-0 sm:w-auto sm:px-3")} aria-label="Apagar" onClick={apagarSel}><Trash2 className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Apagar</span></button>
+              <button type="button" className={cn(botaoAcao(), "w-12 px-0 sm:w-auto sm:px-3")} aria-label="Duplicar" onClick={duplicarSel}><Copy className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Duplicar</span></button>
+              <BotaoRodar rot={objSel.rot} aoRodar={rodarAgora} atalhos={atalhos} />
+            </Barra>
+          ) : ativoSel ? (
+            <Barra rotuloDaBarra="Equipamento escolhido">
+              <NomeNaBarra titulo={ativoSel.nome} sub={ativoSel.aSair ? "À espera da BMG para sair" : mov[ativoSel.id] ? "Sítio novo por guardar" : "Arraste-o para o mudar de sítio"} />
+              {papel === "cliente" && aoPedirTirar ? (
+                ativoSel.aSair
+                  ? <span className="inline-flex min-h-12 shrink-0 items-center gap-1.5 px-1 text-xs font-semibold text-warning-text"><Hourglass className="h-4 w-4" aria-hidden="true" />Pedido feito</span>
+                  : <button type="button" className={botaoAcao(aConfirmarTirar === ativoSel.id ? "forte" : "perigo")} disabled={aTratar} onClick={() => void pedirTirar(ativoSel.id)}>{aConfirmarTirar === ativoSel.id ? "Confirmar pedido" : "Pedir para tirar"}</button>
+              ) : null}
+              <BotaoRodar rot={ativoSel.rot ?? 0} aoRodar={rodarAgora} atalhos={atalhos} />
+            </Barra>
+          ) : ligSel ? (
+            <Barra rotuloDaBarra={`${NOME_LIGACAO[ligSel.tipo]} escolhida`}>
+              <NomeNaBarra titulo={NOME_LIGACAO[ligSel.tipo]} sub={pisoDeCima ? `Sobe para ${nomeDoNivel(pisoDeCima.nivel)}` : "Sobe para um piso que ainda não existe"} />
+              <button type="button" className={cn(botaoAcao("perigo"), "w-12 px-0 sm:w-auto sm:px-3")} aria-label="Apagar" onClick={apagarSel}><Trash2 className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Apagar</span></button>
+              <BotaoRodar rot={ligSel.rot} aoRodar={rodarAgora} atalhos={atalhos} />
+            </Barra>
+          ) : outroSel ? (
+            <Barra rotuloDaBarra="Peça escolhida">
+              <NomeNaBarra titulo={outroSel.tipo === "parede" ? "Parede" : piso.aberturas.find((a) => a.id === outroSel.id)?.tipo === "janela" ? "Janela" : "Porta"} sub="Arraste para mudar de sítio" />
+              <button type="button" className={botaoAcao("perigo")} onClick={apagarSel}><Trash2 className="h-4 w-4" aria-hidden="true" />Apagar</button>
+            </Barra>
+          ) : null}
+        </div>
       </div>
 
       {/* ferramentas */}
-      <nav aria-label="Ferramentas" className="grid grid-cols-7 border-t border-border bg-background">
-        {FERRAMENTAS.map((f) => {
+      <nav aria-label="Ferramentas" className="grid border-t border-border bg-background" style={{ gridTemplateColumns: `repeat(${ferramentas.length}, minmax(0, 1fr))` }}>
+        {ferramentas.map((id, i) => {
+          const f = FERRAMENTAS[id];
           const Icone = f.icone;
-          const ativa = ferramenta === f.id;
+          const ativa = ferramenta === id;
           return (
             <button
-              key={f.id}
+              key={id}
               type="button"
               aria-pressed={ativa}
-              onClick={() => escolherFerramenta(f.id)}
+              aria-keyshortcuts={atalhos ? String(i + 1) : undefined}
+              data-ferramenta={id}
+              title={`${f.nome} (${i + 1})`}
+              onClick={() => escolherFerramenta(id)}
               className={cn(
-                "flex min-h-14 flex-col items-center justify-center gap-1 border-r border-border px-0.5 text-[10px] font-semibold uppercase tracking-[0.06em] last:border-r-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:text-xs sm:tracking-[0.12em]",
-                ativa ? "bg-primary text-primary-foreground" : "bg-background text-foreground hover:bg-muted",
+                "relative flex min-h-14 flex-col items-center justify-center gap-1 border-r border-border px-0.5 text-[10px] font-semibold normal-case tracking-normal transition-colors last:border-r-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none min-[420px]:text-[11px] sm:text-xs sm:uppercase sm:tracking-[0.12em]",
+                ativa ? "bg-primary text-primary-foreground shadow-[inset_0_4px_0_0_hsl(var(--foreground))]" : "bg-background text-foreground hover:bg-muted",
               )}
             >
-              <Icone className="h-5 w-5" aria-hidden="true" />
+              <Icone className={cn("h-5 w-5 transition-transform motion-reduce:transition-none", ativa && "scale-110")} aria-hidden="true" />
               {f.nome}
             </button>
           );
         })}
       </nav>
 
+      {ajuda ? <Ajuda aoFechar={() => setAjuda(false)} atalhos={atalhos} aoMudarAtalhos={(ligados) => { setAtalhos(ligados); guardarAtalhos(ligados); }} /> : null}
+
       {aSair ? (
-        <div role="alertdialog" aria-label="Sair sem guardar" className="absolute inset-0 z-10 grid place-items-center bg-foreground/40 p-4">
+        <div role="alertdialog" aria-modal="true" aria-labelledby={idSair} data-prende-foco="" className="absolute inset-0 z-[60] grid place-items-center bg-foreground/40 p-4">
           <div className="w-full max-w-sm space-y-4 border border-border bg-background p-5">
-            <p className="text-base font-semibold">{semGuardar ? "O que construiu não fica guardado." : "Tem alterações por guardar."}</p>
+            <p id={idSair} className="text-base font-semibold">{semGuardar ? "O que fez não fica guardado." : "Tem alterações por guardar."}</p>
             <div className="flex flex-col gap-2">
               {semGuardar ? null : (
-                <Button className="min-h-11 rounded-none" disabled={aGravar} onClick={() => void guardar().then((ok) => { if (ok) aoSair(); else setASair(false); })}>{aGravar ? "A guardar…" : "Guardar e sair"}</Button>
+                <Button ref={botaoGuardarESair} className={cn("min-h-11 rounded-none", aGravar && DESLIGADO)} aria-disabled={aGravar || undefined} onClick={() => { if (!aGravar) void guardar().then((ok) => { if (ok) aoSair(); else setASair(false); }); }}>{aGravar ? "A guardar…" : "Guardar e sair"}</Button>
               )}
               <Button variant="outline" className="min-h-11 rounded-none text-destructive" onClick={aoSair}>Sair sem guardar</Button>
-              <Button variant="ghost" className="min-h-11 rounded-none" onClick={() => setASair(false)}>Continuar a construir</Button>
+              <Button ref={botaoContinuar} variant="ghost" className="min-h-11 rounded-none" onClick={() => setASair(false)}>Continuar</Button>
             </div>
           </div>
         </div>

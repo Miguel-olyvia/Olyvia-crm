@@ -1,23 +1,31 @@
 // BMLar Beta: a cena do modo «Construir» (react-three-fiber). Carrega-se à parte, como a Cena3D. Mostra um piso de cada vez, numa
 // grelha de 1 m, em coordenadas absolutas (as da construção e das posições dos ativos).
-//  - os gestos leem-se diretamente do canvas (pointer events) e resolvem-se com contas puras (regrasConstrucao.ts: o raio do dedo,
-//    o ponto no chão, o item escolhido); não dependem dos eventos do fiber nem de malhas invisíveis;
-//  - «Sala» e «Parede»: arrastar desenha (um dedo ou o botão esquerdo); dois dedos, a roda ou o botão direito mexem a câmara;
-//  - «Porta», «Janela», «Objetos» e «Apagar»: um toque faz; arrastar roda a câmara;
-//  - «Mão»: um toque escolhe; arrastar o que está escolhido muda-o de sítio; arrastar o resto roda a câmara.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+//  - os gestos leem-se diretamente do canvas (pointer events) e resolvem-se com contas puras (regrasConstrucao.ts e
+//    regrasConstrutor.ts: o raio do dedo, o ponto no chão, o item escolhido, onde pousa o que está na mão e se cabe); não dependem
+//    dos eventos do fiber nem de malhas invisíveis;
+//  - «Sala» e «Parede»: arrastar desenha (um dedo ou o botão esquerdo);
+//  - com alguma coisa NA MÃO (um objeto do catálogo, um equipamento novo, uma escada ou um elevador): o fantasma segue o rato; com o
+//    dedo, aparece quando o dedo toca no chão, segue-o um pouco acima dele (para o dedo não o tapar) e pousa ao levantar. Fica verde
+//    se cabe e vermelho se não. Roda-se com o botão do ecrã, a tecla R, o clique direito ou a roda do rato com Shift;
+//  - «Mão»: um toque escolhe; arrastar um objeto, um equipamento ou uma escada muda-o logo de sítio (as salas, as paredes, as portas
+//    e as janelas só depois de escolhidas); arrastar o resto roda a câmara;
+//  - dois dedos, a roda e o botão direito são sempre da câmara: o segundo dedo cancela o que o primeiro estava a fazer.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
-import { Caixa, ContornoChao, Etiqueta, FormaEquipamento, ObjetoGenerico, OSSO, PisoConstruido, useRecursos } from "./pecas3d";
+import { malhaDasLigacoes } from "./construir3d";
+import { Malha } from "./geometrias";
+import { Ambiente, Caixa, ContornoChao, Etiqueta, FormaEquipamento, Marcador, Moldura, ObjetoGenerico, PisoConstruido, useRecursos, type Recursos } from "./pecas3d";
 import {
-  ALT_PAREDE, ESP_PAREDE, GRELHA_FINA, LARGURA_ABERTURA, alvosDosObjetos, ancoraDoItem, encaixar, encaixarAbertura, escolherItem, medidasDaSala, pegadaDoObjeto,
-  pontasDaParede, pontoNoChao, projetar, paredeMaisProxima,
-  type CaixaAlvo, type ItemRef, type Limites, type PisoC, type Raio, type Rot,
+  ALTURAS_PAREDE, ESP_PAREDE, LARGURA_ABERTURA, MEDIDAS_LIGACAO, alvosDasLigacoes, alvosDosObjetos, ancoraDoItem, encaixar, encaixarAbertura, escolherItem, medidasDaSala,
+  modeloDoAtivo, modeloPorId, pegadaDaLigacao, pontasDaParede, pontoNoChao, projetar, paredeMaisProxima,
+  type CaixaAlvo, type ItemRef, type LigacaoC, type Limites, type ModoParedes, type Ocupante, type PisoC, type Raio, type Rot, type TipoLigacao,
 } from "./regrasConstrucao";
+import { ondePousa, pegadaDoAtivo, type Ferramenta, type NaMao } from "./regrasConstrutor";
 import { OLHAR_PISO, distanciaParaPiso, type ColocacaoAtivo } from "./regrasPlanta";
 
-export type Ferramenta = "mao" | "sala" | "parede" | "porta" | "janela" | "objeto" | "apagar";
+export type { Ferramenta, NaMao } from "./regrasConstrutor";
 
 /** Um equipamento ou posto deste piso, com o centro em coordenadas absolutas. */
 export interface AtivoNoPiso {
@@ -25,19 +33,46 @@ export interface AtivoNoPiso {
   nome: string;
   x: number;
   z: number;
-  c: Pick<ColocacaoAtivo, "forma" | "larg" | "prof" | "alt" | "y">;
+  c: Pick<ColocacaoAtivo, "forma" | "larg" | "prof" | "alt" | "y" | "modelo">;
+  /** A rotação (Construcao.rotacoes); 0 se não vier. */
+  rot?: Rot;
+  /** Há um pedido para o tirar, à espera da BMG: fica marcado. */
+  aSair?: boolean;
+}
+
+/** Um equipamento que o cliente pediu para juntar e que ainda espera pela BMG: desenha-se translúcido e marcado. */
+export interface EquipamentoAEspera {
+  id: string;
+  nome: string;
+  /** O modelo do catálogo escolhido no pedido (sem ele, o da forma). */
+  modelo: string | null;
+  forma: string;
+  x: number;
+  z: number;
+  rot: Rot;
 }
 
 export interface CenaConstruirProps {
   piso: PisoC;
   /** O piso de referência (o de baixo; numa cave, o de cima): desenha-se o contorno das salas, para alinhar. */
   pisoAbaixo: PisoC | null;
+  /** O piso que existe logo abaixo deste: as escadas e os elevadores dele abrem o chão daqui e vê-se onde chegam. */
+  deBaixo?: PisoC | null;
   ativos: readonly AtivoNoPiso[];
+  aEspera?: readonly EquipamentoAEspera[];
   ferramenta: Ferramenta;
-  /** O modelo do catálogo a pousar (ferramenta «objeto») e a rotação. */
-  modelo: string | null;
+  /** O que está na mão, pronto a pousar (um objeto, um equipamento novo, uma escada ou um elevador), e a rotação. */
+  mao: NaMao | null;
   rot: Rot;
   sel: ItemRef | null;
+  /** O item que se está a arrastar e se cabe onde está agora (verde ou vermelho). */
+  arrasto?: { item: ItemRef; cabe: boolean } | null;
+  /** O id do objeto acabado de pousar (faz o «pop»). */
+  nasceu?: string | null;
+  /** O que ocupa lugar neste piso além da construção (ativos, pedidos à espera, buracos): para o verde e o vermelho do fantasma. */
+  ocupantes: readonly Ocupante[];
+  /** A altura a que as paredes se mostram. */
+  paredes: ModoParedes;
   /** A área da grelha (o que está construído, com folga). */
   area: Limites;
   /** O que a câmara enquadra (um pouco menos do que a grelha). */
@@ -45,22 +80,38 @@ export interface CenaConstruirProps {
   vista: "3d" | "cima";
   /** Mudar este número volta a enquadrar a câmara. */
   enquadrar: number;
+  /** Cada vez que este número sobe, a câmara dá um oitavo de volta ao edifício. */
+  girar?: number;
+  /** Se este item se pode arrastar com a Mão (o papel de quem usa decide). */
+  podeArrastar: (item: ItemRef) => boolean;
   aoCriarSala: (ax: number, az: number, bx: number, bz: number) => void;
   aoCriarParede: (ax: number, az: number, bx: number, bz: number) => void;
-  /** Um toque sem arrasto: o ponto no chão e o que lá está. */
+  /** Um toque sem arrasto e sem nada na mão: o ponto no chão e o que lá está. */
   aoTocar: (ponto: { x: number; z: number }, item: ItemRef | null) => void;
-  /** Arrastar o item escolhido: (x, z) é onde a âncora dele deve ficar. */
+  /** Pousar o que está na mão: o ponto no chão onde o dedo (ou o fantasma) estava. */
+  aoPousar: (ponto: { x: number; z: number }) => void;
+  /** Rodar o que está na mão ou escolhido (clique direito, roda do rato com Shift). */
+  aoRodar: () => void;
+  /** Arrastar um item: (x, z) é onde a âncora dele deve ficar. */
   aoArrastar: (fase: "inicio" | "meio" | "fim" | "cancelar", item: ItemRef, x: number, z: number) => void;
   aoPerderContexto: () => void;
   rotulo: string;
 }
 
 const ARRASTO_PX = 8;
+/** Quanto o fantasma fica acima do dedo (píxeis de ecrã), depois de o dedo começar a arrastar. */
+const LEVANTA_PX = 60;
+/** A distância entre pisos com que se desenham as escadas (a mesma de PisoConstruido). */
+const ALTURA_LIGACAO = 3;
 type Ponto = { x: number; z: number };
 type Previa = { tipo: "sala" | "parede"; a: Ponto; b: Ponto } | null;
 
-const alvosDosAtivos = (ativos: readonly AtivoNoPiso[]): CaixaAlvo[] =>
-  ativos.map((a) => ({ ref: { tipo: "ativo" as const, id: a.id }, x: a.x, z: a.z, larg: Math.max(0.9, a.c.larg + 0.3), prof: Math.max(0.9, a.c.prof + 0.3), alt: Math.max(1, a.c.alt + 0.2) }));
+function alvosDosAtivos(ativos: readonly AtivoNoPiso[]): CaixaAlvo[] {
+  return ativos.map((a) => {
+    const f = pegadaDoAtivo(a.c.forma, a.c.larg, a.c.prof, a.rot ?? 0, a.c.modelo);
+    return { ref: { tipo: "ativo" as const, id: a.id }, x: a.x, z: a.z, larg: Math.max(0.9, f.larg + 0.3), prof: Math.max(0.9, f.prof + 0.3), alt: Math.max(1, a.c.alt + 0.2) };
+  });
+}
 
 interface ControlosOrbita {
   target: THREE.Vector3;
@@ -82,7 +133,8 @@ function Grelha({ area, material, forte }: { area: Limites; material: THREE.Mate
   const refFinas = useRef<THREE.BufferGeometry>(null), refFortes = useRef<THREE.BufferGeometry>(null);
   useEffect(() => { refFinas.current?.computeBoundingSphere(); refFortes.current?.computeBoundingSphere(); }, [finas, fortes]);
   return (
-    <group position={[0, -0.21, 0]}>
+    // aspeto de jogo: a grelha fica à face do chão, por cima do relvado do Ambiente (que está em y = -0,03)
+    <group position={[0, -0.012, 0]}>
       <lineSegments key={`f${finas.length}`} material={material}>
         <bufferGeometry ref={refFinas}><bufferAttribute attach="attributes-position" args={[finas, 3]} /></bufferGeometry>
       </lineSegments>
@@ -93,8 +145,10 @@ function Grelha({ area, material, forte }: { area: Limites; material: THREE.Mate
   );
 }
 
-/** A câmara: enquadra a área construída, de cima em perspetiva ou mesmo de cima (planta). */
-function Camara({ enquadramento: area, vista, enquadrar }: Pick<CenaConstruirProps, "enquadramento" | "vista" | "enquadrar">) {
+const EIXO_Y = new THREE.Vector3(0, 1, 0);
+
+/** A câmara: enquadra a área construída, de cima em perspetiva ou mesmo de cima (planta); «girar» dá um oitavo de volta. */
+function Camara({ enquadramento: area, vista, enquadrar, girar = 0 }: Pick<CenaConstruirProps, "enquadramento" | "vista" | "enquadrar" | "girar">) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
   const controls = useThree((s) => s.controls) as unknown as ControlosOrbita | null;
   const invalidate = useThree((s) => s.invalidate);
@@ -119,31 +173,155 @@ function Camara({ enquadramento: area, vista, enquadrar }: Pick<CenaConstruirPro
     controls.update();
     invalidate();
   }, [enquadrar, vista, controls, camera, invalidate]);
+  const girou = useRef(girar);
+  useLayoutEffect(() => {
+    if (!controls || girar === girou.current) return;
+    const voltas = girar - girou.current;
+    girou.current = girar;
+    camera.position.sub(controls.target).applyAxisAngle(EIXO_Y, (-Math.PI / 4) * voltas).add(controls.target);
+    controls.update();
+    invalidate();
+  }, [girar, controls, camera, invalidate]);
   return null;
 }
 
+/** Uma geometria feita à medida, que se liberta quando muda ou quando a peça sai. */
+function useGeometria(fazer: () => THREE.BufferGeometry | null, deps: readonly unknown[]): THREE.BufferGeometry | null {
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const geo = useMemo(fazer, deps);
+  useEffect(() => () => geo?.dispose(), [geo]);
+  return geo;
+}
+
+/** O fantasma de uma escada ou de um elevador: a forma verdadeira, numa cor só (verde ou vermelha). */
+function FantasmaLigacao({ r, qual, x, z, rot, cabe, alt }: { r: Recursos; qual: TipoLigacao; x: number; z: number; rot: Rot; cabe: boolean; alt: number }) {
+  const geo = useGeometria(() => malhaDasLigacoes([{ id: "fantasma", tipo: qual, x: 0, z: 0, rot: 0 }], ALTURA_LIGACAO, alt, null), [qual, alt]);
+  const f = pegadaDaLigacao({ tipo: qual, x, z, rot });
+  return (
+    <group>
+      {geo ? <mesh geometry={geo} material={cabe ? r.mat.fantasma : r.mat.fantasmaMau} position={[x, 0, z]} rotation={[0, (-rot * Math.PI) / 180, 0]} renderOrder={6} /> : null}
+      <Moldura x={x} y={0.04} z={z} larg={f.x1 - f.x0 + 0.3} prof={f.z1 - f.z0 + 0.3} material={cabe ? r.mat.realceBom : r.mat.realceMau} />
+    </group>
+  );
+}
+
+/**
+ * O que está na mão, desenhado onde vai pousar. O ponto (do rato ou do dedo) vive aqui, para a cena inteira não se redesenhar a
+ * cada movimento: quem lê os gestos muda-o por `registo`.
+ */
+function NaMao3D({ r, registo, piso, mao, rot, ocupantes, alt }: {
+  r: Recursos; registo: MutableRefObject<(p: Ponto | null) => void>; piso: PisoC; mao: NaMao; rot: Rot; ocupantes: readonly Ocupante[]; alt: number;
+}) {
+  const [ponto, setPonto] = useState<Ponto | null>(null);
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    registo.current = setPonto;
+    return () => { registo.current = () => {}; };
+  }, [registo]);
+  const onde = useMemo(() => (ponto ? ondePousa(piso, mao, ponto.x, ponto.z, rot, ocupantes) : null), [ponto, piso, mao, rot, ocupantes]);
+  useEffect(() => { invalidate(); });
+  if (!onde) return null;
+  if (mao.tipo === "ligacao") return <FantasmaLigacao r={r} qual={mao.qual} x={onde.x} z={onde.z} rot={onde.rot} cabe={onde.cabe} alt={alt} />;
+  return <ObjetoGenerico r={r} modelo={mao.modelo} x={onde.x} y={0} z={onde.z} rot={onde.rot} fantasma={onde.cabe ? "bom" : "mau"} />;
+}
+
+/** Um equipamento pedido que ainda espera pela BMG: o modelo translúcido, com o marcador de espera e a etiqueta. */
+function EquipamentoPedido({ r, mat, e }: { r: Recursos; mat: THREE.Material; e: EquipamentoAEspera }) {
+  const m = (e.modelo ? modeloPorId(e.modelo) : undefined) ?? modeloDoAtivo(e.forma);
+  const g = m ? r.modelo(m.id) : null;
+  const alt = m?.alt ?? 0.9;
+  const larg = m?.larg ?? 0.6, prof = m?.prof ?? 0.6;
+  const deitado = e.rot === 90 || e.rot === 270;
+  return (
+    <group>
+      {g ? (
+        <group position={[e.x, 0, e.z]} rotation={[0, (-e.rot * Math.PI) / 180, 0]}>
+          {[g.mate, g.metal, g.vidro, g.luz].map((geo, i) => (geo ? <mesh key={i} geometry={geo} material={mat} renderOrder={5} /> : null))}
+        </group>
+      ) : <Caixa r={r} mat={mat} arestas={false} x={e.x} y={0} z={e.z} l={larg} a={alt} p={prof} rotY={(-e.rot * Math.PI) / 180} />}
+      <Moldura x={e.x} y={0.04} z={e.z} larg={(deitado ? prof : larg) + 0.3} prof={(deitado ? larg : prof) + 0.3} material={r.mat.estadoAmarelo} />
+      <Marcador x={e.x} y={alt + 0.75} z={e.z} tipo="espera" />
+      <Etiqueta x={e.x} y={alt + 0.35} z={e.z}><span className="font-semibold">{e.nome}</span> · à espera da BMG</Etiqueta>
+    </group>
+  );
+}
+
+const COR_DEGRAU = new THREE.Color("#D7AE7A"), COR_FUNDO = new THREE.Color("#3B3128"), COR_POCO = new THREE.Color("#2A2D33");
+
+/**
+ * Onde chegam as escadas e os elevadores do piso de baixo: no buraco do chão vê-se a escada a descer (os degraus, cada vez mais
+ * escuros para baixo) e o cimo dos corrimãos a sair; um elevador aparece com a cabine também neste piso.
+ */
+function ChegadasDeBaixo({ r, ligacoes, proprias, alt }: { r: Recursos; ligacoes: readonly LigacaoC[]; proprias: readonly LigacaoC[]; alt: number }) {
+  const escadas = useMemo(() => ligacoes.filter((l) => l.tipo === "escada"), [ligacoes]);
+  // um elevador deste piso no mesmo poço já desenha a cabine: o de baixo não se repete
+  const elevadores = useMemo(() => ligacoes.filter((l) => l.tipo === "elevador" && !proprias.some((p) => {
+    const a = pegadaDaLigacao(l), b = pegadaDaLigacao(p);
+    return a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
+  })), [ligacoes, proprias]);
+  const degraus = useGeometria(() => {
+    const m = new Malha();
+    for (const l of escadas) {
+      const med = MEDIDAS_LIGACAO.escada;
+      const teta = (-l.rot * Math.PI) / 180, c = Math.cos(teta), s = Math.sin(teta);
+      const mundo = (lx: number, lz: number): [number, number] => [l.x + lx * c + lz * s, l.z - lx * s + lz * c];
+      const [bx, bz] = mundo(0, 0);
+      m.caixa(bx, -0.03, bz, med.larg, 0.006, med.prof, -teta, COR_POCO);
+      const n = 10, anda = med.prof / n;
+      for (let i = 0; i < n; i++) {
+        const [x, z] = mundo(0, -med.prof / 2 + (i + 0.5) * anda);
+        const k = (i + 1) / n; // 1 = o degrau de cima, à face deste piso
+        m.caixa(x, -0.03, z, med.larg - 0.2, 0.012, anda - 0.05, -teta, COR_FUNDO.clone().lerp(COR_DEGRAU, k * k));
+      }
+    }
+    return m.geometria();
+  }, [escadas]);
+  const corrimaos = useGeometria(() => (escadas.length ? malhaDasLigacoes(escadas, ALTURA_LIGACAO, alt, null) : null), [escadas, alt]);
+  const cabines = useGeometria(() => (elevadores.length ? malhaDasLigacoes(elevadores, ALTURA_LIGACAO, alt, null) : null), [elevadores, alt]);
+  return (
+    <group>
+      {corrimaos ? <mesh geometry={corrimaos} material={r.mat.paredes} position={[0, -ALTURA_LIGACAO, 0]} castShadow /> : null}
+      {degraus ? <mesh geometry={degraus} material={r.mat.paredes} receiveShadow /> : null}
+      {cabines ? <mesh geometry={cabines} material={r.mat.paredes} castShadow receiveShadow /> : null}
+    </group>
+  );
+}
+
 function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirProps } }) {
-  const { piso, pisoAbaixo, ativos, ferramenta, modelo, rot, sel, area } = props;
+  const { piso, pisoAbaixo, deBaixo = null, ativos, aEspera, ferramenta, mao, rot, sel, area, arrasto = null } = props;
   const r = useRecursos();
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
   const invalidate = useThree((s) => s.invalidate);
   const controls = useThree((s) => s.controls) as unknown as ControlosOrbita | null;
+  /** O elemento onde o fiber e os controlos da câmara ouvem os toques (a moldura do canvas e das etiquetas). */
+  const ligado = useThree((s) => s.events.connected) as unknown;
   const [previa, setPrevia] = useState<Previa>(null);
   const [paira, setPaira] = useState<Ponto | null>(null);
   // os gestos leem sempre o pedido mais recente de quem usa a cena (a árvore do 3D pode redesenhar um instante depois da página)
   const atuais = props.vivos;
+  /** Muda o ponto do fantasma do que está na mão (NaMao3D regista-se aqui). */
+  const fantasmaEm = useRef<(p: Ponto | null) => void>(() => {});
+  const alt = ALTURAS_PAREDE[props.paredes] ?? ALTURAS_PAREDE.meio;
+  /** A altura a que se mostram as pré-visualizações e as etiquetas (com as paredes em baixo não ficam rasteiras). */
+  const altVer = Math.max(alt, 0.6);
+  // os equipamentos à espera da BMG: translúcidos, com as cores do modelo
+  const matEspera = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false, roughness: 0.8 }), []);
+  useEffect(() => () => matEspera.dispose(), [matEspera]);
 
   useEffect(() => { setPrevia(null); setPaira(null); }, [ferramenta, piso.nivel]);
   useEffect(() => { invalidate(); });
 
   useEffect(() => {
     const el = gl.domElement;
+    // As etiquetas (Html do drei) são irmãs do canvas e ficam por cima dele: um toque numa etiqueta não chega ao canvas. Por isso
+    // os gestos ouvem-se na moldura que os contém aos dois (a mesma onde os controlos da câmara ouvem).
+    const moldura: HTMLElement = ligado instanceof HTMLElement ? ligado : el.parentElement ?? el;
     const lancador = new THREE.Raycaster();
     const ndc = new THREE.Vector2();
-    const ler = (ev: PointerEvent): Raio => {
+    const ler = (clientX: number, clientY: number): Raio => {
       const q = el.getBoundingClientRect();
-      ndc.set(((ev.clientX - q.left) / q.width) * 2 - 1, -((ev.clientY - q.top) / q.height) * 2 + 1);
+      ndc.set(((clientX - q.left) / q.width) * 2 - 1, -((clientY - q.top) / q.height) * 2 + 1);
       lancador.setFromCamera(ndc, camera);
       const o = lancador.ray.origin, d = lancador.ray.direction;
       return { ox: o.x, oy: o.y, oz: o.z, dx: d.x, dy: d.y, dz: d.z };
@@ -151,12 +329,16 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
     type Gesto =
       | { tipo: "desenho"; id: number; qual: "sala" | "parede"; a: Ponto; b: Ponto; px: number; py: number; mexeu: boolean }
       | { tipo: "arrasto"; id: number; item: ItemRef; ancora: Ponto; inicio: Ponto; ultimo: Ponto; px: number; py: number; mexeu: boolean }
+      | { tipo: "pousar"; id: number; ponto: Ponto | null; px: number; py: number; longe: number }
       | { tipo: "toque"; id: number; ponto: Ponto; item: ItemRef | null; px: number; py: number };
     let gesto: Gesto | null = null;
+    /** O botão direito carregado sem arrastar roda o que está na mão (arrastado, desliza a câmara). */
+    let direito: { id: number; px: number; py: number } | null = null;
+    let ultimaRoda = 0;
     const dedos = new Set<number>();
-    // Quem manda no arrasto de um dedo (ou do botão esquerdo): a câmara, ou o gesto (desenhar, arrastar um item). Decide-se aqui, em
-    // cada toque e antes de os controlos da câmara o verem (este ouvinte corre primeiro); dois dedos, a roda e o botão direito são
-    // sempre da câmara. Os controlos continuam a seguir todos os dedos, por isso o segundo dedo afasta e desliza logo.
+    // Quem manda no arrasto de um dedo (ou do botão esquerdo): a câmara, ou o gesto (desenhar, arrastar um item, pousar). Decide-se
+    // aqui, em cada toque e antes de os controlos da câmara o verem (este ouvinte corre primeiro); dois dedos, a roda e o botão
+    // direito são sempre da câmara. Os controlos continuam a seguir todos os dedos, por isso o segundo dedo afasta e desliza logo.
     const mandar = (quem: "camara" | "gesto") => {
       if (!controls) return;
       controls.mouseButtons = quem === "gesto" ? { LEFT: -1, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE } : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
@@ -165,28 +347,43 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
     const soltarCamara = () => mandar("camara");
     const cancelar = () => {
       if (gesto?.tipo === "arrasto" && gesto.mexeu) atuais.current.aoArrastar("cancelar", gesto.item, gesto.ancora.x, gesto.ancora.z);
+      if (gesto?.tipo === "pousar") fantasmaEm.current(null);
       gesto = null;
       setPrevia(null);
     };
     const baixo = (ev: PointerEvent) => {
       dedos.add(ev.pointerId);
-      if (dedos.size > 1) { if (gesto) cancelar(); return; } // o segundo dedo é da câmara (afastar, aproximar, deslizar)
+      if (dedos.size > 1) { if (gesto) cancelar(); direito = null; return; } // o segundo dedo é da câmara (afastar, aproximar, deslizar)
       const p = atuais.current;
       const desenha = p.ferramenta === "sala" || p.ferramenta === "parede";
-      mandar(desenha ? "gesto" : "camara");
-      if (ev.pointerType === "mouse" && ev.button !== 0) return;
-      const raio = ler(ev);
+      const dedo = ev.pointerType !== "mouse";
+      // com o dedo e alguma coisa na mão, um dedo pousa (a câmara fica para os dois dedos); com o rato, arrastar roda a câmara
+      const pousaComODedo = !!p.mao && dedo;
+      mandar(desenha || pousaComODedo ? "gesto" : "camara");
+      if (ev.pointerType === "mouse" && ev.button !== 0) {
+        direito = ev.button === 2 ? { id: ev.pointerId, px: ev.clientX, py: ev.clientY } : null;
+        return;
+      }
+      const raio = ler(ev.clientX, ev.clientY);
       const chao = pontoNoChao(raio);
-      if (!chao) return;
-      const item = escolherItem(p.piso, [...alvosDosObjetos(p.piso), ...alvosDosAtivos(p.ativos)], raio);
       const base = { id: ev.pointerId, px: ev.clientX, py: ev.clientY };
+      if (pousaComODedo) {
+        gesto = { tipo: "pousar", ponto: chao, longe: 0, ...base };
+        fantasmaEm.current(chao);
+        return;
+      }
+      if (!chao) return;
       if (p.ferramenta === "sala" || p.ferramenta === "parede") {
         gesto = { tipo: "desenho", qual: p.ferramenta, a: chao, b: chao, mexeu: false, ...base };
         return;
       }
-      if (p.ferramenta === "mao" && item && p.sel && item.tipo === p.sel.tipo && item.id === p.sel.id) {
+      const item = escolherItem(p.piso, [...alvosDosObjetos(p.piso), ...alvosDosAtivos(p.ativos), ...alvosDasLigacoes(p.piso)], raio);
+      if (p.ferramenta === "mao" && item && p.podeArrastar(item)) {
+        // um objeto, um equipamento ou uma escada arrastam-se logo; a estrutura só depois de escolhida (senão não se rodava a câmara)
+        const direto = item.tipo === "objeto" || item.tipo === "ativo" || item.tipo === "ligacao";
+        const escolhido = !!p.sel && item.tipo === p.sel.tipo && item.id === p.sel.id;
         const ativo = item.tipo === "ativo" ? p.ativos.find((a) => a.id === item.id) : undefined;
-        const ancora = ativo ? { x: ativo.x, z: ativo.z } : ancoraDoItem(p.piso, item);
+        const ancora = !(direto || escolhido) ? null : ativo ? { x: ativo.x, z: ativo.z } : ancoraDoItem(p.piso, item);
         if (ancora) {
           gesto = { tipo: "arrasto", item, ancora, inicio: chao, ultimo: ancora, mexeu: false, ...base };
           mandar("gesto"); // este gesto é do item: a câmara não roda
@@ -199,16 +396,25 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
       const p = atuais.current;
       if (!gesto) {
         // o rato a passear (sem botão): a pré-visualização do que se vai pousar
-        if (ev.pointerType === "mouse" && ev.buttons === 0 && (p.ferramenta === "objeto" || p.ferramenta === "porta" || p.ferramenta === "janela") && ev.target === el) {
-          const chao = pontoNoChao(ler(ev));
-          setPaira(chao);
+        if (ev.pointerType === "mouse" && ev.buttons === 0 && ev.target instanceof Node && moldura.contains(ev.target)) {
+          if (p.mao) fantasmaEm.current(pontoNoChao(ler(ev.clientX, ev.clientY)));
+          else if (p.ferramenta === "porta" || p.ferramenta === "janela") setPaira(pontoNoChao(ler(ev.clientX, ev.clientY)));
         }
         return;
       }
       if (ev.pointerId !== gesto.id) return;
-      const longe = Math.hypot(ev.clientX - gesto.px, ev.clientY - gesto.py) > ARRASTO_PX;
+      const distancia = Math.hypot(ev.clientX - gesto.px, ev.clientY - gesto.py);
+      const longe = distancia > ARRASTO_PX;
       if (gesto.tipo === "toque") return;
-      const chao = pontoNoChao(ler(ev));
+      if (gesto.tipo === "pousar") {
+        // o fantasma sobe para cima do dedo à medida que o dedo se afasta de onde tocou (e não volta a descer)
+        gesto.longe = Math.max(gesto.longe, distancia);
+        const k = Math.min(1, gesto.longe / 40);
+        const chao = pontoNoChao(ler(ev.clientX, ev.clientY - LEVANTA_PX * k * k * (3 - 2 * k)));
+        if (chao) { gesto.ponto = chao; fantasmaEm.current(chao); }
+        return;
+      }
+      const chao = pontoNoChao(ler(ev.clientX, ev.clientY));
       if (!chao) return;
       if (gesto.tipo === "desenho") {
         gesto.b = chao;
@@ -224,10 +430,21 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
     };
     const cima = (ev: PointerEvent) => {
       dedos.delete(ev.pointerId);
+      const p = atuais.current;
+      if (direito && ev.pointerId === direito.id) {
+        const parado = Math.hypot(ev.clientX - direito.px, ev.clientY - direito.py) <= ARRASTO_PX;
+        direito = null;
+        if (parado && ev.type !== "pointercancel") p.aoRodar();
+      }
       if (!gesto || ev.pointerId !== gesto.id) return;
-      const g = gesto, p = atuais.current;
+      const g = gesto;
       gesto = null;
       setPrevia(null);
+      if (g.tipo === "pousar") {
+        fantasmaEm.current(null);
+        if (ev.type !== "pointercancel" && g.ponto) p.aoPousar(g.ponto);
+        return;
+      }
       if (ev.type === "pointercancel") { if (g.tipo === "arrasto" && g.mexeu) p.aoArrastar("cancelar", g.item, g.ancora.x, g.ancora.z); return; }
       if (g.tipo === "desenho") {
         if (!g.mexeu) return;
@@ -237,37 +454,50 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
         if (g.mexeu) p.aoArrastar("fim", g.item, g.ultimo.x, g.ultimo.z);
         else p.aoTocar(g.inicio, g.item);
       } else if (Math.hypot(ev.clientX - g.px, ev.clientY - g.py) <= ARRASTO_PX) {
-        p.aoTocar(g.ponto, g.item);
+        if (p.mao) p.aoPousar(g.ponto);
+        else p.aoTocar(g.ponto, g.item);
       }
     };
-    const sai = () => setPaira(null);
+    const sai = (ev: PointerEvent) => {
+      setPaira(null);
+      if (ev.pointerType === "mouse" && !gesto) fantasmaEm.current(null);
+    };
+    // a roda do rato com Shift roda o que está na mão ou escolhido (sem Shift, aproxima e afasta a câmara)
+    const roda = (ev: WheelEvent) => {
+      const p = atuais.current;
+      if (!ev.shiftKey || (!p.mao && !p.sel)) return;
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      const agora = performance.now();
+      if (agora - ultimaRoda < 160) return;
+      ultimaRoda = agora;
+      p.aoRodar();
+    };
     // capture: decide-se antes de os controlos da câmara verem o toque
-    el.addEventListener("pointerdown", baixo, { capture: true });
-    el.addEventListener("pointerleave", sai);
+    moldura.addEventListener("pointerdown", baixo, { capture: true });
+    moldura.addEventListener("pointerleave", sai);
+    moldura.addEventListener("wheel", roda, { capture: true, passive: false });
     window.addEventListener("pointermove", mexe);
     window.addEventListener("pointerup", cima);
     window.addEventListener("pointercancel", cima);
     return () => {
-      el.removeEventListener("pointerdown", baixo, { capture: true });
-      el.removeEventListener("pointerleave", sai);
+      moldura.removeEventListener("pointerdown", baixo, { capture: true });
+      moldura.removeEventListener("pointerleave", sai);
+      moldura.removeEventListener("wheel", roda, { capture: true });
       window.removeEventListener("pointermove", mexe);
       window.removeEventListener("pointerup", cima);
       window.removeEventListener("pointercancel", cima);
       soltarCamara();
     };
-  }, [gl, camera, controls, atuais]);
+  }, [gl, camera, controls, atuais, ligado]);
 
-  // o que se vai pousar, debaixo do rato
+  // a porta ou a janela que se vai pôr, debaixo do rato
   const fantasma = useMemo(() => {
-    if (!paira) return null;
-    if (ferramenta === "objeto" && modelo) return { tipo: "objeto" as const, x: encaixar(paira.x, GRELHA_FINA), z: encaixar(paira.z, GRELHA_FINA) };
-    if (ferramenta === "porta" || ferramenta === "janela") {
-      const onde = encaixarAbertura(piso, ferramenta, paira.x, paira.z);
-      const perto = onde ? paredeMaisProxima(piso, onde.x, onde.z, 0.3) : null;
-      return { tipo: "abertura" as const, onde, angulo: perto ? Math.atan2(perto.seg.z2 - perto.seg.z1, perto.seg.x2 - perto.seg.x1) : 0, x: paira.x, z: paira.z, larg: LARGURA_ABERTURA[ferramenta] };
-    }
-    return null;
-  }, [paira, ferramenta, modelo, piso]);
+    if (!paira || (ferramenta !== "porta" && ferramenta !== "janela")) return null;
+    const onde = encaixarAbertura(piso, ferramenta, paira.x, paira.z);
+    const perto = onde ? paredeMaisProxima(piso, onde.x, onde.z, 0.3) : null;
+    return { onde, angulo: perto ? Math.atan2(perto.seg.z2 - perto.seg.z1, perto.seg.x2 - perto.seg.x1) : 0, x: paira.x, z: paira.z, larg: LARGURA_ABERTURA[ferramenta] };
+  }, [paira, ferramenta, piso]);
 
   const salaPrevia = previa?.tipo === "sala" ? {
     x0: encaixar(Math.min(previa.a.x, previa.b.x)), z0: encaixar(Math.min(previa.a.z, previa.b.z)),
@@ -276,44 +506,65 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
   const paredePrevia = previa?.tipo === "parede" ? pontasDaParede(previa.a.x, previa.a.z, previa.b.x, previa.b.z) : null;
   const compParede = paredePrevia ? projetar(paredePrevia, paredePrevia.x2, paredePrevia.z2).comp : 0;
   const salaSel = sel?.tipo === "sala" ? piso.salas.find((s) => s.id === sel.id) : undefined;
-  const objSel = sel?.tipo === "objeto" ? piso.objetos.find((o) => o.id === sel.id) : undefined;
+  // as escadas e os elevadores do piso de baixo: abrem o chão deste piso (os buracos) e vê-se onde chegam
+  const chegadas = useMemo<readonly LigacaoC[]>(() => (deBaixo && deBaixo.nivel < piso.nivel ? deBaixo.ligacoes ?? [] : []), [deBaixo, piso.nivel]);
+  const buracos = useMemo(() => chegadas.map(pegadaDaLigacao), [chegadas]);
+  // o que se está a arrastar: um objeto desenha-se à parte, como fantasma; o resto leva uma moldura verde ou vermelha
+  const objArrastado = arrasto?.item.tipo === "objeto" ? piso.objetos.find((o) => o.id === arrasto.item.id) : undefined;
+  const molduraArrasto = useMemo(() => {
+    if (!arrasto || arrasto.item.tipo === "objeto") return null;
+    if (arrasto.item.tipo === "ligacao") {
+      const l = (piso.ligacoes ?? []).find((i) => i.id === arrasto.item.id);
+      const f = l ? pegadaDaLigacao(l) : null;
+      return f ? { x: (f.x0 + f.x1) / 2, z: (f.z0 + f.z1) / 2, larg: f.x1 - f.x0, prof: f.z1 - f.z0 } : null;
+    }
+    if (arrasto.item.tipo === "ativo") {
+      const a = ativos.find((i) => i.id === arrasto.item.id);
+      return a ? { x: a.x, z: a.z, ...pegadaDoAtivo(a.c.forma, a.c.larg, a.c.prof, a.rot ?? 0, a.c.modelo) } : null;
+    }
+    return null;
+  }, [arrasto, piso.ligacoes, ativos]);
 
   return (
     <>
-      <color attach="background" args={[OSSO]} />
-      <hemisphereLight args={["#FFFFFF", OSSO, 1.4]} />
-      <ambientLight intensity={0.6} />
-      <directionalLight position={[30, 60, 25]} intensity={1.6} />
+      {/* aspeto de jogo: o céu, o sol com sombras e o relvado (Ambiente.tsx) em vez do fundo liso e das luzes */}
+      <Ambiente area={area} altura={5} />
 
       <Grelha area={area} material={r.mat.linhaSuave} forte={r.mat.linhaForte} />
       {(pisoAbaixo?.salas ?? []).map((s) => (
-        <ContornoChao key={s.id} x0={s.x} z0={s.z} x1={s.x + s.larg} z1={s.z + s.prof} y={-0.205} material={r.mat.linhaPisoAbaixo} />
+        <ContornoChao key={s.id} x0={s.x} z0={s.z} x1={s.x + s.larg} z1={s.z + s.prof} y={-0.008} material={r.mat.linhaPisoAbaixo} />
       ))}
 
-      <PisoConstruido r={r} piso={piso} y={0} sel={sel} />
+      <PisoConstruido r={r} piso={piso} y={0} sel={arrasto ? null : sel} alt={alt} buracos={buracos} escondido={objArrastado?.id ?? null} nasceu={props.nasceu ?? null} />
+      {chegadas.length ? <ChegadasDeBaixo r={r} ligacoes={chegadas} proprias={piso.ligacoes ?? []} alt={alt} /> : null}
       {piso.salas.map((s) => (
-        <Etiqueta key={s.id} x={s.x + s.larg / 2} y={ALT_PAREDE + 0.35} z={s.z + s.prof / 2} destaque={salaSel?.id === s.id}>
+        <Etiqueta key={s.id} x={s.x + s.larg / 2} y={altVer + 0.35} z={s.z + s.prof / 2} destaque={salaSel?.id === s.id}>
           <span className="block whitespace-nowrap font-semibold">{s.nome}</span>
           {salaSel?.id === s.id ? <span className="block whitespace-nowrap text-muted-foreground">{medidasDaSala(s.larg, s.prof)}</span> : null}
         </Etiqueta>
       ))}
-      {objSel ? (() => { const f = pegadaDoObjeto(objSel); return <ContornoChao x0={objSel.x - f.larg / 2 - 0.08} z0={objSel.z - f.prof / 2 - 0.08} x1={objSel.x + f.larg / 2 + 0.08} z1={objSel.z + f.prof / 2 + 0.08} y={0.04} material={r.mat.linhaSel} />; })() : null}
 
       {ativos.map((a) => {
-        const escolhido = sel?.tipo === "ativo" && sel.id === a.id;
+        const escolhido = !arrasto && sel?.tipo === "ativo" && sel.id === a.id;
         return (
           <group key={a.id}>
-            <FormaEquipamento r={r} c={a.c} x={a.x} b={a.c.y} z={a.z} sel={escolhido} />
-            {escolhido ? <Etiqueta destaque x={a.x} y={a.c.y + a.c.alt + 0.9} z={a.z}><span className="font-semibold">{a.nome}</span></Etiqueta> : null}
+            <FormaEquipamento r={r} c={a.c} x={a.x} b={a.c.y} z={a.z} sel={escolhido} rot={a.rot ?? 0} />
+            {a.aSair ? <Marcador x={a.x} y={a.c.y + a.c.alt + 0.5} z={a.z} tipo="espera" /> : null}
+            {escolhido ? (
+              <Etiqueta destaque x={a.x} y={a.c.y + a.c.alt + (a.aSair ? 1.5 : 0.9)} z={a.z}>
+                <span className="block max-w-[200px] truncate font-semibold">{a.nome}</span>{a.aSair ? <span className="block text-muted-foreground">À espera da BMG para sair</span> : null}
+              </Etiqueta>
+            ) : null}
           </group>
         );
       })}
+      {(aEspera ?? []).map((e) => <EquipamentoPedido key={e.id} r={r} mat={matEspera} e={e} />)}
 
       {salaPrevia ? (
         <group>
-          <mesh geometry={r.geo.caixa} material={r.mat.fantasma} position={[(salaPrevia.x0 + salaPrevia.x1) / 2, 0, (salaPrevia.z0 + salaPrevia.z1) / 2]} scale={[Math.max(0.05, salaPrevia.x1 - salaPrevia.x0), ALT_PAREDE, Math.max(0.05, salaPrevia.z1 - salaPrevia.z0)]} />
-          <ContornoChao x0={salaPrevia.x0} z0={salaPrevia.z0} x1={salaPrevia.x1} z1={salaPrevia.z1} y={ALT_PAREDE + 0.01} material={r.mat.linhaSel} />
-          <Etiqueta destaque x={(salaPrevia.x0 + salaPrevia.x1) / 2} y={ALT_PAREDE + 0.5} z={(salaPrevia.z0 + salaPrevia.z1) / 2}>
+          <mesh geometry={r.geo.caixa} material={r.mat.fantasma} position={[(salaPrevia.x0 + salaPrevia.x1) / 2, 0, (salaPrevia.z0 + salaPrevia.z1) / 2]} scale={[Math.max(0.05, salaPrevia.x1 - salaPrevia.x0), altVer, Math.max(0.05, salaPrevia.z1 - salaPrevia.z0)]} />
+          <ContornoChao x0={salaPrevia.x0} z0={salaPrevia.z0} x1={salaPrevia.x1} z1={salaPrevia.z1} y={altVer + 0.01} material={r.mat.linhaSel} />
+          <Etiqueta destaque x={(salaPrevia.x0 + salaPrevia.x1) / 2} y={altVer + 0.5} z={(salaPrevia.z0 + salaPrevia.z1) / 2}>
             {medidasDaSala(salaPrevia.x1 - salaPrevia.x0, salaPrevia.z1 - salaPrevia.z0)}
           </Etiqueta>
         </group>
@@ -323,22 +574,29 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
           <Caixa
             r={r} mat={r.mat.fantasma} arestas={false}
             x={(paredePrevia.x1 + paredePrevia.x2) / 2} y={0} z={(paredePrevia.z1 + paredePrevia.z2) / 2}
-            l={compParede} a={ALT_PAREDE} p={ESP_PAREDE * 1.5} rotY={-Math.atan2(paredePrevia.z2 - paredePrevia.z1, paredePrevia.x2 - paredePrevia.x1)}
+            l={compParede} a={altVer} p={ESP_PAREDE * 1.5} rotY={-Math.atan2(paredePrevia.z2 - paredePrevia.z1, paredePrevia.x2 - paredePrevia.x1)}
           />
-          <Etiqueta destaque x={(paredePrevia.x1 + paredePrevia.x2) / 2} y={ALT_PAREDE + 0.5} z={(paredePrevia.z1 + paredePrevia.z2) / 2}>
+          <Etiqueta destaque x={(paredePrevia.x1 + paredePrevia.x2) / 2} y={altVer + 0.5} z={(paredePrevia.z1 + paredePrevia.z2) / 2}>
             {`${(Math.round(compParede * 100) / 100).toLocaleString("pt-PT")} m`}
           </Etiqueta>
         </group>
       ) : null}
-      {fantasma?.tipo === "objeto" && modelo ? <ObjetoGenerico r={r} modelo={modelo} x={fantasma.x} y={0} z={fantasma.z} rot={rot} fantasma="bom" /> : null}
-      {fantasma?.tipo === "abertura" ? (
+      {fantasma ? (
         fantasma.onde
-          ? <Caixa r={r} mat={r.mat.fantasma} arestas={false} x={fantasma.onde.x} y={0} z={fantasma.onde.z} l={fantasma.larg} a={ALT_PAREDE + 0.1} p={0.3} rotY={-fantasma.angulo} />
+          ? <Caixa r={r} mat={r.mat.fantasma} arestas={false} x={fantasma.onde.x} y={0} z={fantasma.onde.z} l={fantasma.larg} a={altVer + 0.1} p={0.3} rotY={-fantasma.angulo} />
           : <mesh geometry={r.geo.cil} material={r.mat.fantasmaMau} position={[fantasma.x, 0, fantasma.z]} scale={[0.25, 0.05, 0.25]} />
       ) : null}
 
+      {mao ? <NaMao3D r={r} registo={fantasmaEm} piso={piso} mao={mao} rot={rot} ocupantes={props.ocupantes} alt={alt} /> : null}
+      {objArrastado && arrasto ? (
+        <ObjetoGenerico r={r} modelo={objArrastado.modelo} x={objArrastado.x} y={0} z={objArrastado.z} rot={objArrastado.rot} fantasma={arrasto.cabe ? "bom" : "mau"} />
+      ) : null}
+      {molduraArrasto && arrasto ? (
+        <Moldura x={molduraArrasto.x} y={0.05} z={molduraArrasto.z} larg={molduraArrasto.larg + 0.3} prof={molduraArrasto.prof + 0.3} material={arrasto.cabe ? r.mat.realceBom : r.mat.realceMau} />
+      ) : null}
+
       <OrbitControls makeDefault enableDamping={false} maxPolarAngle={Math.PI / 2 - 0.12} minDistance={3} screenSpacePanning={false} />
-      <Camara enquadramento={props.enquadramento} vista={props.vista} enquadrar={props.enquadrar} />
+      <Camara enquadramento={props.enquadramento} vista={props.vista} enquadrar={props.enquadrar} girar={props.girar} />
     </>
   );
 }
@@ -348,9 +606,10 @@ export default function CenaConstruir(props: CenaConstruirProps) {
   perder.current = props.aoPerderContexto;
   const vivos = useRef(props);
   vivos.current = props;
-  const cursor = props.ferramenta === "mao" ? "grab" : props.ferramenta === "apagar" ? "pointer" : "crosshair";
+  const cursor = props.mao ? "copy" : props.ferramenta === "mao" ? "grab" : props.ferramenta === "apagar" ? "pointer" : "crosshair";
   return (
     <Canvas
+      shadows // aspeto de jogo: sombras suaves do sol (a luz está em Ambiente.tsx)
       dpr={[1, 2]}
       frameloop="demand"
       gl={{ antialias: true, powerPreference: "default" }}

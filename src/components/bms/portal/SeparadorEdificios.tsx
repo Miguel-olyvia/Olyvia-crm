@@ -1,12 +1,19 @@
 // Portal do cliente: os edifícios do cliente; ao abrir um, o 3D e a lista de ativos (só leitura). Tocar num ativo no 3D ou na lista
-// seleciona-o nos dois sentidos. O cartão do ativo selecionado tem «Reportar avaria» (secção 9.2).
+// seleciona-o nos dois sentidos. O cartão do ativo selecionado tem «Reportar problema» (secção 9.2).
+// 18/12 (secção 20.5): a saúde de cada edifício na lista (medalha), o painel da saúde ao abrir um (com as sugestões e o «Pedir»)
+// e os últimos serviços concluídos, onde o cliente pode dar estrelas se quiser (nunca com janelas).
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Building2, ChevronRight, MapPin, Search, TriangleAlert } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { NOME_ESTADO, NOME_TIPO } from "@/lib/bms/tipos";
+import { useSaudeDosEdificios, useServicosConcluidos } from "@/hooks/bms/useSaudeBms";
+import { NOME_ESTADO, NOME_TIPO, SERVICOS } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { BotaoPrincipal, Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "../pecas";
 import { Vista3DEdificio } from "../tresd";
+import { EstrelasServico } from "../jogo/EstrelasServico";
+import { MedalhaSaude, PainelSaude } from "../jogo/PainelSaude";
+import { diaCurto } from "../jogo/regrasSaude";
+import { diaLisboa } from "../tarefas/regrasTarefas";
 import { filtrarAtivos, linhasComValor, type AtivoPortal, type EdificioPortal } from "./regrasPortal";
 import type { useEnderecoPortal } from "./useEnderecoPortal";
 
@@ -24,6 +31,8 @@ export function SeparadorEdificios({
   endereco: ReturnType<typeof useEnderecoPortal>;
 }) {
   const { edificioId, abrirEdificio } = endereco;
+  // a saúde de todos os edifícios da lista numa só leitura (só quando a lista está à vista)
+  const saudes = useSaudeDosEdificios(edificioId ? [] : (edificios.data ?? []).map((e) => e.id));
 
   if (edificios.isLoading) return <Carregando texto="A carregar os edifícios…" />;
   if (edificios.error) return <ErroLeitura erro={edificios.error} />;
@@ -84,6 +93,12 @@ export function SeparadorEdificios({
                     {c?.comProblema ? <span className="text-destructive"> · {c.comProblema} com problema</span> : null}
                   </span>
                 ) : null}
+                {saudes.porEdificio.get(e.id) && (c?.total ?? 0) > 0 ? (
+                  <span className="flex items-center justify-between gap-2 border-t border-border pt-3">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Saúde</span>
+                    <MedalhaSaude valor={saudes.porEdificio.get(e.id)!.valor} estrelas={saudes.porEdificio.get(e.id)!.estrelas} tamanho="pequena" />
+                  </span>
+                ) : null}
               </button>
             </li>
           );
@@ -101,11 +116,8 @@ function VistaEdificio({ edificio, ativos, endereco }: { edificio: EdificioPorta
   // Só se seleciona um ativo deste edifício (o endereço pode trazer outro).
   const selecionado = doEdificio.find((a) => a.id === ativoId) ?? null;
 
-  // Selecionado no 3D: a lista mostra-o.
-  useEffect(() => {
-    if (!selecionado) return;
-    document.getElementById(`portal-ativo-${selecionado.id}`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [selecionado]);
+  // Selecionado no 3D: o cartão do equipamento aparece junto do 3D (visor). A página já não rola até à lista: no telemóvel
+  // isso tirava o 3D e o cartão do ecrã. Na lista, o equipamento escolhido fica só realçado.
 
   const reportar = (id: string) => abrirJanela("avaria", { ed: edificio.id, ativo: id });
 
@@ -120,15 +132,26 @@ function VistaEdificio({ edificio, ativos, endereco }: { edificio: EdificioPorta
         {edificio.morada ? <p className="break-words text-sm text-muted-foreground">{edificio.morada}</p> : null}
       </div>
 
+      <PainelSaude
+        edificioId={edificio.id}
+        vista="cliente"
+        aoEscolherAtivo={(id) => { if (doEdificio.some((a) => a.id === id)) selecionarAtivo(id); }}
+        aoPedir={() => abrirJanela("pedido", { ed: edificio.id })}
+      />
+
       <section aria-label="O edifício em 3D" className="min-w-0">
         <Vista3DEdificio
           edificioId={edificio.id}
+          nomeEdificio={edificio.nome}
           ativoSelecionadoId={selecionado?.id ?? null}
           aoSelecionarAtivo={(id) => selecionarAtivo(id && doEdificio.some((a) => a.id === id) ? id : null)}
-          acaoAtivo={{ rotulo: "Reportar avaria", aoClicar: (id) => { if (doEdificio.some((a) => a.id === id)) reportar(id); } }}
+          acaoAtivo={{ aoClicar: (id) => { if (doEdificio.some((a) => a.id === id)) reportar(id); } }}
           mostrarTecnicos={false}
+          podeDecorar
         />
       </section>
+
+      <UltimosServicos edificioId={edificio.id} />
 
       <section aria-labelledby="portal-titulo-ativos" className="space-y-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
@@ -198,7 +221,7 @@ function VistaEdificio({ edificio, ativos, endereco }: { edificio: EdificioPorta
                             </div>
                           ))}
                         </dl>
-                        <BotaoPrincipal type="button" className="w-full sm:w-auto" onClick={() => reportar(a.id)}>Reportar avaria</BotaoPrincipal>
+                        <BotaoPrincipal type="button" className="w-full sm:w-auto" onClick={() => reportar(a.id)}>Reportar problema</BotaoPrincipal>
                       </div>
                     ) : null}
                   </li>
@@ -210,5 +233,35 @@ function VistaEdificio({ edificio, ativos, endereco }: { edificio: EdificioPorta
         )}
       </section>
     </div>
+  );
+}
+
+const NOME_SERVICO = new Map(SERVICOS.map((s) => [s.id, s.nome]));
+
+/** Os últimos serviços concluídos do edifício, com as estrelas (opcionais) do cliente. */
+function UltimosServicos({ edificioId }: { edificioId: string }) {
+  const q = useServicosConcluidos(edificioId, 6);
+  if (q.isLoading || q.error || !q.data?.length) return q.error ? <ErroLeitura erro={q.error} /> : null;
+  return (
+    <section aria-labelledby="portal-titulo-servicos" className="space-y-3">
+      <div>
+        <Etiqueta>Últimos serviços</Etiqueta>
+        <h3 id="portal-titulo-servicos" className="text-lg font-semibold">O que fizemos no seu edifício</h3>
+        <p className="text-sm text-muted-foreground">Se quiser, dê estrelas ao serviço com um toque.</p>
+      </div>
+      <ul className="border-t border-border">
+        {q.data.map((t) => (
+          <li key={t.id} className="flex flex-col gap-1 border-b border-border py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+            <span className="min-w-0">
+              <span className="block break-words font-semibold">{t.titulo}</span>
+              <span className="block text-sm text-muted-foreground">
+                {[diaCurto(diaLisboa(t.checkout_em)), NOME_SERVICO.get(t.servico)].filter(Boolean).join(" · ")}
+              </span>
+            </span>
+            <EstrelasServico tarefaId={t.id} edificioId={edificioId} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

@@ -1,0 +1,11 @@
+Modelos 3D gerados com IA para a Olyvia, 18/12/2026.
+
+Origem: 20 equipamentos técnicos gerados por texto com o modelo Hyper3D Rodin 2.5 Fast, pela conta Higgsfield do Rúben
+(3 créditos cada). Depois foram medidos e ligados ao catálogo por scripts/bmg-modelos.mjs. As miniaturas estão em
+../miniaturas.
+
+Antes de irem para produção: confirmar nos termos do Higgsfield e do Hyper3D, para o plano da conta, que os modelos
+gerados podem ser usados e distribuídos num produto comercial. Nesta data só estão no ambiente de teste.
+
+Os restantes modelos do catálogo: ../kenney (Kenney Furniture Kit, CC0, com a licença ao lado) e peças desenhadas por
+nós no código (src/components/bms/tresd/catalogo.ts), sem ficheiros.

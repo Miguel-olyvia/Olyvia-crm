@@ -8,16 +8,24 @@
 //    profundidade) para se ver o que está em cada piso; um toque atravessa o vidro (regrasPlanta.ts: escolherToque).
 //  - um piso construído à mão (modo «Construir») desenha-se pela construção (pecas3d.tsx: PisoConstruido): salas, paredes, portas,
 //    janelas e objetos; os ativos continuam por cima, e a sala de um ativo «espaço» escolhe-se com um toque.
+//  - «edifício vivo» (especificação 20.4, fase 4): cada ativo mostra o estado (um anel de cor no chão; nas salas, uma tinta leve e
+//    um contorno), os problemas e os pedidos à espera levam um marcador por cima, os equipamentos pedidos pelo cliente e ainda por
+//    validar desenham-se translúcidos no sítio pedido, o técnico em serviço acena e leva o marcador da tarefa, e uma tarefa
+//    acabada de concluir deixa uma estrela por uns segundos. Quem decide o que cada ativo leva é regrasVisor.ts.
 import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
-import { Canvas, useThree, type ThreeEvent } from "@react-three/fiber";
+import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { OrbitControls, useGLTF } from "@react-three/drei";
 import * as THREE from "three";
 import { NOME_ESTADO, type EstadoAtivo } from "@/lib/bms/tipos";
-import { Caixa, Etiqueta, Figura, FormaEquipamento, OSSO, PisoConstruido, useRecursos, type Recursos } from "./pecas3d";
+import { Y_CHAO } from "./construir3d";
+import { pecasDoAtivo } from "./desenhos";
+import { ALTURA_FIGURA, Ambiente, Caixa, Etiqueta, Figura, FormaEquipamento, Marcador, Moldura, PisoConstruido, useRecursos, type EstadoAnel, type Recursos } from "./pecas3d";
+import { modeloDoAtivo, modeloPorId, pegadaDaLigacao, type Limites, type Ret } from "./regrasConstrucao";
 import {
   OLHAR_PISO, OLHAR_TODOS, alturaDoPiso, distanciaParaPiso, enquadrarTodos, escolherToque, meiaLarguraEtiqueta, opacidadesDoPiso,
   type AlvoToque, type BonecoPlanta, type ColocacaoAtivo, type Planta,
 } from "./regrasPlanta";
+import type { FantasmaVisor, MarcadorAtivo, SitioTarefa } from "./regrasVisor";
 
 export interface InfoAtivo3D {
   nome: string;
@@ -37,7 +45,8 @@ export interface Cena3DProps {
   enquadrar: { n: number; alvo: "piso" | "ativo" };
   /** Modo «Mover ativos» com um ativo escolhido: o próximo toque no piso põe-no lá. */
   aColocar: boolean;
-  aoTocarAtivo: (id: string) => void;
+  /** `onde`: o sítio do toque na moldura do 3D, de 0 a 1 (x da esquerda para a direita, y de cima para baixo). */
+  aoTocarAtivo: (id: string, onde?: { x: number; y: number }) => void;
   aoTocarVazio: () => void;
   /** x e z no plano do piso (convenção de regrasPlanta.ts). */
   aoTocarChao: (x: number, z: number) => void;
@@ -45,17 +54,57 @@ export interface Cena3DProps {
   /** O browser tirou o contexto WebGL (telemóvel em segundo plano, falta de memória): o ecrã mostra o aviso e «Tentar de novo». */
   aoPerderContexto: () => void;
   rotulo: string;
+  /**
+   * A cor do estado de cada ativo (regrasVisor.coresDoVisor): um anel no chão à volta dos equipamentos e dos postos; nas salas, uma
+   * tinta leve e um contorno. Sem isto (ou com null: «Ver estado» desligado) o 3D fica limpo.
+   */
+  estados?: Readonly<Record<string, EstadoAnel>> | null;
+  /** O marcador por cima de cada ativo (regrasVisor.marcadoresDoVisor). Sem isto, marcam-se os ativos em estado de alerta. */
+  marcadores?: Readonly<Record<string, MarcadorAtivo>>;
+  /** Os equipamentos que o cliente pediu e a BMG ainda não validou: translúcidos, no sítio pedido, com «À espera da BMG». */
+  fantasmas?: readonly FantasmaVisor[];
+  /** O pedido a realçar (escolhido na lista dos pedidos). */
+  fantasmaSelId?: string | null;
+  /** Tarefas acabadas de concluir: uma estrela no sítio onde estava o técnico (quem as passa tira-as ao fim de uns segundos). */
+  estrelas?: readonly SitioTarefa[];
+  /** A etiqueta com o nome por cima do ativo escolhido. Por omissão true; o ecrã desliga-a quando mostra o cartão do ativo. */
+  rotuloSelecionado?: boolean;
 }
 
 const ARRASTO_PX = 8; // um toque que se mexeu mais do que isto foi rodar a câmara, não escolher
 
+/** As cores do estado (as dos anéis de pecas3d.tsx), para a tinta do chão das salas. */
+const COR_ESTADO: Record<EstadoAnel, string> = { verde: "#34C77B", amarelo: "#F5B93A", vermelho: "#EF4B4B", cinza: "#A7ADB8" };
+const MAT_ESTADO = { verde: "estadoVerde", amarelo: "estadoAmarelo", vermelho: "estadoVermelho", cinza: "estadoCinza" } as const;
+
+/** Os materiais só do visor (um de cada por cena; libertam-se ao desmontar): a tinta do chão por estado e o translúcido dos pedidos. */
+function useMateriaisVisor() {
+  const m = useMemo(() => {
+    const tinta = (cor: string) => new THREE.MeshBasicMaterial({
+      color: cor, transparent: true, opacity: 0.17, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
+      polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
+    });
+    return {
+      tinta: { verde: tinta(COR_ESTADO.verde), amarelo: tinta(COR_ESTADO.amarelo), vermelho: tinta(COR_ESTADO.vermelho), cinza: tinta(COR_ESTADO.cinza) },
+      fantasma: new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.42, depthWrite: false, roughness: 0.8 }),
+    };
+  }, []);
+  useEffect(() => () => {
+    Object.values(m.tinta).forEach((t) => t.dispose());
+    m.fantasma.dispose();
+  }, [m]);
+  return m;
+}
+type MateriaisVisor = ReturnType<typeof useMateriaisVisor>;
+
 interface Contexto {
   r: Recursos;
+  mv: MateriaisVisor;
   planta: Planta;
   modelo: boolean;
   aColocar: boolean;
   selecionadoId: string | null;
-  aoTocarAtivo: (id: string) => void;
+  aoTocarAtivo: (id: string, onde?: { x: number; y: number }) => void;
   aoTocarVazio: () => void;
   aoTocarChao: (x: number, z: number) => void;
 }
@@ -76,20 +125,32 @@ function tocar(ctx: Contexto, e: ThreeEvent<MouseEvent>) {
   e.stopPropagation();
   if (ctx.aColocar) { ctx.aoTocarChao(e.point.x + ctx.planta.largura / 2, e.point.z + ctx.planta.profundidade / 2); return; }
   const id = escolherToque(e.intersections.map((i) => (i.object.userData as { toque?: AlvoToque }).toque));
-  if (id) ctx.aoTocarAtivo(id);
+  if (id) ctx.aoTocarAtivo(id, { x: (e.pointer.x + 1) / 2, y: (1 - e.pointer.y) / 2 });
   else ctx.aoTocarVazio();
 }
 
-function Espaco({ ctx, c, y, vidro }: { ctx: Contexto; c: ColocacaoAtivo; y: number; vidro: boolean }) {
+function Espaco({ ctx, c, y, vidro, estado }: { ctx: Contexto; c: ColocacaoAtivo; y: number; vidro: boolean; estado: EstadoAnel | null }) {
   const { r, planta } = ctx;
   const sel = ctx.selecionadoId === c.id;
   const x0 = mundoX(planta, c.x - c.larg / 2), z0 = mundoZ(planta, c.z - c.prof / 2), x1 = x0 + c.larg, z1 = z0 + c.prof;
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   const alt = 1.0, esp = 0.08, porta = Math.min(0.9, c.larg / 3);
+  // o estado da sala: uma tinta leve no chão e um contorno da mesma cor, por dentro das paredes (com o modelo do levantamento
+  // à vista não há salas desenhadas, por isso não há estados por sala)
+  const yMarca = y + (c.construida ? Y_CHAO + 0.006 : 0.036);
+  const marca = estado && !ctx.modelo ? (
+    <>
+      <mesh geometry={r.geo.plano} material={ctx.mv.tinta[estado]} position={[cx, yMarca, cz]} scale={[Math.max(0.2, c.larg - 0.24), 1, Math.max(0.2, c.prof - 0.24)]} renderOrder={3} />
+      <Moldura x={cx} y={yMarca + 0.006} z={cz} larg={Math.max(0.4, c.larg - 0.7)} prof={Math.max(0.4, c.prof - 0.7)} material={r.mat[MAT_ESTADO[estado]]} />
+    </>
+  ) : null;
   if (c.construida) {
-    // a sala desenha-se pela construção; aqui fica só o alvo do toque (o chão da sala escolhe o ativo «espaço»)
+    // a sala desenha-se pela construção; aqui fica só o alvo do toque (o chão da sala escolhe o ativo «espaço») e a marca do estado
     return (
-      <mesh geometry={r.geo.caixa} material={r.mat.invisivel} position={[cx, y, cz]} scale={[c.larg, 0.05, c.prof]} userData={alvo(c.id, "espaco", !vidro && !ctx.modelo)} onClick={(e) => tocar(ctx, e)} />
+      <group>
+        <mesh geometry={r.geo.caixa} material={r.mat.invisivel} position={[cx, y, cz]} scale={[c.larg, 0.05, c.prof]} userData={alvo(c.id, "espaco", !vidro && !ctx.modelo)} onClick={(e) => tocar(ctx, e)} />
+        {marca}
+      </group>
     );
   }
   const parede = vidro ? (sel ? r.mat.azulVidro : r.mat.paredeVidro) : sel ? r.mat.azul : r.mat.parede;
@@ -104,6 +165,7 @@ function Espaco({ ctx, c, y, vidro }: { ctx: Contexto; c: ColocacaoAtivo; y: num
         userData={alvo(c.id, "espaco", !vidro && !ctx.modelo)}
         onClick={(e) => tocar(ctx, e)}
       />
+      {marca}
       {ctx.modelo ? null : (
         <>
           <Caixa r={r} mat={parede} x={cx} y={y} z={z0 + esp / 2} l={c.larg} a={alt} p={esp} arestas={false} />
@@ -121,7 +183,7 @@ function Espaco({ ctx, c, y, vidro }: { ctx: Contexto; c: ColocacaoAtivo; y: num
   );
 }
 
-function Equipamento({ ctx, c, y }: { ctx: Contexto; c: ColocacaoAtivo; y: number }) {
+function Equipamento({ ctx, c, y, estado }: { ctx: Contexto; c: ColocacaoAtivo; y: number; estado: EstadoAnel | null }) {
   const { r, planta } = ctx;
   const sel = ctx.selecionadoId === c.id;
   const x = mundoX(planta, c.x), z = mundoZ(planta, c.z), b = y + c.y;
@@ -129,28 +191,55 @@ function Equipamento({ ctx, c, y }: { ctx: Contexto; c: ColocacaoAtivo; y: numbe
   const toque = { l: Math.max(1.2, c.larg + 0.4), a: Math.max(1.6, c.alt + 0.3), p: Math.max(1.2, c.prof + 0.4) };
   return (
     <group>
-      <FormaEquipamento r={r} c={c} x={x} b={b} z={z} sel={sel} />
-      <mesh
-        geometry={r.geo.caixa}
-        material={r.mat.invisivel}
-        position={[x, b, c.forma === "balcao" ? z - 0.3 : z]}
-        scale={[toque.l, toque.a, c.forma === "balcao" ? toque.p + 0.6 : toque.p]}
-        userData={alvo(c.id, "equipamento", false)}
-        onClick={(e) => tocar(ctx, e)}
-      />
+      {/* o anel do estado fica no chão do piso, mesmo quando o equipamento está pendurado */}
+      <FormaEquipamento r={r} c={c} x={x} b={b} z={z} sel={sel} rot={c.rot} estado={estado} yChao={y + 0.012} />
+      {/* o alvo roda com o equipamento (as medidas são as dele virado para a frente) */}
+      <group position={[x, b, z]} rotation={[0, (-c.rot * Math.PI) / 180, 0]}>
+        <mesh
+          geometry={r.geo.caixa}
+          material={r.mat.invisivel}
+          position={[0, 0, c.forma === "balcao" ? -0.3 : 0]}
+          scale={[toque.l, toque.a, c.forma === "balcao" ? toque.p + 0.6 : toque.p]}
+          userData={alvo(c.id, "equipamento", false)}
+          onClick={(e) => tocar(ctx, e)}
+        />
+      </group>
     </group>
   );
 }
 
-function Alerta({ r, c, planta, y, estado }: { r: Recursos; c: ColocacaoAtivo; planta: Planta; y: number; estado: EstadoAtivo }) {
-  const x = mundoX(planta, c.x), z = mundoZ(planta, c.z);
-  const topo = y + c.y + (c.tipo === "espaco" ? 1.6 : c.alt + 0.6);
+/** A altura a que fica a ponta do marcador de um ativo: por cima do equipamento; numa sala, por cima da etiqueta com o nome. */
+const topoDoAtivo = (c: ColocacaoAtivo, y: number) => y + c.y + (c.tipo === "espaco" ? 2.1 : c.alt + 0.2);
+
+/**
+ * Um equipamento pedido pelo cliente e ainda por validar: o desenho do modelo (o que o cliente escolheu, o da forma, ou o desenho à
+ * medida), translúcido, no sítio pedido. Não se toca nem se escolhe: ainda não é um ativo.
+ */
+function Fantasma({ ctx, f, y, sel, nome }: { ctx: Contexto; f: FantasmaVisor; y: number; sel: boolean; nome: boolean }) {
+  const { r, planta, mv } = ctx;
+  const m = (f.modelo ? modeloPorId(f.modelo) : undefined) ?? modeloDoAtivo(f.forma);
+  const g = m ? r.modelo(m.id) : r.desenho(`ativo:${f.forma}:${f.larg}:${f.prof}:${f.alt}`, () => pecasDoAtivo(f.forma, f.larg, f.prof, f.alt));
+  const larg = m?.larg ?? f.larg, prof = m?.prof ?? f.prof, alt = m?.alt ?? f.alt;
+  const deitado = Math.round(f.rot / 90) % 2 !== 0;
+  const x = mundoX(planta, f.x), z = mundoZ(planta, f.z);
   return (
     <group>
-      <mesh geometry={r.geo.sinal} material={r.mat.alerta} position={[x, topo, z]} />
-      <Etiqueta x={x} y={topo + 0.55} z={z}>
-        <span className="font-semibold text-destructive">{NOME_ESTADO[estado]}</span>
-      </Etiqueta>
+      {g ? (
+        <group position={[x, y, z]} rotation={[0, (-f.rot * Math.PI) / 180, 0]}>
+          {g.mate ? <mesh geometry={g.mate} material={mv.fantasma} renderOrder={6} /> : null}
+          {g.metal ? <mesh geometry={g.metal} material={mv.fantasma} renderOrder={6} /> : null}
+          {g.vidro ? <mesh geometry={g.vidro} material={mv.fantasma} renderOrder={6} /> : null}
+          {g.luz ? <mesh geometry={g.luz} material={mv.fantasma} renderOrder={6} /> : null}
+        </group>
+      ) : null}
+      {sel ? <Moldura x={x} y={y + 0.05} z={z} larg={(deitado ? prof : larg) + 0.3} prof={(deitado ? larg : prof) + 0.3} material={r.mat.realce} /> : null}
+      {nome ? <Marcador x={x} y={y + alt + 0.2} z={z} tipo="espera" /> : null}
+      {nome ? (
+        <Etiqueta x={x} y={y - 0.05} z={z + (deitado ? larg : prof) / 2 + 0.45}>
+          <span className={sel ? "block max-w-[180px] truncate font-semibold text-primary" : "block max-w-[180px] truncate font-semibold"}>{f.nome}</span>
+          <span className="block whitespace-nowrap text-muted-foreground">À espera da BMG</span>
+        </Etiqueta>
+      ) : null}
     </group>
   );
 }
@@ -247,27 +336,66 @@ function Camara({ planta, pisoVisivel, selecionadoId, enquadrar, separar }: Pick
   return null;
 }
 
+const PONTO_MARCADOR = new THREE.Vector3();
+
+/**
+ * Uma etiqueta que fica logo por cima de um marcador com a ponta em (x, y, z). O marcador cresce com a distância da câmara
+ * (Marcador.tsx: entre 0,55 e 2,6, a 5 % da distância), por isso a altura da etiqueta acerta-se a cada desenho, antes de o drei
+ * a pôr no ecrã (prioridade negativa: corre primeiro e não toma conta do desenho).
+ */
+function EtiquetaPorCimaDoMarcador({ x, y, z, meiaLargura, children }: { x: number; y: number; z: number; meiaLargura?: number; children: ReactNode }) {
+  const grupo = useRef<THREE.Group>(null);
+  useFrame(({ camera }) => {
+    const g = grupo.current;
+    if (!g) return;
+    const lado = Math.min(2.6, Math.max(0.55, camera.position.distanceTo(PONTO_MARCADOR.set(x, y, z)) * 0.05));
+    g.position.y = y + lado * 1.12 + 0.1;
+  }, -1);
+  return (
+    <group ref={grupo} position={[x, y + 1, z]}>
+      <Etiqueta x={0} y={0} z={0} meiaLargura={meiaLargura}>{children}</Etiqueta>
+    </group>
+  );
+}
+
+const SEM_FANTASMAS: readonly FantasmaVisor[] = [];
+const SEM_ESTRELAS: readonly SitioTarefa[] = [];
+
 function Conteudo(props: Cena3DProps) {
   const { planta, info, pisoVisivel, selecionadoId, bonecos, modeloUrl, aColocar, aoTocarAtivo, aoTocarVazio, aoTocarChao, aoFalharModelo } = props;
+  const { estados = null, marcadores, fantasmas = SEM_FANTASMAS, fantasmaSelId = null, estrelas = SEM_ESTRELAS, rotuloSelecionado = true } = props;
   const r = useRecursos();
+  const mv = useMateriaisVisor();
   const invalidate = useThree((s) => s.invalidate);
   const todos = pisoVisivel == null;
   // os pisos afastam-se na vista «Todos» só no interior inventado (o modelo do levantamento é um bloco só)
   const separar = todos && !modeloUrl;
-  const ctx: Contexto = { r, planta, modelo: !!modeloUrl, aColocar, selecionadoId, aoTocarAtivo, aoTocarVazio, aoTocarChao };
+  const ctx: Contexto = { r, mv, planta, modelo: !!modeloUrl, aColocar, selecionadoId, aoTocarAtivo, aoTocarVazio, aoTocarChao };
   const pisos = planta.pisos.filter((p) => todos || p.chave === pisoVisivel);
   // com frameloop="demand", desenha-se de novo quando os dados mudam
-  useEffect(() => { invalidate(); }, [planta, pisoVisivel, selecionadoId, bonecos, modeloUrl, aColocar, invalidate]);
+  useEffect(() => { invalidate(); }, [planta, pisoVisivel, selecionadoId, bonecos, modeloUrl, aColocar, estados, marcadores, fantasmas, fantasmaSelId, estrelas, rotuloSelecionado, invalidate]);
   const sel = selecionadoId ? planta.porAtivo[selecionadoId] : undefined;
   const selPiso = sel ? planta.pisos.find((p) => p.chave === sel.piso) : undefined;
   const mostrarNomes = !todos && pisos[0] && pisos[0].ids.length <= 120;
+  // aspeto de jogo: a área e a altura do edifício (para a sombra e o relvado do Ambiente) e os buracos das escadas em cada piso
+  const nPisos = planta.pisos.length;
+  const area = useMemo<Limites>(
+    () => ({ minX: -planta.largura / 2 - 3, maxX: planta.largura / 2 + 3, minZ: -planta.profundidade / 2 - 3, maxZ: planta.profundidade / 2 + 3 }),
+    [planta.largura, planta.profundidade],
+  );
+  const buracosPorPiso = useMemo(() => {
+    const out: Record<string, Ret[]> = {};
+    for (const p of planta.pisos) {
+      const abaixo = planta.pisos.find((q) => q.indice === p.indice - 1)?.construido;
+      if (abaixo?.ligacoes?.length) out[p.chave] = abaixo.ligacoes.map(pegadaDaLigacao);
+    }
+    return out;
+  }, [planta.pisos]);
 
   return (
     <>
-      <color attach="background" args={[OSSO]} />
-      <hemisphereLight args={["#FFFFFF", OSSO, 1.4]} />
-      <ambientLight intensity={0.6} />
-      <directionalLight position={[30, 60, 25]} intensity={1.6} />
+      {/* aspeto de jogo: o céu, o sol com sombras e o relvado (Ambiente.tsx) em vez do fundo liso e das luzes */}
+      <Ambiente area={area} altura={alturaDoPiso(Math.max(0, nPisos - 1), separar) + 4} semChao={!!modeloUrl} />
 
       {modeloUrl ? (
         <FalhaModelo aoFalhar={aoFalharModelo}>
@@ -287,7 +415,7 @@ function Conteudo(props: Cena3DProps) {
           <group key={p.chave}>
             {construido ? (
               <group position={[-planta.largura / 2 - planta.origemX, 0, -planta.profundidade / 2 - planta.origemZ]}>
-                <PisoConstruido r={r} piso={construido} y={y} vidro={vidro} salaSel={salaSel} />
+                <PisoConstruido r={r} piso={construido} y={y} vidro={vidro} salaSel={salaSel} buracos={buracosPorPiso[p.chave]} alturaPiso={alturaDoPiso(1, separar)} />
                 {mostrarNomes ? construido.salas.filter((s) => !s.ativoId || !planta.porAtivo[s.ativoId]).map((s) => (
                   <Etiqueta key={s.id} x={s.x + s.larg / 2} y={y + 1.6} z={s.z + s.prof / 2}>{s.nome}</Etiqueta>
                 )) : null}
@@ -312,16 +440,22 @@ function Conteudo(props: Cena3DProps) {
               const c = planta.porAtivo[id];
               if (!c) return null;
               const i = info[id];
+              const estado = estados?.[id] ?? null;
+              // sem a lista dos marcadores (quem usa a cena sem o visor), marcam-se os ativos em estado de alerta, como sempre
+              const marcador = marcadores ? marcadores[id] : c.alerta ? "problema" : undefined;
               return (
                 <group key={id}>
-                  {c.tipo === "espaco" ? <Espaco ctx={ctx} c={c} y={y} vidro={vidro} /> : <Equipamento ctx={ctx} c={c} y={y} />}
-                  {c.alerta && i ? <Alerta r={r} c={c} planta={planta} y={y} estado={i.estado} /> : null}
-                  {mostrarNomes && c.tipo === "espaco" && i && id !== selecionadoId ? (
+                  {c.tipo === "espaco" ? <Espaco ctx={ctx} c={c} y={y} vidro={vidro} estado={estado} /> : <Equipamento ctx={ctx} c={c} y={y} estado={estado} />}
+                  {marcador ? <Marcador x={mundoX(planta, c.x)} y={topoDoAtivo(c, y)} z={mundoZ(planta, c.z)} tipo={marcador} /> : null}
+                  {mostrarNomes && c.tipo === "espaco" && i && (id !== selecionadoId || !rotuloSelecionado) ? (
                     <Etiqueta x={mundoX(planta, c.x)} y={y + (c.construida ? 1.6 : 1.25)} z={mundoZ(planta, c.z)}>{i.nome}</Etiqueta>
                   ) : null}
                 </group>
               );
             })}
+            {fantasmas.filter((f) => f.piso === p.chave).map((f) => (
+              <Fantasma key={f.pedidoId} ctx={ctx} f={f} y={y} sel={f.pedidoId === fantasmaSelId} nome={!todos} />
+            ))}
           </group>
         );
       })}
@@ -330,18 +464,33 @@ function Conteudo(props: Cena3DProps) {
         const p = planta.pisos.find((q) => q.chave === b.piso);
         if (!p) return null;
         const y = alturaDoPiso(p.indice, separar), x = mundoX(planta, b.x), z = mundoZ(planta, b.z);
+        // o técnico em serviço acena de vez em quando; num piso só, leva o marcador da tarefa por cima da cabeça e o nome por cima
+        // do marcador (na vista «Todos» ficam só os marcadores dos problemas, e o nome fica por cima da cabeça, como sempre)
         return (
           <group key={b.tarefaId}>
-            <Figura r={r} x={x} y={y} z={z} tecnico />
-            <Etiqueta x={x} y={y + 2.2} z={z} meiaLargura={meiaLarguraEtiqueta(b.etiqueta)}>{b.etiqueta}</Etiqueta>
+            <Figura r={r} x={x} y={y} z={z} tecnico animada />
+            {todos ? (
+              <Etiqueta x={x} y={y + 2.2} z={z} meiaLargura={meiaLarguraEtiqueta(b.etiqueta)}>{b.etiqueta}</Etiqueta>
+            ) : (
+              <>
+                <Marcador x={x} y={y + ALTURA_FIGURA + 0.2} z={z} tipo="tarefa" />
+                <EtiquetaPorCimaDoMarcador x={x} y={y + ALTURA_FIGURA + 0.2} z={z} meiaLargura={meiaLarguraEtiqueta(b.etiqueta)}>{b.etiqueta}</EtiquetaPorCimaDoMarcador>
+              </>
+            )}
           </group>
         );
       })}
 
-      {sel && selPiso && (todos || selPiso.chave === pisoVisivel) && info[sel.id] ? (
+      {estrelas.filter((e) => todos || e.piso === pisoVisivel).map((e) => {
+        const p = planta.pisos.find((q) => q.chave === e.piso);
+        if (!p) return null;
+        return <Marcador key={e.tarefaId} x={mundoX(planta, e.x)} y={alturaDoPiso(p.indice, separar) + 1.4} z={mundoZ(planta, e.z)} tipo="estrela" escala={1.5} />;
+      })}
+
+      {rotuloSelecionado && sel && selPiso && (todos || selPiso.chave === pisoVisivel) && info[sel.id] ? (
         <Etiqueta destaque meiaLargura={meiaLarguraEtiqueta([info[sel.id]!.codigo, NOME_ESTADO[info[sel.id]!.estado]].filter(Boolean).join(" · ").length > info[sel.id]!.nome.length ? [info[sel.id]!.codigo, NOME_ESTADO[info[sel.id]!.estado]].filter(Boolean).join(" · ") : info[sel.id]!.nome, 208) + 6} x={mundoX(planta, sel.x)} y={alturaDoPiso(selPiso.indice, separar) + sel.y + (sel.tipo === "espaco" ? 1.9 : sel.alt + 1.3)} z={mundoZ(planta, sel.z)}>
-          <span className="block font-semibold">{info[sel.id]!.nome}</span>
-          <span className="block text-muted-foreground">
+          <span className="block max-w-[200px] truncate font-semibold">{info[sel.id]!.nome}</span>
+          <span className="block max-w-[200px] truncate text-muted-foreground">
             {[info[sel.id]!.codigo, NOME_ESTADO[info[sel.id]!.estado]].filter(Boolean).join(" · ")}
           </span>
         </Etiqueta>
@@ -358,6 +507,7 @@ export default function Cena3D(props: Cena3DProps) {
   perder.current = props.aoPerderContexto;
   return (
     <Canvas
+      shadows // aspeto de jogo: sombras suaves do sol (a luz está em Ambiente.tsx)
       dpr={[1, 2]}
       frameloop="demand"
       gl={{ antialias: true, powerPreference: "default" }}

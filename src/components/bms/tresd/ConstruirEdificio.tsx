@@ -1,9 +1,15 @@
 // BMLar Beta: liga o modo «Construir» (Construtor.tsx) à base: parte da planta gravada (ou da automática, na primeira vez) e guarda
 // em bmg_beta_plantas, com a posição dos ativos que mudaram de sítio. Carrega-se só quando a pessoa carrega em «Construir».
+// Os equipamentos (especificação 20.2): o cliente PEDE para juntar ou tirar (bmg_beta_alteracoes_ativos, a BMG valida); a equipa
+// cria logo o ativo. O Construtor só recebe funções: os hooks vivem aqui.
 import { useMemo, useRef } from "react";
+import { useAlteracoesAtivos, usePedirAlteracaoAtivo } from "@/hooks/bms/useAlteracoesAtivosBms";
+import { useGravarAtivo } from "@/hooks/bms/useBms";
 import { useGravarPlanta, type PlantaGravada } from "@/hooks/bms/usePlantaBms";
-import { Construtor } from "./Construtor";
+import { ativoDoPedido, ativosAEsperaDeSair, equipamentosAEspera } from "../jogo/regrasAlteracoes";
+import { Construtor, type PedidosPendentes } from "./Construtor";
 import { construcaoDaPlanta } from "./regrasConstrucao";
+import type { Papel } from "./regrasConstrutor";
 import { gerarPlanta, type AtivoPlanta } from "./regrasPlanta";
 
 export interface ConstruirEdificioProps {
@@ -13,10 +19,15 @@ export interface ConstruirEdificioProps {
   /** A planta lida da base (o botão «Construir» só aparece depois de lida). */
   gravada: PlantaGravada;
   aoSair: () => void;
+  /** Quem usa o editor: a equipa da BMG (por omissão) constrói tudo; o cliente só decora, arruma e pede equipamentos. */
+  papel?: Papel;
 }
 
-export default function ConstruirEdificio({ edificioId, nomeEdificio, ativos, gravada, aoSair }: ConstruirEdificioProps) {
+export default function ConstruirEdificio({ edificioId, nomeEdificio, ativos, gravada, aoSair, papel = "equipa" }: ConstruirEdificioProps) {
   const gravar = useGravarPlanta();
+  const alteracoes = useAlteracoesAtivos(edificioId);
+  const pedir = usePedirAlteracaoAtivo();
+  const criar = useGravarAtivo();
   // a planta de partida e a versão fixam-se ao abrir: as releituras da base não mexem no que a pessoa está a construir
   const inicial = useRef(gravada?.construcao ?? null).current;
   const versao = useRef<number | null>(gravada?.versao ?? null);
@@ -26,6 +37,10 @@ export default function ConstruirEdificio({ edificioId, nomeEdificio, ativos, gr
     ? "Nesta base ainda não se pode guardar a planta (falta correr o SQL do Construir). Pode experimentar à vontade."
     : gravada?.ilegivel ? "A planta gravada não se conseguiu ler. Ao guardar, fica esta no lugar dela."
     : gravada?.incompleta ? "Parte da planta gravada não se conseguiu ler. Ao guardar, fica só o que está à vista." : null;
+  // os pedidos à espera da BMG (para os marcar no 3D); só se pode pedir quando a lista se leu e a tabela existe
+  const lista = alteracoes.data?.lista;
+  const pendentes = useMemo<PedidosPendentes | null>(() => (lista ? { juntar: equipamentosAEspera(lista), sair: ativosAEsperaDeSair(lista) } : null), [lista]);
+  const podePedir = papel === "cliente" && !!alteracoes.data && !alteracoes.data.semTabela;
   return (
     <Construtor
       nomeEdificio={nomeEdificio}
@@ -34,6 +49,8 @@ export default function ConstruirEdificio({ edificioId, nomeEdificio, ativos, gr
       aviso={aviso}
       aGravar={gravar.isPending}
       semGuardar={!!gravada?.semTabela}
+      papel={papel}
+      pedidosPendentes={pendentes}
       aoGuardar={async (construcao, movidos) => {
         try {
           const r = await gravar.mutateAsync({ edificioId, construcao, versao: versao.current, movidos });
@@ -44,6 +61,33 @@ export default function ConstruirEdificio({ edificioId, nomeEdificio, ativos, gr
           return false; // o aviso com o porquê já apareceu (useEscreverBms)
         }
       }}
+      aoPedirEquipamento={podePedir ? async (dados) => {
+        try {
+          await pedir.mutateAsync({ edificioId, acao: "juntar", dados });
+          return true;
+        } catch (e) {
+          console.warn("[pedidos de equipamentos] o pedido para juntar não ficou feito:", e);
+          return false; // o aviso com o porquê já apareceu (useEscreverBms)
+        }
+      } : undefined}
+      aoPedirTirar={podePedir ? async (ativoId) => {
+        try {
+          await pedir.mutateAsync({ edificioId, acao: "apagar", ativoId });
+          return true;
+        } catch (e) {
+          console.warn("[pedidos de equipamentos] o pedido para tirar não ficou feito:", e);
+          return false;
+        }
+      } : undefined}
+      aoCriarAtivo={papel === "equipa" ? async (d) => {
+        try {
+          const ativo = await criar.mutateAsync({ dados: { ...ativoDoPedido(d), edificio_id: edificioId } });
+          return ativo.id || true; // o id deixa o Construtor guardar a rotação com que foi pousado
+        } catch (e) {
+          console.warn("[ativos] o equipamento não ficou criado:", e);
+          return false; // o aviso com o porquê já apareceu (useGravar)
+        }
+      } : undefined}
       aoSair={aoSair}
     />
   );

@@ -12,6 +12,8 @@ import { useOrgContexto } from "@/hooks/useOrgContexto";
 import {
   useCliente, useClientes, useContagemAtivos, useEdificios, useGravarCliente, useGravarEdificio, useNegocios, useOrgAtivaBms,
 } from "@/hooks/bms/useBms";
+import { useSaudeDosEdificios } from "@/hooks/bms/useSaudeBms";
+import { MedalhaSaude } from "./jogo/PainelSaude";
 import { NOME_FASE, SERVICOS, euros, numeroInvalido, numeroOuNulo, ouNulo, siglaDoNome, type Cliente, type Edificio } from "@/lib/bms/tipos";
 import { BotaoPrincipal, BotaoSecundario, Cabecalho, Campo, Carregando, Chip, Dados, ErroLeitura, Etiqueta, Vazio } from "./pecas";
 import { SeparadorContratos } from "./contratos/SeparadorContratos";
@@ -90,6 +92,8 @@ export function FichaCliente() {
   const { data: edificios, isLoading: aCarregarEdificios, error: erroEdificios } = useEdificios(id);
   const { data: negocios, isLoading: aCarregarNegocios, error: erroNegocios } = useNegocios(id);
   const contagem = useContagemAtivos((edificios ?? []).map((e) => e.id));
+  // 18/12 (secção 20.5): a saúde de cada edifício, numa só leitura para todos
+  const saudes = useSaudeDosEdificios((edificios ?? []).map((e) => e.id));
   const [editar, setEditar] = useState(false);
   const [novoEdificio, setNovoEdificio] = useState(false);
   // O separador aberto vai no endereço (?sep=): a área Pedidos e as ligações de fora abrem logo o separador certo.
@@ -166,6 +170,12 @@ export function FichaCliente() {
                         {contagem.error ? "Não foi possível contar os ativos" : contagem.isLoading ? "A contar os ativos…" : `${c?.total ?? 0} ativo${(c?.total ?? 0) === 1 ? "" : "s"}`}
                         {c?.comProblema ? <span className="text-destructive"> · {c.comProblema} com problema</span> : null}
                       </p>
+                      {saudes.porEdificio.get(e.id) && (c?.total ?? 0) > 0 ? (
+                        <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+                          <Etiqueta>Saúde</Etiqueta>
+                          <MedalhaSaude valor={saudes.porEdificio.get(e.id)!.valor} estrelas={saudes.porEdificio.get(e.id)!.estrelas} tamanho="pequena" />
+                        </div>
+                      ) : null}
                     </Link>
                   </li>
                 );

@@ -1,13 +1,28 @@
 // BMLar Beta: as regras do modo «Construir» (salas, paredes, portas e janelas, objetos, pisos e caves, escolher com o dedo, ler o
 // que está gravado) e a planta do edifício feita a partir do que se construiu.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   ALT_PAREDE, COORD_MAX, LARGURA_ABERTURA, LIMITES, MODELOS, PEITORIL, adicionarPiso, alvosDosObjetos, apagarItem, construcaoDaPlanta, construcaoVazia, contarPecas, copiarPiso, duplicarObjeto, encaixar,
   encaixarAbertura, escolherItem, lerConstrucao, limitesDaConstrucao, medidasDaSala, modeloPorId, moverItem, mudarPiso, mudarSala, nivelNovo, nomeDoNivel, novaAbertura, novaParede,
   novaSala, novoObjeto, pecasDaParede, pegadaDoObjeto, pisoDaConstrucao, pisoVazio, pontoNoChao, redimensionarSala, removerPiso, rodarObjeto, segmentosDoPiso, temConteudo,
   type Construcao, type PisoC, type Raio,
 } from "../regrasConstrucao";
+import {
+  ALTURAS_PAREDE, ALT_PORTA, ESP_PAREDE, MAX_LIGACOES, MAX_ROTACOES, alvosDasLigacoes, ancoraDoItem, buracosDoPiso, cabeLigacao, cabeNoPiso, cabeOcupante, chaoDaSala,
+  encostarObjeto, limitesDoPiso, novaLigacao, pegadaDaLigacao, pisosSemLigacao, rodarAtivo, rodarLigacao, rotDoAtivo,
+  type LigacaoC, type ModoParedes, type Ret, type Rot,
+} from "../regrasConstrucao";
 import { gerarPlanta, type AtivoPlanta } from "../regrasPlanta";
+
+// Dois modelos só dos testes (o catálogo real ainda pode não ter tapetes nem modelos que se encostam): o resto do catálogo fica igual.
+vi.mock("../catalogo", async (original) => {
+  const m = await original<typeof import("../catalogo")>();
+  const extra: import("../catalogo").ModeloC[] = [
+    { id: "teste_encosto", nome: "Teste encosto", categoria: "escritorio", larg: 1, prof: 0.4, alt: 2, pecas: [], encosto: "parede" },
+    { id: "teste_tapete", nome: "Teste tapete", categoria: "decoracao", larg: 2, prof: 1.5, alt: 0.01, pecas: [], tapete: true },
+  ];
+  return { ...m, modeloPorId: (id: string) => extra.find((e) => e.id === id) ?? m.modeloPorId(id) };
+});
 
 let n = 0;
 function ativo(p: Partial<AtivoPlanta> & { tipo: AtivoPlanta["tipo"] }): AtivoPlanta {
@@ -362,5 +377,390 @@ describe("a planta do edifício com o que se construiu", () => {
 
   it("não há modelo do catálogo sem nome", () => {
     expect(modeloPorId("secretaria")?.nome).toBeTruthy();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------- jogo
+
+const lig = (tipo: LigacaoC["tipo"], x: number, z: number, rot: Rot = 0, id = `l-${x}-${z}`): LigacaoC => ({ id, tipo, x, z, rot });
+const area = (rs: readonly Ret[]) => rs.reduce((s, r) => s + (r.x1 - r.x0) * (r.z1 - r.z0), 0);
+const sobrepoem = (a: Ret, b: Ret) => a.x0 < b.x1 - 1e-9 && b.x0 < a.x1 - 1e-9 && a.z0 < b.z1 - 1e-9 && b.z0 < a.z1 - 1e-9;
+/** Para onde olha a frente de um objeto com esta rotação (pecas3d: rotation y = -rot). */
+const frente = (rot: Rot) => {
+  const a = (-rot * Math.PI) / 180;
+  // a frente com rot 0 é (0, 0, 1); rodada à volta de y por `a`: x' = sen(a), z' = cos(a)
+  return { x: Math.round(Math.sin(a)), z: Math.round(Math.cos(a)) };
+};
+const comLigacoes = (p: PisoC, ...l: LigacaoC[]): PisoC => ({ ...p, ligacoes: [...p.ligacoes, ...l] });
+
+describe("escadas e elevadores", () => {
+  it("uma ligação nova encaixa na grelha de meio metro, também nos negativos", () => {
+    const l = novaLigacao(pisoVazio(0), "escada", 1.2, -0.3, 90)!;
+    expect(l).toMatchObject({ tipo: "escada", x: 1, z: -0.5, rot: 90 });
+    expect(pegadaDaLigacao(l)).toEqual({ x0: -0.5, z0: -1.25, x1: 2.5, z1: 0.25 });
+    expect(pegadaDaLigacao({ ...l, rot: 0 })).toEqual({ x0: 0.25, z0: -2, x1: 1.75, z1: 1 });
+  });
+
+  it("não deixa pôr uma ligação em cima de outra, mas encostada sim; e tem limite", () => {
+    const p = comLigacoes(pisoVazio(0), lig("escada", 0, 0));
+    expect(novaLigacao(p, "elevador", 0.5, 1, 0)).toBeNull();
+    expect(novaLigacao(p, "escada", 1.5, 0, 0)).not.toBeNull(); // as pegadas tocam-se em x = 0,75
+    const cheio = { ...pisoVazio(0), ligacoes: Array.from({ length: MAX_LIGACOES }, (_, i) => lig("elevador", i * 3, 0)) };
+    expect(novaLigacao(cheio, "elevador", -50, -50, 0)).toBeNull();
+  });
+
+  it("roda à volta do centro, e não roda se rodada ficava em cima de outra", () => {
+    let p = comLigacoes(pisoVazio(0), lig("escada", 0, 0, 0, "a"));
+    p = rodarLigacao(p, "a");
+    expect(p.ligacoes[0]).toMatchObject({ x: 0, z: 0, rot: 90 });
+    expect(rodarLigacao(rodarLigacao(rodarLigacao(p, "a"), "a"), "a").ligacoes[0]!.rot).toBe(0);
+    // uma escada ao lado: deitada já tocava nela
+    const apertado = comLigacoes(pisoVazio(0), lig("escada", 0, 0, 0, "a"), lig("escada", 1.5, 0, 0, "b"));
+    expect(rodarLigacao(apertado, "a")).toBe(apertado);
+    expect(rodarLigacao(apertado, "nada")).toBe(apertado);
+  });
+
+  it("move, ancora, escolhe e apaga uma ligação como os outros itens", () => {
+    const p = comLigacoes(pisoVazio(0), lig("escada", 0, 0, 0, "a"), lig("elevador", 5, 0, 0, "b"));
+    const ref = { tipo: "ligacao" as const, id: "a" };
+    expect(ancoraDoItem(p, ref)).toEqual({ x: 0, z: 0 });
+    const movida = moverItem(p, ref, -2.2, -3.9);
+    expect(movida.ligacoes[0]).toMatchObject({ x: -2, z: -4 });
+    // para cima do elevador não vai
+    expect(moverItem(p, ref, 4.6, 0.2)).toBe(p);
+    expect(apagarItem(p, ref).ligacoes.map((l) => l.id)).toEqual(["b"]);
+    expect(escolherItem(p, [], dePique(0.2, 1.2))).toEqual(ref);
+    expect(escolherItem(p, alvosDasLigacoes(p), dePique(5, 0.5))).toEqual({ tipo: "ligacao", id: "b" });
+    expect(alvosDasLigacoes(p)[0]).toMatchObject({ x: 0, z: 0, larg: 1.5, prof: 3 });
+  });
+
+  it("uma ligação conta como conteúdo, entra nos limites e nas peças", () => {
+    const p = comLigacoes(pisoVazio(1), lig("elevador", -3, 4));
+    expect(temConteudo(p)).toBe(true);
+    expect(limitesDoPiso(p)).toEqual({ minX: -4, minZ: 3, maxX: -2, maxZ: 5 });
+    expect(contarPecas({ v: 1, pisos: [p] })).toBe(2);
+  });
+
+  it("os buracos de um piso vêm das ligações do piso imediatamente abaixo que exista", () => {
+    const c: Construcao = {
+      v: 1, pisos: [comLigacoes(pisoVazio(-1), lig("elevador", 0, 0)), comLigacoes(pisoVazio(0), lig("escada", 2, 2, 90)), pisoVazio(2)],
+    };
+    expect(buracosDoPiso(c, 2)).toEqual([{ x0: 0.5, z0: 1.25, x1: 3.5, z1: 2.75 }]);
+    expect(buracosDoPiso(c, 0)).toEqual([{ x0: -1, z0: -1, x1: 1, z1: 1 }]);
+    expect(buracosDoPiso(c, -1)).toEqual([]);
+  });
+});
+
+describe("o chão das salas com buracos", () => {
+  const sala = { x: -2, z: -1, larg: 6, prof: 4 };
+
+  it("sem buracos ou com um buraco fora da sala, a sala inteira", () => {
+    expect(chaoDaSala(sala, [])).toEqual([{ x0: -2, z0: -1, x1: 4, z1: 3 }]);
+    expect(chaoDaSala(sala, [{ x0: 10, z0: 10, x1: 12, z1: 12 }])).toEqual([{ x0: -2, z0: -1, x1: 4, z1: 3 }]);
+    // encostado à sala por fora também não fura
+    expect(chaoDaSala(sala, [{ x0: 4, z0: 0, x1: 6, z1: 2 }])).toHaveLength(1);
+  });
+
+  it("um buraco que tapa a sala toda deixa o chão vazio", () => {
+    expect(chaoDaSala(sala, [{ x0: -5, z0: -5, x1: 10, z1: 10 }])).toEqual([]);
+  });
+
+  const confirmar = (rs: Ret[], buracos: Ret[], esperada: number) => {
+    expect(area(rs)).toBeCloseTo(esperada, 6);
+    for (let i = 0; i < rs.length; i++) {
+      for (let j = i + 1; j < rs.length; j++) expect(sobrepoem(rs[i]!, rs[j]!)).toBe(false);
+      for (const b of buracos) expect(sobrepoem(rs[i]!, b)).toBe(false);
+      expect(rs[i]!.x0).toBeGreaterThanOrEqual(sala.x);
+      expect(rs[i]!.x1).toBeLessThanOrEqual(sala.x + sala.larg);
+    }
+  };
+
+  it("um buraco no meio: quatro retângulos que não se sobrepõem e cobrem o resto", () => {
+    const b = [{ x0: 0, z0: 0, x1: 1.5, z1: 3 }];
+    const rs = chaoDaSala(sala, b);
+    expect(rs).toHaveLength(3); // o buraco toca na parede do fundo (z = 3): não há faixa atrás
+    confirmar(rs, b, 24 - 4.5);
+    const meio = [{ x0: 0, z0: 0, x1: 1, z1: 1 }];
+    expect(chaoDaSala(sala, meio)).toHaveLength(4);
+    confirmar(chaoDaSala(sala, meio), meio, 23);
+  });
+
+  it("buracos a meio fora da sala e dois buracos", () => {
+    const b = [{ x0: -3, z0: -2, x1: -1, z1: 0 }, { x0: 2, z0: 2, x1: 5, z1: 5 }];
+    confirmar(chaoDaSala(sala, b), b, 24 - 1 - 2);
+  });
+});
+
+describe("pisos sem ligação", () => {
+  const comSalaEm = (nivel: number, ...l: LigacaoC[]) => comLigacoes(comSala(nivel), ...l);
+
+  it("um andar sem escada fica sem ligação; com escada no de baixo, não", () => {
+    expect(pisosSemLigacao({ v: 1, pisos: [comSalaEm(0), comSalaEm(1)] })).toEqual([1]);
+    expect(pisosSemLigacao({ v: 1, pisos: [comSalaEm(0, lig("escada", 1, 1)), comSalaEm(1)] })).toEqual([]);
+    expect(pisosSemLigacao({ v: 1, pisos: [comSalaEm(0)] })).toEqual([]);
+    expect(pisosSemLigacao(construcaoVazia())).toEqual([]);
+  });
+
+  it("as caves chegam-se pela escada da cave (sobe para o rés-do-chão)", () => {
+    expect(pisosSemLigacao({ v: 1, pisos: [comSalaEm(-2), comSalaEm(-1), comSalaEm(0)] })).toEqual([-2, -1]);
+    expect(pisosSemLigacao({ v: 1, pisos: [comSalaEm(-2, lig("escada", 1, 1)), comSalaEm(-1, lig("escada", 1, 1)), comSalaEm(0)] })).toEqual([]);
+    expect(pisosSemLigacao({ v: 1, pisos: [comSalaEm(-2, lig("escada", 1, 1)), comSalaEm(-1), comSalaEm(0)] })).toEqual([-2, -1]);
+  });
+
+  it("liga ao piso de cima que exista (salta níveis que não existem) e para num piso vazio sem escada", () => {
+    expect(pisosSemLigacao({ v: 1, pisos: [comSalaEm(0, lig("escada", 1, 1)), comSalaEm(3)] })).toEqual([]);
+    expect(pisosSemLigacao({ v: 1, pisos: [comSalaEm(0, lig("escada", 1, 1)), pisoVazio(1), comSalaEm(2)] })).toEqual([2]);
+    expect(pisosSemLigacao({ v: 1, pisos: [comSalaEm(0, lig("escada", 1, 1)), comLigacoes(pisoVazio(1), lig("elevador", 1, 1)), comSalaEm(2)] })).toEqual([]);
+  });
+
+  it("sem rés-do-chão com conteúdo, parte do piso mais baixo que tenha", () => {
+    expect(pisosSemLigacao({ v: 1, pisos: [pisoVazio(0), comSalaEm(1, lig("escada", 1, 1)), comSalaEm(2), comSalaEm(4)] })).toEqual([4]);
+  });
+
+  it("tirar um piso leva as ligações dele e mantém as rotações", () => {
+    const c: Construcao = { v: 1, pisos: [comSalaEm(0, lig("escada", 1, 1)), comSalaEm(1, lig("escada", 1, 1)), comSalaEm(2)], rotacoes: { x: 90 } };
+    const sem1 = removerPiso(c, 1);
+    expect(sem1.rotacoes).toEqual({ x: 90 });
+    expect(pisosSemLigacao(sem1)).toEqual([]); // a escada do 0 passa a dar para o 2
+    expect(pisosSemLigacao(removerPiso(c, 0))).toEqual([]);
+  });
+});
+
+describe("colisões", () => {
+  /** Sala de 4 por 3 m em (0, 0), com uma secretária ao meio. */
+  const base = () => ({ ...comSala(), objetos: [{ id: "o1", modelo: "secretaria", x: 2, z: 1.5, rot: 0 as Rot }] });
+
+  it("modelo desconhecido não cabe; num sítio livre cabe", () => {
+    expect(cabeNoPiso(pisoVazio(0), "nao_existe", 0, 0, 0)).toBe(false);
+    expect(cabeNoPiso(pisoVazio(0), "secretaria", -10, -10, 0)).toBe(true);
+  });
+
+  it("não fica em cima de outro objeto, a não ser dele próprio; encostado cabe", () => {
+    const p = base();
+    expect(cabeNoPiso(p, "cadeira", 2, 1.5, 0)).toBe(false);
+    expect(cabeNoPiso(p, "secretaria", 2.25, 1.5, 0, { ignorar: "o1" })).toBe(true);
+    // a secretária vai de x 1,3 a 2,7: uma cadeira (0,5) com o centro em 3,0 fica a tocar (com a folga de 2 cm)
+    expect(cabeNoPiso(p, "cadeira", 3, 1.5, 0)).toBe(true);
+    expect(cabeNoPiso(p, "cadeira", 2.75, 1.5, 0)).toBe(false);
+  });
+
+  it("a pegada roda com o objeto", () => {
+    const p = base();
+    // deitada (rot 90) a secretária mede 0,7 em x: a 1,05 de distância em x não toca na outra (que vai até 1,3)
+    expect(cabeNoPiso(p, "secretaria", 0.9, 1.5, 90)).toBe(true);
+    expect(cabeNoPiso(p, "secretaria", 0.9, 1.5, 0)).toBe(false);
+  });
+
+  it("os tapetes cabem sempre e não tapam o lugar de ninguém", () => {
+    const p = { ...base(), objetos: [...base().objetos, { id: "t", modelo: "teste_tapete", x: 1, z: 1, rot: 0 as Rot }] };
+    expect(cabeNoPiso(p, "teste_tapete", 2, 1.5, 0)).toBe(true);
+    expect(cabeNoPiso(p, "cadeira", 0.75, 0.75, 0)).toBe(true);
+  });
+
+  it("não fica em cima de uma ligação nem de um ativo", () => {
+    const p = comLigacoes(pisoVazio(0), lig("escada", 0, 0));
+    expect(cabeNoPiso(p, "cadeira", 0, 1, 0)).toBe(false);
+    expect(cabeNoPiso(p, "cadeira", 1.25, 1, 0)).toBe(true);
+    const ocupantes = [{ id: "eq", x: -3, z: -3, larg: 1, prof: 1 }];
+    expect(cabeNoPiso(p, "cadeira", -3.25, -3, 0, { ocupantes })).toBe(false);
+    expect(cabeNoPiso(p, "cadeira", -4.25, -3, 0, { ocupantes })).toBe(true);
+  });
+
+  it("não fica atravessado numa parede, mas encostado a ela cabe", () => {
+    const p = comSala();
+    expect(cabeNoPiso(p, "armario", 2, 0, 0)).toBe(false);
+    expect(cabeNoPiso(p, "armario", 2, ESP_PAREDE / 2 + 0.225, 0)).toBe(true);
+    expect(cabeNoPiso(p, "armario", 2, -(ESP_PAREDE / 2 + 0.225), 0)).toBe(true);
+    // rodado, encostado à parede de x = 4
+    expect(cabeNoPiso(p, "armario", 4 - ESP_PAREDE / 2 - 0.225, 1.5, 90)).toBe(true);
+    expect(cabeNoPiso(p, "armario", 4 - ESP_PAREDE / 2 - 0.225, 1.5, 0)).toBe(false);
+    // parede diagonal solta
+    const diag = { ...pisoVazio(0), paredes: [{ id: "d", x1: -2, z1: -2, x2: 2, z2: 2 }] };
+    expect(cabeNoPiso(diag, "cadeira", 0, 0, 0)).toBe(false);
+    expect(cabeNoPiso(diag, "cadeira", 1, -1, 0)).toBe(true);
+  });
+
+  it("uma ligação não fica em cima de objetos, de outras ligações, nem atravessada numa parede", () => {
+    const p = comLigacoes(base(), lig("elevador", -3, 0, 0, "e"));
+    expect(cabeLigacao(p, "escada", 2, 1.5, 0)).toBe(false);
+    expect(cabeLigacao(p, "escada", -2.5, 0, 0)).toBe(false);
+    expect(cabeLigacao(p, "elevador", -2.5, 0, 0, "e")).toBe(true);
+    expect(cabeLigacao(p, "escada", 0.5, 1.5, 0)).toBe(false); // atravessava a parede da sala
+    const comTapete = { ...pisoVazio(0), objetos: [{ id: "t", modelo: "teste_tapete", x: 0, z: 0, rot: 0 as Rot }] };
+    expect(cabeLigacao(comTapete, "escada", 0, 0, 90)).toBe(true);
+  });
+
+  it("um ativo não fica em cima de objetos, ligações nem paredes", () => {
+    const p = comLigacoes(base(), lig("elevador", -3, 0, 0, "e"));
+    expect(cabeOcupante(p, { id: "a", x: 1, z: 1, larg: 0.6, prof: 0.6 })).toBe(true);
+    expect(cabeOcupante(p, { id: "a", x: 2, z: 1.5, larg: 0.6, prof: 0.6 })).toBe(false);
+    expect(cabeOcupante(p, { id: "a", x: 2, z: 1.5, larg: 0.6, prof: 0.6 }, "o1")).toBe(true);
+    expect(cabeOcupante(p, { id: "a", x: -3, z: 0.5, larg: 0.6, prof: 0.6 })).toBe(false);
+    expect(cabeOcupante(p, { id: "a", x: 4, z: 1.5, larg: 0.6, prof: 0.6 })).toBe(false);
+    expect(cabeOcupante(p, { id: "a", x: 3.6, z: 1.5, larg: 0.6, prof: 0.6 })).toBe(true);
+  });
+});
+
+describe("encostar à parede", () => {
+  /** A parede (ponto do segmento mais perto) fica atrás do objeto: o produto da frente pela direção da parede é negativo. */
+  const deCostas = (r: { x: number; z: number; rot: Rot }, wx: number, wz: number) => {
+    const f = frente(r.rot);
+    return (wx - r.x) * f.x + (wz - r.z) * f.z < 0;
+  };
+
+  it("encosta as costas à face da parede, do lado onde está o ponto, e vira-se para o outro lado", () => {
+    const p = comSala();
+    const dentro = encostarObjeto(p, "teste_encosto", 2.1, 0.3, 90);
+    expect(dentro).toEqual({ x: 2, z: 0.25, rot: 0, encostado: true });
+    expect(deCostas(dentro, 2, 0)).toBe(true);
+    const fora = encostarObjeto(p, "teste_encosto", 2, -0.3, 0);
+    expect(fora).toEqual({ x: 2, z: -0.25, rot: 180, encostado: true });
+    expect(deCostas(fora, 2, 0)).toBe(true);
+    const direita = encostarObjeto(p, "teste_encosto", 3.7, 1.6, 0);
+    expect(direita).toEqual({ x: 3.75, z: 1.5, rot: 90, encostado: true });
+    expect(deCostas(direita, 4, 1.5)).toBe(true);
+    const esquerda = encostarObjeto(p, "teste_encosto", 0.2, 1.6, 0);
+    expect(esquerda).toEqual({ x: 0.25, z: 1.5, rot: 270, encostado: true });
+    expect(deCostas(esquerda, 0, 1.5)).toBe(true);
+    for (const r of [dentro, fora, direita, esquerda]) expect(cabeNoPiso(p, "teste_encosto", r.x, r.z, r.rot)).toBe(true);
+  });
+
+  it("desliza ao longo da parede sem passar das pontas, também nos negativos", () => {
+    const p = { ...pisoVazio(0), paredes: [{ id: "w", x1: 0, z1: 0, x2: 2, z2: 0 }, { id: "v", x1: -3, z1: 2, x2: -3, z2: -2 }] };
+    expect(encostarObjeto(p, "teste_encosto", 1.9, 0.3, 0)).toEqual({ x: 1.5, z: 0.25, rot: 0, encostado: true });
+    const neg = encostarObjeto(p, "teste_encosto", -3.4, -0.6, 0);
+    expect(neg).toEqual({ x: -3.25, z: -0.5, rot: 90, encostado: true });
+    expect(deCostas(neg, -3, -0.5)).toBe(true);
+    // parede mais curta do que o objeto: fica ao meio
+    const curta = { ...pisoVazio(0), paredes: [{ id: "c", x1: 0, z1: 0, x2: 0.5, z2: 0 }] };
+    expect(encostarObjeto(curta, "teste_encosto", 0.4, 0.2, 0)).toMatchObject({ x: 0.25, encostado: true });
+  });
+
+  it("longe da parede, numa diagonal ou sem encosto: só a grelha fina, a mesma rotação", () => {
+    const p = comSala();
+    expect(encostarObjeto(p, "teste_encosto", 2.1, 1.4, 90)).toEqual({ x: 2, z: 1.5, rot: 90, encostado: false });
+    expect(encostarObjeto(p, "secretaria", 2.1, 0.3, 90)).toEqual({ x: 2, z: 0.25, rot: 90, encostado: false });
+    expect(encostarObjeto(p, "nao_existe", 2.1, 0.3, 180)).toEqual({ x: 2, z: 0.25, rot: 180, encostado: false });
+    const diag = { ...pisoVazio(0), paredes: [{ id: "d", x1: 0, z1: 0, x2: 3, z2: 3 }] };
+    expect(encostarObjeto(diag, "teste_encosto", 1.6, 1.4, 0).encostado).toBe(false);
+  });
+});
+
+describe("paredes de altura variável", () => {
+  const seg = { x1: 0, z1: 0, x2: 6, z2: 0 };
+  const aberturas = [{ id: "p", tipo: "porta" as const, x: 1.5, z: 0 }, { id: "j", tipo: "janela" as const, x: 4, z: 0 }];
+
+  it("nas três alturas nenhuma peça tem altura nula ou negativa nem passa do topo", () => {
+    for (const modo of Object.keys(ALTURAS_PAREDE) as ModoParedes[]) {
+      const alt = ALTURAS_PAREDE[modo];
+      const pecas = pecasDaParede(seg, aberturas, alt);
+      expect(pecas.length).toBeGreaterThan(0);
+      for (const pc of pecas) {
+        expect(pc.alt).toBeGreaterThan(0);
+        expect(pc.y0).toBeGreaterThanOrEqual(0);
+        expect(pc.y0 + pc.alt).toBeLessThanOrEqual(alt + 1e-9);
+      }
+    }
+  });
+
+  it("em baixo não há vidro nem lintel; a meio é a maquete de sempre; em cima há lintel por cima da porta e da janela", () => {
+    const baixo = pecasDaParede(seg, aberturas, ALTURAS_PAREDE.baixo);
+    expect(baixo.some((x) => x.tipo === "vidro")).toBe(false);
+    expect(baixo.every((x) => x.y0 === 0)).toBe(true);
+    expect(pecasDaParede(seg, aberturas, ALTURAS_PAREDE.meio)).toEqual(pecasDaParede(seg, aberturas));
+    const cima = pecasDaParede(seg, aberturas, ALTURAS_PAREDE.cima);
+    const linteis = cima.filter((x) => x.tipo === "parede" && x.y0 === ALT_PORTA);
+    expect(linteis).toHaveLength(2);
+    expect(linteis[0]!.alt).toBeCloseTo(ALTURAS_PAREDE.cima - ALT_PORTA, 6);
+    expect(cima.find((x) => x.tipo === "folha")!.alt).toBe(ALT_PORTA);
+    expect(cima.find((x) => x.tipo === "vidro")).toMatchObject({ y0: PEITORIL, alt: ALT_PORTA - PEITORIL });
+  });
+});
+
+describe("rotação dos ativos e ler o que está gravado", () => {
+  it("roda um ativo de 90 em 90 graus; sem registo fica a 0", () => {
+    let c = construcaoVazia();
+    expect(rotDoAtivo(c, "a")).toBe(0);
+    c = rodarAtivo(rodarAtivo(c, "a"), "a");
+    expect(rotDoAtivo(c, "a")).toBe(180);
+    expect(rotDoAtivo(rodarAtivo(rodarAtivo(c, "a"), "a"), "a")).toBe(0);
+    expect(rotDoAtivo(null, "a")).toBe(0);
+  });
+
+  it("copiar, mudar e juntar pisos não perde as rotações nem as ligações do destino", () => {
+    let c: Construcao = { ...construcaoVazia(), rotacoes: { a: 90 } };
+    c = adicionarPiso(c, "cima")!.c;
+    c = mudarPiso(c, 0, () => comLigacoes(comSala(0), lig("escada", 1, 1)));
+    c = mudarPiso(c, 1, (p) => comLigacoes(p, lig("elevador", 3, 3, 0, "e")));
+    const copiada = copiarPiso(c, 0, 1);
+    expect(copiada.rotacoes).toEqual({ a: 90 });
+    expect(pisoDaConstrucao(copiada, 1)!.ligacoes.map((l) => l.id)).toEqual(["e"]);
+    expect(pisoDaConstrucao(copiada, 1)!.salas).toHaveLength(1);
+  });
+
+  it("lê ligações, tintas e rotações, e deixa cair o que não presta", () => {
+    const json = JSON.parse(JSON.stringify({
+      v: 1,
+      pisos: [{
+        nivel: 0,
+        salas: [{ id: "s1", nome: "A", x: 0, z: 0, larg: 4, prof: 3, chao: "madeira", tinta: "azul" }, { id: "s2", nome: "B", x: 5, z: 0, larg: 2, prof: 2, tinta: "neon" }],
+        ligacoes: [
+          { id: "l1", tipo: "escada", x: 1, z: 1, rot: 90 },
+          { id: "l2", tipo: "elevador", x: 1, z: 1, rot: 0 }, // em cima da l1
+          { id: "l3", tipo: "foguetao", x: 10, z: 10 },
+          { id: "l4", tipo: "elevador", x: "1", z: 10 },
+          { id: "l5", tipo: "elevador", x: -10, z: -10, rot: 45 },
+          { id: "s1", tipo: "elevador", x: 20, z: 20 }, // id repetido
+          "lixo",
+        ],
+      }],
+    }));
+    json.rotacoes = JSON.parse('{"a": 90, "b": 45, "c": "180", "__proto__": 90, "d": 0, "e": 270}');
+    json.rotacoes["x".repeat(41)] = 90;
+    const c = lerConstrucao(json)!;
+    const p = c.pisos[0]!;
+    expect(p.ligacoes).toEqual([{ id: "l1", tipo: "escada", x: 1, z: 1, rot: 90 }, { id: "l5", tipo: "elevador", x: -10, z: -10, rot: 0 }]);
+    expect(p.salas[0]!.tinta).toBe("azul");
+    expect("tinta" in p.salas[1]!).toBe(false);
+    expect(c.rotacoes).toEqual({ a: 90, d: 0, e: 270 });
+    expect(Object.getPrototypeOf(c.rotacoes)).toBe(Object.prototype);
+  });
+
+  it("tem limite de ligações por piso e de rotações", () => {
+    const muitas = Array.from({ length: MAX_LIGACOES + 5 }, (_, i) => ({ id: `l${i}`, tipo: "elevador", x: i * 3, z: 0, rot: 0 }));
+    const rot: Record<string, number> = {};
+    for (let i = 0; i < MAX_ROTACOES + 10; i++) rot[`a${i}`] = 90;
+    const c = lerConstrucao({ v: 1, pisos: [{ nivel: 0, ligacoes: muitas }], rotacoes: rot })!;
+    expect(c.pisos[0]!.ligacoes).toHaveLength(MAX_LIGACOES);
+    expect(Object.keys(c.rotacoes!)).toHaveLength(MAX_ROTACOES);
+    expect(lerConstrucao({ v: 1, pisos: [{ nivel: 0 }], rotacoes: [90, 180] })!.rotacoes).toBeUndefined();
+  });
+
+  it("uma planta antiga (sem ligações, tintas nem rotações) lê-se igual; uma nova faz a ida e volta", () => {
+    const antiga = { v: 1, pisos: [{ nivel: 0, salas: [{ id: "s1", nome: "A", x: 0, z: 0, larg: 4, prof: 3, chao: "mosaico", ativoId: null }], paredes: [], aberturas: [], objetos: [] }] };
+    expect(lerConstrucao(antiga)).toStrictEqual({ v: 1, pisos: [{ ...antiga.pisos[0], ligacoes: [] }] });
+    const nova: Construcao = {
+      v: 1, rotacoes: { a: 270 },
+      pisos: [{ ...comLigacoes(comSala(0), lig("escada", -1, -1.5, 180, "l")), salas: [{ ...comSala(0).salas[0]!, tinta: "verde" }] }, comSala(1)],
+    };
+    expect(lerConstrucao(JSON.parse(JSON.stringify(nova)))).toStrictEqual(nova);
+    expect(contarPecas(JSON.parse(JSON.stringify(nova)))).toBe(contarPecas(lerConstrucao(JSON.parse(JSON.stringify(nova)))));
+  });
+
+  it("começar pela planta automática dá pisos com a lista de ligações vazia", () => {
+    const c = construcaoDaPlanta(gerarPlanta([ativo({ tipo: "espaco", piso: "RC" })]), []);
+    expect(c.pisos.every((p) => Array.isArray(p.ligacoes) && p.ligacoes.length === 0)).toBe(true);
+  });
+
+  it("a planta dá a cada ativo a rotação da construção (0 por omissão) sem trocar a largura e a profundidade", () => {
+    const eq = ativo({ id: "eq-r", tipo: "equipamento", piso: "RC", pos_x: 2, pos_z: 2 });
+    const outro = ativo({ id: "eq-s", tipo: "equipamento", piso: "RC", pos_x: 5, pos_z: 2 });
+    const sem = gerarPlanta([eq, outro]);
+    const com = gerarPlanta([eq, outro], { construcao: { ...construcaoVazia(), rotacoes: { "eq-r": 90 } } });
+    expect(sem.porAtivo["eq-r"]!.rot).toBe(0);
+    expect(com.porAtivo["eq-r"]!.rot).toBe(90);
+    expect(com.porAtivo["eq-s"]!.rot).toBe(0);
+    expect(com.porAtivo["eq-r"]!.larg).toBe(sem.porAtivo["eq-r"]!.larg);
+    expect(com.porAtivo["eq-r"]!.prof).toBe(sem.porAtivo["eq-r"]!.prof);
   });
 });

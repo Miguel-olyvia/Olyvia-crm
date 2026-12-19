@@ -2,6 +2,7 @@
 // Os técnicos (a mãe vê os das três filhas, por empresa; uma filha os seus): o que está a fazer agora e onde fez check-in. Refaz de
 // 30 em 30 segundos. Escolher um técnico (`?tec=`) mostra o Pulse dele: no computador numa moldura de telemóvel ao lado da lista,
 // no telemóvel em ecrã inteiro com «Voltar».
+// 18/12 (secção 20.5 I): por baixo dos técnicos, a liga dos edifícios pela saúde e a pontuação das subempresas (nunca por técnico).
 import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowLeft, MapPin, X } from "lucide-react";
@@ -10,6 +11,7 @@ import { useAgora, useEdificiosPorId } from "@/hooks/bms/usePulseBms";
 import type { EstadoTarefa, Tarefa, TecnicoBeta } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
 import { Cabecalho, Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "../pecas";
+import { LigaEdificios } from "../jogo/LigaEdificios";
 import { Pulse } from "./Pulse";
 import { chaveDia, horaLisboa, intervaloDias, noIntervalo, oQueEstaAFazer, textoAtraso, textoDistanciaCheckin, ultimoCheckin } from "./regrasPulse";
 
@@ -66,7 +68,7 @@ export function PaginaOverview() {
         <Cabecalho
           etiqueta="Overview · técnicos"
           titulo="Overview"
-          descricao="O que cada técnico está a fazer agora e onde fez check-in. Atualiza sozinho de 30 em 30 segundos. Escolha um técnico para ver o ecrã desse técnico."
+          descricao="O que cada técnico está a fazer agora e onde fez check-in. Atualiza sozinho de 30 em 30 segundos. Escolha um técnico para ver o ecrã desse técnico. Mais abaixo, a liga dos edifícios pela saúde."
         />
         {tecnicos.isLoading || qHoje.isLoading || qAbertas.isLoading || qAtrasadas.isLoading ? <Carregando /> : erro ? <ErroLeitura erro={erro} /> : grupos.length === 0 ? (
           <Vazio titulo="Sem técnicos." texto="Não há técnicos com a função de técnico nas empresas que esta conta vê." />
@@ -147,6 +149,7 @@ export function PaginaOverview() {
             </section>
           ))
         )}
+        <LigaEdificios />
       </div>
 
       {tec ? (

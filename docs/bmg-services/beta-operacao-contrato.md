@@ -34,8 +34,8 @@ tem contas de cliente: abre-o a equipa («Ver como o cliente»). Para não se co
 postos pelo gatilho `bmg_beta_pedidos_resposta` na passagem «Proposta enviada» → «Aceite» ou «Recusado»; o ecrã não os escreve.
 Bucket privado `bmg-beta` (ver `BUCKET_BETA` e os caminhos em `tiposOperacao.ts`).
 
-**Modo «Construir» do 3D (migração `20270168200000_bmg_beta_plantas.sql`).** Pedido do Rúben a 18/12 (ainda não está na
-especificação): no 3D do edifício, quem edita pode fazer o edifício à mão (salas, paredes, portas, janelas, objetos de um catálogo
+**Modo «Construir» do 3D (migração `20270168200000_bmg_beta_plantas.sql`).** Pedido do Rúben a 18/12 (especificação v1.7,
+secção 20): no 3D do edifício, quem edita pode fazer o edifício à mão (salas, paredes, portas, janelas, objetos de um catálogo
 de modelos genéricos, andares e caves). Guarda-se em `bmg_beta_plantas`, uma linha por edifício: `dados` é o JSON
 `{ v: 1, pisos: [{ nivel, salas, paredes, aberturas, objetos }] }` (medidas em metros, na mesma origem de `pos_x` e `pos_z` dos
 ativos; pode haver coordenadas negativas) e `versao` sobe 1 a cada gravação (gatilho `bmg_beta_plantas_versao`); o ecrã grava com
@@ -130,3 +130,64 @@ Duas revisões independentes ao SQL (correção e segurança) mudaram isto em re
   edifícios que veem. Tarefas: escreve o técnico da tarefa, só com ela em curso (ou a mãe com edição); lê a mãe e a empresa
   responsável. Não se substitui nem se apaga.
 - Códigos novos: `BMS003` edifício de outro cliente, `BMS004` ativo de outro edifício, `BMS005` negócio de outro cliente.
+
+## 7. O 3D do edifício como jogo (18/12, noite). Especificação v1.7, secção 20
+
+O Rúben experimentou o modo «Construir» e pediu uma experiência de jogo: rodar antes de pousar, muitos mais modelos, gráficos
+bonitos, pisos ligados por escadas, o cliente a arrumar e a reportar pelo mapa, e pontuações. Ficou assim.
+
+**Quem pode o quê (20.2).** Só a equipa da BMG Services muda a estrutura (salas, paredes, portas, janelas, escadas, pisos). O
+cliente, no portal, abre «Decorar e arrumar» (`ConstruirEdificio` com `papel="cliente"`): move e roda equipamentos e mexe à
+vontade na decoração. Juntar ou tirar um EQUIPAMENTO é um pedido que a BMG valida (pode haver serviços a pagar); enquanto
+espera, vê-se no 3D com o marcador «À espera da BMG». Nunca há pontuação por técnico: só por subempresa.
+
+**Tabelas e função novas (migração `20270168300000_bmg_beta_jogo.sql`).**
+- `bmg_beta_avaliacoes`: 1 a 5 estrelas por tarefa concluída (chave `tarefa_id`), opcional e sem popups. A empresa e o
+  edifício vêm da tarefa (gatilho). `BMS040` só tarefas concluídas, `BMS041` não muda de tarefa.
+- `bmg_beta_alteracoes_ativos`: pedido de `juntar` (com `dados` = `{ nome, forma, modelo, nivel, x, z, rot }`; nome até 120 letras, piso inteiro de -5 a 60, posição até 300 m, forma conhecida) ou `apagar`
+  (com `ativo_id`). Estado `pendente` → `aceite` ou `recusada` (recusar pede motivo). Um só pedido pendente de «apagar» por
+  equipamento. `BMS050` a `BMS057`.
+- `bmg_beta_alteracao_ativo_decidir(p_id, p_aceitar, p_motivo, p_categoria, p_subcategoria)`: a ÚNICA maneira de decidir. `SECURITY INVOKER`
+  (não dá permissões novas). Ao aceitar, o equipamento entra ou sai na mesma transação. Devolve o id do equipamento.
+- RLS das duas tabelas: só a mãe lê e escreve. Nenhuma subempresa as lê (para nunca se chegar às estrelas por técnico).
+- `pre_visualizacao` é sempre `true` (o gatilho força): ainda não há contas de cliente. A migração que as criar alivia isto.
+- A rotação dos ativos e as escadas e elevadores vão dentro do JSON da planta (`bmg_beta_plantas.dados`): `rotacoes`
+  (`{ [ativoId]: 0 | 90 | 180 | 270 }`), `pisos[].ligacoes` (`{ id, tipo: "escada" | "elevador", x, z, rot }`) e
+  `salas[].tinta`. Plantas antigas leem-se sem estes campos.
+
+**Saúde do edifício (20.5).** Calcula-se no browser, nada se guarda (`jogo/regrasSaude.ts`, puro e testado; cerca de 40 ms
+para 100 equipamentos). Saúde = 60 % «em dia» + 25 % problemas + 15 % inventário. Cada equipamento tem uma barra «Em dia»
+(verde, amarelo, vermelho, cinza sem rotina). «Em dia» é a média, pesada pela criticidade, de um CRÉDITO por barra (verde
+100, amarelo 80, atrasado 0), e não o valor cru da barra: um amarelo ainda está dentro do prazo. Isto é uma escolha de
+implementação à espera de validação do Rúben. Estrelas (1 a 5), sete conquistas, sugestões «+X pontos», histórico de 182
+dias, liga dos edifícios (os piores em cima) e pontuação por subempresa (tarefas a horas e estrelas dos últimos 30 dias).
+Hooks em `useSaudeBms.ts`: `useSaudeDoEdificio`, `useSaudeDosEdificios`, `useLigaDaSaude`, `useAvaliacoes`,
+`useAvaliarTarefa`, `useServicosConcluidos`. Uma leitura cortada (mais de 20 000 linhas) aparece como «Dados parciais» e não
+festeja conquistas; uma conta que falha é um erro à vista. Uma subempresa não lê os pedidos: os problemas contam só pelo
+estado dos equipamentos e o painel diz isso.
+
+**Modelos (20.1).** Um só catálogo (`tresd/catalogo.ts`): 241 modelos, 240 visíveis, em 8 categorias, com pesquisa por
+palavras (`procurarModelos`). Três origens, todas com reserva de peças simples enquanto o ficheiro carrega ou se falhar:
+- peças desenhadas por nós (`pecas`), sem ficheiros;
+- 107 ficheiros do Kenney Furniture Kit (CC0, `public/bmg-modelos/kenney/` com o `License.txt`), a escala 2;
+- 20 equipamentos técnicos gerados com IA (Rodin, pela conta Higgsfield do Rúben; `public/bmg-modelos/ia/` com `LEIA-ME.txt`)
+  e as miniaturas deles em `public/bmg-modelos/miniaturas/`.
+`scripts/bmg-modelos.mjs` mede os ficheiros e escreve `modelosGlb.gerado.ts` (correr quando se junta ou muda um ficheiro).
+Os ids dos modelos ficam gravados nas plantas: NUNCA se muda nem se apaga um id; esconde-se com `oculto`. Os ficheiros
+carregam sem Draco nem CDN e as texturas embutidas não precisam de mexer na CSP. Cada equipamento desenha-se pelo modelo que
+a ficha pede (`tresd/modeloDoAtivo.ts`: um chiller, um gerador, uma câmara) e, sem regra que sirva, pela forma.
+
+«Novo equipamento» no editor deixa escolher os equipamentos técnicos do catálogo (39 tipos: os 40 técnicos menos o posto de atendimento, que é um posto e não um equipamento). O tipo escolhido fica na ficha:
+a `subcategoria` é o nome do modelo («Chiller») e a `categoria` vem de `categoriaDoModelo` («AVAC», «Eletricidade», «Segurança
+contra incêndio»...). É pela subcategoria que o 3D volta a desenhar o mesmo modelo, diga o nome o que disser. `three-stdlib`
+(o carregador de GLB) vem com o drei e não está no `package.json`: se o drei mudar de versão, confirmar que continua lá.
+
+**Onde está o quê.**
+- `tresd/regrasConstrucao.ts` (puro): escadas e elevadores, buracos na laje, encostar à parede, cabe ou não cabe, tintas,
+  alturas das paredes, rotação dos ativos. `tresd/regrasConstrutor.ts`: o que cada papel pode mexer.
+- `tresd/pecas3d.tsx`, `Ambiente.tsx`, `Marcador.tsx`, `construir3d.ts`, `geometrias.ts`, `texturas.ts`, `ModeloGlb.tsx`,
+  `Miniatura.tsx`: o desenho. As cenas continuam com `frameloop="demand"`; os marcadores só mexem uns segundos depois de um gesto.
+- `tresd/Construtor.tsx` e `CenaConstruir.tsx`: o editor. `tresd/visorEdificio.tsx` (apresentação) e `Edificio3D.tsx`
+  (ligação aos dados): o visor, com `Edificio3D` para a equipa e `Vista3DEdificio` para o portal.
+- `jogo/`: saúde, liga, estrelas, pedidos de equipamentos, sons (`som.ts`, WebAudio, sem ficheiros) e a festa (`Festa.tsx`).
+- Bancadas locais sem base (não vão para o repositório): `dev-construir.html`, `dev-visor.html`, `dev-modelos.html`.

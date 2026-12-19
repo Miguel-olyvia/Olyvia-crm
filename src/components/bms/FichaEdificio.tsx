@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { DialogoEdificio } from "./Clientes";
 import { BotaoPrincipal, BotaoSecundario, Cabecalho, Campo, Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "./pecas";
 import { Edificio3D } from "./tresd";
+import { PainelSaude } from "./jogo/PainelSaude";
 
 const TOM_ESTADO: Record<EstadoAtivo, "ok" | "alerta" | "aviso" | "neutro"> = { ok: "ok", avaria: "alerta", reparacao: "aviso", fora_servico: "neutro" };
 
@@ -90,6 +91,9 @@ export function FichaEdificio() {
           </div>
         ))}
       </div>
+
+      {/* 18/12: a saúde do edifício (secção 20.5); tocar numa sugestão com ativo mostra-o no 3D */}
+      <PainelSaude edificioId={edificio.id} vista="equipa" aoEscolherAtivo={verNo3d} />
 
       <section ref={zona3d} className="scroll-mt-20 space-y-4" aria-labelledby="titulo-3d">
         <h2 id="titulo-3d" className="text-2xl font-semibold">3D do edifício</h2>
