@@ -544,7 +544,7 @@ serve(async (req) => {
           // template_snapshot vai junto: e ele que manda no aspecto do PDF
           // (generateProposalPdfBlob), para o documento do portal nao mudar
           // quando alguem edita o modelo partilhado.
-          .select("id, proposal_number, title, template_id, template_snapshot, organization_id")
+          .select("id, proposal_number, title, template_id, template_snapshot, organization_id, created_at")
           .eq("id", proposal_id)
           .maybeSingle();
 
