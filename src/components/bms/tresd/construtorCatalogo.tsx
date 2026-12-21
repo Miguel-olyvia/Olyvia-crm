@@ -43,9 +43,13 @@ export interface CatalogoProps {
   topo?: ReactNode;
   /** Ao abrir, o foco do teclado vem para o catálogo (por omissão, sim). */
   focarAoAbrir?: boolean;
+  /** No painel de construção de baixo: categorias em ícones à esquerda e a grelha a rolar de lado (como nos jogos). */
+  doca?: boolean;
+  /** Abrir já num menu e numa categoria (o edifício em corte: a árvore abre «Exterior»). Muda quando `n` muda. */
+  pedido?: { menu: TipoMenu; separador: string; n: number } | null;
 }
 
-export function Catalogo({ naMao, recentes, aoEscolher, lateral, aoRecolher, topo, focarAoAbrir = true }: CatalogoProps) {
+export function Catalogo({ naMao, recentes, aoEscolher, lateral, aoRecolher, topo, focarAoAbrir = true, doca = false, pedido = null }: CatalogoProps) {
   const [texto, setTexto] = useState("");
   const [menu, setMenu] = useState<TipoMenu>(lerMenu);
   const [separador, setSeparador] = useState<Separador>(() => PRIMEIRO[lerMenu()]);
@@ -61,7 +65,7 @@ export function Catalogo({ naMao, recentes, aoEscolher, lateral, aoRecolher, top
     return modelosDoMenu(texto, menu, separador === "tudo" || separador === "recentes" ? null : separador);
   }, [texto, menu, separador, recentes]);
   // mudar de menu, de separador ou de pesquisa volta ao princípio
-  useEffect(() => { setLimite(DE_CADA_VEZ); grelha.current?.scrollTo({ top: 0 }); }, [texto, menu, separador]);
+  useEffect(() => { setLimite(DE_CADA_VEZ); grelha.current?.scrollTo({ top: 0, left: 0 }); }, [texto, menu, separador]);
   const mudarMenu = (t: TipoMenu) => {
     if (t === menu) return;
     setMenu(t);
@@ -69,6 +73,13 @@ export function Catalogo({ naMao, recentes, aoEscolher, lateral, aoRecolher, top
     try { window.localStorage.setItem(CHAVE_MENU, t); } catch { /* sem memória: fica só nesta sessão */ }
   };
   const doMenu = useMemo(() => separadoresDoMenu(menu), [menu]);
+  // um pedido de fora (o edifício em corte): vai para esse menu e essa categoria
+  useEffect(() => {
+    if (!pedido) return;
+    setTexto("");
+    setMenu(pedido.menu);
+    setSeparador(pedido.separador);
+  }, [pedido?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const escrever = (t: string) => {
     setTexto(t);
@@ -81,6 +92,91 @@ export function Catalogo({ naMao, recentes, aoEscolher, lateral, aoRecolher, top
     ...doMenu,
   ];
   const visiveis = lista.slice(0, limite);
+
+  if (doca) {
+    const nomeSep = separadores.find((s) => s.id === separador)?.nome ?? "";
+    return (
+      <section ref={caixa} tabIndex={-1} aria-label="Catálogo de objetos" className={cn("flex h-full min-h-0 focus-visible:ring-inset", foco)}>
+        {/* à esquerda: como se vê o catálogo e as categorias, em ícones */}
+        <div className="flex w-[9.5rem] shrink-0 flex-col border-r border-border">
+          <div className="grid grid-cols-3 border-b border-border" role="group" aria-label="Ver o catálogo por">
+            {TIPOS_MENU.map((t) => (
+              <button
+                key={t.id} type="button" aria-pressed={menu === t.id} title={`Por ${t.nome.toLowerCase()}`} onClick={() => mudarMenu(t.id)}
+                className={cn("min-h-11 px-0.5 text-[9px] font-semibold uppercase tracking-[0.06em] transition-colors", foco, menu === t.id ? "bg-foreground text-background" : "bg-background text-muted-foreground hover:text-foreground")}
+              >
+                {t.nome}
+              </button>
+            ))}
+          </div>
+          <div className="grid min-h-0 flex-1 auto-rows-[2.75rem] grid-cols-3 content-start gap-1 overflow-y-auto overscroll-contain p-1.5" role="group" aria-label={menu === "divisao" ? "Divisão" : menu === "funcao" ? "Função" : "Negócio"}>
+            {separadores.map((s) => {
+              const Icone = ICONES[s.id] ?? Package;
+              return (
+                <button
+                  key={s.id} type="button" aria-pressed={separador === s.id} aria-label={s.nome} title={s.nome} onClick={() => setSeparador(s.id)}
+                  className={cn("grid place-items-center border transition-colors motion-reduce:transition-none", foco, separador === s.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:border-foreground")}
+                >
+                  <Icone className="h-5 w-5" aria-hidden="true" />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        {/* à direita: a pesquisa e a grelha, que rola de lado */}
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex items-center gap-2 border-b border-border p-1.5">
+            <p className="min-w-[6rem] truncate text-sm font-semibold">{texto.trim() ? "Pesquisa" : nomeSep}</p>
+            <p role="status" className="hidden shrink-0 text-xs text-muted-foreground xl:block">{lista.length ? `${lista.length.toLocaleString("pt-PT")} ${lista.length === 1 ? "objeto" : "objetos"}` : ""}</p>
+            <span className="flex-1" />
+            {topo ? <div className="shrink-0 [&_button]:min-h-10 [&_button]:w-auto">{topo}</div> : null}
+            <label className="relative w-56 min-w-[7.5rem] shrink">
+              <span className="sr-only">Procurar no catálogo</span>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+              <input
+                type="search" inputMode="search" enterKeyHint="search" autoComplete="off" value={texto} maxLength={60} placeholder="Procurar"
+                onChange={(ev) => escrever(ev.target.value)}
+                className={cn("block h-10 w-full border border-border bg-background pl-9 pr-9 text-sm [&::-webkit-search-cancel-button]:hidden", foco)}
+              />
+              {texto ? (
+                <button type="button" aria-label="Limpar a pesquisa" onClick={() => escrever("")} className={cn("absolute right-0 top-0 grid h-10 w-10 place-items-center text-muted-foreground hover:text-foreground", foco)}>
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              ) : null}
+            </label>
+          </div>
+          <div ref={grelha} className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden overscroll-contain p-1.5">
+            {visiveis.length ? (
+              <div className="grid h-full grid-flow-col grid-rows-2 gap-1.5 [grid-auto-columns:6.25rem]" role="group" aria-label="Objeto a pousar">
+                {visiveis.map((m) => (
+                  <button
+                    key={m.id} type="button" aria-pressed={naMao === m.id} onClick={() => aoEscolher(m.id)}
+                    title={`${m.nome} · ${m.larg.toLocaleString("pt-PT")} × ${m.prof.toLocaleString("pt-PT")} m`}
+                    className={cn(
+                      "flex min-h-0 flex-col items-center justify-center gap-0.5 border bg-background p-1 text-center transition-transform active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100", foco,
+                      naMao === m.id ? "border-primary ring-2 ring-primary" : "border-border hover:border-foreground",
+                    )}
+                  >
+                    <MiniaturaModelo id={m.id} tamanho={52} className="min-h-0 shrink" />
+                    <span className="line-clamp-1 w-full shrink-0 text-[11px] font-semibold leading-tight">{m.nome}</span>
+                  </button>
+                ))}
+                {lista.length > limite ? (
+                  <button type="button" className={cn(chip(false), "row-span-2 h-full normal-case tracking-normal")} onClick={() => setLimite((n) => n + DE_CADA_VEZ)}>
+                    Ver mais ({(lista.length - limite).toLocaleString("pt-PT")})
+                  </button>
+                ) : null}
+              </div>
+            ) : (
+              <p className="p-4 text-center text-sm text-muted-foreground">
+                {texto.trim() ? `Nada com «${texto.trim()}». Experimente outra palavra.` : separador === "recentes" ? "Ainda não usou nenhum objeto." : "Esta categoria ainda não tem objetos."}
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section ref={caixa} tabIndex={-1} aria-label="Catálogo de objetos" className={cn("flex min-h-0 flex-col bg-card focus-visible:ring-inset", foco, lateral ? "h-full" : "max-h-[min(54vh,27rem)]")}>

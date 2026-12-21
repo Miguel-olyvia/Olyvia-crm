@@ -13,7 +13,7 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  AppWindow, Armchair, Ban, BrickWall, ChevronDown, ChevronUp, CircleHelp, Copy, DoorOpen, Eye, Hammer, Hand, Home, Hourglass, Layers, Moon, PackagePlus, PersonStanding, Paintbrush, Plus, Redo2, Rotate3d, RotateCw, Scan, Square, Sun,
+  AppWindow, Armchair, ArrowUpDown, Ban, BrickWall, ChevronDown, ChevronUp, CircleHelp, Copy, DoorOpen, Eye, Hammer, Hand, Home, Hourglass, Layers, Moon, PackagePlus, PersonStanding, Paintbrush, Plus, Redo2, Rotate3d, RotateCw, Scan, Square, Sun,
   Trash2, TriangleAlert, Undo2, Volume2, VolumeX, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,8 @@ import type { DadosJuntar } from "../jogo/regrasAlteracoes";
 import { tocar, useSom } from "../jogo/som";
 import type { AndarAbaixo, AtivoNoPiso, EquipamentoAEspera } from "./CenaConstruir";
 import { Catalogo } from "./construtorCatalogo";
+import { CartaoPainel, DesenhoJanela, DesenhoPorta, PainelConstrucao, parteAtiva, type ParteCorte } from "./construtorPainel";
+import type { TipoMenu } from "./catalogoMenus";
 import { Barra, BarraDaMao, BotaoRodar, FilaDeAmostras, IconeEscada, NomeNaBarra, NovoEquipamento, PainelSala, type EquipamentoNovo } from "./construtorPaineis";
 import {
   CORES_OBJETO, ESTILOS_JANELA, ESTILOS_PORTA, ESTILO_JANELA_POR_OMISSAO, ESTILO_PORTA_POR_OMISSAO, corOriginal, estiloLido, nomeDoEstilo, temCores,
@@ -195,6 +197,9 @@ export function Construtor({
   const [acabPintar, setAcabPintar] = useState<IdAcab>("azul");
   const [chaoPintar, setChaoPintar] = useState<IdChao>("madeira");
   const [contaGotas, setContaGotas] = useState(false);
+  // o painel de construção (computador): um pedido ao catálogo (a árvore do edifício em corte abre «Exterior») e se foi por lá
+  const [pedidoCatalogo, setPedidoCatalogo] = useState<{ menu: TipoMenu; separador: string; n: number } | null>(null);
+  const [exterior, setExterior] = useState(false);
   // dia ou noite (só a vista: não se grava)
   const [noite, setNoite] = useState(false);
   // «Ver a viver»: pessoas a andar pelo edifício (também só a vista)
@@ -1103,6 +1108,118 @@ export function Construtor({
     // com alguma coisa já na mão e o catálogo ao lado (duplicar, equipamento pronto a pousar), o foco fica na barra da mão
     : <Catalogo naMao={mao?.tipo === "objeto" ? mao.modelo : null} recentes={recentes} aoEscolher={escolherModelo} lateral={lateral} aoRecolher={!lateral && mao ? () => setGaveta(false) : undefined} topo={botaoNovoEquipamento} focarAoAbrir={!(lateral && mao)} />;
   const podeGuardar = sujo && !aGravar && !semGuardar;
+  /** O edifício em corte do painel de construção: cada parte abre a sua ferramenta (o telhado mostra o edifício por fora). */
+  const escolherParte = (pt: ParteCorte) => {
+    if (pt === "telhado") {
+      if (!verTelhado) mudarVerTelhado();
+      setExterior(false);
+      escolherFerramenta("mao");
+      setSel(null);
+      return;
+    }
+    const f: Ferramenta = ({ paredes: "parede", salas: "sala", portas: "porta", janelas: "janela", escadas: "escadas", pintar: "pintar", objetos: "objeto", exterior: "objeto" } as const)[pt];
+    if (pt === "exterior") setPedidoCatalogo((q) => ({ menu: "divisao", separador: "exterior", n: (q?.n ?? 0) + 1 }));
+    else if (pt === "objetos" && exterior) setPedidoCatalogo((q) => ({ menu: "divisao", separador: "escritorio", n: (q?.n ?? 0) + 1 }));
+    setExterior(pt === "exterior");
+    escolherFerramenta(f);
+  };
+  /** Escolher um objeto no catálogo do painel: passa à ferramenta Objetos com ele na mão. */
+  const escolherNoPainel = (id: string) => { if (ferramenta !== "objeto") escolherFerramenta("objeto"); escolherModelo(id); };
+  const doca: { titulo: string; corpo: ReactNode } = (() => {
+    if (!lateral) return { titulo: "", corpo: null };
+    const ajuda = (texto: string, extra: ReactNode = null) => (
+      <div className="flex h-full items-start gap-3 overflow-x-auto p-2.5 [&>div]:items-start">{extra}<p className="max-w-md self-center text-sm text-muted-foreground">{texto}</p></div>
+    );
+    if (novoEq) return { titulo: "Novo equipamento", corpo: <div className="h-full overflow-y-auto">{painelDoCatalogo}</div> };
+    if (ferramenta === "pintar" && papel === "equipa") {
+      return {
+        titulo: "Pintar",
+        corpo: (
+          <BarraPintar
+            naDoca modo={modoPintar} aoModo={(m) => { setModoPintar(m); setFaceMarcada(null); }}
+            acab={acabPintar} aoAcab={(a) => { setAcabPintar(a); tocar("escolher"); }}
+            chao={chaoPintar} aoChao={(x) => { setChaoPintar(x); tocar("escolher"); }}
+            aoFachada={pintarAFachada}
+            contaGotas={contaGotas} aoContaGotas={() => setContaGotas((v) => !v)}
+          />
+        ),
+      };
+    }
+    if ((ferramenta === "porta" || ferramenta === "janela") && papel === "equipa") {
+      const porta = ferramenta === "porta";
+      return {
+        titulo: porta ? "Portas: escolha o estilo e toque numa parede" : "Janelas: escolha o estilo e toque numa parede",
+        corpo: (
+          <div className="flex h-full gap-2 overflow-x-auto p-2.5">
+            <div className="flex w-32 shrink-0 flex-col gap-1.5" role="group" aria-label="Porta ou janela">
+              {(["porta", "janela"] as const).map((f) => (
+                <button key={f} type="button" aria-pressed={ferramenta === f} className={cn(chip(ferramenta === f), "min-h-11")} onClick={() => escolherFerramenta(f)}>
+                  <span className="inline-flex items-center gap-1.5">{f === "porta" ? <DoorOpen className="h-4 w-4" aria-hidden="true" /> : <AppWindow className="h-4 w-4" aria-hidden="true" />}{f === "porta" ? "Portas" : "Janelas"}</span>
+                </button>
+              ))}
+            </div>
+            <div className="flex items-start gap-2 border-l border-border pl-3" role="group" aria-label={porta ? "Estilo da porta" : "Estilo da janela"}>
+              {porta
+                ? ESTILOS_PORTA.map((e) => (
+                    <CartaoPainel key={e.id} nome={e.nome} ativo={estiloPorta === e.id} onClick={() => { setEstiloPorta(e.id); tocar("escolher"); }}>
+                      <DesenhoPorta cor={e.cor} vidro={e.id === "vidro"} />
+                    </CartaoPainel>
+                  ))
+                : ESTILOS_JANELA.map((e) => (
+                    <CartaoPainel key={e.id} nome={e.nome} ativo={estiloJanela === e.id} onClick={() => { setEstiloJanela(e.id); tocar("escolher"); }}>
+                      <DesenhoJanela cor={e.cor} quadricula={e.id === "quadricula"} />
+                    </CartaoPainel>
+                  ))}
+            </div>
+          </div>
+        ),
+      };
+    }
+    if (ferramenta === "escadas") {
+      return {
+        titulo: "Escadas e elevadores: escolha e pouse no piso",
+        corpo: ajuda("Uma escada ou um elevador liga este piso ao de cima. No piso de cima abre-se o chão onde chega.", (
+          <div className="flex gap-2" role="group" aria-label="Escada ou elevador">
+            {(Object.keys(NOME_LIGACAO) as TipoLigacao[]).map((q) => (
+              <CartaoPainel key={q} nome={NOME_LIGACAO[q]} ativo={mao?.tipo === "ligacao" && mao.qual === q} onClick={() => trocarLigacao(q)}>
+                {q === "escada" ? <IconeEscada className="h-10 w-10" /> : <ArrowUpDown className="h-10 w-10" aria-hidden="true" />}
+              </CartaoPainel>
+            ))}
+          </div>
+        )),
+      };
+    }
+    if (ferramenta === "sala" || ferramenta === "parede") {
+      return {
+        titulo: ferramenta === "sala" ? "Salas: arraste no chão para desenhar" : "Paredes: arraste para desenhar uma parede",
+        corpo: ajuda(
+          ferramenta === "sala"
+            ? "Arraste no chão de um canto ao outro. Para mudar o tamanho, escolha a sala com a Mão e puxe as pegas azuis."
+            : "Uma parede que feche uma área passa logo a sala. Paredes inclinadas também se desenham.",
+          (
+            <div className="flex gap-2" role="group" aria-label="Sala ou parede">
+              <CartaoPainel nome="Sala" ativo={ferramenta === "sala"} onClick={() => escolherFerramenta("sala")}><Square className="h-10 w-10" aria-hidden="true" /></CartaoPainel>
+              <CartaoPainel nome="Parede solta" ativo={ferramenta === "parede"} onClick={() => escolherFerramenta("parede")}><BrickWall className="h-10 w-10" aria-hidden="true" /></CartaoPainel>
+            </div>
+          ),
+        ),
+      };
+    }
+    if (ferramenta === "apagar") return { titulo: "Apagar", corpo: ajuda("Passe por cima do que quer apagar: fica a vermelho. Um toque apaga. Anula-se com o botão de anular.") };
+    if (salaSel && podeMexer(papel, "sala", "mudar") && ferramenta === "mao") {
+      return { titulo: `Sala: ${salaSel.nome}`, corpo: <PainelSala naDoca sala={salaSel} espacos={espacosDoPiso} ligados={espacosLigados} aoMudar={mudarOPiso} aoApagar={apagarSel} aoMobilar={papel === "equipa" ? mobilar : undefined} /> };
+    }
+    if (verTelhado && papel === "equipa" && !sel && ferramenta === "mao") return { titulo: "Telhado", corpo: <BarraTelhado naDoca telhado={telhado} aoMudar={mudarTelhado} /> };
+    return {
+      titulo: exterior ? "Lá fora" : "Mobília e objetos",
+      corpo: (
+        <Catalogo
+          doca lateral naMao={mao?.tipo === "objeto" ? mao.modelo : null} recentes={recentes} aoEscolher={escolherNoPainel}
+          topo={botaoNovoEquipamento} focarAoAbrir={false} pedido={pedidoCatalogo}
+        />
+      ),
+    };
+  })();
   const botaoDaAjuda = (ref: typeof ajudaNoCabecalho, classe: string) => (
     <Button ref={ref} variant="ghost" className={cn(botaoIcone, classe)} aria-label="Ajuda e atalhos" aria-expanded={ajuda} onClick={() => setAjuda((a) => !a)}><CircleHelp className="h-5 w-5" aria-hidden="true" /></Button>
   );
@@ -1170,7 +1287,6 @@ export function Construtor({
 
       <div className="relative flex min-h-0 flex-1">
         {/* o catálogo ao lado (computador e tablet deitado) */}
-        {lateral && ferramenta === "objeto" ? <aside data-construtor-painel="" className="construtor-entra w-80 shrink-0 border-r border-border">{painelDoCatalogo}</aside> : null}
 
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
           {desafiosAbertos && papel === "equipa" ? <PainelDesafios c={c} estado={desafios} aoFechar={() => setDesafiosAbertos(false)} /> : null}
@@ -1246,7 +1362,7 @@ export function Construtor({
             </FalhaCena>
 
             {/* a dica do momento, os contadores e os avisos */}
-            <div className="pointer-events-none absolute left-0 top-0 z-30 flex max-w-[calc(100%-3.75rem)] flex-col items-start gap-1 p-2">
+            <div className={cn("pointer-events-none absolute left-0 top-0 z-30 flex flex-col items-start gap-1 p-2", lateral ? "max-w-[calc(100%-34rem)]" : "max-w-[calc(100%-3.75rem)]")}>
               <div className="max-w-full border border-border bg-background/95 px-2 py-1">
                 <p role="status" className="text-xs font-medium">{dica}</p>
                 <p className="text-[11px] tabular-nums text-muted-foreground">{nomePiso(nivel)} · {contadores(piso, ativosNoPiso.length)}</p>
@@ -1287,7 +1403,8 @@ export function Construtor({
             </div>
 
             {/* a vista: paredes em cima, a meio ou em baixo; de cima ou em 3D; centrar; dar a volta */}
-            <div className="absolute right-2 top-2 z-30 flex flex-col gap-1.5" role="group" aria-label="Vista">
+            {/* no computador, uma fila no topo (com o painel de construção em baixo, a coluna não cabia) */}
+            <div className={cn("absolute right-2 top-2 z-30 flex gap-1.5", lateral ? "flex-row items-center" : "flex-col")} role="group" aria-label="Vista">
               <button type="button" className={botaoDaVista} aria-label={`Paredes ${NOME_PAREDES[paredes]}. Mudar a altura das paredes.`} title={`Paredes ${NOME_PAREDES[paredes]}`} onClick={mudarParedes}><IconeParedes modo={paredes} /></button>
               <button type="button" className={cn(botaoDaVista, verTelhado && "border-foreground bg-foreground text-background")} aria-label="Ver o edifício por fora, com o telhado" aria-pressed={verTelhado} title="Telhado" onClick={mudarVerTelhado}><Home className="h-5 w-5" aria-hidden="true" /></button>
               <button type="button" className={cn(botaoDaVista, vista === "cima" && "border-foreground bg-foreground text-background")} aria-label="Ver de cima" aria-pressed={vista === "cima"} title="Ver de cima" onClick={() => setVista((v) => (v === "cima" ? "3d" : "cima"))}><Eye className="h-5 w-5" aria-hidden="true" /></button>
@@ -1309,7 +1426,7 @@ export function Construtor({
               <button type="button" className={botaoDaVista} aria-label="Dar a volta ao edifício" title="Dar a volta" onClick={() => setGirar((n) => n + 1)}><Rotate3d className="h-5 w-5" aria-hidden="true" /></button>
               {c.pisos.length > 1 ? (
                 <>
-                  <button type="button" className={cn(botaoDaVista, "mt-2", !pisoDeCima && DESLIGADO)} aria-disabled={!pisoDeCima || undefined} aria-keyshortcuts="PageUp" aria-label={pisoDeCima ? `Subir para ${nomeDoPiso(pisoDeCima)}` : "Já está no piso mais alto"} title={pisoDeCima ? `Subir: ${nomeDoPiso(pisoDeCima)} (Page Up)` : "Piso mais alto"} onClick={() => mudarDeAndar("cima")}><ChevronUp className="h-5 w-5" aria-hidden="true" /></button>
+                  <button type="button" className={cn(botaoDaVista, lateral ? "ml-2" : "mt-2", !pisoDeCima && DESLIGADO)} aria-disabled={!pisoDeCima || undefined} aria-keyshortcuts="PageUp" aria-label={pisoDeCima ? `Subir para ${nomeDoPiso(pisoDeCima)}` : "Já está no piso mais alto"} title={pisoDeCima ? `Subir: ${nomeDoPiso(pisoDeCima)} (Page Up)` : "Piso mais alto"} onClick={() => mudarDeAndar("cima")}><ChevronUp className="h-5 w-5" aria-hidden="true" /></button>
                   <span className="max-w-11 truncate bg-background/95 px-0.5 text-center text-[10px] font-semibold leading-tight" aria-hidden="true">{nomePiso(nivel)}</span>
                   <button type="button" className={cn(botaoDaVista, !pisoDeBaixo && DESLIGADO)} aria-disabled={!pisoDeBaixo || undefined} aria-keyshortcuts="PageDown" aria-label={pisoDeBaixo ? `Descer para ${nomeDoPiso(pisoDeBaixo)}` : "Já está no piso mais baixo"} title={pisoDeBaixo ? `Descer: ${nomeDoPiso(pisoDeBaixo)} (Page Down)` : "Piso mais baixo"} onClick={() => mudarDeAndar("baixo")}><ChevronDown className="h-5 w-5" aria-hidden="true" /></button>
                 </>
@@ -1319,7 +1436,7 @@ export function Construtor({
 
           {/* por cima da cena (a cena não muda de tamanho, por isso nada salta): o catálogo em gaveta, a barra da mão, ou o que está
               escolhido (a sala num painel: em baixo no telemóvel, num cartão ao lado no computador) */}
-          {ferramenta === "pintar" && papel === "equipa" ? (
+          {ferramenta === "pintar" && papel === "equipa" && !lateral ? (
             <BarraPintar
               modo={modoPintar} aoModo={(m) => { setModoPintar(m); setFaceMarcada(null); }}
               acab={acabPintar} aoAcab={(a) => { setAcabPintar(a); tocar("escolher"); }}
@@ -1327,7 +1444,7 @@ export function Construtor({
               aoFachada={pintarAFachada}
               contaGotas={contaGotas} aoContaGotas={() => setContaGotas((v) => !v)}
             />
-          ) : (ferramenta === "porta" || ferramenta === "janela") && papel === "equipa" ? (
+          ) : (ferramenta === "porta" || ferramenta === "janela") && papel === "equipa" && !lateral ? (
             <Barra
               rotuloDaBarra="Portas e janelas"
               topo={ferramenta === "porta"
@@ -1358,9 +1475,9 @@ export function Construtor({
               aoPousarAoCentro={pousarAoCentro}
               atalhos={atalhos}
             />
-          ) : verTelhado && papel === "equipa" && !sel && ferramenta === "mao" ? (
+          ) : verTelhado && papel === "equipa" && !sel && ferramenta === "mao" && !lateral ? (
             <BarraTelhado telhado={telhado} aoMudar={mudarTelhado} />
-          ) : salaSel && podeMexer(papel, "sala", "mudar") ? (
+          ) : salaSel && podeMexer(papel, "sala", "mudar") && !lateral ? (
             <div className="absolute inset-x-0 bottom-0 z-30 max-h-[40%] overflow-y-auto overscroll-contain border-t border-border bg-card sm:inset-x-auto sm:bottom-auto sm:right-16 sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-80 sm:border">
               <PainelSala sala={salaSel} espacos={espacosDoPiso} ligados={espacosLigados} aoMudar={mudarOPiso} aoApagar={apagarSel} aoMobilar={papel === "equipa" ? mobilar : undefined} />
             </div>
@@ -1418,8 +1535,18 @@ export function Construtor({
         </div>
       </div>
 
-      {/* ferramentas */}
-      <nav aria-label="Ferramentas" className="grid border-t border-border bg-background" style={{ gridTemplateColumns: `repeat(${ferramentas.length}, minmax(0, 1fr))` }}>
+      {/* no computador e no tablet deitado: o painel de construção (como nos jogos); no telemóvel: a barra das ferramentas */}
+      {lateral ? (
+        <PainelConstrucao
+          papel={papel} ferramenta={ferramenta} ferramentas={ferramentas}
+          acesa={parteAtiva(ferramenta, verTelhado && !sel, exterior)}
+          aoParte={escolherParte} aoFerramenta={(f) => { setExterior(false); escolherFerramenta(f); }}
+          titulo={doca.titulo}
+        >
+          {doca.corpo}
+        </PainelConstrucao>
+      ) : null}
+      {lateral ? null : <nav aria-label="Ferramentas" className="grid border-t border-border bg-background" style={{ gridTemplateColumns: `repeat(${ferramentas.length}, minmax(0, 1fr))` }}>
         {ferramentas.map((id, i) => {
           const f = FERRAMENTAS[id];
           const Icone = f.icone;
@@ -1445,7 +1572,7 @@ export function Construtor({
             </button>
           );
         })}
-      </nav>
+      </nav>}
 
       {ajuda ? <Ajuda aoFechar={() => setAjuda(false)} atalhos={atalhos} aoMudarAtalhos={(ligados) => { setAtalhos(ligados); guardarAtalhos(ligados); }} /> : null}
 

@@ -159,11 +159,28 @@ export interface PainelSalaProps {
   aoApagar: () => void;
   /** Mobila a sala com uma sala pronta (escritório, cozinha de restaurante, loja…). */
   aoMobilar?: (idPronta: string) => void;
+  /** No painel de construção de baixo: em colunas, lado a lado (rola de lado). */
+  naDoca?: boolean;
 }
 
 /** As salas prontas, por negócio (como as divisões prontas dos jogos). */
-function SalasProntas({ aoMobilar }: { aoMobilar: (id: string) => void }) {
+function SalasProntas({ aoMobilar, naDoca = false }: { aoMobilar: (id: string) => void; naDoca?: boolean }) {
   const grupos = NEGOCIOS.map((n) => ({ n, salas: SALAS_PRONTAS.filter((s) => s.negocio === n.id) })).filter((g) => g.salas.length);
+  if (naDoca) {
+    return (
+      <div role="group" aria-label="Sala pronta" className="flex h-full flex-col">
+        <p className={cn(rotulo, "flex items-center gap-1.5 text-[11px]")}><Sparkles className="h-3.5 w-3.5" aria-hidden="true" />Sala pronta: mobila e pinta de uma vez</p>
+        <div className="mt-1 grid min-h-0 flex-1 grid-flow-col grid-rows-3 gap-1.5 [grid-auto-columns:minmax(8.5rem,auto)]">
+          {grupos.flatMap(({ n, salas }) => salas.map((s) => (
+            <button key={s.id} type="button" title={n.nome} className={cn(chip(false), "flex min-h-0 flex-col items-start justify-center px-2 text-left normal-case tracking-normal")} onClick={() => aoMobilar(s.id)}>
+              <span className="text-xs font-semibold leading-tight">{s.nome}</span>
+              <span className="text-[10px] leading-tight text-muted-foreground">{n.nome}</span>
+            </button>
+          )))}
+        </div>
+      </div>
+    );
+  }
   return (
     <div role="group" aria-label="Sala pronta" className="space-y-2">
       <p className={cn(rotulo, "flex items-center gap-1.5 text-xs")}><Sparkles className="h-3.5 w-3.5" aria-hidden="true" />Sala pronta: mobila e pinta de uma vez</p>
@@ -182,7 +199,56 @@ function SalasProntas({ aoMobilar }: { aoMobilar: (id: string) => void }) {
 const campo = cn("mt-1 block h-11 w-full border border-border bg-background px-3 text-sm font-normal normal-case tracking-normal text-foreground", foco);
 
 /** O painel de uma sala escolhida: nome, espaço, medidas, chão e tinta das paredes. */
-export function PainelSala({ sala, espacos, ligados, aoMudar, aoApagar, aoMobilar }: PainelSalaProps) {
+export function PainelSala({ sala, espacos, ligados, aoMudar, aoApagar, aoMobilar, naDoca = false }: PainelSalaProps) {
+  if (naDoca) {
+    const medida = (nome: string, qual: "larg" | "prof") => (
+      <div className="flex items-center gap-1.5">
+        <span className={cn(rotulo, "w-[5.5rem] text-[10px] tracking-[0.08em]")}>{nome}</span>
+        <Button variant="outline" className={botaoIcone} aria-label={`Menos ${nome.toLowerCase()}`} onClick={() => aoMudar((p) => redimensionarSala(p, sala.id, sala.larg - (qual === "larg" ? GRELHA : 0), sala.prof - (qual === "prof" ? GRELHA : 0)))}><Minus className="h-4 w-4" aria-hidden="true" /></Button>
+        <output aria-live="polite" className="w-12 text-center text-sm tabular-nums">{sala[qual].toLocaleString("pt-PT")} m</output>
+        <Button variant="outline" className={botaoIcone} aria-label={`Mais ${nome.toLowerCase()}`} onClick={() => aoMudar((p) => redimensionarSala(p, sala.id, sala.larg + (qual === "larg" ? GRELHA : 0), sala.prof + (qual === "prof" ? GRELHA : 0)))}><Plus className="h-4 w-4" aria-hidden="true" /></Button>
+      </div>
+    );
+    return (
+      <div role="group" aria-label="Sala escolhida" className="flex h-full gap-4 overflow-x-auto overflow-y-hidden p-2.5">
+        <div className="flex w-56 shrink-0 flex-col gap-1.5">
+          <label className={cn(rotulo, "text-[10px]")}>
+            Nome da sala
+            <input className={cn(campo, "mt-0.5 h-10")} value={sala.nome} maxLength={60} onChange={(ev) => aoMudar((p) => mudarSala(p, sala.id, { nome: ev.target.value }))} />
+          </label>
+          <label className={cn(rotulo, "text-[10px]")}>
+            É o espaço
+            <select
+              className={cn(campo, "mt-0.5 h-10 px-2")}
+              value={sala.ativoId ?? ""}
+              onChange={(ev) => {
+                const id = ev.target.value || null;
+                const a = id ? espacos.find((x) => x.id === id) : undefined;
+                aoMudar((p) => mudarSala(p, sala.id, { ativoId: id, ...(a && /^Sala \d+$/.test(sala.nome) ? { nome: a.nome } : {}) }));
+              }}
+            >
+              <option value="">Nenhum (só desenho)</option>
+              {espacos.map((a) => <option key={a.id} value={a.id}>{a.nome}{ligados.has(a.id) && a.id !== sala.ativoId ? " (já noutra sala)" : ""}</option>)}
+            </select>
+          </label>
+          <Button variant="outline" className="mt-auto min-h-10 w-full gap-2 rounded-none text-destructive" onClick={aoApagar}><Trash2 className="h-4 w-4" aria-hidden="true" />Apagar a sala</Button>
+        </div>
+        <div className="flex shrink-0 flex-col gap-1.5 border-l border-border pl-4">
+          {medida("Largura", "larg")}
+          {medida("Profundidade", "prof")}
+          <span className="text-xs text-muted-foreground">{medidasDaSala(sala.larg, sala.prof)}</span>
+          <span className="text-[11px] text-muted-foreground">Ou puxe as pegas azuis na sala.</span>
+        </div>
+        <div className="w-[19rem] shrink-0 space-y-1.5 border-l border-border pl-4">
+          <Amostras nome="Chão" opcoes={CHAOS} valor={sala.chao} aoEscolher={(id) => aoMudar((p) => mudarSala(p, sala.id, { chao: id }))} />
+        </div>
+        <div className="w-[19rem] shrink-0 space-y-1.5 border-l border-border pl-4">
+          <Amostras nome="Tinta das paredes" opcoes={TINTAS} valor={sala.tinta ?? TINTA_POR_OMISSAO} aoEscolher={(id) => aoMudar((p) => pintarSala(p, sala.id, id))} />
+        </div>
+        {aoMobilar ? <div className="shrink-0 border-l border-border pl-4"><SalasProntas aoMobilar={aoMobilar} naDoca /></div> : null}
+      </div>
+    );
+  }
   return (
     <div role="group" aria-label="Sala escolhida" className="space-y-3 p-3 sm:px-4">
       <div className="flex flex-wrap items-end gap-3">

@@ -21,7 +21,9 @@ const OPCOES_PAREDE = ACABAMENTOS_PAREDE.map((a) => ({ ...a, fundo: FUNDO_PADRAO
 export type ModoPintar = "paredes" | "chao";
 
 /** A barra da ferramenta Pintar: o que se pinta (paredes ou chão) e com quê; e a fachada toda de uma vez. */
-export function BarraPintar({ modo, aoModo, acab, aoAcab, chao, aoChao, aoFachada, contaGotas, aoContaGotas }: {
+export function BarraPintar({ modo, aoModo, acab, aoAcab, chao, aoChao, aoFachada, contaGotas, aoContaGotas, naDoca = false }: {
+  /** No painel de construção de baixo (em colunas, sem moldura por cima da cena). */
+  naDoca?: boolean;
   modo: ModoPintar; aoModo: (m: ModoPintar) => void;
   acab: IdAcab; aoAcab: (a: IdAcab) => void;
   chao: IdChao; aoChao: (c: IdChao) => void;
@@ -30,7 +32,8 @@ export function BarraPintar({ modo, aoModo, acab, aoAcab, chao, aoChao, aoFachad
   contaGotas: boolean; aoContaGotas: () => void;
 }) {
   return (
-    <div role="group" aria-label="Pintar" className="absolute inset-x-0 bottom-0 z-30 max-h-[45%] overflow-y-auto overscroll-contain border-t border-border bg-card p-2 sm:inset-x-auto sm:bottom-auto sm:right-16 sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-80 sm:border sm:p-3">
+    <div role="group" aria-label="Pintar" className={naDoca ? "flex h-full gap-4 overflow-x-auto p-2.5" : "absolute inset-x-0 bottom-0 z-30 max-h-[45%] overflow-y-auto overscroll-contain border-t border-border bg-card p-2 sm:inset-x-auto sm:bottom-auto sm:right-16 sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-80 sm:border sm:p-3"}>
+      <div className={naDoca ? "flex w-56 shrink-0 flex-col gap-1.5" : undefined}>
       <div className="flex items-center gap-1.5" role="group" aria-label="O que se pinta">
         {(["paredes", "chao"] as const).map((m) => (
           <button key={m} type="button" aria-pressed={modo === m} className={cn(chip(modo === m), "flex-1")} onClick={() => aoModo(m)}>{m === "paredes" ? "Paredes" : "Chão"}</button>
@@ -39,11 +42,13 @@ export function BarraPintar({ modo, aoModo, acab, aoAcab, chao, aoChao, aoFachad
           <Pipette className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
-      <div className="mt-2">
-        {modo === "paredes"
-          ? <Amostras nome="Tinta ou papel" opcoes={OPCOES_PAREDE} valor={acab} aoEscolher={aoAcab} />
-          : <Amostras nome="Chão" opcoes={CHAOS} valor={chao} aoEscolher={aoChao} />}
-      </div>
+      {naDoca ? null : (
+        <div className="mt-2">
+          {modo === "paredes"
+            ? <Amostras nome="Tinta ou papel" opcoes={OPCOES_PAREDE} valor={acab} aoEscolher={aoAcab} />
+            : <Amostras nome="Chão" opcoes={CHAOS} valor={chao} aoEscolher={aoChao} />}
+        </div>
+      )}
       <p className="mt-2 text-xs text-muted-foreground">
         {contaGotas
           ? (modo === "paredes" ? "Conta-gotas: toque numa parede para copiar a tinta dela." : "Conta-gotas: toque no chão de uma sala para copiar o chão.")
@@ -54,14 +59,22 @@ export function BarraPintar({ modo, aoModo, acab, aoAcab, chao, aoChao, aoFachad
           <PaintBucket className="h-4 w-4" aria-hidden="true" />Pintar a fachada toda
         </button>
       ) : null}
+      </div>
+      {naDoca ? (
+        <div className="min-w-0 flex-1 border-l border-border pl-4">
+          {modo === "paredes"
+            ? <Amostras nome="Tinta ou papel" opcoes={OPCOES_PAREDE} valor={acab} aoEscolher={aoAcab} />
+            : <Amostras nome="Chão" opcoes={CHAOS} valor={chao} aoEscolher={aoChao} />}
+        </div>
+      ) : null}
     </div>
   );
 }
 
 /** A barra do telhado (equipa, com o telhado à vista): a forma e a cor. */
-export function BarraTelhado({ telhado, aoMudar }: { telhado: TelhadoC; aoMudar: (t: TelhadoC) => void }) {
+export function BarraTelhado({ telhado, aoMudar, naDoca = false }: { telhado: TelhadoC; aoMudar: (t: TelhadoC) => void; naDoca?: boolean }) {
   return (
-    <div role="group" aria-label="Telhado" className="absolute inset-x-0 bottom-0 z-30 max-h-[45%] overflow-y-auto overscroll-contain border-t border-border bg-card p-2 sm:inset-x-auto sm:bottom-auto sm:right-16 sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-80 sm:border sm:p-3">
+    <div role="group" aria-label="Telhado" className={naDoca ? "h-full overflow-y-auto p-2.5" : "absolute inset-x-0 bottom-0 z-30 max-h-[45%] overflow-y-auto overscroll-contain border-t border-border bg-card p-2 sm:inset-x-auto sm:bottom-auto sm:right-16 sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-80 sm:border sm:p-3"}>
       <p className={cn(rotulo, "flex items-center gap-1.5")}><Home className="h-3.5 w-3.5" aria-hidden="true" />Telhado</p>
       <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label="Forma do telhado">
         {FORMAS_TELHADO.map((f) => (
