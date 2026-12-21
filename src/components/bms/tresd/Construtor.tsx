@@ -489,7 +489,7 @@ export function Construtor({
   ], buracosDoPiso(c, nivel)), [ativosNoPiso, aEspera, c, nivel]);
 
   // o que há (construído e ativos); a grelha é isso com muita folga, e a câmara enquadra isso com pouca
-  const { area, areaCamara } = useMemo<{ area: Limites; areaCamara: Limites }>(() => {
+  const { area, areaCamara, areaFoto } = useMemo<{ area: Limites; areaCamara: Limites; areaFoto: Limites }>(() => {
     let l = limitesDaConstrucao(c);
     for (const p of planta.pisos) for (const id of p.ids) {
       const col = planta.porAtivo[id];
@@ -503,6 +503,8 @@ export function Construtor({
     return {
       area: com(14 + falta(12, b.maxX - b.minX), 14 + falta(8, b.maxZ - b.minZ)),
       areaCamara: com(2 + falta(12, b.maxX - b.minX), 2 + falta(8, b.maxZ - b.minZ)),
+      // 21/12 (visto no ar): a foto enquadra o edifício justo, senão um edifício de uma sala ficava perdido na relva
+      areaFoto: com(1.5, 1.5),
     };
   }, [c, planta]);
 
@@ -1066,8 +1068,10 @@ export function Construtor({
     setSel(null);
     setEdificioAberto(false); setDesafiosAbertos(false); setMenuPiso(false); setColecaoAberta(false);
     setFoto(true);
+    setEnquadrar((n) => n + 1);
     tocar("escolher");
   };
+  const sairDaFoto = () => { setFoto(false); setEnquadrar((n) => n + 1); };
   // ------------------------------------------------------------------------------------------------ pintar
   const aoPintar = (face: FaceParede | null, ponto: { x: number; z: number } | null) => {
     if (!podeMexer(papel, "sala", "mudar")) return;
@@ -1186,7 +1190,7 @@ export function Construtor({
     const ctrl = ev.ctrlKey || ev.metaKey;
     const tecla = ev.key.toLowerCase();
     if (ev.key === "Escape") {
-      if (foto) setFoto(false);
+      if (foto) sairDaFoto();
       else if (colecaoAberta) setColecaoAberta(false);
       else if (ajuda) setAjuda(false);
       else if (aSair) setASair(false);
@@ -1633,7 +1637,7 @@ export function Construtor({
                   ocupantes={ocupantes}
                   paredes={paredes}
                   area={area}
-                  enquadramento={areaCamara}
+                  enquadramento={foto ? areaFoto : areaCamara}
                   vista={vista}
                   enquadrar={enquadrar}
                   girar={girar}
@@ -1796,7 +1800,7 @@ export function Construtor({
                   tocar("escolher");
                 }}
                 capturar={() => captura.current?.() ?? null}
-                aoSair={() => setFoto(false)}
+                aoSair={sairDaFoto}
                 aoFoto={() => tocar("pousar")}
               />
             ) : null}
