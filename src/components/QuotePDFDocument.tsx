@@ -215,7 +215,7 @@ interface QuotePDFProps {
    */
   documentContext?:
     | { kind: 'quote' }
-    | { kind: 'proposal'; number?: string | null; title?: string | null }
+    | { kind: 'proposal'; number?: string | null; title?: string | null; date?: string | null }
     | { kind: 'direct_sale'; number?: string | null; validUntil?: string | null };
 }
 
@@ -456,12 +456,18 @@ export const QuotePDFDocument = ({ quote, company, client, lines, fees = [], use
     || quote.quote_number
     || 'N/A';
 
+  // Numa proposta a data e a da proposta: os orcamentos la dentro podem ter
+  // sido criados dias antes e o documento tem de mostrar uma so data.
+  const dataCabecalho =
+    (isProposalDocument ? (documentContext as { date?: string | null }).date : null)
+    || quote.created_at;
+
   const renderHeader = (section: any) => (
     <View fixed style={headerStyle}>
       <View style={styles.headerLeft}>
         <Text style={[styles.title, { color: textColor }]}>{ehVendaDireta ? rotuloDocumento : (section?.settings?.customTitle || headerTitle)}</Text>
         <Text style={styles.quoteNumber}>{headerNumber}</Text>
-        <Text style={styles.quoteDate}>Data: {new Date(quote.created_at).toLocaleDateString('pt-PT')}</Text>
+        <Text style={styles.quoteDate}>Data: {new Date(dataCabecalho).toLocaleDateString('pt-PT')}</Text>
       </View>
       {logoSource && section?.settings?.showLogo !== false && <Image src={logoSource} style={styles.logo} />}
     </View>

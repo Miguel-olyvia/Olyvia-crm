@@ -21,6 +21,7 @@ export interface ProposalPdfPrefetch {
     template_id?: string | null;
     template_snapshot?: unknown;
     organization_id?: string | null;
+    created_at?: string | null;
   } | null;
   quotes: Array<{ quote: any; lines: any[]; fees: any[] }>;
 }
@@ -34,7 +35,7 @@ async function generateFromQuotePdfs(
     // Fetch proposal basic data for filename + template resolution
     const { data, error: propErr } = await (supabase as any)
       .from('proposals')
-      .select('id, proposal_number, title, template_id, template_snapshot, organization_id')
+      .select('id, proposal_number, title, template_id, template_snapshot, organization_id, created_at')
       .eq('id', proposalId)
       .maybeSingle();
     if (propErr) throw propErr;
@@ -168,6 +169,8 @@ async function generateFromQuotePdfs(
           kind: 'proposal',
           number: proposal?.proposal_number ?? null,
           title: proposal?.title ?? null,
+          // A data do cabecalho e a da proposta, nao a de cada orcamento.
+          date: proposal?.created_at ?? null,
         },
         // Hide every quote's own totals except the last, which instead shows
         // the single aggregated "Valor da Proposta" block for the whole
