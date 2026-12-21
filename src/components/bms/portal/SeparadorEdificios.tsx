@@ -12,6 +12,7 @@ import { BotaoPrincipal, Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "
 import { Vista3DEdificio } from "../tresd";
 import { EstrelasServico } from "../jogo/EstrelasServico";
 import { MedalhaSaude, PainelSaude } from "../jogo/PainelSaude";
+import { SemanaDoEdificio } from "../jogo/SemanaDoEdificio";
 import { diaCurto } from "../jogo/regrasSaude";
 import { diaLisboa } from "../tarefas/regrasTarefas";
 import { filtrarAtivos, linhasComValor, type AtivoPortal, type EdificioPortal } from "./regrasPortal";
@@ -138,6 +139,8 @@ function VistaEdificio({ edificio, ativos, endereco }: { edificio: EdificioPorta
         aoEscolherAtivo={(id) => { if (doEdificio.some((a) => a.id === id)) selecionarAtivo(id); }}
         aoPedir={() => abrirJanela("pedido", { ed: edificio.id })}
       />
+
+      <SemanaDoEdificio edificioId={edificio.id} vista="cliente" ativos={doEdificio} aoVerNo3d={selecionarAtivo} />
 
       <section aria-label="O edifício em 3D" className="min-w-0">
         <Vista3DEdificio

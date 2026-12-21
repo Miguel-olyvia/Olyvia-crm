@@ -27,8 +27,12 @@ export type ClientePortal = Pick<Cliente, "id" | "nome" | "nif" | "morada_fatura
 export const COLUNAS_EDIFICIO = "id, cliente_id, nome, sigla, morada";
 export type EdificioPortal = Pick<Edificio, "id" | "cliente_id" | "nome" | "sigla" | "morada">;
 
-export const COLUNAS_ATIVO = "id, edificio_id, codigo, nome, tipo, categoria, piso, estado, incluido_contrato, marca, modelo";
-export type AtivoPortal = Pick<Ativo, "id" | "edificio_id" | "codigo" | "nome" | "tipo" | "categoria" | "piso" | "estado" | "incluido_contrato" | "marca" | "modelo">;
+// 21/12: as inspeções e a garantia entram para o cliente ver os prazos dos seus próprios equipamentos (fase D)
+export const COLUNAS_ATIVO = "id, edificio_id, codigo, nome, tipo, categoria, piso, estado, incluido_contrato, marca, modelo, inspecao_obrigatoria, proxima_inspecao, fim_garantia";
+export type AtivoPortal = Pick<
+  Ativo,
+  "id" | "edificio_id" | "codigo" | "nome" | "tipo" | "categoria" | "piso" | "estado" | "incluido_contrato" | "marca" | "modelo" | "inspecao_obrigatoria" | "proxima_inspecao" | "fim_garantia"
+>;
 
 export const COLUNAS_CONTRATO = "id, cliente_id, titulo, estado, data_inicio, data_fim, tem_avenca, valor_avenca, periodicidade_pagamento";
 export type ContratoPortal = Pick<Contrato, "id" | "cliente_id" | "titulo" | "estado" | "data_inicio" | "data_fim" | "tem_avenca" | "valor_avenca" | "periodicidade_pagamento">;
