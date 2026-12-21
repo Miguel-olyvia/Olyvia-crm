@@ -13,7 +13,7 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  AppWindow, Armchair, ArrowUpDown, Ban, BrickWall, ChevronDown, Clock, ChevronRight, ChevronUp, CircleHelp, Copy, DoorOpen, Eye, Hammer, Hand, Home, Hourglass, Layers, Moon, PackagePlus, PersonStanding, Paintbrush, Plus, Redo2, Rotate3d, RotateCw, Scan, Square, Sun,
+  AppWindow, Armchair, Camera, ArrowUpDown, Ban, BrickWall, ChevronDown, Clock, ChevronRight, ChevronUp, CircleHelp, Copy, DoorOpen, Eye, Hammer, Hand, Home, Hourglass, Layers, Moon, PackagePlus, PersonStanding, Paintbrush, Plus, Redo2, Rotate3d, RotateCw, Scan, Square, Sun,
   Trash2, TriangleAlert, Undo2, Volume2, VolumeX, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,13 +38,17 @@ import { SALAS_PRONTAS, mobilarSala } from "./regrasSalasProntas";
 import { desafiosNovos, estadoDosDesafios, primeirosPassos, type EquipamentosDoPiso, type IdPasso } from "./regrasDesafios";
 import { BotaoDesafios, Confetes, ESTILO_DESAFIOS, PainelDesafios } from "./construtorDesafios";
 import { BotaoEdificio, PainelEdificio } from "./construtorEdificio";
+import { BotaoColecao, ModoFoto, PainelColecao } from "./construtorColecao";
+import { colecao, fechadas, pecasNovas, temaVisivel, type PecaColecao } from "./regrasColecao";
+import { diaPorExtenso } from "../jogo/regrasSemana";
+import { diaLisboa } from "../tarefas/regrasTarefas";
 import { momentoDoEdificio, percursoDoTecnico, progressoDaTarefa, queixasDoPiso, tudoEmDia, type Ocupacao } from "./regrasVivo";
 import type { SaudeEdificio } from "../jogo/regrasSaude";
 import { acabDaFace, chaveDasSalas, pintarFace, pintarFachada, pintarSalaToda, salaNoPonto, zonasDoEdificio, type FaceParede } from "./regrasAcabamentos";
 import {
   ALTURA_ANDAR, GRELHA, GRELHA_FINA, adicionarPiso, apagarItem, buracosDoPiso, cabeNoPiso, copiarPiso, limitesDaConstrucao, medidasDaSala, modeloDoAtivo, modeloPorId, moverItem, mudarPiso, nivelNovo, nomeDoNivel, puxarSala,
   NOME_PISO_MAX, TELHADO_POR_OMISSAO, TINTA_POR_OMISSAO, CHAOS, nomeDoAcabamento, fecharSalas, mudarNomeDoPiso, nomeDoPiso, novaAbertura, novaLigacao, novaParede, novaSala, pisoDaConstrucao, removerPiso, rodar, rodarAtivo, rodarLigacao, rodarObjeto, temConteudo,
-  LIMITES, paredeMaisProxima, type Construcao, type IdAcab, type IdChao, type ItemRef, type Limites, type ModoParedes, type PisoC, type Ret, type Rot, type TelhadoC, type TipoLigacao,
+  LIMITES, paredeMaisProxima, type Construcao, type IdAcab, type IdChao, type IdTelha, type IdTema, type ItemRef, type Limites, type ModoParedes, type PisoC, type Ret, type Rot, type TelhadoC, type TipoLigacao,
 } from "./regrasConstrucao";
 import {
   FERRAMENTAS_DO_PAPEL, NOME_LIGACAO, NOME_PAREDES, SO_A_EQUIPA, avisoDePisosSoltos, botaoDaFerramenta, cabeOAtivo, temFerramenta, contadores, dicaDoMomento, itemCabe, juntarRecente, lerModoParedes,
@@ -54,6 +58,8 @@ import {
 import { gerarPlanta, type AtivoPlanta } from "./regrasPlanta";
 
 const CenaConstruir = lazy(() => import("./CenaConstruir"));
+/** No modo foto um toque na cena não escolhe nada (a câmara roda, mas a foto não fica com contornos de seleção). */
+const semToque = () => {};
 
 /** Os pedidos do cliente que ainda esperam pela BMG: os equipamentos a juntar (desenham-se marcados) e os ativos a tirar. */
 export interface PedidosPendentes {
@@ -63,6 +69,8 @@ export interface PedidosPendentes {
 
 export interface ConstrutorProps {
   nomeEdificio: string;
+  /** O id do edifício: guarda neste aparelho as peças da coleção já festejadas (sem ele, não há festa das novas). */
+  edificioId?: string;
   ativos: readonly AtivoPlanta[];
   /** A planta de partida (a gravada, ou a automática convertida). */
   inicial: Construcao;
@@ -175,7 +183,7 @@ function nomeDoItem(p: PisoC, item: ItemRef): string {
 }
 
 export function Construtor({
-  nomeEdificio, ativos, inicial, aviso, aGravar, semGuardar = false, aoGuardar, aoSair, papel = "equipa", pedidosPendentes, aoPedirEquipamento, aoPedirTirar, aoCriarAtivo, aoRetirarAtivo, saude, saudeALer, tecnicos,
+  nomeEdificio, edificioId, ativos, inicial, aviso, aGravar, semGuardar = false, aoGuardar, aoSair, papel = "equipa", pedidosPendentes, aoPedirEquipamento, aoPedirTirar, aoCriarAtivo, aoRetirarAtivo, saude, saudeALer, tecnicos,
 }: ConstrutorProps) {
   const [estado, setEstado] = useState<Estado>(() => ({ c: inicial, mov: {} }));
   const passado = useRef<Estado[]>([]);
@@ -250,6 +258,10 @@ export function Construtor({
   const [menuPiso, setMenuPiso] = useState(false);
   const [ajuda, setAjuda] = useState(false);
   const [cena, setCena] = useState(0);
+  // o modo foto (a cena com o ecrã todo, sem botões) e a coleção (fase D)
+  const [foto, setFoto] = useState(false);
+  const [colecaoAberta, setColecaoAberta] = useState(false);
+  const captura = useRef<(() => string | null) | null>(null);
   const [somLigado, mudarSom] = useSom();
   const lateral = useLadoALado();
   const pedidos = pedidosPendentes ?? SEM_PEDIDOS;
@@ -437,6 +449,31 @@ export function Construtor({
     return ordem.flatMap((p, i) => (i > aqui ? [{ piso: p, y: (i - aqui) * ALTURA_ANDAR, ativos: ativosDaChave(`n:${p.nivel}`), buracos: buracosDoPiso(c, p.nivel), zonas: zonasPorNivel.get(p.nivel) ?? [] }] : []));
   }, [c, nivel, verTelhado, ativosDaChave, zonasPorNivel]);
   const telhado: TelhadoC = c.telhado ?? TELHADO_POR_OMISSAO;
+  // a coleção (fase D): o que o edifício já ganhou com a saúde (conquistas e estrelas) e o tema da época que se vê
+  const hoje = diaLisboa(new Date());
+  const col = useMemo(() => colecao({ conquistas: saude?.conquistas ?? [], estrelas: saude?.estrelas ?? 0, hoje }), [saude, hoje]);
+  const fechadasParede = useMemo(() => fechadas(col.pecas, "padrao"), [col]);
+  const fechadasTelha = useMemo(() => fechadas(col.pecas, "telha"), [col]);
+  const tema = temaVisivel(c.tema, hoje);
+  const avisarFechada = useCallback((nome: string, como: string) => avisar(`${nome} é da coleção. ${como}.`), [avisar]);
+  // as peças acabadas de ganhar: festa uma vez por peça (fica guardado neste aparelho); na primeira vez só se guarda o que já havia
+  const [novasColecao, setNovasColecao] = useState(0);
+  useEffect(() => {
+    if (!edificioId || !saude || saudeALer) return;
+    const chave = `bmg-colecao:${edificioId}`;
+    let guardadas: string[] | null = null;
+    try {
+      const v: unknown = JSON.parse(window.localStorage.getItem(chave) ?? "null");
+      guardadas = Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : null;
+    } catch { guardadas = null; }
+    const { novas, guardar } = pecasNovas(guardadas, col.pecas);
+    try { window.localStorage.setItem(chave, JSON.stringify(guardar)); } catch { /* sem memória: festeja-se outra vez noutra sessão */ }
+    if (!novas.length) return;
+    setNovasColecao(novas.length);
+    setFesta((n) => n + 1);
+    tocar("conquista");
+    avisar(`Nova na coleção: ${novas.map((x) => x.nome).join(", ")}. Veja em «Coleção».`);
+  }, [edificioId, saude, saudeALer, col, avisar]);
   // a pintar: a parede debaixo do rato já aparece com a tinta escolhida (só se vê; grava-se ao tocar)
   const pisoVisto = useMemo(
     () => (ferramenta === "pintar" && modoPintar === "paredes" && !contaGotas && faceMarcada ? pintarFace(piso, faceMarcada, acabPintar, c.fachada) : piso),
@@ -1006,6 +1043,31 @@ export function Construtor({
     mudar((e) => ((e.c.telhado ?? TELHADO_POR_OMISSAO).forma === t.forma && (e.c.telhado ?? TELHADO_POR_OMISSAO).cor === t.cor ? e : { ...e, c: { ...e.c, telhado: t } }));
     tocar("escolher");
   };
+  /** Usar uma peça da coleção (equipa): a fachada toda, a cor do telhado, ou ligar e desligar o tema da época. */
+  const usarPeca = (pc: PecaColecao) => {
+    if (!pc.ganha || papel !== "equipa") return;
+    if (pc.tipo === "padrao") {
+      mudar((e) => { const c2 = pintarFachada(e.c, pc.id as IdAcab); return c2 === e.c ? e : { ...e, c: c2 }; });
+      setVerTelhado(true);
+      avisar(`A fachada ficou em ${pc.nome}. Guarde para ficar assim.`);
+    } else if (pc.tipo === "telha") {
+      mudarTelhado({ ...telhado, cor: pc.id as IdTelha });
+      setVerTelhado(true);
+      avisar(`O telhado ficou em ${pc.nome.toLowerCase()}. Guarde para ficar assim.`);
+    } else if (pc.tipo === "tema") {
+      const ligar = c.tema !== pc.id;
+      mudar((e) => { const { tema: _t, ...resto } = e.c; return { ...e, c: ligar ? { ...resto, tema: pc.id as IdTema } : resto }; });
+      avisar(ligar ? `${pc.nome}: ligado. Guarde para ficar assim.` : `${pc.nome}: desligado.`);
+    }
+    tocar("escolher");
+  };
+  const entrarNaFoto = () => {
+    largar();
+    setSel(null);
+    setEdificioAberto(false); setDesafiosAbertos(false); setMenuPiso(false); setColecaoAberta(false);
+    setFoto(true);
+    tocar("escolher");
+  };
   // ------------------------------------------------------------------------------------------------ pintar
   const aoPintar = (face: FaceParede | null, ponto: { x: number; z: number } | null) => {
     if (!podeMexer(papel, "sala", "mudar")) return;
@@ -1124,7 +1186,9 @@ export function Construtor({
     const ctrl = ev.ctrlKey || ev.metaKey;
     const tecla = ev.key.toLowerCase();
     if (ev.key === "Escape") {
-      if (ajuda) setAjuda(false);
+      if (foto) setFoto(false);
+      else if (colecaoAberta) setColecaoAberta(false);
+      else if (ajuda) setAjuda(false);
       else if (aSair) setASair(false);
       else if (mao || novoEq || ferramenta !== "mao") largar();
       else if (sel) setSel(null);
@@ -1330,6 +1394,7 @@ export function Construtor({
             chao={chaoPintar} aoChao={(x) => { setChaoPintar(x); tocar("escolher"); }}
             aoFachada={pintarAFachada}
             contaGotas={contaGotas} aoContaGotas={() => setContaGotas((v) => !v)}
+            fechadas={fechadasParede} aoFechada={avisarFechada}
           />
         ),
       };
@@ -1398,7 +1463,7 @@ export function Construtor({
     if (salaSel && podeMexer(papel, "sala", "mudar") && ferramenta === "mao") {
       return { titulo: `Sala: ${salaSel.nome}`, corpo: <PainelSala naDoca ambiente={ambientes.get(salaSel.id)} aoResolver={resolverFalta} acaoEquipamento={podeEquipamento ? (papel === "cliente" ? "Pedir" : "Juntar") : undefined} sala={salaSel} espacos={espacosDoPiso} ligados={espacosLigados} aoMudar={mudarOPiso} aoApagar={apagarSel} aoMobilar={papel === "equipa" ? mobilar : undefined} /> };
     }
-    if (verTelhado && papel === "equipa" && !sel && ferramenta === "mao") return { titulo: "Telhado", corpo: <BarraTelhado naDoca telhado={telhado} aoMudar={mudarTelhado} /> };
+    if (verTelhado && papel === "equipa" && !sel && ferramenta === "mao") return { titulo: "Telhado", corpo: <BarraTelhado naDoca telhado={telhado} aoMudar={mudarTelhado} fechadas={fechadasTelha} aoFechada={avisarFechada} /> };
     return {
       titulo: exterior ? "Lá fora" : "Mobília e objetos",
       corpo: (
@@ -1444,6 +1509,12 @@ export function Construtor({
             <BotaoEdificio saude={saude ?? null} ambiente={ambEdificio} aberto={edificioAberto} aoAbrir={() => { setEdificioAberto((v) => !v); setDesafiosAbertos(false); setMenuPiso(false); }} />
           </div>
         ) : null}
+        <div className="ml-1 shrink-0">
+          <BotaoColecao
+            ganhas={col.ganhas} total={col.total} novas={novasColecao} aberto={colecaoAberta}
+            aoAbrir={() => { setColecaoAberta((v) => !v); setNovasColecao(0); setEdificioAberto(false); setDesafiosAbertos(false); setMenuPiso(false); }}
+          />
+        </div>
         {papel === "equipa" ? (
           <div className="shrink-0 px-1 sm:px-2">
             <BotaoDesafios estado={desafios} aberto={desafiosAbertos} n={festa} aoAbrir={() => { setDesafiosAbertos((v) => !v); setEdificioAberto(false); setMenuPiso(false); }} />
@@ -1507,6 +1578,13 @@ export function Construtor({
               aoIrSala={irParaSala} aoIrAtivo={irParaAtivo} aoFechar={() => setEdificioAberto(false)}
             />
           ) : null}
+          {colecaoAberta ? (
+            <PainelColecao
+              pecas={col.pecas} ganhas={col.ganhas} total={col.total} papel={papel}
+              temaLigado={c.tema ?? null} fachada={c.fachada ?? null} telha={telhado.cor}
+              aoUsar={usarPeca} aoFoto={entrarNaFoto} aoFechar={() => setColecaoAberta(false)}
+            />
+          ) : null}
           {desafiosAbertos && papel === "equipa" ? <PainelDesafios c={c} eq={equipamentosDoPiso} estado={desafios} aoFechar={() => setDesafiosAbertos(false)} /> : null}
           <Confetes n={festa} />
           {menuPiso && papel === "equipa" ? (
@@ -1535,8 +1613,8 @@ export function Construtor({
             </div>
           ) : null}
 
-          {/* a cena */}
-          <div className="relative min-h-0 flex-1">
+          {/* a cena (no modo foto, com o ecrã todo e sem os botões) */}
+          <div className={foto ? "fixed inset-0 z-[70] bg-background" : "relative min-h-0 flex-1"}>
             <FalhaCena key={cena} aoTentar={() => setCena((n) => n + 1)}>
               <Suspense fallback={<p role="status" className="grid h-full place-items-center text-sm text-muted-foreground">A abrir o 3D…</p>}>
                 <CenaConstruir
@@ -1559,10 +1637,10 @@ export function Construtor({
                   vista={vista}
                   enquadrar={enquadrar}
                   girar={girar}
-                  podeArrastar={(item) => podeMexer(papel, item, "mover")}
+                  podeArrastar={(item) => !foto && podeMexer(papel, item, "mover")}
                   aoCriarSala={aoCriarSala}
                   aoCriarParede={aoCriarParede}
-                  aoTocar={aoTocar}
+                  aoTocar={foto ? semToque : aoTocar}
                   aoPousar={aoPousar}
                   aoRodar={rodarAgora}
                   aoArrastar={aoArrastar}
@@ -1581,6 +1659,9 @@ export function Construtor({
                   noite={noite}
                   aViver={aViver}
                   vivo={vivo}
+                  tema={tema}
+                  captura={captura}
+                  semGrelha={foto}
                   aoPintar={aoPintar}
                   aoPairarFace={ferramenta === "pintar" ? setFaceMarcada : undefined}
                   faceMarcada={ferramenta === "pintar" ? faceMarcada : null}
@@ -1589,7 +1670,7 @@ export function Construtor({
             </FalhaCena>
 
             {/* a dica do momento, os contadores e os avisos */}
-            <div className={cn("pointer-events-none absolute left-0 top-0 z-30 flex flex-col items-start gap-1 p-2", "max-w-[calc(100%-4rem)]")}>
+            <div className={cn("pointer-events-none absolute left-0 top-0 z-30 flex flex-col items-start gap-1 p-2", "max-w-[calc(100%-4rem)]", foto && "hidden")}>
               {passos?.seguinte && !mao && !arrasto ? (
                 <div className="pointer-events-auto w-72 max-w-full border border-primary bg-background px-3 py-2 shadow-sm" role="group" aria-label="Primeiros passos">
                   <div className="flex items-center gap-2">
@@ -1666,7 +1747,7 @@ export function Construtor({
 
             {/* a vista: paredes em cima, a meio ou em baixo; de cima ou em 3D; centrar; dar a volta */}
             {/* no computador, uma fila no topo (com o painel de construção em baixo, a coluna não cabia) */}
-            <div className={cn("absolute right-2 top-2 z-30 flex flex-col", lateral ? "border border-border bg-background/95 [&>button]:border-0 [&>button:not([aria-pressed=true])]:bg-transparent [&>button:not([aria-pressed=true]):hover]:bg-muted [&>hr]:mx-2 [&>hr]:border-border" : "gap-1.5")} role="group" aria-label="Vista">
+            <div className={cn("absolute right-2 top-2 z-30 flex flex-col", foto && "hidden", lateral ? "border border-border bg-background/95 [&>button]:border-0 [&>button:not([aria-pressed=true])]:bg-transparent [&>button:not([aria-pressed=true]):hover]:bg-muted [&>hr]:mx-2 [&>hr]:border-border" : "gap-1.5")} role="group" aria-label="Vista">
               <button type="button" className={botaoDaVista} aria-label={`Paredes ${NOME_PAREDES[paredes]}. Mudar a altura das paredes.`} title={`Paredes ${NOME_PAREDES[paredes]}`} onClick={mudarParedes}><IconeParedes modo={paredes} /></button>
               <button type="button" className={cn(botaoDaVista, verTelhado && "border-foreground bg-foreground text-background")} aria-label="Ver o edifício por fora, com o telhado" aria-pressed={verTelhado} title="Telhado" onClick={mudarVerTelhado}><Home className="h-5 w-5" aria-hidden="true" /></button>
               <button type="button" className={cn(botaoDaVista, vista === "cima" && "border-foreground bg-foreground text-background")} aria-label="Ver de cima" aria-pressed={vista === "cima"} title="Ver de cima" onClick={() => setVista((v) => (v === "cima" ? "3d" : "cima"))}><Eye className="h-5 w-5" aria-hidden="true" /></button>
@@ -1693,6 +1774,7 @@ export function Construtor({
               {lateral ? <hr aria-hidden="true" /> : null}
               <button type="button" className={botaoDaVista} aria-label="Centrar a vista" title="Centrar" onClick={() => setEnquadrar((n) => n + 1)}><Scan className="h-5 w-5" aria-hidden="true" /></button>
               <button type="button" className={botaoDaVista} aria-label="Dar a volta ao edifício" title="Dar a volta" onClick={() => setGirar((n) => n + 1)}><Rotate3d className="h-5 w-5" aria-hidden="true" /></button>
+              <button type="button" className={botaoDaVista} aria-label="Modo foto: tirar uma imagem bonita do edifício" title="Modo foto" onClick={entrarNaFoto}><Camera className="h-5 w-5" aria-hidden="true" /></button>
               {c.pisos.length > 1 && !lateral ? (
                 <>
                   <button type="button" className={cn(botaoDaVista, "mt-2", !pisoDeCima && DESLIGADO)} aria-disabled={!pisoDeCima || undefined} aria-keyshortcuts="PageUp" aria-label={pisoDeCima ? `Subir para ${nomeDoPiso(pisoDeCima)}` : "Já está no piso mais alto"} title={pisoDeCima ? `Subir: ${nomeDoPiso(pisoDeCima)} (Page Up)` : "Piso mais alto"} onClick={() => mudarDeAndar("cima")}><ChevronUp className="h-5 w-5" aria-hidden="true" /></button>
@@ -1701,6 +1783,23 @@ export function Construtor({
                 </>
               ) : null}
             </div>
+            {foto ? (
+              <ModoFoto
+                nome={nomeEdificio} estrelas={saude?.estrelas ?? 0} dia={`${diaPorExtenso(hoje)} de ${hoje.slice(0, 4)}`} hoje={hoje}
+                molduras={col.pecas.filter((x) => x.tipo === "moldura")}
+                noite={noite} aoNoite={() => { setNoite((v) => !v); tocar("escolher"); }}
+                pessoas={aViver}
+                aoPessoas={() => {
+                  // com o telhado à vista as pessoas ficavam escondidas lá dentro: tira-se o telhado
+                  if (!aViver) { setAgora(new Date()); setDiaSimulado(true); setVerTelhado(false); }
+                  setAViver((v) => !v);
+                  tocar("escolher");
+                }}
+                capturar={() => captura.current?.() ?? null}
+                aoSair={() => setFoto(false)}
+                aoFoto={() => tocar("pousar")}
+              />
+            ) : null}
           </div>
 
           {/* por cima da cena (a cena não muda de tamanho, por isso nada salta): o catálogo em gaveta, a barra da mão, ou o que está
@@ -1712,6 +1811,7 @@ export function Construtor({
               chao={chaoPintar} aoChao={(x) => { setChaoPintar(x); tocar("escolher"); }}
               aoFachada={pintarAFachada}
               contaGotas={contaGotas} aoContaGotas={() => setContaGotas((v) => !v)}
+              fechadas={fechadasParede} aoFechada={avisarFechada}
             />
           ) : (ferramenta === "porta" || ferramenta === "janela") && papel === "equipa" && !lateral ? (
             <Barra
@@ -1746,7 +1846,7 @@ export function Construtor({
               atalhos={atalhos}
             />
           ) : verTelhado && papel === "equipa" && !sel && ferramenta === "mao" && !lateral ? (
-            <BarraTelhado telhado={telhado} aoMudar={mudarTelhado} />
+            <BarraTelhado telhado={telhado} aoMudar={mudarTelhado} fechadas={fechadasTelha} aoFechada={avisarFechada} />
           ) : salaSel && podeMexer(papel, "sala", "mudar") && !lateral ? (
             <div className="absolute inset-x-0 bottom-0 z-30 max-h-[40%] overflow-y-auto overscroll-contain border-t border-border bg-card sm:inset-x-auto sm:bottom-auto sm:right-16 sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-80 sm:border">
               <PainelSala ambiente={ambientes.get(salaSel.id)} aoResolver={resolverFalta} acaoEquipamento={podeEquipamento ? (papel === "cliente" ? "Pedir" : "Juntar") : undefined} sala={salaSel} espacos={espacosDoPiso} ligados={espacosLigados} aoMudar={mudarOPiso} aoApagar={apagarSel} aoMobilar={papel === "equipa" ? mobilar : undefined} />

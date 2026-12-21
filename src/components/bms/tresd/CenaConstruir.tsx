@@ -140,6 +140,12 @@ export interface CenaConstruirProps {
   /** O edifício vivo (fase C): as salas com um equipamento com problema (as pessoas queixam-se), tudo em dia (corações), quanta
    * gente há à hora a que se vê, e os técnicos com check-in neste piso. */
   vivo?: { queixas: ReadonlyMap<string, Queixa>; coracoes: boolean; ocupacao: Ocupacao; tecnicos: readonly TecnicoNaCena[] };
+  /** O tema da época que se vê (coleção, fase D): luzes nas paredes e uma árvore na maior sala. */
+  tema?: "natal" | null;
+  /** O modo foto: a cena regista aqui a função que tira a imagem do que se vê agora (PNG em data URL, ou null). */
+  captura?: MutableRefObject<(() => string | null) | null>;
+  /** Sem a grelha de construção (o modo foto: a imagem fica limpa). */
+  semGrelha?: boolean;
   /** Uma sala acabou de subir de estrelas: «+★» a subir por cima dela (n muda a cada festa). */
   festaSala?: { salaId: string; estrelas: number; n: number } | null;
   /** Ferramenta Pintar: um toque numa face de parede (ou, sem face, no chão: o ponto). */
@@ -333,6 +339,78 @@ function GenteAViver({ r, piso, ambientes, vivo }: { r: Recursos; piso: PisoC; a
 /** Quantas luzes de noite, no máximo (cada uma pesa em todos os materiais): as salas maiores primeiro, depois os candeeiros. */
 const MAX_LUZES_SALA = 8, MAX_LUZES_CANDEEIRO = 6;
 /** De noite: uma luz quente no teto de cada sala e uma em cada candeeiro (até aos limites); as janelas ficam a brilhar. */
+/** As cores das luzes de Natal (vão rodando, devagar: pisca sem cansar nem gastar bateria). */
+const CORES_NATAL = ["#FF4D4D", "#FFD447", "#4DD86C", "#5AA9FF", "#FFFFFF"].map((c) => new THREE.Color(c));
+const ESPACO_LUZES = 0.45;
+const MAX_LUZES_NATAL = 900;
+
+/** O tema de Natal: um fio de luzes no alto das paredes de cada sala (por fora) e uma árvore enfeitada na maior sala. */
+function TemaNatal({ piso, alt }: { piso: PisoC; alt: number }) {
+  const invalidate = useThree((s) => s.invalidate);
+  const malha = useRef<THREE.InstancedMesh>(null);
+  const pontos = useMemo(() => {
+    const res: [number, number][] = [];
+    for (const s of piso.salas) {
+      const cantos: [number, number][] = [[s.x, s.z], [s.x + s.larg, s.z], [s.x + s.larg, s.z + s.prof], [s.x, s.z + s.prof]];
+      for (let k = 0; k < 4; k++) {
+        const [ax, az] = cantos[k]!, [bx, bz] = cantos[(k + 1) % 4]!;
+        const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / ESPACO_LUZES));
+        for (let i = 0; i < n && res.length < MAX_LUZES_NATAL; i++) res.push([ax + ((bx - ax) * i) / n, az + ((bz - az) * i) / n]);
+      }
+    }
+    return res;
+  }, [piso.salas]);
+  const y = Math.max(0.35, alt) + 0.06;
+  // as posições: uma vez; as cores: rodam de 0,8 em 0,8 s (sem movimento pedido pelo sistema, ficam paradas)
+  useLayoutEffect(() => {
+    const m = malha.current;
+    if (!m) return;
+    const o = new THREE.Object3D();
+    pontos.forEach(([x, z], i) => { o.position.set(x, y + (i % 2 ? -0.05 : 0), z); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, CORES_NATAL[i % CORES_NATAL.length]!); });
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    invalidate();
+  }, [pontos, y, invalidate]);
+  useEffect(() => {
+    if (semMovimento()) return;
+    let passo = 0;
+    const t = setInterval(() => {
+      const m = malha.current;
+      if (!m) return;
+      passo++;
+      for (let i = 0; i < pontos.length; i++) m.setColorAt(i, CORES_NATAL[(i + passo) % CORES_NATAL.length]!);
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      invalidate();
+    }, 800);
+    return () => clearInterval(t);
+  }, [pontos, invalidate]);
+  const maior = useMemo(() => [...piso.salas].sort((a, b) => b.larg * b.prof - a.larg * a.prof)[0] ?? null, [piso.salas]);
+  // a árvore num canto de trás da maior sala (não tapa a porta, que costuma ser à frente)
+  const arvore = maior ? { x: maior.x + Math.min(0.75, maior.larg / 3), z: maior.z + Math.min(0.75, maior.prof / 3) } : null;
+  return (
+    <group>
+      {pontos.length ? (
+        <instancedMesh key={pontos.length} ref={malha} args={[undefined, undefined, pontos.length]} frustumCulled={false}>
+          <sphereGeometry args={[0.055, 8, 6]} />
+          <meshBasicMaterial toneMapped={false} />
+        </instancedMesh>
+      ) : null}
+      {arvore ? (
+        <group position={[arvore.x, 0, arvore.z]}>
+          <mesh position={[0, 0.15, 0]} castShadow><cylinderGeometry args={[0.07, 0.09, 0.3, 8]} /><meshStandardMaterial color="#7A4B2A" roughness={0.9} /></mesh>
+          {[[0.55, 0.62, 0.55], [0.45, 0.5, 0.95], [0.32, 0.4, 1.3]].map(([raio, altura, yy], i) => (
+            <mesh key={i} position={[0, yy!, 0]} castShadow><coneGeometry args={[raio!, altura!, 10]} /><meshStandardMaterial color={i % 2 ? "#2F8F55" : "#26784A"} roughness={0.8} flatShading /></mesh>
+          ))}
+          <mesh position={[0, 1.58, 0]} rotation={[0, 0, Math.PI / 4]}><octahedronGeometry args={[0.11, 0]} /><meshBasicMaterial color="#FFD447" toneMapped={false} /></mesh>
+          {[[0.32, 0.55, 0.1, "#FF4D4D"], [-0.25, 0.7, 0.2, "#FFD447"], [0.05, 0.95, -0.3, "#5AA9FF"], [0.22, 1.08, 0.15, "#FF4D4D"], [-0.15, 1.25, -0.1, "#FFFFFF"], [-0.38, 0.5, -0.2, "#4DD86C"]].map(([x, yy, z, c], i) => (
+            <mesh key={`b${i}`} position={[x as number, yy as number, z as number]}><sphereGeometry args={[0.05, 10, 8]} /><meshStandardMaterial color={c as string} emissive={c as string} emissiveIntensity={0.35} roughness={0.3} /></mesh>
+          ))}
+        </group>
+      ) : null}
+    </group>
+  );
+}
+
 function LuzesDaNoite({ r, piso, alt }: { r: Recursos; piso: PisoC; alt: number }) {
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
@@ -737,6 +815,29 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
   useEffect(() => () => matEspera.dispose(), [matEspera]);
 
   useEffect(() => { setPrevia(null); setPaira(null); }, [ferramenta, piso.nivel]);
+  // o modo foto: desenha já e lê a imagem no mesmo instante (sem preserveDrawingBuffer, o quadro ainda lá está)
+  const cenaThree = useThree((s) => s.scene);
+  const { captura } = props;
+  useEffect(() => {
+    if (!captura) return;
+    const tirar = () => {
+      // a foto sai com o dobro dos píxeis do ecrã (até 4096 de largura), para ficar nítida quando se partilha; depois volta tudo
+      const antes = gl.getPixelRatio(), largura = Math.max(1, gl.domElement.clientWidth);
+      const alvo = Math.min(Math.max(antes, 2), 4096 / largura);
+      try {
+        if (alvo > antes) gl.setPixelRatio(alvo);
+        gl.render(cenaThree, camera);
+        return gl.domElement.toDataURL("image/png");
+      } catch {
+        return null;
+      } finally {
+        if (gl.getPixelRatio() !== antes) { gl.setPixelRatio(antes); gl.render(cenaThree, camera); }
+      }
+    };
+    captura.current = tirar;
+    // só limpa se ainda for a sua (uma cena nova pode já ter posto a dela: recuperar o 3D, recarregar o código)
+    return () => { if (captura.current === tirar) captura.current = null; };
+  }, [captura, gl, cenaThree, camera]);
   useEffect(() => { invalidate(); });
 
   useEffect(() => {
@@ -1018,6 +1119,7 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
       {/* aspeto de jogo: o céu, o sol com sombras e o relvado (Ambiente.tsx) em vez do fundo liso e das luzes */}
       <Ambiente area={area} altura={5 - yChao} yChao={yChao + Y_RELVADO} noite={!!props.noite} />
       {props.noite ? <LuzesDaNoite r={r} piso={piso} alt={alt} /> : null}
+      {props.tema === "natal" ? <TemaNatal piso={piso} alt={props.verTelhado ? ALTURAS_PAREDE.cima : alt} /> : null}
       {props.aViver && !props.verTelhado ? <GenteAViver r={r} piso={piso} ambientes={ambientes} vivo={props.vivo} /> : null}
       {props.festaSala && !props.verTelhado ? (() => {
         const s = piso.salas.find((x) => x.id === props.festaSala!.salaId);
@@ -1037,7 +1139,7 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
       ))}
 
       {/* a ver o edifício por fora, sem grelha (riscava as fachadas) */}
-      {props.verTelhado ? null : <Grelha area={areaGrelha} material={r.mat.linhaSuave} forte={r.mat.linhaForte} />}
+      {props.verTelhado || props.semGrelha ? null : <Grelha area={areaGrelha} material={r.mat.linhaSuave} forte={r.mat.linhaForte} />}
       {/* o contorno das salas do piso de referência: numa cave (o de cima não se vê); por cima do rés-do-chão o edifício já se vê inteiro */}
       {(andares.length ? [] : pisoAbaixo?.salas ?? []).map((s) => (
         <ContornoChao key={s.id} x0={s.x} z0={s.z} x1={s.x + s.larg} z1={s.z + s.prof} y={-0.008} material={r.mat.linhaPisoAbaixo} />

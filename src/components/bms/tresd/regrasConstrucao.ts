@@ -76,7 +76,7 @@ export const TINTA_POR_OMISSAO: IdTinta = "branco";
 export const corDaTinta = (id: IdTinta | undefined): string => TINTAS.find((t) => t.id === id)?.cor ?? TINTAS[0]!.cor;
 
 /** Os acabamentos com desenho (papel de parede, tijolo, pedra...): além da cor, levam uma textura. */
-export type IdPadrao = "tijolo" | "pedra" | "madeira" | "riscas" | "flores" | "azulejo" | "betao";
+export type IdPadrao = "tijolo" | "pedra" | "madeira" | "riscas" | "flores" | "azulejo" | "betao" | "azulejo_pt" | "marmore";
 export const PADROES: readonly { id: IdPadrao; nome: string; cor: string }[] = [
   { id: "tijolo", nome: "Tijolo", cor: "#B7664A" },
   { id: "pedra", nome: "Pedra", cor: "#B9B0A1" },
@@ -85,6 +85,9 @@ export const PADROES: readonly { id: IdPadrao; nome: string; cor: string }[] = [
   { id: "flores", nome: "Papel com flores", cor: "#EFD9CF" },
   { id: "azulejo", nome: "Azulejo", cor: "#D4E6EC" },
   { id: "betao", nome: "Betão", cor: "#B3B2AC" },
+  // da coleção (fase D): ganham-se com conquistas (regrasColecao)
+  { id: "azulejo_pt", nome: "Azulejo português", cor: "#2F5DA8" },
+  { id: "marmore", nome: "Mármore", cor: "#ECE9E3" },
 ];
 /** O acabamento de uma face de parede: uma tinta lisa ou um padrão. */
 export type IdAcab = IdTinta | IdPadrao;
@@ -100,7 +103,7 @@ export const COR_FORA = "#EEE6D6";
 
 /** O telhado do edifício (especificação 20: o 3D como jogo). Cobre o que não tem um piso por cima. */
 export type FormaTelhado = "duas_aguas" | "quatro_aguas" | "plano";
-export type IdTelha = "telha" | "ardosia" | "zinco" | "verde";
+export type IdTelha = "telha" | "ardosia" | "zinco" | "verde" | "cobre";
 export const FORMAS_TELHADO: readonly { id: FormaTelhado; nome: string }[] = [
   { id: "duas_aguas", nome: "Duas águas" },
   { id: "quatro_aguas", nome: "Quatro águas" },
@@ -111,7 +114,11 @@ export const TELHAS: readonly { id: IdTelha; nome: string; cor: string }[] = [
   { id: "ardosia", nome: "Ardósia", cor: "#4F5663" },
   { id: "zinco", nome: "Zinco", cor: "#9CA6B0" },
   { id: "verde", nome: "Verde", cor: "#5F805B" },
+  { id: "cobre", nome: "Cobre", cor: "#D9894A" },
 ];
+/** Os temas da época (coleção, fase D): enfeites só de ver, por cima do edifício. */
+export type IdTema = "natal";
+export const TEMAS: readonly { id: IdTema; nome: string }[] = [{ id: "natal", nome: "Natal" }];
 export interface TelhadoC { forma: FormaTelhado; cor: IdTelha }
 export const TELHADO_POR_OMISSAO: TelhadoC = { forma: "duas_aguas", cor: "telha" };
 export const corDaTelha = (id: IdTelha | undefined): string => TELHAS.find((t) => t.id === id)?.cor ?? TELHAS[0]!.cor;
@@ -164,6 +171,8 @@ export interface Construcao {
   telhado?: TelhadoC;
   /** O acabamento de fora de todas as paredes (sem ele, COR_FORA); cada face pode ter o seu (SalaC.fora). */
   fachada?: IdAcab;
+  /** O tema da época ligado (luzes e árvore de Natal): só se vê na época dele. */
+  tema?: IdTema;
 }
 /** Um retângulo no chão, em metros absolutos. */
 export interface Ret { x0: number; z0: number; x1: number; z1: number }
@@ -922,7 +931,11 @@ export function lerConstrucao(json: unknown): Construcao | null {
   if (!pisos.length) return null;
   const rotacoes = lerRotacoes((json as { rotacoes?: unknown }).rotacoes);
   const telhado = lerTelhado((json as { telhado?: unknown }).telhado), fachada = acabLido((json as { fachada?: unknown }).fachada);
-  return { v: VERSAO_CONSTRUCAO, pisos: ordenar(pisos), ...(rotacoes ? { rotacoes } : {}), ...(telhado ? { telhado } : {}), ...(fachada ? { fachada } : {}) };
+  const tema = TEMAS.find((t) => t.id === (json as { tema?: unknown }).tema)?.id ?? null;
+  return {
+    v: VERSAO_CONSTRUCAO, pisos: ordenar(pisos), ...(rotacoes ? { rotacoes } : {}), ...(telhado ? { telhado } : {}), ...(fachada ? { fachada } : {}),
+    ...(tema ? { tema } : {}),
+  };
 }
 
 /**

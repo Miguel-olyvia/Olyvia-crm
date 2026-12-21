@@ -288,8 +288,64 @@ function betao(c: Pincel, T: number, base: Rgb) {
   for (const x of [T / 4, (3 * T) / 4]) for (const y of [T / 4, (3 * T) / 4]) { c.beginPath(); c.arc(x, y, T / 90, 0, Math.PI * 2); c.fill(); }
 }
 
+/** Azulejo português (coleção): branco com o desenho em azul cobalto, quatro azulejos por repetição. */
+function azulejoPt(c: Pincel, T: number, base: Rgb) {
+  const n = 2, lado = T / n, junta = Math.max(2, T / 128);
+  c.fillStyle = "#E9EEF3";
+  c.fillRect(0, 0, T, T);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const x = i * lado + junta / 2, y = j * lado + junta / 2, l = lado - junta, cx = x + l / 2, cy = y + l / 2;
+    c.fillStyle = "#FBFCFD";
+    c.fillRect(x, y, l, l);
+    c.strokeStyle = css(base);
+    c.fillStyle = css(base);
+    c.lineWidth = l / 26;
+    // a moldura fina, a flor de quatro pétalas no meio e os quartos de círculo nos cantos (unem-se com os vizinhos)
+    c.strokeRect(x + l * 0.06, y + l * 0.06, l * 0.88, l * 0.88);
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 2;
+      c.beginPath();
+      c.ellipse(cx + Math.cos(a) * l * 0.16, cy + Math.sin(a) * l * 0.16, l * 0.15, l * 0.07, a, 0, Math.PI * 2);
+      c.fill();
+    }
+    c.fillStyle = "#FBFCFD";
+    c.beginPath(); c.arc(cx, cy, l * 0.05, 0, Math.PI * 2); c.fill();
+    c.fillStyle = css(base);
+    for (const [qx, qy] of [[x, y], [x + l, y], [x, y + l], [x + l, y + l]] as const) {
+      c.beginPath(); c.arc(qx, qy, l * 0.18, 0, Math.PI * 2); c.fill();
+    }
+    // o brilho da loiça
+    const g = c.createLinearGradient(x, y, x + l, y + l);
+    g.addColorStop(0, "rgba(255,255,255,0.35)");
+    g.addColorStop(0.5, "rgba(255,255,255,0)");
+    c.fillStyle = g;
+    c.fillRect(x, y, l, l);
+  }
+}
+
+/** Mármore (coleção): fundo claro com veios cinzentos finos, sem costura. */
+function marmore(c: Pincel, T: number, base: Rgb) {
+  const r = acaso(211);
+  c.fillStyle = css(base);
+  c.fillRect(0, 0, T, T);
+  manchas(c, T, r, 10, T / 3, tom(base, 1.04), tom(base, 0.93), 0.35);
+  c.lineCap = "round";
+  for (let v = 0; v < 7; v++) {
+    const x0 = r() * T, y0 = r() * T, dx = (r() - 0.3) * T * 0.9, dy = (r() - 0.5) * T * 0.9, larg = 0.6 + r() * 1.8;
+    const cor = css(tom(base, 0.62 + r() * 0.15), 0.55);
+    semCostura(T, (ox, oy) => {
+      c.strokeStyle = cor;
+      c.lineWidth = larg;
+      c.beginPath();
+      c.moveTo(x0 + ox, y0 + oy);
+      c.bezierCurveTo(x0 + ox + dx * 0.3, y0 + oy + dy * 0.8, x0 + ox + dx * 0.7, y0 + oy - dy * 0.2, x0 + ox + dx, y0 + oy + dy);
+      c.stroke();
+    });
+  }
+}
+
 /** Os metros que uma repetição de cada padrão de parede cobre. */
-export const LADRILHO_PAREDE: Record<IdPadrao, number> = { tijolo: 1.2, pedra: 1.5, madeira: 1.2, riscas: 0.9, flores: 0.8, azulejo: 0.6, betao: 2.4 };
+export const LADRILHO_PAREDE: Record<IdPadrao, number> = { tijolo: 1.2, pedra: 1.5, madeira: 1.2, riscas: 0.9, flores: 0.8, azulejo: 0.6, betao: 2.4, azulejo_pt: 0.6, marmore: 2 };
 const DESENHO_PAREDE: Record<IdPadrao, { T: number; fn: (c: Pincel, T: number, base: Rgb) => void }> = {
   tijolo: { T: 256, fn: tijolo },
   pedra: { T: 256, fn: pedra },
@@ -298,6 +354,8 @@ const DESENHO_PAREDE: Record<IdPadrao, { T: number; fn: (c: Pincel, T: number, b
   flores: { T: 256, fn: flores },
   azulejo: { T: 256, fn: azulejo },
   betao: { T: 256, fn: betao },
+  azulejo_pt: { T: 256, fn: azulejoPt },
+  marmore: { T: 512, fn: marmore },
 };
 
 /** As telhas, em cinzento claro (a cor do telhado vem por cima, nos vértices): uma repetição = 1 m. */

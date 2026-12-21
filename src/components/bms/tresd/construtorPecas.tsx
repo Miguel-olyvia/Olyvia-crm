@@ -1,6 +1,7 @@
 // BMLar Beta: as peças pequenas do ecrã do modo «Construir» (o botão das paredes, as amostras de tinta e de
 // chão, a ajuda dos atalhos). Leve: não importa three.
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { Lock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { chip, foco, rotulo } from "./construtorEstilos";
 import type { ModoParedes } from "./regrasConstrucao";
@@ -28,22 +29,31 @@ export function IconeParedes({ modo }: { modo: ModoParedes }) {
 }
 
 /** Uma fila de amostras de cor (tinta das paredes, chão): botões quadrados de 44 px, com o nome para quem não vê a cor. */
-export function Amostras<T extends string>({ nome, opcoes, valor, aoEscolher }: {
+export function Amostras<T extends string>({ nome, opcoes, valor, aoEscolher, fechadas, aoFechada }: {
   /** `fundo`: o desenho da amostra (um padrão em CSS), em vez da cor lisa. */
   nome: string; opcoes: readonly { id: T; nome: string; cor: string; fundo?: string }[]; valor: T; aoEscolher: (id: T) => void;
+  /** As da coleção ainda por ganhar (id → como se ganha): mostram o cadeado e, ao toque, dizem como se ganham. */
+  fechadas?: ReadonlyMap<string, string>;
+  aoFechada?: (nome: string, comoGanhar: string) => void;
 }) {
   return (
     <div role="group" aria-label={nome}>
       <p className={rotulo}>{nome}: <span className="normal-case tracking-normal text-foreground">{opcoes.find((o) => o.id === valor)?.nome ?? ""}</span></p>
       <div className="mt-1 flex flex-wrap gap-1.5">
-        {opcoes.map((o) => (
-          <button
-            key={o.id} type="button" aria-label={`${nome}: ${o.nome}`} aria-pressed={valor === o.id} title={o.nome} onClick={() => aoEscolher(o.id)}
-            className={cn("h-11 w-11 shrink-0 border-2 p-1 transition-transform active:scale-90 motion-reduce:transition-none", foco, valor === o.id ? "border-primary" : "border-transparent hover:border-foreground/40")}
-          >
-            <span className="block h-full w-full border border-foreground/25" style={{ background: o.fundo ?? o.cor }} aria-hidden="true" />
-          </button>
-        ))}
+        {opcoes.map((o) => {
+          const fechada = valor !== o.id ? fechadas?.get(o.id) : undefined;
+          return (
+            <button
+              key={o.id} type="button" aria-label={fechada ? `${nome}: ${o.nome}, da coleção, fechada. ${fechada}` : `${nome}: ${o.nome}`} aria-pressed={valor === o.id}
+              aria-disabled={fechada ? true : undefined} title={fechada ? `${o.nome}: ${fechada}` : o.nome}
+              onClick={() => (fechada ? aoFechada?.(o.nome, fechada) : aoEscolher(o.id))}
+              className={cn("relative h-11 w-11 shrink-0 border-2 p-1 transition-transform active:scale-90 motion-reduce:transition-none", foco, valor === o.id ? "border-primary" : "border-transparent hover:border-foreground/40")}
+            >
+              <span className={cn("block h-full w-full border border-foreground/25", fechada && "opacity-45 grayscale")} style={{ background: o.fundo ?? o.cor }} aria-hidden="true" />
+              {fechada ? <span className="absolute inset-0 grid place-items-center" aria-hidden="true"><span className="grid h-5 w-5 place-items-center rounded-full bg-background/95"><Lock className="h-3 w-3" /></span></span> : null}
+            </button>
+          );
+        })}
       </div>
     </div>
   );

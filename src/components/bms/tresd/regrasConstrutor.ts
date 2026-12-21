@@ -81,6 +81,7 @@ export function soMudouOPermitido(inicial: Construcao, nova: Construcao): boolea
   if (porNivel.size !== nova.pisos.length) return false;
   // o telhado e a fachada são da equipa
   if (JSON.stringify(inicial.telhado ?? null) !== JSON.stringify(nova.telhado ?? null) || (inicial.fachada ?? null) !== (nova.fachada ?? null)) return false;
+  if ((inicial.tema ?? null) !== (nova.tema ?? null)) return false;
   return inicial.pisos.every((a) => {
     const b = porNivel.get(a.nivel);
     return !!b && mesmasPecas(a.salas, b.salas) && mesmasPecas(a.paredes, b.paredes) && mesmasPecas(a.aberturas, b.aberturas) && mesmasPecas(a.ligacoes, b.ligacoes);

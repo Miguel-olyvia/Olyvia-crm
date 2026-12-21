@@ -70,6 +70,7 @@ export default function ConstruirEdificio({ edificioId, nomeEdificio, ativos, gr
   return (
     <Construtor
       nomeEdificio={nomeEdificio}
+      edificioId={edificioId}
       ativos={ativos}
       inicial={partidaFixa}
       aviso={aviso}

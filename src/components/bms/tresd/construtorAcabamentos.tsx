@@ -15,13 +15,19 @@ const FUNDO_PADRAO: Partial<Record<IdAcab, string>> = {
   flores: "radial-gradient(circle, #D9A48F 0 18%, transparent 20%) 0 0 / 10px 10px, #F6E9E3",
   azulejo: "repeating-linear-gradient(0deg, #FFFFFF 0 1px, transparent 1px 8px), repeating-linear-gradient(90deg, #FFFFFF 0 1px, transparent 1px 8px), #BFDCE5",
   betao: "radial-gradient(circle at 25% 25%, #7F7E79 0 6%, transparent 7%), radial-gradient(circle at 75% 75%, #7F7E79 0 6%, transparent 7%), #B3B2AC",
+  // da coleção (regrasColecao): fechadas até se ganharem
+  azulejo_pt: "radial-gradient(circle, #2F5DA8 0 20%, transparent 22%) 0 0 / 12px 12px, radial-gradient(circle, #2F5DA8 0 14%, transparent 16%) 6px 6px / 12px 12px, #F7F9FC",
+  marmore: "linear-gradient(135deg, transparent 44%, #A9A49C 46%, transparent 49%), linear-gradient(62deg, transparent 58%, #BDB8B0 60%, transparent 62%), #ECE9E3",
 };
 const OPCOES_PAREDE = ACABAMENTOS_PAREDE.map((a) => ({ ...a, fundo: FUNDO_PADRAO[a.id] }));
 
 export type ModoPintar = "paredes" | "chao";
 
 /** A barra da ferramenta Pintar: o que se pinta (paredes ou chão) e com quê; e a fachada toda de uma vez. */
-export function BarraPintar({ modo, aoModo, acab, aoAcab, chao, aoChao, aoFachada, contaGotas, aoContaGotas, naDoca = false }: {
+export function BarraPintar({ modo, aoModo, acab, aoAcab, chao, aoChao, aoFachada, contaGotas, aoContaGotas, naDoca = false, fechadas, aoFechada }: {
+  /** As peças da coleção ainda por ganhar (id → como se ganha). */
+  fechadas?: ReadonlyMap<string, string>;
+  aoFechada?: (nome: string, comoGanhar: string) => void;
   /** No painel de construção de baixo (em colunas, sem moldura por cima da cena). */
   naDoca?: boolean;
   modo: ModoPintar; aoModo: (m: ModoPintar) => void;
@@ -45,7 +51,7 @@ export function BarraPintar({ modo, aoModo, acab, aoAcab, chao, aoChao, aoFachad
       {naDoca ? null : (
         <div className="mt-2">
           {modo === "paredes"
-            ? <Amostras nome="Tinta ou papel" opcoes={OPCOES_PAREDE} valor={acab} aoEscolher={aoAcab} />
+            ? <Amostras nome="Tinta ou papel" opcoes={OPCOES_PAREDE} valor={acab} aoEscolher={aoAcab} fechadas={fechadas} aoFechada={aoFechada} />
             : <Amostras nome="Chão" opcoes={CHAOS} valor={chao} aoEscolher={aoChao} />}
         </div>
       )}
@@ -63,7 +69,7 @@ export function BarraPintar({ modo, aoModo, acab, aoAcab, chao, aoChao, aoFachad
       {naDoca ? (
         <div className="min-w-0 flex-1 border-l border-border pl-4">
           {modo === "paredes"
-            ? <Amostras nome="Tinta ou papel" opcoes={OPCOES_PAREDE} valor={acab} aoEscolher={aoAcab} />
+            ? <Amostras nome="Tinta ou papel" opcoes={OPCOES_PAREDE} valor={acab} aoEscolher={aoAcab} fechadas={fechadas} aoFechada={aoFechada} />
             : <Amostras nome="Chão" opcoes={CHAOS} valor={chao} aoEscolher={aoChao} />}
         </div>
       ) : null}
@@ -72,7 +78,10 @@ export function BarraPintar({ modo, aoModo, acab, aoAcab, chao, aoChao, aoFachad
 }
 
 /** A barra do telhado (equipa, com o telhado à vista): a forma e a cor. */
-export function BarraTelhado({ telhado, aoMudar, naDoca = false }: { telhado: TelhadoC; aoMudar: (t: TelhadoC) => void; naDoca?: boolean }) {
+export function BarraTelhado({ telhado, aoMudar, naDoca = false, fechadas, aoFechada }: {
+  telhado: TelhadoC; aoMudar: (t: TelhadoC) => void; naDoca?: boolean;
+  fechadas?: ReadonlyMap<string, string>; aoFechada?: (nome: string, comoGanhar: string) => void;
+}) {
   return (
     <div role="group" aria-label="Telhado" className={naDoca ? "h-full overflow-y-auto p-2.5" : "absolute inset-x-0 bottom-0 z-30 max-h-[45%] overflow-y-auto overscroll-contain border-t border-border bg-card p-2 sm:inset-x-auto sm:bottom-auto sm:right-16 sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-80 sm:border sm:p-3"}>
       <p className={cn(rotulo, "flex items-center gap-1.5")}><Home className="h-3.5 w-3.5" aria-hidden="true" />Telhado</p>
@@ -82,7 +91,7 @@ export function BarraTelhado({ telhado, aoMudar, naDoca = false }: { telhado: Te
         ))}
       </div>
       <div className="mt-2">
-        <Amostras nome="Cor" opcoes={TELHAS} valor={telhado.cor} aoEscolher={(cor: IdTelha) => aoMudar({ ...telhado, cor })} />
+        <Amostras nome="Cor" opcoes={TELHAS} valor={telhado.cor} aoEscolher={(cor: IdTelha) => aoMudar({ ...telhado, cor })} fechadas={fechadas} aoFechada={aoFechada} />
       </div>
     </div>
   );
