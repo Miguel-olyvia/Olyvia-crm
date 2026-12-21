@@ -140,8 +140,10 @@ export interface ParedeC {
 }
 export type TipoAbertura = "porta" | "janela";
 /** Uma porta ou uma janela: um ponto (o centro) em cima de uma parede. */
-export interface AberturaC { id: string; tipo: TipoAbertura; x: number; z: number }
-export interface ObjetoC { id: string; modelo: string; x: number; z: number; rot: Rot }
+/** Uma porta ou uma janela. `estilo`: o aspeto (regrasVariantes: madeira, vidro…; sem ele, o de omissão). */
+export interface AberturaC { id: string; tipo: TipoAbertura; x: number; z: number; estilo?: string }
+/** Um objeto do catálogo. `cor`: a variante de cor (regrasVariantes.CORES_OBJETO; sem ela, a do modelo). */
+export interface ObjetoC { id: string; modelo: string; x: number; z: number; rot: Rot; cor?: IdCorObjeto }
 /** O que liga um piso ao de cima: escada ou elevador. Fica no piso de BAIXO; no de cima abre um buraco no chão com a mesma pegada. */
 export type TipoLigacao = "escada" | "elevador";
 /** (x, z) é o centro. Com rot 0 a escada sobe para z positivo (entra-se pelo lado de z menor). */
@@ -185,6 +187,7 @@ export function novoId(prefixo: string): string {
 
 export * from "./catalogo";
 import { modeloPorId } from "./catalogo";
+import { eCorObjeto, estiloLido, type IdCorObjeto } from "./regrasVariantes";
 
 /** A pegada do objeto no chão, já rodado. */
 export function pegadaDoObjeto(o: Pick<ObjetoC, "modelo" | "rot">): { larg: number; prof: number; alt: number } {
@@ -549,10 +552,11 @@ function tirarContorno(paredes: readonly ParedeC[], s: Pick<SalaC, "x" | "z" | "
   return out;
 }
 
-export function novaAbertura(p: PisoC, tipo: TipoAbertura, x: number, z: number): AberturaC | null {
+export function novaAbertura(p: PisoC, tipo: TipoAbertura, x: number, z: number, estilo?: string | null): AberturaC | null {
   if (p.aberturas.length >= LIMITES.aberturas) return null;
   const onde = encaixarAbertura(p, tipo, x, z);
-  return onde ? { id: novoId("a"), tipo, ...onde } : null;
+  const e = estiloLido(tipo, estilo);
+  return onde ? { id: novoId("a"), tipo, ...onde, ...(e ? { estilo: e } : {}) } : null;
 }
 
 export function novoObjeto(p: PisoC, modelo: string, x: number, z: number, rot: Rot): ObjetoC | null {
@@ -621,6 +625,45 @@ export function moverItem(p: PisoC, ref: ItemRef, x: number, z: number): PisoC {
 export function redimensionarSala(p: PisoC, id: string, larg: number, prof: number): PisoC {
   const l = entre(encaixar(larg), LADO_SALA_MIN, LADO_SALA_MAX), f = entre(encaixar(prof), LADO_SALA_MIN, LADO_SALA_MAX);
   return limparAberturas({ ...p, salas: p.salas.map((s) => (s.id === id ? { ...s, larg: l, prof: f } : s)) });
+}
+
+/** Os quatro lados de uma sala: trás, direita, frente, esquerda (como regrasAcabamentos.ladosDaSala, que importa daqui). */
+function ladosRet(s: Pick<SalaC, "x" | "z" | "larg" | "prof">): Segmento[] {
+  const x0 = s.x, z0 = s.z, x1 = s.x + s.larg, z1 = s.z + s.prof;
+  return [
+    { x1: x0, z1: z0, x2: x1, z2: z0 }, { x1: x1, z1: z0, x2: x1, z2: z1 },
+    { x1: x1, z1: z1, x2: x0, z2: z1 }, { x1: x0, z1: z1, x2: x0, z2: z0 },
+  ] as Segmento[];
+}
+
+/**
+ * Puxa um lado de uma sala para outro sítio (como puxar a parede nos jogos de construção): `lado` 0 atrás (z menor), 1 à direita
+ * (x maior), 2 à frente (z maior), 3 à esquerda (x menor); `valor` é a coordenada nova desse lado (encaixa na grelha). O lado oposto
+ * fica; a sala não fica mais pequena do que o mínimo nem maior do que o máximo. As portas e as janelas da parede puxada vão com ela.
+ * Devolve o mesmo piso se nada muda.
+ */
+export function puxarSala(p: PisoC, id: string, lado: 0 | 1 | 2 | 3, valor: number): PisoC {
+  const s = p.salas.find((i) => i.id === id);
+  if (!s) return p;
+  const v = encaixar(valor);
+  let { x, z, larg, prof } = s;
+  if (lado === 1) larg = entre(v - s.x, LADO_SALA_MIN, LADO_SALA_MAX);
+  else if (lado === 3) { const fim = s.x + s.larg; larg = entre(fim - v, LADO_SALA_MIN, LADO_SALA_MAX); x = arred(fim - larg); }
+  else if (lado === 2) prof = entre(v - s.z, LADO_SALA_MIN, LADO_SALA_MAX);
+  else { const fim = s.z + s.prof; prof = entre(fim - v, LADO_SALA_MIN, LADO_SALA_MAX); z = arred(fim - prof); }
+  if (x === s.x && z === s.z && larg === s.larg && prof === s.prof) return p;
+  // a parede que se puxa e quanto anda
+  const antes = ladosRet(s)[lado]!, depois = ladosRet({ x, z, larg, prof })[lado]!;
+  const dx = lado === 1 || lado === 3 ? depois.x1 - antes.x1 : 0, dz = lado === 0 || lado === 2 ? depois.z1 - antes.z1 : 0;
+  const nova = { ...s, x, z, larg, prof };
+  const aberturas = p.aberturas.map((a) => {
+    if (!naLinha(antes, a)) return a;
+    // fica na parede nova, sem sair das pontas dela
+    const nx = arred(entre(a.x + dx, Math.min(depois.x1, depois.x2), Math.max(depois.x1, depois.x2)));
+    const nz = arred(entre(a.z + dz, Math.min(depois.z1, depois.z2), Math.max(depois.z1, depois.z2)));
+    return { ...a, x: nx, z: nz };
+  });
+  return limparAberturas({ ...p, salas: p.salas.map((i) => (i.id === id ? nova : i)), aberturas });
 }
 
 export function mudarSala(p: PisoC, id: string, dados: Partial<Pick<SalaC, "nome" | "chao" | "ativoId">>): PisoC {
@@ -859,12 +902,13 @@ export function lerConstrucao(json: unknown): Construcao | null {
     for (const a of lista(bruto.aberturas, LIMITES.aberturas)) {
       const i = id(a.id), x = num(a.x), z = num(a.z);
       if (!i || x == null || z == null || (a.tipo !== "porta" && a.tipo !== "janela")) continue;
-      piso.aberturas.push({ id: i, tipo: a.tipo, x, z });
+      const estilo = estiloLido(a.tipo, a.estilo);
+      piso.aberturas.push({ id: i, tipo: a.tipo, x, z, ...(estilo ? { estilo } : {}) });
     }
     for (const o of lista(bruto.objetos, LIMITES.objetos)) {
       const i = id(o.id), x = num(o.x), z = num(o.z), modelo = texto(o.modelo, 40);
       if (!i || x == null || z == null || !modelo || !modeloPorId(modelo)) continue;
-      piso.objetos.push({ id: i, modelo, x, z, rot: rotLida(o.rot) });
+      piso.objetos.push({ id: i, modelo, x, z, rot: rotLida(o.rot), ...(eCorObjeto(o.cor) ? { cor: o.cor } : {}) });
     }
     for (const l of lista(bruto.ligacoes, MAX_LIGACOES)) {
       const i = id(l.id), x = num(l.x), z = num(l.z);

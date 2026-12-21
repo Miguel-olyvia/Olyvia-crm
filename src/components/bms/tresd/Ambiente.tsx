@@ -30,13 +30,18 @@ export interface AmbienteProps {
   yChao?: number;
   /** Sem relvado (por exemplo com o modelo do levantamento, que traz o seu chão). */
   semChao?: boolean;
+  /** De noite: céu escuro, luar frio e fraco (as luzes de dentro são de quem chama). */
+  noite?: boolean;
 }
+
+/** O céu de noite (um azul muito escuro) e as luzes do luar. */
+const NOITE = { ceu: "#131A31", ceuCor: "#56689A", chaoCor: "#1B1F2E", ceuForca: 0.5, lua: "#A9BCFF", luaForca: 0.4 };
 
 const CANTO = new THREE.Vector3();
 const EIXOS = new THREE.Matrix4();
 const EX = new THREE.Vector3(), EY = new THREE.Vector3(), EZ = new THREE.Vector3();
 
-export function Ambiente({ area, sombras = true, altura = 4, yChao = Y_RELVADO, semChao = false }: AmbienteProps) {
+export function Ambiente({ area, sombras = true, altura = 4, yChao = Y_RELVADO, semChao = false, noite = false }: AmbienteProps) {
   const gl = useThree((s) => s.gl);
   const invalidate = useThree((s) => s.invalidate);
   const tamanho = useThree((s) => s.size);
@@ -100,10 +105,12 @@ export function Ambiente({ area, sombras = true, altura = 4, yChao = Y_RELVADO, 
 
   return (
     <>
-      {rec.ceu ? <primitive attach="background" object={rec.ceu} /> : <color attach="background" args={[CEU.baixo]} />}
-      <hemisphereLight args={["#FFFFFF", "#E4D2B0", 1.75]} />
+      {noite ? <color attach="background" args={[NOITE.ceu]} /> : rec.ceu ? <primitive attach="background" object={rec.ceu} /> : <color attach="background" args={[CEU.baixo]} />}
+      {noite
+        ? <hemisphereLight key="noite" args={[NOITE.ceuCor, NOITE.chaoCor, NOITE.ceuForca]} />
+        : <hemisphereLight key="dia" args={["#FFFFFF", "#E4D2B0", 1.75]} />}
       <directionalLight
-        ref={sol} color="#FFF2DC" intensity={1.75} castShadow={sombras}
+        ref={sol} color={noite ? NOITE.lua : "#FFF2DC"} intensity={noite ? NOITE.luaForca : 1.75} castShadow={sombras}
         shadow-mapSize-width={mapa} shadow-mapSize-height={mapa} shadow-bias={-0.0004} shadow-normalBias={0.035}
       />
       {semChao ? null : (

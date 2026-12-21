@@ -90,7 +90,60 @@ function translucido(m: THREE.Material, opacidade: number): THREE.Material {
   return t;
 }
 
+// As cores (variantes): o material principal do modelo (o que cobre mais área) com outra cor; uma cópia por material e por cor.
+const PRINCIPAL = new WeakMap<THREE.Object3D, THREE.Material | null>();
+const PA = new THREE.Vector3(), PB = new THREE.Vector3(), PC = new THREE.Vector3();
+/** O material que cobre mais área num modelo (o estofo do sofá, o tampo da mesa). Conta-se uma vez por ficheiro. */
+function materialPrincipal(cena: THREE.Object3D): THREE.Material | null {
+  if (PRINCIPAL.has(cena)) return PRINCIPAL.get(cena) ?? null;
+  const area = new Map<THREE.Material, number>();
+  cena.traverse((o) => {
+    const malha = o as THREE.Mesh;
+    if (!malha.isMesh) return;
+    const g = malha.geometry, pos = g.getAttribute("position"), idx = g.getIndex();
+    if (!pos) return;
+    const mats = Array.isArray(malha.material) ? malha.material : [malha.material];
+    const grupos = g.groups.length ? g.groups : [{ start: 0, count: idx ? idx.count : pos.count, materialIndex: 0 }];
+    for (const gr of grupos) {
+      const mat = mats[gr.materialIndex ?? 0];
+      if (!mat) continue;
+      let s = 0;
+      const fim = Math.min(gr.start + gr.count, idx ? idx.count : pos.count);
+      for (let i = gr.start; i + 2 < fim; i += 3) {
+        PA.fromBufferAttribute(pos, idx ? idx.getX(i) : i);
+        PB.fromBufferAttribute(pos, idx ? idx.getX(i + 1) : i + 1).sub(PA);
+        PC.fromBufferAttribute(pos, idx ? idx.getX(i + 2) : i + 2).sub(PA);
+        s += PB.cross(PC).length() / 2;
+      }
+      area.set(mat, (area.get(mat) ?? 0) + s);
+    }
+  });
+  let melhor: THREE.Material | null = null, max = 0;
+  area.forEach((s, m) => { if (s > max) { max = s; melhor = m; } });
+  PRINCIPAL.set(cena, melhor);
+  return melhor;
+}
+const tingidos = new WeakMap<THREE.Material, Map<string, THREE.Material>>();
+/** O material com outra cor. Com textura (os ficheiros de atlas), a cor tinge-a; sem textura, passa a ser a cor. */
+function tingido(m: THREE.Material, cor: string): THREE.Material {
+  const comCor = m as THREE.MeshStandardMaterial;
+  if (!comCor.color) return m;
+  let porCor = tingidos.get(m);
+  if (!porCor) { porCor = new Map(); tingidos.set(m, porCor); }
+  let t = porCor.get(cor);
+  if (!t) {
+    const novo = comCor.clone();
+    if (novo.map) novo.color.set("#FFFFFF").lerp(new THREE.Color(cor), 0.7);
+    else novo.color.set(cor);
+    t = novo;
+    porCor.set(cor, t);
+  }
+  return t;
+}
+
 export interface PropsPecaGlb {
+  /** A variante de cor (hex): pinta o material principal. */
+  cor?: string | null;
   modelo: ModeloGlb;
   fantasma?: "cabe" | "naoCabe" | null;
   sombra?: boolean;
@@ -101,7 +154,7 @@ export interface PropsPecaGlb {
  * Um modelo em ficheiro, centrado na origem, assente em y = 0 e com a frente para z positivo (rot 0), já à escala do mundo.
  * Suspende enquanto o ficheiro carrega: quem chama embrulha em <Suspense> (e em <ReservaGlb> para o caso de falhar).
  */
-export function PecaGlb({ modelo, fantasma = null, sombra = false, opacidade = 1 }: PropsPecaGlb): JSX.Element {
+export function PecaGlb({ modelo, fantasma = null, sombra = false, opacidade = 1, cor = null }: PropsPecaGlb): JSX.Element {
   const { scene } = useFicheiroGlb(modelo.ficheiro);
   const invalidate = useThree((s) => s.invalidate);
   const clone = useMemo(() => {
@@ -117,13 +170,17 @@ export function PecaGlb({ modelo, fantasma = null, sombra = false, opacidade = 1
       if (!malha.isMesh) return;
       let original = materialOriginal.get(malha);
       if (!original) { original = malha.material; materialOriginal.set(malha, original); }
-      const escolher = (m: THREE.Material) => (fantasma ? FANTASMA[fantasma] : opacidade < 1 ? translucido(m, opacidade) : m);
+      const principal = cor ? materialPrincipal(scene) : null;
+      const escolher = (m0: THREE.Material) => {
+        const m = cor && m0 === principal ? tingido(m0, cor) : m0;
+        return fantasma ? FANTASMA[fantasma] : opacidade < 1 ? translucido(m, opacidade) : m;
+      };
       malha.material = Array.isArray(original) ? original.map(escolher) : escolher(original);
       malha.castShadow = sombra && !fantasma;
       malha.receiveShadow = sombra && !fantasma;
     });
     invalidate();
-  }, [clone, fantasma, sombra, opacidade, invalidate]);
+  }, [clone, scene, fantasma, sombra, opacidade, cor, invalidate]);
 
   return (
     <group rotation={[0, modelo.rotY * GRAUS, 0]} scale={modelo.escala}>

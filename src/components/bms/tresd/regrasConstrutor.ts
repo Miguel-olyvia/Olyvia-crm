@@ -3,6 +3,7 @@
 // ecrã precisa por cima dele: quem pode mexer em quê (equipa ou cliente), onde pousa o que está na mão, se o que se arrastou cabe
 // onde ficou, o que o cliente pode gravar, as dicas e os contadores.
 import { FORMAS_PEDIVEIS } from "../jogo/regrasAlteracoes";
+import type { IdCorObjeto } from "./regrasVariantes";
 import {
   LIMITES, MAX_LIGACOES, MODELOS, TINTA_POR_OMISSAO, cabeLigacao, cabeNoPiso, cabeOcupante, encaixar, encostarObjeto, modeloDoAtivo, sentarJunto, modeloPorId, nomeDoNivel, novoId,
   pegadaDaLigacao, pisosSemLigacao, temConteudo,
@@ -144,7 +145,7 @@ export function cabeOAtivo(p: PisoC, o: Ocupante, ocupantes: readonly Ocupante[]
 
 /** O que está «na mão», pronto a pousar: um objeto do catálogo, um equipamento novo (com o modelo que o desenha) ou uma ligação. */
 export type NaMao =
-  | { tipo: "objeto"; modelo: string }
+  | { tipo: "objeto"; modelo: string; cor?: IdCorObjeto }
   | { tipo: "equipamento"; modelo: string }
   | { tipo: "ligacao"; qual: TipoLigacao };
 /** Onde fica de facto o que está na mão, e se cabe. `encostado`: colou-se a uma parede e virou-se sozinho (a rotação manual não conta). */
@@ -186,9 +187,9 @@ export function sitioLivrePerto(p: PisoC, mao: NaMao, x: number, z: number, rot:
 }
 
 /** O objeto que nasce de um pouso (as coordenadas são as do pouso: um objeto encostado à parede não volta a encaixar na grelha). */
-export function objetoPousado(p: PisoC, modelo: string, pouso: Pick<Pouso, "x" | "z" | "rot">): ObjetoC | null {
+export function objetoPousado(p: PisoC, modelo: string, pouso: Pick<Pouso, "x" | "z" | "rot">, cor?: IdCorObjeto | null): ObjetoC | null {
   if (p.objetos.length >= LIMITES.objetos || !modeloPorId(modelo)) return null;
-  return { id: novoId("o"), modelo, x: pouso.x, z: pouso.z, rot: pouso.rot };
+  return { id: novoId("o"), modelo, x: pouso.x, z: pouso.z, rot: pouso.rot, ...(cor ? { cor } : {}) };
 }
 
 /** Muda um objeto de sítio como se pousa: na grelha fina e, se for dos que se encostam, colado à parede e virado por ela. */

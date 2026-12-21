@@ -6,7 +6,7 @@ import { ArrowUpDown, Check, Crosshair, LayoutGrid, Minus, Plus, RotateCw, Spark
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { MiniaturaModelo } from "./Miniatura";
-import { botaoAcao, botaoIcone, chip, foco, rotulo } from "./construtorEstilos";
+import { botaoAcao, botaoIcone, chip, filaQueRola, foco, rotulo } from "./construtorEstilos";
 import { Amostras } from "./construtorPecas";
 import {
   CHAOS, GRELHA, TINTAS, TINTA_POR_OMISSAO, medidasDaSala, mudarSala, redimensionarSala,
@@ -18,10 +18,35 @@ import { SALAS_PRONTAS } from "./regrasSalasProntas";
 import { NEGOCIOS } from "./catalogoMenus";
 
 /** A moldura das barras de baixo: uma faixa por cima da cena, com o conteúdo numa linha que não parte nem sai do ecrã. */
-export function Barra({ children, rotuloDaBarra }: { children: ReactNode; rotuloDaBarra: string }) {
+export function Barra({ children, rotuloDaBarra, topo = null }: { children: ReactNode; rotuloDaBarra: string; topo?: ReactNode }) {
   return (
     <div role="group" aria-label={rotuloDaBarra} className="absolute inset-x-0 bottom-0 z-30 border-t border-border bg-card lg:inset-x-auto lg:bottom-3 lg:left-1/2 lg:w-max lg:max-w-[calc(100%-1.5rem)] lg:-translate-x-1/2 lg:border">
+      {topo ? <div className="border-b border-border px-2 pt-1.5">{topo}</div> : null}
       <div className="flex flex-wrap items-center gap-2 p-2 sm:flex-nowrap">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Uma fila de amostras (cores de um objeto, estilos de uma porta), como nos jogos: um quadrado por opção, com o nome da escolhida.
+ * No telemóvel a fila rola de lado.
+ */
+export function FilaDeAmostras<T extends string>({ nome, opcoes, valor, aoEscolher }: {
+  nome: string; opcoes: readonly { id: T; nome: string; cor: string }[]; valor: T; aoEscolher: (id: T) => void;
+}) {
+  return (
+    <div role="group" aria-label={nome}>
+      <p className="text-[11px] text-muted-foreground">{nome}: <span className="font-semibold text-foreground">{opcoes.find((o) => o.id === valor)?.nome ?? ""}</span></p>
+      <div className={cn("flex gap-1 pb-1.5", filaQueRola)}>
+        {opcoes.map((o) => (
+          <button
+            key={o.id} type="button" aria-label={`${nome}: ${o.nome}`} aria-pressed={valor === o.id} title={o.nome} onClick={() => aoEscolher(o.id)}
+            className={cn("h-11 w-11 shrink-0 border-2 p-1 transition-transform active:scale-90 motion-reduce:transition-none", foco, valor === o.id ? "border-primary" : "border-transparent hover:border-foreground/40")}
+          >
+            <span className="block h-full w-full rounded-full border border-foreground/25" style={{ background: o.cor }} aria-hidden="true" />
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

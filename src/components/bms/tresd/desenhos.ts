@@ -19,11 +19,12 @@ export const OMBRO = { x: 0.225, y: 1.02, z: 0 } as const;
 export const ALTURA_FIGURA = 1.5;
 
 /** O corpo de uma pessoa, sem o braço direito (esse desenha-se à parte, para poder acenar). */
-export function pecasDaFigura(tecnico: boolean): PecaDesenho[] {
-  const roupa = tecnico ? COLETE : CASACO;
+export function pecasDaFigura(tecnico: boolean, cores: { roupa?: string; calca?: string; cabelo?: string } = {}): PecaDesenho[] {
+  const roupa = tecnico ? COLETE : cores.roupa ?? CASACO;
+  const CALCA_ = cores.calca ?? CALCA, CABELO_ = cores.cabelo ?? CABELO;
   const pecas: PecaDesenho[] = [
     P("esf", -0.085, 0.03, 0, 0.13, 0.08, 0.22, SAPATO), P("esf", 0.085, 0.03, 0, 0.13, 0.08, 0.22, SAPATO),
-    P("cap", -0.085, 0, 0.04, 0.125, 0.54, 0.125, CALCA), P("cap", 0.085, 0, 0.04, 0.125, 0.54, 0.125, CALCA),
+    P("cap", -0.085, 0, 0.04, 0.125, 0.54, 0.125, CALCA_), P("cap", 0.085, 0, 0.04, 0.125, 0.54, 0.125, CALCA_),
     P("cap", 0, 0, 0.5, 0.37, 0.58, 0.27, roupa),
     P("cap", -OMBRO.x, 0, 0.55, 0.105, 0.48, 0.105, roupa), P("esf", -OMBRO.x, 0, 0.47, 0.1, 0.1, 0.1, PELE),
     P("esf", 0, 0, 1.1, 0.31, 0.32, 0.31, PELE),
@@ -35,14 +36,14 @@ export function pecasDaFigura(tecnico: boolean): PecaDesenho[] {
       P("esf", 0, -0.005, 1.26, 0.35, 0.24, 0.35, CAPACETE), P("cil", 0, 0.03, 1.335, 0.41, 0.025, 0.43, CAPACETE),
     );
   } else {
-    pecas.push(P("esf", 0, -0.025, 1.25, 0.325, 0.2, 0.33, CABELO), P("cap", 0, 0.105, 0.72, 0.1, 0.3, 0.08, CAMISA));
+    pecas.push(P("esf", 0, -0.025, 1.25, 0.325, 0.2, 0.33, CABELO_), P("cap", 0, 0.105, 0.72, 0.1, 0.3, 0.08, CAMISA));
   }
   return pecas;
 }
 
 /** O braço direito, pendurado do ombro (a origem é o ombro). */
-export function pecasDoBraco(tecnico: boolean): PecaDesenho[] {
-  return [P("cap", 0, 0, -0.47, 0.105, 0.48, 0.105, tecnico ? COLETE : CASACO), P("esf", 0, 0, -0.55, 0.1, 0.1, 0.1, PELE)];
+export function pecasDoBraco(tecnico: boolean, roupa?: string): PecaDesenho[] {
+  return [P("cap", 0, 0, -0.47, 0.105, 0.48, 0.105, tecnico ? COLETE : roupa ?? CASACO), P("esf", 0, 0, -0.55, 0.1, 0.1, 0.1, PELE)];
 }
 
 const ACO = "#D9DEE4", GRAFITE = "#2F333B", CINZA = "#8A919C", CLARO = "#F3F1EC", MADEIRA = "#CFA871", VERMELHO = "#E0392B";

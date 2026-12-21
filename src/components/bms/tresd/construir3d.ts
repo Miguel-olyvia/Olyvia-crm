@@ -10,6 +10,7 @@ import {
   type AberturaC, type IdAcab, type IdChao, type IdPadrao, type LigacaoC, type PisoC, type Ret, type SalaC, type TelhadoC,
 } from "./regrasConstrucao";
 import { LADRILHO, LADRILHO_PAREDE } from "./texturas";
+import { ESTILOS_JANELA, ESTILOS_PORTA } from "./regrasVariantes";
 
 /** A espessura com que as paredes se desenham (um nada mais do que a das regras: fica com mais corpo). */
 export const ESP_DESENHO = 0.12;
@@ -46,6 +47,20 @@ const CORRIMAO = cor("#8A6740");
 const ACO = cor("#D3D9E0");
 const ACO_PORTA = cor("#AEB7C2");
 const CHAO_CABINE = cor("#7E8794");
+
+/** As cores de cada estilo de porta e de janela (regrasVariantes). */
+const COR_FOLHA: Record<string, THREE.Color> = Object.fromEntries(ESTILOS_PORTA.map((e) => [e.id, cor(e.cor)]));
+const COR_CAIXILHO: Record<string, THREE.Color> = Object.fromEntries(ESTILOS_JANELA.map((e) => [e.id, cor(e.cor)]));
+/** O estilo da porta ou da janela mais perto de (x, z) (a que abriu aquele vão), ou null. */
+function estiloDoVao(aberturas: readonly AberturaC[], tipo: "porta" | "janela", x: number, z: number): string | null {
+  let melhor: AberturaC | null = null, d = 1.2;
+  for (const a of aberturas) {
+    if (a.tipo !== tipo) continue;
+    const dd = Math.hypot(a.x - x, a.z - z);
+    if (dd < d) { d = dd; melhor = a; }
+  }
+  return melhor?.estilo ?? null;
+}
 
 /** O cimo de uma parede e o rodapé: a cor da tinta, mais escura. */
 const maisEscura = (c: THREE.Color, f: number) => c.clone().multiplyScalar(f);
@@ -178,10 +193,18 @@ export function malhasDasParedes(piso: Esqueleto, altBase: number, realce: Realc
         if (alt <= PEITORIL + 0.1) continue;
         const cimo = Math.min(alt, ALT_VAO), fechada = alt >= ALT_VAO + 0.05;
         const y0 = PEITORIL + 0.04, h = cimo - y0 - (fechada ? 0.05 : 0);
+        const [jx, jz] = P(m, 0);
+        const estiloJ = estiloDoVao(piso.aberturas, "janela", jx, jz);
+        const caixilho = (estiloJ && COR_CAIXILHO[estiloJ]) || BRANCO;
         peca(op, m, 0, PEITORIL, larg + 0.06, 0.04, e + 0.07, BRANCO); // o peitoril
-        for (const s of [t.de + 0.025, t.ate - 0.025]) peca(op, s, 0, y0, 0.05, h, e * 0.75, BRANCO); // as ombreiras
-        peca(op, m, 0, y0, 0.035, h, 0.05, BRANCO); // o pinázio ao meio
-        if (fechada) { peca(op, m, 0, cimo - 0.05, larg, 0.05, e * 0.75, BRANCO); muro(t.de, t.ate, cimo, alt, false); }
+        for (const s of [t.de + 0.025, t.ate - 0.025]) peca(op, s, 0, y0, 0.05, h, e * 0.75, caixilho); // as ombreiras
+        peca(op, m, 0, y0, 0.035, h, 0.05, caixilho); // o pinázio ao meio
+        if (estiloJ === "quadricula") {
+          // a quadrícula: travessas a cada terço e mais dois pinázios
+          for (const f of [1 / 3, 2 / 3]) peca(op, m, 0, y0 + h * f, larg - 0.06, 0.03, 0.05, caixilho);
+          for (const f of [0.25, 0.75]) peca(op, t.de + larg * f, 0, y0, 0.03, h, 0.05, caixilho);
+        }
+        if (fechada) { peca(op, m, 0, cimo - 0.05, larg, 0.05, e * 0.75, caixilho); muro(t.de, t.ate, cimo, alt, false); }
         peca(vd, m, 0, y0, larg - 0.1, h, 0.03, VIDRO);
         continue;
       }
@@ -200,7 +223,21 @@ export function malhasDasParedes(piso: Esqueleto, altBase: number, realce: Realc
       const compFolha = larg - 0.1, angFolha = rasto ? ang + lado * ABRE : ang;
       const [hx, hz] = P(t.de + 0.05, 0);
       const altFolha = rasto ? alt : vao - (fechada ? 0.06 : 0) - 0.015;
-      op.caixa(hx + (Math.cos(angFolha) * compFolha) / 2, 0.015, hz + (Math.sin(angFolha) * compFolha) / 2, compFolha, altFolha, 0.045, angFolha, FOLHA, FOLHA_TOPO);
+      const estiloP = estiloDoVao(piso.aberturas, "porta", cx, cz);
+      const fx = hx + (Math.cos(angFolha) * compFolha) / 2, fz = hz + (Math.sin(angFolha) * compFolha) / 2;
+      if (estiloP === "vidro") {
+        // folha de vidro com um caixilho fino de metal à volta
+        vd.caixa(fx, 0.06, fz, compFolha - 0.08, altFolha - 0.1, 0.02, angFolha, VIDRO);
+        for (const d of [-1, 1]) op.caixa(fx + Math.cos(angFolha) * d * (compFolha / 2 - 0.02), 0.015, fz + Math.sin(angFolha) * d * (compFolha / 2 - 0.02), 0.04, altFolha, 0.045, angFolha, METAL);
+        for (const y of [0.015, 0.015 + altFolha - 0.05]) op.caixa(fx, y, fz, compFolha, 0.05, 0.045, angFolha, METAL);
+      } else {
+        const folha = (estiloP && COR_FOLHA[estiloP]) || FOLHA;
+        op.caixa(fx, 0.015, fz, compFolha, altFolha, 0.045, angFolha, folha, estiloP ? maisEscura(folha, 0.8) : FOLHA_TOPO);
+        if (estiloP === "metal" && altFolha > 1.1) {
+          // a porta corta-fogo: a barra antipânico e o óculo
+          for (const d of [-1, 1]) op.caixa(fx + dnx * d * 0.035, 1.0, fz + dnz * d * 0.035, compFolha * 0.75, 0.04, 0.03, angFolha, METAL);
+        }
+      }
       if (altFolha > 1.1) {
         // o puxador dos dois lados da folha fechada
         const px = hx + Math.cos(angFolha) * (compFolha - 0.1), pz = hz + Math.sin(angFolha) * (compFolha - 0.1);

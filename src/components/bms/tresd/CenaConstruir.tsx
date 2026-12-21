@@ -16,13 +16,16 @@ import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { ESP_DESENHO, anguloDaAbertura, malhaDasLigacoes } from "./construir3d";
 import { Malha } from "./geometrias";
+import { funcaoDoModelo } from "./catalogoMenus";
 import { Y_RELVADO } from "./Ambiente";
-import { Ambiente, Caixa, ContornoChao, Etiqueta, FormaEquipamento, Marcador, Moldura, ObjetoGenerico, PisoConstruido, useRecursos, type Recursos } from "./pecas3d";
+import { Ambiente, Caixa, ContornoChao, Etiqueta, Figura, FormaEquipamento, Marcador, Moldura, ObjetoGenerico, PisoConstruido, useRecursos, type Recursos } from "./pecas3d";
+import { aleatorio, passoDaVida, pessoasIniciais, type Pessoa } from "./regrasVida";
+import { semMovimento } from "./desenhos";
 import {
   ALTURAS_PAREDE, ESP_PAREDE, LARGURA_ABERTURA, MEDIDAS_LIGACAO, alvosDasLigacoes, alvosDosObjetos, ancoraDoItem, encaixar, encaixarAbertura, escolherItem, medidasDaSala,
   modeloDoAtivo, modeloPorId, pegadaDaLigacao, pegadaDoObjeto, pontasDaParede, pontoNoChao, projetar, paredeMaisProxima,
   limitesDaConstrucao,
-  type CaixaAlvo, type IdAcab, type ItemRef, type LigacaoC, type Limites, type ModoParedes, type Ocupante, type PisoC, type Raio, type Ret, type Rot, type TelhadoC, type TipoLigacao,
+  type CaixaAlvo, type IdAcab, type ItemRef, type LigacaoC, type Limites, type ModoParedes, type Ocupante, type PisoC, type Raio, type Ret, type Rot, type SalaC, type TelhadoC, type TipoLigacao,
 } from "./regrasConstrucao";
 import { alturasDoPiso, faceNoRaio, ladosDaSala, vistaArredondada, type FaceParede, type Vista } from "./regrasAcabamentos";
 import { ondePousa, pegadaDoAtivo, type Ferramenta, type NaMao } from "./regrasConstrutor";
@@ -103,6 +106,11 @@ export interface CenaConstruirProps {
   aoRodar: () => void;
   /** Arrastar um item: (x, z) é onde a âncora dele deve ficar. */
   aoArrastar: (fase: "inicio" | "meio" | "fim" | "cancelar", item: ItemRef, x: number, z: number) => void;
+  /**
+   * Puxar uma parede da sala escolhida pelas pegas (como nos jogos de construção): `lado` 0 trás, 1 direita, 2 frente, 3 esquerda;
+   * `valor` é onde o lado fica (x nos lados 1 e 3, z nos 0 e 2). Sem isto, não há pegas.
+   */
+  aoPuxar?: (fase: "inicio" | "meio" | "fim" | "cancelar", salaId: string, lado: 0 | 1 | 2 | 3, valor: number) => void;
   aoPerderContexto: () => void;
   rotulo: string;
   /** Píxeis da cena tapados em baixo por uma gaveta (o catálogo no telemóvel): a imagem sobe metade, para o edifício se ver. */
@@ -122,6 +130,10 @@ export interface CenaConstruirProps {
   fachada?: IdAcab | null;
   /** Ver o edifício por fora: as paredes inteiras, os andares de cima e os telhados. */
   verTelhado?: boolean;
+  /** De noite: céu escuro, as salas com a luz acesa, os candeeiros a brilhar e as janelas quentes. */
+  noite?: boolean;
+  /** «Ver a viver»: pessoas a andar pelas salas e a passar pelas portas (só a vista: não se gravam). */
+  aViver?: boolean;
   /** Ferramenta Pintar: um toque numa face de parede (ou, sem face, no chão: o ponto). */
   aoPintar?: (face: FaceParede | null, ponto: { x: number; z: number } | null) => void;
   /** Ferramenta Pintar, com o rato: a face debaixo dele (para a marcar antes de pintar). */
@@ -131,6 +143,135 @@ export interface CenaConstruirProps {
 }
 
 const ARRASTO_PX = 8;
+/** As pegas para puxar as paredes de uma sala: a meio de cada lado, um nada para fora, rente ao chão. */
+const Y_PEGA = 0.08;
+const FORA_PEGA = 0.45;
+const PROJ = new THREE.Vector3();
+function pegasDaSala(s: Pick<SalaC, "x" | "z" | "larg" | "prof">): { x: number; z: number; ang: number }[] {
+  const cx = s.x + s.larg / 2, cz = s.z + s.prof / 2;
+  return [
+    { x: cx, z: s.z - FORA_PEGA, ang: Math.PI / 2 },
+    { x: s.x + s.larg + FORA_PEGA, z: cz, ang: 0 },
+    { x: cx, z: s.z + s.prof + FORA_PEGA, ang: -Math.PI / 2 },
+    { x: s.x - FORA_PEGA, z: cz, ang: Math.PI },
+  ];
+}
+
+/**
+ * As pessoas a viver no piso (regrasVida): andam de sítio em sítio, param viradas para o que foram ver e passam portas. Cada uma é
+ * uma Figura com a sua roupa; anda-se em cada quadro (a cena desenha a pedido: pede-se um quadro novo enquanto há gente). Com
+ * «menos movimento» pedido no sistema, ficam paradas onde estão.
+ */
+function GenteAViver({ r, piso }: { r: Recursos; piso: PisoC }) {
+  const invalidate = useThree((s) => s.invalidate);
+  const chave = piso.salas.map((s) => s.id).join(",");
+  const [gente, setGente] = useState<Pessoa[]>(() => pessoasIniciais(piso));
+  const vivas = useRef<Pessoa[]>(gente);
+  const corpos = useRef(new Map<string, THREE.Group>());
+  const rnd = useMemo(() => aleatorio(Date.now() & 0xffff), []);
+  const parado = useMemo(() => semMovimento(), []);
+  const atual = useRef(piso);
+  atual.current = piso;
+  // salas novas ou apagadas: as pessoas das salas que ficam continuam onde estão; as das novas aparecem
+  useEffect(() => {
+    const novas = pessoasIniciais(atual.current);
+    const ficam = vivas.current.filter((pe) => atual.current.salas.some((s) => s.id === pe.salaId));
+    const juntas = [...ficam, ...novas.filter((n) => !ficam.some((f) => f.id === n.id))];
+    vivas.current = juntas;
+    setGente(juntas);
+  }, [chave]);
+  useEffect(() => { invalidate(); }, [invalidate]);
+  useFrame((_, dt) => {
+    if (parado) return;
+    vivas.current = passoDaVida(atual.current, vivas.current, dt, rnd);
+    const t = performance.now() / 1000;
+    for (const pe of vivas.current) {
+      const g = corpos.current.get(pe.id);
+      if (!g) continue;
+      g.position.set(pe.x, pe.anda ? Math.abs(Math.sin(t * 9 + pe.x)) * 0.035 : 0, pe.z);
+      g.rotation.y = pe.ang;
+      g.rotation.z = pe.anda ? Math.sin(t * 9 + pe.x) * 0.04 : 0;
+    }
+    invalidate();
+  });
+  return (
+    <>
+      {gente.map((pe) => (
+        <group
+          key={pe.id} position={[pe.x, 0, pe.z]} rotation={[0, pe.ang, 0]}
+          ref={(g) => { if (g) corpos.current.set(pe.id, g); else corpos.current.delete(pe.id); }}
+        >
+          <Figura r={r} x={0} y={0} z={0} tecnico={pe.tecnico} cores={pe.visual} />
+        </group>
+      ))}
+    </>
+  );
+}
+
+/** Quantas luzes de noite, no máximo (cada uma pesa em todos os materiais): as salas maiores primeiro, depois os candeeiros. */
+const MAX_LUZES_SALA = 8, MAX_LUZES_CANDEEIRO = 6;
+/** De noite: uma luz quente no teto de cada sala e uma em cada candeeiro (até aos limites); as janelas ficam a brilhar. */
+function LuzesDaNoite({ r, piso, alt }: { r: Recursos; piso: PisoC; alt: number }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    const j = r.mat.janela as THREE.MeshStandardMaterial;
+    const linhas = [r.mat.linhaSuave, r.mat.linhaForte] as THREE.LineBasicMaterial[];
+    const antes = linhas.map((l) => l.opacity);
+    j.emissive.set("#FFB860");
+    j.emissiveIntensity = 0.6;
+    linhas.forEach((l) => { l.opacity *= 0.2; }); // de noite a grelha branca gritava: fica um sussurro
+    invalidate();
+    return () => { j.emissive.set("#000000"); j.emissiveIntensity = 0; linhas.forEach((l, i) => { l.opacity = antes[i]!; }); invalidate(); };
+  }, [r, invalidate]);
+  const salas = useMemo(() => [...piso.salas].sort((a, b) => b.larg * b.prof - a.larg * a.prof).slice(0, MAX_LUZES_SALA), [piso.salas]);
+  const candeeiros = useMemo(() => piso.objetos.filter((o) => {
+    const m = modeloPorId(o.modelo);
+    return !!m && (m.pecas.some((pc) => pc.mat === "luz") || funcaoDoModelo(m) === "iluminacao");
+  }).slice(0, MAX_LUZES_CANDEEIRO), [piso.objetos]);
+  const teto = Math.max(1.2, Math.min(alt, 2.6) - 0.3);
+  return (
+    <>
+      {salas.map((s) => (
+        <pointLight
+          key={s.id} position={[s.x + s.larg / 2, teto, s.z + s.prof / 2]} color="#FFD29A"
+          intensity={4 + s.larg * s.prof * 0.35} distance={Math.max(s.larg, s.prof) * 1.3 + 2} decay={2}
+        />
+      ))}
+      {candeeiros.map((o) => {
+        const m = modeloPorId(o.modelo)!;
+        return <pointLight key={o.id} position={[o.x, Math.max(0.6, (m.elev ?? 0) + m.alt * 0.85), o.z]} color="#FFC57A" intensity={3} distance={4} decay={2} />;
+      })}
+    </>
+  );
+}
+
+/** As quatro pegas da sala escolhida: um disco azul com uma seta dupla (para fora e para dentro), sempre à vista por cima de tudo. */
+function PegasSala({ sala }: { sala: SalaC }) {
+  const rec = useMemo(() => {
+    const disco = new THREE.CircleGeometry(0.27, 28).rotateX(-Math.PI / 2);
+    const aro = new THREE.RingGeometry(0.27, 0.31, 28).rotateX(-Math.PI / 2);
+    const ponta = new THREE.ConeGeometry(0.11, 0.15, 3).rotateZ(-Math.PI / 2).rotateX(-Math.PI / 2);
+    const haste = new THREE.PlaneGeometry(0.24, 0.06).rotateX(-Math.PI / 2);
+    // os dois transparentes (com opacidade 1): desenham-se na mesma passagem, pela ordem (o disco e depois a seta por cima)
+    const azul = new THREE.MeshBasicMaterial({ color: "#4462FF", depthTest: false, transparent: true });
+    const branco = new THREE.MeshBasicMaterial({ color: "#FFFFFF", depthTest: false, transparent: true });
+    return { disco, aro, ponta, haste, azul, branco };
+  }, []);
+  useEffect(() => () => { for (const v of Object.values(rec)) (v as { dispose(): void }).dispose(); }, [rec]);
+  return (
+    <>
+      {pegasDaSala(sala).map((h, i) => (
+        <group key={i} position={[h.x, Y_PEGA, h.z]} rotation={[0, h.ang, 0]}>
+          <mesh geometry={rec.disco} material={rec.azul} renderOrder={20} />
+          <mesh geometry={rec.aro} material={rec.branco} renderOrder={21} />
+          <mesh geometry={rec.haste} material={rec.branco} renderOrder={21} position={[0, 0.002, 0]} />
+          <mesh geometry={rec.ponta} material={rec.branco} renderOrder={21} position={[0.15, 0.002, 0]} />
+          <mesh geometry={rec.ponta} material={rec.branco} renderOrder={21} position={[-0.15, 0.002, 0]} rotation={[0, Math.PI, 0]} />
+        </group>
+      ))}
+    </>
+  );
+}
 /** Quanto o fantasma fica acima do dedo (píxeis de ecrã), depois de o dedo começar a arrastar. */
 const LEVANTA_PX = 60;
 /** A distância entre pisos com que se desenham as escadas (a mesma de PisoConstruido). */
@@ -493,7 +634,8 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
       | { tipo: "arrasto"; id: number; item: ItemRef; ancora: Ponto; inicio: Ponto; ultimo: Ponto; px: number; py: number; mexeu: boolean }
       | { tipo: "pousar"; id: number; ponto: Ponto | null; px: number; py: number; longe: number }
       | { tipo: "toque"; id: number; ponto: Ponto; item: ItemRef | null; px: number; py: number }
-      | { tipo: "pintar"; id: number; face: FaceParede | null; ponto: Ponto | null; px: number; py: number };
+      | { tipo: "pintar"; id: number; face: FaceParede | null; ponto: Ponto | null; px: number; py: number }
+      | { tipo: "puxar"; id: number; salaId: string; lado: 0 | 1 | 2 | 3; valor: number; px: number; py: number; mexeu: boolean };
     let gesto: Gesto | null = null;
     /** O botão direito carregado sem arrastar roda o que está na mão (arrastado, desliza a câmara). */
     let direito: { id: number; px: number; py: number } | null = null;
@@ -508,7 +650,24 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
       controls.touches = quem === "gesto" ? { ONE: -1, TWO: THREE.TOUCH.DOLLY_PAN } : { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
     };
     const soltarCamara = () => mandar("camara");
+    /** A pega da sala escolhida debaixo do dedo (a menos de 32 px no ecrã), ou null. */
+    const pegaEm = (clientX: number, clientY: number): { salaId: string; lado: 0 | 1 | 2 | 3 } | null => {
+      const p = atuais.current;
+      if (p.ferramenta !== "mao" || !p.aoPuxar || p.sel?.tipo !== "sala") return null;
+      const s = p.piso.salas.find((i) => i.id === p.sel!.id);
+      if (!s) return null;
+      const q = moldura.getBoundingClientRect();
+      let melhor: { salaId: string; lado: 0 | 1 | 2 | 3 } | null = null, d = 32;
+      pegasDaSala(s).forEach((h, lado) => {
+        PROJ.set(h.x, Y_PEGA, h.z).project(camera);
+        const sx = q.left + ((PROJ.x + 1) / 2) * q.width, sy = q.top + ((1 - PROJ.y) / 2) * q.height;
+        const dd = Math.hypot(sx - clientX, sy - clientY);
+        if (dd < d) { d = dd; melhor = { salaId: s.id, lado: lado as 0 | 1 | 2 | 3 }; }
+      });
+      return melhor;
+    };
     const cancelar = () => {
+      if (gesto?.tipo === "puxar" && gesto.mexeu) atuais.current.aoPuxar?.("cancelar", gesto.salaId, gesto.lado, gesto.valor);
       if (gesto?.tipo === "arrasto" && gesto.mexeu) atuais.current.aoArrastar("cancelar", gesto.item, gesto.ancora.x, gesto.ancora.z);
       if (gesto?.tipo === "pousar") fantasmaEm.current(null);
       gesto = null;
@@ -543,6 +702,12 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
       if (!chao) return;
       if (p.ferramenta === "sala" || p.ferramenta === "parede") {
         gesto = { tipo: "desenho", qual: p.ferramenta, a: chao, b: chao, mexeu: false, ...base };
+        return;
+      }
+      const pega = pegaEm(ev.clientX, ev.clientY);
+      if (pega) {
+        gesto = { tipo: "puxar", ...pega, valor: 0, mexeu: false, ...base };
+        mandar("gesto"); // a pega é do gesto: a câmara não roda
         return;
       }
       const item = escolherItem(p.piso, [...alvosDosObjetos(p.piso), ...alvosDosAtivos(p.ativos), ...alvosDasLigacoes(p.piso)], raio);
@@ -586,6 +751,13 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
       }
       const chao = pontoNoChao(ler(ev.clientX, ev.clientY));
       if (!chao) return;
+      if (gesto.tipo === "puxar") {
+        if (!gesto.mexeu && !longe) return;
+        gesto.valor = gesto.lado === 1 || gesto.lado === 3 ? chao.x : chao.z;
+        if (!gesto.mexeu) { gesto.mexeu = true; p.aoPuxar?.("inicio", gesto.salaId, gesto.lado, gesto.valor); }
+        p.aoPuxar?.("meio", gesto.salaId, gesto.lado, gesto.valor);
+        return;
+      }
       if (gesto.tipo === "desenho") {
         gesto.b = chao;
         gesto.mexeu = gesto.mexeu || longe;
@@ -617,6 +789,10 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
       }
       if (g.tipo === "pintar") {
         if (ev.type !== "pointercancel" && Math.hypot(ev.clientX - g.px, ev.clientY - g.py) <= ARRASTO_PX) p.aoPintar?.(g.face, g.ponto);
+        return;
+      }
+      if (g.tipo === "puxar") {
+        if (g.mexeu) p.aoPuxar?.(ev.type === "pointercancel" ? "cancelar" : "fim", g.salaId, g.lado, g.valor);
         return;
       }
       if (ev.type === "pointercancel") { if (g.tipo === "arrasto" && g.mexeu) p.aoArrastar("cancelar", g.item, g.ancora.x, g.ancora.z); return; }
@@ -716,7 +892,9 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
   return (
     <>
       {/* aspeto de jogo: o céu, o sol com sombras e o relvado (Ambiente.tsx) em vez do fundo liso e das luzes */}
-      <Ambiente area={area} altura={5 - yChao} yChao={yChao + Y_RELVADO} />
+      <Ambiente area={area} altura={5 - yChao} yChao={yChao + Y_RELVADO} noite={!!props.noite} />
+      {props.noite ? <LuzesDaNoite r={r} piso={piso} alt={alt} /> : null}
+      {props.aViver && !props.verTelhado ? <GenteAViver r={r} piso={piso} /> : null}
       {[...andares, ...acima].map((a) => (
         <group key={a.piso.nivel}>
           <PisoConstruido r={r} piso={a.piso} y={a.y} alt={ALTURAS_PAREDE.cima} buracos={a.buracos} fachada={props.fachada ?? null} zonasTelhado={a.zonas} estiloTelhado={props.telhado} />
@@ -737,6 +915,7 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
         vistaRecorte={recorte}
       />
       <SeguirVista aoMudar={mudarVista} />
+      {salaSel && ferramenta === "mao" && props.aoPuxar && !arrasto ? <PegasSala sala={salaSel} /> : null}
       {props.faceMarcada && ferramenta === "pintar" ? <RealceFace r={r} face={props.faceMarcada} piso={piso} alt={recorte ? alturasDoPiso(piso, recorte, ALTURAS_PAREDE.cima, ALTURAS_PAREDE.baixo) : Math.max(alt, 0.6)} /> : null}
       {chegadas.length ? <ChegadasDeBaixo r={r} ligacoes={chegadas} proprias={piso.ligacoes ?? []} alt={alt} /> : null}
       {/* por fora, com o telhado, os nomes das salas ficavam a flutuar por cima das fachadas: só o da sala escolhida */}

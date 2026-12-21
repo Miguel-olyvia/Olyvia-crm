@@ -13,7 +13,7 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  AppWindow, Armchair, Ban, BrickWall, ChevronDown, ChevronUp, CircleHelp, Copy, DoorOpen, Eye, Hammer, Hand, Home, Hourglass, Layers, PackagePlus, Paintbrush, Plus, Redo2, Rotate3d, RotateCw, Scan, Square,
+  AppWindow, Armchair, Ban, BrickWall, ChevronDown, ChevronUp, CircleHelp, Copy, DoorOpen, Eye, Hammer, Hand, Home, Hourglass, Layers, Moon, PackagePlus, PersonStanding, Paintbrush, Plus, Redo2, Rotate3d, RotateCw, Scan, Square, Sun,
   Trash2, TriangleAlert, Undo2, Volume2, VolumeX, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,11 @@ import type { DadosJuntar } from "../jogo/regrasAlteracoes";
 import { tocar, useSom } from "../jogo/som";
 import type { AndarAbaixo, AtivoNoPiso, EquipamentoAEspera } from "./CenaConstruir";
 import { Catalogo } from "./construtorCatalogo";
-import { Barra, BarraDaMao, BotaoRodar, IconeEscada, NomeNaBarra, NovoEquipamento, PainelSala, type EquipamentoNovo } from "./construtorPaineis";
+import { Barra, BarraDaMao, BotaoRodar, FilaDeAmostras, IconeEscada, NomeNaBarra, NovoEquipamento, PainelSala, type EquipamentoNovo } from "./construtorPaineis";
+import {
+  CORES_OBJETO, ESTILOS_JANELA, ESTILOS_PORTA, ESTILO_JANELA_POR_OMISSAO, ESTILO_PORTA_POR_OMISSAO, corOriginal, estiloLido, nomeDoEstilo, temCores,
+  type IdCorObjeto,
+} from "./regrasVariantes";
 import { botaoAcao, botaoIcone, chip, filaQueRola, foco, useLadoALado } from "./construtorEstilos";
 import { focar, focoPerdido, guardarAtalhos, lerAtalhos, prenderTab } from "./construtorFoco";
 import { Ajuda, IconeParedes } from "./construtorPecas";
@@ -32,7 +36,7 @@ import { desafiosNovos, estadoDosDesafios } from "./regrasDesafios";
 import { BotaoDesafios, Confetes, ESTILO_DESAFIOS, PainelDesafios } from "./construtorDesafios";
 import { acabDaFace, chaveDasSalas, pintarFace, pintarFachada, pintarSalaToda, salaNoPonto, zonasDoEdificio, type FaceParede } from "./regrasAcabamentos";
 import {
-  ALTURA_ANDAR, GRELHA, GRELHA_FINA, adicionarPiso, apagarItem, buracosDoPiso, cabeNoPiso, copiarPiso, limitesDaConstrucao, medidasDaSala, modeloDoAtivo, modeloPorId, moverItem, mudarPiso, nivelNovo, nomeDoNivel,
+  ALTURA_ANDAR, GRELHA, GRELHA_FINA, adicionarPiso, apagarItem, buracosDoPiso, cabeNoPiso, copiarPiso, limitesDaConstrucao, medidasDaSala, modeloDoAtivo, modeloPorId, moverItem, mudarPiso, nivelNovo, nomeDoNivel, puxarSala,
   NOME_PISO_MAX, TELHADO_POR_OMISSAO, TINTA_POR_OMISSAO, CHAOS, nomeDoAcabamento, fecharSalas, mudarNomeDoPiso, nomeDoPiso, novaAbertura, novaLigacao, novaParede, novaSala, pisoDaConstrucao, removerPiso, rodar, rodarAtivo, rodarLigacao, rodarObjeto, temConteudo,
   type Construcao, type IdAcab, type IdChao, type ItemRef, type Limites, type ModoParedes, type PisoC, type Ret, type Rot, type TelhadoC, type TipoLigacao,
 } from "./regrasConstrucao";
@@ -191,6 +195,13 @@ export function Construtor({
   const [acabPintar, setAcabPintar] = useState<IdAcab>("azul");
   const [chaoPintar, setChaoPintar] = useState<IdChao>("madeira");
   const [contaGotas, setContaGotas] = useState(false);
+  // dia ou noite (só a vista: não se grava)
+  const [noite, setNoite] = useState(false);
+  // «Ver a viver»: pessoas a andar pelo edifício (também só a vista)
+  const [aViver, setAViver] = useState(false);
+  // o estilo das próximas portas e janelas (como se escolhe a variante antes de pousar, nos jogos)
+  const [estiloPorta, setEstiloPorta] = useState<string>(ESTILO_PORTA_POR_OMISSAO);
+  const [estiloJanela, setEstiloJanela] = useState<string>(ESTILO_JANELA_POR_OMISSAO);
   const [desafiosAbertos, setDesafiosAbertos] = useState(false);
   /** Conta as festas (desafios cumpridos nesta sessão): muda a chave dos confetes e da medalha. */
   const [festa, setFesta] = useState(0);
@@ -489,7 +500,7 @@ export function Construtor({
       else confirmar(`Pousou: ${NOME_LIGACAO[mao.qual]}.`);
       return { tipo: "ligacao", id: l.id };
     }
-    const o = objetoPousado(piso, mao.modelo, onde);
+    const o = objetoPousado(piso, mao.modelo, onde, mao.tipo === "objeto" ? mao.cor : null);
     if (!o) { erro("Este piso já não leva mais objetos."); return null; }
     mudarOPiso((p) => ({ ...p, objetos: [...p.objetos, o] }));
     setNasceu(o.id);
@@ -514,7 +525,7 @@ export function Construtor({
     setAConfirmarTirar(null);
     if (ferramenta === "porta" || ferramenta === "janela") {
       if (!podeMexer(papel, "abertura", "criar")) return;
-      const a = novaAbertura(piso, ferramenta, ponto.x, ponto.z);
+      const a = novaAbertura(piso, ferramenta, ponto.x, ponto.z, ferramenta === "porta" ? estiloPorta : estiloJanela);
       if (!a) { erro(`Toque em cima de uma parede com espaço para a ${ferramenta}.`); return; }
       mudarOPiso((p) => ({ ...p, aberturas: [...p.aberturas, a] }));
       tocar("pousar");
@@ -558,6 +569,32 @@ export function Construtor({
       return;
     }
     setSel(item);
+  };
+  /** Puxar uma parede da sala escolhida pela pega: a sala cresce ou encolhe desse lado (um passo só na história). */
+  const aoPuxar = (fase: "inicio" | "meio" | "fim" | "cancelar", salaId: string, lado: 0 | 1 | 2 | 3, valor: number) => {
+    if (!podeMexer(papel, "sala", "mudar")) return;
+    if (fase === "inicio") { antesDoArrasto.current = atual.current; setAConfirmarTirar(null); return; }
+    const antes = antesDoArrasto.current;
+    if (!antes) return;
+    if (fase === "cancelar") { atual.current = antes; setEstado(antes); antesDoArrasto.current = null; return; }
+    // parte sempre do estado de antes (os passos do meio não se acumulam)
+    const novo = mudarPiso(antes.c, nivel, (p) => puxarSala(p, salaId, lado, valor));
+    const depois = novo === antes.c ? antes : { ...atual.current, c: novo };
+    if (depois.c !== atual.current.c) {
+      const s0 = pisoDaConstrucao(atual.current.c, nivel)?.salas.find((s) => s.id === salaId);
+      const s1 = pisoDaConstrucao(depois.c, nivel)?.salas.find((s) => s.id === salaId);
+      atual.current = depois; setEstado(depois);
+      if (fase === "meio" && s0 && s1 && (s0.larg !== s1.larg || s0.prof !== s1.prof)) tocar("escolher");
+    }
+    if (fase !== "fim") return;
+    antesDoArrasto.current = null;
+    if (atual.current.c === antes.c) return;
+    passado.current = [...passado.current.slice(-MAX_HISTORIA + 1), antes];
+    futuro.current = [];
+    redesenhar((n) => n + 1);
+    tocar("pousar");
+    const s = pisoDaConstrucao(atual.current.c, nivel)?.salas.find((i) => i.id === salaId);
+    if (s) confirmar(`${s.nome}: ${medidasDaSala(s.larg, s.prof)}.`);
   };
   const aoArrastar = (fase: "inicio" | "meio" | "fim" | "cancelar", item: ItemRef, x: number, z: number) => {
     if (fase === "inicio") {
@@ -710,11 +747,31 @@ export function Construtor({
     confirmar(`${nome}: ${passo === 1 ? "1 m" : passo === GRELHA ? "50 cm" : "25 cm"} ${seta[2]}.`);
     return true;
   };
+  /** A cor de um objeto (as variantes, como nos jogos); «original» volta à do modelo. */
+  const mudarCorDoObjeto = (id: string) => {
+    if (!objSel || !podeMexer(papel, "objeto", "mover")) return;
+    const cor = id === "original" ? undefined : (id as IdCorObjeto);
+    if ((objSel.cor ?? undefined) === cor) return;
+    mudarOPiso((p) => ({ ...p, objetos: p.objetos.map((o) => { if (o.id !== objSel.id) return o; const { cor: _c, ...resto } = o; return cor ? { ...resto, cor } : resto; }) }));
+    tocar("escolher");
+    confirmar(`Cor: ${CORES_OBJETO.find((c) => c.id === cor)?.nome ?? "original"}.`);
+  };
+  /** O estilo de uma porta ou janela escolhida (e passa a ser o das próximas). */
+  const mudarEstiloDaAbertura = (id: string, estilo: string) => {
+    const a = piso.aberturas.find((i) => i.id === id);
+    if (!a || !podeMexer(papel, "abertura", "mudar")) return;
+    if (a.tipo === "porta") setEstiloPorta(estilo); else setEstiloJanela(estilo);
+    const e = estiloLido(a.tipo, estilo);
+    if ((a.estilo ?? null) === e) return;
+    mudarOPiso((p) => ({ ...p, aberturas: p.aberturas.map((i) => { if (i.id !== id) return i; const { estilo: _e, ...resto } = i; return e ? { ...resto, estilo: e } : resto; }) }));
+    tocar("escolher");
+    confirmar(`${a.tipo === "porta" ? "Porta" : "Janela"}: ${nomeDoEstilo(a.tipo, e)}.`);
+  };
   /** Duplicar: a cópia fica na mão, com a mesma rotação, para se pousar onde se quiser. */
   const duplicarSel = () => {
     if (!objSel || !podeMexer(papel, "objeto", "duplicar")) return;
     setFerramenta("objeto");
-    setMao({ tipo: "objeto", modelo: objSel.modelo });
+    setMao({ tipo: "objeto", modelo: objSel.modelo, ...(objSel.cor ? { cor: objSel.cor } : {}) });
     setRot(objSel.rot);
     setRecentes((l) => juntarRecente(l, objSel.modelo));
     setSel(null);
@@ -1167,6 +1224,7 @@ export function Construtor({
                   aoPousar={aoPousar}
                   aoRodar={rodarAgora}
                   aoArrastar={aoArrastar}
+                  aoPuxar={papel === "equipa" ? aoPuxar : undefined}
                   aoPerderContexto={() => setCena((n) => n + 1)}
                   rotulo={rotulo}
                   tapadoEmBaixo={tapado}
@@ -1178,6 +1236,8 @@ export function Construtor({
                   telhado={telhado}
                   fachada={c.fachada ?? null}
                   verTelhado={verTelhado}
+                  noite={noite}
+                  aViver={aViver}
                   aoPintar={aoPintar}
                   aoPairarFace={ferramenta === "pintar" ? setFaceMarcada : undefined}
                   faceMarcada={ferramenta === "pintar" ? faceMarcada : null}
@@ -1231,6 +1291,20 @@ export function Construtor({
               <button type="button" className={botaoDaVista} aria-label={`Paredes ${NOME_PAREDES[paredes]}. Mudar a altura das paredes.`} title={`Paredes ${NOME_PAREDES[paredes]}`} onClick={mudarParedes}><IconeParedes modo={paredes} /></button>
               <button type="button" className={cn(botaoDaVista, verTelhado && "border-foreground bg-foreground text-background")} aria-label="Ver o edifício por fora, com o telhado" aria-pressed={verTelhado} title="Telhado" onClick={mudarVerTelhado}><Home className="h-5 w-5" aria-hidden="true" /></button>
               <button type="button" className={cn(botaoDaVista, vista === "cima" && "border-foreground bg-foreground text-background")} aria-label="Ver de cima" aria-pressed={vista === "cima"} title="Ver de cima" onClick={() => setVista((v) => (v === "cima" ? "3d" : "cima"))}><Eye className="h-5 w-5" aria-hidden="true" /></button>
+              <button
+                type="button" className={cn(botaoDaVista, noite && "border-foreground bg-foreground text-background")} aria-pressed={noite}
+                aria-label={noite ? "Passar para o dia" : "Ver de noite, com as luzes acesas"} title={noite ? "Dia" : "Noite"}
+                onClick={() => { setNoite((v) => !v); tocar("escolher"); }}
+              >
+                {noite ? <Sun className="h-5 w-5" aria-hidden="true" /> : <Moon className="h-5 w-5" aria-hidden="true" />}
+              </button>
+              <button
+                type="button" className={cn(botaoDaVista, aViver && "border-foreground bg-foreground text-background")} aria-pressed={aViver}
+                aria-label={aViver ? "Parar de ver as pessoas" : "Ver a viver: pessoas a andar pelo edifício"} title="Ver a viver"
+                onClick={() => { setAViver((v) => !v); tocar("escolher"); }}
+              >
+                <PersonStanding className="h-5 w-5" aria-hidden="true" />
+              </button>
               <button type="button" className={botaoDaVista} aria-label="Centrar a vista" title="Centrar" onClick={() => setEnquadrar((n) => n + 1)}><Scan className="h-5 w-5" aria-hidden="true" /></button>
               <button type="button" className={botaoDaVista} aria-label="Dar a volta ao edifício" title="Dar a volta" onClick={() => setGirar((n) => n + 1)}><Rotate3d className="h-5 w-5" aria-hidden="true" /></button>
               {c.pisos.length > 1 ? (
@@ -1254,7 +1328,12 @@ export function Construtor({
               contaGotas={contaGotas} aoContaGotas={() => setContaGotas((v) => !v)}
             />
           ) : (ferramenta === "porta" || ferramenta === "janela") && papel === "equipa" ? (
-            <Barra rotuloDaBarra="Portas e janelas">
+            <Barra
+              rotuloDaBarra="Portas e janelas"
+              topo={ferramenta === "porta"
+                ? <FilaDeAmostras nome="Estilo da porta" opcoes={ESTILOS_PORTA} valor={estiloPorta} aoEscolher={(e) => { setEstiloPorta(e); tocar("escolher"); }} />
+                : <FilaDeAmostras nome="Estilo da janela" opcoes={ESTILOS_JANELA} valor={estiloJanela} aoEscolher={(e) => { setEstiloJanela(e); tocar("escolher"); }} />}
+            >
               {(["porta", "janela"] as const).map((f) => (
                 <button key={f} type="button" aria-pressed={ferramenta === f} className={cn(chip(ferramenta === f), "min-h-12 flex-1 sm:flex-none")} onClick={() => escolherFerramenta(f)}>
                   <span className="inline-flex items-center gap-1.5">{f === "porta" ? <DoorOpen className="h-4 w-4" aria-hidden="true" /> : <AppWindow className="h-4 w-4" aria-hidden="true" />}{f === "porta" ? "Porta" : "Janela"}</span>
@@ -1286,7 +1365,15 @@ export function Construtor({
               <PainelSala sala={salaSel} espacos={espacosDoPiso} ligados={espacosLigados} aoMudar={mudarOPiso} aoApagar={apagarSel} aoMobilar={papel === "equipa" ? mobilar : undefined} />
             </div>
           ) : objSel ? (
-            <Barra rotuloDaBarra="Objeto escolhido">
+            <Barra
+              rotuloDaBarra="Objeto escolhido"
+              topo={temCores(objSel.modelo) ? (
+                <FilaDeAmostras
+                  nome="Cor" valor={objSel.cor ?? "original"} aoEscolher={mudarCorDoObjeto}
+                  opcoes={[{ id: "original", nome: "Original", cor: corOriginal(modeloPorId(objSel.modelo)!) }, ...CORES_OBJETO]}
+                />
+              ) : null}
+            >
               <NomeNaBarra titulo={modeloPorId(objSel.modelo)?.nome ?? "Objeto"} sub="Arraste-o para o mudar de sítio" />
               <button type="button" className={cn(botaoAcao("perigo"), "w-12 px-0 sm:w-auto sm:px-3")} aria-label="Apagar" onClick={apagarSel}><Trash2 className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Apagar</span></button>
               <button type="button" className={cn(botaoAcao(), "w-12 px-0 sm:w-auto sm:px-3")} aria-label="Duplicar" onClick={duplicarSel}><Copy className="h-4 w-4" aria-hidden="true" /><span className="hidden sm:inline">Duplicar</span></button>
@@ -1314,7 +1401,16 @@ export function Construtor({
               <BotaoRodar rot={ligSel.rot} aoRodar={rodarAgora} atalhos={atalhos} />
             </Barra>
           ) : outroSel ? (
-            <Barra rotuloDaBarra="Peça escolhida">
+            <Barra
+              rotuloDaBarra="Peça escolhida"
+              topo={(() => {
+                const a = outroSel.tipo === "abertura" ? piso.aberturas.find((i) => i.id === outroSel.id) : undefined;
+                if (!a || !podeMexer(papel, "abertura", "mudar")) return null;
+                return a.tipo === "porta"
+                  ? <FilaDeAmostras nome="Estilo da porta" opcoes={ESTILOS_PORTA} valor={a.estilo ?? ESTILO_PORTA_POR_OMISSAO} aoEscolher={(e) => mudarEstiloDaAbertura(a.id, e)} />
+                  : <FilaDeAmostras nome="Estilo da janela" opcoes={ESTILOS_JANELA} valor={a.estilo ?? ESTILO_JANELA_POR_OMISSAO} aoEscolher={(e) => mudarEstiloDaAbertura(a.id, e)} />;
+              })()}
+            >
               <NomeNaBarra titulo={outroSel.tipo === "parede" ? "Parede" : piso.aberturas.find((a) => a.id === outroSel.id)?.tipo === "janela" ? "Janela" : "Porta"} sub="Arraste para mudar de sítio" />
               <button type="button" className={botaoAcao("perigo")} onClick={apagarSel}><Trash2 className="h-4 w-4" aria-hidden="true" />Apagar</button>
             </Barra>

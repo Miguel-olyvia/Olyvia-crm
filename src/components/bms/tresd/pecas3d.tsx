@@ -24,6 +24,7 @@ import { VIDRO, encostarEtiqueta, type ColocacaoAtivo } from "./regrasPlanta";
 import { criarTexturas } from "./texturas";
 import { PecaGlb, ReservaGlb, precarregarGlb } from "./ModeloGlb";
 import { modeloGlbPorId } from "./modelosGlb";
+import { CORES_OBJETO, pecasComCor, type IdCorObjeto } from "./regrasVariantes";
 
 export { Ambiente, type AmbienteProps } from "./Ambiente";
 export { Marcador, type MarcadorProps, type TipoMarcador } from "./Marcador";
@@ -169,9 +170,11 @@ export function useRecursos() {
       }
       return fundidas.get(chave) ?? null;
     };
-    const modelo = (id: string): GeometriasModelo | null => {
+    /** O modelo fundido; com `cor`, a variante (a cor principal trocada: regrasVariantes). */
+    const modelo = (id: string, corObjeto?: IdCorObjeto | null): GeometriasModelo | null => {
       const m = modeloPorId(id);
-      return m ? desenho(`modelo:${m.id}`, () => m.pecas) : null;
+      if (!m) return null;
+      return corObjeto ? desenho(`modelo:${m.id}:${corObjeto}`, () => pecasComCor(m, corObjeto)) : desenho(`modelo:${m.id}`, () => m.pecas);
     };
     return { mat, geo, cor, cores, chao, chaos, parede, telhado, modelo, desenho, fundidas, tex };
   }, []);
@@ -313,10 +316,15 @@ function Aceno({ corpo, ombro }: { corpo: RefObject<THREE.Group>; ombro: RefObje
  * A figura de uma pessoa, de formas redondas (o técnico de colete e capacete; quem está no posto, de casaco azul), com os pés em
  * (x, y, z) e virada para z positivo (`rot` roda-a, em graus, como os objetos). `animada`: acena e saltita de vez em quando.
  */
-export function Figura({ r, x, y, z, tecnico, animada = false, rot = 0 }: { r: Recursos; x: number; y: number; z: number; tecnico: boolean; animada?: boolean; rot?: number }) {
+export function Figura({ r, x, y, z, tecnico, animada = false, rot = 0, cores }: {
+  r: Recursos; x: number; y: number; z: number; tecnico: boolean; animada?: boolean; rot?: number;
+  /** A roupa, as calças e o cabelo (as pessoas a viver são todas diferentes); sem isto, as cores de sempre. */
+  cores?: { roupa: string; calca: string; cabelo: string };
+}) {
   const corpo = useRef<THREE.Group>(null), ombro = useRef<THREE.Group>(null);
-  const g = r.desenho(tecnico ? "figura:tecnico" : "figura:posto", () => pecasDaFigura(tecnico));
-  const braco = r.desenho(tecnico ? "braco:tecnico" : "braco:posto", () => pecasDoBraco(tecnico), true);
+  const sufixo = cores && !tecnico ? `:${cores.roupa}${cores.calca}${cores.cabelo}` : "";
+  const g = r.desenho((tecnico ? "figura:tecnico" : "figura:posto") + sufixo, () => pecasDaFigura(tecnico, cores));
+  const braco = r.desenho((tecnico ? "braco:tecnico" : "braco:posto") + (cores && !tecnico ? `:${cores.roupa}` : ""), () => pecasDoBraco(tecnico, cores?.roupa), true);
   if (!g) return null;
   return (
     <group position={[x, y, z]} rotation={[0, (-rot * Math.PI) / 180, 0]}>
@@ -413,8 +421,10 @@ const OPACIDADE_VIDRO = Math.min(1, VIDRO.paredes * 1.5);
  *  - `vidro`: o piso está translúcido (vista «Todos»): o ficheiro desenha-se translúcido e sem sombra;
  *  - `paredes`: a altura a que as paredes se mostram; o que está pendurado acima dela (ModeloC.elev) leva uma haste até ao chão.
  */
-export const ObjetoGenerico = memo(function ObjetoGenerico({ r, modelo, x, y, z, rot, sel = false, fantasma = null, nasceu = false, vidro = false, paredes }: {
+export const ObjetoGenerico = memo(function ObjetoGenerico({ r, modelo, x, y, z, rot, sel = false, fantasma = null, nasceu = false, vidro = false, paredes, cor = null }: {
   r: Recursos; modelo: string; x: number; y: number; z: number; rot: number; sel?: boolean;
+  /** A variante de cor (nos modelos de peças troca a cor principal; nos de ficheiro, o material principal). */
+  cor?: IdCorObjeto | null;
   fantasma?: "bom" | "mau" | null;
   nasceu?: boolean | string | number | null;
   vidro?: boolean;
@@ -422,7 +432,7 @@ export const ObjetoGenerico = memo(function ObjetoGenerico({ r, modelo, x, y, z,
 }) {
   const corpo = useRef<THREE.Group>(null);
   const m = modeloPorId(modelo);
-  const g = m ? r.modelo(m.id) : null;
+  const g = m ? r.modelo(m.id, cor) : null;
   const ficheiro = m?.glb ? modeloGlbPorId(m.glb) : undefined;
   if (!m || (!g && !ficheiro)) return null;
   const deitado = Math.round(rot / 90) % 2 !== 0;
@@ -442,6 +452,7 @@ export const ObjetoGenerico = memo(function ObjetoGenerico({ r, modelo, x, y, z,
                   fantasma={fantasma === "bom" ? "cabe" : fantasma === "mau" ? "naoCabe" : null}
                   sombra={!m.tapete && !vidro}
                   opacidade={vidro && !fantasma ? OPACIDADE_VIDRO : 1}
+                  cor={cor ? CORES_OBJETO.find((c) => c.id === cor)?.cor ?? null : null}
                 />
               </group>
             </Suspense>
@@ -586,7 +597,7 @@ export function PisoConstruido({ r, piso, y, vidro = false, sel = null, salaSel 
       ) : null}
 
       {objetos.map((o: ObjetoC) => (o.id === escondido ? null : (
-        <ObjetoGenerico key={o.id} r={r} modelo={o.modelo} x={o.x} y={0} z={o.z} rot={o.rot} sel={eSel("objeto", o.id)} nasceu={nasceu === o.id} vidro={vidro} paredes={alt} />
+        <ObjetoGenerico key={o.id} r={r} modelo={o.modelo} x={o.x} y={0} z={o.z} rot={o.rot} sel={eSel("objeto", o.id)} nasceu={nasceu === o.id} vidro={vidro} paredes={alt} cor={o.cor ?? null} />
       )))}
     </group>
   );
