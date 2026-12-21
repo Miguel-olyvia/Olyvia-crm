@@ -12,6 +12,7 @@ import { BotaoPrincipal, Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "
 import { Vista3DEdificio } from "../tresd";
 import { EstrelasServico } from "../jogo/EstrelasServico";
 import { MedalhaSaude, PainelSaude } from "../jogo/PainelSaude";
+import { RuaDosEdificios } from "../jogo/RuaDosEdificios";
 import { SemanaDoEdificio } from "../jogo/SemanaDoEdificio";
 import { diaCurto } from "../jogo/regrasSaude";
 import { diaLisboa } from "../tarefas/regrasTarefas";
@@ -65,6 +66,13 @@ export function SeparadorEdificios({
   return (
     <div className="space-y-4">
       {ativos.error ? <ErroLeitura erro={ativos.error} /> : null}
+      {/* fase E (20.5 J): com mais de um edifício, a rua com a saúde de cada um e a comparação entre eles */}
+      {lista.length >= 2 && !ativos.error ? (
+        <RuaDosEdificios
+          edificios={lista} ativos={ativos.data ?? []} saudes={saudes.porEdificio} aLer={saudes.isLoading || ativos.isLoading}
+          aoAbrir={(id) => abrirEdificio(id)} className="mb-6"
+        />
+      ) : null}
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {lista.map((e) => {
           const c = contagem.get(e.id);

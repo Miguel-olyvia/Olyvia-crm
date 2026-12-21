@@ -2,14 +2,18 @@
 // Todos os edifícios que a empresa ativa vê, pela saúde, com os piores em cima (para agir). Por baixo, cada subempresa: tarefas a
 // horas, avaliação média do cliente e quantas avaliações (últimos 30 dias). NUNCA por técnico.
 // No computador e no tablet é uma tabela; a 375 px passa a cartões empilhados.
+// 21/12 (fase E do plano 2.0): para agir de facto: o resumo por faixa (que filtra), o filtro por cliente e, em cada edifício,
+// o que mais lhe sobe a saúde agora, com «Agir» (abre o edifício).
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowDownRight, ArrowUpRight, Minus, TriangleAlert } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, Minus, TriangleAlert } from "lucide-react";
 import { useLigaDaSaude } from "@/hooks/bms/useSaudeBms";
 import { cn } from "@/lib/utils";
 import { ErroLeitura, Etiqueta, Vazio } from "../pecas";
-import { textoTendencia } from "./regrasLiga";
+import { NOME_FAIXA, textoTendencia, type FaixaSaude } from "./regrasLiga";
+import { clientesDaLiga, filtrarLiga, resumoDaLiga } from "./regrasBairro";
 import type { LinhaLiga } from "./regrasSaude";
-import { COR_FAIXA, EstrelasFixas, MedalhaSaude } from "./saudePecas";
+import { COR_FAIXA, EstrelasFixas, IconeFaixa, MedalhaSaude } from "./saudePecas";
 
 function Tendencia({ valor }: { valor: number | null }) {
   const t = textoTendencia(valor);
@@ -58,8 +62,38 @@ function Esqueleto({ feitos, total }: { feitos: number; total: number }) {
 
 const ligacao = (l: LinhaLiga) => `/bmg/edificios/${l.id}`;
 
+/** O que mais sobe a saúde do edifício, com «Agir». */
+function Agir({ l, compacto = false }: { l: LinhaLiga; compacto?: boolean }) {
+  if (!l.sugestao) return <span className="text-sm text-muted-foreground">Nada a subir agora</span>;
+  return (
+    <span className={cn("flex min-w-0 items-center gap-2", compacto && "w-full")}>
+      <span className="min-w-0 flex-1 text-sm">
+        <span className="break-words">{l.sugestao.texto}</span>{" "}
+        <span className={cn("whitespace-nowrap font-semibold", COR_FAIXA.boa.texto)}>+{l.sugestao.pontos}</span>
+      </span>
+      <Link
+        to={ligacao(l)} aria-label={`Agir em ${l.nome}: ${l.sugestao.texto}`}
+        className="inline-flex min-h-11 shrink-0 items-center gap-1 border border-foreground px-3 text-sm font-semibold hover:bg-foreground hover:text-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        Agir<ArrowRight className="h-4 w-4" aria-hidden="true" />
+      </Link>
+    </span>
+  );
+}
+
+const FAIXAS: readonly FaixaSaude[] = ["fraca", "atencao", "boa"];
+
 export function LigaEdificios(): JSX.Element {
-  const { linhas, empresas, isLoading, error, progresso, semCalculo, avisos } = useLigaDaSaude();
+  return <LigaEdificiosVista {...useLigaDaSaude()} />;
+}
+
+/** A liga com os dados já lidos (a bancada mostra-a com dados de exemplo). */
+export function LigaEdificiosVista({ linhas: todas, empresas, isLoading, error, progresso, semCalculo, avisos }: ReturnType<typeof useLigaDaSaude>): JSX.Element {
+  const [faixa, setFaixa] = useState<FaixaSaude | null>(null);
+  const [cliente, setCliente] = useState<string | null>(null);
+  const resumo = useMemo(() => resumoDaLiga(cliente ? todas.filter((l) => l.cliente === cliente) : todas), [todas, cliente]);
+  const clientes = useMemo(() => clientesDaLiga(todas), [todas]);
+  const linhas = useMemo(() => filtrarLiga(todas, faixa, cliente), [todas, faixa, cliente]);
 
   return (
     <section aria-labelledby="titulo-liga" className="space-y-6">
@@ -72,17 +106,53 @@ export function LigaEdificios(): JSX.Element {
         <Esqueleto feitos={progresso.feitos} total={progresso.total} />
       ) : error ? (
         <ErroLeitura erro={error} />
-      ) : linhas.length === 0 && semCalculo.length > 0 ? null : linhas.length === 0 ? (
+      ) : todas.length === 0 && semCalculo.length > 0 ? null : todas.length === 0 ? (
         <Vazio titulo="Ainda não há edifícios." texto="Quando houver edifícios com ativos registados, a liga mostra a saúde de cada um." />
       ) : (
         <>
+          {/* o resumo por faixa (cada um filtra a liga) e o filtro por cliente */}
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar pela saúde">
+              {FAIXAS.map((f) => (
+                <button
+                  key={f} type="button" aria-pressed={faixa === f} onClick={() => setFaixa((x) => (x === f ? null : f))}
+                  className={cn(
+                    "inline-flex min-h-11 items-center gap-2 border px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    faixa === f ? "border-foreground bg-foreground text-background" : cn("bg-card hover:border-foreground", COR_FAIXA[f].borda),
+                  )}
+                >
+                  <IconeFaixa faixa={f} className={cn("h-4 w-4", faixa === f ? "" : COR_FAIXA[f].icone)} />
+                  <span className="tabular-nums">{resumo[f]}</span>
+                  <span className="font-normal">{NOME_FAIXA[f].toLowerCase()}</span>
+                </button>
+              ))}
+            </div>
+            {clientes.length > 1 ? (
+              <label className="ml-auto flex min-w-0 flex-col gap-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                Cliente
+                <select
+                  value={cliente ?? ""} onChange={(e) => setCliente(e.target.value || null)}
+                  className="min-h-11 max-w-full border border-border bg-background px-2 text-sm font-normal normal-case tracking-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <option value="">Todos</option>
+                  {clientes.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </label>
+            ) : null}
+          </div>
+          {linhas.length === 0 ? (
+            <p role="status" className="border border-border p-4 text-sm text-muted-foreground">
+              Nenhum edifício com este filtro.{" "}
+              <button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4" onClick={() => { setFaixa(null); setCliente(null); }}>Ver todos</button>
+            </p>
+          ) : null}
           {/* tablet e computador: tabela */}
-          <div className="hidden border border-border md:block">
+          <div className={cn("hidden border border-border", linhas.length && "md:block")}>
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Edifícios pela saúde, do pior para o melhor</caption>
               <thead className="border-b border-border bg-card">
                 <tr>
-                  {["#", "Edifício", "Cliente", "Saúde", "7 dias", "Problemas abertos"].map((h) => (
+                  {["#", "Edifício", "Cliente", "Saúde", "7 dias", "Problemas abertos", "O que mais sobe"].map((h) => (
                     <th key={h} scope="col" className="px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{h}</th>
                   ))}
                 </tr>
@@ -100,6 +170,7 @@ export function LigaEdificios(): JSX.Element {
                     <td className="px-3 py-2"><MedalhaSaude valor={l.valor} estrelas={l.estrelas} tamanho="pequena" /></td>
                     <td className="px-3 py-2"><Tendencia valor={l.tendencia7d} /></td>
                     <td className="px-3 py-2"><Problemas n={l.problemasAbertos} /></td>
+                    <td className="px-3 py-2"><Agir l={l} /></td>
                   </tr>
                 ))}
               </tbody>
@@ -123,6 +194,7 @@ export function LigaEdificios(): JSX.Element {
                     <span className="inline-flex items-center gap-2">Problemas abertos <Problemas n={l.problemasAbertos} /></span>
                   </span>
                 </Link>
+                {l.sugestao ? <div className="border-t border-border px-4 py-2"><Agir l={l} compacto /></div> : null}
               </li>
             ))}
           </ol>

@@ -24,8 +24,9 @@ export function lerSeparador(v: string | null): SeparadorPortal {
 export const COLUNAS_CLIENTE = "id, nome, nif, morada_faturacao, contacto_nome, contacto_email, contacto_telefone, tem_avenca";
 export type ClientePortal = Pick<Cliente, "id" | "nome" | "nif" | "morada_faturacao" | "contacto_nome" | "contacto_email" | "contacto_telefone" | "tem_avenca">;
 
-export const COLUNAS_EDIFICIO = "id, cliente_id, nome, sigla, morada";
-export type EdificioPortal = Pick<Edificio, "id" | "cliente_id" | "nome" | "sigla" | "morada">;
+// 21/12 (fase E): a longitude e a latitude do próprio edifício põem «a sua rua» na ordem do mapa (de oeste para este)
+export const COLUNAS_EDIFICIO = "id, cliente_id, nome, sigla, morada, latitude, longitude";
+export type EdificioPortal = Pick<Edificio, "id" | "cliente_id" | "nome" | "sigla" | "morada" | "latitude" | "longitude">;
 
 // 21/12: as inspeções e a garantia entram para o cliente ver os prazos dos seus próprios equipamentos (fase D)
 export const COLUNAS_ATIVO = "id, edificio_id, codigo, nome, tipo, categoria, piso, estado, incluido_contrato, marca, modelo, inspecao_obrigatoria, proxima_inspecao, fim_garantia";

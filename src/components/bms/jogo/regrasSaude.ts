@@ -916,6 +916,8 @@ export interface LinhaLiga {
   problemasAbertos: number;
   /** Diferença para o valor de há 7 dias (positivo = melhorou); null sem histórico desse dia. */
   tendencia7d: number | null;
+  /** O que mais sobe a saúde deste edifício agora (fase E: a liga para agir); null se não há nada que suba. */
+  sugestao: Sugestao | null;
 }
 
 export function tendencia7Dias(historico: readonly PontoHistorico[] | undefined, valorAtual: number): number | null {
@@ -939,6 +941,7 @@ export function ordenarLiga(edificios: readonly EdificioLiga[]): LinhaLiga[] {
       estrelas: e.saude.estrelas,
       problemasAbertos: e.saude.contagens.problemasAbertos,
       tendencia7d: tendencia7Dias(e.historico ?? e.saude.historico, e.saude.valor),
+      sugestao: e.saude.sugestoes.find((s) => s.pontos > 0) ?? null,
     }));
 }
 
