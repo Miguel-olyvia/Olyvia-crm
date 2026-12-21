@@ -39,6 +39,7 @@ vi.mock("@/utils/friendlyError", () => ({ getFriendlyErrorMessage: async (e: { m
 vi.mock("@/utils/orgFiscalEntity", () => ({ linkEntityFiscalEntity: (...a: unknown[]) => linkFiscal(...a) }));
 vi.mock("@/utils/entityContactSync", () => ({
   linkEntityAddress: vi.fn(), linkEntityEmail: vi.fn(), linkEntityPhone: vi.fn(),
+  splitPhoneCountryCode: (v: string) => ({ phone: v, countryCode: "+351" }),
 }));
 vi.mock("@/lib/duplicateBlockingRule", () => ({ checkNifCollisionOnEdit: async () => ({ collisions: [], error: null }) }));
 vi.mock("@/components/leads/DynamicFormField", () => ({ DynamicFormField: () => null }));

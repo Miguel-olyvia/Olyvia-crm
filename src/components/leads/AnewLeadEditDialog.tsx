@@ -49,7 +49,7 @@ import {
 } from "@/lib/leads/fieldDefinitions";
 import { leadEditGeneralFieldsSchema, leadEditNotesSchema } from "@/lib/validations";
 import { linkEntityFiscalEntity } from "@/utils/orgFiscalEntity";
-import { linkEntityAddress, linkEntityEmail, linkEntityPhone } from "@/utils/entityContactSync";
+import { linkEntityAddress, linkEntityEmail, linkEntityPhone, splitPhoneCountryCode } from "@/utils/entityContactSync";
 import { checkNifCollisionOnEdit } from "@/lib/duplicateBlockingRule";
 import { useLeadPipelineRules } from "@/hooks/useLeadPipelineRules";
 import {
@@ -184,6 +184,13 @@ const getGeneralFieldValue = (
 
 const fieldDefinitionResolverClient = createSupabaseLeadDialogFieldDefinitionResolverClient(supabase);
 
+// Mesma comparacao do rpc_set_entity_primary_phone: indicativo (vazio = +351) + digitos.
+const phoneKey = (raw: string) => {
+  if (!raw || !raw.trim()) return "";
+  const { phone, countryCode } = splitPhoneCountryCode(raw);
+  return `${countryCode || "+351"}|${phone.replace(/\D/g, "")}`;
+};
+
 export function AnewLeadEditDialog({
   open,
   onOpenChange,
@@ -272,6 +279,7 @@ export function AnewLeadEditDialog({
     setLostReason(lead.lost_reason || "");
     setFieldErrors({});
     void loadEntityKind();
+    void loadEntityContact();
   };
 
   // Tipo da ficha (Pessoa/Empresa) e nome da empresa actual, para pre-seleccionar o
@@ -310,6 +318,50 @@ export function AnewLeadEditDialog({
     if (seeded.first !== current.first) handleGeneralFieldChange("first_name", seeded.first);
     if (seeded.last !== current.last) handleGeneralFieldChange("last_name", seeded.last);
   }, [entityInfo, loading]);
+
+  // Email e telefone: a fonte de verdade e a ficha (anew_entity_emails/phones), que e o que a
+  // proposta, o orcamento e o PDF leem. O formulario abre com o contacto principal ACTUAL da
+  // ficha (field_values podia estar desfasado) e, ao gravar, o que estiver no formulario e
+  // gravado nos dois sitios: na lead e na ficha. Antes so se sincronizava a ficha quando o
+  // valor mudava face a field_values; se a lead e a ficha ja estavam diferentes, a ficha
+  // ficava para sempre com o email antigo e a proposta seguia para ele.
+  const [entityContact, setEntityContact] = useState<{ email: string; phone: string } | null>(null);
+  const contactSeedPending = useRef(false);
+
+  const loadEntityContact = async () => {
+    setEntityContact(null);
+    contactSeedPending.current = false;
+    if (!lead?.entity_id) return;
+    const [emailRes, phoneRes] = await Promise.all([
+      supabase.from("anew_entity_emails").select("email").eq("entity_id", lead.entity_id)
+        .order("is_primary", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).order("id", { ascending: false })
+        .limit(1).maybeSingle(),
+      supabase.from("anew_entity_phones").select("phone_number, country_code").eq("entity_id", lead.entity_id)
+        .order("is_primary", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }).order("id", { ascending: false })
+        .limit(1).maybeSingle(),
+    ]);
+    if (emailRes.error) console.error("Error loading entity email:", emailRes.error);
+    if (phoneRes.error) console.error("Error loading entity phone:", phoneRes.error);
+    const email = (emailRes.data?.email || "").trim();
+    const number = (phoneRes.data?.phone_number || "").trim();
+    const cc = (phoneRes.data?.country_code || "").trim();
+    const phone = number ? (cc && cc !== "+351" ? `${cc} ${number}` : number) : "";
+    setEntityContact({ email, phone });
+    contactSeedPending.current = true;
+  };
+
+  useEffect(() => {
+    if (!contactSeedPending.current || !entityContact || loading) return;
+    contactSeedPending.current = false;
+    const currentEmail = readGeneralField("email");
+    if (entityContact.email && entityContact.email.toLowerCase() !== currentEmail.trim().toLowerCase()) {
+      handleGeneralFieldChange("email", entityContact.email);
+    }
+    const currentPhone = readGeneralField("phone");
+    if (entityContact.phone && phoneKey(entityContact.phone) !== phoneKey(currentPhone)) {
+      handleGeneralFieldChange("phone", entityContact.phone);
+    }
+  }, [entityContact, loading]);
 
   const generalKeyToFormKey = useMemo(() => buildGeneralKeyToFormKey(fieldDefs), [fieldDefs]);
 
@@ -694,17 +746,15 @@ export function AnewLeadEditDialog({
           }
         }
 
-        // Email/telefone só seguem para a ficha se mudaram face ao que a lead
-        // tinha ao abrir o diálogo. Reenviar o valor antigo a cada gravação
-        // voltava a promover um contacto entretanto corrigido na ficha
-        // (ex.: noutra lead, no cliente ou no contrato).
-        const originalFieldValues = lead.field_values || {};
+        // Email/telefone gravam-se nos dois sitios: na lead (rpc_update_lead, acima) e na
+        // ficha. Compara-se com o contacto principal ACTUAL da ficha (lido ao abrir; o
+        // formulario abre com ele), nao com field_values: se a lead e a ficha estavam
+        // desfasadas, a ficha ficava com o antigo e a proposta/PDF seguiam para ele.
+        // Sem leitura da ficha, grava sempre (as RPCs sao idempotentes).
         const normEmail = (v: string) => (v || "").trim().toLowerCase();
-        const normPhone = (v: string) => (v || "").replace(/\s+/g, "");
 
         const emailValue = readGeneralField("email", updatedFieldValues);
-        const originalEmail = readGeneralField("email", originalFieldValues);
-        if (emailValue && normEmail(emailValue) !== normEmail(originalEmail)) {
+        if (emailValue && (!entityContact || normEmail(emailValue) !== normEmail(entityContact.email))) {
           try {
             await linkEntityEmail(lead.entity_id, emailValue, userId);
           } catch (emailError) {
@@ -719,8 +769,7 @@ export function AnewLeadEditDialog({
         }
 
         const phoneValue = readGeneralField("phone", updatedFieldValues);
-        const originalPhone = readGeneralField("phone", originalFieldValues);
-        if (phoneValue && normPhone(phoneValue) !== normPhone(originalPhone)) {
+        if (phoneValue && (!entityContact || phoneKey(phoneValue) !== phoneKey(entityContact.phone))) {
           try {
             await linkEntityPhone(lead.entity_id, phoneValue, userId);
           } catch (phoneError) {
