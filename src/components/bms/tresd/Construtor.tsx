@@ -27,10 +27,13 @@ import { botaoAcao, botaoIcone, chip, filaQueRola, foco, useLadoALado } from "./
 import { focar, focoPerdido, guardarAtalhos, lerAtalhos, prenderTab } from "./construtorFoco";
 import { Ajuda, IconeParedes } from "./construtorPecas";
 import { BarraPintar, BarraTelhado, type ModoPintar } from "./construtorAcabamentos";
-import { chaveDasSalas, pintarFace, pintarFachada, pintarSalaToda, salaNoPonto, zonasDoEdificio, type FaceParede } from "./regrasAcabamentos";
+import { SALAS_PRONTAS, mobilarSala } from "./regrasSalasProntas";
+import { desafiosNovos, estadoDosDesafios } from "./regrasDesafios";
+import { BotaoDesafios, Confetes, ESTILO_DESAFIOS, PainelDesafios } from "./construtorDesafios";
+import { acabDaFace, chaveDasSalas, pintarFace, pintarFachada, pintarSalaToda, salaNoPonto, zonasDoEdificio, type FaceParede } from "./regrasAcabamentos";
 import {
   ALTURA_ANDAR, GRELHA, GRELHA_FINA, adicionarPiso, apagarItem, buracosDoPiso, cabeNoPiso, copiarPiso, limitesDaConstrucao, medidasDaSala, modeloDoAtivo, modeloPorId, moverItem, mudarPiso, nivelNovo, nomeDoNivel,
-  NOME_PISO_MAX, TELHADO_POR_OMISSAO, CHAOS, nomeDoAcabamento, fecharSalas, mudarNomeDoPiso, nomeDoPiso, novaAbertura, novaLigacao, novaParede, novaSala, pisoDaConstrucao, removerPiso, rodar, rodarAtivo, rodarLigacao, rodarObjeto, temConteudo,
+  NOME_PISO_MAX, TELHADO_POR_OMISSAO, TINTA_POR_OMISSAO, CHAOS, nomeDoAcabamento, fecharSalas, mudarNomeDoPiso, nomeDoPiso, novaAbertura, novaLigacao, novaParede, novaSala, pisoDaConstrucao, removerPiso, rodar, rodarAtivo, rodarLigacao, rodarObjeto, temConteudo,
   type Construcao, type IdAcab, type IdChao, type ItemRef, type Limites, type ModoParedes, type PisoC, type Ret, type Rot, type TelhadoC, type TipoLigacao,
 } from "./regrasConstrucao";
 import {
@@ -77,7 +80,8 @@ export interface ConstrutorProps {
 
 interface Estado { c: Construcao; mov: Record<string, { x: number; z: number }> }
 const MAX_HISTORIA = 80;
-const CHAVE_PAREDES = "bmg-construir-paredes";
+// v2 (21/12): com as paredes recortadas por omissão, a escolha antiga não conta (todos começam no recorte)
+const CHAVE_PAREDES = "bmg-construir-paredes-2";
 const CHAVE_TELHADO = "bmg-construir-telhado";
 const arred2 = (v: number) => Math.round(v * 100) / 100;
 const SEM_PEDIDOS: PedidosPendentes = { juntar: [], sair: new Set() };
@@ -186,6 +190,10 @@ export function Construtor({
   const [modoPintar, setModoPintar] = useState<ModoPintar>("paredes");
   const [acabPintar, setAcabPintar] = useState<IdAcab>("azul");
   const [chaoPintar, setChaoPintar] = useState<IdChao>("madeira");
+  const [contaGotas, setContaGotas] = useState(false);
+  const [desafiosAbertos, setDesafiosAbertos] = useState(false);
+  /** Conta as festas (desafios cumpridos nesta sessão): muda a chave dos confetes e da medalha. */
+  const [festa, setFesta] = useState(0);
   /** Com a ferramenta Pintar e o rato: a face de parede debaixo dele. */
   const [faceMarcada, setFaceMarcada] = useState<FaceParede | null>(null);
   const [recado, setRecadoAgora] = useState<Recado | null>(null);
@@ -208,6 +216,9 @@ export function Construtor({
   // o piso à vista existe sempre: se «Anular» tirou o piso onde se estava, passa-se para o RC (ou para o primeiro que houver)
   const nivel = pisoDaConstrucao(c, nivelPedido) ? nivelPedido : pisoDaConstrucao(c, 0) ? 0 : c.pisos[0]!.nivel;
   const piso = pisoDaConstrucao(c, nivel)!;
+  // os desafios calculam-se da construção (nada se grava à parte)
+  const desafios = useMemo(() => estadoDosDesafios(c), [c]);
+  const feitosAntes = useRef(desafios.feitos);
   const antesDoArrasto = useRef<Estado | null>(null);
   const aGuardarAgora = useRef(false);
   const sujo = estado !== guardado.current;
@@ -225,6 +236,17 @@ export function Construtor({
   /** Diz em texto o que antes só dava um som (para quem não ouve ou usa leitor de ecrã). */
   const confirmar = useCallback((texto: string) => avisar(texto, "info", !CONFIRMACOES_A_VISTA), [avisar]);
   const erro = useCallback((texto: string) => { tocar("erro"); avisar(texto, "erro"); }, [avisar]);
+
+  // um desafio cumprido nesta sessão: festa (confetes, som e recado); anular não tira pontos a ninguém, só deixa de contar
+  useEffect(() => {
+    const novos = desafiosNovos(feitosAntes.current, desafios.feitos);
+    feitosAntes.current = desafios.feitos;
+    if (!novos.length || papel !== "equipa") return;
+    const ganhos = novos.reduce((t, d) => t + d.pontos, 0);
+    setFesta((n) => n + 1);
+    tocar("conquista");
+    avisar(`Desafio cumprido: ${novos.map((d) => d.nome).join(", ")} (+${ganhos} pontos). ${desafios.nivel}, ${desafios.pontos} pontos.`);
+  }, [desafios, papel, avisar]);
 
   /** Uma mudança que fica na história (anular volta atrás). */
   const mudar = useCallback((fn: (e: Estado) => Estado) => {
@@ -324,6 +346,11 @@ export function Construtor({
     return ordem.flatMap((p, i) => (i > aqui ? [{ piso: p, y: (i - aqui) * ALTURA_ANDAR, ativos: ativosDaChave(`n:${p.nivel}`), buracos: buracosDoPiso(c, p.nivel), zonas: zonasPorNivel.get(p.nivel) ?? [] }] : []));
   }, [c, nivel, verTelhado, ativosDaChave, zonasPorNivel]);
   const telhado: TelhadoC = c.telhado ?? TELHADO_POR_OMISSAO;
+  // a pintar: a parede debaixo do rato já aparece com a tinta escolhida (só se vê; grava-se ao tocar)
+  const pisoVisto = useMemo(
+    () => (ferramenta === "pintar" && modoPintar === "paredes" && !contaGotas && faceMarcada ? pintarFace(piso, faceMarcada, acabPintar, c.fachada) : piso),
+    [ferramenta, modoPintar, contaGotas, faceMarcada, piso, acabPintar, c.fachada],
+  );
   /** O que ocupa lugar neste piso além da construção: os ativos, os pedidos à espera e os buracos das ligações do piso de baixo. */
   const ocupantes = useMemo(() => ocupantesDoPiso([
     ...ativosNoPiso.map((a) => ({ id: a.id, x: a.x, z: a.z, forma: a.c.forma, larg: a.c.larg, prof: a.c.prof, rot: a.rot, modelo: a.c.modelo })),
@@ -802,6 +829,22 @@ export function Construtor({
   const aoPintar = (face: FaceParede | null, ponto: { x: number; z: number } | null) => {
     if (!podeMexer(papel, "sala", "mudar")) return;
     const sala = ponto ? salaNoPonto(piso, ponto.x, ponto.z) : null;
+    if (contaGotas) {
+      // copia o que lá está e volta a pintar com isso
+      if (modoPintar === "chao") {
+        if (!sala) { avisar("Toque no chão de uma sala para copiar o chão."); return; }
+        setChaoPintar(sala.chao);
+        confirmar(`Copiou o chão: ${CHAOS.find((x) => x.id === sala.chao)?.nome ?? sala.chao}.`);
+      } else {
+        const copiado = face ? acabDaFace(piso, face, c.fachada) ?? TINTA_POR_OMISSAO : sala ? sala.tinta ?? TINTA_POR_OMISSAO : null;
+        if (!copiado) { avisar("Toque numa parede para copiar a tinta."); return; }
+        setAcabPintar(copiado);
+        confirmar(`Copiou: ${nomeDoAcabamento(copiado)}. Agora é só pintar.`);
+      }
+      setContaGotas(false);
+      tocar("escolher");
+      return;
+    }
     if (modoPintar === "chao") {
       if (!sala) { avisar("Toque no chão de uma sala."); return; }
       const nome = CHAOS.find((x) => x.id === chaoPintar)?.nome ?? "";
@@ -824,6 +867,16 @@ export function Construtor({
     mudarOPiso((p) => pintarSalaToda(p, sala.id, acabPintar));
     tocar("conquista");
     confirmar(`Pintou ${sala.nome} toda por dentro: ${nome}.`);
+  };
+  /** Uma sala pronta: muda o chão e as paredes e pousa a mobília do tipo escolhido (anula-se de uma vez). */
+  const mobilar = (idPronta: string) => {
+    if (!salaSel || !podeMexer(papel, "sala", "mudar")) return;
+    const r = mobilarSala(piso, salaSel.id, idPronta, ocupantes);
+    if (!r) return;
+    mudarOPiso(() => r.p);
+    tocar("conquista");
+    const nome = SALAS_PRONTAS.find((s) => s.id === idPronta)?.nome ?? "Sala pronta";
+    avisar(`${nome}: ${r.postos} ${r.postos === 1 ? "peça pousada" : "peças pousadas"}${r.faltaram ? ` (${r.faltaram} não couberam)` : ""}. Dá para anular.`);
   };
   const pintarAFachada = () => {
     if (!podeMexer(papel, "piso", "mudar")) return;
@@ -1005,7 +1058,7 @@ export function Construtor({
       className="fixed inset-0 z-[620] flex select-none flex-col overflow-hidden bg-background text-foreground focus:outline-none [&_input]:select-text"
       onFocusCapture={(ev) => { const el = ev.target as HTMLElement; ultimoFoco.current = { el, noPainel: !!el.closest("[data-construtor-painel]") }; }}
     >
-      <style>{ESTILO}</style>
+      <style>{ESTILO + ESTILO_DESAFIOS}</style>
       {/* cabeçalho */}
       <div className="flex items-center gap-1 border-b border-border px-1 py-2 sm:gap-2 sm:px-4">
         <Button ref={botaoSair} variant="ghost" className={botaoIcone} aria-label={`Sair de ${titulo}`} onClick={pedirSair}><X className="h-5 w-5" aria-hidden="true" /></Button>
@@ -1050,6 +1103,11 @@ export function Construtor({
             </>
           ) : null}
         </div>
+        {papel === "equipa" ? (
+          <div className="shrink-0 px-1 sm:px-2">
+            <BotaoDesafios estado={desafios} aberto={desafiosAbertos} n={festa} aoAbrir={() => { setDesafiosAbertos((v) => !v); setMenuPiso(false); }} />
+          </div>
+        ) : null}
         {botaoDaAjuda(ajudaNosPisos, "mr-1 sm:hidden")}
       </div>
 
@@ -1058,6 +1116,8 @@ export function Construtor({
         {lateral && ferramenta === "objeto" ? <aside data-construtor-painel="" className="construtor-entra w-80 shrink-0 border-r border-border">{painelDoCatalogo}</aside> : null}
 
         <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+          {desafiosAbertos && papel === "equipa" ? <PainelDesafios c={c} estado={desafios} aoFechar={() => setDesafiosAbertos(false)} /> : null}
+          <Confetes n={festa} />
           {menuPiso && papel === "equipa" ? (
             <div className="absolute inset-x-0 top-0 z-40 flex flex-wrap items-center gap-2 border-b border-border bg-card px-2 py-2 text-sm sm:px-4">
               <label className="flex items-center gap-2">
@@ -1082,7 +1142,7 @@ export function Construtor({
             <FalhaCena key={cena} aoTentar={() => setCena((n) => n + 1)}>
               <Suspense fallback={<p role="status" className="grid h-full place-items-center text-sm text-muted-foreground">A abrir o 3D…</p>}>
                 <CenaConstruir
-                  piso={piso}
+                  piso={pisoVisto}
                   pisoAbaixo={nivel < 0 ? pisoDeCima : pisoDeBaixo}
                   deBaixo={pisoDeBaixo}
                   ativos={ativosNoPiso}
@@ -1191,6 +1251,7 @@ export function Construtor({
               acab={acabPintar} aoAcab={(a) => { setAcabPintar(a); tocar("escolher"); }}
               chao={chaoPintar} aoChao={(x) => { setChaoPintar(x); tocar("escolher"); }}
               aoFachada={pintarAFachada}
+              contaGotas={contaGotas} aoContaGotas={() => setContaGotas((v) => !v)}
             />
           ) : (ferramenta === "porta" || ferramenta === "janela") && papel === "equipa" ? (
             <Barra rotuloDaBarra="Portas e janelas">
@@ -1222,7 +1283,7 @@ export function Construtor({
             <BarraTelhado telhado={telhado} aoMudar={mudarTelhado} />
           ) : salaSel && podeMexer(papel, "sala", "mudar") ? (
             <div className="absolute inset-x-0 bottom-0 z-30 max-h-[40%] overflow-y-auto overscroll-contain border-t border-border bg-card sm:inset-x-auto sm:bottom-auto sm:right-16 sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-80 sm:border">
-              <PainelSala sala={salaSel} espacos={espacosDoPiso} ligados={espacosLigados} aoMudar={mudarOPiso} aoApagar={apagarSel} />
+              <PainelSala sala={salaSel} espacos={espacosDoPiso} ligados={espacosLigados} aoMudar={mudarOPiso} aoApagar={apagarSel} aoMobilar={papel === "equipa" ? mobilar : undefined} />
             </div>
           ) : objSel ? (
             <Barra rotuloDaBarra="Objeto escolhido">

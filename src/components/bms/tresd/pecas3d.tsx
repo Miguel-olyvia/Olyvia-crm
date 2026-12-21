@@ -491,8 +491,10 @@ const SEM_LIGACOES: readonly LigacaoC[] = [];
  *  - `buracos`: os buracos no chão (a pegada das escadas e dos elevadores do piso de baixo: regrasConstrucao.buracosDoPiso);
  *  - `alturaPiso`: até onde sobem as escadas (a distância ao piso de cima; 3 m por omissão).
  */
-export function PisoConstruido({ r, piso, y, vidro = false, sel = null, salaSel = null, alt = ALT_PAREDE, escondido = null, buracos = SEM_BURACOS, alturaPiso = 3, nasceu = null, fachada = null, zonasTelhado = null, estiloTelhado = TELHADO_POR_OMISSAO }: {
+export function PisoConstruido({ r, piso, y, vidro = false, sel = null, salaSel = null, alt = ALT_PAREDE, escondido = null, buracos = SEM_BURACOS, alturaPiso = 3, nasceu = null, fachada = null, zonasTelhado = null, estiloTelhado = TELHADO_POR_OMISSAO, vistaRecorte = null }: {
   r: Recursos; piso: PisoC; y: number; vidro?: boolean;
+  /** Paredes recortadas: para onde a câmara olha (as paredes da frente baixam). Sem isto, todas com `alt`. */
+  vistaRecorte?: { dx: number; dz: number } | null;
   /** O acabamento de fora das paredes que não têm o seu (Construcao.fachada). */
   fachada?: IdAcab | null;
   /** O que deste piso leva telhado (regrasAcabamentos.zonasATelhar; só se desenha com as paredes inteiras). Sem isto, não há telhado. */
@@ -522,9 +524,13 @@ export function PisoConstruido({ r, piso, y, vidro = false, sel = null, salaSel 
   const chao = useMemo(() => chaoDoPiso(salas, buracos), [salas, buracos]);
   const lajes = useMemo(() => malhaDasLajes(chao), [chao]);
   const chaos = useMemo(() => geometriasDoChao(chao), [chao]);
+  const vdx = vistaRecorte?.dx ?? null, vdz = vistaRecorte?.dz ?? null;
   const muros = useMemo(
-    () => malhasDasParedes({ salas, paredes, aberturas }, alt, { salas: [salaEscolhida, salaSel], parede: paredeEscolhida }, fachada),
-    [salas, paredes, aberturas, alt, salaEscolhida, salaSel, paredeEscolhida, fachada],
+    () => malhasDasParedes(
+      { salas, paredes, aberturas }, alt, { salas: [salaEscolhida, salaSel], parede: paredeEscolhida }, fachada,
+      vdx != null && vdz != null ? { vista: { dx: vdx, dz: vdz }, baixa: ALTURAS_PAREDE.baixo } : null,
+    ),
+    [salas, paredes, aberturas, alt, salaEscolhida, salaSel, paredeEscolhida, fachada, vdx, vdz],
   );
   const sobe = useMemo(() => malhaDasLigacoes(ligacoes, alturaPiso, alt, ligacaoEscolhida), [ligacoes, alturaPiso, alt, ligacaoEscolhida]);
   // o telhado assenta no cimo das paredes: só com as paredes inteiras (e não num piso de vidro)

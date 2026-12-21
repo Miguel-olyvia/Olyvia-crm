@@ -10,8 +10,8 @@
 //  - «Mão»: um toque escolhe; arrastar um objeto, um equipamento ou uma escada muda-o logo de sítio (as salas, as paredes, as portas
 //    e as janelas só depois de escolhidas); arrastar o resto roda a câmara;
 //  - dois dedos, a roda e o botão direito são sempre da câmara: o segundo dedo cancela o que o primeiro estava a fazer.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
-import { Canvas, useThree } from "@react-three/fiber";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import { ESP_DESENHO, anguloDaAbertura, malhaDasLigacoes } from "./construir3d";
@@ -24,7 +24,7 @@ import {
   limitesDaConstrucao,
   type CaixaAlvo, type IdAcab, type ItemRef, type LigacaoC, type Limites, type ModoParedes, type Ocupante, type PisoC, type Raio, type Ret, type Rot, type TelhadoC, type TipoLigacao,
 } from "./regrasConstrucao";
-import { faceNoRaio, ladosDaSala, type FaceParede } from "./regrasAcabamentos";
+import { alturasDoPiso, faceNoRaio, ladosDaSala, vistaArredondada, type FaceParede, type Vista } from "./regrasAcabamentos";
 import { ondePousa, pegadaDoAtivo, type Ferramenta, type NaMao } from "./regrasConstrutor";
 import { OLHAR_PISO, distanciaParaPiso, type ColocacaoAtivo } from "./regrasPlanta";
 
@@ -224,7 +224,8 @@ function RealceApagar({ r, item, piso, ativos, alt }: { r: Recursos; item: ItemR
 }
 
 /** A face de parede debaixo do rato (ferramenta Pintar): uma película verde encostada a ela, do lado que se vai pintar. */
-function RealceFace({ r, face, piso, alt }: { r: Recursos; face: FaceParede; piso: PisoC; alt: number }) {
+/** A face que se vai pintar: uma moldura fina (a parede por baixo já mostra a tinta nova, como pré-visualização). */
+function RealceFace({ r, face, piso, alt }: { r: Recursos; face: FaceParede; piso: PisoC; alt: number | ((seg: { x1: number; z1: number; x2: number; z2: number; salaId?: string | null }) => number) }) {
   const onde = useMemo(() => {
     let seg: { x1: number; z1: number; x2: number; z2: number } | undefined, lado = 1;
     if (face.tipo === "sala") {
@@ -239,16 +240,49 @@ function RealceFace({ r, face, piso, alt }: { r: Recursos; face: FaceParede; pis
     const dx = seg.x2 - seg.x1, dz = seg.z2 - seg.z1, comp = Math.hypot(dx, dz);
     if (comp < 0.05) return null;
     const d = lado * (ESP_DESENHO / 2 + 0.015);
-    return { x: (seg.x1 + seg.x2) / 2 + (-dz / comp) * d, z: (seg.z1 + seg.z2) / 2 + (dx / comp) * d, comp, ang: Math.atan2(dz, dx) };
-  }, [face, piso]);
+    const a = typeof alt === "number" ? alt : alt({ ...seg, salaId: face.tipo === "sala" ? face.salaId : null });
+    return { x: (seg.x1 + seg.x2) / 2 + (-dz / comp) * d, z: (seg.z1 + seg.z2) / 2 + (dx / comp) * d, comp, ang: Math.atan2(dz, dx), a };
+  }, [face, piso, alt]);
   if (!onde) return null;
-  return <mesh geometry={r.geo.caixa} material={r.mat.fantasma} position={[onde.x, 0.01, onde.z]} rotation={[0, -onde.ang, 0]} scale={[onde.comp, alt, 0.02]} renderOrder={7} />;
+  const B = 0.06; // a grossura da moldura
+  return (
+    <group position={[onde.x, 0, onde.z]} rotation={[0, -onde.ang, 0]} renderOrder={7}>
+      <mesh geometry={r.geo.caixa} material={r.mat.fantasma} position={[0, 0.01, 0]} scale={[onde.comp, B, 0.03]} />
+      <mesh geometry={r.geo.caixa} material={r.mat.fantasma} position={[0, onde.a - B, 0]} scale={[onde.comp, B, 0.03]} />
+      <mesh geometry={r.geo.caixa} material={r.mat.fantasma} position={[-onde.comp / 2 + B / 2, 0.01, 0]} scale={[B, onde.a, 0.03]} />
+      <mesh geometry={r.geo.caixa} material={r.mat.fantasma} position={[onde.comp / 2 - B / 2, 0.01, 0]} scale={[B, onde.a, 0.03]} />
+    </group>
+  );
 }
 
-/** A altura das paredes que se veem (com o telhado à vista, inteiras). */
-/** A altura a que as paredes se veem: inteiras com o telhado; a pintar, nunca rasteiras (não se via o que se pinta). */
+/**
+ * A altura a que as paredes se veem: inteiras com o telhado e no recorte (aí as da frente baixam, parede a parede); a pintar, nunca
+ * rasteiras (não se via o que se pinta).
+ */
 const alturaVista = (p: Pick<CenaConstruirProps, "paredes" | "verTelhado" | "ferramenta">) =>
-  p.verTelhado ? ALTURAS_PAREDE.cima : p.ferramenta === "pintar" && p.paredes === "baixo" ? ALTURAS_PAREDE.meio : ALTURAS_PAREDE[p.paredes] ?? ALTURAS_PAREDE.meio;
+  p.verTelhado || p.paredes === "recorte" ? ALTURAS_PAREDE.cima
+    : p.ferramenta === "pintar" && p.paredes === "baixo" ? ALTURAS_PAREDE.meio : ALTURAS_PAREDE[p.paredes] ?? ALTURAS_PAREDE.meio;
+
+/** A altura de cada parede para apontar uma face (pintar): no recorte, as da frente estão em baixo. */
+const alturaParaApontar = (p: CenaConstruirProps, vista: Vista | null) =>
+  p.paredes === "recorte" && !p.verTelhado
+    ? alturasDoPiso(p.piso, vista, ALTURAS_PAREDE.cima, ALTURAS_PAREDE.baixo)
+    : Math.max(alturaVista(p), 0.6);
+
+/** Segue para onde a câmara olha (arredondado a 16 direções), para as paredes recortadas. */
+function SeguirVista({ aoMudar }: { aoMudar: (v: Vista | null) => void }) {
+  const ultima = useRef<string>("");
+  const dir = useMemo(() => new THREE.Vector3(), []);
+  useFrame(({ camera }) => {
+    camera.getWorldDirection(dir);
+    const v = vistaArredondada(dir.x, dir.z);
+    const chave = v ? `${v.dx},${v.dz}` : "";
+    if (chave === ultima.current) return;
+    ultima.current = chave;
+    aoMudar(v);
+  });
+  return null;
+}
 
 /**
  * Com uma gaveta por cima da parte de baixo da cena (o catálogo no telemóvel), a imagem sobe metade do que fica tapado: o
@@ -426,6 +460,11 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
   /** Muda o ponto do fantasma do que está na mão (NaMao3D regista-se aqui). */
   const fantasmaEm = useRef<(p: Ponto | null) => void>(() => {});
   const alt = alturaVista(props);
+  // paredes recortadas: a direção da câmara decide quais baixam (a dos gestos lê-a pela ref)
+  const [vistaCam, setVistaCam] = useState<Vista | null>(null);
+  const vistaRef = useRef<Vista | null>(null);
+  const mudarVista = useCallback((v: Vista | null) => { vistaRef.current = v; setVistaCam(v); }, []);
+  const recorte = props.paredes === "recorte" && !props.verTelhado ? vistaCam : null;
   /** A altura a que se mostram as pré-visualizações e as etiquetas (com as paredes em baixo não ficam rasteiras). */
   const altVer = Math.max(alt, 0.6);
   // os equipamentos à espera da BMG: translúcidos, com as cores do modelo
@@ -498,7 +537,7 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
       }
       if (p.ferramenta === "pintar") {
         // pinta-se ao levantar o dedo sem o ter arrastado (arrastar roda a câmara)
-        gesto = { tipo: "pintar", face: faceNoRaio(p.piso, raio, Math.max(alturaVista(p), 0.6)), ponto: chao, ...base };
+        gesto = { tipo: "pintar", face: faceNoRaio(p.piso, raio, alturaParaApontar(p, vistaRef.current)), ponto: chao, ...base };
         return;
       }
       if (!chao) return;
@@ -528,7 +567,7 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
         if (ev.pointerType === "mouse" && ev.buttons === 0 && ev.target instanceof Node && moldura.contains(ev.target)) {
           if (p.mao) fantasmaEm.current(pontoNoChao(ler(ev.clientX, ev.clientY)));
           else if (p.ferramenta === "porta" || p.ferramenta === "janela") setPaira(pontoNoChao(ler(ev.clientX, ev.clientY)));
-          else if (p.ferramenta === "pintar" && p.aoPairarFace) p.aoPairarFace(faceNoRaio(p.piso, ler(ev.clientX, ev.clientY), Math.max(alturaVista(p), 0.6)));
+          else if (p.ferramenta === "pintar" && p.aoPairarFace) p.aoPairarFace(faceNoRaio(p.piso, ler(ev.clientX, ev.clientY), alturaParaApontar(p, vistaRef.current)));
           else if (p.ferramenta === "apagar" && p.aoPairar) p.aoPairar(escolherItem(p.piso, [...alvosDosObjetos(p.piso), ...alvosDosAtivos(p.ativos), ...alvosDasLigacoes(p.piso)], ler(ev.clientX, ev.clientY)));
         }
         return;
@@ -695,8 +734,10 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
       <PisoConstruido
         r={r} piso={piso} y={0} sel={arrasto ? null : sel} alt={alt} buracos={buracos} escondido={objArrastado?.id ?? null} nasceu={props.nasceu ?? null}
         fachada={props.fachada ?? null} zonasTelhado={props.verTelhado ? props.zonasDoPiso : null} estiloTelhado={props.telhado}
+        vistaRecorte={recorte}
       />
-      {props.faceMarcada && ferramenta === "pintar" ? <RealceFace r={r} face={props.faceMarcada} piso={piso} alt={alt} /> : null}
+      <SeguirVista aoMudar={mudarVista} />
+      {props.faceMarcada && ferramenta === "pintar" ? <RealceFace r={r} face={props.faceMarcada} piso={piso} alt={recorte ? alturasDoPiso(piso, recorte, ALTURAS_PAREDE.cima, ALTURAS_PAREDE.baixo) : Math.max(alt, 0.6)} /> : null}
       {chegadas.length ? <ChegadasDeBaixo r={r} ligacoes={chegadas} proprias={piso.ligacoes ?? []} alt={alt} /> : null}
       {/* por fora, com o telhado, os nomes das salas ficavam a flutuar por cima das fachadas: só o da sala escolhida */}
       {piso.salas.filter((s) => !props.verTelhado || salaSel?.id === s.id).map((s) => (

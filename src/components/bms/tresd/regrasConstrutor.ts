@@ -253,10 +253,10 @@ export function avisoDePisosSoltos(c: Construcao): { nivel: number; irPara: numb
 
 // ---------------------------------------------------------------------------------------------------------------- pequenas coisas do ecrã
 
-const MODOS: readonly ModoParedes[] = ["cima", "meio", "baixo"];
-export const NOME_PAREDES: Record<ModoParedes, string> = { cima: "em cima", meio: "a meio", baixo: "em baixo" };
+const MODOS: readonly ModoParedes[] = ["recorte", "cima", "meio", "baixo"];
+export const NOME_PAREDES: Record<ModoParedes, string> = { recorte: "recortadas", cima: "em cima", meio: "a meio", baixo: "em baixo" };
 /** A altura das paredes que a pessoa escolheu da última vez (guardada no navegador); «a meio» se nunca escolheu ou o valor não presta. */
-export const lerModoParedes = (v: unknown): ModoParedes => (MODOS.includes(v as ModoParedes) ? (v as ModoParedes) : "meio");
+export const lerModoParedes = (v: unknown): ModoParedes => (MODOS.includes(v as ModoParedes) ? (v as ModoParedes) : "recorte");
 /** O estado seguinte do botão das paredes: em cima → a meio → em baixo → em cima. */
 export const seguinteModoParedes = (m: ModoParedes): ModoParedes => MODOS[(MODOS.indexOf(m) + 1) % MODOS.length]!;
 

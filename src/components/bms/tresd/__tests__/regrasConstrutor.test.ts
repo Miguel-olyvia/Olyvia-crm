@@ -321,14 +321,18 @@ describe("pisos soltos", () => {
 });
 
 describe("pequenas coisas do ecrã", () => {
-  it("as paredes lembram-se da escolha; um valor estranho dá «a meio»", () => {
+  it("as paredes lembram-se da escolha; um valor estranho dá «recortadas»", () => {
     expect(lerModoParedes("cima")).toBe("cima");
     expect(lerModoParedes("baixo")).toBe("baixo");
-    expect(lerModoParedes(null)).toBe("meio");
-    expect(lerModoParedes("__proto__")).toBe("meio");
+    expect(lerModoParedes("meio")).toBe("meio");
+    expect(lerModoParedes("recorte")).toBe("recorte");
+    // por omissão, recortadas (como nos jogos de construção)
+    expect(lerModoParedes(null)).toBe("recorte");
+    expect(lerModoParedes("__proto__")).toBe("recorte");
+    expect(seguinteModoParedes("recorte")).toBe("cima");
     expect(seguinteModoParedes("cima")).toBe("meio");
     expect(seguinteModoParedes("meio")).toBe("baixo");
-    expect(seguinteModoParedes("baixo")).toBe("cima");
+    expect(seguinteModoParedes("baixo")).toBe("recorte");
   });
   it("o sítio livre mais perto: o próprio ponto se couber; senão procura à volta; null se não houver lugar", () => {
     const p = comSala();

@@ -1,6 +1,6 @@
 // BMLar Beta (21/12/2026): as barras dos acabamentos do modo «Construir» (como no jogo): a da ferramenta Pintar (tintas e padrões
 // das paredes, o chão das salas, a fachada toda) e a do telhado (a forma e a cor). Leve: não importa three.
-import { Home, PaintBucket } from "lucide-react";
+import { Home, PaintBucket, Pipette } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ACABAMENTOS_PAREDE, CHAOS, FORMAS_TELHADO, TELHAS, type FormaTelhado, type IdAcab, type IdChao, type IdTelha, type TelhadoC } from "./regrasConstrucao";
 import { botaoAcao, chip, rotulo } from "./construtorEstilos";
@@ -21,11 +21,13 @@ const OPCOES_PAREDE = ACABAMENTOS_PAREDE.map((a) => ({ ...a, fundo: FUNDO_PADRAO
 export type ModoPintar = "paredes" | "chao";
 
 /** A barra da ferramenta Pintar: o que se pinta (paredes ou chão) e com quê; e a fachada toda de uma vez. */
-export function BarraPintar({ modo, aoModo, acab, aoAcab, chao, aoChao, aoFachada }: {
+export function BarraPintar({ modo, aoModo, acab, aoAcab, chao, aoChao, aoFachada, contaGotas, aoContaGotas }: {
   modo: ModoPintar; aoModo: (m: ModoPintar) => void;
   acab: IdAcab; aoAcab: (a: IdAcab) => void;
   chao: IdChao; aoChao: (c: IdChao) => void;
   aoFachada: () => void;
+  /** O conta-gotas: o próximo toque copia a tinta (ou o chão) em vez de pintar. */
+  contaGotas: boolean; aoContaGotas: () => void;
 }) {
   return (
     <div role="group" aria-label="Pintar" className="absolute inset-x-0 bottom-0 z-30 max-h-[45%] overflow-y-auto overscroll-contain border-t border-border bg-card p-2 sm:inset-x-auto sm:bottom-auto sm:right-16 sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-80 sm:border sm:p-3">
@@ -33,6 +35,9 @@ export function BarraPintar({ modo, aoModo, acab, aoAcab, chao, aoChao, aoFachad
         {(["paredes", "chao"] as const).map((m) => (
           <button key={m} type="button" aria-pressed={modo === m} className={cn(chip(modo === m), "flex-1")} onClick={() => aoModo(m)}>{m === "paredes" ? "Paredes" : "Chão"}</button>
         ))}
+        <button type="button" aria-pressed={contaGotas} aria-label="Conta-gotas: copiar uma tinta ou um chão" title="Conta-gotas" className={cn(chip(contaGotas), "inline-flex min-w-11 items-center justify-center px-2")} onClick={aoContaGotas}>
+          <Pipette className="h-4 w-4" aria-hidden="true" />
+        </button>
       </div>
       <div className="mt-2">
         {modo === "paredes"
@@ -40,7 +45,9 @@ export function BarraPintar({ modo, aoModo, acab, aoAcab, chao, aoChao, aoFachad
           : <Amostras nome="Chão" opcoes={CHAOS} valor={chao} aoEscolher={aoChao} />}
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
-        {modo === "paredes" ? "Toque numa parede: pinta esse lado. Toque no chão de uma sala: pinta a sala toda por dentro." : "Toque no chão de uma sala para lhe pôr este chão."}
+        {contaGotas
+          ? (modo === "paredes" ? "Conta-gotas: toque numa parede para copiar a tinta dela." : "Conta-gotas: toque no chão de uma sala para copiar o chão.")
+          : modo === "paredes" ? "Passe por uma parede para ver como fica. Toque: pinta esse lado. Toque no chão de uma sala: pinta a sala toda por dentro." : "Toque no chão de uma sala para lhe pôr este chão."}
       </p>
       {modo === "paredes" ? (
         <button type="button" className={cn(botaoAcao(), "mt-2 w-full")} onClick={aoFachada}>

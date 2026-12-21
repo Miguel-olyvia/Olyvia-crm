@@ -15,12 +15,16 @@ export type MatPeca = "mate" | "metal" | "vidro" | "luz";
  * p (em z), em metros. `ry` roda a peça à volta do eixo vertical, em graus.
  */
 export interface PecaModelo { f: FormaPeca; x: number; z: number; y: number; l: number; a: number; p: number; cor: string; ry?: number; mat?: MatPeca }
-export type IdCategoria = "escritorio" | "convivio" | "wc" | "quarto" | "servico" | "tecnico" | "decoracao" | "exterior";
+export type IdCategoria = "escritorio" | "convivio" | "wc" | "quarto" | "restauracao" | "comercio" | "saude" | "desporto" | "servico" | "tecnico" | "decoracao" | "exterior";
 export const CATEGORIAS: readonly { id: IdCategoria; nome: string }[] = [
   { id: "escritorio", nome: "Escritório" },
   { id: "convivio", nome: "Copa e estar" },
   { id: "wc", nome: "Casa de banho" },
   { id: "quarto", nome: "Quarto" },
+  { id: "restauracao", nome: "Restauração" },
+  { id: "comercio", nome: "Loja e montra" },
+  { id: "saude", nome: "Saúde" },
+  { id: "desporto", nome: "Ginásio" },
   { id: "servico", nome: "Serviço" },
   { id: "tecnico", nome: "Equipamento técnico" },
   { id: "decoracao", nome: "Decoração" },
@@ -1350,6 +1354,149 @@ const MODELOS_PECAS: readonly ModeloC[] = [
     ar(-1.4, 0, 0, 1.3, 1.5, 1.5, C.azul), ar(0, 0, 0, 1.3, 1.5, 1.5, C.amarelo), ar(1.4, 0, 0, 1.3, 1.5, 1.5, C.verde),
     es(-1.4, 0, 1.2, 1.3, 0.5, 1.5, C.azul), es(0, 0, 1.2, 1.3, 0.5, 1.5, C.amarelo), es(1.4, 0, 1.2, 1.3, 0.5, 1.5, C.verde),
     ci(-1.4, 0, 1.6, 0.3, 0.15, C.grafite), ci(0, 0, 1.6, 0.3, 0.15, C.grafite), ci(1.4, 0, 1.6, 0.3, 0.15, C.grafite),
+  ]),
+  // ============================================================ 21/12/2026: para todos os negócios (restaurantes, lojas, imobiliárias, clínicas, ginásios, hotéis)
+  M("fogao_industrial", "Fogão industrial", "restauracao", 1.2, 0.8, 1.1, "fogao, cozinha, industrial, bicos, restaurante, chef, cozinhar", [
+    cx(0, 0, 0, 1.2, 0.85, 0.8, C.aco, "metal"), cx(0, 0, 0.85, 1.2, 0.05, 0.8, C.grafite),
+    ci(-0.3, -0.12, 0.9, 0.28, 0.03, C.borracha), ci(0.3, -0.12, 0.9, 0.28, 0.03, C.borracha), ci(-0.3, 0.2, 0.9, 0.28, 0.03, C.borracha), ci(0.3, 0.2, 0.9, 0.28, 0.03, C.borracha),
+    ci(-0.3, -0.12, 0.93, 0.14, 0.02, C.laranja, "luz"), ci(0.3, 0.2, 0.93, 0.14, 0.02, C.laranja, "luz"),
+    ci(0.3, 0.2, 0.95, 0.24, 0.14, C.aco, "metal"), ci(-0.3, -0.12, 0.95, 0.26, 0.08, C.grafite),
+    cx(0, 0.39, 0.15, 1.0, 0.5, 0.02, C.grafite), cx(0, 0.39, 0.6, 0.6, 0.03, 0.02, C.aco, "metal"),
+    es(-0.42, 0.39, 0.74, 0.06, 0.06, 0.02, C.borracha), es(-0.14, 0.39, 0.74, 0.06, 0.06, 0.02, C.borracha), es(0.14, 0.39, 0.74, 0.06, 0.06, 0.02, C.borracha), es(0.42, 0.39, 0.74, 0.06, 0.06, 0.02, C.borracha),
+    cx(0, -0.38, 0.9, 1.2, 0.2, 0.04, C.aco, "metal"),
+  ], PAREDE),
+  M("fritadeira", "Fritadeira", "restauracao", 0.5, 0.7, 1.0, "fritadeira, fritar, batatas, cozinha, restaurante, oleo", [
+    cx(0, 0, 0, 0.5, 0.85, 0.7, C.aco, "metal"), cx(0, 0, 0.85, 0.46, 0.05, 0.62, C.grafite), cx(0, 0.02, 0.88, 0.38, 0.02, 0.46, C.amarelo, "luz"),
+    cx(0, 0.25, 0.9, 0.06, 0.1, 0.06, C.borracha), cx(0, 0.34, 0.3, 0.4, 0.3, 0.02, C.grafite), es(0.15, 0.34, 0.7, 0.05, 0.05, 0.02, C.vermelho, "luz"),
+  ], PAREDE),
+  M("bancada_inox", "Bancada de inox", "restauracao", 1.6, 0.7, 0.95, "bancada, inox, cozinha, preparacao, restaurante, trabalho", [
+    cx(0, 0, 0.88, 1.6, 0.04, 0.7, C.aco, "metal"),
+    ci(-0.75, -0.3, 0, 0.05, 0.88, C.metal, "metal"), ci(0.75, -0.3, 0, 0.05, 0.88, C.metal, "metal"), ci(-0.75, 0.3, 0, 0.05, 0.88, C.metal, "metal"), ci(0.75, 0.3, 0, 0.05, 0.88, C.metal, "metal"),
+    cx(0, 0, 0.18, 1.5, 0.03, 0.6, C.aco, "metal"), ci(-0.4, 0, 0.21, 0.3, 0.2, C.aco, "metal"), ar(0.3, 0, 0.21, 0.5, 0.2, 0.4, C.branco),
+    cx(-0.3, 0.05, 0.92, 0.45, 0.02, 0.3, C.madeiraClara), es(0.4, 0, 0.92, 0.28, 0.03, 0.28, C.loica), es(-0.25, 0.05, 0.94, 0.08, 0.01, 0.08, C.vermelho),
+  ], PAREDE),
+  M("maquina_loica", "Máquina de lavar loiça", "restauracao", 0.7, 0.75, 1.6, "maquina, lavar loica, cozinha, restaurante, industrial", [
+    cx(0, 0, 0, 0.7, 0.85, 0.75, C.aco, "metal"), ar(0, 0, 0.85, 0.66, 0.6, 0.7, C.aco, "metal"),
+    cx(0, 0.36, 1.0, 0.4, 0.04, 0.03, C.grafite), cx(0.2, 0.365, 0.6, 0.2, 0.08, 0.02, C.ecra, "luz"), cx(0, 0, 1.45, 0.5, 0.15, 0.5, C.metal),
+  ], PAREDE),
+  M("balcao_cafe", "Balcão de café", "restauracao", 2.4, 0.8, 1.15, "balcao, bar, cafe, restaurante, bebidas, copos, cerveja, pastelaria", [
+    ar(0, 0.1, 0, 2.4, 1.05, 0.5, C.madeiraEscura), ar(0, 0.05, 1.05, 2.4, 0.06, 0.7, C.madeira),
+    cx(0, -0.32, 0, 2.4, 0.9, 0.16, C.grafite), cx(0, 0.37, 0.2, 2.3, 0.04, 0.04, C.aco, "metal"), cx(0, 0.355, 0.95, 2.3, 0.03, 0.01, C.luz, "luz"),
+    ci(-0.6, -0.25, 1.11, 0.08, 0.04, C.aco, "metal"), ci(-0.45, -0.25, 1.11, 0.08, 0.04, C.aco, "metal"),
+    ci(0.3, -0.25, 1.11, 0.07, 0.04, C.vidro, "vidro"), ci(0.42, -0.25, 1.11, 0.07, 0.04, C.vidro, "vidro"), ci(0.9, 0.1, 1.11, 0.16, 0.03, C.loica),
+  ]),
+  M("garrafeira", "Garrafeira", "restauracao", 1.0, 0.35, 1.9, "garrafeira, vinhos, garrafas, bar, restaurante, adega", [
+    ar(-0.48, 0, 0, 0.04, 1.9, 0.35, C.madeiraEscura), ar(0.48, 0, 0, 0.04, 1.9, 0.35, C.madeiraEscura), cx(0, -0.16, 0, 0.92, 1.88, 0.02, C.grafite),
+    cx(0, 0, 0.05, 0.92, 0.03, 0.33, C.madeira), cx(0, 0, 0.5, 0.92, 0.03, 0.33, C.madeira), cx(0, 0, 0.95, 0.92, 0.03, 0.33, C.madeira), cx(0, 0, 1.4, 0.92, 0.03, 0.33, C.madeira), cx(0, 0, 1.85, 0.92, 0.03, 0.33, C.madeira),
+    ...[0.08, 0.53, 0.98, 1.43].flatMap((y, j) => [-0.35, -0.21, -0.07, 0.07, 0.21, 0.35].map((x, i) => ci(x, 0.05, y, 0.07, 0.3, [C.verde, C.vermelhoEscuro, C.amarelo][(i + j) % 3]!, "vidro"))),
+  ], PAREDE),
+  M("mesa_bistro", "Mesa de café", "restauracao", 0.7, 0.7, 0.85, "mesa, bistro, cafe, restaurante, redonda, pastelaria", [
+    ci(0, 0, 0, 0.45, 0.04, C.grafite), ci(0, 0, 0.04, 0.06, 0.68, C.grafite), ci(0, 0, 0.72, 0.7, 0.03, C.madeira),
+    ci(0, 0, 0.75, 0.06, 0.1, C.vidro, "vidro"), es(0, 0, 0.8, 0.08, 0.05, 0.08, C.coral),
+  ]),
+  M("cadeira_bistro", "Cadeira de restaurante", "restauracao", 0.45, 0.5, 0.85, "cadeira, restaurante, bistro, cafe, madeira, assento", [
+    ci(-0.18, -0.18, 0, 0.04, 0.44, C.madeiraEscura), ci(0.18, -0.18, 0, 0.04, 0.44, C.madeiraEscura), ci(-0.18, 0.18, 0, 0.04, 0.44, C.madeiraEscura), ci(0.18, 0.18, 0, 0.04, 0.44, C.madeiraEscura),
+    ar(0, 0.02, 0.44, 0.44, 0.05, 0.44, C.madeira), ar(0, -0.21, 0.49, 0.42, 0.36, 0.04, C.madeira), cx(0, -0.21, 0.6, 0.3, 0.08, 0.045, C.coral),
+  ]),
+  M("vitrine_bolos", "Vitrine refrigerada", "restauracao", 1.5, 0.8, 1.3, "vitrine, bolos, pastelaria, frio, montra, cafe, restaurante, sobremesas", [
+    ar(0, 0, 0, 1.5, 0.85, 0.8, C.branco), cx(0, 0.395, 0.2, 1.4, 0.4, 0.01, C.coral), cx(0, 0.05, 0.85, 1.46, 0.43, 0.66, C.vidro, "vidro"),
+    ci(-0.5, 0.05, 0.86, 0.22, 0.12, C.rosa), ci(-0.17, 0.05, 0.86, 0.22, 0.12, C.madeiraEscura), ci(0.17, 0.05, 0.86, 0.22, 0.12, C.amarelo), ci(0.5, 0.05, 0.86, 0.22, 0.12, C.creme),
+    es(-0.5, 0.05, 0.98, 0.06, 0.05, 0.06, C.vermelho), es(0.5, 0.05, 0.98, 0.06, 0.05, 0.06, C.folha),
+  ]),
+  M("quadro_menu", "Quadro do menu", "restauracao", 0.6, 0.5, 1.5, "quadro, menu, ardosia, restaurante, cafe, prato do dia, cavalete", [
+    cx(-0.25, 0.1, 0, 0.04, 1.4, 0.04, C.madeira), cx(0.25, 0.1, 0, 0.04, 1.4, 0.04, C.madeira), cx(0, -0.2, 0, 0.04, 1.35, 0.04, C.madeira),
+    ar(0, 0.1, 0.6, 0.55, 0.8, 0.04, C.grafite),
+    cx(0, 0.125, 1.25, 0.36, 0.04, 0.005, C.amarelo), cx(-0.05, 0.125, 1.1, 0.34, 0.025, 0.005, C.branco), cx(-0.05, 0.125, 0.98, 0.3, 0.025, 0.005, C.branco), cx(-0.05, 0.125, 0.86, 0.34, 0.025, 0.005, C.branco),
+  ]),
+  M("balcao_loja", "Balcão com caixa", "comercio", 1.6, 0.7, 1.25, "balcao, loja, caixa, registadora, pagamento, comercio, atendimento, multibanco", [
+    ar(0, 0, 0, 1.6, 0.95, 0.7, C.branco), ar(0, 0, 0.95, 1.6, 0.05, 0.7, C.madeira), cx(0, 0.345, 0.4, 1.5, 0.1, 0.01, C.azul),
+    ar(0.4, -0.1, 1.0, 0.4, 0.12, 0.35, C.grafite), ar(0.4, -0.22, 1.12, 0.3, 0.12, 0.03, C.grafite), cx(0.4, -0.2, 1.13, 0.26, 0.09, 0.01, C.ecra, "luz"),
+    ar(-0.1, 0.1, 1.0, 0.12, 0.05, 0.18, C.grafite), es(-0.45, 0, 1.0, 0.3, 0.2, 0.15, C.amarelo),
+  ]),
+  M("gondola", "Gôndola", "comercio", 1.2, 0.9, 1.6, "gondola, prateleira, loja, supermercado, mercearia, produtos, comercio, expositor", [
+    cx(0, 0, 0, 1.2, 0.1, 0.9, C.grafite), cx(0, 0, 0.1, 1.2, 1.5, 0.06, C.painel),
+    ...[0.1, 0.5, 0.9, 1.3].flatMap((y) => [-0.25, 0.25].map((z) => cx(0, z, y, 1.18, 0.03, 0.38, C.branco))),
+    ...[0.13, 0.53, 0.93].flatMap((y, j) => [-0.25, 0.25].flatMap((z) => [-0.42, -0.14, 0.14, 0.42].map((x, i) => ar(x, z, y, 0.22, 0.24, 0.3, [C.coral, C.amarelo, C.azulCeu, C.menta, C.lilas][(i + j) % 5]!)))),
+  ]),
+  M("expositor_parede", "Expositor de parede", "comercio", 1.2, 0.4, 2.0, "expositor, prateleiras, vidro, loja, montra, comercio, produtos", [
+    cx(0, -0.18, 0, 1.2, 2.0, 0.04, C.creme), cx(0, 0, 0, 1.2, 0.3, 0.4, C.madeira),
+    ...[0.6, 1.05, 1.5].map((y) => cx(0, 0, y, 1.15, 0.02, 0.36, C.vidro, "vidro")),
+    ...[0.62, 1.07, 1.52].flatMap((y, j) => [-0.38, 0, 0.38].map((x, i) => ar(x, 0, y, 0.2, 0.22, 0.18, [C.rosa, C.azul, C.amarelo, C.verde][(i + j) % 4]!))),
+    cx(0, -0.15, 1.93, 1.1, 0.03, 0.02, C.luz, "luz"),
+  ], PAREDE),
+  M("manequim", "Manequim", "comercio", 0.5, 0.4, 1.8, "manequim, loja, roupa, montra, moda, comercio", [
+    ci(0, 0, 0, 0.35, 0.03, C.grafite), ci(0, 0, 0.03, 0.03, 0.45, C.aco, "metal"), co(0, 0, 0.45, 0.4, 0.4, C.marinho),
+    ar(0, 0, 0.8, 0.34, 0.55, 0.2, C.coral), ar(-0.21, 0, 0.85, 0.07, 0.45, 0.08, C.coral), ar(0.21, 0, 0.85, 0.07, 0.45, 0.08, C.coral),
+    ci(0, 0, 1.35, 0.08, 0.1, C.creme), es(0, 0, 1.45, 0.2, 0.26, 0.2, C.creme),
+  ]),
+  M("arara_roupa", "Arara de roupa", "comercio", 1.2, 0.5, 1.6, "arara, roupa, cabides, loja, moda, comercio", [
+    cx(-0.55, 0, 0, 0.06, 0.04, 0.5, C.grafite), cx(0.55, 0, 0, 0.06, 0.04, 0.5, C.grafite),
+    ci(-0.55, 0, 0.04, 0.04, 1.5, C.aco, "metal"), ci(0.55, 0, 0.04, 0.04, 1.5, C.aco, "metal"), cx(0, 0, 1.5, 1.14, 0.03, 0.03, C.aco, "metal"),
+    ...[-0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4].map((x, i) => ar(x, 0, 0.75, 0.09, 0.72, 0.42, [C.coral, C.azul, C.creme, C.verde, C.amarelo, C.lilas][i % 6]!)),
+  ]),
+  M("provador", "Provador", "comercio", 1.0, 1.0, 2.1, "provador, cabine, loja, roupa, cortina, espelho, moda", [
+    cx(-0.48, 0, 0, 0.04, 2.0, 1.0, C.claro), cx(0.48, 0, 0, 0.04, 2.0, 1.0, C.claro), cx(0, -0.48, 0, 0.92, 2.0, 0.04, C.claro),
+    ar(0, 0.47, 0.1, 0.92, 1.9, 0.05, C.marinho), cx(0, 0.47, 2.0, 1.0, 0.03, 0.03, C.aco, "metal"),
+    cx(0, -0.45, 0.5, 0.4, 1.2, 0.02, C.vidro, "vidro"), ci(0.25, -0.2, 0, 0.3, 0.45, C.madeira),
+  ]),
+  M("montra_imoveis", "Montra de imóveis", "comercio", 1.6, 0.3, 1.9, "montra, imoveis, imobiliaria, anuncios, casas, venda, arrendamento, apartamentos", [
+    cx(-0.7, 0, 0, 0.08, 0.2, 0.3, C.grafite), cx(0.7, 0, 0, 0.08, 0.2, 0.3, C.grafite), ar(0, -0.1, 0.2, 1.6, 1.6, 0.08, C.branco),
+    ...[0.45, 0.9, 1.35].flatMap((y, j) => [-0.52, 0, 0.52].flatMap((x, i) => [
+      cx(x, -0.055, y, 0.42, 0.32, 0.01, [C.azulCeu, C.menta, C.rosaClaro][(i + j) % 3]!),
+      cx(x, -0.045, y + 0.08, 0.2, 0.12, 0.01, C.creme), cx(x, -0.045, y + 0.2, 0.22, 0.04, 0.01, C.barro), cx(x, -0.045, y + 0.02, 0.36, 0.04, 0.01, C.azul),
+    ])),
+    cx(0, -0.055, 1.72, 1.5, 0.12, 0.01, C.azul),
+  ], PAREDE),
+  M("maqueta", "Maqueta do empreendimento", "comercio", 1.6, 1.2, 1.3, "maqueta, maquete, empreendimento, imobiliaria, projeto, predio, casas, urbanizacao", [
+    ar(0, 0, 0, 1.5, 0.8, 1.1, C.branco), cx(0, 0, 0.8, 1.46, 0.03, 1.06, C.relva), cx(0, 0, 0.85, 1.5, 0.45, 1.1, C.vidro, "vidro"),
+    cx(0, 0.15, 0.83, 1.4, 0.005, 0.12, C.asfalto),
+    ar(-0.45, -0.25, 0.83, 0.3, 0.35, 0.3, C.creme), cx(-0.45, -0.25, 1.18, 0.32, 0.03, 0.32, C.barro),
+    ar(0.05, -0.2, 0.83, 0.35, 0.25, 0.4, C.claro), cx(0.05, -0.2, 1.08, 0.37, 0.03, 0.42, C.barro),
+    ar(0.5, 0.35, 0.83, 0.25, 0.32, 0.25, C.creme), es(-0.55, 0.38, 0.83, 0.14, 0.18, 0.14, C.folha), es(-0.2, 0.4, 0.83, 0.12, 0.15, 0.12, C.folhaEscura),
+  ]),
+  M("marquesa", "Marquesa", "saude", 0.7, 1.9, 0.9, "marquesa, maca, clinica, consultorio, medico, saude, fisioterapia, estetica", [
+    ar(0, 0, 0, 0.5, 0.55, 1.6, C.claro), ar(0, 0.1, 0.55, 0.7, 0.12, 1.6, C.turquesa), ar(0, -0.75, 0.6, 0.7, 0.25, 0.35, C.turquesa),
+    cx(0, 0.1, 0.67, 0.5, 0.01, 1.5, C.branco), es(0, -0.72, 0.8, 0.4, 0.08, 0.2, C.branco),
+  ]),
+  M("dentista", "Cadeira de dentista", "saude", 0.8, 1.8, 1.5, "dentista, clinica, dentaria, saude, consultorio, estomatologia", [
+    ci(0, 0.2, 0, 0.5, 0.1, C.branco), ci(0, 0.2, 0.1, 0.18, 0.35, C.aco, "metal"),
+    ar(0, 0.2, 0.45, 0.65, 0.15, 0.6, C.turquesa), ar(0, -0.25, 0.55, 0.6, 0.45, 0.3, C.turquesa), ar(0, 0.65, 0.35, 0.55, 0.12, 0.5, C.turquesa),
+    ci(0.33, -0.7, 0, 0.08, 1.3, C.branco), es(0.2, -0.7, 1.3, 0.3, 0.15, 0.2, C.luz, "luz"), cx(-0.25, 0.55, 0.75, 0.3, 0.03, 0.25, C.aco, "metal"),
+  ]),
+  M("armario_medicamentos", "Armário de medicamentos", "saude", 0.9, 0.4, 1.9, "armario, medicamentos, farmacia, clinica, saude, enfermaria", [
+    ar(0, 0, 0, 0.9, 1.9, 0.4, C.branco),
+    ...[0.95, 1.25].flatMap((y) => [-0.25, 0, 0.25].map((x, i) => ar(x, 0.05, y, 0.16, 0.18, 0.2, [C.coral, C.azulCeu, C.amarelo][i]!))),
+    cx(-0.22, 0.195, 0.9, 0.42, 0.9, 0.01, C.vidro, "vidro"), cx(0.22, 0.195, 0.9, 0.42, 0.9, 0.01, C.vidro, "vidro"),
+    cx(0, 0.198, 1.65, 0.2, 0.06, 0.004, C.verde), cx(0, 0.198, 1.58, 0.06, 0.2, 0.004, C.verde),
+  ], PAREDE),
+  M("passadeira_corrida", "Passadeira de corrida", "desporto", 0.8, 1.9, 1.4, "passadeira, corrida, ginasio, cardio, treino, fitness", [
+    ar(0, 0.1, 0, 0.8, 0.18, 1.7, C.grafite), cx(0, 0.15, 0.18, 0.6, 0.02, 1.5, C.borracha),
+    cx(-0.35, -0.75, 0.18, 0.06, 1.0, 0.08, C.aco, "metal"), cx(0.35, -0.75, 0.18, 0.06, 1.0, 0.08, C.aco, "metal"),
+    ar(0, -0.78, 1.15, 0.7, 0.2, 0.24, C.grafite), cx(0, -0.68, 1.2, 0.4, 0.12, 0.02, C.ecra, "luz"),
+  ]),
+  M("bicicleta_estatica", "Bicicleta estática", "desporto", 0.6, 1.2, 1.3, "bicicleta, estatica, spinning, ginasio, cardio, fitness", [
+    cx(0, 0, 0, 0.5, 0.06, 1.1, C.grafite), es(0, 0.3, 0.12, 0.08, 0.45, 0.45, C.vermelho), cx(0, 0, 0.06, 0.08, 0.7, 0.12, C.vermelho),
+    cx(0, -0.25, 0.06, 0.06, 0.8, 0.06, C.aco, "metal"), ar(0, -0.25, 0.85, 0.22, 0.08, 0.3, C.borracha),
+    cx(0, 0.35, 0.06, 0.06, 0.95, 0.06, C.aco, "metal"), cx(0, 0.35, 1.0, 0.5, 0.04, 0.06, C.grafite), ar(0, 0.4, 1.1, 0.25, 0.15, 0.1, C.grafite),
+    es(-0.15, 0.05, 0.35, 0.1, 0.05, 0.12, C.borracha), es(0.15, 0.05, 0.35, 0.1, 0.05, 0.12, C.borracha),
+  ]),
+  M("banco_musculacao", "Banco de musculação", "desporto", 0.6, 1.6, 1.4, "banco, musculacao, pesos, supino, ginasio, fitness", [
+    cx(0, 0.6, 0, 0.5, 0.42, 0.06, C.aco, "metal"), cx(0, -0.35, 0, 0.5, 0.42, 0.06, C.aco, "metal"), ar(0, 0.1, 0.42, 0.3, 0.1, 1.2, C.borracha),
+    cx(-0.28, -0.6, 0, 0.04, 1.3, 0.06, C.aco, "metal"), cx(0.28, -0.6, 0, 0.04, 1.3, 0.06, C.aco, "metal"), cx(0, -0.6, 1.115, 0.6, 0.03, 0.03, C.aco, "metal"),
+    es(-0.27, -0.6, 0.98, 0.05, 0.3, 0.3, C.grafite), es(0.27, -0.6, 0.98, 0.05, 0.3, 0.3, C.grafite),
+  ]),
+  M("suporte_halteres", "Suporte de halteres", "desporto", 1.4, 0.5, 1.0, "halteres, pesos, ginasio, musculacao, fitness", [
+    cx(-0.65, 0, 0, 0.06, 0.9, 0.45, C.grafite), cx(0.65, 0, 0, 0.06, 0.9, 0.45, C.grafite),
+    cx(0, 0.05, 0.45, 1.3, 0.04, 0.3, C.aco, "metal"), cx(0, -0.08, 0.75, 1.3, 0.04, 0.3, C.aco, "metal"),
+    ...[-0.5, -0.3, -0.1, 0.1, 0.3, 0.5].flatMap((x) => [es(x, 0.05, 0.49, 0.16, 0.12, 0.12, C.borracha), es(x, -0.08, 0.79, 0.14, 0.1, 0.1, C.vermelho)]),
+  ], PAREDE),
+  M("colchao_ioga", "Tapete de ioga", "desporto", 0.65, 1.8, 0.03, "tapete, ioga, yoga, pilates, ginasio, alongamentos", [
+    ar(0, 0, 0, 0.65, 0.02, 1.8, C.lilas), cx(0, -0.8, 0.02, 0.6, 0.005, 0.05, C.rosaForte),
+  ], TAPETE),
+  M("carrinho_bagagem", "Carrinho de bagagem", "servico", 0.7, 1.1, 1.8, "carrinho, bagagem, malas, hotel, rececao, alojamento", [
+    es(-0.3, -0.5, 0, 0.08, 0.1, 0.08, C.borracha), es(0.3, -0.5, 0, 0.08, 0.1, 0.08, C.borracha), es(-0.3, 0.5, 0, 0.08, 0.1, 0.08, C.borracha), es(0.3, 0.5, 0, 0.08, 0.1, 0.08, C.borracha),
+    cx(0, 0, 0.1, 0.7, 0.05, 1.1, C.aco, "metal"), ci(-0.3, 0, 0.15, 0.05, 1.6, C.amarelo, "metal"), ci(0.3, 0, 0.15, 0.05, 1.6, C.amarelo, "metal"), cx(0, 0, 1.72, 0.65, 0.05, 0.05, C.amarelo, "metal"),
+    ar(0, 0.25, 0.15, 0.5, 0.6, 0.25, C.coral), ar(0, -0.2, 0.15, 0.45, 0.45, 0.3, C.marinho), ar(0, -0.2, 0.6, 0.35, 0.3, 0.25, C.verde),
   ]),
 ];
 /**

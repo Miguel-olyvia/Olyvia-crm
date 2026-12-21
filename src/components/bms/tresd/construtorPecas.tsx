@@ -7,6 +7,16 @@ import type { ModoParedes } from "./regrasConstrucao";
 
 /** O desenho do botão das paredes: uma parede com a altura escolhida, em cima de uma linha de chão. */
 export function IconeParedes({ modo }: { modo: ModoParedes }) {
+  if (modo === "recorte") {
+    // recortadas: a parede do fundo inteira, a da frente em baixo (vista de lado, em perspetiva)
+    return (
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" className="shrink-0">
+        <rect x="5" y="2" width="11" height="10" fill="currentColor" opacity="0.55" />
+        <rect x="2" y="12.5" width="11" height="2.5" fill="currentColor" />
+        <rect x="1" y="15" width="16" height="1.5" fill="currentColor" />
+      </svg>
+    );
+  }
   const h = modo === "cima" ? 13 : modo === "meio" ? 7.5 : 2.5;
   return (
     <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" className="shrink-0">

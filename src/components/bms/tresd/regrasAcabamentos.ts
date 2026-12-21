@@ -107,12 +107,60 @@ export function salaNoPonto(p: PisoC, x: number, z: number): SalaC | null {
   return melhor;
 }
 
+// ---------------------------------------------------------------------------------------------------------------- recorte
+
+/** Para onde a câmara olha, no chão (vetor unitário). */
+export interface Vista { dx: number; dz: number }
+type SegLike = { x1: number; z1: number; x2: number; z2: number; salaId?: string | null };
+
+/** O centro do que está desenhado num piso (salas e paredes soltas). */
+export function centroDoPiso(p: Pick<PisoC, "salas" | "paredes">): { x: number; z: number } {
+  const xs = [...p.salas.flatMap((s) => [s.x, s.x + s.larg]), ...p.paredes.flatMap((w) => [w.x1, w.x2])];
+  const zs = [...p.salas.flatMap((s) => [s.z, s.z + s.prof]), ...p.paredes.flatMap((w) => [w.z1, w.z2])];
+  if (!xs.length) return { x: 0, z: 0 };
+  return { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2 };
+}
+
+/**
+ * Paredes recortadas (como nos jogos de construção): baixa-se a parede que fica entre quem olha e o interior da sua sala; as do
+ * fundo ficam inteiras. Numa sala, é a parede cujo interior fica para lá dela (a normal para dentro aponta para onde se olha);
+ * uma parede solta baixa-se se estiver do lado de quem olha em relação ao centro do piso.
+ */
+export function paredeCortada(seg: SegLike, sala: Pick<SalaC, "x" | "z" | "larg" | "prof"> | undefined, centro: { x: number; z: number }, v: Vista): boolean {
+  const dx = seg.x2 - seg.x1, dz = seg.z2 - seg.z1, comp = Math.hypot(dx, dz);
+  if (comp < 1e-6) return false;
+  const mx = (seg.x1 + seg.x2) / 2, mz = (seg.z1 + seg.z2) / 2;
+  if (sala) {
+    let nx = -dz / comp, nz = dx / comp;
+    if ((sala.x + sala.larg / 2 - mx) * nx + (sala.z + sala.prof / 2 - mz) * nz < 0) { nx = -nx; nz = -nz; }
+    return nx * v.dx + nz * v.dz > 0.2;
+  }
+  return -((mx - centro.x) * v.dx + (mz - centro.z) * v.dz) > 0.5;
+}
+
+/** A altura de cada parede de um piso: `alta`, ou `baixa` nas recortadas (sem vista, todas altas). */
+export function alturasDoPiso(p: Pick<PisoC, "salas" | "paredes">, v: Vista | null, alta: number, baixa: number): (seg: SegLike) => number {
+  if (!v) return () => alta;
+  const salas = new Map(p.salas.map((s) => [s.id, s]));
+  const centro = centroDoPiso(p);
+  return (seg) => (paredeCortada(seg, seg.salaId ? salas.get(seg.salaId) : undefined, centro, v) ? baixa : alta);
+}
+
+/** A vista arredondada a 16 direções (para não refazer as paredes a cada grau que a câmara roda). */
+export function vistaArredondada(dx: number, dz: number): Vista | null {
+  const n = Math.hypot(dx, dz);
+  if (n < 1e-6) return null;
+  const passo = (2 * Math.PI) / 16;
+  const a = Math.round(Math.atan2(dz, dx) / passo) * passo;
+  return { dx: Math.round(Math.cos(a) * 1e6) / 1e6, dz: Math.round(Math.sin(a) * 1e6) / 1e6 };
+}
+
 /**
  * A face de parede que o raio apanha primeiro (até à altura `alt` das paredes que se veem), ou null se antes apanha o chão (y = 0)
  * ou não apanha nada. Uma parede entre duas salas tem dois lados no mesmo sítio: fica o da sala que está do lado de quem olha (por
  * dentro); sem nenhuma desse lado, é a face de fora.
  */
-export function faceNoRaio(p: PisoC, r: Raio, alt: number): FaceParede | null {
+export function faceNoRaio(p: PisoC, r: Raio, alt: number | ((seg: SegLike) => number)): FaceParede | null {
   const tChao = Math.abs(r.dy) > 1e-9 ? -r.oy / r.dy : Infinity;
   type Toque = { t: number; seg: { salaId: string | null; paredeId: string | null; x1: number; z1: number; x2: number; z2: number }; frente: number; nx: number; nz: number };
   const toques: Toque[] = [];
@@ -127,7 +175,8 @@ export function faceNoRaio(p: PisoC, r: Raio, alt: number): FaceParede | null {
     if (t <= 0) continue;
     const hx = r.ox + r.dx * t, hy = r.oy + r.dy * t, hz = r.oz + r.dz * t;
     const s = (hx - seg.x1) * ux + (hz - seg.z1) * uz;
-    if (s < -0.06 || s > comp + 0.06 || hy < 0 || hy > alt + 0.02) continue;
+    const a = typeof alt === "number" ? alt : alt(seg);
+    if (s < -0.06 || s > comp + 0.06 || hy < 0 || hy > a + 0.02) continue;
     // de que lado do plano está quem olha (+1: do lado da normal)
     const frente = (r.ox - seg.x1) * nx + (r.oz - seg.z1) * nz >= 0 ? 1 : -1;
     toques.push({ t, seg, frente, nx, nz });

@@ -4,7 +4,7 @@
 // Tudo em coordenadas absolutas do piso, com o chão em y = 0 (quem usa põe o grupo à altura do piso).
 import * as THREE from "three";
 import { Malha, geometriaDoChao } from "./geometrias";
-import { ladoDoSegmento } from "./regrasAcabamentos";
+import { alturasDoPiso, ladoDoSegmento, type Vista } from "./regrasAcabamentos";
 import {
   COR_FORA, MEDIDAS_LIGACAO, PEITORIL, chaoDaSala, corDaTelha, corDoAcabamento, ePadrao, pecasDaParede, projetar, segmentosDoPiso,
   type AberturaC, type IdAcab, type IdChao, type IdPadrao, type LigacaoC, type PisoC, type Ret, type SalaC, type TelhadoC,
@@ -99,7 +99,7 @@ export interface MalhasParedes {
   padroes: { id: IdPadrao; geo: THREE.BufferGeometry }[];
 }
 
-export function malhasDasParedes(piso: Esqueleto, alt: number, realce: RealceParedes, fachada: IdAcab | null = null): MalhasParedes {
+export function malhasDasParedes(piso: Esqueleto, altBase: number, realce: RealceParedes, fachada: IdAcab | null = null, recorte: { vista: Vista; baixa: number } | null = null): MalhasParedes {
   const op = new Malha(), vd = new Malha();
   const comPadrao = new Map<IdPadrao, Malha>();
   /** A malha onde vai uma face com este acabamento: a dos padrões (com textura) ou a de sempre. */
@@ -112,7 +112,8 @@ export function malhasDasParedes(piso: Esqueleto, alt: number, realce: RealcePar
   /** A cor dos vértices de uma face: a da tinta, ou branca se a textura do padrão a traz. */
   const corDe = (acab: IdAcab | null, semNada: THREE.Color) => (ePadrao(acab) ? SEM_TOM.clone() : acab ? cor(corDoAcabamento(acab)) : semNada.clone());
   const e = ESP_DESENHO;
-  const rasto = alt < ALT_RASTO;
+  // com as paredes recortadas, cada parede tem a sua altura (as da frente em baixo, as do fundo inteiras)
+  const alturaDe = alturasDoPiso(piso, recorte?.vista ?? null, altBase, recorte?.baixa ?? altBase);
   const salas = new Map(piso.salas.map((s) => [s.id, s]));
   const soltas = new Map(piso.paredes.map((w) => [w.id, w]));
   // Duas salas encostadas têm cada uma a sua parede no mesmo sítio: a porta entre elas abre-se nas duas, mas o aro, a soleira e a
@@ -121,6 +122,7 @@ export function malhasDasParedes(piso: Esqueleto, alt: number, realce: RealcePar
   for (const seg of segmentosDoPiso(piso as PisoC)) {
     const dx = seg.x2 - seg.x1, dz = seg.z2 - seg.z1, comp = Math.hypot(dx, dz);
     if (comp < 0.05) continue;
+    const alt = alturaDe(seg), rasto = alt < ALT_RASTO;
     const ux = dx / comp, uz = dz / comp, ang = Math.atan2(dz, dx);
     const sala = seg.salaId ? salas.get(seg.salaId) : undefined;
     // «dentro» é o lado do centro da sala (numa parede solta tanto faz)

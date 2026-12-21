@@ -2,7 +2,7 @@
 // junto ao polegar), a barra do que está escolhido, o painel da sala (nome, espaço, medidas, chão e tinta) e o formulário de um
 // equipamento novo. Leve: não importa three.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { ArrowUpDown, Check, Crosshair, LayoutGrid, Minus, Plus, RotateCw, Trash2 } from "lucide-react";
+import { ArrowUpDown, Check, Crosshair, LayoutGrid, Minus, Plus, RotateCw, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { MiniaturaModelo } from "./Miniatura";
@@ -14,6 +14,8 @@ import {
 } from "./regrasConstrucao";
 import { NOME_EQUIPAMENTO_MAX, NOME_LIGACAO, modelosDeEquipamento, nomeDeEquipamento, pintarSala, type Papel } from "./regrasConstrutor";
 import type { AtivoPlanta } from "./regrasPlanta";
+import { SALAS_PRONTAS } from "./regrasSalasProntas";
+import { NEGOCIOS } from "./catalogoMenus";
 
 /** A moldura das barras de baixo: uma faixa por cima da cena, com o conteúdo numa linha que não parte nem sai do ecrã. */
 export function Barra({ children, rotuloDaBarra }: { children: ReactNode; rotuloDaBarra: string }) {
@@ -130,12 +132,32 @@ export interface PainelSalaProps {
   ligados: ReadonlySet<string>;
   aoMudar: (fn: (p: PisoC) => PisoC) => void;
   aoApagar: () => void;
+  /** Mobila a sala com uma sala pronta (escritório, cozinha de restaurante, loja…). */
+  aoMobilar?: (idPronta: string) => void;
+}
+
+/** As salas prontas, por negócio (como as divisões prontas dos jogos). */
+function SalasProntas({ aoMobilar }: { aoMobilar: (id: string) => void }) {
+  const grupos = NEGOCIOS.map((n) => ({ n, salas: SALAS_PRONTAS.filter((s) => s.negocio === n.id) })).filter((g) => g.salas.length);
+  return (
+    <div role="group" aria-label="Sala pronta" className="space-y-2">
+      <p className={cn(rotulo, "flex items-center gap-1.5 text-xs")}><Sparkles className="h-3.5 w-3.5" aria-hidden="true" />Sala pronta: mobila e pinta de uma vez</p>
+      {grupos.map(({ n, salas }) => (
+        <div key={n.id} className="flex flex-wrap items-center gap-1.5">
+          <span className="w-full text-[11px] text-muted-foreground">{n.nome}</span>
+          {salas.map((s) => (
+            <button key={s.id} type="button" className={cn(chip(false), "normal-case tracking-normal")} onClick={() => aoMobilar(s.id)}>{s.nome}</button>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 const campo = cn("mt-1 block h-11 w-full border border-border bg-background px-3 text-sm font-normal normal-case tracking-normal text-foreground", foco);
 
 /** O painel de uma sala escolhida: nome, espaço, medidas, chão e tinta das paredes. */
-export function PainelSala({ sala, espacos, ligados, aoMudar, aoApagar }: PainelSalaProps) {
+export function PainelSala({ sala, espacos, ligados, aoMudar, aoApagar, aoMobilar }: PainelSalaProps) {
   return (
     <div role="group" aria-label="Sala escolhida" className="space-y-3 p-3 sm:px-4">
       <div className="flex flex-wrap items-end gap-3">
@@ -172,6 +194,7 @@ export function PainelSala({ sala, espacos, ligados, aoMudar, aoApagar }: Painel
       </div>
       <Amostras nome="Chão" opcoes={CHAOS} valor={sala.chao} aoEscolher={(id) => aoMudar((p) => mudarSala(p, sala.id, { chao: id }))} />
       <Amostras nome="Tinta das paredes" opcoes={TINTAS} valor={sala.tinta ?? TINTA_POR_OMISSAO} aoEscolher={(id) => aoMudar((p) => pintarSala(p, sala.id, id))} />
+      {aoMobilar ? <SalasProntas aoMobilar={aoMobilar} /> : null}
       <Button variant="outline" className="min-h-11 w-full gap-2 rounded-none text-destructive" onClick={aoApagar}><Trash2 className="h-4 w-4" aria-hidden="true" />Apagar a sala</Button>
     </div>
   );

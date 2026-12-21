@@ -22,7 +22,8 @@ export const ESP_PAREDE = 0.1;
 export const ALTURAS_PAREDE = { baixo: 0.15, meio: 1.3, cima: 2.8 } as const;
 /** A espessura da laje de um piso (por baixo do chão de cada sala). */
 export const ESP_LAJE = 0.2;
-export type ModoParedes = keyof typeof ALTURAS_PAREDE;
+/** Como se veem as paredes: a uma altura fixa, ou «recorte» (as do fundo inteiras, as da frente em baixo, como nos jogos). */
+export type ModoParedes = keyof typeof ALTURAS_PAREDE | "recorte";
 /** A altura de uma porta e do topo de uma janela: acima disto, numa parede alta, há lintel. */
 export const ALT_PORTA = 2.1;
 /** Quantas escadas e elevadores pode ter um piso. */

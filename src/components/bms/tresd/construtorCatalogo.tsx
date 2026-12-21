@@ -1,15 +1,33 @@
-// BMLar Beta: o catálogo do modo «Construir»: pesquisa, separadores por categoria (com «Recentes»), e uma grelha de botões com a
+// BMLar Beta: o catálogo do modo «Construir»: pesquisa, três menus como nos jogos de construção (por divisão, por função e por
+// negócio: restaurante, loja, imobiliária…), cada um com os seus separadores com ícone (e «Recentes»), e uma grelha de botões com a
 // miniatura e o nome de cada modelo. Fica ao lado no computador e no tablet deitado, e em gaveta em baixo no telemóvel e no tablet
 // ao alto. Só se desenha o separador (ou a pesquisa) à vista, e 60 modelos de cada vez: o catálogo tem centenas.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Search, X } from "lucide-react";
+import {
+  Archive, Armchair, Bath, BedDouble, Briefcase, Building2, ChevronDown, Clock, Coffee, Dumbbell, Frame, Hotel, KeyRound, Lamp, LayoutGrid,
+  Package, Refrigerator, Search, ShoppingBag, ShowerHead, SprayCan, Sprout, Stethoscope, Store, Table2, Trees, Tv, UtensilsCrossed, Wrench, X, type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { MiniaturaModelo } from "./Miniatura";
 import { chip, filaQueRola, foco, rotulo } from "./construtorEstilos";
-import { CATEGORIAS, modeloPorId, procurarModelos, type IdCategoria, type ModeloC } from "./regrasConstrucao";
+import { modeloPorId, type ModeloC } from "./regrasConstrucao";
+import { TIPOS_MENU, modelosDoMenu, separadoresDoMenu, type TipoMenu } from "./catalogoMenus";
 
-type Separador = IdCategoria | "tudo" | "recentes";
+type Separador = string; // o id de uma divisão, função ou negócio; ou «tudo» e «recentes»
 const DE_CADA_VEZ = 60;
+const CHAVE_MENU = "bmg-construir-menu";
+
+/** O ícone de cada separador (divisões, funções e negócios). */
+const ICONES: Record<string, LucideIcon> = {
+  recentes: Clock, tudo: LayoutGrid,
+  escritorio: Briefcase, convivio: Coffee, wc: Bath, quarto: BedDouble, restauracao: UtensilsCrossed, comercio: ShoppingBag, saude: Stethoscope,
+  desporto: Dumbbell, servico: SprayCan, tecnico: Wrench, decoracao: Frame, exterior: Trees,
+  assentos: Armchair, mesas: Table2, arrumacao: Archive, eletrodomesticos: Refrigerator, canalizacao: ShowerHead, camas: BedDouble, iluminacao: Lamp,
+  eletronica: Tv, plantas: Sprout, outros: Package,
+  restaurante: UtensilsCrossed, loja: Store, imobiliaria: KeyRound, hotel: Hotel, clinica: Stethoscope, ginasio: Dumbbell, condominio: Building2,
+};
+const PRIMEIRO: Record<TipoMenu, string> = { divisao: "escritorio", funcao: "assentos", negocio: "escritorio" };
+const lerMenu = (): TipoMenu => { try { const v = window.localStorage.getItem(CHAVE_MENU); return v === "funcao" || v === "negocio" ? v : "divisao"; } catch { return "divisao"; } };
 
 export interface CatalogoProps {
   /** O modelo que está na mão (fica marcado). */
@@ -29,7 +47,8 @@ export interface CatalogoProps {
 
 export function Catalogo({ naMao, recentes, aoEscolher, lateral, aoRecolher, topo, focarAoAbrir = true }: CatalogoProps) {
   const [texto, setTexto] = useState("");
-  const [separador, setSeparador] = useState<Separador>("escritorio");
+  const [menu, setMenu] = useState<TipoMenu>(lerMenu);
+  const [separador, setSeparador] = useState<Separador>(() => PRIMEIRO[lerMenu()]);
   const [limite, setLimite] = useState(DE_CADA_VEZ);
   const grelha = useRef<HTMLDivElement>(null);
   const caixa = useRef<HTMLElement>(null);
@@ -39,10 +58,17 @@ export function Catalogo({ naMao, recentes, aoEscolher, lateral, aoRecolher, top
 
   const lista = useMemo<ModeloC[]>(() => {
     if (separador === "recentes" && !texto.trim()) return recentes.map((id) => modeloPorId(id)).filter((m): m is ModeloC => !!m);
-    return procurarModelos(texto, separador === "tudo" || separador === "recentes" ? null : separador);
-  }, [texto, separador, recentes]);
-  // mudar de separador ou de pesquisa volta ao princípio
-  useEffect(() => { setLimite(DE_CADA_VEZ); grelha.current?.scrollTo({ top: 0 }); }, [texto, separador]);
+    return modelosDoMenu(texto, menu, separador === "tudo" || separador === "recentes" ? null : separador);
+  }, [texto, menu, separador, recentes]);
+  // mudar de menu, de separador ou de pesquisa volta ao princípio
+  useEffect(() => { setLimite(DE_CADA_VEZ); grelha.current?.scrollTo({ top: 0 }); }, [texto, menu, separador]);
+  const mudarMenu = (t: TipoMenu) => {
+    if (t === menu) return;
+    setMenu(t);
+    setSeparador(texto.trim() ? "tudo" : PRIMEIRO[t]);
+    try { window.localStorage.setItem(CHAVE_MENU, t); } catch { /* sem memória: fica só nesta sessão */ }
+  };
+  const doMenu = useMemo(() => separadoresDoMenu(menu), [menu]);
 
   const escrever = (t: string) => {
     setTexto(t);
@@ -52,7 +78,7 @@ export function Catalogo({ naMao, recentes, aoEscolher, lateral, aoRecolher, top
   const separadores: { id: Separador; nome: string }[] = [
     ...(recentes.length ? [{ id: "recentes" as const, nome: "Recentes" }] : []),
     { id: "tudo", nome: "Tudo" },
-    ...CATEGORIAS,
+    ...doMenu,
   ];
   const visiveis = lista.slice(0, limite);
 
@@ -81,10 +107,27 @@ export function Catalogo({ naMao, recentes, aoEscolher, lateral, aoRecolher, top
             </button>
           ) : null}
         </div>
-        <div className={cn("flex items-center gap-1.5 p-0.5", filaQueRola)} role="group" aria-label="Categoria">
-          {separadores.map((s) => (
-            <button key={s.id} type="button" aria-pressed={separador === s.id} className={chip(separador === s.id)} onClick={() => setSeparador(s.id)}>{s.nome}</button>
+        {/* os três menus (como nos jogos): por divisão, por função e por negócio */}
+        <div className="grid grid-cols-3 border border-border" role="group" aria-label="Ver o catálogo por">
+          {TIPOS_MENU.map((t) => (
+            <button
+              key={t.id} type="button" aria-pressed={menu === t.id} onClick={() => mudarMenu(t.id)}
+              className={cn("min-h-11 px-1 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors", foco, menu === t.id ? "bg-foreground text-background" : "bg-background text-muted-foreground hover:text-foreground")}
+            >
+              {t.nome}
+            </button>
           ))}
+        </div>
+        <div className={cn("flex items-center gap-1.5 p-0.5", filaQueRola)} role="group" aria-label={menu === "divisao" ? "Divisão" : menu === "funcao" ? "Função" : "Negócio"}>
+          {separadores.map((s) => {
+            const Icone = ICONES[s.id];
+            return (
+              <button key={s.id} type="button" aria-pressed={separador === s.id} className={cn(chip(separador === s.id), "inline-flex items-center gap-1.5")} onClick={() => setSeparador(s.id)}>
+                {Icone ? <Icone className="h-4 w-4 shrink-0" aria-hidden="true" /> : null}
+                <span className="whitespace-nowrap">{s.nome}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
