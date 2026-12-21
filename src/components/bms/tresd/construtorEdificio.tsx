@@ -82,7 +82,7 @@ export function PainelEdificio({ saude, aLer, ambiente, salas, nomePiso, papel, 
             <>
               <div className="mt-2"><MedalhaSaude valor={saude.valor} estrelas={saude.estrelas} /></div>
               <p className="mt-2 text-xs text-muted-foreground">
-                {saude.contagens.ativos} equipamentos e espaços · {saude.contagens.verdes} em dia
+                {saude.contagens.ativos} {saude.contagens.ativos === 1 ? "equipamento ou espaço" : "equipamentos e espaços"} · {saude.contagens.verdes} em dia
                 {saude.contagens.problemasAbertos ? ` · ${saude.contagens.problemasAbertos} ${saude.contagens.problemasAbertos === 1 ? "problema aberto" : "problemas abertos"}` : ""}
               </p>
               {sugestoes.length ? (
@@ -155,7 +155,7 @@ function LinhaSaude({ s, aoIrAtivo }: { s: Sugestao; aoIrAtivo?: (ativoId: strin
   return (
     <li>
       {tocavel ? (
-        <button type="button" onClick={() => aoIrAtivo!(s.ativoId!)} className={cn("flex min-h-11 w-full items-center gap-2 border border-border bg-background px-2 py-1 text-xs hover:border-foreground", foco)} aria-label={`${s.texto}. Ver no 3D.`}>
+        <button type="button" onClick={() => aoIrAtivo!(s.ativoId!)} className={cn("flex min-h-11 w-full items-center gap-2 border border-border bg-background px-2 py-1 text-xs hover:border-foreground", foco)} aria-label={`${s.texto.replace(/\.\s*$/, "")}. Ver no 3D.`}>
           {corpo}
         </button>
       ) : <div className="flex min-h-11 w-full items-center gap-2 border border-border px-2 py-1 text-xs">{corpo}</div>}
