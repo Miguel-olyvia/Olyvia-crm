@@ -146,7 +146,7 @@ export function FichaServicoV2({ S, C, run, sid, voltar, anunciar }: {
             </tbody>
           </table>
         </div>
-        <Button variant="outline" className="mt-3 min-h-11 text-[15px]" onClick={() => editar((r) => { r.mo.push({ id: nid("p", r.mo), n: "Novo passo", perfil: r.mo[0]?.perfil ?? C.perfis[0].id, h: 0.5 }); }, "Passo juntado")}>
+        <Button variant="outline" disabled={!C.perfis.length} className="mt-3 min-h-11 text-[15px]" onClick={() => editar((r) => { r.mo.push({ id: nid("p", r.mo), n: "Novo passo", perfil: r.mo[0]?.perfil ?? C.perfis[0].id, h: 0.5 }); }, "Passo juntado")}>
           <Plus className="h-4 w-4" aria-hidden="true" />Juntar passo
         </Button>
       </section>

@@ -616,6 +616,9 @@ export interface Estado {
   /** 24/10 (2.0): o Estado de uma organização real (estadoOrganizacao.ts: estadoVazio): nada de exemplo se junta (ex.: uma lista de
    *  técnicos vazia fica vazia, em vez de receber os seis de exemplo). Partilha-se (na "global"). */
   semExemplos?: boolean;
+  /** 21/12: empresa BMG no Catálogo e custos (CatalogoCustos → carregarCatalogo): o garantirCustos não junta os perfis/ofícios nem os
+   *  equipamentos de exemplo da Mudelar (custos0); ficam só os da base. Ausente = como antes. */
+  semSementesCustos?: boolean;
   deals: Negocio[];
 }
 

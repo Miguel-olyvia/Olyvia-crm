@@ -18,7 +18,7 @@ ligarReceitas((sid) => receitaDe(estado, sid, null)?.cons ?? null);
 
 export const lerCustos = (): Custos => estado;
 /** Liga a store aos custos de um Estado (garante-os nos estados de antes). Chama-se ao ler, repor ou sincronizar o Estado. */
-export function ligarCustos(S: { custos?: Custos }): void {
+export function ligarCustos(S: { custos?: Custos; semExemplos?: boolean; semSementesCustos?: boolean }): void {
   garantirCustos(S);
   alvo = S;
   if (estado !== S.custos) { estado = S.custos!; avisar(); }

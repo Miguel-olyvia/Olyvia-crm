@@ -11,7 +11,9 @@ vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ hasPermission: () => false }) }));
 
 import CatalogoCustos from "../CatalogoCustos";
-import { mudarCustos, reporCustos } from "@/emylia/v2/custosStore";
+import { lerCustos, mudarCustos, reporCustos } from "@/emylia/v2/custosStore";
+import { custos0 } from "@/emylia/v2/custosModelo";
+import { CONTEXTO_VAZIO, OrgContextoContext, type OrgContexto } from "@/hooks/useOrgContexto";
 
 const SVC = "55555555-5555-4555-a555-555555555555", OF = "66666666-6666-4666-a666-666666666666", PERFIL = "22222222-2222-4222-a222-222222222222";
 const CATALOGO = {
@@ -53,5 +55,34 @@ describe("Catálogo e custos (ligado à base)", () => {
     rpc.mockResolvedValue({ data: null, error: { code: "CT001", message: "Sem permissão (services.view)." } });
     render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><CatalogoCustos /></MemoryRouter></QueryClientProvider>);
     expect(await screen.findByText("Não tem permissão para ver o Catálogo e custos desta organização.")).toBeInTheDocument();
+  });
+});
+
+// 21/12: com a BMGest ativa (base sem Catálogo) apareciam os equipamentos e os ofícios de exemplo da Mudelar
+describe("Catálogo e custos numa empresa BMG: sem as sementes da Mudelar", () => {
+  const VAZIO = { ...CATALOGO, perfis: [], equipamentos: [], servicos: [], precosServico: [], passos: [] };
+  const BMG: OrgContexto = { ...CONTEXTO_VAZIO, tema: "bmg", tipoNegocio: "gestao_fm" };
+  const pagina = (ctx: OrgContexto) => <QueryClientProvider client={new QueryClient()}><MemoryRouter><OrgContextoContext.Provider value={ctx}><CatalogoCustos /></OrgContextoContext.Provider></MemoryRouter></QueryClientProvider>;
+  beforeEach(() => { rpc.mockReset(); });
+  afterEach(() => { reporCustos(); });
+  it("BMG com a base vazia: 0 equipamentos e 0 ofícios", async () => {
+    rpc.mockResolvedValue({ data: VAZIO, error: null });
+    render(pagina(BMG));
+    await waitFor(() => expect(rpc).toHaveBeenCalledWith("cat_ler_catalogo", { p_org: "11111111-1111-4111-a111-111111111111" }));
+    await waitFor(() => { expect(lerCustos().equip).toEqual([]); expect(lerCustos().perfis).toEqual([]); });
+  });
+  it("o tipo BMG chega depois da primeira leitura: lê de novo e fica sem as sementes", async () => {
+    rpc.mockResolvedValue({ data: VAZIO, error: null });
+    mudarCustos((c) => { c.equip = []; }); // para se ver que a primeira leitura (ainda sem o tipo) juntou as sementes
+    const r = render(pagina(CONTEXTO_VAZIO));
+    await waitFor(() => expect(lerCustos().equip.length).toBe(custos0().equip.length));
+    r.rerender(pagina(BMG));
+    await waitFor(() => { expect(lerCustos().equip).toEqual([]); expect(lerCustos().perfis).toEqual([]); });
+  });
+  it("não-BMG (como hoje): a base vazia mostra os equipamentos e os ofícios de exemplo", async () => {
+    rpc.mockResolvedValue({ data: VAZIO, error: null });
+    render(pagina({ ...CONTEXTO_VAZIO, tipoNegocio: "obras" }));
+    await waitFor(() => expect(lerCustos().equip.map((e) => e.id)).toEqual(custos0().equip.map((e) => e.id)));
+    expect(lerCustos().perfis.map((p) => p.id)).toEqual(custos0().perfis.map((p) => p.id));
   });
 });

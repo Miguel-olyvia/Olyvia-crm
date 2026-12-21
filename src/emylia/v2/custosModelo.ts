@@ -249,7 +249,10 @@ export function origemHora(h: HoraPerfil): string {
 /* ------------------------------------------------------------------ os custos no Estado (22/10) */
 /** 02/12: numa organização real (`semExemplos`, posto ao ler o Catálogo da base) os custos de arranque vêm SEM as linhas de estrutura
  *  de exemplo (3.400 €): sem custos fixos registados a estrutura é 0 €/h, nunca a de exemplo. O protótipo/demonstração fica igual. */
-const custosDeArranque = (S: { semExemplos?: boolean }): Custos => (S.semExemplos ? { ...custos0(), estrutura: [] } : custos0());
+const custosDeArranque = (S: { semExemplos?: boolean; semSementesCustos?: boolean }): Custos => {
+  const c = S.semExemplos ? { ...custos0(), estrutura: [] } : custos0();
+  return S.semSementesCustos ? { ...c, perfis: [], equip: [] } : c;
+};
 /** 02/12: tira as linhas de estrutura de exemplo de um Estado de uma organização real, enquanto o Catálogo da base não chega (a leitura
  *  põe as da base por cima). Só nos estados das páginas reais; o motor e a fórmula não mudam. */
 export function semEstruturaDeExemplo<T extends { custos?: Custos }>(S: T): T {
@@ -262,14 +265,17 @@ export function custosDe(S: { custos?: Custos; semExemplos?: boolean }): Custos 
   return S.custos;
 }
 /** Garante os custos no Estado: um estado de antes de 22/10 fica com os de arranque; os perfis e os equipamentos novos juntam-se.
+ *  21/12: com `semSementesCustos` (empresas BMG, CatalogoCustos) os perfis e os equipamentos de exemplo da Mudelar não se juntam: ficam só os da base.
  *  Devolve se mudou alguma coisa (para o voltar a partilhar). */
-export function garantirCustos(S: { custos?: Custos; semExemplos?: boolean }): boolean {
+export function garantirCustos(S: { custos?: Custos; semExemplos?: boolean; semSementesCustos?: boolean }): boolean {
   const C = S.custos;
   if (!C || !C.par || !Array.isArray(C.perfis) || !Array.isArray(C.equip) || !Array.isArray(C.estrutura)) { S.custos = custosDeArranque(S); return true; }
-  const c0 = custos0();
   let mudou = false;
-  for (const p of c0.perfis) if (!C.perfis.some((x) => x.id === p.id)) { C.perfis.push(p); mudou = true; }
-  for (const e of c0.equip) if (!C.equip.some((x) => x.id === e.id)) { C.equip.push(e); mudou = true; }
+  if (!S.semSementesCustos) {
+    const c0 = custos0();
+    for (const p of c0.perfis) if (!C.perfis.some((x) => x.id === p.id)) { C.perfis.push(p); mudou = true; }
+    for (const e of c0.equip) if (!C.equip.some((x) => x.id === e.id)) { C.equip.push(e); mudou = true; }
+  }
   if (!C.receitas) { C.receitas = {}; mudou = true; }
   if (!C.minLinha) { C.minLinha = {}; mudou = true; }
   return mudou;

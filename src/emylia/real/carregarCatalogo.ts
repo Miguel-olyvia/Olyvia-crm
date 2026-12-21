@@ -26,7 +26,8 @@ export interface CatalogoCarregado {
 }
 
 /** Põe o Catálogo montado nas stores e no Estado; devolve o "antes" das comparações. */
-export function aplicarCatalogo(org: string, M: CatalogoMontado, produtos: LinhaProduto[], S: Estado): CatalogoCarregado {
+/** 21/12: `semSementes` (empresa BMG): o ligarCustos não junta os perfis/equipamentos de exemplo (Estado.semSementesCustos). Sem ele, como antes. */
+export function aplicarCatalogo(org: string, M: CatalogoMontado, produtos: LinhaProduto[], S: Estado, semSementes = false): CatalogoCarregado {
   substituirCatalogoTodo(M.itens);
   // 28/10: os técnicos do RH e os custos da base ficam no Estado. Antes ficavam só na lista viva e numa store presa a um objeto de passagem:
   // o S.custos e o S.tecnicos do seed() (os de exemplo) continuavam a contar no orçamento (custosDe) e o garantirTecnicos do Hoje repunha os
@@ -39,6 +40,8 @@ export function aplicarCatalogo(org: string, M: CatalogoMontado, produtos: Linha
   S.cfg.min = M.margens.min;
   S.cfg.alvo = M.margens.alvo;
   S.custos = M.C;
+  // 21/12: posto (ou tirado) a cada leitura: a mesma página pode trocar de uma empresa BMG para a Mudelar
+  if (semSementes) S.semSementesCustos = true; else delete S.semSementesCustos;
   ligarCustos(S);
   porCatalogo(M.K);
   marcarCatalogoAtualizado();
@@ -53,7 +56,7 @@ export class LeituraAtrasada extends Error {
 }
 
 export async function carregarCatalogo(sb: SupabaseClient, org: string, S: Estado,
-  opcoes: { semLinhasModelo?: boolean; tolerante?: boolean; leve?: boolean; soServicos?: boolean; descartar?: () => boolean } = {}): Promise<CatalogoCarregado> {
+  opcoes: { semLinhasModelo?: boolean; tolerante?: boolean; leve?: boolean; soServicos?: boolean; descartar?: () => boolean; semSementes?: boolean } = {}): Promise<CatalogoCarregado> {
   // 11/11 (F1): nos Negócios (`tolerante`), um erro a ler o Catálogo não para o ecrã: monta-se vazio e devolve-se o erro (quem chama
   // avisa e não grava os negócios, que sem o Catálogo perdiam os serviços). Na página do Catálogo o erro continua a subir.
   let erro: string | undefined;
@@ -78,6 +81,6 @@ export async function carregarCatalogo(sb: SupabaseClient, org: string, S: Estad
   // 11/12: os rendimentos das equipas (o plano gerado usa-os); sem a migration ficam os da gestora
   void depoisDoPrincipal().then(() => lerRendimentos(sb, org));
   definirAnaliseGestora(true);
-  const c = aplicarCatalogo(org, M, L.produtos, S);
+  const c = aplicarCatalogo(org, M, L.produtos, S, !!opcoes.semSementes);
   return erro ? { ...c, erro } : c;
 }

@@ -25,6 +25,7 @@ import "@/emylia/prototipo.css";
 import "@/emylia/blocosPagina.css";
 import { ProvedorPermissoesCatalogo, permissoesCatalogo } from "@/emylia/permissoesCatalogo";
 import { OlyviaLoader } from "@/components/ui/olyvia-loader";
+import { ehNegocioBmg, useOrgContextoAtivo } from "@/hooks/useOrgContexto";
 
 type Gravacao = { k: "parado" } | { k: "a-gravar"; n: number } | { k: "gravado"; n: number; avisos: string[] } | { k: "erro"; t: string };
 
@@ -56,16 +57,20 @@ export default function CatalogoCustos({ rota }: { rota?: RotaCatalogo } = {}) {
   const soServicos = leve;
   // 17/11: um contador de pedidos: uma leitura que acaba depois de outra mais nova (ex.: a leve de Serviços depois da inteira de Ligações) não se aplica por cima
   const pedido = useRef(0);
+  // 21/12: numa empresa BMG o Catálogo mostra só o que está na base: sem os equipamentos e os ofícios de exemplo da Mudelar.
+  // O tipo chega do Layout (rpc_org_contexto) e é null enquanto carrega: ao chegar BMG, o carregar muda e a leitura repete-se
+  // (a de antes fica descartada pelo pedido); na Mudelar e no resto o valor não muda e nada se repete.
+  const semSementes = ehNegocioBmg(useOrgContextoAtivo().tipoNegocio);
   const carregar = useCallback(async (o: string) => {
     const eu = ++pedido.current;
     try {
-      base.current = await carregarCatalogo(supabase, o, S, { leve, soServicos, descartar: () => eu !== pedido.current });
+      base.current = await carregarCatalogo(supabase, o, S, { leve, soServicos, semSementes, descartar: () => eu !== pedido.current });
     } catch (e) {
       if (e instanceof LeituraAtrasada) return;
       throw e;
     }
     setTique((t) => t + 1);
-  }, [S, leve, soServicos]);
+  }, [S, leve, soServicos, semSementes]);
   // ao sair, a página esquece o estado parcial e a organização (o protótipo e as outras organizações não os herdam)
   useEffect(() => () => { pedido.current++; limparCatalogoLido(); }, []);
 

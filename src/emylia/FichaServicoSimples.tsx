@@ -422,7 +422,7 @@ function Ficha({ S, C, run, sid, voltar, anunciar, verLigacoes, vizinhos, irPara
           })}
           {!rec.mo.length && <li className={cn(NOTA, "py-3")}>Sem passos: o serviço não tem mão de obra.</li>}
         </ul>
-        <button type="button" className="mt-1 inline-flex min-h-11 items-center rounded-lg text-[15px]" onClick={() => { const id = nid("p", rec.mo); setNova(id); editar((r) => { r.mo.push({ id, n: "Novo passo", perfil: r.mo[0]?.perfil ?? C.perfis[0].id, h: 0.5 }); }, "Passo juntado"); }}>
+        <button type="button" disabled={!C.perfis.length} className="mt-1 inline-flex min-h-11 items-center rounded-lg text-[15px] disabled:opacity-50" onClick={() => { const id = nid("p", rec.mo); setNova(id); editar((r) => { r.mo.push({ id, n: "Novo passo", perfil: r.mo[0]?.perfil ?? C.perfis[0].id, h: 0.5 }); }, "Passo juntado"); }}>
           <Juntar t="Juntar passo" />
         </button>
       </Seccao>
