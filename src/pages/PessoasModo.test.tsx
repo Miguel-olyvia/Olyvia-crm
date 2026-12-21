@@ -2,6 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FontePessoasContext } from "@/hooks/pessoas/useFontePessoas";
 import PessoasCrm from "./PessoasCrm";
 
@@ -10,7 +11,12 @@ vi.mock("@/hooks/useTranslation", async () => (await import("@/components/pessoa
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ hasPermission: () => true }) }));
 vi.mock("@/components/pessoas-lista/PessoasReal", () => ({ PessoasReal: () => <p>LISTA REAL</p> }));
 
-const pagina = (ui: React.ReactNode) => render(<MemoryRouter initialEntries={["/pessoas"]}>{ui}</MemoryRouter>);
+// 21/12: em modo real a página lê o contexto da empresa (BMG ou não) por react-query; na app há sempre um QueryClient.
+const pagina = (ui: React.ReactNode) => render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter initialEntries={["/pessoas"]}>{ui}</MemoryRouter>
+  </QueryClientProvider>,
+);
 
 describe("Pessoas: modo da fonte", () => {
   it("com a fonte real monta a Lista real e não o exemplo", async () => {

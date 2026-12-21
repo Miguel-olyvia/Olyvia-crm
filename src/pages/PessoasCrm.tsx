@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Plus } from "lucide-react";
+import { OlyviaLoader } from "@/components/ui/olyvia-loader";
+import { ehNegocioBmg, useOrgContextoEstado } from "@/hooks/useOrgContexto";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/useTranslation";
@@ -197,8 +199,38 @@ const PessoasExemplo = () => {
 // Carregada só em modo real: o exemplo (e os seus testes) não puxam a ligação à base.
 const PessoasReal = lazy(() => import("@/components/pessoas-lista/PessoasReal").then((m) => ({ default: m.PessoasReal })));
 
-const PessoasCrm = () => (
-  useFontePessoas().modo === "real" ? <Suspense fallback={null}><PessoasReal /></Suspense> : <PessoasExemplo />
-);
+// 21/12 (CRM → Pessoas BMG, fase 1): nas empresas BMG a rota mostra os contactos dos clientes (leads de edifícios, edifícios e
+// portal); nas outras (a Mudelar) fica a Lista de sempre. Espera pelo contexto da empresa para não piscar o ecrã errado.
+const PessoasBmgPagina = lazy(() => import("@/components/bmg/pessoas/PessoasBmgPagina").then((m) => ({ default: m.PessoasBmgPagina })));
+
+export type EcraPessoas = "esperar" | "bmg" | "real";
+/** A decisão (pura, para os testes): sem o contexto ainda lido espera; BMG mostra o ecrã BMG; o resto, a Lista real. */
+export const decidirEcraPessoas = (carregado: boolean, tipoNegocio: string | null): EcraPessoas =>
+  !carregado ? "esperar" : ehNegocioBmg(tipoNegocio) ? "bmg" : "real";
+
+const PessoasRealOuBmg = ({ organizationId }: { organizationId: string }) => {
+  const { t } = useTranslation();
+  const { contexto, carregado } = useOrgContextoEstado(organizationId);
+  const ecra = decidirEcraPessoas(carregado, contexto.tipoNegocio);
+  if (ecra === "esperar") {
+    // O mesmo loader da guarda da rota (PessoasRota): a imagem escondida do leitor de ecrã, o texto traduzido anuncia-se.
+    return (
+      <div role="status" className="flex flex-1 items-center justify-center p-8">
+        <span className="sr-only">{t("pessoasPagina.real.loading")}</span>
+        <div aria-hidden="true"><OlyviaLoader size={40} /></div>
+      </div>
+    );
+  }
+  return (
+    <Suspense fallback={null}>
+      {ecra === "bmg" ? <PessoasBmgPagina modulos={contexto.modulos} /> : <PessoasReal />}
+    </Suspense>
+  );
+};
+
+const PessoasCrm = () => {
+  const fonte = useFontePessoas();
+  return fonte.modo === "real" ? <PessoasRealOuBmg organizationId={fonte.organizationId} /> : <PessoasExemplo />;
+};
 
 export default PessoasCrm;
