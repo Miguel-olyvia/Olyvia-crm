@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html, OrbitControls } from "@react-three/drei";
-import { Archive, Armchair, Bath, Bed, DoorOpen, Dumbbell, Heart, LampDesk, Lightbulb, Maximize2, Paintbrush, Refrigerator, Smile, Sprout, Sun, type LucideIcon } from "lucide-react";
+import { AirVent, Archive, Armchair, Bath, Bed, DoorOpen, Dumbbell, Heart, LampDesk, Lightbulb, Maximize2, Paintbrush, Refrigerator, Smile, Sprout, Sun, type LucideIcon } from "lucide-react";
 import * as THREE from "three";
 import { ESP_DESENHO, anguloDaAbertura, malhaDasLigacoes } from "./construir3d";
 import { Malha } from "./geometrias";
@@ -167,7 +167,7 @@ function pegasDaSala(s: Pick<SalaC, "x" | "z" | "larg" | "prof">): { x: number; 
  * «menos movimento» pedido no sistema, ficam paradas onde estão.
  */
 /** O que cada pessoa pensa (o balão): o que mais falta à sala onde está, ou um coração se a sala está boa. */
-const ICONE_FALTA: Record<Falta["id"], LucideIcon> = { essencial: Armchair, porta: DoorOpen, janela: Sun, luz: Lightbulb, vida: Sprout, cor: Paintbrush, espaco: Maximize2 };
+const ICONE_FALTA: Record<Falta["id"], LucideIcon> = { essencial: Armchair, porta: DoorOpen, janela: Sun, luz: Lightbulb, vida: Sprout, cor: Paintbrush, espaco: Maximize2, equipamento: AirVent };
 const ICONE_ESSENCIAL: Partial<Record<NonNullable<Falta["funcao"]>, LucideIcon>> = {
   assentos: Armchair, mesas: LampDesk, camas: Bed, canalizacao: Bath, eletrodomesticos: Refrigerator, desporto: Dumbbell, arrumacao: Archive,
 };
@@ -961,8 +961,8 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
         const s = piso.salas.find((x) => x.id === props.festaSala!.salaId);
         return s ? (
           <Html key={props.festaSala.n} position={[s.x + s.larg / 2, altVer + 1.5, s.z + s.prof / 2]} center zIndexRange={[21, 0]} pointerEvents="none" style={{ pointerEvents: "none" }}>
-            <div className="construtor-sobe flex items-center gap-1 whitespace-nowrap rounded-full border-2 border-white bg-amber-400 px-3 py-1 text-lg font-black text-white shadow-lg [text-shadow:0_1px_0_#b45309]" aria-hidden="true">
-              <span className="text-2xl leading-none">★</span>{props.festaSala.estrelas}{props.festaSala.estrelas === 5 ? <span className="text-sm font-bold">perfeita!</span> : null}
+            <div className="construtor-sobe flex items-center gap-1 whitespace-nowrap rounded-full border-2 border-white bg-rose-500 px-3 py-1 text-lg font-black text-white shadow-lg [text-shadow:0_1px_0_#9f1239]" aria-hidden="true">
+              <span className="text-2xl leading-none">♥</span>{props.festaSala.estrelas}{props.festaSala.estrelas === 5 ? <span className="text-sm font-bold">perfeita!</span> : null}
             </div>
           </Html>
         ) : null;
@@ -995,8 +995,8 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
         <Etiqueta key={s.id} x={s.x + s.larg / 2} y={altVer + 0.35} z={s.z + s.prof / 2} destaque={salaSel?.id === s.id}>
           <span className="block whitespace-nowrap font-semibold">{s.nome}</span>
           {(() => { const a = ambientes.get(s.id); return a ? (
-            <span className="block whitespace-nowrap text-center text-[11px] leading-none tracking-[0.05em]" aria-label={`Ambiente: ${a.estrelas} de 5 estrelas`}>
-              <span className="text-amber-500">{"★".repeat(a.estrelas)}</span><span className="text-muted-foreground/40">{"★".repeat(5 - a.estrelas)}</span>
+            <span className="block whitespace-nowrap text-center text-[11px] leading-none tracking-[0.05em]" aria-label={`Ambiente: ${a.estrelas} de 5 corações`}>
+              <span className="text-rose-500">{"♥".repeat(a.estrelas)}</span><span className="text-muted-foreground/40">{"♥".repeat(5 - a.estrelas)}</span>
             </span>
           ) : null; })()}
           {salaSel?.id === s.id ? <span className="block whitespace-nowrap text-muted-foreground">{medidasDaSala(s.larg, s.prof)}</span> : null}

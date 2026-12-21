@@ -1,7 +1,7 @@
 // BMLar Beta (21/12/2026): o ambiente das salas (estrelas e o que falta).
 import { describe, expect, it } from "vitest";
 import type { Construcao, ObjetoC, PisoC, SalaC } from "../regrasConstrucao";
-import { ambienteDaSala, ambienteDoEdificio, estrelasDe, salasQueSubiram, tipoPeloNome } from "../regrasAmbiente";
+import { ambienteDaSala, ambienteDoEdificio, equipamentosPorSala, estrelasDe, salasQueSubiram, tipoPeloNome } from "../regrasAmbiente";
 import { estadoDosDesafios } from "../regrasDesafios";
 
 const sala = (id: string, nome: string, extra: Partial<SalaC> = {}): SalaC => ({ id, nome, x: 0, z: 0, larg: 5, prof: 4, chao: "madeira", ativoId: null, ...extra });
@@ -63,5 +63,26 @@ describe("ambiente das salas", () => {
     expect(ambienteDoEdificio({ v: 1, pisos: [piso()] }).pontos).toBe(0);
     expect(salasQueSubiram(new Map([["a", 1], ["b", 2]]), new Map([["a", 3], ["b", 2], ["c", 5]]))).toEqual([["a", 1, 3]]);
     expect([0, 9, 10, 30, 50, 70, 90, 100].map(estrelasDe)).toEqual([0, 0, 1, 2, 3, 4, 5, 5]);
+  });
+  it("com os equipamentos reais: um escritório sem climatização fica com essa falta (Juntar ou Pedir); com ela, volta aos 100", () => {
+    const s = sala("a", "Escritório", { tinta: "azul", ativoId: "esp1" });
+    const p = piso({
+      salas: [s],
+      aberturas: [{ id: "p", tipo: "porta", x: 2, z: 0 }, { id: "j", tipo: "janela", x: 5, z: 2 }],
+      objetos: [obj("secretaria", 2, 2), obj("cadeira", 2, 3), obj("candeeiro_pe", 4, 1), obj("planta", 1, 1)],
+    });
+    const sem = ambienteDaSala(p, s, []);
+    expect(sem.pontos).toBe(90);
+    expect(sem.faltas).toEqual([expect.objectContaining({ id: "equipamento", forma: "avac", pontos: 10 })]);
+    // ligado pelo espaço ou pela posição
+    const porEspaco = equipamentosPorSala(p, [{ id: "q1", forma: "avac", espacoId: "esp1" }]);
+    expect(porEspaco.get("a")).toEqual(["avac"]);
+    const porSitio = equipamentosPorSala(p, [{ id: "q2", forma: "extintor", espacoId: null, x: 1, z: 1 }, { id: "q3", forma: "avac", espacoId: null, x: 40, z: 40 }]);
+    expect(porSitio.get("a")).toEqual(["extintor"]);
+    expect(ambienteDaSala(p, s, porEspaco.get("a")).pontos).toBe(100);
+    // sem saber os equipamentos (undefined), a conta é só a da construção; numa casa de banho não se conta com climatização
+    expect(ambienteDaSala(p, s).pontos).toBe(100);
+    const wc = sala("w", "WC");
+    expect(ambienteDaSala(piso({ salas: [wc] }), wc, []).faltas.some((f) => f.id === "equipamento")).toBe(false);
   });
 });

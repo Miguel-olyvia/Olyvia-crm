@@ -3,7 +3,7 @@
 import { Check, Trophy, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { botaoIcone, chip, rotulo } from "./construtorEstilos";
-import { DESAFIOS, type EstadoDesafios } from "./regrasDesafios";
+import { DESAFIOS, type EquipamentosDoPiso, type EstadoDesafios } from "./regrasDesafios";
 import type { Construcao } from "./regrasConstrucao";
 
 export const ESTILO_DESAFIOS = `
@@ -34,7 +34,7 @@ export function BotaoDesafios({ estado, aberto, aoAbrir, n }: { estado: EstadoDe
 }
 
 /** O painel dos desafios (por cima do 3D, como os outros painéis). */
-export function PainelDesafios({ c, estado, aoFechar }: { c: Construcao; estado: EstadoDesafios; aoFechar: () => void }) {
+export function PainelDesafios({ c, eq, estado, aoFechar }: { c: Construcao; eq?: EquipamentosDoPiso; estado: EstadoDesafios; aoFechar: () => void }) {
   const pct = Math.round((estado.pontos / Math.max(estado.total, 1)) * 100);
   return (
     <div role="dialog" aria-label="Desafios" data-construtor-painel="" className="construtor-entra absolute inset-x-0 bottom-0 z-40 max-h-[70%] overflow-y-auto overscroll-contain border-t border-border bg-card p-3 sm:inset-x-auto sm:bottom-auto sm:right-16 sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-96 sm:border">
@@ -54,7 +54,7 @@ export function PainelDesafios({ c, estado, aoFechar }: { c: Construcao; estado:
       </div>
       <ul className="mt-3 space-y-2">
         {DESAFIOS.map((d) => {
-          const [f, t] = d.progresso(c);
+          const [f, t] = d.progresso(c, eq);
           const feito = f >= t;
           return (
             <li key={d.id} className={cn("flex items-center gap-2 border border-border p-2", feito && "bg-amber-50 dark:bg-amber-950/30")}>

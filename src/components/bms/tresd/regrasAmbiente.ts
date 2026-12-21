@@ -3,6 +3,7 @@
 // falta para subir («Ponha uma planta», «Falta uma janela»). É isto que dá vontade de voltar e melhorar. Puro: não importa three nem React.
 import { funcaoDoModelo, type IdFuncao } from "./catalogoMenus";
 import { TINTA_POR_OMISSAO, modeloPorId, type Construcao, type ObjetoC, type PisoC, type SalaC } from "./regrasConstrucao";
+import type { Forma } from "./regrasPlanta";
 
 export type TipoSala = "escritorio" | "reunioes" | "rececao" | "copa" | "wc" | "quarto" | "loja" | "arrumos" | "consultorio" | "ginasio" | "geral";
 
@@ -19,13 +20,33 @@ export const COM_ARTIGO: Record<TipoSala, string> = {
 
 /** Uma coisa que falta à sala, com os pontos que dá e por onde se resolve (a ferramenta ou a função do catálogo). */
 export interface Falta {
-  id: "essencial" | "porta" | "janela" | "luz" | "vida" | "cor" | "espaco";
+  id: "essencial" | "porta" | "janela" | "luz" | "vida" | "cor" | "espaco" | "equipamento";
   texto: string;
   pontos: number;
   /** Abrir o catálogo nesta função (ex.: plantas). */
   funcao?: IdFuncao;
   /** Ou escolher esta ferramenta (porta, janela, pintar). */
   ferramenta?: "porta" | "janela" | "pintar";
+  /** Ou juntar (equipa) ou pedir (cliente) um equipamento real desta forma: é a ponte entre o jogo e o serviço. */
+  forma?: Forma;
+}
+
+/** As salas onde se conta com climatização (um equipamento real, registado no edifício). */
+export const SALAS_COM_CLIMA: readonly TipoSala[] = ["escritorio", "reunioes", "rececao", "consultorio", "loja", "ginasio", "quarto"];
+/** Quanto vale a climatização numa sala que conta com ela (o resto da conta encolhe na mesma proporção, para o máximo ficar 100). */
+export const PONTOS_CLIMA = 10;
+
+/** Um equipamento do edifício, para saber em que sala está: pela ligação ao espaço da sala ou pela posição no piso. */
+export interface EquipamentoNoPiso { id: string; forma: Forma; espacoId: string | null; x?: number | null; z?: number | null }
+/** As formas dos equipamentos de cada sala do piso (por id da sala). */
+export function equipamentosPorSala(p: PisoC, equipamentos: readonly EquipamentoNoPiso[]): Map<string, Forma[]> {
+  const m = new Map<string, Forma[]>(p.salas.map((s) => [s.id, []]));
+  for (const e of equipamentos) {
+    const s = p.salas.find((x) => (x.ativoId && e.espacoId === x.ativoId))
+      ?? (e.x != null && e.z != null ? p.salas.find((x) => e.x! >= x.x && e.x! <= x.x + x.larg && e.z! >= x.z && e.z! <= x.z + x.prof) : undefined);
+    if (s) m.get(s.id)!.push(e.forma);
+  }
+  return m;
 }
 
 export interface AmbienteSala {
@@ -121,7 +142,11 @@ export function estrelasDe(pontos: number): number {
 }
 
 /** O ambiente de uma sala. */
-export function ambienteDaSala(p: PisoC, s: SalaC): AmbienteSala {
+/**
+ * O ambiente de uma sala. `equipamentos`: as formas dos equipamentos reais da sala; sem eles (undefined) a conta é só a da construção
+ * (como no jogo puro); com eles, uma sala que conta com climatização e não a tem fica com essa falta.
+ */
+export function ambienteDaSala(p: PisoC, s: SalaC, equipamentos?: readonly Forma[]): AmbienteSala {
   const objs = objetosDaSala(p, s);
   const f = contarFuncoes(objs);
   const n = (x: IdFuncao) => f.get(x) ?? 0;
@@ -165,27 +190,37 @@ export function ambienteDaSala(p: PisoC, s: SalaC): AmbienteSala {
   if (objs.length && ocupado <= area * 0.55) pontos += 5;
   else if (objs.length) faltas.push({ id: "espaco", texto: "Espaço para andar: há móveis a mais", pontos: 5 });
 
+  // o equipamento real (10): só quando se sabe o que há e a sala conta com ele
+  if (equipamentos && SALAS_COM_CLIMA.includes(tipo)) {
+    pontos = Math.round(pontos * (100 - PONTOS_CLIMA) / 100);
+    if (equipamentos.includes("avac")) pontos += PONTOS_CLIMA;
+    else faltas.push({ id: "equipamento", texto: "Climatização (equipamento)", pontos: PONTOS_CLIMA, forma: "avac" });
+  }
   pontos = Math.max(0, Math.min(100, pontos));
   const estrelas = estrelasDe(pontos);
-  faltas.sort((a, b) => b.pontos - a.pontos);
+  // do que dá mais para o que dá menos; no empate, o equipamento real primeiro (é a ponte para o serviço)
+  faltas.sort((a, b) => b.pontos - a.pontos || (a.forma ? 0 : 1) - (b.forma ? 0 : 1));
   return { salaId: s.id, tipo, adivinhado: !pelo && !!doConteudo, pontos, estrelas, faltas, humor: estrelas >= 4 ? "feliz" : estrelas <= 1 ? "triste" : "normal" };
 }
 
 /** O ambiente de todas as salas de um piso (por id). */
-export function ambientesDoPiso(p: PisoC): Map<string, AmbienteSala> {
-  return new Map(p.salas.map((s) => [s.id, ambienteDaSala(p, s)]));
+export function ambientesDoPiso(p: PisoC, equipamentos?: ReadonlyMap<string, readonly Forma[]>): Map<string, AmbienteSala> {
+  return new Map(p.salas.map((s) => [s.id, ambienteDaSala(p, s, equipamentos ? equipamentos.get(s.id) ?? [] : undefined)]));
 }
 
 /** O ambiente do edifício: a média das salas, pesada pela área (0 se não há salas). */
-export function ambienteDoEdificio(c: Construcao): { pontos: number; estrelas: number; salas: number; cinco: number } {
+export function ambienteDoEdificio(c: Construcao, equipamentosDoPiso?: (p: PisoC) => ReadonlyMap<string, readonly Forma[]>): { pontos: number; estrelas: number; salas: number; cinco: number } {
   let soma = 0, area = 0, salas = 0, cinco = 0;
-  for (const p of c.pisos) for (const s of p.salas) {
-    const a = ambienteDaSala(p, s);
+  for (const p of c.pisos) {
+    const eq = equipamentosDoPiso?.(p);
+    for (const s of p.salas) {
+    const a = ambienteDaSala(p, s, eq ? eq.get(s.id) ?? [] : undefined);
     const peso = Math.max(1, s.larg * s.prof);
     soma += a.pontos * peso;
     area += peso;
     salas += 1;
     if (a.estrelas === 5) cinco += 1;
+    }
   }
   const pontos = area ? Math.round(soma / area) : 0;
   return { pontos, estrelas: estrelasDe(pontos), salas, cinco };

@@ -6,6 +6,7 @@ import { useMemo, useRef } from "react";
 import { useAlteracoesAtivos, usePedirAlteracaoAtivo } from "@/hooks/bms/useAlteracoesAtivosBms";
 import { useGravarAtivo, useRetirarAtivo } from "@/hooks/bms/useBms";
 import { useGravarPlanta, type PlantaGravada } from "@/hooks/bms/usePlantaBms";
+import { useSaudeDoEdificio } from "@/hooks/bms/useSaudeBms";
 import { ativoDoPedido, ativosAEsperaDeSair, equipamentosAEspera } from "../jogo/regrasAlteracoes";
 import { Construtor, type PedidosPendentes } from "./Construtor";
 import { construcaoDaPlanta } from "./regrasConstrucao";
@@ -29,6 +30,8 @@ export default function ConstruirEdificio({ edificioId, nomeEdificio, ativos, gr
   const pedir = usePedirAlteracaoAtivo();
   const criar = useGravarAtivo();
   const retirar = useRetirarAtivo();
+  // a saúde real do edifício (a mesma da ficha), para o painel «O seu edifício» ao lado do ambiente
+  const saude = useSaudeDoEdificio(edificioId);
   // a planta de partida e a versão fixam-se ao abrir: as releituras da base não mexem no que a pessoa está a construir
   const inicial = useRef(gravada?.construcao ?? null).current;
   const versao = useRef<number | null>(gravada?.versao ?? null);
@@ -52,6 +55,8 @@ export default function ConstruirEdificio({ edificioId, nomeEdificio, ativos, gr
       semGuardar={!!gravada?.semTabela}
       papel={papel}
       pedidosPendentes={pendentes}
+      saude={saude.saude}
+      saudeALer={saude.isLoading}
       aoGuardar={async (construcao, movidos) => {
         try {
           const r = await gravar.mutateAsync({ edificioId, construcao, versao: versao.current, movidos });

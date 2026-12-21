@@ -2,6 +2,11 @@
 // pontos, os pontos dão um nível (de Aprendiz a Mestre de obras), e quem cumpre um desafio durante a sessão tem festa. Tudo se calcula
 // da própria construção (nada se grava à parte): abrir o mesmo edifício mostra os mesmos desafios cumpridos. Puro e testado.
 import { ambienteDaSala } from "./regrasAmbiente";
+import type { Forma } from "./regrasPlanta";
+
+/** Os equipamentos reais de cada sala de um piso (por id da sala), quando se sabem: o ambiente conta com eles (a climatização). */
+export type EquipamentosDoPiso = (p: PisoC) => ReadonlyMap<string, readonly Forma[]>;
+const ambienteCom = (p: PisoC, s: SalaC, eq?: EquipamentosDoPiso) => ambienteDaSala(p, s, eq ? eq(p).get(s.id) ?? [] : undefined);
 import { TINTA_POR_OMISSAO, modeloPorId, type Construcao, type PisoC, type SalaC } from "./regrasConstrucao";
 
 export interface Desafio {
@@ -11,7 +16,7 @@ export interface Desafio {
   como: string;
   pontos: number;
   /** Quanto falta: [feito, total] (para a barrinha). */
-  progresso: (c: Construcao) => [number, number];
+  progresso: (c: Construcao, eq?: EquipamentosDoPiso) => [number, number];
 }
 
 const salas = (c: Construcao) => c.pisos.flatMap((p) => p.salas);
@@ -45,8 +50,8 @@ export const DESAFIOS: readonly Desafio[] = [
   { id: "cave", nome: "Lá em baixo", como: "Uma sala na cave.", pontos: 20, progresso: (c) => ate(c.pisos.some((p) => p.nivel < 0 && p.salas.length) ? 1 : 0, 1) },
   { id: "postos", nome: "Equipa sentada", como: "4 secretárias, cada uma com a sua cadeira.", pontos: 25, progresso: (c) => ate(Math.min(objetos(c).filter((o) => tem(o.modelo, "secretaria")).length, objetos(c).filter((o) => tem(o.modelo, "cadeira")).length), 4) },
   { id: "plantas", nome: "Mão verde", como: "Ponha 3 plantas.", pontos: 10, progresso: (c) => ate(objetos(c).filter((o) => tem(o.modelo, "planta", "palmeira", "cato", "vaso", "floreira")).length, 3) },
-  { id: "cinco_estrelas", nome: "Cinco estrelas", como: "Uma sala com o ambiente nas 5 estrelas.", pontos: 40, progresso: (c) => ate(Math.max(0, ...c.pisos.flatMap((p) => p.salas.map((s) => ambienteDaSala(p, s).estrelas))), 5) },
-  { id: "acolhedor", nome: "Edifício acolhedor", como: "Todas as salas com 3 estrelas ou mais (pelo menos 3 salas).", pontos: 30, progresso: (c) => { const l = c.pisos.flatMap((p) => p.salas.map((s) => ambienteDaSala(p, s).estrelas >= 3)); return l.length < 3 ? ate(l.filter(Boolean).length, 3) : todas(l); } },
+  { id: "cinco_estrelas", nome: "Cinco corações", como: "Uma sala com o ambiente nos 5 corações.", pontos: 40, progresso: (c, eq) => ate(Math.max(0, ...c.pisos.flatMap((p) => p.salas.map((s) => ambienteCom(p, s, eq).estrelas))), 5) },
+  { id: "acolhedor", nome: "Edifício acolhedor", como: "Todas as salas com 3 corações ou mais (pelo menos 3 salas).", pontos: 30, progresso: (c, eq) => { const l = c.pisos.flatMap((p) => p.salas.map((s) => ambienteCom(p, s, eq).estrelas >= 3)); return l.length < 3 ? ate(l.filter(Boolean).length, 3) : todas(l); } },
   { id: "area", nome: "Obra grande", como: "Chegue aos 150 m² de salas.", pontos: 30, progresso: (c) => ate(Math.floor(salas(c).reduce((t, s) => t + s.larg * s.prof, 0)), 150) },
 ];
 
@@ -67,10 +72,10 @@ export interface EstadoDesafios {
   seguinte: { nome: string; faltam: number } | null;
 }
 
-export const desafioFeito = (d: Desafio, c: Construcao) => { const [f, t] = d.progresso(c); return f >= t; };
+export const desafioFeito = (d: Desafio, c: Construcao, eq?: EquipamentosDoPiso) => { const [f, t] = d.progresso(c, eq); return f >= t; };
 
-export function estadoDosDesafios(c: Construcao): EstadoDesafios {
-  const feitos = DESAFIOS.filter((d) => desafioFeito(d, c));
+export function estadoDosDesafios(c: Construcao, eq?: EquipamentosDoPiso): EstadoDesafios {
+  const feitos = DESAFIOS.filter((d) => desafioFeito(d, c, eq));
   const pontos = feitos.reduce((t, d) => t + d.pontos, 0);
   const total = DESAFIOS.reduce((t, d) => t + d.pontos, 0);
   let i = 0;
@@ -99,7 +104,7 @@ export interface PrimeirosPassos {
  * Os primeiros passos do piso à vista. Só fazem sentido num edifício a começar: com 3 ou mais salas no edifício, já não se mostram
  * (devolve null). Puro.
  */
-export function primeirosPassos(c: Construcao, p: PisoC): PrimeirosPassos | null {
+export function primeirosPassos(c: Construcao, p: PisoC, eq?: EquipamentosDoPiso): PrimeirosPassos | null {
   if (salas(c).length >= 3) return null;
   const s = p.salas[0] ?? null;
   const com = (tipo: "porta" | "janela") => !!s && p.aberturas.some((a) => a.tipo === tipo && naParede(s, a.x, a.z));
@@ -108,7 +113,7 @@ export function primeirosPassos(c: Construcao, p: PisoC): PrimeirosPassos | null
     { id: "sala", texto: "Desenhe a primeira sala: arraste no chão.", feito: !!s },
     { id: "porta", texto: `Ponha uma porta em ${nome}: toque numa parede.`, feito: com("porta") },
     { id: "janela", texto: `Ponha uma janela em ${nome}.`, feito: com("janela") },
-    { id: "mobilar", texto: `Mobile ${nome} até às 3 estrelas.`, feito: !!s && ambienteDaSala(p, s).estrelas >= 3 },
+    { id: "mobilar", texto: `Mobile ${nome} até aos 3 corações.`, feito: !!s && ambienteCom(p, s, eq).estrelas >= 3 },
   ];
   return { passos, seguinte: passos.find((x) => !x.feito)?.id ?? null, salaId: s?.id ?? null };
 }

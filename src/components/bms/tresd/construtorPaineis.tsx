@@ -167,21 +167,23 @@ export interface PainelSalaProps {
   /** O ambiente da sala (estrelas e o que falta) e o que fazer quando se toca numa falta. */
   ambiente?: AmbienteSala;
   aoResolver?: (f: Falta) => void;
+  /** O que diz o botão de uma falta de equipamento real («Juntar» na equipa, «Pedir» no cliente); sem ele, não se pode resolver. */
+  acaoEquipamento?: string;
 }
 
 /** O ambiente da sala: as estrelas, a barra e o que falta (cada falta é um botão que leva lá). */
-export function BlocoAmbiente({ ambiente: a, aoResolver, compacto = false }: { ambiente: AmbienteSala; aoResolver?: (f: Falta) => void; compacto?: boolean }) {
+export function BlocoAmbiente({ ambiente: a, aoResolver, acaoEquipamento, compacto = false }: { ambiente: AmbienteSala; aoResolver?: (f: Falta) => void; acaoEquipamento?: string; compacto?: boolean }) {
   const mostrar = a.faltas.slice(0, compacto ? 3 : 4);
   return (
     <div role="group" aria-label="Ambiente da sala" className="space-y-1.5">
       <div className="flex items-center gap-2">
         <p className={cn(rotulo, "text-[11px]")}>Ambiente</p>
-        <span className="text-base leading-none tracking-[0.05em]" aria-label={`${a.estrelas} de 5 estrelas`}>
-          <span className="text-amber-500">{"★".repeat(a.estrelas)}</span><span className="text-muted-foreground/30">{"★".repeat(5 - a.estrelas)}</span>
+        <span className="text-base leading-none tracking-[0.05em]" aria-label={`${a.estrelas} de 5 corações`}>
+          <span className="text-rose-500">{"♥".repeat(a.estrelas)}</span><span className="text-muted-foreground/30">{"♥".repeat(5 - a.estrelas)}</span>
         </span>
         <span className="text-xs tabular-nums text-muted-foreground">{a.pontos}/100</span>
       </div>
-      <div className="h-1.5 w-full bg-muted" aria-hidden="true"><div className="h-full bg-amber-500 transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${a.pontos}%` }} /></div>
+      <div className="h-1.5 w-full bg-muted" aria-hidden="true"><div className="h-full bg-rose-500 transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${a.pontos}%` }} /></div>
       <p className="text-xs text-muted-foreground">
         {a.adivinhado ? `Parece ${COM_ARTIGO[a.tipo]}. ` : ""}
         {a.faltas.length ? "Para subir:" : "Sala perfeita. Quem cá está, adora."}
@@ -189,7 +191,7 @@ export function BlocoAmbiente({ ambiente: a, aoResolver, compacto = false }: { a
       {mostrar.length ? (
         <ul className="space-y-1">
           {mostrar.map((f) => {
-            const acao = aoResolver && (f.funcao || f.ferramenta);
+            const acao = aoResolver && (f.funcao || f.ferramenta || (f.forma && acaoEquipamento));
             return (
               <li key={f.id}>
                 <button
@@ -197,6 +199,7 @@ export function BlocoAmbiente({ ambiente: a, aoResolver, compacto = false }: { a
                   className={cn("flex min-h-11 w-full items-center gap-2 border border-border bg-background px-2 text-left text-xs transition-colors disabled:cursor-default", foco, acao && "hover:border-foreground")}
                 >
                   <span className="min-w-0 flex-1">{f.texto}</span>
+                  {f.forma && acaoEquipamento ? <span className="shrink-0 border border-primary px-1.5 py-0.5 text-[11px] font-semibold text-primary">{acaoEquipamento}</span> : null}
                   <span className="shrink-0 font-semibold tabular-nums text-amber-600">+{f.pontos}</span>
                 </button>
               </li>
@@ -244,7 +247,7 @@ function SalasProntas({ aoMobilar, naDoca = false }: { aoMobilar: (id: string) =
 const campo = cn("mt-1 block h-11 w-full border border-border bg-background px-3 text-sm font-normal normal-case tracking-normal text-foreground", foco);
 
 /** O painel de uma sala escolhida: nome, espaço, medidas, chão e tinta das paredes. */
-export function PainelSala({ sala, espacos, ligados, aoMudar, aoApagar, aoMobilar, naDoca = false, ambiente, aoResolver }: PainelSalaProps) {
+export function PainelSala({ sala, espacos, ligados, aoMudar, aoApagar, aoMobilar, naDoca = false, ambiente, aoResolver, acaoEquipamento }: PainelSalaProps) {
   if (naDoca) {
     const medida = (nome: string, qual: "larg" | "prof") => (
       <div className="flex items-center gap-1.5">
@@ -256,7 +259,7 @@ export function PainelSala({ sala, espacos, ligados, aoMudar, aoApagar, aoMobila
     );
     return (
       <div role="group" aria-label="Sala escolhida" className="flex h-full gap-4 overflow-x-auto overflow-y-hidden p-2.5">
-        {ambiente ? <div className="w-64 shrink-0 overflow-y-auto overscroll-contain pr-1"><BlocoAmbiente ambiente={ambiente} aoResolver={aoResolver} /></div> : null}
+        {ambiente ? <div className="w-64 shrink-0 overflow-y-auto overscroll-contain pr-1"><BlocoAmbiente ambiente={ambiente} aoResolver={aoResolver} acaoEquipamento={acaoEquipamento} /></div> : null}
         <div className="flex w-56 shrink-0 flex-col gap-1.5 border-l border-border pl-4">
           <label className={cn(rotulo, "text-[10px]")}>
             Nome da sala
@@ -297,7 +300,7 @@ export function PainelSala({ sala, espacos, ligados, aoMudar, aoApagar, aoMobila
   }
   return (
     <div role="group" aria-label="Sala escolhida" className="space-y-3 p-3 sm:px-4">
-      {ambiente ? <BlocoAmbiente compacto ambiente={ambiente} aoResolver={aoResolver} /> : null}
+      {ambiente ? <BlocoAmbiente compacto ambiente={ambiente} aoResolver={aoResolver} acaoEquipamento={acaoEquipamento} /> : null}
       <div className="flex flex-wrap items-end gap-3">
         <label className={cn(rotulo, "min-w-0 flex-1 basis-48 text-xs")}>
           Nome da sala
@@ -341,10 +344,14 @@ export function PainelSala({ sala, espacos, ligados, aoMudar, aoApagar, aoMobila
 export interface EquipamentoNovo { nome: string; modelo: string; forma: string }
 
 /** O formulário de um equipamento novo: o tipo (um modelo do catálogo) e o nome. Depois pousa-se como um objeto. */
-export function NovoEquipamento({ papel, lateral, aoCancelar, aoPronto }: { papel: Papel; lateral: boolean; aoCancelar: () => void; aoPronto: (e: EquipamentoNovo) => void }) {
+export function NovoEquipamento({ papel, lateral, aoCancelar, aoPronto, inicial }: {
+  papel: Papel; lateral: boolean; aoCancelar: () => void; aoPronto: (e: EquipamentoNovo) => void;
+  /** Vindo de uma falta da sala (ex.: «Climatização»): o tipo já escolhido e um nome proposto. */
+  inicial?: { forma: string; nome: string } | null;
+}) {
   const tipos = modelosDeEquipamento();
-  const [modelo, setModelo] = useState<string>(tipos[0]?.id ?? "");
-  const [nome, setNome] = useState("");
+  const [modelo, setModelo] = useState<string>(() => (inicial ? tipos.find((t) => t.forma === inicial.forma)?.id : undefined) ?? tipos[0]?.id ?? "");
+  const [nome, setNome] = useState(inicial?.nome ?? "");
   const idNome = useId(), idDica = useId(), idErro = useId();
   /** Tentou pousar sem nome: o campo fica marcado e diz-se o que falta (o botão não se desliga, para o foco não se perder). */
   const [semNome, setSemNome] = useState(false);
