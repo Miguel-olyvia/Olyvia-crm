@@ -360,7 +360,7 @@ function Ficha({ S, C, run, sid, voltar, anunciar, verLigacoes, vizinhos, irPara
         <Opcoes nome={`un-${sid}`} rotulo="Unidade" v={un} desativado={!s}
           opcoes={(UNIDADES_SERVICO as readonly string[]).includes(un) ? UNIDADES_SERVICO.map((k) => ({ k, t: k })) : [{ k: un, t: un }, ...UNIDADES_SERVICO.map((k) => ({ k, t: k }))]}
           onSet={(v) => { if (!s) return; run(() => { S.svc[sid].un = v; }); anunciar(`Unidade: ${v}`); }} />
-        {!s && <p className={cn(NOTA, "mt-2")}>A unidade vem do Catálogo da Mudelar; muda-se depois de o serviço entrar em uso.</p>}
+        {!s && <p className={cn(NOTA, "mt-2")}>A unidade vem do Catálogo{bmg ? "" : " da Mudelar"}; muda-se depois de o serviço entrar em uso.</p>}
         {!bmg && <Opcoes nome={`med-${sid}`} rotulo="A quantidade vem de" v={medida} opcoes={ORIGENS_MEDIDA}
           onSet={(k) => editar((r) => { r.medida = k; }, `A quantidade vem de: ${ORIGENS_MEDIDA.find((o) => o.k === k)!.t.toLowerCase()}`, false)} />}
         <p className="mt-4 flex items-start gap-2 text-[16px]" data-testid="exemplo-medida">

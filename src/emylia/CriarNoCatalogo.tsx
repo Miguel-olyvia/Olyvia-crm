@@ -272,7 +272,7 @@ function FormServico({ S, C, K, onCriado }: { S: Estado; C: Custos; K: Catalogo;
           </div>}
         </Secao>
 
-        <Secao i={2} titulo="Medida" texto="A unidade em que se vende e de onde vem a quantidade na visita.">
+        <Secao i={2} titulo="Medida" texto={bmg ? "A unidade em que se vende." : "A unidade em que se vende e de onde vem a quantidade na visita."}>
           <div className="grid gap-1.5"><span className="text-[15px] font-medium">Unidade</span><Chips rot="Unidade" opcoes={UNIDADES_SERVICO.map((u) => [u, u] as const)} v={un} set={setUn} /></div>
           {!bmg && <div className="grid gap-1.5"><span className="text-[15px] font-medium">A quantidade vem de</span>
             <Chips rot="A quantidade vem de" opcoes={ORIGENS_MEDIDA.map((x) => [x.k, x.t] as const)} v={medida} set={(v) => { setMedida(v); setMedidaTocada(true); }} />
