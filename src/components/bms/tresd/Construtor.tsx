@@ -13,7 +13,7 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  AppWindow, Armchair, ArrowUpDown, Ban, BrickWall, ChevronDown, ChevronUp, CircleHelp, Copy, DoorOpen, Eye, Hammer, Hand, Home, Hourglass, Layers, Moon, PackagePlus, PersonStanding, Paintbrush, Plus, Redo2, Rotate3d, RotateCw, Scan, Square, Sun,
+  AppWindow, Armchair, ArrowUpDown, Ban, BrickWall, ChevronDown, ChevronRight, ChevronUp, CircleHelp, Copy, DoorOpen, Eye, Hammer, Hand, Home, Hourglass, Layers, Moon, PackagePlus, PersonStanding, Paintbrush, Plus, Redo2, Rotate3d, RotateCw, Scan, Square, Sun,
   Smile, Trash2, TriangleAlert, Undo2, Volume2, VolumeX, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -35,17 +35,17 @@ import { focar, focoPerdido, guardarAtalhos, lerAtalhos, prenderTab } from "./co
 import { Ajuda, IconeParedes } from "./construtorPecas";
 import { BarraPintar, BarraTelhado, type ModoPintar } from "./construtorAcabamentos";
 import { SALAS_PRONTAS, mobilarSala } from "./regrasSalasProntas";
-import { desafiosNovos, estadoDosDesafios } from "./regrasDesafios";
+import { desafiosNovos, estadoDosDesafios, primeirosPassos, type IdPasso } from "./regrasDesafios";
 import { BotaoDesafios, Confetes, ESTILO_DESAFIOS, PainelDesafios } from "./construtorDesafios";
 import { acabDaFace, chaveDasSalas, pintarFace, pintarFachada, pintarSalaToda, salaNoPonto, zonasDoEdificio, type FaceParede } from "./regrasAcabamentos";
 import {
   ALTURA_ANDAR, GRELHA, GRELHA_FINA, adicionarPiso, apagarItem, buracosDoPiso, cabeNoPiso, copiarPiso, limitesDaConstrucao, medidasDaSala, modeloDoAtivo, modeloPorId, moverItem, mudarPiso, nivelNovo, nomeDoNivel, puxarSala,
   NOME_PISO_MAX, TELHADO_POR_OMISSAO, TINTA_POR_OMISSAO, CHAOS, nomeDoAcabamento, fecharSalas, mudarNomeDoPiso, nomeDoPiso, novaAbertura, novaLigacao, novaParede, novaSala, pisoDaConstrucao, removerPiso, rodar, rodarAtivo, rodarLigacao, rodarObjeto, temConteudo,
-  type Construcao, type IdAcab, type IdChao, type ItemRef, type Limites, type ModoParedes, type PisoC, type Ret, type Rot, type TelhadoC, type TipoLigacao,
+  LIMITES, paredeMaisProxima, type Construcao, type IdAcab, type IdChao, type ItemRef, type Limites, type ModoParedes, type PisoC, type Ret, type Rot, type TelhadoC, type TipoLigacao,
 } from "./regrasConstrucao";
 import {
   FERRAMENTAS_DO_PAPEL, NOME_LIGACAO, NOME_PAREDES, SO_A_EQUIPA, avisoDePisosSoltos, botaoDaFerramenta, cabeOAtivo, temFerramenta, contadores, dicaDoMomento, itemCabe, juntarRecente, lerModoParedes,
-  modelosDeEquipamento, moverObjeto, nivelAceitaEquipamento, objetoPousado, ocupantesDoPiso, ondePousa, pegadaDoAtivo, podeMexer, seguinteModoParedes, sitioLivrePerto, soMudouOPermitido,
+  modelosDeEquipamento, moverObjeto, nivelAceitaEquipamento, objetoPousado, ocupantesDoPiso, pegadaDoAtivo, pousoComAjuda, textoDoBloqueio, podeMexer, seguinteModoParedes, sitioLivrePerto, soMudouOPermitido,
   type Ferramenta, type NaMao, type Papel,
 } from "./regrasConstrutor";
 import { gerarPlanta, type AtivoPlanta } from "./regrasPlanta";
@@ -188,6 +188,8 @@ export function Construtor({
   const [aConfirmarTirar, setAConfirmarTirar] = useState<string | null>(null);
   /** Com a ferramenta Apagar: o que fica a vermelho antes de se apagar (o rato por cima, ou o primeiro toque do dedo). */
   const [marcado, setMarcado] = useState<ItemRef | null>(null);
+  /** A última sala que se escolheu: «Pousar» deixa lá o que vem na mão (o catálogo abre-se muitas vezes a partir de uma sala). */
+  const [idSalaDoPouso, setIdSalaDoPouso] = useState<string | null>(null);
   const [vista, setVista] = useState<"3d" | "cima">("3d");
   const [enquadrar, setEnquadrar] = useState(0);
   const [girar, setGirar] = useState(0);
@@ -517,8 +519,19 @@ export function Construtor({
   /** Pousa o que está na mão neste ponto. Devolve o que nasceu (um objeto ou uma ligação), «equipamento» se seguiu o pedido ou a criação, ou null se não deu. */
   const pousarEm = (ponto: { x: number; z: number }): ItemRef | "equipamento" | null => {
     if (!mao || aTratar) return null;
-    const onde = ondePousa(piso, mao, ponto.x, ponto.z, rot, ocupantes);
-    if (!onde.cabe) { erro("Não cabe aqui."); return null; }
+    // se não cabe no sítio do dedo mas cabe mesmo ao lado (na mesma sala), fica ao lado; senão diz-se no que bate
+    const ajuda = pousoComAjuda(piso, mao, ponto.x, ponto.z, rot, ocupantes);
+    const onde = ajuda.pouso;
+    if (!onde.cabe) {
+      if (mao.tipo === "objeto" && piso.objetos.length >= LIMITES.objetos) erro("Este piso já não leva mais objetos.");
+      else erro(textoDoBloqueio(ajuda.bloqueio, (id) => ativos.find((a) => a.id === id)?.nome));
+      // o objeto que estorva dá um salto, para se ver qual é
+      if (ajuda.bloqueio?.tipo === "objeto") setNasceu(ajuda.bloqueio.id);
+      return null;
+    }
+    const aoLado = ajuda.desviou ? " Ali não cabia: ficou mesmo ao lado." : "";
+    // quando ficou ao lado, diz-se à vista (senão parecia que o objeto fugiu)
+    const dizer = ajuda.desviou ? (t: string) => avisar(t) : confirmar;
     if (mao.tipo === "equipamento") { void pousarEquipamento(onde); return "equipamento"; }
     if (mao.tipo === "ligacao") {
       if (!podeMexer(papel, "ligacao", "criar")) return null;
@@ -527,7 +540,7 @@ export function Construtor({
       mudarOPiso((p) => ({ ...p, ligacoes: [...(p.ligacoes ?? []), l] }));
       tocar("pousar");
       if (pisoDeCima) avisar(`${NOME_LIGACAO[mao.qual]} pousada: sobe para ${nomePiso(pisoDeCima.nivel)}.`.replace("Elevador pousada", "Elevador pousado"));
-      else confirmar(`Pousou: ${NOME_LIGACAO[mao.qual]}.`);
+      else dizer(`Pousou: ${NOME_LIGACAO[mao.qual]}.${aoLado}`);
       return { tipo: "ligacao", id: l.id };
     }
     const o = objetoPousado(piso, mao.modelo, onde, mao.tipo === "objeto" ? mao.cor : null);
@@ -535,7 +548,7 @@ export function Construtor({
     mudarOPiso((p) => ({ ...p, objetos: [...p.objetos, o] }));
     setNasceu(o.id);
     tocar("pousar");
-    confirmar(`Pousou: ${modeloPorId(mao.modelo)?.nome ?? "Objeto"}.`);
+    dizer(`Pousou: ${modeloPorId(mao.modelo)?.nome ?? "Objeto"}.${aoLado}`);
     return { tipo: "objeto", id: o.id };
   };
   const aoPousar = (ponto: { x: number; z: number }) => { pousarEm(ponto); };
@@ -545,6 +558,17 @@ export function Construtor({
    */
   const pousarAoCentro = () => {
     if (!mao || aTratar) return;
+    // com uma sala escolhida antes, pousa nela (a meio, ou no sítio livre mais perto do meio, sem sair dela)
+    const alvo = salaDoPouso;
+    if (alvo) {
+      const meio = { x: alvo.x + alvo.larg / 2, z: alvo.z + alvo.prof / 2 };
+      const raio = Math.max(alvo.larg, alvo.prof) / 2;
+      const ajuda = pousoComAjuda(piso, mao, meio.x, meio.z, rot, ocupantes, raio);
+      if (!ajuda.pouso.cabe) { erro(`Não há lugar para isto em ${alvo.nome || "esta sala"}: liberte espaço ou escolha outra sala.`); return; }
+      const feito = pousarEm(ajuda.pouso);
+      if (feito && feito !== "equipamento") { largar(); setSel(feito); }
+      return;
+    }
     const l = limitesDaConstrucao({ ...c, pisos: [piso] }) ?? areaCamara;
     // o centro costuma estar ocupado (uma parede, um móvel): pousa no sítio livre mais perto dele
     const centro = { x: (l.minX + l.maxX) / 2, z: (l.minZ + l.maxZ) / 2 };
@@ -555,7 +579,24 @@ export function Construtor({
     setAConfirmarTirar(null);
     if (ferramenta === "porta" || ferramenta === "janela") {
       if (!podeMexer(papel, "abertura", "criar")) return;
-      const a = novaAbertura(piso, ferramenta, ponto.x, ponto.z, ferramenta === "porta" ? estiloPorta : estiloJanela);
+      const estilo = ferramenta === "porta" ? estiloPorta : estiloJanela;
+      let a = novaAbertura(piso, ferramenta, ponto.x, ponto.z, estilo);
+      // um toque dentro da sala, longe da parede, ou num sítio da parede já ocupado: vai para a parede mais perto (até 3 m), no ponto
+      // livre dela mais perto do dedo (de 25 em 25 cm, para um lado e para o outro)
+      if (!a) {
+        const perto = paredeMaisProxima(piso, ponto.x, ponto.z, 3);
+        if (perto) {
+          const { seg, comp } = perto;
+          for (let k = 0; !a && k * 0.25 <= comp; k += 1) {
+            for (const lado of k ? [1, -1] : [1]) {
+              const s = perto.s + lado * k * 0.25;
+              if (s < 0 || s > comp) continue;
+              a = novaAbertura(piso, ferramenta, seg.x1 + ((seg.x2 - seg.x1) * s) / comp, seg.z1 + ((seg.z2 - seg.z1) * s) / comp, estilo);
+              if (a) break;
+            }
+          }
+        }
+      }
       if (!a) { erro(`Toque em cima de uma parede com espaço para a ${ferramenta}.`); return; }
       mudarOPiso((p) => ({ ...p, aberturas: [...p.aberturas, a] }));
       tocar("pousar");
@@ -688,6 +729,8 @@ export function Construtor({
 
   // ------------------------------------------------------------------------------------------------ o que está escolhido
   const salaSel = sel?.tipo === "sala" ? piso.salas.find((s) => s.id === sel.id) : undefined;
+  if (salaSel && idSalaDoPouso !== salaSel.id) setIdSalaDoPouso(salaSel.id);
+  const salaDoPouso = idSalaDoPouso ? piso.salas.find((s) => s.id === idSalaDoPouso) ?? null : null;
   const objSel = sel?.tipo === "objeto" ? piso.objetos.find((o) => o.id === sel.id) : undefined;
   const ativoSel = sel?.tipo === "ativo" ? ativosNoPiso.find((a) => a.id === sel.id) : undefined;
   const ligSel = sel?.tipo === "ligacao" ? (piso.ligacoes ?? []).find((l) => l.id === sel.id) : undefined;
@@ -1144,6 +1187,30 @@ export function Construtor({
     escolherFerramenta("objeto");
     setPedidoCatalogo((q) => ({ menu: "funcao", separador: funcao, n: (q?.n ?? 0) + 1 }));
   };
+  /** Os primeiros passos de um edifício a começar (só a equipa constrói). */
+  const passos = useMemo(() => (papel === "equipa" ? primeirosPassos(c, piso) : null), [papel, c, piso]);
+  // o último passo feito: festa e o caminho seguinte (os desafios)
+  const passoAntes = useRef<IdPasso | null | undefined>(undefined);
+  useEffect(() => {
+    const agora = passos?.seguinte ?? null;
+    if (passoAntes.current && !agora && passos) {
+      tocar("conquista");
+      setFesta((n) => n + 1);
+      avisar("Primeiros passos feitos! A seguir, os desafios: toque no troféu.");
+    }
+    passoAntes.current = passos ? agora : undefined;
+  }, [passos, avisar]);
+  const fazerPasso = (id: IdPasso) => {
+    if (id === "sala") { escolherFerramenta("sala"); return; }
+    if (id === "porta" || id === "janela") { escolherFerramenta(id); return; }
+    const s = passos?.salaId ? piso.salas.find((x) => x.id === passos.salaId) : null;
+    const a = s ? ambientes.get(s.id) : null;
+    if (!s || !a) return;
+    escolherFerramenta("mao");
+    setSel({ tipo: "sala", id: s.id });
+    const f = a.faltas.find((x) => x.funcao) ?? a.faltas[0];
+    if (f) resolverFalta(f);
+  };
   /** O botão do ambiente: vai à sala deste piso que mais precisa (e diz o que lhe falta). */
   const irParaPiorSala = () => {
     const pior = [...ambientes.values()].sort((a, b) => a.pontos - b.pontos)[0];
@@ -1269,51 +1336,20 @@ export function Construtor({
       ),
     };
   })();
-  const botaoDaAjuda = (ref: typeof ajudaNoCabecalho, classe: string) => (
-    <Button ref={ref} variant="ghost" className={cn(botaoIcone, classe)} aria-label="Ajuda e atalhos" aria-expanded={ajuda} onClick={() => setAjuda((a) => !a)}><CircleHelp className="h-5 w-5" aria-hidden="true" /></Button>
-  );
-
-  // z-[620]: por cima do menu, da barra de cima e dos botões flutuantes da aplicação (até 605) e dos painéis (610);
-  // por baixo das confirmações (650) e dos avisos, que têm de se ver com o Construir aberto.
-  return createPortal(
-    <div
-      ref={raiz} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${titulo} ${nomeEdificio}`}
-      className="fixed inset-0 z-[620] flex select-none flex-col overflow-hidden bg-background text-foreground focus:outline-none [&_input]:select-text"
-      onFocusCapture={(ev) => { const el = ev.target as HTMLElement; ultimoFoco.current = { el, noPainel: !!el.closest("[data-construtor-painel]") }; }}
-    >
-      <style>{ESTILO + ESTILO_DESAFIOS}</style>
-      {/* cabeçalho */}
-      <div className="flex items-center gap-1 border-b border-border px-1 py-2 sm:gap-2 sm:px-4">
-        <Button ref={botaoSair} variant="ghost" className={botaoIcone} aria-label={`Sair de ${titulo}`} onClick={pedirSair}><X className="h-5 w-5" aria-hidden="true" /></Button>
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{titulo}</h2>
-          <p className="truncate text-sm font-semibold sm:text-base">{nomeEdificio}</p>
-        </div>
-        <Button variant="ghost" className={botaoIcone} aria-label="Som" aria-pressed={somLigado} title={somLigado ? "Som ligado" : "Som desligado"} onClick={() => { mudarSom(!somLigado); if (!somLigado) setTimeout(() => tocar("escolher"), 0); }}>
-          {somLigado ? <Volume2 className="h-5 w-5" aria-hidden="true" /> : <VolumeX className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
-        </Button>
-        {botaoDaAjuda(ajudaNoCabecalho, "hidden sm:inline-flex")}
-        {/* desligados continuam a receber o foco (aria-disabled): quem anula com o teclado não perde o sítio quando a história acaba */}
-        <Button variant="outline" className={cn(botaoIcone, !passado.current.length && DESLIGADO)} aria-label="Anular" title="Anular (Ctrl+Z)" aria-keyshortcuts="Control+Z" aria-disabled={!passado.current.length || undefined} onClick={desfazer}><Undo2 className="h-4 w-4" aria-hidden="true" /></Button>
-        <Button variant="outline" className={cn(botaoIcone, !futuro.current.length && DESLIGADO)} aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)" aria-keyshortcuts="Control+Shift+Z" aria-disabled={!futuro.current.length || undefined} onClick={refazer}><Redo2 className="h-4 w-4" aria-hidden="true" /></Button>
-        <Button
-          className={cn("h-11 rounded-none px-3 text-xs font-semibold uppercase tracking-[0.14em] sm:px-4", podeGuardar ? "construtor-pulso" : DESLIGADO)}
-          aria-disabled={!podeGuardar || undefined} onClick={() => { if (podeGuardar) void guardar(); }}
-        >
-          {aGravar ? "A guardar…" : sujo ? "Guardar" : "Guardado"}
-        </Button>
-      </div>
-
-      {/* pisos (a fila rola de lado); no telemóvel, a ajuda fica no fim, sempre à vista */}
-      <div className="flex items-center border-b border-border">
-        <div className={cn("flex min-w-0 flex-1 items-center gap-2 px-2 py-2 sm:px-4", filaQueRola)} role="group" aria-label="Piso à vista">
-          <Layers className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+  /** A fila dos pisos (no computador vai para o cabeçalho, como um seletor; no telemóvel, numa fila própria que rola). */
+  const filaDosPisos = (
+    <div className={cn("flex items-center", lateral ? "max-w-[40vw] shrink-0 overflow-x-auto [scrollbar-width:none] [&>button]:shrink-0 [&>button+button]:-ml-px" : cn("min-w-0 flex-1 gap-2 px-2 py-2 sm:px-4", filaQueRola))} role="group" aria-label="Piso à vista">
+          {lateral ? null : <Layers className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
           {c.pisos.map((p) => (
             <button key={p.nivel} type="button" aria-pressed={p.nivel === nivel} aria-label={nomeDoPiso(p) === "RC" ? "RC, rés-do-chão" : undefined} className={chip(p.nivel === nivel)} onClick={() => irParaPiso(p.nivel)}>
               {nomeDoPiso(p)}
             </button>
           ))}
-          {papel === "equipa" ? (
+          {papel === "equipa" && lateral ? (
+            <button type="button" aria-expanded={menuPiso} className={cn(chip(menuPiso), "ml-2 inline-flex items-center gap-1")} onClick={() => setMenuPiso((m) => !m)}>
+              Pisos<ChevronDown className={cn("h-4 w-4 transition-transform motion-reduce:transition-none", menuPiso && "rotate-180")} aria-hidden="true" />
+            </button>
+          ) : papel === "equipa" ? (
             <>
               <button type="button" className={chip(false)} disabled={nCima == null} aria-label={nCima != null ? `Juntar ${nomeDoNivel(nCima)}` : "Não cabem mais andares"} onClick={() => juntarPiso("cima")}>
                 <span className="inline-flex items-center gap-1"><Plus className="h-3.5 w-3.5" aria-hidden="true" />{nCima != null ? nomeDoNivel(nCima) : "Andar"}</span>
@@ -1325,7 +1361,11 @@ export function Construtor({
               <button type="button" aria-expanded={menuPiso} className={chip(menuPiso)} onClick={() => setMenuPiso((m) => !m)}>Este piso</button>
             </>
           ) : null}
-        </div>
+    </div>
+  );
+  /** O ambiente e os desafios (os pontos do jogo). */
+  const botoesDosPontos = (
+    <>
         {ambEdificio.salas ? (
           <button
             type="button" onClick={irParaPiorSala} title="Ambiente do edifício: toque para ir à sala que mais precisa"
@@ -1342,8 +1382,51 @@ export function Construtor({
             <BotaoDesafios estado={desafios} aberto={desafiosAbertos} n={festa} aoAbrir={() => { setDesafiosAbertos((v) => !v); setMenuPiso(false); }} />
           </div>
         ) : null}
-        {botaoDaAjuda(ajudaNosPisos, "mr-1 sm:hidden")}
+    </>
+  );
+  const botaoDaAjuda = (ref: typeof ajudaNoCabecalho, classe: string) => (
+    <Button ref={ref} variant="ghost" className={cn(botaoIcone, classe)} aria-label="Ajuda e atalhos" aria-expanded={ajuda} onClick={() => setAjuda((a) => !a)}><CircleHelp className="h-5 w-5" aria-hidden="true" /></Button>
+  );
+
+  // z-[620]: por cima do menu, da barra de cima e dos botões flutuantes da aplicação (até 605) e dos painéis (610);
+  // por baixo das confirmações (650) e dos avisos, que têm de se ver com o Construir aberto.
+  return createPortal(
+    <div
+      ref={raiz} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`${titulo} ${nomeEdificio}`}
+      className="fixed inset-0 z-[620] flex select-none flex-col overflow-hidden bg-background text-foreground focus:outline-none [&_input]:select-text"
+      onFocusCapture={(ev) => { const el = ev.target as HTMLElement; ultimoFoco.current = { el, noPainel: !!el.closest("[data-construtor-painel]") }; }}
+    >
+      <style>{ESTILO + ESTILO_DESAFIOS}</style>
+      {/* cabeçalho */}
+      <div className="flex items-center gap-1 border-b border-border px-1 py-2 sm:gap-2 sm:px-4">
+        <Button ref={botaoSair} variant="ghost" className={botaoIcone} aria-label={`Sair de ${titulo}`} onClick={pedirSair}><X className="h-5 w-5" aria-hidden="true" /></Button>
+        <div className={cn("min-w-0", lateral ? "min-w-[7.5rem] max-w-72 shrink pr-2" : "flex-1")}>
+          <h2 className="truncate text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">{titulo}</h2>
+          <p className="truncate text-sm font-semibold sm:text-base">{nomeEdificio}</p>
+          {lateral ? <p className="truncate text-[11px] tabular-nums text-muted-foreground">{nomePiso(nivel)} · {contadores(piso, ativosNoPiso.length)}</p> : null}
+        </div>
+        {lateral ? <>{filaDosPisos}<span className="min-w-2 flex-1" />{botoesDosPontos}</> : null}
+        <Button variant="ghost" className={botaoIcone} aria-label="Som" aria-pressed={somLigado} title={somLigado ? "Som ligado" : "Som desligado"} onClick={() => { mudarSom(!somLigado); if (!somLigado) setTimeout(() => tocar("escolher"), 0); }}>
+          {somLigado ? <Volume2 className="h-5 w-5" aria-hidden="true" /> : <VolumeX className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
+        </Button>
+        {botaoDaAjuda(ajudaNoCabecalho, "hidden sm:inline-flex")}
+        {/* desligados continuam a receber o foco (aria-disabled): quem anula com o teclado não perde o sítio quando a história acaba */}
+        <Button variant="outline" className={cn(botaoIcone, !passado.current.length && DESLIGADO)} aria-label="Anular" title="Anular (Ctrl+Z)" aria-keyshortcuts="Control+Z" aria-disabled={!passado.current.length || undefined} onClick={desfazer}><Undo2 className="h-4 w-4" aria-hidden="true" /></Button>
+        <Button variant="outline" className={cn(botaoIcone, !futuro.current.length && DESLIGADO)} aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)" aria-keyshortcuts="Control+Shift+Z" aria-disabled={!futuro.current.length || undefined} onClick={refazer}><Redo2 className="h-4 w-4" aria-hidden="true" /></Button>
+        <Button
+          className={cn("h-11 rounded-none px-3 text-sm font-semibold sm:px-5", podeGuardar ? "construtor-pulso" : DESLIGADO)}
+          aria-disabled={!podeGuardar || undefined} onClick={() => { if (podeGuardar) void guardar(); }}
+        >
+          {aGravar ? "A guardar…" : sujo ? "Guardar" : "Guardado"}
+        </Button>
       </div>
+
+      {/* pisos (a fila rola de lado); no telemóvel, a ajuda fica no fim, sempre à vista. No computador vão para o cabeçalho. */}
+      {lateral ? null : <div className="flex items-center border-b border-border">
+        {filaDosPisos}
+        {botoesDosPontos}
+        {botaoDaAjuda(ajudaNosPisos, "mr-1 sm:hidden")}
+      </div>}
 
       <div className="relative flex min-h-0 flex-1">
         {/* o catálogo ao lado (computador e tablet deitado) */}
@@ -1352,7 +1435,14 @@ export function Construtor({
           {desafiosAbertos && papel === "equipa" ? <PainelDesafios c={c} estado={desafios} aoFechar={() => setDesafiosAbertos(false)} /> : null}
           <Confetes n={festa} />
           {menuPiso && papel === "equipa" ? (
-            <div className="absolute inset-x-0 top-0 z-40 flex flex-wrap items-center gap-2 border-b border-border bg-card px-2 py-2 text-sm sm:px-4">
+            <div className={cn("absolute left-0 top-0 z-40 flex flex-wrap items-center gap-2 border-b border-border bg-card px-2 py-2 text-sm sm:px-4", lateral ? "right-16 border-r" : "right-0")}>
+              {lateral ? (
+                <>
+                  <Button variant="outline" className="min-h-11 gap-1.5 rounded-none" disabled={nCima == null} onClick={() => juntarPiso("cima")}><Plus className="h-4 w-4" aria-hidden="true" />{nCima != null ? `Juntar ${nomeDoNivel(nCima)}` : "Não cabem mais andares"}</Button>
+                  <Button variant="outline" className="min-h-11 gap-1.5 rounded-none" disabled={nBaixo == null} onClick={() => juntarPiso("baixo")}><Plus className="h-4 w-4" aria-hidden="true" />{nBaixo != null ? `Juntar ${nomeDoNivel(nBaixo)}` : "Não cabem mais caves"}</Button>
+                  <span className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
+                </>
+              ) : null}
               <label className="flex items-center gap-2">
                 <span className="font-semibold">Nome</span>
                 <input
@@ -1423,10 +1513,26 @@ export function Construtor({
             </FalhaCena>
 
             {/* a dica do momento, os contadores e os avisos */}
-            <div className={cn("pointer-events-none absolute left-0 top-0 z-30 flex flex-col items-start gap-1 p-2", lateral ? "max-w-[calc(100%-34rem)]" : "max-w-[calc(100%-3.75rem)]")}>
-              <div className="max-w-full border border-border bg-background/95 px-2 py-1">
+            <div className={cn("pointer-events-none absolute left-0 top-0 z-30 flex flex-col items-start gap-1 p-2", "max-w-[calc(100%-4rem)]")}>
+              {passos?.seguinte && !mao && !arrasto ? (
+                <div className="pointer-events-auto w-72 max-w-full border border-primary bg-background px-3 py-2 shadow-sm" role="group" aria-label="Primeiros passos">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">Primeiros passos</span>
+                    <span className="ml-auto flex gap-1" aria-label={`${passos.passos.filter((p) => p.feito).length} de ${passos.passos.length} feitos`}>
+                      {passos.passos.map((p) => <span key={p.id} className={cn("h-1.5 w-5", p.feito ? "bg-primary" : p.id === passos.seguinte ? "bg-primary/40" : "bg-muted")} aria-hidden="true" />)}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-sm font-medium">{passos.passos.find((p) => p.id === passos.seguinte)?.texto}</p>
+                  {ferramenta !== (passos.seguinte === "mobilar" ? "objeto" : passos.seguinte) ? (
+                    <button type="button" onClick={() => fazerPasso(passos.seguinte!)} className={cn("mt-2 inline-flex min-h-11 items-center gap-1.5 bg-primary px-3 text-sm font-semibold text-primary-foreground hover:bg-primary/90", foco)}>
+                      Vamos lá<ChevronRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+              <div className={cn("max-w-full border border-border bg-background/95 px-2 py-1", passos?.seguinte && !mao && !arrasto && ferramenta === "mao" && "sr-only")}>
                 <p role="status" className="text-xs font-medium">{dica}</p>
-                <p className="text-[11px] tabular-nums text-muted-foreground">{nomePiso(nivel)} · {contadores(piso, ativosNoPiso.length)}</p>
+                {lateral ? null : <p className="text-[11px] tabular-nums text-muted-foreground">{nomePiso(nivel)} · {contadores(piso, ativosNoPiso.length)}</p>}
               </div>
               {aviso ? <p role="status" className="max-w-full border border-warning/60 bg-background/95 px-2 py-1 text-xs">{aviso}</p> : null}
               {papel === "equipa" && espacosPorLigar.length && ferramenta === "mao" && !sel ? (
@@ -1465,10 +1571,11 @@ export function Construtor({
 
             {/* a vista: paredes em cima, a meio ou em baixo; de cima ou em 3D; centrar; dar a volta */}
             {/* no computador, uma fila no topo (com o painel de construção em baixo, a coluna não cabia) */}
-            <div className={cn("absolute right-2 top-2 z-30 flex gap-1.5", lateral ? "flex-row items-center" : "flex-col")} role="group" aria-label="Vista">
+            <div className={cn("absolute right-2 top-2 z-30 flex flex-col", lateral ? "border border-border bg-background/95 [&>button]:border-0 [&>button:not([aria-pressed=true])]:bg-transparent [&>button:not([aria-pressed=true]):hover]:bg-muted [&>hr]:mx-2 [&>hr]:border-border" : "gap-1.5")} role="group" aria-label="Vista">
               <button type="button" className={botaoDaVista} aria-label={`Paredes ${NOME_PAREDES[paredes]}. Mudar a altura das paredes.`} title={`Paredes ${NOME_PAREDES[paredes]}`} onClick={mudarParedes}><IconeParedes modo={paredes} /></button>
               <button type="button" className={cn(botaoDaVista, verTelhado && "border-foreground bg-foreground text-background")} aria-label="Ver o edifício por fora, com o telhado" aria-pressed={verTelhado} title="Telhado" onClick={mudarVerTelhado}><Home className="h-5 w-5" aria-hidden="true" /></button>
               <button type="button" className={cn(botaoDaVista, vista === "cima" && "border-foreground bg-foreground text-background")} aria-label="Ver de cima" aria-pressed={vista === "cima"} title="Ver de cima" onClick={() => setVista((v) => (v === "cima" ? "3d" : "cima"))}><Eye className="h-5 w-5" aria-hidden="true" /></button>
+              {lateral ? <hr aria-hidden="true" /> : null}
               <button
                 type="button" className={cn(botaoDaVista, noite && "border-foreground bg-foreground text-background")} aria-pressed={noite}
                 aria-label={noite ? "Passar para o dia" : "Ver de noite, com as luzes acesas"} title={noite ? "Dia" : "Noite"}
@@ -1483,11 +1590,12 @@ export function Construtor({
               >
                 <PersonStanding className="h-5 w-5" aria-hidden="true" />
               </button>
+              {lateral ? <hr aria-hidden="true" /> : null}
               <button type="button" className={botaoDaVista} aria-label="Centrar a vista" title="Centrar" onClick={() => setEnquadrar((n) => n + 1)}><Scan className="h-5 w-5" aria-hidden="true" /></button>
               <button type="button" className={botaoDaVista} aria-label="Dar a volta ao edifício" title="Dar a volta" onClick={() => setGirar((n) => n + 1)}><Rotate3d className="h-5 w-5" aria-hidden="true" /></button>
-              {c.pisos.length > 1 ? (
+              {c.pisos.length > 1 && !lateral ? (
                 <>
-                  <button type="button" className={cn(botaoDaVista, lateral ? "ml-2" : "mt-2", !pisoDeCima && DESLIGADO)} aria-disabled={!pisoDeCima || undefined} aria-keyshortcuts="PageUp" aria-label={pisoDeCima ? `Subir para ${nomeDoPiso(pisoDeCima)}` : "Já está no piso mais alto"} title={pisoDeCima ? `Subir: ${nomeDoPiso(pisoDeCima)} (Page Up)` : "Piso mais alto"} onClick={() => mudarDeAndar("cima")}><ChevronUp className="h-5 w-5" aria-hidden="true" /></button>
+                  <button type="button" className={cn(botaoDaVista, "mt-2", !pisoDeCima && DESLIGADO)} aria-disabled={!pisoDeCima || undefined} aria-keyshortcuts="PageUp" aria-label={pisoDeCima ? `Subir para ${nomeDoPiso(pisoDeCima)}` : "Já está no piso mais alto"} title={pisoDeCima ? `Subir: ${nomeDoPiso(pisoDeCima)} (Page Up)` : "Piso mais alto"} onClick={() => mudarDeAndar("cima")}><ChevronUp className="h-5 w-5" aria-hidden="true" /></button>
                   <span className="max-w-11 truncate bg-background/95 px-0.5 text-center text-[10px] font-semibold leading-tight" aria-hidden="true">{nomePiso(nivel)}</span>
                   <button type="button" className={cn(botaoDaVista, !pisoDeBaixo && DESLIGADO)} aria-disabled={!pisoDeBaixo || undefined} aria-keyshortcuts="PageDown" aria-label={pisoDeBaixo ? `Descer para ${nomeDoPiso(pisoDeBaixo)}` : "Já está no piso mais baixo"} title={pisoDeBaixo ? `Descer: ${nomeDoPiso(pisoDeBaixo)} (Page Down)` : "Piso mais baixo"} onClick={() => mudarDeAndar("baixo")}><ChevronDown className="h-5 w-5" aria-hidden="true" /></button>
                 </>
@@ -1534,6 +1642,7 @@ export function Construtor({
               aoCatalogo={!lateral && mao.tipo === "objeto" ? () => setGaveta(true) : undefined}
               aoTrocarLigacao={mao.tipo === "ligacao" ? trocarLigacao : undefined}
               aoPousarAoCentro={pousarAoCentro}
+              salaDoPouso={salaDoPouso ? salaDoPouso.nome || "Sala" : null}
               atalhos={atalhos}
             />
           ) : verTelhado && papel === "equipa" && !sel && ferramenta === "mao" && !lateral ? (

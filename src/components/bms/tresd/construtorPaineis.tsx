@@ -98,12 +98,14 @@ export interface BarraDaMaoProps {
   aoTrocarLigacao?: (q: TipoLigacao) => void;
   /** Pousar sem rato nem dedo: a meio do piso (quem usa o teclado ou um leitor de ecrã não toca no chão). */
   aoPousarAoCentro?: () => void;
+  /** O nome da sala onde «Pousar» deixa o objeto (a última que se escolheu); sem ela, «Pousar ao centro». */
+  salaDoPouso?: string | null;
   /** A tecla R está ligada (preferência «Atalhos de teclado»). */
   atalhos?: boolean;
 }
 
 /** O que está na mão: o que é, «Pousar ao centro», «Feito», e o «Rodar» grande. No telemóvel, «Pousar ao centro» fica numa linha por baixo. */
-export function BarraDaMao({ modelo, ligacao, titulo, sub, rot, encosta, ocupado = false, aoRodar, aoFeito, aoCatalogo, aoTrocarLigacao, aoPousarAoCentro, atalhos = true }: BarraDaMaoProps) {
+export function BarraDaMao({ modelo, ligacao, titulo, sub, rot, encosta, ocupado = false, aoRodar, aoFeito, aoCatalogo, aoTrocarLigacao, aoPousarAoCentro, salaDoPouso, atalhos = true }: BarraDaMaoProps) {
   return (
     <Barra rotuloDaBarra="Na mão">
       {ligacao && aoTrocarLigacao ? (
@@ -126,9 +128,9 @@ export function BarraDaMao({ modelo, ligacao, titulo, sub, rot, encosta, ocupado
       {aoPousarAoCentro ? (
         <button
           type="button" aria-disabled={ocupado || undefined} onClick={() => { if (!ocupado) aoPousarAoCentro(); }}
-          className={cn(botaoAcao(), "order-last basis-full sm:order-none sm:basis-auto", ocupado && "opacity-40")}
+          className={cn(botaoAcao(salaDoPouso ? "forte" : "normal"), "order-last max-w-full basis-full sm:order-none sm:basis-auto", ocupado && "opacity-40")}
         >
-          <Crosshair className="h-4 w-4" aria-hidden="true" />Pousar ao centro
+          <Crosshair className="h-4 w-4 shrink-0" aria-hidden="true" /><span className="truncate">{salaDoPouso ? `Pousar em ${salaDoPouso}` : "Pousar ao centro"}</span>
         </button>
       ) : null}
       <button

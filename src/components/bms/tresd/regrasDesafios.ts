@@ -83,3 +83,32 @@ export function estadoDosDesafios(c: Construcao): EstadoDesafios {
 export function desafiosNovos(antes: readonly string[], agora: readonly string[]): Desafio[] {
   return DESAFIOS.filter((d) => agora.includes(d.id) && !antes.includes(d.id));
 }
+
+// ---------------------------------------------------------------------------------------------------------------- primeiros passos
+
+/** Os primeiros passos de um edifício novo: uma sala, com porta, com janela e com ambiente (3 estrelas). */
+export type IdPasso = "sala" | "porta" | "janela" | "mobilar";
+export interface PrimeirosPassos {
+  passos: { id: IdPasso; texto: string; feito: boolean }[];
+  /** O passo a fazer agora (o primeiro por fazer), ou null se estão todos feitos. */
+  seguinte: IdPasso | null;
+  /** A sala a que os passos se referem (a primeira do piso). */
+  salaId: string | null;
+}
+/**
+ * Os primeiros passos do piso à vista. Só fazem sentido num edifício a começar: com 3 ou mais salas no edifício, já não se mostram
+ * (devolve null). Puro.
+ */
+export function primeirosPassos(c: Construcao, p: PisoC): PrimeirosPassos | null {
+  if (salas(c).length >= 3) return null;
+  const s = p.salas[0] ?? null;
+  const com = (tipo: "porta" | "janela") => !!s && p.aberturas.some((a) => a.tipo === tipo && naParede(s, a.x, a.z));
+  const nome = s?.nome || "a sala";
+  const passos: PrimeirosPassos["passos"] = [
+    { id: "sala", texto: "Desenhe a primeira sala: arraste no chão.", feito: !!s },
+    { id: "porta", texto: `Ponha uma porta em ${nome}: toque numa parede.`, feito: com("porta") },
+    { id: "janela", texto: `Ponha uma janela em ${nome}.`, feito: com("janela") },
+    { id: "mobilar", texto: `Mobile ${nome} até às 3 estrelas.`, feito: !!s && ambienteDaSala(p, s).estrelas >= 3 },
+  ];
+  return { passos, seguinte: passos.find((x) => !x.feito)?.id ?? null, salaId: s?.id ?? null };
+}

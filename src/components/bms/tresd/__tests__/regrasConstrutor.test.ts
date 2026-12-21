@@ -8,7 +8,7 @@ import {
 import {
   FERRAMENTAS_DO_PAPEL, PREFIXO_BURACO, avisoDePisosSoltos, cabeALigacao, cabeOAtivo, contadores, dicaDoMomento, eEstrutura, itemCabe, juntarRecente, lerModoParedes,
   modelosDeEquipamento, moverObjeto, nivelAceitaEquipamento, nomeDeEquipamento, objetoPousado, ocupantesDoPiso, ondePorALigacao, ondePousa, pegadaDoAtivo, pintarSala, podeMexer,
-  seguinteModoParedes, sitioLivrePerto, soMudouOPermitido,
+  pousoComAjuda, seguinteModoParedes, sitioLivrePerto, soMudouOPermitido, textoDoBloqueio,
   type AcaoItem, type AlvoItem,
 } from "../regrasConstrutor";
 
@@ -347,6 +347,25 @@ describe("pequenas coisas do ecrã", () => {
     expect(Math.hypot(perto!.x - 3, perto!.z - 2)).toBeLessThan(2);
     // tudo tapado à volta: não inventa
     expect(sitioLivrePerto(p, mao, 3, 2, 0, [{ id: "a", x: 3, z: 2, larg: 200, prof: 200 }], 4)).toBeNull();
+  });
+  it("pouso com ajuda: em cima de outro objeto fica mesmo ao lado, na mesma sala; sem lugar, diz no que bate", () => {
+    const base = comSala();
+    const p: PisoC = { ...base, objetos: [{ id: "o1", modelo: "teste_caixa", x: 3, z: 2, rot: 0 }] };
+    const mao = { tipo: "objeto" as const, modelo: "teste_caixa" };
+    const r = pousoComAjuda(p, mao, 3, 2, 0, []);
+    expect(r.desviou).toBe(true);
+    expect(r.pouso.cabe).toBe(true);
+    expect(r.bloqueio).toEqual({ tipo: "objeto", id: "o1", modelo: "teste_caixa" });
+    expect(Math.hypot(r.pouso.x - 3, r.pouso.z - 2)).toBeLessThanOrEqual(1.5 * Math.SQRT2);
+    expect(r.pouso.x).toBeGreaterThan(0); expect(r.pouso.x).toBeLessThan(6);
+    // no sítio livre não há desvio
+    expect(pousoComAjuda(p, mao, 1, 1, 0, []).desviou).toBe(false);
+    // um equipamento enorme tapa tudo: não pousa, e diz no que bate
+    const tapado = pousoComAjuda(p, mao, 5, 3, 0, [{ id: "eq", x: 3, z: 2, larg: 40, prof: 40 }]);
+    expect(tapado.pouso.cabe).toBe(false);
+    expect(textoDoBloqueio(tapado.bloqueio, () => "AVAC da sala")).toBe("Não cabe aqui: bate em AVAC da sala.");
+    expect(textoDoBloqueio({ tipo: "objeto", id: "o1", modelo: "teste_caixa" })).toBe("Não cabe aqui: bate em «Teste caixa».");
+    expect(textoDoBloqueio({ tipo: "parede" })).toMatch(/parede/);
   });
   it("os recentes: o último primeiro, sem repetidos, no máximo oito", () => {
     expect(juntarRecente(["a", "b", "c"], "b")).toEqual(["b", "a", "c"]);

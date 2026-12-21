@@ -5,9 +5,9 @@
 import { FORMAS_PEDIVEIS } from "../jogo/regrasAlteracoes";
 import type { IdCorObjeto } from "./regrasVariantes";
 import {
-  LIMITES, MAX_LIGACOES, MODELOS, TINTA_POR_OMISSAO, cabeLigacao, cabeNoPiso, cabeOcupante, encaixar, encostarObjeto, modeloDoAtivo, sentarJunto, modeloPorId, nomeDoNivel, novoId,
+  LIMITES, MAX_LIGACOES, MODELOS, TINTA_POR_OMISSAO, cabeLigacao, oQueBloqueia, cabeNoPiso, cabeOcupante, encaixar, encostarObjeto, modeloDoAtivo, sentarJunto, modeloPorId, nomeDoNivel, novoId,
   pegadaDaLigacao, pisosSemLigacao, temConteudo,
-  type Construcao, type IdTinta, type ItemRef, type ModeloC, type ModoParedes, type ObjetoC, type Ocupante, type PisoC, type Ret, type Rot, type TipoItem,
+  type Bloqueio, type Construcao, type IdTinta, type ItemRef, type ModeloC, type ModoParedes, type ObjetoC, type Ocupante, type PisoC, type Ret, type Rot, type TipoItem,
   type TipoLigacao,
 } from "./regrasConstrucao";
 
@@ -184,6 +184,44 @@ export function sitioLivrePerto(p: PisoC, mao: NaMao, x: number, z: number, rot:
     }
   }
   return null;
+}
+
+/** A sala onde está um ponto (a mais pequena), ou null se for fora de todas. */
+const salaDoPonto = (p: PisoC, x: number, z: number) => {
+  let melhor: PisoC["salas"][number] | null = null;
+  for (const s of p.salas) {
+    if (x < s.x || x > s.x + s.larg || z < s.z || z > s.z + s.prof) continue;
+    if (!melhor || s.larg * s.prof < melhor.larg * melhor.prof) melhor = s;
+  }
+  return melhor;
+};
+
+/** Um pouso com ajuda: se não cabe no sítio do dedo, mas cabe ali perto (até `raio` m, na mesma sala), fica ali perto. */
+export interface PousoAjudado { pouso: Pouso; desviou: boolean; bloqueio: Bloqueio | null }
+export function pousoComAjuda(p: PisoC, mao: NaMao, x: number, z: number, rot: Rot, ocupantes: readonly Ocupante[], raio = 1.5): PousoAjudado {
+  const aqui = ondePousa(p, mao, x, z, rot, ocupantes);
+  if (aqui.cabe) return { pouso: aqui, desviou: false, bloqueio: null };
+  const bloqueio = mao.tipo === "ligacao" ? null : oQueBloqueia(p, mao.modelo, aqui.x, aqui.z, aqui.rot, ocupantes);
+  // cheio: não há pouso perto que valha
+  if (mao.tipo === "objeto" && p.objetos.length >= LIMITES.objetos) return { pouso: aqui, desviou: false, bloqueio };
+  const sala = salaDoPonto(p, x, z);
+  const perto = sitioLivrePerto(p, mao, x, z, rot, ocupantes, raio);
+  if (perto) {
+    const ali = ondePousa(p, mao, perto.x, perto.z, rot, ocupantes);
+    const salaAli = salaDoPonto(p, ali.x, ali.z);
+    if (ali.cabe && (salaAli?.id ?? null) === (sala?.id ?? null)) return { pouso: ali, desviou: true, bloqueio };
+  }
+  return { pouso: aqui, desviou: false, bloqueio };
+}
+
+/** Porque não coube, em palavras («Bate na secretária.»). */
+export function textoDoBloqueio(b: Bloqueio | null, nomeAtivo?: (id: string) => string | undefined): string {
+  if (!b) return "Não cabe aqui.";
+  if (b.tipo === "parede") return "Não cabe aqui: fica atravessado numa parede.";
+  if (b.tipo === "ligacao") return b.qual === "elevador" ? "Não cabe aqui: bate no elevador." : "Não cabe aqui: bate na escada.";
+  if (b.tipo === "ativo") return `Não cabe aqui: bate em ${nomeAtivo?.(b.id) ?? "um equipamento"}.`;
+  const nome = modeloPorId(b.modelo)?.nome ?? "outro objeto";
+  return `Não cabe aqui: bate em «${nome}».`;
 }
 
 /** O objeto que nasce de um pouso (as coordenadas são as do pouso: um objeto encostado à parede não volta a encaixar na grelha). */

@@ -1,7 +1,7 @@
 // BMLar Beta (21/12/2026): os desafios do modo «Construir» e as paredes em recorte.
 import { describe, expect, it } from "vitest";
-import type { Construcao, PisoC, SalaC } from "../regrasConstrucao";
-import { DESAFIOS, NIVEIS, desafiosNovos, estadoDosDesafios } from "../regrasDesafios";
+import { construcaoVazia, novaAbertura, novaSala, type Construcao, type PisoC, type SalaC } from "../regrasConstrucao";
+import { DESAFIOS, NIVEIS, desafiosNovos, estadoDosDesafios, primeirosPassos } from "../regrasDesafios";
 import { alturasDoPiso, paredeCortada, vistaArredondada } from "../regrasAcabamentos";
 
 const sala = (id: string, x: number, z: number, larg: number, prof: number, extra: Partial<SalaC> = {}): SalaC => ({ id, nome: id, x, z, larg, prof, chao: "madeira", ativoId: null, ...extra });
@@ -69,5 +69,24 @@ describe("paredes em recorte", () => {
   it("a vista arredonda-se a 16 direções (não refaz as paredes a cada pixel)", () => {
     expect(vistaArredondada(0.01, -1)).toEqual(vistaArredondada(0, -1));
     expect(vistaArredondada(0, 0)).toBeNull();
+  });
+});
+
+describe("primeiros passos", () => {
+  it("guiam um edifício novo: sala, porta, janela, ambiente; com 3 salas deixam de aparecer", () => {
+    const novo = construcaoVazia();
+    const p0 = novo.pisos[0]!;
+    const r0 = primeirosPassos(novo, p0)!;
+    expect(r0.seguinte).toBe("sala");
+    expect(r0.salaId).toBeNull();
+    const s = novaSala(p0, 0, 0, 4, 3)!;
+    const p1: PisoC = { ...p0, salas: [s] };
+    const c1: Construcao = { ...novo, pisos: [p1] };
+    expect(primeirosPassos(c1, p1)!.seguinte).toBe("porta");
+    const porta = novaAbertura(p1, "porta", 2, 3)!;
+    const p2: PisoC = { ...p1, aberturas: [porta] };
+    expect(primeirosPassos({ ...novo, pisos: [p2] }, p2)!.seguinte).toBe("janela");
+    const tres: PisoC = { ...p0, salas: [s, novaSala(p0, 5, 0, 3, 3)!, novaSala(p0, 9, 0, 3, 3)!] };
+    expect(primeirosPassos({ ...novo, pisos: [tres] }, tres)).toBeNull();
   });
 });

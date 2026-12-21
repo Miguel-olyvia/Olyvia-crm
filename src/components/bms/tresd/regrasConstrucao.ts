@@ -1122,6 +1122,27 @@ export function cabeNoPiso(p: PisoC, modelo: string, x: number, z: number, rot: 
   return !atravessaParede(p, r);
 }
 
+/** O que impede um objeto de caber em (x, z): o primeiro que se encontra (objeto, escada ou elevador, equipamento, parede), ou null se cabe. */
+export type Bloqueio = { tipo: "objeto"; id: string; modelo: string } | { tipo: "ligacao"; qual: TipoLigacao } | { tipo: "ativo"; id: string } | { tipo: "parede" };
+export function oQueBloqueia(p: PisoC, modelo: string, x: number, z: number, rot: Rot, ocupantes: readonly Ocupante[] = []): Bloqueio | null {
+  const m = modeloPorId(modelo);
+  if (!m || m.tapete) return null;
+  const f = pegadaDoObjeto({ modelo, rot });
+  const r = retCentrado(x, z, f.larg, f.prof);
+  const menor = encolher(r, FOLGA);
+  const assento = eAssento(modelo);
+  for (const o of p.objetos) {
+    if (modeloPorId(o.modelo)?.tapete || (assento && eMesa(o.modelo))) continue;
+    const g = pegadaDoObjeto(o);
+    if (sobrepoe(menor, retCentrado(o.x, o.z, g.larg, g.prof))) return { tipo: "objeto", id: o.id, modelo: o.modelo };
+  }
+  const l = (p.ligacoes ?? []).find((i) => sobrepoe(menor, pegadaDaLigacao(i)));
+  if (l) return { tipo: "ligacao", qual: l.tipo };
+  const a = ocupantes.find((o) => sobrepoe(menor, retCentrado(o.x, o.z, o.larg, o.prof)));
+  if (a) return { tipo: "ativo", id: a.id };
+  return atravessaParede(p, r) ? { tipo: "parede" } : null;
+}
+
 // ---------------------------------------------------------------------------------------------------------------- sentar à mesa
 
 const temTag = (id: string, ...t: string[]) => { const m = modeloPorId(id); return !!m && t.some((x) => m.id === x || m.id.startsWith(`${x}_`) || (m.tags ?? []).includes(x)); };

@@ -212,6 +212,17 @@ function GenteAViver({ r, piso, ambientes }: { r: Recursos; piso: PisoC; ambient
     setGente(juntas);
   }, [chave]);
   useEffect(() => { invalidate(); }, [invalidate]);
+  // rapidez: com as pessoas a andar desenha-se tudo a cada imagem; o edifício não mexe, por isso as sombras do sol não se refazem a cada
+  // imagem (era metade do trabalho): refazem-se quando o piso muda e uma vez por segundo (as das pessoas, pequenas, seguem devagar)
+  const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    const sm = gl.shadowMap;
+    sm.autoUpdate = false;
+    sm.needsUpdate = true;
+    const t = setInterval(() => { sm.needsUpdate = true; }, 1000);
+    return () => { clearInterval(t); sm.autoUpdate = true; sm.needsUpdate = true; invalidate(); };
+  }, [gl, invalidate]);
+  useEffect(() => { gl.shadowMap.needsUpdate = true; }, [gl, piso]);
   // os balões: de 4 em 4 segundos, umas pessoas dizem o que pensam da sala onde estão
   const [baloes, setBaloes] = useState<ReadonlySet<string>>(new Set());
   const [salaDe, setSalaDe] = useState<Record<string, string>>({});
