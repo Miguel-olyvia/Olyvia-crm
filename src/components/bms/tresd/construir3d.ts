@@ -94,6 +94,9 @@ export function malhasDasParedes(piso: Esqueleto, alt: number, realce: RealcePar
   const e = ESP_DESENHO;
   const rasto = alt < ALT_RASTO;
   const salas = new Map(piso.salas.map((s) => [s.id, s]));
+  // Duas salas encostadas têm cada uma a sua parede no mesmo sítio: a porta entre elas abre-se nas duas, mas o aro, a soleira e a
+  // folha desenham-se uma vez só (senão ficavam duas portas, uma para cada lado).
+  const portasFeitas = new Set<string>();
   for (const seg of segmentosDoPiso(piso as PisoC)) {
     const dx = seg.x2 - seg.x1, dz = seg.z2 - seg.z1, comp = Math.hypot(dx, dz);
     if (comp < 0.05) continue;
@@ -149,17 +152,27 @@ export function malhasDasParedes(piso: Esqueleto, alt: number, realce: RealcePar
         peca(vd, m, 0, y0, larg - 0.1, h, 0.03, VIDRO);
         continue;
       }
-      // a porta: o aro, a soleira e a folha aberta para dentro, presa no início do vão
+      // a porta: o aro, a soleira e a folha. Fechada, no plano da parede; com as paredes em baixo, aberta para dentro com o
+      // varrimento no chão (como numa planta).
       const vao = Math.min(alt, ALT_VAO), fechada = alt >= ALT_VAO + 0.05;
+      if (fechada) muro(t.de, t.ate, vao, alt, false);
+      const [cx, cz] = P(m, 0);
+      const chave = `${Math.round(cx * 20)}:${Math.round(cz * 20)}`;
+      if (portasFeitas.has(chave)) continue;
+      portasFeitas.add(chave);
       const altAro = rasto ? alt + 0.03 : vao;
       for (const s of [t.de + 0.025, t.ate - 0.025]) peca(op, s, 0, 0, 0.05, altAro, e + 0.03, ARO);
       peca(op, m, 0, 0, larg - 0.1, Y_CHAO + 0.008, e, SOLEIRA);
-      if (fechada) { peca(op, m, 0, vao - 0.05, larg - 0.1, 0.05, e + 0.03, ARO); muro(t.de, t.ate, vao, alt, false); }
-      const compFolha = larg - 0.1, angFolha = ang + lado * ABRE;
+      if (fechada) peca(op, m, 0, vao - 0.05, larg - 0.1, 0.05, e + 0.03, ARO);
+      const compFolha = larg - 0.1, angFolha = rasto ? ang + lado * ABRE : ang;
       const [hx, hz] = P(t.de + 0.05, 0);
       const altFolha = rasto ? alt : vao - (fechada ? 0.06 : 0) - 0.015;
       op.caixa(hx + (Math.cos(angFolha) * compFolha) / 2, 0.015, hz + (Math.sin(angFolha) * compFolha) / 2, compFolha, altFolha, 0.045, angFolha, FOLHA, FOLHA_TOPO);
-      if (altFolha > 1.1) op.caixa(hx + Math.cos(angFolha) * (compFolha - 0.1), 0.98, hz + Math.sin(angFolha) * (compFolha - 0.1), 0.035, 0.035, 0.13, angFolha, METAL);
+      if (altFolha > 1.1) {
+        // o puxador dos dois lados da folha fechada
+        const px = hx + Math.cos(angFolha) * (compFolha - 0.1), pz = hz + Math.sin(angFolha) * (compFolha - 0.1);
+        for (const d of [-1, 1]) op.caixa(px + dnx * d * 0.04, 0.98, pz + dnz * d * 0.04, 0.13, 0.035, 0.035, angFolha, METAL);
+      }
       if (rasto) vd.leque(hx, hz, Y_CHAO + 0.012, compFolha, ang, angFolha, BRANCO);
     }
   }

@@ -95,7 +95,11 @@ export type TipoLigacao = "escada" | "elevador";
 export interface LigacaoC { id: string; tipo: TipoLigacao; x: number; z: number; rot: Rot }
 /** A pegada (x por z) com rot 0, em metros. */
 export const MEDIDAS_LIGACAO: Record<TipoLigacao, { larg: number; prof: number }> = { escada: { larg: 1.5, prof: 3 }, elevador: { larg: 2, prof: 2 } };
-export interface PisoC { nivel: number; salas: SalaC[]; paredes: ParedeC[]; aberturas: AberturaC[]; objetos: ObjetoC[]; ligacoes: LigacaoC[] }
+export interface PisoC {
+  nivel: number; salas: SalaC[]; paredes: ParedeC[]; aberturas: AberturaC[]; objetos: ObjetoC[]; ligacoes: LigacaoC[];
+  /** O nome que a equipa deu ao piso («Receção», «Open space»); sem ele, o do nível (RC, Piso 1, Cave). */
+  nome?: string;
+}
 export interface Construcao {
   v: 1;
   pisos: PisoC[];
@@ -148,6 +152,25 @@ export function nomeDoNivel(n: number): string {
   return `Piso ${n}`;
 }
 
+/** A distância entre dois andares seguidos, no 3D (a altura a que sobem as escadas). */
+export const ALTURA_ANDAR = 3;
+/** O nome de um piso pode ter até 40 letras. */
+export const NOME_PISO_MAX = 40;
+/** O nome que se mostra de um piso: o que a equipa lhe deu ou, sem ele, o do nível. */
+export const nomeDoPiso = (p: Pick<PisoC, "nivel" | "nome">): string => p.nome?.trim() || nomeDoNivel(p.nivel);
+/** Dá (ou tira, com o texto vazio ou igual ao do nível) um nome a um piso. Devolve a mesma construção se nada mudou. */
+export function mudarNomeDoPiso(c: Construcao, nivel: number, texto: string): Construcao {
+  const p = pisoDaConstrucao(c, nivel);
+  if (!p) return c;
+  const t = texto.replace(/\s+/g, " ").trim().slice(0, NOME_PISO_MAX);
+  const novo = t && t !== nomeDoNivel(nivel) ? t : undefined;
+  if (novo === p.nome) return c;
+  return mudarPiso(c, nivel, (x) => {
+    const { nome: _antigo, ...resto } = x;
+    return novo ? { ...resto, nome: novo } : resto;
+  });
+}
+
 export const pisoVazio = (nivel: number): PisoC => ({ nivel, salas: [], paredes: [], aberturas: [], objetos: [], ligacoes: [] });
 export const construcaoVazia = (): Construcao => ({ v: VERSAO_CONSTRUCAO, pisos: [pisoVazio(0)] });
 /** Um piso com alguma coisa construída (salas, paredes, objetos, escadas ou elevadores). */
@@ -182,6 +205,8 @@ export function copiarPiso(c: Construcao, de: number, para: number): Construcao 
   if (!origem || de === para || !pisoDaConstrucao(c, para)) return c;
   return mudarPiso(c, para, (destino) => ({
     nivel: para,
+    // o nome fica o do piso de destino
+    ...(destino.nome ? { nome: destino.nome } : {}),
     // as escadas e os elevadores não se copiam: ficam os que o piso de destino já tem
     ligacoes: destino.ligacoes ?? [],
     // as ligações aos ativos não se copiam: cada espaço só pode ser uma sala
@@ -362,6 +387,109 @@ export function novaParede(p: PisoC, ax: number, az: number, bx: number, bz: num
   if (p.paredes.length >= LIMITES.paredes) return null;
   const w = { id: novoId("p"), ...pontasDaParede(ax, az, bx, bz) };
   return Math.hypot(w.x2 - w.x1, w.z2 - w.z1) < GRELHA ? null : w;
+}
+
+/**
+ * As paredes soltas que fecham uma área passam a sala (como no jogo: fecha-se o quarto e ele fica com chão). Olha só para as paredes
+ * direitas (as diagonais não fecham nada) e para os lados das salas que já existem; uma área já dentro de uma sala não conta.
+ *  - uma área fechada retangular passa a sala, e as paredes soltas que ficam no contorno dela deixam de ser precisas (a sala já tem
+ *    as suas; um bocado que passe do canto fica como parede solta);
+ *  - uma área fechada que não é retangular não vira sala (as salas são retângulos): conta em `irregulares`, para se avisar.
+ * `junto`: a parede que acabou de se desenhar ou de mudar; só contam as áreas em que ela toca (um pátio entre salas que já lá
+ * estava não passa a sala por se desenhar uma parede noutro sítio). Devolve o mesmo piso se nada fechou.
+ */
+export function fecharSalas(p: PisoC, junto?: Pick<ParedeC, "x1" | "z1" | "x2" | "z2">): { piso: PisoC; novas: SalaC[]; irregulares: number } {
+  const nada = { piso: p, novas: [] as SalaC[], irregulares: 0 };
+  const direitas = p.paredes.filter((w) => Math.abs(w.x1 - w.x2) < 1e-6 || Math.abs(w.z1 - w.z2) < 1e-6);
+  if (direitas.length < 2 || p.salas.length >= LIMITES.salas) return nada;
+  const lados: { x1: number; z1: number; x2: number; z2: number }[] = [...direitas];
+  for (const s of p.salas) {
+    const x1 = s.x + s.larg, z1 = s.z + s.prof;
+    lados.push({ x1: s.x, z1: s.z, x2: x1, z2: s.z }, { x1, z1: s.z, x2: x1, z2: z1 }, { x1: s.x, z1, x2: x1, z2: z1 }, { x1: s.x, z1: s.z, x2: s.x, z2: z1 });
+  }
+  // a grelha comprimida: uma coluna (e uma linha) entre cada par de coordenadas seguidas, com uma margem de fora à volta
+  const unicos = (v: number[]) => [...new Set(v.map(arred))].sort((a, b) => a - b);
+  const xs0 = unicos(lados.flatMap((l) => [l.x1, l.x2])), zs0 = unicos(lados.flatMap((l) => [l.z1, l.z2]));
+  const xs = [xs0[0]! - 1, ...xs0, xs0[xs0.length - 1]! + 1], zs = [zs0[0]! - 1, ...zs0, zs0[zs0.length - 1]! + 1];
+  const nx = xs.length - 1, nz = zs.length - 1;
+  if (nx * nz > 250_000) return nada; // um piso enorme e muito recortado: não se tenta
+  const ix = new Map(xs.map((v, i) => [v, i])), iz = new Map(zs.map((v, i) => [v, i]));
+  // fechoV[i * nz + j]: há parede na linha x = xs[i], na faixa da linha j; fechoH[i * (nz + 1) + j]: há parede em z = zs[j], na coluna i
+  const fechoV = new Uint8Array((nx + 1) * nz), fechoH = new Uint8Array(nx * (nz + 1));
+  for (const l of lados) {
+    if (Math.abs(l.x1 - l.x2) < 1e-6) {
+      const i = ix.get(arred(l.x1))!, a = iz.get(arred(Math.min(l.z1, l.z2)))!, b = iz.get(arred(Math.max(l.z1, l.z2)))!;
+      for (let j = a; j < b; j++) fechoV[i * nz + j] = 1;
+    } else {
+      const j = iz.get(arred(l.z1))!, a = ix.get(arred(Math.min(l.x1, l.x2)))!, b = ix.get(arred(Math.max(l.x1, l.x2)))!;
+      for (let i = a; i < b; i++) fechoH[i * (nz + 1) + j] = 1;
+    }
+  }
+  const vizinhos = (c: number): number[] => {
+    const i = Math.floor(c / nz), j = c % nz, out: number[] = [];
+    if (i > 0 && !fechoV[i * nz + j]) out.push(c - nz);
+    if (i < nx - 1 && !fechoV[(i + 1) * nz + j]) out.push(c + nz);
+    if (j > 0 && !fechoH[i * (nz + 1) + j]) out.push(c - 1);
+    if (j < nz - 1 && !fechoH[i * (nz + 1) + j + 1]) out.push(c + 1);
+    return out;
+  };
+  // de fora para dentro: o que não se alcança a partir da margem está fechado
+  const visto = new Uint8Array(nx * nz);
+  const fila = [0];
+  visto[0] = 1;
+  while (fila.length) for (const v of vizinhos(fila.pop()!)) if (!visto[v]) { visto[v] = 1; fila.push(v); }
+  const dentroDeSala = (c: number) => {
+    const i = Math.floor(c / nz), j = c % nz, mx = (xs[i]! + xs[i + 1]!) / 2, mz = (zs[j]! + zs[j + 1]!) / 2;
+    return p.salas.some((s) => mx > s.x && mx < s.x + s.larg && mz > s.z && mz < s.z + s.prof);
+  };
+  const novas: SalaC[] = [];
+  let irregulares = 0;
+  let piso = p;
+  for (let c0 = 0; c0 < nx * nz; c0++) {
+    if (visto[c0] || dentroDeSala(c0)) continue;
+    // a área fechada inteira (as células ligadas entre si)
+    const area: number[] = [];
+    visto[c0] = 1;
+    const f = [c0];
+    while (f.length) { const c = f.pop()!; area.push(c); for (const v of vizinhos(c)) if (!visto[v]) { visto[v] = 1; f.push(v); } }
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity, soma = 0;
+    for (const c of area) {
+      const i = Math.floor(c / nz), j = c % nz;
+      x0 = Math.min(x0, xs[i]!); x1 = Math.max(x1, xs[i + 1]!); z0 = Math.min(z0, zs[j]!); z1 = Math.max(z1, zs[j + 1]!);
+      soma += (xs[i + 1]! - xs[i]!) * (zs[j + 1]! - zs[j]!);
+    }
+    const larg = arred(x1 - x0), prof = arred(z1 - z0);
+    if (junto && (Math.max(junto.x1, junto.x2) < x0 - 1e-6 || Math.min(junto.x1, junto.x2) > x1 + 1e-6 || Math.max(junto.z1, junto.z2) < z0 - 1e-6 || Math.min(junto.z1, junto.z2) > z1 + 1e-6)) continue;
+    if (larg < LADO_SALA_MIN || prof < LADO_SALA_MIN) continue; // um cantinho: não é uma sala
+    if (Math.abs(soma - larg * prof) > 1e-3 || larg > LADO_SALA_MAX || prof > LADO_SALA_MAX) { irregulares++; continue; }
+    if (piso.salas.length >= LIMITES.salas) break;
+    const s: SalaC = { id: novoId("s"), nome: nomeSalaSeguinte(piso), x: arred(x0), z: arred(z0), larg, prof, chao: CHAO_POR_OMISSAO, ativoId: null };
+    piso = { ...piso, salas: [...piso.salas, s], paredes: tirarContorno(piso.paredes, s) };
+    novas.push(s);
+  }
+  return novas.length || irregulares ? { piso, novas, irregulares } : nada;
+}
+
+/** As paredes soltas sem o bocado que fica em cima do contorno de uma sala (o que sobra, se tiver meio metro, fica). */
+function tirarContorno(paredes: readonly ParedeC[], s: Pick<SalaC, "x" | "z" | "larg" | "prof">): ParedeC[] {
+  const out: ParedeC[] = [];
+  const x1 = s.x + s.larg, z1 = s.z + s.prof;
+  for (const w of paredes) {
+    const vertical = Math.abs(w.x1 - w.x2) < 1e-6, horizontal = Math.abs(w.z1 - w.z2) < 1e-6;
+    // o lado da sala com que a parede está alinhada (intervalo ao longo dela), se houver
+    let lado: [number, number] | null = null;
+    if (vertical && (Math.abs(w.x1 - s.x) < 1e-6 || Math.abs(w.x1 - x1) < 1e-6)) lado = [s.z, z1];
+    else if (horizontal && (Math.abs(w.z1 - s.z) < 1e-6 || Math.abs(w.z1 - z1) < 1e-6)) lado = [s.x, x1];
+    if (!lado) { out.push(w); continue; }
+    const a = vertical ? Math.min(w.z1, w.z2) : Math.min(w.x1, w.x2), b = vertical ? Math.max(w.z1, w.z2) : Math.max(w.x1, w.x2);
+    if (b <= lado[0] + 1e-6 || a >= lado[1] - 1e-6) { out.push(w); continue; }
+    const restos = [[a, Math.min(b, lado[0])], [Math.max(a, lado[1]), b]].filter(([u, v]) => v! - u! >= GRELHA - 1e-6);
+    restos.forEach(([u, v], k) => {
+      const id = k === 0 ? w.id : novoId("p");
+      out.push(vertical ? { id, x1: w.x1, z1: arred(u!), x2: w.x1, z2: arred(v!) } : { id, x1: arred(u!), z1: w.z1, x2: arred(v!), z2: w.z1 });
+    });
+  }
+  return out;
 }
 
 export function novaAbertura(p: PisoC, tipo: TipoAbertura, x: number, z: number): AberturaC | null {
@@ -631,7 +759,9 @@ export function lerConstrucao(json: unknown): Construcao | null {
     vistos.add(nivel);
     const ids = new Set<string>();
     const id = (v: unknown): string | null => { const t = texto(v, 40); if (!t || ids.has(t)) return null; ids.add(t); return t; };
-    const piso = pisoVazio(nivel);
+    const piso: PisoC = pisoVazio(nivel);
+    const nomeLido = texto(bruto.nome, 200)?.replace(/\s+/g, " ").trim().slice(0, NOME_PISO_MAX);
+    if (nomeLido) piso.nome = nomeLido;
     const ligados = new Set<string>();
     for (const s of lista(bruto.salas, LIMITES.salas)) {
       const i = id(s.id), x = num(s.x), z = num(s.z), larg = num(s.larg), prof = num(s.prof);
@@ -746,11 +876,15 @@ function segmentoAtravessa(seg: Pick<Segmento, "x1" | "z1" | "x2" | "z2">, r: Re
   return (t1 - t0) * Math.hypot(dx, dz) > 1e-6;
 }
 
-/** O que ocupa o chão de um piso fora as ligações: os objetos que não são tapetes, com a pegada já rodada. */
-function pegadasDosObjetos(p: PisoC, ignorar?: string): Ret[] {
+/**
+ * O que ocupa o chão de um piso fora as ligações: os objetos que não são tapetes, com a pegada já rodada. `assento`: quem pede é
+ * uma cadeira ou um banco, que entra por baixo das mesas e das secretárias (essas não contam).
+ */
+function pegadasDosObjetos(p: PisoC, ignorar?: string, assento = false): Ret[] {
   const out: Ret[] = [];
   for (const o of p.objetos) {
     if (o.id === ignorar || modeloPorId(o.modelo)?.tapete) continue;
+    if (assento && eMesa(o.modelo)) continue;
     const f = pegadaDoObjeto(o);
     out.push(retCentrado(o.x, o.z, f.larg, f.prof));
   }
@@ -861,10 +995,69 @@ export function cabeNoPiso(p: PisoC, modelo: string, x: number, z: number, rot: 
   const f = pegadaDoObjeto({ modelo, rot });
   const r = retCentrado(x, z, f.larg, f.prof);
   const menor = encolher(r, FOLGA);
-  if (pegadasDosObjetos(p, opcoes.ignorar).some((o) => sobrepoe(menor, o))) return false;
+  if (pegadasDosObjetos(p, opcoes.ignorar, eAssento(modelo)).some((o) => sobrepoe(menor, o))) return false;
   if ((p.ligacoes ?? []).some((l) => sobrepoe(menor, pegadaDaLigacao(l)))) return false;
   if ((opcoes.ocupantes ?? []).some((o) => sobrepoe(menor, retCentrado(o.x, o.z, o.larg, o.prof)))) return false;
   return !atravessaParede(p, r);
+}
+
+// ---------------------------------------------------------------------------------------------------------------- sentar à mesa
+
+const temTag = (id: string, ...t: string[]) => { const m = modeloPorId(id); return !!m && t.some((x) => m.id === x || m.id.startsWith(`${x}_`) || (m.tags ?? []).includes(x)); };
+/** Uma cadeira ou um banco alto (não um sofá, uma poltrona nem um banco corrido): encaixa à frente de uma mesa ou secretária. */
+export const eAssento = (id: string) => temTag(id, "cadeira", "banco_alto") && !temTag(id, "cadeirao", "sofa", "poltrona");
+/** Uma mesa ou secretária onde se senta alguém (não as de centro, de apoio, de cabeceira, nem as que já trazem bancos ou cadeiras). */
+export const eMesa = (id: string) => temTag(id, "mesa", "secretaria") && !temTag(id, "centro", "cabeceira", "apoio", "mesinha", "bancos", "esplanada", "cadeiras");
+
+/** Os lugares à volta de uma mesa, no referencial dela (frente em z positivo): o centro da cadeira e a rotação dela, vista da mesa. */
+export function lugaresDaMesa(modelo: string): { x: number; z: number; rot: Rot }[] {
+  const m = modeloPorId(modelo);
+  if (!m || !eMesa(modelo)) return [];
+  const FORA = 0.1; // o centro da cadeira fica 10 cm fora da borda: o assento entra por baixo do tampo
+  const fr = m.prof / 2 + FORA, lado = m.larg / 2 + FORA;
+  // uma secretária tem um lugar só, à frente (a de canto: em frente ao tampo comprido)
+  if (temTag(modelo, "secretaria") && !temTag(modelo, "partilhada")) {
+    return m.larg > 1.5 && m.prof > 1.2 ? [{ x: -m.larg / 4, z: FORA, rot: 180 }] : [{ x: 0, z: fr, rot: 180 }];
+  }
+  const out: { x: number; z: number; rot: Rot }[] = [];
+  // dos dois lados compridos, de 75 em 75 cm; nas cabeceiras de uma mesa grande (ou redonda), um em cada
+  const n = Math.max(1, Math.floor(m.larg / 0.75));
+  for (let i = 0; i < n; i++) {
+    const x = arred(-m.larg / 2 + (m.larg / n) * (i + 0.5));
+    out.push({ x, z: arred(fr), rot: 180 }, { x, z: arred(-fr), rot: 0 });
+  }
+  if ((m.larg >= 1.6 && m.prof >= 0.8) || temTag(modelo, "redonda")) out.push({ x: arred(lado), z: 0, rot: 90 }, { x: arred(-lado), z: 0, rot: 270 });
+  return out;
+}
+
+/** Roda um ponto do referencial de um objeto para o do piso (como o desenha pecas3d: rotation y = -rot). */
+function doObjeto(o: Pick<ObjetoC, "x" | "z" | "rot">, lx: number, lz: number): { x: number; z: number } {
+  const a = (o.rot * Math.PI) / 180, c = Math.round(Math.cos(a)), s = Math.round(Math.sin(a));
+  return { x: arred(o.x + lx * c - lz * s), z: arred(o.z + lx * s + lz * c) };
+}
+
+/** Até onde (do sítio do dedo ao lugar) uma cadeira procura um lugar livre à mesa. */
+const PERTO_DA_MESA = 0.9;
+
+/**
+ * Uma cadeira (ou banco alto) largada perto de uma mesa ou secretária vai para o lugar livre mais perto, virada para a mesa e com
+ * o assento por baixo do tampo. null = não é um assento, ou não há mesa com lugar livre perto. `ignorar`: a própria cadeira.
+ */
+export function sentarJunto(p: PisoC, modelo: string, x: number, z: number, ignorar?: string): { x: number; z: number; rot: Rot } | null {
+  if (!eAssento(modelo)) return null;
+  const cadeiras = p.objetos.filter((o) => o.id !== ignorar && eAssento(o.modelo));
+  let melhor: { x: number; z: number; rot: Rot; d: number } | null = null;
+  for (const mesa of p.objetos) {
+    if (mesa.id === ignorar || !eMesa(mesa.modelo)) continue;
+    for (const l of lugaresDaMesa(mesa.modelo)) {
+      const w = doObjeto(mesa, l.x, l.z);
+      const d = Math.hypot(w.x - x, w.z - z);
+      if (d > PERTO_DA_MESA || (melhor && d >= melhor.d)) continue;
+      if (cadeiras.some((c) => Math.hypot(c.x - w.x, c.z - w.z) < 0.35)) continue; // o lugar já tem cadeira
+      melhor = { ...w, rot: (((mesa.rot + l.rot) % 360) as Rot), d };
+    }
+  }
+  return melhor ? { x: melhor.x, z: melhor.z, rot: melhor.rot } : null;
 }
 
 /** A que distância (do ponto à parede) um objeto que se encosta procura uma parede. */

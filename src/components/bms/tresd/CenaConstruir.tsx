@@ -14,13 +14,14 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefO
 import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
-import { malhaDasLigacoes } from "./construir3d";
+import { anguloDaAbertura, malhaDasLigacoes } from "./construir3d";
 import { Malha } from "./geometrias";
+import { Y_RELVADO } from "./Ambiente";
 import { Ambiente, Caixa, ContornoChao, Etiqueta, FormaEquipamento, Marcador, Moldura, ObjetoGenerico, PisoConstruido, useRecursos, type Recursos } from "./pecas3d";
 import {
   ALTURAS_PAREDE, ESP_PAREDE, LARGURA_ABERTURA, MEDIDAS_LIGACAO, alvosDasLigacoes, alvosDosObjetos, ancoraDoItem, encaixar, encaixarAbertura, escolherItem, medidasDaSala,
-  modeloDoAtivo, modeloPorId, pegadaDaLigacao, pontasDaParede, pontoNoChao, projetar, paredeMaisProxima,
-  type CaixaAlvo, type ItemRef, type LigacaoC, type Limites, type ModoParedes, type Ocupante, type PisoC, type Raio, type Rot, type TipoLigacao,
+  modeloDoAtivo, modeloPorId, pegadaDaLigacao, pegadaDoObjeto, pontasDaParede, pontoNoChao, projetar, paredeMaisProxima,
+  type CaixaAlvo, type ItemRef, type LigacaoC, type Limites, type ModoParedes, type Ocupante, type PisoC, type Raio, type Ret, type Rot, type TipoLigacao,
 } from "./regrasConstrucao";
 import { ondePousa, pegadaDoAtivo, type Ferramenta, type NaMao } from "./regrasConstrutor";
 import { OLHAR_PISO, distanciaParaPiso, type ColocacaoAtivo } from "./regrasPlanta";
@@ -51,6 +52,9 @@ export interface EquipamentoAEspera {
   z: number;
   rot: Rot;
 }
+
+/** Um andar por baixo do que se está a construir: desenha-se inteiro, `y` metros abaixo (o edifício todo, como no jogo). */
+export interface AndarAbaixo { piso: PisoC; y: number; ativos: readonly AtivoNoPiso[]; buracos: readonly Ret[] }
 
 export interface CenaConstruirProps {
   piso: PisoC;
@@ -98,6 +102,12 @@ export interface CenaConstruirProps {
   rotulo: string;
   /** Píxeis da cena tapados em baixo por uma gaveta (o catálogo no telemóvel): a imagem sobe metade, para o edifício se ver. */
   tapadoEmBaixo?: number;
+  /** O que fica a vermelho porque se vai apagar (ferramenta Apagar: o rato por cima, ou o primeiro toque). */
+  aApagar?: ItemRef | null;
+  /** Com o rato (sem botão carregado) e a ferramenta Apagar: o que está debaixo do rato, ou null. */
+  aoPairar?: (item: ItemRef | null) => void;
+  /** Os andares por baixo deste, do mais baixo (o rés-do-chão) para cima: o relvado fica ao nível do primeiro. */
+  andaresAbaixo?: readonly AndarAbaixo[];
 }
 
 const ARRASTO_PX = 8;
@@ -148,6 +158,50 @@ function Grelha({ area, material, forte }: { area: Limites; material: THREE.Mate
 }
 
 const EIXO_Y = new THREE.Vector3(0, 1, 0);
+const SEM_ANDARES: readonly AndarAbaixo[] = [];
+
+/** O que se vai apagar, a vermelho: um volume translúcido por cima e uma moldura no chão. */
+function RealceApagar({ r, item, piso, ativos, alt }: { r: Recursos; item: ItemRef; piso: PisoC; ativos: readonly AtivoNoPiso[]; alt: number }) {
+  const caixa = useMemo((): { x: number; z: number; y: number; l: number; a: number; p: number; rot: number; chao?: boolean } | null => {
+    if (item.tipo === "objeto") {
+      const o = piso.objetos.find((i) => i.id === item.id);
+      if (!o) return null;
+      const f = pegadaDoObjeto(o);
+      return { x: o.x, z: o.z, y: 0, l: f.larg + 0.08, a: f.alt + 0.05, p: f.prof + 0.08, rot: 0 };
+    }
+    if (item.tipo === "ativo") {
+      const a = ativos.find((i) => i.id === item.id);
+      if (!a) return null;
+      const f = pegadaDoAtivo(a.c.forma, a.c.larg, a.c.prof, a.rot ?? 0, a.c.modelo);
+      return { x: a.x, z: a.z, y: a.c.y, l: f.larg + 0.1, a: a.c.alt + 0.08, p: f.prof + 0.1, rot: 0 };
+    }
+    if (item.tipo === "ligacao") {
+      const l = (piso.ligacoes ?? []).find((i) => i.id === item.id);
+      if (!l) return null;
+      const f = pegadaDaLigacao(l);
+      return { x: (f.x0 + f.x1) / 2, z: (f.z0 + f.z1) / 2, y: 0, l: f.x1 - f.x0 + 0.1, a: alt, p: f.z1 - f.z0 + 0.1, rot: 0 };
+    }
+    if (item.tipo === "parede") {
+      const w = piso.paredes.find((i) => i.id === item.id);
+      if (!w) return null;
+      return { x: (w.x1 + w.x2) / 2, z: (w.z1 + w.z2) / 2, y: 0, l: Math.hypot(w.x2 - w.x1, w.z2 - w.z1) + 0.1, a: alt + 0.05, p: ESP_PAREDE * 2.5, rot: Math.atan2(w.z2 - w.z1, w.x2 - w.x1) };
+    }
+    if (item.tipo === "abertura") {
+      const a = piso.aberturas.find((i) => i.id === item.id);
+      if (!a) return null;
+      return { x: a.x, z: a.z, y: 0, l: LARGURA_ABERTURA[a.tipo] + 0.1, a: alt + 0.05, p: ESP_PAREDE * 3, rot: anguloDaAbertura(piso, a) };
+    }
+    const s = piso.salas.find((i) => i.id === item.id);
+    return s ? { x: s.x + s.larg / 2, z: s.z + s.prof / 2, y: 0, l: s.larg, a: 0.06, p: s.prof, rot: 0, chao: true } : null;
+  }, [item, piso, ativos, alt]);
+  if (!caixa) return null;
+  return (
+    <group>
+      <mesh geometry={r.geo.caixa} material={r.mat.fantasmaMau} position={[caixa.x, caixa.y + (caixa.chao ? 0.01 : 0), caixa.z]} rotation={[0, -caixa.rot, 0]} scale={[caixa.l, caixa.a, caixa.p]} renderOrder={7} />
+      <Moldura x={caixa.x} y={caixa.y + 0.05} z={caixa.z} larg={caixa.l + 0.2} prof={caixa.p + 0.2} rotY={-caixa.rot} material={r.mat.realceMau} />
+    </group>
+  );
+}
 
 /**
  * Com uma gaveta por cima da parte de baixo da cena (o catálogo no telemóvel), a imagem sobe metade do que fica tapado: o
@@ -421,6 +475,7 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
         if (ev.pointerType === "mouse" && ev.buttons === 0 && ev.target instanceof Node && moldura.contains(ev.target)) {
           if (p.mao) fantasmaEm.current(pontoNoChao(ler(ev.clientX, ev.clientY)));
           else if (p.ferramenta === "porta" || p.ferramenta === "janela") setPaira(pontoNoChao(ler(ev.clientX, ev.clientY)));
+          else if (p.ferramenta === "apagar" && p.aoPairar) p.aoPairar(escolherItem(p.piso, [...alvosDosObjetos(p.piso), ...alvosDosAtivos(p.ativos), ...alvosDasLigacoes(p.piso)], ler(ev.clientX, ev.clientY)));
         }
         return;
       }
@@ -482,6 +537,7 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
     };
     const sai = (ev: PointerEvent) => {
       setPaira(null);
+      if (ev.pointerType === "mouse" && !gesto) atuais.current.aoPairar?.(null);
       if (ev.pointerType === "mouse" && !gesto) fantasmaEm.current(null);
     };
     // a roda do rato com Shift roda o que está na mão ou escolhido (sem Shift, aproxima e afasta a câmara)
@@ -528,6 +584,9 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
   const paredePrevia = previa?.tipo === "parede" ? pontasDaParede(previa.a.x, previa.a.z, previa.b.x, previa.b.z) : null;
   const compParede = paredePrevia ? projetar(paredePrevia, paredePrevia.x2, paredePrevia.z2).comp : 0;
   const salaSel = sel?.tipo === "sala" ? piso.salas.find((s) => s.id === sel.id) : undefined;
+  const andares = props.andaresAbaixo ?? SEM_ANDARES;
+  /** O relvado: ao nível do andar mais baixo à vista (o rés-do-chão), ou deste piso. */
+  const yChao = andares[0]?.y ?? 0;
   // as escadas e os elevadores do piso de baixo: abrem o chão deste piso (os buracos) e vê-se onde chegam
   const chegadas = useMemo<readonly LigacaoC[]>(() => (deBaixo && deBaixo.nivel < piso.nivel ? deBaixo.ligacoes ?? [] : []), [deBaixo, piso.nivel]);
   const buracos = useMemo(() => chegadas.map(pegadaDaLigacao), [chegadas]);
@@ -550,7 +609,13 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
   return (
     <>
       {/* aspeto de jogo: o céu, o sol com sombras e o relvado (Ambiente.tsx) em vez do fundo liso e das luzes */}
-      <Ambiente area={area} altura={5} />
+      <Ambiente area={area} altura={5 - yChao} yChao={yChao + Y_RELVADO} />
+      {andares.map((a) => (
+        <group key={a.piso.nivel}>
+          <PisoConstruido r={r} piso={a.piso} y={a.y} alt={ALTURAS_PAREDE.cima} buracos={a.buracos} />
+          {a.ativos.map((q) => <FormaEquipamento key={q.id} r={r} c={q.c} x={q.x} b={a.y + q.c.y} z={q.z} sel={false} rot={q.rot ?? 0} />)}
+        </group>
+      ))}
 
       <Grelha area={area} material={r.mat.linhaSuave} forte={r.mat.linhaForte} />
       {(pisoAbaixo?.salas ?? []).map((s) => (
@@ -609,6 +674,7 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
           : <mesh geometry={r.geo.cil} material={r.mat.fantasmaMau} position={[fantasma.x, 0, fantasma.z]} scale={[0.25, 0.05, 0.25]} />
       ) : null}
 
+      {props.aApagar ? <RealceApagar r={r} item={props.aApagar} piso={piso} ativos={ativos} alt={altVer} /> : null}
       {mao ? <NaMao3D r={r} registo={fantasmaEm} piso={piso} mao={mao} rot={rot} ocupantes={props.ocupantes} alt={alt} /> : null}
       {objArrastado && arrasto ? (
         <ObjetoGenerico r={r} modelo={objArrastado.modelo} x={objArrastado.x} y={0} z={objArrastado.z} rot={objArrastado.rot} fantasma={arrasto.cabe ? "bom" : "mau"} />

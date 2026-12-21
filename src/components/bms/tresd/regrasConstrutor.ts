@@ -4,7 +4,7 @@
 // onde ficou, o que o cliente pode gravar, as dicas e os contadores.
 import { FORMAS_PEDIVEIS } from "../jogo/regrasAlteracoes";
 import {
-  LIMITES, MAX_LIGACOES, MODELOS, TINTA_POR_OMISSAO, cabeLigacao, cabeNoPiso, cabeOcupante, encaixar, encostarObjeto, modeloDoAtivo, modeloPorId, nomeDoNivel, novoId,
+  LIMITES, MAX_LIGACOES, MODELOS, TINTA_POR_OMISSAO, cabeLigacao, cabeNoPiso, cabeOcupante, encaixar, encostarObjeto, modeloDoAtivo, sentarJunto, modeloPorId, nomeDoNivel, novoId,
   pegadaDaLigacao, pisosSemLigacao, temConteudo,
   type Construcao, type IdTinta, type ItemRef, type ModeloC, type ModoParedes, type ObjetoC, type Ocupante, type PisoC, type Ret, type Rot, type TipoItem,
   type TipoLigacao,
@@ -41,7 +41,8 @@ export function podeMexer(papel: Papel, item: AlvoItem | Pick<ItemRef, "tipo"> |
   const tipo = typeof item === "string" ? item : item.tipo;
   if (tipo === "objeto") return true;
   if (tipo === "ativo") {
-    if (acao === "criar") return papel === "equipa";
+    // a equipa junta e tira equipamentos (tirar é retirar o ativo da lista, na base); o cliente pede as duas coisas à BMG
+    if (acao === "criar" || acao === "apagar") return papel === "equipa";
     return acao === "escolher" || acao === "mover" || acao === "rodar";
   }
   return papel === "equipa" && eEstrutura(tipo);
@@ -147,7 +148,10 @@ export function ondePousa(p: PisoC, mao: NaMao, x: number, z: number, rot: Rot, 
     const cheio = (p.ligacoes ?? []).length >= MAX_LIGACOES;
     return { x: nx, z: nz, rot, encostado: false, cabe: !cheio && cabeALigacao(p, mao.qual, nx, nz, rot, ocupantes) };
   }
-  const e = encostarObjeto(p, mao.modelo, x, z, rot);
+  // uma cadeira perto de uma mesa senta-se a ela; os que se encostam vão para a parede
+  const encostado = encostarObjeto(p, mao.modelo, x, z, rot);
+  const sentado = encostado.encostado ? null : sentarJunto(p, mao.modelo, x, z);
+  const e = sentado ? { ...encostado, ...sentado } : encostado;
   const cheio = mao.tipo === "objeto" && p.objetos.length >= LIMITES.objetos;
   return { ...e, cabe: !cheio && cabeNoPiso(p, mao.modelo, e.x, e.z, e.rot, { ocupantes }) };
 }
@@ -182,7 +186,9 @@ export function objetoPousado(p: PisoC, modelo: string, pouso: Pick<Pouso, "x" |
 export function moverObjeto(p: PisoC, id: string, x: number, z: number): PisoC {
   const o = p.objetos.find((i) => i.id === id);
   if (!o) return p;
-  const e = encostarObjeto(p, o.modelo, x, z, o.rot);
+  const encostado = encostarObjeto(p, o.modelo, x, z, o.rot);
+  const sentado = encostado.encostado ? null : sentarJunto(p, o.modelo, x, z, o.id);
+  const e = sentado ? { ...encostado, ...sentado } : encostado;
   if (e.x === o.x && e.z === o.z && e.rot === o.rot) return p;
   return { ...p, objetos: p.objetos.map((i) => (i.id === id ? { ...o, x: e.x, z: e.z, rot: e.rot } : i)) };
 }

@@ -51,17 +51,18 @@ describe("podeMexer", () => {
     expect(eEstrutura("ativo")).toBe(false);
   });
 
-  it("os equipamentos mudam-se de sítio e rodam-se; só a equipa junta; ninguém apaga nem duplica no editor", () => {
+  it("os equipamentos mudam-se de sítio e rodam-se; só a equipa junta e tira; ninguém duplica no editor", () => {
     for (const papel of ["equipa", "cliente"] as const) {
       expect(podeMexer(papel, "ativo", "escolher")).toBe(true);
       expect(podeMexer(papel, "ativo", "mover")).toBe(true);
       expect(podeMexer(papel, { tipo: "ativo" }, "rodar")).toBe(true);
-      expect(podeMexer(papel, "ativo", "apagar")).toBe(false);
       expect(podeMexer(papel, "ativo", "duplicar")).toBe(false);
       expect(podeMexer(papel, "ativo", "mudar")).toBe(false);
     }
     expect(podeMexer("equipa", "ativo", "criar")).toBe(true);
     expect(podeMexer("cliente", "ativo", "criar")).toBe(false);
+    expect(podeMexer("equipa", "ativo", "apagar")).toBe(true);
+    expect(podeMexer("cliente", "ativo", "apagar")).toBe(false);
   });
 
   it("sem item, nada", () => {

@@ -4,7 +4,7 @@
 // cria logo o ativo. O Construtor só recebe funções: os hooks vivem aqui.
 import { useMemo, useRef } from "react";
 import { useAlteracoesAtivos, usePedirAlteracaoAtivo } from "@/hooks/bms/useAlteracoesAtivosBms";
-import { useGravarAtivo } from "@/hooks/bms/useBms";
+import { useGravarAtivo, useRetirarAtivo } from "@/hooks/bms/useBms";
 import { useGravarPlanta, type PlantaGravada } from "@/hooks/bms/usePlantaBms";
 import { ativoDoPedido, ativosAEsperaDeSair, equipamentosAEspera } from "../jogo/regrasAlteracoes";
 import { Construtor, type PedidosPendentes } from "./Construtor";
@@ -28,6 +28,7 @@ export default function ConstruirEdificio({ edificioId, nomeEdificio, ativos, gr
   const alteracoes = useAlteracoesAtivos(edificioId);
   const pedir = usePedirAlteracaoAtivo();
   const criar = useGravarAtivo();
+  const retirar = useRetirarAtivo();
   // a planta de partida e a versão fixam-se ao abrir: as releituras da base não mexem no que a pessoa está a construir
   const inicial = useRef(gravada?.construcao ?? null).current;
   const versao = useRef<number | null>(gravada?.versao ?? null);
@@ -85,6 +86,15 @@ export default function ConstruirEdificio({ edificioId, nomeEdificio, ativos, gr
           return ativo.id || true; // o id deixa o Construtor guardar a rotação com que foi pousado
         } catch (e) {
           console.warn("[ativos] o equipamento não ficou criado:", e);
+          return false; // o aviso com o porquê já apareceu (useGravar)
+        }
+      } : undefined}
+      aoRetirarAtivo={papel === "equipa" ? async (ativoId) => {
+        try {
+          await retirar.mutateAsync({ id: ativoId });
+          return true;
+        } catch (e) {
+          console.warn("[ativos] o equipamento não foi retirado:", e);
           return false; // o aviso com o porquê já apareceu (useGravar)
         }
       } : undefined}

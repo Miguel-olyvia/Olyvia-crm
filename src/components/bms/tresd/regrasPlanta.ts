@@ -324,6 +324,11 @@ export function gerarPlanta(ativos: readonly AtivoPlanta[], opcoes: OpcoesPlanta
   const ordenados = ordenarPisos(ativos.map((a) => pisoEfetivo(a, porId)));
   for (const [chave, pc] of construidos) if (!ordenados.some((p) => p.chave === chave)) ordenados.push({ chave, nome: nomeDoNivel(pc.nivel), nivel: pc.nivel });
   ordenados.sort(ordemDosPisos);
+  // um piso construído com nome dado pela equipa mostra-se com esse nome
+  for (const [i, p] of ordenados.entries()) {
+    const nome = opcoes.construcao?.pisos.find((pc) => `n:${pc.nivel}` === p.chave)?.nome?.trim();
+    if (nome) ordenados[i] = { ...p, nome };
+  }
   const salaDoEspaco = new Map<string, SalaC>();
   for (const [chave, pc] of construidos) for (const s of pc.salas) {
     const a = s.ativoId ? porId.get(s.ativoId) : undefined;

@@ -537,11 +537,12 @@ describe("colisões", () => {
 
   it("não fica em cima de outro objeto, a não ser dele próprio; encostado cabe", () => {
     const p = base();
-    expect(cabeNoPiso(p, "cadeira", 2, 1.5, 0)).toBe(false);
+    // (uma mesa de apoio de 0,5 por 0,5; as cadeiras entram por baixo das mesas: construirFeedback.test.ts)
+    expect(cabeNoPiso(p, "mesa_apoio", 2, 1.5, 0)).toBe(false);
     expect(cabeNoPiso(p, "secretaria", 2.25, 1.5, 0, { ignorar: "o1" })).toBe(true);
-    // a secretária vai de x 1,3 a 2,7: uma cadeira (0,5) com o centro em 3,0 fica a tocar (com a folga de 2 cm)
-    expect(cabeNoPiso(p, "cadeira", 3, 1.5, 0)).toBe(true);
-    expect(cabeNoPiso(p, "cadeira", 2.75, 1.5, 0)).toBe(false);
+    // a secretária vai de x 1,3 a 2,7: uma mesa de apoio (0,5) com o centro em 3,0 fica a tocar (com a folga de 2 cm)
+    expect(cabeNoPiso(p, "mesa_apoio", 3, 1.5, 0)).toBe(true);
+    expect(cabeNoPiso(p, "mesa_apoio", 2.75, 1.5, 0)).toBe(false);
   });
 
   it("a pegada roda com o objeto", () => {

@@ -4,7 +4,7 @@
 // da lista mostra-o no 3D, e vice-versa. O boneco do técnico com check-in aparece junto ao ativo da tarefa em curso.
 import { useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Box, MapPin } from "lucide-react";
+import { Box, MapPin, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -416,10 +416,11 @@ function DialogoAtivo({ ativo, edificioId, espacos, empresas, podeEditar, fechar
               <button
                 type="button"
                 disabled={ocupado}
-                className="min-h-11 text-left text-sm text-destructive underline underline-offset-4"
-                onClick={() => { if (window.confirm(`Retirar «${ativo.nome}» da lista de ativos?`)) retirar.mutate({ id: ativo.id }, { onSuccess: fechar }); }}
+                className="inline-flex min-h-11 items-center justify-center gap-2 border border-destructive px-4 text-sm font-semibold text-destructive transition-colors hover:bg-destructive hover:text-destructive-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                onClick={() => { if (window.confirm(`Retirar «${ativo.nome}» do edifício? Deixa de aparecer na lista e no 3D.`)) retirar.mutate({ id: ativo.id }, { onSuccess: fechar }); }}
               >
-                Retirar ativo
+                <Trash2 className="h-4 w-4" aria-hidden="true" />
+                {retirar.isPending ? "A retirar…" : "Retirar ativo"}
               </button>
             ) : <span />}
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
