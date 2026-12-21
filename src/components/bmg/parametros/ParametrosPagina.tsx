@@ -16,6 +16,8 @@ import { cn } from "@/lib/utils";
 import { Cabecalho, Carregando, ChipEmpresa, EmPreparacao, ErroLeitura, Seccao, Segmento, Tabela, fData, fDataHora } from "../pecas";
 import { EditorPerguntas } from "./EditorPerguntas";
 import { BibliotecaProblemas } from "./BibliotecaProblemas";
+import { RefCustoReal } from "./RefCustoReal";
+import { temRefCusto } from "./regrasRefCusto";
 import { NotaApoio } from "../contratos/pecasSemDados";
 import { Estado, num, useConfirmarLead } from "../leads/pecasLead";
 import {
@@ -164,6 +166,8 @@ function Grupos({ versao, editavel }: { versao: VersaoMetodo; editavel: boolean 
                 <div key={p.chave} className={cn(g === GRUPO_INTERVALOS && !/(Min|Max)$/.test(p.chave) && "sm:col-span-2 xl:col-span-4")}>
                   <CampoParametro p={p} valor={v[p.chave] ?? ""} editavel={editavel} aoMudar={(x) => setV((a) => ({ ...a, [p.chave]: x }))} />
                   {invertidos.includes(p.chave) ? <p className="mt-1 text-xs font-medium text-destructive" role="alert">O mínimo não pode passar o máximo.</p> : null}
+                  {/* 21/12: a referência real do RH (só leitura) por baixo dos €/h do «Custo por perfil» */}
+                  {temRefCusto(p.chave) ? <div className="mt-1"><RefCustoReal chave={p.chave} valor={num(v[p.chave] ?? "")} validada={versao.estado === "validada"} /></div> : null}
                 </div>
               ))}
             </div>
