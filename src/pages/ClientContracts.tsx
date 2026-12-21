@@ -1,3 +1,4 @@
+import { APP_BASE_URL } from "@/lib/appBaseUrl";
 import { useState, useMemo, useEffect } from "react";
 import { formatCurrency } from "@/lib/utils";
 import { getEffectiveContractValue } from "@/utils/contractValue";
@@ -2195,7 +2196,7 @@ const ClientContracts = () => {
                                       <DropdownMenuItem disabled={portalAccessLoading} onClick={(e) => { e.preventDefault(); generatePortalAccess("contract", contract.id); }}>
                                         <Send className="w-3.5 h-3.5 mr-2 text-purple-600" /> Enviar para Portal Cliente
                                       </DropdownMenuItem>
-                                      <DropdownMenuItem onClick={async (e) => { e.preventDefault(); await navigator.clipboard.writeText(`${window.location.origin}/auth`); toast.success(t('clientContracts.toast.portalLinkCopied')); }}>
+                                      <DropdownMenuItem onClick={async (e) => { e.preventDefault(); await navigator.clipboard.writeText(`${APP_BASE_URL}/auth`); toast.success(t('clientContracts.toast.portalLinkCopied')); }}>
                                         🔗 Copiar link do portal
                                       </DropdownMenuItem>
                                     </>
@@ -2256,7 +2257,7 @@ const ClientContracts = () => {
                                       <DropdownMenuItem disabled={portalAccessLoading} onClick={(e) => { e.preventDefault(); generatePortalAccess("contract", contract.id); }}>
                                         <Send className="w-3.5 h-3.5 mr-2 text-purple-600" /> Enviar para Portal Cliente
                                       </DropdownMenuItem>
-                                      <DropdownMenuItem onClick={async (e) => { e.preventDefault(); await navigator.clipboard.writeText(`${window.location.origin}/auth`); toast.success(t('clientContracts.toast.portalLinkCopied')); }}>
+                                      <DropdownMenuItem onClick={async (e) => { e.preventDefault(); await navigator.clipboard.writeText(`${APP_BASE_URL}/auth`); toast.success(t('clientContracts.toast.portalLinkCopied')); }}>
                                         🔗 Copiar link do portal
                                       </DropdownMenuItem>
                                     </>

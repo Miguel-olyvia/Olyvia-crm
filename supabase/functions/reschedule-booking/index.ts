@@ -1,3 +1,4 @@
+import { resolveAppBaseUrl } from '../_shared/appBaseUrl.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.80.0';
 import {
   loadFormEmailConfig,
@@ -282,7 +283,7 @@ Deno.serve(async (req: Request) => {
             .eq('id', organizationId)
             .maybeSingle();
 
-          const siteUrl = Deno.env.get('SITE_URL') || 'https://olyvia.lovable.app';
+          const siteUrl = resolveAppBaseUrl();
           const manageLink = buildManageUrl(emailCfg.booking_manage_url_template, leadLocale, token, siteUrl);
 
           // Link "Confirmo a visita" para a hora nova (o antigo expirou com a hora antiga).
@@ -391,7 +392,7 @@ Deno.serve(async (req: Request) => {
         .eq('id', organizationId)
         .maybeSingle();
 
-      const siteUrlEnv = Deno.env.get('SITE_URL') || 'https://olyvia.lovable.app';
+      const siteUrlEnv = resolveAppBaseUrl();
       const cancelLink = buildManageUrl(emailCfg?.booking_manage_url_template, leadLocale, token, siteUrlEnv);
 
       const baseVars: Record<string, string> = {

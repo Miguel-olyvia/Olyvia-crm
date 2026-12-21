@@ -12,6 +12,7 @@
 // e cancelado nem movido nesta corrida; quem chama trata a visita como "por
 // acertar" e nao envia os seus lembretes.
 
+import { resolveAppBaseUrl } from "./appBaseUrl.ts";
 import { loadFormEmailConfig, loadTemplate, renderSubject, scheduleEmail } from "./formEmails.ts";
 import type { FormEmailConfig } from "./formEmails.ts";
 import { buildAudienceVars, pickAudienceTemplateId } from "./audienceTemplates.ts";
@@ -360,7 +361,7 @@ async function createTechnicianLine(
   }
   const tech = ctx.technicians.find((t) => normEmail(t.email) === action.email);
   const locale: string | null = base.locale ?? null;
-  const siteUrl = (Deno.env.get("SITE_URL") || "https://olyvia.lovable.app").replace(/\/+$/, "");
+  const siteUrl = resolveAppBaseUrl();
 
   const vars = withFreshVisitVars(
     buildAudienceVars(baseVars, "technician", {

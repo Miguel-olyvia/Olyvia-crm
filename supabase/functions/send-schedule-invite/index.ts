@@ -1,3 +1,4 @@
+import { resolveAppBaseUrl } from "../_shared/appBaseUrl.ts";
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { resolveSmtpForAuthenticatedUser, sendEmailViaSMTP, sanitizeSmtpError } from "../_shared/smtp.ts";
@@ -238,7 +239,7 @@ const handler = async (req: Request): Promise<Response> => {
     const notifEnabled = await isNotificationEnabled(supabaseClient, organization_id, "schedule_invite");
 
     const results: Array<{ invitee_id: string; status: string; error?: string }> = [];
-    const baseUrl = Deno.env.get("SITE_URL") || "https://olyvia.app";
+    const baseUrl = resolveAppBaseUrl();
 
     for (const invitee of invitees) {
       try {

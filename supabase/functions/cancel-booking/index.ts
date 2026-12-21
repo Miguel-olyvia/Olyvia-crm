@@ -1,3 +1,4 @@
+import { resolveAppBaseUrl } from '../_shared/appBaseUrl.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.80.0';
 import {
   loadFormEmailConfig,
@@ -302,7 +303,7 @@ Deno.serve(async (req: Request) => {
       // Original slot — the visit that was cancelled.
       const formattedWhen = item.start_datetime ? formatVisitDate(item.start_datetime, leadLocale, true) : '';
 
-      const siteUrlEnv = Deno.env.get('SITE_URL') || 'https://olyvia.lovable.app';
+      const siteUrlEnv = resolveAppBaseUrl();
       // Manage link is informational only here (token is now burned).
       const manageLink = buildManageUrl(emailCfg?.booking_manage_url_template, leadLocale, token, siteUrlEnv);
 

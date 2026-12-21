@@ -1,3 +1,4 @@
+import { resolveAppBaseUrl } from '../_shared/appBaseUrl.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.80.0';
 import { z } from 'npm:zod';
 import { resolveCallerIdentity, validateOrgScope, authErrorResponse, getServiceRoleKey } from '../_shared/auth.ts';
@@ -142,7 +143,7 @@ Deno.serve(async (req: Request) => {
       sendEmail: (p) => sendEmailDetailed(p),
       sendSms: (p) => sendSmsNow(p),
       createReminders: (p) => createReminderLines(p),
-      siteUrl: Deno.env.get('SITE_URL') || 'https://olyvia.lovable.app',
+      siteUrl: resolveAppBaseUrl(),
       now: () => new Date(),
     });
     return json(summary);

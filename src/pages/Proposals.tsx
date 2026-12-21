@@ -1,4 +1,5 @@
-﻿import { useEffect, useState, useMemo, useCallback, useRef, type ReactNode } from "react";
+﻿import { APP_BASE_URL } from "@/lib/appBaseUrl";
+import { useEffect, useState, useMemo, useCallback, useRef, type ReactNode } from "react";
 import { OlyviaLoader } from "@/components/ui/olyvia-loader";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -2886,7 +2887,7 @@ const Proposals = () => {
         <DropdownMenuItem 
           onClick={async (e) => {
             e.preventDefault();
-            const link = `${window.location.origin}/auth`;
+            const link = `${APP_BASE_URL}/auth`;
             await navigator.clipboard.writeText(link);
             toast({ title: "Link copiado!", description: "Link do portal copiado para a área de transferência." });
           }}

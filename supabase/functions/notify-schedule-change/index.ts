@@ -1,3 +1,4 @@
+import { resolveAppBaseUrl } from '../_shared/appBaseUrl.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.80.0';
 import {
   loadFormEmailConfig,
@@ -287,7 +288,7 @@ Deno.serve(async (req: Request) => {
       .limit(1)
       .maybeSingle();
 
-    const siteUrl = Deno.env.get('SITE_URL') || 'https://olyvia.lovable.app';
+    const siteUrl = resolveAppBaseUrl();
     const manageUrl = tokenRow?.token
       ? buildManageUrl(emailCfg?.booking_manage_url_template, null, tokenRow.token, siteUrl)
       : undefined;

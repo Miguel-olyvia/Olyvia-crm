@@ -1,3 +1,4 @@
+import { APP_BASE_URL } from "@/lib/appBaseUrl";
 import { supabase } from "@/integrations/supabase/client";
 
 // Variable definitions per module
@@ -350,7 +351,7 @@ export async function resolveEntityVariables(
         vars.proposal_date = formatDate(proposal.created_at);
         vars.proposal_number = proposal.proposal_number || proposal.id.slice(0, 8);
         vars.valid_until = formatDate(proposal.valid_until);
-        vars.proposal_link = proposal.public_url || `${window.location.origin}/public-proposal/${proposal.id}`;
+        vars.proposal_link = proposal.public_url || `${APP_BASE_URL}/public-proposal/${proposal.id}`;
 
         if (proposal.entity_id) {
           const ent = await resolveEntity(proposal.entity_id);

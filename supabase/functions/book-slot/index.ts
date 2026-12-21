@@ -1,3 +1,4 @@
+import { resolveAppBaseUrl } from "../_shared/appBaseUrl.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.80.0';
 import { z } from "npm:zod";
 import { initSentry, captureError } from "../_shared/sentry.ts";
@@ -1016,7 +1017,7 @@ Deno.serve(async (req: Request) => {
       // coluna unica = idioma por omissao do formulario, ou texto por omissao no idioma da pessoa), nunca o
       // idioma da pessoa so por ele ser o dela: um modelo em portugues nao leva a data em ingles.
       const formDefaultLocale = defaultLocaleFromSettings(form.settings);
-      const siteUrlEnv = Deno.env.get('SITE_URL') || 'https://olyvia.lovable.app';
+      const siteUrlEnv = resolveAppBaseUrl();
       const cancelLink = bookingToken?.token
         ? buildManageUrl(emailCfg?.booking_manage_url_template, leadLocale, bookingToken.token, siteUrlEnv)
         : '';
@@ -1245,7 +1246,7 @@ Deno.serve(async (req: Request) => {
     }
 
     // Build response
-    const siteUrl = Deno.env.get('SITE_URL') || 'https://olyvia.lovable.app';
+    const siteUrl = resolveAppBaseUrl();
     const cancelUrl = bookingToken?.token
       ? `${siteUrl}/booking/cancel?token=${bookingToken.token}`
       : undefined;
