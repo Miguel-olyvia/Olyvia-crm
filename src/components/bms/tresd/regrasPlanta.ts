@@ -104,8 +104,10 @@ export function ordenarPisos(valores: readonly (string | null | undefined)[]): P
     nomes.set(chave, m);
   }
   const pisos: PisoOrdenado[] = [...nomes.entries()].map(([chave, m]) => {
-    // o nome mais usado; empate: o primeiro pela ordem dos caracteres («RC» antes de «rc»; determinístico)
-    const nome = [...m.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))[0]![0];
+    // o nome mais usado, mas um nome escrito («RC», «Piso 1») ganha a um número solto («0», «1») do mesmo nível;
+    // empate: o primeiro pela ordem dos caracteres («RC» antes de «rc»; determinístico)
+    const porUso = [...m.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+    const nome = (porUso.find(([n]) => !/^-?\d+(?:[.,]\d+)?$/.test(n)) ?? porUso[0]!)[0];
     return { chave, nome, nivel: chave.startsWith("n:") ? Number(chave.slice(2)) : null };
   });
   return pisos.sort(ordemDosPisos);

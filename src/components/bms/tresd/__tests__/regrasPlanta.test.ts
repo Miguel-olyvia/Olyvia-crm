@@ -46,6 +46,9 @@ describe("pisos", () => {
     expect(chaveDoPiso("RC")).toBe(chaveDoPiso("0"));
     expect(chaveDoPiso("Ala  B")).toBe(chaveDoPiso("ala b"));
     expect(ordenarPisos(["RC", "0", "rc", "RC"]).map((p) => p.nome)).toEqual(["RC"]);
+    // um número solto do mesmo nível não tira o nome escrito, mesmo que apareça mais vezes (21/12: um pedido aceite gravou «0»)
+    expect(ordenarPisos(["0", "0", "RC"]).map((p) => p.nome)).toEqual(["RC"]);
+    expect(ordenarPisos(["1", "Piso 1"]).map((p) => p.nome)).toEqual(["Piso 1"]);
   });
 });
 

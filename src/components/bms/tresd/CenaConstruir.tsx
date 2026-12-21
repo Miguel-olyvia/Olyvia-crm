@@ -96,6 +96,8 @@ export interface CenaConstruirProps {
   aoArrastar: (fase: "inicio" | "meio" | "fim" | "cancelar", item: ItemRef, x: number, z: number) => void;
   aoPerderContexto: () => void;
   rotulo: string;
+  /** Píxeis da cena tapados em baixo por uma gaveta (o catálogo no telemóvel): a imagem sobe metade, para o edifício se ver. */
+  tapadoEmBaixo?: number;
 }
 
 const ARRASTO_PX = 8;
@@ -146,6 +148,26 @@ function Grelha({ area, material, forte }: { area: Limites; material: THREE.Mate
 }
 
 const EIXO_Y = new THREE.Vector3(0, 1, 0);
+
+/**
+ * Com uma gaveta por cima da parte de baixo da cena (o catálogo no telemóvel), a imagem sobe metade do que fica tapado: o
+ * edifício aparece na parte que se vê. A cena não muda de tamanho (nada salta) e os toques continuam certos, porque o
+ * desvio entra na projeção da câmara (setViewOffset), que é a mesma que aponta os toques.
+ */
+function DesvioDaVista({ tapado }: { tapado: number }) {
+  const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera;
+  const largura = useThree((s) => s.size.width);
+  const altura = useThree((s) => s.size.height);
+  const invalidate = useThree((s) => s.invalidate);
+  useLayoutEffect(() => {
+    const desvio = Math.round(Math.min(Math.max(tapado, 0), altura * 0.8) / 2);
+    if (desvio > 0 && largura > 0 && altura > 0) camera.setViewOffset(largura, altura, 0, desvio, largura, altura);
+    else camera.clearViewOffset();
+    invalidate();
+  }, [tapado, largura, altura, camera, invalidate]);
+  useEffect(() => () => camera.clearViewOffset(), [camera]);
+  return null;
+}
 
 /** A câmara: enquadra a área construída, de cima em perspetiva ou mesmo de cima (planta); «girar» dá um oitavo de volta. */
 function Camara({ enquadramento: area, vista, enquadrar, girar = 0 }: Pick<CenaConstruirProps, "enquadramento" | "vista" | "enquadrar" | "girar">) {
@@ -597,6 +619,7 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
 
       <OrbitControls makeDefault enableDamping={false} maxPolarAngle={Math.PI / 2 - 0.12} minDistance={3} screenSpacePanning={false} />
       <Camara enquadramento={props.enquadramento} vista={props.vista} enquadrar={props.enquadrar} girar={props.girar} />
+      <DesvioDaVista tapado={props.tapadoEmBaixo ?? 0} />
     </>
   );
 }

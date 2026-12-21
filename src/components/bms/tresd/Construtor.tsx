@@ -806,6 +806,19 @@ export function Construtor({
   const rotulo = `${titulo} ${nomeEdificio}, ${nomeDoNivel(nivel)}: ${contadores(piso, ativosNoPiso.length)}. Ferramenta: ${FERRAMENTAS[ferramenta].nome}.`;
   const modeloNaMao = mao && mao.tipo !== "ligacao" ? modeloPorId(mao.modelo) : undefined;
   const catalogoAVista = ferramenta === "objeto" && (lateral || gaveta || !mao);
+  // a gaveta do catálogo (telemóvel e tablet ao alto) tapa a parte de baixo da cena: mede-se, para a vista subir
+  const gavetaAberta = !lateral && catalogoAVista;
+  const refGaveta = useRef<HTMLDivElement>(null);
+  const [tapado, setTapado] = useState(0);
+  useEffect(() => {
+    const el = refGaveta.current;
+    if (!gavetaAberta || !el) { setTapado(0); return; }
+    setTapado(el.offsetHeight);
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setTapado(el.offsetHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [gavetaAberta, novoEq]);
   const botaoNovoEquipamento = podeEquipamento ? (
     <button type="button" className={cn(botaoAcao(), "w-full")} onClick={abrirNovoEquipamento}><PackagePlus className="h-4 w-4" aria-hidden="true" />Novo equipamento</button>
   ) : null;
@@ -921,6 +934,7 @@ export function Construtor({
                   aoArrastar={aoArrastar}
                   aoPerderContexto={() => setCena((n) => n + 1)}
                   rotulo={rotulo}
+                  tapadoEmBaixo={tapado}
                 />
               </Suspense>
             </FalhaCena>
@@ -978,7 +992,7 @@ export function Construtor({
           {/* por cima da cena (a cena não muda de tamanho, por isso nada salta): o catálogo em gaveta, a barra da mão, ou o que está
               escolhido (a sala num painel: em baixo no telemóvel, num cartão ao lado no computador) */}
           {!lateral && catalogoAVista ? (
-            <div data-construtor-painel="" className="construtor-entra absolute inset-x-0 bottom-0 z-30 border-t border-border">{painelDoCatalogo}</div>
+            <div ref={refGaveta} data-construtor-painel="" className="construtor-entra absolute inset-x-0 bottom-0 z-30 border-t border-border">{painelDoCatalogo}</div>
           ) : mao ? (
             <BarraDaMao
               modelo={mao.tipo === "ligacao" ? null : mao.modelo}

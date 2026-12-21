@@ -61,9 +61,11 @@ describe("listas", () => {
 });
 
 describe("ativoDoPedido", () => {
-  it("cria um equipamento com a categoria da forma e o piso em texto", () => {
-    expect(ativoDoPedido(lerDadosJuntar(bom)!)).toMatchObject({ nome: "AVAC da copa", tipo: "equipamento", categoria: "AVAC", piso: "1", pos_x: 2.5, pos_z: -3 });
-    expect(ativoDoPedido(lerDadosJuntar({ ...bom, forma: "caixa", modelo: null, nivel: -1 })!)).toMatchObject({ categoria: null, subcategoria: null, piso: "-1" });
+  it("cria um equipamento com a categoria da forma e o piso pelo nome", () => {
+    expect(ativoDoPedido(lerDadosJuntar(bom)!)).toMatchObject({ nome: "AVAC da copa", tipo: "equipamento", categoria: "AVAC", piso: "Piso 1", pos_x: 2.5, pos_z: -3 });
+    expect(ativoDoPedido(lerDadosJuntar({ ...bom, forma: "caixa", modelo: null, nivel: -1 })!)).toMatchObject({ categoria: null, subcategoria: null, piso: "Cave" });
+    expect(ativoDoPedido(lerDadosJuntar({ ...bom, nivel: 0 })!).piso).toBe("RC");
+    expect(ativoDoPedido(lerDadosJuntar({ ...bom, nivel: -2 })!).piso).toBe("Cave 2");
     // o modelo escolhido manda na categoria e fica na subcategoria (é por ela que o 3D volta a desenhar o mesmo modelo)
     expect(ativoDoPedido(lerDadosJuntar({ ...bom, forma: "avac", modelo: "chiller" })!)).toMatchObject({ categoria: "AVAC", subcategoria: "Chiller" });
     expect(ativoDoPedido(lerDadosJuntar({ ...bom, forma: "caixa", modelo: "gerador" })!)).toMatchObject({ categoria: "Eletricidade", subcategoria: "Gerador" });

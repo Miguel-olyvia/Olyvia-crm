@@ -3,6 +3,7 @@
 // Aqui estão as regras puras: ler o que vem da base sem confiar, e o que se cria quando a equipa aceita.
 import { modeloPorId } from "../tresd/catalogo";
 import { categoriaDoModelo } from "../tresd/modeloDoAtivo";
+import { nomeDoNivel } from "../tresd/regrasConstrucao";
 
 export type AcaoAlteracao = "juntar" | "apagar";
 export type EstadoAlteracao = "pendente" | "aceite" | "recusada";
@@ -82,7 +83,8 @@ export function ativoDoPedido(d: DadosJuntar): { nome: string; tipo: "equipament
   const categoria = m ? categoriaDoModelo(m.id) : null;
   return {
     nome: d.nome, tipo: "equipamento", categoria: categoria ?? NOME_FORMA[d.forma] ?? null, subcategoria: m && categoria ? m.nome.slice(0, 80) : null,
-    piso: String(d.nivel), pos_x: d.x, pos_z: d.z,
+    // o piso escreve-se pelo nome («RC», «Piso 1», «Cave»), como os ativos criados na ficha; o número solto («0») não
+    piso: nomeDoNivel(d.nivel), pos_x: d.x, pos_z: d.z,
   };
 }
 
