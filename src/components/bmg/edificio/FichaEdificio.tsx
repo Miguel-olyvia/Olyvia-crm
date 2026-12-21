@@ -183,11 +183,11 @@ export function FichaEdificio() {
         ) : sep === "ocorrencias" ? (
           <SeparadorOcorrencias ficha={ficha} aoAbrir={(o) => abrirOc(o)} aoNova={perm?.criar_ocorrencia ? () => setNova({ espaco: null }) : undefined} />
         ) : sep === "manutencao" ? (
-          <SeparadorManutencao ficha={ficha} verCustos={tem(PERM_BMG.custosVer)} />
+          <SeparadorManutencao ficha={ficha} verCustos={tem(PERM_BMG.custosVer)} aoAbrirOcorrencia={(o) => abrirOc(o)} />
         ) : sep === "fm" && verFm ? (
           <SeparadorFm ficha={ficha} />
         ) : sep === "limpeza" && verLimpeza ? (
-          <SeparadorLimpeza ficha={ficha} />
+          <SeparadorLimpeza ficha={ficha} aoAbrirOcorrencia={(o) => abrirOc(o)} />
         ) : sep === "consumiveis" && verLimpeza ? (
           <SeparadorConsumiveis ficha={ficha} />
         ) : sep === "concierge" && verConcierge ? (

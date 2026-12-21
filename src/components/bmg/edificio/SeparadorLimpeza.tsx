@@ -4,6 +4,7 @@
 //  - «Nova tarefa», alterar e apagar (bmg.limpeza.editar; apagar uma tarefa com registos arquiva-a);
 //  - os registos recentes: um «feito» não se apaga, anula-se com motivo (quem regista, os próprios nas 24 h; quem edita, todos).
 // As permissões vêm do servidor (pode_editar / pode_registar / pode_anular por linha); o ecrã só esconde o que não se pode fazer.
+// 21/12: «Ocorrências de limpeza» — as por resolver da categoria «limpeza» que a ficha já traz (OcorrenciasArea); abre o detalhe.
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Check, Pencil, Plus, Sparkles, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import { ROTULO_ESTADO_LIMPEZA, type EstadoLimpeza, type LeituraLimpeza, type Re
 import { Carregando, ChipEmpresa, EmPreparacao, ErroLeitura, Seccao, Selo, SeloSoLeitura, Tabela, Vazio, fData, fDataHora } from "../pecas";
 import { DialogoAcao } from "../contratos/DialogoAcao";
 import { useConfirmar } from "./Confirmar";
+import { SeccaoOcorrenciasArea, ocorrenciasLimpeza } from "./OcorrenciasArea";
 import { PainelRegisto, UltimoRegistoBotao, type AlvoPainelRegisto } from "../validacao/PainelRegisto";
 import "./ficha.css";
 
@@ -77,7 +79,7 @@ export function AvisoSemEmpresa({ empresa, servico }: { empresa: string; servico
   return <Vazio titulo={`Este edifício não tem a ${empresa} ligada`} texto={`Para ter ${servico}, ligue a ${empresa} ao edifício no separador Dados.`} />;
 }
 
-export function SeparadorLimpeza({ ficha }: { ficha: FichaEdificio }) {
+export function SeparadorLimpeza({ ficha, aoAbrirOcorrencia }: { ficha: FichaEdificio; aoAbrirOcorrencia?: (id: string) => void }) {
   const id = ficha.edificio.id;
   const { dados, carregando, emPreparacao, erro, recarregar } = useLimpeza(id);
   const feita = useLimpezaFeita();
@@ -152,6 +154,11 @@ export function SeparadorLimpeza({ ficha }: { ficha: FichaEdificio }) {
           </Tabela>
         )}
       </Seccao>
+
+      {aoAbrirOcorrencia ? (
+        <SeccaoOcorrenciasArea titulo="Ocorrências de limpeza" itens={ocorrenciasLimpeza(ficha)} aoAbrir={aoAbrirOcorrencia}
+          vazio="Sem ocorrências abertas de limpeza." testId="bmg-oc-limpeza" />
+      ) : null}
 
       <Seccao titulo="Registos recentes" texto="Um registo não se apaga: anula-se com motivo e continua visível.">
         {!registos.length ? <p className="text-sm text-muted-foreground">Ainda não há registos de limpeza.</p> : (

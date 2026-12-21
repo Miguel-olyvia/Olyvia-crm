@@ -2,10 +2,15 @@
 // empresa (BM24, BMClean…): só essa o altera (pode_editar); os outros ficam «só leitura». O custo por visita só aparece com
 // bmg.custos.ver (o servidor já o devolve a null sem a permissão). Por cima da tabela, a grelha de saúde dos equipamentos (grelhaSaude
 // do protótipo: barra até à revisão e estado) e, nas inspeções, o estado legal pela validade: Em dia, A marcar (≤ 45 dias), Fora de prazo.
-import { useState, type CSSProperties, type FormEvent } from "react";
+// 21/12: as ocorrências por resolver da manutenção (OcorrenciasArea) entre os equipamentos e as inspeções, o distintivo «N aberta(s)
+// · prioridade» em cada cartão e a ficha do equipamento (folha lateral) ao clicar no cartão ou na linha: dados, revisões, ocorrências
+// abertas e anteriores, inspeções, técnico e custo/visita. Os ícones de alterar/apagar da linha mantêm a sua ação.
+import { useState, type CSSProperties, type FormEvent, type MouseEvent } from "react";
 import { CalendarClock, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Sheet } from "@/components/ui/sheet";
+import { DocInfoGrid, DocSection, DocumentSheetContent } from "@/components/inventory/DocumentSheet";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -19,9 +24,11 @@ import {
 } from "@/hooks/bmg/useEquipamentos";
 import {
   ROTULO_ESTADO_EQUIPAMENTO, ROTULO_TIPO_EQUIPAMENTO, TIPOS_INSPECAO, type Equipamento, type EstadoEquipamento, type FichaEdificio, type Inspecao,
-  type TipoEquipamento,
+  type OcorrenciaResumo, type TipoEquipamento,
 } from "@/hooks/bmg/tipos";
-import { ChipEmpresa, Seccao, Selo, SeloSoLeitura, Tabela, Vazio, fData, fEur } from "../pecas";
+import { ChipEmpresa, Seccao, Selo, SeloPrioridade, SeloSla, SeloSoLeitura, Tabela, Vazio, fData, fDataHora, fEur } from "../pecas";
+import { SeloEstadoOc } from "../ocorrencias/EstadoEmLinha";
+import { DistintivoOcorrencias, SeccaoOcorrenciasArea, ocorrenciasDoEquipamento, ocorrenciasManutencao } from "./OcorrenciasArea";
 import { useConfirmar } from "./Confirmar";
 import { PainelRegisto, UltimoRegistoBotao, type AlvoPainelRegisto } from "../validacao/PainelRegisto";
 import { ROTULO_ESTADO_LEGAL, estadoLegalInspecao, revisaoEmAtraso, saudeEquipamento, type EstadoLegal } from "./regrasFicha";
@@ -29,9 +36,16 @@ import "./ficha.css";
 
 const TOM_LEGAL: Record<EstadoLegal, "ok" | "warn" | "bad"> = { em_dia: "ok", a_marcar: "warn", fora_prazo: "bad" };
 
-/** A grelha de saúde: um cartão por equipamento com a barra até à próxima revisão e o estado (abre o equipamento a quem o altera). */
+/** A grelha de saúde: um cartão por equipamento com a barra até à próxima revisão e o estado (abre a ficha do equipamento). */
 /** `aoVerRegisto`: o último registo feito (18/12) por baixo do cartão, que abre o painel do registo e do histórico. */
-export function GrelhaSaude({ equipamentos, aoAbrir, aoVerRegisto }: { equipamentos: readonly Equipamento[]; aoAbrir?: (q: Equipamento) => void; aoVerRegisto?: (q: Equipamento) => void }) {
+/** `ocorrencias` + `aoVerOcorrencias` (21/12): o distintivo das ocorrências por resolver do equipamento, por baixo do cartão. */
+export function GrelhaSaude({ equipamentos, aoAbrir, aoVerRegisto, ocorrencias, aoVerOcorrencias }: {
+  equipamentos: readonly Equipamento[];
+  aoAbrir?: (q: Equipamento) => void;
+  aoVerRegisto?: (q: Equipamento) => void;
+  ocorrencias?: readonly OcorrenciaResumo[];
+  aoVerOcorrencias?: (q: Equipamento, abertas: OcorrenciaResumo[]) => void;
+}) {
   if (!equipamentos.length) return null;
   const lista = [...equipamentos].sort((a, b) => String(a.proxima_revisao ?? "9999").localeCompare(String(b.proxima_revisao ?? "9999")));
   return (
@@ -51,11 +65,13 @@ export function GrelhaSaude({ equipamentos, aoAbrir, aoVerRegisto }: { equipamen
             </span>
           </>
         );
+        const abertas = ocorrencias && aoVerOcorrencias ? ocorrenciasDoEquipamento(ocorrencias, q.id).abertas : [];
         return (
           <li key={q.id} className="bmg-cascata" style={{ "--i": i } as CSSProperties}>
-            {aoAbrir && q.pode_editar ? (
-              <button type="button" className={`bmg-se se-${sd.tom} w-full text-left`} onClick={() => aoAbrir(q)} aria-label={`Alterar ${q.nome}`}>{corpo}</button>
+            {aoAbrir ? (
+              <button type="button" className={`bmg-se se-${sd.tom} w-full text-left`} onClick={() => aoAbrir(q)} aria-label={`Ver a ficha de ${q.nome}`}>{corpo}</button>
             ) : <div className={`bmg-se se-${sd.tom}`}>{corpo}</div>}
+            {aoVerOcorrencias ? <DistintivoOcorrencias abertas={abertas} nome={q.nome} aoAbrir={() => aoVerOcorrencias(q, abertas)} /> : null}
             {aoVerRegisto && q.ultimo_registo ? <UltimoRegistoBotao u={q.ultimo_registo} aoAbrir={() => aoVerRegisto(q)} className="ml-1" /> : null}
           </li>
         );
@@ -79,7 +95,11 @@ function opcoesEmpresas(ficha: FichaEdificio) {
   return (ficha.permissoes?.orgs_editar_manutencao ?? []).map((id) => ({ value: id, label: nomes.get(id) ?? "Empresa" }));
 }
 
-export function SeparadorManutencao({ ficha, verCustos }: { ficha: FichaEdificio; verCustos: boolean }) {
+/** Cliques em botões/ligações dentro da linha não a abrem. */
+const deControlo = (e: MouseEvent) => !!(e.target as HTMLElement).closest?.("a,button,select,input,label");
+
+/** `aoAbrirOcorrencia` (21/12): abre o detalhe existente (?ocorrencia=); sem ele, o separador não mostra ocorrências. */
+export function SeparadorManutencao({ ficha, verCustos, aoAbrirOcorrencia }: { ficha: FichaEdificio; verCustos: boolean; aoAbrirOcorrencia?: (id: string) => void }) {
   const pode = !!ficha.permissoes?.editar_manutencao && opcoesEmpresas(ficha).length > 0;
   const custos = verCustos && !!ficha.permissoes?.ver_custos;
   const [eq, setEq] = useState<Partial<Equipamento> | null>(null);
@@ -93,11 +113,16 @@ export function SeparadorManutencao({ ficha, verCustos }: { ficha: FichaEdificio
   const equipamentos = ficha.equipamentos ?? [];
   const inspecoes = [...(ficha.inspecoes ?? [])].sort((a, b) => String(a.validade ?? "9999").localeCompare(String(b.validade ?? "9999")));
   const emAtraso = equipamentos.filter((q) => revisaoEmAtraso(q)).length;
+  const [fichaEq, setFichaEq] = useState<string | null>(null);
+  const eqAberto = fichaEq ? equipamentos.find((q) => q.id === fichaEq) ?? null : null;
+  const abrirOc = aoAbrirOcorrencia ? (id: string) => { setFichaEq(null); aoAbrirOcorrencia(id); } : undefined;
   return (
     <div className="space-y-8">
       <Seccao titulo="Manutenção preventiva" texto={`${equipamentos.length} ${equipamentos.length === 1 ? "equipamento" : "equipamentos"} · ${emAtraso ? `${emAtraso} com revisão em atraso` : "revisões em dia"}`}
         acoes={pode ? <Button type="button" size="sm" className="gap-1.5" onClick={() => setEq({})}><Plus className="h-4 w-4" aria-hidden="true" />Novo equipamento</Button> : null}>
-        <GrelhaSaude equipamentos={equipamentos} aoAbrir={pode ? (q) => setEq(q) : undefined} aoVerRegisto={verEq} />
+        <GrelhaSaude equipamentos={equipamentos} aoAbrir={(q) => setFichaEq(q.id)} aoVerRegisto={verEq}
+          ocorrencias={abrirOc ? ficha.ocorrencias ?? [] : undefined}
+          aoVerOcorrencias={abrirOc ? (q, ab) => (ab.length === 1 ? abrirOc(ab[0]!.id) : setFichaEq(q.id)) : undefined} />
         {!equipamentos.length ? <Vazio titulo="Sem equipamentos registados" icone={CalendarClock} /> : (
           <Tabela>
             <Table>
@@ -108,8 +133,9 @@ export function SeparadorManutencao({ ficha, verCustos }: { ficha: FichaEdificio
               </TableRow></TableHeader>
               <TableBody>
                 {equipamentos.map((q) => (
-                  <TableRow key={q.id}>
-                    <TableCell><b className="font-semibold">{q.nome}</b><span className="block text-xs text-muted-foreground">{[q.tipo ? ROTULO_TIPO_EQUIPAMENTO[q.tipo] : null, q.marca].filter(Boolean).join(" · ") || "—"}</span></TableCell>
+                  <TableRow key={q.id} data-testid="bmg-linha-equipamento" className="cursor-pointer" onClick={(e) => { if (!deControlo(e)) setFichaEq(q.id); }}>
+                    <TableCell><button type="button" className="rounded text-left font-semibold underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4462ff]"
+                      onClick={() => setFichaEq(q.id)} aria-label={`Ver a ficha de ${q.nome}`}>{q.nome}</button><span className="block text-xs text-muted-foreground">{[q.tipo ? ROTULO_TIPO_EQUIPAMENTO[q.tipo] : null, q.marca].filter(Boolean).join(" · ") || "—"}</span></TableCell>
                     <TableCell>{q.espaco_nome ?? "Sem espaço"}</TableCell>
                     <TableCell><span className="flex flex-wrap items-center gap-1"><ChipEmpresa nome={q.empresa} />{!q.pode_editar ? <SeloSoLeitura empresa={q.empresa} /> : null}</span></TableCell>
                     <TableCell>{q.estado ? <Selo tom={TOM_EQ[q.estado]}>{ROTULO_ESTADO_EQUIPAMENTO[q.estado]}</Selo> : "—"}</TableCell>
@@ -135,6 +161,10 @@ export function SeparadorManutencao({ ficha, verCustos }: { ficha: FichaEdificio
           </Tabela>
         )}
       </Seccao>
+      {abrirOc ? (
+        <SeccaoOcorrenciasArea titulo="Ocorrências de manutenção" itens={ocorrenciasManutencao(ficha)} aoAbrir={abrirOc}
+          vazio="Sem ocorrências abertas de manutenção." testId="bmg-oc-manutencao" />
+      ) : null}
       <Seccao titulo="Inspeções obrigatórias" texto="Elevadores, extintores, gás, eletricidade e AVAC, com a data-limite legal."
         acoes={pode ? <Button type="button" size="sm" className="gap-1.5" onClick={() => setInsp({})}><Plus className="h-4 w-4" aria-hidden="true" />Nova inspeção</Button> : null}>
         {!inspecoes.length ? <Vazio titulo="Sem inspeções registadas" icone={CalendarClock} /> : (
@@ -172,11 +202,139 @@ export function SeparadorManutencao({ ficha, verCustos }: { ficha: FichaEdificio
           </Tabela>
         )}
       </Seccao>
+      {eqAberto ? (
+        <FichaEquipamento ficha={ficha} q={eqAberto} custos={custos} aoFechar={() => setFichaEq(null)}
+          aoAlterar={eqAberto.pode_editar ? () => setEq(eqAberto) : undefined}
+          aoVerRegisto={() => verEq(eqAberto)} aoAbrirOcorrencia={abrirOc} />
+      ) : null}
       {eq ? <FormEquipamento ficha={ficha} inicial={eq} custos={custos} aoFechar={() => setEq(null)} /> : null}
       {insp ? <FormInspecao ficha={ficha} inicial={insp} aoFechar={() => setInsp(null)} /> : null}
       {registo ? <PainelRegisto alvo={registo} aoFechar={() => setRegisto(null)} /> : null}
       {dialogo}
     </div>
+  );
+}
+
+/** Uma linha de ocorrência na ficha do equipamento (abre o detalhe existente). */
+function LinhaOcEquipamento({ o, aoAbrir }: { o: OcorrenciaResumo; aoAbrir?: (id: string) => void }) {
+  const conteudo = (
+    <>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="flex flex-wrap items-center gap-1.5">
+          {o.numero ? <span className="font-mono text-xs text-muted-foreground">{o.numero}</span> : null}
+          <strong className="font-semibold">{o.titulo}</strong>
+        </span>
+        <span className="text-xs text-muted-foreground">
+          {o.responsavel_nome ?? "Por atribuir"} · {o.estado === "resolvida" ? `resolvida ${fDataHora(o.resolvida_em ?? o.criada_em)}` : `registada ${fDataHora(o.criada_em)}`}
+          {o.fora_contrato ? ` · fora de contrato${o.orcamento_extra ? ` (${fEur(o.orcamento_extra)})` : ""}` : ""}
+        </span>
+      </span>
+      <span className="flex flex-wrap items-center justify-end gap-1.5">
+        <SeloPrioridade p={o.prioridade} /><SeloEstadoOc e={o.estado} />{o.estado !== "resolvida" ? <SeloSla o={o} /> : null}
+      </span>
+    </>
+  );
+  const cls = "grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-left text-sm";
+  return (
+    <li>
+      {aoAbrir ? (
+        <button type="button" className={`${cls} transition-colors hover:bg-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#4462ff]`}
+          onClick={() => aoAbrir(o.id)} aria-label={`Abrir ocorrência ${o.numero ? `${o.numero} ` : ""}${o.titulo}`}>{conteudo}</button>
+      ) : <div className={cls}>{conteudo}</div>}
+    </li>
+  );
+}
+
+/**
+ * A ficha do equipamento (21/12), numa folha lateral como o detalhe da ocorrência: dados, revisões (última/próxima e o último
+ * registo, que abre o histórico das revisões feitas), ocorrências por resolver e anteriores do equipamento, inspeções ligadas
+ * (bmg_inspecoes.equipamento_id), técnico e custo/visita (só com custos). «Alterar» só a quem já o podia alterar na tabela.
+ */
+export function FichaEquipamento({ ficha, q, custos, aoFechar, aoAlterar, aoVerRegisto, aoAbrirOcorrencia }: {
+  ficha: FichaEdificio;
+  q: Equipamento;
+  custos: boolean;
+  aoFechar: () => void;
+  aoAlterar?: () => void;
+  aoVerRegisto: () => void;
+  /** Sem ele (sem acesso às ocorrências), a secção das ocorrências não aparece. */
+  aoAbrirOcorrencia?: (id: string) => void;
+}) {
+  const { abertas, anteriores } = ocorrenciasDoEquipamento(ficha.ocorrencias, q.id);
+  const inspecoes = (ficha.inspecoes ?? []).filter((i) => i.equipamento_id === q.id)
+    .sort((a, b) => String(a.validade ?? "9999").localeCompare(String(b.validade ?? "9999")));
+  const parcial = (ficha.ocorrencias_total ?? 0) > (ficha.ocorrencias?.length ?? 0);
+  return (
+    <Sheet open onOpenChange={(a) => { if (!a) aoFechar(); }}>
+      <DocumentSheetContent
+        className="max-w-[760px] sm:max-w-[760px]"
+        data-testid="bmg-ficha-equipamento"
+        crumbs={<>Manutenção › {ficha.edificio.nome}</>}
+        title={q.nome}
+        badges={<>
+          {q.estado ? <Selo tom={TOM_EQ[q.estado]}>{ROTULO_ESTADO_EQUIPAMENTO[q.estado]}</Selo> : null}
+          {revisaoEmAtraso(q) ? <Selo tom="bad">Revisão em atraso</Selo> : null}
+          <ChipEmpresa nome={q.empresa} />
+          {!q.pode_editar ? <SeloSoLeitura empresa={q.empresa} /> : null}
+        </>}
+        onClose={aoFechar}
+        footer={aoAlterar ? { left: <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={aoAlterar}><Pencil className="h-4 w-4" aria-hidden="true" />Alterar</Button> } : null}
+      >
+        <DocInfoGrid className="my-0" items={[
+          { label: "Tipo", value: q.tipo ? ROTULO_TIPO_EQUIPAMENTO[q.tipo] : "—" },
+          { label: "Marca / modelo", value: q.marca || "—" },
+          { label: "Espaço", value: q.espaco_nome ?? "Sem espaço" },
+          { label: "Técnico", value: <>{q.tecnico_nome ?? "—"}{q.subcontratado ? <span className="block text-xs text-muted-foreground">subcontratado</span> : null}</> },
+          { label: "Visitas por ano", value: q.visitas_ano ?? "—" },
+          custos ? { label: "Custo/visita", value: fEur(q.custo_visita) } : null,
+          q.notas ? { label: "Notas", value: <span className="whitespace-pre-line">{q.notas}</span>, wide: true } : null,
+        ]} />
+
+        <DocSection title="Revisões">
+          <DocInfoGrid className="my-0" items={[
+            { label: "Última revisão", value: fData(q.ultima_revisao) },
+            { label: "Próxima revisão", value: <Prazo data={q.proxima_revisao} /> },
+          ]} />
+          {q.ultimo_registo ? <UltimoRegistoBotao u={q.ultimo_registo} aoAbrir={aoVerRegisto} /> : <p className="text-sm text-muted-foreground">Ainda não há revisões registadas pelos técnicos.</p>}
+        </DocSection>
+
+        {aoAbrirOcorrencia ? (
+          <DocSection title={`Ocorrências por resolver (${abertas.length})`}>
+            {abertas.length ? <ul className="grid gap-1.5" aria-label="Ocorrências por resolver do equipamento" data-testid="bmg-eq-oc-abertas">{abertas.map((o) => <LinhaOcEquipamento key={o.id} o={o} aoAbrir={aoAbrirOcorrencia} />)}</ul>
+              : <p className="text-sm text-muted-foreground">Sem ocorrências abertas neste equipamento.</p>}
+          </DocSection>
+        ) : null}
+        {aoAbrirOcorrencia ? (
+          <DocSection title={`Ocorrências anteriores (${anteriores.length})`}>
+            {anteriores.length ? <ul className="grid gap-1.5" aria-label="Ocorrências anteriores do equipamento" data-testid="bmg-eq-oc-anteriores">{anteriores.map((o) => <LinhaOcEquipamento key={o.id} o={o} aoAbrir={aoAbrirOcorrencia} />)}</ul>
+              : <p className="text-sm text-muted-foreground">Sem ocorrências resolvidas neste equipamento.</p>}
+            {parcial ? <p className="text-xs text-muted-foreground">Contadas nas {ficha.ocorrencias.length} ocorrências mais recentes do edifício (de {ficha.ocorrencias_total}).</p> : null}
+          </DocSection>
+        ) : null}
+
+        <DocSection title={`Inspeções (${inspecoes.length})`}>
+          {inspecoes.length ? (
+            <ul className="grid gap-1.5" aria-label="Inspeções do equipamento" data-testid="bmg-eq-inspecoes">
+              {inspecoes.map((i) => {
+                const e = estadoLegalInspecao(i);
+                return (
+                  <li key={i.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl border bg-card px-3 py-2.5 text-sm">
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <strong className="font-semibold">{i.tipo}</strong>
+                      <span className="text-xs text-muted-foreground">{[i.entidade_inspetora, i.ultima ? `última ${fData(i.ultima)}` : null, i.tecnico_nome].filter(Boolean).join(" · ") || "—"}</span>
+                    </span>
+                    <span className="flex flex-col items-end gap-1 text-right">
+                      {e ? <Selo tom={TOM_LEGAL[e]}>{ROTULO_ESTADO_LEGAL[e]}</Selo> : null}
+                      <span className="text-xs"><span className="text-muted-foreground">Válida até </span><Prazo data={i.validade} /></span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : <p className="text-sm text-muted-foreground">Sem inspeções ligadas a este equipamento.</p>}
+        </DocSection>
+      </DocumentSheetContent>
+    </Sheet>
   );
 }
 
