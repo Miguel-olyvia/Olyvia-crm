@@ -2,6 +2,7 @@
 // junto ao polegar), a barra do que está escolhido, o painel da sala (nome, espaço, medidas, chão e tinta) e o formulário de um
 // equipamento novo. Leve: não importa three.
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { COM_ARTIGO, type AmbienteSala, type Falta } from "./regrasAmbiente";
 import { ArrowUpDown, Check, Crosshair, LayoutGrid, Minus, Plus, RotateCw, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -161,6 +162,48 @@ export interface PainelSalaProps {
   aoMobilar?: (idPronta: string) => void;
   /** No painel de construção de baixo: em colunas, lado a lado (rola de lado). */
   naDoca?: boolean;
+  /** O ambiente da sala (estrelas e o que falta) e o que fazer quando se toca numa falta. */
+  ambiente?: AmbienteSala;
+  aoResolver?: (f: Falta) => void;
+}
+
+/** O ambiente da sala: as estrelas, a barra e o que falta (cada falta é um botão que leva lá). */
+export function BlocoAmbiente({ ambiente: a, aoResolver, compacto = false }: { ambiente: AmbienteSala; aoResolver?: (f: Falta) => void; compacto?: boolean }) {
+  const mostrar = a.faltas.slice(0, compacto ? 3 : 4);
+  return (
+    <div role="group" aria-label="Ambiente da sala" className="space-y-1.5">
+      <div className="flex items-center gap-2">
+        <p className={cn(rotulo, "text-[11px]")}>Ambiente</p>
+        <span className="text-base leading-none tracking-[0.05em]" aria-label={`${a.estrelas} de 5 estrelas`}>
+          <span className="text-amber-500">{"★".repeat(a.estrelas)}</span><span className="text-muted-foreground/30">{"★".repeat(5 - a.estrelas)}</span>
+        </span>
+        <span className="text-xs tabular-nums text-muted-foreground">{a.pontos}/100</span>
+      </div>
+      <div className="h-1.5 w-full bg-muted" aria-hidden="true"><div className="h-full bg-amber-500 transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${a.pontos}%` }} /></div>
+      <p className="text-xs text-muted-foreground">
+        {a.adivinhado ? `Parece ${COM_ARTIGO[a.tipo]}. ` : ""}
+        {a.faltas.length ? "Para subir:" : "Sala perfeita. Quem cá está, adora."}
+      </p>
+      {mostrar.length ? (
+        <ul className="space-y-1">
+          {mostrar.map((f) => {
+            const acao = aoResolver && (f.funcao || f.ferramenta);
+            return (
+              <li key={f.id}>
+                <button
+                  type="button" disabled={!acao} onClick={() => acao && aoResolver!(f)}
+                  className={cn("flex min-h-11 w-full items-center gap-2 border border-border bg-background px-2 text-left text-xs transition-colors disabled:cursor-default", foco, acao && "hover:border-foreground")}
+                >
+                  <span className="min-w-0 flex-1">{f.texto}</span>
+                  <span className="shrink-0 font-semibold tabular-nums text-amber-600">+{f.pontos}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
+  );
 }
 
 /** As salas prontas, por negócio (como as divisões prontas dos jogos). */
@@ -199,7 +242,7 @@ function SalasProntas({ aoMobilar, naDoca = false }: { aoMobilar: (id: string) =
 const campo = cn("mt-1 block h-11 w-full border border-border bg-background px-3 text-sm font-normal normal-case tracking-normal text-foreground", foco);
 
 /** O painel de uma sala escolhida: nome, espaço, medidas, chão e tinta das paredes. */
-export function PainelSala({ sala, espacos, ligados, aoMudar, aoApagar, aoMobilar, naDoca = false }: PainelSalaProps) {
+export function PainelSala({ sala, espacos, ligados, aoMudar, aoApagar, aoMobilar, naDoca = false, ambiente, aoResolver }: PainelSalaProps) {
   if (naDoca) {
     const medida = (nome: string, qual: "larg" | "prof") => (
       <div className="flex items-center gap-1.5">
@@ -211,7 +254,8 @@ export function PainelSala({ sala, espacos, ligados, aoMudar, aoApagar, aoMobila
     );
     return (
       <div role="group" aria-label="Sala escolhida" className="flex h-full gap-4 overflow-x-auto overflow-y-hidden p-2.5">
-        <div className="flex w-56 shrink-0 flex-col gap-1.5">
+        {ambiente ? <div className="w-64 shrink-0 overflow-y-auto overscroll-contain pr-1"><BlocoAmbiente ambiente={ambiente} aoResolver={aoResolver} /></div> : null}
+        <div className="flex w-56 shrink-0 flex-col gap-1.5 border-l border-border pl-4">
           <label className={cn(rotulo, "text-[10px]")}>
             Nome da sala
             <input className={cn(campo, "mt-0.5 h-10")} value={sala.nome} maxLength={60} onChange={(ev) => aoMudar((p) => mudarSala(p, sala.id, { nome: ev.target.value }))} />
@@ -251,6 +295,7 @@ export function PainelSala({ sala, espacos, ligados, aoMudar, aoApagar, aoMobila
   }
   return (
     <div role="group" aria-label="Sala escolhida" className="space-y-3 p-3 sm:px-4">
+      {ambiente ? <BlocoAmbiente compacto ambiente={ambiente} aoResolver={aoResolver} /> : null}
       <div className="flex flex-wrap items-end gap-3">
         <label className={cn(rotulo, "min-w-0 flex-1 basis-48 text-xs")}>
           Nome da sala

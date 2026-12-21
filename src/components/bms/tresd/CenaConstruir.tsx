@@ -12,7 +12,8 @@
 //  - dois dedos, a roda e o botão direito são sempre da câmara: o segundo dedo cancela o que o primeiro estava a fazer.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { OrbitControls } from "@react-three/drei";
+import { Html, OrbitControls } from "@react-three/drei";
+import { Archive, Armchair, Bath, Bed, DoorOpen, Dumbbell, Heart, LampDesk, Lightbulb, Maximize2, Paintbrush, Refrigerator, Smile, Sprout, Sun, type LucideIcon } from "lucide-react";
 import * as THREE from "three";
 import { ESP_DESENHO, anguloDaAbertura, malhaDasLigacoes } from "./construir3d";
 import { Malha } from "./geometrias";
@@ -20,6 +21,7 @@ import { funcaoDoModelo } from "./catalogoMenus";
 import { Y_RELVADO } from "./Ambiente";
 import { Ambiente, Caixa, ContornoChao, Etiqueta, Figura, FormaEquipamento, Marcador, Moldura, ObjetoGenerico, PisoConstruido, useRecursos, type Recursos } from "./pecas3d";
 import { aleatorio, passoDaVida, pessoasIniciais, type Pessoa } from "./regrasVida";
+import { ambientesDoPiso, type AmbienteSala, type Falta } from "./regrasAmbiente";
 import { semMovimento } from "./desenhos";
 import {
   ALTURAS_PAREDE, ESP_PAREDE, LARGURA_ABERTURA, MEDIDAS_LIGACAO, alvosDasLigacoes, alvosDosObjetos, ancoraDoItem, encaixar, encaixarAbertura, escolherItem, medidasDaSala,
@@ -134,6 +136,8 @@ export interface CenaConstruirProps {
   noite?: boolean;
   /** «Ver a viver»: pessoas a andar pelas salas e a passar pelas portas (só a vista: não se gravam). */
   aViver?: boolean;
+  /** Uma sala acabou de subir de estrelas: «+★» a subir por cima dela (n muda a cada festa). */
+  festaSala?: { salaId: string; estrelas: number; n: number } | null;
   /** Ferramenta Pintar: um toque numa face de parede (ou, sem face, no chão: o ponto). */
   aoPintar?: (face: FaceParede | null, ponto: { x: number; z: number } | null) => void;
   /** Ferramenta Pintar, com o rato: a face debaixo dele (para a marcar antes de pintar). */
@@ -162,7 +166,34 @@ function pegasDaSala(s: Pick<SalaC, "x" | "z" | "larg" | "prof">): { x: number; 
  * uma Figura com a sua roupa; anda-se em cada quadro (a cena desenha a pedido: pede-se um quadro novo enquanto há gente). Com
  * «menos movimento» pedido no sistema, ficam paradas onde estão.
  */
-function GenteAViver({ r, piso }: { r: Recursos; piso: PisoC }) {
+/** O que cada pessoa pensa (o balão): o que mais falta à sala onde está, ou um coração se a sala está boa. */
+const ICONE_FALTA: Record<Falta["id"], LucideIcon> = { essencial: Armchair, porta: DoorOpen, janela: Sun, luz: Lightbulb, vida: Sprout, cor: Paintbrush, espaco: Maximize2 };
+const ICONE_ESSENCIAL: Partial<Record<NonNullable<Falta["funcao"]>, LucideIcon>> = {
+  assentos: Armchair, mesas: LampDesk, camas: Bed, canalizacao: Bath, eletrodomesticos: Refrigerator, desporto: Dumbbell, arrumacao: Archive,
+};
+function balaoDe(a: AmbienteSala | undefined): { Icone: LucideIcon; feliz: boolean } | null {
+  if (!a) return null;
+  if (a.humor === "feliz") return { Icone: Heart, feliz: true };
+  const f = a.faltas[0];
+  if (!f) return { Icone: Smile, feliz: true };
+  // no essencial, o balão diz o que falta mesmo (uma mesa, uma cama, um frigorífico…)
+  const Icone = f.id === "essencial" && f.funcao ? ICONE_ESSENCIAL[f.funcao] ?? Armchair : ICONE_FALTA[f.id];
+  return { Icone, feliz: false };
+}
+
+/** O balão por cima de uma pessoa (não apanha toques). */
+function Balao({ Icone, feliz }: { Icone: LucideIcon; feliz: boolean }) {
+  return (
+    <Html position={[0, 2.05, 0]} center zIndexRange={[19, 0]} pointerEvents="none" style={{ pointerEvents: "none" }}>
+      <div className="construtor-balao relative grid h-8 w-8 place-items-center rounded-full border border-border bg-white shadow-sm" aria-hidden="true">
+        <Icone className={feliz ? "h-4 w-4 fill-rose-500 text-rose-500" : "h-4 w-4 text-slate-700"} />
+        <span className="absolute -bottom-1.5 left-1/2 h-2 w-2 -translate-x-1/2 rounded-full border border-border bg-white" />
+      </div>
+    </Html>
+  );
+}
+
+function GenteAViver({ r, piso, ambientes }: { r: Recursos; piso: PisoC; ambientes: ReadonlyMap<string, AmbienteSala> }) {
   const invalidate = useThree((s) => s.invalidate);
   const chave = piso.salas.map((s) => s.id).join(",");
   const [gente, setGente] = useState<Pessoa[]>(() => pessoasIniciais(piso));
@@ -181,6 +212,23 @@ function GenteAViver({ r, piso }: { r: Recursos; piso: PisoC }) {
     setGente(juntas);
   }, [chave]);
   useEffect(() => { invalidate(); }, [invalidate]);
+  // os balões: de 4 em 4 segundos, umas pessoas dizem o que pensam da sala onde estão
+  const [baloes, setBaloes] = useState<ReadonlySet<string>>(new Set());
+  const [salaDe, setSalaDe] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const escolher = () => {
+      const l = vivas.current;
+      const n = Math.min(l.length, Math.max(1, Math.round(l.length / 3)));
+      const ids = new Set<string>();
+      for (let k = 0; k < n * 3 && ids.size < n; k++) ids.add(l[Math.floor(rnd() * l.length)]!.id);
+      setSalaDe(Object.fromEntries(l.map((pe) => [pe.id, pe.salaId])));
+      setBaloes(ids);
+      invalidate();
+    };
+    escolher();
+    const t = setInterval(escolher, 4000);
+    return () => clearInterval(t);
+  }, [rnd, invalidate, chave]);
   useFrame((_, dt) => {
     if (parado) return;
     vivas.current = passoDaVida(atual.current, vivas.current, dt, rnd);
@@ -202,6 +250,7 @@ function GenteAViver({ r, piso }: { r: Recursos; piso: PisoC }) {
           ref={(g) => { if (g) corpos.current.set(pe.id, g); else corpos.current.delete(pe.id); }}
         >
           <Figura r={r} x={0} y={0} z={0} tecnico={pe.tecnico} cores={pe.visual} />
+          {baloes.has(pe.id) ? (() => { const b = balaoDe(ambientes.get(salaDe[pe.id] ?? pe.salaId)); return b ? <Balao key={`${pe.id}-${salaDe[pe.id]}`} {...b} /> : null; })() : null}
         </group>
       ))}
     </>
@@ -608,6 +657,8 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
   const recorte = props.paredes === "recorte" && !props.verTelhado ? vistaCam : null;
   /** A altura a que se mostram as pré-visualizações e as etiquetas (com as paredes em baixo não ficam rasteiras). */
   const altVer = Math.max(alt, 0.6);
+  // o ambiente de cada sala deste piso (as estrelas nas etiquetas e os balões das pessoas)
+  const ambientes = useMemo(() => ambientesDoPiso(props.piso), [props.piso]);
   // os equipamentos à espera da BMG: translúcidos, com as cores do modelo
   const matEspera = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false, roughness: 0.8 }), []);
   useEffect(() => () => matEspera.dispose(), [matEspera]);
@@ -894,7 +945,17 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
       {/* aspeto de jogo: o céu, o sol com sombras e o relvado (Ambiente.tsx) em vez do fundo liso e das luzes */}
       <Ambiente area={area} altura={5 - yChao} yChao={yChao + Y_RELVADO} noite={!!props.noite} />
       {props.noite ? <LuzesDaNoite r={r} piso={piso} alt={alt} /> : null}
-      {props.aViver && !props.verTelhado ? <GenteAViver r={r} piso={piso} /> : null}
+      {props.aViver && !props.verTelhado ? <GenteAViver r={r} piso={piso} ambientes={ambientes} /> : null}
+      {props.festaSala && !props.verTelhado ? (() => {
+        const s = piso.salas.find((x) => x.id === props.festaSala!.salaId);
+        return s ? (
+          <Html key={props.festaSala.n} position={[s.x + s.larg / 2, altVer + 1.5, s.z + s.prof / 2]} center zIndexRange={[21, 0]} pointerEvents="none" style={{ pointerEvents: "none" }}>
+            <div className="construtor-sobe flex items-center gap-1 whitespace-nowrap rounded-full border-2 border-white bg-amber-400 px-3 py-1 text-lg font-black text-white shadow-lg [text-shadow:0_1px_0_#b45309]" aria-hidden="true">
+              <span className="text-2xl leading-none">★</span>{props.festaSala.estrelas}{props.festaSala.estrelas === 5 ? <span className="text-sm font-bold">perfeita!</span> : null}
+            </div>
+          </Html>
+        ) : null;
+      })() : null}
       {[...andares, ...acima].map((a) => (
         <group key={a.piso.nivel}>
           <PisoConstruido r={r} piso={a.piso} y={a.y} alt={ALTURAS_PAREDE.cima} buracos={a.buracos} fachada={props.fachada ?? null} zonasTelhado={a.zonas} estiloTelhado={props.telhado} />
@@ -922,6 +983,11 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
       {piso.salas.filter((s) => !props.verTelhado || salaSel?.id === s.id).map((s) => (
         <Etiqueta key={s.id} x={s.x + s.larg / 2} y={altVer + 0.35} z={s.z + s.prof / 2} destaque={salaSel?.id === s.id}>
           <span className="block whitespace-nowrap font-semibold">{s.nome}</span>
+          {(() => { const a = ambientes.get(s.id); return a ? (
+            <span className="block whitespace-nowrap text-center text-[11px] leading-none tracking-[0.05em]" aria-label={`Ambiente: ${a.estrelas} de 5 estrelas`}>
+              <span className="text-amber-500">{"★".repeat(a.estrelas)}</span><span className="text-muted-foreground/40">{"★".repeat(5 - a.estrelas)}</span>
+            </span>
+          ) : null; })()}
           {salaSel?.id === s.id ? <span className="block whitespace-nowrap text-muted-foreground">{medidasDaSala(s.larg, s.prof)}</span> : null}
         </Etiqueta>
       ))}

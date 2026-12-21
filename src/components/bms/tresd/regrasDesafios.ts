@@ -1,6 +1,7 @@
 // BMLar Beta (21/12/2026): os desafios do modo «Construir» (equipa BMG), para dar vontade de acabar bem o edifício: cada desafio vale
 // pontos, os pontos dão um nível (de Aprendiz a Mestre de obras), e quem cumpre um desafio durante a sessão tem festa. Tudo se calcula
 // da própria construção (nada se grava à parte): abrir o mesmo edifício mostra os mesmos desafios cumpridos. Puro e testado.
+import { ambienteDaSala } from "./regrasAmbiente";
 import { TINTA_POR_OMISSAO, modeloPorId, type Construcao, type PisoC, type SalaC } from "./regrasConstrucao";
 
 export interface Desafio {
@@ -44,6 +45,8 @@ export const DESAFIOS: readonly Desafio[] = [
   { id: "cave", nome: "Lá em baixo", como: "Uma sala na cave.", pontos: 20, progresso: (c) => ate(c.pisos.some((p) => p.nivel < 0 && p.salas.length) ? 1 : 0, 1) },
   { id: "postos", nome: "Equipa sentada", como: "4 secretárias, cada uma com a sua cadeira.", pontos: 25, progresso: (c) => ate(Math.min(objetos(c).filter((o) => tem(o.modelo, "secretaria")).length, objetos(c).filter((o) => tem(o.modelo, "cadeira")).length), 4) },
   { id: "plantas", nome: "Mão verde", como: "Ponha 3 plantas.", pontos: 10, progresso: (c) => ate(objetos(c).filter((o) => tem(o.modelo, "planta", "palmeira", "cato", "vaso", "floreira")).length, 3) },
+  { id: "cinco_estrelas", nome: "Cinco estrelas", como: "Uma sala com o ambiente nas 5 estrelas.", pontos: 40, progresso: (c) => ate(Math.max(0, ...c.pisos.flatMap((p) => p.salas.map((s) => ambienteDaSala(p, s).estrelas))), 5) },
+  { id: "acolhedor", nome: "Edifício acolhedor", como: "Todas as salas com 3 estrelas ou mais (pelo menos 3 salas).", pontos: 30, progresso: (c) => { const l = c.pisos.flatMap((p) => p.salas.map((s) => ambienteDaSala(p, s).estrelas >= 3)); return l.length < 3 ? ate(l.filter(Boolean).length, 3) : todas(l); } },
   { id: "area", nome: "Obra grande", como: "Chegue aos 150 m² de salas.", pontos: 30, progresso: (c) => ate(Math.floor(salas(c).reduce((t, s) => t + s.larg * s.prof, 0)), 150) },
 ];
 
@@ -52,6 +55,7 @@ export const NIVEIS: readonly { nome: string; desde: number }[] = [
   { nome: "Construtor", desde: 60 },
   { nome: "Arquiteto", desde: 140 },
   { nome: "Mestre de obras", desde: 220 },
+  { nome: "Lenda da BMG", desde: 300 },
 ];
 
 export interface EstadoDesafios {

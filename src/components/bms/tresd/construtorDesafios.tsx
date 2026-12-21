@@ -11,7 +11,11 @@ export const ESTILO_DESAFIOS = `
 .construtor-confete { position: absolute; top: 0; width: 8px; height: 12px; animation: construtor-confete 1.6s cubic-bezier(.2,.6,.4,1) forwards; }
 @keyframes construtor-medalha { 0% { transform: scale(.6); opacity: 0; } 30% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
 .construtor-medalha { animation: construtor-medalha 420ms ease-out; }
-@media (prefers-reduced-motion: reduce) { .construtor-confete { display: none; } .construtor-medalha { animation: none; } }
+@keyframes construtor-balao { 0% { transform: scale(0) translateY(8px); opacity: 0; } 60% { transform: scale(1.15) translateY(-2px); opacity: 1; } 100% { transform: scale(1) translateY(0); opacity: 1; } }
+.construtor-balao { animation: construtor-balao 380ms cubic-bezier(.2,.9,.3,1.3) both; }
+@keyframes construtor-sobe { 0% { transform: translateY(10px) scale(.6); opacity: 0; } 20% { transform: translateY(0) scale(1.25); opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(-70px) scale(1); opacity: 0; } }
+.construtor-sobe { animation: construtor-sobe 2.4s ease-out forwards; }
+@media (prefers-reduced-motion: reduce) { .construtor-confete { display: none; } .construtor-medalha, .construtor-balao { animation: none; } .construtor-sobe { animation-duration: 0.01s; animation-delay: 1.8s; } }
 `;
 
 /** O botão dos desafios: o nível e os pontos. */

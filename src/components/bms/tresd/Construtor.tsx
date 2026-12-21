@@ -14,7 +14,7 @@ import { Component, Suspense, lazy, useCallback, useEffect, useId, useMemo, useR
 import { createPortal } from "react-dom";
 import {
   AppWindow, Armchair, ArrowUpDown, Ban, BrickWall, ChevronDown, ChevronUp, CircleHelp, Copy, DoorOpen, Eye, Hammer, Hand, Home, Hourglass, Layers, Moon, PackagePlus, PersonStanding, Paintbrush, Plus, Redo2, Rotate3d, RotateCw, Scan, Square, Sun,
-  Trash2, TriangleAlert, Undo2, Volume2, VolumeX, X,
+  Smile, Trash2, TriangleAlert, Undo2, Volume2, VolumeX, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,7 @@ import type { AndarAbaixo, AtivoNoPiso, EquipamentoAEspera } from "./CenaConstru
 import { Catalogo } from "./construtorCatalogo";
 import { CartaoPainel, DesenhoJanela, DesenhoPorta, PainelConstrucao, parteAtiva, type ParteCorte } from "./construtorPainel";
 import type { TipoMenu } from "./catalogoMenus";
+import { ambienteDoEdificio, ambientesDoPiso, salasQueSubiram, type Falta } from "./regrasAmbiente";
 import { Barra, BarraDaMao, BotaoRodar, FilaDeAmostras, IconeEscada, NomeNaBarra, NovoEquipamento, PainelSala, type EquipamentoNovo } from "./construtorPaineis";
 import {
   CORES_OBJETO, ESTILOS_JANELA, ESTILOS_PORTA, ESTILO_JANELA_POR_OMISSAO, ESTILO_PORTA_POR_OMISSAO, corOriginal, estiloLido, nomeDoEstilo, temCores,
@@ -235,6 +236,12 @@ export function Construtor({
   // os desafios calculam-se da construção (nada se grava à parte)
   const desafios = useMemo(() => estadoDosDesafios(c), [c]);
   const feitosAntes = useRef(desafios.feitos);
+  // o ambiente das salas (estrelas): o deste piso e o do edifício todo
+  const ambientes = useMemo(() => ambientesDoPiso(piso), [piso]);
+  const ambEdificio = useMemo(() => ambienteDoEdificio(c), [c]);
+  const estrelasAntes = useRef<{ nivel: number; m: Map<string, number> } | null>(null);
+  /** Uma sala acabou de subir de estrelas (o «+★» na cena). */
+  const [festaSala, setFestaSala] = useState<{ salaId: string; estrelas: number; n: number } | null>(null);
   const antesDoArrasto = useRef<Estado | null>(null);
   const aGuardarAgora = useRef(false);
   const sujo = estado !== guardado.current;
@@ -263,6 +270,24 @@ export function Construtor({
     tocar("conquista");
     avisar(`Desafio cumprido: ${novos.map((d) => d.nome).join(", ")} (+${ganhos} pontos). ${desafios.nivel}, ${desafios.pontos} pontos.`);
   }, [desafios, papel, avisar]);
+
+  // uma sala subiu de estrelas: «+★» por cima dela, som e recado; às 5 estrelas, confetes. A meio de um arrasto não conta (só ao largar).
+  useEffect(() => {
+    if (antesDoArrasto.current) return;
+    const agora = new Map([...ambientes].map(([id, a]) => [id, a.estrelas] as [string, number]));
+    const antes = estrelasAntes.current;
+    estrelasAntes.current = { nivel, m: agora };
+    if (!antes || antes.nivel !== nivel) return;
+    const subiu = salasQueSubiram(antes.m, agora)[0];
+    if (!subiu) return;
+    const [id, , e] = subiu;
+    const nome = piso.salas.find((s) => s.id === id)?.nome ?? "A sala";
+    setFestaSala((f) => ({ salaId: id, estrelas: e, n: (f?.n ?? 0) + 1 }));
+    tocar("conquista");
+    if (e === 5) setFesta((n) => n + 1);
+    const proxima = ambientes.get(id)?.faltas[0];
+    avisar(e === 5 ? `${nome}: 5 estrelas, ambiente perfeito!` : `${nome} subiu para ${e} ${e === 1 ? "estrela" : "estrelas"}.${proxima ? ` A seguir: ${proxima.texto.toLowerCase()} (+${proxima.pontos}).` : ""}`);
+  }, [ambientes, nivel, piso, avisar]);
 
   /** Uma mudança que fica na história (anular volta atrás). */
   const mudar = useCallback((fn: (e: Estado) => Estado) => {
@@ -1106,8 +1131,32 @@ export function Construtor({
   const painelDoCatalogo = novoEq
     ? <NovoEquipamento papel={papel} lateral={lateral} aoCancelar={() => setNovoEq(false)} aoPronto={equipamentoPronto} />
     // com alguma coisa já na mão e o catálogo ao lado (duplicar, equipamento pronto a pousar), o foco fica na barra da mão
-    : <Catalogo naMao={mao?.tipo === "objeto" ? mao.modelo : null} recentes={recentes} aoEscolher={escolherModelo} lateral={lateral} aoRecolher={!lateral && mao ? () => setGaveta(false) : undefined} topo={botaoNovoEquipamento} focarAoAbrir={!(lateral && mao)} />;
+    : <Catalogo naMao={mao?.tipo === "objeto" ? mao.modelo : null} recentes={recentes} aoEscolher={escolherModelo} lateral={lateral} aoRecolher={!lateral && mao ? () => setGaveta(false) : undefined} topo={botaoNovoEquipamento} focarAoAbrir={!(lateral && mao)} pedido={pedidoCatalogo} />;
   const podeGuardar = sujo && !aGravar && !semGuardar;
+  // um pedido ao catálogo só vale para esta ida aos objetos (ao voltar, o catálogo fica como a pessoa o deixou)
+  useEffect(() => { if (ferramenta !== "objeto") setPedidoCatalogo(null); }, [ferramenta]);
+  /** Tocar numa coisa que falta à sala: leva à ferramenta ou à função do catálogo que a resolve. */
+  const resolverFalta = (f: Falta) => {
+    if (f.ferramenta) { if (temFerramenta(papel, f.ferramenta)) escolherFerramenta(f.ferramenta); return; }
+    if (!f.funcao) return;
+    const funcao = f.funcao;
+    setExterior(false);
+    escolherFerramenta("objeto");
+    setPedidoCatalogo((q) => ({ menu: "funcao", separador: funcao, n: (q?.n ?? 0) + 1 }));
+  };
+  /** O botão do ambiente: vai à sala deste piso que mais precisa (e diz o que lhe falta). */
+  const irParaPiorSala = () => {
+    const pior = [...ambientes.values()].sort((a, b) => a.pontos - b.pontos)[0];
+    if (!pior) { avisar("Ainda não há salas neste piso."); return; }
+    const s = piso.salas.find((x) => x.id === pior.salaId);
+    if (!pior.faltas.length) { avisar("Todas as salas deste piso estão nas 5 estrelas."); return; }
+    const f = pior.faltas.find((x) => papel === "equipa" || x.funcao) ?? pior.faltas[0]!;
+    if (papel === "equipa") {
+      escolherFerramenta("mao");
+      setSel({ tipo: "sala", id: pior.salaId });
+    } else if (f.funcao) resolverFalta(f);
+    avisar(`${s?.nome ?? "Sala"}: ${pior.estrelas} ${pior.estrelas === 1 ? "estrela" : "estrelas"}. Para subir: ${f.texto.toLowerCase()} (+${f.pontos}).`);
+  };
   /** O edifício em corte do painel de construção: cada parte abre a sua ferramenta (o telhado mostra o edifício por fora). */
   const escolherParte = (pt: ParteCorte) => {
     if (pt === "telhado") {
@@ -1207,7 +1256,7 @@ export function Construtor({
     }
     if (ferramenta === "apagar") return { titulo: "Apagar", corpo: ajuda("Passe por cima do que quer apagar: fica a vermelho. Um toque apaga. Anula-se com o botão de anular.") };
     if (salaSel && podeMexer(papel, "sala", "mudar") && ferramenta === "mao") {
-      return { titulo: `Sala: ${salaSel.nome}`, corpo: <PainelSala naDoca sala={salaSel} espacos={espacosDoPiso} ligados={espacosLigados} aoMudar={mudarOPiso} aoApagar={apagarSel} aoMobilar={papel === "equipa" ? mobilar : undefined} /> };
+      return { titulo: `Sala: ${salaSel.nome}`, corpo: <PainelSala naDoca ambiente={ambientes.get(salaSel.id)} aoResolver={resolverFalta} sala={salaSel} espacos={espacosDoPiso} ligados={espacosLigados} aoMudar={mudarOPiso} aoApagar={apagarSel} aoMobilar={papel === "equipa" ? mobilar : undefined} /> };
     }
     if (verTelhado && papel === "equipa" && !sel && ferramenta === "mao") return { titulo: "Telhado", corpo: <BarraTelhado naDoca telhado={telhado} aoMudar={mudarTelhado} /> };
     return {
@@ -1277,6 +1326,17 @@ export function Construtor({
             </>
           ) : null}
         </div>
+        {ambEdificio.salas ? (
+          <button
+            type="button" onClick={irParaPiorSala} title="Ambiente do edifício: toque para ir à sala que mais precisa"
+            aria-label={`Ambiente do edifício: ${ambEdificio.estrelas} de 5 estrelas, ${ambEdificio.pontos} de 100. Ir à sala que mais precisa`}
+            className={cn(chip(false), "ml-1 inline-flex shrink-0 items-center gap-1.5 normal-case tracking-normal")}
+          >
+            <Smile className="h-4 w-4 text-amber-500" aria-hidden="true" />
+            <span className="hidden font-semibold lg:inline">Ambiente</span>
+            <span className="tabular-nums">{ambEdificio.pontos}</span>
+          </button>
+        ) : null}
         {papel === "equipa" ? (
           <div className="shrink-0 px-1 sm:px-2">
             <BotaoDesafios estado={desafios} aberto={desafiosAbertos} n={festa} aoAbrir={() => { setDesafiosAbertos((v) => !v); setMenuPiso(false); }} />
@@ -1315,6 +1375,7 @@ export function Construtor({
             <FalhaCena key={cena} aoTentar={() => setCena((n) => n + 1)}>
               <Suspense fallback={<p role="status" className="grid h-full place-items-center text-sm text-muted-foreground">A abrir o 3D…</p>}>
                 <CenaConstruir
+                  festaSala={festaSala}
                   piso={pisoVisto}
                   pisoAbaixo={nivel < 0 ? pisoDeCima : pisoDeBaixo}
                   deBaixo={pisoDeBaixo}
@@ -1479,7 +1540,7 @@ export function Construtor({
             <BarraTelhado telhado={telhado} aoMudar={mudarTelhado} />
           ) : salaSel && podeMexer(papel, "sala", "mudar") && !lateral ? (
             <div className="absolute inset-x-0 bottom-0 z-30 max-h-[40%] overflow-y-auto overscroll-contain border-t border-border bg-card sm:inset-x-auto sm:bottom-auto sm:right-16 sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-80 sm:border">
-              <PainelSala sala={salaSel} espacos={espacosDoPiso} ligados={espacosLigados} aoMudar={mudarOPiso} aoApagar={apagarSel} aoMobilar={papel === "equipa" ? mobilar : undefined} />
+              <PainelSala ambiente={ambientes.get(salaSel.id)} aoResolver={resolverFalta} sala={salaSel} espacos={espacosDoPiso} ligados={espacosLigados} aoMudar={mudarOPiso} aoApagar={apagarSel} aoMobilar={papel === "equipa" ? mobilar : undefined} />
             </div>
           ) : objSel ? (
             <Barra
