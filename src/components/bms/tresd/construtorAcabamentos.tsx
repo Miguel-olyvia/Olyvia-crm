@@ -1,0 +1,69 @@
+// BMLar Beta (21/12/2026): as barras dos acabamentos do modo «Construir» (como no jogo): a da ferramenta Pintar (tintas e padrões
+// das paredes, o chão das salas, a fachada toda) e a do telhado (a forma e a cor). Leve: não importa three.
+import { Home, PaintBucket } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ACABAMENTOS_PAREDE, CHAOS, FORMAS_TELHADO, TELHAS, type FormaTelhado, type IdAcab, type IdChao, type IdTelha, type TelhadoC } from "./regrasConstrucao";
+import { botaoAcao, chip, rotulo } from "./construtorEstilos";
+import { Amostras } from "./construtorPecas";
+
+/** O desenho de cada padrão na amostra (para se perceber o que é antes de pintar). */
+const FUNDO_PADRAO: Partial<Record<IdAcab, string>> = {
+  tijolo: "repeating-linear-gradient(0deg, #E9DCCB 0 2px, transparent 2px 9px), repeating-linear-gradient(90deg, #E9DCCB 0 2px, transparent 2px 14px), #B7664A",
+  pedra: "radial-gradient(circle at 30% 30%, #D6CEC0 0 28%, transparent 30%), radial-gradient(circle at 75% 70%, #CFC6B6 0 26%, transparent 28%), #9F9789",
+  madeira: "repeating-linear-gradient(90deg, #8E6438 0 1px, transparent 1px 6px), #B88A5B",
+  riscas: "repeating-linear-gradient(90deg, #C9D7EA 0 5px, #EEF3FA 5px 10px)",
+  flores: "radial-gradient(circle, #D9A48F 0 18%, transparent 20%) 0 0 / 10px 10px, #F6E9E3",
+  azulejo: "repeating-linear-gradient(0deg, #FFFFFF 0 1px, transparent 1px 8px), repeating-linear-gradient(90deg, #FFFFFF 0 1px, transparent 1px 8px), #BFDCE5",
+  betao: "radial-gradient(circle at 25% 25%, #7F7E79 0 6%, transparent 7%), radial-gradient(circle at 75% 75%, #7F7E79 0 6%, transparent 7%), #B3B2AC",
+};
+const OPCOES_PAREDE = ACABAMENTOS_PAREDE.map((a) => ({ ...a, fundo: FUNDO_PADRAO[a.id] }));
+
+export type ModoPintar = "paredes" | "chao";
+
+/** A barra da ferramenta Pintar: o que se pinta (paredes ou chão) e com quê; e a fachada toda de uma vez. */
+export function BarraPintar({ modo, aoModo, acab, aoAcab, chao, aoChao, aoFachada }: {
+  modo: ModoPintar; aoModo: (m: ModoPintar) => void;
+  acab: IdAcab; aoAcab: (a: IdAcab) => void;
+  chao: IdChao; aoChao: (c: IdChao) => void;
+  aoFachada: () => void;
+}) {
+  return (
+    <div role="group" aria-label="Pintar" className="absolute inset-x-0 bottom-0 z-30 max-h-[45%] overflow-y-auto overscroll-contain border-t border-border bg-card p-2 sm:inset-x-auto sm:bottom-auto sm:right-16 sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-80 sm:border sm:p-3">
+      <div className="flex items-center gap-1.5" role="group" aria-label="O que se pinta">
+        {(["paredes", "chao"] as const).map((m) => (
+          <button key={m} type="button" aria-pressed={modo === m} className={cn(chip(modo === m), "flex-1")} onClick={() => aoModo(m)}>{m === "paredes" ? "Paredes" : "Chão"}</button>
+        ))}
+      </div>
+      <div className="mt-2">
+        {modo === "paredes"
+          ? <Amostras nome="Tinta ou papel" opcoes={OPCOES_PAREDE} valor={acab} aoEscolher={aoAcab} />
+          : <Amostras nome="Chão" opcoes={CHAOS} valor={chao} aoEscolher={aoChao} />}
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {modo === "paredes" ? "Toque numa parede: pinta esse lado. Toque no chão de uma sala: pinta a sala toda por dentro." : "Toque no chão de uma sala para lhe pôr este chão."}
+      </p>
+      {modo === "paredes" ? (
+        <button type="button" className={cn(botaoAcao(), "mt-2 w-full")} onClick={aoFachada}>
+          <PaintBucket className="h-4 w-4" aria-hidden="true" />Pintar a fachada toda
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/** A barra do telhado (equipa, com o telhado à vista): a forma e a cor. */
+export function BarraTelhado({ telhado, aoMudar }: { telhado: TelhadoC; aoMudar: (t: TelhadoC) => void }) {
+  return (
+    <div role="group" aria-label="Telhado" className="absolute inset-x-0 bottom-0 z-30 max-h-[45%] overflow-y-auto overscroll-contain border-t border-border bg-card p-2 sm:inset-x-auto sm:bottom-auto sm:right-16 sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-80 sm:border sm:p-3">
+      <p className={cn(rotulo, "flex items-center gap-1.5")}><Home className="h-3.5 w-3.5" aria-hidden="true" />Telhado</p>
+      <div className="mt-1 flex flex-wrap gap-1.5" role="group" aria-label="Forma do telhado">
+        {FORMAS_TELHADO.map((f) => (
+          <button key={f.id} type="button" aria-pressed={telhado.forma === f.id} className={cn(chip(telhado.forma === f.id), "px-2.5 normal-case tracking-normal")} onClick={() => aoMudar({ ...telhado, forma: f.id as FormaTelhado })}>{f.nome}</button>
+        ))}
+      </div>
+      <div className="mt-2">
+        <Amostras nome="Cor" opcoes={TELHAS} valor={telhado.cor} aoEscolher={(cor: IdTelha) => aoMudar({ ...telhado, cor })} />
+      </div>
+    </div>
+  );
+}

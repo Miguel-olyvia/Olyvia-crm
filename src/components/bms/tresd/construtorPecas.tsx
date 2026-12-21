@@ -19,7 +19,8 @@ export function IconeParedes({ modo }: { modo: ModoParedes }) {
 
 /** Uma fila de amostras de cor (tinta das paredes, chão): botões quadrados de 44 px, com o nome para quem não vê a cor. */
 export function Amostras<T extends string>({ nome, opcoes, valor, aoEscolher }: {
-  nome: string; opcoes: readonly { id: T; nome: string; cor: string }[]; valor: T; aoEscolher: (id: T) => void;
+  /** `fundo`: o desenho da amostra (um padrão em CSS), em vez da cor lisa. */
+  nome: string; opcoes: readonly { id: T; nome: string; cor: string; fundo?: string }[]; valor: T; aoEscolher: (id: T) => void;
 }) {
   return (
     <div role="group" aria-label={nome}>
@@ -30,7 +31,7 @@ export function Amostras<T extends string>({ nome, opcoes, valor, aoEscolher }: 
             key={o.id} type="button" aria-label={`${nome}: ${o.nome}`} aria-pressed={valor === o.id} title={o.nome} onClick={() => aoEscolher(o.id)}
             className={cn("h-11 w-11 shrink-0 border-2 p-1 transition-transform active:scale-90 motion-reduce:transition-none", foco, valor === o.id ? "border-primary" : "border-transparent hover:border-foreground/40")}
           >
-            <span className="block h-full w-full border border-foreground/25" style={{ background: o.cor }} aria-hidden="true" />
+            <span className="block h-full w-full border border-foreground/25" style={{ background: o.fundo ?? o.cor }} aria-hidden="true" />
           </button>
         ))}
       </div>

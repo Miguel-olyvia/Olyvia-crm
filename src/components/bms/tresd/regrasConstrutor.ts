@@ -14,12 +14,19 @@ import {
 
 /** Quem está a usar o editor: a equipa da BMG (constrói tudo) ou o cliente (decora e arruma; especificação 20.2). */
 export type Papel = "equipa" | "cliente";
-export type Ferramenta = "mao" | "sala" | "parede" | "porta" | "janela" | "objeto" | "escadas" | "apagar";
-/** As ferramentas de cada papel, pela ordem da barra (e das teclas 1 a 8). */
+export type Ferramenta = "mao" | "sala" | "parede" | "porta" | "janela" | "objeto" | "escadas" | "pintar" | "apagar";
+/**
+ * As ferramentas de cada papel, pela ordem da barra (e das teclas 1 a 8). A porta e a janela partilham um botão («Portas e
+ * janelas»: escolhe-se uma ou outra na barra que abre), para caberem oito botões de 44 px num telemóvel.
+ */
 export const FERRAMENTAS_DO_PAPEL: Record<Papel, readonly Ferramenta[]> = {
-  equipa: ["mao", "sala", "parede", "porta", "janela", "objeto", "escadas", "apagar"],
+  equipa: ["mao", "sala", "parede", "porta", "objeto", "escadas", "pintar", "apagar"],
   cliente: ["mao", "objeto", "apagar"],
 };
+/** O botão da barra de uma ferramenta (a janela usa o da porta). */
+export const botaoDaFerramenta = (f: Ferramenta): Ferramenta => (f === "janela" ? "porta" : f);
+/** Se o papel pode usar a ferramenta (a janela vem com a porta). */
+export const temFerramenta = (papel: Papel, f: Ferramenta): boolean => FERRAMENTAS_DO_PAPEL[papel].includes(botaoDaFerramenta(f));
 export type AcaoItem = "escolher" | "criar" | "mover" | "rodar" | "duplicar" | "apagar" | "mudar";
 /** O que se pode querer mexer: um item do piso ou o próprio piso (juntar, copiar, tirar). */
 export type AlvoItem = TipoItem | "piso";
@@ -71,6 +78,8 @@ export function soMudouOPermitido(inicial: Construcao, nova: Construcao): boolea
   if (inicial.pisos.length !== nova.pisos.length) return false;
   const porNivel = new Map(nova.pisos.map((p) => [p.nivel, p]));
   if (porNivel.size !== nova.pisos.length) return false;
+  // o telhado e a fachada são da equipa
+  if (JSON.stringify(inicial.telhado ?? null) !== JSON.stringify(nova.telhado ?? null) || (inicial.fachada ?? null) !== (nova.fachada ?? null)) return false;
   return inicial.pisos.every((a) => {
     const b = porNivel.get(a.nivel);
     return !!b && mesmasPecas(a.salas, b.salas) && mesmasPecas(a.paredes, b.paredes) && mesmasPecas(a.aberturas, b.aberturas) && mesmasPecas(a.ligacoes, b.ligacoes);
@@ -79,11 +88,11 @@ export function soMudouOPermitido(inicial: Construcao, nova: Construcao): boolea
 
 // ---------------------------------------------------------------------------------------------------------------- salas
 
-/** Pinta as paredes de uma sala (devolve o mesmo piso se já era essa a tinta). */
+/** Pinta as paredes de uma sala por dentro, todas (as faces pintadas à parte voltam à tinta). Devolve o mesmo piso se nada muda. */
 export function pintarSala(p: PisoC, id: string, tinta: IdTinta): PisoC {
   const s = p.salas.find((i) => i.id === id);
-  if (!s || (s.tinta ?? TINTA_POR_OMISSAO) === tinta) return p;
-  return { ...p, salas: p.salas.map((i) => (i.id === id ? { ...i, tinta } : i)) };
+  if (!s || ((s.tinta ?? TINTA_POR_OMISSAO) === tinta && !s.dentro)) return p;
+  return { ...p, salas: p.salas.map((i) => { if (i.id !== id) return i; const { dentro: _d, ...resto } = i; return { ...resto, tinta }; }) };
 }
 
 // ---------------------------------------------------------------------------------------------------------------- ocupantes
@@ -298,6 +307,7 @@ export function dicaDoMomento(m: Momento): string {
     case "janela": return "Toque numa parede para pôr uma janela.";
     case "objeto": return m.naMao ? "Toque ou arraste no chão para pousar. Verde cabe, vermelho não." : "Escolha um objeto no catálogo.";
     case "escadas": return "Toque no chão para pousar. A ligação sobe para o piso de cima.";
+    case "pintar": return "Escolha a tinta e toque numa parede. No chão de uma sala, pinta a sala toda.";
     case "apagar": return m.papel === "cliente" ? "Toque no objeto que quer tirar." : "Toque no que quer tirar.";
     default:
       if (m.sel === "objeto" || m.sel === "ativo" || m.sel === "ligacao") return "Arraste para mudar de sítio. Rode com o botão.";

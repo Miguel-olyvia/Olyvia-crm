@@ -13,12 +13,12 @@ import { Suspense, memo, useEffect, useLayoutEffect, useMemo, useRef, type React
 import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import { Y_CHAO, anguloDaAbertura, chaoDoPiso, geometriasDoChao, malhaDasLajes, malhaDasLigacoes, malhasDasParedes } from "./construir3d";
+import { Y_CHAO, anguloDaAbertura, chaoDoPiso, geometriasDoChao, malhaDasLajes, malhaDasLigacoes, malhasDasParedes, malhasDoTelhado } from "./construir3d";
 import { ALTURA_FIGURA, OMBRO, pecasDaFigura, pecasDoAtivo, pecasDoBraco, semMovimento, type PecaDesenho } from "./desenhos";
 import { geometriaDaMoldura, geometriaDoModelo, libertarModelo, type GeometriasModelo } from "./geometrias";
 import {
-  ALT_PAREDE, LARGURA_ABERTURA, corDoChao, modeloDoAtivo, modeloPorId, pegadaDaLigacao,
-  type IdChao, type ItemRef, type LigacaoC, type ObjetoC, type PisoC, type Ret,
+  ALT_PAREDE, ALTURAS_PAREDE, LARGURA_ABERTURA, TELHADO_POR_OMISSAO, corDoChao, modeloDoAtivo, modeloPorId, pegadaDaLigacao,
+  type IdAcab, type IdChao, type IdPadrao, type ItemRef, type LigacaoC, type ObjetoC, type PisoC, type Ret, type TelhadoC,
 } from "./regrasConstrucao";
 import { VIDRO, encostarEtiqueta, type ColocacaoAtivo } from "./regrasPlanta";
 import { criarTexturas } from "./texturas";
@@ -143,6 +143,22 @@ export function useRecursos() {
       }
       return m;
     };
+    // as paredes com padrão (tijolo, pedra, papel...): a textura do padrão, com a cor dos vértices por cima (o realce azul)
+    const parede = (id: IdPadrao, translucido = false) => {
+      const chave = `parede:${id}|${translucido ? 1 : 0}`;
+      let m = chaos.get(chave);
+      if (!m) {
+        m = std("#FFFFFF", { ...comCor, map: tex.parede(id), roughness: 0.9, ...(translucido ? { transparent: true, opacity: VIDRO.paredes, depthWrite: false } : {}) });
+        chaos.set(chave, m);
+      }
+      return m;
+    };
+    // o telhado: as telhas em cinzento, com a cor do telhado nos vértices (vê-se dos dois lados: o beiral por baixo)
+    const telhado = () => {
+      let m = chaos.get("telhado");
+      if (!m) { m = std("#FFFFFF", { ...comCor, map: tex.telhas(), roughness: 0.78, side: THREE.DoubleSide }); chaos.set("telhado", m); }
+      return m;
+    };
     // as geometrias fundidas: uma vez por modelo do catálogo e por desenho feito aqui (pessoas, equipamentos sem modelo)
     const fundidas = new Map<string, GeometriasModelo | null>();
     const desenho = (chave: string, pecas: () => readonly PecaDesenho[], semPesoNoChao = false): GeometriasModelo | null => {
@@ -157,7 +173,7 @@ export function useRecursos() {
       const m = modeloPorId(id);
       return m ? desenho(`modelo:${m.id}`, () => m.pecas) : null;
     };
-    return { mat, geo, cor, cores, chao, chaos, modelo, desenho, fundidas, tex };
+    return { mat, geo, cor, cores, chao, chaos, parede, telhado, modelo, desenho, fundidas, tex };
   }, []);
   useEffect(() => () => {
     Object.values(r.mat).forEach((m) => m.dispose());
@@ -461,6 +477,7 @@ export function ContornoChao({ x0, z0, x1, z1, y, material }: { x0: number; z0: 
 }
 
 const SEM_BURACOS: readonly Ret[] = [];
+const ALTURA_PAREDE_INTEIRA = ALTURAS_PAREDE.cima;
 const SEM_LIGACOES: readonly LigacaoC[] = [];
 
 /**
@@ -469,12 +486,18 @@ const SEM_LIGACOES: readonly LigacaoC[] = [];
  * os elevadores, e os objetos.
  *  - `vidro`: piso translúcido (vista «Todos», com outro piso por baixo);
  *  - `alt`: a altura a que as paredes se mostram: 0,15 «em baixo» (só o rasto e a marca das portas e janelas), 1,3 «a meio»
- *    (cortadas, por omissão) e 2,6 «em cima» (inteiras, com a padieira por cima dos vãos);
+ *    (cortadas, por omissão) e 2,8 «em cima» (inteiras, até à laje do piso de cima, com a padieira por cima dos vãos);
+ *  - `fachada`, `zonasTelhado` e `estiloTelhado`: o acabamento de fora e o telhado (com as paredes inteiras);
  *  - `buracos`: os buracos no chão (a pegada das escadas e dos elevadores do piso de baixo: regrasConstrucao.buracosDoPiso);
  *  - `alturaPiso`: até onde sobem as escadas (a distância ao piso de cima; 3 m por omissão).
  */
-export function PisoConstruido({ r, piso, y, vidro = false, sel = null, salaSel = null, alt = ALT_PAREDE, escondido = null, buracos = SEM_BURACOS, alturaPiso = 3, nasceu = null }: {
+export function PisoConstruido({ r, piso, y, vidro = false, sel = null, salaSel = null, alt = ALT_PAREDE, escondido = null, buracos = SEM_BURACOS, alturaPiso = 3, nasceu = null, fachada = null, zonasTelhado = null, estiloTelhado = TELHADO_POR_OMISSAO }: {
   r: Recursos; piso: PisoC; y: number; vidro?: boolean;
+  /** O acabamento de fora das paredes que não têm o seu (Construcao.fachada). */
+  fachada?: IdAcab | null;
+  /** O que deste piso leva telhado (regrasAcabamentos.zonasATelhar; só se desenha com as paredes inteiras). Sem isto, não há telhado. */
+  zonasTelhado?: readonly Ret[] | null;
+  estiloTelhado?: TelhadoC;
   /** O item escolhido no modo «Construir» (fica realçado a azul). */
   sel?: ItemRef | null;
   /** A sala a realçar (na ficha: a do ativo «espaço» escolhido). */
@@ -500,14 +523,22 @@ export function PisoConstruido({ r, piso, y, vidro = false, sel = null, salaSel 
   const lajes = useMemo(() => malhaDasLajes(chao), [chao]);
   const chaos = useMemo(() => geometriasDoChao(chao), [chao]);
   const muros = useMemo(
-    () => malhasDasParedes({ salas, paredes, aberturas }, alt, { salas: [salaEscolhida, salaSel], parede: paredeEscolhida }),
-    [salas, paredes, aberturas, alt, salaEscolhida, salaSel, paredeEscolhida],
+    () => malhasDasParedes({ salas, paredes, aberturas }, alt, { salas: [salaEscolhida, salaSel], parede: paredeEscolhida }, fachada),
+    [salas, paredes, aberturas, alt, salaEscolhida, salaSel, paredeEscolhida, fachada],
   );
   const sobe = useMemo(() => malhaDasLigacoes(ligacoes, alturaPiso, alt, ligacaoEscolhida), [ligacoes, alturaPiso, alt, ligacaoEscolhida]);
+  // o telhado assenta no cimo das paredes: só com as paredes inteiras (e não num piso de vidro)
+  const comTelhado = !!zonasTelhado?.length && !vidro && alt >= ALTURA_PAREDE_INTEIRA - 0.01;
+  const { forma: formaTelhado, cor: corTelhado } = estiloTelhado;
+  const cobertura = useMemo(
+    () => (comTelhado && zonasTelhado ? malhasDoTelhado(zonasTelhado, { forma: formaTelhado, cor: corTelhado }, alt, fachada) : null),
+    [comTelhado, zonasTelhado, formaTelhado, corTelhado, alt, fachada],
+  );
   useLibertar(lajes, (g) => g?.dispose());
   useLibertar(chaos, (l) => l.forEach((c) => c.geo.dispose()));
-  useLibertar(muros, (m) => { m.opaca?.dispose(); m.vidro?.dispose(); });
+  useLibertar(muros, (m) => { m.opaca?.dispose(); m.vidro?.dispose(); m.padroes.forEach((p) => p.geo.dispose()); });
   useLibertar(sobe, (g) => g?.dispose());
+  useLibertar(cobertura, (c) => { c?.telhas?.dispose(); c?.resto?.dispose(); });
   const anguloAbertura = useMemo(
     () => (aberturaEscolhida ? anguloDaAbertura({ salas, paredes, aberturas }, aberturaEscolhida) : 0),
     [aberturaEscolhida, salas, paredes, aberturas],
@@ -523,8 +554,11 @@ export function PisoConstruido({ r, piso, y, vidro = false, sel = null, salaSel 
       {lajes ? <mesh geometry={lajes} material={vidro ? r.mat.lajesVidro : r.mat.paredes} castShadow={!vidro} receiveShadow={!vidro} /> : null}
       {chaos.map((c) => <mesh key={c.id} geometry={c.geo} material={r.chao(c.id, vidro)} receiveShadow={!vidro} />)}
       {muros.opaca ? <mesh geometry={muros.opaca} material={vidro ? r.mat.paredesVidro : r.mat.paredes} castShadow={!vidro} receiveShadow={!vidro} /> : null}
+      {muros.padroes.map((p) => <mesh key={p.id} geometry={p.geo} material={r.parede(p.id, vidro)} castShadow={!vidro} receiveShadow={!vidro} />)}
       {muros.vidro ? <mesh geometry={muros.vidro} material={r.mat.janela} renderOrder={2} /> : null}
       {sobe ? <mesh geometry={sobe} material={r.mat.paredes} castShadow receiveShadow /> : null}
+      {cobertura?.telhas ? <mesh geometry={cobertura.telhas} material={r.telhado()} castShadow receiveShadow /> : null}
+      {cobertura?.resto ? <mesh geometry={cobertura.resto} material={r.mat.paredes} castShadow receiveShadow /> : null}
 
       {salas.map((s) => (s.id === salaEscolhida || s.id === salaSel ? (
         <group key={s.id}>

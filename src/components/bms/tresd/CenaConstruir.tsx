@@ -14,15 +14,17 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefO
 import { Canvas, useThree } from "@react-three/fiber";
 import { OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
-import { anguloDaAbertura, malhaDasLigacoes } from "./construir3d";
+import { ESP_DESENHO, anguloDaAbertura, malhaDasLigacoes } from "./construir3d";
 import { Malha } from "./geometrias";
 import { Y_RELVADO } from "./Ambiente";
 import { Ambiente, Caixa, ContornoChao, Etiqueta, FormaEquipamento, Marcador, Moldura, ObjetoGenerico, PisoConstruido, useRecursos, type Recursos } from "./pecas3d";
 import {
   ALTURAS_PAREDE, ESP_PAREDE, LARGURA_ABERTURA, MEDIDAS_LIGACAO, alvosDasLigacoes, alvosDosObjetos, ancoraDoItem, encaixar, encaixarAbertura, escolherItem, medidasDaSala,
   modeloDoAtivo, modeloPorId, pegadaDaLigacao, pegadaDoObjeto, pontasDaParede, pontoNoChao, projetar, paredeMaisProxima,
-  type CaixaAlvo, type ItemRef, type LigacaoC, type Limites, type ModoParedes, type Ocupante, type PisoC, type Raio, type Ret, type Rot, type TipoLigacao,
+  limitesDaConstrucao,
+  type CaixaAlvo, type IdAcab, type ItemRef, type LigacaoC, type Limites, type ModoParedes, type Ocupante, type PisoC, type Raio, type Ret, type Rot, type TelhadoC, type TipoLigacao,
 } from "./regrasConstrucao";
+import { faceNoRaio, ladosDaSala, type FaceParede } from "./regrasAcabamentos";
 import { ondePousa, pegadaDoAtivo, type Ferramenta, type NaMao } from "./regrasConstrutor";
 import { OLHAR_PISO, distanciaParaPiso, type ColocacaoAtivo } from "./regrasPlanta";
 
@@ -53,8 +55,11 @@ export interface EquipamentoAEspera {
   rot: Rot;
 }
 
-/** Um andar por baixo do que se está a construir: desenha-se inteiro, `y` metros abaixo (o edifício todo, como no jogo). */
-export interface AndarAbaixo { piso: PisoC; y: number; ativos: readonly AtivoNoPiso[]; buracos: readonly Ret[] }
+/**
+ * Um andar por baixo do que se está a construir (ou por cima, com o telhado à vista): desenha-se inteiro, `y` metros abaixo ou
+ * acima (o edifício todo, como no jogo). `zonas`: o que leva telhado (regrasAcabamentos.zonasATelhar).
+ */
+export interface AndarAbaixo { piso: PisoC; y: number; ativos: readonly AtivoNoPiso[]; buracos: readonly Ret[]; zonas: readonly Ret[] }
 
 export interface CenaConstruirProps {
   piso: PisoC;
@@ -108,6 +113,21 @@ export interface CenaConstruirProps {
   aoPairar?: (item: ItemRef | null) => void;
   /** Os andares por baixo deste, do mais baixo (o rés-do-chão) para cima: o relvado fica ao nível do primeiro. */
   andaresAbaixo?: readonly AndarAbaixo[];
+  /** Os andares por cima deste: só se desenham com o telhado à vista. */
+  andaresAcima?: readonly AndarAbaixo[];
+  /** O que deste piso leva telhado. */
+  zonasDoPiso?: readonly Ret[];
+  /** O estilo do telhado e o acabamento da fachada (de todo o edifício). */
+  telhado: TelhadoC;
+  fachada?: IdAcab | null;
+  /** Ver o edifício por fora: as paredes inteiras, os andares de cima e os telhados. */
+  verTelhado?: boolean;
+  /** Ferramenta Pintar: um toque numa face de parede (ou, sem face, no chão: o ponto). */
+  aoPintar?: (face: FaceParede | null, ponto: { x: number; z: number } | null) => void;
+  /** Ferramenta Pintar, com o rato: a face debaixo dele (para a marcar antes de pintar). */
+  aoPairarFace?: (face: FaceParede | null) => void;
+  /** A face marcada (debaixo do rato, com a ferramenta Pintar). */
+  faceMarcada?: FaceParede | null;
 }
 
 const ARRASTO_PX = 8;
@@ -202,6 +222,33 @@ function RealceApagar({ r, item, piso, ativos, alt }: { r: Recursos; item: ItemR
     </group>
   );
 }
+
+/** A face de parede debaixo do rato (ferramenta Pintar): uma película verde encostada a ela, do lado que se vai pintar. */
+function RealceFace({ r, face, piso, alt }: { r: Recursos; face: FaceParede; piso: PisoC; alt: number }) {
+  const onde = useMemo(() => {
+    let seg: { x1: number; z1: number; x2: number; z2: number } | undefined, lado = 1;
+    if (face.tipo === "sala") {
+      const s = piso.salas.find((i) => i.id === face.salaId);
+      seg = s ? ladosDaSala(s)[face.lado] : undefined;
+      lado = face.dentro ? 1 : -1;
+    } else {
+      seg = piso.paredes.find((w) => w.id === face.paredeId);
+      lado = face.face === 0 ? 1 : -1;
+    }
+    if (!seg) return null;
+    const dx = seg.x2 - seg.x1, dz = seg.z2 - seg.z1, comp = Math.hypot(dx, dz);
+    if (comp < 0.05) return null;
+    const d = lado * (ESP_DESENHO / 2 + 0.015);
+    return { x: (seg.x1 + seg.x2) / 2 + (-dz / comp) * d, z: (seg.z1 + seg.z2) / 2 + (dx / comp) * d, comp, ang: Math.atan2(dz, dx) };
+  }, [face, piso]);
+  if (!onde) return null;
+  return <mesh geometry={r.geo.caixa} material={r.mat.fantasma} position={[onde.x, 0.01, onde.z]} rotation={[0, -onde.ang, 0]} scale={[onde.comp, alt, 0.02]} renderOrder={7} />;
+}
+
+/** A altura das paredes que se veem (com o telhado à vista, inteiras). */
+/** A altura a que as paredes se veem: inteiras com o telhado; a pintar, nunca rasteiras (não se via o que se pinta). */
+const alturaVista = (p: Pick<CenaConstruirProps, "paredes" | "verTelhado" | "ferramenta">) =>
+  p.verTelhado ? ALTURAS_PAREDE.cima : p.ferramenta === "pintar" && p.paredes === "baixo" ? ALTURAS_PAREDE.meio : ALTURAS_PAREDE[p.paredes] ?? ALTURAS_PAREDE.meio;
 
 /**
  * Com uma gaveta por cima da parte de baixo da cena (o catálogo no telemóvel), a imagem sobe metade do que fica tapado: o
@@ -378,7 +425,7 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
   const atuais = props.vivos;
   /** Muda o ponto do fantasma do que está na mão (NaMao3D regista-se aqui). */
   const fantasmaEm = useRef<(p: Ponto | null) => void>(() => {});
-  const alt = ALTURAS_PAREDE[props.paredes] ?? ALTURAS_PAREDE.meio;
+  const alt = alturaVista(props);
   /** A altura a que se mostram as pré-visualizações e as etiquetas (com as paredes em baixo não ficam rasteiras). */
   const altVer = Math.max(alt, 0.6);
   // os equipamentos à espera da BMG: translúcidos, com as cores do modelo
@@ -406,7 +453,8 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
       | { tipo: "desenho"; id: number; qual: "sala" | "parede"; a: Ponto; b: Ponto; px: number; py: number; mexeu: boolean }
       | { tipo: "arrasto"; id: number; item: ItemRef; ancora: Ponto; inicio: Ponto; ultimo: Ponto; px: number; py: number; mexeu: boolean }
       | { tipo: "pousar"; id: number; ponto: Ponto | null; px: number; py: number; longe: number }
-      | { tipo: "toque"; id: number; ponto: Ponto; item: ItemRef | null; px: number; py: number };
+      | { tipo: "toque"; id: number; ponto: Ponto; item: ItemRef | null; px: number; py: number }
+      | { tipo: "pintar"; id: number; face: FaceParede | null; ponto: Ponto | null; px: number; py: number };
     let gesto: Gesto | null = null;
     /** O botão direito carregado sem arrastar roda o que está na mão (arrastado, desliza a câmara). */
     let direito: { id: number; px: number; py: number } | null = null;
@@ -448,6 +496,11 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
         fantasmaEm.current(chao);
         return;
       }
+      if (p.ferramenta === "pintar") {
+        // pinta-se ao levantar o dedo sem o ter arrastado (arrastar roda a câmara)
+        gesto = { tipo: "pintar", face: faceNoRaio(p.piso, raio, Math.max(alturaVista(p), 0.6)), ponto: chao, ...base };
+        return;
+      }
       if (!chao) return;
       if (p.ferramenta === "sala" || p.ferramenta === "parede") {
         gesto = { tipo: "desenho", qual: p.ferramenta, a: chao, b: chao, mexeu: false, ...base };
@@ -475,6 +528,7 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
         if (ev.pointerType === "mouse" && ev.buttons === 0 && ev.target instanceof Node && moldura.contains(ev.target)) {
           if (p.mao) fantasmaEm.current(pontoNoChao(ler(ev.clientX, ev.clientY)));
           else if (p.ferramenta === "porta" || p.ferramenta === "janela") setPaira(pontoNoChao(ler(ev.clientX, ev.clientY)));
+          else if (p.ferramenta === "pintar" && p.aoPairarFace) p.aoPairarFace(faceNoRaio(p.piso, ler(ev.clientX, ev.clientY), Math.max(alturaVista(p), 0.6)));
           else if (p.ferramenta === "apagar" && p.aoPairar) p.aoPairar(escolherItem(p.piso, [...alvosDosObjetos(p.piso), ...alvosDosAtivos(p.ativos), ...alvosDasLigacoes(p.piso)], ler(ev.clientX, ev.clientY)));
         }
         return;
@@ -482,7 +536,7 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
       if (ev.pointerId !== gesto.id) return;
       const distancia = Math.hypot(ev.clientX - gesto.px, ev.clientY - gesto.py);
       const longe = distancia > ARRASTO_PX;
-      if (gesto.tipo === "toque") return;
+      if (gesto.tipo === "toque" || gesto.tipo === "pintar") return;
       if (gesto.tipo === "pousar") {
         // o fantasma sobe para cima do dedo à medida que o dedo se afasta de onde tocou (e não volta a descer)
         gesto.longe = Math.max(gesto.longe, distancia);
@@ -522,6 +576,10 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
         if (ev.type !== "pointercancel" && g.ponto) p.aoPousar(g.ponto);
         return;
       }
+      if (g.tipo === "pintar") {
+        if (ev.type !== "pointercancel" && Math.hypot(ev.clientX - g.px, ev.clientY - g.py) <= ARRASTO_PX) p.aoPintar?.(g.face, g.ponto);
+        return;
+      }
       if (ev.type === "pointercancel") { if (g.tipo === "arrasto" && g.mexeu) p.aoArrastar("cancelar", g.item, g.ancora.x, g.ancora.z); return; }
       if (g.tipo === "desenho") {
         if (!g.mexeu) return;
@@ -538,6 +596,7 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
     const sai = (ev: PointerEvent) => {
       setPaira(null);
       if (ev.pointerType === "mouse" && !gesto) atuais.current.aoPairar?.(null);
+      if (ev.pointerType === "mouse" && !gesto) atuais.current.aoPairarFace?.(null);
       if (ev.pointerType === "mouse" && !gesto) fantasmaEm.current(null);
     };
     // a roda do rato com Shift roda o que está na mão ou escolhido (sem Shift, aproxima e afasta a câmara)
@@ -585,6 +644,15 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
   const compParede = paredePrevia ? projetar(paredePrevia, paredePrevia.x2, paredePrevia.z2).comp : 0;
   const salaSel = sel?.tipo === "sala" ? piso.salas.find((s) => s.id === sel.id) : undefined;
   const andares = props.andaresAbaixo ?? SEM_ANDARES;
+  const acima = props.verTelhado ? props.andaresAcima ?? SEM_ANDARES : SEM_ANDARES;
+  // Num andar de cima, a grelha fica só por cima do edifício (sem folga): espalhada pela área toda, riscava o relvado e a fachada
+  // lá em baixo.
+  const areaGrelha = useMemo<Limites>(() => {
+    const deBaixo = andares[andares.length - 1]?.piso;
+    if (!deBaixo) return area;
+    const l = limitesDaConstrucao({ v: 1, pisos: [deBaixo, piso] });
+    return l ? { minX: Math.floor(l.minX), minZ: Math.floor(l.minZ), maxX: Math.ceil(l.maxX), maxZ: Math.ceil(l.maxZ) } : area;
+  }, [andares, piso, area]);
   /** O relvado: ao nível do andar mais baixo à vista (o rés-do-chão), ou deste piso. */
   const yChao = andares[0]?.y ?? 0;
   // as escadas e os elevadores do piso de baixo: abrem o chão deste piso (os buracos) e vê-se onde chegam
@@ -610,21 +678,28 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
     <>
       {/* aspeto de jogo: o céu, o sol com sombras e o relvado (Ambiente.tsx) em vez do fundo liso e das luzes */}
       <Ambiente area={area} altura={5 - yChao} yChao={yChao + Y_RELVADO} />
-      {andares.map((a) => (
+      {[...andares, ...acima].map((a) => (
         <group key={a.piso.nivel}>
-          <PisoConstruido r={r} piso={a.piso} y={a.y} alt={ALTURAS_PAREDE.cima} buracos={a.buracos} />
+          <PisoConstruido r={r} piso={a.piso} y={a.y} alt={ALTURAS_PAREDE.cima} buracos={a.buracos} fachada={props.fachada ?? null} zonasTelhado={a.zonas} estiloTelhado={props.telhado} />
           {a.ativos.map((q) => <FormaEquipamento key={q.id} r={r} c={q.c} x={q.x} b={a.y + q.c.y} z={q.z} sel={false} rot={q.rot ?? 0} />)}
         </group>
       ))}
 
-      <Grelha area={area} material={r.mat.linhaSuave} forte={r.mat.linhaForte} />
-      {(pisoAbaixo?.salas ?? []).map((s) => (
+      {/* a ver o edifício por fora, sem grelha (riscava as fachadas) */}
+      {props.verTelhado ? null : <Grelha area={areaGrelha} material={r.mat.linhaSuave} forte={r.mat.linhaForte} />}
+      {/* o contorno das salas do piso de referência: numa cave (o de cima não se vê); por cima do rés-do-chão o edifício já se vê inteiro */}
+      {(andares.length ? [] : pisoAbaixo?.salas ?? []).map((s) => (
         <ContornoChao key={s.id} x0={s.x} z0={s.z} x1={s.x + s.larg} z1={s.z + s.prof} y={-0.008} material={r.mat.linhaPisoAbaixo} />
       ))}
 
-      <PisoConstruido r={r} piso={piso} y={0} sel={arrasto ? null : sel} alt={alt} buracos={buracos} escondido={objArrastado?.id ?? null} nasceu={props.nasceu ?? null} />
+      <PisoConstruido
+        r={r} piso={piso} y={0} sel={arrasto ? null : sel} alt={alt} buracos={buracos} escondido={objArrastado?.id ?? null} nasceu={props.nasceu ?? null}
+        fachada={props.fachada ?? null} zonasTelhado={props.verTelhado ? props.zonasDoPiso : null} estiloTelhado={props.telhado}
+      />
+      {props.faceMarcada && ferramenta === "pintar" ? <RealceFace r={r} face={props.faceMarcada} piso={piso} alt={alt} /> : null}
       {chegadas.length ? <ChegadasDeBaixo r={r} ligacoes={chegadas} proprias={piso.ligacoes ?? []} alt={alt} /> : null}
-      {piso.salas.map((s) => (
+      {/* por fora, com o telhado, os nomes das salas ficavam a flutuar por cima das fachadas: só o da sala escolhida */}
+      {piso.salas.filter((s) => !props.verTelhado || salaSel?.id === s.id).map((s) => (
         <Etiqueta key={s.id} x={s.x + s.larg / 2} y={altVer + 0.35} z={s.z + s.prof / 2} destaque={salaSel?.id === s.id}>
           <span className="block whitespace-nowrap font-semibold">{s.nome}</span>
           {salaSel?.id === s.id ? <span className="block whitespace-nowrap text-muted-foreground">{medidasDaSala(s.larg, s.prof)}</span> : null}

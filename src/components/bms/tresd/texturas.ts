@@ -3,7 +3,7 @@
 // Cada cena tem as suas (criarTexturas, dentro de useRecursos), feitas quando são precisas e libertadas ao desmontar.
 // As texturas repetem-se sem costura; quem as usa dá as coordenadas em metros a dividir por LADRILHO (uma repetição).
 import * as THREE from "three";
-import { corDoChao, type IdChao } from "./regrasConstrucao";
+import { corDoAcabamento, corDoChao, type IdChao, type IdPadrao } from "./regrasConstrucao";
 
 /** Os metros que uma repetição da textura cobre, por acabamento. */
 export const LADRILHO: Record<IdChao, number> = { madeira: 2.4, mosaico: 1.2, alcatifa: 1.5, cimento: 4, azulejo: 0.8, relva: 3 };
@@ -191,6 +191,137 @@ function relva(c: Pincel, T: number, base: Rgb, flores: boolean) {
   }
 }
 
+// ---------------------------------------------------------------------------------------------------------------- paredes e telhado
+
+function tijolo(c: Pincel, T: number, base: Rgb) {
+  const r = acaso(83);
+  const filas = 10, h = T / filas, porFila = 4, w = T / porFila, junta = Math.max(2, T / 128);
+  c.fillStyle = css(misturar(base, [236, 228, 214], 0.7)); // a argamassa
+  c.fillRect(0, 0, T, T);
+  for (let f = 0; f < filas; f++) {
+    const desvio = f % 2 ? w / 2 : 0;
+    for (let k = -1; k <= porFila; k++) {
+      const x = k * w + desvio + junta / 2, y = f * h + junta / 2;
+      const cor = tom(misturar(base, [150, 70, 50], r() * 0.3), 0.88 + r() * 0.22);
+      c.fillStyle = css(cor);
+      c.fillRect(x, y, w - junta, h - junta);
+      c.fillStyle = css(tom(cor, 1.12), 0.5);
+      c.fillRect(x, y, w - junta, Math.max(1, h * 0.14)); // a aresta de cima, mais clara
+    }
+  }
+  grao(c, T, r, 2500, base, 0.25);
+}
+
+function pedra(c: Pincel, T: number, base: Rgb) {
+  const r = acaso(97);
+  c.fillStyle = css(tom(base, 0.7));
+  c.fillRect(0, 0, T, T);
+  const filas = 6, h = T / filas;
+  for (let f = 0; f < filas; f++) {
+    let x = (f % 2) * h * 0.6;
+    const fim = x + T;
+    while (x < fim - 4) {
+      const w = Math.min(fim - x, h * (0.9 + r() * 1.1)), cor = tom(misturar(base, [214, 204, 186], r() * 0.5), 0.86 + r() * 0.24);
+      semCostura(T, (dx, dy) => {
+        c.fillStyle = css(cor);
+        c.beginPath();
+        c.roundRect(x + dx + 2, f * h + dy + 2, w - 4, h - 4, h * 0.22);
+        c.fill();
+      });
+      x += w;
+    }
+  }
+  grao(c, T, r, 3500, base, 0.3);
+}
+
+function ripado(c: Pincel, T: number, base: Rgb) {
+  const r = acaso(101);
+  const n = 8, w = T / n;
+  for (let i = 0; i < n; i++) {
+    const cor = tom(misturar(base, [210, 170, 120], r() * 0.25), 0.9 + r() * 0.16);
+    c.fillStyle = css(cor);
+    c.fillRect(i * w, 0, w, T);
+    for (let v = 0; v < 6; v++) { c.fillStyle = css(tom(cor, r() < 0.5 ? 0.9 : 1.08), 0.35); c.fillRect(i * w + 2 + r() * (w - 6), 0, 1, T); }
+    c.fillStyle = css(tom(base, 0.6), 0.8);
+    c.fillRect(i * w, 0, Math.max(2, T / 200), T); // a junta entre ripas
+  }
+}
+
+function riscas(c: Pincel, T: number, base: Rgb) {
+  const n = 6, w = T / n;
+  const clara = misturar(base, [255, 255, 255], 0.55);
+  for (let i = 0; i < n; i++) {
+    c.fillStyle = css(i % 2 ? base : clara);
+    c.fillRect(i * w, 0, w, T);
+    c.fillStyle = css(tom(base, 0.82), 0.5);
+    c.fillRect(i * w + w * 0.48, 0, Math.max(1, T / 256), T); // um fio fino ao meio
+  }
+}
+
+function flores(c: Pincel, T: number, base: Rgb) {
+  const r = acaso(113);
+  c.fillStyle = css(misturar(base, [255, 255, 255], 0.35));
+  c.fillRect(0, 0, T, T);
+  const n = 4, passo = T / n;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const x = i * passo + (j % 2 ? passo / 2 : 0) + passo / 4, y = j * passo + passo / 2, R = passo * 0.13;
+    semCostura(T, (dx, dy) => {
+      for (let p = 0; p < 5; p++) {
+        const a = (p / 5) * Math.PI * 2 + r() * 0.2;
+        c.fillStyle = css(tom(base, 0.78), 0.85);
+        c.beginPath();
+        c.arc(x + dx + Math.cos(a) * R, y + dy + Math.sin(a) * R, R * 0.7, 0, Math.PI * 2);
+        c.fill();
+      }
+      c.fillStyle = "rgba(240,196,90,0.95)";
+      c.beginPath();
+      c.arc(x + dx, y + dy, R * 0.45, 0, Math.PI * 2);
+      c.fill();
+    });
+  }
+}
+
+function betao(c: Pincel, T: number, base: Rgb) {
+  cimento(c, T, base);
+  // os furos da cofragem, de 60 em 60 cm
+  c.fillStyle = css(tom(base, 0.6), 0.7);
+  for (const x of [T / 4, (3 * T) / 4]) for (const y of [T / 4, (3 * T) / 4]) { c.beginPath(); c.arc(x, y, T / 90, 0, Math.PI * 2); c.fill(); }
+}
+
+/** Os metros que uma repetição de cada padrão de parede cobre. */
+export const LADRILHO_PAREDE: Record<IdPadrao, number> = { tijolo: 1.2, pedra: 1.5, madeira: 1.2, riscas: 0.9, flores: 0.8, azulejo: 0.6, betao: 2.4 };
+const DESENHO_PAREDE: Record<IdPadrao, { T: number; fn: (c: Pincel, T: number, base: Rgb) => void }> = {
+  tijolo: { T: 256, fn: tijolo },
+  pedra: { T: 256, fn: pedra },
+  madeira: { T: 256, fn: ripado },
+  riscas: { T: 128, fn: riscas },
+  flores: { T: 256, fn: flores },
+  azulejo: { T: 256, fn: azulejo },
+  betao: { T: 256, fn: betao },
+};
+
+/** As telhas, em cinzento claro (a cor do telhado vem por cima, nos vértices): uma repetição = 1 m. */
+function telhas(c: Pincel, T: number) {
+  const r = acaso(127);
+  const filas = 6, h = T / filas, porFila = 4, w = T / porFila;
+  c.fillStyle = "#8C8C8C";
+  c.fillRect(0, 0, T, T);
+  for (let f = 0; f < filas; f++) {
+    const desvio = f % 2 ? w / 2 : 0;
+    for (let k = -1; k <= porFila; k++) {
+      const x = k * w + desvio, y = f * h, v = 205 + r() * 40;
+      const g = c.createLinearGradient(0, y, 0, y + h);
+      g.addColorStop(0, css([v * 0.82, v * 0.82, v * 0.82]));
+      g.addColorStop(0.75, css([v, v, v]));
+      g.addColorStop(1, css([v * 0.7, v * 0.7, v * 0.7]));
+      c.fillStyle = g;
+      c.beginPath();
+      c.roundRect(x + 1.5, y, w - 3, h - 1, [0, 0, w * 0.3, w * 0.3]);
+      c.fill();
+    }
+  }
+}
+
 /** Uma tela para desenhar (null onde não há canvas 2D: testes, browsers muito antigos). */
 function tela(largura: number, altura: number): { el: HTMLCanvasElement; c: Pincel } | null {
   if (typeof document === "undefined") return null;
@@ -228,6 +359,10 @@ const DESENHO_CHAO: Record<IdChao, { T: number; fn: (c: Pincel, T: number, base:
 export interface Texturas {
   /** A textura do chão de um acabamento (null = sem canvas 2D: fica a cor lisa). */
   chao: (id: IdChao) => THREE.Texture | null;
+  /** A textura de um padrão de parede (tijolo, pedra, papel...). */
+  parede: (id: IdPadrao) => THREE.Texture | null;
+  /** As telhas (em cinzento: a cor vem dos vértices). */
+  telhas: () => THREE.Texture | null;
   /** O relvado à volta do edifício. */
   relvado: () => THREE.Texture | null;
   /** O céu: um gradiente de cima para baixo, para o fundo da cena. */
@@ -247,6 +382,11 @@ export function criarTexturas(): Texturas {
       const d = DESENHO_CHAO[id] ?? DESENHO_CHAO.mosaico;
       return texturaQueRepete(d.T, (c, T) => d.fn(c, T, rgb(corDoChao(id))));
     }),
+    parede: (id) => uma(`parede:${id}`, () => {
+      const d = DESENHO_PAREDE[id] ?? DESENHO_PAREDE.tijolo;
+      return texturaQueRepete(d.T, (c, T) => d.fn(c, T, rgb(corDoAcabamento(id))));
+    }),
+    telhas: () => uma("telhas", () => texturaQueRepete(256, telhas)),
     relvado: () => uma("relvado", () => texturaQueRepete(512, (c, T) => relva(c, T, rgb(COR_RELVADO), true))),
     ceu: () => uma("ceu", () => {
       const t = tela(4, 256);

@@ -16,9 +16,12 @@ export const ALT_PAREDE = 1.3;
 export const ESP_PAREDE = 0.1;
 /**
  * As três alturas das paredes que a pessoa pode escolher para ver o edifício: em baixo (só o rodapé, vê-se tudo), a meio (a maquete
- * de sempre) e em cima (a altura inteira de um piso, com lintéis por cima das portas e das janelas).
+ * de sempre) e em cima (a altura inteira de um piso, com lintéis por cima das portas e das janelas). Em cima, a parede chega à
+ * laje do piso de cima (ALTURA_ANDAR menos a laje): os andares ficam juntos, sem fresta.
  */
-export const ALTURAS_PAREDE = { baixo: 0.15, meio: 1.3, cima: 2.6 } as const;
+export const ALTURAS_PAREDE = { baixo: 0.15, meio: 1.3, cima: 2.8 } as const;
+/** A espessura da laje de um piso (por baixo do chão de cada sala). */
+export const ESP_LAJE = 0.2;
 export type ModoParedes = keyof typeof ALTURAS_PAREDE;
 /** A altura de uma porta e do topo de uma janela: acima disto, numa parede alta, há lintel. */
 export const ALT_PORTA = 2.1;
@@ -70,6 +73,47 @@ export const TINTAS: readonly { id: IdTinta; nome: string; cor: string }[] = [
 ];
 export const TINTA_POR_OMISSAO: IdTinta = "branco";
 export const corDaTinta = (id: IdTinta | undefined): string => TINTAS.find((t) => t.id === id)?.cor ?? TINTAS[0]!.cor;
+
+/** Os acabamentos com desenho (papel de parede, tijolo, pedra...): além da cor, levam uma textura. */
+export type IdPadrao = "tijolo" | "pedra" | "madeira" | "riscas" | "flores" | "azulejo" | "betao";
+export const PADROES: readonly { id: IdPadrao; nome: string; cor: string }[] = [
+  { id: "tijolo", nome: "Tijolo", cor: "#B7664A" },
+  { id: "pedra", nome: "Pedra", cor: "#B9B0A1" },
+  { id: "madeira", nome: "Madeira", cor: "#B88A5B" },
+  { id: "riscas", nome: "Papel às riscas", cor: "#C9D7EA" },
+  { id: "flores", nome: "Papel com flores", cor: "#EFD9CF" },
+  { id: "azulejo", nome: "Azulejo", cor: "#D4E6EC" },
+  { id: "betao", nome: "Betão", cor: "#B3B2AC" },
+];
+/** O acabamento de uma face de parede: uma tinta lisa ou um padrão. */
+export type IdAcab = IdTinta | IdPadrao;
+export const ACABAMENTOS_PAREDE: readonly { id: IdAcab; nome: string; cor: string }[] = [...TINTAS, ...PADROES];
+export const ePadrao = (id: IdAcab | null | undefined): id is IdPadrao => PADROES.some((p) => p.id === id);
+export const eAcabamento = (v: unknown): v is IdAcab => ACABAMENTOS_PAREDE.some((a) => a.id === v);
+export const corDoAcabamento = (id: IdAcab | null | undefined): string => ACABAMENTOS_PAREDE.find((a) => a.id === id)?.cor ?? TINTAS[0]!.cor;
+export const nomeDoAcabamento = (id: IdAcab | null | undefined): string => ACABAMENTOS_PAREDE.find((a) => a.id === id)?.nome ?? "Branco";
+/** O acabamento de cada lado de uma sala (0 trás, 1 direita, 2 frente, 3 esquerda; null = o da sala ou o da fachada). */
+export type LadosAcab = readonly [IdAcab | null, IdAcab | null, IdAcab | null, IdAcab | null];
+/** A cor de fora das paredes, quando a fachada não tem acabamento. */
+export const COR_FORA = "#EEE6D6";
+
+/** O telhado do edifício (especificação 20: o 3D como jogo). Cobre o que não tem um piso por cima. */
+export type FormaTelhado = "duas_aguas" | "quatro_aguas" | "plano";
+export type IdTelha = "telha" | "ardosia" | "zinco" | "verde";
+export const FORMAS_TELHADO: readonly { id: FormaTelhado; nome: string }[] = [
+  { id: "duas_aguas", nome: "Duas águas" },
+  { id: "quatro_aguas", nome: "Quatro águas" },
+  { id: "plano", nome: "Plano" },
+];
+export const TELHAS: readonly { id: IdTelha; nome: string; cor: string }[] = [
+  { id: "telha", nome: "Telha", cor: "#B4553B" },
+  { id: "ardosia", nome: "Ardósia", cor: "#4F5663" },
+  { id: "zinco", nome: "Zinco", cor: "#9CA6B0" },
+  { id: "verde", nome: "Verde", cor: "#5F805B" },
+];
+export interface TelhadoC { forma: FormaTelhado; cor: IdTelha }
+export const TELHADO_POR_OMISSAO: TelhadoC = { forma: "duas_aguas", cor: "telha" };
+export const corDaTelha = (id: IdTelha | undefined): string => TELHAS.find((t) => t.id === id)?.cor ?? TELHAS[0]!.cor;
 export interface SalaC {
   id: string;
   nome: string;
@@ -83,8 +127,16 @@ export interface SalaC {
   ativoId: string | null;
   /** A cor das paredes desta sala (sem ela, a tinta por omissão). */
   tinta?: IdTinta;
+  /** O acabamento de dentro de cada lado, por cima da tinta da sala (ferramenta Pintar). */
+  dentro?: LadosAcab;
+  /** O acabamento de fora de cada lado, por cima do da fachada. */
+  fora?: LadosAcab;
 }
-export interface ParedeC { id: string; x1: number; z1: number; x2: number; z2: number }
+export interface ParedeC {
+  id: string; x1: number; z1: number; x2: number; z2: number;
+  /** O acabamento de cada face de uma parede solta: [a do lado da normal (z1 - z2, x2 - x1), a do outro lado]. */
+  acab?: readonly [IdAcab | null, IdAcab | null];
+}
 export type TipoAbertura = "porta" | "janela";
 /** Uma porta ou uma janela: um ponto (o centro) em cima de uma parede. */
 export interface AberturaC { id: string; tipo: TipoAbertura; x: number; z: number }
@@ -105,6 +157,10 @@ export interface Construcao {
   pisos: PisoC[];
   /** A rotação de cada ativo (equipamento ou posto) pelo id; os que não estão aqui ficam a 0. */
   rotacoes?: Record<string, Rot>;
+  /** O telhado (sem ele, TELHADO_POR_OMISSAO). */
+  telhado?: TelhadoC;
+  /** O acabamento de fora de todas as paredes (sem ele, COR_FORA); cada face pode ter o seu (SalaC.fora). */
+  fachada?: IdAcab;
 }
 /** Um retângulo no chão, em metros absolutos. */
 export interface Ret { x0: number; z0: number; x1: number; z1: number }
@@ -749,6 +805,21 @@ function lerRotacoes(v: unknown): Record<string, Rot> | null {
   return n ? out : null;
 }
 
+const acabLido = (v: unknown): IdAcab | null => (eAcabamento(v) ? v : null);
+/** Os acabamentos dos quatro lados de uma sala, lidos da base (null = nenhum lado tem acabamento próprio). */
+function lerLados(v: unknown): LadosAcab | null {
+  if (!Array.isArray(v)) return null;
+  const l: LadosAcab = [acabLido(v[0]), acabLido(v[1]), acabLido(v[2]), acabLido(v[3])];
+  return l.some(Boolean) ? l : null;
+}
+/** O telhado lido da base (o que faltar fica o de omissão; null = não há). */
+function lerTelhado(v: unknown): TelhadoC | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const o = v as Record<string, unknown>;
+  const forma = FORMAS_TELHADO.find((f) => f.id === o.forma)?.id ?? null, cor = TELHAS.find((t) => t.id === o.cor)?.id ?? null;
+  return forma || cor ? { forma: forma ?? TELHADO_POR_OMISSAO.forma, cor: cor ?? TELHADO_POR_OMISSAO.cor } : null;
+}
+
 export function lerConstrucao(json: unknown): Construcao | null {
   if (!json || typeof json !== "object" || (json as { v?: unknown }).v !== VERSAO_CONSTRUCAO) return null;
   const pisos: PisoC[] = [];
@@ -769,16 +840,20 @@ export function lerConstrucao(json: unknown): Construcao | null {
       const ativo = texto(s.ativoId, 40);
       const ativoId = ativo && !ligados.has(ativo) ? ativo : null;
       if (ativoId) ligados.add(ativoId);
+      const dentro = lerLados(s.dentro), fora = lerLados(s.fora);
       piso.salas.push({
         id: i, nome: (texto(s.nome, 200) ?? "Sala").slice(0, 60), x, z, larg: Math.min(larg, LADO_SALA_MAX), prof: Math.min(prof, LADO_SALA_MAX),
         chao: CHAOS.some((c) => c.id === s.chao) ? (s.chao as IdChao) : CHAO_POR_OMISSAO, ativoId,
         ...(TINTAS.some((t) => t.id === s.tinta) ? { tinta: s.tinta as IdTinta } : {}),
+        ...(dentro ? { dentro } : {}),
+        ...(fora ? { fora } : {}),
       });
     }
     for (const w of lista(bruto.paredes, LIMITES.paredes)) {
       const i = id(w.id), x1 = num(w.x1), z1 = num(w.z1), x2 = num(w.x2), z2 = num(w.z2);
       if (!i || x1 == null || z1 == null || x2 == null || z2 == null || Math.hypot(x2 - x1, z2 - z1) < GRELHA) continue;
-      piso.paredes.push({ id: i, x1, z1, x2, z2 });
+      const acab = Array.isArray(w.acab) ? ([acabLido(w.acab[0]), acabLido(w.acab[1])] as const) : null;
+      piso.paredes.push({ id: i, x1, z1, x2, z2, ...(acab && (acab[0] || acab[1]) ? { acab } : {}) });
     }
     for (const a of lista(bruto.aberturas, LIMITES.aberturas)) {
       const i = id(a.id), x = num(a.x), z = num(a.z);
@@ -801,7 +876,8 @@ export function lerConstrucao(json: unknown): Construcao | null {
   }
   if (!pisos.length) return null;
   const rotacoes = lerRotacoes((json as { rotacoes?: unknown }).rotacoes);
-  return { v: VERSAO_CONSTRUCAO, pisos: ordenar(pisos), ...(rotacoes ? { rotacoes } : {}) };
+  const telhado = lerTelhado((json as { telhado?: unknown }).telhado), fachada = acabLido((json as { fachada?: unknown }).fachada);
+  return { v: VERSAO_CONSTRUCAO, pisos: ordenar(pisos), ...(rotacoes ? { rotacoes } : {}), ...(telhado ? { telhado } : {}), ...(fachada ? { fachada } : {}) };
 }
 
 /**

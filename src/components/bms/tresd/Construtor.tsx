@@ -13,7 +13,7 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  AppWindow, Armchair, Ban, BrickWall, ChevronDown, ChevronUp, CircleHelp, Copy, DoorOpen, Eye, Hammer, Hand, Hourglass, Layers, PackagePlus, Plus, Redo2, Rotate3d, RotateCw, Scan, Square,
+  AppWindow, Armchair, Ban, BrickWall, ChevronDown, ChevronUp, CircleHelp, Copy, DoorOpen, Eye, Hammer, Hand, Home, Hourglass, Layers, PackagePlus, Paintbrush, Plus, Redo2, Rotate3d, RotateCw, Scan, Square,
   Trash2, TriangleAlert, Undo2, Volume2, VolumeX, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -26,13 +26,15 @@ import { Barra, BarraDaMao, BotaoRodar, IconeEscada, NomeNaBarra, NovoEquipament
 import { botaoAcao, botaoIcone, chip, filaQueRola, foco, useLadoALado } from "./construtorEstilos";
 import { focar, focoPerdido, guardarAtalhos, lerAtalhos, prenderTab } from "./construtorFoco";
 import { Ajuda, IconeParedes } from "./construtorPecas";
+import { BarraPintar, BarraTelhado, type ModoPintar } from "./construtorAcabamentos";
+import { chaveDasSalas, pintarFace, pintarFachada, pintarSalaToda, salaNoPonto, zonasDoEdificio, type FaceParede } from "./regrasAcabamentos";
 import {
   ALTURA_ANDAR, GRELHA, GRELHA_FINA, adicionarPiso, apagarItem, buracosDoPiso, cabeNoPiso, copiarPiso, limitesDaConstrucao, medidasDaSala, modeloDoAtivo, modeloPorId, moverItem, mudarPiso, nivelNovo, nomeDoNivel,
-  NOME_PISO_MAX, fecharSalas, mudarNomeDoPiso, nomeDoPiso, novaAbertura, novaLigacao, novaParede, novaSala, pisoDaConstrucao, removerPiso, rodar, rodarAtivo, rodarLigacao, rodarObjeto, temConteudo,
-  type Construcao, type ItemRef, type Limites, type ModoParedes, type PisoC, type Rot, type TipoLigacao,
+  NOME_PISO_MAX, TELHADO_POR_OMISSAO, CHAOS, nomeDoAcabamento, fecharSalas, mudarNomeDoPiso, nomeDoPiso, novaAbertura, novaLigacao, novaParede, novaSala, pisoDaConstrucao, removerPiso, rodar, rodarAtivo, rodarLigacao, rodarObjeto, temConteudo,
+  type Construcao, type IdAcab, type IdChao, type ItemRef, type Limites, type ModoParedes, type PisoC, type Ret, type Rot, type TelhadoC, type TipoLigacao,
 } from "./regrasConstrucao";
 import {
-  FERRAMENTAS_DO_PAPEL, NOME_LIGACAO, NOME_PAREDES, SO_A_EQUIPA, avisoDePisosSoltos, cabeOAtivo, contadores, dicaDoMomento, itemCabe, juntarRecente, lerModoParedes,
+  FERRAMENTAS_DO_PAPEL, NOME_LIGACAO, NOME_PAREDES, SO_A_EQUIPA, avisoDePisosSoltos, botaoDaFerramenta, cabeOAtivo, temFerramenta, contadores, dicaDoMomento, itemCabe, juntarRecente, lerModoParedes,
   modelosDeEquipamento, moverObjeto, nivelAceitaEquipamento, objetoPousado, ocupantesDoPiso, ondePousa, pegadaDoAtivo, podeMexer, seguinteModoParedes, sitioLivrePerto, soMudouOPermitido,
   type Ferramenta, type NaMao, type Papel,
 } from "./regrasConstrutor";
@@ -76,6 +78,7 @@ export interface ConstrutorProps {
 interface Estado { c: Construcao; mov: Record<string, { x: number; z: number }> }
 const MAX_HISTORIA = 80;
 const CHAVE_PAREDES = "bmg-construir-paredes";
+const CHAVE_TELHADO = "bmg-construir-telhado";
 const arred2 = (v: number) => Math.round(v * 100) / 100;
 const SEM_PEDIDOS: PedidosPendentes = { juntar: [], sair: new Set() };
 
@@ -87,8 +90,11 @@ const FERRAMENTAS: Record<Ferramenta, { nome: string; icone: ComponentType<{ cla
   janela: { nome: "Janela", icone: AppWindow },
   objeto: { nome: "Objetos", icone: Armchair },
   escadas: { nome: "Escadas", icone: IconeEscada },
+  pintar: { nome: "Pintar", icone: Paintbrush },
   apagar: { nome: "Apagar", icone: Hammer },
 };
+/** O nome na barra de baixo (a porta e a janela partilham o botão «Vãos») e o nome completo (para o rato e o leitor de ecrã). */
+const NOME_NA_BARRA: Partial<Record<Ferramenta, { curto: string; longo: string }>> = { porta: { curto: "Vãos", longo: "Portas e janelas" } };
 
 /** Se a cena falhar, o editor continua de pé: diz o que se passou e deixa tentar de novo ou sair. */
 class FalhaCena extends Component<{ aoTentar: () => void; children: ReactNode }, { falhou: boolean }> {
@@ -175,6 +181,13 @@ export function Construtor({
   const [enquadrar, setEnquadrar] = useState(0);
   const [girar, setGirar] = useState(0);
   const [paredes, setParedes] = useState<ModoParedes>(() => { try { return lerModoParedes(window.localStorage.getItem(CHAVE_PAREDES)); } catch { return "meio"; } });
+  /** Ver o edifício por fora: as paredes inteiras, os andares de cima e os telhados (preferência guardada neste aparelho). */
+  const [verTelhado, setVerTelhado] = useState(() => { try { return window.localStorage.getItem(CHAVE_TELHADO) === "1"; } catch { return false; } });
+  const [modoPintar, setModoPintar] = useState<ModoPintar>("paredes");
+  const [acabPintar, setAcabPintar] = useState<IdAcab>("azul");
+  const [chaoPintar, setChaoPintar] = useState<IdChao>("madeira");
+  /** Com a ferramenta Pintar e o rato: a face de parede debaixo dele. */
+  const [faceMarcada, setFaceMarcada] = useState<FaceParede | null>(null);
   const [recado, setRecadoAgora] = useState<Recado | null>(null);
   const nRecado = useRef(0);
   /** Os atalhos de uma só tecla (R, «?», 1 a 8) estão ligados (preferência guardada neste aparelho). */
@@ -292,12 +305,25 @@ export function Construtor({
   const pisoDeCima = useMemo(() => [...c.pisos].filter((p) => p.nivel > nivel).sort((a, b) => a.nivel - b.nivel)[0] ?? null, [c, nivel]);
   // O edifício inteiro: os andares por baixo deste (do rés-do-chão para cima) desenham-se inteiros, cada um 3 m mais abaixo, e o
   // relvado fica ao nível do rés-do-chão. Os de cima escondem-se (como no jogo). Numa cave vê-se só a cave.
+  // O que leva telhado em cada piso: só se refaz quando muda a forma das salas (não a cada objeto arrastado).
+  const zonasGuardadas = useRef<{ chave: string; mapa: Map<number, Ret[]> } | null>(null);
+  const chaveZonas = chaveDasSalas(c.pisos);
+  if (zonasGuardadas.current?.chave !== chaveZonas) zonasGuardadas.current = { chave: chaveZonas, mapa: zonasDoEdificio(c.pisos) };
+  const zonasPorNivel = zonasGuardadas.current.mapa;
   const andaresAbaixo = useMemo<AndarAbaixo[]>(() => {
     if (nivel <= 0) return [];
     const ordem = [...c.pisos].sort((a, b) => a.nivel - b.nivel);
     const aqui = ordem.findIndex((p) => p.nivel === nivel);
-    return ordem.flatMap((p, i) => (p.nivel >= 0 && i < aqui ? [{ piso: p, y: (i - aqui) * ALTURA_ANDAR, ativos: ativosDaChave(`n:${p.nivel}`), buracos: buracosDoPiso(c, p.nivel) }] : []));
-  }, [c, nivel, ativosDaChave]);
+    return ordem.flatMap((p, i) => (p.nivel >= 0 && i < aqui ? [{ piso: p, y: (i - aqui) * ALTURA_ANDAR, ativos: ativosDaChave(`n:${p.nivel}`), buracos: buracosDoPiso(c, p.nivel), zonas: zonasPorNivel.get(p.nivel) ?? [] }] : []));
+  }, [c, nivel, ativosDaChave, zonasPorNivel]);
+  // com o telhado à vista, os andares de cima também se desenham (o edifício inteiro por fora)
+  const andaresAcima = useMemo<AndarAbaixo[]>(() => {
+    if (!verTelhado || nivel < 0) return [];
+    const ordem = [...c.pisos].sort((a, b) => a.nivel - b.nivel);
+    const aqui = ordem.findIndex((p) => p.nivel === nivel);
+    return ordem.flatMap((p, i) => (i > aqui ? [{ piso: p, y: (i - aqui) * ALTURA_ANDAR, ativos: ativosDaChave(`n:${p.nivel}`), buracos: buracosDoPiso(c, p.nivel), zonas: zonasPorNivel.get(p.nivel) ?? [] }] : []));
+  }, [c, nivel, verTelhado, ativosDaChave, zonasPorNivel]);
+  const telhado: TelhadoC = c.telhado ?? TELHADO_POR_OMISSAO;
   /** O que ocupa lugar neste piso além da construção: os ativos, os pedidos à espera e os buracos das ligações do piso de baixo. */
   const ocupantes = useMemo(() => ocupantesDoPiso([
     ...ativosNoPiso.map((a) => ({ id: a.id, x: a.x, z: a.z, forma: a.c.forma, larg: a.c.larg, prof: a.c.prof, rot: a.rot, modelo: a.c.modelo })),
@@ -327,7 +353,8 @@ export function Construtor({
 
   // ------------------------------------------------------------------------------------------------ ferramentas e mão
   const escolherFerramenta = (f: Ferramenta) => {
-    if (!ferramentas.includes(f)) return;
+    if (!temFerramenta(papel, f)) return;
+    setFaceMarcada(null);
     setFerramenta(f);
     if (f !== "mao") setSel(null);
     setMenuPiso(false);
@@ -760,6 +787,52 @@ export function Construtor({
   };
   // uma ligação no último piso sobe para um piso que ainda não existe: oferece-se criá-lo
   const faltaOPisoDeCima = papel === "equipa" && !pisoDeCima && nCima != null && (piso.ligacoes ?? []).length > 0 && (ferramenta === "escadas" || !!ligSel);
+  const mudarVerTelhado = () => {
+    const v = !verTelhado;
+    setVerTelhado(v);
+    try { window.localStorage.setItem(CHAVE_TELHADO, v ? "1" : "0"); } catch { /* sem memória: fica só nesta sessão */ }
+    avisar(v ? "O edifício por fora: paredes inteiras e telhado." : "Telhado escondido.");
+  };
+  const mudarTelhado = (t: TelhadoC) => {
+    if (!podeMexer(papel, "piso", "mudar")) return;
+    mudar((e) => ((e.c.telhado ?? TELHADO_POR_OMISSAO).forma === t.forma && (e.c.telhado ?? TELHADO_POR_OMISSAO).cor === t.cor ? e : { ...e, c: { ...e.c, telhado: t } }));
+    tocar("escolher");
+  };
+  // ------------------------------------------------------------------------------------------------ pintar
+  const aoPintar = (face: FaceParede | null, ponto: { x: number; z: number } | null) => {
+    if (!podeMexer(papel, "sala", "mudar")) return;
+    const sala = ponto ? salaNoPonto(piso, ponto.x, ponto.z) : null;
+    if (modoPintar === "chao") {
+      if (!sala) { avisar("Toque no chão de uma sala."); return; }
+      const nome = CHAOS.find((x) => x.id === chaoPintar)?.nome ?? "";
+      if (sala.chao === chaoPintar) { confirmar(`${sala.nome} já tem este chão.`); return; }
+      mudarOPiso((p) => ({ ...p, salas: p.salas.map((s) => (s.id === sala.id ? { ...s, chao: chaoPintar } : s)) }));
+      tocar("pousar");
+      confirmar(`Chão de ${sala.nome}: ${nome}.`);
+      return;
+    }
+    const nome = nomeDoAcabamento(acabPintar);
+    if (face) {
+      if (pintarFace(piso, face, acabPintar, c.fachada) === piso) { confirmar(`Esta parede já está assim: ${nome}.`); return; }
+      mudarOPiso((p) => pintarFace(p, face, acabPintar, atual.current.c.fachada));
+      tocar("pousar");
+      confirmar(face.tipo === "sala" ? `Pintou ${face.dentro ? "por dentro" : "por fora"}: ${nome}.` : `Pintou a parede: ${nome}.`);
+      return;
+    }
+    if (!sala) { avisar("Toque numa parede, ou no chão de uma sala para a pintar toda."); return; }
+    if (pintarSalaToda(piso, sala.id, acabPintar) === piso) { confirmar(`${sala.nome} já está assim: ${nome}.`); return; }
+    mudarOPiso((p) => pintarSalaToda(p, sala.id, acabPintar));
+    tocar("conquista");
+    confirmar(`Pintou ${sala.nome} toda por dentro: ${nome}.`);
+  };
+  const pintarAFachada = () => {
+    if (!podeMexer(papel, "piso", "mudar")) return;
+    const nome = nomeDoAcabamento(acabPintar);
+    if (pintarFachada(c, acabPintar) === c) { confirmar(`A fachada já está assim: ${nome}.`); return; }
+    mudar((e) => { const c2 = pintarFachada(e.c, acabPintar); return c2 === e.c ? e : { ...e, c: c2 }; });
+    tocar("conquista");
+    avisar(`A fachada toda ficou ${nome}. Dá para anular.`);
+  };
   const mudarParedes = () => {
     const s = seguinteModoParedes(paredes);
     setParedes(s);
@@ -1040,6 +1113,14 @@ export function Construtor({
                   aApagar={ferramenta === "apagar" ? marcado : papel === "equipa" && aConfirmarTirar ? { tipo: "ativo", id: aConfirmarTirar } : null}
                   aoPairar={ferramenta === "apagar" ? pairarParaApagar : undefined}
                   andaresAbaixo={andaresAbaixo}
+                  andaresAcima={andaresAcima}
+                  zonasDoPiso={zonasPorNivel.get(nivel)}
+                  telhado={telhado}
+                  fachada={c.fachada ?? null}
+                  verTelhado={verTelhado}
+                  aoPintar={aoPintar}
+                  aoPairarFace={ferramenta === "pintar" ? setFaceMarcada : undefined}
+                  faceMarcada={ferramenta === "pintar" ? faceMarcada : null}
                 />
               </Suspense>
             </FalhaCena>
@@ -1088,6 +1169,7 @@ export function Construtor({
             {/* a vista: paredes em cima, a meio ou em baixo; de cima ou em 3D; centrar; dar a volta */}
             <div className="absolute right-2 top-2 z-30 flex flex-col gap-1.5" role="group" aria-label="Vista">
               <button type="button" className={botaoDaVista} aria-label={`Paredes ${NOME_PAREDES[paredes]}. Mudar a altura das paredes.`} title={`Paredes ${NOME_PAREDES[paredes]}`} onClick={mudarParedes}><IconeParedes modo={paredes} /></button>
+              <button type="button" className={cn(botaoDaVista, verTelhado && "border-foreground bg-foreground text-background")} aria-label="Ver o edifício por fora, com o telhado" aria-pressed={verTelhado} title="Telhado" onClick={mudarVerTelhado}><Home className="h-5 w-5" aria-hidden="true" /></button>
               <button type="button" className={cn(botaoDaVista, vista === "cima" && "border-foreground bg-foreground text-background")} aria-label="Ver de cima" aria-pressed={vista === "cima"} title="Ver de cima" onClick={() => setVista((v) => (v === "cima" ? "3d" : "cima"))}><Eye className="h-5 w-5" aria-hidden="true" /></button>
               <button type="button" className={botaoDaVista} aria-label="Centrar a vista" title="Centrar" onClick={() => setEnquadrar((n) => n + 1)}><Scan className="h-5 w-5" aria-hidden="true" /></button>
               <button type="button" className={botaoDaVista} aria-label="Dar a volta ao edifício" title="Dar a volta" onClick={() => setGirar((n) => n + 1)}><Rotate3d className="h-5 w-5" aria-hidden="true" /></button>
@@ -1103,7 +1185,22 @@ export function Construtor({
 
           {/* por cima da cena (a cena não muda de tamanho, por isso nada salta): o catálogo em gaveta, a barra da mão, ou o que está
               escolhido (a sala num painel: em baixo no telemóvel, num cartão ao lado no computador) */}
-          {!lateral && catalogoAVista ? (
+          {ferramenta === "pintar" && papel === "equipa" ? (
+            <BarraPintar
+              modo={modoPintar} aoModo={(m) => { setModoPintar(m); setFaceMarcada(null); }}
+              acab={acabPintar} aoAcab={(a) => { setAcabPintar(a); tocar("escolher"); }}
+              chao={chaoPintar} aoChao={(x) => { setChaoPintar(x); tocar("escolher"); }}
+              aoFachada={pintarAFachada}
+            />
+          ) : (ferramenta === "porta" || ferramenta === "janela") && papel === "equipa" ? (
+            <Barra rotuloDaBarra="Portas e janelas">
+              {(["porta", "janela"] as const).map((f) => (
+                <button key={f} type="button" aria-pressed={ferramenta === f} className={cn(chip(ferramenta === f), "min-h-12 flex-1 sm:flex-none")} onClick={() => escolherFerramenta(f)}>
+                  <span className="inline-flex items-center gap-1.5">{f === "porta" ? <DoorOpen className="h-4 w-4" aria-hidden="true" /> : <AppWindow className="h-4 w-4" aria-hidden="true" />}{f === "porta" ? "Porta" : "Janela"}</span>
+                </button>
+              ))}
+            </Barra>
+          ) : !lateral && catalogoAVista ? (
             <div ref={refGaveta} data-construtor-painel="" className="construtor-entra absolute inset-x-0 bottom-0 z-30 border-t border-border">{painelDoCatalogo}</div>
           ) : mao ? (
             <BarraDaMao
@@ -1121,6 +1218,8 @@ export function Construtor({
               aoPousarAoCentro={pousarAoCentro}
               atalhos={atalhos}
             />
+          ) : verTelhado && papel === "equipa" && !sel && ferramenta === "mao" ? (
+            <BarraTelhado telhado={telhado} aoMudar={mudarTelhado} />
           ) : salaSel && podeMexer(papel, "sala", "mudar") ? (
             <div className="absolute inset-x-0 bottom-0 z-30 max-h-[40%] overflow-y-auto overscroll-contain border-t border-border bg-card sm:inset-x-auto sm:bottom-auto sm:right-16 sm:top-2 sm:max-h-[calc(100%-1rem)] sm:w-80 sm:border">
               <PainelSala sala={salaSel} espacos={espacosDoPiso} ligados={espacosLigados} aoMudar={mudarOPiso} aoApagar={apagarSel} />
@@ -1167,7 +1266,8 @@ export function Construtor({
         {ferramentas.map((id, i) => {
           const f = FERRAMENTAS[id];
           const Icone = f.icone;
-          const ativa = ferramenta === id;
+          const ativa = botaoDaFerramenta(ferramenta) === id;
+          const nomes = NOME_NA_BARRA[id];
           return (
             <button
               key={id}
@@ -1175,7 +1275,8 @@ export function Construtor({
               aria-pressed={ativa}
               aria-keyshortcuts={atalhos ? String(i + 1) : undefined}
               data-ferramenta={id}
-              title={`${f.nome} (${i + 1})`}
+              title={`${nomes?.longo ?? f.nome} (${i + 1})`}
+              aria-label={nomes?.longo}
               onClick={() => escolherFerramenta(id)}
               className={cn(
                 "relative flex min-h-14 flex-col items-center justify-center gap-1 border-r border-border px-0.5 text-[10px] font-semibold normal-case tracking-normal transition-colors last:border-r-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none min-[420px]:text-[11px] sm:text-xs sm:uppercase sm:tracking-[0.12em]",
@@ -1183,7 +1284,7 @@ export function Construtor({
               )}
             >
               <Icone className={cn("h-5 w-5 transition-transform motion-reduce:transition-none", ativa && "scale-110")} aria-hidden="true" />
-              {f.nome}
+              {nomes?.curto ?? f.nome}
             </button>
           );
         })}

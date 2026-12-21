@@ -4,11 +4,12 @@
 // Tudo em coordenadas absolutas do piso, com o chão em y = 0 (quem usa põe o grupo à altura do piso).
 import * as THREE from "three";
 import { Malha, geometriaDoChao } from "./geometrias";
+import { ladoDoSegmento } from "./regrasAcabamentos";
 import {
-  MEDIDAS_LIGACAO, PEITORIL, chaoDaSala, corDaTinta, pecasDaParede, projetar, segmentosDoPiso,
-  type AberturaC, type IdChao, type LigacaoC, type PisoC, type Ret, type SalaC,
+  COR_FORA, MEDIDAS_LIGACAO, PEITORIL, chaoDaSala, corDaTelha, corDoAcabamento, ePadrao, pecasDaParede, projetar, segmentosDoPiso,
+  type AberturaC, type IdAcab, type IdChao, type IdPadrao, type LigacaoC, type PisoC, type Ret, type SalaC, type TelhadoC,
 } from "./regrasConstrucao";
-import { LADRILHO } from "./texturas";
+import { LADRILHO, LADRILHO_PAREDE } from "./texturas";
 
 /** A espessura com que as paredes se desenham (um nada mais do que a das regras: fica com mais corpo). */
 export const ESP_DESENHO = 0.12;
@@ -26,7 +27,9 @@ const ABRE = (70 * Math.PI) / 180;
 const cor = (hex: string) => new THREE.Color(hex);
 const AZUL = cor("#4462FF");
 const CLARAO = cor("#DCE3FF");
-const FORA = cor("#EEE6D6");
+const FORA = cor(COR_FORA);
+/** A cor dos vértices de uma face com padrão: branca (a cor vem da textura). */
+const SEM_TOM = cor("#FFFFFF");
 const BRANCO = cor("#FBF9F4");
 const ARO = cor("#F3EDE0");
 const FOLHA = cor("#D2A671");
@@ -89,11 +92,29 @@ export interface RealceParedes {
  *    ficam cada uma com a sua cor do seu lado;
  *  - `alt` é a altura a que as paredes se mostram: em baixo (rasto), a meio (cortadas) ou em cima (com a padieira por cima dos vãos).
  */
-export function malhasDasParedes(piso: Esqueleto, alt: number, realce: RealceParedes): { opaca: THREE.BufferGeometry | null; vidro: THREE.BufferGeometry | null } {
+export interface MalhasParedes {
+  opaca: THREE.BufferGeometry | null;
+  vidro: THREE.BufferGeometry | null;
+  /** As faces com padrão (tijolo, pedra, papel...): uma geometria por padrão, com coordenadas de textura em metros. */
+  padroes: { id: IdPadrao; geo: THREE.BufferGeometry }[];
+}
+
+export function malhasDasParedes(piso: Esqueleto, alt: number, realce: RealceParedes, fachada: IdAcab | null = null): MalhasParedes {
   const op = new Malha(), vd = new Malha();
+  const comPadrao = new Map<IdPadrao, Malha>();
+  /** A malha onde vai uma face com este acabamento: a dos padrões (com textura) ou a de sempre. */
+  const malhaDe = (acab: IdAcab | null): Malha => {
+    if (!ePadrao(acab)) return op;
+    let m = comPadrao.get(acab);
+    if (!m) { m = new Malha(LADRILHO_PAREDE[acab] ?? 1); comPadrao.set(acab, m); }
+    return m;
+  };
+  /** A cor dos vértices de uma face: a da tinta, ou branca se a textura do padrão a traz. */
+  const corDe = (acab: IdAcab | null, semNada: THREE.Color) => (ePadrao(acab) ? SEM_TOM.clone() : acab ? cor(corDoAcabamento(acab)) : semNada.clone());
   const e = ESP_DESENHO;
   const rasto = alt < ALT_RASTO;
   const salas = new Map(piso.salas.map((s) => [s.id, s]));
+  const soltas = new Map(piso.paredes.map((w) => [w.id, w]));
   // Duas salas encostadas têm cada uma a sua parede no mesmo sítio: a porta entre elas abre-se nas duas, mas o aro, a soleira e a
   // folha desenham-se uma vez só (senão ficavam duas portas, uma para cada lado).
   const portasFeitas = new Set<string>();
@@ -106,10 +127,19 @@ export function malhasDasParedes(piso: Esqueleto, alt: number, realce: RealcePar
     const lado = sala && (sala.x + sala.larg / 2 - seg.x1) * -uz + (sala.z + sala.prof / 2 - seg.z1) * ux < 0 ? -1 : 1;
     const dnx = -uz * lado, dnz = ux * lado;
     const destacada = sala ? realce.salas.includes(sala.id) : !!seg.paredeId && realce.parede === seg.paredeId;
-    const tinta = cor(corDaTinta(sala?.tinta));
-    const fora = FORA.clone();
+    // os acabamentos das duas faces: numa sala, o de dentro (o do lado, ou a tinta da sala) e o de fora (o do lado, ou o da fachada);
+    // numa parede solta, o de cada face (a 0 fica do lado da normal, que é «dentro» com lado = 1)
+    const ladoSala = sala ? ladoDoSegmento(sala, seg) : null;
+    const solta = seg.paredeId ? soltas.get(seg.paredeId) : undefined;
+    const acabDentro: IdAcab | null = sala ? (ladoSala != null ? sala.dentro?.[ladoSala] : null) ?? sala.tinta ?? null : solta?.acab?.[0] ?? null;
+    const acabFora: IdAcab | null = sala ? (ladoSala != null ? sala.fora?.[ladoSala] : null) ?? fachada : solta?.acab?.[1] ?? null;
+    const duasFaces = !!sala || !!(solta?.acab?.[0] || solta?.acab?.[1]);
+    const tinta = corDe(acabDentro, cor(corDoAcabamento("branco")));
+    const fora = sala ? corDe(acabFora, FORA) : corDe(acabFora, cor(corDoAcabamento("branco")));
     if (destacada) { tinta.lerp(AZUL, sala ? 0.3 : 0.6); fora.lerp(AZUL, 0.3); }
-    const topo = maisEscura(tinta, 0.74), foraTopo = maisEscura(fora, 0.74), rodape = maisEscura(tinta, 0.7);
+    const topo = maisEscura(tinta, 0.74), foraTopo = maisEscura(fora, 0.74);
+    const rodape = maisEscura(cor(corDoAcabamento(acabDentro ?? "branco")), 0.7), rodapeFora = maisEscura(cor(corDoAcabamento(acabFora ?? "branco")), 0.7);
+    const malhaDentro = malhaDe(acabDentro), malhaFora = malhaDe(acabFora);
     /** O ponto a `s` metros do início da parede e a `d` metros para dentro. */
     const P = (s: number, d: number): [number, number] => [seg.x1 + ux * s + dnx * d, seg.z1 + uz * s + dnz * d];
     const peca = (alvo: Malha, s: number, d: number, y0: number, c: number, h: number, esp: number, lados: THREE.Color, cimo: THREE.Color | null = lados, a = ang) => {
@@ -120,16 +150,17 @@ export function malhasDasParedes(piso: Esqueleto, alt: number, realce: RealcePar
     const muro = (de: number, ate: number, y0: number, y1: number, comRodape: boolean) => {
       const h = y1 - y0, m = (de + ate) / 2;
       if (h <= 0.002 || ate - de < 0.005) return;
-      if (!sala) {
+      if (!duasFaces) {
         peca(op, m, 0, y0, ate - de, h - 0.002, e, tinta, topo);
         if (comRodape) for (const d of [-1, 1]) peca(op, m, d * (e / 2 + 0.004), y0, ate - de, ALT_RODAPE, 0.02, rodape);
         return;
       }
-      peca(op, m, e / 4, y0, ate - de, h, e / 2, tinta, topo);
-      // a metade de fora: fecha o canto (estica até à ponta da parede vizinha) e é um nada mais pequena do que a de dentro
-      const d0 = de < 0.02 ? -(e / 2 - F) : de, d1 = ate > comp - 0.02 ? comp + e / 2 - F : ate;
-      peca(op, (d0 + d1) / 2, -(0.002 + e / 2 - F) / 2, y0, d1 - d0, h - F, e / 2 - F - 0.002, fora, foraTopo);
+      peca(malhaDentro, m, e / 4, y0, ate - de, h, e / 2, tinta, topo);
+      // a metade de fora: numa sala, fecha o canto (estica até à ponta da parede vizinha) e é um nada mais pequena do que a de dentro
+      const d0 = sala && de < 0.02 ? -(e / 2 - F) : de, d1 = sala && ate > comp - 0.02 ? comp + e / 2 - F : ate;
+      peca(malhaFora, (d0 + d1) / 2, -(0.002 + e / 2 - F) / 2, y0, d1 - d0, h - F, e / 2 - F - 0.002, fora, foraTopo);
       if (comRodape) peca(op, m, e / 2 + 0.004, y0, ate - de, ALT_RODAPE, 0.02, rodape);
+      if (comRodape && !sala) peca(op, m, -(e / 2 + 0.004), y0, ate - de, ALT_RODAPE, 0.02, rodapeFora);
     };
     for (const t of tramos(seg, comp, ux, uz, piso.aberturas)) {
       const m = (t.de + t.ate) / 2, larg = t.ate - t.de;
@@ -176,7 +207,137 @@ export function malhasDasParedes(piso: Esqueleto, alt: number, realce: RealcePar
       if (rasto) vd.leque(hx, hz, Y_CHAO + 0.012, compFolha, ang, angFolha, BRANCO);
     }
   }
-  return { opaca: op.geometria(), vidro: vd.geometria() };
+  const padroes: MalhasParedes["padroes"] = [];
+  comPadrao.forEach((m, id) => { const geo = m.geometria(); if (geo) padroes.push({ id, geo }); });
+  return { opaca: op.geometria(), vidro: vd.geometria(), padroes };
+}
+
+// ---------------------------------------------------------------------------------------------------------------- telhado
+
+/** Quanto o telhado sai para fora das paredes (o beiral). */
+export const BEIRAL = 0.35;
+/** A inclinação das águas (30 graus) e o máximo que um telhado sobe acima das paredes. */
+const INCLINACAO = Math.tan((30 * Math.PI) / 180);
+const SUBIDA_MAX = 3.2;
+const FAIXA = cor("#F7F3EA");
+
+type P3 = readonly [number, number, number];
+
+/** As águas do telhado (com textura de telhas) e o resto (empenas, platibandas, rufos) de um piso. */
+export interface MalhasTelhado { telhas: THREE.BufferGeometry | null; resto: THREE.BufferGeometry | null }
+
+/**
+ * O telhado das zonas de um piso que não têm nada por cima (regrasAcabamentos.zonasATelhar): um por retângulo, assente no cimo das
+ * paredes (`base`). Duas águas ao comprido do lado maior, quatro águas, ou plano com platibanda. As águas levam as coordenadas da
+ * textura em metros (ao longo do beiral e pela água acima); a cor da telha vai nos vértices.
+ */
+export function malhasDoTelhado(zonas: readonly Ret[], t: TelhadoC, base: number, fachada: IdAcab | null): MalhasTelhado {
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], cores: number[] = [];
+  const resto = new Malha();
+  const telha = cor(corDaTelha(t.cor));
+  const cumeeira = maisEscura(telha, 0.72);
+  const parede = fachada ? cor(corDoAcabamento(fachada)) : FORA.clone();
+  const LAMBRIM = 0.06; // a espessura que as águas mostram de lado
+
+  /** Uma água: um polígono plano (3 ou 4 pontos), com o beiral na direção `ex,ez` e a subida na direção horizontal `sx,sz`. */
+  const agua = (pts: readonly P3[], ex: number, ez: number, sx: number, sz: number, inc: number) => {
+    const a = pts[0]!, b = pts[1]!, c = pts[2]!;
+    let nx = (b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]);
+    let ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+    let nz = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const nn = Math.hypot(nx, ny, nz) || 1;
+    nx /= nn; ny /= nn; nz /= nn;
+    const virar = ny < 0;
+    if (virar) { nx = -nx; ny = -ny; nz = -nz; }
+    const e0 = Math.min(...pts.map((p) => p[0] * sx + p[2] * sz));
+    const cos = 1 / Math.sqrt(1 + inc * inc);
+    const meter = (p: P3) => {
+      pos.push(p[0], p[1], p[2]);
+      nor.push(nx, ny, nz);
+      uv.push(p[0] * ex + p[2] * ez, (p[0] * sx + p[2] * sz - e0) / cos);
+      cores.push(telha.r, telha.g, telha.b);
+    };
+    for (let i = 1; i < pts.length - 1; i++) {
+      const tri = virar ? [pts[0]!, pts[i + 1]!, pts[i]!] : [pts[0]!, pts[i]!, pts[i + 1]!];
+      tri.forEach(meter);
+    }
+  };
+  /** Um triângulo virado para fora (para longe de `centro`). */
+  const triFora = (a: P3, b: P3, c: P3, centro: P3, cr: THREE.Color) => {
+    const n = [(b[1] - a[1]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[1] - a[1]), (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]), (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])];
+    const fora = n[0]! * (a[0] - centro[0]) + n[1]! * (a[1] - centro[1]) + n[2]! * (a[2] - centro[2]) >= 0;
+    if (fora) resto.tri(a, b, c, cr); else resto.tri(a, c, b, cr);
+  };
+
+  for (const z of zonas) {
+    const w = z.x1 - z.x0, d = z.z1 - z.z0;
+    if (w < 0.5 || d < 0.5) continue;
+    const o = BEIRAL;
+    if (t.forma === "plano") {
+      const cx = (z.x0 + z.x1) / 2, cz = (z.z0 + z.z1) / 2;
+      resto.caixa(cx, base, cz, w + 0.2, 0.14, d + 0.2, 0, maisEscura(parede, 0.92), maisEscura(telha, 1.05));
+      // a platibanda à volta
+      const pb = 0.45, ep = 0.16;
+      for (const [x, zz, c, rot] of [[cx, z.z0 - 0.1 + ep / 2, w + 0.2, 0], [cx, z.z1 + 0.1 - ep / 2, w + 0.2, 0], [z.x0 - 0.1 + ep / 2, cz, d + 0.2 - ep * 2, Math.PI / 2], [z.x1 + 0.1 - ep / 2, cz, d + 0.2 - ep * 2, Math.PI / 2]] as const) {
+        resto.caixa(x, base + 0.14, zz, c, pb, ep, rot, parede, FAIXA);
+      }
+      continue;
+    }
+    // ao comprido do lado maior: «a» é esse eixo, «b» o outro; mundo(a, b, y) dá o ponto
+    const aoX = w >= d;
+    const a0 = aoX ? z.x0 : z.z0, a1 = aoX ? z.x1 : z.z1, b0 = aoX ? z.z0 : z.x0, b1 = aoX ? z.z1 : z.x1;
+    const mundo = (a: number, b: number, y: number): P3 => (aoX ? [a, y, b] : [b, y, a]);
+    const ea: [number, number] = aoX ? [1, 0] : [0, 1], eb: [number, number] = aoX ? [0, 1] : [1, 0];
+    const meio = (b1 - b0) / 2, bm = (b0 + b1) / 2;
+    const subida = Math.min(meio * INCLINACAO, SUBIDA_MAX), inc = subida / meio;
+    const yB = base - o * inc, yC = base + subida;
+    const centro: P3 = mundo((a0 + a1) / 2, bm, base + subida / 3);
+    if (t.forma === "duas_aguas") {
+      // as duas águas, do beiral à cumeeira
+      agua([mundo(a0 - o, b1 + o, yB), mundo(a1 + o, b1 + o, yB), mundo(a1 + o, bm, yC), mundo(a0 - o, bm, yC)], ea[0], ea[1], -eb[0], -eb[1], inc);
+      agua([mundo(a1 + o, b0 - o, yB), mundo(a0 - o, b0 - o, yB), mundo(a0 - o, bm, yC), mundo(a1 + o, bm, yC)], ea[0], ea[1], eb[0], eb[1], inc);
+      // as empenas: o triângulo de parede por baixo de cada ponta
+      for (const a of [a0 - ESP_DESENHO / 2, a1 + ESP_DESENHO / 2]) triFora(mundo(a, b0 - ESP_DESENHO / 2, base - 0.01), mundo(a, b1 + ESP_DESENHO / 2, base - 0.01), mundo(a, bm, yC - 0.04), centro, parede);
+      // os rufos: as tábuas brancas ao longo das pontas e a cumeeira
+      for (const a of [a0 - o, a1 + o]) for (const b of [b0 - o, b1 + o]) {
+        const [x0, y0, z0] = mundo(a, b, yB), [x1, y1, z1] = mundo(a, bm, yC);
+        resto.barra(x0, y0 - LAMBRIM, z0, x1, y1 - LAMBRIM, z1, 0.09, 0.12, FAIXA);
+      }
+      const [rx0, ry, rz0] = mundo(a0 - o, bm, yC), [rx1, , rz1] = mundo(a1 + o, bm, yC);
+      resto.barra(rx0, ry, rz0, rx1, ry, rz1, 0.16, 0.08, cumeeira);
+    } else {
+      // quatro águas: a cumeeira encolhe meia largura de cada ponta (sem comprimento, é uma pirâmide)
+      const ra0 = Math.min((a0 + a1) / 2, a0 + meio), ra1 = Math.max((a0 + a1) / 2, a1 - meio);
+      agua([mundo(a0 - o, b1 + o, yB), mundo(a1 + o, b1 + o, yB), mundo(ra1, bm, yC), mundo(ra0, bm, yC)], ea[0], ea[1], -eb[0], -eb[1], inc);
+      agua([mundo(a1 + o, b0 - o, yB), mundo(a0 - o, b0 - o, yB), mundo(ra0, bm, yC), mundo(ra1, bm, yC)], ea[0], ea[1], eb[0], eb[1], inc);
+      agua([mundo(a0 - o, b0 - o, yB), mundo(a0 - o, b1 + o, yB), mundo(ra0, bm, yC)], eb[0], eb[1], ea[0], ea[1], inc);
+      agua([mundo(a1 + o, b1 + o, yB), mundo(a1 + o, b0 - o, yB), mundo(ra1, bm, yC)], eb[0], eb[1], -ea[0], -ea[1], inc);
+      // os rincões (das esquinas à cumeeira) e a cumeeira
+      for (const [a, b, ra] of [[a0 - o, b0 - o, ra0], [a0 - o, b1 + o, ra0], [a1 + o, b0 - o, ra1], [a1 + o, b1 + o, ra1]] as const) {
+        const [x0, y0, z0] = mundo(a, b, yB), [x1, y1, z1] = mundo(ra, bm, yC);
+        resto.barra(x0, y0, z0, x1, y1, z1, 0.12, 0.07, cumeeira);
+      }
+      if (ra1 - ra0 > 0.01) { const [x0, y0, z0] = mundo(ra0, bm, yC), [x1, , z1] = mundo(ra1, bm, yC); resto.barra(x0, y0, z0, x1, y0, z1, 0.16, 0.08, cumeeira); }
+    }
+    // o beiral: a tábua branca ao longo das bordas de baixo das águas
+    const bordas: [number, number, number, number][] = t.forma === "duas_aguas"
+      ? [[a0 - o, b0 - o, a1 + o, b0 - o], [a0 - o, b1 + o, a1 + o, b1 + o]]
+      : [[a0 - o, b0 - o, a1 + o, b0 - o], [a0 - o, b1 + o, a1 + o, b1 + o], [a0 - o, b0 - o, a0 - o, b1 + o], [a1 + o, b0 - o, a1 + o, b1 + o]];
+    for (const [pa, pb, qa, qb] of bordas) {
+      const [x0, y0, z0] = mundo(pa, pb, yB), [x1, , z1] = mundo(qa, qb, yB);
+      resto.barra(x0, y0 - LAMBRIM - 0.06, z0, x1, y0 - LAMBRIM - 0.06, z1, 0.06, 0.14, FAIXA);
+    }
+  }
+  let telhas: THREE.BufferGeometry | null = null;
+  if (pos.length) {
+    telhas = new THREE.BufferGeometry();
+    telhas.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    telhas.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+    telhas.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+    telhas.setAttribute("color", new THREE.Float32BufferAttribute(cores, 3));
+    telhas.computeBoundingSphere();
+  }
+  return { telhas, resto: resto.geometria() };
 }
 
 /** O ângulo (radianos, de x para z) da parede onde está uma porta ou uma janela. */

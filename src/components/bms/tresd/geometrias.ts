@@ -121,18 +121,52 @@ export class Malha {
   private pos: number[] = [];
   private nor: number[] = [];
   private cor: number[] = [];
+  /** As coordenadas da textura (só com `metrosPorRepeticao`): presas ao mundo, por isso duas peças encostadas não fazem costura. */
+  private uv: number[] | null;
+
+  /** `metrosPorRepeticao` > 0: a malha leva coordenadas de textura (uma repetição a cada tantos metros). */
+  constructor(private metrosPorRepeticao = 0) {
+    this.uv = metrosPorRepeticao > 0 ? [] : null;
+  }
 
   get vazia(): boolean { return this.pos.length === 0; }
+
+  /** As coordenadas da textura de um vértice: no chão, x e z; numa face de pé, o comprimento ao longo dela e a altura. */
+  private juntarUv(x: number, y: number, z: number, nx: number, ny: number, nz: number) {
+    if (!this.uv) return;
+    const k = this.metrosPorRepeticao;
+    if (Math.abs(ny) > 0.7) { this.uv.push(x / k, -z / k); return; }
+    const h = Math.hypot(nx, nz) || 1, tx = -nz / h, tz = nx / h;
+    this.uv.push((x * tx + z * tz) / k, y / k);
+  }
 
   private face(cx: number, cy: number, cz: number, n: readonly number[], t1: readonly number[], t2: readonly number[], c: THREE.Color) {
     const nn = Math.hypot(n[0]!, n[1]!, n[2]!) || 1;
     const px = cx + n[0]!, py = cy + n[1]!, pz = cz + n[2]!;
     // dois triângulos: (-,-) (+,-) (+,+) e (-,-) (+,+) (-,+), com t1 × t2 a apontar para fora
     for (const [s1, s2] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]] as const) {
-      this.pos.push(px + s1 * t1[0]! + s2 * t2[0]!, py + s1 * t1[1]! + s2 * t2[1]!, pz + s1 * t1[2]! + s2 * t2[2]!);
+      const x = px + s1 * t1[0]! + s2 * t2[0]!, y = py + s1 * t1[1]! + s2 * t2[1]!, z = pz + s1 * t1[2]! + s2 * t2[2]!;
+      this.pos.push(x, y, z);
       this.nor.push(n[0]! / nn, n[1]! / nn, n[2]! / nn);
       this.cor.push(c.r, c.g, c.b);
+      this.juntarUv(x, y, z, n[0]! / nn, n[1]! / nn, n[2]! / nn);
     }
+  }
+
+  /** Um triângulo (a frente é a do sentido a → b → c, contrário aos ponteiros visto de fora). */
+  tri(a: readonly [number, number, number], b: readonly [number, number, number], c: readonly [number, number, number], cor: THREE.Color): this {
+    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    const nn = Math.hypot(nx, ny, nz);
+    if (nn < 1e-9) return this;
+    nx /= nn; ny /= nn; nz /= nn;
+    for (const p of [a, b, c]) {
+      this.pos.push(p[0], p[1], p[2]);
+      this.nor.push(nx, ny, nz);
+      this.cor.push(cor.r, cor.g, cor.b);
+      this.juntarUv(p[0], p[1], p[2], nx, ny, nz);
+    }
+    return this;
   }
 
   /**
@@ -180,6 +214,10 @@ export class Malha {
     this.face((x0 + x1) / 2, y, (z0 + z1) / 2, [0, 0, 0], [0, 0, (z1 - z0) / 2], [(x1 - x0) / 2, 0, 0], cor);
     // a normal de um plano deitado é para cima (a face acima calculou-a a zero)
     for (let i = this.nor.length - 18; i < this.nor.length; i += 3) { this.nor[i] = 0; this.nor[i + 1] = 1; this.nor[i + 2] = 0; }
+    if (this.uv) {
+      this.uv.splice(this.uv.length - 12, 12);
+      for (let i = this.pos.length - 18; i < this.pos.length; i += 3) this.juntarUv(this.pos[i]!, this.pos[i + 1]!, this.pos[i + 2]!, 0, 1, 0);
+    }
     return this;
   }
 
@@ -192,6 +230,7 @@ export class Malha {
       const horario = (p0x - x) * (p1z - z) - (p0z - z) * (p1x - x) > 0;
       if (horario) this.pos.push(x, y, z, p1x, y, p1z, p0x, y, p0z); else this.pos.push(x, y, z, p0x, y, p0z, p1x, y, p1z);
       for (let k = 0; k < 3; k++) { this.nor.push(0, 1, 0); this.cor.push(cor.r, cor.g, cor.b); }
+      if (this.uv) for (let k = this.pos.length - 9; k < this.pos.length; k += 3) this.juntarUv(this.pos[k]!, y, this.pos[k + 2]!, 0, 1, 0);
     }
     return this;
   }
@@ -203,6 +242,7 @@ export class Malha {
     g.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute("normal", new THREE.Float32BufferAttribute(this.nor, 3));
     g.setAttribute("color", new THREE.Float32BufferAttribute(this.cor, 3));
+    if (this.uv) g.setAttribute("uv", new THREE.Float32BufferAttribute(this.uv, 2));
     g.computeBoundingSphere();
     return g;
   }
