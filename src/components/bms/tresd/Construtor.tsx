@@ -13,14 +13,14 @@
 import { Component, Suspense, lazy, useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
-  AppWindow, Armchair, ArrowUpDown, Ban, BrickWall, ChevronDown, ChevronRight, ChevronUp, CircleHelp, Copy, DoorOpen, Eye, Hammer, Hand, Home, Hourglass, Layers, Moon, PackagePlus, PersonStanding, Paintbrush, Plus, Redo2, Rotate3d, RotateCw, Scan, Square, Sun,
+  AppWindow, Armchair, ArrowUpDown, Ban, BrickWall, ChevronDown, Clock, ChevronRight, ChevronUp, CircleHelp, Copy, DoorOpen, Eye, Hammer, Hand, Home, Hourglass, Layers, Moon, PackagePlus, PersonStanding, Paintbrush, Plus, Redo2, Rotate3d, RotateCw, Scan, Square, Sun,
   Trash2, TriangleAlert, Undo2, Volume2, VolumeX, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { DadosJuntar } from "../jogo/regrasAlteracoes";
 import { tocar, useSom } from "../jogo/som";
-import type { AndarAbaixo, AtivoNoPiso, EquipamentoAEspera } from "./CenaConstruir";
+import type { AndarAbaixo, AtivoNoPiso, EquipamentoAEspera, TecnicoNaCena } from "./CenaConstruir";
 import { Catalogo } from "./construtorCatalogo";
 import { CartaoPainel, DesenhoJanela, DesenhoPorta, PainelConstrucao, parteAtiva, type ParteCorte } from "./construtorPainel";
 import type { TipoMenu } from "./catalogoMenus";
@@ -38,6 +38,7 @@ import { SALAS_PRONTAS, mobilarSala } from "./regrasSalasProntas";
 import { desafiosNovos, estadoDosDesafios, primeirosPassos, type EquipamentosDoPiso, type IdPasso } from "./regrasDesafios";
 import { BotaoDesafios, Confetes, ESTILO_DESAFIOS, PainelDesafios } from "./construtorDesafios";
 import { BotaoEdificio, PainelEdificio } from "./construtorEdificio";
+import { momentoDoEdificio, percursoDoTecnico, progressoDaTarefa, queixasDoPiso, tudoEmDia, type Ocupacao } from "./regrasVivo";
 import type { SaudeEdificio } from "../jogo/regrasSaude";
 import { acabDaFace, chaveDasSalas, pintarFace, pintarFachada, pintarSalaToda, salaNoPonto, zonasDoEdificio, type FaceParede } from "./regrasAcabamentos";
 import {
@@ -89,7 +90,12 @@ export interface ConstrutorProps {
   saude?: SaudeEdificio | null;
   /** A saúde ainda se está a ler. */
   saudeALer?: boolean;
+  /** Os técnicos com check-in neste edifício (e os que acabaram há pouco), para o «Ver a viver» (fase C). */
+  tecnicos?: readonly TecnicoEmServico[];
 }
+
+/** Um técnico em serviço: a tarefa, o equipamento, o nome, o check-in e a duração prevista; `concluida` quando acabou há pouco. */
+export interface TecnicoEmServico { tarefaId: string; ativoId: string; nome: string; checkin: string | null; duracaoMin: number; concluida: boolean }
 
 interface Estado { c: Construcao; mov: Record<string, { x: number; z: number }> }
 const MAX_HISTORIA = 80;
@@ -169,7 +175,7 @@ function nomeDoItem(p: PisoC, item: ItemRef): string {
 }
 
 export function Construtor({
-  nomeEdificio, ativos, inicial, aviso, aGravar, semGuardar = false, aoGuardar, aoSair, papel = "equipa", pedidosPendentes, aoPedirEquipamento, aoPedirTirar, aoCriarAtivo, aoRetirarAtivo, saude, saudeALer,
+  nomeEdificio, ativos, inicial, aviso, aGravar, semGuardar = false, aoGuardar, aoSair, papel = "equipa", pedidosPendentes, aoPedirEquipamento, aoPedirTirar, aoCriarAtivo, aoRetirarAtivo, saude, saudeALer, tecnicos,
 }: ConstrutorProps) {
   const [estado, setEstado] = useState<Estado>(() => ({ c: inicial, mov: {} }));
   const passado = useRef<Estado[]>([]);
@@ -215,6 +221,17 @@ export function Construtor({
   const [noite, setNoite] = useState(false);
   // «Ver a viver»: pessoas a andar pelo edifício (também só a vista)
   const [aViver, setAViver] = useState(false);
+  // o dia real (fase C): com o «Ver a viver», a hora de Lisboa e o horário decidem quanta gente há e se é noite; «Ver um dia de
+  // trabalho» mostra o edifício cheio a qualquer hora (para mostrar a alguém à noite)
+  const [diaSimulado, setDiaSimulado] = useState(false);
+  const [agora, setAgora] = useState(() => new Date());
+  useEffect(() => {
+    if (!aViver) return;
+    setAgora(new Date());
+    const t = setInterval(() => setAgora(new Date()), 30_000);
+    return () => clearInterval(t);
+  }, [aViver]);
+  const momento = useMemo(() => momentoDoEdificio(agora), [agora]);
   // o estilo das próximas portas e janelas (como se escolhe a variante antes de pousar, nos jogos)
   const [estiloPorta, setEstiloPorta] = useState<string>(ESTILO_PORTA_POR_OMISSAO);
   const [estiloJanela, setEstiloJanela] = useState<string>(ESTILO_JANELA_POR_OMISSAO);
@@ -341,6 +358,22 @@ export function Construtor({
   const ambientes = useMemo(() => ambientesDoPiso(piso, equipDoPiso), [piso, equipDoPiso]);
   const ambEdificio = useMemo(() => ambienteDoEdificio(c, equipamentosDoPiso), [c, equipamentosDoPiso]);
   const desafios = useMemo(() => estadoDosDesafios(c, equipamentosDoPiso), [c, equipamentosDoPiso]);
+  // o edifício vivo (fase C): as queixas das salas pelo estado real dos equipamentos, os corações com tudo em dia e os técnicos
+  const vivo = useMemo(() => {
+    const equip = ativosNoPiso.flatMap((a) => {
+      const at = ativos.find((x) => x.id === a.id);
+      if (at?.tipo !== "equipamento") return [];
+      const problema = (at.estado != null && at.estado !== "ok") || !!saude?.barras[a.id]?.problema;
+      return [{ id: a.id, forma: a.c.forma, espacoId: at.espaco_id ?? null, x: a.x, z: a.z, problema }];
+    });
+    const tecs: TecnicoNaCena[] = (tecnicos ?? []).flatMap((t) => {
+      const a = ativosNoPiso.find((x) => x.id === t.ativoId);
+      if (!a) return [];
+      const { caminho, olhar } = percursoDoTecnico(piso, { x: a.x, z: a.z });
+      return [{ id: t.tarefaId, nome: t.nome, caminho, olhar, progresso: progressoDaTarefa(t.checkin, t.duracaoMin, agora, t.concluida), concluida: t.concluida }];
+    });
+    return { queixas: queixasDoPiso(piso, equip), coracoes: tudoEmDia(saude?.contagens), ocupacao: (diaSimulado ? "cheio" : momento.ocupacao) as Ocupacao, tecnicos: tecs };
+  }, [ativosNoPiso, ativos, saude, tecnicos, piso, agora, diaSimulado, momento.ocupacao]);
   // os desafios calculam-se da construção (nada se grava à parte)
   const feitosAntes = useRef(desafios.feitos);
 
@@ -1547,6 +1580,7 @@ export function Construtor({
                   verTelhado={verTelhado}
                   noite={noite}
                   aViver={aViver}
+                  vivo={vivo}
                   aoPintar={aoPintar}
                   aoPairarFace={ferramenta === "pintar" ? setFaceMarcada : undefined}
                   faceMarcada={ferramenta === "pintar" ? faceMarcada : null}
@@ -1577,6 +1611,25 @@ export function Construtor({
                 {lateral ? null : <p className="text-[11px] tabular-nums text-muted-foreground">{nomePiso(nivel)} · {contadores(piso, ativosNoPiso.length)}</p>}
               </div>
               {aviso ? <p role="status" className="max-w-full border border-warning/60 bg-background/95 px-2 py-1 text-xs">{aviso}</p> : null}
+              {aViver && !verTelhado ? (
+                <div className="pointer-events-auto flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 border border-border bg-background/95 py-1 pl-2 pr-1 text-xs" role="group" aria-label="A hora no edifício">
+                  <Clock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span className="font-semibold tabular-nums">{diaSimulado ? "Dia de trabalho" : momento.hora}</span>
+                  <span className="text-muted-foreground">
+                    {diaSimulado ? "(simulado)" : momento.texto}
+                    {!diaSimulado && momento.ocupacao === "vazio" ? (vivo.tecnicos.length ? ": só o técnico" : ": o edifício está vazio") : ""}
+                    {vivo.queixas.size ? ` · ${vivo.queixas.size} ${vivo.queixas.size === 1 ? "sala com um problema" : "salas com problemas"}` : ""}
+                  </span>
+                  {momento.ocupacao !== "cheio" || diaSimulado ? (
+                    <button
+                      type="button" className={cn("min-h-11 px-2 font-semibold underline-offset-2 hover:underline", foco)}
+                      onClick={() => { const novo = !diaSimulado; setDiaSimulado(novo); setNoite(novo ? false : momentoDoEdificio(new Date()).noite); tocar("escolher"); }}
+                    >
+                      {diaSimulado ? "Voltar à hora real" : "Ver um dia de trabalho"}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
               {papel === "equipa" && espacosPorLigar.length && ferramenta === "mao" && !sel ? (
                 <p className="max-w-full border border-border bg-background/95 px-2 py-1 text-xs">
                   {espacosPorLigar.length === 1 ? "1 espaço deste piso ainda não tem sala" : `${espacosPorLigar.length} espaços deste piso ainda não têm sala`}: escolha uma sala e ligue-a.
@@ -1628,7 +1681,12 @@ export function Construtor({
               <button
                 type="button" className={cn(botaoDaVista, aViver && "border-foreground bg-foreground text-background")} aria-pressed={aViver}
                 aria-label={aViver ? "Parar de ver as pessoas" : "Ver a viver: pessoas a andar pelo edifício"} title="Ver a viver"
-                onClick={() => { setAViver((v) => !v); tocar("escolher"); }}
+                onClick={() => {
+                  // ao ligar, o dia acompanha a hora real: de noite acende-se a noite (o botão da noite continua a mandar)
+                  if (!aViver) { const m = momentoDoEdificio(new Date()); setAgora(new Date()); setDiaSimulado(false); setNoite(m.noite); }
+                  setAViver((v) => !v);
+                  tocar("escolher");
+                }}
               >
                 <PersonStanding className="h-5 w-5" aria-hidden="true" />
               </button>

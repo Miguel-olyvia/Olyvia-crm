@@ -105,7 +105,8 @@ export function pessoasIniciais(p: PisoC, semente = 7): Pessoa[] {
       const q = sitios[Math.floor(rnd() * sitios.length)]!;
       out.push({
         id: `${s.id}:${i}`, salaId: s.id, x: q.x, z: q.z, ang: q.olhar ?? rnd() * Math.PI * 2, caminho: [], espera: 1 + rnd() * 4,
-        olhar: q.olhar, tecnico: rnd() < 0.2, anda: false,
+        // os técnicos de farda são só os verdadeiros (com check-in, fase C): quem vive na sala nunca vai de farda
+        olhar: q.olhar, tecnico: (rnd(), false), anda: false,
         visual: { roupa: ROUPAS[Math.floor(rnd() * ROUPAS.length)]!, calca: CALCAS[Math.floor(rnd() * CALCAS.length)]!, cabelo: CABELOS[Math.floor(rnd() * CABELOS.length)]! },
       });
     }

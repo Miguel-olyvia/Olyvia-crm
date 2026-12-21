@@ -13,14 +13,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Html, OrbitControls } from "@react-three/drei";
-import { AirVent, Archive, Armchair, Bath, Bed, DoorOpen, Dumbbell, Heart, LampDesk, Lightbulb, Maximize2, Paintbrush, Refrigerator, Smile, Sprout, Sun, type LucideIcon } from "lucide-react";
+import { AirVent, Archive, Armchair, Bath, Bed, DoorOpen, Dumbbell, Heart, LampDesk, Lightbulb, Maximize2, Paintbrush, Refrigerator, Smile, Sprout, Sun, ThermometerSun, Wrench, type LucideIcon } from "lucide-react";
 import * as THREE from "three";
 import { ESP_DESENHO, anguloDaAbertura, malhaDasLigacoes } from "./construir3d";
 import { Malha } from "./geometrias";
 import { funcaoDoModelo } from "./catalogoMenus";
 import { Y_RELVADO } from "./Ambiente";
 import { Ambiente, Caixa, ContornoChao, Etiqueta, Figura, FormaEquipamento, Marcador, Moldura, ObjetoGenerico, PisoConstruido, useRecursos, type Recursos } from "./pecas3d";
-import { aleatorio, passoDaVida, pessoasIniciais, type Pessoa } from "./regrasVida";
+import { VELOCIDADE, aleatorio, passoDaVida, pessoasIniciais, type Pessoa, type Ponto2 } from "./regrasVida";
+import { ficaNaSala, type Ocupacao, type Queixa } from "./regrasVivo";
 import { ambientesDoPiso, type AmbienteSala, type Falta } from "./regrasAmbiente";
 import { semMovimento } from "./desenhos";
 import {
@@ -136,6 +137,9 @@ export interface CenaConstruirProps {
   noite?: boolean;
   /** «Ver a viver»: pessoas a andar pelas salas e a passar pelas portas (só a vista: não se gravam). */
   aViver?: boolean;
+  /** O edifício vivo (fase C): as salas com um equipamento com problema (as pessoas queixam-se), tudo em dia (corações), quanta
+   * gente há à hora a que se vê, e os técnicos com check-in neste piso. */
+  vivo?: { queixas: ReadonlyMap<string, Queixa>; coracoes: boolean; ocupacao: Ocupacao; tecnicos: readonly TecnicoNaCena[] };
   /** Uma sala acabou de subir de estrelas: «+★» a subir por cima dela (n muda a cada festa). */
   festaSala?: { salaId: string; estrelas: number; n: number } | null;
   /** Ferramenta Pintar: um toque numa face de parede (ou, sem face, no chão: o ponto). */
@@ -171,7 +175,10 @@ const ICONE_FALTA: Record<Falta["id"], LucideIcon> = { essencial: Armchair, port
 const ICONE_ESSENCIAL: Partial<Record<NonNullable<Falta["funcao"]>, LucideIcon>> = {
   assentos: Armchair, mesas: LampDesk, camas: Bed, canalizacao: Bath, eletrodomesticos: Refrigerator, desporto: Dumbbell, arrumacao: Archive,
 };
-function balaoDe(a: AmbienteSala | undefined): { Icone: LucideIcon; feliz: boolean } | null {
+function balaoDe(a: AmbienteSala | undefined, queixa?: Queixa, coracoes = false): { Icone: LucideIcon; feliz: boolean } | null {
+  // o estado real primeiro: um equipamento avariado na sala pesa mais do que a decoração
+  if (queixa) return { Icone: queixa === "calor" ? ThermometerSun : Wrench, feliz: false };
+  if (coracoes) return { Icone: Heart, feliz: true };
   if (!a) return null;
   if (a.humor === "feliz") return { Icone: Heart, feliz: true };
   const f = a.faltas[0];
@@ -193,7 +200,54 @@ function Balao({ Icone, feliz }: { Icone: LucideIcon; feliz: boolean }) {
   );
 }
 
-function GenteAViver({ r, piso, ambientes }: { r: Recursos; piso: PisoC; ambientes: ReadonlyMap<string, AmbienteSala> }) {
+/** Um técnico com check-in, neste piso: o caminho (da porta até ao equipamento), para onde olha e quanto da tarefa já vai. */
+export interface TecnicoNaCena { id: string; nome: string; caminho: readonly Ponto2[]; olhar: number; progresso: number; concluida: boolean }
+
+/** O técnico em serviço: entra pela porta, vai ao equipamento e fica lá a trabalhar, com a barra da tarefa por cima. */
+function TecnicoEmServico({ r, t }: { r: Recursos; t: TecnicoNaCena }) {
+  const invalidate = useThree((s) => s.invalidate);
+  const parado = useMemo(() => semMovimento(), []);
+  const g = useRef<THREE.Group>(null);
+  // a posição fica aqui e não volta ao início quando os dados se releem (o caminho só muda de verdade com outra chave: ver a lista)
+  const estado = useRef<{ k: number; x: number; z: number } | null>(null);
+  if (!estado.current) {
+    const k = parado ? Math.max(0, t.caminho.length - 1) : 0, q = t.caminho[k] ?? { x: 0, z: 0 };
+    estado.current = { k, x: q.x, z: q.z };
+  }
+  const [chegou, setChegou] = useState(parado || t.caminho.length < 2);
+  useFrame((_, dt) => {
+    const e = estado.current, grupo = g.current;
+    if (!grupo || !e) return;
+    const alvo = t.caminho[e.k + 1];
+    if (!alvo) {
+      grupo.position.set(e.x, 0, e.z);
+      grupo.rotation.y = t.olhar;
+      if (!chegou) setChegou(true);
+      return;
+    }
+    const dx = alvo.x - e.x, dz = alvo.z - e.z, dist = Math.hypot(dx, dz), passo = VELOCIDADE * Math.min(dt, 0.1);
+    if (dist <= passo) { e.x = alvo.x; e.z = alvo.z; e.k += 1; } else { e.x += (dx / dist) * passo; e.z += (dz / dist) * passo; }
+    grupo.position.set(e.x, Math.abs(Math.sin(performance.now() / 111)) * 0.035, e.z);
+    grupo.rotation.y = Math.atan2(dx, dz);
+    invalidate();
+  });
+  const pct = Math.round(t.progresso * 100);
+  return (
+    <group ref={g} position={[estado.current.x, 0, estado.current.z]}>
+      <Figura r={r} x={0} y={0} z={0} tecnico animada={chegou && !t.concluida} />
+      {chegou ? (
+        <Html position={[0, 2.2, 0]} center zIndexRange={[20, 0]} pointerEvents="none" style={{ pointerEvents: "none" }}>
+          <div className="construtor-balao w-24 border border-border bg-white px-1.5 py-0.5 text-center shadow-sm" role="img" aria-label={`${t.nome}: ${t.concluida ? "tarefa concluída" : `tarefa a ${pct}%`}`}>
+            <p className="truncate text-[10px] font-semibold leading-tight text-slate-800">{t.concluida ? "Concluído" : t.nome}</p>
+            <div className="mt-1 h-1.5 w-full bg-slate-200"><div className={t.concluida ? "h-full bg-emerald-500" : "h-full bg-sky-500"} style={{ width: `${pct}%` }} /></div>
+          </div>
+        </Html>
+      ) : null}
+    </group>
+  );
+}
+
+function GenteAViver({ r, piso, ambientes, vivo }: { r: Recursos; piso: PisoC; ambientes: ReadonlyMap<string, AmbienteSala>; vivo?: CenaConstruirProps["vivo"] }) {
   const invalidate = useThree((s) => s.invalidate);
   const chave = piso.salas.map((s) => s.id).join(",");
   const [gente, setGente] = useState<Pessoa[]>(() => pessoasIniciais(piso));
@@ -203,6 +257,11 @@ function GenteAViver({ r, piso, ambientes }: { r: Recursos; piso: PisoC; ambient
   const parado = useMemo(() => semMovimento(), []);
   const atual = useRef(piso);
   atual.current = piso;
+  const queixasRef = useRef<ReadonlyMap<string, Queixa>>(new Map());
+  queixasRef.current = vivo?.queixas ?? new Map();
+  const ocupacao = vivo?.ocupacao ?? "cheio";
+  /** Fica no edifício a esta hora (as pessoas de cada sala são 0, 1, 2…: ao almoço só fica a primeira; fora de horas, ninguém). */
+  const fica = useCallback((pe: Pessoa) => ficaNaSala(Number(pe.id.split(":").pop()) || 0, ocupacao), [ocupacao]);
   // salas novas ou apagadas: as pessoas das salas que ficam continuam onde estão; as das novas aparecem
   useEffect(() => {
     const novas = pessoasIniciais(atual.current);
@@ -228,10 +287,12 @@ function GenteAViver({ r, piso, ambientes }: { r: Recursos; piso: PisoC; ambient
   const [salaDe, setSalaDe] = useState<Record<string, string>>({});
   useEffect(() => {
     const escolher = () => {
-      const l = vivas.current;
+      const l = vivas.current.filter((pe) => fica(pe));
       const n = Math.min(l.length, Math.max(1, Math.round(l.length / 3)));
       const ids = new Set<string>();
-      for (let k = 0; k < n * 3 && ids.size < n; k++) ids.add(l[Math.floor(rnd() * l.length)]!.id);
+      // quem está numa sala com um equipamento avariado queixa-se sempre (é o que se quer ver logo)
+      for (const pe of l) if (queixasRef.current.has(pe.salaId)) ids.add(pe.id);
+      for (let k = 0; k < n * 3 && ids.size < n && l.length; k++) ids.add(l[Math.floor(rnd() * l.length)]!.id);
       setSalaDe(Object.fromEntries(l.map((pe) => [pe.id, pe.salaId])));
       setBaloes(ids);
       invalidate();
@@ -239,7 +300,7 @@ function GenteAViver({ r, piso, ambientes }: { r: Recursos; piso: PisoC; ambient
     escolher();
     const t = setInterval(escolher, 4000);
     return () => clearInterval(t);
-  }, [rnd, invalidate, chave]);
+  }, [rnd, invalidate, chave, fica]);
   useFrame((_, dt) => {
     if (parado) return;
     vivas.current = passoDaVida(atual.current, vivas.current, dt, rnd);
@@ -255,13 +316,14 @@ function GenteAViver({ r, piso, ambientes }: { r: Recursos; piso: PisoC; ambient
   });
   return (
     <>
-      {gente.map((pe) => (
+      {(vivo?.tecnicos ?? []).map((t) => { const f = t.caminho[t.caminho.length - 1]; return <TecnicoEmServico key={`${t.id}:${f?.x.toFixed(1)},${f?.z.toFixed(1)}`} r={r} t={t} />; })}
+      {gente.filter(fica).map((pe) => (
         <group
           key={pe.id} position={[pe.x, 0, pe.z]} rotation={[0, pe.ang, 0]}
           ref={(g) => { if (g) corpos.current.set(pe.id, g); else corpos.current.delete(pe.id); }}
         >
           <Figura r={r} x={0} y={0} z={0} tecnico={pe.tecnico} cores={pe.visual} />
-          {baloes.has(pe.id) ? (() => { const b = balaoDe(ambientes.get(salaDe[pe.id] ?? pe.salaId)); return b ? <Balao key={`${pe.id}-${salaDe[pe.id]}`} {...b} /> : null; })() : null}
+          {baloes.has(pe.id) ? (() => { const sid = salaDe[pe.id] ?? pe.salaId; const b = balaoDe(ambientes.get(sid), vivo?.queixas.get(sid), vivo?.coracoes); return b ? <Balao key={`${pe.id}-${salaDe[pe.id]}`} {...b} /> : null; })() : null}
         </group>
       ))}
     </>
@@ -956,7 +1018,7 @@ function Conteudo(props: CenaConstruirProps & { vivos: { current: CenaConstruirP
       {/* aspeto de jogo: o céu, o sol com sombras e o relvado (Ambiente.tsx) em vez do fundo liso e das luzes */}
       <Ambiente area={area} altura={5 - yChao} yChao={yChao + Y_RELVADO} noite={!!props.noite} />
       {props.noite ? <LuzesDaNoite r={r} piso={piso} alt={alt} /> : null}
-      {props.aViver && !props.verTelhado ? <GenteAViver r={r} piso={piso} ambientes={ambientes} /> : null}
+      {props.aViver && !props.verTelhado ? <GenteAViver r={r} piso={piso} ambientes={ambientes} vivo={props.vivo} /> : null}
       {props.festaSala && !props.verTelhado ? (() => {
         const s = piso.salas.find((x) => x.id === props.festaSala!.salaId);
         return s ? (

@@ -2,13 +2,15 @@
 // em bmg_beta_plantas, com a posição dos ativos que mudaram de sítio. Carrega-se só quando a pessoa carrega em «Construir».
 // Os equipamentos (especificação 20.2): o cliente PEDE para juntar ou tirar (bmg_beta_alteracoes_ativos, a BMG valida); a equipa
 // cria logo o ativo. O Construtor só recebe funções: os hooks vivem aqui.
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useTarefas } from "@/hooks/bms/useOperacao";
+import type { EstadoTarefa } from "@/lib/bms/tiposOperacao";
 import { useAlteracoesAtivos, usePedirAlteracaoAtivo } from "@/hooks/bms/useAlteracoesAtivosBms";
 import { useGravarAtivo, useRetirarAtivo } from "@/hooks/bms/useBms";
 import { useGravarPlanta, type PlantaGravada } from "@/hooks/bms/usePlantaBms";
 import { useSaudeDoEdificio } from "@/hooks/bms/useSaudeBms";
 import { ativoDoPedido, ativosAEsperaDeSair, equipamentosAEspera } from "../jogo/regrasAlteracoes";
-import { Construtor, type PedidosPendentes } from "./Construtor";
+import { Construtor, type PedidosPendentes, type TecnicoEmServico } from "./Construtor";
 import { construcaoDaPlanta } from "./regrasConstrucao";
 import type { Papel } from "./regrasConstrutor";
 import { gerarPlanta, type AtivoPlanta } from "./regrasPlanta";
@@ -24,6 +26,11 @@ export interface ConstruirEdificioProps {
   papel?: Papel;
 }
 
+const EM_CURSO: readonly EstadoTarefa[] = ["em_curso"];
+const CONCLUIDAS: readonly EstadoTarefa[] = ["concluida"];
+/** Durante quanto tempo um técnico que acabou continua no 3D, com a barra cheia («Concluído»). */
+const MOSTRAR_CONCLUIDA_MS = 15 * 60_000;
+
 export default function ConstruirEdificio({ edificioId, nomeEdificio, ativos, gravada, aoSair, papel = "equipa" }: ConstruirEdificioProps) {
   const gravar = useGravarPlanta();
   const alteracoes = useAlteracoesAtivos(edificioId);
@@ -32,6 +39,21 @@ export default function ConstruirEdificio({ edificioId, nomeEdificio, ativos, gr
   const retirar = useRetirarAtivo();
   // a saúde real do edifício (a mesma da ficha), para o painel «O seu edifício» ao lado do ambiente
   const saude = useSaudeDoEdificio(edificioId);
+  // os técnicos com check-in (fase C, «Ver a viver»): os em curso e, enquanto os houver, os que acabaram há pouco (barra cheia)
+  const emCurso = useTarefas({ edificioId, estados: EM_CURSO }, { refazerMs: 30_000 });
+  const haEmCurso = (emCurso.data ?? []).length > 0;
+  const [seguir, setSeguir] = useState(false);
+  useEffect(() => { if (haEmCurso) setSeguir(true); }, [haEmCurso]);
+  const [desde] = useState(() => `${new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10)}T00:00:00Z`);
+  const concluidas = useTarefas({ edificioId, estados: CONCLUIDAS, de: desde }, { refazerMs: 30_000, ativo: haEmCurso || seguir });
+  const tecnicos = useMemo<TecnicoEmServico[]>(() => {
+    const agora = Date.now();
+    const ativas = (emCurso.data ?? []).filter((t) => t.ativo_id && t.checkin_em)
+      .map((t) => ({ tarefaId: t.id, ativoId: t.ativo_id!, nome: t.tecnico_nome ?? "Técnico", checkin: t.checkin_em, duracaoMin: t.duracao_min, concluida: false }));
+    const acabadas = (concluidas.data ?? []).filter((t) => t.ativo_id && t.checkout_em && agora - new Date(t.checkout_em).getTime() < MOSTRAR_CONCLUIDA_MS)
+      .map((t) => ({ tarefaId: t.id, ativoId: t.ativo_id!, nome: t.tecnico_nome ?? "Técnico", checkin: t.checkin_em, duracaoMin: t.duracao_min, concluida: true }));
+    return [...ativas, ...acabadas];
+  }, [emCurso.data, concluidas.data]);
   // a planta de partida e a versão fixam-se ao abrir: as releituras da base não mexem no que a pessoa está a construir
   const inicial = useRef(gravada?.construcao ?? null).current;
   const versao = useRef<number | null>(gravada?.versao ?? null);
@@ -57,6 +79,7 @@ export default function ConstruirEdificio({ edificioId, nomeEdificio, ativos, gr
       pedidosPendentes={pendentes}
       saude={saude.saude}
       saudeALer={saude.isLoading}
+      tecnicos={tecnicos}
       aoGuardar={async (construcao, movidos) => {
         try {
           const r = await gravar.mutateAsync({ edificioId, construcao, versao: versao.current, movidos });
