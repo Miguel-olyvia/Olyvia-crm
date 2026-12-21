@@ -38,6 +38,7 @@ import { FASES_OBRA, fasesDoServico, fasesPadrao, type FaseObra } from "./fasesO
 import { MicrotarefasServico, useObrasComServico } from "./MicrotarefasServico";
 import { ligarProdutos, MAX_LIGAR, produtosDoRamo, type ProdutoDoRamo } from "./real/ligarCategoria";
 import { idDoServicoLido } from "./real/catalogoLeve";
+import { ehNegocioBmg, useOrgContextoAtivo } from "@/hooks/useOrgContexto";
 
 const CARTAO = "rounded-2xl cartao p-4 sm:p-6";
 const ROT = "text-[15px] font-medium";
@@ -146,6 +147,8 @@ function Ficha({ S, C, run, sid, voltar, anunciar, verLigacoes, vizinhos, irPara
   const sku = (cat as { sku?: string } | undefined)?.sku;
   const icone = iconeDoServico(K, sid, nome, oficio);
   const medida = medidaDe(rec, sid, un);
+  // 21/12: nas empresas BMG a origem da quantidade (pavimento, paredes, pontos de água, vasos) é das remodelações da Mudelar: esconde-se, sem mexer no valor gravado
+  const bmg = ehNegocioBmg(useOrgContextoAtivo().tipoNegocio);
 
   // O preço é um rascunho até "Guardar o preço" (o único botão primário da página).
   const [modo, setModo] = useState<ModoPreco>(rec.modo);
@@ -358,8 +361,8 @@ function Ficha({ S, C, run, sid, voltar, anunciar, verLigacoes, vizinhos, irPara
           opcoes={(UNIDADES_SERVICO as readonly string[]).includes(un) ? UNIDADES_SERVICO.map((k) => ({ k, t: k })) : [{ k: un, t: un }, ...UNIDADES_SERVICO.map((k) => ({ k, t: k }))]}
           onSet={(v) => { if (!s) return; run(() => { S.svc[sid].un = v; }); anunciar(`Unidade: ${v}`); }} />
         {!s && <p className={cn(NOTA, "mt-2")}>A unidade vem do Catálogo da Mudelar; muda-se depois de o serviço entrar em uso.</p>}
-        <Opcoes nome={`med-${sid}`} rotulo="A quantidade vem de" v={medida} opcoes={ORIGENS_MEDIDA}
-          onSet={(k) => editar((r) => { r.medida = k; }, `A quantidade vem de: ${ORIGENS_MEDIDA.find((o) => o.k === k)!.t.toLowerCase()}`, false)} />
+        {!bmg && <Opcoes nome={`med-${sid}`} rotulo="A quantidade vem de" v={medida} opcoes={ORIGENS_MEDIDA}
+          onSet={(k) => editar((r) => { r.medida = k; }, `A quantidade vem de: ${ORIGENS_MEDIDA.find((o) => o.k === k)!.t.toLowerCase()}`, false)} />}
         <p className="mt-4 flex items-start gap-2 text-[16px]" data-testid="exemplo-medida">
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />{exemploMedida(medida, un)}
         </p>

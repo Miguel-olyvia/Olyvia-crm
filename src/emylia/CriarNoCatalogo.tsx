@@ -34,6 +34,7 @@ import { CAMPO, CHIP, NOTA, Campo, Chips, Num, Retirar } from "./pecasForm";
 import { ESTADOS_PRODUTO, type EstadoProduto, type FichaProdutoReal } from "./fichaProdutoDados";
 import type { AtributoProduto } from "./v2/catalogoModelo";
 import { opcoesArmazemEquip, type ArmazemEquip } from "./real/armazensEquipamento";
+import { ehNegocioBmg, useOrgContextoAtivo } from "@/hooks/useOrgContexto";
 
 const CARTAO = "rounded-2xl cartao p-4 sm:p-5";
 const ICONE_TIPO: Record<TipoCriar, LucideIcon> = { servico: Wrench, produto: Package, equipamento: Drill, consumivel: Droplet, tecnico: HardHat };
@@ -197,9 +198,15 @@ function FormServico({ S, C, K, onCriado }: { S: Estado; C: Custos; K: Catalogo;
   // a medida acompanha a unidade enquanto não for escolhida à mão (m² → pavimento, pt → pontos, pç/mód → vasos)
   useEffect(() => { if (!medidaTocada) setMedida(un === "m²" ? "pav" : un === "pt" ? "pts" : un === "pç" || un === "mód" ? "pcs" : null); }, [un, medidaTocada]);
 
+  // 21/12: «Onde aparece» e «A quantidade vem de» são das remodelações da Mudelar. Nas empresas BMG não aparecem e o serviço
+  // grava como por omissão: linhas ["geral"] e medida null (o comercial escreve), mesmo que a unidade tenha escolhido outra origem.
+  const bmg = ehNegocioBmg(useOrgContextoAtivo().tipoNegocio);
+  const medidaEf = bmg ? null : medida;
+  const linhasEf: LinhaCat[] = bmg ? ["geral"] : linhas;
+
   const consTodos = useMemo(() => consumiveisComCriados(S, C, K), [S, C, K]);
   const o: NovoServico = {
-    n: nome, no, un, medida, linhas,
+    n: nome, no, un, medida: medidaEf, linhas: linhasEf,
     mo: mo.map((p) => ({ n: p.n, perfil: p.perfil, h: n0(p.h) })), equip: eq.map((e) => ({ equip: e.equip, h: n0(e.h) })),
     cons: cons.map((c) => ({ n: c.n, q: n0(c.q), un: c.un, preco: c.preco, fornecedor: c.fornecedor, data: c.data, opcional: c.opcional })),
     modo, precoTabela: n0(tabela), margem, ...(icone ? { icone } : {}),
@@ -207,8 +214,8 @@ function FormServico({ S, C, K, onCriado }: { S: Estado; C: Custos; K: Catalogo;
   const pv = previsaoServico(o, C, S.cfg.estrutura);
   const faltas = faltasServico(K, o);
   const iconeV = icone ?? iconeDoServico(K, "", nome, oficio);
-  const qEx = medida ? EX0[medida] || 0 : 2;
-  const exemplo = medida ? `${nfmt(qEx)} ${ORIGENS_MEDIDA.find((x) => x.k === medida)!.t.replace(/^Pontos/, "pontos").replace(/^Vasos/, "vasos")}` : `${nfmt(qEx)} ${un}`;
+  const qEx = medidaEf ? EX0[medidaEf] || 0 : 2;
+  const exemplo = medidaEf ? `${nfmt(qEx)} ${ORIGENS_MEDIDA.find((x) => x.k === medidaEf)!.t.replace(/^Pontos/, "pontos").replace(/^Vasos/, "vasos")}` : `${nfmt(qEx)} ${un}`;
 
   const criar = () => {
     const r = criarServico(lerCatalogo(), lerCustos(), o);
@@ -255,21 +262,21 @@ function FormServico({ S, C, K, onCriado }: { S: Estado; C: Custos; K: Catalogo;
               </div>
             )}
           </div>
-          <div className="grid gap-1.5"><span className="text-[15px] font-medium">Onde aparece</span>
+          {!bmg && <div className="grid gap-1.5"><span className="text-[15px] font-medium">Onde aparece</span>
             <div role="group" aria-label="Onde aparece" className="flex flex-wrap gap-2">
               {LINHAS.map(([k, t]) => {
                 const on = linhas.includes(k);
                 return <button key={k} type="button" aria-pressed={on} onClick={() => setLinhas((L) => (on ? L.filter((x) => x !== k) : [...L, k]))} className={CHIP(on)}>{on && <Check className="h-4 w-4 text-primary" aria-hidden="true" />}{t}</button>;
               })}
             </div>
-          </div>
+          </div>}
         </Secao>
 
         <Secao i={2} titulo="Medida" texto="A unidade em que se vende e de onde vem a quantidade na visita.">
           <div className="grid gap-1.5"><span className="text-[15px] font-medium">Unidade</span><Chips rot="Unidade" opcoes={UNIDADES_SERVICO.map((u) => [u, u] as const)} v={un} set={setUn} /></div>
-          <div className="grid gap-1.5"><span className="text-[15px] font-medium">A quantidade vem de</span>
+          {!bmg && <div className="grid gap-1.5"><span className="text-[15px] font-medium">A quantidade vem de</span>
             <Chips rot="A quantidade vem de" opcoes={ORIGENS_MEDIDA.map((x) => [x.k, x.t] as const)} v={medida} set={(v) => { setMedida(v); setMedidaTocada(true); }} />
-          </div>
+          </div>}
         </Secao>
 
         <Secao i={3} titulo="Quem faz" texto={`Os passos de mão de obra por ${un}. O €/h é o do técnico (a média dos técnicos do RH).`}>

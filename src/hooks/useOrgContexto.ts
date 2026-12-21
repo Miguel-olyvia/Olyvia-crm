@@ -73,3 +73,8 @@ export function useOrgContextoEstado(orgId: string | null | undefined): { contex
  */
 export const OrgContextoContext = createContext<OrgContexto>(CONTEXTO_VAZIO);
 export const useOrgContextoAtivo = (): OrgContexto => useContext(OrgContextoContext);
+
+/** Os tipos de negócio das empresas BMG (BMGest, BM24, BMClean, BMConcierge e o Grupo). «obras» e null (a Mudelar) não são BMG. */
+const TIPOS_NEGOCIO_BMG: ReadonlySet<string> = new Set(["gestao_fm", "manutencao", "limpeza", "concierge", "holding"]);
+/** Se a empresa é do Grupo BMG. Enquanto o contexto carrega o tipo é null: dá false (fica como na Mudelar). */
+export const ehNegocioBmg = (tipoNegocio: string | null | undefined): boolean => !!tipoNegocio && TIPOS_NEGOCIO_BMG.has(tipoNegocio);

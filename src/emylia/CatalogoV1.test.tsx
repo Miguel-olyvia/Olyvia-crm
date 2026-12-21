@@ -6,6 +6,7 @@ import { lerCustos, reporCustos } from "./v2/custosStore";
 import { mudarCatalogo } from "./v2/catalogoStore";
 import type { Produto } from "./v2/catalogoModelo";
 import type { ArmazemEquip } from "./real/armazensEquipamento";
+import { CONTEXTO_VAZIO, OrgContextoContext } from "@/hooks/useOrgContexto";
 
 // 26/11: os armazéns dos equipamentos (na página real lêem-se de warehouses); por omissão nenhuns, como no protótipo
 const armazensTeste = vi.hoisted(() => ({ L: undefined as ArmazemEquip[] | undefined }));
@@ -126,6 +127,22 @@ describe("CatalogoV1 · a ficha do serviço numa página", () => {
     fireEvent.click(within(med).getByRole("radio", { name: "O comercial escreve" }));
     expect(within(screen.getByRole("group", { name: "A quantidade vem de" })).getByRole("radio", { name: "O comercial escreve" })).toBeChecked();
     expect(screen.getByTestId("exemplo-medida")).toHaveTextContent(/comercial escreve/);
+  });
+  it("21/12: numa empresa BMG a ficha esconde «A quantidade vem de» e não mexe na medida gravada", () => {
+    const S = seed();
+    const run = (fn: () => void) => fn();
+    render(
+      <OrgContextoContext.Provider value={{ ...CONTEXTO_VAZIO, tema: "bmg", tipoNegocio: "gestao_fm" }}>
+        <CatalogoV1 S={S} A={acoes(S, vi.fn(), run)} run={run} go={(fn) => () => run(fn)} q="" setQ={vi.fn()} repor={vi.fn()} />
+      </OrgContextoContext.Provider>,
+    );
+    abrirCanalizacao();
+    const antes = lerCustos().receitas.canal?.medida;
+    expect(screen.queryByRole("group", { name: "A quantidade vem de" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Unidade" })).toBeInTheDocument();
+    // a medida que já lá estava (pontos de água) continua a ser a do serviço
+    expect(screen.getByTestId("exemplo-medida")).toHaveTextContent(/pontos de água/);
+    expect(lerCustos().receitas.canal?.medida).toBe(antes);
   });
   it("«Guardar o preço» guarda o preço de tabela e passa-o para o serviço", () => {
     const S = pagina();
