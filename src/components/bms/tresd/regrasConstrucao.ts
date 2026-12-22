@@ -223,7 +223,7 @@ export function novoId(prefixo: string): string {
 export * from "./catalogo";
 import { modeloPorId } from "./catalogo";
 import { eCorObjeto, eHex, estiloLido, type Hex, type IdCorObjeto } from "./regrasVariantes";
-import { eAMedida, lerModelos, type AMedida } from "./regrasAMedida";
+import { eAMedida, lerModelos, meiaCaixa, type AMedida } from "./regrasAMedida";
 
 /** A pegada do objeto no chão, já rodado. */
 export function pegadaDoObjeto(o: Pick<ObjetoC, "modelo" | "rot">): { larg: number; prof: number; alt: number } {
@@ -738,7 +738,19 @@ export function apagarItem(p: PisoC, ref: ItemRef): PisoC {
 
 export interface Raio { ox: number; oy: number; oz: number; dx: number; dy: number; dz: number }
 /** Um volume tocável (um objeto do catálogo ou um ativo): centro no chão, pegada e altura. */
-export interface CaixaAlvo { ref: ItemRef; x: number; z: number; larg: number; prof: number; alt: number; y?: number }
+export interface CaixaAlvo { ref: ItemRef; x: number; z: number; larg: number; prof: number; alt: number; y?: number; /** O que se vê mesmo, peça a peça: o vazio entre elas deixa tocar no que está atrás. */ partes?: ParteAlvo[] }
+export interface ParteAlvo { x: number; z: number; larg: number; prof: number; y0: number; y1: number }
+
+/** As peças de um modelo no sítio, já rodadas. undefined = conta a caixa inteira (coisas pequenas, para o dedo lhes acertar, e modelos 3D de ficheiro). */
+export function partesDoModelo(modelo: string | undefined, x: number, z: number, rot: number): ParteAlvo[] | undefined {
+  const m = modelo ? modeloPorId(modelo) : undefined;
+  if (!m || m.glb || !m.pecas.length || Math.max(m.larg, m.prof) < 0.35) return undefined;
+  const a = (rot * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  return m.pecas.map((p) => {
+    const [mx, my, mz] = meiaCaixa(p), meio = p.y + p.a / 2;
+    return { x: x + p.x * c - p.z * s, z: z + p.x * s + p.z * c, larg: Math.max(0.06, 2 * (mx * Math.abs(c) + mz * Math.abs(s))), prof: Math.max(0.06, 2 * (mx * Math.abs(s) + mz * Math.abs(c))), y0: meio - Math.max(0.03, my), y1: meio + Math.max(0.03, my) };
+  });
+}
 
 /** Onde o raio toca no plano do chão (y = `y`), ou null se não toca (a olhar para cima ou de lado). */
 export function pontoNoChao(r: Raio, y = 0): { x: number; z: number } | null {
@@ -764,10 +776,10 @@ export function raioNaCaixa(r: Raio, cxm: number, czm: number, larg: number, pro
 /** Os volumes tocáveis dos objetos de um piso (um objeto pequeno ou raso tem um alvo maior do que ele: dedo num telemóvel). */
 export function alvosDosObjetos(p: PisoC): CaixaAlvo[] {
   return p.objetos.map((o) => {
-    const f = pegadaDoObjeto(o);
+    const f = pegadaDoObjeto(o), partes = partesDoModelo(o.modelo, o.x, o.z, o.rot);
     // o que está em cima de um balcão ou no teto toca-se onde está, e não no que fica por baixo
-    if (eAMedida(o.modelo)) { const y = modeloPorId(o.modelo)?.elev ?? 0; if (y > 0.3) return { ref: { tipo: "objeto" as const, id: o.id }, x: o.x, z: o.z, larg: Math.max(0.25, f.larg), prof: Math.max(0.25, f.prof), alt: Math.max(0.2, f.alt - y), y }; }
-    return { ref: { tipo: "objeto" as const, id: o.id }, x: o.x, z: o.z, larg: Math.max(0.7, f.larg), prof: Math.max(0.7, f.prof), alt: Math.max(0.5, f.alt) };
+    if (eAMedida(o.modelo)) { const y = modeloPorId(o.modelo)?.elev ?? 0; if (y > 0.3) return { ref: { tipo: "objeto" as const, id: o.id }, x: o.x, z: o.z, larg: Math.max(0.25, f.larg), prof: Math.max(0.25, f.prof), alt: Math.max(0.2, f.alt - y), y, partes }; }
+    return { ref: { tipo: "objeto" as const, id: o.id }, x: o.x, z: o.z, larg: Math.max(0.7, f.larg), prof: Math.max(0.7, f.prof), alt: Math.max(0.5, f.alt), partes };
   });
 }
 
@@ -780,14 +792,18 @@ export function alvosDasLigacoes(p: PisoC): CaixaAlvo[] {
 }
 
 /**
- * O que o dedo escolheu: primeiro os volumes (objetos, ativos e ligações, o mais perto da câmara), depois, pelo ponto no chão, uma
+ * O que o dedo escolheu: primeiro os volumes (objetos, ativos e ligações, o mais perto da câmara; antes o que se vê mesmo e só
+ * depois a caixa à volta, que é maior para o dedo), depois, pelo ponto no chão, uma
  * porta ou janela, uma parede solta, uma escada ou um elevador e por fim a sala (a mais pequena, se houver salas dentro de salas).
  */
 export function escolherItem(p: PisoC, alvos: readonly CaixaAlvo[], r: Raio): ItemRef | null {
   let melhor: { ref: ItemRef; t: number } | null = null;
-  for (const a of alvos) {
-    const t = raioNaCaixa(r, a.x, a.z, a.larg, a.prof, a.y ?? 0, (a.y ?? 0) + a.alt);
-    if (t != null && (!melhor || t < melhor.t)) melhor = { ref: a.ref, t };
+  for (const exato of [true, false]) {
+    for (const a of alvos) for (const b of (exato ? a.partes : undefined) ?? [{ ...a, y0: a.y ?? 0, y1: (a.y ?? 0) + a.alt }]) {
+      const t = raioNaCaixa(r, b.x, b.z, b.larg, b.prof, b.y0, b.y1);
+      if (t != null && (!melhor || t < melhor.t)) melhor = { ref: a.ref, t };
+    }
+    if (melhor) break;
   }
   if (melhor) return melhor.ref;
   const chao = pontoNoChao(r);

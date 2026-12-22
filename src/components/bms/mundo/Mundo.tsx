@@ -17,7 +17,7 @@ import { eAMedida } from "../tresd/regrasAMedida";
 import { ambienteDoEdificio, ambientesDoPiso, equipamentosPorSala, salasQueSubiram, type Falta } from "../tresd/regrasAmbiente";
 import { colecao, fechadas, temaVisivel } from "../tresd/regrasColecao";
 import {
-  TELHADO_POR_OMISSAO, adicionarPiso, alvosDasLigacoes, alvosDosObjetos, ancoraDoItem, copiarPiso, encaixar, escolherItem, medidasDaSala, medidasDoVao, modeloDoAtivo, moverItem, mudarNomeDoPiso, nivelNovo, nomeDoPiso, pegadaDaLigacao, pegadaDoObjeto, pisoDaConstrucao, pisoVazio, pontasDaParede, paredeMaisProxima, removerPiso, rodar, construcaoDaPlanta,
+  TELHADO_POR_OMISSAO, adicionarPiso, alvosDasLigacoes, alvosDosObjetos, ancoraDoItem, copiarPiso, encaixar, escolherItem, medidasDaSala, medidasDoVao, modeloDoAtivo, partesDoModelo, moverItem, mudarNomeDoPiso, nivelNovo, nomeDoPiso, pegadaDaLigacao, pegadaDoObjeto, pisoDaConstrucao, pisoVazio, pontasDaParede, paredeMaisProxima, removerPiso, rodar, construcaoDaPlanta,
   type AberturaC, type CaixaAlvo, type Construcao, type IdAcab, type IdChao, type ItemRef, type PisoC, type Rot, type TelhadoC,
 } from "../tresd/regrasConstrucao";
 import { avisoDePisosSoltos, contadores, juntarRecente, nivelAceitaEquipamento, pegadaDoAtivo, podeMexer, sitioLivrePerto, soMudouOPermitido, type NaMao, type Papel } from "../tresd/regrasConstrutor";
@@ -230,7 +230,7 @@ export default function Mundo(props: MundoProps) {
   };
   const oQueEsta = (x: number, y: number): ItemRef | null => {
     if (!motor) return null; const al: CaixaAlvo[] = [...alvosDosObjetos(piso), ...alvosDasLigacoes(piso)];
-    mapa.equip.forEach((e) => { if (e.nivel !== nivel) return; const f = pegadaDoAtivo(e.forma, e.larg, e.prof, e.rot, e.modelo), md = modeloPorId(e.modelo), y0 = md?.elev ?? 0; al.push({ ref: { tipo: "ativo", id: e.id }, x: e.x, z: e.z, larg: Math.max(0.5, f.larg), prof: Math.max(0.5, f.prof), alt: Math.max(0.5, (md?.alt ?? e.alt) - y0), y: y0 }); });
+    mapa.equip.forEach((e) => { if (e.nivel !== nivel) return; const f = pegadaDoAtivo(e.forma, e.larg, e.prof, e.rot, e.modelo), md = modeloPorId(e.modelo), y0 = md?.elev ?? 0; al.push({ ref: { tipo: "ativo", id: e.id }, x: e.x, z: e.z, larg: Math.max(0.5, f.larg), prof: Math.max(0.5, f.prof), alt: Math.max(0.5, (md?.alt ?? e.alt) - y0), y: y0, partes: partesDoModelo(e.modelo, e.x, e.z, e.rot ?? 0) }); });
     return escolherItem(piso, al, motor.raio(x, y));
   };
   const faceEm = (x: number, y: number): FaceParede | null => { if (!motor) return null; const d = motor.camara.direcao; return faceNoRaio(piso, motor.raio(x, y), alturasDoPiso(piso, paredes === "altas" ? null : { dx: d.x, dz: d.z }, 2.8, paredes === "baixas" ? 0.18 : 0.62)); };

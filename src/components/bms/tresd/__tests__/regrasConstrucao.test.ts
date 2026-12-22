@@ -7,6 +7,7 @@ import {
   novaSala, novoObjeto, pecasDaParede, pegadaDoObjeto, pisoDaConstrucao, pisoVazio, pontoNoChao, redimensionarSala, removerPiso, rodarObjeto, segmentosDoPiso, temConteudo,
   type Construcao, type PisoC, type Raio,
 } from "../regrasConstrucao";
+import { usarAMedida } from "../regrasAMedida";
 import {
   ALTURAS_PAREDE, ALT_PORTA, ESP_PAREDE, MAX_LIGACOES, MAX_ROTACOES, alvosDasLigacoes, ancoraDoItem, buracosDoPiso, cabeLigacao, cabeNoPiso, cabeOcupante, chaoDaSala,
   encostarObjeto, limitesDoPiso, novaLigacao, pegadaDaLigacao, pisosSemLigacao, rodarAtivo, rodarLigacao, rotDoAtivo,
@@ -214,6 +215,18 @@ describe("escolher com o dedo", () => {
     expect(pontoNoChao({ ox: 0, oy: 5, oz: 0, dx: 1, dy: 0, dz: 0 })).toBeNull(); // paralelo ao chão
   });
 
+  it("o vazio de uma peça deixa tocar no que está atrás", () => {
+    // uma janela interior com dois postes até ao teto: por cima do vidro não há nada, e a cadeira está atrás
+    const cx = (x: number, y: number, l: number, a: number, p: number) => ({ f: "caixa" as const, x, z: 0, y, l, a, p, cor: "#2f7d4f" });
+    const janela = usarAMedida({ nome: "Janela interior", uso: "solto", pecas: [cx(-1, 0, 0.05, 2.4, 0.05), cx(1, 0, 0.05, 2.4, 0.05), cx(0, 0.9, 2, 0.8, 0.04)] })!.id;
+    for (const rot of [0, 90] as const) {
+      const p = { ...comSala(), objetos: [{ id: "j", modelo: janela, x: 2, z: 2, rot }, { id: "c", modelo: "cadeira", x: rot ? 1 : 2, z: rot ? 2 : 1, rot: 0 as const }] }, al = alvosDosObjetos(p);
+      const olhar = (y: number, ate: number) => (rot ? { ox: 4, oy: y, oz: 2, dx: -3, dy: ate - y, dz: 0 } : { ox: 2, oy: y, oz: 4, dx: 0, dy: ate - y, dz: -3 });
+      expect(escolherItem(p, al, olhar(5, 0.4)), `por cima ${rot}`).toEqual({ tipo: "objeto", id: "c" });
+      expect(escolherItem(p, al, olhar(1.3, 1.3)), `no vidro ${rot}`).toEqual({ tipo: "objeto", id: "j" });
+      expect(escolherItem({ ...p, objetos: [p.objetos[0]!] }, al.slice(0, 1), olhar(5, 0.4)), `sem nada atrás ${rot}`).toEqual({ tipo: "objeto", id: "j" });
+    }
+  });
   it("um objeto ganha à sala onde está; fora de tudo não se escolhe nada", () => {
     let p = comSala();
     const o = novoObjeto(p, "secretaria", 2, 1.5, 0)!;
