@@ -12,10 +12,9 @@ import type { PropostaNoPortal, PublicacaoProposta } from "@/hooks/bmg/tiposF2d"
 import { PERM_BMG } from "../pecas";
 import { adaptarPessoas, leadsDasPessoas, type LeadMapa, type PessoaBmg, type PessoasLidas, type Rotas } from "./pessoasBmg";
 
-/** A permissão das Leads de edifícios (bmg_ler_leads / bmg_ler_lead exigem-na). */
-export const PERM_COMERCIAL = "bmg.comercial.ver";
-/** Criar leads: mostra o «+ Nova pessoa» (que leva às Leads de edifícios). */
-export const PERM_COMERCIAL_EDITAR = "bmg.comercial.editar";
+import { PERM_COMERCIAL } from "./escritaPessoas";
+
+export { PERM_COMERCIAL };
 
 export interface FontesLidas { leads: boolean; edificios: boolean; portal: boolean }
 
@@ -34,8 +33,8 @@ export interface PessoasBmgLidas {
   emPreparacao: boolean;
   /** Volta a pedir a leitura. */
   recarregar: () => void;
-  /** Pode criar leads (o «Nova lead» de Leads de edifícios aparece-lhe). */
-  podeCriarLead: boolean;
+  /** Pode criar pessoas na empresa ativa (permissoes.editar da leitura: bmg.comercial.editar ou bmg.edificios.editar). */
+  podeEditar: boolean;
 }
 
 const SEM_FONTES: FontesLidas = { leads: false, edificios: false, portal: false };
@@ -76,7 +75,7 @@ export function usePessoasBmg(rotas: Rotas, agora: Date): PessoasBmgLidas {
     erro: q.error && !recusado && !preparacao ? q.error : null,
     emPreparacao: preparacao,
     recarregar: () => { void q.refetch(); },
-    podeCriarLead: podeLeads && pode(PERM_COMERCIAL_EDITAR),
+    podeEditar: !!perms?.editar,
   };
 }
 

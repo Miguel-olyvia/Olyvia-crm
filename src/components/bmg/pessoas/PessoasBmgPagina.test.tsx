@@ -69,8 +69,8 @@ describe("Pessoas BMG: ecrã", () => {
     // tudo numa leitura: nada das leituras antigas (uma por lead e por edifício) nem o aviso do limite de 100
     expect(est.chamadas.filter((c) => c !== "bmg_ler_proposta_portal")).toEqual(["bmg_ler_pessoas"]);
     expect(screen.queryByText(/mais recentes/)).toBeNull();
-    // sem botões mortos: nada de «Importar contactos» nem «Registar contacto» nesta fase
-    expect(screen.queryByRole("button", { name: /Importar contactos|Registar contacto/ })).toBeNull();
+    // sem botões mortos: nada de «Importar contactos» (não há importação)
+    expect(screen.queryByRole("button", { name: /Importar contactos/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Nova lead|Workflow/ })).toBeNull();
   });
 
@@ -108,7 +108,8 @@ describe("Pessoas BMG: ecrã", () => {
     expect(within(f).getByRole("note").textContent).toBe("1 pedido do portal por tratar.");
     expect(within(f).getByRole("link", { name: /Abrir a lead → Castilho 39/ }).getAttribute("href")).toBe("/edificios/leads/lb");
     expect(within(f).getByRole("link", { name: /Abrir o edifício → Edifício Castilho 39/ }).getAttribute("href")).toBe("/edificios/e1");
-    expect(within(f).getByText(/Confirmou a limpeza de vidros em janeiro/)).toBeTruthy();
+    // na linha do tempo e em «Contactos registados»
+    expect(within(f).getAllByText(/Confirmou a limpeza de vidros em janeiro/)).toHaveLength(2);
     expect(within(f).getByText(/Lâmpadas fundidas no hall/)).toBeTruthy();
     expect(within(f).getByText("Castilho 39 · Edifício Castilho 39", { exact: false })).toBeTruthy();
     expect(within(f).getByText("Portal do cliente · desde 03/09/2026")).toBeTruthy();
@@ -146,20 +147,19 @@ describe("Pessoas BMG: ecrã", () => {
     expect(within(m).queryByText("Decide")).toBeNull();
   });
 
-  it("«+ Nova pessoa» leva às Leads de edifícios só a quem pode criar leads e com o módulo ligado", async () => {
+  it("«+ Nova pessoa» só com permissoes.editar da leitura; sem o módulo, sem ligações para /edificios/*", async () => {
     const { unmount } = desenhar();
     await screen.findByRole("region", { name: "Lista de pessoas" });
-    expect(screen.getByRole("link", { name: /Nova pessoa/ }).getAttribute("href")).toBe("/edificios/leads");
+    expect(screen.getByRole("button", { name: /Nova pessoa/ })).toBeTruthy();
     unmount();
-    est.perms = new Set(TODAS.filter((p) => p !== "bmg.comercial.editar"));
+    est.perms = new Set(["bmg.comercial.ver"]); // a leitura simulada devolve editar = false
     const outra = desenhar();
     await screen.findByRole("region", { name: "Lista de pessoas" });
-    expect(screen.queryByRole("link", { name: /Nova pessoa/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Nova pessoa/ })).toBeNull();
     outra.unmount();
     est.perms = new Set(TODAS);
     desenhar({});
     await screen.findByRole("region", { name: "Lista de pessoas" });
-    expect(screen.queryByRole("link", { name: /Nova pessoa/ })).toBeNull();
     // sem o módulo Edifícios: sem ligações para /edificios/* (a guarda mandava para /home)
     expect(screen.queryByRole("link", { name: /Abrir a lead|Abrir o edifício/ })).toBeNull();
   });

@@ -164,6 +164,12 @@ describe("Pessoas BMG: mapa de decisão", () => {
     // o cargo vem da ligação à lead na leitura
     const lida = pessoa({ id: "c-rui", nome: "Rui Sousa", entidade: "Hotel Sol", cargo: "Arquiteto", ligacoes: [ligLead({ id: "lx", nome: "Hotel Sol", decisor_cargo: "Board" })] });
     expect(mapaDecisao(leadsDasPessoas([lida])[0]!, [rui], ROTAS).decisorPorIdentificar).toBe("Board");
+    // alguém com o papel de decisor na lead, mesmo marcado «Filtra»: não há decisor por identificar
+    const chefe = adaptarPessoa(pessoa({ id: "c-ze", nome: "Zé", papel: "decisor",
+      ligacoes: [ligLead({ id: "lx", nome: "Hotel Sol", papel: "decisor", influencia: "filtra" })] }), ROTAS, AGORA);
+    const comChefe = mapaDecisao(l, [rui, chefe], ROTAS);
+    expect(comChefe.decisorPorIdentificar).toBeNull();
+    expect(comChefe.filtra.map((x) => x.nome)).toEqual(["Zé"]);
     // sem cargo do decisor na lead: nada de «por identificar» inventado
     expect(mapaDecisao({ ...l, decisor_cargo: null }, [rui], ROTAS).decisorPorIdentificar).toBeNull();
   });

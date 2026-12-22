@@ -129,6 +129,18 @@ export interface PessoasLidas {
 export type TomEvento = "portal" | "ocorrencia" | "contacto" | "marco";
 export interface Evento { em: string; tipo: string; texto: string; tom: TomEvento }
 export interface Aviso { curto: string; texto: string }
+export type Influencia = "decide" | "filtra" | "influencia";
+/** Pela ordem do mapa de decisão (maquete: Decide, Filtra, Influencia). */
+export const INFLUENCIAS: readonly { k: Influencia; rotulo: string }[] = [
+  { k: "decide", rotulo: "Decide" }, { k: "filtra", rotulo: "Filtra" }, { k: "influencia", rotulo: "Influencia" },
+];
+export const rotuloInfluencia = (i: Influencia) => INFLUENCIAS.find((x) => x.k === i)!.rotulo;
+export const comoInfluencia = (x: unknown): Influencia | null => (INFLUENCIAS.some((i) => i.k === x) ? (x as Influencia) : null);
+
+/** As origens que vêm de um campo da lead, do edifício ou do portal: só se mudam lá (desligar recusa com BMG172). */
+export const ORIGENS_DE_CAMPO = ["lead.contacto", "edificio.admin", "edificio.contacto", "portal"] as const;
+
+export interface LigacaoManual { id: string; papel: Papel; influencia: Influencia | null; nota: string | null }
 export interface Ligacao {
   tipo: "lead" | "edificio";
   id: string;
@@ -137,6 +149,13 @@ export interface Ligacao {
   papel: Papel;
   /** A rota da lead ou do edifício (null: sem permissão ou sem o módulo). */
   href: string | null;
+  influencia: Influencia | null;
+  nota: string | null;
+  origens: string[];
+  /** A ligação manual do par (editar/desligar), se houver. */
+  manual: LigacaoManual | null;
+  /** Pode mudar o papel/influência/nota desta ligação (editar a lead / o edifício). */
+  podeEditar: boolean;
 }
 export interface PortalPessoa { estado: EstadoAcessoPortal; pode_aprovar: boolean }
 
@@ -155,6 +174,14 @@ export interface PessoaBmg {
   avisos: Aviso[];
   proximo: string | null;
   portal: PortalPessoa | null;
+  /** A entidade e as notas da ficha da pessoa (para editar). */
+  entidade: string | null;
+  notas: string | null;
+  /** Pode editar os dados da pessoa, apagá-la e registar contactos gerais. */
+  podeEditar: boolean;
+  /** Os contactos registados (os 20 mais recentes) e quantos há ao todo. */
+  registos: RegistoLido[];
+  nRegistos: number;
 }
 
 /** O que o mapa de decisão precisa de uma lead (a leitura das pessoas dá-o nas ligações). */
@@ -163,6 +190,8 @@ export type LeadMapa = Pick<CartaoLead, "id" | "nome" | "etapa" | "resultado" | 
   edificio_id: string | null;
   /** O «Decisor (cargo)» da lead. */
   decisor_cargo: string | null;
+  /** Pode mudar as ligações à lead (editar a lead). */
+  podeEditar: boolean;
 };
 
 export interface Rotas { leads: boolean; edificios: boolean }
@@ -208,6 +237,9 @@ export function adaptarPessoa(p: PessoaLida, rotas: Rotas, agora: Date): PessoaB
     tipo: l.tipo, id: l.id, nome: (l.nome ?? "").trim() || (l.tipo === "lead" ? "Lead" : "Edifício"), papel: comoPapel(l.papel),
     estado: l.tipo === "lead" ? estadoLead(l.etapa, l.resultado, l.proposta_apresentada_em) : estadoEdificio(l),
     href: l.tipo === "lead" ? hrefLead(l.id, rotas) : hrefEdificio(l.id, rotas),
+    influencia: comoInfluencia(l.influencia), nota: l.nota?.trim() || null, origens: l.origens ?? [],
+    manual: l.manual?.id ? { id: l.manual.id, papel: comoPapel(l.manual.papel), influencia: comoInfluencia(l.manual.influencia), nota: l.manual.nota?.trim() || null } : null,
+    podeEditar: !!l.pode_editar,
   }));
   const leads = ligs.filter((l) => l.tipo === "lead");
   // os avisos da lead só para quem é o contacto dela (como o ecrã antigo), não para quem lá está ligado à mão ou pelo edifício
@@ -250,6 +282,11 @@ export function adaptarPessoa(p: PessoaLida, rotas: Rotas, agora: Date): PessoaB
     avisos: avisos.filter((a) => (avisosVistos.has(a.texto) ? false : (avisosVistos.add(a.texto), true))),
     proximo: p.proxima_acao?.trim() || null,
     portal: u ? { estado: u.estado, pode_aprovar: !!u.pode_aprovar } : null,
+    entidade: p.entidade?.trim() || null,
+    notas: p.notas?.trim() || null,
+    podeEditar: !!p.pode_editar,
+    registos: p.registos ?? [],
+    nRegistos: Number(p.n_registos) || (p.registos ?? []).length,
   };
 }
 
@@ -262,11 +299,13 @@ export function leadsDasPessoas(ps: readonly PessoaLida[]): LeadMapa[] {
   const m = new Map<string, LeadMapa>();
   for (const p of ps) {
     for (const l of p.ligacoes ?? []) {
-      if (l.tipo !== "lead" || !l.id || m.has(l.id) || !l.etapa) continue;
+      if (l.tipo !== "lead" || !l.id || !l.etapa) continue;
+      const antes = m.get(l.id);
+      if (antes) { if (l.pode_editar) antes.podeEditar = true; continue; }
       m.set(l.id, {
         id: l.id, nome: (l.nome ?? "").trim() || "Lead", etapa: l.etapa, resultado: l.resultado ?? null,
         proposta_apresentada_em: l.proposta_apresentada_em ?? null,
-        edificio_id: l.edificio_id ?? null, decisor_cargo: l.decisor_cargo?.trim() || null,
+        edificio_id: l.edificio_id ?? null, decisor_cargo: l.decisor_cargo?.trim() || null, podeEditar: !!l.pode_editar,
       });
     }
   }
@@ -342,44 +381,73 @@ export function eventosPublicacao(pb: PublicacaoProposta, lead: string): Evento[
 
 /* ------------------------------------------------------------------ mapa de decisão ------------------------------------------------------------------ */
 
-export interface ItemMapa { id: string; nome: string; texto: string; nota: string | null }
+export interface ItemMapa {
+  id: string;
+  nome: string;
+  texto: string;
+  /** O aviso da pessoa nesta lead (sem contacto) ou o que pode no portal. */
+  nota: string | null;
+  /** A nota escrita na ligação (ex.: «Pediu comparação com o atual fornecedor»). */
+  notaLigacao: string | null;
+  influencia: Influencia | null;
+  /** Pode mudar os dados desta pessoa (o lápis só aparece com isto E com a lead editável). */
+  podeEditar: boolean;
+}
 export interface MapaDecisao {
   leadId: string;
   lead: string;
   etapa: string;
   apresentadaEm: string | null;
   href: string | null;
+  /** Pode definir quem decide, filtra e influencia (editar a lead). */
+  podeEditar: boolean;
   decide: ItemMapa[];
   /** O cargo do decisor quando a lead o diz mas nenhuma pessoa o tem. */
   decisorPorIdentificar: string | null;
+  filtra: ItemMapa[];
+  influencia: ItemMapa[];
   contactos: ItemMapa[];
 }
 
 /**
  * O mapa de decisão de uma lead: as pessoas ligadas a ela e, da mesma empresa, as do edifício em que a lead se tornou e as do portal
- * cuja entidade é a da lead. «Decide» = papel de decisor; os outros vão em «Contactos», cada um com o papel que tem.
+ * cuja entidade é a da lead. A influência escrita na ligação (Decide / Filtra / Influencia) manda; sem ela, o papel de decisor é
+ * «Decide» e os outros vão em «Contactos», cada um com o papel que tem.
  */
 export function mapaDecisao(c: LeadMapa, pessoas: readonly PessoaBmg[], rotas: Rotas): MapaDecisao {
   const nomeLead = normalizar(c.nome);
-  const daLead = (p: PessoaBmg) =>
-    p.ligacoes.some((l) => (l.tipo === "lead" && l.id === c.id) || (!!c.edificio_id && l.tipo === "edificio" && l.id === c.edificio_id))
-    || p.entidades.some((e) => normalizar(e) === nomeLead);
+  const aqui = (l: Ligacao) => (l.tipo === "lead" && l.id === c.id) || (!!c.edificio_id && l.tipo === "edificio" && l.id === c.edificio_id);
+  const daLead = (p: PessoaBmg) => p.ligacoes.some(aqui) || p.entidades.some((e) => normalizar(e) === nomeLead);
   const membros = pessoas.filter(daLead);
-  const papelAqui = (p: PessoaBmg): Papel =>
-    p.ligacoes.filter((l) => (l.tipo === "lead" && l.id === c.id) || l.id === c.edificio_id).reduce<Papel>((a, l) => maisForte(a, l.papel), p.papel);
+  const papelAqui = (p: PessoaBmg): Papel => p.ligacoes.filter(aqui).reduce<Papel>((a, l) => maisForte(a, l.papel), p.papel);
+  // a ligação à lead primeiro; sem ela, a do edifício em que a lead se tornou
+  const ligAqui = (p: PessoaBmg): Ligacao | null =>
+    p.ligacoes.find((l) => l.tipo === "lead" && l.id === c.id) ?? p.ligacoes.find((l) => aqui(l)) ?? null;
+  const influenciaAqui = (p: PessoaBmg): Influencia | null => {
+    const l = ligAqui(p);
+    if (l?.influencia) return l.influencia;
+    return papelAqui(p) === "decisor" ? "decide" : null;
+  };
   const item = (p: PessoaBmg): ItemMapa => {
     const semContacto = p.avisos.find((a) => a.curto === "Sem contacto" && a.texto.includes(`«${c.nome}»`));
     return {
       id: p.id, nome: p.nome, texto: textoPapel({ papel: papelAqui(p), cargo: p.cargo }),
       nota: semContacto ? semContacto.texto.replace(/ \(lead «.*»\)\.$/, ".") : p.portal?.estado === "ativo" && p.portal.pode_aprovar ? "Pode aprovar no portal." : null,
+      notaLigacao: ligAqui(p)?.nota ?? null,
+      influencia: ligAqui(p)?.influencia ?? null,
+      podeEditar: p.podeEditar,
     };
   };
-  const decide = membros.filter((p) => papelAqui(p) === "decisor").map(item);
+  const de = (i: Influencia | null) => membros.filter((p) => influenciaAqui(p) === i).map(item);
+  const decide = de("decide");
   return {
     leadId: c.id, lead: c.nome, etapa: c.resultado ? ROTULO_RESULTADO[c.resultado] : rotuloEtapa(c.etapa),
-    apresentadaEm: c.proposta_apresentada_em, href: hrefLead(c.id, rotas),
+    apresentadaEm: c.proposta_apresentada_em, href: hrefLead(c.id, rotas), podeEditar: c.podeEditar,
     decide,
-    decisorPorIdentificar: !decide.length && c.decisor_cargo ? c.decisor_cargo : null,
-    contactos: membros.filter((p) => papelAqui(p) !== "decisor").map(item),
+    // «por identificar» só se ninguém tem o papel de decisor nesta lead (mesmo que esteja marcado como Filtra/Influencia)
+    decisorPorIdentificar: !decide.length && !membros.some((p) => papelAqui(p) === "decisor") && c.decisor_cargo ? c.decisor_cargo : null,
+    filtra: de("filtra"),
+    influencia: de("influencia"),
+    contactos: de(null),
   };
 }
