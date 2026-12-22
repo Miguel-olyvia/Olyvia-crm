@@ -132,7 +132,7 @@ function Janela({ edificioId, nome, negocioId, versao, substitui, semTabela, rel
         </div>
         <div className="min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto px-5 pb-5 pt-2 sm:px-6">
           {feito ? <Resultado nome={nome} feito={feito} ativos={ativos.data ?? null} deFora={deFora} escolhidos={escolhidos} aoEscolher={setEscolhidos} fechado={aGuardar} />
-            : aTrabalhar ? <ADesenhar texto={aPreparar ?? "O Claude está a medir as salas… pode levar até dois minutos."} />
+            : aTrabalhar ? <ADesenhar texto={aPreparar ?? "O Claude está a medir as salas… pode levar três minutos."} />
               : <Escolher ficheiros={ficheiros} gravacoes={gravacoes} aoGravar={(g) => setGravacoes((a) => [...a, g])} aoTirarGravacao={(id) => setGravacoes((a) => a.filter((g) => g.id !== id))} aoEscolher={escolher} aoTirar={(f) => setFicheiros((a) => a.filter((x) => x !== f))} doCliente={comCliente ? doCliente!.quantas : 0} aoTirarCliente={() => setComCliente(false)} notas={notas} aoNotas={setNotas} />}
         </div>
         <div className="space-y-2 bg-card px-5 py-4 shadow-[0_-12px_28px_-18px_rgba(34,38,90,0.25)] sm:px-6">
