@@ -32,18 +32,32 @@ vi.mock("@/integrations/supabase/client", () => ({
       }
       if (nome === "bmg_ler_carteira") {
         return { data: { total: 3, limite: 200, offset: 0, itens: [{ id: "e1", nome: "Edifício Castilho 39", organization_id: "o1" },
-          { id: "e2", nome: "Edifício Avenida 210", organization_id: "o1" }, { id: "e3", nome: "Edifício da BMClean", organization_id: "o2" }] }, error: null };
+          { id: "e2", nome: "Edifício Avenida 210", organization_id: "o1" }, { id: "e3", nome: "Edifício da BMClean", organization_id: "o2" },
+          { id: "e4", nome: "Edifício Antigo", organization_id: "o1", estado: "terminado" }] }, error: null };
       }
       if (est.espera) await est.espera;
       const r = est.respostas[nome];
       if (r) return { data: r.data ?? null, error: r.error ?? null };
       return { data: null, error: { message: `inesperada ${nome}` } };
     },
+    functions: {
+      invoke: async (nome: string, o: { body: Record<string, unknown> }) => {
+        est.chamadas.push({ nome: `fn:${nome}`, p: o.body });
+        if (est.espera) await est.espera;
+        const r = est.respostas[`fn:${nome}`];
+        return r ? { data: r.data ?? null, error: r.error ?? null } : { data: null, error: { message: `inesperada fn:${nome}` } };
+      },
+    },
   },
 }));
-vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: "o1", name: "BMGest" } }) }));
+vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({
+  activeCompany: { id: "o1", name: "BMGest" }, companies: [{ id: "o1", name: "BMGest" }, { id: "o2", name: "BMClean" }],
+}) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ loading: false, hasPermission: (p: string) => !est.semPerm.has(p) }) }));
 vi.mock("@/hooks/use-toast", () => ({ toast: (t: { description?: string }) => { est.toasts.push(t.description ?? ""); } }));
+
+// a Checkbox do Radix mede-se com ResizeObserver (o jsdom não o tem)
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver;
 
 const MODULOS = { bmg_edificios: true };
 function desenhar() {
@@ -607,5 +621,168 @@ describe("Pessoas BMG: importar contactos", () => {
     fireEvent.click(within(dialogo()).getByRole("button", { name: /Pré-visualizar/ }));
     await waitFor(() => expect(within(dialogo()).getByText(/Passo 3 de 3/)).toBeTruthy());
     expect(escritas("bmg_importar_pessoas")[0]).toMatchObject({ p_org: "o1" });
+  });
+});
+
+describe("Pessoas BMG: convidar para o portal", () => {
+  const CONVITE_OK = { data: { success: true, message: "Convite enviado para p.matias@lumen.pt." } };
+  const criado = (x: Record<string, unknown> = {}) => ({ data: {
+    contacto_id: "c-paulo", utilizador_id: "u9", email: "p.matias@lumen.pt", estado: "convidado", edificios: ["e2"], pode_aprovar: false,
+    telefone_ignorado: false, convite_por_enviar: true, ...x,
+  } });
+  const comPaulo = (x: Partial<typeof LIDAS.pessoas[number]> = {}) => {
+    const paulo = LIDAS.pessoas.find((p) => p.id === "c-paulo")!;
+    est.lidas = { ...LIDAS, pessoas: LIDAS.pessoas.map((p) => (p.id === "c-paulo" ? { ...paulo,
+      ligacoes: [...paulo.ligacoes, ligEdificio({ id: "e2", nome: "Edifício Avenida 210", origens: ["manual"] })], ...x } : p)) };
+  };
+  const abrirConvite = async () => {
+    await escolher("Paulo Matias");
+    fireEvent.click(within(ficha()).getByRole("button", { name: /Convidar para o portal/ }));
+    await waitFor(() => expect(within(dialogo()).getByRole("checkbox", { name: "Edifício Castilho 39" })).toBeTruthy());
+  };
+  const marcado = (nome: string) => within(dialogo()).getByRole("checkbox", { name: nome }).getAttribute("data-state") === "checked";
+
+  it("edifícios da empresa da pessoa (sem terminados), ligados pré-escolhidos; cria o acesso e envia o convite", async () => {
+    comPaulo();
+    est.respostas.bmg_convidar_pessoa_portal = criado();
+    est.respostas["fn:bmg-portal"] = CONVITE_OK;
+    desenhar();
+    await abrirConvite();
+    expect(marcado("Edifício Avenida 210")).toBe(true);
+    expect(marcado("Edifício Castilho 39")).toBe(false);
+    expect(within(dialogo()).queryByRole("checkbox", { name: "Edifício da BMClean" })).toBeNull();
+    expect(within(dialogo()).queryByRole("checkbox", { name: "Edifício Antigo" })).toBeNull();
+    fireEvent.click(within(dialogo()).getByRole("checkbox", { name: "Edifício Castilho 39" }));
+    fireEvent.click(within(dialogo()).getByRole("checkbox", { name: "Pode aprovar estimativas" }));
+    const antes = leituras();
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Convidar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(escritas("bmg_convidar_pessoa_portal")).toEqual([{ p_contacto: "c-paulo", p_dados: { edificios: ["e2", "e1"], pode_aprovar: true } }]);
+    expect(escritas("fn:bmg-portal")).toMatchObject([{ action: "convidar", utilizador_id: "u9" }]);
+    expect(est.toasts).toContain("Convite enviado para p.matias@lumen.pt.");
+    await waitFor(() => expect(leituras()).toBeGreaterThan(antes));
+  });
+
+  it("telefone com menos de 9 dígitos: «Pode aprovar» desativado (o portal não o aceita)", async () => {
+    comPaulo({ telefone: "21 000" });
+    desenhar();
+    await abrirConvite();
+    expect((within(dialogo()).getByRole("checkbox", { name: "Pode aprovar estimativas" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(within(dialogo()).getByText(/não é válido \(9 a 20 dígitos\)/)).toBeTruthy();
+  });
+
+  it("smtp_warning no passo 2: o acesso ficou mas o email não saiu → «Reenviar convite», não «Convite enviado»", async () => {
+    comPaulo();
+    est.respostas.bmg_convidar_pessoa_portal = criado();
+    est.respostas["fn:bmg-portal"] = { data: { success: true, smtp_warning: true, message: "Conta ligada, mas o email não foi enviado (SMTP)." } };
+    desenhar();
+    await abrirConvite();
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Convidar" }));
+    expect((await within(dialogo()).findByRole("alert")).textContent).toBe("Acesso criado, mas o convite não foi enviado: Conta ligada, mas o email não foi enviado (SMTP).");
+    expect(within(dialogo()).getByRole("button", { name: "Reenviar convite" })).toBeTruthy();
+    expect(within(dialogo()).queryByText("Convite enviado.")).toBeNull();
+  });
+
+  it("BMG072: acesso da pessoa suspenso ou de outra entrada («gira-o no Portal do cliente») não oferece reenviar", async () => {
+    comPaulo();
+    est.respostas.bmg_convidar_pessoa_portal = { error: { code: "23514", message: "BMG072: Esta pessoa já tem acesso ao portal (suspenso): reenvie o convite ou gira o acesso no Portal do cliente.", details: "u7" } };
+    desenhar();
+    await abrirConvite();
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Convidar" }));
+    expect((await within(dialogo()).findByRole("alert")).textContent).toContain("(suspenso)");
+    expect(within(dialogo()).queryByRole("button", { name: "Reenviar convite" })).toBeNull();
+    est.respostas.bmg_convidar_pessoa_portal = { error: { code: "23514", message: "BMG072: Já existe um acesso ao portal com o email p.matias@lumen.pt: gira-o no Portal do cliente.", details: "u8" } };
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Convidar" }));
+    expect(await within(dialogo()).findByText(/gira-o no Portal do cliente/)).toBeTruthy();
+    expect(within(dialogo()).queryByRole("button", { name: "Reenviar convite" })).toBeNull();
+    expect(escritas("fn:bmg-portal")).toHaveLength(0);
+  });
+
+  it("pessoa de outra empresa (filha): nada sobre o portal, só a nota de onde se gere", async () => {
+    comPaulo({ organization_id: "o2" });
+    desenhar();
+    await escolher("Paulo Matias");
+    expect(within(ficha()).queryByRole("button", { name: /Convidar para o portal/ })).toBeNull();
+    expect(within(ficha()).queryByText(/Sem acesso ao portal/)).toBeNull();
+    expect(within(ficha()).getByText("O portal desta pessoa gere-se na empresa BMClean.")).toBeTruthy();
+  });
+
+  it("nenhum edifício escolhido não envia; sem telefone «Pode aprovar» fica desativado com a explicação", async () => {
+    comPaulo({ telefone: null, ligacoes: LIDAS.pessoas.find((p) => p.id === "c-paulo")!.ligacoes });
+    desenhar();
+    await abrirConvite();
+    const aprovar = within(dialogo()).getByRole("checkbox", { name: "Pode aprovar estimativas" }) as HTMLButtonElement;
+    expect(aprovar.disabled).toBe(true);
+    expect(within(dialogo()).getByText(/Precisa de telefone/)).toBeTruthy();
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Convidar" }));
+    expect(within(dialogo()).getByRole("alert").textContent).toBe("Escolha pelo menos um edifício.");
+    expect(escritas("bmg_convidar_pessoa_portal")).toHaveLength(0);
+  });
+
+  it("o convite falha: «Acesso criado, mas o convite não foi enviado» e «Reenviar convite» só repete o passo 2; avisa o telefone ignorado", async () => {
+    comPaulo();
+    est.respostas.bmg_convidar_pessoa_portal = criado({ telefone_ignorado: true });
+    est.respostas["fn:bmg-portal"] = { error: { message: "Falhou o envio" } };
+    desenhar();
+    await abrirConvite();
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Convidar" }));
+    expect((await within(dialogo()).findByRole("alert")).textContent).toMatch(/^Acesso criado, mas o convite não foi enviado: /);
+    expect(within(dialogo()).getByText(/o acesso ficou sem telefone/)).toBeTruthy();
+    est.respostas["fn:bmg-portal"] = CONVITE_OK;
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Reenviar convite" }));
+    await waitFor(() => expect(within(dialogo()).getByText("Convite enviado.")).toBeTruthy());
+    expect(escritas("bmg_convidar_pessoa_portal")).toHaveLength(1);
+    expect(escritas("fn:bmg-portal")).toMatchObject([{ utilizador_id: "u9" }, { utilizador_id: "u9" }]);
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Fechar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("BMG072 da própria pessoa, convidada: a mensagem do servidor e «Reenviar convite» para esse id", async () => {
+    comPaulo();
+    est.respostas.bmg_convidar_pessoa_portal = { error: { code: "23514", message: "BMG072: Esta pessoa já tem acesso ao portal (convidado): reenvie o convite ou gira o acesso no Portal do cliente.", details: "u7" } };
+    est.respostas["fn:bmg-portal"] = CONVITE_OK;
+    desenhar();
+    await abrirConvite();
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Convidar" }));
+    expect((await within(dialogo()).findByRole("alert")).textContent).toBe("Esta pessoa já tem acesso ao portal (convidado): reenvie o convite ou gira o acesso no Portal do cliente.");
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Reenviar convite" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(escritas("fn:bmg-portal")).toMatchObject([{ action: "convidar", utilizador_id: "u7" }]);
+  });
+
+  it("a meio do pedido não fecha", async () => {
+    comPaulo();
+    est.respostas.bmg_convidar_pessoa_portal = criado();
+    est.respostas["fn:bmg-portal"] = CONVITE_OK;
+    desenhar();
+    await abrirConvite();
+    let soltar!: () => void;
+    est.espera = new Promise<void>((ok) => { soltar = ok; });
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Convidar" }));
+    await waitFor(() => expect((within(dialogo()).getByRole("button", { name: "Cancelar" }) as HTMLButtonElement).disabled).toBe(true));
+    fireEvent.keyDown(dialogo(), { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    soltar();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("na ficha: sem email o botão está desativado («Precisa de email»); convidado → «Reenviar convite»; com acesso ativo, nada; sem portal.gerir, nada", async () => {
+    est.respostas["fn:bmg-portal"] = CONVITE_OK;
+    desenhar();
+    await escolher("Manuel Rocha");
+    const b = within(ficha()).getByRole("button", { name: /Convidar para o portal/ }) as HTMLButtonElement;
+    expect(b.disabled).toBe(true);
+    expect(within(ficha()).getByText(/Precisa de email/)).toBeTruthy();
+    fireEvent.click(within(lista()).getByText("Teresa Almeida"));
+    expect(within(ficha()).queryByRole("button", { name: /Convidar para o portal|Reenviar convite/ })).toBeNull();
+    fireEvent.click(within(lista()).getByText("Ana Sobral"));
+    expect(within(ficha()).queryByRole("button", { name: /Convidar para o portal/ })).toBeNull();
+    fireEvent.click(within(ficha()).getByRole("button", { name: "Reenviar convite" }));
+    await waitFor(() => expect(escritas("fn:bmg-portal")).toMatchObject([{ action: "convidar", utilizador_id: "u2" }]));
+    cleanup();
+    est.lidas = { ...LIDAS, permissoes: { ...LIDAS.permissoes, portal: false } };
+    desenhar();
+    await escolher("Paulo Matias");
+    expect(within(ficha()).queryByRole("button", { name: /Convidar para o portal/ })).toBeNull();
   });
 });

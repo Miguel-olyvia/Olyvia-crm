@@ -165,7 +165,7 @@ export interface Ligacao {
   /** Pode mudar o papel/influência/nota desta ligação (editar a lead / o edifício). */
   podeEditar: boolean;
 }
-export interface PortalPessoa { estado: EstadoAcessoPortal; pode_aprovar: boolean }
+export interface PortalPessoa { utilizador_id: string; estado: EstadoAcessoPortal; pode_aprovar: boolean }
 
 export interface PessoaBmg {
   id: string;
@@ -294,7 +294,7 @@ export function adaptarPessoa(p: PessoaLida, rotas: Rotas, agora: Date): PessoaB
     ultimoContacto,
     avisos: avisos.filter((a) => (avisosVistos.has(a.texto) ? false : (avisosVistos.add(a.texto), true))),
     proximo: p.proxima_acao?.trim() || null,
-    portal: u ? { estado: u.estado, pode_aprovar: !!u.pode_aprovar } : null,
+    portal: u ? { utilizador_id: u.utilizador_id, estado: u.estado, pode_aprovar: !!u.pode_aprovar } : null,
     organizationId: p.organization_id ?? null,
     entidade: p.entidade?.trim() || null,
     notas: p.notas?.trim() || null,

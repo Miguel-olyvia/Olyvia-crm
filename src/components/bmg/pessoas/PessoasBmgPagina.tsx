@@ -5,10 +5,11 @@
 // Decide / Filtra / Influencia), ligar e desligar, e «Registar contacto». Sem colaboradores nem utilizadores da Olyvia.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { Building2, Link2, Mail, MessageSquarePlus, Pencil, Phone, Plus, RefreshCw, Search, Trash2, Unlink, TriangleAlert, Upload } from "lucide-react";
+import { Building2, KeyRound, Link2, Mail, MessageSquarePlus, Pencil, Phone, Plus, RefreshCw, Search, Send, Trash2, Unlink, TriangleAlert, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { mensagemBmg } from "@/hooks/bmg/rpcBmg";
 import { useOrgAtiva } from "@/hooks/bmg/escritaBmg";
+import { useConvidarPortal } from "@/hooks/bmg/usePortalGestao";
 import { useConfirmar } from "../edificio/Confirmar";
 import { useCompany } from "@/contexts/CompanyContext";
 import { moduloVisivel, type MapaModulos } from "@/lib/modulosOrg";
@@ -20,7 +21,8 @@ import {
 } from "./pessoasBmg";
 import { DialogoLigacao, DialogoPessoa, DialogoRegistar, type AlvoLigacao } from "./DialogosPessoa";
 import { DialogoImportar } from "./DialogoImportar";
-import { CANAIS, useApagarPessoa, useDesligarPessoa, usePermLigar } from "./escritaPessoas";
+import { DialogoConvidarPortal } from "./ConvidarPortal";
+import { CANAIS, podeConvidar, useApagarPessoa, useDesligarPessoa, usePermLigar } from "./escritaPessoas";
 import { PERM_COMERCIAL, usePessoasBmg, usePublicacoes } from "./usePessoasBmg";
 
 const COR_TOM: Record<TomEvento, string> = { portal: "var(--bmg-a, hsl(var(--primary)))", ocorrencia: "var(--bmg-warn)", contacto: "var(--bmg-info)", marco: "var(--bmg-ok)" };
@@ -73,16 +75,22 @@ export interface AcoesFicha {
   ligar: (() => void) | null;
   /** Um apagar/desligar em curso (os botões ficam desativados). */
   ocupado: boolean;
+  /** null: sem bmg.portal.gerir (a leitura diz). */
+  portal: { convidar: () => void; reenviar: () => void; reenviando: boolean } | null;
 }
 
 /** A ligação veio de um campo da lead/edifício/portal: o «desligar» faz-se lá. */
 const deCampo = (l: Ligacao) => l.origens.some((o) => (ORIGENS_DE_CAMPO as readonly string[]).includes(o));
 const ROTULO_CANAL = Object.fromEntries(CANAIS.map((c) => [c.k, c.rotulo])) as Record<string, string>;
 
-function FichaPessoa({ p, agora, portalLido, extra, acoes, erro }: {
+function FichaPessoa({ p, agora, portalLido, extra, acoes, erro, org, empresaDe }: {
   p: PessoaBmg; agora: Date; portalLido: boolean; extra: readonly Evento[]; acoes: AcoesFicha; erro: string | null;
+  org: string | null; empresaDe: (id: string | null) => string | null;
 }) {
-  const portal = textoPortal(p, portalLido);
+  // a leitura só traz o portal da empresa ativa: de uma pessoa de outra empresa (ex.: uma filha) não se diz nada sobre o portal
+  const daEmpresaAtiva = !!org && p.organizationId === org;
+  const portal = daEmpresaAtiva ? textoPortal(p, portalLido) : null;
+  const portalNoutra = !daEmpresaAtiva && portalLido ? empresaDe(p.organizationId) : null;
   const eventos = useMemo(() => {
     const vistos = new Set(p.eventos.map((e) => `${e.em}|${e.texto}`));
     return [...p.eventos, ...extra.filter((e) => !vistos.has(`${e.em}|${e.texto}`))].sort((a, b) => new Date(b.em).getTime() - new Date(a.em).getTime());
@@ -127,6 +135,21 @@ function FichaPessoa({ p, agora, portalLido, extra, acoes, erro }: {
             <span data-portal className={cn("inline-flex min-h-9 items-center rounded-lg px-3", portal.ativo ? "bg-[hsla(150,60%,40%,0.12)] text-[var(--bmg-ok)]" : "bg-muted text-muted-foreground")}>
               {portal.texto}
             </span>
+          ) : null}
+          {portalNoutra ? <span className="inline-flex min-h-9 items-center text-xs text-muted-foreground">O portal desta pessoa gere-se na empresa {portalNoutra}.</span> : null}
+          {daEmpresaAtiva && acoes.portal && podeConvidar(p) ? (
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <Button type="button" size="sm" variant="outline" className="min-h-9 gap-1.5" onClick={acoes.portal.convidar} disabled={!p.email}
+                aria-describedby={p.email ? undefined : "ficha-portal-sem-email"}>
+                <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />Convidar para o portal
+              </Button>
+              {p.email ? null : <span id="ficha-portal-sem-email" className="text-xs text-muted-foreground">Precisa de email: acrescente-o em «Editar».</span>}
+            </span>
+          ) : null}
+          {daEmpresaAtiva && acoes.portal && p.portal?.estado === "convidado" ? (
+            <Button type="button" size="sm" variant="outline" className="min-h-9 gap-1.5" onClick={acoes.portal.reenviar} disabled={acoes.portal.reenviando}>
+              <Send className="h-3.5 w-3.5" aria-hidden="true" />{acoes.portal.reenviando ? "A enviar…" : "Reenviar convite"}
+            </Button>
           ) : null}
         </div>
         {p.proximo || p.podeEditar ? (
@@ -285,7 +308,8 @@ function SeccaoMapa({ m, vistas, aoEditar, podeLigar }: {
 }
 
 export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
-  const { activeCompany } = useCompany();
+  const { activeCompany, companies } = useCompany();
+  const empresaDe = (id: string | null) => (id ? (companies ?? []).find((c) => c.id === id)?.name?.trim() || null : null);
   const agora = useMemo(() => new Date(), []);
   const moduloEdificios = moduloVisivel("bmg_edificios", modulos);
   // As ligações só levam às rotas com o módulo ligado (a guarda de /edificios/* manda embora sem ele) e com a permissão da rota.
@@ -304,12 +328,15 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
     | { t: "ligacao"; pessoa: PessoaBmg; alvo: AlvoLigacao | null; titulo?: string }
     | { t: "registar"; pessoa: PessoaBmg }
     | { t: "importar" }
+    | { t: "portal"; pessoa: PessoaBmg }
     | null
   >(null);
   const [erroFicha, setErroFicha] = useState<string | null>(null);
   const { confirmar, dialogo: dialogoConfirmar } = useConfirmar();
   const apagar = useApagarPessoa();
   const desligar = useDesligarPessoa();
+  const reenviar = useConvidarPortal();
+  const [aReenviar, setAReenviar] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => { const antes = document.title; document.title = "Olyvia · Pessoas"; return () => { document.title = antes; }; }, []);
 
@@ -334,6 +361,20 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
     registar: () => setDialogo({ t: "registar", pessoa: escolhida }),
     ligar: permLigar.podeLeads || permLigar.podeEdificios ? () => setDialogo({ t: "ligacao", pessoa: escolhida, alvo: null }) : null,
     ocupado: apagar.isPending || desligar.isPending,
+    portal: dados.fontes.portal ? {
+      convidar: () => setDialogo({ t: "portal", pessoa: escolhida }),
+      // o hook do Portal do cliente invalida e diz no toast se o email saiu (ou o aviso do SMTP / o erro)
+      reenviar: () => {
+        const u = escolhida.portal?.utilizador_id;
+        if (u && !aReenviar.has(u)) {
+          setAReenviar((s) => new Set(s).add(u));
+          // mutateAsync (não os callbacks do mutate, que só correm na última chamada): o toast do sucesso/erro é o do hook
+          reenviar.mutateAsync({ id: u }).catch(() => undefined).finally(() => setAReenviar((s) => { const n = new Set(s); n.delete(u); return n; }));
+        }
+      },
+      // só o botão da pessoa cujo convite está a sair fica desativado
+      reenviando: !!escolhida.portal && aReenviar.has(escolhida.portal.utilizador_id),
+    } : null,
     mudarLigacao: (l) => setDialogo({ t: "ligacao", pessoa: escolhida, alvo: { tipo: l.tipo, id: l.id, nome: l.nome } }),
     apagar: () => confirmar({
       titulo: `Apagar ${escolhida.nome}?`,
@@ -470,7 +511,7 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
                   </VazioIlustrado>
                 )}
               </section>
-              {escolhida && acoes ? <FichaPessoa p={escolhida} agora={agora} portalLido={dados.fontes.portal} extra={extra} acoes={acoes} erro={erroFicha} /> : null}
+              {escolhida && acoes ? <FichaPessoa p={escolhida} agora={agora} portalLido={dados.fontes.portal} extra={extra} acoes={acoes} erro={erroFicha} org={org} empresaDe={empresaDe} /> : null}
             </div>
 
             {mapas.map((m) => <SeccaoMapa key={m.leadId} m={m} vistas={publicacoes.get(m.leadId)?.vistas ?? null} aoEditar={editarNoMapa(m.leadId, m.lead)} podeLigar={podeLigarNoMapa(m.leadId)} />)}
@@ -482,6 +523,7 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
       ) : null}
       {dialogo?.t === "ligacao" ? <DialogoLigacao pessoa={dialogo.pessoa} alvo={dialogo.alvo} titulo={dialogo.titulo} aoFechar={() => setDialogo(null)} /> : null}
       {dialogo?.t === "importar" && org ? <DialogoImportar org={org} aoFechar={() => setDialogo(null)} /> : null}
+      {dialogo?.t === "portal" ? <DialogoConvidarPortal pessoa={dialogo.pessoa} aoFechar={() => setDialogo(null)} /> : null}
       {dialogo?.t === "registar" ? <DialogoRegistar pessoa={dialogo.pessoa} aoFechar={() => setDialogo(null)} /> : null}
       {dialogoConfirmar}
     </div>

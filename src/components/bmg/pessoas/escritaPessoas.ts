@@ -10,7 +10,7 @@ import { ErroBmg, chaveBmg, codigoBmg, invalidarBmg, lerTodas, mensagemBmg, opco
 import type { EdificioCarteira } from "@/hooks/bmg/tipos";
 import type { LeadsLidas } from "@/hooks/bmg/tiposF2";
 import { PERM_BMG } from "../pecas";
-import type { CanalRegisto, Influencia, Papel } from "./pessoasBmg";
+import type { CanalRegisto, Influencia, Papel, PessoaBmg } from "./pessoasBmg";
 
 /** A permissão das Leads de edifícios (bmg_ler_leads exige-a). */
 export const PERM_COMERCIAL = "bmg.comercial.ver";
@@ -70,12 +70,14 @@ export const paraLocal = (d: Date) =>
 /* ------------------------------------------------------------------ erros ------------------------------------------------------------------ */
 
 /** BMG171 (email duplicado): o id da pessoa que já existe (vem no DETAIL do erro). */
-export function idDuplicado(e: unknown): string | null {
-  if (codigoBmg(e) !== "BMG171") return null;
+/** O DETAIL (um id) de um erro com este código, ou null. */
+export function idDoErro(e: unknown, codigo: string): string | null {
+  if (codigoBmg(e) !== codigo) return null;
   const o = e instanceof ErroBmg ? e.original : e;
   const d = o && typeof o === "object" ? (o as { details?: unknown }).details : null;
   return typeof d === "string" && d.trim() ? d.trim() : null;
 }
+export const idDuplicado = (e: unknown) => idDoErro(e, "BMG171");
 
 /** O texto do erro de uma escrita das pessoas: a regra do ecrã para BMG171 (com «Abrir»); o resto, o texto do servidor. */
 export function mensagemPessoa(e: unknown): string {
@@ -199,4 +201,50 @@ export function useAlvosLigacao(ativo: boolean, orgAlvo: string | null | undefin
     podeEdificios,
     carregando: (podeLeads && leads.isLoading) || (podeEdificios && carteira.isLoading),
   };
+}
+
+/* ------------------------------------------------------------------ convidar para o portal (fatia E) ------------------------------------------------------------------ */
+
+export interface ResultadoConvitePessoa {
+  contacto_id: string;
+  utilizador_id: string;
+  email: string;
+  estado: string;
+  edificios: string[];
+  pode_aprovar: boolean;
+  telefone_ignorado: boolean;
+  convite_por_enviar: boolean;
+}
+
+/** Passo 1: o acesso ao portal com os dados da pessoa (nome/email/telefone vêm dela no servidor). */
+export function useCriarAcessoPessoa() {
+  const qc = useQueryClient();
+  const org = useOrgAtiva();
+  return useMutation<ResultadoConvitePessoa, unknown, { contacto: string; edificios: string[]; pode_aprovar: boolean }>({
+    mutationFn: (v) => rpcBmg<ResultadoConvitePessoa>("bmg_convidar_pessoa_portal", {
+      p_contacto: v.contacto, p_dados: { edificios: v.edificios, pode_aprovar: v.pode_aprovar },
+    }),
+    // as pessoas e os acessos do portal (todas as leituras BMG da empresa)
+    onSettled: () => { void invalidarBmg(qc, org); },
+  });
+}
+
+/** Quando se pode convidar: sem acesso em vigor (nenhum, ou revogado). */
+export const podeConvidar = (p: PessoaBmg) => !p.portal || p.portal.estado === "revogado";
+
+/** Telefone que o portal aceita para o código SMS: 9 a 20 dígitos (a regra de bmg_op_tel_portal / BMG073). */
+export const telefonePortal = (t: string | null | undefined) => { const n = (t ?? "").replace(/\D/g, "").length; return n >= 9 && n <= 20; };
+
+/**
+ * Num BMG072, o acesso a que se pode reenviar o convite (o DETAIL), ou null. A RPC tem dois BMG072:
+ *  · «Esta pessoa já tem acesso ao portal (<estado>): …» — o acesso é da própria pessoa: só se oferece reenviar se o estado for
+ *    «convidado» (ativo/suspenso geram-se no Portal do cliente);
+ *  · «Já existe um acesso ao portal com o email …: gira-o no Portal do cliente.» — o acesso é de outra entrada: nunca se oferece.
+ * Distingue-se pelo texto do servidor (o código é o mesmo).
+ */
+export function acessoParaReenviar(e: unknown): string | null {
+  const id = idDoErro(e, "BMG072");
+  if (!id) return null;
+  const msg = e instanceof Error ? e.message : "";
+  return /já tem acesso ao portal \(convidado\)/i.test(msg) && !/gira-o no Portal do cliente/i.test(msg) ? id : null;
 }
