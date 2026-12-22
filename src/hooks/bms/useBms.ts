@@ -162,11 +162,12 @@ export function useAtivos(edificioId: string | undefined) {
   });
 }
 
-export function useNegocios(clienteId?: string) {
+export function useNegocios(clienteId?: string, opcoes: { refazerMs?: number } = {}) {
   const org = useOrgAtivaBms();
   return useQuery({
     queryKey: [CHAVE, org, "negocios", clienteId ?? "todos"],
     enabled: !!org,
+    refetchInterval: opcoes.refazerMs ?? false,
     queryFn: () => {
       let q = db.from("bmg_beta_negocios").select("*").eq("organization_id", org).is("deleted_at", null).order("updated_at", { ascending: false });
       if (clienteId) q = q.eq("cliente_id", clienteId);

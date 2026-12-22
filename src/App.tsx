@@ -81,6 +81,7 @@ const Bms = lazyPagina(() => import("./pages/bms/Bms"));
 const PropostaPublica = lazyPagina(() => import("./pages/bms/PropostaPublica"));
 // 22/12: o portal de cada cliente da BMG Services, pela ligação dele
 const MeuPortal = lazyPagina(() => import("./pages/bms/MeuPortal"));
+const ContactoPublico = lazyPagina(() => import("./pages/bms/ContactoPublico"));
 // BMG-Services (fase 5): a área do cliente do portal de edifícios (conta sem anew_users; o /auth encaminha-a quando bmg_portal_eu().acesso).
 const PortalEdificio = lazyPagina(() => import("./pages/PortalEdificio"));
 const PurchaseOrders = lazyPagina(() => import("./pages/PurchaseOrders"));
@@ -300,6 +301,7 @@ const App = () => (
                   {/* 22/12: a proposta da BMG Services que o cliente abre SEM sessão; o código vai depois do «#» e quem o confirma é a base. */}
                   <Route path="/bmg/proposta" element={<PropostaPublica />} />
                   <Route path="/bmg/meu" element={<MeuPortal />} />
+                  <Route path="/bmg/contacto" element={<ContactoPublico />} />
                   <Route path="/booking/confirm" element={<BookingConfirm />} />
                   {/* 20/11 (auditoria 19/11): a cópia antiga do protótipo de Negócios (pages/prototipo-negocios) saiu. Os endereços
                       antigos levam ao sítio certo: o portal do cliente para os links partilhados (?portal=, ?login=1), os Negócios para

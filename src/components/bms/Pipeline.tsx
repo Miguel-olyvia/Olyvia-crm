@@ -4,12 +4,13 @@
 // Computador: um quadro com os seis passos (duas filas de três, ou uma só num ecrã muito largo). Tablet e telemóvel: um passo de cada vez, sem scroll para o lado.
 import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, BellRing, Box, Calculator, CalendarClock, ChevronRight, ClipboardCheck, HandCoins, PenLine, Ruler, Phone, Plus, RotateCcw, Send, Smartphone, type LucideIcon } from "lucide-react";
+import { ArrowRight, BellRing, Box, Calculator, CalendarClock, ChevronRight, ClipboardCheck, HandCoins, Inbox, PenLine, Ruler, Phone, Plus, RotateCcw, Send, Smartphone, type LucideIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useOrgContexto } from "@/hooks/useOrgContexto";
 import { useClientes, useGravarCliente, useGravarNegocio, useNegocios, useOrgAtivaBms } from "@/hooks/bms/useBms";
+import { useEntradasPorJuntar, useFormularioBms } from "@/hooks/bms/useEntradasBms";
 import { useMedidas } from "@/hooks/bms/useLevantamentoBms";
 import { useSituacoesVenda, type SituacaoVenda } from "@/hooks/bms/usePercursoBms";
 import { useTemVias } from "@/hooks/bms/useViasBms";
@@ -19,14 +20,16 @@ import { Predio } from "./Predio";
 import { JanelaForm } from "./contratos/JanelaForm";
 import { hoje } from "./contratos/regrasContratos";
 import { JanelaAssinar, JanelaLigar, JanelaOrcamento, JanelaPagamento, JanelaPartilhar, type Rascunho } from "./percurso/JanelasVenda";
+import { JanelaEntradas, PedidosDaPessoa } from "./percurso/JanelaEntradas";
 import { JanelaLevantamento } from "./percurso/JanelaLevantamento";
+import { avisoDaEntrada, esperaChamada, primeiroQuemEspera } from "./percurso/regrasEntradas";
 import { JanelaAcesso, JanelaValidar, JanelaVia, JanelaVisita } from "./percurso/JanelasVias";
 import { EscolhaTipoEdificio } from "./percurso/EscolhaTipoEdificio";
 import { avisoDaEtapa, etapaDoLevantamento, passoDoNegocio, seguinteDaEtapa } from "./percurso/regrasVias";
 import { oQueFalta, resumoDoNegocio } from "./percurso/regrasLevantamento";
 import { Festa, useFesta } from "./jogo/Festa";
 import {
-  ASPETO_SERVICO, BotaoLigeiro, BotaoPrincipal, Cabecalho, Campo, CARTAO, Carregando, ChipServico, ErroLeitura, EscolhaCartoes, Etiqueta, MaisDetalhes, Pastilhas, TOM, Vazio, ordem, type Tom,
+  ASPETO_SERVICO, BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Cabecalho, Campo, CARTAO, Carregando, ChipServico, ErroLeitura, EscolhaCartoes, Etiqueta, MaisDetalhes, Pastilhas, TOM, Vazio, ordem, type Tom,
 } from "./pecas";
 import { PASSOS_A_MAO, PASSOS_VENDA, avisoDoNegocio, clienteComONome, clienteEspera, faseAoMudarPara, ordenarPorUrgencia, passoDaFase, seguinteDoNegocio, type PassoVenda, type Seguinte, type TipoSeguinte } from "./regrasFluxo";
 
@@ -36,7 +39,7 @@ const diaCurto = (d: string) => new Intl.DateTimeFormat("pt-PT", { day: "numeric
 const OPCOES_SERVICO = SERVICOS.map((s) => ({ id: s.id, nome: s.nome, ...ASPETO_SERVICO[s.id] }));
 
 type Aberto =
-  | { que: "novo" }
+  | { que: "novo" | "entradas" }
   | { que: "ficha" | "cliente" | "ligar" | "via" | "visita" | "acesso" | "validar" | "levantamento" | "orcamento"; negocio: Negocio; rascunho?: Rascunho }
   | { que: "partilhar"; negocio: Negocio; propostaId: string; nova: boolean }
   | { que: "assinar"; negocio: Negocio; contratoId: string }
@@ -46,7 +49,9 @@ export function Pipeline() {
   const org = useOrgAtivaBms();
   const navigate = useNavigate();
   const podeEditar = useOrgContexto(org).tipoNegocio === "gestao_fm";
-  const { data: negocios, isLoading, error } = useNegocios();
+  const entrada = useFormularioBms(), porJuntar = useEntradasPorJuntar(podeEditar && entrada.tem);
+  // com a entrada ligada, uma lead nova aparece sem ter de se atualizar a página
+  const { data: negocios, isLoading, error, refetch } = useNegocios(undefined, { refazerMs: entrada.formulario?.ativo ? 60_000 : undefined });
   const { data: clientes } = useClientes();
   const [aberto, setAberto] = useState<Aberto | null>(null);
   const [passoMovel, setPassoMovel] = useState<PassoVenda>("ligar");
@@ -68,7 +73,7 @@ export function Pipeline() {
   const etapa = (n: Negocio) => (!vias.tem || !vendas.lidas || vendas.porNegocio.has(n.id) || (!levantamento.lidas && !(n.edificio_id && medidasDe(n))) ? null : etapaDoLevantamento(n, falta(n), Date.now()));
   /** O que se segue a «Quer proposta»: escolher a via do levantamento, ou logo o orçamento se já se sabe o que há. */
   const orcamentar = (n: Negocio) => setAberto({ que: !falta(n) ? "orcamento" : vias.tem && !n.edificio_id && !vendas.porNegocio.has(n.id) ? "via" : "levantamento", negocio: n });
-  const aviso = (n: Negocio) => { const e = etapa(n); return (e && avisoDaEtapa(e, n, dia, diaCurto)) || avisoDoNegocio(n, vendas.porNegocio.get(n.id), dia, diaCurto); };
+  const aviso = (n: Negocio) => { const e = etapa(n); return avisoDaEntrada(n, Date.now()) || (e && avisoDaEtapa(e, n, dia, diaCurto)) || avisoDoNegocio(n, vendas.porNegocio.get(n.id), dia, diaCurto); };
   const seguinte = (n: Negocio) => { const e = etapa(n); return e ? seguinteDaEtapa(e, n, dia) : seguinteDoNegocio(n, vendas.porNegocio.get(n.id), dia, falta(n)); };
   /** Do levantamento para o orçamento: fica dito que está visto, para o negócio sair desse passo. */
   function levantado(n: Negocio, edificioId: string, rascunho?: Rascunho) {
@@ -86,10 +91,11 @@ export function Pipeline() {
       else fora.push(n);
     }
     for (const [p, l] of m) m.set(p, ordenarPorUrgencia(l, (n) => aviso(n)?.urgente ?? false));
+    for (const [k, v] of m) m.set(k, primeiroQuemEspera(v));
     return { porPasso: m, perdidos: fora };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `etapa` e `aviso` só leem o que está aqui
   }, [negocios, vendas.porNegocio, vendas.lidas, vias.tem, dia, levantamento.porEdificio, levantamento.lidas, levantamento.semSql, levantamento.error]);
-  const esperam = podeEditar ? (negocios ?? []).filter((n) => clienteEspera(n, vendas.porNegocio.get(n.id)) && passoDoNegocio(n, etapa(n)) !== passoMovel) : [];
+  const esperam = podeEditar ? (negocios ?? []).filter((n) => (esperaChamada(n) || clienteEspera(n, vendas.porNegocio.get(n.id))) && passoDoNegocio(n, etapa(n)) !== passoMovel) : [];
   const nomeCliente = useMemo(() => new Map((clientes ?? []).map((c) => [c.id, c.nome])), [clientes]);
   const emConversa = (["ligar", "levantamento", "orcamento", "proposta", "contrato"] as const).reduce((s, p) => s + porPasso.get(p)!.length, 0);
   const mensal = porPasso.get("servico")!.reduce((s, n) => s + (n.valor_mensal ?? 0), 0);
@@ -125,12 +131,15 @@ export function Pipeline() {
       <Cabecalho
         titulo="Pipeline"
         descricao={negocios?.length ? `${emConversa} ${emConversa === 1 ? "negócio" : "negócios"} em aberto · ${mensal.toLocaleString("pt-PT", { maximumFractionDigits: 0 })} € por mês em serviço` : undefined}
-        acoes={podeEditar ? <BotaoPrincipal onClick={() => setAberto({ que: "novo" })}><Plus className="h-5 w-5" aria-hidden="true" />Nova lead</BotaoPrincipal> : null}
+        acoes={podeEditar ? <>
+          {entrada.tem ? <BotaoSecundario onClick={() => setAberto({ que: "entradas" })}><Inbox className="h-5 w-5" aria-hidden="true" /><span className="sm:hidden">Entradas</span><span className="hidden sm:inline">Entrada automática</span>{porJuntar.data?.length ? <span className={cn("rounded-full px-2 text-sm tabular-nums", TOM.aviso)}>{porJuntar.data.length}<span className="sr-only"> por decidir</span></span> : null}</BotaoSecundario> : null}
+          <BotaoPrincipal onClick={() => setAberto({ que: "novo" })}><Plus className="h-5 w-5" aria-hidden="true" />Nova lead</BotaoPrincipal>
+        </> : null}
       />
 
       {podeEditar && vendas.semSql ? (
         <p role="status" className={cn("rounded-3xl px-5 py-4 text-[15px] font-semibold", TOM.aviso)}>As chamadas, as propostas no portal e os pagamentos ainda não estão ligados: falta correr o SQL do percurso na base. Até lá, os botões abrem a ficha do negócio.</p>
-      ) : vendas.error || levantamento.error || vias.error ? <ErroLeitura erro={vendas.error ?? levantamento.error ?? vias.error} /> : null}
+      ) : vendas.error || levantamento.error || vias.error || entrada.error || porJuntar.error ? <ErroLeitura erro={vendas.error ?? levantamento.error ?? vias.error ?? entrada.error ?? porJuntar.error} /> : null}
       {isLoading ? <Carregando /> : error ? <ErroLeitura erro={error} /> : (negocios ?? []).length === 0 ? (
         <Vazio
           titulo="Ainda não há leads"
@@ -181,6 +190,7 @@ export function Pipeline() {
         </>
       )}
 
+      {aberto?.que === "entradas" ? <JanelaEntradas fechar={() => setAberto(null)} abrir={async (id) => { const n = (negocios ?? []).find((x) => x.id === id) ?? (await refetch()).data?.find((x) => x.id === id); if (n) setAberto({ que: "ficha", negocio: n }); return !!n; }} /> : null}
       {aberto?.que === "novo" ? <JanelaNegocio negocio={null} comVias={vias.tem} podeEditar={podeEditar} fechar={() => setAberto(null)} /> : null}
       {aberto?.que === "ficha" ? <JanelaNegocio negocio={aberto.negocio} passoAtual={PASSOS_VENDA.find((p) => p.id === passoDoNegocio(aberto.negocio, etapa(aberto.negocio)))?.nome} comVias={vias.tem} venda={vendas.porNegocio.get(aberto.negocio.id)} podeEditar={podeEditar} fechar={() => setAberto(null)} /> : null}
       {aberto?.que === "ligar" ? <JanelaLigar negocio={aberto.negocio} fechar={() => setAberto(null)} querProposta={orcamentar} comVias={vias.tem} /> : null}
@@ -327,6 +337,17 @@ function JanelaNegocio({ negocio, venda, podeEditar, fechar, comVias, passoAtual
           : <BotaoLigeiro type="button" disabled={gravar.isPending} onClick={() => submeter("perdido")}>Perdido</BotaoLigeiro>
       ) : undefined}
     >
+      {negocio && podeEditar && esperaChamada(negocio) && passoDaFase(negocio.fase) !== "ligar" ? (
+        // já passou da primeira chamada: aqui só se diz que se falou, sem voltar ao princípio
+        <div className={cn("flex flex-wrap items-center justify-between gap-3 rounded-3xl px-5 py-3", TOM.azul)}>
+          <p className="font-bold">{avisoDaEntrada(negocio, Date.now())!.texto}</p>
+          <div className="flex flex-wrap gap-2">
+            {negocio.contacto_telefone ? <BotaoSecundario asChild className="bg-card"><a href={`tel:${negocio.contacto_telefone.replace(/[^\d+]/g, "")}`}><Phone className="h-4 w-4" aria-hidden="true" />Ligar</a></BotaoSecundario> : null}
+            <BotaoSecundario type="button" className="bg-card" disabled={gravar.isPending} onClick={() => gravar.mutate({ id: negocio.id, dados: { chamadas: (negocio.chamadas ?? 0) + 1, ultima_chamada_em: new Date().toISOString(), ultima_chamada: "atendeu" } }, { onSuccess: fechar })}>Já falei</BotaoSecundario>
+          </div>
+        </div>
+      ) : null}
+      {negocio ? <PedidosDaPessoa negocioId={negocio.id} entradas={negocio.entradas} /> : null}
       <Campo id="n-titulo" rotulo="Nome">
         <Input id="n-titulo" value={f.titulo} onChange={(e) => mudar("titulo", e.target.value)} placeholder="Ex.: Escritórios Avenida 24" className="h-11" autoFocus={!negocio} />
       </Campo>

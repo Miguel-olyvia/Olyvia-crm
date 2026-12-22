@@ -17,6 +17,7 @@ import { ASPETO_SERVICO, BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Campo, C
 import { clienteComONome } from "../regrasFluxo";
 import { diaLisboa } from "../tarefas/regrasTarefas";
 import { EscolhaTipoEdificio } from "./EscolhaTipoEdificio";
+import { PedidosDaPessoa } from "./JanelaEntradas";
 import { TextoContrato } from "./PercursoCliente";
 import { TEXTO_FALTA, descricaoDoLevantamento, oQueFalta, precoUnitario, resumoMedidas, type Medidas } from "./regrasLevantamento";
 import {
@@ -91,6 +92,7 @@ export function JanelaLigar({ negocio: n, fechar, querProposta, comVias }: { neg
       {!telefoneLimpo(n.contacto_telefone) ? (
         <Campo id="lg-tel" rotulo="Telefone"><Input id="lg-tel" type="tel" value={telefone} onChange={(e) => setTelefone(e.target.value)} placeholder="912 345 678" className="h-12" /></Campo>
       ) : null}
+      <PedidosDaPessoa negocioId={n.id} entradas={n.entradas} />
       <div className="space-y-2">
         <Etiqueta className="pl-1 text-sm text-foreground">Como correu?</Etiqueta>
         <div role="group" aria-label="Como correu?" className="grid grid-cols-2 gap-2">
