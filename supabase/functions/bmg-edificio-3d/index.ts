@@ -192,7 +192,7 @@ Deno.serve(async (req) => {
     const { count, error: el } = await adm.from("rate_limit_attempts").select("created_at", { count: "exact", head: true })
       .eq("bucket", LIMITE.bucket).eq("identifier", ed.organization_id).gte("created_at", desde);
     if (el) throw new ErroParaUtilizador("Não foi possível começar. Tenta outra vez.", 500, `limite por ler: ${el.message}`);
-    if ((count ?? 0) > LIMITE.max) return json({ error: `Já se fizeram ${LIMITE.max} edifícios na última hora. Tenta outra vez mais tarde.` }, 429);
+    if ((count ?? 0) > LIMITE.max) return json({ error: `Já houve ${LIMITE.max} tentativas na última hora. Tenta outra vez mais tarde.` }, 429);
 
     const { r, modelo } = await gerar(p.imagens, ed.nome, p.notas, chave);
     if (!r.e_um_espaco || !r.pisos.some((x) => x.salas.length)) return json({ error: "Nestas imagens não se percebe um espaço. Experimenta com fotografias mais abertas, uma por sala, ou com uma planta." }, 422);

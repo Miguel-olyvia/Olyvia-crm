@@ -6,7 +6,7 @@ import type { FaseNegocio, Negocio } from "@/lib/bms/tipos";
 export type PassoVenda = "ligar" | "orcamento" | "proposta" | "contrato" | "servico";
 
 export const PASSOS_VENDA: readonly { id: PassoVenda; nome: string; dica: string; fases: readonly FaseNegocio[]; entrada: FaseNegocio }[] = [
-  { id: "ligar", nome: "Ligar", dica: "Leads novas e por retomar", fases: ["lead", "qualificacao"], entrada: "lead" },
+  { id: "ligar", nome: "Ligar", dica: "Novas e a retomar", fases: ["lead", "qualificacao"], entrada: "lead" },
   { id: "orcamento", nome: "Orçamento", dica: "Querem uma proposta", fases: ["orcamento"], entrada: "orcamento" },
   { id: "proposta", nome: "Proposta", dica: "O cliente está a ver", fases: ["proposta"], entrada: "proposta" },
   { id: "contrato", nome: "Contrato", dica: "Assinar e pagar", fases: ["contrato", "levantamento"], entrada: "contrato" },
@@ -40,7 +40,7 @@ export function seguinteDoNegocio(n: Pick<Negocio, "fase" | "cliente_id">, s: Si
       return s.validade < hoje ? { tipo: "orcamento", rotulo: "Renovar a proposta" } : { tipo: "partilhar", rotulo: "Enviar ao cliente" };
     case "contrato":
     case "levantamento":
-      if (s?.contrato === "por_assinar") return { tipo: "partilhar", rotulo: "Pedir a assinatura" };
+      if (s?.contrato === "por_assinar") return { tipo: "partilhar", rotulo: "Pedir assinatura" };
       if (s?.contrato === "assinado" && s.fatura) return { tipo: "pagamento", rotulo: s.fatura.avisadoEm ? "Confirmar" : "Já recebemos" };
       return n.cliente_id ? { tipo: "abrir", rotulo: "Preparar" } : { tipo: "cliente", rotulo: "Criar o cliente" };
     case "em_servico":

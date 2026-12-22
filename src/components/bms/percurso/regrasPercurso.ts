@@ -54,12 +54,15 @@ export interface ConteudoContrato {
 }
 
 /** O que o cliente tem de fazer agora. */
-export type EtapaCliente = "responder" | "fora_de_prazo" | "recusada" | "assinar" | "pagar" | "a_confirmar" | "servico" | "terminado" | "em_revisao";
+export type EtapaCliente = "responder" | "fora_de_prazo" | "recusada" | "assinar" | "pagar" | "a_confirmar" | "servico" | "suspenso" | "terminado" | "em_revisao";
 export function etapaDoPercurso(p: Percurso): EtapaCliente {
+  // um contrato terminado antes do pagamento deixa a proposta «substituída», mas ninguém está a preparar outra
+  if (p.contrato?.estado === "terminado") return "terminado";
   if (p.proposta.estado === "substituida") return "em_revisao";
   if (p.proposta.estado === "recusada") return "recusada";
   if (p.proposta.estado === "enviada") return p.proposta.fora_de_prazo ? "fora_de_prazo" : "responder";
-  if (!p.contrato || p.contrato.estado === "terminado") return "terminado";
+  if (!p.contrato) return "terminado";
+  if (p.contrato.estado === "suspenso") return "suspenso";
   if (p.contrato.estado === "por_assinar") return "assinar";
   if (p.contrato.estado === "assinado") return p.fatura?.pagamento_avisado_em ? "a_confirmar" : "pagar";
   return "servico";

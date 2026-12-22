@@ -225,7 +225,7 @@ export function JanelaPartilhar({ negocio: n, propostaId, clienteId, nova, assin
     >
       {!url ? (
         <div className="space-y-3 rounded-[1.75rem] bg-card p-5 text-center shadow-cartao">
-          {!nova ? <p className="text-sm text-muted-foreground">Se o cliente já tem uma ligação, ela continua a abrir. Criar outra faz a antiga deixar de funcionar.</p> : null}
+          <p className="text-sm text-muted-foreground">Se o cliente já tem uma ligação deste negócio, ela abre esta proposta. Criar outra faz a antiga deixar de funcionar.</p>
           <BotaoPrincipal type="button" onClick={gerar} disabled={criar.isPending} className="w-full">{criar.isPending ? "A criar…" : nova ? "Criar a ligação do cliente" : "Criar uma ligação nova"}</BotaoPrincipal>
         </div>
       ) : (

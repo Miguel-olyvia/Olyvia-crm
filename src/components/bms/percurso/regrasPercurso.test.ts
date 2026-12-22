@@ -57,6 +57,9 @@ describe("a etapa do cliente", () => {
     expect(etapaDoPercurso(p("aceite", "assinado", "2026-12-22"))).toBe("a_confirmar");
     expect(etapaDoPercurso(p("aceite", "ativo"))).toBe("servico");
     expect(etapaDoPercurso(p("aceite", "terminado"))).toBe("terminado");
+    expect(etapaDoPercurso(p("substituida", "terminado"))).toBe("terminado");
+    expect(etapaDoPercurso(p("substituida"))).toBe("em_revisao");
+    expect(etapaDoPercurso(p("aceite", "suspenso"))).toBe("suspenso");
     expect([passosFeitos("responder"), passosFeitos("assinar"), passosFeitos("a_confirmar"), passosFeitos("servico")]).toEqual([0, 1, 2, 4]);
   });
 });

@@ -79,7 +79,7 @@ export function useSituacoesVenda() {
 
   // pela ordem em que foram enviadas: a última de cada negócio é a que conta
   const porNegocio = useMemo(() => new Map((q.data?.linhas ?? []).map((l) => [l.negocioId, l as SituacaoVenda])), [q.data]);
-  return { porNegocio, semSql: q.data?.semSql ?? false, error: q.error };
+  return { porNegocio, semSql: q.data?.semSql ?? false, error: q.error, lidas: !!q.data };
 }
 
 /** Os percursos de um cliente, o mais recente primeiro (o portal em pré-visualização e a ficha). */

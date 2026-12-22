@@ -139,7 +139,7 @@ export function FichaCliente() {
   const porArrancar = (negocios ?? []).filter((n) => passoDaFase(n.fase) === "contrato" && !vendas.some((v) => v.negocio_id === n.id));
   const semAtivos = (edificios ?? []).filter((e) => (contagem.data?.get(e.id)?.total ?? 0) === 0);
   // Só se diz o que falta quando está tudo lido: um passo «por fazer» que afinal está feito confundia.
-  const pronto = podeEditar && !!edificios && !!negocios && !!contratos.data && (edificios.length === 0 || !!contagem.data);
+  const pronto = podeEditar && !percursos.isLoading && !percursos.error && !!edificios && !!negocios && !!contratos.data && (edificios.length === 0 || !!contagem.data);
   const arranque = pronto ? arranqueDoCliente({ edificios: edificios.length, semAtivos: semAtivos.length, contratosAtivos: contratos.data!.filter((c) => c.estado === "ativo").length, porArrancar: porArrancar.length > 0 }) : null;
   async function porEmServico() {
     try {
@@ -175,6 +175,7 @@ export function FichaCliente() {
           </>
         ) : null}
       />
+      {percursos.error ? <ErroLeitura erro={percursos.error} /> : null}
 
       {arranque && agora ? (
         <section aria-label="O que falta fazer" className={cn(CARTAO, "bms-entra flex flex-col gap-5 p-5 sm:p-6 lg:flex-row lg:items-center")}>

@@ -31,11 +31,11 @@ function Pagina({ codigo }: { codigo: string | null }) {
     enabled: !!codigo,
     retry: (n, e) => !recusada(e) && n < 2,
     // enquanto espera pela BMG Services, a página muda sozinha quando o pagamento é confirmado ou chega uma proposta nova
-    refetchInterval: (x) => (x.state.data && ["a_confirmar", "em_revisao"].includes(etapaDoPercurso(x.state.data)) ? 30_000 : false),
+    refetchInterval: (x) => (x.state.data && ["a_confirmar", "em_revisao", "terminado"].includes(etapaDoPercurso(x.state.data)) ? 30_000 : false),
     queryFn: () => lerBms<Percurso>(dbBms.rpc("bmg_beta_percurso_ver", { p_codigo: codigo })),
   });
   const agir = useMutation({
-    mutationFn: (v: AcaoPercurso) => lerBms<Percurso>(dbBms.rpc("bmg_beta_percurso_agir", { p_acao: v.acao, p_codigo: codigo, p_nome: v.nome ?? null, p_motivo: v.motivo ?? null })),
+    mutationFn: (v: AcaoPercurso & { proposta: string }) => lerBms<Percurso>(dbBms.rpc("bmg_beta_percurso_agir", { p_acao: v.acao, p_codigo: codigo, p_proposta: v.proposta, p_nome: v.nome ?? null, p_motivo: v.motivo ?? null })),
     onSuccess: (r) => qc.setQueryData(chave, r),
     // pode ter mudado entretanto (outra janela, uma proposta corrigida): mostra-se o que está agora na base
     onError: () => void qc.invalidateQueries({ queryKey: chave }),
@@ -57,9 +57,9 @@ function Pagina({ codigo }: { codigo: string | null }) {
     <main className="bms-pagina min-h-[100dvh] bg-background px-4 pb-16 pt-6 text-foreground sm:pt-10">
       <p className="mb-6 text-center text-lg font-bold">BMG Services</p>
       {fechada ? <Aviso titulo="Esta ligação já não está ativa" texto="Peça uma nova à BMG Services." /> : q.isLoading ? <Carregando texto="A abrir a sua proposta…" /> : q.data ? (
-        <PercursoCliente percurso={q.data} agir={(a) => agir.mutateAsync(a).catch(() => null)} aAgir={agir.isPending} erro={agir.error ? mensagemErro(agir.error) : null} />
+        <PercursoCliente percurso={q.data} agir={(a) => agir.mutateAsync({ ...a, proposta: q.data.id }).catch(() => null)} aAgir={agir.isPending} erro={agir.error ? mensagemErro(agir.error) : null} />
       ) : (
-        <Aviso titulo="Não conseguimos abrir a proposta" texto="Veja se tem internet e tente outra vez.">
+        <Aviso titulo="Não conseguimos abrir a proposta" texto="Tente outra vez daqui a pouco. Se continuar, fale com a BMG Services.">
           <BotaoPrincipal onClick={() => void q.refetch()} disabled={q.isFetching}>{q.isFetching ? "A tentar…" : "Tentar outra vez"}</BotaoPrincipal>
         </Aviso>
       )}

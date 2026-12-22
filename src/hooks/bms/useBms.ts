@@ -54,7 +54,7 @@ async function edificiosDaSubempresa(org: string): Promise<string[]> {
 /** Mensagem curta para o utilizador a partir de um erro do PostgREST. */
 export function mensagemErro(e: unknown): string {
   const m = (e as { message?: string; code?: string } | null) ?? null;
-  if (m?.message && /^BMS\d{3}: /.test(m.message)) return m.message.replace(/^BMS\d{3}: /, "");
+  if (m?.message && /^BMS\d{3}: /.test(m.message)) { const t = m.message.replace(/^BMS\d{3}: /, ""); return t.charAt(0).toUpperCase() + t.slice(1); }
   if (m?.code === "42501" || /row-level security/i.test(m?.message ?? "")) return "Sem permissão para fazer isto nesta empresa.";
   if (m?.code === "23505") return "Já existe um registo igual.";
   if (m?.code === "23514" || m?.code === "22P02") return "Há um campo com um valor que não é aceite.";

@@ -6,13 +6,13 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Textarea } from "@/components/ui/textarea";
 import { mensagemErro, useAtivos } from "@/hooks/bms/useBms";
 import { useGerarEdificio, useJuntarVistos } from "@/hooks/bms/useGerarEdificioBms";
-import { useGravarPlanta, usePlantaEdificio } from "@/hooks/bms/usePlantaBms";
+import { TEXTO_PLANTA_MUDOU, useGravarPlanta, usePlantaEdificio } from "@/hooks/bms/usePlantaBms";
 import { cn } from "@/lib/utils";
 import { JANELA } from "../contratos/JanelaForm";
 import { novoMundo, temWebGL } from "../mundo/carregarMundo";
 import { BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Campo, Carregando } from "../pecas";
 import { origemDoFicheiro, prepararImagens, type Origem } from "./imagens";
-import { porJuntar } from "./regrasGerado";
+import { jaNaLista, porJuntar } from "./regrasGerado";
 
 const ICONE: Record<Origem, typeof Video> = { video: Video, foto: ImagemIcone, planta: FileText };
 /** Os erros da base passam pelo mensagemErro; os nossos já vêm escritos para quem lê. */
@@ -31,17 +31,17 @@ export function GerarEdificio({ edificioId, nome }: { edificioId: string; nome: 
           <div className="min-w-0 flex-1 basis-56"><h3 className="text-lg font-bold">Põe o edifício em 3D</h3><p className="text-sm">Um vídeo a andar pelas salas, fotografias ou a planta. O Claude desenha e tu afinas.</p></div>
           <BotaoPrincipal type="button" onClick={() => setAberta(true)} className="max-sm:w-full">Criar o 3D</BotaoPrincipal>
         </section>}
-      {aberta ? <Janela edificioId={edificioId} nome={nome} versao={planta.data.versao} substitui={ha || planta.data.ilegivel} semTabela={planta.data.semTabela} fechar={() => setAberta(false)} /> : null}
+      {aberta ? <Janela edificioId={edificioId} nome={nome} versao={planta.data.versao} substitui={ha || planta.data.ilegivel} semTabela={planta.data.semTabela} reler={async () => { const r = await planta.refetch(); if (!r.data || r.error) throw r.error ?? new Error("Não se conseguiu ler o edifício. Tenta outra vez."); return r.data.versao; }} fechar={() => setAberta(false)} /> : null}
     </>
   );
 }
 
-function Janela({ edificioId, nome, versao, substitui, semTabela, fechar }: { edificioId: string; nome: string; versao: number | null; substitui: boolean; semTabela: boolean; fechar: () => void }) {
+function Janela({ edificioId, nome, versao, substitui, semTabela, reler, fechar }: { edificioId: string; nome: string; versao: number | null; substitui: boolean; semTabela: boolean; reler: () => Promise<number | null>; fechar: () => void }) {
   const [ficheiros, setFicheiros] = useState<File[]>([]), [notas, setNotas] = useState(""), [erro, setErro] = useState<string | null>(null);
   const [aPreparar, setAPreparar] = useState<string | null>(null), [deFora, setDeFora] = useState(0);
   const [escolhidos, setEscolhidos] = useState<ReadonlySet<string>>(new Set()), [guardada, setGuardada] = useState(false);
   // a versão de quando a janela abriu: se outra pessoa guardar entretanto, a base recusa em vez de apagar o trabalho dela
-  const [versaoLida] = useState(versao), [jaHavia] = useState(substitui);
+  const [versaoLida, setVersaoLida] = useState(versao), [jaHavia, setJaHavia] = useState(substitui);
   const ativos = useAtivos(edificioId), gerar = useGerarEdificio(), gravar = useGravarPlanta(), juntar = useJuntarVistos();
   const vivo = useRef(true);
   useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
@@ -61,7 +61,7 @@ function Janela({ edificioId, nome, versao, substitui, semTabela, fechar }: { ed
       if (!vivo.current) return;
       setDeFora(n); setAPreparar(null);
       const r = await gerar.mutateAsync({ edificioId, imagens, notas: notas.trim() });
-      if (vivo.current) setEscolhidos(porJuntar(r.equipamentos, ativos.data ?? []));
+      if (vivo.current) setEscolhidos(porJuntar(r.equipamentos, ativos.data ?? (await ativos.refetch()).data ?? null));
     } catch (e) { console.warn("[edificio 3d]", e); if (vivo.current) setErro(diz(e)); } finally { if (vivo.current) setAPreparar(null); }
   }
   async function guardar() {
@@ -72,7 +72,17 @@ function Janela({ edificioId, nome, versao, substitui, semTabela, fechar }: { ed
       const vistos = feito.equipamentos.filter((e) => escolhidos.has(e.chave));
       if (vistos.length) await juntar.mutateAsync({ edificioId, vistos });
       fechar();
-    } catch (e) { console.warn("[edificio 3d] não ficou guardado", e); if (vivo.current) setErro(diz(e)); }
+    } catch (e) {
+      console.warn("[edificio 3d] não ficou guardado", e);
+      if (!vivo.current) return;
+      const mudou = !guardada && ((e as Error).message === TEXTO_PLANTA_MUDOU || (e as { code?: string }).code === "23505");
+      if (!mudou) { setErro(diz(e)); return; }
+      // o desenho demorou e custou: não se perde. Quem está aqui vê o aviso e decide se fica com o seu.
+      try {
+        setVersaoLida(await reler()); setJaHavia(true);
+        setErro("Outra pessoa guardou este edifício entretanto. Se continuares, o teu fica no lugar do dela.");
+      } catch (e2) { setErro(diz(e2)); }
+    }
   }
   // uma geração demora e custa: não se perde com um toque fora da janela
   const segura = (e: Event) => { if (aTrabalhar || aGuardar || (feito && !guardada)) e.preventDefault(); };
@@ -85,21 +95,21 @@ function Janela({ edificioId, nome, versao, substitui, semTabela, fechar }: { ed
           <DialogDescription className="mt-1 text-sm">{feito ? feito.resumo || nome : aTrabalhar ? nome : "Quanto mais se vir, melhor fica. Uma planta com medidas é o ideal."}</DialogDescription>
         </div>
         <div className="min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto px-5 pb-5 pt-2 sm:px-6">
-          {feito ? <Resultado nome={nome} feito={feito} deFora={deFora} escolhidos={escolhidos} aoEscolher={setEscolhidos} fechado={aGuardar} />
+          {feito ? <Resultado nome={nome} feito={feito} ativos={ativos.data ?? null} deFora={deFora} escolhidos={escolhidos} aoEscolher={setEscolhidos} fechado={aGuardar} />
             : aTrabalhar ? <ADesenhar texto={aPreparar ?? "O Claude está a medir as salas… pode levar até dois minutos."} />
               : <Escolher ficheiros={ficheiros} aoEscolher={escolher} aoTirar={(f) => setFicheiros((a) => a.filter((x) => x !== f))} notas={notas} aoNotas={setNotas} />}
         </div>
         <div className="space-y-2 bg-card px-5 py-4 shadow-[0_-12px_28px_-18px_rgba(34,38,90,0.25)] sm:px-6">
           {erro ? <p role="alert" className="text-sm font-semibold text-destructive">{guardada ? `O edifício ficou guardado, mas os equipamentos não. ${erro}` : erro}</p> : null}
           {feito && jaHavia && !guardada ? <p className="text-sm">Ao guardar, este fica no lugar do edifício que lá está. Os ativos não se perdem.</p> : null}
-          {feito && semTabela ? <p className="text-sm">Nesta base ainda não se pode guardar o 3D.</p> : null}
+          {semTabela ? <p className="text-sm">Nesta base ainda não se pode guardar o 3D: falta correr o SQL da planta.</p> : null}
           <div className="flex flex-wrap items-center justify-end gap-2">
             {feito ? <>
               {guardada ? <BotaoLigeiro type="button" disabled={aGuardar} onClick={fechar}>Fechar</BotaoLigeiro> : <BotaoLigeiro type="button" disabled={aGuardar} onClick={() => gerar.reset()}>Tentar com outras imagens</BotaoLigeiro>}
               <BotaoPrincipal type="button" disabled={aGuardar || semTabela} onClick={() => void guardar()} className="max-sm:flex-1">{aGuardar ? "A guardar…" : guardada ? "Tentar outra vez" : jaHavia ? "Substituir por este" : "Ficar com este"}</BotaoPrincipal>
             </> : aTrabalhar ? <BotaoLigeiro type="button" onClick={fechar}>Desistir</BotaoLigeiro> : <>
               <BotaoLigeiro type="button" onClick={fechar}>Cancelar</BotaoLigeiro>
-              <BotaoPrincipal type="button" disabled={!ficheiros.length} onClick={() => void criar()} className="max-sm:flex-1">Desenhar</BotaoPrincipal>
+              <BotaoPrincipal type="button" disabled={!ficheiros.length || semTabela} onClick={() => void criar()} className="max-sm:flex-1">Desenhar</BotaoPrincipal>
             </>}
           </div>
         </div>
@@ -139,10 +149,10 @@ function ADesenhar({ texto }: { texto: string }) {
 }
 
 type Feito = NonNullable<ReturnType<typeof useGerarEdificio>["data"]>;
-function Resultado({ nome, feito, deFora, escolhidos, aoEscolher, fechado }: { nome: string; feito: Feito; deFora: number; escolhidos: ReadonlySet<string>; aoEscolher: (s: ReadonlySet<string>) => void; fechado: boolean }) {
+function Resultado({ nome, feito, ativos, deFora, escolhidos, aoEscolher, fechado }: { nome: string; feito: Feito; ativos: readonly { nome: string }[] | null; deFora: number; escolhidos: ReadonlySet<string>; aoEscolher: (s: ReadonlySet<string>) => void; fechado: boolean }) {
   const [Mundo] = useState(() => novoMundo()), [semGl, setSemGl] = useState(() => !temWebGL());
   const trocar = (k: string) => { const n = new Set(escolhidos); if (!n.delete(k)) n.add(k); aoEscolher(n); };
-  const pisos = feito.construcao.pisos.length;
+  const pisos = feito.construcao.pisos.length, ja = jaNaLista(feito.equipamentos, ativos ?? []);
   return (
     <>
       <p className="text-sm font-semibold">{feito.salas} {feito.salas === 1 ? "sala" : "salas"} · {pisos} {pisos === 1 ? "piso" : "pisos"} · {feito.area} m²{feito.medidas === "estimadas" ? " (medidas estimadas)" : ""}</p>
@@ -153,11 +163,11 @@ function Resultado({ nome, feito, deFora, escolhidos, aoEscolher, fechado }: { n
           </Suspense>
         </div>}
       {feito.confirmar.length || deFora ? <section className="rounded-[1.75rem] bg-[hsl(var(--bms-sol))] p-5 text-[hsl(var(--bms-sol-t))]"><h3 className="font-bold">A confirmar no local</h3>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{feito.confirmar.map((t) => <li key={t}>{t}</li>)}{deFora ? <li>{deFora === 1 ? "Uma imagem ficou de fora" : `${deFora} imagens ficaram de fora`}: só se veem 20 de cada vez.</li> : null}</ul></section> : null}
-      {feito.equipamentos.length ? <fieldset disabled={fechado} className="min-w-0 rounded-[1.75rem] bg-card p-5 shadow-cartao"><legend className="float-left mb-1 w-full font-bold">Equipamentos que se viram</legend><p className="clear-both text-sm text-muted-foreground">Os escolhidos entram na lista de ativos.</p>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{feito.confirmar.map((t) => <li key={t}>{t}</li>)}{deFora ? <li>{deFora === 1 ? "Uma imagem ou página ficou de fora" : `${deFora} imagens ou páginas ficaram de fora`}: veem-se 20 de cada vez, e 6 páginas por PDF.</li> : null}</ul></section> : null}
+      {feito.equipamentos.length ? <fieldset disabled={fechado} className="min-w-0 rounded-[1.75rem] bg-card p-5 shadow-cartao"><legend className="float-left mb-1 w-full font-bold">Equipamentos que se viram</legend><p className="clear-both text-sm text-muted-foreground">{ativos ? "Os escolhidos entram na lista de ativos." : "Não se conseguiu ler os ativos que o edifício já tem: escolhe só os que faltam."}</p>
         <ul className="mt-2 grid gap-1 sm:grid-cols-2">{feito.equipamentos.map((e) => <li key={e.chave}><label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl px-2 hover:bg-foreground/[0.04]">
           <input type="checkbox" checked={escolhidos.has(e.chave)} onChange={() => trocar(e.chave)} className="h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
-          <span className="min-w-0 text-sm"><span className="font-semibold">{e.nome}</span>{e.marca ? ` ${e.marca}` : ""}<span className="block text-muted-foreground">{e.sala}, {e.piso}{e.certeza === "baixa" ? " · não se via bem" : ""}</span></span></label></li>)}</ul></fieldset> : null}
+          <span className="min-w-0 text-sm"><span className="font-semibold">{e.nome}</span>{e.marca ? ` ${e.marca}` : ""}<span className="block text-muted-foreground">{e.sala}, {e.piso}{ja.has(e.chave) ? " · já há um com este nome" : ""}{e.certeza === "baixa" ? " · não se via bem" : ""}</span></span></label></li>)}</ul></fieldset> : null}
     </>
   );
 }

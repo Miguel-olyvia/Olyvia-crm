@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { lerConstrucao, pisosSemLigacao, segmentosDoPiso, projetar, type PisoC } from "../tresd/regrasConstrucao";
-import { ativoDoVisto, lerResposta, montarEdificio, porJuntar, type EdificioLido, type PisoLido, type SalaLida } from "./regrasGerado";
+import { ativoDoVisto, jaNaLista, lerResposta, montarEdificio, porJuntar, type EdificioLido, type PisoLido, type SalaLida } from "./regrasGerado";
 
 const sala = (chave: string, tipo: string, x: number, z: number, larg: number, prof: number, mais: Partial<SalaLida> = {}): SalaLida => ({ chave, nome: chave, tipo, x, z, larg, prof, certeza: "alta", ...mais });
 const piso = (nivel: number, salas: SalaLida[], mais: Partial<PisoLido> = {}): PisoLido => ({ nivel, salas, portas: [], janelas: [], equipamentos: [], ...mais });
@@ -79,6 +79,28 @@ describe("montarEdificio", () => {
   it("o que sai volta a ler-se igual da base", () => {
     const r = montarEdificio(lido(piso(0, [sala("a", "loja", 0, 0, 8, 6), sala("b", "wc", 8, 0, 2, 2)])))!;
     expect(lerConstrucao(JSON.parse(JSON.stringify(r.construcao)))).toEqual(r.construcao);
+  });
+});
+
+describe("nada se perde sem se dizer", () => {
+  const eq = (sala: string, nome: string) => ({ sala, nome, marca: "", certeza: "alta" as const });
+  it("avisa das salas sem tamanho, das grandes demais, dos pisos vazios e dos equipamentos sem sala", () => {
+    const r = montarEdificio(lido(
+      piso(0, [sala("a", "rececao", 0, 0, 120, 6), sala("b", "copa", 0, 10, 0, 4)], { equipamentos: [eq("zz", "Caldeira")] }),
+      piso(1, [], { equipamentos: [eq("a", "Extintor")] }),
+    ))!;
+    for (const t of ["o máximo de uma sala", "«b» ficou de fora", "Piso 1: ficou de fora", "«Caldeira»"]) expect(r.confirmar.join("\n").toLowerCase()).toContain(t.toLowerCase());
+  });
+  it("com muitas dúvidas, as nossas vêm primeiro e diz-se quantas faltam", () => {
+    const r = montarEdificio({ ...lido(piso(0, [sala("a", "copa", 0, 0, 4, 4), sala("b", "copa", 0, 0, 4, 4)])), duvidas: Array.from({ length: 20 }, (_, i) => `Dúvida ${i}`) })!;
+    expect(r.confirmar).toHaveLength(12);
+    expect(r.confirmar[0]).toContain("ficou de fora");
+    expect(r.confirmar[11]).toContain("E mais");
+  });
+  it("sem a lista de ativos não se escolhe nenhum equipamento", () => {
+    const r = montarEdificio(lido(piso(0, [sala("a", "tecnica", 0, 0, 4, 4)], { equipamentos: [eq("a", "Extintor")] })))!;
+    expect(porJuntar(r.equipamentos, null).size).toBe(0);
+    expect(jaNaLista(r.equipamentos, [{ nome: "extintor" }]).size).toBe(1);
   });
 });
 

@@ -73,6 +73,9 @@ CREATE TABLE public.bmg_beta_propostas (
   pre_visualizacao  boolean NOT NULL DEFAULT false,
   codigo_resumo     text NULL,
   codigo_ate        timestamptz NULL,
+  -- quem da equipa criou a ligação do cliente, e quando
+  codigo_criado_por uuid NULL,
+  codigo_criado_em  timestamptz NULL,
   created_at        timestamptz NOT NULL DEFAULT now(),
   updated_at        timestamptz NOT NULL DEFAULT now(),
   created_by        uuid NULL DEFAULT auth.uid(),
@@ -108,6 +111,9 @@ ALTER TABLE public.bmg_beta_contratos
   ADD COLUMN assinado_por                uuid NULL,
   ADD COLUMN assinado_resumo             text NULL,
   ADD COLUMN assinado_pre_visualizacao   boolean NOT NULL DEFAULT false,
+  -- quem criou a ligação com que se assinou, e quando: a assinatura sem conta fica com esse rasto
+  ADD COLUMN assinado_codigo_por         uuid NULL,
+  ADD COLUMN assinado_codigo_em          timestamptz NULL,
   ADD CONSTRAINT bmg_beta_contratos_proposta_fkey FOREIGN KEY (proposta_id, organization_id)
     REFERENCES public.bmg_beta_propostas (id, organization_id) ON DELETE RESTRICT;
 CREATE UNIQUE INDEX bmg_beta_contratos_proposta_key ON public.bmg_beta_contratos (proposta_id) WHERE proposta_id IS NOT NULL;
@@ -128,11 +134,13 @@ BEGIN
     END IF;
     NEW.proposta_id := NULL; NEW.conteudo := NULL; NEW.assinado_em := NULL; NEW.assinado_nome := NULL;
     NEW.assinado_por := NULL; NEW.assinado_resumo := NULL; NEW.assinado_pre_visualizacao := false;
+    NEW.assinado_codigo_por := NULL; NEW.assinado_codigo_em := NULL;
     RETURN NEW;
   END IF;
   NEW.proposta_id := OLD.proposta_id; NEW.conteudo := OLD.conteudo; NEW.assinado_em := OLD.assinado_em;
   NEW.assinado_nome := OLD.assinado_nome; NEW.assinado_por := OLD.assinado_por; NEW.assinado_resumo := OLD.assinado_resumo;
   NEW.assinado_pre_visualizacao := OLD.assinado_pre_visualizacao;
+  NEW.assinado_codigo_por := OLD.assinado_codigo_por; NEW.assinado_codigo_em := OLD.assinado_codigo_em;
   IF NEW.estado IS DISTINCT FROM OLD.estado
      AND (NEW.estado IN ('por_assinar', 'assinado') OR (OLD.estado IN ('por_assinar', 'assinado') AND NEW.estado <> 'terminado')) THEN
     RAISE EXCEPTION 'BMS202: este contrato segue com a assinatura e o pagamento do cliente. Só se pode terminar.' USING ERRCODE = '23514';
@@ -190,8 +198,20 @@ COMMENT ON TABLE public.bmg_beta_faturas IS 'BMG Beta: valores a pagar, preparad
 CREATE TABLE public.bmg_beta_definicoes (
   organization_id   uuid PRIMARY KEY REFERENCES public.anew_organizations (id) ON DELETE RESTRICT,
   como_pagar        text NULL CHECK (como_pagar IS NULL OR length(como_pagar) <= 1000),
-  updated_at        timestamptz NOT NULL DEFAULT now()
+  updated_at        timestamptz NOT NULL DEFAULT now(),
+  updated_by        uuid NULL
 );
+-- quem mudou as instruções de pagamento por último: escreve-o a base, não quem grava
+CREATE FUNCTION public.bmg_beta_trg_definicoes_autor()
+RETURNS trigger LANGUAGE plpgsql SET search_path = ''
+AS $function$
+BEGIN
+  NEW.updated_by := auth.uid();
+  RETURN NEW;
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.bmg_beta_trg_definicoes_autor() FROM PUBLIC, anon, authenticated;
+CREATE TRIGGER bmg_beta_definicoes_autor BEFORE INSERT OR UPDATE ON public.bmg_beta_definicoes FOR EACH ROW EXECUTE FUNCTION public.bmg_beta_trg_definicoes_autor();
 
 CREATE TRIGGER bmg_beta_propostas_updated_at  BEFORE UPDATE ON public.bmg_beta_propostas  FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 CREATE TRIGGER bmg_beta_faturas_updated_at    BEFORE UPDATE ON public.bmg_beta_faturas    FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
@@ -283,6 +303,8 @@ DECLARE
   v_meses     integer;
   v_inicio    date;
   v_resumo    text;
+  v_cod_por   uuid;
+  v_cod_em    timestamptz;
   v_validade  date;
   v_id        uuid;
   l           jsonb;
@@ -331,20 +353,20 @@ BEGIN
     RAISE EXCEPTION 'BMS201: esse cliente não é desta empresa.' USING ERRCODE = '23514';
   END IF;
 
-  -- a ligação que o cliente já tem passa a abrir a proposta nova
-  SELECT p.codigo_resumo INTO v_resumo FROM public.bmg_beta_propostas p
-   WHERE p.negocio_id = n.id AND p.codigo_resumo IS NOT NULL AND p.codigo_ate > now() ORDER BY p.created_at DESC LIMIT 1;
+  -- a ligação que o cliente já tem passa a abrir a proposta nova (só se o cliente for o mesmo)
+  SELECT p.codigo_resumo, p.codigo_criado_por, p.codigo_criado_em INTO v_resumo, v_cod_por, v_cod_em FROM public.bmg_beta_propostas p
+   WHERE p.negocio_id = n.id AND p.cliente_id = v_cliente AND p.codigo_resumo IS NOT NULL AND p.codigo_ate > now() ORDER BY p.created_at DESC LIMIT 1;
   v_validade := v_hoje + least(greatest(coalesce((p_dados ->> 'validade_dias')::integer, 30), 1), 180);
   UPDATE public.bmg_beta_propostas SET codigo_resumo = NULL, codigo_ate = NULL,
          estado = CASE WHEN estado = 'enviada' THEN 'substituida' ELSE estado END
    WHERE negocio_id = n.id AND (codigo_resumo IS NOT NULL OR estado = 'enviada');
 
   INSERT INTO public.bmg_beta_propostas (organization_id, negocio_id, cliente_id, titulo, linhas, valor_mes, iva_taxa, periodicidade, meses,
-         duracao_meses, data_inicio, validade, mensagem, condicoes, codigo_resumo, codigo_ate)
+         duracao_meses, data_inicio, validade, mensagem, condicoes, codigo_resumo, codigo_ate, codigo_criado_por, codigo_criado_em)
   VALUES (n.organization_id, n.id, v_cliente, n.titulo, v_linhas, v_total, coalesce((p_dados ->> 'iva_taxa')::numeric, 23), v_per, v_meses,
          coalesce((p_dados ->> 'duracao_meses')::integer, 12), v_inicio, v_validade,
          nullif(btrim(p_dados ->> 'mensagem'), ''), coalesce(p_dados ->> 'condicoes', ''), v_resumo,
-         CASE WHEN v_resumo IS NOT NULL THEN v_validade + interval '60 days' END)
+         CASE WHEN v_resumo IS NOT NULL THEN v_validade + interval '60 days' END, v_cod_por, v_cod_em)
   RETURNING id INTO v_id;
 
   UPDATE public.bmg_beta_negocios SET fase = 'proposta', cliente_id = v_cliente, valor_mensal = v_total,
@@ -366,7 +388,8 @@ BEGIN
   IF v_org IS NULL OR NOT public.bmg_beta_pode_editar(v_org) THEN
     RAISE EXCEPTION 'BMS104: só a BMG Services cria a ligação do cliente.' USING ERRCODE = '42501';
   END IF;
-  UPDATE public.bmg_beta_propostas SET codigo_resumo = encode(sha256(convert_to(v_codigo, 'UTF8')), 'hex'), codigo_ate = greatest(now(), validade::timestamptz) + interval '60 days'
+  UPDATE public.bmg_beta_propostas SET codigo_resumo = encode(sha256(convert_to(v_codigo, 'UTF8')), 'hex'), codigo_ate = greatest(now(), validade::timestamptz) + interval '60 days',
+         codigo_criado_por = auth.uid(), codigo_criado_em = now()
    WHERE id = p_proposta;
   RETURN v_codigo;
 END;
@@ -430,6 +453,10 @@ BEGIN
   IF v_id IS NULL THEN
     RAISE EXCEPTION 'BMS204: esta ligação já não está ativa. Peça uma nova à BMG Services.' USING ERRCODE = '42501';
   END IF;
+  -- a ligação passa a abrir a proposta corrigida: quem tem a página aberta na antiga não responde à nova sem a ver
+  IF p_codigo IS NOT NULL AND p_proposta IS DISTINCT FROM v_id THEN
+    RAISE EXCEPTION 'BMS201: esta proposta foi atualizada. Veja a nova antes de responder.' USING ERRCODE = '23514';
+  END IF;
   -- a mesma ordem de bloqueio do envio (negócio e depois proposta), para um envio e uma resposta ao mesmo tempo não se prenderem
   SELECT x.* INTO n FROM public.bmg_beta_negocios x WHERE x.id = (SELECT q.negocio_id FROM public.bmg_beta_propostas q WHERE q.id = v_id) FOR UPDATE;
   SELECT q.* INTO p FROM public.bmg_beta_propostas q WHERE q.id = v_id FOR UPDATE;
@@ -479,7 +506,8 @@ BEGIN
       RAISE EXCEPTION 'BMS202: escreva o seu nome completo para assinar.' USING ERRCODE = '23514';
     END IF;
     UPDATE public.bmg_beta_contratos SET estado = 'assinado', assinado_em = now(), assinado_nome = v_nome, assinado_por = auth.uid(),
-           assinado_pre_visualizacao = v_equipa, assinado_resumo = encode(sha256(convert_to(k.conteudo::text, 'UTF8')), 'hex') WHERE id = k.id;
+           assinado_pre_visualizacao = v_equipa, assinado_codigo_por = CASE WHEN p_codigo IS NOT NULL THEN p.codigo_criado_por END,
+           assinado_codigo_em = CASE WHEN p_codigo IS NOT NULL THEN p.codigo_criado_em END, assinado_resumo = encode(sha256(convert_to(k.conteudo::text, 'UTF8')), 'hex') WHERE id = k.id;
     INSERT INTO public.bmg_beta_faturas (organization_id, cliente_id, contrato_id, descricao, periodo_inicio, periodo_fim, valor, iva_taxa, vencimento)
     VALUES (k.organization_id, k.cliente_id, k.id, left(k.titulo || ': primeiro pagamento', 300), k.data_inicio,
             (k.data_inicio + make_interval(months => p.meses) - interval '1 day')::date, k.valor_avenca, p.iva_taxa, v_hoje + 8);
@@ -579,17 +607,20 @@ BEGIN
     PERFORM set_config('request.jwt.claims', '{"role":"anon"}', true);
     r := public.bmg_beta_percurso_ver(v_cod);
     IF (r ->> 'id')::uuid IS DISTINCT FROM v_prop2 OR (r #>> '{proposta,valor_mes}')::numeric <> 1000.5 THEN RAISE EXCEPTION 'E1: % ', r; END IF;
-    r := public.bmg_beta_percurso_agir('aceitar', v_cod, NULL, 'Cliente de Ensaio');
+    v_ok := false;
+    BEGIN PERFORM public.bmg_beta_percurso_agir('aceitar', v_cod, v_prop, 'Cliente de Ensaio'); EXCEPTION WHEN check_violation THEN v_ok := true; END;
+    IF NOT v_ok THEN RAISE EXCEPTION 'E12: aceitou uma proposta que não viu'; END IF;
+    r := public.bmg_beta_percurso_agir('aceitar', v_cod, v_prop2, 'Cliente de Ensaio');
     IF r #>> '{contrato,estado}' IS DISTINCT FROM 'por_assinar' OR (r #>> '{proposta,pre_visualizacao}')::boolean THEN RAISE EXCEPTION 'E2: %', r; END IF;
     v_ok := false;
-    BEGIN PERFORM public.bmg_beta_percurso_agir('aceitar', v_cod); EXCEPTION WHEN check_violation THEN v_ok := true; END;
+    BEGIN PERFORM public.bmg_beta_percurso_agir('aceitar', v_cod, v_prop2); EXCEPTION WHEN check_violation THEN v_ok := true; END;
     IF NOT v_ok THEN RAISE EXCEPTION 'E3: aceitou duas vezes'; END IF;
     v_ok := false;
     BEGIN UPDATE public.bmg_beta_contratos SET estado = 'ativo' WHERE proposta_id = v_prop2; EXCEPTION WHEN check_violation THEN v_ok := true; END;
     IF NOT v_ok THEN RAISE EXCEPTION 'E4: o contrato saltou a assinatura'; END IF;
-    r := public.bmg_beta_percurso_agir('assinar', v_cod, NULL, 'Cliente de Ensaio');
+    r := public.bmg_beta_percurso_agir('assinar', v_cod, v_prop2, 'Cliente de Ensaio');
     IF r #>> '{contrato,estado}' IS DISTINCT FROM 'assinado' OR (r #>> '{fatura,valor}')::numeric <> 3001.5 OR (r #>> '{fatura,total}')::numeric <> 3691.85 THEN RAISE EXCEPTION 'E5: %', r; END IF;
-    r := public.bmg_beta_percurso_agir('avisar_pagamento', v_cod);
+    r := public.bmg_beta_percurso_agir('avisar_pagamento', v_cod, v_prop2);
     v_ok := false;
     BEGIN PERFORM public.bmg_beta_fatura_recebida((r #>> '{fatura,id}')::uuid); EXCEPTION WHEN insufficient_privilege THEN v_ok := true; END;
     IF NOT v_ok THEN RAISE EXCEPTION 'E6: o cliente confirmou o próprio pagamento'; END IF;
@@ -602,6 +633,10 @@ BEGIN
     SELECT n.fase || ' ' || k.estado || ' ' || f.estado || ' ' || jsonb_array_length(public.bmg_beta_percursos(v_cli)) INTO v_txt
       FROM public.bmg_beta_negocios n JOIN public.bmg_beta_contratos k ON k.negocio_id = n.id JOIN public.bmg_beta_faturas f ON f.contrato_id = k.id WHERE n.id = v_neg;
     IF v_txt IS DISTINCT FROM 'em_servico ativo paga 1' THEN RAISE EXCEPTION 'E8: %', v_txt; END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM public.bmg_beta_contratos k WHERE k.proposta_id = v_prop2 AND k.assinado_codigo_por = v_user AND k.assinado_codigo_em IS NOT NULL) THEN
+      RAISE EXCEPTION 'E13: a assinatura não guardou de quem veio a ligação';
+    END IF;
 
     -- o cliente desiste antes de pagar: o negócio volta ao orçamento e pode receber outra proposta
     INSERT INTO public.bmg_beta_negocios (organization_id, titulo) VALUES (v_org, 'ENSAIO DO PERCURSO') RETURNING id INTO v_neg;

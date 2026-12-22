@@ -67,6 +67,8 @@ export function Pipeline() {
     const v = vendas.porNegocio.get(n.id);
     const s = seguinteDoNegocio(n, v, dia);
     if (!s) return;
+    // sem o SQL, a chamada e a proposta não têm onde ficar: o negócio trata-se na ficha, como antes
+    if (vendas.semSql && (s.tipo === "ligar" || s.tipo === "orcamento")) { setAberto({ que: "ficha", negocio: n }); return; }
     if (s.tipo === "abrir") navigate(`/bmg/clientes/${n.cliente_id}`);
     else if (s.tipo === "partilhar") setAberto({ que: "partilhar", negocio: n, propostaId: v!.propostaId, nova: false });
     else if (s.tipo === "pagamento") setAberto({ que: "pagamento", negocio: n, situacao: v! });
@@ -76,7 +78,8 @@ export function Pipeline() {
   const lista = (itens: Negocio[], vazio: string) => (
     <ListaNegocios
       itens={itens} vazio={vazio} nomeCliente={nomeCliente} podeEditar={podeEditar}
-      seguinte={(n) => seguinteDoNegocio(n, vendas.porNegocio.get(n.id), dia)} aviso={aviso}
+      // sem saber se há proposta ou contrato, não se oferece um passo que podia estar errado (só ligar é sempre certo)
+      seguinte={(n) => (vendas.lidas || passoDaFase(n.fase) === "ligar" ? seguinteDoNegocio(n, vendas.porNegocio.get(n.id), dia) : null)} aviso={aviso}
       abrir={(n) => setAberto({ que: "ficha", negocio: n })} seguir={seguir}
     />
   );
@@ -91,7 +94,7 @@ export function Pipeline() {
       />
 
       {podeEditar && vendas.semSql ? (
-        <p role="status" className={cn("rounded-3xl px-5 py-4 text-[15px] font-semibold", TOM.aviso)}>As chamadas, as propostas no portal e os pagamentos ainda não estão ligados: falta correr o SQL do percurso na base. O resto funciona.</p>
+        <p role="status" className={cn("rounded-3xl px-5 py-4 text-[15px] font-semibold", TOM.aviso)}>As chamadas, as propostas no portal e os pagamentos ainda não estão ligados: falta correr o SQL do percurso na base. Até lá, os botões abrem a ficha do negócio.</p>
       ) : vendas.error ? <ErroLeitura erro={vendas.error} /> : null}
       {isLoading ? <Carregando /> : error ? <ErroLeitura erro={error} /> : (negocios ?? []).length === 0 ? (
         <Vazio

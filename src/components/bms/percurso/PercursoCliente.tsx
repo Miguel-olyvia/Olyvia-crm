@@ -16,7 +16,7 @@ import { imprimirContrato } from "./imprimirContrato";
 
 const NOME_SERVICO = new Map(SERVICOS.map((s) => [s.id, s.nome]));
 const HUMOR: Record<EtapaCliente, Humor> = {
-  responder: "feliz", assinar: "feliz", pagar: "feliz", a_confirmar: "feliz", servico: "feliz", fora_de_prazo: "dorme", recusada: "assim", terminado: "dorme", em_revisao: "dorme",
+  responder: "feliz", assinar: "feliz", pagar: "feliz", a_confirmar: "feliz", servico: "feliz", suspenso: "dorme", fora_de_prazo: "dorme", recusada: "assim", terminado: "dorme", em_revisao: "dorme",
 };
 
 export function PercursoCliente({ percurso: p, agir, aAgir, erro }: { percurso: Percurso; agir: (a: AcaoPercurso) => Promise<unknown>; aAgir: boolean; erro: string | null }) {
@@ -35,7 +35,7 @@ export function PercursoCliente({ percurso: p, agir, aAgir, erro }: { percurso: 
 
   const nome = (p.cliente.contacto ?? "").trim().split(/\s+/)[0] || p.cliente.nome;
   const [titulo, texto] = frases(etapa, nome, p);
-  const mostrarPassos = !["recusada", "fora_de_prazo", "terminado", "em_revisao"].includes(etapa);
+  const mostrarPassos = !["recusada", "fora_de_prazo", "suspenso", "terminado", "em_revisao"].includes(etapa);
 
   return (
     <div className="mx-auto max-w-2xl space-y-5">
@@ -64,6 +64,7 @@ function frases(e: EtapaCliente, nome: string, p: Percurso): [string, string] {
     case "pagar": return ["Está assinado", "Com o primeiro pagamento, começamos a trabalhar."];
     case "a_confirmar": return ["Obrigado!", "Assim que o pagamento nos chegar, o serviço fica ativo. Não precisa de fazer mais nada."];
     case "servico": return ["Está tudo a andar", p.contrato ? `O seu serviço começa a ${dataPorExtenso(p.contrato.data_inicio)}.` : "O seu serviço está ativo."];
+    case "suspenso": return ["O serviço está em pausa", "Para o retomar, fale com a BMG Services."];
     case "fora_de_prazo": return ["Esta proposta já passou do prazo", "Fale com a BMG Services e preparamos uma nova, com os valores de hoje."];
     case "recusada": return ["Obrigado pela resposta", "Vamos ver o que podemos ajustar e voltamos a falar consigo."];
     case "em_revisao": return ["Estamos a preparar uma proposta nova", "Fica disponível nesta mesma página quando estiver pronta."];

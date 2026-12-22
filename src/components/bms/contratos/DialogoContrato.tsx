@@ -7,7 +7,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { useGravarContrato } from "@/hooks/bms/useContratosBms";
 import { PERIODICIDADES_PAGAMENTO, ESTADOS_CONTRATO, contratoNoPercurso, type Contrato } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
-import { Campo } from "../pecas";
+import { Campo, TOM } from "../pecas";
 import { JanelaForm } from "./JanelaForm";
 import { contratoParaBase, hoje, validarContrato, type FormContrato } from "./regrasContratos";
 
@@ -30,6 +30,8 @@ export function DialogoContrato({ contrato, clienteId, fechar }: { contrato: Con
   const preso = !!contrato && contratoNoPercurso(contrato.estado);
   const estados = ESTADOS_CONTRATO.filter((e) => (preso ? e.id === contrato.estado || e.id === "terminado" : !contratoNoPercurso(e.id)));
 
+  const desiste = preso && f.estado === "terminado";
+
   function submeter() {
     const problema = validarContrato(f);
     setErro(problema);
@@ -46,6 +48,7 @@ export function DialogoContrato({ contrato, clienteId, fechar }: { contrato: Con
       aGravar={gravar.isPending}
       aoSubmeter={submeter}
       fechar={fechar}
+      gravarRotulo={desiste ? "Terminar o contrato" : undefined}
     >
       {preso ? null : (
         <Campo id="ct-titulo" rotulo="Título">
@@ -61,6 +64,7 @@ export function DialogoContrato({ contrato, clienteId, fechar }: { contrato: Con
           className="h-11"
         />
       </Campo>
+      {desiste ? <p role="alert" className={cn("rounded-3xl px-4 py-3 text-sm font-semibold", TOM.aviso)}>O valor a pagar fica anulado e o negócio volta ao orçamento. Não se desfaz. Se o cliente já pagou, confirma antes o pagamento no Pipeline.</p> : null}
       {preso ? null : (
         <>
           <div className="grid gap-4 sm:grid-cols-2">

@@ -45,8 +45,10 @@ function semOPedaco(a: Ret, b: Ret): Ret | null {
 /** As salas de um piso, na grelha e sem se sobreporem. Da maior tira-se o bocado da mais pequena. */
 function arrumarSalas(lidas: readonly SalaLida[], confirmar: string[]): Sala[] {
   let salas: Sala[] = [];
+  if (lidas.length > LIMITES.salas) confirmar.push(`Só couberam ${LIMITES.salas} salas num piso: ficaram ${lidas.length - LIMITES.salas} de fora.`);
   for (const s of lidas.slice(0, LIMITES.salas)) {
-    if (!finito(s.x, s.z, s.larg, s.prof) || s.larg <= 0 || s.prof <= 0) continue;
+    if (!finito(s.x, s.z, s.larg, s.prof) || s.larg <= 0 || s.prof <= 0) { confirmar.push(`«${curto(s.nome, 60) || "Sala"}» ficou de fora: não se percebeu o tamanho.`); continue; }
+    if (s.larg > LADO_SALA_MAX + GRELHA || s.prof > LADO_SALA_MAX + GRELHA) confirmar.push(`«${curto(s.nome, 60) || "Sala"}» ficou com ${LADO_SALA_MAX} m, o máximo de uma sala: parecia maior.`);
     // encaixam-se as duas pontas e não o tamanho: assim a parede de duas salas vizinhas continua a ser a mesma
     const x0 = encaixar(s.x), z0 = encaixar(s.z);
     const x1 = Math.min(Math.max(encaixar(s.x + s.larg), x0 + LADO_SALA_MIN), x0 + LADO_SALA_MAX), z1 = Math.min(Math.max(encaixar(s.z + s.prof), z0 + LADO_SALA_MIN), z0 + LADO_SALA_MAX);
@@ -63,7 +65,11 @@ function arrumarSalas(lidas: readonly SalaLida[], confirmar: string[]): Sala[] {
     const b = pequenas[i]!, a = pequenas[j]!;
     if (fora.has(a) || fora.has(b) || !sobrepostas(a, b)) continue;
     const resto = semOPedaco(a, b);
-    if (resto) Object.assign(a, resto);
+    if (resto) {
+      // meio metro a menos é a parede mal medida; mais do que isso diz-se
+      if (area(resto) < area(a) * 0.8) confirmar.push(`«${a.nome}» ficou mais pequena: sobrepunha-se a «${b.nome}».`);
+      Object.assign(a, resto);
+    }
     else { fora.add(a); confirmar.push(`«${a.nome}» ficou de fora: ocupava o mesmo sítio que «${b.nome}».`); }
   }
   salas = salas.filter((s) => !fora.has(s));
@@ -160,16 +166,21 @@ function sitioDoEquipamento(p: PisoC, s: Sala, ocupados: readonly Ocupante[]): {
   return livre ?? { x: encaixar((s.x0 + s.x1) / 2), z: encaixar((s.z0 + s.z1) / 2) };
 }
 
+/** Primeiro o que ficou de fora ou mudou, depois as dúvidas do Claude. Se forem muitas, diz-se quantas faltam. */
+const resumir = (l: string[], max = 12) => (l.length > max ? [...l.slice(0, max - 1), `E mais ${l.length - max + 1} pontos: confirma o edifício todo.`] : l);
+
 /** Monta o edifício. null: nas imagens não havia nenhuma sala que se aproveitasse. */
 export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
   const confirmar: string[] = [];
   // dois pisos com o mesmo nível juntam-se num só (não se perde nenhum)
+  if (lido.pisos.length > LIMITES.pisos) confirmar.push(`Só couberam ${LIMITES.pisos} pisos: ficaram ${lido.pisos.length - LIMITES.pisos} de fora.`);
   const niveis = new Map<number, PisoLido>();
   for (const p of lido.pisos.slice(0, LIMITES.pisos)) {
     if (!finito(p.nivel)) continue;
     const nivel = Math.min(Math.max(Math.round(p.nivel), -5), 60), ja = niveis.get(nivel);
     niveis.set(nivel, ja ? { nivel, salas: [...ja.salas, ...p.salas], portas: [...ja.portas, ...p.portas], janelas: [...ja.janelas, ...p.janelas], equipamentos: [...ja.equipamentos, ...p.equipamentos] } : { ...p, nivel });
   }
+  for (const p of niveis.values()) if (!p.salas.length) confirmar.push(`${nomeDoNivel(p.nivel)}: ficou de fora, não se viu nenhuma sala.`);
   const pisos = [...niveis.values()].sort((a, b) => a.nivel - b.nivel).map((l) => ({ lido: l, salas: arrumarSalas(l.salas, confirmar) })).filter((x) => x.salas.length);
   if (!pisos.length) return null;
 
@@ -195,9 +206,11 @@ export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
     }
     // primeiro os equipamentos, depois os móveis: os móveis é que se desviam
     const ocupados: Ocupante[] = [], porChave = new Map(salas.map((s) => [s.chave, s]));
+    if (l.equipamentos.length > 60) confirmar.push(`${nomeDoNivel(l.nivel)}: só se juntam 60 equipamentos de cada vez, ficaram ${l.equipamentos.length - 60} de fora.`);
     for (const e of l.equipamentos.slice(0, 60)) {
       const nome = curto(e.nome, 120), s = porChave.get(e.sala) ?? salas[0]!;
       if (!nome) continue;
+      if (!porChave.has(e.sala)) confirmar.push(`«${nome}»: não se percebeu em que sala está, ficou em «${s.nome}».`);
       const onde = sitioDoEquipamento(p, s, ocupados), chave = `e${equipamentos.length + 1}`;
       ocupados.push({ id: chave, ...onde, ...PEGADA_EQUIPAMENTO });
       equipamentos.push({ chave, nome, marca: curto(e.marca, 80) || null, categoria: categoriaDe(nome), sala: s.nome, nivel: l.nivel, piso: nomeDoNivel(l.nivel), ...onde, certeza: e.certeza });
@@ -213,7 +226,7 @@ export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
   if (incertas.length) confirmar.push(`Medidas pouco certas: ${incertas.slice(0, 6).join(", ")}${incertas.length > 6 ? ` e mais ${incertas.length - 6}` : ""}.`);
   return {
     construcao, equipamentos, salas: todas.length, area: Math.round(todas.reduce((t, s) => t + area(s), 0)),
-    confirmar: [...new Set([...lido.duvidas.map((d) => curto(d, 200)).filter(Boolean), ...confirmar])].slice(0, 10),
+    confirmar: resumir([...new Set([...confirmar, ...lido.duvidas.map((d) => curto(d, 200)).filter(Boolean)])]),
   };
 }
 
@@ -223,10 +236,16 @@ export function ativoDoVisto(e: EquipamentoVisto) {
 }
 
 const semAcentos = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
-/** Os que ainda não estão na lista de ativos do edifício (por nome e piso): só esses vêm escolhidos para juntar. */
-export function porJuntar(vistos: readonly EquipamentoVisto[], ativos: readonly { nome: string }[]): Set<string> {
+/** Os que têm o nome de um ativo que o edifício já tem. */
+export function jaNaLista(vistos: readonly EquipamentoVisto[], ativos: readonly { nome: string }[]): Set<string> {
   const ja = new Set(ativos.map((a) => semAcentos(a.nome)));
-  return new Set(vistos.filter((e) => e.certeza !== "baixa" && !ja.has(semAcentos(e.nome))).map((e) => e.chave));
+  return new Set(vistos.filter((e) => ja.has(semAcentos(e.nome))).map((e) => e.chave));
+}
+/** Os que vêm escolhidos para juntar. Sem a lista de ativos (null) não se escolhe nenhum: podiam entrar repetidos. */
+export function porJuntar(vistos: readonly EquipamentoVisto[], ativos: readonly { nome: string }[] | null): Set<string> {
+  if (!ativos) return new Set();
+  const ja = jaNaLista(vistos, ativos);
+  return new Set(vistos.filter((e) => e.certeza !== "baixa" && !ja.has(e.chave)).map((e) => e.chave));
 }
 
 /** Lê a resposta da função sem confiar nela. null: não é o que se esperava. */

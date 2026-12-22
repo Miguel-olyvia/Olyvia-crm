@@ -42,7 +42,7 @@ async function daFoto(f: File): Promise<string> {
 }
 
 type PaginaPdf = { getViewport(o: { scale: number }): { width: number; height: number }; render(o: { canvasContext: CanvasRenderingContext2D; viewport: unknown }): { promise: Promise<void> } };
-async function doPdf(f: File): Promise<string[]> {
+async function doPdf(f: File): Promise<{ paginas: string[]; aMais: number }> {
   const { getDocument, GlobalWorkerOptions } = await import("pdfjs-dist");
   if (!GlobalWorkerOptions.workerSrc) GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
   const tarefa = getDocument({ data: new Uint8Array(await f.arrayBuffer()) });
@@ -54,7 +54,7 @@ async function doPdf(f: File): Promise<string[]> {
       await p.render({ canvasContext: g, viewport: vp }).promise;
       out.push(jpeg(c, 0.88));
     }
-    return out;
+    return { paginas: out, aMais: doc.numPages - out.length };
   } catch (e) {
     console.warn("[edificio 3d] o PDF não abriu", e);
     throw new Error(`«${f.name}» não se conseguiu abrir. Vê se o PDF tem palavra-passe.`);
@@ -96,11 +96,12 @@ export async function prepararImagens(ficheiros: readonly File[], aoAndar?: (fei
   if (!total) throw new Error("Escolhe um vídeo, fotografias ou uma planta.");
   let feitas = 0;
   const andou = () => aoAndar?.(++feitas, total), paginas: string[] = [];
-  for (const f of pdfs) { paginas.push(...await doPdf(f)); andou(); }
+  let aMais = 0;
+  for (const f of pdfs) { const d = await doPdf(f); paginas.push(...d.paginas); aMais += d.aMais; andou(); }
   const r = repartir(paginas.length, fotos.length, videos.length), imagens: ImagemPronta[] = paginas.slice(0, r.plantas).map((dados) => ({ origem: "planta", dados }));
   for (const f of fotos.slice(0, r.fotos)) { imagens.push({ origem: "foto", dados: await daFoto(f) }); andou(); }
   for (const f of videos) { for (const dados of await doVideo(f, r.porVideo)) imagens.push({ origem: "video", dados }); andou(); }
   const ficam = imagens.slice(0, MAX_IMAGENS);
   if (ficam.reduce((t, i) => t + i.dados.length, 0) > MAX_TOTAL) throw new Error("As imagens ficaram grandes demais. Tenta com menos fotografias.");
-  return { imagens: ficam, deFora: paginas.length - r.plantas + fotos.length - r.fotos + Math.max(0, imagens.length - ficam.length) };
+  return { imagens: ficam, deFora: aMais + paginas.length - r.plantas + fotos.length - r.fotos + Math.max(0, imagens.length - ficam.length) };
 }
