@@ -72,6 +72,9 @@ export interface Rotina {
   duracao_min: number;
   especialidade: string | null; // o nome do ofício (ops_skill.nome), por exemplo «Manutenção AVAC»
   empresa_responsavel_id: string | null; // a subempresa do serviço
+  /** O técnico fixo: as tarefas novas nascem na agenda dele. Não vêm numa base sem a migração 20270169850000. */
+  tecnico_pessoa_id?: string | null;
+  tecnico_nome?: string | null;
   data_inicio: string; // date: a primeira ocorrência conta a partir daqui
   data_fim: string | null;
   ativa: boolean;

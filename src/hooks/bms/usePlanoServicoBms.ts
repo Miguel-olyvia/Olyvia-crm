@@ -54,16 +54,34 @@ export function useRotinasAtivas(contratoIds: readonly string[]) {
   });
 }
 
-/** As rotinas entram todas num só pedido (ou nenhuma) e a base cria logo as tarefas. */
+/** Quantas tarefas destas rotinas já estão na agenda de alguém. Às centenas, para o endereço não ficar comprido demais. */
+async function contarEntregues(rotinas: readonly string[]): Promise<number> {
+  let n = 0;
+  for (let i = 0; i < rotinas.length; i += 100) {
+    const { count, error } = await dbBms.from("bmg_beta_tarefas").select("id", { count: "exact", head: true }).in("rotina_id", rotinas.slice(i, i + 100)).eq("estado", "atribuida").is("deleted_at", null);
+    if (error) throw error;
+    n += count ?? 0;
+  }
+  return n;
+}
+
+/**
+ * As rotinas entram todas num só pedido (ou nenhuma) e a base cria logo as tarefas. `tecnicos` diz quem faz cada rotina (pela chave);
+ * sem ele (base sem técnico fixo) a coluna nem vai no pedido.
+ */
 export function useCriarPlano() {
   const { data: empresas } = useSubempresas();
-  return useEscreverBms<{ contratoId: string; rotinas: readonly RotinaProposta[] }, { n: number; aviso: string | null }>(async ({ contratoId, rotinas }, org) => {
+  return useEscreverBms<{ contratoId: string; rotinas: readonly RotinaProposta[]; tecnicos?: ReadonlyMap<string, string | null> }, { n: number; entregues: number | null; aviso: string | null }>(async ({ contratoId, rotinas, tecnicos }, org) => {
     const empresa = (s: RotinaProposta["servico"]) => empresas?.find((e) => e.tipoNegocio === TIPO_NEGOCIO_DO_SERVICO[s])?.id ?? null;
-    const l = await lerBms<{ id: string }[]>(dbBms.from("bmg_beta_rotinas").insert(rotinas.map(({ chave: _c, ...r }) => ({ ...r, organization_id: org, contrato_id: contratoId, empresa_responsavel_id: empresa(r.servico), ativa: true }))).select("id"));
+    const l = await lerBms<{ id: string }[]>(dbBms.from("bmg_beta_rotinas").insert(rotinas.map(({ chave, ...r }) => ({ ...r, organization_id: org, contrato_id: contratoId, empresa_responsavel_id: empresa(r.servico), ativa: true, ...(tecnicos ? { tecnico_pessoa_id: tecnicos.get(chave) ?? null } : {}) }))).select("id"));
+    let n: number;
     try {
-      return { n: Number((await lerBms<number | null>(dbBms.rpc("bmg_beta_gerar_tarefas", { p_org: org }))) ?? 0), aviso: null };
+      n = Number((await lerBms<number | null>(dbBms.rpc("bmg_beta_gerar_tarefas", { p_org: org }))) ?? 0);
     } catch (e) {
-      return { n: l.length, aviso: mensagemErro(e) };
+      return { n: l.length, entregues: null, aviso: mensagemErro(e) };
     }
-  }, (r) => (r.aviso ? `As rotinas ficaram criadas, mas as tarefas ainda não: ${r.aviso}` : `Plano a andar: ${r.n === 1 ? "1 tarefa marcada" : `${r.n} tarefas marcadas`}`));
+    // a contagem é só para o aviso: se falhar, o plano está feito à mesma
+    const entregues = tecnicos ? await contarEntregues(l.map((r) => r.id)).catch((e) => { console.warn("BMG: não se contaram as tarefas entregues.", e); return null; }) : null;
+    return { n, entregues, aviso: null };
+  }, (r) => (r.aviso ? `As rotinas ficaram criadas, mas as tarefas ainda não: ${r.aviso}` : `Plano a andar: ${r.n === 1 ? "1 tarefa marcada" : `${r.n} tarefas marcadas`}${r.entregues == null ? "" : `, ${r.entregues} já na agenda dos técnicos`}`));
 }

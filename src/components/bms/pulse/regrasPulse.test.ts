@@ -23,6 +23,7 @@ import {
   localizacaoLigada,
   oQueEstaAFazer,
   ordenarHoje,
+  resumoDoDia,
   textoDistancia,
   textoDistanciaCheckin,
   ultimoCheckin,
@@ -257,5 +258,18 @@ describe("textoAtraso", () => {
   });
   it("de um dia anterior: diz o dia, sem o dia da semana", () => {
     expect(textoAtraso("2026-12-17T09:00:00+00:00", agora)).toBe("Atrasada desde 17 de dezembro");
+  });
+});
+
+describe("resumoDoDia", () => {
+  const agora = new Date("2026-12-22T10:00:00Z");
+  const t = (estado: Tarefa["estado"], edificio_id: string, h: string, duracao_min = 60) => ({ estado, edificio_id, duracao_min, inicio_previsto: `2026-12-22T${h}:00Z` });
+  it("diz o que falta, onde e quando é o próximo", () => {
+    expect(resumoDoDia([t("concluida", "a", "08:00"), t("em_curso", "a", "09:30"), t("atribuida", "b", "14:00", 90), t("atribuida", "b", "11:00")], agora)).toBe("Faltam 3 trabalhos em 2 edifícios, 3 h 30 min. O próximo é às 11:00.");
+    expect(resumoDoDia([t("em_curso", "a", "09:30")], agora)).toBe("Falta 1 trabalho, 1 h.");
+  });
+  it("com tudo feito, e sem nada", () => {
+    expect(resumoDoDia([t("concluida", "a", "08:00")], agora)).toBe("Está tudo feito por hoje.");
+    expect(resumoDoDia([], agora)).toBeNull();
   });
 });
