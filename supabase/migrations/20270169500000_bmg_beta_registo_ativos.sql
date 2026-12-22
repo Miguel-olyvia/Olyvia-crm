@@ -1,5 +1,5 @@
 -- ==============================================================================
--- 20270169400000 — BMG Beta: o levantamento antes do orçamento e os objetos do 3D que passam a ativos (22/12/2026)
+-- 20270169500000 — BMG Beta: o levantamento antes do orçamento e os objetos do 3D que passam a ativos (22/12/2026)
 -- ==============================================================================
 -- 1. Negócios: `edificio_id` (o edifício que se vai orçamentar) e `origem` ('edificio' quando nasceu de um equipamento registado no 3D).
 --    Ativos: `negocio_id` (o negócio que o vai cobrir), `objeto_3d` (o que era no desenho) e `registo_previsao` (feito no portal pela equipa).

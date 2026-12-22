@@ -1,4 +1,4 @@
-// O levantamento antes do orçamento e os objetos do 3D que passam a ativos (22/12/2026, migração 20270169400000).
+// O levantamento antes do orçamento e os objetos do 3D que passam a ativos (22/12/2026, migração 20270169500000).
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { categoriaRegistavel } from "@/components/bms/tresd/modeloDoAtivo";
