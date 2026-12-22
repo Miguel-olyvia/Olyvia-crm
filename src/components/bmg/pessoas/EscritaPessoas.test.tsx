@@ -13,6 +13,7 @@ import { diaLisboa } from "./escritaPessoas";
 
 type Resposta = { data?: unknown; error?: { code?: string; message: string; details?: string } };
 const est = vi.hoisted(() => ({
+  largo: true,
   lidas: null as unknown as PessoasLidas,
   respostas: {} as Record<string, Resposta>,
   chamadas: [] as { nome: string; p: Record<string, unknown> }[],
@@ -70,12 +71,24 @@ const dialogo = () => screen.getByRole("dialog");
 const escritas = (nome: string) => est.chamadas.filter((c) => c.nome === nome).map((c) => c.p);
 const leituras = () => est.chamadas.filter((c) => c.nome === "bmg_ler_pessoas").length;
 const escrever = (rotulo: string, valor: string) => fireEvent.change(within(dialogo()).getByLabelText(rotulo), { target: { value: valor } });
+/** O menu «…» (da pessoa ou de uma ligação) e um item dele. */
+function menu(dentro: HTMLElement, rotulo: string) {
+  fireEvent.click(within(dentro).getByRole("button", { name: rotulo }));
+  return within(dentro).getByRole("menu", { name: rotulo });
+}
+const itemMenu = (dentro: HTMLElement, rotulo: string, item: RegExp) => within(menu(dentro, rotulo)).getByRole("menuitem", { name: item });
+const abrirMapa = (lead: string) => fireEvent.click(within(ficha()).getByRole("button", { name: `Mapa de decisão · Lead ${lead}` }));
 async function escolher(nome: string) {
   await screen.findByRole("region", { name: "Lista de pessoas" });
   fireEvent.click(within(lista()).getByText(nome));
 }
 
 beforeEach(() => {
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  est.largo = true;
+  window.matchMedia = ((q: string) => ({ matches: est.largo, media: q, onchange: null, addListener() {}, removeListener() {},
+    addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(AGORA);
   est.lidas = LIDAS;
@@ -213,7 +226,7 @@ describe("Pessoas BMG: editar e apagar", () => {
     est.respostas.bmg_apagar_pessoa = { error: { code: "23514", message: "BMG173: «Paulo Matias» é o contacto de lead LD-2026-0001: mude o contacto na lead/edifício antes de apagar a pessoa." } };
     desenhar();
     await escolher("Paulo Matias");
-    fireEvent.click(within(ficha()).getByRole("button", { name: /Apagar/ }));
+    fireEvent.click(itemMenu(ficha(), "Mais ações para Paulo Matias", /Apagar/));
     const conf = screen.getByRole("alertdialog");
     expect(within(conf).getByText("Apagar Paulo Matias?")).toBeTruthy();
     fireEvent.click(within(conf).getByRole("button", { name: "Apagar" }));
@@ -226,7 +239,7 @@ describe("Pessoas BMG: editar e apagar", () => {
     est.respostas.bmg_apagar_pessoa = { data: { ok: true, id: "c-manuel", ligacoes_removidas: 0 } };
     desenhar();
     await escolher("Manuel Rocha");
-    fireEvent.click(within(ficha()).getByRole("button", { name: /Apagar/ }));
+    fireEvent.click(itemMenu(ficha(), "Mais ações para Manuel Rocha", /Apagar/));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Apagar" }));
     await waitFor(() => expect(est.toasts).toContain("Pessoa apagada."));
   });
@@ -235,7 +248,10 @@ describe("Pessoas BMG: editar e apagar", () => {
     est.lidas = { ...LIDAS, pessoas: LIDAS.pessoas.map((p) => ({ ...p, pode_editar: false, ligacoes: p.ligacoes.map((l) => ({ ...l, pode_editar: false })) })) };
     desenhar();
     await escolher("Paulo Matias");
-    expect(within(ficha()).queryByRole("button", { name: /Editar|Apagar|Registar contacto|Ligar a|Mudar papel/ })).toBeNull();
+    expect(within(ficha()).queryByRole("button", { name: /Editar|Apagar|Registar contacto|Ligar a|Mudar papel|Feito/ })).toBeNull();
+    // o menu «…» da pessoa só copia; as ligações não têm menu
+    expect(within(menu(ficha(), "Mais ações para Paulo Matias")).queryByRole("menuitem", { name: /Apagar/ })).toBeNull();
+    expect(within(ficha()).queryByRole("button", { name: /^Mais ações em/ })).toBeNull();
   });
 });
 
@@ -245,10 +261,11 @@ describe("Pessoas BMG: ligações", () => {
     desenhar();
     await escolher("Teresa Almeida");
     const ed = within(ficha()).getByText("Edifício Castilho 39", { selector: "p" }).closest("li") as HTMLElement;
-    // de campo (administrador na ficha do edifício / portal) e sem manual: não se desliga aqui
-    expect(within(ed).getByText("Desligar: muda-se no formulário do edifício.")).toBeTruthy();
-    expect(within(ed).queryByRole("button", { name: /Desligar/ })).toBeNull();
-    fireEvent.click(within(ed).getByRole("button", { name: /Mudar papel/ }));
+    // de campo (administrador na ficha do edifício / portal) e sem manual: não se desliga aqui (item desativado com a explicação)
+    const mm = menu(ed, "Mais ações em Edifício Castilho 39");
+    expect(within(mm).getByText("Desligar: muda-se no formulário do edifício.").closest("[role=menuitem]")!.getAttribute("aria-disabled")).toBe("true");
+    expect(within(mm).queryByRole("menuitem", { name: /^Desligar de/ })).toBeNull();
+    fireEvent.click(within(mm).getByRole("menuitem", { name: /Mudar papel/ }));
     expect(within(dialogo()).getByRole("heading", { name: "Papel em Edifício Castilho 39" })).toBeTruthy();
     expect((within(dialogo()).getByLabelText("Papel") as HTMLSelectElement).value).toBe("contacto");
     expect(within(dialogo()).getByText(/O papel que conta agora \(«Administrador»\) vem do formulário do edifício/)).toBeTruthy();
@@ -263,7 +280,7 @@ describe("Pessoas BMG: ligações", () => {
     desenhar();
     await escolher("Teresa Almeida");
     const ed = within(ficha()).getByText("Edifício Castilho 39", { selector: "p" }).closest("li") as HTMLElement;
-    fireEvent.click(within(ed).getByRole("button", { name: /Mudar papel/ }));
+    fireEvent.click(itemMenu(ed, "Mais ações em Edifício Castilho 39", /Mudar papel/));
     escrever("Papel", "gestor");
     escrever("Nota", "Pede tudo por escrito");
     fireEvent.click(within(dialogo()).getByRole("button", { name: "Guardar" }));
@@ -295,13 +312,13 @@ describe("Pessoas BMG: ligações", () => {
     desenhar();
     await escolher("Manuel Rocha");
     const e2 = () => within(ficha()).getByText("Edifício Avenida 210", { selector: "p" }).closest("li") as HTMLElement;
-    fireEvent.click(within(e2()).getByRole("button", { name: /Mudar papel/ }));
+    fireEvent.click(itemMenu(e2(), "Mais ações em Edifício Avenida 210", /Mudar papel/));
     escrever("Influência na decisão", "");
     fireEvent.click(within(dialogo()).getByRole("button", { name: "Guardar" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(escritas("bmg_ligar_pessoa")).toEqual([{ p_dados: { contacto_id: "c-manuel", edificio_id: "e2", influencia: null } }]);
 
-    fireEvent.click(within(e2()).getByRole("button", { name: /Desligar/ }));
+    fireEvent.click(itemMenu(e2(), "Mais ações em Edifício Avenida 210", /^Desligar de/));
     fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Desligar" }));
     await waitFor(() => expect(escritas("bmg_desligar_pessoa")).toEqual([{ p_ligacao: "lig-m1" }]));
     expect(est.toasts).toContain("Ligação retirada.");
@@ -338,6 +355,7 @@ describe("Pessoas BMG: mapa de decisão", () => {
     est.respostas.bmg_ligar_pessoa = { data: { ok: true, criada: true, papel: "decisor", papel_efetivo: "decisor", tipo: "lead" } };
     desenhar();
     await escolher("Paulo Matias");
+    abrirMapa("Torre Lumen");
     const m = screen.getByRole("region", { name: "Mapa de decisão · Lead Torre Lumen" });
     expect(within(m).getByText("Filtra")).toBeTruthy();
     expect(within(m).getByText("Pediu comparação com o atual fornecedor")).toBeTruthy();
@@ -357,6 +375,7 @@ describe("Pessoas BMG: mapa de decisão (permissões e ligar)", () => {
     est.respostas.bmg_ligar_pessoa = { data: { ok: true, criada: true, papel: "contacto", papel_efetivo: "contacto", tipo: "lead" } };
     desenhar();
     await escolher("Teresa Almeida");
+    abrirMapa("Castilho 39");
     const m = screen.getByRole("region", { name: "Mapa de decisão · Lead Castilho 39" });
     // Manuel está no edifício da lead ganha mas não ligado à lead
     fireEvent.click(within(m).getByRole("button", { name: "Definir a influência de Manuel Rocha" }));
@@ -366,6 +385,7 @@ describe("Pessoas BMG: mapa de decisão (permissões e ligar)", () => {
     cleanup();
     desenhar();
     await escolher("Paulo Matias");
+    abrirMapa("Torre Lumen");
     const lumen = screen.getByRole("region", { name: "Mapa de decisão · Lead Torre Lumen" });
     expect(within(lumen).getByRole("button", { name: "Definir a influência de Paulo Matias" })).toBeTruthy();
     expect(within(lumen).queryByRole("button", { name: "Definir a influência de Ana Sobral" })).toBeNull();
@@ -419,9 +439,17 @@ describe("Pessoas BMG: registar contacto", () => {
     est.lidas = { ...LIDAS, pessoas: LIDAS.pessoas.map((p) => (p.id === "c-teresa" ? { ...TERESA, n_registos: 27 } : p)) };
     desenhar();
     await escolher("Teresa Almeida");
-    const sec = within(ficha()).getByRole("region", { name: "Contactos registados (27)" });
+    const sec = within(ficha()).getByRole("region", { name: "Atividade 27 contactos registados" });
     expect(within(sec).getByText("Confirmou a limpeza de vidros em janeiro")).toBeTruthy();
     expect(within(sec).getByText("Mostram-se os 1 mais recentes de 27.")).toBeTruthy();
+    // «Contactos» mostra o registo (e o aviso dos 20); «Portal» só o portal
+    fireEvent.click(within(sec).getByRole("button", { name: "Contactos" }));
+    expect(within(sec).getByText("Confirmou a limpeza de vidros em janeiro")).toBeTruthy();
+    expect(within(sec).queryByText(/Lâmpadas fundidas/)).toBeNull();
+    expect(within(sec).getByText("Mostram-se os 1 mais recentes de 27.")).toBeTruthy();
+    fireEvent.click(within(sec).getByRole("button", { name: "Portal" }));
+    expect(within(sec).getByText(/Ativou o acesso ao portal/)).toBeTruthy();
+    expect(within(sec).queryByText("Confirmou a limpeza de vidros em janeiro")).toBeNull();
   });
 });
 
@@ -450,6 +478,7 @@ describe("Pessoas BMG: alvos da empresa da pessoa", () => {
     est.lidas = { ...LIDAS, pessoas: LIDAS.pessoas.map((p) => (p.id === "c-manuel" ? { ...p, organization_id: "o2" } : p)) };
     desenhar();
     await escolher("Teresa Almeida");
+    abrirMapa("Castilho 39");
     const m = screen.getByRole("region", { name: "Mapa de decisão · Lead Castilho 39" });
     expect(within(m).getByText("Manuel Rocha")).toBeTruthy();
     expect(within(m).queryByRole("button", { name: "Definir a influência de Manuel Rocha" })).toBeNull();
@@ -471,7 +500,7 @@ describe("Pessoas BMG: desligar a cópia da lead ganha", () => {
     est.respostas.bmg_desligar_pessoa = { data: { ok: true, pessoa_removida: false } };
     desenhar();
     await escolher("Manuel Rocha");
-    fireEvent.click(within(ficha()).getByRole("button", { name: /Desligar/ }));
+    fireEvent.click(itemMenu(ficha(), "Mais ações em Edifício Avenida 210", /^Desligar de/));
     const conf = screen.getByRole("alertdialog");
     expect(within(conf).getByText(/a ligação veio da lead ganha/)).toBeTruthy();
     fireEvent.click(within(conf).getByRole("button", { name: "Desligar" }));
@@ -484,7 +513,7 @@ describe("Pessoas BMG: desligar a cópia da lead ganha", () => {
     est.respostas.bmg_desligar_pessoa = { data: { ok: true, pessoa_removida: false } };
     desenhar();
     await escolher("Manuel Rocha");
-    fireEvent.click(within(ficha()).getByRole("button", { name: /Desligar/ }));
+    fireEvent.click(itemMenu(ficha(), "Mais ações em Edifício Avenida 210", /^Desligar de/));
     const conf = screen.getByRole("alertdialog");
     expect(within(conf).getByText(/saem a ligação feita aqui e a que veio da lead ganha/)).toBeTruthy();
     fireEvent.click(within(conf).getByRole("button", { name: "Desligar" }));

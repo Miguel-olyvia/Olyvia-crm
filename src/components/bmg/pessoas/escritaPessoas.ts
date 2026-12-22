@@ -53,8 +53,8 @@ export interface RegistarContacto extends Alvo {
   proximo_em?: string;
 }
 
-/** O dia (AAAA-MM-DD) de um instante em Europe/Lisbon — como o servidor compara a data do próximo passo. */
-export const diaLisboa = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+/** O dia (AAAA-MM-DD) de um instante em Europe/Lisbon (vive em diaLisboa.ts, puro; reexportado aqui). */
+export { diaLisboa } from "./diaLisboa";
 
 /** Os canais de um contacto registado (bmg_contacto_registos.canal). */
 export const CANAIS: readonly { k: CanalRegisto; rotulo: string }[] = [

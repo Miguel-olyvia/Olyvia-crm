@@ -1,5 +1,6 @@
-// CRM → Pessoas BMG (fase 2): o ecrã ligado a bmg_ler_pessoas (simulada). Uma só leitura, cartões por papel que filtram, pesquisa,
-// ficha com tel:/mailto:, ligações com as rotas reais, mapa de decisão, fontes só com permissão, BMG002 = sem acesso e estados vazios.
+// CRM → Pessoas BMG (fase 2 + redesenho 22/12): o ecrã ligado a bmg_ler_pessoas (simulada). Uma só leitura, cartões por papel que
+// filtram (em «Todas»), pesquisa, ficha com tel:/mailto:, ligações com as rotas reais, mapa de decisão dentro da ligação, fontes só
+// com permissão, BMG002 = sem acesso e estados vazios. (Ecrã largo por omissão: o setup dos testes diz matchMedia sempre falso.)
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -8,7 +9,7 @@ import { PessoasBmgPagina } from "./PessoasBmgPagina";
 import { AGORA, LIDAS, LIDAS_SO_LEADS, PUBLICACAO_LUMEN } from "./fixturasPessoasBmg";
 
 const est = vi.hoisted(() => ({
-  perms: new Set<string>(), recusar: false, falhar: null as null | { code: string; message: string }, org: "o1" as string | null, chamadas: [] as string[],
+  largo: true, perms: new Set<string>(), recusar: false, falhar: null as null | { code: string; message: string }, org: "o1" as string | null, chamadas: [] as string[],
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -42,8 +43,14 @@ function desenhar(modulos: Record<string, boolean> = MODULOS) {
 const lista = () => screen.getByRole("region", { name: "Lista de pessoas" });
 const nomesLista = () => within(lista()).getAllByRole("button").map((b) => b.querySelector(".font-semibold")?.textContent).filter(Boolean);
 const ficha = () => screen.getByRole("complementary", { name: "Ficha da pessoa" });
+const abrirMapa = (lead: string) => fireEvent.click(within(ficha()).getByRole("button", { name: `Mapa de decisão · Lead ${lead}` }));
 
 beforeEach(() => {
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  est.largo = true;
+  window.matchMedia = ((q: string) => ({ matches: est.largo, media: q, onchange: null, addListener() {}, removeListener() {},
+    addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false })) as unknown as typeof window.matchMedia;
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(AGORA);
   est.perms = new Set(TODAS);
@@ -60,7 +67,20 @@ describe("Pessoas BMG: ecrã", () => {
     expect(await screen.findByRole("region", { name: "Lista de pessoas" })).toBeTruthy();
     expect(screen.getByRole("heading", { level: 1, name: "Pessoas" })).toBeTruthy();
     expect(screen.getByText("CRM · BMGest")).toBeTruthy();
-    expect(screen.getByText("Não inclui colaboradores nem utilizadores da Olyvia — esses estão em Recursos Humanos.")).toBeTruthy();
+    // a 2.ª frase do cabeçalho passou para o botão «i» (não se perde: desdobra)
+    const info = screen.getByRole("button", { name: "Mais informação sobre Pessoas" });
+    const nota = screen.getByText("Não inclui colaboradores nem utilizadores da Olyvia — esses estão em Recursos Humanos.");
+    expect(info.getAttribute("aria-expanded")).toBe("false");
+    expect(nota.hidden).toBe(true);
+    fireEvent.click(info);
+    expect(info.getAttribute("aria-expanded")).toBe("true");
+    expect(nota.hidden).toBe(false);
+    expect(info.getAttribute("aria-controls")).toBe(nota.id);
+    // sem nada em atraso nem para hoje (nem vista usada antes): abre em «Todas»
+    expect(screen.getByRole("button", { name: /Todas \(4\)/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: /A contactar \(0\)/ }).getAttribute("aria-pressed")).toBe("false");
+    // a pesquisa diz tudo o que procura
+    expect(screen.getByRole("searchbox", { name: "Procurar pessoa" }).getAttribute("placeholder")).toBe("Procurar nome, email, telefone, entidade, cargo, edifício ou lead");
     const papeis = within(screen.getByRole("region", { name: "Papéis" })).getAllByRole("button");
     expect(papeis.map((b) => b.querySelector(".bmg-kpi-l")?.textContent)).toEqual([
       "Decisores", "Administradores", "Gestores de contrato", "Condóminos", "Porteiros e concierge", "Outros contactos",
@@ -74,14 +94,16 @@ describe("Pessoas BMG: ecrã", () => {
     expect(screen.queryByRole("button", { name: /Nova lead|Workflow/ })).toBeNull();
   });
 
-  it("o cartão do papel filtra a lista; «Ver todos» limpa", async () => {
+  it("o cartão do papel filtra a lista; «Limpar filtros» limpa", async () => {
     desenhar();
     await screen.findByRole("region", { name: "Lista de pessoas" });
     const decisores = within(screen.getByRole("region", { name: "Papéis" })).getAllByRole("button")[0]!;
     fireEvent.click(decisores);
     expect(decisores.getAttribute("aria-pressed")).toBe("true");
     expect(nomesLista()).toEqual(["Paulo Matias"]);
-    fireEvent.click(screen.getByRole("button", { name: "Ver todos" }));
+    // o filtro fica numa ficha removível
+    expect(screen.getByRole("button", { name: "Tirar o filtro Papel: Decisores" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
     expect(nomesLista()).toHaveLength(4);
   });
 
@@ -95,6 +117,10 @@ describe("Pessoas BMG: ecrã", () => {
     expect(nomesLista()).toEqual(["Ana Sobral"]);
     fireEvent.change(q, { target: { value: "zzz" } });
     expect(screen.getByText("Nenhuma pessoa com este filtro.")).toBeTruthy();
+    // o estado vazio mostra o filtro e «Limpar filtros»
+    expect(screen.getAllByRole("button", { name: "Tirar o filtro Pesquisa: «zzz»" }).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole("button", { name: "Limpar filtros" })[0]!);
+    expect(nomesLista()).toHaveLength(4);
   });
 
   it("ficha: telefone (tel:), email (mailto:), portal, avisos e as ligações com as rotas reais", async () => {
@@ -103,13 +129,15 @@ describe("Pessoas BMG: ecrã", () => {
     fireEvent.click(within(lista()).getByText("Teresa Almeida"));
     const f = ficha();
     expect(within(f).getByRole("heading", { level: 2, name: "Teresa Almeida" })).toBeTruthy();
-    expect(within(f).getByRole("link", { name: /teresa@gestaocastilho\.pt/i }).getAttribute("href")).toBe("mailto:teresa@gestaocastilho.pt");
+    expect(within(f).getByRole("link", { name: /teresa@gestaocastilho\.pt/i }).getAttribute("href")).toBe("mailto:teresa%40gestaocastilho.pt"); // endereço codificado (encodeURIComponent)
     expect(within(f).getByText("Portal: pode aprovar")).toBeTruthy();
     expect(within(f).getByRole("note").textContent).toBe("1 pedido do portal por tratar.");
     expect(within(f).getByRole("link", { name: /Abrir a lead → Castilho 39/ }).getAttribute("href")).toBe("/edificios/leads/lb");
     expect(within(f).getByRole("link", { name: /Abrir o edifício → Edifício Castilho 39/ }).getAttribute("href")).toBe("/edificios/e1");
-    // na linha do tempo e em «Contactos registados»
-    expect(within(f).getAllByText(/Confirmou a limpeza de vidros em janeiro/)).toHaveLength(2);
+    // em «Atividade», uma só vez (o registo e o seu evento juntam-se), com o canal, quem registou e sobre o quê
+    expect(within(f).getAllByText(/Confirmou a limpeza de vidros em janeiro/)).toHaveLength(1);
+    const reg = f.querySelector("[data-registo=r1]") as HTMLElement;
+    expect(reg.textContent).toContain("Telefone · por Rui Comercial · sobre Edifício Castilho 39");
     expect(within(f).getByText(/Lâmpadas fundidas no hall/)).toBeTruthy();
     expect(within(f).getByText("Castilho 39 · Edifício Castilho 39", { exact: false })).toBeTruthy();
     expect(within(f).getByText("Portal do cliente · desde 03/09/2026")).toBeTruthy();
@@ -117,9 +145,14 @@ describe("Pessoas BMG: ecrã", () => {
     fireEvent.click(within(lista()).getByText("Paulo Matias"));
     const p = ficha();
     expect(within(p).getByRole("link", { name: /934 111 222/ }).getAttribute("href")).toBe("tel:934111222");
-    expect(within(p).getByRole("link", { name: /p\.matias@lumen\.pt/ }).getAttribute("href")).toBe("mailto:p.matias@lumen.pt");
+    expect(within(p).getByRole("link", { name: /p\.matias@lumen\.pt/ }).getAttribute("href")).toBe("mailto:p.matias%40lumen.pt");
     expect(within(p).getByText("Sem acesso ao portal")).toBeTruthy();
-    expect(within(p).getByText("05/01/2027")).toBeTruthy();
+    // sem registos: o próximo passo é a próxima ação da lead (com a data)
+    const passo = within(p).getByTestId("proximo-passo");
+    expect(within(passo).getByText("05/01/2027")).toBeTruthy();
+    expect(within(passo).getByText("Da próxima ação da lead")).toBeTruthy();
+    // a temperatura escrita
+    expect(within(p).getByText("último contacto há 41 dias", { exact: false })).toBeTruthy();
     expect(within(p).getAllByRole("note").map((n) => n.textContent)).toContain("Sem contacto há 41 dias (lead «Torre Lumen»).");
     // a publicação no portal (lida só para a pessoa escolhida) entra na linha do tempo e no mapa
     expect(await within(p).findByText(/Proposta vista no portal \(3 vezes\)/)).toBeTruthy();
@@ -129,7 +162,11 @@ describe("Pessoas BMG: ecrã", () => {
     desenhar();
     await screen.findByRole("region", { name: "Lista de pessoas" });
     fireEvent.click(within(lista()).getByText("Paulo Matias"));
+    // fechado por omissão; abre-se na ligação à lead
+    expect(screen.queryByRole("region", { name: "Mapa de decisão · Lead Torre Lumen" })).toBeNull();
+    abrirMapa("Torre Lumen");
     const m = screen.getByRole("region", { name: "Mapa de decisão · Lead Torre Lumen" });
+    expect((ficha().querySelector('[data-ligacao="lead:la"]') as HTMLElement).contains(m)).toBe(true);
     expect(within(m).getByText("Paulo Matias")).toBeTruthy();
     expect(within(m).getByText("Ana Sobral")).toBeTruthy();
     expect(within(m).getAllByText("Decide")).toHaveLength(1);
@@ -141,6 +178,7 @@ describe("Pessoas BMG: ecrã", () => {
     desenhar();
     await screen.findByRole("region", { name: "Lista de pessoas" });
     fireEvent.click(within(lista()).getByText("Teresa Almeida"));
+    abrirMapa("Castilho 39");
     const m = screen.getByRole("region", { name: "Mapa de decisão · Lead Castilho 39" });
     expect(within(m).getByText("Manuel Rocha")).toBeTruthy();
     expect(within(m).getByText("Teresa Almeida")).toBeTruthy();

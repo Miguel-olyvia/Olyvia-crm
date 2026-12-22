@@ -329,7 +329,13 @@ export function leadsDasPessoas(ps: readonly PessoaLida[]): LeadMapa[] {
 
 /* ------------------------------------------------------------------ filtros, contagens e textos ------------------------------------------------------------------ */
 
-/** A pesquisa: nome, edifícios/leads, entidade, telefone (também só pelos dígitos) e email. */
+/** O texto de ajuda da pesquisa: tudo o que passaPesquisa procura (manter os dois iguais). */
+export const AJUDA_PESQUISA = "Procurar nome, email, telefone, entidade, cargo, edifício ou lead";
+
+/**
+ * A pesquisa: nome, email, telefone (também só pelos dígitos), cargo, entidades e edifícios/leads ligados. O próximo passo e a
+ * temperatura de cada pessoa calculam-se à parte, em aContactar.ts (dependem da hora e evitam uma dependência circular).
+ */
 export function passaPesquisa(p: PessoaBmg, texto: string): boolean {
   const q = normalizar(texto);
   if (!q) return true;

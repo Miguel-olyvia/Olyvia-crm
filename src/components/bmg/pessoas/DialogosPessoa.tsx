@@ -290,19 +290,50 @@ export function DialogoLigacao({ pessoa, alvo, titulo, aoFechar }: {
 
 /* ------------------------------------------------------------------ registar contacto ------------------------------------------------------------------ */
 
-export function DialogoRegistar({ pessoa, aoFechar }: { pessoa: PessoaBmg; aoFechar: () => void }) {
+/** O que o «Registar contacto» pode trazer já preenchido (ex.: depois de uma chamada feita pelo ecrã). */
+export interface InicialRegistar {
+  canal?: CanalRegisto;
+  /** Quando foi (ex.: a hora a que se carregou em «Ligar»); nunca depois de agora. */
+  em?: Date;
+  /** «lead:<id>» ou «edificio:<id>» (só se for uma ligação em que pode escrever). */
+  sobre?: string | null;
+}
+
+/** Os atalhos da data do próximo passo, a partir do dia de hoje em Lisboa. */
+const ATALHOS_PASSO: readonly { rotulo: string; dias: number }[] = [{ rotulo: "Amanhã", dias: 1 }, { rotulo: "+3 dias", dias: 3 }, { rotulo: "+1 semana", dias: 7 }];
+const somarDiasLisboa = (dia: string, n: number) => {
+  const [a, m, d] = dia.split("-").map(Number);
+  return new Date(Date.UTC(a!, m! - 1, d!) + n * 86_400_000).toISOString().slice(0, 10);
+};
+
+export function DialogoRegistar({ pessoa, aoFechar, inicial, aoRegistar }: {
+  pessoa: PessoaBmg;
+  aoFechar: () => void;
+  inicial?: InicialRegistar;
+  /** Depois de registar com sucesso (antes de fechar). */
+  aoRegistar?: () => void;
+}) {
   const agora = useMemo(() => new Date(), []);
-  const [f, setF] = useState({ canal: "telefone" as CanalRegisto, em: paraLocal(agora), resumo: "", sobre: "", passo: "", passoEm: "" });
+  // «sobre»: só as ligações em que pode escrever (o servidor exige editar a lead/o edifício)
+  const editaveis = pessoa.ligacoes.filter((l) => l.podeEditar);
+  const [f, setF] = useState(() => {
+    const emIni = inicial?.em && !Number.isNaN(inicial.em.getTime()) && inicial.em.getTime() <= agora.getTime() ? inicial.em : agora;
+    const valido = (v: string | null | undefined) => !!v && editaveis.some((l) => `${l.tipo}:${l.id}` === v);
+    // com uma só ligação editável, o contacto é sobre ela por omissão
+    const sobreIni = valido(inicial?.sobre) ? inicial!.sobre! : editaveis.length === 1 ? `${editaveis[0]!.tipo}:${editaveis[0]!.id}` : "";
+    return { canal: inicial?.canal ?? ("telefone" as CanalRegisto), em: paraLocal(emIni), resumo: "", sobre: sobreIni, passo: "", passoEm: "" };
+  });
+  const enviar = useRef(false);
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erroServidor, setErroServidor] = useState<string | null>(null);
   const registar = useRegistarContacto();
   const m = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   const emData = new Date(f.em);
   const diaMin = Number.isNaN(emData.getTime()) ? undefined : diaLisboa(emData);
-  // «sobre»: só as ligações em que pode escrever (o servidor exige editar a lead/o edifício)
+  const hojeLisboa = diaLisboa(agora);
   const sobre = [
     { value: "", label: "Geral (sem lead nem edifício)" },
-    ...pessoa.ligacoes.filter((l) => l.podeEditar).map((l) => ({ value: `${l.tipo}:${l.id}`, label: `${l.tipo === "lead" ? "Lead" : "Edifício"} · ${l.nome}` })),
+    ...editaveis.map((l) => ({ value: `${l.tipo}:${l.id}`, label: `${l.tipo === "lead" ? "Lead" : "Edifício"} · ${l.nome}` })),
   ];
 
   const submeter = async (ev: FormEvent) => {
@@ -316,6 +347,9 @@ export function DialogoRegistar({ pessoa, aoFechar }: { pessoa: PessoaBmg; aoFec
     setErros(e);
     setErroServidor(null);
     if (Object.keys(e).length) return;
+    // não submeter duas vezes (Enter repetido antes de o botão ficar desativado)
+    if (enviar.current || registar.isPending) return;
+    enviar.current = true;
     const [tipo, id] = f.sobre ? f.sobre.split(":") : [null, null];
     try {
       await registar.mutateAsync({
@@ -324,9 +358,12 @@ export function DialogoRegistar({ pessoa, aoFechar }: { pessoa: PessoaBmg; aoFec
         ...(f.passo.trim() ? { proximo_passo: f.passo.trim() } : {}),
         ...(f.passoEm ? { proximo_em: f.passoEm } : {}),
       });
+      aoRegistar?.();
       aoFechar();
     } catch (err) {
       setErroServidor(mensagemBmg(err));
+    } finally {
+      enviar.current = false;
     }
   };
 
@@ -353,6 +390,17 @@ export function DialogoRegistar({ pessoa, aoFechar }: { pessoa: PessoaBmg; aoFec
             <Campo rotulo="Data do próximo passo" erro={erros.passoEm}>{(p) => (
               <Input {...p} type="date" min={diaMin} value={f.passoEm} onChange={(e) => m("passoEm", e.target.value)} />
             )}</Campo>
+            <div role="group" aria-label="Atalhos da data do próximo passo" className="flex flex-wrap gap-2 sm:col-span-2">
+              {ATALHOS_PASSO.map((a) => {
+                const dia = somarDiasLisboa(hojeLisboa, a.dias);
+                return (
+                  <button key={a.rotulo} type="button" onClick={() => m("passoEm", dia)} aria-pressed={f.passoEm === dia}
+                    className="inline-flex min-h-9 items-center rounded-full border border-[var(--bmg-line2,hsl(var(--border)))] px-3 text-[13px] aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary">
+                    {a.rotulo}
+                  </button>
+                );
+              })}
+            </div>
           </div>
           {erroServidor ? <div className="mb-3"><Alerta tom="bad" icone={TriangleAlert}><span role="alert">{erroServidor}</span></Alerta></div> : null}
           <DialogFooter>
