@@ -69,6 +69,27 @@ function semOPedaco(a: Ret, b: Ret): Ret | null {
   return [{ ...a, x1: b.x0 }, { ...a, x0: b.x1 }, { ...a, z1: b.z0 }, { ...a, z0: b.z1 }].filter(serve).sort((p, q) => area(q) - area(p))[0] ?? null;
 }
 
+/** Até onde uma faixa entre duas salas, que nenhuma imagem mostra, é medida a olho que falhou e não um sítio a sério. */
+const FAIXA_MAX = 1;
+/**
+ * Uma faixa estreita e vazia entre duas salas fecha-se ao meio: ficava ali uma parede de fora, alta, a tapar a sala de trás. Só com
+ * medidas estimadas (numa planta com medidas pode ser uma courette), e só se não houver outra sala no meio. Diz-se sempre.
+ */
+function fecharFaixas(salas: Sala[], passo: number, confirmar: string[]): void {
+  for (const a of salas) for (const b of salas) {
+    if (a === b) continue;
+    for (const [i, f, p0, p1] of [["x0", "x1", "z0", "z1"], ["z0", "z1", "x0", "x1"]] as const) {
+      const falta = b[i] - a[f], de = Math.max(a[p0], b[p0]), ate = Math.min(a[p1], b[p1]);
+      if (falta <= 1e-6 || falta > FAIXA_MAX + 1e-6 || ate - de < 1) continue;
+      const faixa = { [i]: a[f], [f]: b[i], [p0]: Math.min(a[p0], b[p0]), [p1]: Math.max(a[p1], b[p1]) } as unknown as Ret;
+      if (salas.some((s) => s !== a && s !== b && sobrepostas(s, { x0: Math.min(faixa.x0, faixa.x1), x1: Math.max(faixa.x0, faixa.x1), z0: Math.min(faixa.z0, faixa.z1), z1: Math.max(faixa.z0, faixa.z1) }))) continue;
+      const meio = Math.round((a[f] + b[i]) / 2 / passo) * passo;
+      a[f] = meio; b[i] = meio;
+      confirmar.push(`Entre «${a.nome}» e «${b.nome}» sobrava uma faixa de ${falta.toFixed(1).replace(".", ",")} m que não se via: fechou-se.`);
+    }
+  }
+}
+
 /** As salas de um piso, na grelha e sem se sobreporem. Da maior tira-se o bocado da mais pequena. */
 function arrumarSalas(lidas: readonly SalaLida[], certas: boolean, confirmar: string[]): Sala[] {
   let salas: Sala[] = [];
@@ -90,6 +111,7 @@ function arrumarSalas(lidas: readonly SalaLida[], certas: boolean, confirmar: st
     if (Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) >= 1 && b.x0 - a.x1 > 0 && b.x0 - a.x1 <= GRELHA) a.x1 = b.x0;
     if (Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) >= 1 && b.z0 - a.z1 > 0 && b.z0 - a.z1 <= GRELHA) a.z1 = b.z0;
   }
+  if (!certas) fecharFaixas(salas, passo, confirmar);
   const pequenas = [...salas].sort((a, b) => area(a) - area(b)), fora = new Set<Sala>();
   for (let i = 0; i < pequenas.length; i++) for (let j = i + 1; j < pequenas.length; j++) {
     const b = pequenas[i]!, a = pequenas[j]!;

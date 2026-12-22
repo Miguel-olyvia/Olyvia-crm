@@ -1,6 +1,7 @@
 // BMG Services, o Mundo: o motor. Uma só cena para tudo: ver o edifício, entrar num andar, construir. Não usa React; quem o usa
 // diz-lhe o que há (a planta, os equipamentos, a hora, o que está na mão) e ele trata de o mostrar com movimento.
 import * as THREE from "three";
+import { modeloPorId } from "../../tresd/catalogo";
 import type { IdCorObjeto } from "../../tresd/regrasVariantes";
 import { pegadaDaLigacao, type Construcao, type Ocupante, type PisoC, type Raio, type Ret, type Rot } from "../../tresd/regrasConstrucao";
 import { ANDAR, malhasDoAndar } from "./edificio";
@@ -9,6 +10,7 @@ import { Gente } from "./gente";
 import { Imagem, type Qualidade } from "./imagem";
 import { ambienteDaHora, type Ambiente } from "./luz";
 import { materialMaquete, materialPeca, materialSombra, novosUniformes, novosUniformesAndar, type UniformesAndar } from "./materiais";
+import { naFaceDaParede, redeDoPiso, type Muro } from "./muros";
 import { Natal, sitioDaArvore } from "./natal";
 import { Estante } from "./pecas";
 import { Terreno, carrinha, loteDe } from "./terreno";
@@ -30,10 +32,13 @@ const COR_RISCO = { azul: "#4462FF", verde: "#2FA36B", vermelho: "#C4224A", osso
 interface Grupo { malha: THREE.InstancedMesh; ids: string[]; material: THREE.Material }
 interface Posto { alvo: Coisa; x: number; z: number; a: number; nasce: number }
 
+/** Se está pendurado na parede (e não pousado no chão ao pé dela), a profundidade dele. */
+const pendurado = (id: string): number | null => { const m = modeloPorId(id); return m?.encosto === "parede" && Math.min(m.elev ?? 9, ...m.pecas.map((p) => p.y)) >= 0.6 ? m.prof : null; };
 /** Um andar: a estrutura, o telhado, as coisas e as pessoas. */
 class Andar {
   readonly grupo = new THREE.Group(); readonly unif: UniformesAndar = novosUniformesAndar(); readonly unifTelhado: UniformesAndar = novosUniformesAndar();
   private mEst: THREE.MeshStandardMaterial; private mVid: THREE.MeshStandardMaterial; private mTel: THREE.MeshStandardMaterial; private mSom: THREE.MeshDepthMaterial; private mPeca: THREE.MeshStandardMaterial;
+  private muros: readonly Muro[] = [];
   private est: THREE.Mesh; private vid: THREE.Mesh; private tel: THREE.Mesh;
   private grupos = new Map<string, Grupo>(); private postos = new Map<string, Posto>(); private coisas = new THREE.Group(); private assinatura = "";
   readonly gente: Gente; vida: Vida | null = null; /** Vê-se por dentro. */ dentro = false; chaveVida = ""; piso: PisoC | null = null; chaveEst = "";
@@ -52,12 +57,13 @@ class Andar {
     const g = malhasDoAndar(c, p, terreo);
     this.est.geometry.dispose(); this.vid.geometry.dispose(); this.tel.geometry.dispose();
     this.est.geometry = g.estrutura; this.vid.visible = !!g.vidro; this.vid.geometry = g.vidro ?? new THREE.BufferGeometry(); this.tel.userData.tem = !!g.telhado; this.tel.geometry = g.telhado ?? new THREE.BufferGeometry();
-    this.piso = p;
+    this.piso = p; this.muros = redeDoPiso(p).muros;
   }
   /** Diz que coisas há. As novas caem com um salto; as que mudam de sítio deslizam. */
   porCoisas(lista: readonly Coisa[], agora: number, comSalto: boolean) {
     const ids = new Set<string>();
-    for (const c of lista) {
+    for (const lida of lista) {
+      const prof = pendurado(lida.modelo), c = prof == null ? lida : naFaceDaParede(this.muros, lida, prof);
       ids.add(c.id);
       const p = this.postos.get(c.id), a = (-c.rot * Math.PI) / 180;
       if (!p) this.postos.set(c.id, { alvo: c, x: c.x, z: c.z, a, nasce: comSalto ? agora : -10 });

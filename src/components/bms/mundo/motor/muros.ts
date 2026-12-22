@@ -182,3 +182,21 @@ export function redeDoPiso(p: PisoC, fachada: IdAcab | null = null, altura: numb
   }
   return { muros, tortos, vaos };
 }
+
+/**
+ * Onde se desenha uma coisa pendurada na parede (rot 0: de costas para z menor). A planta conta com paredes de 10 cm, mas as de fora
+ * desenham-se com 20: sem isto, um quadro ou um letreiro ficava metido na parede. Só mexe no desenho, e só o que falta até à face.
+ */
+export function naFaceDaParede<C extends { x: number; z: number; rot: number }>(muros: readonly Muro[], c: C, prof: number): C {
+  const eixo = c.rot === 0 || c.rot === 180 ? "x" : "z", frente = c.rot === 0 || c.rot === 270 ? 1 : -1;
+  const [ao, perp] = eixo === "x" ? [c.x, c.z] : [c.z, c.x], costas = perp - (frente * prof) / 2;
+  let falta = 0;
+  for (const m of muros) {
+    if (m.eixo !== eixo || ao < m.de - E || ao > m.ate + E) continue;
+    const f = (m.c + (frente * m.esp) / 2 - costas) * frente;
+    if (f > falta && f <= m.esp / 2) falta = f;
+  }
+  if (!falta) return c;
+  const v = perp + frente * (falta + 0.002);
+  return eixo === "x" ? { ...c, z: v } : { ...c, x: v };
+}

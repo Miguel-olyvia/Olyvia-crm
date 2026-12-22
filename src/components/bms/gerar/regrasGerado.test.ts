@@ -18,6 +18,22 @@ describe("montarEdificio", () => {
     expect(a!.x + a!.larg).toBe(b!.x);
     expect(r.salas).toBe(2);
   });
+  it("uma faixa estreita que ninguém viu fecha-se ao meio, e diz-se; uma larga ou com medidas certas fica", () => {
+    const duas = (z: number) => [sala("wc", "wc", 0, 0, 3, 2), sala("estar", "estar", 0, z, 3, 3)];
+    const r = montarEdificio(lido(piso(0, duas(2.8))))!, [a, b] = r.construcao.pisos[0]!.salas;
+    expect(a!.z + a!.prof).toBe(b!.z);
+    expect(b!.z).toBeGreaterThan(2); expect(b!.z).toBeLessThan(2.8);
+    expect(r.confirmar.some((t) => t.includes("sobrava uma faixa"))).toBe(true);
+    const longe = montarEdificio(lido(piso(0, duas(3.5))))!, [c, d] = longe.construcao.pisos[0]!.salas;
+    expect(d!.z - (c!.z + c!.prof)).toBeGreaterThan(1);
+    const planta = montarEdificio({ ...lido(piso(0, duas(2.8))), medidas: "da_planta" })!, [e, f] = planta.construcao.pisos[0]!.salas;
+    expect(f!.z - (e!.z + e!.prof)).toBeCloseTo(0.8, 5);
+  });
+  it("uma faixa com outra sala no meio não se fecha por cima dela", () => {
+    const r = montarEdificio(lido(piso(0, [sala("a", "wc", 0, 0, 5, 2), sala("b", "estar", 0, 3, 5, 3), sala("arr", "arrumos", 3.5, 2, 1.5, 1)])))!;
+    expect(semSobrepor(r.construcao.pisos[0]!)).toBe(true);
+    expect(r.construcao.pisos[0]!.salas).toHaveLength(3);
+  });
   it("salas sobrepostas ficam sem se pisar, e nenhuma pequena se perde", () => {
     const r = montarEdificio(lido(piso(0, [sala("grande", "escritorio", 0, 0, 12, 10), sala("wc", "wc", 0, 7, 3, 3), sala("copa", "copa", 8, 0, 5, 4)])))!;
     const p = r.construcao.pisos[0]!;
