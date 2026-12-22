@@ -140,8 +140,9 @@ describe("CatalogoV1 · a ficha do serviço numa página", () => {
     const antes = lerCustos().receitas.canal?.medida;
     expect(screen.queryByRole("group", { name: "A quantidade vem de" })).toBeNull();
     expect(screen.getByRole("group", { name: "Unidade" })).toBeInTheDocument();
-    // a medida que já lá estava (pontos de água) continua a ser a do serviço
-    expect(screen.getByTestId("exemplo-medida")).toHaveTextContent(/pontos de água/);
+    // 22/12: o exemplo já não fala da casa de banho (o comercial escreve a quantidade); a medida gravada fica igual
+    expect(screen.getByTestId("exemplo-medida")).toHaveTextContent(/O comercial escreve a quantidade/);
+    expect(screen.getByTestId("exemplo-medida")).not.toHaveTextContent(/casa de banho/);
     expect(lerCustos().receitas.canal?.medida).toBe(antes);
   });
   it("«Guardar o preço» guarda o preço de tabela e passa-o para o serviço", () => {

@@ -149,6 +149,8 @@ function Ficha({ S, C, run, sid, voltar, anunciar, verLigacoes, vizinhos, irPara
   const medida = medidaDe(rec, sid, un);
   // 21/12: nas empresas BMG a origem da quantidade (pavimento, paredes, pontos de água, vasos) é das remodelações da Mudelar: esconde-se, sem mexer no valor gravado
   const bmg = ehNegocioBmg(useOrgContextoAtivo().tipoNegocio);
+  // 22/12: na BMG o exemplo e o aviso ignoram a origem gravada (o comercial escreve a quantidade)
+  const medidaVista = bmg ? null : medida;
 
   // O preço é um rascunho até "Guardar o preço" (o único botão primário da página).
   const [modo, setModo] = useState<ModoPreco>(rec.modo);
@@ -364,9 +366,9 @@ function Ficha({ S, C, run, sid, voltar, anunciar, verLigacoes, vizinhos, irPara
         {!bmg && <Opcoes nome={`med-${sid}`} rotulo="A quantidade vem de" v={medida} opcoes={ORIGENS_MEDIDA}
           onSet={(k) => editar((r) => { r.medida = k; }, `A quantidade vem de: ${ORIGENS_MEDIDA.find((o) => o.k === k)!.t.toLowerCase()}`, false)} />}
         <p className="mt-4 flex items-start gap-2 text-[16px]" data-testid="exemplo-medida">
-          <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />{exemploMedida(medida, un)}
+          <Info className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />{exemploMedida(medidaVista, un)}
         </p>
-        {avisoMedida(medida, un) && <p className={cn(NOTA, "mt-2 flex items-start gap-2")}><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />{avisoMedida(medida, un)}</p>}
+        {avisoMedida(medidaVista, un) && <p className={cn(NOTA, "mt-2 flex items-start gap-2")}><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />{avisoMedida(medidaVista, un)}</p>}
       </Seccao>
 
       {/* ---------------------------------------------------------- fases da obra */}
