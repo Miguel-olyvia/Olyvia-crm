@@ -18,7 +18,21 @@ export const mudou = (h: Historia) => h.agora.c !== h.guardada.c || h.agora.mov 
 
 /** Um equipamento ou posto do edifício, já no seu lugar. */
 export interface Equip { id: string; nome: string; nivel: number; x: number; z: number; rot: 0 | 90 | 180 | 270; larg: number; prof: number; alt: number; forma: string; modelo: string; ativo: AtivoPlanta }
-export interface Mapa { construcao: Construcao; equip: ReadonlyMap<string, Equip>; semLugar: number }
+/** Um espaço da lista de ativos (sala, copa, garagem…) e a sala do 3D que é dele: é lá que se vai quando a tarefa é no espaço. */
+export interface Espaco { id: string; nome: string; nivel: number; x: number; z: number; larg: number; prof: number; ativo: AtivoPlanta }
+export interface Mapa { construcao: Construcao; equip: ReadonlyMap<string, Equip>; espacos: ReadonlyMap<string, Espaco>; semLugar: number }
+/** Onde fica um ativo no 3D, seja equipamento ou espaço. */
+export const sitioDoAtivo = (m: Mapa, id: string): Equip | Espaco | undefined => m.equip.get(id) ?? m.espacos.get(id);
+/** Onde fica quem fez check-in numa tarefa do edifício todo (sem ativo, ou com um que não está no desenho): a sala da entrada. */
+export function sitioDeEntrada(c: Construcao, quantos = 0): { nivel: number; x: number; z: number } | null {
+  const piso = [...c.pisos].filter((p) => p.salas.length).sort((a, b) => Math.abs(a.nivel) - Math.abs(b.nivel) || b.nivel - a.nivel)[0]; if (!piso) return null;
+  const porta = piso.aberturas.filter((b) => b.tipo === "porta").sort((p, q) => q.z - p.z)[0], area = (s: { larg: number; prof: number }) => s.larg * s.prof;
+  const longe = (s: { x: number; z: number; larg: number; prof: number }) => (porta ? Math.hypot(Math.max(s.x - porta.x, 0, porta.x - s.x - s.larg), Math.max(s.z - porta.z, 0, porta.z - s.z - s.prof)) : 0);
+  const s = [...piso.salas].sort((a, b) => Math.round((longe(a) - longe(b)) * 2) || area(b) - area(a))[0]!;
+  // dois técnicos na mesma sala não ficam um em cima do outro
+  const passo = Math.min(1, s.larg / 4), lado = quantos ? (quantos % 2 ? 1 : -1) * Math.ceil(quantos / 2) * passo : 0;
+  return { nivel: piso.nivel, x: Math.min(s.x + s.larg - 0.4, Math.max(s.x + 0.4, s.x + s.larg / 2 + lado)), z: s.z + s.prof / 2 };
+}
 
 /** Onde estavam, ao abrir, os equipamentos que ainda não têm posição gravada: enquanto se constrói não saltam de sítio. */
 export type Fixos = Readonly<Record<string, { x: number; z: number }>>;
@@ -44,7 +58,9 @@ export function mapaDoEdificio(o: Obra, ativos: readonly AtivoPlanta[], fixos: F
     if (p.nivel == null || !pisoDaConstrucao(c, p.nivel)) { semLugar++; continue; }
     equip.set(id, { id, nome: a.nome, nivel: p.nivel, x: q.x + planta.origemX, z: q.z + planta.origemZ, rot: q.rot, larg: q.larg, prof: q.prof, alt: q.alt, forma: q.forma, modelo: q.modelo ?? modeloDoAtivo(q.forma)?.id ?? "caixa", ativo: a });
   }
-  return { construcao: c, equip, semLugar };
+  const espacos = new Map<string, Espaco>();
+  for (const p of c.pisos) for (const q of p.salas) { const a = q.ativoId ? por.get(q.ativoId) : undefined; if (a?.tipo === "espaco" && !espacos.has(a.id)) espacos.set(a.id, { id: a.id, nome: a.nome, nivel: p.nivel, x: q.x + q.larg / 2, z: q.z + q.prof / 2, larg: q.larg, prof: q.prof, ativo: a }); }
+  return { construcao: c, equip, espacos, semLugar };
 }
 
 export function coisasPorPiso(m: Mapa, esperaSair: ReadonlySet<string> = new Set()): Map<number, Coisa[]> {

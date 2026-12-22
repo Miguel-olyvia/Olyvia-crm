@@ -8,6 +8,8 @@ import { CHAVE_BMS, carregarFicheiroBms, dbBms, lerBms, useEscreverBms } from "@
 import { reduzirImagem } from "@/hooks/bms/usePulseBms";
 import { mensagemErro } from "@/hooks/bms/useBms";
 import type { Servico } from "@/lib/bms/tipos";
+import type { EmCurso, FaturaPortal } from "@/components/bms/portal/regrasAlertas";
+import { tabelaEmFalta } from "@/components/bms/tresd/regrasPlanta";
 import type { TipoPedido } from "@/lib/bms/tiposOperacao";
 import {
   COLUNAS_ATIVO, COLUNAS_CLIENTE, COLUNAS_CONTRATO, COLUNAS_EDIFICIO, COLUNAS_PEDIDO, COLUNAS_ROTINA, pedidoParaCliente, soDoCliente,
@@ -112,6 +114,50 @@ export function usePortalPedidos(clienteId: string) {
       );
       return soDoCliente(linhas, clienteId).map(pedidoParaCliente);
     },
+  });
+}
+
+/** Os pagamentos do cliente. Uma base ainda sem faturas lê-se como vazia. */
+export function usePortalFaturas(clienteId: string) {
+  const { org, ativo } = usePortalEscopo();
+  return useQuery({
+    queryKey: [CHAVE_BMS, org, "portal", clienteId, "faturas"],
+    enabled: ativo && !!clienteId,
+    queryFn: async () => {
+      try {
+        return await lerBms<FaturaPortal[]>(
+          dbBms.from("bmg_beta_faturas").select("id, contrato_id, descricao, periodo_inicio, periodo_fim, total, vencimento, estado, pagamento_avisado_em, paga_em, documento").eq("cliente_id", clienteId).eq("organization_id", org).neq("estado", "anulada")
+            .order("periodo_inicio", { ascending: false }).limit(200),
+        );
+      } catch (e) {
+        if (tabelaEmFalta(e)) return [];
+        throw e;
+      }
+    },
+  });
+}
+
+/** O que está a ser feito agora nos edifícios do cliente (sem dizer quem). */
+export function usePortalEmCurso(clienteId: string) {
+  const { org, ativo } = usePortalEscopo();
+  return useQuery({
+    queryKey: [CHAVE_BMS, org, "portal", clienteId, "em-curso"],
+    enabled: ativo && !!clienteId,
+    refetchInterval: 60_000,
+    queryFn: () => lerBms<EmCurso[]>(
+      dbBms.from("bmg_beta_tarefas").select("id, edificio_id, ativo_id, titulo, checkin_em").eq("cliente_id", clienteId).eq("organization_id", org).eq("estado", "em_curso").is("deleted_at", null).order("checkin_em", { ascending: false }).limit(20)),
+  });
+}
+
+/** Os últimos serviços feitos nos edifícios do cliente, para os documentos. */
+export function useServicosDoCliente(clienteId: string) {
+  const { org, ativo } = usePortalEscopo();
+  return useQuery({
+    queryKey: [CHAVE_BMS, org, "portal", clienteId, "servicos"],
+    enabled: ativo && !!clienteId,
+    queryFn: () => lerBms<{ id: string; edificio_id: string; titulo: string; servico: Servico; checkout_em: string }[]>(
+      dbBms.from("bmg_beta_tarefas").select("id, edificio_id, titulo, servico, checkout_em").eq("cliente_id", clienteId).eq("organization_id", org).eq("estado", "concluida").is("deleted_at", null)
+        .not("checkout_em", "is", null).order("checkout_em", { ascending: false }).limit(20)),
   });
 }
 

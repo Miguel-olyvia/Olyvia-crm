@@ -1,11 +1,26 @@
 import { describe, expect, it } from "vitest";
 import type { Construcao } from "../../tresd/regrasConstrucao";
 import type { AtivoPlanta } from "../../tresd/regrasPlanta";
-import { coisasPorPiso, comecar, desfazer, duplicarEscolhido, fazer, mapaDoEdificio, mudou, porAtivo, pousar, refazer, rodarEscolhido, tirarEscolhido, type Obra } from "./obra";
+import { coisasPorPiso, comecar, desfazer, duplicarEscolhido, fazer, mapaDoEdificio, mudou, porAtivo, pousar, refazer, rodarEscolhido, sitioDeEntrada, tirarEscolhido, type Obra } from "./obra";
 
 const ativo = (id: string, tipo: string, piso: string | null, x: Partial<AtivoPlanta> = {}) => ({ id, codigo: id, nome: id, tipo, categoria: null, subcategoria: null, piso, espaco_id: null, pos_x: null, pos_y: null, pos_z: null, area_m2: null, estado: "ok", ...x }) as AtivoPlanta;
 const c: Construcao = { v: 1, pisos: [{ nivel: 0, salas: [{ id: "s", nome: "Sala", x: 0, z: 0, larg: 8, prof: 6, chao: "mosaico", ativoId: null }], paredes: [], aberturas: [], objetos: [{ id: "o", modelo: "estante", x: 4, z: 3, rot: 0 }], ligacoes: [] }] };
 const obra: Obra = { c, mov: {} };
+
+describe("o técnico sem equipamento", () => {
+  const sala = (id: string, x: number, larg: number) => ({ id, nome: id, x, z: 0, larg, prof: 4, chao: "mosaico", ativoId: null });
+  const com = (nivel: number, salas: ReturnType<typeof sala>[], portaX?: number) => ({ nivel, salas, paredes: [], objetos: [], ligacoes: [], aberturas: portaX == null ? [] : [{ id: "p", tipo: "porta", x: portaX, z: 4 }] });
+  const cons = (...pisos: unknown[]) => ({ v: 1, pisos }) as unknown as Construcao;
+  it("fica na sala da porta, no piso térreo", () => {
+    expect(sitioDeEntrada(cons(com(-1, [sala("g", 0, 20)]), com(0, [sala("grande", 0, 10), sala("hall", 10, 4)], 12), com(1, [sala("s", 0, 9)])))).toEqual({ nivel: 0, x: 12, z: 2 });
+  });
+  it("sem porta fica na maior, e dois não ficam no mesmo sítio", () => {
+    const c0 = cons(com(0, [sala("a", 0, 3), sala("b", 3, 8)]));
+    expect(sitioDeEntrada(c0)!.x).toBe(7);
+    expect(new Set([0, 1, 2].map((n) => sitioDeEntrada(c0, n)!.x)).size).toBe(3);
+  });
+  it("sem salas não há onde o pôr", () => { expect(sitioDeEntrada(cons(com(0, [])))).toBeNull(); });
+});
 
 describe("a obra", () => {
   it("desfaz e refaz, e sabe se há coisas por guardar", () => {

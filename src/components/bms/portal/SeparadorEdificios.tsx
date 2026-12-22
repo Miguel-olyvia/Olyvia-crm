@@ -20,6 +20,8 @@ import { diaLisboa } from "../tarefas/regrasTarefas";
 import { filtrarAtivos, linhasComValor, type AtivoPortal, type EdificioPortal } from "./regrasPortal";
 import type { ObjetoTocado } from "../mundo/Mundo";
 import type { Percurso } from "../percurso/regrasPercurso";
+import type { Alerta } from "./regrasAlertas";
+import { ListaAlertas } from "./SeparadorAlertas";
 import { VendasDoEdificio } from "./VendaNoPortal";
 import type { useEnderecoPortal } from "./useEnderecoPortal";
 
@@ -30,8 +32,9 @@ interface Leitura<T> {
 }
 
 export function SeparadorEdificios({
-  edificios, ativos, endereco, percursos, aoPedirAjuda,
+  edificios, ativos, endereco, percursos, aoPedirAjuda, alertas, aoAbrirAlerta,
 }: {
+  /** O que se passa nos edifícios (avarias, inspeções, quem lá está agora). */ alertas: readonly Alerta[]; aoAbrirAlerta: (a: Alerta) => void;
   percursos: readonly Percurso[];
   aoPedirAjuda: (edificioId: string, o: ObjetoTocado) => void;
   edificios: Leitura<EdificioPortal[]>;
@@ -79,6 +82,7 @@ export function SeparadorEdificios({
           aoAbrir={(id) => abrirEdificio(id)} className="mb-6"
         />
       ) : null}
+      {alertas.length ? <section aria-label="O que se passa agora" className="pb-2"><ListaAlertas alertas={alertas} aoAbrir={aoAbrirAlerta} max={3} /></section> : null}
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {lista.map((e) => {
           const c = contagem.get(e.id);
@@ -149,15 +153,6 @@ function VistaEdificio({ edificio, ativos, endereco, percursos, aoPedirAjuda }: 
 
       <VendasDoEdificio edificioId={edificio.id} percursos={percursos} />
 
-      <PainelSaude
-        edificioId={edificio.id}
-        vista="cliente"
-        aoEscolherAtivo={(id) => { if (doEdificio.some((a) => a.id === id)) selecionarAtivo(id); }}
-        aoPedir={() => abrirJanela("pedido", { ed: edificio.id })}
-      />
-
-      <SemanaDoEdificio edificioId={edificio.id} vista="cliente" ativos={doEdificio} aoVerNo3d={selecionarAtivo} />
-
       <section aria-label="O edifício em 3D" className="min-w-0">
         <Vista3DEdificio
           edificioId={edificio.id}
@@ -170,6 +165,15 @@ function VistaEdificio({ edificio, ativos, endereco, percursos, aoPedirAjuda }: 
           podeDecorar
         />
       </section>
+
+      <PainelSaude
+        edificioId={edificio.id}
+        vista="cliente"
+        aoEscolherAtivo={(id) => { if (doEdificio.some((a) => a.id === id)) selecionarAtivo(id); }}
+        aoPedir={() => abrirJanela("pedido", { ed: edificio.id })}
+      />
+
+      <SemanaDoEdificio edificioId={edificio.id} vista="cliente" ativos={doEdificio} aoVerNo3d={selecionarAtivo} />
 
       <UltimosServicos edificioId={edificio.id} />
 

@@ -53,6 +53,7 @@ html.tema-bmg.tema-bmg-site {
   --bms-rosa-t: 343 72% 38%;
   --bms-sol: 44 100% 87%;
   --bms-sol-t: 32 90% 26%;
+  --bms-verde: 150 74% 28%;
   --bms-mola: cubic-bezier(0.34, 1.56, 0.64, 1);
   --bms-suave: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -164,6 +165,23 @@ html.tema-bmg-site [data-app-sidebar]::before {
   70% { transform: rotate(4deg) translateY(-1px); }
 }
 
+/* O botão verde do técnico: uma onda que sai dele. A onda é um elemento à parte e só mexe em transform e opacity. */
+@keyframes bms-onda {
+  0% { transform: scale(1); opacity: 0.55; }
+  70%, 100% { transform: scale(1.06, 1.42); opacity: 0; }
+}
+.bms-pulsa { position: relative; isolation: isolate; overflow: visible; }
+.bms-pulsa::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+
 /* Ao tocar encolhe um pouco e volta com mola. `scale` é à parte de `transform`: não estraga outras animações. */
 .bms-mola {
   transition: scale 0.35s var(--bms-mola, ease), translate 0.35s var(--bms-suave, ease), background-color 0.2s, color 0.2s, box-shadow 0.25s, opacity 0.2s;
@@ -187,6 +205,7 @@ html.tema-bmg-site [data-app-sidebar]::before {
   .bms-desliza { transition: transform 0.45s var(--bms-suave, ease), width 0.45s var(--bms-suave, ease); }
   .bms-entra { animation: bms-entra 0.5s var(--bms-suave, ease) backwards; animation-delay: calc(min(var(--i, 0), 10) * 40ms); }
   .bms-pisca { animation: bms-pisca 5.5s infinite; }
+  .bms-pulsa::before { animation: bms-onda 1.8s var(--bms-suave, ease) infinite; }
   .group:hover .bms-acena, .bms-acena:hover { animation: bms-acena 0.7s var(--bms-suave, ease); transform-origin: 50% 100%; }
   .bms-janela[data-state="open"] { animation: bms-folha 0.42s var(--bms-suave, ease) !important; }
 }

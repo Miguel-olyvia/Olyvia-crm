@@ -1,6 +1,8 @@
 // Portal do cliente: os contratos com o valor da sua própria avença e a periodicidade, e as rotinas ativas (o quê, onde,
 // frequência, hora). Sem custos, margens nem preços por hora (secção 13).
 import { useMemo } from "react";
+import { ChevronDown } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { ESTADOS_CONTRATO } from "@/lib/bms/tiposOperacao";
 import { Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "../pecas";
 import { descreverAvenca, descreverFrequencia, descreverPeriodo } from "../contratos/regrasContratos";
@@ -12,6 +14,13 @@ interface Leitura<T> {
   error: unknown;
 }
 
+/** As rotinas arrumadas por edifício: num contrato grande são mais de cem. */
+function porEdificio(l: readonly RotinaPortal[]): [string, RotinaPortal[]][] {
+  const m = new Map<string, RotinaPortal[]>();
+  for (const r of l) m.set(r.edificio_id, [...(m.get(r.edificio_id) ?? []), r]);
+  return [...m];
+}
+const FOCO = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
 const TOM = { rascunho: "neutro", por_assinar: "aviso", assinado: "aviso", ativo: "ok", suspenso: "aviso", terminado: "neutro" } as const;
 
 export function SeparadorAvenca({
@@ -58,11 +67,17 @@ export function SeparadorAvenca({
               ) : suas.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Este contrato ainda não tem rotinas ativas.</p>
               ) : (
-                <ul className="space-y-2">
-                  {suas.map((r) => {
-                    const onde = [nomeEdificio.get(r.edificio_id), r.ativo_id ? nomeAtivo.get(r.ativo_id) : null].filter(Boolean).join(" · ");
+                <div className="space-y-2">{porEdificio(suas).map(([edificioId, l]) => (
+                <details key={edificioId} open={suas.length <= 6} className="group rounded-3xl bg-[hsl(var(--cartao-dentro))]">
+                <summary className={cn("flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-3xl px-5 py-3 [&::-webkit-details-marker]:hidden", FOCO)}>
+                  <span className="min-w-0 flex-1"><span className="block break-words font-bold">{nomeEdificio.get(edificioId) ?? "Edifício"}</span><span className="block text-sm text-muted-foreground">{l.length === 1 ? "1 rotina" : `${l.length} rotinas`}</span></span>
+                  <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <ul className="space-y-2 px-3 pb-3">
+                  {l.map((r) => {
+                    const onde = r.ativo_id ? nomeAtivo.get(r.ativo_id) : null;
                     return (
-                      <li key={r.id} className="space-y-1 rounded-2xl bg-[hsl(var(--cartao-dentro))] px-4 py-3">
+                      <li key={r.id} className="space-y-1 rounded-2xl bg-card px-4 py-3">
                         <p className="flex flex-wrap items-center gap-2">
                           <span className="min-w-0 break-words font-semibold">{r.nome}</span>
                           {nomeServicoPortal(r.servico) ? <Chip>{nomeServicoPortal(r.servico)}</Chip> : null}
@@ -73,6 +88,8 @@ export function SeparadorAvenca({
                     );
                   })}
                 </ul>
+                </details>
+                ))}</div>
               )}
             </div>
           </article>

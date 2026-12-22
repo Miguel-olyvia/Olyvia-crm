@@ -91,7 +91,7 @@ export interface LocalTarefa {
   /** undefined = a RLS não deixou ler (ou não existe). */
   edificio: Pick<Edificio, "id" | "nome" | "morada" | "latitude" | "longitude"> | undefined;
   cliente: Pick<Cliente, "id" | "nome"> | undefined;
-  ativo: Pick<Ativo, "id" | "nome" | "codigo" | "piso"> | undefined;
+  ativo: Pick<Ativo, "id" | "nome" | "codigo" | "piso" | "tipo"> | undefined;
 }
 
 /** O edifício, o cliente e o ativo de uma tarefa. Lê pelo id: a RLS decide (uma subempresa não lê os clientes; fica sem nome). */
@@ -107,7 +107,7 @@ export function useLocalTarefa(t: { id: string; edificio_id: string; cliente_id:
         // O nome do cliente vem por RPC: uma subempresa não lê a ficha dos clientes (tem NIF e contactos), só o nome dos que serve.
         lerBms<{ id: string; nome: string }[] | null>(dbBms.rpc("bmg_beta_clientes_nomes", { p_ids: [t!.cliente_id] })).then((l) => l?.[0] ?? null),
         t!.ativo_id
-          ? lerBms<LocalTarefa["ativo"] | null>(dbBms.from("bmg_beta_ativos").select("id, nome, codigo, piso").eq("id", t!.ativo_id).maybeSingle())
+          ? lerBms<LocalTarefa["ativo"] | null>(dbBms.from("bmg_beta_ativos").select("id, nome, codigo, piso, tipo").eq("id", t!.ativo_id).maybeSingle())
           : Promise.resolve(null),
       ]);
       return { edificio: edificio ?? undefined, cliente: cliente ?? undefined, ativo: ativo ?? undefined };
@@ -156,14 +156,6 @@ export function useCheckin() {
   return useEscreverBms<{ tarefaId: string; posicao: Posicao }, number | null>(
     async ({ tarefaId, posicao }) => lerBms<number | null>(dbBms.rpc("bmg_beta_tarefa_checkin", { p_tarefa: tarefaId, p_lat: posicao.lat, p_lng: posicao.lng })),
     (d) => (d == null ? "Check-in feito." : `Check-in feito, a ${d} m do edifício.`),
-  );
-}
-
-/** Check-out com as fotos já carregadas (os caminhos no bucket). */
-export function useCheckout() {
-  return useEscreverBms<{ tarefaId: string; notas: string; fotos: string[] }, unknown>(
-    async ({ tarefaId, notas, fotos }) => lerBms<unknown>(dbBms.rpc("bmg_beta_tarefa_checkout", { p_tarefa: tarefaId, p_notas: notas.trim(), p_fotos: fotos })),
-    "Tarefa concluída.",
   );
 }
 

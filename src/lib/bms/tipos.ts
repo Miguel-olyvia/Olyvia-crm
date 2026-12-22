@@ -154,7 +154,32 @@ export interface Negocio {
   ultima_chamada_em?: string | null;
   ultima_chamada?: "atendeu" | "nao_atendeu" | null;
   proximo_contacto?: string | null;
+  // De onde veio, que edifício é e como se faz o levantamento (migração 20270169700000): faltam enquanto o SQL não correr.
+  canal?: Canal | null;
+  tipo_edificio?: TipoEdificio | null;
+  levantamento_via?: "visita" | "cliente" | null;
+  visita_em?: string | null;
+  visita_quem?: string | null;
+  visita_onde?: string | null;
+  levantamento_pedido_em?: string | null;
+  levantamento_enviado_em?: string | null;
+  levantamento_validado_em?: string | null;
+  /** O que o cliente escreveu ao enviar. */
+  levantamento_nota?: string | null;
+  /** O que a BMG Services pediu a mais. */
+  levantamento_falta?: string | null;
 }
+
+export type Canal = "site" | "redes" | "formulario" | "recomendacao" | "direto";
+export const CANAIS: readonly { id: Canal; nome: string }[] = [
+  { id: "site", nome: "Site" }, { id: "redes", nome: "Redes sociais" }, { id: "formulario", nome: "Formulário online" }, { id: "recomendacao", nome: "Recomendação" }, { id: "direto", nome: "Contacto direto" },
+];
+export type TipoEdificio = "escritorio" | "predio" | "escola" | "ginasio" | "hotel" | "saude" | "comercio" | "restaurante" | "industria" | "outro";
+export const TIPOS_EDIFICIO: readonly { id: TipoEdificio; nome: string }[] = [
+  { id: "escritorio", nome: "Escritório" }, { id: "predio", nome: "Prédio" }, { id: "escola", nome: "Escola" }, { id: "ginasio", nome: "Ginásio" }, { id: "hotel", nome: "Hotel" },
+  { id: "saude", nome: "Clínica" }, { id: "comercio", nome: "Loja" }, { id: "restaurante", nome: "Restaurante" }, { id: "industria", nome: "Armazém" }, { id: "outro", nome: "Outro" },
+];
+export const NOME_TIPO_EDIFICIO = Object.fromEntries(TIPOS_EDIFICIO.map((t) => [t.id, t.nome])) as Record<TipoEdificio, string>;
 
 /** A sigla do edifício a partir do nome curto: «Sede Lisboa» → «SEDE». Só letras e números, até 8, em maiúsculas. */
 export function siglaDoNome(nome: string): string {

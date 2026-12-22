@@ -183,6 +183,8 @@ export function telefoneLimpo(v: string | null | undefined): string | null {
 // ---------------------------------------------------------------------------------------------------------------- a ligação do cliente
 /** O código vai depois do «#»: essa parte nunca chega ao servidor nem aos registos de navegação. */
 export const ligacaoDoCliente = (origem: string, codigo: string): string => `${origem}/bmg/proposta#${codigo}`;
+/** O portal do cliente (todos os edifícios dele), e não só uma venda. */
+export const ligacaoDoPortal = (origem: string, codigo: string): string => `${origem}/bmg/meu#${codigo}`;
 export const codigoDaLigacao = (hash: string): string | null => {
   const c = hash.replace(/^#/, "").trim().toLowerCase();
   return /^[0-9a-f]{64}$/.test(c) ? c : null;

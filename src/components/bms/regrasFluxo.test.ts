@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { FASES, type FaseNegocio, type Negocio } from "@/lib/bms/tipos";
 import { PASSOS_VENDA, arranqueDoCliente, avisoDoNegocio, clienteComONome, faseAoMudarPara, ordenarPorUrgencia, passoDaFase, porPiso, seguinteDoNegocio, type SituacaoResumo } from "./regrasFluxo";
 
-describe("os cinco passos do Pipeline", () => {
+describe("os seis passos do Pipeline", () => {
   it("cobrem todas as fases da base, cada uma uma só vez", () => {
     expect(PASSOS_VENDA.flatMap((p) => p.fases)).toEqual(FASES.map((f) => f.id));
     expect(passoDaFase("perdido")).toBeNull();

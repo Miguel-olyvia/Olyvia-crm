@@ -1,17 +1,22 @@
 // O fluxo simples da BMG (22/12/2026), sem React nem base de dados: Pipeline › Cliente › Edifícios › Ativos.
-// As oito fases da base ficam como estão (bmg_beta_negocios.fase); o ecrã mostra cinco passos e, em cada negócio, só o seguinte:
-// ligar › orçamento › o cliente responde › assina e paga › em serviço.
+// As oito fases da base ficam como estão (bmg_beta_negocios.fase); o ecrã mostra seis passos e, em cada negócio, só o seguinte:
+// ligar › levantamento › orçamento › o cliente responde › assina e paga › em serviço.
 import type { FaseNegocio, Negocio } from "@/lib/bms/tipos";
 
-export type PassoVenda = "ligar" | "orcamento" | "proposta" | "contrato" | "servico";
+export type PassoVenda = "ligar" | "levantamento" | "orcamento" | "proposta" | "contrato" | "servico";
 
 export const PASSOS_VENDA: readonly { id: PassoVenda; nome: string; dica: string; fases: readonly FaseNegocio[]; entrada: FaseNegocio }[] = [
   { id: "ligar", nome: "Ligar", dica: "Novas e a retomar", fases: ["lead", "qualificacao"], entrada: "lead" },
-  { id: "orcamento", nome: "Orçamento", dica: "Querem uma proposta", fases: ["orcamento"], entrada: "orcamento" },
+  // sem fase própria na base: é um negócio em orçamento a que ainda falta o levantamento (percurso/regrasVias.ts)
+  { id: "levantamento", nome: "Levantamento", dica: "Visita ou o cliente mostra", fases: [], entrada: "orcamento" },
+  { id: "orcamento", nome: "Orçamento", dica: "Já se sabe o que há", fases: ["orcamento"], entrada: "orcamento" },
   { id: "proposta", nome: "Proposta", dica: "O cliente está a ver", fases: ["proposta"], entrada: "proposta" },
   { id: "contrato", nome: "Contrato", dica: "Assinar e pagar", fases: ["contrato", "levantamento"], entrada: "contrato" },
   { id: "servico", nome: "Em serviço", dica: "A trabalhar todos os dias", fases: ["em_servico"], entrada: "em_servico" },
 ];
+
+/** Os passos que se escolhem à mão: o levantamento acaba quando há dados, não quando alguém o diz. */
+export const PASSOS_A_MAO = PASSOS_VENDA.filter((p) => p.fases.length > 0);
 
 /** O passo de uma fase; `null` num negócio perdido. */
 export const passoDaFase = (f: FaseNegocio): PassoVenda | null => PASSOS_VENDA.find((p) => p.fases.includes(f))?.id ?? null;
@@ -22,7 +27,7 @@ export function faseAoMudarPara(passo: PassoVenda, atual: FaseNegocio): FaseNego
   return p.fases.includes(atual) ? atual : p.entrada;
 }
 
-export type TipoSeguinte = "ligar" | "levantamento" | "orcamento" | "partilhar" | "pagamento" | "cliente" | "abrir";
+export type TipoSeguinte = "ligar" | "via" | "visita" | "acesso" | "validar" | "levantamento" | "orcamento" | "partilhar" | "pagamento" | "cliente" | "abrir";
 export interface Seguinte { tipo: TipoSeguinte; rotulo: string }
 /** O que se sabe da proposta deste negócio (usePercursoBms); sem proposta, `undefined`. */
 export interface SituacaoResumo { proposta: "enviada" | "aceite" | "recusada"; validade: string; motivoRecusa: string | null; contrato: string | null; fatura: { estado: string; vencimento: string; avisadoEm: string | null } | null }
@@ -83,7 +88,7 @@ export function clienteComONome<T extends { nome: string }>(nome: string, client
   return alvo ? clientes.find((c) => limpo(c.nome) === alvo) ?? null : null;
 }
 
-export type IdArranque = "edificio" | "ativos" | "contrato" | "servico";
+export type IdArranque = "edificio" | "ativos" | "contrato" | "rotinas" | "servico";
 export interface PassoArranque {
   id: IdArranque;
   nome: string;
@@ -94,6 +99,8 @@ export interface EstadoCliente {
   /** Edifícios ainda sem nenhum ativo. */
   semAtivos: number;
   contratosAtivos: number;
+  /** A avença está ativa mas ainda não há nenhum trabalho marcado. */
+  semRotinas?: boolean;
   /** Há um negócio deste cliente ainda no arranque. */
   porArrancar: boolean;
 }
@@ -104,7 +111,8 @@ export function arranqueDoCliente(e: EstadoCliente): { passos: PassoArranque[]; 
     { id: "edificio", nome: "Edifício", feito: e.edificios > 0 },
     { id: "ativos", nome: "Ativos", feito: e.edificios > 0 && e.semAtivos === 0 },
     { id: "contrato", nome: "Avença", feito: e.contratosAtivos > 0 },
-    { id: "servico", nome: "Em serviço", feito: !e.porArrancar && e.edificios > 0 && e.semAtivos === 0 && e.contratosAtivos > 0 },
+    { id: "rotinas", nome: "Plano", feito: e.contratosAtivos > 0 && !e.semRotinas },
+    { id: "servico", nome: "Em serviço", feito: !e.porArrancar && !e.semRotinas && e.edificios > 0 && e.semAtivos === 0 && e.contratosAtivos > 0 },
   ];
   return { passos, seguinte: passos.find((p) => !p.feito)?.id ?? null };
 }

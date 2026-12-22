@@ -101,6 +101,7 @@ export function DadosTarefa({ tarefa: t, nomes }: { tarefa: Tarefa; nomes: Nomes
           { rotulo: "Ativo", valor: t.ativo_id ? nomes.ativo.get(t.ativo_id) ?? "" : "" },
           { rotulo: "Especialidade", valor: t.especialidade ?? "" },
           { rotulo: "Técnico", valor: t.tecnico_pessoa_id ? t.tecnico_nome ?? "Técnico" : "Por atribuir" },
+          { rotulo: "Ordem vista", valor: t.recebida_em ? `${horaLisboa(t.recebida_em)}, ${diaPorExtenso(diaLisboa(t.recebida_em))}` : t.estado === "atribuida" && t.recebida_em === null ? "Ainda não" : "" },
           { rotulo: "O que fazer", valor: t.descricao ?? "" },
           ...(t.estado === "cancelada" ? [{ rotulo: "Motivo do cancelamento", valor: t.motivo_cancelamento ?? "" }] : []),
           ...(t.checkin_em ? [{ rotulo: "Entrada", valor: `${horaLisboa(t.checkin_em)}, ${diaPorExtenso(diaLisboa(t.checkin_em))}` }] : []),

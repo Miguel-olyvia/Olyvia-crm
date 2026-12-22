@@ -1,20 +1,20 @@
 // BMLar Beta (18/12/2026): o Pulse do técnico (especificação, secções 11.1 a 11.3). Telemóvel primeiro (375 px).
 // Hoje e «A seguir» (a agenda); tocar numa tarefa abre o detalhe (cliente, morada, mapa, a tarefa e o ativo).
-// Começar exige a localização, pedida só depois de o técnico tocar em «Ativar a localização» numa tarefa atribuída. O check-in faz-se
-// com um toque, a menos de RAIO_CHECKIN_M da morada. O check-out exige fotos e notas. A localização desliga-se no check-in, ao mudar
+// Ao chegar, um só botão verde: «Fazer check-in» pede a localização (nunca antes desse toque) e, a menos de RAIO_CHECKIN_M da morada,
+// faz logo o check-in; o técnico entra no 3D. No fim, o mesmo sítio diz «Terminei». O check-out exige fotos e notas. A localização desliga-se no check-in, ao mudar
 // de tarefa e ao sair do ecrã (regrasPulse.localizacaoLigada + useLocalizacao): não se segue o técnico entre serviços.
 // Com `emMoldura` (um gestor no Overview) o ecrã é só de leitura: sem localização, sem check-in e sem check-out.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowLeft, Camera, ChevronRight, ExternalLink, Loader2, LocateFixed, MapPin, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ArrowLeft, Camera, Check, ChevronRight, ExternalLink, Loader2, MapPin, X } from "lucide-react";
+import { Button, type ButtonProps } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { mensagemErro } from "@/hooks/bms/useBms";
+import { useFecharTarefa, useMarcarRecebida } from "@/hooks/bms/useOrdensBms";
 import { useEnderecosAssinados, useTarefas, useTecnicosBeta } from "@/hooks/bms/useOperacao";
 import {
   carregarFotoTarefa,
   useCheckin,
-  useCheckout,
   useEdificiosPorId,
   useLocalTarefa,
   useAgora,
@@ -26,7 +26,8 @@ import {
 } from "@/hooks/bms/usePulseBms";
 import { NOME_ESTADO_TAREFA, RAIO_CHECKIN_M, type EstadoTarefa, type Tarefa } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
-import { BotaoPrincipal, BotaoSecundario, Carregando, Chip, Dados, ErroLeitura, Etiqueta, Vazio } from "../pecas";
+import { BotaoSecundario, Carregando, Chip, Dados, ErroLeitura, Etiqueta, Vazio } from "../pecas";
+import { Sitio3D } from "../mundo/Edificio3D";
 import {
   AJUDA_LOCALIZACAO,
   TEXTO_LONGE,
@@ -61,6 +62,13 @@ const ESTADOS_ATRASADAS: readonly EstadoTarefa[] = ["atribuida"];
 const TOM_ESTADO: Record<EstadoTarefa, "neutro" | "azul" | "ok" | "alerta" | "aviso"> = {
   por_atribuir: "aviso", atribuida: "neutro", em_curso: "azul", concluida: "ok", cancelada: "alerta",
 };
+
+/** O botão verde do técnico: chegar e terminar. `pulsa` só quando é a vez de lhe tocar. */
+function BotaoVerde({ pulsa, className, children, ...props }: ButtonProps & { pulsa: boolean }) {
+  return (
+    <Button {...props} className={cn("bms-mola h-16 w-full gap-3 rounded-full bg-[hsl(var(--bms-verde))] text-lg font-bold text-white hover:bg-[hsl(var(--bms-verde)/0.92)] disabled:opacity-60", pulsa && "bms-pulsa", className)}>{children}</Button>
+  );
+}
 
 /** A barra de ação ao alcance do polegar: presa ao fundo do ecrã (ou da moldura), com a margem do iPhone. */
 function BarraAcao({ children }: { children: ReactNode }) {
@@ -140,6 +148,7 @@ export function Pulse({ pessoaId, emMoldura }: { pessoaId: string; emMoldura?: b
             tarefa={escolhida}
             agora={agora}
             soLeitura={!!emMoldura}
+            souEu={!emMoldura && !!tecnico?.sou_eu}
             localizacao={localizacao}
             ligada={ligada}
             aoPedirLocalizacao={() => setPedidaPara(escolhida.id)}
@@ -219,6 +228,8 @@ function VoltarLista({ aoVoltar }: { aoVoltar: () => void }) {
 function LinhaTarefa({ tarefa: t, edificio, aoAbrir, compacta, agora }: { tarefa: Tarefa; edificio?: EdificioCurto; aoAbrir: () => void; compacta?: boolean; agora?: Date }) {
   const porFechar = !!agora && t.estado === "em_curso" && ms(t.inicio_previsto) < ms(intervaloDias(agora).de);
   const emAtraso = !!agora && atrasada(t, agora);
+  // uma ordem de um supervisor que o técnico ainda não abriu (as rotinas não contam: são o dia a dia)
+  const nova = t.estado === "atribuida" && t.recebida_em === null && t.origem !== "rotina";
   return (
     <button
       type="button"
@@ -234,7 +245,7 @@ function LinhaTarefa({ tarefa: t, edificio, aoAbrir, compacta, agora }: { tarefa
         </span>
         {!compacta ? (
           <span className="mt-1.5 flex flex-wrap gap-1.5">
-            <Chip tom={TOM_ESTADO[t.estado]}>{NOME_ESTADO_TAREFA[t.estado]}</Chip>
+            {nova ? <span className="inline-flex items-center rounded-full bg-primary px-2.5 py-1 text-xs font-bold text-primary-foreground">Ordem nova</span> : <Chip tom={TOM_ESTADO[t.estado]}>{NOME_ESTADO_TAREFA[t.estado]}</Chip>}
             {porFechar ? <Chip tom="aviso">Por fechar desde {dataPorExtenso(t.inicio_previsto)}</Chip> : null}
             {emAtraso && agora ? <Chip tom="alerta">{textoAtraso(t.inicio_previsto, agora)}</Chip> : null}
           </span>
@@ -251,6 +262,7 @@ interface PropsDetalhe {
   tarefa: Tarefa;
   agora: Date;
   soLeitura: boolean;
+  /** É o próprio técnico: só assim a ordem fica «vista». */ souEu: boolean;
   localizacao: Localizacao & { tentarOutraVez: () => void };
   ligada: boolean;
   aoPedirLocalizacao: () => void;
@@ -258,11 +270,20 @@ interface PropsDetalhe {
   aoVoltar: () => void;
 }
 
-function DetalheTarefa({ tarefa: t, agora, soLeitura, localizacao, ligada, aoPedirLocalizacao, aoDesligarLocalizacao, aoVoltar }: PropsDetalhe) {
+function DetalheTarefa({ tarefa: t, agora, soLeitura, souEu, localizacao, ligada, aoPedirLocalizacao, aoDesligarLocalizacao, aoVoltar }: PropsDetalhe) {
   const local = useLocalTarefa(t);
+  const { mutate: marcarRecebida } = useMarcarRecebida(), porVer = souEu && t.estado === "atribuida" && t.recebida_em === null;
+  const pediu = useRef(false);
+  useEffect(() => { if (!porVer || pediu.current) return; pediu.current = true; marcarRecebida(t.id, { onError: (e) => console.warn("BMG Pulse: a ordem não ficou marcada como vista.", e) }); }, [porVer, t.id, marcarRecebida]);
   const edificio = local.data?.edificio;
   const mapa = ligacaoMapa(edificio);
   const ativo = local.data?.ativo;
+  // acabou de fazer check-in: o ecrã sobe até ao 3D, para se ver o técnico a entrar
+  const sitio = useRef<HTMLDivElement>(null), estadoAntes = useRef(t.estado);
+  useEffect(() => {
+    if (estadoAntes.current === "atribuida" && t.estado === "em_curso") sitio.current?.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    estadoAntes.current = t.estado;
+  }, [t.estado]);
 
   return (
     <div className="flex flex-1 flex-col">
@@ -275,13 +296,15 @@ function DetalheTarefa({ tarefa: t, agora, soLeitura, localizacao, ligada, aoPed
         <h2 className="break-words text-2xl font-semibold leading-tight">{t.titulo}</h2>
       </div>
 
+      {edificio && (t.estado === "atribuida" || t.estado === "em_curso") ? <div ref={sitio} className="-mx-2 mb-4"><Sitio3D key={t.id} edificioId={edificio.id} nomeEdificio={edificio.nome} ativoId={t.ativo_id} tarefaId={t.id} /></div> : null}
+
       {local.isLoading ? <Carregando texto="A ler a morada…" /> : local.error ? <ErroLeitura erro={local.error} /> : (
         <Dados
           linhas={[
             { rotulo: "Cliente", valor: local.data?.cliente?.nome ?? null },
             { rotulo: "Edifício", valor: edificio?.nome ?? null },
             { rotulo: "Morada", valor: edificio?.morada ?? null },
-            { rotulo: "Em que ativo", valor: ativo ? [ativo.nome, ativo.codigo, ativo.piso ? `Piso ${ativo.piso}` : null].filter(Boolean).join(" · ") : t.ativo_id ? null : "No edifício (sem ativo)" },
+            { rotulo: "Em que ativo", valor: ativo ? [ativo.nome, ativo.codigo, ativo.piso].filter(Boolean).join(" · ") : t.ativo_id ? null : "No edifício (sem ativo)" },
           ]}
         />
       )}
@@ -300,7 +323,8 @@ function DetalheTarefa({ tarefa: t, agora, soLeitura, localizacao, ligada, aoPed
         {t.especialidade ? <p className="mt-1 text-sm text-muted-foreground">Ofício: {t.especialidade}</p> : null}
       </section>
 
-      <div className="mt-6 flex flex-1 flex-col pt-2">
+      {/* `contents`: a barra do botão prende-se ao fundo do ecrã logo desde o cimo da tarefa, e não só quando se chega aqui */}
+      <div className="contents [&>p]:mt-8 [&>section]:mt-8">
         {soLeitura && (t.estado === "atribuida" || t.estado === "em_curso") ? (
           <p className="text-sm text-muted-foreground">
             {t.estado === "em_curso"
@@ -312,7 +336,7 @@ function DetalheTarefa({ tarefa: t, agora, soLeitura, localizacao, ligada, aoPed
             <>
               <p className="text-sm text-muted-foreground">{cedoParaCheckin(t, agora)}</p>
               <BarraAcao>
-                <BotaoPrincipal type="button" className="h-12 w-full" disabled>Fazer check-in</BotaoPrincipal>
+                <BotaoVerde type="button" pulsa={false} disabled>Fazer check-in</BotaoVerde>
               </BarraAcao>
             </>
           ) : (
@@ -327,7 +351,7 @@ function DetalheTarefa({ tarefa: t, agora, soLeitura, localizacao, ligada, aoPed
             />
           )
         ) : t.estado === "em_curso" ? (
-          <BlocoCheckout tarefa={t} />
+          <BlocoCheckout tarefa={t} equipamento={ativo?.tipo === "equipamento" ? ativo.nome : null} />
         ) : t.estado === "concluida" ? (
           <ResumoConcluida tarefa={t} />
         ) : t.estado === "cancelada" ? (
@@ -362,10 +386,24 @@ function BlocoCheckin({ tarefa, edificio, edificioPronto, localizacao, ligada, a
   const pode = ligada && edificioPronto && avaliacao.pode && valida && !checkin.isPending;
   const precisao = localizacao.posicao?.precisao;
 
+  // O toque no botão verde vale até se saber onde o técnico está: perto, faz-se logo; longe ou com erro, o toque cai e é preciso outro
+  // (assim ninguém faz check-in só por passar à porta).
+  const [quer, setQuer] = useState(false);
   const fazer = () => {
     if (!pode || !localizacao.posicao || !posicaoValida(localizacao.posicao, Date.now())) return;
     checkin.mutate({ tarefaId: tarefa.id, posicao: localizacao.posicao }, { onSuccess: () => { setFeito(true); aoDesligar(); } });
   };
+  const fazerJa = useRef(fazer);
+  fazerJa.current = fazer;
+  const falhouLocalizacao = ligada && !!localizacao.erro && localizacao.erro !== "tempo" && !localizacao.posicao;
+  useEffect(() => {
+    if (!quer || !ligada) return;
+    if (pode) { setQuer(false); fazerJa.current(); }
+    else if (falhouLocalizacao || (edificioPronto && (avaliacao.motivo === "longe" || avaliacao.motivo === "desatualizada"))) setQuer(false);
+  }, [quer, ligada, pode, falhouLocalizacao, edificioPronto, avaliacao.motivo]);
+  // a ajuda para ligar a localização está mais abaixo do que o botão: traz-se para a vista
+  const ajuda = useRef<HTMLElement>(null);
+  useEffect(() => { if (falhouLocalizacao) ajuda.current?.scrollIntoView?.({ block: "center", behavior: "smooth" }); }, [falhouLocalizacao]);
 
   // o check-in passou: a localização já está desligada; espera-se a tarefa refeita (em curso)
   if (feito) return <Carregando texto="Check-in feito. A abrir a tarefa…" />;
@@ -374,16 +412,16 @@ function BlocoCheckin({ tarefa, edificio, edificioPronto, localizacao, ligada, a
     return (
       <>
         <section aria-labelledby="pulse-loc" className="space-y-2">
-          <h3 id="pulse-loc" className="text-lg font-semibold">Começar</h3>
+          <h3 id="pulse-loc" className="text-lg font-semibold">Já chegou?</h3>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            Para começar, ative a localização. Só é lida até ao check-in, para confirmar que está a menos de {RAIO_CHECKIN_M} m do edifício.
+            Quando chegar, toque no botão verde. A localização só é lida até ao check-in, para confirmar que está a menos de {RAIO_CHECKIN_M} m do edifício.
           </p>
         </section>
         <BarraAcao>
-          <BotaoPrincipal type="button" className="h-12 w-full" seta={false} onClick={aoPedir}>
-            <LocateFixed className="h-4 w-4" aria-hidden="true" />
-            Ativar a localização
-          </BotaoPrincipal>
+          <BotaoVerde type="button" pulsa onClick={() => { setQuer(true); aoPedir(); }}>
+            <MapPin className="h-5 w-5" aria-hidden="true" />
+            Fazer check-in
+          </BotaoVerde>
         </BarraAcao>
       </>
     );
@@ -392,7 +430,7 @@ function BlocoCheckin({ tarefa, edificio, edificioPronto, localizacao, ligada, a
   const erro = localizacao.erro;
   return (
     <>
-      <section aria-labelledby="pulse-loc" className="space-y-3" aria-live="polite">
+      <section ref={ajuda} aria-labelledby="pulse-loc" className="space-y-3" aria-live="polite">
         <h3 id="pulse-loc" className="text-lg font-semibold">Check-in</h3>
         {erro && !localizacao.posicao ? (
           <div role="alert" className="space-y-3 rounded-2xl bg-[hsl(var(--bms-rosa))] text-[hsl(var(--bms-rosa-t))] p-4 text-sm">
@@ -430,13 +468,13 @@ function BlocoCheckin({ tarefa, edificio, edificioPronto, localizacao, ligada, a
         </button>
       </section>
       <BarraAcao>
-        <BotaoPrincipal type="button" className="h-12 w-full" disabled={!pode} onClick={fazer} aria-describedby={!pode && !checkin.isPending ? `checkin-ajuda-${tarefa.id}` : undefined}>
-          {checkin.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+        <BotaoVerde type="button" pulsa={pode} disabled={!pode} onClick={fazer} aria-describedby={!pode && !checkin.isPending ? `checkin-ajuda-${tarefa.id}` : undefined}>
+          {checkin.isPending ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <MapPin className="h-5 w-5" aria-hidden="true" />}
           Fazer check-in
-        </BotaoPrincipal>
+        </BotaoVerde>
         {!pode && !checkin.isPending ? (
           <p id={`checkin-ajuda-${tarefa.id}`} className="text-center text-xs text-muted-foreground">
-            {avaliacao.motivo === "longe" ? TEXTO_LONGE : avaliacao.motivo === "desatualizada" ? avaliacao.texto : erro && !localizacao.posicao ? "Sem localização não é possível fazer o check-in." : "À espera da sua localização."}
+            {avaliacao.motivo === "longe" ? `${avaliacao.texto} ${TEXTO_LONGE}` : avaliacao.motivo === "desatualizada" ? avaliacao.texto : erro && !localizacao.posicao ? "Sem localização não é possível fazer o check-in." : "À espera da sua localização."}
           </p>
         ) : null}
       </BarraAcao>
@@ -461,19 +499,25 @@ const libertar = (u: string) => {
   if (u && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(u);
 };
 
-function BlocoCheckout({ tarefa }: { tarefa: Tarefa }) {
-  const checkout = useCheckout();
+function BlocoCheckout({ tarefa, equipamento }: { tarefa: Tarefa; /** O nome do equipamento, se a tarefa for num. */ equipamento: string | null }) {
+  const checkout = useFecharTarefa();
+  const agora = useAgora();
+  /** Já tocou em «Terminei»: só então se pedem as fotos e as notas. */
+  const [aFechar, setAFechar] = useState(false);
+  const minutos = tarefa.checkin_em ? Math.max(0, (agora.getTime() - new Date(tarefa.checkin_em).getTime()) / 60_000) : null;
+  const [resolvido, setResolvido] = useState<boolean | null>(null);
   const [fotos, setFotos] = useState<FotoLocal[]>([]);
   const [notas, setNotas] = useState("");
   const [mostrarFalta, setMostrarFalta] = useState(false);
   const [aCarregar, setACarregar] = useState(false);
   const [erroFoto, setErroFoto] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const focou = useRef(false);
   const atuais = useRef<FotoLocal[]>([]);
   atuais.current = fotos;
   useEffect(() => () => atuais.current.forEach((f) => libertar(f.url)), []);
 
-  const falta = faltaParaCheckout(fotos.length, notas);
+  const falta = [...faltaParaCheckout(fotos.length, notas), ...(equipamento && resolvido === null ? ["Diga se o equipamento ficou a funcionar."] : [])];
   const ocupado = aCarregar || checkout.isPending;
 
   const juntar = (lista: File[]) => {
@@ -508,14 +552,14 @@ function BlocoCheckout({ tarefa }: { tarefa: Tarefa }) {
       } catch (e) {
         setFotos((a) => a.map((x) => (x.chave === f.chave ? { ...x, falhou: true } : x)));
         // a base recusa fotos fora de uma tarefa em curso ou de quem não é o técnico dela: a mensagem dela diz porquê
-        setErroFoto(`A foto ${i + 1} não carregou: ${mensagemErro(e)} Toque outra vez em Submeter. As notas ficam guardadas.`);
+        setErroFoto(`A foto ${i + 1} não carregou: ${mensagemErro(e)} Toque outra vez em «Fechar o serviço». As notas ficam guardadas.`);
         setACarregar(false);
         return;
       }
     }
     setACarregar(false);
     checkout.mutate(
-      { tarefaId: tarefa.id, notas, fotos: lista.map((f) => f.caminho!) },
+      { tarefaId: tarefa.id, notas, fotos: lista.map((f) => f.caminho!), resolvido: equipamento ? resolvido : null },
       {
         onError: (e) => {
           // BMS102 depois de carregar: a base não encontrou alguma foto. Esquecem-se os caminhos para se carregarem de novo.
@@ -527,17 +571,53 @@ function BlocoCheckout({ tarefa }: { tarefa: Tarefa }) {
     );
   };
 
-  return (
-    <>
-      <section aria-labelledby="pulse-checkout" className="space-y-5">
-        <div>
+  // já fechou: espera-se a tarefa refeita (concluída), sem deixar fechar outra vez
+  if (checkout.isSuccess) return <div className="mt-8"><Carregando texto="Serviço fechado. A abrir o resumo…" /></div>;
+
+  if (!aFechar) {
+    return (
+      <>
+        <section aria-labelledby="pulse-checkout">
           <h3 id="pulse-checkout" className="text-lg font-semibold">Em curso</h3>
           <p className="text-sm text-muted-foreground">
             {tarefa.checkin_em ? `Check-in às ${horaLisboa(tarefa.checkin_em)}` : "Check-in feito"}
             {textoDistanciaCheckin(tarefa.checkin_distancia_m) ? `, ${textoDistanciaCheckin(tarefa.checkin_distancia_m)} do edifício` : ""}.
-            {" "}Para terminar, junte as fotos e as notas.
+            {minutos !== null && minutos >= 1 ? ` Está aqui há ${duracaoTexto(minutos)}.` : ""}
+          </p>
+        </section>
+        <BarraAcao>
+          {/* pulsa quando passa o tempo previsto: até lá está a trabalhar, e o botão espera sossegado */}
+          <BotaoVerde type="button" pulsa={minutos !== null && minutos >= tarefa.duracao_min} onClick={() => setAFechar(true)}>
+            <Check className="h-5 w-5" aria-hidden="true" />
+            Terminei
+          </BotaoVerde>
+        </BarraAcao>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <section aria-labelledby="pulse-checkout" className="space-y-5">
+        <div>
+          <h3 id="pulse-checkout" ref={(h) => { if (h && !focou.current) { focou.current = true; h.focus({ preventScroll: true }); h.scrollIntoView?.({ block: "start", behavior: "smooth" }); } }} tabIndex={-1} className="scroll-mt-4 text-lg font-semibold outline-none">Mostre como ficou</h3>
+          <p className="text-sm text-muted-foreground">
+            {tarefa.checkin_em ? `Check-in às ${horaLisboa(tarefa.checkin_em)}` : "Check-in feito"}
+            {textoDistanciaCheckin(tarefa.checkin_distancia_m) ? `, ${textoDistanciaCheckin(tarefa.checkin_distancia_m)} do edifício` : ""}.
+            {" "}Junte as fotos e as notas para fechar.
           </p>
         </div>
+
+        {equipamento ? (
+          <div className="space-y-2" role="radiogroup" aria-label="O equipamento ficou a funcionar?">
+            <p className="break-words font-bold">{equipamento} ficou a funcionar?</p>
+            <div className="grid grid-cols-2 gap-2">
+              {([[true, "Sim"], [false, "Ainda não"]] as const).map(([v, nome]) => (
+                <button key={nome} type="button" role="radio" aria-checked={resolvido === v} disabled={ocupado} onClick={() => setResolvido(v)} className={cn("bms-mola min-h-12 rounded-full font-bold shadow-cartao", resolvido === v ? "bg-primary text-primary-foreground" : "bg-card")}>{nome}</button>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         <div className="space-y-2">
           <p className="text-[13px] font-semibold text-muted-foreground">Fotos (pelo menos uma, até {MAX_FOTOS_CHECKOUT})</p>
@@ -608,10 +688,10 @@ function BlocoCheckout({ tarefa }: { tarefa: Tarefa }) {
         {checkout.error ? <p role="alert" className="text-sm font-semibold text-destructive">{mensagemErro(checkout.error)}</p> : null}
       </section>
       <BarraAcao>
-        <BotaoPrincipal type="button" className="h-12 w-full" disabled={ocupado} aria-disabled={falta.length > 0} onClick={() => void submeter()}>
-          {ocupado ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-          {aCarregar ? "A carregar as fotos" : checkout.isPending ? "A submeter" : "Submeter"}
-        </BotaoPrincipal>
+        <BotaoVerde type="button" pulsa={!falta.length && !ocupado} disabled={ocupado} aria-disabled={falta.length > 0} onClick={() => void submeter()}>
+          {ocupado ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Check className="h-5 w-5" aria-hidden="true" />}
+          {aCarregar ? "A carregar as fotos" : checkout.isPending ? "A fechar" : "Fechar o serviço"}
+        </BotaoVerde>
         {falta.length && !ocupado ? <p className="text-center text-xs text-muted-foreground">{falta.join(" ")}</p> : null}
       </BarraAcao>
     </>

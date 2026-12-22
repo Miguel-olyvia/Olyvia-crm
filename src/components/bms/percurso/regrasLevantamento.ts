@@ -66,17 +66,18 @@ const quantos = (e: EquipamentoRapido) => Number((e.quantos || "1").trim());
 export const areasPreenchidas = (l: readonly AreaRapida[]) => l.filter((a) => a.nome.trim() || a.m2.trim());
 export const equipamentosPreenchidos = (l: readonly EquipamentoRapido[]) => l.filter((e) => e.nome.trim());
 
-export function validarListaRapida(areas: readonly AreaRapida[], equipamentos: readonly EquipamentoRapido[]): string | null {
+export function validarListaRapida(areas: readonly AreaRapida[], equipamentos: readonly EquipamentoRapido[], /** O cliente pode não saber os metros. */ semMetros = false): string | null {
   const as = areasPreenchidas(areas), es = equipamentosPreenchidos(equipamentos);
-  if (!as.length && !es.length) return "Junta pelo menos uma área ou um equipamento.";
+  if (!as.length && !es.length) return "Falta pelo menos uma área ou um equipamento.";
   for (const a of as) {
     if (!a.nome.trim()) return "Há uma área sem nome.";
     const v = area(a);
-    if (v == null || v <= 0) return `Escreve os metros quadrados de «${a.nome.trim()}».`;
-    if (v > 100_000) return `«${a.nome.trim()}» tem metros a mais. Confirma o número.`;
+    if (semMetros && !a.m2.trim()) continue;
+    if (v == null || v <= 0) return `Faltam os metros quadrados de «${a.nome.trim()}».`;
+    if (v > 100_000) return `«${a.nome.trim()}» tem metros a mais.`;
   }
   for (const e of es) { const q = quantos(e); if (!Number.isInteger(q) || q < 1 || q > 200) return `Quantos «${e.nome.trim()}»? De 1 a 200.`; }
-  if (as.length + es.reduce((s, e) => s + quantos(e), 0) > MAX_LINHAS) return `São mais de ${MAX_LINHAS} de uma vez. Guarda por partes.`;
+  if (as.length + es.reduce((s, e) => s + quantos(e), 0) > MAX_LINHAS) return `São mais de ${MAX_LINHAS} de uma vez. É melhor por partes.`;
   return null;
 }
 

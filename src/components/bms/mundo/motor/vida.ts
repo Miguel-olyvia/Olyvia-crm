@@ -116,8 +116,8 @@ const PELES = ["#F2CDB0", "#E3B08D", "#C68B63", "#9A6442", "#6F4630"];
 
 export function aleatorio(semente: number): () => number { let s = semente >>> 0 || 1; return () => { s ^= s << 13; s ^= s >>> 17; s ^= s << 5; return ((s >>> 0) % 100000) / 100000; }; }
 
-/** Quantas pessoas cabem num andar: uma por 9 m², até 22. */
-export const lotacao = (p: PisoC, ocupacao: number) => Math.min(22, Math.round(p.salas.reduce((t, s) => t + (s.larg * s.prof) / 9, 0) * ocupacao));
+/** Quantas pessoas cabem num andar: uma por 9 m² até 22; daí em diante crescem devagar, até 40 (um centro comercial tem mais gente). */
+export const lotacao = (p: PisoC, ocupacao: number) => { const n = p.salas.reduce((t, s) => t + (s.larg * s.prof) / 9, 0) * ocupacao; return Math.round(n <= 22 ? n : Math.min(40, 22 + (n - 22) / 6)); };
 
 /** A vida de um andar. Muda no sítio: corre em cada quadro. */
 export class Vida {

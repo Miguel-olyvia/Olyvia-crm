@@ -2,17 +2,16 @@
 // a BMG Services (gestao_fm, módulo bmg_crm) lê e escreve; as subempresas leem só os edifícios e os ativos de que são responsáveis.
 // As tabelas ainda não estão nos tipos gerados da base: o cliente vai por `as any`, com os tipos de lib/bms/tipos.ts à saída.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
+import { dbBms as db, orgDoPortal } from "@/lib/bms/ligacaoPortal";
 import { useCompany } from "@/contexts/CompanyContext";
 import { useOrgContextoEstado } from "@/hooks/useOrgContexto";
 import { toast } from "@/hooks/use-toast";
 import type { Ativo, Cliente, Edificio, Negocio } from "@/lib/bms/tipos";
 
-const db = supabase as any;
-
 const CHAVE = "bms";
 
-export const useOrgAtivaBms = (): string | null => useCompany().activeCompany?.id ?? null;
+/** A empresa ativa; no portal do cliente (sem conta), a BMG Services da ligação. */
+export const useOrgAtivaBms = (): string | null => { const daEquipa = useCompany().activeCompany?.id ?? null; return orgDoPortal() ?? daEquipa; };
 
 /**
  * O que a empresa ativa vê. A RLS deixa ler tudo o que a pessoa pode ver em QUALQUER das suas empresas (um super admin é membro
@@ -20,8 +19,10 @@ export const useOrgAtivaBms = (): string | null => useCompany().activeCompany?.i
  * ativos de que é responsável e os edifícios onde os tem.
  */
 export function useEscopoBms(): { org: string | null; ehMae: boolean; pronto: boolean } {
-  const org = useOrgAtivaBms();
-  const { contexto, carregado } = useOrgContextoEstado(org);
+  const org = useOrgAtivaBms(), noPortal = orgDoPortal() !== null;
+  const { contexto, carregado } = useOrgContextoEstado(noPortal ? null : org);
+  // o cliente vê o que a mãe vê dele: a base já só devolveu isso
+  if (noPortal) return { org, ehMae: true, pronto: true };
   // Sem tipo de negócio (o contexto falhou ou ainda não chegou) não se decide o âmbito: tratar a mãe como subempresa mostraria
   // listas vazias e esconderia os botões sem aviso. As empresas Beta têm sempre tipo de negócio.
   return { org, ehMae: contexto.tipoNegocio === "gestao_fm", pronto: !!org && carregado && contexto.tipoNegocio !== null };

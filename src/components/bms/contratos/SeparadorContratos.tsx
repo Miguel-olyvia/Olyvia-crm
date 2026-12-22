@@ -1,6 +1,6 @@
 // BMLar Beta: o separador «Contratos» da ficha do cliente (secção 8). Contratos em cartões e, em cada um, as rotinas que geram as tarefas.
 import { useState } from "react";
-import { Pencil, Plus } from "lucide-react";
+import { ChevronDown, Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAtivos, useEdificios, useEscopoBms, useSubempresas } from "@/hooks/bms/useBms";
 import { contarTarefasAtribuidas, useContratos, useDesativarRotina, useRotinas } from "@/hooks/bms/useContratosBms";
@@ -10,6 +10,7 @@ import { BotaoPrincipal, Carregando, Chip, ErroLeitura, Vazio } from "../pecas";
 import { ConfirmarRefazer } from "./ConfirmarRefazer";
 import { DialogoContrato } from "./DialogoContrato";
 import { DialogoRotina } from "./DialogoRotina";
+import { PlanoDeServico } from "./PlanoDeServico";
 import { textoConfirmarAtribuidas, descreverAvenca, descreverFrequencia, especialidadeUtil, descreverPeriodo } from "./regrasContratos";
 
 const TOM_ESTADO: Record<EstadoContrato, "neutro" | "ok" | "aviso" | "alerta"> = { rascunho: "neutro", por_assinar: "aviso", assinado: "aviso", ativo: "ok", suspenso: "aviso", terminado: "alerta" };
@@ -95,11 +96,24 @@ function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contr
         {rotinas.isLoading ? <Carregando texto="A carregar as rotinas…" /> : null}
         {rotinas.error ? <ErroLeitura erro={rotinas.error} /> : null}
         {rotinas.data && rotinas.data.length === 0 ? <p className="text-sm text-muted-foreground">Este contrato ainda não tem rotinas.</p> : null}
-        <ul className="space-y-2 [&>li]:rounded-2xl [&>li]:bg-[hsl(var(--cartao-dentro))] [&>li]:px-4">
-          {(rotinas.data ?? []).map((r) => (
-            <LinhaRotina key={r.id} rotina={r} edificios={edificios} podeEditar={podeEditar} editar={() => setRotinaAberta(r)} />
-          ))}
-        </ul>
+        {podeEditar && c.estado === "ativo" && rotinas.data && edificios.length ? <PlanoDeServico contrato={c} edificios={edificios} /> : null}
+        {/* por edifício, e fechadas quando são muitas: um contrato grande passa das cem rotinas */}
+        {[...new Set((rotinas.data ?? []).map((r) => r.edificio_id))].map((edificioId) => {
+          const l = (rotinas.data ?? []).filter((r) => r.edificio_id === edificioId);
+          return (
+            <details key={edificioId} open={(rotinas.data ?? []).length <= 6} className="group rounded-3xl bg-[hsl(var(--cartao-dentro))]">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-3xl px-5 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+                <span className="min-w-0 flex-1"><span className="block break-words font-bold">{edificios.find((e) => e.id === edificioId)?.nome ?? "Edifício"}</span><span className="block text-sm text-muted-foreground">{l.length === 1 ? "1 rotina" : `${l.length} rotinas`}</span></span>
+                <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <ul className="space-y-2 px-3 pb-3 [&>li]:rounded-2xl [&>li]:bg-card [&>li]:px-4">
+                {l.map((r) => (
+                  <LinhaRotina key={r.id} rotina={r} edificios={edificios} podeEditar={podeEditar} editar={() => setRotinaAberta(r)} />
+                ))}
+              </ul>
+            </details>
+          );
+        })}
       </div>
 
       {rotinaAberta ? (

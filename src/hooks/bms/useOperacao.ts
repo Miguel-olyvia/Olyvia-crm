@@ -4,11 +4,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
+import { dbBms } from "@/lib/bms/ligacaoPortal";
 import { mensagemErro, useEscopoBms, useOrgAtivaBms } from "@/hooks/bms/useBms";
 import { BUCKET_BETA, type EstadoTarefa, type Tarefa, type TecnicoBeta } from "@/lib/bms/tiposOperacao";
 
-// As tabelas bmg_beta_* não estão nos tipos gerados da base.
-export const dbBms = supabase as any;
+export { dbBms };
 export const CHAVE_BMS = "bms";
 
 /** Espera a consulta e lança o erro do PostgREST (para o react-query e o mensagemErro). */

@@ -22,8 +22,10 @@ export interface EdificioGerado { construcao: Construcao; equipamentos: Equipame
 
 const PRONTA: Record<string, string> = {
   escritorio: "escritorio", reunioes: "reunioes", rececao: "rececao", copa: "copa", wc: "wc", sala_refeicoes: "sala_refeicoes", cozinha: "cozinha",
-  loja: "loja", consultorio: "consultorio", ginasio: "ginasio", quarto: "quarto_hotel", estar: "estar",
+  loja: "loja", consultorio: "consultorio", ginasio: "ginasio", quarto: "quarto_hotel", estar: "estar", aula: "aula",
 };
+/** Uma sala de aula lida numa planta vem como sala de reuniões (ou «outro»): reconhece-se pelo nome. */
+const prontaDe = (s: { tipo: string; nome: string }) => (["reunioes", "outro"].includes(s.tipo) && /\baulas?\b/i.test(s.nome) ? "aula" : PRONTA[s.tipo]);
 const CHAO: Record<string, IdChao> = { corredor: "madeira", garagem: "cimento", tecnica: "cimento", arrumos: "cimento", escadas: "mosaico", elevador: "mosaico" };
 const PASSAGEM = ["corredor", "rececao", "escadas", "estar"];
 /** O comprimento de parede que chega para uma porta (0,9 m e as folgas). */
@@ -215,7 +217,7 @@ export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
       ocupados.push({ id: chave, ...onde, ...PEGADA_EQUIPAMENTO });
       equipamentos.push({ chave, nome, marca: curto(e.marca, 80) || null, categoria: categoriaDe(nome), sala: s.nome, nivel: l.nivel, piso: nomeDoNivel(l.nivel), ...onde, certeza: e.certeza });
     }
-    for (const s of salas) if (PRONTA[s.tipo]) p = mobilarSala(p, s.id, PRONTA[s.tipo]!, ocupados)?.p ?? p;
+    for (const s of salas) { const pronta = prontaDe(s); if (pronta) p = mobilarSala(p, s.id, pronta, ocupados)?.p ?? p; }
     feitos.push(p);
   }
 
