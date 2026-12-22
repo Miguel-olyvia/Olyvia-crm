@@ -294,17 +294,28 @@ export class Motor {
   redesenhar() { this.sujo = true; this.pedir(); }
   get tamanho() { return { w: this.larg, h: this.alt }; }
   get elemento() { return this.tela; }
+  /** O chão do piso à vista: pode ser bem mais pequeno do que o edifício todo. Uma sala só não enche o ecrã. */
+  private caixaDoPiso(): Ret | null {
+    const l = this.estado?.construcao.pisos.find((p) => p.nivel === this.estado!.nivel)?.salas; if (!l?.length) return null;
+    const b = { x0: Math.min(...l.map((s) => s.x)), z0: Math.min(...l.map((s) => s.z)), x1: Math.max(...l.map((s) => s.x + s.larg)), z1: Math.max(...l.map((s) => s.z + s.prof)) }, fx = Math.max(0, 7 - (b.x1 - b.x0)) / 2, fz = Math.max(0, 7 - (b.z1 - b.z0)) / 2;
+    return { x0: b.x0 - fx, z0: b.z0 - fz, x1: b.x1 + fx, z1: b.z1 + fz };
+  }
+  private enquadrado: Ret | null = null;
   /** Enquadra o que está escolhido. */
   enquadrar(p: { az?: number; el?: number; ja?: boolean; zona?: Ret | null } = {}) {
-    const e = this.estado, b = p.zona ?? this.caixaEd ?? { x0: 0, z0: 0, x1: 12, z1: 8 }; if (!e) return;
+    const e = this.estado, chao = e?.vista === "piso" ? this.caixaDoPiso() : null, b = p.zona ?? chao ?? this.caixaEd ?? { x0: 0, z0: 0, x1: 12, z1: 8 }; if (!e) return; this.enquadrado = chao;
     const w = b.x1 - b.x0, d = b.z1 - b.z0, camadas = e.vista === "camadas", passo = ANDAR + (camadas ? 2.6 : 0), acima = this.nPisos - this.iTerreo;
     const el = p.el ?? (e.vista === "piso" ? 0.86 : camadas ? 0.5 : 0.52), y0 = camadas ? -this.iTerreo * passo : 0, H = e.vista === "piso" ? 1.6 : (camadas ? this.nPisos : acima) * passo + (camadas ? 0 : 1.6);
     const y = e.vista === "piso" ? this.yDo() + 0.4 : y0 + H * 0.42, m = p.zona ? 1.5 : e.vista === "fora" ? 5 : 2;
     this.camara.ir({ x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, y, el, az: p.az, dist: this.camara.paraCaber(w + m, d + m, H, el, p.az) }, p.ja); this.pedir();
   }
 
-  /** Mudou o andar mas não a vista: a câmara sobe ou desce com a cabina, sem perder o sítio para onde olhava. */
-  acompanharAndar() { this.camara.ir({ y: this.yDo() + 0.4 }); this.pedir(); }
+  /** Mudou o andar mas não a vista: a câmara sobe ou desce com a cabina, sem perder o sítio para onde olhava. Se o chão novo é
+   *  de outro tamanho ou fica noutro sítio, enquadra-o. */
+  acompanharAndar() {
+    const n = this.caixaDoPiso(), a = this.enquadrado;
+    if (n && a) { const maior = (q: Ret) => Math.max(q.x1 - q.x0, q.z1 - q.z0), k = maior(n) / maior(a), d = Math.hypot(n.x0 + n.x1 - a.x0 - a.x1, n.z0 + n.z1 - a.z0 - a.z1) / 2; if (k > 1.25 || k < 0.8 || d > 2.5) { this.enquadrar(); return; } }
+    this.camara.ir({ y: this.yDo() + 0.4 }); this.pedir(); }
 
   // ------------------------------------------------------------------------------------------------------------ o quadro
 
