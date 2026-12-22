@@ -217,6 +217,8 @@ export interface Levantamento {
 
 /** O bucket privado dos ficheiros do Beta. Caminhos: `{organization_id}/edificios/{edificio_id}/levantamento/{uuid}-{nome}`,
  *  `{organization_id}/tarefas/{tarefa_id}/{uuid}.jpg` e `{organization_id}/pedidos/{pedido_id}/{uuid}.jpg`. */
+/** As imagens que o possível cliente manda pelo portal (migração 20270169700000). */
+export const BUCKET_ENVIOS = "bmg-beta-envios";
 export const BUCKET_BETA = "bmg-beta";
 
 /** A distância máxima, em metros, entre o técnico e a morada para o check-in (secção 11.3). */

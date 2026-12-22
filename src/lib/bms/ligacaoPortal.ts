@@ -148,6 +148,11 @@ export class Portal {
     try { return await this.rpc("bmg_beta_portal_agir", { p_codigo: this.codigo, p_acao: acao, p_dados: dados }); } finally { this.esquecer(); }
   }
 
+  /** O levantamento que o possível cliente faz sozinho: ver o que falta mostrar, juntar imóveis, imagens e a lista, e entregar. */
+  async levantamento(acao: string, dados: Linha = {}): Promise<Resposta> {
+    try { return await this.rpc("bmg_beta_portal_levantamento", { p_codigo: this.codigo, p_acao: acao, p_dados: dados }); } finally { if (acao !== "ver") this.esquecer(); }
+  }
+
   from(tabela: string) { return new Consulta(this, tabela); }
 
   async chamar(nome: string, a: Record<string, unknown> = {}): Promise<Resposta> {
@@ -165,6 +170,8 @@ export class Portal {
 let aberto: { portal: Portal; org: string } | null = null;
 export const ligarPortal = (portal: Portal, org: string): void => { aberto = { portal, org }; };
 export const desligarPortal = (portal: Portal): void => { if (aberto?.portal === portal) aberto = null; };
+/** O portal aberto pela ligação do cliente, ou null quando é a equipa. */
+export const portalAberto = (): Portal | null => aberto?.portal ?? null;
 /** A empresa do portal aberto, ou null quando é a equipa a usar a aplicação. */
 export const orgDoPortal = (): string | null => aberto?.org ?? null;
 

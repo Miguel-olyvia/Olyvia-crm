@@ -8,13 +8,14 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { mensagemErro, useAtivos, useClientes, useEdificio, useGravarNegocio } from "@/hooks/bms/useBms";
 import { useMedidas } from "@/hooks/bms/useLevantamentoBms";
 import { useComoPagar, useConfirmarPagamento, useCriarLigacao, useEnviarProposta, useGravarComoPagar, usePropostaAnterior, type SituacaoVenda } from "@/hooks/bms/usePercursoBms";
-import { SERVICOS, ouNulo, type Ativo, type FaseNegocio, type Negocio, type Servico } from "@/lib/bms/tipos";
+import { SERVICOS, ouNulo, type Ativo, type FaseNegocio, type Negocio, type Servico, type TipoEdificio } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { Predio } from "../Predio";
 import { JanelaForm } from "../contratos/JanelaForm";
 import { dataPorExtenso, hoje } from "../contratos/regrasContratos";
 import { ASPETO_SERVICO, BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Campo, Carregando, EscolhaCartoes, Etiqueta, MaisDetalhes, Pastilhas, TOM, type Tom } from "../pecas";
 import { clienteComONome } from "../regrasFluxo";
+import { EscolhaTipoEdificio } from "./EscolhaTipoEdificio";
 import { TEXTO_FALTA, descricaoDoLevantamento, oQueFalta, precoUnitario, resumoMedidas, type Medidas } from "./regrasLevantamento";
 import {
   CONDICOES_BASE, PERIODICIDADES, cadaQuanto, comIva, diaUtilDaquiA, dinheiro, ligacaoDoCliente, orcamentoDaProposta, orcamentoParaBase, pedeData, servicosDoForm, telefoneLimpo, textoDoConvite, totalDoForm,
@@ -32,12 +33,14 @@ const RESULTADOS: readonly { id: ResultadoChamada; nome: string; Icone: LucideIc
   { id: "nao_quer", nome: "Não quer", Icone: ThumbsDown, tom: "neutro" },
 ];
 
-export function JanelaLigar({ negocio: n, fechar, querProposta }: { negocio: Negocio; fechar: () => void; querProposta: (n: Negocio) => void }) {
+/** `comVias`: a base já guarda o tipo de edifício e o levantamento por duas vias. */
+export function JanelaLigar({ negocio: n, fechar, querProposta, comVias }: { negocio: Negocio; fechar: () => void; querProposta: (n: Negocio) => void; comVias: boolean }) {
   const gravar = useGravarNegocio();
   const [telefone, setTelefone] = useState(n.contacto_telefone ?? "");
   const [resultado, setResultado] = useState<ResultadoChamada | null>(null);
   const [quando, setQuando] = useState(() => diaUtilDaquiA(hoje(), 1));
   const [nota, setNota] = useState("");
+  const [servicos, setServicos] = useState<Servico[]>(n.servicos), [tipo, setTipo] = useState<TipoEdificio | null>(n.tipo_edificio ?? null);
   const [erro, setErro] = useState<string | null>(null);
   const numero = telefoneLimpo(telefone);
   const datas = [{ id: diaUtilDaquiA(hoje(), 1), nome: "Amanhã" }, { id: diaUtilDaquiA(hoje(), 3), nome: "3 dias" }, { id: diaUtilDaquiA(hoje(), 7), nome: "Uma semana" }]
@@ -46,6 +49,8 @@ export function JanelaLigar({ negocio: n, fechar, querProposta }: { negocio: Neg
   async function submeter() {
     if (!resultado) return setErro("Diz como correu a chamada.");
     if (pedeData(resultado) && (!quando || quando < hoje())) return setErro("Escolhe o dia para voltar a ligar.");
+    if (resultado === "quer" && comVias && !tipo) return setErro("Que edifício é? Escolhe o tipo.");
+    if (resultado === "quer" && !servicos.length) return setErro("O que é que precisa? Escolhe pelo menos um serviço.");
     setErro(null);
     const fase: FaseNegocio = resultado === "quer" ? "orcamento" : resultado === "nao_quer" ? "perdido" : n.fase;
     const linha = nota.trim() ? `${dataPorExtenso(hoje())}: ${nota.trim()}` : null;
@@ -58,6 +63,7 @@ export function JanelaLigar({ negocio: n, fechar, querProposta }: { negocio: Neg
         ultima_chamada_em: new Date().toISOString(),
         ultima_chamada: resultado === "nao_atendeu" ? "nao_atendeu" : "atendeu",
         proximo_contacto: pedeData(resultado) ? quando : null,
+        ...(resultado === "quer" ? { servicos, ...(comVias ? { tipo_edificio: tipo } : {}) } : {}),
         ...(linha ? { notas: n.notas ? `${linha}\n${n.notas}` : linha } : {}),
       },
       calado: true,
@@ -72,7 +78,7 @@ export function JanelaLigar({ negocio: n, fechar, querProposta }: { negocio: Neg
       titulo={n.contacto_nome || n.titulo} descricao={n.contacto_nome && n.contacto_nome !== n.titulo ? n.titulo : undefined}
       etiqueta={n.chamadas ? `${n.chamadas + 1}.ª chamada` : "Primeira chamada"}
       figura={<Predio semente={n.id} humor="feliz" className="h-14" />}
-      erro={erro} aGravar={gravar.isPending} aoSubmeter={submeter} fechar={fechar} gravarRotulo={resultado === "quer" ? "Fazer o orçamento" : "Guardar"}
+      erro={erro} aGravar={gravar.isPending} aoSubmeter={submeter} fechar={fechar} gravarRotulo={resultado === "quer" ? "Seguinte" : "Guardar"}
     >
       {numero ? (
         <a href={`tel:${numero}`} className={cn("bms-mola flex min-h-20 items-center gap-4 rounded-[1.75rem] px-5 text-2xl font-bold tabular-nums", TOM.menta)}>
@@ -101,6 +107,10 @@ export function JanelaLigar({ negocio: n, fechar, querProposta }: { negocio: Neg
           <Input type="date" aria-label="Outro dia" value={quando} min={hoje()} onChange={(e) => setQuando(e.target.value)} className="h-11" />
         </div>
       ) : null}
+      {resultado === "quer" ? <div className="bms-entra space-y-5">
+        {comVias ? <div className="space-y-2"><Etiqueta className="pl-1 text-sm text-foreground">Que edifício é?</Etiqueta><EscolhaTipoEdificio valor={tipo} aoMudar={setTipo} /></div> : null}
+        <div className="space-y-2"><Etiqueta className="pl-1 text-sm text-foreground">O que precisa?</Etiqueta><EscolhaCartoes rotulo="O que precisa?" opcoes={OPCOES_SERVICO} escolhido={(s: Servico) => servicos.includes(s)} aoTocar={(s) => setServicos((l) => (l.includes(s) ? l.filter((x) => x !== s) : [...l, s]))} /></div>
+      </div> : null}
       {resultado ? <Campo id="lg-nota" rotulo="O que disse? (opcional)"><Textarea id="lg-nota" rows={2} value={nota} onChange={(e) => setNota(e.target.value)} /></Campo> : null}
     </JanelaForm>
   );

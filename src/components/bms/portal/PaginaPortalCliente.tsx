@@ -9,6 +9,7 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { mensagemErro, useEscopoBms } from "@/hooks/bms/useBms";
 import { usePortalAtivos, usePortalCliente, usePortalContratos, usePortalEdificios, usePortalEmCurso, usePortalFaturas, usePortalPedidos, usePortalRotinas } from "@/hooks/bms/usePortalBms";
 import { usePercursosCliente } from "@/hooks/bms/usePercursoBms";
+import { useLevantamentoDoCliente } from "@/hooks/bms/useLevantamentoClienteBms";
 import { cn } from "@/lib/utils";
 import { Predio } from "../Predio";
 import { CARTAO, Cabecalho, Carregando, Dados, ErroLeitura, Etiqueta, Separadores, Vazio } from "../pecas";
@@ -19,6 +20,7 @@ import { alertasDoCliente, porResponder, type Alerta } from "./regrasAlertas";
 import { ListaAlertas } from "./SeparadorAlertas";
 import { SeparadorDocumentos } from "./SeparadorDocumentos";
 import { DialogoAvaria, DialogoPedidoPortal } from "./DialogosPortal";
+import { LevantamentoCliente } from "./LevantamentoCliente";
 import { PedidosPortal } from "./PedidosPortal";
 import { SeparadorAvenca } from "./SeparadorAvenca";
 import { SeparadorEdificios } from "./SeparadorEdificios";
@@ -66,6 +68,7 @@ export function PaginaPortalCliente({ clienteId }: { clienteId: string }) {
 
 /** O portal em si: o mesmo para o cliente (pela ligação dele) e para a equipa a ver como ele. */
 export function Portal({ cliente }: { cliente: ClientePortal }) {
+  const levantamento = useLevantamentoDoCliente();
   const endereco = useEnderecoPortal(), [ajuda, setAjuda] = useState<FormPedidoPortal | null>(null);
   // quem fecha com o «Voltar» do browser também larga o pedido já preenchido
   const janelaAntes = useRef(endereco.janela);
@@ -112,11 +115,17 @@ export function Portal({ cliente }: { cliente: ClientePortal }) {
     endereco.abrirEdificio(a.ir.ed, a.ir.ativo ?? null);
   }
   const convites = endereco.separador === "proposta" || endereco.separador === "alertas" ? [] : abertas.filter((p) => !endereco.edificioId || p.edificio?.id !== endereco.edificioId);
+  // quem ainda não é cliente vê só o que tem para mostrar: os separadores vazios só atrapalhavam
+  const soLevantamento = !!levantamento.data?.length && contratosQ.data?.length === 0 && percursos.data?.length === 0 && pedidos.data?.length === 0;
   const separadores = SEPARADORES_PORTAL.filter((x) => x.id !== "proposta" || venda || endereco.separador === "proposta");
 
   return (
     <div className="space-y-6">
       <Cabecalho etiqueta="Olá," titulo={cliente.nome} />
+      {/* um erro a reler não fecha o que o cliente tem aberto: perdia as imagens escolhidas */}
+      {levantamento.error ? <ErroLeitura erro={levantamento.error} /> : null}
+      {levantamento.data?.length ? <LevantamentoCliente imoveis={levantamento.data} /> : null}
+      {soLevantamento ? null : <>
 
       {convites.map((v) => (
         <button key={v.id} type="button" onClick={() => (v.edificio ? endereco.abrirEdificio(v.edificio.id) : endereco.irParaSeparador("proposta"))} className={cn(CARTAO, "bms-mola bms-levanta bms-entra flex w-full items-center gap-4 p-4 text-left sm:p-5")}>
@@ -158,6 +167,7 @@ export function Portal({ cliente }: { cliente: ClientePortal }) {
           <p className="text-sm text-muted-foreground">Para mudar algum dado, fale com a BMG Services.</p>
         </TabsContent>
       </Tabs>
+      </>}
 
       {endereco.janela === "pedido" && edificios.data ? (
         <DialogoPedidoPortal clienteId={cliente.id} edificios={edificios.data} inicial={ajuda ?? undefined} fechar={() => { setAjuda(null); endereco.fecharJanela(); }} />

@@ -4,6 +4,11 @@ export type Origem = "planta" | "foto" | "video";
 export interface ImagemPronta { origem: Origem; dados: string }
 export const MAX_IMAGENS = 20;
 const LADO_MAX = 1400, PAGINAS_PDF = 6, QUALIDADE = 0.8, ESPERA_VIDEO = 20_000, MAX_TOTAL = 8_500_000;
+/** As primeiras que cabem num só pedido ao gerador. */
+export function ateCaber(imagens: readonly ImagemPronta[], max = MAX_TOTAL): ImagemPronta[] {
+  let soma = 0;
+  return imagens.filter((i) => { if (soma + i.dados.length > max) return false; soma += i.dados.length; return true; });
+}
 
 export function origemDoFicheiro(f: { name: string; type: string }): Origem | null {
   if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) return "planta";
@@ -37,7 +42,7 @@ const jpeg = (c: HTMLCanvasElement, q = QUALIDADE) => c.toDataURL("image/jpeg", 
 
 async function daFoto(f: File): Promise<string> {
   let b: ImageBitmap;
-  try { b = await createImageBitmap(f); } catch { throw new Error(`«${f.name}» não abre neste browser. Guarda a fotografia em JPG e tenta outra vez.`); }
+  try { b = await createImageBitmap(f); } catch { throw new Error(`«${f.name}» não abre neste browser. Em JPG já deve abrir.`); }
   try { const { c, g } = tela(b.width, b.height); g.drawImage(b, 0, 0, c.width, c.height); return jpeg(c); } finally { b.close(); }
 }
 
@@ -57,7 +62,7 @@ async function doPdf(f: File): Promise<{ paginas: string[]; aMais: number }> {
     return { paginas: out, aMais: doc.numPages - out.length };
   } catch (e) {
     console.warn("[edificio 3d] o PDF não abriu", e);
-    throw new Error(`«${f.name}» não se conseguiu abrir. Vê se o PDF tem palavra-passe.`);
+    throw new Error(`«${f.name}» não se conseguiu abrir. O PDF pode ter palavra-passe.`);
   } finally { void tarefa.destroy(); }
 }
 
@@ -85,7 +90,7 @@ async function doVideo(f: File, n: number): Promise<string[]> {
     return out;
   } catch (e) {
     console.warn("[edificio 3d] o vídeo não abriu", e);
-    throw new Error(`«${f.name}» não abre neste browser. Experimenta no telemóvel onde o gravaste, ou usa fotografias.`);
+    throw new Error(`«${f.name}» não abre neste browser. Deve abrir no telemóvel que o gravou; fotografias também servem.`);
   } finally { v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); }
 }
 
@@ -93,7 +98,7 @@ async function doVideo(f: File, n: number): Promise<string[]> {
 export async function prepararImagens(ficheiros: readonly File[], aoAndar?: (feitas: number, total: number) => void): Promise<{ imagens: ImagemPronta[]; deFora: number }> {
   const de = (o: Origem) => ficheiros.filter((f) => origemDoFicheiro(f) === o), pdfs = de("planta"), fotos = de("foto"), videos = de("video");
   const total = pdfs.length + fotos.length + videos.length;
-  if (!total) throw new Error("Escolhe um vídeo, fotografias ou uma planta.");
+  if (!total) throw new Error("Falta escolher um vídeo, fotografias ou uma planta.");
   let feitas = 0;
   const andou = () => aoAndar?.(++feitas, total), paginas: string[] = [];
   let aMais = 0;
@@ -102,6 +107,6 @@ export async function prepararImagens(ficheiros: readonly File[], aoAndar?: (fei
   for (const f of fotos.slice(0, r.fotos)) { imagens.push({ origem: "foto", dados: await daFoto(f) }); andou(); }
   for (const f of videos) { for (const dados of await doVideo(f, r.porVideo)) imagens.push({ origem: "video", dados }); andou(); }
   const ficam = imagens.slice(0, MAX_IMAGENS);
-  if (ficam.reduce((t, i) => t + i.dados.length, 0) > MAX_TOTAL) throw new Error("As imagens ficaram grandes demais. Tenta com menos fotografias.");
+  if (ficam.reduce((t, i) => t + i.dados.length, 0) > MAX_TOTAL) throw new Error("As imagens ficaram grandes demais. Com menos fotografias já deve dar.");
   return { imagens: ficam, deFora: aMais + paginas.length - r.plantas + fotos.length - r.fotos + Math.max(0, imagens.length - ficam.length) };
 }
