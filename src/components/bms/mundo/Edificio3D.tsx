@@ -51,9 +51,9 @@ export function Edificio3D({ edificioId, nomeEdificio, podeEditar, ativoSelecion
   );
 }
 /** O técnico em serviço: vê onde está o que vai fazer, sem mexer em nada. */
-export function Sitio3D({ edificioId, nomeEdificio, ativoId }: { edificioId: string; nomeEdificio?: string; ativoId: string | null }) {
+export function Sitio3D({ edificioId, nomeEdificio, ativoId, tarefaId }: { edificioId: string; nomeEdificio?: string; ativoId: string | null; tarefaId?: string }) {
   const [sel, setSel] = useState<string | null>(ativoId);
-  return <Vivo edificioId={edificioId} nome={nomeEdificio} papel="equipa" podeMudar={false} ativoSelecionadoId={sel} aoSelecionarAtivo={setSel} baixo />;
+  return <Vivo edificioId={edificioId} nome={nomeEdificio} papel="equipa" podeMudar={false} ativoSelecionadoId={sel} aoSelecionarAtivo={setSel} seguirTarefaId={tarefaId} baixo />;
 }
 export function Vista3DEdificio({ edificioId, nomeEdificio, ativoSelecionadoId, aoSelecionarAtivo, acaoAtivo, aoPedirAjuda, mostrarTecnicos = true, podeDecorar = false }: Vista3DEdificioProps) {
   return <Vivo edificioId={edificioId} nome={nomeEdificio} papel="cliente" podeMudar={podeDecorar} ativoSelecionadoId={ativoSelecionadoId} aoSelecionarAtivo={aoSelecionarAtivo} acao={acaoAtivo} aoPedirAjuda={aoPedirAjuda} semTecnicos={!mostrarTecnicos} />;
@@ -71,8 +71,8 @@ function useTecnicos(edificioId: string, ativo: boolean) {
   const lista = useMemo<TecnicoEmServico[]>(() => {
     if (!ativo) return []; const agora = Date.now();
     return [
-      ...(emCurso.data ?? []).filter((t) => t.ativo_id && t.checkin_em).map((t) => ({ tarefaId: t.id, ativoId: t.ativo_id!, nome: t.tecnico_nome ?? "Técnico", checkin: t.checkin_em, duracaoMin: t.duracao_min, concluida: false })),
-      ...(feitas.data ?? []).filter((t) => t.ativo_id && t.checkout_em && agora - new Date(t.checkout_em).getTime() < MOSTRAR_CONCLUIDA_MS).map((t) => ({ tarefaId: t.id, ativoId: t.ativo_id!, nome: t.tecnico_nome ?? "Técnico", checkin: t.checkin_em, duracaoMin: t.duracao_min, concluida: true })),
+      ...(emCurso.data ?? []).filter((t) => t.checkin_em).map((t) => ({ tarefaId: t.id, ativoId: t.ativo_id, nome: t.tecnico_nome ?? "Técnico", checkin: t.checkin_em, duracaoMin: t.duracao_min, concluida: false })),
+      ...(feitas.data ?? []).filter((t) => t.checkout_em && agora - new Date(t.checkout_em).getTime() < MOSTRAR_CONCLUIDA_MS).map((t) => ({ tarefaId: t.id, ativoId: t.ativo_id, nome: t.tecnico_nome ?? "Técnico", checkin: t.checkin_em, duracaoMin: t.duracao_min, concluida: true })),
     ];
   }, [ativo, emCurso.data, feitas.data]);
   return { lista, erro: ativo ? emCurso.error : null };
@@ -82,7 +82,7 @@ const Linha = ({ children, tentar, aTentar }: { children: ReactNode; tentar?: ()
   <div role="status" className="flex flex-wrap items-center gap-3 rounded-3xl bg-[hsl(var(--bms-sol))] px-4 py-2 text-[hsl(var(--bms-sol-t))] text-sm"><p className="min-w-0 flex-1 break-words">{children}</p>{tentar ? <button type="button" disabled={aTentar} onClick={tentar} className="min-h-11 rounded-full bg-foreground/[0.06] px-4 text-sm font-semibold hover:bg-foreground/[0.06] disabled:opacity-50">{aTentar ? "A tentar…" : "Tentar de novo"}</button> : null}</div>
 );
 
-function Vivo({ edificioId, nome = "O edifício", papel, podeMudar, ativoSelecionadoId, aoSelecionarAtivo, acao, aoPedirAjuda, semTecnicos = false, foco = null, baixo = false }: { /** Mais baixo, para caber no ecrã do técnico. */ baixo?: boolean; edificioId: string; nome?: string; papel: "equipa" | "cliente"; podeMudar: boolean; ativoSelecionadoId?: string | null; aoSelecionarAtivo?: (id: string | null) => void; acao?: Vista3DEdificioProps["acaoAtivo"]; aoPedirAjuda?: (o: ObjetoTocado) => void; semTecnicos?: boolean; foco?: Foco | null }) {
+function Vivo({ edificioId, nome = "O edifício", papel, podeMudar, ativoSelecionadoId, aoSelecionarAtivo, acao, aoPedirAjuda, semTecnicos = false, foco = null, baixo = false, seguirTarefaId = null }: { seguirTarefaId?: string | null; /** Mais baixo, para caber no ecrã do técnico. */ baixo?: boolean; edificioId: string; nome?: string; papel: "equipa" | "cliente"; podeMudar: boolean; ativoSelecionadoId?: string | null; aoSelecionarAtivo?: (id: string | null) => void; acao?: Vista3DEdificioProps["acaoAtivo"]; aoPedirAjuda?: (o: ObjetoTocado) => void; semTecnicos?: boolean; foco?: Foco | null }) {
   const equipa = papel === "equipa", ativos = useAtivos(edificioId), planta = usePlantaEdificio(edificioId), saude = useSaudeDoEdificio(edificioId), alteracoes = useAlteracoesAtivos(edificioId), modelo = useModeloEdificio(edificioId), tecnicos = useTecnicos(edificioId, !semTecnicos);
   const gravar = useGravarPlanta(), pedir = usePedirAlteracaoAtivo(), criar = useGravarAtivo(), retirar = useRetirarAtivo(), registar = useRegistarObjeto(), levantamento = useMedidas(SEM_EDIFICIOS); // só para saber se a base já deixa registar
   const [Mundo, setMundo] = useState(() => novoMundo()), [semGl, setSemGl] = useState(() => !temWebGL()), [falhou, setFalhou] = useState<string | null>(null), [aTentar, setATentar] = useState(false), [vista, setVista] = useState<"maquete" | "levantamento" | null>(null);
@@ -112,7 +112,7 @@ function Vivo({ edificioId, nome = "O edifício", papel, podeMudar, ativoSelecio
             <Guarda key={`${mostra}`} aoTentar={() => setMundo(() => novoMundo())}>
               <Suspense fallback={<div className="grid h-full place-items-center"><Carregando texto="A montar a maquete…" /></div>}>
                 {mostra === "levantamento" && ficheiro && modelo.url ? <ModeloLevantamento url={modelo.url} nome={ficheiro.nome_ficheiro} aoFalhar={() => { setFalhou(ficheiro.id); setVista(null); }} />
-                  : <Mundo nome={nome} ativos={lista} gravada={gravada} papel={papel} podeMudar={podeAgora} saude={saude.error ? null : saude.saude} saudeALer={saude.isLoading} pedidos={pedidos} tecnicos={tecnicos.lista} semFicha={baixo} selecionadoId={ativoSelecionadoId} aoSelecionar={aoSelecionarAtivo} acao={acao ? { rotulo: acao.rotulo ?? "Reportar problema", aoClicar: acao.aoClicar } : null} foco={foco}
+                  : <Mundo nome={nome} ativos={lista} gravada={gravada} papel={papel} podeMudar={podeAgora} saude={saude.error ? null : saude.saude} saudeALer={saude.isLoading} pedidos={pedidos} tecnicos={tecnicos.lista} seguirTarefaId={seguirTarefaId} semFicha={baixo} selecionadoId={ativoSelecionadoId} aoSelecionar={aoSelecionarAtivo} acao={acao ? { rotulo: acao.rotulo ?? "Reportar problema", aoClicar: acao.aoClicar } : null} foco={foco}
                     aviso={aviso} semGuardar={!!p?.semTabela} aGravar={gravar.isPending} aoErro={() => setSemGl(true)} aoComecar={() => setFixa(true)} aoAcabar={() => setFixa(false)}
                     aoGuardar={async (construcao, movidos) => { try { const r = await gravar.mutateAsync({ edificioId, construcao, versao: versao.current, movidos }); versao.current = r.versao; return r.porMover.length === 0; } catch (e) { console.warn("BMG 3D: a planta não ficou guardada.", e); return false; } }}
                     aoPedirEquipamento={podePedir ? (dados) => tenta(() => pedir.mutateAsync({ edificioId, acao: "juntar", dados }), "o pedido para juntar não ficou feito.") : undefined}

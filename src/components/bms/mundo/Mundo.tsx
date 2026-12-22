@@ -25,7 +25,7 @@ import { gerarPlanta, type AtivoPlanta } from "../tresd/regrasPlanta";
 import { CORES_OBJETO, temCores, type IdCorObjeto } from "../tresd/regrasVariantes";
 import { horaDeLisboa, momentoDoEdificio, progressoDaTarefa, queixasDoPiso } from "../tresd/regrasVivo";
 import * as A from "./jogo/acoes";
-import { coisasPorPiso, comecar, desfazer, duplicarEscolhido, fazer, fixosAoAbrir, mapaDoEdificio, mudou, ocupantesDe, porAtivo, pousar, refazer, rodarEscolhido, sitioDoAtivo, tirarEscolhido, type Fixos, type Historia, type Mapa, type Obra } from "./jogo/obra";
+import { coisasPorPiso, comecar, desfazer, duplicarEscolhido, fazer, fixosAoAbrir, mapaDoEdificio, mudou, ocupantesDe, porAtivo, pousar, refazer, rodarEscolhido, sitioDeEntrada, sitioDoAtivo, tirarEscolhido, type Fixos, type Historia, type Mapa, type Obra } from "./jogo/obra";
 import { Bt, Coracoes, Escolha, FACE, FOCO, Mini } from "./hud/base";
 import { Catalogo, Equipamentos } from "./hud/Catalogo";
 import { comDedo, lembrar, poucoMovimento, prenderTab, useEcra } from "./hud/ecra";
@@ -40,10 +40,11 @@ import { Motor, type Paredes, type Risco, type VistaMundo } from "./motor/motor"
 
 export interface PedidosPendentes { juntar: readonly (DadosJuntar & { pedidoId: string })[]; sair: ReadonlySet<string> }
 /** Um técnico com check-in (ou que acabou há pouco). */
-export interface TecnicoEmServico { tarefaId: string; ativoId: string; nome: string; checkin: string | null; duracaoMin: number; concluida: boolean }
+export interface TecnicoEmServico { tarefaId: string; /** Sem ativo (uma tarefa do edifício todo), fica à entrada. */ ativoId: string | null; nome: string; checkin: string | null; duracaoMin: number; concluida: boolean }
 /** Um equipamento do desenho que ainda não é um ativo. */
 export interface ObjetoTocado { id: string; nome: string; modelo: string; categoria: string; sala: string | null; piso: string }
 export interface MundoProps {
+  /** A tarefa de quem está a ver (o ecrã do técnico): ao entrar no edifício, a câmara vai ter com ele. */ seguirTarefaId?: string | null;
   nome: string; ativos: readonly AtivoPlanta[]; gravada: Construcao | null;
   papel: Papel; /** Se esta pessoa pode construir (equipa) ou arrumar (cliente). */ podeMudar: boolean;
   saude: SaudeEdificio | null; saudeALer: boolean; pedidos: PedidosPendentes | null; tecnicos: readonly TecnicoEmServico[];
@@ -111,7 +112,7 @@ export default function Mundo(props: MundoProps) {
 
   useEffect(() => { motor?.definir({ construcao: c, nivel: piso.nivel, vista, paredes, coisas, ocupantes, hora, ocupacao: constroi || horaMao != null ? 1 : momento.ocupacao === "cheio" ? 1 : momento.ocupacao === "almoco" ? 0.4 : 0, semente: nome, tema }); }, [motor, c, piso.nivel, vista, paredes, coisas, ocupantes, hora, constroi, horaMao, momento.ocupacao, nome, tema]);
   // os técnicos em serviço, ao pé do equipamento
-  const servicos = useMemo(() => tecnicos.flatMap((t) => { const e = sitioDoAtivo(mapa, t.ativoId); return e ? [{ ...t, nivel: e.nivel, x: e.x, z: e.z, progresso: progressoDaTarefa(t.checkin, t.duracaoMin, agora, t.concluida) }] : []; }), [tecnicos, mapa, agora]);
+  const servicos = useMemo(() => { let semSitio = 0; return tecnicos.flatMap((t) => { const e = (t.ativoId ? sitioDoAtivo(mapa, t.ativoId) : undefined) ?? sitioDeEntrada(mapa.construcao, semSitio++); return e ? [{ ...t, nivel: e.nivel, x: e.x, z: e.z, progresso: progressoDaTarefa(t.checkin, t.duracaoMin, agora, t.concluida) }] : []; }); }, [tecnicos, mapa, agora]);
   const chaveT = servicos.map((t) => `${t.tarefaId}:${t.nivel}:${t.x}:${t.z}`).join("|");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { motor?.definirTecnicos(servicos.map((t) => ({ id: t.tarefaId, nivel: t.nivel, x: t.x, z: t.z }))); }, [motor, chaveT]);
@@ -379,6 +380,11 @@ export default function Mundo(props: MundoProps) {
   const aFalta = (f: Falta) => {
     if (f.ferramenta === "porta" || f.ferramenta === "janela") { usar("vaos"); setVao({ tipo: f.ferramenta, estilo: f.ferramenta === "porta" ? "madeira" : "branca" }); } else if (f.ferramenta === "pintar") { usar("pintar"); setOnde("paredes"); } else if (f.forma) { if (!podeEquipar) { dizer("Peça à BMG para juntar este equipamento."); return; } usar("equipamento"); setFuncao((k) => ({ forma: f.forma, n: k.n + 1 })); } else { usar("objetos"); setFuncao((k) => ({ funcao: f.funcao, n: k.n + 1 })); }
   };
+  // o técnico fez check-in: vê-se a entrar e a chegar ao sítio
+  const meu = props.seguirTarefaId ? servicos.find((t) => t.tarefaId === props.seguirTarefaId && !t.concluida) : undefined, seguido = useRef<string | null>(null);
+  useEffect(() => { if (!motor || !meu || seguido.current === meu.tarefaId) return; seguido.current = meu.tarefaId; setNivel(meu.nivel); setVista("piso"); abriu.current = true;
+    // cabe na imagem a porta por onde entra e o sítio para onde vai
+    window.setTimeout(() => { const p = motor.pessoa(meu.tarefaId) ?? meu; motor.enquadrar({ zona: { x0: Math.min(p.x, meu.x) - 3, x1: Math.max(p.x, meu.x) + 3, z0: Math.min(p.z, meu.z) - 3, z1: Math.max(p.z, meu.z) + 3 } }); }, 120); });
   const verSala = (n: number, id: string) => { const s = pisoDaConstrucao(c, n)?.salas.find((q) => q.id === id); setNivel(n); setVista("piso"); if (s) window.setTimeout(() => motor?.enquadrar({ zona: { x0: s.x, z0: s.z, x1: s.x + s.larg, z1: s.z + s.prof } }), 80); };
   const faltas = useMemo<FaltaNaSala[]>(() => (painel !== "edificio" ? [] : c.pisos.flatMap((p) => { const a = ambientesDoPiso(p, eq(p)); return p.salas.flatMap((s) => (a.get(s.id)?.faltas ?? []).slice(0, 2).map((f) => ({ nivel: p.nivel, salaId: s.id, sala: c.pisos.length > 1 ? `${s.nome}, ${nomeDoPiso(p).toLowerCase()}` : s.nome, f }))); }).sort((a, b) => b.f.pontos - a.f.pontos).slice(0, 5)), [painel, c, eq]);
   const ambEd = useMemo(() => ambienteDoEdificio(c, eq), [c, eq]), solto = constroi && equipa ? avisoDePisosSoltos(c) : null, passos = constroi && equipa ? primeirosPassos(c, piso, eq) : null, passo = passos?.passos.find((p) => !p.feito);
@@ -394,7 +400,7 @@ export default function Mundo(props: MundoProps) {
     mapa.equip.forEach((e) => { if (!visto(e.nivel)) return; const alt = (modeloPorId(e.modelo)?.alt ?? 1) + 0.15, mau = problemas.has(e.id), sai = pedidos?.sair.has(e.id); if ((!mau && !sai) || servicos.some((t) => t.ativoId === e.id)) return;
       etiquetas.push({ id: `a${e.id}`, nivel: e.nivel, x: e.x, y: alt, z: e.z, el: <button type="button" tabIndex={vista === "piso" ? 0 : -1} aria-label={mau ? `${e.nome}: com problema` : `${e.nome}: à espera da BMG`} onClick={() => { if (vista !== "piso") { setNivel(e.nivel); setVista("piso"); } if (ferr !== "mao") usar("mao"); escolher({ tipo: "ativo", id: e.id }); tocar("escolher"); }} className="pointer-events-auto grid h-11 w-11 place-items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"><span className={cn("grid h-8 w-8 rotate-45 place-items-center rounded-full rounded-br-none border-2 border-[#F5F0E8] text-white shadow-md", mau ? "bg-destructive" : "bg-[#16161D]")}><span className="-rotate-45">{mau ? <TriangleAlert className="h-4 w-4" aria-hidden="true" /> : <Hourglass className="h-4 w-4" aria-hidden="true" />}</span></span></button> }); });
     pedidos?.juntar.forEach((d) => { if (visto(d.nivel) && vista !== "fora") etiquetas.push({ id: `p${d.pedidoId}`, nivel: d.nivel, x: d.x, y: (d.modelo ? modeloPorId(d.modelo)?.alt ?? 1 : 1) + 0.2, z: d.z, el: <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#16161D] px-3 py-1.5 text-xs text-[#F5F0E8]"><Hourglass className="h-3.5 w-3.5" aria-hidden="true" /><span className={inteiro && ecra !== "telemovel" ? "" : "sr-only"}>{d.nome}, à espera da BMG</span></span> }); });
-    servicos.forEach((t) => { if (visto(t.nivel)) etiquetas.push({ id: `t${t.tarefaId}`, nivel: t.nivel, x: t.x, y: 2.05, z: t.z, segue: t.tarefaId, el: <span className="block min-w-[104px] whitespace-nowrap rounded-2xl bg-primary px-2 pb-1.5 pt-1 text-xs font-semibold text-primary-foreground"><span className="flex items-center gap-1.5">{t.concluida ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Wrench className="h-3.5 w-3.5" aria-hidden="true" />}{t.concluida ? "Concluído" : t.nome}</span><span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-white/30"><span className="block h-full rounded-full bg-white" style={{ width: `${Math.round(t.progresso * 100)}%` }} /></span></span> }); });
+    servicos.forEach((t) => { if (visto(t.nivel) && !(t.concluida && props.seguirTarefaId && t.tarefaId !== props.seguirTarefaId) && !(t.concluida && servicos.some((o) => !o.concluida && o.nivel === t.nivel && Math.hypot(o.x - t.x, o.z - t.z) < 3))) etiquetas.push({ id: `t${t.tarefaId}`, nivel: t.nivel, x: t.x, y: 2.05, z: t.z, segue: t.tarefaId, el: <span className="block min-w-[104px] whitespace-nowrap rounded-2xl bg-primary px-2 pb-1.5 pt-1 text-xs font-semibold text-primary-foreground"><span className="flex items-center gap-1.5">{t.concluida ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Wrench className="h-3.5 w-3.5" aria-hidden="true" />}{t.concluida ? "Concluído" : t.nome}</span><span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-white/30"><span className="block h-full rounded-full bg-white" style={{ width: `${Math.round(t.progresso * 100)}%` }} /></span></span> }); });
     if (medida) etiquetas.push({ id: "medida", nivel, x: medida.x, y: 1.3, z: medida.z, frente: true, el: <span className="bms-titulo mb-1 block whitespace-nowrap rounded-full bg-primary px-3.5 py-1 text-base font-semibold tabular-nums text-primary-foreground">{medida.t}</span> });
     if (constroi && ferr === "mao" && vista === "piso" && !arr.current && !previa && sel && sel.tipo !== "sala" && !(sel.tipo === "ativo" && folha)) {
       const an = selE ? { x: selE.x, z: selE.z } : ancoraDoItem(piso, sel), ab = sel.tipo === "abertura" ? piso.aberturas.find((a) => a.id === sel.id) : null, li = sel.tipo === "ligacao" ? piso.ligacoes.find((a) => a.id === sel.id) : null, pw = sel.tipo === "parede" ? piso.paredes.find((a) => a.id === sel.id) : null, pode = podeMexer(papel, sel, "mover");

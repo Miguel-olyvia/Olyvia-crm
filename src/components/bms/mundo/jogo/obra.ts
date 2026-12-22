@@ -23,6 +23,16 @@ export interface Espaco { id: string; nome: string; nivel: number; x: number; z:
 export interface Mapa { construcao: Construcao; equip: ReadonlyMap<string, Equip>; espacos: ReadonlyMap<string, Espaco>; semLugar: number }
 /** Onde fica um ativo no 3D, seja equipamento ou espaço. */
 export const sitioDoAtivo = (m: Mapa, id: string): Equip | Espaco | undefined => m.equip.get(id) ?? m.espacos.get(id);
+/** Onde fica quem fez check-in numa tarefa do edifício todo (sem ativo, ou com um que não está no desenho): a sala da entrada. */
+export function sitioDeEntrada(c: Construcao, quantos = 0): { nivel: number; x: number; z: number } | null {
+  const piso = [...c.pisos].filter((p) => p.salas.length).sort((a, b) => Math.abs(a.nivel) - Math.abs(b.nivel) || b.nivel - a.nivel)[0]; if (!piso) return null;
+  const porta = piso.aberturas.filter((b) => b.tipo === "porta").sort((p, q) => q.z - p.z)[0], area = (s: { larg: number; prof: number }) => s.larg * s.prof;
+  const longe = (s: { x: number; z: number; larg: number; prof: number }) => (porta ? Math.hypot(Math.max(s.x - porta.x, 0, porta.x - s.x - s.larg), Math.max(s.z - porta.z, 0, porta.z - s.z - s.prof)) : 0);
+  const s = [...piso.salas].sort((a, b) => Math.round((longe(a) - longe(b)) * 2) || area(b) - area(a))[0]!;
+  // dois técnicos na mesma sala não ficam um em cima do outro
+  const passo = Math.min(1, s.larg / 4), lado = quantos ? (quantos % 2 ? 1 : -1) * Math.ceil(quantos / 2) * passo : 0;
+  return { nivel: piso.nivel, x: Math.min(s.x + s.larg - 0.4, Math.max(s.x + 0.4, s.x + s.larg / 2 + lado)), z: s.z + s.prof / 2 };
+}
 
 /** Onde estavam, ao abrir, os equipamentos que ainda não têm posição gravada: enquanto se constrói não saltam de sítio. */
 export type Fixos = Readonly<Record<string, { x: number; z: number }>>;
