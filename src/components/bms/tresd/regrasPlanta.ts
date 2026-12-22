@@ -453,7 +453,7 @@ export function gerarPlanta(ativos: readonly AtivoPlanta[], opcoes: OpcoesPlanta
   }
   const colocar = (a: AtivoPlanta, auto: { x: number; z: number }) => {
     const forma = formaDoAtivo(a);
-    const idFino = idModeloDoAtivo(a);
+    const idFino = opcoes.construcao?.vistas?.[a.id] ?? idModeloDoAtivo(a);
     const fino = idFino ? modeloPorId(idFino) : undefined;
     const m = fino ?? MEDIDAS[forma as Exclude<Forma, "espaco">];
     const p = posFinal(a);

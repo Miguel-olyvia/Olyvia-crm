@@ -1,12 +1,13 @@
 // BMG Services, o Mundo: o que cada ferramenta faz à obra. Tudo puro (acoes.test.ts): recebe a obra e devolve a obra nova, ou diz
 // por palavras porque não deu.
 import {
-  LIMITES, encaixar, fecharSalas, medidasDaSala, mudarSala, nomeDoPiso, novaAbertura, novaLigacao, novaParede, novaSala, paredeMaisProxima, pisoDaConstrucao, pisoVazio, puxarSala, temConteudo,
+  LIMITES, cabeNoPiso, encaixar, encaixarAbertura, fecharSalas, lerMedidasDoVao, medidasDaSala, medidasDoVao, mudarSala, nomeDoPiso, novaAbertura, novaLigacao, novaParede, novaSala, paredeMaisProxima, pisoDaConstrucao, pisoVazio, puxarSala, temConteudo,
   type AberturaC, type IdAcab, type IdChao, type ItemRef, type PisoC, type Rot, type TelhadoC, type TipoAbertura, type TipoLigacao,
 } from "../../tresd/regrasConstrucao";
 import { pintarFace, pintarFachada, pintarSalaToda, type FaceParede } from "../../tresd/regrasAcabamentos";
 import { objetoPousado, textoDoBloqueio, type NaMao } from "../../tresd/regrasConstrutor";
 import { mobilarSala } from "../../tresd/regrasSalasProntas";
+import { comMedidas, usarAMedida } from "../../tresd/regrasAMedida";
 import type { IdCorObjeto } from "../../tresd/regrasVariantes";
 import { noPiso, ocupantesDe, pousar, type Mapa, type Obra } from "./obra";
 
@@ -74,6 +75,20 @@ export function pousarNaObra(o: Obra, m: Mapa, nivel: number, mao: NaMao, x: num
 export const mudarObjeto = (o: Obra, nivel: number, id: string, a: { x: number; z: number; rot: Rot }): Obra => noPiso(o, nivel, (p) => ({ ...p, objetos: p.objetos.map((q) => (q.id === id ? { ...q, x: a.x, z: a.z, rot: a.rot } : q)) }));
 export const mudarLigacao = (o: Obra, nivel: number, id: string, a: { x: number; z: number; rot: Rot }): Obra => noPiso(o, nivel, (p) => ({ ...p, ligacoes: p.ligacoes.map((q) => (q.id === id ? { ...q, x: a.x, z: a.z, rot: a.rot } : q)) }));
 export const corDoObjeto = (o: Obra, nivel: number, id: string, cor: IdCorObjeto | null): Obra => noPiso(o, nivel, (p) => ({ ...p, objetos: p.objetos.map((q) => { if (q.id !== id) return q; const { cor: _c, ...r } = q; return cor ? { ...r, cor } : r; }) }));
+/** Outro tamanho para um móvel: passa a ser uma peça à medida deste edifício. */
+export function tamanhoDoObjeto(o: Obra, m: Mapa, nivel: number, id: string, t: { larg: number; prof: number; alt: number }): Feito {
+  const p = pisoDaConstrucao(o.c, nivel), ob = p?.objetos.find((q) => q.id === id); if (!p || !ob) return { erro: "Este objeto já não está aqui." };
+  const u = usarAMedida(comMedidas(ob.modelo, o.c.modelos?.[ob.modelo], t)); if (!u) return { erro: "Esse tamanho não dá." };
+  if (!cabeNoPiso({ ...p, objetos: p.objetos.filter((q) => q.id !== id) }, u.id, ob.x, ob.z, ob.rot, { ocupantes: ocupantesDe(m, nivel) })) return { erro: "Com esse tamanho, não cabe aqui." };
+  const com = noPiso(o, nivel, (q) => ({ ...q, objetos: q.objetos.map((x) => (x.id === id ? { ...x, modelo: u.id } : x)) }));
+  return { obra: { ...com, c: { ...com.c, modelos: { ...com.c.modelos, [u.id]: u.a } } } };
+}
+/** Outra largura ou altura para uma porta ou janela. */
+export function tamanhoDoVao(o: Obra, nivel: number, id: string, t: { larg: number; base?: number; topo: number }): Feito {
+  const p = pisoDaConstrucao(o.c, nivel), a = p?.aberturas.find((q) => q.id === id); if (!p || !a) return { erro: "Já não está aqui." };
+  const { larg: _l, base: _b, topo: _t, ...resto } = a, m = lerMedidasDoVao(a.tipo, t), onde = encaixarAbertura(p, a.tipo, a.x, a.z, id, medidasDoVao({ tipo: a.tipo, ...m }).larg);
+  return onde ? { obra: noPiso(o, nivel, (q) => ({ ...q, aberturas: q.aberturas.map((x) => (x.id === id ? { ...resto, ...onde, ...m } : x)) })) } : { erro: "Não cabe nesta parede." };
+}
 export const puxarLado = (o: Obra, nivel: number, id: string, lado: 0 | 1 | 2 | 3, v: number): Obra => noPiso(o, nivel, (p) => puxarSala(p, id, lado, v));
 export const nomeDaSala = (o: Obra, nivel: number, id: string, nome: string): Obra => noPiso(o, nivel, (p) => mudarSala(p, id, { nome }));
 export const chaoDe = (o: Obra, nivel: number, id: string, chao: IdChao): Obra => noPiso(o, nivel, (p) => (p.salas.find((s) => s.id === id)?.chao === chao ? p : mudarSala(p, id, { chao })));

@@ -4,7 +4,12 @@ import { modeloPorId, type ModeloC, type PecaModelo } from "./catalogo";
 
 // ---------------------------------------------------------------------------------------------------------------- cores dos objetos
 
-export type IdCorObjeto = "grafite" | "branco" | "carvalho" | "nogueira" | "azul" | "verde" | "mostarda" | "coral" | "rosa" | "lilas";
+/** Uma cor qualquer: «#C49A63». */
+export type Hex = `#${string}`;
+export const eHex = (v: unknown): v is Hex => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+
+/** As cores da casa, ou outra qualquer. */
+export type IdCorObjeto = Hex | "grafite" | "branco" | "carvalho" | "nogueira" | "azul" | "verde" | "mostarda" | "coral" | "rosa" | "lilas";
 export const CORES_OBJETO: readonly { id: IdCorObjeto; nome: string; cor: string }[] = [
   { id: "grafite", nome: "Grafite", cor: "#3E434C" },
   { id: "branco", nome: "Branco", cor: "#F1EEE7" },
@@ -17,7 +22,8 @@ export const CORES_OBJETO: readonly { id: IdCorObjeto; nome: string; cor: string
   { id: "rosa", nome: "Rosa", cor: "#E6A9B6" },
   { id: "lilas", nome: "Lilás", cor: "#A795C8" },
 ];
-export const eCorObjeto = (v: unknown): v is IdCorObjeto => typeof v === "string" && CORES_OBJETO.some((c) => c.id === v);
+export const eCorObjeto = (v: unknown): v is IdCorObjeto => typeof v === "string" && (eHex(v) || CORES_OBJETO.some((c) => c.id === v));
+export const corDaVariante = (id: IdCorObjeto | null | undefined): string | undefined => (eHex(id) ? id : id ? CORES_OBJETO.find((c) => c.id === id)?.cor : undefined);
 
 /**
  * A cor principal de um modelo de peças: a das peças mate que ocupam mais volume (o tampo, o estofo, o corpo do armário). É essa que
@@ -48,7 +54,7 @@ export const corOriginal = (m: ModeloC): string => (m.glb ? "#D9D3C7" : corPrinc
 
 /** As peças de um modelo com a cor principal trocada (as outras ficam). Sem cor (ou desconhecida), as do modelo. */
 export function pecasComCor(m: ModeloC, cor: IdCorObjeto | null | undefined): readonly PecaModelo[] {
-  const nova = cor ? CORES_OBJETO.find((c) => c.id === cor)?.cor : undefined;
+  const nova = corDaVariante(cor);
   const principal = corPrincipal(m);
   if (!nova || !principal) return m.pecas ?? [];
   return (m.pecas ?? []).map((p) => ((!p.mat || p.mat === "mate") && p.cor.toLowerCase() === principal ? { ...p, cor: nova } : p));
@@ -56,13 +62,14 @@ export function pecasComCor(m: ModeloC, cor: IdCorObjeto | null | undefined): re
 
 // ---------------------------------------------------------------------------------------------------------------- portas e janelas
 
-export type EstiloPorta = "madeira" | "branca" | "vidro" | "metal";
+export type EstiloPorta = "madeira" | "branca" | "vidro" | "metal" | "aberta";
 export type EstiloJanela = "branca" | "preta" | "madeira" | "quadricula";
 export const ESTILOS_PORTA: readonly { id: EstiloPorta; nome: string; cor: string }[] = [
   { id: "madeira", nome: "Madeira", cor: "#D2A671" },
   { id: "branca", nome: "Branca", cor: "#F4F1EA" },
   { id: "vidro", nome: "Vidro", cor: "#A8D4F2" },
   { id: "metal", nome: "Corta-fogo", cor: "#8E969F" },
+  { id: "aberta", nome: "Passagem", cor: "#EFE8DA" },
 ];
 export const ESTILOS_JANELA: readonly { id: EstiloJanela; nome: string; cor: string }[] = [
   { id: "branca", nome: "Caixilho branco", cor: "#FBF9F4" },

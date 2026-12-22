@@ -60,8 +60,9 @@ function Janela({ edificioId, nome, negocioId, versao, substitui, semTabela, rel
   // a versão de quando a janela abriu: se outra pessoa guardar entretanto, a base recusa em vez de apagar o trabalho dela
   const [avisado, setAvisado] = useState(false), [versaoLida, setVersaoLida] = useState(versao), [jaHavia, setJaHavia] = useState(substitui);
   const ativos = useAtivos(edificioId), gerar = useGerarEdificio(), gravar = useGravarPlanta(), juntar = useJuntarVistos();
-  const vivo = useRef(true);
-  useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
+  const vivo = useRef(true), parar = useRef<AbortController | null>(null), [passo, setPasso] = useState<string | null>(null);
+  // quem desiste não paga o que ainda faltava ver
+  useEffect(() => { vivo.current = true; return () => { vivo.current = false; parar.current?.abort(); }; }, []);
   const feito = gerar.data, aTrabalhar = aPreparar != null || gerar.isPending, aGuardar = gravar.isPending || juntar.isPending;
   const [gravacoes, setGravacoes] = useState<Gravacao[]>([]), [comCliente, setComCliente] = useState(!!doCliente?.quantas), temImagens = ficheiros.length > 0 || gravacoes.length > 0 || comCliente;
   // um id por equipamento, já sabido antes de guardar: é por ele que o 3D sabe para onde cada um está virado
@@ -90,7 +91,8 @@ function Janela({ edificioId, nome, negocioId, versao, substitui, semTabela, rel
       const imagens = [...novas.imagens, ...espalhar(antigas, antigas.length, peso(novas.imagens))], n = novas.deFora + novas.imagens.length - imagens.length + (comCliente && doCliente ? doCliente.quantas : 0);
       if (!vivo.current) return;
       setDeFora(n); setAPreparar(null); ids.current.clear();
-      const r = await gerar.mutateAsync({ edificioId, imagens, notas: notas.trim() });
+      setPasso(null); parar.current = new AbortController();
+      const r = await gerar.mutateAsync({ edificioId, imagens, notas: notas.trim(), sinal: parar.current.signal, aoAndar: (t) => { if (vivo.current) setPasso(t); } });
       if (!vivo.current) return;
       if (r.cortadas) setDeFora(n + r.cortadas);
       const ja = (await ativos.refetch()).data ?? null;
@@ -119,8 +121,9 @@ function Janela({ edificioId, nome, negocioId, versao, substitui, semTabela, rel
   }
   // uma geração demora e custa: não se perde com um toque fora da janela
   const segura = (e: Event) => { if (aTrabalhar || aGuardar || (feito && !guardada) || gravacoes.length) e.preventDefault(); };
-  // o que se filmou só existe nesta janela: à primeira avisa, à segunda sai
-  const sair = () => { if (gravacoes.length && !guardada && !avisado) { setAvisado(true); return; } fechar(); };
+  // o que se filmou e o que se está a desenhar só existem nesta janela: à primeira avisa, à segunda sai
+  const perde = guardada ? null : aTrabalhar ? "O desenho ainda está a ser feito. Se saíres agora, perde-se o que já se pagou." : feito ? "O edifício ainda não está guardado. Se saíres agora, perde-se." : gravacoes.length ? "O que filmaste ainda não está guardado. Se saíres agora, perde-se." : null;
+  const sair = () => { if (perde && !avisado) { setAvisado(true); return; } fechar(); };
 
   if (escondida) return null;
   return (
@@ -132,12 +135,12 @@ function Janela({ edificioId, nome, negocioId, versao, substitui, semTabela, rel
         </div>
         <div className="min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto px-5 pb-5 pt-2 sm:px-6">
           {feito ? <Resultado nome={nome} feito={feito} ativos={ativos.data ?? null} deFora={deFora} escolhidos={escolhidos} aoEscolher={setEscolhidos} fechado={aGuardar} />
-            : aTrabalhar ? <ADesenhar texto={aPreparar ?? "O Claude está a medir as salas… pode levar três minutos."} />
+            : aTrabalhar ? <ADesenhar texto={aPreparar ?? passo ?? "O Claude está a medir as salas."} demora={aPreparar == null} />
               : <Escolher ficheiros={ficheiros} gravacoes={gravacoes} aoGravar={(g) => setGravacoes((a) => [...a, g])} aoTirarGravacao={(id) => setGravacoes((a) => a.filter((g) => g.id !== id))} aoEscolher={escolher} aoTirar={(f) => setFicheiros((a) => a.filter((x) => x !== f))} doCliente={comCliente ? doCliente!.quantas : 0} aoTirarCliente={() => setComCliente(false)} notas={notas} aoNotas={setNotas} />}
         </div>
         <div className="space-y-2 bg-card px-5 py-4 shadow-[0_-12px_28px_-18px_rgba(34,38,90,0.25)] sm:px-6">
           {erro ? <p role="alert" className="text-sm font-semibold text-destructive">{guardada ? `O edifício ficou guardado, mas os equipamentos não. ${erro}` : erro}</p> : null}
-          {avisado && !feito && gravacoes.length ? <p role="alert" className="text-sm font-semibold">O que filmaste ainda não está guardado. Se saíres agora, perde-se.</p> : null}
+          {avisado && perde ? <p role="alert" className="text-sm font-semibold">{perde}</p> : null}
           {feito && jaHavia && !guardada ? <p className="text-sm">Ao guardar, este fica no lugar do edifício que lá está. Os ativos não se perdem.</p> : null}
           {semTabela ? <p className="text-sm">Nesta base ainda não se pode guardar o 3D: falta correr o SQL da planta.</p> : null}
           <div className="flex flex-wrap items-center justify-end gap-2">
@@ -181,11 +184,12 @@ function Escolher({ gravacoes, aoGravar, aoTirarGravacao, ficheiros, aoEscolher,
   );
 }
 
-function ADesenhar({ texto }: { texto: string }) {
+function ADesenhar({ texto, demora }: { texto: string; demora: boolean }) {
   return (
     <div className="grid justify-items-center gap-5 py-10">
       <div aria-hidden className="grid grid-cols-3 gap-2">{Array.from({ length: 9 }, (_, i) => <span key={i} className="h-12 w-12 rounded-2xl bg-[hsl(var(--bms-lilas))] motion-safe:animate-pulse" style={{ animationDelay: `${((i * 5) % 9) * 140}ms` }} />)}</div>
-      <p role="status" className="max-w-xs text-center text-sm">{texto}</p>
+      <p role="status" className="max-w-xs text-balance break-words text-center font-semibold">{texto}</p>
+      {demora ? <p className="max-w-xs text-balance text-center text-sm text-muted-foreground">Pode levar cinco minutos: cada sala é vista de perto.</p> : null}
     </div>
   );
 }

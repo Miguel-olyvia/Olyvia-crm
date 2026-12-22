@@ -27,6 +27,8 @@ export class Chao {
     for (const o of ocupantes) tapa(o.x - o.larg / 2, o.z - o.prof / 2, o.x + o.larg / 2, o.z + o.prof / 2, 0.06);
     for (const l of p.ligacoes ?? []) { const r = pegadaDaLigacao(l); tapa(r.x0, r.z0, r.x1, r.z1, 0); }
     for (const m of rede.muros) if (m.y0 === 0) { const e = m.esp / 2; if (m.eixo === "x") tapa(m.de, m.c - e, m.ate, m.c + e); else tapa(m.c - e, m.de, m.c + e, m.ate); }
+    // uma montra até ao chão não tem parede por baixo, mas ninguém a atravessa
+    for (const v of rede.vaos) if (v.tipo === "janela" && v.base <= 0.02) { const l = v.larg / 2, e = v.esp / 2; if (v.eixo === "x") tapa(v.x - l, v.z - e, v.x + l, v.z + e); else tapa(v.x - e, v.z - l, v.x + e, v.z + l); }
     // a passagem de cada porta fica sempre aberta
     for (const v of rede.vaos) if (v.tipo === "porta") for (let d = -0.45; d <= 0.45; d += 0.1) { const c = v.eixo === "x" ? this.celula(v.x, v.z + d) : this.celula(v.x + d, v.z); if (c >= 0) this.livre[c] = 1; }
   }

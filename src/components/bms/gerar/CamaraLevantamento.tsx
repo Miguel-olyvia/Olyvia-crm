@@ -7,7 +7,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Camera, Check, DoorOpen, Minus, Plus, ScanLine, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ALT_MEDIDA, LARG_MEDIDA, cinzento, escolherMomentos, medir, relogio, type Medida } from "./momentos";
-import { comLegenda, jpegAte, type ImagemPronta } from "./imagens";
+import { MAX_GRANDE, comLegenda, jpegAte, type ImagemPronta } from "./imagens";
 import { FATIAS, NOMES_DIVISAO, conselho, contornos, eNovo, encher, fatiasVistas, legenda, nomeDaDivisao, rumoDaCamara, salaVista, viragem, volta, type Conselho, type Contornos, type Divisao } from "./regrasCamara";
 
 /** Há câmara ao vivo neste browser? Sem ela fica a escolha de ficheiros, como antes. */
@@ -19,7 +19,7 @@ export interface Gravacao { id: string; imagens: ImagemPronta[]; segundos: numbe
 // eslint-disable-next-line react-refresh/only-export-components
 export const resumoDaGravacao = (g: Gravacao): string => [...(g.segundos ? [relogio(g.segundos)] : []), g.imagens.length === 1 ? "1 imagem" : `${g.imagens.length} imagens`, g.divisoes === 1 ? "1 divisão" : `${g.divisoes} divisões`].join(" · ");
 
-const VERDE = "#4BFFA5", LADO = 1400, CADA_MEDIDA = 170, JANELA_BOA = 520, NO_MONTE = 150, FICAM_NO_MONTE = 100, MAX_JPEG = 210_000;
+const VERDE = "#4BFFA5", LADO = 1920, LADO_ENVIO = 1400, CADA_MEDIDA = 170, JANELA_BOA = 520, NO_MONTE = 150, FICAM_NO_MONTE = 100, MAX_JPEG = 210_000;
 interface Guardado extends Medida { t: number; rumo: number | null; divisao: Divisao; blob: Blob }
 type ComLicenca = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<"granted" | "denied"> };
 
@@ -177,7 +177,10 @@ export function CamaraLevantamento({ max, primeira = 1, pronta, fechar }: { max:
         c.width = b.width; c.height = b.height; c.getContext("2d")!.drawImage(b, 0, 0); b.close();
         // o nome da divisão pode ter sido dito depois
         const d = divisoes.find((x) => x.n === f.divisao.n) ?? f.divisao;
-        imagens.push({ origem: f.foto ? "foto" : "video", dados: jpegAte(comLegenda(c, legenda({ t: f.t, divisao: d, rumo: f.rumo, foto: f.foto }, inicio.current.hora)), 0.8, MAX_JPEG) });
+        // duas medidas: uma para a planta, com as imagens todas, e outra maior para ver cada sala de perto
+        const dito = legenda({ t: f.t, divisao: d, rumo: f.rumo, foto: f.foto }, inicio.current.hora), k = LADO_ENVIO / Math.max(c.width, c.height), p = document.createElement("canvas");
+        if (k < 1) { p.width = Math.round(c.width * k); p.height = Math.round(c.height * k); const g = p.getContext("2d")!; g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, p.width, p.height); }
+        imagens.push({ origem: f.foto ? "foto" : "video", dados: jpegAte(comLegenda(k < 1 ? p : c, dito), 0.8, MAX_JPEG), ...(k < 1 ? { grande: jpegAte(comLegenda(c, dito), 0.82, MAX_GRANDE) } : {}) });
       }
       if (vivo.current) pronta({ id: `${Date.now()}`, imagens, segundos: Math.round(filmado.current.total), ultima: divisoes[divisoes.length - 1]!.n, divisoes: new Set(ficam.map((f) => f.divisao.n)).size });
     } catch (e) { console.warn("[câmara] não se conseguiu preparar", e); if (vivo.current) { setErro("Não se conseguiu preparar as imagens. É concluir outra vez."); setFase("aberta"); } }
@@ -219,7 +222,7 @@ export function CamaraLevantamento({ max, primeira = 1, pronta, fechar }: { max:
                 <div className="mx-auto flex max-w-xl items-center gap-3">
                   {rumo != null ? <Volta vistas={vistas} rumo={rumo} completa={completa} /> : null}
                   <div className="min-w-0 flex-1">
-                    <p className="text-balance text-sm font-semibold leading-snug">{completa ? "Já se viu tudo aqui. Próxima divisão?" : rumo != null ? "Uma volta devagar, até o círculo ficar verde." : "Mostrar as quatro paredes, devagar."}</p>
+                    <p className="text-balance text-sm font-semibold leading-snug">{completa ? "Já se deu a volta. Falta alguma coisa de perto? Senão, próxima divisão." : rumo != null ? "Uma volta devagar, até o círculo ficar verde." : "Mostrar as quatro paredes, devagar."}</p>
                     <div className="-mx-1 mt-1 flex gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none]" role="group" aria-label="Em que divisão está">
                       <button type="button" onClick={() => setAEscolher(true)} className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-bold", completa || (!aqui.nome && !n) ? "bg-[#4BFFA5] text-[#06351F]" : "bg-white text-[#22265A]")}><DoorOpen aria-hidden="true" className="h-4 w-4" />{!aqui.nome && !n ? "Que sala é esta?" : "Outra divisão"}</button>
                       {(aqui.nome || n ? [aqui, ...divisoes.filter((d) => d !== aqui).reverse()] : []).map((d) => <button key={d.n} type="button" aria-pressed={d.n === atual} onClick={() => mudarDivisao(d)} className={cn("h-11 shrink-0 rounded-full px-4 text-sm font-semibold", d.n === atual ? "bg-white/30 ring-2 ring-white" : "bg-white/15")}>{nomeDaDivisao(d)}{d.piso ? `, piso ${d.piso}` : ""}</button>)}
@@ -262,7 +265,7 @@ function Convite({ erro, aAbrir, abrir, fechar }: { erro: string | null; aAbrir:
       <div className="w-full max-w-md space-y-6 text-center">
         <span aria-hidden="true" className="relative mx-auto grid h-28 w-28 place-items-center overflow-hidden rounded-[2rem] bg-white/10"><Camera className="h-12 w-12" /><span className="absolute inset-x-3 h-1 rounded-full bg-[#4BFFA5] shadow-[0_0_18px_4px_rgba(75,255,165,.55)] motion-safe:animate-bounce" /></span>
         <h2 className="text-balance text-2xl font-bold">Filmar a andar pelas salas</h2>
-        <ol className="space-y-2 text-left">{["Começar na entrada, com o telemóvel à altura dos olhos.", "Em cada sala, uma volta devagar, até o círculo ficar verde.", "Ao mudar de sala, tocar em «Outra divisão»."].map((t, i) => <li key={t} className="flex items-center gap-3 rounded-3xl bg-white/10 px-4 py-3 text-sm font-semibold"><span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#4BFFA5] text-[#06351F]">{i + 1}</span>{t}</li>)}</ol>
+        <ol className="space-y-2 text-left">{["Começar na entrada, com o telemóvel à altura dos olhos.", "Em cada sala, uma volta devagar, até o círculo ficar verde.", "Chegar perto do balcão, das vitrines e das prateleiras, e tirar uma fotografia.", "Ao mudar de sala, tocar em «Outra divisão»."].map((t, i) => <li key={t} className="flex items-center gap-3 rounded-3xl bg-white/10 px-4 py-3 text-sm font-semibold"><span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#4BFFA5] text-[#06351F]">{i + 1}</span>{t}</li>)}</ol>
         <p className="text-sm text-white/75">O vídeo não fica gravado: guardam-se só os melhores momentos, sem som.</p>
         {erro ? <p role="alert" className="rounded-3xl bg-white px-5 py-3 text-sm font-semibold text-[#8A1C22]">{erro}</p> : null}
         <div className="grid gap-2"><button type="button" autoFocus onClick={abrir} disabled={aAbrir} className="h-14 rounded-full bg-[#4BFFA5] px-6 text-base font-bold text-[#06351F] transition-transform active:scale-95 disabled:opacity-60">{aAbrir ? "A abrir a câmara…" : "Abrir a câmara"}</button><button type="button" onClick={fechar} className="h-12 rounded-full text-sm font-semibold text-white/85">Agora não</button></div>

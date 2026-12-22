@@ -14,7 +14,7 @@ export type MatPeca = "mate" | "metal" | "vidro" | "luz";
  * Uma peça de um modelo, com o centro em (x, z) a contar do centro do modelo e a BASE à altura y. Mede l (em x) por a (altura) por
  * p (em z), em metros. `ry` roda a peça à volta do eixo vertical, em graus.
  */
-export interface PecaModelo { f: FormaPeca; x: number; z: number; y: number; l: number; a: number; p: number; cor: string; ry?: number; mat?: MatPeca }
+export interface PecaModelo { f: FormaPeca; x: number; z: number; y: number; l: number; a: number; p: number; cor: string; ry?: number; /** A inclinação, em graus (o centro da peça não sai do sítio): deitada, encostada para trás. */ rx?: number; rz?: number; mat?: MatPeca }
 export type IdCategoria = "escritorio" | "convivio" | "wc" | "quarto" | "restauracao" | "comercio" | "saude" | "desporto" | "servico" | "tecnico" | "decoracao" | "exterior";
 export const CATEGORIAS: readonly { id: IdCategoria; nome: string }[] = [
   { id: "escritorio", nome: "Escritório" },
@@ -51,10 +51,15 @@ export interface ModeloC {
   glb?: string;
   /** Não aparece no catálogo (procurarModelos), mas continua a desenhar-se nas plantas que o têm (modeloPorId). */
   oculto?: boolean;
+  /** Numa peça à medida que nasceu de um modelo do catálogo, qual (regrasAMedida). */
+  base?: string;
   /** A altura da base acima do chão, em metros, nos que se penduram (só nos de ficheiro); `alt` conta do chão ao topo. */
   elev?: number;
   /** Multiplica o modelo em ficheiro, quando ele foi encolhido para caber na pegada antiga deste id (1 se não vier). */
   escalaGlb?: number;
+  /** Nas peças à medida: quanto estica em x, y e z, e a cor da parte principal. */
+  esticaGlb?: readonly [number, number, number];
+  corGlb?: string;
 }
 
 // ---------------------------------------------------------------------------------------------------------------- paleta e ajudantes
@@ -1505,7 +1510,10 @@ const MODELOS_PECAS: readonly ModeloC[] = [
  */
 export const MODELOS: readonly ModeloC[] = juntarModelosGlb(MODELOS_PECAS);
 const MODELO_POR_ID = new Map(MODELOS.map((m) => [m.id, m]));
-export const modeloPorId = (id: string): ModeloC | undefined => MODELO_POR_ID.get(id);
+/** As peças à medida dos edifícios abertos (regrasAMedida.ts). O id sai do conteúdo: nunca muda o desenho de um id. */
+const A_MEDIDA = new Map<string, ModeloC>();
+export const guardarModelo = (m: ModeloC): void => { if (!MODELO_POR_ID.has(m.id)) A_MEDIDA.set(m.id, m); };
+export const modeloPorId = (id: string): ModeloC | undefined => MODELO_POR_ID.get(id) ?? A_MEDIDA.get(id);
 
 const semAcentos = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
 

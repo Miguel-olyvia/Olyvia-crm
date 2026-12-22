@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { cabeNoPiso, modeloPorId, segmentosDoPiso, projetar, type PisoC } from "../tresd/regrasConstrucao";
+import { USOS } from "../tresd/regrasAMedida";
+import { CHAOS, PADROES } from "../tresd/regrasConstrucao";
+import { ESTILOS_JANELA, ESTILOS_PORTA } from "../tresd/regrasVariantes";
 import { ativosDoDesenho, comRotacoes, lerResposta, montarEdificio, type EdificioLido, type PisoLido, type SalaLida } from "./regrasGerado";
 import { alinhar, rotDoLado } from "./regrasPousar";
 import fonte from "../../../../supabase/functions/bmg-edificio-3d/index.ts?raw";
@@ -98,11 +101,22 @@ describe("guardar os equipamentos virados para onde se viram", () => {
 });
 
 describe("a função e a app falam a mesma língua", () => {
-  const ids = (nome: string) => (new RegExp(`const ${nome} = [\`"]([\\s\\S]*?)[\`"];`).exec(fonte)?.[1] ?? "").replace(/\([^)]*\)/g, "").split(/[,\n]/).map((t) => t.trim()).filter(Boolean);
-  it("todos os modelos que se pedem ao Claude existem no catálogo", () => {
-    const todos = [...ids("MOVEIS"), ...ids("EQUIPAMENTOS")];
-    expect(todos.length).toBeGreaterThan(100);
-    expect(todos.filter((i) => !modeloPorId(i))).toEqual([]);
+  const linhas = (/const MODELOS = `([\s\S]*?)`;/.exec(fonte)?.[1] ?? "").split(/,\s|\n/).map((t) => /^(\w+) ([\d.]+)x([\d.]+)x([\d.]+)(?:@([\d.]+))?$/.exec(t.trim()));
+  it("todos os modelos que se mostram ao Claude existem no catálogo, com as medidas certas", () => {
+    expect(linhas.length).toBeGreaterThan(150);
+    const maus = linhas.filter((l) => {
+      const m = l && modeloPorId(l[1]!), e = m?.elev ?? 0;
+      return !m || Math.abs(m.larg - +l![2]!) > 0.011 || Math.abs(m.prof - +l![3]!) > 0.011 || Math.abs(m.alt - e - +l![4]!) > 0.011 || Math.abs(e - +(l![5] ?? 0)) > 0.021;
+    });
+    expect(maus.map((l) => l?.[0])).toEqual([]);
+  });
+  const lista = (nome: string) => [...(new RegExp(`const ${nome} = \\[([^\\]]*)\\]`).exec(fonte)?.[1] ?? "").matchAll(/"(\w+)"/g)].map((x) => x[1]!);
+  it("os chãos, os acabamentos, os estilos e os usos são os da app", () => {
+    expect(lista("CHAOS").sort()).toEqual(CHAOS.map((c) => c.id).filter((c) => c !== "relva").sort());
+    expect(lista("PADROES").sort()).toEqual(PADROES.map((c) => c.id).sort());
+    expect(lista("PORTAS").sort()).toEqual(ESTILOS_PORTA.map((c) => c.id).sort());
+    expect(lista("JANELAS").sort()).toEqual(ESTILOS_JANELA.map((c) => c.id).sort());
+    expect(lista("USOS")).toEqual([...USOS]);
   });
   it("lê a resposta nova: janelas sem número e móveis estragados", () => {
     const r = lerResposta({ pisos: [{ nivel: 0, salas: [sala("a", "copa", 0, 0, 3, 3)], portas: [], janelas: [{ sala: "a", lado: "cima", x: 1, z: 0 }], equipamentos: [], moveis: [{ sala: "a", modelo: "sofa", x: "1", z: 0 }, { sala: "a", modelo: "sofa", x: 1, z: 1, virado: "cima" }] }] })!;

@@ -38,7 +38,7 @@ export const NIVEL_MAX = 60;
 export const COORD_MAX = 300;
 export const LADO_SALA_MIN = 1;
 export const LADO_SALA_MAX = 80;
-export const LIMITES = { pisos: 40, salas: 200, paredes: 400, aberturas: 400, objetos: 1500 } as const;
+export const LIMITES = { pisos: 40, salas: 200, paredes: 400, aberturas: 400, objetos: 1500, cores: 80 } as const;
 
 const arred = (v: number) => Math.round(v * 1000) / 1000 + 0; // «+ 0»: nunca devolve o zero negativo
 const entre = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
@@ -47,17 +47,25 @@ export const encaixar = (v: number, passo: number = GRELHA) => arred(entre(Math.
 
 // ---------------------------------------------------------------------------------------------------------------- tipos
 
-export type IdChao = "madeira" | "alcatifa" | "mosaico" | "cimento" | "azulejo" | "relva";
-export const CHAOS: readonly { id: IdChao; nome: string; cor: string }[] = [
+/** Um acabamento pode levar outra cor colada ao nome: «madeira#5A3A22». `partesDoAcab` separa os dois. */
+export const partesDoAcab = (id: string): { base: string; cor: Hex | null } => { const i = id.indexOf("#"), c = i < 0 ? null : id.slice(i); return { base: i < 0 ? id : id.slice(0, i), cor: eHex(c) ? c : null }; };
+export type IdChaoBase = "madeira" | "tabuas" | "alcatifa" | "mosaico" | "xadrez" | "hidraulico" | "cimento" | "granito" | "azulejo" | "relva";
+export type IdChao = IdChaoBase | `${IdChaoBase}${Hex}`;
+export const CHAOS: readonly { id: IdChaoBase; nome: string; cor: string }[] = [
   { id: "mosaico", nome: "Mosaico", cor: "#ECE8E0" },
   { id: "madeira", nome: "Madeira", cor: "#D8B98C" },
+  { id: "tabuas", nome: "Soalho", cor: "#C9A070" },
+  { id: "xadrez", nome: "Xadrez", cor: "#3B3E46" },
+  { id: "hidraulico", nome: "Hidráulico", cor: "#6F8FA8" },
+  { id: "granito", nome: "Granito", cor: "#C9C6C0" },
   { id: "alcatifa", nome: "Alcatifa", cor: "#B7C0CE" },
   { id: "cimento", nome: "Cimento", cor: "#BEBEB8" },
   { id: "azulejo", nome: "Azulejo", cor: "#CFE4E8" },
   { id: "relva", nome: "Relva", cor: "#A9CB9B" },
 ];
 export const CHAO_POR_OMISSAO: IdChao = "mosaico";
-export const corDoChao = (id: IdChao): string => CHAOS.find((c) => c.id === id)?.cor ?? CHAOS[0]!.cor;
+export const eChao = (v: unknown): v is IdChao => { if (typeof v !== "string") return false; const { base, cor } = partesDoAcab(v); return CHAOS.some((c) => c.id === base) && (cor != null || !v.includes("#")); };
+export const corDoChao = (id: IdChao): string => { const { base, cor } = partesDoAcab(id); return cor ?? CHAOS.find((c) => c.id === base)?.cor ?? CHAOS[0]!.cor; };
 
 export type Rot = 0 | 90 | 180 | 270;
 /** As cores de tinta das paredes de uma sala. */
@@ -76,7 +84,7 @@ export const TINTA_POR_OMISSAO: IdTinta = "branco";
 export const corDaTinta = (id: IdTinta | undefined): string => TINTAS.find((t) => t.id === id)?.cor ?? TINTAS[0]!.cor;
 
 /** Os acabamentos com desenho (papel de parede, tijolo, pedra...): além da cor, levam uma textura. */
-export type IdPadrao = "tijolo" | "pedra" | "madeira" | "riscas" | "flores" | "azulejo" | "betao" | "azulejo_pt" | "marmore";
+export type IdPadrao = "tijolo" | "pedra" | "madeira" | "riscas" | "flores" | "azulejo" | "metro" | "betao" | "azulejo_pt" | "marmore";
 export const PADROES: readonly { id: IdPadrao; nome: string; cor: string }[] = [
   { id: "tijolo", nome: "Tijolo", cor: "#B7664A" },
   { id: "pedra", nome: "Pedra", cor: "#B9B0A1" },
@@ -84,18 +92,19 @@ export const PADROES: readonly { id: IdPadrao; nome: string; cor: string }[] = [
   { id: "riscas", nome: "Papel às riscas", cor: "#C9D7EA" },
   { id: "flores", nome: "Papel com flores", cor: "#EFD9CF" },
   { id: "azulejo", nome: "Azulejo", cor: "#D4E6EC" },
+  { id: "metro", nome: "Azulejo metro", cor: "#F2F1EC" },
   { id: "betao", nome: "Betão", cor: "#B3B2AC" },
   // da coleção (fase D): ganham-se com conquistas (regrasColecao)
   { id: "azulejo_pt", nome: "Azulejo português", cor: "#2F5DA8" },
   { id: "marmore", nome: "Mármore", cor: "#ECE9E3" },
 ];
-/** O acabamento de uma face de parede: uma tinta lisa ou um padrão. */
-export type IdAcab = IdTinta | IdPadrao;
+/** O acabamento de uma face de parede: uma tinta lisa, um padrão, uma cor qualquer («#7A1F2B») ou um padrão com outra cor. */
+export type IdAcab = IdTinta | IdPadrao | Hex | `${IdPadrao}${Hex}`;
 export const ACABAMENTOS_PAREDE: readonly { id: IdAcab; nome: string; cor: string }[] = [...TINTAS, ...PADROES];
-export const ePadrao = (id: IdAcab | null | undefined): id is IdPadrao => PADROES.some((p) => p.id === id);
-export const eAcabamento = (v: unknown): v is IdAcab => ACABAMENTOS_PAREDE.some((a) => a.id === v);
-export const corDoAcabamento = (id: IdAcab | null | undefined): string => ACABAMENTOS_PAREDE.find((a) => a.id === id)?.cor ?? TINTAS[0]!.cor;
-export const nomeDoAcabamento = (id: IdAcab | null | undefined): string => ACABAMENTOS_PAREDE.find((a) => a.id === id)?.nome ?? "Branco";
+export const ePadrao = (id: IdAcab | null | undefined): boolean => !!id && PADROES.some((p) => p.id === partesDoAcab(id).base);
+export const eAcabamento = (v: unknown): v is IdAcab => typeof v === "string" && (eHex(v) || ACABAMENTOS_PAREDE.some((a) => a.id === v) || (partesDoAcab(v).cor != null && PADROES.some((p) => p.id === partesDoAcab(v).base)));
+export const corDoAcabamento = (id: IdAcab | null | undefined): string => { const p = id ? partesDoAcab(id) : null; return p?.cor ?? ACABAMENTOS_PAREDE.find((a) => a.id === p?.base)?.cor ?? TINTAS[0]!.cor; };
+export const nomeDoAcabamento = (id: IdAcab | null | undefined): string => { const p = id ? partesDoAcab(id) : null, n = ACABAMENTOS_PAREDE.find((a) => a.id === p?.base)?.nome; return p?.cor ? (n ? `${n}, outra cor` : "Outra cor") : n ?? "Branco"; };
 /** O acabamento de cada lado de uma sala (0 trás, 1 direita, 2 frente, 3 esquerda; null = o da sala ou o da fachada). */
 export type LadosAcab = readonly [IdAcab | null, IdAcab | null, IdAcab | null, IdAcab | null];
 /** A cor de fora das paredes, quando a fachada não tem acabamento. */
@@ -148,7 +157,11 @@ export interface ParedeC {
 export type TipoAbertura = "porta" | "janela";
 /** Uma porta ou uma janela: um ponto (o centro) em cima de uma parede. */
 /** Uma porta ou uma janela. `estilo`: o aspeto (regrasVariantes: madeira, vidro…; sem ele, o de omissão). */
-export interface AberturaC { id: string; tipo: TipoAbertura; x: number; z: number; estilo?: string }
+export interface AberturaC {
+  id: string; tipo: TipoAbertura; x: number; z: number; estilo?: string;
+  /** A largura, a altura a que começa e a altura a que acaba, quando não são as de sempre (montras, portas duplas, passagens). */
+  larg?: number; base?: number; topo?: number;
+}
 /** Um objeto do catálogo. `cor`: a variante de cor (regrasVariantes.CORES_OBJETO; sem ela, a do modelo). */
 export interface ObjetoC { id: string; modelo: string; x: number; z: number; rot: Rot; cor?: IdCorObjeto }
 /** O que liga um piso ao de cima: escada ou elevador. Fica no piso de BAIXO; no de cima abre um buraco no chão com a mesma pegada. */
@@ -167,6 +180,10 @@ export interface Construcao {
   pisos: PisoC[];
   /** A rotação de cada ativo (equipamento ou posto) pelo id; os que não estão aqui ficam a 0. */
   rotacoes?: Record<string, Rot>;
+  /** As peças à medida deste edifício, pelo id (regrasAMedida). */
+  modelos?: Record<string, AMedida>;
+  /** O aspeto próprio de um equipamento, pelo id do ativo: o id de uma peça à medida. */
+  vistas?: Record<string, string>;
   /** O telhado (sem ele, TELHADO_POR_OMISSAO). */
   telhado?: TelhadoC;
   /** O acabamento de fora de todas as paredes (sem ele, COR_FORA); cada face pode ter o seu (SalaC.fora). */
@@ -180,6 +197,15 @@ export interface Ret { x0: number; z0: number; x1: number; z1: number }
 export interface Ocupante { id: string; x: number; z: number; larg: number; prof: number }
 
 export const LARGURA_ABERTURA: Record<TipoAbertura, number> = { porta: 0.9, janela: 1.2 };
+/** O vão de verdade: a largura e entre que alturas abre. */
+export const medidasDoVao = (a: Pick<AberturaC, "tipo" | "larg" | "base" | "topo">): { larg: number; base: number; topo: number } =>
+  ({ larg: a.larg ?? LARGURA_ABERTURA[a.tipo], base: a.tipo === "porta" ? 0 : a.base ?? PEITORIL, topo: a.topo ?? ALT_PORTA });
+/** As medidas de um vão lidas de fora: só ficam as que mudam alguma coisa, dentro do que uma parede aguenta. */
+export function lerMedidasDoVao(tipo: TipoAbertura, o: { larg?: unknown; base?: unknown; topo?: unknown }): Pick<AberturaC, "larg" | "base" | "topo"> {
+  const n = (v: unknown, a: number, b: number) => (typeof v === "number" && Number.isFinite(v) ? arred(entre(v, a, b)) : null);
+  const larg = n(o.larg, 0.4, 14), base = tipo === "janela" ? n(o.base, 0, 2.3) : null, topo = n(o.topo, Math.max(tipo === "porta" ? 1.8 : 0.5, (base ?? (tipo === "janela" ? PEITORIL : 0)) + 0.3), 2.8);
+  return { ...(larg != null && larg !== LARGURA_ABERTURA[tipo] ? { larg } : {}), ...(base != null && base !== PEITORIL ? { base } : {}), ...(topo != null && topo !== ALT_PORTA ? { topo } : {}) };
+}
 
 export type TipoItem = "sala" | "parede" | "abertura" | "objeto" | "ativo" | "ligacao";
 export interface ItemRef { tipo: TipoItem; id: string }
@@ -196,7 +222,8 @@ export function novoId(prefixo: string): string {
 
 export * from "./catalogo";
 import { modeloPorId } from "./catalogo";
-import { eCorObjeto, estiloLido, type IdCorObjeto } from "./regrasVariantes";
+import { eCorObjeto, eHex, estiloLido, type Hex, type IdCorObjeto } from "./regrasVariantes";
+import { eAMedida, lerModelos, type AMedida } from "./regrasAMedida";
 
 /** A pegada do objeto no chão, já rodado. */
 export function pegadaDoObjeto(o: Pick<ObjetoC, "modelo" | "rot">): { larg: number; prof: number; alt: number } {
@@ -343,10 +370,10 @@ const EM_CIMA = 0.15;
  * Onde fica uma porta ou janela posta perto de (x, z): em cima da parede mais próxima, de 25 em 25 cm ao longo dela, inteira dentro
  * da parede e sem pisar outra abertura. null = não há parede perto, a parede é curta de mais ou o sítio está ocupado.
  */
-export function encaixarAbertura(p: PisoC, tipo: TipoAbertura, x: number, z: number, ignorarId?: string): { x: number; z: number } | null {
+export function encaixarAbertura(p: PisoC, tipo: TipoAbertura, x: number, z: number, ignorarId?: string, largura?: number): { x: number; z: number } | null {
   const perto = paredeMaisProxima(p, x, z);
   if (!perto) return null;
-  const larg = LARGURA_ABERTURA[tipo];
+  const larg = largura ?? medidasDoVao(p.aberturas.find((a) => a.id === ignorarId) ?? { tipo }).larg;
   const folga = larg / 2 + 0.1;
   if (perto.comp < larg + 0.2) return null;
   const s = entre(Math.round(perto.s / GRELHA_FINA) * GRELHA_FINA, folga, perto.comp - folga);
@@ -354,7 +381,7 @@ export function encaixarAbertura(p: PisoC, tipo: TipoAbertura, x: number, z: num
   const px = arred(seg.x1 + ((seg.x2 - seg.x1) / comp) * s), pz = arred(seg.z1 + ((seg.z2 - seg.z1) / comp) * s);
   for (const a of p.aberturas) {
     if (a.id === ignorarId) continue;
-    if (Math.hypot(a.x - px, a.z - pz) < (LARGURA_ABERTURA[a.tipo] + larg) / 2) return null;
+    if (Math.hypot(a.x - px, a.z - pz) < (medidasDoVao(a).larg + larg) / 2) return null;
   }
   return { x: px, z: pz };
 }
@@ -384,7 +411,7 @@ export function pecasDaParede(seg: Pick<Segmento, "x1" | "z1" | "x2" | "z2">, ab
   const cortes = aberturas
     .map((a) => ({ a, r: projetar(seg, a.x, a.z) }))
     .filter(({ r }) => r.dist <= EM_CIMA && r.s > 0.01 && r.s < comp - 0.01)
-    .map(({ a, r }) => ({ tipo: a.tipo, de: Math.max(0, r.s - LARGURA_ABERTURA[a.tipo] / 2), ate: Math.min(comp, r.s + LARGURA_ABERTURA[a.tipo] / 2) }))
+    .map(({ a, r }) => ({ tipo: a.tipo, m: medidasDoVao(a), de: Math.max(0, r.s - medidasDoVao(a).larg / 2), ate: Math.min(comp, r.s + medidasDoVao(a).larg / 2) }))
     .sort((p, q) => p.de - q.de);
   const out: PecaParede[] = [];
   const troco = (de: number, ate: number, tipo: PecaParede["tipo"], y0: number, h: number, esp: number) => {
@@ -398,16 +425,16 @@ export function pecasDaParede(seg: Pick<Segmento, "x1" | "z1" | "x2" | "z2">, ab
     if (c.ate <= de) continue;
     troco(cursor, de, "parede", 0, alt, ESP_PAREDE);
     // numa parede alta, o vão acaba à altura da porta e por cima fica o lintel; numa parede baixa não há lintel (troco ignora h ≤ 0)
-    const topo = Math.min(alt, ALT_PORTA);
+    const topo = Math.min(alt, c.m.topo);
     if (c.tipo === "janela") {
-      troco(de, c.ate, "parede", 0, Math.min(PEITORIL, alt), ESP_PAREDE);
-      troco(de, c.ate, "vidro", PEITORIL, arred(topo - PEITORIL), 0.04);
+      troco(de, c.ate, "parede", 0, Math.min(c.m.base, alt), ESP_PAREDE);
+      troco(de, c.ate, "vidro", c.m.base, arred(topo - c.m.base), 0.04);
     } else if (topo > 0) {
       // a folha: presa no início do vão e aberta 70 graus para um dos lados
       const larg = c.ate - de, a2 = angulo + (70 * Math.PI) / 180;
       out.push({ tipo: "folha", x: arred(seg.x1 + ux * de + (Math.cos(a2) * larg) / 2), z: arred(seg.z1 + uz * de + (Math.sin(a2) * larg) / 2), comp: arred(larg), angulo: a2, y0: 0, alt: topo, esp: 0.05 });
     }
-    troco(de, c.ate, "parede", ALT_PORTA, arred(alt - ALT_PORTA), ESP_PAREDE);
+    troco(de, c.ate, "parede", c.m.topo, arred(alt - c.m.topo), ESP_PAREDE);
     cursor = c.ate;
   }
   troco(cursor, comp, "parede", 0, alt, ESP_PAREDE);
@@ -561,11 +588,11 @@ function tirarContorno(paredes: readonly ParedeC[], s: Pick<SalaC, "x" | "z" | "
   return out;
 }
 
-export function novaAbertura(p: PisoC, tipo: TipoAbertura, x: number, z: number, estilo?: string | null): AberturaC | null {
+export function novaAbertura(p: PisoC, tipo: TipoAbertura, x: number, z: number, estilo?: string | null, medidas: { larg?: number; base?: number; topo?: number } = {}): AberturaC | null {
   if (p.aberturas.length >= LIMITES.aberturas) return null;
-  const onde = encaixarAbertura(p, tipo, x, z);
+  const m = lerMedidasDoVao(tipo, medidas), onde = encaixarAbertura(p, tipo, x, z, undefined, m.larg);
   const e = estiloLido(tipo, estilo);
-  return onde ? { id: novoId("a"), tipo, ...onde, ...(e ? { estilo: e } : {}) } : null;
+  return onde ? { id: novoId("a"), tipo, ...onde, ...(e ? { estilo: e } : {}), ...m } : null;
 }
 
 export function novoObjeto(p: PisoC, modelo: string, x: number, z: number, rot: Rot): ObjetoC | null {
@@ -738,6 +765,8 @@ export function raioNaCaixa(r: Raio, cxm: number, czm: number, larg: number, pro
 export function alvosDosObjetos(p: PisoC): CaixaAlvo[] {
   return p.objetos.map((o) => {
     const f = pegadaDoObjeto(o);
+    // o que está em cima de um balcão ou no teto toca-se onde está, e não no que fica por baixo
+    if (eAMedida(o.modelo)) { const y = modeloPorId(o.modelo)?.elev ?? 0; if (y > 0.3) return { ref: { tipo: "objeto" as const, id: o.id }, x: o.x, z: o.z, larg: Math.max(0.25, f.larg), prof: Math.max(0.25, f.prof), alt: Math.max(0.2, f.alt - y), y }; }
     return { ref: { tipo: "objeto" as const, id: o.id }, x: o.x, z: o.z, larg: Math.max(0.7, f.larg), prof: Math.max(0.7, f.prof), alt: Math.max(0.5, f.alt) };
   });
 }
@@ -858,6 +887,13 @@ function lerRotacoes(v: unknown): Record<string, Rot> | null {
   return n ? out : null;
 }
 
+/** O aspeto próprio dos equipamentos (id do ativo → peça à medida). */
+function lerVistas(v: unknown, certo: ReadonlyMap<string, string>): Record<string, string> | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const l = Object.entries(v as Record<string, unknown>).slice(0, MAX_ROTACOES).flatMap(([k, m]) => { const id = typeof m === "string" ? certo.get(m) : undefined; return id && texto(k, 40) && !(k in Object.prototype) ? [[k, id] as const] : []; });
+  return l.length ? Object.fromEntries(l) : null;
+}
+
 const acabLido = (v: unknown): IdAcab | null => (eAcabamento(v) ? v : null);
 /** Os acabamentos dos quatro lados de uma sala, lidos da base (null = nenhum lado tem acabamento próprio). */
 function lerLados(v: unknown): LadosAcab | null {
@@ -876,7 +912,9 @@ function lerTelhado(v: unknown): TelhadoC | null {
 export function lerConstrucao(json: unknown): Construcao | null {
   if (!json || typeof json !== "object" || (json as { v?: unknown }).v !== VERSAO_CONSTRUCAO) return null;
   const pisos: PisoC[] = [];
-  const vistos = new Set<number>();
+  const vistos = new Set<number>(), { modelos, certo } = lerModelos((json as { modelos?: unknown }).modelos), usados = new Set<string>(), cores = new Set<string>();
+  // cada cor é uma forma a mais para o computador guardar: há um limite, e o que passa fica com a cor de origem
+  const corLida = (v: unknown): IdCorObjeto | null => { if (!eCorObjeto(v)) return null; if (!cores.has(v)) { if (cores.size >= LIMITES.cores) return null; cores.add(v); } return v; };
   for (const bruto of lista((json as { pisos?: unknown }).pisos, LIMITES.pisos)) {
     const nivel = bruto.nivel;
     if (!nivelValido(nivel) || vistos.has(nivel)) continue;
@@ -896,7 +934,7 @@ export function lerConstrucao(json: unknown): Construcao | null {
       const dentro = lerLados(s.dentro), fora = lerLados(s.fora);
       piso.salas.push({
         id: i, nome: (texto(s.nome, 200) ?? "Sala").slice(0, 60), x, z, larg: Math.min(larg, LADO_SALA_MAX), prof: Math.min(prof, LADO_SALA_MAX),
-        chao: CHAOS.some((c) => c.id === s.chao) ? (s.chao as IdChao) : CHAO_POR_OMISSAO, ativoId,
+        chao: eChao(s.chao) ? s.chao : CHAO_POR_OMISSAO, ativoId,
         ...(TINTAS.some((t) => t.id === s.tinta) ? { tinta: s.tinta as IdTinta } : {}),
         ...(dentro ? { dentro } : {}),
         ...(fora ? { fora } : {}),
@@ -912,12 +950,14 @@ export function lerConstrucao(json: unknown): Construcao | null {
       const i = id(a.id), x = num(a.x), z = num(a.z);
       if (!i || x == null || z == null || (a.tipo !== "porta" && a.tipo !== "janela")) continue;
       const estilo = estiloLido(a.tipo, a.estilo);
-      piso.aberturas.push({ id: i, tipo: a.tipo, x, z, ...(estilo ? { estilo } : {}) });
+      piso.aberturas.push({ id: i, tipo: a.tipo, x, z, ...(estilo ? { estilo } : {}), ...lerMedidasDoVao(a.tipo, a) });
     }
     for (const o of lista(bruto.objetos, LIMITES.objetos)) {
-      const i = id(o.id), x = num(o.x), z = num(o.z), modelo = texto(o.modelo, 40);
+      const i = id(o.id), x = num(o.x), z = num(o.z), lido = texto(o.modelo, 40), modelo = lido && eAMedida(lido) ? certo.get(lido) : lido;
       if (!i || x == null || z == null || !modelo || !modeloPorId(modelo)) continue;
-      piso.objetos.push({ id: i, modelo, x, z, rot: rotLida(o.rot), ...(eCorObjeto(o.cor) ? { cor: o.cor } : {}) });
+      usados.add(modelo);
+      const cor = corLida(o.cor);
+      piso.objetos.push({ id: i, modelo, x, z, rot: rotLida(o.rot), ...(cor ? { cor } : {}) });
     }
     for (const l of lista(bruto.ligacoes, MAX_LIGACOES)) {
       const i = id(l.id), x = num(l.x), z = num(l.z);
@@ -930,10 +970,14 @@ export function lerConstrucao(json: unknown): Construcao | null {
   }
   if (!pisos.length) return null;
   const rotacoes = lerRotacoes((json as { rotacoes?: unknown }).rotacoes);
+  const vistas = lerVistas((json as { vistas?: unknown }).vistas, certo);
+  Object.values(vistas ?? {}).forEach((id) => usados.add(id));
+  // só ficam as peças que ainda estão em algum lado
+  const ficam = Object.fromEntries(Object.entries(modelos).filter(([id]) => usados.has(id)));
   const telhado = lerTelhado((json as { telhado?: unknown }).telhado), fachada = acabLido((json as { fachada?: unknown }).fachada);
   const tema = TEMAS.find((t) => t.id === (json as { tema?: unknown }).tema)?.id ?? null;
   return {
-    v: VERSAO_CONSTRUCAO, pisos: ordenar(pisos), ...(rotacoes ? { rotacoes } : {}), ...(telhado ? { telhado } : {}), ...(fachada ? { fachada } : {}),
+    v: VERSAO_CONSTRUCAO, pisos: ordenar(pisos), ...(rotacoes ? { rotacoes } : {}), ...(Object.keys(ficam).length ? { modelos: ficam } : {}), ...(vistas ? { vistas } : {}), ...(telhado ? { telhado } : {}), ...(fachada ? { fachada } : {}),
     ...(tema ? { tema } : {}),
   };
 }

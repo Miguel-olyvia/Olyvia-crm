@@ -4,7 +4,7 @@
 // o modelo da forma.
 // As regras leem-se por ordem: as mais específicas primeiro («bomba de calor» antes de «bomba», «unidade exterior» antes de «AVAC»).
 
-import { MODELOS } from "./catalogo";
+import { MODELOS, modeloPorId } from "./catalogo";
 
 const semAcentos = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
@@ -68,7 +68,10 @@ const CATEGORIA_DO_MODELO: Readonly<Record<string, string>> = {
   bastidor_servidores: "Informática", router: "Informática",
   desfibrilhador: "Saúde e emergência", primeiros_socorros: "Saúde e emergência",
 };
-export function categoriaDoModelo(id: string): string | null {
+/** O modelo do catálogo de onde nasceu uma peça à medida, ou ele próprio. */
+const doCatalogo = (id: string): string => modeloPorId(id)?.base ?? id;
+export function categoriaDoModelo(modelo: string): string | null {
+  const id = doCatalogo(modelo);
   return Object.prototype.hasOwnProperty.call(CATEGORIA_DO_MODELO, id) ? CATEGORIA_DO_MODELO[id] : null;
 }
 
@@ -86,7 +89,8 @@ const CATEGORIA_DO_OBJETO: Readonly<Record<string, string>> = {
   portico: "Segurança e acessos", passadeira_corrida: "Ginásio", bicicleta_estatica: "Ginásio", empilhador: "Armazém", bastidor: "Informática",
 };
 /** A categoria com que um objeto do desenho se regista como ativo; `null` se não faz sentido registá-lo. */
-export function categoriaRegistavel(id: string): string | null {
+export function categoriaRegistavel(modelo: string): string | null {
+  const id = doCatalogo(modelo);
   return categoriaDoModelo(id) ?? (Object.prototype.hasOwnProperty.call(CATEGORIA_DO_OBJETO, id) ? CATEGORIA_DO_OBJETO[id]! : null);
 }
 

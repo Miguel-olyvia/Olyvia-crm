@@ -1,7 +1,7 @@
 // Pôr as coisas onde o Claude as viu (22/12/2026): alinhar as paredes lidas, e pousar equipamentos e móveis no sítio deles, a caber e
 // sem atravessar paredes nem portas. Regras puras, com testes; quem monta o edifício é regrasGerado.ts.
 import {
-  ESP_PAREDE, GRELHA_FINA, LARGURA_ABERTURA, LIMITES, cabeNoPiso, eAssento, eMesa, encostarObjeto, modeloPorId, novoObjeto, pegadaDoObjeto, sentarJunto,
+  ESP_PAREDE, GRELHA_FINA, LIMITES, cabeNoPiso, eAssento, eMesa, encostarObjeto, medidasDoVao, modeloPorId, novoObjeto, pegadaDoObjeto, sentarJunto,
   type Ocupante, type PisoC, type Ret, type Rot,
 } from "../tresd/regrasConstrucao";
 
@@ -36,8 +36,8 @@ export function pontoNaSala(lida: { x: number; z: number; larg: number; prof: nu
 const tapaPorta = (p: PisoC, modelo: string, x: number, z: number, rot: Rot): boolean => {
   const m = modeloPorId(modelo);
   if (!m || m.tapete || eAssento(modelo)) return false;
-  const f = pegadaDoObjeto({ modelo, rot }), meia = LARGURA_ABERTURA.porta / 2;
-  return p.aberturas.some((a) => a.tipo === "porta" && Math.abs(a.x - x) < f.larg / 2 + meia - 0.05 && Math.abs(a.z - z) < f.prof / 2 + meia - 0.05);
+  const f = pegadaDoObjeto({ modelo, rot });
+  return p.aberturas.some((a) => a.tipo === "porta" && Math.abs(a.x - x) < f.larg / 2 + medidasDoVao(a).larg / 2 - 0.05 && Math.abs(a.z - z) < f.prof / 2 + medidasDoVao(a).larg / 2 - 0.05);
 };
 
 /** Os desvios a experimentar, do mais perto para o mais longe (até `max` metros). */
@@ -68,17 +68,57 @@ export function pousar(p: PisoC, sala: Ret, modelo: string, x: number, z: number
   return null;
 }
 
-export interface MovelNaSala { modelo: string; x: number; z: number; rot: Rot; sala: Ret }
-/** Pousa os móveis que se viram: primeiro os que encostam, as mesas e o resto; as cadeiras no fim, à mesa. Devolve quantos não couberam. */
-export function pousarMoveis(p: PisoC, moveis: readonly MovelNaSala[], ocupados: readonly Ocupante[]): { p: PisoC; faltaram: number } {
-  const ordem = (m: MovelNaSala) => (eAssento(m.modelo) ? 3 : modeloPorId(m.modelo)?.encosto ? 0 : eMesa(m.modelo) ? 1 : 2);
+/** Quanto da pegada de uma coisa fica por cima das que já lá estão (0 a 1). */
+function porCima(p: PisoC, modelo: string, x: number, z: number, rot: Rot, ocupados: readonly Ocupante[]): number {
+  const f = pegadaDoObjeto({ modelo, rot }), senta = eAssento(modelo);
+  const outras = [...p.objetos.filter((o) => !modeloPorId(o.modelo)?.tapete && !(senta && eMesa(o.modelo)) && !(eMesa(modelo) && eAssento(o.modelo))).map((o) => ({ x: o.x, z: o.z, ...pegadaDoObjeto(o) })), ...ocupados];
+  return outras.reduce((t, o) => t + Math.max(0, Math.min(x + f.larg / 2, o.x + o.larg / 2) - Math.max(x - f.larg / 2, o.x - o.larg / 2)) * Math.max(0, Math.min(z + f.prof / 2, o.z + o.prof / 2) - Math.max(z - f.prof / 2, o.z - o.prof / 2)), 0) / Math.max(0.01, f.larg * f.prof);
+}
+/** Até onde uma coisa vista de perto pode tocar na do lado: as medidas a olho falham por uns centímetros, e ela está mesmo lá. */
+const TOCA = 0.35;
+/** Onde fica uma coisa que se viu com o tamanho certo: onde se viu, encostada se é de encostar, dentro da sala. */
+function pousarExato(p: PisoC, m: MovelNaSala, ocupados: readonly Ocupante[]): { x: number; z: number; rot: Rot } | null {
+  const md = modeloPorId(m.modelo);
+  if (!md) return null;
+  const dentro = (x: number, z: number, rot: Rot) => {
+    const f = pegadaDoObjeto({ modelo: m.modelo, rot }), eixo = (v: number, a: number, b: number, l: number) => { const meia = l / 2 + ESP_PAREDE / 2; return b - a < 2 * meia ? (a + b) / 2 : Math.min(b - meia, Math.max(a + meia, v)); };
+    return { x: arred(eixo(x, m.sala.x0, m.sala.x1, f.larg)), z: arred(eixo(z, m.sala.z0, m.sala.z1, f.prof)), rot };
+  };
+  const e = md.encosto ? encostarObjeto(p, m.modelo, m.x, m.z, m.rot) : null;
+  // encosta-se à parede por trás dela, não à do lado
+  const c = e?.encostado && e.rot === m.rot ? dentro(e.x, e.z, e.rot) : dentro(m.x, m.z, m.rot);
+  if (md.tapete) return c;
+  const paredes = { ...p, objetos: [] }, cabe = cabeNoPiso(paredes, m.modelo, c.x, c.z, c.rot) && !tapaPorta(p, m.modelo, c.x, c.z, c.rot);
+  if (cabe && cabeNoPiso(p, m.modelo, c.x, c.z, c.rot, { ocupantes: ocupados })) return c;
+  const perto = pousar(p, m.sala, m.modelo, c.x, c.z, c.rot, ocupados);
+  if (perto && Math.hypot(perto.x - c.x, perto.z - c.z) <= 0.4) return perto;
+  return cabe && porCima(p, m.modelo, c.x, c.z, c.rot, ocupados) <= TOCA ? c : perto;
+}
+
+export interface MovelNaSala { modelo: string; x: number; z: number; rot: Rot; sala: Ret; /** Viu-se de perto, com o tamanho certo. */ exato?: boolean }
+/**
+ * Pousa os móveis que se viram: primeiro os que encostam, as mesas e o resto; depois as cadeiras, à mesa; no fim, o que está em cima
+ * dos outros. Devolve quantos não couberam e quanto se desviou o que estava num ponto (o que está em cima vai atrás).
+ */
+export function pousarMoveis(p: PisoC, moveis: readonly MovelNaSala[], ocupados: readonly Ocupante[]): { p: PisoC; faltaram: number; desvio: (x: number, z: number) => { x: number; z: number } } {
+  const ordem = (m: MovelNaSala) => (m.exato && modeloPorId(m.modelo)?.tapete ? 4 : eAssento(m.modelo) ? 3 : modeloPorId(m.modelo)?.encosto ? 0 : eMesa(m.modelo) ? 1 : 2);
+  const mexidos: { x0: number; z0: number; x1: number; z1: number; dx: number; dz: number }[] = [];
+  const desvio = (x: number, z: number) => { const h = mexidos.find((q) => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1); return { x: h?.dx ?? 0, z: h?.dz ?? 0 }; };
   let faltaram = 0;
   for (const m of [...moveis].sort((a, b) => ordem(a) - ordem(b))) {
     if (p.objetos.length >= LIMITES.objetos) { faltaram++; continue; }
+    if (m.exato) {
+      const f = pegadaDoObjeto(m), solto = !!modeloPorId(m.modelo)?.tapete, d = solto ? desvio(m.x, m.z) : { x: 0, z: 0 }, s = eAssento(m.modelo) ? sentarJunto(p, m.modelo, m.x, m.z) : null;
+      const q = s && s.rot === m.rot && Math.hypot(s.x - m.x, s.z - m.z) < 0.45 && cabeNoPiso(p, m.modelo, s.x, s.z, s.rot, { ocupantes: ocupados }) ? s : pousarExato(p, { ...m, x: m.x + d.x, z: m.z + d.z }, ocupados), o = q ? novoObjeto(p, m.modelo, q.x, q.z, q.rot) : null;
+      if (!o || !q) { faltaram++; continue; }
+      p = { ...p, objetos: [...p.objetos, { ...o, x: arred(q.x), z: arred(q.z) }] };
+      if (!solto) mexidos.push({ x0: m.x - f.larg / 2, x1: m.x + f.larg / 2, z0: m.z - f.prof / 2, z1: m.z + f.prof / 2, dx: q.x - m.x, dz: q.z - m.z });
+      continue;
+    }
     const mesa = sentarJunto(p, m.modelo, m.x, m.z), onde = mesa && cabeNoPiso(p, m.modelo, mesa.x, mesa.z, mesa.rot, { ocupantes: ocupados }) ? mesa : pousar(p, m.sala, m.modelo, m.x, m.z, m.rot, ocupados);
     const o = onde ? novoObjeto(p, m.modelo, onde.x, onde.z, onde.rot) : null;
     // novoObjeto põe na grelha; o sítio encostado à parede ou à mesa é mais certo do que ela
     if (o && onde) p = { ...p, objetos: [...p.objetos, { ...o, x: onde.x, z: onde.z }] }; else faltaram++;
   }
-  return { p, faltaram };
+  return { p, faltaram, desvio };
 }

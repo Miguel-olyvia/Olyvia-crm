@@ -4,7 +4,9 @@ import { escolherParaDesenho } from "../percurso/regrasVias";
 import { ALT_MEDIDA, LARG_MEDIDA, cinzento, escolherMomentos, espreitar, medir, relogio, type Momento } from "./momentos";
 
 export type Origem = "planta" | "foto" | "video";
-export interface ImagemPronta { origem: Origem; dados: string }
+/** `grande`: a mesma imagem com mais pormenor, para ver cada sala de perto (fica só nesta janela). */
+export interface ImagemPronta { origem: Origem; dados: string; grande?: string }
+export const LADO_GRANDE = 2000, MAX_GRANDE = 460_000;
 /** O que o cliente manda de cada vez pelo portal (a base não aceita mais). */
 export const MAX_IMAGENS = 20;
 /** O que segue para um desenho. */
@@ -68,10 +70,12 @@ export function comLegenda(c: HTMLCanvasElement, texto: string): HTMLCanvasEleme
   return f;
 }
 
-async function daFoto(f: File, lado: number, max: number): Promise<string> {
+type DuasMedidas = Pick<ImagemPronta, "dados" | "grande">;
+async function daFoto(f: File, lado: number, max: number): Promise<DuasMedidas> {
   let b: ImageBitmap;
   try { b = await createImageBitmap(f); } catch { throw new Error(`«${f.name}» não abre neste browser. Em JPG já deve abrir.`); }
-  try { const { c, g } = tela(b.width, b.height, lado); g.drawImage(b, 0, 0, c.width, c.height); return jpegAte(c, QUALIDADE, max); } finally { b.close(); }
+  const em = (l: number, limite: number) => { const { c, g } = tela(b.width, b.height, l); g.drawImage(b, 0, 0, c.width, c.height); return jpegAte(c, QUALIDADE, limite); };
+  try { return { dados: em(lado, max), ...(Math.max(b.width, b.height) > lado && lado < LADO_GRANDE ? { grande: em(LADO_GRANDE, MAX_GRANDE) } : {}) }; } finally { b.close(); }
 }
 
 type PaginaPdf = { getViewport(o: { scale: number }): { width: number; height: number }; render(o: { canvasContext: CanvasRenderingContext2D; viewport: unknown }): { promise: Promise<void> } };
@@ -100,7 +104,7 @@ const evento = (v: HTMLVideoElement, nome: string, fazer: () => void) => new Pro
   v.addEventListener(nome, bom); v.addEventListener("error", erro);
   fazer();
 });
-async function doVideo(f: File, n: number, max: number, aoVer?: (parte: number) => void): Promise<string[]> {
+async function doVideo(f: File, n: number, max: number, aoVer?: (parte: number) => void): Promise<DuasMedidas[]> {
   const v = document.createElement("video"), url = URL.createObjectURL(f);
   v.muted = true; v.playsInline = true; v.preload = "auto";
   try {
@@ -127,13 +131,12 @@ async function doVideo(f: File, n: number, max: number, aoVer?: (parte: number) 
     }
     vistos.sort((a, b) => a.t - b.t);
     // 2. volta-se aos escolhidos, em grande
-    const ficam = escolherMomentos(vistos, n), out: string[] = []; let falhas = 0;
+    const ficam = escolherMomentos(vistos, n), out: DuasMedidas[] = []; let falhas = 0;
     for (const [i, k] of ficam.entries()) {
       const { t } = vistos[k]!;
       try { await ir(t); } catch (e) { if (++falhas > 2 && !out.length) throw e; console.warn("[edificio 3d] um momento do vídeo não abriu", t); continue; }
-      const { c, g } = tela(v.videoWidth, v.videoHeight);
-      g.drawImage(v, 0, 0, c.width, c.height);
-      out.push(jpegAte(comLegenda(c, `Vídeo, aos ${relogio(t)}`), 0.76, max));
+      const em = (l: number, q: number, limite: number) => { const { c, g } = tela(v.videoWidth, v.videoHeight, l); g.drawImage(v, 0, 0, c.width, c.height); return jpegAte(comLegenda(c, `Vídeo, aos ${relogio(t)}`), q, limite); };
+      out.push({ dados: em(LADO_MAX, 0.76, max), ...(Math.max(v.videoWidth, v.videoHeight) > LADO_MAX ? { grande: em(LADO_GRANDE, 0.8, MAX_GRANDE) } : {}) });
       aoVer?.(0.8 + (0.2 * (i + 1)) / ficam.length);
     }
     if (!out.length) throw new Error("video");
@@ -157,8 +160,8 @@ export async function prepararImagens(ficheiros: readonly File[], aoAndar?: (fei
   const r = repartir(paginas.length, fotos.length, videos.length, max), imagens: ImagemPronta[] = paginas.slice(0, r.plantas).map((dados) => ({ origem: "planta", dados }));
   // o que sobra do pedido divide-se por igual pelas fotografias e pelos fotogramas
   const livre = espaco - imagens.reduce((t, i) => t + i.dados.length, 0), cada = Math.min(1_350_000, livre / Math.max(1, r.fotos + r.porVideo * videos.length));
-  for (const f of fotos.slice(0, r.fotos)) { imagens.push({ origem: "foto", dados: await daFoto(f, grandes, cada) }); andou(); }
-  for (const f of videos) { for (const dados of await doVideo(f, r.porVideo, cada, (parte) => aoAndar?.(Math.round((feitas + Math.min(parte, 0.99)) * 100) / 100, total))) imagens.push({ origem: "video", dados }); andou(); }
+  for (const f of fotos.slice(0, r.fotos)) { imagens.push({ origem: "foto", ...(await daFoto(f, grandes, cada)) }); andou(); }
+  for (const f of videos) { for (const duas of await doVideo(f, r.porVideo, cada, (parte) => aoAndar?.(Math.round((feitas + Math.min(parte, 0.99)) * 100) / 100, total))) imagens.push({ origem: "video", ...duas }); andou(); }
   const ficam = imagens.slice(0, max);
   if (ficam.reduce((t, i) => t + i.dados.length, 0) > MAX_TOTAL) throw new Error("As imagens ficaram grandes demais. Com menos fotografias já deve dar.");
   return { imagens: ficam, deFora: aMais + paginas.length - r.plantas + fotos.length - r.fotos + Math.max(0, imagens.length - ficam.length) };

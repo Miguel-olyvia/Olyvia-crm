@@ -3,31 +3,47 @@
 // para se andar no edifício), escadas, equipamentos e móveis. Uma sala que não se viu por dentro leva a mobília do tipo dela.
 // Uma leitura sem posições (a função antiga) continua a servir. Regras puras, com testes.
 import {
-  CHAOS, GRELHA, LADO_SALA_MAX, LADO_SALA_MIN, LIMITES, TINTAS, cabeLigacao, cabeOcupante, eAcabamento, encaixar, lerConstrucao, modeloPorId, nomeDoNivel, novaAbertura, novaLigacao, novoId, pegadaDoObjeto, pisoVazio, pisosSemLigacao,
-  type Construcao, type IdChao, type Ocupante, type PisoC, type Ret, type Rot, type SalaC, type TipoLigacao,
+  GRELHA, LADO_SALA_MAX, LADO_SALA_MIN, LIMITES, TINTAS, cabeLigacao, cabeOcupante, eAcabamento, encaixar, lerConstrucao, modeloPorId, nomeDoNivel, novaAbertura, novaLigacao, novoId, pegadaDoObjeto, pisoVazio, pisosSemLigacao,
+  type Construcao, type IdChao, type LadosAcab, type Ocupante, type PisoC, type Ret, type Rot, type SalaC, type TipoLigacao,
 } from "../tresd/regrasConstrucao";
 import { categoriaDoModelo, idModeloDoAtivo } from "../tresd/modeloDoAtivo";
 import type { AtivoPlanta } from "../tresd/regrasPlanta";
+import { idAMedida, type AMedida } from "../tresd/regrasAMedida";
 import { mobilarSala } from "../tresd/regrasSalasProntas";
+import { eHex } from "../tresd/regrasVariantes";
+import { chaoComCor, paredeComCor } from "./regrasDetalhe";
 import { LADOS, alinhar, pontoNaSala, pousar, pousarMoveis, rotDoLado, type MovelNaSala } from "./regrasPousar";
 
 export type Certeza = "alta" | "media" | "baixa";
 export interface SalaLida { chave: string; nome: string; tipo: string; x: number; z: number; larg: number; prof: number; certeza: Certeza;
   /** Viu-se por dentro (há imagens dela): fica com os móveis que se viram. */
-  vista?: boolean; chao?: string; parede?: string }
-export interface MovelLido { sala: string; modelo: string; x: number; z: number; virado: string }
+  vista?: boolean; chao?: string; parede?: string; chao_cor?: string; parede_cor?: string;
+  /** Os números das imagens que a mostram, a contar do 1. */
+  imagens?: number[];
+  /** O que se viu na segunda volta, sala a sala (regrasDetalhe): vale mais do que o de cima. */
+  chaoFeito?: IdChao; dentro?: LadosAcab }
+/** `exato`: veio da segunda volta, com o tamanho certo; fica onde se viu, mesmo que toque um pouco no do lado. */
+export interface MovelLido { sala: string; modelo: string; x: number; z: number; virado: string; exato?: boolean }
 /** `x` e `z`: o centro, em metros, nas mesmas coordenadas das salas. Faltam nas leituras da função antiga. */
 export interface PisoLido {
   nivel: number; salas: SalaLida[];
-  portas: { de: string; para: string; x?: number; z?: number; estilo?: string }[];
-  janelas: { sala: string; lado: string; quantas: number; x?: number; z?: number; estilo?: string }[];
-  equipamentos: { sala: string; nome: string; marca: string; certeza: Certeza; modelo?: string; x?: number; z?: number; virado?: string }[];
+  portas: { de: string; para: string; x?: number; z?: number; estilo?: string; larg?: number; topo?: number }[];
+  janelas: { sala: string; lado: string; quantas: number; x?: number; z?: number; estilo?: string; larg?: number; base?: number; topo?: number }[];
+  equipamentos: { sala: string; nome: string; marca: string; certeza: Certeza; modelo?: string; x?: number; z?: number; virado?: string; vista?: AMedida }[];
   moveis?: MovelLido[];
 }
-export interface EdificioLido { resumo: string; medidas: "da_planta" | "das_notas" | "estimadas"; pisos: PisoLido[]; duvidas: string[] }
+export interface EdificioLido { resumo: string; medidas: "da_planta" | "das_notas" | "estimadas"; pisos: PisoLido[]; duvidas: string[];
+  /** A leitura da legenda (graus) que corresponde a olhar para cima na planta. */
+  rumo_cima?: number;
+  /** As peças à medida que os móveis usam. */
+  modelos?: Record<string, AMedida>;
+  /** O que correu mal na segunda volta. */
+  avisos?: string[] }
 export interface EquipamentoVisto { chave: string; nome: string; marca: string | null; categoria: string | null; sala: string; nivel: number; piso: string; x: number; z: number; rot: Rot; certeza: Certeza;
   /** O modelo do catálogo que o desenha. */
-  modelo: string | null }
+  modelo: string | null;
+  /** O aspeto dele, quando não é o do catálogo. */
+  vista?: AMedida }
 export interface EdificioGerado { construcao: Construcao; equipamentos: EquipamentoVisto[]; confirmar: string[]; salas: number; area: number }
 
 const PRONTA: Record<string, string> = {
@@ -114,8 +130,14 @@ function paraFora(s: Ret, lado: string, todas: readonly Ret[]): Troco[] {
   return livres.filter(([a, b]) => b - a > 0).map(([a, b]) => (deitado ? { x0: a, x1: b, z0: fixo, z1: fixo, comp: b - a } : { x0: fixo, x1: fixo, z0: a, z1: b, comp: b - a }));
 }
 
-function porVao(p: PisoC, tipo: "porta" | "janela", t: Troco, onde = 0.5, estilo?: string): PisoC | null {
-  const v = novaAbertura(p, tipo, t.x0 + (t.x1 - t.x0) * onde, t.z0 + (t.z1 - t.z0) * onde, estilo);
+type Medidas = { larg?: number; base?: number; topo?: number };
+/** As medidas de um vão que se leram (0 ou nada: as de sempre), sem passar do bocado de parede onde está. */
+function medidasLidas(o: Medidas, comp: number): Medidas {
+  const v = (n: number | undefined) => (typeof n === "number" && Number.isFinite(n) && n > 0 ? n : undefined), larg = v(o.larg);
+  return { ...(larg ? { larg: Math.min(larg, Math.max(0.6, comp - 0.2)) } : {}), ...(finito(o.base!) ? { base: Math.max(0, o.base!) } : {}), ...(v(o.topo) ? { topo: o.topo } : {}) };
+}
+function porVao(p: PisoC, tipo: "porta" | "janela", t: Troco, onde = 0.5, estilo?: string, medidas: Medidas = {}): PisoC | null {
+  const v = novaAbertura(p, tipo, t.x0 + (t.x1 - t.x0) * onde, t.z0 + (t.z1 - t.z0) * onde, estilo, medidasLidas(medidas, t.comp));
   return v ? { ...p, aberturas: [...p.aberturas, v] } : null;
 }
 interface Sitio { x: number; z: number }
@@ -125,10 +147,10 @@ function noTroco(t: Troco, s: Sitio): { parte: number; dist: number } {
   return { parte, dist: Math.hypot(t.x0 + (t.x1 - t.x0) * parte - s.x, t.z0 + (t.z1 - t.z0) * parte - s.z) };
 }
 /** Põe um vão no sítio dito, no troço mais perto. O meio do vão nunca passa das pontas do troço: senão ia parar à sala do lado. */
-function porVaoEm(p: PisoC, tipo: "porta" | "janela", ts: readonly Troco[], s: Sitio, estilo?: string): PisoC | null {
-  const minimo = tipo === "porta" ? 1 : 1.4, folga = tipo === "porta" ? 0.55 : 0.7;
+function porVaoEm(p: PisoC, tipo: "porta" | "janela", ts: readonly Troco[], s: Sitio, estilo?: string, medidas: Medidas = {}): PisoC | null {
+  const pouco = !!medidas.larg && medidas.larg < (tipo === "porta" ? 0.8 : 1.2), minimo = pouco ? medidas.larg! + 0.2 : tipo === "porta" ? 1 : 1.4;
   for (const { t, parte } of ts.filter((x) => x.comp >= minimo - 1e-6).map((t) => ({ t, ...noTroco(t, s) })).sort((a, b) => a.dist - b.dist)) {
-    const f = Math.min(0.5, folga / t.comp), novo = porVao(p, tipo, t, Math.min(1 - f, Math.max(f, parte)), estilo);
+    const larg = medidasLidas(medidas, t.comp).larg ?? (tipo === "porta" ? 0.9 : 1.2), f = Math.min(0.5, (larg / 2 + 0.1) / t.comp), novo = porVao(p, tipo, t, Math.min(1 - f, Math.max(f, parte)), estilo, medidas);
     if (novo) return novo;
   }
   return null;
@@ -139,19 +161,19 @@ const sitioLido = (s: Sala, o: { x?: number; z?: number }): Sitio | null => (fin
 function porPortas(p: PisoC, salas: Sala[], lido: PisoLido, confirmar: string[]): PisoC {
   const porChave = new Map(salas.map((s) => [s.chave, s])), grupo = new Map(salas.map((s) => [s.id, s.id])), feitas = new Set<string>();
   const raiz = (id: string): string => { let r = id; while (grupo.get(r) !== r) r = grupo.get(r)!; return r; };
-  const ligar = (a: Sala, b: Sala, onde: Sitio | null = null, estilo?: string): boolean => {
+  const ligar = (a: Sala, b: Sala, onde: Sitio | null = null, estilo?: string, medidas?: Medidas): boolean => {
     const par = [a.id, b.id].sort().join("|");
     // a mesma porta dita duas vezes é uma só; com sítios diferentes, são duas
     if (feitas.has(par) && !onde) return true;
-    const t = paredeComum(a, b), noSitio = onde ? porVaoEm(p, "porta", paredesComuns(a, b), onde, estilo) : null;
+    const t = paredeComum(a, b), noSitio = onde ? porVaoEm(p, "porta", paredesComuns(a, b), onde, estilo, medidas) : null;
     if (feitas.has(par) && !noSitio) return true;
     const novo = noSitio ?? (t && t.comp >= PARA_PORTA - 0.5 ? porVao(p, "porta", t, 0.5, estilo) ?? porVao(p, "porta", t, 0.25, estilo) : null);
     if (!novo) return false;
     p = novo; feitas.add(par); grupo.set(raiz(a.id), raiz(b.id));
     return true;
   };
-  const rua = (s: Sala, onde: Sitio | null = null, estilo?: string): boolean => {
-    const noSitio = onde ? porVaoEm(p, "porta", LADOS.flatMap((l) => paraFora(s, l, salas)), onde, estilo) : null;
+  const rua = (s: Sala, onde: Sitio | null = null, estilo?: string, medidas?: Medidas): boolean => {
+    const noSitio = onde ? porVaoEm(p, "porta", LADOS.flatMap((l) => paraFora(s, l, salas)), onde, estilo, medidas) : null;
     if (noSitio) { p = noSitio; return true; }
     const t = LADOS.flatMap((l) => paraFora(s, l, salas)).filter((x) => x.comp >= PARA_PORTA - 0.5).sort((a, b) => b.comp - a.comp);
     for (const x of t) { const novo = porVao(p, "porta", x, 0.5, estilo); if (novo) { p = novo; return true; } }
@@ -160,8 +182,8 @@ function porPortas(p: PisoC, salas: Sala[], lido: PisoLido, confirmar: string[])
   let haRua = false;
   for (const o of lido.portas) {
     const a = porChave.get(o.de), b = porChave.get(o.para);
-    if (a && b && a !== b) ligar(a, b, sitioLido(a, o), o.estilo);
-    else if ((a && o.para === "rua") || (b && o.de === "rua")) haRua = rua((a ?? b)!, sitioLido((a ?? b)!, o), o.estilo) || haRua;
+    if (a && b && a !== b) ligar(a, b, sitioLido(a, o), o.estilo, o);
+    else if ((a && o.para === "rua") || (b && o.de === "rua")) haRua = rua((a ?? b)!, sitioLido((a ?? b)!, o), o.estilo, o) || haRua;
   }
   // as salas a que não se chegava ligam-se à vizinha: primeiro às de passagem, depois pela parede maior
   const pares = salas.flatMap((a, i) => salas.slice(i + 1).map((b) => ({ a, b, comp: paredeComum(a, b)?.comp ?? 0, passa: PASSAGEM.includes(a.tipo) || PASSAGEM.includes(b.tipo) })))
@@ -182,7 +204,7 @@ function porJanelas(p: PisoC, salas: Sala[], lido: PisoLido): PisoC {
     const s = porChave.get(j.sala);
     if (!s || !(LADOS as readonly string[]).includes(j.lado) || !finito(j.quantas)) continue;
     const onde = sitioLido(s, j);
-    if (onde) { p = porVaoEm(p, "janela", paraFora(s, j.lado, salas), onde, j.estilo) ?? p; continue; }
+    if (onde) { p = porVaoEm(p, "janela", paraFora(s, j.lado, salas), onde, j.estilo, j) ?? p; continue; }
     const t = paraFora(s, j.lado, salas).sort((a, b) => b.comp - a.comp)[0];
     if (!t || t.comp < 1.5) continue;
     const n = Math.min(Math.max(1, Math.round(j.quantas)), Math.floor(t.comp / 1.5));
@@ -206,11 +228,13 @@ function sitioDoEquipamento(p: PisoC, s: Sala, ocupados: readonly Ocupante[]): {
   return livre ?? { x: encaixar((s.x0 + s.x1) / 2), z: encaixar((s.z0 + s.z1) / 2) };
 }
 
-const chaoLido = (v: string | undefined): IdChao | null => CHAOS.find((c) => c.id === v && c.id !== "relva")?.id ?? null;
+const chaoLido = (s: SalaLida): IdChao | null => s.chaoFeito ?? chaoComCor(s.chao, s.chao_cor);
 /** A cor (ou o padrão) das paredes de uma sala, como se viu. */
-function paredeLida(v: string | undefined): Partial<Pick<SalaC, "tinta" | "dentro">> {
-  const tinta = TINTAS.find((t) => t.id === v)?.id;
-  return tinta ? { tinta } : eAcabamento(v) ? { dentro: [v, v, v, v] } : {};
+function paredeLida(s: SalaLida): Partial<Pick<SalaC, "tinta" | "dentro">> {
+  const v = eHex(s.parede_cor) ? paredeComCor(s.parede, s.parede_cor) : s.parede, tinta = TINTAS.find((t) => t.id === v)?.id;
+  const base = tinta ? { tinta } : eAcabamento(v) ? { dentro: [v, v, v, v] as LadosAcab } : {};
+  // um lado que não se viu de perto fica com a cor que se viu de longe
+  return s.dentro ? { ...base, dentro: s.dentro.map((d, i) => d ?? base.dentro?.[i] ?? null) as unknown as LadosAcab } : base;
 }
 
 /** Primeiro o que ficou de fora ou mudou, depois as dúvidas do Claude. Se forem muitas, diz-se quantas faltam. */
@@ -218,7 +242,7 @@ const resumir = (l: string[], max = 12) => (l.length > max ? [...l.slice(0, max 
 
 /** Monta o edifício. null: nas imagens não havia nenhuma sala que se aproveitasse. */
 export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
-  const confirmar: string[] = [];
+  const confirmar: string[] = [...(lido.avisos ?? [])];
   // dois pisos com o mesmo nível juntam-se num só (não se perde nenhum)
   if (lido.pisos.length > LIMITES.pisos) confirmar.push(`Só couberam ${LIMITES.pisos} pisos: ficaram ${lido.pisos.length - LIMITES.pisos} de fora.`);
   const niveis = new Map<number, PisoLido>();
@@ -239,7 +263,7 @@ export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
   for (const { lido: l, salas } of pisos) {
     let p: PisoC = {
       ...pisoVazio(l.nivel),
-      salas: salas.map((s): SalaC => ({ id: s.id, nome: s.nome, x: s.x0, z: s.z0, larg: s.x1 - s.x0, prof: s.z1 - s.z0, chao: chaoLido(s.lida.chao) ?? CHAO[s.tipo] ?? "mosaico", ativoId: null, ...paredeLida(s.lida.parede) })),
+      salas: salas.map((s): SalaC => ({ id: s.id, nome: s.nome, x: s.x0, z: s.z0, larg: s.x1 - s.x0, prof: s.z1 - s.z0, chao: chaoLido(s.lida) ?? CHAO[s.tipo] ?? "mosaico", ativoId: null, ...paredeLida(s.lida) })),
     };
     p = porJanelas(porPortas(p, salas, l, confirmar), salas, l);
     if (pisos.some((x) => x.lido.nivel === l.nivel + 1)) for (const s of salas) {
@@ -262,8 +286,9 @@ export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
       const posto = visto && modelo ? pousar(p, s, modelo, visto.x, visto.z, rotDoLado(e.virado), ocupados, true) : null;
       const onde = posto ?? { ...sitioDoEquipamento(p, s, ocupados), rot: 0 as Rot }, chave = `e${equipamentos.length + 1}`;
       const pegada = posto && modelo ? pegadaDoObjeto({ modelo, rot: posto.rot }) : PEGADA_EQUIPAMENTO;
-      ocupados.push({ id: chave, x: onde.x, z: onde.z, larg: pegada.larg, prof: pegada.prof });
-      equipamentos.push({ chave, nome, marca: curto(e.marca, 80) || null, categoria: (modelo && categoriaDoModelo(modelo)) ?? categoriaDe(nome), sala: s.nome, nivel: l.nivel, piso: nomeDoNivel(l.nivel), ...onde, certeza: e.certeza, modelo });
+      // o que está em cima de um balcão não ocupa o chão
+      if (!(posto && modelo && modeloPorId(modelo)?.tapete)) ocupados.push({ id: chave, x: onde.x, z: onde.z, larg: pegada.larg, prof: pegada.prof });
+      equipamentos.push({ chave, nome, marca: curto(e.marca, 80) || null, categoria: (modelo && categoriaDoModelo(modelo)) ?? categoriaDe(nome), sala: s.nome, nivel: l.nivel, piso: nomeDoNivel(l.nivel), ...onde, certeza: e.certeza, modelo, ...(e.vista ? { vista: e.vista } : {}) });
     }
     // uma sala que se viu por dentro fica como se viu; as outras levam a mobília do tipo delas
     const viuSe = (s: Sala) => !!l.moveis && s.lida.vista === true;
@@ -276,17 +301,19 @@ export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
       const s = porChave.get(m.sala), onde = s && modeloPorId(m.modelo) ? sitioLido(s, m) : null;
       // numa sala-tipo, o que a planta mostra troca de lugar com o igual que lá se pôs
       if (s && onde && !viuSe(s)) { const igual = p.objetos.find((o) => o.modelo === m.modelo && o.x > s.x0 && o.x < s.x1 && o.z > s.z0 && o.z < s.z1); if (igual) p = { ...p, objetos: p.objetos.filter((o) => o !== igual) }; }
-      return s && onde ? [{ modelo: m.modelo, ...onde, rot: rotDoLado(m.virado), sala: s }] : [];
+      return s && onde ? [{ modelo: m.modelo, ...onde, rot: rotDoLado(m.virado), sala: s, exato: m.exato }] : [];
     });
     const feitosMoveis = pousarMoveis(p, moveis, ocupados);
     p = feitosMoveis.p;
+    // a máquina de café vai atrás do balcão, se ele teve de se desviar
+    for (const e of equipamentos) if (e.nivel === l.nivel && e.modelo && modeloPorId(e.modelo)?.tapete) { const d = feitosMoveis.desvio(e.x, e.z); e.x += d.x; e.z += d.z; }
     const semModelo = (l.moveis ?? []).filter((m) => !porChave.has(m.sala) || !modeloPorId(m.modelo)).length;
     if (semModelo) confirmar.push(`${nomeDoNivel(l.nivel)}: ${semModelo === 1 ? "viu-se um móvel que a maquete não sabe desenhar" : `viram-se ${semModelo} móveis que a maquete não sabe desenhar`}.`);
     if (feitosMoveis.faltaram) confirmar.push(`${nomeDoNivel(l.nivel)}: ${feitosMoveis.faltaram === 1 ? "um móvel não coube" : `${feitosMoveis.faltaram} móveis não couberam`}, vê se as medidas estão certas.`);
     feitos.push(p);
   }
 
-  const construcao = lerConstrucao({ v: 1, pisos: feitos });
+  const construcao = lerConstrucao({ v: 1, pisos: feitos, ...(lido.modelos ? { modelos: lido.modelos } : {}) });
   if (!construcao) return null;
   if (pisosSemLigacao(construcao).length) confirmar.push("Há pisos sem escada nem elevador: junta onde se sobe.");
   const incertas = todas.filter((s) => s.certeza === "baixa").map((s) => `«${s.nome}»`);
@@ -297,15 +324,20 @@ export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
   };
 }
 
-/** A ficha do ativo de um equipamento que se viu nas imagens. */
 /** Os equipamentos vistos como ativos a fingir, para se verem na maquete antes de guardar. */
 export const ativosDoDesenho = (vistos: readonly EquipamentoVisto[]): AtivoPlanta[] => vistos.map((e) => ({ id: e.chave, codigo: null, subcategoria: null, espaco_id: null, pos_y: null, area_m2: null, estado: "ok" as const, ...ativoDoVisto(e) }));
-/** O edifício com cada equipamento virado para onde se viu. `idDe`: o id com que o ativo fica (undefined: não se junta). */
+/** O edifício com cada equipamento virado para onde se viu e com o aspeto que tinha. `idDe`: o id com que o ativo fica (undefined: não se junta). */
 export function comRotacoes(c: Construcao, vistos: readonly EquipamentoVisto[], idDe: (e: EquipamentoVisto) => string | undefined): Construcao {
   const pares = vistos.flatMap((e) => { const id = idDe(e); return id && e.rot ? [[id, e.rot] as const] : []; });
-  return pares.length ? { ...c, rotacoes: { ...c.rotacoes, ...Object.fromEntries(pares) } } : c;
+  const vistas = vistos.flatMap((e) => { const id = idDe(e); return id && e.vista ? [{ id, a: e.vista, m: idAMedida(e.vista) }] : []; });
+  if (!pares.length && !vistas.length) return c;
+  return {
+    ...c, ...(pares.length ? { rotacoes: { ...c.rotacoes, ...Object.fromEntries(pares) } } : {}),
+    ...(vistas.length ? { vistas: { ...c.vistas, ...Object.fromEntries(vistas.map((v) => [v.id, v.m])) }, modelos: { ...c.modelos, ...Object.fromEntries(vistas.map((v) => [v.m, v.a])) } } : {}),
+  };
 }
 
+/** A ficha do ativo de um equipamento que se viu nas imagens. */
 export function ativoDoVisto(e: EquipamentoVisto) {
   return { nome: e.nome, tipo: "equipamento" as const, categoria: e.categoria, marca: e.marca, piso: e.piso, pos_x: e.x, pos_z: e.z };
 }
@@ -331,10 +363,11 @@ export function lerResposta(d: unknown): EdificioLido | null {
   const t = (v: unknown) => typeof v === "string";
   return {
     resumo: t(o.resumo) ? o.resumo! : "", medidas: o.medidas === "da_planta" || o.medidas === "das_notas" ? o.medidas : "estimadas",
+    ...(finito(o.rumo_cima!) ? { rumo_cima: o.rumo_cima } : {}),
     duvidas: Array.isArray(o.duvidas) ? o.duvidas.filter((x) => t(x)) : [],
     pisos: lista<PisoLido>(o.pisos, (p) => finito(p.nivel)).map((p) => ({
       nivel: p.nivel,
-      salas: lista<SalaLida>(p.salas, (s) => t(s.chave) && t(s.nome) && t(s.tipo) && finito(s.x, s.z, s.larg, s.prof)),
+      salas: lista<SalaLida>(p.salas, (s) => t(s.chave) && t(s.nome) && t(s.tipo) && finito(s.x, s.z, s.larg, s.prof)).map((s) => ({ ...s, ...(s.imagens ? { imagens: Array.isArray(s.imagens) ? s.imagens.filter((n) => finito(n)) : [] } : {}) })),
       ...(Array.isArray(p.moveis) ? { moveis: lista<MovelLido>(p.moveis, (x) => t(x.sala) && t(x.modelo) && finito(x.x, x.z)) } : {}),
       portas: lista(p.portas, (x: PisoLido["portas"][number]) => t(x.de) && t(x.para)),
       janelas: lista(p.janelas, (x: PisoLido["janelas"][number]) => t(x.sala) && t(x.lado)).map((x) => ({ ...x, quantas: finito(x.quantas) ? x.quantas : 1 })),
