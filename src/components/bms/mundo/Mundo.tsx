@@ -13,6 +13,7 @@ import { modeloPorId } from "../tresd/catalogo";
 import type { IdFuncao } from "../tresd/catalogoMenus";
 import { acabDaFace, alturasDoPiso, faceNoRaio, ladosDaSala, salaNoPonto, type FaceParede } from "../tresd/regrasAcabamentos";
 import { categoriaRegistavel } from "../tresd/modeloDoAtivo";
+import { eAMedida } from "../tresd/regrasAMedida";
 import { ambienteDoEdificio, ambientesDoPiso, equipamentosPorSala, salasQueSubiram, type Falta } from "../tresd/regrasAmbiente";
 import { colecao, fechadas, temaVisivel } from "../tresd/regrasColecao";
 import {
@@ -183,9 +184,10 @@ export default function Mundo(props: MundoProps) {
   // ------------------------------------------------------------------------------------------------ a mão
   const riscoDe = (r: ItemRef | null, m: Mapa): Risco[] => {
     if (!r) return []; const p = pisoDaConstrucao(m.construcao, nivel); if (!p) return [];
-    const cx = (x: number, z: number, l: number, q: number): Risco[] => [{ id: "sel", x0: x - l / 2, x1: x + l / 2, z0: z - q / 2, z1: z + q / 2, cor: "azul", cheio: 0.14 }];
-    if (r.tipo === "objeto") { const o = p.objetos.find((x) => x.id === r.id); if (!o) return []; const f = pegadaDoObjeto(o); return cx(o.x, o.z, f.larg + 0.12, f.prof + 0.12); }
-    if (r.tipo === "ativo") { const q = m.espacos.get(r.id); if (q) return q.nivel === nivel ? cx(q.x, q.z, q.larg, q.prof) : []; const e = m.equip.get(r.id); if (!e || e.nivel !== nivel) return []; const f = pegadaDoAtivo(e.forma, e.larg, e.prof, e.rot, e.modelo); return cx(e.x, e.z, f.larg + 0.16, f.prof + 0.16); }
+    const emCima = (modelo?: string) => { const y = modelo ? modeloPorId(modelo)?.elev ?? 0 : 0; return y > 0.3 ? y : 0; };
+    const cx = (x: number, z: number, l: number, q: number, y = 0): Risco[] => [{ id: "sel", x0: x - l / 2, x1: x + l / 2, z0: z - q / 2, z1: z + q / 2, cor: "azul", cheio: 0.14, y }];
+    if (r.tipo === "objeto") { const o = p.objetos.find((x) => x.id === r.id); if (!o) return []; const f = pegadaDoObjeto(o); return cx(o.x, o.z, f.larg + 0.12, f.prof + 0.12, emCima(o.modelo)); }
+    if (r.tipo === "ativo") { const q = m.espacos.get(r.id); if (q) return q.nivel === nivel ? cx(q.x, q.z, q.larg, q.prof) : []; const e = m.equip.get(r.id); if (!e || e.nivel !== nivel) return []; const f = pegadaDoAtivo(e.forma, e.larg, e.prof, e.rot, e.modelo); return cx(e.x, e.z, f.larg + 0.16, f.prof + 0.16, emCima(e.modelo)); }
     if (r.tipo === "sala") { const s = p.salas.find((x) => x.id === r.id); return s ? [{ id: "sel", x0: s.x, z0: s.z, x1: s.x + s.larg, z1: s.z + s.prof, cor: "azul", cheio: 0.07, cotas: constroi }] : []; }
     if (r.tipo === "ligacao") { const l = p.ligacoes.find((x) => x.id === r.id); return l ? [{ id: "sel", ...pegadaDaLigacao(l), cor: "azul", cheio: 0.12 }] : []; }
     if (r.tipo === "parede") { const w = p.paredes.find((x) => x.id === r.id); return w ? [{ id: "sel", x0: w.x1, z0: w.z1, x1: w.x2, z1: w.z2, cor: "azul", muro: 0.7 }] : []; }
@@ -221,7 +223,7 @@ export default function Mundo(props: MundoProps) {
     mudar(r.obra); tocar("pousar"); const g = m.tipo === "objeto" ? pegadaDoObjeto({ modelo: m.modelo, rot: r.onde.rot }) : { larg: 1.5, prof: 2 }; motor?.poeira(r.onde.x, r.onde.z, g.larg, g.prof); if (r.diz) dizer(r.diz);
     if (m.tipo === "ligacao" || comDedo()) { largar(); setFerr("mao"); if (r.novo) setSel(r.novo); } else motor?.fantasma(null);
   };
-  /** O objeto escolhido fora do modo de construir, se for um equipamento que se pode registar. */
+  /** O objeto escolhido fora do modo de construir. O cliente não regista as peças à medida: a base dele não guarda o aspeto delas, e no 3D mudavam de forma. */
   const objetoRegistavel = (id: string): (ObjetoTocado & { x: number; z: number; rot: Rot }) | null => {
     if (constroi || (!props.aoRegistarObjeto && !props.aoPedirAjuda)) return null; const o = piso.objetos.find((k) => k.id === id), m = o ? modeloPorId(o.modelo) : undefined, categoria = o ? categoriaRegistavel(o.modelo) : null;
     return o && m && categoria ? { id, nome: m.nome, modelo: o.modelo, categoria, sala: salaNoPonto(piso, o.x, o.z)?.nome || null, piso: nomeDoPiso(piso), x: o.x, z: o.z, rot: o.rot } : null;
@@ -416,7 +418,7 @@ export default function Mundo(props: MundoProps) {
   const fecharF = () => (folha ? setCatAberto(false) : usar("mao")), pisosDe = c.pisos.filter((p) => p.nivel !== nivel && p.salas.length + p.objetos.length > 0);
   const fichaDoObjeto = (emFolha: boolean) => (tocado ? <FichaObjeto nome={tocado.nome} sitio={[tocado.sala, tocado.piso].filter(Boolean).join(", ")} cliente={!equipa} folha={emFolha} aTratar={aTratar} aoFechar={() => escolher(null)}
     aoAjuda={props.aoPedirAjuda ? () => { if (inteiro) setInteiro(false); props.aoPedirAjuda!(tocado); } : undefined}
-    aoRegistar={props.aoRegistarObjeto ? async () => { setATratar(true); try { if (await props.aoRegistarObjeto!(tocado)) { motor?.festejar(tocado.x, tocado.z); tocar("conquista"); setSel(null); } } finally { setATratar(false); } } : undefined} /> : null);
+    aoRegistar={props.aoRegistarObjeto && (equipa || !eAMedida(tocado.modelo)) ? async () => { setATratar(true); try { if (await props.aoRegistarObjeto!(tocado)) { motor?.festejar(tocado.x, tocado.z); tocar("conquista"); setSel(null); } } finally { setATratar(false); } } : undefined} /> : null);
   let lado: ReactNode = null;
   if (foto || !inteiro) lado = null;
   else if (painel === "edificio") lado = <OEdificio nome={nome} saude={saude} aLer={saudeALer} ambiente={ambEd} faltas={faltas} desafios={estado} c={c} eq={eq} pecas={col.pecas} tema={!!tema} cliente={!equipa} folha={folha} aoFechar={() => setPainel(null)} aoSugestao={(s) => { const e = s.ativoId ? mapa.equip.get(s.ativoId) : null; if (!e) { dizer("Este ativo não tem lugar no 3D: veja-o na lista."); return; } setPainel(null); setFerr("mao"); escolher({ tipo: "ativo", id: e.id }); verSitio(e.nivel, e.x, e.z); }} aoFalta={constroi ? (x) => { setPainel(null); verSala(x.nivel, x.salaId); aFalta(x.f); } : undefined} aoTema={constroi && equipa ? (on) => { const o = hist.agora, { tema: _t, ...r } = o.c; mudar({ ...o, c: on ? { ...r, tema: "natal" } : r }); setVista("fora"); if (on) setHoraMao(19); } : undefined} />;

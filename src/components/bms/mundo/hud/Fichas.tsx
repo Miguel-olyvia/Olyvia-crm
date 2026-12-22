@@ -8,6 +8,7 @@ import type { BarraAtivo, CorBarra } from "../../jogo/regrasSaude";
 import type { AmbienteSala, Falta } from "../../tresd/regrasAmbiente";
 import { NOME_PISO_MAX, medidasDaSala, nomeDoPiso, type IdAcab, type IdChao, type PisoC, type SalaC } from "../../tresd/regrasConstrucao";
 import { CORES_OBJETO, ESTILOS_JANELA, ESTILOS_PORTA, corDaVariante, eHex, type IdCorObjeto } from "../../tresd/regrasVariantes";
+import { nomeCurto } from "../../tresd/modeloDoAtivo";
 import { dataCurta, estadoEmPalavras } from "../../tresd/regrasVisor";
 import { Bt, Coracoes, Escolha, FACE, FOCO, Medida, OutraCor, Painel } from "./base";
 import { Acabamentos, Chaos, SalasProntas } from "./Ferramentas";
@@ -35,18 +36,19 @@ export function FichaAtivo({ nome, codigo, tipo, estado, barra, aLer, aSair, por
   );
 }
 
-/** Um equipamento que está no desenho mas ainda não é um ativo: pedir ajuda ou registá-lo. */
+/** Um objeto que está no desenho mas ainda não é um ativo: pedir ajuda ou registá-lo. */
 export function FichaObjeto({ nome, sitio, cliente, folha, aTratar, aoAjuda, aoRegistar, aoFechar }: { nome: string; sitio: string; cliente: boolean; folha: boolean; aTratar: boolean; aoAjuda?: () => void; aoRegistar?: () => void; aoFechar: () => void }) {
   const grande = cn("flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold disabled:opacity-60", FOCO);
   return (
-    <Painel titulo={nome} folha={folha} aoFechar={aoFechar} pe={
+    <Painel titulo={nomeCurto(nome)} folha={folha} aoFechar={aoFechar} pe={
       <div className="space-y-2 p-3">
         {aoRegistar ? <button type="button" disabled={aTratar} onClick={aoRegistar} className={cn(grande, "bg-primary text-primary-foreground hover:bg-primary/90")}><BadgePlus className="h-5 w-5" aria-hidden="true" />{aTratar ? "A registar…" : "Registar como ativo"}</button> : null}
         {aoAjuda ? <button type="button" disabled={aTratar} onClick={aoAjuda} className={cn(grande, "bg-foreground/[0.06] hover:bg-foreground/[0.1]")}><Wrench className="h-5 w-5" aria-hidden="true" />Pedir ajuda a um técnico</button> : null}
       </div>}>
       <div className="space-y-2 px-4 py-3 text-sm">
         <p className="text-xs text-muted-foreground">{sitio}</p>
-        <p className="leading-snug">{cliente ? "Ainda não está ao cuidado da BMG. Ao registar, recebe aqui o orçamento para o juntar à avença." : "Ainda não é um ativo. Ao registar, entra no orçamento deste edifício, no Pipeline."}</p>
+        {nomeCurto(nome) !== nome ? <p className="break-words leading-snug text-muted-foreground">{nome}</p> : null}
+        <p className="leading-snug">{cliente ? `Ainda não está ao cuidado da BMG.${aoRegistar ? " Ao registar, recebe aqui o orçamento para o juntar à avença." : ""}` : "Ainda não é um ativo. Ao registar, entra no orçamento deste edifício, no Pipeline."}</p>
       </div>
     </Painel>
   );

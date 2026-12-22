@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { lerConstrucao, pisosSemLigacao, segmentosDoPiso, projetar, type PisoC } from "../tresd/regrasConstrucao";
-import { ativoDoVisto, jaNaLista, lerResposta, montarEdificio, porJuntar, type EdificioLido, type PisoLido, type SalaLida } from "./regrasGerado";
+import { usarAMedida } from "../tresd/regrasAMedida";
+import { aparelhosNoDesenho, ativoDoVisto, ativosDoDesenho, comAspetosDe, comRotacoes, jaNaLista, lerResposta, montarEdificio, porJuntar, semOsJuntos, type EdificioLido, type PisoLido, type SalaLida } from "./regrasGerado";
 
 const sala = (chave: string, tipo: string, x: number, z: number, larg: number, prof: number, mais: Partial<SalaLida> = {}): SalaLida => ({ chave, nome: chave, tipo, x, z, larg, prof, certeza: "alta", ...mais });
 const piso = (nivel: number, salas: SalaLida[], mais: Partial<PisoLido> = {}): PisoLido => ({ nivel, salas, portas: [], janelas: [], equipamentos: [], ...mais });
@@ -117,6 +118,26 @@ describe("nada se perde sem se dizer", () => {
     const r = montarEdificio(lido(piso(0, [sala("a", "tecnica", 0, 0, 4, 4)], { equipamentos: [eq("a", "Extintor")] })))!;
     expect(porJuntar(r.equipamentos, null).size).toBe(0);
     expect(jaNaLista(r.equipamentos, [{ nome: "extintor" }]).size).toBe(1);
+  });
+});
+
+describe("os aparelhos que vieram como objetos", () => {
+  it("um frigorífico visto como equipamento também leva categoria", () => { expect(montarEdificio(lido(piso(0, [sala("a", "copa", 0, 0, 4, 4)], { equipamentos: [{ sala: "a", nome: "Frigorífico branco", marca: "", certeza: "alta", modelo: "frigorifico", x: 1, z: 1, virado: "baixo" }] })))!.equipamentos[0]!.categoria).toBe("Eletrodomésticos"); });
+  const peca = (nome: string) => usarAMedida({ nome, uso: "em_cima", pecas: [{ f: "caixa", x: 0, z: 0, y: 0.75, l: 0.6, a: 0.4, p: 0.05, cor: "#111111" }] })!, monitor = peca("Monitor preto"), suporte = peca("Suporte de portátil");
+  const movel = (modelo: string, x: number) => ({ sala: "a", modelo, x, z: 1, virado: "baixo", exato: true });
+  const feito = () => montarEdificio({ ...lido(piso(0, [sala("a", "escritorio", 0, 0, 6, 4, { vista: true })], { moveis: [movel(monitor.id, 1), movel(monitor.id, 3), movel(suporte.id, 5)] })), modelos: { [monitor.id]: monitor.a, [suporte.id]: suporte.a } })!;
+  it("propõem-se como ativos, com nomes diferentes, e continuam no desenho", () => {
+    const r = feito();
+    expect(r.equipamentos.map((e) => [e.nome, e.categoria, e.sala])).toEqual([["Monitor preto", "Informática", "a"], ["Monitor preto 2", "Informática", "a"]]);
+    expect(r.construcao.pisos[0]!.objetos).toHaveLength(3); expect(ativosDoDesenho(r.equipamentos)).toHaveLength(0);
+    expect(porJuntar(r.equipamentos, []).size).toBe(2);
+  });
+  it("só os escolhidos saem do desenho, e o ativo fica com o aspeto do monitor", () => {
+    const r = feito(), um = r.equipamentos.slice(0, 1), c = lerConstrucao(comRotacoes(semOsJuntos(r.construcao, um), um, () => "ativo-1"))!;
+    expect(c.pisos[0]!.objetos).toHaveLength(2); expect(aparelhosNoDesenho(c)).toHaveLength(1);
+    expect(c.vistas).toEqual({ "ativo-1": monitor.id }); expect(c.modelos![monitor.id]).toBeTruthy();
+    const nova = montarEdificio(lido(piso(0, [sala("b", "copa", 0, 0, 4, 4)])))!.construcao, junta = lerConstrucao(comAspetosDe(nova, c))!;
+    expect(junta.vistas).toEqual({ "ativo-1": monitor.id });
   });
 });
 

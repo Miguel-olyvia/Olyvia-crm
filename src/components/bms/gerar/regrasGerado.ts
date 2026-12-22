@@ -6,9 +6,10 @@ import {
   GRELHA, LADO_SALA_MAX, LADO_SALA_MIN, LIMITES, TINTAS, cabeLigacao, cabeOcupante, eAcabamento, encaixar, lerConstrucao, modeloPorId, nomeDoNivel, novaAbertura, novaLigacao, novoId, pegadaDoObjeto, pisoVazio, pisosSemLigacao,
   type Construcao, type IdChao, type LadosAcab, type Ocupante, type PisoC, type Ret, type Rot, type SalaC, type TipoLigacao,
 } from "../tresd/regrasConstrucao";
-import { categoriaDoModelo, idModeloDoAtivo } from "../tresd/modeloDoAtivo";
+import { categoriaDeAparelho, categoriaDoModelo, categoriaRegistavel, idModeloDoAtivo, nomeLivre } from "../tresd/modeloDoAtivo";
 import type { AtivoPlanta } from "../tresd/regrasPlanta";
-import { idAMedida, type AMedida } from "../tresd/regrasAMedida";
+import { salaNoPonto } from "../tresd/regrasAcabamentos";
+import { eAMedida, idAMedida, type AMedida } from "../tresd/regrasAMedida";
 import { mobilarSala } from "../tresd/regrasSalasProntas";
 import { eHex } from "../tresd/regrasVariantes";
 import { chaoComCor, paredeComCor } from "./regrasDetalhe";
@@ -43,7 +44,9 @@ export interface EquipamentoVisto { chave: string; nome: string; marca: string |
   /** O modelo do catálogo que o desenha. */
   modelo: string | null;
   /** O aspeto dele, quando não é o do catálogo. */
-  vista?: AMedida }
+  vista?: AMedida;
+  /** Já está no desenho como objeto (um monitor em cima da mesa): se se juntar, sai de lá e passa a ativo; se não, fica. */
+  objeto?: string }
 export interface EdificioGerado { construcao: Construcao; equipamentos: EquipamentoVisto[]; confirmar: string[]; salas: number; area: number }
 
 const PRONTA: Record<string, string> = {
@@ -310,7 +313,7 @@ export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
       const pegada = posto && modelo ? pegadaDoObjeto({ modelo, rot: posto.rot }) : PEGADA_EQUIPAMENTO;
       // o que está em cima de um balcão não ocupa o chão
       if (!(posto && modelo && modeloPorId(modelo)?.tapete)) ocupados.push({ id: chave, x: onde.x, z: onde.z, larg: pegada.larg, prof: pegada.prof });
-      equipamentos.push({ chave, nome, marca: curto(e.marca, 80) || null, categoria: (modelo && categoriaDoModelo(modelo)) ?? categoriaDe(nome), sala: s.nome, nivel: l.nivel, piso: nomeDoNivel(l.nivel), ...onde, certeza: e.certeza, modelo, ...(e.vista ? { vista: e.vista } : {}) });
+      equipamentos.push({ chave, nome, marca: curto(e.marca, 80) || null, categoria: (modelo && categoriaDoModelo(modelo)) ?? categoriaDe(nome) ?? (modelo ? categoriaRegistavel(modelo) : null), sala: s.nome, nivel: l.nivel, piso: nomeDoNivel(l.nivel), ...onde, certeza: e.certeza, modelo, ...(e.vista ? { vista: e.vista } : {}) });
     }
     // uma sala que se viu por dentro fica como se viu; as outras levam a mobília do tipo delas
     const viuSe = (s: Sala) => !!l.moveis && s.lida.vista === true;
@@ -340,14 +343,36 @@ export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
   if (pisosSemLigacao(construcao).length) confirmar.push("Há pisos sem escada nem elevador: junta onde se sobe.");
   const incertas = todas.filter((s) => s.certeza === "baixa").map((s) => `«${s.nome}»`);
   if (incertas.length) confirmar.push(`Medidas pouco certas: ${incertas.slice(0, 6).join(", ")}${incertas.length > 6 ? ` e mais ${incertas.length - 6}` : ""}.`);
+  for (const o of aparelhosNoDesenho(construcao)) {
+    const nome = nomeLivre(o.nome, equipamentos.map((e) => e.nome)), vista = construcao.modelos?.[o.modelo];
+    equipamentos.push({ chave: `o${equipamentos.length + 1}`, nome, marca: null, categoria: o.categoria, sala: o.sala, nivel: o.nivel, piso: nomeDoNivel(o.nivel), x: o.x, z: o.z, rot: o.rot, certeza: "media", modelo: o.modelo, objeto: o.id, ...(vista ? { vista } : {}) });
+  }
   return {
     construcao, equipamentos, salas: todas.length, area: Math.round(todas.reduce((t, s) => t + area(s), 0)),
     confirmar: resumir([...new Set([...confirmar, ...lido.duvidas.map((d) => curto(d, 200)).filter(Boolean)])]),
   };
 }
 
-/** Os equipamentos vistos como ativos a fingir, para se verem na maquete antes de guardar. */
-export const ativosDoDesenho = (vistos: readonly EquipamentoVisto[]): AtivoPlanta[] => vistos.map((e) => ({ id: e.chave, codigo: null, subcategoria: null, espaco_id: null, pos_y: null, area_m2: null, estado: "ok" as const, ...ativoDoVisto(e) }));
+export interface AparelhoNoDesenho { id: string; nome: string; modelo: string; categoria: string; sala: string; nivel: number; x: number; z: number; rot: Rot }
+/** Os aparelhos que se viram e estão no desenho só como objetos. A mobília das salas-tipo não conta: essa ninguém a viu. */
+export const aparelhosNoDesenho = (c: Construcao): AparelhoNoDesenho[] => c.pisos.flatMap((p) => p.objetos.flatMap((o) => {
+  const categoria = eAMedida(o.modelo) ? categoriaDeAparelho(o.modelo) : null, s = categoria ? salaNoPonto(p, o.x, o.z) : null;
+  return categoria ? [{ id: o.id, nome: modeloPorId(o.modelo)!.nome, modelo: o.modelo, categoria, sala: s?.nome ?? "", nivel: p.nivel, x: o.x, z: o.z, rot: o.rot }] : [];
+}));
+/** O desenho sem os objetos que passaram a ativos. */
+export function semOsJuntos(c: Construcao, vistos: readonly EquipamentoVisto[]): Construcao {
+  const fora = new Set(vistos.flatMap((e) => (e.objeto ? [e.objeto] : [])));
+  return fora.size ? { ...c, pisos: c.pisos.map((p) => ({ ...p, objetos: p.objetos.filter((o) => !fora.has(o.id)) })) } : c;
+}
+/** O desenho novo com o aspeto que os ativos já registados tinham no antigo. */
+export function comAspetosDe(c: Construcao, antiga: Construcao | null): Construcao {
+  if (!antiga?.vistas) return c;
+  const usados = new Set(Object.values(antiga.vistas));
+  return { ...c, vistas: { ...antiga.vistas, ...c.vistas }, modelos: { ...Object.fromEntries(Object.entries(antiga.modelos ?? {}).filter(([id]) => usados.has(id))), ...c.modelos } };
+}
+
+/** Os equipamentos vistos como ativos a fingir, para se verem na maquete antes de guardar. Os que já lá estão como objetos não se repetem. */
+export const ativosDoDesenho = (vistos: readonly EquipamentoVisto[]): AtivoPlanta[] => vistos.filter((e) => !e.objeto).map((e) => ({ id: e.chave, codigo: null, subcategoria: null, espaco_id: null, pos_y: null, area_m2: null, estado: "ok" as const, ...ativoDoVisto(e) }));
 /** O edifício com cada equipamento virado para onde se viu e com o aspeto que tinha. `idDe`: o id com que o ativo fica (undefined: não se junta). */
 export function comRotacoes(c: Construcao, vistos: readonly EquipamentoVisto[], idDe: (e: EquipamentoVisto) => string | undefined): Construcao {
   const pares = vistos.flatMap((e) => { const id = idDe(e); return id && e.rot ? [[id, e.rot] as const] : []; });

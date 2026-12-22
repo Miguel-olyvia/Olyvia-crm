@@ -13,7 +13,8 @@ import { novoMundo, temWebGL } from "../mundo/carregarMundo";
 import { BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Campo, Carregando } from "../pecas";
 import { BotaoCamara, CamaraLevantamento, ListaGravacoes, proximaDivisao, temCamara, type Gravacao } from "./CamaraLevantamento";
 import { MAX_DESENHO, aPreparar as textoAPreparar, espacoParaFicheiros, espalhar, origemDoFicheiro, peso, prepararImagens, type ImagemPronta, type Origem } from "./imagens";
-import { ativosDoDesenho, comRotacoes, jaNaLista, porJuntar } from "./regrasGerado";
+import type { Construcao } from "../tresd/regrasConstrucao";
+import { ativosDoDesenho, comAspetosDe, comRotacoes, jaNaLista, porJuntar, semOsJuntos } from "./regrasGerado";
 
 const ICONE: Record<Origem, typeof Video> = { video: Video, foto: ImagemIcone, planta: FileText };
 /** Os erros da base passam pelo mensagemErro; os nossos já vêm escritos para quem lê. */
@@ -31,7 +32,7 @@ export function DesenharEdificio({ edificioId, nome, negocioId, escondida, aoEsc
   const planta = usePlantaEdificio(edificioId);
   // a planta volta a ler-se quando se guarda: a janela fica com a que havia ao abrir
   if (!planta.data) return planta.error ? <p role="alert" className="text-sm text-destructive">Não foi possível ler o 3D deste edifício ({mensagemErro(planta.error)}).</p> : null;
-  return <Janela edificioId={edificioId} nome={nome} negocioId={negocioId} versao={planta.data.versao} substitui={!!planta.data.construcao || planta.data.ilegivel} semTabela={planta.data.semTabela} reler={async () => { const r = await planta.refetch(); if (!r.data || r.error) throw r.error ?? new Error("Não se conseguiu ler o edifício. Tenta outra vez."); return r.data.versao; }}
+  return <Janela edificioId={edificioId} nome={nome} negocioId={negocioId} antiga={planta.data.construcao} versao={planta.data.versao} substitui={!!planta.data.construcao || planta.data.ilegivel} semTabela={planta.data.semTabela} reler={async () => { const r = await planta.refetch(); if (!r.data || r.error) throw r.error ?? new Error("Não se conseguiu ler o edifício. Tenta outra vez."); return r.data.versao; }}
     fechar={fechar} escondida={escondida} aoEsconder={aoEsconder} aoEstado={aoEstado} doCliente={doCliente} />;
 }
 
@@ -48,12 +49,12 @@ export function GerarEdificio({ edificioId, nome, negocioId, botao }: { edificio
           <div className="min-w-0 flex-1 basis-56"><h3 className="text-lg font-bold">Põe o edifício em 3D</h3><p className="text-sm">Um vídeo a andar pelas salas, fotografias ou a planta. O Claude desenha e tu afinas.</p></div>
           <BotaoPrincipal type="button" onClick={() => setAberta(true)} className="max-sm:w-full">Criar o 3D</BotaoPrincipal>
         </section>}
-      {aberta ? <Janela edificioId={edificioId} nome={nome} negocioId={negocioId} versao={planta.data.versao} substitui={ha || planta.data.ilegivel} semTabela={planta.data.semTabela} reler={async () => { const r = await planta.refetch(); if (!r.data || r.error) throw r.error ?? new Error("Não se conseguiu ler o edifício. Tenta outra vez."); return r.data.versao; }} fechar={() => setAberta(false)} /> : null}
+      {aberta ? <Janela edificioId={edificioId} nome={nome} negocioId={negocioId} antiga={planta.data.construcao} versao={planta.data.versao} substitui={ha || planta.data.ilegivel} semTabela={planta.data.semTabela} reler={async () => { const r = await planta.refetch(); if (!r.data || r.error) throw r.error ?? new Error("Não se conseguiu ler o edifício. Tenta outra vez."); return r.data.versao; }} fechar={() => setAberta(false)} /> : null}
     </>
   );
 }
 
-function Janela({ edificioId, nome, negocioId, versao, substitui, semTabela, reler, fechar, escondida = false, aoEsconder, aoEstado, doCliente }: { edificioId: string; nome: string; negocioId?: string; versao: number | null; substitui: boolean; semTabela: boolean; reler: () => Promise<number | null>; fechar: () => void; escondida?: boolean; aoEsconder?: () => void; aoEstado?: (e: EstadoDesenho) => void; doCliente?: ImagensDoCliente }) {
+function Janela({ edificioId, nome, negocioId, antiga, versao, substitui, semTabela, reler, fechar, escondida = false, aoEsconder, aoEstado, doCliente }: { edificioId: string; nome: string; negocioId?: string; /** O 3D que lá estava. */ antiga: Construcao | null; versao: number | null; substitui: boolean; semTabela: boolean; reler: () => Promise<number | null>; fechar: () => void; escondida?: boolean; aoEsconder?: () => void; aoEstado?: (e: EstadoDesenho) => void; doCliente?: ImagensDoCliente }) {
   const [ficheiros, setFicheiros] = useState<File[]>([]), [notas, setNotas] = useState(""), [erro, setErro] = useState<string | null>(null);
   const [aPreparar, setAPreparar] = useState<string | null>(null), [deFora, setDeFora] = useState(0);
   const [escolhidos, setEscolhidos] = useState<ReadonlySet<string>>(new Set()), [guardada, setGuardada] = useState(false);
@@ -104,7 +105,7 @@ function Janela({ edificioId, nome, negocioId, versao, substitui, semTabela, rel
     setErro(null);
     try {
       const vistos = feito.equipamentos.filter((e) => escolhidos.has(e.chave)).map((e) => ({ ...e, id: idDe(e.chave) }));
-      if (!guardada) { await gravar.mutateAsync({ edificioId, construcao: comRotacoes(feito.construcao, vistos, (e) => idDe(e.chave)), versao: versaoLida, movidos: {} }); setGuardada(true); }
+      if (!guardada) { await gravar.mutateAsync({ edificioId, construcao: comAspetosDe(comRotacoes(semOsJuntos(feito.construcao, vistos), vistos, (e) => idDe(e.chave)), antiga), versao: versaoLida, movidos: {} }); setGuardada(true); }
       if (vistos.length) await juntar.mutateAsync({ edificioId, vistos, negocioId });
       fechar();
     } catch (e) {
@@ -211,7 +212,7 @@ function Resultado({ nome, feito, ativos, deFora, escolhidos, aoEscolher, fechad
         </div>}
       {feito.confirmar.length || deFora ? <section className="rounded-[1.75rem] bg-[hsl(var(--bms-sol))] p-5 text-[hsl(var(--bms-sol-t))]"><h3 className="font-bold">A confirmar no local</h3>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{feito.confirmar.map((t) => <li key={t}>{t}</li>)}{deFora ? <li>{deFora === 1 ? "Uma imagem ou página ficou de fora" : `${deFora} imagens ou páginas ficaram de fora`}: veem-se {feito.cortadas ? 20 : MAX_DESENHO} de cada vez, se couberem no envio, e 6 páginas por PDF.</li> : null}</ul></section> : null}
-      {feito.equipamentos.length ? <fieldset disabled={fechado} className="min-w-0 rounded-[1.75rem] bg-card p-5 shadow-cartao"><legend className="float-left mb-1 w-full font-bold">Equipamentos que se viram</legend><p className="clear-both text-sm text-muted-foreground">{ativos ? "Os escolhidos entram na lista de ativos." : "Não se conseguiu ler os ativos que o edifício já tem: escolhe só os que faltam."}</p>
+      {feito.equipamentos.length ? <fieldset disabled={fechado} className="min-w-0 rounded-[1.75rem] bg-card p-5 shadow-cartao"><legend className="float-left mb-1 w-full font-bold">Equipamentos que se viram</legend><p className="clear-both text-sm text-muted-foreground">{ativos ? "Os escolhidos entram na lista de ativos. Os aparelhos que não escolheres ficam só no desenho." : "Não se conseguiu ler os ativos que o edifício já tem: escolhe só os que faltam."}</p>
         <ul className="mt-2 grid gap-1 sm:grid-cols-2">{feito.equipamentos.map((e) => <li key={e.chave}><label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl px-2 hover:bg-foreground/[0.04]">
           <input type="checkbox" checked={escolhidos.has(e.chave)} onChange={() => trocar(e.chave)} className="h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
           <span className="min-w-0 text-sm"><span className="font-semibold">{e.nome}</span>{e.marca ? ` ${e.marca}` : ""}<span className="block text-muted-foreground">{e.sala}, {e.piso}{ja.has(e.chave) ? " · já há um com este nome" : ""}{e.certeza === "baixa" ? " · não se via bem" : ""}</span></span></label></li>)}</ul></fieldset> : null}

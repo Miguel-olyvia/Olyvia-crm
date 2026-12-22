@@ -8,7 +8,7 @@ import { useAlteracoesAtivos, usePedirAlteracaoAtivo } from "@/hooks/bms/useAlte
 import { orgDoPortal } from "@/lib/bms/ligacaoPortal";
 import { mensagemErro, useAtivos, useGravarAtivo, useRetirarAtivo } from "@/hooks/bms/useBms";
 import { useTarefas } from "@/hooks/bms/useOperacao";
-import { useMedidas, useRegistarObjeto } from "@/hooks/bms/useLevantamentoBms";
+import { useMedidas, useRegistarObjetos } from "@/hooks/bms/useLevantamentoBms";
 import { useGravarPlanta, usePlantaEdificio } from "@/hooks/bms/usePlantaBms";
 import { useSaudeDoEdificio } from "@/hooks/bms/useSaudeBms";
 import { useModeloEdificio } from "@/hooks/bms/useTresDBms";
@@ -17,6 +17,9 @@ import { PedidosEquipamento } from "../jogo/PedidosEquipamento";
 import { ativoDoPedido, ativosAEsperaDeSair, equipamentosAEspera } from "../jogo/regrasAlteracoes";
 import { GerarEdificio } from "../gerar/GerarEdificio";
 import { Carregando, MaisDetalhes } from "../pecas";
+import { PorRegistar } from "./PorRegistar";
+import { nomeLivre } from "../tresd/modeloDoAtivo";
+import { aparelhosNoDesenho } from "../gerar/regrasGerado";
 import { LevantamentoEdificio } from "../tresd/Levantamento";
 import { tabelaEmFalta } from "../tresd/regrasPlanta";
 import { novoMundo, temWebGL } from "./carregarMundo";
@@ -84,7 +87,7 @@ const Linha = ({ children, tentar, aTentar }: { children: ReactNode; tentar?: ()
 
 function Vivo({ edificioId, nome = "O edifício", papel, podeMudar, ativoSelecionadoId, aoSelecionarAtivo, acao, aoPedirAjuda, semTecnicos = false, foco = null, baixo = false, seguirTarefaId = null }: { seguirTarefaId?: string | null; /** Mais baixo, para caber no ecrã do técnico. */ baixo?: boolean; edificioId: string; nome?: string; papel: "equipa" | "cliente"; podeMudar: boolean; ativoSelecionadoId?: string | null; aoSelecionarAtivo?: (id: string | null) => void; acao?: Vista3DEdificioProps["acaoAtivo"]; aoPedirAjuda?: (o: ObjetoTocado) => void; semTecnicos?: boolean; foco?: Foco | null }) {
   const equipa = papel === "equipa", ativos = useAtivos(edificioId), planta = usePlantaEdificio(edificioId), saude = useSaudeDoEdificio(edificioId), alteracoes = useAlteracoesAtivos(edificioId), modelo = useModeloEdificio(edificioId), tecnicos = useTecnicos(edificioId, !semTecnicos);
-  const gravar = useGravarPlanta(), pedir = usePedirAlteracaoAtivo(), criar = useGravarAtivo(), retirar = useRetirarAtivo(), registar = useRegistarObjeto(), levantamento = useMedidas(SEM_EDIFICIOS); // só para saber se a base já deixa registar
+  const gravar = useGravarPlanta(), pedir = usePedirAlteracaoAtivo(), criar = useGravarAtivo(), retirar = useRetirarAtivo(), registar = useRegistarObjetos(), levantamento = useMedidas(SEM_EDIFICIOS); // só para saber se a base já deixa registar
   const [Mundo, setMundo] = useState(() => novoMundo()), [semGl, setSemGl] = useState(() => !temWebGL()), [falhou, setFalhou] = useState<string | null>(null), [aTentar, setATentar] = useState(false), [vista, setVista] = useState<"maquete" | "levantamento" | null>(null);
   const lista = useMemo(() => ativos.data ?? [], [ativos.data]), l = alteracoes.data?.lista, pedidos = useMemo<PedidosPendentes | null>(() => (l ? { juntar: equipamentosAEspera(l), sair: ativosAEsperaDeSair(l) } : null), [l]);
   const ficheiro = modelo.modelo, comModelo = !!ficheiro && !!modelo.url && falhou !== ficheiro.id;
@@ -101,6 +104,7 @@ function Vivo({ edificioId, nome = "O edifício", papel, podeMudar, ativoSelecio
   const lida = planta.isSuccess && !!p, vazio = !gravada && !lista.length, podeAgora = podeMudar && lida && (!!gravada || !orgDoPortal()); // o cliente arruma o que a BMG já desenhou, não começa do zero
   const aviso = p?.semTabela ? "Nesta base ainda não se pode guardar. Pode experimentar à vontade." : p?.ilegivel ? "A planta gravada não se conseguiu ler. Ao guardar, fica esta no lugar dela." : p?.incompleta ? "Parte da planta gravada não se conseguiu ler. Ao guardar, fica só o que está à vista." : null;
   const podePedir = !equipa && !!alteracoes.data && !alteracoes.data.semTabela, tenta = async (f: () => Promise<unknown>, diz: string) => { try { await f(); return true; } catch (e) { console.warn(`BMG 3D: ${diz}`, e); return false; /* o porquê já apareceu ao utilizador (useEscreverBms e useGravar) */ } };
+  const podeRegistar = podeAgora && !!gravada && levantamento.lidas && !levantamento.semSql;
   const mostra = vista ?? (comModelo && !gravada ? "levantamento" : "maquete");
 
   return (
@@ -118,11 +122,12 @@ function Vivo({ edificioId, nome = "O edifício", papel, podeMudar, ativoSelecio
                     aoPedirEquipamento={podePedir ? (dados) => tenta(() => pedir.mutateAsync({ edificioId, acao: "juntar", dados }), "o pedido para juntar não ficou feito.") : undefined}
                     aoPedirTirar={podePedir ? (ativoId) => tenta(() => pedir.mutateAsync({ edificioId, acao: "apagar", ativoId }), "o pedido para tirar não ficou feito.") : undefined}
                     aoCriarAtivo={equipa ? async (d) => { try { return (await criar.mutateAsync({ dados: { ...ativoDoPedido(d), edificio_id: edificioId } })).id || true; } catch (e) { console.warn("BMG 3D: o equipamento não ficou criado.", e); return false; } } : undefined}
-                    aoPedirAjuda={aoPedirAjuda} aoRegistarObjeto={podeAgora && gravada && levantamento.lidas && !levantamento.semSql ? (o) => tenta(() => registar.mutateAsync({ edificioId, objetoId: o.id, nome: o.nome, modelo: o.modelo, portal: !equipa }), "o objeto não ficou registado como ativo.") : undefined}
+                    aoPedirAjuda={aoPedirAjuda} aoRegistarObjeto={podeRegistar ? (o) => tenta(() => registar.mutateAsync({ edificioId, objetos: [{ id: o.id, modelo: o.modelo, nome: nomeLivre(o.nome, lista.map((a) => a.nome)) }], portal: !equipa }), "o objeto não ficou registado como ativo.") : undefined}
                     aoRetirarAtivo={equipa ? (id) => tenta(() => retirar.mutateAsync({ id }), "o equipamento não foi retirado.") : undefined} />}
               </Suspense>
             </Guarda>
           </div>}
+      {equipa && podeRegistar && !baixo && !fixa && mostra === "maquete" ? <PorRegistar aparelhos={aparelhosNoDesenho(gravada!)} ativos={lista} aTratar={registar.isPending} aoRegistar={(objetos) => tenta(() => registar.mutateAsync({ edificioId, objetos, portal: false }), "os aparelhos não ficaram registados.")} /> : null}
       {planta.error ? <Linha tentar={() => void planta.refetch()} aTentar={planta.isFetching}>{equipa ? `Não foi possível ler a planta (${mensagemErro(planta.error)}). O que se vê foi feito a partir dos ativos, e não se pode construir até ela se ler.` : "Não foi possível ler a planta do edifício. O que se vê é uma aproximação."}</Linha> : null}
       {saude.error ? <Linha>Não foi possível ler o estado dos equipamentos.</Linha> : saude.parcial ? <p role="status" className="text-xs text-muted-foreground">{saude.parcial}</p> : null}
       {tecnicos.erro && equipa ? <Linha>{tabelaEmFalta(tecnicos.erro) ? "Os técnicos em serviço ainda não aparecem no 3D: as tarefas não estão disponíveis nesta base." : `Não foi possível ler os técnicos em serviço (${mensagemErro(tecnicos.erro)}).`}</Linha> : null}

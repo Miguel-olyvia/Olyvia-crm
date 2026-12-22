@@ -77,7 +77,7 @@ export function categoriaDoModelo(modelo: string): string | null {
 
 /**
  * As peças de decoração que também são equipamentos a sério: postas no desenho são só móveis, mas podem registar-se como ativos
- * (22/12/2026). O que não está aqui nem na lista dos técnicos (cadeiras, mesas, plantas…) nunca vira ativo.
+ * (22/12/2026). O que não está aqui também se regista, com a categoria que o nome diz (categoriaRegistavel).
  */
 const CATEGORIA_DO_OBJETO: Readonly<Record<string, string>> = {
   ...Object.fromEntries(["impressora", "ecra_reunioes", "k_monitor", "k_portatil", "tv_movel", "k_televisao", "k_coluna_som", "k_coluna_som_pequena"].map((id) => [id, "Eletrónica"])),
@@ -88,10 +88,62 @@ const CATEGORIA_DO_OBJETO: Readonly<Record<string, string>> = {
     "k_lavatorio_movel", "k_duche_redondo", "aquario"].map((id) => [id, "Canalização e sanitários"])),
   portico: "Segurança e acessos", passadeira_corrida: "Ginásio", bicicleta_estatica: "Ginásio", empilhador: "Armazém", bastidor: "Informática",
 };
-/** A categoria com que um objeto do desenho se regista como ativo; `null` se não faz sentido registá-lo. */
-export function categoriaRegistavel(modelo: string): string | null {
+const doObjeto = (modelo: string): string | null => {
   const id = doCatalogo(modelo);
   return categoriaDoModelo(id) ?? (Object.prototype.hasOwnProperty.call(CATEGORIA_DO_OBJETO, id) ? CATEGORIA_DO_OBJETO[id]! : null);
+};
+
+/** «Conjunto de três monitores» conta como «monitores». */
+const QUANTOS = /^(?:(?:um|uma|dois|duas|tres|quatro|conjunto|par|varios|varias|\d+)\s+(?:de\s+)?)+/;
+const semQuantos = (nome: string) => semAcentos(nome).trim().replace(QUANTOS, "");
+/** O nome começa pelo que a coisa é: «Monitor em braço» é um monitor, «Suporte de monitor» não. */
+const APARELHOS: readonly (readonly [RegExp, string])[] = [
+  [/^(monitor(es)?|ecras? de computador|computador(es)?|torres? de computador|pcs?|portatil|portateis|tablets?|servidor(es)?|bastidor(es)?|racks?|routers?|switch|pontos? de acesso|impressoras?|multifuncoes|fotocopiadoras?|digitalizador(es)?|scanners?|telefones?|caixas? registadoras?|terminal de pagamento|terminais de pagamento)\b/, "Informática"],
+  [/^(televisao|televisoes|televisor(es)?|tvs?|ecras?|projetor(es)?|videoprojetor(es)?|colunas? de som|sistema de som|amplificador(es)?)\b/, "Eletrónica"],
+  [/^(frigorificos?|congelador(es)?|arcas? (frigorifica|congeladora|vertical|horizontal)|micro[\s-]?ondas|fornos?|fogao|fogoes|exaustor(es)?|torradeiras?|chaleiras?|jarro eletrico|liquidificadoras?|moinhos? de cafe|minibar|aspirador(es)?|vitrines? (refrigerada|frigorifica|de bolos)|maquinas? (de |do )?(cafe|lavar|secar|loica|gelo|bebidas|vending|venda|expresso))\b/, "Eletrodomésticos"],
+];
+/** Nas regras dos ativos há palavras que num objeto do desenho querem dizer outra coisa: um «quadro» na parede, um «depósito» do lixo. */
+const DUVIDOSOS: Readonly<Record<string, RegExp | null>> = { quadro_eletrico: /eletric|de luz|disjuntor/, deposito_agua: /agua/, luminaria: null };
+function categoriaPeloNome(nome: string): string | null {
+  const t = semQuantos(nome);
+  const direto = APARELHOS.find(([re]) => re.test(t));
+  if (direto) return direto[1];
+  const regra = REGRAS_MODELO_DO_ATIVO.find(([re]) => re.exec(t)?.index === 0), so = regra ? DUVIDOSOS[regra[1]] : undefined;
+  return regra && so !== null && (!so || so.test(t)) ? categoriaDoModelo(regra[1]) : null;
+}
+/** A categoria de uma peça que se viu no scan e que é um aparelho (um monitor, um portátil…): propõe-se logo como ativo. null: é mobília ou decoração. */
+export function categoriaDeAparelho(modelo: string): string | null {
+  const m = modeloPorId(modelo);
+  return m ? categoriaPeloNome(m.nome) : null;
+}
+
+/** O resto também se pode registar, se alguém quiser: uma cadeira ou uma janela também se arranjam. */
+const RESTO: readonly (readonly [RegExp, string])[] = [
+  [/^(teclados?|ratos?|auscultador(es)?|estacao de ligacao|webcam)\b/, "Informática"],
+  [/^(tomadas?|torre de tomadas|candeeiros?|lampadas?|luminarias?|interruptor(es)?|extensao)\b/, "Eletricidade"],
+  [/^(janelas?|portas?(?!-)|estores?|persianas?|cortinas?|vidros?|divisorias?)\b/, "Portas e janelas"],
+  [/^(cadeiras?|cadeirao|cadeiroes|mesas?|secretarias?|bancos?|bancadas?|balcao|balcoes|sofas?|armarios?|estantes?|prateleiras?|comodas?|camas?|cacifos?|blocos? de gavetas|poltronas?|puffs?|aparador(es)?)\b/, "Mobiliário"],
+];
+/** A categoria com que um objeto do desenho se regista como ativo; `null` só se o modelo não existir. */
+export function categoriaRegistavel(modelo: string): string | null {
+  const m = modeloPorId(modelo);
+  if (!m) return null;
+  return doObjeto(modelo) ?? categoriaPeloNome(m.nome) ?? RESTO.find(([re]) => re.test(semQuantos(m.nome)))?.[1] ?? "Outros";
+}
+
+/** O que a coisa é, sem o resto da descrição: «Monitor preto em braço articulado» fica «Monitor preto». O nome inteiro fica na subcategoria do ativo. */
+export function nomeCurto(nome: string): string {
+  const curto = nome.split(/,|\s+(?:com|em|sobre|junto|no|na|nos|nas|ao|à|da (?:secretária|mesa|parede|bancada|esquerda|direita)|do (?:balcão|canto|teto))(?=\s|$)/i)[0]!.trim();
+  return curto.length >= 3 ? curto : nome;
+}
+/** O nome curto, com um número à frente se já houver um igual: «Monitor», «Monitor 2». */
+export function nomeLivre(inteiro: string, usados: Iterable<string>): string {
+  const nome = nomeCurto(inteiro);
+  const ja = new Set([...usados].map((u) => semAcentos(u).trim()));
+  if (!ja.has(semAcentos(nome).trim())) return nome;
+  let n = 2;
+  while (ja.has(semAcentos(`${nome} ${n}`))) n++;
+  return `${nome} ${n}`;
 }
 
 /** Os equipamentos do catálogo pelo nome (sem acentos): a subcategoria de um equipamento criado no editor é o nome do modelo. */
