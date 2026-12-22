@@ -8,7 +8,7 @@ export type EstadoContrato = "rascunho" | "por_assinar" | "assinado" | "ativo" |
 export const ESTADOS_CONTRATO: readonly { id: EstadoContrato; nome: string }[] = [
   { id: "rascunho", nome: "Rascunho" },
   { id: "por_assinar", nome: "Por assinar" },
-  { id: "assinado", nome: "Falta pagar" },
+  { id: "assinado", nome: "Assinado" },
   { id: "ativo", nome: "Ativo" },
   { id: "suspenso", nome: "Suspenso" },
   { id: "terminado", nome: "Terminado" },

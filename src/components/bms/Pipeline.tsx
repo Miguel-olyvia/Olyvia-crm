@@ -4,7 +4,7 @@
 // Computador: um quadro com os seis passos (duas filas de três, ou uma só num ecrã muito largo). Tablet e telemóvel: um passo de cada vez, sem scroll para o lado.
 import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowRight, Box, Calculator, CalendarClock, ClipboardCheck, HandCoins, Ruler, Phone, Plus, RotateCcw, Send, Smartphone, type LucideIcon } from "lucide-react";
+import { ArrowRight, BellRing, Box, Calculator, CalendarClock, ChevronRight, ClipboardCheck, HandCoins, PenLine, Ruler, Phone, Plus, RotateCcw, Send, Smartphone, type LucideIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { Predio } from "./Predio";
 import { JanelaForm } from "./contratos/JanelaForm";
 import { hoje } from "./contratos/regrasContratos";
-import { JanelaLigar, JanelaOrcamento, JanelaPagamento, JanelaPartilhar, type Rascunho } from "./percurso/JanelasVenda";
+import { JanelaAssinar, JanelaLigar, JanelaOrcamento, JanelaPagamento, JanelaPartilhar, type Rascunho } from "./percurso/JanelasVenda";
 import { JanelaLevantamento } from "./percurso/JanelaLevantamento";
 import { JanelaAcesso, JanelaValidar, JanelaVia, JanelaVisita } from "./percurso/JanelasVias";
 import { EscolhaTipoEdificio } from "./percurso/EscolhaTipoEdificio";
@@ -28,10 +28,10 @@ import { Festa, useFesta } from "./jogo/Festa";
 import {
   ASPETO_SERVICO, BotaoLigeiro, BotaoPrincipal, Cabecalho, Campo, CARTAO, Carregando, ChipServico, ErroLeitura, EscolhaCartoes, Etiqueta, MaisDetalhes, Pastilhas, TOM, Vazio, ordem, type Tom,
 } from "./pecas";
-import { PASSOS_A_MAO, PASSOS_VENDA, avisoDoNegocio, clienteComONome, faseAoMudarPara, ordenarPorUrgencia, passoDaFase, seguinteDoNegocio, type PassoVenda, type Seguinte, type TipoSeguinte } from "./regrasFluxo";
+import { PASSOS_A_MAO, PASSOS_VENDA, avisoDoNegocio, clienteComONome, clienteEspera, faseAoMudarPara, ordenarPorUrgencia, passoDaFase, seguinteDoNegocio, type PassoVenda, type Seguinte, type TipoSeguinte } from "./regrasFluxo";
 
 const TOM_PASSO: Record<PassoVenda, Tom> = { ligar: "aviso", levantamento: "ok", orcamento: "lilas", proposta: "azul", contrato: "pessego", servico: "menta" };
-const ICONE: Partial<Record<TipoSeguinte, LucideIcon>> = { ligar: Phone, via: Ruler, visita: CalendarClock, acesso: Smartphone, validar: ClipboardCheck, levantamento: Ruler, orcamento: Calculator, partilhar: Send, pagamento: HandCoins };
+const ICONE: Partial<Record<TipoSeguinte, LucideIcon>> = { ligar: Phone, via: Ruler, visita: CalendarClock, acesso: Smartphone, validar: ClipboardCheck, levantamento: Ruler, orcamento: Calculator, partilhar: Send, assinar: PenLine, pagamento: HandCoins };
 const diaCurto = (d: string) => new Intl.DateTimeFormat("pt-PT", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d.slice(0, 10)}T12:00:00Z`)).replace(/ de | /g, " ").replace(".", "");
 const OPCOES_SERVICO = SERVICOS.map((s) => ({ id: s.id, nome: s.nome, ...ASPETO_SERVICO[s.id] }));
 
@@ -39,6 +39,7 @@ type Aberto =
   | { que: "novo" }
   | { que: "ficha" | "cliente" | "ligar" | "via" | "visita" | "acesso" | "validar" | "levantamento" | "orcamento"; negocio: Negocio; rascunho?: Rascunho }
   | { que: "partilhar"; negocio: Negocio; propostaId: string; nova: boolean }
+  | { que: "assinar"; negocio: Negocio; contratoId: string }
   | { que: "pagamento"; negocio: Negocio; situacao: SituacaoVenda };
 
 export function Pipeline() {
@@ -88,6 +89,7 @@ export function Pipeline() {
     return { porPasso: m, perdidos: fora };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `etapa` e `aviso` só leem o que está aqui
   }, [negocios, vendas.porNegocio, vendas.lidas, vias.tem, dia, levantamento.porEdificio, levantamento.lidas, levantamento.semSql, levantamento.error]);
+  const esperam = podeEditar ? (negocios ?? []).filter((n) => clienteEspera(n, vendas.porNegocio.get(n.id)) && passoDoNegocio(n, etapa(n)) !== passoMovel) : [];
   const nomeCliente = useMemo(() => new Map((clientes ?? []).map((c) => [c.id, c.nome])), [clientes]);
   const emConversa = (["ligar", "levantamento", "orcamento", "proposta", "contrato"] as const).reduce((s, p) => s + porPasso.get(p)!.length, 0);
   const mensal = porPasso.get("servico")!.reduce((s, n) => s + (n.valor_mensal ?? 0), 0);
@@ -100,6 +102,7 @@ export function Pipeline() {
     if (vendas.semSql && (s.tipo === "ligar" || s.tipo === "orcamento")) { setAberto({ que: "ficha", negocio: n }); return; }
     if (s.tipo === "abrir") navigate(`/bmg/clientes/${n.cliente_id}`);
     else if (s.tipo === "partilhar") setAberto({ que: "partilhar", negocio: n, propostaId: v!.propostaId, nova: false });
+    else if (s.tipo === "assinar") setAberto({ que: "assinar", negocio: n, contratoId: v!.contratoId! });
     else if (s.tipo === "pagamento") setAberto({ que: "pagamento", negocio: n, situacao: v! });
     else setAberto({ que: s.tipo, negocio: n });
   }
@@ -137,6 +140,17 @@ export function Pipeline() {
       ) : (
         <>
           <div className="space-y-4 xl:hidden">
+            {esperam[0] ? (
+              // no telemóvel só se vê um passo de cada vez: quem respondeu noutro passo não pode passar despercebido
+              <button type="button" onClick={() => setPassoMovel(passoDoNegocio(esperam[0]!, etapa(esperam[0]!))!)} className={cn("bms-mola flex min-h-14 w-full items-center gap-3 rounded-3xl px-4 py-3 text-left", TOM.azul)}>
+                <BellRing className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words font-bold">{esperam.length === 1 ? esperam[0].titulo : `${esperam.length} clientes à tua espera`}</span>
+                  <span className="line-clamp-2 break-words text-sm">{esperam.length === 1 ? aviso(esperam[0])?.texto : esperam.map((n) => n.titulo).join(", ")}</span>
+                </span>
+                <ChevronRight className="h-5 w-5 shrink-0" aria-hidden="true" />
+              </button>
+            ) : null}
             <Pastilhas rotulo="Passo" valor={passoMovel} aoMudar={setPassoMovel} opcoes={passos.map((p) => ({ id: p.id, nome: p.nome, n: porPasso.get(p.id)!.length }))} />
             {lista(porPasso.get(passoMovel)!, PASSOS_VENDA.find((p) => p.id === passoMovel)!.dica)}
           </div>
@@ -175,7 +189,7 @@ export function Pipeline() {
       {aberto?.que === "acesso" ? <JanelaAcesso negocio={vivo(aberto.negocio)} fechar={() => setAberto(null)} visita={() => trocar("visita")} fazer={() => trocar("levantamento")} /> : null}
       {aberto?.que === "validar" ? <JanelaValidar negocio={vivo(aberto.negocio)} fechar={() => setAberto(null)} certo={() => trocar("orcamento")} completar={() => trocar("levantamento")} /> : null}
       {aberto?.que === "levantamento" ? <JanelaLevantamento negocio={vivo(aberto.negocio)} fechar={() => setAberto(null)} orcamentar={(edificioId) => levantado(aberto.negocio, edificioId, aberto.rascunho)} /> : null}
-      {aberto?.que === "orcamento" ? <JanelaOrcamento key={aberto.negocio.id} negocio={aberto.negocio} rascunho={aberto.rascunho} rever={levantamento.semSql ? undefined : (rascunho) => setAberto({ que: "levantamento", negocio: vivo(aberto.negocio), rascunho })} anterior={vendas.porNegocio.get(aberto.negocio.id)?.propostaId ?? null} fechar={() => setAberto(null)} enviada={(propostaId) => setAberto({ que: "partilhar", negocio: aberto.negocio, propostaId, nova: true })} /> : null}
+      {aberto?.que === "orcamento" ? <JanelaOrcamento key={aberto.negocio.id} negocio={aberto.negocio} resposta={respostaDoCliente(vendas.porNegocio.get(aberto.negocio.id))} rascunho={aberto.rascunho} rever={levantamento.semSql ? undefined : (rascunho) => setAberto({ que: "levantamento", negocio: vivo(aberto.negocio), rascunho })} anterior={vendas.porNegocio.get(aberto.negocio.id)?.propostaId ?? null} fechar={() => setAberto(null)} enviada={(propostaId) => setAberto({ que: "partilhar", negocio: aberto.negocio, propostaId, nova: true })} /> : null}
       {aberto?.que === "partilhar" ? (
         <JanelaPartilhar
           negocio={aberto.negocio} propostaId={aberto.propostaId} nova={aberto.nova} fechar={() => setAberto(null)}
@@ -184,6 +198,7 @@ export function Pipeline() {
           refazer={!aberto.nova && vendas.porNegocio.get(aberto.negocio.id)?.proposta === "enviada" ? () => orcamentar(vivo(aberto.negocio)) : undefined}
         />
       ) : null}
+      {aberto?.que === "assinar" ? <JanelaAssinar negocio={aberto.negocio} contratoId={aberto.contratoId} fechar={() => setAberto(null)} assinado={() => { setAberto(null); festejar(); }} /> : null}
       {aberto?.que === "pagamento" ? <JanelaPagamento negocio={aberto.negocio} situacao={aberto.situacao} fechar={() => setAberto(null)} recebido={comecou} /> : null}
       {aberto?.que === "cliente" ? (
         <JanelaAceitou
@@ -195,6 +210,12 @@ export function Pipeline() {
       ) : null}
     </div>
   );
+}
+
+/** O que o cliente disse da última proposta, para o ter à vista enquanto se faz a próxima. */
+function respostaDoCliente(v: SituacaoVenda | undefined): { ajuste: boolean; texto: string } | null {
+  if (v?.proposta === "ajuste" && v.pedidoAjuste) return { ajuste: true, texto: v.pedidoAjuste };
+  return v?.proposta === "recusada" && v.motivoRecusa ? { ajuste: false, texto: v.motivoRecusa } : null;
 }
 
 function ListaNegocios({ itens, vazio, nomeCliente, podeEditar, seguinte, aviso, medidas, abrir, seguir }: {
@@ -269,7 +290,7 @@ function JanelaNegocio({ negocio, venda, podeEditar, fechar, comVias, passoAtual
   const mudar = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   const passo = passoDaFase(f.fase);
   // com uma proposta a andar, o passo e o valor vêm dela: mudá-los à mão deixava o cartão a dizer uma coisa e o portal outra
-  const presa = venda?.proposta === "enviada" || venda?.proposta === "aceite";
+  const presa = venda?.proposta === "enviada" || venda?.proposta === "ajuste" || venda?.proposta === "aceite";
 
   async function submeter(fase: FaseNegocio = f.fase) {
     setErro(null);

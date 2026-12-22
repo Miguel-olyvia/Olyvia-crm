@@ -16,7 +16,7 @@ import type { ContratoPortal, EdificioPortal } from "./regrasPortal";
 
 const NOME_SERVICO = new Map(SERVICOS.map((s) => [s.id, s.nome]));
 const ESTADO: Record<EtapaCliente, { t: string; tom: Tom }> = {
-  responder: { t: "Por responder", tom: "azul" }, fora_de_prazo: { t: "Fora do prazo", tom: "aviso" }, recusada: { t: "Não aceite", tom: "neutro" }, assinar: { t: "Por assinar", tom: "azul" }, pagar: { t: "Assinado", tom: "ok" },
+  responder: { t: "Por responder", tom: "azul" }, fora_de_prazo: { t: "Fora do prazo", tom: "aviso" }, recusada: { t: "Não aceite", tom: "neutro" }, a_ajustar: { t: "A ser ajustada", tom: "aviso" }, assinar: { t: "Por assinar", tom: "azul" }, falta_bmg: { t: "Falta a BMG assinar", tom: "aviso" }, pagar: { t: "Assinado", tom: "ok" },
   a_confirmar: { t: "Assinado", tom: "ok" }, servico: { t: "Em vigor", tom: "ok" }, suspenso: { t: "Suspenso", tom: "aviso" }, terminado: { t: "Terminado", tom: "neutro" }, em_revisao: { t: "A ser revista", tom: "aviso" },
 };
 interface Leitura<T> { data?: T; isLoading: boolean; error: unknown }
@@ -54,7 +54,7 @@ export function SeparadorDocumentos({ clienteId, percursos, contratos, faturas, 
               <Linha key={p.id} Icone={assinado ? FileCheck2 : FileText} titulo={pr.titulo} estado={ESTADO[etapaDoPercurso(p)]}
                 texto={[assinado ? `Assinado por ${p.contrato!.assinado_nome} a ${dataPorExtenso(diaLisboa(assinado))}` : `Enviada a ${dataPorExtenso(diaLisboa(pr.enviada_em))}`, `${dinheiro(comIva(pr.valor_mes * pr.meses, pr.iva_taxa))} ${cadaQuanto(pr.periodicidade)}`].join(" · ")}>
                 {assinado ? <BotaoSecundario type="button" onClick={() => imprimirContrato(p)}><Printer className="h-4 w-4" aria-hidden="true" />Guardar cópia</BotaoSecundario>
-                  : ["responder", "assinar"].includes(etapaDoPercurso(p)) ? <BotaoSecundario type="button" onClick={aoAbrirProposta}>Abrir</BotaoSecundario> : null}
+                  : ["responder", "a_ajustar", "assinar"].includes(etapaDoPercurso(p)) ? <BotaoSecundario type="button" onClick={aoAbrirProposta}>Abrir</BotaoSecundario> : null}
               </Linha>
             );
           })}

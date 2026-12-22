@@ -1,6 +1,6 @@
 // O percurso da venda (22/12/2026): chamada › orçamento › proposta no portal › contrato assinado › pagamento › serviço a andar.
 // Os tipos do que a base devolve (migração 20270169200000) e as contas, sem React nem base de dados.
-import { euros, numeroOuNulo, type Servico } from "@/lib/bms/tipos";
+import { SERVICOS, euros, numeroOuNulo, type Servico } from "@/lib/bms/tipos";
 
 export type Periodicidade = "Mensal" | "Trimestral" | "Semestral" | "Anual";
 export const PERIODICIDADES: readonly { id: Periodicidade; nome: string; meses: number; cada: string }[] = [
@@ -27,7 +27,7 @@ export interface Percurso {
   cliente: { nome: string; contacto: string | null };
   proposta: {
     titulo: string; linhas: LinhaProposta[]; valor_mes: number; iva_taxa: number; periodicidade: Periodicidade; meses: number; duracao_meses: number;
-    data_inicio: string; validade: string; mensagem: string | null; condicoes: string; estado: "enviada" | "aceite" | "recusada" | "substituida"; enviada_em: string;
+    data_inicio: string; validade: string; mensagem: string | null; condicoes: string; estado: "enviada" | "ajuste" | "aceite" | "recusada" | "substituida"; enviada_em: string;
     respondida_em: string | null; respondida_nome: string | null; motivo_recusa: string | null; pre_visualizacao: boolean; fora_de_prazo: boolean;
   };
   contrato: {
@@ -39,6 +39,19 @@ export interface Percurso {
     estado: "preparada" | "paga"; pagamento_avisado_em: string | null; paga_em: string | null; documento: string | null;
   } | null;
   como_pagar: string | null;
+  /** O ajuste que o cliente pediu. Falta enquanto a base não tiver a migração 20270169800000: sem ela não se oferece o pedido. */
+  ajuste?: { pedido: string | null; em: string | null; aceita: boolean } | null;
+  /** O negócio foi dado como perdido: já não vem aí nenhuma proposta. */
+  fechado?: boolean;
+  /** A assinatura da BMG Services. `falta`: o cliente já assinou e nós ainda não. */
+  bmg?: { em: string | null; nome: string | null; falta: boolean } | null;
+  /** As propostas deste negócio a que o cliente já respondeu, da mais recente para a mais antiga. */
+  anteriores?: PropostaRespondida[];
+}
+
+export interface PropostaRespondida {
+  id: string; enviada_em: string; linhas: LinhaProposta[]; valor_mes: number; iva_taxa: number; periodicidade: Periodicidade; meses: number; duracao_meses: number;
+  data_inicio: string; condicoes_mudaram: boolean; pedido: string | null; em: string | null;
 }
 
 export interface ConteudoContrato {
@@ -56,26 +69,28 @@ export interface ConteudoContrato {
 }
 
 /** O que o cliente tem de fazer agora. */
-export type EtapaCliente = "responder" | "fora_de_prazo" | "recusada" | "assinar" | "pagar" | "a_confirmar" | "servico" | "suspenso" | "terminado" | "em_revisao";
+export type EtapaCliente = "responder" | "fora_de_prazo" | "recusada" | "a_ajustar" | "assinar" | "falta_bmg" | "pagar" | "a_confirmar" | "servico" | "suspenso" | "terminado" | "em_revisao";
 export function etapaDoPercurso(p: Percurso): EtapaCliente {
   // um contrato terminado antes do pagamento deixa a proposta «substituída», mas ninguém está a preparar outra
   if (p.contrato?.estado === "terminado") return "terminado";
   if (p.proposta.estado === "substituida") return "em_revisao";
   if (p.proposta.estado === "recusada") return "recusada";
+  if (p.fechado && (p.proposta.estado === "ajuste" || p.proposta.estado === "enviada")) return "recusada";
+  if (p.proposta.estado === "ajuste") return "a_ajustar";
   if (p.proposta.estado === "enviada") return p.proposta.fora_de_prazo ? "fora_de_prazo" : "responder";
   if (!p.contrato) return "terminado";
   if (p.contrato.estado === "suspenso") return "suspenso";
   if (p.contrato.estado === "por_assinar") return "assinar";
-  if (p.contrato.estado === "assinado") return p.fatura?.pagamento_avisado_em ? "a_confirmar" : "pagar";
+  if (p.contrato.estado === "assinado") return p.bmg?.falta ? "falta_bmg" : p.fatura?.pagamento_avisado_em ? "a_confirmar" : "pagar";
   return "servico";
 }
 /** Ainda há alguma coisa a tratar com o cliente. */
-export const percursoAberto = (p: Percurso): boolean => ["responder", "fora_de_prazo", "assinar", "pagar", "a_confirmar"].includes(etapaDoPercurso(p));
+export const percursoAberto = (p: Percurso): boolean => ["responder", "fora_de_prazo", "a_ajustar", "assinar", "falta_bmg", "pagar", "a_confirmar"].includes(etapaDoPercurso(p));
 
 export const PASSOS_CLIENTE = ["Proposta", "Contrato", "Pagamento", "Serviço"] as const;
 /** Quantos passos já estão feitos (0 a 4). */
 export function passosFeitos(e: EtapaCliente): number {
-  return e === "servico" ? 4 : e === "pagar" || e === "a_confirmar" ? 2 : e === "assinar" ? 1 : 0;
+  return e === "servico" ? 4 : e === "pagar" || e === "a_confirmar" ? 2 : e === "assinar" || e === "falta_bmg" ? 1 : 0;
 }
 
 /** Duas casas, a meio para cima, sem o erro dos binários (1,005 dá 1,01). */
@@ -83,6 +98,37 @@ export const centimos = (n: number): number => Math.round((n + Number.EPSILON) *
 export const comIva = (valor: number, taxa: number): number => centimos(valor * (1 + taxa / 100));
 /** «1 250 €» ou «1 250,50 €». */
 export const dinheiro = (n: number): string => euros(n).replace(/,00(?=\D*$)/, "");
+
+// ---------------------------------------------------------------------------------------------------------------- o ajuste
+export const TEMAS_AJUSTE = ["Preço", "Serviços", "Horários", "Data de início", "Duração", "Pagamento"] as const;
+export const MAX_AJUSTE = 900;
+/** «Preço, Horários: gostava de…». Um tema sozinho não chega: a BMG tem de saber o que mudar. */
+export function textoDoAjuste(temas: readonly string[], texto: string): string | null {
+  const t = texto.trim();
+  if (t.length < 3) return null;
+  return (temas.length ? `${temas.join(", ")}: ${t}` : t).slice(0, 1000);
+}
+
+/** O que está diferente entre a proposta a que o cliente respondeu e a que tem agora, em frases curtas. */
+export function oQueMudou(antes: PropostaRespondida, agora: Percurso["proposta"], dia: (d: string) => string): string[] {
+  const nome = (s: Servico) => SERVICOS.find((x) => x.id === s)?.nome ?? s, out: string[] = [];
+  const total = (x: { valor_mes: number; meses: number; iva_taxa: number }) => comIva(Number(x.valor_mes) * x.meses, Number(x.iva_taxa));
+  if (total(antes) !== total(agora) || antes.periodicidade !== agora.periodicidade) out.push(`Antes ${dinheiro(total(antes))} ${cadaQuanto(antes.periodicidade)}, agora ${dinheiro(total(agora))} ${cadaQuanto(agora.periodicidade)}`);
+  const a = new Map(antes.linhas.map((l) => [l.servico, l])), b = new Map(agora.linhas.map((l) => [l.servico, l]));
+  for (const [s, l] of b) {
+    const x = a.get(s);
+    if (!x) out.push(`Entrou ${nome(s)}`);
+    else {
+      if (Number(x.valor) !== Number(l.valor) && b.size > 1) out.push(`${nome(s)}: de ${dinheiro(Number(x.valor))} para ${dinheiro(Number(l.valor))} por mês`);
+      if ((x.descricao ?? "").trim() !== (l.descricao ?? "").trim()) out.push(`Mudou o que inclui: ${nome(s)}`);
+    }
+  }
+  for (const s of a.keys()) if (!b.has(s)) out.push(`Saiu ${nome(s)}`);
+  if (antes.data_inicio !== agora.data_inicio) out.push(`Começa a ${dia(agora.data_inicio)}`);
+  if (antes.duracao_meses !== agora.duracao_meses) out.push(`Duração: ${agora.duracao_meses} ${agora.duracao_meses === 1 ? "mês" : "meses"}`);
+  if (antes.condicoes_mudaram) out.push("As condições mudaram. Leia-as outra vez");
+  return out;
+}
 
 // ---------------------------------------------------------------------------------------------------------------- o orçamento
 export interface FormOrcamento {
