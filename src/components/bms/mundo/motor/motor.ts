@@ -197,6 +197,8 @@ export class Motor {
     this.caixaEd = todos.length ? { x0: Math.min(...todos.map((r) => r.x0)), z0: Math.min(...todos.map((r) => r.z0)), x1: Math.max(...todos.map((r) => r.x1)), z1: Math.max(...todos.map((r) => r.z1)) } : null;
     const l = loteDe(this.caixaEd);
     const foraDoChao = (e.coisas.get(t?.nivel ?? 0) ?? []).filter((c) => !ocup.some((o) => c.x > o.x0 && c.x < o.x1 && c.z > o.z0 && c.z < o.z1)).map((c) => ({ x0: c.x - 1, z0: c.z - 1, x1: c.x + 1, z1: c.z + 1 }));
+    // os pisos de cima podem sair para fora do rés do chão: ali não nascem árvores, que furavam o soalho
+    pisos.forEach((p) => { if (t && p.nivel > t.nivel) p.salas.forEach((q) => foraDoChao.push({ x0: q.x - 1.2, z0: q.z - 1.2, x1: q.x + q.larg + 1.2, z1: q.z + q.prof + 1.2 })); });
     const natal = e.tema === "natal" && !!t && !!this.caixaEd && t.nivel >= 0;
     if (natal && !this.natal) { this.natal = new Natal(); this.cena.add(this.natal.grupo); this.sombraSuja = true; } else if (!natal && this.natal) { this.natal.largar(); this.natal = null; this.sombraSuja = true; }
     if (this.natal && t && this.caixaEd) { this.natal.por(t, this.caixaEd); this.natal.nevar(e.vista === "fora" && !this.op.calmo); const s = sitioDaArvore(t, this.caixaEd); foraDoChao.push({ x0: s.x - 1.6, z0: s.z - 1.6, x1: s.x + 5, z1: s.z + 5 }); pisos.forEach((p) => { const an = this.andares.get(p.nivel); if (an) this.natal!.luzesDo(p, an.grupo).visible = an.alvo.recorte === 0 && an.alvo.sumir === 0; }); }
