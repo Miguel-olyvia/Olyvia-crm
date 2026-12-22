@@ -8,18 +8,18 @@ export const AGORA = new Date("2026-12-21T10:00:00Z");
 export const ligLead = (x: Partial<LigacaoLida> & { id: string }): LigacaoLida => ({
   tipo: "lead", nome: "Lead", papel: "contacto", influencia: null, nota: null, origens: ["lead.contacto"], numero: "LD-2026-0001",
   etapa: "entrada", resultado: null, proxima_acao: null, proposta_apresentada_em: null, alerta_d30: false, manual: null, pode_editar: true,
-  decisor_cargo: null, edificio_id: null, edificio_nome: null, ...x,
+  decisor_cargo: null, edificio_id: null, edificio_nome: null, ultimo_contacto: null, campo_ganha: null, ...x,
 });
 export const ligEdificio = (x: Partial<LigacaoLida> & { id: string }): LigacaoLida => ({
   tipo: "edificio", nome: "Edifício", papel: "contacto", influencia: null, nota: null, origens: ["edificio.contacto"], estado: "ativo",
-  portal_desde: null, portal_ate: null, manual: null, pode_editar: true, ...x,
+  portal_desde: null, portal_ate: null, manual: null, campo_ganha: null, pode_editar: true, ...x,
 });
 export const portal = (x: Partial<PortalLido> = {}): PortalLido => ({
   utilizador_id: "u1", estado: "ativo", pode_aprovar: false, tem_conta: true, convidado_em: null, conta_ligada_em: null, ultimo_acesso_em: null,
   revogado_em: null, pedidos_pendentes: 0, ...x,
 });
 export const pessoa = (x: Partial<PessoaLida> & { id: string; nome: string }): PessoaLida => ({
-  email: null, telefone: null, entidade: null, entidades: [], cargo: null, notas: null, origem: "lead", demo: false, criado_em: "2026-11-01T09:00:00Z",
+  organization_id: "o1", email: null, telefone: null, entidade: null, entidades: [], cargo: null, notas: null, origem: "lead", demo: false, criado_em: "2026-11-01T09:00:00Z",
   papel: "contacto", ligacoes: [], ultimo_contacto: null, proxima_acao: null, portal: null, registos: [], n_registos: 0, eventos: [], pode_editar: true, ...x,
 });
 const ev = (em: string, tipo: string, texto: string, tom: EventoLido["tom"]): EventoLido => ({ em, tipo, texto, tom });
@@ -31,7 +31,7 @@ export const PAULO = pessoa({
   id: "c-paulo", nome: "Paulo Matias", email: "p.matias@lumen.pt", telefone: "934 111 222", entidade: "Torre Lumen", entidades: ["Torre Lumen"],
   cargo: "CEO", papel: "decisor",
   ligacoes: [ligLead({ id: "la", nome: "Torre Lumen", papel: "decisor", etapa: "followup_r3", proposta_apresentada_em: "2026-11-10", alerta_d30: true,
-    proxima_acao: "2027-01-05", decisor_cargo: "CEO" })],
+    proxima_acao: "2027-01-05", decisor_cargo: "CEO", ultimo_contacto: "2026-11-10T00:00:00+00:00" })],
   eventos: [
     ev("2026-11-10", "Proposta", "Proposta apresentada na R2", "contacto"),
     ev("2026-11-03T10:00:00+00:00", "Etapa", "Lead «Torre Lumen» em «R1»", "marco"),

@@ -92,11 +92,12 @@ function useEscritaPessoas<V, R>(chamar: (v: V) => Promise<R>, ok: (r: R, v: V) 
   const org = useOrgAtiva();
   return useMutation<R, unknown, V>({
     mutationFn: chamar,
-    onSuccess: async (r, v) => {
-      await invalidarBmg(qc, org);
+    onSuccess: (r, v) => {
       const t = ok(r, v);
       if (t) toast({ title: "Pessoas", description: t });
     },
+    // também depois de um erro: um desligar em dois passos pode ter feito o primeiro
+    onSettled: () => invalidarBmg(qc, org),
   });
 }
 
@@ -108,9 +109,31 @@ export const useLigarPessoa = () =>
   useEscritaPessoas((p: DadosLigar & { contacto_id: string }) => rpcBmg<ResultadoLigar>("bmg_ligar_pessoa", { p_dados: p }),
     (r) => (r.criada ? "Pessoa ligada." : "Ligação guardada."));
 
+/** O que se desliga de um par pessoa ↔ alvo: a ligação feita aqui (manual) e/ou a cópia da lead ganha. */
+export interface Desligar { manual: string | null; ganha: string | null }
+
+/**
+ * Desliga o par: a manual e a cópia da lead ganha, uma de cada vez. Se a segunda falhar depois de a primeira ter saído, o erro diz
+ * exatamente o que ficou feito (e a leitura volta a fazer-se na mesma).
+ */
 export const useDesligarPessoa = () =>
-  useEscritaPessoas((ligacao: string) => rpcBmg<{ ok: boolean; pessoa_removida: boolean }>("bmg_desligar_pessoa", { p_ligacao: ligacao }),
-    (r) => (r.pessoa_removida ? "Ligação retirada (a pessoa ficou sem nada e saiu)." : "Ligação retirada."));
+  useEscritaPessoas(async (d: Desligar) => {
+    const ids = [d.manual, d.ganha].filter((x): x is string => !!x);
+    let removida = false;
+    for (let i = 0; i < ids.length; i += 1) {
+      try {
+        const r = await rpcBmg<{ ok: boolean; pessoa_removida: boolean }>("bmg_desligar_pessoa", { p_ligacao: ids[i] });
+        removida = removida || !!r?.pessoa_removida;
+      } catch (e) {
+        if (i === 0) throw e;
+        throw new Error(`Saiu a ligação feita aqui, mas não a que veio da lead ganha: ${mensagemBmg(e)}`);
+      }
+    }
+    return { n: ids.length, removida };
+  }, (r) => {
+    const base = r.n > 1 ? "Saíram as duas ligações (a feita aqui e a que veio da lead ganha)." : "Ligação retirada.";
+    return r.removida ? `${base} A pessoa ficou sem nada e saiu.` : base;
+  });
 
 export const useRegistarContacto = () =>
   useEscritaPessoas((p: RegistarContacto) => rpcBmg<{ ok: boolean; id: string }>("bmg_registar_contacto", { p_dados: p }),
@@ -137,7 +160,11 @@ export function usePermLigar() {
   };
 }
 
-export function useAlvosLigacao(ativo: boolean) {
+/**
+ * `orgAlvo`: só os alvos desta empresa (a da pessoa; numa pessoa nova, a empresa ativa) — leads pela empresa da lead, edifícios pela
+ * empresa dona (organization_id da carteira). A ligação exige a mesma empresa nos dois (BMG174).
+ */
+export function useAlvosLigacao(ativo: boolean, orgAlvo: string | null | undefined) {
   const org = useOrgAtiva();
   const perm = usePermLigar();
   const podeLeads = ativo && perm.podeLeads;
@@ -158,10 +185,13 @@ export function useAlvosLigacao(ativo: boolean) {
       return { itens, total };
     },
   });
+  const daEmpresa = (o: string | null | undefined) => !!orgAlvo && o === orgAlvo;
   const opLeads: OpcaoAlvo[] = podeLeads
-    ? (leads.data?.leads ?? []).map((l) => ({ id: l.id, nome: [l.numero, l.nome].filter(Boolean).join(" · ") }))
+    ? (leads.data?.leads ?? []).filter((l) => daEmpresa(l.organization_id)).map((l) => ({ id: l.id, nome: [l.numero, l.nome].filter(Boolean).join(" · ") }))
     : [];
-  const opEdificios: OpcaoAlvo[] = podeEdificios ? (carteira.data?.itens ?? []).map((e) => ({ id: e.id, nome: e.nome })) : [];
+  const opEdificios: OpcaoAlvo[] = podeEdificios
+    ? (carteira.data?.itens ?? []).filter((e) => daEmpresa(e.organization_id)).map((e) => ({ id: e.id, nome: e.nome }))
+    : [];
   return {
     leads: opLeads,
     edificios: opEdificios,

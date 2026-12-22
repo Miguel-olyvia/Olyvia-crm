@@ -5,7 +5,7 @@
 // Decide / Filtra / Influencia), ligar e desligar, e «Registar contacto». Sem colaboradores nem utilizadores da Olyvia.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { Building2, Link2, Mail, MessageSquarePlus, Pencil, Phone, Plus, RefreshCw, Search, Trash2, Unlink, TriangleAlert } from "lucide-react";
+import { Building2, Link2, Mail, MessageSquarePlus, Pencil, Phone, Plus, RefreshCw, Search, Trash2, Unlink, TriangleAlert, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { mensagemBmg } from "@/hooks/bmg/rpcBmg";
 import { useOrgAtiva } from "@/hooks/bmg/escritaBmg";
@@ -19,6 +19,7 @@ import {
   type Evento, type ItemMapa, type Ligacao, type MapaDecisao, type Papel, type PessoaBmg, type Rotas, type TomEvento,
 } from "./pessoasBmg";
 import { DialogoLigacao, DialogoPessoa, DialogoRegistar, type AlvoLigacao } from "./DialogosPessoa";
+import { DialogoImportar } from "./DialogoImportar";
 import { CANAIS, useApagarPessoa, useDesligarPessoa, usePermLigar } from "./escritaPessoas";
 import { PERM_COMERCIAL, usePessoasBmg, usePublicacoes } from "./usePessoasBmg";
 
@@ -169,7 +170,7 @@ function FichaPessoa({ p, agora, portalLido, extra, acoes, erro }: {
                         Mudar papel<span className="sr-only"> em {l.nome}</span>
                       </button>
                     ) : null}
-                    {l.podeEditar && l.manual ? (
+                    {l.podeEditar && (l.manual || l.campoGanha) ? (
                       <button type="button" onClick={() => acoes.desligar(l)} disabled={acoes.ocupado} className="inline-flex min-h-6 items-center gap-1 text-xs font-semibold text-destructive underline-offset-2 hover:underline">
                         <Unlink className="h-3 w-3" aria-hidden="true" />Desligar<span className="sr-only"> de {l.nome}</span>
                       </button>
@@ -253,10 +254,12 @@ function CartaoMapa({ titulo, nome, texto, nota, notaLigacao, destaque, aoEditar
   );
 }
 
-function SeccaoMapa({ m, vistas, aoEditar }: { m: MapaDecisao; vistas: number | null; aoEditar?: (pessoaId: string) => void }) {
+function SeccaoMapa({ m, vistas, aoEditar, podeLigar }: {
+  m: MapaDecisao; vistas: number | null; aoEditar?: (pessoaId: string) => void; podeLigar: (pessoaId: string) => boolean;
+}) {
   const linha = [`Etapa: ${m.etapa}`, m.apresentadaEm ? `proposta apresentada a ${fData(m.apresentadaEm)}` : null, vistas ? `vista ${vistas === 1 ? "1 vez" : `${vistas} vezes`} no portal` : null]
     .filter(Boolean).join(" · ");
-  const editar = (x: ItemMapa) => (m.podeEditar && x.podeEditar && aoEditar ? () => aoEditar(x.id) : undefined);
+  const editar = (x: ItemMapa) => (m.podeEditar && x.podeEditar && podeLigar(x.id) && aoEditar ? () => aoEditar(x.id) : undefined);
   const cartao = (titulo: string, x: ItemMapa, destaque = false, tirar?: RegExp) => (
     <CartaoMapa key={`${titulo}:${x.id}`} titulo={titulo} nome={x.nome} texto={(tirar ? x.texto.replace(tirar, "") : x.texto) || undefined}
       nota={x.nota} notaLigacao={x.notaLigacao} destaque={destaque} aoEditar={editar(x)} />
@@ -300,6 +303,7 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
     | { t: "pessoa"; pessoa: PessoaBmg | null }
     | { t: "ligacao"; pessoa: PessoaBmg; alvo: AlvoLigacao | null; titulo?: string }
     | { t: "registar"; pessoa: PessoaBmg }
+    | { t: "importar" }
     | null
   >(null);
   const [erroFicha, setErroFicha] = useState<string | null>(null);
@@ -343,11 +347,17 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
     }),
     desligar: (l) => confirmar({
       titulo: `Desligar de ${l.nome}?`,
-      texto: `${escolhida.nome} deixa de estar ligada ${l.tipo === "lead" ? "a esta lead" : "a este edifício"} (a ligação feita aqui).`,
+      texto: l.manual && l.campoGanha
+        ? `${escolhida.nome} deixa de estar ligada a este edifício: saem a ligação feita aqui e a que veio da lead ganha.`
+        : l.campoGanha
+          ? `${escolhida.nome} deixa de estar ligada a este edifício (a ligação veio da lead ganha).`
+          : `${escolhida.nome} deixa de estar ligada ${l.tipo === "lead" ? "a esta lead" : "a este edifício"} (a ligação feita aqui).`,
       acao: "Desligar",
       aoConfirmar: () => {
         setErroFicha(null);
-        if (l.manual && !desligar.isPending) desligar.mutateAsync(l.manual.id).catch(erroDe(escolhida.id));
+        if ((l.manual || l.campoGanha) && !desligar.isPending) {
+          desligar.mutateAsync({ manual: l.manual?.id ?? null, ganha: l.campoGanha?.id ?? null }).catch(erroDe(escolhida.id));
+        }
       },
     }),
   } : null;
@@ -367,6 +377,14 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
 
   const filtroAtual = contagens.find((c) => c.k === papel);
   const novaPessoa = dados.podeEditar && !!org;
+  // o mapa só oferece ligar à lead pessoas da mesma empresa da lead (já ligadas a ela, ou da empresa da lead)
+  const podeLigarNoMapa = (leadId: string) => (pessoaId: string) => {
+    const p = dados.pessoas.find((x) => x.id === pessoaId);
+    if (!p) return false;
+    if (p.ligacoes.some((l) => l.tipo === "lead" && l.id === leadId)) return true;
+    const o = dados.leads.find((c) => c.id === leadId)?.organizationId;
+    return !!o && o === p.organizationId;
+  };
   const editarNoMapa = (leadId: string, nomeLead: string) => (pessoaId: string) => {
     const p = dados.pessoas.find((x) => x.id === pessoaId);
     if (p) setDialogo({ t: "ligacao", pessoa: p, alvo: { tipo: "lead", id: leadId, nome: nomeLead }, titulo: `Mapa de decisão · ${p.nome}` });
@@ -385,10 +403,16 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
             </>
           )}
           acoes={novaPessoa ? (
-            <button type="button" onClick={() => setDialogo({ t: "pessoa", pessoa: null })}
-              className="bmg-btn-pri inline-flex min-h-11 items-center gap-1.5 rounded-lg px-[18px] text-sm font-semibold">
-              <Plus className="h-4 w-4" aria-hidden="true" />Nova pessoa
-            </button>
+            <span className="flex flex-wrap gap-2.5">
+              <button type="button" onClick={() => setDialogo({ t: "importar" })}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-[var(--bmg-line2,hsl(var(--border)))] bg-background px-4 text-sm">
+                <Upload className="h-4 w-4" aria-hidden="true" />Importar contactos
+              </button>
+              <button type="button" onClick={() => setDialogo({ t: "pessoa", pessoa: null })}
+                className="bmg-btn-pri inline-flex min-h-11 items-center gap-1.5 rounded-lg px-[18px] text-sm font-semibold">
+                <Plus className="h-4 w-4" aria-hidden="true" />Nova pessoa
+              </button>
+            </span>
           ) : null}
         />
 
@@ -449,7 +473,7 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
               {escolhida && acoes ? <FichaPessoa p={escolhida} agora={agora} portalLido={dados.fontes.portal} extra={extra} acoes={acoes} erro={erroFicha} /> : null}
             </div>
 
-            {mapas.map((m) => <SeccaoMapa key={m.leadId} m={m} vistas={publicacoes.get(m.leadId)?.vistas ?? null} aoEditar={editarNoMapa(m.leadId, m.lead)} />)}
+            {mapas.map((m) => <SeccaoMapa key={m.leadId} m={m} vistas={publicacoes.get(m.leadId)?.vistas ?? null} aoEditar={editarNoMapa(m.leadId, m.lead)} podeLigar={podeLigarNoMapa(m.leadId)} />)}
           </>
         )}
       </div>
@@ -457,6 +481,7 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
         <DialogoPessoa pessoa={dialogo.pessoa} org={org} aoFechar={() => setDialogo(null)} aoGuardar={(id) => { if (!dialogo.pessoa) { setPapel(null); setTexto(""); setSel(id); } }} aoAbrir={abrir} />
       ) : null}
       {dialogo?.t === "ligacao" ? <DialogoLigacao pessoa={dialogo.pessoa} alvo={dialogo.alvo} titulo={dialogo.titulo} aoFechar={() => setDialogo(null)} /> : null}
+      {dialogo?.t === "importar" && org ? <DialogoImportar org={org} aoFechar={() => setDialogo(null)} /> : null}
       {dialogo?.t === "registar" ? <DialogoRegistar pessoa={dialogo.pessoa} aoFechar={() => setDialogo(null)} /> : null}
       {dialogoConfirmar}
     </div>

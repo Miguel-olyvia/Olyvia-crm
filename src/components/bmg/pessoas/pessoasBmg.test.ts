@@ -66,11 +66,22 @@ describe("Pessoas BMG: ficha", () => {
     expect(velha.avisos).toEqual([]);
     // ligada à lead à mão (ou pela cópia da lead ganha) e não como o contacto dela: sem os avisos da lead
     const aMao = adaptarPessoa(pessoa({ id: "m", nome: "M", ultimo_contacto: "2026-10-01T00:00:00Z",
-      ligacoes: [ligLead({ id: "la", nome: "Torre Lumen", origens: ["manual"], alerta_d30: true, proposta_apresentada_em: "2026-11-10" })] }), ROTAS, AGORA);
+      ligacoes: [ligLead({ id: "la", nome: "Torre Lumen", origens: ["manual"], alerta_d30: true, proposta_apresentada_em: "2026-11-10",
+        ultimo_contacto: "2026-10-01T00:00:00Z" })] }), ROTAS, AGORA);
     expect(aMao.avisos).toEqual([]);
-    const comCampo = adaptarPessoa(pessoa({ id: "m", nome: "M", ultimo_contacto: "2026-10-01T00:00:00Z",
-      ligacoes: [ligLead({ id: "la", nome: "Torre Lumen", origens: ["lead.contacto", "manual"], alerta_d30: true })] }), ROTAS, AGORA);
-    expect(comCampo.avisos.map((a) => a.curto)).toEqual(["Dia 30", "Sem contacto"]);
+    const comCampo = adaptarPessoa(pessoa({ id: "m", nome: "M", ultimo_contacto: "2026-12-20T00:00:00Z",
+      ligacoes: [ligLead({ id: "la", nome: "Torre Lumen", origens: ["lead.contacto", "manual"], alerta_d30: true, ultimo_contacto: "2026-10-01T00:00:00Z" })] }), ROTAS, AGORA);
+    // o último contacto da PESSOA é recente (ex.: um pedido do portal), mas nesta lead foi há 81 dias: o aviso é o da lead
+    expect(comCampo.avisos.map((a) => a.texto)).toEqual([
+      "A proposta da lead «Torre Lumen» chegou ao dia 30 sem estado.", "Sem contacto há 81 dias (lead «Torre Lumen»).",
+    ]);
+    // contacto de duas leads: cada uma com a sua data; sem data numa lead → sem aviso nessa
+    const duas = adaptarPessoa(pessoa({ id: "d", nome: "D", ultimo_contacto: "2026-12-20T00:00:00Z", ligacoes: [
+      ligLead({ id: "l1", nome: "Lead Um", ultimo_contacto: "2026-12-20T00:00:00Z" }),
+      ligLead({ id: "l2", nome: "Lead Dois", ultimo_contacto: "2026-09-01T00:00:00Z" }),
+      ligLead({ id: "l3", nome: "Lead Três", ultimo_contacto: null }),
+    ] }), ROTAS, AGORA);
+    expect(duas.avisos.map((a) => a.texto)).toEqual(["Sem contacto há 111 dias (lead «Lead Dois»)."]);
   });
 
   it("linha do tempo: a da leitura, mais recente primeiro, sem datas inválidas nem repetidos (em|texto)", () => {
@@ -155,7 +166,7 @@ describe("Pessoas BMG: mapa de decisão", () => {
   });
 
   it("com o cargo do decisor mas sem pessoa nesse cargo: «por identificar»", () => {
-    const l: LeadMapa = { id: "lx", nome: "Hotel Sol", etapa: "entrada", resultado: null, proposta_apresentada_em: null, edificio_id: null, decisor_cargo: "Board" };
+    const l: LeadMapa = { id: "lx", nome: "Hotel Sol", etapa: "entrada", resultado: null, proposta_apresentada_em: null, edificio_id: null, decisor_cargo: "Board", podeEditar: true, organizationId: "o1" };
     const rui = adaptarPessoa(pessoa({ id: "c-rui", nome: "Rui Sousa", entidade: "Hotel Sol", cargo: "Arquiteto", ligacoes: [ligLead({ id: "lx", nome: "Hotel Sol" })] }), ROTAS, AGORA);
     const m = mapaDecisao(l, [rui], ROTAS);
     expect(m.decide).toEqual([]);

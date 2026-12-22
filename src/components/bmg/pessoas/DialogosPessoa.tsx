@@ -46,7 +46,7 @@ export function DialogoPessoa({ pessoa, org, aoFechar, aoGuardar, aoAbrir }: {
   const [erros, setErros] = useState<Record<string, string>>({});
   const [erroServidor, setErroServidor] = useState<{ texto: string; existente: string | null } | null>(null);
   const guardar = useGuardarPessoa();
-  const alvos = useAlvosLigacao(!pessoa);
+  const alvos = useAlvosLigacao(!pessoa, org); // pessoa nova: os alvos da empresa ativa
   const m = (k: keyof CamposPessoa, v: string) => setF((x) => ({ ...x, [k]: v }));
   const opcoesAlvo: OpcaoAlvo[] = ligar.tipo === "lead" ? alvos.leads : ligar.tipo === "edificio" ? alvos.edificios : [];
   const tipos = [
@@ -188,7 +188,7 @@ export function DialogoLigacao({ pessoa, alvo, titulo, aoFechar }: {
   const fechar = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (aviso) fechar.current?.focus(); }, [aviso]);
   const ligar = useLigarPessoa();
-  const alvos = useAlvosLigacao(!alvo);
+  const alvos = useAlvosLigacao(!alvo, pessoa.organizationId);
   const ja = useMemo(() => new Set(pessoa.ligacoes.map((l) => `${l.tipo}:${l.id}`)), [pessoa.ligacoes]);
   const tipos = [
     ...(alvos.podeEdificios ? [{ value: "edificio", label: "Edifício" }] : []),

@@ -69,8 +69,8 @@ describe("Pessoas BMG: ecrã", () => {
     // tudo numa leitura: nada das leituras antigas (uma por lead e por edifício) nem o aviso do limite de 100
     expect(est.chamadas.filter((c) => c !== "bmg_ler_proposta_portal")).toEqual(["bmg_ler_pessoas"]);
     expect(screen.queryByText(/mais recentes/)).toBeNull();
-    // sem botões mortos: nada de «Importar contactos» (não há importação)
-    expect(screen.queryByRole("button", { name: /Importar contactos/ })).toBeNull();
+    // «Importar contactos» ao lado de «+ Nova pessoa» (com permissoes.editar), como na maquete
+    expect(screen.getByRole("button", { name: /Importar contactos/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Nova lead|Workflow/ })).toBeNull();
   });
 
@@ -156,6 +156,7 @@ describe("Pessoas BMG: ecrã", () => {
     const outra = desenhar();
     await screen.findByRole("region", { name: "Lista de pessoas" });
     expect(screen.queryByRole("button", { name: /Nova pessoa/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Importar contactos/ })).toBeNull();
     outra.unmount();
     est.perms = new Set(TODAS);
     desenhar({});

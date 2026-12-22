@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PessoasBmgPagina } from "./PessoasBmgPagina";
+import { DialogoImportar } from "./DialogoImportar";
 import type { PessoasLidas } from "./pessoasBmg";
 import { AGORA, LIDAS, MANUEL, TERESA, ligEdificio } from "./fixturasPessoasBmg";
 import { diaLisboa } from "./escritaPessoas";
@@ -25,8 +26,14 @@ vi.mock("@/integrations/supabase/client", () => ({
       est.chamadas.push({ nome, p });
       if (nome === "bmg_ler_pessoas") return { data: est.lidas, error: null };
       if (nome === "bmg_ler_proposta_portal") return { data: null, error: null };
-      if (nome === "bmg_ler_leads") return { data: { leads: [{ id: "la", numero: "LD-2026-0001", nome: "Torre Lumen" }, { id: "lz", numero: "LD-2026-0009", nome: "Hotel Sol" }], pode_editar: true }, error: null };
-      if (nome === "bmg_ler_carteira") return { data: { total: 2, limite: 200, offset: 0, itens: [{ id: "e1", nome: "Edifício Castilho 39" }, { id: "e2", nome: "Edifício Avenida 210" }] }, error: null };
+      if (nome === "bmg_ler_leads") {
+        return { data: { leads: [{ id: "la", numero: "LD-2026-0001", nome: "Torre Lumen", organization_id: "o1" }, { id: "lz", numero: "LD-2026-0009", nome: "Hotel Sol", organization_id: "o1" },
+          { id: "lw", numero: "LD-2026-0010", nome: "Lead da BMClean", organization_id: "o2" }], pode_editar: true }, error: null };
+      }
+      if (nome === "bmg_ler_carteira") {
+        return { data: { total: 3, limite: 200, offset: 0, itens: [{ id: "e1", nome: "Edifício Castilho 39", organization_id: "o1" },
+          { id: "e2", nome: "Edifício Avenida 210", organization_id: "o1" }, { id: "e3", nome: "Edifício da BMClean", organization_id: "o2" }] }, error: null };
+      }
       if (est.espera) await est.espera;
       const r = est.respostas[nome];
       if (r) return { data: r.data ?? null, error: r.error ?? null };
@@ -81,6 +88,8 @@ describe("Pessoas BMG: nova pessoa", () => {
     escrever("Email", "rita@cliente.pt");
     escrever("Tipo", "edificio");
     await waitFor(() => expect(within(dialogo()).getByRole("option", { name: "Edifício Castilho 39" })).toBeTruthy());
+    // só os edifícios cuja dona é a empresa ativa (o1)
+    expect(within(dialogo()).queryByRole("option", { name: "Edifício da BMClean" })).toBeNull();
     escrever("Edifício", "e2");
     escrever("Papel", "condomino");
     escrever("Influência na decisão", "influencia");
@@ -293,8 +302,9 @@ describe("Pessoas BMG: ligações", () => {
     expect(within(dialogo()).getByText("Escolha se é um edifício ou uma lead.")).toBeTruthy();
     escrever("Tipo", "edificio");
     await waitFor(() => expect(within(dialogo()).getByRole("option", { name: "Edifício Avenida 210" })).toBeTruthy());
-    // já ligado a e1: não aparece
+    // já ligado a e1: não aparece; o da BMClean (outra empresa) também não
     expect(within(dialogo()).queryByRole("option", { name: "Edifício Castilho 39" })).toBeNull();
+    expect(within(dialogo()).queryByRole("option", { name: "Edifício da BMClean" })).toBeNull();
     escrever("Edifício", "e2");
     escrever("Papel", "porteiro");
     fireEvent.click(within(dialogo()).getByRole("button", { name: "Guardar" }));
@@ -405,5 +415,197 @@ describe("Pessoas BMG: dia em Lisboa", () => {
   it("o dia do contacto conta-se em Europe/Lisbon, como no servidor", () => {
     expect(diaLisboa(new Date("2026-12-20T23:30:00Z"))).toBe("2026-12-20");
     expect(diaLisboa(new Date("2026-07-20T23:30:00Z"))).toBe("2026-07-21");
+  });
+});
+
+describe("Pessoas BMG: alvos da empresa da pessoa", () => {
+  it("uma pessoa da BMClean só vê as leads e os edifícios da BMClean", async () => {
+    est.lidas = { ...LIDAS, pessoas: [{ ...MANUEL, organization_id: "o2", ligacoes: [] }] };
+    desenhar();
+    await escolher("Manuel Rocha");
+    fireEvent.click(within(ficha()).getByRole("button", { name: /Ligar a edifício ou lead/ }));
+    escrever("Tipo", "lead");
+    await waitFor(() => expect(within(dialogo()).getByRole("option", { name: "LD-2026-0010 · Lead da BMClean" })).toBeTruthy());
+    expect(within(dialogo()).queryByRole("option", { name: /Torre Lumen/ })).toBeNull();
+    escrever("Tipo", "edificio");
+    await waitFor(() => expect(within(dialogo()).getByRole("option", { name: "Edifício da BMClean" })).toBeTruthy());
+    expect(within(dialogo()).queryByRole("option", { name: "Edifício Avenida 210" })).toBeNull();
+  });
+
+  it("mapa de decisão: sem lápis para quem é de outra empresa e não está ligado à lead", async () => {
+    est.lidas = { ...LIDAS, pessoas: LIDAS.pessoas.map((p) => (p.id === "c-manuel" ? { ...p, organization_id: "o2" } : p)) };
+    desenhar();
+    await escolher("Teresa Almeida");
+    const m = screen.getByRole("region", { name: "Mapa de decisão · Lead Castilho 39" });
+    expect(within(m).getByText("Manuel Rocha")).toBeTruthy();
+    expect(within(m).queryByRole("button", { name: "Definir a influência de Manuel Rocha" })).toBeNull();
+    expect(within(m).getByRole("button", { name: "Definir a influência de Teresa Almeida" })).toBeTruthy();
+  });
+});
+
+describe("Pessoas BMG: desligar a cópia da lead ganha", () => {
+  const comGanha = (manual: boolean) => ({
+    ...LIDAS,
+    pessoas: [{ ...MANUEL, ligacoes: [ligEdificio({
+      id: "e2", nome: "Edifício Avenida 210", origens: manual ? ["lead.ganha", "manual"] : ["lead.ganha"], campo_ganha: { id: "lig-g1" },
+      manual: manual ? { id: "lig-m1", papel: "contacto", influencia: null, nota: null } : null,
+    })] }],
+  });
+
+  it("só a cópia da lead ganha: «Desligar» passa o id dela", async () => {
+    est.lidas = comGanha(false);
+    est.respostas.bmg_desligar_pessoa = { data: { ok: true, pessoa_removida: false } };
+    desenhar();
+    await escolher("Manuel Rocha");
+    fireEvent.click(within(ficha()).getByRole("button", { name: /Desligar/ }));
+    const conf = screen.getByRole("alertdialog");
+    expect(within(conf).getByText(/a ligação veio da lead ganha/)).toBeTruthy();
+    fireEvent.click(within(conf).getByRole("button", { name: "Desligar" }));
+    await waitFor(() => expect(escritas("bmg_desligar_pessoa")).toEqual([{ p_ligacao: "lig-g1" }]));
+    expect(est.toasts).toContain("Ligação retirada.");
+  });
+
+  it("manual + cópia da lead ganha: saem as duas (duas chamadas) e o toast diz isso", async () => {
+    est.lidas = comGanha(true);
+    est.respostas.bmg_desligar_pessoa = { data: { ok: true, pessoa_removida: false } };
+    desenhar();
+    await escolher("Manuel Rocha");
+    fireEvent.click(within(ficha()).getByRole("button", { name: /Desligar/ }));
+    const conf = screen.getByRole("alertdialog");
+    expect(within(conf).getByText(/saem a ligação feita aqui e a que veio da lead ganha/)).toBeTruthy();
+    fireEvent.click(within(conf).getByRole("button", { name: "Desligar" }));
+    await waitFor(() => expect(escritas("bmg_desligar_pessoa")).toEqual([{ p_ligacao: "lig-m1" }, { p_ligacao: "lig-g1" }]));
+    expect(est.toasts).toContain("Saíram as duas ligações (a feita aqui e a que veio da lead ganha).");
+  });
+});
+
+describe("Pessoas BMG: importar contactos", () => {
+  const resposta = (simulado: boolean, linhas: unknown[], c: Partial<Record<string, number>>) => ({
+    data: { simulado, total: linhas.length, criar: 0, juntar: 0, ignorar: 0, erros: 0, avisos: 0, ...c, linhas },
+  });
+  const csv = (texto: string) => new File([texto], "contactos.csv", { type: "text/csv" });
+
+  it("ficheiro → colunas adivinhadas → pré-visualização (simular) → Importar N → resultado e linhas com erro", async () => {
+    est.respostas.bmg_importar_pessoas = resposta(true, [
+      { linha: 1, acao: "criar" }, { linha: 2, acao: "juntar", contacto_id: "c-teresa", aviso: "mantidos: telefone" },
+      { linha: 3, acao: "erro", motivo: "BMG005: email inválido («x@»)." },
+    ], { criar: 1, juntar: 1, erros: 1, avisos: 1 });
+    desenhar();
+    await screen.findByRole("region", { name: "Lista de pessoas" });
+    fireEvent.click(screen.getByRole("button", { name: /Importar contactos/ }));
+    expect(within(dialogo()).getByRole("button", { name: /Descarregar o modelo/ })).toBeTruthy();
+    fireEvent.change(within(dialogo()).getByLabelText("Ficheiro"), { target: { files: [csv(
+      "Nome;E-mail;Telemóvel;Edifício;Papel\nRita Nunes;rita@x.pt;912000111;Edifício Avenida 210;Condómina\nTeresa Almeida;teresa@gestaocastilho.pt;;;\nX;x@;;;\n",
+    )] } });
+    await waitFor(() => expect(within(dialogo()).getByText(/Passo 2 de 3/)).toBeTruthy());
+    expect((within(dialogo()).getByLabelText("Nome (obrigatório)") as HTMLSelectElement).value).toBe("0");
+    expect((within(dialogo()).getByLabelText("Email") as HTMLSelectElement).value).toBe("1");
+    expect((within(dialogo()).getByLabelText("Telefone") as HTMLSelectElement).value).toBe("2");
+    expect((within(dialogo()).getByLabelText("Entidade") as HTMLSelectElement).value).toBe("-1");
+    fireEvent.click(within(dialogo()).getByRole("button", { name: /Pré-visualizar/ }));
+    await waitFor(() => expect(within(dialogo()).getByText(/Passo 3 de 3/)).toBeTruthy());
+    expect(escritas("bmg_importar_pessoas")).toEqual([{
+      p_org: "o1", p_simular: true, p_linhas: [
+        { nome: "Rita Nunes", email: "rita@x.pt", telefone: "912000111", edificio: "Edifício Avenida 210", papel: "condomino" },
+        { nome: "Teresa Almeida", email: "teresa@gestaocastilho.pt" },
+        { nome: "X", email: "x@" },
+      ],
+    }]);
+    const linhaErro = within(dialogo()).getByRole("row", { name: /^4 X Erro/ });
+    expect(linhaErro.textContent).toContain("email inválido («x@»).");
+    expect(linhaErro.textContent).not.toContain("BMG005");
+    // filtro por ação
+    fireEvent.change(within(dialogo()).getByLabelText("Mostrar"), { target: { value: "juntar" } });
+    expect(within(dialogo()).getAllByRole("row")).toHaveLength(2);
+    expect(within(dialogo()).getByText("mantidos: telefone")).toBeTruthy();
+
+    est.respostas.bmg_importar_pessoas = resposta(false, [
+      { linha: 1, acao: "criar", contacto_id: "c-rita" }, { linha: 2, acao: "juntar", contacto_id: "c-teresa" }, { linha: 3, acao: "erro", motivo: "BMG005: email inválido («x@»)." },
+    ], { criar: 1, juntar: 1, erros: 1 });
+    const antes = leituras();
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Importar 2" }));
+    await waitFor(() => expect(within(dialogo()).getByText("Importação concluída.")).toBeTruthy());
+    expect(escritas("bmg_importar_pessoas").at(-1)).toMatchObject({ p_org: "o1", p_simular: false });
+    expect(within(dialogo()).getByRole("button", { name: /Descarregar as 1 linhas com erro/ })).toBeTruthy();
+    expect(est.toasts.at(-1)).toBe("Importação: 1 criadas, 1 juntadas, 0 ignoradas, 1 com erro.");
+    await waitFor(() => expect(leituras()).toBeGreaterThan(antes));
+  });
+
+  it("sem a coluna do nome não pré-visualiza; erro do servidor fica no diálogo", async () => {
+    est.respostas.bmg_importar_pessoas = { error: { code: "42501", message: "BMG002: Sem permissão para importar pessoas nesta empresa." } };
+    desenhar();
+    await screen.findByRole("region", { name: "Lista de pessoas" });
+    fireEvent.click(screen.getByRole("button", { name: /Importar contactos/ }));
+    fireEvent.change(within(dialogo()).getByLabelText("Ficheiro"), { target: { files: [csv("Coisa;Email\nRita;r@x.pt\n")] } });
+    await waitFor(() => expect(within(dialogo()).getByText(/Passo 2 de 3/)).toBeTruthy());
+    fireEvent.click(within(dialogo()).getByRole("button", { name: /Pré-visualizar/ }));
+    expect(within(dialogo()).getByRole("alert").textContent).toBe("Escolha a coluna do nome.");
+    expect(escritas("bmg_importar_pessoas")).toHaveLength(0);
+    fireEvent.change(within(dialogo()).getByLabelText("Nome (obrigatório)"), { target: { value: "0" } });
+    fireEvent.click(within(dialogo()).getByRole("button", { name: /Pré-visualizar/ }));
+    expect((await within(dialogo()).findByRole("alert")).textContent).toBe("Sem permissão para importar pessoas nesta empresa.");
+  });
+
+  it("a meio da gravação não fecha (Escape nem Cancelar)", async () => {
+    est.respostas.bmg_importar_pessoas = resposta(true, [{ linha: 1, acao: "criar" }], { criar: 1 });
+    desenhar();
+    await screen.findByRole("region", { name: "Lista de pessoas" });
+    fireEvent.click(screen.getByRole("button", { name: /Importar contactos/ }));
+    fireEvent.change(within(dialogo()).getByLabelText("Ficheiro"), { target: { files: [csv("Nome\nRita\n")] } });
+    await waitFor(() => expect(within(dialogo()).getByText(/Passo 2 de 3/)).toBeTruthy());
+    fireEvent.click(within(dialogo()).getByRole("button", { name: /Pré-visualizar/ }));
+    await waitFor(() => expect(within(dialogo()).getByText(/Passo 3 de 3/)).toBeTruthy());
+    let soltar!: () => void;
+    est.espera = new Promise<void>((ok) => { soltar = ok; });
+    est.respostas.bmg_importar_pessoas = resposta(false, [{ linha: 1, acao: "criar" }], { criar: 1 });
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Importar 1" }));
+    await waitFor(() => expect((within(dialogo()).getByRole("button", { name: "Cancelar" }) as HTMLButtonElement).disabled).toBe(true));
+    fireEvent.keyDown(dialogo(), { key: "Escape" });
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    soltar();
+    await waitFor(() => expect(within(dialogo()).getByText("Importação concluída.")).toBeTruthy());
+  });
+
+  const abrirComFicheiro = async (f: File) => {
+    desenhar();
+    await screen.findByRole("region", { name: "Lista de pessoas" });
+    fireEvent.click(screen.getByRole("button", { name: /Importar contactos/ }));
+    const input = within(dialogo()).getByLabelText("Ficheiro") as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [f] } });
+    return input;
+  };
+
+  it("mais de 1000 linhas: não avança e diz para dividir; o input fica limpo (o mesmo ficheiro volta a disparar)", async () => {
+    const input = await abrirComFicheiro(csv(`Nome\n${Array.from({ length: 1001 }, (_, i) => `P${i}`).join("\n")}\n`));
+    expect((await within(dialogo()).findByRole("alert")).textContent).toContain("Máximo 1000 linhas por ficheiro — divida o ficheiro");
+    expect(input.value).toBe("");
+    expect(within(dialogo()).queryByText(/Passo 2 de 3/)).toBeNull();
+  });
+
+  it("1000 linhas vão numa só chamada; se a gravação falhar, diz que não foi gravado nada", async () => {
+    est.respostas.bmg_importar_pessoas = resposta(true, [{ linha: 1, acao: "criar" }], { total: 1000, criar: 1000 });
+    await abrirComFicheiro(csv(`Nome\n${Array.from({ length: 1000 }, (_, i) => `P${i}`).join("\n")}\n`));
+    await waitFor(() => expect(within(dialogo()).getByText(/Passo 2 de 3/)).toBeTruthy());
+    fireEvent.click(within(dialogo()).getByRole("button", { name: /Pré-visualizar/ }));
+    await waitFor(() => expect(within(dialogo()).getByText(/Passo 3 de 3/)).toBeTruthy());
+    expect(escritas("bmg_importar_pessoas")).toHaveLength(1);
+    expect((escritas("bmg_importar_pessoas")[0]!.p_linhas as unknown[]).length).toBe(1000);
+    est.respostas.bmg_importar_pessoas = { error: { code: "57014", message: "canceling statement due to statement timeout" } };
+    fireEvent.click(within(dialogo()).getByRole("button", { name: "Importar 1000" }));
+    expect((await within(dialogo()).findByRole("alert")).textContent).toMatch(/^Não foi gravado nada: /);
+    expect(escritas("bmg_importar_pessoas")).toHaveLength(2);
+  });
+
+  it("a empresa fica a de quando se abriu, mesmo que a ativa mude com o diálogo aberto", async () => {
+    est.respostas.bmg_importar_pessoas = resposta(true, [{ linha: 1, acao: "criar" }], { criar: 1 });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const el = (org: string) => <QueryClientProvider client={qc}><DialogoImportar org={org} aoFechar={() => {}} /></QueryClientProvider>;
+    const { rerender } = render(el("o1"));
+    fireEvent.change(within(dialogo()).getByLabelText("Ficheiro"), { target: { files: [csv("Nome\nRita\n")] } });
+    await waitFor(() => expect(within(dialogo()).getByText(/Passo 2 de 3/)).toBeTruthy());
+    rerender(el("o2"));
+    fireEvent.click(within(dialogo()).getByRole("button", { name: /Pré-visualizar/ }));
+    await waitFor(() => expect(within(dialogo()).getByText(/Passo 3 de 3/)).toBeTruthy());
+    expect(escritas("bmg_importar_pessoas")[0]).toMatchObject({ p_org: "o1" });
   });
 });

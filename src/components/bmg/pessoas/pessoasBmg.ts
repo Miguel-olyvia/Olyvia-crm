@@ -64,6 +64,10 @@ export interface LigacaoLida {
   /** O edifício em que a lead ganha se tornou. */
   edificio_id?: string | null;
   edificio_nome?: string | null;
+  /** Lead: o último contacto real com a pessoa NESTA lead (datas da lead, se é o contacto dela, e registos sobre ela). */
+  ultimo_contacto?: string | null;
+  /** Edifício: a cópia feita ao ganhar a lead (origem 'lead.ganha'), que também se pode desligar. */
+  campo_ganha?: { id: string } | null;
   // edifício
   estado?: string | null;
   portal_desde?: string | null;
@@ -96,6 +100,8 @@ export interface RegistoLido {
 export interface EventoLido { em: string; tipo: string; texto: string; tom: string }
 export interface PessoaLida {
   id: string;
+  /** A empresa da pessoa (as ligações só se fazem a leads e edifícios desta empresa). */
+  organization_id: string;
   nome: string;
   email: string | null;
   telefone: string | null;
@@ -154,6 +160,8 @@ export interface Ligacao {
   origens: string[];
   /** A ligação manual do par (editar/desligar), se houver. */
   manual: LigacaoManual | null;
+  /** A cópia da lead ganha (só em edifícios), que também se desliga. */
+  campoGanha: { id: string } | null;
   /** Pode mudar o papel/influência/nota desta ligação (editar a lead / o edifício). */
   podeEditar: boolean;
 }
@@ -174,6 +182,8 @@ export interface PessoaBmg {
   avisos: Aviso[];
   proximo: string | null;
   portal: PortalPessoa | null;
+  /** A empresa da pessoa. */
+  organizationId: string | null;
   /** A entidade e as notas da ficha da pessoa (para editar). */
   entidade: string | null;
   notas: string | null;
@@ -192,6 +202,8 @@ export type LeadMapa = Pick<CartaoLead, "id" | "nome" | "etapa" | "resultado" | 
   decisor_cargo: string | null;
   /** Pode mudar as ligações à lead (editar a lead). */
   podeEditar: boolean;
+  /** A empresa da lead: a das pessoas ligadas a ela (uma ligação exige a mesma empresa nos dois). */
+  organizationId: string | null;
 };
 
 export interface Rotas { leads: boolean; edificios: boolean }
@@ -239,6 +251,7 @@ export function adaptarPessoa(p: PessoaLida, rotas: Rotas, agora: Date): PessoaB
     href: l.tipo === "lead" ? hrefLead(l.id, rotas) : hrefEdificio(l.id, rotas),
     influencia: comoInfluencia(l.influencia), nota: l.nota?.trim() || null, origens: l.origens ?? [],
     manual: l.manual?.id ? { id: l.manual.id, papel: comoPapel(l.manual.papel), influencia: comoInfluencia(l.manual.influencia), nota: l.manual.nota?.trim() || null } : null,
+    campoGanha: l.campo_ganha?.id ? { id: l.campo_ganha.id } : null,
     podeEditar: !!l.pode_editar,
   }));
   const leads = ligs.filter((l) => l.tipo === "lead");
@@ -258,11 +271,11 @@ export function adaptarPessoa(p: PessoaLida, rotas: Rotas, agora: Date): PessoaB
   for (const l of leadsContacto) {
     if (!l.resultado && l.alerta_d30) avisos.push({ curto: "Dia 30", texto: `A proposta da lead «${l.nome ?? ""}» chegou ao dia 30 sem estado.` });
   }
-  if (ultimoContacto) {
-    const n = diasDesde(ultimoContacto, agora);
-    if (n > DIAS_SEM_CONTACTO) {
-      for (const l of leadsContacto) if (!l.resultado) avisos.push({ curto: "Sem contacto", texto: `Sem contacto há ${n} dias (lead «${l.nome ?? ""}»).` });
-    }
+  // «Sem contacto»: pelo último contacto NESSA lead (sem data dessa lead, não há aviso)
+  for (const l of leadsContacto) {
+    if (l.resultado || !valida(l.ultimo_contacto)) continue;
+    const n = diasDesde(l.ultimo_contacto, agora);
+    if (n > DIAS_SEM_CONTACTO) avisos.push({ curto: "Sem contacto", texto: `Sem contacto há ${n} dias (lead «${l.nome ?? ""}»).` });
   }
   const pend = u?.pedidos_pendentes ?? 0;
   if (pend > 0) avisos.push({ curto: pend === 1 ? "1 pedido" : `${pend} pedidos`, texto: `${pend === 1 ? "1 pedido" : `${pend} pedidos`} do portal por tratar.` });
@@ -282,6 +295,7 @@ export function adaptarPessoa(p: PessoaLida, rotas: Rotas, agora: Date): PessoaB
     avisos: avisos.filter((a) => (avisosVistos.has(a.texto) ? false : (avisosVistos.add(a.texto), true))),
     proximo: p.proxima_acao?.trim() || null,
     portal: u ? { estado: u.estado, pode_aprovar: !!u.pode_aprovar } : null,
+    organizationId: p.organization_id ?? null,
     entidade: p.entidade?.trim() || null,
     notas: p.notas?.trim() || null,
     podeEditar: !!p.pode_editar,
@@ -306,6 +320,7 @@ export function leadsDasPessoas(ps: readonly PessoaLida[]): LeadMapa[] {
         id: l.id, nome: (l.nome ?? "").trim() || "Lead", etapa: l.etapa, resultado: l.resultado ?? null,
         proposta_apresentada_em: l.proposta_apresentada_em ?? null,
         edificio_id: l.edificio_id ?? null, decisor_cargo: l.decisor_cargo?.trim() || null, podeEditar: !!l.pode_editar,
+        organizationId: p.organization_id ?? null,
       });
     }
   }
