@@ -12,7 +12,7 @@ interface Leitura<T> {
   error: unknown;
 }
 
-const TOM = { rascunho: "neutro", ativo: "ok", suspenso: "aviso", terminado: "neutro" } as const;
+const TOM = { rascunho: "neutro", por_assinar: "aviso", assinado: "aviso", ativo: "ok", suspenso: "aviso", terminado: "neutro" } as const;
 
 export function SeparadorAvenca({
   contratos, rotinas, edificios, ativos,

@@ -43,9 +43,9 @@ export function JanelaPortal({
             <DialogTitle className="break-words text-2xl">{titulo}</DialogTitle>
             <DialogDescription>{descricao}</DialogDescription>
           </DialogHeader>
-          <fieldset disabled={aGravar || !!rodape} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+          <div className="relative min-h-0 flex-1 overflow-y-auto p-5"><fieldset disabled={aGravar || !!rodape} className="min-w-0 space-y-5">
             {children}
-          </fieldset>
+          </fieldset></div>
           <div className="space-y-2 bg-card p-4">
             {erro ? <p role="alert" className="text-sm text-destructive">{erro}</p> : null}
             {rodape ?? (

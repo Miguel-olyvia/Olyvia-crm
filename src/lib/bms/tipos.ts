@@ -144,6 +144,11 @@ export interface Negocio {
   notas: string | null;
   created_at: string;
   updated_at: string;
+  // As chamadas do comercial (migração 20270169200000): faltam enquanto o SQL não correr.
+  chamadas?: number;
+  ultima_chamada_em?: string | null;
+  ultima_chamada?: "atendeu" | "nao_atendeu" | null;
+  proximo_contacto?: string | null;
 }
 
 /** A sigla do edifício a partir do nome curto: «Sede Lisboa» → «SEDE». Só letras e números, até 8, em maiúsculas. */

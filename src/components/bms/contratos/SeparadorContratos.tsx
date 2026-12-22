@@ -12,7 +12,7 @@ import { DialogoContrato } from "./DialogoContrato";
 import { DialogoRotina } from "./DialogoRotina";
 import { textoConfirmarAtribuidas, descreverAvenca, descreverFrequencia, especialidadeUtil, descreverPeriodo } from "./regrasContratos";
 
-const TOM_ESTADO: Record<EstadoContrato, "neutro" | "ok" | "aviso" | "alerta"> = { rascunho: "neutro", ativo: "ok", suspenso: "aviso", terminado: "alerta" };
+const TOM_ESTADO: Record<EstadoContrato, "neutro" | "ok" | "aviso" | "alerta"> = { rascunho: "neutro", por_assinar: "aviso", assinado: "aviso", ativo: "ok", suspenso: "aviso", terminado: "alerta" };
 const nomeEstado = (e: EstadoContrato) => ESTADOS_CONTRATO.find((x) => x.id === e)?.nome ?? e;
 
 export function SeparadorContratos({ clienteId }: { clienteId: string }) {

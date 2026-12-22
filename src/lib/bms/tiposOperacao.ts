@@ -4,13 +4,17 @@
 import type { Servico } from "./tipos";
 
 // ---------------------------------------------------------------------------------------------------------------- contratos (secção 8)
-export type EstadoContrato = "rascunho" | "ativo" | "suspenso" | "terminado";
+export type EstadoContrato = "rascunho" | "por_assinar" | "assinado" | "ativo" | "suspenso" | "terminado";
 export const ESTADOS_CONTRATO: readonly { id: EstadoContrato; nome: string }[] = [
   { id: "rascunho", nome: "Rascunho" },
+  { id: "por_assinar", nome: "Por assinar" },
+  { id: "assinado", nome: "Falta pagar" },
   { id: "ativo", nome: "Ativo" },
   { id: "suspenso", nome: "Suspenso" },
   { id: "terminado", nome: "Terminado" },
 ];
+/** Vêm da resposta do cliente à proposta (percurso): à mão só se pode terminar. */
+export const contratoNoPercurso = (e: EstadoContrato): boolean => e === "por_assinar" || e === "assinado";
 /** Sugestões; a periodicidade de pagamento é texto livre (a especificação pede «qualquer periodicidade»). */
 export const PERIODICIDADES_PAGAMENTO = ["Mensal", "Trimestral", "Semestral", "Anual"] as const;
 

@@ -58,6 +58,7 @@ export function mensagemErro(e: unknown): string {
   if (m?.code === "42501" || /row-level security/i.test(m?.message ?? "")) return "Sem permissão para fazer isto nesta empresa.";
   if (m?.code === "23505") return "Já existe um registo igual.";
   if (m?.code === "23514" || m?.code === "22P02") return "Há um campo com um valor que não é aceite.";
+  if (["42P01", "42703", "42883", "PGRST202", "PGRST204", "PGRST205"].includes(m?.code ?? "")) return "Esta parte ainda não está ligada à base: falta correr o SQL que a acompanha.";
   return m?.message ? `Erro: ${m.message}` : "Erro desconhecido.";
 }
 
@@ -231,7 +232,7 @@ export function usePessoasDe(orgIds: string[]) {
 
 // ---------- escritas ----------
 
-function useGravar<V, R>(fazer: (v: V, org: string) => Promise<R>, ok: string | ((r: R, v: V) => string)) {
+function useGravar<V, R>(fazer: (v: V, org: string) => Promise<R>, ok: string | null | ((r: R, v: V) => string | null)) {
   const qc = useQueryClient();
   const org = useOrgAtivaBms();
   return useMutation<R, unknown, V>({
@@ -241,7 +242,8 @@ function useGravar<V, R>(fazer: (v: V, org: string) => Promise<R>, ok: string | 
     },
     onSuccess: async (r, v) => {
       await qc.invalidateQueries({ queryKey: [CHAVE, org] });
-      toast({ title: typeof ok === "function" ? ok(r, v) : ok });
+      const diz = typeof ok === "function" ? ok(r, v) : ok;
+      if (diz) toast({ title: diz });
     },
     onError: (e) => {
       toast({ title: "Não foi possível gravar", description: mensagemErro(e), variant: "destructive" });
@@ -286,10 +288,10 @@ export function useRetirarAtivo() {
 }
 
 export function useGravarNegocio() {
-  return useGravar<{ id?: string; dados: Partial<SemSistema<Negocio>> }, Negocio>(async ({ id, dados }, org) => {
+  return useGravar<{ id?: string; dados: Partial<SemSistema<Negocio>>; /** O ecrã já mostra o que mudou: sem aviso. */ calado?: boolean }, Negocio>(async ({ id, dados }, org) => {
     const q = id
       ? db.from("bmg_beta_negocios").update(dados).eq("id", id).select("*").single()
       : db.from("bmg_beta_negocios").insert({ ...dados, organization_id: org }).select("*").single();
     return ler<Negocio>(q);
-  }, (_r, v) => (v.id ? "Negócio atualizado" : "Negócio criado"));
+  }, (_r, v) => (v.calado ? null : v.id ? "Negócio atualizado" : "Negócio criado"));
 }

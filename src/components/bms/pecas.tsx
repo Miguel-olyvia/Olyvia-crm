@@ -191,7 +191,7 @@ const CAIXA_PASTILHAS = "relative flex h-auto w-full max-w-full justify-start ga
 
 /** Os separadores de uma ficha (dentro de <Tabs>). */
 export function Separadores({ valor, itens }: { valor: string; itens: readonly { v: string; t: ReactNode }[] }) {
-  const { caixa, pastilha } = useDeslizante(valor, "[data-state=active]");
+  const { caixa, pastilha } = useDeslizante(`${valor}|${itens.map((i) => i.v).join()}`, "[data-state=active]");
   return (
     <TabsList ref={caixa} className={CAIXA_PASTILHAS}>
       {pastilha}

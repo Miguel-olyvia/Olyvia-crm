@@ -1,0 +1,145 @@
+// O percurso da venda (22/12/2026, migração 20270169200000): proposta, assinatura e pagamento passam por funções da base.
+// Aqui só se lê e se chama; ninguém escreve à mão que um contrato está assinado ou uma fatura paga.
+import { useEffect, useMemo, useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEscopoBms } from "@/hooks/bms/useBms";
+import { CHAVE_BMS, dbBms, lerBms, useEscreverBms } from "@/hooks/bms/useOperacao";
+import { faltaSqlDoPercurso, type Percurso, type PropostaAnterior, type orcamentoParaBase } from "@/components/bms/percurso/regrasPercurso";
+
+/** Onde vai a venda de um negócio, para o cartão do Pipeline. */
+export interface SituacaoVenda {
+  propostaId: string;
+  proposta: "enviada" | "aceite" | "recusada";
+  validade: string;
+  motivoRecusa: string | null;
+  contrato: string | null;
+  fatura: { id: string; total: number; vencimento: string; estado: string; avisadoEm: string | null } | null;
+}
+interface LinhaP { id: string; negocio_id: string; estado: SituacaoVenda["proposta"]; validade: string; motivo_recusa: string | null }
+interface LinhaC { id: string; proposta_id: string; estado: string }
+interface LinhaF { id: string; contrato_id: string; total: number; vencimento: string; estado: string; pagamento_avisado_em: string | null }
+
+const REFAZER_MS = 30_000;
+
+/** A última proposta de um negócio, para corrigir a partir dela. */
+export function usePropostaAnterior(id: string | null) {
+  const { org } = useEscopoBms();
+  return useQuery({
+    queryKey: [CHAVE_BMS, org, "percursos", "proposta", id],
+    enabled: !!id,
+    queryFn: () => lerBms<PropostaAnterior | null>(dbBms.from("bmg_beta_propostas").select("linhas, periodicidade, data_inicio, iva_taxa, duracao_meses, mensagem, condicoes").eq("id", id).maybeSingle()),
+  });
+}
+
+/** As situações de todos os negócios da empresa. `semSql` diz que a base ainda não tem este percurso (o resto do Pipeline funciona na mesma). */
+export function useSituacoesVenda() {
+  const { org, ehMae, pronto } = useEscopoBms();
+  const qc = useQueryClient();
+  const q = useQuery({
+    queryKey: [CHAVE_BMS, org, "percursos", "situacoes"],
+    enabled: pronto && ehMae,
+    refetchInterval: (query) => (query.state.data?.semSql ? false : REFAZER_MS),
+    queryFn: async (): Promise<{ semSql: boolean; linhas: (SituacaoVenda & { negocioId: string })[] }> => {
+      try {
+        const [ps, cs, fs] = await Promise.all([
+          lerBms<LinhaP[]>(dbBms.from("bmg_beta_propostas").select("id, negocio_id, estado, validade, motivo_recusa").eq("organization_id", org).neq("estado", "substituida").order("created_at", { ascending: true }).limit(2000)),
+          lerBms<LinhaC[]>(dbBms.from("bmg_beta_contratos").select("id, proposta_id, estado").eq("organization_id", org).not("proposta_id", "is", null).is("deleted_at", null).limit(2000)),
+          lerBms<LinhaF[]>(dbBms.from("bmg_beta_faturas").select("id, contrato_id, total, vencimento, estado, pagamento_avisado_em").eq("organization_id", org).neq("estado", "anulada").order("periodo_inicio", { ascending: false }).limit(2000)),
+        ]);
+        const contrato = new Map(cs.map((c) => [c.proposta_id, c]));
+        const fatura = new Map(fs.map((f) => [f.contrato_id, f])); // a primeira do contrato: vêm da mais recente para a mais antiga
+        return {
+          semSql: false,
+          linhas: ps.map((p) => {
+            const c = contrato.get(p.id);
+            const f = c ? fatura.get(c.id) : undefined;
+            return {
+              negocioId: p.negocio_id, propostaId: p.id, proposta: p.estado, validade: p.validade, motivoRecusa: p.motivo_recusa, contrato: c?.estado ?? null,
+              fatura: f ? { id: f.id, total: Number(f.total), vencimento: f.vencimento, estado: f.estado, avisadoEm: f.pagamento_avisado_em } : null,
+            };
+          }),
+        };
+      } catch (e) {
+        if (faltaSqlDoPercurso(e)) return { semSql: true, linhas: [] };
+        throw e;
+      }
+    },
+  });
+
+  // O cliente responde fora daqui: quando a situação muda, o negócio também mudou de passo.
+  const assinatura = q.data ? JSON.stringify(q.data.linhas) : null;
+  const anterior = useRef<string | null>(null);
+  useEffect(() => {
+    if (assinatura === null) return;
+    if (anterior.current !== null && anterior.current !== assinatura) {
+      void qc.invalidateQueries({ queryKey: [CHAVE_BMS, org], predicate: (x) => !x.queryKey.includes("percursos") });
+    }
+    anterior.current = assinatura;
+  }, [assinatura, org, qc]);
+
+  // pela ordem em que foram enviadas: a última de cada negócio é a que conta
+  const porNegocio = useMemo(() => new Map((q.data?.linhas ?? []).map((l) => [l.negocioId, l as SituacaoVenda])), [q.data]);
+  return { porNegocio, semSql: q.data?.semSql ?? false, error: q.error };
+}
+
+/** Os percursos de um cliente, o mais recente primeiro (o portal em pré-visualização e a ficha). */
+export function usePercursosCliente(clienteId: string | undefined) {
+  const { org, ehMae, pronto } = useEscopoBms();
+  return useQuery({
+    queryKey: [CHAVE_BMS, org, "percursos", "cliente", clienteId ?? null],
+    enabled: pronto && ehMae && !!clienteId,
+    refetchInterval: REFAZER_MS,
+    queryFn: async () => {
+      try {
+        return (await lerBms<Percurso[] | null>(dbBms.rpc("bmg_beta_percursos", { p_cliente: clienteId }))) ?? [];
+      } catch (e) {
+        if (faltaSqlDoPercurso(e)) return [];
+        throw e;
+      }
+    },
+  });
+}
+
+export function useEnviarProposta() {
+  return useEscreverBms<{ negocioId: string; clienteId: string | null; clienteNome: string | null; dados: ReturnType<typeof orcamentoParaBase> }, string>(
+    (v) => lerBms<string>(dbBms.rpc("bmg_beta_proposta_enviar", { p_negocio: v.negocioId, p_cliente: v.clienteId, p_cliente_nome: v.clienteNome, p_dados: v.dados })),
+    "A proposta está no portal",
+  );
+}
+
+/** Cria a ligação do cliente. O código só se vê agora; criar outra faz a anterior deixar de abrir. */
+export function useCriarLigacao() {
+  return useEscreverBms<string, string>((propostaId) => lerBms<string>(dbBms.rpc("bmg_beta_proposta_link", { p_proposta: propostaId })), null);
+}
+
+export type AcaoPercurso = { acao: "aceitar" | "recusar" | "assinar" | "avisar_pagamento"; nome?: string; motivo?: string };
+/** A equipa responde a ver o portal como o cliente: fica marcado como pré-visualização. */
+export function useAgirPercurso(propostaId: string) {
+  return useEscreverBms<AcaoPercurso, Percurso>(
+    (v) => lerBms<Percurso>(dbBms.rpc("bmg_beta_percurso_agir", { p_acao: v.acao, p_proposta: propostaId, p_nome: v.nome ?? null, p_motivo: v.motivo ?? null })),
+    null,
+  );
+}
+
+export function useConfirmarPagamento() {
+  return useEscreverBms<{ faturaId: string; documento: string | null }, string>(
+    (v) => lerBms<string>(dbBms.rpc("bmg_beta_fatura_recebida", { p_fatura: v.faturaId, p_documento: v.documento })),
+    "Pagamento recebido. O serviço começou",
+  );
+}
+
+/** As instruções de pagamento que o cliente vê. Escreve-as a BMG Services, uma vez. */
+export function useComoPagar(ativo = true) {
+  const { org, ehMae, pronto } = useEscopoBms();
+  return useQuery({
+    queryKey: [CHAVE_BMS, org, "percursos", "como-pagar"],
+    enabled: ativo && pronto && ehMae,
+    queryFn: async () => (await lerBms<{ como_pagar: string | null } | null>(dbBms.from("bmg_beta_definicoes").select("como_pagar").eq("organization_id", org).maybeSingle()))?.como_pagar ?? "",
+  });
+}
+export function useGravarComoPagar() {
+  return useEscreverBms<string, unknown>(
+    (texto, org) => lerBms(dbBms.from("bmg_beta_definicoes").upsert({ organization_id: org, como_pagar: texto.trim() || null }, { onConflict: "organization_id" }).select("organization_id").single()),
+    "Instruções de pagamento guardadas",
+  );
+}

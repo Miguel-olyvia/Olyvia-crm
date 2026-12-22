@@ -13,6 +13,7 @@ import {
   useCliente, useClientes, useContagemAtivos, useEdificios, useGravarCliente, useGravarEdificio, useGravarNegocio, useNegocios, useOrgAtivaBms,
 } from "@/hooks/bms/useBms";
 import { useContratos } from "@/hooks/bms/useContratosBms";
+import { usePercursosCliente } from "@/hooks/bms/usePercursoBms";
 import { useSaudeDosEdificios } from "@/hooks/bms/useSaudeBms";
 import { MedalhaSaude } from "./jogo/PainelSaude";
 import { Festa, useFesta } from "./jogo/Festa";
@@ -23,6 +24,7 @@ import { SeparadorContratos } from "./contratos/SeparadorContratos";
 import { SeparadorPedidos } from "./pedidos";
 import { Predio, humorDoEdificio } from "./Predio";
 import { BotaoPrincipal, BotaoSecundario, CARTAO, Cabecalho, Campo, Carregando, Chip, ChipServico, Dados, ErroLeitura, MaisDetalhes, Separadores, Vazio, ordem } from "./pecas";
+import { etapaDoPercurso, percursoAberto, type EtapaCliente } from "./percurso/regrasPercurso";
 import { arranqueDoCliente, passoDaFase, type IdArranque } from "./regrasFluxo";
 
 const usePodeEditar = () => useOrgContexto(useOrgAtivaBms()).tipoNegocio === "gestao_fm";
@@ -100,6 +102,8 @@ type SeparadorCliente = (typeof SEPARADORES_CLIENTE)[number];
 /** «negocios» era um separador à parte: os endereços antigos abrem nos dados. */
 const lerSeparador = (v: string | null): SeparadorCliente => (v === "negocios" ? "dados" : SEPARADORES_CLIENTE.find((x) => x === v) ?? "edificios");
 
+const AVISO_VENDA: Partial<Record<EtapaCliente, string>> = { responder: "O cliente está a ver a proposta", fora_de_prazo: "A proposta passou do prazo", assinar: "Falta o cliente assinar", pagar: "Assinado. Falta o pagamento", a_confirmar: "O cliente diz que já pagou" };
+
 export function FichaCliente() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -108,6 +112,7 @@ export function FichaCliente() {
   const { data: edificios, isLoading: aCarregarEdificios, error: erroEdificios } = useEdificios(id);
   const { data: negocios, isLoading: aCarregarNegocios, error: erroNegocios } = useNegocios(id);
   const contratos = useContratos(podeEditar ? id : undefined);
+  const percursos = usePercursosCliente(podeEditar ? id : undefined);
   const contagem = useContagemAtivos((edificios ?? []).map((e) => e.id));
   // 18/12 (secção 20.5): a saúde de cada edifício, numa só leitura para todos
   const saudes = useSaudeDosEdificios((edificios ?? []).map((e) => e.id));
@@ -129,7 +134,9 @@ export function FichaCliente() {
   if (error) return <ErroLeitura erro={error} />;
   if (!cliente) return <Vazio titulo="Cliente não encontrado" acao={<Link to="/bmg/clientes" className="inline-flex min-h-11 items-center font-bold text-primary underline underline-offset-4">Voltar aos clientes</Link>} />;
 
-  const porArrancar = (negocios ?? []).filter((n) => passoDaFase(n.fase) === "arranque");
+  // uma venda a meio (por responder, assinar ou pagar) segue o caminho dela no Pipeline: daqui não se salta para «em serviço»
+  const vendas = (percursos.data ?? []).filter(percursoAberto);
+  const porArrancar = (negocios ?? []).filter((n) => passoDaFase(n.fase) === "contrato" && !vendas.some((v) => v.negocio_id === n.id));
   const semAtivos = (edificios ?? []).filter((e) => (contagem.data?.get(e.id)?.total ?? 0) === 0);
   // Só se diz o que falta quando está tudo lido: um passo «por fazer» que afinal está feito confundia.
   const pronto = podeEditar && !!edificios && !!negocios && !!contratos.data && (edificios.length === 0 || !!contagem.data);
@@ -143,7 +150,7 @@ export function FichaCliente() {
   const ACOES: Record<IdArranque, { titulo: string; texto: string; botao: string; fazer: () => void }> = {
     edificio: { titulo: "Onde é que trabalhamos?", texto: "Junta o primeiro edifício. Só precisa de um nome.", botao: "Juntar edifício", fazer: () => setNovoEdificio(true) },
     ativos: { titulo: `O que há em ${semAtivos[0]?.nome ?? "cada edifício"}?`, texto: "Regista os equipamentos, os espaços e os postos que ficam a nosso cargo.", botao: "Juntar ativos", fazer: () => { if (semAtivos[0]) navigate(`/bmg/edificios/${semAtivos[0].id}?ver=ativos`); } },
-    contrato: { titulo: "Falta a avença", texto: "Com a avença ativa, as rotinas criam as tarefas sozinhas.", botao: "Tratar da avença", fazer: () => mudarSeparador("contratos") },
+    contrato: vendas[0] ? { titulo: AVISO_VENDA[etapaDoPercurso(vendas[0])] ?? "À espera do cliente", texto: "Assim que o pagamento entrar, a avença fica ativa sozinha.", botao: "Abrir no Pipeline", fazer: () => navigate("/bmg/pipeline") } : { titulo: "Falta a avença", texto: "Com a avença ativa, as rotinas criam as tarefas sozinhas.", botao: "Tratar da avença", fazer: () => mudarSeparador("contratos") },
     servico: { titulo: "Está tudo pronto!", texto: "Já podemos começar a trabalhar neste cliente.", botao: "Pôr em serviço", fazer: () => void porEmServico() },
   };
   const agora = arranque?.seguinte ? ACOES[arranque.seguinte] : null;
@@ -185,7 +192,7 @@ export function FichaCliente() {
               <p className="text-[15px] text-muted-foreground">{agora.texto}</p>
             </div>
           </div>
-          {arranque.seguinte === "contrato" && separador === "contratos" ? null : <BotaoPrincipal onClick={agora.fazer} disabled={gravarNegocio.isPending} seta className="shrink-0">{agora.botao}</BotaoPrincipal>}
+          {arranque.seguinte === "contrato" && !vendas[0] && separador === "contratos" ? null : <BotaoPrincipal onClick={agora.fazer} disabled={gravarNegocio.isPending} seta className="shrink-0">{agora.botao}</BotaoPrincipal>}
         </section>
       ) : null}
 

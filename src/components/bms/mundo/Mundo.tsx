@@ -52,6 +52,7 @@ export interface MundoProps {
   aoPedirEquipamento?: (d: DadosJuntar) => Promise<boolean>; aoPedirTirar?: (id: string) => Promise<boolean>;
   aoCriarAtivo?: (d: DadosJuntar) => Promise<boolean | string>; aoRetirarAtivo?: (id: string) => Promise<boolean>;
   aoErro?: (motivo: "webgl") => void;
+  /** Dentro de uma janela (a pré-visualização): mexe-se logo com o dedo e não abre em ecrã inteiro. */ naJanela?: boolean;
 }
 
 type XZ = { x: number; z: number };
@@ -61,7 +62,7 @@ const SEM_FIXOS: Fixos = {};
 const DICAS: Record<Ferr, string> = { mao: "Toque para escolher. Arraste para mudar de sítio.", salas: "Arraste no chão para desenhar.", vaos: "Toque numa parede.", objetos: "Escolha uma peça e toque no chão.", equipamento: "Escolha o equipamento e o sítio.", escadas: "Toque no chão. Sobe para o piso de cima.", pintar: "Toque numa parede. Se tocar no chão, pinta a sala toda.", apagar: "Toque no que quer tirar." };
 
 export default function Mundo(props: MundoProps) {
-  const { nome, ativos, gravada, papel, podeMudar, saude, saudeALer, pedidos, tecnicos, selecionadoId, aoSelecionar, acao, foco, aviso, semGuardar } = props;
+  const { nome, ativos, gravada, papel, podeMudar, saude, saudeALer, pedidos, tecnicos, selecionadoId, aoSelecionar, acao, foco, aviso, semGuardar, naJanela } = props;
   const ecra = useEcra(), folha = ecra !== "largo", equipa = papel === "equipa", idT = useId();
   const [motor, setMotor] = useState<Motor | null>(null), [inteiro, setInteiro] = useState(false), [hist, setHist] = useState<Historia | null>(null), [previa, setPrevia] = useState<Obra | null>(null);
   const constroi = hist != null, [fixos, setFixos] = useState<Fixos>(SEM_FIXOS);
@@ -91,7 +92,7 @@ export default function Mundo(props: MundoProps) {
   useLayoutEffect(() => {
     const pai = inteiro ? document.body : lugar.current; if (!pai) return;
     const foco0 = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    casa.className = inteiro ? "fixed inset-0 z-[620]" : "h-full w-full"; pai.appendChild(casa);
+    casa.className = inteiro ? "fixed inset-0 z-[620]" : "isolate h-full w-full"; pai.appendChild(casa);
     if (!inteiro) return () => { casa.remove(); };
     const antes = document.body.style.overflow; document.body.style.overflow = "hidden"; raiz.current?.focus({ preventScroll: true });
     return () => { document.body.style.overflow = antes; casa.remove(); window.setTimeout(() => { if (foco0?.isConnected) foco0.focus({ preventScroll: true }); }, 0); };
@@ -414,7 +415,7 @@ export default function Mundo(props: MundoProps) {
 
   // a linha de baixo: um recado, o próximo passo ou o que a ferramenta faz
   const dica = vista !== "piso" && ferr !== "pintar" ? "Toque num piso para entrar." : passo && ferr === "mao" && !sel ? passo.texto : mao ? (comDedo() ? "Arraste para o sítio e toque em Pousar." : "Toque para pousar. R roda, Esc larga.") : ferr === "mao" && sel ? (sel.tipo === "sala" ? (equipa ? "Arraste a sala, ou puxe um dos lados." : "O ambiente desta sala.") : "Arraste para mudar de sítio. Toque outra vez para rodar.") : ferr === "pintar" && onde !== "paredes" ? (onde === "chao" ? "Toque no chão de uma sala." : "Escolha a cor: vê-se logo no edifício.") : DICAS[ferr];
-  const tocavel = inteiro || !comDedo(), mN = mao && mao.tipo !== "ligacao" ? modeloPorId(mao.modelo) : null;
+  const tocavel = inteiro || naJanela || !comDedo(), mN = mao && mao.tipo !== "ligacao" ? modeloPorId(mao.modelo) : null;
 
   const conteudo = (
     <div ref={raiz} tabIndex={-1} {...(inteiro ? { role: "dialog", "aria-modal": true, "aria-labelledby": idT } : { role: "group", "aria-label": `O edifício ${nome} em 3D` })} className="relative h-full w-full select-none overflow-hidden bg-[#E8DFD0] text-foreground outline-none [&_input]:select-text">
@@ -432,7 +433,7 @@ export default function Mundo(props: MundoProps) {
               <div className={cn("flex", FACE)}>
                 {inteiro ? <Bt nome="O edifício: saúde, ambiente e desafios" ligado={painel === "edificio"} texto={ecra === "largo" ? (saude ? `Saúde ${Math.round(saude.valor)}` : "O edifício") : undefined} onClick={() => { largar(); setPainel(painel === "edificio" ? null : "edificio"); }}><Activity className="h-5 w-5" aria-hidden="true" /></Bt> : null}
                 <Bt nome="Vista: hora, paredes, nomes e som" ligado={painel === "vista"} onClick={() => setPainel(painel === "vista" ? null : "vista")}><Eye className="h-5 w-5" aria-hidden="true" /></Bt>
-                {inteiro ? null : <Bt nome="Abrir em ecrã inteiro" onClick={() => { setInteiro(true); tocar("escolher"); }}><Maximize2 className="h-5 w-5" aria-hidden="true" /></Bt>}
+                {inteiro || naJanela ? null : <Bt nome="Abrir em ecrã inteiro" onClick={() => { setInteiro(true); tocar("escolher"); }}><Maximize2 className="h-5 w-5" aria-hidden="true" /></Bt>}
               </div>
               {painel === "vista" ? <Vista hora={hora} manual={horaMao != null} aoHora={setHoraMao} paredes={paredes} aoParedes={setParedes} nomes={nomes} aoNomes={(v) => { setNomes(v); lembrar.guardar("nomes", v ? "1" : "0"); }} som={som} aoSom={setSom} aoFoto={inteiro ? () => { setPainel(null); largar(); setSel(null); setFoto(true); } : undefined} /> : null}
             </div>

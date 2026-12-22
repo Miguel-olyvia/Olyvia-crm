@@ -1,12 +1,14 @@
 // BMLar Beta: regras puras do portal do cliente BMG (especificação, secções 9 e 13). Sem React nem base de dados, para testar à parte.
 // Regra de ouro (secção 13): o cliente só vê o que é seu e nenhum preço fora das propostas e do valor da sua própria avença.
-import { PASSAGENS_PEDIDO, type Contrato, type EstadoPedido, type Pedido, type Rotina, type TipoPedido } from "@/lib/bms/tiposOperacao";
+import { PASSAGENS_PEDIDO, contratoNoPercurso, type Contrato, type EstadoPedido, type Pedido, type Rotina, type TipoPedido } from "@/lib/bms/tiposOperacao";
 import { SERVICOS, TIPOS_ATIVO, type Ativo, type Cliente, type Edificio, type Servico } from "@/lib/bms/tipos";
 
 // ---------------------------------------------------------------------------------------------------------------- separadores
 
-export type SeparadorPortal = "edificios" | "avenca" | "pedidos" | "dados";
+export type SeparadorPortal = "proposta" | "edificios" | "avenca" | "pedidos" | "dados";
 export const SEPARADORES_PORTAL: readonly { id: SeparadorPortal; nome: string }[] = [
+  // só aparece quando há uma proposta para este cliente
+  { id: "proposta", nome: "Proposta" },
   { id: "edificios", nome: "Edifícios" },
   { id: "avenca", nome: "Avença e rotinas" },
   { id: "pedidos", nome: "Pedidos" },
@@ -55,7 +57,8 @@ export function soDoCliente<T extends { cliente_id: string }>(linhas: readonly T
 
 /** Os contratos que o cliente vê: os que já valem (um rascunho ainda é trabalho interno da BMG Services). */
 export function contratosVisiveis<T extends Pick<Contrato, "estado">>(contratos: readonly T[]): T[] {
-  return contratos.filter((c) => c.estado !== "rascunho");
+  // os que estão por assinar ou por pagar aparecem na «Proposta», não aqui
+  return contratos.filter((c) => c.estado !== "rascunho" && !contratoNoPercurso(c.estado));
 }
 
 /** As rotinas que o cliente vê: as ativas dos contratos que vê. */

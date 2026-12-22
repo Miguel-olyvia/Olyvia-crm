@@ -1,33 +1,58 @@
 import { describe, expect, it } from "vitest";
-import { FASES, type FaseNegocio } from "@/lib/bms/tipos";
-import { PASSOS_VENDA, arranqueDoCliente, clienteComONome, faseAoMudarPara, passoDaFase, porPiso, seguinteDoNegocio } from "./regrasFluxo";
+import { FASES, type FaseNegocio, type Negocio } from "@/lib/bms/tipos";
+import { PASSOS_VENDA, arranqueDoCliente, avisoDoNegocio, clienteComONome, faseAoMudarPara, ordenarPorUrgencia, passoDaFase, porPiso, seguinteDoNegocio, type SituacaoResumo } from "./regrasFluxo";
 
-describe("os quatro passos do Pipeline", () => {
+describe("os cinco passos do Pipeline", () => {
   it("cobrem todas as fases da base, cada uma uma só vez", () => {
     expect(PASSOS_VENDA.flatMap((p) => p.fases)).toEqual(FASES.map((f) => f.id));
     expect(passoDaFase("perdido")).toBeNull();
   });
   it("mudar para o passo onde já está não muda a fase exata", () => {
-    expect(faseAoMudarPara("conhecer", "qualificacao")).toBe("qualificacao");
-    expect(faseAoMudarPara("arranque", "levantamento")).toBe("levantamento");
-    expect(faseAoMudarPara("proposta", "lead")).toBe("orcamento");
-    expect(faseAoMudarPara("conhecer", "perdido")).toBe("lead");
+    expect(faseAoMudarPara("ligar", "qualificacao")).toBe("qualificacao");
+    expect(faseAoMudarPara("contrato", "levantamento")).toBe("levantamento");
+    expect(faseAoMudarPara("orcamento", "lead")).toBe("orcamento");
+    expect(faseAoMudarPara("ligar", "perdido")).toBe("lead");
   });
 });
 
+const HOJE = "2026-12-22";
+const sit = (x: Partial<SituacaoResumo>): SituacaoResumo => ({ proposta: "enviada", validade: "2027-01-20", motivoRecusa: null, contrato: null, fatura: null, ...x });
+
 describe("o passo seguinte de um negócio", () => {
-  const s = (fase: FaseNegocio, cliente_id: string | null = null) => seguinteDoNegocio({ fase, cliente_id });
-  it("vai da conversa à proposta e da proposta ao cliente", () => {
-    expect(s("lead")).toMatchObject({ tipo: "fase", fase: "orcamento" });
-    expect(s("qualificacao")).toMatchObject({ tipo: "fase", fase: "orcamento" });
-    expect(s("orcamento")).toMatchObject({ tipo: "valor", fase: "proposta" });
-    expect(s("proposta")).toMatchObject({ tipo: "cliente" });
+  const s = (fase: FaseNegocio, x?: SituacaoResumo, cliente_id: string | null = "c1") => seguinteDoNegocio({ fase, cliente_id }, x, HOJE)?.tipo;
+  it("vai da chamada ao serviço, uma coisa de cada vez", () => {
+    expect(s("lead")).toBe("ligar");
+    expect(s("orcamento")).toBe("orcamento");
+    expect(s("proposta", sit({}))).toBe("partilhar");
+    expect(s("contrato", sit({ proposta: "aceite", contrato: "por_assinar" }))).toBe("partilhar");
+    expect(s("contrato", sit({ proposta: "aceite", contrato: "assinado", fatura: { estado: "preparada", vencimento: "2026-12-30", avisadoEm: null } }))).toBe("pagamento");
+    expect(s("em_servico")).toBe("abrir");
+    expect(s("perdido")).toBeUndefined();
   });
-  it("depois de aceite leva ao cliente; se o cliente falta, cria-o", () => {
-    expect(s("contrato", "c1")).toMatchObject({ tipo: "abrir", clienteId: "c1" });
-    expect(s("levantamento")).toMatchObject({ tipo: "cliente" });
-    expect(s("em_servico", "c1")).toMatchObject({ tipo: "abrir" });
-    expect(s("perdido")).toBeNull();
+  it("os negócios antigos, sem proposta na app, também têm caminho", () => {
+    expect(s("proposta")).toBe("orcamento");
+    expect(s("contrato")).toBe("abrir");
+    expect(s("levantamento", undefined, null)).toBe("cliente");
+  });
+  it("uma proposta fora de prazo renova-se", () => {
+    expect(s("proposta", sit({ validade: "2026-12-21" }))).toBe("orcamento");
+    expect(s("proposta", sit({ validade: HOJE }))).toBe("partilhar");
+  });
+});
+
+describe("o aviso no cartão e a ordem", () => {
+  const a = (n: Partial<Negocio>, x?: SituacaoResumo) => avisoDoNegocio({ fase: "lead", ...n }, x, HOJE, (d) => d);
+  it("diz o que se passa agora", () => {
+    expect(a({})).toMatchObject({ texto: "Nova", urgente: true });
+    expect(a({ chamadas: 1, proximo_contacto: HOJE })).toMatchObject({ texto: "Ligar hoje", urgente: true });
+    expect(a({ chamadas: 1, proximo_contacto: "2026-12-28" })).toMatchObject({ urgente: false });
+    expect(a({ fase: "orcamento" }, sit({ proposta: "recusada", motivoRecusa: "Caro" }))?.texto).toBe("Não aceitou: Caro");
+    expect(a({ fase: "contrato" }, sit({ proposta: "aceite", contrato: "assinado", fatura: { estado: "preparada", vencimento: "2026-12-30", avisadoEm: "2026-12-22" } }))).toMatchObject({ tom: "ok", urgente: true });
+    expect(a({ fase: "em_servico" })).toBeNull();
+  });
+  it("põe o urgente em cima e a data mais antiga primeiro", () => {
+    const l = [{ id: 1, proximo_contacto: "2026-12-30" }, { id: 2, proximo_contacto: HOJE }, { id: 3, proximo_contacto: "2026-12-20" }];
+    expect(ordenarPorUrgencia(l, (n) => n.proximo_contacto <= HOJE).map((x) => x.id)).toEqual([3, 2, 1]);
   });
 });
 

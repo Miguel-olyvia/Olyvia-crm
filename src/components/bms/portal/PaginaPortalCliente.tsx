@@ -3,11 +3,16 @@
 // Só o crítico: Edifícios (3D e ativos), Avença e rotinas, Pedidos (novo pedido, avaria, resposta à proposta) e os dados do cliente.
 // Ficam de fora nesta versão: documentos, faturas, chat com a IA e relatório mensal.
 import { Link } from "react-router-dom";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { mensagemErro, useEscopoBms } from "@/hooks/bms/useBms";
 import { usePortalAtivos, usePortalCliente, usePortalContratos, usePortalEdificios, usePortalPedidos, usePortalRotinas } from "@/hooks/bms/usePortalBms";
-import { Cabecalho, Carregando, Dados, ErroLeitura, Etiqueta, Separadores, Vazio } from "../pecas";
+import { useAgirPercurso, usePercursosCliente } from "@/hooks/bms/usePercursoBms";
+import { cn } from "@/lib/utils";
+import { Predio } from "../Predio";
+import { CARTAO, Cabecalho, Carregando, Dados, ErroLeitura, Etiqueta, Separadores, Vazio } from "../pecas";
+import { PercursoCliente } from "../percurso/PercursoCliente";
+import { etapaDoPercurso, percursoAberto, type EtapaCliente, type Percurso } from "../percurso/regrasPercurso";
 import { DialogoAvaria, DialogoPedidoPortal } from "./DialogosPortal";
 import { PedidosPortal } from "./PedidosPortal";
 import { SeparadorAvenca } from "./SeparadorAvenca";
@@ -22,7 +27,7 @@ export function PaginaPortalCliente({ clienteId }: { clienteId: string }) {
 
   return (
     <div className="min-h-[100dvh] bg-background">
-      <div role="note" className="bg-secondary text-secondary-foreground sm:sticky sm:top-0 sm:z-30">
+      <div role="note" className="mx-2 rounded-3xl bg-secondary text-secondary-foreground sm:sticky sm:top-2 sm:z-30">
         <div className="mx-auto flex max-w-5xl flex-col gap-1 px-4 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
           <p className="text-sm">
             Está a ver o portal como o cliente {nome} o vê. O que fizer aqui fica gravado e marcado como pré-visualização.
@@ -53,8 +58,11 @@ export function PaginaPortalCliente({ clienteId }: { clienteId: string }) {
   );
 }
 
+const CONVITE: Partial<Record<EtapaCliente, string>> = { responder: "Tem uma proposta nova", assinar: "Falta assinar o contrato", pagar: "Falta o primeiro pagamento", a_confirmar: "Estamos a confirmar o pagamento", fora_de_prazo: "A proposta passou do prazo" };
+
 function Portal({ cliente }: { cliente: ClientePortal }) {
   const endereco = useEnderecoPortal();
+  const percursos = usePercursosCliente(cliente.id);
   const edificios = usePortalEdificios(cliente.id);
   const edificioIds = (edificios.data ?? []).map((e) => e.id);
   const ativos = usePortalAtivos(cliente.id, edificioIds);
@@ -82,13 +90,31 @@ function Portal({ cliente }: { cliente: ClientePortal }) {
     { rotulo: "Telefone", valor: cliente.contacto_telefone },
   ]);
 
+  // «Proposta» só aparece quando há uma; as que já terminaram ou começaram ficam por baixo da que está a andar
+  const venda = percursos.data?.find(percursoAberto) ?? percursos.data?.[0];
+  const separadores = SEPARADORES_PORTAL.filter((x) => x.id !== "proposta" || venda || endereco.separador === "proposta");
+
   return (
     <div className="space-y-6">
       <Cabecalho etiqueta="Olá," titulo={cliente.nome} />
 
-      <Tabs value={endereco.separador} onValueChange={(v) => endereco.irParaSeparador(lerSeparador(v))}>
-        <Separadores valor={endereco.separador} itens={SEPARADORES_PORTAL.map((x) => ({ v: x.id, t: x.nome }))} />
+      {venda && percursoAberto(venda) && endereco.separador !== "proposta" ? (
+        <button type="button" onClick={() => endereco.irParaSeparador("proposta")} className={cn(CARTAO, "bms-mola bms-levanta bms-entra flex w-full items-center gap-4 p-4 text-left sm:p-5")}>
+          <Predio semente={venda.negocio_id} humor="feliz" className="h-14 shrink-0" />
+          <span className="min-w-0 flex-1">
+            <span className="block break-words text-lg font-bold">{CONVITE[etapaDoPercurso(venda)] ?? "A sua proposta"}</span>
+            <span className="block truncate text-sm text-muted-foreground">{venda.proposta.titulo}</span>
+          </span>
+          <ArrowRight className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
+        </button>
+      ) : null}
 
+      <Tabs value={endereco.separador} onValueChange={(v) => endereco.irParaSeparador(lerSeparador(v))}>
+        <Separadores valor={endereco.separador} itens={separadores.map((x) => ({ v: x.id, t: x.nome }))} />
+
+        <TabsContent value="proposta" className="mt-6">
+          {percursos.isLoading ? <Carregando /> : percursos.error ? <ErroLeitura erro={percursos.error} /> : venda ? <VendaNoPortal key={venda.id} percurso={venda} /> : <Vazio titulo="Não há nenhuma proposta." />}
+        </TabsContent>
         <TabsContent value="edificios" className="mt-6">
           <SeparadorEdificios edificios={edificiosL} ativos={ativosL} endereco={endereco} />
         </TabsContent>
@@ -122,4 +148,10 @@ function Portal({ cliente }: { cliente: ClientePortal }) {
       ) : null}
     </div>
   );
+}
+
+/** A mesma página que o cliente recebe na ligação, a gravar com as permissões da equipa. */
+function VendaNoPortal({ percurso }: { percurso: Percurso }) {
+  const agir = useAgirPercurso(percurso.id);
+  return <PercursoCliente percurso={percurso} agir={(a) => agir.mutateAsync(a).catch(() => null)} aAgir={agir.isPending} erro={agir.error ? mensagemErro(agir.error) : null} />;
 }

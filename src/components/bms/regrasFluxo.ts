@@ -1,13 +1,15 @@
 // O fluxo simples da BMG (22/12/2026), sem React nem base de dados: Pipeline › Cliente › Edifícios › Ativos.
-// As oito fases da base ficam como estão (bmg_beta_negocios.fase); o ecrã mostra quatro passos e, em cada negócio, só o seguinte.
+// As oito fases da base ficam como estão (bmg_beta_negocios.fase); o ecrã mostra cinco passos e, em cada negócio, só o seguinte:
+// ligar › orçamento › o cliente responde › assina e paga › em serviço.
 import type { FaseNegocio, Negocio } from "@/lib/bms/tipos";
 
-export type PassoVenda = "conhecer" | "proposta" | "arranque" | "servico";
+export type PassoVenda = "ligar" | "orcamento" | "proposta" | "contrato" | "servico";
 
 export const PASSOS_VENDA: readonly { id: PassoVenda; nome: string; dica: string; fases: readonly FaseNegocio[]; entrada: FaseNegocio }[] = [
-  { id: "conhecer", nome: "Conhecer", dica: "Quem é e o que precisa", fases: ["lead", "qualificacao"], entrada: "lead" },
-  { id: "proposta", nome: "Proposta", dica: "O valor e a resposta", fases: ["orcamento", "proposta"], entrada: "orcamento" },
-  { id: "arranque", nome: "Arranque", dica: "Já é cliente, falta preparar", fases: ["contrato", "levantamento"], entrada: "contrato" },
+  { id: "ligar", nome: "Ligar", dica: "Leads novas e por retomar", fases: ["lead", "qualificacao"], entrada: "lead" },
+  { id: "orcamento", nome: "Orçamento", dica: "Querem uma proposta", fases: ["orcamento"], entrada: "orcamento" },
+  { id: "proposta", nome: "Proposta", dica: "O cliente está a ver", fases: ["proposta"], entrada: "proposta" },
+  { id: "contrato", nome: "Contrato", dica: "Assinar e pagar", fases: ["contrato", "levantamento"], entrada: "contrato" },
   { id: "servico", nome: "Em serviço", dica: "A trabalhar todos os dias", fases: ["em_servico"], entrada: "em_servico" },
 ];
 
@@ -20,30 +22,56 @@ export function faseAoMudarPara(passo: PassoVenda, atual: FaseNegocio): FaseNego
   return p.fases.includes(atual) ? atual : p.entrada;
 }
 
-export type Seguinte =
-  | { tipo: "fase"; rotulo: string; fase: FaseNegocio }
-  | { tipo: "valor"; rotulo: string; fase: FaseNegocio }
-  | { tipo: "cliente"; rotulo: string }
-  | { tipo: "abrir"; rotulo: string; clienteId: string };
+export type TipoSeguinte = "ligar" | "orcamento" | "partilhar" | "pagamento" | "cliente" | "abrir";
+export interface Seguinte { tipo: TipoSeguinte; rotulo: string }
+/** O que se sabe da proposta deste negócio (usePercursoBms); sem proposta, `undefined`. */
+export interface SituacaoResumo { proposta: "enviada" | "aceite" | "recusada"; validade: string; motivoRecusa: string | null; contrato: string | null; fatura: { estado: string; vencimento: string; avisadoEm: string | null } | null }
 
 /** O único passo seguinte de um negócio. */
-export function seguinteDoNegocio(n: Pick<Negocio, "fase" | "cliente_id">): Seguinte | null {
+export function seguinteDoNegocio(n: Pick<Negocio, "fase" | "cliente_id">, s: SituacaoResumo | undefined, hoje: string): Seguinte | null {
   switch (n.fase) {
     case "lead":
     case "qualificacao":
-      return { tipo: "fase", rotulo: "Fazer proposta", fase: "orcamento" };
+      return { tipo: "ligar", rotulo: "Ligar" };
     case "orcamento":
-      return { tipo: "valor", rotulo: "Proposta enviada", fase: "proposta" };
+      return { tipo: "orcamento", rotulo: s ? "Fazer outro orçamento" : "Fazer orçamento" };
     case "proposta":
-      return { tipo: "cliente", rotulo: "O cliente aceitou" };
+      if (s?.proposta !== "enviada") return { tipo: "orcamento", rotulo: "Fazer orçamento" };
+      return s.validade < hoje ? { tipo: "orcamento", rotulo: "Renovar a proposta" } : { tipo: "partilhar", rotulo: "Enviar ao cliente" };
     case "contrato":
     case "levantamento":
-      return n.cliente_id ? { tipo: "abrir", rotulo: "Preparar o arranque", clienteId: n.cliente_id } : { tipo: "cliente", rotulo: "Criar o cliente" };
+      if (s?.contrato === "por_assinar") return { tipo: "partilhar", rotulo: "Pedir a assinatura" };
+      if (s?.contrato === "assinado" && s.fatura) return { tipo: "pagamento", rotulo: s.fatura.avisadoEm ? "Confirmar" : "Já recebemos" };
+      return n.cliente_id ? { tipo: "abrir", rotulo: "Preparar" } : { tipo: "cliente", rotulo: "Criar o cliente" };
     case "em_servico":
-      return n.cliente_id ? { tipo: "abrir", rotulo: "Abrir o cliente", clienteId: n.cliente_id } : { tipo: "cliente", rotulo: "Criar o cliente" };
+      return n.cliente_id ? { tipo: "abrir", rotulo: "Abrir o cliente" } : { tipo: "cliente", rotulo: "Criar o cliente" };
     default:
       return null;
   }
+}
+
+/** Uma linha curta no cartão com o que se passa agora. `urgente` pede ação hoje. */
+export function avisoDoNegocio(n: Pick<Negocio, "fase" | "chamadas" | "ultima_chamada" | "proximo_contacto">, s: SituacaoResumo | undefined, hoje: string, dia: (d: string) => string): { texto: string; tom: "neutro" | "aviso" | "ok" | "azul"; urgente: boolean } | null {
+  if (n.fase === "lead" || n.fase === "qualificacao") {
+    if (n.proximo_contacto) {
+      return n.proximo_contacto <= hoje ? { texto: n.proximo_contacto < hoje ? `Era para ligar a ${dia(n.proximo_contacto)}` : "Ligar hoje", tom: "aviso", urgente: true } : { texto: `Ligar a ${dia(n.proximo_contacto)}`, tom: "neutro", urgente: false };
+    }
+    if (!n.chamadas) return { texto: "Nova", tom: "azul", urgente: true };
+    return n.ultima_chamada === "nao_atendeu" ? { texto: "Não atendeu", tom: "neutro", urgente: true } : null;
+  }
+  if (!s) return null;
+  if (n.fase === "orcamento" && s.proposta === "recusada") return { texto: s.motivoRecusa ? `Não aceitou: ${s.motivoRecusa}` : "Não aceitou a anterior", tom: "aviso", urgente: true };
+  if (n.fase === "proposta" && s.proposta === "enviada") return s.validade < hoje ? { texto: "Passou do prazo", tom: "aviso", urgente: true } : { texto: `Responde até ${dia(s.validade)}`, tom: "neutro", urgente: false };
+  if (n.fase === "contrato" || n.fase === "levantamento") {
+    if (s.contrato === "por_assinar") return { texto: "Aceitou. Falta assinar", tom: "azul", urgente: false };
+    if (s.contrato === "assinado" && s.fatura) return s.fatura.avisadoEm ? { texto: "Diz que já pagou", tom: "ok", urgente: true } : { texto: s.fatura.vencimento < hoje ? `Pagamento em atraso desde ${dia(s.fatura.vencimento)}` : "Assinou. Falta pagar", tom: s.fatura.vencimento < hoje ? "aviso" : "azul", urgente: s.fatura.vencimento < hoje };
+  }
+  return null;
+}
+
+/** Em cada passo, primeiro o que pede ação e, nas chamadas, a data mais antiga. A ordem de entrada desempata. */
+export function ordenarPorUrgencia<T extends Pick<Negocio, "proximo_contacto">>(itens: readonly T[], urgente: (n: T) => boolean): T[] {
+  return itens.map((n, i) => ({ n, i, u: urgente(n) ? 0 : 1 })).sort((a, b) => a.u - b.u || (a.n.proximo_contacto ?? "").localeCompare(b.n.proximo_contacto ?? "") || a.i - b.i).map((x) => x.n);
 }
 
 /** O cliente que já existe com o mesmo nome do negócio (sem olhar a maiúsculas nem a acentos), para não o criar duas vezes. */

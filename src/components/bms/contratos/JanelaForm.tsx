@@ -9,7 +9,7 @@ import { BotaoLigeiro, BotaoPrincipal } from "../pecas";
 export const JANELA = "bms-janela bottom-0 top-auto max-h-[94dvh] w-full max-w-full translate-y-0 rounded-b-none rounded-t-[2rem] border-0 bg-background shadow-lg sm:bottom-auto sm:top-[50%] sm:max-h-[92dvh] sm:translate-y-[-50%] sm:rounded-[2rem] [&>button]:right-3 [&>button]:top-3 [&>button]:h-11 [&>button]:w-11 [&>button]:rounded-full";
 
 export function JanelaForm({
-  etiqueta, titulo, descricao, erro, aGravar, aoSubmeter, fechar, extra, children, gravarRotulo = "Gravar", soLeitura, acaoExtra, larga, figura,
+  etiqueta, titulo, descricao, erro, aGravar, aoSubmeter, fechar, extra, children, gravarRotulo = "Gravar", soLeitura, acaoExtra, larga, figura, semGravar,
 }: {
   etiqueta?: string;
   titulo: string;
@@ -26,6 +26,8 @@ export function JanelaForm({
   acaoExtra?: ReactNode;
   larga?: boolean;
   figura?: ReactNode;
+  /** Não há nada para gravar: só «Fechar», com o conteúdo a funcionar na mesma. */
+  semGravar?: boolean;
 }) {
   return (
     <Dialog open onOpenChange={(o) => !o && fechar()}>
@@ -45,15 +47,16 @@ export function JanelaForm({
               <DialogDescription className={cn("mt-1 text-sm", !descricao && "sr-only")}>{descricao ?? titulo}</DialogDescription>
             </div>
           </DialogHeader>
-          <fieldset disabled={aGravar || soLeitura} className="min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto px-5 pb-5 pt-2 sm:px-6">
-            {children}
-          </fieldset>
+          {/* quem rola é o div: um fieldset a rolar não corta o que tem «position: relative», e isso passava por cima do rodapé */}
+          <div className="relative min-h-0 min-w-0 flex-1 overflow-y-auto px-5 pb-5 pt-2 sm:px-6">
+            <fieldset disabled={aGravar || soLeitura} className="min-w-0 space-y-5">{children}</fieldset>
+          </div>
           <div className="space-y-2 bg-card px-5 py-4 shadow-[0_-12px_28px_-18px_rgba(34,38,90,0.25)] sm:px-6">
             {erro ? <p role="alert" className="text-sm font-semibold text-destructive">{erro}</p> : null}
             <div className="flex flex-wrap items-center justify-end gap-2">
               {acaoExtra ? <div className="mr-auto">{acaoExtra}</div> : null}
-              <BotaoLigeiro type="button" onClick={fechar}>{soLeitura ? "Fechar" : "Cancelar"}</BotaoLigeiro>
-              {soLeitura ? null : <BotaoPrincipal type="submit" disabled={aGravar} className="max-sm:flex-1">{aGravar ? "A gravar…" : gravarRotulo}</BotaoPrincipal>}
+              <BotaoLigeiro type="button" onClick={fechar}>{soLeitura || semGravar ? "Fechar" : "Cancelar"}</BotaoLigeiro>
+              {soLeitura || semGravar ? null : <BotaoPrincipal type="submit" disabled={aGravar} className="max-sm:flex-1">{aGravar ? "A gravar…" : gravarRotulo}</BotaoPrincipal>}
             </div>
           </div>
         </form>

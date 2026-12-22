@@ -1,0 +1,163 @@
+// O edifício em 3D a partir de um vídeo do telemóvel, de fotografias ou de uma planta. Três passos na mesma janela: escolher,
+// esperar, ver e guardar. O Claude desenha; quem está aqui confirma e depois afina no Construir.
+import { Suspense, useEffect, useId, useRef, useState } from "react";
+import { Camera, FileText, Image as ImagemIcone, Sparkles, Video, X } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { mensagemErro, useAtivos } from "@/hooks/bms/useBms";
+import { useGerarEdificio, useJuntarVistos } from "@/hooks/bms/useGerarEdificioBms";
+import { useGravarPlanta, usePlantaEdificio } from "@/hooks/bms/usePlantaBms";
+import { cn } from "@/lib/utils";
+import { JANELA } from "../contratos/JanelaForm";
+import { novoMundo, temWebGL } from "../mundo/carregarMundo";
+import { BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Campo, Carregando } from "../pecas";
+import { origemDoFicheiro, prepararImagens, type Origem } from "./imagens";
+import { porJuntar } from "./regrasGerado";
+
+const ICONE: Record<Origem, typeof Video> = { video: Video, foto: ImagemIcone, planta: FileText };
+/** Os erros da base passam pelo mensagemErro; os nossos já vêm escritos para quem lê. */
+const diz = (e: unknown) => (e instanceof Error && !(e as { code?: string }).code ? e.message : mensagemErro(e));
+const NADA = () => Promise.resolve(false);
+
+export function GerarEdificio({ edificioId, nome }: { edificioId: string; nome: string }) {
+  const planta = usePlantaEdificio(edificioId), [aberta, setAberta] = useState(false);
+  if (!planta.data) return null;
+  const ha = !!planta.data.construcao;
+  return (
+    <>
+      {ha ? <BotaoSecundario type="button" onClick={() => setAberta(true)}><Sparkles aria-hidden className="h-4 w-4" />Refazer com vídeo, fotos ou planta</BotaoSecundario>
+        : <section className="flex flex-wrap items-center gap-4 rounded-[2rem] bg-[hsl(var(--bms-lilas))] p-5 text-[hsl(var(--bms-lilas-t))] shadow-cartao sm:p-6">
+          <span aria-hidden className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-card shadow-cartao"><Camera className="h-6 w-6" /></span>
+          <div className="min-w-0 flex-1 basis-56"><h3 className="text-lg font-bold">Põe o edifício em 3D</h3><p className="text-sm">Um vídeo a andar pelas salas, fotografias ou a planta. O Claude desenha e tu afinas.</p></div>
+          <BotaoPrincipal type="button" onClick={() => setAberta(true)} className="max-sm:w-full">Criar o 3D</BotaoPrincipal>
+        </section>}
+      {aberta ? <Janela edificioId={edificioId} nome={nome} versao={planta.data.versao} substitui={ha || planta.data.ilegivel} semTabela={planta.data.semTabela} fechar={() => setAberta(false)} /> : null}
+    </>
+  );
+}
+
+function Janela({ edificioId, nome, versao, substitui, semTabela, fechar }: { edificioId: string; nome: string; versao: number | null; substitui: boolean; semTabela: boolean; fechar: () => void }) {
+  const [ficheiros, setFicheiros] = useState<File[]>([]), [notas, setNotas] = useState(""), [erro, setErro] = useState<string | null>(null);
+  const [aPreparar, setAPreparar] = useState<string | null>(null), [deFora, setDeFora] = useState(0);
+  const [escolhidos, setEscolhidos] = useState<ReadonlySet<string>>(new Set()), [guardada, setGuardada] = useState(false);
+  // a versão de quando a janela abriu: se outra pessoa guardar entretanto, a base recusa em vez de apagar o trabalho dela
+  const [versaoLida] = useState(versao), [jaHavia] = useState(substitui);
+  const ativos = useAtivos(edificioId), gerar = useGerarEdificio(), gravar = useGravarPlanta(), juntar = useJuntarVistos();
+  const vivo = useRef(true);
+  useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
+  const feito = gerar.data, aTrabalhar = aPreparar != null || gerar.isPending, aGuardar = gravar.isPending || juntar.isPending;
+
+  function escolher(novos: FileList | null) {
+    if (!novos?.length) return;
+    const bons = [...novos].filter((f) => origemDoFicheiro(f)), maus = novos.length - bons.length;
+    setFicheiros((a) => [...a, ...bons.filter((f) => !a.some((x) => x.name === f.name && x.size === f.size))]);
+    setErro(maus ? `${maus === 1 ? "Um ficheiro não serve" : `${maus} ficheiros não servem`}: só vídeos, fotografias e PDF.` : null);
+  }
+  async function criar() {
+    if (!ficheiros.length) { setErro("Escolhe um vídeo, fotografias ou uma planta."); return; }
+    setErro(null); setAPreparar("A preparar as imagens…");
+    try {
+      const { imagens, deFora: n } = await prepararImagens(ficheiros, (a, b) => { if (vivo.current) setAPreparar(`A preparar as imagens… ${a} de ${b}`); });
+      if (!vivo.current) return;
+      setDeFora(n); setAPreparar(null);
+      const r = await gerar.mutateAsync({ edificioId, imagens, notas: notas.trim() });
+      if (vivo.current) setEscolhidos(porJuntar(r.equipamentos, ativos.data ?? []));
+    } catch (e) { console.warn("[edificio 3d]", e); if (vivo.current) setErro(diz(e)); } finally { if (vivo.current) setAPreparar(null); }
+  }
+  async function guardar() {
+    if (!feito) return;
+    setErro(null);
+    try {
+      if (!guardada) { await gravar.mutateAsync({ edificioId, construcao: feito.construcao, versao: versaoLida, movidos: {} }); setGuardada(true); }
+      const vistos = feito.equipamentos.filter((e) => escolhidos.has(e.chave));
+      if (vistos.length) await juntar.mutateAsync({ edificioId, vistos });
+      fechar();
+    } catch (e) { console.warn("[edificio 3d] não ficou guardado", e); if (vivo.current) setErro(diz(e)); }
+  }
+  // uma geração demora e custa: não se perde com um toque fora da janela
+  const segura = (e: Event) => { if (aTrabalhar || aGuardar || (feito && !guardada)) e.preventDefault(); };
+
+  return (
+    <Dialog open onOpenChange={(o) => { if (!o && !aGuardar) fechar(); }}>
+      <DialogContent closeLabel="Fechar" onInteractOutside={segura} onEscapeKeyDown={segura} className={cn("flex flex-col gap-0 overflow-hidden p-0", JANELA, feito ? "sm:max-w-4xl" : "sm:max-w-lg")}>
+        <div className="p-5 pb-3 pr-16 sm:p-6 sm:pb-3 sm:pr-16">
+          <DialogTitle className="break-words text-2xl leading-tight">{feito ? "Ficou assim" : aTrabalhar ? "A desenhar o edifício" : "Criar o 3D do edifício"}</DialogTitle>
+          <DialogDescription className="mt-1 text-sm">{feito ? feito.resumo || nome : aTrabalhar ? nome : "Quanto mais se vir, melhor fica. Uma planta com medidas é o ideal."}</DialogDescription>
+        </div>
+        <div className="min-h-0 min-w-0 flex-1 space-y-5 overflow-y-auto px-5 pb-5 pt-2 sm:px-6">
+          {feito ? <Resultado nome={nome} feito={feito} deFora={deFora} escolhidos={escolhidos} aoEscolher={setEscolhidos} fechado={aGuardar} />
+            : aTrabalhar ? <ADesenhar texto={aPreparar ?? "O Claude está a medir as salas… pode levar até dois minutos."} />
+              : <Escolher ficheiros={ficheiros} aoEscolher={escolher} aoTirar={(f) => setFicheiros((a) => a.filter((x) => x !== f))} notas={notas} aoNotas={setNotas} />}
+        </div>
+        <div className="space-y-2 bg-card px-5 py-4 shadow-[0_-12px_28px_-18px_rgba(34,38,90,0.25)] sm:px-6">
+          {erro ? <p role="alert" className="text-sm font-semibold text-destructive">{guardada ? `O edifício ficou guardado, mas os equipamentos não. ${erro}` : erro}</p> : null}
+          {feito && jaHavia && !guardada ? <p className="text-sm">Ao guardar, este fica no lugar do edifício que lá está. Os ativos não se perdem.</p> : null}
+          {feito && semTabela ? <p className="text-sm">Nesta base ainda não se pode guardar o 3D.</p> : null}
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {feito ? <>
+              {guardada ? <BotaoLigeiro type="button" disabled={aGuardar} onClick={fechar}>Fechar</BotaoLigeiro> : <BotaoLigeiro type="button" disabled={aGuardar} onClick={() => gerar.reset()}>Tentar com outras imagens</BotaoLigeiro>}
+              <BotaoPrincipal type="button" disabled={aGuardar || semTabela} onClick={() => void guardar()} className="max-sm:flex-1">{aGuardar ? "A guardar…" : guardada ? "Tentar outra vez" : jaHavia ? "Substituir por este" : "Ficar com este"}</BotaoPrincipal>
+            </> : aTrabalhar ? <BotaoLigeiro type="button" onClick={fechar}>Desistir</BotaoLigeiro> : <>
+              <BotaoLigeiro type="button" onClick={fechar}>Cancelar</BotaoLigeiro>
+              <BotaoPrincipal type="button" disabled={!ficheiros.length} onClick={() => void criar()} className="max-sm:flex-1">Desenhar</BotaoPrincipal>
+            </>}
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function Escolher({ ficheiros, aoEscolher, aoTirar, notas, aoNotas }: { ficheiros: readonly File[]; aoEscolher: (l: FileList | null) => void; aoTirar: (f: File) => void; notas: string; aoNotas: (t: string) => void }) {
+  const id = useId(), [porCima, setPorCima] = useState(false);
+  return (
+    <>
+      <label htmlFor={`${id}-f`} onDragOver={(e) => { e.preventDefault(); setPorCima(true); }} onDragLeave={() => setPorCima(false)} onDrop={(e) => { e.preventDefault(); setPorCima(false); aoEscolher(e.dataTransfer.files); }}
+        className={cn("grid cursor-pointer justify-items-center gap-3 rounded-[2rem] bg-card px-5 py-8 text-center shadow-cartao transition-transform focus-within:ring-2 focus-within:ring-ring", porCima && "scale-[1.02] bg-[hsl(var(--bms-lilas))]")}>
+        <span aria-hidden className="flex gap-2">{([Video, ImagemIcone, FileText] as const).map((I, i) => <span key={i} className="grid h-12 w-12 place-items-center rounded-full bg-[hsl(var(--bms-lilas))] text-[hsl(var(--bms-lilas-t))]"><I className="h-5 w-5" /></span>)}</span>
+        <span className="font-bold">{ficheiros.length ? "Juntar mais" : "Escolher vídeo, fotos ou planta"}</span>
+        <span className="text-sm text-muted-foreground">Num vídeo, anda devagar e mostra as quatro paredes de cada sala.</span>
+        <input id={`${id}-f`} type="file" multiple accept="video/*,image/*,application/pdf,.pdf" className="sr-only" onChange={(e) => { aoEscolher(e.target.files); e.target.value = ""; }} />
+      </label>
+      {ficheiros.length ? <ul className="flex flex-wrap gap-2">{ficheiros.map((f) => { const I = ICONE[origemDoFicheiro(f) ?? "foto"]; return (
+        <li key={`${f.name}-${f.size}`} className="flex max-w-full items-center gap-2 rounded-full bg-card pl-4 text-sm shadow-cartao"><I aria-hidden className="h-4 w-4 shrink-0" /><span className="truncate">{f.name}</span>
+          <button type="button" aria-label={`Tirar ${f.name}`} onClick={() => aoTirar(f)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-foreground/[0.06]"><X aria-hidden className="h-4 w-4" /></button></li>); })}</ul> : null}
+      <Campo id={`${id}-n`} rotulo="Medidas ou notas (opcional)" ajuda="Uma medida certa ajuda muito. As imagens seguem para o Claude, da Anthropic; evita apanhar pessoas e documentos.">
+        <Textarea id={`${id}-n`} rows={2} maxLength={1500} value={notas} onChange={(e) => aoNotas(e.target.value)} placeholder="Ex.: a receção tem 6 metros de frente. São dois pisos iguais." />
+      </Campo>
+    </>
+  );
+}
+
+function ADesenhar({ texto }: { texto: string }) {
+  return (
+    <div className="grid justify-items-center gap-5 py-10">
+      <div aria-hidden className="grid grid-cols-3 gap-2">{Array.from({ length: 9 }, (_, i) => <span key={i} className="h-12 w-12 rounded-2xl bg-[hsl(var(--bms-lilas))] motion-safe:animate-pulse" style={{ animationDelay: `${((i * 5) % 9) * 140}ms` }} />)}</div>
+      <p role="status" className="max-w-xs text-center text-sm">{texto}</p>
+    </div>
+  );
+}
+
+type Feito = NonNullable<ReturnType<typeof useGerarEdificio>["data"]>;
+function Resultado({ nome, feito, deFora, escolhidos, aoEscolher, fechado }: { nome: string; feito: Feito; deFora: number; escolhidos: ReadonlySet<string>; aoEscolher: (s: ReadonlySet<string>) => void; fechado: boolean }) {
+  const [Mundo] = useState(() => novoMundo()), [semGl, setSemGl] = useState(() => !temWebGL());
+  const trocar = (k: string) => { const n = new Set(escolhidos); if (!n.delete(k)) n.add(k); aoEscolher(n); };
+  const pisos = feito.construcao.pisos.length;
+  return (
+    <>
+      <p className="text-sm font-semibold">{feito.salas} {feito.salas === 1 ? "sala" : "salas"} · {pisos} {pisos === 1 ? "piso" : "pisos"} · {feito.area} m²{feito.medidas === "estimadas" ? " (medidas estimadas)" : ""}</p>
+      {semGl ? <p className="rounded-3xl bg-card p-5 text-sm shadow-cartao">Este browser não mostra 3D. Podes guardar e ver noutro aparelho.</p>
+        : <div className="h-[clamp(280px,48dvh,480px)] w-full overflow-hidden rounded-[2rem] bg-[#E8DFD0] shadow-cartao">
+          <Suspense fallback={<div className="grid h-full place-items-center"><Carregando texto="A montar a maquete…" /></div>}>
+            <Mundo nome={nome} ativos={[]} gravada={feito.construcao} papel="equipa" podeMudar={false} saude={null} saudeALer={false} pedidos={null} tecnicos={[]} naJanela aoGuardar={NADA} aoErro={() => setSemGl(true)} />
+          </Suspense>
+        </div>}
+      {feito.confirmar.length || deFora ? <section className="rounded-[1.75rem] bg-[hsl(var(--bms-sol))] p-5 text-[hsl(var(--bms-sol-t))]"><h3 className="font-bold">A confirmar no local</h3>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">{feito.confirmar.map((t) => <li key={t}>{t}</li>)}{deFora ? <li>{deFora === 1 ? "Uma imagem ficou de fora" : `${deFora} imagens ficaram de fora`}: só se veem 20 de cada vez.</li> : null}</ul></section> : null}
+      {feito.equipamentos.length ? <fieldset disabled={fechado} className="min-w-0 rounded-[1.75rem] bg-card p-5 shadow-cartao"><legend className="float-left mb-1 w-full font-bold">Equipamentos que se viram</legend><p className="clear-both text-sm text-muted-foreground">Os escolhidos entram na lista de ativos.</p>
+        <ul className="mt-2 grid gap-1 sm:grid-cols-2">{feito.equipamentos.map((e) => <li key={e.chave}><label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl px-2 hover:bg-foreground/[0.04]">
+          <input type="checkbox" checked={escolhidos.has(e.chave)} onChange={() => trocar(e.chave)} className="h-5 w-5 shrink-0 accent-[hsl(var(--primary))]" />
+          <span className="min-w-0 text-sm"><span className="font-semibold">{e.nome}</span>{e.marca ? ` ${e.marca}` : ""}<span className="block text-muted-foreground">{e.sala}, {e.piso}{e.certeza === "baixa" ? " · não se via bem" : ""}</span></span></label></li>)}</ul></fieldset> : null}
+    </>
+  );
+}

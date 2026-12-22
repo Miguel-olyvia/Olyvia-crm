@@ -1,0 +1,249 @@
+// Do que o Claude leu nas imagens (função bmg-edificio-3d) para um edifício em 3D. O Claude diz que salas há e as medidas; aqui
+// fazem-se as contas: encaixa tudo na grelha, tira sobreposições, põe portas nas paredes certas (e as que faltam para se andar no
+// edifício), janelas, escadas, e mobila cada sala. Regras puras, com testes.
+import {
+  GRELHA, LADO_SALA_MAX, LADO_SALA_MIN, LIMITES, cabeLigacao, cabeOcupante, encaixar, lerConstrucao, nomeDoNivel, novaAbertura, novaLigacao, novoId, pisoVazio, pisosSemLigacao,
+  type Construcao, type IdChao, type Ocupante, type PisoC, type SalaC, type TipoLigacao,
+} from "../tresd/regrasConstrucao";
+import { categoriaDoModelo, idModeloDoAtivo } from "../tresd/modeloDoAtivo";
+import { mobilarSala } from "../tresd/regrasSalasProntas";
+
+export type Certeza = "alta" | "media" | "baixa";
+export interface SalaLida { chave: string; nome: string; tipo: string; x: number; z: number; larg: number; prof: number; certeza: Certeza }
+export interface PisoLido {
+  nivel: number; salas: SalaLida[];
+  portas: { de: string; para: string }[];
+  janelas: { sala: string; lado: string; quantas: number }[];
+  equipamentos: { sala: string; nome: string; marca: string; certeza: Certeza }[];
+}
+export interface EdificioLido { resumo: string; medidas: "da_planta" | "das_notas" | "estimadas"; pisos: PisoLido[]; duvidas: string[] }
+export interface EquipamentoVisto { chave: string; nome: string; marca: string | null; categoria: string | null; sala: string; nivel: number; piso: string; x: number; z: number; certeza: Certeza }
+export interface EdificioGerado { construcao: Construcao; equipamentos: EquipamentoVisto[]; confirmar: string[]; salas: number; area: number }
+
+const PRONTA: Record<string, string> = {
+  escritorio: "escritorio", reunioes: "reunioes", rececao: "rececao", copa: "copa", wc: "wc", sala_refeicoes: "sala_refeicoes", cozinha: "cozinha",
+  loja: "loja", consultorio: "consultorio", ginasio: "ginasio", quarto: "quarto_hotel", estar: "estar",
+};
+const CHAO: Record<string, IdChao> = { corredor: "madeira", garagem: "cimento", tecnica: "cimento", arrumos: "cimento", escadas: "mosaico", elevador: "mosaico" };
+const PASSAGEM = ["corredor", "rececao", "escadas", "estar"];
+/** O comprimento de parede que chega para uma porta (0,9 m e as folgas). */
+const PARA_PORTA = 1.5;
+
+interface Ret { x0: number; z0: number; x1: number; z1: number }
+interface Sala extends Ret { id: string; chave: string; nome: string; tipo: string; certeza: Certeza }
+const area = (r: Ret) => (r.x1 - r.x0) * (r.z1 - r.z0);
+const serve = (r: Ret) => r.x1 - r.x0 >= LADO_SALA_MIN && r.z1 - r.z0 >= LADO_SALA_MIN;
+const sobrepostas = (a: Ret, b: Ret) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1e-6 && Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) > 1e-6;
+const finito = (...v: number[]) => v.every((n) => typeof n === "number" && Number.isFinite(n));
+const curto = (t: string, n: number) => t.replace(/\s+/g, " ").trim().slice(0, n);
+
+/** O maior retângulo que sobra de `a` depois de lhe tirar `b`. */
+function semOPedaco(a: Ret, b: Ret): Ret | null {
+  return [{ ...a, x1: b.x0 }, { ...a, x0: b.x1 }, { ...a, z1: b.z0 }, { ...a, z0: b.z1 }].filter(serve).sort((p, q) => area(q) - area(p))[0] ?? null;
+}
+
+/** As salas de um piso, na grelha e sem se sobreporem. Da maior tira-se o bocado da mais pequena. */
+function arrumarSalas(lidas: readonly SalaLida[], confirmar: string[]): Sala[] {
+  let salas: Sala[] = [];
+  for (const s of lidas.slice(0, LIMITES.salas)) {
+    if (!finito(s.x, s.z, s.larg, s.prof) || s.larg <= 0 || s.prof <= 0) continue;
+    // encaixam-se as duas pontas e não o tamanho: assim a parede de duas salas vizinhas continua a ser a mesma
+    const x0 = encaixar(s.x), z0 = encaixar(s.z);
+    const x1 = Math.min(Math.max(encaixar(s.x + s.larg), x0 + LADO_SALA_MIN), x0 + LADO_SALA_MAX), z1 = Math.min(Math.max(encaixar(s.z + s.prof), z0 + LADO_SALA_MIN), z0 + LADO_SALA_MAX);
+    salas.push({ id: novoId("s"), chave: s.chave, nome: curto(s.nome, 60) || "Sala", tipo: s.tipo, certeza: s.certeza, x0, z0, x1, z1 });
+  }
+  // folgas de meio metro entre duas salas (a espessura da parede, mal medida) fecham-se
+  for (const a of salas) for (const b of salas) {
+    if (a === b) continue;
+    if (Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0) >= 1 && b.x0 - a.x1 > 0 && b.x0 - a.x1 <= GRELHA) a.x1 = b.x0;
+    if (Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) >= 1 && b.z0 - a.z1 > 0 && b.z0 - a.z1 <= GRELHA) a.z1 = b.z0;
+  }
+  const pequenas = [...salas].sort((a, b) => area(a) - area(b)), fora = new Set<Sala>();
+  for (let i = 0; i < pequenas.length; i++) for (let j = i + 1; j < pequenas.length; j++) {
+    const b = pequenas[i]!, a = pequenas[j]!;
+    if (fora.has(a) || fora.has(b) || !sobrepostas(a, b)) continue;
+    const resto = semOPedaco(a, b);
+    if (resto) Object.assign(a, resto);
+    else { fora.add(a); confirmar.push(`«${a.nome}» ficou de fora: ocupava o mesmo sítio que «${b.nome}».`); }
+  }
+  salas = salas.filter((s) => !fora.has(s));
+  return salas;
+}
+
+interface Troco { x0: number; z0: number; x1: number; z1: number; comp: number }
+/** O maior bocado de parede que duas salas partilham. */
+function paredeComum(a: Ret, b: Ret): Troco | null {
+  const z0 = Math.max(a.z0, b.z0), z1 = Math.min(a.z1, b.z1), x0 = Math.max(a.x0, b.x0), x1 = Math.min(a.x1, b.x1), t: Troco[] = [];
+  for (const x of [a.x0 === b.x1 ? a.x0 : null, a.x1 === b.x0 ? a.x1 : null]) if (x != null && z1 > z0) t.push({ x0: x, x1: x, z0, z1, comp: z1 - z0 });
+  for (const z of [a.z0 === b.z1 ? a.z0 : null, a.z1 === b.z0 ? a.z1 : null]) if (z != null && x1 > x0) t.push({ x0, x1, z0: z, z1: z, comp: x1 - x0 });
+  return t.sort((p, q) => q.comp - p.comp)[0] ?? null;
+}
+
+/** Os bocados de um lado de uma sala que dão para fora. */
+function paraFora(s: Ret, lado: string, todas: readonly Ret[]): Troco[] {
+  const deitado = lado === "cima" || lado === "baixo", fixo = lado === "cima" ? s.z0 : lado === "baixo" ? s.z1 : lado === "esquerda" ? s.x0 : s.x1;
+  const [ini, fim] = deitado ? [s.x0, s.x1] : [s.z0, s.z1];
+  const dentro = lado === "cima" || lado === "esquerda" ? -0.1 : 0.1; // um passo para lá da parede: se estiver outra sala, não é fora
+  const tapado = todas.filter((o) => o !== s && (deitado ? fixo + dentro > o.z0 && fixo + dentro < o.z1 : fixo + dentro > o.x0 && fixo + dentro < o.x1))
+    .map((o) => (deitado ? [o.x0, o.x1] : [o.z0, o.z1]) as [number, number]).sort((a, b) => a[0] - b[0]);
+  const livres: [number, number][] = [];
+  let de = ini;
+  for (const [a, b] of tapado) { if (a > de) livres.push([de, Math.min(a, fim)]); de = Math.max(de, b); if (de >= fim) break; }
+  if (de < fim) livres.push([de, fim]);
+  return livres.filter(([a, b]) => b - a > 0).map(([a, b]) => (deitado ? { x0: a, x1: b, z0: fixo, z1: fixo, comp: b - a } : { x0: fixo, x1: fixo, z0: a, z1: b, comp: b - a }));
+}
+const LADOS = ["baixo", "cima", "esquerda", "direita"] as const;
+
+function porVao(p: PisoC, tipo: "porta" | "janela", t: Troco, onde = 0.5): PisoC | null {
+  const v = novaAbertura(p, tipo, t.x0 + (t.x1 - t.x0) * onde, t.z0 + (t.z1 - t.z0) * onde);
+  return v ? { ...p, aberturas: [...p.aberturas, v] } : null;
+}
+
+function porPortas(p: PisoC, salas: Sala[], lido: PisoLido, confirmar: string[]): PisoC {
+  const porChave = new Map(salas.map((s) => [s.chave, s])), grupo = new Map(salas.map((s) => [s.id, s.id])), feitas = new Set<string>();
+  const raiz = (id: string): string => { let r = id; while (grupo.get(r) !== r) r = grupo.get(r)!; return r; };
+  const ligar = (a: Sala, b: Sala): boolean => {
+    const par = [a.id, b.id].sort().join("|");
+    if (feitas.has(par)) return true;
+    const t = paredeComum(a, b), novo = t && t.comp >= PARA_PORTA - 0.5 ? porVao(p, "porta", t) ?? porVao(p, "porta", t, 0.25) : null;
+    if (!novo) return false;
+    p = novo; feitas.add(par); grupo.set(raiz(a.id), raiz(b.id));
+    return true;
+  };
+  const rua = (s: Sala): boolean => {
+    const t = LADOS.flatMap((l) => paraFora(s, l, salas)).filter((x) => x.comp >= PARA_PORTA - 0.5).sort((a, b) => b.comp - a.comp);
+    for (const x of t) { const novo = porVao(p, "porta", x); if (novo) { p = novo; return true; } }
+    return false;
+  };
+  let haRua = false;
+  for (const { de, para } of lido.portas) {
+    const a = porChave.get(de), b = porChave.get(para);
+    if (a && b && a !== b) ligar(a, b);
+    else if ((a && para === "rua") || (b && de === "rua")) haRua = rua((a ?? b)!) || haRua;
+  }
+  // as salas a que não se chegava ligam-se à vizinha: primeiro às de passagem, depois pela parede maior
+  const pares = salas.flatMap((a, i) => salas.slice(i + 1).map((b) => ({ a, b, comp: paredeComum(a, b)?.comp ?? 0, passa: PASSAGEM.includes(a.tipo) || PASSAGEM.includes(b.tipo) })))
+    .filter((x) => x.comp > 0).sort((x, y) => Number(y.passa) - Number(x.passa) || y.comp - x.comp);
+  for (const { a, b } of pares) if (raiz(a.id) !== raiz(b.id)) ligar(a, b);
+  const grupos = new Set(salas.map((s) => raiz(s.id)));
+  if (grupos.size > 1) confirmar.push(`No ${nomeDoNivel(lido.nivel)} há salas sem ligação às outras: vê onde são as portas.`);
+  if (lido.nivel === 0 && !haRua) {
+    const ordem = [...salas].sort((a, b) => Number(b.tipo === "rececao") - Number(a.tipo === "rececao") || Number(PASSAGEM.includes(b.tipo)) - Number(PASSAGEM.includes(a.tipo)) || area(b) - area(a));
+    if (ordem.some((s) => rua(s))) confirmar.push("Não se via a porta da rua: ficou onde parecia fazer mais sentido.");
+  }
+  return p;
+}
+
+function porJanelas(p: PisoC, salas: Sala[], lido: PisoLido): PisoC {
+  const porChave = new Map(salas.map((s) => [s.chave, s]));
+  for (const j of lido.janelas) {
+    const s = porChave.get(j.sala);
+    if (!s || !(LADOS as readonly string[]).includes(j.lado) || !finito(j.quantas)) continue;
+    const t = paraFora(s, j.lado, salas).sort((a, b) => b.comp - a.comp)[0];
+    if (!t || t.comp < 1.5) continue;
+    const n = Math.min(Math.max(1, Math.round(j.quantas)), Math.floor(t.comp / 1.5));
+    for (let i = 0; i < n; i++) p = porVao(p, "janela", t, (i + 0.5) / n) ?? p;
+  }
+  return p;
+}
+
+const categoriaDe = (nome: string): string | null => { const m = idModeloDoAtivo({ tipo: "equipamento", nome }); return m ? categoriaDoModelo(m) : null; };
+const PEGADA_EQUIPAMENTO = { larg: 0.8, prof: 0.6 };
+/** Um sítio livre, encostado a uma parede da sala, para um equipamento. Sem nenhum, o meio da sala. */
+function sitioDoEquipamento(p: PisoC, s: Sala, ocupados: readonly Ocupante[]): { x: number; z: number } {
+  const c: { x: number; z: number }[] = [];
+  for (let x = s.x0 + 0.5; x <= s.x1 - 0.5; x += GRELHA) c.push({ x, z: s.z0 + 0.5 }, { x, z: s.z1 - 0.5 });
+  for (let z = s.z0 + 1; z <= s.z1 - 1; z += GRELHA) c.push({ x: s.x0 + 0.5, z }, { x: s.x1 - 0.5, z });
+  const livre = c.find((q) => cabeOcupante(p, { id: "novo", ...q, ...PEGADA_EQUIPAMENTO })
+    && !ocupados.some((o) => Math.abs(o.x - q.x) < 1 && Math.abs(o.z - q.z) < 1)
+    && !p.aberturas.some((a) => a.tipo === "porta" && Math.hypot(a.x - q.x, a.z - q.z) < 1.2));
+  return livre ?? { x: encaixar((s.x0 + s.x1) / 2), z: encaixar((s.z0 + s.z1) / 2) };
+}
+
+/** Monta o edifício. null: nas imagens não havia nenhuma sala que se aproveitasse. */
+export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
+  const confirmar: string[] = [];
+  // dois pisos com o mesmo nível juntam-se num só (não se perde nenhum)
+  const niveis = new Map<number, PisoLido>();
+  for (const p of lido.pisos.slice(0, LIMITES.pisos)) {
+    if (!finito(p.nivel)) continue;
+    const nivel = Math.min(Math.max(Math.round(p.nivel), -5), 60), ja = niveis.get(nivel);
+    niveis.set(nivel, ja ? { nivel, salas: [...ja.salas, ...p.salas], portas: [...ja.portas, ...p.portas], janelas: [...ja.janelas, ...p.janelas], equipamentos: [...ja.equipamentos, ...p.equipamentos] } : { ...p, nivel });
+  }
+  const pisos = [...niveis.values()].sort((a, b) => a.nivel - b.nivel).map((l) => ({ lido: l, salas: arrumarSalas(l.salas, confirmar) })).filter((x) => x.salas.length);
+  if (!pisos.length) return null;
+
+  // o canto do edifício fica no (0, 0); todos os pisos andam o mesmo, para continuarem uns por cima dos outros
+  const todas = pisos.flatMap((x) => x.salas), dx = Math.min(...todas.map((s) => s.x0)), dz = Math.min(...todas.map((s) => s.z0));
+  for (const s of todas) { s.x0 -= dx; s.x1 -= dx; s.z0 -= dz; s.z1 -= dz; }
+
+  const equipamentos: EquipamentoVisto[] = [], feitos: PisoC[] = [];
+  for (const { lido: l, salas } of pisos) {
+    let p: PisoC = {
+      ...pisoVazio(l.nivel),
+      salas: salas.map((s): SalaC => ({ id: s.id, nome: s.nome, x: s.x0, z: s.z0, larg: s.x1 - s.x0, prof: s.z1 - s.z0, chao: CHAO[s.tipo] ?? "mosaico", ativoId: null })),
+    };
+    p = porJanelas(porPortas(p, salas, l, confirmar), salas, l);
+    if (pisos.some((x) => x.lido.nivel === l.nivel + 1)) for (const s of salas) {
+      const tipo: TipoLigacao | null = s.tipo === "escadas" ? "escada" : s.tipo === "elevador" ? "elevador" : null;
+      if (!tipo) continue;
+      const x = (s.x0 + s.x1) / 2, z = (s.z0 + s.z1) / 2;
+      for (const rot of (s.z1 - s.z0 >= s.x1 - s.x0 ? [0, 90] : [90, 0]) as (0 | 90)[]) {
+        const nova = cabeLigacao(p, tipo, encaixar(x), encaixar(z), rot) ? novaLigacao(p, tipo, x, z, rot) : null;
+        if (nova) { p = { ...p, ligacoes: [...p.ligacoes, nova] }; break; }
+      }
+    }
+    // primeiro os equipamentos, depois os móveis: os móveis é que se desviam
+    const ocupados: Ocupante[] = [], porChave = new Map(salas.map((s) => [s.chave, s]));
+    for (const e of l.equipamentos.slice(0, 60)) {
+      const nome = curto(e.nome, 120), s = porChave.get(e.sala) ?? salas[0]!;
+      if (!nome) continue;
+      const onde = sitioDoEquipamento(p, s, ocupados), chave = `e${equipamentos.length + 1}`;
+      ocupados.push({ id: chave, ...onde, ...PEGADA_EQUIPAMENTO });
+      equipamentos.push({ chave, nome, marca: curto(e.marca, 80) || null, categoria: categoriaDe(nome), sala: s.nome, nivel: l.nivel, piso: nomeDoNivel(l.nivel), ...onde, certeza: e.certeza });
+    }
+    for (const s of salas) if (PRONTA[s.tipo]) p = mobilarSala(p, s.id, PRONTA[s.tipo]!, ocupados)?.p ?? p;
+    feitos.push(p);
+  }
+
+  const construcao = lerConstrucao({ v: 1, pisos: feitos });
+  if (!construcao) return null;
+  if (pisosSemLigacao(construcao).length) confirmar.push("Há pisos sem escada nem elevador: junta onde se sobe.");
+  const incertas = todas.filter((s) => s.certeza === "baixa").map((s) => `«${s.nome}»`);
+  if (incertas.length) confirmar.push(`Medidas pouco certas: ${incertas.slice(0, 6).join(", ")}${incertas.length > 6 ? ` e mais ${incertas.length - 6}` : ""}.`);
+  return {
+    construcao, equipamentos, salas: todas.length, area: Math.round(todas.reduce((t, s) => t + area(s), 0)),
+    confirmar: [...new Set([...lido.duvidas.map((d) => curto(d, 200)).filter(Boolean), ...confirmar])].slice(0, 10),
+  };
+}
+
+/** A ficha do ativo de um equipamento que se viu nas imagens. */
+export function ativoDoVisto(e: EquipamentoVisto) {
+  return { nome: e.nome, tipo: "equipamento" as const, categoria: e.categoria, marca: e.marca, piso: e.piso, pos_x: e.x, pos_z: e.z };
+}
+
+const semAcentos = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+/** Os que ainda não estão na lista de ativos do edifício (por nome e piso): só esses vêm escolhidos para juntar. */
+export function porJuntar(vistos: readonly EquipamentoVisto[], ativos: readonly { nome: string }[]): Set<string> {
+  const ja = new Set(ativos.map((a) => semAcentos(a.nome)));
+  return new Set(vistos.filter((e) => e.certeza !== "baixa" && !ja.has(semAcentos(e.nome))).map((e) => e.chave));
+}
+
+/** Lê a resposta da função sem confiar nela. null: não é o que se esperava. */
+export function lerResposta(d: unknown): EdificioLido | null {
+  const o = d as Partial<EdificioLido> | null;
+  if (!o || typeof o !== "object" || !Array.isArray(o.pisos)) return null;
+  const lista = <T,>(v: unknown, ok: (x: T) => boolean): T[] => (Array.isArray(v) ? (v as T[]).filter((x) => !!x && typeof x === "object" && ok(x)) : []);
+  const t = (v: unknown) => typeof v === "string";
+  return {
+    resumo: t(o.resumo) ? o.resumo! : "", medidas: o.medidas === "da_planta" || o.medidas === "das_notas" ? o.medidas : "estimadas",
+    duvidas: Array.isArray(o.duvidas) ? o.duvidas.filter((x) => t(x)) : [],
+    pisos: lista<PisoLido>(o.pisos, (p) => finito(p.nivel)).map((p) => ({
+      nivel: p.nivel,
+      salas: lista<SalaLida>(p.salas, (s) => t(s.chave) && t(s.nome) && t(s.tipo) && finito(s.x, s.z, s.larg, s.prof)),
+      portas: lista(p.portas, (x: PisoLido["portas"][number]) => t(x.de) && t(x.para)),
+      janelas: lista(p.janelas, (x: PisoLido["janelas"][number]) => t(x.sala) && t(x.lado) && finito(x.quantas)),
+      equipamentos: lista(p.equipamentos, (x: PisoLido["equipamentos"][number]) => t(x.sala) && t(x.nome) && t(x.marca)),
+    })),
+  };
+}

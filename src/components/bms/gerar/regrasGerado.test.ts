@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import { lerConstrucao, pisosSemLigacao, segmentosDoPiso, projetar, type PisoC } from "../tresd/regrasConstrucao";
+import { ativoDoVisto, lerResposta, montarEdificio, porJuntar, type EdificioLido, type PisoLido, type SalaLida } from "./regrasGerado";
+
+const sala = (chave: string, tipo: string, x: number, z: number, larg: number, prof: number, mais: Partial<SalaLida> = {}): SalaLida => ({ chave, nome: chave, tipo, x, z, larg, prof, certeza: "alta", ...mais });
+const piso = (nivel: number, salas: SalaLida[], mais: Partial<PisoLido> = {}): PisoLido => ({ nivel, salas, portas: [], janelas: [], equipamentos: [], ...mais });
+const lido = (...pisos: PisoLido[]): EdificioLido => ({ resumo: "", medidas: "estimadas", pisos, duvidas: [] });
+const semSobrepor = (p: PisoC) => p.salas.every((a, i) => p.salas.slice(i + 1).every((b) => a.x + a.larg <= b.x || b.x + b.larg <= a.x || a.z + a.prof <= b.z || b.z + b.prof <= a.z));
+const portas = (p: PisoC) => p.aberturas.filter((a) => a.tipo === "porta");
+/** As salas a que cada porta dá. */
+const daPorta = (p: PisoC, a: { x: number; z: number }) => new Set(segmentosDoPiso(p).filter((s) => projetar(s, a.x, a.z).dist < 0.05).map((s) => s.salaId));
+
+describe("montarEdificio", () => {
+  it("encaixa na grelha, começa no canto e fecha a folga das paredes", () => {
+    const r = montarEdificio(lido(piso(0, [sala("a", "escritorio", 10.1, 5.2, 4.9, 4.1), sala("b", "corredor", 15.4, 5.1, 2.2, 4.2)])))!;
+    const [a, b] = r.construcao.pisos[0]!.salas;
+    expect([a!.x, a!.z]).toEqual([0, 0]);
+    expect(a!.x + a!.larg).toBe(b!.x);
+    expect(r.salas).toBe(2);
+  });
+  it("salas sobrepostas ficam sem se pisar, e nenhuma pequena se perde", () => {
+    const r = montarEdificio(lido(piso(0, [sala("grande", "escritorio", 0, 0, 12, 10), sala("wc", "wc", 0, 7, 3, 3), sala("copa", "copa", 8, 0, 5, 4)])))!;
+    const p = r.construcao.pisos[0]!;
+    expect(p.salas).toHaveLength(3);
+    expect(semSobrepor(p)).toBe(true);
+  });
+  it("duas salas no mesmo sítio: fica uma e diz-se qual saiu", () => {
+    const r = montarEdificio(lido(piso(0, [sala("a", "copa", 0, 0, 4, 4), sala("b", "copa", 0, 0, 4, 4)])))!;
+    expect(r.construcao.pisos[0]!.salas).toHaveLength(1);
+    expect(r.confirmar.some((t) => t.includes("ficou de fora"))).toBe(true);
+  });
+  it("a porta pedida fica na parede das duas salas, e há sempre porta para a rua no rés do chão", () => {
+    const r = montarEdificio(lido(piso(0, [sala("a", "rececao", 0, 0, 5, 4), sala("b", "reunioes", 5, 0, 4, 4)], { portas: [{ de: "a", para: "b" }] })))!;
+    const p = r.construcao.pisos[0]!;
+    expect(portas(p)).toHaveLength(2);
+    expect(portas(p).filter((x) => daPorta(p, x).size === 2)).toHaveLength(1);
+    expect(r.confirmar.some((t) => t.includes("porta da rua"))).toBe(true);
+  });
+  it("com a porta da rua dita, não inventa outra", () => {
+    const r = montarEdificio(lido(piso(0, [sala("a", "rececao", 0, 0, 5, 4)], { portas: [{ de: "a", para: "rua" }] })))!;
+    expect(portas(r.construcao.pisos[0]!)).toHaveLength(1);
+    expect(r.confirmar).toEqual([]);
+  });
+  it("sem portas nenhumas, chega-se a todas as salas na mesma", () => {
+    const r = montarEdificio(lido(piso(1, [sala("c", "corredor", 0, 3, 12, 2), sala("a", "escritorio", 0, 0, 6, 3), sala("b", "escritorio", 6, 0, 6, 3), sala("d", "wc", 0, 5, 4, 3)])))!;
+    expect(portas(r.construcao.pisos[0]!)).toHaveLength(3);
+  });
+  it("janelas só nas paredes que dão para fora", () => {
+    const j = (lado: string) => montarEdificio(lido(piso(0, [sala("a", "arrumos", 0, 0, 6, 4), sala("b", "arrumos", 6, 0, 6, 4)], { janelas: [{ sala: "a", lado, quantas: 3 }] })))!.construcao.pisos[0]!.aberturas.filter((x) => x.tipo === "janela");
+    expect(j("cima")).toHaveLength(3);
+    expect(j("direita")).toHaveLength(0);
+    expect(j("cima").every((x) => x.z === 0)).toBe(true);
+  });
+  it("uma escada liga os dois pisos", () => {
+    const planta = [sala("s", "escadas", 0, 0, 3, 4), sala("a", "escritorio", 3, 0, 6, 4)];
+    const r = montarEdificio(lido(piso(1, planta.map((s) => ({ ...s, chave: `${s.chave}1` }))), piso(0, planta)))!;
+    expect(r.construcao.pisos.map((p) => p.nivel)).toEqual([0, 1]);
+    expect(r.construcao.pisos[0]!.ligacoes).toHaveLength(1);
+    expect(r.construcao.pisos[1]!.ligacoes).toHaveLength(0);
+    expect(pisosSemLigacao(r.construcao)).toEqual([]);
+  });
+  it("mobila as salas e guarda os equipamentos longe uns dos outros e dentro da sala", () => {
+    const r = montarEdificio(lido(piso(0, [sala("a", "escritorio", 0, 0, 8, 6)], { equipamentos: [
+      { sala: "a", nome: "Ar condicionado", marca: "Daikin", certeza: "alta" }, { sala: "a", nome: "Extintor", marca: "", certeza: "baixa" }, { sala: "nao_ha", nome: "Quadro elétrico", marca: "", certeza: "media" },
+    ] })))!;
+    expect(r.construcao.pisos[0]!.objetos.length).toBeGreaterThan(5);
+    expect(r.equipamentos).toHaveLength(3);
+    expect(new Set(r.equipamentos.map((e) => `${e.x}|${e.z}`)).size).toBe(3);
+    expect(r.equipamentos.every((e) => e.x > 0 && e.x < 8 && e.z > 0 && e.z < 6 && e.piso === "RC")).toBe(true);
+    expect([...porJuntar(r.equipamentos, [{ nome: "Quadro Eletrico" }])]).toEqual(["e1"]);
+    expect(ativoDoVisto(r.equipamentos[0]!)).toMatchObject({ nome: "Ar condicionado", marca: "Daikin", tipo: "equipamento", piso: "RC" });
+  });
+  it("aguenta disparates sem rebentar", () => {
+    expect(montarEdificio(lido())).toBeNull();
+    expect(montarEdificio(lido(piso(0, [sala("a", "x", Number.NaN, 0, 4, 4), sala("b", "x", 0, 0, -3, 4)])))).toBeNull();
+    const r = montarEdificio(lido(piso(0, [sala("a", "outro", 0, 0, 5000, 0.1)], { portas: [{ de: "a", para: "a" }, { de: "z", para: "rua" }], janelas: [{ sala: "a", lado: "teto", quantas: 9 }] })))!;
+    expect(r.construcao.pisos[0]!.salas[0]!.larg).toBe(80);
+  });
+  it("o que sai volta a ler-se igual da base", () => {
+    const r = montarEdificio(lido(piso(0, [sala("a", "loja", 0, 0, 8, 6), sala("b", "wc", 8, 0, 2, 2)])))!;
+    expect(lerConstrucao(JSON.parse(JSON.stringify(r.construcao)))).toEqual(r.construcao);
+  });
+});
+
+describe("lerResposta", () => {
+  it("só aceita o formato esperado e deita fora o que vier estragado", () => {
+    expect(lerResposta(null)).toBeNull();
+    expect(lerResposta({ erro: 1 })).toBeNull();
+    const r = lerResposta({ resumo: 3, pisos: [{ nivel: 0, salas: [sala("a", "copa", 0, 0, 3, 3), { chave: "b" }, null], portas: "x" }] })!;
+    expect(r.pisos[0]!.salas).toHaveLength(1);
+    expect(r.pisos[0]!.portas).toEqual([]);
+    expect(r.medidas).toBe("estimadas");
+  });
+});

@@ -13,7 +13,8 @@ import { useModeloEdificio } from "@/hooks/bms/useTresDBms";
 import type { EstadoTarefa } from "@/lib/bms/tiposOperacao";
 import { PedidosEquipamento } from "../jogo/PedidosEquipamento";
 import { ativoDoPedido, ativosAEsperaDeSair, equipamentosAEspera } from "../jogo/regrasAlteracoes";
-import { Carregando } from "../pecas";
+import { GerarEdificio } from "../gerar/GerarEdificio";
+import { Carregando, MaisDetalhes } from "../pecas";
 import { LevantamentoEdificio } from "../tresd/Levantamento";
 import { tabelaEmFalta } from "../tresd/regrasPlanta";
 import { novoMundo, temWebGL } from "./carregarMundo";
@@ -33,12 +34,13 @@ export interface Vista3DEdificioProps {
 type Foco = NonNullable<MundoProps["foco"]>;
 
 export function Edificio3D({ edificioId, nomeEdificio, podeEditar, ativoSelecionadoId, aoSelecionarAtivo }: Edificio3DProps) {
-  const ativos = useAtivos(edificioId), [foco, setFoco] = useState<Foco | null>(null);
+  const ativos = useAtivos(edificioId), [foco, setFoco] = useState<Foco | null>(null), [ficheiros, setFicheiros] = useState(false);
   return (
     <div className="space-y-8">
+      {podeEditar ? <GerarEdificio edificioId={edificioId} nome={nomeEdificio ?? "O edifício"} /> : null}
       <Vivo edificioId={edificioId} nome={nomeEdificio} papel="equipa" podeMudar={podeEditar} ativoSelecionadoId={ativoSelecionadoId} aoSelecionarAtivo={aoSelecionarAtivo} foco={foco} />
       {podeEditar ? <PedidosEquipamento edificioId={edificioId} ativos={ativos.data ?? []} aoMostrar={(p) => setFoco((f) => ({ ...(p.acao === "apagar" && p.ativoId ? { tipo: "ativo" as const, id: p.ativoId } : { tipo: "pedido" as const, id: p.id }), n: (f?.n ?? 0) + 1 }))} emFocoId={foco?.tipo === "pedido" ? foco.id : null} /> : null}
-      <LevantamentoEdificio edificioId={edificioId} podeEditar={podeEditar} />
+      <MaisDetalhes rotulo="Ficheiros do levantamento" aberto={ficheiros} aoMudar={setFicheiros}><LevantamentoEdificio edificioId={edificioId} podeEditar={podeEditar} /></MaisDetalhes>
     </div>
   );
 }
