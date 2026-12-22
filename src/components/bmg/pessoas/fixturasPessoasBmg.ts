@@ -1,96 +1,91 @@
-// Dados de teste do ecrã «Pessoas» BMG (só para os testes): duas leads, um edifício e três acessos ao portal.
-import type { CartaoLead, DetalheLead } from "@/hooks/bmg/tiposF2";
-import type { FichaEdificio } from "@/hooks/bmg/tipos";
-import type { AcessoPortal, LeituraPortalAcessos, PedidoPortalGestao } from "@/hooks/bmg/tiposF5";
+// Dados de teste do ecrã «Pessoas» BMG (só para os testes): a resposta de bmg_ler_pessoas com duas leads da Torre Lumen, a lead ganha
+// Castilho 39 que deu o edifício e1, e dois acessos ao portal. Os colaboradores já não vêm (a base tira-os).
 import type { PropostaNoPortal } from "@/hooks/bmg/tiposF2d";
+import type { EventoLido, LigacaoLida, PessoaLida, PessoasLidas, PortalLido } from "./pessoasBmg";
 
 export const AGORA = new Date("2026-12-21T10:00:00Z");
 
-export const cartao = (x: Partial<CartaoLead>): CartaoLead => ({
-  id: "l1", numero: "LD-2026-0001", nome: "Lead", organization_id: "o1", nicho: "Banca", direcao: "inbound", origem: "Site", contacto_nome: "Ana",
-  decisor_cargo: null, zona: "Lisboa", localizacao: null, servicos: ["S1"], etapa: "entrada", etapa_idx: 0, coluna: "entrada",
-  etapa_desde: "2026-12-01", classificacao: null, resultado: null, fechada_em: null, responsavel_pessoa_id: null, responsavel_nome: null,
-  proxima_acao: null, gates: { icp: "por", sql: "por", ficha: false }, ficha_pct: 0, preco_mensal: null, proposta_apresentada_em: null,
-  d_mais: null, valida_ate: null, alerta_d30: false, reativacoes: [], fecho_fase: null, fecho_concorrente: null, edificio_id: null, demo: false, ...x,
+export const ligLead = (x: Partial<LigacaoLida> & { id: string }): LigacaoLida => ({
+  tipo: "lead", nome: "Lead", papel: "contacto", influencia: null, nota: null, origens: ["lead.contacto"], numero: "LD-2026-0001",
+  etapa: "entrada", resultado: null, proxima_acao: null, proposta_apresentada_em: null, alerta_d30: false, manual: null, pode_editar: true,
+  decisor_cargo: null, edificio_id: null, edificio_nome: null, ...x,
 });
-
-export const detalhe = (c: CartaoLead, lead: Partial<DetalheLead["lead"]>, extra: Partial<DetalheLead> = {}): DetalheLead => ({
-  lead: {
-    id: c.id, numero: c.numero, organization_id: "o1", nome: c.nome, contacto_nome: c.contacto_nome, contacto_funcao: null, telefone: null, email: null,
-    origem: c.origem, direcao: "inbound", decisor_cargo: c.decisor_cargo, nicho: null, modelo: "corporate", localizacao: null, zona: null, lat: null, lng: null,
-    pisos: 1, caves: 0, fracoes_por_piso: 1, estilo: "moderno", nivel: "Standard", servicos: [], etapa: c.etapa, etapa_idx: c.etapa_idx, etapa_desde: c.etapa_desde,
-    coluna: c.coluna, classificacao: null, motivo_classificacao: null, resultado: c.resultado, responsavel_pessoa_id: c.responsavel_pessoa_id,
-    responsavel_nome: c.responsavel_nome, proxima_acao: c.proxima_acao, r1_em: null, visita_em: null, notas: null, demo: false,
-    created_at: "2026-11-01T09:00:00Z", updated_at: "2026-11-01T09:00:00Z", ...lead,
-  },
-  proposta: null,
-  fecho: { resultado: c.resultado, fechada_em: c.fechada_em, motivo: null, fase: null, concorrente: null, edificio_id: c.edificio_id, edificio_nome: null, arranque_em: null, avaliacao_em: null, contratos: [] },
-  historico: [],
-  ...extra,
-} as unknown as DetalheLead);
-
-export const ficha = (e: Partial<FichaEdificio["edificio"]>, extra: Partial<FichaEdificio> = {}): FichaEdificio => ({
-  edificio: {
-    id: "e1", organization_id: "o1", dono_nome_curto: "BMGest", nome: "Edifício", morada: null, zona: null, lat: null, lng: null, tipo: null, nivel: null,
-    modelo: null, estado: "ativo", concierge: false, admin_nome: null, contacto_nome: null, telefone: null, gestor_pessoa_id: null, gestor_nome: null,
-    notas: null, foto_url: null, servicos: [], maquete: null, ...e,
-  },
-  empresas: [], espacos: [], equipamentos: [], inspecoes: [], ocorrencias: [], ocorrencias_total: 0,
-  permissoes: {} as FichaEdificio["permissoes"],
-  ...extra,
+export const ligEdificio = (x: Partial<LigacaoLida> & { id: string }): LigacaoLida => ({
+  tipo: "edificio", nome: "Edifício", papel: "contacto", influencia: null, nota: null, origens: ["edificio.contacto"], estado: "ativo",
+  portal_desde: null, portal_ate: null, manual: null, pode_editar: true, ...x,
 });
-
-export const acesso = (x: Partial<AcessoPortal>): AcessoPortal => ({
-  id: "u1", nome: "Cliente", email: "cliente@x.pt", telefone: null, entidade: null, cargo: null, pode_aprovar: false, estado: "ativo", tem_conta: true,
-  convidado_em: null, conta_ligada_em: null, ultimo_acesso_em: null, privacidade_em: null, revogado_em: null, revogado_motivo: null, demo: false,
-  edificios: [], pedidos_pendentes: 0, ...x,
+export const portal = (x: Partial<PortalLido> = {}): PortalLido => ({
+  utilizador_id: "u1", estado: "ativo", pode_aprovar: false, tem_conta: true, convidado_em: null, conta_ligada_em: null, ultimo_acesso_em: null,
+  revogado_em: null, pedidos_pendentes: 0, ...x,
 });
-
-export const pedido = (x: Partial<PedidoPortalGestao>): PedidoPortalGestao => ({
-  id: "p1", edificio_id: "e1", edificio_nome: "Edifício", autor_nome: null, tipo: "avaria", titulo: "Avaria", descricao: null, espaco_nome: null, servico: null,
-  urgente: false, estado: "pendente" as PedidoPortalGestao["estado"], resposta: null, criado_em: "2026-12-15T10:00:00Z", tratado_em: null, tratado_por_nome: null,
-  ocorrencia_id: null, ocorrencia_numero: null, ...x,
+export const pessoa = (x: Partial<PessoaLida> & { id: string; nome: string }): PessoaLida => ({
+  email: null, telefone: null, entidade: null, entidades: [], cargo: null, notas: null, origem: "lead", demo: false, criado_em: "2026-11-01T09:00:00Z",
+  papel: "contacto", ligacoes: [], ultimo_contacto: null, proxima_acao: null, portal: null, registos: [], n_registos: 0, eventos: [], pode_editar: true, ...x,
 });
+const ev = (em: string, tipo: string, texto: string, tom: EventoLido["tom"]): EventoLido => ({ em, tipo, texto, tom });
 
 /* ---------- o cenário dos testes ---------- */
 
-/** Torre Lumen: o contacto é o decisor (só o cargo CEO); proposta apresentada há 41 dias; responsável interno «Rui Comercial». */
-export const LUMEN = cartao({
-  id: "la", nome: "Torre Lumen", contacto_nome: "Paulo Matias", decisor_cargo: "CEO", etapa: "followup_r3", etapa_idx: 9, coluna: "followup_r3",
-  proposta_apresentada_em: "2026-11-10", alerta_d30: true, proxima_acao: "Ligar antes da reunião do conselho", responsavel_nome: "Rui Comercial",
-});
-/** Castilho 39: ganha, deu o edifício e1; a contacta é a administradora do condomínio. */
-export const CASTILHO = cartao({
-  id: "lb", nome: "Castilho 39", contacto_nome: "Teresa Almeida", etapa: "fecho", etapa_idx: 10, coluna: "ganha", resultado: "ganha",
-  fechada_em: "2026-09-03", edificio_id: "e1",
-});
-/** Uma segunda pessoa da Torre Lumen: só telefone (com indicativo), sem email. */
-export const LUMEN_PROC = cartao({ id: "lc", nome: "Torre Lumen", contacto_nome: "Ana Sobral", etapa: "proposta", etapa_idx: 7, coluna: "proposta" });
-
-export const DETALHES: Record<string, DetalheLead> = {
-  la: detalhe(LUMEN, { email: "p.matias@lumen.pt", telefone: "934 111 222", r1_em: "2026-11-02T10:00:00Z" }, {
-    historico: [{ tipo: "etapa", texto: "Lead em «r1»", etapa_de: "mql", etapa_para: "r1", em: "2026-11-03T10:00:00Z", por_nome: "Rui Comercial" }],
-  }),
-  lb: detalhe(CASTILHO, { email: " Teresa@GestaoCastilho.pt ", contacto_funcao: "Administradora de condomínio", created_at: "2026-08-01T09:00:00Z" }),
-  lc: detalhe(LUMEN_PROC, { telefone: "+351 934 555 010", contacto_funcao: "Procurement" }),
-};
-
-export const CASTILHO_ED = ficha(
-  { id: "e1", nome: "Edifício Castilho 39", admin_nome: "Teresa Almeida", contacto_nome: "Manuel Rocha", telefone: "210 000 111", gestor_nome: "Rui Comercial" },
-  { equipamentos: [{ tecnico_nome: "Tiago Técnico" } as FichaEdificio["equipamentos"][number]] },
-);
-
-export const PORTAL: LeituraPortalAcessos = {
-  utilizadores: [
-    acesso({ id: "u1", nome: "Teresa Almeida", email: "teresa@gestaocastilho.pt", cargo: "Administradora", pode_aprovar: true,
-      edificios: [{ edificio_id: "e1", nome: "Edifício Castilho 39", desde: "2026-09-03", ate: null }], conta_ligada_em: "2026-09-04T10:00:00Z", pedidos_pendentes: 1 }),
-    acesso({ id: "u2", nome: "Ana Sobral", email: "ana.sobral@lumen.pt", telefone: "934555010", entidade: "Torre Lumen", cargo: "Procurement", estado: "convidado" }),
-    // Um interno com acesso ao portal (o gestor): nunca aparece.
-    acesso({ id: "u3", nome: "Rui Comercial", email: "rui@bmg.pt" }),
+/** Torre Lumen: o contacto é o decisor (CEO); proposta apresentada há 41 dias, com o alerta do dia 30. */
+export const PAULO = pessoa({
+  id: "c-paulo", nome: "Paulo Matias", email: "p.matias@lumen.pt", telefone: "934 111 222", entidade: "Torre Lumen", entidades: ["Torre Lumen"],
+  cargo: "CEO", papel: "decisor",
+  ligacoes: [ligLead({ id: "la", nome: "Torre Lumen", papel: "decisor", etapa: "followup_r3", proposta_apresentada_em: "2026-11-10", alerta_d30: true,
+    proxima_acao: "2027-01-05", decisor_cargo: "CEO" })],
+  eventos: [
+    ev("2026-11-10", "Proposta", "Proposta apresentada na R2", "contacto"),
+    ev("2026-11-03T10:00:00+00:00", "Etapa", "Lead «Torre Lumen» em «R1»", "marco"),
+    ev("2026-11-02", "Reunião", "R1", "contacto"),
+    ev("2026-11-01T09:00:00+00:00", "Entrada", "Lead «Torre Lumen» criada (Site)", "marco"),
   ],
-  pedidos: [pedido({ autor_nome: "Teresa Almeida", titulo: "Lâmpadas fundidas no hall", edificio_nome: "Edifício Castilho 39", tratado_por_nome: "Rui Comercial" })],
-  por_atribuir: [],
-  permissoes: { gerir: true },
+  ultimo_contacto: "2026-11-10T00:00:00+00:00", proxima_acao: "2027-01-05",
+});
+/** A segunda pessoa da Torre Lumen (outra lead), convidada para o portal, sem nenhuma data de contacto. */
+export const ANA = pessoa({
+  id: "c-ana", nome: "Ana Sobral", email: "ana.sobral@lumen.pt", telefone: "934555010", entidade: "Torre Lumen", entidades: ["Torre Lumen"],
+  cargo: "Procurement", origem: "portal",
+  ligacoes: [ligLead({ id: "lc", nome: "Torre Lumen", etapa: "proposta", decisor_cargo: "CEO" })],
+  eventos: [ev("2026-11-01T09:00:00+00:00", "Entrada", "Lead «Torre Lumen» criada (Site)", "marco")],
+  portal: portal({ utilizador_id: "u2", estado: "convidado", tem_conta: false }),
+});
+/** Castilho 39: a lead ganha (e1); a administradora do condomínio, com portal (pode aprovar) e um pedido por tratar. */
+export const TERESA = pessoa({
+  id: "c-teresa", nome: "Teresa Almeida", email: "teresa@gestaocastilho.pt", entidade: "Castilho 39", entidades: ["Castilho 39", "Edifício Castilho 39"],
+  cargo: "Administradora", papel: "administrador", origem: "portal",
+  ligacoes: [
+    ligLead({ id: "lb", nome: "Castilho 39", papel: "administrador", etapa: "fecho", resultado: "ganha", edificio_id: "e1", edificio_nome: "Edifício Castilho 39" }),
+    ligEdificio({ id: "e1", nome: "Edifício Castilho 39", papel: "administrador", origens: ["edificio.admin", "lead.ganha", "portal"], portal_desde: "2026-09-03" }),
+  ],
+  ultimo_contacto: "2026-12-18T10:00:00+00:00",
+  portal: portal({ utilizador_id: "u1", pode_aprovar: true, conta_ligada_em: "2026-09-04T10:00:00Z", pedidos_pendentes: 1 }),
+  registos: [{ id: "r1", canal: "telefone", em: "2026-12-18T10:00:00Z", resumo: "Confirmou a limpeza de vidros em janeiro", proximo_passo: null,
+    proximo_em: null, por_nome: "Rui Comercial", oportunidade_id: null, edificio_id: "e1" }],
+  n_registos: 1,
+  eventos: [
+    ev("2026-12-18T10:00:00+00:00", "Telefone", "Confirmou a limpeza de vidros em janeiro", "contacto"),
+    ev("2026-12-15T10:00:00+00:00", "Avaria", "Lâmpadas fundidas no hall (Edifício Castilho 39)", "ocorrencia"),
+    ev("2026-09-04T10:00:00+00:00", "Portal", "Ativou o acesso ao portal", "portal"),
+    ev("2026-09-03", "Fecho", "Lead ganha", "marco"),
+    ev("2026-08-01T09:00:00+00:00", "Entrada", "Lead «Castilho 39» criada (Site)", "marco"),
+  ],
+});
+/** O contacto da ficha do edifício: só telefone. */
+export const MANUEL = pessoa({
+  id: "c-manuel", nome: "Manuel Rocha", telefone: "210 000 111", entidade: "Edifício Castilho 39", entidades: ["Edifício Castilho 39"], origem: "edificio",
+  ligacoes: [ligEdificio({ id: "e1", nome: "Edifício Castilho 39" })],
+});
+
+/** Com todas as permissões (pela ordem do nome normalizado, como a base devolve). */
+export const LIDAS: PessoasLidas = {
+  pessoas: [ANA, MANUEL, PAULO, TERESA], total: 4, permissoes: { leads: true, edificios: true, portal: true, editar: true },
+};
+/** Só com bmg.comercial.ver: as ligações a leads, sem edifícios nem portal. */
+export const LIDAS_SO_LEADS: PessoasLidas = {
+  pessoas: [ANA, PAULO, TERESA].map((p) => ({
+    ...p, portal: null, ligacoes: p.ligacoes.filter((l) => l.tipo === "lead"),
+    eventos: p.eventos.filter((e) => e.tom !== "portal" && e.tom !== "ocorrencia"), entidades: p.entidades.filter((e) => !e.startsWith("Edifício")),
+  })),
+  total: 3, permissoes: { leads: true, edificios: false, portal: false, editar: false },
 };
 
 export const PUBLICACAO_LUMEN: PropostaNoPortal = {

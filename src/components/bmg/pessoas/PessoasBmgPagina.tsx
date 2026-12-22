@@ -1,19 +1,20 @@
-// BMG-Services (CRM → Pessoas, fase 1, 21/12): o ecrã «Pessoas» das empresas BMG (maquete aprovada vault/maquetes/crm-pessoas-bmg).
-// Os contactos dos clientes — quem decide, quem administra e quem vive nos edifícios — juntos das Leads de edifícios, das fichas dos
-// edifícios e do portal do cliente, ligados às leads e aos edifícios. Só leitura nesta fase: as ações são ligações (abrir a lead,
-// abrir o edifício, telefonar, escrever) e «+ Nova pessoa» leva às Leads de edifícios. Sem colaboradores nem utilizadores da Olyvia.
+// BMG-Services (CRM → Pessoas, fase 1, 21/12; fase 2, 22/12: lido de uma vez por bmg_ler_pessoas): o ecrã «Pessoas» das empresas
+// BMG (maquete aprovada vault/maquetes/crm-pessoas-bmg). Os contactos dos clientes — quem decide, quem administra e quem vive nos
+// edifícios — vindos das Leads de edifícios, das fichas dos edifícios e do portal do cliente, ligados às leads e aos edifícios.
+// Só leitura nesta fase: as ações são ligações (abrir a lead, abrir o edifício, telefonar, escrever) e «+ Nova pessoa» leva às
+// Leads de edifícios. Sem colaboradores nem utilizadores da Olyvia.
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
-import { Building2, Mail, Phone, Plus, Search } from "lucide-react";
+import { Building2, Mail, Phone, Plus, RefreshCw, Search } from "lucide-react";
 import { useCompany } from "@/contexts/CompanyContext";
 import { moduloVisivel, type MapaModulos } from "@/lib/modulosOrg";
 import { cn } from "@/lib/utils";
-import { Avatar, Cabecalho, Carregando, KpiRico, PERM_BMG, VazioIlustrado, fData, useTemBmg } from "../pecas";
+import { Avatar, Cabecalho, Carregando, EmPreparacao, KpiRico, PERM_BMG, VazioIlustrado, fData, useTemBmg } from "../pecas";
 import {
   contarPapeis, eventosPublicacao, filtrarPessoas, infoPapel, mapaDecisao, textoHa, textoPapel, textoPortal,
   type Evento, type MapaDecisao, type Papel, type PessoaBmg, type Rotas, type TomEvento,
 } from "./pessoasBmg";
-import { MAX_FICHAS, PERM_COMERCIAL, usePessoasBmg, usePublicacoes } from "./usePessoasBmg";
+import { PERM_COMERCIAL, usePessoasBmg, usePublicacoes } from "./usePessoasBmg";
 
 const COR_TOM: Record<TomEvento, string> = { portal: "var(--bmg-a, hsl(var(--primary)))", ocorrencia: "var(--bmg-warn)", contacto: "var(--bmg-info)", marco: "var(--bmg-ok)" };
 
@@ -89,7 +90,7 @@ function FichaPessoa({ p, agora, portalLido, extra }: { p: PessoaBmg; agora: Dat
           ) : null}
         </div>
         {p.proximo ? (
-          <p className="rounded-xl bg-primary/10 px-3.5 py-3 text-sm"><span className="text-muted-foreground">Próximo passo · </span><strong className="font-semibold">{p.proximo}</strong></p>
+          <p className="rounded-xl bg-primary/10 px-3.5 py-3 text-sm"><span className="text-muted-foreground">Próximo passo · </span><strong className="font-semibold">{fData(p.proximo)}</strong></p>
         ) : null}
         {p.avisos.map((a) => (
           <p key={a.texto} role="note" className="rounded-xl bg-[var(--bmg-quente-f)] px-3.5 py-2.5 text-[13px] text-[var(--bmg-warn)]">{a.texto}</p>
@@ -194,8 +195,8 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
   const leadsDaPessoa = useMemo(() => {
     if (!escolhida) return [];
     const ids = new Set(escolhida.ligacoes.filter((l) => l.tipo === "lead").map((l) => l.id));
-    return dados.cartoes.filter((c) => ids.has(c.id));
-  }, [escolhida, dados.cartoes]);
+    return dados.leads.filter((c) => ids.has(c.id));
+  }, [escolhida, dados.leads]);
   const comProposta = leadsDaPessoa.filter((c) => !!c.proposta_apresentada_em).map((c) => c.id);
   const publicacoes = usePublicacoes(comProposta, dados.fontes.leads);
   const extra = useMemo(
@@ -232,6 +233,17 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
             <VazioIlustrado titulo="Sem acesso aos contactos dos clientes."
               texto="Os contactos vêm das Leads de edifícios, das fichas dos edifícios e do portal do cliente; o seu perfil não tem acesso a nenhum destes." className="border-0 shadow-none" />
           </div>
+        ) : dados.emPreparacao ? (
+          <div className="bmg-painel"><EmPreparacao /></div>
+        ) : dados.erro ? (
+          <div className="bmg-painel" role="alert">
+            <VazioIlustrado titulo="Não foi possível ler os contactos. Tente de novo." className="border-0 shadow-none">
+              <button type="button" onClick={dados.recarregar}
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-4 text-sm font-semibold text-primary">
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />Tentar de novo
+              </button>
+            </VazioIlustrado>
+          </div>
         ) : !dados.pessoas.length ? (
           <div className="bmg-painel">
             <VazioIlustrado titulo="Ainda sem contactos de clientes."
@@ -246,10 +258,6 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
                   style={{ "--i": i } as CSSProperties} />
               ))}
             </section>
-
-            {dados.limitado ? (
-              <p className="text-[13px] text-muted-foreground">Contactos tirados das {MAX_FICHAS} leads e dos {MAX_FICHAS} edifícios mais recentes.</p>
-            ) : null}
 
             <div className="flex flex-wrap items-start gap-5">
               <section aria-label="Lista de pessoas" className="bmg-painel min-w-0 flex-[1_1_420px] overflow-hidden">
