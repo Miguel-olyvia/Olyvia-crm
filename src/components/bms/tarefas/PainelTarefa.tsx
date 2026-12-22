@@ -12,7 +12,7 @@ import { useAtribuirTarefa, useAusenciasTecnicos, useCancelarTarefa, useNomesTar
 import { TIPO_NEGOCIO_DO_SERVICO, euros } from "@/lib/bms/tipos";
 import type { Tarefa } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
-import { BotaoPrincipal, BotaoSecundario, Campo, Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "../pecas";
+import { BotaoPrincipal, BotaoSecundario, Campo, Carregando, Chip, ErroLeitura, Etiqueta, PAINEL, Vazio } from "../pecas";
 import { AvisoLeitura, DadosTarefa } from "./pecasTarefas";
 import {
   ESTADOS_QUE_OCUPAM, diaLisboa, inicioDiaLisboa, listaAtribuir, podeMudarTecnico, somarDias, textoCarga, textoIntervalo,
@@ -23,7 +23,7 @@ export function PainelTarefa({ id, fechar }: { id: string; fechar: () => void })
   const { data: tarefa, isLoading, error } = useTarefa(id);
   return (
     <Sheet open onOpenChange={(o) => { if (!o) fechar(); }}>
-      <SheetContent side="right" className="w-full overflow-y-auto rounded-none p-5 sm:max-w-2xl sm:p-8 [&>button]:right-1 [&>button]:top-1 [&>button]:flex [&>button]:h-11 [&>button]:w-11 [&>button]:items-center [&>button]:justify-center">
+      <SheetContent side="right" closeLabel="Fechar" className={PAINEL}>
         {isLoading ? (
           <>
             <SheetHeader><SheetTitle>Tarefa</SheetTitle><SheetDescription className="sr-only">A carregar a tarefa.</SheetDescription></SheetHeader>
@@ -42,9 +42,6 @@ export function PainelTarefa({ id, fechar }: { id: string; fechar: () => void })
         ) : (
           <Detalhe tarefa={tarefa} fechar={fechar} />
         )}
-        <div className="mt-8 border-t border-border pt-6">
-          <BotaoSecundario type="button" onClick={fechar} className="w-full sm:w-auto">Fechar</BotaoSecundario>
-        </div>
       </SheetContent>
     </Sheet>
   );
@@ -72,7 +69,7 @@ function Detalhe({ tarefa, fechar }: { tarefa: Tarefa; fechar: () => void }) {
           <AcoesTarefa tarefa={tarefa} fechar={fechar} escritas={escritas} />
         </>
       ) : (
-        <p className="border-l-2 border-border pl-3 text-sm text-muted-foreground">
+        <p className="rounded-2xl bg-muted px-4 py-3 text-sm text-muted-foreground">
           {tarefa.estado === "em_curso"
             ? "O técnico já está no edifício. O técnico desta tarefa já não muda."
             : tarefa.estado === "concluida"
@@ -129,10 +126,10 @@ function AtribuirTecnico({ tarefa, fechar, escritas }: { tarefa: Tarefa; fechar:
 
   return (
     <section aria-labelledby="atribuir-titulo" className="space-y-4">
-      <div className="border-b border-foreground pb-2">
-        <h3 id="atribuir-titulo" className="text-xl font-semibold">Atribuir técnico</h3>
+      <div>
+        <h3 id="atribuir-titulo" className="text-xl font-semibold">Quem vai?</h3>
         <p className="mt-1 text-sm text-muted-foreground">
-          Primeiro quem tem a especialidade, depois quem está livre nessa hora e quem trabalha nessa zona.
+          Os melhores vêm primeiro: têm a especialidade, estão livres a essa hora e trabalham na zona.
         </p>
       </div>
 
@@ -174,7 +171,7 @@ function ListaTecnicos({ avaliacoes, escolher, aGravar, ocupado }: {
         const t = a.tecnico;
         const idMotivo = `motivo-${t.pessoa_id}`;
         return (
-          <li key={t.pessoa_id} className={cn("border border-border bg-card p-4", a.atual && "border-primary")}>
+          <li key={t.pessoa_id} className={cn("rounded-3xl bg-card shadow-cartao p-4", a.atual && "ring-[3px] ring-primary")}>
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 space-y-1">
                 <p className="break-words font-semibold">{t.nome}</p>
@@ -241,7 +238,7 @@ function AcoesTarefa({ tarefa, fechar, escritas }: { tarefa: Tarefa; fechar: () 
   };
 
   return (
-    <section aria-label="Outras ações" className="space-y-4 border-t border-border pt-6">
+    <section aria-label="Outras ações" className="space-y-4">
       <div className="flex flex-wrap gap-2">
         {tarefa.tecnico_pessoa_id ? (
           <BotaoSecundario type="button" disabled={ocupado} className="gap-2"
@@ -251,7 +248,7 @@ function AcoesTarefa({ tarefa, fechar, escritas }: { tarefa: Tarefa; fechar: () 
           </BotaoSecundario>
         ) : null}
         {!aCancelar ? (
-          <BotaoSecundario type="button" disabled={ocupado} className="gap-2 bg-background text-destructive ring-1 ring-inset ring-destructive/50 hover:bg-destructive/5"
+          <BotaoSecundario type="button" disabled={ocupado} className="bg-destructive/10 text-destructive hover:bg-destructive/15"
             onClick={() => setACancelar(true)}>
             <XCircle className="h-4 w-4" aria-hidden="true" />
             Cancelar a tarefa
@@ -259,9 +256,9 @@ function AcoesTarefa({ tarefa, fechar, escritas }: { tarefa: Tarefa; fechar: () 
         ) : null}
       </div>
       {aCancelar ? (
-        <form onSubmit={confirmarCancelamento} className="space-y-3 border border-destructive/40 p-4">
+        <form onSubmit={confirmarCancelamento} className="space-y-3 rounded-2xl bg-[hsl(var(--bms-rosa))] text-[hsl(var(--bms-rosa-t))] p-4">
           <Campo id="cancelar-motivo" rotulo="Motivo do cancelamento" ajuda="Fica guardado na tarefa.">
-            <Textarea id="cancelar-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} className="rounded-none"
+            <Textarea id="cancelar-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} 
               aria-invalid={!!erro} aria-describedby={erro ? "cancelar-erro" : undefined} />
           </Campo>
           {erro ? <p id="cancelar-erro" role="alert" className="text-sm text-destructive">{erro}</p> : null}

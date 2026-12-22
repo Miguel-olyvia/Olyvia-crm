@@ -22,7 +22,7 @@ export { MedalhaSaude } from "./saudePecas";
 type Vista = "equipa" | "cliente";
 
 /** As etiquetas que fazem de título de uma parte do painel: o aspeto da `Etiqueta`, mas num título a sério (h3). */
-const TITULO_DE_PARTE = "text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground";
+const TITULO_DE_PARTE = "text-[13px] font-semibold text-muted-foreground";
 
 const ICONE_CONQUISTA: Record<string, LucideIcon> = {
   edificio_completo: Building2,
@@ -126,10 +126,10 @@ export function PainelSaude({ edificioId, vista, aoEscolherAtivo, aoPedir, class
   if (!saude) return <></>;
 
   return (
-    <section aria-labelledby={tituloId} className={cn("min-w-0 border border-border bg-card", className)}>
+    <section aria-labelledby={tituloId} className={cn("min-w-0 rounded-3xl bg-card shadow-cartao", className)}>
       <Festa quando={quando} />
       {notas.length ? (
-        <div role="status" className="space-y-1 border-b border-border bg-background px-4 py-2 text-xs leading-relaxed text-muted-foreground sm:px-6">
+        <div role="status" className="space-y-1 px-4 pt-4 text-xs leading-relaxed text-muted-foreground sm:px-6">
           {notas.map((n) => <p key={n}>{n}</p>)}
         </div>
       ) : null}
@@ -160,7 +160,7 @@ function Conteudo({ saude, vista, tituloId, novas, aoEscolherAtivo, aoPedir }: {
   const pisos = Object.entries(saude.porPiso).sort(([a], [b]) => (a === PISO_SEM_NOME ? 1 : b === PISO_SEM_NOME ? -1 : a.localeCompare(b, "pt-PT", { numeric: true })));
 
   return (
-    <div className="divide-y divide-border">
+    <div>
       {/* topo: o número, a faixa, as estrelas e a sequência */}
       <div className="grid gap-5 p-4 sm:p-6 lg:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] lg:items-center lg:gap-8">
         <div className="flex items-center gap-4 sm:gap-5">
@@ -193,7 +193,7 @@ function Conteudo({ saude, vista, tituloId, novas, aoEscolherAtivo, aoPedir }: {
       </div>
 
       {/* sempre montado (vazio não se vê): o leitor de ecrã só lê o que muda numa zona que já lá estava */}
-      <p role="status" className={novas.length ? "flex items-center gap-2 bg-primary/10 px-4 py-3 text-sm font-semibold text-foreground sm:px-6" : "sr-only"}>
+      <p role="status" className={novas.length ? "flex items-center mx-4 gap-2 rounded-2xl bg-[hsl(var(--bms-sol))] px-4 py-3 text-sm font-semibold text-foreground sm:px-6" : "sr-only"}>
         {novas.length ? (
           <>
             <Trophy className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
@@ -205,7 +205,7 @@ function Conteudo({ saude, vista, tituloId, novas, aoEscolherAtivo, aoPedir }: {
       {/* equipa: as contagens e a saúde por piso */}
       {!cliente ? (
         <div className="grid gap-4 p-4 sm:p-6 lg:grid-cols-2">
-          <dl className="grid grid-cols-3 border-l border-t border-border sm:grid-cols-6 lg:grid-cols-3">
+          <dl className="grid grid-cols-3 gap-2 sm:grid-cols-6 lg:grid-cols-3">
             {[
               { r: "Ativos", v: c.ativos, tom: "" },
               { r: "Verdes", v: c.verdes, tom: COR_FAIXA.boa.texto },
@@ -214,8 +214,8 @@ function Conteudo({ saude, vista, tituloId, novas, aoEscolherAtivo, aoPedir }: {
               { r: "Sem rotina", v: c.semRotina, tom: "text-muted-foreground" },
               { r: "Problemas abertos", v: c.problemasAbertos, tom: c.problemasAbertos ? "text-destructive" : "" },
             ].map((k) => (
-              <div key={k.r} className="border-b border-r border-border p-2.5">
-                <dt className="text-[10px] font-semibold uppercase leading-tight tracking-[0.14em] text-muted-foreground">{k.r}</dt>
+              <div key={k.r} className="rounded-2xl bg-[hsl(var(--cartao-dentro))] p-3">
+                <dt className="text-xs leading-tight text-muted-foreground">{k.r}</dt>
                 <dd className={cn("bms-titulo mt-1 text-xl font-semibold tabular-nums", k.tom)}>{k.v}</dd>
               </div>
             ))}
@@ -229,8 +229,8 @@ function Conteudo({ saude, vista, tituloId, novas, aoEscolherAtivo, aoPedir }: {
                   return (
                     <li key={piso || "sem-piso"} className="grid grid-cols-[4.5rem_minmax(0,1fr)_3.25rem] items-center gap-2 text-sm">
                       <span className="truncate font-medium">{piso || "Sem piso"}</span>
-                      <span className="h-2 border border-foreground/40 bg-border" aria-hidden="true">
-                        <span className={cn("block h-full", COR_FAIXA[f].fundo)} style={{ width: `${v}%` }} />
+                      <span className="h-2.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+                        <span className={cn("block h-full rounded-full", COR_FAIXA[f].fundo)} style={{ width: `${v}%` }} />
                       </span>
                       <span className={cn("inline-flex items-center justify-end gap-1 font-semibold tabular-nums", COR_FAIXA[f].texto)}>
                         <IconeFaixa faixa={f} className="h-3.5 w-3.5" />
@@ -252,7 +252,7 @@ function Conteudo({ saude, vista, tituloId, novas, aoEscolherAtivo, aoPedir }: {
         {saude.sugestoes.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t.semSugestoes}</p>
         ) : (
-          <ul className="border-t border-border">
+          <ul className="space-y-2">
             {saude.sugestoes.map((s) => (
               <LinhaSugestao key={s.id} s={s} cliente={cliente} aoEscolherAtivo={aoEscolherAtivo} aoPedir={aoPedir} />
             ))}
@@ -285,7 +285,7 @@ function LinhaSugestao({ s, cliente, aoEscolherAtivo, aoPedir }: {
       <Icone className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
       <span className="min-w-0 flex-1 break-words text-sm leading-snug">{s.texto}</span>
       {s.pontos > 0 ? (
-        <span className="shrink-0 border border-primary/40 px-1.5 py-0.5 text-xs font-semibold tabular-nums text-foreground">
+        <span className="shrink-0 rounded-full bg-[hsl(var(--bms-menta))] px-2.5 py-0.5 text-xs font-bold tabular-nums text-[hsl(var(--bms-menta-t))]">
           <span aria-hidden="true">+{s.pontos}</span>
           <span className="sr-only">mais {s.pontos} pontos</span>
         </span>
@@ -294,7 +294,7 @@ function LinhaSugestao({ s, cliente, aoEscolherAtivo, aoPedir }: {
     </>
   );
   return (
-    <li className="flex flex-col border-b border-border sm:flex-row sm:items-stretch">
+    <li className="flex flex-col rounded-2xl bg-[hsl(var(--cartao-dentro))] px-4 sm:flex-row sm:items-stretch">
       {tocavel ? (
         <button
           type="button"
@@ -312,7 +312,7 @@ function LinhaSugestao({ s, cliente, aoEscolherAtivo, aoPedir }: {
           type="button"
           onClick={() => aoPedir!(s)}
           aria-label={`Pedir: ${s.texto}`}
-          className="mb-2 inline-flex min-h-11 items-center justify-center gap-1 self-start border border-primary px-4 text-xs font-semibold uppercase tracking-[0.16em] text-foreground transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:my-2 sm:ml-2 sm:self-center"
+          className="mb-2 inline-flex min-h-11 items-center justify-center gap-1 self-start bms-mola rounded-full bg-primary px-5 text-sm font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:my-2 sm:ml-2 sm:self-center"
         >
           Pedir
         </button>
@@ -327,13 +327,13 @@ function Medalhao({ c, nova }: { c: Conquista; nova: boolean }) {
   return (
     <li
       className={cn(
-        "flex min-w-0 items-start gap-3 border p-3",
-        c.ganha ? "border-primary/50 bg-primary/5" : "border-border",
+        "flex min-w-0 items-start gap-3 rounded-2xl p-3.5",
+        c.ganha ? "bg-secondary" : "bg-[hsl(var(--cartao-dentro))]",
         nova && "motion-safe:animate-in motion-safe:zoom-in-95 motion-safe:duration-500",
       )}
     >
       <span
-        className={cn("flex h-10 w-10 shrink-0 items-center justify-center", c.ganha ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}
+        className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full", c.ganha ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}
         aria-hidden="true"
       >
         <Icone className="h-5 w-5" />
@@ -345,16 +345,16 @@ function Medalhao({ c, nova }: { c: Conquista; nova: boolean }) {
         </span>
         <span className="block break-words text-xs leading-snug text-muted-foreground">{c.descricao}</span>
         {c.ganha ? (
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-foreground" aria-hidden="true">
+          <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-foreground" aria-hidden="true">
             <Trophy className="h-3 w-3 text-primary" />
             Ganha
           </span>
         ) : pct > 0 ? (
           <span className="flex items-center gap-2" aria-hidden="true">
-            <span className="h-1.5 flex-1 bg-border">
-              <span className="block h-full bg-muted-foreground/60" style={{ width: `${pct}%` }} />
+            <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+              <span className="block h-full rounded-full bg-muted-foreground/60" style={{ width: `${pct}%` }} />
             </span>
-            <span className="text-[11px] tabular-nums text-muted-foreground">{pct} %</span>
+            <span className="text-xs tabular-nums text-muted-foreground">{pct} %</span>
           </span>
         ) : null}
       </span>

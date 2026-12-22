@@ -84,7 +84,7 @@ export function AnelSaude({ valor, tamanho = 128, espessura = 10, animar = true,
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
         <span className={cn("bms-titulo font-semibold tabular-nums", grande ? "text-4xl" : tamanho >= 48 ? "text-base" : "text-xs")}>{v}</span>
-        {grande ? <span className="mt-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{legenda ?? "de 100"}</span> : null}
+        {grande ? <span className="mt-1 text-[13px] font-semibold text-muted-foreground">{legenda ?? "de 100"}</span> : null}
       </div>
     </div>
   );
@@ -139,7 +139,7 @@ export function BarraParte({ rotulo, valor, legenda, peso }: { rotulo: string; v
   return (
     <div className="min-w-0 space-y-1.5">
       <div className="flex items-baseline justify-between gap-2">
-        <span id={id} className="text-[11px] font-semibold uppercase tracking-[0.18em]">
+        <span id={id} className="text-[13px] font-semibold">
           {rotulo}
           {peso ? <span className="ml-1 font-normal normal-case tracking-normal text-muted-foreground">{peso}</span> : null}
         </span>
@@ -148,8 +148,8 @@ export function BarraParte({ rotulo, valor, legenda, peso }: { rotulo: string; v
           {v}
         </span>
       </div>
-      <div role="meter" aria-labelledby={id} aria-valuemin={0} aria-valuemax={100} aria-valuenow={v} className="h-2 w-full border border-foreground/40 bg-border">
-        <div className={cn("h-full motion-safe:transition-[width] motion-safe:duration-700 motion-safe:ease-out", COR_FAIXA[faixa].fundo)} style={{ width: `${mostrado}%` }} />
+      <div role="meter" aria-labelledby={id} aria-valuemin={0} aria-valuemax={100} aria-valuenow={v} className="h-2.5 w-full overflow-hidden rounded-full bg-muted">
+        <div className={cn("h-full rounded-full motion-safe:transition-[width] motion-safe:duration-700 motion-safe:ease-out", COR_FAIXA[faixa].fundo)} style={{ width: `${mostrado}%` }} />
       </div>
       <p className="text-xs leading-snug text-muted-foreground">{legenda}</p>
     </div>
@@ -173,9 +173,9 @@ export function LinhaHistorico({ pontos, titulo, className }: { pontos: readonly
       <svg viewBox={`0 0 ${L} ${A}`} preserveAspectRatio="none" className="h-16 w-full" role="img" aria-label={`${titulo}: de ${pontos[0]!.valor} a ${pontos[pontos.length - 1]!.valor}, mínimo ${min}, máximo ${max}.`}>
         <line x1={0} x2={L} y1={y90} y2={y90} className="stroke-muted-foreground/40" strokeWidth={1} strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
         <path d={d} fill="none" className="stroke-primary" strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
-        <rect x={ultimo.x - 3} y={ultimo.y - 3} width={6} height={6} className="fill-primary" />
+        <circle cx={ultimo.x} cy={ultimo.y} r={3.5} className="fill-primary" />
       </svg>
-      <figcaption className="mt-1 flex justify-between text-[11px] text-muted-foreground">
+      <figcaption className="mt-1 flex justify-between text-xs text-muted-foreground">
         <span>Há {pontos.length - 1} dias</span>
         <span>a tracejado: 90</span>
         <span>Hoje</span>
@@ -188,7 +188,7 @@ export function LinhaHistorico({ pontos, titulo, className }: { pontos: readonly
 
 export function EsqueletoSaude({ linhas = 3 }: { linhas?: number }) {
   return (
-    <div role="status" aria-label="A calcular a saúde do edifício" className="space-y-4 border border-border p-4 sm:p-6">
+    <div role="status" aria-label="A calcular a saúde do edifício" className="space-y-4 rounded-3xl bg-card p-4 shadow-cartao sm:p-6">
       <div className="flex items-center gap-4">
         <div className="h-24 w-24 shrink-0 rounded-full bg-muted motion-safe:animate-pulse" />
         <div className="flex-1 space-y-2">

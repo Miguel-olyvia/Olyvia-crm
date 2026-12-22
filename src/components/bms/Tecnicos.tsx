@@ -3,11 +3,12 @@
 // Também a lista «Edifícios onde trabalham» das subempresas (secção 4.3), só de leitura.
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { Building2, ChevronRight, Mail, Phone } from "lucide-react";
+import { ChevronRight, Mail, Phone } from "lucide-react";
 import { useCompany } from "@/contexts/CompanyContext";
 import { useOrgContexto } from "@/hooks/useOrgContexto";
 import { useEdificios, useOrgAtivaBms, usePessoasDe, useSubempresas } from "@/hooks/bms/useBms";
 import { Cabecalho, Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "./pecas";
+import { Predio } from "./Predio";
 
 const SERVICO_DO_TIPO: Record<string, string> = { limpeza: "Limpeza", manutencao: "Manutenção de equipamentos", concierge: "Front desk" };
 
@@ -21,11 +22,10 @@ export function Tecnicos() {
   return (
     <div className="space-y-8">
       <Cabecalho
-        etiqueta={ehMae ? "Técnicos · das três empresas" : "Técnicos"}
         titulo="Técnicos"
         descricao={
           ehMae
-            ? "Os técnicos da BMClean, da BM24 e da BMConcierge. Só de leitura: cada empresa edita os seus colaboradores no seu RH. É daqui que a BMG Services escolhe quem faz cada serviço."
+            ? "Quem faz os serviços. Cada empresa edita as suas pessoas no RH."
             : "Os colaboradores desta empresa. Editam-se em Recursos humanos › Pessoas."
         }
       />
@@ -35,7 +35,7 @@ export function Tecnicos() {
             const lista = (pessoas ?? []).filter((p) => p.organization_id === e.id);
             return (
               <section key={e.id} aria-labelledby={`emp-${e.id}`} className="space-y-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-foreground pb-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
                   <h2 id={`emp-${e.id}`} className="text-2xl font-semibold">{e.nome}</h2>
                   <Etiqueta>{[e.tipoNegocio ? SERVICO_DO_TIPO[e.tipoNegocio] : null, `${lista.length} pessoa${lista.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ")}</Etiqueta>
                 </div>
@@ -47,8 +47,8 @@ export function Tecnicos() {
                 ) : (
                   <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {lista.map((p) => (
-                      <li key={p.id} className="border border-border bg-card p-4">
-                        <p className="break-words font-semibold">{p.nome_completo}</p>
+                      <li key={p.id} className="rounded-3xl bg-card shadow-cartao p-4">
+                        <p className="break-words text-lg font-bold">{p.nome_completo}</p>
                         <p className="text-sm text-muted-foreground">{[p.cargo, p.local_trabalho].filter(Boolean).join(" · ") || "Sem função definida"}</p>
                         <div className="mt-2 flex flex-wrap gap-x-4 text-sm">
                           {p.telefone_trabalho ? (
@@ -78,18 +78,17 @@ export function EdificiosOndeTrabalham() {
   return (
     <div className="space-y-8">
       <Cabecalho
-        etiqueta="Edifícios onde trabalham"
         titulo="Edifícios"
         descricao={`Os edifícios onde a ${activeCompany?.name?.replace(/\s*Beta$/, "") ?? "empresa"} é responsável por algum ativo. Só de leitura.`}
       />
       {isLoading ? <Carregando /> : error ? <ErroLeitura erro={error} /> : (edificios ?? []).length === 0 ? (
         <Vazio titulo="Ainda não há edifícios." texto="Aparecem aqui quando a BMG Services puser esta empresa como responsável de um ativo." />
       ) : (
-        <ul className="border-t border-border">
+        <ul className="space-y-2">
           {(edificios ?? []).map((e) => (
-            <li key={e.id} className="border-b border-border">
-              <Link to={`/bmg/edificios/${e.id}`} className="flex min-h-16 items-center gap-4 py-4 hover:bg-card sm:px-2">
-                <Building2 className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+            <li key={e.id} className="bms-mola bms-levanta group rounded-3xl bg-card px-4 shadow-cartao">
+              <Link to={`/bmg/edificios/${e.id}`} className="flex min-h-16 items-center gap-4 py-4 sm:px-2">
+                <Predio semente={e.id} humor="feliz" className="h-12" />
                 <div className="min-w-0 flex-1">
                   <p className="break-words text-lg font-semibold">{e.nome}</p>
                   {e.morada ? <p className="text-sm text-muted-foreground">{e.morada}</p> : null}

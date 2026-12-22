@@ -26,7 +26,7 @@ import {
 } from "@/hooks/bms/usePulseBms";
 import { NOME_ESTADO_TAREFA, RAIO_CHECKIN_M, type EstadoTarefa, type Tarefa } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
-import { BotaoPrincipal, BotaoSecundario, Carregando, Chip, Dados, ErroLeitura, Etiqueta } from "../pecas";
+import { BotaoPrincipal, BotaoSecundario, Carregando, Chip, Dados, ErroLeitura, Etiqueta, Vazio } from "../pecas";
 import {
   AJUDA_LOCALIZACAO,
   TEXTO_LONGE,
@@ -65,7 +65,7 @@ const TOM_ESTADO: Record<EstadoTarefa, "neutro" | "azul" | "ok" | "alerta" | "av
 /** A barra de ação ao alcance do polegar: presa ao fundo do ecrã (ou da moldura), com a margem do iPhone. */
 function BarraAcao({ children }: { children: ReactNode }) {
   return (
-    <div className="sticky bottom-0 z-10 -mx-4 mt-6 space-y-2 border-t border-border bg-background px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+    <div className="sticky bottom-0 z-10 -mx-4 mt-6 space-y-2 rounded-t-[1.75rem] bg-card px-4 pt-4 shadow-[0_-12px_28px_-18px_rgba(34,38,90,0.3)] pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
       {children}
     </div>
   );
@@ -123,13 +123,13 @@ export function Pulse({ pessoaId, emMoldura }: { pessoaId: string; emMoldura?: b
   return (
     <div className="mx-auto flex w-full max-w-md flex-col px-4 pb-4">
       {emMoldura ? (
-        <p role="note" className="-mx-4 border-b border-primary/40 bg-primary/5 px-4 py-2.5 text-sm text-primary">
+        <p role="note" className="-mx-4 bg-secondary px-4 py-2.5 text-sm text-secondary-foreground">
           Está a ver o ecrã de {tecnico?.nome ?? "este técnico"}. Aqui só se vê.
         </p>
       ) : null}
-      <header className="border-b border-border py-4">
+      <header className="py-4">
         <Etiqueta>Pulse{tecnico ? ` · ${tecnico.empresa_nome}` : ""}</Etiqueta>
-        <p className="mt-1 break-words text-2xl font-semibold leading-tight">{tecnico?.nome ?? "Técnico"}</p>
+        <p className="bms-titulo mt-1 break-words text-3xl font-semibold leading-tight">{tecnico?.nome ?? "Técnico"}</p>
         <p className="text-sm text-muted-foreground">{primeiraMaiuscula(dataPorExtenso(agora))}</p>
       </header>
 
@@ -168,16 +168,16 @@ export function Pulse({ pessoaId, emMoldura }: { pessoaId: string; emMoldura?: b
           <section aria-labelledby="pulse-hoje" className="py-5">
             <h2 id="pulse-hoje" className="text-lg font-semibold">Hoje</h2>
             {listaHoje.length === 0 ? (
-              <p className="mt-2 text-sm text-muted-foreground">Sem tarefas para hoje.</p>
+              <Vazio titulo="Hoje está livre." texto="As tarefas novas aparecem aqui." />
             ) : (
-              <ul className="mt-3 border-t border-border">
+              <ul className="mt-3 space-y-2">
                 {listaHoje.map((t) => (
                   <li key={t.id}><LinhaTarefa tarefa={t} edificio={edificios.data?.get(t.edificio_id)} aoAbrir={() => abrir(t.id)} agora={agora} /></li>
                 ))}
               </ul>
             )}
           </section>
-          <section aria-labelledby="pulse-seguir" className="border-t border-border py-5">
+          <section aria-labelledby="pulse-seguir" className="py-5">
             <h2 id="pulse-seguir" className="text-lg font-semibold">A seguir</h2>
             <p className="text-sm text-muted-foreground">Os próximos 7 dias.</p>
             {qSeguir.isLoading ? <Carregando /> : qSeguir.error ? <ErroLeitura erro={qSeguir.error} /> : listaSeguir.length === 0 ? (
@@ -187,7 +187,7 @@ export function Pulse({ pessoaId, emMoldura }: { pessoaId: string; emMoldura?: b
                 {listaSeguir.map((g) => (
                   <div key={g.dia}>
                     <Etiqueta>{g.titulo}</Etiqueta>
-                    <ul className="mt-1 border-t border-border">
+                    <ul className="mt-1 space-y-2">
                       {g.tarefas.map((t) => (
                         <li key={t.id}><LinhaTarefa tarefa={t} edificio={edificios.data?.get(t.edificio_id)} aoAbrir={() => abrir(t.id)} compacta /></li>
                       ))}
@@ -223,7 +223,7 @@ function LinhaTarefa({ tarefa: t, edificio, aoAbrir, compacta, agora }: { tarefa
     <button
       type="button"
       onClick={aoAbrir}
-      className="flex min-h-11 w-full items-start gap-3 border-b border-border py-3 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+      className="flex min-h-11 w-full items-start gap-3 bms-mola bms-levanta rounded-3xl bg-card px-5 py-4 text-left shadow-cartao focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
     >
       <span className="w-12 shrink-0 pt-0.5 text-sm font-semibold tabular-nums">{horaLisboa(t.inicio_previsto)}</span>
       <span className="min-w-0 flex-1">
@@ -300,7 +300,7 @@ function DetalheTarefa({ tarefa: t, agora, soLeitura, localizacao, ligada, aoPed
         {t.especialidade ? <p className="mt-1 text-sm text-muted-foreground">Ofício: {t.especialidade}</p> : null}
       </section>
 
-      <div className="mt-6 flex flex-1 flex-col border-t border-border pt-5">
+      <div className="mt-6 flex flex-1 flex-col pt-2">
         {soLeitura && (t.estado === "atribuida" || t.estado === "em_curso") ? (
           <p className="text-sm text-muted-foreground">
             {t.estado === "em_curso"
@@ -395,7 +395,7 @@ function BlocoCheckin({ tarefa, edificio, edificioPronto, localizacao, ligada, a
       <section aria-labelledby="pulse-loc" className="space-y-3" aria-live="polite">
         <h3 id="pulse-loc" className="text-lg font-semibold">Check-in</h3>
         {erro && !localizacao.posicao ? (
-          <div role="alert" className="space-y-3 border border-destructive/40 bg-destructive/5 p-4 text-sm">
+          <div role="alert" className="space-y-3 rounded-2xl bg-[hsl(var(--bms-rosa))] text-[hsl(var(--bms-rosa-t))] p-4 text-sm">
             <p className="font-semibold text-destructive">{textoErroLocalizacao(erro)}</p>
             {erro === "negada" || erro === "sem_suporte" || erro === "indisponivel" ? (
               <div className="space-y-2">
@@ -407,7 +407,7 @@ function BlocoCheckin({ tarefa, edificio, edificioPronto, localizacao, ligada, a
                 </ul>
               </div>
             ) : null}
-            <Button type="button" variant="outline" className="min-h-11 rounded-none" onClick={localizacao.tentarOutraVez}>Tentar outra vez</Button>
+            <Button type="button" variant="outline" className="min-h-11" onClick={localizacao.tentarOutraVez}>Tentar outra vez</Button>
           </div>
         ) : (
           <>
@@ -420,7 +420,7 @@ function BlocoCheckin({ tarefa, edificio, edificioPronto, localizacao, ligada, a
             ) : null}
             {erro === "tempo" && avaliacao.motivo !== "desatualizada" ? <p className="text-sm text-muted-foreground">{textoErroLocalizacao("tempo")}</p> : null}
             {avaliacao.motivo === "desatualizada" ? (
-              <Button type="button" variant="outline" className="min-h-11 rounded-none" onClick={localizacao.tentarOutraVez}>Tentar outra vez</Button>
+              <Button type="button" variant="outline" className="min-h-11" onClick={localizacao.tentarOutraVez}>Tentar outra vez</Button>
             ) : null}
           </>
         )}
@@ -540,18 +540,18 @@ function BlocoCheckout({ tarefa }: { tarefa: Tarefa }) {
         </div>
 
         <div className="space-y-2">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Fotos (pelo menos uma, até {MAX_FOTOS_CHECKOUT})</p>
+          <p className="text-[13px] font-semibold text-muted-foreground">Fotos (pelo menos uma, até {MAX_FOTOS_CHECKOUT})</p>
           {fotos.length ? (
             <ul className="flex flex-wrap gap-3">
               {fotos.map((f, k) => (
                 <li key={f.chave} className="relative">
                   {f.url ? (
-                    <img src={f.url} alt={`Foto ${k + 1}`} width={96} height={96} className={cn("h-24 w-24 border object-cover", f.falhou ? "border-destructive" : "border-border")} />
+                    <img src={f.url} alt={`Foto ${k + 1}`} width={96} height={96} className={cn("h-24 w-24 rounded-2xl object-cover", f.falhou && "ring-[3px] ring-destructive")} />
                   ) : (
-                    <span className="grid h-24 w-24 place-items-center border border-border bg-muted p-1 text-center text-[11px] text-muted-foreground">{f.ficheiro.name}</span>
+                    <span className="grid h-24 w-24 place-items-center rounded-2xl bg-muted p-1 text-center text-xs text-muted-foreground">{f.ficheiro.name}</span>
                   )}
-                  {f.falhou ? <span className="absolute inset-x-0 bottom-0 bg-destructive px-1 text-center text-[11px] font-semibold text-destructive-foreground">Não carregou</span> : null}
-                  {f.caminho ? <span className="absolute inset-x-0 bottom-0 bg-foreground/80 px-1 text-center text-[11px] text-background">Carregada</span> : null}
+                  {f.falhou ? <span className="absolute inset-x-0 bottom-0 bg-destructive px-1 text-center text-xs font-semibold text-destructive-foreground">Não carregou</span> : null}
+                  {f.caminho ? <span className="absolute inset-x-0 bottom-0 bg-foreground/80 px-1 text-center text-xs text-background">Carregada</span> : null}
                   <button
                     type="button"
                     aria-label={`Tirar a foto ${k + 1}`}
@@ -559,7 +559,7 @@ function BlocoCheckout({ tarefa }: { tarefa: Tarefa }) {
                     onClick={() => tirar(f.chave)}
                     className="absolute -right-3 -top-3 grid h-11 w-11 place-items-center"
                   >
-                    <span className="grid h-7 w-7 place-items-center border border-border bg-background"><X className="h-3.5 w-3.5" aria-hidden="true" /></span>
+                    <span className="grid h-7 w-7 place-items-center rounded-full bg-card shadow-cartao"><X className="h-3.5 w-3.5" aria-hidden="true" /></span>
                   </button>
                 </li>
               ))}
@@ -583,7 +583,7 @@ function BlocoCheckout({ tarefa }: { tarefa: Tarefa }) {
         </div>
 
         <div className="space-y-1.5">
-          <label htmlFor={`notas-${tarefa.id}`} className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Notas do que fez</label>
+          <label htmlFor={`notas-${tarefa.id}`} className="text-[13px] font-semibold text-muted-foreground">Notas do que fez</label>
           <Textarea
             id={`notas-${tarefa.id}`}
             value={notas}
@@ -592,14 +592,14 @@ function BlocoCheckout({ tarefa }: { tarefa: Tarefa }) {
             rows={4}
             maxLength={MAX_LETRAS_NOTAS}
             aria-describedby={`notas-conta-${tarefa.id}`}
-            className="rounded-none text-base"
+            className="text-base"
             placeholder="O que fez, o que encontrou, o que ficou por fazer."
           />
           <p id={`notas-conta-${tarefa.id}`} className="text-right text-xs text-muted-foreground">{notas.length} de {MAX_LETRAS_NOTAS} letras</p>
         </div>
 
         {mostrarFalta && falta.length ? (
-          <div role="alert" className="border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
+          <div role="alert" className="rounded-2xl bg-[hsl(var(--bms-rosa))] text-[hsl(var(--bms-rosa-t))] p-3 text-sm text-destructive">
             <p className="font-semibold">Falta:</p>
             <ul className="list-inside list-disc">{falta.map((f) => <li key={f}>{f}</li>)}</ul>
           </div>
@@ -646,10 +646,10 @@ function ResumoConcluida({ tarefa: t }: { tarefa: Tarefa }) {
                   <li key={c}>
                     {url ? (
                       <a href={url} target="_blank" rel="noopener noreferrer" className="block">
-                        <img src={url} alt={`Foto ${k + 1} do check-out`} className="aspect-square w-full border border-border object-cover" />
+                        <img src={url} alt={`Foto ${k + 1} do check-out`} className="aspect-square w-full rounded-2xl object-cover" />
                       </a>
                     ) : (
-                      <span className="grid aspect-square place-items-center border border-border bg-muted text-[11px] text-muted-foreground">Sem prévia</span>
+                      <span className="grid aspect-square place-items-center rounded-2xl bg-muted text-xs text-muted-foreground">Sem prévia</span>
                     )}
                   </li>
                 );

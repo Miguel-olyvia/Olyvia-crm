@@ -46,7 +46,7 @@ function Problemas({ n }: { n: number }) {
 
 function Esqueleto({ feitos, total }: { feitos: number; total: number }) {
   return (
-    <div role="status" aria-label="A calcular a liga dos edifícios" className="space-y-2 border border-border p-4">
+    <div role="status" aria-label="A calcular a liga dos edifícios" className="space-y-2 rounded-3xl bg-card p-5 shadow-cartao">
       <p className="text-sm text-muted-foreground">
         {total > 0 ? `A calcular a saúde dos edifícios: ${feitos} de ${total}.` : "A ler os edifícios…"}
       </p>
@@ -73,7 +73,7 @@ function Agir({ l, compacto = false }: { l: LinhaLiga; compacto?: boolean }) {
       </span>
       <Link
         to={ligacao(l)} aria-label={`Agir em ${l.nome}: ${l.sugestao.texto}`}
-        className="inline-flex min-h-11 shrink-0 items-center gap-1 border border-foreground px-3 text-sm font-semibold hover:bg-foreground hover:text-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="inline-flex min-h-11 shrink-0 items-center gap-1 bms-mola rounded-full bg-secondary text-secondary-foreground px-4 text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         Agir<ArrowRight className="h-4 w-4" aria-hidden="true" />
       </Link>
@@ -97,7 +97,7 @@ export function LigaEdificiosVista({ linhas: todas, empresas, isLoading, error, 
 
   return (
     <section aria-labelledby="titulo-liga" className="space-y-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-foreground pb-2">
+      <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
         <h2 id="titulo-liga" className="text-2xl font-semibold">Liga dos edifícios</h2>
         <Etiqueta>Os piores em cima, para agir</Etiqueta>
       </div>
@@ -117,8 +117,8 @@ export function LigaEdificiosVista({ linhas: todas, empresas, isLoading, error, 
                 <button
                   key={f} type="button" aria-pressed={faixa === f} onClick={() => setFaixa((x) => (x === f ? null : f))}
                   className={cn(
-                    "inline-flex min-h-11 items-center gap-2 border px-3 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    faixa === f ? "border-foreground bg-foreground text-background" : cn("bg-card hover:border-foreground", COR_FAIXA[f].borda),
+                    "inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-bold bms-mola focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    faixa === f ? "bg-primary text-primary-foreground" : "bg-card shadow-cartao",
                   )}
                 >
                   <IconeFaixa faixa={f} className={cn("h-4 w-4", faixa === f ? "" : COR_FAIXA[f].icone)} />
@@ -128,11 +128,11 @@ export function LigaEdificiosVista({ linhas: todas, empresas, isLoading, error, 
               ))}
             </div>
             {clientes.length > 1 ? (
-              <label className="ml-auto flex min-w-0 flex-col gap-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              <label className="ml-auto flex min-w-0 flex-col gap-1 text-[13px] font-semibold text-muted-foreground">
                 Cliente
                 <select
                   value={cliente ?? ""} onChange={(e) => setCliente(e.target.value || null)}
-                  className="min-h-11 max-w-full border border-border bg-background px-2 text-sm font-normal normal-case tracking-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-h-11 max-w-full rounded-full bg-card px-4 text-sm shadow-cartao font-normal normal-case tracking-normal text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="">Todos</option>
                   {clientes.map((c) => <option key={c} value={c}>{c}</option>)}
@@ -141,25 +141,25 @@ export function LigaEdificiosVista({ linhas: todas, empresas, isLoading, error, 
             ) : null}
           </div>
           {linhas.length === 0 ? (
-            <p role="status" className="border border-border p-4 text-sm text-muted-foreground">
+            <p role="status" className="rounded-3xl bg-card p-5 shadow-cartao text-sm text-muted-foreground">
               Nenhum edifício com este filtro.{" "}
               <button type="button" className="min-h-11 font-semibold text-foreground underline underline-offset-4" onClick={() => { setFaixa(null); setCliente(null); }}>Ver todos</button>
             </p>
           ) : null}
           {/* tablet e computador: tabela */}
-          <div className={cn("hidden border border-border", linhas.length && "md:block")}>
+          <div className={cn("hidden overflow-hidden rounded-3xl bg-card shadow-cartao", linhas.length && "md:block")}>
             <table className="w-full text-left text-sm">
               <caption className="sr-only">Edifícios pela saúde, do pior para o melhor</caption>
-              <thead className="border-b border-border bg-card">
+              <thead className="bg-[hsl(var(--cartao-dentro))]">
                 <tr>
                   {["#", "Edifício", "Cliente", "Saúde", "7 dias", "Problemas abertos", "O que mais sobe"].map((h) => (
-                    <th key={h} scope="col" className="px-3 py-3 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">{h}</th>
+                    <th key={h} scope="col" className="px-3 py-3 text-[13px] font-semibold text-muted-foreground">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {linhas.map((l) => (
-                  <tr key={l.id} className="border-b border-border last:border-b-0 hover:bg-card">
+                  <tr key={l.id} className="border-t border-border/50 hover:bg-muted/50">
                     <td className="px-3 py-2 font-mono text-xs tabular-nums text-muted-foreground">{l.posicao}</td>
                     <td className="px-3 py-2">
                       <Link to={ligacao(l)} className="inline-flex min-h-11 items-center font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -179,7 +179,7 @@ export function LigaEdificiosVista({ linhas: todas, empresas, isLoading, error, 
           {/* telemóvel: cartões empilhados */}
           <ol className="space-y-2 md:hidden">
             {linhas.map((l) => (
-              <li key={l.id} className="border border-border bg-card">
+              <li key={l.id} className="rounded-3xl bg-card shadow-cartao">
                 <Link to={ligacao(l)} className="flex min-h-11 flex-col gap-3 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <span className="flex items-start justify-between gap-3">
                     <span className="min-w-0">
@@ -189,12 +189,12 @@ export function LigaEdificiosVista({ linhas: todas, empresas, isLoading, error, 
                     </span>
                     <MedalhaSaude valor={l.valor} estrelas={l.estrelas} tamanho="pequena" />
                   </span>
-                  <span className="flex flex-wrap items-center gap-x-6 gap-y-1 border-t border-border pt-2 text-xs text-muted-foreground">
+                  <span className="flex flex-wrap items-center gap-x-6 gap-y-1 text-xs text-muted-foreground">
                     <span className="inline-flex items-center gap-2">7 dias <Tendencia valor={l.tendencia7d} /></span>
                     <span className="inline-flex items-center gap-2">Problemas abertos <Problemas n={l.problemasAbertos} /></span>
                   </span>
                 </Link>
-                {l.sugestao ? <div className="border-t border-border px-4 py-2"><Agir l={l} compacto /></div> : null}
+                {l.sugestao ? <div className="px-4 pb-4"><Agir l={l} compacto /></div> : null}
               </li>
             ))}
           </ol>
@@ -202,7 +202,7 @@ export function LigaEdificiosVista({ linhas: todas, empresas, isLoading, error, 
       )}
 
       {!isLoading && !error && (avisos.length > 0 || semCalculo.length > 0) ? (
-        <div role="status" className="space-y-1 border border-border bg-card p-3 text-sm leading-relaxed">
+        <div role="status" className="space-y-1 rounded-3xl bg-card shadow-cartao p-3 text-sm leading-relaxed">
           {avisos.map((a) => <p key={a}>{a}</p>)}
           {semCalculo.length > 0 ? (
             <p>
@@ -224,25 +224,25 @@ export function LigaEdificiosVista({ linhas: todas, empresas, isLoading, error, 
           ) : (
             <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {empresas.map((e) => (
-                <li key={e.empresaId} className="min-w-0 border border-border p-4">
+                <li key={e.empresaId} className="min-w-0 rounded-3xl bg-card p-5 shadow-cartao">
                   <p className="bms-titulo break-words text-lg font-semibold">{e.nome}</p>
-                  <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-border pt-3">
+                  <dl className="mt-3 grid grid-cols-3 gap-2">
                     <div className="min-w-0">
-                      <dt className="text-[10px] font-semibold uppercase leading-tight tracking-[0.14em] text-muted-foreground">A horas</dt>
+                      <dt className="text-xs leading-tight text-muted-foreground">A horas</dt>
                       <dd className="bms-titulo mt-1 text-xl font-semibold tabular-nums">
                         {e.percentagemAHoras == null ? "—" : `${e.percentagemAHoras} %`}
                       </dd>
-                      <dd className="text-[11px] text-muted-foreground">{`${e.aHoras} de ${e.devidas}`}</dd>
+                      <dd className="text-xs text-muted-foreground">{`${e.aHoras} de ${e.devidas}`}</dd>
                     </div>
                     <div className="min-w-0">
-                      <dt className="text-[10px] font-semibold uppercase leading-tight tracking-[0.14em] text-muted-foreground">Avaliação</dt>
+                      <dt className="text-xs leading-tight text-muted-foreground">Avaliação</dt>
                       <dd className="bms-titulo mt-1 text-xl font-semibold tabular-nums">
                         {e.avaliacaoMedia == null ? "—" : e.avaliacaoMedia.toLocaleString("pt-PT", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}
                       </dd>
                       {e.avaliacaoMedia != null ? <dd><EstrelasFixas n={e.avaliacaoMedia} tamanho="h-3 w-3" /></dd> : null}
                     </div>
                     <div className="min-w-0">
-                      <dt className="text-[10px] font-semibold uppercase leading-tight tracking-[0.14em] text-muted-foreground">Avaliações</dt>
+                      <dt className="text-xs leading-tight text-muted-foreground">Avaliações</dt>
                       <dd className="bms-titulo mt-1 text-xl font-semibold tabular-nums">{e.avaliacoes}</dd>
                     </div>
                   </dl>

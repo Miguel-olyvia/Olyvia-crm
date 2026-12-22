@@ -66,16 +66,15 @@ export function PaginaOverview() {
     <div className="lg:flex lg:items-start lg:gap-6">
       <div className={cn("min-w-0 flex-1 space-y-8", tec && "hidden lg:block")}>
         <Cabecalho
-          etiqueta="Overview · técnicos"
-          titulo="Overview"
-          descricao="O que cada técnico está a fazer agora e onde fez check-in. Atualiza sozinho de 30 em 30 segundos. Escolha um técnico para ver o ecrã desse técnico. Mais abaixo, a liga dos edifícios pela saúde."
+          titulo="Agora"
+          descricao="O que cada técnico está a fazer. Toca num para ver o ecrã dele."
         />
         {tecnicos.isLoading || qHoje.isLoading || qAbertas.isLoading || qAtrasadas.isLoading ? <Carregando /> : erro ? <ErroLeitura erro={erro} /> : grupos.length === 0 ? (
           <Vazio titulo="Sem técnicos." texto="Não há técnicos com a função de técnico nas empresas que esta conta vê." />
         ) : (
           grupos.map(([empresa, lista]) => (
             <section key={empresa} aria-label={empresa} className="space-y-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-foreground pb-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
                 <h2 className="text-2xl font-semibold">{empresa}</h2>
                 <Etiqueta>{`${lista.length} técnico${lista.length === 1 ? "" : "s"}`}</Etiqueta>
               </div>
@@ -94,12 +93,12 @@ export function PaginaOverview() {
                         aria-pressed={ativo}
                         onClick={() => escolher(t.pessoa_id)}
                         className={cn(
-                          "flex h-full min-h-11 w-full flex-col items-start gap-2 border bg-card p-4 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary",
-                          ativo ? "border-primary" : "border-border hover:border-foreground/40",
+                          "flex h-full min-h-11 w-full flex-col items-start gap-2 rounded-3xl bg-card p-4 text-left shadow-cartao bms-mola bms-levanta",
+                          ativo && "ring-[3px] ring-primary",
                         )}
                       >
                         <span className="w-full">
-                          <span className="block break-words font-semibold">{t.nome}</span>
+                          <span className="block break-words text-lg font-bold">{t.nome}</span>
                           <span className="block break-words text-sm text-muted-foreground">
                             {[t.empresa_nome, t.oficios.length ? t.oficios.join(", ") : null].filter(Boolean).join(" · ")}
                           </span>
@@ -132,7 +131,7 @@ export function PaginaOverview() {
                             <span className="text-muted-foreground">{deHoje.length ? "Sem mais tarefas hoje." : "Sem tarefas hoje."}</span>
                           )}
                         </span>
-                        <span className="flex w-full items-start gap-1.5 border-t border-border pt-2 text-sm text-muted-foreground">
+                        <span className="flex w-full items-start gap-1.5 pt-1 text-sm text-muted-foreground">
                           <MapPin className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                           <span className="break-words">
                             {ci?.checkin_em

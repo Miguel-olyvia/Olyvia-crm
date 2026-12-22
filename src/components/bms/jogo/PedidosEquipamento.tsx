@@ -32,7 +32,7 @@ export function PedidosEquipamento({ edificioId, ativos, aoMostrar, emFocoId = n
 
   if (pedidos.error) {
     return (
-      <p role="status" className="border border-warning/60 bg-card px-4 py-3 text-sm">
+      <p role="status" className="rounded-2xl bg-[hsl(var(--bms-sol))] text-[hsl(var(--bms-sol-t))] bg-card px-4 py-3 text-sm">
         Não foi possível ler os pedidos de equipamentos ({mensagemErro(pedidos.error)}).
       </p>
     );

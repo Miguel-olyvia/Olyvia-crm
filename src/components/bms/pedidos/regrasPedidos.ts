@@ -1,5 +1,5 @@
 // Regras puras dos Pedidos do cliente (especificação, secção 9). Sem React nem base de dados, para testar à parte.
-import { ESTADOS_PEDIDO, PASSAGENS_PEDIDO, type EstadoPedido, type Pedido, type TipoPedido } from "@/lib/bms/tiposOperacao";
+import { ESTADOS_PEDIDO, type EstadoPedido, type Pedido, type TipoPedido } from "@/lib/bms/tiposOperacao";
 import { numeroOuNulo } from "@/lib/bms/tipos";
 
 export const nomeEstadoPedido = (e: EstadoPedido): string => ESTADOS_PEDIDO.find((x) => x.id === e)?.nome ?? e;
@@ -22,95 +22,77 @@ export function textoRespostaProposta(p: Pick<Pedido, "respondido_em" | "respost
 
 export const estaFechado = (e: EstadoPedido): boolean => ESTADOS_PEDIDO.find((x) => x.id === e)?.fechado ?? false;
 
-// ---------------------------------------------------------------------------------------------------------------- ações por estado
+// ---------------------------------------------------------------------------------------------------------------- o passo seguinte
+// 22/12/2026: a equipa vê três passos (novo, proposta, tarefa) e decide uma vez. A base continua a exigir as passagens de
+// PASSAGENS_PEDIDO uma a uma: cada opção leva o seu `caminho`, que a app percorre sozinha.
 
-export type IdAcao =
-  | "analisar" | "recusar" | "incluido" | "orcamentar" | "enviar_proposta" | "cliente_aceitou" | "cliente_recusou" | "criar_tarefa";
-export interface AcaoPedido {
-  id: IdAcao;
+export type IdOpcao = "marcar" | "propor" | "aceitou" | "recusar";
+export interface OpcaoPedido {
+  id: IdOpcao;
   rotulo: string;
-  /** O estado para onde o pedido passa (sempre uma passagem de PASSAGENS_PEDIDO). */
-  destino: EstadoPedido;
-  /** O que a ação pede antes de gravar. */
-  pede: "nada" | "motivo" | "valor" | "destino_aceite" | "tarefa";
-  /** A ação principal do estado (a que o botão principal destaca). */
+  /** Os estados por onde passa, pela ordem. «tarefa_criada» faz-se pela função da base. */
+  caminho: readonly EstadoPedido[];
   principal: boolean;
 }
 
-const ACOES: Record<EstadoPedido, readonly AcaoPedido[]> = {
-  recebido: [
-    { id: "analisar", rotulo: "Começar a analisar", destino: "em_analise", pede: "nada", principal: true },
-    { id: "recusar", rotulo: "Recusar", destino: "recusado", pede: "motivo", principal: false },
-  ],
-  em_analise: [
-    { id: "incluido", rotulo: "Está incluído no contrato", destino: "incluido", pede: "nada", principal: false },
-    { id: "orcamentar", rotulo: "Orçamentar", destino: "a_orcamentar", pede: "nada", principal: false },
-    { id: "recusar", rotulo: "Recusar", destino: "recusado", pede: "motivo", principal: false },
-  ],
-  a_orcamentar: [
-    { id: "enviar_proposta", rotulo: "Enviar proposta", destino: "proposta_enviada", pede: "valor", principal: true },
-    { id: "recusar", rotulo: "Recusar", destino: "recusado", pede: "motivo", principal: false },
-  ],
-  proposta_enviada: [
-    { id: "cliente_aceitou", rotulo: "O cliente aceitou", destino: "aceite", pede: "destino_aceite", principal: true },
-    { id: "cliente_recusou", rotulo: "O cliente recusou", destino: "recusado", pede: "motivo", principal: false },
-  ],
-  incluido: [{ id: "criar_tarefa", rotulo: "Criar a tarefa", destino: "tarefa_criada", pede: "tarefa", principal: true }],
-  aceite: [{ id: "criar_tarefa", rotulo: "Criar a tarefa", destino: "tarefa_criada", pede: "tarefa", principal: true }],
-  recusado: [],
-  tarefa_criada: [],
-};
-
-/** Só as ações que PASSAGENS_PEDIDO permite a partir do estado atual. */
-export function acoesDoEstado(estado: EstadoPedido): AcaoPedido[] {
-  return ACOES[estado].filter((a) => PASSAGENS_PEDIDO[estado].includes(a.destino));
+/**
+ * O que se pode fazer a um pedido agora. `incluido`: o ativo do pedido está na avença (null: não se sabe ou não há ativo).
+ * A opção principal é marcar a tarefa, exceto quando o ativo está fora da avença ou o cliente pede uma rotina nova: aí é a proposta.
+ */
+export function opcoesDoPedido(p: Pick<Pedido, "tipo" | "estado">, incluido: boolean | null): OpcaoPedido[] {
+  const recusar = (rotulo = "Recusar"): OpcaoPedido => ({ id: "recusar", rotulo, caminho: ["recusado"], principal: false });
+  switch (p.estado) {
+    case "recebido":
+    case "em_analise": {
+      const antes: EstadoPedido[] = p.estado === "recebido" ? ["em_analise"] : [];
+      const proposta = incluido === false || (incluido === null && p.tipo === "rotina_nova");
+      const opcoes: OpcaoPedido[] = [
+        { id: "marcar", rotulo: "Marcar a tarefa", caminho: [...antes, "incluido", "tarefa_criada"], principal: !proposta },
+        { id: "propor", rotulo: "Fazer proposta", caminho: [...antes, "a_orcamentar", "proposta_enviada"], principal: proposta },
+      ];
+      return [...opcoes.sort((x, y) => Number(y.principal) - Number(x.principal)), recusar()];
+    }
+    case "a_orcamentar":
+      return [{ id: "propor", rotulo: "Enviar a proposta", caminho: ["proposta_enviada"], principal: true }, recusar()];
+    case "proposta_enviada":
+      return [{ id: "aceitou", rotulo: "O cliente aceitou", caminho: ["aceite", "tarefa_criada"], principal: true }, recusar("O cliente recusou")];
+    case "incluido":
+    case "aceite":
+      return [{ id: "marcar", rotulo: "Marcar a tarefa", caminho: ["tarefa_criada"], principal: true }];
+    default:
+      return [];
+  }
 }
 
-/**
- * Em análise: a ação a sugerir. Uma avaria num ativo incluído no contrato não passa pelo comercial (secção 9, critérios).
- * Devolve a ação sugerida e o texto que a explica; `null` quando não há nada a sugerir.
- */
-export function sugestaoEmAnalise(p: Pick<Pedido, "tipo" | "estado" | "ativo_id">, ativoIncluidoNoContrato: boolean | null): { acao: IdAcao; texto: string } | null {
-  if (p.estado !== "em_analise" || p.tipo !== "avaria" || !p.ativo_id || ativoIncluidoNoContrato == null) return null;
-  return ativoIncluidoNoContrato
-    ? { acao: "incluido", texto: "Este ativo está incluído no contrato. A avaria não passa pelo comercial: segue para atribuir técnico." }
-    : { acao: "orcamentar", texto: "Este ativo não está incluído no contrato. O comercial orçamenta e segue o caminho da proposta." };
+/** Porque é que a app sugere um dos dois caminhos num pedido novo; `null` quando não há nada a dizer. */
+export function razaoDaSugestao(p: Pick<Pedido, "estado">, incluido: boolean | null): string | null {
+  if ((p.estado !== "recebido" && p.estado !== "em_analise") || incluido == null) return null;
+  return incluido ? "Este ativo está na avença: é só marcar." : "Este ativo não está na avença: precisa de proposta.";
+}
+
+/** De quem é a vez: da equipa, do cliente (tem a proposta) ou de ninguém. */
+export function vezDoPedido(e: EstadoPedido): "nossa" | "cliente" | "fechado" {
+  return estaFechado(e) ? "fechado" : e === "proposta_enviada" ? "cliente" : "nossa";
 }
 
 // ---------------------------------------------------------------------------------------------------------------- o caminho
 
 export interface PassoCaminho {
-  id: EstadoPedido;
+  id: "novo" | "proposta" | "tarefa" | "recusado";
   nome: string;
   situacao: "feito" | "atual" | "por_fazer";
 }
 
-/** Os passos da secção 9.3 em linha, até ao estado atual e os que faltam pelo ramo em que o pedido vai. */
+/** Os três passos de um pedido. Quem está na avença salta a proposta. */
 export function caminhoDoPedido(p: Pick<Pedido, "estado" | "valor_proposto" | "destino">): PassoCaminho[] {
-  const orcamentado = p.valor_proposto != null || p.destino != null;
-  let ids: EstadoPedido[];
-  switch (p.estado) {
-    case "recebido":
-    case "em_analise":
-      ids = ["recebido", "em_analise", "tarefa_criada"];
-      break;
-    case "incluido":
-      ids = ["recebido", "em_analise", "incluido", "tarefa_criada"];
-      break;
-    case "a_orcamentar":
-    case "proposta_enviada":
-    case "aceite":
-      ids = ["recebido", "em_analise", "a_orcamentar", "proposta_enviada", "aceite", "tarefa_criada"];
-      break;
-    case "recusado":
-      ids = orcamentado ? ["recebido", "em_analise", "a_orcamentar", "proposta_enviada", "recusado"] : ["recebido", "em_analise", "recusado"];
-      break;
-    case "tarefa_criada":
-      ids = orcamentado ? ["recebido", "em_analise", "a_orcamentar", "proposta_enviada", "aceite", "tarefa_criada"] : ["recebido", "em_analise", "incluido", "tarefa_criada"];
-      break;
-  }
-  const atual = ids.indexOf(p.estado);
-  return ids.map((id, i) => ({ id, nome: nomeEstadoPedido(id), situacao: i < atual ? "feito" : i === atual ? "atual" : "por_fazer" }));
+  const comProposta = p.valor_proposto != null || p.destino != null || ["a_orcamentar", "proposta_enviada", "aceite"].includes(p.estado);
+  const novo = p.estado === "recebido" || p.estado === "em_analise";
+  const passo = (id: PassoCaminho["id"], nome: string, situacao: PassoCaminho["situacao"]): PassoCaminho => ({ id, nome, situacao });
+  const passos = [passo("novo", "Novo", novo ? "atual" : "feito")];
+  if (comProposta) passos.push(passo("proposta", "Proposta", p.estado === "a_orcamentar" || p.estado === "proposta_enviada" ? "atual" : "feito"));
+  if (p.estado === "recusado") passos.push(passo("recusado", "Recusado", "atual"));
+  else passos.push(passo("tarefa", "Tarefa", p.estado === "tarefa_criada" ? "feito" : p.estado === "incluido" || p.estado === "aceite" ? "atual" : "por_fazer"));
+  return passos;
 }
 
 // ---------------------------------------------------------------------------------------------------------------- tempo
@@ -127,35 +109,6 @@ export function haQuantoTempo(iso: string, agora: Date = new Date()): string {
   const meses = Math.floor(dias / 30);
   if (meses < 24) return `há ${meses} meses`;
   return `há ${Math.floor(dias / 365)} anos`;
-}
-
-// ---------------------------------------------------------------------------------------------------------------- números e filtros
-
-export interface ContagemPedidos {
-  porTratar: number; // recebido e em análise
-  aOrcamentar: number;
-  aEsperaDoCliente: number; // proposta enviada
-  prontosParaTarefa: number; // incluído e aceite
-}
-
-export function contagensPedidos(pedidos: readonly Pick<Pedido, "estado">[]): ContagemPedidos {
-  const c: ContagemPedidos = { porTratar: 0, aOrcamentar: 0, aEsperaDoCliente: 0, prontosParaTarefa: 0 };
-  for (const { estado } of pedidos) {
-    if (estado === "recebido" || estado === "em_analise") c.porTratar += 1;
-    else if (estado === "a_orcamentar") c.aOrcamentar += 1;
-    else if (estado === "proposta_enviada") c.aEsperaDoCliente += 1;
-    else if (estado === "incluido" || estado === "aceite") c.prontosParaTarefa += 1;
-  }
-  return c;
-}
-
-export type FiltroEstadoPedido = "abertos" | "todos" | EstadoPedido;
-
-export function filtrarPedidos<T extends Pick<Pedido, "estado" | "tipo">>(pedidos: readonly T[], estado: FiltroEstadoPedido, tipo: TipoPedido | "todos"): T[] {
-  return pedidos.filter((p) => {
-    if (estado === "abertos" ? estaFechado(p.estado) : estado !== "todos" && p.estado !== estado) return false;
-    return tipo === "todos" || p.tipo === tipo;
-  });
 }
 
 // ---------------------------------------------------------------------------------------------------------------- formulários

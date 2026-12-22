@@ -4,10 +4,10 @@
 // Ficam de fora nesta versão: documentos, faturas, chat com a IA e relatório mensal.
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { mensagemErro, useEscopoBms } from "@/hooks/bms/useBms";
 import { usePortalAtivos, usePortalCliente, usePortalContratos, usePortalEdificios, usePortalPedidos, usePortalRotinas } from "@/hooks/bms/usePortalBms";
-import { Cabecalho, Carregando, Dados, ErroLeitura, Etiqueta, Vazio } from "../pecas";
+import { Cabecalho, Carregando, Dados, ErroLeitura, Etiqueta, Separadores, Vazio } from "../pecas";
 import { DialogoAvaria, DialogoPedidoPortal } from "./DialogosPortal";
 import { PedidosPortal } from "./PedidosPortal";
 import { SeparadorAvenca } from "./SeparadorAvenca";
@@ -22,9 +22,9 @@ export function PaginaPortalCliente({ clienteId }: { clienteId: string }) {
 
   return (
     <div className="min-h-[100dvh] bg-background">
-      <div role="note" className="border-b sm:sticky sm:top-0 sm:z-30 border-primary/40 bg-background">
-        <div className="mx-auto flex max-w-5xl flex-col gap-1 bg-primary/5 px-4 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-          <p className="text-sm text-primary">
+      <div role="note" className="bg-secondary text-secondary-foreground sm:sticky sm:top-0 sm:z-30">
+        <div className="mx-auto flex max-w-5xl flex-col gap-1 px-4 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <p className="text-sm">
             Está a ver o portal como o cliente {nome} o vê. O que fizer aqui fica gravado e marcado como pré-visualização.
           </p>
           <Link to={`/bmg/clientes/${clienteId}`} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-primary underline-offset-4 hover:underline">
@@ -84,20 +84,10 @@ function Portal({ cliente }: { cliente: ClientePortal }) {
 
   return (
     <div className="space-y-6">
-      <Cabecalho etiqueta="Portal do cliente" titulo={cliente.nome} />
+      <Cabecalho etiqueta="Olá," titulo={cliente.nome} />
 
       <Tabs value={endereco.separador} onValueChange={(v) => endereco.irParaSeparador(lerSeparador(v))}>
-        <TabsList className="h-auto w-full justify-start gap-0 overflow-x-auto rounded-none border-b border-border bg-transparent p-0">
-          {SEPARADORES_PORTAL.map((s) => (
-            <TabsTrigger
-              key={s.id}
-              value={s.id}
-              className="min-h-11 shrink-0 rounded-none border-b-2 border-transparent px-3 text-xs font-semibold uppercase tracking-[0.14em] data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none sm:px-4"
-            >
-              {s.nome}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <Separadores valor={endereco.separador} itens={SEPARADORES_PORTAL.map((x) => ({ v: x.id, t: x.nome }))} />
 
         <TabsContent value="edificios" className="mt-6">
           <SeparadorEdificios edificios={edificiosL} ativos={ativosL} endereco={endereco} />

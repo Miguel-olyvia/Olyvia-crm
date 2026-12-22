@@ -2,49 +2,56 @@ import { describe, expect, it } from "vitest";
 import { PASSAGENS_PEDIDO, type EstadoPedido } from "@/lib/bms/tiposOperacao";
 import {
   textoOrigemPedido, textoRespostaProposta,
-  acoesDoEstado, caminhoDoPedido, contagensPedidos, filtrarPedidos, haQuantoTempo, inicioIso, lerValorEuros, sugestaoEmAnalise, sugestaoInicio,
+  caminhoDoPedido, haQuantoTempo, inicioIso, lerValorEuros, opcoesDoPedido, razaoDaSugestao, sugestaoInicio, vezDoPedido,
   validarMotivo, validarNovoPedido, validarTarefa, validarValor,
 } from "./regrasPedidos";
 
 const ESTADOS = Object.keys(PASSAGENS_PEDIDO) as EstadoPedido[];
 
-describe("acoesDoEstado", () => {
-  it("só oferece passagens permitidas e cobre todas as ações previstas", () => {
-    for (const e of ESTADOS) for (const a of acoesDoEstado(e)) expect(PASSAGENS_PEDIDO[e]).toContain(a.destino);
-    expect(acoesDoEstado("recebido").map((a) => a.id)).toEqual(["analisar", "recusar"]);
-    expect(acoesDoEstado("em_analise").map((a) => a.id)).toEqual(["incluido", "orcamentar", "recusar"]);
-    expect(acoesDoEstado("a_orcamentar").map((a) => a.id)).toEqual(["enviar_proposta", "recusar"]);
-    expect(acoesDoEstado("proposta_enviada").map((a) => a.id)).toEqual(["cliente_aceitou", "cliente_recusou"]);
-    expect(acoesDoEstado("incluido").map((a) => a.id)).toEqual(["criar_tarefa"]);
-    expect(acoesDoEstado("aceite").map((a) => a.id)).toEqual(["criar_tarefa"]);
+describe("opcoesDoPedido", () => {
+  const p = (estado: EstadoPedido, tipo: "avaria" | "rotina_nova" | "servico_pontual" = "avaria") => ({ estado, tipo });
+  it("cada opção só percorre passagens que a base permite", () => {
+    for (const e of ESTADOS) for (const inc of [true, false, null]) for (const o of opcoesDoPedido(p(e), inc)) {
+      let atual = e;
+      for (const seguinte of o.caminho) { expect(PASSAGENS_PEDIDO[atual]).toContain(seguinte); atual = seguinte; }
+    }
   });
-  it("estados fechados não têm ações", () => {
-    expect(acoesDoEstado("recusado")).toEqual([]);
-    expect(acoesDoEstado("tarefa_criada")).toEqual([]);
+  it("há sempre uma só opção principal, e vem primeiro; os fechados não têm opções", () => {
+    for (const e of ESTADOS) for (const inc of [true, false, null]) {
+      const o = opcoesDoPedido(p(e), inc);
+      if (e === "recusado" || e === "tarefa_criada") expect(o).toEqual([]);
+      else { expect(o.filter((x) => x.principal)).toHaveLength(1); expect(o[0]!.principal).toBe(true); }
+    }
+  });
+  it("na avença marca-se; fora dela, ou numa rotina nova, propõe-se", () => {
+    expect(opcoesDoPedido(p("recebido"), true)[0]!.id).toBe("marcar");
+    expect(opcoesDoPedido(p("recebido"), null)[0]!.id).toBe("marcar");
+    expect(opcoesDoPedido(p("em_analise"), false)[0]!.id).toBe("propor");
+    expect(opcoesDoPedido(p("recebido", "rotina_nova"), null)[0]!.id).toBe("propor");
+  });
+  it("de recebido até à tarefa num só gesto", () => {
+    expect(opcoesDoPedido(p("recebido"), true)[0]!.caminho).toEqual(["em_analise", "incluido", "tarefa_criada"]);
+    expect(opcoesDoPedido(p("proposta_enviada"), null)[0]!.caminho).toEqual(["aceite", "tarefa_criada"]);
+  });
+  it("explica a sugestão só nos pedidos novos com ativo conhecido", () => {
+    expect(razaoDaSugestao(p("recebido"), true)).toMatch(/avença/);
+    expect(razaoDaSugestao(p("recebido"), null)).toBeNull();
+    expect(razaoDaSugestao(p("a_orcamentar"), false)).toBeNull();
   });
 });
 
-describe("sugestaoEmAnalise", () => {
-  const base = { tipo: "avaria" as const, estado: "em_analise" as const, ativo_id: "a1" };
-  it("avaria em ativo incluído sugere «incluído»", () => expect(sugestaoEmAnalise(base, true)?.acao).toBe("incluido"));
-  it("avaria em ativo não incluído sugere orçamentar", () => expect(sugestaoEmAnalise(base, false)?.acao).toBe("orcamentar"));
-  it("sem ativo, sem dados ou fora de avaria não sugere", () => {
-    expect(sugestaoEmAnalise({ ...base, ativo_id: null }, true)).toBeNull();
-    expect(sugestaoEmAnalise(base, null)).toBeNull();
-    expect(sugestaoEmAnalise({ ...base, tipo: "rotina_nova" }, true)).toBeNull();
-    expect(sugestaoEmAnalise({ ...base, estado: "recebido" }, true)).toBeNull();
+describe("caminhoDoPedido e a vez", () => {
+  const c = (estado: EstadoPedido, valor_proposto: number | null = null) => caminhoDoPedido({ estado, valor_proposto, destino: null });
+  it("mostra novo e tarefa, com a proposta pelo meio só quando há proposta", () => {
+    expect(c("recebido").map((x) => `${x.id}:${x.situacao}`)).toEqual(["novo:atual", "tarefa:por_fazer"]);
+    expect(c("a_orcamentar").map((x) => `${x.id}:${x.situacao}`)).toEqual(["novo:feito", "proposta:atual", "tarefa:por_fazer"]);
+    expect(c("tarefa_criada").map((x) => x.id)).toEqual(["novo", "tarefa"]);
+    expect(c("tarefa_criada", 100).map((x) => x.situacao)).toEqual(["feito", "feito", "feito"]);
+    expect(c("recusado", 100).slice(-1)[0]).toMatchObject({ id: "recusado", situacao: "atual" });
   });
-});
-
-describe("caminhoDoPedido", () => {
-  it("marca feito, atual e por fazer", () => {
-    const c = caminhoDoPedido({ estado: "a_orcamentar", valor_proposto: null, destino: null });
-    expect(c.map((p) => p.situacao)).toEqual(["feito", "feito", "atual", "por_fazer", "por_fazer", "por_fazer"]);
-  });
-  it("recusado acaba no recusado; incluído salta o orçamento", () => {
-    expect(caminhoDoPedido({ estado: "recusado", valor_proposto: null, destino: null }).at(-1)).toMatchObject({ id: "recusado", situacao: "atual" });
-    expect(caminhoDoPedido({ estado: "tarefa_criada", valor_proposto: null, destino: null }).map((p) => p.id)).toEqual(["recebido", "em_analise", "incluido", "tarefa_criada"]);
-    expect(caminhoDoPedido({ estado: "tarefa_criada", valor_proposto: 100, destino: "fatura" }).map((p) => p.id)).toContain("aceite");
+  it("diz de quem é a vez", () => {
+    expect(ESTADOS.filter((e) => vezDoPedido(e) === "cliente")).toEqual(["proposta_enviada"]);
+    expect(ESTADOS.filter((e) => vezDoPedido(e) === "fechado")).toEqual(["recusado", "tarefa_criada"]);
   });
 });
 
@@ -57,19 +64,6 @@ describe("haQuantoTempo", () => {
     expect(haQuantoTempo("2026-11-27T08:00:00Z", agora)).toBe("há 3 semanas");
     expect(haQuantoTempo("2026-09-18T08:00:00Z", agora)).toBe("há 3 meses");
     expect(haQuantoTempo("2027-01-01T00:00:00Z", agora)).toBe("hoje");
-  });
-});
-
-describe("contagens e filtros", () => {
-  const ps = ESTADOS.map((estado) => ({ estado, tipo: "avaria" as const }));
-  it("conta por grupos do topo", () => {
-    expect(contagensPedidos(ps)).toEqual({ porTratar: 2, aOrcamentar: 1, aEsperaDoCliente: 1, prontosParaTarefa: 2 });
-  });
-  it("abertos exclui os fechados; filtra por estado e tipo", () => {
-    expect(filtrarPedidos(ps, "abertos", "todos")).toHaveLength(6);
-    expect(filtrarPedidos(ps, "todos", "todos")).toHaveLength(8);
-    expect(filtrarPedidos(ps, "recusado", "todos")).toHaveLength(1);
-    expect(filtrarPedidos(ps, "todos", "rotina_nova")).toHaveLength(0);
   });
 });
 

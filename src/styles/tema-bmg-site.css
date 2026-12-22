@@ -1,92 +1,187 @@
 /* =========================================================================================================================
-   BMLar Beta (16/12/2026): a estética do site oficial da BMG (https://bmg-services.pt/pt/), igual nas quatro empresas
-   (especificação «Grupo BMG 4 empresas», secção 19). Só com a classe `tema-bmg-site` no <html>, posta por useTemaEmpresa quando a
-   empresa ativa tem o módulo bmg_estetica ligado (hoje só as empresas do BMLar Beta). Assenta no tema-bmg.css e muda:
-   - cantos retos em todo o lado (raio 0), exceto o que é redondo de propósito (avatares, pontos: .rounded-full);
-   - sem sombras nem vidro desfocado;
-   - linhas de 1 px #D9D9D9 em fundo claro;
-   - cores do site: tinta #000, osso #F5F0E8, papel #FFF, azul #4462FF, azul claro #8C9DFF;
-   - títulos em Jost 600 com espaçamento ligeiramente negativo; texto em Mulish 400.
+   BMG Services e as suas empresas (22/12/2026): a estética redonda. Substitui os cantos retos e as linhas do site da BMG, a pedido
+   do Rúben. Só com a classe `tema-bmg-site` no <html>, posta por useTemaEmpresa quando a empresa ativa tem o módulo bmg_estetica.
+   Assenta no tema-bmg.css. As cores continuam a ser as da marca (osso, azul #4462FF, Jost e Mulish); muda a forma:
+   - tudo redondo: cartões 28 px, campos 18 px, botões em pastilha;
+   - superfícies brancas com sombra suave, nunca contornos;
+   - um tom macio por serviço (limpeza menta, manutenção pêssego, front desk lilás);
+   - movimento curto com mola ao tocar, ao entrar e ao abrir uma janela. Com «reduzir movimento» nada se mexe.
    ========================================================================================================================= */
 
 html.tema-bmg.tema-bmg-site {
-  --background: 38 45% 94%; /* osso #F5F0E8 */
-  --foreground: 0 0% 0%;
+  --background: 38 56% 95%;
+  --foreground: 234 36% 14%;
   --card: 0 0% 100%;
-  --card-foreground: 0 0% 0%;
+  --card-foreground: 234 36% 14%;
   --popover: 0 0% 100%;
-  --popover-foreground: 0 0% 0%;
+  --popover-foreground: 234 36% 14%;
   --primary: 230 100% 63%; /* azul BMG #4462FF */
   --primary-foreground: 0 0% 100%;
-  --secondary: 0 0% 0%;
-  --secondary-foreground: 0 0% 100%;
-  --muted: 38 30% 90%;
-  --muted-foreground: 0 0% 30%;
-  --accent: 38 35% 90%;
-  --accent-foreground: 0 0% 0%;
-  --border: 0 0% 85%; /* #D9D9D9 */
-  --input: 0 0% 78%;
+  --secondary: 230 100% 95%;
+  --secondary-foreground: 230 63% 40%;
+  --muted: 38 40% 92%;
+  --muted-foreground: 234 14% 36%;
+  --accent: 230 100% 97%;
+  --accent-foreground: 234 36% 14%;
+  --border: 36 28% 88%;
+  --input: 36 22% 82%;
   --ring: 230 100% 63%;
-  --radius: 0rem;
-  --sidebar-background: 0 0% 0%;
-  --sidebar-foreground: 0 0% 100%;
+  --radius: 1.125rem;
+  --sidebar-background: 234 40% 14%;
+  --sidebar-foreground: 230 40% 96%;
   --sidebar-primary: 230 100% 63%;
-  --sidebar-accent: 0 0% 10%;
+  --sidebar-accent: 233 32% 23%;
   --sidebar-accent-foreground: 0 0% 100%;
-  --sidebar-border: 0 0% 18%;
-  --sidebar-ring: 231 100% 77%; /* azul claro #8C9DFF */
-  /* têm de ser imagens (as páginas usam bg-[image:var(--gradient-primary)]): um gradiente liso, da mesma cor */
-  --gradient-primary: linear-gradient(#4462ff, #4462ff);
-  --gradient-accent: linear-gradient(#4462ff, #4462ff);
-  --shadow-sm: none;
-  --shadow-md: none;
-  --shadow-lg: none;
-  --sombra-cartao: none;
-  --pagina: 38 45% 94%;
-  --cartao-dentro: 0 0% 100%;
-  --botao-suave: 38 30% 90%;
-  --botao-suave-hover: 38 30% 85%;
+  --sidebar-border: 233 30% 21%;
+  --sidebar-ring: 231 100% 77%;
+  --shadow-sm: 0 1px 2px rgba(34, 38, 90, 0.05), 0 6px 18px -8px rgba(34, 38, 90, 0.14);
+  --shadow-md: 0 2px 4px rgba(34, 38, 90, 0.05), 0 16px 36px -14px rgba(34, 38, 90, 0.22);
+  --shadow-lg: 0 4px 10px rgba(34, 38, 90, 0.06), 0 34px 70px -24px rgba(34, 38, 90, 0.34);
+  --sombra-cartao: 0 1px 2px rgba(34, 38, 90, 0.04), 0 12px 32px -16px rgba(34, 38, 90, 0.2);
+  --pagina: 38 56% 95%;
+  --cartao-dentro: 38 50% 97%;
+  --botao-suave: 38 36% 91%;
+  --botao-suave-hover: 38 34% 87%;
+  /* os tons macios: fundo e texto (contraste do texto acima de 5:1) */
+  --bms-menta: 150 52% 90%;
+  --bms-menta-t: 158 70% 22%;
+  --bms-pessego: 24 100% 91%;
+  --bms-pessego-t: 20 78% 32%;
+  --bms-lilas: 258 100% 95%;
+  --bms-lilas-t: 258 52% 42%;
+  --bms-rosa: 343 90% 94%;
+  --bms-rosa-t: 343 72% 38%;
+  --bms-sol: 44 100% 87%;
+  --bms-sol-t: 32 90% 26%;
+  --bms-mola: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --bms-suave: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Cantos retos e sem sombras: tudo, menos o que é redondo de propósito. */
-html.tema-bmg-site *:not(.rounded-full):not(.rounded-full *) {
-  border-radius: 0 !important;
-}
-html.tema-bmg-site *,
-html.tema-bmg-site *::before,
-html.tema-bmg-site *::after {
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-}
-/* O anel de foco continua visível (acessibilidade): contorno azul em vez da sombra. */
-html.tema-bmg-site :focus-visible {
-  outline: 2px solid #4462ff !important;
-  outline-offset: 2px;
+html.tema-bmg.tema-bmg-site.dark {
+  --background: 234 34% 9%;
+  --foreground: 230 40% 96%;
+  --card: 234 28% 14%;
+  --card-foreground: 230 40% 96%;
+  --popover: 234 28% 14%;
+  --popover-foreground: 230 40% 96%;
+  --secondary: 232 40% 24%;
+  --secondary-foreground: 230 100% 90%;
+  --muted: 234 24% 19%;
+  --muted-foreground: 230 18% 74%;
+  --accent: 233 28% 20%;
+  --accent-foreground: 230 40% 96%;
+  --border: 234 20% 24%;
+  --input: 234 18% 32%;
+  --pagina: 234 34% 9%;
+  --cartao-dentro: 234 26% 18%;
+  --botao-suave: 234 24% 22%;
+  --botao-suave-hover: 234 24% 27%;
+  --bms-menta: 158 40% 20%;
+  --bms-menta-t: 150 60% 82%;
+  --bms-pessego: 20 44% 22%;
+  --bms-pessego-t: 26 100% 84%;
+  --bms-lilas: 258 34% 26%;
+  --bms-lilas-t: 258 100% 90%;
+  --bms-rosa: 343 40% 24%;
+  --bms-rosa-t: 343 100% 88%;
+  --bms-sol: 36 50% 20%;
+  --bms-sol-t: 44 100% 80%;
 }
 
-/* Letras do site */
+/* Letras */
 html.tema-bmg-site body {
   font-family: "Mulish", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-weight: 400;
 }
 html.tema-bmg-site :is(h1, h2, h3, h4, .bms-titulo) {
   font-family: "Jost", "Mulish", ui-sans-serif, system-ui, sans-serif;
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
 }
 .bms-titulo {
   font-family: "Jost", "Mulish", ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Botão principal liso (sem gradiente nem brilho) */
+/* O anel de foco vê-se sempre */
+html.tema-bmg-site :focus-visible {
+  outline: 3px solid hsl(230 100% 63% / 0.55);
+  outline-offset: 2px;
+}
+
+/* O botão principal, em toda a app destas empresas: pastilha azul lisa */
 html.tema-bmg-site :is(button, a).bg-primary {
-  background: #4462ff;
+  background-color: #4462ff;
   background-image: none;
 }
 html.tema-bmg-site :is(button, a).bg-primary:hover {
-  background: #2f4be0;
+  background-color: #3450e6;
 }
 
+/* O véu das janelas: tinta macia e desfocada em vez de preto */
+html.tema-bmg-site .fixed.inset-0.bg-black\/80 {
+  background-color: rgba(23, 26, 48, 0.42);
+  backdrop-filter: blur(6px);
+}
+
+/* ---------- movimento ---------- */
+@keyframes bms-entra {
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
+}
+@keyframes bms-janela {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 22px)) scale(0.94); }
+}
+@keyframes bms-folha {
+  from { transform: translateY(100%); }
+}
+@keyframes bms-pisca {
+  0%, 94%, 100% { transform: scaleY(1); }
+  97% { transform: scaleY(0.1); }
+}
+@keyframes bms-acena {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-4deg) translateY(-2px); }
+  70% { transform: rotate(4deg) translateY(-1px); }
+}
+
+/* Ao tocar encolhe um pouco e volta com mola. `scale` é à parte de `transform`: não estraga outras animações. */
+.bms-mola {
+  transition: scale 0.35s var(--bms-mola, ease), translate 0.35s var(--bms-suave, ease), background-color 0.2s, color 0.2s, box-shadow 0.25s, opacity 0.2s;
+}
+.bms-mola:active:not(:disabled) {
+  scale: 0.96;
+  transition-duration: 0.08s;
+}
+@media (hover: hover) {
+  .bms-levanta:hover {
+    translate: 0 -3px;
+    box-shadow: var(--shadow-md);
+  }
+}
+.bms-pisca {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bms-desliza { transition: transform 0.45s var(--bms-suave, ease), width 0.45s var(--bms-suave, ease); }
+  .bms-entra { animation: bms-entra 0.5s var(--bms-suave, ease) backwards; animation-delay: calc(min(var(--i, 0), 10) * 40ms); }
+  .bms-pisca { animation: bms-pisca 5.5s infinite; }
+  .group:hover .bms-acena, .bms-acena:hover { animation: bms-acena 0.7s var(--bms-suave, ease); transform-origin: 50% 100%; }
+  .bms-janela[data-state="open"] { animation: bms-folha 0.42s var(--bms-suave, ease) !important; }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 640px) {
+  .bms-janela[data-state="open"] { animation: bms-janela 0.42s var(--bms-mola, ease) !important; }
+}
 @media (prefers-reduced-motion: reduce) {
-  html.tema-bmg-site .bms-pagina * { transition: none !important; }
+  html.tema-bmg-site :is(.bms-pagina, .bms-janela) *, .bms-mola { transition: none !important; }
+}
+
+/* Os campos dentro das janelas e dos painéis: brancos e macios sobre o fundo; dentro de um cartão branco, ao contrário */
+html.tema-bmg-site :is(.bms-janela, .bms-painel) :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) {
+  background-color: hsl(var(--card));
+  border-color: transparent;
+  box-shadow: 0 1px 2px rgba(34, 38, 90, 0.06), 0 6px 16px -10px rgba(34, 38, 90, 0.22);
+}
+html.tema-bmg-site :is(.bms-janela, .bms-painel) .bg-card :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select, textarea) {
+  background-color: hsl(var(--cartao-dentro));
+  box-shadow: none;
 }

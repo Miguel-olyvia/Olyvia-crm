@@ -110,11 +110,46 @@ export function useMudarEstadoPedido() {
   }, "Pedido atualizado.");
 }
 
-/** Cria a tarefa do pedido (RPC): o pedido passa a «tarefa criada». Devolve o id da tarefa. */
-export function useCriarTarefaDoPedido() {
-  return useEscreverBms<{ pedidoId: string; inicio: string; duracaoMin: number }, string>(async ({ pedidoId, inicio, duracaoMin }) => {
-    const { data, error } = await dbBms.rpc("bmg_beta_pedido_criar_tarefa", { p_pedido: pedidoId, p_inicio: inicio, p_duracao_min: duracaoMin });
-    if (error) throw error;
-    return data as string;
-  }, "Tarefa criada.");
+export interface SeguirPedido {
+  pedidoId: string;
+  /** O estado que a pessoa viu: se entretanto mudou, nada se grava por cima. */
+  de: EstadoPedido;
+  caminho: readonly EstadoPedido[];
+  valor?: number;
+  destino?: "avenca" | "fatura";
+  motivo?: string;
+  tarefa?: { inicio: string; duracaoMin: number };
+}
+
+/**
+ * Leva um pedido por vários estados de seguida (a base exige-os um a um) e, se o caminho acabar em «tarefa_criada», cria a tarefa.
+ * Se falhar a meio, o pedido fica no último estado gravado e as opções continuam a partir daí. Devolve o id da tarefa, se a criou.
+ */
+export function useSeguirPedido() {
+  const qc = useQueryClient();
+  return useEscreverBms<SeguirPedido, string | null>(async ({ pedidoId, de, caminho, valor, destino, motivo, tarefa }, org) => {
+    try {
+      let atual = de;
+      for (const estado of caminho) {
+        if (estado === "tarefa_criada") {
+          if (!tarefa) throw new Error("Falta o dia e a hora da tarefa.");
+          const { data, error } = await dbBms.rpc("bmg_beta_pedido_criar_tarefa", { p_pedido: pedidoId, p_inicio: tarefa.inicio, p_duracao_min: tarefa.duracaoMin });
+          if (error) throw error;
+          return data as string;
+        }
+        const campos: Record<string, unknown> = { estado };
+        if (estado === "proposta_enviada") campos.valor_proposto = valor;
+        if (estado === "aceite") campos.destino = destino;
+        if (estado === "recusado") campos.motivo_recusa = motivo;
+        const { data, error } = await dbBms.from("bmg_beta_pedidos").update(campos).eq("id", pedidoId).eq("organization_id", org).eq("estado", atual).select("id").maybeSingle();
+        if (error) throw error;
+        if (!data) throw new Error(TEXTO_PEDIDO_MUDOU);
+        atual = estado;
+      }
+      return null;
+    } catch (e) {
+      await qc.invalidateQueries({ queryKey: [CHAVE_BMS, org] });
+      throw e;
+    }
+  }, (tarefaId) => (tarefaId ? "Tarefa marcada. Falta escolher o técnico." : "Pedido atualizado."));
 }

@@ -17,7 +17,7 @@ import {
 } from "./regrasSemana";
 import { tocar } from "./som";
 
-const TITULO_DE_PARTE = "text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground";
+const TITULO_DE_PARTE = "text-[13px] font-semibold text-muted-foreground";
 const chave = (edificioId: string) => `bmg-semana:${edificioId}`;
 
 function lerLocal(k: string): string | null {
@@ -106,9 +106,9 @@ export function SemanaDoEdificioVista({ edificioId, vista, ativos, aoVerNo3d, ao
   const feitosN = objetivos.filter((o) => o.feito).length;
 
   return (
-    <section aria-labelledby={tituloId} className={cn("min-w-0 border border-border bg-card", className)}>
+    <section aria-labelledby={tituloId} className={cn("min-w-0 rounded-3xl bg-card shadow-cartao", className)}>
       <Festa quando={quando} />
-      <div className="divide-y divide-border">
+      <div>
         {/* o topo: a semana, o que mudou e a sequência */}
         <div className="flex flex-col gap-4 p-4 sm:p-6 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0 space-y-2">
@@ -130,7 +130,7 @@ export function SemanaDoEdificioVista({ edificioId, vista, ativos, aoVerNo3d, ao
             ) : parcial ? <p className="text-sm text-muted-foreground">{parcial}</p> : null}
           </div>
           {equipa && foto ? (
-            <div className="flex shrink-0 items-center gap-3 border border-border px-3 py-2" role="group" aria-label="Progresso da semana">
+            <div className="flex shrink-0 items-center gap-3 rounded-2xl bg-[hsl(var(--bms-sol))] px-4 py-3" role="group" aria-label="Progresso da semana">
               <Flame className={cn("h-6 w-6 shrink-0", sequencia ? "text-primary" : "text-muted-foreground")} aria-hidden="true" />
               <div className="text-sm leading-tight">
                 <p className="font-semibold">{sequencia ? `${sequencia} ${sequencia === 1 ? "semana cumprida" : "semanas seguidas"}` : "Sem sequência ainda"}</p>
@@ -148,7 +148,7 @@ export function SemanaDoEdificioVista({ edificioId, vista, ativos, aoVerNo3d, ao
         {equipa && objetivos.length ? (
           <div className="space-y-3 p-4 sm:p-6">
             <h3 className={TITULO_DE_PARTE}>Os três desta semana</h3>
-            <ul className="border-t border-border">
+            <ul className="space-y-2">
               {objetivos.map((o) => <LinhaObjetivo key={o.id} o={o} aoVerNo3d={aoVerNo3d} aoTratar={aoTratar} nomes={ativos} />)}
             </ul>
           </div>
@@ -161,7 +161,7 @@ export function SemanaDoEdificioVista({ edificioId, vista, ativos, aoVerNo3d, ao
             {emDia ? <span className="text-xs text-muted-foreground">{emDia === 1 ? "1 prazo em dia" : `${emDia} prazos em dia`}</span> : null}
           </div>
           {porTratar.length ? (
-            <ul className="border-t border-border">
+            <ul className="space-y-2">
               {porTratar.slice(0, 8).map((p) => (
                 <LinhaPrazo key={p.id} p={p} agir={equipa ? aoTratar : aoVerNo3d} acao={equipa ? "Abrir a ficha" : "Ver no 3D"} />
               ))}
@@ -190,7 +190,7 @@ function LinhaObjetivo({ o, aoVerNo3d, aoTratar, nomes }: {
   const nome = alvo ? nomes.find((a) => a.id === alvo)?.nome : undefined;
   const pct = Math.round((o.feitos / Math.max(1, o.alvo)) * 100);
   return (
-    <li className="flex flex-col gap-2 border-b border-border py-3 sm:flex-row sm:items-center sm:gap-4">
+    <li className="flex flex-col gap-2 rounded-2xl bg-[hsl(var(--cartao-dentro))] px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
       <div className="flex min-w-0 flex-1 items-start gap-3">
         {o.feito
           ? <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
@@ -201,7 +201,7 @@ function LinhaObjetivo({ o, aoVerNo3d, aoTratar, nomes }: {
             <span className="sr-only">{o.feito ? ". Cumprido." : `. ${o.feitos} de ${o.alvo}.`}</span>
           </p>
           <div className="flex items-center gap-2" aria-hidden="true">
-            <span className="h-1.5 w-full max-w-48 bg-muted"><span className={cn("block h-full transition-[width] duration-700", o.feito ? "bg-emerald-500" : "bg-primary")} style={{ width: `${pct}%` }} /></span>
+            <span className="h-2 w-full max-w-48 overflow-hidden rounded-full bg-muted"><span className={cn("block h-full rounded-full transition-[width] duration-700", o.feito ? "bg-emerald-500" : "bg-primary")} style={{ width: `${pct}%` }} /></span>
             <span className="text-xs tabular-nums text-muted-foreground">{`${o.feitos} de ${o.alvo}`}</span>
           </div>
         </div>
@@ -210,7 +210,7 @@ function LinhaObjetivo({ o, aoVerNo3d, aoTratar, nomes }: {
         <button
           type="button"
           onClick={() => agir(alvo)}
-          className="ml-8 inline-flex min-h-11 items-center gap-1 self-start border border-border px-3 text-left text-xs font-semibold hover:border-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:ml-0 sm:self-center"
+          className="ml-8 inline-flex min-h-11 items-center gap-1 self-start bms-mola rounded-full bg-secondary text-secondary-foreground px-4 text-left text-[13px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:ml-0 sm:self-center"
           aria-label={`${ficha ? "Tratar" : "Ver no 3D"}: ${nome ?? "o próximo"}`}
         >
           <span className="max-w-[14rem] truncate">{nome ? `${ficha ? "Tratar" : "Ver"} ${nome}` : ficha ? "Tratar" : "Ver no 3D"}</span>
@@ -235,7 +235,7 @@ function LinhaPrazo({ p, agir, acao }: { p: Prazo; agir?: (id: string) => void; 
     </>
   );
   return (
-    <li className="border-b border-border">
+    <li className="rounded-2xl bg-[hsl(var(--cartao-dentro))] px-4">
       {agir ? (
         <button
           type="button" onClick={() => agir(p.ativoId)} aria-label={`${p.nome}: ${p.texto}. ${acao}.`}

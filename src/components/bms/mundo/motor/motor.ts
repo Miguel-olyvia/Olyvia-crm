@@ -330,6 +330,8 @@ export class Motor {
   pedir = () => { if (this.vivo && !this.quadro && !document.hidden) this.quadro = requestAnimationFrame(this.passo); };
   private passo = (t: number) => {
     this.quadro = 0; if (!this.vivo) return;
+    // escondido noutra vista da ficha: descansa até voltar a ter tamanho (medir pede o quadro seguinte)
+    if (this.larg < 2) { this.antes = 0; return; }
     const bruto = this.antes ? (t - this.antes) / 1000 : 0.016, dt = Math.min(0.05, bruto || 0.016); this.antes = t; this.agora += dt;
     let mexe = this.sujo; this.sujo = false;
     const e = this.estado;

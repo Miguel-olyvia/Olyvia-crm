@@ -36,7 +36,7 @@ export function PaginaPulse() {
         ) : null}
         {/* aqui (com ?tec=) tudo funciona, para testes: a mãe com edição pode fazer check-in e check-out em nome do técnico */}
         {outro ? (
-          <p role="note" className="mx-auto max-w-md border-y border-primary/40 bg-primary/5 px-4 py-2.5 text-sm text-primary">
+          <p role="note" className="mx-auto max-w-md rounded-2xl bg-secondary px-4 py-3 text-sm text-secondary-foreground">
             Está a ver o ecrã de {tecnicos?.find((t) => t.pessoa_id === tec)?.nome ?? "este técnico"}, tal como aparece no telemóvel. O que fizer aqui fica registado em nome de {tecnicos?.find((t) => t.pessoa_id === tec)?.nome ?? "este técnico"}.
           </p>
         ) : null}
@@ -57,10 +57,10 @@ export function PaginaPulse() {
         [...grupos.entries()].map(([empresa, lista]) => (
           <section key={empresa} className="space-y-1">
             <Etiqueta>{empresa}</Etiqueta>
-            <ul className="border-t border-border">
+            <ul className="space-y-2">
               {lista.map((t) => (
                 <li key={t.pessoa_id}>
-                  <button type="button" onClick={() => escolher(t.pessoa_id)} className="flex min-h-11 w-full items-center gap-3 border-b border-border py-3 text-left">
+                  <button type="button" onClick={() => escolher(t.pessoa_id)} className="flex min-h-11 w-full items-center gap-3 rounded-2xl bg-card px-4 py-3 text-left shadow-cartao bms-mola bms-levanta">
                     <span className="min-w-0 flex-1">
                       <span className="block break-words font-medium">{t.nome}</span>
                       {t.oficios.length ? <span className="block break-words text-sm text-muted-foreground">{t.oficios.join(", ")}</span> : null}

@@ -44,7 +44,7 @@ export function DialogoContrato({ contrato, clienteId, fechar }: { contrato: Con
       fechar={fechar}
     >
       <Campo id="ct-titulo" rotulo="Título">
-        <Input id="ct-titulo" value={f.titulo} onChange={(e) => mudar("titulo", e.target.value)} className="h-11 rounded-none" />
+        <Input id="ct-titulo" value={f.titulo} onChange={(e) => mudar("titulo", e.target.value)} className="h-11" />
       </Campo>
       <Campo id="ct-estado" rotulo="Estado">
         <NativeSelect
@@ -52,15 +52,15 @@ export function DialogoContrato({ contrato, clienteId, fechar }: { contrato: Con
           value={f.estado}
           onValueChange={(v) => mudar("estado", v as FormContrato["estado"])}
           options={ESTADOS_CONTRATO.map((e) => ({ value: e.id, label: e.nome }))}
-          className="h-11 rounded-none"
+          className="h-11"
         />
       </Campo>
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo id="ct-inicio" rotulo="Início">
-          <Input id="ct-inicio" type="date" value={f.data_inicio} onChange={(e) => mudar("data_inicio", e.target.value)} className="h-11 rounded-none" />
+          <Input id="ct-inicio" type="date" value={f.data_inicio} onChange={(e) => mudar("data_inicio", e.target.value)} className="h-11" />
         </Campo>
         <Campo id="ct-fim" rotulo="Fim (opcional)">
-          <Input id="ct-fim" type="date" value={f.data_fim} min={f.data_inicio} onChange={(e) => mudar("data_fim", e.target.value)} className="h-11 rounded-none" />
+          <Input id="ct-fim" type="date" value={f.data_fim} min={f.data_inicio} onChange={(e) => mudar("data_fim", e.target.value)} className="h-11" />
         </Campo>
       </div>
       <label className="flex min-h-11 items-center gap-3 text-sm">
@@ -68,12 +68,12 @@ export function DialogoContrato({ contrato, clienteId, fechar }: { contrato: Con
         Tem avença
       </label>
       {f.tem_avenca ? (
-        <div className="space-y-4 border-l border-border pl-4">
+        <div className="space-y-4 rounded-3xl bg-card p-4 shadow-cartao">
           <Campo id="ct-valor" rotulo="Valor da avença (€)">
-            <Input id="ct-valor" inputMode="decimal" value={f.valor_avenca} onChange={(e) => mudar("valor_avenca", e.target.value)} placeholder="4200,00" className="h-11 rounded-none" />
+            <Input id="ct-valor" inputMode="decimal" value={f.valor_avenca} onChange={(e) => mudar("valor_avenca", e.target.value)} placeholder="4200,00" className="h-11" />
           </Campo>
           <Campo id="ct-periodicidade" rotulo="Periodicidade de pagamento" ajuda="Escreve o que combinaste, por exemplo «De 2 em 2 meses».">
-            <Input id="ct-periodicidade" value={f.periodicidade_pagamento} onChange={(e) => mudar("periodicidade_pagamento", e.target.value)} className="h-11 rounded-none" />
+            <Input id="ct-periodicidade" value={f.periodicidade_pagamento} onChange={(e) => mudar("periodicidade_pagamento", e.target.value)} className="h-11" />
             <div className="flex flex-wrap gap-2 pt-1" role="group" aria-label="Sugestões de periodicidade">
               {PERIODICIDADES_PAGAMENTO.map((p) => (
                 <button
@@ -82,8 +82,8 @@ export function DialogoContrato({ contrato, clienteId, fechar }: { contrato: Con
                   aria-pressed={f.periodicidade_pagamento === p}
                   onClick={() => mudar("periodicidade_pagamento", p)}
                   className={cn(
-                    "min-h-11 border px-4 text-xs font-semibold uppercase tracking-[0.12em] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
-                    f.periodicidade_pagamento === p ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:bg-muted",
+                    "bms-mola min-h-11 rounded-full px-5 text-sm font-bold",
+                    f.periodicidade_pagamento === p ? "bg-primary text-primary-foreground" : "bg-[hsl(var(--cartao-dentro))] text-foreground hover:bg-muted",
                   )}
                 >
                   {p}
@@ -94,7 +94,7 @@ export function DialogoContrato({ contrato, clienteId, fechar }: { contrato: Con
         </div>
       ) : null}
       <Campo id="ct-notas" rotulo="Notas">
-        <Textarea id="ct-notas" value={f.notas} onChange={(e) => mudar("notas", e.target.value)} rows={3} className="rounded-none" />
+        <Textarea id="ct-notas" value={f.notas} onChange={(e) => mudar("notas", e.target.value)} rows={3}  />
       </Campo>
     </JanelaForm>
   );

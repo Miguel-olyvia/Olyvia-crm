@@ -66,7 +66,7 @@ export function ListaPedidos({ lista, nomes, ilegiveis = 0, haMais = false, aDec
   return (
     <section aria-labelledby={idTitulo} className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 id={idTitulo} className="text-[11px] font-semibold uppercase tracking-[0.22em] text-foreground">Pedidos de equipamentos</h3>
+        <h3 id={idTitulo} className="text-[13px] font-semibold text-foreground">Pedidos de equipamentos</h3>
         {pendentes.length ? <Chip tom="aviso">{pendentes.length === 1 ? "1 por decidir" : `${pendentes.length} por decidir`}</Chip> : null}
       </div>
       {pendentes.length ? (
@@ -74,7 +74,7 @@ export function ListaPedidos({ lista, nomes, ilegiveis = 0, haMais = false, aDec
       ) : null}
 
       {pendentes.length ? (
-        <ul className="border-t border-border">
+        <ul className="space-y-2">
           {pendentes.map((p) => {
             const Icone = p.acao === "juntar" ? PackagePlus : PackageMinus;
             const ilegivel = p.acao === "juntar" && !p.juntar;
@@ -94,7 +94,7 @@ export function ListaPedidos({ lista, nomes, ilegiveis = 0, haMais = false, aDec
               </>
             );
             return (
-              <li key={p.id} className={cn("border-b border-border py-2", emFocoId === p.id && "bg-accent/40")}>
+              <li key={p.id} className={cn("rounded-2xl bg-[hsl(var(--cartao-dentro))] px-4 py-2", emFocoId === p.id && "bg-accent/40")}>
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
                   {aoMostrar ? (
                     <button
@@ -114,7 +114,7 @@ export function ListaPedidos({ lista, nomes, ilegiveis = 0, haMais = false, aDec
                       {ilegivel ? null : (
                         <Button
                           type="button"
-                          className="min-h-11 rounded-none text-xs font-semibold uppercase tracking-[0.14em]"
+                          className="min-h-11 text-sm font-bold"
                           disabled={ocupado}
                           onClick={() => aoDecidir(p, true)}
                         >
@@ -125,7 +125,7 @@ export function ListaPedidos({ lista, nomes, ilegiveis = 0, haMais = false, aDec
                         ref={(el) => { if (el) botoesRecusar.current.set(p.id, el); else botoesRecusar.current.delete(p.id); }}
                         type="button"
                         variant="outline"
-                        className="min-h-11 rounded-none text-xs font-semibold uppercase tracking-[0.14em]"
+                        className="min-h-11 text-sm font-bold"
                         disabled={ocupado}
                         onClick={() => { setARecusar(p.id); setMotivo(""); setSemMotivo(false); }}
                       >
@@ -148,7 +148,7 @@ export function ListaPedidos({ lista, nomes, ilegiveis = 0, haMais = false, aDec
                       aoDecidir(p, false, motivo.trim());
                     }}
                   >
-                    <label htmlFor={idMotivo} className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Motivo da recusa</label>
+                    <label htmlFor={idMotivo} className="block text-[13px] font-semibold text-muted-foreground">Motivo da recusa</label>
                     <Textarea
                       ref={campo}
                       id={idMotivo}
@@ -160,13 +160,13 @@ export function ListaPedidos({ lista, nomes, ilegiveis = 0, haMais = false, aDec
                       aria-describedby={semMotivo && !motivo.trim() ? idErroMotivo : undefined}
                       placeholder="Porque não se pode fazer esta mudança"
                       onChange={(e) => setMotivo(e.target.value)}
-                      className={cn("min-h-[72px] rounded-none", semMotivo && !motivo.trim() && "border-2 border-destructive")}
+                      className={cn("min-h-[72px]", semMotivo && !motivo.trim() && "border-2 border-destructive")}
                     />
                     {semMotivo && !motivo.trim() ? <p id={idErroMotivo} role="alert" className="text-xs font-semibold text-destructive">Escreva o motivo da recusa.</p> : null}
                     <div className="flex flex-wrap gap-2">
                       {/* desligado continua a receber o foco (aria-disabled): sem motivo, diz o que falta em vez de não fazer nada */}
                       <BotaoPrincipal type="submit" seta={false} aria-disabled={!motivo.trim() || ocupado || undefined} className={cn((!motivo.trim() || ocupado) && "opacity-50")}>{esteAGravar ? "A gravar…" : "Confirmar recusa"}</BotaoPrincipal>
-                      <Button type="button" variant="ghost" className="min-h-11 rounded-none" disabled={ocupado} onClick={() => { devolverFocoA.current = p.id; setARecusar(null); setMotivo(""); setSemMotivo(false); }}>Cancelar</Button>
+                      <Button type="button" variant="ghost" className="min-h-11" disabled={ocupado} onClick={() => { devolverFocoA.current = p.id; setARecusar(null); setMotivo(""); setSemMotivo(false); }}>Cancelar</Button>
                     </div>
                   </form>
                 ) : null}
@@ -188,15 +188,15 @@ export function ListaPedidos({ lista, nomes, ilegiveis = 0, haMais = false, aDec
             aria-expanded={verDecididos}
             aria-controls={idDecididos}
             onClick={() => setVerDecididos((v) => !v)}
-            className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-11 items-center gap-2 text-sm font-bold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <ChevronDown className={cn("h-4 w-4 motion-safe:transition-transform", verDecididos && "rotate-180")} aria-hidden="true" />
             Decididos recentemente ({decididos.length})
           </button>
           {verDecididos ? (
-            <ul id={idDecididos} className="border-t border-border">
+            <ul id={idDecididos} className="space-y-2">
               {decididos.slice(0, MAX_DECIDIDOS).map((p) => (
-                <li key={p.id} className="flex flex-col gap-1 border-b border-border px-1 py-2 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                <li key={p.id} className="flex flex-col gap-1 rounded-2xl bg-[hsl(var(--cartao-dentro))] px-4 py-2 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-4">
                   <span className="min-w-0">
                     <span className="block break-words font-semibold">{nomeDe(p)}</span>
                     <span className="block text-xs text-muted-foreground">

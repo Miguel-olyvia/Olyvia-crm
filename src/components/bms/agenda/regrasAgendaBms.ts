@@ -108,9 +108,9 @@ export const horasDaRegua = (passo = 2): number[] => {
 
 /** As classes do tema por estado (com texto ao lado: nunca só a cor). */
 export const CLASSES_ESTADO: Record<EstadoTarefa, string> = {
-  por_atribuir: "border-warning/70 bg-warning/10 text-foreground",
-  atribuida: "border-primary/50 bg-primary/5 text-foreground",
-  em_curso: "border-primary bg-primary text-primary-foreground",
-  concluida: "border-success/50 bg-success/10 text-foreground",
-  cancelada: "border-border bg-muted text-muted-foreground line-through",
+  por_atribuir: "bg-[hsl(var(--bms-sol))] text-[hsl(var(--bms-sol-t))]",
+  atribuida: "bg-secondary text-secondary-foreground",
+  em_curso: "bg-primary text-primary-foreground",
+  concluida: "bg-[hsl(var(--bms-menta))] text-[hsl(var(--bms-menta-t))]",
+  cancelada: "bg-muted text-muted-foreground line-through",
 };

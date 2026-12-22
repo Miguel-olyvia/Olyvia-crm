@@ -6,9 +6,6 @@
 import { faixaSaude, type FaixaSaude } from "./regrasLiga";
 import type { LinhaLiga, SaudeEdificio, Sugestao } from "./regrasSaude";
 
-/** O maior número de andares que se desenha (um prédio de 30 pisos não cabe na rua: fica com 8 e o número escrito). */
-export const MAX_ANDARES_DESENHO = 8;
-
 /** Quantos andares tem cada edifício, pelos pisos dos seus ativos (sem pisos conhecidos: 1). */
 export function andaresDosEdificios(ativos: readonly { edificio_id: string; piso: string | null }[]): Map<string, number> {
   const pisos = new Map<string, Set<string>>();

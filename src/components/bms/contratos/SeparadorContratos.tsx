@@ -58,7 +58,7 @@ function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contr
   const ativas = (rotinas.data ?? []).filter((r) => r.ativa).length;
 
   return (
-    <article className="border border-border bg-card">
+    <article className="rounded-3xl bg-card shadow-cartao">
       <div className="flex items-start justify-between gap-3 p-4">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
@@ -73,17 +73,17 @@ function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contr
           {c.notas ? <p className="whitespace-pre-line text-sm text-muted-foreground">{c.notas}</p> : null}
         </div>
         {podeEditar ? (
-          <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0 rounded-none" onClick={editar} aria-label={`Editar o contrato ${c.titulo}`}>
+          <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" onClick={editar} aria-label={`Editar o contrato ${c.titulo}`}>
             <Pencil className="h-4 w-4" aria-hidden="true" />
           </Button>
         ) : null}
       </div>
 
-      <div className="space-y-3 border-t border-border p-4">
+      <div className="space-y-3 px-4 pb-4">
         <div className="flex items-center justify-between gap-3">
-          <h4 className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">Rotinas</h4>
+          <h4 className="text-[13px] font-semibold text-muted-foreground">Rotinas</h4>
           {podeEditar ? (
-            <Button type="button" variant="outline" className="h-11 gap-2 rounded-none text-xs font-semibold uppercase tracking-[0.14em]" onClick={() => setRotinaAberta("nova")} disabled={edificiosQ.isLoading || !!edificiosQ.error || edificios.length === 0}>
+            <Button type="button" variant="outline" className="h-11 gap-2 text-sm font-bold" onClick={() => setRotinaAberta("nova")} disabled={edificiosQ.isLoading || !!edificiosQ.error || edificios.length === 0}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               Nova rotina
             </Button>
@@ -95,7 +95,7 @@ function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contr
         {rotinas.isLoading ? <Carregando texto="A carregar as rotinas…" /> : null}
         {rotinas.error ? <ErroLeitura erro={rotinas.error} /> : null}
         {rotinas.data && rotinas.data.length === 0 ? <p className="text-sm text-muted-foreground">Este contrato ainda não tem rotinas.</p> : null}
-        <ul className="divide-y divide-border border-y border-border">
+        <ul className="space-y-2 [&>li]:rounded-2xl [&>li]:bg-[hsl(var(--cartao-dentro))] [&>li]:px-4">
           {(rotinas.data ?? []).map((r) => (
             <LinhaRotina key={r.id} rotina={r} edificios={edificios} podeEditar={podeEditar} editar={() => setRotinaAberta(r)} />
           ))}
@@ -150,11 +150,11 @@ function LinhaRotina({ rotina: r, edificios, podeEditar, editar }: { rotina: Rot
       </div>
       {podeEditar ? (
         <div className="flex shrink-0 flex-col gap-2 sm:flex-row">
-          <Button type="button" variant="outline" size="icon" className="h-11 w-11 rounded-none" onClick={editar} aria-label={`Editar a rotina ${r.nome}`}>
+          <Button type="button" variant="outline" size="icon" className="h-11 w-11" onClick={editar} aria-label={`Editar a rotina ${r.nome}`}>
             <Pencil className="h-4 w-4" aria-hidden="true" />
           </Button>
           {r.ativa ? (
-            <Button type="button" variant="outline" className="h-11 rounded-none px-3 text-xs font-semibold uppercase tracking-[0.12em]" disabled={parar.isPending || aContar} onClick={pedirParar} aria-label={`Parar a rotina ${r.nome}`}>
+            <Button type="button" variant="outline" className="h-11 px-3 text-sm font-bold" disabled={parar.isPending || aContar} onClick={pedirParar} aria-label={`Parar a rotina ${r.nome}`}>
               Parar
             </Button>
           ) : null}

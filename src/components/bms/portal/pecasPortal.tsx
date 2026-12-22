@@ -1,5 +1,7 @@
 // Peças do portal do cliente: a janela dos formulários e o chip do estado de um pedido em palavras simples.
 import type { FormEvent, ReactNode } from "react";
+import { cn } from "@/lib/utils";
+import { JANELA } from "../contratos/JanelaForm";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { EstadoPedido } from "@/lib/bms/tiposOperacao";
 import { BotaoPrincipal, BotaoSecundario, Chip, Etiqueta } from "../pecas";
@@ -28,7 +30,7 @@ export function JanelaPortal({
 }) {
   return (
     <Dialog open onOpenChange={(o) => !o && fechar()}>
-      <DialogContent className="flex h-[100dvh] max-h-[100dvh] w-full max-w-full flex-col gap-0 overflow-hidden rounded-none p-0 sm:h-auto sm:max-h-[92dvh] sm:max-w-xl sm:rounded-none [&>button]:h-11 [&>button]:w-11">
+      <DialogContent closeLabel="Fechar" className={cn("flex flex-col gap-0 overflow-hidden p-0 sm:max-w-xl", JANELA)}>
         <form
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
@@ -36,7 +38,7 @@ export function JanelaPortal({
           }}
           className="flex min-h-0 flex-1 flex-col"
         >
-          <DialogHeader className="space-y-1 border-b border-border p-5 pr-14 text-left">
+          <DialogHeader className="space-y-1 p-5 pb-2 pr-14 text-left">
             <Etiqueta>{etiqueta}</Etiqueta>
             <DialogTitle className="break-words text-2xl">{titulo}</DialogTitle>
             <DialogDescription>{descricao}</DialogDescription>
@@ -44,7 +46,7 @@ export function JanelaPortal({
           <fieldset disabled={aGravar || !!rodape} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
             {children}
           </fieldset>
-          <div className="space-y-2 border-t border-border bg-background p-4">
+          <div className="space-y-2 bg-card p-4">
             {erro ? <p role="alert" className="text-sm text-destructive">{erro}</p> : null}
             {rodape ?? (
               <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -70,9 +72,9 @@ export function ListaEscolhaAtivo<T extends { id: string; nome: string; codigo: 
   vazio: string;
 }) {
   return (
-    <ul role="radiogroup" aria-label="Equipamentos" className="max-h-64 overflow-y-auto border border-border">
+    <ul role="radiogroup" aria-label="Equipamentos" className="max-h-64 space-y-1 overflow-y-auto rounded-3xl bg-card p-2 shadow-cartao">
       {ativos.map((a) => (
-        <li key={a.id} className="border-b border-border last:border-b-0">
+        <li key={a.id} className="overflow-hidden rounded-2xl">
           <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 text-sm has-[:checked]:bg-accent has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
             <input type="radio" name={nome} value={a.id} checked={escolhido === a.id} onChange={() => aoEscolher(a.id)} className="h-4 w-4 shrink-0" />
             <span className="min-w-0 break-words">

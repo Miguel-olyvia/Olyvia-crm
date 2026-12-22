@@ -15,7 +15,7 @@ import { useTarefas, useTecnicosBeta } from "@/hooks/bms/useOperacao";
 import { LIMITE_TAREFAS, useHojeLisboa, useNomesTarefas, useTarefa, type NomesTarefas } from "@/hooks/bms/useTarefasBms";
 import { NOME_ESTADO_TAREFA, type EstadoTarefa, type Tarefa } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
-import { BotaoSecundario, Cabecalho, Campo, Carregando, ErroLeitura, Etiqueta, Vazio } from "../pecas";
+import { BotaoSecundario, Cabecalho, Campo, Carregando, ErroLeitura, Etiqueta, PAINEL, Pastilhas, Vazio } from "../pecas";
 import { AvisoLeitura, CartaoTarefa, DadosTarefa } from "../tarefas/pecasTarefas";
 import {
   diaPorExtenso, duracaoTexto, ondeTexto, horaLisboa, instantesDosDias, nomeDiaSemana, podeMudarTecnico, somarDias, textoIntervalo, tituloDia,
@@ -101,26 +101,25 @@ function Agenda() {
   return (
     <div className="space-y-6">
       <Cabecalho
-        etiqueta={ehMae ? "Operação · Agenda" : "Agenda"}
-        titulo="Agenda dos técnicos"
+        titulo="Agenda"
         descricao={
           ehMae
-            ? "As tarefas de cada técnico da BMClean, da BM24 e da BMConcierge, por dia. Toca numa tarefa para ver o detalhe e escolher ou mudar o técnico."
-            : "As tarefas atribuídas aos técnicos desta empresa, por dia. Só para ver: quem atribui e troca técnicos é a BMG Services."
+            ? "Quem está onde. Toca numa tarefa para ver ou trocar o técnico."
+            : "As tarefas dos técnicos desta empresa. Quem as atribui é a BMG Services."
         }
       />
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="flex flex-wrap items-center gap-2">
-          <Button type="button" variant="outline" size="icon" className="h-11 w-11 rounded-none" aria-label={vista === "dia" ? "Dia anterior" : "Semana anterior"}
+          <Button type="button" variant="outline" size="icon" className="bms-mola h-11 w-11 rounded-full bg-card shadow-cartao" aria-label={vista === "dia" ? "Dia anterior" : "Semana anterior"}
             onClick={() => mudar({ dia: somarDias(dia, -passo) })}>
             <ChevronLeft className="h-5 w-5" aria-hidden="true" />
           </Button>
-          <Button type="button" variant="outline" className="h-11 rounded-none px-4 text-xs font-semibold uppercase tracking-[0.18em]"
+          <Button type="button" variant="outline" className="bms-mola h-11 rounded-full bg-card px-5 text-sm font-bold shadow-cartao"
             onClick={() => mudar({ dia: null })} disabled={dia === hoje}>
             Hoje
           </Button>
-          <Button type="button" variant="outline" size="icon" className="h-11 w-11 rounded-none" aria-label={vista === "dia" ? "Dia seguinte" : "Semana seguinte"}
+          <Button type="button" variant="outline" size="icon" className="bms-mola h-11 w-11 rounded-full bg-card shadow-cartao" aria-label={vista === "dia" ? "Dia seguinte" : "Semana seguinte"}
             onClick={() => mudar({ dia: somarDias(dia, passo) })}>
             <ChevronRight className="h-5 w-5" aria-hidden="true" />
           </Button>
@@ -130,20 +129,12 @@ function Agenda() {
           </h2>
         </div>
         <div className="flex flex-wrap items-end gap-3">
-          <div className="hidden lg:flex" role="group" aria-label="Vista">
-            {(["semana", "dia"] as const).map((v) => (
-              <button key={v} type="button" aria-pressed={vista === v} onClick={() => mudar({ vista: v === "semana" ? null : v })}
-                className={cn("min-h-11 border border-border px-4 text-xs font-semibold uppercase tracking-[0.18em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  vista === v ? "bg-foreground text-background" : "bg-background hover:bg-card", v === "dia" && "border-l-0")}>
-                {v === "semana" ? "Semana" : "Dia"}
-              </button>
-            ))}
-          </div>
+          <Pastilhas rotulo="Vista" valor={vista} aoMudar={(v) => mudar({ vista: v === "semana" ? null : v })} opcoes={[{ id: "semana", nome: "Semana" }, { id: "dia", nome: "Dia" }]} className="hidden lg:flex" />
           {ehMae ? (
             <Campo id="agenda-empresa" rotulo="Empresa" className="w-full sm:w-64">
               <NativeSelect id="agenda-empresa" value={empresa || "todas"} onValueChange={(v) => mudar({ empresa: v === "todas" ? null : v })}
                 options={[{ value: "todas", label: "As três empresas" }, ...(empresas ?? []).map((e) => ({ value: e.id, label: e.nome }))]}
-                className="h-11 rounded-none" />
+                className="h-11" />
             </Campo>
           ) : null}
         </div>
@@ -154,7 +145,7 @@ function Agenda() {
       ) : (
         <>
           {(tarefas ?? []).length >= LIMITE_TAREFAS ? (
-            <p role="alert" className="border border-warning/60 bg-warning/10 p-3 text-sm">
+            <p role="alert" className="rounded-2xl bg-[hsl(var(--bms-sol))] text-[hsl(var(--bms-sol-t))] p-3 text-sm">
               A mostrar as primeiras {LIMITE_TAREFAS} tarefas. Aperta o período ou os filtros.
             </p>
           ) : null}
@@ -186,7 +177,7 @@ function Legenda() {
     <ul className="flex flex-wrap gap-x-4 gap-y-2 text-xs" aria-label="Legenda dos estados">
       {(["por_atribuir", "atribuida", "em_curso", "concluida"] as const).map((e) => (
         <li key={e} className="flex items-center gap-2">
-          <span className={cn("inline-block h-3 w-5 border", CLASSES_ESTADO[e])} aria-hidden="true" />
+          <span className={cn("inline-block h-3 w-5 rounded-full", CLASSES_ESTADO[e])} aria-hidden="true" />
           {NOME_ESTADO_TAREFA[e]}
         </li>
       ))}
@@ -201,19 +192,19 @@ function GrelhaSemana({ dias, hoje, linhas, grelha, abrir, verDia }: {
   dias: string[]; hoje: string; linhas: Linha[]; grelha: Map<string, Tarefa[]>; abrir: (id: string) => void; verDia: (d: string) => void;
 }) {
   return (
-    <div className="overflow-x-auto border border-border">
+    <div className="overflow-x-auto rounded-[1.75rem] bg-card shadow-cartao">
       <table className="w-full min-w-[960px] table-fixed border-collapse text-sm">
         <caption className="sr-only">Tarefas por técnico e por dia</caption>
         <thead>
           <tr>
-            <th scope="col" className="sticky left-0 z-10 w-52 border-b border-r border-border bg-background p-3 text-left">
+            <th scope="col" className="sticky left-0 z-10 w-52 bg-card p-3 text-left">
               <Etiqueta>Técnico</Etiqueta>
             </th>
             {dias.map((d) => (
-              <th key={d} scope="col" className={cn("border-b border-r border-border p-0 text-left last:border-r-0", d === hoje && "bg-primary/5")}>
+              <th key={d} scope="col" className={cn("p-0 text-left", d === hoje && "bg-primary/5")}>
                 <button type="button" onClick={() => verDia(d)} aria-label={`Ver o dia ${tituloDia(d, hoje)}`}
                   className="block min-h-11 w-full p-3 text-left hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-                  <span className={cn("text-[11px] font-semibold uppercase tracking-[0.18em]", d === hoje ? "text-primary" : "text-muted-foreground")}>
+                  <span className={cn("text-[13px] font-semibold", d === hoje ? "text-primary" : "text-muted-foreground")}>
                     {cabecalhoCurto(d)}{d === hoje ? " · Hoje" : ""}
                   </span>
                 </button>
@@ -224,23 +215,23 @@ function GrelhaSemana({ dias, hoje, linhas, grelha, abrir, verDia }: {
         <tbody>
           {linhas.map((l) => (
             <tr key={l.id} className={cn(l.id === LINHA_POR_ATRIBUIR && "bg-warning/5")}>
-              <th scope="row" className="sticky left-0 z-10 border-b border-r border-border bg-background p-3 text-left align-top font-normal">
+              <th scope="row" className="sticky left-0 z-10 bg-card p-3 text-left align-top font-normal">
                 <span className={cn("block break-words font-semibold", l.id === LINHA_POR_ATRIBUIR && "text-warning-text")}>{l.nome}</span>
                 <span className="block text-xs text-muted-foreground">{l.detalhe}</span>
               </th>
               {dias.map((d) => {
                 const lista = grelha.get(`${l.id}|${d}`) ?? [];
                 return (
-                  <td key={d} className={cn("border-b border-r border-border p-1.5 align-top last:border-r-0", d === hoje && "bg-primary/5")}>
+                  <td key={d} className={cn("border-t border-border/60 p-1.5 align-top", d === hoje && "bg-primary/5")}>
                     {lista.length === 0 ? <span className="sr-only">Sem tarefas</span> : (
                       <ul className="space-y-1">
                         {lista.map((t) => (
                           <li key={t.id}>
                             <button type="button" onClick={() => abrir(t.id)} aria-label={rotuloBloco(t)}
-                              className={cn("block min-h-11 w-full border px-2 py-1 text-left text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", CLASSES_ESTADO[t.estado])}>
+                              className={cn("block min-h-11 w-full rounded-2xl px-3 py-1.5 text-left text-xs bms-mola", CLASSES_ESTADO[t.estado])}>
                               <span className="block font-semibold">{horaLisboa(t.inicio_previsto)}</span>
                               <span className="block truncate">{t.titulo}</span>
-                              {t.estado !== "atribuida" ? <span className="block truncate text-[10px] uppercase tracking-[0.12em] opacity-80">{NOME_ESTADO_TAREFA[t.estado]}</span> : null}
+                              {t.estado !== "atribuida" ? <span className="block truncate text-xs opacity-80">{NOME_ESTADO_TAREFA[t.estado]}</span> : null}
                             </button>
                           </li>
                         ))}
@@ -265,13 +256,13 @@ function LinhaDoTempo({ dia, linhas, grelha, nomes, abrir }: {
   const horas = horasDaRegua(1);
   const total = HORA_FIM - HORA_INICIO;
   return (
-    <div className="overflow-x-auto border border-border">
+    <div className="overflow-x-auto rounded-[1.75rem] bg-card shadow-cartao">
       <div className="min-w-[960px]">
-        <div className="grid grid-cols-[13rem_minmax(0,1fr)] border-b border-border">
-          <div className="border-r border-border p-3"><Etiqueta>Técnico</Etiqueta></div>
+        <div className="grid grid-cols-[13rem_minmax(0,1fr)]">
+          <div className="p-3"><Etiqueta>Técnico</Etiqueta></div>
           <div className="relative h-11" aria-hidden="true">
             {horas.map((h) => (
-              <span key={h} className="absolute top-3 -translate-x-1/2 text-[11px] font-semibold text-muted-foreground first:translate-x-0 last:-translate-x-full"
+              <span key={h} className="absolute top-3 -translate-x-1/2 text-xs font-semibold text-muted-foreground first:translate-x-0 last:-translate-x-full"
                 style={{ left: `${((h - HORA_INICIO) / total) * 100}%` }}>
                 {String(h).padStart(2, "0")}:00
               </span>
@@ -283,8 +274,8 @@ function LinhaDoTempo({ dia, linhas, grelha, nomes, abrir }: {
           const { faixa, total: nFaixas } = faixas(lista);
           const fora = lista.filter((t) => !colocarBloco(t, dia));
           return (
-            <div key={l.id} className={cn("grid grid-cols-[13rem_minmax(0,1fr)] border-b border-border last:border-b-0", l.id === LINHA_POR_ATRIBUIR && "bg-warning/5")}>
-              <div className="border-r border-border p-3">
+            <div key={l.id} className={cn("grid grid-cols-[13rem_minmax(0,1fr)] border-t border-border/60", l.id === LINHA_POR_ATRIBUIR && "bg-warning/5")}>
+              <div className="p-3">
                 <p className={cn("break-words font-semibold", l.id === LINHA_POR_ATRIBUIR && "text-warning-text")}>{l.nome}</p>
                 <p className="text-xs text-muted-foreground">{l.detalhe}</p>
                 {fora.length > 0 ? <p className="mt-1 text-xs text-muted-foreground">{fora.length === 1 ? "1 tarefa" : `${fora.length} tarefas`} fora das 07:00 às 21:00</p> : null}
@@ -300,8 +291,8 @@ function LinhaDoTempo({ dia, linhas, grelha, nomes, abrir }: {
                   return (
                     <button key={t.id} type="button" onClick={() => abrir(t.id)}
                       aria-label={`${textoIntervalo(t)}, ${t.titulo}, ${ondeTexto(t, nomes)}, ${NOME_ESTADO_TAREFA[t.estado]}. Abrir o detalhe.`}
-                      className={cn("absolute h-11 overflow-hidden border px-2 text-left text-xs focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        CLASSES_ESTADO[t.estado], c.cortadaAntes && "border-l-4", c.cortadaDepois && "border-r-4")}
+                      className={cn("absolute h-11 overflow-hidden rounded-2xl px-3 text-left text-xs focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                        CLASSES_ESTADO[t.estado], c.cortadaAntes && "rounded-l-none", c.cortadaDepois && "rounded-r-none")}
                       style={{ left: `${c.esquerda}%`, width: `${c.largura}%`, top: `${4 + (faixa.get(t.id) ?? 0) * ALTURA_FAIXA}px` }}>
                       <span className="block truncate font-semibold">{horaLisboa(t.inicio_previsto)} · {t.titulo}</span>
                       <span className="block truncate opacity-80">{NOME_ESTADO_TAREFA[t.estado]} · {duracaoTexto(t.duracao_min)}</span>
@@ -325,17 +316,17 @@ function ListaDoDia({ dias, dia, hoje, linhas, grelha, nomes, escolherDia, abrir
   const semTarefas = linhas.filter((l) => l.id !== LINHA_POR_ATRIBUIR && (grelha.get(`${l.id}|${dia}`) ?? []).length === 0);
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-7 border border-border" role="group" aria-label="Escolher o dia">
+      <div className="grid grid-cols-7 gap-1 rounded-3xl bg-card p-1.5 shadow-cartao" role="group" aria-label="Escolher o dia">
         {dias.map((d, i) => {
           const n = linhas.reduce((s, l) => s + (grelha.get(`${l.id}|${d}`)?.length ?? 0), 0);
           return (
             <button key={d} type="button" onClick={() => escolherDia(d)} aria-pressed={d === dia}
               aria-label={`${tituloDia(d, hoje)}, ${n === 1 ? "1 tarefa" : `${n} tarefas`}`}
               className={cn("flex min-h-14 min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-1 text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                i > 0 && "border-l border-border", d === dia ? "bg-foreground text-background" : d === hoje ? "bg-primary/5" : "bg-background")}>
-              <span className="text-[10px] font-semibold uppercase tracking-[0.1em]">{nomeDiaSemana(d).slice(0, 3)}</span>
+                "rounded-2xl", d === dia ? "bg-primary text-primary-foreground" : d === hoje ? "bg-secondary" : "bg-transparent")}>
+              <span className="text-[13px] font-semibold">{nomeDiaSemana(d).slice(0, 3)}</span>
               <span className="text-base font-semibold leading-none">{Number(d.slice(8, 10))}</span>
-              <span className={cn("text-[10px]", d === dia ? "opacity-80" : "text-muted-foreground")}>{n}</span>
+              <span className={cn("text-xs", d === dia ? "opacity-80" : "text-muted-foreground")}>{n}</span>
             </button>
           );
         })}
@@ -348,7 +339,7 @@ function ListaDoDia({ dias, dia, hoje, linhas, grelha, nomes, escolherDia, abrir
       ) : (
         comTarefas.map((l) => (
           <section key={l.id} aria-labelledby={`linha-${l.id}`} className="space-y-2">
-            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-foreground pb-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
               <h3 id={`linha-${l.id}`} className={cn("flex items-center gap-2 text-lg font-semibold", l.id === LINHA_POR_ATRIBUIR && "text-warning-text")}>
                 <UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="break-words">{l.nome}</span>
@@ -378,7 +369,7 @@ function DetalheAgenda({ id, ehMae, fechar }: { id: string; ehMae: boolean; fech
   const nomes = useNomesTarefas(tarefa ? [tarefa] : []);
   return (
     <Sheet open onOpenChange={(o) => { if (!o) fechar(); }}>
-      <SheetContent side="right" className="w-full overflow-y-auto rounded-none p-5 sm:max-w-xl sm:p-8">
+      <SheetContent side="right" closeLabel="Fechar" className={PAINEL}>
         <SheetHeader className="space-y-2 pr-10 text-left">
           <Etiqueta>Tarefa</Etiqueta>
           <SheetTitle className="break-words text-2xl font-semibold leading-tight">{tarefa?.titulo ?? "Tarefa"}</SheetTitle>
@@ -393,7 +384,7 @@ function DetalheAgenda({ id, ehMae, fechar }: { id: string; ehMae: boolean; fech
               <DadosTarefa tarefa={tarefa} nomes={nomes} />
               {ehMae && podeMudarTecnico(tarefa) ? (
                 <Link to={`/bmg/tarefas?tarefa=${encodeURIComponent(tarefa.id)}`}
-                  className="inline-flex h-11 w-full items-center justify-center gap-2 bg-primary px-5 text-xs font-semibold uppercase tracking-[0.18em] text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:w-auto">
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 bg-primary px-5 text-sm font-bold text-primary-foreground hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:w-auto">
                   Atribuir ou mudar técnico
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
@@ -401,7 +392,7 @@ function DetalheAgenda({ id, ehMae, fechar }: { id: string; ehMae: boolean; fech
               {!ehMae ? <p className="text-sm text-muted-foreground">Só para ver. Para mudar o técnico, fala com a BMG Services.</p> : null}
             </>
           )}
-          <div className="border-t border-border pt-6">
+          <div className="pt-2">
             <BotaoSecundario type="button" onClick={fechar} className="w-full sm:w-auto">Fechar</BotaoSecundario>
           </div>
         </div>

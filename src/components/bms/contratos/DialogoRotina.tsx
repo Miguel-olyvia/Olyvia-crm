@@ -116,7 +116,7 @@ export function DialogoRotina({
         <ConfirmarRefazer titulo="Refazer as tarefas futuras?" texto={confirmar.texto} aGravar={gravar.isPending} continuar={() => gravarAgora(confirmar.dados)} voltar={() => setConfirmar(null)} />
       ) : null}
     >
-      {avisos.length ? <p role="status" className="border border-border bg-muted p-3 text-sm text-muted-foreground">{avisos.join(" ")}</p> : null}
+      {avisos.length ? <p role="status" className="rounded-2xl bg-muted p-4 text-sm text-muted-foreground">{avisos.join(" ")}</p> : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo id="r-servico" rotulo="Serviço">
           <NativeSelect
@@ -124,7 +124,7 @@ export function DialogoRotina({
             value={f.servico}
             onValueChange={(v) => mudar({ servico: v as Servico, ativo_id: "" })}
             options={SERVICOS.map((s) => ({ value: s.id, label: s.nome }))}
-            className="h-11 rounded-none"
+            className="h-11"
           />
         </Campo>
         <Campo id="r-edificio" rotulo="Edifício">
@@ -134,7 +134,7 @@ export function DialogoRotina({
             onValueChange={(v) => mudar({ edificio_id: v, ativo_id: "" })}
             placeholder="Escolhe o edifício"
             options={edificios.map((e) => ({ value: e.id, label: e.nome }))}
-            className="h-11 rounded-none"
+            className="h-11"
           />
         </Campo>
       </div>
@@ -145,7 +145,7 @@ export function DialogoRotina({
           onValueChange={(v) => mudar({ ativo_id: v })}
           disabled={!f.edificio_id}
           options={[{ value: "", label: "Sem ativo, o edifício todo" }, ...ativosDoTipo.map((a) => ({ value: a.id, label: `${a.codigo ? `${a.codigo} · ` : ""}${a.nome}` }))]}
-          className="h-11 rounded-none"
+          className="h-11"
         />
       </Campo>
       <Campo id="r-nome" rotulo="Nome">
@@ -156,11 +156,11 @@ export function DialogoRotina({
             setNomeManual(true);
             mudar({ nome: e.target.value });
           }}
-          className="h-11 rounded-none"
+          className="h-11"
         />
       </Campo>
       <Campo id="r-descricao" rotulo="Descrição (opcional)">
-        <Textarea id="r-descricao" value={f.descricao} onChange={(e) => mudar({ descricao: e.target.value })} rows={2} className="rounded-none" />
+        <Textarea id="r-descricao" value={f.descricao} onChange={(e) => mudar({ descricao: e.target.value })} rows={2}  />
       </Campo>
       <Campo id="r-freq" rotulo="Frequência">
         <NativeSelect
@@ -168,12 +168,12 @@ export function DialogoRotina({
           value={f.frequencia}
           onValueChange={(v) => mudarFrequencia(v as Frequencia)}
           options={FREQUENCIAS.map((x) => ({ value: x.id, label: x.nome }))}
-          className="h-11 rounded-none"
+          className="h-11"
         />
       </Campo>
       {usaDiasDaSemana(f.frequencia) ? (
         <fieldset className="space-y-1.5">
-          <legend className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Dias da semana</legend>
+          <legend className="text-[13px] font-semibold text-muted-foreground">Dias da semana</legend>
           <div className="flex flex-wrap gap-2 pt-1">
             {DIAS_SEMANA.map((d) => {
               const ligado = f.dias_semana.includes(d.id);
@@ -185,8 +185,8 @@ export function DialogoRotina({
                   aria-label={d.nome}
                   onClick={() => alternarDia(d.id)}
                   className={cn(
-                    "min-h-11 min-w-11 border px-2 text-xs font-semibold uppercase tracking-[0.08em] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
-                    ligado ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:bg-muted",
+                    "bms-mola min-h-11 min-w-11 rounded-full px-2 text-sm font-bold",
+                    ligado ? "bg-primary text-primary-foreground" : "bg-[hsl(var(--cartao-dentro))] text-foreground hover:bg-muted",
                   )}
                 >
                   {d.curto}
@@ -198,14 +198,14 @@ export function DialogoRotina({
       ) : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo id="r-hora" rotulo="Hora de início">
-          <Input id="r-hora" type="time" value={f.hora_inicio} onChange={(e) => mudar({ hora_inicio: e.target.value })} className="h-11 rounded-none" />
+          <Input id="r-hora" type="time" value={f.hora_inicio} onChange={(e) => mudar({ hora_inicio: e.target.value })} className="h-11" />
         </Campo>
         <Campo id="r-duracao" rotulo="Duração (minutos)">
-          <Input id="r-duracao" inputMode="numeric" value={f.duracao_min} onChange={(e) => mudar({ duracao_min: e.target.value })} className="h-11 rounded-none" />
+          <Input id="r-duracao" inputMode="numeric" value={f.duracao_min} onChange={(e) => mudar({ duracao_min: e.target.value })} className="h-11" />
         </Campo>
       </div>
       <Campo id="r-esp" rotulo="Especialidade (opcional)">
-        <Input id="r-esp" list="r-esp-lista" value={f.especialidade} onChange={(e) => mudar({ especialidade: e.target.value })} className="h-11 rounded-none" />
+        <Input id="r-esp" list="r-esp-lista" value={f.especialidade} onChange={(e) => mudar({ especialidade: e.target.value })} className="h-11" />
         <datalist id="r-esp-lista">
           {oficios.map((o) => <option key={o} value={o} />)}
         </datalist>
@@ -219,15 +219,15 @@ export function DialogoRotina({
             mudar({ empresa_responsavel_id: v });
           }}
           options={[{ value: "", label: "Sem empresa" }, ...(empresas.data ?? []).map((e) => ({ value: e.id, label: e.nome }))]}
-          className="h-11 rounded-none"
+          className="h-11"
         />
       </Campo>
       <div className="grid gap-4 sm:grid-cols-2">
         <Campo id="r-inicio" rotulo="Começa em">
-          <Input id="r-inicio" type="date" value={f.data_inicio} onChange={(e) => mudar({ data_inicio: e.target.value })} className="h-11 rounded-none" />
+          <Input id="r-inicio" type="date" value={f.data_inicio} onChange={(e) => mudar({ data_inicio: e.target.value })} className="h-11" />
         </Campo>
         <Campo id="r-fim" rotulo="Acaba em (opcional)">
-          <Input id="r-fim" type="date" value={f.data_fim} min={f.data_inicio} onChange={(e) => mudar({ data_fim: e.target.value })} className="h-11 rounded-none" />
+          <Input id="r-fim" type="date" value={f.data_fim} min={f.data_inicio} onChange={(e) => mudar({ data_fim: e.target.value })} className="h-11" />
         </Campo>
       </div>
       {rotina ? (

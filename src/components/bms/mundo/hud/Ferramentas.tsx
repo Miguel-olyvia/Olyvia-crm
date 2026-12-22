@@ -24,10 +24,10 @@ export const ferramentasDe = (p: Papel): Ferr[] => (Object.keys(FERRAMENTAS) as 
 
 export function Barra({ lista, ligada, aoEscolher }: { lista: readonly Ferr[]; ligada: Ferr; aoEscolher: (f: Ferr) => void }) {
   return (
-    <div role="toolbar" aria-label="Ferramentas" className={cn("pointer-events-auto flex w-full max-w-[640px] sm:w-auto", FACE)}>
+    <div role="toolbar" aria-label="Ferramentas" className={cn("pointer-events-auto flex w-full max-w-[640px] gap-0.5 p-1 max-sm:gap-0 max-sm:px-0.5 max-sm:rounded-b-none sm:w-auto", FACE)}>
       {lista.map((f, i) => { const { nome, icone: I } = FERRAMENTAS[f], on = f === ligada; return (
-        <button key={f} type="button" aria-pressed={on} title={`${nome} (${i + 1})`} data-ferramenta={f} onClick={() => aoEscolher(f)} className={cn("relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 transition-colors sm:w-[72px] sm:flex-none", on ? "bg-primary text-primary-foreground" : "hover:bg-foreground/[0.07]", f === "apagar" ? "border-l border-foreground/15" : "", FOCO)}>
-          <I className="h-5 w-5" /><span className="max-w-full truncate px-0.5 text-[11px] leading-none">{nome}</span>
+        <button key={f} type="button" aria-pressed={on} title={`${nome} (${i + 1})`} data-ferramenta={f} onClick={() => aoEscolher(f)} className={cn("relative flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[1.25rem] transition-colors active:scale-95 sm:w-[72px] sm:flex-none", on ? "bg-primary text-primary-foreground" : "hover:bg-foreground/[0.07]", FOCO)}>
+          <I className="h-5 w-5" /><span className="max-w-full truncate text-xs leading-none max-sm:text-[11px] max-sm:tracking-tight">{nome}</span>
         </button>
       ); })}
     </div>
@@ -63,10 +63,10 @@ const RETRATO: Record<string, string> = { copa: "frigorifico", estar: "sofa" };
 export function SalasProntas({ escolhida, comVazia, aoEscolher }: { escolhida: string | null | undefined; comVazia?: boolean; aoEscolher: (id: string | null) => void }) {
   const l = [...(comVazia ? [{ id: null as string | null, nome: "Vazia", peca: "" }] : []), ...SALAS_PRONTAS.map((s) => ({ id: s.id as string | null, nome: s.nome, peca: RETRATO[s.id] ?? s.itens[0]?.modelo ?? "" }))];
   return (
-    <ul className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] border-t border-foreground/10">
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] px-2">
       {l.map((s) => (
-        <li key={s.id ?? "vazia"} className="-mb-px -mr-px border-b border-r border-foreground/10"><button type="button" aria-pressed={escolhida === undefined ? undefined : s.id === escolhida} onClick={() => aoEscolher(s.id)} className={cn("flex h-full w-full flex-col items-center gap-1 px-1 pb-2 pt-1 text-center transition-colors", escolhida !== undefined && s.id === escolhida ? "bg-primary/10 shadow-[inset_0_0_0_2px_hsl(var(--primary))]" : "hover:bg-foreground/[0.05]", FOCO)}>
-          {s.id ? <Mini modelo={s.peca} className="h-16 w-16" /> : <span aria-hidden="true" className="grid h-16 w-16 place-items-center"><span className="h-9 w-11 border-2 border-foreground/50" /></span>}<span className="text-xs leading-tight">{s.nome}</span></button></li>
+        <li key={s.id ?? "vazia"} className="p-0.5"><button type="button" aria-pressed={escolhida === undefined ? undefined : s.id === escolhida} onClick={() => aoEscolher(s.id)} className={cn("flex h-full w-full flex-col items-center gap-1 rounded-2xl px-1 pb-2 pt-1 text-center transition-colors", escolhida !== undefined && s.id === escolhida ? "bg-primary/10 shadow-[inset_0_0_0_2px_hsl(var(--primary))]" : "hover:bg-foreground/[0.05]", FOCO)}>
+          {s.id ? <Mini modelo={s.peca} className="h-16 w-16" /> : <span aria-hidden="true" className="grid h-16 w-16 place-items-center"><span className="h-9 w-11 rounded-xl border-2 border-dashed border-foreground/40" /></span>}<span className="text-xs leading-tight">{s.nome}</span></button></li>
       ))}
     </ul>
   );
@@ -75,7 +75,7 @@ export function SalasProntas({ escolhida, comVazia, aoEscolher }: { escolhida: s
 export function PainelSalas({ traco, pronta, folha, aoTraco, aoPronta, aoFechar }: { traco: "sala" | "parede"; pronta: string | null; folha: boolean; aoTraco: (t: "sala" | "parede") => void; aoPronta: (p: string | null) => void; aoFechar: () => void }) {
   return (
     <Painel titulo="Desenhar" folha={folha} aoFechar={aoFechar}>
-      <Escolha rotulo="O que desenhar" valor={traco} opcoes={[{ id: "sala", nome: "Sala" }, { id: "parede", nome: "Parede" }]} aoMudar={aoTraco} className="border-x-0 border-t-0" />
+      <Escolha rotulo="O que desenhar" valor={traco} opcoes={[{ id: "sala", nome: "Sala" }, { id: "parede", nome: "Parede" }]} aoMudar={aoTraco} className="mx-3 mb-2" />
       {traco === "sala" ? <><p className="px-4 py-3 text-sm text-muted-foreground">Escolha o tipo e arraste no chão: a sala nasce já mobilada.</p><SalasProntas comVazia escolhida={pronta} aoEscolher={aoPronta} /></> : <p className="flex gap-3 px-4 py-4 text-sm text-muted-foreground"><BrickWall className="h-5 w-5 shrink-0" aria-hidden="true" />Arraste para traçar uma parede. Quando as paredes fecham um retângulo, nasce uma sala.</p>}
     </Painel>
   );
@@ -84,9 +84,9 @@ export function PainelSalas({ traco, pronta, folha, aoTraco, aoPronta, aoFechar 
 export function PainelVaos({ tipo, estilo, folha, aoMudar, aoFechar }: { tipo: "porta" | "janela"; estilo: string; folha: boolean; aoMudar: (t: "porta" | "janela", e: string) => void; aoFechar: () => void }) {
   const bloco = (t: "porta" | "janela", l: readonly { id: string; nome: string; cor: string }[]) => (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(70px,1fr))] gap-2 px-4 pb-4">{l.map((e) => { const on = t === tipo && e.id === estilo; return (
-      <button key={e.id} type="button" aria-pressed={on} onClick={() => aoMudar(t, e.id)} className={cn("flex flex-col items-center gap-1.5 pb-1 pt-2 text-xs", on ? "bg-primary/10 font-semibold shadow-[inset_0_0_0_2px_hsl(var(--primary))]" : "text-muted-foreground hover:bg-foreground/[0.05]", FOCO)}>
-        {t === "porta" ? <span aria-hidden="true" className="relative h-14 w-8 border border-foreground/40" style={{ background: e.id === "vidro" ? "#cfe3ea" : e.cor }}><span className="absolute right-1 top-1/2 h-1 w-1 rounded-full bg-foreground/60" /></span>
-          : <span aria-hidden="true" className="my-2 grid h-10 w-12 grid-cols-2 gap-[3px] border-[3px] p-0" style={{ borderColor: e.cor === "#FFFFFF" ? "#d8d2c6" : e.cor, background: e.cor }}>{(e.id === "quadricula" ? [1, 2, 3, 4] : [1, 2]).map((i) => <span key={i} className="bg-[#cfe3ea]" />)}</span>}{e.nome}
+      <button key={e.id} type="button" aria-pressed={on} onClick={() => aoMudar(t, e.id)} className={cn("flex flex-col items-center gap-1.5 rounded-2xl pb-2 pt-2 text-xs", on ? "bg-primary/10 font-semibold shadow-[inset_0_0_0_2px_hsl(var(--primary))]" : "text-muted-foreground hover:bg-foreground/[0.05]", FOCO)}>
+        {t === "porta" ? <span aria-hidden="true" className="relative h-14 w-8 rounded-t-lg border border-foreground/30" style={{ background: e.id === "vidro" ? "#cfe3ea" : e.cor }}><span className="absolute right-1 top-1/2 h-1 w-1 rounded-full bg-foreground/60" /></span>
+          : <span aria-hidden="true" className="my-2 grid h-10 w-12 grid-cols-2 gap-[3px] rounded-md border-[3px] p-0" style={{ borderColor: e.cor === "#FFFFFF" ? "#d8d2c6" : e.cor, background: e.cor }}>{(e.id === "quadricula" ? [1, 2, 3, 4] : [1, 2]).map((i) => <span key={i} className="bg-[#cfe3ea]" />)}</span>}{e.nome}
       </button>
     ); })}</div>
   );
@@ -100,7 +100,7 @@ export function PainelPintar({ onde, acab, chao, fachada, telhado, presos, telha
 }) {
   return (
     <Painel titulo="Pintar" folha={folha} aoFechar={aoFechar}>
-      <Escolha rotulo="O que pintar" valor={onde} opcoes={[{ id: "paredes", nome: "Paredes" }, { id: "chao", nome: "Chão" }, { id: "fora", nome: "Fachada" }, { id: "telhado", nome: "Telhado" }]} aoMudar={aoOnde} className="mb-4 border-x-0 border-t-0" />
+      <Escolha rotulo="O que pintar" valor={onde} opcoes={[{ id: "paredes", nome: "Paredes" }, { id: "chao", nome: "Chão" }, { id: "fora", nome: "Fachada" }, { id: "telhado", nome: "Telhado" }]} aoMudar={aoOnde} className="mb-4 mx-3 my-2" />
       {onde === "paredes" ? <Acabamentos valor={acab} presos={presos} aoMudar={aoAcab} /> : onde === "chao" ? <Chaos valor={chao} aoMudar={aoChao} /> : onde === "fora" ? <Acabamentos valor={fachada} presos={presos} aoMudar={aoFachada} /> : (
         <><Escolha rotulo="Forma do telhado" valor={telhado.forma} opcoes={FORMAS_TELHADO} aoMudar={(forma) => aoTelhado({ ...telhado, forma })} className="mx-4 mb-4" /><div className={GRELHA}>{TELHAS.map((t) => <Amostra key={t.id} nome={t.nome} fundo={listras(t.cor, "#0000002b", 90, 7)} ligado={t.id === telhado.cor} preso={telhasPresas.get(t.id)} aoClicar={() => aoTelhado({ ...telhado, cor: t.id })} />)}</div></>
       )}

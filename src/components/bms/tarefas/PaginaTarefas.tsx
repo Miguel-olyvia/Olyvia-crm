@@ -1,10 +1,10 @@
 // BMLar Beta (18/12/2026): Tarefas, a área onde a BMG Services distribui o trabalho (especificação, secções 10 e 4.2). Só a mãe.
-// Números do dia e da semana, filtros (período, serviço, edifício, estado; por omissão «Por atribuir» desta semana), a lista por dia e,
+// Quatro atalhos com o número de cada um (sem técnico, hoje, em curso, feitas), os filtros recolhidos, a lista por dia e,
 // ao abrir uma tarefa (também por ?tarefa=<id>), o detalhe com o ecrã «Atribuir técnico» (secção 10.3).
 // Filtros no endereço: ?periodo=hoje|semana|28dias&servico=&edificio=&estado=<estado>|todos&tarefa=<id>.
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw, SlidersHorizontal } from "lucide-react";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useEdificios, useEscopoBms } from "@/hooks/bms/useBms";
 import { useTarefas } from "@/hooks/bms/useOperacao";
@@ -12,7 +12,7 @@ import { LIMITE_TAREFAS, useGerarTarefas, useHojeLisboa, useNomesTarefas } from 
 import { SERVICOS, type Servico } from "@/lib/bms/tipos";
 import { ESTADOS_TAREFA, type EstadoTarefa } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
-import { BotaoSecundario, Cabecalho, Campo, Carregando, ErroLeitura, Etiqueta, Vazio } from "../pecas";
+import { BotaoLigeiro, BotaoSecundario, CARTAO, Cabecalho, Campo, Carregando, ErroLeitura, Etiqueta, Pastilhas, Vazio } from "../pecas";
 import { AvisoLeitura, CartaoTarefa } from "./pecasTarefas";
 import { PainelTarefa } from "./PainelTarefa";
 import {
@@ -21,6 +21,13 @@ import {
 } from "./regrasTarefas";
 
 const ESTADO_OMISSAO: EstadoTarefa = "por_atribuir";
+/** As quatro perguntas do dia a dia; o resto fica em «Filtrar». */
+const ATALHOS = [
+  { id: "atribuir", nome: "Sem técnico", numero: "porAtribuir", periodo: "28dias", estado: "por_atribuir" },
+  { id: "hoje", nome: "Hoje", numero: "hoje", periodo: "hoje", estado: "todos" },
+  { id: "curso", nome: "Em curso", numero: "emCursoAgora", periodo: "semana", estado: "em_curso" },
+  { id: "feitas", nome: "Feitas", numero: "concluidasSemana", periodo: "semana", estado: "concluida" },
+] as const;
 
 export function PaginaTarefas() {
   const { ehMae, pronto } = useEscopoBms();
@@ -28,7 +35,7 @@ export function PaginaTarefas() {
   if (!ehMae) {
     return (
       <div className="space-y-8">
-        <Cabecalho etiqueta="Operação" titulo="Tarefas" />
+        <Cabecalho titulo="Tarefas" />
         <Vazio
           titulo="Só a BMG Services atribui técnicos."
           texto="As tarefas dos técnicos desta empresa estão na Agenda, só para ver. Quem escolhe o técnico de cada tarefa é a BMG Services."
@@ -43,7 +50,7 @@ function TarefasDaMae() {
   const [params, setParams] = useSearchParams();
   const hoje = useHojeLisboa();
   const filtro: FiltroLista = {
-    periodo: (PERIODOS.some((p) => p.id === params.get("periodo")) ? params.get("periodo") : "semana") as Periodo,
+    periodo: (PERIODOS.some((p) => p.id === params.get("periodo")) ? params.get("periodo") : "28dias") as Periodo,
     servico: (SERVICOS.some((s) => s.id === params.get("servico")) ? params.get("servico") : "") as Servico | "",
     edificioId: params.get("edificio") ?? "",
     estado: params.get("estado") === "todos"
@@ -51,6 +58,8 @@ function TarefasDaMae() {
       : ((ESTADOS_TAREFA.some((e) => e.id === params.get("estado")) ? params.get("estado") : ESTADO_OMISSAO) as EstadoTarefa),
   };
   const tarefaAberta = params.get("tarefa");
+  const [filtrar, setFiltrar] = useState(!!filtro.servico || !!filtro.edificioId);
+  const atalho = ATALHOS.find((v) => v.periodo === filtro.periodo && v.estado === (filtro.estado || "todos"))?.id ?? "";
 
   // Uma só leitura cobre os números e os três períodos: da segunda desta semana até ao mais longe de «fim da semana» e «hoje + 28».
   const seg = segundaDaSemana(hoje);
@@ -83,65 +92,46 @@ function TarefasDaMae() {
   const total = grupos.reduce((s, g) => s + g.tarefas.length, 0);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <Cabecalho
-        etiqueta="Operação · Tarefas"
-        titulo="Quem faz o quê."
-        descricao="As tarefas das rotinas, dos pedidos e das avarias. Abre uma tarefa para escolher o técnico das três empresas."
+        titulo="Tarefas"
+        descricao="Toca numa tarefa para escolher o técnico."
         acoes={
-          <BotaoSecundario type="button" onClick={() => gerar.mutate()} disabled={gerar.isPending} className="gap-2">
+          <BotaoSecundario type="button" onClick={() => gerar.mutate()} disabled={gerar.isPending}>
             <RefreshCw className={cn("h-4 w-4", gerar.isPending && "animate-spin")} aria-hidden="true" />
-            {gerar.isPending ? "A gerar…" : "Gerar as tarefas das rotinas"}
+            {gerar.isPending ? "A gerar…" : "Gerar das rotinas"}
           </BotaoSecundario>
         }
       />
 
-      <div className="grid grid-cols-2 border-y border-border sm:grid-cols-4">
-        {[
-          { r: "Por atribuir", v: numeros.porAtribuir, acao: () => setParams(new URLSearchParams({ periodo: "28dias", estado: "por_atribuir" })) },
-          { r: "Hoje", v: numeros.hoje, acao: () => setParams(new URLSearchParams({ periodo: "hoje", estado: "todos" })) },
-          { r: "Em curso agora", v: numeros.emCursoAgora, acao: () => setParams(new URLSearchParams({ periodo: "semana", estado: "em_curso" })) },
-          { r: "Concluídas esta semana", v: numeros.concluidasSemana, acao: () => setParams(new URLSearchParams({ periodo: "semana", estado: "concluida" })) },
-        ].map((k, i) => (
-          <button
-            key={k.r}
-            type="button"
-            onClick={k.acao}
-            aria-label={`${k.r}: ${isLoading ? "a carregar" : k.v}. Mostrar estas tarefas.`}
-            className={cn(
-              "min-h-11 p-4 text-left transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              i > 0 && "border-l border-border",
-              i === 2 && "max-sm:border-l-0 max-sm:border-t",
-              i === 3 && "max-sm:border-t",
-            )}
-          >
-            <Etiqueta>{k.r}</Etiqueta>
-            <span className="bms-titulo mt-1 block text-2xl font-semibold">{isLoading ? "…" : k.v}</span>
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center gap-2">
+        <Pastilhas
+          rotulo="Que tarefas" valor={atalho}
+          aoMudar={(id) => { const v = ATALHOS.find((x) => x.id === id)!; setParams((p) => { const n = new URLSearchParams(p); n.set("periodo", v.periodo); n.set("estado", v.estado); return n; }); }}
+          opcoes={ATALHOS.map((v) => ({ id: v.id, nome: v.nome, n: isLoading ? undefined : numeros[v.numero] }))}
+        />
+        <BotaoLigeiro type="button" aria-expanded={filtrar} onClick={() => setFiltrar((v) => !v)}><SlidersHorizontal className="h-4 w-4" aria-hidden="true" />Filtrar</BotaoLigeiro>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Campo id="t-periodo" rotulo="Período">
-          <NativeSelect id="t-periodo" value={filtro.periodo} onValueChange={(v) => mudar("periodo", v)}
-            options={PERIODOS.map((p) => ({ value: p.id, label: p.nome }))} className="h-11 rounded-none" />
-        </Campo>
-        <Campo id="t-estado" rotulo="Estado">
-          <NativeSelect id="t-estado" value={filtro.estado || "todos"} onValueChange={(v) => mudar("estado", v === ESTADO_OMISSAO ? "" : v)}
-            options={[{ value: "todos", label: "Todos os estados" }, ...ESTADOS_TAREFA.map((e) => ({ value: e.id, label: e.nome }))]}
-            className="h-11 rounded-none" />
-        </Campo>
-        <Campo id="t-servico" rotulo="Serviço">
-          <NativeSelect id="t-servico" value={filtro.servico || "todos"} onValueChange={(v) => mudar("servico", v === "todos" ? "" : v)}
-            options={[{ value: "todos", label: "Todos os serviços" }, ...SERVICOS.map((s) => ({ value: s.id, label: `${s.nome} (${s.empresa})` }))]}
-            className="h-11 rounded-none" />
-        </Campo>
-        <Campo id="t-edificio" rotulo="Edifício">
-          <NativeSelect id="t-edificio" value={filtro.edificioId || "todos"} onValueChange={(v) => mudar("edificio", v === "todos" ? "" : v)}
-            options={[{ value: "todos", label: "Todos os edifícios" }, ...(edificios ?? []).map((e) => ({ value: e.id, label: e.nome }))]}
-            className="h-11 rounded-none" />
-        </Campo>
-      </div>
+      {filtrar ? (
+        <div className={cn(CARTAO, "bms-entra grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4")}>
+          <Campo id="t-periodo" rotulo="Período">
+            <NativeSelect id="t-periodo" value={filtro.periodo} onValueChange={(v) => mudar("periodo", v)} options={PERIODOS.map((p) => ({ value: p.id, label: p.nome }))} className="h-11" />
+          </Campo>
+          <Campo id="t-estado" rotulo="Estado">
+            <NativeSelect id="t-estado" value={filtro.estado || "todos"} onValueChange={(v) => mudar("estado", v === ESTADO_OMISSAO ? "" : v)}
+              options={[{ value: "todos", label: "Todos os estados" }, ...ESTADOS_TAREFA.map((e) => ({ value: e.id, label: e.nome }))]} className="h-11" />
+          </Campo>
+          <Campo id="t-servico" rotulo="Serviço">
+            <NativeSelect id="t-servico" value={filtro.servico || "todos"} onValueChange={(v) => mudar("servico", v === "todos" ? "" : v)}
+              options={[{ value: "todos", label: "Todos os serviços" }, ...SERVICOS.map((s) => ({ value: s.id, label: `${s.nome} (${s.empresa})` }))]} className="h-11" />
+          </Campo>
+          <Campo id="t-edificio" rotulo="Edifício">
+            <NativeSelect id="t-edificio" value={filtro.edificioId || "todos"} onValueChange={(v) => mudar("edificio", v === "todos" ? "" : v)}
+              options={[{ value: "todos", label: "Todos os edifícios" }, ...(edificios ?? []).map((e) => ({ value: e.id, label: e.nome }))]} className="h-11" />
+          </Campo>
+        </div>
+      ) : null}
 
       {isLoading ? <Carregando texto="A carregar as tarefas…" /> : error ? <ErroLeitura erro={error} /> : total === 0 ? (
         <Vazio
@@ -162,7 +152,7 @@ function TarefasDaMae() {
       ) : (
         <div className="space-y-8">
           {(tarefas ?? []).length >= LIMITE_TAREFAS ? (
-            <p role="alert" className="border border-warning/60 bg-warning/10 p-3 text-sm">
+            <p role="alert" className="rounded-2xl bg-[hsl(var(--bms-sol))] text-[hsl(var(--bms-sol-t))] p-3 text-sm">
               A mostrar as primeiras {LIMITE_TAREFAS} tarefas. Aperta o período ou os filtros.
             </p>
           ) : null}
@@ -170,7 +160,7 @@ function TarefasDaMae() {
           <p role="status" className="text-sm text-muted-foreground">{total === 1 ? "1 tarefa" : `${total} tarefas`}</p>
           {grupos.map((g) => (
             <section key={g.dia} aria-labelledby={`dia-${g.dia}`} className="space-y-3">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-foreground pb-2">
+              <div className="flex flex-wrap items-baseline justify-between gap-2 px-1">
                 <h2 id={`dia-${g.dia}`} className="text-xl font-semibold">{tituloDia(g.dia, hoje)}</h2>
                 <Etiqueta>{g.tarefas.length === 1 ? "1 tarefa" : `${g.tarefas.length} tarefas`}</Etiqueta>
               </div>

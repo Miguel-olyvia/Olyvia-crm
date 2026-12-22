@@ -33,15 +33,15 @@ export function SeparadorAvenca({
   return (
     <div className="space-y-6">
       {edificios.error || ativos.error ? (
-        <p role="alert" className="border border-warning/60 p-3 text-sm">
+        <p role="alert" className="rounded-2xl bg-[hsl(var(--bms-sol))] text-[hsl(var(--bms-sol-t))] p-3 text-sm">
           Não foi possível ler {edificios.error ? "os edifícios" : "os ativos"}: alguns nomes podem faltar.
         </p>
       ) : null}
       {lista.map((c) => {
         const suas = (rotinas.data ?? []).filter((r) => r.contrato_id === c.id);
         return (
-          <article key={c.id} className="border border-border bg-card" aria-labelledby={`portal-contrato-${c.id}`}>
-            <div className="space-y-2 border-b border-border p-4">
+          <article key={c.id} className="rounded-3xl bg-card shadow-cartao" aria-labelledby={`portal-contrato-${c.id}`}>
+            <div className="space-y-2 p-5 pb-3">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 id={`portal-contrato-${c.id}`} className="break-words text-lg font-semibold">{c.titulo}</h2>
                 <Chip tom={TOM[c.estado]}>{ESTADOS_CONTRATO.find((e) => e.id === c.estado)?.nome ?? c.estado}</Chip>
@@ -58,11 +58,11 @@ export function SeparadorAvenca({
               ) : suas.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Este contrato ainda não tem rotinas ativas.</p>
               ) : (
-                <ul className="border-t border-border">
+                <ul className="space-y-2">
                   {suas.map((r) => {
                     const onde = [nomeEdificio.get(r.edificio_id), r.ativo_id ? nomeAtivo.get(r.ativo_id) : null].filter(Boolean).join(" · ");
                     return (
-                      <li key={r.id} className="space-y-1 border-b border-border py-3">
+                      <li key={r.id} className="space-y-1 rounded-2xl bg-[hsl(var(--cartao-dentro))] px-4 py-3">
                         <p className="flex flex-wrap items-center gap-2">
                           <span className="min-w-0 break-words font-semibold">{r.nome}</span>
                           {nomeServicoPortal(r.servico) ? <Chip>{nomeServicoPortal(r.servico)}</Chip> : null}

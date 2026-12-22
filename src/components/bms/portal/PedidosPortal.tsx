@@ -60,8 +60,8 @@ export function PedidosPortal({
   const secao = (titulo: string, itens: PedidoPortal[]) =>
     itens.length === 0 ? null : (
       <section aria-label={titulo} className="space-y-2">
-        <h2 className="text-[11px] font-semibold uppercase tracking-[0.22em] text-muted-foreground">{titulo} ({itens.length})</h2>
-        <ul className="border-t border-border">
+        <h2 className="text-[13px] font-semibold text-muted-foreground">{titulo} ({itens.length})</h2>
+        <ul className="space-y-2">
           {itens.map((p) => (
             <CartaoPedido
               key={p.id}
@@ -86,12 +86,12 @@ export function PedidosPortal({
         {botoes}
       </div>
       {ativos.error ? (
-        <p role="alert" className="border border-warning/60 p-3 text-sm">
+        <p role="alert" className="rounded-2xl bg-[hsl(var(--bms-sol))] text-[hsl(var(--bms-sol-t))] p-3 text-sm">
           Não foi possível ler os equipamentos, por isso as avarias aparecem sem o nome do equipamento. {mensagemErro(ativos.error)}
         </p>
       ) : null}
       {contratos.error ? (
-        <p role="alert" className="border border-warning/60 p-3 text-sm">
+        <p role="alert" className="rounded-2xl bg-[hsl(var(--bms-sol))] text-[hsl(var(--bms-sol-t))] p-3 text-sm">
           Não foi possível ler os contratos, por isso ainda não dá para aceitar propostas. {mensagemErro(contratos.error)}
         </p>
       ) : null}
@@ -136,7 +136,7 @@ function CartaoPedido({ pedido: p, onde, contratos }: { pedido: PedidoPortal; on
   }
 
   return (
-    <li className="space-y-3 border-b border-border py-4">
+    <li className="space-y-3 rounded-3xl bg-card p-5 shadow-cartao">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1 space-y-1">
           <p className="break-words font-semibold">{p.titulo}</p>
@@ -152,7 +152,7 @@ function CartaoPedido({ pedido: p, onde, contratos }: { pedido: PedidoPortal; on
       {p.estado === "recusado" && p.motivo_recusa ? <p className="break-words text-sm">Motivo: {p.motivo_recusa}</p> : null}
 
       {valorVisivel(p) && p.valor_proposto != null ? (
-        <div className="border border-primary/40 bg-primary/5 p-3">
+        <div className="rounded-2xl bg-secondary p-4 text-secondary-foreground">
           <Etiqueta>Valor proposto</Etiqueta>
           <p className="text-xl font-semibold">{euros(p.valor_proposto)}</p>
         </div>
@@ -166,7 +166,7 @@ function CartaoPedido({ pedido: p, onde, contratos }: { pedido: PedidoPortal; on
       ) : null}
 
       {modo === "aceitar" ? (
-        <div className="space-y-3 border border-border p-3">
+        <div className="space-y-3 rounded-2xl bg-[hsl(var(--cartao-dentro))] p-4">
           <p className="text-sm">
             Confirma que aceita a proposta{p.valor_proposto != null ? <> de <strong>{euros(p.valor_proposto)}</strong></> : null}? A BMG Services passa a marcar a intervenção.
           </p>
@@ -178,9 +178,9 @@ function CartaoPedido({ pedido: p, onde, contratos }: { pedido: PedidoPortal; on
       ) : null}
 
       {modo === "recusar" ? (
-        <div className="space-y-3 border border-border p-3">
-          <label htmlFor={`motivo-${p.id}`} className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Porque recusa?</label>
-          <Textarea id={`motivo-${p.id}`} value={motivo} maxLength={MAX_MOTIVO} onChange={(e) => setMotivo(e.target.value)} rows={3} className="rounded-none" disabled={mudar.isPending} />
+        <div className="space-y-3 rounded-2xl bg-[hsl(var(--cartao-dentro))] p-4">
+          <label htmlFor={`motivo-${p.id}`} className="block text-[13px] font-semibold text-muted-foreground">Porque recusa?</label>
+          <Textarea id={`motivo-${p.id}`} value={motivo} maxLength={MAX_MOTIVO} onChange={(e) => setMotivo(e.target.value)} rows={3}  disabled={mudar.isPending} />
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <BotaoSecundario type="button" disabled={mudar.isPending} onClick={() => setModo("nada")}>Voltar</BotaoSecundario>
             <BotaoPrincipal type="button" disabled={mudar.isPending} onClick={recusar}>{mudar.isPending ? "A enviar…" : "Recusar a proposta"}</BotaoPrincipal>

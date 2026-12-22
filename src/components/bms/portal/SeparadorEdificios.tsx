@@ -3,12 +3,13 @@
 // 18/12 (secção 20.5): a saúde de cada edifício na lista (medalha), o painel da saúde ao abrir um (com as sugestões e o «Pedir»)
 // e os últimos serviços concluídos, onde o cliente pode dar estrelas se quiser (nunca com janelas).
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Building2, ChevronRight, MapPin, Search, TriangleAlert } from "lucide-react";
+import { ArrowLeft, ChevronRight, MapPin, Search, TriangleAlert } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useSaudeDosEdificios, useServicosConcluidos } from "@/hooks/bms/useSaudeBms";
 import { NOME_ESTADO, NOME_TIPO, SERVICOS } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { BotaoPrincipal, Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "../pecas";
+import { Predio, humorDoEdificio } from "../Predio";
 import { Vista3DEdificio } from "../tresd";
 import { EstrelasServico } from "../jogo/EstrelasServico";
 import { MedalhaSaude, PainelSaude } from "../jogo/PainelSaude";
@@ -77,14 +78,14 @@ export function SeparadorEdificios({
         {lista.map((e) => {
           const c = contagem.get(e.id);
           return (
-            <li key={e.id} className="border border-border bg-card">
+            <li key={e.id} className="bms-mola bms-levanta group rounded-[1.75rem] bg-card shadow-cartao">
               <button
                 type="button"
                 onClick={() => abrirEdificio(e.id)}
-                className="flex h-full min-h-11 w-full flex-col gap-2 p-5 text-left transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="flex h-full min-h-11 w-full flex-col gap-2 p-5 text-left rounded-[1.75rem]"
               >
                 <span className="flex w-full items-start justify-between gap-3">
-                  <Building2 className="h-5 w-5 text-primary" aria-hidden="true" />
+                  <Predio semente={e.id} humor={ativos.data ? humorDoEdificio({ total: c?.total ?? 0, comProblema: c?.comProblema ?? 0, saude: saudes.porEdificio.get(e.id)?.valor }) : "feliz"} className="h-20" dizer />
                   <ChevronRight className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
                 </span>
                 <span className="bms-titulo block break-words text-xl font-semibold">{e.nome}</span>
@@ -103,8 +104,8 @@ export function SeparadorEdificios({
                   </span>
                 ) : null}
                 {saudes.porEdificio.get(e.id) && (c?.total ?? 0) > 0 ? (
-                  <span className="flex items-center justify-between gap-2 border-t border-border pt-3">
-                    <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Saúde</span>
+                  <span className="flex items-center justify-between gap-2 pt-1">
+                    <span className="text-[13px] font-semibold text-muted-foreground">Saúde</span>
                     <MedalhaSaude valor={saudes.porEdificio.get(e.id)!.valor} estrelas={saudes.porEdificio.get(e.id)!.estrelas} tamanho="pequena" />
                   </span>
                 ) : null}
@@ -186,10 +187,10 @@ function VistaEdificio({ edificio, ativos, endereco }: { edificio: EdificioPorta
                 placeholder="Pesquisar por nome, código ou piso"
                 value={pesquisa}
                 onChange={(e) => setPesquisa(e.target.value)}
-                className="h-11 rounded-none pl-9"
+                className="h-12 rounded-full border-0 bg-card pl-10 shadow-cartao"
               />
             </div>
-            <ul className="border-t border-border">
+            <ul className="space-y-2">
               {filtrados.map((a) => {
                 const ativo = a.id === selecionado?.id;
                 const detalhe = linhasComValor([
@@ -202,7 +203,7 @@ function VistaEdificio({ edificio, ativos, endereco }: { edificio: EdificioPorta
                   { rotulo: "Contrato", valor: a.incluido_contrato ? "Incluído no contrato" : null },
                 ]);
                 return (
-                  <li key={a.id} id={`portal-ativo-${a.id}`} className={cn("border-b border-border", ativo && "bg-accent/40")}>
+                  <li key={a.id} id={`portal-ativo-${a.id}`} className={cn("rounded-2xl bg-[hsl(var(--cartao-dentro))] px-4", ativo && "bg-accent/40")}>
                     <button
                       type="button"
                       aria-pressed={ativo}
@@ -224,10 +225,10 @@ function VistaEdificio({ edificio, ativos, endereco }: { edificio: EdificioPorta
                     </button>
                     {ativo ? (
                       <div className="space-y-4 px-1 pb-4 sm:px-2">
-                        <dl className="grid grid-cols-1 gap-x-4 border-t border-border sm:grid-cols-2">
+                        <dl className="grid grid-cols-1 gap-x-4 sm:grid-cols-2">
                           {detalhe.map((l) => (
-                            <div key={l.rotulo} className="border-b border-border py-2">
-                              <dt className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{l.rotulo}</dt>
+                            <div key={l.rotulo} className="py-1.5">
+                              <dt className="text-[13px] font-semibold text-muted-foreground">{l.rotulo}</dt>
                               <dd className="break-words text-[15px]">{l.valor}</dd>
                             </div>
                           ))}
@@ -260,9 +261,9 @@ function UltimosServicos({ edificioId }: { edificioId: string }) {
         <h3 id="portal-titulo-servicos" className="text-lg font-semibold">O que fizemos no seu edifício</h3>
         <p className="text-sm text-muted-foreground">Se quiser, dê estrelas ao serviço com um toque.</p>
       </div>
-      <ul className="border-t border-border">
+      <ul className="space-y-2">
         {q.data.map((t) => (
-          <li key={t.id} className="flex flex-col gap-1 border-b border-border py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+          <li key={t.id} className="flex flex-col gap-1 rounded-2xl bg-[hsl(var(--cartao-dentro))] px-4 py-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
             <span className="min-w-0">
               <span className="block break-words font-semibold">{t.titulo}</span>
               <span className="block text-sm text-muted-foreground">

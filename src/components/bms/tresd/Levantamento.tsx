@@ -70,7 +70,7 @@ export function LevantamentoEdificio({ edificioId, podeEditar }: { edificioId: s
   }
 
   return (
-    <section aria-labelledby={idTitulo} className="space-y-4 border-t border-border pt-6">
+    <section aria-labelledby={idTitulo} className="space-y-4 rounded-3xl bg-card p-5 shadow-cartao sm:p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0 space-y-1">
           <Etiqueta>Levantamento</Etiqueta>
@@ -99,7 +99,7 @@ export function LevantamentoEdificio({ edificioId, podeEditar }: { edificioId: s
       </div>
 
       {semTabela ? (
-        <p role="status" className="border border-border bg-card px-4 py-3 text-sm text-muted-foreground">
+        <p role="status" className="rounded-3xl bg-card shadow-cartao px-4 py-3 text-sm text-muted-foreground">
           O registo do levantamento ainda não está disponível nesta base. O 3D continua a ser feito a partir dos ativos.
         </p>
       ) : error ? (
@@ -107,13 +107,13 @@ export function LevantamentoEdificio({ edificioId, podeEditar }: { edificioId: s
       ) : null}
 
       {aCarregar ? (
-        <p role="status" aria-live="polite" className="border border-border bg-card px-4 py-3 text-sm">
+        <p role="status" aria-live="polite" className="rounded-3xl bg-card shadow-cartao px-4 py-3 text-sm">
           A carregar {aCarregar.n > 1 ? `${aCarregar.i} de ${aCarregar.n}: ` : ""}<span className="break-all font-semibold">{aCarregar.nome}</span>… Não feche a página.
         </p>
       ) : null}
 
       {resumo && !aCarregar ? (
-        <p role="status" className="border border-border bg-card px-4 py-3 text-sm">
+        <p role="status" className="rounded-3xl bg-card shadow-cartao px-4 py-3 text-sm">
           {resumo.ok === resumo.n
             ? `Ficaram carregados os ${resumo.n} ficheiros.`
             : `Ficaram carregados ${resumo.ok} de ${resumo.n}. Falharam: `}
@@ -123,18 +123,18 @@ export function LevantamentoEdificio({ edificioId, podeEditar }: { edificioId: s
       ) : null}
 
       {porRegistar.length && !aCarregar ? (
-        <div role="alert" className="space-y-2 border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+        <div role="alert" className="space-y-2 rounded-2xl bg-[hsl(var(--bms-rosa))] text-[hsl(var(--bms-rosa-t))] px-4 py-3 text-sm text-destructive">
           {porRegistar.map((x) => (
             <p key={x.caminho} className="break-all">{x.ficheiro.name}: o ficheiro foi carregado mas não ficou registado. Tenta de novo.</p>
           ))}
-          <Button variant="outline" className="min-h-11 rounded-none" onClick={() => void carregar(porRegistar)}>
+          <Button variant="outline" className="min-h-11" onClick={() => void carregar(porRegistar)}>
             Tentar de novo o registo
           </Button>
         </div>
       ) : null}
 
       {recusados.formato.length || recusados.grandes.length ? (
-        <div role="alert" className="space-y-1 border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+        <div role="alert" className="space-y-1 rounded-2xl bg-[hsl(var(--bms-rosa))] text-[hsl(var(--bms-rosa-t))] px-4 py-3 text-sm text-destructive">
           {recusados.formato.length ? (
             <p>Não se carregou <span className="break-all">{recusados.formato.join(", ")}</span>: formato não aceite. Aceites: {FORMATOS_ACEITES}.</p>
           ) : null}
@@ -155,16 +155,16 @@ export function LevantamentoEdificio({ edificioId, podeEditar }: { edificioId: s
       ) : null}
 
       {(lista ?? []).length ? (
-        <ul className="divide-y divide-border border-y border-border">
+        <ul className="space-y-2 [&>li]:rounded-2xl [&>li]:bg-[hsl(var(--cartao-dentro))] [&>li]:px-4">
           {(lista ?? []).map((l: LinhaLevantamento) => {
             const I = ICONE[l.tipo] ?? Box;
             const url = enderecos?.[l.caminho];
             return (
               <li key={l.id} className="flex flex-wrap items-center gap-3 py-3">
                 {l.tipo === "foto" && url ? (
-                  <img src={url} alt={`Foto do levantamento: ${l.nome_ficheiro}`} loading="lazy" className="h-14 w-14 shrink-0 border border-border object-cover" />
+                  <img src={url} alt={`Foto do levantamento: ${l.nome_ficheiro}`} loading="lazy" className="h-14 w-14 shrink-0 rounded-xl object-cover" />
                 ) : (
-                  <span className="grid h-14 w-14 shrink-0 place-items-center border border-border bg-card" aria-hidden="true">
+                  <span className="grid h-14 w-14 shrink-0 place-items-center rounded-3xl bg-card shadow-cartao" aria-hidden="true">
                     <I className="h-5 w-5 text-muted-foreground" />
                   </span>
                 )}
@@ -185,14 +185,14 @@ export function LevantamentoEdificio({ edificioId, podeEditar }: { edificioId: s
                   {podeEditar ? (
                     aRetirar === l.id ? (
                       <>
-                        <Button variant="destructive" className="min-h-11 rounded-none" disabled={retirar.isPending}
+                        <Button variant="destructive" className="min-h-11" disabled={retirar.isPending}
                           onClick={() => retirar.mutate({ id: l.id }, { onSettled: () => setARetirar(null) })}>
                           Confirmar retirar
                         </Button>
-                        <Button variant="outline" className="min-h-11 rounded-none" onClick={() => setARetirar(null)}>Manter</Button>
+                        <Button variant="outline" className="min-h-11" onClick={() => setARetirar(null)}>Manter</Button>
                       </>
                     ) : (
-                      <Button variant="outline" className="min-h-11 rounded-none" aria-label={`Retirar ${l.nome_ficheiro} do levantamento`} onClick={() => setARetirar(l.id)}>
+                      <Button variant="outline" className="min-h-11" aria-label={`Retirar ${l.nome_ficheiro} do levantamento`} onClick={() => setARetirar(l.id)}>
                         Retirar
                       </Button>
                     )
@@ -204,7 +204,7 @@ export function LevantamentoEdificio({ edificioId, podeEditar }: { edificioId: s
         </ul>
       ) : null}
 
-      <details className="border border-border bg-card">
+      <details className="rounded-3xl bg-card shadow-cartao">
         <summary className="flex min-h-11 cursor-pointer items-center px-4 text-sm font-semibold">Como gravar o vídeo</summary>
         <div className="space-y-2 px-4 pb-4 text-sm leading-relaxed">
           <p className="text-muted-foreground">Um vídeo rápido, com pessoas à frente e luz colorida, não dá um 3D exato. Para ficar igual à realidade:</p>

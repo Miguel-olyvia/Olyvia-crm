@@ -23,7 +23,7 @@ const MAX_BYTES_FOTO = 20 * 1024 * 1024;
 function RodapeAviso({ aviso, fechar, repetir, aRepetir }: { aviso: string; fechar: () => void; repetir?: () => void; aRepetir?: boolean }) {
   return (
     <div className="space-y-3">
-      <p role="alert" className="break-words border border-warning/60 p-3 text-sm">{aviso}</p>
+      <p role="alert" className="break-words rounded-2xl bg-[hsl(var(--bms-sol))] text-[hsl(var(--bms-sol-t))] p-3 text-sm">{aviso}</p>
       <div className="flex flex-col gap-2 sm:flex-row">
         {repetir ? (
           <BotaoPrincipal type="button" seta={false} className="w-full sm:w-auto" disabled={aRepetir} onClick={repetir}>
@@ -70,9 +70,9 @@ export function DialogoPedidoPortal({ clienteId, edificios, fechar }: { clienteI
       rodape={aviso ? <RodapeAviso aviso={aviso} fechar={fechar} /> : undefined}
     >
       <fieldset className="space-y-2">
-        <legend className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">O que quer pedir</legend>
+        <legend className="mb-1 text-[13px] font-semibold text-muted-foreground">O que quer pedir</legend>
         {TIPOS_PEDIDO_PORTAL.map((t) => (
-          <label key={t.id} className="flex min-h-11 cursor-pointer items-start gap-3 border border-border p-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
+          <label key={t.id} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl bg-card p-4 shadow-cartao has-[:checked]:bg-secondary has-[:checked]:ring-[3px] has-[:checked]:ring-primary has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
             <input type="radio" name="pp-tipo" value={t.id} checked={f.tipo === t.id} onChange={() => mudar("tipo", t.id as TipoPedidoPortal)} className="mt-1 h-4 w-4 shrink-0" />
             <span className="min-w-0">
               <span className="block font-semibold">{t.nome}</span>
@@ -88,7 +88,7 @@ export function DialogoPedidoPortal({ clienteId, edificios, fechar }: { clienteI
           onValueChange={(v) => mudar("edificio_id", v)}
           placeholder="Escolha o edifício"
           options={edificios.map((e) => ({ value: e.id, label: e.nome }))}
-          className="h-11 rounded-none"
+          className="h-11"
         />
       </Campo>
       <Campo id="pp-servico" rotulo="Tipo de serviço">
@@ -98,14 +98,14 @@ export function DialogoPedidoPortal({ clienteId, edificios, fechar }: { clienteI
           onValueChange={(v) => mudar("servico", v as FormPedidoPortal["servico"])}
           placeholder="Escolha o tipo de serviço"
           options={SERVICOS_PORTAL.map((s) => ({ value: s.id, label: s.nome }))}
-          className="h-11 rounded-none"
+          className="h-11"
         />
       </Campo>
       <Campo id="pp-titulo" rotulo="O que precisa">
-        <Input id="pp-titulo" value={f.titulo} maxLength={MAX_TITULO} onChange={(e) => mudar("titulo", e.target.value)} placeholder="Ex.: Limpar a sala nova todas as semanas" className="h-11 rounded-none" />
+        <Input id="pp-titulo" value={f.titulo} maxLength={MAX_TITULO} onChange={(e) => mudar("titulo", e.target.value)} placeholder="Ex.: Limpar a sala nova todas as semanas" className="h-11" />
       </Campo>
       <Campo id="pp-descricao" rotulo="Descrição" ajuda="Opcional. Onde, quando, com que frequência, o que for útil.">
-        <Textarea id="pp-descricao" value={f.descricao} maxLength={MAX_DESCRICAO} onChange={(e) => mudar("descricao", e.target.value)} rows={4} className="rounded-none" />
+        <Textarea id="pp-descricao" value={f.descricao} maxLength={MAX_DESCRICAO} onChange={(e) => mudar("descricao", e.target.value)} rows={4}  />
       </Campo>
     </JanelaPortal>
   );
@@ -212,12 +212,12 @@ export function DialogoAvaria({
           }}
           placeholder="Escolha o edifício"
           options={edificios.map((e) => ({ value: e.id, label: e.nome }))}
-          className="h-11 rounded-none"
+          className="h-11"
         />
       </Campo>
 
       <fieldset className="space-y-2">
-        <legend className="mb-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Equipamento com o problema</legend>
+        <legend className="mb-1 text-[13px] font-semibold text-muted-foreground">Equipamento com o problema</legend>
         {!edificioId ? (
           <p className="text-sm text-muted-foreground">Escolha primeiro o edifício.</p>
         ) : erroAtivos ? (
@@ -229,29 +229,29 @@ export function DialogoAvaria({
         ) : (
           <>
             {escolhido ? (
-              <p className="border border-primary/40 bg-primary/5 p-3 text-sm">
+              <p className="rounded-2xl bg-secondary text-secondary-foreground bg-primary/5 p-3 text-sm">
                 Escolhido: <strong className="break-words">{escolhido.nome}</strong>
                 {escolhido.codigo ? <span className="text-muted-foreground"> · {escolhido.codigo}</span> : null}
               </p>
             ) : (
               <p className="text-sm text-muted-foreground">Toque no equipamento na lista. Também o pode escolher no 3D, no separador Edifícios.</p>
             )}
-            <Input aria-label="Pesquisar equipamentos" placeholder="Pesquisar por nome, código ou piso" value={pesquisa} onChange={(e) => setPesquisa(e.target.value)} className="h-11 rounded-none" />
+            <Input aria-label="Pesquisar equipamentos" placeholder="Pesquisar por nome, código ou piso" value={pesquisa} onChange={(e) => setPesquisa(e.target.value)} className="h-11" />
             <ListaEscolhaAtivo nome="av-ativo" ativos={filtrados} escolhido={ativoId} aoEscolher={setAtivoId} vazio={`Nenhum equipamento com «${pesquisa}».`} />
           </>
         )}
       </fieldset>
 
       <Campo id="av-descricao" rotulo="O que se passa">
-        <Textarea id="av-descricao" value={descricao} maxLength={MAX_DESCRICAO} onChange={(e) => setDescricao(e.target.value)} rows={4} placeholder="Ex.: Não arrefece desde ontem e faz barulho." className="rounded-none" />
+        <Textarea id="av-descricao" value={descricao} maxLength={MAX_DESCRICAO} onChange={(e) => setDescricao(e.target.value)} rows={4} placeholder="Ex.: Não arrefece desde ontem e faz barulho."  />
       </Campo>
 
       <div className="space-y-2">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Fotos (opcional)</p>
+        <p className="text-[13px] font-semibold text-muted-foreground">Fotos (opcional)</p>
         {fotos.length ? (
           <ul className="space-y-1">
             {fotos.map((f, i) => (
-              <li key={`${f.name}-${i}`} className="flex min-h-11 items-center gap-2 border border-border px-3 text-sm">
+              <li key={`${f.name}-${i}`} className="flex min-h-11 items-center gap-2 rounded-2xl bg-card px-4 text-sm">
                 <span className="min-w-0 flex-1 truncate">{f.name}</span>
                 <button
                   type="button"

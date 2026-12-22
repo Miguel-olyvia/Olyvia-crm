@@ -66,7 +66,7 @@ function useTecnicos(edificioId: string, ativo: boolean) {
 }
 
 const Linha = ({ children, tentar, aTentar }: { children: ReactNode; tentar?: () => void; aTentar?: boolean }) => (
-  <div role="status" className="flex flex-wrap items-center gap-3 border-l-2 border-warning bg-card px-4 py-2 text-sm"><p className="min-w-0 flex-1 break-words">{children}</p>{tentar ? <button type="button" disabled={aTentar} onClick={tentar} className="min-h-11 border border-foreground/25 px-4 text-sm font-semibold hover:bg-foreground/[0.06] disabled:opacity-50">{aTentar ? "A tentar…" : "Tentar de novo"}</button> : null}</div>
+  <div role="status" className="flex flex-wrap items-center gap-3 rounded-3xl bg-[hsl(var(--bms-sol))] px-4 py-2 text-[hsl(var(--bms-sol-t))] text-sm"><p className="min-w-0 flex-1 break-words">{children}</p>{tentar ? <button type="button" disabled={aTentar} onClick={tentar} className="min-h-11 rounded-full bg-foreground/[0.06] px-4 text-sm font-semibold hover:bg-foreground/[0.06] disabled:opacity-50">{aTentar ? "A tentar…" : "Tentar de novo"}</button> : null}</div>
 );
 
 function Vivo({ edificioId, nome = "O edifício", papel, podeMudar, ativoSelecionadoId, aoSelecionarAtivo, acao, semTecnicos = false, foco = null }: { edificioId: string; nome?: string; papel: "equipa" | "cliente"; podeMudar: boolean; ativoSelecionadoId?: string | null; aoSelecionarAtivo?: (id: string | null) => void; acao?: Vista3DEdificioProps["acaoAtivo"]; semTecnicos?: boolean; foco?: Foco | null }) {
@@ -80,7 +80,7 @@ function Vivo({ edificioId, nome = "O edifício", papel, podeMudar, ativoSelecio
   const versao = useRef<number | null>(null), [fixa, setFixa] = useState(false), p = planta.data, gravada = p?.construcao ?? null;
   if (!fixa && p && (p.versao ?? 0) >= (versao.current ?? 0)) versao.current = p.versao;
 
-  const altura = "h-[clamp(400px,68vh,680px)]", moldura = `${altura} w-full border border-foreground/15 bg-[#E8DFD0]`;
+  const altura = "h-[clamp(400px,68vh,680px)]", moldura = `${altura} w-full overflow-hidden rounded-[2rem] bg-[#E8DFD0] shadow-cartao`;
   if (ativos.isLoading || planta.isLoading) return <div className={`${moldura} grid place-items-center`}><Carregando texto="A preparar o edifício…" /></div>;
   if (ativos.error) return <Linha tentar={() => void ativos.refetch()} aTentar={ativos.isFetching}>Não foi possível ler os ativos para o 3D ({mensagemErro(ativos.error)}).</Linha>;
 
@@ -92,9 +92,9 @@ function Vivo({ edificioId, nome = "O edifício", papel, podeMudar, ativoSelecio
 
   return (
     <section aria-label="O edifício em 3D" className="space-y-2">
-      {comModelo ? <div role="group" aria-label="O que ver" className="inline-flex border border-foreground/20">{([["maquete", "Edifício"], ["levantamento", "Levantamento"]] as const).map(([id, t]) => <button key={id} type="button" aria-pressed={mostra === id} onClick={() => setVista(id)} className={`min-h-11 px-4 text-sm ${mostra === id ? "bg-foreground font-semibold text-background" : "hover:bg-foreground/[0.06]"}`}>{t}</button>)}</div> : null}
-      {semGl ? <p className="border border-dashed border-foreground/25 bg-card px-4 py-8 text-sm text-muted-foreground">Este browser não mostra 3D. Os ativos estão todos na lista desta página.</p>
-        : vazio && !podeAgora && mostra === "maquete" ? <p className="border border-dashed border-foreground/25 bg-card px-4 py-8 text-sm text-muted-foreground">{equipa ? "Ainda não há ativos nem planta neste edifício. O 3D aparece assim que houver." : "A BMG ainda está a preparar o 3D deste edifício."}</p>
+      {comModelo ? <div role="group" aria-label="O que ver" className="inline-flex gap-1 rounded-full bg-card p-1 shadow-cartao">{([["maquete", "Edifício"], ["levantamento", "Levantamento"]] as const).map(([id, t]) => <button key={id} type="button" aria-pressed={mostra === id} onClick={() => setVista(id)} className={`min-h-11 rounded-full px-5 text-sm font-semibold ${mostra === id ? "bg-primary text-primary-foreground" : "hover:bg-foreground/[0.06]"}`}>{t}</button>)}</div> : null}
+      {semGl ? <p className="rounded-3xl bg-card px-5 py-8 shadow-cartao text-sm text-muted-foreground">Este browser não mostra 3D. Os ativos estão todos na lista desta página.</p>
+        : vazio && !podeAgora && mostra === "maquete" ? <p className="rounded-3xl bg-card px-5 py-8 shadow-cartao text-sm text-muted-foreground">{equipa ? "Ainda não há ativos nem planta neste edifício. O 3D aparece assim que houver." : "A BMG ainda está a preparar o 3D deste edifício."}</p>
           : <div className={moldura}>
             <Guarda key={`${mostra}`} aoTentar={() => setMundo(() => novoMundo())}>
               <Suspense fallback={<div className="grid h-full place-items-center"><Carregando texto="A montar a maquete…" /></div>}>
@@ -124,6 +124,6 @@ class Guarda extends Component<{ children: ReactNode; aoTentar: () => void }, { 
   componentDidCatch(e: unknown) { console.warn("BMG 3D: o 3D não abriu.", e); }
   render() {
     if (!this.state.erro) return this.props.children;
-    return <div role="alert" className="grid h-full place-content-center justify-items-center gap-3 p-6 text-center"><p className="text-sm">O 3D não abriu. Pode ser da ligação, ou de uma versão nova que acabou de sair.</p><div className="flex flex-wrap justify-center gap-2"><button type="button" onClick={() => { this.props.aoTentar(); this.setState({ erro: false }); }} className="min-h-11 bg-primary px-5 text-sm font-semibold text-primary-foreground">Tentar de novo</button><button type="button" onClick={() => location.reload()} className="min-h-11 border border-foreground/25 px-5 text-sm">Abrir a página de novo</button></div></div>;
+    return <div role="alert" className="grid h-full place-content-center justify-items-center gap-3 p-6 text-center"><p className="text-sm">O 3D não abriu. Pode ser da ligação, ou de uma versão nova que acabou de sair.</p><div className="flex flex-wrap justify-center gap-2"><button type="button" onClick={() => { this.props.aoTentar(); this.setState({ erro: false }); }} className="min-h-11 bg-primary px-5 text-sm font-semibold text-primary-foreground">Tentar de novo</button><button type="button" onClick={() => location.reload()} className="min-h-11 rounded-full bg-foreground/[0.06] px-5 text-sm">Abrir a página de novo</button></div></div>;
   }
 }

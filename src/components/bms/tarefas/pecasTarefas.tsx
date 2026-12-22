@@ -1,11 +1,11 @@
 // BMLar Beta (18/12/2026): as peças partilhadas pelas Tarefas e pela Agenda: etiquetas de estado e de origem, o cartão da tarefa e o
-// bloco de dados do detalhe. Estética do site da BMG (pecas.tsx): cantos retos, linhas de 1 px, sem sombras.
+// bloco de dados do detalhe. O aspeto vem de pecas.tsx.
 import { AlertTriangle, Building2, Clock, UserRound } from "lucide-react";
 import { mensagemErro } from "@/hooks/bms/useBms";
 import { NOME_ESTADO_TAREFA, type EstadoTarefa, type OrigemTarefa, type Tarefa } from "@/lib/bms/tiposOperacao";
 import type { NomesTarefas } from "@/hooks/bms/useTarefasBms";
 import { cn } from "@/lib/utils";
-import { Chip, Dados } from "../pecas";
+import { Chip, ChipServico, Dados } from "../pecas";
 import { NOME_ORIGEM, diaPorExtenso, diaLisboa, duracaoTexto, horaLisboa, nomeDiaSemana, nomeServico, ondeTexto, textoIntervalo } from "./regrasTarefas";
 
 
@@ -29,7 +29,7 @@ export function ChipOrigem({ origem }: { origem: OrigemTarefa }) {
 export function AvisoLeitura({ erro, texto }: { erro: unknown; texto: string }) {
   if (!erro) return null;
   return (
-    <p role="alert" className="flex items-start gap-2 border border-warning/60 bg-warning/10 p-3 text-sm">
+    <p role="alert" className="flex items-start gap-2 rounded-2xl bg-[hsl(var(--bms-sol))] text-[hsl(var(--bms-sol-t))] p-3 text-sm">
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-text" aria-hidden="true" />
       <span>{texto} {mensagemErro(erro)}</span>
     </p>
@@ -46,7 +46,7 @@ export function CartaoTarefa({ tarefa: t, nomes, abrir }: { tarefa: Tarefa; nome
     <button
       type="button"
       onClick={abrir}
-      className="grid min-h-11 w-full grid-cols-[4.5rem_minmax(0,1fr)] gap-3 border border-border bg-card p-3 text-left transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[5.5rem_minmax(0,1fr)_auto] sm:p-4"
+      className="grid min-h-11 w-full grid-cols-[4.5rem_minmax(0,1fr)] gap-3 rounded-3xl bg-card shadow-cartao p-3 text-left bms-mola bms-levanta sm:grid-cols-[5.5rem_minmax(0,1fr)_auto] sm:p-4"
     >
       <span className="block">
         <span className="bms-titulo block text-xl font-semibold leading-none">{horaLisboa(t.inicio_previsto)}</span>
@@ -60,7 +60,7 @@ export function CartaoTarefa({ tarefa: t, nomes, abrir }: { tarefa: Tarefa; nome
         </span>
         {ativo ? <span className="mt-0.5 block truncate text-sm text-muted-foreground">Ativo: {ativo}</span> : null}
         <span className="mt-2 flex flex-wrap items-center gap-1">
-          <Chip>{nomeServico(t.servico)}</Chip>
+          <ChipServico servico={t.servico} />
           <ChipOrigem origem={t.origem} />
           {t.especialidade && semAcentos(t.especialidade) !== semAcentos(nomeServico(t.servico)) ? <Chip>{t.especialidade}</Chip> : null}
           <span className="sm:hidden"><ChipEstado estado={t.estado} /></span>
@@ -91,7 +91,7 @@ export function DadosTarefa({ tarefa: t, nomes }: { tarefa: Tarefa; nomes: Nomes
       </p>
       <div className="flex flex-wrap gap-1">
         <ChipEstado estado={t.estado} />
-        <Chip>{nomeServico(t.servico)}</Chip>
+        <ChipServico servico={t.servico} />
         <ChipOrigem origem={t.origem} />
       </div>
       <Dados
