@@ -34,6 +34,7 @@ import { RedirectCatalogo } from "@/components/RedirectCatalogo";
 const Index = lazyPagina(() => import("./pages/Index"));
 // 10/12 (desempenho): o botão da voz carrega-se à parte, sem atrasar o primeiro ecrã; 11/12: se falhar, a página fica sem ele (OlyviaComandoLazy.tsx)
 import { OlyviaComandoLazy } from "@/emylia/OlyviaComandoLazy";
+import { ForaDasPaginasPublicas } from "@/components/bms/ForaDasPaginasPublicas";
 // 15/12 (RH «wow», ponto 7): o Assistente do RH, só nas páginas de gestão do RH; decide pela rota antes de carregar (AssistenteRhMontagem.tsx)
 import { AssistenteRhMontagem } from "@/components/rh-exemplo/assistente/AssistenteRhMontagem";
 import Auth from "./pages/Auth";
@@ -625,8 +626,10 @@ const App = () => (
                 </SoTecnicoFora>
               </Suspense>
               {/* 17/11 (protótipo): a Olyvia por comando de voz — botão flutuante que navega pela app (OlyviaComando.tsx); 4/12: não ao técnico de fora */}
-              <NaoAoTecnicoFora><OlyviaComandoLazy /></NaoAoTecnicoFora>
-              <NaoAoTecnicoFora><AssistenteRhMontagem /></NaoAoTecnicoFora>
+              <ForaDasPaginasPublicas>
+                <NaoAoTecnicoFora><OlyviaComandoLazy /></NaoAoTecnicoFora>
+                <NaoAoTecnicoFora><AssistenteRhMontagem /></NaoAoTecnicoFora>
+              </ForaDasPaginasPublicas>
               </FornecedorFonteDenunciasReal>
               </PermissionsProvider>
             </CompanyProvider>
