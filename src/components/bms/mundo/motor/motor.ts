@@ -320,8 +320,10 @@ export class Motor {
     const e = this.estado, chao = e?.vista === "piso" ? this.caixaDoPiso() : null, b = p.zona ?? chao ?? this.caixaEd ?? { x0: 0, z0: 0, x1: 12, z1: 8 }; if (!e) return; this.enquadrado = chao;
     const w = b.x1 - b.x0, d = b.z1 - b.z0, camadas = e.vista === "camadas", passo = ANDAR + (camadas ? 2.6 : 0), acima = this.nPisos - this.iTerreo;
     const el = p.el ?? (e.vista === "piso" ? 0.86 : camadas ? 0.5 : 0.52), y0 = camadas ? -this.iTerreo * passo : 0, H = e.vista === "piso" ? 1.6 : (camadas ? this.nPisos : acima) * passo + (camadas ? 0 : 1.6);
-    const y = e.vista === "piso" ? this.yDo() + 0.4 : y0 + H * 0.42, m = p.zona ? 1.5 : e.vista === "fora" ? 5 : 2;
-    this.camara.ir({ x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, y, el, az: p.az, dist: this.camara.paraCaber(w + m, d + m, H, el, p.az) }, p.ja); this.pedir();
+    const y = e.vista === "piso" ? this.yDo() + 0.4 : y0 + H * (camadas ? 0.5 : 0.42), m = p.zona ? 1.5 : e.vista === "fora" ? 5 : 2;
+    const dist = this.camara.paraCaber(w + m, d + m, H, el, p.az);
+    this.camara.limites.max = Math.max(160, dist * 1.15); // um prédio alto precisa de mais distância
+    this.camara.ir({ x: (b.x0 + b.x1) / 2, z: (b.z0 + b.z1) / 2, y, el, az: p.az, dist }, p.ja); this.pedir();
   }
 
   /** Mudou o andar mas não a vista: a câmara sobe ou desce com a cabina, sem perder o sítio para onde olhava. Se o chão novo é

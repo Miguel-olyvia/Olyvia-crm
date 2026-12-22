@@ -83,7 +83,7 @@ export function clienteComONome<T extends { nome: string }>(nome: string, client
   return alvo ? clientes.find((c) => limpo(c.nome) === alvo) ?? null : null;
 }
 
-export type IdArranque = "edificio" | "ativos" | "contrato" | "servico";
+export type IdArranque = "edificio" | "ativos" | "contrato" | "rotinas" | "servico";
 export interface PassoArranque {
   id: IdArranque;
   nome: string;
@@ -94,6 +94,8 @@ export interface EstadoCliente {
   /** Edifícios ainda sem nenhum ativo. */
   semAtivos: number;
   contratosAtivos: number;
+  /** A avença está ativa mas ainda não há nenhum trabalho marcado. */
+  semRotinas?: boolean;
   /** Há um negócio deste cliente ainda no arranque. */
   porArrancar: boolean;
 }
@@ -104,7 +106,8 @@ export function arranqueDoCliente(e: EstadoCliente): { passos: PassoArranque[]; 
     { id: "edificio", nome: "Edifício", feito: e.edificios > 0 },
     { id: "ativos", nome: "Ativos", feito: e.edificios > 0 && e.semAtivos === 0 },
     { id: "contrato", nome: "Avença", feito: e.contratosAtivos > 0 },
-    { id: "servico", nome: "Em serviço", feito: !e.porArrancar && e.edificios > 0 && e.semAtivos === 0 && e.contratosAtivos > 0 },
+    { id: "rotinas", nome: "Plano", feito: e.contratosAtivos > 0 && !e.semRotinas },
+    { id: "servico", nome: "Em serviço", feito: !e.porArrancar && !e.semRotinas && e.edificios > 0 && e.semAtivos === 0 && e.contratosAtivos > 0 },
   ];
   return { passos, seguinte: passos.find((p) => !p.feito)?.id ?? null };
 }

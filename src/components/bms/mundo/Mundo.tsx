@@ -25,7 +25,7 @@ import { gerarPlanta, type AtivoPlanta } from "../tresd/regrasPlanta";
 import { CORES_OBJETO, temCores, type IdCorObjeto } from "../tresd/regrasVariantes";
 import { horaDeLisboa, momentoDoEdificio, progressoDaTarefa, queixasDoPiso } from "../tresd/regrasVivo";
 import * as A from "./jogo/acoes";
-import { coisasPorPiso, comecar, desfazer, duplicarEscolhido, fazer, fixosAoAbrir, mapaDoEdificio, mudou, ocupantesDe, porAtivo, pousar, refazer, rodarEscolhido, tirarEscolhido, type Fixos, type Historia, type Mapa, type Obra } from "./jogo/obra";
+import { coisasPorPiso, comecar, desfazer, duplicarEscolhido, fazer, fixosAoAbrir, mapaDoEdificio, mudou, ocupantesDe, porAtivo, pousar, refazer, rodarEscolhido, sitioDoAtivo, tirarEscolhido, type Fixos, type Historia, type Mapa, type Obra } from "./jogo/obra";
 import { Bt, Coracoes, Escolha, FACE, FOCO, Mini } from "./hud/base";
 import { Catalogo, Equipamentos } from "./hud/Catalogo";
 import { comDedo, lembrar, poucoMovimento, prenderTab, useEcra } from "./hud/ecra";
@@ -56,6 +56,7 @@ export interface MundoProps {
   aoCriarAtivo?: (d: DadosJuntar) => Promise<boolean | string>; aoRetirarAtivo?: (id: string) => Promise<boolean>;
   /** Tocar num equipamento do desenho, fora do modo de construir: registá-lo como ativo ou pedir um técnico. */ aoRegistarObjeto?: (o: ObjetoTocado) => Promise<boolean>; aoPedirAjuda?: (o: ObjetoTocado) => void;
   aoErro?: (motivo: "webgl") => void;
+  /** Sem a ficha do ativo por cima do 3D pequeno: quem o mostra já diz o que é (a tarefa do técnico). */ semFicha?: boolean;
   /** Dentro de uma janela (a pré-visualização): mexe-se logo com o dedo e não abre em ecrã inteiro. */ naJanela?: boolean;
 }
 
@@ -66,7 +67,7 @@ const SEM_FIXOS: Fixos = {};
 const DICAS: Record<Ferr, string> = { mao: "Toque para escolher. Arraste para mudar de sítio.", salas: "Arraste no chão para desenhar.", vaos: "Toque numa parede.", objetos: "Escolha uma peça e toque no chão.", equipamento: "Escolha o equipamento e o sítio.", escadas: "Toque no chão. Sobe para o piso de cima.", pintar: "Toque numa parede. Se tocar no chão, pinta a sala toda.", apagar: "Toque no que quer tirar." };
 
 export default function Mundo(props: MundoProps) {
-  const { nome, ativos, gravada, papel, podeMudar, saude, saudeALer, pedidos, tecnicos, selecionadoId, aoSelecionar, acao, foco, aviso, semGuardar, naJanela } = props;
+  const { nome, ativos, gravada, papel, podeMudar, saude, saudeALer, pedidos, tecnicos, selecionadoId, aoSelecionar, acao, foco, aviso, semGuardar, naJanela, semFicha } = props;
   const ecra = useEcra(), folha = ecra !== "largo", equipa = papel === "equipa", idT = useId();
   const [motor, setMotor] = useState<Motor | null>(null), [inteiro, setInteiro] = useState(false), [hist, setHist] = useState<Historia | null>(null), [previa, setPrevia] = useState<Obra | null>(null);
   const constroi = hist != null, [fixos, setFixos] = useState<Fixos>(SEM_FIXOS);
@@ -110,13 +111,13 @@ export default function Mundo(props: MundoProps) {
 
   useEffect(() => { motor?.definir({ construcao: c, nivel: piso.nivel, vista, paredes, coisas, ocupantes, hora, ocupacao: constroi || horaMao != null ? 1 : momento.ocupacao === "cheio" ? 1 : momento.ocupacao === "almoco" ? 0.4 : 0, semente: nome, tema }); }, [motor, c, piso.nivel, vista, paredes, coisas, ocupantes, hora, constroi, horaMao, momento.ocupacao, nome, tema]);
   // os técnicos em serviço, ao pé do equipamento
-  const servicos = useMemo(() => tecnicos.flatMap((t) => { const e = mapa.equip.get(t.ativoId); return e ? [{ ...t, nivel: e.nivel, x: e.x, z: e.z, progresso: progressoDaTarefa(t.checkin, t.duracaoMin, agora, t.concluida) }] : []; }), [tecnicos, mapa, agora]);
+  const servicos = useMemo(() => tecnicos.flatMap((t) => { const e = sitioDoAtivo(mapa, t.ativoId); return e ? [{ ...t, nivel: e.nivel, x: e.x, z: e.z, progresso: progressoDaTarefa(t.checkin, t.duracaoMin, agora, t.concluida) }] : []; }), [tecnicos, mapa, agora]);
   const chaveT = servicos.map((t) => `${t.tarefaId}:${t.nivel}:${t.x}:${t.z}`).join("|");
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { motor?.definirTecnicos(servicos.map((t) => ({ id: t.tarefaId, nivel: t.nivel, x: t.x, z: t.z }))); }, [motor, chaveT]);
   // com a folha aberta sobra pouco ecrã: o que se escolheu vem para o meio
   useEffect(() => {
-    if (!motor || !folha || !inteiro || vista !== "piso") return; const r = sel?.tipo === "sala" ? piso.salas.find((x) => x.id === sel.id) : null, e = sel?.tipo === "ativo" ? mapa.equip.get(sel.id) : !constroi && sel?.tipo === "objeto" ? piso.objetos.find((o) => o.id === sel.id) : null;
+    if (!motor || !folha || !inteiro || vista !== "piso") return; const r = sel?.tipo === "sala" ? piso.salas.find((x) => x.id === sel.id) : null, e = sel?.tipo === "ativo" ? sitioDoAtivo(mapa, sel.id) : !constroi && sel?.tipo === "objeto" ? piso.objetos.find((o) => o.id === sel.id) : null;
     if (r) motor.camara.ir({ x: r.x + r.larg / 2, z: r.z + r.prof / 2 }); else if (e) motor.camara.ir({ x: e.x, z: e.z }); else return; motor.pedir();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [motor, folha, inteiro, sel?.id]);
@@ -124,10 +125,10 @@ export default function Mundo(props: MundoProps) {
   useEffect(() => { const f = new Set(tecnicos.filter((t) => t.concluida).map((t) => t.tarefaId)), a = acabados.current; acabados.current = f; if (a) servicos.forEach((t) => { if (f.has(t.tarefaId) && !a.has(t.tarefaId)) { motor?.festejar(t.x, t.z); tocar("tarefa"); } }); }, [tecnicos, servicos, motor]);
 
   // a primeira vista: o edifício por fora, e o telhado levanta-se para o piso que interessa
-  const abriu = useRef(false), noInicio = useRef({ sel: selecionadoId, serv: servicos }); if (!abriu.current) noInicio.current = { sel: selecionadoId, serv: servicos };
+  const abriu = useRef(false), noInicio = useRef({ sel: selecionadoId, serv: servicos, mapa }); if (!abriu.current) noInicio.current = { sel: selecionadoId, serv: servicos, mapa };
   useEffect(() => {
     if (!motor || abriu.current) return; motor.enquadrar({ az: 0.72, ja: true });
-    const t = window.setTimeout(() => { abriu.current = true; const n = noInicio.current, e = n.sel ? mapa.equip.get(n.sel) : null, ns = [...new Set(n.serv.map((s) => s.nivel))]; setNivel(e?.nivel ?? (ns.length === 1 ? ns[0]! : pisoDaConstrucao(c, 0) ? 0 : c.pisos[0]?.nivel ?? 0)); setVista("piso"); }, poucoMovimento() ? 0 : 1100);
+    const t = window.setTimeout(() => { if (abriu.current) return; /* já foi a um sítio pedido de fora */ abriu.current = true; const n = noInicio.current, e = n.sel ? sitioDoAtivo(n.mapa, n.sel) : null, ns = [...new Set(n.serv.map((s) => s.nivel))]; setNivel(e?.nivel ?? (ns.length === 1 ? ns[0]! : pisoDaConstrucao(c, 0) ? 0 : c.pisos[0]?.nivel ?? 0)); setVista("piso"); }, poucoMovimento() ? 0 : 1100);
     return () => window.clearTimeout(t);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [motor]);
@@ -183,7 +184,7 @@ export default function Mundo(props: MundoProps) {
     if (!r) return []; const p = pisoDaConstrucao(m.construcao, nivel); if (!p) return [];
     const cx = (x: number, z: number, l: number, q: number): Risco[] => [{ id: "sel", x0: x - l / 2, x1: x + l / 2, z0: z - q / 2, z1: z + q / 2, cor: "azul", cheio: 0.14 }];
     if (r.tipo === "objeto") { const o = p.objetos.find((x) => x.id === r.id); if (!o) return []; const f = pegadaDoObjeto(o); return cx(o.x, o.z, f.larg + 0.12, f.prof + 0.12); }
-    if (r.tipo === "ativo") { const e = m.equip.get(r.id); if (!e || e.nivel !== nivel) return []; const f = pegadaDoAtivo(e.forma, e.larg, e.prof, e.rot, e.modelo); return cx(e.x, e.z, f.larg + 0.16, f.prof + 0.16); }
+    if (r.tipo === "ativo") { const q = m.espacos.get(r.id); if (q) return q.nivel === nivel ? cx(q.x, q.z, q.larg, q.prof) : []; const e = m.equip.get(r.id); if (!e || e.nivel !== nivel) return []; const f = pegadaDoAtivo(e.forma, e.larg, e.prof, e.rot, e.modelo); return cx(e.x, e.z, f.larg + 0.16, f.prof + 0.16); }
     if (r.tipo === "sala") { const s = p.salas.find((x) => x.id === r.id); return s ? [{ id: "sel", x0: s.x, z0: s.z, x1: s.x + s.larg, z1: s.z + s.prof, cor: "azul", cheio: 0.07, cotas: constroi }] : []; }
     if (r.tipo === "ligacao") { const l = p.ligacoes.find((x) => x.id === r.id); return l ? [{ id: "sel", ...pegadaDaLigacao(l), cor: "azul", cheio: 0.12 }] : []; }
     if (r.tipo === "parede") { const w = p.paredes.find((x) => x.id === r.id); return w ? [{ id: "sel", x0: w.x1, z0: w.z1, x1: w.x2, z1: w.z2, cor: "azul", muro: 0.7 }] : []; }
@@ -256,7 +257,9 @@ export default function Mundo(props: MundoProps) {
       if (painel === "vista") setPainel(null);
       if (vista !== "piso") { const n = motor.andarNoRaio(x, y); if (n != null) irPara(n); return; }
       const q = motor.noChao(x, y);
-      if (!constroi) { const r = oQueEsta(x, y), serve = r?.tipo === "ativo" || (r?.tipo === "objeto" && !!objetoRegistavel(r.id)); escolher(serve ? r : null); if (serve) tocar("escolher"); return; }
+      if (!constroi) { const r = oQueEsta(x, y), serve = r?.tipo === "ativo" || (r?.tipo === "objeto" && !!objetoRegistavel(r.id)); if (serve) { escolher(r); tocar("escolher"); return; }
+        // o chão de uma sala que é um ativo: escolhe-se a sala (para mandar limpar, ou pedir ajuda)
+        const s = q ? salaNoPonto(piso, q.x, q.z) : null, e = s?.ativoId && acao ? mapa.espacos.get(s.ativoId) : undefined; if (e && sel?.id !== e.id) { escolher({ tipo: "ativo", id: e.id }); tocar("escolher"); } else escolher(null); return; }
       if (mao) { if (q) { maoEm.current = q; if (tipo === "mouse") void deixarCair(q.x, q.z); else mostrar(mao, q.x, q.z, rot); } return; }
       if (ferr === "vaos" && q) { const o = hist.agora, r = A.abrirVao(o, nivel, vao.tipo, q.x, q.z, vao.estilo); if ("erro" in r) dizer(r.erro, true); else { mudar(r.obra); tocar("pousar"); const a = pisoDaConstrucao(r.obra.c, nivel)!.aberturas.slice(-1)[0]!; motor.poeira(a.x, a.z, 0.9, 0.3); } return; }
       if (ferr === "pintar") { const n = pintarEm(x, y, hist.agora); if (n !== hist.agora) { mudar(n); tocar("desenhar"); if (q) motor.poeira(q.x, q.z, 0.8, 0.8); } return; }
@@ -354,15 +357,19 @@ export default function Mundo(props: MundoProps) {
   useEffect(() => { if (!pisoDaConstrucao(c, nivel) && c.pisos.length && abriu.current) setNivel([...c.pisos].sort((a, b) => Math.abs(a.nivel - nivel) - Math.abs(b.nivel - nivel))[0]!.nivel); }, [c, nivel]);
 
   // escolhido de fora (a lista da ficha) ou mandado mostrar (um pedido)
-  const verSitio = (n: number, x: number, z: number) => { setNivel(n); setVista("piso"); abriu.current = true; window.setTimeout(() => motor?.enquadrar({ zona: { x0: x - 3, x1: x + 3, z0: z - 3, z1: z + 3 } }), 80); };
+  const verSitio = (n: number, x: number, z: number, l = 6, p = 6) => { setNivel(n); setVista("piso"); abriu.current = true; window.setTimeout(() => motor?.enquadrar({ zona: { x0: x - l / 2, x1: x + l / 2, z0: z - p / 2, z1: z + p / 2 } }), 80); };
   const fora = useRef<string | null>(null);
   useEffect(() => {
-    if (!motor || selecionadoId === undefined || selecionadoId === fora.current) return; fora.current = selecionadoId;
-    if (!selecionadoId) { setSel((s) => (s?.tipo === "ativo" ? null : s)); return; } if (sel?.id === selecionadoId) return; const e = mapa.equip.get(selecionadoId); if (e) { setSel({ tipo: "ativo", id: e.id }); verSitio(e.nivel, e.x, e.z); }
+    if (!motor || selecionadoId === undefined || selecionadoId === fora.current) return;
+    if (!selecionadoId) { fora.current = null; setSel((s) => (s?.tipo === "ativo" ? null : s)); return; }
+    if (sel?.id === selecionadoId) { fora.current = selecionadoId; return; }
+    const e = sitioDoAtivo(mapa, selecionadoId); if (!e) return; // ainda não chegou (ou não está no 3D): volta a ver quando o mapa mudar
+    fora.current = selecionadoId; setSel({ tipo: "ativo", id: e.id }); verSitio(e.nivel, e.x, e.z, Math.max(6, e.larg + 2), Math.max(6, e.prof + 2));
+    const l = lugar.current?.getBoundingClientRect(); if (l && (l.top < 0 || l.bottom > window.innerHeight)) lugar.current!.scrollIntoView({ block: "center", behavior: poucoMovimento() ? "auto" : "smooth" });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [motor, selecionadoId, mapa]);
   useEffect(() => {
-    if (!motor || !foco) return; if (foco.tipo === "ativo") { const e = mapa.equip.get(foco.id); if (e) { setSel({ tipo: "ativo", id: e.id }); verSitio(e.nivel, e.x, e.z); } } else { const d = pedidos?.juntar.find((x) => x.pedidoId === foco.id); if (d) verSitio(d.nivel, d.x, d.z); }
+    if (!motor || !foco) return; if (foco.tipo === "ativo") { const e = sitioDoAtivo(mapa, foco.id); if (e) { setSel({ tipo: "ativo", id: e.id }); verSitio(e.nivel, e.x, e.z); } } else { const d = pedidos?.juntar.find((x) => x.pedidoId === foco.id); if (d) verSitio(d.nivel, d.x, d.z); }
     lugar.current?.scrollIntoView({ block: "center", behavior: poucoMovimento() ? "auto" : "smooth" });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [motor, foco?.n]);
@@ -378,7 +385,7 @@ export default function Mundo(props: MundoProps) {
   const queixas = useMemo(() => queixasDoPiso(piso, [...mapa.equip.values()].filter((e) => e.nivel === piso.nivel).map((e) => ({ id: e.id, forma: e.forma as never, espacoId: e.ativo.espaco_id, x: e.x, z: e.z, problema: problemas.has(e.id) }))), [piso, mapa, problemas]);
 
   // ------------------------------------------------------------------------------------------------ as etiquetas
-  const etiquetas: Etiq[] = [], visto = (n: number) => vista !== "piso" || n === nivel, selO = sel?.tipo === "objeto" ? piso.objetos.find((o) => o.id === sel.id) : null, selE = sel?.tipo === "ativo" ? mapa.equip.get(sel.id) : undefined, selS = sel?.tipo === "sala" ? piso.salas.find((s) => s.id === sel.id) : undefined, tocado = sel?.tipo === "objeto" ? objetoRegistavel(sel.id) : null;
+  const etiquetas: Etiq[] = [], visto = (n: number) => vista !== "piso" || n === nivel, selO = sel?.tipo === "objeto" ? piso.objetos.find((o) => o.id === sel.id) : null, selE = sel?.tipo === "ativo" ? mapa.equip.get(sel.id) : undefined, selF = selE ?? (!constroi && sel?.tipo === "ativo" ? mapa.espacos.get(sel.id) : undefined), selS = sel?.tipo === "sala" ? piso.salas.find((s) => s.id === sel.id) : undefined, tocado = sel?.tipo === "objeto" ? objetoRegistavel(sel.id) : null;
   if (vista === "piso" && !foto) {
     if (nomes) for (const s of piso.salas) if (s.larg * s.prof >= 4) etiquetas.push({ id: `n${s.id}`, nivel, x: s.x + s.larg / 2, y: 0.05, z: s.z + s.prof - 0.55, centro: true, ate: 62, el: <span className="flex flex-col items-center gap-0.5 whitespace-nowrap text-xs font-semibold text-[#16161D] [text-shadow:0_0_3px_#F5F0E8,0_0_3px_#F5F0E8,0_0_6px_#F5F0E8]">{s.nome}{constroi ? <Coracoes n={ambs.get(s.id)?.estrelas ?? 0} className="drop-shadow-[0_0_2px_#F5F0E8]" /> : null}</span> });
     queixas.forEach((q, id) => { const s = piso.salas.find((x) => x.id === id); if (s && !constroi) etiquetas.push({ id: `q${id}`, nivel, x: s.x + s.larg / 2, y: 2.1, z: s.z + s.prof / 2, el: <span className="flex items-center gap-1.5 rounded-full bg-[#F5F0E8] px-3 py-1.5 text-xs font-semibold text-[#16161D] shadow-md motion-safe:animate-bounce [animation-duration:2.4s]">{q === "calor" ? <><Thermometer className="h-4 w-4 text-destructive" aria-hidden="true" />Está calor aqui</> : <><Wrench className="h-4 w-4 text-destructive" aria-hidden="true" />Há uma avaria aqui</>}</span> }); });
@@ -413,13 +420,14 @@ export default function Mundo(props: MundoProps) {
     else if (ferr === "pintar") lado = <PainelPintar onde={onde} acab={acab} chao={chao} fachada={c.fachada ?? null} telhado={c.telhado ?? TELHADO_POR_OMISSAO} presos={presos} telhasPresas={telhasPresas} folha={folha} aoOnde={(o) => { setOnde(o); setVista(o === "fora" || o === "telhado" ? "fora" : "piso"); }} aoAcab={(a) => { setAcab(a); tocar("escolher"); if (folha) setCatAberto(false); }} aoChao={(k) => { setChao(k); tocar("escolher"); if (folha) setCatAberto(false); }} aoFachada={(a) => { mudar(A.fachada(hist.agora, a)); tocar("desenhar"); }} aoTelhado={(t: TelhadoC) => { mudar(A.telhado(hist.agora, t)); tocar("desenhar"); }} aoFechar={fecharF} />;
     else if (ferr === "objetos") lado = <Catalogo key={`c${funcao.n}`} escolhido={mao?.tipo === "objeto" ? mao.modelo : null} recentes={recentes} inicio={funcao.funcao} folha={folha} aoFechar={fecharF} aoEscolher={(id) => { tocar("escolher"); setRecentes((r) => juntarRecente(r, id)); pegar({ tipo: "objeto", modelo: id }); }} />;
     else if (ferr === "equipamento") lado = nivelAceitaEquipamento(nivel) ? <Equipamentos key={`e${funcao.n}`} pede={!equipa} inicio={funcao.forma} folha={folha} aoFechar={fecharF} aoLevar={(e) => { setEquipNovo(e); pegar({ tipo: "equipamento", modelo: e.modelo }); }} /> : null;
-  } else if (selE && (ferr === "mao")) lado = <FichaAtivo nome={selE.nome} codigo={selE.ativo.codigo} tipo={selE.ativo.tipo} estado={selE.ativo.estado as never} barra={saude?.barras[selE.id] ?? null} aLer={saudeALer} aSair={!!pedidos?.sair.has(selE.id)} porIncluir={selE.ativo.incluido_contrato === false} servico={servicos.find((t) => t.ativoId === selE.id) ?? null} folha={folha} aoFechar={() => escolher(null)} acoes={acoesDoAtivo()} />;
+  } else if (selF && (ferr === "mao")) lado = <FichaAtivo nome={selF.nome} codigo={selF.ativo.codigo} tipo={selF.ativo.tipo} estado={selF.ativo.estado as never} barra={saude?.barras[selF.id] ?? null} aLer={saudeALer} aSair={!!pedidos?.sair.has(selF.id)} porIncluir={selF.ativo.incluido_contrato === false} servico={servicos.find((t) => t.ativoId === selF.id) ?? null} folha={folha} aoFechar={() => escolher(null)} acoes={acoesDoAtivo()} />;
   else if (tocado) lado = fichaDoObjeto(folha);
   else if (constroi && selS && !previa) lado = <FichaSala key={selS.id} s={selS} amb={ambs.get(selS.id)} podeEstrutura={equipa} presos={presos} folha={folha} aoNome={(n) => mudar(A.nomeDaSala(hist.agora, nivel, selS.id, n))} aoChao={(k) => { mudar(A.chaoDe(hist.agora, nivel, selS.id, k)); tocar("desenhar"); }} aoPintar={(a) => { mudar(A.pintarSala(hist.agora, nivel, selS.id, a)); tocar("desenhar"); }} aoMobilar={(id) => { const r = A.mobilar(hist.agora, mapaDe(hist.agora), nivel, selS.id, id); if ("erro" in r) dizer(r.erro, true); else { mudar(r.obra); tocar("pousar"); if (r.diz) dizer(r.diz); } }} aoFalta={(f) => { const s = selS; aFalta(f); if (f.funcao) setSel({ tipo: "sala", id: s.id }); }} aoTirar={() => apagar({ tipo: "sala", id: selS.id })} aoFechar={() => escolher(null)} />;
 
   function acoesDoAtivo(): ReactNode {
-    if (!selE) return undefined; const grande = cn("h-12 w-full text-sm font-semibold", FOCO);
-    if (!constroi) return acao ? <div className="p-3"><button type="button" onClick={() => { const id = selE.id; if (inteiro) setInteiro(false); acao.aoClicar(id); }} className={cn(grande, "bg-primary text-primary-foreground hover:bg-primary/90")}>{acao.rotulo}</button></div> : undefined;
+    if (!selF) return undefined; const grande = cn("h-12 w-full rounded-full text-sm font-semibold", FOCO);
+    if (!constroi) return acao ? <div className="p-3"><button type="button" onClick={() => { const id = selF.id; if (inteiro) setInteiro(false); acao.aoClicar(id); }} className={cn(grande, "bg-primary text-primary-foreground hover:bg-primary/90")}>{acao.rotulo}</button></div> : undefined;
+    if (!selE) return undefined;
     if (pedidos?.sair.has(selE.id)) return <div className="p-3"><button type="button" onClick={rodarAgora} className={cn(grande, "rounded-full bg-foreground/[0.06]")}>Rodar</button></div>;
     const f = equipa ? props.aoRetirarAtivo : props.aoPedirTirar;
     if (tirar === selE.id && f) return <div className="space-y-2 p-3"><p className="text-sm">{equipa ? `Retirar «${selE.nome}» da lista de ativos do edifício?` : `Pedir à BMG para tirar «${selE.nome}»?`}</p><div className="flex gap-2"><button type="button" disabled={aTratar} onClick={async () => { const id = selE.id; setATratar(true); try { if (await f(id)) { tocar(equipa ? "apagar" : "guardar"); setTirar(null); if (equipa) escolher(null); } } finally { setATratar(false); } }} className={cn("h-11 flex-1 text-sm font-semibold disabled:opacity-50", equipa ? "bg-destructive text-destructive-foreground" : "bg-primary text-primary-foreground", FOCO)}>{equipa ? "Retirar" : "Pedir para tirar"}</button><button type="button" onClick={() => setTirar(null)} className={cn("h-11 flex-1 rounded-full bg-foreground/[0.06] text-sm", FOCO)}>Deixar ficar</button></div></div>;
@@ -461,7 +469,7 @@ export default function Mundo(props: MundoProps) {
 
           {!tocavel ? <button type="button" onClick={() => { setInteiro(true); tocar("escolher"); }} className="absolute inset-0 z-[930] flex items-end justify-center pb-4 focus-visible:outline-none"><span className="rounded-full bg-primary px-6 py-3.5 text-[15px] font-bold text-primary-foreground shadow-lg">Entrar no edifício</span></button> : null}
           {!inteiro && tocado ? <div className="pointer-events-auto absolute bottom-2 right-2 z-[945] max-h-[calc(100%-72px)] w-[min(320px,calc(100%-72px))] overflow-y-auto">{fichaDoObjeto(false)}</div> : null}
-          {!inteiro && selE ? <div className="pointer-events-auto absolute bottom-2 right-2 z-[945] max-h-[calc(100%-72px)] w-[min(320px,calc(100%-72px))] overflow-y-auto"><FichaAtivo nome={selE.nome} codigo={selE.ativo.codigo} tipo={selE.ativo.tipo} estado={selE.ativo.estado as never} barra={saude?.barras[selE.id] ?? null} aLer={saudeALer} aSair={!!pedidos?.sair.has(selE.id)} porIncluir={selE.ativo.incluido_contrato === false} servico={servicos.find((t) => t.ativoId === selE.id) ?? null} folha={false} aoFechar={() => escolher(null)} acoes={acoesDoAtivo()} /></div> : null}
+          {!inteiro && selF && !semFicha ? <div className="pointer-events-auto absolute bottom-2 right-2 z-[945] max-h-[calc(100%-72px)] w-[min(320px,calc(100%-72px))] overflow-y-auto"><FichaAtivo nome={selF.nome} codigo={selF.ativo.codigo} tipo={selF.ativo.tipo} estado={selF.ativo.estado as never} barra={saude?.barras[selF.id] ?? null} aLer={saudeALer} aSair={!!pedidos?.sair.has(selF.id)} porIncluir={selF.ativo.incluido_contrato === false} servico={servicos.find((t) => t.ativoId === selF.id) ?? null} folha={false} curta={folha} aoFechar={() => escolher(null)} acoes={acoesDoAtivo()} /></div> : null}
           {inteiro && lado && !folha ? <aside className="pointer-events-none absolute bottom-2 right-2 top-[60px] z-[945] flex flex-col">{lado}</aside> : null}
 
           {inteiro ? (

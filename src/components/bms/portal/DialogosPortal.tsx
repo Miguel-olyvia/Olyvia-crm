@@ -5,9 +5,10 @@ import { Camera, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
+import { orgDoPortal } from "@/lib/bms/ligacaoPortal";
 import { useCriarPedidoPortal, useReenviarFotosPedidoPortal, type PedidoEnviado } from "@/hooks/bms/usePortalBms";
 import { ouNulo } from "@/lib/bms/tipos";
-import { BotaoPrincipal, BotaoSecundario, Campo } from "../pecas";
+import { BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Campo } from "../pecas";
 import { JanelaPortal, ListaEscolhaAtivo } from "./pecasPortal";
 import {
   MAX_DESCRICAO, MAX_FOTOS_AVARIA, MAX_TITULO, SERVICOS_PORTAL, TIPOS_PEDIDO_PORTAL, filtrarAtivos, servicoDoAtivo, tituloAvaria, validarAvaria,
@@ -112,14 +113,18 @@ export function DialogoPedidoPortal({ clienteId, edificios, inicial, fechar }: {
   );
 }
 
+/** Uma avaria por resolver: a BMG já a tem em mãos. */
+const ESTADOS_ABERTOS = new Set(["recebido", "em_analise", "incluido", "a_orcamentar", "proposta_enviada", "aceite"]);
+
 export function DialogoAvaria({
-  clienteId, edificios, ativos, aCarregarAtivos, erroAtivos, edificioInicial, ativoInicial, fechar,
+  clienteId, edificios, ativos, aCarregarAtivos, erroAtivos, pedidos = [], edificioInicial, ativoInicial, fechar,
 }: {
   clienteId: string;
   edificios: EdificioPortal[];
   ativos: AtivoPortal[];
   aCarregarAtivos: boolean;
   erroAtivos: string | null;
+  /** Para dizer que esta avaria já foi reportada. */ pedidos?: readonly { ativo_id: string | null; tipo: string; estado: string }[];
   edificioInicial: string | null;
   ativoInicial: string | null;
   fechar: () => void;
@@ -138,6 +143,7 @@ export function DialogoAvaria({
   const edificioValido = edificios.find((e) => e.id === (ativoValido?.edificio_id ?? edificioInicial))?.id ?? (edificios.length === 1 ? edificios[0]!.id : "");
   const [edificioId, setEdificioId] = useState(edificioValido);
   const [ativoId, setAtivoId] = useState(ativoValido?.id ?? "");
+  const [aTrocar, setATrocar] = useState(false);
   const [pesquisa, setPesquisa] = useState("");
   const [descricao, setDescricao] = useState("");
   const [fotos, setFotos] = useState<File[]>([]);
@@ -167,6 +173,7 @@ export function DialogoAvaria({
     else if (soImagens.length < novas.length) setErro("Só se juntam imagens.");
   }
 
+  const jaReportada = !!escolhido && pedidos.some((p) => p.ativo_id === escolhido.id && p.tipo === "avaria" && ESTADOS_ABERTOS.has(p.estado));
   function enviar() {
     const problema = validarAvaria({ edificio_id: edificioId, ativo_id: ativoId, descricao, fotos: fotos.length }, ativos);
     setErro(problema);
@@ -194,7 +201,7 @@ export function DialogoAvaria({
     <JanelaPortal
       etiqueta="Avarias"
       titulo={escolhido ? `Avaria: ${escolhido.nome}` : "Reportar avaria"}
-      descricao="Escolha o equipamento e descreva o problema. A BMG Services recebe logo o pedido."
+      descricao={escolhido && !aTrocar ? "Conte o que se passa. A BMG Services recebe logo o pedido." : "Escolha o equipamento e descreva o problema. A BMG Services recebe logo o pedido."}
       erro={erro}
       aGravar={criar.isPending}
       rotuloEnviar="Reportar avaria"
@@ -202,7 +209,8 @@ export function DialogoAvaria({
       fechar={fechar}
       rodape={aviso ? <RodapeAviso aviso={aviso} fechar={fechar} repetir={repetirFotos} aRepetir={reenviar.isPending} /> : undefined}
     >
-      <Campo id="av-edificio" rotulo="Edifício">
+      {/* veio do 3D já com o equipamento: só falta dizer o que se passa */}
+      {escolhido && !aTrocar ? null : <Campo id="av-edificio" rotulo="Edifício">
         <NativeSelect
           id="av-edificio"
           value={edificioId}
@@ -215,7 +223,7 @@ export function DialogoAvaria({
           options={edificios.map((e) => ({ value: e.id, label: e.nome }))}
           className="h-11"
         />
-      </Campo>
+      </Campo>}
 
       <fieldset className="space-y-2">
         <legend className="mb-1 text-[13px] font-semibold text-muted-foreground">Equipamento com o problema</legend>
@@ -230,15 +238,22 @@ export function DialogoAvaria({
         ) : (
           <>
             {escolhido ? (
-              <p className="rounded-2xl bg-secondary text-secondary-foreground bg-primary/5 p-3 text-sm">
-                Escolhido: <strong className="break-words">{escolhido.nome}</strong>
-                {escolhido.codigo ? <span className="text-muted-foreground"> · {escolhido.codigo}</span> : null}
-              </p>
+              <>
+              <div className="flex items-center gap-3 rounded-3xl bg-secondary py-2 pl-5 pr-2 text-secondary-foreground">
+                <p className="min-w-0 flex-1 py-1 text-sm"><strong className="block break-words text-base">{escolhido.nome}</strong>{[escolhido.piso, escolhido.codigo].filter(Boolean).join(" · ")}</p>
+                {aTrocar ? null : <BotaoLigeiro type="button" onClick={() => setATrocar(true)}>Trocar</BotaoLigeiro>}
+              </div>
+              {jaReportada ? <p role="status" className="rounded-3xl bg-[hsl(var(--bms-sol))] px-5 py-3 text-sm text-[hsl(var(--bms-sol-t))]">Já nos falou deste equipamento e estamos a tratar. Se tiver mais alguma coisa a dizer, escreva aqui em baixo.</p> : null}
+              </>
             ) : (
               <p className="text-sm text-muted-foreground">Toque no equipamento na lista. Também o pode escolher no 3D, no separador Edifícios.</p>
             )}
-            <Input aria-label="Pesquisar equipamentos" placeholder="Pesquisar por nome, código ou piso" value={pesquisa} onChange={(e) => setPesquisa(e.target.value)} className="h-11" />
-            <ListaEscolhaAtivo nome="av-ativo" ativos={filtrados} escolhido={ativoId} aoEscolher={setAtivoId} vazio={`Nenhum equipamento com «${pesquisa}».`} />
+            {escolhido && !aTrocar ? null : (
+              <>
+                <Input aria-label="Pesquisar equipamentos" placeholder="Pesquisar por nome, código ou piso" value={pesquisa} onChange={(e) => setPesquisa(e.target.value)} className="h-11" />
+                <ListaEscolhaAtivo nome="av-ativo" ativos={filtrados} escolhido={ativoId} aoEscolher={(id) => { setAtivoId(id); setATrocar(false); }} vazio={`Nenhum equipamento com «${pesquisa}».`} />
+              </>
+            )}
           </>
         )}
       </fieldset>
@@ -247,7 +262,8 @@ export function DialogoAvaria({
         <Textarea id="av-descricao" value={descricao} maxLength={MAX_DESCRICAO} onChange={(e) => setDescricao(e.target.value)} rows={4} placeholder="Ex.: Não arrefece desde ontem e faz barulho."  />
       </Campo>
 
-      <div className="space-y-2">
+      {/* as fotos vão para um espaço privado que só abre com conta: pela ligação do cliente ainda não se enviam */}
+      <div className={orgDoPortal() ? "hidden" : "space-y-2"}>
         <p className="text-[13px] font-semibold text-muted-foreground">Fotos (opcional)</p>
         {fotos.length ? (
           <ul className="space-y-1">

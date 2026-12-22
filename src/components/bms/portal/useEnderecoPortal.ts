@@ -5,7 +5,7 @@
 //   ?janela=pedido|avaria  a janela aberta (entrada no histórico: «voltar» fecha-a)
 // Fechar uma janela volta atrás só se foi esta página que a abriu; se veio numa ligação, limpa-a sem deixar entrada.
 import { useCallback } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { lerSeparador, type SeparadorPortal } from "./regrasPortal";
 
 export type JanelaPortal = "pedido" | "avaria";
@@ -14,8 +14,8 @@ type Mudancas = Readonly<Record<string, string | null>>;
 const MARCA = "portalJanela";
 
 export function useEnderecoPortal() {
-  const [params, setParams] = useSearchParams();
   const location = useLocation();
+  const params = new URLSearchParams(location.search);
   const navigate = useNavigate();
 
   const separador = lerSeparador(params.get("sep"));
@@ -26,26 +26,22 @@ export function useEnderecoPortal() {
 
   const mudar = useCallback(
     (m: Mudancas, opcoes: { substituir?: boolean; marcarJanela?: boolean } = {}) => {
-      setParams(
-        (atual) => {
-          const p = new URLSearchParams(atual);
-          for (const [k, v] of Object.entries(m)) {
-            if (v === null || v === "") p.delete(k);
-            else p.set(k, v);
-          }
-          return p;
-        },
-        { replace: !!opcoes.substituir, state: opcoes.marcarJanela ? { [MARCA]: true } : undefined },
-      );
+      const p = new URLSearchParams(location.search);
+      for (const [k, v] of Object.entries(m)) {
+        if (v === null || v === "") p.delete(k);
+        else p.set(k, v);
+      }
+      // o que está depois do «#» fica: na página do cliente é o código dele, e sem ele recarregar a página deixava de abrir
+      navigate({ search: p.toString(), hash: location.hash }, { replace: !!opcoes.substituir, state: opcoes.marcarJanela ? { [MARCA]: true } : undefined });
     },
-    [setParams],
+    [location.search, location.hash, navigate],
   );
 
   const irParaSeparador = useCallback(
     (s: SeparadorPortal) => mudar({ sep: s === "edificios" ? null : s, ed: null, ativo: null, janela: null }),
     [mudar],
   );
-  const abrirEdificio = useCallback((id: string | null) => mudar({ sep: null, ed: id, ativo: null }), [mudar]);
+  const abrirEdificio = useCallback((id: string | null, ativo: string | null = null) => mudar({ sep: null, ed: id, ativo }), [mudar]);
   const selecionarAtivo = useCallback((id: string | null) => mudar({ ativo: id }, { substituir: true }), [mudar]);
 
   /** Abre uma janela; `extra` muda outros parâmetros na mesma entrada (por exemplo o ativo da avaria). */

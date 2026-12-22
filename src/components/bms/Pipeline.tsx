@@ -3,8 +3,8 @@
 // dele; quando a BMG Services confirma o dinheiro, o serviço começa e a app leva à ficha do cliente. Regras em regrasFluxo.ts.
 // Computador largo: um quadro com cinco colunas. Tablet e telemóvel: um passo de cada vez, sem scroll para o lado.
 import { useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowRight, Calculator, HandCoins, Ruler, Phone, Plus, RotateCcw, Send, type LucideIcon } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowRight, Box, Calculator, HandCoins, Ruler, Phone, Plus, RotateCcw, Send, type LucideIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -209,6 +209,12 @@ function ListaNegocios({ itens, vazio, nomeCliente, podeEditar, seguinte, aviso,
                 {s.rotulo}
                 {Icone ? null : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
               </button>
+            ) : null}
+            {n.cliente_id ? (
+              <p className="-my-1 flex flex-wrap gap-x-4 text-sm font-bold text-primary">
+                <Link to={`/bmg/clientes/${n.cliente_id}`} className="inline-flex min-h-11 items-center hover:underline">Cliente</Link>
+                {n.edificio_id ? <Link to={`/bmg/edificios/${n.edificio_id}`} className="inline-flex min-h-11 items-center gap-1 hover:underline"><Box className="h-4 w-4" aria-hidden="true" />Edifício em 3D</Link> : null}
+              </p>
             ) : null}
           </li>
         );

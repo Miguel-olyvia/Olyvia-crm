@@ -7,12 +7,17 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { mensagemErro, useEscopoBms } from "@/hooks/bms/useBms";
-import { usePortalAtivos, usePortalCliente, usePortalContratos, usePortalEdificios, usePortalPedidos, usePortalRotinas } from "@/hooks/bms/usePortalBms";
+import { usePortalAtivos, usePortalCliente, usePortalContratos, usePortalEdificios, usePortalEmCurso, usePortalFaturas, usePortalPedidos, usePortalRotinas } from "@/hooks/bms/usePortalBms";
 import { usePercursosCliente } from "@/hooks/bms/usePercursoBms";
 import { cn } from "@/lib/utils";
 import { Predio } from "../Predio";
 import { CARTAO, Cabecalho, Carregando, Dados, ErroLeitura, Etiqueta, Separadores, Vazio } from "../pecas";
-import { etapaDoPercurso, percursoAberto } from "../percurso/regrasPercurso";
+import { dataPorExtenso } from "../contratos/regrasContratos";
+import { dinheiro, etapaDoPercurso, percursoAberto } from "../percurso/regrasPercurso";
+import { diaLisboa } from "../tarefas/regrasTarefas";
+import { alertasDoCliente, porResponder, type Alerta } from "./regrasAlertas";
+import { ListaAlertas } from "./SeparadorAlertas";
+import { SeparadorDocumentos } from "./SeparadorDocumentos";
 import { DialogoAvaria, DialogoPedidoPortal } from "./DialogosPortal";
 import { PedidosPortal } from "./PedidosPortal";
 import { SeparadorAvenca } from "./SeparadorAvenca";
@@ -59,7 +64,8 @@ export function PaginaPortalCliente({ clienteId }: { clienteId: string }) {
   );
 }
 
-function Portal({ cliente }: { cliente: ClientePortal }) {
+/** O portal em si: o mesmo para o cliente (pela ligação dele) e para a equipa a ver como ele. */
+export function Portal({ cliente }: { cliente: ClientePortal }) {
   const endereco = useEnderecoPortal(), [ajuda, setAjuda] = useState<FormPedidoPortal | null>(null);
   // quem fecha com o «Voltar» do browser também larga o pedido já preenchido
   const janelaAntes = useRef(endereco.janela);
@@ -73,11 +79,11 @@ function Portal({ cliente }: { cliente: ClientePortal }) {
   const contratoIds = (contratos.data ?? []).map((c) => c.id);
   const rotinasQ = usePortalRotinas(cliente.id, contratoIds);
   const rotinas = { ...rotinasQ, data: rotinasQ.data ? rotinasVisiveis(rotinasQ.data, contratoIds) : undefined };
-  const pedidos = usePortalPedidos(cliente.id);
+  const pedidos = usePortalPedidos(cliente.id), faturas = usePortalFaturas(cliente.id), emCurso = usePortalEmCurso(cliente.id);
 
   const sem = edificioIds.length === 0;
   // Sem edifícios (ou sem contratos) a consulta dependente não corre: não fica «a carregar» para sempre.
-  const ativosL = { data: sem ? [] : ativos.data, isLoading: !sem && ativos.isLoading, error: ativos.error };
+  const ativosL = { data: !edificios.data ? undefined : sem ? [] : ativos.data, isLoading: edificios.isLoading || (!sem && ativos.isLoading), error: edificios.error ?? ativos.error };
   const rotinasL = { data: contratoIds.length === 0 ? [] : rotinas.data, isLoading: contratoIds.length > 0 && rotinasQ.isLoading, error: rotinasQ.error };
   const edificiosL = { data: edificios.data, isLoading: edificios.isLoading, error: edificios.error };
   const contratosL = { data: contratos.data, isLoading: contratosQ.isLoading, error: contratosQ.error };
@@ -95,7 +101,17 @@ function Portal({ cliente }: { cliente: ClientePortal }) {
   // «Proposta» só aparece quando há uma; as que já terminaram ou começaram ficam por baixo da que está a andar
   const abertas = (percursos.data ?? []).filter(percursoAberto), venda = abertas[0] ?? percursos.data?.[0];
   // com o edifício aberto, a venda dele já lá está
-  const convites = endereco.separador === "proposta" ? [] : abertas.filter((p) => !endereco.edificioId || p.edificio?.id !== endereco.edificioId);
+  const alertas = alertasDoCliente({
+    hoje: diaLisboa(new Date()), percursos: percursos.data ?? [], pedidos: pedidos.data ?? [], ativos: ativosL.data ?? [], edificios: edificios.data ?? [], faturas: faturas.data ?? [], emCurso: emCurso.data ?? [],
+    dinheiro, dia: (d) => dataPorExtenso(d).replace(/ de \d{4}$/, ""),
+  });
+  const lidos = !!pedidos.data && !!ativosL.data && !!faturas.data && !!percursos.data && !!emCurso.data, erroAlertas = pedidos.error ?? ativosL.error ?? faturas.error ?? percursos.error ?? emCurso.error;
+  const pedem = porResponder(alertas);
+  function abrirAlerta(a: Alerta) {
+    if ("sep" in a.ir) return endereco.irParaSeparador(a.ir.sep);
+    endereco.abrirEdificio(a.ir.ed, a.ir.ativo ?? null);
+  }
+  const convites = endereco.separador === "proposta" || endereco.separador === "alertas" ? [] : abertas.filter((p) => !endereco.edificioId || p.edificio?.id !== endereco.edificioId);
   const separadores = SEPARADORES_PORTAL.filter((x) => x.id !== "proposta" || venda || endereco.separador === "proposta");
 
   return (
@@ -114,14 +130,21 @@ function Portal({ cliente }: { cliente: ClientePortal }) {
       ))}
 
       <Tabs value={endereco.separador} onValueChange={(v) => endereco.irParaSeparador(lerSeparador(v))}>
-        <Separadores valor={endereco.separador} itens={separadores.map((x) => ({ v: x.id, t: x.nome }))} />
+        <Separadores valor={endereco.separador} itens={separadores.map((x) => ({ v: x.id, t: x.id === "alertas" && pedem ? <>{x.nome}<span className="ml-1.5 inline-grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1.5 text-xs font-bold tabular-nums text-destructive-foreground">{pedem}<span className="sr-only"> à sua espera</span></span></> : x.nome }))} />
 
         <TabsContent value="proposta" className="mt-6">
           {percursos.isLoading ? <Carregando /> : percursos.error ? <ErroLeitura erro={percursos.error} /> : venda ? <div className="space-y-12">{(abertas.length ? abertas : [venda]).map((p) => <VendaNoPortal key={p.id} percurso={p} />)}</div> : <Vazio titulo="Não há nenhuma proposta." />}
         </TabsContent>
         <TabsContent value="edificios" className="mt-6">
-          <SeparadorEdificios edificios={edificiosL} ativos={ativosL} endereco={endereco} percursos={percursos.data ?? []} aoPedirAjuda={(ed, o) => { setAjuda(pedidoDeAjuda(ed, o)); endereco.abrirJanela("pedido", { ed }); }} />
+          <SeparadorEdificios alertas={alertas.filter((a) => "ed" in a.ir)} aoAbrirAlerta={abrirAlerta} edificios={edificiosL} ativos={ativosL} endereco={endereco} percursos={percursos.data ?? []} aoPedirAjuda={(ed, o) => { setAjuda(pedidoDeAjuda(ed, o)); endereco.abrirJanela("pedido", { ed }); }} />
           {percursos.error ? <ErroLeitura erro={percursos.error} /> : null}
+        </TabsContent>
+        <TabsContent value="alertas" className="mt-6 space-y-4">
+          {erroAlertas ? <ErroLeitura erro={erroAlertas} /> : null}
+          {alertas.length || (lidos && !erroAlertas) ? <ListaAlertas alertas={alertas} aoAbrir={abrirAlerta} /> : erroAlertas ? null : <Carregando />}
+        </TabsContent>
+        <TabsContent value="documentos" className="mt-6">
+          <SeparadorDocumentos clienteId={cliente.id} percursos={percursos} contratos={contratosL} faturas={faturas} edificios={edificios.data ?? []} aoAbrirProposta={() => endereco.irParaSeparador("proposta")} />
         </TabsContent>
         <TabsContent value="avenca" className="mt-6">
           <SeparadorAvenca contratos={contratosL} rotinas={rotinasL} edificios={edificiosL} ativos={ativosL} />
@@ -145,7 +168,8 @@ function Portal({ cliente }: { cliente: ClientePortal }) {
           edificios={edificios.data}
           ativos={ativosL.data ?? []}
           aCarregarAtivos={ativosL.isLoading}
-          erroAtivos={ativos.error ? mensagemErro(ativos.error) : null}
+          erroAtivos={ativosL.error ? mensagemErro(ativosL.error) : null}
+          pedidos={pedidos.data ?? []}
           edificioInicial={endereco.edificioId}
           ativoInicial={endereco.ativoId}
           fechar={endereco.fecharJanela}

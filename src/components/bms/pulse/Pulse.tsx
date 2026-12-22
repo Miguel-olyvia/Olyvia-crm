@@ -10,11 +10,11 @@ import { ArrowLeft, Camera, ChevronRight, ExternalLink, Loader2, LocateFixed, Ma
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { mensagemErro } from "@/hooks/bms/useBms";
+import { useFecharTarefa, useMarcarRecebida } from "@/hooks/bms/useOrdensBms";
 import { useEnderecosAssinados, useTarefas, useTecnicosBeta } from "@/hooks/bms/useOperacao";
 import {
   carregarFotoTarefa,
   useCheckin,
-  useCheckout,
   useEdificiosPorId,
   useLocalTarefa,
   useAgora,
@@ -27,6 +27,7 @@ import {
 import { NOME_ESTADO_TAREFA, RAIO_CHECKIN_M, type EstadoTarefa, type Tarefa } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
 import { BotaoPrincipal, BotaoSecundario, Carregando, Chip, Dados, ErroLeitura, Etiqueta, Vazio } from "../pecas";
+import { Sitio3D } from "../mundo/Edificio3D";
 import {
   AJUDA_LOCALIZACAO,
   TEXTO_LONGE,
@@ -140,6 +141,7 @@ export function Pulse({ pessoaId, emMoldura }: { pessoaId: string; emMoldura?: b
             tarefa={escolhida}
             agora={agora}
             soLeitura={!!emMoldura}
+            souEu={!emMoldura && !!tecnico?.sou_eu}
             localizacao={localizacao}
             ligada={ligada}
             aoPedirLocalizacao={() => setPedidaPara(escolhida.id)}
@@ -219,6 +221,8 @@ function VoltarLista({ aoVoltar }: { aoVoltar: () => void }) {
 function LinhaTarefa({ tarefa: t, edificio, aoAbrir, compacta, agora }: { tarefa: Tarefa; edificio?: EdificioCurto; aoAbrir: () => void; compacta?: boolean; agora?: Date }) {
   const porFechar = !!agora && t.estado === "em_curso" && ms(t.inicio_previsto) < ms(intervaloDias(agora).de);
   const emAtraso = !!agora && atrasada(t, agora);
+  // uma ordem de um supervisor que o técnico ainda não abriu (as rotinas não contam: são o dia a dia)
+  const nova = t.estado === "atribuida" && t.recebida_em === null && t.origem !== "rotina";
   return (
     <button
       type="button"
@@ -234,7 +238,7 @@ function LinhaTarefa({ tarefa: t, edificio, aoAbrir, compacta, agora }: { tarefa
         </span>
         {!compacta ? (
           <span className="mt-1.5 flex flex-wrap gap-1.5">
-            <Chip tom={TOM_ESTADO[t.estado]}>{NOME_ESTADO_TAREFA[t.estado]}</Chip>
+            {nova ? <span className="inline-flex items-center rounded-full bg-primary px-2.5 py-1 text-xs font-bold text-primary-foreground">Ordem nova</span> : <Chip tom={TOM_ESTADO[t.estado]}>{NOME_ESTADO_TAREFA[t.estado]}</Chip>}
             {porFechar ? <Chip tom="aviso">Por fechar desde {dataPorExtenso(t.inicio_previsto)}</Chip> : null}
             {emAtraso && agora ? <Chip tom="alerta">{textoAtraso(t.inicio_previsto, agora)}</Chip> : null}
           </span>
@@ -251,6 +255,7 @@ interface PropsDetalhe {
   tarefa: Tarefa;
   agora: Date;
   soLeitura: boolean;
+  /** É o próprio técnico: só assim a ordem fica «vista». */ souEu: boolean;
   localizacao: Localizacao & { tentarOutraVez: () => void };
   ligada: boolean;
   aoPedirLocalizacao: () => void;
@@ -258,8 +263,11 @@ interface PropsDetalhe {
   aoVoltar: () => void;
 }
 
-function DetalheTarefa({ tarefa: t, agora, soLeitura, localizacao, ligada, aoPedirLocalizacao, aoDesligarLocalizacao, aoVoltar }: PropsDetalhe) {
+function DetalheTarefa({ tarefa: t, agora, soLeitura, souEu, localizacao, ligada, aoPedirLocalizacao, aoDesligarLocalizacao, aoVoltar }: PropsDetalhe) {
   const local = useLocalTarefa(t);
+  const { mutate: marcarRecebida } = useMarcarRecebida(), porVer = souEu && t.estado === "atribuida" && t.recebida_em === null;
+  const pediu = useRef(false);
+  useEffect(() => { if (!porVer || pediu.current) return; pediu.current = true; marcarRecebida(t.id, { onError: (e) => console.warn("BMG Pulse: a ordem não ficou marcada como vista.", e) }); }, [porVer, t.id, marcarRecebida]);
   const edificio = local.data?.edificio;
   const mapa = ligacaoMapa(edificio);
   const ativo = local.data?.ativo;
@@ -275,13 +283,15 @@ function DetalheTarefa({ tarefa: t, agora, soLeitura, localizacao, ligada, aoPed
         <h2 className="break-words text-2xl font-semibold leading-tight">{t.titulo}</h2>
       </div>
 
+      {edificio && (t.estado === "atribuida" || t.estado === "em_curso") ? <div className="-mx-2 mb-4"><Sitio3D key={t.id} edificioId={edificio.id} nomeEdificio={edificio.nome} ativoId={t.ativo_id} /></div> : null}
+
       {local.isLoading ? <Carregando texto="A ler a morada…" /> : local.error ? <ErroLeitura erro={local.error} /> : (
         <Dados
           linhas={[
             { rotulo: "Cliente", valor: local.data?.cliente?.nome ?? null },
             { rotulo: "Edifício", valor: edificio?.nome ?? null },
             { rotulo: "Morada", valor: edificio?.morada ?? null },
-            { rotulo: "Em que ativo", valor: ativo ? [ativo.nome, ativo.codigo, ativo.piso ? `Piso ${ativo.piso}` : null].filter(Boolean).join(" · ") : t.ativo_id ? null : "No edifício (sem ativo)" },
+            { rotulo: "Em que ativo", valor: ativo ? [ativo.nome, ativo.codigo, ativo.piso].filter(Boolean).join(" · ") : t.ativo_id ? null : "No edifício (sem ativo)" },
           ]}
         />
       )}
@@ -327,7 +337,7 @@ function DetalheTarefa({ tarefa: t, agora, soLeitura, localizacao, ligada, aoPed
             />
           )
         ) : t.estado === "em_curso" ? (
-          <BlocoCheckout tarefa={t} />
+          <BlocoCheckout tarefa={t} equipamento={ativo?.tipo === "equipamento" ? ativo.nome : null} />
         ) : t.estado === "concluida" ? (
           <ResumoConcluida tarefa={t} />
         ) : t.estado === "cancelada" ? (
@@ -461,8 +471,9 @@ const libertar = (u: string) => {
   if (u && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(u);
 };
 
-function BlocoCheckout({ tarefa }: { tarefa: Tarefa }) {
-  const checkout = useCheckout();
+function BlocoCheckout({ tarefa, equipamento }: { tarefa: Tarefa; /** O nome do equipamento, se a tarefa for num. */ equipamento: string | null }) {
+  const checkout = useFecharTarefa();
+  const [resolvido, setResolvido] = useState<boolean | null>(null);
   const [fotos, setFotos] = useState<FotoLocal[]>([]);
   const [notas, setNotas] = useState("");
   const [mostrarFalta, setMostrarFalta] = useState(false);
@@ -473,7 +484,7 @@ function BlocoCheckout({ tarefa }: { tarefa: Tarefa }) {
   atuais.current = fotos;
   useEffect(() => () => atuais.current.forEach((f) => libertar(f.url)), []);
 
-  const falta = faltaParaCheckout(fotos.length, notas);
+  const falta = [...faltaParaCheckout(fotos.length, notas), ...(equipamento && resolvido === null ? ["Diga se o equipamento ficou a funcionar."] : [])];
   const ocupado = aCarregar || checkout.isPending;
 
   const juntar = (lista: File[]) => {
@@ -515,7 +526,7 @@ function BlocoCheckout({ tarefa }: { tarefa: Tarefa }) {
     }
     setACarregar(false);
     checkout.mutate(
-      { tarefaId: tarefa.id, notas, fotos: lista.map((f) => f.caminho!) },
+      { tarefaId: tarefa.id, notas, fotos: lista.map((f) => f.caminho!), resolvido: equipamento ? resolvido : null },
       {
         onError: (e) => {
           // BMS102 depois de carregar: a base não encontrou alguma foto. Esquecem-se os caminhos para se carregarem de novo.
@@ -538,6 +549,17 @@ function BlocoCheckout({ tarefa }: { tarefa: Tarefa }) {
             {" "}Para terminar, junte as fotos e as notas.
           </p>
         </div>
+
+        {equipamento ? (
+          <div className="space-y-2" role="radiogroup" aria-label="O equipamento ficou a funcionar?">
+            <p className="break-words font-bold">{equipamento} ficou a funcionar?</p>
+            <div className="grid grid-cols-2 gap-2">
+              {([[true, "Sim"], [false, "Ainda não"]] as const).map(([v, nome]) => (
+                <button key={nome} type="button" role="radio" aria-checked={resolvido === v} disabled={ocupado} onClick={() => setResolvido(v)} className={cn("bms-mola min-h-12 rounded-full font-bold shadow-cartao", resolvido === v ? "bg-primary text-primary-foreground" : "bg-card")}>{nome}</button>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         <div className="space-y-2">
           <p className="text-[13px] font-semibold text-muted-foreground">Fotos (pelo menos uma, até {MAX_FOTOS_CHECKOUT})</p>

@@ -23,18 +23,27 @@ export interface SalaPronta {
 
 const entre = (v: number, a: number, b: number) => Math.min(Math.max(v, a), b);
 const porArea = (m2: number, cada: number, max: number) => entre(Math.floor(m2 / cada), 1, max);
+/** Numa sala grande as paredes não chegam: o que se põe a mais no meio (nenhuma até `desde` m²). */
+const noMeio = (m2: number, desde: number, cada: number, max: number) => entre(Math.floor((m2 - desde) / cada), 0, max);
 
 export const SALAS_PRONTAS: readonly SalaPronta[] = [
   {
     id: "escritorio", nome: "Escritório", negocio: "escritorio", chao: "madeira", paredes: "branco",
     itens: [
-      { modelo: "secretaria", como: "parede", n: (a) => porArea(a, 7, 6) }, { modelo: "cadeira", como: "assento", n: (a) => porArea(a, 7, 6) },
+      { modelo: "secretaria", como: "parede", n: (a) => porArea(a, 7, 6) }, { modelo: "secretaria", como: "grelha", n: (a) => noMeio(a, 45, 6, 16) }, { modelo: "cadeira", como: "assento", n: (a) => porArea(a, 7, 6) + noMeio(a, 45, 6, 16) },
       { modelo: "estante", como: "parede" }, { modelo: "planta", como: "canto" }, { modelo: "impressora", como: "canto" },
     ],
   },
   {
     id: "reunioes", nome: "Sala de reuniões", negocio: "escritorio", chao: "alcatifa", paredes: "cinza",
     itens: [{ modelo: "mesa_reuniao", como: "centro", alternativa: "mesa_redonda" }, { modelo: "cadeira", como: "assento", n: 8 }, { modelo: "ecra_reunioes", como: "parede" }, { modelo: "planta", como: "canto" }],
+  },
+  {
+    id: "aula", nome: "Sala de aula", negocio: "escritorio", chao: "madeira", paredes: "verde",
+    itens: [
+      { modelo: "quadro_branco", como: "parede" }, { modelo: "secretaria", como: "grelha", n: (a) => porArea(a, 5, 15) }, { modelo: "cadeira", como: "assento", n: (a) => porArea(a, 5, 15) },
+      { modelo: "estante", como: "parede" }, { modelo: "planta", como: "canto" },
+    ],
   },
   {
     id: "rececao", nome: "Receção", negocio: "escritorio", chao: "madeira", paredes: "areia",
@@ -54,8 +63,8 @@ export const SALAS_PRONTAS: readonly SalaPronta[] = [
   {
     id: "sala_refeicoes", nome: "Sala de restaurante", negocio: "restaurante", chao: "madeira", paredes: "terracota",
     itens: [
-      { modelo: "balcao_cafe", como: "parede" }, { modelo: "mesa_bistro", como: "grelha", n: (a) => porArea(a, 4, 12) },
-      { modelo: "cadeira_bistro", como: "assento", n: (a) => porArea(a, 4, 12) * 2 }, { modelo: "quadro_menu", como: "canto" }, { modelo: "planta", como: "canto" },
+      { modelo: "balcao_cafe", como: "parede" }, { modelo: "mesa_bistro", como: "grelha", n: (a) => porArea(a, 4, 12) + noMeio(a, 100, 9, 18) },
+      { modelo: "cadeira_bistro", como: "assento", n: (a) => (porArea(a, 4, 12) + noMeio(a, 100, 9, 18)) * 2 }, { modelo: "quadro_menu", como: "canto" }, { modelo: "planta", como: "canto" },
     ],
   },
   {
@@ -68,8 +77,8 @@ export const SALAS_PRONTAS: readonly SalaPronta[] = [
   {
     id: "loja", nome: "Loja", negocio: "loja", chao: "madeira", paredes: "branco",
     itens: [
-      { modelo: "balcao_loja", como: "parede" }, { modelo: "expositor_parede", como: "parede", n: 2 }, { modelo: "gondola", como: "grelha", n: (a) => porArea(a, 12, 4) },
-      { modelo: "arara_roupa", como: "parede" }, { modelo: "manequim", como: "canto" }, { modelo: "planta", como: "canto" },
+      { modelo: "balcao_loja", como: "parede" }, { modelo: "expositor_parede", como: "parede", n: 2 }, { modelo: "gondola", como: "grelha", n: (a) => porArea(a, 12, 4) + noMeio(a, 60, 9, 16) },
+      { modelo: "arara_roupa", como: "parede", n: (a) => 1 + noMeio(a, 60, 40, 4) }, { modelo: "manequim", como: "canto" }, { modelo: "planta", como: "canto" },
     ],
   },
   {

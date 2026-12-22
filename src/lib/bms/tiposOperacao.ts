@@ -139,7 +139,8 @@ export interface Pedido {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- tarefas (secções 10 e 11)
-export type OrigemTarefa = "rotina" | "pedido" | "avaria";
+/** «ordem»: dada diretamente por um supervisor (migração 20270169600000). */
+export type OrigemTarefa = "rotina" | "pedido" | "avaria" | "ordem";
 /** Secção 10.2. */
 export type EstadoTarefa = "por_atribuir" | "atribuida" | "em_curso" | "concluida" | "cancelada";
 export const ESTADOS_TAREFA: readonly { id: EstadoTarefa; nome: string }[] = [
@@ -171,6 +172,8 @@ export interface Tarefa {
   tecnico_pessoa_id: string | null; // pessoas.id
   tecnico_nome: string | null;
   atribuida_em: string | null;
+  /** Quando o técnico abriu a ordem no Pulse. Não vem numa base sem a migração 20270169600000. */
+  recebida_em?: string | null;
   checkin_em: string | null;
   /** A posição do técnico não se guarda: só a distância à morada no momento do check-in (privacidade, secção 11.3). */
   checkin_distancia_m: number | null;

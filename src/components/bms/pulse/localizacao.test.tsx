@@ -11,6 +11,8 @@ const estado = vi.hoisted(() => ({ tarefas: [] as unknown[], rpc: vi.fn(), porId
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { storage: { from: () => ({ upload: vi.fn(), createSignedUrls: vi.fn() }) } } }));
 vi.mock("@/hooks/use-toast", () => ({ toast: vi.fn() }));
+// o 3D tem os seus testes: aqui só interessa que aparece
+vi.mock("../mundo/Edificio3D", () => ({ Sitio3D: ({ ativoId }: { ativoId: string | null }) => <div data-testid="sitio3d">{ativoId}</div> }));
 vi.mock("@/hooks/bms/useBms", () => ({
   useOrgAtivaBms: () => "clean",
   useEscopoBms: () => ({ org: "clean", ehMae: false, pronto: true }),
@@ -233,5 +235,27 @@ describe("Pulse: a localização só entre o toque e o check-in", () => {
     expect(screen.getAllByText(/Escreva as notas do que fez/).length).toBeGreaterThan(0);
     expect(estado.rpc).not.toHaveBeenCalled();
     expect(watch).not.toHaveBeenCalled();
+  });
+});
+
+describe("Pulse: receber uma ordem", () => {
+  it("uma ordem por ver aparece como nova; ao abrir fica vista e o 3D vai ao equipamento", async () => {
+    estado.tarefas = [tarefaHoje({ origem: "ordem", titulo: "Reparar: Chiller", ativo_id: "a1", recebida_em: null })];
+    estado.rpc.mockResolvedValue({ data: "2026-12-22T10:00:00Z", error: null });
+    desenhar();
+    expect(await screen.findByText("Ordem nova")).toBeInTheDocument();
+    expect(estado.rpc).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("Reparar: Chiller"));
+    expect(await screen.findByTestId("sitio3d")).toHaveTextContent("a1");
+    expect(estado.rpc.mock.calls.filter((c) => c[0] === "bmg_beta_tarefa_recebida")).toEqual([["bmg_beta_tarefa_recebida", { p_tarefa: "t1" }]]);
+  });
+  it("uma rotina não é ordem nova, e numa base antiga nada se marca", async () => {
+    estado.tarefas = [tarefaHoje({ recebida_em: null }), tarefaHoje({ id: "t2", origem: "ordem", titulo: "Sem coluna" })];
+    desenhar("/bmg/pulse");
+    await screen.findByText("Sem coluna");
+    expect(screen.queryByText("Ordem nova")).toBeNull();
+    fireEvent.click(screen.getByText("Sem coluna"));
+    await screen.findByTestId("sitio3d");
+    expect(estado.rpc).not.toHaveBeenCalled();
   });
 });

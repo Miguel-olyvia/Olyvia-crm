@@ -6,13 +6,15 @@ import { SERVICOS, TIPOS_ATIVO, type Ativo, type Cliente, type Edificio, type Se
 
 // ---------------------------------------------------------------------------------------------------------------- separadores
 
-export type SeparadorPortal = "proposta" | "edificios" | "avenca" | "pedidos" | "dados";
+export type SeparadorPortal = "proposta" | "edificios" | "alertas" | "documentos" | "avenca" | "pedidos" | "dados";
 export const SEPARADORES_PORTAL: readonly { id: SeparadorPortal; nome: string }[] = [
   // só aparece quando há uma proposta para este cliente
   { id: "proposta", nome: "Proposta" },
   { id: "edificios", nome: "Edifícios" },
-  { id: "avenca", nome: "Avença e rotinas" },
+  { id: "alertas", nome: "Alertas" },
   { id: "pedidos", nome: "Pedidos" },
+  { id: "documentos", nome: "Documentos" },
+  { id: "avenca", nome: "Avença e rotinas" },
   { id: "dados", nome: "Os seus dados" },
 ];
 

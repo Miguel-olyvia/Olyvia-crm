@@ -3,7 +3,7 @@
 // Pipeline › Cliente › Edifícios › Ativos (não há menu Ativos à parte, secção 5.1).
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Check, ChevronRight, Eye, LocateFixed, Mail, MapPin, Pencil, Phone, Plus, Search } from "lucide-react";
+import { Check, ChevronRight, LocateFixed, Mail, MapPin, Pencil, Phone, Plus, Search, Smartphone } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -22,6 +22,8 @@ import { cn } from "@/lib/utils";
 import { JanelaForm } from "./contratos/JanelaForm";
 import { SeparadorContratos } from "./contratos/SeparadorContratos";
 import { SeparadorPedidos } from "./pedidos";
+import { LigacaoDoPortal } from "./portal/LigacaoDoPortal";
+import { useRotinasAtivas } from "@/hooks/bms/usePlanoServicoBms";
 import { Predio, humorDoEdificio } from "./Predio";
 import { BotaoPrincipal, BotaoSecundario, CARTAO, Cabecalho, Campo, Carregando, Chip, ChipServico, Dados, ErroLeitura, MaisDetalhes, Separadores, Vazio, ordem } from "./pecas";
 import { etapaDoPercurso, percursoAberto, type EtapaCliente } from "./percurso/regrasPercurso";
@@ -113,6 +115,7 @@ export function FichaCliente() {
   const { data: negocios, isLoading: aCarregarNegocios, error: erroNegocios } = useNegocios(id);
   const contratos = useContratos(podeEditar ? id : undefined);
   const percursos = usePercursosCliente(podeEditar ? id : undefined);
+  const ativosC = (contratos.data ?? []).filter((c) => c.estado === "ativo"), rotinas = useRotinasAtivas(ativosC.map((c) => c.id));
   const contagem = useContagemAtivos((edificios ?? []).map((e) => e.id));
   // 18/12 (secção 20.5): a saúde de cada edifício, numa só leitura para todos
   const saudes = useSaudeDosEdificios((edificios ?? []).map((e) => e.id));
@@ -120,6 +123,7 @@ export function FichaCliente() {
   const { quando, festejar } = useFesta();
   const [editar, setEditar] = useState(false);
   const [novoEdificio, setNovoEdificio] = useState(false);
+  const [portal, setPortal] = useState(false);
   // O separador aberto vai no endereço (?sep=): a área Pedidos e as ligações de fora abrem logo o separador certo.
   const [parametros, setParametros] = useSearchParams();
   const separador = lerSeparador(parametros.get("sep"));
@@ -139,8 +143,8 @@ export function FichaCliente() {
   const porArrancar = (negocios ?? []).filter((n) => passoDaFase(n.fase) === "contrato" && !vendas.some((v) => v.negocio_id === n.id));
   const semAtivos = (edificios ?? []).filter((e) => (contagem.data?.get(e.id)?.total ?? 0) === 0);
   // Só se diz o que falta quando está tudo lido: um passo «por fazer» que afinal está feito confundia.
-  const pronto = podeEditar && !percursos.isLoading && !percursos.error && !!edificios && !!negocios && !!contratos.data && (edificios.length === 0 || !!contagem.data);
-  const arranque = pronto ? arranqueDoCliente({ edificios: edificios.length, semAtivos: semAtivos.length, contratosAtivos: contratos.data!.filter((c) => c.estado === "ativo").length, porArrancar: porArrancar.length > 0 }) : null;
+  const pronto = podeEditar && !percursos.isLoading && !percursos.error && !!edificios && !!negocios && !!contratos.data && (ativosC.length === 0 || rotinas.data !== undefined) && (edificios.length === 0 || !!contagem.data);
+  const arranque = pronto ? arranqueDoCliente({ edificios: edificios.length, semAtivos: semAtivos.length, contratosAtivos: ativosC.length, semRotinas: rotinas.data === false, porArrancar: porArrancar.length > 0 }) : null;
   async function porEmServico() {
     try {
       for (const n of porArrancar) await gravarNegocio.mutateAsync({ id: n.id, dados: { fase: "em_servico" } });
@@ -151,6 +155,7 @@ export function FichaCliente() {
     edificio: { titulo: "Onde é que trabalhamos?", texto: "Junta o primeiro edifício. Só precisa de um nome.", botao: "Juntar edifício", fazer: () => setNovoEdificio(true) },
     ativos: { titulo: `O que há em ${semAtivos[0]?.nome ?? "cada edifício"}?`, texto: "Regista os equipamentos, os espaços e os postos que ficam a nosso cargo.", botao: "Juntar ativos", fazer: () => { if (semAtivos[0]) navigate(`/bmg/edificios/${semAtivos[0].id}?ver=ativos`); } },
     contrato: vendas[0] ? { titulo: AVISO_VENDA[etapaDoPercurso(vendas[0])] ?? "À espera do cliente", texto: "Assim que o pagamento entrar, a avença fica ativa sozinha.", botao: "Abrir no Pipeline", fazer: () => navigate("/bmg/pipeline") } : { titulo: "Falta a avença", texto: "Com a avença ativa, as rotinas criam as tarefas sozinhas.", botao: "Tratar da avença", fazer: () => mudarSeparador("contratos") },
+    rotinas: { titulo: "Falta marcar o trabalho", texto: "O plano já está feito pelo que há nos edifícios. É só confirmar e os técnicos recebem as tarefas.", botao: "Ver o plano", fazer: () => mudarSeparador("contratos") },
     servico: { titulo: "Está tudo pronto!", texto: "Já podemos começar a trabalhar neste cliente.", botao: "Pôr em serviço", fazer: () => void porEmServico() },
   };
   const agora = arranque?.seguinte ? ACOES[arranque.seguinte] : null;
@@ -158,6 +163,7 @@ export function FichaCliente() {
   return (
     <div className="space-y-6">
       <Festa quando={quando} />
+      {portal ? <LigacaoDoPortal cliente={cliente} fechar={() => setPortal(false)} /> : null}
       <Caminho itens={[{ para: "/bmg/clientes", nome: "Clientes" }]} atual={cliente.nome} />
       <Cabecalho
         titulo={cliente.nome}
@@ -170,7 +176,7 @@ export function FichaCliente() {
         )}
         acoes={podeEditar ? (
           <>
-            <BotaoSecundario asChild><Link to={`/bmg/portal/${cliente.id}`}><Eye className="h-4 w-4" aria-hidden="true" />Ver como o cliente</Link></BotaoSecundario>
+            <BotaoSecundario onClick={() => setPortal(true)}><Smartphone className="h-4 w-4" aria-hidden="true" />Portal do cliente</BotaoSecundario>
             <BotaoSecundario onClick={() => setEditar(true)}><Pencil className="h-4 w-4" aria-hidden="true" />Editar</BotaoSecundario>
           </>
         ) : null}
@@ -193,7 +199,7 @@ export function FichaCliente() {
               <p className="text-[15px] text-muted-foreground">{agora.texto}</p>
             </div>
           </div>
-          {arranque.seguinte === "contrato" && !vendas[0] && separador === "contratos" ? null : <BotaoPrincipal onClick={agora.fazer} disabled={gravarNegocio.isPending} seta className="shrink-0">{agora.botao}</BotaoPrincipal>}
+          {(arranque.seguinte === "rotinas" || (arranque.seguinte === "contrato" && !vendas[0])) && separador === "contratos" ? null : <BotaoPrincipal onClick={agora.fazer} disabled={gravarNegocio.isPending} seta className="shrink-0">{agora.botao}</BotaoPrincipal>}
         </section>
       ) : null}
 

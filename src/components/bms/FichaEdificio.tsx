@@ -26,11 +26,16 @@ import { porPiso } from "./regrasFluxo";
 import { Edificio3D } from "./tresd";
 import { PainelSaude } from "./jogo/PainelSaude";
 import { SemanaDoEdificio } from "./jogo/SemanaDoEdificio";
+import { AgoraAqui } from "./ordens/AgoraAqui";
+import { DarOrdem } from "./ordens/DarOrdem";
+import { useTarefas } from "@/hooks/bms/useOperacao";
+import type { EstadoTarefa } from "@/lib/bms/tiposOperacao";
 
 const TOM_ESTADO: Record<EstadoAtivo, Tom> = { ok: "ok", avaria: "alerta", reparacao: "aviso", fora_servico: "neutro" };
 const OPCOES_TIPO = TIPOS_ATIVO.map((t) => ({ id: t.id, nome: t.nome, ...ASPETO_SERVICO[t.servico] }));
 const ASPETO_TIPO = Object.fromEntries(OPCOES_TIPO.map((t) => [t.id, t])) as Record<TipoAtivo, (typeof OPCOES_TIPO)[number]>;
 const VISTAS = ["3d", "ativos", "saude"] as const;
+const POR_ACABAR: readonly EstadoTarefa[] = ["por_atribuir", "atribuida", "em_curso"];
 
 export function FichaEdificio() {
   const { id } = useParams<{ id: string }>();
@@ -48,7 +53,11 @@ export function FichaEdificio() {
   const [aberto, setAberto] = useState<Ativo | "novo" | null>(null);
   const [editarEdificio, setEditarEdificio] = useState(false);
   // O ativo escolhido no 3D (ou na lista, com o cubo): os dois lados mostram o mesmo.
-  const [no3d, setNo3d] = useState<string | null>(null);
+  const [no3d, setNo3d] = useState<string | null>(() => parametros.get("ativo"));
+  const [aOrdenar, setAOrdenar] = useState<{ ativoId: string | null } | null>(null);
+  // o que está por acabar aqui, desde há um mês (o que ficou em atraso) até daqui a uma semana
+  const [janela] = useState(() => { const t = Date.now(); return { de: new Date(t - 30 * 86_400_000).toISOString(), ate: new Date(t + 7 * 86_400_000).toISOString() }; });
+  const abertas = useTarefas({ edificioId: id, estados: POR_ACABAR, ...janela }, { ativo: !!id, refazerMs: 30_000 });
   // O 3D monta-se na primeira visita e depois só se esconde: mudar de vista não perde uma construção por guardar.
   const [ja3d, setJa3d] = useState(vista === "3d");
   if (vista === "3d" && !ja3d) setJa3d(true);
@@ -99,11 +108,13 @@ export function FichaEdificio() {
         acoes={podeEditar ? <><BotaoSecundario onClick={() => setEditarEdificio(true)}><Pencil className="h-4 w-4" aria-hidden="true" />Editar</BotaoSecundario>{botaoNovo}</> : null}
       />
 
+      {aOrdenar ? <DarOrdem edificio={edificio} ativo={(ativos ?? []).find((a) => a.id === aOrdenar.ativoId) ?? null} abertas={abertas.data ?? []} porVer={!!abertas.error} fechar={() => setAOrdenar(null)} /> : null}
       <Tabs value={vista} onValueChange={mudarVista}>
         <Separadores valor={vista} itens={[{ v: "3d", t: "Em 3D" }, { v: "ativos", t: "Ativos" }, { v: "saude", t: "Saúde" }]} />
 
-        <TabsContent value="3d" forceMount hidden={vista !== "3d"} className="mt-5">
-          {ja3d ? <Edificio3D edificioId={edificio.id} nomeEdificio={edificio.nome} podeEditar={podeEditar} ativoSelecionadoId={no3d} aoSelecionarAtivo={setNo3d} /> : null}
+        <TabsContent value="3d" forceMount hidden={vista !== "3d"} className="mt-5 space-y-6">
+          <AgoraAqui tarefas={abertas.data ?? []} aLer={abertas.isLoading} erro={abertas.error} aoVerNo3d={setNo3d} aoDarOrdem={podeEditar ? () => setAOrdenar({ ativoId: null }) : undefined} />
+          {ja3d ? <Edificio3D edificioId={edificio.id} nomeEdificio={edificio.nome} podeEditar={podeEditar} ativoSelecionadoId={no3d} aoSelecionarAtivo={setNo3d} aoDarOrdem={podeEditar ? (ativoId) => setAOrdenar({ ativoId }) : undefined} /> : null}
         </TabsContent>
 
         <TabsContent value="ativos" className="mt-5 space-y-5">

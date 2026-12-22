@@ -2,20 +2,20 @@
 // (no telemóvel, ecrã inteiro). Os técnicos das três subempresas vêm ordenados: têm a especialidade, estão livres nessa hora, trabalham
 // na zona. Para cada um: empresa, custo por hora e carga desse dia. Os subcontratados só aparecem quando nenhum técnico interno com a
 // especialidade está livre. Um técnico ocupado aparece, mas não se escolhe. A base confirma sempre (BMS103) e a mensagem dela aparece.
-import { useMemo, useState } from "react";
-import { AlertTriangle, MapPin, Phone, UserMinus, XCircle } from "lucide-react";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { AlertTriangle, Box, MapPin, Phone, UserMinus, XCircle } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { useEdificio, useSubempresas } from "@/hooks/bms/useBms";
-import { useTarefas, useTecnicosBeta } from "@/hooks/bms/useOperacao";
-import { useAtribuirTarefa, useAusenciasTecnicos, useCancelarTarefa, useNomesTarefas, useTarefa } from "@/hooks/bms/useTarefasBms";
-import { TIPO_NEGOCIO_DO_SERVICO, euros } from "@/lib/bms/tipos";
+import { useQuemPode } from "@/hooks/bms/useOrdensBms";
+import { useAtribuirTarefa, useCancelarTarefa, useNomesTarefas, useTarefa } from "@/hooks/bms/useTarefasBms";
+import { euros } from "@/lib/bms/tipos";
 import type { Tarefa } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
 import { BotaoPrincipal, BotaoSecundario, Campo, Carregando, Chip, ErroLeitura, Etiqueta, PAINEL, Vazio } from "../pecas";
 import { AvisoLeitura, DadosTarefa } from "./pecasTarefas";
 import {
-  ESTADOS_QUE_OCUPAM, diaLisboa, inicioDiaLisboa, listaAtribuir, podeMudarTecnico, somarDias, textoCarga, textoIntervalo,
+  podeMudarTecnico, textoCarga, textoIntervalo,
   type AvaliacaoTecnico,
 } from "./regrasTarefas";
 
@@ -63,6 +63,7 @@ function Detalhe({ tarefa, fechar }: { tarefa: Tarefa; fechar: () => void }) {
       </SheetHeader>
       <AvisoLeitura erro={nomes.erro} texto="Faltam nomes de clientes, edifícios ou ativos." />
       <DadosTarefa tarefa={tarefa} nomes={nomes} />
+      <BotaoSecundario asChild className="w-full"><Link to={`/bmg/edificios/${tarefa.edificio_id}${tarefa.ativo_id ? `?ativo=${tarefa.ativo_id}` : ""}`}><Box className="h-4 w-4" aria-hidden="true" />Ver no edifício em 3D</Link></BotaoSecundario>
       {editavel ? (
         <>
           <AtribuirTecnico tarefa={tarefa} fechar={fechar} escritas={escritas} />
@@ -88,38 +89,9 @@ interface Escritas {
 }
 
 function AtribuirTecnico({ tarefa, fechar, escritas }: { tarefa: Tarefa; fechar: () => void; escritas: Escritas }) {
-  const dia = diaLisboa(tarefa.inicio_previsto);
-  // As tarefas à volta: desde a véspera (uma tarefa longa pode entrar no dia) até ao fim do dia.
-  const { data: tarefas, isLoading: aCarregarTarefas, error: erroTarefas } = useTarefas({
-    de: inicioDiaLisboa(somarDias(dia, -1)).toISOString(),
-    ate: inicioDiaLisboa(somarDias(dia, 1)).toISOString(),
-    estados: ESTADOS_QUE_OCUPAM,
-  });
-  const { data: tecnicos, isLoading: aCarregarTecnicos, error: erroTecnicos } = useTecnicosBeta();
-  const { data: empresas } = useSubempresas();
-  const { data: edificio } = useEdificio(tarefa.edificio_id);
-  const ids = useMemo(() => (tecnicos ?? []).map((t) => t.pessoa_id), [tecnicos]);
-  const ausencias = useAusenciasTecnicos(ids, dia, dia);
+  const { lista, aLer, erro, erroAusencias, semTecnicos } = useQuemPode(tarefa);
   const { atribuir, ocupado } = escritas;
   const aGravar = atribuir.isPending ? atribuir.variables?.pessoa ?? null : null;
-
-  const filhas = useMemo(() => (empresas ? new Set(empresas.map((e) => e.id)) : undefined), [empresas]);
-  const empresaDoServicoId = empresas?.find((e) => e.tipoNegocio === TIPO_NEGOCIO_DO_SERVICO[tarefa.servico])?.id ?? null;
-  const lista = useMemo(() => {
-    const doDia = new Map<string, "dia" | "parcial">();
-    for (const [k, v] of ausencias.data ?? []) {
-      const [pessoa, d] = k.split("|");
-      if (pessoa && d === dia) doDia.set(pessoa, v);
-    }
-    return listaAtribuir(tecnicos ?? [], {
-      tarefa,
-      tarefas: tarefas ?? [],
-      empresaDoServicoId,
-      edificio: edificio ?? null,
-      ausencias: doDia,
-      empresasFilhas: filhas,
-    });
-  }, [tecnicos, tarefa, tarefas, empresaDoServicoId, edificio, ausencias.data, dia, filhas]);
 
   const escolher = (a: AvaliacaoTecnico) =>
     atribuir.mutateAsync({ tarefa: tarefa.id, pessoa: a.tecnico.pessoa_id, nome: a.tecnico.nome }).then(fechar).catch(() => undefined);
@@ -133,12 +105,12 @@ function AtribuirTecnico({ tarefa, fechar, escritas }: { tarefa: Tarefa; fechar:
         </p>
       </div>
 
-      {aCarregarTarefas || aCarregarTecnicos ? <Carregando texto="A ver quem está livre…" /> : erroTecnicos ? <ErroLeitura erro={erroTecnicos} /> : erroTarefas ? <ErroLeitura erro={erroTarefas} /> : (tecnicos ?? []).length === 0 ? (
+      {aLer ? <Carregando texto="A ver quem está livre…" /> : erro ? <ErroLeitura erro={erro} /> : semTecnicos ? (
         <Vazio titulo="Ainda não há técnicos." texto="Os técnicos são as pessoas ativas da BMClean, da BM24 e da BMConcierge com a função de técnico, no RH de cada empresa." />
       ) : (
         <div className="space-y-6">
-          {ausencias.error ? (
-            <AvisoLeitura erro={ausencias.error} texto="Não foi possível ler as ausências: quem aparece «Livre» pode estar ausente. Ao atribuir, a Olyvia confirma." />
+          {erroAusencias ? (
+            <AvisoLeitura erro={erroAusencias} texto="Não foi possível ler as ausências: quem aparece «Livre» pode estar ausente. Ao atribuir, a Olyvia confirma." />
           ) : (
             <p className="text-xs text-muted-foreground">Só aparecem as ausências que tens permissão para ver. Ao atribuir, a Olyvia confirma sempre.</p>
           )}

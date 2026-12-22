@@ -5,6 +5,7 @@
 //  - Vista3DEdificio: o portal do cliente. Só vê, ou com `podeDecorar` arruma e decora (sem mexer na estrutura: 20.2).
 import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAlteracoesAtivos, usePedirAlteracaoAtivo } from "@/hooks/bms/useAlteracoesAtivosBms";
+import { orgDoPortal } from "@/lib/bms/ligacaoPortal";
 import { mensagemErro, useAtivos, useGravarAtivo, useRetirarAtivo } from "@/hooks/bms/useBms";
 import { useTarefas } from "@/hooks/bms/useOperacao";
 import { useMedidas, useRegistarObjeto } from "@/hooks/bms/useLevantamentoBms";
@@ -27,6 +28,7 @@ export interface Edificio3DProps {
   edificioId: string; nomeEdificio?: string; podeEditar: boolean;
   /** O ativo escolhido fora do 3D (a lista da ficha): o 3D vai até ele. */ ativoSelecionadoId?: string | null;
   /** Tocar num ativo no 3D (ou num sítio vazio: null). */ aoSelecionarAtivo?: (id: string | null) => void;
+  /** O supervisor manda um técnico ao ativo escolhido. */ aoDarOrdem?: (ativoId: string) => void;
 }
 export interface Vista3DEdificioProps {
   edificioId: string; nomeEdificio?: string; ativoSelecionadoId?: string | null; aoSelecionarAtivo?: (id: string | null) => void;
@@ -37,16 +39,21 @@ export interface Vista3DEdificioProps {
 }
 type Foco = NonNullable<MundoProps["foco"]>;
 
-export function Edificio3D({ edificioId, nomeEdificio, podeEditar, ativoSelecionadoId, aoSelecionarAtivo }: Edificio3DProps) {
+export function Edificio3D({ edificioId, nomeEdificio, podeEditar, ativoSelecionadoId, aoSelecionarAtivo, aoDarOrdem }: Edificio3DProps) {
   const ativos = useAtivos(edificioId), [foco, setFoco] = useState<Foco | null>(null), [ficheiros, setFicheiros] = useState(false);
   return (
     <div className="space-y-8">
       {podeEditar ? <GerarEdificio edificioId={edificioId} nome={nomeEdificio ?? "O edifício"} /> : null}
-      <Vivo edificioId={edificioId} nome={nomeEdificio} papel="equipa" podeMudar={podeEditar} ativoSelecionadoId={ativoSelecionadoId} aoSelecionarAtivo={aoSelecionarAtivo} foco={foco} />
+      <Vivo edificioId={edificioId} nome={nomeEdificio} papel="equipa" podeMudar={podeEditar} ativoSelecionadoId={ativoSelecionadoId} aoSelecionarAtivo={aoSelecionarAtivo} acao={aoDarOrdem ? { rotulo: "Mandar um técnico", aoClicar: aoDarOrdem } : undefined} foco={foco} />
       {podeEditar ? <PedidosEquipamento edificioId={edificioId} ativos={ativos.data ?? []} aoMostrar={(p) => setFoco((f) => ({ ...(p.acao === "apagar" && p.ativoId ? { tipo: "ativo" as const, id: p.ativoId } : { tipo: "pedido" as const, id: p.id }), n: (f?.n ?? 0) + 1 }))} emFocoId={foco?.tipo === "pedido" ? foco.id : null} /> : null}
       <MaisDetalhes rotulo="Ficheiros do levantamento" aberto={ficheiros} aoMudar={setFicheiros}><LevantamentoEdificio edificioId={edificioId} podeEditar={podeEditar} /></MaisDetalhes>
     </div>
   );
+}
+/** O técnico em serviço: vê onde está o que vai fazer, sem mexer em nada. */
+export function Sitio3D({ edificioId, nomeEdificio, ativoId }: { edificioId: string; nomeEdificio?: string; ativoId: string | null }) {
+  const [sel, setSel] = useState<string | null>(ativoId);
+  return <Vivo edificioId={edificioId} nome={nomeEdificio} papel="equipa" podeMudar={false} ativoSelecionadoId={sel} aoSelecionarAtivo={setSel} baixo />;
 }
 export function Vista3DEdificio({ edificioId, nomeEdificio, ativoSelecionadoId, aoSelecionarAtivo, acaoAtivo, aoPedirAjuda, mostrarTecnicos = true, podeDecorar = false }: Vista3DEdificioProps) {
   return <Vivo edificioId={edificioId} nome={nomeEdificio} papel="cliente" podeMudar={podeDecorar} ativoSelecionadoId={ativoSelecionadoId} aoSelecionarAtivo={aoSelecionarAtivo} acao={acaoAtivo} aoPedirAjuda={aoPedirAjuda} semTecnicos={!mostrarTecnicos} />;
@@ -75,7 +82,7 @@ const Linha = ({ children, tentar, aTentar }: { children: ReactNode; tentar?: ()
   <div role="status" className="flex flex-wrap items-center gap-3 rounded-3xl bg-[hsl(var(--bms-sol))] px-4 py-2 text-[hsl(var(--bms-sol-t))] text-sm"><p className="min-w-0 flex-1 break-words">{children}</p>{tentar ? <button type="button" disabled={aTentar} onClick={tentar} className="min-h-11 rounded-full bg-foreground/[0.06] px-4 text-sm font-semibold hover:bg-foreground/[0.06] disabled:opacity-50">{aTentar ? "A tentar…" : "Tentar de novo"}</button> : null}</div>
 );
 
-function Vivo({ edificioId, nome = "O edifício", papel, podeMudar, ativoSelecionadoId, aoSelecionarAtivo, acao, aoPedirAjuda, semTecnicos = false, foco = null }: { edificioId: string; nome?: string; papel: "equipa" | "cliente"; podeMudar: boolean; ativoSelecionadoId?: string | null; aoSelecionarAtivo?: (id: string | null) => void; acao?: Vista3DEdificioProps["acaoAtivo"]; aoPedirAjuda?: (o: ObjetoTocado) => void; semTecnicos?: boolean; foco?: Foco | null }) {
+function Vivo({ edificioId, nome = "O edifício", papel, podeMudar, ativoSelecionadoId, aoSelecionarAtivo, acao, aoPedirAjuda, semTecnicos = false, foco = null, baixo = false }: { /** Mais baixo, para caber no ecrã do técnico. */ baixo?: boolean; edificioId: string; nome?: string; papel: "equipa" | "cliente"; podeMudar: boolean; ativoSelecionadoId?: string | null; aoSelecionarAtivo?: (id: string | null) => void; acao?: Vista3DEdificioProps["acaoAtivo"]; aoPedirAjuda?: (o: ObjetoTocado) => void; semTecnicos?: boolean; foco?: Foco | null }) {
   const equipa = papel === "equipa", ativos = useAtivos(edificioId), planta = usePlantaEdificio(edificioId), saude = useSaudeDoEdificio(edificioId), alteracoes = useAlteracoesAtivos(edificioId), modelo = useModeloEdificio(edificioId), tecnicos = useTecnicos(edificioId, !semTecnicos);
   const gravar = useGravarPlanta(), pedir = usePedirAlteracaoAtivo(), criar = useGravarAtivo(), retirar = useRetirarAtivo(), registar = useRegistarObjeto(), levantamento = useMedidas(SEM_EDIFICIOS); // só para saber se a base já deixa registar
   const [Mundo, setMundo] = useState(() => novoMundo()), [semGl, setSemGl] = useState(() => !temWebGL()), [falhou, setFalhou] = useState<string | null>(null), [aTentar, setATentar] = useState(false), [vista, setVista] = useState<"maquete" | "levantamento" | null>(null);
@@ -86,12 +93,12 @@ function Vivo({ edificioId, nome = "O edifício", papel, podeMudar, ativoSelecio
   const versao = useRef<number | null>(null), [fixa, setFixa] = useState(false), p = planta.data, gravada = p?.construcao ?? null;
   if (!fixa && p && (p.versao ?? 0) >= (versao.current ?? 0)) versao.current = p.versao;
 
-  const altura = "h-[clamp(400px,68vh,680px)]", moldura = `${altura} w-full overflow-hidden rounded-[2rem] bg-[#E8DFD0] shadow-cartao`;
+  const altura = baixo ? "h-[clamp(320px,46vh,460px)]" : "h-[clamp(400px,68vh,680px)]", moldura = `${altura} w-full overflow-hidden rounded-[2rem] bg-[#E8DFD0] shadow-cartao`;
   if (ativos.isLoading || planta.isLoading) return <div className={`${moldura} grid place-items-center`}><Carregando texto="A preparar o edifício…" /></div>;
   if (ativos.error) return <Linha tentar={() => void ativos.refetch()} aTentar={ativos.isFetching}>Não foi possível ler os ativos para o 3D ({mensagemErro(ativos.error)}).</Linha>;
 
   // só se constrói por cima de uma planta lida: por cima de uma leitura falhada apagava-se a que lá está
-  const lida = planta.isSuccess && !!p, vazio = !gravada && !lista.length, podeAgora = podeMudar && lida;
+  const lida = planta.isSuccess && !!p, vazio = !gravada && !lista.length, podeAgora = podeMudar && lida && (!!gravada || !orgDoPortal()); // o cliente arruma o que a BMG já desenhou, não começa do zero
   const aviso = p?.semTabela ? "Nesta base ainda não se pode guardar. Pode experimentar à vontade." : p?.ilegivel ? "A planta gravada não se conseguiu ler. Ao guardar, fica esta no lugar dela." : p?.incompleta ? "Parte da planta gravada não se conseguiu ler. Ao guardar, fica só o que está à vista." : null;
   const podePedir = !equipa && !!alteracoes.data && !alteracoes.data.semTabela, tenta = async (f: () => Promise<unknown>, diz: string) => { try { await f(); return true; } catch (e) { console.warn(`BMG 3D: ${diz}`, e); return false; /* o porquê já apareceu ao utilizador (useEscreverBms e useGravar) */ } };
   const mostra = vista ?? (comModelo && !gravada ? "levantamento" : "maquete");
@@ -105,7 +112,7 @@ function Vivo({ edificioId, nome = "O edifício", papel, podeMudar, ativoSelecio
             <Guarda key={`${mostra}`} aoTentar={() => setMundo(() => novoMundo())}>
               <Suspense fallback={<div className="grid h-full place-items-center"><Carregando texto="A montar a maquete…" /></div>}>
                 {mostra === "levantamento" && ficheiro && modelo.url ? <ModeloLevantamento url={modelo.url} nome={ficheiro.nome_ficheiro} aoFalhar={() => { setFalhou(ficheiro.id); setVista(null); }} />
-                  : <Mundo nome={nome} ativos={lista} gravada={gravada} papel={papel} podeMudar={podeAgora} saude={saude.error ? null : saude.saude} saudeALer={saude.isLoading} pedidos={pedidos} tecnicos={tecnicos.lista} selecionadoId={ativoSelecionadoId} aoSelecionar={aoSelecionarAtivo} acao={acao ? { rotulo: acao.rotulo ?? "Reportar problema", aoClicar: acao.aoClicar } : null} foco={foco}
+                  : <Mundo nome={nome} ativos={lista} gravada={gravada} papel={papel} podeMudar={podeAgora} saude={saude.error ? null : saude.saude} saudeALer={saude.isLoading} pedidos={pedidos} tecnicos={tecnicos.lista} semFicha={baixo} selecionadoId={ativoSelecionadoId} aoSelecionar={aoSelecionarAtivo} acao={acao ? { rotulo: acao.rotulo ?? "Reportar problema", aoClicar: acao.aoClicar } : null} foco={foco}
                     aviso={aviso} semGuardar={!!p?.semTabela} aGravar={gravar.isPending} aoErro={() => setSemGl(true)} aoComecar={() => setFixa(true)} aoAcabar={() => setFixa(false)}
                     aoGuardar={async (construcao, movidos) => { try { const r = await gravar.mutateAsync({ edificioId, construcao, versao: versao.current, movidos }); versao.current = r.versao; return r.porMover.length === 0; } catch (e) { console.warn("BMG 3D: a planta não ficou guardada.", e); return false; } }}
                     aoPedirEquipamento={podePedir ? (dados) => tenta(() => pedir.mutateAsync({ edificioId, acao: "juntar", dados }), "o pedido para juntar não ficou feito.") : undefined}

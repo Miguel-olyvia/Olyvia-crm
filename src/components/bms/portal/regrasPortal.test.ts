@@ -16,7 +16,7 @@ describe("separadores", () => {
     expect(lerSeparador("dados")).toBe("dados");
     expect(lerSeparador(null)).toBe("edificios");
     expect(lerSeparador("faturas")).toBe("edificios");
-    expect(lerSeparador("documentos")).toBe("edificios");
+    expect(lerSeparador("outra-coisa")).toBe("edificios");
   });
 });
 

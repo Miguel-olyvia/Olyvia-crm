@@ -368,7 +368,7 @@ export const hojeLisboa = (agora: Date = new Date()): string => diaLisboa(agora)
 
 /* ------------------------------------------------------------------ nomes ------------------------------------------------------------------ */
 
-export const NOME_ORIGEM: Record<OrigemTarefa, string> = { rotina: "Rotina", pedido: "Pedido", avaria: "Avaria" };
+export const NOME_ORIGEM: Record<OrigemTarefa, string> = { rotina: "Rotina", pedido: "Pedido", avaria: "Avaria", ordem: "Ordem" };
 export const nomeServico = (s: string): string => SERVICOS.find((x) => x.id === s)?.nome ?? s;
 
 /** «Cliente · Edifício» com o que se conhece. */
