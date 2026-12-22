@@ -47,4 +47,24 @@ describe("a vida", () => {
     v.tirarTecnicos(new Set());
     expect(v.pessoas).toHaveLength(0);
   });
+  it("quando o andar muda, só se mexe quem perdeu o lugar", () => {
+    const cad = (id: string, x: number) => ({ id, modelo: "cadeira", x, z: 1.5, rot: 0 as const }), antes = piso({ salas: [sala("a", 0, 0, 10, 5)], objetos: [cad("c1", 2), cad("c2", 5), cad("c3", 8)] });
+    const v = new Vida(antes, [], 3);
+    const onde = () => new Map(v.pessoas.map((q) => [q.id, `${q.x.toFixed(2)},${q.z.toFixed(2)}`]));
+    const de = onde(), senta = v.pessoas.find((q) => q.destino?.pose === "sentado")!;
+    v.rever({ ...antes }, [], 3);
+    expect(onde()).toEqual(de);
+    // tira-se a cadeira de uma pessoa: ninguém salta, e só essa se põe a caminho
+    v.rever({ ...antes, objetos: antes.objetos.filter((o) => o.id !== senta.destino!.chave) }, [], 3);
+    expect(onde()).toEqual(de);
+    expect(v.pessoas.filter((q) => q.caminho.length).map((q) => q.id)).toEqual([senta.id]);
+  });
+  it("com mais gente as que cá estavam ficam, com menos saem as últimas", () => {
+    const p = piso({ salas: [sala("a", 0, 0, 10, 5), sala("b", 10, 0, 6, 5)] }), v = new Vida(p, [], 2), duasIds = v.pessoas.map((q) => q.id);
+    v.rever(p, [], 4);
+    expect(v.pessoas.slice(0, 2).map((q) => q.id)).toEqual(duasIds);
+    expect(new Set(v.pessoas.map((q) => q.id)).size).toBe(4);
+    v.rever(p, [], 1);
+    expect(v.pessoas.map((q) => q.id)).toEqual(duasIds.slice(0, 1));
+  });
 });

@@ -21,6 +21,8 @@ export interface LinhaProposta {
 export interface Percurso {
   id: string;
   negocio_id: string;
+  /** O edifício desta venda (migração 20270169400000). */
+  edificio?: { id: string; nome: string } | null;
   empresa: string;
   cliente: { nome: string; contacto: string | null };
   proposta: {

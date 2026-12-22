@@ -18,6 +18,9 @@ import { SemanaDoEdificio } from "../jogo/SemanaDoEdificio";
 import { diaCurto } from "../jogo/regrasSaude";
 import { diaLisboa } from "../tarefas/regrasTarefas";
 import { filtrarAtivos, linhasComValor, type AtivoPortal, type EdificioPortal } from "./regrasPortal";
+import type { ObjetoTocado } from "../mundo/Mundo";
+import type { Percurso } from "../percurso/regrasPercurso";
+import { VendasDoEdificio } from "./VendaNoPortal";
 import type { useEnderecoPortal } from "./useEnderecoPortal";
 
 interface Leitura<T> {
@@ -27,8 +30,10 @@ interface Leitura<T> {
 }
 
 export function SeparadorEdificios({
-  edificios, ativos, endereco,
+  edificios, ativos, endereco, percursos, aoPedirAjuda,
 }: {
+  percursos: readonly Percurso[];
+  aoPedirAjuda: (edificioId: string, o: ObjetoTocado) => void;
   edificios: Leitura<EdificioPortal[]>;
   ativos: Leitura<AtivoPortal[]>;
   endereco: ReturnType<typeof useEnderecoPortal>;
@@ -51,7 +56,7 @@ export function SeparadorEdificios({
         />
       );
     }
-    return <VistaEdificio edificio={ed} ativos={ativos} endereco={endereco} />;
+    return <VistaEdificio edificio={ed} ativos={ativos} endereco={endereco} percursos={percursos} aoPedirAjuda={(o) => aoPedirAjuda(ed.id, o)} />;
   }
 
   if (lista.length === 0) return <Vazio titulo="Ainda não há edifícios." texto="Quando a BMG Services registar os seus edifícios, aparecem aqui." />;
@@ -118,7 +123,7 @@ export function SeparadorEdificios({
   );
 }
 
-function VistaEdificio({ edificio, ativos, endereco }: { edificio: EdificioPortal; ativos: Leitura<AtivoPortal[]>; endereco: ReturnType<typeof useEnderecoPortal> }) {
+function VistaEdificio({ edificio, ativos, endereco, percursos, aoPedirAjuda }: { edificio: EdificioPortal; ativos: Leitura<AtivoPortal[]>; endereco: ReturnType<typeof useEnderecoPortal>; percursos: readonly Percurso[]; aoPedirAjuda: (o: ObjetoTocado) => void }) {
   const { ativoId, selecionarAtivo, abrirEdificio, abrirJanela } = endereco;
   const [pesquisa, setPesquisa] = useState("");
   const doEdificio = useMemo(() => (ativos.data ?? []).filter((a) => a.edificio_id === edificio.id), [ativos.data, edificio.id]);
@@ -142,6 +147,8 @@ function VistaEdificio({ edificio, ativos, endereco }: { edificio: EdificioPorta
         {edificio.morada ? <p className="break-words text-sm text-muted-foreground">{edificio.morada}</p> : null}
       </div>
 
+      <VendasDoEdificio edificioId={edificio.id} percursos={percursos} />
+
       <PainelSaude
         edificioId={edificio.id}
         vista="cliente"
@@ -158,6 +165,7 @@ function VistaEdificio({ edificio, ativos, endereco }: { edificio: EdificioPorta
           ativoSelecionadoId={selecionado?.id ?? null}
           aoSelecionarAtivo={(id) => selecionarAtivo(id && doEdificio.some((a) => a.id === id) ? id : null)}
           acaoAtivo={{ aoClicar: (id) => { if (doEdificio.some((a) => a.id === id)) reportar(id); } }}
+          aoPedirAjuda={aoPedirAjuda}
           mostrarTecnicos={false}
           podeDecorar
         />
@@ -200,7 +208,7 @@ function VistaEdificio({ edificio, ativos, endereco }: { edificio: EdificioPorta
                   { rotulo: "Marca", valor: a.marca },
                   { rotulo: "Modelo", valor: a.modelo },
                   { rotulo: "Estado", valor: NOME_ESTADO[a.estado] },
-                  { rotulo: "Contrato", valor: a.incluido_contrato ? "Incluído no contrato" : null },
+                  { rotulo: "Contrato", valor: a.incluido_contrato ? "Incluído no contrato" : "Ainda fora da avença" },
                 ]);
                 return (
                   <li key={a.id} id={`portal-ativo-${a.id}`} className={cn("rounded-2xl bg-[hsl(var(--cartao-dentro))] px-4", ativo && "bg-accent/40")}>
@@ -216,6 +224,7 @@ function VistaEdificio({ edificio, ativos, endereco }: { edificio: EdificioPorta
                           <span className="block break-words text-sm text-muted-foreground">{[a.codigo, a.piso].filter(Boolean).join(" · ")}</span>
                         ) : null}
                       </span>
+                      {!a.incluido_contrato ? <Chip tom="aviso">Fora da avença</Chip> : null}
                       {a.estado !== "ok" ? (
                         <Chip tom="alerta">
                           <TriangleAlert className="mr-1 h-3 w-3" aria-hidden="true" />

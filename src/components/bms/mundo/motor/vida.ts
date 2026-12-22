@@ -122,15 +122,37 @@ export const lotacao = (p: PisoC, ocupacao: number) => Math.min(22, Math.round(p
 /** A vida de um andar. Muda no sítio: corre em cada quadro. */
 export class Vida {
   pessoas: Pessoa[] = [];
-  private chao: Chao; private sitios: Sitio[]; private rnd: () => number;
+  private chao: Chao; private sitios: Sitio[]; private rnd: () => number; private seguinte = 0;
   constructor(p: PisoC, ocupantes: readonly Ocupante[], quantas: number, semente = 7) {
     this.rnd = aleatorio(semente * 7919 + 11);
     this.chao = new Chao(p, ocupantes); this.sitios = sitiosDoPiso(p, this.chao);
     for (let i = 0; i < quantas; i++) {
       const s = this.escolher(null, i < quantas * 0.7);
       if (!s) break;
-      this.pessoas.push(this.pessoa(`p${i}`, s, false));
+      this.pessoas.push(this.pessoa(`p${this.seguinte++}`, s, false));
     }
+  }
+  /** O andar mudou, ou o número de pessoas: quem cá está fica onde está. Só se mexe quem perdeu o sítio ou ficou dentro de um móvel. */
+  rever(p: PisoC, ocupantes: readonly Ocupante[], quantas: number, /** Sem movimento: quem muda de sítio aparece logo lá. */ parado = false) {
+    this.chao = new Chao(p, ocupantes); this.sitios = sitiosDoPiso(p, this.chao);
+    const porChave = new Map(this.sitios.map((s) => [s.chave, s])), usados = new Set<string>();
+    let n = 0;
+    this.pessoas = this.pessoas.filter((q) => {
+      if (q.tecnico) return true;
+      if (n >= quantas) return false;
+      n++;
+      const s = q.destino && !usados.has(q.destino.chave) ? porChave.get(q.destino.chave) : undefined, fica = !!s && Math.hypot(s.x - q.destino!.x, s.z - q.destino!.z) < 0.05;
+      if (fica && !q.caminho.length) { q.destino = s; usados.add(s.chave); return true; }
+      // o sítio mudou, saiu, ou ia a caminho por um chão que já não é o mesmo: parte de onde está
+      const aqui = this.chao.perto(q.x, q.z);
+      if (!aqui) return false;
+      q.destino = null; q.caminho = []; q.pose = "pe";
+      const novo = s ?? this.escolher(q), c = novo ? this.chao.caminho(aqui, novo.ate) : null;
+      if (novo && c) { q.destino = novo; q.caminho = c; usados.add(novo.chave); } else q.espera = 1;
+      if (parado && q.destino) { const d = q.destino; Object.assign(q, { x: d.x, z: d.z, ang: d.ang, pose: d.pose, sentado: d.pose === "sentado" ? 1 : 0, caminho: [] }); }
+      return true;
+    });
+    for (; n < quantas; n++) { const s = this.escolher(null); if (!s) break; this.pessoas.push(this.pessoa(`p${this.seguinte++}`, s, false)); }
   }
   private um<T>(l: readonly T[]): T { return l[Math.floor(this.rnd() * l.length)]!; }
   private pessoa(id: string, s: Sitio, tecnico: boolean): Pessoa {

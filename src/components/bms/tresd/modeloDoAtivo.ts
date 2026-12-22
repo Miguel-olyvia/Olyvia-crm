@@ -72,10 +72,28 @@ export function categoriaDoModelo(id: string): string | null {
   return Object.prototype.hasOwnProperty.call(CATEGORIA_DO_MODELO, id) ? CATEGORIA_DO_MODELO[id] : null;
 }
 
+/**
+ * As peças de decoração que também são equipamentos a sério: postas no desenho são só móveis, mas podem registar-se como ativos
+ * (22/12/2026). O que não está aqui nem na lista dos técnicos (cadeiras, mesas, plantas…) nunca vira ativo.
+ */
+const CATEGORIA_DO_OBJETO: Readonly<Record<string, string>> = {
+  ...Object.fromEntries(["impressora", "ecra_reunioes", "k_monitor", "k_portatil", "tv_movel", "k_televisao", "k_coluna_som", "k_coluna_som_pequena"].map((id) => [id, "Eletrónica"])),
+  ...Object.fromEntries(["triturador", "frigorifico", "maquina_cafe", "cafe_expresso", "microondas", "maquina_bebidas", "k_fogao", "k_placa_forno", "k_exaustor", "k_exaustor_grande", "k_frigorifico_americano",
+    "k_frigorifico_encastrado", "k_micro_ondas", "k_liquidificadora", "k_torradeira", "minibar", "lavadora", "maquina_lavar", "k_maquina_secar", "k_lavar_secar_coluna", "fogao_industrial", "fritadeira",
+    "maquina_loica", "vitrine_bolos", "aspirador"].map((id) => [id, "Eletrodomésticos"])),
+  ...Object.fromEntries(["secador_maos", "dispensador_sabao", "dispensador_papel", "lava_loica", "sanita", "lavatorio", "duche", "urinol", "lavatorio_duplo", "banheira", "toalheiro", "fraldario", "k_sanita_quadrada",
+    "k_lavatorio_movel", "k_duche_redondo", "aquario"].map((id) => [id, "Canalização e sanitários"])),
+  portico: "Segurança e acessos", passadeira_corrida: "Ginásio", bicicleta_estatica: "Ginásio", empilhador: "Armazém", bastidor: "Informática",
+};
+/** A categoria com que um objeto do desenho se regista como ativo; `null` se não faz sentido registá-lo. */
+export function categoriaRegistavel(id: string): string | null {
+  return categoriaDoModelo(id) ?? (Object.prototype.hasOwnProperty.call(CATEGORIA_DO_OBJETO, id) ? CATEGORIA_DO_OBJETO[id]! : null);
+}
+
 /** Os equipamentos do catálogo pelo nome (sem acentos): a subcategoria de um equipamento criado no editor é o nome do modelo. */
 let porNome: Map<string, string> | null = null;
 function idPeloNome(texto: string): string | null {
-  porNome ??= new Map(MODELOS.filter((m) => m.categoria === "tecnico" && !m.oculto && !!categoriaDoModelo(m.id)).map((m) => [semAcentos(m.nome), m.id]));
+  porNome ??= new Map(MODELOS.filter((m) => !m.oculto && !!categoriaRegistavel(m.id)).map((m) => [semAcentos(m.nome), m.id]));
   return porNome.get(texto) ?? null;
 }
 

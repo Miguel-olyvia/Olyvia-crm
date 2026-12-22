@@ -41,7 +41,7 @@ export const LIMITE_AVISO_BYTES = 200 * 1024 * 1024;
 export type AtivoPlanta = Pick<
   Ativo,
   "id" | "codigo" | "nome" | "tipo" | "categoria" | "subcategoria" | "piso" | "espaco_id" | "pos_x" | "pos_y" | "pos_z" | "area_m2" | "estado"
-> & { tipo_posto?: Ativo["tipo_posto"] };
+> & { tipo_posto?: Ativo["tipo_posto"]; incluido_contrato?: boolean };
 
 export type Forma = "espaco" | "avac" | "elevador" | "quadro" | "extintor" | "ups" | "caixa" | "balcao";
 

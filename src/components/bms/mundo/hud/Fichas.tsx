@@ -1,7 +1,7 @@
 // BMG Services, o Mundo: o que se vê do que está escolhido: o cartão de um equipamento, a barra de um móvel, o painel de uma sala e
 // o do piso.
 import { useState, type ReactNode } from "react";
-import { CircleCheck, CircleDashed, Clock3, Copy, Hourglass, Palette, RotateCw, Trash2, TriangleAlert, X } from "lucide-react";
+import { BadgePlus, CircleCheck, CircleDashed, Clock3, Copy, Hourglass, Palette, RotateCw, Trash2, TriangleAlert, Wrench, X } from "lucide-react";
 import { NOME_TIPO, type EstadoAtivo, type TipoAtivo } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import type { BarraAtivo, CorBarra } from "../../jogo/regrasSaude";
@@ -17,7 +17,7 @@ const FUNDO: Record<CorBarra, string> = { verde: "bg-success", amarelo: "bg-warn
 const ICONE = { verde: CircleCheck, amarelo: Clock3, vermelho: TriangleAlert, cinza: CircleDashed } as const;
 export function IconeEstado({ cor, className }: { cor: CorBarra; className?: string }) { const I = ICONE[cor]; return <I className={cn("shrink-0", TEXTO[cor], className)} aria-hidden="true" />; }
 
-export function FichaAtivo({ nome, codigo, tipo, estado, barra, aLer, aSair, servico, acoes, folha, aoFechar }: { nome: string; codigo: string | null; tipo: TipoAtivo; estado: EstadoAtivo; barra: BarraAtivo | null; aLer: boolean; aSair: boolean; /** Quem lá está a trabalhar. */ servico?: { nome: string; progresso: number; concluida: boolean } | null; acoes?: ReactNode; folha: boolean; aoFechar: () => void }) {
+export function FichaAtivo({ nome, codigo, tipo, estado, barra, aLer, aSair, porIncluir, servico, acoes, folha, aoFechar }: { nome: string; /** Registado, mas ainda fora do contrato. */ porIncluir?: boolean; codigo: string | null; tipo: TipoAtivo; estado: EstadoAtivo; barra: BarraAtivo | null; aLer: boolean; aSair: boolean; /** Quem lá está a trabalhar. */ servico?: { nome: string; progresso: number; concluida: boolean } | null; acoes?: ReactNode; folha: boolean; aoFechar: () => void }) {
   const p = estadoEmPalavras(barra, estado), v = barra ? Math.round(Math.min(100, Math.max(0, barra.valor))) : 0, ult = dataCurta(barra?.ultima), prox = dataCurta(barra?.proxima);
   return (
     <Painel titulo={nome} folha={folha} aoFechar={aoFechar} pe={acoes}>
@@ -28,7 +28,25 @@ export function FichaAtivo({ nome, codigo, tipo, estado, barra, aLer, aSair, ser
         {barra ? <p className="leading-snug">{barra.motivo}</p> : null}
         {barra && !barra.semRotina ? <dl className="grid grid-cols-2 gap-3 border-t border-foreground/[0.08] pt-3"><div><dt className="text-xs text-muted-foreground">Última vez</dt><dd>{ult ?? "Ainda não houve"}</dd></div><div><dt className="text-xs text-muted-foreground">Próxima</dt><dd>{prox ? `até ${prox}` : "Sem data"}</dd></div></dl> : null}
         {servico ? <div className="border-t border-foreground/[0.08] pt-3"><p className="font-semibold text-primary">{servico.concluida ? `${servico.nome} acabou agora` : `${servico.nome} está aqui`}</p><div className="mt-2 h-2 overflow-hidden rounded-full bg-foreground/10"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.round(servico.progresso * 100)}%` }} /></div></div> : null}
+        {porIncluir ? <p className="flex gap-2 border-t border-foreground/[0.08] pt-3"><Hourglass className="mt-0.5 h-4 w-4 shrink-0 text-warning-text" aria-hidden="true" /><span><b className="font-semibold">Fora da avença.</b> Entra quando o orçamento for aceite e pago.</span></p> : null}
         {aSair ? <p className="flex gap-2 border-t border-foreground/[0.08] pt-3"><Hourglass className="mt-0.5 h-4 w-4 shrink-0 text-warning-text" aria-hidden="true" /><span><b className="font-semibold">À espera da BMG.</b> Foi pedido para o tirar. Fica aqui até a BMG validar.</span></p> : null}
+      </div>
+    </Painel>
+  );
+}
+
+/** Um equipamento que está no desenho mas ainda não é um ativo: pedir ajuda ou registá-lo. */
+export function FichaObjeto({ nome, sitio, cliente, folha, aTratar, aoAjuda, aoRegistar, aoFechar }: { nome: string; sitio: string; cliente: boolean; folha: boolean; aTratar: boolean; aoAjuda?: () => void; aoRegistar?: () => void; aoFechar: () => void }) {
+  const grande = cn("flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold disabled:opacity-60", FOCO);
+  return (
+    <Painel titulo={nome} folha={folha} aoFechar={aoFechar} pe={
+      <div className="space-y-2 p-3">
+        {aoRegistar ? <button type="button" disabled={aTratar} onClick={aoRegistar} className={cn(grande, "bg-primary text-primary-foreground hover:bg-primary/90")}><BadgePlus className="h-5 w-5" aria-hidden="true" />{aTratar ? "A registar…" : "Registar como ativo"}</button> : null}
+        {aoAjuda ? <button type="button" disabled={aTratar} onClick={aoAjuda} className={cn(grande, "bg-foreground/[0.06] hover:bg-foreground/[0.1]")}><Wrench className="h-5 w-5" aria-hidden="true" />Pedir ajuda a um técnico</button> : null}
+      </div>}>
+      <div className="space-y-2 px-4 py-3 text-sm">
+        <p className="text-xs text-muted-foreground">{sitio}</p>
+        <p className="leading-snug">{cliente ? "Ainda não está ao cuidado da BMG. Ao registar, recebe aqui o orçamento para o juntar à avença." : "Ainda não é um ativo. Ao registar, entra no orçamento deste edifício, no Pipeline."}</p>
       </div>
     </Painel>
   );

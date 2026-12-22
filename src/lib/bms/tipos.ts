@@ -128,6 +128,8 @@ export interface Ativo {
   pessoas_por_turno: number | null;
   tarefas_posto: string | null;
   notas: string | null;
+  /** O negócio que vai pôr este equipamento no contrato (migração 20270169400000: falta enquanto o SQL não correr). */
+  negocio_id?: string | null;
 }
 
 export interface Negocio {
@@ -144,6 +146,9 @@ export interface Negocio {
   notas: string | null;
   created_at: string;
   updated_at: string;
+  /** O edifício que se orçamenta e, se nasceu de um equipamento registado no 3D, a origem (migração 20270169400000: faltam enquanto o SQL não correr). */
+  edificio_id?: string | null;
+  origem?: "edificio" | null;
   // As chamadas do comercial (migração 20270169200000): faltam enquanto o SQL não correr.
   chamadas?: number;
   ultima_chamada_em?: string | null;

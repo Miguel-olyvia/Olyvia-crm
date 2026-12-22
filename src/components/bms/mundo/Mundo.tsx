@@ -12,6 +12,7 @@ import { diaLisboa } from "../tarefas/regrasTarefas";
 import { modeloPorId } from "../tresd/catalogo";
 import type { IdFuncao } from "../tresd/catalogoMenus";
 import { acabDaFace, alturasDoPiso, faceNoRaio, ladosDaSala, salaNoPonto, type FaceParede } from "../tresd/regrasAcabamentos";
+import { categoriaRegistavel } from "../tresd/modeloDoAtivo";
 import { ambienteDoEdificio, ambientesDoPiso, equipamentosPorSala, salasQueSubiram, type Falta } from "../tresd/regrasAmbiente";
 import { colecao, fechadas, temaVisivel } from "../tresd/regrasColecao";
 import {
@@ -31,7 +32,7 @@ import { comDedo, lembrar, poucoMovimento, prenderTab, useEcra } from "./hud/ecr
 import { Elevador } from "./hud/Elevador";
 import { Etiquetas, type Etiq } from "./hud/Etiquetas";
 import { Barra, FERRAMENTAS, PainelPintar, PainelSalas, PainelVaos, ferramentasDe, type Ferr, type OndePinta } from "./hud/Ferramentas";
-import { BarraEscolha, FichaAtivo, FichaPiso, FichaSala } from "./hud/Fichas";
+import { BarraEscolha, FichaAtivo, FichaObjeto, FichaPiso, FichaSala } from "./hud/Fichas";
 import { Foto } from "./hud/Foto";
 import { OEdificio, type FaltaNaSala } from "./hud/OEdificio";
 import { ligarGestos, type AoGesto } from "./motor/gestos";
@@ -40,6 +41,8 @@ import { Motor, type Paredes, type Risco, type VistaMundo } from "./motor/motor"
 export interface PedidosPendentes { juntar: readonly (DadosJuntar & { pedidoId: string })[]; sair: ReadonlySet<string> }
 /** Um técnico com check-in (ou que acabou há pouco). */
 export interface TecnicoEmServico { tarefaId: string; ativoId: string; nome: string; checkin: string | null; duracaoMin: number; concluida: boolean }
+/** Um equipamento do desenho que ainda não é um ativo. */
+export interface ObjetoTocado { id: string; nome: string; modelo: string; categoria: string; sala: string | null; piso: string }
 export interface MundoProps {
   nome: string; ativos: readonly AtivoPlanta[]; gravada: Construcao | null;
   papel: Papel; /** Se esta pessoa pode construir (equipa) ou arrumar (cliente). */ podeMudar: boolean;
@@ -51,6 +54,7 @@ export interface MundoProps {
   aoGuardar: (c: Construcao, movidos: Readonly<Record<string, { x: number; z: number }>>) => Promise<boolean>;
   aoPedirEquipamento?: (d: DadosJuntar) => Promise<boolean>; aoPedirTirar?: (id: string) => Promise<boolean>;
   aoCriarAtivo?: (d: DadosJuntar) => Promise<boolean | string>; aoRetirarAtivo?: (id: string) => Promise<boolean>;
+  /** Tocar num equipamento do desenho, fora do modo de construir: registá-lo como ativo ou pedir um técnico. */ aoRegistarObjeto?: (o: ObjetoTocado) => Promise<boolean>; aoPedirAjuda?: (o: ObjetoTocado) => void;
   aoErro?: (motivo: "webgl") => void;
   /** Dentro de uma janela (a pré-visualização): mexe-se logo com o dedo e não abre em ecrã inteiro. */ naJanela?: boolean;
 }
@@ -112,7 +116,7 @@ export default function Mundo(props: MundoProps) {
   useEffect(() => { motor?.definirTecnicos(servicos.map((t) => ({ id: t.tarefaId, nivel: t.nivel, x: t.x, z: t.z }))); }, [motor, chaveT]);
   // com a folha aberta sobra pouco ecrã: o que se escolheu vem para o meio
   useEffect(() => {
-    if (!motor || !folha || !inteiro || vista !== "piso") return; const r = sel?.tipo === "sala" ? piso.salas.find((x) => x.id === sel.id) : null, e = sel?.tipo === "ativo" ? mapa.equip.get(sel.id) : null;
+    if (!motor || !folha || !inteiro || vista !== "piso") return; const r = sel?.tipo === "sala" ? piso.salas.find((x) => x.id === sel.id) : null, e = sel?.tipo === "ativo" ? mapa.equip.get(sel.id) : !constroi && sel?.tipo === "objeto" ? piso.objetos.find((o) => o.id === sel.id) : null;
     if (r) motor.camara.ir({ x: r.x + r.larg / 2, z: r.z + r.prof / 2 }); else if (e) motor.camara.ir({ x: e.x, z: e.z }); else return; motor.pedir();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [motor, folha, inteiro, sel?.id]);
@@ -131,8 +135,8 @@ export default function Mundo(props: MundoProps) {
   useEffect(() => { if (!motor || !abriu.current) return; if (vista === "piso" && vistaAntes.current === "piso") motor.acompanharAndar(); else motor.enquadrar(); vistaAntes.current = vista; }, [motor, nivel, vista]);
 
   // o que os painéis tapam: a vista desvia-se para o que sobra
-  const temLado = !folha && inteiro && (painel === "edificio" || painel === "piso" || (sel?.tipo === "ativo") || (constroi && (ferr === "salas" || ferr === "vaos" || ferr === "pintar" || ferr === "equipamento" || ferr === "objetos" || sel?.tipo === "sala")));
-  const temFolha = folha && inteiro && (painel === "edificio" || painel === "piso" || sel?.tipo === "ativo" || sel?.tipo === "sala" || (constroi && catAberto && ferr !== "mao" && ferr !== "apagar" && ferr !== "escadas"));
+  const temLado = !folha && inteiro && (painel === "edificio" || painel === "piso" || (sel?.tipo === "ativo") || (!constroi && sel?.tipo === "objeto") || (constroi && (ferr === "salas" || ferr === "vaos" || ferr === "pintar" || ferr === "equipamento" || ferr === "objetos" || sel?.tipo === "sala")));
+  const temFolha = folha && inteiro && (painel === "edificio" || painel === "piso" || sel?.tipo === "ativo" || (!constroi && sel?.tipo === "objeto") || sel?.tipo === "sala" || (constroi && catAberto && ferr !== "mao" && ferr !== "apagar" && ferr !== "escadas"));
   useEffect(() => { if (!motor) return; motor.camara.margem = inteiro ? { esq: 56, dir: temLado ? 348 : 0, cima: 56, baixo: temFolha ? window.innerHeight * 0.44 : constroi ? 70 : 0 } : { esq: 40, dir: 0, cima: 40, baixo: 0 }; motor.pedir(); }, [motor, inteiro, temLado, temFolha, constroi]);
   useEffect(() => { if (!motor || !abriu.current) return; const t = window.setTimeout(() => motor.enquadrar(), 60); return () => window.clearTimeout(t); }, [motor, inteiro]);
 
@@ -215,6 +219,11 @@ export default function Mundo(props: MundoProps) {
     mudar(r.obra); tocar("pousar"); const g = m.tipo === "objeto" ? pegadaDoObjeto({ modelo: m.modelo, rot: r.onde.rot }) : { larg: 1.5, prof: 2 }; motor?.poeira(r.onde.x, r.onde.z, g.larg, g.prof); if (r.diz) dizer(r.diz);
     if (m.tipo === "ligacao" || comDedo()) { largar(); setFerr("mao"); if (r.novo) setSel(r.novo); } else motor?.fantasma(null);
   };
+  /** O objeto escolhido fora do modo de construir, se for um equipamento que se pode registar. */
+  const objetoRegistavel = (id: string): (ObjetoTocado & { x: number; z: number; rot: Rot }) | null => {
+    if (constroi || (!props.aoRegistarObjeto && !props.aoPedirAjuda)) return null; const o = piso.objetos.find((k) => k.id === id), m = o ? modeloPorId(o.modelo) : undefined, categoria = o ? categoriaRegistavel(o.modelo) : null;
+    return o && m && categoria ? { id, nome: m.nome, modelo: o.modelo, categoria, sala: salaNoPonto(piso, o.x, o.z)?.nome || null, piso: nomeDoPiso(piso), x: o.x, z: o.z, rot: o.rot } : null;
+  };
   const oQueEsta = (x: number, y: number): ItemRef | null => {
     if (!motor) return null; const al: CaixaAlvo[] = [...alvosDosObjetos(piso), ...alvosDasLigacoes(piso)];
     mapa.equip.forEach((e) => { if (e.nivel !== nivel) return; const f = pegadaDoAtivo(e.forma, e.larg, e.prof, e.rot, e.modelo), md = modeloPorId(e.modelo), y0 = md?.elev ?? 0; al.push({ ref: { tipo: "ativo", id: e.id }, x: e.x, z: e.z, larg: Math.max(0.5, f.larg), prof: Math.max(0.5, f.prof), alt: Math.max(0.5, (md?.alt ?? e.alt) - y0), y: y0 }); });
@@ -247,7 +256,7 @@ export default function Mundo(props: MundoProps) {
       if (painel === "vista") setPainel(null);
       if (vista !== "piso") { const n = motor.andarNoRaio(x, y); if (n != null) irPara(n); return; }
       const q = motor.noChao(x, y);
-      if (!constroi) { const r = oQueEsta(x, y); escolher(r?.tipo === "ativo" ? r : null); if (r?.tipo === "ativo") tocar("escolher"); return; }
+      if (!constroi) { const r = oQueEsta(x, y), serve = r?.tipo === "ativo" || (r?.tipo === "objeto" && !!objetoRegistavel(r.id)); escolher(serve ? r : null); if (serve) tocar("escolher"); return; }
       if (mao) { if (q) { maoEm.current = q; if (tipo === "mouse") void deixarCair(q.x, q.z); else mostrar(mao, q.x, q.z, rot); } return; }
       if (ferr === "vaos" && q) { const o = hist.agora, r = A.abrirVao(o, nivel, vao.tipo, q.x, q.z, vao.estilo); if ("erro" in r) dizer(r.erro, true); else { mudar(r.obra); tocar("pousar"); const a = pisoDaConstrucao(r.obra.c, nivel)!.aberturas.slice(-1)[0]!; motor.poeira(a.x, a.z, 0.9, 0.3); } return; }
       if (ferr === "pintar") { const n = pintarEm(x, y, hist.agora); if (n !== hist.agora) { mudar(n); tocar("desenhar"); if (q) motor.poeira(q.x, q.z, 0.8, 0.8); } return; }
@@ -369,7 +378,7 @@ export default function Mundo(props: MundoProps) {
   const queixas = useMemo(() => queixasDoPiso(piso, [...mapa.equip.values()].filter((e) => e.nivel === piso.nivel).map((e) => ({ id: e.id, forma: e.forma as never, espacoId: e.ativo.espaco_id, x: e.x, z: e.z, problema: problemas.has(e.id) }))), [piso, mapa, problemas]);
 
   // ------------------------------------------------------------------------------------------------ as etiquetas
-  const etiquetas: Etiq[] = [], visto = (n: number) => vista !== "piso" || n === nivel, selO = sel?.tipo === "objeto" ? piso.objetos.find((o) => o.id === sel.id) : null, selE = sel?.tipo === "ativo" ? mapa.equip.get(sel.id) : undefined, selS = sel?.tipo === "sala" ? piso.salas.find((s) => s.id === sel.id) : undefined;
+  const etiquetas: Etiq[] = [], visto = (n: number) => vista !== "piso" || n === nivel, selO = sel?.tipo === "objeto" ? piso.objetos.find((o) => o.id === sel.id) : null, selE = sel?.tipo === "ativo" ? mapa.equip.get(sel.id) : undefined, selS = sel?.tipo === "sala" ? piso.salas.find((s) => s.id === sel.id) : undefined, tocado = sel?.tipo === "objeto" ? objetoRegistavel(sel.id) : null;
   if (vista === "piso" && !foto) {
     if (nomes) for (const s of piso.salas) if (s.larg * s.prof >= 4) etiquetas.push({ id: `n${s.id}`, nivel, x: s.x + s.larg / 2, y: 0.05, z: s.z + s.prof - 0.55, centro: true, ate: 62, el: <span className="flex flex-col items-center gap-0.5 whitespace-nowrap text-xs font-semibold text-[#16161D] [text-shadow:0_0_3px_#F5F0E8,0_0_3px_#F5F0E8,0_0_6px_#F5F0E8]">{s.nome}{constroi ? <Coracoes n={ambs.get(s.id)?.estrelas ?? 0} className="drop-shadow-[0_0_2px_#F5F0E8]" /> : null}</span> });
     queixas.forEach((q, id) => { const s = piso.salas.find((x) => x.id === id); if (s && !constroi) etiquetas.push({ id: `q${id}`, nivel, x: s.x + s.larg / 2, y: 2.1, z: s.z + s.prof / 2, el: <span className="flex items-center gap-1.5 rounded-full bg-[#F5F0E8] px-3 py-1.5 text-xs font-semibold text-[#16161D] shadow-md motion-safe:animate-bounce [animation-duration:2.4s]">{q === "calor" ? <><Thermometer className="h-4 w-4 text-destructive" aria-hidden="true" />Está calor aqui</> : <><Wrench className="h-4 w-4 text-destructive" aria-hidden="true" />Há uma avaria aqui</>}</span> }); });
@@ -391,6 +400,9 @@ export default function Mundo(props: MundoProps) {
 
   // ------------------------------------------------------------------------------------------------ os painéis
   const fecharF = () => (folha ? setCatAberto(false) : usar("mao")), pisosDe = c.pisos.filter((p) => p.nivel !== nivel && p.salas.length + p.objetos.length > 0);
+  const fichaDoObjeto = (emFolha: boolean) => (tocado ? <FichaObjeto nome={tocado.nome} sitio={[tocado.sala, tocado.piso].filter(Boolean).join(", ")} cliente={!equipa} folha={emFolha} aTratar={aTratar} aoFechar={() => escolher(null)}
+    aoAjuda={props.aoPedirAjuda ? () => { if (inteiro) setInteiro(false); props.aoPedirAjuda!(tocado); } : undefined}
+    aoRegistar={props.aoRegistarObjeto ? async () => { setATratar(true); try { if (await props.aoRegistarObjeto!(tocado)) { motor?.festejar(tocado.x, tocado.z); tocar("conquista"); setSel(null); } } finally { setATratar(false); } } : undefined} /> : null);
   let lado: ReactNode = null;
   if (foto || !inteiro) lado = null;
   else if (painel === "edificio") lado = <OEdificio nome={nome} saude={saude} aLer={saudeALer} ambiente={ambEd} faltas={faltas} desafios={estado} c={c} eq={eq} pecas={col.pecas} tema={!!tema} cliente={!equipa} folha={folha} aoFechar={() => setPainel(null)} aoSugestao={(s) => { const e = s.ativoId ? mapa.equip.get(s.ativoId) : null; if (!e) { dizer("Este ativo não tem lugar no 3D: veja-o na lista."); return; } setPainel(null); setFerr("mao"); escolher({ tipo: "ativo", id: e.id }); verSitio(e.nivel, e.x, e.z); }} aoFalta={constroi ? (x) => { setPainel(null); verSala(x.nivel, x.salaId); aFalta(x.f); } : undefined} aoTema={constroi && equipa ? (on) => { const o = hist.agora, { tema: _t, ...r } = o.c; mudar({ ...o, c: on ? { ...r, tema: "natal" } : r }); setVista("fora"); if (on) setHoraMao(19); } : undefined} />;
@@ -401,7 +413,8 @@ export default function Mundo(props: MundoProps) {
     else if (ferr === "pintar") lado = <PainelPintar onde={onde} acab={acab} chao={chao} fachada={c.fachada ?? null} telhado={c.telhado ?? TELHADO_POR_OMISSAO} presos={presos} telhasPresas={telhasPresas} folha={folha} aoOnde={(o) => { setOnde(o); setVista(o === "fora" || o === "telhado" ? "fora" : "piso"); }} aoAcab={(a) => { setAcab(a); tocar("escolher"); if (folha) setCatAberto(false); }} aoChao={(k) => { setChao(k); tocar("escolher"); if (folha) setCatAberto(false); }} aoFachada={(a) => { mudar(A.fachada(hist.agora, a)); tocar("desenhar"); }} aoTelhado={(t: TelhadoC) => { mudar(A.telhado(hist.agora, t)); tocar("desenhar"); }} aoFechar={fecharF} />;
     else if (ferr === "objetos") lado = <Catalogo key={`c${funcao.n}`} escolhido={mao?.tipo === "objeto" ? mao.modelo : null} recentes={recentes} inicio={funcao.funcao} folha={folha} aoFechar={fecharF} aoEscolher={(id) => { tocar("escolher"); setRecentes((r) => juntarRecente(r, id)); pegar({ tipo: "objeto", modelo: id }); }} />;
     else if (ferr === "equipamento") lado = nivelAceitaEquipamento(nivel) ? <Equipamentos key={`e${funcao.n}`} pede={!equipa} inicio={funcao.forma} folha={folha} aoFechar={fecharF} aoLevar={(e) => { setEquipNovo(e); pegar({ tipo: "equipamento", modelo: e.modelo }); }} /> : null;
-  } else if (selE && (ferr === "mao")) lado = <FichaAtivo nome={selE.nome} codigo={selE.ativo.codigo} tipo={selE.ativo.tipo} estado={selE.ativo.estado as never} barra={saude?.barras[selE.id] ?? null} aLer={saudeALer} aSair={!!pedidos?.sair.has(selE.id)} servico={servicos.find((t) => t.ativoId === selE.id) ?? null} folha={folha} aoFechar={() => escolher(null)} acoes={acoesDoAtivo()} />;
+  } else if (selE && (ferr === "mao")) lado = <FichaAtivo nome={selE.nome} codigo={selE.ativo.codigo} tipo={selE.ativo.tipo} estado={selE.ativo.estado as never} barra={saude?.barras[selE.id] ?? null} aLer={saudeALer} aSair={!!pedidos?.sair.has(selE.id)} porIncluir={selE.ativo.incluido_contrato === false} servico={servicos.find((t) => t.ativoId === selE.id) ?? null} folha={folha} aoFechar={() => escolher(null)} acoes={acoesDoAtivo()} />;
+  else if (tocado) lado = fichaDoObjeto(folha);
   else if (constroi && selS && !previa) lado = <FichaSala key={selS.id} s={selS} amb={ambs.get(selS.id)} podeEstrutura={equipa} presos={presos} folha={folha} aoNome={(n) => mudar(A.nomeDaSala(hist.agora, nivel, selS.id, n))} aoChao={(k) => { mudar(A.chaoDe(hist.agora, nivel, selS.id, k)); tocar("desenhar"); }} aoPintar={(a) => { mudar(A.pintarSala(hist.agora, nivel, selS.id, a)); tocar("desenhar"); }} aoMobilar={(id) => { const r = A.mobilar(hist.agora, mapaDe(hist.agora), nivel, selS.id, id); if ("erro" in r) dizer(r.erro, true); else { mudar(r.obra); tocar("pousar"); if (r.diz) dizer(r.diz); } }} aoFalta={(f) => { const s = selS; aFalta(f); if (f.funcao) setSel({ tipo: "sala", id: s.id }); }} aoTirar={() => apagar({ tipo: "sala", id: selS.id })} aoFechar={() => escolher(null)} />;
 
   function acoesDoAtivo(): ReactNode {
@@ -447,7 +460,8 @@ export default function Mundo(props: MundoProps) {
           </div>
 
           {!tocavel ? <button type="button" onClick={() => { setInteiro(true); tocar("escolher"); }} className="absolute inset-0 z-[930] flex items-end justify-center pb-4 focus-visible:outline-none"><span className="rounded-full bg-primary px-6 py-3.5 text-[15px] font-bold text-primary-foreground shadow-lg">Entrar no edifício</span></button> : null}
-          {!inteiro && selE ? <div className="pointer-events-auto absolute bottom-2 right-2 z-[945] max-h-[calc(100%-72px)] w-[min(320px,calc(100%-72px))] overflow-y-auto"><FichaAtivo nome={selE.nome} codigo={selE.ativo.codigo} tipo={selE.ativo.tipo} estado={selE.ativo.estado as never} barra={saude?.barras[selE.id] ?? null} aLer={saudeALer} aSair={!!pedidos?.sair.has(selE.id)} servico={servicos.find((t) => t.ativoId === selE.id) ?? null} folha={false} aoFechar={() => escolher(null)} acoes={acoesDoAtivo()} /></div> : null}
+          {!inteiro && tocado ? <div className="pointer-events-auto absolute bottom-2 right-2 z-[945] max-h-[calc(100%-72px)] w-[min(320px,calc(100%-72px))] overflow-y-auto">{fichaDoObjeto(false)}</div> : null}
+          {!inteiro && selE ? <div className="pointer-events-auto absolute bottom-2 right-2 z-[945] max-h-[calc(100%-72px)] w-[min(320px,calc(100%-72px))] overflow-y-auto"><FichaAtivo nome={selE.nome} codigo={selE.ativo.codigo} tipo={selE.ativo.tipo} estado={selE.ativo.estado as never} barra={saude?.barras[selE.id] ?? null} aLer={saudeALer} aSair={!!pedidos?.sair.has(selE.id)} porIncluir={selE.ativo.incluido_contrato === false} servico={servicos.find((t) => t.ativoId === selE.id) ?? null} folha={false} aoFechar={() => escolher(null)} acoes={acoesDoAtivo()} /></div> : null}
           {inteiro && lado && !folha ? <aside className="pointer-events-none absolute bottom-2 right-2 top-[60px] z-[945] flex flex-col">{lado}</aside> : null}
 
           {inteiro ? (

@@ -36,7 +36,7 @@ class Andar {
   private mEst: THREE.MeshStandardMaterial; private mVid: THREE.MeshStandardMaterial; private mTel: THREE.MeshStandardMaterial; private mSom: THREE.MeshDepthMaterial; private mPeca: THREE.MeshStandardMaterial;
   private est: THREE.Mesh; private vid: THREE.Mesh; private tel: THREE.Mesh;
   private grupos = new Map<string, Grupo>(); private postos = new Map<string, Posto>(); private coisas = new THREE.Group(); private assinatura = "";
-  readonly gente: Gente; vida: Vida | null = null; chaveVida = ""; piso: PisoC | null = null; chaveEst = "";
+  readonly gente: Gente; vida: Vida | null = null; /** Vê-se por dentro. */ dentro = false; chaveVida = ""; piso: PisoC | null = null; chaveEst = "";
   alvo = { y: 0, sumir: 0, recorte: 0, baixo: 0.5, telhado: 0 }; y = 0;
   constructor(readonly nivel: number, private m: Motor) {
     const u = m.unif;
@@ -186,10 +186,22 @@ export class Motor {
       if (camadas) { t.recorte = 1; t.telhado = 1; }
       if (e.paredes === "baixas" && i === escolhido && e.vista === "piso") an.unif.uBaixo.value = Math.min(an.unif.uBaixo.value, 0.62);
       if (novo) { an.y = t.y + (primeiro ? 0 : 3); if (primeiro) { an.unif.uSumir.value = t.sumir; an.unif.uRecorte.value = t.recorte; an.unif.uBaixo.value = t.baixo; an.unifTelhado.uSumir.value = t.telhado; } }
-      // as pessoas: só nos andares que se veem por dentro
-      const dentro = (e.vista === "piso" && i === escolhido) || camadas, quantas = dentro ? lotacao(p, e.ocupacao * (camadas ? 0.6 : 1)) : 0;
-      const kv = `${dentro ? `${[p.salas, p.paredes, p.aberturas, p.objetos, p.ligacoes].map(ref).join("|")}|${(e.ocupantes.get(p.nivel) ?? []).map((o) => `${o.id}${o.x},${o.z},${o.larg}`).join(";")}` : ""}|${quantas}`;
-      if (kv !== an.chaveVida) { an.chaveVida = kv; this.vidaPorFazer.set(p.nivel, () => { an!.vida = dentro && quantas + this.tecnicos.length > 0 ? new Vida(p, e.ocupantes.get(p.nivel) ?? [], quantas, idx(p.nivel) + 3) : null; this.porTecnicos(); an!.gente.escrever(an!.vida?.pessoas ?? []); }); this.quandoVida = this.agora + (primeiro ? 0 : 0.5); }
+      // as pessoas: só se veem (e só andam) nos andares abertos. Ao passar do edifício aberto para um andar são as mesmas, no mesmo
+      // sítio: a vida do andar guarda-se, e só se revê se a planta ou o número de pessoas mudarem.
+      const dentro = (e.vista === "piso" && i === escolhido) || camadas, quantas = lotacao(p, e.ocupacao);
+      const kv = `${[p.salas, p.paredes, p.aberturas, p.objetos, p.ligacoes].map(ref).join("|")}|${(e.ocupantes.get(p.nivel) ?? []).map((o) => `${o.id}${o.x},${o.z},${o.larg}`).join(";")}|${quantas}`;
+      if (dentro !== an.dentro || (dentro && kv !== an.chaveVida)) {
+        const andar = an; this.vidaPorFazer.set(p.nivel, () => {
+          andar.dentro = dentro; andar.gente.grupo.visible = dentro;
+          if (!dentro || kv === andar.chaveVida) return;
+          andar.chaveVida = kv;
+          if (andar.vida) andar.vida.rever(p, e.ocupantes.get(p.nivel) ?? [], quantas, this.op.calmo);
+          else if (quantas + this.tecnicos.length > 0) andar.vida = new Vida(p, e.ocupantes.get(p.nivel) ?? [], quantas, idx(p.nivel) + 3);
+          this.porTecnicos();
+        });
+        // quem já lá estava aparece logo com o andar; as pessoas novas esperam que ele assente
+        this.quandoVida = this.agora + (primeiro || an.vida ? 0 : 0.5);
+      } else this.vidaPorFazer.delete(p.nivel);
     });
     this.andares.forEach((an, n) => { if (!vistos.has(n)) { this.cena.remove(an.grupo); an.largar(); this.andares.delete(n); this.sombraSuja = true; } });
     const t = pisos[terreo], ocup: Ret[] = t ? t.salas.map((s) => ({ x0: s.x, z0: s.z, x1: s.x + s.larg, z1: s.z + s.prof })) : [];
@@ -214,7 +226,7 @@ export class Motor {
   private vidaPorFazer = new Map<number, () => void>(); private quandoVida = 0; private alvoTerreno = 0; private caixaEd: Ret | null = null; private nPisos = 1; private iTerreo = 0; private iEscolhido = 0;
   private tecnicos: readonly { id: string; nivel: number; x: number; z: number }[] = [];
   /** Os técnicos em serviço (com check-in): entram pela porta e a carrinha da BMG fica à porta. */
-  definirTecnicos(t: readonly { id: string; nivel: number; x: number; z: number }[]) { const vinha = this.temCarrinha; this.tecnicos = t; this.temCarrinha = t.length > 0; if (this.temCarrinha && !vinha) this.carrX = 1; this.andares.forEach((a) => { if (t.some((q) => q.nivel === a.nivel) && !a.vida && a.piso && a.chaveVida.length > 3) a.vida = new Vida(a.piso, this.estado?.ocupantes.get(a.nivel) ?? [], 0); }); this.porTecnicos(); this.pedir(); }
+  definirTecnicos(t: readonly { id: string; nivel: number; x: number; z: number }[]) { const vinha = this.temCarrinha; this.tecnicos = t; this.temCarrinha = t.length > 0; if (this.temCarrinha && !vinha) this.carrX = 1; this.andares.forEach((a) => { if (t.some((q) => q.nivel === a.nivel) && !a.vida && a.piso && a.dentro) a.vida = new Vida(a.piso, this.estado?.ocupantes.get(a.nivel) ?? [], 0); }); this.porTecnicos(); this.pedir(); }
   private porTecnicos() {
     this.andares.forEach((a) => {
       if (!a.vida || !a.piso) return;
@@ -340,7 +352,7 @@ export class Motor {
     if (this.vidaPorFazer.size && this.agora >= this.quandoVida) { this.vidaPorFazer.forEach((f) => f()); this.vidaPorFazer.clear(); mexe = true; }
     let gente = !!this.natal && e?.vista === "fora" && !this.op.calmo;
     if (this.natal) { this.natal.grupo.position.y = this.terrenoY; this.natal.mNeve.uniforms.t!.value = this.agora; this.natal.mNeve.uniforms.k!.value = this.dpr * (this.alt / 800); }
-    this.andares.forEach((a) => { const [m, s] = a.passo(dt, this.agora); mexe ||= m; this.sombraSuja ||= s; if (a.vida && a.vida.pessoas.length && a.grupo.visible && !this.op.calmo) { a.vida.passo(dt); a.gente.escrever(a.vida.pessoas); gente = true; } });
+    this.andares.forEach((a) => { const [m, s] = a.passo(dt, this.agora); mexe ||= m; this.sombraSuja ||= s; if (a.vida && a.dentro && a.vida.pessoas.length && a.grupo.visible && !this.op.calmo) { a.vida.passo(dt); a.gente.escrever(a.vida.pessoas); gente = true; } });
     const ty = seguir(this.terrenoY, this.alvoTerreno, dt); if (ty !== this.terrenoY) { this.terrenoY = ty; mexe = this.sombraSuja = true; } this.terreno.grupo.position.y = ty;
     // a carrinha chega pela rua e estaciona
     const cx = seguir(this.carrX, this.temCarrinha ? 0 : -1, dt, 1.6); this.carr.visible = this.temCarrinha || this.carrX > -0.97; if (cx !== this.carrX) { this.carrX = cx; mexe = this.sombraSuja = true; }

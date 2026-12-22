@@ -1,5 +1,6 @@
 // BMLar Beta: regras puras do portal do cliente BMG (especificação, secções 9 e 13). Sem React nem base de dados, para testar à parte.
 // Regra de ouro (secção 13): o cliente só vê o que é seu e nenhum preço fora das propostas e do valor da sua própria avença.
+import type { EtapaCliente } from "../percurso/regrasPercurso";
 import { PASSAGENS_PEDIDO, contratoNoPercurso, type Contrato, type EstadoPedido, type Pedido, type Rotina, type TipoPedido } from "@/lib/bms/tiposOperacao";
 import { SERVICOS, TIPOS_ATIVO, type Ativo, type Cliente, type Edificio, type Servico } from "@/lib/bms/tipos";
 
@@ -216,4 +217,14 @@ export function filtrarAtivos<T extends Pick<AtivoPortal, "nome" | "codigo" | "c
 /** As linhas «rótulo: valor» sem as vazias (nunca se mostra «—» para um valor vazio). */
 export function linhasComValor(linhas: readonly { rotulo: string; valor: string | null | undefined }[]): { rotulo: string; valor: string }[] {
   return linhas.filter((l): l is { rotulo: string; valor: string } => !!l.valor && l.valor.trim() !== "").map((l) => ({ rotulo: l.rotulo, valor: l.valor.trim() }));
+}
+
+// ---------------------------------------------------------------------------------------------------------------- a venda e o 3D
+
+/** O convite do cartão de uma venda, conforme o que falta ao cliente fazer. */
+export const CONVITE_VENDA: Partial<Record<EtapaCliente, string>> = { responder: "Tem uma proposta nova", assinar: "Falta assinar o contrato", pagar: "Falta o primeiro pagamento", a_confirmar: "Estamos a confirmar o pagamento", fora_de_prazo: "A proposta passou do prazo" };
+
+/** O pedido já preenchido de quem tocou num equipamento do 3D que ainda não é um ativo. */
+export function pedidoDeAjuda(edificioId: string, o: { nome: string; sala: string | null; piso: string }): FormPedidoPortal {
+  return { tipo: "servico_pontual", edificio_id: edificioId, servico: "manutencao", titulo: `Ajuda com: ${o.nome}`.slice(0, MAX_TITULO), descricao: `Onde está: ${[o.sala, o.piso].filter(Boolean).join(", ")}.` };
 }

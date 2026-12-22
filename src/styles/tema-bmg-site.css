@@ -122,6 +122,28 @@ html.tema-bmg-site .fixed.inset-0.bg-black\/80 {
   backdrop-filter: blur(6px);
 }
 
+/* O menu: os azulejos da marca por trás, a passar devagar na diagonal. A camada anda exatamente uma peça e recomeça, sem se notar.
+   Só se move a camada (transform), por isso não se volta a pintar o menu. Com «reduzir movimento» ficam parados. */
+html.tema-bmg-site [data-app-sidebar] {
+  --peca: 116px;
+  contain: paint;
+}
+html.tema-bmg-site [data-app-sidebar]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--peca)) 0 0 calc(-1 * var(--peca));
+  pointer-events: none;
+  background: url("./azulejo-bmg.svg") 0 0 / var(--peca) var(--peca);
+  opacity: 0.2;
+}
+@keyframes bms-azulejos {
+  to { transform: translate3d(var(--peca), var(--peca), 0); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html.tema-bmg-site [data-app-sidebar]::before { animation: bms-azulejos 48s linear infinite; }
+}
+
 /* ---------- movimento ---------- */
 @keyframes bms-entra {
   from { opacity: 0; transform: translateY(14px) scale(0.98); }

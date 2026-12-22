@@ -6,7 +6,7 @@ import { BotaoLigeiro, BotaoPrincipal } from "../pecas";
 
 /** A forma da janela: folha em baixo no telemóvel, cartão ao centro nos outros. Serve também às janelas que não são formulários. */
 // eslint-disable-next-line react-refresh/only-export-components
-export const JANELA = "bms-janela bottom-0 top-auto max-h-[94dvh] w-full max-w-full translate-y-0 rounded-b-none rounded-t-[2rem] border-0 bg-background shadow-lg sm:bottom-auto sm:top-[50%] sm:max-h-[92dvh] sm:translate-y-[-50%] sm:rounded-[2rem] [&>button]:right-3 [&>button]:top-3 [&>button]:h-11 [&>button]:w-11 [&>button]:rounded-full";
+export const JANELA = "transition-[filter] [&:has(~[role=dialog])]:brightness-[.55] bms-janela bottom-0 top-auto max-h-[94dvh] w-full max-w-full translate-y-0 rounded-b-none rounded-t-[2rem] border-0 bg-background shadow-lg sm:bottom-auto sm:top-[50%] sm:max-h-[92dvh] sm:translate-y-[-50%] sm:rounded-[2rem] [&>button]:right-3 [&>button]:top-3 [&>button]:h-11 [&>button]:w-11 [&>button]:rounded-full";
 
 export function JanelaForm({
   etiqueta, titulo, descricao, erro, aGravar, aoSubmeter, fechar, extra, children, gravarRotulo = "Gravar", soLeitura, acaoExtra, larga, figura, semGravar,

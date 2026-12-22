@@ -4,19 +4,22 @@
 // Computador largo: um quadro com cinco colunas. Tablet e telemóvel: um passo de cada vez, sem scroll para o lado.
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, Calculator, HandCoins, Phone, Plus, RotateCcw, Send, type LucideIcon } from "lucide-react";
+import { ArrowRight, Calculator, HandCoins, Ruler, Phone, Plus, RotateCcw, Send, type LucideIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useOrgContexto } from "@/hooks/useOrgContexto";
 import { useClientes, useGravarCliente, useGravarNegocio, useNegocios, useOrgAtivaBms } from "@/hooks/bms/useBms";
+import { useMedidas } from "@/hooks/bms/useLevantamentoBms";
 import { useSituacoesVenda, type SituacaoVenda } from "@/hooks/bms/usePercursoBms";
 import { NOME_FASE, SERVICOS, euros, numeroInvalido, numeroOuNulo, ouNulo, type Cliente, type FaseNegocio, type Negocio, type Servico } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { Predio } from "./Predio";
 import { JanelaForm } from "./contratos/JanelaForm";
 import { hoje } from "./contratos/regrasContratos";
-import { JanelaLigar, JanelaOrcamento, JanelaPagamento, JanelaPartilhar } from "./percurso/JanelasVenda";
+import { JanelaLigar, JanelaOrcamento, JanelaPagamento, JanelaPartilhar, type Rascunho } from "./percurso/JanelasVenda";
+import { JanelaLevantamento } from "./percurso/JanelaLevantamento";
+import { oQueFalta, resumoDoNegocio } from "./percurso/regrasLevantamento";
 import { Festa, useFesta } from "./jogo/Festa";
 import {
   ASPETO_SERVICO, BotaoLigeiro, BotaoPrincipal, Cabecalho, Campo, CARTAO, Carregando, ChipServico, ErroLeitura, EscolhaCartoes, Etiqueta, MaisDetalhes, Pastilhas, TOM, Vazio, ordem, type Tom,
@@ -24,13 +27,13 @@ import {
 import { PASSOS_VENDA, avisoDoNegocio, clienteComONome, faseAoMudarPara, ordenarPorUrgencia, passoDaFase, seguinteDoNegocio, type PassoVenda, type Seguinte, type TipoSeguinte } from "./regrasFluxo";
 
 const TOM_PASSO: Record<PassoVenda, Tom> = { ligar: "aviso", orcamento: "lilas", proposta: "azul", contrato: "pessego", servico: "menta" };
-const ICONE: Partial<Record<TipoSeguinte, LucideIcon>> = { ligar: Phone, orcamento: Calculator, partilhar: Send, pagamento: HandCoins };
+const ICONE: Partial<Record<TipoSeguinte, LucideIcon>> = { ligar: Phone, levantamento: Ruler, orcamento: Calculator, partilhar: Send, pagamento: HandCoins };
 const diaCurto = (d: string) => new Intl.DateTimeFormat("pt-PT", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d.slice(0, 10)}T12:00:00Z`)).replace(/ de | /g, " ").replace(".", "");
 const OPCOES_SERVICO = SERVICOS.map((s) => ({ id: s.id, nome: s.nome, ...ASPETO_SERVICO[s.id] }));
 
 type Aberto =
   | { que: "novo" }
-  | { que: "ficha" | "cliente" | "ligar" | "orcamento"; negocio: Negocio }
+  | { que: "ficha" | "cliente" | "ligar" | "levantamento" | "orcamento"; negocio: Negocio; rascunho?: Rascunho }
   | { que: "partilhar"; negocio: Negocio; propostaId: string; nova: boolean }
   | { que: "pagamento"; negocio: Negocio; situacao: SituacaoVenda };
 
@@ -46,6 +49,14 @@ export function Pipeline() {
   const { quando, festejar } = useFesta();
   const vendas = useSituacoesVenda();
   const dia = hoje();
+  // o levantamento vem antes do orçamento; sem o SQL dele, tudo segue como antes
+  const idsEdificios = useMemo(() => (negocios ?? []).flatMap((n) => (n.edificio_id && n.fase !== "perdido" ? [n.edificio_id] : [])), [negocios]);
+  const levantamento = useMedidas(idsEdificios);
+  const medidasDe = (n: Negocio) => (n.edificio_id ? levantamento.porEdificio.get(n.edificio_id) : undefined);
+  const falta = (n: Negocio) => !levantamento.semSql && !levantamento.error && !!oQueFalta(n.servicos, n.edificio_id, medidasDe(n));
+  /** O negócio como está agora na base (a janela pode ter sido aberta antes de ele mudar). */
+  const vivo = (n: Negocio) => (negocios ?? []).find((x) => x.id === n.id) ?? n;
+  const orcamentar = (n: Negocio) => setAberto({ que: falta(n) ? "levantamento" : "orcamento", negocio: n });
   const aviso = (n: Negocio) => avisoDoNegocio(n, vendas.porNegocio.get(n.id), dia, diaCurto);
 
   const { porPasso, perdidos } = useMemo(() => {
@@ -65,7 +76,7 @@ export function Pipeline() {
 
   function seguir(n: Negocio) {
     const v = vendas.porNegocio.get(n.id);
-    const s = seguinteDoNegocio(n, v, dia);
+    const s = seguinteDoNegocio(n, v, dia, falta(n));
     if (!s) return;
     // sem o SQL, a chamada e a proposta não têm onde ficar: o negócio trata-se na ficha, como antes
     if (vendas.semSql && (s.tipo === "ligar" || s.tipo === "orcamento")) { setAberto({ que: "ficha", negocio: n }); return; }
@@ -79,7 +90,8 @@ export function Pipeline() {
     <ListaNegocios
       itens={itens} vazio={vazio} nomeCliente={nomeCliente} podeEditar={podeEditar}
       // sem saber se há proposta ou contrato, não se oferece um passo que podia estar errado (só ligar é sempre certo)
-      seguinte={(n) => (vendas.lidas || passoDaFase(n.fase) === "ligar" ? seguinteDoNegocio(n, vendas.porNegocio.get(n.id), dia) : null)} aviso={aviso}
+      seguinte={(n) => ((vendas.lidas && (levantamento.lidas || !!levantamento.error || !levantamento.aLer)) || passoDaFase(n.fase) === "ligar" ? seguinteDoNegocio(n, vendas.porNegocio.get(n.id), dia, falta(n)) : null)} aviso={aviso}
+      medidas={(n) => { const m = medidasDe(n); return m ? resumoDoNegocio(n, m) : ""; }}
       abrir={(n) => setAberto({ que: "ficha", negocio: n })} seguir={seguir}
     />
   );
@@ -95,7 +107,7 @@ export function Pipeline() {
 
       {podeEditar && vendas.semSql ? (
         <p role="status" className={cn("rounded-3xl px-5 py-4 text-[15px] font-semibold", TOM.aviso)}>As chamadas, as propostas no portal e os pagamentos ainda não estão ligados: falta correr o SQL do percurso na base. Até lá, os botões abrem a ficha do negócio.</p>
-      ) : vendas.error ? <ErroLeitura erro={vendas.error} /> : null}
+      ) : vendas.error || levantamento.error ? <ErroLeitura erro={vendas.error ?? levantamento.error} /> : null}
       {isLoading ? <Carregando /> : error ? <ErroLeitura erro={error} /> : (negocios ?? []).length === 0 ? (
         <Vazio
           titulo="Ainda não há leads"
@@ -137,14 +149,15 @@ export function Pipeline() {
 
       {aberto?.que === "novo" ? <JanelaNegocio negocio={null} podeEditar={podeEditar} fechar={() => setAberto(null)} /> : null}
       {aberto?.que === "ficha" ? <JanelaNegocio negocio={aberto.negocio} venda={vendas.porNegocio.get(aberto.negocio.id)} podeEditar={podeEditar} fechar={() => setAberto(null)} /> : null}
-      {aberto?.que === "ligar" ? <JanelaLigar negocio={aberto.negocio} fechar={() => setAberto(null)} querProposta={(n) => setAberto({ que: "orcamento", negocio: n })} /> : null}
-      {aberto?.que === "orcamento" ? <JanelaOrcamento negocio={aberto.negocio} anterior={vendas.porNegocio.get(aberto.negocio.id)?.propostaId ?? null} fechar={() => setAberto(null)} enviada={(propostaId) => setAberto({ que: "partilhar", negocio: aberto.negocio, propostaId, nova: true })} /> : null}
+      {aberto?.que === "ligar" ? <JanelaLigar negocio={aberto.negocio} fechar={() => setAberto(null)} querProposta={orcamentar} /> : null}
+      {aberto?.que === "levantamento" ? <JanelaLevantamento negocio={vivo(aberto.negocio)} fechar={() => setAberto(null)} orcamentar={(edificioId) => setAberto({ que: "orcamento", negocio: { ...vivo(aberto.negocio), edificio_id: edificioId }, rascunho: aberto.rascunho })} /> : null}
+      {aberto?.que === "orcamento" ? <JanelaOrcamento key={aberto.negocio.id} negocio={aberto.negocio} rascunho={aberto.rascunho} rever={levantamento.semSql ? undefined : (rascunho) => setAberto({ que: "levantamento", negocio: vivo(aberto.negocio), rascunho })} anterior={vendas.porNegocio.get(aberto.negocio.id)?.propostaId ?? null} fechar={() => setAberto(null)} enviada={(propostaId) => setAberto({ que: "partilhar", negocio: aberto.negocio, propostaId, nova: true })} /> : null}
       {aberto?.que === "partilhar" ? (
         <JanelaPartilhar
           negocio={aberto.negocio} propostaId={aberto.propostaId} nova={aberto.nova} fechar={() => setAberto(null)}
           clienteId={(negocios ?? []).find((n) => n.id === aberto.negocio.id)?.cliente_id ?? null}
           assinar={vendas.porNegocio.get(aberto.negocio.id)?.contrato === "por_assinar"}
-          refazer={!aberto.nova && vendas.porNegocio.get(aberto.negocio.id)?.proposta === "enviada" ? () => setAberto({ que: "orcamento", negocio: aberto.negocio }) : undefined}
+          refazer={!aberto.nova && vendas.porNegocio.get(aberto.negocio.id)?.proposta === "enviada" ? () => orcamentar(vivo(aberto.negocio)) : undefined}
         />
       ) : null}
       {aberto?.que === "pagamento" ? <JanelaPagamento negocio={aberto.negocio} situacao={aberto.situacao} fechar={() => setAberto(null)} recebido={comecou} /> : null}
@@ -160,7 +173,8 @@ export function Pipeline() {
   );
 }
 
-function ListaNegocios({ itens, vazio, nomeCliente, podeEditar, seguinte, aviso, abrir, seguir }: {
+function ListaNegocios({ itens, vazio, nomeCliente, podeEditar, seguinte, aviso, medidas, abrir, seguir }: {
+  medidas: (n: Negocio) => string;
   itens: Negocio[]; vazio: string; nomeCliente: Map<string, string>; podeEditar: boolean;
   seguinte: (n: Negocio) => Seguinte | null; aviso: (n: Negocio) => ReturnType<typeof avisoDoNegocio>; abrir: (n: Negocio) => void; seguir: (n: Negocio) => void;
 }) {
@@ -177,6 +191,7 @@ function ListaNegocios({ itens, vazio, nomeCliente, podeEditar, seguinte, aviso,
             <button type="button" onClick={() => abrir(n)} className="min-h-11 rounded-2xl text-left">
               <span className="block break-words text-base font-bold leading-snug">{n.titulo}</span>
               {quem && quem !== n.titulo ? <span className="mt-0.5 block truncate text-sm text-muted-foreground">{quem}</span> : null}
+              {medidas(n) ? <span className="mt-0.5 block text-sm text-muted-foreground">{medidas(n)}</span> : null}
               {a ? <span className={cn("mt-2 line-clamp-3 w-fit max-w-full break-words rounded-2xl px-2.5 py-1 text-xs font-bold", TOM[a.tom])}>{a.texto}</span> : null}
               <span className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                 <span className="flex gap-1">{n.servicos.map((x) => <ChipServico key={x} servico={x} curto />)}</span>

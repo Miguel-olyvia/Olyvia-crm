@@ -1,6 +1,6 @@
 // O edifício em 3D a partir de um vídeo do telemóvel, de fotografias ou de uma planta. Três passos na mesma janela: escolher,
 // esperar, ver e guardar. O Claude desenha; quem está aqui confirma e depois afina no Construir.
-import { Suspense, useEffect, useId, useRef, useState } from "react";
+import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Camera, FileText, Image as ImagemIcone, Sparkles, Video, X } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,24 +19,25 @@ const ICONE: Record<Origem, typeof Video> = { video: Video, foto: ImagemIcone, p
 const diz = (e: unknown) => (e instanceof Error && !(e as { code?: string }).code ? e.message : mensagemErro(e));
 const NADA = () => Promise.resolve(false);
 
-export function GerarEdificio({ edificioId, nome }: { edificioId: string; nome: string }) {
+/** `botao`: outro convite no lugar do da ficha do edifício (o levantamento do Pipeline). */
+export function GerarEdificio({ edificioId, nome, negocioId, botao }: { edificioId: string; nome: string; negocioId?: string; botao?: (abrir: () => void, ha: boolean) => ReactNode }) {
   const planta = usePlantaEdificio(edificioId), [aberta, setAberta] = useState(false);
-  if (!planta.data) return null;
+  if (!planta.data) return botao && planta.error ? <p role="alert" className="text-sm text-destructive">Não foi possível ler o 3D deste edifício ({mensagemErro(planta.error)}).</p> : null;
   const ha = !!planta.data.construcao;
   return (
     <>
-      {ha ? <BotaoSecundario type="button" onClick={() => setAberta(true)}><Sparkles aria-hidden className="h-4 w-4" />Refazer com vídeo, fotos ou planta</BotaoSecundario>
+      {botao ? botao(() => setAberta(true), ha) : ha ? <BotaoSecundario type="button" onClick={() => setAberta(true)}><Sparkles aria-hidden className="h-4 w-4" />Refazer com vídeo, fotos ou planta</BotaoSecundario>
         : <section className="flex flex-wrap items-center gap-4 rounded-[2rem] bg-[hsl(var(--bms-lilas))] p-5 text-[hsl(var(--bms-lilas-t))] shadow-cartao sm:p-6">
           <span aria-hidden className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-card shadow-cartao"><Camera className="h-6 w-6" /></span>
           <div className="min-w-0 flex-1 basis-56"><h3 className="text-lg font-bold">Põe o edifício em 3D</h3><p className="text-sm">Um vídeo a andar pelas salas, fotografias ou a planta. O Claude desenha e tu afinas.</p></div>
           <BotaoPrincipal type="button" onClick={() => setAberta(true)} className="max-sm:w-full">Criar o 3D</BotaoPrincipal>
         </section>}
-      {aberta ? <Janela edificioId={edificioId} nome={nome} versao={planta.data.versao} substitui={ha || planta.data.ilegivel} semTabela={planta.data.semTabela} reler={async () => { const r = await planta.refetch(); if (!r.data || r.error) throw r.error ?? new Error("Não se conseguiu ler o edifício. Tenta outra vez."); return r.data.versao; }} fechar={() => setAberta(false)} /> : null}
+      {aberta ? <Janela edificioId={edificioId} nome={nome} negocioId={negocioId} versao={planta.data.versao} substitui={ha || planta.data.ilegivel} semTabela={planta.data.semTabela} reler={async () => { const r = await planta.refetch(); if (!r.data || r.error) throw r.error ?? new Error("Não se conseguiu ler o edifício. Tenta outra vez."); return r.data.versao; }} fechar={() => setAberta(false)} /> : null}
     </>
   );
 }
 
-function Janela({ edificioId, nome, versao, substitui, semTabela, reler, fechar }: { edificioId: string; nome: string; versao: number | null; substitui: boolean; semTabela: boolean; reler: () => Promise<number | null>; fechar: () => void }) {
+function Janela({ edificioId, nome, negocioId, versao, substitui, semTabela, reler, fechar }: { edificioId: string; nome: string; negocioId?: string; versao: number | null; substitui: boolean; semTabela: boolean; reler: () => Promise<number | null>; fechar: () => void }) {
   const [ficheiros, setFicheiros] = useState<File[]>([]), [notas, setNotas] = useState(""), [erro, setErro] = useState<string | null>(null);
   const [aPreparar, setAPreparar] = useState<string | null>(null), [deFora, setDeFora] = useState(0);
   const [escolhidos, setEscolhidos] = useState<ReadonlySet<string>>(new Set()), [guardada, setGuardada] = useState(false);
@@ -70,7 +71,7 @@ function Janela({ edificioId, nome, versao, substitui, semTabela, reler, fechar 
     try {
       if (!guardada) { await gravar.mutateAsync({ edificioId, construcao: feito.construcao, versao: versaoLida, movidos: {} }); setGuardada(true); }
       const vistos = feito.equipamentos.filter((e) => escolhidos.has(e.chave));
-      if (vistos.length) await juntar.mutateAsync({ edificioId, vistos });
+      if (vistos.length) await juntar.mutateAsync({ edificioId, vistos, negocioId });
       fechar();
     } catch (e) {
       console.warn("[edificio 3d] não ficou guardado", e);

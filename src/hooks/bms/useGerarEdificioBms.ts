@@ -34,8 +34,8 @@ export function useGerarEdificio() {
 
 /** Junta de uma vez os equipamentos escolhidos (ou ficam todos, ou nenhum). */
 export function useJuntarVistos() {
-  return useEscreverBms<{ edificioId: string; vistos: readonly EquipamentoVisto[] }, number>(async ({ edificioId, vistos }, org) => {
-    const l = await lerBms<{ id: string }[]>(dbBms.from("bmg_beta_ativos").insert(vistos.map((v) => ({ ...ativoDoVisto(v), edificio_id: edificioId, organization_id: org }))).select("id"));
+  return useEscreverBms<{ edificioId: string; vistos: readonly EquipamentoVisto[]; /** No levantamento de um negócio: ficam ligados a ele e só entram no contrato quando for pago. */ negocioId?: string }, number>(async ({ edificioId, vistos, negocioId }, org) => {
+    const l = await lerBms<{ id: string }[]>(dbBms.from("bmg_beta_ativos").insert(vistos.map((v) => ({ ...ativoDoVisto(v), edificio_id: edificioId, organization_id: org, ...(negocioId ? { negocio_id: negocioId, incluido_contrato: false } : {}) }))).select("id"));
     return l.length;
   }, (n) => (n === 1 ? "1 equipamento junto" : `${n} equipamentos juntos`));
 }

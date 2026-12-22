@@ -22,13 +22,14 @@ export function faseAoMudarPara(passo: PassoVenda, atual: FaseNegocio): FaseNego
   return p.fases.includes(atual) ? atual : p.entrada;
 }
 
-export type TipoSeguinte = "ligar" | "orcamento" | "partilhar" | "pagamento" | "cliente" | "abrir";
+export type TipoSeguinte = "ligar" | "levantamento" | "orcamento" | "partilhar" | "pagamento" | "cliente" | "abrir";
 export interface Seguinte { tipo: TipoSeguinte; rotulo: string }
 /** O que se sabe da proposta deste negócio (usePercursoBms); sem proposta, `undefined`. */
 export interface SituacaoResumo { proposta: "enviada" | "aceite" | "recusada"; validade: string; motivoRecusa: string | null; contrato: string | null; fatura: { estado: string; vencimento: string; avisadoEm: string | null } | null }
 
-/** O único passo seguinte de um negócio. */
-export function seguinteDoNegocio(n: Pick<Negocio, "fase" | "cliente_id">, s: SituacaoResumo | undefined, hoje: string): Seguinte | null {
+/** O único passo seguinte de um negócio. `falta`: ainda não há levantamento que chegue, e sem ele não se orça. */
+export function seguinteDoNegocio(n: Pick<Negocio, "fase" | "cliente_id">, s: SituacaoResumo | undefined, hoje: string, falta = false): Seguinte | null {
+  if (falta && (n.fase === "orcamento" || (n.fase === "proposta" && (s?.proposta !== "enviada" || s.validade < hoje)))) return { tipo: "levantamento", rotulo: "Levantamento" };
   switch (n.fase) {
     case "lead":
     case "qualificacao":
@@ -51,7 +52,7 @@ export function seguinteDoNegocio(n: Pick<Negocio, "fase" | "cliente_id">, s: Si
 }
 
 /** Uma linha curta no cartão com o que se passa agora. `urgente` pede ação hoje. */
-export function avisoDoNegocio(n: Pick<Negocio, "fase" | "chamadas" | "ultima_chamada" | "proximo_contacto">, s: SituacaoResumo | undefined, hoje: string, dia: (d: string) => string): { texto: string; tom: "neutro" | "aviso" | "ok" | "azul"; urgente: boolean } | null {
+export function avisoDoNegocio(n: Pick<Negocio, "fase" | "chamadas" | "ultima_chamada" | "proximo_contacto" | "origem">, s: SituacaoResumo | undefined, hoje: string, dia: (d: string) => string): { texto: string; tom: "neutro" | "aviso" | "ok" | "azul"; urgente: boolean } | null {
   if (n.fase === "lead" || n.fase === "qualificacao") {
     if (n.proximo_contacto) {
       return n.proximo_contacto <= hoje ? { texto: n.proximo_contacto < hoje ? `Era para ligar a ${dia(n.proximo_contacto)}` : "Ligar hoje", tom: "aviso", urgente: true } : { texto: `Ligar a ${dia(n.proximo_contacto)}`, tom: "neutro", urgente: false };
@@ -59,6 +60,7 @@ export function avisoDoNegocio(n: Pick<Negocio, "fase" | "chamadas" | "ultima_ch
     if (!n.chamadas) return { texto: "Nova", tom: "azul", urgente: true };
     return n.ultima_chamada === "nao_atendeu" ? { texto: "Não atendeu", tom: "neutro", urgente: true } : null;
   }
+  if (n.fase === "orcamento" && n.origem === "edificio" && !s) return { texto: "Equipamentos novos no 3D", tom: "azul", urgente: true };
   if (!s) return null;
   if (n.fase === "orcamento" && s.proposta === "recusada") return { texto: s.motivoRecusa ? `Não aceitou: ${s.motivoRecusa}` : "Não aceitou a anterior", tom: "aviso", urgente: true };
   if (n.fase === "proposta" && s.proposta === "enviada") return s.validade < hoje ? { texto: "Passou do prazo", tom: "aviso", urgente: true } : { texto: `Responde até ${dia(s.validade)}`, tom: "neutro", urgente: false };

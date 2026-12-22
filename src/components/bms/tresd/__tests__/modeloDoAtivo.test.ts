@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MODELOS, modeloPorId } from "../catalogo";
-import { categoriaDoModelo, idModeloDoAtivo, REGRAS_MODELO_DO_ATIVO } from "../modeloDoAtivo";
+import { MODELOS as TODOS } from "../catalogo";
+import { categoriaRegistavel, categoriaDoModelo, idModeloDoAtivo, REGRAS_MODELO_DO_ATIVO } from "../modeloDoAtivo";
 import { gerarPlanta, type AtivoPlanta } from "../regrasPlanta";
 
 const eq = (nome: string, categoria: string | null = null, subcategoria: string | null = null) => idModeloDoAtivo({ tipo: "equipamento", nome, categoria, subcategoria });
@@ -92,5 +93,18 @@ describe("gerarPlanta com o modelo de cada equipamento", () => {
     expect(c.z + meio).toBeLessThanOrEqual(p.profundidade);
     expect(p.porAtivo.x1!.modelo).toBeUndefined();
     expect(p.porAtivo.x1!.forma).toBe("caixa");
+  });
+});
+
+describe("objetos do desenho que se registam como ativos", () => {
+  it("cada um volta a desenhar-se com o mesmo modelo, e o nome dele não se repete", () => {
+    const l = TODOS.filter((m) => !m.oculto && categoriaRegistavel(m.id));
+    expect(l.length).toBeGreaterThan(80);
+    expect(new Set(l.map((m) => m.nome)).size).toBe(l.length);
+    for (const m of l) expect(idModeloDoAtivo({ tipo: "equipamento", nome: m.nome, categoria: categoriaRegistavel(m.id), subcategoria: m.nome }), m.id).toBe(m.id);
+  });
+  it("todos os ids existem no catálogo, e a mobília não se regista", () => {
+    for (const id of ["k_televisao", "frigorifico", "termoacumulador", "maquina_cafe", "bastidor", "sanita"]) { expect(TODOS.some((m) => m.id === id), id).toBe(true); expect(categoriaRegistavel(id), id).toBeTruthy(); }
+    for (const id of ["cadeira", "constructor", "planta"]) expect(categoriaRegistavel(id), id).toBeNull();
   });
 });

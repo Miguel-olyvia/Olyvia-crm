@@ -40,9 +40,10 @@ function RodapeAviso({ aviso, fechar, repetir, aRepetir }: { aviso: string; fech
   );
 }
 
-export function DialogoPedidoPortal({ clienteId, edificios, fechar }: { clienteId: string; edificios: EdificioPortal[]; fechar: () => void }) {
+/** `inicial`: o que já se sabe (quem tocou num equipamento do 3D só tem de confirmar). */
+export function DialogoPedidoPortal({ clienteId, edificios, inicial, fechar }: { clienteId: string; edificios: EdificioPortal[]; inicial?: Partial<FormPedidoPortal>; fechar: () => void }) {
   const criar = useCriarPedidoPortal();
-  const [f, setF] = useState<FormPedidoPortal>({ tipo: "", edificio_id: edificios.length === 1 ? edificios[0]!.id : "", servico: "", titulo: "", descricao: "" });
+  const [f, setF] = useState<FormPedidoPortal>({ tipo: "", edificio_id: edificios.length === 1 ? edificios[0]!.id : "", servico: "", titulo: "", descricao: "", ...inicial });
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const mudar = <K extends keyof FormPedidoPortal>(k: K, v: FormPedidoPortal[K]) => setF((x) => ({ ...x, [k]: v }));

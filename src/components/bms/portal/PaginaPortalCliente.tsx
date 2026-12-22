@@ -2,22 +2,23 @@
 // a partir da ficha do cliente; o que fizer aqui fica gravado com origem «portal» e marcado como pré-visualização (não conta como ação do cliente).
 // Só o crítico: Edifícios (3D e ativos), Avença e rotinas, Pedidos (novo pedido, avaria, resposta à proposta) e os dados do cliente.
 // Ficam de fora nesta versão: documentos, faturas, chat com a IA e relatório mensal.
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { mensagemErro, useEscopoBms } from "@/hooks/bms/useBms";
 import { usePortalAtivos, usePortalCliente, usePortalContratos, usePortalEdificios, usePortalPedidos, usePortalRotinas } from "@/hooks/bms/usePortalBms";
-import { useAgirPercurso, usePercursosCliente } from "@/hooks/bms/usePercursoBms";
+import { usePercursosCliente } from "@/hooks/bms/usePercursoBms";
 import { cn } from "@/lib/utils";
 import { Predio } from "../Predio";
 import { CARTAO, Cabecalho, Carregando, Dados, ErroLeitura, Etiqueta, Separadores, Vazio } from "../pecas";
-import { PercursoCliente } from "../percurso/PercursoCliente";
-import { etapaDoPercurso, percursoAberto, type EtapaCliente, type Percurso } from "../percurso/regrasPercurso";
+import { etapaDoPercurso, percursoAberto } from "../percurso/regrasPercurso";
 import { DialogoAvaria, DialogoPedidoPortal } from "./DialogosPortal";
 import { PedidosPortal } from "./PedidosPortal";
 import { SeparadorAvenca } from "./SeparadorAvenca";
 import { SeparadorEdificios } from "./SeparadorEdificios";
-import { SEPARADORES_PORTAL, contratosVisiveis, linhasComValor, lerSeparador, rotinasVisiveis, type ClientePortal } from "./regrasPortal";
+import { CONVITE_VENDA, SEPARADORES_PORTAL, pedidoDeAjuda, contratosVisiveis, linhasComValor, lerSeparador, rotinasVisiveis, type ClientePortal, type FormPedidoPortal } from "./regrasPortal";
+import { VendaNoPortal } from "./VendaNoPortal";
 import { useEnderecoPortal } from "./useEnderecoPortal";
 
 export function PaginaPortalCliente({ clienteId }: { clienteId: string }) {
@@ -58,10 +59,11 @@ export function PaginaPortalCliente({ clienteId }: { clienteId: string }) {
   );
 }
 
-const CONVITE: Partial<Record<EtapaCliente, string>> = { responder: "Tem uma proposta nova", assinar: "Falta assinar o contrato", pagar: "Falta o primeiro pagamento", a_confirmar: "Estamos a confirmar o pagamento", fora_de_prazo: "A proposta passou do prazo" };
-
 function Portal({ cliente }: { cliente: ClientePortal }) {
-  const endereco = useEnderecoPortal();
+  const endereco = useEnderecoPortal(), [ajuda, setAjuda] = useState<FormPedidoPortal | null>(null);
+  // quem fecha com o «Voltar» do browser também larga o pedido já preenchido
+  const janelaAntes = useRef(endereco.janela);
+  useEffect(() => { if (janelaAntes.current === "pedido" && endereco.janela !== "pedido") setAjuda(null); janelaAntes.current = endereco.janela; }, [endereco.janela]);
   const percursos = usePercursosCliente(cliente.id);
   const edificios = usePortalEdificios(cliente.id);
   const edificioIds = (edificios.data ?? []).map((e) => e.id);
@@ -91,32 +93,35 @@ function Portal({ cliente }: { cliente: ClientePortal }) {
   ]);
 
   // «Proposta» só aparece quando há uma; as que já terminaram ou começaram ficam por baixo da que está a andar
-  const venda = percursos.data?.find(percursoAberto) ?? percursos.data?.[0];
+  const abertas = (percursos.data ?? []).filter(percursoAberto), venda = abertas[0] ?? percursos.data?.[0];
+  // com o edifício aberto, a venda dele já lá está
+  const convites = endereco.separador === "proposta" ? [] : abertas.filter((p) => !endereco.edificioId || p.edificio?.id !== endereco.edificioId);
   const separadores = SEPARADORES_PORTAL.filter((x) => x.id !== "proposta" || venda || endereco.separador === "proposta");
 
   return (
     <div className="space-y-6">
       <Cabecalho etiqueta="Olá," titulo={cliente.nome} />
 
-      {venda && percursoAberto(venda) && endereco.separador !== "proposta" ? (
-        <button type="button" onClick={() => endereco.irParaSeparador("proposta")} className={cn(CARTAO, "bms-mola bms-levanta bms-entra flex w-full items-center gap-4 p-4 text-left sm:p-5")}>
-          <Predio semente={venda.negocio_id} humor="feliz" className="h-14 shrink-0" />
+      {convites.map((v) => (
+        <button key={v.id} type="button" onClick={() => (v.edificio ? endereco.abrirEdificio(v.edificio.id) : endereco.irParaSeparador("proposta"))} className={cn(CARTAO, "bms-mola bms-levanta bms-entra flex w-full items-center gap-4 p-4 text-left sm:p-5")}>
+          <Predio semente={v.negocio_id} humor="feliz" className="h-14 shrink-0" />
           <span className="min-w-0 flex-1">
-            <span className="block break-words text-lg font-bold">{CONVITE[etapaDoPercurso(venda)] ?? "A sua proposta"}</span>
-            <span className="block truncate text-sm text-muted-foreground">{venda.proposta.titulo}</span>
+            <span className="block break-words text-lg font-bold">{CONVITE_VENDA[etapaDoPercurso(v)] ?? "A sua proposta"}</span>
+            <span className="block truncate text-sm text-muted-foreground">{v.proposta.titulo}</span>
           </span>
           <ArrowRight className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
         </button>
-      ) : null}
+      ))}
 
       <Tabs value={endereco.separador} onValueChange={(v) => endereco.irParaSeparador(lerSeparador(v))}>
         <Separadores valor={endereco.separador} itens={separadores.map((x) => ({ v: x.id, t: x.nome }))} />
 
         <TabsContent value="proposta" className="mt-6">
-          {percursos.isLoading ? <Carregando /> : percursos.error ? <ErroLeitura erro={percursos.error} /> : venda ? <VendaNoPortal key={venda.id} percurso={venda} /> : <Vazio titulo="Não há nenhuma proposta." />}
+          {percursos.isLoading ? <Carregando /> : percursos.error ? <ErroLeitura erro={percursos.error} /> : venda ? <div className="space-y-12">{(abertas.length ? abertas : [venda]).map((p) => <VendaNoPortal key={p.id} percurso={p} />)}</div> : <Vazio titulo="Não há nenhuma proposta." />}
         </TabsContent>
         <TabsContent value="edificios" className="mt-6">
-          <SeparadorEdificios edificios={edificiosL} ativos={ativosL} endereco={endereco} />
+          <SeparadorEdificios edificios={edificiosL} ativos={ativosL} endereco={endereco} percursos={percursos.data ?? []} aoPedirAjuda={(ed, o) => { setAjuda(pedidoDeAjuda(ed, o)); endereco.abrirJanela("pedido", { ed }); }} />
+          {percursos.error ? <ErroLeitura erro={percursos.error} /> : null}
         </TabsContent>
         <TabsContent value="avenca" className="mt-6">
           <SeparadorAvenca contratos={contratosL} rotinas={rotinasL} edificios={edificiosL} ativos={ativosL} />
@@ -132,7 +137,7 @@ function Portal({ cliente }: { cliente: ClientePortal }) {
       </Tabs>
 
       {endereco.janela === "pedido" && edificios.data ? (
-        <DialogoPedidoPortal clienteId={cliente.id} edificios={edificios.data} fechar={endereco.fecharJanela} />
+        <DialogoPedidoPortal clienteId={cliente.id} edificios={edificios.data} inicial={ajuda ?? undefined} fechar={() => { setAjuda(null); endereco.fecharJanela(); }} />
       ) : null}
       {endereco.janela === "avaria" && edificios.data ? (
         <DialogoAvaria
@@ -148,10 +153,4 @@ function Portal({ cliente }: { cliente: ClientePortal }) {
       ) : null}
     </div>
   );
-}
-
-/** A mesma página que o cliente recebe na ligação, a gravar com as permissões da equipa. */
-function VendaNoPortal({ percurso }: { percurso: Percurso }) {
-  const agir = useAgirPercurso(percurso.id);
-  return <PercursoCliente percurso={percurso} agir={(a) => agir.mutateAsync(a).catch(() => null)} aAgir={agir.isPending} erro={agir.error ? mensagemErro(agir.error) : null} />;
 }
