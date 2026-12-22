@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { instantes, origemDoFicheiro, repartir } from "./imagens";
+import { origemDoFicheiro, repartir } from "./imagens";
 
 describe("imagens para o Claude", () => {
   it("conhece os ficheiros pelo tipo e, sem tipo, pela extensão", () => {
@@ -14,8 +14,5 @@ describe("imagens para o Claude", () => {
     expect(repartir(6, 30, 1)).toEqual({ plantas: 6, fotos: 6, porVideo: 8 });
     expect(repartir(2, 3, 2)).toEqual({ plantas: 2, fotos: 3, porVideo: 7 });
   });
-  it("escolhe fotogramas espalhados, sem as pontas", () => {
-    expect(instantes(10, 5)).toEqual([1, 3, 5, 7, 9]);
-    expect(instantes(Number.NaN, 5)).toEqual([]);
-  });
+  it("para um desenho cabem mais", () => expect(repartir(1, 2, 1, 40)).toEqual({ plantas: 1, fotos: 2, porVideo: 37 }));
 });
