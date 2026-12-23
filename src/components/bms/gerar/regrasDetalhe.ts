@@ -8,6 +8,7 @@ import { CHAOS, PADROES, type IdAcab, type IdChao, type LadosAcab } from "../tre
 import { eHex, type Hex } from "../tresd/regrasVariantes";
 import type { Certeza, EdificioLido, MovelLido, PisoLido, SalaLida } from "./regrasGerado";
 import { LADOS } from "./regrasPousar";
+import { iguais } from "./regrasRepetidos";
 
 export const MAX_TRABALHOS = 6, MAX_IMAGENS_DETALHE = 18, AO_MESMO_TEMPO = 4;
 const MAX_SALAS = 4, AREA_JUNTA = 55, MAX_COISAS = 220, MAX_LUGARES = 60, MAX_APARELHOS = 60;
@@ -64,6 +65,18 @@ export function partir(t: Trabalho): [Trabalho, Trabalho] | null {
   return a.imagens.length && b.imagens.length ? [a, b] : null;
 }
 
+/** As duas partes de uma sala com muita coisa: um pedido põe o que está fixo ou encostado, o outro o resto, ao mesmo tempo. */
+export const PARTES = ["fixo", "movel"] as const;
+export type Parte = (typeof PARTES)[number];
+/** Ver a sala maior em duas partes ao mesmo tempo. Fica desligado até uma geração verdadeira mostrar que sai igual de bom. */
+export const EM_DUAS_PARTES = false;
+const MAX_EM_DUAS = 2, AREA_EM_DUAS = 25, IMAGENS_EM_DUAS = 8;
+/** As salas que vale a pena ver em duas partes: grandes, sozinhas no pedido e com muitas imagens. São elas que fazem esperar as outras. */
+export function paraDuasPartes(l: readonly Trabalho[]): Set<Trabalho> {
+  const tamanho = (t: Trabalho) => t.salas.reduce((a, s) => a + area(s), 0);
+  return new Set(l.filter((t) => new Set(t.salas.map((s) => s.nome)).size === 1 && tamanho(t) >= AREA_EM_DUAS && t.imagens.length >= IMAGENS_EM_DUAS).sort((a, b) => tamanho(b) - tamanho(a)).slice(0, MAX_EM_DUAS));
+}
+
 const txt = (v: unknown, n: number) => (typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, n) : "");
 /** O que a segunda volta precisa de saber da primeira. */
 export function planoDe(t: Trabalho, p: PisoLido) {
@@ -94,7 +107,7 @@ export function lerLugar(v: unknown): { x: number; z: number; virado: string } |
 export interface CoisaLida { sala: string; nome: string; /** O modelo que a desenha: do catálogo ou à medida. */ modelo: string; lugares: { x: number; z: number; virado: string }[] }
 export interface Detalhe {
   salas: { chave: string; chao: IdChao | null; dentro: LadosAcab | null }[]; coisas: CoisaLida[];
-  equipamentos: (PisoLido["equipamentos"][number] & { vista?: AMedida })[]; modelos: Record<string, AMedida>; duvidas: string[]; /** Coisas que vieram sem se perceber como são. */ perdidas: number;
+  equipamentos: (PisoLido["equipamentos"][number] & { vista?: AMedida })[]; modelos: Record<string, AMedida>; duvidas: string[]; /** Coisas que vieram sem se perceber como são. */ perdidas: number; /** O que não se conseguiu ver, quando só veio uma das duas partes. */ falta?: string;
 }
 
 export const chaoComCor = (base: unknown, cor: unknown): IdChao | null => { const c = CHAOS.find((k) => k.id === base && k.id !== "relva"); return c ? (eHex(cor) ? `${c.id}${cor.toLowerCase() as Hex}` : c.id) : null; };
@@ -145,6 +158,29 @@ export function lerDetalhe(d: unknown): Detalhe | null {
   };
 }
 
+const FALTA: Record<Parte, string> = { fixo: "as paredes, os balcões, os armários e os equipamentos", movel: "as mesas, as cadeiras e o que está solto" };
+/** Até onde duas medidas a olho podem ser a mesma coisa. */
+const mesmoSitio = (a: { x?: number; z?: number }, b: { x?: number; z?: number }, modelo: string | undefined) => { const m = modelo ? modeloPorId(modelo) : undefined; return Math.hypot(a.x! - b.x!, a.z! - b.z!) <= Math.min(1, Math.max(0.35, 0.35 * Math.max(m?.larg ?? 0, m?.prof ?? 0))); };
+/**
+ * As duas partes de uma sala numa só. Cada coisa é de uma delas; se as duas a puseram, fica uma vez, a da parte a que pertence o resto
+ * (a de quem viu o que está fixo). Cada uma só apaga uma: duas cadeiras juntas continuam a ser duas.
+ */
+export function juntarPartes({ fixo, movel }: Partial<Record<Parte, Detalhe>>): Detalhe | null {
+  if (!fixo || !movel) { const so = fixo ?? movel; return so ? { ...so, falta: FALTA[fixo ? "movel" : "fixo"] } : null; }
+  const doFixo = [...fixo.coisas.flatMap((c) => c.lugares.map((g) => ({ ...c, ...g }))), ...fixo.equipamentos.map((e) => ({ ...e }))].map((o) => ({ o, livre: true }));
+  // o código da sala não conta: o sítio é o do piso inteiro, e uma sala em L tem dois
+  const jaEsta = (n: { nome: string; modelo?: string; x?: number; z?: number }) => {
+    const i = doFixo.find(({ o, livre }) => livre && !!o.modelo && !!n.modelo && iguais({ nome: o.nome, modelo: o.modelo }, { nome: n.nome, modelo: n.modelo }) && mesmoSitio(o, n, n.modelo));
+    if (i) i.livre = false;
+    return !!i;
+  };
+  const coisas = movel.coisas.map((c) => ({ ...c, lugares: c.lugares.filter((g) => !jaEsta({ nome: c.nome, modelo: c.modelo, ...g })) })).filter((c) => c.lugares.length);
+  return {
+    salas: fixo.salas.length ? fixo.salas : movel.salas, coisas: [...fixo.coisas, ...coisas], equipamentos: [...fixo.equipamentos, ...movel.equipamentos.filter((e) => !jaEsta(e))],
+    modelos: { ...movel.modelos, ...fixo.modelos }, duvidas: [...new Set([...fixo.duvidas, ...movel.duvidas])].slice(0, 5), perdidas: fixo.perdidas + movel.perdidas,
+  };
+}
+
 /** `porque`: o que se passou, quando não há detalhe. */
 export interface Visto { trabalho: Trabalho; detalhe: Detalhe | null; porque?: string }
 /** Uma divisão enquanto se desenha: por ver, já vista ou que não se conseguiu ver. */
@@ -175,6 +211,7 @@ export function juntarDetalhe(lido: EdificioLido, feitos: readonly Visto[]): Edi
       const minhas = trabalho.salas.map((s) => s.chave);
       if (!d) { avisos.push(`Não se conseguiu ver ao pormenor: ${nomesDe(trabalho.salas)}. ${doCostume(trabalho.salas)}${porque ? ` ${porque}` : ""}`); continue; }
       Object.assign(modelos, d.modelos); duvidas.push(...d.duvidas);
+      if (d.falta) avisos.push(`Em ${nomesDe(trabalho.salas)} não se conseguiu ver tudo: faltam ${d.falta}.${porque ? ` ${porque}` : ""}`);
       if (d.perdidas) avisos.push(d.perdidas === 1 ? "Viu-se uma coisa que não se percebeu como era." : `Viram-se ${d.perdidas} coisas que não se percebeu como eram.`);
       // com uma só sala, o que vier com outro código só pode ser dela
       const sala = (c: string) => (minhas.includes(c) ? c : minhas.length === 1 ? minhas[0]! : c);

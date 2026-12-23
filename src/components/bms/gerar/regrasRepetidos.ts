@@ -33,7 +33,8 @@ function caixa(v: Vista, minimo: number): Caixa | null {
   const f = pegadaDoObjeto(v), l = Math.max(minimo, f.larg) / 2, p = Math.max(minimo, f.prof) / 2;
   return { x0: v.x - l, x1: v.x + l, z0: v.z - p, z1: v.z + p, y0: m.elev ?? 0, y1: Math.max(m.alt, (m.elev ?? 0) + 0.05) };
 }
-const iguais = (a: Vista, b: Vista): boolean => {
+/** A mesma coisa pelo modelo, ou pelo nome e pelo tamanho. O sítio vê-se à parte. */
+export const iguais = (a: Pick<Vista, "modelo" | "nome">, b: Pick<Vista, "modelo" | "nome">): boolean => {
   if (a.modelo === b.modelo) return true;
   const m = modeloPorId(a.modelo), n = modeloPorId(b.modelo);
   return !!m && !!n && nomesParecidos(a.nome, b.nome) && perto(m.larg, n.larg) && perto(m.prof, n.prof) && perto(m.alt - (m.elev ?? 0), n.alt - (n.elev ?? 0));

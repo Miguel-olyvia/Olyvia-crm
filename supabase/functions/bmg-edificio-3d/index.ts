@@ -50,6 +50,8 @@ const imagem = z.object({
   origem: z.enum(["planta", "foto", "video"]),
   dados: z.string().min(200).max(MAX_B64_IMAGEM).regex(/^\/9j\/[A-Za-z0-9+/]+={0,2}$/, "JPEG em base64"),
 });
+/** Uma sala com muita coisa pode ser vista por dois ao mesmo tempo: um põe o que está fixo ou encostado, o outro põe o resto. */
+const PARTES = ["fixo", "movel"] as const;
 const metros = z.number().min(-2000).max(2000), curto = z.string().max(60);
 const plano = z.object({
   nivel: z.number().min(-20).max(120), rumo_cima: z.number().min(-360).max(360).default(0),
@@ -61,9 +63,10 @@ const plano = z.object({
 const comum = { edificio_id: z.string().uuid(), notas: z.string().max(1500).default(""), esforco: z.enum(["low", "medium"]).default("medium"), guardar: z.boolean().default(false) };
 const pedido = z.discriminatedUnion("fase", [
   z.object({ fase: z.literal("planta"), ...comum, imagens: z.array(imagem).min(1).max(MAX_IMAGENS) }),
-  z.object({ fase: z.literal("detalhe"), ...comum, imagens: z.array(imagem).min(1).max(MAX_IMAGENS_DETALHE), plano }),
+  z.object({ fase: z.literal("detalhe"), ...comum, imagens: z.array(imagem).min(1).max(MAX_IMAGENS_DETALHE), plano, partes: z.array(z.enum(PARTES)).min(1).max(2).refine((l) => new Set(l).size === l.length, "partes repetidas").optional() }),
 ]);
 type Pedido = z.infer<typeof pedido>;
+type Parte = (typeof PARTES)[number];
 
 // ---------- a resposta ----------
 const TIPOS = ["escritorio", "reunioes", "rececao", "copa", "wc", "sala_refeicoes", "cozinha", "loja", "consultorio", "ginasio", "quarto", "estar", "corredor", "escadas", "elevador", "arrumos", "tecnica", "garagem", "outro"] as const;
@@ -213,6 +216,13 @@ Os equipamentos
 
 ${DADOS}`;
 
+const DO_FIXO = "as divisórias; os balcões, as bancadas, as vitrines, os armários e as estantes, encostados ou no meio da sala; tudo o que está pendurado nas paredes ou no teto; as cortinas e os aquecedores; as colunas e os pilares; e o que está pousado em cima de um balcão, de uma bancada, de um armário ou de uma prateleira";
+/** O que se junta no fim quando a sala é vista por dois. Vai depois das imagens e do plano, que têm de ser iguais nos dois pedidos para só se pagarem por inteiro uma vez. */
+const INSTRUCAO_PARTE: Record<Parte, string> = {
+  fixo: `Desta vez são dois a ver as mesmas imagens ao mesmo tempo, e cada um devolve só a sua parte. A tua é o que está fixo ou encostado. Em salas, as paredes e o chão. Em coisas, só isto: ${DO_FIXO}. Em equipamentos, todos, estejam onde estiverem. O resto (mesas, secretárias, cadeiras, bancos, sofás, camas, tapetes, plantas, caixotes, o que está em cima das mesas e tudo o mais que está solto) é do outro: serve para te situares, mas não o devolvas.`,
+  movel: `Desta vez são dois a ver as mesmas imagens ao mesmo tempo, e cada um devolve só a sua parte. O outro trata das paredes e do chão, de todos os equipamentos e disto: ${DO_FIXO}. Serve para te situares, mas não o devolvas: salas e equipamentos ficam vazios. A tua parte é tudo o resto, em coisas: mesas, secretárias, cadeiras, bancos, bancos corridos, sofás, camas, tapetes, plantas, caixotes, o que está em cima das mesas e das secretárias, e tudo o mais que está solto no chão.`,
+};
+
 const ROTULO = { planta: "página de um PDF (planta)", foto: "imagem (fotografia ou planta)", video: "fotograma do vídeo" } as const;
 const limpo = (s: string) => s.replace(/[<>]/g, " ").trim();
 /** O que se pergunta em cada volta. */
@@ -223,19 +233,21 @@ function pergunta(p: Pedido, nome: string) {
   return { sistema: INSTRUCAO_DETALHE, esquema: ESQUEMA_DETALHE, ler: respostaDetalhe, texto: `${notas}\n\nO que já se mediu:\n<plano>\n${JSON.stringify({ ...p.plano, salas }).replace(/[<>]/g, " ")}\n</plano>\n\nDiz tudo o que está ${salas.length === 1 ? "nesta sala" : `nestas ${salas.length} salas`}, a partir das ${p.imagens.length} imagens.` };
 }
 
-async function gerar(p: Pedido, nome: string, chave: string, sinal: AbortSignal): Promise<{ r: Record<string, unknown>; modelo: string }> {
+/** `parte`: só uma das duas partes da sala. `aoComecar`: o Claude começou a responder, e o que se mandou guardar já se pode reler. */
+async function gerar(p: Pedido, nome: string, chave: string, sinal: AbortSignal, parte?: Parte, aoComecar?: () => void): Promise<{ r: Record<string, unknown>; modelo: string }> {
   const q = pergunta(p, nome), conteudo: Anthropic.Beta.BetaContentBlockParam[] = [];
   p.imagens.forEach((im, i) => {
     conteudo.push({ type: "text", text: `Imagem ${i + 1}: ${ROTULO[im.origem]}` });
     conteudo.push({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: im.dados } });
   });
-  conteudo.push({ type: "text", text: q.texto });
+  conteudo.push({ type: "text", text: q.texto, ...(parte ? { cache_control: { type: "ephemeral" as const } } : {}) });
+  if (parte) conteudo.push({ type: "text", text: INSTRUCAO_PARTE[parte] });
 
   // uma só chamada, sem novas tentativas automáticas
   const cliente = new Anthropic({ apiKey: chave, maxRetries: 0, timeout: TEMPO });
   let msg: Anthropic.Beta.BetaMessage;
   try {
-    msg = await cliente.beta.messages.stream({
+    const aVir = cliente.beta.messages.stream({
       model: MODELO,
       max_tokens: 32000,
       betas: ["server-side-fallback-2026-07-01"],
@@ -244,7 +256,9 @@ async function gerar(p: Pedido, nome: string, chave: string, sinal: AbortSignal)
       system: [{ type: "text", text: q.sistema, ...(p.guardar ? { cache_control: { type: "ephemeral" } } : {}) }],
       output_config: { effort: p.esforco, format: { type: "json_schema", schema: q.esquema } },
       messages: [{ role: "user", content: conteudo }],
-    } as unknown as Anthropic.Beta.MessageCreateParamsStreaming, { signal: sinal }).finalMessage();
+    } as unknown as Anthropic.Beta.MessageCreateParamsStreaming, { signal: sinal });
+    for await (const _ of aVir) aoComecar?.();
+    msg = await aVir.finalMessage();
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) throw new ErroParaUtilizador("O Claude está com muitos pedidos. Tenta outra vez daqui a um minuto.", 503, `429: ${e.message}`);
     if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) throw new ErroParaUtilizador("A chave do Claude nesta base não é aceite.", 503, `${e.status}: ${e.message}`, { deVez: true });
@@ -255,7 +269,7 @@ async function gerar(p: Pedido, nome: string, chave: string, sinal: AbortSignal)
   }
   // para se saber quanto custa cada desenho: só números
   const { input_tokens, output_tokens, cache_creation_input_tokens: guardados, cache_read_input_tokens: relidos } = msg.usage;
-  console.log(`[${NOME}] ${p.fase}, esforço ${p.esforco}, ${p.imagens.length} imagens, ${input_tokens} tokens a entrar, ${guardados ?? 0} guardados, ${relidos ?? 0} relidos, ${output_tokens} a sair`);
+  console.log(`[${NOME}] ${p.fase}${parte ? ` (${parte})` : ""}, esforço ${p.esforco}, ${p.imagens.length} imagens, ${input_tokens} tokens a entrar, ${guardados ?? 0} guardados, ${relidos ?? 0} relidos, ${output_tokens} a sair`);
   const fim = msg.stop_reason as string | null;
   if (fim === "refusal") throw new ErroParaUtilizador("O Claude não aceitou estas imagens. Experimenta outras.", 422, `refusal: ${JSON.stringify(msg.stop_details ?? null)}`, { deVez: true });
   if (fim === "max_tokens") throw new ErroParaUtilizador(p.fase === "planta" ? "O edifício é grande demais para uma só vez. Faz um piso de cada vez." : "Há coisas a mais nestas salas para uma só vez.", 422, "max_tokens", { deVez: true, motivo: "grande" });
@@ -274,6 +288,20 @@ const doErro = (e: unknown): { error: string; estado: number; deVez?: boolean; m
   console.error(`[${NOME}]`, e instanceof Error ? e.message : String(e));
   return { error: "Não foi possível criar o 3D. Tenta outra vez.", estado: 500 };
 };
+
+/**
+ * A mesma sala vista por dois ao mesmo tempo. O segundo só parte quando o primeiro começa a responder: é a partir daí que as imagens
+ * ficam guardadas, e ele as paga a 5%. Cada parte diz o que viu ou porque falhou, e a app pede outra vez só o que falta.
+ */
+async function gerarPartes(p: Pedido, partes: readonly Parte[], nome: string, chave: string, sinal: AbortSignal): Promise<unknown> {
+  const ver = (parte: Parte, aoComecar?: () => void) => gerar(p, nome, chave, sinal, parte, aoComecar).then(({ r, modelo }) => ({ parte, modelo, ...r }), (e) => { const { estado: _, ...dito } = doErro(e); return { parte, ...dito }; });
+  let comecar = () => {};
+  const comecou = new Promise<null>((ok) => { comecar = () => ok(null); }), primeira = ver(partes[0]!, () => comecar());
+  // nem chegou a começar: a outra também não passava
+  const cedo = await Promise.race([comecou, primeira]);
+  if (cedo && "error" in cedo) { const { parte: _, ...dito } = cedo; return dito; }
+  return { fase: p.fase, partes: await Promise.all([primeira, ...partes.slice(1).map((k) => ver(k))]) };
+}
 
 /**
  * Um desenho com muitas imagens pode passar dos 150 segundos que o Supabase espera por uma resposta. Por isso começa-se logo a
@@ -355,7 +383,9 @@ Deno.serve(async (req) => {
     // O limite por empresa. Se não se conseguir contar, não se avança: cada geração custa dinheiro.
     const adm = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { autoRefreshToken: false, persistSession: false } });
     const limite = LIMITE[p.fase], desde = new Date(Date.now() - JANELA_MIN * 60_000).toISOString();
-    const { error: er } = await adm.from("rate_limit_attempts").insert({ bucket: limite.bucket, identifier: ed.organization_id });
+    // uma sala vista por dois são dois pedidos ao Claude, e contam como dois
+    const partes = p.fase === "detalhe" ? p.partes : undefined;
+    const { error: er } = await adm.from("rate_limit_attempts").insert(Array.from({ length: partes?.length ?? 1 }, () => ({ bucket: limite.bucket, identifier: ed.organization_id })));
     if (er) throw new ErroParaUtilizador("Não foi possível começar. Tenta outra vez.", 500, `limite por gravar: ${er.message}`);
     const quantas = (d: string) => adm.from("rate_limit_attempts").select("created_at", { count: "exact", head: true }).eq("bucket", limite.bucket).eq("identifier", ed.organization_id).gte("created_at", d);
     const [{ count, error: e1 }, { count: noDia, error: e2 }] = await Promise.all([quantas(desde), quantas(new Date(Date.now() - 24 * 60 * 60_000).toISOString())]), el = e1 ?? e2;
@@ -364,6 +394,7 @@ Deno.serve(async (req) => {
     if ((noDia ?? 0) > limite.max * DIA_VEZES) return json({ error: "Já se fizeram muitos desenhos hoje. Tenta outra vez amanhã." }, 429);
 
     return aosPoucos(h, async (sinal) => {
+      if (partes) return await gerarPartes(p, partes, ed.nome, chave, sinal);
       const { r, modelo } = await gerar(p, ed.nome, chave, sinal);
       if (p.fase === "planta" && (!r.e_um_espaco || !(r.pisos as { salas: unknown[] }[]).some((x) => x.salas.length))) return { error: "Nestas imagens não se percebe um espaço. Experimenta com fotografias mais abertas, uma por sala, ou com uma planta." };
       return { modelo, ...r };

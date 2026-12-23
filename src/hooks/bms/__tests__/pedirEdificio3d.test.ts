@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-type Corpo = { fase: string; guardar?: boolean; imagens: { dados: string }[]; plano?: { salas: { chave: string }[] } };
+type Corpo = { fase: string; guardar?: boolean; partes?: string[]; imagens: { dados: string }[]; plano?: { salas: { chave: string }[] } };
 const pedidos: Corpo[] = [];
 let responder: (c: Corpo) => unknown = () => ({});
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke: async (_n: string, { body }: { body: Corpo }) => {
@@ -54,6 +54,39 @@ describe("pedir o 3D em duas voltas", () => {
     expect(lido.pisos[0]!.salas.map((s) => s.vista)).toEqual([true, false]);
     responder = (c) => (c.fase === "planta" ? planta([sala("a", 0, 12, [1, 2]), sala("b", 12, 12, [3])]) : c.plano!.salas[0]!.chave === "b" ? { error: "Não aceitou.", deVez: true } : coisas(c));
     expect((await pedir()).lido).toEqual(lido);
+  });
+  describe("a sala maior em duas partes", () => {
+    const nove = [1, 2, 3, 4, 5, 6, 7, 8, 9], duas = () => pedirDesenho({ edificioId: "e", imagens: imagens(9), notas: "", duas: true });
+    const coisa = (c: Corpo, nome: string, onde: string) => ({ ...pormenor(c), coisas: [{ sala: "a", nome, modelo: "secretaria", uso: "mesa", cor: "", pecas: [], lugares: [onde], quantos: 1 }] });
+    const parte = (c: Corpo, k: string) => ({ parte: k, ...coisa(c, k === "fixo" ? "Balcão" : "Mesa", k === "fixo" ? "3 2 baixo" : "8 4 baixo") });
+    const com = (f: (c: Corpo) => unknown) => { responder = (c) => (c.fase === "planta" ? planta([sala("a", 0, 12, nove), sala("b", 12, 3, [1])]) : c.plano!.salas[0]!.chave === "a" ? f(c) : pormenor(c)); };
+    it("vai num pedido só e junta-se; as salas pequenas vão inteiras", async () => {
+      com((c) => ({ fase: "detalhe", partes: c.partes!.map((k) => parte(c, k)) }));
+      const { lido } = await duas();
+      expect(detalhes().map((p) => p.partes)).toEqual([["fixo", "movel"], undefined]); expect(lido.pisos[0]!.moveis).toHaveLength(2); expect(lido.avisos).toEqual([]);
+    });
+    it("se falha uma, pede-se outra vez só essa; se falha de vez, fica a outra e diz-se", async () => {
+      let n = 0;
+      com((c) => ({ fase: "detalhe", partes: c.partes!.map((k) => (k === "movel" && !n++ ? { parte: k, error: "Demorou demais." } : parte(c, k))) }));
+      const { lido } = await duas();
+      expect(detalhes().flatMap((p) => (p.partes ? [p.partes] : []))).toEqual([["fixo", "movel"], ["movel"]]); expect(lido.pisos[0]!.moveis).toHaveLength(2); expect(lido.avisos).toEqual([]);
+      pedidos.length = 0; com((c) => (c.partes!.length > 1 ? { fase: "detalhe", partes: [parte(c, "fixo"), { parte: "movel", error: "Demorou demais." }] } : { error: "Demorou demais." }));
+      const outra = (await duas()).lido;
+      expect(outra.pisos[0]!.moveis).toHaveLength(1); expect(outra.avisos!.join()).toMatch(/faltam as mesas.*Demorou demais/);
+    });
+    it("falham as duas: repete-se só a que pode correr melhor, e uma sala em L com coisas a mais parte-se", async () => {
+      com((c) => ({ fase: "detalhe", partes: c.partes!.map((k) => (k === "fixo" ? { parte: k, error: "Há coisas a mais.", deVez: true, motivo: "grande" } : c.partes!.length > 1 ? { parte: k, error: "Caiu." } : parte(c, k))) }));
+      const { lido } = await duas();
+      expect(detalhes().flatMap((p) => (p.partes ? [p.partes] : []))).toEqual([["fixo", "movel"], ["movel"]]); expect(lido.pisos[0]!.moveis).toHaveLength(1); expect(lido.avisos!.join()).toMatch(/faltam as paredes.*coisas a mais/);
+      pedidos.length = 0; const emL = [{ ...sala("a", 0, 5, nove), nome: "Sala" }, { ...sala("b", 5, 4, nove), nome: "Sala" }];
+      responder = (c) => (c.fase === "planta" ? planta(emL) : c.partes ? { fase: "detalhe", partes: c.partes.map((k) => ({ parte: k, error: "Há coisas a mais.", deVez: true, motivo: "grande" })) } : pormenor(c));
+      expect((await duas()).lido.avisos).toEqual([]); expect(detalhes().map((p) => p.plano!.salas.length)).toEqual([2, 1, 1]);
+    });
+    it("a função antiga devolve a sala inteira e serve; sem se ligar, nada muda", async () => {
+      com((c) => coisa(c, "Mesa", "3 2 baixo"));
+      expect((await duas()).lido.avisos).toEqual([]); expect(detalhes()).toHaveLength(2);
+      pedidos.length = 0; await pedir(9); expect(detalhes().every((p) => !p.partes)).toBe(true);
+    });
   });
   it("uma sala só não guarda nada: guardar custa mais do que ler uma vez", async () => {
     responder = (c) => (c.fase === "planta" ? planta([sala("a", 0, 12, [1])]) : pormenor(c));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { modeloPorId } from "../tresd/catalogo";
-import { MAX_IMAGENS_DETALHE, MAX_TRABALHOS, juntarDetalhe, lerDetalhe, lerLugar, lerPecaEscrita, partir, planoDe, textoDasSalas, trabalhos } from "./regrasDetalhe";
+import { MAX_IMAGENS_DETALHE, MAX_TRABALHOS, juntarDetalhe, juntarPartes, lerDetalhe, paraDuasPartes, lerLugar, lerPecaEscrita, partir, planoDe, textoDasSalas, trabalhos } from "./regrasDetalhe";
 import { montarEdificio, type EdificioLido, type SalaLida } from "./regrasGerado";
 
 const sala = (chave: string, x: number, z: number, larg: number, prof: number, imagens: number[], extra: Partial<SalaLida> = {}): SalaLida => ({ chave, nome: chave, tipo: "loja", x, z, larg, prof, certeza: "alta", imagens, ...extra }) as SalaLida;
@@ -35,6 +35,33 @@ describe("que salas se veem juntas", () => {
     expect(textoDasSalas([{ nome: "Sala" }, { nome: "Balcão" }, { nome: "Copa" }])).toBe("«Sala», «Balcão» e «Copa»");
     const l = edificio([sala("a", 0, 0, 6, 6, [1]), sala("b", 6, 0, 9, 9, [2])]);
     expect(planoDe({ nivel: 0, salas: [l.pisos[0]!.salas[1]!], imagens: [1] }, l.pisos[0]!).portas).toEqual([]);
+  });
+});
+
+describe("uma sala grande vista em duas partes", () => {
+  const nove = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  it("só as grandes, sozinhas e com muitas imagens, e nunca mais de duas", () => {
+    const t = trabalhos(edificio([sala("a", 0, 0, 9, 6, nove), sala("b", 9, 0, 8, 6, nove), sala("c", 0, 6, 8, 6, nove), sala("d", 9, 6, 10, 6, [1, 2]), sala("e", 19, 0, 3, 3, nove)]), 9);
+    expect([...paraDuasPartes(t)].map((g) => g.salas[0]!.chave)).toEqual(["a", "b"]);
+  });
+  const mesa = { sala: "a", nome: "Mesa redonda", ...FORMA, modelo: "mesa_bistro", uso: "mesa" }, cadeira = (lugares: string[]) => ({ sala: "a", nome: "Cadeira azul", ...FORMA, modelo: "cadeira_bistro", uso: "assento", lugares });
+  const balcao = { sala: "a", nome: "Balcão", ...FORMA, uso: "encostado", pecas: ["caixa 0 0 0 3 1.1 0.6 #5a3b28"], lugares: ["3 0.4 baixo"] };
+  it("junta as duas; o que as duas puseram fica uma vez, e duas cadeiras juntas continuam duas", () => {
+    const fixo = detalhe([balcao, cadeira(["2 2 baixo"])], { salas: [{ chave: "a", chao: "madeira", chao_cor: "", paredes: [] }] });
+    const movel = detalhe([{ ...mesa, lugares: ["2 3 baixo"] }, cadeira(["2.1 2.1 baixo", "2.3 2.3 baixo"]), { ...balcao, nome: "Balcão de madeira", lugares: ["3.4 0.5 baixo"] }]);
+    const d = juntarPartes({ fixo, movel })!;
+    expect(d.coisas.map((c) => [c.nome, c.lugares.length])).toEqual([["Balcão", 1], ["Cadeira azul", 1], ["Mesa redonda", 1], ["Cadeira azul", 1]]);
+    expect(d.salas[0]!.chao).toBe("madeira"); expect(d.falta).toBeUndefined();
+    // uma planta pequena no balcão não apaga a grande que está no chão ao lado, e o código da sala não conta
+    const planta = (sala: string, nome: string, modelo: string) => detalhe([{ sala, nome, ...FORMA, modelo, uso: "solto", lugares: ["3 1 baixo"] }]);
+    expect(juntarPartes({ fixo: planta("a", "Planta", "planta_pequena"), movel: planta("a", "Planta grande", "palmeira") })!.coisas).toHaveLength(2);
+    expect(juntarPartes({ fixo: planta("a", "Planta", "planta"), movel: planta("", "Planta verde", "planta") })!.coisas).toHaveLength(1);
+  });
+  it("se só veio uma parte, usa-se e diz-se o que falta", () => {
+    const l = edificio([sala("a", 0, 0, 9, 6, nove)]), t = trabalhos(l, 9)[0]!, d = juntarPartes({ fixo: detalhe([balcao]) });
+    const r = juntarDetalhe(l, [{ trabalho: t, detalhe: d, porque: "Demorou demais." }]);
+    expect(r.avisos!.join()).toContain("faltam as mesas, as cadeiras"); expect(r.avisos!.join()).toContain("Demorou demais."); expect(r.pisos[0]!.salas[0]!.vista).toBe(true);
+    expect(juntarPartes({})).toBeNull();
   });
 });
 
