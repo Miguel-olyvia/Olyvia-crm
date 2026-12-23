@@ -1,10 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { avisoDaEtapa, escolherParaDesenho, etapaDoLevantamento, instanteEmLisboa, passoDoNegocio, seguinteDaEtapa } from "./regrasVias";
+import { avisoDaEtapa, escolherParaDesenho, etapaDoLevantamento, instanteEmLisboa, passoDoNegocio, seguinteDaEtapa, visitaAoMesmoTempo } from "./regrasVias";
 import type { Negocio } from "@/lib/bms/tipos";
 
 const HOJE = "2026-12-22", AGORA = Date.parse("2026-12-22T10:00:00Z");
 const n = (x: Partial<Negocio> = {}) => ({ fase: "orcamento", edificio_id: null, ...x }) as Negocio;
 const dia = (d: string) => d.slice(8);
+
+it("quem já tem outra visita a menos de uma hora não está livre", () => {
+  const v = (id: string, visita_em: string, x: Partial<Negocio> = {}) => n({ id, levantamento_via: "visita", visita_quem: "Ana Silva", visita_em, ...x });
+  const ver = (l: Negocio[]) => visitaAoMesmoTempo(l, "eu", "Ana Silva", "2026-12-23T10:00:00Z")?.id;
+  expect(ver([v("a", "2026-12-23T10:30:00Z")])).toBe("a");
+  expect(ver([v("a", "2026-12-23T11:00:00Z"), v("eu", "2026-12-23T10:00:00Z"), v("b", "2026-12-23T10:00:00Z", { visita_quem: "Rui" }), v("c", "2026-12-23T10:00:00Z", { fase: "perdido" })])).toBeUndefined();
+});
 
 describe("em que ponto está o levantamento", () => {
   it("só existe entre a chamada e o orçamento", () => {
@@ -41,8 +48,8 @@ describe("o que se vê no cartão", () => {
     expect(avisoDaEtapa("visita", a, HOJE, dia)).toMatchObject({ texto: "Visita a 23 às 10:30", urgente: false });
     expect(avisoDaEtapa("visita", h, HOJE, dia)).toMatchObject({ texto: "Visita hoje às 10:30", urgente: true });
     expect(avisoDaEtapa("visita", o, HOJE, dia)).toMatchObject({ texto: "A visita era a 20", urgente: true });
-    expect(seguinteDaEtapa("visita", a, HOJE).rotulo).toBe("Ver a visita");
-    expect(seguinteDaEtapa("visita", h, HOJE).rotulo).toBe("Começar a visita");
+    expect(seguinteDaEtapa("visita", a, HOJE).rotulo).toBe("Ver visita");
+    expect(seguinteDaEtapa("visita", h, HOJE).rotulo).toBe("Começar visita");
   });
   it("ao fim de três dias sem resposta do cliente, pede ação", () => {
     expect(avisoDaEtapa("com_cliente", n({ levantamento_pedido_em: "2026-12-21T10:00:00Z" }), HOJE, dia)?.urgente).toBe(false);

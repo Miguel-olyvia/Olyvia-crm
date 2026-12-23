@@ -1,27 +1,29 @@
 // O levantamento por duas vias: escolher (visita ou o cliente mostra), marcar a visita, dar o acesso ao cliente e confirmar o que ele
 // enviou. Regras em regrasVias.ts; o que se escreve do lado do cliente está em portal/LevantamentoCliente.tsx.
 import { useMemo, useState } from "react";
-import { CalendarClock, Check, ClipboardList, Footprints, MapPin, MessageCircleQuestion, Phone, Smartphone, Sparkles } from "lucide-react";
+import { CalendarClock, Check, ClipboardList, Footprints, MapPin, MessageCircleQuestion, Phone, Search, Smartphone, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { mensagemErro, useAtivos, useClientes, useEdificio, useGravarNegocio } from "@/hooks/bms/useBms";
+import { mensagemErro, useAtivos, useClientes, useEdificio, useGravarNegocio, useNegocios } from "@/hooks/bms/useBms";
 import { useMedidas } from "@/hooks/bms/useLevantamentoBms";
 import { useLigacaoDoPortal } from "@/hooks/bms/useLigacaoPortalBms";
+import { useQuemPode } from "@/hooks/bms/useOrdensBms";
 import { imagensParaDesenho, useEnvios, usePedirAoCliente, useVerEnvios } from "@/hooks/bms/useViasBms";
 import { NOME_TIPO_EDIFICIO, ouNulo, type Negocio } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { Predio } from "../Predio";
 import { JanelaForm } from "../contratos/JanelaForm";
 import { dataPorExtenso, hoje } from "../contratos/regrasContratos";
-import { BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Campo, CARTAO, Carregando, ErroLeitura, Etiqueta, Pastilhas, TOM } from "../pecas";
+import { LinhaTecnico } from "../ordens/LinhaTecnico";
+import { BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Campo, CARTAO, Carregando, Chip, ErroLeitura, Etiqueta, Pastilhas, TOM } from "../pecas";
 import { PartilharLigacao } from "../portal/LigacaoDoPortal";
 import { clienteComONome } from "../regrasFluxo";
-import { diaLisboa } from "../tarefas/regrasTarefas";
+import { diaLisboa, normalizar } from "../tarefas/regrasTarefas";
 import { Caminho, useDesenho } from "./JanelaLevantamento";
 import { TEXTO_FALTA, metros, oQueFalta, resumoMedidas } from "./regrasLevantamento";
 import { diaUtilDaquiA, ligacaoDoPortal, telefoneLimpo } from "./regrasPercurso";
-import { horaDaVisita, instanteEmLisboa } from "./regrasVias";
+import { horaDaVisita, instanteEmLisboa, visitaAoMesmoTempo } from "./regrasVias";
 
 const figura = (n: Negocio) => <Predio semente={n.id} humor="feliz" className="h-14" />;
 const NADA = () => undefined;
@@ -41,21 +43,10 @@ export function JanelaVia({ negocio: n, fechar, visita, cliente, agora }: { nego
 // ---------------------------------------------------------------------------------------------------------------- a visita
 const HORAS = ["09:30", "11:00", "14:30", "16:00"].map((h) => ({ id: h, nome: h }));
 export function JanelaVisita({ negocio: n, fechar, comecar, cliente }: { negocio: Negocio; fechar: () => void; comecar: () => void; cliente: () => void }) {
-  const gravar = useGravarNegocio(), marcada = n.levantamento_via === "visita" ? n.visita_em ?? null : null, edificio = useEdificio(n.edificio_id ?? undefined);
-  const [mudar, setMudar] = useState(!marcada), [dia, setDia] = useState(() => (marcada ? diaLisboa(marcada) : diaUtilDaquiA(hoje(), 1))), [hora, setHora] = useState(() => (marcada ? horaDaVisita(marcada) : "09:30"));
-  const [quem, setQuem] = useState(n.visita_quem ?? ""), [onde, setOnde] = useState<string | null>(null), [erro, setErro] = useState<string | null>(null);
-  const morada = onde ?? n.visita_onde ?? edificio.data?.morada ?? "", tel = telefoneLimpo(n.contacto_telefone);
-  const dias = [{ id: diaUtilDaquiA(hoje(), 1), nome: "Amanhã" }, { id: diaUtilDaquiA(hoje(), 3), nome: "3 dias" }, { id: diaUtilDaquiA(hoje(), 7), nome: "Uma semana" }].filter((d, i, l) => l.findIndex((x) => x.id === d.id) === i);
-
-  function submeter() {
-    const quando = instanteEmLisboa(dia, hora), problema = !quando ? "Escolhe o dia e a hora." : dia < hoje() ? "Esse dia já passou." : !quem.trim() ? "Escreve quem vai." : null;
-    setErro(problema);
-    if (problema) return;
-    // os dados da outra via saem daqui: com a visita marcada, já não se espera pelo cliente
-    gravar.mutate({ id: n.id, calado: true, dados: { levantamento_via: "visita", visita_em: quando, visita_quem: quem.trim(), visita_onde: ouNulo(morada), levantamento_enviado_em: null, levantamento_validado_em: null } }, { onSuccess: fechar, onError: (e) => setErro(mensagemErro(e)) });
-  }
-
-  if (!mudar && marcada) return (
+  const marcada = n.levantamento_via === "visita" ? n.visita_em ?? null : null, edificio = useEdificio(n.edificio_id ?? undefined), [mudar, setMudar] = useState(false);
+  const morada = n.visita_onde ?? edificio.data?.morada ?? "", tel = telefoneLimpo(n.contacto_telefone);
+  if (!marcada || mudar) return <MarcarVisita negocio={n} marcada={marcada} morada={morada} fechar={marcada ? () => setMudar(false) : fechar} feito={fechar} />;
+  return (
     <JanelaForm semGravar titulo="Visita ao local" etiqueta={n.titulo} figura={figura(n)} erro={null} aGravar={false} aoSubmeter={NADA} fechar={fechar}>
       <div className={cn("flex items-center gap-4 rounded-[1.75rem] px-5 py-5", TOM.menta)}>
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-card"><CalendarClock className="h-6 w-6" aria-hidden="true" /></span>
@@ -72,8 +63,36 @@ export function JanelaVisita({ negocio: n, fechar, comecar, cliente }: { negocio
       </div>
     </JanelaForm>
   );
+}
+
+const A_VISTA = 4;
+function MarcarVisita({ negocio: n, marcada, morada: sabida, fechar, feito }: { negocio: Negocio; marcada: string | null; morada: string; fechar: () => void; feito: () => void }) {
+  const gravar = useGravarNegocio(), outros = useNegocios();
+  const [dia, setDia] = useState(() => (marcada ? diaLisboa(marcada) : diaUtilDaquiA(hoje(), 1))), [hora, setHora] = useState(() => (marcada ? horaDaVisita(marcada) : "09:30"));
+  // `pessoa`: quem se tocou na lista. `outra`: escreve-se o nome de alguém que não está nela (um comercial, por exemplo)
+  const [pessoa, setPessoa] = useState<string | null>(null), [outra, setOutra] = useState<boolean | null>(null), [nome, setNome] = useState(n.visita_quem ?? "");
+  const [todos, setTodos] = useState(false), [texto, setTexto] = useState(""), [onde, setOnde] = useState<string | null>(null), [erro, setErro] = useState<string | null>(null);
+  const morada = onde ?? sabida, quando = instanteEmLisboa(dia, hora), inicio = quando ?? instanteEmLisboa(hoje(), "09:30")!;
+  const dias = [{ id: diaUtilDaquiA(hoje(), 1), nome: "Amanhã" }, { id: diaUtilDaquiA(hoje(), 3), nome: "3 dias" }, { id: diaUtilDaquiA(hoje(), 7), nome: "Uma semana" }].filter((d, i, l) => l.findIndex((x) => x.id === d.id) === i);
+
+  const quem = useQuemPode({ id: "visita", edificio_id: n.edificio_id ?? "", servico: n.servicos[0] ?? "limpeza", especialidade: null, tecnico_pessoa_id: null, inicio_previsto: inicio, duracao_min: 60 });
+  const lista = [...quem.lista.internos, ...quem.lista.subcontratados].map((a) => ({ a, visita: visitaAoMesmoTempo(outros.data ?? [], n.id, a.tecnico.nome, inicio) })).map((x) => ({ ...x, pode: x.a.podeEscolher && !x.visita })).sort((x, y) => Number(y.pode) - Number(x.pode));
+  const lido = !quem.aLer && !quem.erro, daLista = lista.find((x) => (pessoa ? x.a.tecnico.pessoa_id === pessoa : x.a.tecnico.nome === n.visita_quem));
+  const escreve = outra ?? (lido && (quem.semTecnicos || (!!n.visita_quem && !daLista))), vai = escreve ? undefined : daLista;
+  const procura = normalizar(texto), achados = procura ? lista.filter((x) => normalizar(x.a.tecnico.nome).includes(procura)) : lista;
+  // quem está escolhido vê-se sempre, mesmo que a lista esteja encolhida
+  const aVer = todos ? achados : lista.filter((x, i) => i < A_VISTA || x === vai);
+
+  function submeter() {
+    const problema = !quando ? "Escolhe o dia e a hora." : dia < hoje() ? "Esse dia já passou." : escreve ? (nome.trim() ? null : "Escreve quem vai.") : quem.aLer ? "Ainda se está a ver quem está livre. Espera um instante." : !vai ? "Escolhe quem vai." : !vai.pode ? `${vai.a.tecnico.nome} não pode a essa hora. Escolhe outra pessoa ou muda a hora.` : null;
+    setErro(problema);
+    if (problema) return;
+    // os dados da outra via saem daqui: com a visita marcada, já não se espera pelo cliente
+    gravar.mutate({ id: n.id, calado: true, dados: { levantamento_via: "visita", visita_em: quando, visita_quem: vai ? vai.a.tecnico.nome : nome.trim(), visita_onde: ouNulo(morada), levantamento_enviado_em: null, levantamento_validado_em: null } }, { onSuccess: feito, onError: (e) => setErro(mensagemErro(e)) });
+  }
+
   return (
-    <JanelaForm titulo={marcada ? "Mudar a visita" : "Marcar a visita"} etiqueta={n.titulo} descricao="Combina o dia com o cliente. No local, filmas e vais fazendo a lista." figura={figura(n)} erro={erro} aGravar={gravar.isPending} aoSubmeter={submeter} fechar={marcada ? () => setMudar(false) : fechar} gravarRotulo="Marcar">
+    <JanelaForm titulo={marcada ? "Mudar a visita" : "Marcar a visita"} etiqueta={n.titulo} descricao="Combina o dia com o cliente. No local, filmas e vais fazendo a lista." figura={figura(n)} erro={erro} aGravar={gravar.isPending} aoSubmeter={submeter} fechar={fechar} gravarRotulo="Marcar">
       <div className="space-y-2">
         <Etiqueta className="pl-1 text-sm text-foreground">Dia</Etiqueta>
         <Pastilhas rotulo="Dia" valor={dia} opcoes={dias} aoMudar={setDia} className="w-full" />
@@ -84,10 +103,35 @@ export function JanelaVisita({ negocio: n, fechar, comecar, cliente }: { negocio
         <Pastilhas rotulo="Hora" valor={hora} opcoes={HORAS} aoMudar={setHora} className="w-full" />
         <Input type="time" aria-label="Outra hora" value={hora} onChange={(e) => setHora(e.target.value)} className="h-11" />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Campo id="vs-quem" rotulo="Quem vai"><Input id="vs-quem" value={quem} maxLength={200} onChange={(e) => setQuem(e.target.value)} className="h-11" /></Campo>
-        <Campo id="vs-onde" rotulo="Morada"><Input id="vs-onde" value={morada} maxLength={500} onChange={(e) => setOnde(e.target.value)} className="h-11" /></Campo>
+      <div className="space-y-2">
+        <Etiqueta className="pl-1 text-sm text-foreground">Quem vai</Etiqueta>
+        {escreve ? (
+          <>
+            <Input id="vs-quem" aria-label="Quem vai" value={nome} maxLength={200} placeholder="Nome de quem vai" onChange={(e) => setNome(e.target.value)} className="h-11" />
+            {quem.semTecnicos ? <p className="px-1 text-sm text-muted-foreground">Ainda não há técnicos registados.</p> : <BotaoLigeiro type="button" onClick={() => setOutra(false)}>Escolher um técnico</BotaoLigeiro>}
+          </>
+        ) : quem.aLer ? <Carregando texto="A ver quem está livre…" /> : (
+          <>
+            {quem.erro ? <ErroLeitura erro={quem.erro} /> : null}
+            {todos && lista.length > 8 ? (
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Input type="search" aria-label="Procurar técnico" placeholder="Procurar pelo nome" value={texto} onChange={(e) => setTexto(e.target.value)} className="h-11 pl-10" />
+              </div>
+            ) : null}
+            <div role="radiogroup" aria-label="Quem vai" className="space-y-2">
+              {aVer.map((x) => <LinhaTecnico key={x.a.tecnico.pessoa_id} a={x.a} pode={x.pode} outraArea={false} escolhido={x === vai} escolher={() => { setPessoa(x.a.tecnico.pessoa_id); setErro(null); }} estado={x.visita ? <Chip tom="alerta">Visita às {horaDaVisita(x.visita.visita_em!)}</Chip> : undefined} />)}
+            </div>
+            {procura && !achados.length ? <p role="status" className="px-1 text-sm text-muted-foreground">Não há ninguém com esse nome.</p> : null}
+            <div className="flex flex-wrap gap-1">
+              {!todos && lista.length > aVer.length ? <BotaoLigeiro type="button" onClick={() => setTodos(true)}>Ver os {lista.length}</BotaoLigeiro> : null}
+              <BotaoLigeiro type="button" onClick={() => { setOutra(true); if (daLista) setNome(""); }}>Outra pessoa</BotaoLigeiro>
+            </div>
+            {quem.erroAusencias ? <p role="alert" className="px-1 text-sm text-muted-foreground">Não foi possível ver as ausências. Confirma com a pessoa.</p> : null}
+          </>
+        )}
       </div>
+      <Campo id="vs-onde" rotulo="Morada"><Input id="vs-onde" value={morada} maxLength={500} onChange={(e) => setOnde(e.target.value)} className="h-11" /></Campo>
     </JanelaForm>
   );
 }

@@ -11,7 +11,7 @@ export type PassoVenda = "ligar" | "levantamento" | "orcamento" | "proposta" | "
 export const PASSOS_VENDA: readonly { id: PassoVenda; nome: string; dica: string; fases: readonly FaseNegocio[]; entrada: FaseNegocio }[] = [
   { id: "ligar", nome: "Ligar", dica: "Novas e a retomar", fases: ["lead", "qualificacao"], entrada: "lead" },
   // sem fase própria na base: é um negócio em orçamento a que ainda falta o levantamento (percurso/regrasVias.ts)
-  { id: "levantamento", nome: "Levantamento", dica: "Visita ou o cliente mostra", fases: [], entrada: "orcamento" },
+  { id: "levantamento", nome: "Levantamento", dica: "Ver o que lá há", fases: [], entrada: "orcamento" },
   { id: "orcamento", nome: "Orçamento", dica: "Já se sabe o que há", fases: ["orcamento"], entrada: "orcamento" },
   { id: "proposta", nome: "Proposta", dica: "O cliente está a ver", fases: ["proposta"], entrada: "proposta" },
   { id: "contrato", nome: "Contrato", dica: "Assinar e pagar", fases: ["contrato", "levantamento"], entrada: "contrato" },
@@ -61,10 +61,10 @@ export function seguinteDoNegocio(n: Pick<Negocio, "fase" | "cliente_id" | "prox
     case "perdido":
       return horaDeVoltar(n, hoje) ? { tipo: "ligar", rotulo: "Voltar a falar" } : null;
     case "orcamento":
-      return { tipo: "orcamento", rotulo: s?.proposta === "ajuste" ? "Ajustar a proposta" : s ? "Fazer outro orçamento" : "Fazer orçamento" };
+      return { tipo: "orcamento", rotulo: s?.proposta === "ajuste" ? "Ajustar proposta" : s ? "Novo orçamento" : "Fazer orçamento" };
     case "proposta":
       if (s?.proposta !== "enviada") return { tipo: "orcamento", rotulo: "Fazer orçamento" };
-      return s.validade < hoje ? { tipo: "orcamento", rotulo: "Renovar a proposta" } : porLembrar(n, s, hoje) ? { tipo: "lembrar", rotulo: "Lembrar" } : { tipo: "partilhar", rotulo: "Enviar ao cliente" };
+      return s.validade < hoje ? { tipo: "orcamento", rotulo: "Renovar proposta" } : porLembrar(n, s, hoje) ? { tipo: "lembrar", rotulo: "Lembrar" } : { tipo: "partilhar", rotulo: "Enviar ao cliente" };
     case "contrato":
     case "levantamento":
       if (s?.contrato === "por_assinar") return porLembrar(n, s, hoje) ? { tipo: "lembrar", rotulo: "Lembrar" } : { tipo: "partilhar", rotulo: "Pedir assinatura" };
@@ -99,7 +99,7 @@ export function avisoDoNegocio(n: Pick<Negocio, "fase" | "chamadas" | "ultima_ch
     return n.perdido_motivo ? { texto: [NOME_MOTIVO[n.perdido_motivo], n.proximo_contacto ? `voltar a falar a ${dia(n.proximo_contacto)}` : null].filter(Boolean).join(", "), tom: "neutro", urgente: false } : null;
   }
   if (n.fase === "orcamento" && n.renova_contrato_id && !s) return { texto: "Renovação da avença", tom: "azul", urgente: true };
-  if (n.fase === "orcamento" && n.origem === "edificio" && !s) return { texto: "Equipamentos novos no 3D", tom: "azul", urgente: true };
+  if (n.fase === "orcamento" && n.origem === "edificio" && !s) return { texto: "Equipamentos novos", tom: "azul", urgente: true };
   if (!s) return null;
   if (n.fase === "orcamento" && s.proposta === "recusada") return { texto: s.motivoRecusa ? `Não aceitou: ${s.motivoRecusa}` : "Não aceitou a anterior", tom: "aviso", urgente: true };
   if (n.fase === "orcamento" && s.proposta === "ajuste") return { texto: s.pedidoAjuste ? `Pediu um ajuste: ${s.pedidoAjuste}` : "Pediu um ajuste", tom: "azul", urgente: true };
