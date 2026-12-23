@@ -30,8 +30,8 @@ function Pagina({ codigo }: { codigo: string | null }) {
     queryKey: chave,
     enabled: !!codigo,
     retry: (n, e) => !recusada(e) && n < 2,
-    // enquanto espera pela BMG Services, a página muda sozinha quando o pagamento é confirmado ou chega uma proposta nova
-    refetchInterval: (x) => (x.state.data && ["a_confirmar", "em_revisao", "terminado"].includes(etapaDoPercurso(x.state.data)) ? 30_000 : false),
+    // enquanto espera pela BMG Services, a página muda sozinha quando chega uma proposta nova, a BMG assina ou o pagamento é confirmado
+    refetchInterval: (x) => (x.state.data && ["a_confirmar", "em_revisao", "terminado", "a_ajustar", "falta_bmg"].includes(etapaDoPercurso(x.state.data)) ? 30_000 : false),
     queryFn: () => lerBms<Percurso>(dbBms.rpc("bmg_beta_percurso_ver", { p_codigo: codigo })),
   });
   const agir = useMutation({

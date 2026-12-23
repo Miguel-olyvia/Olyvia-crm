@@ -4,15 +4,18 @@ import { useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEscopoBms } from "@/hooks/bms/useBms";
 import { CHAVE_BMS, dbBms, lerBms, useEscreverBms } from "@/hooks/bms/useOperacao";
-import { faltaSqlDoPercurso, type Percurso, type PropostaAnterior, type orcamentoParaBase } from "@/components/bms/percurso/regrasPercurso";
+import { faltaSqlDoPercurso, type ConteudoContrato, type Percurso, type PropostaAnterior, type orcamentoParaBase } from "@/components/bms/percurso/regrasPercurso";
 
 /** Onde vai a venda de um negócio, para o cartão do Pipeline. */
 export interface SituacaoVenda {
   propostaId: string;
-  proposta: "enviada" | "aceite" | "recusada";
+  proposta: "enviada" | "ajuste" | "aceite" | "recusada";
   validade: string;
   motivoRecusa: string | null;
+  /** O que o cliente pediu para mudar, enquanto a proposta nova não segue. */
+  pedidoAjuste: string | null;
   contrato: string | null;
+  contratoId: string | null;
   fatura: { id: string; total: number; vencimento: string; estado: string; avisadoEm: string | null } | null;
 }
 interface LinhaP { id: string; negocio_id: string; estado: SituacaoVenda["proposta"]; validade: string; motivo_recusa: string | null }
@@ -46,6 +49,9 @@ export function useSituacoesVenda() {
           lerBms<LinhaC[]>(dbBms.from("bmg_beta_contratos").select("id, proposta_id, estado").eq("organization_id", org).not("proposta_id", "is", null).is("deleted_at", null).limit(2000)),
           lerBms<LinhaF[]>(dbBms.from("bmg_beta_faturas").select("id, contrato_id, total, vencimento, estado, pagamento_avisado_em").eq("organization_id", org).neq("estado", "anulada").order("periodo_inicio", { ascending: false }).limit(2000)),
         ]);
+        // só há ajustes numa base que já os tem: lê-se o texto deles à parte, para as outras continuarem a abrir
+        const comAjuste = ps.some((p) => p.estado === "ajuste");
+        const ajustes = new Map((comAjuste ? await lerBms<{ id: string; ajuste_pedido: string | null }[]>(dbBms.from("bmg_beta_propostas").select("id, ajuste_pedido").eq("organization_id", org).eq("estado", "ajuste")) : []).map((x) => [x.id, x.ajuste_pedido]));
         const contrato = new Map(cs.map((c) => [c.proposta_id, c]));
         const fatura = new Map(fs.map((f) => [f.contrato_id, f])); // a primeira do contrato: vêm da mais recente para a mais antiga
         return {
@@ -54,7 +60,7 @@ export function useSituacoesVenda() {
             const c = contrato.get(p.id);
             const f = c ? fatura.get(c.id) : undefined;
             return {
-              negocioId: p.negocio_id, propostaId: p.id, proposta: p.estado, validade: p.validade, motivoRecusa: p.motivo_recusa, contrato: c?.estado ?? null,
+              negocioId: p.negocio_id, propostaId: p.id, proposta: p.estado, validade: p.validade, motivoRecusa: p.motivo_recusa, pedidoAjuste: ajustes.get(p.id) ?? null, contrato: c?.estado ?? null, contratoId: c?.id ?? null,
               fatura: f ? { id: f.id, total: Number(f.total), vencimento: f.vencimento, estado: f.estado, avisadoEm: f.pagamento_avisado_em } : null,
             };
           }),
@@ -112,13 +118,26 @@ export function useCriarLigacao() {
   return useEscreverBms<string, string>((propostaId) => lerBms<string>(dbBms.rpc("bmg_beta_proposta_link", { p_proposta: propostaId })), null);
 }
 
-export type AcaoPercurso = { acao: "aceitar" | "recusar" | "assinar" | "avisar_pagamento"; nome?: string; motivo?: string };
+export type AcaoPercurso = { acao: "aceitar" | "ajustar" | "recusar" | "assinar" | "avisar_pagamento"; nome?: string; motivo?: string };
 /** A equipa responde a ver o portal como o cliente: fica marcado como pré-visualização. */
 export function useAgirPercurso(propostaId: string) {
   return useEscreverBms<AcaoPercurso, Percurso>(
     (v) => lerBms<Percurso>(dbBms.rpc("bmg_beta_percurso_agir", { p_acao: v.acao, p_proposta: propostaId, p_nome: v.nome ?? null, p_motivo: v.motivo ?? null })),
     null,
   );
+}
+
+/** O contrato tal como o cliente o assinou, para a BMG Services o ler antes de assinar também. */
+export function useContratoAssinado(id: string) {
+  const { org } = useEscopoBms();
+  return useQuery({
+    queryKey: [CHAVE_BMS, org, "percursos", "contrato", id],
+    queryFn: () => lerBms<{ conteudo: ConteudoContrato; assinado_em: string; assinado_nome: string; assinado_pre_visualizacao: boolean }>(dbBms.from("bmg_beta_contratos").select("conteudo, assinado_em, assinado_nome, assinado_pre_visualizacao").eq("id", id).single()),
+  });
+}
+/** A segunda assinatura. O nome é o de quem tem a sessão aberta: escreve-o a base. Só aqui nasce o valor a pagar. */
+export function useAssinarPelaBmg() {
+  return useEscreverBms<string, string>((contratoId) => lerBms<string>(dbBms.rpc("bmg_beta_contrato_assinar", { p_contrato: contratoId })), "Assinado. O cliente já pode pagar");
 }
 
 export function useConfirmarPagamento() {

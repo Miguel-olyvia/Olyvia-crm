@@ -1,6 +1,7 @@
 // BMG Services, o Mundo: o motor. Uma só cena para tudo: ver o edifício, entrar num andar, construir. Não usa React; quem o usa
 // diz-lhe o que há (a planta, os equipamentos, a hora, o que está na mão) e ele trata de o mostrar com movimento.
 import * as THREE from "three";
+import { modeloPorId } from "../../tresd/catalogo";
 import type { IdCorObjeto } from "../../tresd/regrasVariantes";
 import { pegadaDaLigacao, type Construcao, type Ocupante, type PisoC, type Raio, type Ret, type Rot } from "../../tresd/regrasConstrucao";
 import { ANDAR, malhasDoAndar } from "./edificio";
@@ -9,6 +10,7 @@ import { Gente } from "./gente";
 import { Imagem, type Qualidade } from "./imagem";
 import { ambienteDaHora, type Ambiente } from "./luz";
 import { materialMaquete, materialPeca, materialSombra, novosUniformes, novosUniformesAndar, type UniformesAndar } from "./materiais";
+import { naFaceDaParede, redeDoPiso, type Muro } from "./muros";
 import { Natal, sitioDaArvore } from "./natal";
 import { Estante } from "./pecas";
 import { Terreno, carrinha, loteDe } from "./terreno";
@@ -20,7 +22,7 @@ export type Paredes = "corte" | "altas" | "baixas";
 export interface Coisa { id: string; modelo: string; cor?: IdCorObjeto | null; x: number; z: number; rot: Rot; espera?: boolean }
 export interface Fantasma { tipo: "coisa"; modelo: string; cor?: IdCorObjeto | null; x: number; z: number; rot: Rot; cabe: boolean; larg: number; prof: number; alt: number }
 /** Os riscos por cima do chão: a zona de uma sala a nascer, a seleção, a parede que se está a traçar. */
-export interface Risco { id: string; x0: number; z0: number; x1: number; z1: number; cor: "azul" | "verde" | "vermelho" | "osso"; cheio?: number; muro?: number; cotas?: boolean; anda?: boolean }
+export interface Risco { id: string; x0: number; z0: number; x1: number; z1: number; cor: "azul" | "verde" | "vermelho" | "osso"; cheio?: number; muro?: number; cotas?: boolean; anda?: boolean; /** A altura a que se desenha: o que está em cima de uma mesa marca-se lá, e não no chão. */ y?: number }
 export interface EstadoMundo { construcao: Construcao; nivel: number; vista: VistaMundo; paredes: Paredes; coisas: ReadonlyMap<number, readonly Coisa[]>; ocupantes: ReadonlyMap<number, readonly Ocupante[]>; hora: number; ocupacao: number; semente: string; /** Um tema da época. */ tema?: "natal" | null }
 
 const seguir = (de: number, para: number, dt: number, r = 7) => (Math.abs(para - de) < 0.001 ? para : de + (para - de) * (1 - Math.exp(-dt * r)));
@@ -30,10 +32,13 @@ const COR_RISCO = { azul: "#4462FF", verde: "#2FA36B", vermelho: "#C4224A", osso
 interface Grupo { malha: THREE.InstancedMesh; ids: string[]; material: THREE.Material }
 interface Posto { alvo: Coisa; x: number; z: number; a: number; nasce: number }
 
+/** Se está pendurado na parede (e não pousado no chão ao pé dela), a profundidade dele. */
+const pendurado = (id: string): number | null => { const m = modeloPorId(id); return m?.encosto === "parede" && Math.min(m.elev ?? 9, ...m.pecas.map((p) => p.y)) >= 0.6 ? m.prof : null; };
 /** Um andar: a estrutura, o telhado, as coisas e as pessoas. */
 class Andar {
   readonly grupo = new THREE.Group(); readonly unif: UniformesAndar = novosUniformesAndar(); readonly unifTelhado: UniformesAndar = novosUniformesAndar();
   private mEst: THREE.MeshStandardMaterial; private mVid: THREE.MeshStandardMaterial; private mTel: THREE.MeshStandardMaterial; private mSom: THREE.MeshDepthMaterial; private mPeca: THREE.MeshStandardMaterial;
+  private muros: readonly Muro[] = [];
   private est: THREE.Mesh; private vid: THREE.Mesh; private tel: THREE.Mesh;
   private grupos = new Map<string, Grupo>(); private postos = new Map<string, Posto>(); private coisas = new THREE.Group(); private assinatura = "";
   readonly gente: Gente; vida: Vida | null = null; /** Vê-se por dentro. */ dentro = false; chaveVida = ""; piso: PisoC | null = null; chaveEst = "";
@@ -52,12 +57,13 @@ class Andar {
     const g = malhasDoAndar(c, p, terreo);
     this.est.geometry.dispose(); this.vid.geometry.dispose(); this.tel.geometry.dispose();
     this.est.geometry = g.estrutura; this.vid.visible = !!g.vidro; this.vid.geometry = g.vidro ?? new THREE.BufferGeometry(); this.tel.userData.tem = !!g.telhado; this.tel.geometry = g.telhado ?? new THREE.BufferGeometry();
-    this.piso = p;
+    this.piso = p; this.muros = redeDoPiso(p).muros;
   }
   /** Diz que coisas há. As novas caem com um salto; as que mudam de sítio deslizam. */
   porCoisas(lista: readonly Coisa[], agora: number, comSalto: boolean) {
     const ids = new Set<string>();
-    for (const c of lista) {
+    for (const lida of lista) {
+      const prof = pendurado(lida.modelo), c = prof == null ? lida : naFaceDaParede(this.muros, lida, prof);
       ids.add(c.id);
       const p = this.postos.get(c.id), a = (-c.rot * Math.PI) / 180;
       if (!p) this.postos.set(c.id, { alvo: c, x: c.x, z: c.z, a, nasce: comSalto ? agora : -10 });
@@ -277,7 +283,7 @@ export class Motor {
         if (x1 - x0 > 0.3) { barra(x0, z1 + d - 0.015, x1, z1 + d + 0.015, 0.03, 0.9); for (const x of [x0, x1]) barra(x - 0.02, z1 + d - t, x + 0.02, z1 + d + t, 0.03, 0.9); }
         if (z1 - z0 > 0.3) { barra(x1 + d - 0.015, z0, x1 + d + 0.015, z1, 0.03, 0.9); for (const z of [z0, z1]) barra(x1 + d - t, z - 0.02, x1 + d + t, z + 0.02, 0.03, 0.9); }
       }
-      this.riscos.add(g);
+      g.position.y = r.y ?? 0; this.riscos.add(g);
     }
     this.pedir();
   }

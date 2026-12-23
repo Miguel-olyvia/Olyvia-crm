@@ -3,6 +3,7 @@ import { forwardRef, useEffect, useRef, useState, type ButtonHTMLAttributes, typ
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { miniaturaPronta, pedirMiniatura } from "../motor/miniaturas";
+import { eHex, type Hex } from "../../tresd/regrasVariantes";
 
 export const FACE = "rounded-3xl bg-card/95 text-foreground shadow-[0_10px_30px_-12px_rgba(23,26,48,0.45)]";
 export const FOCO = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-background";
@@ -54,6 +55,29 @@ export function Amostra({ nome, fundo, ligado, preso, aoClicar }: { nome: string
       <span className={cn("truncate text-xs", ligado ? "font-semibold" : "text-muted-foreground")}>{preso ? "Por ganhar" : nome}</span>
     </button>
   );
+}
+
+/** Uma cor qualquer. Só avisa quando a mão para: a roda das cores muda dezenas de vezes por segundo. */
+export function OutraCor({ cor, ligado, aoMudar, nome = "Outra cor", pequena }: { cor: string; ligado?: boolean; aoMudar: (c: Hex) => void; nome?: string; pequena?: boolean }) {
+  const [v, setV] = useState(cor), avisar = useRef(aoMudar), espera = useRef(0); avisar.current = aoMudar;
+  useEffect(() => { setV(cor); }, [cor]);
+  useEffect(() => () => window.clearTimeout(espera.current), []);
+  const roda = "conic-gradient(from 90deg, #f6685e, #f5c451, #7ccf7a, #57b8e8, #8f7bea, #ee77b5, #f6685e)";
+  return (
+    <label className={cn("relative cursor-pointer has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary", pequena ? "grid h-11 w-11 place-items-center rounded-2xl" : "flex min-w-0 flex-col gap-1 rounded-2xl")} title={nome}>
+      <span aria-hidden="true" className={cn("grid place-items-center", pequena ? "h-7 w-7 rounded-full" : "h-11 w-full rounded-2xl", ligado && "ring-2 ring-primary ring-offset-2 ring-offset-background")} style={{ background: roda }}><span className={cn("rounded-full border-2 border-white", pequena ? "h-4 w-4" : "h-7 w-7")} style={{ background: v }} /></span>
+      {pequena ? null : <span className={cn("truncate text-xs", ligado ? "font-semibold" : "text-muted-foreground")}>{nome}</span>}
+      <input type="color" aria-label={nome} value={v} onChange={(e) => { const c = e.target.value; setV(c); window.clearTimeout(espera.current); espera.current = window.setTimeout(() => { if (eHex(c)) avisar.current(c); }, 220); }} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
+    </label>
+  );
+}
+
+/** Uma medida em centímetros: muda ao sair do campo ou com Enter. */
+export function Medida({ nome, valor, aoMudar }: { nome: string; valor: number; aoMudar: (m: number) => void }) {
+  const cm = String(Math.round(valor * 100)), [t, setT] = useState(cm);
+  useEffect(() => { setT(cm); }, [cm]);
+  const fechar = () => { const n = Number(t.replace(",", ".")); if (Number.isFinite(n) && t.trim() && n >= 0 && t !== cm) aoMudar(n / 100); setT(cm); };
+  return <label className="min-w-0 flex-1 text-center text-xs text-muted-foreground">{nome}<input inputMode="numeric" value={t} onChange={(e) => setT(e.target.value.replace(/[^\d.,]/g, "").slice(0, 6))} onFocus={(e) => e.currentTarget.select()} onBlur={fechar} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); e.stopPropagation(); }} aria-label={`${nome}, em centímetros`} className="mt-1 h-11 w-full rounded-2xl bg-foreground/[0.06] px-1 text-center text-base font-semibold tabular-nums text-foreground outline-none focus:shadow-[inset_0_0_0_2px_hsl(var(--primary))]" /></label>;
 }
 
 /** A fotografia de um modelo, tirada quando chega perto do ecrã. */

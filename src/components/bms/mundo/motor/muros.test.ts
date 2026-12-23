@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PisoC, SalaC } from "../../tresd/regrasConstrucao";
-import { ALTURA_MURO, ESPESSURA, redeDoPiso, type Muro } from "./muros";
+import { ALTURA_MURO, ESPESSURA, naFaceDaParede, redeDoPiso, type Muro } from "./muros";
 
 const sala = (id: string, x: number, z: number, larg: number, prof: number, extra: Partial<SalaC> = {}): SalaC => ({ id, nome: id, x, z, larg, prof, chao: "mosaico", ativoId: null, ...extra });
 const piso = (p: Partial<PisoC>): PisoC => ({ nivel: 0, salas: [], paredes: [], aberturas: [], objetos: [], ligacoes: [], ...p });
@@ -76,6 +76,18 @@ describe("a rede de paredes", () => {
     const v = redeDoPiso(piso({ salas: [sala("a", 0, 0, 6, 4)], paredes: [{ id: "w", x1: 3, z1: 1, x2: 3, z2: 3, acab: ["azul", "rosa"] }] })).muros.find((k) => k.eixo === "z" && k.c === 3)!;
     // a normal de (3,1)→(3,3) é (-2, 0): a face [0] é a do lado de x menor
     expect(v).toMatchObject({ menos: "azul", mais: "rosa" });
+  });
+
+  it("o que está pendurado fica à face da parede desenhada, dos quatro lados", () => {
+    const ms = redeDoPiso(piso({ salas: [sala("a", 0, 0, 4, 3), sala("b", 4, 0, 3, 3)] })).muros, prof = 0.06, junto = 0.05 + prof / 2, fora = ESPESSURA.fora / 2 + prof / 2 + 0.002;
+    expect(naFaceDaParede(ms, { x: 2, z: junto, rot: 0 }, prof).z).toBeCloseTo(fora, 5);
+    expect(naFaceDaParede(ms, { x: 2, z: 3 - junto, rot: 180 }, prof).z).toBeCloseTo(3 - fora, 5);
+    expect(naFaceDaParede(ms, { x: junto, z: 1, rot: 270 }, prof).x).toBeCloseTo(fora, 5);
+    expect(naFaceDaParede(ms, { x: 7 - junto, z: 1, rot: 90 }, prof).x).toBeCloseTo(7 - fora, 5);
+    // na parede entre salas falta menos; longe da parede não se mexe
+    expect(naFaceDaParede(ms, { x: 4 + junto, z: 1, rot: 270 }, prof).x).toBeCloseTo(4 + ESPESSURA.dentro / 2 + prof / 2 + 0.002, 5);
+    const meio = { x: 2, z: 1.5, rot: 0 };
+    expect(naFaceDaParede(ms, meio, prof)).toBe(meio);
   });
 
   it("uma parede na diagonal vai à parte", () => {

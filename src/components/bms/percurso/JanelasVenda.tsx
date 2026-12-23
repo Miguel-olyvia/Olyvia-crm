@@ -1,13 +1,13 @@
-// As janelas da venda, uma por passo: ligar, fazer o orçamento, partilhar a proposta e confirmar o pagamento.
+// As janelas da venda, uma por passo: ligar, fazer o orçamento, partilhar a proposta, assinar pela BMG e confirmar o pagamento.
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CalendarClock, Copy, Eye, Mail, MessageCircle, Phone, PhoneMissed, Ruler, ThumbsDown, ThumbsUp, type LucideIcon } from "lucide-react";
+import { CalendarClock, Check, Copy, Eye, Mail, MessageCircle, Phone, PhoneMissed, Ruler, ThumbsDown, ThumbsUp, type LucideIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { mensagemErro, useAtivos, useClientes, useEdificio, useGravarNegocio } from "@/hooks/bms/useBms";
 import { useMedidas } from "@/hooks/bms/useLevantamentoBms";
-import { useComoPagar, useConfirmarPagamento, useCriarLigacao, useEnviarProposta, useGravarComoPagar, usePropostaAnterior, type SituacaoVenda } from "@/hooks/bms/usePercursoBms";
+import { useAssinarPelaBmg, useComoPagar, useConfirmarPagamento, useContratoAssinado, useCriarLigacao, useEnviarProposta, useGravarComoPagar, usePropostaAnterior, type SituacaoVenda } from "@/hooks/bms/usePercursoBms";
 import { SERVICOS, ouNulo, type Ativo, type FaseNegocio, type Negocio, type Servico, type TipoEdificio } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { Predio } from "../Predio";
@@ -15,7 +15,10 @@ import { JanelaForm } from "../contratos/JanelaForm";
 import { dataPorExtenso, hoje } from "../contratos/regrasContratos";
 import { ASPETO_SERVICO, BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Campo, Carregando, EscolhaCartoes, Etiqueta, MaisDetalhes, Pastilhas, TOM, type Tom } from "../pecas";
 import { clienteComONome } from "../regrasFluxo";
+import { diaLisboa } from "../tarefas/regrasTarefas";
 import { EscolhaTipoEdificio } from "./EscolhaTipoEdificio";
+import { PedidosDaPessoa } from "./JanelaEntradas";
+import { TextoContrato } from "./PercursoCliente";
 import { TEXTO_FALTA, descricaoDoLevantamento, oQueFalta, precoUnitario, resumoMedidas, type Medidas } from "./regrasLevantamento";
 import {
   CONDICOES_BASE, PERIODICIDADES, cadaQuanto, comIva, diaUtilDaquiA, dinheiro, ligacaoDoCliente, orcamentoDaProposta, orcamentoParaBase, pedeData, servicosDoForm, telefoneLimpo, textoDoConvite, totalDoForm,
@@ -89,6 +92,7 @@ export function JanelaLigar({ negocio: n, fechar, querProposta, comVias }: { neg
       {!telefoneLimpo(n.contacto_telefone) ? (
         <Campo id="lg-tel" rotulo="Telefone"><Input id="lg-tel" type="tel" value={telefone} onChange={(e) => setTelefone(e.target.value)} placeholder="912 345 678" className="h-12" /></Campo>
       ) : null}
+      <PedidosDaPessoa negocioId={n.id} entradas={n.entradas} />
       <div className="space-y-2">
         <Etiqueta className="pl-1 text-sm text-foreground">Como correu?</Etiqueta>
         <div role="group" aria-label="Como correu?" className="grid grid-cols-2 gap-2">
@@ -117,7 +121,7 @@ export function JanelaLigar({ negocio: n, fechar, querProposta, comVias }: { neg
 }
 
 // ---------------------------------------------------------------------------------------------------------------- 2. o orçamento
-interface PropsOrcamento { negocio: Negocio; fechar: () => void; enviada: (propostaId: string) => void; /** Voltar ao levantamento sem perder o que já se escreveu; falta enquanto a base não o tiver. */ rever?: (r: Rascunho) => void; rascunho?: Rascunho }
+interface PropsOrcamento { /** O que o cliente disse da proposta anterior: pediu um ajuste, ou não aceitou. */ resposta?: { ajuste: boolean; texto: string } | null; negocio: Negocio; fechar: () => void; enviada: (propostaId: string) => void; /** Voltar ao levantamento sem perder o que já se escreveu; falta enquanto a base não o tiver. */ rever?: (r: Rascunho) => void; rascunho?: Rascunho }
 /** O orçamento a meio, e os textos que vieram do levantamento: os que ninguém mudou voltam a escrever-se com os números novos. */
 export interface Rascunho { form: FormOrcamento; doLevantamento: Partial<Record<Servico, string>> }
 interface Levantado { medidas: Medidas; equipamentos: readonly Ativo[]; edificio: string }
@@ -135,10 +139,10 @@ export function JanelaOrcamento({ anterior: ultima, ...props }: PropsOrcamento &
   const levantado: Levantado | null = comLevantamento && m && ativos.data ? { medidas: m, equipamentos, edificio: edificio.data?.nome ?? "" } : null;
   if (comLevantamento && !erroLev && (!medidas.lidas || ativos.isLoading || edificio.isLoading)) return <JanelaForm semGravar larga titulo="Orçamento" etiqueta={n.titulo} erro={null} aGravar={false} aoSubmeter={() => undefined} fechar={props.fechar}><Carregando texto="A juntar o levantamento…" /></JanelaForm>;
   if (anterior && p.isLoading) return <JanelaForm semGravar larga titulo="Orçamento" etiqueta={props.negocio.titulo} erro={null} aGravar={false} aoSubmeter={() => undefined} fechar={props.fechar}><Carregando texto="A abrir a proposta anterior…" /></JanelaForm>;
-  return <FormularioOrcamento {...props} levantado={levantado} partida={p.data ? orcamentoDaProposta(p.data, hoje()) : null} aviso={erroLev ? `Não foi possível ler o levantamento: ${mensagemErro(erroLev)}` : p.error ? "Não foi possível abrir a proposta anterior: começa do zero." : null} />;
+  return <FormularioOrcamento {...props} levantado={levantado} partida={p.data ? { ...orcamentoDaProposta(p.data, hoje()), ...(props.resposta ? { mensagem: "" } : {}) } : null} aviso={erroLev ? `Não foi possível ler o levantamento: ${mensagemErro(erroLev)}` : p.error ? "Não foi possível abrir a proposta anterior: começa do zero." : null} />;
 }
 
-function FormularioOrcamento({ negocio: n, fechar, enviada, rever, rascunho, levantado, partida, aviso }: PropsOrcamento & { levantado: Levantado | null; partida: FormOrcamento | null; aviso: string | null }) {
+function FormularioOrcamento({ negocio: n, resposta, fechar, enviada, rever, rascunho, levantado, partida, aviso }: PropsOrcamento & { levantado: Levantado | null; partida: FormOrcamento | null; aviso: string | null }) {
   const enviar = useEnviarProposta();
   const { data: clientes, isLoading } = useClientes();
   const doLevantamento = (s: Servico) => (levantado ? descricaoDoLevantamento(s, levantado.medidas, levantado.equipamentos) : "");
@@ -150,6 +154,8 @@ function FormularioOrcamento({ negocio: n, fechar, enviada, rever, rascunho, lev
   const [clienteEscolhido, setCliente] = useState<string | null>(null);
   const [nome, setNome] = useState(n.titulo);
   const [detalhes, setDetalhes] = useState(false);
+  // o que o cliente pagava na proposta a que respondeu, para se ver a diferença enquanto se ajusta
+  const [antes] = useState(() => { const x = resposta ? partida : null; return x ? { total: comIva(totalDoForm(x) * PERIODICIDADES.find((q) => q.id === x.periodicidade)!.meses, x.iva_taxa), periodicidade: x.periodicidade } : null; });
   const [erro, setErro] = useState<string | null>(aviso);
   const mudar = <K extends keyof FormOrcamento>(k: K, v: FormOrcamento[K]) => setF((x) => ({ ...x, [k]: v }));
   const escolhidos = servicosDoForm(f);
@@ -179,6 +185,12 @@ function FormularioOrcamento({ negocio: n, fechar, enviada, rever, rascunho, lev
       larga titulo="Orçamento" etiqueta={n.titulo} erro={erro} aGravar={enviar.isPending || isLoading} aoSubmeter={submeter} fechar={fechar} gravarRotulo="Enviar para o portal"
       figura={<Predio semente={n.id} humor="feliz" className="h-14" />}
     >
+      {resposta ? (
+        <div className={cn("rounded-3xl px-5 py-4", resposta.ajuste ? TOM.azul : TOM.aviso)}>
+          <p className="text-[13px] font-semibold">{resposta.ajuste ? "O cliente pediu" : "O cliente não aceitou"}</p>
+          <p className="whitespace-pre-line break-words text-base font-bold">{resposta.texto}</p>
+        </div>
+      ) : null}
       {levantado ? (
         <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 rounded-3xl py-2 pl-5 pr-2", emFalta ? TOM.aviso : TOM.menta)}>
           <p className="min-w-0 flex-1 basis-48 py-1.5 text-sm"><span className="block break-words font-bold">{levantado.edificio || "Levantamento"}</span>{emFalta ? TEXTO_FALTA[emFalta] : resumoMedidas(n.origem === "edificio" ? { ...levantado.medidas, areas: 0, m2: 0, equipamentos: levantado.equipamentos.length } : levantado.medidas)}</p>
@@ -211,9 +223,10 @@ function FormularioOrcamento({ negocio: n, fechar, enviada, rever, rascunho, lev
         <div aria-live="polite" className="flex flex-wrap items-baseline justify-between gap-x-4 rounded-3xl bg-secondary px-5 py-4 text-secondary-foreground">
           <span className="text-sm font-semibold">O cliente vê {cadaQuanto(f.periodicidade)}</span>
           <span className="text-3xl font-bold tabular-nums">{dinheiro(comIva(total * meses, f.iva_taxa))}</span>
-          <span className="w-full text-sm">{dinheiro(total * meses)}{f.iva_taxa > 0 ? ` mais IVA a ${f.iva_taxa}%` : ", sem IVA"}</span>
+          <span className="w-full text-sm">{dinheiro(total * meses)}{f.iva_taxa > 0 ? ` mais IVA a ${f.iva_taxa}%` : ", sem IVA"}{antes && (antes.total !== comIva(total * meses, f.iva_taxa) || antes.periodicidade !== f.periodicidade) ? `. Na anterior via ${dinheiro(antes.total)} ${cadaQuanto(antes.periodicidade)}` : ""}</span>
         </div>
       ) : null}
+      {resposta ? <Campo id="or-msg" rotulo="O que respondes ao cliente?" ajuda={resposta.ajuste ? "Aparece em cima da proposta. O que mudou nos valores e nas datas diz-se sozinho." : "Aparece em cima da proposta."}><Textarea id="or-msg" rows={2} maxLength={2000} value={f.mensagem} onChange={(e) => mudar("mensagem", e.target.value)} placeholder="Ex.: baixámos para duas limpezas por semana, como pediu." /></Campo> : null}
       <MaisDetalhes aberto={detalhes} aoMudar={setDetalhes}>
         {!n.cliente_id ? (
           <Campo id="or-cliente" rotulo="Cliente">
@@ -226,7 +239,7 @@ function FormularioOrcamento({ negocio: n, fechar, enviada, rever, rascunho, lev
           <Campo id="or-dur" rotulo="Duração (meses)"><Input id="or-dur" inputMode="numeric" value={f.duracao_meses} onChange={(e) => mudar("duracao_meses", e.target.value)} className="h-11" /></Campo>
           <Campo id="or-val" rotulo="Válida (dias)"><Input id="or-val" inputMode="numeric" value={f.validade_dias} onChange={(e) => mudar("validade_dias", e.target.value)} className="h-11" /></Campo>
         </div>
-        <Campo id="or-msg" rotulo="Mensagem para o cliente"><Textarea id="or-msg" rows={2} maxLength={2000} value={f.mensagem} onChange={(e) => mudar("mensagem", e.target.value)} placeholder="Aqui está a nossa proposta. Veja com calma e aceite quando quiser." /></Campo>
+        {resposta ? null : <Campo id="or-msg" rotulo="Mensagem para o cliente"><Textarea id="or-msg" rows={2} maxLength={2000} value={f.mensagem} onChange={(e) => mudar("mensagem", e.target.value)} placeholder="Aqui está a nossa proposta. Veja com calma e aceite quando quiser." /></Campo>}
         <Campo id="or-cond" rotulo="Condições" ajuda="Passam para o contrato tal como estão."><Textarea id="or-cond" rows={8} maxLength={20000} value={f.condicoes} onChange={(e) => mudar("condicoes", e.target.value)} /></Campo>
       </MaisDetalhes>
     </JanelaForm>
@@ -280,9 +293,41 @@ export function JanelaPartilhar({ negocio: n, propostaId, clienteId, nova, assin
   );
 }
 
-// ---------------------------------------------------------------------------------------------------------------- 4. o pagamento
+// ---------------------------------------------------------------------------------------------------------------- 4. a nossa assinatura
+/** O cliente já assinou. Lê-se o mesmo contrato e assina-se num toque; só depois há o que pagar. */
+export function JanelaAssinar({ negocio: n, contratoId, fechar, assinado }: { negocio: Negocio; contratoId: string; fechar: () => void; assinado: () => void }) {
+  const c = useContratoAssinado(contratoId), assinar = useAssinarPelaBmg();
+  const [erro, setErro] = useState<string | null>(null);
+  const [porGuardar, setPorGuardar] = useState(false);
+  function submeter() {
+    // ao assinar, o cliente passa logo a ver como pagar: o que está escrito não se pode perder
+    if (porGuardar) { setErro("Guarda primeiro as instruções de pagamento, ou apaga o que escreveste."); return; }
+    setErro(null);
+    assinar.mutate(contratoId, { onSuccess: assinado, onError: (e) => setErro(mensagemErro(e)) });
+  }
+  return (
+    <JanelaForm
+      larga titulo="Falta a nossa assinatura" etiqueta={n.titulo} descricao="Ao assinar, o cliente passa a ver como fazer o primeiro pagamento."
+      figura={<Predio semente={n.id} humor="feliz" className="h-14" />} erro={erro ?? (c.error ? `Não foi possível abrir o contrato: ${mensagemErro(c.error)}` : null)}
+      aGravar={assinar.isPending} semGravar={!c.data} aoSubmeter={submeter} fechar={fechar} gravarRotulo="Assinar pela BMG Services"
+    >
+      {c.isLoading ? <Carregando texto="A abrir o contrato…" /> : null}
+      {c.data ? (
+        <>
+          <p className={cn("flex items-center gap-3 rounded-3xl px-5 py-4 text-[15px] font-semibold", TOM.menta)}><Check className="h-6 w-6 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{c.data.assinado_nome} assinou a {dataPorExtenso(diaLisboa(c.data.assinado_em))}</span></p>
+          {c.data.assinado_pre_visualizacao ? <p role="status" className={cn("rounded-3xl px-5 py-4 text-[15px] font-semibold", TOM.aviso)}>Esta assinatura foi feita pela nossa equipa, na vista do cliente. Confirma com ele antes de assinares.</p> : null}
+          <div className="rounded-[1.75rem] bg-card p-4 shadow-cartao sm:p-5"><TextoContrato c={c.data.conteudo} aberto={false} /></div>
+          <p className="px-1 text-sm text-muted-foreground">Fica assinado com o teu nome, a data e a hora.</p>
+          <InstrucoesPagamento soSeFaltar porGuardar={setPorGuardar} />
+        </>
+      ) : null}
+    </JanelaForm>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------- 5. o pagamento
 /** Escreve-se uma vez: pede-se quando ainda não há; depois só se muda. */
-function InstrucoesPagamento({ soSeFaltar }: { soSeFaltar?: boolean }) {
+function InstrucoesPagamento({ soSeFaltar, porGuardar }: { soSeFaltar?: boolean; /** Diz a quem a mostra se há texto escrito e ainda não guardado. */ porGuardar?: (sim: boolean) => void }) {
   const instrucoes = useComoPagar();
   const gravar = useGravarComoPagar();
   const [texto, setTexto] = useState<string | null>(null);
@@ -292,9 +337,9 @@ function InstrucoesPagamento({ soSeFaltar }: { soSeFaltar?: boolean }) {
   return (
     <div className="space-y-3 rounded-[1.75rem] bg-card p-4 shadow-cartao">
       <Campo id="pg-como" rotulo="Como é que os clientes pagam?" ajuda="Escreve uma vez. Aparece a todos os clientes na altura de pagar.">
-        <Textarea id="pg-como" rows={3} maxLength={1000} value={texto ?? ""} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: transferência para a conta da BMG Services, com o nome da empresa na descrição." />
+        <Textarea id="pg-como" rows={3} maxLength={1000} value={texto ?? ""} onChange={(e) => { setTexto(e.target.value); porGuardar?.(!!e.target.value.trim()); }} placeholder="Ex.: transferência para a conta da BMG Services, com o nome da empresa na descrição." />
       </Campo>
-      <BotaoSecundario type="button" disabled={gravar.isPending || !texto?.trim()} onClick={() => gravar.mutate(texto!, { onSuccess: () => setTexto(null) })}>Guardar instruções</BotaoSecundario>
+      <BotaoSecundario type="button" disabled={gravar.isPending || !texto?.trim()} onClick={() => gravar.mutate(texto!, { onSuccess: () => { setTexto(null); porGuardar?.(false); } })}>Guardar instruções</BotaoSecundario>
     </div>
   );
 }
@@ -315,7 +360,7 @@ export function JanelaPagamento({ negocio: n, situacao, fechar, recebido }: { ne
     >
       <div className={cn("rounded-3xl px-5 py-4 text-center", f.avisadoEm ? TOM.menta : TOM.aviso)}>
         <p className="text-4xl font-bold tabular-nums">{dinheiro(f.total)}</p>
-        <p className="mt-1 text-sm font-semibold">{f.avisadoEm ? `O cliente diz que pagou a ${dataPorExtenso(f.avisadoEm.slice(0, 10))}` : `A pagar até ${dataPorExtenso(f.vencimento)}. O cliente ainda não avisou.`}</p>
+        <p className="mt-1 text-sm font-semibold">{f.avisadoEm ? `O cliente diz que pagou a ${dataPorExtenso(diaLisboa(f.avisadoEm))}` : `A pagar até ${dataPorExtenso(f.vencimento)}. O cliente ainda não avisou.`}</p>
       </div>
       <Campo id="pg-doc" rotulo="Número da fatura do TOConline (opcional)"><Input id="pg-doc" maxLength={80} value={documento} onChange={(e) => setDocumento(e.target.value)} className="h-11" /></Campo>
       <InstrucoesPagamento />

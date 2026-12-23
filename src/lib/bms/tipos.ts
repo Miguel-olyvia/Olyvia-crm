@@ -168,6 +168,9 @@ export interface Negocio {
   levantamento_nota?: string | null;
   /** O que a BMG Services pediu a mais. */
   levantamento_falta?: string | null;
+  // Os pedidos de contacto que chegaram sozinhos (migração 20270169900000): faltam enquanto o SQL não correr.
+  entrada_em?: string | null;
+  entradas?: number;
 }
 
 export type Canal = "site" | "redes" | "formulario" | "recomendacao" | "direto";

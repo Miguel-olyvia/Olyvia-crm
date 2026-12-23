@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CONDICOES_BASE, centimos, codigoDaLigacao, comIva, diaUtilDaquiA, etapaDoPercurso, ligacaoDoCliente, milhares, orcamentoParaBase, passosFeitos, telefoneLimpo, textoDoConvite,
-  totalDoForm, validarOrcamento, type FormOrcamento, type Percurso, orcamentoDaProposta } from "./regrasPercurso";
+  totalDoForm, validarOrcamento, type FormOrcamento, type Percurso, orcamentoDaProposta, oQueMudou, textoDoAjuste, MAX_AJUSTE, TEMAS_AJUSTE, type PropostaRespondida } from "./regrasPercurso";
 
 const form: FormOrcamento = {
   valores: { limpeza: "1.250,50", concierge: "900" }, descricoes: { limpeza: " Três vezes por semana " }, periodicidade: "Trimestral", data_inicio: "2027-01-15", iva_taxa: 23,
@@ -45,6 +45,26 @@ describe("o orçamento", () => {
   });
 });
 
+describe("o ajuste", () => {
+  const antes: PropostaRespondida = { id: "a", enviada_em: "", linhas: [{ servico: "limpeza", descricao: "3 vezes", valor: 1000 }, { servico: "concierge", descricao: "", valor: 500 }], valor_mes: 1500, iva_taxa: 23, periodicidade: "Mensal", meses: 1, duracao_meses: 12, data_inicio: "2027-01-15", condicoes_mudaram: false, pedido: "x", em: null };
+  const agora = (x: Partial<PropostaRespondida>) => oQueMudou(antes, { ...antes, ...x } as unknown as Percurso["proposta"], (d) => d);
+  it("o pedido diz sempre o que mudar, e sobre o quê", () => {
+    expect(textoDoAjuste(["Preço", "Horários"], " só de manhã ")).toBe("Preço, Horários: só de manhã");
+    expect(textoDoAjuste([], "mais barato")).toBe("mais barato");
+    expect(textoDoAjuste(["Preço"], "  ")).toBeNull();
+    expect(textoDoAjuste([...TEMAS_AJUSTE], "a".repeat(MAX_AJUSTE))!.length).toBeLessThanOrEqual(1000);
+  });
+  it("diz só o que ficou diferente", () => {
+    expect(agora({})).toEqual([]);
+    expect(agora({ linhas: [{ servico: "limpeza", descricao: "2 vezes", valor: 800 }], valor_mes: 800 })).toEqual(["Antes 1845 € por mês, agora 984 € por mês", "Mudou o que inclui: Limpeza", "Saiu Concierge"].map((t) => expect.stringMatching(t.slice(0, 5))));
+    expect(agora({ data_inicio: "2027-02-01", duracao_meses: 24 })).toEqual(["Começa a 2027-02-01", "Duração: 24 meses"]);
+    expect(oQueMudou({ ...antes, condicoes_mudaram: true }, antes as unknown as Percurso["proposta"], (d) => d)).toHaveLength(1);
+  });
+  it("os valores que a base devolve como texto não parecem mudados", () => {
+    expect(agora({ valor_mes: "1500.00" as never, linhas: antes.linhas.map((l) => ({ ...l, valor: `${l.valor}.00` as never })) })).toEqual([]);
+  });
+});
+
 describe("a etapa do cliente", () => {
   const p = (estado: string, contrato: string | null = null, avisado: string | null = null, fora = false) =>
     ({ proposta: { estado, fora_de_prazo: fora }, contrato: contrato ? { estado: contrato } : null, fatura: { pagamento_avisado_em: avisado } }) as unknown as Percurso;
@@ -52,7 +72,12 @@ describe("a etapa do cliente", () => {
     expect(etapaDoPercurso(p("enviada"))).toBe("responder");
     expect(etapaDoPercurso(p("enviada", null, null, true))).toBe("fora_de_prazo");
     expect(etapaDoPercurso(p("recusada"))).toBe("recusada");
+    expect(etapaDoPercurso(p("ajuste"))).toBe("a_ajustar");
+    expect(etapaDoPercurso({ ...p("ajuste"), fechado: true })).toBe("recusada");
+    expect(etapaDoPercurso({ ...p("aceite", "assinado"), fechado: true })).toBe("pagar");
     expect(etapaDoPercurso(p("aceite", "por_assinar"))).toBe("assinar");
+    expect(etapaDoPercurso({ ...p("aceite", "assinado"), bmg: { em: null, nome: null, falta: true } })).toBe("falta_bmg");
+    expect(etapaDoPercurso({ ...p("aceite", "assinado"), bmg: { em: "2026-12-22T10:00:00Z", nome: "Ana", falta: false } })).toBe("pagar");
     expect(etapaDoPercurso(p("aceite", "assinado"))).toBe("pagar");
     expect(etapaDoPercurso(p("aceite", "assinado", "2026-12-22"))).toBe("a_confirmar");
     expect(etapaDoPercurso(p("aceite", "ativo"))).toBe("servico");

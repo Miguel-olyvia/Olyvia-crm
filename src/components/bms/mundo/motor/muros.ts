@@ -2,14 +2,12 @@
 // As salas são retângulos e as paredes soltas são segmentos; aqui juntam-se todos numa rede: cada troço aparece uma só vez (a
 // parede entre duas salas não se desenha duas vezes), sabe que sala tem de cada lado e que acabamento leva cada face, e os
 // cantos e cruzamentos encaixam sem faces sobrepostas (senão piscavam no 3D).
-import type { AberturaC, IdAcab, PisoC, SalaC } from "../../tresd/regrasConstrucao";
+import { medidasDoVao, type AberturaC, type IdAcab, type PisoC, type SalaC } from "../../tresd/regrasConstrucao";
 
 /** A altura de uma parede inteira: até à laje do piso de cima. */
 export const ALTURA_MURO = 2.8;
 export const ESPESSURA = { fora: 0.2, dentro: 0.12 } as const;
 export const VERGA = 2.1;
-export const PEITORIL_MURO = 0.8;
-export const LARGURA_VAO = { porta: 0.9, janela: 1.2 } as const;
 
 /** Um troço de parede. `eixo` x: corre em x com z = c; eixo z: corre em z com x = c. «mais» é o lado de coordenada maior. */
 export interface Muro {
@@ -26,12 +24,16 @@ export interface Muro {
   /** Se há sala desse lado: é o que decide se a parede baixa quando tapa o interior. */
   salaMais: string | null;
   salaMenos: string | null;
+  /** O bocado por baixo de uma janela: o topo vê-se. */
+  peitoril?: boolean;
 }
 /** Um troço na diagonal (só as paredes soltas): desenha-se à parte, sem encaixes. */
 export interface MuroTorto { x1: number; z1: number; x2: number; z2: number; esp: number; a: IdAcab | null; b: IdAcab | null; dentro: boolean }
 /** Uma porta ou janela no sítio certo da parede, com a direção dela. */
 export interface Vao {
   id: string; tipo: "porta" | "janela"; estilo?: string; x: number; z: number; eixo: "x" | "z"; larg: number; esp: number;
+  /** Entre que alturas abre. */
+  base: number; topo: number;
   salaMais: string | null; salaMenos: string | null;
 }
 export interface Rede { muros: Muro[]; tortos: MuroTorto[]; vaos: Vao[] }
@@ -103,7 +105,7 @@ export function redeDoPiso(p: PisoC, fachada: IdAcab | null = null, altura: numb
     for (const t of l.trocos) { corta(t.de); corta(t.ate); }
     for (const o of outras) if (o.trocos.some((t) => t.de <= l.c + E && t.ate >= l.c - E)) corta(o.c);
     const abre = daLinha.get(l) ?? [];
-    for (const a of abre) { const ao = l.eixo === "x" ? a.x : a.z, m = LARGURA_VAO[a.tipo] / 2; corta(ao - m); corta(ao + m); }
+    for (const a of abre) { const ao = l.eixo === "x" ? a.x : a.z, m = medidasDoVao(a).larg / 2; corta(ao - m); corta(ao + m); }
     const v = [...cortes].sort((a, b) => a - b).map((n) => n / 1000);
     const lista: Bocado[] = [];
     for (let i = 0; i + 1 < v.length; i++) {
@@ -111,7 +113,7 @@ export function redeDoPiso(p: PisoC, fachada: IdAcab | null = null, altura: numb
       const aqui = l.trocos.filter((t) => t.de <= meio && t.ate >= meio);
       if (!aqui.length || ate - de < E) continue;
       const [mais, menos] = l.eixo === "x" ? [salaEm(p, meio, l.c + 0.05), salaEm(p, meio, l.c - 0.05)] : [salaEm(p, l.c + 0.05, meio), salaEm(p, l.c - 0.05, meio)];
-      const vao = abre.find((a) => Math.abs((l.eixo === "x" ? a.x : a.z) - meio) < LARGURA_VAO[a.tipo] / 2) ?? null;
+      const vao = abre.find((a) => Math.abs((l.eixo === "x" ? a.x : a.z) - meio) < medidasDoVao(a).larg / 2) ?? null;
       lista.push({ de, ate, mais, menos, solta: aqui.find((t) => t.solta)?.solta, vao });
     }
     bocados.set(l, lista);
@@ -163,8 +165,9 @@ export function redeDoPiso(p: PisoC, fachada: IdAcab | null = null, altura: numb
       if (base.ate - base.de < 0.005) continue;
       if (!b.vao) muros.push({ ...base, y0: 0, y1: altura });
       else {
-        if (b.vao.tipo === "janela") muros.push({ ...base, y0: 0, y1: PEITORIL_MURO });
-        if (altura > VERGA) muros.push({ ...base, y0: VERGA, y1: altura });
+        const m = medidasDoVao(b.vao);
+        if (m.base > 0.02) muros.push({ ...base, y0: 0, y1: m.base, peitoril: true });
+        if (altura > m.topo + 0.01) muros.push({ ...base, y0: m.topo, y1: altura });
       }
     }
     for (const a of daLinha.get(l) ?? []) {
@@ -172,10 +175,28 @@ export function redeDoPiso(p: PisoC, fachada: IdAcab | null = null, altura: numb
       const b = bocados.get(l)!.find((k) => k.vao === a);
       if (!b) continue;
       vaos.push({
-        id: a.id, tipo: a.tipo, estilo: a.estilo, eixo: l.eixo, larg: LARGURA_VAO[a.tipo], esp: espessura(b),
+        id: a.id, tipo: a.tipo, estilo: a.estilo, eixo: l.eixo, ...medidasDoVao(a), esp: espessura(b),
         x: l.eixo === "x" ? ao : l.c, z: l.eixo === "x" ? l.c : ao, salaMais: b.mais?.id ?? null, salaMenos: b.menos?.id ?? null,
       });
     }
   }
   return { muros, tortos, vaos };
+}
+
+/**
+ * Onde se desenha uma coisa pendurada na parede (rot 0: de costas para z menor). A planta conta com paredes de 10 cm, mas as de fora
+ * desenham-se com 20: sem isto, um quadro ou um letreiro ficava metido na parede. Só mexe no desenho, e só o que falta até à face.
+ */
+export function naFaceDaParede<C extends { x: number; z: number; rot: number }>(muros: readonly Muro[], c: C, prof: number): C {
+  const eixo = c.rot === 0 || c.rot === 180 ? "x" : "z", frente = c.rot === 0 || c.rot === 270 ? 1 : -1;
+  const [ao, perp] = eixo === "x" ? [c.x, c.z] : [c.z, c.x], costas = perp - (frente * prof) / 2;
+  let falta = 0;
+  for (const m of muros) {
+    if (m.eixo !== eixo || ao < m.de - E || ao > m.ate + E) continue;
+    const f = (m.c + (frente * m.esp) / 2 - costas) * frente;
+    if (f > falta && f <= m.esp / 2) falta = f;
+  }
+  if (!falta) return c;
+  const v = perp + frente * (falta + 0.002);
+  return eixo === "x" ? { ...c, z: v } : { ...c, x: v };
 }

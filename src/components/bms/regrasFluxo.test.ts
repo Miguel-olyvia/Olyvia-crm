@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FASES, type FaseNegocio, type Negocio } from "@/lib/bms/tipos";
-import { PASSOS_VENDA, arranqueDoCliente, avisoDoNegocio, clienteComONome, faseAoMudarPara, ordenarPorUrgencia, passoDaFase, porPiso, seguinteDoNegocio, type SituacaoResumo } from "./regrasFluxo";
+import { PASSOS_VENDA, arranqueDoCliente, avisoDoNegocio, clienteComONome, clienteEspera, faseAoMudarPara, ordenarPorUrgencia, passoDaFase, porPiso, seguinteDoNegocio, type SituacaoResumo } from "./regrasFluxo";
 
 describe("os seis passos do Pipeline", () => {
   it("cobrem todas as fases da base, cada uma uma só vez", () => {
@@ -26,6 +26,8 @@ describe("o passo seguinte de um negócio", () => {
     expect(s("proposta", sit({}))).toBe("partilhar");
     expect(s("contrato", sit({ proposta: "aceite", contrato: "por_assinar" }))).toBe("partilhar");
     expect(s("contrato", sit({ proposta: "aceite", contrato: "assinado", fatura: { estado: "preparada", vencimento: "2026-12-30", avisadoEm: null } }))).toBe("pagamento");
+    expect(s("orcamento", sit({ proposta: "ajuste", pedidoAjuste: "Preço" }))).toBe("orcamento");
+    expect(s("contrato", sit({ proposta: "aceite", contrato: "assinado" }))).toBe("assinar");
     expect(s("em_servico")).toBe("abrir");
     expect(s("perdido")).toBeUndefined();
   });
@@ -48,7 +50,13 @@ describe("o aviso no cartão e a ordem", () => {
     expect(a({ chamadas: 1, proximo_contacto: "2026-12-28" })).toMatchObject({ urgente: false });
     expect(a({ fase: "orcamento" }, sit({ proposta: "recusada", motivoRecusa: "Caro" }))?.texto).toBe("Não aceitou: Caro");
     expect(a({ fase: "contrato" }, sit({ proposta: "aceite", contrato: "assinado", fatura: { estado: "preparada", vencimento: "2026-12-30", avisadoEm: "2026-12-22" } }))).toMatchObject({ tom: "ok", urgente: true });
+    expect(a({ fase: "orcamento" }, sit({ proposta: "ajuste", pedidoAjuste: "Preço: menos" }))).toMatchObject({ texto: "Pediu um ajuste: Preço: menos", urgente: true });
+    expect(a({ fase: "contrato" }, sit({ proposta: "aceite", contrato: "assinado" }))).toMatchObject({ texto: "O cliente assinou. Falta a nossa assinatura", urgente: true });
     expect(a({ fase: "em_servico" })).toBeNull();
+    expect(clienteEspera({ fase: "orcamento" }, sit({ proposta: "ajuste" }))).toBe(true);
+    expect(clienteEspera({ fase: "contrato" }, sit({ proposta: "aceite", contrato: "assinado" }))).toBe(true);
+    expect(clienteEspera({ fase: "proposta" }, sit({ proposta: "enviada" }))).toBe(false);
+    expect(clienteEspera({ fase: "lead" }, undefined)).toBe(false);
   });
   it("põe o urgente em cima e a data mais antiga primeiro", () => {
     const l = [{ id: 1, proximo_contacto: "2026-12-30" }, { id: 2, proximo_contacto: HOJE }, { id: 3, proximo_contacto: "2026-12-20" }];

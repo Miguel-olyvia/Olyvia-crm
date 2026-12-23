@@ -134,9 +134,10 @@ export function avisoTarefas(erro: string | null | undefined): string | null {
   return `Ficou gravado, mas as tarefas não foram geradas: ${e.replace(/[.\s]+$/, "")}. Volta a gravar a rotina ou usa Gerar as tarefas.`;
 }
 
-/** O texto da confirmação quando há tarefas já com técnico; null se não houver. */
-export function textoConfirmarAtribuidas(n: number): string | null {
+/** O texto da confirmação quando há tarefas já com técnico; null se não houver. Com um técnico fixo, as novas nascem na agenda dele. */
+export function textoConfirmarAtribuidas(n: number, fixo?: string | null): string | null {
   if (n <= 0) return null;
+  if (fixo) return `${n === 1 ? "1 tarefa já entregue é refeita" : `${n} tarefas já entregues são refeitas`}. As novas entram na agenda de ${fixo}, quando estiver livre. Uma troca feita só para um dia perde-se.`;
   return `${n} ${n === 1 ? "tarefa já tem técnico e volta" : "tarefas já têm técnico e voltam"} a Por atribuir.`;
 }
 
@@ -191,6 +192,8 @@ export interface FormRotina {
   duracao_min: string;
   especialidade: string;
   empresa_responsavel_id: string;
+  /** O técnico fixo («» = ninguém). Só vai para a base quando ela já o guarda. */
+  tecnico_pessoa_id?: string;
   data_inicio: string;
   data_fim: string;
 }

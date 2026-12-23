@@ -9,11 +9,13 @@ import { useAgirNoLevantamento, useEnviarImagens, type ImovelDoCliente } from "@
 import { NOME_TIPO_EDIFICIO, siglaDoNome, type TipoEdificio } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { JanelaForm } from "../contratos/JanelaForm";
-import { MAX_IMAGENS, origemDoFicheiro, prepararImagens, type ImagemPronta } from "../gerar/imagens";
+import { BotaoCamara, CamaraLevantamento, ListaGravacoes, proximaDivisao, temCamara, type Gravacao } from "../gerar/CamaraLevantamento";
+import { MAX_DESENHO, MAX_IMAGENS, aPreparar, origemDoFicheiro, prepararImagens, type ImagemPronta } from "../gerar/imagens";
 import { Festa, useFesta } from "../jogo/Festa";
 import { BotaoLigeiro, BotaoPrincipal, Campo, CARTAO, Etiqueta, TOM } from "../pecas";
 import { CamposListaRapida, useListaRapida } from "../percurso/CamposListaRapida";
 import { EscolhaTipoEdificio } from "../percurso/EscolhaTipoEdificio";
+import { escolherParaDesenho } from "../percurso/regrasVias";
 import { areasPreenchidas, ativosDaListaRapida, equipamentosPreenchidos, metros, validarListaRapida } from "../percurso/regrasLevantamento";
 import { Predio } from "../Predio";
 import { estadoDoImovel, porqueNaoEnvia, resumoDaLista } from "./regrasLevantamentoCliente";
@@ -108,8 +110,13 @@ function JanelaImovel({ imovel, fechar }: { imovel: ImovelDoCliente | null; fech
 const SEM_REDE = /failed to fetch|load failed|networkerror|network request failed/i;
 const diz = (e: unknown) => (SEM_REDE.test((e as { message?: string } | null)?.message ?? "") ? "Sem ligação à internet. Tente outra vez quando voltar." : e instanceof Error && !(e as { code?: string }).code ? e.message : mensagemErro(e));
 
+/** O que a base aceita por imóvel (migração 20270169700000). */
+const MAX_POR_IMOVEL = 60, CHEIO = `Este imóvel já tem ${MAX_POR_IMOVEL} imagens, que é o máximo. Para mandar mais, fale com a BMG Services.`;
+
 function JanelaImagens({ imovel: i, fechar }: { imovel: ImovelDoCliente; fechar: () => void }) {
-  const id = useId(), enviar = useEnviarImagens(), [ficheiros, setFicheiros] = useState<File[]>([]), [andar, setAndar] = useState<string | null>(null), [erro, setErro] = useState<string | null>(null), [porChegar, setPorChegar] = useState<ImagemPronta[]>([]), [naoCouberam, setNaoCouberam] = useState(0);
+  const id = useId(), enviar = useEnviarImagens(), [ficheiros, setFicheiros] = useState<File[]>([]), [andar, setAndar] = useState<string | null>(null), [erro, setErro] = useState<string | null>(null), [porChegar, setPorChegar] = useState<ImagemPronta[]>([]), [naoCouberam, setNaoCouberam] = useState(0), [gravacoes, setGravacoes] = useState<Gravacao[]>([]), [aFilmar, setAFilmar] = useState(false), [avisado, setAvisado] = useState(false);
+  // o que se filmou só existe aqui até chegar: à primeira avisa, à segunda sai
+  const sair = () => { if (andar != null) return; if ((gravacoes.length || porChegar.length) && !avisado) { setAvisado(true); setErro("O que filmou ainda não foi enviado. Se sair agora, perde-se."); return; } fechar(); };
   function escolher(l: FileList | null) {
     const novos = [...(l ?? [])], bons = novos.filter((f) => origemDoFicheiro(f));
     if (!novos.length) return;
@@ -117,34 +124,56 @@ function JanelaImagens({ imovel: i, fechar }: { imovel: ImovelDoCliente; fechar:
     setErro(bons.length < novos.length ? "Só servem vídeos, fotografias e PDF." : null);
   }
   async function submeter() {
-    if (!ficheiros.length && !porChegar.length) return setErro("Escolha um vídeo, fotografias ou uma planta.");
-    setErro(null);
+    if (!ficheiros.length && !gravacoes.length && !porChegar.length) return setErro("Filme, ou escolha um vídeo, fotografias ou uma planta.");
+    setErro(null); setAvisado(false);
     let prontas = porChegar;
     try {
       let deFora = naoCouberam;
       if (ficheiros.length) {
         setAndar("A preparar as imagens…");
-        const r = await prepararImagens(ficheiros, (a, b) => setAndar(`A preparar as imagens… ${a} de ${b}`));
+        const r = await prepararImagens(ficheiros, (a, b) => setAndar(aPreparar(a, b)));
         // as que já estavam por chegar vão primeiro; as preparadas ficam guardadas aqui até se saber que chegaram
-        const todas = [...porChegar, ...r.imagens];
-        prontas = todas.slice(0, MAX_IMAGENS); deFora += r.deFora + todas.length - prontas.length;
+        prontas = [...porChegar, ...r.imagens]; deFora += r.deFora;
         setFicheiros([]); setPorChegar(prontas); setNaoCouberam(deFora);
       }
+      if (gravacoes.length) { prontas = [...prontas, ...gravacoes.flatMap((g) => g.imagens)]; setGravacoes([]); setPorChegar(prontas); }
+      // cada imóvel leva até 60: o que passa disso diz-se já, em vez de falhar no último lote
+      const cabem = Math.max(0, MAX_POR_IMOVEL - i.imagens);
+      if (prontas.length > cabem) {
+        deFora += prontas.length - cabem; prontas = cabem ? escolherParaDesenho(prontas, cabem) : [];
+        setPorChegar(prontas); setNaoCouberam(deFora);
+        if (!cabem) { setNaoCouberam(0); setErro(CHEIO); return; }
+      }
       setAndar("A enviar…");
-      const r = await enviar.mutateAsync({ negocioId: i.negocio_id, imagens: prontas, aoAndar: (a, b) => setAndar(`A enviar… ${a} de ${b}`) });
-      setPorChegar(r.porChegar);
+      // a base recebe até 20 de cada vez: o que ainda não foi fica sempre em `porChegar`, para nada se perder se a rede cair a meio
+      const falhadas: ImagemPronta[] = [], total = prontas.length;
+      for (let k = 0; k < total; k += MAX_IMAGENS) {
+        const lote = prontas.slice(k, k + MAX_IMAGENS), depois = prontas.slice(k + MAX_IMAGENS);
+        const feito = await enviar.mutateAsync({ negocioId: i.negocio_id, imagens: lote, aoAndar: (a) => setAndar(`A enviar… ${k + a} de ${total}`) });
+        falhadas.push(...feito.porChegar);
+        setPorChegar([...falhadas, ...depois]);
+      }
+      const r = { porChegar: falhadas };
       if (r.porChegar.length) setErro(`${r.porChegar.length === 1 ? "Uma imagem não chegou" : `${r.porChegar.length} imagens não chegaram`}. Tente outra vez, só com ${r.porChegar.length === 1 ? "essa" : "essas"}.${deFora ? ` E ${deFora === 1 ? "uma não coube" : `${deFora} não couberam`}: junte-as depois.` : ""}`);
-      else if (deFora) { setNaoCouberam(0); setErro(`As outras ficaram guardadas. ${deFora === 1 ? "Uma não coube" : `${deFora} não couberam`} desta vez: junte-as num novo envio.`); }
+      else if (deFora) { setNaoCouberam(0); setErro(`As outras ficaram guardadas. ${deFora === 1 ? "Uma não coube" : `${deFora} não couberam`} desta vez: junte-as num novo envio, se ainda fizerem falta.`); }
       else fechar();
-    } catch (e) { console.warn("[levantamento] imagens", e); setErro(diz(e)); } finally { setAndar(null); }
+    } catch (e) {
+      console.warn("[levantamento] imagens", e);
+      // a base já não aceita mais: insistir não adianta
+      if (/BMS405/.test((e as { message?: string } | null)?.message ?? "")) { setPorChegar([]); setNaoCouberam(0); }
+      setErro(diz(e));
+    } finally { setAndar(null); }
   }
   return (
-    <JanelaForm titulo="Mostre o imóvel" etiqueta={i.edificio!.nome} erro={erro} aGravar={andar != null} aoSubmeter={submeter} fechar={() => { if (andar == null) fechar(); }} gravarRotulo={porChegar.length ? "Tentar outra vez" : "Guardar"} semGravar={!ficheiros.length && !porChegar.length}>
+    <JanelaForm titulo="Mostre o imóvel" etiqueta={i.edificio!.nome} erro={erro} aGravar={andar != null} aoSubmeter={submeter} fechar={sair} gravarRotulo={porChegar.length ? "Tentar outra vez" : "Guardar"} semGravar={!ficheiros.length && !gravacoes.length && !porChegar.length}>
       {andar ? <div className="grid justify-items-center gap-5 py-8"><Predio semente={i.negocio_id} humor="feliz" className="h-24 motion-safe:animate-pulse" /><p role="status" className="text-center font-semibold">{andar}</p><p className="text-center text-sm text-muted-foreground">Não feche esta página.</p></div> : <>
+        {temCamara() ? <BotaoCamara outra={gravacoes.length > 0} abrir={() => setAFilmar(true)} /> : null}
+        {aFilmar ? <CamaraLevantamento max={MAX_DESENHO} primeira={proximaDivisao(gravacoes)} fechar={() => setAFilmar(false)} pronta={(g) => { setGravacoes((a) => [...a, g]); setAFilmar(false); setErro(null); }} /> : null}
+        <ListaGravacoes gravacoes={gravacoes} aoTirar={(k) => setGravacoes((a) => a.filter((g) => g.id !== k))} />
         <label htmlFor={`${id}-f`} className="grid cursor-pointer justify-items-center gap-3 rounded-[2rem] bg-card px-5 py-8 text-center shadow-cartao focus-within:ring-2 focus-within:ring-ring">
           <span aria-hidden="true" className={cn("grid h-14 w-14 place-items-center rounded-full", TOM.lilas)}><Camera className="h-6 w-6" /></span>
-          <span className="text-lg font-bold">{ficheiros.length ? "Juntar mais" : "Filmar ou escolher"}</span>
-          <span className="text-sm text-muted-foreground">Ande devagar e mostre as quatro paredes de cada sala. Uma planta com medidas é o ideal.</span>
+          <span className="text-lg font-bold">{ficheiros.length || gravacoes.length ? "Juntar vídeo, fotos ou planta" : "Escolher vídeo, fotos ou planta"}</span>
+          <span className="text-sm text-muted-foreground">Do telemóvel ou do computador. Uma planta com medidas é o ideal.</span>
           <input id={`${id}-f`} type="file" multiple accept="video/*,image/*,application/pdf,.pdf" className="sr-only" onChange={(e) => { escolher(e.target.files); e.target.value = ""; }} />
         </label>
         {ficheiros.length ? <ul className="flex flex-wrap gap-2">{ficheiros.map((f) => <li key={`${f.name}-${f.size}`} className="flex max-w-full items-center gap-1 rounded-full bg-card pl-4 text-sm shadow-cartao"><span className="truncate">{f.name}</span><button type="button" aria-label={`Tirar ${f.name}`} onClick={() => setFicheiros((a) => a.filter((x) => x !== f))} className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-foreground/[0.06]"><X className="h-4 w-4" aria-hidden="true" /></button></li>)}</ul> : null}

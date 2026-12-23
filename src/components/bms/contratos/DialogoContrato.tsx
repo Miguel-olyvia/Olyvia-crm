@@ -64,7 +64,7 @@ export function DialogoContrato({ contrato, clienteId, fechar }: { contrato: Con
           className="h-11"
         />
       </Campo>
-      {desiste ? <p role="alert" className={cn("rounded-3xl px-4 py-3 text-sm font-semibold", TOM.aviso)}>O valor a pagar fica anulado e o negócio volta ao orçamento. Não se desfaz. Se o cliente já pagou, confirma antes o pagamento no Pipeline.</p> : null}
+      {desiste ? <p role="alert" className={cn("rounded-3xl px-4 py-3 text-sm font-semibold", TOM.aviso)}>O contrato fica sem efeito, o que houver a pagar é anulado e o negócio volta ao orçamento. Não se desfaz. Se o cliente já pagou, confirma antes o pagamento no Pipeline.</p> : null}
       {preso ? null : (
         <>
           <div className="grid gap-4 sm:grid-cols-2">

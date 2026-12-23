@@ -4,6 +4,7 @@ import {
   type Construcao, type ItemRef, type Ocupante, type PisoC,
 } from "../../tresd/regrasConstrucao";
 import { ocupantesDoPiso, pousoComAjuda, sitioLivrePerto, type NaMao } from "../../tresd/regrasConstrutor";
+import { modeloPorId } from "../../tresd/catalogo";
 import { gerarPlanta, type AtivoPlanta } from "../../tresd/regrasPlanta";
 import type { Coisa } from "../motor/motor";
 
@@ -68,7 +69,7 @@ export function coisasPorPiso(m: Mapa, esperaSair: ReadonlySet<string> = new Set
   m.equip.forEach((e) => out.get(e.nivel)?.push({ id: e.id, modelo: e.modelo, x: e.x, z: e.z, rot: e.rot, espera: esperaSair.has(e.id) }));
   return out;
 }
-export const ocupantesDe = (m: Mapa, nivel: number, menos?: string): Ocupante[] => ocupantesDoPiso([...m.equip.values()].filter((e) => e.nivel === nivel && e.id !== menos), buracosDoPiso(m.construcao, nivel));
+export const ocupantesDe = (m: Mapa, nivel: number, menos?: string): Ocupante[] => ocupantesDoPiso([...m.equip.values()].filter((e) => e.nivel === nivel && e.id !== menos && !modeloPorId(e.modelo)?.tapete), buracosDoPiso(m.construcao, nivel));
 
 /** Pousar o que está na mão perto de um ponto. `eu`: a própria coisa, quando se está a mudar de sítio. */
 export function pousar(m: Mapa, nivel: number, mao: NaMao, x: number, z: number, rot: 0 | 90 | 180 | 270, eu?: ItemRef, ajuda = 0.75) {

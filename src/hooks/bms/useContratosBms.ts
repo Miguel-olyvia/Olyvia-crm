@@ -5,6 +5,8 @@ import { mensagemErro, useEscopoBms } from "@/hooks/bms/useBms";
 import { CHAVE_BMS, dbBms, lerBms, useEscreverBms } from "@/hooks/bms/useOperacao";
 import type { Contrato, EstadoContrato, Rotina } from "@/lib/bms/tiposOperacao";
 import { avisoTarefas, contratoMudouDatas, rotinaMudouAgenda, type DadosRotina } from "@/components/bms/contratos/regrasContratos";
+import { textoEntrega } from "@/components/bms/contratos/tecnicoRotina";
+import { darTecnico, type Entrega } from "@/hooks/bms/useTecnicoFixoBms";
 
 type DadosContrato = Partial<Omit<Contrato, "id" | "organization_id" | "created_at" | "cliente_id">>;
 type DadosRotinaBase = Partial<Omit<Rotina, "id" | "organization_id" | "created_at" | "contrato_id">>;
@@ -91,13 +93,22 @@ export function useGravarContrato() {
   );
 }
 
+type ComTecnico = Pick<Rotina, "tecnico_pessoa_id">;
+/** Mudou só quem faz? Então as tarefas não se refazem: passam de uma pessoa para a outra (e as trocas de um só dia ficam). */
+export function soMudouTecnico(antes: DadosRotina & ComTecnico, dados: DadosRotina & ComTecnico): boolean {
+  if (dados.tecnico_pessoa_id === undefined || (dados.tecnico_pessoa_id ?? null) === (antes.tecnico_pessoa_id ?? null)) return false;
+  // a empresa vem com o técnico: não conta como mudança da agenda
+  return !rotinaMudouAgenda(antes, dados.tecnico_pessoa_id ? { ...dados, empresa_responsavel_id: antes.empresa_responsavel_id } : dados);
+}
+
 /**
  * Cria ou atualiza uma rotina. Nova: gera as tarefas. Alterada: se mudou a agenda ou o que as tarefas copiam, refaz as futuras
  * (as passadas ficam). `antes` é a rotina como estava. Se a RPC falhar, o registo fica gravado e vem um aviso.
  */
 export function useGravarRotina() {
-  return useEscreverBms<{ id?: string; contratoId: string; dados: DadosRotinaBase & DadosRotina; antes?: DadosRotina }, Gravado<Rotina>>(
+  return useEscreverBms<{ id?: string; contratoId: string; dados: DadosRotinaBase & DadosRotina; antes?: DadosRotina & ComTecnico; tecnicoNome?: string | null }, Gravado<Rotina | null> & { entrega?: Entrega }>(
     async ({ id, contratoId, dados, antes }, org) => {
+      if (id && antes && soMudouTecnico(antes, dados)) return { registo: null, avisoTarefas: null, entrega: await darTecnico([id], dados.tecnico_pessoa_id ?? null) };
       const q = id
         ? dbBms.from("bmg_beta_rotinas").update(dados).eq("id", id).select("*").single()
         : dbBms.from("bmg_beta_rotinas").insert({ ...dados, organization_id: org, contrato_id: contratoId }).select("*").single();
@@ -107,7 +118,7 @@ export function useGravarRotina() {
       else if (!antes || rotinaMudouAgenda(antes, dados)) erro = await tentarRpc("bmg_beta_rotina_refazer", { p_rotina: id });
       return { registo, avisoTarefas: avisoTarefas(erro) };
     },
-    (r, v) => r.avisoTarefas ?? (v.id ? "Rotina atualizada" : "Rotina criada"),
+    (r, v) => (r.entrega ? textoEntrega(v.tecnicoNome ?? null, r.entrega) : r.avisoTarefas ?? (v.id ? "Rotina atualizada" : "Rotina criada")),
   );
 }
 

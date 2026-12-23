@@ -32,7 +32,7 @@ export function alertasDoCliente(d: {
   for (const p of d.percursos) {
     const e = etapaDoPercurso(p), t = CONVITE_VENDA[e];
     if (!t) continue;
-    out.push({ id: `v:${p.id}`, tom: e === "a_confirmar" || e === "fora_de_prazo" ? "aviso" : "azul", pede: e === "responder" || e === "assinar" || e === "pagar", titulo: t, texto: p.proposta.titulo, ir: { sep: "proposta" } });
+    out.push({ id: `v:${p.id}`, tom: e === "responder" || e === "assinar" || e === "pagar" ? "azul" : "aviso", pede: e === "responder" || e === "assinar" || e === "pagar", titulo: t, texto: p.proposta.titulo, ir: { sep: "proposta" } });
   }
   for (const p of d.pedidos) if (p.estado === "proposta_enviada") {
     out.push({ id: `p:${p.id}`, tom: "azul", pede: true, titulo: "Tem um orçamento para responder", texto: p.valor_proposto != null ? `${p.titulo}: ${d.dinheiro(Number(p.valor_proposto))}` : p.titulo, ir: { sep: "pedidos" } });

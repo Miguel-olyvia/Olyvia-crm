@@ -453,17 +453,19 @@ export function gerarPlanta(ativos: readonly AtivoPlanta[], opcoes: OpcoesPlanta
   }
   const colocar = (a: AtivoPlanta, auto: { x: number; z: number }) => {
     const forma = formaDoAtivo(a);
-    const idFino = idModeloDoAtivo(a);
+    const idFino = opcoes.construcao?.vistas?.[a.id] ?? idModeloDoAtivo(a);
     const fino = idFino ? modeloPorId(idFino) : undefined;
     const m = fino ?? MEDIDAS[forma as Exclude<Forma, "espaco">];
     const p = posFinal(a);
+    // um monitor encostado à parede fica encostado: só os que não têm desenho próprio guardam 30 cm
+    const borda = fino ? Math.min(0.3, Math.min(m.larg, m.prof) / 2) : 0.3;
     // o lugar calculado fica com o equipamento todo dentro da laje, mesmo os grandes (um chiller junto à parede não a atravessa)
     const meio = Math.max(m.larg, m.prof) / 2 + 0.15;
     const dentroDe = (v: number, total: number) => (total > 2 * meio ? entre(v, meio, total - meio) : total / 2);
     porAtivo[a.id] = {
       id: a.id, piso: pisoDe.get(a.id)!, tipo: a.tipo, forma,
       // a posição gravada fica sempre dentro do piso: na laje, e entre o chão e o teto desse piso
-      x: p ? entre(p.x, 0.3, largura - 0.3) : dentroDe(auto.x, largura), z: p ? entre(p.z, 0.3, profundidade - 0.3) : dentroDe(auto.z, profundidade),
+      x: p ? entre(p.x, borda, largura - borda) : dentroDe(auto.x, largura), z: p ? entre(p.z, borda, profundidade - borda) : dentroDe(auto.z, profundidade),
       y: p ? entre(p.y, 0, Math.max(0, ALTURA_PISO - m.alt)) : 0, larg: m.larg, prof: m.prof, alt: m.alt,
       automatica: !p, alerta: temAlerta(a.estado), rot: rotDoAtivo(opcoes.construcao, a.id),
       ...(fino ? { modelo: fino.id } : {}),

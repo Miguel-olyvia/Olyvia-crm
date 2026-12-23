@@ -1,16 +1,19 @@
 // BMLar Beta: o separador «Contratos» da ficha do cliente (secção 8). Contratos em cartões e, em cada um, as rotinas que geram as tarefas.
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronDown, Pencil, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAtivos, useEdificios, useEscopoBms, useSubempresas } from "@/hooks/bms/useBms";
 import { contarTarefasAtribuidas, useContratos, useDesativarRotina, useRotinas } from "@/hooks/bms/useContratosBms";
-import { SERVICOS, type Edificio } from "@/lib/bms/tipos";
+import { useAgendaTecnicos, useDarTecnicoRotinas, useTemTecnicoFixo } from "@/hooks/bms/useTecnicoFixoBms";
+import { SERVICOS, type Edificio, type Servico } from "@/lib/bms/tipos";
 import { ESTADOS_CONTRATO, type Contrato, type EstadoContrato, type Rotina } from "@/lib/bms/tiposOperacao";
 import { BotaoPrincipal, Carregando, Chip, ErroLeitura, Vazio } from "../pecas";
 import { ConfirmarRefazer } from "./ConfirmarRefazer";
 import { DialogoContrato } from "./DialogoContrato";
 import { DialogoRotina } from "./DialogoRotina";
+import { EscolherTecnico } from "./EscolherTecnico";
 import { PlanoDeServico } from "./PlanoDeServico";
+import { avaliarFixos, tecnicoComum } from "./tecnicoRotina";
 import { textoConfirmarAtribuidas, descreverAvenca, descreverFrequencia, especialidadeUtil, descreverPeriodo } from "./regrasContratos";
 
 const TOM_ESTADO: Record<EstadoContrato, "neutro" | "ok" | "aviso" | "alerta"> = { rascunho: "neutro", por_assinar: "aviso", assinado: "aviso", ativo: "ok", suspenso: "aviso", terminado: "alerta" };
@@ -56,7 +59,7 @@ function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contr
   const edificios = edificiosQ.data ?? [];
   const rotinas = useRotinas(c.id);
   const [rotinaAberta, setRotinaAberta] = useState<Rotina | "nova" | null>(null);
-  const ativas = (rotinas.data ?? []).filter((r) => r.ativa).length;
+  const ativas = (rotinas.data ?? []).filter((r) => r.ativa).length, fixo = useTemTecnicoFixo();
 
   return (
     <article className="rounded-3xl bg-card shadow-cartao">
@@ -97,15 +100,17 @@ function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contr
         {rotinas.error ? <ErroLeitura erro={rotinas.error} /> : null}
         {rotinas.data && rotinas.data.length === 0 ? <p className="text-sm text-muted-foreground">Este contrato ainda não tem rotinas.</p> : null}
         {podeEditar && c.estado === "ativo" && rotinas.data && edificios.length ? <PlanoDeServico contrato={c} edificios={edificios} /> : null}
+        {fixo.error ? <p role="alert" className="text-sm text-muted-foreground">Não foi possível ver quem faz cada rotina.</p> : null}
         {/* por edifício, e fechadas quando são muitas: um contrato grande passa das cem rotinas */}
         {[...new Set((rotinas.data ?? []).map((r) => r.edificio_id))].map((edificioId) => {
           const l = (rotinas.data ?? []).filter((r) => r.edificio_id === edificioId);
           return (
             <details key={edificioId} open={(rotinas.data ?? []).length <= 6} className="group rounded-3xl bg-[hsl(var(--cartao-dentro))]">
               <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-3xl px-5 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
-                <span className="min-w-0 flex-1"><span className="block break-words font-bold">{edificios.find((e) => e.id === edificioId)?.nome ?? "Edifício"}</span><span className="block text-sm text-muted-foreground">{l.length === 1 ? "1 rotina" : `${l.length} rotinas`}</span></span>
+                <span className="min-w-0 flex-1"><span className="block break-words font-bold">{edificios.find((e) => e.id === edificioId)?.nome ?? "Edifício"}</span><span className="block text-sm text-muted-foreground">{l.length === 1 ? "1 rotina" : `${l.length} rotinas`}{fixo.tem ? quemFaz(l) : ""}</span></span>
                 <ChevronDown className="h-5 w-5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none group-open:rotate-180" aria-hidden="true" />
               </summary>
+              {fixo.tem ? <QuemFaz rotinas={l} contrato={c} edificio={edificios.find((e) => e.id === edificioId) ?? null} podeEditar={podeEditar} /> : null}
               <ul className="space-y-2 px-3 pb-3 [&>li]:rounded-2xl [&>li]:bg-card [&>li]:px-4">
                 {l.map((r) => (
                   <LinhaRotina key={r.id} rotina={r} edificios={edificios} podeEditar={podeEditar} editar={() => setRotinaAberta(r)} />
@@ -117,9 +122,40 @@ function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contr
       </div>
 
       {rotinaAberta ? (
-        <DialogoRotina rotina={rotinaAberta === "nova" ? null : rotinaAberta} contratoId={c.id} edificios={edificios} fechar={() => setRotinaAberta(null)} />
+        <DialogoRotina rotina={rotinaAberta === "nova" ? null : rotinaAberta} contratoId={c.id} contrato={c} edificios={edificios} fechar={() => setRotinaAberta(null)} />
       ) : null}
     </article>
+  );
+}
+
+/** « · Ana Sousa», « · 2 técnicos», « · 3 sem técnico»: para se ver sem abrir. */
+function quemFaz(rotinas: readonly Rotina[]): string {
+  const vivas = rotinas.filter((r) => r.ativa), sem = vivas.filter((r) => !r.tecnico_pessoa_id).length, nomes = new Map(vivas.flatMap((r) => (r.tecnico_pessoa_id ? [[r.tecnico_pessoa_id, r.tecnico_nome ?? "Técnico"] as const] : [])));
+  return [nomes.size === 1 ? [...nomes.values()][0] : nomes.size ? `${nomes.size} técnicos` : null, sem ? `${sem} sem técnico` : null].filter(Boolean).map((x) => ` · ${x}`).join("");
+}
+
+/** Um técnico para cada serviço do edifício, de uma vez. Uma rotina só, muda-se no lápis dela. */
+function QuemFaz({ rotinas, contrato, edificio, podeEditar }: { rotinas: readonly Rotina[]; contrato: Contrato; edificio: Edificio | null; podeEditar: boolean }) {
+  const vivas = rotinas.filter((r) => r.ativa), agenda = useAgendaTecnicos(podeEditar && vivas.length > 0), dar = useDarTecnicoRotinas(), [agora] = useState(() => new Date());
+  const grupos = SERVICOS.map((s) => ({ servico: s.id as Servico, nome: s.nome, l: vivas.filter((r) => r.servico === s.id) })).filter((g) => g.l.length);
+  const listas = useMemo(() => new Map(agenda.agenda ? SERVICOS.map((s) => { const l = vivas.filter((r) => r.servico === s.id); return [s.id as Servico, l.length ? avaliarFixos({ rotinas: l, edificio, contrato }, agenda.agenda!, agora) : []] as const; }) : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [agenda.agenda, rotinas, edificio, contrato, agora]);
+  if (!podeEditar || !grupos.length) return null;
+  return (
+    <div className="space-y-3 px-3 pb-3">
+      {agenda.erroAusencias ? <p role="alert" className="px-1 text-sm text-muted-foreground">Não foi possível ver as ausências. Nos dias em que alguém faltar, a tarefa fica por atribuir.</p> : null}
+      {grupos.map((g) => {
+        const t = tecnicoComum(g.l);
+        return (
+          <div key={g.servico} className="space-y-1 rounded-2xl bg-card p-2">
+            <p className="px-3 pt-1 text-[13px] font-semibold text-muted-foreground">Quem faz: {g.nome.toLowerCase()}</p>
+            <EscolherTecnico rotulo={`Quem faz: ${g.nome.toLowerCase()} em ${edificio?.nome ?? "este edifício"}`} valor={t.id} nome={t.nome} varios={t.varios} lista={listas.get(g.servico) ?? []} aLer={agenda.aLer} erro={agenda.erro}
+              aGravar={dar.isPending && dar.variables?.rotinas[0] === g.l[0]!.id} aoMudar={(x) => dar.mutate({ rotinas: g.l.map((r) => r.id), pessoa: x?.tecnico.pessoa_id ?? null, nome: x?.tecnico.nome ?? null })} />
+          </div>
+        );
+      })}
+    </div>
   );
 }
 
@@ -158,6 +194,7 @@ function LinhaRotina({ rotina: r, edificios, podeEditar, editar }: { rotina: Rot
           {[servico, edificio, ativo].filter(Boolean).join(" · ")}
         </p>
         <p className="text-sm">{descreverFrequencia(r)}</p>
+        {r.tecnico_nome ? <p className="text-sm font-semibold">{r.tecnico_nome}</p> : null}
         <p className="text-sm text-muted-foreground">
           {[especialidadeUtil(r.especialidade, servico), empresa].filter(Boolean).join(" · ") || "Sem especialidade nem empresa"}
         </p>

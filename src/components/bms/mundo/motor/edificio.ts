@@ -7,7 +7,7 @@ import {
 } from "../../tresd/regrasConstrucao";
 import { Malha, type Corte, type Tinta } from "./malha";
 import { PAD, padDaTelha, padDoAcab, padDoChao } from "./materiais";
-import { ALTURA_MURO, PEITORIL_MURO, VERGA, redeDoPiso, type Muro, type Rede, type Vao } from "./muros";
+import { ALTURA_MURO, redeDoPiso, type Muro, type Rede, type Vao } from "./muros";
 
 export const ANDAR = 3;
 const LAJE = ANDAR - ALTURA_MURO;
@@ -28,7 +28,7 @@ function corteDo(m: Pick<Muro, "eixo" | "salaMais" | "salaMenos">): Corte {
 function muro(g: Malha, m: Muro) {
   const e = m.esp / 2, corte = corteDo(m), mais = acabamento(m.mais), menos = acabamento(m.menos);
   const f = { base: m.y0, corte, dentroP: m.salaMais ? (m.y0 === 0 ? 0.6 : 1) : 0, dentroN: m.salaMenos ? (m.y0 === 0 ? 0.6 : 1) : 0 };
-  const verga = m.y0 > 0 ? lisa("#E9E1D2") : undefined, topo = m.y1 === PEITORIL_MURO ? lisa("#F5EFE4") : TOPO;
+  const verga = m.y0 > 0 ? lisa("#E9E1D2") : undefined, topo = m.peitoril ? lisa("#F5EFE4") : TOPO;
   if (m.eixo === "x") {
     g.caixa(m.de, m.y0, m.c - e, m.ate, m.y1, m.c + e, { zp: mais, zn: menos, topo, fundo: verga }, f);
     g.caixa(m.de, m.y0, m.c - e, m.ate, m.y1, m.c + e, { xp: menos, xn: menos }, { ...f, dentroP: 0, dentroN: 0 });
@@ -41,6 +41,7 @@ function muro(g: Malha, m: Muro) {
 const PORTAS: Record<string, { folha: string; aro: string; vidro?: boolean; pad: number }> = {
   madeira: { folha: "#C69560", aro: "#F2EBDD", pad: PAD.madeiraMovel }, branca: { folha: "#F1ECE1", aro: "#F7F2E8", pad: PAD.liso },
   vidro: { folha: "#A8D4F2", aro: "#3A3F48", vidro: true, pad: PAD.liso }, metal: { folha: "#8E969F", aro: "#6C747D", pad: PAD.liso },
+  aberta: { folha: "#F1ECE1", aro: "#EFE8DA", pad: PAD.liso },
 };
 const JANELAS: Record<string, { aro: string; quadricula?: boolean }> = { branca: { aro: "#FBF9F4" }, preta: { aro: "#2B2F36" }, madeira: { aro: "#A9794A" }, quadricula: { aro: "#F1ECE2", quadricula: true } };
 
@@ -53,27 +54,39 @@ function vao(g: Malha, v: Malha, a: Vao) {
     if (a.eixo === "x") m.caixa(a.x + u0, y0, a.z + w0, a.x + u1, y1, a.z + w1, faces, f);
     else m.caixa(a.x + w0, y0, a.z + u0, a.x + w1, y1, a.z + u1, faces, f);
   };
-  const L = a.larg / 2, e = a.esp / 2 + 0.02;
+  const L = a.larg / 2, e = a.esp / 2 + 0.02, T = Math.min(a.topo, ALTURA_MURO - 0.01);
   if (a.tipo === "porta") {
     const s = PORTAS[a.estilo ?? "madeira"] ?? PORTAS.madeira!, aro = lisa(s.aro), folha: Tinta = { cor: cor(s.folha), pad: s.pad };
-    bloco(g, -L, 0, -e, -L + 0.06, VERGA, e, aro); bloco(g, L - 0.06, 0, -e, L, VERGA, e, aro); bloco(g, -L + 0.06, VERGA - 0.06, -e, L - 0.06, VERGA, e, aro);
-    if (s.vidro) {
-      for (const [x0, x1] of [[-L + 0.06, -L + 0.13], [L - 0.13, L - 0.06]] as const) bloco(g, x0, 0.02, -0.025, x1, VERGA - 0.06, 0.025, lisa("#3A3F48"));
-      bloco(g, -L + 0.13, 0.02, -0.025, L - 0.13, 0.14, 0.025, lisa("#3A3F48"));
-      bloco(v, -L + 0.13, 0.14, -0.012, L - 0.13, VERGA - 0.08, 0.012, lisa("#BFE0F0"));
-    } else {
-      bloco(g, -L + 0.06, 0.015, -0.03, L - 0.06, VERGA - 0.07, 0.03, folha);
-      bloco(g, -L + 0.17, 0.25, -0.042, L - 0.17, 0.95, 0.042, folha); bloco(g, -L + 0.17, 1.1, -0.042, L - 0.17, 1.9, 0.042, folha);
+    bloco(g, -L, 0, -e, -L + 0.06, T, e, aro); bloco(g, L - 0.06, 0, -e, L, T, e, aro); bloco(g, -L + 0.06, T - 0.06, -e, L - 0.06, T, e, aro);
+    // uma passagem é só o vão; uma porta larga tem mais do que uma folha
+    if (a.estilo === "aberta") return;
+    const n = a.larg <= 1.25 ? 1 : a.larg <= 2.6 ? 2 : Math.ceil(a.larg / 1.2), F = (a.larg - 0.12) / n, preto = lisa("#3A3F48");
+    for (let i = 0; i < n; i++) {
+      const x0 = -L + 0.06 + i * F, x1 = x0 + F, puxaDir = n === 1 || i % 2 === 0, m = (T - 0.07) * 0.5;
+      if (s.vidro) {
+        for (const [u0, u1] of [[x0, x0 + 0.07], [x1 - 0.07, x1]] as const) bloco(g, u0, 0.02, -0.025, u1, T - 0.06, 0.025, preto);
+        bloco(g, x0 + 0.07, 0.02, -0.025, x1 - 0.07, 0.14, 0.025, preto);
+        bloco(v, x0 + 0.07, 0.14, -0.012, x1 - 0.07, T - 0.08, 0.012, lisa("#BFE0F0"));
+      } else {
+        bloco(g, x0 + (i ? 0.004 : 0), 0.015, -0.03, x1, T - 0.07, 0.03, folha);
+        if (F > 0.4) { bloco(g, x0 + 0.11, 0.25, -0.042, x1 - 0.11, m - 0.07, 0.042, folha); bloco(g, x0 + 0.11, m + 0.08, -0.042, x1 - 0.11, T - 0.2, 0.042, folha); }
+      }
+      if (puxaDir) bloco(g, x1 - 0.14, 1.0, -0.085, x1 - 0.04, 1.035, 0.085, lisa("#C9A35A")); else bloco(g, x0 + 0.04, 1.0, -0.085, x0 + 0.14, 1.035, 0.085, lisa("#C9A35A"));
     }
-    bloco(g, L - 0.2, 1.0, -0.085, L - 0.1, 1.035, 0.085, lisa("#C9A35A"));
   } else {
-    const s = JANELAS[a.estilo ?? "branca"] ?? JANELAS.branca!, aro = lisa(s.aro), b = PEITORIL_MURO;
-    bloco(g, -L - 0.05, b - 0.03, -e - 0.05, L + 0.05, b + 0.02, e + 0.05, lisa("#EFE8DA"));
-    bloco(g, -L, b, -0.05, -L + 0.06, VERGA, 0.05, aro); bloco(g, L - 0.06, b, -0.05, L, VERGA, 0.05, aro);
-    bloco(g, -L + 0.06, b, -0.05, L - 0.06, b + 0.07, 0.05, aro); bloco(g, -L + 0.06, VERGA - 0.06, -0.05, L - 0.06, VERGA, 0.05, aro);
-    bloco(g, -0.025, b + 0.07, -0.04, 0.025, VERGA - 0.06, 0.04, aro);
-    if (s.quadricula) { bloco(g, -L + 0.06, b + 0.62, -0.03, L - 0.06, b + 0.655, 0.03, aro); bloco(g, -0.3, b + 0.07, -0.03, -0.27, VERGA - 0.06, 0.03, aro); bloco(g, 0.27, b + 0.07, -0.03, 0.3, VERGA - 0.06, 0.03, aro); }
-    bloco(v, -L + 0.06, b + 0.07, -0.012, L - 0.06, VERGA - 0.06, 0.012, lisa("#A9D3EA"));
+    const s = JANELAS[a.estilo ?? "branca"] ?? JANELAS.branca!, aro = lisa(s.aro), b = a.base, alto = T - b;
+    if (b > 0.05) bloco(g, -L - 0.05, b - 0.03, -e - 0.05, L + 0.05, b + 0.02, e + 0.05, lisa("#EFE8DA"));
+    bloco(g, -L, b, -0.05, -L + 0.06, T, 0.05, aro); bloco(g, L - 0.06, b, -0.05, L, T, 0.05, aro);
+    bloco(g, -L + 0.06, b, -0.05, L - 0.06, b + 0.07, 0.05, aro); bloco(g, -L + 0.06, T - 0.06, -0.05, L - 0.06, T, 0.05, aro);
+    // um prumo ao meio numa janela; numa montra, um a cada metro e meio
+    const n = a.larg < 0.8 ? 1 : Math.max(2, Math.round(a.larg / 1.5)), F = a.larg / n;
+    for (let i = 1; i < n; i++) bloco(g, -L + i * F - 0.025, b + 0.07, -0.04, -L + i * F + 0.025, T - 0.06, 0.04, aro);
+    if (s.quadricula) {
+      const q = Math.max(1, Math.round(alto / 0.65));
+      for (let k = 1; k < q; k++) bloco(g, -L + 0.06, b + (alto * k) / q - 0.017, -0.03, L - 0.06, b + (alto * k) / q + 0.017, 0.03, aro);
+      for (let i = 0; i < n; i++) bloco(g, -L + (i + 0.5) * F - 0.015, b + 0.07, -0.03, -L + (i + 0.5) * F + 0.015, T - 0.06, 0.03, aro);
+    }
+    bloco(v, -L + 0.06, b + 0.07, -0.012, L - 0.06, T - 0.06, 0.012, lisa("#A9D3EA"));
   }
 }
 
@@ -157,7 +170,7 @@ export function malhasDoAndar(c: Construcao, p: PisoC, terreo: boolean): MalhasA
   const g = new Malha(), v = new Malha(), t = new Malha();
   const rede = redeDoPiso(p, c.fachada ?? null), buracos = buracosDoPiso(c, p.nivel);
   for (const s of p.salas) {
-    const chao: Tinta = { cor: cor(corDoChao(s.chao)), pad: padDoChao[s.chao] };
+    const chao: Tinta = { cor: cor(corDoChao(s.chao)), pad: padDoChao(s.chao) };
     for (const r of chaoDaSala(s, buracos)) g.caixa(r.x0, -LAJE, r.z0, r.x1, 0, r.z1, { topo: chao, fundo: LAJE_COR }, { dentro: 0.95 });
     // a testa da laje, à volta da sala (uma faixa fina, com a espessura das paredes)
     const e = 0.1;

@@ -77,6 +77,15 @@ export function duracaoTexto(min: number): string {
 
 // ---------------------------------------------------------------------------------------------------------------- listas do técnico
 
+/** O dia do técnico numa frase: «3 trabalhos em 2 edifícios, 5 h. O próximo é às 14:00.» Só conta o que falta fazer. */
+export function resumoDoDia(tarefas: readonly Pick<Tarefa, "estado" | "edificio_id" | "duracao_min" | "inicio_previsto">[], agora: Date): string | null {
+  const falta = tarefas.filter((t) => t.estado === "atribuida" || t.estado === "em_curso");
+  if (!falta.length) return tarefas.length ? "Está tudo feito por hoje." : null;
+  const sitios = new Set(falta.map((t) => t.edificio_id)).size, min = falta.reduce((s, t) => s + t.duracao_min, 0);
+  const proxima = falta.filter((t) => t.estado === "atribuida" && ms(t.inicio_previsto) >= agora.getTime()).sort((a, b) => ms(a.inicio_previsto) - ms(b.inicio_previsto))[0];
+  return `${falta.length === 1 ? "Falta 1 trabalho" : `Faltam ${falta.length} trabalhos`}${sitios > 1 ? ` em ${sitios} edifícios` : ""}, ${duracaoTexto(min)}.${proxima ? ` O próximo é às ${horaLisboa(proxima.inicio_previsto)}.` : ""}`;
+}
+
 /** Hoje: as em curso primeiro (incluindo as que ficaram por fechar de outro dia), depois pela hora prevista. */
 export function ordenarHoje(tarefas: readonly Tarefa[]): Tarefa[] {
   const unicas = [...new Map(tarefas.map((t) => [t.id, t])).values()];

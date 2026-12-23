@@ -1,7 +1,7 @@
-// O que o cliente vê e faz, do princípio ao fim, numa só página: aceitar a proposta, assinar o contrato, pagar e ver o serviço começar.
+// O que o cliente vê e faz, do princípio ao fim, numa só página: aceitar a proposta (ou pedir um ajuste), assinar o contrato, pagar e ver o serviço começar.
 // Serve a ligação do cliente (sem conta) e o portal em pré-visualização: quem chama é que sabe como se grava (`agir`).
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, Copy, FileText, HeartHandshake, PenLine, Printer } from "lucide-react";
+import { Check, Copy, FileText, HeartHandshake, Hourglass, MessageCircle, PenLine, Printer, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SERVICOS } from "@/lib/bms/tipos";
@@ -11,12 +11,13 @@ import { Festa, useFesta } from "../jogo/Festa";
 import { dataPorExtenso } from "../contratos/regrasContratos";
 import { ASPETO_SERVICO, BotaoLigeiro, BotaoPrincipal, BotaoSecundario, CARTAO, Campo, TOM, ordem } from "../pecas";
 import type { AcaoPercurso } from "@/hooks/bms/usePercursoBms";
-import { PASSOS_CLIENTE, cadaQuanto, comIva, dinheiro, etapaDoPercurso, passosFeitos, type ConteudoContrato, type EtapaCliente, type LinhaProposta, type Percurso } from "./regrasPercurso";
+import { diaLisboa } from "../tarefas/regrasTarefas";
+import { MAX_AJUSTE, PASSOS_CLIENTE, TEMAS_AJUSTE, cadaQuanto, comIva, dinheiro, etapaDoPercurso, oQueMudou, passosFeitos, textoDoAjuste, type ConteudoContrato, type EtapaCliente, type LinhaProposta, type Percurso } from "./regrasPercurso";
 import { imprimirContrato } from "./imprimirContrato";
 
 const NOME_SERVICO = new Map(SERVICOS.map((s) => [s.id, s.nome]));
 const HUMOR: Record<EtapaCliente, Humor> = {
-  responder: "feliz", assinar: "feliz", pagar: "feliz", a_confirmar: "feliz", servico: "feliz", suspenso: "dorme", fora_de_prazo: "dorme", recusada: "assim", terminado: "dorme", em_revisao: "dorme",
+  responder: "feliz", a_ajustar: "assim", assinar: "feliz", falta_bmg: "feliz", pagar: "feliz", a_confirmar: "feliz", servico: "feliz", suspenso: "dorme", fora_de_prazo: "dorme", recusada: "assim", terminado: "dorme", em_revisao: "dorme",
 };
 
 export function PercursoCliente({ percurso: p, agir, aAgir, erro }: { percurso: Percurso; agir: (a: AcaoPercurso) => Promise<unknown>; aAgir: boolean; erro: string | null }) {
@@ -26,7 +27,8 @@ export function PercursoCliente({ percurso: p, agir, aAgir, erro }: { percurso: 
   const antes = useRef(etapa);
   useEffect(() => {
     if (antes.current === etapa) return;
-    const avancou = passosFeitos(etapa) > passosFeitos(antes.current);
+    // a assinatura do cliente também se festeja, embora o passo só acabe com a nossa
+    const avancou = passosFeitos(etapa) > passosFeitos(antes.current) || etapa === "falta_bmg";
     antes.current = etapa;
     if (avancou) festejar();
     topo.current?.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -49,7 +51,9 @@ export function PercursoCliente({ percurso: p, agir, aAgir, erro }: { percurso: 
         {mostrarPassos ? <Passos feitos={passosFeitos(etapa)} /> : null}
       </div>
 
-      {etapa === "responder" ? <Proposta p={p} agir={agir} aAgir={aAgir} erro={erro} /> : null}
+      {etapa === "responder" && p.anteriores?.[0] ? <OQueMudou p={p} /> : null}
+      {etapa === "a_ajustar" && p.ajuste?.pedido ? <Pedido rotulo="O que pediu" texto={p.ajuste.pedido} em={p.ajuste.em} /> : null}
+      {etapa === "responder" || etapa === "a_ajustar" ? <Proposta key={p.id} p={p} aEspera={etapa === "a_ajustar"} agir={agir} aAgir={aAgir} erro={erro} /> : null}
       {etapa === "assinar" && p.contrato ? <Assinar p={p} conteudo={p.contrato.conteudo} agir={agir} aAgir={aAgir} erro={erro} /> : null}
       {(etapa === "pagar" || etapa === "a_confirmar") && p.fatura ? <Pagar p={p} fatura={p.fatura} aConfirmar={etapa === "a_confirmar"} agir={agir} aAgir={aAgir} erro={erro} /> : null}
       {p.contrato?.assinado_em ? <ContratoAssinado p={p} contrato={p.contrato} /> : null}
@@ -59,14 +63,16 @@ export function PercursoCliente({ percurso: p, agir, aAgir, erro }: { percurso: 
 
 function frases(e: EtapaCliente, nome: string, p: Percurso): [string, string] {
   switch (e) {
-    case "responder": return [`Olá, ${nome}!`, p.proposta.mensagem || "Aqui está a nossa proposta. Veja com calma e aceite quando quiser."];
+    case "responder": return p.anteriores?.[0] ? ["Já vimos o que nos disse", p.proposta.mensagem || "Esta é a proposta nova. Veja o que mudou e responda quando quiser."] : [`Olá, ${nome}!`, p.proposta.mensagem || "Aqui está a nossa proposta. Veja com calma e aceite quando quiser."];
     case "assinar": return ["Obrigado! Falta assinar", "O contrato já está pronto, com o que acabou de aceitar. Leia e assine aqui mesmo."];
-    case "pagar": return ["Está assinado", "Com o primeiro pagamento, começamos a trabalhar."];
+    case "a_ajustar": return ["Recebemos o seu pedido", "Vamos ajustar a proposta. A nova aparece nesta mesma página."];
+    case "falta_bmg": return ["A sua assinatura já cá está", "Falta só a nossa. Assim que assinarmos, aparece aqui como fazer o primeiro pagamento."];
+    case "pagar": return [p.bmg?.em ? "Está assinado pelos dois" : "Está assinado", "Com o primeiro pagamento, começamos a trabalhar."];
     case "a_confirmar": return ["Obrigado!", "Assim que o pagamento nos chegar, o serviço fica ativo. Não precisa de fazer mais nada."];
     case "servico": return ["Está tudo a andar", p.contrato ? `O seu serviço começa a ${dataPorExtenso(p.contrato.data_inicio)}.` : "O seu serviço está ativo."];
     case "suspenso": return ["O serviço está em pausa", "Para o retomar, fale com a BMG Services."];
     case "fora_de_prazo": return ["Esta proposta já passou do prazo", "Fale com a BMG Services e preparamos uma nova, com os valores de hoje."];
-    case "recusada": return ["Obrigado pela resposta", "Vamos ver o que podemos ajustar e voltamos a falar consigo."];
+    case "recusada": return p.fechado ? ["Esta proposta ficou por aqui", "Se quiser retomar, fale com a BMG Services."] : ["Obrigado pela resposta", "Vamos ver o que podemos ajustar e voltamos a falar consigo."];
     case "em_revisao": return ["Estamos a preparar uma proposta nova", "Fica disponível nesta mesma página quando estiver pronta."];
     default: return ["Este contrato terminou", "Se quiser voltar a trabalhar connosco, fale com a BMG Services."];
   }
@@ -135,10 +141,69 @@ const Erro = ({ texto }: { texto: string | null }) => (texto ? <p role="alert" c
 
 interface Accao { p: Percurso; agir: (a: AcaoPercurso) => Promise<unknown>; aAgir: boolean; erro: string | null }
 
-function Proposta({ p, agir, aAgir, erro }: Accao) {
+/** O que o cliente escreveu, tal como o escreveu. */
+function Pedido({ rotulo, texto, em }: { rotulo: string; texto: string; em: string | null }) {
+  return (
+    <div className="flex items-start gap-3">
+      <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-full", TOM.azul)}><MessageCircle className="h-5 w-5" aria-hidden="true" /></span>
+      <div className="min-w-0 rounded-3xl rounded-tl-lg bg-card px-4 py-3 shadow-cartao">
+        <p className="text-[13px] font-semibold text-muted-foreground">{rotulo}{em ? `, a ${dataPorExtenso(diaLisboa(em))}` : ""}</p>
+        <p className="whitespace-pre-line break-words text-[15px] font-semibold">{texto}</p>
+      </div>
+    </div>
+  );
+}
+
+/** A proposta nova ao lado da resposta anterior: o que ele pediu e o que ficou diferente. */
+function OQueMudou({ p }: { p: Percurso }) {
+  const antes = p.anteriores![0]!, mudou = oQueMudou(antes, p.proposta, dataPorExtenso);
+  return (
+    <section aria-label="O que mudou" className="bms-entra space-y-3">
+      {antes.pedido ? <Pedido rotulo="O que nos disse" texto={antes.pedido} em={antes.em} /> : null}
+      <div className={cn("rounded-3xl px-5 py-4", TOM.menta)}>
+        <p className="flex items-center gap-2 font-bold"><Sparkles className="h-5 w-5" aria-hidden="true" />{mudou.length ? "O que mudou" : "Os valores e as datas ficam iguais"}</p>
+        {mudou.length ? <ul className="mt-2 space-y-1.5 text-[15px]">{mudou.map((m) => <li key={m} className="flex gap-2"><Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{m}</span></li>)}</ul> : null}
+      </div>
+    </section>
+  );
+}
+
+function PedirAjuste({ p, agir, aAgir, voltar }: Omit<Accao, "erro"> & { voltar: () => void }) {
+  const [temas, setTemas] = useState<string[]>([]);
+  const [texto, setTexto] = useState("");
+  const [falta, setFalta] = useState(false);
+  const caixa = useRef<HTMLTextAreaElement>(null);
+  function enviar() {
+    const motivo = textoDoAjuste(temas, texto);
+    if (!motivo) { setFalta(true); caixa.current?.focus(); return; }
+    void agir({ acao: "ajustar", nome: p.cliente.contacto ?? undefined, motivo });
+  }
+  return (
+    <form className="bms-entra space-y-4 rounded-3xl bg-secondary/60 p-4 sm:p-5" onSubmit={(e) => { e.preventDefault(); enviar(); }}>
+      <p className="text-lg font-bold">O que quer ajustar?</p>
+      <div role="group" aria-label="Sobre o quê" className="flex flex-wrap gap-2">
+        {TEMAS_AJUSTE.map((t) => {
+          const sim = temas.includes(t);
+          return <button key={t} type="button" aria-pressed={sim} onClick={() => setTemas((l) => (sim ? l.filter((x) => x !== t) : [...l, t]))} className={cn("bms-mola min-h-11 rounded-full px-4 text-sm font-bold", sim ? "bg-primary text-primary-foreground" : "bg-card text-foreground")}>{t}</button>;
+        })}
+      </div>
+      <Campo id="pc-ajuste" rotulo="Diga-nos como gostava que ficasse">
+        <Textarea ref={caixa} id="pc-ajuste" rows={3} maxLength={MAX_AJUSTE} value={texto} aria-invalid={falta} aria-describedby={falta ? "pc-ajuste-falta" : undefined} onChange={(e) => { setTexto(e.target.value); setFalta(false); }} placeholder="Ex.: limpeza só duas vezes por semana" className="bg-card" />
+      </Campo>
+      {falta ? <p id="pc-ajuste-falta" role="alert" className="text-sm font-semibold text-destructive">Escreva o que gostava de mudar.</p> : null}
+      <div className="flex flex-wrap justify-end gap-2">
+        <BotaoLigeiro type="button" onClick={voltar}>Voltar</BotaoLigeiro>
+        <BotaoPrincipal type="submit" disabled={aAgir} className="max-sm:flex-1">{aAgir ? "A enviar…" : "Enviar pedido"}</BotaoPrincipal>
+      </div>
+    </form>
+  );
+}
+
+/** `aEspera`: já pediu um ajuste. Enquanto a nova não chega, ainda pode aceitar esta como está. */
+function Proposta({ p, agir, aAgir, erro, aEspera }: Accao & { aEspera: boolean }) {
   const x = p.proposta;
   const porPeriodo = x.valor_mes * x.meses;
-  const [recusar, setRecusar] = useState(false);
+  const [modo, setModo] = useState<"ajustar" | "recusar" | null>(null);
   const [motivo, setMotivo] = useState("");
   return (
     <section aria-label="A proposta" className={cn(CARTAO, "space-y-5 p-5 sm:p-7")}>
@@ -152,29 +217,35 @@ function Proposta({ p, agir, aAgir, erro }: Accao) {
       <Factos itens={[["Começa a", dataPorExtenso(x.data_inicio)], ["Duração", meses(x.duracao_meses)], ["Responder até", dataPorExtenso(x.validade)]]} />
       <Condicoes texto={x.condicoes} />
       <Erro texto={erro} />
-      {recusar ? (
+      {modo === "ajustar" && !aEspera ? <PedirAjuste p={p} agir={agir} aAgir={aAgir} voltar={() => setModo(null)} /> : modo === "recusar" ? (
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void agir({ acao: "recusar", nome: p.cliente.contacto ?? undefined, motivo }); }}>
           <Campo id="pc-motivo" rotulo="O que podemos melhorar? (opcional)">
             <Textarea id="pc-motivo" autoFocus rows={3} maxLength={1000} value={motivo} onChange={(e) => setMotivo(e.target.value)} />
           </Campo>
           <div className="flex flex-wrap justify-end gap-2">
-            <BotaoLigeiro type="button" onClick={() => setRecusar(false)}>Voltar</BotaoLigeiro>
+            <BotaoLigeiro type="button" onClick={() => setModo(null)}>Voltar</BotaoLigeiro>
             <BotaoSecundario type="submit" disabled={aAgir}>{aAgir ? "A enviar…" : "Não avançar"}</BotaoSecundario>
           </div>
         </form>
-      ) : (
+      ) : aEspera ? (
         <div className="flex flex-col items-center gap-1">
+          {p.ajuste?.aceita ? <BotaoSecundario type="button" onClick={() => void agir({ acao: "aceitar", nome: p.cliente.contacto ?? undefined })} disabled={aAgir} className="h-12 w-full"><HeartHandshake className="h-5 w-5" aria-hidden="true" />{aAgir ? "A aceitar…" : "Afinal aceito como está"}</BotaoSecundario> : <p className="text-center text-sm text-muted-foreground">Esta já não se pode aceitar. A nova vem com tudo atualizado.</p>}
+          <BotaoLigeiro type="button" onClick={() => setModo("recusar")}>Já não quero avançar</BotaoLigeiro>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-2">
           <BotaoPrincipal onClick={() => void agir({ acao: "aceitar", nome: p.cliente.contacto ?? undefined })} disabled={aAgir} className="h-14 w-full text-lg">
             <HeartHandshake className="h-6 w-6" aria-hidden="true" />{aAgir ? "A aceitar…" : "Aceitar a proposta"}
           </BotaoPrincipal>
-          <BotaoLigeiro type="button" onClick={() => setRecusar(true)}>Agora não</BotaoLigeiro>
+          {p.ajuste ? <BotaoSecundario type="button" onClick={() => setModo("ajustar")} disabled={aAgir} className="h-12 w-full"><MessageCircle className="h-5 w-5" aria-hidden="true" />Pedir um ajuste</BotaoSecundario> : null}
+          <BotaoLigeiro type="button" onClick={() => setModo("recusar")}>{p.ajuste ? "Não quero avançar" : "Agora não"}</BotaoLigeiro>
         </div>
       )}
     </section>
   );
 }
 
-function TextoContrato({ c }: { c: ConteudoContrato }) {
+export function TextoContrato({ c, aberto = true }: { c: ConteudoContrato; aberto?: boolean }) {
   return (
     <div className="space-y-4">
       <Factos itens={[
@@ -183,7 +254,7 @@ function TextoContrato({ c }: { c: ConteudoContrato }) {
         [`Valor ${cadaQuanto(c.periodicidade)}`, dinheiro(comIva(c.valor_periodo, c.iva_taxa))], ["IVA", c.iva_taxa > 0 ? `${c.iva_taxa}%, já incluído` : "Sem IVA"],
       ]} />
       <Linhas linhas={c.linhas} />
-      <Condicoes texto={c.condicoes} aberto />
+      <Condicoes texto={c.condicoes} aberto={aberto} />
     </div>
   );
 }
@@ -234,7 +305,7 @@ function Pagar({ p, fatura: f, aConfirmar, agir, aAgir, erro }: Accao & { fatura
         <p className="mt-1 text-sm">{dataPorExtenso(f.periodo_inicio)} a {dataPorExtenso(f.periodo_fim)}{f.iva_taxa > 0 ? `, com IVA a ${f.iva_taxa}%` : ""}</p>
       </div>
       {aConfirmar ? (
-        <p className="flex items-center gap-3 rounded-3xl bg-[hsl(var(--bms-menta))] px-4 py-3 text-[15px] font-semibold text-[hsl(var(--bms-menta-t))]"><Check className="h-6 w-6 shrink-0" aria-hidden="true" />Avisou que pagou a {dataPorExtenso(f.pagamento_avisado_em!.slice(0, 10))}. Estamos a confirmar.</p>
+        <p className="flex items-center gap-3 rounded-3xl bg-[hsl(var(--bms-menta))] px-4 py-3 text-[15px] font-semibold text-[hsl(var(--bms-menta-t))]"><Check className="h-6 w-6 shrink-0" aria-hidden="true" />Avisou que pagou a {dataPorExtenso(diaLisboa(f.pagamento_avisado_em!))}. Estamos a confirmar.</p>
       ) : (
         <>
           <div className="space-y-2">
@@ -255,14 +326,25 @@ function Pagar({ p, fatura: f, aConfirmar, agir, aAgir, erro }: Accao & { fatura
   );
 }
 
+function Assinatura({ quem, nome, em }: { quem: string; nome: string | null; em: string | null }) {
+  return (
+    <li className="flex items-center gap-3">
+      <span className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-full", em ? TOM.menta : TOM.aviso)}>{em ? <Check className="h-5 w-5" aria-hidden="true" /> : <Hourglass className="h-5 w-5" aria-hidden="true" />}</span>
+      <span className="min-w-0">
+        <span className="block font-bold">{quem}</span>
+        <span className="block break-words text-sm text-muted-foreground">{em ? `Assinou ${nome}, a ${dataPorExtenso(diaLisboa(em))}` : "Falta assinar"}</span>
+      </span>
+    </li>
+  );
+}
+
 function ContratoAssinado({ p, contrato: c }: { p: Percurso; contrato: NonNullable<Percurso["contrato"]> }) {
   return (
-    <section aria-label="O contrato assinado" className={cn(CARTAO, "flex flex-wrap items-center gap-3 p-4 sm:p-5")}>
-      <span className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-full", TOM.menta)}><FileText className="h-6 w-6" aria-hidden="true" /></span>
-      <span className="min-w-0 flex-1 basis-40">
-        <span className="block font-bold">Contrato assinado</span>
-        <span className="block break-words text-sm text-muted-foreground">{c.assinado_nome}, {dataPorExtenso(c.assinado_em!.slice(0, 10))}</span>
-      </span>
+    <section aria-label="O contrato" className={cn(CARTAO, "flex flex-wrap items-center gap-x-3 gap-y-4 p-4 sm:p-5")}>
+      <ul className="min-w-0 flex-1 basis-56 space-y-3" aria-label="As assinaturas">
+        <Assinatura quem="Cliente" nome={c.assinado_nome} em={c.assinado_em} />
+        {p.bmg?.em || p.bmg?.falta ? <Assinatura quem="BMG Services" nome={p.bmg.nome} em={p.bmg.em} /> : null}
+      </ul>
       <BotaoSecundario type="button" onClick={() => imprimirContrato(p)}><Printer className="h-4 w-4" aria-hidden="true" />Guardar uma cópia</BotaoSecundario>
     </section>
   );

@@ -8,6 +8,7 @@ import { AlertTriangle, Box, MapPin, Phone, UserMinus, XCircle } from "lucide-re
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { useQuemPode } from "@/hooks/bms/useOrdensBms";
+import { useTecnicoDaRotina } from "@/hooks/bms/useTecnicoFixoBms";
 import { useAtribuirTarefa, useCancelarTarefa, useNomesTarefas, useTarefa } from "@/hooks/bms/useTarefasBms";
 import { euros } from "@/lib/bms/tipos";
 import type { Tarefa } from "@/lib/bms/tiposOperacao";
@@ -91,6 +92,7 @@ interface Escritas {
 function AtribuirTecnico({ tarefa, fechar, escritas }: { tarefa: Tarefa; fechar: () => void; escritas: Escritas }) {
   const { lista, aLer, erro, erroAusencias, semTecnicos } = useQuemPode(tarefa);
   const { atribuir, ocupado } = escritas;
+  const fixoQ = useTecnicoDaRotina(tarefa.rotina_id), fixo = fixoQ.data ?? null, doFixo = fixo ? [...lista.internos, ...lista.subcontratados].find((a) => a.tecnico.pessoa_id === fixo.id) : undefined;
   const aGravar = atribuir.isPending ? atribuir.variables?.pessoa ?? null : null;
 
   const escolher = (a: AvaliacaoTecnico) =>
@@ -103,6 +105,12 @@ function AtribuirTecnico({ tarefa, fechar, escritas }: { tarefa: Tarefa; fechar:
         <p className="mt-1 text-sm text-muted-foreground">
           Os melhores vêm primeiro: têm a especialidade, estão livres a essa hora e trabalham na zona.
         </p>
+        {fixoQ.error ? <p role="alert" className="mt-3 text-sm text-muted-foreground">Não foi possível ver quem faz sempre esta rotina.</p> : null}
+        {fixo && fixo.id !== tarefa.tecnico_pessoa_id ? (
+          <p className="mt-3 rounded-2xl bg-secondary px-4 py-3 text-sm text-secondary-foreground">
+            Quem faz sempre esta rotina é <b>{fixo.nome}</b>. {tarefa.tecnico_pessoa_id ? "Esta troca é só para este dia." : doFixo && !doFixo.podeEscolher ? doFixo.motivo : "Esta tarefa está por atribuir."}
+          </p>
+        ) : null}
       </div>
 
       {aLer ? <Carregando texto="A ver quem está livre…" /> : erro ? <ErroLeitura erro={erro} /> : semTecnicos ? (

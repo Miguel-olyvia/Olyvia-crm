@@ -50,6 +50,7 @@ import {
   ligacaoMapa,
   localizacaoLigada,
   ordenarHoje,
+  resumoDoDia,
   textoDistanciaCheckin,
   textoErroLocalizacao,
 } from "./regrasPulse";
@@ -86,8 +87,9 @@ export function Pulse({ pessoaId, emMoldura }: { pessoaId: string; emMoldura?: b
   const dia = chaveDia(agora);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const hoje = useMemo(() => intervaloDias(agora), [dia]);
+  const [semanas, setSemanas] = useState<1 | 4>(1);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const seguinte = useMemo(() => intervaloDias(agora, 1, 7), [dia]);
+  const seguinte = useMemo(() => intervaloDias(agora, 1, semanas * 7), [dia, semanas]);
 
   const tecnicos = useTecnicosBeta();
   const tecnico = tecnicos.data?.find((t) => t.pessoa_id === pessoaId);
@@ -104,6 +106,7 @@ export function Pulse({ pessoaId, emMoldura }: { pessoaId: string; emMoldura?: b
   const listaSeguir = useMemo(() => agruparPorDia(qSeguir.data ?? []), [qSeguir.data]);
   const todas = useMemo(() => [...listaHoje, ...(qSeguir.data ?? [])], [listaHoje, qSeguir.data]);
   const edificios = useEdificiosPorId(todas.map((t) => t.edificio_id));
+  const resumo = resumoDoDia(listaHoje, agora);
   const nasListas = tarefaId ? todas.find((t) => t.id === tarefaId) ?? null : null;
   const aCarregar = qHoje.isLoading || qAbertas.isLoading || qAtrasadas.isLoading;
   const erro = qHoje.error ?? qAbertas.error ?? qAtrasadas.error;
@@ -176,6 +179,7 @@ export function Pulse({ pessoaId, emMoldura }: { pessoaId: string; emMoldura?: b
         <>
           <section aria-labelledby="pulse-hoje" className="py-5">
             <h2 id="pulse-hoje" className="text-lg font-semibold">Hoje</h2>
+            {resumo ? <p className="text-sm text-muted-foreground">{resumo}</p> : null}
             {listaHoje.length === 0 ? (
               <Vazio titulo="Hoje está livre." texto="As tarefas novas aparecem aqui." />
             ) : (
@@ -188,7 +192,7 @@ export function Pulse({ pessoaId, emMoldura }: { pessoaId: string; emMoldura?: b
           </section>
           <section aria-labelledby="pulse-seguir" className="py-5">
             <h2 id="pulse-seguir" className="text-lg font-semibold">A seguir</h2>
-            <p className="text-sm text-muted-foreground">Os próximos 7 dias.</p>
+            <p className="text-sm text-muted-foreground">{semanas === 1 ? "Os próximos 7 dias." : "As próximas 4 semanas."}</p>
             {qSeguir.isLoading ? <Carregando /> : qSeguir.error ? <ErroLeitura erro={qSeguir.error} /> : listaSeguir.length === 0 ? (
               <p className="mt-2 text-sm text-muted-foreground">Nada marcado.</p>
             ) : (
@@ -205,6 +209,7 @@ export function Pulse({ pessoaId, emMoldura }: { pessoaId: string; emMoldura?: b
                 ))}
               </div>
             )}
+            {qSeguir.data ? <BotaoSecundario type="button" className="mt-4 w-full" onClick={() => setSemanas((s) => (s === 1 ? 4 : 1))}>{semanas === 1 ? "Ver as próximas 4 semanas" : "Ver só 7 dias"}</BotaoSecundario> : null}
           </section>
         </>
       )}
@@ -241,8 +246,9 @@ function LinhaTarefa({ tarefa: t, edificio, aoAbrir, compacta, agora }: { tarefa
         <span className="block break-words font-medium leading-snug">{t.titulo}</span>
         <span className="block break-words text-sm text-muted-foreground">
           {edificio?.nome ?? "Edifício"}
-          {compacta ? "" : ` · ${duracaoTexto(t.duracao_min)}`}
+          {` · ${duracaoTexto(t.duracao_min)}`}
         </span>
+        {!compacta && edificio?.morada ? <span className="mt-0.5 flex items-start gap-1 text-sm text-muted-foreground"><MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{edificio.morada}</span></span> : null}
         {!compacta ? (
           <span className="mt-1.5 flex flex-wrap gap-1.5">
             {nova ? <span className="inline-flex items-center rounded-full bg-primary px-2.5 py-1 text-xs font-bold text-primary-foreground">Ordem nova</span> : <Chip tom={TOM_ESTADO[t.estado]}>{NOME_ESTADO_TAREFA[t.estado]}</Chip>}

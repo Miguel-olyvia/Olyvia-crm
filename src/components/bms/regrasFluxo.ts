@@ -27,10 +27,10 @@ export function faseAoMudarPara(passo: PassoVenda, atual: FaseNegocio): FaseNego
   return p.fases.includes(atual) ? atual : p.entrada;
 }
 
-export type TipoSeguinte = "ligar" | "via" | "visita" | "acesso" | "validar" | "levantamento" | "orcamento" | "partilhar" | "pagamento" | "cliente" | "abrir";
+export type TipoSeguinte = "ligar" | "via" | "visita" | "acesso" | "validar" | "levantamento" | "orcamento" | "partilhar" | "assinar" | "pagamento" | "cliente" | "abrir";
 export interface Seguinte { tipo: TipoSeguinte; rotulo: string }
 /** O que se sabe da proposta deste negócio (usePercursoBms); sem proposta, `undefined`. */
-export interface SituacaoResumo { proposta: "enviada" | "aceite" | "recusada"; validade: string; motivoRecusa: string | null; contrato: string | null; fatura: { estado: string; vencimento: string; avisadoEm: string | null } | null }
+export interface SituacaoResumo { proposta: "enviada" | "ajuste" | "aceite" | "recusada"; validade: string; motivoRecusa: string | null; /** O que o cliente pediu para mudar. */ pedidoAjuste?: string | null; contrato: string | null; fatura: { estado: string; vencimento: string; avisadoEm: string | null } | null }
 
 /** O único passo seguinte de um negócio. `falta`: ainda não há levantamento que chegue, e sem ele não se orça. */
 export function seguinteDoNegocio(n: Pick<Negocio, "fase" | "cliente_id">, s: SituacaoResumo | undefined, hoje: string, falta = false): Seguinte | null {
@@ -40,13 +40,15 @@ export function seguinteDoNegocio(n: Pick<Negocio, "fase" | "cliente_id">, s: Si
     case "qualificacao":
       return { tipo: "ligar", rotulo: "Ligar" };
     case "orcamento":
-      return { tipo: "orcamento", rotulo: s ? "Fazer outro orçamento" : "Fazer orçamento" };
+      return { tipo: "orcamento", rotulo: s?.proposta === "ajuste" ? "Ajustar a proposta" : s ? "Fazer outro orçamento" : "Fazer orçamento" };
     case "proposta":
       if (s?.proposta !== "enviada") return { tipo: "orcamento", rotulo: "Fazer orçamento" };
       return s.validade < hoje ? { tipo: "orcamento", rotulo: "Renovar a proposta" } : { tipo: "partilhar", rotulo: "Enviar ao cliente" };
     case "contrato":
     case "levantamento":
       if (s?.contrato === "por_assinar") return { tipo: "partilhar", rotulo: "Pedir assinatura" };
+      // assinado pelo cliente e ainda sem nada a pagar: falta a assinatura da BMG Services
+      if (s?.contrato === "assinado" && !s.fatura) return { tipo: "assinar", rotulo: "Assinar" };
       if (s?.contrato === "assinado" && s.fatura) return { tipo: "pagamento", rotulo: s.fatura.avisadoEm ? "Confirmar" : "Já recebemos" };
       return n.cliente_id ? { tipo: "abrir", rotulo: "Preparar" } : { tipo: "cliente", rotulo: "Criar o cliente" };
     case "em_servico":
@@ -54,6 +56,12 @@ export function seguinteDoNegocio(n: Pick<Negocio, "fase" | "cliente_id">, s: Si
     default:
       return null;
   }
+}
+
+/** O cliente já fez a parte dele e está à nossa espera: pediu um ajuste, assinou ou diz que pagou. */
+export function clienteEspera(n: Pick<Negocio, "fase">, s: SituacaoResumo | undefined): boolean {
+  if (!s) return false;
+  return (n.fase === "orcamento" && s.proposta === "ajuste") || (n.fase === "contrato" && s.contrato === "assinado" && (!s.fatura || !!s.fatura.avisadoEm));
 }
 
 /** Uma linha curta no cartão com o que se passa agora. `urgente` pede ação hoje. */
@@ -68,9 +76,11 @@ export function avisoDoNegocio(n: Pick<Negocio, "fase" | "chamadas" | "ultima_ch
   if (n.fase === "orcamento" && n.origem === "edificio" && !s) return { texto: "Equipamentos novos no 3D", tom: "azul", urgente: true };
   if (!s) return null;
   if (n.fase === "orcamento" && s.proposta === "recusada") return { texto: s.motivoRecusa ? `Não aceitou: ${s.motivoRecusa}` : "Não aceitou a anterior", tom: "aviso", urgente: true };
+  if (n.fase === "orcamento" && s.proposta === "ajuste") return { texto: s.pedidoAjuste ? `Pediu um ajuste: ${s.pedidoAjuste}` : "Pediu um ajuste", tom: "azul", urgente: true };
   if (n.fase === "proposta" && s.proposta === "enviada") return s.validade < hoje ? { texto: "Passou do prazo", tom: "aviso", urgente: true } : { texto: `Responde até ${dia(s.validade)}`, tom: "neutro", urgente: false };
   if (n.fase === "contrato" || n.fase === "levantamento") {
     if (s.contrato === "por_assinar") return { texto: "Aceitou. Falta assinar", tom: "azul", urgente: false };
+    if (s.contrato === "assinado" && !s.fatura) return { texto: "O cliente assinou. Falta a nossa assinatura", tom: "ok", urgente: true };
     if (s.contrato === "assinado" && s.fatura) return s.fatura.avisadoEm ? { texto: "Diz que já pagou", tom: "ok", urgente: true } : { texto: s.fatura.vencimento < hoje ? `Pagamento em atraso desde ${dia(s.fatura.vencimento)}` : "Assinou. Falta pagar", tom: s.fatura.vencimento < hoje ? "aviso" : "azul", urgente: s.fatura.vencimento < hoje };
   }
   return null;

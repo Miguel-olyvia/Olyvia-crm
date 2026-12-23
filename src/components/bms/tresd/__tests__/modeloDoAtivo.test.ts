@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { MODELOS, modeloPorId } from "../catalogo";
 import { MODELOS as TODOS } from "../catalogo";
-import { categoriaRegistavel, categoriaDoModelo, idModeloDoAtivo, REGRAS_MODELO_DO_ATIVO } from "../modeloDoAtivo";
+import { usarAMedida } from "../regrasAMedida";
+import { categoriaDeAparelho, categoriaRegistavel, categoriaDoModelo, nomeCurto, nomeLivre, idModeloDoAtivo, REGRAS_MODELO_DO_ATIVO } from "../modeloDoAtivo";
 import { gerarPlanta, type AtivoPlanta } from "../regrasPlanta";
 
 const eq = (nome: string, categoria: string | null = null, subcategoria: string | null = null) => idModeloDoAtivo({ tipo: "equipamento", nome, categoria, subcategoria });
@@ -103,8 +104,21 @@ describe("objetos do desenho que se registam como ativos", () => {
     expect(new Set(l.map((m) => m.nome)).size).toBe(l.length);
     for (const m of l) expect(idModeloDoAtivo({ tipo: "equipamento", nome: m.nome, categoria: categoriaRegistavel(m.id), subcategoria: m.nome }), m.id).toBe(m.id);
   });
-  it("todos os ids existem no catálogo, e a mobília não se regista", () => {
+  it("o que o scan viu reconhece-se pelo nome, e só os aparelhos se propõem", () => {
+    const cat = (nome: string) => { const u = usarAMedida({ nome, uso: "em_cima", pecas: [{ f: "caixa", x: 0, z: 0, y: 0.7, l: 0.5, a: 0.4, p: 0.1, cor: "#222222" }] })!; return [categoriaDeAparelho(u.id), categoriaRegistavel(u.id)]; };
+    for (const n of ["Monitor preto em braço articulado", "Conjunto de três monitores da secretária castanha", "Computador portátil aberto com teclado iluminado", "Portátil fechado sobre base com luz azul", "Torre de computador", "Impressora"]) expect(cat(n), n).toEqual(["Informática", "Informática"]);
+    expect(cat("Televisão grande")[0]).toBe("Eletrónica"); expect(cat("Máquina de café")[0]).toBe("Eletrodomésticos"); expect(cat("Ar condicionado de parede")[0]).toBe("AVAC");
+    expect(cat("Suporte de portátil preto dobrado")).toEqual([null, "Outros"]); expect(cat("Secretária com monitor")).toEqual([null, "Mobiliário"]);
+    expect(cat("Quadro com moldura")[0]).toBeNull(); expect(cat("Quadro elétrico")[0]).toBe("Eletricidade"); expect(cat("Depósito do lixo")[0]).toBeNull();
+    expect(cat("Teclado preto")).toEqual([null, "Informática"]); expect(cat("Janela interior com caixilho verde")[1]).toBe("Portas e janelas"); expect(cat("Torre de tomadas preta")[0]).toBeNull();
+  });
+  it("dois iguais ficam com números", () => {
+    expect(nomeLivre("Monitor", ["Rato"])).toBe("Monitor"); expect(nomeLivre("Monitor", ["monitor", "Monitor 2"])).toBe("Monitor 3");
+    expect(nomeLivre("Monitor preto em braço articulado", ["Monitor preto"])).toBe("Monitor preto 2");
+    for (const [a, b] of [["Conjunto de três monitores da secretária castanha", "Conjunto de três monitores"], ["Computador portátil aberto com teclado iluminado", "Computador portátil aberto"], ["Máquina de café", "Máquina de café"], ["Máquina da loiça", "Máquina da loiça"], ["Estação de ligação preta, tomadas brancas e cabos", "Estação de ligação preta"], ["Ar condicionado de parede", "Ar condicionado de parede"], ["Com", "Com"]]) expect(nomeCurto(a!), a).toBe(b);
+  });
+  it("todos os ids existem no catálogo, e a mobília também se regista", () => {
     for (const id of ["k_televisao", "frigorifico", "termoacumulador", "maquina_cafe", "bastidor", "sanita"]) { expect(TODOS.some((m) => m.id === id), id).toBe(true); expect(categoriaRegistavel(id), id).toBeTruthy(); }
-    for (const id of ["cadeira", "constructor", "planta"]) expect(categoriaRegistavel(id), id).toBeNull();
+    expect(categoriaRegistavel("cadeira")).toBe("Mobiliário"); expect(categoriaRegistavel("constructor")).toBeNull();
   });
 });

@@ -1,15 +1,16 @@
 // BMG Services, o Mundo: o que se vê do que está escolhido: o cartão de um equipamento, a barra de um móvel, o painel de uma sala e
 // o do piso.
 import { useState, type ReactNode } from "react";
-import { BadgePlus, CircleCheck, CircleDashed, Clock3, Copy, Hourglass, Palette, RotateCw, Trash2, TriangleAlert, Wrench, X } from "lucide-react";
+import { BadgePlus, CircleCheck, CircleDashed, Clock3, Copy, Hourglass, Palette, RotateCw, Ruler, Trash2, TriangleAlert, Wrench, X } from "lucide-react";
 import { NOME_TIPO, type EstadoAtivo, type TipoAtivo } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import type { BarraAtivo, CorBarra } from "../../jogo/regrasSaude";
 import type { AmbienteSala, Falta } from "../../tresd/regrasAmbiente";
 import { NOME_PISO_MAX, medidasDaSala, nomeDoPiso, type IdAcab, type IdChao, type PisoC, type SalaC } from "../../tresd/regrasConstrucao";
-import { CORES_OBJETO, ESTILOS_JANELA, ESTILOS_PORTA, type IdCorObjeto } from "../../tresd/regrasVariantes";
+import { CORES_OBJETO, ESTILOS_JANELA, ESTILOS_PORTA, corDaVariante, eHex, type IdCorObjeto } from "../../tresd/regrasVariantes";
+import { nomeCurto } from "../../tresd/modeloDoAtivo";
 import { dataCurta, estadoEmPalavras } from "../../tresd/regrasVisor";
-import { Bt, Coracoes, Escolha, FACE, FOCO, Painel } from "./base";
+import { Bt, Coracoes, Escolha, FACE, FOCO, Medida, OutraCor, Painel } from "./base";
 import { Acabamentos, Chaos, SalasProntas } from "./Ferramentas";
 
 const TEXTO: Record<CorBarra, string> = { verde: "text-[hsl(152_60%_24%)]", amarelo: "text-warning-text", vermelho: "text-destructive", cinza: "text-muted-foreground" };
@@ -35,43 +36,49 @@ export function FichaAtivo({ nome, codigo, tipo, estado, barra, aLer, aSair, por
   );
 }
 
-/** Um equipamento que está no desenho mas ainda não é um ativo: pedir ajuda ou registá-lo. */
+/** Um objeto que está no desenho mas ainda não é um ativo: pedir ajuda ou registá-lo. */
 export function FichaObjeto({ nome, sitio, cliente, folha, aTratar, aoAjuda, aoRegistar, aoFechar }: { nome: string; sitio: string; cliente: boolean; folha: boolean; aTratar: boolean; aoAjuda?: () => void; aoRegistar?: () => void; aoFechar: () => void }) {
   const grande = cn("flex h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold disabled:opacity-60", FOCO);
   return (
-    <Painel titulo={nome} folha={folha} aoFechar={aoFechar} pe={
+    <Painel titulo={nomeCurto(nome)} folha={folha} aoFechar={aoFechar} pe={
       <div className="space-y-2 p-3">
         {aoRegistar ? <button type="button" disabled={aTratar} onClick={aoRegistar} className={cn(grande, "bg-primary text-primary-foreground hover:bg-primary/90")}><BadgePlus className="h-5 w-5" aria-hidden="true" />{aTratar ? "A registar…" : "Registar como ativo"}</button> : null}
         {aoAjuda ? <button type="button" disabled={aTratar} onClick={aoAjuda} className={cn(grande, "bg-foreground/[0.06] hover:bg-foreground/[0.1]")}><Wrench className="h-5 w-5" aria-hidden="true" />Pedir ajuda a um técnico</button> : null}
       </div>}>
       <div className="space-y-2 px-4 py-3 text-sm">
         <p className="text-xs text-muted-foreground">{sitio}</p>
-        <p className="leading-snug">{cliente ? "Ainda não está ao cuidado da BMG. Ao registar, recebe aqui o orçamento para o juntar à avença." : "Ainda não é um ativo. Ao registar, entra no orçamento deste edifício, no Pipeline."}</p>
+        {nomeCurto(nome) !== nome ? <p className="break-words leading-snug text-muted-foreground">{nome}</p> : null}
+        <p className="leading-snug">{cliente ? `Ainda não está ao cuidado da BMG.${aoRegistar ? " Ao registar, recebe aqui o orçamento para o juntar à avença." : ""}` : "Ainda não é um ativo. Ao registar, entra no orçamento deste edifício, no Pipeline."}</p>
       </div>
     </Painel>
   );
 }
 
 /** A barra que anda por cima do que está escolhido. */
-export function BarraEscolha({ nome, cores, cor, vao, estilo, aoRodar, aoDuplicar, aoCor, aoEstilo, aoTirar, aoLargar }: {
+export function BarraEscolha({ nome, cores, cor, vao, estilo, medidas, aoRodar, aoDuplicar, aoCor, aoEstilo, aoTirar, aoLargar }: {
   nome: string; cores?: boolean; cor?: IdCorObjeto | null; vao?: "porta" | "janela"; estilo?: string | null;
   aoRodar?: () => void; aoDuplicar?: () => void; aoCor?: (c: IdCorObjeto | null) => void; aoEstilo?: (e: string) => void; aoTirar?: () => void; aoLargar: () => void;
+  /** O tamanho, em metros: cada campo com o seu nome. */
+  medidas?: { campos: readonly { nome: string; valor: number }[]; aoMudar: (v: number[]) => void };
 }) {
-  const [paleta, setPaleta] = useState(false);
+  const [aberto, setAberto] = useState<"cor" | "medidas" | null>(null), paleta = aberto === "cor";
   return (
     <div className="pointer-events-auto mb-3 flex max-w-[calc(100vw-16px)] flex-col items-center motion-safe:animate-in motion-safe:zoom-in-95 motion-safe:duration-150" role="group" aria-label={nome}>
       {paleta && aoCor ? (
         <div className={cn("mb-1 grid grid-cols-6 p-1", FACE)}>
           <button type="button" aria-label="Cor original" title="Original" aria-pressed={!cor} onClick={() => aoCor(null)} className={cn("grid h-11 w-11 place-items-center", FOCO)}><span className={cn("h-7 w-7 rounded-full rounded-2xl bg-[linear-gradient(135deg,transparent_46%,hsl(var(--destructive))_47%_53%,transparent_54%)]", !cor && "ring-2 ring-primary ring-offset-2 ring-offset-background")} /></button>
           {CORES_OBJETO.map((c) => <button key={c.id} type="button" aria-label={c.nome} title={c.nome} aria-pressed={c.id === cor} onClick={() => aoCor(c.id)} className={cn("grid h-11 w-11 place-items-center", FOCO)}><span className={cn("h-7 w-7 rounded-full rounded-2xl", c.id === cor && "ring-2 ring-primary ring-offset-2 ring-offset-background")} style={{ background: c.cor }} /></button>)}
+          <OutraCor pequena cor={(corDaVariante(cor) ?? "#C69560").toLowerCase()} ligado={eHex(cor)} aoMudar={aoCor} />
         </div>
       ) : null}
+      {aberto === "medidas" && medidas ? <div className={cn("mb-1 flex w-[280px] max-w-full gap-2 p-2.5", FACE)}>{medidas.campos.map((c, i) => <Medida key={c.nome} nome={c.nome} valor={c.valor} aoMudar={(m) => medidas.aoMudar(medidas.campos.map((k, j) => (i === j ? m : k.valor)))} />)}</div> : null}
       {vao && aoEstilo ? <Escolha rotulo="Estilo" valor={estilo ?? (vao === "porta" ? "madeira" : "branca")} opcoes={vao === "porta" ? ESTILOS_PORTA : ESTILOS_JANELA} aoMudar={aoEstilo} className="mb-1 w-[320px] max-w-full bg-background" /> : null}
       <div className={cn("flex items-center", FACE)}>
-        <span className="max-w-[140px] truncate px-3 text-sm font-semibold">{nome}</span>
+        <span className="max-w-[84px] truncate px-3 text-sm font-semibold sm:max-w-[140px]">{nome}</span>
         {aoRodar ? <Bt nome="Rodar (R)" onClick={aoRodar} data-rodar=""><RotateCw className="h-5 w-5" aria-hidden="true" /></Bt> : null}
         {aoDuplicar ? <Bt nome="Duplicar (Ctrl+D)" onClick={aoDuplicar}><Copy className="h-5 w-5" aria-hidden="true" /></Bt> : null}
-        {cores && aoCor ? <Bt nome="Mudar a cor" ligado={paleta} onClick={() => setPaleta((v) => !v)}><Palette className="h-5 w-5" aria-hidden="true" /></Bt> : null}
+        {cores && aoCor ? <Bt nome="Mudar a cor" ligado={paleta} onClick={() => setAberto((v) => (v === "cor" ? null : "cor"))}><Palette className="h-5 w-5" aria-hidden="true" /></Bt> : null}
+        {medidas ? <Bt nome="Mudar o tamanho" ligado={aberto === "medidas"} onClick={() => setAberto((v) => (v === "medidas" ? null : "medidas"))}><Ruler className="h-5 w-5" aria-hidden="true" /></Bt> : null}
         {aoTirar ? <Bt nome="Tirar (Delete)" tom="alerta" onClick={aoTirar}><Trash2 className="h-5 w-5" aria-hidden="true" /></Bt> : null}
         <Bt nome="Deixar de escolher" className="border-l border-foreground/[0.08]" onClick={aoLargar}><X className="h-5 w-5" aria-hidden="true" /></Bt>
       </div>

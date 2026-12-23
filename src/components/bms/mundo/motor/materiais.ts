@@ -2,17 +2,19 @@
 // desenham-se por contas, em metros, sem ficheiros de textura; o corte das paredes faz-se na placa gráfica, pela direção da câmara
 // (rodar o edifício baixa e levanta as paredes aos poucos, sem refazer nada); e à noite o interior acende-se.
 import * as THREE from "three";
-import type { IdAcab, IdChao, IdTelha } from "../../tresd/regrasConstrucao";
+import { partesDoAcab, type IdAcab, type IdChao, type IdChaoBase, type IdPadrao, type IdTelha } from "../../tresd/regrasConstrucao";
 
 /** Os números dos padrões, iguais aos do shader. */
 export const PAD = {
   liso: 0, tijolo: 1, pedra: 2, ripas: 3, riscas: 4, flores: 5, azulejo: 6, betao: 7, azulejoPt: 8, marmore: 9,
-  mosaico: 10, tacos: 11, alcatifa: 12, cimento: 13, relva: 15, telha: 20, ardosia: 21, zinco: 22, passeio: 24, asfalto: 25, madeiraMovel: 26,
+  mosaico: 10, tacos: 11, alcatifa: 12, cimento: 13, relva: 15, tabuas: 16, xadrez: 17, hidraulico: 18, granito: 19, telha: 20, ardosia: 21, zinco: 22, passeio: 24, asfalto: 25, madeiraMovel: 26, metro: 27,
 } as const;
-export const padDoAcab = (id: IdAcab | null): number => ({
-  tijolo: PAD.tijolo, pedra: PAD.pedra, madeira: PAD.ripas, riscas: PAD.riscas, flores: PAD.flores, azulejo: PAD.azulejo, betao: PAD.betao, azulejo_pt: PAD.azulejoPt, marmore: PAD.marmore,
-} as Partial<Record<IdAcab, number>>)[id ?? "branco"] ?? PAD.liso;
-export const padDoChao: Record<IdChao, number> = { madeira: PAD.tacos, alcatifa: PAD.alcatifa, mosaico: PAD.mosaico, cimento: PAD.cimento, azulejo: PAD.azulejo, relva: PAD.relva };
+const DO_ACAB: Record<IdPadrao, number> = {
+  tijolo: PAD.tijolo, pedra: PAD.pedra, madeira: PAD.ripas, riscas: PAD.riscas, flores: PAD.flores, azulejo: PAD.azulejo, betao: PAD.betao, azulejo_pt: PAD.azulejoPt, marmore: PAD.marmore, metro: PAD.metro,
+};
+export const padDoAcab = (id: IdAcab | null): number => (id ? DO_ACAB[partesDoAcab(id).base as IdPadrao] : undefined) ?? PAD.liso;
+const DO_CHAO: Record<IdChaoBase, number> = { madeira: PAD.tacos, tabuas: PAD.tabuas, xadrez: PAD.xadrez, hidraulico: PAD.hidraulico, granito: PAD.granito, alcatifa: PAD.alcatifa, mosaico: PAD.mosaico, cimento: PAD.cimento, azulejo: PAD.azulejo, relva: PAD.relva };
+export const padDoChao = (id: IdChao): number => DO_CHAO[partesDoAcab(id).base as IdChaoBase] ?? PAD.mosaico;
 export const padDaTelha: Record<IdTelha, number> = { telha: PAD.telha, ardosia: PAD.ardosia, zinco: PAD.zinco, cobre: PAD.zinco, verde: PAD.telha };
 
 /** O que muda em todos os materiais ao mesmo tempo (partilhado por referência). */
@@ -76,6 +78,18 @@ void padrao(int id, vec2 u, inout vec3 c, inout float rug, inout float alt){
   if (id == 12) { float t = h21(floor(u*160.)); vec2 q = floor(u/.5); float m = mod(q.x+q.y,2.); c *= .95 + m*.045 + (t-.5)*.12*(1.-smoothstep(.004,.02,fw)); rug = 1.; return; }
   if (id == 13) { float j = max(junta(u.x,3.,.012,fw), junta(u.y,3.,.012,fw)); c *= .93 + (nuvem(u*1.3)-.5)*.2 + (nuvem(u*8.)-.5)*.06; c = mix(c, c*.75, j); rug = .55; alt = -j; return; }
   if (id == 15) { float n1 = nuvem(u*.7), n2 = ruido(u*26.); c = mix(c*.86, c*1.1, n1); c *= .95 + n2*.1*longe; rug = 1.; return; }
+  if (id == 16) { // soalho: réguas compridas, cada uma no seu tom
+    float f = floor(u.y/.14); vec2 v = vec2(u.x + h21(vec2(f,5.))*1.8, u.y); float k = h21(vec2(floor(v.x/1.8), f)); float j = max(junta(v.x,1.8,.006,fw), junta(v.y,.14,.007,fw));
+    float veio = nuvem(vec2(v.x*1.4, u.y*22.) + k*30.); c *= .87 + k*.2 + (veio-.5)*.16*longe; c = mix(c, c*.5, j*.8); rug = .5; alt = -j; return; }
+  if (id == 17) { // xadrez: a cor numa casa, claro na outra
+    vec2 g = floor(u/.33); float m = mod(g.x+g.y,2.); float j = max(junta(u.x,.33,.008,fw), junta(u.y,.33,.008,fw)); c = mix(vec3(.93,.91,.87), c, mix(.5, m, 1.-smoothstep(.12,.3,fw))); c *= .97 + h21(g)*.05; c = mix(c, vec3(.72,.70,.66), j*.6); rug = .3; alt = -j; return; }
+  if (id == 18) { // mosaico hidráulico: estrela e cantos na cor, fundo creme
+    vec2 f = fract(u/.2)-.5; vec2 a = abs(f); float s = min(max(a.x,a.y), (a.x+a.y)*.7071); float r = length(a-.5); float w = fw*5.;
+    float p = smoothstep(w,-w, s-.24)*(1.-smoothstep(w,-w, s-.1)) + smoothstep(w,-w, abs(r-.24)-.05); p = clamp(p,0.,1.); float lo = 1.-smoothstep(.02,.07,fw);
+    float j = max(junta(u.x,.2,.005,fw), junta(u.y,.2,.005,fw)); c = mix(vec3(.90,.87,.80), c, mix(.42, p, lo)); c = mix(c, c*.82, j*.6); rug = .45; alt = -j*.5; return; }
+  if (id == 19) { float g = h21(floor(u*110.)), g2 = h21(floor(u*47.)+9.); c *= 1. + ((g-.5)*.34 + (g2-.5)*.2)*(1.-smoothstep(.004,.03,fw)) + (nuvem(u*2.)-.5)*.06; float j = max(junta(u.x,.6,.005,fw), junta(u.y,.6,.005,fw)); c = mix(c, c*.75, j); rug = .22; alt = -j*.5; return; }
+  if (id == 27) { // azulejo de metro, deitado e desencontrado
+    float f = floor(u.y/.1); vec2 v = vec2(u.x + mod(f,2.)*.1, u.y); float j = max(junta(v.x,.2,.007,fw), junta(v.y,.1,.007,fw)); c *= .96 + h21(vec2(floor(v.x/.2),f))*.06; c = mix(c, c*.74, j*.8); rug = .2; alt = -j; return; }
   if (id == 20) { // telha de canudo
     float x = abs(fract(u.x/.22)-.5)*2.; float f = floor(u.y/.34), y = fract(u.y/.34); float k = h21(vec2(floor(u.x/.22),f));
     c *= (.74 + .34*sqrt(max(0.,1.-x*x))) * (.88+k*.2) * (.82+.18*smoothstep(0.,.16,y)); alt = sqrt(max(0.,1.-x*x))*1.2; rug = .85; return; }

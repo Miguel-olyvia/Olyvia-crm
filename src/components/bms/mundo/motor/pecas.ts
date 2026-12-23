@@ -7,7 +7,7 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { modeloPorId, type ModeloC, type PecaModelo } from "../../tresd/catalogo";
 import { modeloGlbPorId, type ModeloGlb } from "../../tresd/modelosGlb";
-import { CORES_OBJETO, corPrincipal, type IdCorObjeto } from "../../tresd/regrasVariantes";
+import { corDaVariante, corPrincipal, type IdCorObjeto } from "../../tresd/regrasVariantes";
 
 const GRAUS = Math.PI / 180;
 const RUG: Record<string, [number, number]> = { mate: [0.78, 0], metal: [0.36, 0], vidro: [0.12, 0.05], luz: [0.5, 1] };
@@ -44,6 +44,8 @@ function geometriaDaPeca(p: PecaModelo): THREE.BufferGeometry {
     suavizar(g, 0.6);
   } else if (p.f === "esf") { g = new THREE.SphereGeometry(0.5, 16, 11); g.scale(l, a, prof); }
   else { g = new THREE.ConeGeometry(0.5, 1, 16); g.scale(l, a, prof); }
+  if (p.rx) g.rotateX(p.rx * GRAUS);
+  if (p.rz) g.rotateZ(p.rz * GRAUS);
   if (p.ry) g.rotateY(p.ry * GRAUS);
   g.translate(p.x, p.y + a / 2, p.z);
   return pintada(g, new THREE.Color(p.cor), ...RUG[p.mat ?? "mate"]!);
@@ -68,7 +70,7 @@ function suavizar(g: THREE.BufferGeometry, cosMin: number) {
 
 /** A geometria de um modelo de peças, já com a variante de cor. */
 function dePecas(m: ModeloC, cor: IdCorObjeto | null): THREE.BufferGeometry {
-  const nova = cor ? CORES_OBJETO.find((c) => c.id === cor)?.cor : undefined, principal = nova ? corPrincipal(m) : null;
+  const nova = corDaVariante(cor), principal = nova ? corPrincipal(m) : null;
   const gs = m.pecas.map((p) => geometriaDaPeca(principal && (!p.mat || p.mat === "mate") && p.cor.toLowerCase() === principal ? { ...p, cor: nova! } : p));
   const g = gs.length ? mergeGeometries(gs, false) : new THREE.BoxGeometry(0.01, 0.01, 0.01);
   gs.forEach((x) => x.dispose());
@@ -140,13 +142,14 @@ function lerFicheiro(m: ModeloGlb): Promise<Ficheiro> {
   return p;
 }
 
-function deFicheiro(f: Ficheiro, m: ModeloGlb, escala: number, elev: number, cor: IdCorObjeto | null): THREE.BufferGeometry {
+function deFicheiro(f: Ficheiro, m: ModeloGlb, escala: number, elev: number, cor: string | undefined, estica?: readonly [number, number, number]): THREE.BufferGeometry {
   const g = f.geo.clone();
   g.translate(-m.cx, -m.y0, -m.cz);
   g.scale(m.escala * escala, m.escala * escala, m.escala * escala);
   g.rotateY(m.rotY * GRAUS);
+  if (estica) { g.scale(...estica); g.computeVertexNormals(); }
   g.translate(0, elev, 0);
-  const nova = cor ? CORES_OBJETO.find((c) => c.id === cor)?.cor : undefined;
+  const nova = cor;
   if (nova && f.principal) {
     const c = g.getAttribute("color"), n = new THREE.Color(nova), p = f.principal;
     if (f.mapa) n.lerp(new THREE.Color(1, 1, 1), 0.3);
@@ -177,7 +180,7 @@ export class Estante {
     if (m && g) {
       this.aCaminho.add(k);
       lerFicheiro(g).then(
-        (f) => { this.aCaminho.delete(k); pronta.geo.dispose(); this.feitas.set(k, { geo: deFicheiro(f, g, m.escalaGlb ?? 1, m.elev ?? 0, cor), mapa: f.mapa, reserva: false }); this.aoChegar(k); },
+        (f) => { this.aCaminho.delete(k); pronta.geo.dispose(); this.feitas.set(k, { geo: deFicheiro(f, g, m.escalaGlb ?? 1, m.elev ?? 0, corDaVariante(cor) ?? m.corGlb, m.esticaGlb), mapa: f.mapa, reserva: false }); this.aoChegar(k); },
         (e: unknown) => { this.aCaminho.delete(k); this.falhou.add(k); console.warn("BMG 3D: um modelo não carregou; fica a forma simples.", modelo, e instanceof Error ? e.message : e); },
       );
     }
