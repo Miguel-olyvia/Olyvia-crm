@@ -20,6 +20,7 @@ import { useAgenda, useMoverBloco } from "@/hooks/bmg/useEquipas";
 import type { BlocoAgendaF4, TipoBlocoAgenda } from "@/hooks/bmg/tiposF4";
 import { cn } from "@/lib/utils";
 import { Cabecalho, Carregando, EmPreparacao, ErroLeitura, Segmento, VazioIlustrado } from "../pecas";
+import { BotaoDecisoes } from "../comando/BotaoDecisoes";
 import { NotaApoio } from "../contratos/pecasSemDados";
 import { ROTULO_TIPO_BLOCO, segundaDaSemana } from "../equipas/regrasEquipas";
 import { cabecalhoDia, diaCurto, diaLocal, diasDaSemana } from "./regrasAgenda";
@@ -164,6 +165,7 @@ export function AgendaPagina() {
         texto="Turnos, limpezas, revisões, inspeções e ocorrências atribuídas, por pessoa e por dia. Clique num bloco para o abrir; arraste para o mudar de dia, de pessoa ou de horas."
         acoes={(
           <div className="flex flex-wrap items-center gap-3">
+            <BotaoDecisoes />
             <Segmento<Vista> rotulo="Vista da agenda" valor={vista} opcoes={VISTAS} aoMudar={(v) => setVista(v)} />
             {navegacao}
           </div>

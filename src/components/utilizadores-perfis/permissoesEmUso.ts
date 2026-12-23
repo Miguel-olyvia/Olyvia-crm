@@ -316,6 +316,8 @@ export const PERMISSOES_BMG: Readonly<Record<string, readonly string[]>> = {
     "bmg.tecnico.area", "bmg.manutencao.registar",
     // 18/12: «Validar tarefas dos técnicos» (rota /edificios/por-validar, o menu «Por validar» e as ações Validar / Pedir correção).
     "bmg.tarefas.validar",
+    // 23/12: distribuir trabalho pelas equipas (rota /edificios/comando, o menu «Comando» e o botão «decisões»).
+    "bmg.equipas.editar",
   ],
 };
 

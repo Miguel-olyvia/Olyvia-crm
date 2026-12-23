@@ -1,4 +1,4 @@
-import { LucideIcon } from "lucide-react";
+import { LucideIcon, Sparkles } from "lucide-react";
 import {
   Activity,
   Brain,
@@ -508,10 +508,12 @@ export const menuSections: MenuSection[] = [
     icon: Building2,
     labelKey: "sidebar.edificios",
     paths: ["/edificios"],
-    permissions: ["bmg.edificios.ver", "bmg.ocorrencias.ver", "bmg.portal.gerir", "bmg.contratos.ver", "bmg.faturacao.ver", "bmg.tecnico.area", "bmg.tarefas.validar"],
+    permissions: ["bmg.edificios.ver", "bmg.ocorrencias.ver", "bmg.portal.gerir", "bmg.contratos.ver", "bmg.faturacao.ver", "bmg.tecnico.area", "bmg.tarefas.validar", "bmg.equipas.editar"],
     items: [
       // 18/12: a área do técnico (o dia de quem está no terreno: turnos, limpezas, ocorrências, revisões e inspeções).
       { to: "/edificios/hoje", icon: Sun, labelKey: "sidebar.edificiosHoje", permission: "bmg.tecnico.area", modulo: "bmg_edificios" },
+      // 23/12: o Comando (as decisões de quem distribui o trabalho pelas equipas).
+      { to: "/edificios/comando", icon: Sparkles, labelKey: "sidebar.edificiosComando", permission: "bmg.equipas.editar", modulo: "bmg_edificios" },
       // 18/12: o que os técnicos marcaram feito, à espera de validação (contador bmg_contar_por_validar).
       { to: "/edificios/por-validar", icon: ListChecks, labelKey: "sidebar.edificiosPorValidar", permission: "bmg.tarefas.validar", modulo: "bmg_edificios", textCounter: "bmgPorValidar" },
       { to: "/edificios/carteira", icon: Building2, labelKey: "sidebar.edificiosCarteira", permission: "bmg.edificios.ver", modulo: "bmg_edificios" },

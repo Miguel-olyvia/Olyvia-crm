@@ -22,6 +22,7 @@ import { Campo } from "@/components/frota/campos";
 import { useCompany } from "@/contexts/CompanyContext";
 import { useOrgContextoAtivo } from "@/hooks/useOrgContexto";
 import { useCarteira } from "@/hooks/bmg/useEdificios";
+import { BotaoDecisoes } from "../comando/BotaoDecisoes";
 import { codigoBmg, mensagemBmg } from "@/hooks/bmg/rpcBmg";
 import { useAgenda, useAtribuirPessoa, useEquipas, useGuardarCertificacao, useTerminarAtribuicao } from "@/hooks/bmg/useEquipas";
 import { useServicos } from "@/hooks/bmg/useServicos";
@@ -35,7 +36,7 @@ import { DialogoAcao } from "../contratos/DialogoAcao";
 import { NotaApoio } from "../contratos/pecasSemDados";
 import { useOcorrenciasPorResolver } from "../agenda/useOcorrenciasPorResolver";
 import { diasDaSemana } from "../agenda/regrasAgenda";
-import { destinoServico, segundaDaSemana, textoHorario } from "./regrasEquipas";
+import { destinoServico, empresasDasEquipas, segundaDaSemana, textoHorario } from "./regrasEquipas";
 import {
   CARGA_ALTA, TEXTO_CARGA, TEXTO_HORAS, agruparPorEdificio, alertasPessoa, chaveServico, diaLisboa, resumoSemana, separarEtiquetas, textoHorasTurnos, textoQuando,
   validacoesPessoa, type EmpresaEquipa,
@@ -44,14 +45,6 @@ import { BotaoExplicacao, IconeTipo, MiniSemana, NomePessoa, ResumoValidacao } f
 import { QuadroDistribuicao } from "./QuadroDistribuicao";
 import { AssistenteServico } from "./AssistenteServico";
 import "../edificio/ficha.css";
-
-/** As empresas a mostrar: a ativa primeiro; na gestora, também as ligadas aos edifícios (sem repetir). */
-export function empresasDasEquipas(ativa: EmpresaEquipa | null, gestora: boolean, ligadas: readonly { org_id: string; nome_curto: string }[]): EmpresaEquipa[] {
-  const m = new Map<string, EmpresaEquipa>();
-  if (ativa) m.set(ativa.id, ativa);
-  if (gestora) for (const e of ligadas) if (!m.has(e.org_id)) m.set(e.org_id, { id: e.org_id, nome: e.nome_curto });
-  return [...m.values()];
-}
 
 /** Os edifícios da carteira com a empresa ligada (ativa). */
 export const edificiosDaEmpresa = (edificios: readonly EdificioCarteira[], org: string): EdificioCarteira[] =>
@@ -410,7 +403,7 @@ export function EquipasPagina() {
         migalha="Pessoas do RH da Olyvia"
         titulo="Equipas"
         texto="Quem trabalha em cada empresa, em que edifícios, com que serviços e com que carga esta semana."
-        acoes={<Segmento<Vista> rotulo="Mostrar equipas em" valor={vista} opcoes={VISTAS} aoMudar={setVista} />}
+        acoes={<><BotaoDecisoes /><Segmento<Vista> rotulo="Mostrar equipas em" valor={vista} opcoes={VISTAS} aoMudar={setVista} /></>}
       />
       <NotaApoio icone={Users}>
         Fichas geridas no módulo RH da Olyvia: o horário e o telefone vêm de lá. Aqui distribuem-se os serviços (limpezas, turnos, revisões,

@@ -35,7 +35,7 @@ describe("menu: o grupo Edifícios", () => {
     expect(edificios.modulo).toBe("bmg_edificios");
     // 18/12: «Hoje» (a área do técnico) à cabeça e, logo a seguir, «Por validar» (a validação das tarefas dos técnicos)
     expect(edificios.items.map((i) => i.to)).toEqual([
-      "/edificios/hoje", "/edificios/por-validar", "/edificios/carteira", "/edificios/ocorrencias", "/edificios/agenda", "/edificios/equipas", "/edificios/portal",
+      "/edificios/hoje", "/edificios/comando", "/edificios/por-validar", "/edificios/carteira", "/edificios/ocorrencias", "/edificios/agenda", "/edificios/equipas", "/edificios/portal",
     ]);
     expect(edificios.items.every((i) => i.modulo === "bmg_edificios")).toBe(true);
   });
@@ -52,6 +52,7 @@ describe("menu: o grupo Edifícios", () => {
     const todas = [...edificios.items, ...(edificios.subSections ?? []).flatMap((x) => x.items)];
     expect(Object.fromEntries(todas.map((i) => [i.to, i.permission]))).toEqual({
       "/edificios/hoje": "bmg.tecnico.area",
+      "/edificios/comando": "bmg.equipas.editar",
       "/edificios/por-validar": "bmg.tarefas.validar",
       "/edificios/carteira": "bmg.edificios.ver",
       "/edificios/ocorrencias": "bmg.ocorrencias.ver",

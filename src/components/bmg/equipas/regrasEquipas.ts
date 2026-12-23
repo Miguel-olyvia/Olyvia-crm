@@ -2,6 +2,7 @@
 // cada bloco da agenda e as funções que se podem terminar (as atribuições; as outras vêm das limpezas, revisões e turnos).
 import { DIAS_CURTOS, type BlocoAgendaF4, type HorarioDia } from "@/hooks/bmg/tiposF4";
 import type { ServicoEquipa, TipoServico } from "@/hooks/bmg/tiposServicos";
+import type { EmpresaEquipa } from "./regrasDistribuicao";
 
 /** «Seg–Sex 08:00–17:00 · Sáb 09:00–13:00»: dias seguidos com o mesmo horário juntam-se; vários períodos no dia com «+». */
 export function textoHorario(h: readonly HorarioDia[] | null | undefined): string {
@@ -62,4 +63,12 @@ export function segundaDaSemana(deslocamento: number, hoje: Date = new Date()): 
   const d = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + deslocamento * 7);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** As empresas a mostrar: a ativa primeiro; na gestora, também as ligadas aos edifícios (sem repetir). */
+export function empresasDasEquipas(ativa: EmpresaEquipa | null, gestora: boolean, ligadas: readonly { org_id: string; nome_curto: string }[]): EmpresaEquipa[] {
+  const m = new Map<string, EmpresaEquipa>();
+  if (ativa) m.set(ativa.id, ativa);
+  if (gestora) for (const e of ligadas) if (!m.has(e.org_id)) m.set(e.org_id, { id: e.org_id, nome: e.nome_curto });
+  return [...m.values()];
 }

@@ -20,6 +20,7 @@ import { Carregando, EmPreparacao, ErroLeitura, PERM_BMG, useTemBmg } from "../p
 import { FichaOcorrencia } from "../ocorrencias/FichaOcorrencia";
 import { FormOcorrencia } from "../ocorrencias/FormOcorrencia";
 import { FiguraCorte } from "./CorteEdificio";
+import { BotaoDecisoes } from "../comando/BotaoDecisoes";
 import { HeroiEdificio } from "./HeroiEdificio";
 import { ListaEspacosBotoes, PainelEspaco, PainelResumo } from "./PaineisEdificio";
 import { contadoresOperacao, contadoresSeparadores } from "./regrasFicha";
@@ -141,7 +142,7 @@ export function FichaEdificio() {
 
   return (
     <div className="space-y-0" data-testid="bmg-ficha-edificio">
-      <div className="mb-3"><Voltar /></div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><Voltar /><BotaoDecisoes edificio={{ id: b.id, nome: b.nome }} /></div>
       <HeroiEdificio ficha={ficha} hojeOperacao={hojeOp} />
       <Separadores<Sep> rotulo="Secções do edifício" idBase={ID_BASE} valor={sep} aoMudar={irSep} itens={[
         { id: "maquete", rotulo: "Maquete 3D" },

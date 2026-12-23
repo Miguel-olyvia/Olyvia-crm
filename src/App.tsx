@@ -469,6 +469,8 @@ const App = () => (
                         {/* 18/12: os técnicos (área do técnico sem a carteira) entram no seu dia; os outros na carteira (EntradaEdificios). */}
                         <Route path="/edificios" element={<ProtectedRoute permissions={["bmg.edificios.ver", "bmg.tecnico.area"]}><EntradaEdificios /></ProtectedRoute>} />
                         <Route path="/edificios/hoje" element={<ProtectedRoute permission="bmg.tecnico.area"><EdificiosHoje /></ProtectedRoute>} />
+                        {/* 23/12: o Comando (as decisões de quem distribui o trabalho pelas equipas). */}
+                        <Route path="/edificios/comando" element={<ProtectedRoute permission="bmg.equipas.editar"><EdificiosGestao key="comando" ecra="comando" /></ProtectedRoute>} />
                         {/* 18/12: a validação das tarefas dos técnicos (antes de /edificios/:id). */}
                         <Route path="/edificios/por-validar" element={<ProtectedRoute permission="bmg.tarefas.validar"><EdificiosGestao key="por-validar" ecra="por-validar" /></ProtectedRoute>} />
                         <Route path="/edificios/carteira" element={<ProtectedRoute permission="bmg.edificios.ver"><Edificios key="carteira" ecra="carteira" /></ProtectedRoute>} />
