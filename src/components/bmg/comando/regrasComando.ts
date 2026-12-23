@@ -350,7 +350,7 @@ export function decisoes(d: DadosComando, esc: Escolhas = {}, edificio?: string)
     por({ id: `falta-${p.pessoa_id}`, tipo: "falta", tom: "mau", pessoa_id: p.pessoa_id, modulo: d.pode.verAusencias ? MOD.ausencias : MOD.agenda,
       titulo: `${primeiro(p.nome)} falta ${f.de === f.ate ? textoDia(f.de, d.hoje) : `de ${textoDia(f.de, d.hoje)} até ${textoDia(f.ate, d.hoje)}`}`,
       resumo: `${contar(ped.length, "trabalho fica", "trabalhos ficam")} sem ninguém em ${contar(new Set(ped.map((x) => x.edificio_id)).size, "edifício", "edifícios")}.`,
-      porque: [d.ditas?.some((x) => x.pessoa_id === f.pessoa_id && x.de <= f.ate && x.ate >= f.de) ? "A falta foi dita aqui: falta registá-la no RH." : "A ausência está aprovada no RH.", `Cruzei folgas, horários, ofícios, turnos e distâncias de ${contar(colegas, "colega", "colegas")}${p.empresa ? ` da ${p.empresa}` : ""}.`,
+      porque: [d.ditas?.some((x) => x.pessoa_id === f.pessoa_id && x.de <= f.ate && x.ate >= f.de) ? "A falta foi dita aqui: falta registá-la no RH." : "A ausência está registada no RH.", `Cruzei folgas, horários, ofícios, turnos e distâncias de ${contar(colegas, "colega", "colegas")}${p.empresa ? ` da ${p.empresa}` : ""}.`,
         "Nos turnos e limpezas, a substituição vale só nesses dias: o plano normal não muda.", "As revisões e intervenções ficam com a mesma pessoa, no regresso, no dia com menos trabalho."] }, ped);
   }
   por({ id: "ocorrencias", tipo: "ocorrencias", tom: "mau", modulo: MOD.ocorrencias, titulo: `${contar(L.ocorrencias.length, "ocorrência espera", "ocorrências esperam")} por alguém`,

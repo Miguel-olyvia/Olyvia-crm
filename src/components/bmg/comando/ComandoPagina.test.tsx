@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
-const estado = vi.hoisted(() => ({ rpc: vi.fn(), toast: vi.fn(), perms: new Set<string>(), aprovado: false, ausencias: true, trabalhoDaBia: false, coberto: false }));
+const estado = vi.hoisted(() => ({ rpc: vi.fn(), toast: vi.fn(), perms: new Set<string>(), aprovado: false, ausencias: true, trabalhoDaBia: false, coberto: false, faltas: [] as string[], recusar: false }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: "o1", name: "BMClean" }, companies: [], isLoading: false }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ loading: false, hasPermission: (p: string) => estado.perms.has(p) }) }));
@@ -25,7 +25,7 @@ const pessoa = (id: string) => ({ pessoa_id: id, nome: `${id} Lopes`, primeiro_n
 
 beforeAll(() => { globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver; });
 beforeEach(() => {
-  localStorage.clear(); limparFeitos(); estado.aprovado = false; estado.ausencias = true; estado.trabalhoDaBia = false; estado.coberto = false;
+  localStorage.clear(); limparFeitos(); estado.aprovado = false; estado.ausencias = true; estado.trabalhoDaBia = false; estado.coberto = false; estado.faltas = []; estado.recusar = false;
   estado.perms = new Set(["bmg.equipas.editar", "bmg.edificios.ver", "bmg.ocorrencias.ver", "bmg.tarefas.validar"]);
   estado.toast.mockReset(); estado.rpc.mockReset();
   estado.rpc.mockImplementation(async (nome: string, p: Record<string, unknown>) => {
@@ -36,7 +36,9 @@ beforeEach(() => {
         pessoa_id: estado.aprovado ? "Ana" : null, pessoa_nome: null, frequencia_dias: 7, dia_semana: null, hora_inicio: null, hora_fim: null, proxima: HOJE, atraso: false, pode_atribuir: true }] };
       case "bmg_ler_agenda": return { hoje: HOJE, inicio: p.p_inicio, dias: [], pessoas: [], blocos: estado.trabalhoDaBia && p.p_inicio === segundaDe(HOJE) ? [{ dia: HOJE, dia_original: HOJE, pessoa_id: estado.coberto ? "Ana" : "Bia", tipo: "limpeza", ref_id: "l7", edificio_id: "e1", edificio_nome: "Edifício Sol", titulo: "Escadas", detalhe: null, atraso: false, ordem: "07", pode_dia: true, pode_pessoa: true }] : [] };
       case "bmg_mover_bloco": estado.coberto = p.p_nova_pessoa === "Ana"; return { ok: true };
-      case "bmg_ler_ausencias": if (!estado.ausencias) throw new Error("falhou"); return [];
+      case "bmg_ler_ausencias": if (!estado.ausencias) throw new Error("falhou"); return estado.faltas.map((x) => ({ pessoa_id: x, dia: HOJE, fraccao: 1 }));
+      case "rpc_hr_falta_marcar": if (estado.recusar) throw new Error("falta_cruza_realizado: o periodo cruza"); estado.faltas.push(String(p._pessoa_id)); return "f1";
+      case "rpc_hr_falta_anular": estado.faltas = []; return null;
       case "bmg_ler_ocorrencias": return pagina([]);
       case "bmg_ler_operacao_carteira": return { hoje: HOJE, edificios: [] };
       case "bmg_ler_prazos_contratos": return [];
@@ -128,6 +130,42 @@ describe("diga o que aconteceu", () => {
     desenhar(<ComandoPagina />);
     await dizer("fuga de água no sol");
     expect((await screen.findByRole("dialog")).textContent).toBe("e1|Fuga de água no sol|alta");
+  });
+  const marcadas = () => estado.rpc.mock.calls.filter(([n]) => n === "rpc_hr_falta_marcar").map(([, p]) => p);
+  const abrirRegisto = async () => { await dizer("a Bia faltou hoje"); fireEvent.click(await screen.findByRole("button", { name: "Registar no RH" })); return screen.findByRole("dialog"); };
+  it("registar no RH: pede o motivo, grava com o horário e tira o aviso; só anula quem pode corrigir", async () => {
+    estado.trabalhoDaBia = true; estado.perms.add("hr.assiduidade.faltas.edit").add("hr.assiduidade.corrigir");
+    desenhar(<ComandoPagina />);
+    const j = within(await abrirRegisto());
+    fireEvent.click(j.getByRole("button", { name: "Registar no RH" }));
+    expect(j.getByRole("alert").textContent).toContain("motivo");
+    expect(marcadas()).toEqual([]);
+    fireEvent.change(j.getByLabelText("Motivo"), { target: { value: "doenca" } });
+    fireEvent.click(j.getByRole("button", { name: "Registar no RH" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(marcadas()).toEqual([{ _organization_id: "o1", _pessoa_id: "Bia", _data: HOJE, _hora_inicio: "00:00", _hora_fim: "23:59", _motivo_codigo: "doenca" }]);
+    expect(screen.queryByRole("list", { name: "Faltas por registar no RH" })).toBeNull();
+    expect(await screen.findByTestId("decisao-falta")).toBeTruthy(); // agora vem do RH
+    fireEvent.click(screen.getByRole("button", { name: "Anular a última" }));
+    await waitFor(() => expect(screen.queryByTestId("decisao-falta")).toBeNull());
+    expect(estado.rpc).toHaveBeenCalledWith("rpc_hr_falta_anular", expect.objectContaining({ _falta_id: "f1" }));
+  });
+  it("uma recusa do RH fica explicada na janela; sem permissão não há botão; sem trabalho a cobrir a falta regista-se na mesma", async () => {
+    estado.trabalhoDaBia = true; estado.recusar = true; estado.perms.add("hr.assiduidade.faltas.edit");
+    desenhar(<ComandoPagina />);
+    const j = within(await abrirRegisto());
+    fireEvent.change(j.getByLabelText("Motivo"), { target: { value: "outro" } });
+    fireEvent.click(j.getByRole("button", { name: "Registar no RH" }));
+    expect(await j.findByText("Não ficou: há horas trabalhadas registadas nesse período.")).toBeTruthy();
+    fireEvent.click(j.getByRole("button", { name: "Cancelar" }));
+    expect(screen.getByRole("list", { name: "Faltas por registar no RH" })).toBeTruthy();
+    expect(screen.queryByText("O que já foi feito")).toBeNull();
+    await dizer("a Ana faltou hoje");
+    expect(screen.getByRole("list", { name: "Faltas por registar no RH" }).textContent).toContain("Ana falta hoje");
+    cleanup(); estado.perms.delete("hr.assiduidade.faltas.edit");
+    desenhar(<ComandoPagina />);
+    await screen.findByRole("list", { name: "Faltas por registar no RH" });
+    expect(screen.queryByRole("button", { name: "Registar no RH" })).toBeNull();
   });
   it("«E se…?» não grava nada; deitar fora repõe; ficar com isto grava", async () => {
     estado.trabalhoDaBia = true;

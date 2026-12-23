@@ -13,6 +13,7 @@ import { FachadaEdificio } from "../FachadaEdificio";
 import { KpiRico, hojeExtenso } from "../pecasVisuais";
 import { BarraEnsaio } from "./BarraEnsaio";
 import { comFaltas, numeros, perceber, sugestoes, type Pedido } from "./ensaio";
+import { RegistarFalta } from "./RegistarFalta";
 import { Feitos, FolhaSemana, ListaDecisoes, type Aprovar } from "./pecasComando";
 import { LIMITE_CARGA, aplicar, cargaPct, contar, decisoes, primeiro, pronto, textoDia, trabalhoDeQuemFalta, type Escolhas, type FaltaDita } from "./regrasComando";
 
@@ -30,6 +31,7 @@ export function ComandoPagina() {
   } : apVivo;
   const [frase, setFrase] = useState(""), [aviso, setAviso] = useState(""), [foco, setFoco] = useState<string | null>(null);
   const [nova, setNova] = useState<Extract<Pedido, { tipo: "ocorrencia" }> | null>(null);
+  const [aRegistar, setARegistar] = useState<FaltaDita | null>(null);
   const [esc, setEsc] = useState<Escolhas>({}), [semana, setSemana] = useState(false);
   const rua = useRef<HTMLUListElement>(null);
   useEffect(() => { const antes = document.title; document.title = "Olyvia · Comando"; return () => { document.title = antes; }; }, []);
@@ -59,6 +61,8 @@ export function ComandoPagina() {
 
   const nome = (id: string) => primeiro(d.pessoas.find((p) => p.pessoa_id === id)?.nome);
   const quando = (f: FaltaDita) => (f.de === f.ate ? textoDia(f.de, d.hoje) : `de ${textoDia(f.de, d.hoje)} até ${textoDia(f.ate, d.hoje)}`);
+  const podeFalta = tem("hr.assiduidade.faltas.edit"), pessoaAFaltar = aRegistar && vivo.pessoas.find((p) => p.pessoa_id === aRegistar.pessoa_id);
+  const tirarDita = (f: FaltaDita) => mudar((r) => ({ ...r, ditas: r.ditas.filter((x) => !(x.pessoa_id === f.pessoa_id && x.de === f.de && x.ate === f.ate)) }));
   const podeOcorrencia = tem(PERM_BMG.ocorrenciasCriar) && tem(PERM_BMG.edificiosVer);
   const pedir = (texto: string) => {
     const r = perceber(d, texto, !!ensaio);
@@ -69,7 +73,11 @@ export function ComandoPagina() {
     if (r.tipo === "semana") return setSemana(true);
     if (r.tipo === "ocorrencia") return setNova(r);
     const f = { pessoa_id: r.pessoa_id, de: r.de, ate: r.ate }, igual = (x: FaltaDita) => x.pessoa_id === f.pessoa_id && x.de === f.de && x.ate === f.ate;
-    if (!trabalhoDeQuemFalta(comFaltas(d, [f]), f)) return setAviso(`${nome(f.pessoa_id)} não tem trabalho que possa passar a outra pessoa ${quando(f)}: não é preciso mudar nada.`);
+    if (!trabalhoDeQuemFalta(comFaltas(d, [f]), f)) {
+      setAviso(`${nome(f.pessoa_id)} não tem trabalho que possa passar a outra pessoa ${quando(f)}: não é preciso mudar nada.`);
+      // sem trabalho a cobrir, a falta só interessa a quem a pode registar no RH
+      if (ensaio || !podeFalta) return;
+    }
     mudar((x) => (x.ensaio ? { ...x, ensaio: { ...x.ensaio, faltas: [...x.ensaio.faltas.filter((k) => !igual(k)), f] } } : { ...x, ditas: [...x.ditas.filter((k) => !igual(k)), f] }));
     setFoco(f.pessoa_id);
   };
@@ -123,8 +131,8 @@ export function ComandoPagina() {
         <ul className="cmd-ditas" aria-label="Faltas por registar no RH">
           {vivo.ditas.map((f) => (
             <li key={`${f.pessoa_id}${f.de}${f.ate}`}><UserX className="h-4 w-4 flex-none" aria-hidden="true" /><span><b>{nome(f.pessoa_id)}</b> falta {quando(f)}. Ainda não está no RH.</span>
-              {d.pode.verAusencias ? <Link to="/rh-exemplo/assiduidade-e-ausencias?dominio=ausencias" className="cmd-repor">Registar no RH</Link> : null}
-              <button type="button" className="cmd-btn so" aria-label={`Retirar a falta de ${nome(f.pessoa_id)}`} onClick={() => mudar((r) => ({ ...r, ditas: r.ditas.filter((x) => !(x.pessoa_id === f.pessoa_id && x.de === f.de && x.ate === f.ate)) }))}><X className="h-4 w-4" aria-hidden="true" /></button></li>
+              {podeFalta ? <button type="button" className="cmd-btn" onClick={() => setARegistar(f)}>Registar no RH</button> : d.pode.verAusencias ? <Link to="/rh-exemplo/assiduidade-e-ausencias?dominio=ausencias" className="cmd-repor">Registar no RH</Link> : null}
+              <button type="button" className="cmd-btn so" aria-label={`Retirar a falta de ${nome(f.pessoa_id)}`} onClick={() => tirarDita(f)}><X className="h-4 w-4" aria-hidden="true" /></button></li>
           ))}
         </ul>
       ) : null}
@@ -151,6 +159,7 @@ export function ComandoPagina() {
       ) : null}
       {deLado ? <p className="cmd-sub">{contar(deLado, "decisão posta", "decisões postas")} de lado. <button type="button" className="cmd-repor" onClick={disp.repor}><RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />Voltar a mostrar</button></p> : null}
       <Feitos ap={ap} titulo={ensaio ? "O que mudou no ensaio" : undefined} />
+      {aRegistar && pessoaAFaltar ? <RegistarFalta pessoa={pessoaAFaltar} falta={aRegistar} rh={c.ausenciasRh} hoje={d.hoje} aoFechar={() => setARegistar(null)} aoRegistar={() => { tirarDita(aRegistar); setARegistar(null); }} /> : null}
       {nova ? <FormOcorrencia edificioId={nova.edificio_id} inicial={nova} aoFechar={() => setNova(null)} /> : null}
       {semana ? <FolhaSemana d={d} esc={esc} setEsc={setEsc} ap={ap} dispensados={dispensados} aoFechar={() => setSemana(false)} /> : null}
     </div>

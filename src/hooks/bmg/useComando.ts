@@ -10,8 +10,9 @@ import { useCompany } from "@/contexts/CompanyContext";
 import { toast } from "@/hooks/use-toast";
 import { useOrgContextoAtivo } from "@/hooks/useOrgContexto";
 import { usePermissions } from "@/hooks/usePermissions";
-import { gravacao, reposicao, segundaDe, somar, type Chamada, type DadosComando, type DiaAusente, type FaltaDita, type ItemDecisao } from "@/components/bmg/comando/regrasComando";
+import { gravacao, reposicao, segundaDe, somar, type Chamada, type DadosComando, type DiaAusente, type FaltaDita, type ItemDecisao, type PessoaComando } from "@/components/bmg/comando/regrasComando";
 import { comFaltas } from "@/components/bmg/comando/ensaio";
+import { recusaDoRh, type PeriodoFalta } from "@/components/bmg/comando/faltaRh";
 import { empresasDasEquipas } from "@/components/bmg/equipas/regrasEquipas";
 import { diaLisboa } from "@/components/bmg/equipas/regrasDistribuicao";
 import { PERM_BMG } from "@/components/bmg/pecas";
@@ -89,7 +90,7 @@ export function useComando(ativo = true) {
   // Sem as equipas e a agenda da próxima semana não se propõe nada: a proposta sairia errada.
   const aLer = carteira.carregando || servicos.carregando || agenda.carregando || seguinte.carregando || equipas.some((q) => q.isLoading) || ausencias.isLoading;
   return {
-    dados: aLer ? null : comDitas, edificios: carteira.edificios, carregando: ativo && aLer, falhas,
+    dados: aLer ? null : comDitas, /** Só o que o RH já tem. */ ausenciasRh: dados?.ausencias ?? [], edificios: carteira.edificios, carregando: ativo && aLer, falhas,
     emPreparacao: servicos.emPreparacao || agenda.emPreparacao, erro: servicos.erro ?? agenda.erro ?? carteira.erro,
     recarregar: () => { void servicos.recarregar(); void agenda.recarregar(); void carteira.recarregar(); },
   };
@@ -158,6 +159,31 @@ export function useAprovar() {
     else toast({ title: "Anulado", description: ultimo.titulo });
   });
   return { aprovar, anular, feitos, ocupado };
+}
+
+/** Marca a falta no RH (rpc_hr_falta_marcar), um registo por período (já dividido à meia-noite). Pode anular-se aqui só com a permissão do RH para corrigir. */
+export function useRegistarFalta() {
+  const qc = useQueryClient(), org = useOrgAtiva() ?? "", { hasPermission } = usePermissions();
+  const [ocupado, setOcupado] = useState(false), preso = useRef(false);
+  const registar = async (p: PessoaComando, linhas: readonly (PeriodoFalta & { id: number })[], motivo: string) => {
+    if (preso.current) return null;
+    preso.current = true; setOcupado(true);
+    const recusas = new Map<number, string>(), desfazer: Chamada[] = [];
+    let feitas = 0;
+    try {
+      for (const l of linhas) {
+        try {
+          const id = await rpcBmg<string>("rpc_hr_falta_marcar", { _organization_id: p.organization_id, _pessoa_id: p.pessoa_id, _data: l.dia, _hora_inicio: l.inicio, _hora_fim: l.fim, _motivo_codigo: motivo });
+          feitas++; desfazer.unshift({ rpc: "rpc_hr_falta_anular", params: { _falta_id: id, _motivo: "Anulada no Comando de Edifícios" } });
+        } catch (e) { recusas.set(l.id, recusaDoRh(mensagemBmg(e))); }
+      }
+      const titulo = `Falta de ${p.nome} registada no RH`, podeAnular = hasPermission("hr.assiduidade.corrigir");
+      if (feitas && podeAnular) guardar(org, [{ titulo, n: feitas, em: Date.now(), desfazer }, ...(pilhas.get(org) ?? [])]);
+      if (feitas && !recusas.size) toast({ title: titulo, description: podeAnular ? "Pode anulá-la em «O que já foi feito»." : "Se foi engano, peça ao RH para a anular." });
+      return { feitas, recusas };
+    } finally { preso.current = false; setOcupado(false); await invalidarBmg(qc, org); }
+  };
+  return { registar, ocupado };
 }
 
 /* ------------------------------------------------------------------ dispensadas ------------------------------------------------------------------ */
