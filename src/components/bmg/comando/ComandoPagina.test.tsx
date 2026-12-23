@@ -4,10 +4,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 
-const estado = vi.hoisted(() => ({ rpc: vi.fn(), toast: vi.fn(), perms: new Set<string>(), aprovado: false, ausencias: true }));
+const estado = vi.hoisted(() => ({ rpc: vi.fn(), toast: vi.fn(), perms: new Set<string>(), aprovado: false, ausencias: true, trabalhoDaBia: false, coberto: false }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/contexts/CompanyContext", () => ({ useCompany: () => ({ activeCompany: { id: "o1", name: "BMClean" }, companies: [], isLoading: false }) }));
 vi.mock("@/hooks/usePermissions", () => ({ usePermissions: () => ({ loading: false, hasPermission: (p: string) => estado.perms.has(p) }) }));
+vi.mock("../ocorrencias/FormOcorrencia", () => ({ FormOcorrencia: (p: { edificioId: string; inicial: { titulo: string; prioridade: string } }) => <div role="dialog">{`${p.edificioId}|${p.inicial.titulo}|${p.inicial.prioridade}`}</div> }));
 vi.mock("@/hooks/use-toast", () => ({ toast: estado.toast, useToast: () => ({ toast: estado.toast }) }));
 vi.mock("@/hooks/bmg/rpcBmg", async (orig) => ({ ...(await orig<typeof import("@/hooks/bmg/rpcBmg")>()), rpcBmg: estado.rpc }));
 
@@ -15,6 +16,7 @@ import { limparFeitos } from "@/hooks/bmg/useComando";
 import { diaLisboa } from "../equipas/regrasDistribuicao";
 import { BotaoDecisoes } from "./BotaoDecisoes";
 import { ComandoPagina } from "./ComandoPagina";
+import { segundaDe } from "./regrasComando";
 
 const HOJE = diaLisboa();
 const pagina = (itens: unknown[]) => ({ total: itens.length, limite: 200, offset: 0, itens });
@@ -23,7 +25,7 @@ const pessoa = (id: string) => ({ pessoa_id: id, nome: `${id} Lopes`, primeiro_n
 
 beforeAll(() => { globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver; });
 beforeEach(() => {
-  localStorage.clear(); limparFeitos(); estado.aprovado = false; estado.ausencias = true;
+  localStorage.clear(); limparFeitos(); estado.aprovado = false; estado.ausencias = true; estado.trabalhoDaBia = false; estado.coberto = false;
   estado.perms = new Set(["bmg.equipas.editar", "bmg.edificios.ver", "bmg.ocorrencias.ver", "bmg.tarefas.validar"]);
   estado.toast.mockReset(); estado.rpc.mockReset();
   estado.rpc.mockImplementation(async (nome: string, p: Record<string, unknown>) => {
@@ -32,7 +34,8 @@ beforeEach(() => {
       case "bmg_ler_equipas": return { organization_id: "o1", empresa: "BMClean", hoje: HOJE, semana_inicio: HOJE, pessoas: [pessoa("Ana"), pessoa("Bia")], permissoes: { editar: true } };
       case "bmg_ler_servicos": return { afetacoes: [], servicos: [{ tipo: "limpeza", ref_id: "l1", edificio_id: "e1", edificio_nome: "Edifício Sol", organization_id: "o1", empresa_nome: "BMClean", titulo: "Lavar o hall", detalhe: null,
         pessoa_id: estado.aprovado ? "Ana" : null, pessoa_nome: null, frequencia_dias: 7, dia_semana: null, hora_inicio: null, hora_fim: null, proxima: HOJE, atraso: false, pode_atribuir: true }] };
-      case "bmg_ler_agenda": return { hoje: HOJE, inicio: p.p_inicio, dias: [], pessoas: [], blocos: [] };
+      case "bmg_ler_agenda": return { hoje: HOJE, inicio: p.p_inicio, dias: [], pessoas: [], blocos: estado.trabalhoDaBia && p.p_inicio === segundaDe(HOJE) ? [{ dia: HOJE, dia_original: HOJE, pessoa_id: estado.coberto ? "Ana" : "Bia", tipo: "limpeza", ref_id: "l7", edificio_id: "e1", edificio_nome: "Edifício Sol", titulo: "Escadas", detalhe: null, atraso: false, ordem: "07", pode_dia: true, pode_pessoa: true }] : [] };
+      case "bmg_mover_bloco": estado.coberto = p.p_nova_pessoa === "Ana"; return { ok: true };
       case "bmg_ler_ausencias": if (!estado.ausencias) throw new Error("falhou"); return [];
       case "bmg_ler_ocorrencias": return pagina([]);
       case "bmg_ler_operacao_carteira": return { hoje: HOJE, edificios: [] };
@@ -97,6 +100,55 @@ describe("Comando", () => {
     expect(screen.queryByTestId("decisao-livres")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Voltar a mostrar" }));
     expect(screen.getByTestId("decisao-livres")).toBeTruthy();
+  });
+});
+
+describe("diga o que aconteceu", () => {
+  const dizer = async (t: string) => { fireEvent.change(await screen.findByLabelText(/Diga o que aconteceu|O que quer experimentar/), { target: { value: t } }); fireEvent.click(screen.getByRole("button", { name: /^(Resolver|Experimentar)$/ })); };
+  const movidos = () => estado.rpc.mock.calls.filter(([n]) => n === "bmg_mover_bloco").map(([, p]) => p);
+  it("uma falta abre já a proposta, avisa que falta o RH, e só grava ao aprovar", async () => {
+    estado.trabalhoDaBia = true;
+    desenhar(<ComandoPagina />);
+    await dizer("a Bia faltou hoje");
+    const cartao = await screen.findByTestId("decisao-falta");
+    expect(within(cartao).getByLabelText("Quem faz: Escadas, Edifício Sol")).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Faltas por registar no RH" }).textContent).toContain("Bia falta hoje. Ainda não está no RH.");
+    expect(movidos()).toEqual([]);
+    fireEvent.click(within(cartao).getByRole("button", { name: "Aprovar" }));
+    await waitFor(() => expect(screen.queryByTestId("decisao-falta")).toBeNull());
+    expect(movidos()).toEqual([expect.objectContaining({ p_ref: "l7", p_nova_pessoa: "Ana", p_ambito: "dia" })]);
+  });
+  it("quem não tem trabalho não gera nada; uma ocorrência abre o formulário preenchido, com permissão", async () => {
+    desenhar(<ComandoPagina />);
+    await dizer("a Ana faltou hoje");
+    expect(screen.getByRole("alert").textContent).toContain("não é preciso mudar nada");
+    await dizer("fuga de água no sol");
+    expect(screen.getByRole("alert").textContent).toBe("Não tem permissão para registar ocorrências.");
+    cleanup(); estado.perms.add("bmg.ocorrencias.criar");
+    desenhar(<ComandoPagina />);
+    await dizer("fuga de água no sol");
+    expect((await screen.findByRole("dialog")).textContent).toBe("e1|Fuga de água no sol|alta");
+  });
+  it("«E se…?» não grava nada; deitar fora repõe; ficar com isto grava", async () => {
+    estado.trabalhoDaBia = true;
+    desenhar(<ComandoPagina />);
+    const ensaiar = async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "E se…?" }));
+      await dizer("e se a Bia faltar hoje");
+      fireEvent.click(within(await screen.findByTestId("decisao-falta")).getByRole("button", { name: "Aprovar" }));
+      await waitFor(() => expect(screen.queryByTestId("decisao-falta")).toBeNull());
+      expect(screen.getByTestId("bmg-ensaio").textContent).toContain("1 mudança experimentada. Nada está gravado.");
+    };
+    await ensaiar();
+    expect(movidos()).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Deitar fora" }));
+    expect(screen.queryByTestId("bmg-ensaio")).toBeNull();
+    expect(screen.queryByRole("list", { name: "Faltas por registar no RH" })).toBeNull();
+    await ensaiar();
+    fireEvent.click(screen.getByRole("button", { name: "Ficar com isto" }));
+    await waitFor(() => expect(screen.queryByTestId("bmg-ensaio")).toBeNull());
+    expect(movidos()).toHaveLength(1);
+    expect(screen.getByRole("list", { name: "Faltas por registar no RH" })).toBeTruthy();
   });
 });
 

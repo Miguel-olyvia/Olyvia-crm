@@ -18,7 +18,7 @@ const ICONE: Record<TipoDecisao, LucideIcon> = {
   validar: ListChecks, sla: Timer, contratos: FileText, fm: ClipboardCheck, consumiveis: SprayCan, portaria: Package, estimativas: Receipt,
 };
 export type MudarEscolhas = (f: (e: Escolhas) => Escolhas) => void;
-type Aprovar = ReturnType<typeof useAprovar>;
+export type Aprovar = ReturnType<typeof useAprovar>;
 
 function LinhaItem({ d, i, mudar }: { d: DadosComando; i: ItemDecisao; mudar: (id: string, e: Escolhas[string]) => void }) {
   const nome = (id: string | null) => primeiro(d.pessoas.find((p) => p.pessoa_id === id)?.nome);
@@ -84,7 +84,7 @@ export function CartaoDecisao({ d, dc, esc, setEsc, ap, aberta: inicial = false,
   const mudar = (id: string, e: Escolhas[string]) => setEsc((x) => ({ ...x, [id]: { ...x[id], ...e } }));
   const n = dc.itens.length || dc.ligacoes.length;
   return (
-    <article className="cmd-cartao" data-tom={dc.tom} data-testid={`decisao-${dc.tipo}`}>
+    <article className="cmd-cartao" data-tom={dc.tom} data-testid={`decisao-${dc.tipo}`} data-pessoa={dc.pessoa_id ?? undefined}>
       <header>
         {p ? <Avatar nome={p.nome} empresa={p.empresa} tamanho={42} /> : <span className="cmd-ic"><I className="h-5 w-5" aria-hidden="true" /></span>}
         <div className="min-w-0 flex-1"><h3>{dc.titulo}</h3><p className="cmd-sub">{dc.resumo}</p></div>
@@ -122,11 +122,11 @@ export function CartaoDecisao({ d, dc, esc, setEsc, ap, aberta: inicial = false,
   );
 }
 
-export function Feitos({ ap }: { ap: Aprovar }) {
+export function Feitos({ ap, titulo = "O que já foi feito" }: { ap: Aprovar; titulo?: string }) {
   if (!ap.feitos.length) return null;
   return (
-    <section className="cmd-feitos" aria-label="O que já foi feito">
-      <h2>O que já foi feito</h2>
+    <section className="cmd-feitos" aria-label={titulo}>
+      <h2>{titulo}</h2>
       <ul>{ap.feitos.slice(0, 6).map((x) => (
         <li key={x.em}><Check className="h-4 w-4" aria-hidden="true" /><span>{x.titulo}</span><em>{contar(x.n, "mudança", "mudanças")} · {new Date(x.em).toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}</em></li>
       ))}</ul>
@@ -150,6 +150,6 @@ export function FolhaSemana({ d, esc, setEsc, ap, dispensados, aoFechar }: { d: 
   );
 }
 
-export function ListaDecisoes({ d, ds, esc, setEsc, ap, disp }: { d: DadosComando; ds: Decisao[]; esc: Escolhas; setEsc: MudarEscolhas; ap: Aprovar; disp: ReturnType<typeof useDispensadas> }) {
-  return <>{ds.map((x) => <CartaoDecisao key={x.id} d={d} dc={x} esc={esc} setEsc={setEsc} ap={ap} aoDispensar={() => disp.dispensar(x.id)} />)}</>;
+export function ListaDecisoes({ d, ds, esc, setEsc, ap, disp, foco }: { d: DadosComando; ds: Decisao[]; esc: Escolhas; setEsc: MudarEscolhas; ap: Aprovar; disp?: ReturnType<typeof useDispensadas>; /** A pessoa cuja falta abre logo. */ foco?: string | null }) {
+  return <>{ds.map((x) => { const f = !!foco && x.tipo === "falta" && x.pessoa_id === foco; return <CartaoDecisao key={`${x.id}${f}`} d={d} dc={x} esc={esc} setEsc={setEsc} ap={ap} aberta={f} aoDispensar={disp ? () => disp.dispensar(x.id) : undefined} />; })}</>;
 }

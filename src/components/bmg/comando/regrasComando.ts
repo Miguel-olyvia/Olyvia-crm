@@ -13,6 +13,8 @@ import { destinoServico } from "../equipas/regrasEquipas";
 export interface PessoaComando extends PessoaEquipa { organization_id: string; empresa: string | null }
 export interface EdificioComando { id: string; nome: string; lat: number | null; lng: number | null; gestor_pessoa_id: string | null; organization_id: string }
 export interface DiaAusente { pessoa_id: string; dia: string; fraccao: number }
+/** Uma falta dita no Comando, que ainda não está no RH. */
+export interface FaltaDita { pessoa_id: string; de: string; ate: string }
 export interface DadosComando {
   hoje: string;
   pessoas: PessoaComando[];
@@ -21,6 +23,7 @@ export interface DadosComando {
   blocos: BlocoAgendaF4[];
   afetacoes: AfetacaoServico[];
   ausencias: DiaAusente[];
+  ditas?: FaltaDita[];
   edificios: EdificioComando[];
   /** Todas as dos últimos 90 dias (para o padrão das avarias) e as abertas. */
   ocorrencias: OcorrenciaResumo[];
@@ -198,7 +201,12 @@ const chaveItem = (p: Pick<Pedido, "op" | "tipo" | "ref" | "dia">) => `${p.op}|$
 
 /** Aplica um item a uma cópia dos dados: a proposta seguinte já conta com ele. */
 export function aplicar(d: DadosComando, i: ItemDecisao): DadosComando {
-  if (i.op === "criar") return d;
+  if (i.op === "criar") {
+    // a intervenção nova passa a existir (só conta aqui: não se volta a propor)
+    const s: ServicoEquipa = { tipo: "backlog", ref_id: `novo:${i.ref}`, edificio_id: i.edificio_id, edificio_nome: i.edificio, organization_id: "", empresa_nome: null, titulo: i.titulo, detalhe: null, pessoa_id: i.pessoa, pessoa_nome: null,
+      frequencia_dias: null, dia_semana: null, hora_inicio: null, hora_fim: null, proxima: i.novoDia, atraso: false, pode_atribuir: false };
+    return { ...d, servicos: [...d.servicos, s] };
+  }
   const nome = d.pessoas.find((p) => p.pessoa_id === i.pessoa)?.nome ?? null;
   const meu = (b: BlocoAgendaF4) => b.tipo === i.tipo && b.ref_id === i.ref;
   if (i.op === "dia") return { ...d, blocos: d.blocos.map((b) => (meu(b) && (b.dia_original ?? b.dia) === i.dia ? { ...b, pessoa_id: i.pessoa } : b)) };
@@ -281,6 +289,8 @@ function pedidosFalta(d: DadosComando, f: { pessoa_id: string; de: string; ate: 
       return b.tipo === "inspecao" || b.tipo === "ocorrencia" ? [doBloco(d, b, "atribuir", org)] : [];
     });
 }
+/** Quantos trabalhos ficam por fazer nessa falta. */
+export const trabalhoDeQuemFalta = (d: DadosComando, f: FaltaDita) => pedidosFalta(d, f).length;
 function pedidosServicos(d: DadosComando) {
   const s = d.servicos.filter((x) => x.pode_atribuir), h = d.hoje, sem = s.filter((x) => !x.pessoa_id);
   const ha = (x: ServicoEquipa) => contar(entre(x.proxima!.slice(0, 10), h), "dia", "dias");
@@ -340,7 +350,7 @@ export function decisoes(d: DadosComando, esc: Escolhas = {}, edificio?: string)
     por({ id: `falta-${p.pessoa_id}`, tipo: "falta", tom: "mau", pessoa_id: p.pessoa_id, modulo: d.pode.verAusencias ? MOD.ausencias : MOD.agenda,
       titulo: `${primeiro(p.nome)} falta ${f.de === f.ate ? textoDia(f.de, d.hoje) : `de ${textoDia(f.de, d.hoje)} até ${textoDia(f.ate, d.hoje)}`}`,
       resumo: `${contar(ped.length, "trabalho fica", "trabalhos ficam")} sem ninguém em ${contar(new Set(ped.map((x) => x.edificio_id)).size, "edifício", "edifícios")}.`,
-      porque: ["A ausência está aprovada no RH.", `Cruzei folgas, horários, ofícios, turnos e distâncias de ${contar(colegas, "colega", "colegas")}${p.empresa ? ` da ${p.empresa}` : ""}.`,
+      porque: [d.ditas?.some((x) => x.pessoa_id === f.pessoa_id && x.de <= f.ate && x.ate >= f.de) ? "A falta foi dita aqui: falta registá-la no RH." : "A ausência está aprovada no RH.", `Cruzei folgas, horários, ofícios, turnos e distâncias de ${contar(colegas, "colega", "colegas")}${p.empresa ? ` da ${p.empresa}` : ""}.`,
         "Nos turnos e limpezas, a substituição vale só nesses dias: o plano normal não muda.", "As revisões e intervenções ficam com a mesma pessoa, no regresso, no dia com menos trabalho."] }, ped);
   }
   por({ id: "ocorrencias", tipo: "ocorrencias", tom: "mau", modulo: MOD.ocorrencias, titulo: `${contar(L.ocorrencias.length, "ocorrência espera", "ocorrências esperam")} por alguém`,

@@ -10,7 +10,8 @@ import { useCompany } from "@/contexts/CompanyContext";
 import { toast } from "@/hooks/use-toast";
 import { useOrgContextoAtivo } from "@/hooks/useOrgContexto";
 import { usePermissions } from "@/hooks/usePermissions";
-import { gravacao, reposicao, segundaDe, somar, type Chamada, type DadosComando, type DiaAusente, type ItemDecisao } from "@/components/bmg/comando/regrasComando";
+import { gravacao, reposicao, segundaDe, somar, type Chamada, type DadosComando, type DiaAusente, type FaltaDita, type ItemDecisao } from "@/components/bmg/comando/regrasComando";
+import { comFaltas } from "@/components/bmg/comando/ensaio";
 import { empresasDasEquipas } from "@/components/bmg/equipas/regrasEquipas";
 import { diaLisboa } from "@/components/bmg/equipas/regrasDistribuicao";
 import { PERM_BMG } from "@/components/bmg/pecas";
@@ -83,13 +84,30 @@ export function useComando(ativo = true) {
     ausencias.isError ? "as ausências do RH" : null, ocorrencias.isError ? "as ocorrências" : null, operacao.erro || operacao.emPreparacao ? "a operação dos edifícios" : null,
     contratos.erro || contratos.emPreparacao ? "os prazos dos contratos" : null, seguinte.erro ? "a agenda da próxima semana" : null, equipas.some((q) => q.isError) ? "algumas equipas" : null,
   ].filter((x): x is string => !!x);
+  const { ditas } = useRascunho();
+  const comDitas = useMemo(() => (dados ? comFaltas(dados, ditas) : null), [dados, ditas]);
   // Sem as equipas e a agenda da próxima semana não se propõe nada: a proposta sairia errada.
   const aLer = carteira.carregando || servicos.carregando || agenda.carregando || seguinte.carregando || equipas.some((q) => q.isLoading) || ausencias.isLoading;
   return {
-    dados: aLer ? null : dados, edificios: carteira.edificios, carregando: ativo && aLer, falhas,
+    dados: aLer ? null : comDitas, edificios: carteira.edificios, carregando: ativo && aLer, falhas,
     emPreparacao: servicos.emPreparacao || agenda.emPreparacao, erro: servicos.erro ?? agenda.erro ?? carteira.erro,
     recarregar: () => { void servicos.recarregar(); void agenda.recarregar(); void carteira.recarregar(); },
   };
+}
+
+/* ------------------------------------------------------------------ faltas ditas e ensaio ------------------------------------------------------------------ */
+
+export interface LoteEnsaio { titulo: string; em: number; itens: ItemDecisao[] }
+/** O que ainda não é de verdade: as faltas ditas no Comando e o ensaio («E se…?»). Fica neste separador do navegador, por empresa. */
+export interface Rascunho { ditas: FaltaDita[]; ensaio: { faltas: FaltaDita[]; lotes: LoteEnsaio[] } | null }
+const SEM_RASCUNHO: Rascunho = { ditas: [], ensaio: null };
+const rascunhos = new Map<string, Rascunho>();
+
+export function useRascunho() {
+  const org = useOrgAtiva() ?? "";
+  const r = useSyncExternalStore((f) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; }, () => rascunhos.get(org) ?? SEM_RASCUNHO);
+  const mudar = (f: (r: Rascunho) => Rascunho) => { rascunhos.set(org, f(rascunhos.get(org) ?? SEM_RASCUNHO)); ouvintes.forEach((g) => g()); };
+  return { ...r, mudar };
 }
 
 /* ------------------------------------------------------------------ gravar e anular ------------------------------------------------------------------ */
@@ -99,7 +117,7 @@ const pilhas = new Map<string, Feito[]>();
 const VAZIA: Feito[] = [];
 const ouvintes = new Set<() => void>();
 const guardar = (org: string, l: Feito[]) => { pilhas.set(org, l.slice(0, 20)); ouvintes.forEach((f) => f()); };
-export const limparFeitos = () => { pilhas.clear(); ouvintes.forEach((f) => f()); };
+export const limparFeitos = () => { pilhas.clear(); rascunhos.clear(); ouvintes.forEach((f) => f()); };
 
 export function useAprovar() {
   const qc = useQueryClient();

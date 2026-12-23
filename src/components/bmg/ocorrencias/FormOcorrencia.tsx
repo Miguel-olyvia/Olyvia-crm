@@ -29,7 +29,7 @@ import {
 } from "@/hooks/bmg/useOcorrencias";
 import { espacosOrdenados } from "@/hooks/bmg/useEspacos";
 import {
-  ROTULO_ORIGEM, ROTULO_PRIORIDADE, ROTULO_TIPO_OCORRENCIA, type OcorrenciaResumo, type OrigemOcorrencia, type Prioridade, type TipoOcorrencia,
+  ROTULO_ORIGEM, ROTULO_PRIORIDADE, ROTULO_TIPO_OCORRENCIA, type CategoriaOcorrencia, type OcorrenciaResumo, type OrigemOcorrencia, type Prioridade, type TipoOcorrencia,
 } from "@/hooks/bmg/tipos";
 import { tomEmpresa, type TomEmpresa } from "../pecas";
 import { PASSOS_CORRETIVA, SO_LEITURA, podeExecutarOc, soLeitura as soLeituraOc } from "./regras";
@@ -56,6 +56,8 @@ interface Props {
   edificioId?: string | null;
   /** Espaço já escolhido (ex. a partir da maquete). */
   espacoId?: string | null;
+  /** Criar com isto já escrito (ex. a partir do Comando). */
+  inicial?: { titulo?: string; prioridade?: Prioridade; categoria?: CategoriaOcorrencia | null };
   aoFechar: () => void;
   aoGravar?: (id: string) => void;
 }
@@ -125,17 +127,17 @@ const diaLocal = (ms: number) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-export function FormOcorrencia({ ocorrencia, edificioId, espacoId, aoFechar, aoGravar }: Props) {
+export function FormOcorrencia({ ocorrencia, edificioId, espacoId, inicial, aoFechar, aoGravar }: Props) {
   const editar = !!ocorrencia;
   const [edificio, setEdificio] = useState<string>(ocorrencia?.edificio_id ?? edificioId ?? "");
   const carteira = useCarteira();
   const { ficha, carregando } = useEdificio(edificio || null);
   const [f, setF] = useState(() => ({
     organization_id: ocorrencia?.organization_id ?? "",
-    titulo: ocorrencia?.titulo ?? "",
+    titulo: ocorrencia?.titulo ?? inicial?.titulo ?? "",
     descricao: ocorrencia?.descricao ?? "",
     tipo: (ocorrencia?.tipo ?? "pedido") as TipoOcorrencia,
-    prioridade: (ocorrencia?.prioridade ?? "media") as Prioridade,
+    prioridade: (ocorrencia?.prioridade ?? inicial?.prioridade ?? "media") as Prioridade,
     origem: (ocorrencia?.origem ?? "equipa") as OrigemOcorrencia,
     espaco_id: ocorrencia?.espaco_id ?? espacoId ?? "",
     equipamento_id: ocorrencia?.equipamento_id ?? "",
@@ -146,7 +148,7 @@ export function FormOcorrencia({ ocorrencia, edificioId, espacoId, aoFechar, aoG
   }));
   // 20270166300000: os campos de detalhe e o que veio do servidor (editar envia só o que mudou)
   const [detInicial] = useState<CamposDetalhe>(() => camposDetalhe(ocorrencia));
-  const [det, setDet] = useState<CamposDetalhe>(detInicial);
+  const [det, setDet] = useState<CamposDetalhe>(() => (!editar && inicial?.categoria ? { ...detInicial, categoria: inicial.categoria } : detInicial));
   const mudarDet = <K extends keyof CamposDetalhe>(k: K, v: CamposDetalhe[K]) => setDet((x) => ({ ...x, [k]: v }));
   const [fila, setFila] = useState<FotoEmFila[]>([]);
   const [erros, setErros] = useState<Record<string, string>>({});
