@@ -4,6 +4,8 @@
 // repetidas fica uma. Serve ao gerar e para arrumar um 3D que já está feito. Regras puras, com testes.
 import { medidasDoVao, modeloPorId, pegadaDoObjeto, type AberturaC, type Construcao, type ObjetoC, type PisoC, type Ret, type Rot } from "../tresd/regrasConstrucao";
 import { eDivisoria, temDuasFaces } from "../tresd/regrasDivisorias";
+import type { AMedida } from "../tresd/regrasAMedida";
+import { assentar, type PostoNoPiso } from "./regrasAssentar";
 import type { EdificioLido, PisoLido, SalaLida } from "./regrasGerado";
 
 const arred = (v: number) => Math.round(v * 100) / 100;
@@ -155,11 +157,13 @@ function apertos(o: ObjetoC, outros: readonly ObjetoC[]): number {
 }
 /**
  * Arruma um 3D que já está feito, sem o pedir outra vez ao Claude: as divisórias repetidas, os objetos iguais no mesmo sítio e as mesas
- * que tinham rodado para caber (uma igual ao lado está virada de outra maneira, e assim as cadeiras deixam de ficar dentro dela). Só
+ * que tinham rodado para caber (uma igual ao lado está virada de outra maneira, e assim as cadeiras deixam de ficar dentro dela). O que
+ * estava em cima de um móvel com um bocado de fora, ou a flutuar, volta a ficar pousado. Só
  * mexe no que se viu nas imagens (as peças à medida); o que alguém pôs do catálogo fica.
  */
-export function arrumarFeito(c: Construcao): Arrumado {
+export function arrumarFeito(c: Construcao, /** Os ativos com sítio marcado (postosDosAtivos): também têm coisas em cima. */ ativos: readonly PostoNoPiso[] = []): Arrumado {
   let repetidos = 0, mexidos = 0;
+  const modelos: Record<string, AMedida> = { ...c.modelos };
   const pisos = c.pisos.map((p): PisoC => {
     const divisorias = p.objetos.filter((o) => eDivisoria(o.modelo)), r = arrumarDivisorias(p.salas, p.aberturas, divisorias, true);
     repetidos += r.fora;
@@ -177,7 +181,9 @@ export function arrumarFeito(c: Construcao): Arrumado {
       const outros = resto.filter((k) => k !== o && !modeloPorId(k.modelo)?.tapete), virada = { ...o, rot: irma.rot };
       if (apertos(virada, outros) < apertos(o, outros) - 0.05) { resto = resto.map((k) => (k === o ? virada : k)); mexidos++; }
     }
-    return fora.size || r.fora || mexidos ? { ...p, objetos: [...postas, ...resto] } : p;
+    const a = assentar({ ...p, objetos: [...postas, ...resto] }, modelos, ativos.filter((k) => k.nivel === p.nivel));
+    mexidos += a.mexidos; Object.assign(modelos, a.modelos);
+    return fora.size || r.fora || mexidos ? a.p : p;
   });
-  return { construcao: { ...c, pisos }, repetidos, mexidos };
+  return { construcao: { ...c, pisos, ...(c.modelos ? { modelos } : {}) }, repetidos, mexidos };
 }
