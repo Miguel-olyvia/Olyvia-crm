@@ -10,7 +10,7 @@ import { CHAVE_BMS, dbBms, lerBms } from "@/hooks/bms/useOperacao";
 
 const PAGINA = 1000;
 /** Lê tudo, às mil linhas. */
-async function paginas<T>(pagina: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
+export async function paginas<T>(pagina: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }>): Promise<T[]> {
   const tudo: T[] = [];
   for (let i = 0; ; i += PAGINA) {
     const p = await lerBms<T[]>(pagina(i, i + PAGINA - 1));

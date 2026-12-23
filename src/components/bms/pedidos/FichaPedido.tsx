@@ -127,13 +127,14 @@ function FichaPedido({ pedido, contexto, aoCriarTarefa }: { pedido: Pedido; cont
                 <Campo id="pd-motivo" rotulo="Motivo" ajuda="O cliente vê este motivo no portal."><Textarea id="pd-motivo" autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} /></Campo>
               ) : null}
               {opcao.id === "propor" ? (
-                <Campo id="pd-valor" rotulo="Valor da proposta (€)">
+                <Campo id="pd-valor" rotulo="Valor da proposta, sem IVA (€)">
                   <Input id="pd-valor" autoFocus inputMode="decimal" value={valor} onChange={(e) => setValor(e.target.value)} placeholder="Ex.: 450,00" className="h-14 text-2xl font-bold md:text-2xl" />
                 </Campo>
               ) : null}
               {opcao.id === "aceitou" ? (
                 <Pastilhas rotulo="Como se cobra" valor={destino} aoMudar={setDestino} opcoes={[{ id: "fatura", nome: "Fatura única" }, { id: "avenca", nome: "Entra na avença" }]} className="bg-[hsl(var(--cartao-dentro))] shadow-none sm:w-full" />
               ) : null}
+              {opcao.id === "aceitou" ? <p className="px-1 text-sm text-muted-foreground">{destino === "avenca" ? "O valor da avença não muda sozinho: acerta-o no contrato, na ficha do cliente." : "Quando o técnico acabar, o valor entra nas cobranças."}</p> : null}
               {comTarefa ? (
                 <div className="grid grid-cols-2 gap-4">
                   <Campo id="pd-dia" rotulo="Dia"><Input id="pd-dia" type="date" value={quando.dia} onChange={(e) => setQuando({ ...quando, dia: e.target.value })} className="h-11" /></Campo>

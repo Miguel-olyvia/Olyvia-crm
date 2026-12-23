@@ -495,6 +495,7 @@ const App = () => (
                           bmg_* ligado (GuardaModuloBmg: na Mudelar e no Grupo BMLar volta a /home). Quem lê e quem escreve decide-o a RLS das tabelas bmg_beta_*. */}
                       <Route element={<GuardaModuloBmg modulo="bmg_crm"><Outlet /></GuardaModuloBmg>}>
                         <Route path="/bmg/pipeline" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="pipeline" ecra="pipeline" /></ProtectedRoute>} />
+                        <Route path="/bmg/cobrancas" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="cobrancas" ecra="cobrancas" /></ProtectedRoute>} />
                         <Route path="/bmg/clientes" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="clientes" ecra="clientes" /></ProtectedRoute>} />
                         <Route path="/bmg/clientes/:id" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="cliente" ecra="cliente" /></ProtectedRoute>} />
                         {/* 18/12: o portal do cliente em pré-visualização (secção 13), aberto pela equipa a partir da ficha do cliente. */}

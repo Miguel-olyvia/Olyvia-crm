@@ -20,6 +20,7 @@ import { Festa, useFesta } from "./jogo/Festa";
 import { NOME_FASE, euros, numeroInvalido, numeroOuNulo, ouNulo, siglaDoNome, type Cliente, type Edificio, type Negocio } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
 import { JanelaForm } from "./contratos/JanelaForm";
+import { PagamentosDoCliente } from "./cobrancas/PagamentosDoCliente";
 import { SeparadorContratos } from "./contratos/SeparadorContratos";
 import { SeparadorPedidos } from "./pedidos";
 import { LigacaoDoPortal } from "./portal/LigacaoDoPortal";
@@ -243,7 +244,7 @@ export function FichaCliente() {
 
         {podeEditar ? (
           <>
-            <TabsContent value="contratos" className="mt-5"><SeparadorContratos clienteId={cliente.id} /></TabsContent>
+            <TabsContent value="contratos" className="mt-5 space-y-8"><SeparadorContratos clienteId={cliente.id} /><PagamentosDoCliente clienteId={cliente.id} nome={cliente.nome} /></TabsContent>
             <TabsContent value="pedidos" className="mt-5"><SeparadorPedidos clienteId={cliente.id} /></TabsContent>
           </>
         ) : null}

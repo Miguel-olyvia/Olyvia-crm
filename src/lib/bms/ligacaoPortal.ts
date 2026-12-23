@@ -7,6 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 export interface Instantaneo {
   org: string; cliente_id: string; ate: string; empresa: string | null; percursos: unknown[];
   clientes: Linha[]; edificios: Linha[]; ativos: Linha[]; negocios: Linha[]; contratos: Linha[]; rotinas: Linha[]; pedidos: Linha[]; tarefas: Linha[]; avaliacoes: Linha[]; alteracoes: Linha[]; faturas: Linha[];
+  /** As instruções de pagamento (migração 20270170300000: falta enquanto o SQL não correr). */
+  como_pagar?: string | null;
 }
 export type Linha = Record<string, unknown>;
 export interface Resposta { data: any; error: { code?: string; message: string } | null; count?: number | null }
@@ -93,6 +95,12 @@ class Consulta implements PromiseLike<Resposta> {
     }
     // os ficheiros do levantamento ficam num espaço privado que só a equipa abre
     if (this.tabela === "bmg_beta_levantamentos") return { data: this.um ? null : [], error: null, count: 0 };
+    if (this.tabela === "bmg_beta_definicoes") {
+      const r = await this.portal.ler();
+      if (r.error) return r;
+      const d = r.data as Instantaneo;
+      return "como_pagar" in d ? { data: { como_pagar: d.como_pagar ?? null }, error: null } : falha("O portal ainda não mostra como se paga.");
+    }
     const nome = TABELAS[this.tabela];
     if (!nome) return falha(`O portal não mostra «${this.tabela}».`);
     const r = await this.portal.ler();
@@ -159,6 +167,7 @@ export class Portal {
     if (nome === "bmg_beta_percursos") { const r = await this.ler(); return r.error ? r : { data: (r.data as Instantaneo).percursos, error: null }; }
     if (nome === "bmg_beta_percurso_agir") return this.agir("percurso", { acao: a.p_acao, proposta: a.p_proposta, nome: a.p_nome, motivo: a.p_motivo });
     if (nome === "bmg_beta_objeto_registar") return this.agir("registar", { edificio_id: a.p_edificio, objeto: a.p_objeto, nome: a.p_nome, categoria: a.p_categoria, subcategoria: a.p_subcategoria });
+    if (nome === "bmg_beta_fatura_avisar") { try { return await this.rpc(nome, { p_fatura: a.p_fatura, p_codigo: this.codigo }); } finally { this.esquecer(); } }
     // as medidas são contas da equipa; a pergunta vazia só serve para saber se a base já as tem
     if (nome === "bmg_beta_edificio_medidas") return { data: [], error: null };
     return falha(`O portal não faz «${nome}».`);

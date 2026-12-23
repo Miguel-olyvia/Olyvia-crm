@@ -75,6 +75,8 @@ describe("menu das empresas Beta", () => {
     expect(rotaBloqueada("/bmg/edificios/123", MAE)).toBeNull();
     expect(rotaBloqueada("/bmg/edificios/123", FILHA)).toBeNull();
     expect(rotaBloqueada("/bmg/pipeline", FILHA)).not.toBeNull();
+    expect(rotaBloqueada("/bmg/cobrancas", MAE)).toBeNull();
+    expect(rotaBloqueada("/bmg/cobrancas", FILHA)).not.toBeNull();
     expect(rotaBloqueada("/catalogo/servicos", MAE)).toBeNull();
     expect(rotaBloqueada("/catalogo/produtos", MAE)).not.toBeNull();
     expect(rotaBloqueada("/equipas-obra", MAE)).toBeNull();

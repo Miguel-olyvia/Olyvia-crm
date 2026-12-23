@@ -1,6 +1,7 @@
 // As vendas como estão agora: em que passo vai cada negócio, o que se diz dele e o que se faz a seguir. Uma só conta para o Pipeline e
 // para o «Hoje», para os dois dizerem sempre o mesmo.
 import { useMemo } from "react";
+import { diaMes } from "@/components/bms/cobrancas/regrasCobrancas";
 import { hoje } from "@/components/bms/contratos/regrasContratos";
 import { avisoDaEntrada } from "@/components/bms/percurso/regrasEntradas";
 import { oQueFalta } from "@/components/bms/percurso/regrasLevantamento";
@@ -13,12 +14,14 @@ import { useSituacoesVenda } from "@/hooks/bms/usePercursoBms";
 import { useTemVias } from "@/hooks/bms/useViasBms";
 import type { Negocio } from "@/lib/bms/tipos";
 
-export const diaCurto = (d: string): string => new Intl.DateTimeFormat("pt-PT", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(`${d.slice(0, 10)}T12:00:00Z`)).replace(/ de | /g, " ").replace(".", "");
+export const diaCurto = diaMes;
 
 export function useVendasBms({ refazerMs }: { /** Volta a ler os negócios sozinho, mesmo com a entrada automática desligada. */ refazerMs?: number } = {}) {
   const entrada = useFormularioBms();
   // com a entrada ligada, uma lead nova aparece sem ter de se atualizar a página
-  const { data: negocios, isLoading, error, refetch } = useNegocios(undefined, { refazerMs: entrada.formulario?.ativo ? 60_000 : refazerMs });
+  const { data: todos, isLoading, isFetching, error, refetch } = useNegocios(undefined, { refazerMs: entrada.formulario?.ativo ? 60_000 : refazerMs });
+  // um negócio renovado continua no novo: contá-lo outra vez dobrava o cliente
+  const negocios = useMemo(() => todos?.filter((n) => !n.renovado_por), [todos]);
   const vendas = useSituacoesVenda(), vias = useTemVias(), dia = hoje();
   // o levantamento vem antes do orçamento; sem o SQL dele, tudo segue como antes
   const idsEdificios = useMemo(() => (negocios ?? []).flatMap((n) => (n.edificio_id && n.fase !== "perdido" ? [n.edificio_id] : [])), [negocios]);
@@ -32,7 +35,7 @@ export function useVendasBms({ refazerMs }: { /** Volta a ler os negócios sozin
   /** Já se leu tudo o que decide o passo seguinte (ou já se sabe que falhou). */
   const lido = vendas.lidas && vias.lidas && (levantamento.lidas || !!levantamento.error || !levantamento.aLer);
   return {
-    negocios, isLoading, error, refetch, entrada, vendas, vias, levantamento, dia, medidasDe, falta, etapa, situacao, lido,
+    negocios, /** Com os que já se renovaram: só para as contas do ano. */ todos, isLoading, /** Está a reler-se: um negócio acabado de criar pode ainda não estar na lista. */ aReler: isFetching, error, refetch, entrada, vendas, vias, levantamento, dia, medidasDe, falta, etapa, situacao, lido,
     erroParcial: vendas.error ?? levantamento.error ?? vias.error ?? entrada.error,
     passo: (n: Negocio) => passoDoNegocio(n, etapa(n)),
     /** O negócio como está agora na base (a janela pode ter sido aberta antes de ele mudar). */

@@ -154,7 +154,7 @@ function CartaoPedido({ pedido: p, onde, contratos }: { pedido: PedidoPortal; on
       {valorVisivel(p) && p.valor_proposto != null ? (
         <div className="rounded-2xl bg-secondary p-4 text-secondary-foreground">
           <Etiqueta>Valor proposto</Etiqueta>
-          <p className="text-xl font-semibold">{euros(p.valor_proposto)}</p>
+          <p className="text-xl font-semibold">{euros(p.valor_proposto)} <span className="text-sm font-medium">mais IVA</span></p>
         </div>
       ) : null}
 
@@ -168,7 +168,7 @@ function CartaoPedido({ pedido: p, onde, contratos }: { pedido: PedidoPortal; on
       {modo === "aceitar" ? (
         <div className="space-y-3 rounded-2xl bg-[hsl(var(--cartao-dentro))] p-4">
           <p className="text-sm">
-            Confirma que aceita a proposta{p.valor_proposto != null ? <> de <strong>{euros(p.valor_proposto)}</strong></> : null}? A BMG Services passa a marcar a intervenção.
+            Confirma que aceita a proposta{p.valor_proposto != null ? <> de <strong>{euros(p.valor_proposto)}</strong> mais IVA</> : null}? A BMG Services passa a marcar a intervenção.
           </p>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
             <BotaoSecundario type="button" disabled={mudar.isPending} onClick={() => setModo("nada")}>Voltar</BotaoSecundario>

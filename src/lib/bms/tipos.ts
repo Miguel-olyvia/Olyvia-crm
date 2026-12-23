@@ -171,6 +171,12 @@ export interface Negocio {
   // Os pedidos de contacto que chegaram sozinhos (migração 20270169900000): faltam enquanto o SQL não correr.
   entrada_em?: string | null;
   entradas?: number;
+  // Porque se perdeu e que contrato renova (migração 20270170300000): faltam enquanto o SQL não correr. Num perdido, `proximo_contacto` é quando se volta a falar.
+  perdido_motivo?: "preco" | "concorrente" | "sem_resposta" | "sem_necessidade" | "mais_tarde" | "outro" | null;
+  perdido_em?: string | null;
+  renova_contrato_id?: string | null;
+  /** O negócio que continuou este: deixa de contar no Pipeline. */
+  renovado_por?: string | null;
 }
 
 export type Canal = "site" | "redes" | "formulario" | "recomendacao" | "direto";

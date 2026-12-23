@@ -58,14 +58,14 @@ export function useSituacoesVenda() {
         const [ps, cs, fs, portais] = await Promise.all([
           lerBms<LinhaP[]>(dbBms.from("bmg_beta_propostas").select("id, negocio_id, estado, validade, motivo_recusa, cliente_id, created_at, respondida_em, codigo_criado_em").eq("organization_id", org).neq("estado", "substituida").order("created_at", { ascending: true }).limit(2000)),
           lerBms<LinhaC[]>(dbBms.from("bmg_beta_contratos").select("id, proposta_id, estado").eq("organization_id", org).not("proposta_id", "is", null).is("deleted_at", null).limit(2000)),
-          lerBms<LinhaF[]>(dbBms.from("bmg_beta_faturas").select("id, contrato_id, total, vencimento, estado, pagamento_avisado_em").eq("organization_id", org).neq("estado", "anulada").order("periodo_inicio", { ascending: false }).limit(2000)),
+          lerBms<LinhaF[]>(dbBms.from("bmg_beta_faturas").select("id, contrato_id, total, vencimento, estado, pagamento_avisado_em").eq("organization_id", org).eq("estado", "preparada").not("contrato_id", "is", null).order("periodo_inicio", { ascending: false }).limit(2000)),
           clientesComPortal(org!),
         ]);
         // só há ajustes numa base que já os tem: lê-se o texto deles à parte, para as outras continuarem a abrir
         const comAjuste = ps.some((p) => p.estado === "ajuste");
         const ajustes = new Map((comAjuste ? await lerBms<{ id: string; ajuste_pedido: string | null }[]>(dbBms.from("bmg_beta_propostas").select("id, ajuste_pedido").eq("organization_id", org).eq("estado", "ajuste")) : []).map((x) => [x.id, x.ajuste_pedido]));
         const contrato = new Map(cs.map((c) => [c.proposta_id, c]));
-        const fatura = new Map(fs.map((f) => [f.contrato_id, f])); // a primeira do contrato: vêm da mais recente para a mais antiga
+        const fatura = new Map(fs.map((f) => [f.contrato_id, f])); // a mais antiga por pagar: só conta enquanto o contrato espera pelo primeiro pagamento
         return {
           semSql: false,
           linhas: ps.map((p) => {
@@ -153,9 +153,9 @@ export function useAssinarPelaBmg() {
 }
 
 export function useConfirmarPagamento() {
-  return useEscreverBms<{ faturaId: string; documento: string | null }, string>(
+  return useEscreverBms<{ faturaId: string; documento: string | null; /** Só no primeiro pagamento é que o serviço começa. */ mensal?: boolean }, string>(
     (v) => lerBms<string>(dbBms.rpc("bmg_beta_fatura_recebida", { p_fatura: v.faturaId, p_documento: v.documento })),
-    "Pagamento recebido. O serviço começou",
+    (_r, v) => (v.mensal ? "Pagamento recebido" : "Pagamento recebido. O serviço começou"),
   );
 }
 

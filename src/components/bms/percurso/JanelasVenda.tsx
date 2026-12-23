@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { mensagemErro, useAtivos, useClientes, useEdificio, useGravarNegocio } from "@/hooks/bms/useBms";
+import { useTemCobrancas } from "@/hooks/bms/useCobrancasBms";
+import { useContratoRenovado } from "@/hooks/bms/useHistoricoBms";
 import { useMedidas } from "@/hooks/bms/useLevantamentoBms";
 import { useAssinarPelaBmg, useComoPagar, useConfirmarPagamento, useContratoAssinado, useCriarLigacao, useEnviarProposta, useGravarComoPagar, usePropostaAnterior, type SituacaoVenda } from "@/hooks/bms/usePercursoBms";
 import { SERVICOS, ouNulo, type Ativo, type FaseNegocio, type Negocio, type Servico, type TipoEdificio } from "@/lib/bms/tipos";
@@ -19,9 +21,11 @@ import { diaLisboa } from "../tarefas/regrasTarefas";
 import { EscolhaTipoEdificio } from "./EscolhaTipoEdificio";
 import { PedidosDaPessoa } from "./JanelaEntradas";
 import { TextoContrato } from "./PercursoCliente";
+import { CamposPerdido } from "./PerderNegocio";
+import { validarPerdido, type MotivoPerdido } from "./regrasHistorico";
 import { TEXTO_FALTA, descricaoDoLevantamento, oQueFalta, precoUnitario, resumoMedidas, type Medidas } from "./regrasLevantamento";
 import {
-  CONDICOES_BASE, PERIODICIDADES, cadaQuanto, comIva, diaUtilDaquiA, dinheiro, ligacaoDoCliente, orcamentoDaProposta, orcamentoParaBase, pedeData, servicosDoForm, telefoneLimpo, textoDoConvite, totalDoForm,
+  CONDICOES_BASE, PERIODICIDADES, cadaQuanto, comIva, diaUtilDaquiA, dinheiro, inicioDaRenovacao, ligacaoDoCliente, orcamentoDaProposta, orcamentoParaBase, pedeData, servicosDoForm, telefoneLimpo, textoDoConvite, totalDoForm,
   validarOrcamento, type FormOrcamento, type Periodicidade, type ResultadoChamada,
 } from "./regrasPercurso";
 
@@ -43,6 +47,7 @@ export function JanelaLigar({ negocio: n, fechar, querProposta, comVias }: { neg
   const [resultado, setResultado] = useState<ResultadoChamada | null>(null);
   const [quando, setQuando] = useState(() => diaUtilDaquiA(hoje(), 1));
   const [nota, setNota] = useState("");
+  const guarda = useTemCobrancas(), [motivo, setMotivo] = useState<MotivoPerdido | null>(null), [volta, setVolta] = useState("");
   const [servicos, setServicos] = useState<Servico[]>(n.servicos), [tipo, setTipo] = useState<TipoEdificio | null>(n.tipo_edificio ?? null);
   const [erro, setErro] = useState<string | null>(null);
   const numero = telefoneLimpo(telefone);
@@ -54,8 +59,12 @@ export function JanelaLigar({ negocio: n, fechar, querProposta, comVias }: { neg
     if (pedeData(resultado) && (!quando || quando < hoje())) return setErro("Escolhe o dia para voltar a ligar.");
     if (resultado === "quer" && comVias && !tipo) return setErro("Que edifício é? Escolhe o tipo.");
     if (resultado === "quer" && !servicos.length) return setErro("O que é que precisa? Escolhe pelo menos um serviço.");
+    if (resultado === "nao_quer" && guarda === undefined) return setErro("Ainda não deu para ler tudo. Espera um instante e tenta outra vez.");
+    const semMotivo = resultado === "nao_quer" && guarda ? validarPerdido(motivo, volta, hoje()) : null;
+    if (semMotivo) return setErro(semMotivo);
     setErro(null);
-    const fase: FaseNegocio = resultado === "quer" ? "orcamento" : resultado === "nao_quer" ? "perdido" : n.fase;
+    // voltar a falar com um negócio perdido abre-o outra vez, a não ser que torne a dizer que não
+    const fase: FaseNegocio = resultado === "quer" ? "orcamento" : resultado === "nao_quer" ? "perdido" : n.fase === "perdido" ? "lead" : n.fase;
     const linha = nota.trim() ? `${dataPorExtenso(hoje())}: ${nota.trim()}` : null;
     const r = await gravar.mutateAsync({
       id: n.id,
@@ -65,7 +74,8 @@ export function JanelaLigar({ negocio: n, fechar, querProposta, comVias }: { neg
         chamadas: (n.chamadas ?? 0) + 1,
         ultima_chamada_em: new Date().toISOString(),
         ultima_chamada: resultado === "nao_atendeu" ? "nao_atendeu" : "atendeu",
-        proximo_contacto: pedeData(resultado) ? quando : null,
+        proximo_contacto: pedeData(resultado) ? quando : resultado === "nao_quer" && guarda ? volta || null : null,
+        ...(resultado === "nao_quer" && guarda ? { perdido_motivo: motivo } : {}),
         ...(resultado === "quer" ? { servicos, ...(comVias ? { tipo_edificio: tipo } : {}) } : {}),
         ...(linha ? { notas: n.notas ? `${linha}\n${n.notas}` : linha } : {}),
       },
@@ -115,6 +125,7 @@ export function JanelaLigar({ negocio: n, fechar, querProposta, comVias }: { neg
         {comVias ? <div className="space-y-2"><Etiqueta className="pl-1 text-sm text-foreground">Que edifício é?</Etiqueta><EscolhaTipoEdificio valor={tipo} aoMudar={setTipo} /></div> : null}
         <div className="space-y-2"><Etiqueta className="pl-1 text-sm text-foreground">O que precisa?</Etiqueta><EscolhaCartoes rotulo="O que precisa?" opcoes={OPCOES_SERVICO} escolhido={(s: Servico) => servicos.includes(s)} aoTocar={(s) => setServicos((l) => (l.includes(s) ? l.filter((x) => x !== s) : [...l, s]))} /></div>
       </div> : null}
+      {resultado === "nao_quer" && guarda ? <CamposPerdido motivo={motivo} volta={volta} mudarMotivo={(m) => { setMotivo(m); setErro(null); }} mudarVolta={setVolta} /> : null}
       {resultado ? <Campo id="lg-nota" rotulo="O que disse? (opcional)"><Textarea id="lg-nota" rows={2} value={nota} onChange={(e) => setNota(e.target.value)} /></Campo> : null}
     </JanelaForm>
   );
@@ -129,7 +140,9 @@ interface Levantado { medidas: Medidas; equipamentos: readonly Ativo[]; edificio
 export function JanelaOrcamento({ anterior: ultima, ...props }: PropsOrcamento & { anterior: string | null }) {
   // a que havia ao abrir: a que se acaba de enviar também passa a «anterior», e relê-la desmontava o formulário antes de ele avisar
   const [anterior] = useState(ultima);
-  const p = usePropostaAnterior(anterior), n = props.negocio, comLevantamento = !!props.rever && !!n.edificio_id;
+  // uma renovação parte da proposta do contrato que acaba e começa no dia a seguir
+  const [renova] = useState(anterior ? null : props.negocio.renova_contrato_id ?? null), velho = useContratoRenovado(renova);
+  const p = usePropostaAnterior(anterior ?? velho.data?.proposta_id ?? null), n = props.negocio, comLevantamento = !!props.rever && !!n.edificio_id;
   const ids = useMemo(() => (n.edificio_id ? [n.edificio_id] : []), [n.edificio_id]);
   const medidas = useMedidas(ids), ativos = useAtivos(comLevantamento ? n.edificio_id! : undefined), edificio = useEdificio(comLevantamento ? n.edificio_id! : undefined);
   const erroLev = comLevantamento ? medidas.error ?? ativos.error ?? edificio.error : null;
@@ -138,18 +151,18 @@ export function JanelaOrcamento({ anterior: ultima, ...props }: PropsOrcamento &
   const equipamentos = (ativos.data ?? []).filter((a) => a.tipo === "equipamento" && (n.origem !== "edificio" || a.negocio_id === n.id));
   const levantado: Levantado | null = comLevantamento && m && ativos.data ? { medidas: m, equipamentos, edificio: edificio.data?.nome ?? "" } : null;
   if (comLevantamento && !erroLev && (!medidas.lidas || ativos.isLoading || edificio.isLoading)) return <JanelaForm semGravar larga titulo="Orçamento" etiqueta={n.titulo} erro={null} aGravar={false} aoSubmeter={() => undefined} fechar={props.fechar}><Carregando texto="A juntar o levantamento…" /></JanelaForm>;
-  if (anterior && p.isLoading) return <JanelaForm semGravar larga titulo="Orçamento" etiqueta={props.negocio.titulo} erro={null} aGravar={false} aoSubmeter={() => undefined} fechar={props.fechar}><Carregando texto="A abrir a proposta anterior…" /></JanelaForm>;
-  return <FormularioOrcamento {...props} levantado={levantado} partida={p.data ? { ...orcamentoDaProposta(p.data, hoje()), ...(props.resposta ? { mensagem: "" } : {}) } : null} aviso={erroLev ? `Não foi possível ler o levantamento: ${mensagemErro(erroLev)}` : p.error ? "Não foi possível abrir a proposta anterior: começa do zero." : null} />;
+  if ((anterior || renova) && (p.isLoading || velho.isLoading)) return <JanelaForm semGravar larga titulo="Orçamento" etiqueta={props.negocio.titulo} erro={null} aGravar={false} aoSubmeter={() => undefined} fechar={props.fechar}><Carregando texto="A abrir a proposta anterior…" /></JanelaForm>;
+  return <FormularioOrcamento {...props} levantado={levantado} renovacao={renova ? inicioDaRenovacao(velho.data?.data_fim ?? null, hoje()) : null} acaba={velho.data?.data_fim ?? null} partida={p.data ? { ...orcamentoDaProposta(p.data, hoje()), ...(props.resposta ? { mensagem: "" } : {}), ...(renova ? inicioDaRenovacao(velho.data?.data_fim ?? null, hoje()) : {}) } : null} aviso={erroLev ? `Não foi possível ler o levantamento: ${mensagemErro(erroLev)}` : velho.error ? `Não foi possível abrir o contrato que acaba: ${mensagemErro(velho.error)}. Confirma o dia em que o novo começa.` : p.error ? "Não foi possível abrir a proposta anterior: começa do zero." : null} />;
 }
 
-function FormularioOrcamento({ negocio: n, resposta, fechar, enviada, rever, rascunho, levantado, partida, aviso }: PropsOrcamento & { levantado: Levantado | null; partida: FormOrcamento | null; aviso: string | null }) {
+function FormularioOrcamento({ negocio: n, resposta, fechar, enviada, rever, rascunho, levantado, partida, aviso, renovacao, acaba }: PropsOrcamento & { levantado: Levantado | null; partida: FormOrcamento | null; aviso: string | null; /** Do contrato que se renova, quando não há proposta de onde partir. */ renovacao: Partial<FormOrcamento> | null; /** O fim do contrato que se renova. */ acaba: string | null }) {
   const enviar = useEnviarProposta();
   const { data: clientes, isLoading } = useClientes();
   const doLevantamento = (s: Servico) => (levantado ? descricaoDoLevantamento(s, levantado.medidas, levantado.equipamentos) : "");
   const [f, setF] = useState<FormOrcamento>(() => rascunho ? { ...rascunho.form, descricoes: Object.fromEntries((Object.entries(rascunho.form.descricoes) as [Servico, string][]).map(([s, t]) => [s, !t || t === rascunho.doLevantamento[s] ? doLevantamento(s) : t])) } : partida ?? ({
     // um só serviço herda o valor que já estava no negócio
     valores: Object.fromEntries(n.servicos.map((s) => [s, n.servicos.length === 1 && n.valor_mensal ? String(n.valor_mensal).replace(".", ",") : ""])),
-    descricoes: Object.fromEntries(n.servicos.map((s) => [s, doLevantamento(s)])), periodicidade: "Mensal", data_inicio: diaUtilDaquiA(hoje(), 15), iva_taxa: 23, duracao_meses: "12", validade_dias: "30", mensagem: "", condicoes: CONDICOES_BASE,
+    descricoes: Object.fromEntries(n.servicos.map((s) => [s, doLevantamento(s)])), periodicidade: "Mensal", data_inicio: diaUtilDaquiA(hoje(), 15), iva_taxa: 23, duracao_meses: "12", validade_dias: "30", mensagem: "", condicoes: CONDICOES_BASE, ...renovacao,
   }));
   const [clienteEscolhido, setCliente] = useState<string | null>(null);
   const [nome, setNome] = useState(n.titulo);
@@ -218,7 +231,7 @@ function FormularioOrcamento({ negocio: n, resposta, fechar, enviada, rever, ras
         <Etiqueta className="pl-1 text-sm text-foreground">O cliente paga</Etiqueta>
         <Pastilhas rotulo="Periodicidade" valor={f.periodicidade} opcoes={PERIODICIDADES} aoMudar={(v: Periodicidade) => mudar("periodicidade", v)} className="w-full" />
       </div>
-      <Campo id="or-inicio" rotulo="Começa a"><Input id="or-inicio" type="date" min={hoje()} value={f.data_inicio} onChange={(e) => mudar("data_inicio", e.target.value)} className="h-11" /></Campo>
+      <Campo id="or-inicio" rotulo="Começa a"><Input id="or-inicio" type="date" min={hoje()} value={f.data_inicio} onChange={(e) => mudar("data_inicio", e.target.value)} className="h-11" />{acaba && f.data_inicio && f.data_inicio <= acaba ? <p className="px-1 text-sm text-muted-foreground">O contrato atual vai até {dataPorExtenso(acaba)}. O que ainda não foi pago acerta-se sozinho. Se já pagou dias depois deste, desconta-os.</p> : null}</Campo>
       {total > 0 ? (
         <div aria-live="polite" className="flex flex-wrap items-baseline justify-between gap-x-4 rounded-3xl bg-secondary px-5 py-4 text-secondary-foreground">
           <span className="text-sm font-semibold">O cliente vê {cadaQuanto(f.periodicidade)}</span>
@@ -327,7 +340,7 @@ export function JanelaAssinar({ negocio: n, contratoId, fechar, assinado }: { ne
 
 // ---------------------------------------------------------------------------------------------------------------- 5. o pagamento
 /** Escreve-se uma vez: pede-se quando ainda não há; depois só se muda. */
-function InstrucoesPagamento({ soSeFaltar, porGuardar }: { soSeFaltar?: boolean; /** Diz a quem a mostra se há texto escrito e ainda não guardado. */ porGuardar?: (sim: boolean) => void }) {
+export function InstrucoesPagamento({ soSeFaltar, porGuardar }: { soSeFaltar?: boolean; /** Diz a quem a mostra se há texto escrito e ainda não guardado. */ porGuardar?: (sim: boolean) => void }) {
   const instrucoes = useComoPagar();
   const gravar = useGravarComoPagar();
   const [texto, setTexto] = useState<string | null>(null);

@@ -36,6 +36,14 @@ describe("o portal pela ligação: ler", () => {
     expect(await ids(p.from("bmg_beta_pedidos").select().or('tipo.eq.avaria,created_at.gte."2026-06-01T00:00:00.000Z"').order("id"))).toEqual(["x", "y"]);
     expect(() => p.from("bmg_beta_pedidos").or("titulo.ilike.*a*")).toThrow();
   });
+  it("mostra como se paga, e «Já paguei» leva o código da ligação e volta a ler", async () => {
+    const { p, rpc } = montar((n) => ({ data: n === "bmg_beta_portal_ver" ? { ...DADOS, como_pagar: "Transferência" } : null, error: null }));
+    expect((await p.from("bmg_beta_definicoes").select("como_pagar").eq("organization_id", "o1").maybeSingle()).data).toEqual({ como_pagar: "Transferência" });
+    expect((await p.chamar("bmg_beta_fatura_avisar", { p_fatura: "f1", p_codigo: "outro" })).error).toBeNull();
+    expect(rpc).toHaveBeenLastCalledWith("bmg_beta_fatura_avisar", { p_fatura: "f1", p_codigo: "cod" });
+    await p.from("bmg_beta_ativos").select();
+    expect(rpc).toHaveBeenCalledTimes(3);
+  });
   it("maybeSingle e single", async () => {
     const { p } = montar();
     expect((await p.from("bmg_beta_edificios").select().eq("id", "e1").maybeSingle()).data).toMatchObject({ nome: "Torre" });

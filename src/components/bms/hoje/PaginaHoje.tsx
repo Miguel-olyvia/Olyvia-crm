@@ -2,8 +2,10 @@
 // e em cada linha um botão que trata do assunto aqui mesmo, sem andar de ecrã em ecrã. Ao lado, o Pipeline e o terreno em números.
 import { useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, Boxes, CalendarOff, CalendarPlus, CalendarX2, Clock, Inbox, MessageSquareText, Plus, TriangleAlert, UserPlus, type LucideIcon } from "lucide-react";
+import { ArrowRight, BellRing, Boxes, CalendarOff, CalendarPlus, CalendarX2, Clock, HandCoins, Inbox, MessageSquareText, Plus, TriangleAlert, UserPlus, type LucideIcon } from "lucide-react";
 import { useClientes, useEdificios, useEscopoBms } from "@/hooks/bms/useBms";
+import { useCobrancas, useTemCobrancas } from "@/hooks/bms/useCobrancasBms";
+import { useRenovarContrato } from "@/hooks/bms/useHistoricoBms";
 import { useEntradasPorJuntar } from "@/hooks/bms/useEntradasBms";
 import { useAvaliacoesRecentes, useAvencasAtivas, useEquipamentosPorDecidir } from "@/hooks/bms/useHojeBms";
 import { useTarefas } from "@/hooks/bms/useOperacao";
@@ -13,18 +15,20 @@ import { useVendasBms } from "@/hooks/bms/useVendasBms";
 import type { EstadoTarefa, Tarefa } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
 import { Predio } from "../Predio";
+import { JanelaCobranca } from "../cobrancas/JanelasCobranca";
 import { Festa, useFesta } from "../jogo/Festa";
 import { EstrelasFixas } from "../jogo/saudePecas";
 import { PedidosAbertos } from "../pedidos/PedidosAbertos";
 import { AcoesVenda, abrirSeguinte, type Aberto } from "../percurso/AcoesVenda";
 import { ICONE_SEGUINTE, TOM_PASSO } from "../percurso/iconesVenda";
 import { BotaoLigeiro, BotaoPrincipal, CARTAO, Cabecalho, Carregando, ErroLeitura, Pastilhas, TOM, ordem } from "../pecas";
+import { dinheiro } from "../percurso/regrasPercurso";
 import { PASSOS_A_MAO, PASSOS_VENDA } from "../regrasFluxo";
 import { PainelTarefa } from "../tarefas/PainelTarefa";
 import { diaLisboa, instantesDosDias, somarDias, tituloDia } from "../tarefas/regrasTarefas";
 import { GRUPOS_HOJE, encurtar, filaDeHoje, media, numerosDoDia, saudacao, textoMais, type GrupoHoje, type ItemHoje, type TipoHoje } from "./regrasHoje";
 
-const ICONE: Record<TipoHoje, LucideIcon> = { venda: ArrowRight, entradas: Inbox, avaria: TriangleAlert, pedido: MessageSquareText, equipamento: Boxes, atraso: Clock, sem_tecnico: UserPlus, sem_tecnico_depois: UserPlus, sem_plano: CalendarPlus, acaba: CalendarX2 };
+const ICONE: Record<TipoHoje, LucideIcon> = { venda: ArrowRight, entradas: Inbox, avaria: TriangleAlert, pedido: MessageSquareText, equipamento: Boxes, atraso: Clock, sem_tecnico: UserPlus, sem_tecnico_depois: UserPlus, sem_plano: CalendarPlus, acaba: CalendarX2, pagou: HandCoins, por_pagar: BellRing, cobranca_falhou: TriangleAlert };
 const EM_CURSO: readonly EstadoTarefa[] = ["em_curso"], ATRIBUIDAS: readonly EstadoTarefa[] = ["atribuida"];
 const REFAZER_MS = 60_000;
 
@@ -39,7 +43,8 @@ function Hoje() {
   const [, setParams] = useSearchParams();
   const v = useVendasBms({ refazerMs: REFAZER_MS }), porJuntar = useEntradasPorJuntar(v.entrada.tem);
   const clientes = useClientes(), edificios = useEdificios(), pedidos = usePedidos({ abertos: true, refazerMs: REFAZER_MS });
-  const equipamentos = useEquipamentosPorDecidir(), avencas = useAvencasAtivas();
+  const equipamentos = useEquipamentosPorDecidir(), avencas = useAvencasAtivas(), cobrancas = useCobrancas({ soAbertas: true }), renovar = useRenovarContrato();
+  const [cobranca, setCobranca] = useState<string | null>(null), temRenovar = useTemCobrancas();
   const janela = useMemo(() => instantesDosDias(dia, somarDias(dia, 8)), [dia]);
   const proximas = useTarefas(janela, { refazerMs: REFAZER_MS });
   // de dias anteriores só interessa o que ficou a meio ou por começar
@@ -51,11 +56,15 @@ function Hoje() {
   const nomeCliente = useMemo(() => new Map((clientes.data ?? []).map((c) => [c.id, c.nome])), [clientes.data]);
   const nomeEdificio = useMemo(() => new Map((edificios.data ?? []).map((e) => [e.id, e.nome])), [edificios.data]);
   const tarefas = useMemo((): Tarefa[] => [...(antigas.data ?? []), ...(aDecorrer.data ?? []), ...(proximas.data ?? [])], [antigas.data, aDecorrer.data, proximas.data]);
+  // o primeiro pagamento de um contrato é ainda da venda, e já lá aparece
+  const porComecar = new Set((cobrancas.data?.contratos ?? []).filter((c) => c.estado === "assinado").map((c) => c.id)), cobrancaViva = cobrancas.data?.cobrancas.find((c) => c.id === cobranca);
   const fila = filaDeHoje({
+    cobrancas: (cobrancas.data?.cobrancas ?? []).filter((c) => !c.contrato_id || !porComecar.has(c.contrato_id)), dinheiro, cobrancasFalhadas: cobrancas.data?.falhas.length,
+    emRenovacao: temRenovar ? new Set((v.negocios ?? []).flatMap((n) => (n.renova_contrato_id && n.fase !== "perdido" ? [n.renova_contrato_id] : []))) : null,
     agora, vendas: (v.negocios ?? []).map((n) => ({ negocio: n, aviso: v.aviso(n), seguinte: v.seguinte(n), situacao: v.situacao(n) })), entradas: porJuntar.data ?? [], pedidos: pedidos.data ?? [], equipamentos: equipamentos.data ?? [],
     tarefas, contratos: avencas.data?.contratos ?? [], comRotinas: avencas.data?.comRotinas ?? null, cliente: (id) => (id ? nomeCliente.get(id) : undefined), edificio: (id) => (id ? nomeEdificio.get(id) : undefined),
   });
-  const leituras = [clientes, edificios, pedidos, equipamentos, avencas, proximas, antigas, aDecorrer];
+  const leituras = [clientes, edificios, pedidos, equipamentos, avencas, cobrancas, proximas, antigas, aDecorrer];
   const erro = v.error ?? v.erroParcial ?? porJuntar.error ?? leituras.find((q) => q.error)?.error;
   const aLer = v.isLoading || v.entrada.aLer || porJuntar.isLoading || leituras.some((q) => q.isLoading) || (!v.lido && !v.erroParcial);
   // se o grupo escolhido ficou vazio (tratou-se o último), volta-se a ver tudo
@@ -66,6 +75,8 @@ function Hoje() {
     const a = x.acao;
     if (a.que === "ir") return navigate(a.para);
     if (a.que === "tarefa") return setTarefa(a.id);
+    if (a.que === "cobranca") return setCobranca(a.id);
+    if (a.que === "renovar") return renovar.isPending ? undefined : void renovar.mutateAsync(a.contrato).then((id) => navigate(`/bmg/pipeline?negocio=${id}`), () => undefined);
     if (a.que === "entradas") return setAberto({ que: "entradas" });
     if (a.que === "pedido") return setParams((p) => { const y = new URLSearchParams(p); y.set("pedido", a.id); return y; }, { replace: true });
     const n = (v.negocios ?? []).find((y) => y.id === a.id), s = n && abrirSeguinte(v, n);
@@ -112,6 +123,7 @@ function Hoje() {
       <AcoesVenda v={v} aberto={aberto} mudar={setAberto} podeEditar festejar={festejar} comecou={comecou} />
       {/* sempre montado: depois de marcar a tarefa, é ele que abre a escolha do técnico */}
       <PedidosAbertos soPainel todos={pedidos.data ?? []} mostrar={[]} nomeCliente={nomeCliente} nomeEdificio={nomeEdificio} />
+      {cobrancaViva ? <JanelaCobranca key={cobrancaViva.id} cobranca={cobrancaViva} nome={nomeCliente.get(cobrancaViva.cliente_id) ?? "Cliente"} primeiro={false} fechar={() => setCobranca(null)} /> : null}
       {tarefa ? <PainelTarefa id={tarefa} fechar={() => setTarefa(null)} /> : null}
     </div>
   );

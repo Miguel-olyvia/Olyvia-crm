@@ -15,7 +15,7 @@ export interface Alerta {
   ir: { sep: "proposta" | "pedidos" | "documentos" } | { ed: string; ativo?: string };
 }
 export interface FaturaPortal {
-  id: string; contrato_id: string; descricao: string; periodo_inicio: string; periodo_fim: string; total: number | string; vencimento: string;
+  id: string; contrato_id: string | null; descricao: string; periodo_inicio: string; periodo_fim: string; total: number | string; vencimento: string;
   estado: "preparada" | "paga"; pagamento_avisado_em: string | null; paga_em: string | null; documento: string | null;
 }
 export interface EmCurso { id: string; edificio_id: string; ativo_id: string | null; titulo: string; checkin_em: string | null }
@@ -35,7 +35,7 @@ export function alertasDoCliente(d: {
     out.push({ id: `v:${p.id}`, tom: e === "responder" || e === "assinar" || e === "pagar" ? "azul" : "aviso", pede: e === "responder" || e === "assinar" || e === "pagar", titulo: t, texto: p.proposta.titulo, ir: { sep: "proposta" } });
   }
   for (const p of d.pedidos) if (p.estado === "proposta_enviada") {
-    out.push({ id: `p:${p.id}`, tom: "azul", pede: true, titulo: "Tem um orçamento para responder", texto: p.valor_proposto != null ? `${p.titulo}: ${d.dinheiro(Number(p.valor_proposto))}` : p.titulo, ir: { sep: "pedidos" } });
+    out.push({ id: `p:${p.id}`, tom: "azul", pede: true, titulo: "Tem um orçamento para responder", texto: p.valor_proposto != null ? `${p.titulo}: ${d.dinheiro(Number(p.valor_proposto))} mais IVA` : p.titulo, ir: { sep: "pedidos" } });
   }
   // o primeiro pagamento já vem no percurso da venda; aqui ficam os dos meses seguintes
   const daVenda = new Set(d.percursos.map((p) => p.fatura?.id).filter(Boolean));

@@ -319,11 +319,12 @@ export const menuSections: MenuSection[] = [
     modulo: "bmg_crm",
     icon: Briefcase,
     labelKey: "sidebar.crm",
-    paths: ["/bmg/pipeline", "/bmg/clientes", "/bmg/edificios"],
+    paths: ["/bmg/pipeline", "/bmg/clientes", "/bmg/cobrancas", "/bmg/edificios"],
     permissions: [],
     items: [
       { to: "/bmg/pipeline", icon: Target, labelKey: "sidebar.bmgPipeline" },
       { to: "/bmg/clientes", icon: Building2, labelKey: "sidebar.bmgClientes" },
+      { to: "/bmg/cobrancas", icon: Receipt, labelKey: "sidebar.bmgCobrancas" },
     ],
   },
   {

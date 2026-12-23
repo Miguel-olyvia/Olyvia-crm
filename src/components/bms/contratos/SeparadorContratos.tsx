@@ -1,20 +1,24 @@
 // BMLar Beta: o separador «Contratos» da ficha do cliente (secção 8). Contratos em cartões e, em cada um, as rotinas que geram as tarefas.
 import { useMemo, useState } from "react";
-import { ChevronDown, Pencil, Plus } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ChevronDown, Pencil, Plus, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useAtivos, useEdificios, useEscopoBms, useSubempresas } from "@/hooks/bms/useBms";
+import { useAtivos, useEdificios, useEscopoBms, useNegocios, useSubempresas } from "@/hooks/bms/useBms";
+import { useTemCobrancas } from "@/hooks/bms/useCobrancasBms";
 import { contarTarefasAtribuidas, useContratos, useDesativarRotina, useRotinas } from "@/hooks/bms/useContratosBms";
 import { useAgendaTecnicos, useDarTecnicoRotinas, useTemTecnicoFixo } from "@/hooks/bms/useTecnicoFixoBms";
+import { useRenovarContrato } from "@/hooks/bms/useHistoricoBms";
 import { SERVICOS, type Edificio, type Servico } from "@/lib/bms/tipos";
 import { ESTADOS_CONTRATO, type Contrato, type EstadoContrato, type Rotina } from "@/lib/bms/tiposOperacao";
-import { BotaoPrincipal, Carregando, Chip, ErroLeitura, Vazio } from "../pecas";
+import { BotaoPrincipal, BotaoSecundario, Carregando, Chip, ErroLeitura, Vazio } from "../pecas";
+import { renovacaoDo } from "../percurso/regrasHistorico";
 import { ConfirmarRefazer } from "./ConfirmarRefazer";
 import { DialogoContrato } from "./DialogoContrato";
 import { DialogoRotina } from "./DialogoRotina";
 import { EscolherTecnico } from "./EscolherTecnico";
 import { PlanoDeServico } from "./PlanoDeServico";
 import { avaliarFixos, tecnicoComum } from "./tecnicoRotina";
-import { textoConfirmarAtribuidas, descreverAvenca, descreverFrequencia, especialidadeUtil, descreverPeriodo } from "./regrasContratos";
+import { textoConfirmarAtribuidas, descreverAvenca, descreverFrequencia, especialidadeUtil, descreverPeriodo, hoje } from "./regrasContratos";
 
 const TOM_ESTADO: Record<EstadoContrato, "neutro" | "ok" | "aviso" | "alerta"> = { rascunho: "neutro", por_assinar: "aviso", assinado: "aviso", ativo: "ok", suspenso: "aviso", terminado: "alerta" };
 const nomeEstado = (e: EstadoContrato) => ESTADOS_CONTRATO.find((x) => x.id === e)?.nome ?? e;
@@ -75,6 +79,7 @@ function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contr
             {rotinas.isLoading ? "A contar as rotinas…" : `${ativas} ${ativas === 1 ? "rotina ativa" : "rotinas ativas"}`}
           </p>
           {c.notas ? <p className="whitespace-pre-line text-sm text-muted-foreground">{c.notas}</p> : null}
+          {podeEditar ? <Renovar contrato={c} /> : null}
         </div>
         {podeEditar ? (
           <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" onClick={editar} aria-label={`Editar o contrato ${c.titulo}`}>
@@ -126,6 +131,18 @@ function CartaoContrato({ contrato: c, edificiosQ, podeEditar, editar }: { contr
       ) : null}
     </article>
   );
+}
+
+/** Perto do fim, a avença renova-se daqui: abre-se o orçamento já preenchido com o que o cliente tem. */
+function Renovar({ contrato: c }: { contrato: Contrato }) {
+  const tem = useTemCobrancas(), negocios = useNegocios(c.cliente_id), renovar = useRenovarContrato(), navigate = useNavigate();
+  if (!tem || !negocios.data) return null;
+  const r = renovacaoDo(c, negocios.data, hoje());
+  if (!r) return null;
+  if (r.que === "renovado") return <Chip tom="ok">Renovado</Chip>;
+  const abrir = (id: string) => navigate(`/bmg/pipeline?negocio=${id}`);
+  if (r.que === "a_decorrer") return <BotaoSecundario type="button" onClick={() => abrir(r.negocioId)}>Ver a renovação</BotaoSecundario>;
+  return <BotaoSecundario type="button" disabled={renovar.isPending} onClick={() => void renovar.mutateAsync(c.id).then(abrir, () => undefined)}><RefreshCw className="h-4 w-4" aria-hidden="true" />{renovar.isPending ? "A preparar…" : "Renovar"}</BotaoSecundario>;
 }
 
 /** « · Ana Sousa», « · 2 técnicos», « · 3 sem técnico»: para se ver sem abrir. */

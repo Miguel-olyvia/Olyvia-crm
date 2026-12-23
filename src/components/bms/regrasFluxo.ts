@@ -2,6 +2,7 @@
 // As oito fases da base ficam como estão (bmg_beta_negocios.fase); o ecrã mostra seis passos e, em cada negócio, só o seguinte:
 // ligar › levantamento › orçamento › o cliente responde › assina e paga › em serviço.
 import type { FaseNegocio, Negocio } from "@/lib/bms/tipos";
+import { NOME_MOTIVO, horaDeVoltar } from "./percurso/regrasHistorico";
 import { diaUtilDaquiA } from "./percurso/regrasPercurso";
 import { diaLisboa } from "./tarefas/regrasTarefas";
 
@@ -50,12 +51,15 @@ const porLembrar = (n: Pick<Negocio, "fase" | "proximo_contacto">, s: SituacaoRe
 export const haDias = (desde: string, hoje: string): string => { const n = Math.round((Date.parse(`${hoje}T12:00:00Z`) - Date.parse(`${diaLisboa(desde)}T12:00:00Z`)) / 864e5); return n <= 0 ? "desde hoje" : n === 1 ? "há 1 dia" : `há ${n} dias`; };
 
 /** O único passo seguinte de um negócio. `falta`: ainda não há levantamento que chegue, e sem ele não se orça. */
-export function seguinteDoNegocio(n: Pick<Negocio, "fase" | "cliente_id" | "proximo_contacto">, s: SituacaoResumo | undefined, hoje: string, falta = false): Seguinte | null {
+export function seguinteDoNegocio(n: Pick<Negocio, "fase" | "cliente_id" | "proximo_contacto" | "perdido_motivo">, s: SituacaoResumo | undefined, hoje: string, falta = false): Seguinte | null {
   if (falta && (n.fase === "orcamento" || (n.fase === "proposta" && (s?.proposta !== "enviada" || s.validade < hoje)))) return { tipo: "levantamento", rotulo: "Levantamento" };
   switch (n.fase) {
     case "lead":
     case "qualificacao":
       return { tipo: "ligar", rotulo: "Ligar" };
+    // perdeu-se, mas ficou marcado voltar a falar
+    case "perdido":
+      return horaDeVoltar(n, hoje) ? { tipo: "ligar", rotulo: "Voltar a falar" } : null;
     case "orcamento":
       return { tipo: "orcamento", rotulo: s?.proposta === "ajuste" ? "Ajustar a proposta" : s ? "Fazer outro orçamento" : "Fazer orçamento" };
     case "proposta":
@@ -82,7 +86,7 @@ export function clienteEspera(n: Pick<Negocio, "fase">, s: SituacaoResumo | unde
 }
 
 /** Uma linha curta no cartão com o que se passa agora. `urgente` pede ação hoje. */
-export function avisoDoNegocio(n: Pick<Negocio, "fase" | "chamadas" | "ultima_chamada" | "proximo_contacto" | "origem">, s: SituacaoResumo | undefined, hoje: string, dia: (d: string) => string): { texto: string; tom: "neutro" | "aviso" | "ok" | "azul"; urgente: boolean } | null {
+export function avisoDoNegocio(n: Pick<Negocio, "fase" | "chamadas" | "ultima_chamada" | "proximo_contacto" | "origem" | "perdido_motivo" | "renova_contrato_id">, s: SituacaoResumo | undefined, hoje: string, dia: (d: string) => string): { texto: string; tom: "neutro" | "aviso" | "ok" | "azul"; urgente: boolean } | null {
   if (n.fase === "lead" || n.fase === "qualificacao") {
     if (n.proximo_contacto) {
       return n.proximo_contacto <= hoje ? { texto: n.proximo_contacto < hoje ? `Era para ligar a ${dia(n.proximo_contacto)}` : "Ligar hoje", tom: "aviso", urgente: true } : { texto: `Ligar a ${dia(n.proximo_contacto)}`, tom: "neutro", urgente: false };
@@ -90,6 +94,11 @@ export function avisoDoNegocio(n: Pick<Negocio, "fase" | "chamadas" | "ultima_ch
     if (!n.chamadas) return { texto: "Nova", tom: "azul", urgente: true };
     return n.ultima_chamada === "nao_atendeu" ? { texto: "Não atendeu", tom: "neutro", urgente: true } : null;
   }
+  if (n.fase === "perdido") {
+    if (horaDeVoltar(n, hoje)) return { texto: `Combinado voltar a falar a ${dia(n.proximo_contacto!)}`, tom: "azul", urgente: true };
+    return n.perdido_motivo ? { texto: [NOME_MOTIVO[n.perdido_motivo], n.proximo_contacto ? `voltar a falar a ${dia(n.proximo_contacto)}` : null].filter(Boolean).join(", "), tom: "neutro", urgente: false } : null;
+  }
+  if (n.fase === "orcamento" && n.renova_contrato_id && !s) return { texto: "Renovação da avença", tom: "azul", urgente: true };
   if (n.fase === "orcamento" && n.origem === "edificio" && !s) return { texto: "Equipamentos novos no 3D", tom: "azul", urgente: true };
   if (!s) return null;
   if (n.fase === "orcamento" && s.proposta === "recusada") return { texto: s.motivoRecusa ? `Não aceitou: ${s.motivoRecusa}` : "Não aceitou a anterior", tom: "aviso", urgente: true };

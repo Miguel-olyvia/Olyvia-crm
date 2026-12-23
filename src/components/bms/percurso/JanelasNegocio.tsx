@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { useClientes, useGravarCliente, useGravarNegocio } from "@/hooks/bms/useBms";
+import { useTemCobrancas } from "@/hooks/bms/useCobrancasBms";
 import type { SituacaoVenda } from "@/hooks/bms/usePercursoBms";
 import { CANAIS, NOME_FASE, SERVICOS, numeroInvalido, numeroOuNulo, ouNulo, type Canal, type Cliente, type FaseNegocio, type Negocio, type Servico, type TipoEdificio } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
@@ -13,7 +14,9 @@ import { JanelaForm } from "../contratos/JanelaForm";
 import { ASPETO_SERVICO, BotaoLigeiro, BotaoSecundario, Campo, EscolhaCartoes, Etiqueta, MaisDetalhes, Pastilhas, TOM } from "../pecas";
 import { PASSOS_A_MAO, clienteComONome, faseAoMudarPara, passoDaFase } from "../regrasFluxo";
 import { EscolhaTipoEdificio } from "./EscolhaTipoEdificio";
+import { HistoricoNegocio } from "./HistoricoNegocio";
 import { PedidosDaPessoa } from "./JanelaEntradas";
+import { JanelaPerdido } from "./PerderNegocio";
 import { avisoDaEntrada, esperaChamada } from "./regrasEntradas";
 
 const OPCOES_SERVICO = SERVICOS.map((s) => ({ id: s.id, nome: s.nome, ...ASPETO_SERVICO[s.id] }));
@@ -35,17 +38,21 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, comVias, pas
     canal: negocio?.canal ?? ("" as Canal | ""),
     tipo_edificio: negocio?.tipo_edificio ?? (null as TipoEdificio | null),
   });
-  const [detalhes, setDetalhes] = useState(false);
+  const [detalhes, setDetalhes] = useState(false), [perder, setPerder] = useState(false);
+  /** A base já guarda o motivo dos perdidos e o histórico. */
+  const guarda = useTemCobrancas();
   const [erro, setErro] = useState<string | null>(null);
   const mudar = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }));
   const passo = passoDaFase(f.fase);
   // com uma proposta a andar, o passo e o valor vêm dela: mudá-los à mão deixava o cartão a dizer uma coisa e o portal outra
   const presa = venda?.proposta === "enviada" || venda?.proposta === "ajuste" || venda?.proposta === "aceite";
 
-  async function submeter(fase: FaseNegocio = f.fase) {
-    setErro(null);
-    if (!f.titulo.trim()) return setErro("Escreve o nome do negócio.");
-    if (numeroInvalido(f.valor_mensal)) return setErro("O valor por mês leva só números.");
+  /** O que impede de gravar; vê-se antes de perguntar porque se perdeu. */
+  const problema = () => (!f.titulo.trim() ? "Escreve o nome do negócio." : numeroInvalido(f.valor_mensal) ? "O valor por mês leva só números." : null);
+  async function submeter(fase: FaseNegocio = f.fase, mais: Partial<Negocio> = {}) {
+    const p = problema();
+    setErro(p);
+    if (p) return;
     await gravar.mutateAsync({
       id: negocio?.id,
       dados: {
@@ -59,10 +66,12 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, comVias, pas
         cliente_id: f.cliente_id || null,
         notas: ouNulo(f.notas),
         ...(comVias ? { canal: f.canal || null, tipo_edificio: f.tipo_edificio } : {}),
+        ...mais,
       },
     }).then(fechar).catch(() => undefined);
   }
 
+  if (perder && negocio) return <JanelaPerdido negocio={negocio} aGravar={gravar.isPending} voltar={() => setPerder(false)} perder={(perdido_motivo, proximo_contacto) => void submeter("perdido", { perdido_motivo, proximo_contacto })} />;
   return (
     <JanelaForm
       titulo={negocio ? negocio.titulo : "Nova lead"}
@@ -73,8 +82,8 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, comVias, pas
       gravarRotulo={negocio ? "Gravar" : "Juntar ao Pipeline"}
       acaoExtra={negocio && podeEditar && venda?.proposta !== "aceite" ? (
         negocio.fase === "perdido"
-          ? <BotaoLigeiro type="button" disabled={gravar.isPending} onClick={() => submeter("lead")}><RotateCcw className="h-4 w-4" aria-hidden="true" />Reabrir</BotaoLigeiro>
-          : <BotaoLigeiro type="button" disabled={gravar.isPending} onClick={() => submeter("perdido")}>Perdido</BotaoLigeiro>
+          ? <BotaoLigeiro type="button" disabled={gravar.isPending} onClick={() => submeter("lead", guarda ? { proximo_contacto: null } : {})}><RotateCcw className="h-4 w-4" aria-hidden="true" />Reabrir</BotaoLigeiro>
+          : <BotaoLigeiro type="button" disabled={gravar.isPending} onClick={() => { const p = problema(); setErro(p); if (p) return; if (guarda === undefined) return setErro("Ainda não deu para ler tudo. Espera um instante e tenta outra vez."); if (guarda) setPerder(true); else void submeter("perdido"); }}>Perdido</BotaoLigeiro>
       ) : undefined}
     >
       {negocio && podeEditar && esperaChamada(negocio) && passoDaFase(negocio.fase) !== "ligar" ? (
@@ -138,6 +147,7 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, comVias, pas
           <Textarea id="n-notas" value={f.notas} onChange={(e) => mudar("notas", e.target.value)} rows={3} />
         </Campo>
       </MaisDetalhes>
+      {negocio && guarda ? <HistoricoNegocio negocio={negocio} /> : null}
     </JanelaForm>
   );
 }

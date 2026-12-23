@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Negocio } from "@/lib/bms/tipos";
+import type { Cobranca } from "../cobrancas/regrasCobrancas";
 import type { Pedido, Tarefa } from "@/lib/bms/tiposOperacao";
 import { encurtar, filaDeHoje, mediaPorTecnico, numerosDoDia, saudacao, type AvaliacaoLida, type ItemHoje } from "./regrasHoje";
 
@@ -10,6 +11,25 @@ const t = (id: string, x: Partial<Tarefa> = {}) => ({ id, titulo: id, estado: "a
 const p = (id: string, x: Partial<Pedido> = {}) => ({ id, titulo: id, tipo: "pedido", estado: "recebido", cliente_id: "c", edificio_id: "e", created_at: "2026-12-23T08:00:00Z", ...x }) as Pedido;
 const n = (id: string, x: Partial<Negocio> = {}) => ({ id, titulo: id, fase: "proposta", cliente_id: null, contacto_nome: null, ...x }) as Negocio;
 const urgente = { texto: "Passou do prazo", tom: "aviso", urgente: true } as const;
+
+describe("o dinheiro e as renovações na fila", () => {
+  const f = (id: string, x: Partial<Cobranca> = {}) => ({ id, cliente_id: "a", descricao: "Avença", total: 123, vencimento: "2026-12-10", estado: "preparada", pagamento_avisado_em: null, lembrada_em: null, ...x }) as Cobranca;
+  it("primeiro quem diz que pagou, depois os atrasos; o que está no prazo ou já se lembrou não aparece", () => {
+    const l = fila({ dinheiro: (v) => `${v} €`, cobrancas: [f("atraso"), f("avisou", { pagamento_avisado_em: "2026-12-22T10:00:00Z" }), f("prazo", { vencimento: "2026-12-30" }), f("lembrado", { lembrada_em: "2026-12-22T10:00:00Z" })] });
+    expect(l.map((x) => [x.id, x.botao])).toEqual([["f:avisou", "Confirmar"], ["f:atraso", "Lembrar"]]);
+    expect(l[1]!.texto).toBe("123 € · Em atraso há 13 dias · Avença");
+  });
+  it("uma cobrança que falhou não fica calada", () => {
+    expect(fila({ cobrancasFalhadas: 2 })).toMatchObject([{ titulo: "2 cobranças falharam", acao: { que: "ir", para: "/bmg/cobrancas" } }]);
+    expect(fila({ cobrancasFalhadas: 0 })).toEqual([]);
+  });
+  it("a avença a acabar renova-se daqui, e some quando a renovação já está no Pipeline", () => {
+    const d = { contratos: [{ id: "1", cliente_id: "a", titulo: "1", data_fim: "2027-01-02" }], comRotinas: new Set(["1"]) };
+    expect(fila({ ...d, emRenovacao: new Set() })).toMatchObject([{ tipo: "acaba", botao: "Renovar", acao: { que: "renovar", contrato: "1" } }]);
+    expect(fila({ ...d, emRenovacao: new Set(["1"]) })).toEqual([]);
+    expect(fila({ ...d, emRenovacao: null })).toMatchObject([{ botao: "Ver a avença" }]);
+  });
+});
 
 describe("a fila de hoje", () => {
   it("sem nada, fica vazia", () => expect(fila()).toEqual([]));

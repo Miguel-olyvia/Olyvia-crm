@@ -157,6 +157,12 @@ export function orcamentoDaProposta(p: PropostaAnterior, dia: string): FormOrcam
   };
 }
 
+/** Uma renovação começa no dia a seguir ao fim do contrato que acaba (ou daqui a quinze dias, se já acabou). */
+export function inicioDaRenovacao(fim: string | null, dia: string): Pick<FormOrcamento, "data_inicio" | "mensagem"> {
+  const seguinte = fim ? new Date(Date.parse(`${fim}T12:00:00Z`) + 864e5).toISOString().slice(0, 10) : null;
+  return seguinte && seguinte > dia ? { data_inicio: seguinte, mensagem: "Esta proposta renova o contrato atual. O serviço continua sem parar." } : { data_inicio: diaUtilDaquiA(dia, 15), mensagem: "Esta proposta renova o contrato anterior." };
+}
+
 /** As condições de partida. São um ponto de partida em linguagem simples: a BMG Services valida-as antes de as usar com clientes. */
 export const CONDICOES_BASE = [
   "1. A BMG Services presta os serviços descritos nesta proposta, nos edifícios indicados pelo cliente.",
