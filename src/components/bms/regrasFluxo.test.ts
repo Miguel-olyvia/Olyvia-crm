@@ -28,13 +28,13 @@ describe("o passo seguinte de um negócio", () => {
     expect(s("contrato", sit({ proposta: "aceite", contrato: "assinado", fatura: { estado: "preparada", vencimento: "2026-12-30", avisadoEm: null } }))).toBe("pagamento");
     expect(s("orcamento", sit({ proposta: "ajuste", pedidoAjuste: "Preço" }))).toBe("orcamento");
     expect(s("contrato", sit({ proposta: "aceite", contrato: "assinado" }))).toBe("assinar");
-    expect(s("em_servico")).toBe("abrir");
+    expect(s("em_servico")).toBe("acompanhar");
     expect(s("perdido")).toBeUndefined();
   });
   it("os negócios antigos, sem proposta na app, também têm caminho", () => {
     expect(s("proposta")).toBe("orcamento");
-    expect(s("contrato")).toBe("abrir");
-    expect(s("levantamento", undefined, null)).toBe("cliente");
+    expect(s("contrato")).toBe("orcamento");
+    expect(s("levantamento", undefined, null)).toBe("orcamento");
   });
   it("uma proposta fora de prazo renova-se", () => {
     expect(s("proposta", sit({ validade: "2026-12-21" }))).toBe("orcamento");

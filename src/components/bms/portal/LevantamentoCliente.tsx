@@ -16,7 +16,7 @@ import { BotaoLigeiro, BotaoPrincipal, Campo, CARTAO, Etiqueta, TOM } from "../p
 import { CamposListaRapida, useListaRapida } from "../percurso/CamposListaRapida";
 import { EscolhaTipoEdificio } from "../percurso/EscolhaTipoEdificio";
 import { escolherParaDesenho } from "../percurso/regrasVias";
-import { areasPreenchidas, ativosDaListaRapida, equipamentosPreenchidos, metros, validarListaRapida } from "../percurso/regrasLevantamento";
+import { areasPreenchidas, ativosDaListaRapida, equipamentosPreenchidos, metros, postosPreenchidos, validarListaRapida } from "../percurso/regrasLevantamento";
 import { Predio } from "../Predio";
 import { estadoDoImovel, porqueNaoEnvia, resumoDaLista } from "./regrasLevantamentoCliente";
 
@@ -187,15 +187,15 @@ function JanelaLista({ imovel: i, fechar }: { imovel: ImovelDoCliente; fechar: (
   const agir = useAgirNoLevantamento(), lista = useListaRapida(), [tirados, setTirados] = useState<ReadonlySet<string>>(new Set()), [erro, setErro] = useState<string | null>(null);
   const ja = i.ativos.filter((a) => !tirados.has(a.id));
   function submeter() {
-    const problema = validarListaRapida(lista.areas, lista.equips, true);
+    const problema = validarListaRapida(lista.areas, lista.equips, lista.postos, true);
     setErro(problema);
-    if (!problema) agir.mutate({ acao: "lista", dados: { negocio_id: i.negocio_id, linhas: ativosDaListaRapida(areasPreenchidas(lista.areas), equipamentosPreenchidos(lista.equips)) } }, { onSuccess: fechar, onError: (e) => setErro(mensagemErro(e)) });
+    if (!problema) agir.mutate({ acao: "lista", dados: { negocio_id: i.negocio_id, linhas: ativosDaListaRapida(areasPreenchidas(lista.areas), equipamentosPreenchidos(lista.equips), postosPreenchidos(lista.postos)) } }, { onSuccess: fechar, onError: (e) => setErro(mensagemErro(e)) });
   }
   const tirar = (id: string) => agir.mutate({ acao: "tirar", dados: { negocio_id: i.negocio_id, ativo_id: id } }, { onSuccess: () => setTirados((s) => new Set(s).add(id)), onError: (e) => setErro(mensagemErro(e)) });
   return (
     <JanelaForm larga titulo="O que lá há" etiqueta={i.edificio!.nome} descricao="Só o que souber. Os metros podem ser aproximados, ou ficar em branco." erro={erro} aGravar={agir.isPending} aoSubmeter={submeter} fechar={fechar} gravarRotulo="Guardar">
-      {ja.length ? <section aria-label="Já na lista" className={cn(CARTAO, "p-4 sm:p-5")}><h3 className="text-lg font-bold">Já na lista</h3><ul className="mt-1">{ja.map((a) => <li key={a.id} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 break-words">{a.nome}{a.area_m2 ? <span className="text-muted-foreground"> · {metros(Number(a.area_m2))}</span> : null}</span><button type="button" aria-label={`Tirar ${a.nome}`} onClick={() => tirar(a.id)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-foreground/[0.06]"><X className="h-4 w-4" aria-hidden="true" /></button></li>)}</ul></section> : null}
-      <CamposListaRapida lista={lista} />
+      {ja.length ? <section aria-label="Já na lista" className={cn(CARTAO, "p-4 sm:p-5")}><h3 className="text-lg font-bold">Já na lista</h3><ul className="mt-1">{ja.map((a) => <li key={a.id} className="flex items-center gap-2 text-sm"><span className="min-w-0 flex-1 break-words">{a.nome}{a.area_m2 ? <span className="text-muted-foreground"> · {metros(Number(a.area_m2))}</span> : a.horario ? <span className="text-muted-foreground"> · {a.horario}</span> : null}</span><button type="button" aria-label={`Tirar ${a.nome}`} onClick={() => tirar(a.id)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-foreground/[0.06]"><X className="h-4 w-4" aria-hidden="true" /></button></li>)}</ul></section> : null}
+      <CamposListaRapida lista={lista} semPostos={!i.aceita_postos} />
     </JanelaForm>
   );
 }

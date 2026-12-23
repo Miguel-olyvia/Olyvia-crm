@@ -19,6 +19,7 @@ describe("o levantamento feito pelo cliente", () => {
   });
   it("resume a lista", () => {
     expect(resumoDaLista([{ tipo: "espaco" }, { tipo: "equipamento" }, { tipo: "equipamento" }])).toBe("1 área · 2 equipamentos");
+    expect(resumoDaLista([{ tipo: "posto" }])).toBe("1 posto");
     expect(resumoDaLista([])).toBe("");
   });
 });

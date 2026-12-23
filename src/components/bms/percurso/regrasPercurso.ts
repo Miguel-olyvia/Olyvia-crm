@@ -1,6 +1,7 @@
 // O percurso da venda (22/12/2026): chamada › orçamento › proposta no portal › contrato assinado › pagamento › serviço a andar.
 // Os tipos do que a base devolve (migração 20270169200000) e as contas, sem React nem base de dados.
-import { SERVICOS, euros, numeroOuNulo, type Servico } from "@/lib/bms/tipos";
+import { SERVICOS, euros, type Servico } from "@/lib/bms/tipos";
+import type { Frequencia } from "@/lib/bms/tiposOperacao";
 
 export type Periodicidade = "Mensal" | "Trimestral" | "Semestral" | "Anual";
 export const PERIODICIDADES: readonly { id: Periodicidade; nome: string; meses: number; cada: string }[] = [
@@ -16,7 +17,36 @@ export interface LinhaProposta {
   descricao: string;
   /** Por mês, sem IVA. */
   valor: number;
+  /** Cada área, equipamento ou posto, com a rotina combinada (migração 20270170600000). Nunca leva custos nem margens. */
+  itens?: ItemProposta[];
 }
+
+/** Uma linha de um serviço, tal como o cliente a vê e como passa para o contrato. */
+export interface ItemProposta {
+  nome: string;
+  detalhe: string;
+  qtd: number;
+  m2: number | null;
+  /** Por mês, sem IVA. `null`: a proposta só mostra o total de cada serviço. */
+  valor: number | null;
+  /** De quanto em quanto tempo se faz; `null` se não tiver rotina. */
+  freq: Frequencia | null;
+  dias: number[];
+  /** «HH:MM» */
+  hora: string | null;
+  /** Os minutos de cada vez, de tudo o que está nesta linha (num posto, por pessoa). */
+  min: number | null;
+  /** Os ativos a que se refere, para o plano de serviço nascer daqui. */
+  ativos: string[];
+}
+
+/** O documento que o cliente recebe: por que ordem aparecem as partes, e os textos que a equipa juntou. */
+export type BlocoDocumento =
+  | { id: string; tipo: "servico"; servico: Servico }
+  | { id: string; tipo: "texto"; titulo: string; texto: string }
+  | { id: string; tipo: "valor" }
+  | { id: string; tipo: "condicoes" };
+export interface DocumentoProposta { v: 1; blocos: BlocoDocumento[]; /** Mostrar o valor de cada linha, ou só o de cada serviço. */ precos: "itens" | "servicos" }
 
 export interface Percurso {
   id: string;
@@ -29,10 +59,13 @@ export interface Percurso {
     titulo: string; linhas: LinhaProposta[]; valor_mes: number; iva_taxa: number; periodicidade: Periodicidade; meses: number; duracao_meses: number;
     data_inicio: string; validade: string; mensagem: string | null; condicoes: string; estado: "enviada" | "ajuste" | "aceite" | "recusada" | "substituida"; enviada_em: string;
     respondida_em: string | null; respondida_nome: string | null; motivo_recusa: string | null; pre_visualizacao: boolean; fora_de_prazo: boolean;
+    documento?: DocumentoProposta | null;
   };
   contrato: {
     id: string; estado: "por_assinar" | "assinado" | "ativo" | "suspenso" | "terminado" | "rascunho"; conteudo: ConteudoContrato; data_inicio: string; data_fim: string | null;
     assinado_em: string | null; assinado_nome: string | null; pre_visualizacao: boolean;
+    /** A BMG Services já o escreveu e o cliente pode assinar. Falta numa base sem a migração 20270170600000: lá, o contrato nasce pronto. */ preparado?: boolean;
+    /** Muda com o texto: assina-se o que se leu, e não outro que entretanto o substituiu. */ versao?: string;
   } | null;
   fatura: {
     id: string; descricao: string; periodo_inicio: string; periodo_fim: string; valor: number; iva_taxa: number; total: number; vencimento: string;
@@ -56,7 +89,7 @@ export interface PropostaRespondida {
 
 export interface ConteudoContrato {
   empresa: string;
-  cliente: { nome: string; nif: string | null; morada: string | null };
+  cliente: { nome: string; nif: string | null; morada: string | null; representante?: string | null };
   titulo: string;
   linhas: LinhaProposta[];
   valor_mes: number;
@@ -66,10 +99,16 @@ export interface ConteudoContrato {
   duracao_meses: number;
   data_inicio: string;
   condicoes: string;
+  /** O que a equipa juntou ao preparar o contrato (migração 20270170600000). */
+  empresa_dados?: { nome: string; nif: string; morada: string; representante: string } | null;
+  edificio?: string | null;
+  clausulas?: { titulo: string; texto: string }[];
 }
 
 /** O que o cliente tem de fazer agora. */
-export type EtapaCliente = "responder" | "fora_de_prazo" | "recusada" | "a_ajustar" | "assinar" | "falta_bmg" | "pagar" | "a_confirmar" | "servico" | "suspenso" | "terminado" | "em_revisao";
+/** As condições que o cliente aceitou têm de estar no contrato: se nenhuma cláusula as disser, mostram-se à parte. */
+export const semCondicoes = (c: Pick<ConteudoContrato, "clausulas" | "condicoes">): boolean => { const t = (c.condicoes ?? "").trim(); return !!t && !!c.clausulas?.length && !c.clausulas.some((x) => x.texto.includes(t)); };
+export type EtapaCliente = "responder" | "fora_de_prazo" | "recusada" | "a_ajustar" | "a_preparar" | "assinar" | "falta_bmg" | "pagar" | "a_confirmar" | "servico" | "suspenso" | "terminado" | "em_revisao";
 export function etapaDoPercurso(p: Percurso): EtapaCliente {
   // um contrato terminado antes do pagamento deixa a proposta «substituída», mas ninguém está a preparar outra
   if (p.contrato?.estado === "terminado") return "terminado";
@@ -80,17 +119,17 @@ export function etapaDoPercurso(p: Percurso): EtapaCliente {
   if (p.proposta.estado === "enviada") return p.proposta.fora_de_prazo ? "fora_de_prazo" : "responder";
   if (!p.contrato) return "terminado";
   if (p.contrato.estado === "suspenso") return "suspenso";
-  if (p.contrato.estado === "por_assinar") return "assinar";
+  if (p.contrato.estado === "por_assinar") return p.contrato.preparado === false ? "a_preparar" : "assinar";
   if (p.contrato.estado === "assinado") return p.bmg?.falta ? "falta_bmg" : p.fatura?.pagamento_avisado_em ? "a_confirmar" : "pagar";
   return "servico";
 }
 /** Ainda há alguma coisa a tratar com o cliente. */
-export const percursoAberto = (p: Percurso): boolean => ["responder", "fora_de_prazo", "a_ajustar", "assinar", "falta_bmg", "pagar", "a_confirmar"].includes(etapaDoPercurso(p));
+export const percursoAberto = (p: Percurso): boolean => ["responder", "fora_de_prazo", "a_ajustar", "a_preparar", "assinar", "falta_bmg", "pagar", "a_confirmar"].includes(etapaDoPercurso(p));
 
 export const PASSOS_CLIENTE = ["Proposta", "Contrato", "Pagamento", "Serviço"] as const;
 /** Quantos passos já estão feitos (0 a 4). */
 export function passosFeitos(e: EtapaCliente): number {
-  return e === "servico" ? 4 : e === "pagar" || e === "a_confirmar" ? 2 : e === "assinar" || e === "falta_bmg" ? 1 : 0;
+  return e === "servico" ? 4 : e === "pagar" || e === "a_confirmar" ? 2 : e === "a_preparar" || e === "assinar" || e === "falta_bmg" ? 1 : 0;
 }
 
 /** Duas casas, a meio para cima, sem o erro dos binários (1,005 dá 1,01). */
@@ -109,8 +148,23 @@ export function textoDoAjuste(temas: readonly string[], texto: string): string |
   return (temas.length ? `${temas.join(", ")}: ${t}` : t).slice(0, 1000);
 }
 
+const algumas = (l: readonly string[]): string => (l.length > 3 ? `${l.slice(0, 3).join(", ")} e mais ${l.length - 3}` : l.length > 1 ? `${l.slice(0, -1).join(", ")} e ${l[l.length - 1]}` : l[0] ?? "");
+/** As linhas de um serviço que entraram, saíram ou mudaram de rotina. Sem linhas dos dois lados (propostas antigas) não se diz nada. */
+function mudouPorDentro(antes: readonly ItemProposta[], agora: readonly ItemProposta[], rotina: (i: ItemProposta) => string): string[] {
+  if (!antes.length || !agora.length) return [];
+  // há salas com o mesmo nome em pisos diferentes
+  const chave = (i: ItemProposta) => `${i.nome}|${i.detalhe ?? ""}`;
+  const a = new Map(antes.map((i) => [chave(i), i])), b = new Map(agora.map((i) => [chave(i), i])), out: string[] = [];
+  const entra = agora.filter((i) => !a.has(chave(i))).map((i) => i.nome), sai = antes.filter((i) => !b.has(chave(i))).map((i) => i.nome);
+  if (entra.length) out.push(`entra ${algumas(entra)}`);
+  if (sai.length) out.push(`sai ${algumas(sai)}`);
+  const outra = agora.filter((i) => a.has(chave(i)) && rotina(a.get(chave(i))!) !== rotina(i));
+  if (outra.length) { const r = new Set(outra.map(rotina)); out.push(r.size === 1 && [...r][0] ? `${outra.length === agora.length ? "passa a ser" : `${algumas(outra.map((i) => i.nome))} passa a ser`} ${[...r][0]!.replace(/^./, (c) => c.toLowerCase())}` : `outra rotina em ${algumas(outra.map((i) => i.nome))}`); }
+  return out;
+}
+
 /** O que está diferente entre a proposta a que o cliente respondeu e a que tem agora, em frases curtas. */
-export function oQueMudou(antes: PropostaRespondida, agora: Percurso["proposta"], dia: (d: string) => string): string[] {
+export function oQueMudou(antes: PropostaRespondida, agora: Percurso["proposta"], dia: (d: string) => string, rotina: (i: ItemProposta, posto: boolean) => string = () => ""): string[] {
   const nome = (s: Servico) => SERVICOS.find((x) => x.id === s)?.nome ?? s, out: string[] = [];
   const total = (x: { valor_mes: number; meses: number; iva_taxa: number }) => comIva(Number(x.valor_mes) * x.meses, Number(x.iva_taxa));
   if (total(antes) !== total(agora) || antes.periodicidade !== agora.periodicidade) out.push(`Antes ${dinheiro(total(antes))} ${cadaQuanto(antes.periodicidade)}, agora ${dinheiro(total(agora))} ${cadaQuanto(agora.periodicidade)}`);
@@ -120,7 +174,9 @@ export function oQueMudou(antes: PropostaRespondida, agora: Percurso["proposta"]
     if (!x) out.push(`Entrou ${nome(s)}`);
     else {
       if (Number(x.valor) !== Number(l.valor) && b.size > 1) out.push(`${nome(s)}: de ${dinheiro(Number(x.valor))} para ${dinheiro(Number(l.valor))} por mês`);
-      if ((x.descricao ?? "").trim() !== (l.descricao ?? "").trim()) out.push(`Mudou o que inclui: ${nome(s)}`);
+      const dentro = mudouPorDentro(x.itens ?? [], l.itens ?? [], (i) => rotina(i, s === "concierge"));
+      if (dentro.length) out.push(...dentro.map((m) => `${nome(s)}: ${m}`));
+      else if ((x.descricao ?? "").trim() !== (l.descricao ?? "").trim()) out.push(`Mudou o que inclui: ${nome(s)}`);
     }
   }
   for (const s of a.keys()) if (!b.has(s)) out.push(`Saiu ${nome(s)}`);
@@ -131,34 +187,10 @@ export function oQueMudou(antes: PropostaRespondida, agora: Percurso["proposta"]
 }
 
 // ---------------------------------------------------------------------------------------------------------------- o orçamento
-export interface FormOrcamento {
-  valores: Partial<Record<Servico, string>>;
-  descricoes: Partial<Record<Servico, string>>;
-  periodicidade: Periodicidade;
-  data_inicio: string;
-  iva_taxa: number;
-  duracao_meses: string;
-  validade_dias: string;
-  mensagem: string;
-  condicoes: string;
-}
-
-/** O que se lê de uma proposta para fazer outra a partir dela. */
-export interface PropostaAnterior { linhas: LinhaProposta[]; periodicidade: Periodicidade; data_inicio: string; iva_taxa: number; duracao_meses: number; mensagem: string | null; condicoes: string }
-
-/** Corrigir uma proposta começa pelo que lá estava. O início só fica se ainda não passou. */
-export function orcamentoDaProposta(p: PropostaAnterior, dia: string): FormOrcamento {
-  const linhas = Array.isArray(p.linhas) ? p.linhas : [];
-  return {
-    valores: Object.fromEntries(linhas.map((l) => [l.servico, String(Number(l.valor)).replace(".", ",")])),
-    descricoes: Object.fromEntries(linhas.map((l) => [l.servico, l.descricao ?? ""])),
-    periodicidade: p.periodicidade, data_inicio: p.data_inicio > dia ? p.data_inicio : diaUtilDaquiA(dia, 15), iva_taxa: Number(p.iva_taxa),
-    duracao_meses: String(p.duracao_meses), validade_dias: "30", mensagem: p.mensagem ?? "", condicoes: p.condicoes,
-  };
-}
+export interface PropostaAnterior { titulo?: string; documento?: DocumentoProposta | null; linhas: LinhaProposta[]; periodicidade: Periodicidade; data_inicio: string; iva_taxa: number; duracao_meses: number; mensagem: string | null; condicoes: string }
 
 /** Uma renovação começa no dia a seguir ao fim do contrato que acaba (ou daqui a quinze dias, se já acabou). */
-export function inicioDaRenovacao(fim: string | null, dia: string): Pick<FormOrcamento, "data_inicio" | "mensagem"> {
+export function inicioDaRenovacao(fim: string | null, dia: string): { data_inicio: string; mensagem: string } {
   const seguinte = fim ? new Date(Date.parse(`${fim}T12:00:00Z`) + 864e5).toISOString().slice(0, 10) : null;
   return seguinte && seguinte > dia ? { data_inicio: seguinte, mensagem: "Esta proposta renova o contrato atual. O serviço continua sem parar." } : { data_inicio: diaUtilDaquiA(dia, 15), mensagem: "Esta proposta renova o contrato anterior." };
 }
@@ -173,44 +205,10 @@ export const CONDICOES_BASE = [
   "6. Qualquer das partes pode terminar o contrato com 60 dias de aviso por escrito.",
 ].join("\n");
 
-export const servicosDoForm = (f: FormOrcamento): Servico[] => (["limpeza", "manutencao", "concierge"] as const).filter((s) => f.valores[s] !== undefined);
-export const totalDoForm = (f: FormOrcamento): number => centimos(servicosDoForm(f).reduce((s, x) => s + (numeroOuNulo(milhares(f.valores[x])) ?? 0), 0));
-
 /** «1 250,00» e «1.250,00» também são números. Um ponto só com três casas a seguir («1.250») lê-se como milhares. */
 export function milhares(v: string | undefined): string {
   const t = (v ?? "").replace(/[\s€]/g, "");
   return t.includes(",") ? t.replace(/\./g, "") : /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, "") : t;
-}
-
-export function validarOrcamento(f: FormOrcamento, hoje: string): string | null {
-  const s = servicosDoForm(f);
-  if (s.length === 0) return "Escolhe pelo menos um serviço.";
-  for (const x of s) {
-    const v = numeroOuNulo(milhares(f.valores[x]));
-    if (v == null || v <= 0) return "Escreve o valor por mês de cada serviço.";
-    if (v > 1_000_000) return "Há um valor demasiado alto. Confirma os números.";
-  }
-  if (!f.data_inicio) return "Escolhe a data de início.";
-  if (f.data_inicio < hoje) return "A data de início já passou.";
-  const dur = Number(f.duracao_meses);
-  if (!Number.isInteger(dur) || dur < 1 || dur > 60) return "A duração vai de 1 a 60 meses.";
-  const val = Number(f.validade_dias);
-  if (!Number.isInteger(val) || val < 1 || val > 180) return "A validade vai de 1 a 180 dias.";
-  if (!f.condicoes.trim()) return "Faltam as condições do contrato.";
-  return null;
-}
-
-export function orcamentoParaBase(f: FormOrcamento) {
-  return {
-    linhas: servicosDoForm(f).map((s) => ({ servico: s, descricao: (f.descricoes[s] ?? "").trim(), valor: centimos(numeroOuNulo(milhares(f.valores[s]))!) })),
-    periodicidade: f.periodicidade,
-    data_inicio: f.data_inicio,
-    iva_taxa: f.iva_taxa,
-    duracao_meses: Number(f.duracao_meses),
-    validade_dias: Number(f.validade_dias),
-    mensagem: f.mensagem.trim(),
-    condicoes: f.condicoes.trim(),
-  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------- a chamada

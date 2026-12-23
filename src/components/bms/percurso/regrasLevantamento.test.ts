@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ativosDaListaRapida, descricaoDoLevantamento, oQueFalta, precoUnitario, resumoMedidas, validarListaRapida } from "./regrasLevantamento";
+import { horarioDoPosto } from "./orcamento/contas";
+import { ativosDaListaRapida, oQueFalta, resumoMedidas, validarListaRapida } from "./regrasLevantamento";
 import { avisoDoNegocio, seguinteDoNegocio } from "../regrasFluxo";
 import { pedidoDeAjuda, validarPedidoPortal } from "../portal/regrasPortal";
 
@@ -28,20 +29,9 @@ describe("o levantamento antes do orçamento", () => {
     expect(avisoDoNegocio({ fase: "orcamento", origem: "edificio" }, undefined, "2026-12-22", (d) => d)?.urgente).toBe(true);
     expect(avisoDoNegocio({ fase: "orcamento" }, undefined, "2026-12-22", (d) => d)).toBeNull();
   });
-  it("resume e escreve o que se inclui", () => {
+  it("resume o que há", () => {
     expect(resumoMedidas(M)).toBe("3 áreas · 120 m² · 2 equipamentos");
     expect(resumoMedidas(NADA)).toBe("");
-    expect(descricaoDoLevantamento("limpeza", M, [])).toBe("Limpeza de 3 áreas, 120 m²");
-    expect(descricaoDoLevantamento("manutencao", M, [{ nome: "Extintor 1", subcategoria: null }, { nome: "Extintor 2", subcategoria: null }, { nome: "TV da entrada", subcategoria: "Televisão" }])).toBe("2 × Extintor, Televisão");
-    const muitos = Array.from({ length: 80 }, (_, i) => ({ nome: `Equipamento com um nome comprido ${"abcdefghij"[i % 10]}${"klmnopqr"[i % 8]}${i}x`, subcategoria: null }));
-    expect(descricaoDoLevantamento("manutencao", M, muitos).length).toBeLessThanOrEqual(500);
-    expect(descricaoDoLevantamento("concierge", M, [])).toBe("");
-  });
-  it("o preço por unidade", () => {
-    expect(precoUnitario("limpeza", "600", M, 0)).toBe("5,00 € por m²");
-    expect(precoUnitario("manutencao", "90", M, 2)).toBe("45,00 € por equipamento");
-    expect(precoUnitario("limpeza", "", M, 0)).toBeNull();
-    expect(precoUnitario("manutencao", "90", M, 0)).toBeNull();
   });
 });
 
@@ -54,6 +44,21 @@ describe("a lista rápida", () => {
     expect(validarListaRapida([area], [{ nome: "Extintor", quantos: "0" }])).toMatch(/Quantos/);
     expect(validarListaRapida([], [{ nome: "A", quantos: "200" }, { nome: "B", quantos: "200" }])).toMatch(/partes/);
     expect(validarListaRapida([area], [{ nome: "Extintor", quantos: "3" }])).toBeNull();
+  });
+  it("os postos de front desk levam o número e o horário, e o orçamento volta a lê-los", () => {
+    const p = { nome: "Receção", quantos: "2", de: "08:00", ate: "20:00", dias: [1, 2, 3, 4, 5] };
+    expect(validarListaRapida([], [], [p])).toBeNull();
+    expect(validarListaRapida([], [], [{ ...p, dias: [] }])).toMatch(/dias/);
+    expect(validarListaRapida([], [], [{ ...p, ate: "" }])).toMatch(/horário/);
+    expect(validarListaRapida([], [], [{ ...p, quantos: "0" }])).toMatch(/Quantos/);
+    const l = ativosDaListaRapida([area], [], [p]);
+    expect(l.slice(1).map((a) => [a.nome, a.tipo, a.horario, a.pessoas_por_turno])).toEqual([["Receção 1", "posto", "08:00-20:00, dias úteis", 1], ["Receção 2", "posto", "08:00-20:00, dias úteis", 1]]);
+    expect(new Set(l.map((a) => Object.keys(a).join())).size).toBe(1);
+    for (const x of [p, { ...p, de: "22:30", ate: "06:30", dias: [1, 3, 6] }, { ...p, dias: [1, 2, 3, 4, 5, 6, 7] }, { ...p, dias: [7] }]) {
+      const h = horarioDoPosto(ativosDaListaRapida([], [], [x])[0]!.horario);
+      expect(h).toEqual({ hora: x.de, min: x.de === "22:30" ? 480 : 720, dias: x.dias });
+    }
+    expect(horarioDoPosto(ativosDaListaRapida([], [], [{ ...p, de: "00:00", ate: "00:00", dias: [6, 7] }])[0]!.horario)).toEqual({ hora: "00:00", min: 1440, dias: [6, 7] });
   });
   it("faz as linhas, todas com as mesmas colunas", () => {
     const l = ativosDaListaRapida([area, { nome: "", m2: "", uso: "" }], [{ nome: "Extintor", quantos: "2" }, { nome: "Elevador", quantos: "" }]);

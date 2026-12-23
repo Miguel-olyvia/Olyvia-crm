@@ -13,8 +13,8 @@ export function porqueNaoEnvia(imoveis: readonly Imovel[]): string | null {
   return vazio ? `Falta mostrar «${vazio.i.edificio!.nome}»: imagens ou a lista do que lá há.` : null;
 }
 
-/** «3 áreas · 5 equipamentos» */
+/** «3 áreas · 5 equipamentos · 1 posto» */
 export function resumoDaLista(ativos: readonly { tipo: string }[]): string {
-  const a = ativos.filter((x) => x.tipo === "espaco").length, e = ativos.filter((x) => x.tipo === "equipamento").length;
-  return [a ? `${a} ${a === 1 ? "área" : "áreas"}` : "", e ? `${e} ${e === 1 ? "equipamento" : "equipamentos"}` : ""].filter(Boolean).join(" · ");
+  const conta = (tipo: string, um: string, varios: string) => { const n = ativos.filter((x) => x.tipo === tipo).length; return n ? `${n} ${n === 1 ? um : varios}` : ""; };
+  return [conta("espaco", "área", "áreas"), conta("equipamento", "equipamento", "equipamentos"), conta("posto", "posto", "postos")].filter(Boolean).join(" · ");
 }

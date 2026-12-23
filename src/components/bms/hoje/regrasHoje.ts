@@ -45,7 +45,7 @@ export function filaDeHoje(d: {
     const n = v.negocio;
     // um orçamento por fazer espera sempre por nós, mesmo sem aviso no cartão do Pipeline
     const orcar = v.seguinte?.tipo === "orcamento";
-    if ((!v.aviso?.urgente && !orcar) || !v.seguinte || v.seguinte.tipo === "abrir") continue;
+    if ((!v.aviso?.urgente && !orcar) || !v.seguinte || v.seguinte.tipo === "acompanhar") continue;
     const quem = d.cliente(n.cliente_id) ?? n.contacto_nome;
     out.push({
       id: `n:${n.id}`, grupo: "vendas", tipo: "venda", peso: esperaChamada(n) ? 0 : clienteEspera(n, v.situacao) || n.levantamento_enviado_em && v.seguinte.tipo === "validar" ? 3 : 5, tom: v.aviso?.tom ?? "lilas",

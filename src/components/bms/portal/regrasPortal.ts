@@ -224,7 +224,7 @@ export function linhasComValor(linhas: readonly { rotulo: string; valor: string 
 // ---------------------------------------------------------------------------------------------------------------- a venda e o 3D
 
 /** O convite do cartão de uma venda, conforme o que falta ao cliente fazer. */
-export const CONVITE_VENDA: Partial<Record<EtapaCliente, string>> = { responder: "Tem uma proposta nova", a_ajustar: "Estamos a ajustar a proposta", assinar: "Falta assinar o contrato", falta_bmg: "Falta a nossa assinatura no contrato", pagar: "Falta o primeiro pagamento", a_confirmar: "Estamos a confirmar o pagamento", fora_de_prazo: "A proposta passou do prazo" };
+export const CONVITE_VENDA: Partial<Record<EtapaCliente, string>> = { responder: "Tem uma proposta nova", a_ajustar: "Estamos a ajustar a proposta", a_preparar: "Estamos a preparar o seu contrato", assinar: "Falta assinar o contrato", falta_bmg: "Falta a nossa assinatura no contrato", pagar: "Falta o primeiro pagamento", a_confirmar: "Estamos a confirmar o pagamento", fora_de_prazo: "A proposta passou do prazo" };
 
 /** O pedido já preenchido de quem tocou num equipamento do 3D que ainda não é um ativo. */
 export function pedidoDeAjuda(edificioId: string, o: { nome: string; sala: string | null; piso: string }): FormPedidoPortal {

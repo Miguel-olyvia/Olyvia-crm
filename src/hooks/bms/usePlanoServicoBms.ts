@@ -25,6 +25,15 @@ export function usePlanoDoContrato(edificioIds: readonly string[]) {
   });
 }
 
+/** O edifício do negócio de onde o contrato nasceu. */
+export function useEdificioDoNegocio(negocioId: string | null) {
+  const { org } = useEscopoBms();
+  return useQuery({
+    queryKey: [CHAVE_BMS, org, "negocio-edificio", negocioId], enabled: !!negocioId,
+    queryFn: async () => (await lerBms<{ edificio_id: string | null } | null>(dbBms.from("bmg_beta_negocios").select("edificio_id").eq("id", negocioId!).maybeSingle()))?.edificio_id ?? null,
+  });
+}
+
 /** As rotinas ativas de todos os contratos ativos nestes edifícios: o que outro contrato já trata não se propõe outra vez. */
 export function useRotinasDosEdificios(edificioIds: readonly string[]) {
   const { org, ehMae, pronto } = useEscopoBms();
@@ -73,7 +82,7 @@ export function useCriarPlano() {
   const { data: empresas } = useSubempresas();
   return useEscreverBms<{ contratoId: string; rotinas: readonly RotinaProposta[]; tecnicos?: ReadonlyMap<string, string | null> }, { n: number; entregues: number | null; aviso: string | null }>(async ({ contratoId, rotinas, tecnicos }, org) => {
     const empresa = (s: RotinaProposta["servico"]) => empresas?.find((e) => e.tipoNegocio === TIPO_NEGOCIO_DO_SERVICO[s])?.id ?? null;
-    const l = await lerBms<{ id: string }[]>(dbBms.from("bmg_beta_rotinas").insert(rotinas.map(({ chave, ...r }) => ({ ...r, organization_id: org, contrato_id: contratoId, empresa_responsavel_id: empresa(r.servico), ativa: true, ...(tecnicos ? { tecnico_pessoa_id: tecnicos.get(chave) ?? null } : {}) }))).select("id"));
+    const l = await lerBms<{ id: string }[]>(dbBms.from("bmg_beta_rotinas").insert(rotinas.map(({ chave, pessoa: _, ...r }) => ({ ...r, organization_id: org, contrato_id: contratoId, empresa_responsavel_id: empresa(r.servico), ativa: true, ...(tecnicos ? { tecnico_pessoa_id: tecnicos.get(chave) ?? null } : {}) }))).select("id"));
     let n: number;
     try {
       n = Number((await lerBms<number | null>(dbBms.rpc("bmg_beta_gerar_tarefas", { p_org: org }))) ?? 0);

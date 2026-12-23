@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { categoriaRegistavel } from "@/components/bms/tresd/modeloDoAtivo";
 import { eAMedida } from "@/components/bms/tresd/regrasAMedida";
 import { modeloPorId } from "@/components/bms/tresd/catalogo";
-import type { AreaRapida, EquipamentoRapido, Medidas } from "@/components/bms/percurso/regrasLevantamento";
+import type { AreaRapida, EquipamentoRapido, PostoRapido, Medidas } from "@/components/bms/percurso/regrasLevantamento";
 import { ativosDaListaRapida } from "@/components/bms/percurso/regrasLevantamento";
 import { faltaSqlDoPercurso } from "@/components/bms/percurso/regrasPercurso";
 import { useEscopoBms } from "@/hooks/bms/useBms";
@@ -47,8 +47,8 @@ export function useAbrirLevantamento() {
 
 /** Junta de uma vez as áreas e os equipamentos da lista rápida, ainda fora do contrato e ligados ao negócio. */
 export function useGravarListaRapida() {
-  return useEscreverBms<{ negocioId: string; edificioId: string; areas: readonly AreaRapida[]; equipamentos: readonly EquipamentoRapido[] }, number>(async (v, org) => {
-    const linhas = ativosDaListaRapida(v.areas, v.equipamentos);
+  return useEscreverBms<{ negocioId: string; edificioId: string; areas: readonly AreaRapida[]; equipamentos: readonly EquipamentoRapido[]; postos: readonly PostoRapido[] }, number>(async (v, org) => {
+    const linhas = ativosDaListaRapida(v.areas, v.equipamentos, v.postos);
     // todas com as mesmas colunas: num insert de várias linhas, uma coluna em falta ficava a null em vez do valor por omissão
     const l = await lerBms<{ id: string }[]>(dbBms.from("bmg_beta_ativos").insert(linhas.map((a) => ({ ...a, organization_id: org, edificio_id: v.edificioId, negocio_id: v.negocioId, incluido_contrato: false }))).select("id"));
     return l.length;

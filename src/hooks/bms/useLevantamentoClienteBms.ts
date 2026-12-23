@@ -9,12 +9,12 @@ import { portalAberto } from "@/lib/bms/ligacaoPortal";
 import type { Servico, TipoEdificio } from "@/lib/bms/tipos";
 import { BUCKET_ENVIOS } from "@/lib/bms/tiposOperacao";
 
-export interface ItemDoCliente { id: string; nome: string; tipo: "espaco" | "equipamento" | "posto"; area_m2: number | null; uso: string | null }
+export interface ItemDoCliente { id: string; nome: string; tipo: "espaco" | "equipamento" | "posto"; area_m2: number | null; uso: string | null ; horario?: string | null }
 export interface ImovelDoCliente {
   negocio_id: string; servicos: Servico[]; tipo: TipoEdificio | null; enviado_em: string | null; validado_em: string | null; falta: string | null;
   /** Falta enquanto o cliente ainda não disse que imóvel é. */
   edificio: { id: string; nome: string; morada: string | null } | null;
-  imagens: number; ativos: ItemDoCliente[];
+  imagens: number; ativos: ItemDoCliente[]; /** A base já recebe postos de front desk (migração 20270170600000). */ aceita_postos?: boolean;
 }
 interface Leitura { imoveis: ImovelDoCliente[]; negocio_id?: string }
 

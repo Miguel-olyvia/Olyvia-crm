@@ -105,7 +105,7 @@ type SeparadorCliente = (typeof SEPARADORES_CLIENTE)[number];
 /** «negocios» era um separador à parte: os endereços antigos abrem nos dados. */
 const lerSeparador = (v: string | null): SeparadorCliente => (v === "negocios" ? "dados" : SEPARADORES_CLIENTE.find((x) => x === v) ?? "edificios");
 
-const AVISO_VENDA: Partial<Record<EtapaCliente, string>> = { responder: "O cliente está a ver a proposta", fora_de_prazo: "A proposta passou do prazo", a_ajustar: "O cliente pediu um ajuste à proposta", assinar: "Falta o cliente assinar", falta_bmg: "O cliente assinou. Falta a nossa assinatura", pagar: "Assinado. Falta o pagamento", a_confirmar: "O cliente diz que já pagou" };
+const AVISO_VENDA: Partial<Record<EtapaCliente, string>> = { responder: "O cliente está a ver a proposta", fora_de_prazo: "A proposta passou do prazo", a_ajustar: "O cliente pediu um ajuste à proposta", a_preparar: "O cliente aceitou. Falta preparar o contrato", assinar: "Falta o cliente assinar", falta_bmg: "O cliente assinou. Falta a nossa assinatura", pagar: "Assinado. Falta o pagamento", a_confirmar: "O cliente diz que já pagou" };
 
 export function FichaCliente() {
   const { id } = useParams<{ id: string }>();

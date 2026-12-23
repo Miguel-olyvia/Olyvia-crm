@@ -1,9 +1,10 @@
 // O levantamento vem antes do orçamento (22/12/2026): sem áreas não se orça limpeza, sem equipamentos não se orça manutenção.
 // Regras puras: o que falta, o resumo, a lista rápida e o texto que já entra escrito no orçamento.
-import { numeroOuNulo, type Ativo, type Servico } from "@/lib/bms/tipos";
-import { centimos, milhares } from "./regrasPercurso";
+import { numeroOuNulo, type Servico } from "@/lib/bms/tipos";
+import { descreverDias } from "../contratos/regrasContratos";
+import { milhares } from "./regrasPercurso";
 
-export interface Medidas { areas: number; m2: number; equipamentos: number; /** Equipamentos ainda fora do contrato. */ porIncluir: number; /** As áreas vêm das salas do 3D: escrevê-las à mão não contava. */ doDesenho?: boolean }
+export interface Medidas { areas: number; m2: number; equipamentos: number; /** Equipamentos ainda fora do contrato. */ porIncluir: number; /** As áreas vêm das salas do 3D: escrevê-las à mão não contava. */ doDesenho?: boolean; /** Os postos de front desk, quando se contaram. */ postos?: number }
 export type Falta = "edificio" | "areas" | "equipamentos";
 
 /** O primeiro que falta para orçamentar com números certos; `null` quando já se pode. */
@@ -23,52 +24,35 @@ const conta = (n: number, um: string, varios: string) => `${n.toLocaleString("pt
 export const metros = (m2: number): string => `${m2.toLocaleString("pt-PT", { maximumFractionDigits: m2 < 100 ? 1 : 0 })} m²`;
 /** «12 áreas · 340 m² · 5 equipamentos»; vazio se ainda não há nada. */
 export function resumoMedidas(m: Medidas): string {
-  return [m.areas ? conta(m.areas, "área", "áreas") : "", m.m2 > 0 ? metros(m.m2) : "", m.equipamentos ? conta(m.equipamentos, "equipamento", "equipamentos") : ""].filter(Boolean).join(" · ");
+  return [m.areas ? conta(m.areas, "área", "áreas") : "", m.m2 > 0 ? metros(m.m2) : "", m.equipamentos ? conta(m.equipamentos, "equipamento", "equipamentos") : "", m.postos ? conta(m.postos, "posto", "postos") : ""].filter(Boolean).join(" · ");
 }
 
 /** No cartão do Pipeline: num negócio nascido no 3D contam só os equipamentos que ainda não têm contrato. */
 export const resumoDoNegocio = (n: { origem?: string | null }, m: Medidas): string => n.origem === "edificio" ? (m.porIncluir ? conta(m.porIncluir, "equipamento novo", "equipamentos novos") : "") : resumoMedidas(m);
 
-/** O que entra escrito em «O que inclui». Num negócio de equipamentos novos contam só esses. */
-export function descricaoDoLevantamento(s: Servico, m: Medidas, equipamentos: readonly Pick<Ativo, "nome" | "subcategoria">[]): string {
-  if (s === "limpeza") return m.m2 > 0 ? `Limpeza de ${conta(m.areas, "área", "áreas")}, ${metros(m.m2)}` : "";
-  if (s !== "manutencao" || !equipamentos.length) return "";
-  const grupos = new Map<string, number>();
-  for (const e of equipamentos) { const n = e.subcategoria || e.nome.replace(/\s+\d+$/, ""); grupos.set(n, (grupos.get(n) ?? 0) + 1); }
-  const itens = [...grupos].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "pt")).map(([n, q]) => (q > 1 ? `${q} × ${n}` : n));
-  let texto = "", postos = 0;
-  for (const i of itens) {
-    const junto = `${postos ? ", " : ""}${i}`;
-    if ((texto + junto).length > 440) break;
-    texto += junto; postos += 1;
-  }
-  return postos < itens.length ? `${texto} e mais ${conta(itens.length - postos, "tipo", "tipos")} de equipamento` : texto;
-}
-
-/** Quanto dá o valor escrito por m² ou por equipamento, para ver logo se faz sentido. */
-export function precoUnitario(s: Servico, valor: string | undefined, m: Medidas, equipamentos: number): string | null {
-  const v = numeroOuNulo(milhares(valor));
-  if (!v || v <= 0) return null;
-  const eur = (n: number) => `${centimos(n).toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
-  if (s === "limpeza" && m.m2 > 0) return `${eur(v / m.m2)} por m²`;
-  if (s === "manutencao" && equipamentos > 0) return `${eur(v / equipamentos)} por equipamento`;
-  return null;
-}
-
 // ---------------------------------------------------------------------------------------------------------------- a lista rápida
 export interface AreaRapida { nome: string; m2: string; uso: string }
 export interface EquipamentoRapido { nome: string; quantos: string }
+/** Um posto de front desk: quantos são, das horas `de` às `ate` («HH:MM»; iguais = 24 horas) e em que dias (1 = segunda). */
+export interface PostoRapido { nome: string; quantos: string; de: string; ate: string; dias: number[] }
 const MAX_LINHAS = 300;
 export const EQUIPAMENTOS_COMUNS = ["Ar condicionado", "Quadro elétrico", "Extintor", "Luz de emergência", "Elevador", "Termoacumulador", "Frigorífico", "Máquina de café"] as const;
+export const POSTOS_COMUNS = ["Receção", "Portaria", "Concierge", "Atendimento"] as const;
+/** «08:00-20:00, dias úteis»: lê-se bem na ficha do ativo e o orçamento volta a tirar daqui as horas e os dias. */
+export function horarioEscrito(p: Pick<PostoRapido, "de" | "ate" | "dias">): string {
+  const d = [...new Set(p.dias)].sort((a, b) => a - b), dias = d.length === 7 ? "todos os dias" : d.join() === "1,2,3,4,5" ? "dias úteis" : descreverDias(d);
+  return `${p.de === p.ate ? "24 h" : `${p.de}-${p.ate}`}, ${dias}`;
+}
 
 const area = (a: AreaRapida) => numeroOuNulo(milhares(a.m2));
-const quantos = (e: EquipamentoRapido) => Number((e.quantos || "1").trim());
+const quantos = (e: { quantos: string }) => Number((e.quantos || "1").trim());
 export const areasPreenchidas = (l: readonly AreaRapida[]) => l.filter((a) => a.nome.trim() || a.m2.trim());
 export const equipamentosPreenchidos = (l: readonly EquipamentoRapido[]) => l.filter((e) => e.nome.trim());
+export const postosPreenchidos = (l: readonly PostoRapido[]) => l.filter((p) => p.nome.trim());
 
-export function validarListaRapida(areas: readonly AreaRapida[], equipamentos: readonly EquipamentoRapido[], /** O cliente pode não saber os metros. */ semMetros = false): string | null {
-  const as = areasPreenchidas(areas), es = equipamentosPreenchidos(equipamentos);
-  if (!as.length && !es.length) return "Falta pelo menos uma área ou um equipamento.";
+export function validarListaRapida(areas: readonly AreaRapida[], equipamentos: readonly EquipamentoRapido[], postos: readonly PostoRapido[] = [], /** O cliente pode não saber os metros. */ semMetros = false): string | null {
+  const as = areasPreenchidas(areas), es = equipamentosPreenchidos(equipamentos), ps = postosPreenchidos(postos);
+  if (!as.length && !es.length && !ps.length) return "Falta pelo menos uma área, um equipamento ou um posto.";
   for (const a of as) {
     if (!a.nome.trim()) return "Há uma área sem nome.";
     const v = area(a);
@@ -77,14 +61,23 @@ export function validarListaRapida(areas: readonly AreaRapida[], equipamentos: r
     if (v > 100_000) return `«${a.nome.trim()}» tem metros a mais.`;
   }
   for (const e of es) { const q = quantos(e); if (!Number.isInteger(q) || q < 1 || q > 200) return `Quantos «${e.nome.trim()}»? De 1 a 200.`; }
-  if (as.length + es.reduce((s, e) => s + quantos(e), 0) > MAX_LINHAS) return `São mais de ${MAX_LINHAS} de uma vez. É melhor por partes.`;
+  for (const p of ps) {
+    const q = quantos(p), nome = p.nome.trim();
+    if (!Number.isInteger(q) || q < 1 || q > 50) return `Quantos postos de «${nome}»? De 1 a 50.`;
+    if (!p.de || !p.ate) return `Falta o horário de «${nome}».`;
+    if (!p.dias.length) return `Faltam os dias de «${nome}».`;
+  }
+  if (as.length + [...es, ...ps].reduce((s, e) => s + quantos(e), 0) > MAX_LINHAS) return `São mais de ${MAX_LINHAS} de uma vez. É melhor por partes.`;
   return null;
 }
 
+export interface LinhaRapida { nome: string; tipo: "espaco" | "equipamento" | "posto"; area_m2: number | null; uso: string | null; horario: string | null; pessoas_por_turno: number | null }
 /** As linhas de ativos da lista rápida, todas com as mesmas colunas. Três extintores dão «Extintor 1», «Extintor 2» e «Extintor 3». */
-export function ativosDaListaRapida(areas: readonly AreaRapida[], equipamentos: readonly EquipamentoRapido[]): { nome: string; tipo: "espaco" | "equipamento"; area_m2: number | null; uso: string | null }[] {
+export function ativosDaListaRapida(areas: readonly AreaRapida[], equipamentos: readonly EquipamentoRapido[], postos: readonly PostoRapido[] = []): LinhaRapida[] {
+  const numerados = (n: number, nome: string) => Array.from({ length: n }, (_, i) => (n > 1 ? `${nome} ${i + 1}` : nome)), semPosto = { horario: null, pessoas_por_turno: null };
   return [
-    ...areasPreenchidas(areas).map((a) => ({ nome: a.nome.trim().slice(0, 200), tipo: "espaco" as const, area_m2: area(a), uso: a.uso || null })),
-    ...equipamentosPreenchidos(equipamentos).flatMap((e) => { const n = quantos(e), nome = e.nome.trim().slice(0, 190); return Array.from({ length: n }, (_, i) => ({ nome: n > 1 ? `${nome} ${i + 1}` : nome, tipo: "equipamento" as const, area_m2: null, uso: null })); }),
+    ...areasPreenchidas(areas).map((a) => ({ nome: a.nome.trim().slice(0, 200), tipo: "espaco" as const, area_m2: area(a), uso: a.uso || null, ...semPosto })),
+    ...equipamentosPreenchidos(equipamentos).flatMap((e) => numerados(quantos(e), e.nome.trim().slice(0, 190)).map((nome) => ({ nome, tipo: "equipamento" as const, area_m2: null, uso: null, ...semPosto }))),
+    ...postosPreenchidos(postos).flatMap((p) => numerados(quantos(p), p.nome.trim().slice(0, 190)).map((nome) => ({ nome, tipo: "posto" as const, area_m2: null, uso: null, horario: horarioEscrito(p), pessoas_por_turno: 1 }))),
   ];
 }

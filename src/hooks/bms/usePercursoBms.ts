@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEscopoBms } from "@/hooks/bms/useBms";
 import { CHAVE_BMS, dbBms, lerBms, useEscreverBms } from "@/hooks/bms/useOperacao";
-import { faltaSqlDoPercurso, type ConteudoContrato, type Percurso, type PropostaAnterior, type orcamentoParaBase } from "@/components/bms/percurso/regrasPercurso";
+import type { DadosProposta } from "@/components/bms/percurso/orcamento/contas";
+import { faltaSqlDoPercurso, type ConteudoContrato, type Percurso, type PropostaAnterior } from "@/components/bms/percurso/regrasPercurso";
 
 /** Onde vai a venda de um negócio, para o cartão do Pipeline. */
 export interface SituacaoVenda {
@@ -16,6 +17,10 @@ export interface SituacaoVenda {
   pedidoAjuste: string | null;
   contrato: string | null;
   contratoId: string | null;
+  /** O cliente aceitou e ainda falta escrever o contrato (migração 20270170600000). */
+  porPreparar: boolean;
+  /** O contrato foi preparado pela equipa e ainda se pode emendar enquanto o cliente não o assina. */
+  preparado: boolean;
   fatura: { id: string; total: number; vencimento: string; estado: string; avisadoEm: string | null } | null;
   /** Desde quando se espera pelo cliente: o envio da proposta, ou o dia em que a aceitou. */
   desde: string;
@@ -23,7 +28,7 @@ export interface SituacaoVenda {
   comLigacao: boolean;
 }
 interface LinhaP { id: string; negocio_id: string; estado: SituacaoVenda["proposta"]; validade: string; motivo_recusa: string | null; cliente_id: string; created_at: string; respondida_em: string | null; codigo_criado_em: string | null }
-interface LinhaC { id: string; proposta_id: string; estado: string }
+interface LinhaC { id: string; proposta_id: string; estado: string; preparado_em?: string | null }
 interface LinhaF { id: string; contrato_id: string; total: number; vencimento: string; estado: string; pagamento_avisado_em: string | null }
 
 const REFAZER_MS = 30_000;
@@ -35,13 +40,22 @@ async function clientesComPortal(org: string): Promise<Set<string> | null> {
   } catch (e) { if (faltaSqlDoPercurso(e)) return null; throw e; }
 }
 
+/** Numa base sem a preparação do contrato, ele nasce pronto a assinar: a coluna fica por ler e nada se diz. */
+async function contratosDaVenda(org: string): Promise<LinhaC[]> {
+  const ler = (mais: string) => lerBms<LinhaC[]>(dbBms.from("bmg_beta_contratos").select(`id, proposta_id, estado${mais}`).eq("organization_id", org).not("proposta_id", "is", null).is("deleted_at", null).limit(2000));
+  try { return await ler(", preparado_em"); } catch (e) { if (faltaSqlDoPercurso(e)) return ler(""); throw e; }
+}
+
 /** A última proposta de um negócio, para corrigir a partir dela. */
 export function usePropostaAnterior(id: string | null) {
   const { org } = useEscopoBms();
   return useQuery({
     queryKey: [CHAVE_BMS, org, "percursos", "proposta", id],
     enabled: !!id,
-    queryFn: () => lerBms<PropostaAnterior | null>(dbBms.from("bmg_beta_propostas").select("linhas, periodicidade, data_inicio, iva_taxa, duracao_meses, mensagem, condicoes").eq("id", id).maybeSingle()),
+    queryFn: async () => {
+      const ler = (mais: string) => lerBms<PropostaAnterior | null>(dbBms.from("bmg_beta_propostas").select(`titulo, linhas, periodicidade, data_inicio, iva_taxa, duracao_meses, mensagem, condicoes${mais}`).eq("id", id).maybeSingle());
+      try { return await ler(", documento"); } catch (e) { if (faltaSqlDoPercurso(e)) return ler(""); throw e; }
+    },
   });
 }
 
@@ -57,7 +71,7 @@ export function useSituacoesVenda() {
       try {
         const [ps, cs, fs, portais] = await Promise.all([
           lerBms<LinhaP[]>(dbBms.from("bmg_beta_propostas").select("id, negocio_id, estado, validade, motivo_recusa, cliente_id, created_at, respondida_em, codigo_criado_em").eq("organization_id", org).neq("estado", "substituida").order("created_at", { ascending: true }).limit(2000)),
-          lerBms<LinhaC[]>(dbBms.from("bmg_beta_contratos").select("id, proposta_id, estado").eq("organization_id", org).not("proposta_id", "is", null).is("deleted_at", null).limit(2000)),
+          contratosDaVenda(org!),
           lerBms<LinhaF[]>(dbBms.from("bmg_beta_faturas").select("id, contrato_id, total, vencimento, estado, pagamento_avisado_em").eq("organization_id", org).eq("estado", "preparada").not("contrato_id", "is", null).order("periodo_inicio", { ascending: false }).limit(2000)),
           clientesComPortal(org!),
         ]);
@@ -72,6 +86,7 @@ export function useSituacoesVenda() {
             const c = contrato.get(p.id);
             const f = c ? fatura.get(c.id) : undefined;
             return {
+              porPreparar: c?.estado === "por_assinar" && c.preparado_em === null, preparado: !!c?.preparado_em,
               negocioId: p.negocio_id, propostaId: p.id, proposta: p.estado, validade: p.validade, motivoRecusa: p.motivo_recusa, pedidoAjuste: ajustes.get(p.id) ?? null, desde: (p.estado === "aceite" && p.respondida_em) || p.created_at, comLigacao: !!p.codigo_criado_em || !portais || portais.has(p.cliente_id), contrato: c?.estado ?? null, contratoId: c?.id ?? null,
               fatura: f ? { id: f.id, total: Number(f.total), vencimento: f.vencimento, estado: f.estado, avisadoEm: f.pagamento_avisado_em } : null,
             };
@@ -119,7 +134,7 @@ export function usePercursosCliente(clienteId: string | undefined) {
 }
 
 export function useEnviarProposta() {
-  return useEscreverBms<{ negocioId: string; clienteId: string | null; clienteNome: string | null; dados: ReturnType<typeof orcamentoParaBase> }, string>(
+  return useEscreverBms<{ negocioId: string; clienteId: string | null; clienteNome: string | null; dados: DadosProposta }, string>(
     (v) => lerBms<string>(dbBms.rpc("bmg_beta_proposta_enviar", { p_negocio: v.negocioId, p_cliente: v.clienteId, p_cliente_nome: v.clienteNome, p_dados: v.dados })),
     "A proposta está no portal",
   );
@@ -137,6 +152,24 @@ export function useAgirPercurso(propostaId: string) {
     (v) => lerBms<Percurso>(dbBms.rpc("bmg_beta_percurso_agir", { p_acao: v.acao, p_proposta: propostaId, p_nome: v.nome ?? null, p_motivo: v.motivo ?? null })),
     null,
   );
+}
+
+export interface ContratoAPreparar { conteudo: ConteudoContrato; preparado_em: string | null; estado: string; cliente_id: string; proposta: { titulo: string; respondida_em: string | null; respondida_nome: string | null; pre_visualizacao: boolean } | null }
+/** O contrato que nasceu da proposta aceite, com quem a aceitou, para se escrever antes de o cliente o assinar. */
+export function useContratoAPreparar(id: string) {
+  const { org } = useEscopoBms();
+  return useQuery({
+    queryKey: [CHAVE_BMS, org, "percursos", "a-preparar", id],
+    queryFn: async (): Promise<ContratoAPreparar> => {
+      const { proposta_id, ...c } = await lerBms<Omit<ContratoAPreparar, "proposta"> & { proposta_id: string }>(dbBms.from("bmg_beta_contratos").select("conteudo, preparado_em, estado, cliente_id, proposta_id").eq("id", id).single());
+      return { ...c, proposta: await lerBms<ContratoAPreparar["proposta"]>(dbBms.from("bmg_beta_propostas").select("titulo, respondida_em, respondida_nome, pre_visualizacao").eq("id", proposta_id).maybeSingle()) };
+    },
+  });
+}
+export interface DadosContrato { empresa: { nome: string; nif: string; morada: string; representante: string }; cliente: { nome: string; nif: string; morada: string; representante: string }; edificio: string | null; clausulas: { titulo: string; texto: string }[] }
+/** Escreve o contrato. As linhas, os valores e as condições são os que o cliente aceitou: a base não os recebe daqui. */
+export function usePrepararContrato() {
+  return useEscreverBms<{ contratoId: string; dados: DadosContrato }, unknown>((v) => lerBms(dbBms.rpc("bmg_beta_contrato_preparar", { p_contrato: v.contratoId, p_dados: v.dados })), "O contrato está no portal do cliente");
 }
 
 /** O contrato tal como o cliente o assinou, para a BMG Services o ler antes de assinar também. */

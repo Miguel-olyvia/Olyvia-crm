@@ -32,6 +32,8 @@ export interface Contrato {
   periodicidade_pagamento: string | null;
   notas: string | null;
   created_at: string;
+  /** O que o cliente aceitou (só nos contratos que nasceram de uma proposta). */
+  conteudo?: { linhas?: unknown } | null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------- rotinas (secção 8)

@@ -37,7 +37,7 @@ describe("a fila de hoje", () => {
   it("uma venda só entra se for urgente e tiver o que fazer", () => {
     const s = { tipo: "orcamento", rotulo: "Renovar a proposta" } as const;
     expect(fila({ vendas: [{ negocio: n("a"), aviso: urgente, seguinte: s, situacao: undefined }] })).toMatchObject([{ id: "n:a", botao: "Renovar a proposta", passo: "orcamento", acao: { que: "negocio", id: "a" } }]);
-    expect(fila({ vendas: [{ negocio: n("a"), aviso: { ...urgente, urgente: false }, seguinte: { tipo: "partilhar", rotulo: "Enviar ao cliente" }, situacao: undefined }, { negocio: n("b"), aviso: urgente, seguinte: null, situacao: undefined }, { negocio: n("c"), aviso: urgente, seguinte: { tipo: "abrir", rotulo: "Ver cliente" }, situacao: undefined }] })).toEqual([]);
+    expect(fila({ vendas: [{ negocio: n("a"), aviso: { ...urgente, urgente: false }, seguinte: { tipo: "partilhar", rotulo: "Enviar ao cliente" }, situacao: undefined }, { negocio: n("b"), aviso: urgente, seguinte: null, situacao: undefined }, { negocio: n("c"), aviso: urgente, seguinte: { tipo: "acompanhar", rotulo: "Ver cliente" }, situacao: undefined }] })).toEqual([]);
   });
 
   it("um orçamento por fazer entra mesmo sem aviso", () => {

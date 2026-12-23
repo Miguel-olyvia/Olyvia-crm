@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useOrgContexto } from "@/hooks/useOrgContexto";
 import { useClientes, useOrgAtivaBms } from "@/hooks/bms/useBms";
 import { useEntradasPorJuntar } from "@/hooks/bms/useEntradasBms";
+import { useTarefasEmServico } from "@/hooks/bms/useEmServicoBms";
 import { useVendasBms } from "@/hooks/bms/useVendasBms";
 import { NOME_TIPO_EDIFICIO, euros, type Negocio } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
@@ -19,8 +20,11 @@ import { horaDeVoltar, procurarNegocios } from "./percurso/regrasHistorico";
 import { esperaChamada, primeiroQuemEspera } from "./percurso/regrasEntradas";
 import { resumoDoNegocio } from "./percurso/regrasLevantamento";
 import { Festa, useFesta } from "./jogo/Festa";
-import { BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Cabecalho, CARTAO, Carregando, ChipServico, ErroLeitura, Pastilhas, TOM, Vazio, ordem } from "./pecas";
+import { BotaoLigeiro, BotaoPrincipal, BotaoSecundario, Cabecalho, CARTAO, Carregando, ChipServico, ErroLeitura, Pastilhas, TOM, Vazio, ordem, type Tom } from "./pecas";
+import { aCorrer, fraseDoServico, resumoDoPasso, tarefasDoNegocio, type ACorrer } from "./servico/regrasServico";
 import { PASSOS_A_MAO, PASSOS_VENDA, avisoDoNegocio, clienteEspera, ordenarPorUrgencia, type PassoVenda, type Seguinte } from "./regrasFluxo";
+
+interface AvisoCartao { texto: string; tom: Tom; urgente: boolean; /** Há alguém lá agora. */ vivo?: boolean }
 
 export function Pipeline() {
   const org = useOrgAtivaBms();
@@ -75,12 +79,18 @@ export function Pipeline() {
     setParams((x) => { const y = new URLSearchParams(x); y.delete("negocio"); return y; }, { replace: true });
   });
   const comecou = (clienteId: string) => { setAberto(null); festejar(); window.setTimeout(() => navigate(`/bmg/clientes/${clienteId}`), 1100); };
+  // em serviço, cada cartão diz quem lá está agora e o que vem a seguir
+  const emServico = porPasso.get("servico")!, tarefas = useTarefasEmServico(podeEditar && emServico.length > 0);
+  const correr = useMemo(() => { const m = new Map<string, ACorrer>(), agora = new Date(); if (tarefas.data) for (const n of emServico) m.set(n.id, aCorrer(tarefasDoNegocio(n, tarefas.data), agora)); return m; }, [emServico, tarefas.data]);
+  const avisar = (n: Negocio): AvisoCartao | null => { const a = aviso(n), r = correr.get(n.id), f = r && fraseDoServico(r, dia); return a ?? (f ? { urgente: false, ...f } : null); };
+  const abrirCartao = (n: Negocio) => setAberto({ que: podeEditar && passo(n) === "servico" && n.cliente_id ? "acompanhar" : "ficha", negocio: n });
+  const dica = (p: (typeof PASSOS_VENDA)[number]) => (p.id === "servico" && resumoDoPasso([...correr.values()])) || p.dica;
   const lista = (itens: Negocio[], vazio: string, comPasso = false) => (
     <ListaNegocios
       passo={comPasso ? (n) => PASSOS_VENDA.find((p) => p.id === passo(n))?.nome ?? "Perdido" : undefined}
-      itens={itens} vazio={vazio} nomeCliente={nomeCliente} podeEditar={podeEditar} seguinte={seguinte} aviso={aviso}
+      itens={itens} vazio={vazio} nomeCliente={nomeCliente} podeEditar={podeEditar} seguinte={seguinte} aviso={avisar}
       medidas={(n) => { const m = v.medidasDe(n); return m ? resumoDoNegocio(n, m) : ""; }}
-      abrir={(n) => setAberto({ que: "ficha", negocio: n })} seguir={seguir}
+      abrir={abrirCartao} seguir={seguir}
     />
   );
 
@@ -98,7 +108,7 @@ export function Pipeline() {
 
       {podeEditar && vendas.semSql ? (
         <p role="status" className={cn("rounded-3xl px-5 py-4 text-[15px] font-semibold", TOM.aviso)}>As chamadas, as propostas no portal e os pagamentos ainda não estão ligados: falta correr o SQL do percurso na base. Até lá, os botões abrem a ficha do negócio.</p>
-      ) : v.erroParcial || porJuntar.error ? <ErroLeitura erro={v.erroParcial ?? porJuntar.error} /> : null}
+      ) : v.erroParcial || porJuntar.error || tarefas.error ? <ErroLeitura erro={v.erroParcial ?? porJuntar.error ?? tarefas.error} /> : null}
       {isLoading ? <Carregando /> : error ? <ErroLeitura erro={error} /> : (negocios ?? []).length === 0 ? (
         <Vazio
           titulo="Ainda não há leads"
@@ -139,7 +149,7 @@ export function Pipeline() {
                 <div className="flex items-center justify-between gap-2 px-2 pt-1">
                   <div className="min-w-0">
                     <h2 className="text-lg font-semibold leading-tight">{p.nome}</h2>
-                    <p className="truncate text-xs text-muted-foreground">{p.dica}</p>
+                    <p className="truncate text-xs text-muted-foreground">{dica(p)}</p>
                   </div>
                   <span className={cn("grid h-8 min-w-8 place-items-center rounded-full px-2 text-sm font-bold tabular-nums", TOM[TOM_PASSO[p.id]])}>{porPasso.get(p.id)!.length}</span>
                 </div>
@@ -169,7 +179,7 @@ export function Pipeline() {
 function ListaNegocios({ passo, itens, vazio, nomeCliente, podeEditar, seguinte, aviso, medidas, abrir, seguir }: {
   medidas: (n: Negocio) => string; /** Na pesquisa os passos vêm misturados: cada cartão diz o seu. */ passo?: (n: Negocio) => string;
   itens: Negocio[]; vazio: string; nomeCliente: Map<string, string>; podeEditar: boolean;
-  seguinte: (n: Negocio) => Seguinte | null; aviso: (n: Negocio) => ReturnType<typeof avisoDoNegocio>; abrir: (n: Negocio) => void; seguir: (n: Negocio) => void;
+  seguinte: (n: Negocio) => Seguinte | null; aviso: (n: Negocio) => AvisoCartao | null; abrir: (n: Negocio) => void; seguir: (n: Negocio) => void;
 }) {
   if (itens.length === 0) return <p className="px-2 py-6 text-center text-sm text-muted-foreground">{vazio}</p>;
   return (
@@ -186,7 +196,7 @@ function ListaNegocios({ passo, itens, vazio, nomeCliente, podeEditar, seguinte,
               <span className="block break-words text-base font-bold leading-snug">{n.titulo}</span>
               {quem && quem !== n.titulo ? <span className="mt-0.5 block truncate text-sm text-muted-foreground">{quem}</span> : null}
               {medidas(n) || n.tipo_edificio ? <span className="mt-0.5 block text-sm text-muted-foreground">{[n.tipo_edificio ? NOME_TIPO_EDIFICIO[n.tipo_edificio] : "", medidas(n)].filter(Boolean).join(" · ")}</span> : null}
-              {a ? <span className={cn("mt-2 line-clamp-3 w-fit max-w-full break-words rounded-2xl px-2.5 py-1 text-xs font-bold", TOM[a.tom])}>{a.texto}</span> : null}
+              {a ? <span className={cn("mt-2 flex w-fit max-w-full items-center gap-2 rounded-2xl px-2.5 py-1 text-xs font-bold", TOM[a.tom])}>{a.vivo ? <span aria-hidden="true" className="bms-pulsa ml-0.5 h-2.5 w-2.5 shrink-0 rounded-full bg-[hsl(var(--bms-menta-t))]" /> : null}<span className="line-clamp-3 min-w-0 break-words">{a.texto}</span></span> : null}
               <span className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                 <span className="flex gap-1">{n.servicos.map((x) => <ChipServico key={x} servico={x} curto />)}</span>
                 {n.valor_mensal ? <span className="whitespace-nowrap text-sm font-bold tabular-nums">{euros(n.valor_mensal).replace(",00", "")}<span className="font-medium text-muted-foreground"> /mês</span></span> : null}

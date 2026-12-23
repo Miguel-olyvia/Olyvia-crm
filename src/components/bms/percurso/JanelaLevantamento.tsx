@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Check, ClipboardList, Hammer, Sparkles, type LucideIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { mensagemErro, useClientes, useEdificios } from "@/hooks/bms/useBms";
+import { mensagemErro, useAtivos, useClientes, useEdificios } from "@/hooks/bms/useBms";
 import { useAbrirLevantamento, useGravarListaRapida, useMedidas } from "@/hooks/bms/useLevantamentoBms";
 import { siglaDoNome, type Negocio } from "@/lib/bms/tipos";
 import { cn } from "@/lib/utils";
@@ -15,7 +15,7 @@ import { DesenharEdificio, type EstadoDesenho, type ImagensDoCliente } from "../
 import { BotaoLigeiro, BotaoSecundario, Campo, CARTAO, Carregando, ErroLeitura, TOM, type Tom } from "../pecas";
 import { clienteComONome } from "../regrasFluxo";
 import { CamposListaRapida, useListaRapida } from "./CamposListaRapida";
-import { TEXTO_FALTA, equipamentosPreenchidos, areasPreenchidas, oQueFalta, resumoMedidas, validarListaRapida } from "./regrasLevantamento";
+import { TEXTO_FALTA, equipamentosPreenchidos, areasPreenchidas, oQueFalta, postosPreenchidos, resumoMedidas, validarListaRapida } from "./regrasLevantamento";
 
 export function JanelaLevantamento({ negocio: n, fechar, orcamentar }: { negocio: Negocio; fechar: () => void; orcamentar: (edificioId: string) => void }) {
   const [edificioId, setEdificioId] = useState<string | null>(n.edificio_id ?? null), [trocar, setTrocar] = useState(false);
@@ -93,7 +93,7 @@ export function useDesenho(p: { edificioId: string; nome: string; negocioId: str
 function OQueHa({ negocio: n, edificioId, fechar, orcamentar, trocar }: { negocio: Negocio; edificioId: string; fechar: () => void; orcamentar: () => void; trocar: () => void }) {
   const ids = useMemo(() => [edificioId], [edificioId]), medidas = useMedidas(ids), m = medidas.porEdificio.get(edificioId);
   const [lista, setLista] = useState(false), desenho = useDesenho({ edificioId, nome: n.titulo, negocioId: n.id });
-  const falta = oQueFalta(n.servicos, edificioId, m), resumo = m ? resumoMedidas(m) : "";
+  const ativos = useAtivos(edificioId), falta = oQueFalta(n.servicos, edificioId, m), resumo = m ? resumoMedidas({ ...m, postos: ativos.data?.filter((a) => a.tipo === "posto").length }) : "";
   const podeTrocar = n.fase === "lead" || n.fase === "qualificacao" || n.fase === "orcamento";
   // o edifício foi apagado entretanto: escolhe-se outro
   if (medidas.lidas && !m) return <JanelaForm semGravar titulo="O que há no edifício?" etiqueta={n.titulo} erro={null} aGravar={false} fechar={fechar} aoSubmeter={() => undefined}><p role="alert" className={cn("rounded-3xl px-5 py-4 text-sm font-semibold", TOM.aviso)}>O edifício deste negócio já não existe.</p><BotaoSecundario type="button" onClick={trocar}>Escolher outro edifício</BotaoSecundario></JanelaForm>;
@@ -113,7 +113,7 @@ function OQueHa({ negocio: n, edificioId, fechar, orcamentar, trocar }: { negoci
           {desenho.fita}
           <div className="grid gap-3 sm:grid-cols-2">
             {desenho.fita ? null : <Caminho Icone={Sparkles} tom="lilas" titulo={m?.doDesenho ? "Refazer o 3D" : "Criar o 3D"} texto="Com um vídeo, fotografias ou a planta." onClick={desenho.abrir} />}
-            <Caminho Icone={ClipboardList} tom="pessego" titulo="Lista rápida" texto="Escrever as áreas e os equipamentos." onClick={() => setLista(true)} />
+            <Caminho Icone={ClipboardList} tom="pessego" titulo="Lista rápida" texto="Áreas, equipamentos e postos de front desk." onClick={() => setLista(true)} />
           </div>
           {/* com um desenho a meio, mudar de página perdia-o */}
           {desenho.fita ? null : <BotaoSecundario asChild className="w-full"><Link to={`/bmg/edificios/${edificioId}`}><Hammer className="h-4 w-4" aria-hidden="true" />Abrir o edifício e construir à mão</Link></BotaoSecundario>}
@@ -135,11 +135,11 @@ export function Caminho({ Icone, tom, titulo, texto, onClick }: { Icone: LucideI
 }
 
 function ListaRapida({ negocio: n, edificioId, doDesenho, voltar, extra }: { negocio: Negocio; edificioId: string; doDesenho: boolean; voltar: () => void; extra: ReactNode }) {
-  const gravar = useGravarListaRapida(), lista = useListaRapida(), { areas, equips } = lista, [erro, setErro] = useState<string | null>(null);
+  const gravar = useGravarListaRapida(), lista = useListaRapida(), { areas, equips, postos } = lista, [erro, setErro] = useState<string | null>(null);
   function submeter() {
-    const problema = validarListaRapida(areas, equips);
+    const problema = validarListaRapida(areas, equips, postos);
     setErro(problema);
-    if (!problema) gravar.mutate({ negocioId: n.id, edificioId, areas: areasPreenchidas(areas), equipamentos: equipamentosPreenchidos(equips) }, { onSuccess: voltar, onError: (e) => setErro(mensagemErro(e)) });
+    if (!problema) gravar.mutate({ negocioId: n.id, edificioId, areas: areasPreenchidas(areas), equipamentos: equipamentosPreenchidos(equips), postos: postosPreenchidos(postos) }, { onSuccess: voltar, onError: (e) => setErro(mensagemErro(e)) });
   }
   return (
     <JanelaForm larga titulo="Lista rápida" etiqueta={n.titulo} descricao="Chega um número aproximado. Afina-se depois no 3D." erro={erro} aGravar={gravar.isPending} aoSubmeter={submeter} fechar={voltar} gravarRotulo="Guardar">
