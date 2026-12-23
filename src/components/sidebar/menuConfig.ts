@@ -284,6 +284,15 @@ export const topLevelItems: TopLevelItem[] = [
     permissions: [],
   },
   {
+    // Ponto (23/12): cada colaborador das quatro empresas marca a entrada e a saída, com o sítio onde está.
+    id: "bmg-ponto",
+    modulo: "bmg_rh",
+    to: "/bmg/ponto",
+    icon: Clock,
+    labelKey: "sidebar.bmgPonto",
+    permissions: [],
+  },
+  {
     // Pulse (secção 11.2): o ecrã do técnico, com check-in pela localização. Os técnicos são das subempresas.
     id: "bmg-pulse",
     modulo: "bmg_edificios_trabalho",

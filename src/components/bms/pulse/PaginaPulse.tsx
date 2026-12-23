@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router-dom";
 import { ArrowLeft, ChevronRight } from "lucide-react";
 import { useTecnicosBeta } from "@/hooks/bms/useOperacao";
 import { Cabecalho, Carregando, ErroLeitura, Etiqueta, Vazio } from "../pecas";
+import { FaixaPonto } from "../ponto/PontoNoSitio";
 import { Pulse } from "./Pulse";
 
 export function PaginaPulse() {
@@ -40,6 +41,7 @@ export function PaginaPulse() {
             Está a ver o ecrã de {tecnicos?.find((t) => t.pessoa_id === tec)?.nome ?? "este técnico"}, tal como aparece no telemóvel. O que fizer aqui fica registado em nome de {tecnicos?.find((t) => t.pessoa_id === tec)?.nome ?? "este técnico"}.
           </p>
         ) : null}
+        {!outro && !params.get("tarefa") ? <div className="mx-auto max-w-md px-4 pt-4"><FaixaPonto /></div> : null}
         <Pulse pessoaId={pessoaId} />
       </div>
     );

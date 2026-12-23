@@ -22,6 +22,7 @@ import { PedidosAbertos } from "../pedidos/PedidosAbertos";
 import { AcoesVenda, abrirSeguinte, type Aberto } from "../percurso/AcoesVenda";
 import { ICONE_SEGUINTE, TOM_PASSO } from "../percurso/iconesVenda";
 import { BotaoLigeiro, BotaoPrincipal, CARTAO, Cabecalho, Carregando, ErroLeitura, Pastilhas, TOM, ordem } from "../pecas";
+import { CartaoPonto } from "../ponto/PontoNoSitio";
 import { dinheiro } from "../percurso/regrasPercurso";
 import { PASSOS_A_MAO, PASSOS_VENDA } from "../regrasFluxo";
 import { PainelTarefa } from "../tarefas/PainelTarefa";
@@ -115,6 +116,7 @@ function Hoje() {
         </section>
         <aside className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-1">
           <CartaoPipeline v={v} />
+          <CartaoPonto />
           <CartaoTerreno tarefas={tarefas} agora={agora} aLer={proximas.isLoading || antigas.isLoading || aDecorrer.isLoading} erro={proximas.error ?? antigas.error ?? aDecorrer.error} />
           <CartaoEstrelas nomeEdificio={nomeEdificio} abrir={setTarefa} />
         </aside>

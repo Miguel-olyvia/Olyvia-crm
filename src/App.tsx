@@ -515,6 +515,10 @@ const App = () => (
                         {/* 18/12: Agenda por técnico e por dia (secções 4.3 e 11.1); as subempresas só veem. */}
                         <Route path="/bmg/agenda" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]}><Bms key="agenda" ecra="agenda" /></ProtectedRoute>} />
                       </Route>
+                      <Route element={<GuardaModuloBmg modulo="bmg_rh"><Outlet /></GuardaModuloBmg>}>
+                        {/* 23/12: Ponto. Cada colaborador marca o seu; quem vê a equipa decide-se na base (hr.assiduidade.view). */}
+                        <Route path="/bmg/ponto" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view", "hr.assiduidade.picar"]}><Bms key="ponto" ecra="ponto" /></ProtectedRoute>} />
+                      </Route>
                       <Route element={<GuardaModuloBmg modulo="bmg_overview"><Outlet /></GuardaModuloBmg>}>
                         {/* 18/12: Overview (secção 11.4): o ecrã de cada técnico, o que faz agora e onde fez check-in. */}
                         <Route path="/bmg/overview" element={<ProtectedRoute permissions={["bmg.edificios.ver", "hr.pessoas.view", "pessoas.view"]}><Bms key="overview" ecra="overview" /></ProtectedRoute>} />
