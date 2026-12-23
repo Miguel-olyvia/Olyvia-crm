@@ -8,7 +8,7 @@
 // próprio no telemóvel, ações rápidas com «Como correu?». A leitura (usePessoasBmg) e as escritas (escritaPessoas) são as mesmas.
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
-import { CalendarClock, ListTodo, Plus, RefreshCw, Snowflake, TriangleAlert, Upload, Users, CalendarDays } from "lucide-react";
+import { CalendarClock, CopyCheck, ListTodo, Plus, RefreshCw, Snowflake, TriangleAlert, Upload, Users, CalendarDays } from "lucide-react";
 import { mensagemBmg } from "@/hooks/bmg/rpcBmg";
 import { useOrgAtiva } from "@/hooks/bmg/escritaBmg";
 import { useConvidarPortal } from "@/hooks/bmg/usePortalGestao";
@@ -19,9 +19,11 @@ import { Cabecalho, Carregando, EmPreparacao, KpiRico, LinhaHoje, PERM_BMG, Segm
 import { contarPapeis, eventosPublicacao, mapaDecisao, type PessoaBmg, type Rotas } from "./pessoasBmg";
 import { DialogoLigacao, DialogoPessoa, DialogoRegistar, type AlvoLigacao, type InicialRegistar } from "./DialogosPessoa";
 import { DialogoImportar } from "./DialogoImportar";
+import { DialogoDuplicados } from "./DialogoDuplicados";
+import { textoAviso } from "./duplicados";
 import { DialogoConvidarPortal } from "./ConvidarPortal";
 import { diaLisboa, useApagarPessoa, useDesligarPessoa, usePermLigar } from "./escritaPessoas";
-import { PERM_COMERCIAL, usePessoasBmg, usePublicacoes } from "./usePessoasBmg";
+import { PERM_COMERCIAL, useDuplicados, usePessoasBmg, usePublicacoes } from "./usePessoasBmg";
 import {
   FILTROS_VAZIOS, PARAM, apagarVista, armazem, chaveVistas, comoGrupo, comoVista, filaContactar, filtrar, filtrosDoUrl, filtrosParaUrl,
   guardarUltimaVista, guardarVista, lerUltimaVista, lerVistas, nFiltros, opcoesFiltros, passaFiltros, passoDe, temperatura, totalFila, vistaPorOmissao,
@@ -50,6 +52,7 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
   const rotasEdificios = moduloEdificios && tem(PERM_BMG.edificiosVer);
   const rotasBase = useMemo<Rotas>(() => ({ leads: rotasLeads, edificios: rotasEdificios }), [rotasLeads, rotasEdificios]);
   const dados = usePessoasBmg(rotasBase, agora);
+  const duplicados = useDuplicados(dados.pessoas, dados.podeEditar);
   const org = useOrgAtiva();
   const utilizador = useUtilizadorId();
   const largo = useLargo();
@@ -80,6 +83,7 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
     | { t: "ligacao"; pessoa: PessoaBmg; alvo: AlvoLigacao | null; titulo?: string }
     | { t: "registar"; pessoa: PessoaBmg; inicial?: InicialRegistar }
     | { t: "importar" }
+    | { t: "duplicados" }
     | { t: "portal"; pessoa: PessoaBmg }
     | null
   >(null);
@@ -152,6 +156,13 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
     escolher(id);
     return true;
   };
+  // juntar duas pessoas: se a ficha aberta (no URL) for a da que saiu, passa para a que ficou
+  const [juntadas, setJuntadas] = useState<Readonly<Record<string, string>>>({});
+  const ficou = sel ? juntadas[sel] : undefined;
+  useEffect(() => {
+    if (ficou) mudarUrl((n) => n.set(PARAM.pessoa, ficou));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ficou]);
   const voltar = () => {
     if ((local.state as { pessoasBmg?: boolean } | null)?.pessoasBmg) navegar(-1);
     else mudarUrl((n) => n.delete(PARAM.pessoa));
@@ -402,6 +413,16 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
               {vista === "contactar" ? <LinhaHoje quente={filaToda.atraso.length > 0} className="!m-0">{linhaHoje}</LinhaHoje> : null}
             </div>
 
+            {duplicados.pares.length ? (
+              <p className="flex flex-wrap items-center gap-x-2.5 text-[13px] text-muted-foreground" data-testid="aviso-duplicados">
+                <CopyCheck className="h-4 w-4 shrink-0" aria-hidden="true" />{textoAviso(duplicados.pares.length)}
+                <button type="button" onClick={() => setDialogo({ t: "duplicados" })}
+                  className="inline-flex min-h-11 items-center rounded-lg px-1.5 font-semibold text-primary underline-offset-2 hover:underline">
+                  Rever{" "}<span className="sr-only">os possíveis duplicados</span>
+                </button>
+              </p>
+            ) : null}
+
             {vista === "contactar" ? (
               <section aria-label="A contactar" className="bmg-kpis">
                 <KpiRico rotulo="Em atraso" valor={fila.atraso.length} icone={TriangleAlert} tom={fila.atraso.length ? "alerta" : undefined}
@@ -447,6 +468,10 @@ export function PessoasBmgPagina({ modulos }: { modulos: MapaModulos }) {
       ) : null}
       {dialogo?.t === "ligacao" ? <DialogoLigacao pessoa={dialogo.pessoa} alvo={dialogo.alvo} titulo={dialogo.titulo} aoFechar={() => setDialogo(null)} /> : null}
       {dialogo?.t === "importar" && org ? <DialogoImportar org={org} aoFechar={() => setDialogo(null)} /> : null}
+      {dialogo?.t === "duplicados" ? (
+        <DialogoDuplicados pares={duplicados.pares} haMais={duplicados.haMais} portalLido={dados.fontes.portal} aoFechar={() => setDialogo(null)}
+          aoJuntar={(fica, sai) => setJuntadas((j) => ({ ...j, [sai]: fica }))} />
+      ) : null}
       {dialogo?.t === "portal" ? <DialogoConvidarPortal pessoa={dialogo.pessoa} aoFechar={() => setDialogo(null)} /> : null}
       {dialogo?.t === "registar" ? (
         <DialogoRegistar pessoa={dialogo.pessoa} inicial={dialogo.inicial} aoFechar={() => setDialogo(null)}

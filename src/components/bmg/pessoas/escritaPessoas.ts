@@ -11,6 +11,7 @@ import type { EdificioCarteira } from "@/hooks/bmg/tipos";
 import type { LeadsLidas } from "@/hooks/bmg/tiposF2";
 import { PERM_BMG } from "../pecas";
 import type { CanalRegisto, Influencia, Papel, PessoaBmg } from "./pessoasBmg";
+import { chavePar, type DuplicadosLidos, type JuntarPessoas, type ParLido, type ResultadoJuntar } from "./duplicados";
 
 /** A permissão das Leads de edifícios (bmg_ler_leads exige-a). */
 export const PERM_COMERCIAL = "bmg.comercial.ver";
@@ -89,7 +90,7 @@ export function mensagemPessoa(e: unknown): string {
 
 /* ------------------------------------------------------------------ escritas ------------------------------------------------------------------ */
 
-function useEscritaPessoas<V, R>(chamar: (v: V) => Promise<R>, ok: (r: R, v: V) => string | null) {
+function useEscritaPessoas<V, R>(chamar: (v: V) => Promise<R>, ok: (r: R, v: V) => string | null, comDuplicados = false) {
   const qc = useQueryClient();
   const org = useOrgAtiva();
   return useMutation<R, unknown, V>({
@@ -99,7 +100,11 @@ function useEscritaPessoas<V, R>(chamar: (v: V) => Promise<R>, ok: (r: R, v: V) 
       if (t) toast({ title: "Pessoas", description: t });
     },
     // também depois de um erro: um desligar em dois passos pode ter feito o primeiro
-    onSettled: () => invalidarBmg(qc, org),
+    onSettled: async () => {
+      await invalidarBmg(qc, org);
+      // a janela dos duplicados só passa ao par seguinte com os pares novos já lidos
+      if (comDuplicados) await qc.refetchQueries({ queryKey: chaveDuplicados(org) }, { cancelRefetch: false });
+    },
   });
 }
 
@@ -143,6 +148,40 @@ export const useRegistarContacto = () =>
 
 export const useApagarPessoa = () =>
   useEscritaPessoas((id: string) => rpcBmg<{ ok: boolean }>("bmg_apagar_pessoa", { p_id: id }), () => "Pessoa apagada.");
+
+/* ------------------------------------------------------------------ duplicados ------------------------------------------------------------------ */
+
+/**
+ * Fora da raiz «bmg» de propósito: quem escreve espera por tudo o que invalidarBmg volta a ler, e esta leitura (compara todas as
+ * pessoas entre si) não pode atrasar nem fazer falhar as outras escritas. Volta a ler-se quando as pessoas mudam (useDuplicados).
+ */
+export const chaveDuplicados = (org: string | null | undefined) => ["bmg-duplicados", org ?? null] as const;
+
+/** Tira já da leitura os pares tratados (se a leitura seguinte falhar, não voltam a ser sugeridos). */
+function useTirarPares() {
+  const qc = useQueryClient();
+  const org = useOrgAtiva();
+  return (tratado: (p: ParLido) => boolean) =>
+    qc.setQueryData<DuplicadosLidos>(chaveDuplicados(org), (d) => (d ? { ...d, pares: (d.pares ?? []).filter((p) => !tratado(p)) } : d));
+}
+
+/** `aoJuntar` corre assim que o servidor confirma, antes de as pessoas voltarem a ler. */
+export function useJuntarPessoas(aoJuntar: (fica: string, sai: string) => void) {
+  const tirar = useTirarPares();
+  return useEscritaPessoas((p: JuntarPessoas) => rpcBmg<ResultadoJuntar>("bmg_juntar_pessoas", { p_dados: p }), (_r, v) => {
+    aoJuntar(v.fica_id, v.sai_id);
+    tirar((p) => p.a === v.sai_id || p.b === v.sai_id);
+    return "Pessoas juntadas.";
+  }, true);
+}
+
+export function useMarcarDistintas() {
+  const tirar = useTirarPares();
+  return useEscritaPessoas((p: { p_a: string; p_b: string }) => rpcBmg<{ ok: boolean }>("bmg_marcar_pessoas_distintas", p), (_r, v) => {
+    tirar((p) => chavePar(p.a, p.b) === chavePar(v.p_a, v.p_b));
+    return "Ficam como pessoas diferentes.";
+  }, true);
+}
 
 /* ------------------------------------------------------------------ alvos para ligar ------------------------------------------------------------------ */
 

@@ -3,16 +3,17 @@
 // linha do tempo, as entidades, o último contacto, o portal e as permissões de cada fonte. Só se pede a quem tem pelo menos uma das
 // permissões das fontes. Sem toast: BMG002 é «sem acesso»; a função ainda não existir na base é «em preparação»; qualquer outro
 // erro (timeout, BMG003…) é «não foi possível ler», com «Tentar de novo».
-import { useMemo } from "react";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef } from "react";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useOrgAtiva } from "@/hooks/bmg/escritaBmg";
-import { chaveBmg, codigoBmg, emPreparacao, opcoesLeitura, rpcBmg } from "@/hooks/bmg/rpcBmg";
+import { LIMITE_RPC, chaveBmg, codigoBmg, emPreparacao, opcoesLeitura, rpcBmg } from "@/hooks/bmg/rpcBmg";
 import type { PropostaNoPortal, PublicacaoProposta } from "@/hooks/bmg/tiposF2d";
 import { PERM_BMG } from "../pecas";
 import { adaptarPessoas, leadsDasPessoas, type LeadMapa, type PessoaBmg, type PessoasLidas, type Rotas } from "./pessoasBmg";
 
-import { PERM_COMERCIAL } from "./escritaPessoas";
+import { PERM_COMERCIAL, chaveDuplicados } from "./escritaPessoas";
+import { cruzarPares, type DuplicadosLidos, type Par } from "./duplicados";
 
 export { PERM_COMERCIAL };
 
@@ -77,6 +78,31 @@ export function usePessoasBmg(rotas: Rotas, agora: Date): PessoasBmgLidas {
     recarregar: () => { void q.refetch(); },
     podeEditar: !!perms?.editar,
   };
+}
+
+/**
+ * Os possíveis duplicados (bmg_ler_duplicados), já cruzados com as pessoas lidas. Só se pedem a quem pode editar; se a leitura falhar
+ * ou a função ainda não existir na base, não há pares (o aviso não aparece) e o resto da página não dá por isso.
+ */
+export function useDuplicados(pessoas: readonly PessoaBmg[], ativo: boolean): { pares: Par[]; haMais: boolean } {
+  const org = useOrgAtiva();
+  const qc = useQueryClient();
+  const pedir = !!org && ativo;
+  const { data } = useQuery({
+    queryKey: chaveDuplicados(org), enabled: pedir, ...opcoesLeitura, retry: false,
+    queryFn: () => rpcBmg<DuplicadosLidos | null>("bmg_ler_duplicados", { p_org: org }).then((d) => d ?? { total: 0, pares: [] }),
+  });
+  // as pessoas mudaram (qualquer escrita, aqui ou noutro ecrã): os pares voltam a ler, sem ninguém esperar por eles
+  const antes = useRef(pessoas);
+  useEffect(() => {
+    if (antes.current === pessoas) return;
+    antes.current = pessoas;
+    if (pedir) void qc.invalidateQueries({ queryKey: chaveDuplicados(org) }, { cancelRefetch: false });
+  }, [pessoas, pedir, org, qc]);
+  const lidos = pedir ? data?.pares : undefined;
+  const pares = useMemo(() => cruzarPares(lidos ?? [], pessoas), [lidos, pessoas]);
+  // a base manda no máximo 200 pares de cada vez
+  return { pares, haMais: (lidos?.length ?? 0) >= LIMITE_RPC && Number(data?.total) > LIMITE_RPC };
 }
 
 /** As publicações da proposta no portal das leads indicadas (só as com proposta apresentada); mesma chave que usePropostaPortal. */

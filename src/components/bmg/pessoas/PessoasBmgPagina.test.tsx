@@ -86,8 +86,8 @@ describe("Pessoas BMG: ecrã", () => {
       "Decisores", "Administradores", "Gestores de contrato", "Condóminos", "Porteiros e concierge", "Outros contactos",
     ]);
     expect(nomesLista()).toEqual(["Ana Sobral", "Manuel Rocha", "Paulo Matias", "Teresa Almeida"]);
-    // tudo numa leitura: nada das leituras antigas (uma por lead e por edifício) nem o aviso do limite de 100
-    expect(est.chamadas.filter((c) => c !== "bmg_ler_proposta_portal")).toEqual(["bmg_ler_pessoas"]);
+    // tudo numa leitura (mais a dos duplicados): nada das leituras antigas (uma por lead e por edifício) nem o aviso do limite de 100
+    expect(est.chamadas.filter((c) => c !== "bmg_ler_proposta_portal")).toEqual(["bmg_ler_pessoas", "bmg_ler_duplicados"]);
     expect(screen.queryByText(/mais recentes/)).toBeNull();
     // «Importar contactos» ao lado de «+ Nova pessoa» (com permissoes.editar), como na maquete
     expect(screen.getByRole("button", { name: /Importar contactos/ })).toBeTruthy();

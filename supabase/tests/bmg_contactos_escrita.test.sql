@@ -103,7 +103,8 @@ BEGIN
   PERFORM pg_temp.ver('0b códigos BMG17x não usados por outras funções', '0',
     (SELECT count(*) FROM pg_proc WHERE prosrc ~ 'BMG17[0-5]' AND proname NOT IN
        ('bmg_guardar_pessoa', 'bmg_ligar_pessoa', 'bmg_desligar_pessoa', 'bmg_registar_contacto', 'bmg_apagar_pessoa',
-        'bmg_contacto_ligar_manual', 'bmg_contacto_alvo'))::text);
+        'bmg_contacto_ligar_manual', 'bmg_contacto_alvo', 'bmg_importar_pessoas', 'bmg_convidar_pessoa_portal',
+        'bmg_juntar_pessoas', 'bmg_marcar_pessoas_distintas'))::text);
 
   -- ======================================================================================== 1. bmg_guardar_pessoa
   w := pg_temp.como(v_u, format('SELECT public.bmg_guardar_pessoa(%L::jsonb)::text', jsonb_build_object(
