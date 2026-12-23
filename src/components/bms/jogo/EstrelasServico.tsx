@@ -1,6 +1,7 @@
 // BMLar Beta (18/12/2026): as estrelas do serviço (especificação, secção 20.5 G). Junto de uma tarefa concluída, o cliente PODE dar
-// 1 a 5 estrelas com um toque. Nunca se pede: sem janelas, sem confirmação, sem avisos por cima. Mostra a que já foi dada; tocar
-// noutra muda-a. Sem a tabela na base (migração 20270168300000 por correr) não aparece nada. Nunca há estrelas por técnico.
+// 1 a 5 estrelas com um toque: sem janelas, sem confirmação, sem avisos por cima. Mostra a que já foi dada; tocar noutra muda-a.
+// Sem a tabela na base (migração 20270168300000 por correr) não aparece nada. 23/12/2026: o portal passou a perguntar «Como correu?»
+// num cartão (portal/ComoCorreu.tsx) e a BMG Services vê a média de cada técnico; o cliente nunca vê nomes.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Star } from "lucide-react";
 import { useEscopoBms } from "@/hooks/bms/useBms";
@@ -10,7 +11,7 @@ import { EstrelasFixas } from "./saudePecas";
 
 const NOMES = ["Mau", "Fraco", "Razoável", "Bom", "Excelente"] as const;
 
-export function EstrelasServico({ tarefaId, edificioId, leitura = false }: { tarefaId: string; edificioId: string; leitura?: boolean }): JSX.Element | null {
+export function EstrelasServico({ tarefaId, edificioId, leitura = false, grande = false, aoTocar, aoDar }: { tarefaId: string; edificioId: string; leitura?: boolean; grande?: boolean; /** No toque, antes de guardar. */ aoTocar?: () => void; /** Depois de ficarem guardadas. */ aoDar?: (n: number) => void }): JSX.Element | null {
   const { ehMae } = useEscopoBms();
   const { porTarefa, semTabela, isLoading, error } = useAvaliacoes(edificioId);
   const avaliar = useAvaliarTarefa();
@@ -39,12 +40,14 @@ export function EstrelasServico({ tarefaId, edificioId, leitura = false }: { tar
 
   const dar = (n: number) => {
     if (avaliar.isPending || n === valor) return;
+    aoTocar?.();
     setEscolhida(n);
     setEstado(null);
     avaliar.mutate(
-      { tarefaId, estrelas: n },
+      // o comentário que já lá estava segue junto: no portal, sem ele, apagava-se
+      { tarefaId, estrelas: n, comentario: porTarefa[tarefaId]?.comentario ?? undefined },
       {
-        onSuccess: () => setEstado({ tipo: "ok", texto: "Obrigado." }),
+        onSuccess: () => { setEstado({ tipo: "ok", texto: "Obrigado." }); aoDar?.(n); },
         onError: (e) => {
           setEscolhida(null);
           setEstado({ tipo: "erro", texto: mensagemErroAvaliacao(e) });
@@ -69,7 +72,7 @@ export function EstrelasServico({ tarefaId, edificioId, leitura = false }: { tar
         ref={grupo}
         role="radiogroup"
         aria-label={valor ? `A sua avaliação: ${valor} de 5. Toque para mudar.` : "Avaliar este serviço (opcional)"}
-        className="-ml-2.5 flex"
+        className={cn("flex", !grande && "-ml-2.5")}
         onPointerLeave={() => setSobre(null)}
       >
         {[1, 2, 3, 4, 5].map((n) => (
@@ -88,12 +91,12 @@ export function EstrelasServico({ tarefaId, edificioId, leitura = false }: { tar
             onPointerEnter={(e) => { if (e.pointerType === "mouse") setSobre(n); }}
             onFocus={() => setSobre(n)}
             onBlur={() => setSobre(null)}
-            className={cn("inline-flex h-11 w-11 items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", avaliar.isPending && "cursor-wait")}
+            className={cn("inline-flex items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", grande ? "h-12 w-12 sm:h-14 sm:w-14" : "h-11 w-11", avaliar.isPending && "cursor-wait")}
           >
             <Star
               aria-hidden="true"
               className={cn(
-                "h-5 w-5 motion-safe:transition-transform",
+                "motion-safe:transition-transform", grande ? "h-8 w-8 sm:h-9 sm:w-9" : "h-5 w-5",
                 n <= mostrar ? "fill-primary text-primary" : "fill-transparent text-muted-foreground",
                 sobre === n && "motion-safe:scale-110",
               )}

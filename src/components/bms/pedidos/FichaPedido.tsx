@@ -72,15 +72,15 @@ function FichaPedido({ pedido, contexto, aoCriarTarefa }: { pedido: Pedido; cont
       : null;
     setErro(problema);
     if (problema) return;
-    seguir.mutate(
+    // pela promessa e não pelo `onSuccess` do mutate: quando isto acaba, o pedido já mudou de estado e esta ficha já saiu do ecrã
+    void seguir.mutateAsync(
       {
         pedidoId: pedido.id, de: pedido.estado,
         caminho: semEnviar ? opcao.caminho.filter((e) => e !== "proposta_enviada") : opcao.caminho,
         valor: lerValorEuros(valor) ?? undefined, destino, motivo: motivo.trim(),
         tarefa: comTarefa ? { inicio: inicioIso(quando.dia, quando.hora)!, duracaoMin: Number(duracao) } : undefined,
       },
-      { onSuccess: (tarefaId) => { if (tarefaId) aoCriarTarefa(tarefaId); } },
-    );
+    ).then((tarefaId) => { if (tarefaId) aoCriarTarefa(tarefaId); }, () => { /* o erro já aparece no aviso da própria escrita */ });
   }
 
   return (

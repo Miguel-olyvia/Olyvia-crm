@@ -17,6 +17,7 @@ import { dataPorExtenso } from "../contratos/regrasContratos";
 import { dinheiro, etapaDoPercurso, percursoAberto } from "../percurso/regrasPercurso";
 import { diaLisboa } from "../tarefas/regrasTarefas";
 import { alertasDoCliente, porResponder, type Alerta } from "./regrasAlertas";
+import { ComoCorreu } from "./ComoCorreu";
 import { ListaAlertas } from "./SeparadorAlertas";
 import { SeparadorDocumentos } from "./SeparadorDocumentos";
 import { DialogoAvaria, DialogoPedidoPortal } from "./DialogosPortal";
@@ -137,6 +138,8 @@ export function Portal({ cliente }: { cliente: ClientePortal }) {
           <ArrowRight className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />
         </button>
       ))}
+
+      {(endereco.separador === "edificios" && !endereco.edificioId) || endereco.separador === "alertas" ? <ComoCorreu clienteId={cliente.id} edificios={edificios.data ?? []} /> : null}
 
       <Tabs value={endereco.separador} onValueChange={(v) => endereco.irParaSeparador(lerSeparador(v))}>
         <Separadores valor={endereco.separador} itens={separadores.map((x) => ({ v: x.id, t: x.id === "alertas" && pedem ? <>{x.nome}<span className="ml-1.5 inline-grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1.5 text-xs font-bold tabular-nums text-destructive-foreground">{pedem}<span className="sr-only"> à sua espera</span></span></> : x.nome }))} />

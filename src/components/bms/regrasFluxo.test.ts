@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FASES, type FaseNegocio, type Negocio } from "@/lib/bms/tipos";
-import { PASSOS_VENDA, arranqueDoCliente, avisoDoNegocio, clienteComONome, clienteEspera, faseAoMudarPara, ordenarPorUrgencia, passoDaFase, porPiso, seguinteDoNegocio, type SituacaoResumo } from "./regrasFluxo";
+import { PASSOS_VENDA, arranqueDoCliente, avisoDoNegocio, clienteComONome, clienteEspera, diaDeLembrar, faseAoMudarPara, haDias, ordenarPorUrgencia, passoDaFase, porPiso, seguinteDoNegocio, type SituacaoResumo } from "./regrasFluxo";
 
 describe("os seis passos do Pipeline", () => {
   it("cobrem todas as fases da base, cada uma uma só vez", () => {
@@ -19,7 +19,7 @@ const HOJE = "2026-12-22";
 const sit = (x: Partial<SituacaoResumo>): SituacaoResumo => ({ proposta: "enviada", validade: "2027-01-20", motivoRecusa: null, contrato: null, fatura: null, ...x });
 
 describe("o passo seguinte de um negócio", () => {
-  const s = (fase: FaseNegocio, x?: SituacaoResumo, cliente_id: string | null = "c1") => seguinteDoNegocio({ fase, cliente_id }, x, HOJE)?.tipo;
+  const s = (fase: FaseNegocio, x?: SituacaoResumo, cliente_id: string | null = "c1") => seguinteDoNegocio({ fase, cliente_id, proximo_contacto: null }, x, HOJE)?.tipo;
   it("vai da chamada ao serviço, uma coisa de cada vez", () => {
     expect(s("lead")).toBe("ligar");
     expect(s("orcamento")).toBe("orcamento");
@@ -95,4 +95,33 @@ describe("os ativos por piso", () => {
     expect(g.map((x) => x.nome)).toEqual(["Piso -1", "Rés do chão", "Piso 2", "Piso 10", "Cobertura", "Sem piso"]);
     expect(g[1]!.ativos).toHaveLength(2);
   });
+});
+
+describe("lembrar o cliente que não responde", () => {
+  // enviada quarta-feira, 16 de dezembro: três dias úteis depois é segunda, 21
+  const n = (x: { fase?: FaseNegocio; proximo_contacto?: string | null } = {}) => ({ fase: "proposta" as FaseNegocio, cliente_id: "c1", proximo_contacto: null, ...x });
+  const parada = sit({ desde: "2026-12-16T10:00:00Z" });
+  it("três dias úteis depois do envio", () => {
+    expect(diaDeLembrar(n(), parada)).toBe("2026-12-21");
+    expect(seguinteDoNegocio(n(), parada, "2026-12-20")?.tipo).toBe("partilhar");
+    expect(seguinteDoNegocio(n(), parada, HOJE)).toEqual({ tipo: "lembrar", rotulo: "Lembrar" });
+    expect(avisoDoNegocio(n(), parada, HOJE, (d) => d)).toMatchObject({ texto: "Sem resposta há 6 dias", urgente: true });
+  });
+  it("depois de lembrar, cala-se até ao dia marcado; um dia antigo não adianta o primeiro", () => {
+    expect(seguinteDoNegocio(n({ proximo_contacto: "2026-12-28" }), parada, HOJE)?.tipo).toBe("partilhar");
+    expect(diaDeLembrar(n({ proximo_contacto: "2026-12-10" }), parada)).toBe("2026-12-21");
+  });
+  it("aceite e por assinar, conta desde o dia em que aceitou", () => {
+    const s = sit({ proposta: "aceite", contrato: "por_assinar", desde: "2026-12-16T10:00:00Z" });
+    expect(seguinteDoNegocio(n({ fase: "contrato" }), s, HOJE)?.tipo).toBe("lembrar");
+    expect(avisoDoNegocio(n({ fase: "contrato" }), s, HOJE, (d) => d)).toMatchObject({ texto: "Aceitou há 6 dias. Falta assinar", urgente: true });
+  });
+  it("não se lembra o que passou do prazo, o que já teve resposta, nem quem não tem a ligação", () => {
+    expect(seguinteDoNegocio(n(), sit({ ...parada, validade: "2026-12-20" }), HOJE)?.tipo).toBe("orcamento");
+    expect(diaDeLembrar(n(), sit({ ...parada, proposta: "ajuste" }))).toBeNull();
+    const sem = sit({ ...parada, comLigacao: false });
+    expect(seguinteDoNegocio(n(), sem, HOJE)?.tipo).toBe("partilhar");
+    expect(avisoDoNegocio(n(), sem, HOJE, (d) => d)).toMatchObject({ texto: "O cliente ainda não tem a ligação", urgente: true });
+  });
+  it("diz há quantos dias", () => expect(["2026-12-22T09:00:00Z", "2026-12-21T23:30:00Z", "2026-12-19T09:00:00Z"].map((d) => haDias(d, HOJE))).toEqual(["desde hoje", "há 1 dia", "há 3 dias"]));
 });

@@ -11,16 +11,19 @@ export interface FiltroPedidos {
   clienteId?: string;
   /** Só os que ainda não estão fechados (nem recusados nem com tarefa criada). */
   abertos?: boolean;
+  /** De quanto em quanto tempo se volta a ler sozinho. */
+  refazerMs?: number;
 }
 
 /** O máximo de pedidos que a consulta traz. */
 export const LIMITE_PEDIDOS = 1000;
 
-export function usePedidos({ clienteId, abertos }: FiltroPedidos = {}) {
+export function usePedidos({ clienteId, abertos, refazerMs }: FiltroPedidos = {}) {
   const { org, ehMae, pronto } = useEscopoBms();
   return useQuery({
     queryKey: [CHAVE_BMS, org, "pedidos", clienteId ?? null, abertos ?? false],
     enabled: pronto && ehMae,
+    refetchInterval: refazerMs,
     queryFn: () => {
       let q = dbBms.from("bmg_beta_pedidos").select("*").is("deleted_at", null).eq("organization_id", org);
       if (clienteId) q = q.eq("cliente_id", clienteId);

@@ -10,8 +10,8 @@ describe("destinoInicioBeta", () => {
   it("as empresas BMG do Rafael (bmg_edificios, sem os módulos novos) ficam no «Hoje»", () => {
     expect(destinoInicioBeta({ bmg_edificios: true, crm: false })).toBeNull();
   });
-  it("a BMG Services Beta abre nos Pedidos", () => {
-    expect(destinoInicioBeta({ bmg_overview: true, bmg_crm: true, bmg_tecnicos: true })).toBe("/bmg/pedidos");
+  it("a BMG Services Beta abre no «Hoje» dela", () => {
+    expect(destinoInicioBeta({ bmg_overview: true, bmg_crm: true, bmg_tecnicos: true })).toBe("/home");
   });
   it("uma subempresa Beta abre na Agenda", () => {
     expect(destinoInicioBeta({ bmg_overview: true, bmg_crm: false, bmg_tecnicos: true, bmg_edificios_trabalho: true })).toBe("/bmg/agenda");
