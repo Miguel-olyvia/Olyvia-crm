@@ -112,6 +112,8 @@ export type DadosOcorrencia = Partial<{
   edificio_id: string; organization_id: string; titulo: string; descricao: string | null; tipo: TipoOcorrencia; prioridade: Prioridade;
   origem: OrigemOcorrencia; espaco_id: string | null; equipamento_id: string | null; responsavel_pessoa_id: string | null;
   sla_horas: number | null; fora_contrato: boolean; orcamento_extra: number | null;
+  /** 23/12: quando se vai lá (dia e hora) e quanto demora. A hora só vale com a duração. */
+  data_prevista: string | null; duracao_min: number | null; hora_prevista: string | null;
 }> & DadosOcorrenciaDetalhe;
 
 /**

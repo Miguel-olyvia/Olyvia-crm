@@ -96,15 +96,16 @@ describe("o que cada tipo deixa", () => {
   it("permissões do servidor; ausentes = não editável", () => {
     expect(edicaoBloco(bl())).toEqual({ dia: true, pessoa: true, horas: true });
     expect(edicaoBloco(bl({ pode_dia: undefined, pode_pessoa: undefined }))).toEqual({ dia: false, pessoa: false, horas: false });
-    expect(edicaoBloco(bl({ tipo: "limpeza", hora_inicio: null, hora_fim: null }))).toEqual({ dia: true, pessoa: true, horas: false });
+    expect(edicaoBloco(bl({ tipo: "limpeza", hora_inicio: null, hora_fim: null }))).toEqual({ dia: true, pessoa: true, horas: true });
   });
-  it("ocorrência só muda de pessoa; prazo FM e contrato fixos", () => {
-    expect(edicaoBloco(bl({ tipo: "ocorrencia", hora_inicio: null }))).toEqual({ dia: false, pessoa: true, horas: false });
+  it("ocorrência muda de dia e de hora se o servidor deixar; prazo FM e contrato fixos", () => {
+    expect(edicaoBloco(bl({ tipo: "ocorrencia", hora_inicio: null }))).toEqual({ dia: true, pessoa: true, horas: true });
+    expect(edicaoBloco(bl({ tipo: "ocorrencia", hora_inicio: null, pode_dia: false }))).toEqual({ dia: false, pessoa: true, horas: false });
     expect(edicaoBloco(bl({ tipo: "prazo_fm" }))).toEqual({ dia: false, pessoa: false, horas: false });
     expect(edicaoBloco(bl({ tipo: "contrato" }))).toEqual({ dia: false, pessoa: false, horas: false });
   });
   it("validação da largada", () => {
-    const oc = bl({ tipo: "ocorrencia", hora_inicio: null, serie: false });
+    const oc = bl({ tipo: "ocorrencia", hora_inicio: null, serie: false, pode_dia: false });
     expect(validarLargada(oc, { pessoa_id: "p2", dia: "2026-12-16" })).toEqual({ ok: true });
     expect(validarLargada(oc, { pessoa_id: "p2", dia: "2026-12-17" })).toEqual({ ok: false, motivo: "dia" });
     expect(validarLargada(bl({ tipo: "contrato" }), { pessoa_id: "p2", dia: "2026-12-16" })).toEqual({ ok: false, motivo: "fixo" });
@@ -134,8 +135,61 @@ describe("arrastar as horas", () => {
 describe("carga", () => {
   it("blocos, minutos de turno e atrasos por pessoa e dia", () => {
     const c = cargaPorPessoaDia([bl(), bl({ ref_id: "l", tipo: "limpeza", hora_inicio: null, hora_fim: null, atraso: true }), bl({ pessoa_id: "p2" })]);
-    expect(c.get("p1|2026-12-16")).toEqual({ blocos: 2, minutos: 480, atraso: 1 });
-    expect(c.get("p2|2026-12-16")).toEqual({ blocos: 1, minutos: 480, atraso: 0 });
+    expect(c.get("p1|2026-12-16")).toEqual({ blocos: 2, minutos: 480, atraso: 1, semDuracao: 1 });
+    expect(c.get("p2|2026-12-16")).toEqual({ blocos: 1, minutos: 480, atraso: 0, semDuracao: 0 });
+  });
+  it("as tarefas somam pela duração; dentro do turno não contam duas vezes", () => {
+    const livre = bl({ ref_id: "a", tipo: "limpeza", hora_inicio: null, hora_fim: null, duracao_min: 90 });
+    const dentro = bl({ ref_id: "b", tipo: "revisao", hora_inicio: "10:00", hora_fim: "11:00", duracao_min: 60 });
+    const meio = bl({ ref_id: "c", tipo: "backlog", hora_inicio: "15:30", hora_fim: "16:30", duracao_min: 60 });
+    expect(cargaPorPessoaDia([bl(), livre]).get("p1|2026-12-16")?.minutos).toBe(570);
+    expect(cargaPorPessoaDia([bl(), dentro]).get("p1|2026-12-16")?.minutos).toBe(480);
+    expect(cargaPorPessoaDia([bl(), meio]).get("p1|2026-12-16")?.minutos).toBe(510);
+    expect(cargaPorPessoaDia([bl({ tipo: "contrato", hora_inicio: null, hora_fim: null })]).get("p1|2026-12-16")).toMatchObject({ minutos: 0, semDuracao: 0 });
+  });
+});
+
+describe("duração e hora das tarefas (23/12)", () => {
+  const tarefa = (o: Partial<BlocoAgendaF4> = {}) => bl({ ref_id: "l", tipo: "limpeza", hora_inicio: null, hora_fim: null, duracao_min: null, ...o });
+  const ida = (b: BlocoAgendaF4, alt: Parameters<typeof criarMovimento>[1], ambito: "dia" | "serie" = "dia") => {
+    const m = criarMovimento(b, alt, ambito)!, depois = aplicarMovimento([b], m), volta = aplicarMovimento(depois, inversoMovimento(m));
+    return { m, depois: depois[0]!, volta: volta[0]!, inv: paramsMovimento(inversoMovimento(m)) };
+  };
+  it("só a duração: envia p_duracao e desfazer volta a deixar vazia (0)", () => {
+    const r = ida(tarefa(), { duracao: 90 }, "serie");
+    expect(paramsMovimento(r.m)).toMatchObject({ p_duracao: 90, p_ambito: "serie", p_hora_inicio: null });
+    expect(r.depois.duracao_min).toBe(90);
+    expect(r.inv).toMatchObject({ p_duracao: 0 });
+    expect(r.volta.duracao_min).toBeNull();
+    expect(criarMovimento(tarefa({ duracao_min: 90 }), { duracao: 90 }, "serie")).toBeNull();
+  });
+  it("marcar a hora numa tarefa «Durante o dia» e desfazer", () => {
+    const r = ida(tarefa({ duracao_min: 90 }), { horaInicio: "10:00", horaFim: "11:30" });
+    expect(r.depois).toMatchObject({ hora_inicio: "10:00", hora_fim: "11:30", duracao_min: 90 });
+    expect(r.inv).toMatchObject({ p_sem_hora: true, p_hora_inicio: null });
+    expect(r.volta).toMatchObject({ hora_inicio: null, hora_fim: null, duracao_min: 90 });
+  });
+  it("tirar a hora e desfazer repõe-a; os turnos nunca ficam sem hora", () => {
+    const r = ida(tarefa({ tipo: "ocorrencia", serie: false, hora_inicio: "10:00", hora_fim: "11:00", duracao_min: 60 }), { semHora: true });
+    expect(paramsMovimento(r.m)).toMatchObject({ p_sem_hora: true, p_hora_inicio: null });
+    expect(r.depois.hora_inicio).toBeNull();
+    expect(r.volta).toMatchObject({ hora_inicio: "10:00", hora_fim: "11:00", duracao_min: 60 });
+    expect(criarMovimento(bl(), { semHora: true }, "dia")).toBeNull();
+  });
+  it("esticar uma tarefa muda a duração; os pedidos antigos não levam os parâmetros novos", () => {
+    const r = ida(tarefa({ tipo: "revisao", serie: false, hora_inicio: "10:00", hora_fim: "11:00", duracao_min: 60 }), { horaInicio: "10:00", horaFim: "12:00" });
+    expect(r.depois.duracao_min).toBe(120);
+    expect(r.volta.duracao_min).toBe(60);
+    expect(Object.keys(paramsMovimento(criarMovimento(bl(), { dia: "2026-12-18" }, "dia")!))).not.toContain("p_duracao");
+  });
+  it("a duração de uma limpeza muda em todos os dias da série", () => {
+    const l = [tarefa(), tarefa({ dia: "2026-12-17", dia_original: "2026-12-17", pessoa_id: "p2" })];
+    expect(aplicarMovimento(l, criarMovimento(l[0]!, { duracao: 30 }, "serie")!).map((b) => b.duracao_min)).toEqual([30, 30]);
+  });
+  it("sobreposição: tarefa com tarefa sim, tarefa dentro do turno não", () => {
+    const a = tarefa({ ref_id: "a", hora_inicio: "10:00", hora_fim: "11:00" }), b = tarefa({ ref_id: "b", hora_inicio: "10:30", hora_fim: "11:30" });
+    expect(sobreposicoes([bl(), a]).size).toBe(0);
+    expect(sobreposicoes([bl(), a, b]).size).toBe(2);
   });
 });
 

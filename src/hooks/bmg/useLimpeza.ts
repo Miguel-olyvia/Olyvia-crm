@@ -56,7 +56,7 @@ export function useProdutosArrecadacao(arrecadacao: string | null | undefined, p
 
 export type DadosTarefaLimpeza = Partial<{
   id: string; edificio_id: string; organization_id: string; tarefa: string; espaco_id: string | null; frequencia_dias: number;
-  ultima_em: string | null; responsavel_pessoa_id: string | null; notas: string | null; ativa: boolean;
+  ultima_em: string | null; responsavel_pessoa_id: string | null; notas: string | null; ativa: boolean; duracao_min: number | null; hora_prevista: string | null;
 }>;
 
 export const useGuardarTarefaLimpeza = () =>

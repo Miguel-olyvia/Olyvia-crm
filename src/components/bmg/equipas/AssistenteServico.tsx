@@ -15,6 +15,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { Campo } from "@/components/frota/campos";
+import { CampoDuracao } from "../CampoDuracao";
+import { erroDuracao, textoDuracao } from "../duracao";
 import { useEdificio } from "@/hooks/bmg/useEdificios";
 import { espacosOrdenados } from "@/hooks/bmg/useEspacos";
 import { useGuardarTarefaLimpeza } from "@/hooks/bmg/useLimpeza";
@@ -72,6 +74,8 @@ function Conteudo({ pessoa: p, empresa, edificios, servicos, afetacoes, servicos
   const [erros, setErros] = useState<Record<string, string>>({});
   const [limpeza, setLimpeza] = useState({ tarefa: "", espaco: "", frequencia: "7", ultima: "", notas: "" });
   const [turno, setTurno] = useState({ dia: "1", ini: "08:00", fim: "16:00", de: "", ate: "" });
+  /** A duração prevista da limpeza ou da intervenção nova (obrigatória). */
+  const [duracao, setDuracao] = useState<number | null>(null);
   const [backlog, setBacklog] = useState({ intervencao: "", prioridade: "media" as Prioridade, prevista: "", notas: "" });
 
   const atribuir = useAtribuirServico(orgEquipas);
@@ -154,6 +158,8 @@ function Conteudo({ pessoa: p, empresa, edificios, servicos, afetacoes, servicos
       } else if (tipo === "backlog") {
         if (!backlog.intervencao.trim()) e.intervencao = "Indique a intervenção.";
       }
+      const dur = tipo === "turno" ? undefined : erroDuracao(duracao, true);
+      if (dur) e.duracao = dur;
     }
     setErros(e);
     return !Object.keys(e).length;
@@ -166,7 +172,7 @@ function Conteudo({ pessoa: p, empresa, edificios, servicos, afetacoes, servicos
       else if (tipo === "limpeza") {
         await gLimpeza.mutateAsync({
           edificio_id: edificio.id, organization_id: empresa.id, tarefa: limpeza.tarefa.trim(), espaco_id: limpeza.espaco || null,
-          frequencia_dias: Number(limpeza.frequencia), ultima_em: limpeza.ultima || null, responsavel_pessoa_id: p.pessoa_id, notas: limpeza.notas.trim() || null,
+          frequencia_dias: Number(limpeza.frequencia), ultima_em: limpeza.ultima || null, responsavel_pessoa_id: p.pessoa_id, notas: limpeza.notas.trim() || null, duracao_min: duracao,
         });
       } else if (tipo === "turno") {
         await gTurno.mutateAsync({
@@ -176,7 +182,7 @@ function Conteudo({ pessoa: p, empresa, edificios, servicos, afetacoes, servicos
       } else if (tipo === "backlog") {
         await gBacklog.mutateAsync({
           edificio_id: edificio.id, intervencao: backlog.intervencao.trim(), prioridade: backlog.prioridade, horizonte: "30_dias", estado: "planeada",
-          data_prevista: backlog.prevista || null, responsavel_pessoa_id: p.pessoa_id, notas: backlog.notas.trim() || null,
+          data_prevista: backlog.prevista || null, responsavel_pessoa_id: p.pessoa_id, notas: backlog.notas.trim() || null, duracao_min: duracao,
         });
       } else return;
       aoFechar();
@@ -308,6 +314,7 @@ function Conteudo({ pessoa: p, empresa, edificios, servicos, afetacoes, servicos
                       {(x) => <Input {...x} type="number" inputMode="numeric" min={1} max={365} value={limpeza.frequencia} onChange={(e) => setLimpeza((f) => ({ ...f, frequencia: e.target.value }))} />}
                     </Campo>
                     <Campo rotulo="Última vez" ajuda="Sem última vez, a primeira fica para hoje.">{(x) => <Input {...x} type="date" value={limpeza.ultima} onChange={(e) => setLimpeza((f) => ({ ...f, ultima: e.target.value }))} />}</Campo>
+                    <CampoDuracao valor={duracao} aoMudar={setDuracao} obrigatorio erro={erros.duracao} className="sm:col-span-2" />
                     <Campo rotulo="Notas">{(x) => <Textarea {...x} rows={1} maxLength={2000} value={limpeza.notas} onChange={(e) => setLimpeza((f) => ({ ...f, notas: e.target.value }))} />}</Campo>
                     {afeta && afeta !== p.pessoa_id ? (
                       <p className="flex items-start gap-2 text-xs text-muted-foreground sm:col-span-2"><UserRound className="mt-0.5 h-3.5 w-3.5 flex-none" aria-hidden="true" />
@@ -333,6 +340,7 @@ function Conteudo({ pessoa: p, empresa, edificios, servicos, afetacoes, servicos
                     <Campo rotulo="Prioridade">{(x) => <NativeSelect {...x} value={backlog.prioridade} onValueChange={(v) => setBacklog((f) => ({ ...f, prioridade: v as Prioridade }))}
                       options={(Object.keys(ROTULO_PRIORIDADE) as Prioridade[]).map((k) => ({ value: k, label: ROTULO_PRIORIDADE[k] }))} />}</Campo>
                     <Campo rotulo="Data prevista" ajuda="É o dia em que aparece na agenda.">{(x) => <Input {...x} type="date" value={backlog.prevista} onChange={(e) => setBacklog((f) => ({ ...f, prevista: e.target.value }))} />}</Campo>
+                    <CampoDuracao valor={duracao} aoMudar={setDuracao} obrigatorio erro={erros.duracao} className="sm:col-span-2" />
                     <Campo rotulo="Notas" largo>{(x) => <Textarea {...x} rows={2} maxLength={2000} value={backlog.notas} onChange={(e) => setBacklog((f) => ({ ...f, notas: e.target.value }))} />}</Campo>
                   </div>
                 ) : null}
@@ -348,7 +356,7 @@ function Conteudo({ pessoa: p, empresa, edificios, servicos, afetacoes, servicos
               <IconeTipo tipo={item.tipo} tamanho={38} />
               <div className="min-w-0 flex-1 text-sm">
                 <p className="font-semibold">{escolha?.modo === "novo" ? `${ROTULO_TIPO_SERVICO[item.tipo]} nova: ` : ""}{item.titulo}</p>
-                <p className="text-muted-foreground">{edificio.nome} · {textoQuando({ ...item, tipo: item.tipo }) || ROTULO_TIPO_SERVICO[item.tipo]}</p>
+                <p className="text-muted-foreground">{edificio.nome} · {textoQuando({ ...item, tipo: item.tipo }) || ROTULO_TIPO_SERVICO[item.tipo]}{escolha?.modo === "novo" && item.tipo !== "turno" && duracao ? ` · ${textoDuracao(duracao)}` : ""}</p>
                 <p className="mt-1 flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5 text-[color:var(--bmg-a-t)]" aria-hidden="true" />Fica com <b>{p.nome}</b> e aparece na agenda.</p>
               </div>
             </div>

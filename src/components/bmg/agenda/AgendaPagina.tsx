@@ -5,11 +5,12 @@
 // edifício) e prazos de denúncia dos contratos. Em atraso = âmbar. Clique num bloco = painel com o detalhe e «Abrir origem».
 // Arrastar grava com bmg_mover_bloco (otimista, reposto se o servidor recusar); «Desfazer» (Ctrl+Z) faz o movimento inverso.
 // Pessoas: as das empresas onde a sessão tem bmg.equipas.ver (na BMGest, todas as empresas); sem ela, só a própria (so_proprio).
+// Duração (23/12): o contador «sem duração» filtra as tarefas por medir e abre a lista para as preencher de seguida.
 // Turnos vagos (pessoa_id null): linha fixa no topo, com contador; não contam na carga nem nas sobreposições.
 // ?pessoa=<id> (vindo de Equipas › «Ver na agenda») mostra só essa pessoa, com um distintivo para voltar a ver todas.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { AlertTriangle, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Info, Layers, Search, TriangleAlert, Undo2, UserX, X } from "lucide-react";
+import { AlertTriangle, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, Clock3, Info, Layers, Search, TriangleAlert, Undo2, UserX, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ToastAction } from "@/components/ui/toast";
@@ -24,7 +25,8 @@ import { BotaoDecisoes } from "../comando/BotaoDecisoes";
 import { NotaApoio } from "../contratos/pecasSemDados";
 import { ROTULO_TIPO_BLOCO, segundaDaSemana } from "../equipas/regrasEquipas";
 import { cabecalhoDia, diaCurto, diaLocal, diasDaSemana } from "./regrasAgenda";
-import { chaveBloco, inversoMovimento, somarDias, sobreposicoes, type Movimento } from "./regrasGantt";
+import { chaveBloco, inversoMovimento, semDuracao, somarDias, sobreposicoes, type Movimento } from "./regrasGantt";
+import { ListaSemDuracao, tarefasSemDuracao } from "./SemDuracao";
 import { COR_VAGO, GanttAgenda, LEGENDA, descreverAlteracao } from "./GanttAgenda";
 
 type Vista = "semana" | "dia";
@@ -57,6 +59,7 @@ export function AgendaPagina() {
   const [tipo, setTipo] = useState("");
   const [edificio, setEdificio] = useState("");
   const [pesquisa, setPesquisa] = useState("");
+  const [soSemDuracao, setSoSemDuracao] = useState(false);
   const [params, setParams] = useSearchParams();
   const soPessoa = params.get("pessoa") ?? "";
   const limparSoPessoa = () => setParams((p) => { const n = new URLSearchParams(p); n.delete("pessoa"); return n; }, { replace: true });
@@ -89,6 +92,7 @@ export function AgendaPagina() {
   }, [todos, pessoasVisiveis, tipo, edificio, mostrarVagos]);
   const nomeSoPessoa = soPessoa ? pessoas.find((p) => p.pessoa_id === soPessoa)?.nome ?? null : null;
   const sobrepostos = useMemo(() => sobreposicoes(todos), [todos]);
+  const porMedir = useMemo(() => tarefasSemDuracao(vista === "dia" ? blocosVisiveis.filter((b) => b.dia === ancora) : blocosVisiveis), [blocosVisiveis, vista, ancora]);
   const noAlcance: BlocoAgendaF4[] = vista === "dia" ? blocosVisiveis.filter((b) => b.dia === ancora) : blocosVisiveis;
   const contagem = {
     blocos: noAlcance.filter((b) => b.pessoa_id !== null).length,
@@ -113,17 +117,16 @@ export function AgendaPagina() {
   }
   function aoMover(m: Movimento) {
     const b = todos.find((x) => x.tipo === m.tipo && x.ref_id === m.ref && x.pessoa_id === m.pessoa && x.dia === m.diaAtual);
-    const texto = b ? descreverAlteracao(b, { dia: m.novoDia, pessoa: m.novaPessoa, vagar: m.vagar, horaInicio: m.horaInicio, horaFim: m.horaFim }, nomeDe) : "";
-    mover.mutate(m, {
-      onSuccess: () => {
+    const texto = b ? descreverAlteracao(b, { dia: m.novoDia, pessoa: m.novaPessoa, vagar: m.vagar, horaInicio: m.horaInicio, horaFim: m.horaFim, duracao: m.duracao, semHora: m.semHora }, nomeDe) : "";
+    // mutateAsync: várias durações seguidas ficam todas no histórico (o mutate só avisa da última)
+    mover.mutateAsync(m).then(() => {
         setHistorico((h) => [...h, m].slice(-MAX_HISTORICO));
         toast({
-          title: m.vagar ? "Turno vago" : m.pessoa === null && m.novaPessoa ? "Turno atribuído" : m.ambito === "serie" && m.serie ? "Série atualizada" : "Bloco movido",
+          title: m.duracao !== undefined && !m.novoDia && !m.novaPessoa && m.horaInicio === null && !m.semHora ? "Duração guardada" : m.vagar ? "Turno vago" : m.pessoa === null && m.novaPessoa ? "Turno atribuído" : m.ambito === "serie" && m.serie ? "Série atualizada" : "Bloco movido",
           description: `${b ? `«${b.titulo}». ` : ""}${texto}`.trim() || undefined,
           action: <ToastAction altText="Desfazer o movimento" onClick={() => desfazer(m)}>Desfazer</ToastAction>,
         });
-      },
-    });
+    }, () => undefined); // o erro já foi dito por useMoverBloco
   }
   const desfazerRef = useRef(desfazer);
   desfazerRef.current = desfazer;
@@ -162,7 +165,7 @@ export function AgendaPagina() {
       <Cabecalho
         migalha={`${gestora ? "Todas as empresas" : activeCompany?.name ?? "Edifícios"} · pessoas do RH da Olyvia`}
         titulo="Agenda operacional"
-        texto="Turnos, limpezas, revisões, inspeções e ocorrências atribuídas, por pessoa e por dia. Clique num bloco para o abrir; arraste para o mudar de dia, de pessoa ou de horas."
+        texto="Turnos, limpezas, revisões, inspeções e ocorrências atribuídas, por pessoa e por dia. Clique num bloco para o abrir; arraste para o mudar de dia, de pessoa ou de horas. Cada tarefa diz quanto demora."
         acoes={(
           <div className="flex flex-wrap items-center gap-3">
             <BotaoDecisoes />
@@ -200,6 +203,13 @@ export function AgendaPagina() {
           <span className="ml-auto flex flex-wrap items-center gap-1.5" aria-live="polite">
             <Contador icone={Layers} valor={contagem.blocos} rotulo={contagem.blocos === 1 ? "bloco" : "blocos"} />
             {mostrarVagos ? <Contador icone={UserX} valor={contagem.vagos} rotulo={contagem.vagos === 1 ? "vago" : "vagos"} tom={contagem.vagos ? COR_VAGO : undefined} /> : null}
+            {porMedir.length || soSemDuracao ? (
+              <button type="button" aria-pressed={soSemDuracao} onClick={() => setSoSemDuracao((v) => !v)} title="Ver e preencher as tarefas sem duração"
+                className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border border-dashed px-3 text-xs font-semibold hover:bg-[color:var(--bmg-linha-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--bmg-a)]", soSemDuracao && "border-solid bg-[color:var(--bmg-linha-hover)]")}
+                style={{ borderColor: soSemDuracao ? "var(--bmg-a)" : "var(--bmg-line2)" }}>
+                <Clock3 className="h-3.5 w-3.5" aria-hidden="true" /><b className="bmg-num tabular-nums">{porMedir.length}</b><span className="text-muted-foreground">sem duração</span>
+              </button>
+            ) : null}
             <Contador icone={TriangleAlert} valor={contagem.atraso} rotulo="em atraso" tom={contagem.atraso ? "var(--bmg-warn)" : undefined} />
             <Contador icone={AlertTriangle} valor={contagem.sobrepostos} rotulo={contagem.sobrepostos === 1 ? "sobreposição" : "sobreposições"} tom={contagem.sobrepostos ? "var(--bmg-bad)" : undefined} />
             <Button type="button" variant="outline" size="sm" className="ml-1" onClick={() => desfazer()} disabled={!historico.length || mover.isPending}
@@ -209,6 +219,8 @@ export function AgendaPagina() {
           </span>
         </div>
       ) : null}
+
+      {temGrelha && soSemDuracao ? <ListaSemDuracao tarefas={porMedir} nomeDe={nomeDe} aoMover={aoMover} aoFechar={() => setSoSemDuracao(false)} /> : null}
 
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground" aria-label="Legenda">
         {LEGENDA.map(([n, c]) => (
@@ -226,7 +238,7 @@ export function AgendaPagina() {
         </VazioIlustrado>
       ) : (
         <div className={cn("transition-opacity", carregando && "opacity-70")} aria-busy={carregando || undefined}>
-          <GanttAgenda vista={vista} dias={dias} dia={ancora} hoje={hoje} pessoas={pessoasVisiveis} blocos={blocosVisiveis} todos={todos}
+          <GanttAgenda vista={vista} dias={dias} dia={ancora} hoje={hoje} pessoas={pessoasVisiveis} blocos={soSemDuracao ? blocosVisiveis.filter(semDuracao) : blocosVisiveis} todos={todos}
             sobrepostos={sobrepostos} aoMover={aoMover} mostrarVagos={mostrarVagos} />
         </div>
       )}

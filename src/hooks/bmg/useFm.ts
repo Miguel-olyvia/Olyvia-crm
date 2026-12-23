@@ -20,7 +20,7 @@ export function useFm(edificio: string | null | undefined, ativo = true) {
 
 export type DadosBacklog = Partial<{
   id: string; edificio_id: string; intervencao: string; espaco_id: string | null; prioridade: "alta" | "media" | "baixa"; horizonte: HorizonteBacklog;
-  estado: EstadoBacklog; estimativa: number | null; data_prevista: string | null; responsavel_pessoa_id: string | null; notas: string | null;
+  estado: EstadoBacklog; estimativa: number | null; data_prevista: string | null; responsavel_pessoa_id: string | null; notas: string | null; duracao_min: number | null; hora_prevista: string | null;
 }>;
 
 export const useGuardarBacklog = () =>

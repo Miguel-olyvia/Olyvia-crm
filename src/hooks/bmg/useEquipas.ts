@@ -7,7 +7,7 @@ import { aplicarMovimento, paramsMovimento, type Movimento } from "@/components/
 import { chaveBmg, mensagemBmg, opcoesLeitura, rpcBmg } from "./rpcBmg";
 import { useEscritaBmg, useOrgAtiva } from "./escritaBmg";
 import { estadoLeitura } from "./useLimpeza";
-import type { FuncaoAtribuicao, LeituraAgenda, LeituraEquipas, LeituraOperacaoCarteira } from "./tiposF4";
+import type { DetalheBloco, FuncaoAtribuicao, LeituraAgenda, LeituraEquipas, LeituraOperacaoCarteira, TipoBlocoAgenda } from "./tiposF4";
 
 export function useEquipas(orgEmpresa: string | null | undefined, ativo = true) {
   const org = useOrgAtiva();
@@ -31,6 +31,19 @@ export function useAgenda(orgEmpresa: string | null, inicio: string, ativo = tru
     ...opcoesLeitura,
     placeholderData: (anterior: LeituraAgenda | undefined) => anterior,
     queryFn: () => rpcBmg<LeituraAgenda>("bmg_ler_agenda", { p_org: orgEmpresa, p_inicio: inicio }),
+  });
+  return estadoLeitura(q, on);
+}
+
+/** O detalhe de uma tarefa da agenda (bmg_ler_bloco), lido quando se abre o painel. */
+export function useDetalheBloco(tipo: TipoBlocoAgenda, ref: string, ativo = true) {
+  const org = useOrgAtiva();
+  const on = !!org && ativo;
+  const q = useQuery({
+    queryKey: chaveBmg(org, "agenda-bloco", tipo, ref),
+    enabled: on,
+    ...opcoesLeitura,
+    queryFn: () => rpcBmg<DetalheBloco>("bmg_ler_bloco", { p_tipo: tipo, p_ref: ref }),
   });
   return estadoLeitura(q, on);
 }

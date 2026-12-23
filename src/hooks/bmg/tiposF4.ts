@@ -18,6 +18,9 @@ export interface TarefaLimpeza {
   frequencia_dias: number;
   ultima_em: string | null;
   proxima_em: string;
+  /** 23/12: a duração prevista (minutos) e a hora marcada 'HH:MM' da série. null = por preencher. */
+  duracao_min?: number | null;
+  hora_prevista?: string | null;
   dias_ate: number;
   estado: EstadoLimpeza;
   dias_atraso: number;
@@ -272,6 +275,9 @@ export interface IntervencaoBacklog {
   estado: EstadoBacklog;
   estimativa: number | null;
   data_prevista: string | null;
+  /** 23/12: a duração prevista (minutos) e a hora marcada 'HH:MM'. */
+  duracao_min?: number | null;
+  hora_prevista?: string | null;
   atrasada: boolean;
   responsavel_pessoa_id: string | null;
   responsavel_nome: string | null;
@@ -345,6 +351,11 @@ export interface PessoaEquipa {
   edificios: EdificioDaPessoa[];
   blocos_semana: number;
   carga_pct: number;
+  /** 23/12: a carga em horas (opcionais: o servidor antigo não os manda). */
+  minutos_marcados?: number;
+  sem_duracao?: number;
+  /** Minutos por semana no RH (null = sem horário nem horas registadas). */
+  minutos_semana?: number | null;
   certificacao: Certificacao | null;
 }
 
@@ -372,7 +383,7 @@ export interface BlocoAgendaF4 {
   atraso: boolean;
   ordem: string;
   // Gantt editável (18/12). Opcionais: o servidor antigo não os manda (ausente = sem hora / não editável).
-  /** 'HH:MM' (só turnos); hora_fim <= hora_inicio = termina no dia seguinte. */
+  /** 'HH:MM' (turnos e, desde 23/12, tarefas com hora marcada); hora_fim <= hora_inicio = termina no dia seguinte. */
   hora_inicio?: string | null;
   hora_fim?: string | null;
   /** O dia do plano antes de ajuste (em não-série = dia). É o p_dia de bmg_mover_bloco. */
@@ -386,6 +397,41 @@ export interface BlocoAgendaF4 {
   pode_pessoa?: boolean;
   /** 18/12 (validação, opcional): o bloco feito está por validar, validado ou devolvido para correção. */
   validacao?: EstadoValidacao | "corrigir" | null;
+  /** 23/12: a duração prevista em minutos (com hora, a diferença das horas). null = por preencher. */
+  duracao_min?: number | null;
+  /** A zona do edifício e a prioridade (ocorrência e backlog FM). */
+  espaco?: string | null;
+  prioridade?: "alta" | "media" | "baixa" | null;
+}
+
+/** bmg_ler_bloco: o detalhe de uma tarefa da agenda. Cada tipo traz só os campos que tem. */
+export interface DetalheBloco {
+  edificio: string | null;
+  morada: string | null;
+  espaco?: string | null;
+  notas?: string | null;
+  ultima_em?: string | null;
+  ultima_por?: string | null;
+  ultima_nota?: string | null;
+  frequencia_dias?: number | null;
+  equipamento?: string | null;
+  marca?: string | null;
+  equipamento_estado?: string | null;
+  visitas_ano?: number | null;
+  subcontratado?: string | null;
+  validade?: string | null;
+  entidade?: string | null;
+  prioridade?: "alta" | "media" | "baixa" | null;
+  estado?: string | null;
+  horizonte?: string | null;
+  /** Só vem para quem já vê o FM. */
+  estimativa?: number | null;
+  origem?: string | null;
+  categoria?: string | null;
+  criada_em?: string | null;
+  sla_limite?: string | null;
+  acesso_notas?: string | null;
+  fotos?: string[];
 }
 
 export interface PessoaAgendaF4 {
@@ -397,6 +443,12 @@ export interface PessoaAgendaF4 {
   empresa: string | null;
   n_blocos: number;
   carga_pct: number;
+  /** 23/12: a carga em horas (opcionais: o servidor antigo não os manda). */
+  minutos?: number;
+  sem_duracao?: number;
+  minutos_semana?: number | null;
+  /** Os minutos do horário no RH, de segunda a domingo (null = sem horário). */
+  minutos_dia?: number[] | null;
 }
 
 export interface LeituraAgenda {

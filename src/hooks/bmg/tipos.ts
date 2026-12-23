@@ -79,6 +79,9 @@ export interface Equipamento {
   marca: string | null;
   ultima_revisao: string | null;
   proxima_revisao: string | null;
+  /** 23/12: a duração prevista (minutos) e a hora marcada 'HH:MM'. null = por preencher. */
+  duracao_min?: number | null;
+  hora_prevista?: string | null;
   estado: EstadoEquipamento | null;
   tecnico_pessoa_id: string | null;
   tecnico_nome: string | null;
@@ -101,6 +104,9 @@ export interface Inspecao {
   entidade_inspetora: string | null;
   ultima: string | null;
   validade: string | null;
+  /** 23/12: a duração prevista (minutos) e a hora marcada 'HH:MM'. null = por preencher. */
+  duracao_min?: number | null;
+  hora_prevista?: string | null;
   tecnico_pessoa_id: string | null;
   tecnico_nome: string | null;
   notas: string | null;
@@ -131,6 +137,10 @@ export interface OcorrenciaResumo {
   equipamento_nome: string | null;
   titulo: string;
   descricao: string | null;
+  /** 23/12: o dia marcado para a tratar, a hora 'HH:MM' e a duração prevista (minutos). */
+  data_prevista?: string | null;
+  hora_prevista?: string | null;
+  duracao_min?: number | null;
   tipo: TipoOcorrencia;
   prioridade: Prioridade;
   estado: EstadoOcorrencia;

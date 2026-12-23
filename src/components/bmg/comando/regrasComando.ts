@@ -7,6 +7,8 @@ import type { OcorrenciaResumo } from "@/hooks/bmg/tipos";
 import type { BlocoAgendaF4, OperacaoEdificio, PessoaEquipa } from "@/hooks/bmg/tiposF4";
 import type { PrazoContrato } from "@/hooks/bmg/tiposF3";
 import type { AfetacaoServico, ServicoEquipa, TipoServico } from "@/hooks/bmg/tiposServicos";
+import { CARGA_VAZIA, cargaPorPessoaDia, eTarefa } from "../agenda/regrasGantt";
+import { PESO_SEM_DURACAO, cargaPctSemana, pesoTarefa, textoHorasDe } from "../duracao";
 import { CARGA_ALTA } from "../equipas/regrasDistribuicao";
 import { destinoServico } from "../equipas/regrasEquipas";
 
@@ -37,7 +39,6 @@ export interface DadosComando {
 export const MAX_POR_DIA = 7;
 /** O mesmo limite a partir do qual as Equipas põem a carga a laranja. */
 export const LIMITE_CARGA = CARGA_ALTA;
-export const BLOCOS_CHEIO = 20;
 export const AVARIAS_DEMAIS = 3;
 
 export interface Candidato { id: string; nome: string; ok: boolean; pontos: number; porque: string; aviso: string | null }
@@ -134,12 +135,22 @@ function km(a: EdificioComando | undefined, b: EdificioComando | undefined): num
   const r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos(((a.lat + b.lat) / 2) * r), y = (b.lat - a.lat) * r;
   return Math.sqrt(x * x + y * y) * 6371;
 }
-export const cargaPct = (d: Pick<DadosComando, "blocos" | "hoje">, pessoa: string) => {
-  const ini = segundaDe(d.hoje), fim = somar(ini, 6);
-  return Math.min(100, Math.round((d.blocos.filter((b) => b.pessoa_id === pessoa && b.dia >= ini && b.dia <= fim).length * 100) / BLOCOS_CHEIO));
+/** Os minutos por semana da pessoa no RH (null = sem horas registadas). */
+const capSemana = (p: Pick<PessoaComando, "minutos_semana" | "horas_semanais"> | undefined): number | null => p?.minutos_semana ?? (Number(p?.horas_semanais) > 0 ? Number(p!.horas_semanais) * 60 : null);
+const somarCarga = (blocos: readonly BlocoAgendaF4[]) => [...cargaPorPessoaDia(blocos).values()].reduce((a, c) => ({ minutos: a.minutos + c.minutos, semDuracao: a.semDuracao + c.semDuracao }), CARGA_VAZIA);
+/** A carga da semana em % (a mesma conta das Equipas: horas marcadas ÷ horas do RH; uma tarefa sem duração vale 5 %). */
+export const cargaPct = (d: Pick<DadosComando, "blocos" | "hoje" | "pessoas">, pessoa: string) => {
+  const ini = segundaDe(d.hoje), fim = somar(ini, 6), c = somarCarga(d.blocos.filter((b) => b.pessoa_id === pessoa && b.dia >= ini && b.dia <= fim));
+  return cargaPctSemana(c.minutos, c.semDuracao, capSemana(d.pessoas.find((p) => p.pessoa_id === pessoa)));
 };
+/** Quanto pesa um bloco, em tarefas: uma sem duração é 1; as outras contam pelas horas (2 h de 40 h = 1). */
+const peso = (b: BlocoAgendaF4, cap: number | null) => {
+  if (!eTarefa(b)) return b.hora_inicio && b.hora_fim ? pesoTarefa(janela(b.hora_inicio, b.hora_fim)[1] - janela(b.hora_inicio, b.hora_fim)[0], cap) / PESO_SEM_DURACAO : 0;
+  return pesoTarefa(b.duracao_min, cap) / PESO_SEM_DURACAO;
+};
+const pesoDe = (l: readonly BlocoAgendaF4[], cap: number | null) => l.reduce((a, b) => a + peso(b, cap), 0);
 
-interface Alvo { tipo: TipoServico; ref: string; dia: string; ini: string | null; fim: string | null; org: string; edificio: string; texto: string }
+interface Alvo { tipo: TipoServico; ref: string; dia: string; ini: string | null; fim: string | null; org: string; edificio: string; texto: string; dur?: number | null }
 
 /** As pessoas da empresa do serviço, da melhor para a pior; as que não podem vão no fim, com o motivo. */
 export function candidatos(d: DadosComando, t: Alvo, menos: string | null): Candidato[] {
@@ -147,7 +158,7 @@ export function candidatos(d: DadosComando, t: Alvo, menos: string | null): Cand
   return d.pessoas.filter((p) => p.organization_id === t.org && p.pessoa_id !== menos).map((p): Candidato => {
     const nao = (porque: string): Candidato => ({ id: p.pessoa_id, nome: p.nome, ok: false, pontos: -1, porque, aviso: null });
     const meus = d.blocos.filter((b) => b.pessoa_id === p.pessoa_id && !(b.tipo === t.tipo && b.ref_id === t.ref));
-    const noDia = meus.filter((b) => b.dia === t.dia), semana = meus.filter((b) => b.dia >= d.hoje && b.dia <= ate).length;
+    const noDia = meus.filter((b) => b.dia === t.dia), cap = capSemana(p), semana = pesoDe(meus.filter((b) => b.dia >= d.hoje && b.dia <= ate), cap);
     if (ausente(d, p.pessoa_id, t.dia)) return nao("também está ausente");
     const h = horarioNoDia(p, t.dia), avisos: string[] = [];
     if (h === "folga") return nao(`folga ${FOLGA[diaSemana(t.dia) - 1]}`);
@@ -158,10 +169,16 @@ export function candidatos(d: DadosComando, t: Alvo, menos: string | null): Cand
     if (t.ini && t.fim) {
       const j = janela(t.ini, t.fim);
       if (h !== "sem" && !h.some((x) => x[0] <= j[0] && x[1] >= j[1])) return nao("fora do horário no RH");
-      const c = noDia.find((b) => b.tipo === "turno" && b.hora_inicio && b.hora_fim && cruzam(janela(b.hora_inicio, b.hora_fim), j));
-      if (c) return nao(`já tem turno em ${c.edificio_nome ?? "outro edifício"}`);
+      // turno contra turno, tarefa contra tarefa (uma tarefa dentro de um turno é normal)
+      const c = noDia.find((b) => (b.tipo === "turno") === (t.tipo === "turno") && b.hora_inicio && b.hora_fim && cruzam(janela(b.hora_inicio, b.hora_fim), j));
+      if (c) return nao(t.tipo === "turno" ? `já tem turno em ${c.edificio_nome ?? "outro edifício"}` : `já tem «${c.titulo}» às ${c.hora_inicio}`);
     }
     if (noDia.length >= MAX_POR_DIA) return nao(`dia cheio (${noDia.length} trabalhos)`);
+    // com horas dos dois lados, o dia enche pelas horas do horário no RH
+    if (t.tipo !== "turno" && h !== "sem") {
+      const capDia = h.reduce((a, x) => a + x[1] - x[0], 0), min = somarCarga(noDia).minutos;
+      if (min && min + (t.dur ?? 0) > capDia) return nao(`dia cheio (${textoHorasDe(min, capDia)})`);
+    }
     if (meioDia(d, p.pessoa_id, t.dia)) avisos.push("ausente parte desse dia");
     const af = d.afetacoes.find((a) => a.pessoa_id === p.pessoa_id && a.edificio_id === t.edificio && a.organization_id === t.org);
     const la = noDia.some((b) => b.edificio_id === t.edificio), conhece = !!af || (p.edificios ?? []).some((e) => e.edificio_id === t.edificio);
@@ -171,7 +188,7 @@ export function candidatos(d: DadosComando, t: Alvo, menos: string | null): Cand
     if (!la && dist !== null) r.push(`tem trabalho a ${dist.toFixed(1).replace(".", ",")} km`);
     r.push(noDia.length ? `${contar(noDia.length, "outro trabalho", "outros trabalhos")} nesse dia` : "dia livre");
     const pontos = 100 + (af ? (af.funcao === "substituta" ? 36 : 30) : conhece ? 21 : 0) + (la ? 30 : dist === null ? 4 : 20 * Math.max(-1, 1 - dist / 5))
-      - 2 * (noDia.length * 2 + semana) - 15 * avisos.length;
+      - 2 * (pesoDe(noDia, cap) * 2 + semana) - 15 * avisos.length;
     return { id: p.pessoa_id, nome: p.nome, ok: true, pontos, porque: r.join(" · "), aviso: avisos.length ? avisos.join(" · ") : null };
   }).sort((a, b) => b.pontos - a.pontos || a.nome.localeCompare(b.nome, "pt"));
 }
@@ -183,7 +200,7 @@ export function melhorDia(d: DadosComando, pessoa: string | null, de: string): s
   for (let i = 0; i < 8; i++) {
     const k = somar(de, i);
     if (p ? !trabalha(d, p, k) : diaSemana(k) > 5) continue;
-    const n = d.blocos.filter((b) => b.pessoa_id === pessoa && b.dia === k).length + i * 0.6;
+    const n = pesoDe(d.blocos.filter((b) => b.pessoa_id === pessoa && b.dia === k), capSemana(p)) + i * 0.6;
     if (n < menor) { menor = n; melhor = k; }
   }
   return melhor;
@@ -196,6 +213,8 @@ interface Pedido {
   dia: string; diaReal: string; ini: string | null; fim: string | null; quando: string; minimo?: string; porque?: string;
   /** O texto onde se procura o ofício pedido (por omissão, o título). */
   texto?: string;
+  /** A duração prevista em minutos. */
+  dur?: number | null;
 }
 const chaveItem = (p: Pick<Pedido, "op" | "tipo" | "ref" | "dia">) => `${p.op}|${p.tipo}|${p.ref}|${p.dia}`;
 
@@ -217,9 +236,9 @@ export function aplicar(d: DadosComando, i: ItemDecisao): DadosComando {
   const servicos = d.servicos.map((s) => (s.tipo === i.tipo && s.ref_id === i.ref ? { ...s, pessoa_id: i.pessoa, pessoa_nome: nome } : s));
   if (d.blocos.some(meu)) return { ...d, servicos, blocos: d.blocos.map((b) => (meu(b) ? { ...b, pessoa_id: i.pessoa } : b)) };
   const s = d.servicos.find((x) => x.tipo === i.tipo && x.ref_id === i.ref);
-  const dia = s?.proxima && s.proxima > d.hoje && i.tipo !== "ocorrencia" ? s.proxima : d.hoje;
+  const quando = i.tipo === "ocorrencia" ? s?.marcada_para : s?.proxima, dia = quando && quando > d.hoje ? quando.slice(0, 10) : d.hoje;
   return { ...d, servicos, blocos: [...d.blocos, { dia, dia_original: dia, pessoa_id: i.pessoa, tipo: i.tipo, ref_id: i.ref, edificio_id: i.edificio_id, edificio_nome: i.edificio,
-    titulo: i.titulo, detalhe: null, atraso: false, ordem: "99", hora_inicio: s?.hora_inicio ?? null, hora_fim: s?.hora_fim ?? null }] };
+    titulo: i.titulo, detalhe: null, atraso: false, ordem: "99", hora_inicio: s?.hora_inicio ?? null, hora_fim: s?.hora_fim ?? null, duracao_min: s?.duracao_min ?? null }] };
 }
 export const pronto = (i: ItemDecisao) => i.ativo && !i.falha;
 
@@ -241,7 +260,7 @@ export function resolver(d0: DadosComando, pedidos: readonly Pedido[], esc: Esco
       const pes = d.pessoas.find((x) => x.pessoa_id === p.de);
       if (pes && !trabalha(d, pes, i.novoDia)) i.aviso = `${nome} não trabalha nesse dia`;
     } else {
-      i.candidatos = candidatos(d, { tipo: p.tipo, ref: p.ref, dia: p.diaReal, ini: p.ini, fim: p.fim, org: p.org, edificio: p.edificio_id, texto: p.texto ?? p.titulo }, p.de);
+      i.candidatos = candidatos(d, { tipo: p.tipo, ref: p.ref, dia: p.diaReal, ini: p.ini, fim: p.fim, org: p.org, edificio: p.edificio_id, texto: p.texto ?? p.titulo, dur: p.dur }, p.de);
       const c = (e.pessoa ? i.candidatos.find((x) => x.id === e.pessoa) : undefined) ?? i.candidatos.find((x) => x.ok);
       if (c) { i.pessoa = c.id; i.porque = c.ok ? c.porque : "Escolha sua"; i.aviso = c.ok ? c.aviso : c.porque; }
       else i.falha = i.candidatos.length ? `Ninguém pode: ${i.candidatos.slice(0, 4).map((x) => `${primeiro(x.nome)} (${x.porque})`).join(", ")}.` : "Não há mais ninguém nesta empresa.";
@@ -255,12 +274,12 @@ export const depoisDe = (d: DadosComando, itens: readonly ItemDecisao[]): DadosC
 const util = (hoje: string, x: string | null) => { let k = !x || x < hoje ? hoje : x.slice(0, 10); while (diaSemana(k) > 5) k = somar(k, 1); return k; };
 const doBloco = (d: DadosComando, b: BlocoAgendaF4, op: Operacao, org: string): Pedido => ({
   op, tipo: b.tipo as TipoServico, ref: b.ref_id, edificio_id: b.edificio_id ?? "", edificio: b.edificio_nome ?? "Sem edifício", titulo: b.titulo, org, de: b.pessoa_id,
-  dia: b.dia_original ?? b.dia, diaReal: b.dia, ini: b.hora_inicio ?? null, fim: b.hora_fim ?? null,
+  dia: b.dia_original ?? b.dia, diaReal: b.dia, ini: b.hora_inicio ?? null, fim: b.hora_fim ?? null, dur: b.duracao_min,
   quando: `${textoDia(b.dia, d.hoje)}${b.hora_inicio ? ` · ${b.hora_inicio}–${b.hora_fim}` : ""}`,
 });
 const doServico = (s: ServicoEquipa, hoje: string, op: Operacao, dia: string, quando: string): Pedido => ({
   op, tipo: s.tipo, ref: s.ref_id, edificio_id: s.edificio_id, edificio: s.edificio_nome, titulo: s.titulo, org: s.organization_id, de: s.pessoa_id,
-  dia: op === "data" ? (s.proxima ?? hoje).slice(0, 10) : dia, diaReal: dia, ini: s.hora_inicio, fim: s.hora_fim, quando,
+  dia: op === "data" ? (s.proxima ?? hoje).slice(0, 10) : dia, diaReal: dia, ini: s.hora_inicio, fim: s.hora_fim, quando, dur: s.duracao_min,
   ...(s.tipo === "revisao" ? { texto: `${s.titulo} ${s.detalhe ?? ""}` } : {}),
 });
 
@@ -302,7 +321,7 @@ function pedidosServicos(d: DadosComando) {
   });
   return {
     ocorrencias: sem.filter((x) => x.tipo === "ocorrencia").sort((a, b) => Number(alta.get(b.ref_id)?.prioridade === "alta") - Number(alta.get(a.ref_id)?.prioridade === "alta") || Number(b.atraso) - Number(a.atraso))
-      .map((x) => ({ ...doServico(x, h, "atribuir", util(h, h), [x.detalhe, x.atraso ? "prazo de resposta ultrapassado" : null].filter(Boolean).join(" · ") || "por atribuir"), texto: `${x.titulo} ${alta.get(x.ref_id)?.categoria ?? ""}` })),
+      .map((x) => ({ ...doServico(x, h, "atribuir", util(h, x.marcada_para ?? h), [x.detalhe, x.marcada_para && x.marcada_para >= h ? `marcada para ${textoDia(x.marcada_para, h)}` : null, x.atraso ? "prazo de resposta ultrapassado" : null].filter(Boolean).join(" · ") || "por atribuir"), texto: `${x.titulo} ${alta.get(x.ref_id)?.categoria ?? ""}` })),
     vagos: [...soNesseDia, ...sem.filter((x) => x.tipo === "turno").map((x) => doServico(x, h, "atribuir", x.proxima && x.proxima >= h ? x.proxima : somar(h, ((x.dia_semana ?? diaSemana(h)) - diaSemana(h) + 7) % 7),
       `${TODOS[(x.dia_semana ?? 1) - 1]}${x.hora_inicio ? ` · ${x.hora_inicio}–${x.hora_fim}` : ""}`))],
     livres: sem.filter((x) => x.tipo !== "ocorrencia" && x.tipo !== "turno").sort((a, b) => (a.proxima ?? "9").localeCompare(b.proxima ?? "9"))
@@ -316,9 +335,11 @@ function pedidosCarga(d: DadosComando): { p: PessoaComando; pct: number; pedidos
   return d.pessoas.flatMap((p) => {
     const pct = cargaPct(d, p.pessoa_id);
     if (pct < LIMITE_CARGA) return [];
-    const quantos = Math.max(1, Math.ceil(((pct - LIMITE_CARGA) * BLOCOS_CHEIO) / 100) + 1);
     const l = d.blocos.filter((b) => b.pessoa_id === p.pessoa_id && b.tipo === "limpeza" && b.dia > d.hoje && b.dia <= fim && !b.atraso && !b.validacao && b.pode_pessoa !== false && !ausente(d, p.pessoa_id, b.dia));
-    return l.length ? [{ p, pct, pedidos: l.slice(0, quantos).map((b) => doBloco(d, b, "dia", p.organization_id)) }] : [];
+    // tira limpezas até a carga descer do limite
+    let resto = pct;
+    const tirar = l.filter((b) => { if (resto < LIMITE_CARGA) return false; resto -= pesoTarefa(b.duracao_min, capSemana(p)); return true; });
+    return l.length ? [{ p, pct, pedidos: tirar.map((b) => doBloco(d, b, "dia", p.organization_id)) }] : [];
   });
 }
 /** Uma assinatura curta do conteúdo: dispensar uma decisão vale até ela mudar. */

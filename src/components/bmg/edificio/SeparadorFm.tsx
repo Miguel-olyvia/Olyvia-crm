@@ -11,6 +11,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { Alerta, Campo } from "@/components/frota/campos";
+import { CampoDuracao } from "../CampoDuracao";
+import { erroDuracao } from "../duracao";
 import { espacosOrdenados } from "@/hooks/bmg/useEspacos";
 import { usePessoasResumo } from "@/hooks/bmg/useOcorrencias";
 import { useApagarBacklog, useApagarPrazo, useDecidirPrazo, useFm, useGuardarBacklog, useGuardarPrazo, type DadosBacklog, type DadosPrazo } from "@/hooks/bmg/useFm";
@@ -166,8 +168,9 @@ function FormBacklog({ ficha, inicial, aoFechar }: { ficha: FichaEdificio; inici
     intervencao: inicial.intervencao ?? "", espaco: inicial.espaco_id ?? "", prioridade: (inicial.prioridade ?? "media") as Prioridade,
     horizonte: (inicial.horizonte ?? "30_dias") as HorizonteBacklog, estado: (inicial.estado ?? "planeada") as EstadoBacklog,
     estimativa: inicial.estimativa != null ? String(inicial.estimativa) : "", prevista: inicial.data_prevista ?? "", notas: inicial.notas ?? "",
-    responsavel: inicial.responsavel_pessoa_id ?? "",
+    responsavel: inicial.responsavel_pessoa_id ?? "", hora: inicial.hora_prevista ?? "",
   });
+  const [duracao, setDuracao] = useState<number | null>(inicial.duracao_min ?? null);
   // O backlog é da dona do edifício (BMGest): o responsável é uma pessoa ativa do RH dela; vazio = por atribuir (fica com o gestor FM).
   const { pessoas } = usePessoasResumo(ficha.edificio.organization_id || null);
   const opPessoas = [{ value: "", label: "Por atribuir (gestor FM)" }, ...pessoas.map((p) => ({ value: p.id, label: p.cargo ? `${p.nome} · ${p.cargo}` : p.nome }))];
@@ -185,11 +188,14 @@ function FormBacklog({ ficha, inicial, aoFechar }: { ficha: FichaEdificio; inici
         const est = f.estimativa.trim() === "" ? null : Number(f.estimativa.replace(",", "."));
         if (!f.intervencao.trim()) e.intervencao = "Indique a intervenção.";
         if (est != null && (!Number.isFinite(est) || est < 0)) e.estimativa = "Valor inválido.";
+        const dur = erroDuracao(duracao, nova);
+        if (dur) e.duracao = dur;
         setErros(e);
         if (Object.keys(e).length) throw new Error("validação");
         const d: DadosBacklog = {
           intervencao: f.intervencao.trim(), espaco_id: f.espaco || null, prioridade: f.prioridade, horizonte: f.horizonte, estado: f.estado,
           data_prevista: f.prevista || null, notas: f.notas.trim() || null, estimativa: est, responsavel_pessoa_id: f.responsavel || null,
+          duracao_min: duracao, hora_prevista: duracao ? f.hora || null : null,
         };
         return guardar.mutateAsync(nova ? { ...d, edificio_id: ficha.edificio.id } : { ...d, id: inicial.id });
       }}>
@@ -201,6 +207,10 @@ function FormBacklog({ ficha, inicial, aoFechar }: { ficha: FichaEdificio; inici
       <Campo rotulo="Data prevista">{(p) => <Input {...p} type="date" value={f.prevista} onChange={(e) => m("prevista", e.target.value)} />}</Campo>
       <Campo rotulo="Responsável" ajuda={pessoas.length ? "Aparece na agenda desta pessoa na data prevista." : "Sem lista de pessoas disponível: fica com o gestor FM."}>
         {(p) => <NativeSelect {...p} value={f.responsavel} onValueChange={(v) => m("responsavel", v)} options={opPessoas} />}
+      </Campo>
+      <CampoDuracao valor={duracao} aoMudar={setDuracao} obrigatorio={nova} erro={erros.duracao} className="sm:col-span-2" />
+      <Campo rotulo="Hora marcada (opcional)" ajuda={duracao ? "Sem hora, fica em «Durante o dia» na agenda." : "Para marcar a hora, diga primeiro quanto demora."}>
+        {(p) => <Input {...p} type="time" step={900} disabled={!duracao} value={duracao ? f.hora : ""} onChange={(e) => m("hora", e.target.value)} />}
       </Campo>
       <Campo rotulo="Estimativa (€)" erro={erros.estimativa}>{(p) => <Input {...p} inputMode="decimal" value={f.estimativa} onChange={(e) => m("estimativa", e.target.value)} />}</Campo>
       <Campo rotulo="Notas" largo>{(p) => <Textarea {...p} rows={2} maxLength={2000} value={f.notas} onChange={(e) => m("notas", e.target.value)} />}</Campo>

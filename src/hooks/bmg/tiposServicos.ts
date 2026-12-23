@@ -25,6 +25,10 @@ export interface ServicoEquipa {
   hora_fim: string | null;
   /** A próxima vez (limpeza), a próxima revisão/validade, a data prevista (backlog) ou o limite (ocorrência). */
   proxima: string | null;
+  /** 23/12: a duração prevista em minutos (no turno, a diferença das horas). null = por preencher. */
+  duracao_min?: number | null;
+  /** Ocorrência: o dia marcado para a tratar (null = ainda sem dia). */
+  marcada_para?: string | null;
   atraso: boolean;
   pode_atribuir: boolean;
 }

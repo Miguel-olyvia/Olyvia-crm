@@ -32,6 +32,8 @@ import {
   ROTULO_ORIGEM, ROTULO_PRIORIDADE, ROTULO_TIPO_OCORRENCIA, type CategoriaOcorrencia, type OcorrenciaResumo, type OrigemOcorrencia, type Prioridade, type TipoOcorrencia,
 } from "@/hooks/bmg/tipos";
 import { tomEmpresa, type TomEmpresa } from "../pecas";
+import { CampoDuracao } from "../CampoDuracao";
+import { erroDuracao } from "../duracao";
 import { PASSOS_CORRETIVA, SO_LEITURA, podeExecutarOc, soLeitura as soLeituraOc } from "./regras";
 import { FotosOcorrencia, filaValida, libertarFila, type FotoEmFila } from "./FotosOcorrencia";
 import { InterruptoresImpacto, OPCOES_ACESSO, OPCOES_CATEGORIA } from "./form/CamposDetalhe";
@@ -145,6 +147,10 @@ export function FormOcorrencia({ ocorrencia, edificioId, espacoId, inicial, aoFe
     sla_horas: ocorrencia?.sla_horas != null ? String(ocorrencia.sla_horas) : "",
     fora_contrato: ocorrencia?.fora_contrato ?? false,
     orcamento_extra: ocorrencia?.orcamento_extra ? String(ocorrencia.orcamento_extra) : "",
+    // 23/12: quando se vai lá e quanto demora (tudo opcional)
+    data_prevista: ocorrencia?.data_prevista ?? "",
+    hora_prevista: ocorrencia?.hora_prevista ?? "",
+    duracao_min: ocorrencia?.duracao_min ?? (null as number | null),
   }));
   // 20270166300000: os campos de detalhe e o que veio do servidor (editar envia só o que mudou)
   const [detInicial] = useState<CamposDetalhe>(() => camposDetalhe(ocorrencia));
@@ -207,6 +213,10 @@ export function FormOcorrencia({ ocorrencia, edificioId, espacoId, inicial, aoFe
     if (sla !== null && (!Number.isInteger(sla) || sla < 1 || sla > 720)) e.sla_horas = "Entre 1 e 720 horas.";
     const extra = lerExtra(f.orcamento_extra);
     if (extra !== null && (!Number.isFinite(extra) || extra < 0)) e.orcamento_extra = "Um valor igual ou maior que zero.";
+    const dur = erroDuracao(f.duracao_min, !!f.hora_prevista);
+    if (dur) e.duracao_min = f.duracao_min === null ? "Para marcar a hora, diga quanto demora." : dur;
+    if (f.hora_prevista && !f.data_prevista) e.data_prevista = "Escolha o dia da visita.";
+    else if (f.data_prevista && f.data_prevista !== (ocorrencia?.data_prevista ?? "") && f.data_prevista < agoraMax.slice(0, 10)) e.data_prevista = "Esse dia já passou.";
     const agoraMs = Date.now();
     Object.assign(e, validarDetalhe(det, editar ? new Date(ocorrencia!.criada_em).getTime() : agoraMs, agoraMs));
     if (!filaValida(fila)) e.fotos = "Há legendas com mais de 300 caracteres.";
@@ -232,6 +242,10 @@ export function FormOcorrencia({ ocorrencia, edificioId, espacoId, inicial, aoFe
       espaco_id: f.espaco_id || null, equipamento_id: f.equipamento_id || null, responsavel_pessoa_id: f.responsavel_pessoa_id || null,
       sla_horas: f.sla_horas.trim() ? Number(f.sla_horas) : null, fora_contrato: f.fora_contrato,
       orcamento_extra: f.orcamento_extra.trim() ? Number(f.orcamento_extra.replace(",", ".")) : 0,
+      // só o que se mexeu (vazio limpa)
+      ...(f.data_prevista !== (ocorrencia?.data_prevista ?? "") ? { data_prevista: f.data_prevista || null } : {}),
+      ...(f.hora_prevista !== (ocorrencia?.hora_prevista ?? "") ? { hora_prevista: f.hora_prevista || null } : {}),
+      ...(f.duracao_min !== (ocorrencia?.duracao_min ?? null) ? { duracao_min: f.duracao_min } : {}),
     };
     const fotos = podeCarregarFotos ? fila.map((x) => ({ ficheiro: x.ficheiro, legenda: x.legenda })) : [];
     try {
@@ -534,6 +548,20 @@ export function FormOcorrencia({ ocorrencia, edificioId, espacoId, inicial, aoFe
 
                   <CampoSla valor={f.sla_horas} aoMudar={(v) => mudar("sla_horas", v)} erro={erros.sla_horas} desativado={soLeitura}
                     inicio={inicioSla} agora={agora} editar={editar} />
+
+                  <div className="rounded-2xl border bg-muted/20 p-4">
+                    <p className="text-sm font-semibold">Quando se vai lá</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">Opcional. Com dia, aparece nesse dia na agenda do responsável; com hora, fica marcada na linha das horas.</p>
+                    <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                      <CampoForm rotulo="Dia da visita" erro={erros.data_prevista}>
+                        {(p) => <Input {...p} type="date" min={agoraMax.slice(0, 10)} value={f.data_prevista} disabled={soLeitura} onChange={(e) => mudar("data_prevista", e.target.value)} className="h-11 rounded-xl" />}
+                      </CampoForm>
+                      <CampoForm rotulo="Hora">
+                        {(p) => <Input {...p} type="time" step={900} value={f.hora_prevista} disabled={soLeitura} onChange={(e) => mudar("hora_prevista", e.target.value)} className="h-11 rounded-xl" />}
+                      </CampoForm>
+                      <CampoDuracao valor={f.duracao_min} aoMudar={(v) => mudar("duracao_min", v)} desativado={soLeitura} erro={erros.duracao_min} className="sm:col-span-2" />
+                    </div>
+                  </div>
 
                   <div className={cn("rounded-2xl border p-4 transition-colors", f.fora_contrato ? "border-[#c99a4a]/50 bg-[#c99a4a]/[0.07]" : "bg-muted/20")}>
                     <div className="flex items-start justify-between gap-4">

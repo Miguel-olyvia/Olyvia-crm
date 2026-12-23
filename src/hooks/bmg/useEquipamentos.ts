@@ -7,12 +7,12 @@ import type { EstadoEquipamento, TipoEquipamento } from "./tipos";
 export type DadosGuardarEquipamento = Partial<{
   id: string; edificio_id: string; organization_id: string; espaco_id: string | null; nome: string; tipo: TipoEquipamento | null;
   marca: string | null; ultima_revisao: string | null; proxima_revisao: string | null; estado: EstadoEquipamento | null;
-  tecnico_pessoa_id: string | null; visitas_ano: number | null; subcontratado: boolean; custo_visita: number | null; notas: string | null;
+  tecnico_pessoa_id: string | null; visitas_ano: number | null; subcontratado: boolean; custo_visita: number | null; notas: string | null; duracao_min: number | null; hora_prevista: string | null;
 }>;
 
 export type DadosGuardarInspecao = Partial<{
   id: string; edificio_id: string; organization_id: string; tipo: string; equipamento_id: string | null; entidade_inspetora: string | null;
-  ultima: string | null; validade: string | null; tecnico_pessoa_id: string | null; notas: string | null;
+  ultima: string | null; validade: string | null; tecnico_pessoa_id: string | null; notas: string | null; duracao_min: number | null; hora_prevista: string | null;
 }>;
 
 export const useGuardarEquipamento = () =>

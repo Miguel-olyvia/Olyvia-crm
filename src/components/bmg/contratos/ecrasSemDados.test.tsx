@@ -39,7 +39,8 @@ vi.mock("@/hooks/bmg/useOcorrencias", () => ({
 }));
 vi.mock("@/hooks/bmg/useEquipas", () => ({
   useAgenda: () => ({ dados: estado.agenda, carregando: false, emPreparacao: false, erro: null, recarregar: vi.fn() }),
-  useMoverBloco: () => ({ mutate: vi.fn(), isPending: false }),
+  useMoverBloco: () => ({ mutate: vi.fn(), mutateAsync: vi.fn(() => Promise.resolve()), isPending: false }),
+  useDetalheBloco: () => ({ dados: undefined, carregando: false }),
   useEquipas: () => ({ dados: estado.equipas, carregando: false, emPreparacao: false, erro: null, recarregar: vi.fn() }),
   useAtribuirPessoa: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useTerminarAtribuicao: () => ({ mutateAsync: vi.fn(), isPending: false }),

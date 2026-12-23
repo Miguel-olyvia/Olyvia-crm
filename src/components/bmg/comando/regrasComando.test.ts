@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { BlocoAgendaF4 } from "@/hooks/bmg/tiposF4";
 import type { OcorrenciaResumo } from "@/hooks/bmg/tipos";
 import type { ServicoEquipa } from "@/hooks/bmg/tiposServicos";
-import { candidatos, decisoes, gravacao, periodosDeFalta, planoSemana, pronto, reposicao, temOficio, oficioPedido, type DadosComando, type PessoaComando } from "./regrasComando";
+import { candidatos, cargaPct, decisoes, melhorDia, gravacao, periodosDeFalta, planoSemana, pronto, reposicao, temOficio, oficioPedido, type DadosComando, type PessoaComando } from "./regrasComando";
 
 const HOJE = "2026-12-22"; // terça
 const SEMANA = [1, 2, 3, 4, 5].map((dia_semana) => ({ dia_semana, hora_inicio: "08:00", hora_fim: "17:00", nao_trabalha: false }));
@@ -86,6 +86,38 @@ describe("candidatos", () => {
     expect(temOficio({ oficios: ["técnico de manutenção segurança"], cargo: null }, oficioPedido("ocorrencia", "Elevador parado"))).toBe("confirmar");
     expect(temOficio({ oficios: ["Limpeza"], cargo: null }, oficioPedido("ocorrencia", "Elevador parado"))).toBe("nao");
     expect(temOficio({ oficios: [], cargo: "Porteiro" }, oficioPedido("turno", ""))).toBe("sim");
+  });
+});
+
+describe("horas das tarefas (23/12)", () => {
+  const alvo = { tipo: "limpeza" as const, ref: "l9", dia: "2026-12-23", ini: null, fim: null, org: "o1", edificio: "e1", texto: "Limpar hall" };
+  const quem = (d: DadosComando, a: Parameters<typeof candidatos>[1], id: string) => candidatos(d, a, null).find((c) => c.id === id)!;
+  it("o dia enche pelas horas do RH, não pelo número de tarefas", () => {
+    const d = dados({ blocos: [blo({ tipo: "limpeza", ref_id: "a", dia: "2026-12-23", pessoa_id: "Ana", duracao_min: 480 }), blo({ tipo: "limpeza", ref_id: "b", dia: "2026-12-23", pessoa_id: "Bia", duracao_min: 60 })] });
+    expect(quem(d, { ...alvo, dur: 120 }, "Ana")).toMatchObject({ ok: false, porque: "dia cheio (8h de 9h)" });
+    expect(quem(d, { ...alvo, dur: 60 }, "Ana").ok).toBe(true);
+    expect(quem(d, { ...alvo, dur: 120 }, "Bia").ok).toBe(true);
+  });
+  it("duas tarefas à mesma hora não; uma tarefa dentro do turno sim", () => {
+    const a = { ...alvo, ini: "10:00", fim: "11:00", dur: 60 };
+    const d = dados({ blocos: [blo({ tipo: "limpeza", ref_id: "x", titulo: "Garagem", dia: "2026-12-23", pessoa_id: "Ana", hora_inicio: "10:30", hora_fim: "12:00", duracao_min: 90 }),
+      blo({ tipo: "turno", ref_id: "t", dia: "2026-12-23", pessoa_id: "Bia", hora_inicio: "09:00", hora_fim: "13:00" })] });
+    expect(quem(d, a, "Ana")).toMatchObject({ ok: false, porque: "já tem «Garagem» às 10:30" });
+    expect(quem(d, a, "Bia").ok).toBe(true);
+  });
+  it("a carga é em horas; sem durações continua a ser 5 % por tarefa", () => {
+    const l = (n: number, dur: number | null) => Array.from({ length: n }, (_, i) => blo({ tipo: "limpeza", ref_id: `l${i}`, dia: "2026-12-23", pessoa_id: "Ana", duracao_min: dur }));
+    expect(cargaPct(dados({ blocos: l(4, null) }), "Ana")).toBe(20);
+    expect(cargaPct(dados({ blocos: l(4, 300) }), "Ana")).toBe(50);
+  });
+  it("o melhor dia olha às horas: um dia com uma tarefa longa pesa mais do que um com duas curtas", () => {
+    const d = dados({ blocos: [blo({ tipo: "revisao", ref_id: "a", dia: "2026-12-22", pessoa_id: "Ana", duracao_min: 420 }), blo({ tipo: "revisao", ref_id: "b", dia: "2026-12-23", pessoa_id: "Ana", duracao_min: 30 }),
+      ...["2026-12-24", "2026-12-25", "2026-12-28", "2026-12-29"].map((dia, i) => blo({ tipo: "revisao", ref_id: `c${i}`, dia, pessoa_id: "Ana", duracao_min: 420 }))] });
+    expect(melhorDia(d, "Ana", "2026-12-22")).toBe("2026-12-23");
+  });
+  it("a ocorrência com dia marcado é proposta para esse dia", () => {
+    const d = dados({ servicos: [srv({ tipo: "ocorrencia", ref_id: "oc1", titulo: "Fuga de água", marcada_para: "2026-12-24", duracao_min: 60 })], pessoas: [pes("Ana", { oficios: ["Canalizador"] })] });
+    expect(decisoes(d).find((x) => x.tipo === "ocorrencias")!.itens[0]!.quando).toContain("marcada para");
   });
 });
 

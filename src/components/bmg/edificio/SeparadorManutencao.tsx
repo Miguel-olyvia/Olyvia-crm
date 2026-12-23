@@ -17,6 +17,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { Campo } from "@/components/frota/campos";
+import { CampoDuracao } from "../CampoDuracao";
+import { erroDuracao } from "../duracao";
 import { espacosOrdenados } from "@/hooks/bmg/useEspacos";
 import { usePessoasResumo } from "@/hooks/bmg/useOcorrencias";
 import {
@@ -365,7 +367,9 @@ export function FormEquipamento({ ficha, inicial, custos, aoFechar }: { ficha: F
     estado: (inicial.estado ?? "operacional") as EstadoEquipamento, ultima_revisao: inicial.ultima_revisao ?? "", proxima_revisao: inicial.proxima_revisao ?? "",
     tecnico_pessoa_id: inicial.tecnico_pessoa_id ?? "", visitas_ano: inicial.visitas_ano != null ? String(inicial.visitas_ano) : "",
     subcontratado: !!inicial.subcontratado, custo_visita: inicial.custo_visita != null ? String(inicial.custo_visita) : "", notas: inicial.notas ?? "",
+    hora: inicial.hora_prevista ?? "",
   });
+  const [duracao, setDuracao] = useState<number | null>(inicial.duracao_min ?? null);
   const [erros, setErros] = useState<Record<string, string>>({});
   const { pessoas } = usePessoasResumo(f.organization_id || null);
   const guardar = useGuardarEquipamento();
@@ -379,6 +383,8 @@ export function FormEquipamento({ ficha, inicial, custos, aoFechar }: { ficha: F
     if (f.proxima_revisao && !DATA.test(f.proxima_revisao)) e.proxima_revisao = "Data inválida.";
     const custo = f.custo_visita.trim() ? Number(f.custo_visita.replace(",", ".")) : null;
     if (custo !== null && (!Number.isFinite(custo) || custo < 0)) e.custo_visita = "Um valor igual ou maior que zero.";
+    const dur = erroDuracao(duracao, !inicial.id);
+    if (dur) e.duracao = dur;
     setErros(e);
     if (Object.keys(e).length) return;
     try {
@@ -387,6 +393,7 @@ export function FormEquipamento({ ficha, inicial, custos, aoFechar }: { ficha: F
         nome: f.nome.trim(), tipo: f.tipo, marca: f.marca.trim() || null, espaco_id: f.espaco_id || null, estado: f.estado,
         ultima_revisao: f.ultima_revisao || null, proxima_revisao: f.proxima_revisao || null, tecnico_pessoa_id: f.tecnico_pessoa_id || null,
         visitas_ano: f.visitas_ano.trim() ? Number(f.visitas_ano) : null, subcontratado: f.subcontratado, notas: f.notas.trim() || null,
+        duracao_min: duracao, hora_prevista: duracao ? f.hora || null : null,
         ...(custos ? { custo_visita: custo } : {}),
       });
       aoFechar();
@@ -413,6 +420,10 @@ export function FormEquipamento({ ficha, inicial, custos, aoFechar }: { ficha: F
               <Checkbox id="eq-subcontratado" checked={f.subcontratado} onCheckedChange={(v) => m("subcontratado", v === true)} />
               <label htmlFor="eq-subcontratado" className="text-sm">Subcontratado</label>
             </div>
+            <CampoDuracao valor={duracao} aoMudar={setDuracao} obrigatorio={!inicial.id} erro={erros.duracao} rotulo="Duração de cada revisão" className="sm:col-span-2" />
+            <Campo rotulo="Hora marcada (opcional)" ajuda={duracao ? "Sem hora, fica em «Durante o dia» na agenda." : "Para marcar a hora, diga primeiro quanto demora."}>
+              {(p) => <Input {...p} type="time" step={900} disabled={!duracao} value={duracao ? f.hora : ""} onChange={(e) => m("hora", e.target.value)} />}
+            </Campo>
             <Campo rotulo="Notas" largo>{(p) => <Textarea {...p} rows={2} value={f.notas} onChange={(e) => m("notas", e.target.value)} />}</Campo>
           </div>
           <DialogFooter>
@@ -431,7 +442,9 @@ function FormInspecao({ ficha, inicial, aoFechar }: { ficha: FichaEdificio; inic
     organization_id: inicial.organization_id ?? (empresas.length === 1 ? empresas[0]!.value : ""),
     tipo: inicial.tipo ?? TIPOS_INSPECAO[0]!, equipamento_id: inicial.equipamento_id ?? "", entidade_inspetora: inicial.entidade_inspetora ?? "",
     ultima: inicial.ultima ?? "", validade: inicial.validade ?? "", tecnico_pessoa_id: inicial.tecnico_pessoa_id ?? "", notas: inicial.notas ?? "",
+    hora: inicial.hora_prevista ?? "",
   });
+  const [duracao, setDuracao] = useState<number | null>(inicial.duracao_min ?? null);
   const [erros, setErros] = useState<Record<string, string>>({});
   const { pessoas } = usePessoasResumo(f.organization_id || null);
   const guardar = useGuardarInspecao();
@@ -443,6 +456,8 @@ function FormInspecao({ ficha, inicial, aoFechar }: { ficha: FichaEdificio; inic
     if (!inicial.id && !f.organization_id) e.organization_id = "Escolha a empresa.";
     if (f.ultima && !DATA.test(f.ultima)) e.ultima = "Data inválida.";
     if (f.validade && !DATA.test(f.validade)) e.validade = "Data inválida.";
+    const dur = erroDuracao(duracao, !inicial.id);
+    if (dur) e.duracao = dur;
     setErros(e);
     if (Object.keys(e).length) return;
     try {
@@ -450,6 +465,7 @@ function FormInspecao({ ficha, inicial, aoFechar }: { ficha: FichaEdificio; inic
         ...(inicial.id ? { id: inicial.id } : { edificio_id: ficha.edificio.id, organization_id: f.organization_id }),
         tipo: f.tipo, equipamento_id: f.equipamento_id || null, entidade_inspetora: f.entidade_inspetora.trim() || null,
         ultima: f.ultima || null, validade: f.validade || null, tecnico_pessoa_id: f.tecnico_pessoa_id || null, notas: f.notas.trim() || null,
+        duracao_min: duracao, hora_prevista: duracao ? f.hora || null : null,
       });
       aoFechar();
     } catch { /* toast */ }
@@ -468,6 +484,10 @@ function FormInspecao({ ficha, inicial, aoFechar }: { ficha: FichaEdificio; inic
             <Campo rotulo="Última" erro={erros.ultima}>{(p) => <Input {...p} type="date" value={f.ultima} onChange={(e) => m("ultima", e.target.value)} />}</Campo>
             <Campo rotulo="Validade" erro={erros.validade}>{(p) => <Input {...p} type="date" value={f.validade} onChange={(e) => m("validade", e.target.value)} />}</Campo>
             <Campo rotulo="Técnico">{(p) => <NativeSelect {...p} value={f.tecnico_pessoa_id} disabled={!f.organization_id} onValueChange={(v) => m("tecnico_pessoa_id", v)} placeholder="Nenhum" options={[{ value: "", label: "Nenhum" }, ...pessoas.map((x) => ({ value: x.id, label: x.nome }))]} />}</Campo>
+            <CampoDuracao valor={duracao} aoMudar={setDuracao} obrigatorio={!inicial.id} erro={erros.duracao} className="sm:col-span-2" />
+            <Campo rotulo="Hora marcada (opcional)" ajuda={duracao ? "Sem hora, fica em «Durante o dia» na agenda." : "Para marcar a hora, diga primeiro quanto demora."}>
+              {(p) => <Input {...p} type="time" step={900} disabled={!duracao} value={duracao ? f.hora : ""} onChange={(e) => m("hora", e.target.value)} />}
+            </Campo>
             <Campo rotulo="Notas" largo>{(p) => <Textarea {...p} rows={2} value={f.notas} onChange={(e) => m("notas", e.target.value)} />}</Campo>
           </div>
           <DialogFooter>

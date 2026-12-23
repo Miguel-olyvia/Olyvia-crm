@@ -139,7 +139,7 @@ describe("Quadro: acrescentos", () => {
     expect(within(colunas[1]!).getByTestId("bmg-selos-pessoa").textContent).toContain("2 ocorrências abertas");
     // explicação da carga num botão focável
     fireEvent.click(within(helena).getByRole("button", { name: /O que é a carga de Helena/ }));
-    expect((await screen.findByRole("dialog")).textContent).toContain("sobre 20");
+    expect((await screen.findByRole("dialog")).textContent).toContain("horas marcadas");
   });
 
   it("chips como filtros (aria-pressed) e estado vazio com «Limpar»", async () => {

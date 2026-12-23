@@ -13,6 +13,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { Campo } from "@/components/frota/campos";
+import { CampoDuracao } from "../CampoDuracao";
+import { erroDuracao, textoDuracao } from "../duracao";
 import { espacosOrdenados } from "@/hooks/bmg/useEspacos";
 import { usePessoasResumo } from "@/hooks/bmg/useOcorrencias";
 import { useOrgEquipas, useServicos } from "@/hooks/bmg/useServicos";
@@ -125,7 +127,7 @@ export function SeparadorLimpeza({ ficha, aoAbrirOcorrencia, item }: {
                   <TableRow key={t.id} {...destaque.linha(t.id)} className={`bmg-cascata ${destaque.classe(t.id)}`} style={{ "--i": Math.min(i, 12) } as CSSProperties}>
                     <TableCell><b className="font-semibold">{t.tarefa}</b>{t.notas ? <span className="block text-xs text-muted-foreground">{t.notas}</span> : null}</TableCell>
                     <TableCell>{t.espaco_nome ?? "Edifício"}</TableCell>
-                    <TableCell>{textoFrequencia(t.frequencia_dias)}</TableCell>
+                    <TableCell>{textoFrequencia(t.frequencia_dias)}{t.duracao_min ? <span className="block text-xs text-muted-foreground tabular-nums">{t.hora_prevista ? `${t.hora_prevista} · ` : ""}{textoDuracao(t.duracao_min)}</span> : null}</TableCell>
                     <TableCell>{fData(t.ultima_em)}<UltimoRegistoBotao u={t.ultimo_registo} className="block"
                       aoAbrir={() => setRegisto({ tipo: "limpeza", ref: t.id, titulo: t.tarefa, subtitulo: [ficha.edificio.nome, t.espaco_nome ?? "Edifício"].join(" · "), ultimo: t.ultimo_registo })} /></TableCell>
                     <TableCell>{fData(t.proxima_em)}{t.estado === "atraso" ? <span className="block text-xs text-red-700 dark:text-red-400">há {t.dias_atraso} {t.dias_atraso === 1 ? "dia" : "dias"}</span> : null}</TableCell>
@@ -222,8 +224,9 @@ function FormTarefa({ ficha, leitura, inicial, aoFechar }: { ficha: FichaEdifici
   const { pessoas } = usePessoasResumo(org || null);
   const [f, setF] = useState({
     tarefa: inicial.tarefa ?? "", espaco_id: inicial.espaco_id ?? "", frequencia: String(inicial.frequencia_dias ?? 7),
-    ultima_em: inicial.ultima_em ?? "", responsavel: inicial.responsavel_pessoa_id ?? "", notas: inicial.notas ?? "",
+    ultima_em: inicial.ultima_em ?? "", responsavel: inicial.responsavel_pessoa_id ?? "", notas: inicial.notas ?? "", hora: inicial.hora_prevista ?? "",
   });
+  const [duracao, setDuracao] = useState<number | null>(inicial.duracao_min ?? null);
   const [erros, setErros] = useState<Record<string, string>>({});
   const mexeuResponsavel = useRef(false);
   const m = (k: keyof typeof f, v: string) => { if (k === "responsavel") mexeuResponsavel.current = true; setF((x) => ({ ...x, [k]: v })); };
@@ -246,11 +249,14 @@ function FormTarefa({ ficha, leitura, inicial, aoFechar }: { ficha: FichaEdifici
     if (!f.tarefa.trim()) e.tarefa = "Indique a tarefa.";
     if (!Number.isInteger(freq) || freq < 1 || freq > 365) e.frequencia = "Entre 1 e 365 dias.";
     if (nova && !org) e.org = "Escolha a empresa de limpeza.";
+    const dur = erroDuracao(duracao, nova);
+    if (dur) e.duracao = dur;
     setErros(e);
     if (Object.keys(e).length) throw new Error("validação");
     const d: DadosTarefaLimpeza = {
       tarefa: f.tarefa.trim(), espaco_id: f.espaco_id || null, frequencia_dias: freq, ultima_em: f.ultima_em || null,
       responsavel_pessoa_id: f.responsavel || null, notas: f.notas.trim() || null,
+      duracao_min: duracao, hora_prevista: duracao ? f.hora || null : null,
     };
     return guardar.mutateAsync(nova ? { ...d, edificio_id: ficha.edificio.id, organization_id: org } : { ...d, id: inicial.id });
   };
@@ -272,6 +278,10 @@ function FormTarefa({ ficha, leitura, inicial, aoFechar }: { ficha: FichaEdifici
         : afeta && f.responsavel === afeta ? "A afeta do edifício, por omissão. Pode escolher outra pessoa ativa do RH da empresa de limpeza."
         : "Pessoa ativa do RH da empresa de limpeza."}>
         {(p) => <NativeSelect {...p} value={f.responsavel} onValueChange={(v) => m("responsavel", v)} options={opPessoas} />}
+      </Campo>
+      <CampoDuracao valor={duracao} aoMudar={setDuracao} obrigatorio={nova} erro={erros.duracao} className="sm:col-span-2" />
+      <Campo rotulo="Hora marcada (opcional)" ajuda={duracao ? "Sem hora, fica em «Durante o dia» na agenda." : "Para marcar a hora, diga primeiro quanto demora."}>
+        {(p) => <Input {...p} type="time" step={900} disabled={!duracao} value={duracao ? f.hora : ""} onChange={(e) => m("hora", e.target.value)} />}
       </Campo>
       <Campo rotulo="Notas" largo>{(p) => <Textarea {...p} rows={2} maxLength={2000} value={f.notas} onChange={(e) => m("notas", e.target.value)} />}</Campo>
     </DialogoAcao>

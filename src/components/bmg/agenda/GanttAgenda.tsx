@@ -2,6 +2,9 @@
 //  - Semana: pessoas × 7 dias; em cada célula a faixa «Durante o dia» (chips) e uma mini-linha temporal com os turnos pela hora.
 //  - Dia: pessoas × horas (06h–24h, alarga se houver turnos fora); turnos arrastáveis na horizontal (horas) e na vertical (pessoa),
 //    pegas nas pontas para esticar/encolher (snap 15 min); faixa «Durante o dia» à esquerda.
+//  - Tarefas (23/12): cada chip diz quanto tempo demora («sem duração» se falta), a zona e a prioridade. Na vista Dia, largar um chip na
+//    linha das horas marca-lhe a hora; largar uma tarefa com hora em «Durante o dia» tira-a. Sem duração, o painel abre para a pedir.
+//    A carga por pessoa vem em horas («32h de 40h»), a vermelho quando passa o horário do RH.
 //  - Arrastar com @dnd-kit (rato e teclado: Espaço pega, setas movem, Espaço larga, Escape cancela). Os destinos inválidos ficam
 //    esbatidos; as sobreposições a vermelho. Turno e limpeza (série) perguntam «Só este dia» / «Toda a série».
 //  - Clique num bloco = painel lateral com o detalhe, campos para mudar dia/pessoa/horas e «Abrir origem».
@@ -31,13 +34,17 @@ import type { BlocoAgendaF4, PessoaAgendaF4, TipoBlocoAgenda } from "@/hooks/bmg
 import { cn } from "@/lib/utils";
 import { Avatar, ChipEmpresa, tomEmpresa, type TomEmpresa } from "../pecas";
 import { ROTULO_TIPO_BLOCO, destinoBloco } from "../equipas/regrasEquipas";
+import { CampoDuracao } from "../CampoDuracao";
+import { cargaPctSemana, erroDuracao, textoHorasDe, textoSemDuracao } from "../duracao";
+import { DetalheTarefa } from "./DetalheTarefa";
 import { cabecalhoDia, diaCurto } from "./regrasAgenda";
 import { IconeValidacao, SeloValidacao } from "../validacao/SeloValidacao";
 import { normalizarValidacao, ROTULO_VALIDACAO } from "@/hooks/bmg/tiposValidacao";
+import { ROTULO_PRIORIDADE } from "@/hooks/bmg/tipos";
 import {
-  MIN_DIA, PASSO_MIN, TEXTO_RECUSA, aplicarArrasto, arrastavel, atribuirFaixas, cargaPorPessoaDia, chaveBloco, criarMovimento, duracaoTexto,
-  edicaoBloco, eixoHoras, intervaloBloco, intervaloParaHoras, minParaHhmm, minParaPct, podeFicarVago, pxParaMin, segmentosNoDia, snap, sobreposicoes, temHora,
-  validarLargada, type Ambito, type Intervalo, type Movimento, type Segmento,
+  CARGA_VAZIA, MIN_DIA, PASSO_MIN, TEXTO_RECUSA, aplicarArrasto, arrastavel, atribuirFaixas, cargaPorPessoaDia, chaveBloco, criarMovimento, duracaoTexto,
+  eTarefa, edicaoBloco, eixoHoras, intervaloBloco, intervaloParaHoras, minParaHhmm, minParaPct, podeFicarVago, pxParaMin, segmentosNoDia, semDuracao, snap, sobreposicoes, temHora,
+  validarLargada, type Alteracao, type Ambito, type Carga, type Intervalo, type Movimento, type Segmento,
 } from "./regrasGantt";
 
 /* ------------------------------------------------------------------ cores e ícones ------------------------------------------------------------------ */
@@ -75,7 +82,10 @@ type Modo = "mover" | "inicio" | "fim";
 interface DadosArrasto { bloco: BlocoAgendaF4; modo: Modo; chave: string }
 /** `pessoa` null = a linha «Turnos vagos». */
 interface DadosDestino { pessoa: string | null; dia: string; rotulo: string }
-interface Arrasto extends DadosArrasto { dx: number; sobre: DadosDestino | null }
+/** `ponto` (vista Dia): o minuto do eixo por baixo do rato; "fora" = na coluna «Durante o dia»; null = teclado ou desconhecido. */
+interface Arrasto extends DadosArrasto { dx: number; sobre: DadosDestino | null; ponto: number | "fora" | null }
+/** Enquanto não se sabe quanto demora, a pré-visualização mostra meia hora. */
+const DURACAO_PREVIA = 30;
 
 /** Rato primeiro; no teclado (sem ponteiro) conta a área do bloco. */
 const colisao: CollisionDetection = (args) => { const p = pointerWithin(args); return p.length ? p : rectIntersection(args); };
@@ -136,8 +146,6 @@ export interface GanttAgendaProps {
   mostrarVagos?: boolean;
 }
 
-interface Alteracao { dia?: string | null; pessoa?: string | null; vagar?: boolean; horaInicio?: string | null; horaFim?: string | null }
-
 export function GanttAgenda({ vista, dias, dia, hoje, pessoas, blocos, todos, sobrepostos, aoMover, mostrarVagos = false }: GanttAgendaProps) {
   const agora = useAgora();
   const agoraMin = agora.getHours() * 60 + agora.getMinutes();
@@ -147,6 +155,10 @@ export function GanttAgenda({ vista, dias, dia, hoje, pessoas, blocos, todos, so
 
   const [arrasto, setArrasto] = useState<Arrasto | null>(null);
   const [aberto, setAberto] = useState<BlocoAgendaF4 | null>(null);
+  /** O que o arrasto já decidiu quando falta a duração (o painel abre com isto preenchido). */
+  const [proposta, setProposta] = useState<Alteracao | null>(null);
+  /** Onde começava o eixo das horas quando o arrasto começou (o delta do dnd-kit já conta com o scroll). */
+  const eixoEsq = useRef<number | null>(null);
   const [pergunta, setPergunta] = useState<{ bloco: BlocoAgendaF4; alt: Alteracao } | null>(null);
   const fimArrasto = useRef(0);
 
@@ -165,7 +177,7 @@ export function GanttAgenda({ vista, dias, dia, hoje, pessoas, blocos, todos, so
 
   const segsDia = useMemo(() => segmentosNoDia(blocos, dia), [blocos, dia]);
   const eixo = useMemo<Intervalo>(
-    () => eixoHoras(vista === "dia" ? segsDia : dias.flatMap((d) => segmentosNoDia(blocos, d))),
+    () => eixoHoras(vista === "dia" ? segsDia : dias.flatMap((d) => segmentosNoDia(blocos.filter((b) => !eTarefa(b)), d))),
     [vista, segsDia, dias, blocos],
   );
   const passoX = useRef<number | null>(null);
@@ -180,9 +192,11 @@ export function GanttAgenda({ vista, dias, dia, hoje, pessoas, blocos, todos, so
   /** Grava (ou pergunta o âmbito, nas séries). */
   function pedir(b: BlocoAgendaF4, alt: Alteracao) {
     if (!criarMovimento(b, alt, "dia")) return;
-    if (b.serie === true) { setPergunta({ bloco: b, alt }); return; }
-    const m = criarMovimento(b, alt, "dia");
-    if (m) aoMover(m);
+    const m = criarMovimento(b, alt, "dia")!;
+    // a duração sozinha vale sempre para toda a série: não há nada a perguntar
+    const soDuracao = m.duracao !== undefined && !m.novoDia && !m.novaPessoa && !m.vagar && !m.semHora && m.horaInicio === null;
+    if (b.serie === true && !soDuracao) { setPergunta({ bloco: b, alt }); return; }
+    aoMover(soDuracao ? criarMovimento(b, alt, "serie")! : m);
   }
   function confirmar(ambito: Ambito) {
     if (!pergunta) return;
@@ -192,13 +206,24 @@ export function GanttAgenda({ vista, dias, dia, hoje, pessoas, blocos, todos, so
   }
 
   /** A alteração que o arrasto em curso daria (para a pré-visualização e para a largada). */
-  function alteracaoDe(a: Arrasto): { alt: Alteracao; intervalo: Intervalo | null } | null {
+  function alteracaoDe(a: Arrasto): { alt: Alteracao; intervalo: Intervalo | null; pedirDuracao?: boolean } | null {
     const b = a.bloco;
     const e = edicaoBloco(b);
     const i = intervaloBloco(b);
     if (vista === "semana") {
       if (!a.sobre) return null;
       return { alt: { dia: a.sobre.dia, pessoa: a.sobre.pessoa, vagar: a.sobre.pessoa === null }, intervalo: i };
+    }
+    if (a.modo === "mover" && eTarefa(b) && e.horas && a.sobre && a.ponto !== null) {
+      const pessoa = { pessoa: a.sobre.pessoa, vagar: a.sobre.pessoa === null };
+      if (i && a.ponto === "fora") return { alt: { ...pessoa, semHora: true }, intervalo: null };
+      if (!i && a.ponto !== "fora") {
+        const ini = Math.min(Math.max(0, snap(a.ponto)), MIN_DIA - PASSO_MIN), fim = ini + (b.duracao_min ?? DURACAO_PREVIA);
+        const h = intervaloParaHoras({ ini, fim });
+        return semDuracao(b)
+          ? { alt: { ...pessoa, horaInicio: h.hora_inicio }, intervalo: { ini, fim }, pedirDuracao: true }
+          : { alt: { ...pessoa, horaInicio: h.hora_inicio, horaFim: h.hora_fim }, intervalo: { ini, fim } };
+      }
     }
     const delta = pxParaMin(a.dx, largura, eixo.ini, eixo.fim);
     const novo = i && e.horas ? aplicarArrasto(i, a.modo, delta) : i;
@@ -223,17 +248,26 @@ export function GanttAgenda({ vista, dias, dia, hoje, pessoas, blocos, todos, so
 
   function aoComecar(ev: DragStartEvent) {
     const d = ev.active.data.current as DadosArrasto | undefined;
-    if (d) setArrasto({ ...d, dx: 0, sobre: null });
+    eixoEsq.current = eixoRef.current?.getBoundingClientRect().left ?? null;
+    if (d) setArrasto({ ...d, dx: 0, sobre: null, ponto: null });
+  }
+  /** O minuto do eixo por baixo do rato (com os 12 px de folga da coluna). */
+  function pontoDe(ev: DragMoveEvent | DragEndEvent): Arrasto["ponto"] {
+    const x = (ev.activatorEvent as Partial<PointerEvent> | null)?.clientX;
+    if (vista !== "dia" || typeof x !== "number" || eixoEsq.current === null || largura <= 0 || ev.activatorEvent instanceof KeyboardEvent) return null;
+    const px = x + ev.delta.x - eixoEsq.current;
+    return px < -12 ? "fora" : eixo.ini + pxParaMin(Math.min(px, largura), largura, eixo.ini, eixo.fim);
   }
   /** Só volta a desenhar quando muda o destino ou o passo de 15 min (não a cada píxel). */
   function aoMexer(ev: DragMoveEvent) {
     const sobre = (ev.over?.data.current as DadosDestino | undefined) ?? null;
     const dx = vista === "dia" ? ev.delta.x : 0;
     const passo = (x: number) => snap(pxParaMin(x, largura, eixo.ini, eixo.fim));
+    const ponto = pontoDe(ev), noPonto = (p: Arrasto["ponto"]) => (typeof p === "number" ? snap(p) : p);
     setArrasto((a) => {
       if (!a) return a;
       const mesmoSobre = a.sobre?.pessoa === sobre?.pessoa && a.sobre?.dia === sobre?.dia;
-      return mesmoSobre && passo(a.dx) === passo(dx) ? a : { ...a, dx, sobre };
+      return mesmoSobre && passo(a.dx) === passo(dx) && noPonto(a.ponto) === noPonto(ponto) ? a : { ...a, dx, sobre, ponto };
     });
   }
   function aoLargar(ev: DragEndEvent) {
@@ -242,15 +276,16 @@ export function GanttAgenda({ vista, dias, dia, hoje, pessoas, blocos, todos, so
     const sobre = (ev.over?.data.current as DadosDestino | undefined) ?? null;
     setArrasto(null);
     if (!d) return;
-    const r = alteracaoDe({ ...d, dx: ev.delta.x, sobre });
+    const r = alteracaoDe({ ...d, dx: ev.delta.x, sobre, ponto: pontoDe(ev) });
     if (!r) return;
     const destino = { pessoa_id: r.alt.vagar ? null : r.alt.pessoa !== undefined ? r.alt.pessoa : d.bloco.pessoa_id, dia: r.alt.dia ?? d.bloco.dia };
     const v = validarLargada(d.bloco, destino);
     if ("motivo" in v) { toast({ title: "Não é possível largar aqui", description: TEXTO_RECUSA[v.motivo] }); return; }
+    if (r.pedirDuracao) { setProposta(r.alt); setAberto(d.bloco); return; }
     pedir(d.bloco, r.alt);
   }
 
-  const abrir = (b: BlocoAgendaF4) => { if (Date.now() - fimArrasto.current > 250) setAberto(b); };
+  const abrir = (b: BlocoAgendaF4) => { if (Date.now() - fimArrasto.current > 250) { setProposta(null); setAberto(b); } };
 
   const anuncios: Announcements = {
     onDragStart: ({ active }) => `Pegou em ${(active.data.current as DadosArrasto | undefined)?.bloco.titulo ?? "bloco"}. Setas para mover, Espaço para largar, Escape para cancelar.`,
@@ -261,6 +296,7 @@ export function GanttAgenda({ vista, dias, dia, hoje, pessoas, blocos, todos, so
 
   const contexto: Contexto = {
     empresaDe, nomeDe, sobrepostos, arrasto, previa, previaSobrepoe, eixo, agoraMin, hoje, abrir,
+    minRotulo: largura > 0 ? ((eixo.fim - eixo.ini) * LARGURA_ROTULO) / largura : 0,
   };
 
   return (
@@ -281,7 +317,7 @@ export function GanttAgenda({ vista, dias, dia, hoje, pessoas, blocos, todos, so
         </DragOverlay>
       ) : null}
 
-      <PainelBloco bloco={aberto} pessoas={pessoas} sobreposto={aberto ? sobrepostos.has(chaveBloco(aberto)) : false}
+      <PainelBloco bloco={aberto} proposta={proposta} pessoas={pessoas} sobreposto={aberto ? sobrepostos.has(chaveBloco(aberto)) : false}
         aoFechar={() => setAberto(null)} aoGuardar={(b, alt) => { setAberto(null); pedir(b, alt); }} />
 
       <AlertDialog open={!!pergunta} onOpenChange={(o) => { if (!o) setPergunta(null); }}>
@@ -310,9 +346,12 @@ export function descreverAlteracao(b: BlocoAgendaF4, alt: Alteracao, nomeDe: Rea
   if (alt.vagar && b.pessoa_id !== null) partes.push("sem pessoa (fica vago)");
   else if (alt.pessoa && alt.pessoa !== b.pessoa_id) partes.push(`para ${nomeDe.get(alt.pessoa) ?? "outra pessoa"}`);
   if ((alt.horaInicio && alt.horaInicio !== b.hora_inicio) || (alt.horaFim && alt.horaFim !== b.hora_fim)) {
-    partes.push(`das ${alt.horaInicio ?? b.hora_inicio ?? "?"} às ${alt.horaFim ?? b.hora_fim ?? "?"}`);
+    partes.push(alt.horaFim ?? b.hora_fim ? `das ${alt.horaInicio ?? b.hora_inicio ?? "?"} às ${alt.horaFim ?? b.hora_fim}` : `para as ${alt.horaInicio}`);
   }
-  return partes.length ? `Passa ${partes.join(", ")}.` : "";
+  if (alt.semHora) partes.push("sem hora marcada (durante o dia)");
+  const duracao = alt.duracao != null && alt.duracao !== (b.duracao_min ?? 0)
+    ? alt.duracao === 0 ? "Fica sem duração." : `${b.serie ? "Em toda a série, demora" : "Demora"} ${duracaoTexto(alt.duracao)}.` : "";
+  return [partes.length ? `Passa ${partes.join(", ")}.` : "", duracao].filter(Boolean).join(" ");
 }
 
 /* ------------------------------------------------------------------ peças partilhadas ------------------------------------------------------------------ */
@@ -328,7 +367,21 @@ interface Contexto {
   agoraMin: number;
   hoje: string;
   abrir: (b: BlocoAgendaF4) => void;
+  /** Quantos minutos do eixo ocupa o rótulo de uma tarefa curta (para não tapar a seguinte). */
+  minRotulo: number;
 }
+
+/** A largura (px) que uma tarefa com hora precisa para se ler na vista Dia. */
+const LARGURA_ROTULO = 170;
+
+/** «10:00 · 1h30», «1h30» ou «sem duração» (só nas tarefas). */
+function textoTempo(b: BlocoAgendaF4): string | null {
+  if (!eTarefa(b)) return null;
+  if (semDuracao(b)) return "sem duração";
+  return [b.hora_inicio?.slice(0, 5), duracaoTexto(b.duracao_min!)].filter(Boolean).join(" · ");
+}
+/** O que distingue a tarefa: edifício, zona e o detalhe do servidor (sem repetir o tipo). */
+const ondeBloco = (b: BlocoAgendaF4): string => [b.edificio_nome, b.espaco, b.detalhe && b.detalhe !== "em atraso" && b.detalhe !== ROTULO_TIPO_BLOCO[b.tipo] ? b.detalhe : null, ROTULO_TIPO_BLOCO[b.tipo]].filter(Boolean).join(" · ");
 
 const corDe = (b: BlocoAgendaF4, empresaDe: ReadonlyMap<string, string | null>) => (b.pessoa_id === null ? COR_VAGO : COR[tomEmpresa(empresaDe.get(b.pessoa_id))]);
 
@@ -336,8 +389,9 @@ const corDe = (b: BlocoAgendaF4, empresaDe: ReadonlyMap<string, string | null>) 
 function descricao(b: BlocoAgendaF4, sobreposto: boolean): string {
   const h = horasTexto(b);
   return [
-    b.titulo, h && !b.titulo.includes(h) ? h : null, b.pessoa_id === null ? "vago, sem pessoa" : null, b.edificio_nome, b.detalhe && b.detalhe !== "em atraso" ? b.detalhe : null, ROTULO_TIPO_BLOCO[b.tipo],
-    b.atraso ? "em atraso" : null, sobreposto ? "sobreposto a outro turno" : null, b.ajustado ? "ajustado só neste dia" : null,
+    b.titulo, h && !b.titulo.includes(h) ? h : null, eTarefa(b) ? (semDuracao(b) ? "sem duração" : duracaoTexto(b.duracao_min!)) : null, b.pessoa_id === null ? "vago, sem pessoa" : null, ondeBloco(b),
+    b.prioridade ? `prioridade ${ROTULO_PRIORIDADE[b.prioridade].toLowerCase()}` : null,
+    b.atraso ? "em atraso" : null, sobreposto ? (eTarefa(b) ? "sobreposto a outra tarefa" : "sobreposto a outro turno") : null, b.ajustado ? "ajustado só neste dia" : null,
     (() => { const v = normalizarValidacao(b.validacao); return v ? `feita, ${ROTULO_VALIDACAO[v].toLowerCase()}` : null; })(),
     arrastavel(b) ? null : "fixo",
   ].filter(Boolean).join(" · ");
@@ -357,7 +411,7 @@ function ChipBloco({ b, cor, sobreposto, flutuante, fantasma, className }: {
   b: BlocoAgendaF4; cor: string; sobreposto: boolean; flutuante?: boolean; fantasma?: boolean; className?: string;
 }) {
   const Icone = ICONE[b.tipo];
-  const sub = [b.edificio_nome, b.detalhe && b.detalhe !== "em atraso" ? b.detalhe : null, ROTULO_TIPO_BLOCO[b.tipo]].filter(Boolean).join(" · ");
+  const tempo = textoTempo(b);
   return (
     <span
       className={cn(
@@ -378,7 +432,17 @@ function ChipBloco({ b, cor, sobreposto, flutuante, fantasma, className }: {
       <Icone className="mt-[1px] h-3.5 w-3.5 flex-none opacity-70" aria-hidden="true" />
       <span className="min-w-0 flex-1">
         <b className="line-clamp-2 font-semibold">{b.titulo}</b>
-        <span className="block truncate text-[10.5px] text-muted-foreground">{sub}{b.atraso ? " · em atraso" : ""}</span>
+        {tempo || b.prioridade ? (
+          <span className="mt-0.5 flex flex-wrap items-center gap-1 text-[10.5px] font-semibold tabular-nums">
+            {tempo ? (
+              <span className={cn("inline-flex items-center gap-0.5 rounded-full px-1.5 py-px", semDuracao(b) ? "border border-dashed font-medium text-muted-foreground" : "bg-[color:var(--bmg-linha-hover)] text-[color:var(--bmg-a-t)]")}>
+                <Clock3 className="h-2.5 w-2.5" aria-hidden="true" />{tempo}
+              </span>
+            ) : null}
+            {b.prioridade === "alta" ? <span className="rounded-full px-1.5 py-px" style={{ background: "color-mix(in srgb, var(--bmg-bad) 12%, transparent)", color: "var(--bmg-bad)" }}>Alta</span> : null}
+          </span>
+        ) : null}
+        <span className="mt-0.5 block truncate text-[10.5px] text-muted-foreground">{ondeBloco(b)}{b.atraso ? " · em atraso" : ""}</span>
       </span>
       {b.validacao ? <IconeValidacao v={b.validacao} tamanho={15} className="mt-px" /> : b.atraso ? <i className="mt-1 h-1.5 w-1.5 flex-none rounded-full" style={{ background: COR.atraso }} aria-hidden="true" /> : null}
     </span>
@@ -419,35 +483,51 @@ function BotaoBloco({ b, ctx, children, className, style, desligado }: {
   );
 }
 
-/** A barra de carga (percentagem do servidor). */
-function BarraCarga({ pct, texto }: { pct: number; texto: string }) {
+/** A barra de carga (percentagem do servidor na semana; no dia, a mesma conta sobre o horário desse dia). */
+function BarraCarga({ pct, texto, periodo = "semana", acima = false }: { pct: number; texto: string; periodo?: "semana" | "dia"; acima?: boolean }) {
+  const nome = periodo === "dia" ? "Carga do dia" : "Carga da semana";
   const v = Math.max(0, Math.min(100, Math.round(pct)));
-  const tom = v >= 100 ? "var(--bmg-bad)" : v >= 80 ? "var(--bmg-warn)" : "var(--bmg-a)";
+  const tom = acima || v >= 100 ? "var(--bmg-bad)" : v >= 80 ? "var(--bmg-warn)" : "var(--bmg-a)";
   return (
-    <span className="mt-1.5 block" title={`Carga da semana: ${v}%`}>
-      <span className="flex items-center justify-between text-[10.5px] text-muted-foreground"><span className="truncate">{texto}</span><b className="bmg-num tabular-nums" style={{ color: tom }}>{v}%</b></span>
-      <span className="mt-0.5 block h-1.5 overflow-hidden rounded-full bg-muted" role="meter" aria-label="Carga da semana" aria-valuemin={0} aria-valuemax={100} aria-valuenow={v}>
+    <span className="mt-1.5 block" title={`${nome}: ${v}%${acima ? ", acima do horário no RH" : ""}`}>
+      <span className="flex items-center justify-between text-[10.5px] text-muted-foreground"><span className={cn("truncate tabular-nums", acima && "font-semibold")} style={acima ? { color: tom } : undefined}>{texto}</span><b className="bmg-num tabular-nums" style={{ color: tom }}>{v}%</b></span>
+      <span className="mt-0.5 block h-1.5 overflow-hidden rounded-full bg-muted" role="meter" aria-label={nome} aria-valuemin={0} aria-valuemax={100} aria-valuenow={v}>
         <span className="block h-full rounded-full transition-[width] duration-500" style={{ width: `${v}%`, background: tom }} />
       </span>
     </span>
   );
 }
 
-function CabecalhoPessoa({ p, carga }: { p: PessoaAgendaF4; carga: { blocos: number; minutos: number } }) {
+/** `dia` = o índice do dia na semana (0 = segunda) na vista Dia; ausente = a semana toda. */
+function CabecalhoPessoa({ p, carga, dia }: { p: PessoaAgendaF4; carga: Carga; dia?: number }) {
+  // o servidor manda as horas do RH desde 23/12; sem elas fica como estava
+  const comHoras = p.minutos !== undefined;
+  const noDia = dia === undefined ? null : p.minutos_dia?.[dia] ?? null;
+  const cap = dia === undefined ? p.minutos_semana ?? null : noDia;
+  const min = dia === undefined ? p.minutos ?? 0 : carga.minutos, sem = dia === undefined ? p.sem_duracao ?? 0 : carga.semDuracao;
+  const folga = noDia === 0 && min > 0;
+  const acima = comHoras && (folga || (!!cap && min > cap));
+  const texto = `${carga.blocos} bloco${carga.blocos === 1 ? "" : "s"}${!comHoras ? (carga.minutos ? ` · ${duracaoTexto(carga.minutos)}` : "") : min || cap ? ` · ${textoHorasDe(min, cap)}` : ""}`;
   return (
     <div className="flex min-w-0 items-start gap-2.5">
       <Avatar nome={p.nome} empresa={p.empresa} tamanho={34} className="mt-0.5 shadow-sm ring-2 ring-background" />
       <span className="min-w-0 flex-1">
         <b className="block truncate text-sm leading-tight">{p.nome}</b>
         <small className="block truncate text-[11px] text-muted-foreground">{[p.cargo, p.empresa].filter(Boolean).join(" · ") || "—"}</small>
-        <BarraCarga pct={p.carga_pct} texto={`${carga.blocos} bloco${carga.blocos === 1 ? "" : "s"}${carga.minutos ? ` · ${duracaoTexto(carga.minutos)} turnos` : ""}`} />
+        <BarraCarga pct={dia === undefined || !comHoras ? p.carga_pct : noDia ? Math.min(100, cargaPctSemana(min, 0, noDia) + Math.round((sem * 120 * 100) / noDia)) : folga ? 100 : p.carga_pct}
+          periodo={dia !== undefined && comHoras && (noDia || folga) ? "dia" : "semana"} acima={acima} texto={texto} />
+        {acima ? <small className="block text-[10.5px] font-semibold" style={{ color: "var(--bmg-bad)" }}>{folga ? "Dia de folga no RH" : `${duracaoTexto(min - cap!)} acima do horário`}</small> : null}
+        {comHoras && sem ? <small className="block text-[10.5px] text-muted-foreground">{textoSemDuracao(sem)}</small> : null}
       </span>
     </div>
   );
 }
 
-const somaCarga = (carga: ReadonlyMap<string, { blocos: number; minutos: number }>, pessoa: string, dias: readonly string[]) =>
-  dias.reduce((a, d) => { const c = carga.get(`${pessoa}|${d}`); return c ? { blocos: a.blocos + c.blocos, minutos: a.minutos + c.minutos } : a; }, { blocos: 0, minutos: 0 });
+const somaCarga = (carga: ReadonlyMap<string, Carga>, pessoa: string, dias: readonly string[]): Carga =>
+  dias.reduce((a, d) => {
+    const c = carga.get(`${pessoa}|${d}`);
+    return c ? { blocos: a.blocos + c.blocos, minutos: a.minutos + c.minutos, atraso: a.atraso + c.atraso, semDuracao: a.semDuracao + c.semDuracao } : a;
+  }, CARGA_VAZIA);
 
 /** As marcas das horas (fundo das linhas temporais). */
 const grelhaHoras = (eixo: Intervalo, forte = false): CSSProperties => {
@@ -483,7 +563,7 @@ const LINHA_VAGOS = { pessoa_id: null, nome: "Turnos vagos" } as const;
 const fundoVagos = `repeating-linear-gradient(135deg, color-mix(in srgb, ${COR_VAGO} 7%, transparent) 0 8px, transparent 8px 16px)`;
 
 function VistaSemana({ ctx, dias, pessoas, blocos, carga, mostrarVagos }: {
-  ctx: Contexto; dias: readonly string[]; pessoas: readonly PessoaAgendaF4[]; blocos: readonly BlocoAgendaF4[]; carga: Map<string, { blocos: number; minutos: number }>;
+  ctx: Contexto; dias: readonly string[]; pessoas: readonly PessoaAgendaF4[]; blocos: readonly BlocoAgendaF4[]; carga: Map<string, Carga>;
   mostrarVagos: boolean;
 }) {
   const porCelula = useMemo(() => {
@@ -492,7 +572,7 @@ function VistaSemana({ ctx, dias, pessoas, blocos, carga, mostrarVagos }: {
     for (const l of m.values()) l.sort(ordemBloco);
     return m;
   }, [blocos]);
-  const segsPorDia = useMemo(() => new Map(dias.map((d) => [d, segmentosNoDia(blocos, d)])), [dias, blocos]);
+  const segsPorDia = useMemo(() => new Map(dias.map((d) => [d, segmentosNoDia(blocos.filter((b) => !eTarefa(b)), d)])), [dias, blocos]);
   const totalDia = (d: string) => blocos.filter((b) => b.dia === d && b.pessoa_id !== null).length;
   const nVagos = blocos.filter((b) => b.pessoa_id === null).length;
 
@@ -535,8 +615,9 @@ function VistaSemana({ ctx, dias, pessoas, blocos, carga, mostrarVagos }: {
               <div role="rowheader" className="bmg-cascata sticky left-0 z-10 border-b bg-card px-4 py-3" style={{ borderColor: "var(--bmg-line)", ["--i" as string]: Math.min(i, 12) }}>
                 <CabecalhoPessoa p={p} carga={somaCarga(carga, p.pessoa_id, dias)} />
               </div>
-              {dias.map((d) => (
+              {dias.map((d, k) => (
                 <CelulaSemana key={d} ctx={ctx} pessoa={p} dia={d} blocos={porCelula.get(`${p.pessoa_id}|${d}`) ?? []}
+                  minutos={carga.get(`${p.pessoa_id}|${d}`)?.minutos ?? 0} capacidade={p.minutos_dia?.[k] ?? null}
                   segs={(segsPorDia.get(d) ?? []).filter((s) => s.bloco.pessoa_id === p.pessoa_id)} />
               ))}
             </div>
@@ -547,9 +628,11 @@ function VistaSemana({ ctx, dias, pessoas, blocos, carga, mostrarVagos }: {
   );
 }
 
-function CelulaSemana({ ctx, pessoa, dia, blocos, segs, vagos = false }: {
+function CelulaSemana({ ctx, pessoa, dia, blocos, segs, vagos = false, minutos = 0, capacidade = null }: {
   ctx: Contexto; pessoa: { pessoa_id: string | null; nome: string }; dia: string; blocos: readonly BlocoAgendaF4[]; segs: readonly Segmento<BlocoAgendaF4>[];
   vagos?: boolean;
+  /** As horas marcadas nesse dia e as do horário no RH (null = sem horário). */
+  minutos?: number; capacidade?: number | null;
 }) {
   const [aberta, setAberta] = useState(false);
   const a = ctx.arrasto;
@@ -560,7 +643,9 @@ function CelulaSemana({ ctx, pessoa, dia, blocos, segs, vagos = false }: {
     data: { pessoa: pessoa.pessoa_id, dia, rotulo: `${pessoa.nome}, ${cabecalhoDia(dia)}` } satisfies DadosDestino,
     disabled: !valida,
   });
-  const semHora = blocos.filter((b) => !temHora(b));
+  // as tarefas com hora ficam nos chips (com o nome e a duração); a linha temporal é só dos turnos
+  const semHora = blocos.filter((b) => !temHora(b) || eTarefa(b));
+  const acima = minutos > 0 && capacidade !== null && minutos > capacidade;
   const LIMITE = 3;
   const visiveis = aberta ? semHora : semHora.slice(0, LIMITE);
   const { faixa, total } = atribuirFaixas(segs);
@@ -582,7 +667,7 @@ function CelulaSemana({ ctx, pessoa, dia, blocos, segs, vagos = false }: {
       style={{ borderColor: vagos ? COR_VAGO : "var(--bmg-line)", ...(vagos && !(isOver && valida) ? { backgroundImage: fundoVagos } : {}) }}>
       {visiveis.map((b) => (
         <BotaoBloco key={chaveBloco(b)} b={b} ctx={ctx}>
-          <ChipBloco b={b} cor={corDe(b, ctx.empresaDe)} sobreposto={false} />
+          <ChipBloco b={b} cor={corDe(b, ctx.empresaDe)} sobreposto={ctx.sobrepostos.has(chaveBloco(b))} />
         </BotaoBloco>
       ))}
       {semHora.length > LIMITE ? (
@@ -592,8 +677,14 @@ function CelulaSemana({ ctx, pessoa, dia, blocos, segs, vagos = false }: {
         </button>
       ) : null}
       {fantasma ? <ChipBloco b={fantasma} cor={corDe(fantasma, ctx.empresaDe)} sobreposto={false} fantasma className="pointer-events-none" /> : null}
+      {minutos ? (
+        <span className={cn("mt-auto self-end text-[10.5px] tabular-nums", acima ? "font-bold text-[color:var(--bmg-bad)]" : "text-muted-foreground")}
+          title={acima ? (capacidade ? "Acima do horário no RH" : "Dia de folga no RH") : "Horas marcadas neste dia"}>
+          {capacidade ? textoHorasDe(minutos, capacidade) : `${duracaoTexto(minutos)}${acima ? " · folga" : ""}`}
+        </span>
+      ) : null}
       {segs.length ? (
-        <div className="relative mt-auto rounded-md bg-muted/40" style={{ height: total * 18 + 6, ...grelhaHoras(ctx.eixo) }} aria-label="Turnos por hora">
+        <div className="relative rounded-md bg-muted/40" style={{ height: total * 18 + 6, ...grelhaHoras(ctx.eixo) }} aria-label="Turnos por hora">
           {segs.map((s) => {
             const k = chaveBloco(s.bloco);
             const sob = ctx.sobrepostos.has(k);
@@ -631,7 +722,7 @@ const ALTURA_FAIXA = 38;
 
 function VistaDia({ ctx, dia, pessoas, blocos, segs, eixoRef, carga, mostrarVagos }: {
   ctx: Contexto; dia: string; pessoas: readonly PessoaAgendaF4[]; blocos: readonly BlocoAgendaF4[]; segs: readonly Segmento<BlocoAgendaF4>[];
-  eixoRef: MutableRefObject<HTMLDivElement | null>; carga: Map<string, { blocos: number; minutos: number }>; mostrarVagos: boolean;
+  eixoRef: MutableRefObject<HTMLDivElement | null>; carga: Map<string, Carga>; mostrarVagos: boolean;
 }) {
   const horas: number[] = [];
   for (let m = ctx.eixo.ini; m <= ctx.eixo.fim; m += 60) horas.push(m);
@@ -670,7 +761,7 @@ function VistaDia({ ctx, dia, pessoas, blocos, segs, eixoRef, carga, mostrarVago
           ) : null}
           {pessoas.map((p, i) => (
             <LinhaDia key={p.pessoa_id} ctx={ctx} pessoa={p} dia={dia} colunas={colunas} indice={i}
-              cabecalho={<CabecalhoPessoa p={p} carga={carga.get(`${p.pessoa_id}|${dia}`) ?? { blocos: 0, minutos: 0 }} />}
+              cabecalho={<CabecalhoPessoa p={p} carga={carga.get(`${p.pessoa_id}|${dia}`) ?? CARGA_VAZIA} dia={(new Date(`${dia}T12:00:00Z`).getUTCDay() + 6) % 7} />}
               semHora={semHora.filter((b) => b.pessoa_id === p.pessoa_id)} segs={segs.filter((s) => s.bloco.pessoa_id === p.pessoa_id)} agoraVisivel={agoraVisivel} />
           ))}
         </div>
@@ -693,12 +784,18 @@ function LinhaDia({ ctx, pessoa, dia, colunas, indice, cabecalho, semHora, segs,
   // A pré-visualização: o turno a mexer, já com o snap, na linha por cima da qual está (ou na própria, ao esticar).
   const alvoAqui = !!a && !!ctx.previa?.intervalo && (a.modo === "mover" ? isOver && valida : a.bloco.pessoa_id === pessoa.pessoa_id);
   const fantasmaIntervalo = alvoAqui ? ctx.previa?.intervalo ?? null : null;
-  const fantasmaSemHora = !!a && a.modo === "mover" && isOver && valida && !temHora(a.bloco) && a.bloco.pessoa_id !== pessoa.pessoa_id ? a.bloco : null;
-  const { faixa, total } = atribuirFaixas(segs);
+  const tiraHora = !!ctx.previa?.alt.semHora;
+  const fantasmaSemHora = !!a && a.modo === "mover" && isOver && valida && !ctx.previa?.intervalo && (tiraHora || (!temHora(a.bloco) && a.bloco.pessoa_id !== pessoa.pessoa_id)) ? a.bloco : null;
+  // uma tarefa curta ocupa o espaço do seu rótulo, para não ficar por baixo da seguinte
+  const { faixa, total } = useMemo(() => {
+    const m = segs.map((s) => ({ s, ini: s.ini, fim: eTarefa(s.bloco) ? Math.max(s.fim, s.ini + ctx.minRotulo) : s.fim }));
+    const r = atribuirFaixas(m);
+    return { total: r.total, faixa: new Map(m.map((x) => [x.s, r.faixa.get(x) ?? 0])) };
+  }, [segs, ctx.minRotulo]);
   const daPropria = !!a && a.bloco.pessoa_id === pessoa.pessoa_id;
   const segPropria = daPropria ? segs.find((s) => chaveBloco(s.bloco) === a.chave && !s.deOntem) : undefined;
   // Na própria linha o fantasma fica na faixa do turno; noutra pessoa abre uma faixa nova por baixo.
-  const faixaFantasma = segPropria ? faixa.get(segPropria) ?? 0 : total;
+  const faixaFantasma = segPropria ? faixa.get(segPropria) ?? 0 : segs.length ? total : 0;
   const linhas = Math.max(1, total + (fantasmaIntervalo && !segPropria ? 1 : 0));
   const altura = Math.max(64, linhas * ALTURA_FAIXA + 14);
 
@@ -723,10 +820,10 @@ function LinhaDia({ ctx, pessoa, dia, colunas, indice, cabecalho, semHora, segs,
         {fantasmaSemHora ? <ChipBloco b={fantasmaSemHora} cor={corDe(fantasmaSemHora, ctx.empresaDe)} sobreposto={false} fantasma className="pointer-events-none" /> : null}
         {!semHora.length && !fantasmaSemHora ? <span className="px-1 py-1 text-[11px] text-muted-foreground/70">—</span> : null}
       </div>
-      <div role="cell" className="relative border-l" style={{ borderColor: "var(--bmg-line)" }} aria-label={`Turnos de ${pessoa.nome}`}>
+      <div role="cell" className="relative border-l" style={{ borderColor: "var(--bmg-line)" }} aria-label={`Horas de ${pessoa.nome}`}>
         <div className="relative mx-3 my-[7px]" style={{ height: altura - 14, ...grelhaHoras(ctx.eixo) }}>
           {segs.map((s) => (
-            <BarraTurno key={`${chaveBloco(s.bloco)}|${s.deOntem ? "o" : "h"}`} ctx={ctx} s={s} faixa={faixa.get(s) ?? 0} />
+            <BarraHoras key={`${chaveBloco(s.bloco)}|${s.deOntem ? "o" : "h"}`} ctx={ctx} s={s} faixa={faixa.get(s) ?? 0} />
           ))}
           {fantasmaIntervalo && a ? (
             <Fantasma ctx={ctx} b={a.bloco} i={fantasmaIntervalo} faixa={faixaFantasma} />
@@ -741,7 +838,7 @@ function LinhaDia({ ctx, pessoa, dia, colunas, indice, cabecalho, semHora, segs,
   );
 }
 
-/** A pré-visualização do turno durante o arrasto (com as horas e a duração; vermelha se se sobrepuser). */
+/** A pré-visualização do bloco durante o arrasto (com as horas e a duração; vermelha se se sobrepuser). */
 function Fantasma({ ctx, b, i, faixa }: { ctx: Contexto; b: BlocoAgendaF4; i: Intervalo; faixa: number }) {
   const fim = Math.min(i.fim, MIN_DIA);
   const esq = minParaPct(i.ini, ctx.eixo.ini, ctx.eixo.fim), dir = minParaPct(fim, ctx.eixo.ini, ctx.eixo.fim);
@@ -750,12 +847,12 @@ function Fantasma({ ctx, b, i, faixa }: { ctx: Contexto; b: BlocoAgendaF4; i: In
     <div className={cn("pointer-events-none absolute z-[4] flex items-center gap-1.5 rounded-[10px] border-2 border-dashed px-2 text-[11px] font-bold shadow-[var(--bmg-sh-2)]",
       mau ? "border-[color:var(--bmg-bad)] text-[color:var(--bmg-bad)]" : "border-[color:var(--bmg-a)] text-[color:var(--bmg-a-t)]")}
       style={{
-        left: `${esq}%`, width: `max(${dir - esq}%, 28px)`, top: faixa * ALTURA_FAIXA, height: ALTURA_FAIXA - 6,
+        left: `${esq}%`, width: `max(${dir - esq}%, ${eTarefa(b) ? 150 : 28}px)`, top: faixa * ALTURA_FAIXA, height: ALTURA_FAIXA - 6,
         background: mau ? "color-mix(in srgb, var(--bmg-bad) 12%, hsl(var(--card)))" : "color-mix(in srgb, var(--bmg-a) 12%, hsl(var(--card)))",
       }}
       aria-hidden="true">
       <Clock3 className="h-3.5 w-3.5 flex-none" />
-      <span className="truncate tabular-nums">{minParaHhmm(i.ini)}–{minParaHhmm(i.fim)} · {duracaoTexto(i.fim - i.ini)}{i.fim > MIN_DIA ? " · até amanhã" : ""}{mau ? " · sobrepõe-se" : ""}</span>
+      <span className="truncate tabular-nums">{minParaHhmm(i.ini)}–{minParaHhmm(i.fim)} · {semDuracao(b) ? "falta a duração" : duracaoTexto(i.fim - i.ini)}{i.fim > MIN_DIA ? " · até amanhã" : ""}{mau ? " · sobrepõe-se" : ""}</span>
       <span className="sr-only">{b.titulo}</span>
     </div>
   );
@@ -771,6 +868,37 @@ function Pega({ b, modo }: { b: BlocoAgendaF4; modo: "inicio" | "fim" }) {
         modo === "inicio" ? "left-0" : "right-0")}>
       <i className="h-4 w-[3px] rounded-full bg-white/90 shadow" />
     </span>
+  );
+}
+
+/** Um turno ou uma tarefa na linha das horas. */
+function BarraHoras(p: { ctx: Contexto; s: Segmento<BlocoAgendaF4>; faixa: number }) {
+  return eTarefa(p.s.bloco) ? <BarraTarefa {...p} /> : <BarraTurno {...p} />;
+}
+
+/** Uma tarefa com hora: a barra cheia mede a duração; o nome cabe sempre, mesmo numa tarefa de 15 minutos. */
+function BarraTarefa({ ctx, s, faixa }: { ctx: Contexto; s: Segmento<BlocoAgendaF4>; faixa: number }) {
+  const b = s.bloco, k = chaveBloco(b), sob = ctx.sobrepostos.has(k);
+  const cor = b.atraso ? COR.atraso : corDe(b, ctx.empresaDe);
+  const esq = minParaPct(s.ini, ctx.eixo.ini, ctx.eixo.fim), dir = minParaPct(s.fim, ctx.eixo.ini, ctx.eixo.fim);
+  const Icone = ICONE[b.tipo];
+  return (
+    <div className={cn("group/barra absolute transition-opacity", ctx.arrasto?.chave === k && "opacity-30")}
+      style={{ left: `${esq}%`, width: `max(${dir - esq}%, 8px)`, top: faixa * ALTURA_FAIXA, height: ALTURA_FAIXA - 6 }}>
+      <BotaoBloco b={b} ctx={ctx} desligado={s.deOntem} className="h-full">
+        <span className={cn("absolute inset-y-0 left-0 flex min-w-full items-center gap-1.5 overflow-hidden rounded-[9px] border bg-card pl-2 pr-2", sob && "ring-2 ring-[color:var(--bmg-bad)]")}
+          style={{ width: `max(100%, ${LARGURA_ROTULO - 6}px)`, borderColor: cor, background: `color-mix(in srgb, ${cor} 10%, hsl(var(--card)))` }}>
+          {sob ? <AlertTriangle className="h-3.5 w-3.5 flex-none text-[color:var(--bmg-bad)]" aria-hidden="true" /> : <Icone className="h-3.5 w-3.5 flex-none" style={{ color: cor }} aria-hidden="true" />}
+          <span className="min-w-0 flex-1 leading-tight">
+            <b className="block truncate text-[11.5px]">{b.titulo}</b>
+            <span className="block truncate text-[10px] tabular-nums text-muted-foreground">{horasTexto(b)} · {b.duracao_min ? duracaoTexto(b.duracao_min) : ""}{b.edificio_nome ? ` · ${b.edificio_nome}` : ""}</span>
+          </span>
+          {b.validacao ? <IconeValidacao v={b.validacao} tamanho={15} /> : null}
+        </span>
+        <i className="absolute inset-x-0 bottom-0 h-[4px] rounded-full" style={{ background: cor }} aria-hidden="true" />
+      </BotaoBloco>
+      {!s.deOntem ? <><Pega b={b} modo="inicio" />{!s.continua ? <Pega b={b} modo="fim" /> : null}</> : null}
+    </div>
   );
 }
 
@@ -791,10 +919,10 @@ function BarraTurno({ ctx, s, faixa }: { ctx: Contexto; s: Segmento<BlocoAgendaF
           sob && "ring-2 ring-[color:var(--bmg-bad)] ring-offset-2 ring-offset-card", s.deOntem && "opacity-65",
           b.pessoa_id === null && "outline-dashed outline-2 outline-offset-[-3px] outline-white/80")}
           style={{
-            background: `linear-gradient(180deg, color-mix(in srgb, ${b.atraso ? COR.atraso : cor} 88%, white), ${b.atraso ? COR.atraso : cor})`,
+            // um só sítio para o fundo: um backgroundImage vazio ao lado apagava a cor da barra
+            background: `${sob ? "repeating-linear-gradient(135deg, rgba(255,255,255,0.18) 0 6px, transparent 6px 12px), " : ""}linear-gradient(180deg, color-mix(in srgb, ${b.atraso ? COR.atraso : cor} 88%, white), ${b.atraso ? COR.atraso : cor})`,
             borderTopLeftRadius: s.deOntem ? 2 : undefined, borderBottomLeftRadius: s.deOntem ? 2 : undefined,
             borderTopRightRadius: s.continua ? 2 : undefined, borderBottomRightRadius: s.continua ? 2 : undefined,
-            backgroundImage: sob ? "repeating-linear-gradient(135deg, rgba(255,255,255,0.18) 0 6px, transparent 6px 12px)" : undefined,
           }}>
           {sob ? <AlertTriangle className="h-3.5 w-3.5 flex-none" aria-hidden="true" /> : <Icone className="h-3.5 w-3.5 flex-none opacity-85" aria-hidden="true" />}
           <span className="min-w-0 flex-1 leading-tight">
@@ -814,32 +942,43 @@ function BarraTurno({ ctx, s, faixa }: { ctx: Contexto; s: Segmento<BlocoAgendaF
 
 /* ------------------------------------------------------------------ painel lateral ------------------------------------------------------------------ */
 
-function PainelBloco({ bloco, pessoas, sobreposto, aoFechar, aoGuardar }: {
-  bloco: BlocoAgendaF4 | null; pessoas: readonly PessoaAgendaF4[]; sobreposto: boolean; aoFechar: () => void; aoGuardar: (b: BlocoAgendaF4, alt: Alteracao) => void;
+function PainelBloco({ bloco, proposta, pessoas, sobreposto, aoFechar, aoGuardar }: {
+  bloco: BlocoAgendaF4 | null; proposta: Alteracao | null; pessoas: readonly PessoaAgendaF4[]; sobreposto: boolean; aoFechar: () => void; aoGuardar: (b: BlocoAgendaF4, alt: Alteracao) => void;
 }) {
   return (
     <Sheet open={!!bloco} onOpenChange={(o) => { if (!o) aoFechar(); }}>
       <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
-        {bloco ? <ConteudoPainel key={chaveBloco(bloco)} b={bloco} pessoas={pessoas} sobreposto={sobreposto} aoGuardar={aoGuardar} /> : null}
+        {bloco ? <ConteudoPainel key={chaveBloco(bloco)} b={bloco} proposta={proposta} pessoas={pessoas} sobreposto={sobreposto} aoGuardar={aoGuardar} /> : null}
       </SheetContent>
     </Sheet>
   );
 }
 
-function ConteudoPainel({ b, pessoas, sobreposto, aoGuardar }: {
-  b: BlocoAgendaF4; pessoas: readonly PessoaAgendaF4[]; sobreposto: boolean; aoGuardar: (b: BlocoAgendaF4, alt: Alteracao) => void;
+function ConteudoPainel({ b, proposta, pessoas, sobreposto, aoGuardar }: {
+  b: BlocoAgendaF4; proposta: Alteracao | null; pessoas: readonly PessoaAgendaF4[]; sobreposto: boolean; aoGuardar: (b: BlocoAgendaF4, alt: Alteracao) => void;
 }) {
   const e = edicaoBloco(b);
   const [dia, setDia] = useState(b.dia);
-  const [pessoa, setPessoa] = useState(b.pessoa_id ?? "");
-  const [hi, setHi] = useState(b.hora_inicio ?? "");
+  const [pessoa, setPessoa] = useState(proposta?.pessoa ?? b.pessoa_id ?? "");
+  const [hi, setHi] = useState(proposta?.horaInicio ?? b.hora_inicio ?? "");
+  const tarefa = eTarefa(b);
+  const [duracao, setDuracao] = useState<number | null>(b.duracao_min ?? null);
   const [hf, setHf] = useState(b.hora_fim ?? "");
   const i = intervaloBloco(b);
   const p = pessoas.find((x) => x.pessoa_id === b.pessoa_id);
   const destino = destinoBloco(b);
   const Icone = ICONE[b.tipo];
   const vagar = pessoa === "" && b.pessoa_id !== null;
-  const alt: Alteracao = { dia, pessoa: pessoa || null, vagar, horaInicio: e.horas && hi ? hi.slice(0, 5) : null, horaFim: e.horas && hf ? hf.slice(0, 5) : null };
+  // numa tarefa escreve-se a hora de início e a duração; o fim sai daí
+  const hora = hi.slice(0, 5);
+  const fimTarefa = tarefa && hora && duracao ? minParaHhmm((intervaloBloco({ hora_inicio: hora, hora_fim: hora })?.ini ?? 0) + duracao) : null;
+  const alt: Alteracao = {
+    dia, pessoa: pessoa || null, vagar,
+    ...(!e.horas ? {} : !tarefa ? { horaInicio: hora || null, horaFim: hf ? hf.slice(0, 5) : null }
+      : hora ? { horaInicio: hora, horaFim: fimTarefa, ...(temHora(b) ? {} : { duracao }) }
+        : { semHora: temHora(b), duracao: duracao ?? 0 }),
+  };
+  const erroTempo = tarefa && e.horas ? erroDuracao(duracao, !!hora) : undefined;
   const mudou = !!criarMovimento(b, alt, "dia");
   const fixoTipo = b.tipo === "prazo_fm" || b.tipo === "contrato";
 
@@ -852,10 +991,11 @@ function ConteudoPainel({ b, pessoas, sobreposto, aoGuardar }: {
           {b.serie ? <span className="rounded-full border px-2 py-px text-[10px] normal-case tracking-normal"><Repeat className="mr-1 inline h-3 w-3" aria-hidden="true" />série</span> : null}
         </span>
         <SheetTitle className="text-xl leading-snug">{b.titulo}</SheetTitle>
-        <SheetDescription>{[b.edificio_nome, b.detalhe && b.detalhe !== "em atraso" ? b.detalhe : null].filter(Boolean).join(" · ") || "Sem edifício"}</SheetDescription>
+        <SheetDescription>{[b.edificio_nome, b.espaco, b.detalhe && b.detalhe !== "em atraso" ? b.detalhe : null].filter(Boolean).join(" · ") || "Sem edifício"}</SheetDescription>
         <div className="flex flex-wrap gap-1.5">
           {b.atraso ? <span className="rounded-full px-2 py-0.5 text-xs font-semibold" style={{ background: "var(--bmg-quente-f)", color: "var(--bmg-warn)" }}>Em atraso</span> : null}
-          {sobreposto ? <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-[color:var(--bmg-bad)] ring-1 ring-[color:var(--bmg-bad)]"><AlertTriangle className="h-3 w-3" aria-hidden="true" />Sobrepõe-se a outro turno</span> : null}
+          {sobreposto ? <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-[color:var(--bmg-bad)] ring-1 ring-[color:var(--bmg-bad)]"><AlertTriangle className="h-3 w-3" aria-hidden="true" />{tarefa ? "Sobrepõe-se a outra tarefa" : "Sobrepõe-se a outro turno"}</span> : null}
+          {b.prioridade ? <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold" style={b.prioridade === "alta" ? { color: "var(--bmg-bad)" } : undefined}>Prioridade {ROTULO_PRIORIDADE[b.prioridade].toLowerCase()}</span> : null}
           {b.ajustado ? <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-semibold">Ajustado só neste dia</span> : null}
           <SeloValidacao v={b.validacao} />
         </div>
@@ -871,8 +1011,10 @@ function ConteudoPainel({ b, pessoas, sobreposto, aoGuardar }: {
         <dt className="text-muted-foreground">Dia</dt>
         <dd>{cabecalhoDia(b.dia)}, {diaCurto(b.dia)}{b.ajustado && b.dia_original && b.dia_original !== b.dia ? <small className="block text-muted-foreground">No plano: {cabecalhoDia(b.dia_original)}, {diaCurto(b.dia_original)}</small> : null}</dd>
         <dt className="text-muted-foreground">Horas</dt>
-        <dd className="tabular-nums">{i ? <>{minParaHhmm(i.ini)}–{minParaHhmm(i.fim)} · {duracaoTexto(i.fim - i.ini)}{i.fim > MIN_DIA ? <small className="block text-muted-foreground">Termina no dia seguinte</small> : null}</> : "Durante o dia"}</dd>
+        <dd className="tabular-nums">{i ? <>{minParaHhmm(i.ini)}–{minParaHhmm(i.fim)} · {duracaoTexto(i.fim - i.ini)}{i.fim > MIN_DIA ? <small className="block text-muted-foreground">Termina no dia seguinte</small> : null}</> : tarefa ? <>Durante o dia · {semDuracao(b) ? <span className="text-muted-foreground">sem duração</span> : duracaoTexto(b.duracao_min!)}</> : "Durante o dia"}</dd>
       </dl>
+
+      <DetalheTarefa b={b} />
 
       <section aria-labelledby="mudar-bloco" className="space-y-3">
         <h3 id="mudar-bloco" className="text-sm font-semibold">Mudar na agenda</h3>
@@ -881,8 +1023,8 @@ function ConteudoPainel({ b, pessoas, sobreposto, aoGuardar }: {
             <Lock className="mt-0.5 h-4 w-4 flex-none" aria-hidden="true" />
             {fixoTipo ? TEXTO_RECUSA.fixo : "Sem permissão para mudar este bloco na agenda."}
           </p>
-        ) : b.tipo === "ocorrencia" ? (
-          <p className="text-xs text-muted-foreground">As ocorrências só mudam de pessoa, no mesmo dia.</p>
+        ) : proposta && !b.duracao_min ? (
+          <p className="rounded-xl p-3 text-sm font-medium" style={{ background: "var(--bmg-quente-f)" }} role="status">Falta dizer quanto demora para marcar às {proposta.horaInicio}.</p>
         ) : null}
         <div className="grid gap-3">
           <div className="grid gap-1.5">
@@ -898,7 +1040,21 @@ function ConteudoPainel({ b, pessoas, sobreposto, aoGuardar }: {
               ]} />
             {vagar ? <p className="text-xs text-muted-foreground">O turno fica sem pessoa: aparece em «Turnos vagos» e em Equipas › Por atribuir.</p> : null}
           </div>
-          {temHora(b) ? (
+          {tarefa ? (
+            <>
+              <CampoDuracao valor={duracao} aoMudar={setDuracao} desativado={!e.horas} erro={mudou || proposta ? erroTempo : undefined}
+                ajuda={b.serie ? "A duração vale para toda a série, a não ser que mude as horas só de um dia." : undefined} />
+              <div className="grid gap-1.5">
+                <Label htmlFor="bloco-hi">Hora marcada</Label>
+                <div className="flex items-center gap-2">
+                  <Input id="bloco-hi" type="time" step={PASSO_MIN * 60} value={hi} onChange={(ev) => setHi(ev.target.value)} disabled={!e.horas} className="w-36" />
+                  {fimTarefa ? <span className="text-sm tabular-nums text-muted-foreground">até às {fimTarefa}</span> : null}
+                  {hi && e.horas ? <Button type="button" variant="ghost" size="sm" onClick={() => setHi("")}>Tirar a hora</Button> : null}
+                </div>
+                {!hi ? <p className="text-xs text-muted-foreground">Sem hora, fica em «Durante o dia».</p> : null}
+              </div>
+            </>
+          ) : temHora(b) ? (
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
                 <Label htmlFor="bloco-hi">Início</Label>
@@ -913,7 +1069,7 @@ function ConteudoPainel({ b, pessoas, sobreposto, aoGuardar }: {
           ) : null}
         </div>
         {arrastavel(b) ? (
-          <Button type="button" className="w-full" disabled={!mudou} onClick={() => aoGuardar(b, alt)}>
+          <Button type="button" className="w-full" disabled={!mudou || !!erroTempo} onClick={() => aoGuardar(b, alt)}>
             {b.serie ? "Guardar…" : "Guardar"}
           </Button>
         ) : null}

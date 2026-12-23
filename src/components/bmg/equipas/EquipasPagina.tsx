@@ -38,7 +38,7 @@ import { useOcorrenciasPorResolver } from "../agenda/useOcorrenciasPorResolver";
 import { diasDaSemana } from "../agenda/regrasAgenda";
 import { destinoServico, empresasDasEquipas, segundaDaSemana, textoHorario } from "./regrasEquipas";
 import {
-  CARGA_ALTA, TEXTO_CARGA, TEXTO_HORAS, agruparPorEdificio, alertasPessoa, chaveServico, diaLisboa, resumoSemana, separarEtiquetas, textoHorasTurnos, textoQuando,
+  CARGA_ALTA, TEXTO_CARGA, TEXTO_HORAS, agruparPorEdificio, alertasPessoa, chaveServico, diaLisboa, resumoSemana, separarEtiquetas, textoHorasPessoa, textoQuando,
   validacoesPessoa, type EmpresaEquipa,
 } from "./regrasDistribuicao";
 import { BotaoExplicacao, IconeTipo, MiniSemana, NomePessoa, ResumoValidacao } from "./pecasServico";
@@ -150,7 +150,7 @@ function CartaoPessoa({ p, i, empresa, ativa, editar, podeAbrirRh, abertas: n, s
   const cert = p.certificacao;
   const resumo = useMemo(() => resumoSemana(partilhado.blocos, p.pessoa_id, partilhado.dias), [partilhado.blocos, partilhado.dias, p.pessoa_id]);
   const minutos = resumo.reduce((a, d) => a + d.minutos, 0);
-  const horas = textoHorasTurnos(minutos, p.horas_semanais);
+  const horas = textoHorasPessoa(p, minutos);
   const validacoes = useMemo(() => validacoesPessoa(partilhado.blocos, p.pessoa_id), [partilhado.blocos, p.pessoa_id]);
   const alertas = useMemo(() => alertasPessoa(p.horario, servicos), [p.horario, servicos]);
   const grupos = useMemo(() => agruparPorEdificio(servicos), [servicos]);

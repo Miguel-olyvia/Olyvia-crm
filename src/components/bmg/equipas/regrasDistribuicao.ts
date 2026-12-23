@@ -6,9 +6,10 @@
 //  - horário do RH vs turno (fora do horário, dia de folga) e turnos sobrepostos na semana da pessoa;
 //  - a afeta do edifício na empresa (responsável por omissão das limpezas novas).
 // O servidor é que decide (empresa, permissões, sobreposições): isto só orienta o ecrã.
-import type { BlocoAgendaF4, HorarioDia, TipoBlocoAgenda } from "@/hooks/bmg/tiposF4";
+import type { BlocoAgendaF4, HorarioDia, PessoaEquipa, TipoBlocoAgenda } from "@/hooks/bmg/tiposF4";
 import type { AfetacaoServico, ServicoEquipa, TipoServico } from "@/hooks/bmg/tiposServicos";
 import { MIN_DIA, hhmmParaMin, intervaloBloco, somarDias } from "../agenda/regrasGantt";
+import { textoHorasDe, textoSemDuracao } from "../duracao";
 
 const MIN_SEMANA = 7 * MIN_DIA;
 
@@ -125,10 +126,11 @@ export function frequenciaCurta(dias: number | null | undefined): string {
 const dataCurta = (d: string | null | undefined): string => (d && /^\d{4}-\d{2}-\d{2}/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "");
 
 /** Quando acontece: «seg. 08:00–16:00», «Semanal · próxima 21/12», «até 30/12»; na ocorrência «aberta a 19/12». */
-export function textoQuando(s: Pick<ServicoEquipa, "tipo" | "dia_semana" | "hora_inicio" | "hora_fim" | "frequencia_dias" | "proxima">): string {
+export function textoQuando(s: Pick<ServicoEquipa, "tipo" | "dia_semana" | "hora_inicio" | "hora_fim" | "frequencia_dias" | "proxima" | "marcada_para">): string {
   if (s.tipo === "turno") return [diaSemanaCurto(s.dia_semana), s.hora_inicio && s.hora_fim ? `${s.hora_inicio.slice(0, 5)}–${s.hora_fim.slice(0, 5)}` : ""].filter(Boolean).join(" ");
   const quando = dataCurta(s.proxima);
   if (s.tipo === "limpeza") return [frequenciaCurta(s.frequencia_dias), quando ? `próxima ${quando}` : ""].filter(Boolean).join(" · ");
+  if (s.tipo === "ocorrencia" && s.marcada_para) return `marcada para ${dataCurta(s.marcada_para)}`;
   if (s.tipo === "ocorrencia") return quando ? `aberta a ${quando}` : ""; // a data da ocorrência é a de abertura, não um prazo
   if (s.tipo === "backlog") return quando ? `prevista ${quando}` : "";
   return quando ? `até ${quando}` : "";
@@ -186,9 +188,15 @@ export function textoHorasTurnos(minutos: number, horasSemanais: number | null |
   return minutos ? `${h} h de turnos` : "";
 }
 
-/** 22/12: a explicação da carga (a regra de bmg_ler_equipas: blocos da semana na agenda ÷ 20, no máximo 100 %). */
-export const TEXTO_CARGA = "A carga é o número de tarefas da pessoa esta semana na agenda (turnos, limpezas, revisões, inspeções, backlog e ocorrências) sobre 20: 20 ou mais tarefas = 100 %. Fica a laranja a partir de 80 %.";
-export const TEXTO_HORAS = "As horas de turnos são a soma das horas dos turnos da pessoa esta semana na agenda; depois da barra, as horas por semana do contrato no RH.";
+/** 23/12: as horas marcadas da pessoa: «32h de 40h · 3 tarefas sem duração». Sem elas (servidor antigo), as horas de turnos. */
+export function textoHorasPessoa(p: Pick<PessoaEquipa, "minutos_marcados" | "minutos_semana" | "sem_duracao" | "horas_semanais">, minutosTurnos: number): string {
+  if (p.minutos_marcados === undefined) return textoHorasTurnos(minutosTurnos, p.horas_semanais);
+  return [p.minutos_marcados || p.minutos_semana ? textoHorasDe(p.minutos_marcados, p.minutos_semana) : "", p.sem_duracao ? textoSemDuracao(p.sem_duracao) : ""].filter(Boolean).join(" · ");
+}
+
+/** 23/12: a explicação da carga (a regra de bmg_carga_semana), no máximo 100 %. */
+export const TEXTO_CARGA = "A carga são as horas marcadas da pessoa esta semana na agenda (turnos, limpezas, revisões, inspeções, backlog e ocorrências) sobre as horas por semana no RH, ou 40 h se não houver. Uma tarefa ainda sem duração conta 5 %. Fica a laranja a partir de 80 %.";
+export const TEXTO_HORAS = "«32h de 40h» são as horas marcadas e as horas por semana no RH. Uma tarefa feita dentro do turno não conta duas vezes.";
 /** O limite a partir do qual a carga fica a laranja (igual no Quadro e nos Cartões). */
 export const CARGA_ALTA = 80;
 
@@ -341,7 +349,7 @@ export function resumoSemana(blocos: readonly BlocoAgendaF4[], pessoa: string, d
     if (!x) continue;
     x.n += 1;
     if (!x.tipos.includes(b.tipo)) x.tipos.push(b.tipo);
-    const i = intervaloBloco(b);
+    const i = b.tipo === "turno" ? intervaloBloco(b) : null;
     if (i) x.minutos += i.fim - i.ini;
     if (b.atraso) x.atraso = true;
   }

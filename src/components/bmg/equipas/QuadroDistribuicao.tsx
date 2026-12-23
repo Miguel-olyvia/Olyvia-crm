@@ -34,7 +34,7 @@ import { Anel, Avatar, Carregando, ChipEmpresa, ErroLeitura } from "../pecas";
 import { destinoServico } from "./regrasEquipas";
 import {
   CARGA_ALTA, TEXTO_CARGA, TEXTO_DESTINO, TEXTO_HORAS, agruparPorEdificio, alertasPessoa, chaveServico, filtrarPorEstado, filtrarServicos, inversoAtribuicao,
-  resumoSemana, textoAtribuicao, textoHorasTurnos, turnoForaDoHorario, turnosSobrepostos, validacoesPessoa, validarDestino,
+  resumoSemana, textoAtribuicao, textoHorasPessoa, turnoForaDoHorario, turnosSobrepostos, validacoesPessoa, validarDestino,
   type DestinoServico, type EmpresaEquipa, type EstadoFiltro, type Feita,
 } from "./regrasDistribuicao";
 import { BotaoExplicacao, CorpoServico, MiniSemana, NomePessoa, ResumoValidacao, descreverServico } from "./pecasServico";
@@ -412,7 +412,7 @@ function ConteudoMenuAtribuir({ s }: { s: ServicoEquipa }) {
           const destino: DadosDestino = { pessoa_id: p.pessoa_id, organization_id: s.organization_id, editar, nome: p.nome };
           const v = validarDestino(s, destino);
           const pct = Math.max(0, Math.min(100, Math.round(Number(p.carga_pct) || 0)));
-          const horas = textoHorasTurnos(resumoSemana(blocos, p.pessoa_id, dias).reduce((a, d) => a + d.minutos, 0), p.horas_semanais);
+          const horas = textoHorasPessoa(p, resumoSemana(blocos, p.pessoa_id, dias).reduce((a, d) => a + d.minutos, 0));
           const avisos = avisosTurno(s, p, todosPorPessoa.get(p.pessoa_id) ?? []);
           const motivo = "motivo" in v ? (v.motivo === "mesmo" ? "Já está atribuído a esta pessoa." : TEXTO_DESTINO[v.motivo]) : null;
           return (
@@ -583,7 +583,7 @@ function ColunaPessoa({ p, indice, empresa, editar, servicos, todos, blocos, dia
   const alertas = useMemo(() => alertasPessoa(p.horario, todos), [p.horario, todos]);
   const pct = Math.max(0, Math.min(100, Math.round(Number(p.carga_pct) || 0)));
   const minutos = resumo.reduce((a, d) => a + d.minutos, 0);
-  const horas = textoHorasTurnos(minutos, p.horas_semanais);
+  const horas = textoHorasPessoa(p, minutos);
   const emAtraso = todos.filter((s) => s.atraso).length;
   /** 22/12: serviços da pessoa que os filtros escondem. */
   const escondidos = filtrosAtivos ? Math.max(0, todos.length - servicos.length) : 0;
