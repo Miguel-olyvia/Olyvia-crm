@@ -68,7 +68,7 @@ export function partir(t: Trabalho): [Trabalho, Trabalho] | null {
 /** As duas partes de uma sala com muita coisa: um pedido põe o que está fixo ou encostado, o outro o resto, ao mesmo tempo. */
 export const PARTES = ["fixo", "movel"] as const;
 export type Parte = (typeof PARTES)[number];
-/** Ver a sala maior em duas partes ao mesmo tempo. Fica desligado até uma geração verdadeira mostrar que sai igual de bom. */
+/** Ver a sala maior em duas partes ao mesmo tempo. Desligado: na geração verdadeira de 23/12/2026 saiu igual de bom (48 de 49 coisas), mas só tirou 26 s (156 em vez de 182) e custou mais 0,24 USD, porque cada parte volta a pensar no espaço todo. */
 export const EM_DUAS_PARTES = false;
 const MAX_EM_DUAS = 2, AREA_EM_DUAS = 25, IMAGENS_EM_DUAS = 8;
 /** As salas que vale a pena ver em duas partes: grandes, sozinhas no pedido e com muitas imagens. São elas que fazem esperar as outras. */
