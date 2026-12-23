@@ -25,9 +25,9 @@ export const horaDaVisita = (iso: string): string => HORA.format(new Date(iso));
 
 export function seguinteDaEtapa(e: Etapa, n: Dados, hoje: string): Seguinte {
   switch (e) {
-    case "por_escolher": return { tipo: "via", rotulo: "Marcar levantamento" };
-    case "por_fazer": return { tipo: "levantamento", rotulo: "Acabar o levantamento" };
-    case "visita": return { tipo: "visita", rotulo: diaLisboa(n.visita_em!) <= hoje ? "Começar a visita" : "Ver a visita" };
+    case "por_escolher": return { tipo: "via", rotulo: "Marcar" };
+    case "por_fazer": return { tipo: "levantamento", rotulo: "Continuar" };
+    case "visita": return { tipo: "visita", rotulo: diaLisboa(n.visita_em!) <= hoje ? "Começar visita" : "Ver visita" };
     case "com_cliente": return { tipo: "acesso", rotulo: "Ver como vai" };
     case "enviado": return { tipo: "validar", rotulo: "Confirmar" };
   }
@@ -50,6 +50,10 @@ export function avisoDaEtapa(e: Etapa, n: Dados, hoje: string, dia: (d: string) 
   }
   return null;
 }
+
+/** Outra visita da mesma pessoa a menos de uma hora desta: as visitas não estão nas tarefas, e sem isto a pessoa parecia livre. */
+export const visitaAoMesmoTempo = <T extends Pick<Negocio, "id" | "fase" | "levantamento_via" | "visita_em" | "visita_quem">>(negocios: readonly T[], id: string, nome: string, quando: string): T | undefined =>
+  negocios.find((n) => n.id !== id && n.fase === "orcamento" && n.levantamento_via === "visita" && n.visita_quem === nome && !!n.visita_em && Math.abs(Date.parse(n.visita_em) - Date.parse(quando)) < 36e5);
 
 /** O instante de uma hora de relógio em Lisboa («2026-12-23», «10:30»), seja qual for o fuso do aparelho. */
 export function instanteEmLisboa(dia: string, hora: string): string | null {

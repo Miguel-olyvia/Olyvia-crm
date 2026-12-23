@@ -1,7 +1,7 @@
 // Dar uma ordem a um técnico, a partir do 3D ou da ficha do edifício. Está tudo proposto (o que fazer, quando, quem está livre):
 // na maior parte das vezes é só confirmar. A base volta a verificar se o técnico está livre.
 import { useMemo, useState } from "react";
-import { Check, HardHat, TriangleAlert } from "lucide-react";
+import { HardHat, TriangleAlert } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -11,8 +11,9 @@ import type { Ativo, Servico } from "@/lib/bms/tipos";
 import type { Tarefa } from "@/lib/bms/tiposOperacao";
 import { cn } from "@/lib/utils";
 import { JanelaForm } from "../contratos/JanelaForm";
-import { BotaoLigeiro, Campo, Carregando, Chip, ErroLeitura, Etiqueta, OPCOES_SERVICO_ORDEM, Pastilhas, TOM } from "./pecasOrdens";
-import { horaLisboa, textoCarga, textoIntervalo } from "../tarefas/regrasTarefas";
+import { BotaoLigeiro, Campo, Carregando, ErroLeitura, Etiqueta, OPCOES_SERVICO_ORDEM, Pastilhas, TOM } from "./pecasOrdens";
+import { horaLisboa } from "../tarefas/regrasTarefas";
+import { LinhaTecnico } from "./LinhaTecnico";
 import { SERVICO_DO_TIPO, inicioDaOrdem, momentos, ordemAberta, tituloDaOrdem, type QuandoOrdem } from "./regrasOrdens";
 
 const DURACOES = [{ id: "30", nome: "30 min" }, { id: "60", nome: "1 h" }, { id: "120", nome: "2 h" }, { id: "240", nome: "4 h" }] as const;
@@ -70,17 +71,7 @@ export function DarOrdem({ edificio, ativo, abertas, porVer = false, fechar }: {
         <Etiqueta className="pl-1 text-sm text-foreground">Quem vai</Etiqueta>
         {quem.aLer ? <Carregando texto="A ver quem está livre…" /> : quem.erro ? <ErroLeitura erro={quem.erro} /> : quem.semTecnicos ? <p className="text-sm text-muted-foreground">Ainda não há técnicos. A ordem fica à espera nas Tarefas.</p> : (
           <>
-            {aVer.map((a) => {
-              const t = a.tecnico, sim = vai?.tecnico.pessoa_id === t.pessoa_id;
-              return (
-                <button key={t.pessoa_id} type="button" role="radio" aria-checked={sim} disabled={!a.podeEscolher} onClick={() => { setDepois(false); setEscolhido(t.pessoa_id); }}
-                  className={cn("bms-mola flex min-h-14 w-full items-center gap-3 rounded-3xl bg-card px-4 py-3 text-left shadow-cartao disabled:opacity-60", sim && "bg-secondary")}>
-                  <span className={cn("grid h-10 w-10 shrink-0 place-items-center rounded-full text-sm font-bold", sim ? "bg-primary text-primary-foreground" : TOM.neutro)} aria-hidden="true">{sim ? <Check className="h-5 w-5" /> : t.nome.split(/\s+/).map((x) => x[0]).slice(0, 2).join("")}</span>
-                  <span className="min-w-0 flex-1"><span className="block break-words font-bold">{t.nome}</span><span className="block break-words text-sm text-muted-foreground">{t.empresa_nome.replace(/\s*Beta$/, "")} · {textoCarga(a.carga)}</span></span>
-                  {a.ausencia === "dia" ? <Chip tom="alerta">Ausente</Chip> : a.conflitos.length ? <Chip tom="alerta">Ocupado {textoIntervalo(a.conflitos[0]!)}</Chip> : a.especialidade ? <Chip tom="ok">Livre</Chip> : <Chip>Livre, outra área</Chip>}
-                </button>
-              );
-            })}
+            {aVer.map((a) => <LinhaTecnico key={a.tecnico.pessoa_id} a={a} escolhido={vai?.tecnico.pessoa_id === a.tecnico.pessoa_id} escolher={() => { setDepois(false); setEscolhido(a.tecnico.pessoa_id); }} />)}
             <div className="flex flex-wrap gap-1">
               {lista.length > 4 && !todos ? <BotaoLigeiro type="button" onClick={() => setTodos(true)}>Ver os {lista.length}</BotaoLigeiro> : null}
               {livres.length ? <BotaoLigeiro type="button" aria-pressed={depois} onClick={() => setDepois((d) => !d)}>{depois ? "Escolher quem vai" : "Escolher depois"}</BotaoLigeiro> : null}

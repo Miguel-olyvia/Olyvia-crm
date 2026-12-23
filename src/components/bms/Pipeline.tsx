@@ -4,7 +4,7 @@
 // Computador: um quadro com os seis passos (duas filas de três, ou uma só num ecrã muito largo). Tablet e telemóvel: um passo de cada vez, sem scroll para o lado.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowRight, BellRing, Box, ChevronRight, Inbox, Plus, Search } from "lucide-react";
+import { ArrowRight, BellRing, Box, ChevronRight, Inbox, Plus, Search, UserRound } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useOrgContexto } from "@/hooks/useOrgContexto";
 import { useClientes, useOrgAtivaBms } from "@/hooks/bms/useBms";
@@ -180,7 +180,7 @@ function ListaNegocios({ passo, itens, vazio, nomeCliente, podeEditar, seguinte,
         const Icone = s ? ICONE_SEGUINTE[s.tipo] : undefined;
         const quem = n.cliente_id ? nomeCliente.get(n.cliente_id) : n.contacto_nome;
         return (
-          <li key={n.id} className={cn(CARTAO, "bms-mola bms-levanta bms-entra flex min-w-0 flex-col gap-3 p-4")} style={ordem(i)}>
+          <li key={n.id} className={cn(CARTAO, "bms-mola bms-levanta bms-entra flex min-w-0 flex-col gap-3 p-4 [container-type:inline-size]")} style={ordem(i)}>
             <button type="button" onClick={() => abrir(n)} className="min-h-11 rounded-2xl text-left">
               {passo ? <span className="mb-0.5 block text-xs font-bold text-primary">{passo(n)}</span> : null}
               <span className="block break-words text-base font-bold leading-snug">{n.titulo}</span>
@@ -197,17 +197,18 @@ function ListaNegocios({ passo, itens, vazio, nomeCliente, podeEditar, seguinte,
                 type="button"
                 onClick={() => seguir(n)}
                 aria-label={`${s.rotulo}: ${n.titulo}`}
-                className={cn("bms-mola mt-auto flex min-h-11 items-center justify-center gap-2 rounded-full px-3 text-sm font-bold hover:bg-primary hover:text-primary-foreground", a?.urgente ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground")}
+                className={cn("bms-mola mt-auto flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-full px-3 text-sm font-bold hover:bg-primary hover:text-primary-foreground", a?.urgente ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground")}
               >
-                {Icone ? <Icone className="h-4 w-4" aria-hidden="true" /> : null}
+                {/* num cartão muito estreito sai o ícone, e o texto continua numa linha */}
+                {Icone ? <Icone className="hidden h-4 w-4 shrink-0 [@container(min-width:10.25rem)]:block" aria-hidden="true" /> : null}
                 {s.rotulo}
                 {Icone ? null : <ArrowRight className="h-4 w-4" aria-hidden="true" />}
               </button>
             ) : null}
             {n.cliente_id ? (
-              <p className="-my-1 flex flex-wrap gap-x-4 text-sm font-bold text-primary">
-                <Link to={`/bmg/clientes/${n.cliente_id}`} className="inline-flex min-h-11 items-center hover:underline">Cliente</Link>
-                {n.edificio_id ? <Link to={`/bmg/edificios/${n.edificio_id}`} className="inline-flex min-h-11 items-center gap-1 hover:underline"><Box className="h-4 w-4" aria-hidden="true" />Edifício em 3D</Link> : null}
+              <p className="-mt-1 flex gap-2 text-sm font-bold text-primary">
+                <Link to={`/bmg/clientes/${n.cliente_id}`} aria-label={`Cliente: ${quem ?? n.titulo}`} className="bms-mola flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full hover:bg-secondary"><UserRound className="h-4 w-4 shrink-0" aria-hidden="true" />Cliente</Link>
+                {n.edificio_id ? <Link to={`/bmg/edificios/${n.edificio_id}`} aria-label={`3D do edifício: ${n.titulo}`} className="bms-mola flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full hover:bg-secondary"><Box className="h-4 w-4 shrink-0" aria-hidden="true" />3D</Link> : null}
               </p>
             ) : null}
           </li>
