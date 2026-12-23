@@ -31,7 +31,7 @@ export function CamposPerdido({ motivo, volta, mudarMotivo, mudarVolta }: { moti
   );
 }
 
-export function JanelaPerdido({ negocio, aGravar, voltar, perder }: { negocio: Negocio; aGravar: boolean; voltar: () => void; perder: (motivo: MotivoPerdido, volta: string | null) => void }) {
+export function JanelaPerdido({ negocio, aGravar, fechar, voltar, perder }: { negocio: Negocio; aGravar: boolean; fechar: () => void; voltar: () => void; perder: (motivo: MotivoPerdido, volta: string | null) => void }) {
   const [motivo, setMotivo] = useState<MotivoPerdido | null>(null), [volta, setVolta] = useState(""), [erro, setErro] = useState<string | null>(null);
   function submeter() {
     const p = validarPerdido(motivo, volta, hoje());
@@ -39,7 +39,7 @@ export function JanelaPerdido({ negocio, aGravar, voltar, perder }: { negocio: N
     if (!p) perder(motivo!, volta || null);
   }
   return (
-    <JanelaForm titulo="Ficou pelo caminho" etiqueta={negocio.titulo} figura={<Predio semente={negocio.id} humor="assim" className="h-14" />} erro={erro} aGravar={aGravar} fechar={voltar} aoSubmeter={submeter} gravarRotulo="Marcar como perdido">
+    <JanelaForm titulo="Ficou pelo caminho" etiqueta={negocio.titulo} figura={<Predio semente={negocio.id} humor="assim" className="h-14" />} erro={erro} aGravar={aGravar} fechar={fechar} voltar={voltar} aoSubmeter={submeter} gravarRotulo="Marcar como perdido">
       <CamposPerdido motivo={motivo} volta={volta} mudarMotivo={(m) => { setMotivo(m); setErro(null); }} mudarVolta={setVolta} />
     </JanelaForm>
   );

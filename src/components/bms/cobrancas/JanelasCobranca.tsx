@@ -34,10 +34,10 @@ export function JanelaCobranca({ cobranca: c, nome, primeiro, fechar, comecou }:
     setErro(null);
     confirmar.mutate({ faturaId: c.id, documento: ouNulo(documento), mensal: !primeiro }, { onSuccess: (id) => { fechar(); if (primeiro) comecou?.(id); }, onError: falhou });
   }
-  if (vista === "lembrar") return <JanelaLembrarPagamento cobranca={c} nome={nome} erro={erro} aGravar={aGravar} fechar={fechar} feito={() => agir("lembrei")} />;
+  if (vista === "lembrar") return <JanelaLembrarPagamento cobranca={c} nome={nome} erro={erro} aGravar={aGravar} fechar={fechar} voltar={() => { setErro(null); setVista("tratar"); }} feito={() => agir("lembrei")} />;
   if (vista === "anular") {
     return (
-      <JanelaForm titulo="Anular esta cobrança?" etiqueta={nome} descricao="Deixa de aparecer ao cliente e não volta a ser criada. Se já emitiste a fatura no TOConline, trata lá da nota de crédito." erro={erro} aGravar={aGravar} fechar={() => setVista("tratar")}
+      <JanelaForm titulo="Anular esta cobrança?" etiqueta={nome} descricao="Deixa de aparecer ao cliente e não volta a ser criada. Se já emitiste a fatura no TOConline, trata lá da nota de crédito." erro={erro} aGravar={aGravar} fechar={fechar} voltar={() => { setErro(null); setVista("tratar"); }}
         aoSubmeter={() => (motivo.trim() ? agir("anular", motivo.trim()) : setErro("Escreve porque se anula."))} gravarRotulo="Anular a cobrança">
         <Campo id="cb-motivo" rotulo="Porquê?"><Textarea id="cb-motivo" rows={3} maxLength={500} value={motivo} onChange={(x) => setMotivo(x.target.value)} placeholder="Ex.: ficou combinado oferecer este mês." autoFocus /></Campo>
       </JanelaForm>
@@ -75,12 +75,12 @@ export function JanelaCobranca({ cobranca: c, nome, primeiro, fechar, comecou }:
   );
 }
 
-function JanelaLembrarPagamento({ cobranca: c, nome, erro, aGravar, fechar, feito }: { cobranca: Cobranca; nome: string; erro: string | null; aGravar: boolean; fechar: () => void; feito: () => void }) {
+function JanelaLembrarPagamento({ cobranca: c, nome, erro, aGravar, fechar, voltar, feito }: { cobranca: Cobranca; nome: string; erro: string | null; aGravar: boolean; fechar: () => void; voltar: () => void; feito: () => void }) {
   const clientes = useClientes(), como = useComoPagar(), k = clientes.data?.find((x) => x.id === c.cliente_id), [escrito, setTexto] = useState<string | null>(null);
   const texto = escrito ?? textoDoPagamento(k?.contacto_nome ?? null, c, hoje(), como.data ?? null);
   return (
     <JanelaForm titulo="Lembrar o pagamento" etiqueta={nome} descricao={`${dinheiro(Number(c.total))} · ${estadoDaCobranca(c, hoje()).texto}`} figura={<Predio semente={c.cliente_id} humor="assim" className="h-14" />}
-      erro={erro} aGravar={aGravar} aoSubmeter={feito} fechar={fechar} gravarRotulo="Já lembrei">
+      erro={erro} aGravar={aGravar} aoSubmeter={feito} fechar={fechar} voltar={voltar} gravarRotulo="Já lembrei">
       <MensagemPronta nome={k?.contacto_nome ?? null} telefone={k?.contacto_telefone ?? null} email={k?.contacto_email ?? null} assunto={`Pagamento: ${c.descricao}`} texto={texto} mudar={setTexto} />
     </JanelaForm>
   );

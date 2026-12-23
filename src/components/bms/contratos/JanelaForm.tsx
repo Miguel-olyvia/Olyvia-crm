@@ -1,15 +1,20 @@
 // A janela dos formulários da BMG. No telemóvel é uma folha que sobe de baixo: o corpo rola e os botões ficam sempre à vista.
 import type { FormEvent, ReactNode } from "react";
+import { ArrowLeft } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { BotaoLigeiro, BotaoPrincipal } from "../pecas";
 
 /** A forma da janela: folha em baixo no telemóvel, cartão ao centro nos outros. Serve também às janelas que não são formulários. */
-// eslint-disable-next-line react-refresh/only-export-components
 export const JANELA = "transition-[filter] [&:has(~[role=dialog])]:brightness-[.55] bms-janela bottom-0 top-auto max-h-[94dvh] w-full max-w-full translate-y-0 rounded-b-none rounded-t-[2rem] border-0 bg-background shadow-lg sm:bottom-auto sm:top-[50%] sm:max-h-[92dvh] sm:translate-y-[-50%] sm:rounded-[2rem] [&>button]:right-3 [&>button]:top-3 [&>button]:h-11 [&>button]:w-11 [&>button]:rounded-full";
 
+/** O «Voltar» das janelas: leva ao passo de onde se veio, sem fechar. */
+export function BotaoVoltar({ onClick, disabled, className }: { onClick: () => void; disabled?: boolean; className?: string }) {
+  return <BotaoLigeiro type="button" disabled={disabled} onClick={onClick} className={className}><ArrowLeft className="h-4 w-4" aria-hidden="true" />Voltar</BotaoLigeiro>;
+}
+
 export function JanelaForm({
-  etiqueta, titulo, descricao, erro, aGravar, aoSubmeter, fechar, extra, children, gravarRotulo = "Gravar", soLeitura, acaoExtra, larga, figura, semGravar,
+  etiqueta, titulo, descricao, erro, aGravar, aoSubmeter, fechar, extra, children, gravarRotulo = "Gravar", soLeitura, acaoExtra, larga, figura, semGravar, voltar,
 }: {
   etiqueta?: string;
   titulo: string;
@@ -28,6 +33,8 @@ export function JanelaForm({
   figura?: ReactNode;
   /** Não há nada para gravar: só «Fechar», com o conteúdo a funcionar na mesma. */
   semGravar?: boolean;
+  /** O passo de onde se veio. Com ele, o botão de baixo é «Voltar» e só o X é que fecha tudo. */
+  voltar?: () => void;
 }) {
   return (
     <Dialog open onOpenChange={(o) => !o && fechar()}>
@@ -54,8 +61,9 @@ export function JanelaForm({
           <div className="space-y-2 bg-card px-5 py-4 shadow-[0_-12px_28px_-18px_rgba(34,38,90,0.25)] sm:px-6">
             {erro ? <p role="alert" className="text-sm font-semibold text-destructive">{erro}</p> : null}
             <div className="flex flex-wrap items-center justify-end gap-2">
-              {acaoExtra ? <div className="mr-auto">{acaoExtra}</div> : null}
-              <BotaoLigeiro type="button" onClick={fechar}>{soLeitura || semGravar ? "Fechar" : "Cancelar"}</BotaoLigeiro>
+              {voltar ? <BotaoVoltar disabled={aGravar} onClick={voltar} className="mr-auto" /> : null}
+              {acaoExtra ? <div className={cn(!voltar && "mr-auto")}>{acaoExtra}</div> : null}
+              {voltar ? null : <BotaoLigeiro type="button" onClick={fechar}>{soLeitura || semGravar ? "Fechar" : "Cancelar"}</BotaoLigeiro>}
               {soLeitura || semGravar ? null : <BotaoPrincipal type="submit" disabled={aGravar} className="max-sm:flex-1">{aGravar ? "A gravar…" : gravarRotulo}</BotaoPrincipal>}
             </div>
           </div>

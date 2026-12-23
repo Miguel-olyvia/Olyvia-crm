@@ -31,15 +31,16 @@ const RESULTADOS: readonly { id: ResultadoChamada; nome: string; Icone: LucideIc
   { id: "nao_quer", nome: "Não quer", Icone: ThumbsDown, tom: "neutro" },
 ];
 
-/** `comVias`: a base já guarda o tipo de edifício e o levantamento por duas vias. */
-export function JanelaLigar({ negocio: n, fechar, querProposta, comVias }: { negocio: Negocio; fechar: () => void; querProposta: (n: Negocio) => void; comVias: boolean }) {
+/** `comVias`: a base já guarda o tipo de edifício e o levantamento por duas vias. `dito`: voltou-se atrás a uma chamada já gravada; é essa que se
+ * corrige, com o que se tinha escolhido, em vez de contar outra. */
+export function JanelaLigar({ negocio: n, dito, fechar, voltar, querProposta, comVias }: { negocio: Negocio; dito?: Negocio; fechar: () => void; voltar?: () => void; querProposta: (n: Negocio) => void; comVias: boolean }) {
   const gravar = useGravarNegocio();
-  const [telefone, setTelefone] = useState(n.contacto_telefone ?? "");
-  const [resultado, setResultado] = useState<ResultadoChamada | null>(null);
+  const [telefone, setTelefone] = useState((dito ?? n).contacto_telefone ?? "");
+  const [resultado, setResultado] = useState<ResultadoChamada | null>(dito ? "quer" : null);
   const [quando, setQuando] = useState(() => diaUtilDaquiA(hoje(), 1));
   const [nota, setNota] = useState("");
   const guarda = useTemCobrancas(), [motivo, setMotivo] = useState<MotivoPerdido | null>(null), [volta, setVolta] = useState("");
-  const [servicos, setServicos] = useState<Servico[]>(n.servicos), [tipo, setTipo] = useState<TipoEdificio | null>(n.tipo_edificio ?? null);
+  const [servicos, setServicos] = useState<Servico[]>((dito ?? n).servicos), [tipo, setTipo] = useState<TipoEdificio | null>((dito ?? n).tipo_edificio ?? null);
   const [erro, setErro] = useState<string | null>(null);
   const numero = telefoneLimpo(telefone);
   const datas = [{ id: diaUtilDaquiA(hoje(), 1), nome: "Amanhã" }, { id: diaUtilDaquiA(hoje(), 3), nome: "3 dias" }, { id: diaUtilDaquiA(hoje(), 7), nome: "Uma semana" }]
@@ -57,6 +58,7 @@ export function JanelaLigar({ negocio: n, fechar, querProposta, comVias }: { neg
     // voltar a falar com um negócio perdido abre-o outra vez, a não ser que torne a dizer que não
     const fase: FaseNegocio = resultado === "quer" ? "orcamento" : resultado === "nao_quer" ? "perdido" : n.fase === "perdido" ? "lead" : n.fase;
     const linha = nota.trim() ? `${dataPorExtenso(hoje())}: ${nota.trim()}` : null;
+    const jaEscritas = (dito ?? n).notas;
     const r = await gravar.mutateAsync({
       id: n.id,
       dados: {
@@ -68,7 +70,7 @@ export function JanelaLigar({ negocio: n, fechar, querProposta, comVias }: { neg
         proximo_contacto: pedeData(resultado) ? quando : resultado === "nao_quer" && guarda ? volta || null : null,
         ...(resultado === "nao_quer" && guarda ? { perdido_motivo: motivo } : {}),
         ...(resultado === "quer" ? { servicos, ...(comVias ? { tipo_edificio: tipo } : {}) } : {}),
-        ...(linha ? { notas: n.notas ? `${linha}\n${n.notas}` : linha } : {}),
+        ...(linha ? { notas: jaEscritas ? `${linha}\n${jaEscritas}` : linha } : {}),
       },
       calado: true,
     }).catch(() => null);
@@ -82,7 +84,7 @@ export function JanelaLigar({ negocio: n, fechar, querProposta, comVias }: { neg
       titulo={n.contacto_nome || n.titulo} descricao={n.contacto_nome && n.contacto_nome !== n.titulo ? n.titulo : undefined}
       etiqueta={n.chamadas ? `${n.chamadas + 1}.ª chamada` : "Primeira chamada"}
       figura={<Predio semente={n.id} humor="feliz" className="h-14" />}
-      erro={erro} aGravar={gravar.isPending} aoSubmeter={submeter} fechar={fechar} gravarRotulo={resultado === "quer" ? "Seguinte" : "Guardar"}
+      erro={erro} aGravar={gravar.isPending} aoSubmeter={submeter} fechar={fechar} voltar={voltar} gravarRotulo={resultado === "quer" ? "Seguinte" : "Guardar"}
     >
       {numero ? (
         <a href={`tel:${numero}`} className={cn("bms-mola flex min-h-20 items-center gap-4 rounded-[1.75rem] px-5 text-2xl font-bold tabular-nums", TOM.menta)}>
@@ -123,8 +125,8 @@ export function JanelaLigar({ negocio: n, fechar, querProposta, comVias }: { neg
 }
 
 // ---------------------------------------------------------------------------------------------------------------- 3. partilhar
-export function JanelaPartilhar({ negocio: n, propostaId, clienteId, nova, assinar, fechar, refazer, rever }: {
-  negocio: Negocio; propostaId: string; clienteId: string | null; nova: boolean; assinar: boolean; fechar: () => void; refazer?: () => void; /** Emendar o contrato que o cliente ainda não assinou. */ rever?: () => void;
+export function JanelaPartilhar({ negocio: n, propostaId, clienteId, nova, assinar, fechar, voltar, refazer, rever }: {
+  negocio: Negocio; propostaId: string; clienteId: string | null; nova: boolean; assinar: boolean; fechar: () => void; voltar?: () => void; refazer?: () => void; /** Emendar o contrato que o cliente ainda não assinou. */ rever?: () => void;
 }) {
   const criar = useCriarLigacao();
   const [url, setUrl] = useState<string | null>(null);
@@ -144,7 +146,7 @@ export function JanelaPartilhar({ negocio: n, propostaId, clienteId, nova, assin
       titulo={nova ? "Está no portal!" : assinar ? "Falta o cliente assinar" : "À espera do cliente"} etiqueta={n.titulo}
       descricao="O cliente abre a ligação no telemóvel, sem conta e sem palavra-passe. Aceita, assina e vê como pagar."
       figura={<Predio semente={n.id} humor="feliz" className="h-14" />} semGravar
-      erro={erro} aGravar={false} aoSubmeter={fechar} fechar={fechar}
+      erro={erro} aGravar={false} aoSubmeter={fechar} fechar={fechar} voltar={voltar}
       acaoExtra={refazer ? <BotaoLigeiro type="button" onClick={refazer}>Corrigir a proposta</BotaoLigeiro> : rever ? <BotaoLigeiro type="button" onClick={rever}>Emendar o contrato</BotaoLigeiro> : undefined}
     >
       {!url ? (

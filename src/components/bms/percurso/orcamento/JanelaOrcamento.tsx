@@ -28,7 +28,7 @@ import { acertarLevantamento, incluidos, orcamentoDaPropostaAnterior, orcamentoN
 import { ChipMargem, type Mexer } from "./pecasOrcamento";
 
 export interface PropsOrcamento {
-  negocio: Negocio; fechar: () => void; enviada: (propostaId: string) => void;
+  negocio: Negocio; fechar: () => void; /** O passo de onde se veio, para o primeiro passo também ter «Voltar». */ voltar?: () => void; enviada: (propostaId: string) => void;
   /** O que o cliente disse da proposta anterior: pediu um ajuste, ou não aceitou. */ resposta?: { ajuste: boolean; texto: string } | null;
   /** Voltar ao levantamento; falta enquanto a base não o tiver. */ rever?: () => void;
   /** A proposta que já se enviou neste negócio. */ anterior: string | null;
@@ -46,7 +46,7 @@ export function JanelaOrcamento({ anterior: ultima, ...props }: PropsOrcamento) 
   const erro = [rascunho, p, velho].find((q) => q.error && q.data === undefined)?.error ?? casa.erro ?? lev.erro;
   if (erro || rascunho.isLoading || casa.aLer || lev.aLer || p.isLoading || velho.isLoading || !(medidas.lidas || medidas.error)) {
     return (
-      <JanelaForm semGravar larga titulo="Orçamento" etiqueta={n.titulo} erro={erro ? mensagemErro(erro) : null} aGravar={false} aoSubmeter={() => undefined} fechar={props.fechar}>
+      <JanelaForm semGravar larga titulo="Orçamento" etiqueta={n.titulo} erro={erro ? mensagemErro(erro) : null} aGravar={false} aoSubmeter={() => undefined} fechar={props.fechar} voltar={props.voltar}>
         {erro ? <BotaoSecundario type="button" onClick={() => { void rascunho.refetch(); void p.refetch(); void velho.refetch(); void casa.refetch(); lev.refetch(); }}>Tentar outra vez</BotaoSecundario> : <Carregando texto="A juntar tudo o que já sabemos…" />}
       </JanelaForm>
     );
@@ -76,7 +76,7 @@ export function JanelaOrcamento({ anterior: ultima, ...props }: PropsOrcamento) 
   );
 }
 
-function Guiado({ negocio: n, resposta, fechar, enviada, rever, partida, levantado, precos, precosGuardados, semSql, semModelos, versao, acaba, antes, aviso, faltaLevantar }: Omit<PropsOrcamento, "anterior"> & {
+function Guiado({ negocio: n, resposta, fechar, voltar, enviada, rever, partida, levantado, precos, precosGuardados, semSql, semModelos, versao, acaba, antes, aviso, faltaLevantar }: Omit<PropsOrcamento, "anterior"> & {
   partida: () => { o: Orcamento; nota: string | null }; levantado: Levantado | null; precos: Precos; precosGuardados: Partial<Precos> | null; semSql: boolean; semModelos: boolean; versao: number | null; acaba: string | null; antes: { total: number; periodicidade: Periodicidade } | null; aviso: string | null; faltaLevantar: (o: Orcamento) => string | null;
 }) {
   const [inicio] = useState(partida), [o, setO] = useState(inicio.o), [nota, setNota] = useState(inicio.nota ?? aviso);
@@ -124,8 +124,9 @@ function Guiado({ negocio: n, resposta, fechar, enviada, rever, partida, levanta
       enviada(id);
     } catch (e) { setErro(mensagemErro(e)); setAEnviar(false); }
   }
-  async function reverLevantamento() {
-    if (await guarda.gravarJa()) rever?.(); else setErro("Não foi possível guardar o que já escreveste. Tenta outra vez antes de sair daqui.");
+  /** Sai daqui para outra janela, com o que se escreveu já guardado. */
+  async function sairPara(ir?: () => void) {
+    if (await guarda.gravarJa()) ir?.(); else setErro("Não foi possível guardar o que já escreveste. Tenta outra vez antes de sair daqui.");
   }
   const mudouPrecos = !semModelos && (o.servicos.some((s) => o.taxas[s] && o.taxas[s] !== precosGuardados?.taxas?.[s]) || (o.servicos.includes("limpeza") && o.ritmo !== (precosGuardados?.ritmo ?? precos.ritmo)));
   const validade = somarDias(hoje(), o.validade_dias || 30);
@@ -169,13 +170,13 @@ function Guiado({ negocio: n, resposta, fechar, enviada, rever, partida, levanta
             <div key={passo} className="bms-entra">
               {passo === "edificio" ? (
                 <PassoEdificio
-                  semente={n.id} o={o} levantado={levantado} falta={falta} rever={rever ? () => void reverLevantamento() : undefined} tocar={(s) => mexer((x) => trocarServico(x, s, levantado, precos.margem))}
+                  semente={n.id} o={o} levantado={levantado} falta={falta} rever={rever ? () => void sairPara(rever) : undefined} tocar={(s) => mexer((x) => trocarServico(x, s, levantado, precos.margem))}
                   cliente={n.cliente_id ? null : { id: clienteId, nome, opcoes: clientes ?? [], escolher: setCliente, escrever: (v) => { setNome(v); setErro(null); } }}
                 />
               ) : passo === "linhas" ? <PassoLinhas o={o} mexer={mexer} hoje={hoje()} acaba={acaba} antes={antes} abrir={ir} />
                 : passo === "documento" ? <PassoDocumento o={o} mexer={mexer} resposta={!!resposta} irPara={ir} item={foco} folha={folha} />
                 : passo === "ver" ? <PassoVer o={o} folha={folha} contacto={clientes?.find((c) => c.id === clienteId)?.contacto_nome ?? null} tituloNegocio={n.titulo} semSql={semSql} resposta={!!resposta} />
-                : <PassoServico s={passo} o={o} mexer={mexer} margem={precos.margem} item={foco} rever={rever ? () => void reverLevantamento() : undefined} guardarPrecos={mudouPrecos ? () => gravarModelos.mutate({ precos: { taxas: { ...precosGuardados?.taxas, ...o.taxas }, ritmo: o.ritmo, margem: precos.margem } }, { onError: (e) => setErro(mensagemErro(e)) }) : undefined} />}
+                : <PassoServico s={passo} o={o} mexer={mexer} margem={precos.margem} item={foco} rever={rever ? () => void sairPara(rever) : undefined} guardarPrecos={mudouPrecos ? () => gravarModelos.mutate({ precos: { taxas: { ...precosGuardados?.taxas, ...o.taxas }, ritmo: o.ritmo, margem: precos.margem } }, { onError: (e) => setErro(mensagemErro(e)) }) : undefined} />}
             </div>
           </fieldset>
         </div>
@@ -187,7 +188,7 @@ function Guiado({ negocio: n, resposta, fechar, enviada, rever, partida, levanta
               {t.preco ? <div className="flex flex-col items-start gap-1"><ChipMargem custo={t.semCusto ? null : t.custo} preco={t.preco} /><span className="text-xs tabular-nums text-muted-foreground">custa {dinheiro(t.custo)}</span></div> : null}
             </div>
             <div className="flex gap-2 max-sm:w-full">
-              {k > 0 ? <BotaoSecundario type="button" disabled={aEnviar} onClick={() => ir(passos[k - 1]!.id)} aria-label="Voltar ao passo anterior"><ArrowLeft className="h-4 w-4" aria-hidden="true" /><span className="max-sm:sr-only">Voltar</span></BotaoSecundario> : null}
+              {k > 0 || voltar ? <BotaoSecundario type="button" disabled={aEnviar} onClick={() => (k > 0 ? ir(passos[k - 1]!.id) : void sairPara(voltar))} aria-label="Voltar ao passo anterior"><ArrowLeft className="h-4 w-4" aria-hidden="true" /><span className="max-sm:sr-only">Voltar</span></BotaoSecundario> : null}
               <BotaoPrincipal type="button" disabled={aEnviar || isLoading} onClick={seguinte} className="max-sm:flex-1">
                 {aEnviar ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />A enviar…</> : k < passos.length - 1 ? <>{passos[k + 1]!.nome}<ArrowRight className="h-4 w-4" aria-hidden="true" /></> : <><Send className="h-4 w-4" aria-hidden="true" />Enviar para o portal</>}
               </BotaoPrincipal>

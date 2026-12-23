@@ -29,12 +29,12 @@ interface Escrito { partes: Partes; clausulas: Clausula[]; minuta: string }
 /** O que se escreveu e ainda não seguiu, enquanto a página está aberta. Tem NIF e moradas: não se guarda no computador. */
 const aMeio = new Map<string, Escrito>();
 
-export function JanelaPreparar({ negocio: n, contratoId, fechar, feito }: { negocio: Negocio; contratoId: string; fechar: () => void; feito: () => void }) {
+export function JanelaPreparar({ negocio: n, contratoId, fechar, voltar, feito }: { negocio: Negocio; contratoId: string; fechar: () => void; voltar?: () => void; feito: () => void }) {
   const c = useContratoAPreparar(contratoId), modelos = useModelosBms(), clientes = useClientes(), edificio = useEdificio(n.edificio_id ?? undefined);
   const erro = [c, modelos, clientes].find((q) => q.error && q.data === undefined)?.error ?? null;
   if (erro || !c.data || !modelos.data || !clientes.data || (n.edificio_id && edificio.isLoading)) {
     return (
-      <JanelaForm semGravar larga titulo="Preparar o contrato" etiqueta={n.titulo} erro={erro ? mensagemErro(erro) : null} aGravar={false} aoSubmeter={() => undefined} fechar={fechar}>
+      <JanelaForm semGravar larga titulo="Preparar o contrato" etiqueta={n.titulo} erro={erro ? mensagemErro(erro) : null} aGravar={false} aoSubmeter={() => undefined} fechar={fechar} voltar={voltar}>
         {erro ? <BotaoSecundario type="button" onClick={() => { void c.refetch(); void modelos.refetch(); void clientes.refetch(); }}>Tentar outra vez</BotaoSecundario> : <Carregando texto="A abrir o que o cliente aceitou…" />}
       </JanelaForm>
     );
@@ -49,10 +49,10 @@ export function JanelaPreparar({ negocio: n, contratoId, fechar, feito }: { nego
     },
     clausulas: jaEscrito ?? clausulasQueEntram(minutas[0]!, k.linhas), minuta: jaEscrito ? "" : minutas[0]!.id,
   };
-  return <Preparar negocio={n} contratoId={contratoId} contrato={c.data} modelos={modelos.data} minutas={minutas} inicio={inicio} fechar={fechar} feito={feito} />;
+  return <Preparar negocio={n} contratoId={contratoId} contrato={c.data} modelos={modelos.data} minutas={minutas} inicio={inicio} fechar={fechar} voltar={voltar} feito={feito} />;
 }
 
-function Preparar({ negocio: n, contratoId, contrato, modelos, minutas, inicio, fechar, feito }: { negocio: Negocio; contratoId: string; contrato: ContratoAPreparar; modelos: Modelos; minutas: Minuta[]; inicio: Escrito; fechar: () => void; feito: () => void }) {
+function Preparar({ negocio: n, contratoId, contrato, modelos, minutas, inicio, fechar, voltar, feito }: { negocio: Negocio; contratoId: string; contrato: ContratoAPreparar; modelos: Modelos; minutas: Minuta[]; inicio: Escrito; fechar: () => void; voltar?: () => void; feito: () => void }) {
   const [x, setX] = useState(inicio), [passo, setPasso] = useState<Passo>("proposta"), [vistos, setVistos] = useState<ReadonlySet<Passo>>(new Set(["proposta"])), [ver, setVer] = useState<"escrever" | "ver">("escrever");
   const [erro, setErro] = useState<string | null>(null), [foco, setFoco] = useState<string | null>(null);
   const preparar = usePrepararContrato(), gravar = useGravarModelos(null), corpo = useRef<HTMLDivElement>(null), titulo = useRef<HTMLHeadingElement>(null);
@@ -122,7 +122,7 @@ function Preparar({ negocio: n, contratoId, contrato, modelos, minutas, inicio, 
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <p className="min-w-0 flex-1 basis-40"><span className="block text-2xl font-bold leading-tight tabular-nums">{dinheiro(comIva(Number(k.valor_periodo), Number(k.iva_taxa)))}</span><span className="block text-xs text-muted-foreground">{cadaQuanto(k.periodicidade)}{k.iva_taxa > 0 ? ", com IVA" : ""}</span></p>
             <div className="flex gap-2 max-sm:w-full">
-              {i > 0 ? <BotaoSecundario type="button" disabled={aEnviar} onClick={() => ir(PASSOS[i - 1]!.id)} aria-label="Voltar ao passo anterior"><ArrowLeft className="h-4 w-4" aria-hidden="true" /><span className="max-sm:sr-only">Voltar</span></BotaoSecundario> : null}
+              {i > 0 || voltar ? <BotaoSecundario type="button" disabled={aEnviar} onClick={() => (i > 0 ? ir(PASSOS[i - 1]!.id) : voltar?.())} aria-label="Voltar ao passo anterior"><ArrowLeft className="h-4 w-4" aria-hidden="true" /><span className="max-sm:sr-only">Voltar</span></BotaoSecundario> : null}
               <BotaoPrincipal type="button" disabled={aEnviar} onClick={seguinte} className="max-sm:flex-1">
                 {aEnviar ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />A enviar…</> : i === 0 ? <>Está certo<ArrowRight className="h-4 w-4" aria-hidden="true" /></> : i < PASSOS.length - 1 ? <>{PASSOS[i + 1]!.nome}<ArrowRight className="h-4 w-4" aria-hidden="true" /></> : <><Send className="h-4 w-4" aria-hidden="true" />Enviar para assinar</>}
               </BotaoPrincipal>

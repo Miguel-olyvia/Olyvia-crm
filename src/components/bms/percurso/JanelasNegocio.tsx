@@ -22,7 +22,7 @@ import { avisoDaEntrada, esperaChamada } from "./regrasEntradas";
 const OPCOES_SERVICO = SERVICOS.map((s) => ({ id: s.id, nome: s.nome, ...ASPETO_SERVICO[s.id] }));
 
 /** A ficha de um negócio: o essencial à vista, o resto em «Mais detalhes». */
-export function JanelaNegocio({ negocio, venda, podeEditar, fechar, comVias, passoAtual }: { comVias: boolean; passoAtual?: string; negocio: Negocio | null; venda?: SituacaoVenda; podeEditar: boolean; fechar: () => void }) {
+export function JanelaNegocio({ negocio, venda, podeEditar, fechar, voltar, comVias, passoAtual }: { comVias: boolean; passoAtual?: string; negocio: Negocio | null; venda?: SituacaoVenda; podeEditar: boolean; fechar: () => void; voltar?: () => void }) {
   const gravar = useGravarNegocio();
   const { data: clientes } = useClientes();
   const [f, setF] = useState({
@@ -71,14 +71,14 @@ export function JanelaNegocio({ negocio, venda, podeEditar, fechar, comVias, pas
     }).then(fechar).catch(() => undefined);
   }
 
-  if (perder && negocio) return <JanelaPerdido negocio={negocio} aGravar={gravar.isPending} voltar={() => setPerder(false)} perder={(perdido_motivo, proximo_contacto) => void submeter("perdido", { perdido_motivo, proximo_contacto })} />;
+  if (perder && negocio) return <JanelaPerdido negocio={negocio} aGravar={gravar.isPending} fechar={fechar} voltar={() => setPerder(false)} perder={(perdido_motivo, proximo_contacto) => void submeter("perdido", { perdido_motivo, proximo_contacto })} />;
   return (
     <JanelaForm
       titulo={negocio ? negocio.titulo : "Nova lead"}
       etiqueta={negocio ? passoAtual ?? NOME_FASE[negocio.fase] : undefined}
       descricao={negocio ? undefined : "Um nome e um contacto chegam para começar."}
       figura={<Predio semente={negocio?.id ?? "novo"} humor="feliz" className="h-14" />}
-      erro={erro} aGravar={gravar.isPending} soLeitura={!podeEditar} fechar={fechar} aoSubmeter={() => submeter()}
+      erro={erro} aGravar={gravar.isPending} soLeitura={!podeEditar} fechar={fechar} voltar={voltar} aoSubmeter={() => submeter()}
       gravarRotulo={negocio ? "Gravar" : "Juntar ao Pipeline"}
       acaoExtra={negocio && podeEditar && venda?.proposta !== "aceite" ? (
         negocio.fase === "perdido"

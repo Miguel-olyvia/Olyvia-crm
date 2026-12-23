@@ -28,9 +28,9 @@ import { horaDaVisita, instanteEmLisboa, visitaAoMesmoTempo } from "./regrasVias
 const figura = (n: Negocio) => <Predio semente={n.id} humor="feliz" className="h-14" />;
 const NADA = () => undefined;
 
-export function JanelaVia({ negocio: n, fechar, visita, cliente, agora }: { negocio: Negocio; fechar: () => void; visita: () => void; cliente: () => void; agora: () => void }) {
+export function JanelaVia({ negocio: n, fechar, voltar, visita, cliente, agora }: { negocio: Negocio; fechar: () => void; voltar?: () => void; visita: () => void; cliente: () => void; agora: () => void }) {
   return (
-    <JanelaForm semGravar titulo="Como fazemos o levantamento?" etiqueta={n.titulo} descricao="É com ele que o orçamento bate certo: as áreas, os equipamentos e o edifício em 3D." figura={figura(n)} erro={null} aGravar={false} aoSubmeter={NADA} fechar={fechar}>
+    <JanelaForm semGravar titulo="Como fazemos o levantamento?" etiqueta={n.titulo} descricao="É com ele que o orçamento bate certo: as áreas, os equipamentos e o edifício em 3D." figura={figura(n)} erro={null} aGravar={false} aoSubmeter={NADA} fechar={fechar} voltar={voltar}>
       <div className="grid gap-3 sm:grid-cols-2">
         <Caminho Icone={Footprints} tom="menta" titulo="Visita ao local" texto="Vai lá alguém nosso, filma e lista o que há." onClick={visita} />
         <Caminho Icone={Smartphone} tom="azul" titulo="O cliente mostra" texto="Recebe um acesso e filma ele próprio, no telemóvel." onClick={cliente} />
@@ -42,12 +42,12 @@ export function JanelaVia({ negocio: n, fechar, visita, cliente, agora }: { nego
 
 // ---------------------------------------------------------------------------------------------------------------- a visita
 const HORAS = ["09:30", "11:00", "14:30", "16:00"].map((h) => ({ id: h, nome: h }));
-export function JanelaVisita({ negocio: n, fechar, comecar, cliente }: { negocio: Negocio; fechar: () => void; comecar: () => void; cliente: () => void }) {
+export function JanelaVisita({ negocio: n, fechar, voltar, comecar, cliente }: { negocio: Negocio; fechar: () => void; voltar?: () => void; comecar: () => void; cliente: () => void }) {
   const marcada = n.levantamento_via === "visita" ? n.visita_em ?? null : null, edificio = useEdificio(n.edificio_id ?? undefined), [mudar, setMudar] = useState(false);
   const morada = n.visita_onde ?? edificio.data?.morada ?? "", tel = telefoneLimpo(n.contacto_telefone);
-  if (!marcada || mudar) return <MarcarVisita negocio={n} marcada={marcada} morada={morada} fechar={marcada ? () => setMudar(false) : fechar} feito={fechar} />;
+  if (!marcada || mudar) return <MarcarVisita negocio={n} marcada={marcada} morada={morada} fechar={fechar} voltar={marcada ? () => setMudar(false) : voltar} feito={fechar} />;
   return (
-    <JanelaForm semGravar titulo="Visita ao local" etiqueta={n.titulo} figura={figura(n)} erro={null} aGravar={false} aoSubmeter={NADA} fechar={fechar}>
+    <JanelaForm semGravar titulo="Visita ao local" etiqueta={n.titulo} figura={figura(n)} erro={null} aGravar={false} aoSubmeter={NADA} fechar={fechar} voltar={voltar}>
       <div className={cn("flex items-center gap-4 rounded-[1.75rem] px-5 py-5", TOM.menta)}>
         <span className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-card"><CalendarClock className="h-6 w-6" aria-hidden="true" /></span>
         <p className="min-w-0"><span className="block text-xl font-bold">{dataPorExtenso(diaLisboa(marcada))}, {horaDaVisita(marcada)}</span>{n.visita_quem ? <span className="block break-words text-sm">Vai {n.visita_quem}</span> : null}</p>
@@ -66,7 +66,7 @@ export function JanelaVisita({ negocio: n, fechar, comecar, cliente }: { negocio
 }
 
 const A_VISTA = 4;
-function MarcarVisita({ negocio: n, marcada, morada: sabida, fechar, feito }: { negocio: Negocio; marcada: string | null; morada: string; fechar: () => void; feito: () => void }) {
+function MarcarVisita({ negocio: n, marcada, morada: sabida, fechar, voltar, feito }: { negocio: Negocio; marcada: string | null; morada: string; fechar: () => void; voltar?: () => void; feito: () => void }) {
   const gravar = useGravarNegocio(), outros = useNegocios();
   const [dia, setDia] = useState(() => (marcada ? diaLisboa(marcada) : diaUtilDaquiA(hoje(), 1))), [hora, setHora] = useState(() => (marcada ? horaDaVisita(marcada) : "09:30"));
   // `pessoa`: quem se tocou na lista. `outra`: escreve-se o nome de alguém que não está nela (um comercial, por exemplo)
@@ -92,7 +92,7 @@ function MarcarVisita({ negocio: n, marcada, morada: sabida, fechar, feito }: { 
   }
 
   return (
-    <JanelaForm titulo={marcada ? "Mudar a visita" : "Marcar a visita"} etiqueta={n.titulo} descricao="Combina o dia com o cliente. No local, filmas e vais fazendo a lista." figura={figura(n)} erro={erro} aGravar={gravar.isPending} aoSubmeter={submeter} fechar={fechar} gravarRotulo="Marcar">
+    <JanelaForm titulo={marcada ? "Mudar a visita" : "Marcar a visita"} etiqueta={n.titulo} descricao="Combina o dia com o cliente. No local, filmas e vais fazendo a lista." figura={figura(n)} erro={erro} aGravar={gravar.isPending} aoSubmeter={submeter} fechar={fechar} voltar={voltar} gravarRotulo="Marcar">
       <div className="space-y-2">
         <Etiqueta className="pl-1 text-sm text-foreground">Dia</Etiqueta>
         <Pastilhas rotulo="Dia" valor={dia} opcoes={dias} aoMudar={setDia} className="w-full" />
@@ -137,7 +137,7 @@ function MarcarVisita({ negocio: n, marcada, morada: sabida, fechar, feito }: { 
 }
 
 // ---------------------------------------------------------------------------------------------------------------- o cliente mostra
-export function JanelaAcesso({ negocio: n, fechar, visita, fazer }: { negocio: Negocio; fechar: () => void; visita: () => void; fazer: () => void }) {
+export function JanelaAcesso({ negocio: n, fechar, voltar, visita, fazer }: { negocio: Negocio; fechar: () => void; voltar?: () => void; visita: () => void; fazer: () => void }) {
   const { data: clientes, isLoading, error } = useClientes(), pedir = usePedirAoCliente();
   const [escolhido, setEscolhido] = useState<string | null>(null), [feito, setFeito] = useState<{ url: string | null } | null>(null), [erro, setErro] = useState<string | null>(null);
   const pedido = n.levantamento_via === "cliente", clienteId = n.cliente_id ?? escolhido ?? "", parecido = n.cliente_id ? undefined : clienteComONome(n.titulo, clientes ?? []);
@@ -145,9 +145,11 @@ export function JanelaAcesso({ negocio: n, fechar, visita, fazer }: { negocio: N
   const texto = feito?.url ? `Olá${primeiro ? ` ${primeiro}` : ""}, para prepararmos o orçamento da BMG Services, mostre-nos aqui os seus imóveis. Basta um vídeo a andar pelas salas, fotografias ou a planta, e abre no telemóvel sem palavra-passe: ${feito.url}` : "";
   const dar = (nova: boolean) => { setErro(null); pedir.mutate({ negocioId: n.id, clienteId: clienteId || null, nova }, { onSuccess: (r) => setFeito({ url: r.codigo ? ligacaoDoPortal(window.location.origin, r.codigo) : null }), onError: (e) => setErro(mensagemErro(e)) }); };
   const aberto = pedido || !!feito;
+  /** A ligação só se vê uma vez: não se sai enquanto está a nascer. */
+  const comCalma = (sair: () => void) => () => { if (!pedir.isPending) sair(); };
   return (
     <JanelaForm semGravar titulo="O cliente mostra" etiqueta={n.titulo} descricao="Junta os imóveis dele com vídeo, fotografias ou planta e envia. Depois confirmas tu, antes do orçamento."
-      figura={figura(n)} erro={erro} aGravar={false} aoSubmeter={NADA} fechar={() => { /* a ligação só se vê uma vez: não se fecha enquanto está a nascer */ if (!pedir.isPending) fechar(); }}>
+      figura={figura(n)} erro={erro} aGravar={false} aoSubmeter={NADA} fechar={comCalma(fechar)} voltar={voltar && comCalma(voltar)}>
       {error ? <ErroLeitura erro={error} /> : null}
       {feito?.url ? <PartilharLigacao url={feito.url} texto={texto} assunto="Mostre-nos os seus imóveis" telefone={n.contacto_telefone} email={n.contacto_email} /> : null}
       {aberto ? <ComoVai negocio={n} semLigacaoNova={!!feito && !feito.url} /> : !n.cliente_id && clientes?.length ? (
@@ -182,7 +184,7 @@ function ComoVai({ negocio: n, semLigacaoNova }: { negocio: Negocio; semLigacaoN
 
 // ---------------------------------------------------------------------------------------------------------------- confirmar
 /** O cliente enviou: ver as imagens e a lista, desenhar o 3D com elas, e dizer que está certo ou pedir o que falta. */
-export function JanelaValidar({ negocio: n, fechar, certo, completar }: { negocio: Negocio; fechar: () => void; certo: () => void; completar: () => void }) {
+export function JanelaValidar({ negocio: n, fechar, voltar, certo, completar }: { negocio: Negocio; fechar: () => void; voltar?: () => void; certo: () => void; completar: () => void }) {
   const edificioId = n.edificio_id!, ids = useMemo(() => [edificioId], [edificioId]), medidas = useMedidas(ids), m = medidas.porEdificio.get(edificioId);
   const edificio = useEdificio(edificioId), envios = useEnvios(n.id), ver = useVerEnvios(envios.data), ativos = useAtivos(edificioId), gravar = useGravarNegocio();
   const [aPedir, setAPedir] = useState(false), [pedido, setPedido] = useState(""), [erro, setErro] = useState<string | null>(null), [grande, setGrande] = useState<string | null>(null);
@@ -199,14 +201,14 @@ export function JanelaValidar({ negocio: n, fechar, certo, completar }: { negoci
   }
 
   if (aPedir) return (
-    <JanelaForm titulo="O que falta?" etiqueta={n.titulo} descricao="O cliente lê isto no portal dele e volta a poder juntar imagens e a mexer na lista." figura={figura(n)} erro={erro} aGravar={gravar.isPending} aoSubmeter={pedirMais} fechar={() => { setAPedir(false); setErro(null); }} gravarRotulo="Pedir ao cliente">
+    <JanelaForm titulo="O que falta?" etiqueta={n.titulo} descricao="O cliente lê isto no portal dele e volta a poder juntar imagens e a mexer na lista." figura={figura(n)} erro={erro} aGravar={gravar.isPending} aoSubmeter={pedirMais} fechar={fechar} voltar={() => { setAPedir(false); setErro(null); }} gravarRotulo="Pedir ao cliente">
       <Campo id="vl-falta" rotulo="Escreve como se falasses com o cliente"><Textarea id="vl-falta" rows={4} maxLength={1000} value={pedido} onChange={(e) => setPedido(e.target.value)} placeholder="Ex.: faltam as fotografias da casa das máquinas e saber se há elevador." autoFocus /></Campo>
     </JanelaForm>
   );
   return (
     <>
       <JanelaForm larga titulo={edificio.data?.nome ?? "O que o cliente enviou"} etiqueta={[n.titulo, n.tipo_edificio ? NOME_TIPO_EDIFICIO[n.tipo_edificio] : ""].filter(Boolean).join(" · ")} descricao={edificio.data?.morada ?? undefined} figura={figura(n)}
-        erro={desenho.aviso ?? erro} aGravar={gravar.isPending} semGravar={!!falhou || aLer} aoSubmeter={desenho.sair(confirmar)} fechar={desenho.sair(fechar)} gravarRotulo={falta ? "Está certo, completo eu" : "Está certo, orçamentar"}
+        erro={desenho.aviso ?? erro} aGravar={gravar.isPending} semGravar={!!falhou || aLer} aoSubmeter={desenho.sair(confirmar)} fechar={desenho.sair(fechar)} voltar={voltar && desenho.sair(voltar)} gravarRotulo={falta ? "Está certo, completo eu" : "Está certo, orçamentar"}
         acaoExtra={<BotaoLigeiro type="button" onClick={desenho.sair(() => setAPedir(true))}><MessageCircleQuestion className="h-4 w-4" aria-hidden="true" />Pedir mais</BotaoLigeiro>}>
         {falhou ? <ErroLeitura erro={falhou} /> : aLer ? <Carregando texto="A abrir o que o cliente enviou…" /> : <>
           {n.levantamento_nota ? <blockquote className={cn("break-words rounded-3xl px-5 py-4 text-[15px]", TOM.azul)}>«{n.levantamento_nota}»</blockquote> : null}

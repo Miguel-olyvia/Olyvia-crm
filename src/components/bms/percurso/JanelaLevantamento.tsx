@@ -17,14 +17,14 @@ import { clienteComONome } from "../regrasFluxo";
 import { CamposListaRapida, useListaRapida } from "./CamposListaRapida";
 import { TEXTO_FALTA, equipamentosPreenchidos, areasPreenchidas, oQueFalta, postosPreenchidos, resumoMedidas, validarListaRapida } from "./regrasLevantamento";
 
-export function JanelaLevantamento({ negocio: n, fechar, orcamentar }: { negocio: Negocio; fechar: () => void; orcamentar: (edificioId: string) => void }) {
+export function JanelaLevantamento({ negocio: n, fechar, voltar, orcamentar }: { negocio: Negocio; fechar: () => void; voltar?: () => void; orcamentar: (edificioId: string) => void }) {
   const [edificioId, setEdificioId] = useState<string | null>(n.edificio_id ?? null), [trocar, setTrocar] = useState(false);
   return edificioId && !trocar
-    ? <OQueHa negocio={n} edificioId={edificioId} fechar={fechar} orcamentar={() => orcamentar(edificioId)} trocar={() => setTrocar(true)} />
-    : <OndeE negocio={n} atual={edificioId} fechar={trocar ? () => setTrocar(false) : fechar} feito={(id) => { setEdificioId(id); setTrocar(false); }} />;
+    ? <OQueHa negocio={n} edificioId={edificioId} fechar={fechar} voltar={voltar} orcamentar={() => orcamentar(edificioId)} trocar={() => setTrocar(true)} />
+    : <OndeE negocio={n} atual={edificioId} fechar={fechar} voltar={trocar ? () => setTrocar(false) : voltar} feito={(id) => { setEdificioId(id); setTrocar(false); }} />;
 }
 
-function OndeE({ negocio: n, atual, fechar, feito }: { negocio: Negocio; atual: string | null; fechar: () => void; feito: (edificioId: string) => void }) {
+function OndeE({ negocio: n, atual, fechar, voltar, feito }: { negocio: Negocio; atual: string | null; fechar: () => void; voltar?: () => void; feito: (edificioId: string) => void }) {
   const { data: clientes, isLoading, error } = useClientes();
   const edificios = useEdificios(), abrir = useAbrirLevantamento();
   const [clienteEscolhido, setCliente] = useState<string | null>(null), [nomeCliente, setNomeCliente] = useState(n.titulo);
@@ -47,7 +47,7 @@ function OndeE({ negocio: n, atual, fechar, feito }: { negocio: Negocio; atual: 
   return (
     <JanelaForm
       titulo="Onde é?" etiqueta={n.titulo} descricao="Primeiro o edifício, depois o que lá há. Só com isso o orçamento bate certo."
-      figura={<Predio semente={n.id} humor="feliz" className="h-14" />} erro={erro} aGravar={abrir.isPending || isLoading || edificios.isLoading} aoSubmeter={submeter} fechar={fechar} gravarRotulo="Continuar" semGravar={!!erroListas}
+      figura={<Predio semente={n.id} humor="feliz" className="h-14" />} erro={erro} aGravar={abrir.isPending || isLoading || edificios.isLoading} aoSubmeter={submeter} fechar={fechar} voltar={voltar} gravarRotulo="Continuar" semGravar={!!erroListas}
     >
       {erroListas ? <ErroLeitura erro={erroListas} /> : null}
       {!n.cliente_id ? (
@@ -90,19 +90,19 @@ export function useDesenho(p: { edificioId: string; nome: string; negocioId: str
   };
 }
 
-function OQueHa({ negocio: n, edificioId, fechar, orcamentar, trocar }: { negocio: Negocio; edificioId: string; fechar: () => void; orcamentar: () => void; trocar: () => void }) {
+function OQueHa({ negocio: n, edificioId, fechar, voltar, orcamentar, trocar }: { negocio: Negocio; edificioId: string; fechar: () => void; voltar?: () => void; orcamentar: () => void; trocar: () => void }) {
   const ids = useMemo(() => [edificioId], [edificioId]), medidas = useMedidas(ids), m = medidas.porEdificio.get(edificioId);
   const [lista, setLista] = useState(false), desenho = useDesenho({ edificioId, nome: n.titulo, negocioId: n.id });
   const ativos = useAtivos(edificioId), falta = oQueFalta(n.servicos, edificioId, m), resumo = m ? resumoMedidas({ ...m, postos: ativos.data?.filter((a) => a.tipo === "posto").length }) : "";
   const podeTrocar = n.fase === "lead" || n.fase === "qualificacao" || n.fase === "orcamento";
   // o edifício foi apagado entretanto: escolhe-se outro
-  if (medidas.lidas && !m) return <JanelaForm semGravar titulo="O que há no edifício?" etiqueta={n.titulo} erro={null} aGravar={false} fechar={fechar} aoSubmeter={() => undefined}><p role="alert" className={cn("rounded-3xl px-5 py-4 text-sm font-semibold", TOM.aviso)}>O edifício deste negócio já não existe.</p><BotaoSecundario type="button" onClick={trocar}>Escolher outro edifício</BotaoSecundario></JanelaForm>;
+  if (medidas.lidas && !m) return <JanelaForm semGravar titulo="O que há no edifício?" etiqueta={n.titulo} erro={null} aGravar={false} fechar={fechar} voltar={voltar} aoSubmeter={() => undefined}><p role="alert" className={cn("rounded-3xl px-5 py-4 text-sm font-semibold", TOM.aviso)}>O edifício deste negócio já não existe.</p><BotaoSecundario type="button" onClick={trocar}>Escolher outro edifício</BotaoSecundario></JanelaForm>;
   return (
     <>
-      {lista ? <ListaRapida negocio={n} edificioId={edificioId} doDesenho={!!m?.doDesenho} voltar={() => setLista(false)} extra={desenho.fita} /> : (
+      {lista ? <ListaRapida negocio={n} edificioId={edificioId} doDesenho={!!m?.doDesenho} fechar={desenho.sair(fechar)} aviso={desenho.aviso} voltar={() => setLista(false)} extra={desenho.fita} /> : (
         <JanelaForm
           titulo="O que há no edifício?" etiqueta={n.titulo} descricao="O 3D mede as salas e encontra os equipamentos. Enquanto ele se desenha, podes ir fazendo a lista."
-          figura={<Predio semente={n.id} humor="feliz" className="h-14" />} erro={desenho.aviso} aGravar={false} fechar={desenho.sair(fechar)} aoSubmeter={desenho.sair(orcamentar)} gravarRotulo="Fazer orçamento" semGravar={!m || !!falta}
+          figura={<Predio semente={n.id} humor="feliz" className="h-14" />} erro={desenho.aviso} aGravar={false} fechar={desenho.sair(fechar)} voltar={voltar && desenho.sair(voltar)} aoSubmeter={desenho.sair(orcamentar)} gravarRotulo="Fazer orçamento" semGravar={!m || !!falta}
         >
           {medidas.error ? <ErroLeitura erro={medidas.error} /> : !medidas.lidas && !m ? <Carregando texto="A ver o que já há…" /> : (
             <div aria-live="polite" className={cn("flex items-center gap-3 rounded-3xl px-5 py-4", falta ? TOM.aviso : TOM.menta)}>
@@ -134,7 +134,7 @@ export function Caminho({ Icone, tom, titulo, texto, onClick }: { Icone: LucideI
   );
 }
 
-function ListaRapida({ negocio: n, edificioId, doDesenho, voltar, extra }: { negocio: Negocio; edificioId: string; doDesenho: boolean; voltar: () => void; extra: ReactNode }) {
+function ListaRapida({ negocio: n, edificioId, doDesenho, fechar, aviso, voltar, extra }: { negocio: Negocio; edificioId: string; doDesenho: boolean; fechar: () => void; aviso: string | null; voltar: () => void; extra: ReactNode }) {
   const gravar = useGravarListaRapida(), lista = useListaRapida(), { areas, equips, postos } = lista, [erro, setErro] = useState<string | null>(null);
   function submeter() {
     const problema = validarListaRapida(areas, equips, postos);
@@ -142,7 +142,7 @@ function ListaRapida({ negocio: n, edificioId, doDesenho, voltar, extra }: { neg
     if (!problema) gravar.mutate({ negocioId: n.id, edificioId, areas: areasPreenchidas(areas), equipamentos: equipamentosPreenchidos(equips), postos: postosPreenchidos(postos) }, { onSuccess: voltar, onError: (e) => setErro(mensagemErro(e)) });
   }
   return (
-    <JanelaForm larga titulo="Lista rápida" etiqueta={n.titulo} descricao="Chega um número aproximado. Afina-se depois no 3D." erro={erro} aGravar={gravar.isPending} aoSubmeter={submeter} fechar={voltar} gravarRotulo="Guardar">
+    <JanelaForm larga titulo="Lista rápida" etiqueta={n.titulo} descricao="Chega um número aproximado. Afina-se depois no 3D." erro={aviso ?? erro} aGravar={gravar.isPending} aoSubmeter={submeter} fechar={fechar} voltar={voltar} gravarRotulo="Guardar">
       {extra}
       <CamposListaRapida lista={lista} semAreas={doDesenho ? "As áreas já vêm das salas do 3D. Para as mudar, abre o edifício e ajusta o desenho." : undefined} />
     </JanelaForm>

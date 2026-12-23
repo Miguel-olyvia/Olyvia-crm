@@ -29,7 +29,7 @@ function JanelaDetalhe({ l, nome, fechar }: { l: LinhaProposta; nome: string; fe
   const d = detalheDoServico(l), { Icone, tom } = ASPETO_SERVICO[l.servico], total = l.itens?.length ?? 0;
   return (
     <JanelaForm
-      semGravar larga titulo={nome} descricao={l.descricao || undefined} erro={null} aGravar={false} aoSubmeter={() => undefined} fechar={fechar}
+      semGravar larga titulo={nome} descricao={l.descricao || undefined} erro={null} aGravar={false} aoSubmeter={() => undefined} fechar={fechar} voltar={fechar}
       figura={<span className={cn("grid h-14 w-14 shrink-0 place-items-center rounded-full", TOM[tom])}><Icone className="h-7 w-7" aria-hidden="true" /></span>}
     >
       <dl className="flex flex-wrap gap-3">
