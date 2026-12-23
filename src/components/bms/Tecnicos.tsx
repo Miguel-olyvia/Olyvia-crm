@@ -3,9 +3,10 @@
 // Também a lista «Edifícios onde trabalham» das subempresas (secção 4.3), só de leitura.
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, Mail, Phone } from "lucide-react";
+import { ChevronRight, Mail, Phone, Star } from "lucide-react";
 import { useCompany } from "@/contexts/CompanyContext";
 import { useOrgContexto } from "@/hooks/useOrgContexto";
+import { useAvaliacoesRecentes } from "@/hooks/bms/useHojeBms";
 import { useEdificios, useOrgAtivaBms, usePessoasDe, useSubempresas } from "@/hooks/bms/useBms";
 import { Cabecalho, Carregando, Chip, ErroLeitura, Etiqueta, Vazio } from "./pecas";
 import { Predio } from "./Predio";
@@ -18,6 +19,8 @@ export function Tecnicos() {
   const { data: empresas, isLoading: aCarregarEmpresas } = useSubempresas();
   const ids = useMemo(() => (empresas ?? []).map((e) => e.id), [empresas]);
   const { data: pessoas, isLoading, error } = usePessoasDe(ids);
+  // as estrelas dos clientes só as vê a BMG Services: a base não as mostra às subempresas
+  const estrelas = useAvaliacoesRecentes();
 
   return (
     <div className="space-y-8">
@@ -25,10 +28,11 @@ export function Tecnicos() {
         titulo="Técnicos"
         descricao={
           ehMae
-            ? "Quem faz os serviços. Cada empresa edita as suas pessoas no RH."
+            ? `Quem faz os serviços. Cada empresa edita as suas pessoas no RH.${estrelas.porTecnico.size ? " As estrelas são a média dos clientes nos últimos 90 dias, a partir de 3 avaliações." : ""}`
             : "Os colaboradores desta empresa. Editam-se em Recursos humanos › Pessoas."
         }
       />
+      {estrelas.error ? <ErroLeitura erro={estrelas.error} /> : null}
       {aCarregarEmpresas || isLoading ? <Carregando /> : error ? <ErroLeitura erro={error} /> : (
         <div className="space-y-10">
           {(empresas ?? []).map((e) => {
@@ -48,7 +52,10 @@ export function Tecnicos() {
                   <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {lista.map((p) => (
                       <li key={p.id} className="rounded-3xl bg-card shadow-cartao p-4">
-                        <p className="break-words text-lg font-bold">{p.nome_completo}</p>
+                        <div className="flex items-start justify-between gap-2">
+                          <p className="min-w-0 break-words text-lg font-bold">{p.nome_completo}</p>
+                          {estrelas.porTecnico.has(p.id) ? <Chip tom="aviso"><Star className="h-3 w-3 fill-current" aria-hidden="true" />{estrelas.porTecnico.get(p.id)!.media.toLocaleString("pt-PT")}<span className="sr-only"> de 5 estrelas</span><span className="font-medium">({estrelas.porTecnico.get(p.id)!.n})</span></Chip> : null}
+                        </div>
                         <p className="text-sm text-muted-foreground">{[p.cargo, p.local_trabalho].filter(Boolean).join(" · ") || "Sem função definida"}</p>
                         <div className="mt-2 flex flex-wrap gap-x-4 text-sm">
                           {p.telefone_trabalho ? (

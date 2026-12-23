@@ -9,6 +9,7 @@ import { reduzirImagem } from "@/hooks/bms/usePulseBms";
 import { mensagemErro } from "@/hooks/bms/useBms";
 import type { Servico } from "@/lib/bms/tipos";
 import type { EmCurso, FaturaPortal } from "@/components/bms/portal/regrasAlertas";
+import { DIAS_AVALIAR, type ServicoPorAvaliar } from "@/components/bms/portal/regrasAvaliar";
 import { tabelaEmFalta } from "@/components/bms/tresd/regrasPlanta";
 import type { TipoPedido } from "@/lib/bms/tiposOperacao";
 import {
@@ -158,6 +159,32 @@ export function useServicosDoCliente(clienteId: string) {
     queryFn: () => lerBms<{ id: string; edificio_id: string; titulo: string; servico: Servico; checkout_em: string }[]>(
       dbBms.from("bmg_beta_tarefas").select("id, edificio_id, titulo, servico, checkout_em").eq("cliente_id", clienteId).eq("organization_id", org).eq("estado", "concluida").is("deleted_at", null)
         .not("checkout_em", "is", null).order("checkout_em", { ascending: false }).limit(20)),
+  });
+}
+
+/** Os serviços acabados há pouco nos edifícios do cliente e as estrelas que ele já deu. Uma base sem estrelas lê-se como sem nada a perguntar. */
+export function useServicosPorAvaliar(clienteId: string, edificioIds: readonly string[]) {
+  const { org, ativo } = usePortalEscopo(), ids = [...edificioIds].sort();
+  return useQuery({
+    // começa por «avaliacoes»: dar estrelas em qualquer sítio volta a ler isto
+    queryKey: [CHAVE_BMS, org, "avaliacoes", "portal", clienteId, ids.join(",")],
+    enabled: ativo && !!clienteId && ids.length > 0,
+    refetchInterval: 5 * 60_000,
+    queryFn: async (): Promise<ServicoPorAvaliar[]> => {
+      const desde = new Date(Date.now() - DIAS_AVALIAR * 86_400_000).toISOString();
+      try {
+        const [servicos, dadas] = await Promise.all([
+          lerBms<Omit<ServicoPorAvaliar, "avaliada_em">[]>(dbBms.from("bmg_beta_tarefas").select("id, edificio_id, titulo, origem, checkout_em").eq("cliente_id", clienteId).eq("organization_id", org).eq("estado", "concluida").is("deleted_at", null).gte("checkout_em", desde).order("checkout_em", { ascending: false }).limit(500)),
+          // só se dão estrelas depois de o serviço acabar: as destes serviços também são recentes
+          lerBms<{ tarefa_id: string; created_at: string }[]>(dbBms.from("bmg_beta_avaliacoes").select("tarefa_id, created_at").eq("organization_id", org).in("edificio_id", ids).gte("created_at", desde).limit(1000)),
+        ]);
+        const quando = new Map(dadas.map((a) => [a.tarefa_id, a.created_at]));
+        return servicos.map((s) => ({ ...s, avaliada_em: quando.get(s.id) ?? null }));
+      } catch (e) {
+        if (tabelaEmFalta(e)) return [];
+        throw e;
+      }
+    },
   });
 }
 

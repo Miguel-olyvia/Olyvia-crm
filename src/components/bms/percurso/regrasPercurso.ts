@@ -240,6 +240,12 @@ export function textoDoConvite(contacto: string | null, ligacao: string): string
   return `Olá${nome ? ` ${nome}` : ""}, aqui está a nossa proposta. Pode ver, aceitar e assinar nesta ligação:\n${ligacao}\n\nBMG Services`;
 }
 
+/** O lembrete não leva ligação: a que o cliente tem continua a servir, e criar outra apagava-a. */
+export function textoDoLembrete(contacto: string | null, falta: "responder" | "assinar"): string {
+  const nome = (contacto ?? "").trim().split(/\s+/)[0], ola = `Olá${nome ? ` ${nome}` : ""}, `;
+  return `${ola}${falta === "responder" ? "conseguiu ver a nossa proposta? Se tiver alguma dúvida ou quiser mudar alguma coisa, diga-nos." : "só falta a sua assinatura para começarmos a preparar tudo."} Está na ligação que lhe enviámos.\n\nBMG Services`;
+}
+
 /** O erro é de a base ainda não ter as tabelas ou as funções deste percurso. */
 export const faltaSqlDoPercurso = (e: unknown): boolean =>
   ["42P01", "42703", "42883", "PGRST202", "PGRST204", "PGRST205"].includes((e as { code?: string } | null)?.code ?? "");

@@ -17,12 +17,23 @@ export interface SituacaoVenda {
   contrato: string | null;
   contratoId: string | null;
   fatura: { id: string; total: number; vencimento: string; estado: string; avisadoEm: string | null } | null;
+  /** Desde quando se espera pelo cliente: o envio da proposta, ou o dia em que a aceitou. */
+  desde: string;
+  /** O cliente tem por onde a abrir: a ligação deste negócio ou a do portal dele. */
+  comLigacao: boolean;
 }
-interface LinhaP { id: string; negocio_id: string; estado: SituacaoVenda["proposta"]; validade: string; motivo_recusa: string | null }
+interface LinhaP { id: string; negocio_id: string; estado: SituacaoVenda["proposta"]; validade: string; motivo_recusa: string | null; cliente_id: string; created_at: string; respondida_em: string | null; codigo_criado_em: string | null }
 interface LinhaC { id: string; proposta_id: string; estado: string }
 interface LinhaF { id: string; contrato_id: string; total: number; vencimento: string; estado: string; pagamento_avisado_em: string | null }
 
 const REFAZER_MS = 30_000;
+
+/** Os clientes com a ligação do portal a funcionar; `null` numa base que ainda não a tem (não se diz que falta). */
+async function clientesComPortal(org: string): Promise<Set<string> | null> {
+  try {
+    return new Set((await lerBms<{ cliente_id: string }[]>(dbBms.from("bmg_beta_portal_ligacoes").select("cliente_id").eq("organization_id", org).is("revogada_em", null).gt("ate", new Date().toISOString()).limit(2000))).map((l) => l.cliente_id));
+  } catch (e) { if (faltaSqlDoPercurso(e)) return null; throw e; }
+}
 
 /** A última proposta de um negócio, para corrigir a partir dela. */
 export function usePropostaAnterior(id: string | null) {
@@ -44,10 +55,11 @@ export function useSituacoesVenda() {
     refetchInterval: (query) => (query.state.data?.semSql ? false : REFAZER_MS),
     queryFn: async (): Promise<{ semSql: boolean; linhas: (SituacaoVenda & { negocioId: string })[] }> => {
       try {
-        const [ps, cs, fs] = await Promise.all([
-          lerBms<LinhaP[]>(dbBms.from("bmg_beta_propostas").select("id, negocio_id, estado, validade, motivo_recusa").eq("organization_id", org).neq("estado", "substituida").order("created_at", { ascending: true }).limit(2000)),
+        const [ps, cs, fs, portais] = await Promise.all([
+          lerBms<LinhaP[]>(dbBms.from("bmg_beta_propostas").select("id, negocio_id, estado, validade, motivo_recusa, cliente_id, created_at, respondida_em, codigo_criado_em").eq("organization_id", org).neq("estado", "substituida").order("created_at", { ascending: true }).limit(2000)),
           lerBms<LinhaC[]>(dbBms.from("bmg_beta_contratos").select("id, proposta_id, estado").eq("organization_id", org).not("proposta_id", "is", null).is("deleted_at", null).limit(2000)),
           lerBms<LinhaF[]>(dbBms.from("bmg_beta_faturas").select("id, contrato_id, total, vencimento, estado, pagamento_avisado_em").eq("organization_id", org).neq("estado", "anulada").order("periodo_inicio", { ascending: false }).limit(2000)),
+          clientesComPortal(org!),
         ]);
         // só há ajustes numa base que já os tem: lê-se o texto deles à parte, para as outras continuarem a abrir
         const comAjuste = ps.some((p) => p.estado === "ajuste");
@@ -60,7 +72,7 @@ export function useSituacoesVenda() {
             const c = contrato.get(p.id);
             const f = c ? fatura.get(c.id) : undefined;
             return {
-              negocioId: p.negocio_id, propostaId: p.id, proposta: p.estado, validade: p.validade, motivoRecusa: p.motivo_recusa, pedidoAjuste: ajustes.get(p.id) ?? null, contrato: c?.estado ?? null, contratoId: c?.id ?? null,
+              negocioId: p.negocio_id, propostaId: p.id, proposta: p.estado, validade: p.validade, motivoRecusa: p.motivo_recusa, pedidoAjuste: ajustes.get(p.id) ?? null, desde: (p.estado === "aceite" && p.respondida_em) || p.created_at, comLigacao: !!p.codigo_criado_em || !portais || portais.has(p.cliente_id), contrato: c?.estado ?? null, contratoId: c?.id ?? null,
               fatura: f ? { id: f.id, total: Number(f.total), vencimento: f.vencimento, estado: f.estado, avisadoEm: f.pagamento_avisado_em } : null,
             };
           }),

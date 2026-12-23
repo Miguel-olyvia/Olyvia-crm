@@ -356,8 +356,8 @@ const App = () => (
                   {/* CRM routes — guard + Layout mount once; pages render via Outlet */}
                   <Route element={<CrmRouteGuard />}>
                     <Route element={<LayoutRoute />}>
-                      {/* BMLar Beta (18/12): numa empresa Beta o /home abre os Pedidos (mãe) ou a Agenda (subempresa); nas outras, o «Hoje» de sempre */}
-                      <Route path="/home" element={<InicioBeta><HojeInicio /></InicioBeta>} />
+                      {/* BMLar Beta (18/12): numa empresa Beta o /home é o «Hoje» da BMG Services (mãe) ou a Agenda (subempresa); nas outras, o «Hoje» de sempre */}
+                      <Route path="/home" element={<InicioBeta hoje={<Bms key="hoje" ecra="hoje" />}><HojeInicio /></InicioBeta>} />
                       <Route path="/dashboard" element={<ProtectedRoute permission="dashboard.view" allowWithoutCompany><Dashboard /></ProtectedRoute>} />
                       <Route path="/anew-clients" element={<RedirectPreservandoPesquisa />} />
                       <Route path="/company-groups" element={<Navigate to="/organizations" replace />} />

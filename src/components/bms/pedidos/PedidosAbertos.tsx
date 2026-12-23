@@ -11,9 +11,10 @@ import { PainelTarefa } from "../tarefas/PainelTarefa";
 import { PainelPedido } from "./FichaPedido";
 import { ListaPedidos } from "./pecasPedidos";
 
-export function PedidosAbertos({ todos, mostrar, nomeCliente, nomeEdificio, vazio }: {
+export function PedidosAbertos({ todos, mostrar, nomeCliente, nomeEdificio, vazio, soPainel }: {
   /** Todos os pedidos lidos (o do endereço pode não estar na lista à vista). */ todos: readonly Pedido[];
-  mostrar: readonly Pedido[]; nomeCliente?: ReadonlyMap<string, string>; nomeEdificio: ReadonlyMap<string, string>; vazio: string;
+  mostrar: readonly Pedido[]; nomeCliente?: ReadonlyMap<string, string>; nomeEdificio: ReadonlyMap<string, string>; vazio?: string;
+  /** Sem a lista: só o painel do pedido do endereço (no «Hoje», que tem a lista dele). */ soPainel?: boolean;
 }) {
   const [params, setParams] = useSearchParams();
   const { data: ativos, error } = useAtivosDosPedidos(todos.map((p) => p.ativo_id).filter((x): x is string => !!x));
@@ -27,7 +28,7 @@ export function PedidosAbertos({ todos, mostrar, nomeCliente, nomeEdificio, vazi
   return (
     <>
       {error ? <p role="alert" className={cn("rounded-3xl p-4 text-sm", TOM.aviso)}>Não foi possível ler os ativos dos pedidos: falta saber se estão na avença. {mensagemErro(error)}</p> : null}
-      {mostrar.length === 0 ? <p className="py-8 text-center text-muted-foreground">{vazio}</p> : (
+      {soPainel ? null : mostrar.length === 0 ? <p className="py-8 text-center text-muted-foreground">{vazio}</p> : (
         <ListaPedidos
           pedidos={mostrar}
           onde={(p) => [nomeCliente?.get(p.cliente_id), p.edificio_id ? nomeEdificio.get(p.edificio_id) : null, p.ativo_id ? ativos?.get(p.ativo_id)?.nome : null].filter(Boolean).join(" · ")}
