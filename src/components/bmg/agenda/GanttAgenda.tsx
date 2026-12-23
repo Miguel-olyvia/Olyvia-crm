@@ -1001,7 +1001,7 @@ function ConteudoPainel({ b, proposta, pessoas, sobreposto, aoGuardar }: {
   const fixoTipo = b.tipo === "prazo_fm" || b.tipo === "contrato";
 
   return (
-    <div className="space-y-6">
+    <div className="bmg-mod space-y-6">
       <SheetHeader className="space-y-2 text-left">
         <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-[color:var(--bmg-linha-hover)] text-[color:var(--bmg-a-t)]"><Icone className="h-4 w-4" aria-hidden="true" /></span>
