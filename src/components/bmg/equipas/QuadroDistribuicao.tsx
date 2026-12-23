@@ -4,16 +4,22 @@
 //  - Só pessoas da empresa da linha (destinos inválidos esbatidos durante o arrasto); o servidor decide (bmg_atribuir_servico).
 //  - Otimista com reposição se o servidor recusar; «Desfazer» no aviso e Ctrl+Z (pilha das últimas 20).
 //  - Teclado (@dnd-kit): Espaço pega, setas saltam para a coluna mais próxima nessa direção, Espaço larga, Escape cancela.
+//  - 22/12 (acrescentos): «Atribuir a…» no cartão (botão «⋯» ou Enter) com a mesma mutação e validações do arrastar; chips
+//    «por atribuir», «em atraso» e «turnos vagos» como filtros; prazo relativo ao lado da data; horas de turnos sobre o contrato do RH;
+//    no telemóvel arrasta-se com o dedo parado ~¼ s (o scroll fica livre).
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import {
-  DndContext, DragOverlay, KeyboardSensor, PointerSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
+  DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
   type Announcements, type CollisionDetection, type DragEndEvent, type DragStartEvent, type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
 import {
-  AlertTriangle, ArrowUpRight, Building2, CalendarRange, Inbox, Layers, Lock, Plus, Search, TriangleAlert, Undo2, UserX, X,
+  AlertTriangle, ArrowUpRight, Building2, CalendarRange, Inbox, Layers, Lock, MoreHorizontal, Plus, Search, Siren, TriangleAlert, Undo2, UserX, X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ToastAction } from "@/components/ui/toast";
 import { toast } from "@/hooks/use-toast";
@@ -26,13 +32,17 @@ import { codigoBmg, mensagemBmg } from "@/hooks/bmg/rpcBmg";
 import { Anel, Avatar, Carregando, ChipEmpresa, ErroLeitura } from "../pecas";
 import { destinoBloco } from "./regrasEquipas";
 import {
-  TEXTO_DESTINO, agruparPorEdificio, alertasPessoa, chaveServico, filtrarServicos, inversoAtribuicao, resumoSemana, textoAtribuicao, validacoesPessoa, validarDestino,
-  type DestinoServico, type EmpresaEquipa, type Feita,
+  CARGA_ALTA, TEXTO_CARGA, TEXTO_DESTINO, TEXTO_HORAS, agruparPorEdificio, alertasPessoa, chaveServico, filtrarPorEstado, filtrarServicos, inversoAtribuicao,
+  resumoSemana, textoAtribuicao, textoHorasTurnos, turnoForaDoHorario, turnosSobrepostos, validacoesPessoa, validarDestino,
+  type DestinoServico, type EmpresaEquipa, type EstadoFiltro, type Feita,
 } from "./regrasDistribuicao";
-import { CorpoServico, MiniSemana, ResumoValidacao, descreverServico } from "./pecasServico";
+import { BotaoExplicacao, CorpoServico, MiniSemana, NomePessoa, ResumoValidacao, descreverServico } from "./pecasServico";
 
 const MAX_HISTORICO = 20;
 const editavel = (el: EventTarget | null) => el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
+/** 22/12: há um diálogo, painel (assistente), popover ou menu aberto? (o Ctrl+Z do quadro não atua por baixo deles). */
+const sobreposicaoAberta = () => typeof document !== "undefined"
+  && !!document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="menu"][data-state="open"]');
 
 interface DadosArrasto { servico: ServicoEquipa }
 interface DadosDestino extends DestinoServico { nome: string }
@@ -40,8 +50,20 @@ interface DadosDestino extends DestinoServico { nome: string }
 interface Ctx {
   arrastado: ServicoEquipa | null;
   pendentes: ReadonlySet<string>;
+  /** 22/12: o dia de hoje (Lisboa), para o prazo relativo. */
+  hoje: string;
+  /** Os serviços de cada pessoa (sem filtros) e a semana da agenda: para os avisos e as horas no menu «Atribuir a…». */
+  todosPorPessoa: ReadonlyMap<string, ServicoEquipa[]>;
+  blocos: readonly BlocoAgendaF4[];
+  dias: readonly string[];
+  /** Atribuir como no largar: valida (validarDestino) e grava com «Desfazer». */
+  pedir: (s: ServicoEquipa, destino: DadosDestino) => void;
+  /** As empresas com faixa no quadro: o menu «Atribuir a…» só existe para serviços destas (como o arrastar). */
+  orgsListadas: ReadonlySet<string>;
+  /** Há filtros ativos (para dizer quantos serviços da pessoa ficaram escondidos). */
+  filtrosAtivos: boolean;
 }
-const CtxQuadro = createContext<Ctx>({ arrastado: null, pendentes: new Set() });
+const CtxQuadro = createContext<Ctx>({ arrastado: null, pendentes: new Set(), hoje: "", todosPorPessoa: new Map(), blocos: [], dias: [], pedir: () => undefined, orgsListadas: new Set(), filtrosAtivos: false });
 
 /** Rato primeiro; no teclado conta a área do cartão. */
 const colisao: CollisionDetection = (args) => { const p = pointerWithin(args); return p.length ? p : rectIntersection(args); };
@@ -80,21 +102,26 @@ export interface QuadroDistribuicaoProps {
   dias: readonly string[];
   hoje: string;
   aoAtribuirServico: (p: PessoaEquipa, empresa: EmpresaEquipa) => void;
+  /** 22/12: as ocorrências abertas de cada pessoa (como nos Cartões); ausente = não se mostram (sem permissão). */
+  abertasDe?: (pessoa: string) => number;
 }
 
-export function QuadroDistribuicao({ empresas, servicos, orgEquipas, blocos, dias, hoje, aoAtribuirServico }: QuadroDistribuicaoProps) {
+export function QuadroDistribuicao({ empresas, servicos, orgEquipas, blocos, dias, hoje, aoAtribuirServico, abertasDe }: QuadroDistribuicaoProps) {
   const atribuir = useAtribuirServico(orgEquipas);
   const [tipo, setTipo] = useState("");
   const [empresa, setEmpresa] = useState("");
   const [edificio, setEdificio] = useState("");
   const [pesquisa, setPesquisa] = useState("");
+  const [estado, setEstado] = useState<EstadoFiltro>("");
   const [arrastado, setArrastado] = useState<ServicoEquipa | null>(null);
   const [pendentes, setPendentes] = useState<ReadonlySet<string>>(new Set());
   const [historico, setHistorico] = useState<Feita[]>([]);
   const historicoRef = useRef(historico);
   historicoRef.current = historico;
 
-  const filtrados = useMemo(() => filtrarServicos(servicos, { tipo, empresa, edificio, pesquisa }), [servicos, tipo, empresa, edificio, pesquisa]);
+  /** Os filtros da barra (sem o dos chips): é sobre estes que os chips contam. */
+  const base = useMemo(() => filtrarServicos(servicos, { tipo, empresa, edificio, pesquisa }), [servicos, tipo, empresa, edificio, pesquisa]);
+  const filtrados = useMemo(() => filtrarPorEstado(base, estado), [base, estado]);
   const livres = useMemo(() => filtrados.filter((s) => !s.pessoa_id), [filtrados]);
   const porPessoa = useMemo(() => {
     const m = new Map<string, ServicoEquipa[]>();
@@ -118,18 +145,23 @@ export function QuadroDistribuicao({ empresas, servicos, orgEquipas, blocos, dia
     for (const s of servicos) m.set(s.edificio_id, s.edificio_nome || "Sem nome");
     return [...m].sort((a, b) => a[1].localeCompare(b[1], "pt"));
   }, [servicos]);
+  const livresBase = base.filter((s) => !s.pessoa_id);
   const contagem = {
-    livres: livres.length,
-    vagos: livres.filter((s) => s.tipo === "turno").length,
-    atribuidos: filtrados.length - livres.length,
-    atraso: filtrados.filter((s) => s.atraso).length,
+    livres: livresBase.length,
+    vagos: livresBase.filter((s) => s.tipo === "turno").length,
+    atribuidos: base.length - livresBase.length,
+    atraso: base.filter((s) => s.atraso).length,
   };
-  const filtrosAtivos = !!(tipo || empresa || edificio || pesquisa);
-  const limpar = () => { setTipo(""); setEmpresa(""); setEdificio(""); setPesquisa(""); };
+  const filtrosAtivos = !!(tipo || empresa || edificio || pesquisa || estado);
+  const limpar = () => { setTipo(""); setEmpresa(""); setEdificio(""); setPesquisa(""); setEstado(""); };
+  const alternar = (e: EstadoFiltro) => setEstado((x) => (x === e ? "" : e));
   const empresasVisiveis = empresa ? empresas.filter((e) => e.id === empresa) : empresas;
+  const orgsListadas = useMemo(() => new Set(empresasVisiveis.map((e) => e.id)), [empresasVisiveis]);
 
   const sensores = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    // 22/12: rato aos 5 px; no ecrã tátil só depois de ~¼ s com o dedo parado (antes disso o dedo faz scroll).
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: coordenadas, keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space", "Enter"] } }),
   );
 
@@ -164,7 +196,7 @@ export function QuadroDistribuicao({ empresas, servicos, orgEquipas, blocos, dia
   desfazerRef.current = desfazerFeita;
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "z" || editavel(e.target)) return;
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== "z" || editavel(e.target) || sobreposicaoAberta()) return;
       if (!historicoRef.current.length) return;
       e.preventDefault();
       desfazerRef.current();
@@ -182,12 +214,16 @@ export function QuadroDistribuicao({ empresas, servicos, orgEquipas, blocos, dia
     const destino = ev.over?.data.current as DadosDestino | undefined;
     setArrastado(null);
     if (!d || !destino) return;
-    const v = validarDestino(d.servico, destino);
+    pedir(d.servico, destino);
+  }
+  /** Largar ou escolher no menu «Atribuir a…»: as mesmas validações e a mesma gravação. */
+  function pedir(s: ServicoEquipa, destino: DadosDestino) {
+    const v = validarDestino(s, destino);
     if ("motivo" in v) {
       if (v.motivo !== "mesmo") toast({ title: "Não é possível largar aqui", description: TEXTO_DESTINO[v.motivo] });
       return;
     }
-    gravar(d.servico, destino.pessoa_id, destino.pessoa_id ? destino.nome : null);
+    gravar(s, destino.pessoa_id, destino.pessoa_id ? destino.nome : null);
   }
 
   const anuncios: Announcements = {
@@ -198,7 +234,7 @@ export function QuadroDistribuicao({ empresas, servicos, orgEquipas, blocos, dia
   };
 
   return (
-    <CtxQuadro.Provider value={{ arrastado, pendentes }}>
+    <CtxQuadro.Provider value={{ arrastado, pendentes, hoje, todosPorPessoa, blocos, dias, pedir, orgsListadas, filtrosAtivos }}>
       <div className="space-y-4" data-testid="bmg-quadro-distribuicao">
         <div className="bmg-painel flex flex-wrap items-center gap-2.5 p-2.5" role="toolbar" aria-label="Filtros do quadro">
           <label className="flex h-10 min-w-[200px] flex-1 items-center gap-2 rounded-lg border border-input bg-background px-3 focus-within:border-[color:var(--bmg-a)] focus-within:shadow-[var(--bmg-halo)]" role="search">
@@ -215,9 +251,15 @@ export function QuadroDistribuicao({ empresas, servicos, orgEquipas, blocos, dia
             options={[{ value: "", label: "Todos os edifícios" }, ...opEdificios.map(([id, n]) => ({ value: id, label: n }))]} /></div>
           {filtrosAtivos ? <Button type="button" variant="ghost" size="sm" onClick={limpar}>Limpar</Button> : null}
           <span className="ml-auto flex flex-wrap items-center gap-1.5" aria-live="polite">
-            <Contador icone={Inbox} valor={contagem.livres} rotulo="por atribuir" tom={contagem.livres ? "var(--bmg-warn)" : undefined} />
+            <Contador icone={Inbox} valor={contagem.livres} rotulo="por atribuir" tom={contagem.livres ? "var(--bmg-warn)" : undefined}
+              ativo={estado === "livres"} aoClicar={() => alternar("livres")} />
+            {contagem.vagos || estado === "vagos" ? (
+              <Contador icone={UserX} valor={contagem.vagos} rotulo={contagem.vagos === 1 ? "turno vago" : "turnos vagos"} tom={contagem.vagos ? "var(--bmg-warn)" : undefined}
+                ativo={estado === "vagos"} aoClicar={() => alternar("vagos")} />
+            ) : null}
             <Contador icone={Layers} valor={contagem.atribuidos} rotulo={contagem.atribuidos === 1 ? "atribuído" : "atribuídos"} />
-            <Contador icone={TriangleAlert} valor={contagem.atraso} rotulo="em atraso" tom={contagem.atraso ? "var(--bmg-bad)" : undefined} />
+            <Contador icone={TriangleAlert} valor={contagem.atraso} rotulo="em atraso" tom={contagem.atraso ? "var(--bmg-bad)" : undefined}
+              ativo={estado === "atraso"} aoClicar={() => alternar("atraso")} />
             <Button type="button" variant="outline" size="sm" className="ml-1" onClick={() => desfazerFeita()} disabled={!historico.length}
               aria-keyshortcuts="Control+Z" title="Desfazer a última atribuição (Ctrl+Z)">
               <Undo2 className="mr-1.5 h-4 w-4" aria-hidden="true" />Desfazer
@@ -228,19 +270,19 @@ export function QuadroDistribuicao({ empresas, servicos, orgEquipas, blocos, dia
         <DndContext sensors={sensores} collisionDetection={colisao} onDragStart={aoComecar} onDragEnd={aoLargar} onDragCancel={() => setArrastado(null)}
           accessibility={{
             announcements: anuncios,
-            screenReaderInstructions: { draggable: "Para atribuir um serviço: Espaço pega, as setas escolhem a pessoa, Espaço larga e Escape cancela." },
+            screenReaderInstructions: { draggable: "Para atribuir um serviço: Espaço pega, as setas escolhem a pessoa, Espaço larga e Escape cancela. Enter abre «Atribuir a…»." },
           }}>
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(300px,340px)_minmax(0,1fr)]">
-            <ColunaLivres servicos={livres} total={contagem.livres} vagos={contagem.vagos} />
+            <ColunaLivres servicos={livres} total={livres.length} vagos={livres.filter((s) => s.tipo === "turno").length} filtrosAtivos={filtrosAtivos} aoLimpar={limpar} />
             <div className="min-w-0 space-y-4">
               {empresasVisiveis.map((e) => (
                 <FaixaEmpresa key={e.id} empresa={e} porPessoa={porPessoa} todosPorPessoa={todosPorPessoa} blocos={blocos} dias={dias} hoje={hoje}
-                  aoAtribuirServico={aoAtribuirServico} />
+                  aoAtribuirServico={aoAtribuirServico} abertasDe={abertasDe} />
               ))}
             </div>
           </div>
           <DragOverlay dropAnimation={null}>
-            {arrastado ? <CorpoServico s={arrastado} comEdificio flutuante /> : null}
+            {arrastado ? <CorpoServico s={arrastado} comEdificio flutuante hoje={hoje} /> : null}
           </DragOverlay>
         </DndContext>
       </div>
@@ -248,38 +290,63 @@ export function QuadroDistribuicao({ empresas, servicos, orgEquipas, blocos, dia
   );
 }
 
-function Contador({ icone: Icone, valor, rotulo, tom }: { icone: typeof Layers; valor: number; rotulo: string; tom?: string }) {
-  return (
-    <span className="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold" style={{ borderColor: tom ?? "var(--bmg-line2)", color: tom }}>
+function Contador({ icone: Icone, valor, rotulo, tom, ativo, aoClicar }: {
+  icone: typeof Layers; valor: number; rotulo: string; tom?: string;
+  /** 22/12: com `aoClicar` o chip é um filtro (botão com aria-pressed); o aspeto mantém-se. */
+  ativo?: boolean; aoClicar?: () => void;
+}) {
+  const conteudo = (
+    <>
       <Icone className="h-3.5 w-3.5" aria-hidden="true" />
       <b className="bmg-num tabular-nums">{valor}</b>
       <span className={tom ? undefined : "text-muted-foreground"}>{rotulo}</span>
-    </span>
+    </>
+  );
+  const classe = "inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold";
+  if (!aoClicar) return <span className={classe} style={{ borderColor: tom ?? "var(--bmg-line2)", color: tom }}>{conteudo}</span>;
+  const cor = tom ?? "var(--bmg-a)";
+  return (
+    <button type="button" aria-pressed={!!ativo} onClick={aoClicar} aria-label={`${valor} ${rotulo}`} title={ativo ? `Mostrar tudo (tirar o filtro «${rotulo}»)` : `Mostrar só ${rotulo}`}
+      className={cn(classe, "outline-none transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-[color:var(--bmg-a)] focus-visible:ring-offset-1", ativo && "shadow-[inset_0_0_0_1px_currentColor]")}
+      style={{ borderColor: ativo ? cor : tom ?? "var(--bmg-line2)", color: ativo ? cor : tom, background: ativo ? `color-mix(in srgb, ${cor} 12%, transparent)` : undefined }}>
+      {conteudo}
+    </button>
   );
 }
 
 /* ------------------------------------------------------------------ cartão arrastável ------------------------------------------------------------------ */
 
 function CartaoServico({ s, comEdificio = false }: { s: ServicoEquipa; comEdificio?: boolean }) {
-  const { arrastado, pendentes } = useContext(CtxQuadro);
+  const { arrastado, pendentes, hoje, orgsListadas } = useContext(CtxQuadro);
+  const [menu, setMenu] = useState(false);
+  const comMenu = s.pode_atribuir && orgsListadas.has(s.organization_id);
   const k = chaveServico(s);
   const pendente = pendentes.has(k);
   const pode = s.pode_atribuir && !pendente;
   const { setNodeRef, attributes, listeners } = useDraggable({ id: `s|${k}`, data: { servico: s } satisfies DadosArrasto, disabled: !pode });
   const emArrasto = arrastado ? chaveServico(arrastado) === k : false;
   const destino = destinoBloco({ tipo: s.tipo, ref_id: s.ref_id, edificio_id: s.edificio_id });
+  const texto = descreverServico(s, comEdificio, hoje);
   return (
     <li className={cn("group relative transition-opacity", emArrasto && "opacity-30")} data-testid="bmg-servico">
-      <div ref={setNodeRef} {...(pode ? attributes : {})} {...(pode ? listeners : {})} aria-label={descreverServico(s, comEdificio)} title={descreverServico(s, comEdificio)}
-        aria-busy={pendente || undefined}
+      <div ref={setNodeRef} {...(pode ? attributes : { role: "group" })} {...(pode ? listeners : {})} aria-label={texto} title={texto}
+        aria-busy={pendente || undefined} aria-keyshortcuts={pode && comMenu ? "Enter" : undefined}
+        onKeyDown={pode && comMenu ? (e) => {
+          listeners?.onKeyDown?.(e);
+          // 22/12: Enter (fora do arrasto por teclado, que pega com Espaço) abre «Atribuir a…».
+          if (e.key === "Enter" && !e.repeat && !arrastado && !e.defaultPrevented && e.target === e.currentTarget) { e.preventDefault(); setMenu(true); }
+        } : undefined}
         className={cn("rounded-[12px] outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--bmg-a)] focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-          pode ? "cursor-grab touch-none hover:-translate-y-px active:cursor-grabbing" : "cursor-default")}>
-        <CorpoServico s={s} comEdificio={comEdificio} pendente={pendente}
-          direita={!s.pode_atribuir ? <Lock className="mt-1 h-3 w-3 flex-none text-muted-foreground" aria-hidden="true" /> : <span className="w-4 flex-none" />} />
+          pode ? "cursor-grab touch-manipulation select-none hover:-translate-y-px active:cursor-grabbing" : "cursor-default")}>
+        <CorpoServico s={s} comEdificio={comEdificio} pendente={pendente} hoje={hoje}
+          direita={!s.pode_atribuir
+            ? <span className="mt-1 flex-none text-muted-foreground" role="img" aria-label="Sem permissão para mudar" title="Sem permissão para mudar"><Lock className="h-3 w-3" aria-hidden="true" /></span>
+            : <span className={cn("w-4 flex-none", destino && "min-h-[42px]")} />} />
       </div>
+      {comMenu ? <MenuAtribuir s={s} aberto={menu} aoMudar={setMenu} desativado={pendente || !!arrastado} /> : null}
       {destino ? (
         <Link to={destino} aria-label={`Abrir a origem de ${s.titulo}`} title="Abrir a origem"
-          className="absolute bottom-1 right-1 grid h-6 w-6 place-items-center rounded-md text-muted-foreground opacity-0 transition-opacity hover:bg-background hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--bmg-a)] group-hover:opacity-100">
+          className="absolute bottom-1 right-1 grid h-6 w-6 place-items-center rounded-md text-muted-foreground opacity-60 transition-opacity hover:bg-background hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--bmg-a)] group-hover:opacity-100 [@media(hover:hover)]:opacity-0">
           <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       ) : null}
@@ -287,9 +354,90 @@ function CartaoServico({ s, comEdificio = false }: { s: ServicoEquipa; comEdific
   );
 }
 
+/* ------------------------------------------------------------------ «Atribuir a…» ------------------------------------------------------------------ */
+
+/** 22/12: o menu «Atribuir a…» do cartão: as pessoas da empresa do serviço (com carga, horas e avisos) e «Deixar por atribuir». */
+function MenuAtribuir({ s, aberto, aoMudar, desativado }: { s: ServicoEquipa; aberto: boolean; aoMudar: (v: boolean) => void; desativado: boolean }) {
+  return (
+    <DropdownMenu open={aberto && !desativado} onOpenChange={aoMudar}>
+      <DropdownMenuTrigger asChild>
+        <button type="button" disabled={desativado} aria-label={`Atribuir «${s.titulo}» a…`} title="Atribuir a…" data-testid="bmg-servico-menu"
+          className="absolute right-1 top-1 grid h-6 w-6 place-items-center rounded-md text-muted-foreground outline-none transition-colors hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-[color:var(--bmg-a)] disabled:opacity-40">
+          <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-[300px]">
+        {aberto ? <ConteudoMenuAtribuir s={s} /> : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function ConteudoMenuAtribuir({ s }: { s: ServicoEquipa }) {
+  const { pedir, todosPorPessoa, blocos, dias } = useContext(CtxQuadro);
+  const { dados, carregando, erro } = useEquipas(s.organization_id);
+  const pessoas = dados?.pessoas ?? [];
+  const editar = !!dados?.permissoes?.editar;
+  return (
+    <>
+      <DropdownMenuLabel className="text-xs">
+        Atribuir a…<span className="block truncate font-normal text-muted-foreground">{s.titulo} · pessoas de {s.empresa_nome ?? "a empresa do serviço"}</span>
+      </DropdownMenuLabel>
+      <DropdownMenuSeparator />
+      {erro ? <p className="px-2 py-1.5 text-xs text-muted-foreground">{codigoBmg(erro) === "BMG002" ? mensagemBmg(erro) : "Não foi possível ler as pessoas."}</p>
+        : carregando && !dados ? <p className="px-2 py-1.5 text-xs text-muted-foreground">A carregar as pessoas…</p>
+        : !pessoas.length ? <p className="px-2 py-1.5 text-xs text-muted-foreground">Sem pessoas ativas no RH desta empresa.</p>
+        : pessoas.map((p) => {
+          const destino: DadosDestino = { pessoa_id: p.pessoa_id, organization_id: s.organization_id, editar, nome: p.nome };
+          const v = validarDestino(s, destino);
+          const pct = Math.max(0, Math.min(100, Math.round(Number(p.carga_pct) || 0)));
+          const horas = textoHorasTurnos(resumoSemana(blocos, p.pessoa_id, dias).reduce((a, d) => a + d.minutos, 0), p.horas_semanais);
+          const avisos = avisosTurno(s, p, todosPorPessoa.get(p.pessoa_id) ?? []);
+          const motivo = "motivo" in v ? (v.motivo === "mesmo" ? "Já está atribuído a esta pessoa." : TEXTO_DESTINO[v.motivo]) : null;
+          return (
+            <DropdownMenuItem key={p.pessoa_id} disabled={!v.ok} onSelect={() => pedir(s, destino)} className="items-start gap-2" data-testid="bmg-menu-pessoa">
+              <Avatar nome={p.nome} empresa={s.empresa_nome} tamanho={26} className="mt-0.5 flex-none" />
+              <span className="min-w-0 flex-1">
+                <NomePessoa nome={p.nome} className="text-sm font-medium" />
+                <span className="block text-[11px] tabular-nums text-muted-foreground">Carga {pct}%{horas ? ` · ${horas}` : ""}</span>
+                {motivo ? <span className="block text-[11px] text-muted-foreground">{motivo}</span> : null}
+                {avisos.map((a) => (
+                  <span key={a} className="flex items-center gap-1 text-[11px] font-medium" style={{ color: "var(--bmg-warn)" }}>
+                    <AlertTriangle className="h-3 w-3 flex-none" aria-hidden="true" />{a}
+                  </span>
+                ))}
+              </span>
+            </DropdownMenuItem>
+          );
+        })}
+      {s.pessoa_id ? (
+        <>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={() => pedir(s, { pessoa_id: null, nome: "Por atribuir" })} className="gap-2" data-testid="bmg-menu-por-atribuir">
+            <UserX className="h-4 w-4 flex-none text-muted-foreground" aria-hidden="true" />
+            {s.tipo === "turno" ? "Deixar o turno vago" : "Deixar por atribuir"}
+          </DropdownMenuItem>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+/** 22/12: os avisos (não bloqueiam) de dar um turno a uma pessoa: fora do horário do RH e turnos dela que se sobrepõem. */
+function avisosTurno(s: ServicoEquipa, p: Pick<PessoaEquipa, "horario" | "pessoa_id">, todos: readonly ServicoEquipa[]): string[] {
+  if (s.tipo !== "turno" || s.pessoa_id === p.pessoa_id) return [];
+  const out: string[] = [];
+  if (turnoForaDoHorario(p.horario, s)) out.push("Fica fora do horário do RH");
+  const n = turnosSobrepostos(todos.filter((t) => t.tipo === "turno").map((t) => ({ ...t, chave: chaveServico(t) })), { ...s, chave: chaveServico(s) }).length;
+  if (n) out.push(`Sobrepõe-se a ${n} ${n === 1 ? "turno" : "turnos"} desta pessoa`);
+  return out;
+}
+
 /* ------------------------------------------------------------------ por atribuir ------------------------------------------------------------------ */
 
-function ColunaLivres({ servicos, total, vagos }: { servicos: readonly ServicoEquipa[]; total: number; vagos: number }) {
+function ColunaLivres({ servicos, total, vagos, filtrosAtivos, aoLimpar }: {
+  servicos: readonly ServicoEquipa[]; total: number; vagos: number; filtrosAtivos: boolean; aoLimpar: () => void;
+}) {
   const { arrastado } = useContext(CtxQuadro);
   const destino: DadosDestino = { pessoa_id: null, nome: "Por atribuir" };
   const valida = !arrastado || validarDestino(arrastado, destino).ok;
@@ -331,13 +479,21 @@ function ColunaLivres({ servicos, total, vagos }: { servicos: readonly ServicoEq
             </h3>
             <ul className="space-y-1.5">{g.servicos.map((s) => <CartaoServico key={chaveServico(s)} s={s} />)}</ul>
           </div>
-        )) : (
-          <div className="grid place-items-center gap-1 py-8 text-center">
+        )) : filtrosAtivos ? (
+          <div className="grid place-items-center gap-1 py-8 text-center" data-testid="bmg-fila-vazia">
+            <span className="grid h-11 w-11 place-items-center rounded-full bg-muted text-muted-foreground">
+              <Search className="h-5 w-5" aria-hidden="true" />
+            </span>
+            <p className="text-sm font-semibold">Nada com estes filtros</p>
+            <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={aoLimpar}>Limpar os filtros</Button>
+          </div>
+        ) : (
+          <div className="grid place-items-center gap-1 py-8 text-center" data-testid="bmg-fila-vazia">
             <span className="grid h-11 w-11 place-items-center rounded-full" style={{ background: "color-mix(in srgb, var(--bmg-ok) 14%, transparent)", color: "var(--bmg-ok)" }}>
               <Inbox className="h-5 w-5" aria-hidden="true" />
             </span>
             <p className="text-sm font-semibold">Tudo atribuído</p>
-            <p className="text-xs text-muted-foreground">Não há serviços sem pessoa{total ? "" : " com estes filtros"}.</p>
+            <p className="text-xs text-muted-foreground">Não há serviços sem pessoa.</p>
           </div>
         )}
       </div>
@@ -347,7 +503,7 @@ function ColunaLivres({ servicos, total, vagos }: { servicos: readonly ServicoEq
 
 /* ------------------------------------------------------------------ empresas e pessoas ------------------------------------------------------------------ */
 
-function FaixaEmpresa({ empresa, porPessoa, todosPorPessoa, blocos, dias, hoje, aoAtribuirServico }: {
+function FaixaEmpresa({ empresa, porPessoa, todosPorPessoa, blocos, dias, hoje, aoAtribuirServico, abertasDe }: {
   empresa: EmpresaEquipa;
   porPessoa: ReadonlyMap<string, ServicoEquipa[]>;
   todosPorPessoa: ReadonlyMap<string, ServicoEquipa[]>;
@@ -355,6 +511,7 @@ function FaixaEmpresa({ empresa, porPessoa, todosPorPessoa, blocos, dias, hoje, 
   dias: readonly string[];
   hoje: string;
   aoAtribuirServico: (p: PessoaEquipa, empresa: EmpresaEquipa) => void;
+  abertasDe?: (pessoa: string) => number;
 }) {
   const { dados, carregando, erro, recarregar } = useEquipas(empresa.id);
   const { arrastado } = useContext(CtxQuadro);
@@ -378,7 +535,8 @@ function FaixaEmpresa({ empresa, porPessoa, todosPorPessoa, blocos, dias, hoje, 
             <ul className="flex gap-3 p-3" aria-label={`Pessoas de ${empresa.nome}`}>
               {pessoas.map((p, i) => (
                 <ColunaPessoa key={p.pessoa_id} p={p} indice={i} empresa={empresa} editar={editar} servicos={porPessoa.get(p.pessoa_id) ?? []}
-                  todos={todosPorPessoa.get(p.pessoa_id) ?? []} blocos={blocos} dias={dias} hoje={hoje} aoAtribuir={() => aoAtribuirServico(p, empresa)} />
+                  todos={todosPorPessoa.get(p.pessoa_id) ?? []} blocos={blocos} dias={dias} hoje={hoje} aoAtribuir={() => aoAtribuirServico(p, empresa)}
+                  abertas={abertasDe ? abertasDe(p.pessoa_id) : 0} />
               ))}
             </ul>
           </div>
@@ -387,11 +545,13 @@ function FaixaEmpresa({ empresa, porPessoa, todosPorPessoa, blocos, dias, hoje, 
   );
 }
 
-function ColunaPessoa({ p, indice, empresa, editar, servicos, todos, blocos, dias, hoje, aoAtribuir }: {
+function ColunaPessoa({ p, indice, empresa, editar, servicos, todos, blocos, dias, hoje, aoAtribuir, abertas = 0 }: {
   p: PessoaEquipa; indice: number; empresa: EmpresaEquipa; editar: boolean; servicos: readonly ServicoEquipa[]; todos: readonly ServicoEquipa[];
   blocos: readonly BlocoAgendaF4[]; dias: readonly string[]; hoje: string; aoAtribuir: () => void;
+  /** 22/12: ocorrências abertas com esta pessoa como responsável (0 = não se mostra). */
+  abertas?: number;
 }) {
-  const { arrastado } = useContext(CtxQuadro);
+  const { arrastado, filtrosAtivos } = useContext(CtxQuadro);
   const destino: DadosDestino = { pessoa_id: p.pessoa_id, organization_id: empresa.id, editar, nome: p.nome };
   const valida = !arrastado || validarDestino(arrastado, destino).ok;
   const origem = !!arrastado && arrastado.pessoa_id === p.pessoa_id;
@@ -402,6 +562,12 @@ function ColunaPessoa({ p, indice, empresa, editar, servicos, todos, blocos, dia
   const alertas = useMemo(() => alertasPessoa(p.horario, todos), [p.horario, todos]);
   const pct = Math.max(0, Math.min(100, Math.round(Number(p.carga_pct) || 0)));
   const minutos = resumo.reduce((a, d) => a + d.minutos, 0);
+  const horas = textoHorasTurnos(minutos, p.horas_semanais);
+  const emAtraso = todos.filter((s) => s.atraso).length;
+  /** 22/12: serviços da pessoa que os filtros escondem. */
+  const escondidos = filtrosAtivos ? Math.max(0, todos.length - servicos.length) : 0;
+  /** 22/12: ao passar com um turno por cima, os avisos (não bloqueiam): fora do horário do RH e sobreposições. */
+  const avisosLargar = isOver && valida && !origem && arrastado ? avisosTurno(arrastado, p, todos) : [];
   return (
     <li ref={setNodeRef} aria-label={`${p.nome}: ${servicos.length} ${servicos.length === 1 ? "serviço" : "serviços"}`}
       className={cn(
@@ -415,21 +581,45 @@ function ColunaPessoa({ p, indice, empresa, editar, servicos, todos, blocos, dia
       <div className="space-y-2 border-b p-3" style={{ borderColor: "var(--bmg-line)" }}>
         <div className="flex items-center gap-2.5">
           <span className="relative grid flex-none place-items-center">
-            <Anel pct={pct} tamanho={44} espessura={3.5} tom={pct >= 100 ? "alta" : pct >= 80 ? "media" : undefined} />
+            <Anel pct={pct} tamanho={44} espessura={3.5} tom={pct >= 100 ? "alta" : pct >= CARGA_ALTA ? "media" : undefined} />
             <Avatar nome={p.nome} empresa={empresa.nome} tamanho={34} className="absolute" />
           </span>
           <span className="min-w-0 flex-1">
-            <b className="block truncate text-sm leading-tight">{p.nome}</b>
+            <b className="block text-sm leading-tight"><NomePessoa nome={p.nome} /></b>
             <small className="block truncate text-[11px] text-muted-foreground">{p.cargo ?? "—"}</small>
-            <small className="block text-[11px] tabular-nums text-muted-foreground">Carga {pct}%{minutos ? ` · ${Math.round(minutos / 60)} h de turnos` : ""}</small>
+            <small className="flex items-center gap-0.5 text-[11px] tabular-nums text-muted-foreground">
+              <span className="min-w-0 truncate">Carga {pct}%{horas ? ` · ${horas}` : ""}</span>
+              <BotaoExplicacao rotulo={`O que é a carga de ${p.nome}`} className="-my-1.5">
+                <p>{TEXTO_CARGA}</p>
+                <p className="mt-1.5">{TEXTO_HORAS}</p>
+                <p className="mt-1.5 font-semibold tabular-nums">
+                  {p.nome}: {p.blocos_semana} {p.blocos_semana === 1 ? "tarefa" : "tarefas"} esta semana = {pct}%{horas ? ` · ${horas}` : ""}{p.horas_semanais ? "" : " · sem horas de contrato no RH"}.
+                </p>
+              </BotaoExplicacao>
+            </small>
           </span>
           {alertas.length ? (
-            <span className="grid h-7 w-7 flex-none place-items-center rounded-full" style={{ background: "var(--bmg-quente-f)", color: "var(--bmg-warn)" }}
-              title={alertas.map((a) => a.texto).join("\n")} role="img" aria-label={`${alertas.length} ${alertas.length === 1 ? "aviso" : "avisos"}: ${alertas.map((a) => a.texto).join(" ")}`}>
-              <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
+            <BotaoExplicacao icone={AlertTriangle} tamanho={28} className="text-[color:var(--bmg-warn)] hover:text-[color:var(--bmg-warn)]" style={{ background: "var(--bmg-quente-f)" }}
+              rotulo={`${alertas.length} ${alertas.length === 1 ? "aviso" : "avisos"} de ${p.nome}: ver`}>
+              <p className="mb-1.5 font-semibold">{alertas.length === 1 ? "Aviso" : "Avisos"}</p>
+              <ul className="space-y-1">{alertas.map((a, k) => <li key={k} className="flex items-start gap-1.5"><AlertTriangle className="mt-0.5 h-3 w-3 flex-none" style={{ color: "var(--bmg-warn)" }} aria-hidden="true" />{a.texto}</li>)}</ul>
+            </BotaoExplicacao>
           ) : null}
         </div>
+        {emAtraso || abertas ? (
+          <div className="flex flex-wrap gap-1.5" data-testid="bmg-selos-pessoa">
+            {emAtraso ? (
+              <span className="inline-flex items-center gap-1 rounded-full px-2 py-px text-[10.5px] font-bold" style={{ background: "var(--bmg-quente-f)", color: "var(--bmg-warn)" }}>
+                <TriangleAlert className="h-3 w-3" aria-hidden="true" />{emAtraso} em atraso
+              </span>
+            ) : null}
+            {abertas ? (
+              <span className="inline-flex items-center gap-1 rounded-full px-2 py-px text-[10.5px] font-semibold" style={{ background: "color-mix(in srgb, var(--bmg-bad) 10%, transparent)", color: "var(--bmg-bad)" }}>
+                <Siren className="h-3 w-3" aria-hidden="true" />{abertas} {abertas === 1 ? "ocorrência aberta" : "ocorrências abertas"}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
         <MiniSemana resumo={resumo} hoje={hoje} compacta />
         <ResumoValidacao v={validacoes} />
       </div>
@@ -439,6 +629,11 @@ function ColunaPessoa({ p, indice, empresa, editar, servicos, todos, blocos, dia
             Largar para atribuir a {p.primeiro_nome ?? p.nome}
           </p>
         ) : null}
+        {avisosLargar.length ? (
+          <ul className="space-y-0.5 rounded-lg px-2 py-1.5 text-[11px] font-medium" style={{ background: "var(--bmg-quente-f)", color: "var(--bmg-warn)" }} role="status" data-testid="bmg-aviso-largar">
+            {avisosLargar.map((a) => <li key={a} className="flex items-center gap-1"><AlertTriangle className="h-3 w-3 flex-none" aria-hidden="true" />{a} (pode largar na mesma)</li>)}
+          </ul>
+        ) : null}
         {grupos.length ? grupos.map((g) => (
           <div key={g.edificio_id} className="space-y-1.5">
             <h4 className="flex items-center gap-1 truncate text-[11px] font-semibold text-muted-foreground"><Building2 className="h-3 w-3 flex-none" aria-hidden="true" />{g.edificio_nome}</h4>
@@ -446,7 +641,8 @@ function ColunaPessoa({ p, indice, empresa, editar, servicos, todos, blocos, dia
           </div>
         )) : !(isOver && valida) ? (
           <p className="grid h-full min-h-[80px] place-items-center rounded-xl border border-dashed text-center text-xs text-muted-foreground" style={{ borderColor: "var(--bmg-line2)" }}>
-            Sem serviços{editar ? <><br />Arraste um para aqui</> : null}
+            {escondidos ? <span data-testid="bmg-escondidos">{escondidos} {escondidos === 1 ? "escondido" : "escondidos"} pelos filtros</span>
+              : <>Sem serviços{editar ? <><br />Arraste um para aqui</> : null}</>}
           </p>
         ) : null}
       </div>

@@ -126,7 +126,7 @@ function Atividade({ p, agora, extra }: { p: PessoaBmg; agora: Date; extra: read
         <h3 id="pessoa-atividade" className="text-base">
           Atividade{p.nRegistos ? <>{" "}<span className="ml-2 text-[13px] font-normal text-muted-foreground">{p.nRegistos === 1 ? "1 contacto registado" : `${p.nRegistos} contactos registados`}</span></> : null}
         </h3>
-        <Segmento rotulo="Mostrar na atividade" valor={filtro} aoMudar={setFiltro}
+        <Segmento rotulo="Mostrar na atividade" valor={filtro} aoMudar={(v) => setFiltro(v as FiltroAtividade)}
           opcoes={[{ valor: "tudo", rotulo: "Tudo" }, { valor: "contactos", rotulo: "Contactos" }, { valor: "portal", rotulo: "Portal" }]} />
       </div>
       {visiveis.length ? (

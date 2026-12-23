@@ -134,6 +134,64 @@ export function textoQuando(s: Pick<ServicoEquipa, "tipo" | "dia_semana" | "hora
   return quando ? `até ${quando}` : "";
 }
 
+/** 22/12: o dia (YYYY-MM-DD) em Lisboa, seja qual for o fuso do browser. */
+export function diaLisboa(d: Date = new Date()): string {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d);
+  const v = (t: string) => p.find((x) => x.type === t)?.value ?? "";
+  return `${v("year")}-${v("month")}-${v("day")}`;
+}
+
+/** Dias de `de` a `ate` (YYYY-MM-DD); negativo = `ate` já passou. */
+const diasEntre = (de: string, ate: string): number => Math.round((Date.parse(`${ate.slice(0, 10)}T00:00:00Z`) - Date.parse(`${de.slice(0, 10)}T00:00:00Z`)) / 86_400_000);
+
+/**
+ * 22/12: o prazo relativo ao dia de hoje (Lisboa): «hoje», «amanhã», «em 99 dias», «há 3 dias» (atrasado).
+ * Só nos tipos com data própria (limpeza, revisão, inspeção, backlog). No turno a data é o próximo dia da semana e na ocorrência é o
+ * dia em que foi aberta — aí não há prazo a mostrar (null).
+ */
+export function prazoRelativo(s: Pick<ServicoEquipa, "tipo" | "proxima"> & { atraso?: boolean }, hoje: string): { texto: string; atrasado: boolean } | null {
+  if (s.tipo === "turno" || s.tipo === "ocorrencia") return null;
+  if (!s.proxima || !/^\d{4}-\d{2}-\d{2}/.test(s.proxima) || !/^\d{4}-\d{2}-\d{2}/.test(hoje)) return null;
+  const n = diasEntre(hoje, s.proxima);
+  // o servidor diz que está em atraso mas a data ainda não passou (ex.: limpeza em atraso tem a próxima = hoje)
+  if (s.atraso && n >= 0) return { texto: "em atraso", atrasado: true };
+  if (n === 0) return { texto: "hoje", atrasado: false };
+  if (n === 1) return { texto: "amanhã", atrasado: false };
+  if (n > 1) return { texto: `em ${n} dias`, atrasado: false };
+  return { texto: `há ${-n} ${n === -1 ? "dia" : "dias"}`, atrasado: true };
+}
+
+/** 22/12: «Helena Matos [DEMO]» → { nome: «Helena Matos», etiquetas: [«DEMO»] } (o nome sem o texto entre [ ], que vira selo). */
+export function separarEtiquetas(nome: string | null | undefined): { nome: string; etiquetas: string[] } {
+  const etiquetas: string[] = [];
+  const limpo = (nome ?? "").replace(/\[([^\]]*)\]/g, (_, t: string) => { if (t.trim()) etiquetas.push(t.trim()); return " "; }).replace(/\s+/g, " ").trim();
+  return { nome: limpo || "Sem nome", etiquetas };
+}
+
+/** 22/12: os chips do quadro como filtro: só os por atribuir, só os em atraso ou só os turnos vagos ("" = todos). */
+export type EstadoFiltro = "" | "livres" | "atraso" | "vagos";
+
+export function filtrarPorEstado<S extends ServicoEquipa>(servicos: readonly S[], estado: EstadoFiltro): S[] {
+  if (estado === "livres") return servicos.filter((s) => !s.pessoa_id);
+  if (estado === "atraso") return servicos.filter((s) => s.atraso);
+  if (estado === "vagos") return servicos.filter((s) => s.tipo === "turno" && !s.pessoa_id);
+  return [...servicos];
+}
+
+/** 22/12: «56 / 40 h de turnos» (com as horas do contrato do RH), «56 h de turnos» (sem) ou "" (sem turnos nem contrato). */
+export function textoHorasTurnos(minutos: number, horasSemanais: number | null | undefined): string {
+  const h = Math.round(minutos / 60);
+  const contrato = Number(horasSemanais) > 0 ? Number(horasSemanais) : null;
+  if (contrato) return minutos ? `${h} / ${contrato} h de turnos` : `contrato ${contrato} h/sem`;
+  return minutos ? `${h} h de turnos` : "";
+}
+
+/** 22/12: a explicação da carga (a regra de bmg_ler_equipas: blocos da semana na agenda ÷ 20, no máximo 100 %). */
+export const TEXTO_CARGA = "A carga é o número de tarefas da pessoa esta semana na agenda (turnos, limpezas, revisões, inspeções, backlog e ocorrências) sobre 20: 20 ou mais tarefas = 100 %. Fica a laranja a partir de 80 %.";
+export const TEXTO_HORAS = "As horas de turnos são a soma das horas dos turnos da pessoa esta semana na agenda; depois da barra, as horas por semana do contrato no RH.";
+/** O limite a partir do qual a carga fica a laranja (igual no Quadro e nos Cartões). */
+export const CARGA_ALTA = 80;
+
 /* ------------------------------------------------------------------ pré-visualização da semana ------------------------------------------------------------------ */
 
 /** O que entra na pré-visualização: um serviço existente ou um novo (com a validade, no turno). */

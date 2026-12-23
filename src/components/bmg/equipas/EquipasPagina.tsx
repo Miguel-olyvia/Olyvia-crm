@@ -8,9 +8,11 @@
 // (a afetação, bmg_atribuir_pessoa: não cria serviços), terminar uma afetação e a certificação. As regras são do servidor.
 // Empresas: na gestora (BMGest) a própria e as ligadas aos edifícios da carteira; nas outras só a própria.
 // «Abrir ficha no RH» só nas pessoas da empresa ativa e com hr.pessoas.view (a ficha do RH abre na empresa ativa).
+// 22/12 (acrescentos): horas de turnos sobre as do contrato do RH e a explicação da carga; selo «DEMO» no nome; nos Cartões, procurar
+// pessoa e filtrar por empresa.
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, Building2, CalendarRange, GraduationCap, KanbanSquare, LayoutGrid, Plus, UserCog, Users, X } from "lucide-react";
+import { AlertTriangle, Building2, CalendarRange, GraduationCap, KanbanSquare, LayoutGrid, Plus, Search, UserCog, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -32,10 +34,13 @@ import { Avatar, Carregando, Cabecalho, ChipEmpresa, EmPreparacao, ErroLeitura, 
 import { DialogoAcao } from "../contratos/DialogoAcao";
 import { NotaApoio } from "../contratos/pecasSemDados";
 import { useOcorrenciasPorResolver } from "../agenda/useOcorrenciasPorResolver";
-import { diaLocal, diasDaSemana } from "../agenda/regrasAgenda";
+import { diasDaSemana } from "../agenda/regrasAgenda";
 import { segundaDaSemana, textoHorario } from "./regrasEquipas";
-import { agruparPorEdificio, alertasPessoa, chaveServico, resumoSemana, textoQuando, validacoesPessoa, type EmpresaEquipa } from "./regrasDistribuicao";
-import { IconeTipo, MiniSemana, ResumoValidacao } from "./pecasServico";
+import {
+  CARGA_ALTA, TEXTO_CARGA, TEXTO_HORAS, agruparPorEdificio, alertasPessoa, chaveServico, diaLisboa, resumoSemana, separarEtiquetas, textoHorasTurnos, textoQuando,
+  validacoesPessoa, type EmpresaEquipa,
+} from "./regrasDistribuicao";
+import { BotaoExplicacao, IconeTipo, MiniSemana, NomePessoa, ResumoValidacao } from "./pecasServico";
 import { QuadroDistribuicao } from "./QuadroDistribuicao";
 import { AssistenteServico } from "./AssistenteServico";
 import "../edificio/ficha.css";
@@ -75,6 +80,15 @@ type Dialogo =
   | { tipo: "terminar"; p: PessoaEquipa; a: AtribuicaoEdificio; edificio: string }
   | { tipo: "certificar"; p: PessoaEquipa };
 
+const normalizar = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt");
+
+/** 22/12: a pesquisa dos Cartões: nome (sem etiquetas), cargo, ofícios e edifícios da pessoa. */
+export function pessoaCorresponde(p: Pick<PessoaEquipa, "nome" | "cargo" | "oficios" | "edificios">, pesquisa: string): boolean {
+  const q = normalizar(pesquisa.trim());
+  if (!q) return true;
+  return normalizar([separarEtiquetas(p.nome).nome, p.cargo ?? "", ...(p.oficios ?? []), ...(p.edificios ?? []).map((e) => e.nome)].join(" ")).includes(q);
+}
+
 /** O que as secções e o quadro partilham (lido uma vez na página). */
 interface Partilhado {
   servicos: readonly ServicoEquipa[];
@@ -85,7 +99,7 @@ interface Partilhado {
   aoAtribuirServico: (p: PessoaEquipa, empresa: EmpresaEquipa) => void;
 }
 
-function SeccaoEmpresa({ empresa, ativa, abertasDe, verOcorrencias, podeAbrirRh, edificios, partilhado }: {
+function SeccaoEmpresa({ empresa, ativa, abertasDe, verOcorrencias, podeAbrirRh, edificios, partilhado, pesquisa = "" }: {
   empresa: EmpresaEquipa;
   ativa: boolean;
   abertasDe: (pessoa: string) => number;
@@ -93,10 +107,12 @@ function SeccaoEmpresa({ empresa, ativa, abertasDe, verOcorrencias, podeAbrirRh,
   podeAbrirRh: boolean;
   edificios: readonly EdificioCarteira[];
   partilhado: Partilhado;
+  pesquisa?: string;
 }) {
   const { dados, carregando, erro, recarregar } = useEquipas(empresa.id);
   const [dlg, setDlg] = useState<Dialogo | null>(null);
-  const pessoas = dados?.pessoas ?? [];
+  const todasPessoas = dados?.pessoas ?? [];
+  const pessoas = pesquisa.trim() ? todasPessoas.filter((p) => pessoaCorresponde(p, pesquisa)) : todasPessoas;
   const editar = !!dados?.permissoes?.editar;
   const ligados = edificiosDaEmpresa(edificios, empresa.id);
   const semAcesso = !!erro && codigoBmg(erro) === "BMG002";
@@ -107,11 +123,13 @@ function SeccaoEmpresa({ empresa, ativa, abertasDe, verOcorrencias, podeAbrirRh,
   }, [partilhado.servicos]);
   return (
     <section aria-label={`Equipa ${empresa.nome}`} className="space-y-3">
-      <h2 className="flex items-center gap-2 text-lg font-semibold"><ChipEmpresa nome={empresa.nome} /> {carregando || erro ? "" : `${pessoas.length} ${pessoas.length === 1 ? "pessoa" : "pessoas"}`}</h2>
+      <h2 className="flex items-center gap-2 text-lg font-semibold"><ChipEmpresa nome={empresa.nome} /> {carregando || erro ? "" : `${pessoas.length}${pessoas.length !== todasPessoas.length ? ` de ${todasPessoas.length}` : ""} ${todasPessoas.length === 1 ? "pessoa" : "pessoas"}`}</h2>
       {semAcesso ? <p className="text-sm text-muted-foreground">{mensagemBmg(erro)}</p>
         : erro ? <ErroLeitura erro={erro} aoTentar={() => recarregar()} />
-        : carregando ? <Carregando /> : pessoas.length === 0 ? (
+        : carregando ? <Carregando /> : todasPessoas.length === 0 ? (
           <VazioIlustrado titulo="Sem pessoas ativas no RH desta empresa." />
+        ) : pessoas.length === 0 ? (
+          <p className="text-sm text-muted-foreground">Ninguém desta empresa com esta pesquisa.</p>
         ) : (
           <div className="bmg-grade grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))]">
             {pessoas.map((p, i) => (
@@ -137,6 +155,7 @@ function CartaoPessoa({ p, i, empresa, ativa, editar, podeAbrirRh, abertas: n, s
   const cert = p.certificacao;
   const resumo = useMemo(() => resumoSemana(partilhado.blocos, p.pessoa_id, partilhado.dias), [partilhado.blocos, partilhado.dias, p.pessoa_id]);
   const minutos = resumo.reduce((a, d) => a + d.minutos, 0);
+  const horas = textoHorasTurnos(minutos, p.horas_semanais);
   const validacoes = useMemo(() => validacoesPessoa(partilhado.blocos, p.pessoa_id), [partilhado.blocos, p.pessoa_id]);
   const alertas = useMemo(() => alertasPessoa(p.horario, servicos), [p.horario, servicos]);
   const grupos = useMemo(() => agruparPorEdificio(servicos), [servicos]);
@@ -144,7 +163,7 @@ function CartaoPessoa({ p, i, empresa, ativa, editar, podeAbrirRh, abertas: n, s
     <article className="bmg-cartao bmg-cascata flex flex-col gap-3 p-4" style={{ "--i": Math.min(i, 12) } as CSSProperties} data-testid="bmg-pessoa-equipa">
       <div className="flex items-center gap-3">
         <Avatar nome={p.nome} empresa={empresa.nome} tamanho={44} />
-        <div className="min-w-0 flex-1"><h3 className="truncate font-semibold">{p.nome}</h3><p className="truncate text-sm text-muted-foreground">{p.cargo ?? "—"}</p></div>
+        <div className="min-w-0 flex-1"><h3 className="font-semibold"><NomePessoa nome={p.nome} /></h3><p className="truncate text-sm text-muted-foreground">{p.cargo ?? "—"}</p></div>
         <Button asChild size="icon" variant="ghost" className="h-9 w-9 flex-none">
           <Link to={`/edificios/agenda?pessoa=${encodeURIComponent(p.pessoa_id)}`} aria-label={`Ver ${p.nome} na agenda`} title="Ver na agenda">
             <CalendarRange className="h-4 w-4" aria-hidden="true" />
@@ -156,8 +175,15 @@ function CartaoPessoa({ p, i, empresa, ativa, editar, podeAbrirRh, abertas: n, s
         <MiniSemana resumo={resumo} hoje={partilhado.hoje} />
         <ResumoValidacao v={validacoes} />
         <div className="bmg-carga">
-          <span>{p.blocos_semana} {p.blocos_semana === 1 ? "tarefa" : "tarefas"} esta semana{minutos ? ` · ${Math.round(minutos / 60)} h de turnos` : ""}{n ? ` · ${n} ${n === 1 ? "ocorrência aberta" : "ocorrências abertas"}` : ""}</span>
-          <div className="bmg-carga-barra" role="img" aria-label={`Carga semanal ${pct} %`}><i className={pct > 80 ? "alto" : undefined} style={{ width: `${pct}%` }} /></div>
+          <span className="flex items-center gap-1">
+            <span>{p.blocos_semana} {p.blocos_semana === 1 ? "tarefa" : "tarefas"} esta semana{horas ? ` · ${horas}` : ""}{n ? ` · ${n} ${n === 1 ? "ocorrência aberta" : "ocorrências abertas"}` : ""}</span>
+            <BotaoExplicacao rotulo={`O que é a carga de ${p.nome}`} className="-my-1">
+              <p>{TEXTO_CARGA}</p>
+              <p className="mt-1.5">{TEXTO_HORAS}</p>
+              <p className="mt-1.5 font-semibold tabular-nums">Carga {Math.round(pct)}%{horas ? ` · ${horas}` : ""}{p.horas_semanais ? "" : " · sem horas de contrato no RH"}.</p>
+            </BotaoExplicacao>
+          </span>
+          <div className="bmg-carga-barra" role="img" aria-label={`Carga semanal ${pct} %`}><i className={pct >= CARGA_ALTA ? "alto" : undefined} style={{ width: `${pct}%` }} /></div>
         </div>
       </div>
       {alertas.length ? (
@@ -345,6 +371,8 @@ export function EquipasPagina() {
   const [vista, setVistaEstado] = useState<Vista>(vistaGuardada);
   const setVista = (v: Vista) => { setVistaEstado(v); try { localStorage.setItem(CHAVE_VISTA, v); } catch { /* sem armazenamento */ } };
   const [assistente, setAssistente] = useState<{ p: PessoaEquipa; empresa: EmpresaEquipa } | null>(null);
+  const [pesquisaCartoes, setPesquisaCartoes] = useState("");
+  const [empresaCartoes, setEmpresaCartoes] = useState("");
 
   useEffect(() => { const antes = document.title; document.title = "Olyvia · Equipas"; return () => { document.title = antes; }; }, []);
 
@@ -358,7 +386,7 @@ export function EquipasPagina() {
   }, [ocorrencias]);
 
   const dias = useMemo(() => (agenda.dados?.dias?.length === 7 ? agenda.dados.dias : diasDaSemana(0)), [agenda.dados]);
-  const hoje = agenda.dados?.hoje ?? diaLocal(new Date());
+  const hoje = agenda.dados?.hoje ?? diaLisboa();
   const servicos = serv.dados?.servicos ?? [];
   const afetacoes: AfetacaoServico[] = serv.dados?.afetacoes ?? [];
   const partilhado: Partilhado = {
@@ -366,6 +394,8 @@ export function EquipasPagina() {
     aoAtribuirServico: (p, empresa) => setAssistente({ p, empresa }),
   };
   const porAtribuir = servicos.filter((s) => !s.pessoa_id).length;
+  /** O filtro de empresa dos Cartões só vale se a empresa ainda estiver na lista (ex.: depois de mudar de empresa ativa). */
+  const empresaCartoesEf = empresas.some((e) => e.id === empresaCartoes) ? empresaCartoes : "";
 
   return (
     <div className="space-y-6" data-testid="bmg-equipas">
@@ -385,11 +415,27 @@ export function EquipasPagina() {
           : serv.erro ? <ErroLeitura erro={serv.erro} aoTentar={() => serv.recarregar()} />
           : serv.carregando && !serv.dados ? <Carregando texto="A carregar os serviços…" />
           : <QuadroDistribuicao empresas={empresas} servicos={servicos} orgEquipas={orgEquipas} blocos={partilhado.blocos} dias={dias} hoje={hoje}
-              aoAtribuirServico={partilhado.aoAtribuirServico} />
-      ) : empresas.map((e) => (
-        <SeccaoEmpresa key={e.id} empresa={e} ativa={e.id === activeCompany?.id} abertasDe={(id) => abertas.get(id) ?? 0}
-          verOcorrencias={verOcorrencias} podeAbrirRh={tem("hr.pessoas.view")} edificios={edificios} partilhado={partilhado} />
-      ))}
+              aoAtribuirServico={partilhado.aoAtribuirServico} abertasDe={verOcorrencias ? (id) => abertas.get(id) ?? 0 : undefined} />
+      ) : (
+        <>
+          <div className="bmg-painel flex flex-wrap items-center gap-2.5 p-2.5" role="toolbar" aria-label="Filtros das equipas">
+            <label className="flex h-10 min-w-[200px] flex-1 items-center gap-2 rounded-lg border border-input bg-background px-3 focus-within:border-[color:var(--bmg-a)] focus-within:shadow-[var(--bmg-halo)]" role="search">
+              <Search className="h-4 w-4 flex-none text-muted-foreground" aria-hidden="true" />
+              <span className="sr-only">Procurar pessoa</span>
+              <input value={pesquisaCartoes} onChange={(e) => setPesquisaCartoes(e.target.value)} placeholder="Procurar pessoa, cargo, ofício ou edifício…" className="h-full min-w-0 flex-1 bg-transparent text-sm outline-none" />
+              {pesquisaCartoes ? <button type="button" onClick={() => setPesquisaCartoes("")} aria-label="Limpar pesquisa" className="rounded p-0.5 text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" aria-hidden="true" /></button> : null}
+            </label>
+            {empresas.length > 1 ? (
+              <div className="w-[170px]"><NativeSelect aria-label="Empresa" value={empresaCartoesEf} onValueChange={setEmpresaCartoes}
+                options={[{ value: "", label: "Todas as empresas" }, ...empresas.map((e) => ({ value: e.id, label: e.nome }))]} /></div>
+            ) : null}
+          </div>
+          {empresas.filter((e) => !empresaCartoesEf || e.id === empresaCartoesEf).map((e) => (
+            <SeccaoEmpresa key={e.id} empresa={e} ativa={e.id === activeCompany?.id} abertasDe={(id) => abertas.get(id) ?? 0}
+              verOcorrencias={verOcorrencias} podeAbrirRh={tem("hr.pessoas.view")} edificios={edificios} partilhado={partilhado} pesquisa={pesquisaCartoes} />
+          ))}
+        </>
+      )}
       {assistente ? (
         <AssistenteServico pessoa={assistente.p} empresa={assistente.empresa} edificios={edificiosDaEmpresa(edificios, assistente.empresa.id)}
           servicos={servicos} afetacoes={afetacoes} servicosDisponiveis={!!serv.dados} orgEquipas={orgEquipas} blocos={partilhado.blocos}

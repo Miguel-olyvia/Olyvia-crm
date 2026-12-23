@@ -1,13 +1,14 @@
 // BMG-Services (18/12): as peças da distribuição de serviços (Equipas): ícone e cor por tipo, a mini-agenda da semana da pessoa,
 // o cartão compacto de um serviço e a grelha de pré-visualização do assistente «Atribuir serviço».
 import type { CSSProperties, ReactNode } from "react";
-import { CalendarClock, ClipboardCheck, DoorOpen, FileText, ListTodo, Siren, Sparkles, Wrench, type LucideIcon } from "lucide-react";
+import { CalendarClock, ClipboardCheck, DoorOpen, FileText, Info, ListTodo, Siren, Sparkles, Wrench, type LucideIcon } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import type { TipoBlocoAgenda } from "@/hooks/bmg/tiposF4";
 import { ROTULO_TIPO_SERVICO, type ServicoEquipa, type TipoServico } from "@/hooks/bmg/tiposServicos";
 import { cn } from "@/lib/utils";
 import { cabecalhoDia } from "../agenda/regrasAgenda";
 import { ROTULO_TIPO_BLOCO } from "./regrasEquipas";
-import { textoQuando, type BlocoPrevisao, type DiaMiniSemana, type ValidacoesPessoa } from "./regrasDistribuicao";
+import { prazoRelativo, separarEtiquetas, textoQuando, type BlocoPrevisao, type DiaMiniSemana, type ValidacoesPessoa } from "./regrasDistribuicao";
 import { IconeValidacao } from "../validacao/SeloValidacao";
 
 export const ICONE_TIPO: Record<TipoBlocoAgenda, LucideIcon> = {
@@ -76,21 +77,25 @@ export function IconeTipo({ tipo, tamanho = 26, className }: { tipo: TipoServico
   );
 }
 
-/** O texto completo de um serviço (leitores de ecrã e title). */
-export function descreverServico(s: ServicoEquipa, comEdificio = true): string {
+/** O texto completo de um serviço (leitores de ecrã e title). Com `hoje`, também o prazo relativo («em 3 dias», «há 2 dias»). */
+export function descreverServico(s: ServicoEquipa, comEdificio = true, hoje?: string): string {
+  const prazo = hoje ? prazoRelativo(s, hoje) : null;
   return [
-    ROTULO_TIPO_SERVICO[s.tipo], s.titulo, s.detalhe, textoQuando(s) || null, comEdificio ? s.edificio_nome : null, s.empresa_nome,
+    ROTULO_TIPO_SERVICO[s.tipo], s.titulo, s.detalhe, textoQuando(s) || null, prazo ? prazo.texto : null, comEdificio ? s.edificio_nome : null, s.empresa_nome,
     s.pessoa_id ? `atribuído a ${s.pessoa_nome ?? "uma pessoa"}` : s.tipo === "turno" ? "vago" : "por atribuir",
     s.atraso ? "em atraso" : null, s.pode_atribuir ? null : "sem permissão para mudar",
   ].filter(Boolean).join(" · ");
 }
 
 /** O conteúdo visual do cartão de um serviço (sem comportamento: o arrastar e os botões são de quem o usa). */
-export function CorpoServico({ s, comEdificio = false, flutuante, pendente, direita }: {
+export function CorpoServico({ s, comEdificio = false, flutuante, pendente, direita, hoje }: {
   s: ServicoEquipa; comEdificio?: boolean; flutuante?: boolean; pendente?: boolean; direita?: ReactNode;
+  /** 22/12: o dia de hoje (Lisboa); com ele, o prazo relativo ao lado da data. */
+  hoje?: string;
 }) {
   const cor = COR_TIPO[s.tipo];
   const quando = textoQuando(s);
+  const prazo = hoje ? prazoRelativo(s, hoje) : null;
   const vago = s.tipo === "turno" && !s.pessoa_id;
   return (
     <span
@@ -108,7 +113,13 @@ export function CorpoServico({ s, comEdificio = false, flutuante, pendente, dire
       <span className="min-w-0 flex-1">
         <b className="line-clamp-2 text-[12.5px] font-semibold leading-tight">{s.titulo}</b>
         <span className="block truncate text-[11px] text-muted-foreground">
-          {[comEdificio ? s.edificio_nome : null, quando || null, s.detalhe].filter(Boolean).join(" · ") || ROTULO_TIPO_SERVICO[s.tipo]}
+          {prazo ? (
+            <>
+              {[comEdificio ? s.edificio_nome : null, quando || null].filter(Boolean).map((t) => `${t} · `).join("")}
+              <span className={cn("tabular-nums", prazo.atrasado && "font-semibold text-[color:var(--bmg-bad)]")} data-testid="bmg-prazo-relativo">{prazo.texto}</span>
+              {s.detalhe ? ` · ${s.detalhe}` : null}
+            </>
+          ) : [comEdificio ? s.edificio_nome : null, quando || null, s.detalhe].filter(Boolean).join(" · ") || ROTULO_TIPO_SERVICO[s.tipo]}
         </span>
       </span>
       {s.atraso ? <span className="mt-0.5 flex-none rounded-full px-1.5 py-px text-[10px] font-bold" style={{ background: "var(--bmg-quente-f)", color: "var(--bmg-warn)" }}>atraso</span> : null}
@@ -152,5 +163,39 @@ export function GrelhaPrevisao({ dias, hoje, existentes, novos, folga }: {
         );
       })}
     </div>
+  );
+}
+
+/** 22/12: o nome da pessoa sem o texto entre [ ] e, por cada etiqueta (ex.: «DEMO»), um selo pequeno cinzento ao lado. */
+export function NomePessoa({ nome, className }: { nome: string | null | undefined; className?: string }) {
+  const { nome: limpo, etiquetas } = separarEtiquetas(nome);
+  return (
+    <span className={cn("flex min-w-0 items-center gap-1.5", className)}>
+      <span className="min-w-0 truncate">{limpo}</span>
+      {etiquetas.map((t) => (
+        <span key={t} className="flex-none rounded px-1 py-px text-[9.5px] font-bold uppercase tracking-wide text-muted-foreground"
+          style={{ background: "hsl(var(--muted))" }} title={`Etiqueta: ${t}`} data-testid="bmg-etiqueta-pessoa">
+          <span className="sr-only">(</span>{t}<span className="sr-only">)</span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** 22/12: um botão pequeno e focável que abre uma explicação (popover) — em vez de um title que só se vê com o rato. */
+export function BotaoExplicacao({ rotulo, children, icone: I = Info, className, style, tamanho = 24 }: {
+  rotulo: string; children: ReactNode; icone?: LucideIcon; className?: string; style?: CSSProperties; tamanho?: number;
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" aria-label={rotulo}
+          className={cn("grid flex-none place-items-center rounded-full text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-[color:var(--bmg-a)]", className)}
+          style={{ width: tamanho, height: tamanho, ...style }}>
+          <I className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72 p-3 text-xs leading-relaxed" side="bottom" align="end">{children}</PopoverContent>
+    </Popover>
   );
 }

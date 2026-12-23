@@ -307,9 +307,12 @@ export function Segmento<T extends string>({ valor, opcoes, aoMudar, rotulo, cla
   );
 }
 
-/** «Ana Marta Silva» → «AS». */
+/** «Ana Marta Silva» → «AS». Ignora o texto entre [ ] e as palavras que não começam por letra ou algarismo: «Helena Matos [DEMO]» → «HM»,
+ *  «3M Portugal» → «3P». Se não sobrar nenhuma, usa as palavras originais. */
 export function iniciais(nome: string | null | undefined): string {
-  const p = (nome ?? "").trim().split(/\s+/).filter(Boolean);
+  const originais = (nome ?? "").trim().split(/\s+/).filter(Boolean);
+  const limpas = (nome ?? "").replace(/\[[^\]]*\]/g, " ").trim().split(/\s+/).filter((w) => /^[\p{L}\p{N}]/u.test(w));
+  const p = limpas.length ? limpas : originais;
   if (!p.length) return "?";
   return ((p[0]![0] ?? "") + (p.length > 1 ? p[p.length - 1]![0] ?? "" : "")).toLocaleUpperCase("pt");
 }

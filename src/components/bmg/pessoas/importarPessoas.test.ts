@@ -64,7 +64,7 @@ describe("Importar contactos: ler e montar", () => {
   });
 
   it("Excel: telefones de 12+ dígitos chegam inteiros (não «3,51912E+11») e o número é a linha da folha", () => {
-    const ws = XLSX.utils.aoa_to_sheet([["Nome", "Telefone"], ["Ana", 351912345678], [], ["Rui", 351912399999]], { origin: "A3" });
+    const ws = XLSX.utils.aoa_to_sheet([["Nome", "Telefone"], ["Ana", 351912345678], [], ["Rui", 351912399999]], { origin: "A3" } as XLSX.AOA2SheetOpts);
     // o Excel formata números grandes em notação científica no texto da célula
     for (const k of ["B4", "B6"]) (ws[k] as XLSX.CellObject).w = "3,51912E+11";
     const wb = XLSX.utils.book_new();
