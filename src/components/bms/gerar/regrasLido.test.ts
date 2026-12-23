@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { escolherMomentos } from "./momentos";
-import { PARADO, aComparar, deslizou, emparelhar, encaixar, escolherSemPerder, juntarLido, juntarPassos, miniatura, novaVista, parteLida, passar, pontosDe, tamanhoDaGrelha, tirarLido, tonsGuardados, verAgora, type Lido, type Vista } from "./regrasLido";
+import { PARADO, aComparar, deOutraDivisao, deslizou, emparelhar, encaixar, escolherSemPerder, juntarLido, juntarPassos, miniatura, novaVista, parteLida, passar, pontosDe, tamanhoDaGrelha, tirarLido, tonsGuardados, verAgora, type Lido, type Vista } from "./regrasLido";
 
 const L = 320, A = 180;
 /** Uma parede comprida com quadros e móveis ao acaso; a câmara vê um bocado dela a partir de (dx, dy). */
@@ -91,4 +91,17 @@ describe("os que seguem para o 3D", () => {
     expect(vai.filter((x) => x > 200).length).toBeGreaterThan(escolherMomentos(ms, 6).filter((i) => ms[i]!.x > 200).length - 1);
   });
   it("se cabem todos, vão todos", () => { const v = novaVista(L, A), m = { t: 0, nitidez: 1, conteudo: 0.2, luz: 100, marca: new Uint8Array(144), lido: ler(v, parede(1)) }; expect(escolherSemPerder([m], 5)).toEqual([0]); });
+});
+
+describe("voltar a uma sala por onde já se passou", () => {
+  const k = (onde: number | undefined, t = 0, sem = 0) => ({ k: { onde, t }, sem });
+  it("diz qual é, só se se reconhecer mais dela do que da divisão de agora", () => {
+    expect(deOutraDivisao({ postos: [k(1), k(1), k(3), k(2)] }, 3)).toBe(1);
+    expect(deOutraDivisao({ postos: [k(1), k(3)] }, 3)).toBeNull();
+    expect(deOutraDivisao({ postos: [k(1, 0, 9), k(undefined)] }, 3)).toBeNull();
+  });
+  it("o que se voltou a guardar com outro nome não esconde que é a mesma", () => {
+    expect(deOutraDivisao({ postos: [k(1, 2), k(3, 30), k(3, 31)] }, 3, 29)).toBe(1);
+    expect(deOutraDivisao({ postos: [k(1, 2), k(3, 10), k(3, 31)] }, 3, 29)).toBeNull();
+  });
 });

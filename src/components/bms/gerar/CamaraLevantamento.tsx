@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
 import { ALT_MEDIDA, LARG_MEDIDA, cinzento, medir, relogio, type Medida } from "./momentos";
 import { MAX_GRANDE, comLegenda, jpegAte, type ImagemPronta } from "./imagens";
 import { FATIAS, NOMES_DIVISAO, conselho, contornos, eNovo, encher, fatiasVistas, ladoQueFalta, legenda, nomeDaDivisao, rumoDaCamara, salaVista, viragem, volta, type Conselho, type Contornos, type Divisao } from "./regrasCamara";
-import { PARADO, escolherSemPerder, juntarLido, juntarPassos, miniatura, novaVista, parteLida, passar, pontosDe, tamanhoDaGrelha, tirarLido, tonsGuardados, verAgora, type Lido, type Passagem, type Pontos, type Vista } from "./regrasLido";
+import { PARADO, escolherSemPerder, deOutraDivisao, juntarLido, juntarPassos, miniatura, novaVista, parteLida, passar, pontosDe, tamanhoDaGrelha, tirarLido, tonsGuardados, verAgora, type Lido, type Passagem, type Pontos, type Vista } from "./regrasLido";
 
 /** Há câmara ao vivo neste browser? Sem ela fica a escolha de ficheiros, como antes. */
 // eslint-disable-next-line react-refresh/only-export-components
@@ -22,6 +22,8 @@ export interface Gravacao { id: string; imagens: ImagemPronta[]; segundos: numbe
 export const resumoDaGravacao = (g: Gravacao): string => [...(g.segundos ? [relogio(g.segundos)] : []), g.imagens.length === 1 ? "1 imagem" : `${g.imagens.length} imagens`, g.divisoes === 1 ? "1 divisão" : `${g.divisoes} divisões`].join(" · ");
 
 const VERDE = "#4BFFA5", LADO = 1920, LADO_ENVIO = 1400, CADA_MEDIDA = 170, JANELA_BOA = 520, NO_MONTE = 150, FICAM_NO_MONTE = 100, MAX_JPEG = 210_000;
+/** Segundos a reconhecer outra sala até o dizer, e quanto se espera depois de mudar de divisão: mais pela que se acabou de deixar, que ainda se vê pela porta. */
+const MESMA = 1.2, SAIU = 6, ENTROU = 2;
 const NENHUMA: ReadonlySet<number> = new Set();
 interface Guardado extends Medida { t: number; rumo: number | null; divisao: Divisao; blob: Blob; lido: Lido | null }
 type ComLicenca = typeof DeviceOrientationEvent & { requestPermission?: () => Promise<"granted" | "denied"> };
@@ -49,6 +51,8 @@ export function CamaraLevantamento({ max, primeira = 1, pronta, fechar }: { max:
   const monte = useRef<Guardado[]>([]), fotos = useRef<Guardado[]>([]), guardado = useRef(-1e4), parar = useRef<() => void>(() => undefined), ultimo = useRef<Guardado | (Medida & { t: number; rumo: number | null }) | null>(null), porGuardar = useRef<Promise<void>[]>([]);
   const candidato = useRef<{ m: Medida & { t: number; rumo: number | null }; divisao: Divisao; desde: number; p: Pontos; tons: Float32Array; vista: Vista; /** Via-se bem: só assim conta como lido. */ nitido: boolean; /** Como a imagem andou desde ele. */ passos: Passagem | null } | null>(null), grande = useRef<HTMLCanvasElement | null>(null);
   const bruto = useRef<number | null>(null), zero = useRef<number | null>(null), filmar = useRef(false), divisao = useRef<Divisao>(divisoes[0]!), porSala = useRef(new Map<number, Set<number>>());
+  // voltou-se a uma sala onde já se tinha estado, sem o dizer: sugere-se, nunca se troca sozinho (pela porta também se vê a sala do lado)
+  const [mesma, setMesma] = useState<number | null>(null), volta0 = useRef<{ d: number | null; desde: number; visto: number }>({ d: null, desde: 0, visto: 0 }), naoE = useRef(new Set<number>()), entrou = useRef(0), vinhaDe = useRef<number | null>(null);
   // o que já se leu, ao alto e ao baixo: as imagens não se comparam umas com as outras
   const lidos = useRef<{ alto?: Vista; baixo?: Vista }>({});
   const vistaDe = (l: number, a: number): Vista => (l >= a ? (lidos.current.baixo ??= novaVista(l, a)) : (lidos.current.alto ??= novaVista(l, a)));
@@ -79,7 +83,7 @@ export function CamaraLevantamento({ max, primeira = 1, pronta, fechar }: { max:
     candidato.current = null;
     if (!c || !g) return;
     ultimo.current = c.m; guardado.current = performance.now();
-    const k = c.nitido ? juntarLido(c.vista, { t: c.m.t, rumo: c.m.rumo, p: c.p, tons: c.tons }, c.passos) : null;
+    const k = c.nitido ? juntarLido(c.vista, { t: c.m.t, rumo: c.m.rumo, p: c.p, tons: c.tons, onde: c.divisao.n }, c.passos) : null;
     if (k) contarVolta(c.divisao.n, c.m.rumo, c.vista.a > c.vista.l);
     // copia-se: a tela volta a ser usada enquanto o JPEG se faz
     const copia = document.createElement("canvas"); copia.width = g.width; copia.height = g.height; copia.getContext("2d")!.drawImage(g, 0, 0);
@@ -147,6 +151,9 @@ export function CamaraLevantamento({ max, primeira = 1, pronta, fechar }: { max:
         if (candidato.current) candidato.current.passos = candidato.current.vista === vista ? juntarPassos(candidato.current.passos, vista.passo) : null;
         cobrir(manto, mg, vista);
         const parte = parteLida(vista.verde); jaLido = parte > (jaLido ? 0.6 : 0.78); setLido(jaLido);
+        const vv = volta0.current, outraVez = filmar.current && parte > 0.4 ? deOutraDivisao(vista, divisao.current.n, vv.d == null ? undefined : vv.desde) : null;
+        if (outraVez != null && !naoE.current.has(outraVez)) { if (vv.d !== outraVez) volta0.current = { d: outraVez, desde: t, visto: t }; else { vv.visto = t; if (t - vv.desde > MESMA && t - entrou.current > (outraVez === vinhaDe.current ? SAIU : ENTROU)) setMesma(outraVez); } }
+        else if (vv.d != null && t - vv.visto > (t - vv.desde > MESMA ? 4 : 1.2)) { volta0.current = { d: null, desde: 0, visto: 0 }; setMesma(null); }
         if (r != null) { if (rumoAntes) velocidade = velocidade * 0.6 + 0.4 * (Math.abs(viragem(rumoAntes.v, r)) / Math.max(0.05, t - rumoAntes.t)); rumoAntes = { v: r, t }; }
         const c = conselho(m, melhor, r == null ? null : velocidade);
         melhor = Math.max(m.nitidez, melhor * 0.985);
@@ -184,7 +191,7 @@ export function CamaraLevantamento({ max, primeira = 1, pronta, fechar }: { max:
     const t = agora(), r = rumoJa(), d = divisao.current, p = document.createElement("canvas"), g = p.getContext("2d")!, deitada = c.width >= c.height;
     p.width = deitada ? LARG_MEDIDA : ALT_MEDIDA; p.height = deitada ? ALT_MEDIDA : LARG_MEDIDA; g.drawImage(c, 0, 0, p.width, p.height);
     const cinza = cinzento(g.getImageData(0, 0, p.width, p.height).data, p.width * p.height), m = medir(cinza, p.width, p.height), vista = vistaDe(p.width, p.height);
-    const k = juntarLido(vista, { t, rumo: r, p: pontosDe(cinza, p.width, p.height), tons: tonsGuardados(miniatura(cinza, p.width, p.height), vista) }, PARADO);
+    const k = juntarLido(vista, { t, rumo: r, p: pontosDe(cinza, p.width, p.height), tons: tonsGuardados(miniatura(cinza, p.width, p.height), vista), onde: d.n }, PARADO);
     contarVolta(d.n, r, !deitada);
     porGuardar.current.push(new Promise<void>((ok) => c.toBlob((blob) => { if (blob) fotos.current.push({ ...m, t, rumo: r, divisao: d, blob, lido: k }); else { tirarLido(vista, k); setErro("Essa fotografia não ficou. É tirá-la outra vez."); } ok(); }, "image/jpeg", 0.9)));
     setN((x) => x + 1); setFlash((x) => x + 1); navigator.vibrate?.(20);
@@ -210,15 +217,26 @@ export function CamaraLevantamento({ max, primeira = 1, pronta, fechar }: { max:
       if (vivo.current) pronta({ id: `${Date.now()}`, imagens, segundos: Math.round(filmado.current.total), ultima: divisoes[divisoes.length - 1]!.n, divisoes: new Set(ficam.map((f) => f.divisao.n)).size });
     } catch (e) { console.warn("[câmara] não se conseguiu preparar", e); if (vivo.current) { setErro("Não se conseguiu preparar as imagens. É concluir outra vez."); setFase("aberta"); } }
   }
-  const mudarDivisao = (d: Divisao) => { guardar(); setAtual(d.n); setVistas(new Set(porSala.current.get(d.n) ?? [])); setAEscolher(false); };
+  /** Outra divisão: a sugestão de antes já não serve. */
+  const aoEntrar = () => { entrou.current = agora(); vinhaDe.current = atual; naoE.current.clear(); volta0.current = { d: null, desde: 0, visto: 0 }; setMesma(null); };
+  const mudarDivisao = (d: Divisao) => { guardar(); aoEntrar(); divisao.current = d; setAtual(d.n); setVistas(new Set(porSala.current.get(d.n) ?? [])); setAEscolher(false); };
   function outra(nome: string, piso: number) {
     const vazia = divisoes.length === 1 && !divisoes[0]!.nome && !n;
-    const nova: Divisao = { n: vazia ? primeira : primeira + divisoes.length, nome, piso };
+    const nova: Divisao = { n: vazia ? primeira : Math.max(...divisoes.map((d) => d.n)) + 1, nome, piso };
     setDivisoes((l) => (vazia ? [nova] : [...l, nova]));
-    guardar(); divisao.current = nova; setAtual(nova.n); setVistas(new Set()); setAEscolher(false);
+    guardar(); aoEntrar(); divisao.current = nova; setAtual(nova.n); setVistas(new Set()); setAEscolher(false);
+  }
+  /** Era mesmo a sala de antes: o que se filmou desde que se reconheceu passa para ela, e uma divisão que fique sem nada desaparece. */
+  async function eAMesma(d: Divisao) {
+    guardar();
+    const daqui = atual, desde = volta0.current.desde - 1;
+    mudarDivisao(d);
+    await Promise.all(porGuardar.current);
+    for (const l of [monte.current, fotos.current]) for (const g of l) if (g.divisao.n === daqui && g.t >= desde) { g.divisao = d; if (g.lido) g.lido.onde = d.n; }
+    if (vivo.current && divisao.current.n !== daqui && ![...monte.current, ...fotos.current].some((g) => g.divisao.n === daqui)) setDivisoes((l) => l.filter((x) => x.n !== daqui));
   }
   const sair = () => { if (n && !aSair) setASair(true); else fechar(); };
-  const completa = salaVista(vistas), falta = rumo == null ? null : ladoQueFalta(vistas, rumo), aqui = divisoes.find((d) => d.n === atual)!;
+  const completa = salaVista(vistas), falta = rumo == null ? null : ladoQueFalta(vistas, rumo), aqui = divisoes.find((d) => d.n === atual)!, antes = mesma == null || mesma === atual ? undefined : divisoes.find((d) => d.n === mesma);
 
   return (
     <DialogPrimitive.Root open onOpenChange={(o) => { if (!o) sair(); }}>
@@ -244,13 +262,14 @@ export function CamaraLevantamento({ max, primeira = 1, pronta, fechar }: { max:
               {erro ? <p role="alert" className="mx-auto max-w-md rounded-3xl bg-white px-5 py-3 text-sm font-semibold text-[#8A1C22]">{erro}</p> : null}
               {aSair ? <div role="alertdialog" aria-label="Sair sem guardar" className="mx-auto flex max-w-md flex-wrap items-center justify-between gap-3 rounded-[1.75rem] bg-white p-4 text-[#22265A]"><p className="text-sm font-bold">Sair deita fora o que se filmou.</p><span className="flex gap-2"><button type="button" onClick={fechar} className="h-11 rounded-full px-4 text-sm font-semibold hover:bg-black/5">Sair</button><button type="button" onClick={() => setASair(false)} className="h-11 rounded-full bg-[#22265A] px-5 text-sm font-bold text-white">Ficar</button></span></div> : null}
 
+              {antes && !aEscolher && !aSair ? <div role="status" className="mx-auto flex max-w-xl flex-wrap items-center gap-x-3 gap-y-2 rounded-[1.75rem] bg-[#4BFFA5] py-2 pl-5 pr-2 text-[#06351F]"><p className="min-w-0 flex-1 basis-40 text-sm font-bold">Já se passou por aqui: {nomeDaDivisao(antes)}.</p><span className="ml-auto flex gap-1"><button type="button" onClick={() => { naoE.current.add(antes.n); setMesma(null); }} className="h-11 rounded-full px-4 text-sm font-semibold hover:bg-black/5">Não é</button><button type="button" onClick={() => void eAMesma(antes)} className="h-11 rounded-full bg-[#06351F] px-5 text-sm font-bold text-white transition-transform active:scale-95">É a mesma</button></span></div> : null}
               {aEscolher ? <EscolherDivisao piso={aqui.piso} escolher={outra} fechar={() => setAEscolher(false)} /> : (
                 <div className="mx-auto flex max-w-xl items-center gap-3">
                   {rumo != null ? <Volta vistas={vistas} rumo={rumo} completa={completa} /> : null}
                   <div className="min-w-0 flex-1">
                     <p className="text-balance text-sm font-semibold leading-snug">{completa ? "Já se deu a volta. Falta alguma coisa de perto? Senão, próxima divisão." : rumo != null ? (falta && vistas.size ? (falta === "em frente" ? "Falta ler aqui em frente, devagar." : `Falta ler ${falta}. Virar devagar.`) : "Uma volta devagar, até ficar tudo verde.") : "Mostrar as quatro paredes, devagar, até ficar tudo verde."}</p>
                     <div className="-mx-1 mt-1 flex gap-2 overflow-x-auto px-1 py-1 [scrollbar-width:none]" role="group" aria-label="Em que divisão está">
-                      <button type="button" onClick={() => setAEscolher(true)} className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-bold", completa || (!aqui.nome && !n) ? "bg-[#4BFFA5] text-[#06351F]" : "bg-white text-[#22265A]")}><DoorOpen aria-hidden="true" className="h-4 w-4" />{!aqui.nome && !n ? "Que sala é esta?" : "Outra divisão"}</button>
+                      <button type="button" onClick={() => setAEscolher(true)} className={cn("flex h-11 shrink-0 items-center gap-2 rounded-full px-4 text-sm font-bold", !antes && (completa || (!aqui.nome && !n)) ? "bg-[#4BFFA5] text-[#06351F]" : "bg-white text-[#22265A]")}><DoorOpen aria-hidden="true" className="h-4 w-4" />{!aqui.nome && !n ? "Que sala é esta?" : "Outra divisão"}</button>
                       {(aqui.nome || n ? [aqui, ...divisoes.filter((d) => d !== aqui).reverse()] : []).map((d) => <button key={d.n} type="button" aria-pressed={d.n === atual} onClick={() => mudarDivisao(d)} className={cn("flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-semibold", d.n === atual ? "bg-white/30 ring-2 ring-white" : "bg-white/15")}>{salaVista(porSala.current.get(d.n) ?? NENHUMA) ? <Check aria-label="Toda lida" className="h-4 w-4 text-[#4BFFA5]" /> : null}{nomeDaDivisao(d)}{d.piso ? `, piso ${d.piso}` : ""}</button>)}
                     </div>
                   </div>
@@ -291,7 +310,7 @@ function Convite({ erro, aAbrir, abrir, fechar }: { erro: string | null; aAbrir:
       <div className="w-full max-w-md space-y-6 text-center">
         <span aria-hidden="true" className="relative mx-auto grid h-28 w-28 place-items-center overflow-hidden rounded-[2rem] bg-white/10"><Camera className="h-12 w-12" /><span className="absolute inset-x-3 h-1 rounded-full bg-[#4BFFA5] shadow-[0_0_18px_4px_rgba(75,255,165,.55)] motion-safe:animate-bounce" /></span>
         <h2 className="text-balance text-2xl font-bold">Filmar a andar pelas salas</h2>
-        <ol className="space-y-2 text-left">{["Começar na entrada, com o telemóvel à altura dos olhos.", "Em cada sala, uma volta devagar. O que já está lido fica verde.", "Chegar perto do balcão, das vitrines e das prateleiras, e tirar uma fotografia.", "Ao mudar de sala, tocar em «Outra divisão»."].map((t, i) => <li key={t} className="flex items-center gap-3 rounded-3xl bg-white/10 px-4 py-3 text-sm font-semibold"><span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#4BFFA5] text-[#06351F]">{i + 1}</span>{t}</li>)}</ol>
+        <ol className="space-y-2 text-left">{["Começar na entrada, com o telemóvel à altura dos olhos.", "Em cada sala, uma volta devagar. O que já está lido fica verde.", "Chegar perto do balcão, das vitrines e das prateleiras, e tirar uma fotografia.", "Ao mudar de sala, tocar em «Outra divisão». Ao voltar a uma, tocar no nome dela."].map((t, i) => <li key={t} className="flex items-center gap-3 rounded-3xl bg-white/10 px-4 py-3 text-sm font-semibold"><span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#4BFFA5] text-[#06351F]">{i + 1}</span>{t}</li>)}</ol>
         <p className="text-sm text-white/75">O vídeo não fica gravado: guardam-se só os melhores momentos, sem som.</p>
         {erro ? <p role="alert" className="rounded-3xl bg-white px-5 py-3 text-sm font-semibold text-[#8A1C22]">{erro}</p> : null}
         <div className="grid gap-2"><button type="button" autoFocus onClick={abrir} disabled={aAbrir} className="h-14 rounded-full bg-[#4BFFA5] px-6 text-base font-bold text-[#06351F] transition-transform active:scale-95 disabled:opacity-60">{aAbrir ? "A abrir a câmara…" : "Abrir a câmara"}</button><button type="button" onClick={fechar} className="h-12 rounded-full text-sm font-semibold text-white/85">Agora não</button></div>

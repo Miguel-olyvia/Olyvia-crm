@@ -22,6 +22,7 @@ import { nomeLivre } from "../tresd/modeloDoAtivo";
 import { aparelhosNoDesenho } from "../gerar/regrasGerado";
 import { LevantamentoEdificio } from "../tresd/Levantamento";
 import { tabelaEmFalta } from "../tresd/regrasPlanta";
+import { ArrumarRepetidos } from "./ArrumarRepetidos";
 import { novoMundo, temWebGL } from "./carregarMundo";
 import type { MundoProps, ObjetoTocado, PedidosPendentes, TecnicoEmServico } from "./Mundo";
 
@@ -127,6 +128,7 @@ function Vivo({ edificioId, nome = "O edifício", papel, podeMudar, ativoSelecio
               </Suspense>
             </Guarda>
           </div>}
+      {equipa && podeAgora && gravada && !p.semTabela && !p.incompleta && !baixo && !fixa && mostra === "maquete" ? <ArrumarRepetidos key={edificioId} gravada={gravada} versao={p.versao} aGravar={gravar.isPending} aoGuardar={async (construcao) => { try { const r = await gravar.mutateAsync({ edificioId, construcao, versao: versao.current, movidos: {} }); versao.current = r.versao; return r.versao; } catch (e) { console.warn("BMG 3D: a planta arrumada não ficou guardada.", e); return null; } }} /> : null}
       {equipa && podeRegistar && !baixo && !fixa && mostra === "maquete" ? <PorRegistar aparelhos={aparelhosNoDesenho(gravada!)} ativos={lista} aTratar={registar.isPending} aoRegistar={(objetos) => tenta(() => registar.mutateAsync({ edificioId, objetos, portal: false }), "os aparelhos não ficaram registados.")} /> : null}
       {planta.error ? <Linha tentar={() => void planta.refetch()} aTentar={planta.isFetching}>{equipa ? `Não foi possível ler a planta (${mensagemErro(planta.error)}). O que se vê foi feito a partir dos ativos, e não se pode construir até ela se ler.` : "Não foi possível ler a planta do edifício. O que se vê é uma aproximação."}</Linha> : null}
       {saude.error ? <Linha>Não foi possível ler o estado dos equipamentos.</Linha> : saude.parcial ? <p role="status" className="text-xs text-muted-foreground">{saude.parcial}</p> : null}

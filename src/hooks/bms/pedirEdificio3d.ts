@@ -3,6 +3,7 @@
 import type { ImagemPronta } from "@/components/bms/gerar/imagens";
 import { escolherParaDesenho } from "@/components/bms/percurso/regrasVias";
 import { AO_MESMO_TEMPO, juntarDetalhe, lerDetalhe, partir, planoDe, textoDasSalas, trabalhos, type Trabalho, type Visto } from "@/components/bms/gerar/regrasDetalhe";
+import { juntarSalasRepetidas } from "@/components/bms/gerar/regrasRepetidos";
 import { lerResposta, type EdificioLido } from "@/components/bms/gerar/regrasGerado";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -63,7 +64,7 @@ export async function pedirDesenho({ edificioId, imagens, notas, aoAndar, sinal 
     cortadas = imagens.length - usadas.length;
     data = await planta(usadas);
   }
-  const lido = lerResposta(data);
+  const cru = lerResposta(data), lido = cru && juntarSalasRepetidas(cru);
   if (!lido) throw new ErroDesenho("O desenho veio num formato inesperado. Tenta outra vez.");
   // a função antiga ignora a fase e já traz os móveis: fica como dantes
   if ((data as { fase?: unknown }).fase !== "planta") return { lido, cortadas };

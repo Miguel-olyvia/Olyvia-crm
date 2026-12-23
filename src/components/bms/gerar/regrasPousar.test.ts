@@ -54,7 +54,7 @@ describe("cada coisa onde se viu", () => {
   });
   it("dois equipamentos no mesmo sítio ficam lado a lado", () => {
     const eq = { sala: "a", nome: "Extintor", marca: "", certeza: "alta" as const, modelo: "extintor", x: 3, z: 0.2, virado: "baixo" };
-    const [a, b] = montarEdificio(lido(piso([sala("a", "tecnica", 0, 0, 6, 4)], { equipamentos: [eq, eq] })))!.equipamentos;
+    const [a, b] = montarEdificio(lido(piso([sala("a", "tecnica", 0, 0, 6, 4)], { equipamentos: [eq, { ...eq, nome: "Botão de alarme", modelo: "botao_alarme" }] })))!.equipamentos;
     expect(Math.hypot(a!.x - b!.x, a!.z - b!.z)).toBeGreaterThan(0.2);
   });
   it("numa sala vista ficam os móveis vistos e mais nenhum, com as cadeiras à mesa", () => {

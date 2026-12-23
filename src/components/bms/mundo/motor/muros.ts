@@ -2,6 +2,7 @@
 // As salas são retângulos e as paredes soltas são segmentos; aqui juntam-se todos numa rede: cada troço aparece uma só vez (a
 // parede entre duas salas não se desenha duas vezes), sabe que sala tem de cada lado e que acabamento leva cada face, e os
 // cantos e cruzamentos encaixam sem faces sobrepostas (senão piscavam no 3D).
+import { paredesTapadas } from "../../tresd/regrasDivisorias";
 import { medidasDoVao, type AberturaC, type IdAcab, type PisoC, type SalaC } from "../../tresd/regrasConstrucao";
 
 /** A altura de uma parede inteira: até à laje do piso de cima. */
@@ -26,6 +27,8 @@ export interface Muro {
   salaMenos: string | null;
   /** O bocado por baixo de uma janela: o topo vê-se. */
   peitoril?: boolean;
+  /** Por baixo do vidro de uma divisória: não baixa com as outras, senão o vidro ficava no ar. */
+  fixo?: boolean;
 }
 /** Um troço na diagonal (só as paredes soltas): desenha-se à parte, sem encaixes. */
 export interface MuroTorto { x1: number; z1: number; x2: number; z2: number; esp: number; a: IdAcab | null; b: IdAcab | null; dentro: boolean }
@@ -181,6 +184,20 @@ export function redeDoPiso(p: PisoC, fachada: IdAcab | null = null, altura: numb
     }
   }
   return { muros, tortos, vaos };
+}
+
+/** As paredes sem os bocados que uma divisória substitui: no lugar do vidro não há parede lisa, por baixo e por cima dele há. */
+export function semTapadas(muros: readonly Muro[], p: Pick<PisoC, "salas" | "objetos">): Muro[] {
+  const tapas = paredesTapadas(p);
+  if (!tapas.length) return [...muros];
+  return tapas.reduce<Muro[]>((l, t) => l.flatMap((m) => {
+    if (m.eixo !== t.eixo || Math.abs(m.c - t.c) > 0.03 || m.y0 >= t.y1 - 0.01 || m.y1 <= t.y0 + 0.01 || t.de >= m.ate - 0.01 || t.ate <= m.de + 0.01) return [m];
+    const de = Math.max(m.de, t.de), ate = Math.min(m.ate, t.ate);
+    return [
+      ...(de - m.de > 0.01 ? [{ ...m, ate: de }] : []), ...(m.ate - ate > 0.01 ? [{ ...m, de: ate }] : []),
+      ...(t.y0 - m.y0 > 0.03 ? [{ ...m, de, ate, y1: t.y0, peitoril: true, fixo: true }] : []), ...(m.y1 - t.y1 > 0.03 ? [{ ...m, de, ate, y0: t.y1 }] : []),
+    ];
+  }), [...muros]);
 }
 
 /**

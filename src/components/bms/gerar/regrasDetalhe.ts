@@ -151,7 +151,7 @@ const nomesDe = (l: readonly SalaLida[]) => l.map((s) => `«${txt(s.nome, 60) ||
 const doCostume = (l: readonly SalaLida[]) => (l.length === 1 ? "Ficou com a mobília do costume." : "Ficaram com a mobília do costume.");
 /** O edifício medido na primeira volta com o que se viu na segunda. Uma sala que falhou fica com a mobília do tipo dela, e diz-se. */
 export function juntarDetalhe(lido: EdificioLido, feitos: readonly Visto[]): EdificioLido {
-  const modelos: Record<string, AMedida> = {}, avisos: string[] = [], duvidas = [...lido.duvidas];
+  const modelos: Record<string, AMedida> = {}, avisos: string[] = [...(lido.avisos ?? [])], duvidas = [...lido.duvidas];
   const pisos = lido.pisos.map((p) => {
     const destes = feitos.filter((f) => f.trabalho.nivel === p.nivel && f.trabalho.salas.some((s) => p.salas.includes(s))), moveis: MovelLido[] = [], equipamentos: PisoLido["equipamentos"] = [], vistas = new Map<string, Detalhe["salas"][number] | null>();
     const porVer = p.salas.filter((s) => s.imagens?.length && !destes.some((f) => f.trabalho.salas.includes(s)));

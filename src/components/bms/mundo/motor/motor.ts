@@ -2,6 +2,7 @@
 // diz-lhe o que há (a planta, os equipamentos, a hora, o que está na mão) e ele trata de o mostrar com movimento.
 import * as THREE from "three";
 import { modeloPorId } from "../../tresd/catalogo";
+import { paredesTapadas } from "../../tresd/regrasDivisorias";
 import type { IdCorObjeto } from "../../tresd/regrasVariantes";
 import { pegadaDaLigacao, type Construcao, type Ocupante, type PisoC, type Raio, type Ret, type Rot } from "../../tresd/regrasConstrucao";
 import { ANDAR, malhasDoAndar } from "./edificio";
@@ -182,7 +183,7 @@ export class Motor {
       const novo = !an;
       if (!an) { an = new Andar(p.nivel, this); this.andares.set(p.nivel, an); this.cena.add(an.grupo); }
       const abaixo = pisos[i - 1], cima = pisos[i + 1];
-      const chave = [p.salas, p.paredes, p.aberturas, p.ligacoes, abaixo?.ligacoes, cima?.salas, e.construcao.fachada, e.construcao.telhado].map(ref).join("|");
+      const chave = [p.salas, p.paredes, p.aberturas, p.ligacoes, abaixo?.ligacoes, cima?.salas, e.construcao.fachada, e.construcao.telhado].map(ref).join("|") + tapadas(p);
       if (chave !== an.chaveEst) { an.chaveEst = chave; an.refazer(e.construcao, p, i === terreo); this.sombraSuja = true; }
       an.piso = p; an.porCoisas(e.coisas.get(p.nivel) ?? [], this.agora, !primeiro && !novo && a?.nivel === e.nivel && p.nivel === e.nivel);
       // onde fica e como se vê
@@ -409,6 +410,9 @@ export class Motor {
 
 /** Uma marca por referência: diz se um pedaço da planta mudou sem o percorrer. */
 const marcas = new WeakMap<object, number>(); let nMarca = 0;
+/** As divisórias que fazem de parede: se uma mudar de sítio, a parede por trás dela refaz-se. */
+const postas = new WeakMap<object, string>();
+const tapadas = (p: PisoC): string => { let s = postas.get(p.objetos); if (s == null) postas.set(p.objetos, (s = JSON.stringify(paredesTapadas(p)))); return s; };
 const ref = (o: unknown): string => { if (o == null || typeof o !== "object") return String(o); let n = marcas.get(o); if (!n) marcas.set(o, (n = ++nMarca)); return `#${n}`; };
 
 export function caixaNoRaio(r: Raio, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): number | null {

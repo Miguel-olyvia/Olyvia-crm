@@ -7,7 +7,7 @@ import {
 } from "../../tresd/regrasConstrucao";
 import { Malha, type Corte, type Tinta } from "./malha";
 import { PAD, padDaTelha, padDoAcab, padDoChao } from "./materiais";
-import { ALTURA_MURO, redeDoPiso, type Muro, type Rede, type Vao } from "./muros";
+import { ALTURA_MURO, redeDoPiso, semTapadas, type Muro, type Rede, type Vao } from "./muros";
 
 export const ANDAR = 3;
 const LAJE = ANDAR - ALTURA_MURO;
@@ -19,10 +19,10 @@ const TOPO: Tinta = lisa("#2C2B33");
 const LAJE_COR = lisa("#DCD3C4");
 const acabamento = (id: IdAcab | null): Tinta => (id ? { cor: cor(corDoAcabamento(id)), pad: padDoAcab(id) } : lisa(COR_FORA));
 
-function corteDo(m: Pick<Muro, "eixo" | "salaMais" | "salaMenos">): Corte {
+function corteDo(m: Pick<Muro, "eixo" | "salaMais" | "salaMenos" | "fixo">): Corte {
   const n = m.eixo === "x" ? ([0, 1] as const) : ([1, 0] as const);
   // sem salas (uma vedação) não tapa nada
-  return [n[0], n[1], m.salaMais ? 1 : 0, m.salaMenos ? 1 : 0];
+  return [n[0], n[1], m.salaMais && !m.fixo ? 1 : 0, m.salaMenos && !m.fixo ? 1 : 0];
 }
 
 function muro(g: Malha, m: Muro) {
@@ -179,7 +179,7 @@ export function malhasDoAndar(c: Construcao, p: PisoC, terreo: boolean): MalhasA
   }
   for (const b of buracos) for (const [x0, z0, x1, z1] of [[b.x0 - 0.05, b.z0 - 0.05, b.x1 + 0.05, b.z0], [b.x0 - 0.05, b.z1, b.x1 + 0.05, b.z1 + 0.05], [b.x0 - 0.05, b.z0, b.x0, b.z1], [b.x1, b.z0, b.x1 + 0.05, b.z1]] as const)
     g.caixa(x0, -LAJE, z0, x1, 0.03, z1, { xp: LAJE_COR, xn: LAJE_COR, zp: LAJE_COR, zn: LAJE_COR, topo: lisa("#4462FF") }, { dentro: 0.95 });
-  rede.muros.forEach((m) => muro(g, m));
+  semTapadas(rede.muros, p).forEach((m) => muro(g, m));
   rede.vaos.forEach((a) => vao(g, v, a));
   for (const w of rede.tortos) {
     const dx = w.x2 - w.x1, dz = w.z2 - w.z1, L = Math.hypot(dx, dz), nx = -dz / L, nz = dx / L, e = w.esp / 2, corte: Corte = [nx, nz, w.dentro ? 1 : 0, w.dentro ? 1 : 0];

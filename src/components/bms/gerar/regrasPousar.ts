@@ -35,7 +35,8 @@ export function pontoNaSala(lida: { x: number; z: number; larg: number; prof: nu
 
 const tapaPorta = (p: PisoC, modelo: string, x: number, z: number, rot: Rot): boolean => {
   const m = modeloPorId(modelo);
-  if (!m || m.tapete || eAssento(modelo)) return false;
+  // um cartaz ou um autocolante pode estar na própria porta
+  if (!m || m.tapete || eAssento(modelo) || (m.encosto && m.prof <= 0.06)) return false;
   const f = pegadaDoObjeto({ modelo, rot });
   return p.aberturas.some((a) => a.tipo === "porta" && Math.abs(a.x - x) < f.larg / 2 + medidasDoVao(a).larg / 2 - 0.05 && Math.abs(a.z - z) < f.prof / 2 + medidasDoVao(a).larg / 2 - 0.05);
 };
@@ -49,12 +50,12 @@ function desvios(max: number): { x: number; z: number }[] {
 const PERTO = desvios(1), LONGE = desvios(2);
 
 /** O sítio livre mais perto de (x, z), dentro da sala: encostado se o modelo se encosta. null: não cabe por perto. */
-export function pousar(p: PisoC, sala: Ret, modelo: string, x: number, z: number, rot: Rot, ocupados: readonly Ocupante[] = [], longe = false): { x: number; z: number; rot: Rot } | null {
+export function pousar(p: PisoC, sala: Ret, modelo: string, x: number, z: number, rot: Rot, ocupados: readonly Ocupante[] = [], longe = false, /** Se pode ficar virado para outro lado para caber: o que se viu de perto, não. */ roda = true): { x: number; z: number; rot: Rot } | null {
   const m = modeloPorId(modelo);
   if (!m) return null;
   // o que se encosta desliza primeiro ao longo da parede; só vai para o meio da sala se não houver parede livre perto
   for (const soEncostado of m.encosto ? [true, false] : [false]) for (const d of longe ? LONGE : PERTO) {
-    for (const r of [rot, ((rot + 90) % 360) as Rot]) {
+    for (const r of roda ? [rot, ((rot + 90) % 360) as Rot] : [rot]) {
       const f = pegadaDoObjeto({ modelo, rot: r }), bx = ESP_PAREDE / 2 + f.larg / 2, bz = ESP_PAREDE / 2 + f.prof / 2;
       if (sala.x1 - sala.x0 < 2 * bx || sala.z1 - sala.z0 < 2 * bz) continue;
       const cx = Math.min(sala.x1 - bx, Math.max(sala.x0 + bx, x + d.x)), cz = Math.min(sala.z1 - bz, Math.max(sala.z0 + bz, z + d.z));
@@ -90,7 +91,7 @@ function pousarExato(p: PisoC, m: MovelNaSala, ocupados: readonly Ocupante[]): {
   if (md.tapete) return c;
   const paredes = { ...p, objetos: [] }, cabe = cabeNoPiso(paredes, m.modelo, c.x, c.z, c.rot) && !tapaPorta(p, m.modelo, c.x, c.z, c.rot);
   if (cabe && cabeNoPiso(p, m.modelo, c.x, c.z, c.rot, { ocupantes: ocupados })) return c;
-  const perto = pousar(p, m.sala, m.modelo, c.x, c.z, c.rot, ocupados);
+  const perto = pousar(p, m.sala, m.modelo, c.x, c.z, c.rot, ocupados, false, false);
   if (perto && Math.hypot(perto.x - c.x, perto.z - c.z) <= 0.4) return perto;
   return cabe && porCima(p, m.modelo, c.x, c.z, c.rot, ocupados) <= TOCA ? c : perto;
 }

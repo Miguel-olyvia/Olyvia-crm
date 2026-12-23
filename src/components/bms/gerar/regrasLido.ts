@@ -160,7 +160,7 @@ export function deslizou(antes: Mini, agora: Mini): [number, number] | null {
   return [(bx + fino(v(bx - 1, by), v(bx + 1, by))) * 4, (by + fino(v(bx, by - 1), v(bx, by + 1))) * 4];
 }
 
-export interface Lido { t: number; rumo: number | null; p: Pontos; /** O claro e o escuro de cada quadradinho, no cilindro. */ tons: Float32Array; /** Quando se reconheceu pela última vez. */ visto: number; /** Que quadradinhos dele se veem também noutros momentos. */ repetido: Map<Lido, Uint8Array> }
+export interface Lido { t: number; rumo: number | null; p: Pontos; /** O claro e o escuro de cada quadradinho, no cilindro. */ tons: Float32Array; /** Quando se reconheceu pela última vez. */ visto: number; /** Que quadradinhos dele se veem também noutros momentos. */ repetido: Map<Lido, Uint8Array>; /** O número da divisão onde se guardou. */ onde?: number }
 /** Um momento guardado que está agora à vista: onde ficou na imagem e que parte dele se confirmou. */
 interface Posto { k: Lido; m: Passagem; zona: Uint8Array; /** Há quantas medidas não se confirma. */ sem: number }
 /** O que a câmara está a ver, ao lado do que já leu. */
@@ -313,6 +313,16 @@ export function juntarLido(v: Vista, k: Omit<Lido, "visto" | "repetido">, desde:
 }
 /** Um momento que afinal não se guardou deixa de contar como lido. */
 export function tirarLido(v: Vista, k: Lido): void { v.lidos = v.lidos.filter((x) => x !== k); v.postos = v.postos.filter((x) => x.k !== k); for (const x of v.lidos) x.repetido.delete(k); }
+/** Quantas medidas um momento pode estar sem se confirmar e ainda dizer onde se está. */
+const AINDA = 6;
+/** O que se vê agora foi guardado sobretudo noutra divisão: voltou-se a um sítio por onde já se passou. `desde`: o que se guardou na de agora a partir daí não conta (é a mesma sala outra vez, com outro nome). null: não. */
+export function deOutraDivisao(v: { postos: readonly { k: Pick<Lido, "t" | "onde">; sem: number }[] }, aqui: number, desde = Infinity): number | null {
+  const conta = new Map<number, number>();
+  for (const { k, sem } of v.postos) if (sem <= AINDA && k.onde != null && !(k.onde === aqui && k.t >= desde)) conta.set(k.onde, (conta.get(k.onde) ?? 0) + 1);
+  const daqui = conta.get(aqui) ?? 0; conta.delete(aqui);
+  const [outra, n] = [...conta].sort((a, b) => b[1] - a[1])[0] ?? [null, 0];
+  return n > daqui ? outra : null;
+}
 /** Os tons de um momento, para o guardar com `juntarLido`. */
 export const tonsGuardados = (mini: Mini, v: Pick<Vista, "l" | "a">): Float32Array => tonsDe(mini, v).cilindro;
 export const juntarPassos = (desde: Passagem | null, passo: Passagem | null): Passagem | null => (desde && passo ? compor(passo, desde) : null);

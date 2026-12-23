@@ -13,6 +13,8 @@ import { eAMedida, idAMedida, type AMedida } from "../tresd/regrasAMedida";
 import { mobilarSala } from "../tresd/regrasSalasProntas";
 import { eHex } from "../tresd/regrasVariantes";
 import { chaoComCor, paredeComCor } from "./regrasDetalhe";
+import { arrumarDivisorias, juntarSalasRepetidas, semRepetidas } from "./regrasRepetidos";
+import { eDivisoria } from "../tresd/regrasDivisorias";
 import { LADOS, alinhar, pontoNaSala, pousar, pousarMoveis, rotDoLado, type MovelNaSala } from "./regrasPousar";
 
 export type Certeza = "alta" | "media" | "baixa";
@@ -266,7 +268,8 @@ function paredeLida(s: SalaLida): Partial<Pick<SalaC, "tinta" | "dentro">> {
 const resumir = (l: string[], max = 12) => (l.length > max ? [...l.slice(0, max - 1), `E mais ${l.length - max + 1} pontos: confirma o edifício todo.`] : l);
 
 /** Monta o edifício. null: nas imagens não havia nenhuma sala que se aproveitasse. */
-export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
+export function montarEdificio(lidoAssim: EdificioLido): EdificioGerado | null {
+  const lido = juntarSalasRepetidas(lidoAssim);
   const confirmar: string[] = [...(lido.avisos ?? [])];
   // dois pisos com o mesmo nível juntam-se num só (não se perde nenhum)
   if (lido.pisos.length > LIMITES.pisos) confirmar.push(`Só couberam ${LIMITES.pisos} pisos: ficaram ${lido.pisos.length - LIMITES.pisos} de fora.`);
@@ -277,7 +280,7 @@ export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
     niveis.set(nivel, ja ? { nivel, salas: [...ja.salas, ...p.salas], portas: [...ja.portas, ...p.portas], janelas: [...ja.janelas, ...p.janelas], equipamentos: [...ja.equipamentos, ...p.equipamentos], moveis: [...(ja.moveis ?? []), ...(p.moveis ?? [])] } : { ...p, nivel });
   }
   for (const p of niveis.values()) if (!p.salas.length) confirmar.push(`${nomeDoNivel(p.nivel)}: ficou de fora, não se viu nenhuma sala.`);
-  const pisos = [...niveis.values()].sort((a, b) => a.nivel - b.nivel).map((l) => ({ lido: l, salas: arrumarSalas(l.salas, lido.medidas !== "estimadas", confirmar) })).filter((x) => x.salas.length);
+  const pisos = [...niveis.values()].sort((a, b) => a.nivel - b.nivel).map((l) => ({ ...semRepetidas(l), salas: arrumarSalas(l.salas, lido.medidas !== "estimadas", confirmar) })).map(({ piso, ...x }) => ({ lido: piso, ...x })).filter((x) => x.salas.length);
   if (!pisos.length) return null;
 
   // o canto do edifício fica no (0, 0); todos os pisos andam o mesmo, para continuarem uns por cima dos outros
@@ -285,6 +288,7 @@ export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
   for (const s of todas) { s.x0 -= dx; s.x1 -= dx; s.z0 -= dz; s.z1 -= dz; }
 
   const equipamentos: EquipamentoVisto[] = [], feitos: PisoC[] = [];
+  let repetidas = pisos.reduce((t, x) => t + x.quantas, 0);
   for (const { lido: l, salas } of pisos) {
     let p: PisoC = {
       ...pisoVazio(l.nivel),
@@ -308,7 +312,7 @@ export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
       if (!nome) continue;
       if (!porChave.has(e.sala)) confirmar.push(`«${nome}»: não se percebeu em que sala está, ficou em «${s.nome}».`);
       const modelo = modeloDoEquipamento(e), visto = porChave.has(e.sala) ? sitioLido(s, e) : null;
-      const posto = visto && modelo ? pousar(p, s, modelo, visto.x, visto.z, rotDoLado(e.virado), ocupados, true) : null;
+      const posto = visto && modelo ? pousar(p, s, modelo, visto.x, visto.z, rotDoLado(e.virado), ocupados, false, false) ?? pousar(p, s, modelo, visto.x, visto.z, rotDoLado(e.virado), ocupados, true) : null;
       const onde = posto ?? { ...sitioDoEquipamento(p, s, ocupados), rot: 0 as Rot }, chave = `e${equipamentos.length + 1}`;
       const pegada = posto && modelo ? pegadaDoObjeto({ modelo, rot: posto.rot }) : PEGADA_EQUIPAMENTO;
       // o que está em cima de um balcão não ocupa o chão
@@ -322,12 +326,16 @@ export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
       // a sala-tipo só traz os móveis: o chão e as paredes lidos ficam
       if (nova) p = l.moveis ? { ...nova, salas: p.salas } : nova;
     }
-    const moveis = (l.moveis ?? []).flatMap((m): MovelNaSala[] => {
+    const lidos = (l.moveis ?? []).flatMap((m): MovelNaSala[] => {
       const s = porChave.get(m.sala), onde = s && modeloPorId(m.modelo) ? sitioLido(s, m) : null;
       // numa sala-tipo, o que a planta mostra troca de lugar com o igual que lá se pôs
       if (s && onde && !viuSe(s)) { const igual = p.objetos.find((o) => o.modelo === m.modelo && o.x > s.x0 && o.x < s.x1 && o.z > s.z0 && o.z < s.z1); if (igual) p = { ...p, objetos: p.objetos.filter((o) => o !== igual) }; }
       return s && onde ? [{ modelo: m.modelo, ...onde, rot: rotDoLado(m.virado), sala: s, exato: m.exato }] : [];
     });
+    // uma divisória é a parede: vai para a linha dela, uma vez só, por mais lados de onde se tenha visto
+    const div = arrumarDivisorias(p.salas, p.aberturas, lidos.filter((m) => m.exato && eDivisoria(m.modelo))), moveis = [...lidos.filter((m) => !(m.exato && eDivisoria(m.modelo))), ...(div.soltas as MovelNaSala[])];
+    repetidas += div.fora;
+    p = { ...p, objetos: [...p.objetos, ...div.postas.map((o) => ({ id: novoId("o"), modelo: o.modelo, x: o.x, z: o.z, rot: o.rot }))].slice(0, LIMITES.objetos) };
     const feitosMoveis = pousarMoveis(p, moveis, ocupados);
     p = feitosMoveis.p;
     // a máquina de café vai atrás do balcão, se ele teve de se desviar
@@ -341,6 +349,7 @@ export function montarEdificio(lido: EdificioLido): EdificioGerado | null {
   const construcao = lerConstrucao({ v: 1, pisos: feitos, ...(lido.modelos ? { modelos: lido.modelos } : {}) });
   if (!construcao) return null;
   if (pisosSemLigacao(construcao).length) confirmar.push("Há pisos sem escada nem elevador: junta onde se sobe.");
+  if (repetidas) confirmar.push(repetidas === 1 ? "Uma coisa tinha sido vista duas vezes: ficou uma." : `${repetidas} coisas tinham sido vistas mais do que uma vez: ficou uma de cada.`);
   const incertas = todas.filter((s) => s.certeza === "baixa").map((s) => `«${s.nome}»`);
   if (incertas.length) confirmar.push(`Medidas pouco certas: ${incertas.slice(0, 6).join(", ")}${incertas.length > 6 ? ` e mais ${incertas.length - 6}` : ""}.`);
   for (const o of aparelhosNoDesenho(construcao)) {

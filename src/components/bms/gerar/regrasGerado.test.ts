@@ -42,7 +42,7 @@ describe("montarEdificio", () => {
     expect(semSobrepor(p)).toBe(true);
   });
   it("duas salas no mesmo sítio: fica uma e diz-se qual saiu", () => {
-    const r = montarEdificio(lido(piso(0, [sala("a", "copa", 0, 0, 4, 4), sala("b", "copa", 0, 0, 4, 4)])))!;
+    const r = montarEdificio(lido(piso(0, [sala("a", "copa", 0, 0, 4, 4), sala("b", "reunioes", 0, 0, 4, 4)])))!;
     expect(r.construcao.pisos[0]!.salas).toHaveLength(1);
     expect(r.confirmar.some((t) => t.includes("ficou de fora"))).toBe(true);
   });
@@ -109,7 +109,7 @@ describe("nada se perde sem se dizer", () => {
     for (const t of ["o máximo de uma sala", "«b» ficou de fora", "Piso 1: ficou de fora", "«Caldeira»"]) expect(r.confirmar.join("\n").toLowerCase()).toContain(t.toLowerCase());
   });
   it("com muitas dúvidas, as nossas vêm primeiro e diz-se quantas faltam", () => {
-    const r = montarEdificio({ ...lido(piso(0, [sala("a", "copa", 0, 0, 4, 4), sala("b", "copa", 0, 0, 4, 4)])), duvidas: Array.from({ length: 20 }, (_, i) => `Dúvida ${i}`) })!;
+    const r = montarEdificio({ ...lido(piso(0, [sala("a", "copa", 0, 0, 4, 4), sala("b", "reunioes", 0, 0, 4, 4)])), duvidas: Array.from({ length: 20 }, (_, i) => `Dúvida ${i}`) })!;
     expect(r.confirmar).toHaveLength(12);
     expect(r.confirmar[0]).toContain("ficou de fora");
     expect(r.confirmar[11]).toContain("E mais");
