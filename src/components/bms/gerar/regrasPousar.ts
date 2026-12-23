@@ -54,13 +54,14 @@ export function pousar(p: PisoC, sala: Ret, modelo: string, x: number, z: number
   const m = modeloPorId(modelo);
   if (!m) return null;
   // o que se encosta desliza primeiro ao longo da parede; só vai para o meio da sala se não houver parede livre perto
-  for (const soEncostado of m.encosto ? [true, false] : [false]) for (const d of longe ? LONGE : PERTO) {
+  // e o que não pode rodar procura primeiro uma parede para o lado de que já está virado
+  for (const [soEncostado, direito] of m.encosto ? (roda ? [[true, false], [false, false]] : [[true, true], [true, false], [false, false]]) : [[false, false]]) for (const d of longe ? LONGE : PERTO) {
     for (const r of roda ? [rot, ((rot + 90) % 360) as Rot] : [rot]) {
       const f = pegadaDoObjeto({ modelo, rot: r }), bx = ESP_PAREDE / 2 + f.larg / 2, bz = ESP_PAREDE / 2 + f.prof / 2;
       if (sala.x1 - sala.x0 < 2 * bx || sala.z1 - sala.z0 < 2 * bz) continue;
       const cx = Math.min(sala.x1 - bx, Math.max(sala.x0 + bx, x + d.x)), cz = Math.min(sala.z1 - bz, Math.max(sala.z0 + bz, z + d.z));
       const e = encostarObjeto(p, modelo, cx, cz, r), q = e.encostado ? e : { x: arred(cx), z: arred(cz), rot: r };
-      if (soEncostado && !e.encostado) continue;
+      if ((soEncostado && !e.encostado) || (direito && e.rot !== r)) continue;
       if (q.x < sala.x0 || q.x > sala.x1 || q.z < sala.z0 || q.z > sala.z1) continue;
       if (cabeNoPiso(p, modelo, q.x, q.z, q.rot, { ocupantes: ocupados }) && !tapaPorta(p, modelo, q.x, q.z, q.rot)) return { x: q.x, z: q.z, rot: q.rot };
       if (e.encostado) break; // encostado, a rotação é a da parede: experimentar outra não muda nada
@@ -97,13 +98,15 @@ function pousarExato(p: PisoC, m: MovelNaSala, ocupados: readonly Ocupante[]): {
 }
 
 export interface MovelNaSala { modelo: string; x: number; z: number; rot: Rot; sala: Ret; /** Viu-se de perto, com o tamanho certo. */ exato?: boolean }
+/** Onde uma coisa se viu, e quanto andou para caber. */
+export type Desviado = Ret & { dx: number; dz: number };
 /**
  * Pousa os móveis que se viram: primeiro os que encostam, as mesas e o resto; depois as cadeiras, à mesa; no fim, o que está em cima
  * dos outros. Devolve quantos não couberam e quanto se desviou o que estava num ponto (o que está em cima vai atrás).
  */
-export function pousarMoveis(p: PisoC, moveis: readonly MovelNaSala[], ocupados: readonly Ocupante[]): { p: PisoC; faltaram: number; desvio: (x: number, z: number) => { x: number; z: number } } {
+export function pousarMoveis(p: PisoC, moveis: readonly MovelNaSala[], ocupados: readonly Ocupante[], /** Os equipamentos que se desviaram: o que tinham em cima vai atrás. */ desviados: readonly Desviado[] = []): { p: PisoC; faltaram: number; desvio: (x: number, z: number) => { x: number; z: number } } {
   const ordem = (m: MovelNaSala) => (m.exato && modeloPorId(m.modelo)?.tapete ? 4 : eAssento(m.modelo) ? 3 : modeloPorId(m.modelo)?.encosto ? 0 : eMesa(m.modelo) ? 1 : 2);
-  const mexidos: { x0: number; z0: number; x1: number; z1: number; dx: number; dz: number }[] = [];
+  const mexidos: Desviado[] = [...desviados];
   const desvio = (x: number, z: number) => { const h = mexidos.find((q) => x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1); return { x: h?.dx ?? 0, z: h?.dz ?? 0 }; };
   let faltaram = 0;
   for (const m of [...moveis].sort((a, b) => ordem(a) - ordem(b))) {

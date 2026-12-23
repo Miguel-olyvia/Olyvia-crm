@@ -2,14 +2,16 @@
 // gastar nada). Só aparece quando há o que arrumar, e dá para desfazer enquanto ninguém mexer mais na planta.
 import { useMemo, useState } from "react";
 import { Check, Sparkles, Undo2 } from "lucide-react";
+import { postosDosAtivos } from "../gerar/regrasAssentar";
 import { arrumarFeito } from "../gerar/regrasRepetidos";
 import { BotaoLigeiro, BotaoPrincipal } from "../pecas";
 import type { Construcao } from "../tresd/regrasConstrucao";
+import type { AtivoPlanta } from "../tresd/regrasPlanta";
 
 const quantas = (n: number, uma: string, varias: string) => (n ? [n === 1 ? uma : `${n} ${varias}`] : []);
 /** `aoGuardar` devolve a versão que ficou, ou null se não ficou guardada. */
-export function ArrumarRepetidos({ gravada, versao, aGravar, aoGuardar }: { gravada: Construcao; versao: number | null; aGravar: boolean; aoGuardar: (c: Construcao) => Promise<number | null> }) {
-  const r = useMemo(() => arrumarFeito(gravada), [gravada]), [feito, setFeito] = useState<{ antes: Construcao; versao: number } | null>(null), [deixar, setDeixar] = useState(false);
+export function ArrumarRepetidos({ gravada, ativos, versao, aGravar, aoGuardar }: { gravada: Construcao; ativos: readonly AtivoPlanta[]; versao: number | null; aGravar: boolean; aoGuardar: (c: Construcao) => Promise<number | null> }) {
+  const r = useMemo(() => arrumarFeito(gravada, postosDosAtivos(gravada, ativos)), [gravada, ativos]), [feito, setFeito] = useState<{ antes: Construcao; versao: number } | null>(null), [deixar, setDeixar] = useState(false);
   const porArrumar = r.repetidos + r.mexidos, podeDesfazer = !!feito && feito.versao === versao;
   if (deixar || (!podeDesfazer && !porArrumar)) return null;
   const arrumar = async () => { const v = await aoGuardar(r.construcao); if (v != null) setFeito({ antes: gravada, versao: v }); };

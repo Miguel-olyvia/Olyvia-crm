@@ -15,7 +15,8 @@ import { eHex } from "../tresd/regrasVariantes";
 import { chaoComCor, paredeComCor } from "./regrasDetalhe";
 import { arrumarDivisorias, juntarSalasRepetidas, semRepetidas } from "./regrasRepetidos";
 import { eDivisoria } from "../tresd/regrasDivisorias";
-import { LADOS, alinhar, pontoNaSala, pousar, pousarMoveis, rotDoLado, type MovelNaSala } from "./regrasPousar";
+import { LADOS, alinhar, pontoNaSala, pousar, pousarMoveis, rotDoLado, type Desviado, type MovelNaSala } from "./regrasPousar";
+import { assentar } from "./regrasAssentar";
 
 export type Certeza = "alta" | "media" | "baixa";
 export interface SalaLida { chave: string; nome: string; tipo: string; x: number; z: number; larg: number; prof: number; certeza: Certeza;
@@ -287,7 +288,7 @@ export function montarEdificio(lidoAssim: EdificioLido): EdificioGerado | null {
   const todas = pisos.flatMap((x) => x.salas), dx = Math.min(...todas.map((s) => s.x0)), dz = Math.min(...todas.map((s) => s.z0));
   for (const s of todas) { s.x0 -= dx; s.x1 -= dx; s.z0 -= dz; s.z1 -= dz; }
 
-  const equipamentos: EquipamentoVisto[] = [], feitos: PisoC[] = [];
+  const equipamentos: EquipamentoVisto[] = [], feitos: PisoC[] = [], modelos: Record<string, AMedida> = { ...lido.modelos };
   let repetidas = pisos.reduce((t, x) => t + x.quantas, 0);
   for (const { lido: l, salas } of pisos) {
     let p: PisoC = {
@@ -305,7 +306,7 @@ export function montarEdificio(lidoAssim: EdificioLido): EdificioGerado | null {
       }
     }
     // primeiro os equipamentos, depois os móveis: os móveis é que se desviam
-    const ocupados: Ocupante[] = [], porChave = new Map(salas.map((s) => [s.chave, s]));
+    const ocupados: Ocupante[] = [], desviados: Desviado[] = [], porChave = new Map(salas.map((s) => [s.chave, s]));
     if (l.equipamentos.length > 60) confirmar.push(`${nomeDoNivel(l.nivel)}: só se juntam 60 equipamentos de cada vez, ficaram ${l.equipamentos.length - 60} de fora.`);
     for (const e of l.equipamentos.slice(0, 60)) {
       const nome = curto(e.nome, 120), s = porChave.get(e.sala) ?? salas[0]!;
@@ -316,7 +317,10 @@ export function montarEdificio(lidoAssim: EdificioLido): EdificioGerado | null {
       const onde = posto ?? { ...sitioDoEquipamento(p, s, ocupados), rot: 0 as Rot }, chave = `e${equipamentos.length + 1}`;
       const pegada = posto && modelo ? pegadaDoObjeto({ modelo, rot: posto.rot }) : PEGADA_EQUIPAMENTO;
       // o que está em cima de um balcão não ocupa o chão
-      if (!(posto && modelo && modeloPorId(modelo)?.tapete)) ocupados.push({ id: chave, x: onde.x, z: onde.z, larg: pegada.larg, prof: pegada.prof });
+      if (!(posto && modelo && modeloPorId(modelo)?.tapete)) {
+        ocupados.push({ id: chave, x: onde.x, z: onde.z, larg: pegada.larg, prof: pegada.prof });
+        if (visto && posto) desviados.push({ x0: visto.x - pegada.larg / 2, x1: visto.x + pegada.larg / 2, z0: visto.z - pegada.prof / 2, z1: visto.z + pegada.prof / 2, dx: posto.x - visto.x, dz: posto.z - visto.z });
+      }
       equipamentos.push({ chave, nome, marca: curto(e.marca, 80) || null, categoria: (modelo && categoriaDoModelo(modelo)) ?? categoriaDe(nome) ?? (modelo ? categoriaRegistavel(modelo) : null), sala: s.nome, nivel: l.nivel, piso: nomeDoNivel(l.nivel), ...onde, certeza: e.certeza, modelo, ...(e.vista ? { vista: e.vista } : {}) });
     }
     // uma sala que se viu por dentro fica como se viu; as outras levam a mobília do tipo delas
@@ -336,17 +340,20 @@ export function montarEdificio(lidoAssim: EdificioLido): EdificioGerado | null {
     const div = arrumarDivisorias(p.salas, p.aberturas, lidos.filter((m) => m.exato && eDivisoria(m.modelo))), moveis = [...lidos.filter((m) => !(m.exato && eDivisoria(m.modelo))), ...(div.soltas as MovelNaSala[])];
     repetidas += div.fora;
     p = { ...p, objetos: [...p.objetos, ...div.postas.map((o) => ({ id: novoId("o"), modelo: o.modelo, x: o.x, z: o.z, rot: o.rot }))].slice(0, LIMITES.objetos) };
-    const feitosMoveis = pousarMoveis(p, moveis, ocupados);
+    const feitosMoveis = pousarMoveis(p, moveis, ocupados, desviados);
     p = feitosMoveis.p;
     // a máquina de café vai atrás do balcão, se ele teve de se desviar
     for (const e of equipamentos) if (e.nivel === l.nivel && e.modelo && modeloPorId(e.modelo)?.tapete) { const d = feitosMoveis.desvio(e.x, e.z); e.x += d.x; e.z += d.z; }
+    // o que está em cima de um móvel fica todo em cima dele, à altura do tampo
+    const pousadas = assentar(p, modelos, equipamentos.flatMap((e) => (e.nivel === l.nivel && e.modelo ? [{ modelo: e.modelo, x: e.x, z: e.z, rot: e.rot }] : [])));
+    p = pousadas.p; Object.assign(modelos, pousadas.modelos);
     const semModelo = (l.moveis ?? []).filter((m) => !porChave.has(m.sala) || !modeloPorId(m.modelo)).length;
     if (semModelo) confirmar.push(`${nomeDoNivel(l.nivel)}: ${semModelo === 1 ? "viu-se um móvel que a maquete não sabe desenhar" : `viram-se ${semModelo} móveis que a maquete não sabe desenhar`}.`);
     if (feitosMoveis.faltaram) confirmar.push(`${nomeDoNivel(l.nivel)}: ${feitosMoveis.faltaram === 1 ? "um móvel não coube" : `${feitosMoveis.faltaram} móveis não couberam`}, vê se as medidas estão certas.`);
     feitos.push(p);
   }
 
-  const construcao = lerConstrucao({ v: 1, pisos: feitos, ...(lido.modelos ? { modelos: lido.modelos } : {}) });
+  const construcao = lerConstrucao({ v: 1, pisos: feitos, ...(lido.modelos ? { modelos } : {}) });
   if (!construcao) return null;
   if (pisosSemLigacao(construcao).length) confirmar.push("Há pisos sem escada nem elevador: junta onde se sobe.");
   if (repetidas) confirmar.push(repetidas === 1 ? "Uma coisa tinha sido vista duas vezes: ficou uma." : `${repetidas} coisas tinham sido vistas mais do que uma vez: ficou uma de cada.`);
