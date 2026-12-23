@@ -56,6 +56,24 @@ export async function selectInBatchesOrThrow<T>(
   return results.flatMap(r => r.data || []);
 }
 
+// Lê uma listagem inteira, página a página. O servidor corta cada resposta
+// (1000 linhas por omissão) sem dar erro, e quem ficar depois do corte
+// desaparece do ecrã. Avança pelo número de linhas recebidas e só pára numa
+// página vazia, para funcionar mesmo que o limite do servidor seja menor.
+// A query tem de ter uma ordem única (ex.: .order("name").order("id")).
+export async function selectAllPagesOrThrow<T>(
+  runQuery: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+  pageSize = 1000,
+): Promise<T[]> {
+  const all: T[] = [];
+  for (;;) {
+    const { data, error } = await runQuery(all.length, all.length + pageSize - 1);
+    if (error) throw new Error(error.message);
+    if (!data || data.length === 0) return all;
+    all.push(...data);
+  }
+}
+
 export function useEntityIdentity() {
   const [identityMap, setIdentityMap] = useState<Record<string, EntityIdentity>>({});
   // Mirrors identityMap so resolveEntities/getIdentity can read the latest

@@ -76,7 +76,7 @@ import { UsersFAQDialog } from "@/components/users/UsersFAQDialog";
 import UserHistoryDialog from "@/components/users/UserHistoryDialog";
 import { usePermissions } from "@/hooks/usePermissions";
 import { usePermissionScope, canActOnEntity } from "@/hooks/usePermissionScope";
-import { selectInBatches, selectInBatchesOrThrow } from "@/hooks/useEntityIdentity";
+import { selectAllPagesOrThrow, selectInBatches, selectInBatchesOrThrow } from "@/hooks/useEntityIdentity";
 import { PhoneEntry } from "@/components/users/MultiValuePhoneInput";
 import { UsersTableColumns, UserColumnConfig } from "@/components/users/UsersTableColumns";
 import { NoOrganizationState } from "@/components/NoOrganizationState";
@@ -558,12 +558,15 @@ export default function UsersNew() {
       };
 
       // Fetch users (no FK join - tables lack foreign keys)
-      const { data: usersData, error: usersError } = await supabase
-        .from("anew_users")
-        .select("*")
-        .order("name");
-
-      if (usersError) throw usersError;
+      // Todas as páginas: num só pedido o servidor devolvia apenas os primeiros
+      // 1000 por nome, e os restantes nunca apareciam (nem na pesquisa).
+      const usersData = await selectAllPagesOrThrow((from, to) =>
+        supabase
+          .from("anew_users")
+          .select("*")
+          .order("name")
+          .order("id")
+          .range(from, to));
 
       // Fetch all memberships separately
       const userIds = (usersData || []).map((u: any) => u.id);

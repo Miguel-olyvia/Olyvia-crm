@@ -70,10 +70,15 @@ const LINHAS: Record<string, any[]> = {
 
 function construtorDeConsulta(tabela: string) {
   const linhas = LINHAS[tabela] ?? [];
-  const resultado = { data: linhas, error: null };
+  let resultado = { data: linhas, error: null };
   const q: any = new Proxy(
     {
       then: (r: any) => Promise.resolve(resultado).then(r),
+      // Como o servidor: depois da última linha, a página vem vazia.
+      range: (de: number, ate: number) => {
+        resultado = { data: linhas.slice(de, ate + 1), error: null };
+        return q;
+      },
       maybeSingle: () => Promise.resolve({ data: null, error: null }),
       single: () => Promise.resolve({ data: null, error: null }),
     },
