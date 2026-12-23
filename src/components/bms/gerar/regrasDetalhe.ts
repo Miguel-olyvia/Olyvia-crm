@@ -147,6 +147,21 @@ export function lerDetalhe(d: unknown): Detalhe | null {
 
 /** `porque`: o que se passou, quando não há detalhe. */
 export interface Visto { trabalho: Trabalho; detalhe: Detalhe | null; porque?: string }
+/** Uma divisão enquanto se desenha: por ver, já vista ou que não se conseguiu ver. */
+export interface SalaAMeio { nome: string; estado: "por_ver" | "vista" | "falhou" }
+/** O edifício a meio da segunda volta, para se ir vendo. O que ainda não se viu fica vazio, sem a mobília do costume: não se mostra o que ninguém viu. */
+export function aMeio(lido: EdificioLido, todos: readonly Trabalho[], feitos: readonly Visto[]): { lido: EdificioLido; salas: SalaAMeio[] } {
+  const r = juntarDetalhe(lido, feitos), estados = new Map<SalaLida, SalaAMeio["estado"]>();
+  for (const t of todos) for (const s of t.salas) estados.set(s, "por_ver");
+  for (const f of feitos) for (const s of f.trabalho.salas) estados.set(s, f.detalhe ? "vista" : "falhou");
+  // uma sala em L são dois retângulos com o mesmo nome: diz-se uma vez, com o que ainda falta
+  const nomes = new Map<string, SalaAMeio>();
+  for (const p of lido.pisos) for (const s of p.salas) {
+    const estado = estados.get(s), nome = txt(s.nome, 40) || "Sala", k = `${p.nivel}|${nome}`, ja = nomes.get(k);
+    if (estado && (!ja || estado === "por_ver")) nomes.set(k, { nome, estado });
+  }
+  return { lido: { ...r, pisos: r.pisos.map((p) => ({ ...p, moveis: p.moveis ?? [], salas: p.salas.map((s) => ({ ...s, vista: true })) })) }, salas: [...nomes.values()] };
+}
 const nomesDe = (l: readonly SalaLida[]) => l.map((s) => `«${txt(s.nome, 60) || "Sala"}»`).join(", ");
 const doCostume = (l: readonly SalaLida[]) => (l.length === 1 ? "Ficou com a mobília do costume." : "Ficaram com a mobília do costume.");
 /** O edifício medido na primeira volta com o que se viu na segunda. Uma sala que falhou fica com a mobília do tipo dela, e diz-se. */

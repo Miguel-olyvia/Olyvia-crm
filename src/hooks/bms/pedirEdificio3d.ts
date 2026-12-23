@@ -2,7 +2,7 @@
 // de cada vez, só com as imagens delas e em grande. As contas estão em regrasDetalhe.ts e regrasGerado.ts.
 import type { ImagemPronta } from "@/components/bms/gerar/imagens";
 import { escolherParaDesenho } from "@/components/bms/percurso/regrasVias";
-import { AO_MESMO_TEMPO, juntarDetalhe, lerDetalhe, partir, planoDe, textoDasSalas, trabalhos, type Trabalho, type Visto } from "@/components/bms/gerar/regrasDetalhe";
+import { AO_MESMO_TEMPO, aMeio, juntarDetalhe, lerDetalhe, partir, planoDe, textoDasSalas, trabalhos, type Trabalho, type Visto } from "@/components/bms/gerar/regrasDetalhe";
 import { juntarSalasRepetidas } from "@/components/bms/gerar/regrasRepetidos";
 import { lerResposta, type EdificioLido } from "@/components/bms/gerar/regrasGerado";
 import { supabase } from "@/integrations/supabase/client";
@@ -51,9 +51,9 @@ export function emGrande(imagens: readonly ImagemPronta[], quais: readonly numbe
   return l.map((i) => { const a = i.grande ? i.grande.length - i.dados.length : 0; if (!i.grande || a > falta) return { origem: i.origem, dados: i.dados }; falta -= a; return { origem: i.origem, dados: i.grande }; });
 }
 
-export interface PedidoDesenho { edificioId: string; imagens: readonly ImagemPronta[]; notas: string; aoAndar?: (texto: string) => void; sinal?: AbortSignal; /** Só para os testes. */ espera?: number }
+export interface PedidoDesenho { edificioId: string; imagens: readonly ImagemPronta[]; notas: string; aoAndar?: (texto: string) => void; sinal?: AbortSignal; /** O edifício a meio: logo que a planta está medida e a cada parte que se acaba de ver. */ aoVer?: (m: ReturnType<typeof aMeio>) => void; /** Só para os testes. */ espera?: number }
 /** `cortadas`: imagens que não seguiram porque a função publicada ainda é a antiga. */
-export async function pedirDesenho({ edificioId, imagens, notas, aoAndar, sinal, espera = ESPERA_PRIMEIRA }: PedidoDesenho): Promise<{ lido: EdificioLido; cortadas: number }> {
+export async function pedirDesenho({ edificioId, imagens, notas, aoAndar, aoVer, sinal, espera = ESPERA_PRIMEIRA }: PedidoDesenho): Promise<{ lido: EdificioLido; cortadas: number }> {
   const planta = (l: readonly ImagemPronta[]) => chamar({ fase: "planta", edificio_id: edificioId, imagens: pequenas(l), notas }, sinal);
   // `usadas`: as que a planta viu. É por elas que as salas dizem em que imagens aparecem.
   let data: unknown, cortadas = 0, usadas = imagens;
@@ -72,9 +72,12 @@ export async function pedirDesenho({ edificioId, imagens, notas, aoAndar, sinal,
   if ((data as { fase?: unknown }).fase !== "planta") return { lido, cortadas };
 
   // a que tem mais para ver vai à frente: é a que demora mais, e assim esperar por ela não atrasa o fim
-  const fila = trabalhos(lido, usadas.length).sort((a, b) => b.imagens.length - a.imagens.length), feitos: Visto[] = [], guardar = fila.length > 1;
+  const fila = trabalhos(lido, usadas.length).sort((a, b) => b.imagens.length - a.imagens.length), todos = [...fila], feitos: Visto[] = [], guardar = fila.length > 1;
+  const mostrar = () => { if (todos.length && !sinal?.aborted) aoVer?.(aMeio(lido, todos, feitos)); };
+  mostrar();
   let total = fila.length, feitas = 0, parou: string | undefined;
-  const dizer = (t: Trabalho) => aoAndar?.(`A ver de perto ${textoDasSalas(t.salas)}. ${feitas} de ${total} ${total === 1 ? "parte vista" : "partes vistas"}.`);
+  // diz-se o que se está mesmo a ver agora: o que já acabou sai da frase
+  const emCurso = new Set<Trabalho>(), dizer = () => { if (emCurso.size) aoAndar?.(`A ver de perto ${textoDasSalas([...emCurso].flatMap((t) => t.salas))}. ${feitas} de ${total} ${total === 1 ? "parte vista" : "partes vistas"}.`); };
   async function ver(t: Trabalho): Promise<Visto[]> {
     const piso = lido!.pisos.find((p) => p.nivel === t.nivel)!, corpo = { fase: "detalhe", edificio_id: edificioId, imagens: emGrande(usadas, t.imagens), notas, guardar, plano: { ...planoDe(t, piso), rumo_cima: lido!.rumo_cima ?? 0 } };
     let porque: string | undefined;
@@ -102,7 +105,7 @@ export async function pedirDesenho({ edificioId, imagens, notas, aoAndar, sinal,
   const primeira = new Promise<void>((ok) => { largar = ok; });
   await Promise.all(Array.from({ length: Math.min(AO_MESMO_TEMPO, fila.length) }, async (_, i) => {
     if (i) await Promise.race([primeira, new Promise((ok) => setTimeout(ok, espera))]);
-    for (let t = fila.shift(); t; t = fila.shift()) { dizer(t); try { feitos.push(...(await ver(t))); } finally { largar(); } feitas++; dizer(t); }
+    for (let t = fila.shift(); t; t = fila.shift()) { emCurso.add(t); dizer(); try { feitos.push(...(await ver(t))); } finally { largar(); emCurso.delete(t); } feitas++; dizer(); mostrar(); }
   }));
   return { lido: juntarDetalhe(lido, feitos), cortadas };
 }

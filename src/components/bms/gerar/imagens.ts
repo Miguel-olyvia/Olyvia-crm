@@ -108,7 +108,9 @@ const evento = (v: HTMLVideoElement, nome: string, fazer: () => void) => new Pro
 });
 /** Quantos momentos valem a pena de um vídeo curto: acima de três em cada dois segundos já não se vê nada de novo (medido na bancada), só se paga mais. */
 export const quantasDe = (duracao: number, max: number): number => Math.min(max, Math.max(12, Math.ceil(duracao * 1.5)));
-async function doVideo(f: File, n: number, max: number, duas: boolean, aoVer?: (parte: number) => void): Promise<DuasMedidas[]> {
+/** Os ficheiros mudaram a meio: não se acaba o que já não serve. */
+const seguir = (sinal?: AbortSignal) => { if (sinal?.aborted) throw new DOMException("Os ficheiros mudaram.", "AbortError"); };
+async function doVideo(f: File, n: number, max: number, duas: boolean, aoVer?: (parte: number) => void, sinal?: AbortSignal): Promise<DuasMedidas[]> {
   const v = document.createElement("video"), url = URL.createObjectURL(f);
   v.muted = true; v.playsInline = true; v.preload = "auto";
   try {
@@ -123,6 +125,7 @@ async function doVideo(f: File, n: number, max: number, duas: boolean, aoVer?: (
     p.width = deitado ? LARG_MEDIDA : ALT_MEDIDA; p.height = deitado ? ALT_MEDIDA : LARG_MEDIDA;
     const vistos: Momento[] = [], quando = espreitar(v.duration, n, Math.max(n, ESPREITAR_MAX)), inicio = performance.now();
     for (const [i, t] of quando.entries()) {
+      seguir(sinal);
       if (i >= n && performance.now() - inicio > TEMPO_ESPREITAR) break;
       try { await ir(t); } catch (e) {
         // um ponto estragado do vídeo não deita fora o que já se viu
@@ -138,6 +141,7 @@ async function doVideo(f: File, n: number, max: number, duas: boolean, aoVer?: (
     const ficam = escolherMomentos(vistos, quantasDe(v.duration, n)), out: DuasMedidas[] = []; let falhas = 0;
     for (const [i, k] of ficam.entries()) {
       const { t } = vistos[k]!;
+      seguir(sinal);
       try { await ir(t); } catch (e) { if (++falhas > 2 && !out.length) throw e; console.warn("[edificio 3d] um momento do vídeo não abriu", t); continue; }
       const em = (l: number, q: number, limite: number) => { const { c, g } = tela(v.videoWidth, v.videoHeight, l); g.drawImage(v, 0, 0, c.width, c.height); return jpegAte(comLegenda(c, `Vídeo, aos ${relogio(t)}`), q, limite); };
       out.push(duas && Math.max(v.videoWidth, v.videoHeight) > LADO_FOTOGRAMA ? { dados: em(LADO_FOTOGRAMA, 0.78, max), grande: em(LADO_FOTOGRAMA_GRANDE, 0.8, MAX_GRANDE) } : { dados: em(LADO_MAX, 0.76, max) });
@@ -146,13 +150,14 @@ async function doVideo(f: File, n: number, max: number, duas: boolean, aoVer?: (
     if (!out.length) throw new Error("video");
     return out;
   } catch (e) {
+    if (sinal?.aborted) throw e;
     console.warn("[edificio 3d] o vídeo não abriu", e);
     throw new Error(`«${f.name}» não abre neste browser. Deve abrir no telemóvel que o gravou; fotografias também servem.`);
   } finally { v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); }
 }
 
-/** Prepara tudo, pela ordem: plantas, fotografias e vídeos. `max`: quantas imagens cabem. `duas`: os fotogramas vão em dois tamanhos (para desenhar já); sem isso vai um só, que serve para tudo (o que o cliente manda fica guardado). `deFora`: quantas não couberam. */
-export async function prepararImagens(ficheiros: readonly File[], aoAndar?: (feitas: number, total: number) => void, max = MAX_IMAGENS, espaco = MAX_TOTAL, duas = false): Promise<{ imagens: ImagemPronta[]; deFora: number }> {
+/** Prepara tudo, pela ordem: plantas, fotografias e vídeos. `max`: quantas imagens cabem. `duas`: os fotogramas vão em dois tamanhos (para desenhar já); sem isso vai um só, que serve para tudo (o que o cliente manda fica guardado). `deFora`: quantas não couberam. `sinal`: para parar a meio, quando os ficheiros mudaram. */
+export async function prepararImagens(ficheiros: readonly File[], aoAndar?: (feitas: number, total: number) => void, max = MAX_IMAGENS, espaco = MAX_TOTAL, duas = false, sinal?: AbortSignal): Promise<{ imagens: ImagemPronta[]; deFora: number }> {
   const de = (o: Origem) => ficheiros.filter((f) => origemDoFicheiro(f) === o), pdfs = de("planta"), fotos = de("foto"), videos = de("video");
   const total = pdfs.length + fotos.length + videos.length;
   if (!total) throw new Error("Falta escolher um vídeo, fotografias ou uma planta.");
@@ -160,12 +165,12 @@ export async function prepararImagens(ficheiros: readonly File[], aoAndar?: (fei
   const andou = () => aoAndar?.(++feitas, total), paginas: string[] = [];
   let aMais = 0;
   const grandes = !videos.length && fotos.length + pdfs.length <= POUCAS ? LADO_PLANTA : LADO_MAX;
-  for (const f of pdfs) { const d = await doPdf(f, LADO_PLANTA); paginas.push(...d.paginas); aMais += d.aMais; andou(); }
+  for (const f of pdfs) { seguir(sinal); const d = await doPdf(f, LADO_PLANTA); paginas.push(...d.paginas); aMais += d.aMais; andou(); }
   const r = repartir(paginas.length, fotos.length, videos.length, max), imagens: ImagemPronta[] = paginas.slice(0, r.plantas).map((dados) => ({ origem: "planta", dados }));
   // o que sobra do pedido divide-se por igual pelas fotografias e pelos fotogramas
   const livre = espaco - imagens.reduce((t, i) => t + i.dados.length, 0), cada = Math.min(1_350_000, livre / Math.max(1, r.fotos + r.porVideo * videos.length));
-  for (const f of fotos.slice(0, r.fotos)) { imagens.push({ origem: "foto", ...(await daFoto(f, grandes, cada)) }); andou(); }
-  for (const f of videos) { for (const medidas of await doVideo(f, r.porVideo, cada, duas, (parte) => aoAndar?.(Math.round((feitas + Math.min(parte, 0.99)) * 100) / 100, total))) imagens.push({ origem: "video", ...medidas }); andou(); }
+  for (const f of fotos.slice(0, r.fotos)) { seguir(sinal); imagens.push({ origem: "foto", ...(await daFoto(f, grandes, cada)) }); andou(); }
+  for (const f of videos) { for (const medidas of await doVideo(f, r.porVideo, cada, duas, (parte) => aoAndar?.(Math.round((feitas + Math.min(parte, 0.99)) * 100) / 100, total), sinal)) imagens.push({ origem: "video", ...medidas }); andou(); }
   const ficam = imagens.slice(0, max);
   if (ficam.reduce((t, i) => t + i.dados.length, 0) > MAX_TOTAL) throw new Error("As imagens ficaram grandes demais. Com menos fotografias já deve dar.");
   return { imagens: ficam, deFora: aMais + paginas.length - r.plantas + fotos.length - r.fotos + Math.max(0, imagens.length - ficam.length) };

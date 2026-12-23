@@ -7,6 +7,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invo
   pedidos.push(body); const r = (await responder(body)) as { estado?: number; corpo?: unknown };
   return r.estado ? { data: null, error: { name: "FunctionsHttpError", context: { status: r.estado, json: async () => r.corpo } } } : { data: r, error: null };
 } } } }));
+const { montarEdificio } = await import("@/components/bms/gerar/regrasGerado");
 const { pedirDesenho } = await import("../pedirEdificio3d");
 
 const imagens = (n: number) => Array.from({ length: n }, (_, i) => ({ origem: "foto" as const, dados: `p${i + 1}`, grande: `g${i + 1}` })) as never;
@@ -39,6 +40,20 @@ describe("pedir o 3D em duas voltas", () => {
     // se ela demorar, as outras não ficam paradas
     pedidos.length = 0; const outra = pedirDesenho({ edificioId: "e", imagens: imagens(4), notas: "", espera: 10 }); await new Promise((ok) => setTimeout(ok, 60));
     expect(detalhes()).toHaveLength(3); soltar(null); await outra;
+  });
+  it("vai mostrando: primeiro a planta vazia, depois cada parte que se acaba de ver, e o fim é igual", async () => {
+    const coisas = (c: Corpo) => ({ ...pormenor(c), coisas: [{ sala: c.plano!.salas[0]!.chave, nome: "Mesa", modelo: "secretaria", uso: "mesa", cor: "", pecas: [], lugares: [`${c.plano!.salas[0]!.chave === "a" ? 6 : 18} 3 baixo`], quantos: 1 }] });
+    responder = (c) => (c.fase === "planta" ? planta([sala("a", 0, 12, [1, 2]), sala("b", 12, 12, [3])]) : c.plano!.salas[0]!.chave === "b" ? { error: "Não aceitou.", deVez: true } : coisas(c));
+    const ditos: string[] = [], vistos: { salas: { nome: string; estado: string }[]; lido: { pisos: { moveis?: unknown[] }[] } }[] = [];
+    const { lido } = await pedirDesenho({ edificioId: "e", imagens: imagens(4), notas: "", aoVer: (m) => vistos.push(m), aoAndar: (x) => ditos.push(x) });
+    expect(vistos.map((m) => m.salas.map((s) => s.estado).join())).toEqual(["por_ver,por_ver", "vista,por_ver", "vista,falhou"]);
+    expect(vistos.map((m) => m.lido.pisos[0]!.moveis!.length)).toEqual([0, 1, 1]);
+    expect(ditos.slice(1)).toEqual(["A ver de perto «a». 0 de 2 partes vistas.", "A ver de perto «b». 1 de 2 partes vistas."]);
+    // por ver não leva a mobília do costume; no fim, a sala que falhou leva
+    expect(montarEdificio(vistos[0]!.lido as never)!.construcao.pisos[0]!.objetos).toEqual([]);
+    expect(lido.pisos[0]!.salas.map((s) => s.vista)).toEqual([true, false]);
+    responder = (c) => (c.fase === "planta" ? planta([sala("a", 0, 12, [1, 2]), sala("b", 12, 12, [3])]) : c.plano!.salas[0]!.chave === "b" ? { error: "Não aceitou.", deVez: true } : coisas(c));
+    expect((await pedir()).lido).toEqual(lido);
   });
   it("uma sala só não guarda nada: guardar custa mais do que ler uma vez", async () => {
     responder = (c) => (c.fase === "planta" ? planta([sala("a", 0, 12, [1])]) : pormenor(c));
