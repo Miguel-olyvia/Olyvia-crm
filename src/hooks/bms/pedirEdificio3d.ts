@@ -6,6 +6,7 @@ import { AO_MESMO_TEMPO, EM_DUAS_PARTES, PARTES, aMeio, juntarDetalhe, juntarPar
 import { juntarSalasRepetidas } from "@/components/bms/gerar/regrasRepetidos";
 import { lerResposta, type EdificioLido } from "@/components/bms/gerar/regrasGerado";
 import { supabase } from "@/integrations/supabase/client";
+import { exigirQueSejaEu } from "@/lib/verComo";
 
 /** O que a função aceitava antes de 22/12/2026. */
 const MAX_ANTES = 20;
@@ -54,6 +55,7 @@ export function emGrande(imagens: readonly ImagemPronta[], quais: readonly numbe
 export interface PedidoDesenho { edificioId: string; imagens: readonly ImagemPronta[]; notas: string; aoAndar?: (texto: string) => void; sinal?: AbortSignal; /** O edifício a meio: logo que a planta está medida e a cada parte que se acaba de ver. */ aoVer?: (m: ReturnType<typeof aMeio>) => void; /** Só para os testes. */ espera?: number; /** Ver a sala maior em duas partes ao mesmo tempo. */ duas?: boolean }
 /** `cortadas`: imagens que não seguiram porque a função publicada ainda é a antiga. */
 export async function pedirDesenho({ edificioId, imagens, notas, aoAndar, aoVer, sinal, espera = ESPERA_PRIMEIRA, duas = EM_DUAS_PARTES }: PedidoDesenho): Promise<{ lido: EdificioLido; cortadas: number }> {
+  exigirQueSejaEu();
   const planta = (l: readonly ImagemPronta[]) => chamar({ fase: "planta", edificio_id: edificioId, imagens: pequenas(l), notas }, sinal);
   // `usadas`: as que a planta viu. É por elas que as salas dizem em que imagens aparecem.
   let data: unknown, cortadas = 0, usadas = imagens;

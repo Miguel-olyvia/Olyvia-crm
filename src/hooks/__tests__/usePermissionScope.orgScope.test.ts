@@ -31,7 +31,7 @@
  * membership ids were queried, and it is the stronger claim of the two.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 
 const ACTIVE_ORG = "11111111-1111-1111-1111-111111111111";
 const PARENT_ORG = "22222222-2222-2222-2222-222222222222";
@@ -73,6 +73,7 @@ vi.mock("@/contexts/CompanyContext", () => {
 });
 
 import { usePermissionScope } from "@/hooks/usePermissionScope";
+import { deixarDeVerComo, verComo } from "@/lib/verComo";
 
 /**
  * The context the RPC returns. Neither role is a global admin, so no
@@ -190,5 +191,21 @@ describe("usePermissionScope — cross-organization scope isolation", () => {
 
     expect(result.current.getPermissionScope("leads.view")).toBe("NONE");
     expect(result.current.hasMinimumScope("leads.view", "OWNED")).toBe(false);
+  });
+});
+
+describe("usePermissionScope: «Ver como» (23/12/2026)", () => {
+  it("usa os papéis e âmbitos da pessoa que se está a ver, sem ir à base, e volta aos próprios ao sair", async () => {
+    const { result } = renderHook(() => usePermissionScope());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const escopo = { ...scopeContext(), anew_user_id: "user-2", memberships: [{ id: "m2", role_id: "r2", organization_id: ACTIVE_ORG, role_code: "org_viewer" }], role_permissions: ["leads.view"] };
+    act(() => verComo({ id: "user-2", nome: "Ana Exemplo", papel: "Comercial", empresaId: ACTIVE_ORG, permissoes: ["leads.view"], administrador: false, escopo }));
+    await waitFor(() => expect(result.current.anewUserId).toBe("user-2"));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect([result.current.anewRoleCode, result.current.getPermissionScope("leads.view"), result.current.getPermissionScope("clients.view")]).toEqual(["org_viewer", "OWNED", "NONE"]);
+    expect(rpcCalls).toHaveLength(1);
+    act(() => deixarDeVerComo());
+    await waitFor(() => expect(result.current.anewUserId).toBe(ANEW_USER));
+    expect(result.current.anewRoleCode).toBe("org_admin");
   });
 });

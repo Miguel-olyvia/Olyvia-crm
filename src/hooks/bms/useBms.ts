@@ -3,6 +3,7 @@
 // As tabelas ainda não estão nos tipos gerados da base: o cliente vai por `as any`, com os tipos de lib/bms/tipos.ts à saída.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { dbBms as db, orgDoPortal } from "@/lib/bms/ligacaoPortal";
+import { SO_A_VER, exigirQueSejaEu } from "@/lib/verComo";
 import { useCompany } from "@/contexts/CompanyContext";
 import { useOrgContextoEstado } from "@/hooks/useOrgContexto";
 import { toast } from "@/hooks/use-toast";
@@ -56,6 +57,7 @@ async function edificiosDaSubempresa(org: string): Promise<string[]> {
 export function mensagemErro(e: unknown): string {
   const m = (e as { message?: string; code?: string } | null) ?? null;
   if (m?.message && /^BMS\d{3}: /.test(m.message)) { const t = m.message.replace(/^BMS\d{3}: /, ""); return t.charAt(0).toUpperCase() + t.slice(1); }
+  if (m?.code === SO_A_VER && m.message) return m.message;
   if (m?.code === "42501" || /row-level security/i.test(m?.message ?? "")) return "Sem permissão para fazer isto nesta empresa.";
   if (m?.code === "23505") return "Já existe um registo igual.";
   if (m?.code === "23514" || m?.code === "22P02") return "Há um campo com um valor que não é aceite.";
@@ -239,7 +241,8 @@ function useGravar<V, R>(fazer: (v: V, org: string) => Promise<R>, ok: string | 
   const qc = useQueryClient();
   const org = useOrgAtivaBms();
   return useMutation<R, unknown, V>({
-    mutationFn: (v) => {
+    mutationFn: async (v) => {
+      exigirQueSejaEu();
       if (!org) throw new Error("Sem empresa ativa.");
       return fazer(v, org);
     },

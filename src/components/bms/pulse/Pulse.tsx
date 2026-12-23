@@ -11,6 +11,7 @@ import { Button, type ButtonProps } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { mensagemErro } from "@/hooks/bms/useBms";
 import { useFecharTarefa, useMarcarRecebida } from "@/hooks/bms/useOrdensBms";
+import { vistaAberta } from "@/lib/verComo";
 import { useEnderecosAssinados, useTarefas, useTecnicosBeta } from "@/hooks/bms/useOperacao";
 import {
   carregarFotoTarefa,
@@ -283,7 +284,7 @@ interface PropsDetalhe {
 
 function DetalheTarefa({ tarefa: t, agora, soLeitura, souEu, localizacao, ligada, aoPedirLocalizacao, aoDesligarLocalizacao, aoVoltar }: PropsDetalhe) {
   const local = useLocalTarefa(t);
-  const { mutate: marcarRecebida } = useMarcarRecebida(), porVer = souEu && t.estado === "atribuida" && t.recebida_em === null;
+  const { mutate: marcarRecebida } = useMarcarRecebida(), porVer = souEu && !vistaAberta() && t.estado === "atribuida" && t.recebida_em === null;
   const pediu = useRef(false);
   useEffect(() => { if (!porVer || pediu.current) return; pediu.current = true; marcarRecebida(t.id, { onError: (e) => console.warn("BMG Pulse: a ordem não ficou marcada como vista.", e) }); }, [porVer, t.id, marcarRecebida]);
   const edificio = local.data?.edificio;

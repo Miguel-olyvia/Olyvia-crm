@@ -86,6 +86,8 @@ export interface MenuItem {
   frotaCounterKey?: "hoje" | "viaturas" | "ocorrencias" | "manutencao";
   /** Só o caminho exato realça a entrada (um ecrã filho com outra entrada, ou sem entrada, não a realça). */
   exact?: boolean;
+  /** Só super_admin e system_admin (AppSidebar.canViewItem), como o `adminOnly` das rotas. */
+  adminOnly?: boolean;
   /** Contador de texto (p.ex. «1 por aprovar»), alimentado por uma memória de exemplo e não pelo Inventário. */
   textCounter?: "rhDenunciasPorConfirmar" | "bmgPorValidar";
   /** Módulo da empresa (org_modulos) desta entrada; sem ele, o da secção. Ver lib/modulosOrg.ts. */
@@ -345,6 +347,17 @@ export const menuSections: MenuSection[] = [
       { to: "/bmg/clientes", icon: Building2, labelKey: "sidebar.bmgClientes" },
       { to: "/bmg/cobrancas", icon: Receipt, labelKey: "sidebar.bmgCobrancas" },
     ],
+  },
+  {
+    // Ver como (23/12, BMG Services): a plataforma vista por cada pessoa da equipa, técnico, cliente ou fornecedor. Só administradores.
+    id: "bmg-ver-como",
+    modulo: "bmg_crm",
+    icon: Eye,
+    labelKey: "sidebar.bmgVerComo",
+    paths: ["/bmg/ver-como"],
+    permissions: [],
+    abreDireto: "/bmg/ver-como",
+    items: [{ to: "/bmg/ver-como", icon: Eye, labelKey: "sidebar.bmgVerComo", adminOnly: true }],
   },
   {
     id: "bmg-catalogo",

@@ -5,6 +5,7 @@ import { expandPermissions, permissionSetHas } from "@/lib/permissionAliases";
 import { useQuery } from "@tanstack/react-query";
 import { CATALOGO_PERMISSOES_QUERY_KEY, lerCatalogoPermissoes } from "@/lib/catalogoPermissoes";
 import { registerPermissionNames } from "@/components/inventory/ui/permissionReason";
+import { useVistaDeOutro } from "@/lib/verComo";
 import { permissaoDaBase } from "@/components/utilizadores-perfis/rolesReais";
 
 interface PermissionsContextType {
@@ -186,23 +187,27 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   //
   // Locked down by PermissionsContext.rpc.test.tsx: "is_system_admin from RPC
   // identifies the role but does not bypass permissions".
+  // 23/12 (BMG Beta, «Ver como»): enquanto um administrador está a ver como outra pessoa, contam as permissões dela. As dele ficam por
+  // baixo, tal como estavam, e voltam ao sair.
+  const vista = useVistaDeOutro();
+  const emVigor = vista?.conjunto ?? permissionSet;
   const hasPermission = useCallback((permissionCode: string): boolean => {
-    return permissionSetHas(permissionSet, permissionCode);
+    return permissionSetHas(emVigor, permissionCode);
     // nomesVersao: não entra no cálculo; muda a identidade quando chegam os nomes das permissões (ver catalogoNomes acima).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [permissionSet, nomesVersao]);
+  }, [emVigor, nomesVersao]);
 
   const hasAnyPermission = useCallback((permissionCodes: string[]): boolean => {
-    return permissionCodes.some(code => permissionSetHas(permissionSet, code));
+    return permissionCodes.some(code => permissionSetHas(emVigor, code));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [permissionSet, nomesVersao]);
+  }, [emVigor, nomesVersao]);
 
   const hasModuleAccess = useCallback((module: string): boolean => {
-    for (const p of permissionSet) {
+    for (const p of emVigor) {
       if (p.startsWith(module)) return true;
     }
     return false;
-  }, [permissionSet, isSystemAdmin]);
+  }, [emVigor, isSystemAdmin]);
 
   const refreshPermissions = useCallback(() => {
     permissionsCache.clear();
@@ -282,16 +287,16 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   // via useCallback above, so this memo only recomputes on real changes).
   const value = useMemo(
     () => ({
-      permissions,
-      loading,
-      isSystemAdmin,
+      permissions: vista?.permissoes ?? permissions,
+      loading: vista ? false : loading,
+      isSystemAdmin: vista ? vista.administrador : isSystemAdmin,
       hasPermission,
       hasAnyPermission,
       hasModuleAccess,
       refreshPermissions,
       refreshPermissionsSilently: refreshPermissionsSilentlyVoid,
     }),
-    [permissions, loading, isSystemAdmin, hasPermission, hasAnyPermission, hasModuleAccess, refreshPermissions, refreshPermissionsSilentlyVoid],
+    [vista, permissions, loading, isSystemAdmin, hasPermission, hasAnyPermission, hasModuleAccess, refreshPermissions, refreshPermissionsSilentlyVoid],
   );
 
   return (

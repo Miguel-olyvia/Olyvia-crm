@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getCachedAuthUser } from "@/lib/cachedAuth";
 import { permissionSetHas } from "@/lib/permissionAliases";
 import { useCompany } from "@/contexts/CompanyContext";
+import { useVistaDeOutro } from "@/lib/verComo";
 import { type AnewUserId, type AuthUserId, asAnewUserId, asAuthUserId } from "@/types/identity";
 
 export type ScopeLevel = "NONE" | "OWNED" | "TEAM" | "ORG";
@@ -85,6 +86,8 @@ async function fetchScopeContext(authUid: string, organizationId: string): Promi
 
 export function usePermissionScope() {
   const { activeCompany } = useCompany();
+  // 23/12 (BMG Beta, «Ver como»): os papéis e âmbitos da pessoa que o administrador está a ver, já lidos pela base
+  const vista = useVistaDeOutro(), vez = useRef(0);
   const [loading, setLoading] = useState(true);
   const [anewUserId, setAnewUserId] = useState<AnewUserId | null>(null);
   const [authUserId, setAuthUserId] = useState<AuthUserId | null>(null);
@@ -96,6 +99,8 @@ export function usePermissionScope() {
   const [teamMemberIds, setTeamMemberIds] = useState<AnewUserId[]>([]);
 
   const loadPermissions = useCallback(async () => {
+    // só conta a última leitura: a da conta própria, atrasada, não pode cair por cima da de quem se está a ver
+    const esta = ++vez.current;
     if (!activeCompany) { setLoading(false); return; }
     try {
       setLoading(true);
@@ -106,7 +111,8 @@ export function usePermissionScope() {
       // One RPC replaces the 11-query chain this hook used to run per
       // instance. It is a data collector only — every decision below stays
       // here, in reviewed and tested TypeScript.
-      const ctx = await fetchScopeContext(user.id, activeCompany.id);
+      const ctx = vista ? (vista.escopo as ScopeContext | null) : await fetchScopeContext(user.id, activeCompany.id);
+      if (esta !== vez.current) return;
       if (!ctx?.anew_user_id) { setLoading(false); return; }
 
       const typedAnewUserId = asAnewUserId(ctx.anew_user_id);
@@ -183,8 +189,8 @@ export function usePermissionScope() {
           ? (ctx.team_member_ids ?? []).map(id => asAnewUserId(id)).filter(id => id !== typedAnewUserId)
           : []
       );
-    } catch (error) { console.error("Error loading permission scopes:", error); } finally { setLoading(false); }
-  }, [activeCompany]);
+    } catch (error) { console.error("Error loading permission scopes:", error); } finally { if (esta === vez.current) setLoading(false); }
+  }, [activeCompany, vista]);
 
   useEffect(() => { loadPermissions(); }, [loadPermissions]);
 

@@ -37,6 +37,7 @@ vi.mock("@/contexts/CompanyContext", () => ({
 }));
 
 import { PermissionsProvider, usePermissions } from "@/contexts/PermissionsContext";
+import { deixarDeVerComo, verComo } from "@/lib/verComo";
 import { permissionLabel, registerPermissionNames } from "@/components/inventory/ui/permissionReason";
 
 // 18/11/2026: o provider lê o catálogo anew_permissions (nomes dos avisos) por react-query, por isso precisa do QueryClientProvider,
@@ -508,6 +509,25 @@ describe("PermissionsContext — releitura ao voltar à janela", () => {
     voltarAJanela("focus");
     await act(async () => { await Promise.resolve(); });
     expect(getSessionMock).toHaveBeenCalledTimes(1);
+    expect(rpcMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("PermissionsContext: «Ver como» (23/12/2026)", () => {
+  afterEach(() => act(() => deixarDeVerComo()));
+
+  it("enquanto se vê como outra pessoa contam as permissões dela; ao sair voltam as de quem entrou", async () => {
+    useCompanyMock.mockReturnValue({ activeCompany: { id: "org-1" }, userType: "member" });
+    rpcMock.mockResolvedValue({ data: { business_user_id: "biz-1", is_system_admin: true, org_ids: ["org-1"], memberships: [], permissions: ["products.view", "users.create"] }, error: null });
+    const { result } = renderHook(() => usePermissions(), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => verComo({ id: "u2", nome: "Ana Exemplo", papel: "Comercial", empresaId: "org-1", permissoes: ["leads.view"], administrador: false, escopo: null }));
+    expect([result.current.hasPermission("leads.view"), result.current.hasPermission("users.create"), result.current.hasAnyPermission(["products.view"]), result.current.hasModuleAccess("products"), result.current.isSystemAdmin]).toEqual([true, false, false, false, false]);
+    expect(result.current.permissions).toEqual(["leads.view"]);
+
+    act(() => deixarDeVerComo());
+    expect([result.current.hasPermission("leads.view"), result.current.hasPermission("users.create"), result.current.isSystemAdmin]).toEqual([false, true, true]);
     expect(rpcMock).toHaveBeenCalledTimes(1);
   });
 });

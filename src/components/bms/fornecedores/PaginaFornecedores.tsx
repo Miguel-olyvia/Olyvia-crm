@@ -2,7 +2,7 @@
 // mandam. Cada uma tem um portal próprio; aqui dá-se a ligação e aceita-se o que propõem. Um técnico aceite atribui-se como os da casa.
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { ArrowLeft, Check, ChevronRight, Handshake, Link2, Pencil, Plus, Search, X } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, Eye, Handshake, Link2, Pencil, Plus, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -17,6 +17,7 @@ import { BotaoLigeiro, BotaoPrincipal, BotaoSecundario, CARTAO, Cabecalho, Campo
 import { PartilharLigacao } from "../portal/LigacaoDoPortal";
 import { diaLisboa, normalizar } from "../tarefas/regrasTarefas";
 import { JanelaMotivo, JanelaServico, JanelaTecnico, LinhaServico, LinhaTecnico, useGravarJanela } from "./pecasFornecedor";
+import { PortalVistoPelaEquipa } from "./PortalVistoPelaEquipa";
 import { TIPOS_FORNECEDOR, ligacaoDoParceiro, ordenarTecnicos, textoParaFornecedor, textoParaTecnico, type Fornecedor, type LigacaoFornecedor, type ServicoFornecedor, type TecnicoFornecedor } from "./regrasFornecedores";
 
 const NOME_ESPERA = { por_aprovar: "Por decidir", aprovado: "Ativo" } as const;
@@ -30,11 +31,12 @@ export function PaginaFornecedores() {
   const aberto = q.data?.fornecedores.find((f) => f.id === params.get("f")) ?? null;
   const abrir = (id: string | null) => { const p = new URLSearchParams(params); if (id) p.set("f", id); else p.delete("f"); setParams(p); };
   if (!pronto) return <Carregando />;
+  if (aberto && params.get("ver") === "portal") return <PortalVistoPelaEquipa key={aberto.id} f={aberto} voltar={() => { const p = new URLSearchParams(params); p.delete("ver"); setParams(p); }} />;
   if (!ehMae) return <Vazio titulo="Os fornecedores estão na BMG Services" texto="Muda para a BMG Services para os ver." />;
   return (
     <div className="space-y-6">
       {q.isLoading ? <Carregando /> : q.error || !q.data ? <ErroLeitura erro={q.error} /> : q.data.semSql ? <Vazio titulo="Falta ligar os fornecedores" texto="Esta base ainda não os tem. Falta correr o «BMG 14»." />
-        : aberto ? <Ficha f={aberto} d={q.data} voltar={() => abrir(null)} abrir={setJanela} /> : <Lista d={q.data} escolher={abrir} abrir={setJanela} perdido={!!params.get("f")} />}
+        : aberto ? <Ficha f={aberto} d={q.data} voltar={() => abrir(null)} abrir={setJanela} verPortal={() => { const p = new URLSearchParams(params); p.set("ver", "portal"); setParams(p); }} /> : <Lista d={q.data} escolher={abrir} abrir={setJanela} perdido={!!params.get("f")} />}
       {janela ? <Janelas j={janela} d={q.data} fechar={() => setJanela(null)} criado={abrir} /> : null}
     </div>
   );
@@ -101,7 +103,7 @@ function Lista({ d, escolher, abrir, perdido }: { d: Fornecedores; escolher: (id
   );
 }
 
-function Ficha({ f, d, voltar, abrir }: { f: Fornecedor; d: Fornecedores; voltar: () => void; abrir: (j: Janela) => void }) {
+function Ficha({ f, d, voltar, abrir, verPortal }: { f: Fornecedor; d: Fornecedores; voltar: () => void; abrir: (j: Janela) => void; verPortal: () => void }) {
   const servicos = d.servicos.filter((s) => s.fornecedor_id === f.id), tecnicos = ordenarTecnicos(d.tecnicos.filter((t) => t.fornecedor_id === f.id)), portal = d.ligacoes.find((l) => l.fornecedor_id === f.id && !l.tecnico_id) ?? null;
   const certos = servicos.filter((s) => s.estado !== "proposto"), decididos = tecnicos.filter((t) => t.estado !== "por_aprovar");
   const contactos = [f.contacto_nome, f.telefone, f.email, f.nif ? `NIF ${f.nif}` : null].filter(Boolean);
@@ -114,6 +116,7 @@ function Ficha({ f, d, voltar, abrir }: { f: Fornecedor; d: Fornecedores; voltar
       <section aria-label="Portal do fornecedor" className={cn(CARTAO, "bms-entra flex flex-col gap-4 p-5 sm:flex-row sm:items-center")}>
         <span aria-hidden="true" className={cn("grid h-12 w-12 shrink-0 place-items-center rounded-full", TOM[portal ? "ok" : "aviso"])}><Link2 className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1"><h2 className="font-bold">Portal do fornecedor</h2><p className="text-sm text-muted-foreground">{frasePortal(portal)}</p></div>
+        <BotaoLigeiro type="button" onClick={verPortal}><Eye className="h-4 w-4" aria-hidden="true" />Ver como ele vê</BotaoLigeiro>
         {portal ? <BotaoSecundario onClick={() => abrir({ que: "ligacao", f, t: null })}>Ligação</BotaoSecundario> : <BotaoPrincipal onClick={() => abrir({ que: "ligacao", f, t: null })}>Dar o portal</BotaoPrincipal>}
       </section>
       <PorDecidir servicos={servicos.filter((s) => s.estado === "proposto")} tecnicos={tecnicos.filter((t) => t.estado === "por_aprovar")} abrir={abrir} />

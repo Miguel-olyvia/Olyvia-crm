@@ -3,6 +3,7 @@
 // mesmos nos dois casos, `dbBms` fala com a base ou, com a ligação aberta, com esta leitura. As escritas do cliente passam todas por
 // bmg_beta_portal_agir, que confirma na base que o edifício, o ativo ou a proposta são desse cliente. O que não estiver aqui dá erro.
 import { supabase } from "@/integrations/supabase/client";
+import { SO_A_VER, exigirQueSejaEu, vistaAberta } from "@/lib/verComo";
 
 export interface Instantaneo {
   org: string; cliente_id: string; ate: string; empresa: string | null; percursos: unknown[];
@@ -188,9 +189,19 @@ export const portalAberto = (): Portal | null => aberto?.portal ?? null;
 export const orgDoPortal = (): string | null => aberto?.org ?? null;
 
 const base = supabase as any;
+/** O que se pode chamar enquanto se vê como outra pessoa: só leituras. Uma função nova que não esteja aqui conta como gravação. */
+export const LEITURAS: ReadonlySet<string> = new Set(["clientes_nomes", "edificio_medidas", "percursos", "ponto_equipa", "ponto_meu", "tecnicos", "ver_como", "ver_como_lista", "parceiro_ver_como"].map((n) => `bmg_beta_${n}`));
+const ESCRITAS = new Set<PropertyKey>(["insert", "update", "upsert", "delete"]);
+/** A mesma tabela, sem deixar gravar. */
+const soLer = (q: any): any => new Proxy(q, { get: (o, p) => (ESCRITAS.has(p) ? () => exigirQueSejaEu() : typeof o[p] === "function" ? o[p].bind(o) : o[p]) });
+const recusa = (): Resposta | null => { try { exigirQueSejaEu(); return null; } catch (e) { return { data: null, error: { code: SO_A_VER, message: (e as Error).message } }; } };
 export const dbBms: any = {
-  from: (t: string) => (aberto ? aberto.portal.from(t) : base.from(t)),
-  rpc: (n: string, a?: Record<string, unknown>) => (aberto ? aberto.portal.chamar(n, a) : base.rpc(n, a)),
+  from: (t: string) => (aberto ? aberto.portal.from(t) : vistaAberta() ? soLer(base.from(t)) : base.from(t)),
+  rpc: (n: string, a?: Record<string, unknown>) => {
+    if (aberto) return aberto.portal.chamar(n, a);
+    const r = LEITURAS.has(n) ? null : recusa();
+    return r ? Promise.resolve(r) : base.rpc(n, a);
+  },
 };
 /** A base sem passar pelo portal: é com ela que a página da ligação se abre. */
 export const abrirPortal = (codigo: string): Portal => new Portal(codigo, (n, a) => base.rpc(n, a));

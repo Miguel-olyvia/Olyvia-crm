@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
 import { dbBms } from "@/lib/bms/ligacaoPortal";
+import { exigirQueSejaEu } from "@/lib/verComo";
 import { faltaSqlDoPercurso } from "@/components/bms/percurso/regrasPercurso";
 import { mensagemErro, useEscopoBms, useOrgAtivaBms } from "@/hooks/bms/useBms";
 import { BUCKET_BETA, BUCKET_FOTOS, type EstadoTarefa, type Tarefa, type TecnicoBeta } from "@/lib/bms/tiposOperacao";
@@ -82,6 +83,7 @@ export function useEscreverBms<V, R>(fazer: (v: V, org: string) => Promise<R>, o
   return useMutation<R, unknown, V>({
     networkMode: aoGravar ? "always" : undefined,
     mutationFn: (v) => {
+      exigirQueSejaEu();
       if (!org) throw new Error("Sem empresa ativa.");
       return fazer(v, org);
     },
@@ -108,6 +110,7 @@ export function nomeSeguro(nome: string): string {
 
 /** Carrega um ficheiro para o bucket privado do Beta e devolve o caminho gravado. */
 export async function carregarFicheiroBms(caminho: string, ficheiro: File | Blob, tipo?: string): Promise<string> {
+  exigirQueSejaEu();
   const { error } = await supabase.storage.from(BUCKET_BETA).upload(caminho, ficheiro, { contentType: tipo ?? (ficheiro as File).type ?? undefined, upsert: false });
   if (error) throw error;
   return caminho;

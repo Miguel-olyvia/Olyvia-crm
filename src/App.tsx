@@ -1,10 +1,11 @@
 import { Suspense } from "react";
 import { lazyPagina, registarPrecarga } from "@/lib/paginasLazy";
+import { exigirQueSejaEu } from "@/lib/verComo";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { IndicadorGravacao } from "@/emylia/IndicadorGravacao";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
 import { CompanyProvider } from "@/contexts/CompanyContext";
 import { PortalCompanyProvider } from "@/contexts/PortalCompanyContext";
@@ -229,6 +230,8 @@ registarPrecarga({
 });
 
 const queryClient = new QueryClient({
+  // «Ver como» (BMG Beta): enquanto um administrador vê como outra pessoa, nada se grava em nome dele. Fora disso não faz nada.
+  mutationCache: new MutationCache({ onMutate: exigirQueSejaEu }),
   defaultOptions: {
     queries: {
       staleTime: 5 * 60 * 1000,
@@ -504,6 +507,7 @@ const App = () => (
                         {/* 18/12: o portal do cliente em pré-visualização (secção 13), aberto pela equipa a partir da ficha do cliente. */}
                         <Route path="/bmg/portal/:clienteId" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="portal" ecra="portal" /></ProtectedRoute>} />
                         {/* 18/12: Pedidos (secção 9) e Tarefas com «Atribuir técnico» (secção 10): só a BMG Services. */}
+                        <Route path="/bmg/ver-como" element={<ProtectedRoute adminOnly><Bms key="ver-como" ecra="ver-como" /></ProtectedRoute>} />
                         <Route path="/bmg/fornecedores" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="fornecedores" ecra="fornecedores" /></ProtectedRoute>} />
                         <Route path="/bmg/pedidos" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="pedidos" ecra="pedidos" /></ProtectedRoute>} />
                         <Route path="/bmg/tarefas" element={<ProtectedRoute permissions={["bmg.comercial.ver", "bmg.edificios.ver", "pessoas.view"]}><Bms key="tarefas" ecra="tarefas" /></ProtectedRoute>} />

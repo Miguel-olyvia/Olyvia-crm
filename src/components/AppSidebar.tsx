@@ -117,6 +117,8 @@ export const AppSidebar = memo(function AppSidebar({ movel = false }: AppSidebar
       // Uma secção aparece se pelo menos UM item (ou item de uma subsecção) aparece
       if (section.items.some((item) => canViewItem(item))) return true;
       if (section.subSections) return section.subSections.some((sub) => sub.items.some((item) => canViewItem(item)));
+      // 23/12: uma secção só com itens de administrador não aparece a mais ninguém
+      if (section.items.length > 0 && section.items.every((item) => item.adminOnly)) return false;
       if (section.permissions.length === 0) return true;
       return hasAnyPermission(section.permissions);
     },

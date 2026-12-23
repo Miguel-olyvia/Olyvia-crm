@@ -9,6 +9,7 @@ import { AppSidebar } from "@/components/AppSidebar";
 import { TopHeader } from "@/components/TopHeader";
 
 import { InternalChatWidget } from "@/components/chat/InternalChatWidget";
+import { FaixaVerComo } from "@/components/bms/vercomo/FaixaVerComo";
 import { SupportAccessBanner } from "@/components/platform/SupportAccessBanner";
 import { NoOrganizationState } from "@/components/NoOrganizationState";
 import { OlyviaLoader } from "@/components/ui/olyvia-loader";
@@ -232,6 +233,8 @@ const LayoutContent = memo(function LayoutContent({
     <div className="min-h-screen w-full flex flex-col">
       {/* Break-glass support access banner — only visible to sysadmin with active access */}
       <SupportAccessBanner />
+      {/* 23/12 (BMG Beta): enquanto um administrador vê como outra pessoa */}
+      <FaixaVerComo />
 
       {/* Top Header - Fixed */}
       <TopHeader userName={userName} userRole={displayRole} menuMovel={
