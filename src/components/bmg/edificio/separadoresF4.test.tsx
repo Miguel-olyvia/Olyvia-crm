@@ -5,19 +5,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import type { FichaEdificio } from "@/hooks/bmg/tipos";
-import type { EntradaLivro, LeituraConcierge, LeituraLimpeza, TarefaLimpeza } from "@/hooks/bmg/tiposF4";
+import type { EntradaLivro, IntervencaoBacklog, LeituraConcierge, LeituraFm, LeituraLimpeza, TarefaLimpeza, TurnoPortaria } from "@/hooks/bmg/tiposF4";
 import { SeparadorLimpeza } from "./SeparadorLimpeza";
 import { SeparadorConcierge } from "./SeparadorConcierge";
+import { SeparadorFm } from "./SeparadorFm";
 import { contadoresOperacao, nomesDeServico, textoHoje } from "./regrasFicha";
 
-const estado = vi.hoisted(() => ({ limpeza: null as unknown, concierge: null as unknown, feita: vi.fn(), anularLivro: vi.fn() }));
+const estado = vi.hoisted(() => ({ limpeza: null as unknown, concierge: null as unknown, fm: null as unknown, feita: vi.fn(), anularLivro: vi.fn() }));
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/hooks/bmg/useOcorrencias", () => ({ usePessoasResumo: () => ({ pessoas: [], carregando: false }) }));
 vi.mock("@/hooks/bmg/useLimpeza", () => {
   const m = () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false });
   return {
-    useLimpeza: () => ({ dados: estado.limpeza, carregando: false, emPreparacao: false, erro: null, recarregar: vi.fn() }),
+    useLimpeza: () => ({ dados: estado.limpeza, carregando: !estado.limpeza, emPreparacao: false, erro: null, recarregar: vi.fn() }),
     useGuardarTarefaLimpeza: m, useApagarTarefaLimpeza: m, useAnularLimpeza: m,
     useLimpezaFeita: () => ({ mutate: estado.feita, mutateAsync: estado.feita, isPending: false }),
   };
@@ -29,6 +30,14 @@ vi.mock("@/hooks/bmg/useConcierge", () => {
     useGuardarTurno: m, useApagarTurno: m, useRegistarEncomenda: m, useEntregarEncomenda: m, useApagarEncomenda: m, useRegistarVisita: m,
     useApagarVisita: m, useRegistarLivro: m, useDefinirRetencao: m,
     useAnularLivro: () => ({ mutate: estado.anularLivro, mutateAsync: estado.anularLivro, isPending: false }),
+  };
+});
+
+vi.mock("@/hooks/bmg/useFm", () => {
+  const m = () => ({ mutate: vi.fn(), mutateAsync: vi.fn(), isPending: false });
+  return {
+    useFm: () => ({ dados: estado.fm, carregando: !estado.fm, emPreparacao: false, erro: null, recarregar: vi.fn() }),
+    useApagarBacklog: m, useApagarPrazo: m, useDecidirPrazo: m, useGuardarBacklog: m, useGuardarPrazo: m,
   };
 });
 
@@ -73,7 +82,7 @@ const leituraConcierge = (livro: EntradaLivro[], registar = true): LeituraConcie
 });
 
 const desenhar = (el: JSX.Element) => render(<MemoryRouter>{el}</MemoryRouter>);
-beforeEach(() => { estado.limpeza = null; estado.concierge = null; estado.feita.mockReset(); estado.anularLivro.mockReset(); });
+beforeEach(() => { estado.limpeza = null; estado.concierge = null; estado.fm = null; estado.feita.mockReset(); estado.anularLivro.mockReset(); });
 afterEach(cleanup);
 
 describe("Separador Limpeza", () => {
@@ -137,5 +146,69 @@ describe("regras da operação (fase 4)", () => {
     expect(nomesDeServico(c.hoje_de_servico)).toBe("Joaquim, Marta");
     const f = { ...ficha, ocorrencias: [], inspecoes: [], equipamentos: [] } as unknown as FichaEdificio;
     expect(textoHoje(f, undefined, { limpezasAtraso: 2, encomendas: 1 }).texto).toMatch(/2 limpezas em atraso · 1 encomenda na portaria/);
+  });
+});
+
+describe("o item pedido pelas Equipas (?item=)", () => {
+  const scroll = vi.fn();
+  beforeEach(() => { scroll.mockReset(); Element.prototype.scrollIntoView = scroll; });
+  afterEach(() => { delete (Element.prototype as Partial<Element>).scrollIntoView; vi.unstubAllGlobals(); });
+  const marcadas = () => [...document.querySelectorAll(".bmg-item-destacado")];
+  const turno = (p: Partial<TurnoPortaria>): TurnoPortaria => ({
+    id: "x1", organization_id: "o4", empresa: "BMConcierge", dia_semana: 1, hora_inicio: "08:00", hora_fim: "16:00", atravessa_meia_noite: false,
+    pessoa_id: null, pessoa_nome: "Joaquim", valido_de: null, valido_ate: null, em_vigor: true, notas: null, pode_editar: false, ...p,
+  } as TurnoPortaria);
+  const intervencao = (id: string, nome: string) => ({
+    id, intervencao: nome, espaco_id: null, espaco_nome: null, prioridade: "media", horizonte: "30_dias", estado: "planeada", data_prevista: null,
+    atrasada: false, estimativa: null, responsavel_pessoa_id: null, responsavel_nome: null, notas: null,
+  } as unknown as IntervencaoBacklog);
+
+  it("limpeza: só a tarefa pedida, com os dados a chegar depois e um só scroll", () => {
+    const { rerender } = desenhar(<SeparadorLimpeza ficha={ficha} item="t2" />);
+    expect(scroll).not.toHaveBeenCalled();
+    estado.limpeza = leituraLimpeza([tarefa({ pode_editar: true }), tarefa({ id: "t2", tarefa: "Vidros da entrada", pode_editar: true })], true);
+    rerender(<MemoryRouter><SeparadorLimpeza ficha={ficha} item="t2" /></MemoryRouter>);
+    expect(marcadas()).toHaveLength(1);
+    expect(marcadas()[0]!.textContent).toContain("Vidros da entrada");
+    expect(marcadas()[0]!.getAttribute("aria-current")).toBe("true");
+    rerender(<MemoryRouter><SeparadorLimpeza ficha={ficha} item="t2" /></MemoryRouter>);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).toHaveBeenCalledWith({ block: "center", behavior: "smooth" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("turno: destaca-o, editável ou não, sem abrir o formulário; respeita «reduzir movimento»", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    estado.concierge = { ...leituraConcierge([]), turnos: [turno({}), turno({ id: "x2", dia_semana: 2, pessoa_nome: "Marta", pode_editar: true })] };
+    for (const [id, nome] of [["x1", "Joaquim"], ["x2", "Marta"]] as const) {
+      desenhar(<SeparadorConcierge ficha={ficha} item={id} />);
+      expect(marcadas()).toHaveLength(1);
+      expect(marcadas()[0]!.textContent).toContain(nome);
+      expect(screen.queryByRole("dialog")).toBeNull();
+      cleanup();
+    }
+    expect(scroll).toHaveBeenLastCalledWith({ block: "center", behavior: "auto" });
+  });
+
+  it("backlog: destaca a intervenção", () => {
+    estado.fm = { edificio_id: "e1", ver: true, backlog: [intervencao("b1", "Pintar hall"), intervencao("b2", "Trocar bomba")], prazos: [], permissoes: { editar: true } } as LeituraFm;
+    desenhar(<SeparadorFm ficha={ficha} item="b2" />);
+    expect(marcadas()).toHaveLength(1);
+    expect(marcadas()[0]!.textContent).toContain("Trocar bomba");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("sem item, item inexistente ou sem scrollIntoView no browser: nada rebenta", () => {
+    estado.limpeza = leituraLimpeza([tarefa({})]);
+    desenhar(<SeparadorLimpeza ficha={ficha} />);
+    expect(marcadas()).toHaveLength(0);
+    cleanup();
+    desenhar(<SeparadorLimpeza ficha={ficha} item="nada" />);
+    expect(marcadas()).toHaveLength(0);
+    expect(scroll).not.toHaveBeenCalled();
+    cleanup();
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+    desenhar(<SeparadorLimpeza ficha={ficha} item="t1" />);
+    expect(marcadas()).toHaveLength(1);
   });
 });

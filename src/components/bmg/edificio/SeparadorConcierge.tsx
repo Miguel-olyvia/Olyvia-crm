@@ -23,6 +23,7 @@ import {
 import { Avatar, Carregando, EmPreparacao, ErroLeitura, Seccao, Selo, Tabela, Vazio, fData, fDataHora } from "../pecas";
 import { DialogoAcao } from "../contratos/DialogoAcao";
 import { useConfirmar } from "./Confirmar";
+import { useItemDestacado } from "./useItemDestacado";
 import { AvisoSemEmpresa } from "./SeparadorLimpeza";
 import "./ficha.css";
 
@@ -39,7 +40,12 @@ function Kpi({ rotulo, valor, tom }: { rotulo: string; valor: ReactNode; tom?: "
   return <div className={tom}><dt>{rotulo}</dt><dd>{valor}</dd></div>;
 }
 
-export function SeparadorConcierge({ ficha }: { ficha: FichaEdificio }) {
+export function SeparadorConcierge({ ficha, item }: {
+  ficha: FichaEdificio;
+  /** 23/12: o turno a destacar (?item=). */
+  item?: string | null;
+}) {
+  const destaque = useItemDestacado(item);
   const id = ficha.edificio.id;
   const { dados, carregando, emPreparacao, erro, recarregar } = useConcierge(id);
   const [dlg, setDlg] = useState<Dialogo | null>(null);
@@ -100,8 +106,8 @@ export function SeparadorConcierge({ ficha }: { ficha: FichaEdificio }) {
                     </>
                   );
                   return t.pode_editar
-                    ? <button key={t.id} type="button" className="bmg-turno" onClick={() => setDlg({ tipo: "turno", t })} aria-label={`Alterar o turno de ${nome}, ${t.hora_inicio} às ${t.hora_fim}`}>{corpo}</button>
-                    : <div key={t.id} className="bmg-turno">{corpo}</div>;
+                    ? <button key={t.id} type="button" {...destaque.linha(t.id)} className={`bmg-turno ${destaque.classe(t.id)}`} onClick={() => setDlg({ tipo: "turno", t })} aria-label={`Alterar o turno de ${nome}, ${t.hora_inicio} às ${t.hora_fim}`}>{corpo}</button>
+                    : <div key={t.id} {...destaque.linha(t.id)} className={`bmg-turno ${destaque.classe(t.id)}`}>{corpo}</div>;
                 }) : <p className="text-sm text-muted-foreground">Sem turno</p>}
               </li>
             );

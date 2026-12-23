@@ -250,6 +250,18 @@ describe("Equipas: quadro de distribuição e «Atribuir serviço»", () => {
     expect(screen.getByText("Ana Silva")).toBeTruthy();
   });
 
+  it("Cartões: o título de cada serviço liga ao próprio item (com bmg.edificios.ver)", () => {
+    estado.servicos = { servicos: [servico({ pessoa_id: "p1", pessoa_nome: "Ana Silva" })], afetacoes: [] };
+    for (const [perms, href] of [[["bmg.edificios.ver"], "/edificios/e1?separador=limpeza&item=l1"], [[], undefined]] as const) {
+      estado.perms = [...perms];
+      desenhar(<EquipasPagina />);
+      fireEvent.click(screen.getByRole("button", { name: "Cartões" }));
+      expect(within(screen.getByTestId("bmg-servicos-pessoa")).getByText("Hall")).toBeTruthy();
+      expect(screen.queryByRole("link", { name: "Abrir Hall" })?.getAttribute("href")).toBe(href);
+      cleanup();
+    }
+  });
+
   it("«Por atribuir» por edifício (turno sem pessoa = vago) e a coluna da pessoa com os serviços dela", () => {
     estado.servicos = {
       servicos: [

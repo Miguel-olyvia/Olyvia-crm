@@ -25,6 +25,7 @@ import { ROTULO_ESTADO_LIMPEZA, type EstadoLimpeza, type LeituraLimpeza, type Re
 import { Carregando, ChipEmpresa, EmPreparacao, ErroLeitura, Seccao, Selo, SeloSoLeitura, Tabela, Vazio, fData, fDataHora } from "../pecas";
 import { DialogoAcao } from "../contratos/DialogoAcao";
 import { useConfirmar } from "./Confirmar";
+import { useItemDestacado } from "./useItemDestacado";
 import { SeccaoOcorrenciasArea, ocorrenciasLimpeza } from "./OcorrenciasArea";
 import { PainelRegisto, UltimoRegistoBotao, type AlvoPainelRegisto } from "../validacao/PainelRegisto";
 import "./ficha.css";
@@ -79,7 +80,12 @@ export function AvisoSemEmpresa({ empresa, servico }: { empresa: string; servico
   return <Vazio titulo={`Este edifício não tem a ${empresa} ligada`} texto={`Para ter ${servico}, ligue a ${empresa} ao edifício no separador Dados.`} />;
 }
 
-export function SeparadorLimpeza({ ficha, aoAbrirOcorrencia }: { ficha: FichaEdificio; aoAbrirOcorrencia?: (id: string) => void }) {
+export function SeparadorLimpeza({ ficha, aoAbrirOcorrencia, item }: {
+  ficha: FichaEdificio; aoAbrirOcorrencia?: (id: string) => void;
+  /** 23/12: a tarefa a destacar (?item=). */
+  item?: string | null;
+}) {
+  const destaque = useItemDestacado(item);
   const id = ficha.edificio.id;
   const { dados, carregando, emPreparacao, erro, recarregar } = useLimpeza(id);
   const feita = useLimpezaFeita();
@@ -116,7 +122,7 @@ export function SeparadorLimpeza({ ficha, aoAbrirOcorrencia }: { ficha: FichaEdi
               </TableRow></TableHeader>
               <TableBody>
                 {tarefas.map((t, i) => (
-                  <TableRow key={t.id} className="bmg-cascata" style={{ "--i": Math.min(i, 12) } as CSSProperties}>
+                  <TableRow key={t.id} {...destaque.linha(t.id)} className={`bmg-cascata ${destaque.classe(t.id)}`} style={{ "--i": Math.min(i, 12) } as CSSProperties}>
                     <TableCell><b className="font-semibold">{t.tarefa}</b>{t.notas ? <span className="block text-xs text-muted-foreground">{t.notas}</span> : null}</TableCell>
                     <TableCell>{t.espaco_nome ?? "Edifício"}</TableCell>
                     <TableCell>{textoFrequencia(t.frequencia_dias)}</TableCell>

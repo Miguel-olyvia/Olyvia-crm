@@ -5,7 +5,7 @@
 // 21/12: as ocorrências por resolver da manutenção (OcorrenciasArea) entre os equipamentos e as inspeções, o distintivo «N aberta(s)
 // · prioridade» em cada cartão e a ficha do equipamento (folha lateral) ao clicar no cartão ou na linha: dados, revisões, ocorrências
 // abertas e anteriores, inspeções, técnico e custo/visita. Os ícones de alterar/apagar da linha mantêm a sua ação.
-import { useState, type CSSProperties, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type MouseEvent } from "react";
 import { CalendarClock, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -30,6 +30,7 @@ import { ChipEmpresa, Seccao, Selo, SeloPrioridade, SeloSla, SeloSoLeitura, Tabe
 import { SeloEstadoOc } from "../ocorrencias/EstadoEmLinha";
 import { DistintivoOcorrencias, SeccaoOcorrenciasArea, ocorrenciasDoEquipamento, ocorrenciasManutencao } from "./OcorrenciasArea";
 import { useConfirmar } from "./Confirmar";
+import { useItemDestacado } from "./useItemDestacado";
 import { PainelRegisto, UltimoRegistoBotao, type AlvoPainelRegisto } from "../validacao/PainelRegisto";
 import { ROTULO_ESTADO_LEGAL, estadoLegalInspecao, revisaoEmAtraso, saudeEquipamento, type EstadoLegal } from "./regrasFicha";
 import "./ficha.css";
@@ -99,7 +100,13 @@ function opcoesEmpresas(ficha: FichaEdificio) {
 const deControlo = (e: MouseEvent) => !!(e.target as HTMLElement).closest?.("a,button,select,input,label");
 
 /** `aoAbrirOcorrencia` (21/12): abre o detalhe existente (?ocorrencia=); sem ele, o separador não mostra ocorrências. */
-export function SeparadorManutencao({ ficha, verCustos, aoAbrirOcorrencia }: { ficha: FichaEdificio; verCustos: boolean; aoAbrirOcorrencia?: (id: string) => void }) {
+/** `item` (23/12): um equipamento, ou uma inspeção com equipamento, abre a ficha dele; uma inspeção sem equipamento fica destacada. */
+export function SeparadorManutencao({ ficha, verCustos, aoAbrirOcorrencia, item, aoFecharItem }: {
+  ficha: FichaEdificio; verCustos: boolean; aoAbrirOcorrencia?: (id: string) => void;
+  item?: string | null;
+  /** A ficha do equipamento fechou: tira o item do endereço. */
+  aoFecharItem?: () => void;
+}) {
   const pode = !!ficha.permissoes?.editar_manutencao && opcoesEmpresas(ficha).length > 0;
   const custos = verCustos && !!ficha.permissoes?.ver_custos;
   const [eq, setEq] = useState<Partial<Equipamento> | null>(null);
@@ -115,6 +122,16 @@ export function SeparadorManutencao({ ficha, verCustos, aoAbrirOcorrencia }: { f
   const emAtraso = equipamentos.filter((q) => revisaoEmAtraso(q)).length;
   const [fichaEq, setFichaEq] = useState<string | null>(null);
   const eqAberto = fichaEq ? equipamentos.find((q) => q.id === fichaEq) ?? null : null;
+  const inspItem = item ? inspecoes.find((i) => i.id === item) : undefined;
+  const eqItem = item ? equipamentos.find((q) => q.id === (inspItem ? inspItem.equipamento_id : item))?.id ?? null : null;
+  const itemAberto = useRef<string | null>(null);
+  useEffect(() => {
+    if (!item || !eqItem || itemAberto.current === item) return;
+    itemAberto.current = item;
+    setFichaEq(eqItem);
+  }, [item, eqItem]);
+  const destaque = useItemDestacado(eqItem ? null : item);
+  const fecharEq = () => { setFichaEq(null); if (item) aoFecharItem?.(); };
   const abrirOc = aoAbrirOcorrencia ? (id: string) => { setFichaEq(null); aoAbrirOcorrencia(id); } : undefined;
   return (
     <div className="space-y-8">
@@ -176,7 +193,7 @@ export function SeparadorManutencao({ ficha, verCustos, aoAbrirOcorrencia }: { f
               </TableRow></TableHeader>
               <TableBody>
                 {inspecoes.map((i) => (
-                  <TableRow key={i.id}>
+                  <TableRow key={i.id} {...destaque.linha(i.id)} className={destaque.classe(i.id)} data-testid="bmg-linha-inspecao">
                     <TableCell><b className="font-semibold">{i.tipo}</b>{i.tecnico_nome ? <span className="block text-xs text-muted-foreground">{i.tecnico_nome}</span> : null}</TableCell>
                     <TableCell>{i.equipamento_nome ?? "—"}</TableCell>
                     <TableCell><span className="flex flex-wrap items-center gap-1"><ChipEmpresa nome={i.empresa} />{!i.pode_editar ? <SeloSoLeitura empresa={i.empresa} /> : null}</span></TableCell>
@@ -203,7 +220,7 @@ export function SeparadorManutencao({ ficha, verCustos, aoAbrirOcorrencia }: { f
         )}
       </Seccao>
       {eqAberto ? (
-        <FichaEquipamento ficha={ficha} q={eqAberto} custos={custos} aoFechar={() => setFichaEq(null)}
+        <FichaEquipamento ficha={ficha} q={eqAberto} custos={custos} aoFechar={fecharEq}
           aoAlterar={eqAberto.pode_editar ? () => setEq(eqAberto) : undefined}
           aoVerRegisto={() => verEq(eqAberto)} aoAbrirOcorrencia={abrirOc} />
       ) : null}

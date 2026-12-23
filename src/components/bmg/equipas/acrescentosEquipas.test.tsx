@@ -3,7 +3,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 
 const estado = vi.hoisted(() => ({ rpc: vi.fn(), toast: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: {} }));
@@ -16,6 +16,7 @@ import type { ServicoEquipa } from "@/hooks/bmg/tiposServicos";
 import { iniciais } from "../pecasVisuais";
 import { QuadroDistribuicao } from "./QuadroDistribuicao";
 import { pessoaCorresponde } from "./EquipasPagina";
+import { destinoServico } from "./regrasEquipas";
 import { diaLisboa, filtrarPorEstado, prazoRelativo, separarEtiquetas, textoHorasTurnos } from "./regrasDistribuicao";
 
 const HOJE = "2026-12-22";
@@ -50,12 +51,15 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-function desenhar(servicos: ServicoEquipa[]) {
+const Onde = () => { const l = useLocation(); return <output data-testid="onde">{l.pathname + l.search}</output>; };
+const onde = () => screen.getByTestId("onde").textContent;
+
+function desenhar(servicos: ServicoEquipa[], verEdificio = true) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
-    <QueryClientProvider client={qc}><MemoryRouter><div className="bmg-mod">
+    <QueryClientProvider client={qc}><MemoryRouter initialEntries={["/edificios/equipas"]}><Onde /><div className="bmg-mod">
       <QuadroDistribuicao empresas={[{ id: "o1", nome: "BMClean" }]} servicos={servicos} orgEquipas="o1" blocos={[]} dias={[]} hoje={HOJE}
-        aoAtribuirServico={() => undefined} abertasDe={(id) => (id === "p2" ? 2 : 0)} />
+        aoAtribuirServico={() => undefined} verEdificio={verEdificio} abertasDe={(id) => (id === "p2" ? 2 : 0)} />
     </div></MemoryRouter></QueryClientProvider>,
   );
 }
@@ -211,4 +215,86 @@ describe("Quadro: acrescentos", () => {
     const cartao = within(fila()).getAllByTestId("bmg-servico")[0]!;
     expect(within(cartao).queryByTestId("bmg-servico-menu")).toBeNull();
   });
+});
+
+describe("Abrir o próprio item (23/12)", () => {
+  const corpo = (titulo: string) => screen.getByText(titulo).closest("[aria-label]") as HTMLElement;
+
+  it("destino de cada tipo; sem ver edifícios só a ocorrência abre, na lista geral", () => {
+    const d = (tipo: ServicoEquipa["tipo"], ver = true) => destinoServico({ tipo, ref_id: "x 1", edificio_id: "e1" }, ver);
+    expect(d("ocorrencia")).toBe("/edificios/e1?separador=ocorrencias&ocorrencia=x%201");
+    expect(d("revisao")).toBe("/edificios/e1?separador=manutencao&item=x%201");
+    expect(d("inspecao")).toBe("/edificios/e1?separador=manutencao&item=x%201");
+    expect(d("limpeza")).toBe("/edificios/e1?separador=limpeza&item=x%201");
+    expect(d("turno")).toBe("/edificios/e1?separador=concierge&item=x%201");
+    expect(d("backlog")).toBe("/edificios/e1?separador=fm&item=x%201");
+    expect(d("ocorrencia", false)).toBe("/edificios/ocorrencias?ocorrencia=x%201");
+    for (const t of ["revisao", "inspecao", "limpeza", "turno", "backlog"] as const) expect(d(t, false)).toBeNull();
+  });
+
+  it("clicar no cartão navega e a setinha é uma ligação com o mesmo destino", () => {
+    desenhar([ELEVADOR]);
+    expect(screen.getByRole("link", { name: "Abrir Elevador A" }).getAttribute("href")).toBe("/edificios/e1?separador=manutencao&item=s1");
+    fireEvent.click(screen.getByText("Elevador A"));
+    expect(onde()).toBe("/edificios/e1?separador=manutencao&item=s1");
+  });
+
+  it("Ctrl+clique abre noutro separador e não sai das Equipas", () => {
+    const abrir = vi.spyOn(window, "open").mockReturnValue(null);
+    desenhar([ELEVADOR]);
+    fireEvent.click(screen.getByText("Elevador A"), { ctrlKey: true });
+    expect(abrir).toHaveBeenCalledWith("/edificios/e1?separador=manutencao&item=s1", "_blank", "noopener");
+    expect(onde()).toBe("/edificios/equipas");
+    abrir.mockRestore();
+  });
+
+  it("o cartão com cadeado também abre", async () => {
+    desenhar([FIXO]);
+    fireEvent.click(await screen.findByText("Pintar hall"));
+    expect(onde()).toBe("/edificios/e1?separador=fm&item=s3");
+  });
+
+  it("sem ver edifícios: nem navega nem mostra a setinha", () => {
+    desenhar([ELEVADOR], false);
+    fireEvent.click(screen.getByText("Elevador A"));
+    expect(onde()).toBe("/edificios/equipas");
+    expect(screen.queryByRole("link", { name: "Abrir Elevador A" })).toBeNull();
+  });
+
+  it("o «⋯» e as escolhas do menu não navegam; durante a gravação o cartão também não", async () => {
+    let acabar: (v: null) => void = () => undefined;
+    const base = estado.rpc.getMockImplementation()!;
+    estado.rpc.mockImplementation((nome: string) => (nome === "bmg_atribuir_servico" ? new Promise((r) => { acabar = r; }) : base(nome)));
+    desenhar([ELEVADOR]);
+    const botao = screen.getByTestId("bmg-servico-menu");
+    fireEvent.click(botao);
+    expect(onde()).toBe("/edificios/equipas");
+    fireEvent.keyDown(botao, { key: "Enter" });
+    fireEvent.click((await screen.findAllByTestId("bmg-menu-pessoa"))[1]!);
+    await waitFor(() => expect(corpo("Elevador A").getAttribute("aria-busy")).toBe("true"));
+    fireEvent.click(screen.getByText("Elevador A"));
+    expect(onde()).toBe("/edificios/equipas");
+    acabar(null);
+    await waitFor(() => expect(corpo("Elevador A").getAttribute("aria-busy")).toBeNull());
+  });
+
+  for (const fim of ["largar", "Escape"] as const) {
+    it(`o clique a seguir a um arrasto (${fim}) não navega; o clique seguinte sim`, async () => {
+      desenhar([ELEVADOR]);
+      const c = corpo("Elevador A");
+      fireEvent.pointerDown(c);
+      fireEvent.mouseDown(c, { button: 0, clientX: 10, clientY: 10 });
+      fireEvent.mouseMove(document, { clientX: 40, clientY: 40 });
+      await waitFor(() => expect(screen.getAllByText("Elevador A")).toHaveLength(2)); // o cartão e o que se arrasta
+      if (fim === "largar") fireEvent.mouseUp(document); else fireEvent.keyDown(document, { code: "Escape", key: "Escape" });
+      await waitFor(() => expect(screen.getAllByText("Elevador A")).toHaveLength(1));
+      // o dnd-kit só trava o clique durante 50 ms: passado esse tempo é a nossa guarda que conta
+      await new Promise((r) => setTimeout(r, 80));
+      fireEvent.click(corpo("Elevador A"));
+      expect(onde()).toBe("/edificios/equipas");
+      fireEvent.pointerDown(corpo("Elevador A"));
+      fireEvent.click(corpo("Elevador A"));
+      expect(onde()).toBe("/edificios/e1?separador=manutencao&item=s1");
+    });
+  }
 });

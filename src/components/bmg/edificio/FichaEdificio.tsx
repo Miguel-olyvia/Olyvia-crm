@@ -3,7 +3,7 @@
 // Contratos, Relatório mensal (fase 5), Fotografias 360° (fase 5) e Dados; os da fase 4, Contratos e Relatório só a quem tem a
 // permissão de ver a área) e, na Maquete
 // e no Corte, o painel «O que se passa hoje», o painel do espaço escolhido e os «Espaços do edifício». O separador fica no endereço
-// (?separador=, «espacos» antigo leva a Dados), a ocorrência aberta também (?ocorrencia=). O 3D só se carrega no separador Maquete.
+// (?separador=, «espacos» antigo leva a Dados), a ocorrência aberta também (?ocorrencia=) e o item pedido pelas Equipas (?item=). O 3D só se carrega no separador Maquete.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
@@ -71,6 +71,7 @@ export function FichaEdificio() {
   const { ficha, carregando, emPreparacao, erro, recarregar } = useEdificio(id);
   const sepEndereco = separadorDoEndereco(params.get("separador"));
   const ocorrencia = params.get("ocorrencia");
+  const item = params.get("item");
   const [espacoSel, setEspacoSel] = useState<string | null>(null);
   const [nova, setNova] = useState<{ espaco: string | null } | null>(null);
   const [formEspaco, setFormEspaco] = useState<Partial<Espaco> | null>(null);
@@ -96,7 +97,7 @@ export function FichaEdificio() {
     for (const [k, v] of Object.entries(chaves)) if (v) n.set(k, v); else n.delete(k);
     setParams(n, { replace: true });
   };
-  const irSep = (s: Sep) => mudar({ separador: s === "maquete" ? null : s });
+  const irSep = (s: Sep) => mudar({ separador: s === "maquete" ? null : s, item: null });
   const abrirOc = (oc: string | null) => mudar({ ocorrencia: oc });
   const fecharEspaco = useCallback(() => setEspacoSel(null), []);
 
@@ -183,15 +184,16 @@ export function FichaEdificio() {
         ) : sep === "ocorrencias" ? (
           <SeparadorOcorrencias ficha={ficha} aoAbrir={(o) => abrirOc(o)} aoNova={perm?.criar_ocorrencia ? () => setNova({ espaco: null }) : undefined} />
         ) : sep === "manutencao" ? (
-          <SeparadorManutencao ficha={ficha} verCustos={tem(PERM_BMG.custosVer)} aoAbrirOcorrencia={(o) => abrirOc(o)} />
+          <SeparadorManutencao ficha={ficha} verCustos={tem(PERM_BMG.custosVer)} aoAbrirOcorrencia={(o) => mudar({ ocorrencia: o, item: null })}
+            item={item} aoFecharItem={() => mudar({ item: null })} />
         ) : sep === "fm" && verFm ? (
-          <SeparadorFm ficha={ficha} />
+          <SeparadorFm ficha={ficha} item={item} />
         ) : sep === "limpeza" && verLimpeza ? (
-          <SeparadorLimpeza ficha={ficha} aoAbrirOcorrencia={(o) => abrirOc(o)} />
+          <SeparadorLimpeza ficha={ficha} item={item} aoAbrirOcorrencia={(o) => abrirOc(o)} />
         ) : sep === "consumiveis" && verLimpeza ? (
           <SeparadorConsumiveis ficha={ficha} />
         ) : sep === "concierge" && verConcierge ? (
-          <SeparadorConcierge ficha={ficha} />
+          <SeparadorConcierge ficha={ficha} item={item} />
         ) : sep === "contratos" && verContratos ? (
           <SeparadorContratos ficha={ficha} verPrazos={verFm || tem(PERM_BMG.faturacaoVerGrupo)} />
         ) : sep === "relatorio" && verRelatorio ? (

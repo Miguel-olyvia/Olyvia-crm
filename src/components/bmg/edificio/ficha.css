@@ -290,3 +290,7 @@
 .bmg-mod .bmg-carga-barra i { display: block; height: 100%; border-radius: 999px; background: #4462ff; transition: width 0.6s ease; }
 .bmg-mod .bmg-carga-barra i.alto { background: hsl(38 92% 50%); }
 .bmg-mod .bmg-riscado { text-decoration: line-through; opacity: 0.7; }
+
+/* ---------- 23/12: o item aberto a partir das Equipas (?item=): contorno, não só cor ---------- */
+.bmg-mod .bmg-item-destacado { outline: 3px solid #4462ff; outline-offset: -3px; background: color-mix(in srgb, #4462ff 12%, hsl(var(--card))); }
+.dark .bmg-mod .bmg-item-destacado { outline-color: #8c9dff; }

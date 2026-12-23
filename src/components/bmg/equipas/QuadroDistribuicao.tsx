@@ -7,8 +7,9 @@
 //  - 22/12 (acrescentos): «Atribuir a…» no cartão (botão «⋯» ou Enter) com a mesma mutação e validações do arrastar; chips
 //    «por atribuir», «em atraso» e «turnos vagos» como filtros; prazo relativo ao lado da data; horas de turnos sobre o contrato do RH;
 //    no telemóvel arrasta-se com o dedo parado ~¼ s (o scroll fica livre).
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Link } from "react-router-dom";
+//  - 23/12: clicar no cartão abre o próprio item na ficha do edifício (destinoServico); o clique que o browser emite ao largar não conta.
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as CliqueReact, type MutableRefObject } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, pointerWithin, rectIntersection, useDraggable, useDroppable, useSensor, useSensors,
   type Announcements, type CollisionDetection, type DragEndEvent, type DragStartEvent, type KeyboardCoordinateGetter,
@@ -30,7 +31,7 @@ import { ROTULO_TIPO_SERVICO, TIPOS_SERVICO, type ServicoEquipa } from "@/hooks/
 import { cn } from "@/lib/utils";
 import { codigoBmg, mensagemBmg } from "@/hooks/bmg/rpcBmg";
 import { Anel, Avatar, Carregando, ChipEmpresa, ErroLeitura } from "../pecas";
-import { destinoBloco } from "./regrasEquipas";
+import { destinoServico } from "./regrasEquipas";
 import {
   CARGA_ALTA, TEXTO_CARGA, TEXTO_DESTINO, TEXTO_HORAS, agruparPorEdificio, alertasPessoa, chaveServico, filtrarPorEstado, filtrarServicos, inversoAtribuicao,
   resumoSemana, textoAtribuicao, textoHorasTurnos, turnoForaDoHorario, turnosSobrepostos, validacoesPessoa, validarDestino,
@@ -62,8 +63,12 @@ interface Ctx {
   orgsListadas: ReadonlySet<string>;
   /** Há filtros ativos (para dizer quantos serviços da pessoa ficaram escondidos). */
   filtrosAtivos: boolean;
+  /** 23/12: pode abrir a ficha do edifício (bmg.edificios.ver). */
+  verEdificio: boolean;
+  /** 23/12: houve um arrasto (rato ou dedo) e ainda não se voltou a carregar: o clique que aí vem é do largar. */
+  arrastouRef: MutableRefObject<boolean>;
 }
-const CtxQuadro = createContext<Ctx>({ arrastado: null, pendentes: new Set(), hoje: "", todosPorPessoa: new Map(), blocos: [], dias: [], pedir: () => undefined, orgsListadas: new Set(), filtrosAtivos: false });
+const CtxQuadro = createContext<Ctx>({ arrastado: null, pendentes: new Set(), hoje: "", todosPorPessoa: new Map(), blocos: [], dias: [], pedir: () => undefined, orgsListadas: new Set(), filtrosAtivos: false, verEdificio: false, arrastouRef: { current: false } });
 
 /** Rato primeiro; no teclado conta a área do cartão. */
 const colisao: CollisionDetection = (args) => { const p = pointerWithin(args); return p.length ? p : rectIntersection(args); };
@@ -104,9 +109,11 @@ export interface QuadroDistribuicaoProps {
   aoAtribuirServico: (p: PessoaEquipa, empresa: EmpresaEquipa) => void;
   /** 22/12: as ocorrências abertas de cada pessoa (como nos Cartões); ausente = não se mostram (sem permissão). */
   abertasDe?: (pessoa: string) => number;
+  /** 23/12: a sessão pode abrir a ficha do edifício (bmg.edificios.ver). */
+  verEdificio: boolean;
 }
 
-export function QuadroDistribuicao({ empresas, servicos, orgEquipas, blocos, dias, hoje, aoAtribuirServico, abertasDe }: QuadroDistribuicaoProps) {
+export function QuadroDistribuicao({ empresas, servicos, orgEquipas, blocos, dias, hoje, aoAtribuirServico, abertasDe, verEdificio }: QuadroDistribuicaoProps) {
   const atribuir = useAtribuirServico(orgEquipas);
   const [tipo, setTipo] = useState("");
   const [empresa, setEmpresa] = useState("");
@@ -116,6 +123,7 @@ export function QuadroDistribuicao({ empresas, servicos, orgEquipas, blocos, dia
   const [arrastado, setArrastado] = useState<ServicoEquipa | null>(null);
   const [pendentes, setPendentes] = useState<ReadonlySet<string>>(new Set());
   const [historico, setHistorico] = useState<Feita[]>([]);
+  const arrastouRef = useRef(false);
   const historicoRef = useRef(historico);
   historicoRef.current = historico;
 
@@ -205,7 +213,10 @@ export function QuadroDistribuicao({ empresas, servicos, orgEquipas, blocos, dia
     return () => window.removeEventListener("keydown", tecla);
   }, []);
 
+  /** No teclado não há clique ao largar. Ao cancelar (Escape com o botão carregado) o clique ainda vem quando se solta. */
+  const marcarArrasto = (ev: { activatorEvent: Event }) => { if (!(ev.activatorEvent instanceof KeyboardEvent)) arrastouRef.current = true; };
   function aoComecar(ev: DragStartEvent) {
+    marcarArrasto(ev);
     const d = ev.active.data.current as DadosArrasto | undefined;
     if (d) setArrastado(d.servico);
   }
@@ -234,8 +245,8 @@ export function QuadroDistribuicao({ empresas, servicos, orgEquipas, blocos, dia
   };
 
   return (
-    <CtxQuadro.Provider value={{ arrastado, pendentes, hoje, todosPorPessoa, blocos, dias, pedir, orgsListadas, filtrosAtivos }}>
-      <div className="space-y-4" data-testid="bmg-quadro-distribuicao">
+    <CtxQuadro.Provider value={{ arrastado, pendentes, hoje, todosPorPessoa, blocos, dias, pedir, orgsListadas, filtrosAtivos, verEdificio, arrastouRef }}>
+      <div className="space-y-4" data-testid="bmg-quadro-distribuicao" onPointerDownCapture={() => { arrastouRef.current = false; }}>
         <div className="bmg-painel flex flex-wrap items-center gap-2.5 p-2.5" role="toolbar" aria-label="Filtros do quadro">
           <label className="flex h-10 min-w-[200px] flex-1 items-center gap-2 rounded-lg border border-input bg-background px-3 focus-within:border-[color:var(--bmg-a)] focus-within:shadow-[var(--bmg-halo)]" role="search">
             <Search className="h-4 w-4 flex-none text-muted-foreground" aria-hidden="true" />
@@ -317,7 +328,8 @@ function Contador({ icone: Icone, valor, rotulo, tom, ativo, aoClicar }: {
 /* ------------------------------------------------------------------ cartão arrastável ------------------------------------------------------------------ */
 
 function CartaoServico({ s, comEdificio = false }: { s: ServicoEquipa; comEdificio?: boolean }) {
-  const { arrastado, pendentes, hoje, orgsListadas } = useContext(CtxQuadro);
+  const { arrastado, pendentes, hoje, orgsListadas, verEdificio, arrastouRef } = useContext(CtxQuadro);
+  const navegar = useNavigate();
   const [menu, setMenu] = useState(false);
   const comMenu = s.pode_atribuir && orgsListadas.has(s.organization_id);
   const k = chaveServico(s);
@@ -325,19 +337,28 @@ function CartaoServico({ s, comEdificio = false }: { s: ServicoEquipa; comEdific
   const pode = s.pode_atribuir && !pendente;
   const { setNodeRef, attributes, listeners } = useDraggable({ id: `s|${k}`, data: { servico: s } satisfies DadosArrasto, disabled: !pode });
   const emArrasto = arrastado ? chaveServico(arrastado) === k : false;
-  const destino = destinoBloco({ tipo: s.tipo, ref_id: s.ref_id, edificio_id: s.edificio_id });
+  const destino = destinoServico(s, verEdificio);
   const texto = descreverServico(s, comEdificio, hoje);
+  const abrivel = !!destino && !pendente;
+  function abrir(e: CliqueReact) {
+    if (arrastouRef.current) { arrastouRef.current = false; return; }
+    if (!destino || pendente || arrastado) return;
+    if (e.ctrlKey || e.metaKey) window.open(destino, "_blank", "noopener");
+    else navegar(destino);
+  }
   return (
     <li className={cn("group relative transition-opacity", emArrasto && "opacity-30")} data-testid="bmg-servico">
       <div ref={setNodeRef} {...(pode ? attributes : { role: "group" })} {...(pode ? listeners : {})} aria-label={texto} title={texto}
         aria-busy={pendente || undefined} aria-keyshortcuts={pode && comMenu ? "Enter" : undefined}
+        onClick={abrir}
         onKeyDown={pode && comMenu ? (e) => {
           listeners?.onKeyDown?.(e);
           // 22/12: Enter (fora do arrasto por teclado, que pega com Espaço) abre «Atribuir a…».
           if (e.key === "Enter" && !e.repeat && !arrastado && !e.defaultPrevented && e.target === e.currentTarget) { e.preventDefault(); setMenu(true); }
         } : undefined}
         className={cn("rounded-[12px] outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--bmg-a)] focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-          pode ? "cursor-grab touch-manipulation select-none hover:-translate-y-px active:cursor-grabbing" : "cursor-default")}>
+          pode && "touch-manipulation select-none hover:-translate-y-px active:cursor-grabbing",
+          abrivel ? "cursor-pointer" : pode ? "cursor-grab" : "cursor-default")}>
         <CorpoServico s={s} comEdificio={comEdificio} pendente={pendente} hoje={hoje}
           direita={!s.pode_atribuir
             ? <span className="mt-1 flex-none text-muted-foreground" role="img" aria-label="Sem permissão para mudar" title="Sem permissão para mudar"><Lock className="h-3 w-3" aria-hidden="true" /></span>
@@ -345,7 +366,7 @@ function CartaoServico({ s, comEdificio = false }: { s: ServicoEquipa; comEdific
       </div>
       {comMenu ? <MenuAtribuir s={s} aberto={menu} aoMudar={setMenu} desativado={pendente || !!arrastado} /> : null}
       {destino ? (
-        <Link to={destino} aria-label={`Abrir a origem de ${s.titulo}`} title="Abrir a origem"
+        <Link to={destino} aria-label={`Abrir ${s.titulo}`} title="Abrir"
           className="absolute bottom-1 right-1 grid h-6 w-6 place-items-center rounded-md text-muted-foreground opacity-60 transition-opacity hover:bg-background hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--bmg-a)] group-hover:opacity-100 [@media(hover:hover)]:opacity-0">
           <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>

@@ -1,6 +1,7 @@
 // BMG-Services (fase 4): as contas das Equipas e da Agenda (puras, para os testes): o horário do RH em texto curto, o destino de
 // cada bloco da agenda e as funções que se podem terminar (as atribuições; as outras vêm das limpezas, revisões e turnos).
 import { DIAS_CURTOS, type BlocoAgendaF4, type HorarioDia } from "@/hooks/bmg/tiposF4";
+import type { ServicoEquipa, TipoServico } from "@/hooks/bmg/tiposServicos";
 
 /** «Seg–Sex 08:00–17:00 · Sáb 09:00–13:00»: dias seguidos com o mesmo horário juntam-se; vários períodos no dia com «+». */
 export function textoHorario(h: readonly HorarioDia[] | null | undefined): string {
@@ -35,6 +36,20 @@ export function destinoBloco(b: Pick<BlocoAgendaF4, "tipo" | "ref_id" | "edifici
     case "backlog": case "prazo_fm": return ed ? `${ed}?separador=fm` : null;
     default: return null;
   }
+}
+
+const SEPARADOR_SERVICO: Record<TipoServico, string> = {
+  ocorrencia: "ocorrencias", revisao: "manutencao", inspecao: "manutencao", limpeza: "limpeza", turno: "concierge", backlog: "fm",
+};
+
+/**
+ * 23/12: para onde leva o clique num serviço das Equipas: o próprio item dentro da ficha do edifício. `verEdificio` = bmg.edificios.ver
+ * (a permissão da rota /edificios/:id); sem ela, só a ocorrência abre (na lista geral). A Agenda continua com `destinoBloco`.
+ */
+export function destinoServico(s: Pick<ServicoEquipa, "tipo" | "ref_id" | "edificio_id">, verEdificio: boolean): string | null {
+  const ref = encodeURIComponent(s.ref_id);
+  if (!verEdificio || !s.edificio_id) return s.tipo === "ocorrencia" ? `/edificios/ocorrencias?ocorrencia=${ref}` : null;
+  return `/edificios/${encodeURIComponent(s.edificio_id)}?separador=${SEPARADOR_SERVICO[s.tipo]}&${s.tipo === "ocorrencia" ? "ocorrencia" : "item"}=${ref}`;
 }
 
 export const ROTULO_TIPO_BLOCO: Record<BlocoAgendaF4["tipo"], string> = {

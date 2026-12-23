@@ -35,7 +35,7 @@ import { DialogoAcao } from "../contratos/DialogoAcao";
 import { NotaApoio } from "../contratos/pecasSemDados";
 import { useOcorrenciasPorResolver } from "../agenda/useOcorrenciasPorResolver";
 import { diasDaSemana } from "../agenda/regrasAgenda";
-import { segundaDaSemana, textoHorario } from "./regrasEquipas";
+import { destinoServico, segundaDaSemana, textoHorario } from "./regrasEquipas";
 import {
   CARGA_ALTA, TEXTO_CARGA, TEXTO_HORAS, agruparPorEdificio, alertasPessoa, chaveServico, diaLisboa, resumoSemana, separarEtiquetas, textoHorasTurnos, textoQuando,
   validacoesPessoa, type EmpresaEquipa,
@@ -96,6 +96,8 @@ interface Partilhado {
   blocos: readonly BlocoAgendaF4[];
   dias: readonly string[];
   hoje: string;
+  /** 23/12: a sessão pode abrir a ficha do edifício. */
+  verEdificio: boolean;
   aoAtribuirServico: (p: PessoaEquipa, empresa: EmpresaEquipa) => void;
 }
 
@@ -226,14 +228,19 @@ function CartaoPessoa({ p, i, empresa, ativa, editar, podeAbrirRh, abertas: n, s
             <div key={g.edificio_id}>
               <p className="flex items-center gap-1 text-xs font-semibold"><Building2 className="h-3 w-3 text-muted-foreground" aria-hidden="true" />{g.edificio_nome}</p>
               <ul className="mt-0.5 space-y-0.5">
-                {g.servicos.map((s) => (
+                {g.servicos.map((s) => {
+                  const destino = destinoServico(s, partilhado.verEdificio);
+                  return (
                   <li key={chaveServico(s)} className="flex items-center gap-2 text-[12.5px]">
                     <IconeTipo tipo={s.tipo} tamanho={20} />
-                    <span className="min-w-0 flex-1 truncate">{s.titulo}</span>
+                    {destino
+                      ? <Link to={destino} className="min-w-0 flex-1 truncate underline-offset-2 hover:underline focus-visible:underline" aria-label={`Abrir ${s.titulo}`} title={s.titulo}>{s.titulo}</Link>
+                      : <span className="min-w-0 flex-1 truncate">{s.titulo}</span>}
                     <span className="flex-none text-[11px] text-muted-foreground">{textoQuando(s)}</span>
                     {s.atraso ? <i className="h-1.5 w-1.5 flex-none rounded-full bg-[color:var(--bmg-warn)]" title="em atraso" aria-label="em atraso" /> : null}
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </div>
           )) : <p className="text-xs text-muted-foreground">Ainda sem serviços atribuídos.</p>}
@@ -390,7 +397,7 @@ export function EquipasPagina() {
   const servicos = serv.dados?.servicos ?? [];
   const afetacoes: AfetacaoServico[] = serv.dados?.afetacoes ?? [];
   const partilhado: Partilhado = {
-    servicos, servicosOk: !!serv.dados, blocos: agenda.dados?.blocos ?? [], dias, hoje,
+    servicos, servicosOk: !!serv.dados, blocos: agenda.dados?.blocos ?? [], dias, hoje, verEdificio: tem(PERM_BMG.edificiosVer),
     aoAtribuirServico: (p, empresa) => setAssistente({ p, empresa }),
   };
   const porAtribuir = servicos.filter((s) => !s.pessoa_id).length;
@@ -415,7 +422,7 @@ export function EquipasPagina() {
           : serv.erro ? <ErroLeitura erro={serv.erro} aoTentar={() => serv.recarregar()} />
           : serv.carregando && !serv.dados ? <Carregando texto="A carregar os serviços…" />
           : <QuadroDistribuicao empresas={empresas} servicos={servicos} orgEquipas={orgEquipas} blocos={partilhado.blocos} dias={dias} hoje={hoje}
-              aoAtribuirServico={partilhado.aoAtribuirServico} abertasDe={verOcorrencias ? (id) => abertas.get(id) ?? 0 : undefined} />
+              aoAtribuirServico={partilhado.aoAtribuirServico} verEdificio={partilhado.verEdificio} abertasDe={verOcorrencias ? (id) => abertas.get(id) ?? 0 : undefined} />
       ) : (
         <>
           <div className="bmg-painel flex flex-wrap items-center gap-2.5 p-2.5" role="toolbar" aria-label="Filtros das equipas">

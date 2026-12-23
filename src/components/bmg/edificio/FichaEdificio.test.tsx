@@ -2,8 +2,8 @@
 // números em vidro), separadores com contador, painel «O que se passa hoje», painel do espaço com as ações pelas permissões,
 // Corte clicável, Ocorrências com a linha do tempo, Manutenção com saúde e estado legal, e os Espaços dentro de Dados.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { FichaEdificio as Ficha, OcorrenciaResumo } from "@/hooks/bmg/tipos";
 import { FichaEdificio, separadorDoEndereco } from "./FichaEdificio";
@@ -70,9 +70,12 @@ const fichaBase = (): Ficha => ({
   },
 });
 
+const Onde = () => { const l = useLocation(); return <output data-testid="onde">{l.pathname + l.search}</output>; };
+const onde = () => screen.getByTestId("onde").textContent;
 const desenhar = (url = "/edificios/e1") => render(
   <QueryClientProvider client={new QueryClient()}>
     <MemoryRouter initialEntries={[url]}>
+      <Onde />
       <Routes><Route path="/edificios/:id" element={<div className="bmg-mod"><FichaEdificio /></div>} /></Routes>
     </MemoryRouter>
   </QueryClientProvider>,
@@ -185,5 +188,39 @@ describe("FichaEdificio", () => {
     desenhar("/edificios/e1?separador=dados");
     expect(screen.getByRole("heading", { name: "Espaços" })).toBeTruthy();
     expect(screen.getByText("Registos ligados")).toBeTruthy();
+  });
+});
+
+describe("FichaEdificio: o item pedido pelas Equipas (?item=)", () => {
+  for (const [nome, item] of [["revisão (equipamento)", "q1"], ["inspeção com equipamento", "i1"]] as const) {
+    it(`${nome}: abre a ficha do equipamento; fechar limpa o endereço e não reabre`, async () => {
+      desenhar(`/edificios/e1?separador=manutencao&item=${item}`);
+      const folha = await screen.findByTestId("bmg-ficha-equipamento");
+      expect(within(folha).getByRole("heading", { name: "Elevador A" })).toBeTruthy();
+      fireEvent.keyDown(folha, { key: "Escape" });
+      await waitFor(() => expect(screen.queryByTestId("bmg-ficha-equipamento")).toBeNull());
+      expect(onde()).toBe("/edificios/e1?separador=manutencao");
+    });
+  }
+
+  it("inspeção sem equipamento (ou com um que já não existe): destaca a linha certa e não abre nada", () => {
+    const f = fichaBase(); f.inspecoes[2]!.equipamento_id = "apagado"; estado.ficha = f;
+    for (const [item, texto] of [["i2", "Extintores"], ["i3", "Instalação de gás"]] as const) {
+      desenhar(`/edificios/e1?separador=manutencao&item=${item}`);
+      const marcadas = document.querySelectorAll(".bmg-item-destacado");
+      expect(marcadas).toHaveLength(1);
+      expect(marcadas[0]!.textContent).toContain(texto);
+      expect(screen.queryByTestId("bmg-ficha-equipamento")).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("item inexistente: fica o separador; mudar de separador limpa o item", () => {
+    desenhar("/edificios/e1?separador=manutencao&item=nada");
+    expect(screen.getByText("Manutenção preventiva")).toBeTruthy();
+    expect(document.querySelector(".bmg-item-destacado")).toBeNull();
+    expect(screen.queryByTestId("bmg-ficha-equipamento")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Dados" }));
+    expect(onde()).toBe("/edificios/e1?separador=dados");
   });
 });

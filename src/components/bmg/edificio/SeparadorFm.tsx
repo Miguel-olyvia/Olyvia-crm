@@ -23,12 +23,18 @@ import {
 import { Avatar, Carregando, EmPreparacao, ErroLeitura, Seccao, Selo, SeloPrioridade, Tabela, Vazio, fData, fEur } from "../pecas";
 import { DialogoAcao } from "../contratos/DialogoAcao";
 import { useConfirmar } from "./Confirmar";
+import { useItemDestacado } from "./useItemDestacado";
 import "./ficha.css";
 
 const tomBacklog = (e: EstadoBacklog): "ok" | "warn" | "info" => (e === "concluida" ? "ok" : e.startsWith("aguarda") ? "warn" : "info");
 const opcoes = <K extends string>(r: Record<K, string>) => (Object.keys(r) as K[]).map((k) => ({ value: k, label: r[k] }));
 
-export function SeparadorFm({ ficha }: { ficha: FichaEdificio }) {
+export function SeparadorFm({ ficha, item }: {
+  ficha: FichaEdificio;
+  /** 23/12: a intervenção do backlog a destacar (?item=). */
+  item?: string | null;
+}) {
+  const destaque = useItemDestacado(item);
   const { dados, carregando, emPreparacao, erro, recarregar } = useFm(ficha.edificio.id);
   const [backlog, setBacklog] = useState<Partial<IntervencaoBacklog> | null>(null);
   const [prazo, setPrazo] = useState<Partial<PrazoFm> | null>(null);
@@ -75,7 +81,7 @@ export function SeparadorFm({ ficha }: { ficha: FichaEdificio }) {
               </TableRow></TableHeader>
               <TableBody>
                 {bl.map((x) => (
-                  <TableRow key={x.id}>
+                  <TableRow key={x.id} {...destaque.linha(x.id)} className={destaque.classe(x.id)}>
                     <TableCell><b className="font-semibold">{x.intervencao}</b>{x.notas ? <span className="block text-xs text-muted-foreground">{x.notas}</span> : null}</TableCell>
                     <TableCell>{x.espaco_nome ?? "Edifício"}</TableCell>
                     <TableCell><SeloPrioridade p={x.prioridade} /></TableCell>
